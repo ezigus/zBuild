@@ -53,7 +53,12 @@ def onceeach: reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
 def makermaps($makers): ($makers | split(" ") | map(select(. != ""))) as $mt
   | {mk: ([$mt[] | select(startswith("@") | not) | split(":") | {key: .[0], value: ((.[1] // "") | split(",") | map(select(. != "")))}] | from_entries),
      px: ([$mt[] | select(startswith("@")) | ltrimstr("@") | split(":") | {key: .[0], value: (.[1] // "")}] | from_entries)};
-def notmine: [(.answers // []) | map(objects) | group_by(.by)[] | last | select(.state == "not-mine")];
+# The latest answer of each stage that re-points the finding (a word in the
+# repoints of the kind file): never an answer; it names under fix the kind to change.
+# Only a current answer re-points: one given before the raiser last moved the
+# finding no longer counts (lens review on D-1).
+def notmine: .kind as $k | [(.answers // []) | map(objects | select(.current != false)) | group_by(.by)[] | last
+  | select(.state as $s | ($rules[$k].repoints // []) | index([$s]) != null)];
 # What a finding points at: the id it is about, and the kinds that must change,
 # its own and those its stages'"'"' latest not-mine answers re-point it to.
 def pointing($kindof): . as $r | ($r | notmine) as $nm
@@ -65,6 +70,8 @@ def targets($m; $kindof): pointing($kindof) as $p | $p.ids as $ids
 def isopen: .state as $st | ($rules[.kind].closed | index($st)) == null;
 # A kind whose records are about another record (about holds an id): a finding.
 def isfinding: $rules[.kind].fields.about.holds == "id";
+# A question or a note: the reported types of the kind (audit C1).
+def isreported: ((.fields | objects | .type) // "") as $t | ($rules[.kind].reported // []) | index([$t]) != null;
 def seenmap($seen): [$seen | splits(" +") | select(test("^[^:]+:")) | split(":") | {key: .[0], value: [.[1] | splits(",") | select(. != "")]}] | from_entries;
 # The done rule over the view: id -> {done, waits, nobody} for each open record;
 # an open finding waits on the stages it is meant for (targets; audit C1).
@@ -73,16 +80,20 @@ def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entri
   # A2): never every record of the kind that must change.
   # A question or a note (the reported types of the kind) waits on no one and holds
   # nothing back: it is for a person (audit C1, decided with the user 2026-12-12).
-  | def reported: ((.fields | objects | .type) // "") as $t | ($rules[.kind].reported // []) | index([$t]) != null;
-  ([$v[] | select(isfinding and isopen and (reported | not)) | pointing($kindof) | .ids[] | {key: ., value: true}] | from_entries) as $named
+  | ([$v[] | select(isfinding and isopen and (isreported | not)) | pointing($kindof) | .ids[] | {key: ., value: true}] | from_entries) as $named
   | [$v[] | select(isopen) | . as $r
       # An open finding waits on the stages it is meant for until one of them
       # answers it (since its raiser last moved it), then on its raiser (audit C1):
       # the stage its id prefix names, as a loop names its stages (a map stage
       # element writes under its own name).
-      | if isfinding and ($r | reported) then {key: .id, value: {done: false, waits: [], nobody: null}}
-        elif isfinding then ($r | targets($m; $kindof)) as $t
-          | (if any($r.statuses[]; .by as $b | $t | index([$b])) then [$m.px[$r.id[0:2]] // $r.by] else $t end) as $w
+      | if isfinding and ($r | isreported) then {key: .id, value: {done: false, waits: [], nobody: null}}
+        # A stage that re-pointed it to a kind another stage makes is no longer
+        # one it is meant for (one naming no such kind re-points nowhere); it
+        # waits on its raiser once one it is meant for answered (2026-12-14).
+        elif isfinding then ($r | [notmine[] | . as $a | select(any(($a.fix // "") | strings | splits(" +") | select(. != "");
+            any(($m.mk[.] // [])[]; . != $a.by))) | .by]) as $rp
+          | ([($r | targets($m; $kindof))[] | select(. as $s | $rp | index([$s]) | not)]) as $t
+          | (if any($r.statuses[]; .by as $b | (.state as $st | ($rules[$r.kind].repoints // []) | index([$st]) | not) and ($t | index([$b]))) then [$m.px[$r.id[0:2]] // $r.by] else $t end) as $w
           | {key: .id, value: {done: false, waits: $w, nobody: (if ($t | length) == 0 then ($r | f_kinds) else null end)}}
         else [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)] as $w
         | {key: .id, value: {done: (($w | length) == 0 and ($named[.id] | not)), waits: $w, nobody: null}} end] | from_entries;
@@ -114,7 +125,10 @@ def stagesel($by; $self; $sv; $m; $dm): . as $v | ($v | map({key: .id, value: .k
 def selowes($by): [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding)) | select(any(.r.statuses[]; .by == $by) | not) | .r.id];
 # The records due its status (#2737): of another stage, of a kind it sees (not
 # a finding), drawn in full: it has given none since their latest change.
-def seldue($by): [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding | not)) | .r.id];
+# A record of its own open finding is about is not due: the finding is its word
+# on it. A question or a note of its own is no word on it (ADR-077, 2026-12-14).
+def seldue($by): ([.[] | select(.r.by == $by and (.r | isfinding) and (.r | isopen) and (.r | isreported | not)) | .r | f_about[] | strings] | map({key: ., value: true}) | from_entries) as $said
+  | [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding | not) and ($said[.r.id] | not)) | .r.id];
 def selcarries: [.[] | select(.how | IN("full", "index", "done", "closed")) | .r.id];
 # A message over the view (§6): from, to, the records it carries and owes, and
 # each carried record'"'"'s state, kind, stamp and its raiser'"'"'s latest move.

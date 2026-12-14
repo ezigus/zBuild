@@ -64,43 +64,22 @@ _fill_writer() {
         -e "s|@RECORD_FIXTURES@|$REPO_ROOT/tests/lib/record-fixtures.sh|" "$1" > "$1.tmp" && mv "$1.tmp" "$1"
 }
 
-# Override design to produce design.md with a scope block (so impact's input contract holds)
-_make_design_plugin() {
-    local dir="$PLUGINS_ROOT/agent/design"
-    mkdir -p "$dir"
-    cat > "$dir/manifest.yaml" <<'EOF'
-id: design
-name: Test design
-kind: agent
-version: 0.0.1
-hooks:
-  run: design_run
-requires:
-  core:
-    - redaction
-provides:
-  role: designer
-  result_contract: 3
-outputs:
-  - id: design_out
-    path: ${artifact_dir}/design.md
-    type: text/markdown
-    required: true
-  - id: design_result
-    path: ${artifact_dir}/design-verdict.json
-    type: json
-    required: true
-    primary: true
-EOF
+# _records_stub <id> <creates> <sees> [turn args…] — a stub stage that keeps
+# records as the real one does (audit D: a member runs when something waits on
+# it): its records file declared, and each run its turn (zb_test_turn) —
+# answering what waits on it, with [turn args…] (make a record once, or hold
+# a finding open).
+_records_stub() {
+    local id="$1" cr="$2" se="$3" dir="$PLUGINS_ROOT/agent/$1"; shift 3
+    printf '  - id: %s_records\n    path: ${artifact_dir}/%s-records.json\n    type: records.json@2\n    format: json\n    required: false\nrecords:\n  creates: [%s]\n  sees: [%s]\n' \
+        "${id//-/_}" "$id" "$cr" "$se" >> "$dir/manifest.yaml"
     zb_test_stage_of "$dir/manifest.yaml"
-    cat > "$dir/plugin.sh" <<'PLUG'
-design_run() {
-    local state_dir; state_dir="$(dirname "$2")"
-    mkdir -p "$state_dir/artifacts"
-    printf '# Design\n```scope\nf.txt\n```\n' > "$state_dir/artifacts/design.md"
-    source "@STAGE_RESULT_LIB@"
-    stage_result_write "$state_dir/artifacts/design-verdict.json" pass "stub design"
-    return 0
+    cat > "$dir/plugin.sh" <<PLUG
+${id//-/_}_run() {
+    local _art; _art="\${ZBUILD_ARTIFACT_DIR:-\$(dirname "\$2")/artifacts}"; mkdir -p "\$_art"
+    source "@STAGE_RESULT_LIB@"; source "@RECORD_FIXTURES@"
+    stage_result_write "\$_art/${id}-result.json" pass "stub $id"
+    zb_test_turn "\$_art" $id $*
 }
 PLUG
     _fill_writer "$dir/plugin.sh"
@@ -122,6 +101,7 @@ version: 0.0.1
 id_prefix: TE
 records:
   creates: [finding]
+  sees: [change]
 hooks:
   run: test_stage_run
 requires:
@@ -151,7 +131,7 @@ test_stage_run() {
     stage_result_write "$state_dir/artifacts/test-results.json" fail stub \
         '{"summary":"forced fail to test max_iterations"}'
     source "@RECORD_FIXTURES@"
-    zb_test_hold_loop "$state_dir/artifacts" test change open
+    zb_test_turn "$state_dir/artifacts" test open change
     return 0
 }
 PLUG
@@ -243,9 +223,13 @@ PLUG
 # and every assertion below fails for a reason unrelated to what it tests.
 _make_plugin "hydrate"         "hydrate"
 _make_plugin "intake"          "intake"
+# The run's records, as the real stages keep them: intake's requirement waits
+# on design, design's part on build, build's change on test.
+_records_stub intake requirement "" make requirement
 _make_plugin "issue-check"     "issue_check"   # #2614: after intake (ADR-074)
 _make_plan_plugin
-_make_design_plugin
+_make_plugin "design"          "designer"
+_records_stub design design-part requirement '$([[ -s "$_art/design-records.json" ]] || echo make design-part)'
 # #2187: build_test_cycle's newer members. Unresolved, each was a silent
 # `broken` the cycle absorbed; `broken`/`misconfigured` now halt the run.
 _make_plugin "test-author"         "test_author"
@@ -253,8 +237,7 @@ _make_plugin "assertion-integrity" "assertion_integrity"
 _make_plugin "issue-acceptance"    "issue_acceptance"   # #1849
 _make_plugin "build"           "builder"
 # build makes the kind test's finding names (audit C1: the finding waits on it).
-printf 'id_prefix: BU\nrecords:\n  creates: [finding, change]\n' >> "$PLUGINS_ROOT/agent/build/manifest.yaml"
-zb_test_stage_of "$PLUGINS_ROOT/agent/build/manifest.yaml"
+_records_stub build "finding, change" design-part '$([[ -s "$_art/build-records.json" ]] || echo make change)'
 _make_failing_test_plugin   # forces build_test_cycle to exhaust
 # Decomposed mechanical gates (ADR-040) — all pass so build_test_cycle converges.
 _make_plugin "shape-floor"     "shape_floor"

@@ -63,8 +63,8 @@ ev 12:20:30 stage.previous_work.written 6.1.1 build stage=build stages=16
 ev 13:21:47 cycle.member.dispatch.complete 6.1.1 build cycle_id=build_test_cycle iter=1 position=1 member=build rc=0 verdict=pass status=complete disposition=
 ev 13:22:00 plugin.run.start 6.1.2 test plugin=test kind=tool
 ev 13:22:05 stage.previous_work.written 6.1.2 test stage=test stages=3
-ev 13:40:00 cycle.iteration.reused "" "" cycle_id=build_test_cycle iter=2 member=build from_iter=1 reason=empty_diff
-ev 13:40:00 cycle.iteration.reused "" "" cycle_id=build_test_cycle iter=2 member=test from_iter=1 reason=empty_diff
+ev 13:40:00 cycle.member.skipped "" "" cycle_id=build_test_cycle iter=2 stage=build "reason=nothing waits on it"
+ev 13:40:00 cycle.member.skipped "" "" cycle_id=build_test_cycle iter=2 stage=test "reason=nothing waits on it"
 ev 14:00:00 plugin.run.start 7 review plugin=review kind=agent
 ev 14:00:45 stage.fail "" "" stage=review rc=1                              # no seq: emitted after the unset
 ev 14:10:00 plugin.run.start 8 pr-open plugin=pr-open kind=tool
@@ -89,12 +89,12 @@ assert_contains "[SPEC-1] header names the current stage" "$body" 'current: **9 
 row_line() { grep -n -F -- "$1" <<< "$body" | grep -v 'current:' | cut -d: -f1 | sed -n 1p; }
 row_of() { grep -F -- "$1" <<< "$body" | grep -v 'current:' | sed -n 1p; }
 l_deploy="$(row_line '**9 deploy**')"; l_pr="$(row_line '**8 pr-open**')"
-l_reused="$(row_line '**6.2 reused**')"; l_review="$(row_line '**7 review**')"
+l_reused="$(row_line '**6.2 test** · skipped')"; l_review="$(row_line '**7 review**')"
 l_test="$(row_line '**6.1.2 test**')"; l_build="$(row_line '**6.1.1 build**')"; l_intake="$(row_line '**1 intake**')"
 if [[ -n "$l_deploy" && -n "$l_pr" && -n "$l_reused" && -n "$l_review" && -n "$l_test" && -n "$l_build" && -n "$l_intake" \
       && "$l_deploy" -lt "$l_pr" && "$l_pr" -lt "$l_review" && "$l_review" -lt "$l_reused" \
       && "$l_reused" -lt "$l_test" && "$l_test" -lt "$l_build" && "$l_build" -lt "$l_intake" ]]; then
-    assert_pass "[SPEC-2] rows render newest-first (deploy > pr-open > review > reused > test > build > intake)"
+    assert_pass "[SPEC-2] rows render newest-first (deploy > pr-open > review > skipped > test > build > intake)"
 else
     assert_fail "[SPEC-2] rows render newest-first" "lines: deploy=$l_deploy pr=$l_pr reused=$l_reused review=$l_review test=$l_test build=$l_build intake=$l_intake"
 fi
@@ -124,10 +124,11 @@ review_row="$(row_of '**7 review**')"
 assert_eq "[SPEC-3] a seq-less stage.fail closes the open row for that stage" \
     '**10:00 AM ET → 10:00 AM ET (45s)** · **7 review** · **failed rc=1**' \
     "$review_row"
-reused_row="$(row_of '**6.2 reused**')"
-assert_eq "[SPEC-3] reused members collapse to one row per iteration" \
-    '**9:40 AM ET** · **6.2 reused** · iter 2 · build, test from iter 1 (empty_diff)' \
-    "$reused_row"
+# D (2026-12-14): a member not run again is its own row, saying why (was: the
+# members reused on an unchanged tree, one row per round — the shortcut is gone).
+assert_eq "[SPEC-3] a member not run this round: its own row, saying why" \
+    '**9:40 AM ET** · **6.2 build** · skipped — nothing waits on it|**9:40 AM ET** · **6.2 test** · skipped — nothing waits on it' \
+    "$(row_of '**6.2 build**')|$(row_of '**6.2 test**')"
 
 # ─── SPEC-4: summary line is whole (ADR-064 §4, 2026-10-28) and `|` is escaped
 long="$(printf 'x%.0s' $(seq 1 260))"

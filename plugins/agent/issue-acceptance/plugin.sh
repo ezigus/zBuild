@@ -126,9 +126,6 @@ ${P}CODE: open — <the requirement's id>: <the question, and the reading you as
 type: question
 quote: <the issue's words, as they are>
 A question is never a verdict: the requirement still gets its holds or its finding.
-${_IA_SEEN:+
-$_IA_SEEN
-}
 A finding another stage raised about one of your records is answered by its id:
 ${_ans}
 
@@ -296,10 +293,6 @@ issue_acceptance_run() {
     zb_stage_msg_v msg files "" "" "$rec" "$reqs $lims" \
         && shown="$(zb_rec_render_prompt "$msg" "${files[@]}" 2>/dev/null)" \
         || { _ia_write "$art" broken "issue-acceptance could not read the records it is shown: ${_ZB_ABOUT_WHY:-$req_f}"; return 1; }
-    # The kinds its stage file sees, each record owed its status (#2737).
-    local _IA_SEEN="" _ia_sf="" _ia_sees=""
-    zb_stage_file_v _ia_sf 2>/dev/null && zb_manifest_records_v _ia_sees "$_ia_sf" sees 2>/dev/null
-    zb_record_seen_form_v _IA_SEEN "$_ia_sees"
     local tier="T2"
     declare -f resolve_tier >/dev/null 2>&1 \
         && tier="$(resolve_tier issue-acceptance "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null || printf 'T2')"
@@ -317,7 +310,6 @@ issue_acceptance_run() {
     # never none): the issue's texts, and each changed file's change records.
     local _IA_ART="$art"
     _IA_REC="$rec" _IA_REQS="$reqs" _IA_LIMS="$lims" _IA_ISSUE="$issue" _IA_REPO="$root"
-    _IA_MSG="$msg"   # its hold reads what is due its status (#2737)
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"issue-acceptance\",\"prefix\":\"${_IA_PREFIX:-IA}\",\"creates\":[\"finding\"]}" \
         _ia_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     case "$rc" in

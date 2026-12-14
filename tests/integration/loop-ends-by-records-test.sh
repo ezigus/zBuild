@@ -56,6 +56,7 @@ extends: simple
 defaults:
   strategy: fanout
 flow:
+  - ask
   - build_loop
 build_loop:
   type: cycle
@@ -67,6 +68,8 @@ build_loop:
 build:
   gate: auto
 test:
+  gate: auto
+ask:
   gate: auto
 EOF
 
@@ -110,10 +113,18 @@ EOF
           "$REPO_ROOT" "$REPO_ROOT" "$REPO_ROOT"
       printf '%s\n    return 0\n}\n' "$4"; } > "$d/plugin.sh"
 }
+# A member runs only when something waits on it (D, #2738): ask, before the
+# loop, writes the tests build works to (build states its status on them); build
+# makes a change each round, which test checks.
 # shellcheck disable=SC2016  # the plugins' code, expanded when they run
+_lr_plugin ask AK test '    local _t; zb_rec_new_v _t "$A/ask-records.json" ask test AKFLAG "the flag prints its value" > /dev/null
+    stage_result_write "$A/ask-result.json" pass "the stub ask"'
+# shellcheck disable=SC2016
 _lr_plugin build BU change '    printf "build|\n" >> "$LOG"
-    [[ -s "$A/build-records.json" ]] || zb_test_change_record "$A" core/flag.sh > /dev/null
-    stage_result_write "$A/build-result.json" "${BUILD_VERDICT:-pass}" "the stub build"'
+    [[ -s "$A/build-records.json" ]] || zb_rec_answer "$A/build-records.json" build \
+        "$(zb_rec_message engine build AKFLAG-1 AKFLAG-1 "$A/ask-records.json")" AKFLAG-1 holds "built to it" "{}" "$A/ask-records.json" > /dev/null
+    zb_test_change_record "$A" core/flag.sh > /dev/null
+    stage_result_write "$A/build-result.json" "${BUILD_VERDICT:-pass}" "the stub build"' "sees: [test]"
 # shellcheck disable=SC2016
 _lr_plugin test TE finding '    local _id _o n; n=$(( $(grep -c "^test|" "$LOG" || true) + 1 ))
     printf "test|%s\n" "$n" >> "$LOG"
@@ -129,7 +140,7 @@ _lr_plugin test TE finding '    local _id _o n; n=$(( $(grep -c "^test|" "$LOG" 
         zb_rec_move "$A/test-records.json" test "$_o" closed
     fi
     stage_result_write "$A/test-result.json" "${TEST_VERDICT:-pass}" "the stub test"
-    [[ -z "${TEST_DAMAGES:-}" ]] || printf "{not json" > "$A/test-records.json"'
+    [[ -z "${TEST_DAMAGES:-}" ]] || printf "{not json" > "$A/test-records.json"' "sees: [change]"
 
 _ZB_ID="$(zb_test_issue)"
 REPO="$(setup_git_temp_repo loop-records-repo)"

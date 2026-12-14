@@ -68,9 +68,12 @@ REC="$A/build-records.json"; RF="$TEST_TEMP_DIR/build-reply.txt"; PF="$TEST_TEMP
 # test-author raises a finding for build, by its own writer.
 _tf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/test-author-records.json" test-author finding TAFAIL "the flag test fails on the new code" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null )
 _rec() { jq -r "$1" "$REC" 2>/dev/null; }
+# Build states its status on the design step it is shown, as its prompt asks
+# (ADR-077, owed by every stage: decided with the user 2026-12-14).
+_H=$'\n\nDSSTEP-1: holds — the argument loop reads it'
 _take() {   # <reply> [re-ask reply] — the call already ran and wrote <reply>; a re-ask writes the second
-    printf '%s\n' "$1" > "$RF"; printf 'the prompt\n' > "$PF"
-    export _RE="${2:-$1}" RF; printf '%s\n' 'printf "%s\n" "$_RE" > "$RF"; printf "x\n" >> "$TEST_TEMP_DIR/reasks"' > "$TEST_TEMP_DIR/loop-hook.sh"
+    printf '%s%s\n' "$1" "$_H" > "$RF"; printf 'the prompt\n' > "$PF"
+    export _RE="${2:-$1}$_H" RF; printf '%s\n' 'printf "%s\n" "$_RE" > "$RF"; printf "x\n" >> "$TEST_TEMP_DIR/reasks"' > "$TEST_TEMP_DIR/loop-hook.sh"
     MOCK_CLAUDE_PROMPT="$TEST_TEMP_DIR/build-prompt-2"; export MOCK_CLAUDE_PROMPT TEST_TEMP_DIR
     install_loop_mock_claude "$TEST_TEMP_DIR/loop-hook.sh"
     : > "$TEST_TEMP_DIR/reasks"

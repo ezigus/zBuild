@@ -119,22 +119,16 @@ rsc_rows_json() {
           elif $t == "plugin.run.complete" and $seq != "" and .rows[cur(.; $seq)] != null then
             cur(.; $seq) as $k
             | if .rows[$k].ended_ts == null then .rows[$k].ended_ts = $e.ts else . end
-          elif $t == "cycle.iteration.reused" then
-            ("reused:" + ($d.cycle_id // "") + ":" + ($d.iter // "")) as $k
-            | if .rows[$k] == null then
-                .rows[$k] = {key:$k, kind:"reused", seq:(.cardinal + "." + ($d.iter // "")), iter:($d.iter // ""),
-                             started_ts:$e.ts, from_iter:($d.from_iter // ""), reason:($d.reason // ""), members:[]}
-                | .order += [$k]
-              else . end
-            | .rows[$k].members += [($d.member // "")]
-          elif $t == "cycle.member.not_run" then
+          elif $t == "cycle.member.not_run" or $t == "cycle.member.skipped" then
             # #2640 (ADR-068 §3): a member that did not run this round, because
-            # one it requires failed; it ends the round.
-            ("not_run:" + ($d.cycle_id // "") + ":" + ($d.iter // "") + ":" + ($d.stage // "")) as $k
+            # one it requires failed; it ends the round. Audit D: or because
+            # nothing waited on it (skipped).
+            (if $t == "cycle.member.skipped" then "skipped" else "not_run" end) as $kd
+            | ($kd + ":" + ($d.cycle_id // "") + ":" + ($d.iter // "") + ":" + ($d.stage // "")) as $k
             | if .rows[$k] == null then
-                .rows[$k] = {key:$k, kind:"not_run", seq:(.cardinal + "." + ($d.iter // "")), iter:($d.iter // ""),
-                             stage:($d.stage // ""), started_ts:$e.ts, ended_ts:$e.ts, verdict:"not_run",
-                             reason:($d.requires // "")}
+                .rows[$k] = {key:$k, kind:$kd, seq:(.cardinal + "." + ($d.iter // "")), iter:($d.iter // ""),
+                             stage:($d.stage // ""), started_ts:$e.ts, ended_ts:$e.ts, verdict:$kd,
+                             reason:(if $kd == "skipped" then $d.reason else $d.requires end // "")}
                 | .order += [$k]
               else . end
           elif $t == "pipeline.aborted" then

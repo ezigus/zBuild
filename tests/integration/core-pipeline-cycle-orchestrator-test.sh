@@ -15,6 +15,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+source $REPO_ROOT/scripts/lib/record-file.sh
 print_test_header "cycle-orchestrator — integration (ADR-021)"
 setup_test_env "cycle-orchestrator-int"
 
@@ -34,6 +35,7 @@ _seed_state() {
     : > "$ZBUILD_EVENTS_JSONL"
     rm -f "$STATE_FILE" "${STATE_FILE}.bak" "${STATE_FILE}.lock"
     rm -rf "$ZBUILD_STATE_DIR/artifacts"
+    zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
 }
 
@@ -59,6 +61,7 @@ cycle_dispatch_stage() {
             local idx=$(( iter - 1 ))
             [[ $idx -ge ${#vs[@]} ]] && idx=$(( ${#vs[@]} - 1 ))
             _CYCLE_DISPATCH_VERDICT="${vs[$idx]}"
+            [[ "$stage" == build ]] && zb_test_answer_hold "$ZBUILD_STATE_DIR/artifacts" build test
             # A failing test keeps a finding for build open; a pass closes it
             # (audit C1: the loop ends by its records).
             [[ "$stage" == test ]] && zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change \

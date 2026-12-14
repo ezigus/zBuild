@@ -321,6 +321,16 @@ EOF
     local _sbr_rk=""
     declare -F zb_manifest_records_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/manifest-records.sh" 2>/dev/null
     declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_rk "$manifest" creates 2>/dev/null
+    # A stage that sees kinds owes its status on each record of them it is
+    # shown: asked here, for every stage, in one wording (decided with the
+    # user 2026-12-14).
+    local _sbr_sv="" _sbr_seen=""
+    declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_sv "$manifest" sees 2>/dev/null
+    if [[ -n "$_sbr_sv" ]]; then
+        declare -F zb_record_seen_form_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-reply.sh" 2>/dev/null
+        declare -F zb_record_seen_form_v >/dev/null 2>&1 && zb_record_seen_form_v _sbr_seen "$_sbr_sv"
+        [[ -n "$_sbr_seen" ]] && _rules+="- ${_sbr_seen//$'\n'/$'\n'  }"$'\n'
+    fi
     if [[ -n "$_sbr_rk" ]]; then _sbr_fo="${_head_full}${_confirm}${_budget}${_rules}"
     else _sbr_fo="${_head_full}${_confirm}${_budget}${_rules}${_ZB_ANSWER_FORMS}"$'\n'; fi
     _sbr_fr="${_head_fresh}${_write}${_budget}${_rules}"

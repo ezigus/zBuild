@@ -7,8 +7,9 @@
 # design step that had since been removed, and nothing undid it. The check said
 # to add a test, and test-author added one that pins a change nothing asks for.
 #
-# A1 [code] build's prompt: every change traces to a design step or a failing
-#           test; what a step that was removed built is undone
+# A1 [code] build's prompt: every change traces to a design step (a failing
+#           test is fixed in a step's files, or handed to design: amended
+#           2026-12-14, ADR-075 §2); what a step that was removed built is undone
 # A2 [code] test-author's prompt: every test and assertion traces to a SPEC; a
 #           test for a change no SPEC asks for is not test-author's — it answers
 #           not mine
@@ -54,8 +55,10 @@ print_test_section "A1: build's prompt"
 # shellcheck source=../../plugins/agent/build/lib/prompt.sh
 source "$REPO_ROOT/plugins/agent/build/lib/prompt.sh"
 _bp="$(_build_compose_instructions | tr -s '[:space:]' ' ')"
-assert_contains "[A1] every change traces to a design step or a finding" "$_bp" \
-    "Everything here must trace to a design step or a finding you were given."
+assert_contains "[A1] every change traces to a design step" "$_bp" \
+    "Everything here must trace to a design step."
+assert_contains "[A1] ...a finding's fix that needs another file goes to design" "$_bp" \
+    "when its fix needs another file, raise a finding for design (fix: design-part)"
 assert_contains "[A1] ...what a removed step built is undone" "$_bp" \
     "When a step is gone from the design, undo what you built for it"
 assert_contains "[A1] ...unless the current design's steps now name it" "$_bp" \

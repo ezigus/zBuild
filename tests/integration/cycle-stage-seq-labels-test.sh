@@ -45,12 +45,19 @@ cycle_dispatch_stage() {
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"
     # test's finding for build is open after round 1 and closed in round 2, so
     # the loop runs exactly 2 rounds (audit C1: a loop ends by its records).
-    if [[ "$stage" == "test" ]]; then
-        if (( iter < 2 )); then zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
-        else zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change close; fi
-    fi
+    # Each stand-in answers what waits on it, as its records would (D: a
+    # member nothing waits on is skipped).
+    case "$stage" in
+        build) zb_test_turn "$ZBUILD_STATE_DIR/artifacts" build ;;
+        test) if (( iter < 2 )); then zb_test_turn "$ZBUILD_STATE_DIR/artifacts" test open change
+              else zb_test_turn "$ZBUILD_STATE_DIR/artifacts" test; fi ;;
+    esac
     return 0
 }
+
+# Before each run: a fresh set of records, and test's finding meant for build
+# open, so build has work.
+_seed() { rm -rf "$ZBUILD_STATE_DIR/artifacts"; zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open; }
 
 # Build an inline cycle template via load_template using a temp file.
 TPL="$TEST_TEMP_DIR/seq-label-cycle.yaml"
@@ -76,7 +83,7 @@ load_template "$TPL"
 
 # Pass A: simulate the runner publishing the cycle's seq prefix (cardinal).
 export ZBUILD_SEQ_PREFIX=3
-set +e; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
+_seed; set +e; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
 assert_eq "orchestrator converged (pass A, 3-level)" "0" "$rc"
 
 # Verify each (iter,stage) → label binding from the most recent pass.
@@ -100,7 +107,7 @@ expect_label 2 test_assessment "3.2.3"
 unset ZBUILD_SEQ_PREFIX
 : > "$LABEL_LOG"
 jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
-set +e; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
+_seed; set +e; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
 assert_eq "orchestrator converged (pass B, 2-level back-compat)" "0" "$rc"
 
 expect_label 1 build           "1.1"

@@ -137,7 +137,8 @@ assert_contains "[SR3] build's message carries the design part it sees" "$(_carr
 _ops="" _probs=""
 zb_rec_reply_ops_v _ops _probs "$ART/build-records.json" "$_bm" '{"by":"build","prefix":"BU","creates":["finding","change"]}' \
     "$_p: holds — the step says what the change does
-$_f1: fixed — the parser reads the flag"
+$_f1: fixed — the parser reads the flag
+$_t: holds — the test asks for the flag"   # build sees tests too: each owes its status (ADR-077)
 assert_eq "[SR3] a holds on it is read with no problem" "" "$_probs"
 assert_eq "[SR3] ...as an answer of build's" "answer|holds" "$(jq -r --arg p "$_p" '.[] | select(.id == $p) | "\(.op)|\(.word // .state // .to)"' <<< "$_ops")"
 

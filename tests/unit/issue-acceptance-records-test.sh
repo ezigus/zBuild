@@ -291,7 +291,7 @@ _IAR_ANSWER="$HOLDS_ALL"$'\n\nBUWORK-1: holds — the change reads the index and
 _p="$(cat "$_IAR_PROMPT")"
 assert_eq "[IAR18] one call: the prompt read is its first" "1" "$(grep -c x "$_IAR_CALLS")"
 assert_contains "[IAR18] build's change record is in its prompt" "$_p" "BUWORK-1: open — the change to p.sh"
-assert_contains "[IAR18] ...and its status on it asked, by id" "$_p" "The records of the kinds you see (requirement, change) each get your status, by its id:"
+# (Its status on it is asked in the engine's rules: prompt-contract-every-stage-test.sh E14.)
 assert_eq "[IAR18] ...and kept" "pass|holds" "$(_res .outcome)|$(_recs '[.answers[] | select(.id == "BUWORK-1") | .state][0] // "none"')"
 _setup s17; zb_test_change_record "$_S/inputs" p.sh > /dev/null
 zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}" "build_records=$_S/inputs/build-records.json"

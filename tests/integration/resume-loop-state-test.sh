@@ -53,6 +53,16 @@ zb_engine_loop_state "$STATE_FILE" "build-test" 2 5 "in_progress"
 # Load the cycle template.
 load_template "$FIXT/cycle-converges-iter2.yaml"
 
+# Before each run: test's finding meant for build and a change of build's for
+# test to state its status on, so each member has work (D: a member nothing
+# waits on is skipped).
+# _seed_recs change: only the change (build finished its part before the stop).
+_seed_recs() {
+    rm -rf "$ZBUILD_STATE_DIR/artifacts"
+    [[ "${1:-}" == change ]] || zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
+    ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-resume-loop}" ZBUILD_STAGE_TRY=1 zb_test_change_record "$ZBUILD_STATE_DIR/artifacts" core/x.sh > /dev/null
+}
+
 # Mock cycle_dispatch_stage: record the first iter dispatched and whether iter=1
 # was ever dispatched. cycle_dispatch_stage is the entry point for dispatching
 # individual stages inside a cycle iteration; if any iter=1 stage were dispatched
@@ -84,7 +94,7 @@ export _ZBUILD_RESUME_ACTIVE=true
 # When — the cycle orchestrator's run body executes. Before this change: loop
 #   starts at iter=1. After: reads current_iter=2 and starts at iter 2.
 set +e
-cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
+_seed_recs; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
 _s7_rc=$?
 set -e
 
@@ -140,7 +150,7 @@ cycle_dispatch_stage() {
 # When — cycle_orchestrator_run executes (simulating a nested-loop re-entry after
 #   the outer resume consumed the resume flag).
 set +e
-cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
+_seed_recs; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
 _s7_nested_rc=$?
 set -e
 
@@ -181,7 +191,7 @@ cycle_dispatch_stage() {
 
 # When — cycle_orchestrator_run executes with no resume flag (fresh run).
 set +e
-cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
+_seed_recs; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
 _s7_fresh_rc=$?
 set -e
 
@@ -231,7 +241,7 @@ zb_stub_reports_tests test
 
 # When — cycle orchestrator runs a fresh iteration 1 (no resume).
 set +e
-cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
+_seed_recs; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
 _s7w_rc=$?
 set -e
 
@@ -303,7 +313,7 @@ zb_stub_reports_tests test
 #   dispatches members of iter k (iter 2). "build" is complete; "test" is pending.
 set +e
 export _ZBUILD_RESUME_ACTIVE=true
-cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
+_seed_recs change; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
 _cmbr1_rc=$?
 set -e
 
@@ -326,6 +336,22 @@ assert_eq \
 assert_eq \
     "[#1805/DSCMBR-1] stage.start emitted for 'test' in iter 2 (interrupted cycle member dispatched on resume)" \
     "1" "$_CMBR1_TEST_DISPATCHED"
+
+# D (SRE review on D-1): the interrupted member runs on resume even when nothing
+# waits on it — it stated its status on the change before it was stopped.
+: > "$ZBUILD_EVENTS_JSONL"
+jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
+zb_engine_loop_state "$STATE_FILE" "build-test" 2 5 "in_progress"
+jq '.stage_statuses.build = "complete" | .stage_statuses.test = "aborted"' "$STATE_FILE" \
+    > "${STATE_FILE}.cmbr2.tmp" && mv "${STATE_FILE}.cmbr2.tmp" "$STATE_FILE"
+_CMBR1_BUILD_DISPATCHED=0; _CMBR1_TEST_DISPATCHED=0
+set +e
+_seed_recs change; zb_test_turn "$ZBUILD_STATE_DIR/artifacts" test
+export _ZBUILD_RESUME_ACTIVE=true
+cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
+set -e
+assert_eq "[#1805/DSCMBR-1] the interrupted 'test' is dispatched on resume though nothing waits on it (D)" \
+    "1|0" "$_CMBR1_TEST_DISPATCHED|$(jq -r 'select(.type == "cycle.member.skipped" and .data.stage == "test") | 1' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | grep -c . || true)"
 
 # ── [#1805/DSCMBR-1] iter=1 scenario: most common interruption point ────────────
 # Red-team finding: DSCMBR-1 skip guard must work for any interrupted iteration,
@@ -377,7 +403,7 @@ zb_stub_reports_tests test
 #   dispatches members of iter 1. "build" is complete; "test" is pending.
 set +e
 export _ZBUILD_RESUME_ACTIVE=true
-cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
+_seed_recs change; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
 _cmbr1i1_rc=$?
 set -e
 
@@ -424,7 +450,7 @@ cycle_dispatch_stage() {
 zb_stub_reports_tests test
 set +e
 export _ZBUILD_RESUME_ACTIVE=true
-cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
+_seed_recs; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
 set -e
 assert_contains "[#1805/DSCMBR-1] build runs in round 2 (round 2 had not run it)" "$_B_RAN" "build@2"
 assert_contains "[#1805/DSCMBR-1] test runs in round 2 (round 2 had not run it)" "$_B_RAN" "test@2"

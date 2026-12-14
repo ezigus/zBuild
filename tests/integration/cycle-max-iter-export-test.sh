@@ -31,6 +31,7 @@ defaults:
   strategy: fanout
 
 flow:
+  - intake
   - outer_loop
 
 outer_loop:
@@ -48,13 +49,20 @@ design_loop:
   max_iterations: 2
   on_max: halt
 
+intake:
 design:
 impact:
 EOF
+# Intake's requirement before the loop (intake is in the run, so its records
+# are read), so design has work (D: a member nothing
+# waits on is skipped); design states its status on it.
+# shellcheck disable=SC2329  # called by _run
+_run_seed() { local _rq=""; ZBUILD_RUN_ID=x ZBUILD_STAGE_TRY=1 zb_rec_new_v _rq "$ART/intake-records.json" intake requirement RQFLAG "the tool reads the flag once" > /dev/null; }
 # The stub records what each member sees; every member passes.
 # shellcheck disable=SC2329  # called by the orchestrator
 cycle_dispatch_stage() {
     printf '%s|max=%s\n' "$1" "${ZBUILD_CYCLE_MAX_ITER:-unset}" >> "$LOG"
+    [[ "$1" == design ]] && zb_test_turn "$ART" design
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; _CYCLE_DISPATCH_REPORT="{}"
     _CYCLE_DISPATCH_DISPOSITION=""; _CYCLE_DISPATCH_REASON=""
     return 0

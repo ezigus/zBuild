@@ -60,6 +60,7 @@ defaults:
   strategy: fanout
 
 flow:
+  - intake
   - outer_loop
 
 outer_loop:
@@ -79,6 +80,7 @@ build_loop:
   max_iterations: 1
   on_max: continue
 
+intake:
 design:
 build:
 test:
@@ -93,9 +95,12 @@ ART="$ZBUILD_STATE_DIR/artifacts"
 # finding open for the stage that can fix it; one that passes closes its own.
 # review is a test stage with records (a role no real plugin takes).
 zb_test_hold_stage review:RV:finding:reviewer
-_hold() {   # _hold <stage> <word> <fix-kind>
-    if [[ "$2" == pass ]]; then zb_test_hold_loop "$ART" "$1" "$3" close
-    else zb_test_hold_loop "$ART" "$1" "$3" open; fi
+# Each stand-in answers what waits on it and makes what its stage makes, as
+# its records would (D, #2738: a member nothing waits on is skipped). A design
+# that fails still writes its parts, and its own finding waits on it.
+_design_turn() {   # _design_turn <word>
+    if [[ "$1" == pass ]]; then zb_test_turn "$ART" design make design-part
+    else zb_test_turn "$ART" design open design-part make design-part; fi
 }
 # shellcheck disable=SC2329  # called by the orchestrator
 cycle_dispatch_stage() {
@@ -104,7 +109,11 @@ cycle_dispatch_stage() {
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; _CYCLE_DISPATCH_REPORT="{}"
     [[ "$stage" == design && "${DESIGN_VERDICT:-${DESIGN:-pass}}" == fail ]] && _CYCLE_DISPATCH_VERDICT="fail"
     [[ "$stage" == design && -n "${DESIGN_BROKE:-}" ]] && _CYCLE_DISPATCH_VERDICT="error"
-    [[ "$stage" == design ]] && _hold design "${DESIGN_HOLD:-${DESIGN:-pass}}" design-part
+    case "$stage" in
+        design) _design_turn "${DESIGN_HOLD:-${DESIGN:-pass}}" ;;
+        build) zb_test_turn "$ART" build make change ;;
+        test) zb_test_turn "$ART" test ;;
+    esac
     return 0
 }
 
@@ -113,6 +122,10 @@ _run() {   # _run <template>
     local sf="$ZBUILD_STATE_DIR/pipeline-state.json"
     rm -f "$sf" "$sf.bak" "$sf.lock"
     rm -rf "$ART"
+    # Intake's requirement, before the loop: design has work. Review's finding
+    # meant for build: the review has a change to judge once build answers it.
+    local _rq=""; zb_rec_new_v _rq "$ART/intake-records.json" intake requirement RQFLAG "the tool reads the flag once" > /dev/null
+    zb_test_hold_loop "$ART" review change open
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$sf"
     _TPL_STAGES=(); _TPL_CYCLES=()
     load_template "$1" >/dev/null 2>&1 || { echo "load_template failed" >&2; return 99; }
@@ -174,6 +187,7 @@ defaults:
   strategy: fanout
 
 flow:
+  - intake
   - outer_loop
 
 outer_loop:
@@ -195,6 +209,7 @@ build_loop:
   max_iterations: 3
   on_max: continue
 
+intake:
 design:
 build:
 test:
@@ -208,24 +223,22 @@ cycle_dispatch_stage() {
     n="$(grep -c "^$stage|" "$LOG")"
     case "$stage" in
         design) [[ "${DESIGN:-pass}" == fail ]] && _CYCLE_DISPATCH_VERDICT="fail"
-                _hold design "${DESIGN:-pass}" design-part
                 # design answers what build left for it, as the real design does
                 # (audit C2: a finding still waiting on it after its turn fails it).
-                [[ "${DESIGN:-pass}" == fail ]] || zb_test_answer_hold "$ART" design build ;;
-        test)   [[ "${TEST:-pass}" == fail ]] && _CYCLE_DISPATCH_VERDICT="fail"
-                _hold test "${TEST:-pass}" change ;;
+                _design_turn "${DESIGN:-pass}" ;;
+        test)   if [[ "${TEST:-pass}" == fail ]]; then _CYCLE_DISPATCH_VERDICT="fail"; zb_test_turn "$ART" test open change
+                else zb_test_turn "$ART" test; fi ;;
         build)  local _bw; _bw="$(cut -d, -f"$n" <<< "${BUILD:-pass}")"
                 case "$_bw" in
                     ends) _CYCLE_DISPATCH_VERDICT="fail"; _CYCLE_DISPATCH_REPORT='{"ends_round":true}'
-                          _hold build open design-part ;;
-                    fail) _CYCLE_DISPATCH_VERDICT="fail"; _hold build open change ;;
-                    *)    _hold build pass change
-                          # build answers what is meant for it, as the real build does.
-                          zb_test_answer_hold "$ART" build review; zb_test_answer_hold "$ART" build test ;;
+                          zb_test_hold_loop "$ART" build design-part open ;;
+                    fail) _CYCLE_DISPATCH_VERDICT="fail"; zb_test_hold_loop "$ART" build change open ;;
+                    # build answers what is meant for it, as the real build does.
+                    *)    zb_test_turn "$ART" build make change ;;
                 esac ;;
         review) local _rw; _rw="$(cut -d, -f"$n" <<< "${REVIEW:-pass,pass}")"
-                [[ "$_rw" == fail ]] && _CYCLE_DISPATCH_VERDICT="fail"
-                _hold review "$_rw" change ;;
+                if [[ "$_rw" == fail ]]; then _CYCLE_DISPATCH_VERDICT="fail"; zb_test_turn "$ART" review open change
+                else zb_test_turn "$ART" review; fi ;;
     esac
     return 0
 }
@@ -239,14 +252,16 @@ assert_contains "[R5] ...the reason names design" "${_CYCLE_LAST_TERMINATED_REAS
 
 TEST=fail _run "$TPL_NESTED"
 assert_eq "[R6] tests fail every round: 3 rounds, not 6" "3" "$(_count test)"
-assert_eq "[R6] ...design runs every round" "3" "$(_count design)"
+# D (#2738, ADR-068 §1 amended): design runs when something waits on it, not
+# every round — the tests' finding is for build.
+assert_eq "[R6] ...design runs once: nothing after round 1 waits on it" "1" "$(_count design)"
 assert_eq "[R6] ...no review on a change whose tests fail" "0" "$(_count review)"
 assert_eq "[R6] ...the run ends failed" "1" "$RUN_RC"
 assert_contains "[R6] ...the reason names the inner loop" "${_CYCLE_LAST_TERMINATED_REASON:-}" "build_loop"
 
 REVIEW=fail,pass _run "$TPL_NESTED"
 assert_eq "[R7] the review fails once: it sends the change round one more time" "2" "$(_count review)"
-assert_eq "[R7] ...design runs again for that round" "2" "$(_count design)"
+assert_eq "[R7] ...design does not run again: the review's finding is for build (D)" "1" "$(_count design)"
 assert_eq "[R7] ...the run converges" "0" "$RUN_RC"
 
 REVIEW=fail,fail _run "$TPL_NESTED"

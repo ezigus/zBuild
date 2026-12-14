@@ -151,7 +151,6 @@ own-code|tests/unit/engine-stage-reports-test.sh|( zbuild_has_flock() { return 1
 own-code|tests/unit/core-output-stage-io-visual-test.sh|template_stage_io_dests()      { printf '%s\n' "$_MOCK_DESTS"; }
 own-code|tests/unit/core-output-stage-io-visual-test.sh|template_stage_io_tail_lines() { printf ''; }
 own-code|tests/unit/core-output-stage-io-visual-test.sh|template_stage_io_redact()     { printf ''; }
-own-code|tests/unit/core-pipeline-cycle-stall-break-test.sh|_cycle_tree_fingerprint() { printf 'x\n' >> "$_FP_COUNTER"; printf 'fp-%s' "$(wc -l < "$_FP_COUNTER" | tr -d ' ')"; }
 own-code|tests/unit/pr-open-detached-head-test.sh|( cd "$REPO" && zbuild_keep_head_on_branch() { ZBUILD_HEAD_OUTCOME="error"; return 2; }
 own-code|tests/unit/pr-open-detached-head-test.sh|( cd "$REPO" && zbuild_keep_head_on_branch() { ZBUILD_HEAD_OUTCOME="error"; return 2; }
 own-code|tests/unit/design-check-every-part-test.sh|route_to_model() { printf '%s' "$2" >> "$_P_FILE"; printf '%s' "$_REPLY"; return 0; }

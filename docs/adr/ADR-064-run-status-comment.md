@@ -1,6 +1,6 @@
 # ADR-064 — One live run-status comment per run
 
-**Status:** Proposed (2026-09-18); amended 2026-12-13 (audit C4: a row says what the records say — failed or finished, open records, records counted, restored records files shown); amended 2026-12-04 (#2677: a stage's records that cannot be written are said in zb_rec_status_line's words)
+**Status:** Proposed (2026-09-18); amended 2026-12-14 (audit D: a row `skipped — nothing waits on it`; the reused row gone); amended 2026-12-13 (audit C4: a row says what the records say — failed or finished, open records, records counted, restored records files shown); amended 2026-12-04 (#2677: a stage's records that cannot be written are said in zb_rec_status_line's words)
 **Amended:** 2026-11-29 (#2663) — a run that hands its PR off shows **delivering** and keeps its holder line until post-run finishes it; post-run finishes this run's comment, never another run's (§4; see the amendment below). 2026-11-28 (#2534) — a run refused for a claim ends "did not start" (§4; see the amendment below). 2026-11-27 (#2640) — a member a requirement held back has its own row; a try the engine did not run again says why (§4; see the amendment below). 2026-11-26 (#2627) — a row shows every finding its try wrote, from each of the stage's results (§4). 2026-11-24 (#2607) — a reason the stop line has no words for is shown as written; the end-of-run steps take no stage's row (§4). 2026-11-22 (#2586) — the header of a run that ended says why and names each blocker; the open items are read from every stage's result (§4; see the amendment below).
 **Amended:** 2026-11-06 (#2480) — a row shows what a stage said as text, names the round of every loop it is in, and says each finding once (§4; see the amendment below).
 **Amended:** 2026-10-14 (#2378) — the open items list only results this run wrote. Hydrate restores an earlier run's results with their saved times; one older than this run's start belongs to a stage that did not run this time, and is left out. *(Audit C4, 2026-12-13: a restored records file is not left out — the done rule reads it.)*
@@ -71,7 +71,10 @@ Two constraints shaped where it lives:
    `stage.complete`, `stage.fail` and `plugin.run.error` close it — by seq when
    they carry one, else the latest open row for that stage name (`stage.fail`
    and the cycle-unit `stage.complete` fire after the label is unset).
-   `cycle.iteration.reused` collapses to one row per iteration. A row that
+   A member not run in a round is its own row saying why: `not run — <what
+   it requires> failed` (#2640) or `skipped — nothing waits on it` (audit D,
+   2026-12-14; it replaced the one row per round of members reused on an
+   unchanged tree, `cycle.iteration.reused`, gone). A row that
    never closes keeps its start — that is the row a killed stage leaves
    behind.
 
@@ -458,3 +461,4 @@ Decided with the user 2026-12-13 (audit F33, F18; ADR-077's one rule for failed,
 - Amendment 2026-12-02 (#2676) §4 (a record drawn into the comment is escaped by the record renderer) → `tests/unit/record-render-test.sh` D3, D5, D7, D12, D14–D16
 - Amendment 2026-12-04 (#2677: a records write that fails; a stage's records drawn for people from the saved copy, R6) → `plugins/tool/test/tests/records-unit-test.sh` R5; `tests/unit/run-stop-names-blocker-test.sh` B2 (an open record an item, by its id once saved, with why), B5 (the header names it), B7 (no item of the result's beside), B9 (an unsaved one a new finding); `tests/unit/status-row-findings-test.sh` W13 (the row names the open records; a closed one and an unsaved id never), W9; `tests/unit/records-saved-copy-test.sh` S1–S3 (the saved copy)
 - Amendment 2026-12-13 (audit C4: a row says what the records say) → `tests/unit/status-row-records-words-test.sh` RW1–RW15; `tests/unit/loop-waits-test.sh` LW13; `tests/unit/status-row-findings-test.sh` W1, W2, W5–W9; `tests/unit/run-status-comment-render-test.sh` SPEC-3; `tests/unit/run-status-retry-row-test.sh` T7; `tests/integration/map-members-reported-test.sh` MR2; `tests/unit/run-status-render-time-test.sh` SPEC-1; `tests/integration/always-run-exit-paths-test.sh` SPEC-7
+- Amendment 2026-12-14 (audit D: a row `skipped — nothing waits on it`; the reused row gone) → `tests/integration/loop-member-waits-test.sh` W2 (the row names the member and why it did not run); `tests/unit/run-status-comment-render-test.sh` SPEC-3 (skipped rows, no reused row)

@@ -35,6 +35,9 @@ _seed() {
     rm -f "$STATE_FILE" "${STATE_FILE}.bak" "${STATE_FILE}.lock"
     rm -rf "$ZBUILD_STATE_DIR/artifacts"
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
+    # test's finding meant for build, open before the loop: build has work
+    # (D: a member nothing waits on is skipped).
+    zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
 }
 
 # Mock hook scoped by global MOCK_VERDICTS map (stage→csv-of-verdicts)
@@ -52,16 +55,18 @@ cycle_dispatch_stage() {
             local idx=$(( iter - 1 ))
             [[ $idx -ge ${#vs[@]} ]] && idx=$(( ${#vs[@]} - 1 ))
             _CYCLE_DISPATCH_VERDICT="${vs[$idx]}"
-            # A failing test keeps a finding for build open; a pass closes it
-            # (audit C1: the loop ends by its records).
-            [[ "$stage" == test ]] && zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change \
-                "$([[ "${vs[$idx]}" == fail ]] && echo open || echo close)"
+            # A failing test raises its finding for build again; a pass closes
+            # it (audit C1: the loop ends by its records). Each stand-in answers
+            # what waits on it, as its records would; a failed one answers nothing.
+            if [[ "$stage" == test && "${vs[$idx]}" == fail ]]; then zb_test_turn "$ZBUILD_STATE_DIR/artifacts" test open change
+            elif [[ "${vs[$idx]}" != fail ]]; then zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$stage"; fi
             [[ "${vs[$idx]}" == "fail" ]] && _CYCLE_DISPATCH_STATUS="failed" || _CYCLE_DISPATCH_STATUS="complete"
             [[ "${vs[$idx]}" == "fail" ]] && return 1
             return 0
         fi
     done
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"
+    zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$stage"
     return 0
 }
 # #2189: the stub plays the test stage, which reports a test count.
@@ -289,6 +294,7 @@ cycle_dispatch_stage() {
         return 1
     fi
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"
+    zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$stage"
     return 0
 }
 # #2189: the stub plays the test stage, which reports a test count.
@@ -338,9 +344,10 @@ _seed
 load_template "$FIXT/cycle-max-iter.yaml"
 cycle_dispatch_stage() {
     if [[ "$1" == "test" ]]; then
-        zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
+        zb_test_turn "$ZBUILD_STATE_DIR/artifacts" test open change
         _CYCLE_DISPATCH_VERDICT="fail"; _CYCLE_DISPATCH_STATUS="failed"; return 1
     fi
+    zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$1"
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; return 0
 }
 eval "_t16_saved_$(declare -f _cycle_apply_feedback)"

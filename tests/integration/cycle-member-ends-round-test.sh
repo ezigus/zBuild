@@ -25,6 +25,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+source $REPO_ROOT/scripts/lib/record-file.sh
+export ZBUILD_RUN_ID=r ZBUILD_STAGE_TRY=1 ZBUILD_PLUGINS_ROOT=$REPO_ROOT/plugins
 print_test_header "a stage can end its loop's round early (ADR-068 §3)"
 setup_test_env "cycle-member-ends-round"
 
@@ -62,6 +64,7 @@ defaults:
   strategy: fanout
 
 flow:
+  - intake
   - build_loop
 
 build_loop:
@@ -74,6 +77,7 @@ build_loop:
   max_iterations: 3
   on_max: halt
 
+intake:
 design:
 test-author:
   blocking: true
@@ -92,12 +96,11 @@ cycle_dispatch_stage() {
     local stage="$1" iter="$2" w
     printf '%s|iter=%s\n' "$stage" "$iter" >> "$LOG"
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; _CYCLE_DISPATCH_REPORT="{}"
-    [[ "$stage" == design ]] && zb_test_answer_hold "$ART" design test-author
-    [[ "$stage" == test-author ]] || return 0
+    case "$stage" in design) zb_test_turn "$ART" design make design-part; return 0 ;; build) zb_test_turn "$ART" build make change; return 0 ;; esac
     w="$(cut -d, -f"$iter" <<< "$WRITER")"
     case "$w" in
-        pass) zb_test_hold_loop "$ART" test-author design-part close ;;
-        *)              zb_test_hold_loop "$ART" test-author design-part open ;;
+        pass) zb_test_turn "$ART" test-author make test ;;
+        *)    zb_test_turn "$ART" test-author open design-part make test ;;
     esac
     case "$w" in
         ends)      _CYCLE_DISPATCH_VERDICT="fail"; _CYCLE_DISPATCH_REPORT='{"ends_round":true}'; return 1 ;;
@@ -115,6 +118,7 @@ _run() {
     rm -f "$sf" "$sf.bak" "$sf.lock"
     rm -rf "$ART"
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$sf"
+    local _rq; zb_rec_new_v _rq "$ART/intake-records.json" intake requirement RQFLAG "the tool reads the flag once" >/dev/null
     _TPL_STAGES=(); _TPL_CYCLES=()
     load_template "$TPL" >/dev/null 2>&1 || { echo "load_template failed" >&2; return 99; }
     cycle_orchestrator_run build_loop "$ZBUILD_STATE_DIR" "$sf" >/dev/null 2>&1

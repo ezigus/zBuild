@@ -68,7 +68,6 @@ _build_steps_check() {
                 R) refused[$_a]=1; _BUILD_STEP_VAL=$((_BUILD_STEP_VAL + 1)) ;;
                 # What the trace check reads (_build_trace_check), in this one read.
                 TH) _BUILD_TRACE_PRE+="H"$'\t'"$_a"$'\n' ;;
-                TN) _BUILD_TRACE_PRE+="N"$'\t'"$_a"$'\n' ;;
             esac
         done < <(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'def one: gsub("[\u0000-\u001f]"; " ");
             . as $d
@@ -78,11 +77,9 @@ _build_steps_check() {
             (.records[]? | select(rec_isfinding and rec_live and .fields.type == "handed") | (.fields.about | strings) | "H\u001f\(.)"),
             (.records[]? | select(rec_isfinding and rec_live and .fields.check == "validator:step") | "R\u001f\([(.fields.about | strings)][0] // "")"),
             ((.records // []) as $r
-             | ([$r[] | select(rec_isfinding and rec_live and .fields.type == "handed") | (.fields.about | strings)] as $a
-                | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
-                | "TH\u001f" + (.text | split(" traces to no design step")[0] | gsub("[\t\n\u001f]"; " "))),
-               (($r[] | select(.kind == "change") | .fields.quote // empty), (.answers[]? | select(.state == "fixed") | .quote // empty)
-                | "TN\u001f" + (tostring | gsub("[\t\n\u001f]"; " "))))' "$rec" 2>/dev/null)
+             | [$r[] | select(rec_isfinding and rec_live and .fields.type == "handed") | (.fields.about | strings)] as $a
+             | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
+             | "TH\u001f" + (.text | split(" traces to no design step")[0] | gsub("[\t\n\u001f]"; " ")))' "$rec" 2>/dev/null)
         _BUILD_TRACE_PRE_FOR="$rec"
     fi
     zbuild_resolve_merge_base_v base "$repo" 2>/dev/null || true

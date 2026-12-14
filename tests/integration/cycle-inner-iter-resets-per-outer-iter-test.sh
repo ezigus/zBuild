@@ -42,6 +42,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+source $REPO_ROOT/scripts/lib/record-file.sh
 print_test_header "inner cycle iter+history reset per outer iter (Wave 19-D-2 #732)"
 setup_test_env "cycle-inner-iter-resets-per-outer"
 
@@ -111,15 +112,11 @@ cycle_dispatch_stage() {
     local stage="$1" iter="$2"
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_VERDICT_RAW="pass"
     case "$stage" in
-        test)
-            if (( iter < 2 )); then zb_test_hold_loop "$ART" test change open
-            else zb_test_hold_loop "$ART" test change close; fi
-            ;;
+        build) zb_test_turn "$ART" build make change ;;
+        test) if (( iter < 2 )); then zb_test_turn "$ART" test open change; else zb_test_turn "$ART" test; fi ;;
         review)
             _OUTER_ITER_OBSERVED=$(( _OUTER_ITER_OBSERVED + 1 ))
-            if [[ $_OUTER_ITER_OBSERVED -eq 1 ]]; then zb_test_hold_loop "$ART" review issue-text open
-            else zb_test_hold_loop "$ART" review issue-text close; fi
-            ;;
+            if [[ $_OUTER_ITER_OBSERVED -eq 1 ]]; then zb_test_turn "$ART" review open change; else zb_test_turn "$ART" review; fi ;;
     esac
     _CYCLE_DISPATCH_STATUS="complete"
     return 0
@@ -129,6 +126,7 @@ cycle_dispatch_stage() {
 source "$REPO_ROOT/core/pipeline/template.sh"
 _TPL_STAGES=(); _TPL_CYCLES=()
 load_template "$TPL" || assert_fail "template load"
+zb_test_hold_loop "$ART" review change open
 
 set +e; cycle_orchestrator_run "build_review_cycle" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
 

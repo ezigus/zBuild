@@ -1,6 +1,6 @@
 # ADR-040 — Composable gate / lens taxonomy (the convergence-path invariant)
 
-**Status:** Accepted (2026-06-27); amended 2026-12-09 (#2679, §3: a lens finding names the kinds that must change); amended 2026-12-04 (#2694, §3: the correctness lens reports a fix that leaves the outcome open; the scope lens does not report one that closes it); amended 2026-11-27 (#2639, §3: the tests lens reports a mock reply holding what our own code writes); amended 2026-11-26 (#2630, §3: a tests lens; the correctness lens keeps logic; a suspicion sends the change round once); amended 2026-11-26 (#1722, #2372 amendment: the acceptance check's closing event carries the result's outcome and reason); amended 2026-11-26 (#2615, §3: behaviour the issue asks for that no requirement covers is fix: design); amended 2026-11-22 (#2584, §3: the lens job texts ask about partial reads, data trusted without knowing its writer, calls with no timeout, what an interrupt leaves behind, tests that reach real services and Enforced-by entries; "fails loudly" means an event or a status line); amended 2026-11-16 (#2556: the shape floor is gone; a run-shaping change always runs the shape tests); amended 2026-11-15 (#2548, §3: each lens's job is its own text, ADR-038); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; what this ADR says of a parallel group is history, and a map runs stages at once).
+**Status:** Accepted (2026-06-27); amended 2026-12-14 (audit D: a low finding fails the lens; a note is its status); amended 2026-12-09 (#2679, §3: a lens finding names the kinds that must change); amended 2026-12-04 (#2694, §3: the correctness lens reports a fix that leaves the outcome open; the scope lens does not report one that closes it); amended 2026-11-27 (#2639, §3: the tests lens reports a mock reply holding what our own code writes); amended 2026-11-26 (#2630, §3: a tests lens; the correctness lens keeps logic; a suspicion sends the change round once); amended 2026-11-26 (#1722, #2372 amendment: the acceptance check's closing event carries the result's outcome and reason); amended 2026-11-26 (#2615, §3: behaviour the issue asks for that no requirement covers is fix: design); amended 2026-11-22 (#2584, §3: the lens job texts ask about partial reads, data trusted without knowing its writer, calls with no timeout, what an interrupt leaves behind, tests that reach real services and Enforced-by entries; "fails loudly" means an event or a status line); amended 2026-11-16 (#2556: the shape floor is gone; a run-shaping change always runs the shape tests); amended 2026-11-15 (#2548, §3: each lens's job is its own text, ADR-038); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; what this ADR says of a parallel group is history, and a map runs stages at once).
 **Related** — dispositions below are **PLANNED** (declared here, executed in later issues of EPIC #1129 alongside the code that lands the decomposition); **this PR edits no existing ADR**:
 - evolve-planned: ADR-037 (the objective-gate *monolith* decomposes into many first-class `kind: tool` gate stages + a gate-aggregator; ADR-037's two-layer invariant is preserved and made machine-enforced)
 - supersede-planned: ADR-038 (its single-stage packaging of the lens fan-out is replaced by composable `kind: agent` lens stages + a review-aggregator; the lens *content* and evidence-fed contract are kept)
@@ -501,7 +501,7 @@ Enforced by: `tests/unit/unclear-questions-shown-test.sh` Q4 (the PR body shows 
 When a lens fails was written into review-lens's code ("a high or critical problem the change
 introduced"). A stage's group in the template now says it: `fail_on:` lists the severities of a problem
 the change introduced that make the stage fail (`review_lenses: fail_on: [high, critical]` in simple.yaml
-and deployed.yaml). The engine passes it to the stage as `_TPL_STAGE_FAIL_ON_<stage>`; a lens with no
+and deployed.yaml; *now `[low, medium, high, critical]`, amendment 2026-12-14*). The engine passes it to the stage as `_TPL_STAGE_FAIL_ON_<stage>`; a lens with no
 list never fails. Whether a failing lens blocks anything stays the template's too (§4, #2368 part 1).
 
 Enforced by: `tests/unit/lens-fail-rule-test.sh` F1–F3.
@@ -622,7 +622,7 @@ The lens group ran after `delivery_loop`, so no stage that could fix a finding r
   and the loop runs it with `map_group_run` (`core/pipeline/strategies/map.sh`), the same function the
   runner uses for a group in the top-level flow.
 - **What sends the run back:** a finding at `medium` or above that the change introduced
-  (`fail_on: [medium, high, critical]`). The lens writes such findings to one output per topic
+  (`fail_on: [medium, high, critical]`; *superseded 2026-12-14: low included, amendment below*). The lens writes such findings to one output per topic
   (ADR-071 §1): `code` and `test` findings to `lens-<id>-code-result.json` (`code-findings`, read by
   test-author and build), `design` findings to `lens-<id>-design-result.json` (`requirement-findings`,
   read by design). Each is numbered and fails when it holds a finding, so the run's open items list them.
@@ -788,3 +788,7 @@ Superseded: every statement that a loop's `exit_when` names its must-pass member
 ## Amendment 2026-12-13 (ADR-078: stage files)
 
 Marker and member resolution is by the stage's own file (`runs:`), never by `provides.role`; the lenses are eight stages, `lens-<lens>`, each running review-lens. Enforced by `tests/unit/stage-files-test.sh` SF2, SF3; `tests/integration/map-review-lenses-dispatch-test.sh` SPEC-3.
+
+## Amendment 2026-12-14 (audit D, ADR-077) — a low finding fails the lens; a note is its status
+
+What sends the run back is now any finding the change introduced, low included: the shipped templates set `fail_on: [low, medium, high, critical]` (decided with the user 2026-12-14). A finding the change did not introduce is still a note, and the note is the lens's status `holds` on the record it is about, in its words (ADR-077, amendment 2026-12-14). Enforced by `tests/unit/lens-fail-rule-test.sh` F1, F3 and `plugins/agent/review-lens/tests/review-lens-loop-test.sh` R2.

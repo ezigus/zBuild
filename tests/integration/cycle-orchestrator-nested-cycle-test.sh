@@ -71,10 +71,11 @@ cycle_dispatch_stage() {
     printf '%s|iter=%s\n' "$stage" "$iter" >> "$DISPATCH_LOG"
     _CYCLE_DISPATCH_VERDICT="pass"
     _CYCLE_DISPATCH_STATUS="complete"
+    # Each stand-in answers what waits on it, as its records would (D: a
+    # member nothing waits on is skipped): build fixes test's finding, and
+    # test, its answer seen, closes it.
     case "$stage" in
-        build) _CYCLE_DISPATCH_VERDICT="pass" ;;
-        test)  _CYCLE_DISPATCH_VERDICT="pass" ;;
-        test_assessment) _CYCLE_DISPATCH_VERDICT="pass" ;;
+        build|test) zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$stage" ;;
     esac
     return 0
 }
@@ -90,6 +91,8 @@ set -e
 assert_eq "T1: nested template loads rc=0" "0" "$rc"
 
 # T2: outer cycle runs orchestrator; expected to converge on iter 1.
+# test's finding meant for build, open before the loop: build has work.
+zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
 set +e
 cycle_orchestrator_run "outer_cycle" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?
 set -e

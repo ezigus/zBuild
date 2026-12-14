@@ -93,11 +93,16 @@ if [[ "$_in" == *"judge each of test-author's test records"* ]]; then
     exit 0
 fi
 _ids=(DSFRST-1 DSSCND-1 DSTHRD-1)
+_parts=("${_ids[@]}" DSWIRE-1)
 printf '%s' "$_in" > "$FAKE_DIR/prompt.$(( $(wc -l < "$FAKE_DIR/calls") + 1 ))"
 echo x >> "$FAKE_DIR/calls"
 n="$(wc -l < "$FAKE_DIR/calls" | tr -d ' ')"
 [[ "${FAKE_NOWRITE:-0}" == "1" ]] || printf 'assert_eq "[%s] assertion %s" "1" "$v"\n' "${_ids[$(( (n - 1) % 3 ))]}" "$n" >> "$FAKE_REPO/tests/acc-test.sh"
 grep -c 'assertion' "$FAKE_REPO/tests/acc-test.sh" >> "$FAKE_DIR/commits-seen" || true
+# Its status on each design part it sees, on its first call, in its reply file
+# (asked in the engine's rules for every stage; decided with the user 2026-12-14).
+rf="$(grep -m1 -oE '/[^ ]*/test-author-reply\.txt' <<< "$_in")"
+[[ "$n" == 1 && -n "$rf" ]] && printf '%s: holds — it is the requirement\n\n' "${_parts[@]}" > "$rf"
 if [[ "${FAKE_DONE_AT:-0}" != "0" && "$n" -ge "$FAKE_DONE_AT" ]]; then last=LOOP_COMPLETE; else last="wrote ${_ids[$(( (n - 1) % 3 ))]}"; fi
 jq -n --arg r "$(printf 'done some\n%s' "$last")" '{type:"result",result:$r,usage:{input_tokens:1,output_tokens:1}}'
 MOCK

@@ -126,11 +126,31 @@ _cycle_member_from_state() {
     _cycle_round_note "$1" "$_cms_v" "$_cms_st"
 }
 
+# _cycle_member_unwaited_v <var> <member> — "nothing waits on it" when
+# <member> keeps records (the run's seen or makers lists name it) and no open
+# record waits on it; empty otherwise (audit D, F11). A member that keeps none,
+# or whose records cannot be read, is never skipped.
+_cycle_member_unwaited_v() {
+    local -n _cmu="$1"; _cmu=""
+    local _cmu_r="${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" _cmu_sd="${state_dir:-${ZBUILD_STATE_DIR:-.}}"
+    local _cmu_id _cmu_s="" _cmu_m="" _cmu_t="" _cmu_w=""
+    _zb_lw_ids_v _cmu_id "$_cmu_r" "$2"; _cmu_id="${_cmu_id// /}"
+    [[ -n "$_cmu_id" ]] && zb_records_seen_run_v _cmu_s && zb_records_makers_run_v _cmu_m || return 0
+    for _cmu_t in $_cmu_s $_cmu_m; do
+        _cmu_t="${_cmu_t#!}"; [[ ",${_cmu_t#*:}," == *",$_cmu_id,"* ]] && break
+        _cmu_t=""
+    done
+    [[ -n "$_cmu_t" ]] || return 0
+    zb_loop_waits_v _cmu_w "$_cmu_r" "$_cmu_sd" "$2" || return 0
+    [[ -n "$_cmu_w" ]] || _cmu="nothing waits on it"
+}
+
 # _cycle_round_note <member> <verdict> [status] — #2640 (ADR-068 §3): one that ran
 # unbroken (C2: its pass/fail not read); one that broke and blocks: round not done.
 _cycle_round_note() {
+    _CYCLE_BROKE_LAST=" ${_CYCLE_BROKE_LAST:-}"; _CYCLE_BROKE_LAST="${_CYCLE_BROKE_LAST// $1 / }"; _CYCLE_BROKE_LAST="${_CYCLE_BROKE_LAST# }"
     if [[ "${3:-complete}" == complete && "$2" != error ]]; then _CYCLE_ROUND_PASSED+="$1 "
-    else local _b="_TPL_STAGE_BLOCKING_${1//-/_}"; [[ "${!_b:-}" == false ]] || _CYCLE_ROUND_BROKE+="$1 "; fi
+    else _CYCLE_BROKE_LAST+="$1 "; local _b="_TPL_STAGE_BLOCKING_${1//-/_}"; [[ "${!_b:-}" == false ]] || _CYCLE_ROUND_BROKE+="$1 "; fi
     return 0
 }
 
@@ -177,60 +197,3 @@ _cycle_state_write_member_atomic() {
 # `cycle_dispatch_stage` is declared (test harness OR runner), call it; else
 # emit cycle.config.invalid and fail. Returns aggregate failure_count.
 # Sets globals: _CYCLE_LAST_VERDICTS_BLOB (JSON), _CYCLE_LAST_FAILURE_COUNT.
-# ─── #2117: an unchanged tree is not re-verified ────────────────────────────
-# _cycle_tree_fingerprint — HEAD plus a digest of `git status --porcelain`
-# (tracked edits AND untracked files); empty when not in a git tree, which
-# means "never reuse". Overridable by tests.
-_cycle_tree_fingerprint() {
-    local h st
-    h="$(git rev-parse HEAD 2>/dev/null || true)"
-    [[ -n "$h" ]] || return 0
-    st="$(git status --porcelain 2>/dev/null | LC_ALL=C sort | cksum)"
-    printf '%s-%s' "$h" "${st%% *}"
-}
-
-# _cycle_member_reusable <member> — the previous verified iteration's entry for
-# <member> is one the same tree would give again: it finished without breaking
-# (#2117, #2170: pass or fail alike; audit C2: its word is never read). A member
-# whose manifest declares `capabilities.iteration_aware: true` (#2097) or whose
-# finding a later report did not reproduce (#2183) runs again; one that broke always does.
-_cycle_member_reusable() {
-    local s="$1" e st v
-    e="$(jq -c --arg s "$s" '.[$s] // empty' <<< "${_CYCLE_VERIFIED_BLOB:-{}}" 2>/dev/null || true)"
-    [[ -n "$e" ]] || return 1
-    st="$(jq -r '.status // ""' <<< "$e" 2>/dev/null || true)"
-    v="$(jq -r '.verdict // ""' <<< "$e" 2>/dev/null || true)"
-    [[ "$st" == "complete" && -n "$v" && "$v" != error ]] || return 1
-    _cycle_member_iteration_aware "$s" && return 1
-    _cycle_member_not_reproduced "$s" && return 1
-    return 0
-}
-
-# _cycle_member_not_reproduced <member> — a member of this cycle reported that a
-# finding did not reproduce (#2183): the next member the reuse scan reaches —
-# reuse starts right after the reporter, so the one after it in the flow, which
-# checked its work and raised the finding — runs again on the same tree, once. The report's paths are never read; neither is any member's word (C2).
-_cycle_member_not_reproduced() {
-    local s="$1"
-    [[ -n "${_CYCLE_NOT_REPRODUCED:-}" && "$_CYCLE_NOT_REPRODUCED" != "$s" ]] || return 1
-    _CYCLE_NOT_REPRODUCED=""   # consumed once
-    _cycle_emit "cycle.member.not_reproduced" "member=$s"
-    return 0
-}
-
-# _cycle_member_iteration_aware <member> — the member's manifest declares
-# capabilities.iteration_aware: true (its verdict depends on the iteration).
-_cycle_member_iteration_aware() {
-    local s="$1" plugins_root="${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" manifest v
-    # A capability is the code's: the plugin the member's stage file names (ADR-078).
-    declare -F zb_stage_plugin_dir_v >/dev/null 2>&1 || return 1
-    zb_stage_plugin_dir_v manifest "$s" "$plugins_root" 2>/dev/null || return 1
-    manifest+="/manifest.yaml"
-    [[ -f "$manifest" ]] || return 1
-    # Served from the manifest index (0 forks); yaml_get only under the cache
-    # kill switch (ADR-065 §4).
-    declare -F manifest_index_load >/dev/null 2>&1 && manifest_index_load "$plugins_root" 2>/dev/null || true
-    v="$(manifest_index_get "$manifest" capabilities.iteration_aware 2>/dev/null)" \
-        || yaml_get_v v "$manifest" "capabilities.iteration_aware" 2>/dev/null || true
-    [[ "${v%$'\n'}" == "true" ]]
-}

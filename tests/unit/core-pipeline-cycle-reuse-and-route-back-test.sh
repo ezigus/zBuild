@@ -18,6 +18,16 @@
 # its stages (audit C1) — the stub drives the decomposed gate roster.
 # #2191: split from core-pipeline-cycle-stall-break-test.sh (SPEC-5/6/7), which
 # ran past the 480s per-file timeout on loaded CI runners.
+# SPEC-5 [change] (D, decided with the user 2026-12-14) a failing test is not
+#     run again on a tree build did not change: nothing waits on it (was: its
+#     verdict reused, #2170); the loop runs out naming build
+# SPEC-7 [change] (D) build's answer to the finding on an unchanged tree runs
+#     its raiser again to check it, every round (was: a not_reproduced report,
+#     #2183); no verdict is copied
+# SPEC-8 [change] (C2; D) a member that finished is not run again for its
+#     word; one that broke runs again every round, though nothing waits on it;
+#     one that broke and then finished is not run again: only its LAST
+#     dispatch counts (tests lens on D-1)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,7 +38,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "build_test_cycle: reuse on an unchanged tree, re-verify a non-reproduction (#2170 #2183)"
+print_test_header "build_test_cycle: an unchanged tree runs only what waits (#2170 #2183, D)"
 setup_test_env "cycle-reuse-route-back"
 
 # shellcheck source=../lib/cycle-stall-break-fixture.sh
@@ -39,64 +49,46 @@ source "$REPO_ROOT/tests/lib/cycle-stall-break-fixture.sh"
 # tree was identical to the previous iteration's — and the 25-minute suite ran
 # again to fail the same way, five times. #2117 reused only PASSING members;
 # a deterministic member's failure on the same tree is just as reusable.
-print_test_section "SPEC-5: empty_diff on the tree a previous iteration FAILED ⇒ that failure is reused, not re-run"
+print_test_section "SPEC-5: a failing test is not run again on a tree build did not change"
 _GATE_VERDICT="fail"; _TEST_VERDICT="fail"; _AG_VERDICT="fail"
 _run_cycle "refail"
-_n_test_f="$(grep -c '"cycle.member.dispatch.complete".*"member":"test"' "$ZBUILD_EVENTS_JSONL" || true)"
-assert_eq "[SPEC-5] the FAILING test member is dispatched exactly ONCE across the 3 iterations" "1" "$_n_test_f"
-_n_reused="$(grep -c '"cycle.iteration.reused".*"member":"test"' "$ZBUILD_EVENTS_JSONL" || true)"
-assert_eq "[SPEC-5] …and reused on each of the other two" "2" "$_n_reused"
-# #2372: the acceptance check runs inside test, so its failure is test's,
-# reused with it (SPEC-5 above).
-_AG_VERDICT="pass"
-# #2271: no jump back. Audit C1: out of rounds with the failing test's finding
-# still open is unconverged (rc 1), naming what waits; the runner applies
-# on_max.
+_disp() { grep -c '"cycle.member.dispatch.complete".*"member":"'"$1"'"' "$ZBUILD_EVENTS_JSONL" || true; }
+_skips() { jq -r --arg m "$1" 'select(.type == "cycle.member.skipped" and .data.stage == $m) | 1' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | grep -c . || true; }
+assert_eq "[SPEC-5] the FAILING test member is dispatched exactly ONCE across the 3 iterations" "1" "$(_disp test)"
+# D (decided with the user 2026-12-14): the unchanged-tree shortcut is gone;
+# the test is not run again because nothing waits on it.
+assert_eq "[SPEC-5] …and skipped on each of the other two: nothing waits on it" "2" "$(_skips test)"
 assert_eq "[SPEC-5] out of rounds with the test's finding open ⇒ rc=1, outcome unconverged" "1 unconverged" "$_RUN_RC ${_CYCLE_LAST_OUTCOME:-unset}"
 assert_eq "[SPEC-5] …with reason max_iterations" "max_iterations" "${_CYCLE_LAST_TERMINATED_REASON:-}"
 assert_contains "[SPEC-5] …naming the finding that waits on build" "${_CYCLE_LAST_WAITS:-}" " build"
-_TEST_VERDICT="pass"
 
-# ─── SPEC-7 (#2183): a finding that did not reproduce is re-verified ───────
+# ─── SPEC-7 (#2183), in records: an answer the raiser must check runs it ──────
 # #1841 run 35802918016: the builder ran the named test 15 times, it passed
-# every time, and its prompt forbade saying so — six model calls and 92 minutes
-# went into proving a failure that does not exist on this tree. A stage may now
-# REPORT non-reproduction; it is not a verdict of done. The engine re-runs the
-# member that raised the finding, on the same tree, instead of reusing its
-# previous verdict — which is the only way to tell a real intermittent failure
-# from a stale one.
-print_test_section "SPEC-7: a reported non-reproduction re-runs the member that raised it"
-_GATE_VERDICT="fail"; _TEST_VERDICT="fail"; _AG_VERDICT="fail"
-# Baseline: an unchanged tree reuses the failing member exactly once (#2170).
-_BUILD_NOT_REPRODUCED=""
-_run_cycle "no-report"
-_n_base="$(grep -c '"cycle.member.dispatch.complete".*"member":"test"' "$ZBUILD_EVENTS_JSONL" || true)"
-assert_eq "[SPEC-7 guard] with no report the failing member is dispatched once and reused after" "1" "$_n_base"
-# With the report, the member that raised the finding is dispatched again on
-# that same unchanged tree — the only way to tell a real intermittent failure
-# from a stale one.
-_BUILD_NOT_REPRODUCED="tests/integration/per-run-state-isolation-test.sh"
-_run_cycle "not-repro"
-_n_repro="$(grep -c '"cycle.member.dispatch.complete".*"member":"test"' "$ZBUILD_EVENTS_JSONL" || true)"
-if [[ "${_n_repro:-0}" -gt "${_n_base:-0}" ]]; then
-    assert_pass "[SPEC-7] the reported member is re-run rather than reused (${_n_repro} vs ${_n_base} without the report)"
-else
-    assert_fail "[SPEC-7] the reported member is re-run rather than reused" \
-        "dispatched ${_n_repro}x with the report, ${_n_base}x without — the stale failure was reused"
-fi
-_BUILD_NOT_REPRODUCED=""
+# every time. Build now answers the finding (it changed nothing: fixed, or
+# wrong when it does not reproduce), and the member that raised it runs again
+# on the same tree to check the answer — never a verdict copied from an
+# earlier round (D, 2026-12-14: the shortcut and its not_reproduced report
+# are gone).
+print_test_section "SPEC-7: build answers the finding on an unchanged tree: its raiser runs again"
+_BUILD_ANSWERS=wrong _run_cycle "answered"
+assert_eq "[SPEC-7] build answers it wrong — not reproduced" "wrong|yes" \
+    "$(jq -r '[.answers[]? | select(.state == "wrong")][0] | "\(.state)|\(if (.text | test("not reproduced")) then "yes" else "no" end)"' "$TEST_TEMP_DIR/run-answered/state/artifacts/build-records.json" 2>/dev/null)"
+assert_eq "[SPEC-7] the test that raised it runs in every round, checking the answer" "3" "$(_disp test)"
+assert_eq "[SPEC-7] …no verdict is copied from an earlier round" "0" "$(grep -c '"cycle.iteration.reused"' "$ZBUILD_EVENTS_JSONL" || true)"
 _TEST_VERDICT="pass"; _AG_VERDICT="pass"
 
-# ─── [C2] SPEC-8 (audit C2, ADR-077): reuse reads whether it broke, never its word ─
-print_test_section "[C2] SPEC-8: an unchanged tree reuses a member that finished, whatever it judged"
+# ─── [C2] SPEC-8 (audit C2, ADR-077): whether it broke, never its word ────────
+print_test_section "[C2] SPEC-8: a member that finished is not run again for its word; one that broke is"
 _GATE_VERDICT="fail"; _AG_VERDICT="fail"; _TEST_VERDICT="warn"; _TEST_HOLD=open
 _run_cycle "warn"
-assert_eq "[C2] SPEC-8 a test that judged warn, its finding open, is dispatched once and reused after" "1" \
-    "$(grep -c '"cycle.member.dispatch.complete".*"member":"test"' "$ZBUILD_EVENTS_JSONL" || true)"
+assert_eq "[C2] SPEC-8 a test that judged warn, its finding open, is dispatched once" "1" "$(_disp test)"
 _TEST_VERDICT="error"
 _run_cycle "broke"
-assert_eq "[C2] SPEC-8 (guard) one that broke is run again every round" "3" \
-    "$(grep -c '"cycle.member.dispatch.complete".*"member":"test"' "$ZBUILD_EVENTS_JSONL" || true)"
+assert_eq "[C2] SPEC-8 (guard) one that broke is run again every round, though nothing waits on it" "3" "$(_disp test)"
+_TEST_VERDICT="warn"; _TEST_BREAKS_IN="1"
+_run_cycle "broke-once"
+assert_eq "[C2] SPEC-8 one that broke in round 1 and finished in round 2 is not run in round 3" "2" "$(_disp test)"
+unset _TEST_BREAKS_IN
 unset _TEST_HOLD; _TEST_VERDICT="pass"; _AG_VERDICT="pass"
 
 # SPEC-6 (#2178: a denied scope request ended the loop blocked_on_scope) is

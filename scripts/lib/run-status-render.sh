@@ -202,31 +202,26 @@ rsc_render_row() {
     local kind seq stage started ended verdict rc summaries iter line
     # One jq for every field (ADR-065 §4), joined by the unit separator so an
     # empty field stays a field; a value may carry a newline, so `read -d ''`.
-    local members from reason it _f
+    local reason _f
     _f="$(jq -r '[.kind, .seq, .started_ts, .stage, .ended_ts, .verdict, .rc, .summaries,
-                  ((.members // []) | map(tostring) | join(", ")), .from_iter, .reason, .iter,
+                  .reason,
                   .summary_path, (.member // false), (.key // .seq), .try, .result_path, .of,
                   ((.rounds // []) | map((if .name != "" then .name + " " else "" end) + "round " + .round) | join(" · ")),
                   .no_rerun]
                  | map(. // "" | tostring) | join("\u001f")' <<< "$row")"
     local spath member key try rpath of rounds norerun
-    IFS=$'\x1f' read -r -d '' kind seq started stage ended verdict rc summaries members from reason it spath member key try rpath of rounds norerun <<< "$_f" || true
+    IFS=$'\x1f' read -r -d '' kind seq started stage ended verdict rc summaries reason spath member key try rpath of rounds norerun <<< "$_f" || true
     norerun="${norerun%$'\n'}"
     # #2439: a try the engine ran again says which, of how many.
     local tries=""
     [[ -n "$try" ]] && tries=" · try ${try}${of:+ of ${of}}"
     # #2640: a try the engine did not run again says why.
     [[ -n "$norerun" ]] && tries+=" · not run again: ${norerun}"
-    if [[ "$kind" == "reused" ]]; then
-        printf '**%s** · **%s reused** · iter %s · %s from iter %s (%s)' \
-            "$(_rsc_clock "$started")" "$seq" "$it" "$members" "$from" "$reason"
-        return 0
-    fi
-    # #2640: a member a requirement held back this round.
-    if [[ "$kind" == "not_run" ]]; then
-        printf '**%s** · **%s %s** · not run — %s failed' "$(_rsc_clock "$started")" "$seq" "$stage" "$reason"
-        return 0
-    fi
+    # #2640: a member a requirement held back this round; audit D: one nothing waited on.
+    case "$kind" in
+        not_run) printf '**%s** · **%s %s** · not run — %s failed' "$(_rsc_clock "$started")" "$seq" "$stage" "$reason"; return 0 ;;
+        skipped) printf '**%s** · **%s %s** · skipped — %s' "$(_rsc_clock "$started")" "$seq" "$stage" "$reason"; return 0 ;;
+    esac
     # #2480: the round of every loop the row is inside, named when known
     # (`delivery_loop round 2 · build_test_cycle round 1`); a row made before
     # rounds were kept says the innermost, as `iter`: `6.1.3` → 1.
@@ -293,7 +288,7 @@ rsc_render_header() {
     _f="$(jq -r '. as $m | [.header.run_id, .header.issue, .header.engine_sha, .header.engine_branch,
                   .header.started, .terminal.status, .terminal.reason, .terminal.detail,
                   .terminal.end_reason, .pr.url, .header.holder, .terminal.delivering,
-                  ([$m.order[]? | $m.rows[. | tostring] | select(. != null and .kind != "reused" and .verdict == null)]
+                  ([$m.order[]? | $m.rows[. | tostring] | select(. != null and .verdict == null)]
                    | last | if . == null then "" else "\(.seq) \(.stage)" end)]
                  | map(. // "" | tostring) | join("\u001f")' <<< "$model")"
     IFS=$'\x1f' read -r -d '' run_id issue sha branch started status reason detail end_reason pr holder delivering current <<< "$_f" || true

@@ -46,7 +46,9 @@
 #                on a quoted line is its own record; one the check overturned,
 #                raised again, is a new record, checked again
 #   LR16 [change] a lens is shown the change it sees and states its status on it
-#   LR17 [change] that status is owed: none, and no finding, is asked again
+#   LR17 [change] that status is owed: none, and no finding, is asked again;
+#                a finding the lens keeps only as a note (its quote unchecked)
+#                excuses nothing (red-team review on D-1)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -288,8 +290,8 @@ ZBUILD_RECORDS_SEEN=""; zb_records_seen_v ZBUILD_RECORDS_SEEN "$REPO_ROOT/plugin
     "$ZBUILD_STAGES_ROOT/build.yaml" "$ZBUILD_STAGES_ROOT/lens-correctness.yaml"; export ZBUILD_RECORDS_SEEN
 rm -rf "$A"; _A1=$'BUWORK-1: holds — the change does what the issue asks'; _A2=""; _A3=""; _lens correctness
 assert_contains "[LR16] the change record is in the lens's prompt" "$(cat "$_P.1")" "BUWORK-1"
-assert_contains "[LR16] ...and the prompt asks its status on what it sees, by id" "$(cat "$_P.1")" "The records of the kinds you see (change, test) each get your status, by its id:"
-assert_contains "[LR16] ...in the record form" "$(cat "$_P.1")" "<its id>: holds — <why it holds>"
+# (Its status on what it sees is asked in the engine's rules, for every stage:
+#  prompt-contract-every-stage-test.sh E14.)
 assert_eq "[LR16] ...and its status on it is kept in its own records file" "holds" \
     "$(_recs correctness '[.answers[]? | select(.id == "BUWORK-1") | .state][0] // "none"')"
 
@@ -304,6 +306,8 @@ assert_eq "[LR17] ...and the status given then is kept" "holds" \
     "$(_recs correctness '[.answers[]? | select(.id == "BUWORK-1") | .state][0] // "none"')"
 rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _A3=""; _lens correctness
 assert_eq "[LR17] a finding instead: not asked again (the second call is its check)" "0" "$(grep -c 'is owed your status' "$_P.2" || true)"
+rm -rf "$A"; _A1="$_HBAD"; _A2="$_A1"$'\n\nBUWORK-1: holds — the change does what the issue asks'; _A3=""; _lens correctness
+assert_contains "[LR17] a finding kept only as a note (quote unchecked): asked again, naming the record it owes" "$(cat "$_P.2")" "BUWORK-1 is owed your status"
 unset ZBUILD_RECORDS_SEEN
 
 cleanup_test_env

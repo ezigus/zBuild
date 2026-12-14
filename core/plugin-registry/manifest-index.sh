@@ -32,7 +32,7 @@ _ZBUILD_MIDX_KEYS=(
     hooks.run hooks.cleanup
     provides.role provides.result_contract provides.alias
     capabilities.empty_diff_legitimate config.tier_default
-    capabilities.writes_repository capabilities.iteration_aware
+    capabilities.writes_repository
     id_prefix
 )
 # -g: this file can be sourced from inside a function (see manifest-validation.sh).
