@@ -28,6 +28,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source=../lib/test-helpers.sh
 source "$SCRIPT_DIR/../lib/test-helpers.sh"
 setup_test_env "intake-records"
+# The run's stages, so its records files are known (audit C2: never any *-records.json).
+export ZBUILD_INPUTS_FLOW="hydrate intake issue-acceptance build test"
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 
@@ -72,9 +74,9 @@ _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] a requirement no stage that sees its kind has stated its status on is an open item" "RQCODE-1 RQFLAG-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 assert_eq "[IR10] ...saying which stage it waits on" "yes" "$(jq -r 'if all(.[]; .text | contains("waits on issue-acceptance")) then "yes" else "no" end' <<< "$_oi")"
 # The stage that sees it (in its own records file) states RQFLAG-1 holds.
-zb_rec_answer "$SD/artifacts/judge-records.json" issue-acceptance \
+zb_rec_answer "$SD/artifacts/issue-acceptance-records.json" issue-acceptance \
     "$(zb_rec_message engine issue-acceptance RQFLAG-1 RQFLAG-1 "$SD/artifacts/intake-records.json")" RQFLAG-1 holds "the flag is added" > /dev/null
-cp "$SD/artifacts/judge-records.json" "$SD/saved/"
+cp "$SD/artifacts/issue-acceptance-records.json" "$SD/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] every stage that sees it has stated its status since its latest change: done, no open item" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 # A finding another stage raises about RQFLAG-1 keeps it open until its raiser closes it.
@@ -99,7 +101,7 @@ _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] a list kept on a rerun is still this run's open items" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 SH="$TEST_TEMP_DIR/sdh"; mkdir -p "$SH/artifacts" "$SH/saved"
 zb_test_requirements "$SH/artifacts" '{"requirements":[{"id":"RQHIGH-1","text":"Run at high speed."}]}' > /dev/null
-zb_rec_answer "$SH/artifacts/judge-records.json" issue-acceptance \
+zb_rec_answer "$SH/artifacts/issue-acceptance-records.json" issue-acceptance \
     "$(zb_rec_message engine issue-acceptance RQHIGH-1 RQHIGH-1 "$SH/artifacts/intake-records.json")" RQHIGH-1 holds "fast" > /dev/null
 cp "$SH"/artifacts/*.json "$SH/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SH"

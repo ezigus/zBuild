@@ -33,6 +33,8 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "the end of a run says why it stopped and names the blocker (#2586)"
 setup_test_env "run-stop-names-blocker"
+# The run's stages, so its records files are known (audit C2: never any *-records.json).
+export ZBUILD_INPUTS_FLOW="hydrate intake build test test-author lens-correctness lens-sre"
 
 # shellcheck source=../../scripts/lib/run-status-comment.sh
 source "$REPO_ROOT/scripts/lib/run-status-comment.sh"

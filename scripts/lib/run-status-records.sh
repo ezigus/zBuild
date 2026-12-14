@@ -44,10 +44,19 @@ _rsc_record_head() {
 # masked); empty when it keeps none or all are done. One draw (one jq) a records file of the stage's. Sets
 # _RSC_RECORDS_UNSAVED=1 when the saved copy does not hold a file as it is,
 # so what is drawn may change once the save lands: the row is not frozen.
+# _rsc_records_files_v <array-var> <state_dir> — the run's records files
+# (zb_run_records_files_v, audit C2): never any file named *-records.json.
+_rsc_records_files_v() {
+    declare -F zb_run_records_files_v >/dev/null 2>&1 || source "$_RSC_RECORDS_DIR/../../core/pipeline/loop-waits.sh" 2>/dev/null || return 1
+    zb_run_records_files_v "$1" "${ZBUILD_PLUGINS_ROOT:-$_RSC_RECORDS_DIR/../../plugins}" "$2"
+}
+
 rsc_records_v() {
     local -n _rrv="$1"; local sd="$2" st="$3" f c sc out="" l keep=0 closed
+    local -a _rsc_rf=()
     _rrv=""; _RSC_RECORDS_UNSAVED=0
-    for f in "$sd"/artifacts/*-records.json; do
+    _rsc_records_files_v _rsc_rf "$sd"
+    for f in ${_rsc_rf[@]+"${_rsc_rf[@]}"}; do
         [[ -f "$f" ]] || continue
         c=""; IFS= read -r -d '' c < "$f" || true
         [[ "$c" =~ \"by\"[[:space:]]*:[[:space:]]*\"${st}\" ]] || continue
@@ -68,12 +77,12 @@ rsc_records_v() {
     # (zb_records_seen_run_v). Read once a draw (rsc_records_items_v reads it
     # once for all its stages).
     if [[ -z "${_RSC_IN_ITEMS:-}" || "${_RSC_DONE_SD:-}" != "$sd" ]]; then
-        local -a _rsf=("$sd"/artifacts/*-records.json)
+        local -a _rsf=(${_rsc_rf[@]+"${_rsc_rf[@]}"})
         # Not worked out (no template to read): nothing is taken as done.
         local seen mk=""
         _RSC_DONE=" "; _RSC_WAITS=""; _RSC_NOBODY=""
         zb_records_makers_run_v mk || mk=""
-        [[ -f "${_rsf[0]}" ]] && zb_records_seen_run_v seen \
+        (( ${#_rsf[@]} )) && zb_records_seen_run_v seen \
             && { zb_rec_done_v _RSC_DONE _RSC_WAITS _RSC_NOBODY "$seen" "$mk" "${_rsf[@]}" 2>/dev/null || { _RSC_DONE=" "; _RSC_WAITS=""; _RSC_NOBODY=""; }; }
         _RSC_DONE_SD="$sd"
     fi
@@ -107,8 +116,9 @@ rsc_records_v() {
 # space-padded.
 rsc_records_items_v() {
     local -n _rri="$1" _rrs="$2"; local sd="$3" f c st lines l ref="" txt="" q="" fl="" items="" j1 j2 j3
-    _rri="[]"; _rrs=" "; local _RSC_IN_ITEMS=1 _RSC_DONE_SD=""
-    for f in "$sd"/artifacts/*-records.json; do
+    _rri="[]"; _rrs=" "; local _RSC_IN_ITEMS=1 _RSC_DONE_SD=""; local -a _rri_rf=()
+    _rsc_records_files_v _rri_rf "$sd"
+    for f in ${_rri_rf[@]+"${_rri_rf[@]}"}; do
         [[ -f "$f" ]] || continue
         c=""; IFS= read -r -d '' c < "$f" || true
         [[ "$c" =~ \"by\"[[:space:]]*:[[:space:]]*\"([a-z][a-z0-9_-]*)\" ]] || continue

@@ -53,6 +53,8 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "a row for a try that did not pass says what failed (#2476)"
 setup_test_env "status-row-findings"
+# The run's stages, so its records files are known (audit C2: never any *-records.json).
+export ZBUILD_INPUTS_FLOW="build test"
 
 # shellcheck source=../../scripts/lib/run-status-comment.sh
 source "$REPO_ROOT/scripts/lib/run-status-comment.sh"
@@ -264,6 +266,21 @@ rsc_render_row "$S14" "$r14" > "$S14/w14b"
 w14a="$(<"$S14/w14a")"; w14b="$(<"$S14/w14b")"
 assert_contains "[W14] before the save the row says new finding" "$w14a" "new finding"
 assert_contains "[W14] ...and once the save lands it names the id: it never froze the unsaved form" "$w14b" "TEGXX-1"
+
+# ── W15 ──────────────────────────────────────────────────────────────────────
+# W15 (audit C2, ADR-077): the records drawn are the run's records files — the
+# outputs a stage of the run declares records.json@2 — never any file named
+# *-records.json: one no stage of the run declares is not drawn.
+S15="$TEST_TEMP_DIR/state15"; A15="$S15/artifacts"; mkdir -p "$A15"
+stage_dispatch_mark "$S15/pipeline-state.json" test
+_test_write_result "$A15/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file":"tests/unit/g-test.sh","reason":"x","points_at":[],"finished":true,"checks":[{"check":"ROW-OWN","detail":"found 1"}]}]' >/dev/null 2>&1
+zb_test_change_record "$A15" core/x.sh > /dev/null
+ZBUILD_RUN_ID=r15 ZBUILD_STAGE_TRY=1 _test_records_write test "$A15" "$A15/test-results.json"
+ZBUILD_RUN_ID=r15 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$A15/stray-records.json" test finding TEGXX "ROW-STRAY"
+w15="$(rsc_render_row "$S15" "$(_row 4.1.1.1.4 test fail)")"
+assert_contains "[W15] the row names test's own records file's finding" "$w15" "ROW-OWN"
+if [[ "$w15" == *"ROW-STRAY"* ]]; then assert_fail "[W15] a *-records.json no stage of the run declares is not drawn" "$w15"; else assert_pass "[W15] a *-records.json no stage of the run declares is not drawn"; fi
 
 print_test_results
 exit $((FAIL > 0))
