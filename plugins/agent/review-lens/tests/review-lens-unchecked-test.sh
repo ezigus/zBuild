@@ -56,7 +56,7 @@ export ZBUILD_REPO_ROOT="$R"
 artifact_dir="$TEST_TEMP_DIR/artifacts"; mkdir -p "$artifact_dir"
 scope="$TEST_TEMP_DIR/scope.md"; printf '+ core/\n' > "$scope"
 evidence="$artifact_dir/diff.patch"; printf 'diff --git a/core/x.sh b/core/x.sh\n+one line\n' > "$evidence"
-zb_test_change_record "$artifact_dir" core/x.sh > /dev/null
+CH="$(zb_test_change_record "$artifact_dir" core/x.sh)"
 _f() {  # <severity> <quote> <message> — a finding record under the lens's prefix ($P)
     local c="${3^^}"; c="${c//[^A-Z]/}"; c="${c:0:4}"; while (( ${#c} < 3 )); do c+=X; done
     # A blank line before each block: $( ) keeps no trailing one.
@@ -98,7 +98,8 @@ _reset "$(_f low 'one line' first)$(_f low 'nowhere' second)" \
        "$(_f low 'one line' first)$(_f low 'nowhere either' second)"
 ZBUILD_STAGE_TRY=1 _run u3
 assert_eq "[U3] the lens fails on the unchecked finding" "fail" "$(jq -r '.outcome' "$artifact_dir/lens-u3.json" 2>/dev/null)"
-_reset "LOOP_COMPLETE"; ZBUILD_STAGE_TRY=2 _run u3
+# Finding nothing, it states its status on the change it sees (#2737: owed).
+_reset "$CH: holds — nothing found against it"; ZBUILD_STAGE_TRY=2 _run u3
 assert_eq "[U9] the next round finds nothing: the unchecked finding no longer fails the lens" "pass" "$(jq -r '.outcome' "$artifact_dir/lens-u3.json" 2>/dev/null)"
 assert_eq "[U9] ...it stays in the records, marked, for a person" "1" "$(_unc u3 '[.records[] | select(.fields.unchecked)] | length')"
 

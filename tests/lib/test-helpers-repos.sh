@@ -445,8 +445,18 @@ zb_test_lens_lines() {
     local _j="${1:-}" _px="LC"
     jq -e 'type == "object"' <<< "$_j" >/dev/null 2>&1 || { printf '%s' "$_j"; return 0; }
     [[ "${2:-}" =~ ([A-Z]{2})CODE:\ open\ — ]] && _px="${BASH_REMATCH[1]}"
-    # Nothing found: the record form's word for no records.
-    jq -e '((.findings // []) + (.unclear // []) + (.unclear_answers // [])) | length == 0' <<< "$_j" >/dev/null 2>&1 && { printf 'LOOP_COMPLETE\n'; return 0; }
+    # Nothing found: holds on each record it sees (#2737), else the word for none.
+    if jq -e '((.findings // []) + (.unclear // []) + (.unclear_answers // [])) | length == 0' <<< "$_j" >/dev/null 2>&1; then
+        local _seen=""
+        [[ "${2:-}" == *"The records of the kinds you see ("* ]] && _seen="$(awk -v px="$_px" '
+            function out() { if (id != "" && !typed) print id ": holds — nothing found against it" }
+            /^[A-Z]+-[0-9]+: / { out(); id = $1; sub(/:$/, "", id); typed = (index(id, px) == 1); next }
+            /^type: / { typed = 1; next }
+            /^$/ { out(); id = "" }
+            END { out() }' <<< "$2")"
+        if [[ -n "$_seen" ]]; then printf '%s\n' "$_seen"; else printf 'LOOP_COMPLETE\n'; fi
+        return 0
+    fi
     jq -r --arg px "$_px" 'def q: (if (.file // "") != "" then "\(.file) | " else "" end) + ((.quote // "") | tostring | gsub("\n"; "\n| "));
         def fixkind: {"code": "change", "test": "test", "design": "design-part", "issue": "issue-text"}[. // "code"] // .;
         def acc: if (.accepted_if // "") != "" then " — ACCEPTED IF: \(.accepted_if)" else "" end;
