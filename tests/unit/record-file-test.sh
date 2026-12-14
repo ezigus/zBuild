@@ -19,7 +19,8 @@
 # F3 [change] a file holds one stage's records: a write by another is refused
 # F4 [change] the raiser moves, rewords and sets fields by its kind's rules; a
 #             refused change is named, lists the moves there are, and leaves
-#             the file as it was
+#             the file as it was; a field set to null is removed, kept in its
+#             history (audit D6: a note held again drops its reason)
 # F5 [change] an answer to another stage's record, made from the message that
 #             carried it: one of its kind's words, the state seen, the record it
 #             answered (raised when, its text) and the text kept, with run and
@@ -316,6 +317,10 @@ done <<'ROWS'
 ["not an object"]|not a change
 [{"op":"move","id":5,"to":"closed"}]|its id must be text
 ROWS
+_h4="$(jq '.records[0].history | length' "$_R")"
+zb_rec_field "$_R" test TEREFS-1 severity 'null' > /dev/null; _rc=$?
+assert_eq "[F4] a field set to null is removed" "0|false" "$_rc|$(jq -r '.records[0].fields | has("severity")' "$_R")"
+assert_eq "[F4] ...kept in its history" "$(( _h4 + 1 ))|severity" "$(jq -r '.records[0].history | "\(length)|\(.[-1].field // "")"' "$_R")"
 zb_rec_apply "$X" test 'not json' 2> "$T/f6b.err"; _rc=$?
 assert_eq "[F6] changes that are not a JSON list are refused" "1|yes" "$_rc|$(_yes grep -q 'the changes are not a JSON list' "$T/f6b.err")"
 zb_rec_apply "$X" test '[{"op": "drop", "id": "TEITEM-1"}]' 2> "$T/f6c.err"; _rc=$?

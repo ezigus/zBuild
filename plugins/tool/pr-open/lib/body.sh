@@ -5,7 +5,8 @@
 # The body names the issue, the goal, each work item, the files changed and the
 # test result. A finding that sent the change back was fixed before the PR; the
 # review findings that did not — low ones, and ones already there before the
-# change — are listed, each with its lens (#2433).
+# change — are listed, each with its lens (#2433), the notes grouped by the
+# reason each carries (audit D6).
 
 # Text from the design is LLM-authored and lands in a GitHub PR body and
 # comments: strip ANSI, flatten control chars, escape \ [ ] < > — the characters
@@ -21,22 +22,26 @@ _PR_OPEN_FINDING_JQ_DEFS='
         | gsub("@"; "@\u200b") | gsub("(?<h>#|[Gg][Hh]-)(?<d>[0-9])"; .h + "\u200b" + .d) | gsub("://"; ":\u200b//");
 '
 
-# _pr_open_review_findings <lens-result>... — one line per finding in the lens
-# results, escaped like plan text.
+# _pr_open_review_findings <lens-records>... — one line per finding in the
+# lenses' records, escaped like plan text: the findings first, then the notes
+# under one heading per reason (audit D6), in one jq.
 # shellcheck source=../../../../scripts/lib/secret-patterns.sh
 declare -F zbuild_mask_secrets_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/secret-patterns.sh"
 # shellcheck source=../../../../scripts/lib/record-jq.sh
 declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-jq.sh"
 _pr_open_review_findings() {
-    local f
-    for f in "$@"; do
-        [[ -s "$f" ]] || continue
-        # #2679: a lens's open findings, notes (audit C1) and suspicions, from its records.
-        jq "${ZB_REC_RULES_ARGS[@]}" -r "${_PR_OPEN_FINDING_JQ_DEFS}$ZB_REC_JQ"'((.by // "") | ltrimstr("lens-")) as $n
-            | .records[]? | select(rec_isfinding and (.fields.type | IN("finding", "note", "suspicion")) and rec_live)
-            | "- \($n | esc) lens, \(.fields.severity | esc)\(if .fields.type == "suspicion" then ", suspected" else "" end)\(if .fields.introduced == false then ", already there before the change" else "" end): \(rec_words | esc) (\((.fields.quote // "") | split(" | ")[0] | esc))"' \
-            "$f" 2>/dev/null || true
-    done
+    local f; local -a fs=()
+    for f in "$@"; do [[ -s "$f" ]] && fs+=("$f"); done
+    (( ${#fs[@]} )) || return 0
+    # #2679: a lens's open findings, notes (audit C1) and suspicions, from its records.
+    jq "${ZB_REC_RULES_ARGS[@]}" -rn "${_PR_OPEN_FINDING_JQ_DEFS}$ZB_REC_JQ"'[inputs | ((.by // "") | ltrimstr("lens-")) as $n
+        | .records[]? | select(rec_isfinding and (.fields.type | IN("finding", "note", "suspicion")) and rec_live)
+        | {r: (if .fields.type != "note" then "" else .fields.reason // (if .fields.introduced == false then "already there before this change" else "" end) end),
+           l: "- \($n | esc) lens, \(.fields.severity | esc)\(if .fields.type == "suspicion" then ", suspected" else "" end): \(rec_words | esc) (\((.fields.quote // "") | split(" | ")[0] | esc))"}]
+        | ["", "not checked", "already there before this change", "below the bar", "no bar set"] as $k
+        | . as $all | ($k + ([$all[].r] | unique - $k))[] as $r | [$all[] | select(.r == $r) | .l]
+        | select(length > 0) | (if $r == "" then empty else (($r[:1] | ascii_upcase) + $r[1:] + ":" | esc) end), .[]' \
+        "${fs[@]}" 2>/dev/null || true
 }
 
 # _pr_open_person_comment <pr_url> <issue> <review_lines> <questions> — what

@@ -124,7 +124,7 @@ _rl_hold() {
                   | (($o.fields + $k + (if $t == "suspicion" then {proven: false} else {} end))
                      | if $acc then . else . + {unchecked: "it does not say what would be accepted"} end
                      # One the lens does not hold against the change is a note (audit C1).
-                     | if $t == "finding" and (rl_held($on) | not) then . + {type: "note"} else . end) as $fl
+                     | if $t == "finding" and (rl_held($on) | not) then . + {type: "note", reason: rl_why($on)} else . end) as $fl
                   | .quotes += [{t: (if $t == "question" then "Q" else "N" end), code: $o.code, q: $q}]
                   # What the reply says of each record, raised anew or standing.
                   | (if $fl.type == "note" then .notes += [{about: $fl.about, text: $o.text, line: $o.line}]
@@ -182,7 +182,7 @@ _rl_hold() {
         | [($f[0] // {}).records[]? | select(rec_isfinding)] as $mine
         | map((.code // .id) as $k | select(($d | contains(" \($k) ")) | not)
             | if .op == "new" and $u[.code // ""] then .fields.unchecked = $u[.code]
-                | if .fields.type == "finding" then .fields.type = "note" else . end else . end
+                | if .fields.type | IN("finding", "note") then .fields.type = "note" | .fields.reason = "not checked" else . end else . end
             | if .op == "new" and ($tk | contains(" \($k) ")) then .fields.fix = "test" | .line as $l | rec_raise($mine) | . + {line: $l} else . end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
     return 0
 }
@@ -267,19 +267,29 @@ _RL_OUTCOME_JQ='def rl_outcome($on; $now):
 # fail_on severity, introduced by it or saying the issue is wrong, and checked
 # (an unchecked one counts only the round it is raised, and nothing closes it) (jq).
 # shellcheck disable=SC2016
-_RL_HELD_JQ='def rl_held($on): ((.severity // "") as $s | $on | contains(" \($s) ")) and (.introduced == true or .fix == "issue-text") and (.unchecked // "") == "";'
+# rl_why($on) — why the lens does not hold a finding against the change, the
+# reason its note carries (audit D6); "" when it holds it.
+_RL_HELD_JQ='def rl_why($on): if (.unchecked // "") != "" then "not checked"
+    elif .introduced != true and .fix != "issue-text" then "already there before this change"
+    elif ($on | test("^ *$")) then "no bar set"
+    elif ((.severity // "") as $s | $on | contains(" \($s) ")) | not then "below the bar" else "" end;
+def rl_held($on): rl_why($on) == "";'
 
 # rl_notes($on) — the changes that give each of the lens's live findings the
 # type it holds it to be, one JSON list for zb_rec_apply (jq; "" when none): a
 # finding of the change at a fail_on severity, the change introduced, or one
 # saying the issue is wrong, is a finding; any other is a note (audit C1,
 # decided with the user 2026-12-12): it waits on no one and goes to a person.
+# A note carries its reason (rl_why); one held again drops it (audit D6).
 # shellcheck disable=SC2016
 _RL_NOTES_JQ='def rl_notes($on):
     [.records[]? | select(rec_isfinding and rec_live and (.fields.type | IN("finding", "note")))
-      | (.fields | rl_held($on)) as $held
-      | (if $held then "finding" else "note" end) as $t
-      | select(.fields.type != $t) | {op: "field", id: .id, field: "type", value: $t}]
+      | (.fields | rl_why($on)) as $why
+      | (if $why == "" then "finding" else "note" end) as $t
+      | select(.fields.type != $t or (.fields.reason // "") != $why)
+      | {op: "field", id: .id, field: "type", value: $t} as $ty
+      | if $why == "" then {op: "field", id: .id, field: "reason", value: null}, $ty
+        else $ty, {op: "field", id: .id, field: "reason", value: $why} end]
     | if length > 0 then tojson else "" end;'
 
 # _rl_outcome_words <outcome-var> <reason-var> <rl_outcome's line> <lens> <fail_on>

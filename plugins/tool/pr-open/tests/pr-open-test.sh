@@ -247,7 +247,9 @@ assert_exit_code "[4b] the PR opens" "0" "$rc"
 _gh4b="$(cat "$GH4B_LOG")"
 assert_contains "[4b] a comment on the PR it opened" "$_gh4b" "pr comment https://github.com/ezigus/zBuild/pull/999 --body"
 assert_contains "[4b] ...and on the issue" "$_gh4b" "issue comment 999 --body"
-assert_contains "[4b] ...naming the note, already there before the change" "$(cat "$GH4B_LOG.comments" 2>/dev/null)" "already there before the change: no event on failure"
+# Audit D6: under its reason's heading (a note with no reason, not introduced).
+assert_contains "[4b] ...naming the note, already there before the change" "$(cat "$GH4B_LOG.comments" 2>/dev/null)" "Already there before this change:"
+assert_contains "[4b] ...the note itself" "$(cat "$GH4B_LOG.comments" 2>/dev/null)" "- sre lens, high: no event on failure"
 # The same PR updated on a later run: the comment is not posted again.
 : > "$GH4B_LOG"; : > "$GH4B_LOG.comments"
 gh() {

@@ -188,10 +188,11 @@ def reword($id; $at; $note):
 def field($id; $f; $v):
   at($id) as $i
   | if $i == null then {error: "no record \($id)"}
-    else .records[$i] as $r | fielderr(kind($r.kind); $r.kind; $f; $v) as $e
+    # null removes the field (a note held again drops its reason, audit D6).
+    else .records[$i] as $r | (if $v == null then null else fielderr(kind($r.kind); $r.kind; $f; $v) end) as $e
       # A field changes what the record says: like a move, it voids the statuses given before it.
       | if $e != null then {error: $e} elif $r.fields[$f] == $v then {out: $id, store: .}
-        else {out: $id, store: (.records[$i].fields[$f] = $v
+        else {out: $id, store: ((if $v == null then del(.records[$i].fields[$f]) else .records[$i].fields[$f] = $v end)
           | .records[$i].history += [hist($r.state; "\($stamp).\($i).\(.records[$i].history | length)") + {field: $f}])} end end;
 # An answer to a record, kept here: it never changes the record. It starts
 # with its stage, so no answer reads as a record ({"id":…,"kind":…}), and names

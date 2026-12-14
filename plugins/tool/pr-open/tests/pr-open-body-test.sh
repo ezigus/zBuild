@@ -21,6 +21,9 @@
 #               also a comment on the PR and on the issue, so a person can
 #               assess it; with nothing left, no comment; with no issue, only
 #               the PR's
+#   B7 [change] (audit D6) the notes are grouped by the reason each carries,
+#               under one heading per reason (already there before this
+#               change, below the bar, …)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -61,12 +64,13 @@ assert_not_contains "[B3] no raw HTML from the plan" "$_body" "<b>"
 print_test_section "B4: findings that did not send the change back (#2433/R9)"
 # #2679: each lens's findings are its records, made by the record writer.
 source "$REPO_ROOT/scripts/lib/record-file.sh"
-# Audit C1: the lens writes both as notes (low with no fail_on; not introduced).
+# Audit C1: the lens writes both as notes (low with no fail_on; not introduced),
+# each with its reason (audit D6).
 L1="$TEST_TEMP_DIR/lens-correctness-records.json"; L2="$TEST_TEMP_DIR/lens-sre-records.json"; NOT="$TEST_TEMP_DIR/other.json"
 ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L1" lens-correctness finding LCNAME 'a <i>misleading</i> name — ACCEPTED IF: the name says what it holds' \
-    '{"type": "note", "severity": "low", "category": "logic", "introduced": true, "trigger": "a reader", "about": "DSSTEP-1", "fix": "change", "quote": "core/x.sh | x=1"}' >/dev/null 2>&1
+    '{"type": "note", "severity": "low", "category": "logic", "introduced": true, "trigger": "a reader", "about": "DSSTEP-1", "fix": "change", "quote": "core/x.sh | x=1", "reason": "below the bar"}' >/dev/null 2>&1
 ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L2" lens-sre finding LEEVNT 'no event on failure — ACCEPTED IF: a failure is logged' \
-    '{"type": "note", "severity": "high", "category": "ops", "introduced": false, "trigger": "a failure", "about": "DSSTEP-1", "fix": "change", "quote": "core/y.sh | y=2"}' >/dev/null 2>&1
+    '{"type": "note", "severity": "high", "category": "ops", "introduced": false, "trigger": "a failure", "about": "DSSTEP-1", "fix": "change", "quote": "core/y.sh | y=2", "reason": "already there before this change"}' >/dev/null 2>&1
 jq -n '{steps:[]}' > "$NOT"
 jq -n --arg a "$L1" --arg b "$L2" --arg c "$NOT" '{inputs:{x:$a,y:$b,z:$c}}' > "$TEST_TEMP_DIR/inputs.json"
 _found="$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/inputs.json" earlier_review_findings 2>/dev/null | sort | tr '\n' ' ')"
@@ -75,7 +79,13 @@ _lines="$(_pr_open_review_findings "$L1" "$L2")"
 _body4="$(_pr_open_compose_body 42 "$PLAN" pass "src/upload.sh" "" false "$_lines")"
 assert_contains "[B4] a section for them" "$_body4" "**Other review findings** (none of them sends the change back):"
 assert_contains "[B4] a low finding, with its lens" "$_body4" "- correctness lens, low: a \\<i\\>misleading\\</i\\> name — ACCEPTED IF: the name says what it holds (core/x.sh)"
-assert_contains "[B4] a finding that was already there, with its lens" "$_body4" "- sre lens, high, already there before the change: no event on failure — ACCEPTED IF: a failure is logged (core/y.sh)"
+assert_contains "[B4] a finding that was already there, with its lens" "$_body4" "- sre lens, high: no event on failure — ACCEPTED IF: a failure is logged (core/y.sh)"
+# Audit D6: the notes grouped by their reason, each under its reason's heading.
+_under() { awk -v h="$2" '$0 == h {p=1; next} p && /^- /{print; next} p{exit}' <<< "$1"; }
+assert_eq "[B7] under 'Already there before this change:' the sre note" "- sre lens, high: no event on failure — ACCEPTED IF: a failure is logged (core/y.sh)" \
+    "$(_under "$_lines" "Already there before this change:")"
+assert_contains "[B7] under 'Below the bar:' the correctness note" "$(_under "$_lines" "Below the bar:")" "- correctness lens, low: a"
+assert_eq "[B7] ...and only it" "1" "$(_under "$_lines" "Below the bar:" | grep -c '^- ')"
 assert_not_contains "[B4] escaped" "$_body4" "<i>"
 # (C1 review) a lens's words now also reach a comment on the PR and the issue:
 # an @, a # or GH- before a digit, and :// are stopped as md-text.sh stops them.
@@ -103,7 +113,7 @@ _pr_open_person_comment "https://github.com/o/r/pull/7" 42 "$_lines" "**Question
 _log6="$(cat "$GH_LOG")"
 assert_contains "[B6] a comment on the PR" "$_log6" "pr comment https://github.com/o/r/pull/7 --body"
 assert_contains "[B6] ...and on the issue" "$_log6" "issue comment 42 --body"
-assert_contains "[B6] ...naming what was already there before the change" "$_log6" "already there before the change: no event on failure"
+assert_contains "[B6] ...naming what was already there before the change" "$_log6" "Already there before this change:"
 assert_contains "[B6] ...and the questions" "$_log6" "is it twice?"
 : > "$GH_LOG"; _pr_open_person_comment "https://github.com/o/r/pull/7" 42 "" ""
 assert_eq "[B6] nothing left for a person: no comment" "" "$(cat "$GH_LOG")"
