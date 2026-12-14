@@ -82,10 +82,13 @@ review_lens_run() {
     local state_file="${2:-}"
     if [[ -z "$state_file" ]]; then
         error "review_lens_run: state_file argument required"
+        # Exit 0 or 1, with a result where one can be written (audit C1, ADR-054).
+        [[ -n "${ZBUILD_ARTIFACT_DIR:-}" ]] && _review_lens_write_result "$ZBUILD_ARTIFACT_DIR/${1:-review-lens}.json" misconfigured \
+            "the engine dispatched this stage with no state file, so it could not run"
         stage_summary_write "${ZBUILD_ARTIFACT_DIR:+$ZBUILD_ARTIFACT_DIR/${1:-review-lens}-summary.md}" "review-lens" "error" \
             "the engine dispatched this stage with no state file, so it could not run" \
             "No work was attempted. This is an engine contract violation, not a fault in the change."
-        return 2
+        return 1
     fi
     local state_dir; state_dir="$(dirname "$state_file")"
     local artifact_dir="$state_dir/artifacts"
@@ -121,7 +124,7 @@ _review_lens_run_inner() {
     local artifact_dir="${5:-$(dirname "$out")}"
     if [[ -z "$lens" || -z "$out" ]]; then
         error "_review_lens_run_inner: requires <lens> <scope_manifest> <evidence> <out>"
-        return 2
+        return 1
     fi
     mkdir -p "$artifact_dir"
     local summary="${out%.json}-summary.md" rec="${out%.json}-records.json" px="" by="" sf=""
@@ -198,14 +201,14 @@ _review_lens_run_inner() {
     if [[ "${_rl_interrupted:-0}" == 1 || ( "$rc" == 4 && "$_ZB_REC_TAKE_ASK_RC" == 130 ) ]]; then
         stage_signal_end
         [[ "${_rl_interrupted:-0}" == 1 ]] || _review_lens_write_result "$out" interrupted "the lens was interrupted by a signal"
-        return 130
+        return 1   # interrupted, in its result (audit C1: exit 0 or 1)
     fi
     stage_signal_end
     case "$rc" in
         0) ;;
         4)  if [[ "$_ZB_REC_TAKE_ASK_RC" == 10 ]]; then
                 _review_lens_write_result "$out" out_of_turns "budget_exhausted" "$(_review_lens_saved_notes "$artifact_dir")"
-                return 10
+                return 1
             fi
             emit_event "review_lens.failed" "lens=$lens" "router_rc=$_ZB_REC_TAKE_ASK_RC"
             local _rl_v="" _rl_r="" _rl_disp _rl_notes _rl_head _rl_body
@@ -239,11 +242,11 @@ _review_lens_run_inner() {
     _rl_check_v "$lens" "$rec" "$_rl_change" "$px" "$tier"
     if [[ "$_RL_CHECK_RC" -eq 130 ]]; then
         [[ "${_rl_interrupted:-0}" == "1" ]] || _review_lens_write_result "$out" interrupted "the lens was interrupted by a signal"
-        return 130
+        return 1   # interrupted, in its result (audit C1: exit 0 or 1)
     fi
     if [[ "$_RL_CHECK_RC" -eq 10 ]]; then
         _review_lens_write_result "$out" out_of_turns "the check of the lens's findings ran out of turns"
-        return 10
+        return 1
     fi
 
     # #2366, #2368: when a lens fails is the template's to say — its group's

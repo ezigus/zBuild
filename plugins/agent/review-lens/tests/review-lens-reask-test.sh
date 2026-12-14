@@ -127,7 +127,7 @@ _l6rc="$(REPO_ROOT="$REPO_ROOT" PLUGIN_DIR="$PLUGIN_DIR" L6N="$_l6n" L6_JOBS="$_
     L6_EVIDENCE="$evidence" L6_ART="$artifact_dir" bash "$_l6" 2>/dev/null)"
 assert_eq "L6: the lens is not asked again after a signal" "1" "$(cat "$_l6n")"
 assert_eq "L6: the lens is interrupted" "interrupted" "$(jq -r '.outcome // empty' "$artifact_dir/lens-l6.json" 2>/dev/null)"
-assert_eq "L6: the stage reports the signal" "130" "$_l6rc"
+assert_eq "L6: the stage exits 1, its word in the result (audit C1, ADR-054; it was 130)" "1" "$_l6rc"
 
 cleanup_test_env
 print_test_results
