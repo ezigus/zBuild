@@ -33,11 +33,16 @@
 #              last loop's check) cost no jq: the answer is the last one;
 #              a file that changed is read again (ADR-065: budgets only go down);
 #              bytes after a NUL, or a link, are never the same records
-# LW14 [change] (decided with the user 2026-12-14) not-mine is never an answer:
+# LW14 [change] (decided with the user 2026-12-14) not-mine is never an answer
+#              (only a current one re-points: one given before the raiser raised
+#              it again no longer counts):
 #              the finding re-points to the makers of the kind the answer
 #              names and waits on them; once one of them answers it (fixed or
 #              wrong), it waits on its raiser. Which words answer and which
 #              re-point is the kind file's (config/records/finding.json).
+# LW15 [change] a not-mine that names no kind another stage makes (no fix, or
+#              its own kind) re-points nowhere: the finding still waits on the
+#              stage it was meant for
 # LW8 [change] the library loads what it reads the records with: in a shell
 #              that has sourced only it, an open finding is found waiting
 set -uo pipefail
@@ -200,5 +205,23 @@ assert_eq "[LW14] build answered not-mine, fix: design-part: it waits on design,
 zb_rec_answer "$_a14/design-records.json" design "$(zb_rec_message engine design "$_f14" "$_f14" "$_a14/test-records.json")" \
     "$_f14" fixed "the part now says it" '{}' "$_a14/test-records.json" > /dev/null
 assert_eq "[LW14] design answered fixed: it waits on its raiser" "0|$_c14 test;$_f14 test" "$(_w14)"
+# The raiser raises it again (its test still fails): every answer before that
+# move is no longer current, not-mine too (lens review on D-1).
+zb_rec_move "$_a14/test-records.json" test "$_f14" closed > /dev/null; zb_rec_move "$_a14/test-records.json" test "$_f14" open > /dev/null
+assert_eq "[LW14] raised again: an earlier not-mine no longer counts, it waits on build" "0|$_c14 test;$_f14 build" "$(_w14)"
+
+# ── LW15 ─────────────────────────────────────────────────────────────────────
+# A not-mine that names no kind another stage makes re-points nowhere: the
+# finding still waits on the stage it was meant for (red-team review on D-1).
+for _nf in "" change; do
+    mkdir -p "$T/lw15$_nf/artifacts"; _a15="$T/lw15$_nf/artifacts"; _f15="" _c15=""
+    _c15="$(zb_test_change_record "$_a15" core/x.sh)"
+    zb_rec_new_v _f15 "$_a15/test-records.json" test finding TENOTM "the change breaks the flag" \
+        "$(jq -cn --arg i "$_c15" '{about: $i, fix: "change"}')" > /dev/null
+    zb_rec_answer "$_a15/build-records.json" build "$(zb_rec_message engine build "$_f15" "$_f15" "$_a15/test-records.json")" \
+        "$_f15" not-mine "not mine" "$(jq -cn --arg f "$_nf" 'if $f == "" then {} else {fix: $f} end')" "$_a15/test-records.json" > /dev/null
+    _w15=""; zb_loop_waits_v _w15 "$ZBUILD_PLUGINS_ROOT" "$T/lw15$_nf" design build test
+    assert_eq "[LW15] not-mine naming ${_nf:-no kind}: it still waits on build" "$_c15 test;$_f15 build" "${_w15//$'\n'/;}"
+done
 
 print_test_results

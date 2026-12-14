@@ -20,6 +20,12 @@
 #     the take asks again, naming it
 # OS7 [change] an open finding of its own, raised before, about a part: that
 #     part is not due again while the finding stands; the other still is
+# OS9 [change] (red-team review on D-1) a finding that names the part excuses it
+#     only when the stage's hold keeps it as a finding: one the hold leaves out,
+#     or makes a note, leaves the part owed: the take asks again, naming it
+# OS8 [change] (lens review on D-1) an open question or note of its own about a
+#     part excuses nothing: that part is still due (a question or a note is no
+#     finding about the record; ADR-077, amendment 2026-12-14)
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -31,6 +37,8 @@ source "$REPO_ROOT/scripts/lib/stage-record-answers.sh"
 source "$REPO_ROOT/scripts/lib/record-reply.sh"
 # shellcheck source=../../scripts/lib/records-seen.sh
 source "$REPO_ROOT/scripts/lib/records-seen.sh"
+# shellcheck source=../lib/record-fixtures.sh
+source "$REPO_ROOT/tests/lib/record-fixtures.sh"
 print_test_header "every stage owes its status on what it sees (ADR-077)"
 setup_test_env "owed-status"
 
@@ -64,7 +72,9 @@ assert_eq "[OS4] a finding about another record: the part is still owed" "yes|no
 
 # A stand-in hold as a lens's: each new finding is about the record named in
 # _HOLD_ABOUT (a lens reads it off its quote).
-_hold() { _ZB_REC_HOLD_OPS="$(jq -c --arg a "$_HOLD_ABOUT" 'map(if .op == "new" then .fields.about = $a else . end)' <<< "$1")"; }
+# Each ends, as every stage's hold does, with the library's holdout.
+_hout() { _zb_rec_hold_split "$(jq -r "$_ZB_REC_HOLD_JQ"'{ops: .} | holdout([])' <<< "$1")"; }
+_hold() { _hout "$(jq -c --arg a "$_HOLD_ABOUT" 'map(if .op == "new" then .fields.about = $a else . end)' <<< "$1")"; }
 _ask() { printf x >> "$T/calls"; printf 'BUFLAG: open — the part reads it twice\ntype: own-check\nfix: design-part\ncheck: the step\nquote: core/x.sh | x\n\n%s: holds — -h prints it' "$_rq"; }
 _take() { : > "$T/calls"; zb_rec_reply_take "$A/build-records.json" "$_msg" "$ST" _ask "the prompt" _hold > /dev/null 2>&1; _tk="$?|$(wc -c < "$T/calls" | tr -d ' ')"; }
 _HOLD_ABOUT="$_dp"; _take; _o5="$_tk"
@@ -75,10 +85,36 @@ _HOLD_ABOUT="$_rq"; _take; _o6="$_tk"
 assert_eq "[OS6] the hold names another record: asked again, then unusable" "2|2" "$_o6"
 assert_eq "[OS6] ...naming the part" "yes" "$(_owed "$_dp" "$_ZB_REC_TAKE_WHY")"
 
+# The holds below are the stage's hook, passed to the take as a lens passes _rl_hold.
+_drop() { _hout "$(jq -c 'map(select(.op != "new"))' <<< "$1")"; }
+_tonote() { _hout "$(jq -c 'map(if .op == "new" then .fields.type = "note" else . end)' <<< "$1")"; }
+_ask9() { printf x >> "$T/calls"; printf '%s\n\n%s: holds — -h prints it' "$(_fnd "$_dp" "the part reads it twice")" "$_rq"; }
+for _h9 in _drop _tonote; do
+    : > "$T/calls"; zb_rec_reply_take "$T/os9-$_h9.json" "$_msg" "$ST" _ask9 "the prompt" "$_h9" > /dev/null 2>&1
+    assert_eq "[OS9] the hold ($_h9) keeps no finding about the part: asked again, then unusable" "2|2" "$?|$(wc -c < "$T/calls" | tr -d ' ')"
+    assert_eq "[OS9] ...naming the part" "yes" "$(_owed "$_dp" "$_ZB_REC_TAKE_WHY")"
+done
+
 _f7=""; zb_rec_new_v _f7 "$A/build-records.json" build finding BUSEEN "the part reads it twice" \
     "$(jq -cn --arg a "$_dp" '{about: $a, fix: "design-part"}')" > /dev/null
 _m7="" _fl7=(); zb_stage_msg_v _m7 _fl7 build "$REPO_ROOT/config/stages/build.yaml" "$A/build-records.json"
 assert_eq "[OS7] its own open finding about the part: only the other is due" "$_rq" "$(jq -r '.due | join(" ")' <<< "$_m7")"
+# OS8: a lens (it may raise notes and questions) is shown build's change.
+L="$REPO_ROOT/config/stages/lens-correctness.yaml"
+ZBUILD_RECORDS_SEEN="" ZBUILD_RECORDS_MAKERS=""
+zb_records_seen_v ZBUILD_RECORDS_SEEN "$ZBUILD_PLUGINS_ROOT" "$REPO_ROOT/config/stages/build.yaml" "$L"
+zb_records_makers_v ZBUILD_RECORDS_MAKERS "$ZBUILD_PLUGINS_ROOT" "$REPO_ROOT/config/stages/build.yaml" "$L"
+_ch="$(zb_test_change_record "$A" core/x.sh)"
+_m8="" _fl8=(); zb_stage_msg_v _m8 _fl8 lens-correctness "$L" "$A/lens-correctness-records.json"
+assert_eq "[OS8] (fixture) build's change is due the lens's status" "$_ch" "$(jq -r '.due | join(" ")' <<< "$_m8")"
+for _ty in question note; do
+    _f8=""; zb_rec_new_v _f8 "$A/lens-correctness-records.json" lens-correctness finding "LC$(tr a-z A-Z <<< "${_ty:0:3}")" "x is read twice" \
+        "$(jq -cn --arg a "$_ch" --arg t "$_ty" '{about: $a, fix: "change", type: $t, quote: "core/x.sh | x"} + (if $t == "note" then {severity: "low", introduced: false} else {} end)')" > /dev/null \
+        || echo "OS8 fixture: the $_ty was not written" >&2
+    _m8="" _fl8=(); zb_stage_msg_v _m8 _fl8 lens-correctness "$L" "$A/lens-correctness-records.json"
+    assert_eq "[OS8] the lens's own open $_ty about the change: the change is still due" "$_ch" "$(jq -r '.due | join(" ")' <<< "$_m8")"
+    mv "$A/lens-correctness-records.json" "$T/os8-$_ty.json"
+done
 
 cleanup_test_env
 print_test_results

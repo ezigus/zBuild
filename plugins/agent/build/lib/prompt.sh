@@ -41,7 +41,7 @@ _build_compose_instructions() {
     local _framing="Your job is to edit the working tree to make the code do what the
 design's steps below decide. You have Read, Edit, Write, and Bash tools available."
     # #2629 (ADR-075): what build was handed, in the rule every stage is given.
-    local _trace=""; zb_trace_rule_v _trace "a design step or a finding you were given" "design"
+    local _trace=""; zb_trace_rule_v _trace "a design step" "design"
     cat <<BUILD_PROMPT
 ${_framing}
 
@@ -54,9 +54,11 @@ ${_framing}
 - When a test fails, find out why it fails before you change anything else.
 - ${_trace} A failing test is a finding. Take out a change the branch already
   has that traces to neither.
+- You change only files a design step's areas hold. A finding you were given
+  is fixed in those files; when its fix needs another file, raise a finding
+  for design (fix: design-part) asking for a step whose areas hold it.
 - An answer fixed to a finding names a file you changed for it, under it:
-  quote: <file> | <a line you added>. Every file you change is checked: one
-  that no step's areas hold and no fixed answer names sends you round again.
+  quote: <file> | <a line you added>.
 - When a step is gone from the design, undo what you built for it, unless the
   current design's steps now name it: the branch's change holds only what the
   current steps and tests ask for.

@@ -160,7 +160,7 @@ _cycle_iter_dispatch() {
     # #2543 (ADR-068 §3): set when a member ends this round for an earlier one.
     _CYCLE_ITER_ENDED_FOR_EARLIER=0
     # #2640: members that ran this round unbroken; one held back (`<member>:<names>`).
-    _CYCLE_ROUND_PASSED=" "; _CYCLE_ROUND_BROKE=""; _CYCLE_ITER_NOT_RUN=""
+    _CYCLE_ROUND_PASSED=" "; _CYCLE_ROUND_BROKE=""; _CYCLE_ITER_NOT_RUN=""; _CYCLE_ROUND_SKIPPED=""
 
     if ! declare -F cycle_dispatch_stage >/dev/null 2>&1; then
         error "cycle_orchestrator: no cycle_dispatch_stage hook registered (F2 wires this)"
@@ -277,20 +277,19 @@ _cycle_iter_dispatch() {
         # the start event records it. Same `_TPL_STAGE_TYPE_<safe>` indirection.
         local _member_type_var_pre="_TPL_STAGE_TYPE_${s//-/_}"
         local _member_kind_pre="${!_member_type_var_pre:-leaf}" _unw=""
-        # Audit D (F11): a stage runs only when something waits on it.
-        [[ "$_member_kind_pre" == leaf ]] && _cycle_member_unwaited_v _unw "$s"
+        # Audit D (F11): a stage runs only when something waits on it, or
+        # --from-stage names it.
+        [[ "$_member_kind_pre" == leaf && "$s" != "${_ZBUILD_FROM_STAGE_TARGET:-}" ]] && _cycle_member_unwaited_v _unw "$s"
         if [[ -n "$_unw" ]]; then
-            _cycle_emit "cycle.member.skipped" "iter=$iter" "stage=$s" "reason=$_unw"
+            _cycle_emit "cycle.member.skipped" "iter=$iter" "stage=$s" "reason=$_unw"; _CYCLE_ROUND_SKIPPED+="$s"$'\t'"$_unw"$'\n'
             _cycle_round_note "$s" pass complete; continue
         fi
         # #2117: build reported empty_diff on a tree the previous iteration
         # already verified — every member whose verdict the same tree would
         # give again (a pass, or a failure from a member that is not
         # iteration-aware, #2170) is reused from that iteration (blob entry
-        # copied, artifact kept, no dispatch). #1840 ran 45 min of tests and
-        # a 68-min gate on each of three identical trees. Once a member is
-        # NOT reusable it is dispatched, and so is everything after it: its
-        # verdict or fault may differ from the reused iteration's.
+        # copied, artifact kept, no dispatch). Once a member is NOT reusable it
+        # is dispatched, and so is everything after it.
         local _ru_ok=0
         if [[ $_reuse_rest -eq 1 && "$_member_kind_pre" != "cycle" ]]; then
             if _cycle_member_reusable "$s"; then _ru_ok=1; else _reuse_rest=0; fi
@@ -432,11 +431,11 @@ _cycle_iter_dispatch() {
             local _inner_on_max="${!_inner_on_max_var:-continue}"
             # #2640: this outer round's passed members, and the member it held
             # back (none yet) — the inner loop keeps its own rounds' records.
-            local _outer_passed="$_CYCLE_ROUND_PASSED" _outer_broke="${_CYCLE_ROUND_BROKE:-}" _outer_not_run="${_CYCLE_ITER_NOT_RUN:-}"
+            local _outer_passed="$_CYCLE_ROUND_PASSED" _outer_broke="${_CYCLE_ROUND_BROKE:-}" _outer_not_run="${_CYCLE_ITER_NOT_RUN:-}" _outer_skip="${_CYCLE_ROUND_SKIPPED:-}"
             _CYCLE_NEST_DEPTH=$(( ${_CYCLE_NEST_DEPTH:-0} + 1 ))
             cycle_orchestrator_run "$s" "$state_dir" "$state_file"
             rc=$?
-            _CYCLE_ROUND_PASSED="$_outer_passed"; _CYCLE_ROUND_BROKE="$_outer_broke"; _CYCLE_ITER_NOT_RUN="$_outer_not_run"
+            _CYCLE_ROUND_PASSED="$_outer_passed"; _CYCLE_ROUND_BROKE="$_outer_broke"; _CYCLE_ITER_NOT_RUN="$_outer_not_run"; _CYCLE_ROUND_SKIPPED="$_outer_skip"
             local _inner_outcome="${_CYCLE_LAST_OUTCOME:-}" _inner_halt="${_CYCLE_LAST_MEMBER_HALT:-}"
             # #2543: whether the inner loop's last round was ended for an
             # earlier member; this outer round has ended no round yet.

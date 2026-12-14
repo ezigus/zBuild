@@ -46,7 +46,9 @@
 #                on a quoted line is its own record; one the check overturned,
 #                raised again, is a new record, checked again
 #   LR16 [change] a lens is shown the change it sees and states its status on it
-#   LR17 [change] that status is owed: none, and no finding, is asked again
+#   LR17 [change] that status is owed: none, and no finding, is asked again;
+#                a finding the lens keeps only as a note (its quote unchecked)
+#                excuses nothing (red-team review on D-1)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -304,6 +306,8 @@ assert_eq "[LR17] ...and the status given then is kept" "holds" \
     "$(_recs correctness '[.answers[]? | select(.id == "BUWORK-1") | .state][0] // "none"')"
 rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _A3=""; _lens correctness
 assert_eq "[LR17] a finding instead: not asked again (the second call is its check)" "0" "$(grep -c 'is owed your status' "$_P.2" || true)"
+rm -rf "$A"; _A1="$_HBAD"; _A2="$_A1"$'\n\nBUWORK-1: holds — the change does what the issue asks'; _A3=""; _lens correctness
+assert_contains "[LR17] a finding kept only as a note (quote unchecked): asked again, naming the record it owes" "$(cat "$_P.2")" "BUWORK-1 is owed your status"
 unset ZBUILD_RECORDS_SEEN
 
 cleanup_test_env

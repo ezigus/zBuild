@@ -127,14 +127,16 @@ rsc_rows_json() {
                 | .order += [$k]
               else . end
             | .rows[$k].members += [($d.member // "")]
-          elif $t == "cycle.member.not_run" then
+          elif $t == "cycle.member.not_run" or $t == "cycle.member.skipped" then
             # #2640 (ADR-068 §3): a member that did not run this round, because
-            # one it requires failed; it ends the round.
-            ("not_run:" + ($d.cycle_id // "") + ":" + ($d.iter // "") + ":" + ($d.stage // "")) as $k
+            # one it requires failed; it ends the round. Audit D: or because
+            # nothing waited on it (skipped).
+            (if $t == "cycle.member.skipped" then "skipped" else "not_run" end) as $kd
+            | ($kd + ":" + ($d.cycle_id // "") + ":" + ($d.iter // "") + ":" + ($d.stage // "")) as $k
             | if .rows[$k] == null then
-                .rows[$k] = {key:$k, kind:"not_run", seq:(.cardinal + "." + ($d.iter // "")), iter:($d.iter // ""),
-                             stage:($d.stage // ""), started_ts:$e.ts, ended_ts:$e.ts, verdict:"not_run",
-                             reason:($d.requires // "")}
+                .rows[$k] = {key:$k, kind:$kd, seq:(.cardinal + "." + ($d.iter // "")), iter:($d.iter // ""),
+                             stage:($d.stage // ""), started_ts:$e.ts, ended_ts:$e.ts, verdict:$kd,
+                             reason:(if $kd == "skipped" then $d.reason else $d.requires end // "")}
                 | .order += [$k]
               else . end
           elif $t == "pipeline.aborted" then

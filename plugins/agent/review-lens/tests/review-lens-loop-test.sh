@@ -7,10 +7,12 @@
 #                test, design-part, issue-text)
 #   R1b [change]: each lens's own job text gives an example of each level for
 #                 that lens (#2548: no longer its persona's)
-#   R2 [change]: (2026-12-14) a note is the lens's status "holds" on the record
-#     it is about, in the note's words; a finding it holds is none
-#   R2 [change]: with fail_on [medium, high, critical], an introduced medium
-#                finding fails the lens; a low one, or a pre-existing one, does not
+#   R2 [change]: with the shipped fail_on (every severity, low included:
+#                decided with the user 2026-12-14), an introduced finding fails
+#                the lens, a low one too; a pre-existing one does not. A note is
+#                the lens's status "holds" on the record it is about, in the
+#                note's words, also when the lens reports it again after the
+#                record changed; a finding it holds is no status
 #   R3 [change]: (#2679) each finding is a record naming the kind that must
 #                change — the code (change), a test, or the design (design-part)
 #                — so it goes to the stage that creates that kind; one that does
@@ -56,7 +58,7 @@ artifact_dir="$TEST_TEMP_DIR/artifacts"; mkdir -p "$artifact_dir"
 scope_manifest="$TEST_TEMP_DIR/scope-manifest.md"; printf '+ core/\n' > "$scope_manifest"
 evidence="$artifact_dir/diff.patch"; printf 'diff --git a/core/x.sh b/core/x.sh\n+ new line\n' > "$evidence"
 CH="$(zb_test_change_record "$artifact_dir" core/x.sh)"
-RLL_FAIL_ON="medium high critical"
+RLL_FAIL_ON="low medium high critical"   # the shipped templates' (lens-fail-rule F1, F3)
 _f() {   # _f <severity> <introduced> <fix> <message>
     printf '{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"new line","file":"core/x.sh","line":3,"category":"logic","severity":"%s","introduced":%s,"fix":"%s","message":"%s"}' "$1" "$2" "$3" "$4"
 }
@@ -90,19 +92,28 @@ done
 _lens r2a "$(_f medium true code "a realistic case is wrong")"
 assert_eq "R2: an introduced medium finding fails the lens" "fail" "$(_out r2a .outcome)"
 _lens r2b "$(_f low true code "a nit")"
-assert_eq "R2: a low finding does not" "pass" "$(_out r2b .outcome)"
+assert_eq "R2: an introduced low finding fails it too" "fail" "$(_out r2b .outcome)"
 _lens r2c "$(_f high false code "was already wrong")"
 assert_eq "R2: a pre-existing finding does not" "pass" "$(_out r2c .outcome)"
 # Decided with the user 2026-12-14: a finding the lens does not hold against the
 # change is a note, and the note is its status on the record: holds, in its words.
 _st() { jq -r --arg c "$CH" '[.answers[]? | select(.id == $c)] | last | "\(.state)|\(.text)"' "$artifact_dir/lens-$1-records.json" 2>/dev/null; }
-assert_eq "R2: ...its note is the lens's status on the change: holds, in its words" "holds|a nit" "$(_st r2b)"
-assert_eq "R2: ...and the pre-existing one's" "holds|was already wrong" "$(_st r2c)"
+assert_eq "R2: ...its note is the lens's status on the change: holds, in its words" "holds|was already wrong" "$(_st r2c)"
 assert_eq "R2: a finding it holds is no status on the change" "null|null" "$(_st r2a)"
+assert_eq "R2: ...a low one neither" "null|null" "$(_st r2b)"
+# Build changes the change record (a new field voids every status on it); the
+# lens reports the same note again: its status is given again, on the record as
+# it is now (lens review on D-1: a note raised before excused nothing).
+zb_rec_apply "$artifact_dir/build-records.json" build "$(jq -cn --arg i "$CH" '[{op: "field", id: $i, field: "files", value: ["core/x.sh", "core/y.sh"]}]')" > /dev/null
+_cur() { zb_rec_view "$artifact_dir/build-records.json" "$artifact_dir/lens-r2c-records.json" 2>/dev/null \
+    | jq -r --arg c "$CH" '.[] | select(.id == $c) | [.statuses[]? | select(.by == "lens-r2c") | .state] | join(",")'; }
+assert_eq "R2: (fixture) the change moved: the lens's status no longer counts" "" "$(_cur)"
+_lens r2c "$(_f high false code "was already wrong")"
+assert_eq "R2: ...the same note again: holds, on the change as it is now" "holds" "$(_cur)"
 
 # ─── R3 ──────────────────────────────────────────────────────────────────────
 _lens r3 "$(_f medium true code "the code misses ne")" "$(_f high true test "the test proves nothing")" \
-         "$(_f medium true design "the design leaves the empty op open")" "$(_f low true design "a design nit")"
+         "$(_f medium true design "the design leaves the empty op open")" "$(_f medium false design "a design nit")"
 # #2679: each fix word is the fix on the finding's record.
 _k() { jq -r --arg m "$2" '[.records[] | select(.text | startswith($m)) | .fields.fix][0] // ""' "$artifact_dir/lens-$1-records.json" 2>/dev/null; }
 assert_eq "R3: a code finding names the change" "change" "$(_k r3 "the code misses ne")"
@@ -110,7 +121,7 @@ assert_eq "R3: a test finding names the test" "test" "$(_k r3 "the test proves n
 assert_eq "R3: a design finding names the design" "design-part" "$(_k r3 "the design leaves the empty op open")"
 assert_eq "R3: a finding that does not send the run back is kept too" "design-part" "$(_k r3 "a design nit")"
 assert_eq "R3: the lens fails on the ones that do" "fail" "$(_out r3 .outcome)"
-_lens r3b "$(_f low true code "a nit")"
+_lens r3b "$(_f high false code "a nit")"
 assert_eq "R3: with nothing to send back, the lens passes" "pass" "$(_out r3b .outcome)"
 assert_eq "R3: the manifest declares no findings topics" "0" "$(grep -cE 'topic: (code|test|design)-findings' "$PLUGIN_DIR/manifest.yaml" || true)"
 

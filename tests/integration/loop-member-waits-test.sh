@@ -13,16 +13,18 @@
 #
 # W1 [change] a record waiting for a member's status: the member runs
 # W2 [change] nothing waits on a member: it is not dispatched, the engine says
-#     so naming the member, and the loop ends with nothing open
+#     so naming the member (an event, a row of the status comment, and the
+#     loop's round summary), and the loop ends with nothing open
 # W3 [change] a finding meant for a member brings it back the next round, and
-#     the raiser runs after it to close it; a member nothing waits on that
-#     round is skipped
+#     the raiser runs after it to close it
 # W4 [change] records that cannot be read are never taken as nothing waiting:
 #     the engine says no skip (the run stops on the file, naming it), and the
 #     skip check itself answers "not skipped"
 # W5 [change] a run in which no stage keeps records (the run's who-sees-what and
 #     makers empty, as the engine makes them from stages that keep none): every
 #     member runs
+# W6 [change] (lens review on D-1) --from-stage names a member nothing waits on:
+#     it runs, as asked; a member after it nothing waits on is still skipped
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -109,11 +111,12 @@ _tpl "$REPO/.zbuild/templates/waits-loop.yaml" design build intake
 _tpl "$REPO/.zbuild/templates/plain-loop.yaml" plain-a plain-b
 
 ART="$ZBUILD_STATE_DIR/artifacts"
-_run() {   # _run <template> [keep] — a real run; keep: the records of the last one stay
+_run() {   # _run <template> [keep [runner flags…]] — a real run; keep: the records of the last one stay
     : > "$LOG"; rm -rf "$ZBUILD_EVENTS_DIR"; mkdir -p "$ZBUILD_EVENTS_DIR"
     if [[ -z "${2:-}" ]]; then rm -rf "$ZBUILD_STATE_DIR"; fi
     mkdir -p "$ZBUILD_STATE_DIR"
-    ( cd "$REPO" && bash "$REPO_ROOT/core/pipeline/runner.sh" --issue "$_ZB_ID" --template "$1" --no-resume ) \
+    local -a _fl=(--no-resume); [[ $# -gt 2 ]] && _fl=("${@:3}")
+    ( cd "$REPO" && bash "$REPO_ROOT/core/pipeline/runner.sh" --issue "$_ZB_ID" --template "$1" "${_fl[@]}" ) \
         > "$TEST_TEMP_DIR/run.out" 2>&1
     RUN_RC=$?
 }
@@ -134,6 +137,11 @@ assert_eq "[W2] ...nor build" "0" "$(_ran build 1)"
 assert_eq "[W2] the engine says design was skipped, and why" "nothing waits on it" "$(_skipped design 1)"
 assert_eq "[W2] ...and build" "nothing waits on it" "$(_skipped build 1)"
 assert_eq "[W2] the loop ends with nothing open" "converged|0" "$(_loop_end)|$RUN_RC"
+# shellcheck source=../../scripts/lib/run-status-comment.sh
+source "$REPO_ROOT/scripts/lib/run-status-comment.sh"
+_row="$(rsc_rows_json "$ZBUILD_EVENTS_JSONL" | jq -c '[.order[] as $k | .rows[$k] | select(.kind == "skipped" and .stage == "design")] | first // empty')"
+assert_contains "[W2] the status comment has a row for design, saying why it did not run" "$(rsc_render_row "$ZBUILD_STATE_DIR" "${_row:-{\}}")" "design** · skipped — nothing waits on it"
+assert_contains "[W2] the loop's round summary says design was skipped" "$(cat "$ART/work_loop-summary.md" 2>/dev/null)" "- design: skipped — nothing waits on it"
 
 print_test_section "W3: a finding brings back the member it is meant for"
 BUILD_FINDS="1" _run waits-loop
@@ -141,6 +149,13 @@ assert_eq "[W3] round 2: design runs, build's finding is meant for it" "1" "$(_r
 assert_eq "[W3] ...build runs after it: the answered finding waits on its raiser" "1" "$(_ran build 2)"
 assert_eq "[W3] round 3 does not run: nothing waits after build closed it" "00" "$(_ran design 3)$(_ran build 3)"
 assert_eq "[W3] the loop ends with nothing open" "converged|0" "$(_loop_end)|$RUN_RC"
+
+print_test_section "W6: --from-stage names a member nothing waits on"
+_run waits-loop
+_run waits-loop keep --resume --from-stage design
+assert_eq "[W6] (fixture) the run went on" "0" "$RUN_RC"
+assert_eq "[W6] design runs, as asked" "1" "$(_ran design 1)"
+assert_eq "[W6] ...build, after it, nothing waits on: skipped" "0|nothing waits on it" "$(_ran build 1)|$(_skipped build 1)"
 
 print_test_section "W4: records that cannot be read"
 _run waits-loop

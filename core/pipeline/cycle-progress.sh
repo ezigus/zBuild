@@ -38,9 +38,11 @@ _cycle_record_iter_outcome() {
 # it always says what the latest round did. Fail-open.
 _cycle_write_round_summary() {
     local art; zb_dirname_v art "$1"; art+="/artifacts"
-    local cid="${_CYCLE_TRAP_CYCLE_ID:-}" m line body=""
+    local cid="${_CYCLE_TRAP_CYCLE_ID:-}" m line body="" sk=$'\n'"${_CYCLE_ROUND_SKIPPED:-}"
     [[ -n "$cid" ]] || return 0
     for m in "${_CYCLE_STAGES[@]}"; do
+        # A member nothing waited on this round (audit D): skipped, and why.
+        if [[ "$sk" == *$'\n'"$m"$'\t'* ]]; then line="${sk#*$'\n'"$m"$'\t'}"; body+="- $m: skipped — ${line%%$'\n'*}"$'\n'; continue; fi
         line="$(jq -r --arg s "$m" '.[$s] // empty | "- \($s): \(.verdict // "missing")\(if (.reason // "") != "" then " — " + (.reason | gsub("[\r\n]+"; " ")) else "" end)"' <<< "$3" 2>/dev/null)"
         body+="${line:-- $m: missing}"$'\n'
     done

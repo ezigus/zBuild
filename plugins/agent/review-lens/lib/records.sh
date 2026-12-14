@@ -91,7 +91,7 @@ _rl_hold() {
           [$doc.records[]? | select(rec_isfinding)] as $mine
         | def said: (. // "" | tostring | gsub("^\\s+|\\s+$"; "")) | length > 0;
           def filler: (. // "" | tostring | ascii_downcase | gsub("[[:space:].]"; "")) | test("^(unknown|n/a|na|none|tbd|-+|null)?$");
-        reduce .[] as $o ({ops: [], hard: [], soft: [], quotes: []};
+        reduce .[] as $o ({ops: [], hard: [], soft: [], quotes: [], notes: [], fsaid: []};
             if $o.op != "new" then
               ([$doc.records[]? | select(.id == $o.id)][0] // null) as $r
               # Its question the issue answers: closed, here, once its words are
@@ -126,6 +126,9 @@ _rl_hold() {
                      # One the lens does not hold against the change is a note (audit C1).
                      | if $t == "finding" and (rl_held($on) | not) then . + {type: "note"} else . end) as $fl
                   | .quotes += [{t: (if $t == "question" then "Q" else "N" end), code: $o.code, q: $q}]
+                  # What the reply says of each record, raised anew or standing.
+                  | (if $fl.type == "note" then .notes += [{about: $fl.about, text: $o.text, line: $o.line}]
+                     elif $t != "question" then .fsaid += [$fl.about | strings] else . end)
                   # The same claim (its type, record, kind to fix and quote; never
                   # its words, category or severity) stands; a closed one reopens;
                   # one overturned is never raised again under its id (audit A2).
@@ -133,13 +136,14 @@ _rl_hold() {
             end)
         # A note is the status of the lens on the record it is about: holds, in
         # the words of the note, unless the reply answers it or holds a finding about it
-        # (decided with the user 2026-12-14).
+        # (decided with the user 2026-12-14); a note reported again, standing, too.
         | ($mraw | try fromjson catch {}) as $m
-        | ([.ops[] | select(.op == "answer") | .id] + [.ops[] | select(.op == "new" and .fields.type != "note") | .fields.about | strings]) as $said
-        | .ops += [.ops[] | select(.op == "new" and .fields.type == "note") | . as $n | .fields.about | strings
+        | ([.ops[] | select(.op == "answer") | .id] + .fsaid) as $said
+        | .ops += [.notes[] | . as $n | .about | strings
             | select(. as $a | ($said | index([$a]) | not) and ($m.seen[$a] != null))
             | {op: "answer", id: ., kind: $m.kinds[.], state: "holds", seen: $m.seen[.], of: $m.of[.], after: $m.after[.], text: ($n.text | sub(" — ACCEPTED IF:.*$"; "")), note: {}, line: $n.line}]
           | .ops |= (reduce .[] as $x ([]; if $x.op == "answer" and any(.[]; .op == "answer" and .id == $x.id) then . else . + [$x] end))
+        | del(.notes, .fsaid)
         | holdout([([.quotes[] | "\(.t)\u001f\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' - ${_rf[@]+"${_rf[@]}"} <<< "$1" 2>/dev/null)" || { zb_stage_records_bad ${_rf[@]+"${_rf[@]}"} && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
     _zb_rec_hold_split "$out"
     # Every quote is checked: in the file now, in it before the change (a line
@@ -171,7 +175,9 @@ _rl_hold() {
     # Only when one is unchecked, left out or about a test file does a jq change the ops (ADR-065).
     # One about a test file is raised again as stored (fix: test), so the
     # next try's is the same claim (audit A2).
-    [[ -z "$unc" && -z "$drop" && -z "$tk" ]] || _ZB_REC_HOLD_OPS="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --slurpfile f "$_src" --arg unc "$unc" --arg d "$drop " --arg tk "$tk " "$ZB_REC_JQ"'
+    # The ops change after holdout: the take checks the owed statuses on them.
+    [[ -z "$unc" && -z "$drop" && -z "$tk" ]] || _ZB_REC_HOLD_STALE=1
+    [[ -z "${_ZB_REC_HOLD_STALE:-}" ]] || _ZB_REC_HOLD_OPS="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --slurpfile f "$_src" --arg unc "$unc" --arg d "$drop " --arg tk "$tk " "$ZB_REC_JQ"'
         ($unc | split("\n") | map(select(. != "") | split("\u001f") | {key: .[0], value: .[1]}) | from_entries) as $u
         | [($f[0] // {}).records[]? | select(rec_isfinding)] as $mine
         | map((.code // .id) as $k | select(($d | contains(" \($k) ")) | not)
