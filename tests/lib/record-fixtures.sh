@@ -36,7 +36,10 @@ zb_test_hold_loop() {
     mkdir -p "${1%/}"
     [[ -s "$_f" ]] && _id="$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open" and .text == "a test holds the loop open") | .id][0] // ""' "$_f")"
     if [[ "$4" == open ]]; then
-        [[ -n "$_id" ]] || zb_rec_new_v _id "$_f" "$2" finding "${_px}HOLD" "a test holds the loop open" "$(jq -cn --arg k "$3" '{fix: $k}')" > /dev/null
+        # Raised again when it is already open: it waits on the stages that fix
+        # it once more, not on its raiser (an answer was given since).
+        if [[ -n "$_id" ]]; then zb_rec_move "$_f" "$2" "$_id" closed > /dev/null; zb_rec_move "$_f" "$2" "$_id" open > /dev/null
+        else zb_rec_new_v _id "$_f" "$2" finding "${_px}HOLD" "a test holds the loop open" "$(jq -cn --arg k "$3" '{fix: $k}')" > /dev/null; fi
     elif [[ -n "$_id" ]]; then
         zb_rec_move "$_f" "$2" "$_id" closed > /dev/null
     fi
@@ -52,6 +55,43 @@ zb_test_answer_hold() {
     _id="$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open" and .text == "a test holds the loop open") | .id][0] // ""' "$_rf")"
     [[ -n "$_id" ]] || return 0
     zb_rec_answer "$_af" "$2" "$(zb_rec_message engine "$2" "$_id" "$_id" "$_rf")" "$_id" "${4:-fixed}" "a test answers it" '{}' "$_rf" > /dev/null
+}
+
+# zb_test_turn <artifact_dir> <stage> [open <fix-kind>] [make <kind>] — a
+# stand-in stage's turn, as a real one's records would show it (D, #2738): what
+# waits on <stage> (zb_loop_waits_v, the reader the engine skips by) is
+# answered — another's finding fixed, any other record holds; its own answered
+# finding is closed, or raised again under [open] (it still fails); [open]
+# with none of its own raises one meant for <fix-kind>'s makers; [make] adds a
+# record of <kind> under its prefix. All by the records library's writers.
+zb_test_turn() {
+    local _a="${1%/}" _s="$2" _w="" _l _id _f _rf _k _by _hold="" _make="" _new="" _px=""
+    shift 2
+    while (( $# )); do case "$1" in open) _hold="$2"; shift 2 ;; make) _make="$2"; shift 2 ;; *) return 2 ;; esac; done
+    declare -F zb_loop_waits_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../core/pipeline/loop-waits.sh"
+    mkdir -p "$_a"
+    zb_loop_waits_v _w "${ZBUILD_PLUGINS_ROOT:-${BASH_SOURCE[0]%/*}/../../plugins}" "${_a%/*}" "$_s" || return 1
+    while IFS= read -r _l; do
+        _id="${_l%% *}"; [[ -n "$_id" ]] || continue
+        _rf=""; for _f in "$_a"/*-records.json; do jq -e --arg i "$_id" 'any(.records[]?; .id == $i)' "$_f" >/dev/null 2>&1 && { _rf="$_f"; break; }; done
+        [[ -n "$_rf" ]] || continue
+        _k="$(jq -r --arg i "$_id" '.records[] | select(.id == $i) | .kind' "$_rf")"; _by="$(jq -r .by "$_rf")"
+        if [[ "$_by" == "$_s" ]]; then
+            zb_rec_move "$_rf" "$_s" "$_id" closed > /dev/null
+            [[ -n "$_hold" ]] && { zb_rec_move "$_rf" "$_s" "$_id" open > /dev/null; _new=1; }
+        else
+            zb_rec_answer "$_a/$_s-records.json" "$_s" "$(zb_rec_message engine "$_s" "$_id" "$_id" "$_rf")" "$_id" \
+                "$([[ "$_k" == finding ]] && echo fixed || echo holds)" "checked" '{}' "$_rf" > /dev/null
+        fi
+    done <<< "$_w"
+    [[ -n "$_hold" && -z "$_new" ]] && zb_test_hold_loop "$_a" "$_s" "$_hold" open
+    if [[ -n "$_make" ]]; then
+        for _f in "${BASH_SOURCE[0]%/*}/../../config/stages/$_s.yaml" ${ZBUILD_STAGES_ROOT:+"$ZBUILD_STAGES_ROOT/$_s.yaml"}; do
+            [[ -f "$_f" ]] && _px="$(awk '/^id_prefix:/{print $2; exit}' "$_f")"
+        done
+        zb_rec_new_v _l "$_a/$_s-records.json" "$_s" "$_make" "${_px}WORK" "the work of a round" '{}' > /dev/null
+    fi
+    return 0
 }
 
 # zb_test_hold_stage <id>:<PX>:<kind,kind>[:<role>] … — test stages
