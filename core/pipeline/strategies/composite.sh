@@ -10,7 +10,7 @@
 _ZBUILD_STRATEGY_COMPOSITE_LOADED=1
 
 # ─── _strategy_run_composite ─────────────────────────────────────────────────
-# Usage: _strategy_run_composite <pool_id> <stage> <roles_out> <state_file> <plugins_root>
+# Usage: _strategy_run_composite <pool_id> <stage> <plugin_dir> <state_file>
 #
 # Phase 1 stub (#311): refuses fail-loud rather than silently no-op'ing.
 #
