@@ -63,6 +63,7 @@ cycle_dispatch_stage() {
         build)
             _CYCLE_DISPATCH_VERDICT="pass"
             _CYCLE_DISPATCH_VERDICT_RAW="pass"
+            zb_test_turn "$ZBUILD_STATE_DIR/artifacts" build
             ;;
         review)
             _CYCLE_DISPATCH_VERDICT="pass"
@@ -81,6 +82,9 @@ cycle_dispatch_stage() {
 source "$REPO_ROOT/core/pipeline/template.sh"
 _TPL_STAGES=(); _TPL_CYCLES=()
 load_template "$TPL1" || assert_fail "template load"
+# Build's own finding, open before the loop: build has work, and closes it
+# (D: a member nothing waits on is skipped).
+zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" build change open
 
 set +e; cycle_orchestrator_run "the_cycle" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
 assert_eq "cycle converges rc=0 on iter 1" "0" "$rc"
@@ -158,6 +162,7 @@ cycle_dispatch_stage() {
         build|test)
             _CYCLE_DISPATCH_VERDICT="pass"
             _CYCLE_DISPATCH_VERDICT_RAW="pass"
+            zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$stage"
             ;;
         review)
             _CYCLE_DISPATCH_VERDICT="pass"
@@ -170,6 +175,8 @@ cycle_dispatch_stage() {
 
 _TPL_STAGES=(); _TPL_CYCLES=()
 load_template "$TPL2" || assert_fail "2-level template load"
+# test's finding meant for build, open before the loop: build fixes it, test closes it.
+rm -rf "$ZBUILD_STATE_DIR/artifacts"; zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
 
 set +e; cycle_orchestrator_run "outer_cycle" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
 assert_eq "outer cycle converges rc=0" "0" "$rc"
@@ -214,11 +221,12 @@ cycle_dispatch_stage() {
         build)
             _CYCLE_DISPATCH_VERDICT="pass"
             _CYCLE_DISPATCH_VERDICT_RAW="pass"
+            zb_test_turn "$ZBUILD_STATE_DIR/artifacts" build
             ;;
         test)
             _CYCLE_DISPATCH_VERDICT="fail"
             _CYCLE_DISPATCH_VERDICT_RAW="fail"
-            zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
+            zb_test_turn "$ZBUILD_STATE_DIR/artifacts" test open change
             ;;
         review)
             _CYCLE_DISPATCH_VERDICT="pass"
@@ -235,6 +243,7 @@ cycle_dispatch_stage() {
 
 _TPL_STAGES=(); _TPL_CYCLES=()
 load_template "$TPL2" || assert_fail "2-level template load (section 3)"
+zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
 
 set +e; cycle_orchestrator_run "outer_cycle" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
 

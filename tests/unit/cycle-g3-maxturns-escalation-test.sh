@@ -44,6 +44,8 @@ _seed() {
     : > "$ZBUILD_EVENTS_JSONL"
     rm -f "$STATE_FILE" "${STATE_FILE}.bak" "${STATE_FILE}.lock"
     rm -rf "$ZBUILD_STATE_DIR/artifacts"
+    # test's finding meant for build, open before the loop: build has work.
+    zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
     OBSERVED_OVERRIDES=()
 }
@@ -71,8 +73,10 @@ cycle_dispatch_stage() {
     done
     # A failing test keeps a finding for build open; a pass closes it (audit
     # C1: the loop ends by its records).
-    if [[ "$stage" == test && "$v" == fail ]]; then zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
-    elif [[ "$stage" == test ]]; then zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change close; fi
+    # Each stand-in answers what waits on it, as its records would (D: a
+    # member nothing waits on is skipped); one that timed out answers nothing.
+    if [[ "$stage" == test && "$v" == fail ]]; then zb_test_turn "$ZBUILD_STATE_DIR/artifacts" test open change
+    elif [[ "$v" != timeout ]]; then zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$stage"; fi
     case "$v" in
         timeout)
             _CYCLE_DISPATCH_VERDICT="error"

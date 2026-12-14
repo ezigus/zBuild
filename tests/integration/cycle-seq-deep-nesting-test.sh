@@ -99,6 +99,9 @@ cycle_dispatch_stage() {
         "${ZBUILD_STAGE_IO_SEQ_LABEL:-MISSING}" >> "$LABEL_LOG"
     _CYCLE_DISPATCH_VERDICT="pass"
     _CYCLE_DISPATCH_STATUS="complete"
+    # Each stand-in answers what waits on it, as its records would (D: a
+    # member nothing waits on is skipped).
+    case "$stage" in build|test) zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$stage" ;; esac
     return 0
 }
 
@@ -108,6 +111,8 @@ cycle_dispatch_stage() {
 # cycle_orchestrator_run.)
 export ZBUILD_SEQ_PREFIX=3
 
+# test's finding meant for build, open before the loop: build has work.
+zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
 set +e
 cycle_orchestrator_run "level1_cycle" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?
 set -e
