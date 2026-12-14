@@ -318,7 +318,8 @@ _IC_ANSWER="$H_E"$'\n\n'"$DONE_S"$'\n\n'"$GOOD_SUGGEST"
 _run
 # The engine saves the records before people see their ids (ADR-077).
 mkdir -p "$_S/saved"; cp "$_A"/*-records.json "$_S/inputs/intake-records.json" "$_S/saved/"
-_oi="$(open_items_json "$_S" 2>/dev/null | jq -r '.[].text' 2>/dev/null)"
+# The run's stages, so its records files are known (audit C2).
+_oi="$(ZBUILD_INPUTS_FLOW="intake issue-check" open_items_json "$_S" 2>/dev/null | jq -r '.[].text' 2>/dev/null)"
 assert_contains "[IC18] the open items name the problem" "$_oi" "RQSKIP-1"
 assert_contains "[IC18] ...with its quote (escaped for the comment)" "$_oi" 'lib/check.sh \| skip\_reason="precondition\_unmet" written with the skip'
 assert_contains "[IC18] ...and the better set of requirements" "$_oi" "the acceptance check's closing event carries the result's reason"

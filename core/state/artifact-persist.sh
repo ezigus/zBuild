@@ -449,7 +449,9 @@ _artifact_persist_snapshot() {
 # comment shows an id only once this copy holds it. Read by the shell; one mv
 # a records file, so a reader never sees half a copy.
 _artifact_persist_keep_saved() {
-    local _sd="$1" _f _c _s _r="${BASH_SOURCE[0]%/*}/../.."; local -a _rf=()
+    local _sd="$1" _f _c _s _r="${BASH_SOURCE[0]%/*}/../.."; local -a _rf=("$1"/artifacts/*-records.json)
+    [[ -e "${_rf[0]}" ]] || return 0   # none: no load, no process
+    _rf=()
     # The run's records files, never any *-records.json (audit C2).
     declare -F zb_run_records_files_v >/dev/null 2>&1 || source "$_r/core/pipeline/loop-waits.sh" 2>/dev/null || return 0
     zb_run_records_files_v _rf "${ZBUILD_PLUGINS_ROOT:-$_r/plugins}" "$_sd"

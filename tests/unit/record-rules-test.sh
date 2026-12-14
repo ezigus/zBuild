@@ -102,6 +102,7 @@ field finding introduced boolean
 field finding trigger string
 field finding unchecked string
 field finding issue string
+field finding reason string
 kind issue-text initial=current states=current,superseded closed=superseded answers=holds
 move issue-text current > superseded
 field issue-text form string

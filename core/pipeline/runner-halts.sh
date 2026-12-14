@@ -217,13 +217,20 @@ _runner_run_end() {
         _run_open="${_ZB_LOOP_WAITS_WHY:-the records cannot be read}"
     fi
     # A stage that broke (it failed, or its last try's output could not be
-    # used) is no pass, whatever the records say (the one failed rule; S19).
-    local _broke=""
-    _broke="$(jq -r '(.stage_statuses // {}) as $s | (.stage_verdicts // {}) as $v
+    # used) is no pass, whatever the records say (the one failed rule; S19);
+    # an advisory one (blocking: false) never fails the run (ADR-013).
+    local _bst _bwhy _bv _bsf="" _brows=""
+    IFS= read -r -d '' _bsf < "$state_file" 2>/dev/null || true
+    # Read by jq only when a stage may have broke: no process on a clean run.
+    [[ "$_bsf" == *'"failed"'* || "$_bsf" == *'"error"'* ]] && _brows="$(jq -r '(.stage_statuses // {}) as $s | (.stage_verdicts // {}) as $v
         | [($s | keys[]), ($v | keys[])] | unique[]
-        | if $s[.] == "failed" then "\(.) did not finish (failed)"
-          elif $v[.] == "error" then "\(.)'"'"'s output could not be used (error)" else empty end' "$state_file" 2>/dev/null)" || true
-    [[ -z "$_broke" ]] || _run_open+="${_run_open:+$'\n'}$_broke"
+        | if $s[.] == "failed" then "\(.)\tit did not finish (failed)"
+          elif $v[.] == "error" then "\(.)\tits output could not be used (error)" else empty end' "$state_file" 2>/dev/null)"
+    while IFS=$'\t' read -r _bst _bwhy; do
+        [[ -n "$_bst" ]] || continue
+        _bv="_TPL_STAGE_BLOCKING_${_bst//-/_}"
+        [[ "${!_bv:-}" == false ]] || _run_open+="${_run_open:+$'\n'}$_bst: $_bwhy"
+    done <<< "$_brows"
     _runner_compute_final_status "$_run_open" _final_status
     if [[ "$_final_status" == "failed" ]]; then
         _runner_end_open_reason_v _ro_why "$_run_open"; [[ -z "$_ro_why" ]] || _RUNNER_END_REASON="$_ro_why"

@@ -21,6 +21,9 @@ declare -F zb_rec_done_v >/dev/null 2>&1 || source "$_ZB_LW_ROOT/scripts/lib/rec
 zb_run_records_files_v() {
     local -n _zrf="$1"; local _zrf_id _zrf_p
     _zrf=()
+    # No records file at all: nothing to list, and no index built (no process).
+    local -a _zrf_any=("$3"/artifacts/*-records.json)
+    [[ -e "${_zrf_any[0]}" ]] || return 0
     _inputs_build_producer_index "$2" "$3"
     for _zrf_id in "${!_IR_TYPE[@]}"; do
         [[ "${_IR_TYPE[$_zrf_id]}" == records.json@2 ]] || continue

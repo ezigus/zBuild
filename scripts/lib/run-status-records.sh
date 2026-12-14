@@ -47,6 +47,8 @@ _rsc_record_head() {
 # _rsc_records_files_v <array-var> <state_dir> — the run's records files
 # (zb_run_records_files_v, audit C2): never any file named *-records.json.
 _rsc_records_files_v() {
+    local -a _rrf_any=("$2"/artifacts/*-records.json)
+    [[ -e "${_rrf_any[0]}" ]] || return 0   # none: no load, no process
     declare -F zb_run_records_files_v >/dev/null 2>&1 || source "$_RSC_RECORDS_DIR/../../core/pipeline/loop-waits.sh" 2>/dev/null || return 1
     zb_run_records_files_v "$1" "${ZBUILD_PLUGINS_ROOT:-$_RSC_RECORDS_DIR/../../plugins}" "$2"
 }
