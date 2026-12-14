@@ -110,6 +110,8 @@ _run() {   # _run → rc of the outer loop; the dispatch log is left in $LOG
     local sf="$ZBUILD_STATE_DIR/pipeline-state.json"
     rm -f "$sf" "$sf.bak" "$sf.lock"
     rm -rf "$ART"
+    # A test's own records before the loop, when it seeds any (_run_seed).
+    if declare -F _run_seed >/dev/null; then _run_seed; fi
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$sf"
     _TPL_STAGES=(); _TPL_CYCLES=()
     load_template "$TPL" >/dev/null 2>&1 || { echo "load_template failed" >&2; return 99; }

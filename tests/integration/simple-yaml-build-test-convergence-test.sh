@@ -77,14 +77,17 @@ cycle_dispatch_stage() {
         build)
             printf '{"schema_version":1,"verdict":"pass","iterations":1}' \
                 > "$_st_art/build-summary.json"
+            zb_test_turn "$_st_art" build
             ;;
         test)
             printf '{"schema_version":1,"verdict":"pass","exit_code":0}' \
                 > "$_st_art/test-results.json"
             ;;
         issue-acceptance)
-            if [[ "$_st_iter" -le 1 ]]; then zb_test_hold_loop "$_st_art" issue-acceptance change open
-            else zb_test_hold_loop "$_st_art" issue-acceptance change close; fi
+            # Its finding, answered by build, raised again in round 1 and
+            # closed in round 2 (D: each stand-in answers what waits on it).
+            if [[ "$_st_iter" -le 1 ]]; then zb_test_turn "$_st_art" issue-acceptance open change
+            else zb_test_turn "$_st_art" issue-acceptance; fi
             ;;
         *)
             # every other gate passes (defaults above).
@@ -94,6 +97,8 @@ cycle_dispatch_stage() {
     return 0
 }
 
+# issue-acceptance's finding meant for build, open before the loop: build has work.
+zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" issue-acceptance change open
 set +e
 cycle_orchestrator_run "build_test_cycle" "$ZBUILD_STATE_DIR" "$ZBUILD_STATE_FILE"
 _ORC_RC=$?
