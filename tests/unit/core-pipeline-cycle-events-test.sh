@@ -16,14 +16,11 @@ SCHEMA="$REPO_ROOT/config/event-schema.json"
 required_events=(
     "cycle.start"
     "cycle.complete"
-    "cycle.plateau"
-    "cycle.divergence"
     "cycle.iteration.complete"
     "cycle.aborted"
     "cycle.config.invalid"
     "cycle.history.lost"
     "cycle.metric.invalid"
-    "cycle.plateau.skipped"
     "cycle.iter.stale_artifact"
 )
 

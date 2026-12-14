@@ -168,7 +168,6 @@ review_lenses:
   # still reading. The stage limit holds the one round with room to spare.
   max_parallel: 8
   on_member_error: continue
-  aggregate: advisory
   timeout_s: 1200
   io:
     destinations: [file]

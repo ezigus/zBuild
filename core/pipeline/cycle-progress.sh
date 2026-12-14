@@ -164,82 +164,6 @@ _cycle_check_max_iterations() {
     [[ "$iter" -ge "$max" ]]
 }
 
-# ─── _cycle_detect_plateau <history_file> <window> ───────────────────────────
-# N consecutive iterations with identical verdict tuple → plateau.
-# Skip + emit cycle.plateau.skipped when iter<2 OR history_lines<N.
-_cycle_detect_plateau() {
-    local history_file="$1" window="$2"
-    if ! [[ "$window" =~ ^[0-9]+$ ]] || [[ "$window" -lt 2 ]]; then
-        _cycle_emit "cycle.metric.invalid" "metric=plateau_window" "value=$window"
-        return 1
-    fi
-    if [[ "$_CYCLE_TRAP_ITER" -lt 2 ]]; then
-        _cycle_emit "cycle.plateau.skipped" "iter=$_CYCLE_TRAP_ITER" \
-            "reason=insufficient_history"
-        return 1
-    fi
-    local lines=0
-    [[ -f "$history_file" ]] && lines="$(wc -l 2>/dev/null < "$history_file" | tr -d ' ')"
-    if ! [[ "$lines" =~ ^[0-9]+$ ]] || [[ "$lines" -lt "$window" ]]; then
-        _cycle_emit "cycle.plateau.skipped" "iter=$_CYCLE_TRAP_ITER" \
-            "reason=insufficient_history" "have=$lines" "need=$window"
-        return 1
-    fi
-    # Examine last `window` rows. Plateau if all verdict tuples are identical.
-    local tail_rows; tail_rows="$(tail -n "$window" "$history_file" 2>/dev/null)"
-    local distinct
-    distinct="$(printf '%s\n' "$tail_rows" | jq -r '"\(.verdict)|\(.status)|\(.failure_count)"' 2>/dev/null | sort -u | wc -l | tr -d ' ')"
-    if [[ "$distinct" == "1" ]]; then
-        _CYCLE_LAST_PLATEAU_EVIDENCE="verdict_tuple_identical"
-        return 0
-    fi
-    return 1
-}
-
-# ─── _cycle_detect_velocity_plateau <history_file> <window> ──────────────────
-# No consecutive pair in the last <window> failure_counts shows a decrease →
-# velocity plateau (flat or worsening). Fires BEFORE max_iterations (priority
-# 1.5) so a stalled cycle exits early without consuming all iterations.
-# Skip + emit cycle.plateau.skipped when iter<2 OR history_lines<window.
-_cycle_detect_velocity_plateau() {
-    local history_file="$1" window="$2"
-    # window=0 means the feature is disabled (no velocity_plateau.window in template).
-    [[ "$window" -eq 0 ]] 2>/dev/null && return 1
-    if ! [[ "$window" =~ ^[0-9]+$ ]] || [[ "$window" -lt 2 ]]; then
-        _cycle_emit "cycle.metric.invalid" "metric=velocity_plateau_window" "value=$window"
-        return 1
-    fi
-    if [[ "$_CYCLE_TRAP_ITER" -lt 2 ]]; then
-        _cycle_emit "cycle.plateau.skipped" "iter=$_CYCLE_TRAP_ITER" \
-            "reason=insufficient_history"
-        return 1
-    fi
-    local lines=0
-    [[ -f "$history_file" ]] && lines="$(wc -l 2>/dev/null < "$history_file" | tr -d ' ')"
-    if ! [[ "$lines" =~ ^[0-9]+$ ]] || [[ "$lines" -lt "$window" ]]; then
-        _cycle_emit "cycle.plateau.skipped" "iter=$_CYCLE_TRAP_ITER" \
-            "reason=insufficient_history" "have=$lines" "need=$window"
-        return 1
-    fi
-    # Tail the last <window> rows; extract failure_count values.
-    local tail_rows; tail_rows="$(tail -n "$window" "$history_file" 2>/dev/null)"
-    local -a fcs=()
-    local row
-    while IFS= read -r row; do
-        local fc; fc="$(jq -r '.failure_count // 0' <<< "$row" 2>/dev/null || echo "0")"
-        fcs+=("$fc")
-    done <<< "$tail_rows"
-    # Plateau if no consecutive pair shows a strict decrease (fc[i] > fc[i+1]).
-    local i
-    for (( i=0; i < ${#fcs[@]} - 1; i++ )); do
-        if (( ${fcs[$i]} > ${fcs[$(( i + 1 ))]} )) 2>/dev/null; then
-            return 1  # found a decrease → not a velocity plateau
-        fi
-    done
-    _CYCLE_LAST_PLATEAU_EVIDENCE="velocity_flat"
-    return 0
-}
-
 # _cycle_stage_max_turns_v <var> <stage> — the turn limit <stage>'s calls run
 # under, resolved as the router resolves it, without any escalation in force;
 # 0 when it has none (#2458).
@@ -257,46 +181,6 @@ _cycle_stage_max_turns_v() {
     _csmt="$(unset ZBUILD_ROUTER_MAX_TURNS_OVERRIDE; ZBUILD_CURRENT_STAGE="$_st" ZBUILD_PLUGIN_DIR="$_pd" ZBUILD_STAGE_FILE="" \
         _route_resolve_max_turns 2>/dev/null || true)"
     [[ "$_csmt" =~ ^[0-9]+$ ]] || _csmt=0
-}
-
-# ─── _cycle_detect_divergence <history_file> <K> ─────────────────────────────
-# K consecutive POSITIVE failure_count deltas → divergence.
-# Skip when iter<K+1.
-_cycle_detect_divergence() {
-    local history_file="$1" k="$2"
-    if ! [[ "$k" =~ ^[0-9]+$ ]] || [[ "$k" -lt 1 ]]; then
-        _cycle_emit "cycle.metric.invalid" "metric=divergence_window" "value=$k"
-        return 1
-    fi
-    if [[ "$_CYCLE_TRAP_ITER" -lt $(( k + 1 )) ]]; then
-        return 1
-    fi
-    local lines=0
-    [[ -f "$history_file" ]] && lines="$(wc -l 2>/dev/null < "$history_file" | tr -d ' ')"
-    if ! [[ "$lines" =~ ^[0-9]+$ ]] || [[ "$lines" -lt $(( k + 1 )) ]]; then
-        return 1
-    fi
-    # Tail K+1 failure_counts; check K consecutive positive deltas.
-    local tail_rows; tail_rows="$(tail -n $(( k + 1 )) "$history_file" 2>/dev/null)"
-    local -a fcs=()
-    local row
-    while IFS= read -r row; do
-        local v; v="$(jq -r '.failure_count // 0' <<< "$row" 2>/dev/null)"
-        if ! [[ "$v" =~ ^[0-9]+$ ]]; then
-            _cycle_emit "cycle.metric.invalid" "metric=failure_count" "value=$v"
-            return 1
-        fi
-        fcs+=("$v")
-    done <<< "$tail_rows"
-    [[ ${#fcs[@]} -lt $(( k + 1 )) ]] && return 1
-    local i
-    for (( i=1; i<${#fcs[@]}; i++ )); do
-        local prev="${fcs[$(( i - 1 ))]}" cur="${fcs[$i]}"
-        if (( cur - prev <= 0 )); then
-            return 1
-        fi
-    done
-    return 0
 }
 
 # ─── _cycle_apply_feedback <iter_next> <state_dir> ──────────────────────────

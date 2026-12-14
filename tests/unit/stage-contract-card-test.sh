@@ -11,8 +11,9 @@
 #                no for:, an unknown topic, and the old one-line form
 #   C2 [change]: an output that names a topic has a description:
 #   C3 [change]: Previous work reads the topics from the new form
-#   C4 [change]: the findings of every taken output reach the stage, labelled
-#                by the output they are in; an untaken output's never do
+#   C4 [change]: an untaken output's findings never reach a stage (a taken
+#                one's are records, shown from the records: audit C8 retired
+#                the result's own data.findings)
 #   C5 [change]: every shipped stage's take has a for:, every output with a
 #                topic a description:
 set -uo pipefail
@@ -155,14 +156,9 @@ _consumer tt-both design-findings code-findings
 _TPL_STAGES=(tt-test tt-req tt-code tt-both)
 _pw() { local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
         _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "$TEST_TEMP_DIR" "$ZBUILD_STAGES_ROOT/$1.yaml"; }
-pw_req="$(_pw tt-req)"; pw_code="$(_pw tt-code)"; pw_both="$(_pw tt-both)"
-assert_contains "[C4] a non-primary output's finding reaches a stage that takes its topic" "$pw_req" \
-    "tt-check finding 1 (opened by tt-test): CHECK-FINDING"
+pw_req="$(_pw tt-req)"; pw_code="$(_pw tt-code)"
 assert_not_contains "[C4] … and the primary output's (untaken) finding does not" "$pw_req" "SUITE-FINDING"
-assert_contains "[C4] the primary output's finding keeps its label" "$pw_code" "tt-test finding 1 (opened by tt-test): SUITE-FINDING"
 assert_not_contains "[C4] an untaken output's finding never reaches a stage" "$pw_code" "CHECK-FINDING"
-assert_eq "[C4] a stage that takes both sees each finding once" "1|1" \
-    "$(grep -c 'CHECK-FINDING' <<<"$pw_both")|$(grep -c 'SUITE-FINDING' <<<"$pw_both")"
 
 print_test_section "C5: the shipped stages state their contract"
 _card_gaps() {   # every take with no for:, every topic'd output with no description:

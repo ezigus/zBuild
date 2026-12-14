@@ -15,17 +15,14 @@ source "${_ZBUILD_STRATEGIES_DIR_MAP}/common.sh"
 # Resolves the max_parallel concurrency cap for a map group.
 # Input: raw max value from template (_TPL_MAP_MAX_<gid>), e.g. "4", "auto", "".
 # The cap and its fail-safe:
-#   - explicit positive integer  → used as-is (then capped at _PARALLEL_MAX_JOBS_CAP)
+#   - explicit positive integer  → used as-is (then capped at 8)
 #   - "auto" / empty             → ZBUILD_PARALLEL_JOBS env override, else CPU count
 #   - ANYTHING else (non-numeric typo, "0", negative) → CLAMPED TO 1 (fail-safe).
 # #1312 (Copilot): an invalid template value must NOT silently remove the cap by
 # falling through to CPU-count concurrency — that is the opposite of safe. Clamp to 1.
 _strategy_map_resolve_max() {
     local raw="${1:-}"
-    # #1312 (Copilot): reuse the parallel path's readonly cap so map and parallel
-    # stay in sync if it ever changes — don't duplicate the literal. Falls back to 8
-    # only when map.sh is sourced standalone (unit tests) without the parallel module.
-    local cap="${_PARALLEL_MAX_JOBS_CAP:-8}"
+    local cap=8
     local max="$raw"
     # "auto" is an explicit request for the CPU-based default (map-specific alias);
     # normalise it to empty so the empty-branch resolves the default.

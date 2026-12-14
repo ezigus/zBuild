@@ -33,8 +33,8 @@
 # F5 [change] a finding the code must fix (lens, or a failing file) reaches
 #             build only: not issue-acceptance (#2677: a failing file is one of
 #             test's records, shown to the stages that see findings)
-# F6 [change] test-author's check finding is not shown to build; [guard] it still
-#             reaches test-author
+# F6 [change] test-author's check finding is not shown to build (that it
+#             reaches test-author is its record's: audit C8)
 #
 # #1805 run 43093018140: issue-acceptance's unasked edits to 5 test files went to
 # build only, which may not change a test; test-author was never shown them.
@@ -148,7 +148,6 @@ assert_not_contains "[F5] ...and issue-acceptance is not" "$(_pw issue-acceptanc
 # ── F6 ───────────────────────────────────────────────────────────────────────
 print_test_section "F6: test-author's check finding goes to test-author, not build"
 assert_not_contains "[F6] build is not shown test-author's check finding" "$(_pw build)" "DSCMBR-1: the Given says in-progress"
-assert_contains "[F6] test-author is shown it" "$(_pw test-author)" "test-author finding 1"
 
 # ── F7 ───────────────────────────────────────────────────────────────────────
 print_test_section "F7: an unasked part in a test file reaches test-author (#2523)"

@@ -20,7 +20,6 @@
 #   _cycle_load_template / _cycle_iter_dispatch / _cycle_install_traps /
 #   _cycle_clear_traps   / _cycle_on_signal     / _cycle_record_iter_outcome /
 #   _cycle_check_max_iterations / (the loop ends by its records: loop-waits.sh) /
-#   _cycle_detect_plateau / _cycle_detect_divergence /
 #   _cycle_apply_feedback / _cycle_handle_terminal
 #
 # Sourced library: do not add `set -euo pipefail` here.
@@ -71,17 +70,11 @@ source "$_CYCLE_ORCH_ROOT/core/pipeline/disposition.sh"
 # failure guard #2). Templates that ask for more get clamped + emit config.invalid.
 readonly _CYCLE_ABSOLUTE_MAX=10
 
-# Default convergence-detection windows (overridable per cycle in template).
-readonly _CYCLE_DEFAULT_PLATEAU_WINDOW=3
-readonly _CYCLE_DEFAULT_DIVERGENCE_WINDOW=2
-
 # ─── Public globals (set by cycle_orchestrator_run) ──────────────────────────
 _CYCLE_LAST_TERMINATED_REASON=""
 _CYCLE_LAST_ITERATIONS=0
 _CYCLE_LAST_HISTORY_FILE=""
 _CYCLE_LAST_MEMBER_HALT=""
-_CYCLE_VELOCITY_PLATEAU_WINDOW=0  # 0 = disabled until template sets velocity_plateau.window
-_CYCLE_LAST_PLATEAU_EVIDENCE=""
 
 # Audit C1 (ADR-077): what waits on the loop's stages after its latest round,
 # "<id> <stage>…" a line (zb_loop_waits_v); empty when nothing does.
@@ -381,19 +374,6 @@ _cycle_iter_dispatch() {
             local _outer_max="$_CYCLE_MAX_ITER"
             local _outer_on_max="$_CYCLE_ON_MAX"
             local -a _outer_stages=( "${_CYCLE_STAGES[@]}" )
-            # #845: the termination-window globals are per-cycle config and the
-            # nested run reloads them from the INNER cycle's template. They must
-            # be restored too, or the inner window leaks into the outer cycle's
-            # termination eval. This is benign for plateau/divergence (both
-            # default to the same window, so inner==outer in practice) but NOT
-            # for velocity_plateau: it defaults to 0 (disabled) and the live
-            # build_test_cycle sets window=2, so an unrestored value would make
-            # the outer build_review_cycle abandon via velocity-plateau BEFORE its
-            # max_iterations check ever runs (regression caught by
-            # review-remediation-max-iter-test). Restore all three for the class.
-            local _outer_plateau_w="$_CYCLE_PLATEAU_WINDOW"
-            local _outer_diverg_w="$_CYCLE_DIVERGENCE_WINDOW"
-            local _outer_velopl_w="$_CYCLE_VELOCITY_PLATEAU_WINDOW"
             # #2271 (ADR-068): what the inner loop does when it runs out of
             # rounds decides whether this outer round may carry on past it.
             local _inner_on_max_var="_TPL_CYCLE_ON_MAX_${s//-/_}"
@@ -427,9 +407,6 @@ _cycle_iter_dispatch() {
             _CYCLE_MAX_ITER="$_outer_max"
             _CYCLE_ON_MAX="$_outer_on_max"
             _CYCLE_STAGES=( "${_outer_stages[@]}" )
-            _CYCLE_PLATEAU_WINDOW="$_outer_plateau_w"
-            _CYCLE_DIVERGENCE_WINDOW="$_outer_diverg_w"
-            _CYCLE_VELOCITY_PLATEAU_WINDOW="$_outer_velopl_w"
             local _inner_reason="${_CYCLE_LAST_TERMINATED_REASON:-}"
             # #2271 (ADR-068): an inner loop that ends without converging ends
             # this outer round when it may not be carried past — it declares

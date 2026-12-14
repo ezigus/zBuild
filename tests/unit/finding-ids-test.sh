@@ -13,8 +13,9 @@
 #             number after the highest the code has had, removed ones counted,
 #             and a removed id never comes back
 # (I2 retired, #2679: nothing adds findings to a result; they are records)
-# I3 [change] later stages are shown each finding by its id, and told to
-#             answer it by its id
+# I3 [change] later stages are told to answer a finding by its id (a finding
+#             is a record, shown by its id from the records — audit C8: a
+#             result's own data.findings is no longer read)
 # (I4, I5 retired, #2679 and its follow-up: answers are records, read by the record
 #  reader — stage-record-answers-test.sh; no result carries answers)
 # (I6, I7 retired, #2679: no judge reads answers from results; an answer is a
@@ -66,13 +67,6 @@ source "$REPO_ROOT/scripts/lib/stage-previous-work.sh"
 # shellcheck source=../../scripts/lib/stage-prompt.sh
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 D3="$TEST_TEMP_DIR/i3"; mkdir -p "$D3"
-_f="$(printf 'step 1 has no answer\n' | stage_findings_json "$D3" BUFND)"
-stage_result_write "$D3/build-summary.json" unusable "steps" "{\"findings\":$_f}" >/dev/null
-_shown="$(_sp_findings_for "$D3/build-summary.json" build build none "")"
-assert_eq "[I3] the finding is listed by its id" "- BUFND-1 (opened by build): step 1 has no answer" "$_shown"
-stage_result_write "$D3/old.json" fail "old" '{"findings":[{"n":1,"text":"an old one"}]}' >/dev/null
-assert_eq "[I3] a finding written before ids is listed as before" "- old finding 1 (opened by old): an old one" \
-    "$(_sp_findings_for "$D3/old.json" old old none "")"
 assert_contains "[I3] a stage is told to answer a finding by its id" "$(stage_answer_forms)" "ANSWER <its id>: done"
 
 cleanup_test_env

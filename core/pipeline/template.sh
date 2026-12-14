@@ -221,12 +221,12 @@ load_template() {
                 ;;
             IC)
                 # Inline cycle entry. Format:
-                # <cid>|<cstages>|<cmax>|<conmax>|<cplateau>|<cdiverg>|<cvelopl>|<cdesc>
+                # <cid>|<cstages>|<cmax>|<conmax>|<cdesc>
                 # #831: cdesc is the optional operator-facing description.
                 # #2508: a cycle has no scope_policy (ADR-030 §8) — build has no
                 # file list to widen.
-                local cid cstages cmax conmax cplateau cdiverg cvelopl cdesc
-                IFS='|' read -r cid cstages cmax conmax cplateau cdiverg cvelopl cdesc <<< "$payload"
+                local cid cstages cmax conmax cdesc
+                IFS='|' read -r cid cstages cmax conmax cdesc <<< "$payload"
                 [[ -z "$cid" ]] && continue
                 _TPL_CYCLES+=("$cid")
                 local safe="${cid//-/_}"
@@ -234,14 +234,9 @@ load_template() {
                 printf -v "_TPL_CYCLE_MAX_${safe}"           '%s' "$cmax"
                 printf -v "_TPL_CYCLE_ON_MAX_${safe}"        '%s' "${conmax:-continue}"
                 printf -v "_TPL_CYCLE_UNOWNED_${safe}"       '%s' ""
-                printf -v "_TPL_CYCLE_PLATEAU_W_${safe}"            '%s' "$cplateau"
-                printf -v "_TPL_CYCLE_DIVERGENCE_W_${safe}"         '%s' "$cdiverg"
-                printf -v "_TPL_CYCLE_VELOCITY_PLATEAU_W_${safe}"   '%s' "$cvelopl"
                 printf -v "_TPL_CYCLE_DESCRIPTION_${safe}"          '%s' "${cdesc:-}"
                 export "_TPL_CYCLE_STAGES_${safe}" "_TPL_CYCLE_MAX_${safe}" \
-                       "_TPL_CYCLE_ON_MAX_${safe}" "_TPL_CYCLE_PLATEAU_W_${safe}" \
-                       "_TPL_CYCLE_DIVERGENCE_W_${safe}" "_TPL_CYCLE_VELOCITY_PLATEAU_W_${safe}" \
-                       "_TPL_CYCLE_DESCRIPTION_${safe}"
+                       "_TPL_CYCLE_ON_MAX_${safe}" "_TPL_CYCLE_DESCRIPTION_${safe}"
                 # Expand cycle members in order into the flat stage list.
                 local IFS_save="$IFS"; IFS=','
                 # shellcheck disable=SC2206
@@ -330,11 +325,11 @@ load_template() {
                 ;;
             IM)
                 # Inline map group (ADR-047 §2, ADR-078 §5). Row: <gid>|<over>|
-                # <elements_csv>|<max>|<onerr>|<agg>|<as>|<roles>|<strategy>|<io…>|
+                # <elements_csv>|<max>|<onerr>|<as>|<roles>|<strategy>|<io…>|
                 # <router…>; over/as/roles refused. The GROUP ID goes to _TPL_STAGES
                 # so _tpl_build_dispatch_units emits a "map:<gid>" dispatch unit.
-                local im_gid im_over im_elements im_max im_onerr im_agg im_as im_roles im_strat im_iod im_iot im_ior im_rt im_rmt im_rmi im_rre
-                IFS='|' read -r im_gid im_over im_elements im_max im_onerr im_agg im_as im_roles im_strat im_iod im_iot im_ior im_rt im_rmt im_rmi im_rre <<< "$payload"
+                local im_gid im_over im_elements im_max im_onerr im_as im_roles im_strat im_iod im_iot im_ior im_rt im_rmt im_rmi im_rre
+                IFS='|' read -r im_gid im_over im_elements im_max im_onerr im_as im_roles im_strat im_iod im_iot im_ior im_rt im_rmt im_rmi im_rre <<< "$payload"
                 [[ -z "$im_gid" ]] && continue
                 # ADR-078 §5: a map lists the stages it runs; it maps no value
                 # over its stages.
@@ -347,10 +342,9 @@ load_template() {
                 printf -v "_TPL_MAP_ELEMENTS_${im_safe}"  '%s' "$im_elements"
                 printf -v "_TPL_MAP_MAX_${im_safe}"        '%s' "$im_max"
                 printf -v "_TPL_MAP_ON_ERR_${im_safe}"    '%s' "${im_onerr:-continue}"
-                printf -v "_TPL_MAP_AGGREGATE_${im_safe}" '%s' "$im_agg"
                 printf -v "_TPL_STAGE_TYPE_${im_safe}"    '%s' "map"
                 export "_TPL_MAP_ELEMENTS_${im_safe}" "_TPL_MAP_MAX_${im_safe}" "_TPL_MAP_ON_ERR_${im_safe}" \
-                       "_TPL_MAP_AGGREGATE_${im_safe}" "_TPL_STAGE_TYPE_${im_safe}"
+                       "_TPL_STAGE_TYPE_${im_safe}"
                 # The map registers per-group io/router vars so the runner can
                 # resolve them via _TPL_STAGE_IO_DESTS_<safe> (same path as leaf
                 # stages); its stages each run the code their stage file names.
@@ -610,15 +604,13 @@ _tpl_translate_new_shape() {
         cyc_gone = ""
         # #2271: a backward-jump key is refused at load (cyc_rb_declared).
         cyc_rb_declared = 0
-        cyc_plateau = ""; cyc_diverg = ""; cyc_velopl = ""
         cyc_desc = ""
         cyc_unowned = ""; cyc_stop = ""
         # issue #1295 (ADR-047 §2): map-group accumulators.
-        map_over = ""; map_elements = ""; map_max = ""; map_onerr = "continue"; map_agg = ""; map_as = ""; in_map_elems = 0
+        map_over = ""; map_elements = ""; map_max = ""; map_onerr = "continue"; map_as = ""; in_map_elems = 0
         nfb = 0
         in_roles = 0; in_io_block = 0; in_io_dests = 0; in_router_block = 0
         in_cflow = 0; in_gone = 0
-        in_plateau = 0; in_diverg = 0; in_velopl = 0
     }
     function reset_section(    i) {
         sec_type = "leaf"
@@ -628,15 +620,13 @@ _tpl_translate_new_shape() {
         cyc_gone = ""
         # #2271: a backward-jump key is refused at load (cyc_rb_declared).
         cyc_rb_declared = 0
-        cyc_plateau = ""; cyc_diverg = ""; cyc_velopl = ""
         cyc_desc = ""
         cyc_unowned = ""; cyc_stop = ""
         # issue #1295 (ADR-047 §2): map-group accumulators.
-        map_over = ""; map_elements = ""; map_max = ""; map_onerr = "continue"; map_agg = ""; map_as = ""; in_map_elems = 0
+        map_over = ""; map_elements = ""; map_max = ""; map_onerr = "continue"; map_as = ""; in_map_elems = 0
         nfb = 0
         in_roles = 0; in_io_block = 0; in_io_dests = 0; in_router_block = 0
         in_cflow = 0; in_gone = 0
-        in_plateau = 0; in_diverg = 0; in_velopl = 0
     }
     function flush_section(   k) {
         if (cur_key == "" || is_reserved(cur_key)) return
@@ -655,8 +645,7 @@ _tpl_translate_new_shape() {
         sec_fail_on_val[cur_key] = sec_fail_on
         sec_requires_val[cur_key] = sec_requires
         if (sec_type == "cycle") {
-            cyc_data[cur_key] = cyc_flow "|" cyc_max "|" cyc_on_max "|" \
-                                cyc_plateau "|" cyc_diverg "|" cyc_velopl "|" cyc_desc
+            cyc_data[cur_key] = cyc_flow "|" cyc_max "|" cyc_on_max "|" cyc_desc
             if (cyc_gone != "") cyc_gone_v[cur_key] = cyc_gone
             if (cyc_unowned != "") cyc_unowned_v[cur_key] = cyc_unowned
             if (cyc_stop != "") cyc_stop_v[cur_key] = cyc_stop
@@ -668,7 +657,7 @@ _tpl_translate_new_shape() {
         # (The full IM| row prepends <gid> and appends the shared sec_payload —
         # roles|io_dests|io_tail|router…; see the IM| print site for the schema.)
         if (sec_type == "map") {
-            map_data[cur_key] = map_over "|" map_elements "|" map_max "|" map_onerr "|" map_agg "|" map_as
+            map_data[cur_key] = map_over "|" map_elements "|" map_max "|" map_onerr "|" map_as
         }
     }
 
@@ -809,7 +798,7 @@ _tpl_translate_new_shape() {
                 if ($0 ~ /\[/) {
                     cyc_flow = strip_inline_list($0); in_cflow = 0
                 } else { in_cflow = 1 }
-                in_gone = 0; in_plateau = 0; in_diverg = 0; in_velopl = 0
+                in_gone = 0
                 next
             }
             if (in_cflow && $0 ~ /^[[:space:]]+-[[:space:]]/) {
@@ -842,40 +831,23 @@ _tpl_translate_new_shape() {
                 gsub(/^"|"$/, "", v); gsub(/^'\''|'\''$/, "", v)
                 cyc_desc = v; next
             }
-            if ($0 ~ /^[[:space:]]+plateau:[[:space:]]*$/) {
-                in_plateau = 1; in_gone = 0; in_cflow = 0; in_velopl = 0; next
-            }
-            if (in_plateau && $0 ~ /^[[:space:]]+window:/) {
-                v = $0; sub(/^[[:space:]]+window:[[:space:]]*/, "", v); cyc_plateau = trim(v); next
-            }
-            if ($0 ~ /^[[:space:]]+divergence:[[:space:]]*$/) {
-                in_diverg = 1; in_gone = 0; in_cflow = 0; in_plateau = 0; in_velopl = 0; next
-            }
-            if (in_diverg && $0 ~ /^[[:space:]]+window:/) {
-                v = $0; sub(/^[[:space:]]+window:[[:space:]]*/, "", v); cyc_diverg = trim(v); next
-            }
-            if ($0 ~ /^[[:space:]]+velocity_plateau:[[:space:]]*$/) {
-                in_velopl = 1; in_gone = 0; in_cflow = 0; in_plateau = 0; in_diverg = 0; next
-            }
-            if (in_velopl && $0 ~ /^[[:space:]]+window:/) {
-                v = $0; sub(/^[[:space:]]+window:[[:space:]]*/, "", v); cyc_velopl = trim(v); next
-            }
             # #2271 (ADR-068): the key is refused at load — nested loops replace it.
             if ($0 ~ /^[[:space:]]+route_back:/) { cyc_rb_declared = 1; next }   # #2271 refusal
             # Audit C1 (ADR-077): a loop ends by the records; its own exit
             # condition is refused at load (XW row), its lines skipped.
-            if ($0 ~ /^[[:space:]]+(exit_when|until|abort_when):/) {
+            # plateau/divergence/velocity_plateau were never read (audit C8).
+            if ($0 ~ /^[[:space:]]+(exit_when|until|abort_when|plateau|divergence|velocity_plateau):/) {
                 v = $0; sub(/^[[:space:]]+/, "", v); sub(/:.*$/, "", v)
                 if (cyc_gone == "") cyc_gone = v
-                in_gone = 1; in_cflow = 0; in_plateau = 0; in_diverg = 0; in_velopl = 0; next
+                in_gone = 1; in_cflow = 0; next
             }
-            if (in_gone && $0 ~ /^[[:space:]]+(-|stage:|field:|op:|value:|all:|any:)/) next
+            if (in_gone && $0 ~ /^[[:space:]]+(-|stage:|field:|op:|value:|all:|any:|window:)/) next
             in_gone = 0
         }
 
         # ── map-only (issue #1295, ADR-047 §2) ───────────────────────────────
         # `type: map` group: elements: [stage, ...], io:, router:, max_parallel:,
-        # on_member_error:, aggregate:. The io/router knobs are set on each stage
+        # on_member_error:. The io/router knobs are set on each stage
         # it lists, and live in the standard sec_* fields. over:/as: are noted to
         # be refused (ADR-078 §5).
         if (sec_type == "map") {
@@ -908,9 +880,6 @@ _tpl_translate_new_shape() {
             }
             if ($0 ~ /^[[:space:]]+on_member_error:/) {
                 v = $0; sub(/^[[:space:]]+on_member_error:[[:space:]]*/, "", v); map_onerr = trim(v); next
-            }
-            if ($0 ~ /^[[:space:]]+aggregate:/) {
-                v = $0; sub(/^[[:space:]]+aggregate:[[:space:]]*/, "", v); map_agg = trim(v); next
             }
             # ADR-078 §5: `as:` (an env var given each element) is gone; noted
             # here so the loader refuses it.
@@ -989,7 +958,7 @@ _tpl_translate_new_shape() {
         if (cyc_unowned_v[k] != "") print "UO|" k "|" cyc_unowned_v[k]
     }
     function extract_cyc_flow(k,    d) {
-        # cyc_data[k] = cyc_flow|cmax|conmax|cplateau|cdiverg|cyc_velopl|cdesc
+        # cyc_data[k] = cyc_flow|cmax|conmax|cdesc
         d = cyc_data[k]
         sub(/\|.*$/, "", d)
         return d

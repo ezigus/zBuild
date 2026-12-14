@@ -22,7 +22,8 @@
 #              stage that wrote it is stopped, the loop does not end done, and
 #              the run fails
 # LR6 [change] a template that gives a loop its own exit condition (exit_when,
-#              until, abort_when) is refused, naming it
+#              until, abort_when; plateau, divergence, velocity_plateau — audit
+#              C8, never read) is refused, naming it
 # LR7 [change] (audit C3) a finding still open at the run's end that waits on a
 #              stage whose manifest says stops_run, which ran before the loop and
 #              never runs again: the run ends person_needed:<that stage>
@@ -211,7 +212,7 @@ assert_eq "[LR9] ...and with nothing open it succeeds" "success" "${_END%%|*}"
 print_test_section "LR6: a loop's own exit condition is refused"
 # shellcheck source=../../core/pipeline/template.sh
 source "$REPO_ROOT/core/pipeline/template.sh"
-for _k in exit_when until abort_when; do
+for _k in exit_when until abort_when plateau divergence velocity_plateau; do
     awk -v k="$_k" '{ print } /^  on_max: continue$/ { print "  " k ": { stage: test, field: verdict, op: eq, value: pass }" }' "$TPL" > "$TEST_TEMP_DIR/$_k.yaml"
     _TPL_STAGES=(); _TPL_CYCLES=()
     _err="$(load_template "$TEST_TEMP_DIR/$_k.yaml" 2>&1 >/dev/null)"; _rc=$?

@@ -123,7 +123,6 @@ _cycle_member_is_blocking() {
 #   _CYCLE_STAGES[]     (contiguous subsequence of canonical stages)
 #   _CYCLE_MAX_ITER     (integer 1.._CYCLE_ABSOLUTE_MAX)
 #   _CYCLE_ON_MAX       (continue|halt)
-#   _CYCLE_PLATEAU_WINDOW / _CYCLE_DIVERGENCE_WINDOW / _CYCLE_VELOCITY_PLATEAU_WINDOW
 # Returns: 0 valid; 1 invalid (emits cycle.config.invalid).
 _cycle_load_template() {
     local cycle_id="$1"
@@ -132,16 +131,11 @@ _cycle_load_template() {
     _CYCLE_STAGES=()
     _CYCLE_MAX_ITER=""
     _CYCLE_ON_MAX="continue"
-    _CYCLE_PLATEAU_WINDOW="$_CYCLE_DEFAULT_PLATEAU_WINDOW"
-    _CYCLE_DIVERGENCE_WINDOW="$_CYCLE_DEFAULT_DIVERGENCE_WINDOW"
-    _CYCLE_VELOCITY_PLATEAU_WINDOW=0  # 0 = disabled; only set when template has velocity_plateau.window
 
     # Pull from template-parser side-channel vars.
     local stages_var="_TPL_CYCLE_STAGES_${safe}"
     local max_var="_TPL_CYCLE_MAX_${safe}"
     local on_max_var="_TPL_CYCLE_ON_MAX_${safe}"
-    local pw_var="_TPL_CYCLE_PLATEAU_W_${safe}"
-    local dw_var="_TPL_CYCLE_DIVERGENCE_W_${safe}"
 
     local stages_csv="${!stages_var:-}"
     if [[ -z "$stages_csv" ]]; then
@@ -175,11 +169,6 @@ _cycle_load_template() {
             "value=$_CYCLE_ON_MAX"
         return 1
     fi
-
-    local pw="${!pw_var:-}"; [[ -n "$pw" && "$pw" =~ ^[0-9]+$ ]] && _CYCLE_PLATEAU_WINDOW="$pw"
-    local dw="${!dw_var:-}"; [[ -n "$dw" && "$dw" =~ ^[0-9]+$ ]] && _CYCLE_DIVERGENCE_WINDOW="$dw"
-    local vpw_var="_TPL_CYCLE_VELOCITY_PLATEAU_W_${safe}"
-    local vpw="${!vpw_var:-}"; [[ -n "$vpw" && "$vpw" =~ ^[0-9]+$ ]] && _CYCLE_VELOCITY_PLATEAU_WINDOW="$vpw"
 
     return 0
 }

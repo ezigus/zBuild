@@ -45,12 +45,6 @@ assert_eq "multi-cycle: declares stage:plan dispatch unit (leaf)" \
     "1" "$has_plan_stage"
 assert_eq "multi-cycle: declares stage:pr dispatch unit (leaf)" \
     "1" "$has_pr_stage"
-# #845: the velocity-plateau early-exit wiring must survive the parse. This pins
-# the inner_cycle's window=2 wiring so the feature can't silently regress to inert
-# (window unset = disabled). window=2 (< max_iterations=3) makes a stuck cycle
-# abandon early. See ADR-021 "Flat-velocity plateau termination" amendment.
-assert_eq "multi-cycle: inner_cycle wires velocity_plateau.window=2 (#845)" \
-    "2" "${_TPL_CYCLE_VELOCITY_PLATEAU_W_inner_cycle:-}"
 
 # T2: cycle-converges-iter2 — one cycle declared, dispatch unit emitted once
 load_template "$FIXT/cycle-converges-iter2.yaml"

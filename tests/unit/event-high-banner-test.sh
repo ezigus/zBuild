@@ -28,7 +28,7 @@ nlines="$(printf '%s' "$out" | wc -l | tr -d ' ')"
 assert_eq "banner is single line (no embedded newlines)" "0" "$nlines"
 
 # ─── T2: non-HIGH event types produce no banner ──────────────────────────────
-out2="$(_emit_high_event_banner "cycle.plateau.skipped" "iter=2" 2>&1 >/dev/null)"
+out2="$(_emit_high_event_banner "cycle.auto_enabled" "iter=2" 2>&1 >/dev/null)"
 assert_eq "non-HIGH event → empty stderr (no banner)" "" "$out2"
 out3="$(_emit_high_event_banner "cycle.iteration.complete" "iter=1" 2>&1 >/dev/null)"
 assert_eq "informational event → empty stderr (no banner)" "" "$out3"
