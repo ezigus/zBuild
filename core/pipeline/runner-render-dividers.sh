@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# core/pipeline/runner-render-dividers.sh — the dividers and banners drawn between stages, loops and parallel groups
+# core/pipeline/runner-render-dividers.sh — the dividers and banners drawn between stages, loops and maps
 # Part of: core/pipeline/runner.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
@@ -127,15 +127,15 @@ _render_cycle_entry() {
     } >&2 2>/dev/null || true
 }
 
-# ─── _render_parallel_entry <group_id> <max_parallel> <members_csv> ──────────
-# ADR-039 (#1131): clone of _render_cycle_entry for a parallel stage group.
-# Heavy `═` LIGHT_BLUE divider + `▸ Entering parallel group <id>` line + DIM
+# ─── _render_map_entry <group_id> <max_parallel> <members_csv> ───────────────
+# A map's entry banner (ADR-047 §2, ADR-078 §6), a clone of _render_cycle_entry:
+# heavy `═` LIGHT_BLUE divider + `▸ Entering map: <id>` line + DIM
 # trailer (max_parallel + members). Emitted by the runner BEFORE
-# parallel_group_run so the operator's eye finds the group boundary first.
-_render_parallel_entry() {
+# the map runs so the operator's eye finds the group boundary first.
+_render_map_entry() {
     local group_id="$1" max="$2" members_csv="${3:-}"
     local width; width="$(_term_width)"
-    local label=" parallel: ${group_id} "
+    local label=" map: ${group_id} "
     local sides=$(( (width - ${#label}) / 2 ))
     [[ "$sides" -lt 2 ]] && sides=2
     local bar
@@ -146,7 +146,7 @@ _render_parallel_entry() {
         printf '%b%s%b%s%b%b%s%b\n' \
             "${LIGHT_BLUE:-}" "$bar" "${BOLD:-}" "$label" "${RESET:-}" \
             "${LIGHT_BLUE:-}" "$bar" "${RESET:-}"
-        printf '%b%b▸%b Entering parallel group: %b%b%s%b\n' \
+        printf '%b%b▸%b Entering map: %b%b%s%b\n' \
             "${LIGHT_BLUE:-}" "${BOLD:-}" "${RESET:-}" \
             "${LIGHT_BLUE:-}" "${BOLD:-}" "$group_id" "${RESET:-}"
         printf '%b  (max_parallel=%s · members=%s)%b\n' \
@@ -155,17 +155,6 @@ _render_parallel_entry() {
     } >&2 2>/dev/null || true
 }
 
-# ─── _render_parallel_group_complete <group_id> <member_count> <failure_count> ─
-# Issue OUT (ADR-039): DIM trailer after a parallel group's per-member lines,
-# mirroring _render_cycle_exit's role for cycles. e.g.
-# `▸ review_lenses complete — 5 members, 0 blocking`.
-_render_parallel_group_complete() {
-    local group_id="$1" count="${2:-0}" fail="${3:-0}"
-    {
-        printf '%b▸ %s complete — %s members, %s blocking%b\n' \
-            "${DIM:-}" "$group_id" "$count" "$fail" "${RESET:-}"
-    } >&2 2>/dev/null || true
-}
 
 # ─── _render_cycle_iter_divider <cycle_id> <iter> <max> ───────────────────────
 # Light `─` CYAN sub-divider for each iter boundary, e.g.

@@ -131,7 +131,7 @@ zb_rec_new_v _q15 "$L15/intake-records.json" intake requirement RQFLAG "add a fl
 # Every stage that sees requirements states holds on it, so it is done: no
 # longer shown to them. issue-acceptance judges it each run all the same.
 _m15="" _f15=()
-for _s15 in issue-check design test-author issue-acceptance; do
+for _s15 in issue-check design test-author issue-acceptance lens-scope; do
     zb_stage_msg_v _m15 _f15 "$_s15" "$MKS/$_s15.yaml" "$L15/$_s15-records.json"
     zb_rec_answer "$L15/$_s15-records.json" "$_s15" "$_m15" "$_q15" holds "it holds" > /dev/null 2>&1
 done

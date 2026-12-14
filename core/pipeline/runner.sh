@@ -111,8 +111,6 @@ source "$_ZBUILD_ROOT/core/pipeline/dispatch-rc.sh"
 source "$_ZBUILD_ROOT/scripts/lib/router-rc-classify.sh"
 # ADR-021 (#512) outer-cycle orchestrator (F1, flag-gated by ZBUILD_CYCLES_ENABLED).
 source "$_ZBUILD_ROOT/core/pipeline/cycle-orchestrator.sh"
-# ADR-039 (#1131) parallel stage-group executor (sibling of the cycle orchestrator).
-source "$_ZBUILD_ROOT/core/pipeline/parallel-orchestrator.sh"
 # ADR-050 (#1581) prior-work reuse: generic, stage-agnostic artifact persistence
 # to the state branch (zbuild/state/issue-<N>). The runner restores prior artifacts
 # once at startup and snapshots at each stage boundary; it names no stage.
@@ -1465,17 +1463,8 @@ main() {
             ;;
     esac
 
-    # ADR-039 (#1131): a parallel group is a first-class dispatch unit — it is
-    # NOT behind ZBUILD_CYCLES_ENABLED (that flag gates cycle convergence only).
-    # Detect any parallel:<gid> unit so the cycle-aware dispatch loop runs even
-    # for a template that has parallel groups but no cycles.
-    local _template_has_parallel=0 _pu
-    if [[ ${#_TPL_DISPATCH_UNITS[@]} -gt 0 ]]; then
-        for _pu in "${_TPL_DISPATCH_UNITS[@]}"; do
-            [[ "$_pu" == parallel:* ]] && _template_has_parallel=1 && break
-        done
-    fi
-    # issue #1295 (ADR-047 §2): likewise detect map:<gid> units.
+    # A map group (ADR-047 §2, ADR-078) is a dispatch unit of its own.
+    local _pu
     local _template_has_map=0
     if [[ ${#_TPL_DISPATCH_UNITS[@]} -gt 0 ]]; then
         for _pu in "${_TPL_DISPATCH_UNITS[@]}"; do
@@ -1483,13 +1472,10 @@ main() {
         done
     fi
     # Enter the dispatch-unit loop when cycles are active OR the template has a
-    # parallel group with no cycles. When cycles exist but are env-disabled, the
-    # legacy linear path stays authoritative (parallel members then degrade to
-    # sequential dispatch there) so the cycle env-override is never weakened.
+    # map with no cycles. When cycles exist but are env-disabled, the linear
+    # path stays authoritative so the cycle env-override is never weakened.
     local _run_dispatch_units=0
     if [[ $_has_cycle_unit -eq 1 ]]; then
-        _run_dispatch_units=1
-    elif [[ $_template_has_parallel -eq 1 && $_template_has_cycle -eq 0 ]]; then
         _run_dispatch_units=1
     elif [[ $_template_has_map -eq 1 && $_template_has_cycle -eq 0 ]]; then
         _run_dispatch_units=1
@@ -1538,7 +1524,7 @@ main() {
     # ─── _runner_end_on_abort <state_file> <unit> (#1850) ───────────────────
     # The run ends on a recorded abort (ADR-025); the word says how — it used to
     # be rc 6, 9, 10, 130 or 143, each read by its own copy of this block.
-    # <unit> names where, as the event key: cycle=<id> | stage=<id> | parallel=<id>.
+    # <unit> names where, as the event key: cycle=<id> | stage=<id>.
     #   llm_unavailable | llm_rate_limited | scope_too_large | stage_stopped:*
     #     → status aborted: something outside the work stopped it; resumable
     #     (ADR-050). stage_stopped (#2582): a stage, no model, said so.
@@ -1747,93 +1733,6 @@ main() {
         return $_cd_rc
     }
 
-    # ADR-039 (#1131): parallel-group member dispatch hook. Mirrors
-    # cycle_dispatch_stage's plugin invocation + verdict readback, but publishes
-    # the _PARALLEL_DISPATCH_* channel so it can run concurrently in a member
-    # subshell without racing the cycle channel. The member subshell reads these
-    # globals (they are subshell-local copies — no cross-member contention) and
-    # writes its private per-slot sidecars; the parent never reads this channel.
-    parallel_dispatch_stage() {
-        local _pd_stage="$1" _pd_state="$2"
-        _PARALLEL_DISPATCH_VERDICT=""
-        _PARALLEL_DISPATCH_VERDICT_RAW=""
-        _PARALLEL_DISPATCH_STATUS=""
-        _PARALLEL_DISPATCH_REASON=""
-        local _pd_plugin_dir _pd_rc=0
-        # ADR-078: the plugin the member's stage file names.
-        _pd_plugin_dir="$(resolve_stage_plugin "$_pd_stage" "$plugins_root" 2>/dev/null || true)"
-        if [[ -z "$_pd_plugin_dir" ]]; then
-            _PARALLEL_DISPATCH_VERDICT="error"
-            _PARALLEL_DISPATCH_VERDICT_RAW="error"
-            _PARALLEL_DISPATCH_STATUS="failed"
-            return 1
-        fi
-        # #1823: same pre-dispatch clear as the cycle path. Review finding — the
-        # marker helper's contract says "MUST run before every dispatch" and this
-        # boundary was not honouring it, so a parallel member inherited whatever
-        # marker an earlier stage left; `throttled` retries, so one rate limit
-        # could make an unrelated member's failure look retryable.
-        #
-        # Safe to clear concurrently because the marker path is keyed on
-        # ZBUILD_CURRENT_STAGE, which the parallel orchestrator exports per
-        # member. With one shared filename this clear would race — a member
-        # could wipe a live sibling's marker.
-        _router_clear_throttle_marker
-        # #2265: restore the caller's errexit (see cycle_dispatch_stage).
-        local _pd_had_e=0; case $- in *e*) _pd_had_e=1 ;; esac
-        # ADR-025 pre-flight: a member that starts after an abort is recorded
-        # does not make its model call (#1850 review).
-        if ! _zbuild_check_abort; then
-            _PARALLEL_DISPATCH_STATUS="failed"
-            return 1
-        fi
-        set +e; plugin_hook_call "$_pd_plugin_dir" run "$_pd_stage" "$_pd_state"; _pd_rc=$?
-        [[ $_pd_had_e -eq 1 ]] && set -e
-        local _pd_manifest=""; _inputs_stage_manifest_v _pd_manifest "$_pd_stage" || _pd_manifest=""   # ADR-078
-        # CLASSIFIED verdict (pass|warn|fail|…) — authoritative for the
-        # .stage_verdicts contract + indicator glyph, recorded by the parent.
-        # The readers run in this shell and share one parse of the result
-        # (ADR-065 §5, round 9).
-        runner_read_stage_verdict_v _PARALLEL_DISPATCH_VERDICT "$state_dir" "$_pd_manifest" "$_pd_stage" "$_pd_rc" 2>/dev/null \
-            || _PARALLEL_DISPATCH_VERDICT="missing"
-        # RAW verdict computed for the future aggregator (ADR-039 §4 group-verdict
-        # collapse, a later issue); kept on its own channel so the predicate path
-        # can consume the template-declared value verbatim, mirroring the cycle.
-        runner_read_stage_verdict_raw_v _PARALLEL_DISPATCH_VERDICT_RAW "$state_dir" "$_pd_manifest" "$_pd_stage" "$_pd_rc" 2>/dev/null \
-            || _PARALLEL_DISPATCH_VERDICT_RAW="missing"
-        [[ -z "$_PARALLEL_DISPATCH_VERDICT_RAW" ]] && _PARALLEL_DISPATCH_VERDICT_RAW="missing"
-        runner_read_stage_reason_v _PARALLEL_DISPATCH_REASON "$state_dir" "$_pd_manifest" "$_pd_stage" "$_pd_rc" 2>/dev/null \
-            || _PARALLEL_DISPATCH_REASON=""
-        # #2189: the same report record the cycle boundary keeps.
-        local _pd_report
-        runner_read_stage_report_v _pd_report "$state_dir" "$_pd_manifest" "$_pd_stage" "$_pd_rc" 2>/dev/null || _pd_report='{}'
-        _runner_record_report "$state_dir" "$_pd_stage" "$_pd_report"
-        if [[ $_pd_rc -eq 0 ]]; then
-            _PARALLEL_DISPATCH_STATUS="complete"
-        else
-            _PARALLEL_DISPATCH_STATUS="failed"
-        fi
-        # #1823 (ADR-054 §4b): the same v2 gate the cycle boundary applies. Both
-        # are stage-dispatch boundaries, and a contract that held at one of them
-        # would mean a v2 stage's rc depended on which kind of group it happened
-        # to be composed into. Review flagged the asymmetry as "presumably
-        # deferred"; it was not deferred, it was the rule applied to one of two
-        # call sites — the same gap as the throttle-marker clear on this very
-        # function.
-        #
-        # This channel carries no disposition yet (ADR-039 §4 owns the parallel
-        # group-verdict collapse), so nothing here reads the word a v2 stage
-        # declared.
-        #
-        # #2439 (ADR-054 §6a): a member whose outcome says retry was already run
-        # again inside plugin_hook_call, like every other stage.
-        #
-        # The narrowing below is still correct: every stage speaks v2 (#1850), so
-        # it HAS somewhere else to say what its rc was carrying.
-        dispatch_rc_narrow_v _pd_rc "$_pd_rc"
-        return $_pd_rc
-    }
-
     # #524: register cycle banner hooks. The orchestrator calls these (when
     # declared) at iter-begin, iter-complete, and exit. Definitions are local
     # to the runner so the orchestrator stays event-emit + control-flow only
@@ -1861,24 +1760,6 @@ main() {
     cycle_exit_hook() {
         local _h_cycle_id="$1" _h_reason="$2" _h_iter="$3" _h_max="$4"
         _render_cycle_exit "$_h_cycle_id" "$_h_reason" "$_h_iter" "$_h_max"
-    }
-
-    # Issue OUT (ADR-039): per-member completion render hook — the parallel
-    # sibling of cycle_iter_complete_hook. parallel-orchestrator.sh calls it (when
-    # declared) once per member in the parent post-join loop (declaration order,
-    # parent-serial → no subshell stdout interleave). Members are file-only (io:
-    # [file]), so instead of streaming raw JSON each lens prints ONE
-    # human-readable line. Resolves the shared artifact dir from main()'s
-    # state_dir (dynamic scope at the orchestrator call site).
-    parallel_member_complete_hook() {
-        local _h_group="$1" _h_member="$2" _h_slot="$3" \
-              _h_rc="$4" _h_verdict="$5" _h_status="$6"
-        render_parallel_member_line "$_h_member" "${state_dir}/artifacts" \
-            "$_h_rc" "$_h_verdict" "$_h_status"
-    }
-    parallel_group_complete_hook() {
-        local _h_group="$1" _h_count="$2" _h_fail="$3"
-        _render_parallel_group_complete "$_h_group" "$_h_count" "$_h_fail"
     }
 
     if [[ $_run_dispatch_units -eq 1 ]]; then
@@ -2127,54 +2008,6 @@ main() {
                         export ZBUILD_RUN_LOOPS_PASSED=yes
                     fi
                     ;;
-                parallel:*)
-                    # ADR-039 (#1131): a parallel stage group occupies ONE
-                    # cardinal slot (like a cycle). Render the entry banner,
-                    # publish the cardinal as ZBUILD_SEQ_PREFIX so members render
-                    # `<cardinal>.<slot>` seq labels, then dispatch the group.
-                    local _pg_id="${_unit#parallel:}"
-                    local _pg_safe="${_pg_id//-/_}"
-                    local _pg_flow_var="_TPL_PARALLEL_FLOW_${_pg_safe}"
-                    local _pg_flow_csv="${!_pg_flow_var:-}"
-                    local _pg_max_var="_TPL_PARALLEL_MAX_${_pg_safe}"
-                    local _pg_max="${!_pg_max_var:-auto}"
-                    eb_emit_event "stage.start" "stage=$_pg_id" \
-                        || { _r=$?; warn "eb_emit_event stage.start failed (rc=$_r, continuing — disk/perm/lock?)"; true; }
-                    _RUNNER_STAGE_START_MS[$_pg_id]="$(_runner_now_ms)"
-                    export ZBUILD_CURRENT_STAGE="$_pg_id"
-                    _render_parallel_entry "$_pg_id" "$_pg_max" "$_pg_flow_csv"
-                    export ZBUILD_SEQ_PREFIX="$_runner_cardinal"
-                    # `&& _rc=0 || _rc=$?` captures the rc without tripping set -e.
-                    parallel_group_run "$_pg_id" "$state_dir" "$state_file" && _rc=0 || _rc=$?
-                    unset ZBUILD_SEQ_PREFIX
-                    _runner_rearm_traps
-                    # A signal mid-group: the group recorded the abort word and
-                    # returned 1 (#1850 — it used to be 130/143).
-                    if ! _zbuild_propagate_abort "$_rc"; then
-                        _runner_end_on_abort "$state_file" "parallel=$_pg_id" || true
-                        unset ZBUILD_CURRENT_STAGE
-                        return 1
-                    fi
-                    if [[ $_rc -ne 0 ]]; then
-                        # on_member_error=collect and a member failed, or a
-                        # config error → halt the pipeline as failed.
-                        _set_pipeline_status "$state_file" "failed"
-                        eb_emit_event "pipeline.end" "status=failed" "parallel=$_pg_id" \
-                            "run_id=$_runner_run_id" "issue=$_runner_issue"
-                        _render_pipeline_end "failed"
-                        _runner_ended=true
-                        unset ZBUILD_CURRENT_STAGE
-                        error "Parallel group $_pg_id failed (rc=$_rc)"
-                        return 1
-                    fi
-                    _update_stage_status "$state_file" "$_pg_id" "complete"
-                    _zbuild_state_set_stage_verdict "$state_file" "$_pg_id" "pass"
-                    eb_emit_event "stage.complete" "stage=$_pg_id" "verdict=pass" \
-                        || { _r=$?; warn "eb_emit_event stage.complete failed (rc=$_r, continuing — disk/perm/lock?)"; true; }
-                    # #1878: a parallel group is a stage boundary like any other.
-                    _runner_snapshot_artifacts "$state_dir" "$_pg_id"
-                    unset ZBUILD_CURRENT_STAGE
-                    ;;
                 map:*)
                     # issue #1295 (ADR-047 §2): a map group occupies ONE cardinal
                     # slot; map_group_run dispatches its elements.
@@ -2188,12 +2021,12 @@ main() {
                         || { _r=$?; warn "eb_emit_event stage.start failed (rc=$_r, continuing — disk/perm/lock?)"; true; }
                     _RUNNER_STAGE_START_MS[$_mg_id]="$(_runner_now_ms)"
                     export ZBUILD_CURRENT_STAGE="$_mg_id"
-                    _render_parallel_entry "$_mg_id" "$_mg_max" "$_mg_elems_csv"
+                    _render_map_entry "$_mg_id" "$_mg_max" "$_mg_elems_csv"
                     # The group's row is its cardinal; each member's is
                     # <cardinal>.<n> (ADR-064 §4).
                     export ZBUILD_SEQ_PREFIX="$_runner_cardinal"
                     ZBUILD_STAGE_IO_SEQ_LABEL="$_runner_cardinal" \
-                        eb_emit_event "parallel.group.start" "group=$_mg_id" 2>/dev/null || true
+                        eb_emit_event "map.group.start" "group=$_mg_id" 2>/dev/null || true
                     # One map group's run, shared with a group inside a loop
                     # (#2433): every element, then the group summed up.
                     set +e
@@ -2205,7 +2038,7 @@ main() {
                     # the group's row: an incomplete review must not read clean.
                     [[ -n "${_ZB_MAP_UNFINISHED:-}" ]] && warn "$_mg_id: ${_ZB_MAP_UNFINISHED}"
                     ZBUILD_STAGE_IO_SEQ_LABEL="$_runner_cardinal" \
-                        eb_emit_event "parallel.group.complete" "group=$_mg_id" \
+                        eb_emit_event "map.group.complete" "group=$_mg_id" \
                         "verdict=$(_map_group_verdict)" \
                         2>/dev/null || true
                     # #1850: an empty dimension returns 0 (outcome `empty`).

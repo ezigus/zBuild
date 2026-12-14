@@ -1,6 +1,6 @@
 # ADR-013: Canonical Stage List
 
-**Status:** Accepted; amended 2026-12-13 (ADR-078: templates name stages; roles gone).
+**Status:** Accepted; amended 2026-12-13 (ADR-078: templates name stages; roles gone); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; what this ADR says of a parallel group is history, and a map runs stages at once).
 **Date:** 2026-05-27
 **Amended:** 2026-07-03 (#1218, ADR-046) — `design-gate` added to the canonical stage list
 between `design` and `impact` (a T0 `kind: tool`, `convergence: gate` PRE-build structural
@@ -476,13 +476,13 @@ entries) and removed from the `_ZBUILD_CANONICAL_STAGES` runtime array in
 `gate-aggregator` verdict (`gate-aggregator-result.json`), which the
 `merge`/`pr-delivery` auto-merge predicate reads in its place.
 
-**Cycle / parallel member-id canonical exemption (clarification).** The
+**Cycle / map member-id canonical exemption (clarification).** The
 decomposed gate stages (`shape-floor`, `lint`, `coverage`, `mutation`,
 `secret-scan`, `gate-aggregator`) live as canonical leaf ids in the runtime
 array but are exercised only as members of a cycle (`build_test_cycle`) or a
-`type: parallel` group (ADR-039). Per the 2026-06-05 (#705 / ADR-027) amendment,
+map (ADR-078 §6). Per the 2026-06-05 (#705 / ADR-027) amendment,
 canonical leaf membership and contiguous-subsequence order are enforced on every
-`flow:` member at every depth; cycle/parallel **container** ids remain
+`flow:` member at every depth; cycle and map **container** ids remain
 template-defined and are not members of the canonical leaf set.
 
 Implementation: issue #1139 (EPIC #1129 B7). See ADR-037 §6 and ADR-040.

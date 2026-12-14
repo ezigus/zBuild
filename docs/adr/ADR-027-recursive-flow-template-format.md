@@ -1,6 +1,6 @@
 # ADR-027: Recursive Flow Template Format
 
-**Status:** Accepted (flipped from Proposed in Wave 17-B / #703); amended 2026-12-13 (ADR-078: templates name stages; roles gone).
+**Status:** Accepted (flipped from Proposed in Wave 17-B / #703); amended 2026-12-13 (ADR-078: templates name stages; roles gone); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; what this ADR says of a parallel group is history, and a map runs stages at once).
 **Date:** 2026-06-05
 **Depends on:** ADR-013 (canonical stage list), ADR-016 (per-repository template resolution), ADR-020 (inter-stage data contract), ADR-021 v2 (pipeline cycle semantics)
 **Implemented by:** #703 (Wave 17-B template loader + validator), #704 (Wave 17-C migration of `config/templates/standard.yaml` + golden updates), #705 (Wave 17-D amendments to ADR-013 and ADR-016).
@@ -357,11 +357,8 @@ ADR text.
 
 ### Phase 1 — `aggregate:` is a runtime-parsed group key (issue #1177)
 
-`aggregate: <type>` on a `type: parallel` group is now first-class in the loader, not just the CI lint:
-the translator emits it as a 5th `IP|` field (`<gid>|<members>|<max_parallel>|<on_member_error>|<aggregate>`)
-and the loader exports `_TPL_PARALLEL_AGGREGATE_<id>`. The grammar is unchanged for templates that omit
-`aggregate:` (the field is empty). The preflight contract validator reads this side-channel to enforce
-the typed-aggregator binding (ADR-040 §Phase 1 / ADR-039 §Phase 1).
+`aggregate:` was a key of a `type: parallel` group, and went with it (#2737, ADR-078 §6): stages that
+run at once are a map.
 
 This ADR originally shipped in **Proposed** status; its first PR made no code/test/event-schema changes
 (the Phase 1 section above, issue #1177, is later implementation work). The status flips to **Accepted** when Wave 17-B

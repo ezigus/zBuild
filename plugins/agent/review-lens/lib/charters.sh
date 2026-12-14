@@ -38,7 +38,7 @@ _rl_lens_job_v() {
     [[ -n "$_rlj" ]]
 }
 
-# ─── _rl_build_lens_prompt <lens> <change> [context] [prefix] [records] ─────
+# ─── _rl_build_lens_prompt <lens> <change> [context] [prefix] [records] [seen] ─
 # One prompt for ONE lens: its findings, as records under its own prefix
 # (#2679, ADR-077); [records]: its own open findings and those other stages
 # raised about them, drawn by the shared renderer. The severity scale is
@@ -49,7 +49,7 @@ _rl_lens_job_v() {
 # The "compare with the issue" paragraph is here, so every lens gets it from one
 # source (#2307).
 _rl_build_lens_prompt() {
-    local lens="$1" evidence="$2" context="${3:-}" P="${4:-RL}" shown="${5:-}" job="" rf=""
+    local lens="$1" evidence="$2" context="${3:-}" P="${4:-RL}" shown="${5:-}" seen="${6:-}" job="" rf=""
     local _rl_ans=""; [[ -n "$shown" ]] && zb_record_answer_form_v _rl_ans finding
     _rl_lens_job_v job "$lens" || job=""
     zb_record_form_v rf
@@ -149,12 +149,14 @@ issue answers is answered by its id, the issue's words that answer it under it:
 <its id>: open — answered: <how the issue answers it>
 quote: <the issue's words that answer it>
 ${shown:+
-YOUR FINDINGS SO FAR, and what other stages raised about them — keep a finding
-that still holds by writing it again as it is.
+THE RECORDS SHOWN TO YOU: your findings so far, what other stages raised about
+them, and the records of the kinds you see. Keep a finding of yours that still
+holds by writing it again as it is.
 A finding you report again keeps the grade you gave it, unless you quote what changed.
 Answer each raised about yours by its id:
 ${_rl_ans}
-$shown
+${seen:+$seen
+}$shown
 }
 ## What you judge against
 THE CHANGE below names the commit this branch started from and the files it

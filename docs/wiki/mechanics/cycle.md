@@ -57,7 +57,7 @@ The `design_verify_cycle` (design → design-gate) and `build_test_cycle` (build
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `members` | list | Ordered list of stage IDs (or `type: parallel` groups) to repeat |
+| `members` | list | Ordered list of stage IDs (or maps) to repeat |
 | `max_iterations` | int | Hard cap on loop count; clamped to engine ceiling (10) |
 | `on_max` | `continue` \| `halt` | Behavior on hitting `max_iterations`: fall through or fail |
 | `exit_when` | map | Predicate checked after each iteration — `stage`, `field` (`verdict`\|`status`), `op` (`eq`\|`ne`), `value` |
@@ -83,7 +83,7 @@ _Newcomers can skip this section._
 - ADR-021 — outer-cycle orchestrator design (F1 flag-gated stub; F2/#511 wires it into `simple.yaml`)
 - ADR-025 — abort-propagation contract; the cycle installs its own INT/TERM traps and re-installs them after each member dispatch because `route.sh` clobbers them
 - ADR-029 — router-timeout escalation (G2/G3): per-member consecutive timeout counters (`_CYCLE_TIMEOUT_RUN`) and max-turns base anchors (`_CYCLE_TURNS_BASE`) survive re-entry across iterations
-- ADR-039 — a cycle member may be a `type: parallel` group; the cycle orchestrator dispatches it via `parallel-orchestrator.sh`
+- ADR-078 §6 — a cycle member may be a map (stages at once); `type: parallel` is gone
 - ADR-068 — [[mechanics/finding-answers]]: nested loops and numbered findings (supersedes ADR-045's route_back)
 - ADR-047 — multi-condition `exit_when` with `combinator: all|any`; single-condition mode is byte-identical to the pre-ADR-047 behavior
 

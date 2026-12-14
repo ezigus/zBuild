@@ -33,12 +33,6 @@ _tpl_build_dispatch_units() {
     local -A is_cycle=()
     local _c
     for _c in "${_TPL_CYCLES[@]}"; do is_cycle[$_c]=1; done
-    # ADR-039 (#1132): set of registered parallel group ids — a cycle's flow
-    # member may name one; its LEAF members must fold under the enclosing
-    # cycle unit (not a separate top-level "parallel:<gid>").
-    local -A is_parallel=()
-    local _pgid
-    for _pgid in "${_TPL_PARALLEL_GROUPS[@]}"; do is_parallel[$_pgid]=1; done
 
     local cid
     for cid in "${_TPL_CYCLES[@]}"; do
@@ -53,23 +47,6 @@ _tpl_build_dispatch_units() {
         for s in "${cs[@]}"; do
             if [[ -n "${is_cycle[$s]:-}" ]]; then
                 cycle_parent[$s]="$cid"
-            elif [[ -n "${is_parallel[$s]:-}" ]]; then
-                # ADR-039 (#1132): map the group's leaf members to the enclosing
-                # cycle so they absorb under "cycle:<id>". Without this the leaves
-                # would map only to stage_to_parallel and emit a stray top-level
-                # "parallel:<gid>" unit, double-dispatching the group.
-                local _pg_safe="${s//-/_}"
-                local _pg_flow_var="_TPL_PARALLEL_FLOW_${_pg_safe}"
-                local _pg_csv="${!_pg_flow_var:-}"
-                local _pg_ifs="$IFS"; IFS=','
-                # shellcheck disable=SC2206
-                local -a _pg_ms=($_pg_csv)
-                IFS="$_pg_ifs"
-                local _pgm
-                for _pgm in "${_pg_ms[@]}"; do
-                    [[ -z "$_pgm" ]] && continue
-                    [[ -z "${stage_to_cycle[$_pgm]:-}" ]] && stage_to_cycle[$_pgm]="$cid"
-                done
             else
                 # Inner cycle's claim wins over outer when they overlap (which
                 # shouldn't happen under acyclicity, but be explicit). Don't
@@ -91,27 +68,6 @@ _tpl_build_dispatch_units() {
         cycle_outermost[$cid]="$cur"
     done
 
-    # ADR-039 (#1130): map each leaf stage → its enclosing parallel group (if
-    # any). A parallel group folds to one "parallel:<gid>" unit, symmetric to
-    # "cycle:<id>". Validation guarantees members are disjoint from cycles, so a
-    # stage is in at most one of {cycle, parallel}.
-    local -A stage_to_parallel=()
-    local pg
-    for pg in "${_TPL_PARALLEL_GROUPS[@]}"; do
-        local psafe="${pg//-/_}"
-        local pflow_var="_TPL_PARALLEL_FLOW_${psafe}"
-        local pflow_csv="${!pflow_var:-}"
-        local p_IFS_save="$IFS"; IFS=','
-        # shellcheck disable=SC2206
-        local -a pms=($pflow_csv)
-        IFS="$p_IFS_save"
-        local pm
-        for pm in "${pms[@]}"; do
-            [[ -z "$pm" ]] && continue
-            [[ -z "${stage_to_parallel[$pm]:-}" ]] && stage_to_parallel[$pm]="$pg"
-        done
-    done
-
     # issue #1295 (ADR-047 §2): build a set of map group ids for O(1) lookup.
     # Map groups appear IN _TPL_STAGES (as the group id itself, not as members)
     # and emit a "map:<gid>" dispatch unit rather than "stage:<gid>".
@@ -121,10 +77,8 @@ _tpl_build_dispatch_units() {
 
     local s
     local -A emitted_outer=()
-    local -A emitted_parallel=()
     for s in "${_TPL_STAGES[@]}"; do
         local in_cycle="${stage_to_cycle[$s]:-}"
-        local in_parallel="${stage_to_parallel[$s]:-}"
         if [[ -n "$in_cycle" ]]; then
             local outer="${cycle_outermost[$in_cycle]:-$in_cycle}"
             if [[ -z "${emitted_outer[$outer]:-}" ]]; then
@@ -132,12 +86,6 @@ _tpl_build_dispatch_units() {
                 emitted_outer[$outer]=1
             fi
             # subsequent stages absorbed under the outermost cycle unit
-        elif [[ -n "$in_parallel" ]]; then
-            if [[ -z "${emitted_parallel[$in_parallel]:-}" ]]; then
-                _TPL_DISPATCH_UNITS+=("parallel:$in_parallel")
-                emitted_parallel[$in_parallel]=1
-            fi
-            # subsequent members absorbed under the same parallel unit
         elif [[ -n "${is_map_group[$s]:-}" ]]; then
             # issue #1295: map group id is itself in _TPL_STAGES; emit one map unit.
             _TPL_DISPATCH_UNITS+=("map:$s")
@@ -169,7 +117,7 @@ _tpl_build_dispatch_units() {
     # #2640 (ADR-068 §3): a loop's member requires only members its loop runs
     # before it, in the same round (the orchestrator asks, _cycle_requires_unmet_v);
     # `all` is every one of them but one marked not blocking. A member of a
-    # parallel group or a map is refused: its siblings run beside it, not before.
+    # map is refused: its siblings run beside it, not before.
     local _rq_seen_safe="${_rq_seen//-/_}" _rq_cid _rq_cv _rq_m _rq_found _rq_before
     local -a _rq_ms=()
     for _rq_v in "${!_TPL_STAGE_REQUIRES_@}"; do

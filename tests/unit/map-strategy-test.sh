@@ -225,7 +225,7 @@ unset _LIST_batch5
 # ─── SPEC-9: on_member_error=continue — failing element does NOT abort group ──
 # #1312: a failing orch_collect (simulating a failed element) must not cause
 # _strategy_run_map to return non-zero when on_member_error=continue.
-# Mirrors parallel_group_run: on_member_error=continue always returns 0 (advisory).
+# on_member_error=continue always returns 0 (advisory).
 print_test_section "SPEC-9: on_member_error=continue — group returns 0 even when element fails (issue #1312)"
 
 declare -a _LIST_errdim=("ok" "fail")
@@ -573,7 +573,7 @@ fi
 unset _LIST_batch13
 
 # ─── SPEC-14: invalid max_parallel clamps to 1 (fail-safe, matches parallel) ──
-# #1312 (Copilot): _strategy_map_resolve_max must mirror _parallel_resolve_max's
+# #1312 (Copilot): _strategy_map_resolve_max keeps the pool's
 # fail-safe — an invalid/typo value ("bogus", "0", negative) must clamp to 1, NOT
 # silently fall through to CPU-count concurrency (which would REMOVE the cap).
 print_test_section "SPEC-14: invalid max_parallel clamps to 1 (fail-safe) (issue #1312)"
@@ -653,8 +653,7 @@ fi
 unset _spec14_jobs_save
 
 # ─── SPEC-15: unknown on_member_error → conservative collect default ──────────
-# #1312 (Copilot): map does NOT validate on_member_error (matching parallel_group_run,
-# which also silently defaults unknown values). An unknown/typo value must fall through
+# #1312 (Copilot): map does NOT validate on_member_error. An unknown/typo value must fall through
 # to the CONSERVATIVE default (collect: failures propagate), NOT to continue — a typo
 # must never accidentally make a group non-blocking. Verify: with a failing element,
 # on_member_error="bogus" propagates the failure (non-zero rc), exactly like "collect".

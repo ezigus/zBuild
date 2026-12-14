@@ -1,6 +1,6 @@
 # ADR-042 — Stage portability: uniform stage→plugin resolution across flow constructs
 
-**Status:** Accepted (2026-06-29); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages).
+**Status:** Accepted (2026-06-29); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; what this ADR says of a parallel group is history, and a map runs stages at once).
 **Amends:**
 - ADR-001 (plugin contract — a stage's flow-name need not equal its manifest `id`; resolution is role-then-id everywhere)
 - ADR-021 (pipeline cycle semantics — cycle members resolve role-then-id via the shared helper, not id-only)
@@ -50,7 +50,7 @@ consolidation onto this helper, out of scope here). The rule:
 
 1. **Role first.** If template role data and the role resolver are present, the
    stage's declared roles (ADR-001) are resolved to a plugin — platform-specific
-   then generic — first-match wins. Cycle/parallel members resolve a **single**
+   then generic — first-match wins. Cycle and map members resolve a **single**
    plugin (they do not fan out).
 2. **Id fallback.** If **no roles are declared** for a stage, fall back to
    manifest-`id` match (`_find_plugin_for_stage`) — the legacy behavior,
@@ -65,7 +65,7 @@ Convergence / blocking behavior is **declared per-stage, not inferred from
 position** in the flow: whether a stage can block merge is a property of its
 declaration (forward reference: ADR-040's gate-aggregator + the `convergence:`
 marker, a sibling change), not of whether it happens to sit in a cycle or a
-parallel group. Resolution and convergence are orthogonal concerns.
+map. Resolution and convergence are orthogonal concerns.
 
 ## Consequences
 
@@ -79,7 +79,7 @@ parallel group. Resolution and convergence are orthogonal concerns.
   verified by `tests/unit/stage-resolution-parity-test.sh` SPEC-3, which pins
   the previously-resolving stages to their unchanged targets, and SPEC-1/SPEC-2,
   which pin the baseline symptom and the fix.
-- Stages become **composable across serial / cycle / parallel** placement — the
+- Stages become **composable across serial / cycle / map** placement — the
   plug-and-play property — without per-construct resolution code.
 - The resolver is side-effect-free (echoes the plugin dir, returns 0/1); its
   role-unresolved diagnostic matches every other strategy path.
@@ -92,8 +92,8 @@ Landed in this PR — code, test, and ADRs together (not a text-only ADR):
   role-then-id, single first-match, side-effect-free (echoes the plugin dir,
   returns 0 on hit / 1 on miss). Mirrors the leaf path's platform-specific →
   generic role lookup, then falls back to `_find_plugin_for_stage` (id-match).
-- `core/pipeline/runner.sh` — `cycle_dispatch_stage` and `parallel_dispatch_stage`
-  now call `resolve_stage_plugin` instead of `_find_plugin_for_stage` (id-only).
+- `core/pipeline/runner.sh` — `cycle_dispatch_stage` (and `parallel_dispatch_stage`, gone with
+  `type: parallel`, #2737) now call `resolve_stage_plugin` instead of `_find_plugin_for_stage` (id-only).
 - `tests/unit/stage-resolution-parity-test.sh` — pins the baseline symptom
   (SPEC-1: id-only returns empty for role-bound stages), the fix (SPEC-2: the 8
   role-bound gate/lens stages resolve), the zero-regression invariant (SPEC-3:
@@ -111,9 +111,9 @@ keep this change zero-regression on the most-traveled path.
 - [ADR-021](ADR-021-pipeline-cycle-semantics.md) — cycle semantics; cycle members
   resolve via the shared role-then-id helper. **Amended.**
 - [ADR-027](ADR-027-recursive-flow-template-format.md) — recursive-flow grammar
-  that places stages in leaf / cycle / parallel constructs.
-- [ADR-039](ADR-039-parallel-stage-groups.md) — parallel stage groups; parallel
-  members resolve via the shared role-then-id helper. **Amended.**
+  that places stages in leaf / cycle / map constructs.
+- [ADR-039](ADR-039-parallel-stage-groups.md) — parallel stage groups (superseded by ADR-078 §6); parallel
+  members resolved via the shared role-then-id helper. **Amended.**
 - [ADR-040](ADR-040-composable-gate-lens-taxonomy.md) — the gate/lens
   decomposition whose role-bound stages this resolution fix makes runnable;
   per-stage `convergence:` declaration is the sibling change.

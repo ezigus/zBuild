@@ -1,6 +1,6 @@
 # ADR-038 — Adversarial multi-lens review report (evidence-fed, advisory)
 
-**Status:** Accepted (2026-06-19); amended 2026-12-09 (#2679, each lens's findings are its records; its check the validator); amended 2026-11-29 (#2650: a rules lens reviews a change against the repository's own rules and the specs they name); amended 2026-11-26 (#2630: a suspicion sends the change round once a run — ADR-040 §3); amended 2026-11-22 (#2584: a lens reviews the whole change fresh every round; a finding names every place with the same kind of problem; inputs whole, never cut; a suspicion is a question; outside assumptions are checked, with a read-only GitHub lookup); amended 2026-11-09 (#2508: no planned scope is shown to a lens — design writes none); amended 2026-11-15 (#2548: each lens has its own job text; the persona is who does it); amended 2026-11-20 (#2574: a lens keeps its verdict per file of the change; its findings have ids; an answer no longer in its fingerprint); amended 2026-11-20 (#2571: an unclear issue is a question in the one form, not `fix: issue`; a lens judges the questions it carried); amended 2026-11-15 (#2552: every finding names its trigger; a check call tries to knock each lens's findings down); amended 2026-11-20 (#2569: every finding says what would be accepted; a lens is held to its earlier findings); amended 2026-11-20 (#2569: a finding's fix: word is its topic)
+**Status:** Accepted (2026-06-19); amended 2026-12-09 (#2679, each lens's findings are its records; its check the validator); amended 2026-11-29 (#2650: a rules lens reviews a change against the repository's own rules and the specs they name); amended 2026-11-26 (#2630: a suspicion sends the change round once a run — ADR-040 §3); amended 2026-11-22 (#2584: a lens reviews the whole change fresh every round; a finding names every place with the same kind of problem; inputs whole, never cut; a suspicion is a question; outside assumptions are checked, with a read-only GitHub lookup); amended 2026-11-09 (#2508: no planned scope is shown to a lens — design writes none); amended 2026-11-15 (#2548: each lens has its own job text; the persona is who does it); amended 2026-11-20 (#2574: a lens keeps its verdict per file of the change; its findings have ids; an answer no longer in its fingerprint); amended 2026-11-20 (#2571: an unclear issue is a question in the one form, not `fix: issue`; a lens judges the questions it carried); amended 2026-11-15 (#2552: every finding names its trigger; a check call tries to knock each lens's findings down); amended 2026-11-20 (#2569: every finding says what would be accepted; a lens is held to its earlier findings); amended 2026-11-20 (#2569: a finding's fix: word is its topic); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; stages that run at once are a map)
 **Related** — dispositions below are **PLANNED** (the map lives in ADR-037 §6, executed in I13 / #979); **this PR edits no existing ADR**:
 - peer: ADR-037 (objective gates vs. semantic judgment); EPIC #966
 - supersede-planned: ADR-022, ADR-026
@@ -116,10 +116,11 @@ it prints the already-rendered `.md` to `fd ${ZBUILD_STAGE_IO_FD:-2}`, gated on
 the stage's own `io:` destinations (`template_stage_io_dests`): a file-only
 install stays silent; a stdout install shows the full readiness header, summary,
 and per-lens / de-duped findings. Because the lens members are file-only
-(ADR-015 / ADR-039), this aggregator prose — together with the per-member
+(ADR-015 / ADR-078 §6), this aggregator prose — together with the per-member
 one-liners — is the operator's human-readable review surface; the raw lens and
 report JSON remain in artifacts. Guarded by `tests/unit/review-aggregator-test.sh`
-(io-gated print, both directions) and `tests/integration/review-lenses-output-test.sh`.
+(io-gated print, both directions) and `tests/integration/map-members-reported-test.sh` SPEC-9
+(one line per lens, #2737).
 
 ## Amendment (2026-09-28): a lens judges with context, and says what is new
 

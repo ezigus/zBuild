@@ -266,7 +266,7 @@ _contract_validate_pipeline() {
         for v in "${violations[@]}"; do
             IFS='|' read -r sstage scode sid smsg _ <<< "$v"
             case "$scode" in
-                FORMAT_MISSING|FORMAT_UNKNOWN|TYPE_UNVERSIONED|INPUTS_RETIRED|OUTPUT_DUP|SUMMARY_MISSING|SUMMARY_DUP|CYCLE_AGG_NOT_MEMBER|CYCLE_AGG_TYPE|PARALLEL_NO_AGG)
+                FORMAT_MISSING|FORMAT_UNKNOWN|TYPE_UNVERSIONED|INPUTS_RETIRED|OUTPUT_DUP|SUMMARY_MISSING|SUMMARY_DUP|CYCLE_AGG_NOT_MEMBER|CYCLE_AGG_TYPE)
                     printf '  %s: %s (id=%s)\n    %s\n\n' "$sstage" "$scode" "$sid" "$smsg"
                     ;;
                 *)

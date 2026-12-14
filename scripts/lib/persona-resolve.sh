@@ -66,8 +66,8 @@ resolve_persona() {
     # caller's stage_id while step 2 preferred ZBUILD_CURRENT_STAGE, so
     # `resolve_persona build` under `ZBUILD_CURRENT_STAGE=design` read the env
     # override for build but the template binding for design — two stages in one
-    # resolution. The orchestrator does export ZBUILD_CURRENT_STAGE per member
-    # (core/pipeline/parallel-orchestrator.sh:146), so it is a sound *fallback*
+    # resolution. The engine exports ZBUILD_CURRENT_STAGE per stage,
+    # a map's included, so it is a sound *fallback*
     # when the caller passes no stage, but never an override of an explicit one.
     local _stage="${stage_id:-${ZBUILD_CURRENT_STAGE:-}}"
 

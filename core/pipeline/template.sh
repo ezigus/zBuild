@@ -42,11 +42,6 @@ _TPL_ALWAYS_RUN=()
 _TPL_DISPATCH_UNITS=()
 # ADR-021: list of cycle ids declared in template (in declaration order).
 _TPL_CYCLES=()
-# ADR-039 (#1130): list of parallel group ids declared in template (in
-# declaration order). Sibling of _TPL_CYCLES — a `type: parallel` group folds
-# to one "parallel:<gid>" dispatch unit. Template-layer parse/validate only;
-# execution lands in a later issue.
-_TPL_PARALLEL_GROUPS=()
 # issue #1295 (ADR-047 §2): list of map group ids declared in template (in
 # declaration order). A `type: map` group folds to one "map:<gid>" dispatch unit.
 _TPL_MAP_GROUPS=()
@@ -136,7 +131,6 @@ load_template() {
     _TPL_STAGES=()
     _TPL_ALWAYS_RUN=()
     _TPL_CYCLES=()
-    _TPL_PARALLEL_GROUPS=()
     _TPL_MAP_GROUPS=()
     # ADR-027 (Wave 17-B #703): shape detector. The new shape uses `flow:` at
     # top level + per-stage top-level sections discriminated by `type:`. The
@@ -303,54 +297,6 @@ load_template() {
                         done
                         continue
                     fi
-                    # ADR-039 (#1132): parallel-group cycle member. If `m` is a
-                    # known parallel group (registered by the IP| row the
-                    # translator emits BEFORE this IC| row), its leaf members are
-                    # already in the flat list (the IP| handler expanded them).
-                    # Skip re-adding `m` itself — the group id is not a leaf and
-                    # would fail the stage_def lookup below. Any not-yet-collected
-                    # member is expanded dedupe-safely (mirrors the cycle branch).
-                    local _m_is_parallel=0 _pg
-                    for _pg in "${_TPL_PARALLEL_GROUPS[@]}"; do
-                        [[ "$_pg" == "$m" ]] && _m_is_parallel=1 && break
-                    done
-                    if [[ $_m_is_parallel -eq 1 ]]; then
-                        local _pg_safe="${m//-/_}"
-                        local _pg_flow_var="_TPL_PARALLEL_FLOW_${_pg_safe}"
-                        local _pg_csv="${!_pg_flow_var:-}"
-                        local IFS_save3="$IFS"; IFS=','
-                        # shellcheck disable=SC2206
-                        local -a _pg_members=($_pg_csv)
-                        IFS="$IFS_save3"
-                        local _pm
-                        for _pm in "${_pg_members[@]}"; do
-                            [[ -z "$_pm" ]] && continue
-                            local _palready=0 _pex
-                            for _pex in "${collected_ids[@]}"; do
-                                [[ "$_pex" == "$_pm" ]] && _palready=1 && break
-                            done
-                            [[ $_palready -eq 1 ]] && continue
-                            m_row="${stage_def_row[$_pm]:-}"
-                            if [[ -z "$m_row" ]]; then
-                                error "load_template: parallel group '$m' references stage '$_pm' but no top-level section exists"
-                                return 1
-                            fi
-                            IFS='|' read -r m_roles m_strat m_iod m_iot m_ior m_rt m_rmt m_rmi m_rre <<< "$m_row"
-                            collected_ids+=("$_pm")
-                            collected_io_dests+=("$m_iod")
-                            collected_io_tail+=("$m_iot")
-                            collected_io_redact+=("$m_ior")
-                            collected_router_timeout+=("$m_rt")
-                            collected_router_max_turns+=("$m_rmt")
-                            collected_router_max_iterations+=("$m_rmi")
-                            collected_router_retries+=("$m_rre")
-                            stage_data_rows+=("$_pm|$m_roles|$m_strat|$m_iod|$m_iot|$m_ior|$m_rt|$m_rmt|$m_rmi|$m_rre")
-                            local _pm_safe="${_pm//-/_}"
-                            printf -v "_TPL_PARALLEL_MEMBER_OF_${_pm_safe}" '%s' "$m"
-                            export "_TPL_PARALLEL_MEMBER_OF_${_pm_safe}"
-                        done
-                        continue
-                    fi
                     # Dedupe leaf member too (in case a descendant cycle
                     # already added this id).
                     local _already=0 _ex
@@ -377,62 +323,10 @@ load_template() {
                     stage_data_rows+=("$m|$m_roles|$m_strat|$m_iod|$m_iot|$m_ior|$m_rt|$m_rmt|$m_rmi|$m_rre")
                 done
                 ;;
-            IP)
-                # ADR-039 (#1130): inline parallel group entry. Format:
-                # <gid>|<members_csv>|<max_parallel>|<on_member_error>|<aggregate>
-                # Mirrors IC| (cycle). Members are leaf stages expanded into the
-                # flat _TPL_STAGES[] with per-stage attr vars (from the defs map),
-                # exactly like cycle members. Phase 1 (ADR-040 §3): the 5th field is
-                # the `aggregate:` declaration — exported as _TPL_PARALLEL_AGGREGATE_<id>
-                # so the preflight contract validator can bind the group to its typed
-                # aggregator (empty when the group declares no aggregate).
-                local pid pmembers pmax ponerr pagg
-                IFS='|' read -r pid pmembers pmax ponerr pagg <<< "$payload"
-                [[ -z "$pid" ]] && continue
-                _TPL_PARALLEL_GROUPS+=("$pid")
-                local psafe="${pid//-/_}"
-                printf -v "_TPL_PARALLEL_FLOW_${psafe}"   '%s' "$pmembers"
-                printf -v "_TPL_PARALLEL_MAX_${psafe}"    '%s' "$pmax"
-                printf -v "_TPL_PARALLEL_ON_ERR_${psafe}" '%s' "${ponerr:-continue}"
-                printf -v "_TPL_PARALLEL_AGGREGATE_${psafe}" '%s' "$pagg"
-                export "_TPL_PARALLEL_FLOW_${psafe}" "_TPL_PARALLEL_MAX_${psafe}" \
-                       "_TPL_PARALLEL_ON_ERR_${psafe}" "_TPL_PARALLEL_AGGREGATE_${psafe}"
-                # Expand parallel members in declaration order into the flat
-                # stage list (per-stage attrs come from stage_def_row, like
-                # cycle members).
-                local p_IFS_save="$IFS"; IFS=','
-                # shellcheck disable=SC2206
-                local -a pmembers_arr=($pmembers)
-                IFS="$p_IFS_save"
-                local pm pm_row pm_roles pm_strat pm_iod pm_iot pm_ior pm_rt pm_rmt pm_rmi pm_rre
-                for pm in "${pmembers_arr[@]}"; do
-                    [[ -z "$pm" ]] && continue
-                    # Dedupe — a member already added (defensive; validator
-                    # rejects cross-group overlap separately).
-                    local _p_already=0 _p_ex
-                    for _p_ex in "${collected_ids[@]}"; do
-                        [[ "$_p_ex" == "$pm" ]] && _p_already=1 && break
-                    done
-                    [[ $_p_already -eq 1 ]] && continue
-                    pm_row="${stage_def_row[$pm]:-}"
-                    if [[ -z "$pm_row" ]]; then
-                        error "load_template: parallel group '$pid' references stage '$pm' but no top-level section / 'stage_definitions.$pm' entry exists"
-                        return 1
-                    fi
-                    IFS='|' read -r pm_roles pm_strat pm_iod pm_iot pm_ior pm_rt pm_rmt pm_rmi pm_rre <<< "$pm_row"
-                    collected_ids+=("$pm")
-                    collected_io_dests+=("$pm_iod")
-                    collected_io_tail+=("$pm_iot")
-                    collected_io_redact+=("$pm_ior")
-                    collected_router_timeout+=("$pm_rt")
-                    collected_router_max_turns+=("$pm_rmt")
-                    collected_router_max_iterations+=("$pm_rmi")
-                    collected_router_retries+=("$pm_rre")
-                    stage_data_rows+=("$pm|$pm_roles|$pm_strat|$pm_iod|$pm_iot|$pm_ior|$pm_rt|$pm_rmt|$pm_rmi|$pm_rre")
-                    local pm_safe="${pm//-/_}"
-                    printf -v "_TPL_PARALLEL_MEMBER_OF_${pm_safe}" '%s' "$pid"
-                    export "_TPL_PARALLEL_MEMBER_OF_${pm_safe}"
-                done
+            XP)
+                # ADR-078 §6: stages at once are a map; the parallel group is gone.
+                error "load_template: group '$payload' gives type: parallel, which is gone: a map runs stages at once (type: map, elements:)"
+                return 1
                 ;;
             IM)
                 # Inline map group (ADR-047 §2, ADR-078 §5). Row: <gid>|<over>|
@@ -620,7 +514,6 @@ load_template() {
 
     _tpl_validate_stage_names && _tpl_map_stage_settings || return 1
     _tpl_validate_cycles || return 1
-    _tpl_validate_parallel || return 1
     _tpl_build_dispatch_units || return 1
 
     # ADR-027 (Wave 17-B #703): stage-type discriminator. Every stage in
@@ -643,13 +536,6 @@ load_template() {
         local _cf_src="_TPL_CYCLE_STAGES_${_st_safe}"
         printf -v "_TPL_CYCLE_FLOW_${_st_safe}" '%s' "${!_cf_src:-}"
         export "_TPL_CYCLE_FLOW_${_st_safe}"
-    done
-    # ADR-039 (#1130): parallel group ids get _TPL_STAGE_TYPE_<gid>=parallel
-    # (sibling of the cycle discriminator). Members remain leaf (set above).
-    for _st_id in "${_TPL_PARALLEL_GROUPS[@]}"; do
-        _st_safe="${_st_id//-/_}"
-        printf -v "_TPL_STAGE_TYPE_${_st_safe}" '%s' "parallel"
-        export "_TPL_STAGE_TYPE_${_st_safe}"
     done
     # issue #1295 (ADR-047 §2): map group ids get _TPL_STAGE_TYPE_<gid>=map.
     # The group id itself is in _TPL_STAGES (set above to leaf); overwrite here.
@@ -727,8 +613,6 @@ _tpl_translate_new_shape() {
         cyc_plateau = ""; cyc_diverg = ""; cyc_velopl = ""
         cyc_desc = ""
         cyc_unowned = ""; cyc_stop = ""
-        # ADR-039 (#1130): parallel-group accumulators.
-        par_flow = ""; par_max = ""; par_onerr = "continue"; par_agg = ""; in_pflow = 0
         # issue #1295 (ADR-047 §2): map-group accumulators.
         map_over = ""; map_elements = ""; map_max = ""; map_onerr = "continue"; map_agg = ""; map_as = ""; in_map_elems = 0
         nfb = 0
@@ -747,8 +631,6 @@ _tpl_translate_new_shape() {
         cyc_plateau = ""; cyc_diverg = ""; cyc_velopl = ""
         cyc_desc = ""
         cyc_unowned = ""; cyc_stop = ""
-        # ADR-039 (#1130): parallel-group accumulators.
-        par_flow = ""; par_max = ""; par_onerr = "continue"; par_agg = ""; in_pflow = 0
         # issue #1295 (ADR-047 §2): map-group accumulators.
         map_over = ""; map_elements = ""; map_max = ""; map_onerr = "continue"; map_agg = ""; map_as = ""; in_map_elems = 0
         nfb = 0
@@ -779,13 +661,6 @@ _tpl_translate_new_shape() {
             if (cyc_unowned != "") cyc_unowned_v[cur_key] = cyc_unowned
             if (cyc_stop != "") cyc_stop_v[cur_key] = cyc_stop
             if (cyc_rb_declared) cyc_rb_seen[cur_key] = 1
-        }
-        # ADR-039 (#1130): stash parallel-group data for IP| emission.
-        # Phase 1 (ADR-040 §3): par_agg carries the `aggregate:` declaration so the
-        # loader can export _TPL_PARALLEL_AGGREGATE_<id> (preflight reads it to bind
-        # the group to its typed aggregator). Always 4 fields; empty when omitted.
-        if (sec_type == "parallel") {
-            par_data[cur_key] = par_flow "|" par_max "|" par_onerr "|" par_agg
         }
         # issue #1295 (ADR-047 §2): stash map-group data for IM| emission.
         # map_data carries: over|elements_csv|max|onerr|agg|as — the loader wires
@@ -837,9 +712,9 @@ _tpl_translate_new_shape() {
         if ($0 ~ /^[[:space:]]+type:[[:space:]]*cycle[[:space:]]*$/) {
             sec_type = "cycle"; next
         }
-        # ADR-039 (#1130): parallel group discriminator (sibling of cycle).
+        # ADR-078 §6: type: parallel is gone; noted, to be refused.
         if ($0 ~ /^[[:space:]]+type:[[:space:]]*parallel[[:space:]]*$/) {
-            sec_type = "parallel"; next
+            par_gone[cur_key] = 1; next
         }
         # issue #1295 (ADR-047 §2): map group discriminator.
         if ($0 ~ /^[[:space:]]+type:[[:space:]]*map[[:space:]]*$/) {
@@ -998,36 +873,6 @@ _tpl_translate_new_shape() {
             in_gone = 0
         }
 
-        # ── parallel-only (ADR-039 #1130) ────────────────────────────────────
-        # Generalizes the cycle nested-`flow:` parser to the parallel group:
-        # members come from a nested `flow:` list; max_parallel / on_member_error
-        # are the only other knobs.
-        if (sec_type == "parallel") {
-            if ($0 ~ /^[[:space:]]+flow:/) {
-                in_pflow = 0
-                if ($0 ~ /\[/) {
-                    par_flow = strip_inline_list($0); in_pflow = 0
-                } else { in_pflow = 1 }
-                next
-            }
-            if (in_pflow && $0 ~ /^[[:space:]]+-[[:space:]]/) {
-                item = $0; sub(/^[[:space:]]+-[[:space:]]+/, "", item); item = trim(item)
-                if (item != "") par_flow = (par_flow == "" ? item : par_flow "," item)
-                next
-            }
-            if (in_pflow && $0 ~ /^[[:space:]]+[a-z_]+:/) { in_pflow = 0 }
-            if ($0 ~ /^[[:space:]]+max_parallel:/) {
-                v = $0; sub(/^[[:space:]]+max_parallel:[[:space:]]*/, "", v); par_max = trim(v); next
-            }
-            if ($0 ~ /^[[:space:]]+on_member_error:/) {
-                v = $0; sub(/^[[:space:]]+on_member_error:[[:space:]]*/, "", v); par_onerr = trim(v); next
-            }
-            # Phase 1 (ADR-040 §3 / ADR-039): the group typed-aggregator binding.
-            if ($0 ~ /^[[:space:]]+aggregate:/) {
-                v = $0; sub(/^[[:space:]]+aggregate:[[:space:]]*/, "", v); par_agg = trim(v); next
-            }
-        }
-
         # ── map-only (issue #1295, ADR-047 §2) ───────────────────────────────
         # `type: map` group: elements: [stage, ...], io:, router:, max_parallel:,
         # on_member_error:, aggregate:. The io/router knobs are set on each stage
@@ -1076,6 +921,7 @@ _tpl_translate_new_shape() {
 
     END {
         flush_section()
+        for (k in par_gone) print "XP|" k
 
         # ADR-027 (Wave 17-B): emit rows in top-level flow order. For each
         # cycle in the flow, first DFS-emit descendant cycles (innermost
@@ -1089,11 +935,6 @@ _tpl_translate_new_shape() {
             if (kind == "") kind = "leaf"
             if (kind == "cycle") {
                 emit_cycle_dfs(k)
-            } else if (kind == "parallel") {
-                # ADR-039 (#1130): one IP| row at the group flow position.
-                # Members are leaves declared as their own top-level sections;
-                # the loader expands them from the defs stream (like cycles).
-                print "IP|" k "|" par_data[k]
             } else if (kind == "map") {
                 # issue #1295 (ADR-047 §2): one IM| row at the group flow position.
                 # Format: <gid>|<over>|<elements_csv>|<max>|<onerr>|<agg>|<as>|<roles>|<strategy>|<io_dests>|<io_tail>|<io_redact>|<rt>|<rmt>|<rmi>|<rre>
@@ -1132,14 +973,6 @@ _tpl_translate_new_shape() {
             m = mems[j]
             if (sec_kind[m] == "cycle") {
                 emit_cycle_dfs(m)
-            } else if (sec_kind[m] == "parallel" && !emitted[m]) {
-                # ADR-039 (#1132): a parallel-group cycle member must be
-                # registered (IP| row) BEFORE the enclosing cycle IC| row so the
-                # loader cycle expander sees _TPL_PARALLEL_GROUPS populated and
-                # recurses into the group members. Guarded by emitted[] (same as
-                # cycles) so a group never double-emits.
-                emitted[m] = 1
-                print "IP|" m "|" par_data[m]
             } else if (sec_kind[m] == "map" && !emitted[m]) {
                 # #2433: a map group in a loop (the review lenses) is
                 # registered (IM| row) before the loop, like a parallel group,

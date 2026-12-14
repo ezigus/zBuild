@@ -284,7 +284,7 @@ next stage, and says nothing about the stage's mechanics.
 - **A try that did not pass says what failed.** *(Audit C4, 2026-12-13: a result's findings read "found:", a stage's open records "open:"; never "what failed".)* When its result holds findings, the row's line is "what
   failed: <the first finding>" with "(and N more)", and every finding is folded under it; nothing of the
   summary is shown (`rsc_row_findings_v`). The result is the stage's primary output; a map member's (a lens)
-  is named on its `parallel.member.dispatch.complete` event (`result_path`). A finding is its text, or a
+  is named on its `map.member.dispatch.complete` event (`result_path`). A finding is its text, or a
   lens's severity, message and file. With no findings the row shows the summary, as before.
 - **A stage's summary line says what it produced, or what failed.** intake names the requirements it listed,
   each with its words under it; design names its SPECs, each with what it covers; test-author names the SPECs

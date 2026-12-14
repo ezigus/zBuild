@@ -14,7 +14,7 @@
 # [#2640/SPEC-1] the status comment's row for it says why it did not run
 # [#2640/SPEC-1] a loop inside the loop leaves the outer round's record as it was
 # [#2640/SPEC-1] "this round": a pass in an earlier round does not count
-# [#2640/SPEC-1] a member of a parallel group may not require anything
+# [#2640/SPEC-1] a member of a map may not require anything (was a parallel group; ADR-078 §6)
 # [#2640/SPEC-1] a member reused from the last round, or taken from the saved
 #                state, counts as passed this round when it passed
 # [#2640/SPEC-2] a try the engine does not run again says so on its row, and a
@@ -106,8 +106,8 @@ flow:
   - intake
   - both
 both:
-  type: parallel
-  flow:
+  type: map
+  elements:
     - left
     - right
   max_parallel: 2
@@ -116,7 +116,7 @@ left:
   requires: [intake]
 right:
 EOF
-_load; assert_eq "[#2640/SPEC-1] a member of a parallel group requiring a stage refuses the template" "1" "$?"
+_load; assert_eq "[#2640/SPEC-1] a member of a map requiring a stage refuses the template" "1" "$?"
 assert_contains "[#2640/SPEC-1] ...saying it runs inside a group" "$(cat "$TEST_TEMP_DIR/load.err")" "runs inside a group"
 
 # ── running the loop, through the real runner ────────────────────────────────

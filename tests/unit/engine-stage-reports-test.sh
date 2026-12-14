@@ -20,9 +20,10 @@
 #   none is lost to a sibling's read-modify-write.
 # SPEC-9 [change] (#2565): the report lock records its holder; a holder that is
 #             alive is never broken, however long it holds; a dead one's is
-# SPEC-8 [change]: both group dispatch boundaries record their report — cycle
-#   and parallel — so a stage's report is not dropped by the kind of group it
-#   ran in. (The linear leaf path runs only for a template with no groups; no
+# SPEC-8 [change]: the group dispatch boundary records its report — the
+#   cycle's here; a map's in its summary, map-members-reported MR8 (the parallel
+#   group's went with it, ADR-078 §6) — so a stage's
+#   report is not dropped by the kind of group it ran in. (The linear leaf path runs only for a template with no groups; no
 #   shipped template is one, and reading a report there costs ~30 forks per run
 #   against the ADR-065 budget.)
 set -uo pipefail
@@ -118,13 +119,11 @@ assert_eq "[SPEC-7] every member's owned files are kept" "12" \
 assert_eq "[SPEC-7] every member's wiring files are unioned" "12" \
     "$(jq '.wiring_files | length' "$S7/artifacts/stage-reports.json" 2>/dev/null)"
 
-print_test_section "SPEC-8: both group dispatch boundaries record their report"
+print_test_section "SPEC-8: the group dispatch boundary records its report"
 _rn="$REPO_ROOT/core/pipeline/runner.sh"
-for _b in '_runner_record_report "$state_dir" "$_cd_stage"' \
-          '_runner_record_report "$state_dir" "$_pd_stage"'; do
-    _n="$(/usr/bin/grep -cF "$_b" "$_rn" 2>/dev/null)" || _n=0
-    assert_eq "[SPEC-8] $_b" "1" "$_n"
-done
+_b='_runner_record_report "$state_dir" "$_cd_stage"'
+_n="$(/usr/bin/grep -cF "$_b" "$_rn" 2>/dev/null)" || _n=0
+assert_eq "[SPEC-8] $_b" "1" "$_n"
 
 print_test_section "SPEC-9: a live holder's lock is never broken"
 S9="$TEST_TEMP_DIR/s9"; mkdir -p "$S9/artifacts"

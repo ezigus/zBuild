@@ -491,9 +491,8 @@ fi
 # Step 1 (env) keyed off the caller's stage_id while step 2 (template) preferred
 # ZBUILD_CURRENT_STAGE, so `resolve_persona build` under ZBUILD_CURRENT_STAGE=design
 # read the env override for build but the template binding for design — two stages
-# resolved in one call. The orchestrator does export ZBUILD_CURRENT_STAGE per member
-# (core/pipeline/parallel-orchestrator.sh:146), so it is a valid FALLBACK when the
-# caller passes no stage, but must never override an explicit one.
+# resolved in one call. ZBUILD_CURRENT_STAGE (set per stage, a map's included) is
+# a valid FALLBACK when the caller passes no stage, never an override of one.
 _SPEC12_TPL="$TEST_TEMP_DIR/tpl-spec12.yaml"
 cat > "$_SPEC12_TPL" <<'TPLEOF'
 stage_definitions:

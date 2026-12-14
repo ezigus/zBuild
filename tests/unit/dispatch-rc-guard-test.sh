@@ -83,7 +83,6 @@ core/pipeline/runner-preflight.sh|0
 core/pipeline/runner-render-end.sh|0
 core/pipeline/runner-render-dividers.sh|0
 core/pipeline/runner-worktree.sh|0
-core/pipeline/parallel-orchestrator.sh|0
 core/pipeline/strategies/map.sh|0
 core/pipeline/strategies/fanout.sh|0
 core/pipeline/strategies/sequential.sh|0
@@ -210,18 +209,14 @@ else
         "clear=${_clear_line:-absent} dispatch=${_hook_line:-absent}"
 fi
 
-# Both stage-dispatch boundaries narrow (unconditionally since #1850). A rule that held at one
-# of them would make a stage's rc depend on which kind of group it was
-# composed into — and "the rule wired into one of two call sites" is the exact
-# defect this PR hit three times.
+# The stage-dispatch boundary narrows (unconditionally since #1850); the parallel
+# group's second boundary is gone (ADR-078 §6).
 _cyc_narrow="$($SYSGREP -c 'dispatch_rc_narrow_v _cd_rc "$_cd_rc"' "$_runner" 2>/dev/null)" || _cyc_narrow=0
-_par_narrow="$($SYSGREP -c 'dispatch_rc_narrow_v _pd_rc "$_pd_rc"' "$_runner" 2>/dev/null)" || _par_narrow=0
 assert_eq "[SPEC-3] cycle_dispatch_stage narrows the rc" "1" "${_cyc_narrow//[$'\n\r ']/}"
-assert_eq "[SPEC-3] parallel_dispatch_stage applies it too" "1" "${_par_narrow//[$'\n\r ']/}"
 
-# And both clear the throttle marker before dispatching.
+# And it clears the throttle marker before dispatching.
 _clear_count="$($SYSGREP -c '_router_clear_throttle_marker' "$_runner" 2>/dev/null)" || _clear_count=0
-assert_eq "[SPEC-3] both dispatch boundaries clear the throttle marker" "2" "${_clear_count//[$'\n\r ']/}"
+assert_eq "[SPEC-3] the dispatch boundary clears the throttle marker" "1" "${_clear_count//[$'\n\r ']/}"
 
 # ─────────────────────────────────────────────────────────────────────────────
 print_test_section "4. The version gate cannot be fed by a subshell global"
@@ -248,10 +243,10 @@ else
     assert_pass "[SPEC-4] no gate reads a contract global"
 fi
 
-# #1850: there is no version gate any more — every stage speaks v2, so BOTH
-# boundaries narrow unconditionally, and the probe that fed the gate is gone.
+# #1850: there is no version gate any more — every stage speaks v2, so the
+# boundary narrows unconditionally (the parallel group's is gone, ADR-078 §6), and the probe that fed the gate is gone.
 _narrow_uses="$(cat "${_rn_parts[@]}" | $SYSGREP -cE '^[[:space:]]+dispatch_rc_narrow_v _(cd|pd)_rc "\$_(cd|pd)_rc"$' 2>/dev/null)" || _narrow_uses=0
-assert_eq "[SPEC-4] both boundaries narrow unconditionally (#1850)" "2" "${_narrow_uses//[$'\n\r ']/}"
+assert_eq "[SPEC-4] the boundary narrows unconditionally (#1850)" "1" "${_narrow_uses//[$'\n\r ']/}"
 _probe_left="$(cat "${_rn_parts[@]}" "$REPO_ROOT/core/pipeline/verdict.sh" | $SYSGREP -c '_verdict_probe_contract' 2>/dev/null)" || _probe_left=0
 assert_eq "[SPEC-4] the contract probe is gone (#1850)" "0" "$_probe_left"
 
@@ -342,20 +337,19 @@ assert_eq "[#1850/SPEC-16] no guarded engine file reads an rc as a legacy number
 print_test_section "[#1850/SPEC-17] every dispatch boundary checks for an abort before it dispatches"
 
 # ADR-025's pre-flight belongs at the hook call itself, not only in the caller's
-# loop: cycle_dispatch_stage re-dispatches a retryable stage (after a wait), and
-# parallel_dispatch_stage runs each member — a Ctrl-C recorded meanwhile must
-# stop the next model call, not be read after it (#1850 review).
-for _fn in cycle_dispatch_stage parallel_dispatch_stage; do
-    _body="$(awk -v f="    ${_fn}() {" '$0 == f {p=1} p {print} p && /^    }$/ {exit}' "$_runner")"
-    _hook_ln="$($SYSGREP -n 'plugin_hook_call ' <<< "$_body" | sed -n 1p | cut -d: -f1 || true)"
-    _chk_ln="$($SYSGREP -n '_zbuild_check_abort' <<< "$_body" | sed -n 1p | cut -d: -f1 || true)"
-    if [[ -n "$_hook_ln" && -n "$_chk_ln" && "$_chk_ln" -lt "$_hook_ln" ]]; then
-        assert_pass "[SPEC-17] $_fn checks for an abort before plugin_hook_call"
-    else
-        assert_fail "[SPEC-17] $_fn checks for an abort before plugin_hook_call" \
-            "check at line ${_chk_ln:-absent}, hook call at line ${_hook_ln:-absent} of the function"
-    fi
-done
+# loop: cycle_dispatch_stage re-dispatches a retryable stage (after a wait) — a
+# Ctrl-C recorded meanwhile must stop the next model call, not be read after it
+# (#1850 review).
+_fn=cycle_dispatch_stage
+_body="$(awk -v f="    ${_fn}() {" '$0 == f {p=1} p {print} p && /^    }$/ {exit}' "$_runner")"
+_hook_ln="$($SYSGREP -n 'plugin_hook_call ' <<< "$_body" | sed -n 1p | cut -d: -f1 || true)"
+_chk_ln="$($SYSGREP -n '_zbuild_check_abort' <<< "$_body" | sed -n 1p | cut -d: -f1 || true)"
+if [[ -n "$_hook_ln" && -n "$_chk_ln" && "$_chk_ln" -lt "$_hook_ln" ]]; then
+    assert_pass "[SPEC-17] $_fn checks for an abort before plugin_hook_call"
+else
+    assert_fail "[SPEC-17] $_fn checks for an abort before plugin_hook_call" \
+        "check at line ${_chk_ln:-absent}, hook call at line ${_hook_ln:-absent} of the function"
+fi
 
 print_test_results
 exit $((FAIL > 0))

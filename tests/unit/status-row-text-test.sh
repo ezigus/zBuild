@@ -84,10 +84,10 @@ cat > "$EV" <<'EOF'
 {"ts":"2026-11-06T14:02:40.803Z","run_id":"20261106135957-2420","issue":1805,"type":"cycle.start","plugin":"","kind":"","data":{"cycle_id":"delivery_loop","iter":"1","max":"2","stages":"build_test_cycle review_lenses"},"schema_version":1}
 {"ts":"2026-11-06T14:02:40.884Z","run_id":"20261106135957-2420","issue":1805,"type":"cycle.start","plugin":"","kind":"","data":{"cycle_id":"build_test_cycle","iter":"1","max":"3","stages":"design test-author build test issue-acceptance"},"schema_version":1,"stage":"build_test_cycle","seq":"3.1.1"}
 {"ts":"2026-11-06T14:02:41.280Z","run_id":"20261106135957-2420","issue":1805,"type":"plugin.run.start","plugin":"design","kind":"agent","data":{"plugin":"design","kind":"agent"},"schema_version":1,"stage":"design","seq":"3.1.1.1.1"}
-{"ts":"2026-11-06T14:38:39.446Z","run_id":"20261106135957-2420","issue":1805,"type":"parallel.group.start","plugin":"","kind":"","data":{"group":"review_lenses"},"schema_version":1,"stage":"review_lenses","seq":"3.1.2"}
+{"ts":"2026-11-06T14:38:39.446Z","run_id":"20261106135957-2420","issue":1805,"type":"map.group.start","plugin":"","kind":"","data":{"group":"review_lenses"},"schema_version":1,"stage":"review_lenses","seq":"3.1.2"}
 {"ts":"2026-11-06T14:55:11.311Z","run_id":"20261106135957-2420","issue":1805,"type":"cycle.start","plugin":"","kind":"","data":{"cycle_id":"build_test_cycle","iter":"1","max":"3","stages":"design test-author build test issue-acceptance"},"schema_version":1,"stage":"build_test_cycle","seq":"3.2.1"}
 {"ts":"2026-11-06T14:55:11.859Z","run_id":"20261106135957-2420","issue":1805,"type":"plugin.run.start","plugin":"design","kind":"agent","data":{"plugin":"design","kind":"agent"},"schema_version":1,"stage":"design","seq":"3.2.1.1.1"}
-{"ts":"2026-11-06T16:34:30.566Z","run_id":"20261106135957-2420","issue":1805,"type":"parallel.group.start","plugin":"","kind":"","data":{"group":"review_lenses"},"schema_version":1,"stage":"review_lenses","seq":"3.2.2"}
+{"ts":"2026-11-06T16:34:30.566Z","run_id":"20261106135957-2420","issue":1805,"type":"map.group.start","plugin":"","kind":"","data":{"group":"review_lenses"},"schema_version":1,"stage":"review_lenses","seq":"3.2.2"}
 {"ts":"2026-11-06T16:34:32.689Z","run_id":"20261106135957-2420","issue":1805,"type":"plugin.run.start","plugin":"review-lens","kind":"agent","data":{"plugin":"review-lens","kind":"agent"},"schema_version":1,"stage":"review_lenses","seq":"3.2.2.4","unit":"review_lenses.correctness"}
 EOF
 _m="$(rsc_rows_json "$EV")"

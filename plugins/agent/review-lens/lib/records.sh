@@ -82,7 +82,7 @@ _rl_hold() {
     zb_stage_about_load || { _ZB_REC_HOLD_WHY="a records reader cannot be loaded"; return 2; }
     # The template's fail_on, for which findings the lens holds (rl_held).
     local _fo="${ZBUILD_CURRENT_STAGE:-}"; _fo="_TPL_STAGE_FAIL_ON_${_fo//[^A-Za-z0-9_]/_}"
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --slurpfile f "$_src" --arg on " ${!_fo:-} " "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ$_RL_HELD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --slurpfile f "$_src" --arg on " ${!_fo:-} " --arg mraw "${_RL_MSG:-}" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ$_RL_HELD_JQ"'
         input as $in | ([inputs] | about_map) as $ab | $in
         | ($f[0] // {records: []}) as $doc
         # The one record a finding is about (audit D5/F22, A2): the quoted
@@ -99,7 +99,10 @@ _rl_hold() {
               | if $o.op == "reword" and ($r.fields.type // "") == "question" and (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i")) then
                   .ops += [{op: "move", id: $o.id, at: $r.state, to: rec_closeto, note: $o.note, line: $o.line}] | .quotes += [{t: "C", code: $o.id, q: ($o.note.quote // "")}]
                 elif ($o.op == "move" or $o.op == "reword") and $r != null then .ops += [$o]
-              else .hard += ["line \($o.line): a lens reports findings of its own; nothing else"] end
+                # Its status on a record of a kind it sees (#2737, ADR-077 amended):
+                # the reader took only a word the kind answers with.
+                elif $o.op == "answer" then .ops += [$o]
+              else .hard += ["line \($o.line): a lens reports findings of its own, and its status on the records it sees; nothing else"] end
             else
               ($o | if (.fields.severity | type) == "string" then .fields.severity |= ascii_downcase else . end) as $o
               | ($o.fields.type // "") as $t | ($o.fields.fix // "") as $fx | ($o.fields.quote // "") as $q
@@ -128,6 +131,9 @@ _rl_hold() {
                   # one overturned is never raised again under its id (audit A2).
                   | .ops += [$o | .fields = $fl | rec_raise($mine) | . + {line: $o.line}] end
             end)
+        # A record of a kind it sees, shown in full, is owed its status (#2737,
+        # decided with the user): with none, and no finding raised, ask again.
+        | zb_seen_due(($mraw | try fromjson catch {}); $in)
         | holdout([([.quotes[] | "\(.t)\u001f\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' - ${_rf[@]+"${_rf[@]}"} <<< "$1" 2>/dev/null)" || { zb_stage_records_bad ${_rf[@]+"${_rf[@]}"} && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
     _zb_rec_hold_split "$out"
     # Every quote is checked: in the file now, in it before the change (a line

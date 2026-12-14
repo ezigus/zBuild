@@ -27,6 +27,8 @@ source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/l
 # #2366: the one writer of a stage's result (contract 3).
 # shellcheck source=../../../scripts/lib/stage-result.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/lib/stage-result.sh"
+# shellcheck source=../../../scripts/lib/manifest-records.sh
+source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/lib/manifest-records.sh"
 _RL_DIR="$_ZBUILD_PLUGIN_DIR"
 _RL_ROOT="$_ZBUILD_PLUGIN_ROOT"
 # shellcheck source=../../../core/event-bus/event-bus.sh
@@ -165,7 +167,11 @@ _review_lens_run_inner() {
     _RL_FILES=("${files[@]}")
     [[ "$msg" != *'"carries":[]'* ]] && shown="$(zb_rec_render_prompt "$msg" "${files[@]}" 2>/dev/null)"
     local prompt _rl_ctx=""; _RL_ISSUE=""; _rl_context_v _rl_ctx
-    prompt="$(_rl_build_lens_prompt "$lens" "$_rl_change" "$_rl_ctx" "$px" "$shown")"
+    # The kinds its stage file sees, each record owed its status (#2737).
+    local _rl_sees="" _rl_seen=""
+    [[ -n "$sf" ]] && zb_manifest_records_v _rl_sees "$sf" sees 2>/dev/null
+    zb_record_seen_form_v _rl_seen "$_rl_sees"
+    prompt="$(_rl_build_lens_prompt "$lens" "$_rl_change" "$_rl_ctx" "$px" "$shown" "$_rl_seen")"
     local _composed
     # #2458: it judges, so it composes fresh — no notes, and no rule to confirm earlier work.
     if ! _composed="$(stage_prompt_compose_parts --fresh "$prompt")"; then
@@ -185,6 +191,7 @@ _review_lens_run_inner() {
     # ADR-018 Pattern 1: the call is tagged as the lens's; an outer caller's tag is kept.
     local _prev_artifact_env="${ZBUILD_ROUTER_ARTIFACT_ID-__UNSET__}"
     export ZBUILD_ROUTER_ARTIFACT_ID="review-lens"
+    _RL_MSG="$msg"   # its hold reads what is due its status (#2737)
     zb_rec_call_take "$rec" "$msg" "$st" _rl_hold "$_composed" "$tier" > /dev/null 2>&1 || rc=$?
     if [[ "$_prev_artifact_env" == "__UNSET__" ]]; then
         unset ZBUILD_ROUTER_ARTIFACT_ID

@@ -1,6 +1,6 @@
 # ADR-058: The engine defines where a stage may write
 
-**Status:** Accepted (2026-08-22); amended 2026-12-13 (ADR-078: scratch keyed on the stage).
+**Status:** Accepted (2026-08-22); amended 2026-12-13 (ADR-078: scratch keyed on the stage); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; what this ADR says of a parallel group is history, and a map runs stages at once).
 **Date:** 2026-08-22
 **Issue:** #1918
 **Amended:** 2026-08-23 (#1809) — a fifth area, `runtime/`, for live run bookkeeping
@@ -563,8 +563,7 @@ fences the model's tools, this checks what actually landed.
 - **A non-writer that commits its change evades the content check** (the
   snapshot is relative to HEAD). The commit is in the branch history, where a
   reviewer sees it; judging HEAD moves would blame intake for doing its job.
-- **Concurrent members of one stage share one worktree.** Under `map:` or a
-  parallel group, a write by one member is attributed to each member whose
+- **Concurrent members of one stage share one worktree.** Under `map:`, a write by one member is attributed to each member whose
   window it fell in. That stays inside the run and inside the stage, which is
   where the disposition lands anyway.
 - **Ignored files are not seen** (`git status` excludes them). A build output

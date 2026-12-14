@@ -25,12 +25,12 @@ _e() { printf '{"ts":"2026-11-23T18:%s.000Z","run_id":"r","issue":2532,"type":"%
 {
     _e 13:00 plugin.run.start issue-acceptance 3.1.1.1.5
     _e 14:00 plugin.run.complete issue-acceptance 3.1.1.1.5
-    _e 14:01 parallel.group.start review_lenses 3.1.2
+    _e 14:01 map.group.start review_lenses 3.1.2
     _e 14:02 plugin.run.start review_lenses 3.1.2.1
     _e 14:02 plugin.run.start review_lenses 3.1.2.2
-    _e 16:00 parallel.member.dispatch.complete review_lenses 3.1.2.1 '{"member":"review_lenses.security","verdict":"pass"}'
-    _e 19:00 parallel.member.dispatch.complete review_lenses 3.1.2.2 '{"member":"review_lenses.scope","verdict":"fail"}'
-    _e 23:00 parallel.group.complete review_lenses 3.1.2 '{"verdict":"fail"}'
+    _e 16:00 map.member.dispatch.complete review_lenses 3.1.2.1 '{"member":"review_lenses.security","verdict":"pass"}'
+    _e 19:00 map.member.dispatch.complete review_lenses 3.1.2.2 '{"member":"review_lenses.scope","verdict":"fail"}'
+    _e 23:00 map.group.complete review_lenses 3.1.2 '{"verdict":"fail"}'
 } > "$EV"
 _o="$(rsc_rows_json "$EV" | jq -r '.order | join(" ")')"
 _pos() { local i=0 k; for k in $_o; do [[ "$k" == "$1" ]] && { printf '%s' "$i"; return; }; i=$((i + 1)); done; printf -- '-1'; }

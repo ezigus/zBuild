@@ -1,6 +1,6 @@
 # ADR-039 — Parallel stage groups (`type: parallel` flow construct)
 
-**Status:** Accepted (2026-06-27); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages).
+**Status:** Superseded by ADR-078 §6 (2026-12-13, #2737): stages at once are a map; a `type: parallel` group is refused at load. Was Accepted (2026-06-27); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages).
 **Related** — dispositions below are **PLANNED** (declared here, executed in later issues of EPIC #1129 alongside the code that lands the construct); **this PR edits no existing ADR**:
 - amend-planned: ADR-027 (recursive-flow grammar gains a `type: parallel` sibling of `type: cycle`)
 - amend-planned: ADR-021 (cycle/convergence semantics gain a group-verdict aggregation path)

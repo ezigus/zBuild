@@ -93,8 +93,9 @@ zb_rec_new_v _rq "$A/intake-records.json" intake requirement RQFLAG "print the f
 for _s in design test-author; do _ans "$A/$_s-records.json" "$_s" "$_rq" holds "$A/intake-records.json"; done
 assert_eq "[LW5] a requirement waiting only on a stage outside the loop does not keep it going" \
     "0|" "$(_waits design test-author build test)"
+# (issue-acceptance sees the change since #2737: LW1's change waits on it too)
 assert_eq "[LW5] ...and waits on that stage in a loop that holds it" \
-    "0|$_rq issue-acceptance" "$(_waits test-author build test issue-acceptance)"
+    "0|BUWORK-1 issue-acceptance;$_rq issue-acceptance" "$(_waits test-author build test issue-acceptance)"
 
 # ── LW9 ──────────────────────────────────────────────────────────────────────
 _fi9=""; _ch9="$(zb_test_change_record "$A" core/other.sh)"
@@ -117,7 +118,10 @@ _w12="$( unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
     source "$REPO_ROOT/core/pipeline/template.sh"; load_template "$REPO_ROOT/config/templates/simple.yaml" > /dev/null 2>&1
     _ans "$A/build-records.json" build "$_fi12" fixed "$_lr12"
     _waits build review_lenses )"
-assert_eq "[LW12] build answered a lens's finding: it waits on the lens stage" "0|$_fi12 lens-correctness" "$_w12"
+# (each lens sees the change and the tests since #2737: those wait on every lens)
+_l12="lens-security lens-performance lens-red-team lens-correctness lens-tests lens-scope lens-sre lens-rules"
+assert_eq "[LW12] build answered a lens's finding: it waits on the lens stage, not on build" \
+    "0|BUWORK-1 $_l12;$_ch9 $_l12;TAFLAG-1 $_l12;RQFLAG-1 lens-scope;$_fi12 lens-correctness" "$_w12"
 zb_rec_move "$_lr12" lens-correctness "$_fi12" closed
 
 # ── LW11 ─────────────────────────────────────────────────────────────────────

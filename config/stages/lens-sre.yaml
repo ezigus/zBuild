@@ -50,7 +50,7 @@ results:
 # its check call is the validator that closes them.
 records:
   creates: [finding]
-  sees: []
+  sees: [change, test]
   kinds:
     finding:
       description: "a problem a review lens found in the change, as that lens judges it; a suspicion it could not confirm; or a question about the issue's words"

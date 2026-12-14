@@ -26,7 +26,6 @@ ADR-034-targeted-test-rerun.md
 ADR-035-orchestrator-run-state-isolation.md
 ADR-037-objective-gates-vs-semantic-judgment.md
 ADR-038-adversarial-multilens-review-report.md
-ADR-039-parallel-stage-groups.md
 ADR-040-composable-gate-lens-taxonomy.md
 ADR-041-flock-serialization-chokepoint.md
 ADR-042-stage-portability.md

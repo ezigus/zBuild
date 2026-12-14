@@ -45,7 +45,7 @@ personas:
 # status, and it creates findings about them and about the change.
 records:
   creates: [finding]
-  sees: [requirement]
+  sees: [requirement, change]
   kinds:
     finding:
       description: "a requirement or limit of the issue the change does not meet, a part of the change no requirement asks for, or a question about the issue's words"

@@ -137,6 +137,21 @@ assert_eq "[SF11] a stage in two maps is refused" "1" "$_rc"
 _sf11 ok $'  - lens-sre\n  - lenses\nlenses:\n  type: map\n  elements:\n    - lens-scope\n    - lens-tests'
 assert_eq "[SF11] each stage once loads" "0" "$_rc"
 
+print_test_section "SF13: stages at once are a map; type: parallel is gone"
+_sf11 par $'  - grp\ngrp:\n  type: parallel\n  flow:\n    - lens-scope\n    - lens-sre\nlens-scope:\n  gate: auto\nlens-sre:\n  gate: auto'
+assert_eq "[SF13] a group of type: parallel is refused" "1" "$_rc"
+assert_contains "[SF13] ...saying a map runs stages at once" "$_err" \
+    "group 'grp' gives type: parallel, which is gone: a map runs stages at once (type: map, elements:)"
+_sf11 cyc $'  - lp\nlp:\n  type: cycle\n  max_iterations: 2\n  flow:\n    - lens-sre\n    - grp\ngrp:\n  type: parallel\n  flow:\n    - lens-scope\nlens-scope:\n  gate: auto\nlens-sre:\n  gate: auto'
+assert_eq "[SF13] ...inside a loop too" "1" "$_rc"
+assert_contains "[SF13] ...named" "$_err" "group 'grp' gives type: parallel, which is gone"
+
+# SF15 (ADR-078 §6): nothing in the engine reads or runs a parallel group —
+# no branch on the type, no dispatch, no group settings, no member hook or event.
+print_test_section "SF15: no engine code has a parallel-group path"
+_sf15="$(cd "$REPO_ROOT" && grep -rnE '_TPL_PARALLEL|parallel_dispatch|parallel-orchestrator|parallel_member|[|(]parallel[)|]|parallel\.(group|member)' core scripts plugins config 2>/dev/null || true)"
+assert_eq "[SF15] no engine line names a parallel group's type, dispatch, settings or events" "" "$_sf15"
+
 print_test_section "SF12: a map's settings are its stages'"
 printf 'id: s12\nname: S12\ndefaults:\n  strategy: fanout\nflow:\n  - lenses\nlenses:\n  type: map\n  timeout_s: 777\n  fail_on: [high, critical]\n  io:\n    tail_lines: 33\n  elements:\n    - lens-scope\n    - lens-sre\n' > "$T/s12.yaml"
 _sf12="$( _TPL_STAGES=(); _TPL_CYCLES=(); load_template "$T/s12.yaml" >/dev/null 2>&1 || exit 1
@@ -236,6 +251,27 @@ while IFS= read -r _f; do
     grep -qE 'ZBUILD_MAP_ELEMENT|ZBUILD_MAP_DIMENSION|ZBUILD_REVIEW_LENS_ID|template_map_element_persona' "$_f" && _sf9+="${_f#"$REPO_ROOT"/} "
 done < <(find "$REPO_ROOT/core" "$REPO_ROOT/scripts" "$REPO_ROOT/plugins" -name '*.sh' -not -path '*/tests/*' | sort)
 assert_eq "[SF9] no engine or plugin code reads a map element" "" "$_sf9"
+
+print_test_section "SF14: what each stage sees (ADR-077 amended, #2737)"
+# Seeing a kind is owing a status on each of its records. A finding is never
+# seen: it reaches the stages it is meant for, and its raiser (targets).
+_s14="$T/sees-repo"; mkdir -p "$_s14/config/stages"; cp -R "$REPO_ROOT/config/records" "$_s14/config/"
+printf 'id: s\nrecords:\n  sees: [finding, change]\n' > "$_s14/config/stages/s.yaml"
+_out="$(bash "$REPO_ROOT/scripts/lib/lint-records-rules.sh" "$_s14" 2>&1)"; _rc=$?
+assert_eq "[SF14] a stage file that sees findings fails the lint" "1" "$_rc"
+assert_contains "[SF14] ...named, and why" "$_out" "config/stages/s.yaml: records: sees finding, whose records are about another record: they reach the stages they are meant for, never by sees"
+printf 'id: s\nrecords:\n  sees: [change]\n' > "$_s14/config/stages/s.yaml"
+bash "$REPO_ROOT/scripts/lib/lint-records-rules.sh" "$_s14" >/dev/null 2>&1; _rc=$?
+assert_eq "[SF14] ...and passes seeing change alone" "0" "$_rc"
+source "$REPO_ROOT/scripts/lib/manifest-records.sh"
+for _p in intake:issue-text issue-check:requirement design:requirement \
+          test-author:design-part,requirement build:design-part,test test:test,change \
+          issue-acceptance:requirement,change lens-scope:requirement,design-part,test,change \
+          lens-correctness:change,test lens-performance:change,test lens-red-team:change,test \
+          lens-rules:change,test lens-security:change,test lens-sre:change,test lens-tests:change,test; do
+    _se=""; zb_manifest_records_v _se "$REPO_ROOT/config/stages/${_p%%:*}.yaml" sees
+    assert_eq "[SF14] ${_p%%:*}'s sees list is as decided" "${_p#*:}" "${_se// /,}"
+done
 
 cleanup_test_env
 print_test_results

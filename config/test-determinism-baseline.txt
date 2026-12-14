@@ -60,8 +60,6 @@ clock|tests/integration/cleanup-cli-e2e-test.sh|if ! touch -d "@$(( $(date +%s) 
 clock|tests/integration/cleanup-cli-e2e-test.sh|local ts; ts="$(date -r $(( $(date +%s) - secs )) "+%Y%m%d%H%M.%S")"
 clock|tests/integration/cleanup-cli-e2e-test.sh|_ts_old=$(( $(date +%s) - 15 * 86400 ))
 clock|tests/integration/cleanup-cli-e2e-test.sh|_ts_old2=$(( $(date +%s) - 15 * 86400 ))
-clock|tests/integration/parallel-orchestrator-test.sh|_t4_start=$(date +%s)
-clock|tests/integration/parallel-orchestrator-test.sh|_t4_secs=$(( $(date +%s) - _t4_start ))
 clock|tests/integration/always-run-exit-paths-test.sh|_spec4_t0=$(date +%s)
 clock|tests/integration/always-run-exit-paths-test.sh|_spec4_wait_s=$(( $(date +%s) - _spec4_t0 ))
 clock|tests/integration/resume-24h-boundary-test.sh|NOW="$(date -u +%s)"
@@ -530,18 +528,7 @@ own-code|tests/integration/design-build-decisions-flow-test.sh|route_to_model_lo
 own-code|tests/integration/design-build-decisions-flow-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|tests/integration/design-build-decisions-flow-test.sh|apply_scope_redaction() { local in="$1" out="$2"; [[ -f "$in" ]] && cp "$in" "$out"; return 0; }
 own-code|tests/integration/from-stage-in-cycle-test.sh|resolve_template_file() { echo "$_FIXTURE_TPL"; }
-own-code|tests/integration/parallel-orchestrator-test.sh|parallel_dispatch_stage() {
-own-code|tests/integration/parallel-orchestrator-test.sh|parallel_dispatch_stage() {
-own-code|tests/integration/parallel-orchestrator-test.sh|parallel_dispatch_stage() {
-own-code|tests/integration/parallel-orchestrator-test.sh|parallel_dispatch_stage() {
-own-code|tests/integration/parallel-orchestrator-test.sh|parallel_dispatch_stage() {
-own-code|tests/integration/parallel-orchestrator-test.sh|parallel_member_complete_hook() {
-own-code|tests/integration/review-lenses-output-test.sh|parallel_dispatch_stage() {
-own-code|tests/integration/review-lenses-output-test.sh|parallel_member_complete_hook() {
-own-code|tests/integration/cycle-parallel-member-test.sh|cycle_dispatch_stage() {
-own-code|tests/integration/cycle-parallel-member-test.sh|parallel_dispatch_stage() {
 own-code|tests/integration/template-constructs-test.sh|cycle_dispatch_stage() {
-own-code|tests/integration/template-constructs-test.sh|parallel_dispatch_stage() {
 own-code|tests/integration/state-corruption-failclosed-b-test.sh|zbuild_has_flock() { return 1; }
 own-code|tests/integration/state-corruption-failclosed-b-test.sh|zbuild_has_flock() { command -v flock >/dev/null 2>&1; }
 own-code|tests/integration/artifacts-write-ownership-test.sh|emit_event() { :; }

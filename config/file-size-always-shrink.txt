@@ -7,14 +7,14 @@
 # bring it under 500 (ADR-076 §4).
 924|config/test-determinism-baseline.txt|own-lint
 1458|core/output/stage-io.sh
-1019|core/pipeline/cycle-orchestrator.sh
-2705|core/pipeline/runner.sh
-1183|core/pipeline/template.sh
+948|core/pipeline/cycle-orchestrator.sh
+2538|core/pipeline/runner.sh
+1016|core/pipeline/template.sh
 678|core/pipeline/verdict.sh
 650|core/plugin-registry/manifest-validation.sh
 1981|core/router/route.sh
 509|plugins/agent/validate/tests/validate-test.sh
-644|scripts/lib/artifact-render.sh
+558|scripts/lib/artifact-render.sh
 1592|scripts/lib/cleanup.sh
 502|scripts/lib/llm-agent.sh
 793|scripts/release.sh
@@ -27,8 +27,8 @@
 767|tests/unit/core-output-stage-io-test.sh
 588|tests/unit/core-pipeline-template-test.sh
 528|tests/unit/doc-generate-test.sh
-773|tests/unit/map-strategy-test.sh
+772|tests/unit/map-strategy-test.sh
 529|tests/unit/monitor-v2-result-test.sh
-524|tests/unit/persona-resolver-test.sh
+523|tests/unit/persona-resolver-test.sh
 576|tests/unit/pr-delivery-v2-result-test.sh
 530|tests/unit/requires-core-resolution-test.sh

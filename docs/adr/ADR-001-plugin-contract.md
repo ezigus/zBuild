@@ -1,6 +1,6 @@
 # ADR-001: Plugin Contract
 
-**Status:** Accepted; Amended 2026-12-09 (#2679: a map stage's elements each declare a prefix); amended 2026-12-04 (#2677: a manifest's records: block); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages); amended 2026-12-13 (ADR-078: a lens is a stage; `id_prefixes:` gone).
+**Status:** Accepted; Amended 2026-12-09 (#2679: a map stage's elements each declare a prefix); amended 2026-12-04 (#2677: a manifest's records: block); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages); amended 2026-12-13 (ADR-078: a lens is a stage; `id_prefixes:` gone); amended 2026-12-13 (#2737, ADR-078 §6: the engine's `parallel.*` events are `map.*`).
 **Date:** 2026-05-24
 **Amended by:** ADR-042 — a stage's flow-name need not equal its manifest `id`; stage→plugin resolution is role-then-id everywhere (leaf, cycle, parallel).
 **Amended:** 2026-08-09 (#1820, ADR-054) — hook lifecycle corrected: only run and cleanup are active at the stage-dispatch layer; init and finalize are never called there. rc table superseded: plugin rc is binary (0 success, 1 error); the rc=1→recovery routing never existed. See ADR-054.
@@ -215,7 +215,7 @@ exactly one file, and it is always a file already in scope for the plugin being 
 **Ownership rule.** Ownership is by *namespace*, with one exception:
 
 - **Engine** (`config/event-schema.json`): `pipeline.*`, `stage.*`, `stage_io.*`, `plugin.*`, `cycle.*`,
-  `router.*`, `loop.*`, `state.*`, `registry.*`, `parallel.*`, `redaction.*`, `template.*`, `strategy.*`,
+  `router.*`, `loop.*`, `state.*`, `registry.*`, `map.*` (was `parallel.*`; ADR-078 §6, #2737), `redaction.*`, `template.*`, `strategy.*`,
   `artifact.*`, `model.*`, `cost.*`, plus the engine's contract layers —
   `orch.*` (`core/orch/contract.sh`), `memory.*` (`core/memory/contract.sh`),
   `backend.*` (`core/config/config.sh`), `detection.*` (`core/detect`), `llm.*` (`scripts/lib/llm-agent.sh`),

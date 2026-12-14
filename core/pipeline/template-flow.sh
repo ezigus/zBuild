@@ -21,9 +21,9 @@ _tpl_is_new_shape() {
 }
 
 # _tpl_flow_leaves_v <array> <cycle_id> — appends to <array> the leaf stages of a loop in the order they
-# run: inner loops and parallel groups expanded where they sit in its flow.
+# run: inner loops expanded where they sit in its flow.
 _tpl_flow_leaves_v() {
-    local -n _tfl="$1"; local c="$2" v m c2 is_cyc; local -a ms2=()
+    local -n _tfl="$1"; local c="$2" v m c2 is_cyc
     v="_TPL_CYCLE_STAGES_${c//-/_}"
     local -a ms=()
     IFS=',' read -r -a ms <<< "${!v:-}"
@@ -33,11 +33,6 @@ _tpl_flow_leaves_v() {
         for c2 in "${_TPL_CYCLES[@]}"; do [[ "$c2" == "$m" ]] && { is_cyc=1; break; }; done
         if [[ $is_cyc -eq 1 ]]; then
             _tpl_flow_leaves_v "$1" "$m"
-            continue
-        fi
-        v="_TPL_PARALLEL_FLOW_${m//-/_}"
-        if [[ -n "${!v:-}" ]]; then
-            IFS=',' read -r -a ms2 <<< "${!v}"; _tfl+=("${ms2[@]}")
             continue
         fi
         _tfl+=("$m")
