@@ -25,6 +25,8 @@
 #     member runs
 # W6 [change] (lens review on D-1) --from-stage names a member nothing waits on:
 #     it runs, as asked; a member after it nothing waits on is still skipped
+# W7 [change] (ADR review on D-1) a member before the --from-stage target is
+#     not weighed: it counts with its verdict from the run's state (ADR-021)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -156,6 +158,13 @@ _run waits-loop keep --resume --from-stage design
 assert_eq "[W6] (fixture) the run went on" "0" "$RUN_RC"
 assert_eq "[W6] design runs, as asked" "1" "$(_ran design 1)"
 assert_eq "[W6] ...build, after it, nothing waits on: skipped" "0|nothing waits on it" "$(_ran build 1)|$(_skipped build 1)"
+
+print_test_section "W7: a member before the --from-stage target counts from the state"
+_run waits-loop
+_run waits-loop keep --resume --from-stage build
+assert_eq "[W7] (fixture) the run went on" "0" "$RUN_RC"
+assert_eq "[W7] design, before build, is not dispatched and not said skipped" "0|" "$(_ran design 1)|$(_skipped design 1)"
+assert_eq "[W7] ...build runs, as asked" "1" "$(_ran build 1)"
 
 print_test_section "W4: records that cannot be read"
 _run waits-loop

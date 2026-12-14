@@ -103,7 +103,7 @@ declare -gA _CYCLE_IO_SEQ=()
 # Internal trap-state (mirrors _route_loop_* convention in route.sh).
 _CYCLE_TRAP_CYCLE_ID=""
 _CYCLE_TRAP_ITER=0
-_CYCLE_TRAP_HISTORY_FILE=""
+_CYCLE_TRAP_HISTORY_FILE=""; _CYCLE_BROKE_LAST=""   # audit D: members whose last dispatch broke, run-wide (cycle-run.sh)
 
 # ADR-029 G2 (#810): per-member consecutive router-timeout counter.
 # Resets on every cycle_orchestrator_run entry. Incremented when a leaf
@@ -269,9 +269,9 @@ _cycle_iter_dispatch() {
         # the start event records it. Same `_TPL_STAGE_TYPE_<safe>` indirection.
         local _member_type_var_pre="_TPL_STAGE_TYPE_${s//-/_}"
         local _member_kind_pre="${!_member_type_var_pre:-leaf}" _unw=""
-        # Audit D (F11): a stage runs only when something waits on it, when
-        # --from-stage names it, or when its last dispatch broke (2026-12-14).
-        [[ "$_member_kind_pre" == leaf && "$s" != "${_ZBUILD_FROM_STAGE_TARGET:-}" && " ${_CYCLE_BROKE_LAST:-} " != *" $s "* ]] && _cycle_member_unwaited_v _unw "$s"
+        # Audit D: a stage runs when something waits on it or it last broke; before
+        # --from-stage's target is reached none is weighed (the block below, ADR-021).
+        [[ "$_member_kind_pre" == leaf && -z "${_ZBUILD_FROM_STAGE_TARGET:-}" && " ${_CYCLE_BROKE_LAST:-} " != *" $s "* ]] && _cycle_member_unwaited_v _unw "$s"
         if [[ -n "$_unw" ]]; then
             _cycle_emit "cycle.member.skipped" "iter=$iter" "stage=$s" "reason=$_unw"; _CYCLE_ROUND_SKIPPED+="$s"$'\t'"$_unw"$'\n'
             _cycle_round_note "$s" pass complete; continue

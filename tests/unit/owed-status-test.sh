@@ -35,6 +35,9 @@
 # OS12 [change] (correctness review on D-1) build's change for the step that it
 #     already has, reworded by its id as its prompt asks, is its word on the
 #     step too: nothing owed
+# OS13 [change] (ADR review on D-1) build's change with no step yet, given the
+#     step by a field line under it: its word on the step, read from what the
+#     reply sets, not what the record held before
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -155,6 +158,16 @@ for _h12 in _hout ""; do
     : > "$T/calls"; zb_rec_reply_take "$T/os12-${_h12:-none}.json" "$_m12" '{"by":"build","prefix":"BU","creates":["change","finding"],"edits":true}' _ask12 "the prompt" $_h12 > /dev/null 2>&1
     assert_eq "[OS12] its own change for the step, reworded (hold: ${_h12:-none}): written, asked once" "0|1" "$?|$(wc -c < "$T/calls" | tr -d ' ')"
 done
+
+# OS13: build's change with no step; the reply fills its step.
+mv "$A/build-records.json" "$T/os12-records.json"
+_c13=""; zb_rec_new_v _c13 "$A/build-records.json" build change BUSTEP "reads the flag once" '{"quote": "core/x.sh | x"}' > /dev/null || echo "OS13 fixture: build's change not written" >&2
+_m13="" _fl13=(); zb_stage_msg_v _m13 _fl13 build "$REPO_ROOT/config/stages/build.yaml" "$A/build-records.json"
+cp "$A/build-records.json" "$T/os13-records.json"
+_ask13() { printf x >> "$T/calls"; printf '%s: open — reads the flag once, now in main\nstep: %s\n\n%s: holds — -h prints it' "$_c13" "$_dp" "$_rq"; }
+: > "$T/calls"; zb_rec_reply_take "$T/os13-records.json" "$_m13" '{"by":"build","prefix":"BU","creates":["change","finding"],"edits":true}' _ask13 "the prompt" > /dev/null 2>&1
+assert_eq "[OS13] its own change given the step by a field line: written, asked once, the step its" "0|1|$_dp" \
+    "$?|$(wc -c < "$T/calls" | tr -d ' ')|$(jq -r --arg c "$_c13" '.records[] | select(.id == $c) | .fields.step' "$T/os13-records.json")"
 
 cleanup_test_env
 print_test_results

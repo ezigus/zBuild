@@ -250,7 +250,7 @@ def fieldval($kn; $key; $val):
 | [.ops[] | select(.op == "new" and (((.fields.type // "finding") | IN("question", "note")) | not))] as $fs
 | (.ops | zb_owed_said) as $found
 # A record of its own the reply moves or rewords that names a due one is its word on it.
-| ([.ops[] | select((.id | type) == "string" and $mine[.id] != null) | $mine[.id].fields] | zb_owed_ids) as $ownsaid
+| ([.ops[] | select((.id | type) == "string" and $mine[.id] != null) | ((.after | objects | .fields) // $mine[.id].fields)] | zb_owed_ids) as $ownsaid
 | [($m.due // [])[] | select(. as $d | ($answered[$d] or $ownsaid[$d]) | not)] as $owed
 | .due = $owed | .defer = any($fs[]; (.fields.about | type) != "string")
 | (if .defer then . else .probs += [$owed[] | select(. as $d | $found[$d] | not) | zb_owed_line] end)
@@ -359,7 +359,8 @@ zb_rec_reply_ops_v() {
 # stage's own file and apply them in one write. [hold-fn] holds the changes to
 # the stage's own rules: called with the changes (a JSON list, each with its
 # line), it sets _ZB_REC_HOLD_OPS (the changes to write; the stage may change
-# them), _ZB_REC_HOLD_HARD and _ZB_REC_HOLD_SOFT (problems, one a line); rc 2
+# them), _ZB_REC_HOLD_HARD and _ZB_REC_HOLD_SOFT (problems, one a line), and
+# _ZB_REC_HOLD_STALE, non-empty when it changed the ops (the owed status is checked again); rc 2
 # when it cannot read the records it needs, saying why in _ZB_REC_HOLD_WHY. A reply with problems — the
 # form's, the write's or hard ones of the hook — is asked again once, naming
 # each (stage_prompt_reask); still wrong, the stage is unusable: rc 2, saying

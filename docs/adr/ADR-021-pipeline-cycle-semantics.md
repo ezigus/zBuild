@@ -1,6 +1,6 @@
 # ADR-021: Pipeline Cycle Semantics (Outer-Cycle Framework)
 
-**Status:** Proposed (F1) → Accepted (after F2 / #511); amended 2026-11-13 (#1805: #511 Pin 14 is retired — `--from-stage` may name a stage inside or after a cycle, and every cycle it enters starts at round 1); amended 2026-11-09 (#2508: `blocked_on_scope` is removed — build has no file list to be blocked on, ADR-030 §8); amended 2026-12-13 (ADR-078: templates name stages; roles gone).
+**Status:** Proposed (F1) → Accepted (after F2 / #511); amended 2026-12-14 (audit D, #2738: no verdict copied on an unchanged tree; a member runs when something waits on it, `--from-stage` included); amended 2026-11-13 (#1805: #511 Pin 14 is retired — `--from-stage` may name a stage inside or after a cycle, and every cycle it enters starts at round 1); amended 2026-11-09 (#2508: `blocked_on_scope` is removed — build has no file list to be blocked on, ADR-030 §8); amended 2026-12-13 (ADR-078: templates name stages; roles gone).
 **Date:** 2026-05-30
 **Amends:** ADR-006 (resume contract), ADR-013 (canonical stage list), ADR-015 (stage-io v6), ADR-018 (Pattern 2 inner loops), ADR-020 (contract validator)
 **Amended:** 2026-11-07 (#2487) — Blocked termination: a member whose output could not be used (`unusable`) does not block; the next round runs it again.
@@ -335,9 +335,12 @@ so neither reason holds, and the refusal meant `--from-stage` could name only
   restores a round count (a plain resume does, ADR-006).
 - In that first round, the members before `<S>` are not dispatched and count
   with their verdicts from the run's state; `<S>` and every member after it run.
-  Later rounds run every member.
+  Later rounds run every member. *(Amended 2026-12-14, audit D: `<S>` runs and
+  the members before it count from the state, as above; a member after it, and
+  every member in later rounds, runs when something waits on it — ADR-068 §1.)*
 
-Enforced by `tests/integration/from-stage-in-cycle-test.sh` (FSIC-1–FSIC-5).
+Enforced by `tests/integration/from-stage-in-cycle-test.sh` (FSIC-1–FSIC-5);
+`tests/integration/loop-member-waits-test.sh` W6, W7 (amended 2026-12-14).
 
 ### Auto-enable + env override (#511 Pin 4)
 
