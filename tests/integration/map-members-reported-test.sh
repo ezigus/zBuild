@@ -18,6 +18,9 @@
 # SPEC-9 (was the parallel group's, ADR-039; a map's now, ADR-078 §6) the run's
 #     log has one line per member, and never a member's raw result
 # MR7 a map's events are map.group.* and map.member.dispatch.complete
+# MR9 (audit C5 of D-2) a member that finished with something open waiting on
+#     it is failed on the run's log, by the one failed rule, naming what
+#     waits: never "finished"
 # MR8 (engine-stage-reports SPEC-8's outcome, for a map: a report is not dropped
 #     by the kind of group it ran in) a member's owned files reach the run's
 #     stage reports, as a loop member's do
@@ -87,9 +90,19 @@ outputs:
     format: markdown
     required: true
     summary: true
+  - id: lens_records
+    path: "${artifact_dir}/STAGE-records.json"
+    type: records.json@2
+    format: json
+    required: false
+id_prefix: PX
+records:
+  RECS
 EOF
+# alpha makes a change beta must state its status on (MR9).
 for _s in alpha beta; do
-    sed "s/STAGE/$_s/" "$_d/manifest.yaml" > "$TEST_TEMP_DIR/$_s.manifest"
+    _px=AL; _rc="creates: [change]"; [[ "$_s" == beta ]] && { _px=BE; _rc="sees: [change]"; }
+    sed "s/STAGE/$_s/; s/^id_prefix: PX/id_prefix: $_px/; s/^  RECS/  $_rc/" "$_d/manifest.yaml" > "$TEST_TEMP_DIR/$_s.manifest"
     zb_test_stage_of "$TEST_TEMP_DIR/$_s.manifest" "$_s"
 done
 cat > "$_d/plugin.sh" <<EOF
@@ -102,6 +115,10 @@ mock_lens_run() {
     stage_result_write "\$_art/mock-\$_id.json" "\$_o" "\$_r"
     [[ "\$_id" == alpha ]] && { jq '.data.owned_files = ["src/alpha.sh"]' "\$_art/mock-alpha.json" > "\$_art/a.tmp" && mv "\$_art/a.tmp" "\$_art/mock-alpha.json"; }
     printf '## mock %s — %s\n\n- %s reported this\n' "\$_id" "\$_o" "\$_id" > "\$_art/mock-\$_id-summary.md"
+    if [[ "\$_id" == alpha && -n "\${MOCK_ALPHA_CHANGE:-}" ]]; then
+        source "$REPO_ROOT/scripts/lib/record-file.sh"; local _c
+        zb_rec_new_v _c "\$_art/alpha-records.json" alpha change ALWORK "the change to src/alpha.sh" '{"files":["src/alpha.sh"]}' > /dev/null
+    fi
     return 0
 }
 EOF
@@ -180,6 +197,15 @@ assert_contains "[MR6] the group's row says all finished" \
     "$(_row complete '**1 lenses**')" "all 2 stages finished"
 assert_eq "[MR6] the log warns nothing" "0" \
     "$(grep -c 'did not finish' "$TEST_TEMP_DIR/complete.log" || true)"
+
+# ─── a member something waits on ─────────────────────────────────────────────
+MOCK_ALPHA_CHANGE=1 MOCK_BETA_OUTCOME=pass _run waits
+print_test_section "MR9: a member something waits on is failed on the log"
+_log9="$(cat "$TEST_TEMP_DIR/waits.log")"
+assert_eq "[MR9] beta's line: failed, naming what waits on it" "1" \
+    "$(grep -cE '✗ beta — failed — still waiting on it: ALWORK-1' <<< "$_log9" || true)"
+assert_eq "[MR9] ...never finished" "0" "$(grep -cE '✓ beta — finished' <<< "$_log9" || true)"
+assert_eq "[MR9] alpha, nothing waiting on it, finished" "1" "$(grep -cE '✓ alpha — finished' <<< "$_log9" || true)"
 
 print_test_results
 exit $((FAIL > 0))
