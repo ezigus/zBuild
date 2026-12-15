@@ -82,8 +82,8 @@ assert_eq "[O2] writes a pass" "0" "$_rc"
 assert_eq "[O2] contract 3" "3" "$(jq -r .result_contract "$R" 2>/dev/null)"
 assert_eq "[O2] one outcome field" "pass" "$(jq -r .outcome "$R" 2>/dev/null)"
 assert_eq "[O2] no verdict or disposition field" "false" "$(jq 'has("verdict") or has("disposition")' "$R" 2>/dev/null)"
-stage_result_write "$R" pass "x" '{"findings":[{"n":1,"text":"t"}]}' >/dev/null 2>&1
-assert_eq "[O2] detail goes under data" "t" "$(jq -r '.data.findings[0].text' "$R" 2>/dev/null)"
+stage_result_write "$R" pass "x" '{"detail":"t"}' >/dev/null 2>&1
+assert_eq "[O2] detail goes under data" "t" "$(jq -r '.data.detail' "$R" 2>/dev/null)"
 _rc=0; stage_result_write "$R" degraded "x" >/dev/null 2>&1 || _rc=$?
 assert_eq "[O2] a word off the list is refused" "1" "$_rc"
 
@@ -187,22 +187,19 @@ assert_contains "[O11] ...another stage's header keeps the verdict the engine re
 assert_contains "[O11] try 1: its own header gives the verdict the engine recorded" "$(_pw11 1)" "### oc (verdict: pass) — your own"
 
 print_test_section "O10: an open finding is named by its id"
-# shellcheck source=../../scripts/lib/stage-summary.sh
-source "$REPO_ROOT/scripts/lib/stage-summary.sh" 2>/dev/null || true
-# shellcheck source=../../scripts/lib/item-ids.sh
-source "$REPO_ROOT/scripts/lib/item-ids.sh" 2>/dev/null || true
+# The finding is a record, made by the test stage's own writer (ADR-077).
+# shellcheck source=../../plugins/tool/test/plugin.sh
+source "$REPO_ROOT/plugins/tool/test/plugin.sh" >/dev/null 2>&1
 I="$TEST_TEMP_DIR/ids"; mkdir -p "$I/artifacts"
-# Two findings, numbered by the shared writer: it keeps finding-ids-LNFND.json.
-_f="$(printf 'the first thing\nthe second thing\n' | stage_findings_json "$I/artifacts" LNFND)"
-stage_result_write "$I/artifacts/lens-x-result.json" fail "two found" "{\"findings\":$_f}" >/dev/null 2>&1
-# A check whose findings got no id (no code): the old label.
-_f="$(printf 'an old finding\n' | stage_findings_json)"
-stage_result_write "$I/artifacts/old-result.json" fail "one found" "{\"findings\":$_f}" >/dev/null 2>&1
-assert_eq "[O10] setup: the writer kept the id record" "LNFND-2" "$(jq -r '.ids["the second thing"]' "$I/artifacts/finding-ids-LNFND.json" 2>/dev/null)"
-_oi="$(open_items_json "$I")"
-assert_eq "[O10] each finding is named by its id" "LNFND-1 LNFND-2" "$(jq -r '[.[] | select(.opener == "lens-x") | .ref] | join(" ")' <<< "$_oi" 2>/dev/null)"
-assert_eq "[O10] ...and one with no id by its check and place" "old finding 1" "$(jq -r '.[] | select(.opener == "old") | .ref' <<< "$_oi" 2>/dev/null)"
-assert_contains "[O10] the rendered list shows the id" "$(open_items_render "$_oi")" "**LNFND-2** (opened by lens-x): the second thing"
+_test_write_result "$I/artifacts/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file":"tests/unit/run-tests-test.sh","reason":"fails","points_at":[],"finished":true,"checks":[{"check":"RUN-40","detail":"the second thing"}]}]' >/dev/null 2>&1
+zb_test_change_record "$I/artifacts" core/x.sh > /dev/null
+ZBUILD_RUN_ID=o10 ZBUILD_STAGE_TRY=1 _test_records_write test "$I/artifacts" "$I/artifacts/test-results.json"
+# The engine saves the records before people see their ids (ADR-077).
+mkdir -p "$I/saved"; cp "$I/artifacts"/*-records.json "$I/saved/"
+_oi="$(ZBUILD_INPUTS_FLOW="build test" open_items_json "$I")"
+assert_contains "[O10] the finding is named by its id" "$(jq -r '[.[].ref] | join(" ")' <<< "$_oi" 2>/dev/null)" "TERUNT-1"
+assert_contains "[O10] the rendered list shows the id" "$(open_items_render "$_oi")" "**TERUNT-1**"
 
 cleanup_test_env
 print_test_results

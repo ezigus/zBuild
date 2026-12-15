@@ -289,10 +289,12 @@ fi
 assert_eq "[#1837/SPEC-12] the intake stage's file runs the intake plugin" "intake" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/intake.yaml")"
 
 # ─── SPEC-13 [guard]: manifest provides.events lists intake's own events ─────
-# #2367: the branch events moved to the engine (pipeline.branch.*).
+# #2367: the branch events moved to the engine (pipeline.branch.*). Audit D2/D3:
+# the closed-issue events are hydrate's, which reads the issue now.
 _s13_missing=()
-for _s13_ev in intake.override.closed_issue_allowed intake.refused.issue_closed; do
-    grep -q "^[[:space:]]*-[[:space:]]*${_s13_ev}[[:space:]]*$" "$_mf" || _s13_missing+=("$_s13_ev")
+grep -q "^[[:space:]]*-[[:space:]]*intake.requirements.kept[[:space:]]*$" "$_mf" || _s13_missing+=(intake.requirements.kept)
+for _s13_ev in hydrate.override.closed_issue_allowed hydrate.refused.issue_closed; do
+    grep -q "^[[:space:]]*-[[:space:]]*${_s13_ev}[[:space:]]*$" "$REPO_ROOT/plugins/tool/hydrate/manifest.yaml" || _s13_missing+=("$_s13_ev")
 done
 if [[ "${#_s13_missing[@]}" -eq 0 ]]; then
     assert_pass "[#1837/SPEC-13] intake's own events are declared"
@@ -358,12 +360,17 @@ fi
 # #1837 close-out: one word for each way of stopping
 # ════════════════════════════════════════════════════════════════════════════
 print_test_section "D2: a failed issue fetch with no goal"
+# Hydrate reads the issue (audit D2/D3): it is the stage that fails, as
+# unavailable; intake, finding no issue read, stops misconfigured.
 mock_binary "gh" 'exit 1'
 unset ZBUILD_GOAL 2>/dev/null || true
 export ZBUILD_ISSUE="$_ZB_ID"
-assert_eq "[D2] a failed fetch with no goal fails the stage" "1" "$(_run_intake)"
-assert_eq "[D2] ...as unavailable: GitHub is not responding" "unavailable" "$(_disp)"
-assert_contains "[D2] ...and the reason names GitHub" "$(_reason)" "GitHub"
+rm -f "$ARTIFACT_DIR/hydrate-records.json" "$ARTIFACT_DIR/hydrate-result.json"
+_test_hydrate_run
+assert_eq "[D2] a failed fetch with no goal fails the stage ...as unavailable: GitHub is not responding" "unavailable" \
+    "$(jq -r '.outcome // empty' "$ARTIFACT_DIR/hydrate-result.json" 2>/dev/null)"
+assert_contains "[D2] ...and the reason names GitHub" "$(jq -r '.reason // empty' "$ARTIFACT_DIR/hydrate-result.json" 2>/dev/null)" "GitHub"
+assert_eq "[D2] intake, with no issue read, fails the stage" "1|misconfigured" "$(_run_intake)|$(_disp)"
 rm -f "$TEST_TEMP_DIR/bin/gh"
 
 print_test_section "D3/D4: the goal itself"

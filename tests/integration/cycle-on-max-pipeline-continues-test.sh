@@ -223,9 +223,11 @@ PLUG
 # and every assertion below fails for a reason unrelated to what it tests.
 _make_plugin "hydrate"         "hydrate"
 _make_plugin "intake"          "intake"
-# The run's records, as the real stages keep them: intake's requirement waits
-# on design, design's part on build, build's change on test.
-_records_stub intake requirement "" make requirement
+# The run's records, as the real stages keep them: hydrate's text of the run
+# (its goal, audit D2/D3) waits on intake, intake's requirement on design,
+# design's part on build, build's change on test.
+_records_stub hydrate issue-text "" '$([[ -s "$_art/hydrate-records.json" ]] || echo make issue-text)'
+_records_stub intake requirement issue-text '$([[ -s "$_art/intake-records.json" ]] || echo make requirement)'
 _make_plugin "issue-check"     "issue_check"   # #2614: after intake (ADR-074)
 _make_plan_plugin
 _make_plugin "design"          "designer"

@@ -19,7 +19,6 @@ defaults:
 # All three post-PR stages are ADR-018 Pattern 1 (one-shot) leaf stages.
 flow:
   - hydrate
-  - intake
   - delivery_loop
   - pr
   - deploy
@@ -60,10 +59,13 @@ delivery_loop:
   # to the stages that can fix it. #2611 (ADR-068 §3): one whose result halts
   # the run (the issue itself wrong) stops it at once. Audit C2: a lens that
   # did not finish leaves the round not done, so the loop goes round.
+  # Audit D2/D3 (decided with the user 2026-12-14): intake runs first in it,
+  # only when something waits on it (as simple.yaml).
   flow:
+    - intake
     - build_test_cycle
     - review_lenses
-  stop_run_on_fail: [build_test_cycle]
+  stop_run_on_fail: [intake, build_test_cycle]
   max_iterations: 4
   on_max: halt
 
@@ -83,7 +85,7 @@ build_test_cycle:
   max_iterations: 3
   on_max: continue
 
-# ─── intake (leaf) ───────────────────────────────────────────────────────────
+# ─── intake (leaf, delivery_loop member) ─────────────────────────────────────
 intake:
   gate: auto
   io:
@@ -166,7 +168,6 @@ review_lenses:
   # still reading. The stage limit holds the one round with room to spare.
   max_parallel: 8
   on_member_error: continue
-  aggregate: advisory
   timeout_s: 1200
   io:
     destinations: [file]

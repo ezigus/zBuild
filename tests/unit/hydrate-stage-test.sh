@@ -32,6 +32,9 @@ _ZB_ID="$(zb_test_issue)"
 # state — pin it to a directory this test owns and knows exists.
 export ZBUILD_STAGE_SCRATCH="$TEST_TEMP_DIR/scratch"
 mkdir -p "$ZBUILD_STAGE_SCRATCH"
+# Hydrate reads the issue on every run (audit D2/D3): GitHub, faked.
+# shellcheck source=../lib/gh-issue-fake.sh
+source "$REPO_ROOT/tests/lib/gh-issue-fake.sh"; _set_gh_mock "an issue" "its body" 0
 
 # Real repos and a real bare remote. The subject is a `git fetch` against a
 # clone that has never seen the branch, so a mock would prove nothing.

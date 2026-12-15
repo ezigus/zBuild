@@ -61,8 +61,6 @@ inner_cycle:
     - test
   max_iterations: 3
   on_max: continue
-  velocity_plateau:
-    window: 2
 
 design:
 

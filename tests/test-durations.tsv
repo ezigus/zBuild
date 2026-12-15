@@ -328,7 +328,7 @@
 3	tests/unit/test-stage-timing-history-test.sh
 3	tests/unit/test-wait-for-exit-test.sh
 3	tests/unit/trace-rule-test.sh
-2	plugins/agent/intake/tests/intake-closed-issue-test.sh
+2	plugins/tool/hydrate/tests/hydrate-closed-issue-test.sh
 2	plugins/agent/monitor/tests/monitor-test.sh
 2	plugins/agent/review-lens/tests/review-lens-v2-budget-test.sh
 2	plugins/agent/validate/tests/validate-test.sh
@@ -508,7 +508,6 @@
 1	tests/unit/engine-keeps-only-stage-outputs-test.sh
 1	tests/unit/engine-stage-reports-test.sh
 1	tests/unit/event-bus-emit-cost-test.sh
-1	tests/unit/finding-ids-test.sh
 1	tests/unit/fresh-judge-prompt-test.sh
 1	tests/unit/hooks-no-event-leak-test.sh
 1	tests/unit/hooks-pre-tool-use-test.sh
@@ -677,11 +676,8 @@
 0	tests/unit/core-output-stage-io-render-test.sh
 0	tests/unit/core-pipeline-contract-validator-test.sh
 0	tests/unit/core-pipeline-cycle-convergence-test.sh
-0	tests/unit/core-pipeline-cycle-divergence-test.sh
 0	tests/unit/core-pipeline-cycle-events-test.sh
 0	tests/unit/core-pipeline-cycle-high-banner-integration-test.sh
-0	tests/unit/core-pipeline-cycle-plateau-test.sh
-0	tests/unit/core-pipeline-cycle-velocity-plateau-test.sh
 0	tests/unit/core-pipeline-dispatch-test.sh
 0	tests/unit/core-pipeline-disposition-test.sh
 0	tests/unit/core-pipeline-strategy-test.sh

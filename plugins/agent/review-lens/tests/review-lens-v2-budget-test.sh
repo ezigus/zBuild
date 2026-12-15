@@ -75,6 +75,8 @@ route_to_model() {
 }
 
 # ─── SPEC-13 [change]: rc=130 writes disposition:interrupted; distinct from rc=0 ─
+# Audit C1 (ADR-054): a stage exits 0 or 1, with a result on every path — the
+# interrupted one returns 1, its word in the result (it returned 130).
 # shellcheck disable=SC2329
 route_to_model() { printf 'call\n' >> "$_RL_CALLS"; return 130; }
 out_1840_s13a="$artifact_dir/lens-1840spec13a.json"
@@ -84,8 +86,8 @@ _review_lens_run_inner "1840spec13a" "$scope_manifest" "$evidence" "$out_1840_s1
 _1840_s13a_rc=$?
 set -e
 # rc=130 is distinct from the advisory rc=0 degrade paths
-assert_eq "[SPEC-13] rc=130 path propagates rc=130 (distinct from advisory rc=0)" \
-    "130" "$_1840_s13a_rc"
+assert_eq "[SPEC-13] the model's rc=130: the stage exits 1, not 0 (distinct from advisory rc=0; audit C1)" \
+    "1" "$_1840_s13a_rc"
 assert_file_exists "[SPEC-13] rc=130 path writes lens file before returning" "$out_1840_s13a"
 assert_eq "[SPEC-13] rc=130 path result_contract == 3 (#2366)" \
     "3" "$(jq -r '.result_contract // empty' "$out_1840_s13a")"
@@ -127,7 +129,7 @@ _review_lens_run_inner "1840spec13c" "$scope_manifest" "$evidence" "$out_1840_s1
 _1840_s13c_rc=$?
 set -e
 eval "$(declare -f _orig_atomic_write | sed '1s/_orig_atomic_write/atomic_write/')"
-assert_eq "[SPEC-13] signal + rc=130 still propagates rc=130" "130" "$_1840_s13c_rc"
+assert_eq "[SPEC-13] signal + rc=130: the stage exits 1 (audit C1)" "1" "$_1840_s13c_rc"
 assert_eq "[SPEC-13] signal + rc=130: outcome == interrupted" \
     "interrupted" "$(jq -r '.outcome // empty' "$out_1840_s13c" 2>/dev/null)"
 assert_eq "[SPEC-13] signal + rc=130 writes the result exactly once (trap + rc=130 branch)" \
@@ -171,7 +173,8 @@ unset -f template_stage_router_max_turns 2>/dev/null || true
 [[ "$_1840_prev_s14_stage" == "__UNSET__" ]] && unset ZBUILD_CURRENT_STAGE \
     || export ZBUILD_CURRENT_STAGE="$_1840_prev_s14_stage"
 
-# ─── SPEC-15 [change]: rc=10 writes disposition:out_of_turns, propagates rc=10 ───
+# ─── SPEC-15 [change]: rc=10 writes disposition:out_of_turns; the stage exits 1 ───
+# Audit C1 (ADR-054): exit 0 or 1 with a result on every path (it returned 10).
 # rc=10 (budget exhaustion) must produce a dedicated exhausted branch — distinct
 # from advisory rc=0 degrade paths (broken/router_error or broken/unparseable_reply)
 # and from rc=130 interrupted. The plugin must NOT fall through to the generic
@@ -184,8 +187,8 @@ set +e
 _review_lens_run_inner "1840spec15" "$scope_manifest" "$evidence" "$out_1840_s15" "$artifact_dir"
 _1840_s15_rc=$?
 set -e
-assert_eq "[SPEC-15] rc=10 path propagates rc=10 (distinct from advisory rc=0)" \
-    "10" "$_1840_s15_rc"
+assert_eq "[SPEC-15] the model's rc=10: the stage exits 1 (distinct from advisory rc=0; audit C1)" \
+    "1" "$_1840_s15_rc"
 assert_file_exists "[SPEC-15] rc=10 path writes lens file before returning" "$out_1840_s15"
 assert_eq "[SPEC-15] rc=10 result_contract == 3 (#2366)" \
     "3" "$(jq -r '.result_contract // empty' "$out_1840_s15")"
@@ -193,13 +196,15 @@ assert_eq "[SPEC-15] rc=10 outcome == out_of_turns (#2187)" \
     "out_of_turns" "$(jq -r '.outcome // empty' "$out_1840_s15")"
 assert_eq "[SPEC-15] rc=10 reason == budget_exhausted" \
     "budget_exhausted" "$(jq -r '.reason // empty' "$out_1840_s15")"
-# Confirm rc=10 is strictly between advisory (rc=0) and interrupted (rc=130)
-if [[ "$_1840_s15_rc" -eq 0 ]]; then
-    assert_fail "[SPEC-15] rc=10 must NOT collapse to advisory rc=0" "rc was 0"
-fi
-if [[ "$_1840_s15_rc" -eq 130 ]]; then
-    assert_fail "[SPEC-15] rc=10 must NOT be rc=130 (interrupted path)" "rc was 130"
-fi
+# Audit C1: no path returns anything but 0 or 1 — a missing argument included,
+# and the engine's missing state file writes a result where it can.
+set +e
+_review_lens_run_inner "" "" "" "" >/dev/null 2>&1; _c1a=$?
+( export ZBUILD_ARTIFACT_DIR="$artifact_dir/c1"; mkdir -p "$ZBUILD_ARTIFACT_DIR"; review_lens_run lens-c1 "" >/dev/null 2>&1 ); _c1b=$?
+set -e
+assert_eq "[SPEC-15] a missing argument: exit 1 (audit C1; it was 2)" "1" "$_c1a"
+assert_eq "[SPEC-15] no state file: exit 1 (audit C1; it was 2)" "1" "$_c1b"
+assert_eq "[SPEC-15] ...with a result saying so" "misconfigured" "$(jq -r '.outcome // empty' "$artifact_dir/c1/lens-c1.json" 2>/dev/null)"
 
 # ─── SPEC-16 [guard]: manifest outputs declares lens_security_summary with summary: true ─
 # ADR-055 §9: the stage-statement output was present in v1 and must persist through

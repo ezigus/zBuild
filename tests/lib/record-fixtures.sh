@@ -158,8 +158,8 @@ zb_test_stage_file() {
 # the declared outputs of the stage files (an id given twice is a map group's
 # members), and its records files those whose output its manifest declares
 # records.json@2, read with the engine's own reader of a manifest's outputs
-# (_registry_output_rows_v). Exports ZBUILD_STAGE_RECORDS, the list the
-# dispatch hands on with it; the caller sets ZBUILD_STAGE_INPUTS to the index
+# (_registry_output_rows_v). Exports ZBUILD_STAGE_RECORDS and
+# ZBUILD_STAGE_INPUT_PATHS, the lists the dispatch hands on with it; the caller sets ZBUILD_STAGE_INPUTS to the index
 # where the stage runs (a stage reads the list only with an index). For a test
 # whose inputs sit at paths no manifest names; stage-records-index-test.sh
 # RI1–RI2 test the engine's own writer.
@@ -184,4 +184,6 @@ zb_test_stage_index() {
         | {schema_version: 2, inputs: ., records: ($recs | split("\n") | map(select(length > 0)))}' \
         --args ${_args[@]+"${_args[@]}"} > "$_ix" || return 1
     export ZBUILD_STAGE_RECORDS="$_recs"
+    # The index's inputs, a path a line in its order, as the dispatch hands them on.
+    ZBUILD_STAGE_INPUT_PATHS="$(jq -r '.inputs[] | if type == "array" then .[] else . end' "$_ix")"; export ZBUILD_STAGE_INPUT_PATHS
 }

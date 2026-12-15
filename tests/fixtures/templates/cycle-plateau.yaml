@@ -8,8 +8,6 @@ stages:
     stages: [build, test]
     max_iterations: 6
     on_max: continue
-    plateau:
-      window: 3
 
 stage_definitions:
   build:

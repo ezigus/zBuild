@@ -48,7 +48,7 @@ TERMS='- **Run-status comment:** the comment ADR-064 already posts for every run
 ISSUE_JSON="$(jq -nc --arg t "$TERMS" '{title: "Claim an issue",
     body: ("## Decision\n\nClaim the issue.\n\n## Terms\n\n" + $t + "\n\n## Required behavior\n\n- **R1.** The run-status comment (ADR-064) names the holder.")}')"
 PLAIN_JSON='{"title":"Claim an issue","body":"## Required behavior\n\n- **R1.** The run adds the label."}'
-REPLY=$'RQCLA: open — The run-status comment (ADR-064) names the holder.\nsource: RQTEXT-1:2'
+REPLY=$'RQCLA: open — The run-status comment (ADR-064) names the holder.\nsource: HYTEXT-1:2'
 
 # _intake_list <dir> <issue json> [prev input_fp] — intake's records and the
 # meta its result carries (<dir>/meta.json), as intake writes them, with only
@@ -63,7 +63,7 @@ _intake_list() {
           else printf '%s\n' "$REPLY"; fi
       }
       mkdir -p "$1"
-      _intake_requirements_take "$2" "$1/intake-records.json" && printf '%s\n' "$_INTAKE_REQ_META" > "$1/meta.json" ) >/dev/null 2>&1
+      _intake_requirements_take "$2" "$1/intake-records.json" "$(zb_test_issue_texts "$1" "$2")" && printf '%s\n' "$_INTAKE_REQ_META" > "$1/meta.json" ) >/dev/null 2>&1
 }
 
 # ── TM1 / TM2 / TM3 ──────────────────────────────────────────────────────────

@@ -101,12 +101,15 @@ zb_rec_rules_check() {
       range(0; $n) as $i | $ARGS.named["k\($i)"] as $k | parsed($ARGS.named["r\($i)"]) as $p
           | if ($p | length) != 1 or ($p[0] | type) != "object" then "\($k): the rules file is not one JSON object"
             else $p[0] as $K
-            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "repoints", "fields", "every_type", "reported") | not) | "\($k): \(.) is not a key of the rules"),
+            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "repoints", "raiser_owes", "fields", "every_type", "reported") | not) | "\($k): \(.) is not a key of the rules"),
               # reported (optional): the types of a finding that wait on no one (audit C1).
               (if ($K | has("reported")) and (($K.reported | type) != "array" or any($K.reported[]; type != "string")) then "\($k): reported is a list of type names" else empty end),
               # repoints (optional): the answer words that re-point a finding, never answer it (2026-12-14).
               (if ($K | has("repoints")) then ($K.repoints | if type != "array" then "\($k): repoints is a list of answer words"
                  else .[] as $w | select(($w | type) != "string" or (($K.answers // []) | index([$w]) == null)) | "\($k): repoints names \($w), not an answer" end) else empty end),
+              # raiser_owes (optional): the states in which a record waits on its raiser (audit D2/D3).
+              (if ($K | has("raiser_owes")) then ($K.raiser_owes | if type != "array" then "\($k): raiser_owes is a list of states"
+                 else .[] as $s | select(($s | type) != "string" or (($K.states // []) | index([$s]) == null)) | "\($k): raiser_owes names \($s), not a state" end) else empty end),
               # every_type (optional): fields any type of the kind may carry (audit F16).
               (if ($K | has("every_type")) and (($K.fields | type) == "object") then ($K.every_type | if type != "array" then "\($k): every_type is a list of fields"
                  else .[] | select((type != "string") or ($K.fields[.] == null)) | "\($k): every_type names \(.), not a field" end) else empty end),

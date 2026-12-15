@@ -62,21 +62,26 @@ S1="$TEST_TEMP_DIR/s1"; mkdir -p "$S1/artifacts"
 # #2366: results are made with the engine's writer.
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
-stage_result_write "$S1/artifacts/judge-result.json" fail "not sure one requirement is met" \
-    '{"unsure":["R-1: the flag is documented"],"findings":[{"n":1,"text":"Not sure this requirement is met: R-1: the flag is documented. What would settle it: a test that fails when the flag is not documented, or the page that documents it."}]}'
-stage_result_write "$S1/artifacts/tests-result.json" fail "one test failed" \
-    '{"findings":[{"n":1,"text":"tests/unit/foo-test.sh fails: expected 3, got 2"}]}'
+# A check's findings are its records (ADR-077), by the record writer, saved
+# as the engine saves them so each is named by its id.
+export ZBUILD_INPUTS_FLOW="test"
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+ZBUILD_RUN_ID=r-2330 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$S1/artifacts/test-records.json" test finding TEJUDG \
+    "Not sure this requirement is met: R-1: the flag is documented. What would settle it: a test that fails when the flag is not documented, or the page that documents it." '{}' >/dev/null
+ZBUILD_RUN_ID=r-2330 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$S1/artifacts/test-records.json" test finding TEFOO \
+    "tests/unit/foo-test.sh fails: expected 3, got 2" '{}' >/dev/null
+mkdir -p "$S1/saved"; cp "$S1/artifacts/test-records.json" "$S1/saved/"
 stage_result_write "$S1/artifacts/scan-result.json" fail "the secret scan could not read the diff"
-stage_result_write "$S1/artifacts/ok-result.json" pass "all good" \
-    '{"findings":[{"n":1,"text":"PASSING CHECK TEXT"}]}'
+stage_result_write "$S1/artifacts/ok-result.json" pass "PASSING CHECK TEXT"
 jq -n '{pushed:true}' > "$S1/artifacts/persist-result.json"
 
 print_test_section "O1: failing checks are listed, each with what would settle it"
 _md="$(open_items_markdown "$S1")"; _guard "$_md"
-assert_contains "[O1] the unsure finding is named" "$_md" "judge finding 1"
-assert_contains "[O1] ...with what is unresolved" "$_md" "R-1: the flag is documented"
+assert_contains "[O1] the unsure finding is named" "$_md" "TEJUDG-1"
+assert_contains "[O1] ...with what is unresolved" "$_md" "the flag is documented."
 assert_contains "[O1] ...and the finding's own settle sentence" "$_md" \
-    "What would settle it: a test that fails when the flag is not documented"
+    "a test that fails when the flag is not documented, or the page that documents it."
 assert_contains "[O1] an ordinary failing check's finding is named" "$_md" "expected 3, got 2"
 assert_contains "[O1] a failing check with no findings is listed by its reason" "$_md" \
     "the secret scan could not read the diff"
@@ -184,7 +189,7 @@ print_test_section "O4: the completion comment lists each open item"
 _c1="$(run_completion_body failure "" "" "https://x/run/1" "" "$(open_items_markdown "$S1")" \
     "$(run_end_words max_iterations 3)")"; _guard "$_c1"
 assert_contains "[O4] the end reason in words" "$_c1" "ran out of rounds with 3 open items"
-assert_contains "[O4] each item is listed" "$_c1" "judge finding 1"
+assert_contains "[O4] each item is listed" "$_c1" "TEJUDG-1"
 assert_contains "[O4] ...with what would settle it" "$_c1" "What would settle it:"
 assert_contains "[O4] the run link stays" "$_c1" "https://x/run/1"
 assert_eq "[O4] no bare result word" "0" "$(grep -c '`failure`' <<< "$_c1" || true)"
@@ -207,7 +212,7 @@ jq -cn '{ts:"2026-10-06T10:00:00.000Z", run_id:"r-2330", issue:2330, type:"pipel
 jq -cn '{ts:"2026-10-06T11:00:00.000Z", run_id:"r-2330", issue:2330, type:"pipeline.end", data:{status:"failed", reason:"blocking_member_failure"}, schema_version:1}' >> "$EV"
 _b="$(ZBUILD_STATUS_NOW=2026-10-06T11:00:00Z rsc_render_body "$EV" "$S1")"; _guard "$_b"
 assert_contains "[O5] the end reason in words" "$_b" "a check that must pass failed with 3 open items"
-assert_contains "[O5] each item is listed" "$_b" "judge finding 1"
+assert_contains "[O5] each item is listed" "$_b" "TEJUDG-1"
 assert_contains "[O5] ...with what would settle it" "$_b" "What would settle it:"
 jq -cn '{ts:"2026-10-06T10:00:00.000Z", run_id:"r-2330", issue:2330, type:"pipeline.start", data:{run_id:"r-2330", issue:"2330"}, schema_version:1}' > "$EV"
 _b2="$(ZBUILD_STATUS_NOW=2026-10-06T10:30:00Z rsc_render_body "$EV" "$S1")"
@@ -230,7 +235,7 @@ _e="$(bash -c "
     _render_pipeline_end failed
 " 2>&1)"; _guard "$_e"
 assert_contains "[O6] the banner says why the run stopped" "$_e" "a check that must pass failed with 3 open items"
-assert_contains "[O6] ...and names each item" "$_e" "judge finding 1"
+assert_contains "[O6] ...and names each item" "$_e" "TEJUDG-1"
 assert_contains "[O6] ...with what would settle it" "$_e" "What would settle it:"
 
 print_test_section "O7: guard — no internal term, raw code or 'who must check' wording"

@@ -125,8 +125,15 @@ assert_not_contains "[F3] ...nor its replies" "$BUILD" "lens-correctness-reply.t
 
 # ── F4 ───────────────────────────────────────────────────────────────────────
 print_test_section "F4: design is not shown what test-author's check found (#2569)"
-stage_result_write "$ART/test-author-result.json" unusable "1 finding about its assertions is open" \
-    '{"findings":[{"n":1,"text":"DSCMBR-1: the Given says in-progress; the engine writes aborted [FIX IN TEST: …]"}]}' >/dev/null
+# Its check's finding is its record, by test-author's own writer (ADR-077).
+(
+    # shellcheck source=../../plugins/agent/test-author/lib/records.sh
+    source "$REPO_ROOT/plugins/agent/test-author/lib/records.sh"
+    declare -A _TA_REC_FILE=()
+    _TA_REC_LINES=("test"$'\x1f'"DSCMBR-1: the Given says in-progress; the engine writes aborted")
+    ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 ZBUILD_CURRENT_STAGE=test-author _ta_records_write "$ART" add
+) >/dev/null 2>&1
+stage_result_write "$ART/test-author-result.json" unusable "1 finding about its assertions is open" >/dev/null
 _update_stage_status "$STATE/pipeline-state.json" test-author complete
 assert_not_contains "[F4] design is not shown test-author's check finding" "$(_pw design)" \
     "DSCMBR-1: the Given says in-progress"
@@ -148,7 +155,7 @@ assert_not_contains "[F5] ...and issue-acceptance is not" "$(_pw issue-acceptanc
 # ── F6 ───────────────────────────────────────────────────────────────────────
 print_test_section "F6: test-author's check finding goes to test-author, not build"
 assert_not_contains "[F6] build is not shown test-author's check finding" "$(_pw build)" "DSCMBR-1: the Given says in-progress"
-assert_contains "[F6] test-author is shown it" "$(_pw test-author)" "test-author finding 1"
+assert_contains "[F6] test-author is shown it" "$(_pw test-author)" "DSCMBR-1: the Given says in-progress"
 
 # ── F7 ───────────────────────────────────────────────────────────────────────
 print_test_section "F7: an unasked part in a test file reaches test-author (#2523)"

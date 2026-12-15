@@ -1,5 +1,5 @@
 {
-  "_doc": "A requirement, a limit when its limit field is true (ADR-077 §2, §7). Its raiser removes it and re-judges it when the issue changes; another stage states its status on it, holds, or raises a finding about it.",
+  "_doc": "A requirement, a limit when its limit field is true (ADR-077 §2, §7). Its raiser removes it and re-judges it when the issue changes; another stage states its status on it, holds, or raises a finding about it. One in rejudge waits on its raiser too, which owes it a move (raiser_owes; audit D2/D3, decided with the user 2026-12-14).",
   "initial": "open",
   "states": [
     "open",
@@ -32,6 +32,9 @@
   ],
   "answers": [
     "holds"
+  ],
+  "raiser_owes": [
+    "rejudge"
   ],
   "fields": {
     "limit": {

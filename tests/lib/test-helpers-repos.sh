@@ -486,11 +486,11 @@ zb_test_lens_lines() {
 }
 
 # zb_test_lens_check_answer <prompt> — when <prompt> is a lens's check call
-# (#2552; the validator since #2679), print "<id>: confirmed — …" for each
-# finding it shows, so every finding stands, and return 0; return 1 for any
-# other prompt. A lens stub calls it first: `zb_test_lens_check_answer "$2" && return 0`.
+# (#2552), print ZB_TEST_LENS_CHECK_REPLY's file when a test gives one, else
+# "<id>: confirmed — …" per finding; rc 1 for any other prompt.
 zb_test_lens_check_answer() {
     [[ "${1:-}" == *"Your job: for each finding below, try to show that it cannot happen"* ]] || return 1
+    [[ -s "${ZB_TEST_LENS_CHECK_REPLY:-}" ]] && { cat "$ZB_TEST_LENS_CHECK_REPLY"; return 0; }
     local _l _seen=" "
     while IFS= read -r _l; do
         [[ "$_l" =~ ^([A-Z]{2}[A-Z0-9]{3,4}-[0-9]+):\ (open|confirmed)\ — && "$_seen" != *" ${BASH_REMATCH[1]} "* ]] || continue

@@ -44,101 +44,28 @@ source "$PLUGIN_DIR/plugin.sh"
 # test about the list sets its own.
 route_to_model() {
     if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'; return 0; fi
-    local _p="$2" _t="RQTEXT-1"
+    local _p="$2" _t="HYTEXT-1"
     while [[ "$_p" =~ (RQ[A-Z0-9]{3,4}-[0-9]+):\ rejudge ]]; do
         printf '%s: removed — the issue changed\n\n' "${BASH_REMATCH[1]}"; _p="${_p#*"${BASH_REMATCH[0]}"}"
     done
-    [[ "$2" =~ \[(RQTEXT-[0-9]+):1\]\ TITLE ]] && _t="${BASH_REMATCH[1]}"
+    [[ "$2" =~ \[([A-Z]{2}TEXT-[0-9]+):1\]\ TITLE ]] && _t="${BASH_REMATCH[1]}"
     printf 'RQGOAL: open — %s\nsource: %s:1\n' "${MOCK_GH_ISSUE_TITLE:-the goal}" "$_t"
 }
 
-# ─── gh mock for --issue tests ───────────────────────────────────────────────
-# Use the shared mock_binary helper (no string interpolation into the mock
-# script — title/body/rc/state/stateReason/repo are read at runtime from env
-# vars, so arbitrary content with quotes/backticks/$() is safe). Unrecognized
-# invocations exit 2 with a diagnostic so contract drift in the production
-# `gh` call fails the test loudly instead of silently succeeding.
-#
-# Dispatches THREE call shapes (issue #456):
-#   1. gh issue view N --json state,stateReason --jq …    → state envelope
-#   2. gh issue view N --json title,body --jq …           → title+body (#421)
-#   3. gh repo view --json nameWithOwner --jq …           → repo slug
-mock_binary "gh" '
-case "${1:-} ${2:-}" in
-    "issue view")
-        # Distinguish the two --json shapes by inspecting field list (${5}).
-        if [[ "${4:-}" == "--json" && "${5:-}" == "state,stateReason" ]]; then
-            # MOCK_GH_STATE_RC overrides; otherwise inherit MOCK_GH_RC so a
-            # single fail-switch (#421 compat) flips both call shapes.
-            _rc="${MOCK_GH_STATE_RC:-${MOCK_GH_RC:-0}}"
-            if [[ "$_rc" -ne 0 ]]; then
-                exit "$_rc"
-            fi
-            payload="$(jq -nc \
-                --arg s "${MOCK_GH_STATE:-OPEN}" \
-                --arg r "${MOCK_GH_STATE_REASON:-}" \
-                "{state:\$s, stateReason:(if \$r == \"\" then null else \$r end)}")"
-            if [[ "${6:-}" == "--jq" ]]; then
-                printf "%s" "$payload" | jq -r "$7"
-            else
-                printf "%s" "$payload"
-            fi
-            exit 0
-        elif [[ "${4:-}" == "--json" && ( "${5:-}" == "title,body" || "${5:-}" == "title,body,comments" ) ]]; then
-            if [[ "${MOCK_GH_RC:-0}" -ne 0 ]]; then
-                exit "${MOCK_GH_RC}"
-            fi
-            # #1729: comments ride the same call. MOCK_GH_COMMENTS is a JSON
-            # array supplied by the test; absent, it is empty.
-            payload="$(jq -nc \
-                --arg t "${MOCK_GH_ISSUE_TITLE:-}" \
-                --arg b "${MOCK_GH_ISSUE_BODY:-}" \
-                --argjson c "${MOCK_GH_COMMENTS:-[]}" \
-                "{title:\$t, body:\$b, comments:\$c}")"
-            if [[ "${6:-}" == "--jq" ]]; then
-                printf "%s" "$payload" | jq -r "$7"
-            else
-                printf "%s" "$payload"
-            fi
-            exit 0
-        fi
-        printf "mock gh: unexpected issue view args: %s\n" "$*" >&2
-        exit 2
-        ;;
-    "repo view")
-        if [[ "${MOCK_GH_REPO_RC:-0}" -ne 0 ]]; then
-            exit "${MOCK_GH_REPO_RC}"
-        fi
-        slug="${MOCK_GH_REPO:-acme/zbuild}"
-        if [[ "${2:-}" == "view" && "${3:-}" == "--json" && "${5:-}" == "--jq" ]]; then
-            printf "%s\n" "$slug"
-        else
-            printf "{\"nameWithOwner\":\"%s\"}\n" "$slug"
-        fi
-        exit 0
-        ;;
-    *)
-        printf "mock gh: unexpected args: %s\n" "$*" >&2
-        exit 2
-        ;;
-esac
-'
+# The fake gh, shared with every test of a run on an issue.
+# shellcheck source=../../../../tests/lib/gh-issue-fake.sh
+source "$REPO_ROOT/tests/lib/gh-issue-fake.sh"
 
-_set_gh_mock() {
-    # $1=title $2=body $3=exit-rc [$4=state] [$5=stateReason]
-    export MOCK_GH_ISSUE_TITLE="$1"
-    export MOCK_GH_ISSUE_BODY="$2"
-    export MOCK_GH_RC="$3"
-    export MOCK_GH_STATE="${4:-OPEN}"
-    export MOCK_GH_STATE_REASON="${5:-}"
-    # When tests want the state-check call to also fail, they set MOCK_GH_STATE_RC.
-    export MOCK_GH_STATE_RC="${MOCK_GH_STATE_RC:-0}"
+
+# _test_hydrate_run — the issue read as a run reads it (audit D2/D3): the real
+# hydrate, in a subshell, from the fake gh as the test set it, keeping its texts
+# in $ARTIFACT_DIR, where intake finds them. A fresh start (ZBUILD_RESUME=0):
+# no earlier run's work is put back over the test's own files.
+_HY_REPO=""
+_test_hydrate_run() {
+    [[ -n "$_HY_REPO" ]] || _HY_REPO="$(setup_git_temp_repo intake-hydrate-repo)"
+    ( cd "$_HY_REPO" || exit 1
+      export ZBUILD_RESUME=0 ZBUILD_CURRENT_STAGE=hydrate ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-intake-test}" ZBUILD_STAGE_TRY=1
+      # shellcheck source=../../../tool/hydrate/plugin.sh
+      source "$REPO_ROOT/plugins/tool/hydrate/plugin.sh" && hydrate_run hydrate "$STATE_FILE" ) > /dev/null 2>&1 || true
 }
-
-_clear_gh_mock() {
-    unset MOCK_GH_ISSUE_TITLE MOCK_GH_ISSUE_BODY MOCK_GH_RC \
-          MOCK_GH_STATE MOCK_GH_STATE_REASON MOCK_GH_STATE_RC \
-          MOCK_GH_REPO MOCK_GH_REPO_RC ZBUILD_ALLOW_CLOSED_ISSUE
-    rm -f "$TEST_TEMP_DIR/bin/gh"
-}
-

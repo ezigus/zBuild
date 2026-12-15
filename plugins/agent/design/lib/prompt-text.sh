@@ -72,7 +72,7 @@ parts: When: <the one action>
 parts: Then: <what a test can observe after it>
 parts: And: <another thing a test can observe>
 
-Its id is also the tag its test carries ($(acceptance_spec_tag "${_px}LOOP-1" 2>/dev/null || printf '[%sLOOP-1]' "$_px")).
+Its test carries the tag $(acceptance_spec_tag "${_px}LOOP-1" 2>/dev/null || printf '[%sLOOP-1]' "$_px") for it.
 A requirement that asks for several things gets one SPEC per thing, each naming
 the same requirement — never one SPEC that joins them with "and" or ";". Each
 SPEC is checked against one assertion.

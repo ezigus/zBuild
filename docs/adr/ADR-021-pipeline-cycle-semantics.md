@@ -1,6 +1,6 @@
 # ADR-021: Pipeline Cycle Semantics (Outer-Cycle Framework)
 
-**Status:** Proposed (F1) → Accepted (after F2 / #511); amended 2026-12-14 (audit D, #2738: no verdict copied on an unchanged tree; a member runs when something waits on it, `--from-stage` included); amended 2026-11-13 (#1805: #511 Pin 14 is retired — `--from-stage` may name a stage inside or after a cycle, and every cycle it enters starts at round 1); amended 2026-11-09 (#2508: `blocked_on_scope` is removed — build has no file list to be blocked on, ADR-030 §8); amended 2026-12-13 (ADR-078: templates name stages; roles gone).
+**Status:** Proposed (F1) → Accepted (after F2 / #511); amended 2026-12-14 (audit D, #2738: no verdict copied on an unchanged tree; a member runs when something waits on it, `--from-stage` included); amended 2026-11-13 (#1805: #511 Pin 14 is retired — `--from-stage` may name a stage inside or after a cycle, and every cycle it enters starts at round 1); amended 2026-11-09 (#2508: `blocked_on_scope` is removed — build has no file list to be blocked on, ADR-030 §8); amended 2026-12-13 (ADR-078: templates name stages; roles gone); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
 **Date:** 2026-05-30
 **Amends:** ADR-006 (resume contract), ADR-013 (canonical stage list), ADR-015 (stage-io v6), ADR-018 (Pattern 2 inner loops), ADR-020 (contract validator)
 **Amended:** 2026-11-07 (#2487) — Blocked termination: a member whose output could not be used (`unusable`) does not block; the next round runs it again.
@@ -1028,6 +1028,10 @@ Superseded: a loop's `until:` predicate (§2), its history row's verdict and sta
 ## Amendment 2026-12-13 (ADR-078: stage files)
 
 Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.
+
+## Amendment 2026-12-14 (audit D-2, C8) — the plateau, divergence and velocity-plateau detectors are gone
+
+The dormant detectors (`_cycle_detect_plateau`, `_cycle_detect_velocity_plateau`, `_cycle_detect_divergence`), their window settings and their events (`cycle.plateau`, `cycle.divergence`, `cycle.plateau.skipped`) are removed: a loop ends by its records (audit C1). A template that still writes `plateau:`, `divergence:` or `velocity_plateau:` on a loop is refused at load, naming the key, as `exit_when`, `until` and `abort_when` are. What this ADR says above about those keys, detectors and events is history.
 
 ## Amendment 2026-12-14 (audit D, #2738) — an unchanged tree runs only what waits
 

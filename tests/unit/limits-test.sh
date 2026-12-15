@@ -71,15 +71,15 @@ _intake_list() {
           elif [[ -n "$_LR" && "$n" -gt 1 ]]; then printf '%s\n' "$_LR"
           else printf '%s\n' "$_LW"; fi
       }
-      mkdir -p "$1"; _intake_requirements_take "$ISSUE_JSON" "$1/intake-records.json" ) >/dev/null 2>&1
+      mkdir -p "$1"; _intake_requirements_take "$ISSUE_JSON" "$1/intake-records.json" "$(zb_test_issue_texts "$1" "$ISSUE_JSON")" ) >/dev/null 2>&1
 }
 _lim() { jq -r --arg i "$2" '.records[] | select(.id == $i) | '"$3" "$1/intake-records.json" 2>/dev/null; }
 
 # ── LM1 / LM3 ────────────────────────────────────────────────────────────────
 print_test_section "LM1/LM3: intake keeps a 'do not' item as a limit"
 REQ="$TEST_TEMP_DIR/lim1"
-_intake_list "$REQ" $'RQCLM: open — Add the claimed label before the first stage.\nsource: RQTEXT-1:2\n\nRQNCI: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: RQTEXT-1:4\nlimit: true' \
-$'RQSTG: open — Do not build a do I still hold the claim check before each stage\nsource: RQTEXT-1:5\nlimit: true'
+_intake_list "$REQ" $'RQCLM: open — Add the claimed label before the first stage.\nsource: HYTEXT-1:2\n\nRQNCI: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: HYTEXT-1:4\nlimit: true' \
+$'RQSTG: open — Do not build a do I still hold the claim check before each stage\nsource: HYTEXT-1:5\nlimit: true'
 assert_eq "[LM1] the write call's limit is a record, marked a limit" "true" "$(_lim "$REQ" RQNCI-1 .fields.limit)"
 assert_eq "[LM1] ...with its Do not" "Do not build a check of a CI job status through the GitHub Actions API" "$(_lim "$REQ" RQNCI-1 .text)"
 assert_eq "[LM1] the check call's limit is added, marked a limit" "true" "$(_lim "$REQ" RQSTG-1 .fields.limit)"
@@ -92,8 +92,8 @@ assert_contains "[LM3] the check call asks for a limit as a record, marked (#267
 # ── LM2 ──────────────────────────────────────────────────────────────────────
 print_test_section "LM2: a limit must say what not to do"
 REQ2="$TEST_TEMP_DIR/lim2"
-_intake_list "$REQ2" $'RQCLM: open — Add the claimed label before the first stage.\nsource: RQTEXT-1:2\n\nRQNCI: open — a check of a CI job status through the GitHub Actions API\nsource: RQTEXT-1:4\nlimit: true' 'LOOP_COMPLETE' \
-$'RQCLM: open — Add the claimed label before the first stage.\nsource: RQTEXT-1:2\n\nRQNCI: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: RQTEXT-1:4\nlimit: true'
+_intake_list "$REQ2" $'RQCLM: open — Add the claimed label before the first stage.\nsource: HYTEXT-1:2\n\nRQNCI: open — a check of a CI job status through the GitHub Actions API\nsource: HYTEXT-1:4\nlimit: true' 'LOOP_COMPLETE' \
+$'RQCLM: open — Add the claimed label before the first stage.\nsource: HYTEXT-1:2\n\nRQNCI: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: HYTEXT-1:4\nlimit: true'
 assert_contains "[LM2] the re-ask says a limit starts with Do not" "$(cat "$TEST_TEMP_DIR/ip-2" 2>/dev/null)" 'a limit starts "Do not"'
 assert_eq "[LM2] ...and the answer to it is kept" "Do not build a check of a CI job status through the GitHub Actions API" "$(_lim "$REQ2" RQNCI-1 .text)"
 
@@ -172,7 +172,7 @@ _ia() {
 }
 _ia $'RQCLM-1: holds — the label is added\n\nRQNCI-1: holds — no CI check is built\n\nRQSTG-1: holds — kept'
 _ip="$(cat "$TEST_TEMP_DIR/ia-prompt" 2>/dev/null)"
-assert_contains_lines "[LM8] issue-acceptance is shown each limit, as one" "$_ip" $'RQNCI-1: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: RQTEXT-1:4\nlimit: true'
+assert_contains_lines "[LM8] issue-acceptance is shown each limit, as one" "$_ip" $'RQNCI-1: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: HYTEXT-1:4\nlimit: true'
 assert_contains "[LM8] ...and asked whether the change breaks it" "$_ip" "with type: broken-limit and the limit's id on its about: line"
 assert_eq "[LM8] every limit kept: it passes" "pass" "$(jq -r '.outcome' "$A/issue-acceptance-result.json" 2>/dev/null)"
 _ia $'RQCLM-1: holds — the label is added\n\nRQSTG-1: holds — kept\n\nIACICK: open — the change adds a CI status check — ACCEPTED IF: no check of a CI job status is built\ntype: broken-limit\nabout: RQNCI-1\nfix: change\nquote: core/a.sh | ci_job_status_check() { :; }'
@@ -185,7 +185,7 @@ assert_eq "[LM8] a limit with no line: the answer cannot be used" "unusable" "$(
 # ── LM9 ──────────────────────────────────────────────────────────────────────
 print_test_section "LM9: the check cannot drop a limit"
 REQ9="$TEST_TEMP_DIR/lim9"
-_intake_list "$REQ9" $'RQCLM: open — Add the claimed label before the first stage.\nsource: RQTEXT-1:2\n\nRQNCI: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: RQTEXT-1:4\nlimit: true' \
+_intake_list "$REQ9" $'RQCLM: open — Add the claimed label before the first stage.\nsource: HYTEXT-1:2\n\nRQNCI: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: HYTEXT-1:4\nlimit: true' \
 'RQNCI-1: removed — it is a limit'
 assert_contains "[LM9] the check is asked again: a limit is never removed" "$(grep -l 'check the list' "$TEST_TEMP_DIR"/ip-* | xargs cat 2>/dev/null)" "RQNCI-1 is a limit"
 assert_eq "[LM9] ...and the limit stays" "open" "$(_lim "$REQ9" RQNCI-1 .state)"
@@ -204,7 +204,7 @@ print_test_section "LM10: an id keeps its kind"
       else printf 'RQNCI-1: open — a check of a CI job status through the GitHub Actions API\nlimit: false\n'; fi
   }
   # A changed issue: an unchanged one keeps the records and asks no model.
-  _intake_requirements_take "${ISSUE_JSON/first stage./first stage, every run.}" "$REQ/intake-records.json" ) >/dev/null 2>&1
+  _intake_requirements_take "${ISSUE_JSON/first stage./first stage, every run.}" "$REQ/intake-records.json" "$(zb_test_issue_texts "$REQ" "${ISSUE_JSON/first stage./first stage, every run.}")" ) >/dev/null 2>&1
 assert_contains "[LM10] a limit made a requirement is asked again" "$(cat "$TEST_TEMP_DIR/ip10-2" 2>/dev/null)" "limit of RQNCI-1 is set already"
 
 # ── LM12 ─────────────────────────────────────────────────────────────────────

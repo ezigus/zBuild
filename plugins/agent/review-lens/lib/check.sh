@@ -34,6 +34,10 @@ quote: <file> | <the whole line of code that shows it cannot happen>
 
 An overturn stands only on a quote that is a whole line of the file it names,
 and not the finding's own line: one that is not leaves the finding standing.
+A finding marked unchecked could not be checked as the lens wrote it (its quote
+is not in the change, or it does not say what would be accepted): confirm it
+only with a quote: line under the confirmed line, as for an overturn, holding
+the whole line of code that shows it can happen.
 
 ## What you judge against
 THE CHANGE — the commit the branch started from and the files it changed; read
@@ -50,7 +54,8 @@ EOF
 }
 
 # _rl_check_v <lens> <records> <change> <prefix> <tier> — the check of the
-# lens's open findings and suspicions (#2552, ADR-038), every round (it keeps
+# lens's open findings and suspicions, unchecked ones too (audit D7) (#2552,
+# ADR-038), every round (it keeps
 # no answer, ADR-072 §4), through the call take: each confirmed, overturned or
 # closed on its record. _RL_CHECK_RC is 130 or 10 when the call was cut short;
 # _RL_CHECK_NOTE says when the check could not be used (its findings then
@@ -62,7 +67,7 @@ _rl_check_v() {
     _RL_CHECK_RC=0; _RL_CHECK_NOTE=""; _RL_KNOCKED=0
     local by="${by:-}"; [[ -n "$by" ]] || _rl_by_v by "$lens"
     [[ -s "$rec" ]] || return 0
-    open="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and .fields.type != "question" and (.fields.unchecked // "") == "" and rec_live) | .id] | join(" ")' "$rec" 2>/dev/null)"
+    open="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and .fields.type != "question" and rec_live) | .id] | join(" ")' "$rec" 2>/dev/null)"
     [[ -n "$open" ]] || return 0
     local -a fs=("${_RL_FILES[@]:-$rec}")
     msg="$(zb_rec_message engine "$by" "$open" "" "${fs[@]}" 2>/dev/null)" \

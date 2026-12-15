@@ -284,6 +284,34 @@ if [[ -f "$INT_EVENTS_DIR/events.jsonl" ]]; then
     assert_eq "integration: pipeline.resume event emitted" "1" "$_resume_event"
 fi
 
+# ─── Integration (audit D4): resume passes over only a stage that did not fail ─
+# Saved "complete" is not enough: intake's output could not be used (verdict
+# error), so by the one rule (zb_stage_failed) it failed, and resume runs it again.
+print_test_section "integration: --resume runs again a complete stage that failed (audit D4)"
+# The state is written by the engine's own writers (state_helpers.sh).
+( source "$REPO_ROOT/core/pipeline/state_helpers.sh"
+  _update_stage_status "$INT_STATE_FILE" intake complete
+  _update_stage_status "$INT_STATE_FILE" build pending
+  _zbuild_state_set_stage_verdict "$INT_STATE_FILE" intake error
+  _set_pipeline_status "$INT_STATE_FILE" in_progress )
+: > "$INT_EVENTS_DIR/events.jsonl"
+set +e
+( cd "$INT_OVERLAY_REPO" && env \
+    ZBUILD_CYCLES_ENABLED=0 \
+    ZBUILD_PLUGINS_ROOT="$INT_PLUGINS_ROOT" \
+    ZBUILD_STATE_DIR="$INT_STATE_DIR" \
+    ZBUILD_STATE_FILE="$INT_STATE_FILE" \
+    ZBUILD_EVENTS_DIR="$INT_EVENTS_DIR" \
+    ZBUILD_EVENTS_JSONL="$INT_EVENTS_DIR/events.jsonl" \
+    ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
+    PATH="$PATH" HOME="$HOME" \
+    bash "$RUNNER" --template runner-state-dir-minimal --resume --issue "$_ZB_ID" ) 2>/dev/null
+_d4_rc=$?
+set -e
+assert_eq "[D4] --resume exits 0" "0" "$_d4_rc"
+assert_eq "[D4] intake, complete but its output unusable, ran again" "1" \
+    "$(jq -c 'select(.type == "stage.start" and .data.stage == "intake")' "$INT_EVENTS_DIR/events.jsonl" | wc -l | tr -d ' ')"
+
 # ─── Integration: --from-stage unknown value exits 1 ──────────────────────────
 # #1850 (ADR-054 §4): a refusal exits 1 (it was 2); the message says which.
 print_test_section "integration: --from-stage with unknown stage exits 1"

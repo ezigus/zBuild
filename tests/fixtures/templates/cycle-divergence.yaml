@@ -8,8 +8,6 @@ stages:
     stages: [build, test]
     max_iterations: 6
     on_max: continue
-    divergence:
-      window: 2
 
 stage_definitions:
   build:

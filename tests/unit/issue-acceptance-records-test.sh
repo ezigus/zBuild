@@ -94,7 +94,7 @@ _setup() {
     printf '%s\n' 'diff --git a/p.sh b/p.sh' '+gate="$(jq -r .inputs.gate "$ZBUILD_STAGE_INPUTS")"' > "$_in/diff.patch"
     zb_test_test_run_output "$_in" pass 1 0 >/dev/null
     # The index as the dispatch hands it: its records files by declared type.
-    _IX=("intake_records=$_in/intake-records.json" "intake_result=$_in/intake-result.json" "design_records=$_in/design-records.json" \
+    _IX=("hydrate_records=$_in/hydrate-records.json" "intake_records=$_in/intake-records.json" "intake_result=$_in/intake-result.json" "design_records=$_in/design-records.json" \
         "diff_patch=$_in/diff.patch" "test_results=$_in/test-results.json")
     zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
     export ZBUILD_STAGE_INPUTS="$_S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_A" ZBUILD_REPO_ROOT="$_S"
@@ -174,7 +174,7 @@ _setup s7
 _IAR_ANSWER="$HOLDS_ALL"$'\n\nIAWORD: open — does "the index" mean the stage input index? — ACCEPTED IF: the issue says which index\ntype: question\nquote: it reads its inputs from the index'
 _run
 assert_eq "[IAR7] a question fails nothing: every requirement holds, so the stage passes" "pass" "$(_res .outcome)"
-assert_eq "[IAR7] a question finding about the issue's text, which must change (audit A2)" "question|RQTEXT-1|issue-text" \
+assert_eq "[IAR7] a question finding about the issue's text, which must change (audit A2)" "question|HYTEXT-1|issue-text" \
     "$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\(.fields.about)|\(.fields.fix)"')"
 _setup s7b
 _IAR_ANSWER=$'RQPUSH-1: holds — reported\n\nRQPATH-1: holds — none\n\nIAWORD: open — which index? — ACCEPTED IF: the issue says\ntype: question\nquote: it reads its inputs from the index'
@@ -258,7 +258,7 @@ _setup s14; rm -f "$_S/inputs/intake-records.json"
 zb_test_requirements "$_S/inputs" '{"requirements":[],"removed":[{"id":"RQPUSH-1","text":"an interrupted push reports unavailable"}]}' >/dev/null
 _IAR_ANSWER=$'IAPUSH: open — the push is not reported — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nfix: test\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
 _IAR_ANSWER_2=""; _run
-_it14="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id][0]' "$_S/inputs/intake-records.json")"
+_it14="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id][0]' "$_S/inputs/hydrate-records.json")"   # hydrate's texts (audit D2/D3)
 assert_eq "[IAR14] about the issue's current text, its one kind to fix" "$_it14|test" \
     "$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.about)|\(.fields.fix)"')"
 

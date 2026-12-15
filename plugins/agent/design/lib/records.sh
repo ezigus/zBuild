@@ -70,29 +70,15 @@ _design_view_v() {
 # fills its type, fix and about (the issue text holding its quote). A part removed keeps its why.
 _design_hold() {
     local out code q _qi=0 _all=1 _qok=""
-    # A new part's number is past every one its code has in the repository's
-    # tests at the branch's start: a tag is the id alone (#2520, #2550,
-    # ADR-069 §1), so an id another piece of work tagged is taken.
-    local _taken="{}" _t _tags=""
-    if [[ "$1" == *'"op":"new"'* && -n "${ZBUILD_REPO_ROOT:-}" ]]; then
-        declare -F zb_test_tag_ids_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/item-ids.sh"
-        declare -F zb_test_path_globs_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/test-paths.sh"
-        zb_test_tag_ids_v _tags "$ZBUILD_REPO_ROOT" "${_DCK_ID_PREFIX:-DS}"
-        local -A _hi=()
-        local _n
-        for _t in $_tags; do
-            _n="${_t##*-}"; [[ ${#_n} -le 15 ]] || continue; _n=$((10#$_n))   # 08 is eight, not octal
-            (( _n > ${_hi[${_t%-*}]:-0} )) && _hi[${_t%-*}]="$_n"
-        done
-        _taken=""; for _t in "${!_hi[@]}"; do _taken+="${_taken:+,}\"$_t\":${_hi[$_t]}"; done; _taken="{$_taken}"
-    fi
+    # A new part is numbered from design's own file only (audit F5): nothing in
+    # the tests sets a number.
     # One jq (ADR-065): its ops, problems, then its questions (JSON) and each
     # question's code and quote, a line each.
-    local _rqf=/dev/null; [[ -s "${_DESIGN_REQF:-}" ]] && _rqf="$_DESIGN_REQF"
+    local _rqf=/dev/null; [[ -s "${_DESIGN_TEXTSF:-}" ]] && _rqf="$_DESIGN_TEXTSF"
     declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-readers.sh"
-    zb_reader_load issue-text || { _ZB_REC_HOLD_WHY="intake's issue-text reader cannot be loaded"; return 2; }
+    zb_reader_load issue-text || { _ZB_REC_HOLD_WHY="the issue-text reader cannot be loaded"; return 2; }
     local _own=/dev/null; [[ -s "${_DESIGN_RECF:-}" ]] && _own="$_DESIGN_RECF"
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --argjson taken "$_taken" --slurpfile rq "$_rqf" --slurpfile own "$_own" "$ZB_REC_JQ$ZB_ISSUE_TEXT_JQ$_ZB_REC_HOLD_JQ"'        def itxs: [$rq[]? | objects | .records[]? | objects | select(it_current) | .id];
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile rq "$_rqf" --slurpfile own "$_own" "$ZB_REC_JQ$ZB_ISSUE_TEXT_JQ$_ZB_REC_HOLD_JQ"'        def itxs: [$rq[]? | objects | .records[]? | objects | select(it_current) | .id];
         # A part'"'"'s rules, for a new part and for a part as an edit leaves it
         # (#2678: an edit is held as a creation is).
         def partbad($c; $f):
@@ -125,8 +111,7 @@ _design_hold() {
             else .qs += [$o | .fields = (.fields + {type: "question", fix: "issue-text", about: ([$rq[]? | objects | .records[]?] | it_about($o.fields.quote // ""))})] end
           elif $o.op == "move" and $o.to == "removed" then .ops += [$o | .note = {why: ($o.note.text // "")}]
           else .ops += [$o] end)
-        | def taken: if .op == "new" and $taken[.code] != null then .taken = $taken[.code] else . end;
-        .ops |= map(taken) | .qs |= map(taken) | .soft = .qsoft
+        | .soft = .qsoft
         # Each question raised as every finding is (audit A2, rec_raise): the
         # same claim asked again stands, or reopens; [] or its one change each.
         | [($own[0] // {}).records[]? | objects | select(rec_isfinding)] as $mine

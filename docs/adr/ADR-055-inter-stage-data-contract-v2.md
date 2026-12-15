@@ -1,6 +1,6 @@
 # ADR-055: Inter-Stage Data Contract v2
 
-**Status:** Accepted (2026-08-09); amended 2026-12-13 (audit C4: the cycle banner counts the run's records); amended 2026-12-07 (#2678: the PR body reads design's records); amended 2026-12-06 (#2678: no stage reads the issue's comments)
+**Status:** Accepted (2026-08-09); amended 2026-12-14 (audit D2/D3: hydrate reads the issue; intake finds it in hydrate's result; a stage's inputs handed on as a list); amended 2026-12-13 (audit C4: the cycle banner counts the run's records); amended 2026-12-07 (#2678: the PR body reads design's records); amended 2026-12-06 (#2678: no stage reads the issue's comments)
 **Date:** 2026-08-09
 **Issue:** #1820
 **Supersedes:** ADR-020 (inter-stage data contract) — presented as a clean v2 at the current stable state; ADR-020 is retired in-place for audit history.
@@ -140,7 +140,7 @@ gh_issue_body  gh_issue_view  gh_comments  goal_string  scope_paths  working_tre
 
 CI lint (`scripts/lib/lint-contract.sh`) rejects `source: external` for ids outside this allowlist.
 
-`gh_comments` added 2026-08-12 (#1768). §1.2 makes `external` the declared route for everything a stage takes from outside the pipeline, replacing direct environment reads. #1729 — *intake reads only the issue title and body, so every correction made in comments is invisible to the pipeline* — is the first consumer: the correction channel becomes a declared input rather than a missing environment variable. **Amended 2026-12-06 (#2678, decided with the user):** no stage reads the issue's comments; intake fetches the title and body only, and its goal text carries no comments, so `gh_comments` has no consumer. Enforced by `plugins/agent/intake/tests/intake-test.sh` [#1729] (no comment reaches the goal) and `tests/unit/intake-kept-list-test.sh` K6 (a new comment makes no call).
+`gh_comments` added 2026-08-12 (#1768). §1.2 makes `external` the declared route for everything a stage takes from outside the pipeline, replacing direct environment reads. #1729 — *intake reads only the issue title and body, so every correction made in comments is invisible to the pipeline* — is the first consumer: the correction channel becomes a declared input rather than a missing environment variable. **Amended 2026-12-06 (#2678, decided with the user):** no stage reads the issue's comments; intake fetches the title and body only (hydrate does, since audit D2/D3 — amendment 2026-12-14 below), and its goal text carries no comments, so `gh_comments` has no consumer. Enforced by `plugins/agent/intake/tests/intake-test.sh` [#1729] (no comment reaches the goal) and `tests/unit/intake-kept-list-test.sh` K6 (a new comment makes no call).
 
 ### 4. Cycle feedback — retired into the stage-output kind
 
@@ -445,7 +445,7 @@ gates, review lenses) are the work of build *and* test-author, and those
 readers already get RESOLVE as repository writers; an aggregator's inputs are
 other judges' verdicts, which no judge fixes.
 
-Verification: `tests/unit/finding-owner-under-review-test.sh` (U1–U15; U9 fails
+Verification: `tests/unit/finding-owner-under-review-test.sh` *(removed with what it tested)* (U1–U15; U9 fails
 on any `under_review` naming an output no plugin produces), and J5/J6 above for
 the scope line.
 
@@ -516,7 +516,7 @@ has run — its own included, whichever try or run wrote it (ADR-068 §8, ADR-05
   output paths, summary, findings, error output, notes file and what moved since it last ran. §9's
   obligation stands: every stage-bound plugin declares exactly one summary output.
 
-Enforced by: `tests/unit/stage-prompt-contract-test.sh` P1–P8 (the block), `tests/unit/stage-input-resolve-test.sh` SPEC-1, SPEC-2, SPEC-9, SPEC-10, SPEC-12 (the index), `tests/unit/stage-blocks-dispatch-test.sh` D3 (no refusal), `tests/unit/review-aggregator-closeout-test.sh` K11 (a stage's own check).
+Enforced by: `tests/unit/stage-prompt-contract-test.sh` P1–P8 (the block), `tests/unit/stage-input-resolve-test.sh` SPEC-1, SPEC-2, SPEC-9, SPEC-10, SPEC-12 (the index), `tests/unit/stage-blocks-dispatch-test.sh` D3 (no refusal), `tests/unit/review-aggregator-closeout-test.sh` *(removed with what it tested)* K11 (a stage's own check).
 
 ### Amendment (2026-10-12) — declared inputs are retired
 
@@ -588,3 +588,9 @@ Enforced by: `tests/unit/pr-open-v2-inputs-test.sh` [SPEC-31]; `tests/unit/earli
 `scripts/lib/earlier-output.sh` no longer finds every kind of content itself: a result one stage writes (a test run, the change as a patch, the review findings, the scope manifest, the issue text) is found by that stage's reader, declared in its manifest and handed on by the engine by name (ADR-077 amendment 2026-12-07, results). The finders keep their names, so a stage still asks for content by what it is and names no other stage; a shape several stages write is still found here.
 
 Enforced by: `tests/unit/results-readers-test.sh` RS5.
+
+## Amendment 2026-12-14 (audit D2/D3) — hydrate reads the issue; the inputs as a list
+
+Decided with the user 2026-12-14 (ADR-077, the audit D2/D3 amendment). Hydrate reads the issue's title and body and keeps them as its `issue-text` records; its result carries the issue as read (`data.issue`). Intake finds both by what they hold, through hydrate's reader (`earlier_issue_read_v`, `earlier_issue_texts_file`, `plugins/tool/hydrate/lib/reader.sh`; only hydrate's own reader names hydrate's file), and design finds the texts the same way. With the input index the dispatch hands a stage its inputs' paths, a line each (`ZBUILD_STAGE_INPUT_PATHS`, ADR-065), which every search of earlier outputs lists first.
+
+Enforced by: `tests/unit/intake-reads-hydrate-texts-test.sh` I1, I4; `tests/unit/earlier-output-by-content-test.sh` C5; `tests/unit/stage-records-index-test.sh` RI7.

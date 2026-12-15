@@ -1,6 +1,6 @@
 # ADR-047 — Stage-agnostic pipeline mechanics (the mechanics name no stage)
 
-**Status:** Accepted (2026-07-08); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages).; amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; stages that run at once are a map)
+**Status:** Accepted (2026-07-08); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages).; amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; stages that run at once are a map); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
 **Amends:**
 - ADR-013 (canonical-stage list — demoted from an engine-owned closed enumeration to a manifest-derived registry/lint artifact; membership + order are re-expressed as fail-closed, manifest-derived load-time preflights)
 - ADR-019 (fail-closed — re-expressed generically: an unresolved leaf or an unsatisfied upstream-input **errors at load**, for any repo's stages)

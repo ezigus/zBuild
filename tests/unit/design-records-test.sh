@@ -286,12 +286,13 @@ _r9b "$_REC9B" > /dev/null
 assert_eq "[DR9] ...a large design too: no program at all (no cksum for its key)" "$(( $(wc -c < "$_REC9B") > 16384 ))|0|60" "1|$(_r9b "$_REC9B")"
 
 # ── DR10 (review on #2725) ───────────────────────────────────────────────────
-# Intake's records file that cannot be read stops design's take, named: never
-# blamed on design's own records.
-_D10="$TEST_TEMP_DIR/dr10"; mkdir -p "$_D10"; printf '{"records": [' > "$_D10/bad-intake-records.json"
-_e10="$(ZB_TEST_INTAKE_RECORDS="$_D10/bad-intake-records.json" ZBUILD_RUN_ID=dr10 ZBUILD_STAGE_TRY=1 \
+# A records file design reads that cannot be read stops design's take, named:
+# never blamed on design's own records. Since audit D2/D3 that is hydrate's
+# file of the issue's texts.
+_D10="$TEST_TEMP_DIR/dr10"; mkdir -p "$_D10"; printf '{"records": [' > "$_D10/hydrate-records.json"
+_e10="$(ZB_TEST_INTAKE_RECORDS="$_D10/intake-records.json" ZBUILD_RUN_ID=dr10 ZBUILD_STAGE_TRY=1 \
     zb_test_design "$_D10" $'DSONE: proposed — one\ntype: spec\ntag: doc\nrequirements: RQONE-1' 2>&1 >/dev/null)"
-assert_contains "[DR10] a records file design reads that cannot be read is named" "$_e10" "bad-intake-records.json cannot be read"
+assert_contains "[DR10] a records file design reads that cannot be read is named" "$_e10" "hydrate-records.json cannot be read"
 
 # ── DR13 ─────────────────────────────────────────────────────────────────────
 _v13=$'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVCOV: open — RQPRNT-1 is not covered — ACCEPTED IF: a SPEC says the value is printed\ncheck: uncovered\nabout: RQPRNT-1\nquote: Print its value when set.\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds'

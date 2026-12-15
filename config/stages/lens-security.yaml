@@ -75,7 +75,7 @@ records:
       note:
         description: "a problem the lens does not hold against the change: the code before the change already did it, or it is below the severity the template fails on; it waits on no one and goes on the pull request and the issue for a person"
         raise_when: "never: the lens makes a finding a note itself"
-        fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?]
+        fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?, reason?]
       question:
         description: "words of the issue that could be read two ways, with the reading the lens assumed"
         raise_when: "never: the lens raises it itself"

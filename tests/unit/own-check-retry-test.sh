@@ -10,9 +10,9 @@
 # the engine reruns it. Every stage now works that way.
 #
 # R1 [guard]  test-author's next try is shown, under Previous work, the
-#             findings its own check left in its result
+#             findings its own check left as its records
 # R2 [guard]  build's next try is shown the finding it left when it said done,
-#             changed nothing, and its test still failed
+#             changed nothing, and its test still failed (its record)
 # R3 [guard]  the engine runs again a try that ended `unusable` with new
 #             findings about its own work, even when it changed no file — how
 #             those findings are compared is attempt-progress-test.sh P10-P12;
@@ -47,17 +47,20 @@ export ZBUILD_ARTIFACT_DIR="$ART" ZBUILD_STATE_DIR="$STATE"
 _TPL_STAGES=(test-author build)
 
 # ── R1 ───────────────────────────────────────────────────────────────────────
-stage_result_write "$ART/test-author-result.json" unusable "1 finding open" \
-    '{"findings":[{"n":1,"text":"SPEC-4: tests/x-test.sh passes on the code from before this change"}]}'
+# Its check's finding is its record, by the record writer (ADR-077).
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$ART/test-author-records.json" test-author finding TAOWN \
+    "SPEC-4: tests/x-test.sh passes on the code from before this change" '{}' >/dev/null 2>&1
+stage_result_write "$ART/test-author-result.json" unusable "1 finding open"
 _update_stage_status "$STATE/pipeline-state.json" test-author complete
 _idx="$(_inputs_resolve_stage test-author "$PROOT" "$STATE")"
 _pw="$(_stage_block_previous_work test-author "$STATE" "$PROOT" "$_idx" "" "$REPO_ROOT/config/stages/test-author.yaml")"
 assert_contains "[R1] test-author's next try is shown its own check's finding" "$_pw" "passes on the code from before this change"
 
 # ── R2 ───────────────────────────────────────────────────────────────────────
-jq -n '{schema_version:4, files_changed:[], data:{build_kind:"inert_build",
-        findings:[{n:1, text:"you said the work was done but changed no file, and tests/x-test.sh still fails"}]}}' \
-    > "$ART/build-summary.json"
+ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$ART/build-records.json" build finding BUOWN \
+    "you said the work was done but changed no file, and tests/x-test.sh still fails" '{}' >/dev/null 2>&1
+jq -n '{schema_version:4, files_changed:[], data:{build_kind:"inert_build"}}' > "$ART/build-summary.json"
 stage_result_add "$ART/build-summary.json" unusable false_completion_detected >/dev/null 2>&1
 _update_stage_status "$STATE/pipeline-state.json" build complete
 _idx="$(_inputs_resolve_stage build "$PROOT" "$STATE")"

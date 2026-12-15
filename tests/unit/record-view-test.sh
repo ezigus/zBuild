@@ -49,8 +49,10 @@
 #             needs its kind changed, naming no record of that kind, names
 #             every one of it, and a not-mine answer re-points it, as routing
 #             does); one not
-#             done names the stages it waits on; a finding is open until its
-#             raiser closes it; a closed record is neither
+#             done names the stages it waits on — its raiser first, when the
+#             record is in a state its kind says the raiser owes a move from
+#             (raiser_owes: a requirement in rejudge, audit D2/D3); a finding
+#             is open until its raiser closes it; a closed record is neither
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -298,7 +300,8 @@ assert_eq "[V7] one stage has stated it: it waits on the other" "|RQFLAG-1 test-
 _ans "$TA7" test-author "$_q1" holds "checked" '{}' "$IN7"
 assert_eq "[V7] every stage that sees its kind has stated it since its latest change: done" "RQFLAG-1|RQBOTH-1 design test-author" "$(_done7)"
 zb_rec_move "$IN7" intake "$_q1" rejudge
-assert_eq "[V7] a change starts it over" "|RQFLAG-1 design test-author;RQBOTH-1 design test-author" "$(_done7)"
+assert_eq "[V7] a change starts it over; in a state its raiser owes a move from (rejudge), it waits on its raiser too (audit D2/D3)" \
+    "|RQFLAG-1 intake design test-author;RQBOTH-1 design test-author" "$(_done7)"
 zb_rec_move "$IN7" intake "$_q1" open
 _ans "$DE7" design "$_q1" holds "checked again" '{}' "$IN7"; _ans "$TA7" test-author "$_q1" holds "checked again" '{}' "$IN7"
 zb_rec_new_v _fi "$TE7" test finding TEFLAG "the flag's test fails" "$(jq -cn --arg i "$_q1" '{about: $i, fix: "requirement"}')"

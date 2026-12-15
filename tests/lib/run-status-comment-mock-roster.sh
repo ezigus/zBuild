@@ -268,27 +268,28 @@ build_run() {
 }
 PLUG
 }
-# #1850/#2366: test and the slow intake are stages built by mock_plugin_factory;
-# intake's own body still writes the factory's result after its optional sleep.
+# #1850/#2366: test and the slow hydrate are stages built by mock_plugin_factory;
+# hydrate's own body still writes the factory's result after its optional sleep
+# (audit D2/D3: intake runs in delivery_loop, so the slow top-level stage is hydrate).
 _make_test_plugin() {
     mock_plugin_factory "test" agent 0 "" >/dev/null
 }
 
-_make_slow_intake_plugin() {
-    local dir; dir="$(mock_plugin_factory "intake" agent 0 "")"
+_make_slow_hydrate_plugin() {
+    local dir; dir="$(mock_plugin_factory "hydrate" agent 0 "")"
     cat > "$dir/plugin.sh" <<PLUG
-intake_run() {
+hydrate_run() {
     if [[ -n "\${ZBUILD_TEST_SLOW_MARK:-}" ]]; then
         printf 'running\n' > "\$ZBUILD_TEST_SLOW_MARK"
         sleep 20
     fi
-    $(mock_result_line intake)
+    $(mock_result_line hydrate)
     return 0
 }
 PLUG
 }
-_make_plugin "hydrate"         "hydrate"
-_make_slow_intake_plugin
+_make_slow_hydrate_plugin
+_make_plugin "intake"          "intake"
 _make_plugin "issue-check"     "issue_check"   # #2614: after intake (ADR-074)
 _make_plan_plugin
 _make_design_plugin

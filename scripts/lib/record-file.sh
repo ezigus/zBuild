@@ -118,9 +118,8 @@ def noteerr($n; $what): if ($n | type) != "object" then "\($what) must be an obj
   elif $n | has("fix") and (($n.fix | type) != "string" or kind($n.fix) == null) then "an answer'"'"'s fix is a kind of the rules"
   else null end;
 # $num: the number a raiser that numbers its own ids gives (#2678): exactly the
-# next one; null takes the next. $taken: the highest number the code has taken
-# elsewhere — the tags in the tests of the repository, given by the take of the
-# stage (#2550) — so the next is past it; null takes none.
+# next one; null takes the next. The next comes from this file only (audit F5):
+# nothing elsewhere sets a number.
 # What the manifest of the stage does not let it write ($d from _zb_rec_decl_v):
 # another prefix, a kind it does not create, a type it does not declare, a
 # missing required field, a field its type does not list: {id, msg}, or null.
@@ -138,7 +137,7 @@ def declerr($d):
                elif ($extra | length) > 0 then "\($r.id): a \($t) has no field \($extra | join(", "))"
                else null end end end)
     | select(. != null) | {id: $r.id, msg: .}) // null;
-def new($k; $code; $text; $fields; $num; $taken):
+def new($k; $code; $text; $fields; $num):
   kind($k) as $K | fprefix as $fp
   | if $K == null then {error: "no kind \($k)"}
     elif codeok($code) | not then {error: "a code is two capital letters and 3 or 4 capital letters or digits, a letter first (TELOCK): \($code | tojson) is not one"}
@@ -148,8 +147,7 @@ def new($k; $code; $text; $fields; $num; $taken):
     else ([$fields | to_entries[] | fielderr($K; $k; .key; .value) | select(. != null)][0]) as $e
       | if $e != null then {error: $e}
         # Never an id the file holds an answer to (a file put back from an older copy).
-        else ([.next[$code] // 1, ([.answers[].id | select(startswith($code + "-")) | ltrimstr($code + "-") | tonumber? | select(. == floor)] | max // 0) + 1,
-               (if ($taken | type) == "number" and $taken == ($taken | floor) and $taken >= 0 and $taken < 1e15 then $taken + 1 else 0 end)] | max) as $nx
+        else ([.next[$code] // 1, ([.answers[].id | select(startswith($code + "-")) | ltrimstr($code + "-") | tonumber? | select(. == floor)] | max // 0) + 1] | max) as $nx
           | (if $num == null then $nx else $num end) as $n
           | if $nx >= 1e15 then {error: "\($code) ids are used up (15 digits)"}
           # Exactly the next number, a JSON number that jq prints as digits (6.0 is no id).
@@ -160,8 +158,7 @@ def new($k; $code; $text; $fields; $num; $taken):
               | "\($stamp).\(.records | length)" as $b
               | .records += [{id: $id, kind: $k, text: $text, by: $by, state: $K.initial, fields: $fields, history: [hist($K.initial; $b)],
                               born: $b}])} end end end;
-def new($k; $code; $text; $fields; $num): new($k; $code; $text; $fields; $num; null);
-def new($k; $code; $text; $fields): new($k; $code; $text; $fields; null; null);
+def new($k; $code; $text; $fields): new($k; $code; $text; $fields; null);
 def move($id; $to; $note):
   at($id) as $i
   | if noteerr($note; "a move note") != null then {error: noteerr($note; "a move note")}
@@ -188,10 +185,11 @@ def reword($id; $at; $note):
 def field($id; $f; $v):
   at($id) as $i
   | if $i == null then {error: "no record \($id)"}
-    else .records[$i] as $r | fielderr(kind($r.kind); $r.kind; $f; $v) as $e
+    # null removes the field (a note held again drops its reason, audit D6).
+    else .records[$i] as $r | (if $v == null then null else fielderr(kind($r.kind); $r.kind; $f; $v) end) as $e
       # A field changes what the record says: like a move, it voids the statuses given before it.
       | if $e != null then {error: $e} elif $r.fields[$f] == $v then {out: $id, store: .}
-        else {out: $id, store: (.records[$i].fields[$f] = $v
+        else {out: $id, store: ((if $v == null then del(.records[$i].fields[$f]) else .records[$i].fields[$f] = $v end)
           | .records[$i].history += [hist($r.state; "\($stamp).\($i).\(.records[$i].history | length)") + {field: $f}])} end end;
 # An answer to a record, kept here: it never changes the record. It starts
 # with its stage, so no answer reads as a record ({"id":…,"kind":…}), and names
@@ -223,7 +221,7 @@ def change($o):
   elif badname($o) != null then {error: "its \(badname($o)) must be text"}
   # A new record made in a state its first state moves to (#2678): made, then
   # moved, in the same change.
-  elif $o.op == "new" then new($o.kind // ""; $o.code // ""; $o.text // ""; $o.fields // {}; $o.num; $o.taken) as $r
+  elif $o.op == "new" then new($o.kind // ""; $o.code // ""; $o.text // ""; $o.fields // {}; $o.num) as $r
     | if $r.error or (($o.to // "") == "") then $r
       else ($r.store | move($r.out; $o.to; {})) as $m | if $m.error then $m else {out: $r.out, store: $m.store} end end
   elif $o.op == "move" then (at($o.id // "") as $i

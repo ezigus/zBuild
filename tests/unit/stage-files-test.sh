@@ -25,6 +25,9 @@
 #     always_run), refuses the template, naming it
 # SF12 [change] what a template sets on a map (fail_on, io, its time limit)
 #     is set on each stage it lists (ADR-078 §5)
+# SF16 [change] (audit C4 of D-2, ADR-078) a plugin another stage's code
+#             calls (deploy-release, pr-open) is no stage: it has no stage
+#             file and keeps its outputs in its manifest
 # SF8 [change] the lens a lens stage is comes from its stage file (config.lens),
 #     never from the environment (ADR-078 §4: `as:` is gone), nor from the
 #     stage's name; the files it writes are its stage's, named by the stage
@@ -157,6 +160,11 @@ printf 'id: s12\nname: S12\ndefaults:\n  strategy: fanout\nflow:\n  - lenses\nle
 _sf12="$( _TPL_STAGES=(); _TPL_CYCLES=(); load_template "$T/s12.yaml" >/dev/null 2>&1 || exit 1
           printf '%s|%s|%s' "$_TPL_STAGE_FAIL_ON_lens_sre" "$_TPL_STAGE_IO_TAIL_lens_sre" "$_TPL_MAP_OF_lens_scope" )"
 assert_eq "[SF12] the map's fail_on and io reach its stage, which names its map (its time limit)" "high critical|33|lenses" "$_sf12"
+# shellcheck source=../../scripts/lib/stage-time-limit.sh
+source "$REPO_ROOT/scripts/lib/stage-time-limit.sh"
+_sf12t="$( _TPL_STAGES=(); _TPL_CYCLES=(); load_template "$T/s12.yaml" >/dev/null 2>&1 || exit 1
+           template_stage_time_limits_reload 2>/dev/null; template_stage_time_limit lens-sre )"
+assert_eq "[SF12] …and its time limit (timeout_s) is each stage's" "777" "$_sf12t"
 
 print_test_section "SF7: the lint holds stage files to the templates and the plugins"
 L="$T/lint-repo"; mkdir -p "$L/config/templates" "$L/config/stages" "$L/plugins/agent/p1" "$L/plugins/agent/p2"
@@ -271,6 +279,13 @@ for _p in intake:issue-text issue-check:requirement design:requirement \
           lens-rules:change,test lens-security:change,test lens-sre:change,test lens-tests:change,test; do
     _se=""; zb_manifest_records_v _se "$REPO_ROOT/config/stages/${_p%%:*}.yaml" sees
     assert_eq "[SF14] ${_p%%:*}'s sees list is as decided" "${_p#*:}" "${_se// /,}"
+done
+
+print_test_section "SF16: a plugin another stage's code calls is no stage"
+for _p in deploy-release pr-open; do
+    assert_file_not_exists "[SF16] $_p has no stage file" "$REPO_ROOT/config/stages/$_p.yaml"
+    _rows=""; _registry_output_rows_v _rows "$REPO_ROOT/plugins/tool/$_p/manifest.yaml"
+    assert_contains "[SF16] $_p, called by another stage's code, keeps its outputs in its manifest" "$_rows" "$_p-summary.md"
 done
 
 cleanup_test_env

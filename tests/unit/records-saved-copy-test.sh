@@ -15,6 +15,9 @@
 #             the next save holds (no save of its own each time)
 # S4 [change] a saved copy that already holds the records file as it is is
 #             not written again: no process for it (ADR-065)
+# S5 [change] (audit C2, ADR-077) the records files saved are the run's —
+#             the outputs a stage of the run declares records.json@2 — never
+#             any file named *-records.json
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -35,6 +38,8 @@ fx="$TEST_TEMP_DIR/repo"; mkdir -p "$fx"
     && echo code > app.txt && git add app.txt && git commit -q -m base ) >/dev/null 2>&1
 SD="$fx/state"; mkdir -p "$SD/artifacts"
 export ZBUILD_RUN_ID=r ZBUILD_STAGE_TRY=1
+# The run's stages, so its records files are known (audit C2: never any *-records.json).
+export ZBUILD_INPUTS_FLOW="test"
 zb_rec_new_v _id "$SD/artifacts/test-records.json" test finding TEGUAR "first"
 printf '{"x":1}\n' > "$SD/artifacts/plan.json"
 
@@ -68,6 +73,12 @@ printf '#!/usr/bin/env bash\necho mv >> "%s"\nexec /bin/mv "$@"\n' "$_mvl" > "$_
 ( PATH="$_np:$PATH"; _artifact_persist_keep_saved "$SD" )
 assert_eq "[S4] a saved copy already the same is not written again: no mv runs" "0|yes" \
     "$(wc -l < "$_mvl" | tr -d ' ')|$(cmp -s "$SD/artifacts/test-records.json" "$SD/saved/test-records.json" && echo yes || echo no)"
+
+# ── S5 ───────────────────────────────────────────────────────────────────────
+zb_rec_new_v _id "$SD/artifacts/stray-records.json" test finding TEGUAR "stray"
+( export ZBUILD_INPUTS_FLOW="test"; _artifact_persist_keep_saved "$SD" )
+assert_eq "[S5] a *-records.json no stage of the run declares is not saved" "no|yes" \
+    "$([[ -e "$SD/saved/stray-records.json" ]] && echo yes || echo no)|$(cmp -s "$SD/artifacts/test-records.json" "$SD/saved/test-records.json" && echo yes || echo no)"
 
 print_test_results
 exit $((FAIL > 0))

@@ -12,7 +12,8 @@
 # on its own merits, not because someone adjusted it to fit.
 #
 # SPEC-1: lib/sanitize.sh exists and defines the goal-sanitisation function
-# SPEC-2: lib/issue-state.sh exists and defines the closed-issue gate
+# SPEC-2: lib/issue-state.sh exists and defines the closed-issue gate — hydrate's
+#         since it reads the issue (audit D2/D3, decided with the user 2026-12-14)
 # SPEC-3/4: retired by #2367 — the engine sets the run's branch
 #         (scripts/lib/run-branch-setup.sh, tested by run-branch-setup-test.sh)
 # SPEC-5: plugin.sh is under the 500-line ceiling (the point of the issue)
@@ -64,11 +65,12 @@ else
         "exists=$([[ -f "$_LIB/sanitize.sh" ]] && echo yes || echo no)"
 fi
 
-if [[ -f "$_LIB/issue-state.sh" ]] && _defines "$_LIB/issue-state.sh" _intake_check_issue_state; then
-    assert_pass "[SPEC-2] lib/issue-state.sh defines _intake_check_issue_state"
+_HLIB="$REPO_ROOT/plugins/tool/hydrate/lib"
+if [[ -f "$_HLIB/issue-state.sh" ]] && _defines "$_HLIB/issue-state.sh" _hydrate_check_issue_state; then
+    assert_pass "[SPEC-2] hydrate's lib/issue-state.sh defines _hydrate_check_issue_state"
 else
-    assert_fail "[SPEC-2] lib/issue-state.sh must define _intake_check_issue_state" \
-        "exists=$([[ -f "$_LIB/issue-state.sh" ]] && echo yes || echo no)"
+    assert_fail "[SPEC-2] hydrate's lib/issue-state.sh must define _hydrate_check_issue_state" \
+        "exists=$([[ -f "$_HLIB/issue-state.sh" ]] && echo yes || echo no)"
 fi
 
 # ─── SPEC-5: the ceiling this issue exists to restore ────────────────────────
@@ -88,9 +90,12 @@ _probe="$(
     set +u
     source "$_INTAKE_DIR/plugin.sh" >/dev/null 2>&1
     _missing=""
-    for _fn in _intake_strip_synthesized _intake_check_issue_state intake_run; do
+    for _fn in _intake_strip_synthesized intake_run; do
         declare -F "$_fn" >/dev/null 2>&1 || _missing="$_missing $_fn"
     done
+    # The closed-issue gate, loaded by hydrate's plugin.sh (audit D2/D3).
+    source "$REPO_ROOT/plugins/tool/hydrate/plugin.sh" >/dev/null 2>&1
+    declare -F _hydrate_check_issue_state >/dev/null 2>&1 || _missing="$_missing _hydrate_check_issue_state"
     printf '%s' "${_missing# }"
 )"
 _missing="$_probe"

@@ -194,7 +194,7 @@ the issue branch: nothing had set the starting commit yet.
 5. **Events** are the engine's: `pipeline.branch.ready` (branch, how — created, reused, adopted or
    already there — the starting commit, and how far ahead of the default branch),
    `pipeline.branch.refused` (with the reason), `pipeline.branch.reclaimed`. The `intake.branch.*`,
-   `intake.refused.*` (except `issue_closed`), `intake.baseline.captured` and
+   `intake.refused.*` (except `issue_closed`, which is hydrate's `hydrate.refused.issue_closed` since audit D2/D3, 2026-12-14: hydrate reads the issue), `intake.baseline.captured` and
    `intake.untracked_baseline.captured` events are gone.
 
 Enforced by `tests/integration/engine-run-branch-test.sh` E1–E6 (set before the first stage; the

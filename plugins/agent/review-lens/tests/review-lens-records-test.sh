@@ -26,11 +26,14 @@
 #                note: it waits on no one and goes to a person (audit C1, decided
 #                with the user 2026-12-12); one it holds stays a finding; the same
 #                claim on the next round is the same record
-#   LR3c [change] (review) an unchecked finding is one the lens does not hold
-#                (its outcome counts it only the round it is raised, and nothing
-#                closes it): a note, whether its quote failed the check or it
-#                does not say what would be accepted — never a finding that
-#                waits for ever
+#   LR3c [change] (audit D7, rewritten) an unchecked finding is never made a
+#                note for being unchecked, whether its quote failed the check or
+#                it does not say what would be accepted: it stays what the lens
+#                holds it to be, marked unchecked, and the check judges it (LR18)
+#   LR3d [change] (audit D6) a note says why it is one, in its reason:
+#                already there before this change, below the bar, or no bar
+#                set; a finding the lens holds has none, and a note it holds
+#                again loses its reason
 #   LR6 [change] a question is a record about the issue's words, failing nothing
 #   LR7 [change] the check is the lens's validator: it is shown the lens's open
 #                findings and confirms, overturns or closes each; an overturned or
@@ -38,7 +41,11 @@
 #   LR8 [change] (#2598 R2 kept) a quote not in the change is asked again once;
 #                still not there, it costs only its own finding: the others are
 #                kept, it is kept marked unchecked (saying why), the lens fails
-#                even when it is low, and the check is not shown it
+#                even when it is low, and the check is shown it (audit D7)
+#   LR18 [change] (audit D7) the check judges an unchecked finding: confirmed
+#                with a quote that is a whole line of a file, it is checked, that
+#                quote its own; confirmed with none, it stays unchecked;
+#                overturned, it is overturned
 #   LR9 [change] a finding already open is kept on the next round, one id
 #   LR10 [change] a finding is the same record only when it makes the same
 #                claim — its type, record, kind to fix and quoted line (audit
@@ -140,20 +147,25 @@ assert_eq "[LR3] a record under the lens's own prefix, its fields kept" "LCWIPE-
     "$(_recs correctness '.records[] | select(.kind == "finding") | "\(.id)|\(.fields.type)|\(.fields.severity)|\(.fields.category)|\(.fields.introduced)|\(.fields.fix)"')"
 assert_eq "[LR3] introduced at a fail_on severity: the lens fails" "fail" "$(_res correctness .outcome)"
 assert_eq "[LR3b] one the lens holds stays a finding" "finding" "$(_recs correctness '.records[0].fields.type')"
+assert_eq "[LR3d] ...with no reason of a note" "" "$(_recs correctness '.records[0].fields.reason // ""')"
 rm -rf "$A"; _A1="${F_HIGH/severity: high/severity: low}"; _A2="$CHECK_OK"; _lens correctness
 assert_eq "[LR3] a low one passes it" "pass" "$(_res correctness .outcome)"
 assert_eq "[LR3b] ...a note" "note" "$(_recs correctness '.records[0].fields.type')"
+assert_eq "[LR3d] ...below the bar" "below the bar" "$(_recs correctness '.records[0].fields.reason // ""')"
 _lens correctness 2
 assert_eq "[LR3b] the same claim next round: the same record, still a note" "LCWIPE-1 note" \
     "$(_recs correctness '[.records[] | "\(.id) \(.fields.type)"] | join(";")')"
 rm -rf "$A"; _A1="${F_HIGH/introduced: true/introduced: false}"; _A2="$CHECK_OK"; _lens correctness
 assert_eq "[LR3] one not introduced passes it" "pass" "$(_res correctness .outcome)"
 assert_eq "[LR3b] ...a note" "note" "$(_recs correctness '.records[0].fields.type')"
+assert_eq "[LR3d] ...already there before this change" "already there before this change" "$(_recs correctness '.records[0].fields.reason // ""')"
 rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _TPL_STAGE_FAIL_ON_lens_correctness="" _lens correctness
 assert_eq "[LR3b] no fail_on: a note" "note" "$(_recs correctness '.records[0].fields.type')"
+assert_eq "[LR3d] ...no bar set" "no bar set" "$(_recs correctness '.records[0].fields.reason // ""')"
 _A1="${F_HIGH/LCWIPE: open — an empty name wipes the whole folder/LCSPLT: open — a name with a space is split in two}"; _A2="$CHECK_OK"; _lens correctness 2
 assert_eq "[LR3b] once fail_on holds it: the stored note, raised again in other words, is a finding again" "LCWIPE-1 finding" \
     "$(_recs correctness '[.records[] | "\(.id) \(.fields.type)"] | join(";")')"
+assert_eq "[LR3d] ...and loses its reason" "" "$(_recs correctness '.records[0].fields.reason // ""')"
 
 print_test_section "LR4: a suspicion"
 rm -rf "$A"
@@ -187,16 +199,19 @@ assert_eq "[LR7] a finding the check closes fails nothing" "closed|pass" "$(_rec
 
 print_test_section "LR8: a quote not in the change"
 F_BAD=$'LCLOW: open — a low thing — ACCEPTED IF: it is gone\ntype: finding\nseverity: low\ncategory: logic\nintroduced: true\ntrigger: any run\nfix: change\nquote: core/x.sh | this line is nowhere at all'
-rm -rf "$A"; _A1="$F_HIGH"$'\n\n'"$F_BAD"; _A2="$_A1"; _A3="$CHECK_OK"; _lens correctness
+# The check answers every finding it is shown, the unchecked one too (audit D7).
+CHECK_BAD=$'LCLOW-1: confirmed — it can happen'
+rm -rf "$A"; _A1="$F_HIGH"$'\n\n'"$F_BAD"; _A2="$_A1"; _A3="$CHECK_OK"$'\n\n'"$CHECK_BAD"; _lens correctness
 assert_contains "[LR8] asked again once, naming the quote" "$(cat "$_P.2")" "LCLOW's quote"
 assert_eq "[LR8] the other finding is kept (and checked)" "confirmed" "$(_recs correctness '[.records[] | select(.text | startswith("an empty name"))][0].state')"
 assert_contains "[LR8] the unchecked one is kept, marked, saying why" "$(_recs correctness '[.records[] | select(.text | startswith("a low thing"))][0].fields.unchecked')" "not"
 _HBAD="${F_HIGH/rm -rf \"\$dir\/\$name\"/this line is nowhere at all}"
 rm -rf "$A"; _A1="$_HBAD"; _A2="$_A1"; _A3="$CHECK_OK"; _lens correctness
-assert_eq "[LR3c] high, introduced, its quote unchecked: a note" "note|yes" \
+assert_eq "[LR3c] high, introduced, its quote unchecked: still a finding, marked" "finding|yes" \
     "$(_recs correctness '.records[0] | "\(.fields.type)|\(if (.fields.unchecked // "") != "" then "yes" else "no" end)"')"
+assert_eq "[LR3d] ...no reason of a note" "" "$(_recs correctness '.records[0].fields.reason // ""')"
 rm -rf "$A"; _A1="${F_HIGH/ — ACCEPTED IF: the name is checked before the rm/}"; _A2="$_A1"; _A3="$CHECK_OK"; _lens correctness
-assert_eq "[LR3c] high, introduced, not saying what would be accepted: a note" "note|yes" \
+assert_eq "[LR3c] high, introduced, not saying what would be accepted: still a finding, marked" "finding|yes" \
     "$(_recs correctness '.records[0] | "\(.fields.type)|\(if (.fields.unchecked // "") != "" then "yes" else "no" end)"')"
 # ADR-065: a bad quote starts no process of its own — three cost what one does.
 _jqn() {   # _jqn <reply> — the jq calls one lens round makes
@@ -208,10 +223,29 @@ _bad() { printf '%s' "${F_BAD//LCLOW/$1}" | sed "s/nowhere at all/nowhere at all
 assert_eq "[LR8] three bad quotes cost no more jq calls than one" "$(_jqn "$F_HIGH"$'\n\n'"$(_bad LCONE)")" \
     "$(_jqn "$F_HIGH"$'\n\n'"$(_bad LCONE)"$'\n\n'"$(_bad LCTWO)"$'\n\n'"$(_bad LCTRI)")"
 _TPL_STAGE_FAIL_ON_lens_correctness="high critical"
-rm -rf "$A"; _A1="$F_BAD"; _A2="$_A1"; _A3="$CHECK_OK"; _lens correctness
+rm -rf "$A"; _A1="$F_BAD"; _A2="$_A1"; _A3="$CHECK_BAD"; _lens correctness
 assert_eq "[LR8] an unchecked finding fails the lens even when it is low" "fail" "$(_res correctness .outcome)"
-assert_eq "[LR8] ...and the check is not shown it (two calls: the lens and its re-ask)" "2" "$(cat "$_N")"
+assert_eq "[LR8] ...and the check is shown it (audit D7: the lens, its re-ask and the check)" "3" "$(cat "$_N")"
+assert_contains "[LR8] ...the check's prompt holds it" "$(cat "$_P.3" 2>/dev/null)" "a low thing"
 _TPL_STAGE_FAIL_ON_lens_correctness="medium high critical"; _A3=""
+
+print_test_section "LR18: the check judges an unchecked finding"
+_QOK='quote: core/x.sh | rm -rf "$dir/$name"'
+rm -rf "$A"; _A1="$_HBAD"; _A2="$_A1"; _A3=$'LCWIPE-1: confirmed — it can happen
+'"$_QOK"; _lens correctness
+assert_eq "[LR18] confirmed with a whole line: checked, that quote its own, a finding" "confirmed|no|core/x.sh | rm -rf \"\$dir/\$name\"|finding" \
+    "$(_recs correctness '.records[0] | "\(.state)|\(if (.fields.unchecked // "") != "" then "yes" else "no" end)|\(.fields.quote)|\(.fields.type)"')"
+assert_eq "[LR18] ...and, held, it fails the lens as a finding" "fail" "$(_res correctness .outcome)"
+rm -rf "$A"; _A1="$_HBAD"; _A2="$_A1"; _A3=$'LCWIPE-1: confirmed — it can happen'; _lens correctness
+assert_eq "[LR18] confirmed with no quote: still unchecked" "yes" "$(_recs correctness '.records[0] | if (.fields.unchecked // "") != "" then "yes" else "no" end')"
+rm -rf "$A"; _A1="$_HBAD"; _A2="$_A1"; _A3=$'LCWIPE-1: overturned — the script ends first
+quote: core/x.sh | printf done'; _lens correctness
+assert_eq "[LR18] overturned: overturned" "overturned" "$(_recs correctness '.records[0].state')"
+# Dropping an unchecked finding needs the same proof as an overturn (red-team on D-2).
+rm -rf "$A"; _A1="$_HBAD"; _A2="$_A1"; _A3=$'LCWIPE-1: closed — nothing'; _lens correctness
+assert_eq "[LR18] an unchecked finding closed with no quote: not closed, and the lens fails" "open|fail" \
+    "$(_recs correctness '.records[0].state')|$(_res correctness .outcome)"
+_A3=""
 
 print_test_section "LR9: kept on the next round"
 rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness 1; _lens correctness 2
@@ -257,7 +291,7 @@ assert_eq "[LR13] quoting a changed file: that file's first change record" "${_c
     "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.about')"
 rm -rf "$A"; mkdir -p "$A"; zb_test_issue_output "$A" "Clean the folder when the run ends." >/dev/null
 _A1="${F_HIGH/quote: core\/x.sh | rm -rf \"\$dir\/\$name\"/quote: core/y.sh | rm -rf \"\$dir\/\$name\"}"; _lens correctness
-_itx="$(jq -r '[.records[] | select(.kind == "issue-text" and .state != "removed") | .id][0] // ""' "$A/intake-records.json" 2>/dev/null)"
+_itx="$(jq -r '[.records[] | select(.kind == "issue-text" and .state != "removed") | .id][0] // ""' "$A/hydrate-records.json" 2>/dev/null)"
 assert_eq "[LR13] quoting a file no change touches: the issue's current text" "yes|$_itx" \
     "$([[ -n "$_itx" ]] && echo yes)|$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.about')"
 
@@ -272,10 +306,10 @@ assert_eq "[LR14] the lens stops, naming the file, before it is asked (audit B: 
 # a change record in the folder the index does not name is never read.
 print_test_section "LR15: only through the input index"
 rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _A3=""; _lens correctness   # writes the folder's files
-rm -rf "$S/in15"; mkdir -p "$S/in15"; cp "$A/intake-records.json" "$A/diff.patch" "$S/in15/"
-zb_test_stage_index "$S/index15.json" "intake_records=$S/in15/intake-records.json" "diff_patch=$S/in15/diff.patch"
+rm -rf "$S/in15"; mkdir -p "$S/in15"; cp "$A/intake-records.json" "$A/hydrate-records.json" "$A/diff.patch" "$S/in15/"
+zb_test_stage_index "$S/index15.json" "intake_records=$S/in15/intake-records.json" "hydrate_records=$S/in15/hydrate-records.json" "diff_patch=$S/in15/diff.patch"
 rm -f "$A/lens-correctness-records.json"; ZBUILD_STAGE_INPUTS="$S/index15.json" _lens correctness
-_itx15="$(jq -r '[.records[] | select(.kind == "issue-text" and .state != "removed") | .id][0]' "$S/in15/intake-records.json")"
+_itx15="$(jq -r '[.records[] | select(.kind == "issue-text" and .state != "removed") | .id][0]' "$S/in15/hydrate-records.json")"
 assert_eq "[LR15] the folder's change record, not named by the index, is not read: the issue's text" "$_itx15" \
     "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.about')"
 
@@ -306,8 +340,8 @@ assert_eq "[LR17] ...and the status given then is kept" "holds" \
     "$(_recs correctness '[.answers[]? | select(.id == "BUWORK-1") | .state][0] // "none"')"
 rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _A3=""; _lens correctness
 assert_eq "[LR17] a finding instead: not asked again (the second call is its check)" "0" "$(grep -c 'is owed your status' "$_P.2" || true)"
-rm -rf "$A"; _A1="$_HBAD"; _A2="$_A1"$'\n\nBUWORK-1: holds — the change does what the issue asks'; _A3=""; _lens correctness
-assert_contains "[LR17] a finding kept only as a note (quote unchecked): asked again, naming the record it owes" "$(cat "$_P.2")" "BUWORK-1 is owed your status"
+rm -rf "$A"; _A1="$F_BAD"; _A2="$_A1"$'\n\nBUWORK-1: holds — the change does what the issue asks'; _A3="$CHECK_BAD"; _lens correctness
+assert_contains "[LR17] a finding kept only as a note (low, its quote unchecked): asked again, naming the record it owes" "$(cat "$_P.2")" "BUWORK-1 is owed your status"
 unset ZBUILD_RECORDS_SEEN
 
 cleanup_test_env

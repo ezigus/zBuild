@@ -7,7 +7,7 @@
 #
 # Public surface:
 #   cycle_orchestrator_run <cycle_id> <state_dir> <state_file>
-#     rc: 0=converged, 1=max_iterations, 2=plateau, 3=divergence,
+#     rc: 0=converged, 1=max_iterations,
 #         130=aborted, 4=config_invalid (template error)
 #     Sets globals:
 #       _CYCLE_LAST_TERMINATED_REASON  string enum
@@ -20,7 +20,6 @@
 #   _cycle_load_template / _cycle_iter_dispatch / _cycle_install_traps /
 #   _cycle_clear_traps   / _cycle_on_signal     / _cycle_record_iter_outcome /
 #   _cycle_check_max_iterations / (the loop ends by its records: loop-waits.sh) /
-#   _cycle_detect_plateau / _cycle_detect_divergence /
 #   _cycle_apply_feedback / _cycle_handle_terminal
 #
 # Sourced library: do not add `set -euo pipefail` here.
@@ -71,17 +70,11 @@ source "$_CYCLE_ORCH_ROOT/core/pipeline/disposition.sh"
 # failure guard #2). Templates that ask for more get clamped + emit config.invalid.
 readonly _CYCLE_ABSOLUTE_MAX=10
 
-# Default convergence-detection windows (overridable per cycle in template).
-readonly _CYCLE_DEFAULT_PLATEAU_WINDOW=3
-readonly _CYCLE_DEFAULT_DIVERGENCE_WINDOW=2
-
 # ─── Public globals (set by cycle_orchestrator_run) ──────────────────────────
 _CYCLE_LAST_TERMINATED_REASON=""
 _CYCLE_LAST_ITERATIONS=0
 _CYCLE_LAST_HISTORY_FILE=""
 _CYCLE_LAST_MEMBER_HALT=""
-_CYCLE_VELOCITY_PLATEAU_WINDOW=0  # 0 = disabled until template sets velocity_plateau.window
-_CYCLE_LAST_PLATEAU_EVIDENCE=""
 
 # Audit C1 (ADR-077): what waits on the loop's stages after its latest round,
 # "<id> <stage>…" a line (zb_loop_waits_v); empty when nothing does.
@@ -381,19 +374,6 @@ _cycle_iter_dispatch() {
             local _outer_max="$_CYCLE_MAX_ITER"
             local _outer_on_max="$_CYCLE_ON_MAX"
             local -a _outer_stages=( "${_CYCLE_STAGES[@]}" )
-            # #845: the termination-window globals are per-cycle config and the
-            # nested run reloads them from the INNER cycle's template. They must
-            # be restored too, or the inner window leaks into the outer cycle's
-            # termination eval. This is benign for plateau/divergence (both
-            # default to the same window, so inner==outer in practice) but NOT
-            # for velocity_plateau: it defaults to 0 (disabled) and the live
-            # build_test_cycle sets window=2, so an unrestored value would make
-            # the outer build_review_cycle abandon via velocity-plateau BEFORE its
-            # max_iterations check ever runs (regression caught by
-            # review-remediation-max-iter-test). Restore all three for the class.
-            local _outer_plateau_w="$_CYCLE_PLATEAU_WINDOW"
-            local _outer_diverg_w="$_CYCLE_DIVERGENCE_WINDOW"
-            local _outer_velopl_w="$_CYCLE_VELOCITY_PLATEAU_WINDOW"
             # #2271 (ADR-068): what the inner loop does when it runs out of
             # rounds decides whether this outer round may carry on past it.
             local _inner_on_max_var="_TPL_CYCLE_ON_MAX_${s//-/_}"
@@ -427,9 +407,6 @@ _cycle_iter_dispatch() {
             _CYCLE_MAX_ITER="$_outer_max"
             _CYCLE_ON_MAX="$_outer_on_max"
             _CYCLE_STAGES=( "${_outer_stages[@]}" )
-            _CYCLE_PLATEAU_WINDOW="$_outer_plateau_w"
-            _CYCLE_DIVERGENCE_WINDOW="$_outer_diverg_w"
-            _CYCLE_VELOCITY_PLATEAU_WINDOW="$_outer_velopl_w"
             local _inner_reason="${_CYCLE_LAST_TERMINATED_REASON:-}"
             # #2271 (ADR-068): an inner loop that ends without converging ends
             # this outer round when it may not be carried past — it declares
@@ -567,10 +544,9 @@ _cycle_iter_dispatch() {
             continue
         fi
         # #2433 (ADR-040): map-group-as-member — the review lenses inside the
-        # loop. Every element runs (map_group_run); the group passes when every
-        # element passed. An element that failed or did not finish sends the
-        # loop round again (#2611, ADR-068 §3: only a member the template names
-        # ends the run); one whose result halts the run stops it at once.
+        # loop. Every element runs (map_group_run); what they find is records,
+        # and the loop ends when nothing open waits on its stages (audit C1).
+        # One whose result halts the run stops it at once.
         if [[ "$_member_type" == "map" ]]; then
             if ! declare -F map_group_run >/dev/null 2>&1; then
                 error "cycle_orchestrator: map member '$s' but the map strategy is not loaded"
@@ -690,7 +666,7 @@ _cycle_iter_dispatch() {
             _cycle_emit_member_dispatch_complete "$_cyc_pos" "$s" "$rc" "aborted" "aborted"
             # #1800: the leaf branch's own abort propagation. Pairs the state
             # write with the event on the same terms as the nested-cycle and
-            # parallel-group propagate-outward paths.
+            # map-group propagate-outward paths.
             _cycle_state_write_member_atomic "$state_file" "$s" "aborted" "aborted" || true
             _CYCLE_ITER_OUTCOME="aborted"
             return 1
@@ -853,7 +829,7 @@ _cycle_iter_dispatch() {
     # default is the count of stages with rc!=0 (always 0..|stages|). For a
     # build/test cycle that under-reports actual progress — a test run that
     # drops from 17 failing tests to 3 looks identical (fc=1 either way),
-    # masking convergence and starving the divergence detector. Scan members
+    # masking convergence. Scan members
     # whose plugin declares capabilities.detailed_failure_count (the code's,
     # ADR-078 §2); read the artifact + field it specifies (no literal names).
     local _dfc_plugins_root="${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" _dfc_ts _dfc_manifest _dfc_artifact _dfc_field
@@ -884,7 +860,7 @@ _cycle_iter_dispatch() {
 # (b) operator-fd-2 exit banner via registered `cycle_exit_hook`.
 # Silent-failure mitigation #8: this is the SINGLE choke point for cycle exit
 # banner emission. All inline `cycle.complete` emit sites (max_iterations,
-# plateau, divergence, aborted) route through here OR explicitly invoke the
+# aborted) route through here OR explicitly invoke the
 # hook themselves; the runner calls it once after cycle_orchestrator_run as a
 # backstop for paths the orchestrator didn't already cover (defensive — the
 # event is idempotent at this layer since it carries reason; duplicate fd-2

@@ -95,7 +95,10 @@ def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entri
           | ([($r | targets($m; $kindof))[] | select(. as $s | $rp | index([$s]) | not)]) as $t
           | (if any($r.statuses[]; .by as $b | (.state as $st | ($rules[$r.kind].repoints // []) | index([$st]) | not) and ($t | index([$b]))) then [$m.px[$r.id[0:2]] // $r.by] else $t end) as $w
           | {key: .id, value: {done: false, waits: $w, nobody: (if ($t | length) == 0 then ($r | f_kinds) else null end)}}
-        else [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)] as $w
+        # A record in a state its raiser owes a move from (raiser_owes: a
+        # requirement in rejudge) waits on its raiser first (audit D2/D3).
+        else ((if ($rules[$r.kind].raiser_owes // []) | index([$r.state]) then [$m.px[$r.id[0:2]] // $r.by] else [] end)
+              + [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)]) as $w
         | {key: .id, value: {done: (($w | length) == 0 and ($named[.id] | not)), waits: $w, nobody: null}} end] | from_entries;
 # The one router (audit B: F1, D1, F2, F31): what the stage writing as $by (its
 # manifest id $self) is shown, over the view, each {r, how, g} (g: the group,

@@ -24,6 +24,10 @@
 # RI6 [change] a dispatched stage whose index could not be written reads no
 #              folder: it stops, saying the index was not written (a stage
 #              run by hand, with no list handed on, reads its folders)
+# RI7 [change] the dispatch hands on the index's inputs too
+#              (ZBUILD_STAGE_INPUT_PATHS, a path a line, in the index's order),
+#              and a search of a stage's earlier outputs lists them from it with
+#              no process (audit D2/D3: ADR-065, a search an input, not a jq)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,6 +42,8 @@ source "$REPO_ROOT/core/plugin-registry/registry.sh" >/dev/null 2>&1
 source "$REPO_ROOT/core/pipeline/input-resolve.sh"
 # shellcheck source=../../scripts/lib/stage-record-answers.sh
 source "$REPO_ROOT/scripts/lib/stage-record-answers.sh"
+# shellcheck source=../../scripts/lib/earlier-output.sh
+source "$REPO_ROOT/scripts/lib/earlier-output.sh"
 print_test_header "records files only through the input index, by declared type (audit B)"
 setup_test_env "stage-records-index"
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS ZBUILD_INPUTS_FLOW 2>/dev/null || true
@@ -169,6 +175,16 @@ assert_eq "[RI6] a dispatched stage with no index reads no folder: refused" "1|0
 assert_contains "[RI6] ...saying the index was not written" "$_ZB_ABOUT_WHY" "the engine wrote no input index"
 _r6=(); ( unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS; zb_stage_index_records_v _r6 "$S6/artifacts"; printf '%s|%s' "$?" "${#_r6[@]}" > "$TEST_TEMP_DIR/r6b" )
 assert_eq "[RI6] run by hand (no list handed on): its folders' records files" "0|1" "$(cat "$TEST_TEMP_DIR/r6b")"
+
+print_test_section "RI7: the index's inputs handed on, listed with no process"
+_inputs_stage_env user "$PR" "$STATE" > /dev/null 2>&1
+assert_eq "[RI7] ZBUILD_STAGE_INPUT_PATHS: the index's inputs, a line each, in its order" \
+    "$(jq -r '.inputs // {} | .[] | if type == "array" then .[] else . end | select(type == "string")' "$ZBUILD_STAGE_INPUTS")" \
+    "${ZBUILD_STAGE_INPUT_PATHS-<unset>}"
+_r7=(); PATH="" _eo_candidates_v _r7
+assert_eq "[RI7] a search lists them from it, a quote and a space kept, no process" \
+    "$ZBUILD_STAGE_INPUT_PATHS" "$(printf '%s\n' ${_r7[@]+"${_r7[@]}"})"
+unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS
 
 cleanup_test_env
 print_test_results

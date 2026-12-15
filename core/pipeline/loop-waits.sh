@@ -14,6 +14,30 @@ declare -F zb_records_seen_run_v >/dev/null 2>&1 || source "$_ZB_LW_ROOT/scripts
 # record-file.sh loads record-view.sh and the shapes and helpers it uses.
 declare -F zb_rec_done_v >/dev/null 2>&1 || source "$_ZB_LW_ROOT/scripts/lib/record-file.sh"
 
+# zb_run_records_files_v <array-var> <plugins_root> <state_dir> — the run's
+# records files: the outputs a stage of the run declares records.json@2, as the
+# input index lists them, that are there — never any file named *-records.json
+# (audit C2). None when the run's stages are unknown.
+zb_run_records_files_v() {
+    local -n _zrf="$1"; local _zrf_id _zrf_p
+    _zrf=()
+    # No records file at all: nothing to list, and no index built (no process).
+    local -a _zrf_any=("$3"/artifacts/*-records.json)
+    [[ -e "${_zrf_any[0]}" ]] || return 0
+    # Read after the runner exits (a workflow's closing comment), no stage list
+    # is given: the run's stages are the ones its state names (D-2 review).
+    local ZBUILD_INPUTS_FLOW="${ZBUILD_INPUTS_FLOW:-}"
+    if [[ -z "$ZBUILD_INPUTS_FLOW" ]] && ! { declare -p _TPL_STAGES >/dev/null 2>&1 && (( ${#_TPL_STAGES[@]} > 0 )); }; then
+        ZBUILD_INPUTS_FLOW="$(jq -r '.stage_statuses // {} | keys | join(" ")' "$3/pipeline-state.json" 2>/dev/null)" || ZBUILD_INPUTS_FLOW=""
+    fi
+    _inputs_build_producer_index "$2" "$3"
+    for _zrf_id in "${!_IR_TYPE[@]}"; do
+        [[ "${_IR_TYPE[$_zrf_id]}" == records.json@2 ]] || continue
+        while IFS= read -r _zrf_p; do [[ -n "$_zrf_p" && -e "$_zrf_p" ]] && _zrf+=("$_zrf_p"); done <<< "${_IR_PATHS[$_zrf_id]:-}"
+    done
+    return 0
+}
+
 # _zb_lw_done <plugins_root> <state_dir> — the done rule over the run's
 # records files: _ZB_LW_WAITS, a line for each open record that waits on a
 # stage, "<id> <stage> <stage>…" (an open finding: the stages it is meant for),
@@ -24,18 +48,14 @@ declare -F zb_rec_done_v >/dev/null 2>&1 || source "$_ZB_LW_ROOT/scripts/lib/rec
 # _ZB_LOOP_WAITS_WHY, when the run's stages are unknown (no template) or a file
 # cannot be read — never taken as nothing open.
 _zb_lw_done() {
-    local _zld_root="$1" _zld_sd="$2" _zld_id _zld_p _zld_seen="" _zld_mk="" _zld_done
+    local _zld_root="$1" _zld_sd="$2" _zld_p _zld_seen="" _zld_mk="" _zld_done
     _ZB_LW_WAITS=""; _ZB_LW_NOBODY=""; _ZB_LOOP_WAITS_WHY=""; _ZB_LW_OPEN_N=0; _ZB_LW_ALL_N=0
     # The run's stages first: with none known, nothing is taken as done.
     if ! zb_records_seen_run_v _zld_seen || ! zb_records_makers_run_v _zld_mk; then
         _ZB_LOOP_WAITS_WHY="the run's stages cannot be read (no template)"; return 1
     fi
-    _inputs_build_producer_index "$_zld_root" "$_zld_sd"
     local -a _zld_files=()
-    for _zld_id in "${!_IR_TYPE[@]}"; do
-        [[ "${_IR_TYPE[$_zld_id]}" == records.json@2 ]] || continue
-        while IFS= read -r _zld_p; do [[ -n "$_zld_p" && -e "$_zld_p" ]] && _zld_files+=("$_zld_p"); done <<< "${_IR_PATHS[$_zld_id]:-}"
-    done
+    zb_run_records_files_v _zld_files "$_zld_root" "$_zld_sd"
     (( ${#_zld_files[@]} )) || return 0
     # The same records as the last read (the run's end right after its last
     # loop's check): its answer, no jq (ADR-065). Read by the shell, no process.

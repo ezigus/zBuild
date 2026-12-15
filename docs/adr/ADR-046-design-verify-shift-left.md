@@ -108,7 +108,7 @@ review_lenses → review-aggregator → pr`.
   `config/templates/simple.yaml`; `design-gate` added to the canonical stage list in
   `core/pipeline/template.sh` (between `design` and `impact`).
 - Events: `design_gate.pass` / `design_gate.fail` registered in `config/event-schema.json`.
-- Tests: `tests/unit/design-gate-test.sh` (C1–C6 red-first + report-all + rc=0 + classifier);
+- Tests: `tests/unit/design-gate-test.sh` *(removed with what it tested)* (C1–C6 red-first + report-all + rc=0 + classifier);
   `tests/unit/template-simple-yaml-test.sh` re-pinned to the 18-stage / 8-dispatch-unit shape.
 
 ## Amendment (#1219, 2026-07-04) — design_verify_cycle is the route_back target for design-rooted acceptance failures
@@ -149,7 +149,7 @@ still-tautological SPEC hard-fails cleanly after one re-author pass — no ping-
 - **C4 CODE-HAS-TESTFILE** applies to `[code]` requirements only (and the old `[change]`). Existence is still checked later, by the acceptance gate (#1649).
 - **C6 GUARD-BASELINE** (#1777) is removed with `[guard]`. The design-gate runs nothing again, and its result has no `guard_precheck` block.
 
-The feedback file says each of these in plain words (#2269). Verification: `tests/unit/design-gate-test.sh` G1–G6, `tests/unit/design-gate-feedback-plain-test.sh`.
+The feedback file says each of these in plain words (#2269). Verification: `tests/unit/design-gate-test.sh` *(removed with what it tested)* G1–G6, `tests/unit/design-gate-feedback-plain-test.sh` *(removed with what it tested)*.
 
 ### Amendment (2026-10-05, #2306) — C7 every issue requirement is covered (ADR-070)
 

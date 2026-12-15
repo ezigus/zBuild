@@ -97,9 +97,9 @@ $_data
     local rc=0
     _DESIGN_ISSUE="$_issue" _DESIGN_RECF="$rec"
     printf '0' > "$reply_copy.rc" 2>/dev/null || true
-    # The issue's texts as they stand: what a question of design's is about (audit D5/F22).
-    # Read in its hook's own jq (ADR-065).
-    _DESIGN_REQF="$_req_f"
+    # The issue's texts as they stand (hydrate's records, audit D2/D3): what a
+    # question of design's is about (audit D5/F22). Read in its hook's own jq (ADR-065).
+    _DESIGN_TEXTSF="$(earlier_issue_texts_file "$artifact_dir" "${state_dir:-}" 2>/dev/null)" || _DESIGN_TEXTSF=""
     zb_rec_call_take "$rec" "$msg" "$(_design_stage_json)" _design_hold "$_composed" "${_DESIGN_TIER:-T2}" "$reply_copy" > /dev/null 2> "${ZBUILD_STAGE_SCRATCH:-$artifact_dir}/design-take.err" || rc=$?
     if (( rc == 4 )); then
         (( _ZB_REC_TAKE_ASK_RC == 130 )) && { warn "_design_stage_run_inner: the model call was interrupted (SIGINT) — propagating abort"; return 130; }

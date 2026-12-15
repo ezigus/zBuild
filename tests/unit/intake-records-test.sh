@@ -28,6 +28,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source=../lib/test-helpers.sh
 source "$SCRIPT_DIR/../lib/test-helpers.sh"
 setup_test_env "intake-records"
+# The run's stages, so its records files are known (audit C2: never any *-records.json).
+export ZBUILD_INPUTS_FLOW="hydrate intake issue-acceptance build test"
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 
@@ -41,8 +43,8 @@ A9="$TEST_TEMP_DIR/a9"; mkdir -p "$A9/intake-records.json"   # a folder where th
   export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
   source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
   _route_call_claude() {   # the model, at our innermost wrapper (ADR-012)
-      if [[ "$2" == *"Your job: check the list"* ]]; then _ROUTE_RESPONSE='LOOP_COMPLETE'; else _ROUTE_RESPONSE=$'RQFLAG: open — Add a flag.\nsource: RQTEXT-1:2'; fi; return 0; }
-  _intake_write_requirements "$A9" '{"title":"t","body":"Add a flag."}'
+      if [[ "$2" == *"Your job: check the list"* ]]; then _ROUTE_RESPONSE='LOOP_COMPLETE'; else _ROUTE_RESPONSE=$'RQFLAG: open — Add a flag.\nsource: HYTEXT-1:2'; fi; return 0; }
+  _intake_write_requirements "$A9" '{"title":"t","body":"Add a flag."}' "$(zb_test_issue_texts "$A9" '{"title":"t","body":"Add a flag."}')"
   printf '%s|%s' "$?" "${_INTAKE_REQ_OUTCOME:-}" > "$TEST_TEMP_DIR/ir9"; printf '%s' "${_INTAKE_REQ_WHY:-}" > "$TEST_TEMP_DIR/ir9-why" ) >/dev/null 2>&1
 assert_eq "[IR9] intake ends broken" "1|broken" "$(cat "$TEST_TEMP_DIR/ir9" 2>/dev/null)"
 assert_contains "[IR9] ...saying the records could not be kept, in the library's words" "$(cat "$TEST_TEMP_DIR/ir9-why" 2>/dev/null)" "intake-records.json"
@@ -50,7 +52,7 @@ assert_contains "[IR9] ...saying the records could not be kept, in the library's
 print_test_section "IR10: open items"
 SD="$TEST_TEMP_DIR/sd"; mkdir -p "$SD/artifacts" "$SD/saved"
 zb_test_requirements "$SD/artifacts" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."},{"id":"RQCODE-1","text":"Keep the exit code."}]}' > /dev/null
-cp "$SD/artifacts/intake-records.json" "$SD/saved/"
+cp "$SD/artifacts/intake-records.json" "$SD/saved/" "$SD/artifacts/hydrate-records.json" "$SD/saved/"
 # shellcheck source=../../scripts/lib/run-status-records.sh
 source "$REPO_ROOT/scripts/lib/run-status-records.sh"
 # The stages of the run that see each kind, made by their writer from the stages' manifests.
@@ -72,9 +74,9 @@ _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] a requirement no stage that sees its kind has stated its status on is an open item" "RQCODE-1 RQFLAG-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 assert_eq "[IR10] ...saying which stage it waits on" "yes" "$(jq -r 'if all(.[]; .text | contains("waits on issue-acceptance")) then "yes" else "no" end' <<< "$_oi")"
 # The stage that sees it (in its own records file) states RQFLAG-1 holds.
-zb_rec_answer "$SD/artifacts/judge-records.json" issue-acceptance \
+zb_rec_answer "$SD/artifacts/issue-acceptance-records.json" issue-acceptance \
     "$(zb_rec_message engine issue-acceptance RQFLAG-1 RQFLAG-1 "$SD/artifacts/intake-records.json")" RQFLAG-1 holds "the flag is added" > /dev/null
-cp "$SD/artifacts/judge-records.json" "$SD/saved/"
+cp "$SD/artifacts/issue-acceptance-records.json" "$SD/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] every stage that sees it has stated its status since its latest change: done, no open item" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 # A finding another stage raises about RQFLAG-1 keeps it open until its raiser closes it.
@@ -94,13 +96,12 @@ assert_eq "[IR10] its raiser closes the finding: neither is an open item" "RQCOD
 
 # A rerun: the runner marks the run's start; intake keeps the list unchanged.
 mkdir -p "$SD/runtime"; touch "$SD/runtime/run-start"; touch -t 202001010000 "$SD/artifacts/intake-records.json"
-( source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"; _t=""; source "$REPO_ROOT/plugins/agent/intake/lib/texts.sh"
-  _ireq_texts_v _t '{"title":"the issue","body":"Add a flag.\n\nKeep the exit code."}'; _ireq_texts_records_write "$SD/artifacts/intake-records.json" "$_t" )
+( source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"; _ireq_rejudge_write "$SD/artifacts/intake-records.json" "$SD/artifacts/hydrate-records.json" )
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] a list kept on a rerun is still this run's open items" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 SH="$TEST_TEMP_DIR/sdh"; mkdir -p "$SH/artifacts" "$SH/saved"
 zb_test_requirements "$SH/artifacts" '{"requirements":[{"id":"RQHIGH-1","text":"Run at high speed."}]}' > /dev/null
-zb_rec_answer "$SH/artifacts/judge-records.json" issue-acceptance \
+zb_rec_answer "$SH/artifacts/issue-acceptance-records.json" issue-acceptance \
     "$(zb_rec_message engine issue-acceptance RQHIGH-1 RQHIGH-1 "$SH/artifacts/intake-records.json")" RQHIGH-1 holds "fast" > /dev/null
 cp "$SH"/artifacts/*.json "$SH/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SH"
@@ -108,7 +109,7 @@ assert_eq "[IR10] a done id the drawing escapes is no open item" "[]" "$_oi"
 unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
 # The stages that see each kind cannot be worked out (no template): nothing is taken as done.
 _oi=""; _ost=""; ( unset _TPL_SOURCE_FILE; rsc_records_items_v _oi _ost "$SH"; printf '%s' "$_oi" > "$TEST_TEMP_DIR/ir10u" )
-assert_eq "[IR10] when the stages that see a kind cannot be worked out, every record stays an open item, the issue text too" "RQHIGH-1 RQTEXT-1" "$(jq -r '[.[].ref | gsub("\u200b"; "")] | sort | join(" ")' "$TEST_TEMP_DIR/ir10u" 2>/dev/null)"
+assert_eq "[IR10] when the stages that see a kind cannot be worked out, every record stays an open item, the issue text too" "HYTEXT-1 RQHIGH-1" "$(jq -r '[.[].ref | gsub("\u200b"; "")] | sort | join(" ")' "$TEST_TEMP_DIR/ir10u" 2>/dev/null)"
 
 print_test_section "IR11: a failed try after its records were written"
 A11="$TEST_TEMP_DIR/a11"; mkdir -p "$A11"

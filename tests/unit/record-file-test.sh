@@ -19,7 +19,8 @@
 # F3 [change] a file holds one stage's records: a write by another is refused
 # F4 [change] the raiser moves, rewords and sets fields by its kind's rules; a
 #             refused change is named, lists the moves there are, and leaves
-#             the file as it was
+#             the file as it was; a field set to null is removed, kept in its
+#             history (audit D6: a note held again drops its reason)
 # F5 [change] an answer to another stage's record, made from the message that
 #             carried it: one of its kind's words, the state seen, the record it
 #             answered (raised when, its text) and the text kept, with run and
@@ -37,9 +38,8 @@
 # F8 [change] (#2678) the file says when what it asks last changed ("asked":
 #             the stamp of that write): a record's words, state or fields; never
 #             an answer (a status among them), a finding, or its words said again
-# F9 [change] (#2550, #2678) a new record given the highest number its code
-#             has taken elsewhere ("taken": the repository's test tags) is
-#             numbered past it, and its counter goes on from there
+# F9 [change] (audit F5, C6 of D-2) a new record's number comes from its own
+#             file only: a "taken" number from elsewhere sets nothing
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -316,6 +316,10 @@ done <<'ROWS'
 ["not an object"]|not a change
 [{"op":"move","id":5,"to":"closed"}]|its id must be text
 ROWS
+_h4="$(jq '.records[0].history | length' "$_R")"
+zb_rec_field "$_R" test TEREFS-1 severity 'null' > /dev/null; _rc=$?
+assert_eq "[F4] a field set to null is removed" "0|false" "$_rc|$(jq -r '.records[0].fields | has("severity")' "$_R")"
+assert_eq "[F4] ...kept in its history" "$(( _h4 + 1 ))|severity" "$(jq -r '.records[0].history | "\(length)|\(.[-1].field // "")"' "$_R")"
 zb_rec_apply "$X" test 'not json' 2> "$T/f6b.err"; _rc=$?
 assert_eq "[F6] changes that are not a JSON list are refused" "1|yes" "$_rc|$(_yes grep -q 'the changes are not a JSON list' "$T/f6b.err")"
 zb_rec_apply "$X" test '[{"op": "drop", "id": "TEITEM-1"}]' 2> "$T/f6c.err"; _rc=$?
@@ -472,10 +476,8 @@ assert_eq "[F8] ...and so does a move" "moved" "$([[ "$(_ask)" != "$_a2" ]] && e
 # ── F9 ───────────────────────────────────────────────────────────────────────
 F9="$T/f9/design-records.json"; mkdir -p "$T/f9"
 _f9="$(zb_rec_apply "$F9" design '[{"op": "new", "kind": "design-part", "code": "DSCLM", "text": "one", "fields": {"type": "decision"}, "taken": 5}]' 2>&1)"
-assert_eq "[F9] a new record whose code has taken 5 elsewhere is DSCLM-6" "DSCLM-6" "$_f9"
+assert_eq "[F9] a new record given a number taken elsewhere is still its file's next: DSCLM-1" "DSCLM-1" "$_f9"
 zb_rec_new_v _id "$F9" design design-part DSCLM "two" '{"type": "decision"}'
-assert_eq "[F9] ...and the next one goes on from it" "DSCLM-7" "$_id"
-_f9="$(zb_rec_apply "$F9" design '[{"op": "new", "kind": "design-part", "code": "DSCLM", "text": "three", "fields": {"type": "decision"}, "taken": 2}]' 2>&1)"
-assert_eq "[F9] a taken number below the next changes nothing" "DSCLM-8" "$_f9"
+assert_eq "[F9] ...and the next one goes on from its file" "DSCLM-2" "$_id"
 
 print_test_results

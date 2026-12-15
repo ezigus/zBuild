@@ -77,9 +77,16 @@ _map_write_summary() {
         line="- ${elems[$i]}: $outcome${reason:+ — $reason}"
         body+="$line"$'\n'
         # One line per member on the run's log, in the status row's words
-        # (audit C4): finished, or its own word and why (ADR-078 §6).
+        # (audit C4): finished, failed by the one rule when something open waits
+        # on it (audit C5 of D-2), or its own word and why (ADR-078 §6).
         local _ml
-        if [[ "$outcome" == pass || "$outcome" == fail ]]; then _ml="✓ ${elems[$i]} — finished"
+        if [[ "$outcome" == pass || "$outcome" == fail ]]; then
+            _ml="✓ ${elems[$i]} — finished"
+            declare -F zb_stage_failed >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../loop-waits.sh" 2>/dev/null || true
+            if declare -F zb_stage_failed >/dev/null 2>&1 \
+                && zb_stage_failed "${ZBUILD_PLUGINS_ROOT:-${BASH_SOURCE[0]%/*}/../../../plugins}" "$state_dir" complete "$outcome" "${elems[$i]}"; then
+                _ml="✗ ${elems[$i]} — failed — $_ZB_STAGE_FAILED_WHY"
+            fi
         else _ml="✗ ${elems[$i]} — $outcome${reason:+: $reason}"; fi
         printf '%s\n' "$_ml" >&"${ZBUILD_STAGE_IO_FD:-2}" || true
         if [[ -n "${ZBUILD_SEQ_PREFIX:-}" ]]; then

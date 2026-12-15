@@ -34,9 +34,10 @@ rsc_row_word_v() {
         return 0
     fi
     _rww="**finished**"; [[ "$_w_v" == failed ]] && _rww="**failed**"
-    _w_rf=("$_w_sd"/artifacts/*-records.json); [[ -e "${_w_rf[0]}" ]] || return 0
+    _w_rf=("$_w_sd"/artifacts/*-records.json); [[ -e "${_w_rf[0]}" ]] || return 0   # none: no load, no process
     declare -F _zb_lw_done >/dev/null 2>&1 || source "$_RSC_ROOT/core/pipeline/loop-waits.sh" 2>/dev/null || return 0
     local _w_root="${ZBUILD_PLUGINS_ROOT:-$_RSC_ROOT/plugins}"
+    zb_run_records_files_v _w_rf "$_w_root" "$_w_sd"; (( ${#_w_rf[@]} )) || return 0
     # A read that failed is never frozen: the row is drawn again once it reads.
     if ! _zb_lw_done "$_w_root" "$_w_sd"; then
         _RSC_RECORDS_UNSAVED=1; _rww="**failed** — ${_ZB_LOOP_WAITS_WHY:-its records cannot be read}"; return 0
@@ -44,7 +45,8 @@ rsc_row_word_v() {
     declare -F _tpl_flow_leaves_v >/dev/null 2>&1 && _tpl_flow_leaves_v _w_lv "$_w_st"
     (( ${#_w_lv[@]} )) || _w_lv=("$_w_st")
     _zb_lw_ids_v _w_ids "$_w_root" "${_w_lv[@]}"; [[ "$_w_ids" == " " ]] && _w_ids=" $_w_st "
-    for _w_f in "$_w_sd"/saved/*-records.json; do
+    for _w_f in "${_w_rf[@]}"; do
+        _w_f="$_w_sd/saved/${_w_f##*/}"
         [[ -f "$_w_f" ]] && { _w_l=""; IFS= read -r -d '' _w_l < "$_w_f" || true; _w_sv+="$_w_l"; }
     done
     while IFS= read -r _w_l; do
@@ -85,126 +87,21 @@ rsc_records_count_v() {
 }
 
 # rsc_row_findings_v <var> <state_dir> <stage> [result_path] — what a try that
-# did not pass found (ADR-064 §4, #2476, #2480; "found", audit C4): "found: <the
-# finding>", or the requirements and SPECs several are about ("found: `LOOP-1`,
-# `GUAR-2`"), else "found: <n> findings", and what more there is folded
-# under it; empty
-# when its result holds none. The
-# result is the stage's primary output (a map member's is named on its event),
-# else `artifacts/<stage>-result.json`. A finding is its text, as
-# stage_findings_json writes it, or a lens's severity, message and file.
-# #2627 (ADR-064 §4): a stage with more than one result (the test stage: the
-# suite's and the acceptance check's) shows every finding its try wrote —
-# each of its other JSON outputs that this run of the stage wrote
-# (stage_result_is_current) and that did not pass, as open_items_json reads a
-# check's result. A finding's routed copies (outputs by topic) carry no outcome
-# and are not read, so each is listed once; a result that does not parse is
-# left out and the rest are read.
+# did not pass raised and is still open (ADR-064 §4; audit C4): its stage's
+# records, drawn from the saved copy (an id only once saved, #2677 R6); empty
+# when it keeps none, or for a map member's row (one given its result). A
+# result holds no findings list (audit D-2): only records are read.
 rsc_row_findings_v() {
-    local _rfv_p="${4:-}" _rfv_m="" _rfv_raw="" _rfv_l _rfv_x _rfv_c _rfv_rec="" _rfv_n=0
-    local -a _rfv_fs=() _rfv_out=()
+    local _rfv_l _rfv_rec="" _rfv_n=0
     printf -v "$1" '%s' ""
-    # #2677 R6: a stage that keeps records shows its open ones, drawn from the
-    # saved copy (an id only once saved). A map member's row reads its result.
-    if [[ -z "${4:-}" ]] && declare -F rsc_records_v >/dev/null 2>&1; then
-        rsc_records_v _rfv_rec "$2" "$3"
-        if [[ -n "$_rfv_rec" ]]; then
-            while IFS= read -r _rfv_l; do [[ "$_rfv_l" == "- **"* ]] && _rfv_n=$((_rfv_n + 1)); done <<< "$_rfv_rec"
-            # Audit C4 (F33): what it raised and is still open, never "what failed".
-            if (( _rfv_n == 1 )); then _rfv_l="${_rfv_rec%%$'\n'*}"; _rfv_l="open: ${_rfv_l#- }"
-            else _rfv_l="open: $_rfv_n records"; fi
-            printf -v "$1" '%s\n<details><summary>open records</summary>\n\n%s\n\n</details>' "$_rfv_l" "$_rfv_rec"
-            return 0
-        fi
-    fi
-    if [[ -z "$_rfv_p" ]] && declare -F _inputs_stage_manifest_v >/dev/null 2>&1 \
-            && declare -F _verdict_primary_output_path_v >/dev/null 2>&1; then
-        _inputs_stage_manifest_v _rfv_m "$3" "${ZBUILD_PLUGINS_ROOT:-$_RSC_ROOT/plugins}" 2>/dev/null || true
-        [[ -n "$_rfv_m" && -f "$_rfv_m" ]] && _verdict_primary_output_path_v _rfv_raw "$_rfv_m"
-        [[ -n "$_rfv_raw" ]] && _rfv_p="$(_inputs_output_paths "$3" "$_rfv_raw" "$2" 2>/dev/null || true)"
-    fi
-    [[ -n "$_rfv_p" && -s "$_rfv_p" ]] || _rfv_p="$2/artifacts/${3}-result.json"
-    [[ -s "$_rfv_p" ]] && _rfv_fs=("$_rfv_p")
-    # A map member's row reads its own result only; another stage's, each of
-    # its results.
-    if [[ -z "${4:-}" && -n "$_rfv_m" ]] && declare -F _verdict_resolve_path_v >/dev/null 2>&1; then
-        _rsc_stage_json_outputs_v _rfv_out "$_rfv_m"
-        for _rfv_x in ${_rfv_out[@]+"${_rfv_out[@]}"}; do
-            _verdict_resolve_path_v _rfv_x "$_rfv_x" "$2"
-            [[ "$_rfv_x" != "$_rfv_p" && "$_rfv_x" != *'${'* && -s "$_rfv_x" ]] || continue
-            declare -F stage_result_is_current >/dev/null 2>&1 \
-                && ! stage_result_is_current "$2" "$3" "$_rfv_x" && continue
-            _rfv_fs+=("$_rfv_x")
-        done
-    fi
-    [[ ${#_rfv_fs[@]} -gt 0 ]] || return 0
-    # Read by the shell: the comment renders on every tick (ADR-065 §5).
-    local _rfv_one=""; _rfv_c=""
-    for _rfv_x in "${_rfv_fs[@]}"; do IFS= read -r -d '' _rfv_one < "$_rfv_x" || true; _rfv_c+="$_rfv_one"; done
-    [[ "$_rfv_c" == *'"findings"'* ]] || return 0
-    # #2480: one finding heads the row, the rest of its lines folded; several
-    # are named by the id each is about, or counted (by severity when they
-    # carry one), and each is listed once.
-    local _rfv_jq="$_RSC_JQ_ESC${_OPEN_ITEMS_JQ_PASSED:-def passed: false;}"'[ inputs as $r | input_filename as $fn | $r
-            | select(type == "object" and ($fn == $prim or (passed | not)))
-            | ((.data.findings // .findings // [])[]? | select(type == "object")
-            | {sev: (if (.severity | type) == "string" then (.severity | ascii_downcase) else null end),
-               t: (if (.text | type) == "string" then .text
-                   elif (.message | type) == "string" then
-                       (if (.severity | type) == "string" then "\(.severity): " else "" end) + .message
-                       + (if (.file // "unknown") != "unknown" then " (\(.file)\(if .line then ":\(.line)" else "" end))" else "" end)
-                   else null end)}
-            | select(.t != null) | .t |= (gsub("\r"; "") | gsub("\n+$"; "") | esc) | select(.t | test("[^[:space:]]"))) ] as $f
-        | if ($f | length) == 0 then ""
-          elif ($f | length) == 1 then
-            ($f[0].t | split("\n")) as $ls
-            | "found: " + ($ls[0] | gsub("\\|"; "\\|"))
-              + (if ($ls | length) > 1 then
-                  "\n<details><summary>found</summary>\n\n- " + ($ls[1:] | join("\n  ")) + "\n\n</details>"
-                else "" end)
-          else
-            ([$f[] | .sev | select(. != null)]) as $sv
-            | (["critical", "high", "medium", "low"]
-               | map(. as $k | ([$sv[] | select(. == $k)] | length) as $c | select($c > 0) | "\($c) \($k)")) as $cnt
-            # The requirement or SPEC each is about: the first id on its first
-            # line. Named when every finding has one and none has a severity.
-            | [$f[] | .t | split("\n")[0]
-               | [match("(?<![A-Za-z0-9-])[A-Z][A-Z0-9]{2,5}-[0-9]+(?![0-9])"; "g").string][0]] as $ids
-            | (if ($sv | length) == 0 and all($ids[]; . != null)
-               then "found: " + ($ids | reduce .[] as $i ([]; if index([$i]) then . else . + [$i] end)
-                                           | map("`" + . + "`") | join(", "))
-               else "found: \($f | length) findings" + (if ($cnt | length) > 0 then ": " + ($cnt | join(", ")) else "" end) end)
-              + "\n<details><summary>found</summary>\n\n"
-              + ([$f[] | "- " + (.t | gsub("\n"; "\n  "))] | join("\n")) + "\n\n</details>"
-          end'
-    # A result that does not parse (one being written, cut short) is left out;
-    # the rest are still read. Only then is each file read on its own.
-    if ! _rfv_l="$(jq -rn --arg prim "$_rfv_p" "$_rfv_jq" "${_rfv_fs[@]}" 2>/dev/null)"; then
-        local -a _rfv_ok=()
-        for _rfv_x in "${_rfv_fs[@]}"; do jq -e . "$_rfv_x" >/dev/null 2>&1 && _rfv_ok+=("$_rfv_x"); done
-        _rfv_l=""
-        [[ ${#_rfv_ok[@]} -gt 0 ]] && { _rfv_l="$(jq -rn --arg prim "$_rfv_p" "$_rfv_jq" "${_rfv_ok[@]}" 2>/dev/null)" || _rfv_l=""; }
-    fi
-    [[ -n "$_rfv_l" ]] || return 0
-    _rsc_code_labels_v _rfv_l "$_rfv_l"
-    printf -v "$1" '%s' "$_rfv_l"
-}
-
-# _rsc_stage_json_outputs_v <array> <manifest> — the raw path of each JSON
-# output the manifest declares, read by the shell.
-_rsc_stage_json_outputs_v() {
-    local -n _rsjo="$1"; local _rsj_l _rsj_in=0 _rsj_p
-    _rsjo=()
-    [[ -r "$2" ]] || return 0
-    while IFS= read -r _rsj_l || [[ -n "$_rsj_l" ]]; do
-        if [[ "$_rsj_l" =~ ^outputs:[[:space:]]*$ ]]; then _rsj_in=1; continue; fi
-        (( _rsj_in )) || continue
-        [[ "$_rsj_l" =~ ^[A-Za-z_] ]] && break
-        [[ "$_rsj_l" =~ ^[[:space:]]+path:[[:space:]]*([^[:space:]#]+) ]] || continue
-        _rsj_p="${BASH_REMATCH[1]}"; _rsj_p="${_rsj_p//\"/}"; _rsj_p="${_rsj_p//\'/}"
-        [[ "$_rsj_p" == *.json ]] && _rsjo+=("$_rsj_p")
-    done < "$2"
-    return 0
+    [[ -z "${4:-}" ]] && declare -F rsc_records_v >/dev/null 2>&1 || return 0
+    rsc_records_v _rfv_rec "$2" "$3"
+    [[ -n "$_rfv_rec" ]] || return 0
+    while IFS= read -r _rfv_l; do [[ "$_rfv_l" == "- **"* ]] && _rfv_n=$((_rfv_n + 1)); done <<< "$_rfv_rec"
+    # Audit C4 (F33): what it raised and is still open, never "what failed".
+    if (( _rfv_n == 1 )); then _rfv_l="${_rfv_rec%%$'\n'*}"; _rfv_l="open: ${_rfv_l#- }"
+    else _rfv_l="open: $_rfv_n records"; fi
+    printf -v "$1" '%s\n<details><summary>open records</summary>\n\n%s\n\n</details>' "$_rfv_l" "$_rfv_rec"
 }
 
 # _rsc_first_line_v <var> <summary_file> — the first line with a non-blank

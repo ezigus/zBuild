@@ -22,13 +22,20 @@
 #              stage that wrote it is stopped, the loop does not end done, and
 #              the run fails
 # LR6 [change] a template that gives a loop its own exit condition (exit_when,
-#              until, abort_when) is refused, naming it
+#              until, abort_when; plateau, divergence, velocity_plateau — audit
+#              C8, never read) is refused, naming it
 # LR7 [change] (audit C3) a finding still open at the run's end that waits on a
 #              stage whose manifest says stops_run, which ran before the loop and
 #              never runs again: the run ends person_needed:<that stage>
 # LR8 [guard]  (review on C3) the same with on_max: halt: what waits on a stage
 #              outside the loop never holds the loop, so the run still reaches
 #              its end and says so
+# LR10 [change] (S19 of D-2) a member whose last try is unusable (its tries
+#              ran out) did not finish: the loop does not end converged, and the
+#              run fails
+# LR9 [change] (audit C3 of D-2) a linear run (no loop dispatched: cycles off)
+#              ends by the records too: a finding still open at its end fails
+#              the run, naming it and the stage it waits on
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -198,10 +205,22 @@ assert_eq "[LR8] the loop is done (nothing waits on its members); the run fails 
 assert_contains "[LR8] ...and the stop line says the issue's words must change" "$(cat "$TEST_TEMP_DIR/run.out")" "stopped: the issue's words must change (no stage can change them)"
 cp "$TPL" "$REPO/.zbuild/templates/loop-records.yaml"; rm -rf "$ZBUILD_PLUGINS_ROOT/agent/pre"
 
+print_test_section "LR9: a linear run ends by the records too"
+ZBUILD_CYCLES_ENABLED=0 TEST_FAILS=9 _run
+assert_eq "[LR9] each stage ran once, in a line" "1" "$(_rounds)"
+assert_eq "[LR9] the run fails at its end, naming the finding and the stage it waits on" "failed|open: TEFAIL-1 waits on build" "$_END"
+ZBUILD_CYCLES_ENABLED=0 TEST_FAILS=0 _run
+assert_eq "[LR9] ...and with nothing open it succeeds" "success" "${_END%%|*}"
+
+print_test_section "LR10: a member whose last try is unusable"
+TEST_FAILS=0 TEST_VERDICT=unusable _run
+assert_eq "[LR10] the loop does not end converged" "no" "$([[ "$_OUTCOME" == converged ]] && echo yes || echo no)"
+assert_eq "[LR10] ...and the run fails" "failed" "${_END%%|*}"
+
 print_test_section "LR6: a loop's own exit condition is refused"
 # shellcheck source=../../core/pipeline/template.sh
 source "$REPO_ROOT/core/pipeline/template.sh"
-for _k in exit_when until abort_when; do
+for _k in exit_when until abort_when plateau divergence velocity_plateau; do
     awk -v k="$_k" '{ print } /^  on_max: continue$/ { print "  " k ": { stage: test, field: verdict, op: eq, value: pass }" }' "$TPL" > "$TEST_TEMP_DIR/$_k.yaml"
     _TPL_STAGES=(); _TPL_CYCLES=()
     _err="$(load_template "$TEST_TEMP_DIR/$_k.yaml" 2>&1 >/dev/null)"; _rc=$?

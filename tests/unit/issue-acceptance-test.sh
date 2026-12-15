@@ -106,7 +106,7 @@ _setup() {
     printf '%s\n' 'diff --git a/p.sh b/p.sh' '+gate="$(jq -r .inputs.gate "$ZBUILD_STAGE_INPUTS")"' > "$_in/diff.patch"
     zb_test_test_run_output "$_in" pass 1 0 >/dev/null
     # The index as the dispatch hands it: its records files by declared type.
-    _IX=("intake_records=$_in/intake-records.json" "intake_result=$_in/intake-result.json" "design_records=$_in/design-records.json" \
+    _IX=("hydrate_records=$_in/hydrate-records.json" "intake_records=$_in/intake-records.json" "intake_result=$_in/intake-result.json" "design_records=$_in/design-records.json" \
         "diff_patch=$_in/diff.patch" "test_results=$_in/test-results.json")
     zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
     # #2482: no git repository, so no branch diff — the index's diff.patch is the change.

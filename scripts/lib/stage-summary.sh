@@ -18,32 +18,6 @@ _ZBUILD_STAGE_SUMMARY_SH_LOADED=1
 # shellcheck source=item-ids.sh
 source "${BASH_SOURCE[0]%/*}/item-ids.sh"
 
-# ─── stage_findings_json — one finding per line on stdin → [{n, text}] ──────
-# #2271 (ADR-068): a check lists what it found as numbered items in its result
-# (`data.findings`), so later stages can answer each one and the check that
-# opened it can close it. Blank lines are skipped; numbering starts at 1.
-# #2470: a finding of several lines (a SPEC shown whole) comes as one line with
-# its lines joined by a record separator (\x1e), and keeps them. #2556 (ADR-071
-# §1): a finding names no topic of its own — its output's topic decides who
-# reads it.
-# #2574 (ADR-068 §5): with <dir> and <code>, each finding also gets its id
-# (zb_fids, item-ids.sh): the same finding keeps it, numbered in the same jq.
-stage_findings_json() {
-    local _sfj_reg="" _sfj_out="" _sfj_f="" _sfj_r=""
-    if ! zb_findings_reg_v _sfj_reg "${1:-}" "${2:-}"; then
-        jq -R -s -c '[ split("\n")[] | sub("^\\s+"; "") | sub("\\s+$"; "") | select(length > 0) ]
-             | to_entries | map({n: (.key + 1), text: (.value | gsub("\u001e"; "\n"))})' 2>/dev/null || printf '[]'
-        return 0
-    fi
-    _sfj_out="$(jq -R -s -r --arg reg "$_sfj_reg" --arg code "$2" "$_ZB_FINDING_IDS_JQ"'
-        [ split("\n")[] | sub("^\\s+"; "") | sub("\\s+$"; "") | select(length > 0) ]
-        | to_entries | map({n: (.key + 1), text: (.value | gsub("\u001e"; "\n"))})
-        | if length == 0 then "[]", "-" else zb_fids($reg; $code) | (.out | tojson), (.r | tojson) end' 2>/dev/null)"
-    { IFS= read -r _sfj_f; IFS= read -r _sfj_r; } <<< "$_sfj_out"
-    [[ "$_sfj_r" == "{"* ]] && zb_findings_reg_put "$1" "$2" "$_sfj_r"
-    printf '%s' "${_sfj_f:-[]}"
-}
-
 # ─── stage_summary_write <path> <stage> <verdict> <reason> [body] ────────────
 # Writes the gate's summary on EVERY terminal verdict — pass, fail and skip.
 #

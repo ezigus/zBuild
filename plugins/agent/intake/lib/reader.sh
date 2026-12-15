@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# plugins/agent/intake/lib/reader.sh — intake's requirements, limits and issue texts, read by their fields: intake's
+# plugins/agent/intake/lib/reader.sh — intake's requirements and limits, read by their fields: intake's
 # reader, declared in its manifest and handed by the engine to every stage
 # (zb_reader_load; decided with the user 2026-12-07). Every other stage reads
 # these records through it, never a copy of its own.
@@ -15,22 +15,12 @@ declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../..
 # its own program (no process of its own), named by kind (a stage names no
 # other stage, ADR-055 §1): rq a requirement (a limit too), rq_open one still
 # to be met (open, or to be judged again), rq_listed one of those that is not a
-# limit; it_current the issue text in force; it_about($q), of a list of
-# records, the id of the current issue text whose latest words or parts hold
-# $q (spaces aside), else the first current one: what a question quoting $q is about
-# (audit A2: a finding is about one record).
+# limit. (The issue's texts are hydrate's: plugins/tool/hydrate/lib/reader.sh.)
 # shellcheck disable=SC2034  # read by other stages, after zb_reader_load
 ZB_REQUIREMENT_JQ='def rq: .kind == "requirement";
 def rq_open: rq and (.state == "open" or .state == "rejudge");
 def rq_listed: rq_open and .fields.limit != true;
 '
-# shellcheck disable=SC2034  # read by other stages, after zb_reader_load
-ZB_ISSUE_TEXT_JQ='def it_current: .kind == "issue-text" and .state == "current";
-def it_about($q): ($q | tostring | gsub("\\s+"; " ")) as $w | [.[]? | objects | select(it_current)] as $c
-  | (([$c[] | select(((([.history[]? | .text // empty] | last) // .text | tostring) + " " + ((.fields.parts // []) | map(tostring) | join(" ")))
-        | gsub("\\s+"; " ") | contains($w))][0]) // $c[0]) | .id;
-'
-
 # acceptance_requirements_list <intake-records.json>  (#2306, ADR-070 §4; #2678)
 # The issue's requirements as every stage is shown them: one `- <id>: <text>`
 # line each, in order — intake's requirement records not removed, each in its

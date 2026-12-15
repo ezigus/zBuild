@@ -49,6 +49,8 @@ export ZB_TEST_ISSUE="$ISSUE"
 _req() { zb_test_requirements "$TEST_TEMP_DIR/req" "{\"requirements\":[{\"id\":\"RQHOLD-1\",\"text\":\"$1\"}]}"; }
 RF="$(_req "$ISSUE")"
 export ZB_TEST_INTAKE_RECORDS="$RF"
+# The issue's texts, hydrate's, as run.sh finds them (audit D2/D3).
+_DESIGN_TEXTSF="$TEST_TEMP_DIR/req/hydrate-records.json"
 REC="$(zb_test_design "$TEST_TEMP_DIR/d" 'DSHOLD: proposed — the holder is shown in the run-status comment
 type: spec
 tag: code
@@ -81,12 +83,11 @@ assert_eq "[DR2] ...the question alone is to judge" "DSASKQ-1" "$(awk '/^TO JUDG
 print_test_section "DR1: the issue's text changes"
 _run "should not be asked"
 assert_eq "[DR1] the same issue: the question's kept verdict stands, no call" "0" "$_CALLS"
-# intake takes in the issue again, edited: its writer supersedes the text that
-# changed and keeps the new one (as intake does on a rerun).
+# hydrate reads the issue again, edited: its writer supersedes the text that
+# changed and keeps the new one (as hydrate does on a rerun, audit D2/D3).
 ISSUE='The holder is in the run-status comment, edited in place.'
-( source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-  _t=""; _ireq_texts_v _t "$(jq -nc --arg b "$ISSUE" '{title: "the issue", body: $b}')"
-  _ireq_texts_records_write "$RF" "$_t" ) || echo "fixture: the texts could not be written" >&2
+zb_test_issue_texts "$TEST_TEMP_DIR/req" "$(jq -nc --arg b "$ISSUE" '{title: "the issue", body: $b}')" > /dev/null \
+    || echo "fixture: the texts could not be written" >&2
 _run "DSASKQ-1: confirmed — the issue still leaves it open" "$OK"$'\n\nDSASKQ-1: confirmed — the issue still leaves it open'
 assert_contains "[DR1] the issue's text changed: the question is judged again" "$(awk '/^TO JUDGE/{getline; print; exit}' "$_P_FILE")" "DSASKQ-1"
 assert_contains "[DR1] ...against its new words" "$(cat "$_P_FILE")" "edited in place"
@@ -101,9 +102,8 @@ assert_contains "[DR4] design cannot close its question" "$_c" "only your stage'
 assert_eq "[DR4] ...it stays as it was, not closed" "$_st4|yes" "$(jq -r '.records[] | select(.id == "DSASKQ-1") | .state' "$REC")|$([[ "$_st4" != closed ]] && echo yes || echo no)"
 # The issue is edited to answer it.
 ISSUE='The holder is in the run-status comment, the one ADR-064 already posts.'
-( source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-  _t=""; _ireq_texts_v _t "$(jq -nc --arg b "$ISSUE" '{title: "the issue", body: $b}')"
-  _ireq_texts_records_write "$RF" "$_t" ) || echo "fixture: the texts could not be written" >&2
+zb_test_issue_texts "$TEST_TEMP_DIR/req" "$(jq -nc --arg b "$ISSUE" '{title: "the issue", body: $b}')" > /dev/null \
+    || echo "fixture: the texts could not be written" >&2
 _run $'DSASKQ-1: closed — the one ADR-064 already posts' "$OK"$'\n\nDSASKQ-1: closed — the one ADR-064 already posts'
 assert_eq "[DR4] the check retires it, quoting the issue" "closed" "$(jq -r '.records[] | select(.id == "DSASKQ-1") | .state' "$REC")"
 

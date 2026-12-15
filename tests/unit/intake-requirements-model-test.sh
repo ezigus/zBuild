@@ -57,9 +57,10 @@ route_to_model() {
     return 0
 }
 _intake() {
-    rm -f "$_REQ" "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
+    rm -f "$_REQ" "$ARTIFACT_DIR/hydrate-records.json" "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
+    _test_hydrate_run
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || echo MISSING)"
 }
@@ -72,8 +73,8 @@ _body='The gate prints every line twice.
 _set_gh_mock "Make the gate quieter" "$_body" 0
 
 # ── I1 / I3 / I4 ─────────────────────────────────────────────────────────────
-WRITE_REPLY=$'RQPRNT: open — Print each line once.\nsource: RQTEXT-1:3\n\nRQEXIT: open — Keep the exit code.\nsource: RQTEXT-1:4'
-CHECK_REPLY=$'RQCNT: open — Say how many lines it printed.\nsource: RQTEXT-1:5'   # #2678: the record form
+WRITE_REPLY=$'RQPRNT: open — Print each line once.\nsource: HYTEXT-1:3\n\nRQEXIT: open — Keep the exit code.\nsource: HYTEXT-1:4'
+CHECK_REPLY=$'RQCNT: open — Say how many lines it printed.\nsource: HYTEXT-1:5'   # #2678: the record form
 _intake
 assert_eq "[I1] intake passes" "pass" "$OUTCOME"
 assert_eq "[I1] the list is intake's records (#2678)" "intake" "$(jq -r '.by' "$ARTIFACT_DIR/intake-records.json" 2>/dev/null || echo MISSING)"
@@ -103,12 +104,12 @@ assert_eq "[I6] ...and no requirement is written" "" "$(_reqs .id 2>/dev/null)"
 # Behaviour, not text: an issue made only of checkboxes gets exactly the list
 # the model wrote — nothing scraped from the body joins it (review on #2446).
 _set_gh_mock "Checkbox issue" $'- [ ] first box\n- [x] second box' 0
-WRITE_REPLY=$'RQREAD: open — what the model read\nsource: RQTEXT-1:2'; CHECK_REPLY='LOOP_COMPLETE'
+WRITE_REPLY=$'RQREAD: open — what the model read\nsource: HYTEXT-1:2'; CHECK_REPLY='LOOP_COMPLETE'
 _intake
 assert_eq "[I7] the list is the model's alone; no checkbox is scraped into it" "what the model read" "$(_reqs .text '|')"
 
 # ── I8 ───────────────────────────────────────────────────────────────────────
-WRITE_REPLY=$'RQNCI: open — a CI status check\nsource: RQTEXT-1:2\nlimit: true'
+WRITE_REPLY=$'RQNCI: open — a CI status check\nsource: HYTEXT-1:2\nlimit: true'
 CHECK_REPLY='LOOP_COMPLETE'
 _intake
 assert_eq "[I8] an answer that breaks a rule twice: unusable" "unusable" "$OUTCOME"

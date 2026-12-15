@@ -37,7 +37,7 @@ assert_contains "stderr banner names event type" "$err" "cycle.config.invalid"
 
 # ─── S3: cycle.metric.invalid → both emitted ─────────────────────────────────
 : > "$ZBUILD_EVENTS_JSONL"
-err3="$(_cycle_detect_plateau "$STATE_DIR/none.jsonl" "bogus" 2>&1 >/dev/null || true)"
+err3="$(_cycle_check_max_iterations 1 "bogus" 2>&1 >/dev/null || true)"
 jsonl3="$(cat "$ZBUILD_EVENTS_JSONL")"
 assert_contains "cycle.metric.invalid JSONL event" "$jsonl3" "cycle.metric.invalid"
 assert_contains "cycle.metric.invalid stderr banner" "$err3" "cycle.metric.invalid"
@@ -53,13 +53,11 @@ jsonl4="$(cat "$ZBUILD_EVENTS_JSONL")"
 assert_contains "cycle.history.lost JSONL event" "$jsonl4" "cycle.history.lost"
 assert_contains "cycle.history.lost stderr banner" "$err4" "cycle.history.lost"
 
-# ─── S5: informational event (cycle.plateau.skipped) does NOT emit banner ────
+# ─── S5: an informational event (cycle.auto_enabled) does NOT emit a banner ──
 : > "$ZBUILD_EVENTS_JSONL"
-# Force the skip path: iter<2.
-_CYCLE_TRAP_ITER=1
-err5="$(_cycle_detect_plateau "$STATE_DIR/none.jsonl" 3 2>&1 >/dev/null || true)"
+err5="$(_cycle_emit "cycle.auto_enabled" "template=t" 2>&1 >/dev/null || true)"
 jsonl5="$(cat "$ZBUILD_EVENTS_JSONL")"
-assert_contains "cycle.plateau.skipped JSONL event still recorded" "$jsonl5" "cycle.plateau.skipped"
+assert_contains "an informational event is still recorded" "$jsonl5" "cycle.auto_enabled"
 if grep -qF "⚠" <<< "$err5"; then
     assert_fail "informational event has no banner" "stderr unexpectedly contained ⚠: $err5"
 else

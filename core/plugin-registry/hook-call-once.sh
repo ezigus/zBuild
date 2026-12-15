@@ -242,7 +242,7 @@ _plugin_hook_call_once() {
         local _ir_proot; _ir_proot="$(cd "$plugin_dir/../.." 2>/dev/null && pwd)"
         local _ir_state="${ZBUILD_STATE_DIR:-}"
         if [[ -n "$_ir_state" && -n "${ZBUILD_CURRENT_STAGE:-}" ]] && declare -F _inputs_stage_env >/dev/null 2>&1; then
-            local -x ZBUILD_STAGE_INPUTS="" ZBUILD_STAGE_BLOCKS="" ZBUILD_STAGE_READERS="" ZBUILD_STAGE_RECORDS=""
+            local -x ZBUILD_STAGE_INPUTS="" ZBUILD_STAGE_BLOCKS="" ZBUILD_STAGE_READERS="" ZBUILD_STAGE_RECORDS="" ZBUILD_STAGE_INPUT_PATHS=""
             # #2584 (ADR-018): the limits of this dispatch's model calls, resolved
             # once — the call, the prompt's budget line and the time-up warning read
             # this one record.

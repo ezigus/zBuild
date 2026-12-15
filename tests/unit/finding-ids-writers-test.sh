@@ -8,8 +8,7 @@
 # (W2-W4 retired, #2679: no stage writes a finding to several topic outputs,
 #  keeps a verdict, or reads an answer from a result: findings and answers are
 #  records, ADR-077)
-# W5 [change] the id record is written whole (atomic_write); a record that
-#             cannot be written leaves an event
+# (W5 retired, audit D-2: no id record is kept; a finding's id is its record's)
 # (W6 retired, #2679: nothing adds findings to a result; they are records)
 # (W7 retired, #2679: no verdict is kept)
 set -uo pipefail
@@ -53,15 +52,6 @@ _rids() { jq -r '[.records[]? | select(.state == "open") | .id] | join(" ")' "$1
 assert_contains "[W1] try 1's finding is build's record BUCHCK-1" "$(cat "$TEST_TEMP_DIR/w1.log")" "try1=BUCHCK-1"
 if grep -qx "try2=BUCHCK-1 BUCHCK-2 list=" "$TEST_TEMP_DIR/w1.log"; then assert_pass "[W1] try 2's other finding takes BUCHCK-2, never BUCHCK-1 again; no findings list"
 else assert_fail "[W1] try 2's other finding takes BUCHCK-2, never BUCHCK-1 again; no findings list" "$(cat "$TEST_TEMP_DIR/w1.log")"; fi
-
-print_test_section "W5: the id record is written whole"
-D5="$TEST_TEMP_DIR/w5"; mkdir -p "$D5"
-printf 'a\n' | stage_findings_json "$D5" BUFND >/dev/null
-assert_eq "[W5] written" "1" "$(jq -r .highest "$D5/finding-ids-BUFND.json" 2>/dev/null)"
-chmod a-w "$D5"
-printf 'b\n' | stage_findings_json "$D5" BUFND >/dev/null 2>&1
-chmod u+w "$D5"
-assert_contains "[W5] a record that could not be written leaves an event" "$(cat "$ZBUILD_EVENTS_JSONL")" "stage.finding_ids.write_failed"
 
 cleanup_test_env
 print_test_results

@@ -63,6 +63,14 @@ _stage_requires_unmet_v() {
     done <<< "$_fl"
     return 0
 }
+# stage_resume_done <state_file> <unit> — rc 0 when resume passes over <unit>:
+# it did not fail by the one rule (audit D4) — complete, its output usable,
+# nothing waiting on it — never its saved status alone.
+stage_resume_done() {
+    local _srd=""
+    _stage_requires_unmet_v _srd "$1" "$2"
+    [[ -z "$_srd" ]]
+}
 stage_requires_gate() {
     local sf="$1" names v="_TPL_STAGE_REQUIRES_${2//-/_}"
     unset ZBUILD_STAGE_REQUIRES_MET

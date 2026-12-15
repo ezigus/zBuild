@@ -249,3 +249,25 @@ _artifact_persist_drop_run_only() {
     (( ${#gone[@]} )) && rm -f "${gone[@]}" 2>/dev/null
     return 0
 }
+
+# _artifact_persist_drop_outdated_records <dir> — a restored records file that
+# holds a kind its maker's stage file no longer creates is not put back: its
+# maker could not write to it again (audit D-2: intake's old issue-text records
+# broke intake on every later run of an issue). The stage starts that file over.
+_artifact_persist_drop_outdated_records() {
+    local d="${1:?}" f by kinds k m cr _r="${BASH_SOURCE[0]%/*}/../.."
+    [[ -d "$d" ]] || return 0
+    declare -F zb_manifest_records_v >/dev/null 2>&1 || source "$_r/scripts/lib/manifest-records.sh"
+    declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "$_r/core/plugin-registry/manifest-index.sh"
+    for f in "$d"/*-records.json; do
+        [[ -f "$f" ]] || continue
+        IFS=$'\t' read -r by kinds < <(jq -r '"\(.by // "")\t\([.records[]?.kind] | unique | join(" "))"' "$f" 2>/dev/null) || continue
+        [[ -n "$by" && -n "$kinds" ]] || continue
+        m=""; _inputs_stage_manifest_v m "$by" || continue
+        cr=""; zb_manifest_records_v cr "$m" creates || continue   # unread: nothing known, kept
+        for k in $kinds; do
+            [[ " $cr " == *" $k "* ]] || { rm -f "$f"; break; }
+        done
+    done
+    return 0
+}

@@ -4,12 +4,10 @@
 # each stage's details may differ, the overall format may not. The check asks
 # only "is this the standard format?", never looks for a stage's old forms.
 #
-# OF1 [change] an output whose declared type is neither one of the engine's
-#             standard types (config/output-types.json) nor on the list of
-#             types not yet moved (config/output-types-legacy.txt) fails the
-#             lint, named
-# OF2 [change] a list entry no manifest declares fails (the list only shrinks)
-# OF3 [change] an entry the branch adds to the list fails
+# OF1 [change] (audit F24/D8, C7 of D-2) the engine checks only outputs of a
+#             standard type (config/output-types.json): an output of any other
+#             type is not its concern — the lint passes it, and there is no
+#             list of types not yet moved. An output with no type fails, named.
 # OF4 [change] after a stage, an output of a standard type that does not meet
 #             its standard fails the dispatch's output check, named and marked
 #             like a missing output: a records file not in the record standard,
@@ -41,7 +39,6 @@ LINT="$REPO_ROOT/scripts/lib/lint-output-types.sh"
 # stage that runs it, whose outputs are in its stage file (ADR-078 §1).
 G="$TEST_TEMP_DIR/repo"; mkdir -p "$G/config/stages" "$G/plugins/tool/maker"
 cp "$REPO_ROOT/config/output-types.json" "$G/config/"
-printf '# types not yet moved\nold-thing.json@1\n' > "$G/config/output-types-legacy.txt"
 printf 'id: maker\nkind: tool\n' > "$G/config/stages/maker.yaml"
 cat > "$G/config/stages/maker.yaml" <<'EOF'
 id: maker
@@ -58,30 +55,20 @@ git -C "$G" init -q -b main && git -C "$G" -c user.email=t@t -c user.name=t add 
 git -C "$G" checkout -qb work
 _lint() { _o="$(bash "$LINT" "$G" 2>&1)"; _rc=$?; }
 
-print_test_section "OF1–OF3: the lint"
+print_test_section "OF1: the lint"
 _lint
-assert_eq "[OF1] a standard type and a listed one pass" "0" "$_rc"
+assert_eq "[OF1] a standard type and another type pass" "0" "$_rc"
+assert_file_not_exists "[OF1] there is no list of types not yet moved" "$REPO_ROOT/config/output-types-legacy.txt"
 printf '  - id: maker_new\n    path: "${artifact_dir}/new.json"\n    type: new-thing.json@1\n' >> "$G/config/stages/maker.yaml"; _lint
-assert_eq "[OF1] a type neither standard nor listed fails" "1" "$_rc"
-assert_contains "[OF1] ...named" "$_o" "config/stages/maker.yaml: maker_new is of type new-thing.json@1, not a standard type"
+assert_eq "[OF1] a new type that is not standard passes: not the engine's concern" "0" "$_rc"
 git -C "$G" checkout -q -- config/stages
-sed -i.bak 's/type: old-thing.json@1/type: records.json@2/' "$G/config/stages/maker.yaml"; _lint
-assert_eq "[OF2] a list entry nothing declares fails" "1" "$_rc"
-assert_contains "[OF2] ...named" "$_o" "old-thing.json@1 is declared by no output: remove it"
-git -C "$G" checkout -q -- config/stages
-printf '  - id: maker_new\n    path: "${artifact_dir}/new.json"\n    type: new-thing.json@1\n' >> "$G/config/stages/maker.yaml"
-printf 'new-thing.json@1\n' >> "$G/config/output-types-legacy.txt"; _lint
-assert_eq "[OF3] an entry the branch adds fails" "1" "$_rc"
-assert_contains "[OF3] ...named" "$_o" "new-thing.json@1 was added: the list only shrinks"
-
-git -C "$G" checkout -q -- config
 printf '  - id: maker_untyped\n    path: "${artifact_dir}/u.json"\n' >> "$G/config/stages/maker.yaml"; _lint
 assert_eq "[OF1] an output with no type fails" "1" "$_rc"
 assert_contains "[OF1] ...named" "$_o" "maker_untyped declares no type"
 git -C "$G" checkout -q -- config/stages
-printf '# a note at the margin\n  - type: new-thing.json@1\n    id: maker_late\n    path: "${artifact_dir}/late.json"\n' >> "$G/config/stages/maker.yaml"; _lint
-assert_eq "[OF1] ...a type past a comment, written on the dash line, is read" "1" "$_rc"
-assert_contains "[OF1] ...and named" "$_o" "new-thing.json@1, not a standard type"
+printf '# a note at the margin\n  - type: result.json@2\n    id: maker_late\n    path: "${artifact_dir}/late.json"\n' >> "$G/config/stages/maker.yaml"; _lint
+assert_eq "[OF6] ...a type past a comment, written on the dash line, is read" "1" "$_rc"
+assert_contains "[OF6] ...and named" "$_o" "maker_late is of type result.json@2 but is not the stage's primary output"
 git -C "$G" checkout -q -- config/stages
 printf '  - id: maker_result\n    path: "${artifact_dir}/maker-result.json"\n    type: result.json@2\n    primary: true\n' >> "$G/config/stages/maker.yaml"; _lint
 assert_eq "[OF6] a stage's v2 result is of the standard type result.json@2" "0" "$_rc"
@@ -90,12 +77,9 @@ printf '  - id: maker_other\n    path: "${artifact_dir}/other.json"\n    type: r
 assert_eq "[OF6] ...an output of it that is not the stage's primary fails" "1" "$_rc"
 assert_contains "[OF6] ...named" "$_o" "maker_other is of type result.json@2 but is not the stage's primary output"
 git -C "$G" checkout -q -- config/stages
-_nb="$TEST_TEMP_DIR/nobase"; mkdir -p "$_nb"; cp -R "$G/config" "$G/plugins" "$_nb/"
-_o="$(bash "$LINT" "$_nb" 2>&1)"
-assert_contains "[OF3] with no starting commit, the lint says the list's growth was not checked" "$_o" "no commit the branch started from"
 
-assert_contains "[OF3] npm run lint runs the lint" "$(jq -r '.scripts.lint' "$REPO_ROOT/package.json")" "lint-output-types.sh"
-assert_contains "[OF3] ...and so does the CI lint job" "$(cat "$REPO_ROOT/.github/workflows/test.yml")" "bash scripts/lib/lint-output-types.sh"
+assert_contains "[OF1] npm run lint runs the lint" "$(jq -r '.scripts.lint' "$REPO_ROOT/package.json")" "lint-output-types.sh"
+assert_contains "[OF1] ...and so does the CI lint job" "$(cat "$REPO_ROOT/.github/workflows/test.yml")" "bash scripts/lib/lint-output-types.sh"
 
 print_test_section "OF4–OF5: after a stage"
 P="$TEST_TEMP_DIR/plugins/tool/out"; mkdir -p "$P"

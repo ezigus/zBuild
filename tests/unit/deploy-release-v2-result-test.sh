@@ -35,15 +35,17 @@ export ZBUILD_RUN_ID="deploy-release-v2-test-$$"
 mkdir -p "$ZBUILD_EVENTS_DIR"
 : > "$ZBUILD_EVENTS_JSONL"
 
-DR_MANIFEST="$REPO_ROOT/config/stages/deploy-release.yaml"
-DR_CODE="$REPO_ROOT/plugins/tool/deploy-release/manifest.yaml"   # its code (ADR-078 §2)
+# No stage runs it — deploy's code calls it — so its manifest holds all of it (audit C4 of D-2).
+DR_MANIFEST="$REPO_ROOT/plugins/tool/deploy-release/manifest.yaml"
+DR_CODE="$DR_MANIFEST"
 
 # ─── SPEC-15: manifest provides declares result_contract:3, role/events unchanged ──
 print_test_section "SPEC-15: manifest provides declares result_contract:3 (role/events retained; valid_verdicts unchanged)"
 
 _s15_prov_rc="$(awk '/^provides:/{f=1} f && /result_contract:/{print $2; exit}' "$DR_CODE" || echo '')"
 assert_eq "[SPEC-15] manifest provides.result_contract is 3 (#2366)" "3" "$_s15_prov_rc"
-assert_eq "[SPEC-15] the deploy-release stage's file runs deploy-release (was role:deploy_release_executor; ADR-078)" "deploy-release" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/deploy-release.yaml")"
+assert_eq "[SPEC-15] what deploy calls is the deploy-release plugin's run hook (was role:deploy_release_executor; ADR-078, audit C4)" "deploy-release|deploy_release_run" \
+    "$(awk '/^id:/{i=$2} /^  run:/{print i "|" $2; exit}' "$DR_MANIFEST")"
 
 
 # #2366: a contract-3 stage declares no verdict words
@@ -69,7 +71,8 @@ _has_primary="$(grep -v '^#' "$DR_MANIFEST" | grep -c 'primary:[[:space:]]*true'
 
 # ─── SPEC-27: provides retains role and events after result_contract:3 added ─
 print_test_section "SPEC-27: the stage still runs deploy-release, and provides keeps its events, after result_contract:3"
-assert_eq "[SPEC-27] the deploy-release stage's file still runs deploy-release" "deploy-release" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/deploy-release.yaml")"
+assert_eq "[SPEC-27] deploy still calls the deploy-release plugin's run hook" "deploy-release|deploy_release_run" \
+    "$(awk '/^id:/{i=$2} /^  run:/{print i "|" $2; exit}' "$DR_MANIFEST")"
 
 
 _ev_complete="$(awk '/^provides:/{f=1} f && /deploy\.release\.complete/{print; exit}' "$DR_CODE" || echo '')"

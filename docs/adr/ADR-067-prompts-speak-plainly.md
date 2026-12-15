@@ -127,7 +127,7 @@ On #2677 R0 the reply parser's rule for a record line written wrong was patched 
 - §8 amendment 2026-11-27 (follow-up to #2630: a linked rules.md is said so) → `tests/unit/tests-lens-and-rules-test.sh` R5 (a linked rules.md: the stages are given none, and the posted comment says it was not read)
 - §8 amendment 2026-11-26 (#2630: the repository's rules in .zbuild/rules.md) → `tests/unit/tests-lens-and-rules-test.sh` R1 (read from .zbuild/rules.md, not .zbuild/prompts/rules.md), R1b (not linked out; guidance stays in .zbuild/prompts/), R2 (every line of a many-line file) (the prompt holds the whole text and names the file; with none, it says so), R3 (zBuild's own file, CLAUDE.md includes it), R4 (the docs), R5 (the posted status comment, started as the runner starts it)
 
-- §8 amendment 2026-11-20 (#2574: a finding listed by its id) → `tests/unit/finding-ids-test.sh` I3; `tests/unit/map-findings-reach-stages-test.sh` M1, M5
+- §8 amendment 2026-11-20 (#2574: a finding listed by its id) → `tests/unit/engine-keeps-only-stage-outputs-test.sh` K2 (a finding listed by its record's id; finding-ids-test.sh I3 gone with audit D-2); `tests/unit/map-findings-reach-stages-test.sh` M1, M5
 
 - §8 amendment 2026-11-09 (#2506: test-author runs only a failing test of its own; its list names what is not written yet; no stage names a line number) → `tests/unit/test-author-checks-own-output-test.sh` A8, A15; `tests/unit/test-author-before-run-test.sh` B1, B10; `tests/unit/no-line-numbers-test.sh` L1–L5
 

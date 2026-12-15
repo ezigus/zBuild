@@ -66,10 +66,13 @@ assert_eq "[X1] …in an open item too, the code span kept as it is" \
     'a `b <s>` then `c &lt;d&gt;' "$x1c"
 
 # ── X2 ───────────────────────────────────────────────────────────────────────
-printf '%s\n' '{"lens":"scope","findings":[{"file":"a.sh","severity":"medium","message":"auto-resume reads state before the run switches to runs/<run_id>/"}]}' > "$A/lens-scope.json"
-stage_result_add "$A/lens-scope.json" fail "the scope lens found a medium problem"
-x2="$(rsc_render_row "$S" "$(_row 3.1.2.5 review_lenses.scope fail "{\"member\":true,\"result_path\":\"$A/lens-scope.json\"}")")"
-assert_contains "[X2] a finding's <run_id> is escaped" "$x2" "runs/&lt;run_id&gt;/"
+# A finding is its stage's record (ADR-077), by the record writer.
+mkdir -p "$S/x2/artifacts"
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+ZBUILD_RUN_ID=r-x2 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$S/x2/artifacts/test-records.json" test finding TEESC \
+    "auto-resume reads state before the run switches to runs/<run_id>/" '{}' >/dev/null
+x2="$(export ZBUILD_INPUTS_FLOW=test ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"; rsc_render_row "$S/x2" "$(_row 3.1.2.5 test fail)")"
+assert_contains "[X2] a finding's <run_id> is escaped" "$x2" "runs/&lt;run\\_id&gt;/"
 
 # ── X3 ───────────────────────────────────────────────────────────────────────
 x3="$(open_items_render '[{"ref":"lens-scope-code finding 1","opener":"lens-scope-code","text":"reads <state_dir> first"}]')"

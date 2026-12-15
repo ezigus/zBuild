@@ -8,7 +8,7 @@
 #   S|<id>|<roles>|<strategy>|<io_dests>|<io_tail>|<io_redact>|<rt>|<rmt>|<rmi>
 #     for regular `- id:` stage entries (full attr payload, same shape as the
 #     legacy _tpl_parse_stage_data output)
-#   IC|<cid>|<cstages_csv>|<cmax>|<conmax>|<cplateau>|<cdiverg>|<cvelopl>|<cdesc>
+#   IC|<cid>|<cstages_csv>|<cmax>|<conmax>|<cdesc>
 #   XW|<cid>|<key> for a loop that declares its own exit condition (refused)
 #     for `- id: …; type: cycle` entries. <cdesc> is the optional operator-
 #     facing description (#831); empty when the YAML omits `description:`.
@@ -27,7 +27,7 @@ _tpl_parse_stages_v2() {
     function flush_entry(   k) {
         if (current_id == "") return
         if (entry_kind == "cycle") {
-            print "IC|" current_id "|" cstages "|" cmax "|" conmax "|" cplateau "|" cdiverg "|" cvelopl "|" cdesc
+            print "IC|" current_id "|" cstages "|" cmax "|" conmax "|" cdesc
             if (cgone != "") print "XW|" current_id "|" cgone
         } else {
             print "S|" current_id "|" current_roles "|" current_strategy "|" current_io_dests "|" current_io_tail "|" current_io_redact "|" current_router_timeout "|" current_router_max_turns "|" current_router_max_iterations "|" current_router_retries
@@ -39,10 +39,10 @@ _tpl_parse_stages_v2() {
         current_io_tail = ""; current_io_redact = ""; current_router_timeout = ""
         current_router_max_turns = ""; current_router_max_iterations = ""; current_router_retries = ""
         cstages = ""; cmax = ""; conmax = ""; cgone = ""
-        cplateau = ""; cdiverg = ""; cvelopl = ""; cdesc = ""
+        cdesc = ""
         nfb = 0
         in_roles = 0; in_io_dests = 0; in_io_block = 0; in_router_block = 0
-        in_stages_list = 0; in_until = 0; in_plateau = 0; in_diverg = 0; in_velopl = 0
+        in_stages_list = 0; in_until = 0
     }
     BEGIN { reset_entry() }
     /^stages:[[:space:]]*$/ { in_stages = 1; next }
@@ -67,7 +67,7 @@ _tpl_parse_stages_v2() {
 
     # ── cycle-only fields ────────────────────────────────────────────────────
     in_stages && entry_kind == "cycle" && /^[[:space:]]+stages:/ {
-        in_until = 0; in_plateau = 0; in_diverg = 0; in_velopl = 0
+        in_until = 0
         if ($0 ~ /\[/) {
             cstages = strip_inline_list($0)
             in_stages_list = 0
@@ -97,24 +97,12 @@ _tpl_parse_stages_v2() {
     }
     # Audit C1 (ADR-077): a loop ends by the records; its own exit condition
     # is refused at load (XW row), its lines skipped.
-    in_stages && entry_kind == "cycle" && /^[[:space:]]+(until|exit_when|abort_when):/ {
+    in_stages && entry_kind == "cycle" && /^[[:space:]]+(until|exit_when|abort_when|plateau|divergence|velocity_plateau):/ {
         v = $0; sub(/^[[:space:]]+/, "", v); sub(/:.*$/, "", v)
         if (cgone == "") cgone = v
-        in_until = 1; in_plateau = 0; in_diverg = 0; in_velopl = 0; next
+        in_until = 1; next
     }
-    in_stages && entry_kind == "cycle" && in_until && /^[[:space:]]+(-|stage:|field:|op:|value:|all:|any:)/ { next }
-    in_stages && entry_kind == "cycle" && /^[[:space:]]+plateau:[[:space:]]*$/ { in_plateau = 1; in_until = 0; in_diverg = 0; in_velopl = 0; next }
-    in_stages && entry_kind == "cycle" && in_plateau && /^[[:space:]]+window:/ {
-        v = $0; sub(/^[[:space:]]+window:[[:space:]]*/, "", v); cplateau = trim(v); next
-    }
-    in_stages && entry_kind == "cycle" && /^[[:space:]]+divergence:[[:space:]]*$/ { in_diverg = 1; in_until = 0; in_plateau = 0; in_velopl = 0; next }
-    in_stages && entry_kind == "cycle" && in_diverg && /^[[:space:]]+window:/ {
-        v = $0; sub(/^[[:space:]]+window:[[:space:]]*/, "", v); cdiverg = trim(v); next
-    }
-    in_stages && entry_kind == "cycle" && /^[[:space:]]+velocity_plateau:[[:space:]]*$/ { in_velopl = 1; in_until = 0; in_plateau = 0; in_diverg = 0; next }
-    in_stages && entry_kind == "cycle" && in_velopl && /^[[:space:]]+window:/ {
-        v = $0; sub(/^[[:space:]]+window:[[:space:]]*/, "", v); cvelopl = trim(v); next
-    }
+    in_stages && entry_kind == "cycle" && in_until && /^[[:space:]]+(-|stage:|field:|op:|value:|all:|any:|window:)/ { next }
     # ── regular-stage fields (entry_kind == "stage") ────────────────────────
     in_stages && entry_kind == "stage" && in_roles && /^[[:space:]]*-[[:space:]]/ {
         item = $0; gsub(/^[[:space:]]*-[[:space:]]+/, "", item); gsub(/[[:space:]]*$/, "", item)

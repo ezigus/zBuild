@@ -20,8 +20,6 @@ provides:
   # ADR-001 §"Declared events" (#1717) — this plugin's own events, composed into
   # the engine's known set at load. Adding one here needs no engine-config edit.
   events:
-    - intake.override.closed_issue_allowed
-    - intake.refused.issue_closed
     # #2477: the list was kept, with no model call — nothing it reads changed.
     - intake.requirements.kept
 

@@ -277,9 +277,10 @@ _design_validate() {
     local sel shown="" qs="" itx=""
     # ADR-073 §5 (#2571 review): a question is judged again when the issue's
     # text changes — its issue field names the texts it was judged against, and
-    # a change to it voids its kept verdict.
-    if [[ -n "$rf" && -s "$rf" ]]; then
-        itx="$(jq -r "$ZB_ISSUE_TEXT_JQ"'[.records[]? | select(it_current) | .id] | join(" ")' "$rf" 2>/dev/null)"
+    # a change to it voids its kept verdict. The texts are hydrate's (audit
+    # D2/D3), found by run.sh (_DESIGN_TEXTSF).
+    if [[ -s "${_DESIGN_TEXTSF:-}" ]]; then
+        itx="$(jq -r "$ZB_ISSUE_TEXT_JQ"'[.records[]? | select(it_current) | .id] | join(" ")' "$_DESIGN_TEXTSF" 2>/dev/null)"
         _dval_questions_rejudge "$rec" "$itx" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
     fi
     sel="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile q <(if [[ -n "$rf" && -s "$rf" ]]; then cat "$rf"; else printf '{}'; fi) "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'

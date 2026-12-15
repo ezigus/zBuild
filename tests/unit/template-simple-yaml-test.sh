@@ -209,21 +209,21 @@ assert_eq "[SPEC-4] resolve_template_file 'simple' returns shipped path" \
 # #2271 (ADR-068): design, impact and build_test_cycle fold into
 # ONE outer loop, delivery_loop. #2433: the review lenses run inside it, so
 # the count is 4 (#2445: plan is removed): hydrate, intake, cycle:delivery_loop, pr.
-# #2614: 5 — issue-check after intake, before the loop.
-assert_eq "[SPEC-11] dispatch units count is 5 (#2614)" "5" "${#_TPL_DISPATCH_UNITS[@]}"
+# #2614: 5 — issue-check after intake, before the loop. Audit D2/D3 (decided
+# with the user 2026-12-14): 3 — intake and issue-check run inside the loop,
+# only when something waits on them; hydrate reads the issue on every run.
+assert_eq "[SPEC-11] [D2] dispatch units count is 3" "3" "${#_TPL_DISPATCH_UNITS[@]}"
 assert_eq "[SPEC-11] dispatch[0] stage:hydrate"        "stage:hydrate"        "${_TPL_DISPATCH_UNITS[0]}"
-assert_eq "[SPEC-11] dispatch[1] stage:intake"         "stage:intake"         "${_TPL_DISPATCH_UNITS[1]}"
-assert_eq "[SPEC-11] [#2614] dispatch[2] stage:issue-check" "stage:issue-check" "${_TPL_DISPATCH_UNITS[2]}"
-assert_eq "[SPEC-11] dispatch[3] cycle:delivery_loop"  "cycle:delivery_loop"  "${_TPL_DISPATCH_UNITS[3]}"
-assert_eq "[SPEC-11] dispatch[4] stage:pr"             "stage:pr"             "${_TPL_DISPATCH_UNITS[4]}"
+assert_eq "[SPEC-11] [D2] dispatch[1] cycle:delivery_loop"  "cycle:delivery_loop"  "${_TPL_DISPATCH_UNITS[1]}"
+assert_eq "[SPEC-11] [D2] dispatch[2] stage:pr"             "stage:pr"             "${_TPL_DISPATCH_UNITS[2]}"
 
 # ─── SPEC-18 (#2271, ADR-068): the outer loop and its rules ──────────────────
-assert_eq "[SPEC-18] [#2433/R4] delivery_loop holds the design-build-test loop, then the lenses (ADR-068 §1)" \
-    "build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
+assert_eq "[SPEC-18] [#2433/R4] [D2] delivery_loop holds intake, issue-check, the design-build-test loop, then the lenses (ADR-068 §1)" \
+    "intake,issue-check,build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
 assert_eq "[#2433/R2] the lenses fail on a problem the change introduced, low included (decided 2026-12-14)" \
     "low medium high critical" "${_TPL_STAGE_FAIL_ON_review_lenses:-}"
-assert_eq "[SPEC-18] a design-build-test loop that does not pass ends the run: only the lenses send it round (ADR-068 §3)" \
-    "build_test_cycle" "${_TPL_CYCLE_STOP_RUN_delivery_loop:-}"
+assert_eq "[SPEC-18] [D2] intake, issue-check or a design-build-test loop that does not pass ends the run: only the lenses send it round (ADR-068 §3)" \
+    "intake issue-check build_test_cycle" "${_TPL_CYCLE_STOP_RUN_delivery_loop:-}"
 assert_eq "[SPEC-18] a design that still fails ends the run (#2369, ADR-068 §3)" \
     "design" "${_TPL_CYCLE_STOP_RUN_build_test_cycle:-}"
 assert_eq "[SPEC-18] delivery_loop runs at most 4 rounds (2026-11-29, raised from 2 by the user)" "4" "${_TPL_CYCLE_MAX_delivery_loop:-}"
@@ -300,14 +300,14 @@ assert_eq "[SPEC-6] deployed.yaml loads without error" "0" "$_dep_load_rc"
 assert_eq "[#2614] deployed.yaml runs no issue-check" "" "$(printf '%s\n' "${_TPL_STAGES[@]}" | grep -x 'issue-check' || true)"
 
 # ─── deployed.yaml has simple.yaml's loop shape (ADR-068 §1) ─────────────────
-assert_eq "[ADR-068 §1] deployed.yaml: delivery_loop holds the design-build-test loop, then the lenses" \
-    "build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
+assert_eq "[ADR-068 §1] [D2] deployed.yaml: delivery_loop holds intake, the design-build-test loop, then the lenses" \
+    "intake,build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
 assert_eq "[ADR-068 §1] deployed.yaml: design runs every round of the build loop" \
     "design" "$(cut -d, -f1 <<< "${_TPL_CYCLE_STAGES_build_test_cycle:-}")"
 assert_eq "[ADR-068 §3] deployed.yaml: a design that still fails ends the run" \
     "design" "${_TPL_CYCLE_STOP_RUN_build_test_cycle:-}"
-assert_eq "[ADR-068 §3] deployed.yaml: a build loop that does not pass ends the run" \
-    "build_test_cycle" "${_TPL_CYCLE_STOP_RUN_delivery_loop:-}"
+assert_eq "[ADR-068 §3] [D2] deployed.yaml: intake or a build loop that does not pass ends the run" \
+    "intake build_test_cycle" "${_TPL_CYCLE_STOP_RUN_delivery_loop:-}"
 assert_eq "[ADR-068 §2] deployed.yaml: the build loop runs at most 3 rounds" \
     "3" "${_TPL_CYCLE_MAX_build_test_cycle:-}"
 assert_eq "[ADR-068 §2] deployed.yaml: delivery_loop runs at most 4 rounds, as simple.yaml" \

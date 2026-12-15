@@ -1583,7 +1583,7 @@ main() {
     # cycle_dispatch_stage hook — F1 uses the same per-stage path that the
     # legacy stage loop uses. Returns the stage's rc; the orchestrator owns the
     # iteration semantics. Sets _CYCLE_DISPATCH_VERDICT / _CYCLE_DISPATCH_STATUS
-    # so the orchestrator can score until/plateau/divergence.
+    # so the orchestrator can read the loop's rounds.
     cycle_dispatch_stage() {
         local _cd_stage="$1" _cd_iter="$2" _cd_state="$3"
         _CYCLE_DISPATCH_VERDICT=""
@@ -1767,7 +1767,7 @@ main() {
         # #527: track non-zero cycle terminations across the dispatch loop so the
         # final pipeline_status write below reflects unconverged outcomes as
         # `failed` instead of silently overwriting them with `complete`.
-        # rc∈{1,2,3} (max_iter/plateau/divergence) → cycle continued to review;
+        # rc 1 (max_iterations) → cycle continued to review;
         # ADR-019 fail-closed coercion (#485) must remain authoritative, but the
         # pipeline-level status must also reflect the cycle's non-convergence.
         local _RUNNER_CYCLE_UNCONVERGED=0
@@ -1807,16 +1807,11 @@ main() {
                     local _cyc_id="${_unit#cycle:}"
                     # ADR-006 §3.6 / #1805 (SPEC-1/SPEC-3): resume / from-stage
                     # guards for the cycle dispatch unit, mirroring the stage:*
-                    # arm above. A complete cycle is skipped on resume; a cycle
-                    # that is not the from-stage target is skipped until the
-                    # target is reached.
+                    # arm above. A cycle that did not fail (stage_resume_done,
+                    # audit D4) is skipped on resume; a cycle that is not the
+                    # from-stage target is skipped until the target is reached.
                     if $resume_mode && [[ -z "$skip_until_stage" ]]; then
-                        local _du_cyc_status
-                        # Read by the id as written (_update_stage_status), as
-                        # the linear loop reads a stage's.
-                        _du_cyc_status="$(get_state_field "$state_file" \
-                            ".stage_statuses[\"$_cyc_id\"]" '' 2>/dev/null || true)"
-                        if [[ "$_du_cyc_status" == "complete" ]]; then
+                        if stage_resume_done "$state_file" "$_cyc_id"; then
                             # DSRHYD-2 / fail-closed (#1805): verify each cycle member's
                             # primary artifact is present after rehydration. Absent →
                             # exit 1, mirroring the stage:* arm's stale-artifact check.
@@ -2078,16 +2073,11 @@ main() {
                     ;;
                 stage:*)
                     local _ust="${_unit#stage:}"
-                    # ADR-006 §3.6 / #1805 (SPEC-1): resume mode — skip stages
-                    # already marked complete. Mirrors the linear-loop guard at
-                    # the `for stage in active_stages` path below, so cyclic
-                    # templates honour resume semantics for their leaf stages.
+                    # ADR-006 §3.6 / #1805 (SPEC-1): resume mode — skip a stage
+                    # that did not fail (stage_resume_done, audit D4), as the
+                    # linear loop below does.
                     if $resume_mode && [[ -z "$skip_until_stage" ]]; then
-                        local _du_stage_status
-                        # Read by the id as written, as the linear loop does.
-                        _du_stage_status="$(get_state_field "$state_file" \
-                            ".stage_statuses[\"$_ust\"]" '' 2>/dev/null || true)"
-                        if [[ "$_du_stage_status" == "complete" ]]; then
+                        if stage_resume_done "$state_file" "$_ust"; then
                             # SPEC-2 / fail-closed: verify the primary artifact
                             # is present after rehydration. Absent → exit 1.
                             local _du_plugin_dir="" _du_manifest="" \
@@ -2193,31 +2183,8 @@ main() {
                     ;;
             esac
         done
-        # Audit C1 (ADR-077): the run succeeds when every record is done, else fails
-        # listing what is open (C3: person_needed when it waits on a stops_run stage).
-        local _run_open="" _final_status=""
-        if ! zb_run_open_v _run_open "${ZBUILD_PLUGINS_ROOT:-$_ZBUILD_ROOT/plugins}" "$state_dir"; then
-            _run_open="${_ZB_LOOP_WAITS_WHY:-the records cannot be read}"
-        fi
-        _runner_compute_final_status "$_run_open" _final_status
-        if [[ "$_final_status" == "failed" ]]; then
-            local _ro_why=""; _runner_end_open_reason_v _ro_why "$_run_open"; [[ -z "$_ro_why" ]] || _RUNNER_END_REASON="$_ro_why"
-            _set_pipeline_status "$state_file" "failed"
-            eb_emit_event "pipeline.end" "status=failed" \
-                "reason=open: ${_run_open//$'\n'/; }" \
-                "run_id=$_runner_run_id" "issue=$_runner_issue"
-            _render_pipeline_end "failed"
-            _runner_ended=true
-            error "Pipeline failed — still open at the run's end: ${_run_open//$'\n'/; }; run_id=$_runner_run_id"
-            return 1
-        fi
-
-        _set_pipeline_status "$state_file" "complete"
-        eb_emit_event "pipeline.end" "status=success" "run_id=$_runner_run_id" "issue=$_runner_issue"
-        _render_pipeline_end "complete"
-        _runner_ended=true
-        success "Pipeline complete — run_id=$_runner_run_id"
-        return 0
+        _runner_run_end "$state_file" "$state_dir"
+        return
     fi
 
     local stage
@@ -2251,11 +2218,10 @@ main() {
             error "Stage $stage: what it requires failed — ${_STAGE_REQUIRES_WHY:-${_STAGE_REQUIRES_UNMET// /, }}; the run stops here"
             return 1
         fi
-        # When resuming, skip stages already marked complete unless --from-stage overrides
+        # When resuming, skip stages that did not fail (stage_resume_done,
+        # audit D4: not its saved status alone) unless --from-stage overrides
         if $resume_mode && [[ -z "$skip_until_stage" ]]; then
-            local stage_status
-            stage_status="$(get_state_field "$state_file" ".stage_statuses[\"$stage\"]" '')"
-            if [[ "$stage_status" == "complete" ]]; then
+            if stage_resume_done "$state_file" "$stage"; then
                 # #507: if the primary artifact has gone missing between runs
                 # (operator deleted state/artifacts/, partial restore, etc.)
                 # emit a stale-artifact warning so the operator sees a ⚠
@@ -2522,14 +2488,7 @@ main() {
         unset ZBUILD_CURRENT_STAGE ZBUILD_STAGE_IO_SEQ_LABEL
     done
 
-    _set_pipeline_status "$state_file" "complete"
-    eb_emit_event "pipeline.end" "status=success" "run_id=$_runner_run_id" "issue=$_runner_issue"
-    # #525: banner uses ADR-006 state enum "complete" while persisted event
-    # payload remains "status=success" (existing consumer contract).
-    _render_pipeline_end "complete"
-    _runner_ended=true
-    success "Pipeline complete — run_id=$_runner_run_id"
-    return 0
+    _runner_run_end "$state_file" "$state_dir"   # by the records, as the dispatch-unit path (audit C3 of D-2)
 }
 
 # Only run main when executed directly, not when sourced for function access.

@@ -20,6 +20,11 @@ _eo_candidates_v() {
     local -n _eoc="$1"; shift
     _eoc=()
     if [[ -n "${ZBUILD_STAGE_INPUTS:-}" && -s "${ZBUILD_STAGE_INPUTS}" ]]; then
+        # The dispatch hands the index's inputs on, a path a line: no process.
+        if [[ -n "${ZBUILD_STAGE_INPUT_PATHS+x}" ]]; then
+            [[ -n "$ZBUILD_STAGE_INPUT_PATHS" ]] && mapfile -t _eoc <<< "$ZBUILD_STAGE_INPUT_PATHS"
+            return 0
+        fi
         mapfile -t _eoc < <(jq -r '.inputs // {} | .[] | if type == "array" then .[] else . end | select(type == "string")' \
             "$ZBUILD_STAGE_INPUTS" 2>/dev/null)
         return 0
@@ -167,6 +172,9 @@ earlier_scope_manifest() { _eo_reader scope-manifest earlier_scope_manifest "$@"
 earlier_issue_text() { _eo_reader issue earlier_issue_text "$@"; }
 earlier_issue_file() { _eo_reader issue earlier_issue_file "$@"; }
 earlier_issue_text_in() { _eo_reader issue earlier_issue_text_in "$@"; }
+# The issue as hydrate read it, and its texts (audit D2/D3): hydrate's reader.
+earlier_issue_read_v() { _eo_reader issue-text earlier_issue_read_v "$@"; }
+earlier_issue_texts_file() { _eo_reader issue-text earlier_issue_texts_file "$@"; }
 earlier_test_timing() { _eo_reader test-timing earlier_test_timing "$@"; }
 earlier_test_run() { _eo_reader test-run earlier_test_run "$@"; }
 earlier_test_report() { _eo_reader test-report earlier_test_report "$@"; }
@@ -184,7 +192,7 @@ earlier_pr_url_file() { earlier_output_with_text '^https://[^ ]+/pull/[0-9]+$' "
 # shell: a finder called in $( ) then loads nothing, and a reader that does not
 # load is seen by the dispatch (_ZB_READER_ERRORS), never read as no records.
 declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-readers.sh"
-for _eo_k in design-part requirement scope-manifest issue test-timing test-run test-report test-lint test-coverage test-mutation change-patch review-findings; do
+for _eo_k in design-part requirement scope-manifest issue issue-text test-timing test-run test-report test-lint test-coverage test-mutation change-patch review-findings; do
     zb_reader_load "$_eo_k" || true
 done
 unset _eo_k

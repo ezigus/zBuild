@@ -17,12 +17,9 @@
 #  to one — record-file-test.sh F1, F9; intake's records: intake-records tests.)
 # N4 [change] design's prompt says a new record has a code and no number, and
 #             states no rule of its own ("in any test file", "never used again")
-# N6 [change] a test tag is the id alone (#2520), so an id another piece of
-#             work tagged in the repository's tests is taken: design's take
-#             numbers a new record past it
-# N7 [change] a tag this branch added is its own (ADR-069 §11): it is read from
-#             the commit the branch started from, so the branch's tags are not
-#             counted as taken
+# N6 [change] (audit F5, C6 of D-2) a stage numbers only from its own records
+#             file: an id tagged in the repository's tests never sets design's
+#             next number
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -48,7 +45,7 @@ _lacks "[N4] no 'in any test file'" "$_pt" "in any test file"
 _lacks "[N4] no 'never used again' for every dropped SPEC" "$_pt" "so its id is never used again"
 
 # ── N6: ids tagged in the repository's tests ─────────────────────────────────
-print_test_section "N6: an id tagged in the tests is taken"
+print_test_section "N6: an id tagged in the tests sets no number"
 FIX="$TEST_TEMP_DIR/fix"; mkdir -p "$FIX/tests"
 git -C "$FIX" init -q -b main >/dev/null 2>&1
 printf 'assert_eq "[DSCLM-5] other work" 1 1\n' > "$FIX/tests/other-test.sh"
@@ -58,17 +55,9 @@ _new() {   # <dir> — design's records made by its take, in the repo $FIX; prin
     ZB_TEST_DESIGN_REPO="$FIX" zb_test_design "$1" $'DSCLM: proposed — the claim is read\ntype: spec\ntag: doc\nrequirements: RQCLM-1' > /dev/null || return
     jq -r '.records[] | select(.text == "the claim is read") | .id' "$1/design-records.json"
 }
-assert_eq "[N6] design's take numbers a new SPEC past the id tagged in the tests" "DSCLM-6" "$(_new "$TEST_TEMP_DIR/d6")"
+assert_eq "[N6] design's take numbers a new SPEC from its own file only, whatever the tests tag" "DSCLM-1" "$(_new "$TEST_TEMP_DIR/d6")"
 assert_eq "[N6] ...a code no test tags starts at 1" "DSOTHR-1" \
     "$(ZB_TEST_DESIGN_REPO="$FIX" zb_test_design "$TEST_TEMP_DIR/d6b" $'DSOTHR: proposed — x\ntype: decision' > /dev/null; jq -r '.records[0].id' "$TEST_TEMP_DIR/d6b/design-records.json")"
-
-# ── N7: a tag this branch added is its own ───────────────────────────────────
-print_test_section "N7: on a branch, the count is the default branch's"
-git -C "$FIX" checkout -q -b feature >/dev/null 2>&1
-printf 'assert_eq "[DSCLM-9] this branch" 1 1\n' > "$FIX/tests/mine-test.sh"
-git -C "$FIX" add tests/mine-test.sh >/dev/null 2>&1
-git -C "$FIX" -c user.email=t@t -c user.name=t commit -q -m mine >/dev/null 2>&1
-assert_eq "[N7] on a branch, the count is the default branch's: a tag the branch added is not taken" "DSCLM-6" "$(_new "$TEST_TEMP_DIR/d7")"
 
 cleanup_test_env
 print_test_results

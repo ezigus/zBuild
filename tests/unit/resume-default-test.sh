@@ -79,6 +79,9 @@ fi
 print_test_section "R4: hydrate under --no-resume"
 _H="$TEST_TEMP_DIR/hydrate"; mkdir -p "$_H/state/artifacts" "$_H/events"
 _calls="$TEST_TEMP_DIR/hydrate-calls"; : > "$_calls"
+# Hydrate reads the issue on every run (audit D2/D3): GitHub, faked.
+# shellcheck source=../lib/gh-issue-fake.sh
+source "$REPO_ROOT/tests/lib/gh-issue-fake.sh"; _set_gh_mock "an issue" "its body" 0
 (
     export ZBUILD_STATE_DIR="$_H/state" ZBUILD_ARTIFACT_DIR="$_H/state/artifacts" ZBUILD_ISSUE="$(zb_test_issue)"
     export ZBUILD_EVENTS_DIR="$_H/events" ZBUILD_EVENTS_JSONL="$_H/events/events.jsonl" ZBUILD_RESUME=0

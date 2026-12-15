@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# plugins/agent/intake/lib/issue-state.sh — closed-issue gate (ADR-015 #456)
+# plugins/tool/hydrate/lib/issue-state.sh — closed-issue gate (moved from intake, audit D2/D3) (ADR-015 #456)
 
-[[ -n "${_ZBUILD_INTAKE_ISSUE_STATE_LOADED:-}" ]] && return 0
-_ZBUILD_INTAKE_ISSUE_STATE_LOADED=1
+[[ -n "${_ZBUILD_HYDRATE_ISSUE_STATE_LOADED:-}" ]] && return 0
+_ZBUILD_HYDRATE_ISSUE_STATE_LOADED=1
 
 # ─── Closed-issue gate (ADR-015 #456) ───────────────────────────────────────
 # Refuse pipeline runs against CLOSED GitHub issues unless the operator
@@ -13,7 +13,7 @@ _ZBUILD_INTAKE_ISSUE_STATE_LOADED=1
 #   0 — OPEN, or gh state-check failed (fall through to existing #421 path),
 #       or override set
 #   2 — CLOSED and no override
-_intake_check_issue_state() {
+_hydrate_check_issue_state() {
     local issue="$1"
     [[ -z "$issue" || "$issue" == "0" ]] && return 0
 
@@ -41,9 +41,9 @@ _intake_check_issue_state() {
 
     # CLOSED — check override (strict =1 per ZBUILD_SCOPE_OVERRIDE convention).
     if [[ "${ZBUILD_ALLOW_CLOSED_ISSUE:-0}" == "1" ]]; then
-        warn "intake: issue #${issue} is CLOSED (reason: ${state_reason:-<not specified>}); proceeding due to ZBUILD_ALLOW_CLOSED_ISSUE=1"
-        emit_event "intake.override.closed_issue_allowed" \
-            "plugin=intake" \
+        warn "hydrate: issue #${issue} is CLOSED (reason: ${state_reason:-<not specified>}); proceeding due to ZBUILD_ALLOW_CLOSED_ISSUE=1"
+        emit_event "hydrate.override.closed_issue_allowed" \
+            "plugin=hydrate" \
             "issue=${issue}" \
             "state=CLOSED" \
             "state_reason=${state_reason:-}"
@@ -61,9 +61,9 @@ _intake_check_issue_state() {
     [[ $_h2 -eq 1 ]] && set -e
     [[ -n "$repo_slug" ]] && url_suffix=" (https://github.com/${repo_slug}/issues/${issue})"
 
-    error "intake: refusing to build closed issue #${issue}${url_suffix}: state=CLOSED reason=${state_reason:-<not specified>}. Set ZBUILD_ALLOW_CLOSED_ISSUE=1 to override."
-    emit_event "intake.refused.issue_closed" \
-        "plugin=intake" \
+    error "hydrate: refusing to build closed issue #${issue}${url_suffix}: state=CLOSED reason=${state_reason:-<not specified>}. Set ZBUILD_ALLOW_CLOSED_ISSUE=1 to override."
+    emit_event "hydrate.refused.issue_closed" \
+        "plugin=hydrate" \
         "issue=${issue}" \
         "state=CLOSED" \
         "state_reason=${state_reason:-}" \

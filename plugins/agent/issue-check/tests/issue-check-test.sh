@@ -64,6 +64,8 @@ PLUGIN_DIR="$REPO_ROOT/plugins/agent/issue-check"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 
 print_test_header "issue-check: the issue against the system as it is (#2614)"
 setup_test_env "issue-check"
@@ -109,9 +111,9 @@ _setup() {
             source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
             route_to_model() {
                 if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
-                else printf 'RQEVNT: open — every shape_floor event has a reason.\nsource: RQTEXT-1:2\n\nRQSKIP: open — a skip says it was a skip.\nsource: RQTEXT-1:2\n'; fi
+                else printf 'RQEVNT: open — every shape_floor event has a reason.\nsource: HYTEXT-1:2\n\nRQSKIP: open — a skip says it was a skip.\nsource: HYTEXT-1:2\n'; fi
             }
-            _intake_write_requirements "$_in" "$(jq -nc --arg b "$ISSUE_TEXT" '{title: "Shape-floor events", body: $b}')"
+            _intake_write_requirements "$_in" "$(jq -nc --arg b "$ISSUE_TEXT" '{title: "Shape-floor events", body: $b}')" "$(zb_test_issue_texts "$_in" "$(jq -nc --arg b "$ISSUE_TEXT" '{title: "Shape-floor events", body: $b}')")"
         ) >/dev/null 2>&1
     fi
     printf '%s\n' '# ADR-040' '- **The shape floor is removed**, with its check and its `shape_floor.*` events.' > "$_S/docs/adr/ADR-040.md"
@@ -127,7 +129,7 @@ _setup() {
 # through intake's own take (the model stubbed), as a later run's intake makes it.
 _intake_reply() {
     ( export ZBUILD_CURRENT_STAGE=intake; source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-      _IR="$2"; route_to_model() { if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'; else printf '%s\n' "$_IR"; fi; }
+      _IR="$2" _IREQ_TEXTS="${1%/*}/hydrate-records.json"; route_to_model() { if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'; else printf '%s\n' "$_IR"; fi; }
       _ireq_take write "$1" "$(_ireq_issue_text "$(jq -nc --arg b "$ISSUE_TEXT" '{title: "Shape-floor events", body: $b}')")" ) >/dev/null 2>&1
 }
 _res() { jq -r "$1" "$_A/issue-check-result.json" 2>/dev/null || echo MISSING; }
@@ -316,7 +318,8 @@ _IC_ANSWER="$H_E"$'\n\n'"$DONE_S"$'\n\n'"$GOOD_SUGGEST"
 _run
 # The engine saves the records before people see their ids (ADR-077).
 mkdir -p "$_S/saved"; cp "$_A"/*-records.json "$_S/inputs/intake-records.json" "$_S/saved/"
-_oi="$(open_items_json "$_S" 2>/dev/null | jq -r '.[].text' 2>/dev/null)"
+# The run's stages, so its records files are known (audit C2).
+_oi="$(ZBUILD_INPUTS_FLOW="intake issue-check" open_items_json "$_S" 2>/dev/null | jq -r '.[].text' 2>/dev/null)"
 assert_contains "[IC18] the open items name the problem" "$_oi" "RQSKIP-1"
 assert_contains "[IC18] ...with its quote (escaped for the comment)" "$_oi" 'lib/check.sh \| skip\_reason="precondition\_unmet" written with the skip'
 assert_contains "[IC18] ...and the better set of requirements" "$_oi" "the acceptance check's closing event carries the result's reason"
@@ -390,7 +393,7 @@ unset ZBUILD_STAGE_TRY
 
 print_test_section "IC20: limits are judged too"
 _setup ic20
-_intake_reply "$_S/inputs/intake-records.json" $'RQSCOP: open — Do not touch the engine\nsource: RQTEXT-1:2\nlimit: true'
+_intake_reply "$_S/inputs/intake-records.json" $'RQSCOP: open — Do not touch the engine\nsource: HYTEXT-1:2\nlimit: true'
 _IC_ANSWER="$H_E"$'\n\n'"$H_S"$'\n\nRQSCOP-1: holds — still needed'
 _run
 assert_contains "[IC20] a limit is shown with the requirements, as intake's record" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "RQSCOP-1: open — Do not touch the engine"

@@ -1,6 +1,6 @@
 # ADR-016: Per-Repository Template Resolution
 
-**Status:** Proposed (2026-06-02)
+**Status:** Proposed (2026-06-02); amended 2026-12-12 (audit C1, ADR-077: exit_when, abort_when and feedback overrides are refused; loops end by the records).
 **Date:** 2026-06-02
 **Depends on:** ADR-013 amendment (PR #657 — taxonomy-only scope clarification)
 **Implements (forthcoming):** #653 (resolver), #654 (events), #655 (CLI flag), #656 (docs + dogfood). Umbrella: #447.

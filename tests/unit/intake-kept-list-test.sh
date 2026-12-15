@@ -51,7 +51,7 @@ route_to_model() {
     if [[ "$2" == *"check the list of requirements"* ]]; then [[ -n "${CHECK_FAILS:-}" ]] && return 1; printf 'LOOP_COMPLETE\n'
     # A writer that finds its records already there has nothing to add.
     elif [[ "$2" == *"RQLINE-1: open"* ]]; then printf 'LOOP_COMPLETE\n'
-    else printf 'RQLINE: open — Print each line once.\nsource: RQTEXT-1:2\n\nRQCODE: open — Keep the exit code.\nsource: RQTEXT-1:3\n'; fi
+    else printf 'RQLINE: open — Print each line once.\nsource: HYTEXT-1:2\n\nRQCODE: open — Keep the exit code.\nsource: HYTEXT-1:3\n'; fi
     return 0
 }
 _calls() { cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0; }
@@ -61,10 +61,12 @@ _intake() {
     rm -f "$TEST_TEMP_DIR/calls"
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
+    _test_hydrate_run
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
     RES="$ARTIFACT_DIR/intake-result.json"; SUM="$(cat "$ARTIFACT_DIR/intake-summary.md" 2>/dev/null)"
 }
-_fresh() { rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json"; _RUNNER_ENGINE_SHA="engine-a"; _intake; }
+# A fresh run: no list, and no texts of the issue hydrate kept (audit D2/D3).
+_fresh() { rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json" "$ARTIFACT_DIR/hydrate-records.json"; _RUNNER_ENGINE_SHA="engine-a"; _intake; }
 
 _BODY=$'1. Print each line once.\n2. Keep the exit code.'
 _set_gh_mock "Make the gate quieter" "$_BODY" 0
