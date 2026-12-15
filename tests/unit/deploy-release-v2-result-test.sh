@@ -320,11 +320,12 @@ _s18a_dir="$TEST_TEMP_DIR/spec18a"
 _s18a_sf="$(_make_dr_state "$_s18a_dir")"   # intentionally: no pr-url.txt in artifacts_dir
 _s18a_art="$_s18a_dir/artifacts"
 
-_s18a_custom="$TEST_TEMP_DIR/custom-pr-url.txt"
+# pr's output where another run's folder keeps it, named only by the index.
+_s18a_custom="$TEST_TEMP_DIR/spec18a-pr/artifacts/pr-url.txt"; mkdir -p "${_s18a_custom%/*}"
 printf 'https://github.com/mock/repo/pull/181\n' > "$_s18a_custom"
 
 _s18a_si="$TEST_TEMP_DIR/spec18a-si.json"
-printf '{"inputs":{"pr_url":"%s"}}\n' "$_s18a_custom" > "$_s18a_si"
+zb_test_stage_index "$_s18a_si" "pr_url=$_s18a_custom"
 
 _mk_dr_mocks "$TEST_TEMP_DIR/bin18a"
 

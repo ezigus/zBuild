@@ -189,14 +189,10 @@ else
     assert_pass "[SPEC-3] deploy_agent_init does not exist (ADR-056: init removed)"
 fi
 
-# v2 dispatch: build the stage-inputs index (ADR-055 §1)
+# v2 dispatch: the engine writer's stage-inputs index (ADR-055 §1)
 _deploy_si_dir="$STATE_DIR/stage-inputs"
 mkdir -p "$_deploy_si_dir"
-jq -n \
-    --arg pr "$ARTIFACTS_DIR/pr-url.txt" \
-    --arg gr "$ARTIFACTS_DIR/gate-aggregator-result.json" \
-    '{"inputs":{"pr_url":$pr,"gate_aggregator_result":$gr}}' \
-    > "$_deploy_si_dir/deploy.json"
+zb_test_stage_index "$_deploy_si_dir/deploy.json" "$ARTIFACTS_DIR"
 
 # ─── SPEC-23 [#1846/SPEC-23]: deploy honours ZBUILD_ARTIFACT_DIR (non-default path) ─
 # This is the canonical deploy run for this test. Using a non-default ZBUILD_ARTIFACT_DIR
@@ -255,8 +251,8 @@ fi
 # validate's deploy_result to the deploy stage's output.
 # shellcheck source=../../core/pipeline/input-resolve.sh
 source "$REPO_ROOT/core/pipeline/input-resolve.sh"
-ZBUILD_STAGE_INPUTS="$(_inputs_resolve_stage validate "$REPO_ROOT/plugins" "$STATE_DIR" 2>/dev/null || true)"
-export ZBUILD_STAGE_INPUTS ZBUILD_ARTIFACT_DIR="$ARTIFACTS_DIR"
+_inputs_stage_env validate "$REPO_ROOT/plugins" "$STATE_DIR" 2>/dev/null || true
+export ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS ZBUILD_ARTIFACT_DIR="$ARTIFACTS_DIR"
 assert_eq "[#1845] the engine resolves validate's deploy_result from the deployed.yaml flow" \
     "$ARTIFACTS_DIR/deploy-result.json" \
     "$(jq -r '.inputs.deploy_result // empty' "${ZBUILD_STAGE_INPUTS:-/dev/null}" 2>/dev/null || true)"

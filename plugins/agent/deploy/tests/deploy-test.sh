@@ -277,8 +277,7 @@ fi
 #             reason present (full v2 envelope)
 # ---------------------------------------------------------------------------
 _run_dry="$TEST_TEMP_DIR/run_dry"
-( _make_state "$_run_dry"
-  printf 'https://github.com/test/repo/pull/42\n' > "$_run_dry/artifacts/pr-url.txt"
+( _make_state "$_run_dry" https://github.com/test/repo/pull/42
   ZBUILD_DRY_RUN=1 deploy_agent_run "deploy" "$_run_dry/state.json" ) >/dev/null 2>&1 || true
 _dry_out="$_run_dry/artifacts/deploy-result.json"
 

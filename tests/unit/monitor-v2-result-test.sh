@@ -341,7 +341,7 @@ _release_result() {
 print_test_section "ZBUILD_STAGE_INPUTS-resolved deploy_result/pr_url content reaches the prompt instead of the artifacts_dir copies"
 
 rm -f "$ARTIFACTS_DIR/monitor-report.json"
-_s14_custom_dir="$TEST_TEMP_DIR/spec14-custom"
+_s14_custom_dir="$TEST_TEMP_DIR/spec14-custom/artifacts"
 mkdir -p "$_s14_custom_dir"
 _release_result "$_s14_custom_dir/deploy-result.json" "SPEC14_DEPLOY_MARKER"
 printf 'https://github.com/SPEC14_PR_MARKER/r/pull/14\n' > "$_s14_custom_dir/pr-url.txt"
@@ -355,8 +355,7 @@ _release_result "$ARTIFACTS_DIR/deploy-result.json" "ARTIFACTS_DIR_DECOY"
 printf 'https://github.com/ARTIFACTS_DIR_DECOY/r/pull/1\n' > "$ARTIFACTS_DIR/pr-url.txt"
 
 _s14_si="$TEST_TEMP_DIR/spec14-stage-inputs.json"
-printf '{"inputs":{"deploy_result":"%s","pr_url":"%s"}}\n' \
-    "$_s14_custom_dir/deploy-result.json" "$_s14_custom_dir/pr-url.txt" > "$_s14_si"
+zb_test_stage_index "$_s14_si" "$_s14_custom_dir"
 
 : > "$_CAPTURED_PROMPT_FILE"
 MOCK_ROUTE_RC=0
