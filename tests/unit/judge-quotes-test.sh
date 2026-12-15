@@ -182,6 +182,7 @@ print_test_section "Q5: a review lens quotes each finding"
     }
     _lens() {
         printf 0 > "$_N"; rm -f "$ART/lens-red-team.json" "$ART/lens-red-team-judged.json"
+        zb_test_index_dir "$ART"
         _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical" ZBUILD_CURRENT_STAGE=lens-red-team \
             _review_lens_run_inner red-team "$TEST_TEMP_DIR/q5-scope.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1 || true
         jq -r '.outcome // "none"' "$ART/lens-red-team.json" 2>/dev/null

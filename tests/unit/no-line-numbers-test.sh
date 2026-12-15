@@ -91,6 +91,7 @@ printf 'scope: all\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     zb_test_lens_lines '{"score":3,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"x=1","file":"a.sh","category":"x","severity":"high","line":4242,"message":"LINE-FINDING the read is unchecked","introduced":true,"fix":"code"}]}' "$2"
 }
+zb_test_index_dir "$ART"
 _TPL_STAGE_FAIL_ON_lens_correctness="medium high critical" ZBUILD_CURRENT_STAGE=lens-correctness \
     _review_lens_run_inner correctness "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-correctness.json" "$ART" >/dev/null 2>&1 || true
 _update_stage_status "$STATE/pipeline-state.json" lens-correctness complete

@@ -136,7 +136,7 @@ FAKE_EDIT=plugins/seed.sh _run
 assert_eq "[BR6] its checks ran to the end and found it no more: the record is closed" "$_own_id|closed|change" "$(_own)"
 FAKE_EDIT=tests/fixtures/seed.txt _run
 assert_eq "[BR6] found again later: a new record; the closed one stays closed" "$_own_id|closed|change|open" \
-    "$(_own | head -1)|$(jq -r '[.records[]? | select(.kind == "finding" and (.text | contains("in the test folders")) and .id != "'"$_own_id"'")][0].state' "$A/build-records.json")"
+    "$(_o6="$(_own)"; printf '%s' "${_o6%%$'\n'*}")|$(jq -r '[.records[]? | select(.kind == "finding" and (.text | contains("in the test folders")) and .id != "'"$_own_id"'")][0].state' "$A/build-records.json")"
 
 # ── BR3 ──────────────────────────────────────────────────────────────────────
 FAKE_EDIT=plugins/seed.sh _run   # a try with nothing else wrong

@@ -92,7 +92,7 @@ zb_test_issue_output "$artifact_dir" "Add a flag. Refuse a missing config file. 
 zb_test_change_record "$artifact_dir" core/x.sh > /dev/null
 zb_test_requirements "$artifact_dir" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."},{"id":"RQCNFG-1","text":"Refuse a missing config file. On a missing config file, exit with an error."}]}' > /dev/null
 out="$artifact_dir/lens-lu.json"
-_lens() { _review_lens_run_inner lu "$scope" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1; }
+_lens() { zb_test_index_dir "$artifact_dir"; _review_lens_run_inner lu "$scope" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1; }
 _res() { jq -r "$1" "$out" 2>/dev/null || echo MISSING; }
 
 PX=""; _rl_prefix_v PX lu

@@ -103,6 +103,7 @@ _finding() {  # <severity> <trigger> — a finding about the added guard_off lin
 _lens() {  # run the red-team lens once, fresh
     : > "$CALLS"; rm -f "$ART"/lens-red-team*.json "$ART"/*judged*.json
     ( export ZBUILD_CURRENT_STAGE=lens-red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
+      zb_test_index_dir "$ART"
       cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" ) >/dev/null 2>&1
 }
 _out() { jq -r "$1" "$ART/lens-red-team.json" 2>/dev/null; }
@@ -212,6 +213,7 @@ CHECK_REPLY='@1: confirmed — it can happen'
 # The lens's persona is its stage file's (config/stages/lens-red-team.yaml, ADR-078).
 ( : > "$CALLS"; rm -f "$ART"/lens-red-team*.json "$ART"/*judged*.json
   export ZBUILD_CURRENT_STAGE=lens-red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
+  zb_test_index_dir "$ART"
   cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" ) >/dev/null 2>&1
 assert_eq "[K6] the lens's own call runs as its stage's persona" "lens main red-team" "$(grep '^lens ' "$CALLS" | sed -n 1p)"
 assert_eq "[K6] the check call runs as quality-assurance" "check check quality-assurance" "$(grep '^check ' "$CALLS" | sed -n 1p)"
@@ -223,6 +225,7 @@ _lens
 : > "$CALLS"
 ( export ZBUILD_CURRENT_STAGE=lens-red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
   rm -f "$ART/lens-red-team-judged.json"
+  zb_test_index_dir "$ART"
   cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" ) >/dev/null 2>&1
 assert_eq "[K7] the same findings on the same change: checked again" "1" "$(_n check)"
 

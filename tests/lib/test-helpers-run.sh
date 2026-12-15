@@ -424,6 +424,9 @@ zb_test_stage_shown() {
     local m="" v="" art="${2%/}"; local -a fs=("$art"/*-records.json)
     # As the engine runs it: that stage is the one being run (ADR-078).
     local -x ZBUILD_CURRENT_STAGE="$1" ZBUILD_STAGE_FILE=""
+    # The folder's records files handed on as the dispatch hands them (D-3).
+    declare -F zb_test_index_dir >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-fixtures.sh"
+    zb_test_index_dir "$art" || return 1
     case "$1" in
         build) _build_msg_v m "$art" ;;
         test-author) _ta_msg_v m "$art" ;;

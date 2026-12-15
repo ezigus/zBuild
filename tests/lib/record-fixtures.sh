@@ -18,6 +18,9 @@ zb_test_change_record() {
     mkdir -p "$_d"
     zb_rec_new_v _id "$_d/build-records.json" build change BUWORK "the change to $*" \
         "$(jq -cn '{files: $ARGS.positional}' --args "$@")" > /dev/null 2>&1 || return 1
+    # Handed on as the dispatch hands it: a stage reads records only through
+    # its input index (D-3). In a command substitution the caller indexes.
+    zb_test_index_dir "$_d" || return 1
     printf '%s\n' "$_id"
 }
 

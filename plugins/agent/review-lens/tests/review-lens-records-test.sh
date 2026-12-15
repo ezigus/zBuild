@@ -102,6 +102,7 @@ _lens() {   # _lens <lens> [try] — one lens round
     [[ -s "$A/build-records.json" ]] || zb_test_change_record "$A" core/x.sh > /dev/null
     [[ -s "$A/intake-records.json" ]] || zb_test_requirements "$A" '{"requirements":[{"id":"RQCLEN-1","text":"Clean the folder."}]}' > /dev/null
     printf '%s\n' 'diff --git a/core/x.sh b/core/x.sh' '+rm -rf "$dir/$name"' > "$A/diff.patch"
+    zb_test_index_dir "$A"
     ZBUILD_CURRENT_STAGE="lens-$1" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_STAGE_TRY="${2:-1}" review_lens_run "lens-$1" "$S/pipeline-state.json" >/dev/null 2>&1
 }
 _dbg() { cat "$A/lens-$1.json"; ls "$A"; }
