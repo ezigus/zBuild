@@ -2,7 +2,7 @@
 # plugins/tool/test/lib/records.sh — test's failures as records in its own
 # records file (#2677 R1/R3/R5, ADR-077): one finding per failing check, and
 # one per finding of test's own checks. Test alone changes them: a check that
-# passes again is closed, one that fails again is reopened under its id.
+# passes again is closed, one that fails again is a new record (D-3).
 #
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
@@ -28,7 +28,7 @@ zb_reader_load change; zb_reader_load test
 # <artifact_dir>/test-records.json in one write. Each failure is one record,
 # matched by its file (or id), its check and, for a check text a file prints more than
 # once, which of them it is: one no record holds is new; one held keeps its id
-# and its why (quote) is the current one; a closed one is reopened. A record
+# and its why (quote) is the current one; a closed one is raised anew. A record
 # closes only when its check is seen to pass: its file ran to its end (printed
 # its own tally) without it, or its file did not
 # fail in a run of the whole suite with no group aborted; only a suite that ran to its end (pass or
@@ -162,7 +162,7 @@ _test_records_write() {
             elif $x == null then $whole
             else ($x.finished == true) end;
       [ ($match[] | .w as $w | .r as $r
-          # A closed one reopens; one overturned is never matched: a new record (audit A2).
+          # A closed or overturned one is never matched: a new record (audit A2, D-3).
           | if $r == null then .n
             else (.n | rec_raise($mine)),
                  (if $w.quote != "" and ($r.fields.failure // "") != $w.quote then {op: "field", id: $r.id, field: "failure", value: $w.quote} else empty end) end),

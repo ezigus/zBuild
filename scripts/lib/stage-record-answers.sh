@@ -115,7 +115,7 @@ zb_stage_msg_v() {
 # check holds (the same claim, f_same) is made under <code>, of type own-check,
 # about that id, with <fix> the kind that must change and the text its quoted
 # line (a line naming no id is refused by the record library, rc 1); a closed one is
-# reopened; each open one of that check not found again is closed — unless
+# raised anew; each open one of that check not found again is closed — unless
 # [keep] (a try whose check did not run to the end: what it did not find, it did
 # not look for). Rc of the write; 0 with nothing to change.
 zb_stage_findings_set() {

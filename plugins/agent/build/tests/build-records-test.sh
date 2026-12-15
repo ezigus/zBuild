@@ -23,7 +23,7 @@
 # BR24 [guard] a records reader that cannot be loaded fails the lookup, named
 # BR21 [change] a records file that cannot be read fails the write, named
 # BR6 [change] a try whose checks ran to the end and no longer find it closes
-#              the record; found again later, the same record is reopened
+#              the record; found again later, it is a new record (D-3, decided with the user 2026-12-15: a closed finding is never reopened)
 # (BR2, BR5, BR7-BR16: build-tests-result.json and build-design-result.json are
 #  gone, and build never answers its own findings (ADR-077) — a wrong test
 #  reaches it as another stage's finding, answered not-mine, fix: test:
@@ -131,7 +131,8 @@ mkdir -p "$REPO/plugins"; printf 'x\n' > "$REPO/plugins/seed.sh"; ( cd "$REPO" &
 FAKE_EDIT=plugins/seed.sh _run
 assert_eq "[BR6] its checks ran to the end and found it no more: the record is closed" "$_own_id|closed|change" "$(_own)"
 FAKE_EDIT=tests/fixtures/seed.txt _run
-assert_eq "[BR6] found again later: the same record is reopened, and no second one is made" "$_own_id|open|change" "$(_own)"
+assert_eq "[BR6] found again later: a new record; the closed one stays closed" "$_own_id|closed|change|open" \
+    "$(_own | head -1)|$(jq -r '[.records[]? | select(.kind == "finding" and (.text | contains("in the test folders")) and .id != "'"$_own_id"'")][0].state' "$A/build-records.json")"
 
 # ── BR3 ──────────────────────────────────────────────────────────────────────
 FAKE_EDIT=plugins/seed.sh _run   # a try with nothing else wrong

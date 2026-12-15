@@ -64,7 +64,7 @@ _rl_by_v() {
 # file now, in it before the change, or in the change's patch — one whose quote
 # is not is asked about again, and then kept marked unchecked, saying why: it
 # costs only itself (#2598 R2). The same claim stands, one closed is
-# reopened, one overturned is never raised again (audit A2). A question (#2571, #2679) quotes the issue's words
+# raised anew, one overturned is never raised again (audit A2). A question (#2571, #2679) quotes the issue's words
 # (_RL_ISSUE) and says the reading it judged by (ASSUMED:); one that does not
 # is asked about again, then left out with a note. A question of its own the
 # lens closes quotes the issue's words that answer it; one that does not stays
@@ -129,7 +129,7 @@ _rl_hold() {
                   | (if $fl.type == "note" then .notes += [{about: $fl.about, text: $o.text, line: $o.line}]
                      elif $t != "question" then .fsaid += [$fl.about | strings] else . end)
                   # The same claim (its type, record, kind to fix and quote; never
-                  # its words, category or severity) stands; a closed one reopens;
+                  # its words, category or severity) stands; a closed one is raised anew;
                   # one overturned is never raised again under its id (audit A2).
                   | .ops += [$o | .fields = $fl | rec_raise($mine) | . + {line: $o.line}] end
             end)

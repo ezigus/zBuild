@@ -34,7 +34,7 @@ declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../.
 # quoted file's change record and names the change. A question is about the
 # issue text its words are in. Every finding quotes: <file> | <a line of three
 # words or more> in that file, or, for a question, words of the issue. The
-# same claim stands; a closed one is reopened; one overturned is never raised
+# same claim stands; a closed one is raised anew; one overturned is never raised
 # again under its id (audit A2). A holds already stated since the requirement's latest change is not
 # stated again.
 _ia_hold() {
@@ -95,7 +95,7 @@ _ia_hold() {
                   | .quotes += [{code: $o.code, type: $t, q: $q}]
                   # ADR-075 §3: a part nothing asks for has one outcome, in the engine words.
                   | ($o | .fields += $f | if $t == "unasked" then .text = ((.text | sub("\\s*—\\s*ACCEPTED IF:.*$"; ""; "s")) + " — ACCEPTED IF: the change without it") else . end) as $n
-                  # The same claim stands, a closed one reopens, one overturned
+                  # The same claim stands, a closed one is raised anew, one overturned
                   # is never raised again under its id (audit A2).
                   | .claims += [$n | f_claim]
                   | .ops += [$n | rec_raise($mine) | . + {line: $o.line}] end

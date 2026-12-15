@@ -28,7 +28,7 @@ declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../.
 # about one requirement shown, quoting <file> | <a line of three words or
 # more> that is in that file (an ADR's line for contradicts-adr); a finding
 # about a requirement makes a better set of suggestions owed. The same claim
-# (its requirement, type and quote) stands; a closed one is reopened; one
+# (its requirement, type and quote) stands; a closed one is raised anew; one
 # overturned is never raised again under its id. A holds already stated since the requirement's latest change is
 # not stated again.
 _ic_hold() {
@@ -58,7 +58,7 @@ _ic_hold() {
                   | .quotes += [{code: $o.code, type: $t, q: $o.fields.quote}]
                   # Its text names the requirement and what is wrong, for any reader.
                   | "\($ab[0]) \($say[$t]): \($o.text)" as $txt
-                  # The same claim stands, a closed one reopens, one overturned
+                  # The same claim stands, a closed one is raised anew, one overturned
                   # is never raised again under its id (audit A2).
                   | ($o | .fields.fix = "requirement" | .text = $txt) as $n
                   | .claims += [$n | f_claim]

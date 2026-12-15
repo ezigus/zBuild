@@ -71,9 +71,9 @@ _zb_rec_rules_args() {
 _zb_rec_rules_args
 # shellcheck disable=SC2016,SC2034  # jq, not shell
 # The definitions are read once per jq program, bound to $__zbf (the
-# finding kind: its name, first state, live states, states it reopens from,
+# finding kind: its name, first state, live states, the closed states a move takes back to the first,
 # and the words a check moves it with: the live state past its first — it
-# stands — and the closed state it never reopens from — it was knocked down),
+# stands — and the closed state no move takes back — it was knocked down),
 # never on each call: a reading runs for every record compared.
 ZB_REC_NAMES_JQ='([$ARGS.named | to_entries[] | select(.key | startswith("zbr_")) | {key: (.key | ltrimstr("zbr_")), value: .value[0]}] | from_entries
   | if . == {} then error("record-jq: the kinds'"'"' definitions were not given to jq: pass ZB_REC_RULES_ARGS") else . end

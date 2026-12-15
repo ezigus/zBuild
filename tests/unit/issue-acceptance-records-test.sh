@@ -158,7 +158,8 @@ assert_eq "[IAR6] → fail, an unasked finding about the change" "fail|unasked|c
     "$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\(.fields.fix)"')"
 
 # IAR16 (audit A2): raised again with its quote spaced otherwise, it is the
-# same claim, never closed; IAR17: two raised over a closed one are one claim.
+# same claim, never closed; IAR17: raised over a closed one, the closed one
+# stays closed and the claim is raised anew (D-3, decided with the user 2026-12-15: a closed finding is never reopened).
 _IAR_ANSWER="$HOLDS_ALL"$'\n\nIAXTRA: open — the change writes extra.log, which no requirement asks for — ACCEPTED IF: it is taken out\ntype: unasked\nfix: change\nquote: p.sh |  printf "%s\\n" "$gate" >> extra.log'
 _run
 assert_eq "[IAR16] raised again, its quote spaced otherwise: the same record, still open, the stage still fails" "fail|IAXTRA-1 open" \
@@ -166,8 +167,8 @@ assert_eq "[IAR16] raised again, its quote spaced otherwise: the same record, st
 _IAR_ANSWER="$HOLDS_ALL"; _run
 _IAR_ANSWER="$HOLDS_ALL"$'\n\nIAXTRA: open — the change writes extra.log — ACCEPTED IF: it is taken out\ntype: unasked\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log\n\nIAGATE: open — the change prints the gate — ACCEPTED IF: it is taken out\ntype: unasked\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
 _run
-assert_eq "[IAR17] two raised in one reply making the claim of a closed one: it reopens once, the reply used" "fail|IAXTRA-1 open" \
-    "$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding") | "\(.id) \(.state)"] | join(" ")')"
+assert_eq "[IAR17] two raised in one reply making the claim of a closed one: the closed one stays closed, the claim raised anew, the reply used" "fail|closed|yes" \
+    "$(_res .outcome)|$(_recs '.records[] | select(.id == "IAXTRA-1") | .state')|$(_recs 'if any(.records[]; .kind == "finding" and .state == "open" and .id != "IAXTRA-1") then "yes" else "no" end')"
 
 print_test_section "IAR7: a question"
 _setup s7

@@ -18,7 +18,8 @@
 #               one not still needed is a finding about it by its id (its type,
 #               its why and accepted-if in its text, its quote), closed on a
 #               later try that judges it still needed or finds it no longer
-#               listed, reopened if it is not
+#               listed; not needed again later, a new finding (D-3: a closed
+#               finding is never reopened)
 #   IC1 [code]: the prompt shows each requirement as intake's record (the
 #               shared renderer) and asks, in the record reply form (#2678: no
 #               NEEDED:/DONE: lines), for holds on each one still needed, a
@@ -350,7 +351,7 @@ assert_eq "[IC19] a later try that judges it still needed: the finding closed; h
 export ZBUILD_STAGE_TRY=3
 _IC_ANSWER="$H_E"$'\n\n'"$DONE_S"$'\n\n'"$GOOD_SUGGEST"
 _run
-assert_eq "[IC19] not needed again: the same finding reopened, no second one" "open|1" \
+assert_eq "[IC19] not needed again: a new finding; the closed one stays closed" "closed,open|2" \
     "$(jq -r '[.records[]? | select(.kind == "finding" and .fields.type != "suggest") | .state] | join(",")' "$_R")|$(jq '[.records[]? | select(.kind == "finding" and .fields.type != "suggest")] | length' "$_R")"
 # The person drops RQSKIP-1 from the issue; intake removes it (its own writer):
 # issue-check's finding about it closes, though no try judges it again.

@@ -6,7 +6,7 @@
 # in this file)"), so every check after the first was a count, not a thing
 # anyone could answer. Now each failing check is one finding record in test's
 # own records file, which it alone changes: a check that passes again is
-# closed, one that fails again is reopened, never given a second id.
+# closed, one that fails again is a new record (D-3), an id never given twice.
 #
 # R1 [change] one finding per failing check: its text names the file and the
 #             check; its fields the check, the file (and what the failure
@@ -14,7 +14,7 @@
 #             file and a number
 # R2 [change] next try: a check that passes is closed, a new failure is new,
 #             one still failing keeps its record, its why the current one; one
-#             that fails again is reopened under its id
+#             that fails again after it was closed is a new record (D-3, decided with the user 2026-12-15: a closed finding is never reopened)
 # R6 [change] a record closes only when its check is seen to pass: a file
 #             that did not run to its end (timed out, or stopped before its
 #             own tally) keeps its checks' records open; a run where a
@@ -126,14 +126,15 @@ export ZBUILD_STAGE_TRY=3
 _failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"], "finished": true,
              "checks": [{"check": "no forbidden pipe", "detail": "found 2"}]}]'
 _test_records_write test "$ART" "$OUT"
-assert_eq "[R2] one that fails again is reopened under its id" "TEGUAR-1 no forbidden pipe" "$(_open)"
-assert_eq "[R2] ...with the why it fails for now" "found 2" "$(jq -r '.records[] | select(.id == "TEGUAR-1") | .fields.failure' "$REC")"
+assert_eq "[R2] one that fails again after it was closed is a new record; the closed one stays closed" "TEGUAR-4 no forbidden pipe|closed" \
+    "$(_open)|$(jq -r '.records[] | select(.id == "TEGUAR-1") | .state' "$REC")"
+assert_eq "[R2] ...with the why it fails for now" "found 2" "$(jq -r '.records[] | select(.id == "TEGUAR-4") | .fields.failure' "$REC")"
 export ZBUILD_STAGE_TRY=31
 _failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"], "finished": true, "checks": [{"check": "no forbidden pipe", "detail": "found 3"}]}]'
 _test_records_write test "$ART" "$OUT"
-assert_eq "[R2] one still failing for another why keeps its id, its why the current one" "TEGUAR-1 no forbidden pipe|found 3" \
+assert_eq "[R2] one still failing for another why keeps its id, its why the current one" "TEGUAR-4 no forbidden pipe|found 3" \
     "$(jq -r '[.records[] | select(.state == "open") | "\(.id) \(.fields.check)|\(.fields.failure)"] | join(" ")' "$REC")"
-assert_eq "[R2] ...never given a second id" "4" "$(jq '.records | length' "$REC")"
+assert_eq "[R2] ...no further record" "5" "$(jq '.records | length' "$REC")"
 
 # ── R3 ───────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=4
