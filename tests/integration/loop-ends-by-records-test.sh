@@ -130,7 +130,7 @@ _lr_plugin ask AK test '    local _t; zb_rec_new_v _t "$A/ask-records.json" ask 
 _lr_plugin build BU change '    printf "build|\n" >> "$LOG"
     [[ -s "$A/build-records.json" ]] || zb_rec_answer "$A/build-records.json" build \
         "$(zb_rec_message engine build AKFLAG-1 AKFLAG-1 "$A/ask-records.json")" AKFLAG-1 holds "built to it" "{}" "$A/ask-records.json" > /dev/null
-    zb_test_change_record "$A" core/flag.sh > /dev/null
+    local _c; zb_rec_new_v _c "$A/build-records.json" build change BUWORK "the change to core/flag.sh" "{\"files\": [\"core/flag.sh\"]}" > /dev/null
     stage_result_write "$A/build-result.json" "${BUILD_VERDICT:-pass}" "the stub build"' "sees: [test]"
 # shellcheck disable=SC2016
 _lr_plugin test TE finding '    local _id _o n; n=$(( $(grep -c "^test|" "$LOG" || true) + 1 ))
