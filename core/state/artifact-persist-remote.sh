@@ -264,7 +264,7 @@ _artifact_persist_drop_outdated_records() {
         IFS=$'\t' read -r by kinds < <(jq -r '"\(.by // "")\t\([.records[]?.kind] | unique | join(" "))"' "$f" 2>/dev/null) || continue
         [[ -n "$by" && -n "$kinds" ]] || continue
         m=""; _inputs_stage_manifest_v m "$by" || continue
-        cr=""; zb_manifest_records_v cr "$m" creates
+        cr=""; zb_manifest_records_v cr "$m" creates || continue   # unread: nothing known, kept
         for k in $kinds; do
             [[ " $cr " == *" $k "* ]] || { rm -f "$f"; break; }
         done

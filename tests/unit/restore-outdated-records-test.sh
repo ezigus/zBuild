@@ -5,6 +5,7 @@
 #
 # RO1 [change] restored, a records file holding a kind its maker's stage file no
 #     longer creates is dropped; one whose kinds its maker still creates is kept
+# RO2 [change] (review) a maker whose stage file cannot be read: its file is kept
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -40,6 +41,14 @@ print_test_section "RO1: restored"
 ( _artifact_persist_drop_outdated_records "$D" )
 assert_file_not_exists "[RO1] a file holding a kind its maker no longer creates is not put back" "$D/oldm-records.json"
 assert_file_exists "[RO1] ...one its maker can still write is" "$D/keep-records.json"
+
+print_test_section "RO2: a stage file that cannot be read"
+_artifact_persist_drop_outdated_records "$D" >/dev/null 2>&1   # loads the index here
+_m=""; _inputs_stage_manifest_v _m keep
+chmod a-r "$_m"
+( _artifact_persist_drop_outdated_records "$D" )
+chmod u+r "$_m"
+assert_file_exists "[RO2] its records are kept: nothing is known about what it creates" "$D/keep-records.json"
 
 print_test_results
 exit $((FAIL > 0))
