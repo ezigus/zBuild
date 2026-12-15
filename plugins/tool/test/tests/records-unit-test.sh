@@ -333,11 +333,11 @@ assert_eq "[R14] once its file has a test record, the failure is about it: anoth
 _f14u() { _test_write_result "$1/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file": "tests/unit/k-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"], "finished": false, "checks": [{"check": "k1", "detail": "got 2"}]}]' >/dev/null 2>&1
     _trw test "$1" "$1/test-results.json"; }
-A14u="$TEST_TEMP_DIR/r14u"; mkdir -p "$A14u"
+A14u="$TEST_TEMP_DIR/r14u"; mkdir -p "$A14u"; _hydrate_texts_write "$A14u/hydrate-records.json" '{"title": "Guard the pipes", "body": "No pipe into grep -q."}' > /dev/null   # as in every run (D-3)
 export ZBUILD_STAGE_TRY=143; _f14u "$A14u"; _withchange "$A14u"
 export ZBUILD_STAGE_TRY=144; _f14u "$A14u"
 assert_eq "[R14] ...in a file that did not run to its end too: the new claim replaces the old, one open" \
-    "TEKXX-1 closed null|TEKXX-2 open BUWORK-1" "$(_st "$A14u")"
+    "TEKXX-1 closed HYTEXT-1|TEKXX-2 open BUWORK-1" "$(_st "$A14u")"
 A14s="$TEST_TEMP_DIR/r14s"; mkdir -p "$A14s"
 _test_write_result "$A14s/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file": "tests/unit/k-test.sh", "reason": "x", "points_at": [], "finished": true, "checks": [{"check": "k one", "detail": ""}, {"check": "k  one", "detail": ""}]}]' >/dev/null 2>&1
@@ -346,13 +346,13 @@ assert_eq "[R14] two checks that differ only in their spaces are one claim: one 
     "$_rc|$(jq '.records | length' "$A14s/test-records.json" 2>/dev/null)"
 # Decided with the user 2026-12-11: what a failure points at is part of its claim,
 # so pointing elsewhere is a new finding; the old one closes.
-A14p="$TEST_TEMP_DIR/r14p"; mkdir -p "$A14p"; _withchange "$A14p"
+A14p="$TEST_TEMP_DIR/r14p"; mkdir -p "$A14p"; _withchange "$A14p"; _hydrate_texts_write "$A14p/hydrate-records.json" '{"title": "Guard the pipes", "body": "No pipe into grep -q."}' > /dev/null   # as in every run (D-3)
 export ZBUILD_STAGE_TRY=146; _f13 "$A14p"
 _test_write_result "$A14p/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file": "tests/unit/k-test.sh", "reason": "x", "points_at": [], "finished": true, "checks": [{"check": "k1", "detail": "got 2"}]}]' >/dev/null 2>&1
 export ZBUILD_STAGE_TRY=147; _trw test "$A14p" "$A14p/test-results.json"
 assert_eq "[R14] the same check pointing elsewhere is another claim: a new finding, the old one closed" \
-    "TEKXX-1 closed BUWORK-1|TEKXX-2 open null" "$(_st "$A14p")"
+    "TEKXX-1 closed BUWORK-1|TEKXX-2 open HYTEXT-1" "$(_st "$A14p")"
 A15="$TEST_TEMP_DIR/r15"; mkdir -p "$A15"; _withchange "$A15"
 _test_write_result "$A15/test-results.json" pass completed 0 1 0 "out" true "cmd" "" full >/dev/null 2>&1
 export ZBUILD_STAGE_TRY=151; _TEST_AG=()

@@ -197,6 +197,7 @@ print_test_section "Q5: a review lens quotes each finding"
     rm -f "$ART/lens-red-team-records.json"; echo "Q5c|$(_lens)|$(cat "$_N")|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
     _R1="$(_f '"return 9"')"; _R2=""
     rm -f "$ART/lens-red-team-records.json"; echo "Q5d|$(_lens)|$(cat "$_N")|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
+    echo "Q5s|$(jq -r '[.records[]? | select(.fields.quote != null) | .state] | join(" ")' "$ART/lens-red-team-records.json" 2>/dev/null)"
 ) > "$TEST_TEMP_DIR/q5.out" 2>/dev/null
 _l() { grep "^$1|" "$TEST_TEMP_DIR/q5.out" | sed -n 1p | cut -d'|' -f2-; }
 assert_contains "[Q5] a finding quoting its file's text counts" "$(_l Q5a)" "fail|1|"
@@ -208,6 +209,7 @@ assert_contains "[Q5] ...told which finding" "$(_l Q5c)" "LRF000 has no quote"
 # #2598: the finding costs only itself, marked unchecked; D-3 (audit D7): the
 # check judges it, and confirmed with no line that shows it, it is overturned.
 assert_contains "[Q5] a quote its file does not hold, twice: unchecked, then overturned by the check: the lens passes" "$(_l Q5d)" "pass|"
+assert_eq "[Q5] ...the finding itself overturned, not dropped" "overturned" "$(_l Q5s)"
 assert_contains "[Q5] ...asked again saying which finding" "$(_l Q5d)" "LRF000's quote is not in scripts/cfg.sh"
 
 print_test_section "Q6: formatting aside (#2472)"

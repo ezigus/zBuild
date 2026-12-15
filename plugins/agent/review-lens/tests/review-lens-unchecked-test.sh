@@ -119,7 +119,7 @@ print_test_section "U10: not a note before the check judges it"
 _px u10
 _reset "$(_f low 'one line' first)$(_f low 'nowhere' lowone)" "$(_f low 'one line' first)$(_f low 'nowhere either' lowone)"
 ZBUILD_STAGE_TRY=1 _run u10
-assert_eq "[U10] low and unchecked, the check not run: a finding, and the lens fails" "fail|finding" \
+assert_eq "[U10] low and unchecked, the check's reply unusable: a finding, and the lens fails" "fail|finding" \
     "$(jq -r '.outcome' "$artifact_dir/lens-u10.json" 2>/dev/null)|$(_unc u10 '[.records[] | select(.fields.unchecked)][0].fields.type')"
 _u10="$(_unc u10 '[.records[] | select(.fields.unchecked)][0].id')"
 _u10o="$(_unc u10 '[.records[] | select(.kind == "finding" and (.fields.unchecked | not))][0].id')"
