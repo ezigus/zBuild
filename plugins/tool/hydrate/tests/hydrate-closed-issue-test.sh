@@ -211,6 +211,11 @@ set -e
 assert_eq "T_456_i: opt-in restores the pass-through path, rc=0" "0" "$rc"
 assert_contains "T_456_i: the placeholder under the opt-in" \
     "$(_read)" "GitHub issue #$_ZB_ID"
+# The reader says it is the stand-in in its own variable, read from the
+# result by its one jq, never by matching the issue's JSON as text (review).
+_ph="$( source "$REPO_ROOT/scripts/lib/earlier-output.sh"
+    _i=""; _g=""; _t=""; _p=""; earlier_issue_read_v _i _g _t _p "$ZBUILD_ARTIFACT_DIR" 2>/dev/null; printf '%s|%s' "$_p" "$_g" )"
+assert_eq "T_456_i: the reader names the stand-in as one" "1|GitHub issue #$_ZB_ID" "$_ph"
 
 # ─── T_456_j: MOCK_GH_REPO_RC=1 + CLOSED still refuses cleanly ──────────────
 _set_gh_mock "x" "y" 0 CLOSED COMPLETED

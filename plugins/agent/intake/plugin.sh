@@ -169,8 +169,7 @@ _intake_run_inner() {
             # as issue-text records. Intake takes the issue from there and
             # never asks GitHub: an issue run whose issue no stage read stops.
             local fetched="" _ph=""
-            earlier_issue_read_v _raw_json fetched _intake_texts 2>/dev/null || true
-            [[ "$_raw_json" == *'"placeholder":true'* ]] && _ph=1
+            earlier_issue_read_v _raw_json fetched _intake_texts _ph 2>/dev/null || true
             [[ -n "$_intake_texts" || -n "$_ph" ]] || fetched=""
             if [[ -n "$fetched" && -n "$_ph" ]]; then
                 # #1804: an offline smoke run's stand-in for the issue is its
