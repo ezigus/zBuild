@@ -148,6 +148,7 @@ _run() {
         source "$REPO_ROOT/core/output/stage-io.sh"
         load_template "$TEST_TEMP_DIR/template.yaml" >/dev/null 2>&1
         source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
+        zb_test_index_dir "$d/state/artifacts"   # its inputs, as the dispatch hands them on (D-3)
         cd "$d/repo" && test_author_run test-author "$d/state/pipeline-state.json"
     ) >/dev/null 2>&1
     printf '%s' "$?"
