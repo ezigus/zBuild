@@ -212,7 +212,7 @@ EOF
 _ia_write() {
     local dir="$1" o="$2" r="$3" b="${4:-}"
     mkdir -p "$dir" 2>/dev/null || true
-    stage_result_write "$dir/issue-acceptance-result.json" "$o" "$r" '{"findings":[]}' >/dev/null 2>&1 \
+    stage_result_write "$dir/issue-acceptance-result.json" "$o" "$r" '{}' >/dev/null 2>&1 \
         || _ia_emit "issue_acceptance.result.write_failed" "dir=$dir"
     stage_summary_write "$dir/issue-acceptance-summary.md" "issue-acceptance" "$o" "$r" "${b:-- $r}"
 }

@@ -164,6 +164,7 @@ _setup ic2
 _IC_ANSWER="$H_E"$'\n\n'"$H_S"
 _run
 assert_eq "[IC2] pass" "pass" "$(_res .outcome)"
+assert_eq "[IC2] its result holds no findings list: findings are records (audit D-2, D-3)" "false" "$(_res '.data | has("findings")')"
 assert_eq "[IC2] no finding" "0" "$(_open problem)"
 assert_eq "[IC2] one call" "1" "$(grep -c x "$_IC_CALLS")"
 

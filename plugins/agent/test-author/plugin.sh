@@ -398,7 +398,7 @@ EOF
         # result's reason stays the same, so a try that wrote nothing leaves the
         # result as the last one left it (SPEC-14, #2186).
         _ta_records_set "$art" none || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
-        _ta_write_result "$art" "$_disp" "the author did not finish (${_reason})" "$n" "[]" "" "$_kept"
+        _ta_write_result "$art" "$_disp" "the author did not finish (${_reason})" "$n" "" "$_kept"
         return 1
     fi
 
@@ -413,7 +413,7 @@ EOF
         _ta_emit "test_author.already_done" "specs=${_TA_DONE_IDS// /,}"
         _ta_records_set "$art" add || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "fail" \
-            "${_TA_DONE_IDS// /, } already met by the code from before this change — its status must change" "$n" "[]" ends_round
+            "${_TA_DONE_IDS// /, } already met by the code from before this change — its status must change" "$n" ends_round
         return 0   # a judgement, not a breakage: its finding waits on design (audit C3)
     fi
 
@@ -448,7 +448,7 @@ EOF
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
         _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a SPEC cannot be tested"
         _ta_write_result "$art" "fail" \
-            "${_TA_CHECK_UNTESTABLE%% *} cannot be proven by any test — design must rewrite it" "$n" "[]" ends_round
+            "${_TA_CHECK_UNTESTABLE%% *} cannot be proven by any test — design must rewrite it" "$n" ends_round
         return 0   # a judgement, not a breakage: its finding waits on design (audit C3)
     fi
     local -a _TA_CORR_FINDINGS=()

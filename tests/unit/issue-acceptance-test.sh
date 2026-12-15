@@ -132,6 +132,7 @@ assert_eq "[SPEC-2] rc=0 (the verdict is in the artifact)" "0" "$_rc"
 assert_eq "[SPEC-2] outcome=fail" "fail" "$(_res .outcome)"
 assert_eq "[SPEC-2] contract 3 (#2366)" "3" "$(_res .result_contract)"
 assert_eq "[SPEC-2] no verdict or disposition field" "false" "$(_res 'has("verdict") or has("disposition")')"
+assert_eq "[SPEC-2] no findings list: findings are records (audit D-2, D-3)" "false" "$(_res '.data | has("findings")')"
 assert_eq "[SPEC-2] the unmet requirement is a finding about it, by its id" "unmet|RQPUSH-1" \
     "$(_recs '[.records[] | select(.kind == "finding" and .state == "open")][0] | "\(.fields.type)|\(.fields.about)"')"
 assert_contains "[SPEC-2] ...saying why" "$(_recs '[.records[] | select(.kind == "finding")][0].text')" "the push failure is reported as broken"
