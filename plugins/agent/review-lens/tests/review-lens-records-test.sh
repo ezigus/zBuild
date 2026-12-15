@@ -102,7 +102,7 @@ _lens() {   # _lens <lens> [try] — one lens round
     [[ -s "$A/build-records.json" ]] || zb_test_change_record "$A" core/x.sh > /dev/null
     [[ -s "$A/intake-records.json" ]] || zb_test_requirements "$A" '{"requirements":[{"id":"RQCLEN-1","text":"Clean the folder."}]}' > /dev/null
     printf '%s\n' 'diff --git a/core/x.sh b/core/x.sh' '+rm -rf "$dir/$name"' > "$A/diff.patch"
-    zb_test_index_dir "$A"
+    [[ -n "${_OWN_INDEX:-}" ]] || zb_test_index_dir "$A"   # the folder as the dispatch hands it on, unless the case hands its own
     ZBUILD_CURRENT_STAGE="lens-$1" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_STAGE_TRY="${2:-1}" review_lens_run "lens-$1" "$S/pipeline-state.json" >/dev/null 2>&1
 }
 _dbg() { cat "$A/lens-$1.json"; ls "$A"; }
@@ -305,9 +305,9 @@ assert_eq "[LR13] quoting a file no change touches: the issue's current text" "y
 # LR14 (review on #2725): a records file that cannot be read stops the lens,
 # named — never read as "about nothing" and blamed on the reply.
 print_test_section "LR14: a records file that cannot be read"
-rm -rf "$A"; mkdir -p "$A"; printf '{"records": [' > "$A/other-records.json"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness
+rm -rf "$A"; mkdir -p "$A"; printf '{"records": [' > "$A/build-records.json"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness
 assert_eq "[LR14] the lens stops, naming the file, before it is asked (audit B: the router reads it first)" "broken|yes|0" \
-    "$(_res correctness .outcome)|$([[ "$(_res correctness .reason)" == *other-records.json* ]] && echo yes || _res correctness .reason)|$(cat "$_N")"
+    "$(_res correctness .outcome)|$([[ "$(_res correctness .reason)" == *build-records.json* ]] && echo yes || _res correctness .reason)|$(cat "$_N")"
 
 # LR15 (review on #2725, F29): records are found only through the input index:
 # a change record in the folder the index does not name is never read.
@@ -315,7 +315,7 @@ print_test_section "LR15: only through the input index"
 rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _A3=""; _lens correctness   # writes the folder's files
 rm -rf "$S/in15"; mkdir -p "$S/in15"; cp "$A/intake-records.json" "$A/hydrate-records.json" "$A/diff.patch" "$S/in15/"
 zb_test_stage_index "$S/index15.json" "intake_records=$S/in15/intake-records.json" "hydrate_records=$S/in15/hydrate-records.json" "diff_patch=$S/in15/diff.patch"
-rm -f "$A/lens-correctness-records.json"; ZBUILD_STAGE_INPUTS="$S/index15.json" _lens correctness
+rm -f "$A/lens-correctness-records.json"; _OWN_INDEX=1 ZBUILD_STAGE_INPUTS="$S/index15.json" _lens correctness
 _itx15="$(jq -r '[.records[] | select(.kind == "issue-text" and .state != "removed") | .id][0]' "$S/in15/hydrate-records.json")"
 assert_eq "[LR15] the folder's change record, not named by the index, is not read: the issue's text" "$_itx15" \
     "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.about')"
