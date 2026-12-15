@@ -122,7 +122,7 @@ _gate_run() {
     local repo="$1" iter="$2" st="$1/.zbuild-state-$2"
     mkdir -p "$st/artifacts" "$st/events"
     cp "$3" "$st/artifacts/design-records.json"
-    printf '{"inputs":{"design":"%s"}}\n' "$st/artifacts/design-records.json" > "$st/stage-inputs.json"
+    zb_test_stage_index "$st/stage-inputs.json" "$st/artifacts"
     : > "$st/events/events.jsonl"
     ( cd "$repo" || exit 1
       export ZBUILD_EVENTS_DIR="$st/events" ZBUILD_EVENTS_JSONL="$st/events/events.jsonl"

@@ -53,7 +53,7 @@ _run_gate() {
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json" 2>/dev/null || true
     local _si_json="$state_dir/stage-inputs.json"
-    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design-records.json" > "$_si_json"
+    zb_test_stage_index "$_si_json" "$state_dir/artifacts"
     export ZBUILD_STAGE_INPUTS="$_si_json"
     # shellcheck disable=SC1090
     ( cd "$repo" || exit 99

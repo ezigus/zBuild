@@ -156,9 +156,10 @@ zb_test_stage_file() {
     cp "$2" "$ZBUILD_STAGES_ROOT/$1.yaml"
 }
 
-# zb_test_stage_index <index-file> [<output-id>=<path>…] — the input index the
-# engine's own writer makes (zb_test_index_dir: _inputs_stage_env), copied to
-# <index-file>. Each <path> must be where a run keeps that output, in one run's
+# zb_test_stage_index <index-file> [<output-id>=<path>… | <artifacts dir>] —
+# the input index the engine's own writer makes (zb_test_index_dir:
+# _inputs_stage_env), copied to <index-file>. Given a run's artifacts folder in
+# place of the pairs, whatever that run holds is handed on. Each <path> must be where a run keeps that output, in one run's
 # folders (<state>, its artifacts in <state>/artifacts): one the writer does
 # not hand on is refused, named (hand-made data holds what its author assumed).
 # Every output in that run is handed on, as in a run. Exports the lists the
@@ -166,6 +167,12 @@ zb_test_stage_file() {
 # sets it to <index-file> where the stage runs.
 zb_test_stage_index() {
     local _ix="$1" _a _id _p _sd _run="" _had="${ZBUILD_STAGE_INPUTS+x}" _old="${ZBUILD_STAGE_INPUTS-}"; shift
+    if (( $# == 1 )) && [[ "$1" != *=* ]]; then
+        zb_test_index_dir "$1" || return 1
+        cp "$ZBUILD_STAGE_INPUTS" "$_ix" || return 1
+        if [[ -n "$_had" ]]; then export ZBUILD_STAGE_INPUTS="$_old"; else unset ZBUILD_STAGE_INPUTS; fi
+        return 0
+    fi
     for _a in "$@"; do
         _p="${_a#*=}"; _sd="${_p%/*}"; [[ "${_sd##*/}" == artifacts ]] && _sd="${_sd%/*}"
         [[ -z "$_run" || "$_run" == "$_sd" ]] || { echo "zb_test_stage_index: $_p is not in the run at $_run: a run keeps its outputs in one place" >&2; return 1; }

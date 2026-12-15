@@ -78,7 +78,7 @@ _run_gate() {
     export ZBUILD_EVENTS_DIR="$state_dir/events"
     export ZBUILD_EVENTS_JSONL="$state_dir/events/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json"
-    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design-records.json" > "$state_dir/stage-inputs.json"
+    zb_test_stage_index "$state_dir/stage-inputs.json" "$state_dir/artifacts"
     export ZBUILD_STAGE_INPUTS="$state_dir/stage-inputs.json"
     set +e
     (
