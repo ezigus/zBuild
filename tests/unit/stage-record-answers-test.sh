@@ -155,7 +155,7 @@ _c12="$(zb_test_change_record "$L12/in" core/x.sh)"
 zb_test_requirements "$L12/in" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."}]}' > /dev/null
 _x12="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id] | join(" ")' "$L12/in/intake-records.json")"
 # A records file in the artifact folder that the index does not name is never read.
-zb_test_change_record "$L12/art" core/y.sh > /dev/null
+( zb_test_change_record "$L12/art" core/y.sh ) > /dev/null   # in a subshell: its own index is not handed on here
 # Build's work on a design step keeps its file in its quote, not in files.
 _w12=""; ZBUILD_RUN_ID=j12 ZBUILD_STAGE_TRY=1 zb_rec_new_v _w12 "$L12/in/build-records.json" build change BUSTEP "adds the flag" \
     '{"type": "step-work", "step": "DSSTEP-1", "quote": "core/z.sh | flag=1"}' > /dev/null
