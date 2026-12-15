@@ -222,8 +222,8 @@ zb_stage_records_only_v() {
 # names: the outputs their stages declare records.json@2, handed on by the
 # dispatch a path a line (ZBUILD_STAGE_RECORDS), each once; a file the index
 # does not list does not exist for the stage. With no index and no list (a
-# stage run by hand), the files in <dir>s (_eo_candidates_v) named
-# *-records.json. An index handed on without its list, or a list with no
+# stage run by hand), no records, said on stderr: never the folders (D-3,
+# decided with the user 2026-12-15). An index handed on without its list, or a list with no
 # index (the engine could not write it), is rc 1, _ZB_ABOUT_WHY saying so:
 # never read as no records, nor from the folders. No process (ADR-065).
 zb_stage_index_records_v() {
@@ -239,9 +239,7 @@ zb_stage_index_records_v() {
         # not list does not exist for the stage.
         _ZB_ABOUT_WHY="the engine wrote no input index for this stage (ZBUILD_STAGE_INPUTS): its records files cannot be known"; return 1
     else
-        declare -F _eo_candidates_v >/dev/null 2>&1 || source "$_SRA_DIR/earlier-output.sh"
-        local -a _zia=(); _eo_candidates_v _zia "$@"
-        for _l in ${_zia[@]+"${_zia[@]}"}; do [[ "$_l" == *-records.json ]] && _zic+=("$_l"); done
+        printf 'record-file: no input index was handed on (a stage run by hand): no records are read\n' >&2
     fi
     zb_stage_records_only_v _zir ${_zic[@]+"${_zic[@]}"}
 }

@@ -88,14 +88,17 @@ source "$REPO_ROOT/core/state/resume.sh"
 source "$REPO_ROOT/core/pipeline/state_helpers.sh"
 # shellcheck source=../../../../core/pipeline/input-resolve.sh
 source "$REPO_ROOT/core/pipeline/input-resolve.sh"
-_TPL_STAGES=(test test-author build)
+_TPL_STAGES=(design test test-author build)
 # The engine's setup is not run under set -e; neither is it here.
 set +e
 init_state "$TEST_TEMP_DIR/pipeline-state.json" run-1 7 >/dev/null 2>&1
 _update_stage_status "$TEST_TEMP_DIR/pipeline-state.json" test complete
+_update_stage_status "$TEST_TEMP_DIR/pipeline-state.json" design complete
 _blocks() {
-    local _idx; _idx="$(_inputs_resolve_stage build "$REPO_ROOT/plugins" "$TEST_TEMP_DIR")"
-    _b=""; stage_blocks_write_v _b build "$TEST_TEMP_DIR" "$REPO_ROOT/config/stages/build.yaml" "$REPO_ROOT/plugins" "$_idx" "$REPO" >/dev/null 2>&1
+    # What the dispatch hands build of its inputs (a stage reads records only through them, D-3).
+    _inputs_stage_env build "$REPO_ROOT/plugins" "$TEST_TEMP_DIR"
+    export ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS
+    _b=""; stage_blocks_write_v _b build "$TEST_TEMP_DIR" "$REPO_ROOT/config/stages/build.yaml" "$REPO_ROOT/plugins" "$ZBUILD_STAGE_INPUTS" "$REPO" >/dev/null 2>&1
     export ZBUILD_STAGE_BLOCKS="$_b"
 }
 _blocks
@@ -103,6 +106,7 @@ set -e
 export ZBUILD_STATE_DIR="$TEST_TEMP_DIR" ZBUILD_ARTIFACT_DIR="$A"
 # The design build works from, as design writes it: a put-back edit is about its step (audit D5/F22).
 zb_test_design "$A" $'DSLOCK: proposed — the lock is released\ntype: spec\ntag: code\nrequirements: RQLOCK-1\nparts: When: it exits\nparts: Then: the lock is released\n\nDSSTEP: proposed — release the lock in core/x.sh\ntype: step\nareas: core/x.sh\nserves: DSLOCK-1' > /dev/null
+set +e; _blocks; set -e   # design's records, now written, in the index
 _run() { set +e; _build_stage_run_inner "" "$A/design-records.json" "$A/diff.patch" "$A/build-summary.json" "$A" >/dev/null 2>&1; set -e; }
 
 # ── BR0 ──────────────────────────────────────────────────────────────────────
@@ -146,6 +150,7 @@ assert_contains "[BR3] ...saying why, in the records library's words" "$(jq -r '
 A10="$TEST_TEMP_DIR/br10"; mkdir -p "$A10"; _w10=""
 ZBUILD_RUN_ID=b10 ZBUILD_STAGE_TRY=1 zb_rec_new_v _w10 "$A10/build-records.json" build change BUSTEP "adds the flag" \
     '{"type": "step-work", "step": "DSSTEP-1", "quote": "core/z.sh | flag=1"}' > /dev/null
+zb_test_index_dir "$A10"
 _v10=""; _build_findings_about_v _v10 "$A10" $'\x1fyou changed core/z.sh: it was put back'
 assert_eq "[BR20] a finding naming the file its step work quotes is about that change record" \
     "$_w10"$'\x1fyou changed core/z.sh: it was put back' "${_v10%$'\n'}"
@@ -154,6 +159,7 @@ assert_eq "[BR20] a finding naming the file its step work quotes is about that c
 # A records file that cannot be read fails the write, named — never read as
 # "about nothing" and refused as the finding's shape.
 printf '{"records": [' > "$A10/intake-records.json"
+zb_test_index_dir "$A10"
 _rc21=0; _build_findings_set "$A10" all $'\x1fyou changed core/z.sh: it was put back' || _rc21=$?
 assert_eq "[BR21] a records file that cannot be read fails the write, named" "1|yes" \
     "$_rc21|$([[ "$_BUILD_REC_FAIL" == *intake-records.json* ]] && echo yes || echo "no: $_BUILD_REC_FAIL")"
@@ -188,6 +194,7 @@ unset ZBUILD_STAGE_RECORDS
 # A records reader that cannot be loaded fails the lookup, named — findings
 # are never left about nothing.
 mkdir -p "$TEST_TEMP_DIR/no-plugins"
+zb_test_index_dir "$A23"
 _o24="$( unset _ZB_READER_DONE _ZB_READER_MAP; declare -A _ZB_READER_DONE=() _ZB_READER_MAP=()
     export ZBUILD_STAGE_READERS="" ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/no-plugins"
     _v=""; _build_findings_about_v _v "$A23" $'\x1fyou changed src/a.sh: it was put back'; printf '%s|%s' "$?" "$_BUILD_REC_FAIL")"
