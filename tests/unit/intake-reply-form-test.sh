@@ -43,8 +43,9 @@
 #              first (it_about, intake's reader, read by every stage that
 #              raises a question; audit A2); the check alone closes it
 # IR7 [change] the check replies in the same form through the same take: it
-#              may make a requirement, remove one that is no limit, or close a
-#              question, and nothing else
+#              may close a question or raise a finding, and nothing else — a
+#              check that makes or removes a requirement is asked again (audit
+#              E, F15: the check never changes the list)
 # IR8 [change] nothing builds or reads a list: the summary and what changed
 #              are drawn from the records; the stop word alone changes nothing
 set -uo pipefail
@@ -182,7 +183,8 @@ assert_eq "[IR4] new words for a held requirement are a change, its latest, the 
 # ── IR6 / IR7 ────────────────────────────────────────────────────────────────
 A6="$TEST_TEMP_DIR/a6"
 W=($'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.')
-C=($'RQFLAG-1: removed — the check removes it\n\nRQASKQ-1: closed — not needed: the flag takes a number\n\nRQEXTR: open — Print its value when set.\nsource: HYTEXT-1:3')
+C=($'RQFLAG-1: removed — the check removes it\n\nRQASKQ-1: closed — not needed: the flag takes a number\n\nRQEXTR: open — Print its value when set.\nsource: HYTEXT-1:3'
+   $'RQASKQ-1: closed — not needed: the flag takes a number')
 _r="$(_go "$A6")"
 assert_eq "[IR6] a question is a finding: intake fills its type, fix and about; the check closed it" "question|issue-text|HYTEXT-1|closed" \
     "$(_rec '.records[] | select(.id == "RQASKQ-1") | "\(.fields.type)|\(.fields.fix)|\(.fields.about)|\(.state)"' "$A6")"
@@ -194,8 +196,9 @@ _itab() {   # <quote> — it_about over two current issue texts and a superseded
 }
 assert_eq "[IR6] it_about: the current issue text holding the quote (its latest words, spaces aside)" "HYTEXT-3" "$(_itab 'its value when set')"
 assert_eq "[IR6] ...a superseded one never; none holding it: the first current" "HYTEXT-2" "$(_itab 'Print the flag.')"
-assert_eq "[IR7] the check removes a requirement and makes one, through the same take" "removed|open HYTEXT-1:3" \
-    "$(_rec '.records[] | select(.id == "RQFLAG-1") | .state' "$A6")|$(_rec '.records[] | select(.id == "RQEXTR-1") | "\(.state) \(.fields.source | join(","))"' "$A6")"
+assert_eq "[IR7] a check that removes a requirement and makes one is asked again; the list stays as written" "open|" \
+    "$(_rec '.records[] | select(.id == "RQFLAG-1") | .state' "$A6")|$(_rec '.records[] | select(.id == "RQEXTR-1") | .state' "$A6")"
+assert_contains "[IR7] ...told the check never changes the list" "$(cat "$P")" "the check never changes the list"
 A6b="$TEST_TEMP_DIR/a6b"
 W=($'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: words the issue never wrote')
 C=('LOOP_COMPLETE')

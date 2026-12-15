@@ -17,8 +17,9 @@
 #             stage fails, ends the round, and its finding says the old code
 #             already does it, naming the evidence; the tests written for the
 #             other requirements are committed; its own check is not run
-# D3 [change] a report whose quote is not in that code is a finding back to
-#             test-author: the try ends unusable, and the round goes on
+# D3 [change] a report whose quote is not in that code is asked again once,
+#             then left out with a note (audit E, F14): the rest of the reply
+#             is kept, no finding goes to design, and the round goes on
 # D4 [guard]  a report for a requirement not marked [code] changes nothing
 # D5 [change] a reported requirement counts as handled for ending the call
 # D6 [change] (#2677) the finding names the kind that must change: a design
@@ -133,7 +134,9 @@ assert_eq "[D2] its own check is not run" "" "${JUDGED:-}"
 
 print_test_section "D3: a quote not in the old code is a finding back to test-author"
 REPLY_LINES="$REPORT_NEW" _run
-assert_eq "[D3] the try ends unusable" "unusable" "$OUTCOME"
+assert_contains "[D3] the report is left out, with a note saying why" "$(jq -r '.reason // ""' "$RES" 2>/dev/null)" \
+    "TADONE's quote is not in scripts/x.sh"
+assert_eq "[D3] ...and no report record is kept" "" "$FINDINGS"
 assert_eq "[D3] ...and does not end the round" "false" "$ENDS"
 assert_eq "[D3] ...and keeps no finding for design" "" "$FIXES"
 
