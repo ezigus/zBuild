@@ -9,6 +9,9 @@
 # Sourced library: no set -euo pipefail.
 [[ -n "${_ZBUILD_STAGE_REQUIRES_LOADED:-}" ]] && return 0
 _ZBUILD_STAGE_REQUIRES_LOADED=1
+# The state writers' memo (state_helpers.sh), read here; declared when this
+# library is loaded without them (the loop, D-3), contents kept when it is not.
+declare -gA _ZB_STATE_MEMO
 
 # The repo root, without a process (ADR-065), made absolute.
 # Spelled as the runner spells it, so the plugins root keys the same memos.

@@ -13,6 +13,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 FIXT="$REPO_ROOT/tests/fixtures/templates"
 
+# D-3 [change] (audit D4, S19): resume inside a loop passes over a member by
+#   the one failed rule, never by its saved status: one that broke, or that
+#   something still waits on, runs again.
 # shellcheck source=../../scripts/lib/helpers.sh
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
@@ -454,6 +457,28 @@ _seed_recs; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE
 set -e
 assert_contains "[#1805/DSCMBR-1] build runs in round 2 (round 2 had not run it)" "$_B_RAN" "build@2"
 assert_contains "[#1805/DSCMBR-1] test runs in round 2 (round 2 had not run it)" "$_B_RAN" "test@2"
+
+# ── D-3 (audit D4, S19): resume inside a loop passes over a member only by the
+# one failed rule: one that broke (its result unusable: complete, verdict error)
+# or that something still waits on runs again; never by its saved status alone.
+print_test_section "[D-3] resume in a loop: a member that broke, or that something waits on, runs again"
+_d3() {   # _d3 <build's saved verdict> [change] — round 2 resumed, build saved complete
+    : > "$ZBUILD_EVENTS_JSONL"; _D3_RAN=""
+    jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
+    zb_engine_loop_state "$STATE_FILE" "build-test" 2 5 "in_progress"
+    jq --arg v "$1" '.stage_statuses.build = "complete" | .stage_verdicts.build = $v | .stage_statuses.test = "aborted"' "$STATE_FILE" \
+        > "${STATE_FILE}.d3.tmp" && mv "${STATE_FILE}.d3.tmp" "$STATE_FILE"
+    load_template "$FIXT/cycle-converges-iter2.yaml"
+    set +e; export _ZBUILD_RESUME_ACTIVE=true
+    _seed_recs "${2:-}"; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
+    set -e
+}
+cycle_dispatch_stage() { _D3_RAN+="$1@$2 "; _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; return 0; }
+zb_stub_reports_tests test
+_d3 error change
+assert_contains "[D-3] build saved complete but broke (verdict error): it runs again in round 2" "$_D3_RAN" "build@2"
+_d3 pass
+assert_contains "[D-3] build saved complete, a finding still meant for it: it runs again in round 2" "$_D3_RAN" "build@2"
 
 print_test_section "resume-loop-state test uses a fixture containing a cyclic stage"
 

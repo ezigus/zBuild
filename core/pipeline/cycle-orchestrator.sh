@@ -47,6 +47,8 @@ source "$_CYCLE_ORCH_ROOT/core/event-bus/event-bus.sh"
 source "$_CYCLE_ORCH_ROOT/core/pipeline/template.sh"
 # shellcheck source=./loop-waits.sh
 source "$_CYCLE_ORCH_ROOT/core/pipeline/loop-waits.sh"   # audit C1: a loop ends by its records
+# shellcheck source=../../scripts/lib/stage-requires.sh
+source "$_CYCLE_ORCH_ROOT/scripts/lib/stage-requires.sh"   # stage_resume_done (D-3)
 # shellcheck source=../output/event-banners.sh
 # #526: operator-visible WARN banner for HIGH-severity cycle events.
 source "$_CYCLE_ORCH_ROOT/core/output/event-banners.sh"
@@ -189,14 +191,18 @@ _cycle_iter_dispatch() {
     # (B) This iteration was NOT yet started (all statuses are from the prior
     #     iteration). A fresh start: all members run, stage.start for the first.
     if [[ "$_resume_first_iter" == "true" ]]; then
-        local _cid_nc=0 _cid_s
-        for _cid_s in "${_CYCLE_STAGES[@]}"; do
-            local _cid_st
-            _cid_st="$(jq -r --arg s "$_cid_s" '.stage_statuses[$s] // "pending"' \
-                "$state_file" 2>/dev/null || echo "pending")"
-            # One that broke or was stopped is the run's broken member (audit D, SRE review on D-1).
-            [[ "$_cid_st" != "complete" ]] && { _cid_nc=$(( _cid_nc + 1 )); [[ "$_cid_st" == pending || " ${_CYCLE_BROKE_LAST:-} " == *" $_cid_s "* ]] || _CYCLE_BROKE_LAST+="$_cid_s "; }
-        done
+        local _cid_nc=0 _cid_s _cid_st _cid_v _cid_rows
+        _cid_rows="$(jq -r '. as $s | $ARGS.positional[] | "\(.)\u001f\($s.stage_statuses[.] // "pending")\u001f\($s.stage_verdicts[.] // "pass")"' \
+            "$state_file" --args "${_CYCLE_STAGES[@]}" 2>/dev/null)"
+        while IFS=$'\x1f' read -r _cid_s _cid_st _cid_v; do
+            [[ -n "$_cid_s" ]] || continue
+            [[ "$_cid_st" == complete ]] || _cid_nc=$(( _cid_nc + 1 ))
+            # One that broke (stopped, or its result unusable: verdict error) is the
+            # run's broken member (audit D, S19; SRE review on D-1).
+            if [[ ( "$_cid_st" != complete && "$_cid_st" != pending ) || "$_cid_v" == error ]]; then
+                [[ " ${_CYCLE_BROKE_LAST:-} " == *" $_cid_s "* ]] || _CYCLE_BROKE_LAST+="$_cid_s "
+            fi
+        done <<< "$_cid_rows"
         if [[ "$_cid_nc" -eq 0 ]]; then
             # All members complete — distinguish scenarios A and B by checking
             # whether this iteration has an entry in the state's iter array.
@@ -297,7 +303,8 @@ _cycle_iter_dispatch() {
             local _cmbr_status
             _cmbr_status="$(jq -r --arg s "$s" '.stage_statuses[$s] // "pending"' \
                 "$state_file" 2>/dev/null || echo "pending")"
-            if [[ "$_cmbr_status" == "complete" ]]; then
+            # Passed over only by the one failed rule (audit D4, D-3): never one that broke.
+            if [[ "$_cmbr_status" == "complete" && " ${_CYCLE_BROKE_LAST:-} " != *" $s "* ]] && stage_resume_done "$state_file" "$s"; then
                 _cycle_member_from_state "$s" "$state_file"
                 continue
             fi
