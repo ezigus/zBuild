@@ -182,7 +182,12 @@ _review_lens_run_inner() {
     fi
 
     # ─── Its call, in the record form, through the one take (ADR-077 §8) ────
-    local tier; tier="$(resolve_tier review-lens "$_RL_DIR")" || return 1
+    local tier
+    if ! tier="$(resolve_tier review-lens "$_RL_DIR")"; then
+        # A result on every path (ADR-054, audit C1 of D-2; D-3).
+        _review_lens_write_result "$out" misconfigured "the ${lens} lens has no usable model tier, so it reviewed nothing"
+        return 1
+    fi
     _rl_out_ref="$out"; _rl_interrupted=0
     stage_signal_begin _review_lens_interrupt_handler
     # It fills in what each entry is about from the quote (audit D5/F22).
