@@ -181,6 +181,8 @@ hydrate_run() {
     # #2611 (ADR-050 §3): an earlier run's hand-offs and old per-item logs are
     # that run's alone — dropped before anything is counted or put back.
     [[ "$_status" != "failed" ]] && _artifact_persist_drop_run_only "$_staging/artifacts"
+    # A records file its maker could no longer write to is started over (audit D-2).
+    [[ "$_status" != "failed" ]] && _artifact_persist_drop_outdated_records "$_staging/artifacts"
     if [[ "$_status" != "failed" && -d "$_staging/artifacts" ]] \
        && [[ -n "$(ls -A "$_staging/artifacts" 2>/dev/null)" ]]; then
         _count="$(find "$_staging/artifacts" -type f 2>/dev/null | /usr/bin/grep -c . || true)"
