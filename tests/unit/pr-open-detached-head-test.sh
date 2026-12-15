@@ -121,8 +121,7 @@ source "$REPO_ROOT/plugins/tool/merge/plugin.sh"
 _gate_pass() {   # a passing gate, handed to merge by name
     printf '{"result_contract":3,"outcome":"pass","reason":"ok"}\n' \
         > "$STATE_DIR/artifacts/gate-aggregator-result.json"
-    printf '{"inputs":{"gate_aggregator_result":"%s"}}\n' "$STATE_DIR/artifacts/gate-aggregator-result.json" \
-        > "$STATE_DIR/stage-inputs.json"
+    zb_test_stage_index "$STATE_DIR/stage-inputs.json" "$STATE_DIR/artifacts"
 }
 _fixture m1; _gate_pass; HEAD_SHA="$(_sha "$REPO" HEAD)"
 ( cd "$REPO" && ZBUILD_STAGE_INPUTS="$STATE_DIR/stage-inputs.json" merge_run "pr" "$STATE_FILE" ) >/dev/null 2>&1

@@ -9,12 +9,13 @@
 #
 # Refused, in any .sh under tests/ or a plugin's tests/ (comments aside):
 #   a JSON literal  "inputs":{        a jq key   inputs: {
+#   an index patched in place          .inputs.x = …  (|=, +=)
 #
 # Usage: bash scripts/lib/lint-test-hand-index.sh [root]   (default: the repo)
 # Exit:  0 = clean; 1 = at least one offending line.
 set -euo pipefail
 _LHI_ROOT="${1:-$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)}"
-_LHI_RE='"inputs"[[:space:]]*:[[:space:]]*\{|(^|[^."A-Za-z_$])inputs[[:space:]]*:[[:space:]]*\{'
+_LHI_RE='"inputs"[[:space:]]*:[[:space:]]*\{|(^|[^."A-Za-z_$])inputs[[:space:]]*:[[:space:]]*\{|\.inputs(\.[A-Za-z_]+|\[[^]]*\])*[[:space:]]*(\+=|\|=|=[^=])'
 _bad=0
 while IFS= read -r -d '' f; do
     [[ "$f" == */legacy-DoNotUse/* ]] && continue

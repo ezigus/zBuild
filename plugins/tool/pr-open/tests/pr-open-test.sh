@@ -31,8 +31,7 @@ PR_RESULT_JSON="$ARTIFACTS_DIR/pr-result.json"
 mkdir -p "$ARTIFACTS_DIR"
 # The engine's index (lifecycle.sh exports ZBUILD_STAGE_INPUTS for every
 # dispatched stage): pr-open reads its declared inputs from it and nowhere else.
-jq -n --arg a "$ARTIFACTS_DIR" '{inputs: {review_report: ($a + "/review-report.json"),
-    plan: ($a + "/plan.json"), test_results: ($a + "/test-results.json")}}' > "$STATE_DIR/stage-inputs.json"
+zb_test_stage_index "$STATE_DIR/stage-inputs.json" "$ARTIFACTS_DIR"
 export ZBUILD_STAGE_INPUTS="$STATE_DIR/stage-inputs.json"
 echo '{"schema_version":1,"run_id":"test-run","issue":"999","stage_statuses":{}}' > "$STATE_FILE"
 
@@ -222,7 +221,7 @@ rm -f "$PR_RESULT_JSON"
 NOTE_REC="$ARTIFACTS_DIR/lens-sre-records.json"
 ZBUILD_RUN_ID=t4b ZBUILD_STAGE_TRY=1 zb_rec_new_v _i4b "$NOTE_REC" lens-sre finding LENOEV 'no event on failure — ACCEPTED IF: a failure is logged' \
     '{"type": "note", "severity": "high", "category": "ops", "introduced": false, "trigger": "a failure", "about": "DSSTEP-1", "fix": "change", "quote": "core/y.sh | y=2"}' >/dev/null 2>&1
-jq --arg n "$NOTE_REC" '.inputs.lens_sre = $n' "$ZBUILD_STAGE_INPUTS" > "$STATE_DIR/stage-inputs-4b.json"
+zb_test_stage_index "$STATE_DIR/stage-inputs-4b.json" "$ARTIFACTS_DIR"
 GH4B_LOG="$TEST_TEMP_DIR/gh-4b.log"; : > "$GH4B_LOG"; export GH4B_LOG
 git() {
     if [[ "${1:-} ${2:-}" == "rev-parse --abbrev-ref" ]]; then echo "zbuild/issue-999"; else return 0; fi

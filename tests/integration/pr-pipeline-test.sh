@@ -119,7 +119,7 @@ print_test_section "SPEC-4: a flagged review does not block — pr-open opens th
 _sf4="$(_setup_run approve s4)"
 _art4="$(dirname "$_sf4")/artifacts"
 _si4="$TEST_TEMP_DIR/si-s4.json"
-printf '{"inputs":{}}\n' > "$_si4"
+zb_test_stage_index "$_si4"
 ( unset ZBUILD_STATE_FILE; PATH="$_mockbin:$PATH" ZBUILD_STAGE_INPUTS="$_si4" ZBUILD_DRY_RUN=0 ZBUILD_STAGE_REQUIRES_MET=yes \
     pr_stage_run "pr" "$_sf4" ) >/dev/null 2>&1; _rc4=$?
 assert_eq "[SPEC-4] a flagged review → pr_stage_run delivers (rc=0)" "0" "$_rc4"
@@ -218,7 +218,7 @@ PROMOCK
 _sf8="$(_setup_run approve s8)"
 _art8="$(dirname "$_sf8")/artifacts"
 _si8="$TEST_TEMP_DIR/si-s8.json"
-printf '{"inputs":{}}\n' > "$_si8"
+zb_test_stage_index "$_si8"
 ( _PR_ROOT="$_fake8" _TPL_MERGE_POLICY=manual ZBUILD_DRY_RUN=0 \
     ZBUILD_STAGE_INPUTS="$_si8" _pr_stage_run_inner "$_sf8" ) >/dev/null 2>&1; _rc8=$?
 assert_eq "[#1844/SPEC-8] pr-open blocked → rc=1" "1" "$_rc8"
@@ -263,7 +263,7 @@ chmod +x "$_bin10/gh" "$_bin10/git"
 _sf10="$(_setup_run approve s10)"
 _art10="$(dirname "$_sf10")/artifacts"
 _si10="$TEST_TEMP_DIR/si-s10.json"
-printf '{"inputs":{}}\n' > "$_si10"
+zb_test_stage_index "$_si10"
 ( _PR_ROOT="$_fake10" _TPL_MERGE_POLICY=manual ZBUILD_DRY_RUN=0 \
     ZBUILD_STAGE_INPUTS="$_si10" PATH="$_bin10:$PATH" \
     _pr_stage_run_inner "$_sf10" ) >/dev/null 2>&1; _rc10=$?

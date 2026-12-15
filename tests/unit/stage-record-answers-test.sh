@@ -178,7 +178,7 @@ assert_eq "[J13] ...with every file read, none is blamed" "1|" "$_rc13|$_ZB_ABOU
 # J16 (review on #2725, ADR-065): the records files the dispatch hands on
 # from the index (stage-records-index-test RI1–RI3 make them with the engine's
 # writer), each once, read in the shell: with no program on PATH.
-printf '{"inputs": {}}' > "$L12/index14.json"
+zb_test_stage_index "$L12/index14.json"
 _r14=(); ZBUILD_STAGE_INPUTS="$L12/index14.json" ZBUILD_STAGE_RECORDS="$IN12/build-records.json"$'\n'"$IN12/intake-records.json"$'\n'"$IN12/build-records.json" \
     PATH="" zb_stage_index_records_v _r14 "$ART12"
 assert_eq "[J16] the index's records files, each once, with no process" "$IN12/build-records.json $IN12/intake-records.json" "${_r14[*]-}"

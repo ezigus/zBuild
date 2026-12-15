@@ -115,9 +115,10 @@ else assert_pass "[SPEC-4] a contract-3 manifest declares no valid_verdicts"; fi
 
 # ─── SPEC-5 [change]: design_stage_run reads its inputs from the index ───────
 _setup_fixture t5; _MOCK_REPLY="$GOOD"
-_CUSTOM_SCOPE="$TEST_TEMP_DIR/t5-custom-scope.md"; printf '+ custom/\n' > "$_CUSTOM_SCOPE"
-jq --arg s "$_CUSTOM_SCOPE" '.inputs.scope_manifest = $s' "$_F_STATE/stage-inputs.json" > "$_F_STATE/i.json"
-mv "$_F_STATE/i.json" "$_F_STATE/stage-inputs.json"
+# Another run's folder, its scope manifest and inputs where that run keeps them.
+_T5="$TEST_TEMP_DIR/t5-run"; mkdir -p "$_T5/artifacts"; cp -R "$_F_ARTIFACTS/." "$_T5/artifacts/"
+printf '+ custom/\n' > "$_T5/scope-manifest.md"
+zb_test_stage_index "$_F_STATE/stage-inputs.json" "$_T5/artifacts"
 mv "$_F_SCOPE" "$TEST_TEMP_DIR/t5-default-scope.md"   # only the index's path can succeed
 printf '{}' > "$_F_STATE/pipeline-state.json"
 design_stage_run "design" "$_F_STATE/pipeline-state.json"; _rc5=$?

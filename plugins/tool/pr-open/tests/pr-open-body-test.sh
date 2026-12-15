@@ -66,7 +66,8 @@ print_test_section "B4: findings that did not send the change back (#2433/R9)"
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 # Audit C1: the lens makes both notes (one below the bar; one not introduced),
 # each with its reason (audit D6).
-L1="$TEST_TEMP_DIR/lens-correctness-records.json"; L2="$TEST_TEMP_DIR/lens-sre-records.json"; NOT="$TEST_TEMP_DIR/other.json"
+B4A="$TEST_TEMP_DIR/b4/artifacts"; mkdir -p "$B4A"
+L1="$B4A/lens-correctness-records.json"; L2="$B4A/lens-sre-records.json"
 ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L1" lens-correctness finding LCNAME 'a <i>misleading</i> name — ACCEPTED IF: the name says what it holds' \
     '{"type": "finding", "severity": "low", "category": "logic", "introduced": true, "trigger": "a reader", "about": "DSSTEP-1", "fix": "change", "quote": "core/x.sh | x=1"}' >/dev/null 2>&1
 ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L2" lens-sre finding LEEVNT 'no event on failure — ACCEPTED IF: a failure is logged' \
@@ -77,8 +78,8 @@ for _lf in "$L1:lens-correctness" "$L2:lens-sre"; do
     _nt="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --slurpfile d "${_lf%%:*}" --arg on " high critical " "$ZB_REC_JQ$_RL_HELD_JQ$_RL_NOTES_JQ"'($d[0] // {}) | rl_notes($on)')"
     [[ -z "$_nt" ]] || ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_apply "${_lf%%:*}" "${_lf#*:}" "$_nt" >/dev/null 2>&1
 done
-jq -n '{steps:[]}' > "$NOT"
-jq -n --arg a "$L1" --arg b "$L2" --arg c "$NOT" '{inputs:{x:$a,y:$b,z:$c}}' > "$TEST_TEMP_DIR/inputs.json"
+zb_test_test_run_output "$B4A" pass 1 0 >/dev/null   # an earlier output that is not a lens's
+zb_test_stage_index "$TEST_TEMP_DIR/inputs.json" "$B4A"
 _found="$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/inputs.json" earlier_review_findings 2>/dev/null | sort | tr '\n' ' ')"
 assert_eq "[B4] every lens's records are found, and nothing else" "$L1 $L2 " "$_found"
 _lines="$(_pr_open_review_findings "$L1" "$L2")"

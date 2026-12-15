@@ -252,7 +252,7 @@ assert_eq "[IC10] ...as the architect" "architect" \
 
 print_test_section "IC11: no requirements to check"
 _setup ic11 no-reqs
-jq -n '{inputs: {}}' > "$_S/stage-inputs.json"
+zb_test_stage_index "$_S/stage-inputs.json"
 _IC_ANSWER="$H_E"
 _run
 assert_eq "[IC11] a goal run passes" "pass" "$(_res .outcome)"

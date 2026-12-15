@@ -9,7 +9,7 @@
 # damages the writer's output after it is made.
 #
 # HI1 [code] a test writing an index as a JSON literal ("inputs":{) is refused, by file and line
-# HI2 [code] a test building one in jq (inputs: {) is refused, with no line that excuses it
+# HI2 [code] a test building one in jq (inputs: {), or patching one (.inputs.x =), is refused, with no line that excuses it
 # HI3 [code] a test using zb_test_stage_index / zb_test_index_dir, and reading .inputs, is clean
 # HI4 [code] npm run lint runs it over the tree
 set -uo pipefail
@@ -47,6 +47,11 @@ _rc=0; _out="$(bash "$LINT" "$R2" 2>&1)" || _rc=$?
 assert_eq "[HI2] one built in jq is refused, whatever the line says" "1" "$_rc"
 assert_contains "[HI2] ...the first" "$_out" "x-test.sh:2"
 assert_contains "[HI2] ...and the empty one" "$_out" "x-test.sh:3"
+
+R2b="$(_root patch "jq --arg n \"\$N\" '.$_K.lens_sre = \$n' \"\$I\" > \"\$J\"")"
+_rc=0; _out="$(bash "$LINT" "$R2b" 2>&1)" || _rc=$?
+assert_eq "[HI2] an index patched in place (.inputs.x = …) is refused" "1" "$_rc"
+assert_contains "[HI2] ...naming it" "$_out" "x-test.sh:2"
 
 R3="$(_root helper 'zb_test_stage_index "$S/stage-inputs.json" "design_records=$A/design-records.json"
 zb_test_index_dir "$A"
