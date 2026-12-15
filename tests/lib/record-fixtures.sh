@@ -197,7 +197,7 @@ zb_test_stage_index() {
 # D-3): _inputs_stage_env, with every stage file's stage in the flow (or the
 # template's, when one is loaded). [stage] names the index (zb-test).
 zb_test_index_dir() {
-    local _d="${1%/}" _st="${2:-zb-test}" _m _id _flow=""
+    local _d="${1%/}" _ixs="${2:-zb-test}" _m _id _flow=""
     local IFS=$' \t\n'   # the dispatch's: a caller's IFS never splits the flow
     [[ "${_d##*/}" == artifacts ]] || { echo "zb_test_index_dir: $_d is not a run's artifacts folder (<state>/artifacts), the only place the engine's writer reads" >&2; return 1; }
     declare -F _inputs_stage_env >/dev/null 2>&1 || source "$REPO_ROOT/core/pipeline/input-resolve.sh"
@@ -205,6 +205,6 @@ zb_test_index_dir() {
         [[ -f "$_m" ]] || continue
         _id="${_m##*/}"; _flow+="${_id%.yaml} "
     done
-    ZBUILD_INPUTS_FLOW="${ZBUILD_INPUTS_FLOW:-$_flow}" _inputs_stage_env "$_st" "${ZBUILD_PLUGINS_ROOT:-$REPO_ROOT/plugins}" "${_d%/*}" || return 1
+    ZBUILD_INPUTS_FLOW="${ZBUILD_INPUTS_FLOW:-$_flow}" _inputs_stage_env "$_ixs" "${ZBUILD_PLUGINS_ROOT:-$REPO_ROOT/plugins}" "${_d%/*}" || return 1
     export ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS
 }
