@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# tests/unit/restore-outdated-records-test.sh — a saved records file whose maker
-# no longer creates a kind it holds is not put back (audit D-2 review: intake's
-# old issue-text records broke intake on every later run of an issue).
+# tests/unit/restore-outdated-records-test.sh — a saved record of a kind its
+# maker no longer creates is not put back (audit D-2 review: intake's old
+# issue-text records broke intake on every later run of an issue).
 #
-# RO1 [change] restored, a records file holding a kind its maker's stage file no
-#     longer creates is dropped; one whose kinds its maker still creates is kept
+# RO1 [change] (rewritten in D-3, decided with the user 2026-12-15: no id is
+#     given twice) restored, a records file keeps its records of the kinds its
+#     maker still creates and its numbering; only those of a kind it no longer
+#     creates are dropped; a file whose kinds its maker still creates is unchanged
 # RO2 [change] (review) a maker whose stage file cannot be read: its file is kept
+# RO3 [change] (D-3) the files are the run's records outputs, never found by a
+#     file name: a file no stage of the run declares is not touched
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,23 +28,32 @@ setup_test_env "restore-outdated-records"
 export ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins" ZBUILD_RUN_ID=r ZBUILD_STAGE_TRY=1
 _stage() {   # <id> <prefix> <creates>
     mkdir -p "$ZBUILD_PLUGINS_ROOT/$1"
-    printf 'id: %s\nkind: agent\nid_prefix: %s\nrecords:\n  creates: [%s]\noutputs:\n  - id: records\n    path: "${artifact_dir}/%s-records.json"\n    type: records.json@2\n' \
-        "$1" "$2" "$3" "$1" > "$ZBUILD_PLUGINS_ROOT/$1/manifest.yaml"
+    printf 'id: %s\nkind: agent\nid_prefix: %s\nrecords:\n  creates: [%s]\noutputs:\n  - id: %s_records\n    path: "${artifact_dir}/%s-records.json"\n    type: records.json@2\n' \
+        "$1" "$2" "$3" "$1" "$1" > "$ZBUILD_PLUGINS_ROOT/$1/manifest.yaml"
     zb_test_stage_of "$ZBUILD_PLUGINS_ROOT/$1/manifest.yaml"
 }
-D="$TEST_TEMP_DIR/staging"; mkdir -p "$D"
-_stage oldm OM "requirement, finding"; _stage keep KP "requirement"
+D="$TEST_TEMP_DIR/staging/artifacts"; mkdir -p "$D"
+export ZBUILD_INPUTS_FLOW="oldm keep"
+_stage oldm OM "requirement, finding"; _stage keep KP "requirement"; _stage gone GN "finding"
 ( zb_rec_new_v _i "$D/oldm-records.json" oldm requirement OMREQ "a requirement" '{}' >/dev/null 2>&1
   zb_rec_new_v _i "$D/oldm-records.json" oldm finding OMFND "a finding" '{}' >/dev/null 2>&1
-  zb_rec_new_v _i "$D/keep-records.json" keep requirement KPREQ "kept" '{}' >/dev/null 2>&1 )
+  zb_rec_new_v _i "$D/keep-records.json" keep requirement KPREQ "kept" '{}' >/dev/null 2>&1
+  zb_rec_new_v _i "$D/gone-records.json" gone finding GNFND "not in the run" '{}' >/dev/null 2>&1 )
+_stage gone GN "requirement"   # gone no longer creates findings, and is not in the run
+_keep0="$(cat "$D/keep-records.json")"
 assert_eq "[RO1] the old file holds both kinds" "requirement finding" "$(jq -r '[.records[].kind] | join(" ")' "$D/oldm-records.json" 2>/dev/null)"
 # The stage changes: it no longer creates findings.
 _stage oldm OM "requirement"
 
 print_test_section "RO1: restored"
 ( _artifact_persist_drop_outdated_records "$D" )
-assert_file_not_exists "[RO1] a file holding a kind its maker no longer creates is not put back" "$D/oldm-records.json"
-assert_file_exists "[RO1] ...one its maker can still write is" "$D/keep-records.json"
+assert_eq "[RO1] the file is kept, with only the records of kinds its maker still creates" "OMREQ-1" \
+    "$(jq -r '[.records[].id] | join(" ")' "$D/oldm-records.json" 2>/dev/null)"
+assert_eq "[RO1] ...and its numbering: the dropped record's id is never given again" "2" \
+    "$(jq -r '.next.OMFND // 0' "$D/oldm-records.json" 2>/dev/null)"
+assert_eq "[RO1] a file whose kinds its maker still creates is unchanged" "$_keep0" "$(cat "$D/keep-records.json")"
+assert_eq "[RO3] a file no stage of the run declares is not touched" "GNFND-1" \
+    "$(jq -r '[.records[].id] | join(" ")' "$D/gone-records.json" 2>/dev/null)"
 
 print_test_section "RO2: a stage file that cannot be read"
 _artifact_persist_drop_outdated_records "$D" >/dev/null 2>&1   # loads the index here

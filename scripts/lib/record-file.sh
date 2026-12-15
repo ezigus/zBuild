@@ -416,6 +416,16 @@ zb_rec_list() {
     _zb_rec_read "$1" '[.records[] | select(($k == "" or .kind == $k) and ($s == "" or .state == $s))]' --arg k "${2:-}" --arg s "${3:-}"
 }
 
+# zb_rec_keep_kinds <file> <kind>... — drops the file's records of any other
+# kind, keeping the file and its numbering (`next`), so no id is given twice
+# (D-3: a restored file of a maker that no longer creates a kind). Rc 1 when
+# the file cannot be read or written; unchanged then.
+zb_rec_keep_kinds() {
+    local _f="$1" _o; shift
+    _o="$(jq -c "$_ZB_REC_JQ_DEFS"'fixnext | .records |= map(select(.kind | IN($ARGS.positional[])))' "$_f" --args "$@" 2>/dev/null)" \
+        && [[ -n "$_o" ]] && printf '%s\n' "$_o" > "$_f.keep.$$" && mv -f "$_f.keep.$$" "$_f"
+}
+
 # The view and messages, and the checks, live beside this file (each kept under
 # 500 lines, ADR-076); they use the shapes and helpers above.
 # shellcheck source=./record-view.sh
