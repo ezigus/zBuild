@@ -113,7 +113,7 @@ _design_hold() {
           else .ops += [$o] end)
         | .soft = .qsoft
         # Each question raised as every finding is (audit A2, rec_raise): the
-        # same claim asked again stands, or reopens; [] or its one change each.
+        # same claim asked again stands while live, else is new; [] or its one change each.
         | [($own[0] // {}).records[]? | objects | select(rec_isfinding)] as $mine
         | [.qs[] | [rec_raise($mine)]] as $qr
         | holdout([($qr | add // [] | tojson), ([.qs[] | "\(.code)\u001f\(.fields.quote | gsub("[\n\u001f]"; " "))"] | join("\n")), ($qr | tojson)])' <<< "$1" 2>/dev/null)" || {

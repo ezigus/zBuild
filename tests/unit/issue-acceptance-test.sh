@@ -95,7 +95,7 @@ REQS='{"requirements":[{"id":"RQPATH-1","text":"no artifact paths in code"},{"id
 HOLDS=$'RQPATH-1: holds — no artifact path is named\n\nRQPUSH-1: holds — the push reports unavailable'
 # _setup <name> [issue text] — a run with every input at a NON-standard path, named only by the index.
 _setup() {
-    _S="$TEST_TEMP_DIR/$1"; _A="$_S/artifacts"; local _in="$_S/inputs"
+    _S="$TEST_TEMP_DIR/$1"; _A="$_S/artifacts"; local _in="$_S/inputs/artifacts"
     mkdir -p "$_A" "$_in"; printf '0' > "$_IA_N"; _IA_A2=""; _IA_RC1=0
     printf '{}' > "$_S/pipeline-state.json"
     printf '%s\n' '#!/usr/bin/env bash' 'gate="$(jq -r .inputs.gate "$ZBUILD_STAGE_INPUTS")"' 'printf "%s\n" "$gate" >> out/report.txt' > "$_S/p.sh"
@@ -122,7 +122,7 @@ _setup s1; _IA_ANSWER="$HOLDS"; _run
 _p="$(cat "$_IA_PROMPT")"
 assert_contains "[SPEC-1] the issue text" "$_p" "an interrupted push reports unavailable"
 assert_contains "[SPEC-1] the SPEC text" "$_p" "the plugin reads its inputs from the index"
-assert_contains "[SPEC-1] the change: with no starting commit, the patch it is pointed at" "$_p" "$_S/inputs/diff.patch"
+assert_contains "[SPEC-1] the change: with no starting commit, the patch it is pointed at" "$_p" "$_S/inputs/artifacts/diff.patch"
 assert_contains "[SPEC-1] ...and the file in it" "$_p" "p.sh"
 assert_contains "[SPEC-1] the test verdict" "$_p" "TEST VERDICT: pass"
 
@@ -132,6 +132,7 @@ assert_eq "[SPEC-2] rc=0 (the verdict is in the artifact)" "0" "$_rc"
 assert_eq "[SPEC-2] outcome=fail" "fail" "$(_res .outcome)"
 assert_eq "[SPEC-2] contract 3 (#2366)" "3" "$(_res .result_contract)"
 assert_eq "[SPEC-2] no verdict or disposition field" "false" "$(_res 'has("verdict") or has("disposition")')"
+assert_eq "[SPEC-2] no findings list: findings are records (audit D-2, D-3)" "false" "$(_res '.data | has("findings")')"
 assert_eq "[SPEC-2] the unmet requirement is a finding about it, by its id" "unmet|RQPUSH-1" \
     "$(_recs '[.records[] | select(.kind == "finding" and .state == "open")][0] | "\(.fields.type)|\(.fields.about)"')"
 assert_contains "[SPEC-2] ...saying why" "$(_recs '[.records[] | select(.kind == "finding")][0].text')" "the push failure is reported as broken"
@@ -232,7 +233,7 @@ _R13="$TEST_TEMP_DIR/r13"; mkdir -p "$_R13"
     printf 'base\nemit_from_round_one\n' > p.sh && git commit -q -am round1
     printf 'base\nemit_from_round_one\nround_three_line\n' > p.sh && git commit -q -am round3
 ) >/dev/null 2>&1
-printf '%s\n' 'diff --git a/p.sh b/p.sh' '+round_three_line' > "$_S/inputs/diff.patch"
+printf '%s\n' 'diff --git a/p.sh b/p.sh' '+round_three_line' > "$_S/inputs/artifacts/diff.patch"
 _IA_ANSWER="$HOLDS"; ZBUILD_REPO_ROOT="$_R13" _run
 _p13="$(cat "$_IA_PROMPT")"
 assert_contains "[SPEC-13] the judged change starts where the branch did, before round one" "$_p13" \
@@ -243,10 +244,10 @@ print_test_section "SPEC-14: the findings it is given are answered (ADR-068 §6)
 _setup s14; _IA_ANSWER=$'RQPATH-1: holds — none named\n\n'"$UNMET_PUSH"; _run
 _fid="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
 # Build disputes it, in build's own records file among the run's outputs, by its writer.
-_bf=""; ZBUILD_RUN_ID=ia ZBUILD_STAGE_TRY=1 zb_rec_new_v _bf "$_A/build-records.json" build finding BUDISP "the push is reported unavailable already" \
+_bf=""; ZBUILD_RUN_ID=ia ZBUILD_STAGE_TRY=1 zb_rec_new_v _bf "$_S/inputs/artifacts/build-records.json" build finding BUDISP "the push is reported unavailable already" \
     "{\"type\": \"handed\", \"about\":\"$_fid\",\"fix\":\"finding\"}" >/dev/null 2>&1
 # Records reach a stage only through the input index (audit B: F29).
-_IX+=("build_records=$_A/build-records.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
+_IX+=("build_records=$_S/inputs/artifacts/build-records.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
 printf '0' > "$_IA_N"
 _IA_ANSWER=$'RQPATH-1: holds — none named\n\n'"$UNMET_PUSH"$'\n\n'"${_bf}"$': wrong — the push failure is still reported as broken\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt'
 ZBUILD_STAGE_TRY=2 _run

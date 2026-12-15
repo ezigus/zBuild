@@ -58,7 +58,7 @@ STATE_FILE="$STATE_DIR/pipeline-state.json"
 RESULT="$ART/pr-result.json"
 mkdir -p "$ART"
 printf '{"schema_version":1,"verdict":"pass","findings":[]}\n' > "$ART/review-report.json"
-jq -n --arg a "$ART" '{inputs: {review_report: ($a + "/review-report.json")}}' > "$STATE_DIR/stage-inputs.json"
+zb_test_stage_index "$STATE_DIR/stage-inputs.json" "$ART"
 export ZBUILD_STAGE_INPUTS="$STATE_DIR/stage-inputs.json"
 
 # The engine's own loop writers, via the shared helper (tests/lib/test-helpers.sh).

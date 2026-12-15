@@ -274,8 +274,7 @@ rm -f "$ARTIFACTS_DIR/monitor-report.json"
 _release_result "$ARTIFACTS_DIR/deploy-result.json" "zbuild-test-branch"
 printf 'https://github.com/mock/repo/pull/1847\n' > "$ARTIFACTS_DIR/pr-url.txt"
 _s1847_18_si="$TEST_TEMP_DIR/stage-inputs.json"
-printf '{"inputs":{"deploy_result":"%s","pr_url":"%s"}}\n' \
-    "$ARTIFACTS_DIR/deploy-result.json" "$ARTIFACTS_DIR/pr-url.txt" > "$_s1847_18_si"
+zb_test_stage_index "$_s1847_18_si" "$ARTIFACTS_DIR"
 MOCK_ROUTE_RC=0
 MOCK_ROUTE_RESPONSE='{"schema_version":1,"verdict":"pass","summary":"deployment healthy","checks":[]}'
 _ROUTE_TO_MODEL_CALLED=0

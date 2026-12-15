@@ -64,7 +64,7 @@ _rl_by_v() {
 # file now, in it before the change, or in the change's patch — one whose quote
 # is not is asked about again, and then kept marked unchecked, saying why: it
 # costs only itself (#2598 R2). The same claim stands, one closed is
-# reopened, one overturned is never raised again (audit A2). A question (#2571, #2679) quotes the issue's words
+# raised anew, one overturned is never raised again (audit A2). A question (#2571, #2679) quotes the issue's words
 # (_RL_ISSUE) and says the reading it judged by (ASSUMED:); one that does not
 # is asked about again, then left out with a note. A question of its own the
 # lens closes quotes the issue's words that answer it; one that does not stays
@@ -123,13 +123,13 @@ _rl_hold() {
                   | (($o.fields + $k + (if $t == "suspicion" then {proven: false} else {} end))
                      | if $acc then . else . + {unchecked: "it does not say what would be accepted"} end
                      # One the lens does not hold against the change is a note (audit C1).
-                     | if $t == "finding" and (rl_held($on) | not) then . + {type: "note", reason: rl_why($on)} else . end) as $fl
+                     | if $t == "finding" and $acc and (rl_held($on) | not) then . + {type: "note", reason: rl_why($on)} else . end) as $fl
                   | .quotes += [{t: (if $t == "question" then "Q" else "N" end), code: $o.code, q: $q}]
                   # What the reply says of each record, raised anew or standing.
                   | (if $fl.type == "note" then .notes += [{about: $fl.about, text: $o.text, line: $o.line}]
                      elif $t != "question" then .fsaid += [$fl.about | strings] else . end)
                   # The same claim (its type, record, kind to fix and quote; never
-                  # its words, category or severity) stands; a closed one reopens;
+                  # its words, category or severity) stands; a closed one is raised anew;
                   # one overturned is never raised again under its id (audit A2).
                   | .ops += [$o | .fields = $fl | rec_raise($mine) | . + {line: $o.line}] end
             end)
@@ -184,7 +184,8 @@ _rl_hold() {
         | map(select(.op != "answer" or (.line as $l | $ul | index([$l]) | not)))
         | map((.code // .id) as $k | select(($d | contains(" \($k) ")) | not)
             # Never made a note for it (audit D7): the check judges it.
-            | if .op == "new" and $u[.code // ""] then .fields.unchecked = $u[.code] else . end
+            | if .op == "new" and $u[.code // ""] then .fields.unchecked = $u[.code]
+                | if .fields.type == "note" then .fields.type = "finding" | del(.fields.reason) else . end else . end
             | if .op == "new" and ($tk | contains(" \($k) ")) then .fields.fix = "test" | .line as $l | rec_raise($mine) | . + {line: $l} else . end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
     return 0
 }
@@ -200,20 +201,26 @@ _rl_hold() {
 # the finding's own line shows only that it is there, #2552); any other leaves
 # the finding standing. One with no quote is asked again.
 _rl_check_hold() {
-    local out mv q own k qn on qp body line whole w
+    local out mv q own k alt
     out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg open "$_RL_OPEN" --slurpfile f "$_RL_REC" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         ($open | split(" ") | map(select(. != ""))) as $shown
         | ([$f[0].records[]? | {key: .id, value: .}] | from_entries) as $rc
-        # An unchecked one confirmed with a quote: checked when the quote is a whole line (audit D7).
-        | def rl_conf($o): if ($rc[$o.id].fields.unchecked // "") != "" and ($o.note.quote // "") != ""
-            then .over += [{m: ([{op: "field", id: $o.id, field: "quote", value: $o.note.quote}, {op: "field", id: $o.id, field: "unchecked", value: null}] | map(tojson) | join(",")),
-              q: $o.note.quote, own: "", k: "c"}] else . end;
+        # An unchecked one stands only when the check confirms it with a quote
+        # that is a whole line; with none it is overturned: a claim with no
+        # evidence does not stand (audit D7, D-3).
+        | def rl_knock($o; $now): {op: "move", id: $o.id, to: (if $now != rec_initial then rec_closeto else rec_knockedto end), at: $now, line: $o.line,
+            note: {text: "confirmed with no line that shows it: a claim with no evidence does not stand"}};
+        def rl_conf($o; $now): if ($o.note.quote // "") == "" then .ops += [rl_knock($o; $now)]
+            else .over += [{m: ((if $now == rec_standsto then [] else [$o | .op = "move" | .to = rec_standsto | .at = $now | .note = {}] end)
+                + [{op: "field", id: $o.id, field: "quote", value: $o.note.quote}, {op: "field", id: $o.id, field: "unchecked", value: null}] | map(tojson) | join(",")),
+              alt: (rl_knock($o; $now) | tojson), q: $o.note.quote, own: "", k: "c"}] end;
+        def rl_unc($o): ($rc[$o.id].fields.unchecked // "") != "";
         reduce .[] as $o ({ops: [], hard: [], seen: {}, over: []};
             if ($o.op == "move") and (($shown | index($o.id)) != null) and ($o.to | IN(rec_standsto, rec_knockedto, rec_closeto)) then
               .seen[$o.id] = true
               | ($rc[$o.id].state // rec_initial) as $now
-              | (if $o.to == rec_standsto then rl_conf($o) else . end)
-              | if $o.to == rec_standsto and $now == rec_standsto then .
+              | if $o.to == rec_standsto and rl_unc($o) then rl_conf($o; $now)
+              elif $o.to == rec_standsto and $now == rec_standsto then .
                 # Dropping one still unchecked needs the proof of an overturn (red-team on D-2).
                 elif ($o.to == rec_knockedto or ($o.to == rec_closeto and ($rc[$o.id].fields.unchecked // "") != "")) and ($o.note.quote // "") == "" then .hard += ["line \($o.line): \($o.id) is \($o.to) with no quote: quote: <file> | <the line that shows it cannot happen>"]
                 elif $o.to == rec_knockedto or ($o.to == rec_closeto and ($rc[$o.id].fields.unchecked // "") != "") then .over += [{m: ($o | .at = $now | if $now != rec_initial then .to = rec_closeto else . end
@@ -221,32 +228,42 @@ _rl_check_hold() {
                 # Confirmed keeps the words of the finding: the reason of the check is not them (K19).
                 else .ops += [$o | .at = $now | if .to == rec_standsto then .note = {} else . end] end
             # A confirmed one confirmed again reads as its words said again: it stays as it is.
-            elif $o.op == "reword" and (($shown | index($o.id)) != null) and ($rc[$o.id].state // "") == rec_standsto then .seen[$o.id] = true | rl_conf($o)
+            elif $o.op == "reword" and (($shown | index($o.id)) != null) and ($rc[$o.id].state // "") == rec_standsto then .seen[$o.id] = true
+              | if rl_unc($o) then rl_conf($o; rec_standsto) else . end
             else .hard += ["line \($o.line): the check answers each finding it is shown, by its id: \(rec_checkwords)"] end)
         | . as $s
         | .hard += [$shown[] | select(($s.seen[.] // false) | not) | "\(.) has no answer: \(rec_checkwords)"]
-        | holdout([([.over[] | "\(if .k == "c" then .m else .m | tojson end)\u001f\(.q | gsub("[\n\u001f]"; " "))\u001f\(.own | gsub("[\n\u001f]"; " "))\u001f\(.k // "o")"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+        | holdout([([.over[] | "\(if .k == "c" then .m else .m | tojson end)\u001f\(.q | gsub("[\n\u001f]"; " "))\u001f\(.own | gsub("[\n\u001f]"; " "))\u001f\(.k // "o")\u001f\(.alt // "")"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
-    while IFS=$'\x1f' read -r mv q own k; do
+    while IFS=$'\x1f' read -r mv q own k alt; do
         [[ -n "$mv" ]] || continue
-        judge_quote_check_v w "$q" "" "$_RL_REPO" || continue
-        qn="${q#*|}"; qn="${qn#"${qn%%[![:space:]]*}"}"; qn="${qn%"${qn##*[![:space:]]}"}"
-        on="${own#*|}"; on="${on#"${on%%[![:space:]]*}"}"; on="${on%"${on##*[![:space:]]}"}"
-        [[ -n "$on" && ( "$on" == *"$qn"* || "$qn" == *"$on"* ) ]] && continue
-        judge_quote_path_v qp "$q" "$_RL_REPO"; whole=0
-        if [[ -n "$qp" && -f "$_RL_REPO/$qp" ]]; then
-            IFS= read -r -d '' body < "$_RL_REPO/$qp" || true
-            while IFS= read -r line; do
-                line="${line#"${line%%[![:space:]]*}"}"; line="${line%"${line##*[![:space:]]}"}"
-                [[ "$line" == "$qn" ]] && { whole=1; break; }
-            done <<< "$body"
+        if ! _rl_quote_whole "$q" "$own"; then
+            # k c: an unchecked one confirmed with no whole line is overturned (audit D7, D-3).
+            [[ "$k" == c ]] || continue
+            mv="$alt"; k=x
         fi
-        (( whole )) || continue
-        # k c: an unchecked one confirmed with a whole line, now checked (audit D7).
         [[ "$k" == c ]] || _RL_KNOCKED=$(( ${_RL_KNOCKED:-0} + 1 ))
         if [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="[$mv]"; else _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_OPS%]},$mv]"; fi
     done <<< "${_ZB_REC_HOLD_X[0]:-}"
     return 0
+}
+
+# _rl_quote_whole <quote> <own quote> — rc 0 when <quote> is found, is a whole
+# line of the file it names, and is not the finding's own line (#2552).
+_rl_quote_whole() {
+    local q="$1" own="$2" w qn on qp body line
+    judge_quote_check_v w "$q" "" "$_RL_REPO" || return 1
+    qn="${q#*|}"; qn="${qn#"${qn%%[![:space:]]*}"}"; qn="${qn%"${qn##*[![:space:]]}"}"
+    on="${own#*|}"; on="${on#"${on%%[![:space:]]*}"}"; on="${on%"${on##*[![:space:]]}"}"
+    [[ -n "$on" && ( "$on" == *"$qn"* || "$qn" == *"$on"* ) ]] && return 1
+    judge_quote_path_v qp "$q" "$_RL_REPO"
+    [[ -n "$qp" && -f "$_RL_REPO/$qp" ]] || return 1
+    IFS= read -r -d '' body < "$_RL_REPO/$qp" || true
+    while IFS= read -r line; do
+        line="${line#"${line%%[![:space:]]*}"}"; line="${line%"${line##*[![:space:]]}"}"
+        [[ "$line" == "$qn" ]] && return 0
+    done <<< "$body"
+    return 1
 }
 
 # rl_outcome($on; $now) — the lens's outcome from its records (jq; the
@@ -289,7 +306,7 @@ def rl_held($on): rl_why($on) == "";'
 # A note carries its reason (rl_why); one held again drops it (audit D6).
 # shellcheck disable=SC2016
 _RL_NOTES_JQ='def rl_notes($on):
-    [.records[]? | select(rec_isfinding and rec_live and (.fields.type | IN("finding", "note")))
+    [.records[]? | select(rec_isfinding and rec_live and (.fields.type | IN("finding", "note")) and (.fields.unchecked // "") == "")
       | (.fields | rl_why($on)) as $why
       | (if $why == "" then "finding" else "note" end) as $t
       | select(.fields.type != $t or (.fields.reason // "") != $why)

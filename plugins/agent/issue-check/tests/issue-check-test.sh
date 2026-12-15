@@ -18,7 +18,8 @@
 #               one not still needed is a finding about it by its id (its type,
 #               its why and accepted-if in its text, its quote), closed on a
 #               later try that judges it still needed or finds it no longer
-#               listed, reopened if it is not
+#               listed; not needed again later, a new finding (D-3: a closed
+#               finding is never reopened)
 #   IC1 [code]: the prompt shows each requirement as intake's record (the
 #               shared renderer) and asks, in the record reply form (#2678: no
 #               NEEDED:/DONE: lines), for holds on each one still needed, a
@@ -100,7 +101,7 @@ ISSUE_TEXT="Shape-floor events carry the result's reason. R1: every shape_floor 
 # issue, and intake's requirements written by intake's own writer. The
 # repository holds the lines a quote may name.
 _setup() {
-    _S="$TEST_TEMP_DIR/$1"; _A="$_S/artifacts"; local _in="$_S/inputs"
+    _S="$TEST_TEMP_DIR/$1"; _A="$_S/artifacts"; local _in="$_S/inputs/artifacts"
     mkdir -p "$_A" "$_in" "$_S/docs/adr" "$_S/lib"
     printf '{}' > "$_S/pipeline-state.json"
     zb_test_issue_output "$_in" "$ISSUE_TEXT" >/dev/null
@@ -118,10 +119,7 @@ _setup() {
     fi
     printf '%s\n' '# ADR-040' '- **The shape floor is removed**, with its check and its `shape_floor.*` events.' > "$_S/docs/adr/ADR-040.md"
     printf '%s\n' 'skip_reason="precondition_unmet" written with the skip' > "$_S/lib/check.sh"
-    local -a _ins=(--arg i "$_in/intake-result.json")
-    local _q='{inputs: {a: $i}}'
-    [[ -f "$_in/intake-records.json" ]] && { _ins+=(--arg r "$_in/intake-records.json"); _q='{inputs: {a: $i, r: $r}}'; }
-    jq -n "${_ins[@]}" "$_q" > "$_S/stage-inputs.json"
+    zb_test_stage_index "$_S/stage-inputs.json" "$_in"
     export ZBUILD_STAGE_INPUTS="$_S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_A" ZBUILD_REPO_ROOT="$_S"
     : > "$_IC_PROMPT"; : > "$_IC_CALLS"; _IC_ANSWER=""; _IC_ANSWER_2=""
 }
@@ -164,6 +162,7 @@ _setup ic2
 _IC_ANSWER="$H_E"$'\n\n'"$H_S"
 _run
 assert_eq "[IC2] pass" "pass" "$(_res .outcome)"
+assert_eq "[IC2] its result holds no findings list: findings are records (audit D-2, D-3)" "false" "$(_res '.data | has("findings")')"
 assert_eq "[IC2] no finding" "0" "$(_open problem)"
 assert_eq "[IC2] one call" "1" "$(grep -c x "$_IC_CALLS")"
 
@@ -250,13 +249,13 @@ assert_eq "[IC10] ...as the architect" "architect" \
 
 print_test_section "IC11: no requirements to check"
 _setup ic11 no-reqs
-jq -n '{inputs: {}}' > "$_S/stage-inputs.json"
+zb_test_stage_index "$_S/stage-inputs.json"
 _IC_ANSWER="$H_E"
 _run
 assert_eq "[IC11] a goal run passes" "pass" "$(_res .outcome)"
 assert_eq "[IC11] no call" "0" "$(grep -c x "$_IC_CALLS")"
 _setup ic11b no-reqs
-jq -n --arg i "$_S/inputs/intake-result.json" '{inputs: {a: $i}}' > "$_S/stage-inputs.json"
+zb_test_stage_index "$_S/stage-inputs.json" "$_S/inputs/artifacts"
 _run
 assert_eq "[IC11] an issue whose requirements were not written → broken" "broken" "$(_res .outcome)"
 
@@ -317,7 +316,7 @@ _setup ic18
 _IC_ANSWER="$H_E"$'\n\n'"$DONE_S"$'\n\n'"$GOOD_SUGGEST"
 _run
 # The engine saves the records before people see their ids (ADR-077).
-mkdir -p "$_S/saved"; cp "$_A"/*-records.json "$_S/inputs/intake-records.json" "$_S/saved/"
+mkdir -p "$_S/saved"; cp "$_A"/*-records.json "$_S/inputs/artifacts/intake-records.json" "$_S/saved/"
 # The run's stages, so its records files are known (audit C2).
 _oi="$(ZBUILD_INPUTS_FLOW="intake issue-check" open_items_json "$_S" 2>/dev/null | jq -r '.[].text' 2>/dev/null)"
 assert_contains "[IC18] the open items name the problem" "$_oi" "RQSKIP-1"
@@ -349,21 +348,21 @@ assert_eq "[IC19] a later try that judges it still needed: the finding closed; h
 export ZBUILD_STAGE_TRY=3
 _IC_ANSWER="$H_E"$'\n\n'"$DONE_S"$'\n\n'"$GOOD_SUGGEST"
 _run
-assert_eq "[IC19] not needed again: the same finding reopened, no second one" "open|1" \
+assert_eq "[IC19] not needed again: a new finding; the closed one stays closed" "closed,open|2" \
     "$(jq -r '[.records[]? | select(.kind == "finding" and .fields.type != "suggest") | .state] | join(",")' "$_R")|$(jq '[.records[]? | select(.kind == "finding" and .fields.type != "suggest")] | length' "$_R")"
 # The person drops RQSKIP-1 from the issue; intake removes it (its own writer):
 # issue-check's finding about it closes, though no try judges it again.
 export ZBUILD_STAGE_TRY=31
 _IC_ANSWER="$H_E"$'\n\n'"$DONE_S"$'\n\n'"$GOOD_SUGGEST"
 _run
-_intake_reply "$_S/inputs/intake-records.json" 'RQSKIP-1: removed — the issue dropped it'
+_intake_reply "$_S/inputs/artifacts/intake-records.json" 'RQSKIP-1: removed — the issue dropped it'
 export ZBUILD_STAGE_TRY=32
 _IC_ANSWER="$H_E"
 _run
 assert_eq "[IC19] a finding whose requirement intake removed is closed, and the suggestions with it" "closed" \
     "$(jq -r '[.records[]? | select(.kind == "finding") | .state] | unique | join(",")' "$_R")"
 # Intake moves RQEVNT-1 (new words, with its own writer): a holds is owed again.
-_intake_reply "$_S/inputs/intake-records.json" 'RQEVNT-1: open — every shape_floor event carries a reason'
+_intake_reply "$_S/inputs/artifacts/intake-records.json" 'RQEVNT-1: open — every shape_floor event carries a reason'
 export ZBUILD_STAGE_TRY=4
 _IC_ANSWER="$H_E"
 _run
@@ -393,7 +392,7 @@ unset ZBUILD_STAGE_TRY
 
 print_test_section "IC20: limits are judged too"
 _setup ic20
-_intake_reply "$_S/inputs/intake-records.json" $'RQSCOP: open — Do not touch the engine\nsource: HYTEXT-1:2\nlimit: true'
+_intake_reply "$_S/inputs/artifacts/intake-records.json" $'RQSCOP: open — Do not touch the engine\nsource: HYTEXT-1:2\nlimit: true'
 _IC_ANSWER="$H_E"$'\n\n'"$H_S"$'\n\nRQSCOP-1: holds — still needed'
 _run
 assert_contains "[IC20] a limit is shown with the requirements, as intake's record" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "RQSCOP-1: open — Do not touch the engine"

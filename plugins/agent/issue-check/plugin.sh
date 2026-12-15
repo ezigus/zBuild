@@ -126,7 +126,7 @@ EOF
 # _ic_write <dir> <outcome> <reason> [data_json] [body] — the result and report.
 _ic_write() {
     local dir="$1" o="$2" r="$3" d="${4:-}" b="${5:-}"
-    [[ -n "$d" ]] || d='{"findings":[]}'
+    [[ -n "$d" ]] || d='{}'
     stage_result_write "$dir/issue-check-result.json" "$o" "$r" "$d" >/dev/null 2>&1 \
         || _ic_emit "issue_check.result.write_failed" "dir=$dir"
     stage_summary_write "$dir/issue-check-summary.md" "issue-check" "$o" "$r" "${b:-- $r}"
@@ -151,7 +151,7 @@ _ic_finish() {
             | {line: "\($a) (\($words[$a] // "")) \($t) — \(.fields.quote // "")", name: "\($a) \($w[.fields.type] // "does not hold")"}] as $p
         | [$open[] | select(.fields.type == "suggest") | .text] as $s
         | [$total, ($p | length), ([$p[].name] | join(", ")),
-           ({findings: [], suggested: $s, problems: ($p | length)} | tojson),
+           ({suggested: $s, problems: ($p | length)} | tojson),
            ([$p[] | "- \(.line)"] | join("\n")) + "\n\nA better set of requirements for the issue:\n" + ([$s[] | "- \(.)"] | join("\n"))]
         | map(tostring | gsub("\u001e"; " ")) | join("\u001e")' "$dir/issue-check-records.json" 2>/dev/null)" || o=""
     if [[ -n "$o" ]]; then
@@ -161,7 +161,7 @@ _ic_finish() {
     if (( n == 0 )); then
         _ic_emit "issue_check.judged" "verdict=pass" "problems=0"
         _ic_write "$dir" pass "every requirement still holds against the system as it is ($total checked)" \
-            '{"findings":[]}' "- every requirement the issue states is still needed by the system as it is"
+            '{}' "- every requirement the issue states is still needed by the system as it is"
         return 0
     fi
     # Audit C3 (ADR-077): no stage stops the run on its own. Its findings wait on

@@ -594,3 +594,9 @@ Enforced by: `tests/unit/results-readers-test.sh` RS5.
 Decided with the user 2026-12-14 (ADR-077, the audit D2/D3 amendment). Hydrate reads the issue's title and body and keeps them as its `issue-text` records; its result carries the issue as read (`data.issue`). Intake finds both by what they hold, through hydrate's reader (`earlier_issue_read_v`, `earlier_issue_texts_file`, `plugins/tool/hydrate/lib/reader.sh`; only hydrate's own reader names hydrate's file), and design finds the texts the same way. With the input index the dispatch hands a stage its inputs' paths, a line each (`ZBUILD_STAGE_INPUT_PATHS`, ADR-065), which every search of earlier outputs lists first.
 
 Enforced by: `tests/unit/intake-reads-hydrate-texts-test.sh` I1, I4; `tests/unit/earlier-output-by-content-test.sh` C5; `tests/unit/stage-records-index-test.sh` RI7.
+
+## Amendment 2026-12-15 (audit D-3) — the index by the flow, nearest stage first
+
+Decided with the user 2026-12-15. The input index lists the outputs by the flow, nearest stage first: the latest stage's, then the one before it, a stage's own in its stage file's order (`_IR_ORDER`, `core/pipeline/input-resolve.sh`). The paths handed on with it (`ZBUILD_STAGE_INPUT_PATHS`) keep that order. A search of earlier outputs takes the first match, so when two outputs match it is the nearest stage's: the latest word. Before this the index came in the order a hash gave, which no one chose. Earliest first was measured and cost one more exec (ADR-065), since a stage most often asks for what the stage just before it wrote.
+
+Enforced by: `tests/unit/stage-records-index-test.sh` RI8; `tests/unit/earlier-output-by-content-test.sh` C9, C10 (the first match in the index, set by the flow).

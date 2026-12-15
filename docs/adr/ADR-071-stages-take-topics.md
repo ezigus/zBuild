@@ -83,7 +83,8 @@ lines were in its summary, so design got all of them. Design spent its whole 20-
 the code (155 turns, nothing saved), and the run ended. Only one finding was design's to fix.
 
 - **§1: a finding may name its own topic,** one of the five words. A finding that names none, or names
-  any other word, takes its output's topic, as before. Every stage can tag a finding: the shared
+  any other word, takes its output's topic, as before. Every stage can tag a finding (amended 2026-12-15, D-3: findings are records, ADR-077, and
+  `stage_findings_json` and `stage_findings_lines` are retired with `data.findings`; what follows is history): the shared
   `stage_findings_json` reads a line `<topic><TAB><text>` as a finding with that topic, and
   `stage_findings_lines` reads a result's findings back the same way, so a stage that folds findings
   keeps their topics. This replaces "a finding takes the topic of the output it is in". The lenses' one

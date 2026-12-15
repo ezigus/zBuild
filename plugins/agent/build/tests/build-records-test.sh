@@ -23,7 +23,7 @@
 # BR24 [guard] a records reader that cannot be loaded fails the lookup, named
 # BR21 [change] a records file that cannot be read fails the write, named
 # BR6 [change] a try whose checks ran to the end and no longer find it closes
-#              the record; found again later, the same record is reopened
+#              the record; found again later, it is a new record (D-3, decided with the user 2026-12-15: a closed finding is never reopened)
 # (BR2, BR5, BR7-BR16: build-tests-result.json and build-design-result.json are
 #  gone, and build never answers its own findings (ADR-077) — a wrong test
 #  reaches it as another stage's finding, answered not-mine, fix: test:
@@ -88,14 +88,17 @@ source "$REPO_ROOT/core/state/resume.sh"
 source "$REPO_ROOT/core/pipeline/state_helpers.sh"
 # shellcheck source=../../../../core/pipeline/input-resolve.sh
 source "$REPO_ROOT/core/pipeline/input-resolve.sh"
-_TPL_STAGES=(test test-author build)
+_TPL_STAGES=(design test test-author build)
 # The engine's setup is not run under set -e; neither is it here.
 set +e
 init_state "$TEST_TEMP_DIR/pipeline-state.json" run-1 7 >/dev/null 2>&1
 _update_stage_status "$TEST_TEMP_DIR/pipeline-state.json" test complete
+_update_stage_status "$TEST_TEMP_DIR/pipeline-state.json" design complete
 _blocks() {
-    local _idx; _idx="$(_inputs_resolve_stage build "$REPO_ROOT/plugins" "$TEST_TEMP_DIR")"
-    _b=""; stage_blocks_write_v _b build "$TEST_TEMP_DIR" "$REPO_ROOT/config/stages/build.yaml" "$REPO_ROOT/plugins" "$_idx" "$REPO" >/dev/null 2>&1
+    # What the dispatch hands build of its inputs (a stage reads records only through them, D-3).
+    _inputs_stage_env build "$REPO_ROOT/plugins" "$TEST_TEMP_DIR"
+    export ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS
+    _b=""; stage_blocks_write_v _b build "$TEST_TEMP_DIR" "$REPO_ROOT/config/stages/build.yaml" "$REPO_ROOT/plugins" "$ZBUILD_STAGE_INPUTS" "$REPO" >/dev/null 2>&1
     export ZBUILD_STAGE_BLOCKS="$_b"
 }
 _blocks
@@ -103,6 +106,7 @@ set -e
 export ZBUILD_STATE_DIR="$TEST_TEMP_DIR" ZBUILD_ARTIFACT_DIR="$A"
 # The design build works from, as design writes it: a put-back edit is about its step (audit D5/F22).
 zb_test_design "$A" $'DSLOCK: proposed — the lock is released\ntype: spec\ntag: code\nrequirements: RQLOCK-1\nparts: When: it exits\nparts: Then: the lock is released\n\nDSSTEP: proposed — release the lock in core/x.sh\ntype: step\nareas: core/x.sh\nserves: DSLOCK-1' > /dev/null
+set +e; _blocks; set -e   # design's records, now written, in the index
 _run() { set +e; _build_stage_run_inner "" "$A/design-records.json" "$A/diff.patch" "$A/build-summary.json" "$A" >/dev/null 2>&1; set -e; }
 
 # ── BR0 ──────────────────────────────────────────────────────────────────────
@@ -131,7 +135,8 @@ mkdir -p "$REPO/plugins"; printf 'x\n' > "$REPO/plugins/seed.sh"; ( cd "$REPO" &
 FAKE_EDIT=plugins/seed.sh _run
 assert_eq "[BR6] its checks ran to the end and found it no more: the record is closed" "$_own_id|closed|change" "$(_own)"
 FAKE_EDIT=tests/fixtures/seed.txt _run
-assert_eq "[BR6] found again later: the same record is reopened, and no second one is made" "$_own_id|open|change" "$(_own)"
+assert_eq "[BR6] found again later: a new record; the closed one stays closed" "$_own_id|closed|change|open" \
+    "$(_o6="$(_own)"; printf '%s' "${_o6%%$'\n'*}")|$(jq -r '[.records[]? | select(.kind == "finding" and (.text | contains("in the test folders")) and .id != "'"$_own_id"'")][0].state' "$A/build-records.json")"
 
 # ── BR3 ──────────────────────────────────────────────────────────────────────
 FAKE_EDIT=plugins/seed.sh _run   # a try with nothing else wrong
@@ -142,9 +147,10 @@ assert_eq "[BR3] a records file build cannot write ends the try broken" "broken"
 assert_contains "[BR3] ...saying why, in the records library's words" "$(jq -r '.reason' "$A/build-summary.json" 2>/dev/null)" "build-records.json"
 
 # ── BR20 ─────────────────────────────────────────────────────────────────────
-A10="$TEST_TEMP_DIR/br10"; mkdir -p "$A10"; _w10=""
+A10="$TEST_TEMP_DIR/br10/artifacts"; mkdir -p "$A10"; _w10=""
 ZBUILD_RUN_ID=b10 ZBUILD_STAGE_TRY=1 zb_rec_new_v _w10 "$A10/build-records.json" build change BUSTEP "adds the flag" \
     '{"type": "step-work", "step": "DSSTEP-1", "quote": "core/z.sh | flag=1"}' > /dev/null
+zb_test_index_dir "$A10"
 _v10=""; _build_findings_about_v _v10 "$A10" $'\x1fyou changed core/z.sh: it was put back'
 assert_eq "[BR20] a finding naming the file its step work quotes is about that change record" \
     "$_w10"$'\x1fyou changed core/z.sh: it was put back' "${_v10%$'\n'}"
@@ -152,15 +158,16 @@ assert_eq "[BR20] a finding naming the file its step work quotes is about that c
 # ── BR21 (review on #2725) ───────────────────────────────────────────────────
 # A records file that cannot be read fails the write, named — never read as
 # "about nothing" and refused as the finding's shape.
-printf '{"records": [' > "$A10/intake-records.json"
+printf '{"records": [' > "$A10/test-records.json"   # a stage in the run's flow
+zb_test_index_dir "$A10"
 _rc21=0; _build_findings_set "$A10" all $'\x1fyou changed core/z.sh: it was put back' || _rc21=$?
 assert_eq "[BR21] a records file that cannot be read fails the write, named" "1|yes" \
-    "$_rc21|$([[ "$_BUILD_REC_FAIL" == *intake-records.json* ]] && echo yes || echo "no: $_BUILD_REC_FAIL")"
+    "$_rc21|$([[ "$_BUILD_REC_FAIL" == *test-records.json* ]] && echo yes || echo "no: $_BUILD_REC_FAIL")"
 
 # ── BR22 (F29) ───────────────────────────────────────────────────────────────
 # Others' records are found only through the input index; build's own file it
 # reads itself. A test record in the folder the index does not name is never read.
-A22="$TEST_TEMP_DIR/br22"; IN22="$TEST_TEMP_DIR/br22-in"; mkdir -p "$A22" "$IN22"
+A22="$TEST_TEMP_DIR/br22/artifacts"; IN22="$TEST_TEMP_DIR/br22-in/artifacts"; mkdir -p "$A22" "$IN22"
 _t22=""; zb_rec_new_v _t22 "$A22/test-author-records.json" test-author test TAGARD "the guard test" '{"type":"test-file","file":"tests/unit/guard-test.sh","requirements":[]}' > /dev/null
 cp "$A22/test-author-records.json" "$IN22/test-author-records.json"
 _w22=""; ZBUILD_RUN_ID=b22 zb_rec_new_v _w22 "$A22/build-records.json" build change BUSTEP "adds the flag" \
@@ -177,7 +184,7 @@ assert_eq "[BR22] build's own file it reads itself" "$_w22" "${_v22%%$'\x1f'*}"
 
 # ── BR23 (review on #2725) ───────────────────────────────────────────────────
 # With no records file to read, what comes in on stdin is never read as one.
-A23="$TEST_TEMP_DIR/br23"; mkdir -p "$A23"; zb_test_stage_index "$TEST_TEMP_DIR/br23-index.json"
+A23="$TEST_TEMP_DIR/br23/artifacts"; mkdir -p "$A23"; zb_test_stage_index "$TEST_TEMP_DIR/br23-index.json"
 _v23=""; ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/br23-index.json" _BUILD_STEP_IDS=" DSSTEP-1 " _build_findings_about_v _v23 "$A23" $'\x1fyou changed src/a.sh: it was put back' \
     <<< '{"records":[{"id":"XXSTDN-1","kind":"change","state":"open","fields":{"files":["src/a.sh"]}}]}'
 assert_eq "[BR23] stdin is never read as a records file: the try's steps" "DSSTEP-1" "${_v23%%$'\x1f'*}"
@@ -187,6 +194,7 @@ unset ZBUILD_STAGE_RECORDS
 # A records reader that cannot be loaded fails the lookup, named — findings
 # are never left about nothing.
 mkdir -p "$TEST_TEMP_DIR/no-plugins"
+zb_test_index_dir "$A23"
 _o24="$( unset _ZB_READER_DONE _ZB_READER_MAP; declare -A _ZB_READER_DONE=() _ZB_READER_MAP=()
     export ZBUILD_STAGE_READERS="" ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/no-plugins"
     _v=""; _build_findings_about_v _v "$A23" $'\x1fyou changed src/a.sh: it was put back'; printf '%s|%s' "$?" "$_BUILD_REC_FAIL")"

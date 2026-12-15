@@ -121,11 +121,7 @@ printf '{"issue":$_ZB_ID,"branch":"feat/602"}' > "$STATE_FILE"
 ZBUILD_RUN_START_COMMIT="$(git -C "$REPO" rev-parse HEAD)"; export ZBUILD_RUN_START_COMMIT
 
 STAGE_INPUTS_DRIVER="$TEST_TEMP_DIR/stage-inputs-driver.json"
-jq -n \
-    --arg sm "$STATE_DIR/scope-manifest.md" \
-    --arg pl "$STATE_DIR/artifacts/plan.json" \
-    '{"schema_version":1,"stage":"build","inputs":{"scope_manifest":$sm,"plan":$pl}}' \
-    > "$STAGE_INPUTS_DRIVER"
+mkdir -p "$STATE_DIR/artifacts"; zb_test_stage_index "$STAGE_INPUTS_DRIVER" "$STATE_DIR/artifacts"
 
 DRIVER="$TEST_TEMP_DIR/driver.sh"
 cat > "$DRIVER" <<EOF

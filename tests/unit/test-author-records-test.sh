@@ -12,7 +12,7 @@
 #              test, or design for a SPEC no test can prove)
 # TR2 [change] a try whose checks ran to the end closes each of its records it
 #              did not find again, keeps the id of one it found again, and
-#              reopens a closed one found again
+#              raises a closed one found again as a new record (D-3, decided with the user 2026-12-15: a closed finding is never reopened)
 # TR3 [change] a try that ended before its checks ran (a report that ended the
 #              round, a cut-off call) closes none
 # (TR4, TR5: test-author's answers are written by its take, which keeps only a
@@ -58,7 +58,7 @@ R="$ART/test-author-records.json"
 export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
 # The contract's SPECs: what a finding of its own checks is about, with no test record of its file.
 _TA_SPEC_IDS=" DSSPEC-1 DSSPEC-2 "
-_rec() { jq -r --arg t "$1" '[.records[] | select(.text == $t)][0] | "\(.id)|\(.state)|\(.fields.fix)"' "$R"; }
+_rec() { jq -r --arg t "$1" '[.records[] | select(.text == $t)][-1] | "\(.id)|\(.state)|\(.fields.fix)"' "$R"; }   # the newest of that text
 
 # ── TR1 ──────────────────────────────────────────────────────────────────────
 _TA_REC_LINES=("test"$'\x1f'"SPEC-1: the assertion checks the exit code, not the message" \
@@ -77,18 +77,19 @@ assert_eq "[TR2] one not found again on a try whose checks ran is closed" "TAREC
 export ZBUILD_STAGE_TRY=3
 _TA_REC_LINES=("design"$'\x1f'"SPEC-2 cannot be proven by any test: no output names the lock")
 _ta_records_write "$ART" all
-assert_eq "[TR2] a closed one found again is reopened under its id" "TAREC-2|open|design-part" "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")"
+assert_eq "[TR2] a closed one found again is a new record; the closed one stays closed" "TAREC-3|open|design-part|closed" \
+    "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")|$(jq -r '.records[] | select(.id == "TAREC-2") | .state' "$R")"
 assert_eq "[TR2] ...and the one fixed is closed" "TAREC-1|closed|test" "$(_rec "SPEC-1: the assertion checks the exit code, not the message")"
 
 # ── TR3 ──────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=4
 _TA_REC_LINES=("design"$'\x1f'"SPEC-3 already met by the code from before this change")
 _ta_records_write "$ART" add
-assert_eq "[TR3] a try that ended before its checks ran adds what it found" "TAREC-3|open|design-part" "$(_rec "SPEC-3 already met by the code from before this change")"
-assert_eq "[TR3] ...and closes none" "TAREC-2|open|design-part" "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")"
+assert_eq "[TR3] a try that ended before its checks ran adds what it found" "TAREC-4|open|design-part" "$(_rec "SPEC-3 already met by the code from before this change")"
+assert_eq "[TR3] ...and closes none" "TAREC-3|open|design-part" "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")"
 _TA_REC_LINES=()
 _ta_records_write "$ART" none
-assert_eq "[TR3] a cut-off try changes none of its records" "TAREC-3|open|design-part" "$(_rec "SPEC-3 already met by the code from before this change")"
+assert_eq "[TR3] a cut-off try changes none of its records" "TAREC-4|open|design-part" "$(_rec "SPEC-3 already met by the code from before this change")"
 
 # ── TR4 ──────────────────────────────────────────────────────────────────────
 # test's records, by test's own writer: one failing check.

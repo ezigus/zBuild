@@ -31,7 +31,7 @@ _ZB_FIX_KINDS_JQ='def fixkinds: map({"code": "change", "test": "test", "design":
 # F2, F29; zb_stage_message_v): what Previous work draws for it, every finding
 # meant for it, the records of the kinds its manifest sees and its own. The
 # records files are those the input index names (zb_stage_index_records_v;
-# with no index, those in <own-file>'s folder) and <own-file> (written yet or
+# with no index, none: a stage run by hand is told so) and <own-file> (written yet or
 # not), each once, into <files-var>; the stage's manifest id and sees from <manifest>; the run's
 # makers and who sees each kind as the engine has them (records-seen.sh);
 # [extra]: ids its own job has it judge besides (zb_stage_message_v). rc 1
@@ -115,7 +115,7 @@ zb_stage_msg_v() {
 # check holds (the same claim, f_same) is made under <code>, of type own-check,
 # about that id, with <fix> the kind that must change and the text its quoted
 # line (a line naming no id is refused by the record library, rc 1); a closed one is
-# reopened; each open one of that check not found again is closed — unless
+# raised anew; each open one of that check not found again is closed — unless
 # [keep] (a try whose check did not run to the end: what it did not find, it did
 # not look for). Rc of the write; 0 with nothing to change.
 zb_stage_findings_set() {
@@ -222,8 +222,8 @@ zb_stage_records_only_v() {
 # names: the outputs their stages declare records.json@2, handed on by the
 # dispatch a path a line (ZBUILD_STAGE_RECORDS), each once; a file the index
 # does not list does not exist for the stage. With no index and no list (a
-# stage run by hand), the files in <dir>s (_eo_candidates_v) named
-# *-records.json. An index handed on without its list, or a list with no
+# stage run by hand), no records, said on stderr: never the folders (D-3,
+# decided with the user 2026-12-15). An index handed on without its list, or a list with no
 # index (the engine could not write it), is rc 1, _ZB_ABOUT_WHY saying so:
 # never read as no records, nor from the folders. No process (ADR-065).
 zb_stage_index_records_v() {
@@ -239,9 +239,7 @@ zb_stage_index_records_v() {
         # not list does not exist for the stage.
         _ZB_ABOUT_WHY="the engine wrote no input index for this stage (ZBUILD_STAGE_INPUTS): its records files cannot be known"; return 1
     else
-        declare -F _eo_candidates_v >/dev/null 2>&1 || source "$_SRA_DIR/earlier-output.sh"
-        local -a _zia=(); _eo_candidates_v _zia "$@"
-        for _l in ${_zia[@]+"${_zia[@]}"}; do [[ "$_l" == *-records.json ]] && _zic+=("$_l"); done
+        printf 'record-file: no input index was handed on (a stage run by hand): no records are read\n' >&2
     fi
     zb_stage_records_only_v _zir ${_zic[@]+"${_zic[@]}"}
 }

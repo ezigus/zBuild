@@ -146,7 +146,7 @@ assert_eq "[S6] rc=137 with no kill-after → NEGCTL ERROR sigkill:DSSPEC-1 (inf
 print_test_section "S8: the gate reports a sigkill like a timeout"
 _st8="$REPO6/.zbuild-state"; mkdir -p "$_st8/artifacts" "$_st8/events"
 cp "$TEST_TEMP_DIR/designs/${REPO6##*/}/design-records.json" "$_st8/artifacts/design-records.json"
-printf '{"inputs":{"design":"%s"}}\n' "$_st8/artifacts/design-records.json" > "$_st8/stage-inputs.json"
+zb_test_stage_index "$_st8/stage-inputs.json" "$_st8/artifacts"
 : > "$_st8/events/events.jsonl"
 ( cd "$REPO6" || exit 1
   export ZBUILD_EVENTS_DIR="$_st8/events" ZBUILD_EVENTS_JSONL="$_st8/events/events.jsonl"

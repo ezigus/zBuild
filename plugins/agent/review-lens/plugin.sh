@@ -182,7 +182,13 @@ _review_lens_run_inner() {
     fi
 
     # ─── Its call, in the record form, through the one take (ADR-077 §8) ────
-    local tier; tier="$(resolve_tier review-lens "$_RL_DIR")" || return 1
+    local tier
+    if ! tier="$(resolve_tier review-lens "$_RL_DIR")"; then
+        # A result on every path (ADR-054, audit C1 of D-2; D-3).
+        stage_summary_write "$summary" "$by" "skip" "the ${lens} lens has no usable model tier, so it reviewed nothing" >/dev/null 2>&1 || true
+        _review_lens_write_result "$out" misconfigured "the ${lens} lens has no usable model tier, so it reviewed nothing"
+        return 1
+    fi
     _rl_out_ref="$out"; _rl_interrupted=0
     stage_signal_begin _review_lens_interrupt_handler
     # It fills in what each entry is about from the quote (audit D5/F22).
@@ -256,7 +262,7 @@ _review_lens_run_inner() {
     # Its open suspicions go in its result too, for the reports a person reads
     # (data.suspected, #2584); what its take left out, in data.notes.
     local _rl_data _rl_uq _rl_src=/dev/null; [[ -s "$rec" ]] && _rl_src="$rec"
-    _rl_unclear_data_v _rl_uq "$rec"
+    zb_unclear_records_data_v _rl_uq "$rec"
     # One pass gives the outcome (its first line), the findings whose type
     # changes (its second: rl_notes) and the result's data.
     _rl_all="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --slurpfile d "$_rl_src" --argjson uq "$_rl_uq" --arg n "$lens" --arg notes "${_ZB_REC_TAKE_NOTES:-}${_RL_CHECK_NOTE:+$_RL_CHECK_NOTE$'\n'}" \

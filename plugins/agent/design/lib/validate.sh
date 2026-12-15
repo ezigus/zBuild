@@ -130,7 +130,7 @@ EOF2
 # it; each part holds or has a finding about it, never both; each finding
 # names a problem, an ACCEPTED IF and a quote that is there. A finding already
 # open about the same thing for the same problem is kept, not made twice; a
-# closed one is reopened.
+# closed one is raised anew.
 # _dval_questions_rejudge <records> <issue texts> — a live question judged
 # against other words of the issue takes the new ones, and one that stands
 # goes back to the first state, to be judged again. Rc 1 if the write fails.
@@ -189,7 +189,7 @@ _dval_hold() {
                   # The kind to fix: the requirement for check none, else the design.
                   | ($o | .text += $x | .fields = (.fields + {type: "own-check", check: "validator:\($c)", fix: (if $c == "none" then "requirement" else "design-part" end)})) as $n
                   | .raised += [{about: $ab[0], check: "validator:\($c)", claim: ($n | f_claim), line: $o.line}]
-                  # The same claim (audit A2): kept, reopened when closed, else new.
+                  # The same claim (audit A2): kept while live, else new.
                   | .ops += [$n | rec_raise($mine) | if .op == "move" then . + {line: $o.line} else . end] end
             else .hard += ["line \($o.line): the check states holds on a requirement or a part it finds right, or raises a finding about one; nothing else"] end)
         | . as $s

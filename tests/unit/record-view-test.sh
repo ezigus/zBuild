@@ -324,7 +324,7 @@ assert_eq "[V7] a not-mine answer re-points who acts, not what it holds back: on
 # change entry about a requirement holds back that requirement, not every
 # change record of the run.
 zb_rec_move "$TE7" test "$_fn" closed
-BU7="$T/v7b"; mkdir -p "$BU7"; _ch7="$(zb_test_change_record "$BU7" core/flag.sh)"
+BU7="$T/v7b/artifacts"; mkdir -p "$BU7"; _ch7="$(zb_test_change_record "$BU7" core/flag.sh)"
 _fc=""; zb_rec_new_v _fc "$TE7" test finding TECHNG "the flag is not added" "$(jq -cn --arg i "$_q1" '{about: $i, fix: "change"}')"
 _d7b=""; _w7b=""; _n7b=""; zb_rec_done_v _d7b _w7b _n7b "$SEEN7" "" "$IN7" "$DE7" "$TA7" "$TE7" "$BU7/build-records.json"
 assert_eq "[V7] a finding about a requirement, the change to fix, holds back that requirement, not the run's change records (audit D5)" \

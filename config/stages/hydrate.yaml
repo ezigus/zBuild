@@ -38,6 +38,9 @@ description: |
 # Audit D2/D3: the issue's texts, each version of its title and body.
 records:
   creates: [issue-text]
+  # D-3: hydrate cannot change the issue's words; a finding still open about
+  # them needs the issue's author (ADR-077, audit C3).
+  stops_run: true
   reader: lib/reader.sh
   kinds:
     issue-text:

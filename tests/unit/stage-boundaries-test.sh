@@ -141,8 +141,9 @@ printf '#!/usr/bin/env bash\n# MODIFIED BY BUILD\nexit 0\n' > "$REPO5/tests/a-te
 export ZBUILD_REPO_ROOT="$REPO5"
 # #2372: test compares the testfiles against the fingerprints an earlier
 # output carries (test-author's data.testfiles), and says what happens next.
-jq -nc '{result_contract:3, outcome:"pass", reason:"x", data:{testfiles:{"tests/a-test.sh":"0000000000000000000000000000000000000000"}}}' > "$ART5/author-result.json"
-jq -n --arg p "$ART5/author-result.json" '{inputs:{author_result:$p}}' > "$ART5/idx.json"
+_TA5="$TEST_TEMP_DIR/run5/artifacts"; mkdir -p "$_TA5"
+jq -nc '{result_contract:3, outcome:"pass", reason:"x", data:{testfiles:{"tests/a-test.sh":"0000000000000000000000000000000000000000"}}}' > "$_TA5/test-author-result.json"
+zb_test_stage_index "$ART5/idx.json" "test_author_result=$_TA5/test-author-result.json"
 _ai="$( source "$REPO_ROOT/plugins/tool/test/plugin.sh" >/dev/null 2>&1
        ZBUILD_STAGE_INPUTS="$ART5/idx.json" _test_assertion_fingerprints "$REPO5" >/dev/null 2>&1
        printf '%s\n' "${_TEST_FP_FINDINGS[@]}" )"

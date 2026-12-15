@@ -173,6 +173,12 @@ zb_rec_render_prompt() {
                     | if ($rules[$r.kind].fields[$f.key].lines == true) and ($f.value | type) == "array"
                       then ($f.value[] | "\n\($f.key | cleanc): \(tostring | onprompt)")
                       else "\n\($f.key | cleanc): \($f.value | val | onprompt)" end] | join(""))
+                # A finding several kinds may fix (a failing test: test and
+                # change) is shown to a stage of each: each changes only its
+                # own kind, and only when that is the right fix (D-3).
+                + ([$r | f_kinds[]] as $fk | if ($fk | length) > 1
+                   then "\nEither \($fk | map("a \(tostring | cleanc)") | join(" or ")) may fix this: the stage that keeps each is shown it too. Look only for a change of the kind you keep, and make it only if it is the right fix; if it is not, change nothing and answer not-mine, saying why."
+                   else "" end)
                 # Its latest three answers, each at most 500 characters, the
                 # earlier ones counted (ADR-072 §5'"'"'s caps; review on #2718).
                 + (($r.answers | length) as $na | if $na > 3 then "\n(\($na - 3) earlier answers not shown)" else "" end)

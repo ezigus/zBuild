@@ -67,6 +67,7 @@ zb_rec_new_v _dp "$A/design-records.json" design design-part DSFLAG "read the fl
 zb_rec_new_v _rq "$A/design-records.json" design design-part DSHELP "print help on -h" '{"type": "decision"}' > /dev/null
 ST='{"by":"build","prefix":"BU","creates":["finding","change"]}'
 _msg="" _files=()
+zb_test_index_dir "$A"
 zb_stage_msg_v _msg _files build "$REPO_ROOT/config/stages/build.yaml" "$A/build-records.json"
 _probs() { local _o="" _p=""; zb_rec_reply_ops_v _o _p "$A/build-records.json" "$_msg" "$ST" "$1"; printf '%s' "$_p"; }
 _owed() { if grep -qF "$1 is owed your status" <<< "$2"; then echo yes; else echo no; fi; }
@@ -109,6 +110,7 @@ done
 
 _f7=""; zb_rec_new_v _f7 "$A/build-records.json" build finding BUSEEN "the part reads it twice" \
     "$(jq -cn --arg a "$_dp" '{about: $a, fix: "design-part"}')" > /dev/null
+zb_test_index_dir "$A"
 _m7="" _fl7=(); zb_stage_msg_v _m7 _fl7 build "$REPO_ROOT/config/stages/build.yaml" "$A/build-records.json"
 assert_eq "[OS7] its own open finding about the part: only the other is due" "$_rq" "$(jq -r '.due | join(" ")' <<< "$_m7")"
 # OS8: a lens (it may raise notes and questions) is shown build's change.
@@ -117,12 +119,14 @@ ZBUILD_RECORDS_SEEN="" ZBUILD_RECORDS_MAKERS=""
 zb_records_seen_v ZBUILD_RECORDS_SEEN "$ZBUILD_PLUGINS_ROOT" "$REPO_ROOT/config/stages/build.yaml" "$L"
 zb_records_makers_v ZBUILD_RECORDS_MAKERS "$ZBUILD_PLUGINS_ROOT" "$REPO_ROOT/config/stages/build.yaml" "$L"
 _ch="$(zb_test_change_record "$A" core/x.sh)"
+zb_test_index_dir "$A"
 _m8="" _fl8=(); zb_stage_msg_v _m8 _fl8 lens-correctness "$L" "$A/lens-correctness-records.json"
 assert_eq "[OS8] (fixture) build's change is due the lens's status" "$_ch" "$(jq -r '.due | join(" ")' <<< "$_m8")"
 for _ty in question note; do
     _f8=""; zb_rec_new_v _f8 "$A/lens-correctness-records.json" lens-correctness finding "LC$(tr a-z A-Z <<< "${_ty:0:3}")" "x is read twice" \
         "$(jq -cn --arg a "$_ch" --arg t "$_ty" '{about: $a, fix: "change", type: $t, quote: "core/x.sh | x"} + (if $t == "note" then {severity: "low", introduced: false} else {} end)')" > /dev/null \
         || echo "OS8 fixture: the $_ty was not written" >&2
+    zb_test_index_dir "$A"
     _m8="" _fl8=(); zb_stage_msg_v _m8 _fl8 lens-correctness "$L" "$A/lens-correctness-records.json"
     assert_eq "[OS8] the lens's own open $_ty about the change: the change is still due" "$_ch" "$(jq -r '.due | join(" ")' <<< "$_m8")"
     mv "$A/lens-correctness-records.json" "$T/os8-$_ty.json"
@@ -151,6 +155,7 @@ done
 mv "$A/build-records.json" "$T/os7-records.json"
 _c12=""; zb_rec_new_v _c12 "$A/build-records.json" build change BUSTEP "reads the flag once" \
     "$(jq -cn --arg s "$_dp" '{step: $s, quote: "core/x.sh | x"}')" > /dev/null || echo "OS12 fixture: build's change not written" >&2
+zb_test_index_dir "$A"
 _m12="" _fl12=(); zb_stage_msg_v _m12 _fl12 build "$REPO_ROOT/config/stages/build.yaml" "$A/build-records.json"
 _ask12() { printf x >> "$T/calls"; printf '%s: open — reads the flag once, now in main\n\n%s: holds — -h prints it' "$_c12" "$_rq"; }
 for _h12 in _hout ""; do
@@ -162,6 +167,7 @@ done
 # OS13: build's change with no step; the reply fills its step.
 mv "$A/build-records.json" "$T/os12-records.json"
 _c13=""; zb_rec_new_v _c13 "$A/build-records.json" build change BUSTEP "reads the flag once" '{"quote": "core/x.sh | x"}' > /dev/null || echo "OS13 fixture: build's change not written" >&2
+zb_test_index_dir "$A"
 _m13="" _fl13=(); zb_stage_msg_v _m13 _fl13 build "$REPO_ROOT/config/stages/build.yaml" "$A/build-records.json"
 cp "$A/build-records.json" "$T/os13-records.json"
 _ask13() { printf x >> "$T/calls"; printf '%s: open — reads the flag once, now in main\nstep: %s\n\n%s: holds — -h prints it' "$_c13" "$_dp" "$_rq"; }

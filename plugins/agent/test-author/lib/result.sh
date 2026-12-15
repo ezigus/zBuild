@@ -25,7 +25,7 @@ _ta_spec_files_v() {
 }
 
 _ta_write_result() {
-    local dir="$1" o="$2" r="$3" n="${4:-0}" fnd="${5:-[]}" ends="${6:-}" note="${7:-}"
+    local dir="$1" o="$2" r="$3" n="${4:-0}" ends="${5:-}" note="${6:-}"
     mkdir -p "$dir" 2>/dev/null || true
     # #2189: the author REPORTS the testfiles it owns; the engine denies every
     # other stage edits to them from this report (never from design.md by path).
@@ -58,9 +58,8 @@ _ta_write_result() {
     fi
     local _data
     # #2678: its answers are its records (reply.sh), not its result.
-    _data="$(jq -nc --argjson n "${n:-0}" --argjson o "${_owned:-[]}" --argjson t "$_tfh" --argjson f "$fnd" --arg e "$ends" \
+    _data="$(jq -nc --argjson n "${n:-0}" --argjson o "${_owned:-[]}" --argjson t "$_tfh" --arg e "$ends" \
         '{specs_covered: $n, owned_files: $o, testfiles: $t}
-         + (if ($f | length) > 0 then {findings: $f} else {} end)
          + (if $e == "ends_round" then {ends_round: true} else {} end)')"
     if ! stage_result_write "$dir/test-author-result.json" "$o" "$r" "$_data"; then
         _ta_emit "test_author.result.write_failed" "dir=$dir"

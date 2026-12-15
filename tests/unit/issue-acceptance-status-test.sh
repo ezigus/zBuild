@@ -66,7 +66,7 @@ printf 'WORKING_COPY_ONLY\n' > "$_R/scripts/x.sh"
 export ZBUILD_REPO_ROOT="$_R"
 
 _setup() {
-    _S="$TEST_TEMP_DIR/$1"; _A="$_S/artifacts"; local _in="$_S/inputs"
+    _S="$TEST_TEMP_DIR/$1"; _A="$_S/artifacts"; local _in="$_S/inputs/artifacts"
     mkdir -p "$_A" "$_in"
     printf '{}' > "$_S/pipeline-state.json"
     # #2364: each input as its writer makes it, found by what it is.

@@ -79,7 +79,7 @@ assert_eq "[TM2] ...and its requirements as before" "RQCLA-1" "$(jq -r '[.record
 _intake_list "$REQ" "$ISSUE_JSON" "$(jq -r '.input_fp' "$REQ/meta.json")"
 assert_eq "[TM3] records kept from an earlier run get the terms too" "$TERMS" "$(jq -r '.terms // empty' "$REQ/meta.json" 2>/dev/null)"
 # #2678: the terms travel in intake's result; later stages read them there.
-IRF="$(zb_test_intake_result "$TEST_TEMP_DIR/ir" "x" "$(cat "$REQ/meta.json")")"; REQR="$(zb_test_requirements "$TEST_TEMP_DIR/ir" '{"requirements":[{"id":"RQCLA-1","text":"The run-status comment (ADR-064) names the holder."}]}')"
+IRF="$(zb_test_intake_result "$TEST_TEMP_DIR/ir/artifacts" "x" "$(cat "$REQ/meta.json")")"; REQR="$(zb_test_requirements "$TEST_TEMP_DIR/ir/artifacts" '{"requirements":[{"id":"RQCLA-1","text":"The run-status comment (ADR-064) names the holder."}]}')"
 _rt=""; acceptance_terms_v _rt "$IRF"
 assert_eq "[TM3] ...from the terms reader every stage uses" "$TERMS" "$_rt"
 _rt=x; acceptance_terms_v _rt "$(zb_test_intake_result "$TEST_TEMP_DIR/ir-plain" "x" "$(cat "$TEST_TEMP_DIR/plain/meta.json")")"
@@ -142,12 +142,13 @@ G="$TEST_TEMP_DIR/repo"; mkdir -p "$G/core"
 ( cd "$G" && git init -q -b main && git config user.email t@t && git config user.name t
   printf 'keep\n' > core/a.sh && git add -A && git commit -q -m base
   git checkout -q -b feature && printf 'keep\nmore\n' > core/a.sh && git commit -qam change ) >/dev/null 2>&1
-S="$TEST_TEMP_DIR/ia"; A="$S/artifacts"; IN="$S/inputs"; mkdir -p "$A" "$IN"
+S="$TEST_TEMP_DIR/ia"; A="$S/artifacts"; IN="$S/inputs/artifacts"; mkdir -p "$A" "$IN"
 printf '{}' > "$S/pipeline-state.json"
 zb_test_intake_result "$IN" "Claim an issue." "$(cat "$REQ/meta.json")" >/dev/null
 zb_test_design "$IN" $'DSCLA: proposed — the run-status comment names the holder\ntype: spec\ntag: code\nrequirements: RQCLA-1\nparts: When: a run claims the issue\nparts: Then: the comment names the holder\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
 zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-zb_test_stage_index "$S/stage-inputs.json" "intake_result=$IN/intake-result.json" "intake_records=$REQR" "design_records=$IN/design-records.json" "test_results=$IN/test-results.json"
+cp "$REQR" "$IN/intake-records.json"   # the run keeps every stage's outputs in one folder
+zb_test_stage_index "$S/stage-inputs.json" "intake_result=$IN/intake-result.json" "intake_records=$IN/intake-records.json" "design_records=$IN/design-records.json" "test_results=$IN/test-results.json"
 ( export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_REPO_ROOT="$G"
   export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)
   # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh

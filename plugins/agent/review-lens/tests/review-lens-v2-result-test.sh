@@ -27,8 +27,9 @@ source "$REPO_ROOT/core/plugin-registry/registry.sh"
 PLUGIN_DIR="$REPO_ROOT/plugins/agent/review-lens"
 # shellcheck source=../../../../plugins/agent/review-lens/plugin.sh
 source "$PLUGIN_DIR/plugin.sh"
+# D-3 [change]: a tier that cannot be resolved still writes a result (misconfigured)
 # #2548: the made-up lenses below each get a job text.
-zb_test_lens_jobs 1840spec1 1840spec2 1840spec3 1840spec4 1840spec5 1840spec8fail 1840spec8unparse 1840spec9 2366fail 2366pre
+zb_test_lens_jobs 1840spec1 1840spec2 1840spec3 1840spec4 1840spec5 1840spec8fail 1840spec8unparse 1840spec9 2366fail 2366pre d3tier
 
 # ─── Mocks ───────────────────────────────────────────────────────────────────
 # In-process route_to_model shadow: record the prompt that reaches the model and
@@ -445,6 +446,13 @@ out_2366_p="$artifact_dir/lens-2366pre.json"
 set +e; _review_lens_run_inner "2366pre" "$scope_manifest" "$evidence" "$out_2366_p" "$artifact_dir"; set -e
 assert_eq "[#2366] a critical problem the code already had does not fail the lens" \
     "pass" "$(jq -r '.outcome // empty' "$out_2366_p")"
+
+# ─── D-3 [change] (ADR-054, audit C1): no tier for its call: a result all the same
+out_d3t="$artifact_dir/lens-d3tier.json"
+set +e; ( export ZBUILD_REVIEW_LENS_TIER=T9; _review_lens_run_inner "d3tier" "$scope_manifest" "$evidence" "$out_d3t" "$artifact_dir" ) >/dev/null 2>&1; set -e
+assert_eq "[D-3] no usable tier: the lens writes a result, misconfigured" "misconfigured" "$(jq -r '.outcome // empty' "$out_d3t" 2>/dev/null)"
+assert_contains "[D-3] ...and its summary says so (a summary is written on every end)" \
+    "$(cat "${out_d3t%.json}-summary.md" 2>/dev/null)" "no usable model tier"
 
 cleanup_test_env
 print_test_results

@@ -250,24 +250,34 @@ _artifact_persist_drop_run_only() {
     return 0
 }
 
-# _artifact_persist_drop_outdated_records <dir> — a restored records file that
-# holds a kind its maker's stage file no longer creates is not put back: its
-# maker could not write to it again (audit D-2: intake's old issue-text records
-# broke intake on every later run of an issue). The stage starts that file over.
+# _artifact_persist_drop_outdated_records <artifacts dir> — a restored record
+# of a kind its maker's stage file no longer creates is not put back: its maker
+# could not write to its file again (audit D-2: intake's old issue-text records
+# broke intake on every later run of an issue). The file and its numbering are
+# kept, so no id is given twice (D-3). The files are the run's records outputs
+# (zb_run_records_files_v), never found by a file name. One its maker cannot
+# use at all (the form before A2), or cannot trim, is not put back, said so.
 _artifact_persist_drop_outdated_records() {
-    local d="${1:?}" f by kinds k m cr _r="${BASH_SOURCE[0]%/*}/../.."
+    local d="${1:?}" f by kinds k m cr bad _r="${BASH_SOURCE[0]%/*}/../.."
+    local -a fs=()
     [[ -d "$d" ]] || return 0
     declare -F zb_manifest_records_v >/dev/null 2>&1 || source "$_r/scripts/lib/manifest-records.sh"
     declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "$_r/core/plugin-registry/manifest-index.sh"
-    for f in "$d"/*-records.json; do
-        [[ -f "$f" ]] || continue
+    declare -F zb_run_records_files_v >/dev/null 2>&1 || source "$_r/core/pipeline/loop-waits.sh"
+    declare -F zb_rec_keep_kinds >/dev/null 2>&1 || source "$_r/scripts/lib/record-file.sh"
+    zb_run_records_files_v fs "${ZBUILD_PLUGINS_ROOT:-$_r/plugins}" "${d%/*}"
+    for f in ${fs[@]+"${fs[@]}"}; do
         IFS=$'\t' read -r by kinds < <(jq -r '"\(.by // "")\t\([.records[]?.kind] | unique | join(" "))"' "$f" 2>/dev/null) || continue
         [[ -n "$by" && -n "$kinds" ]] || continue
         m=""; _inputs_stage_manifest_v m "$by" || continue
         cr=""; zb_manifest_records_v cr "$m" creates || continue   # unread: nothing known, kept
+        bad=0
         for k in $kinds; do
-            [[ " $cr " == *" $k "* ]] || { rm -f "$f"; break; }
+            [[ " $cr " == *" $k "* ]] || { read -ra k <<< "$cr"; zb_rec_keep_kinds "$f" "${k[@]}" || bad=1; break; }
         done
+        (( bad )) || zb_rec_list "$f" > /dev/null 2>&1 || bad=1
+        (( bad )) || continue
+        rm -f "$f" && printf 'restore: %s is not put back: %s cannot use it\n' "$f" "$by" >&2
     done
     return 0
 }

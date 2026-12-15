@@ -80,7 +80,7 @@ _no_diff() {  # <label> <prompt>
 
 # ── L1 / L2 ──────────────────────────────────────────────────────────────────
 print_test_section "L1/L2: issue-acceptance"
-S="$TEST_TEMP_DIR/ia"; A="$S/artifacts"; IN="$S/inputs"; mkdir -p "$A" "$IN"
+S="$TEST_TEMP_DIR/ia"; A="$S/artifacts"; IN="$S/inputs/artifacts"; mkdir -p "$A" "$IN"
 printf '{}' > "$S/pipeline-state.json"
 # #2679: the inputs as their writers make them — intake's requirements and result, design's records.
 _ia_inputs() {   # <dir>
@@ -162,7 +162,7 @@ assert_eq "[L9] ...and the finding stands" "1" "$(_standing)"
 
 # ── L6 ───────────────────────────────────────────────────────────────────────
 print_test_section "L6: no starting commit known"
-N="$TEST_TEMP_DIR/norepo"; NA="$N/artifacts"; NIN="$N/inputs"; mkdir -p "$NA" "$NIN"
+N="$TEST_TEMP_DIR/norepo"; NA="$N/artifacts"; NIN="$N/inputs/artifacts"; mkdir -p "$NA" "$NIN"
 printf '{}' > "$N/pipeline-state.json"
 _ia_inputs "$NIN"
 printf '%s\n' 'diff --git a/p.sh b/p.sh' '+PATCH_LINE_ADDED' > "$NIN/diff.patch"

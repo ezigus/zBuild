@@ -125,8 +125,8 @@ _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a tes
     }
     resolve_tier() { printf 'T2'; }
     S="$TEST_TEMP_DIR/q4"; A="$S/artifacts"; mkdir -p "$A"; printf '{}' > "$S/pipeline-state.json"
-    _mk_inputs "$S/inputs"
-    zb_test_stage_index "$S/stage-inputs.json" "intake_result=$S/inputs/intake-result.json" "intake_records=$S/inputs/intake-records.json" "design_records=$S/inputs/design-records.json" "diff_patch=$S/inputs/diff.patch" "test_results=$S/inputs/test-results.json"
+    _mk_inputs "$S/inputs/artifacts"
+    zb_test_stage_index "$S/stage-inputs.json" "intake_result=$S/inputs/artifacts/intake-result.json" "intake_records=$S/inputs/artifacts/intake-records.json" "design_records=$S/inputs/artifacts/design-records.json" "diff_patch=$S/inputs/artifacts/diff.patch" "test_results=$S/inputs/artifacts/test-results.json"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
     # Each case is a new answer to the same inputs: the kept one is cleared (ADR-072 §4).
     _ia() { printf 0 > "$_N"; rm -f "$A/issue-acceptance-result.json" "$A/issue-acceptance-judged.json"; issue_acceptance_run issue-acceptance "$S/pipeline-state.json" >/dev/null 2>&1; jq -r '.outcome' "$A/issue-acceptance-result.json" 2>/dev/null; }
@@ -171,7 +171,7 @@ print_test_section "Q5: a review lens quotes each finding"
     # shellcheck source=../../plugins/agent/review-lens/plugin.sh
     source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
     export ZBUILD_REPO_ROOT="$XR"
-    ART="$TEST_TEMP_DIR/q5"; mkdir -p "$ART"
+    ART="$TEST_TEMP_DIR/q5/artifacts"; mkdir -p "$ART"
     printf '%s\n' 'diff --git a/scripts/cfg.sh b/scripts/cfg.sh' '-refuse_missing_config() { [[ -f "$1" ]] || return 2; }' '+refuse_missing_config() { [[ -r "$1" ]] || return 3; }' > "$ART/diff.patch"
     zb_test_change_record "$ART" > /dev/null
     printf 'scope: all\n' > "$TEST_TEMP_DIR/q5-scope.md"
@@ -182,6 +182,7 @@ print_test_section "Q5: a review lens quotes each finding"
     }
     _lens() {
         printf 0 > "$_N"; rm -f "$ART/lens-red-team.json" "$ART/lens-red-team-judged.json"
+        zb_test_index_dir "$ART"
         _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical" ZBUILD_CURRENT_STAGE=lens-red-team \
             _review_lens_run_inner red-team "$TEST_TEMP_DIR/q5-scope.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1 || true
         jq -r '.outcome // "none"' "$ART/lens-red-team.json" 2>/dev/null
@@ -196,6 +197,7 @@ print_test_section "Q5: a review lens quotes each finding"
     rm -f "$ART/lens-red-team-records.json"; echo "Q5c|$(_lens)|$(cat "$_N")|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
     _R1="$(_f '"return 9"')"; _R2=""
     rm -f "$ART/lens-red-team-records.json"; echo "Q5d|$(_lens)|$(cat "$_N")|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
+    echo "Q5s|$(jq -r '[.records[]? | select(.fields.quote != null) | .state] | join(" ")' "$ART/lens-red-team-records.json" 2>/dev/null)"
 ) > "$TEST_TEMP_DIR/q5.out" 2>/dev/null
 _l() { grep "^$1|" "$TEST_TEMP_DIR/q5.out" | sed -n 1p | cut -d'|' -f2-; }
 assert_contains "[Q5] a finding quoting its file's text counts" "$(_l Q5a)" "fail|1|"
@@ -204,8 +206,10 @@ assert_eq "[Q5] the lens is asked for a quote" "asked" "$(_l Q5p)"
 assert_eq "[Q5] a quote of a line the change removed counts too" "fail" "$(_l Q5b)"
 assert_contains "[Q5] a finding with no quote is asked again, and the answer counts" "$(_l Q5c)" "fail|2|"
 assert_contains "[Q5] ...told which finding" "$(_l Q5c)" "LRF000 has no quote"
-# #2598: the finding costs only itself — the lens fails on it, marked unchecked.
-assert_contains "[Q5] a quote its file does not hold, twice: the lens fails on it" "$(_l Q5d)" "fail|"
+# #2598: the finding costs only itself, marked unchecked; D-3 (audit D7): the
+# check judges it, and confirmed with no line that shows it, it is overturned.
+assert_contains "[Q5] a quote its file does not hold, twice: unchecked, then overturned by the check: the lens passes" "$(_l Q5d)" "pass|"
+assert_eq "[Q5] ...the finding itself overturned, not dropped" "overturned" "$(_l Q5s)"
 assert_contains "[Q5] ...asked again saying which finding" "$(_l Q5d)" "LRF000's quote is not in scripts/cfg.sh"
 
 print_test_section "Q6: formatting aside (#2472)"

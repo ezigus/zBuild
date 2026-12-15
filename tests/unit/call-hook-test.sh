@@ -211,7 +211,7 @@ _G7="$(
     source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
     export ZBUILD_RUN_ID=g7 ZBUILD_STAGE_TRY=1
     D="$(zb_test_design "$A" $'DSWORK: proposed — thing holds\ntype: spec\ntag: code\nrequirements: RQWORK-1\nparts: When: it runs\nparts: Then: it holds\n\nDSWIRE: proposed — core/x.sh\ntype: wiring\nfiles: core/x.sh')"
-    jq -n --arg d "$D" '{inputs: {d: $d}}' > "$A/idx.json"
+    zb_test_stage_index "$A/idx.json" "design_records=$D"
     export ZBUILD_ARTIFACT_DIR="$A" ZBUILD_STAGE_INPUTS="$A/idx.json" ZBUILD_REPO_ROOT="$R"
     test_author_run test-author "$TEST_TEMP_DIR/g7/pipeline-state.json" >/dev/null 2>&1
     printf '%s' "${ZBUILD_ROUTE_BASE_CODE:-<unset>}"

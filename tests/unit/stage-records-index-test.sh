@@ -22,12 +22,18 @@
 #              reads it stops naming it — never read as no records (the index
 #              leaves a damaged input out; a records file is not left out)
 # RI6 [change] a dispatched stage whose index could not be written reads no
-#              folder: it stops, saying the index was not written (a stage
-#              run by hand, with no list handed on, reads its folders)
+#              folder: it stops, saying the index was not written; a stage
+#              run by hand (no list handed on) reads no folder either: no
+#              records, and it says so (D-3, decided with the user 2026-12-15)
 # RI7 [change] the dispatch hands on the index's inputs too
 #              (ZBUILD_STAGE_INPUT_PATHS, a path a line, in the index's order),
 #              and a search of a stage's earlier outputs lists them from it with
 #              no process (audit D2/D3: ADR-065, a search an input, not a jq)
+# RI8 [change] the index lists the outputs by the flow, nearest stage first —
+#              the latest stage's, then the one before, a stage's own in its
+#              stage file's order — so the first match a reader takes is the
+#              nearest stage's, never the order a hash happens to give (decided
+#              with the user 2026-12-15; ADR-055, ADR-065: no exec more)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -173,8 +179,9 @@ _r6=(); _ZB_ABOUT_WHY=""
 ZBUILD_STAGE_INPUTS="" ZBUILD_STAGE_RECORDS="" zb_stage_index_records_v _r6 "$S6/artifacts"; _rc6=$?
 assert_eq "[RI6] a dispatched stage with no index reads no folder: refused" "1|0" "$_rc6|${#_r6[@]}"
 assert_contains "[RI6] ...saying the index was not written" "$_ZB_ABOUT_WHY" "the engine wrote no input index"
-_r6=(); ( unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS; zb_stage_index_records_v _r6 "$S6/artifacts"; printf '%s|%s' "$?" "${#_r6[@]}" > "$TEST_TEMP_DIR/r6b" )
-assert_eq "[RI6] run by hand (no list handed on): its folders' records files" "0|1" "$(cat "$TEST_TEMP_DIR/r6b")"
+_r6=(); ( unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS; zb_stage_index_records_v _r6 "$S6/artifacts" 2> "$TEST_TEMP_DIR/r6b.err"; printf '%s|%s' "$?" "${#_r6[@]}" > "$TEST_TEMP_DIR/r6b" )
+assert_eq "[RI6] run by hand (no list handed on): no records, the folder's file never" "0|0" "$(cat "$TEST_TEMP_DIR/r6b")"
+assert_contains "[RI6] ...saying no input index was handed on, so no records are read" "$(cat "$TEST_TEMP_DIR/r6b.err")" "no input index was handed on (a stage run by hand): no records are read"
 
 print_test_section "RI7: the index's inputs handed on, listed with no process"
 _inputs_stage_env user "$PR" "$STATE" > /dev/null 2>&1
@@ -185,6 +192,28 @@ _r7=(); PATH="" _eo_candidates_v _r7
 assert_eq "[RI7] a search lists them from it, a quote and a space kept, no process" \
     "$ZBUILD_STAGE_INPUT_PATHS" "$(printf '%s\n' ${_r7[@]+"${_r7[@]}"})"
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS
+
+print_test_section "RI8: the index by the flow, nearest stage first"
+_R8="$TEST_TEMP_DIR/r8"; mkdir -p "$_R8/artifacts"
+for _f in validate-summary.md test-timing.log test-output.log deploy-summary.md lint-result.json persist-summary.md hydrate-summary.md; do
+    printf '{"x":1}\n' > "$_R8/artifacts/$_f"
+done
+_ri8() {   # <flow> → the index's keys, a space between, as the dispatch writes it
+    ( unset _TPL_STAGES ZBUILD_STAGES_ROOT   # the repository's stage files, the flow given
+      ZBUILD_INPUTS_FLOW="$1" _inputs_stage_env zb-test "$REPO_ROOT/plugins" "$_R8" >/dev/null 2>&1
+      jq -r '.inputs | keys_unsorted | join(" ")' "$ZBUILD_STAGE_INPUTS" )
+}
+assert_eq "[RI8] the nearest stage's outputs first, a stage's in its file's order" \
+    "hydrate_summary persist_summary lint_result deploy_summary test_output_log test_timing validate_summary" \
+    "$(_ri8 "validate test deploy lint-gate persist hydrate")"
+assert_eq "[RI8] ...and the other way round when the flow is" \
+    "validate_summary test_output_log test_timing deploy_summary lint_result persist_summary hydrate_summary" \
+    "$(_ri8 "hydrate persist lint-gate deploy test validate")"
+_ri8p="$( unset _TPL_STAGES ZBUILD_STAGES_ROOT
+          ZBUILD_INPUTS_FLOW="hydrate persist lint-gate deploy test validate" _inputs_stage_env zb-test "$REPO_ROOT/plugins" "$_R8" >/dev/null 2>&1
+          printf '%s' "${ZBUILD_STAGE_INPUT_PATHS//$_R8\/artifacts\//}" | tr '\n' ' ' )"
+assert_eq "[RI8] the paths handed on are in the same order" \
+    "validate-summary.md test-output.log test-timing.log deploy-summary.md lint-result.json persist-summary.md hydrate-summary.md" "$_ri8p"
 
 cleanup_test_env
 print_test_results

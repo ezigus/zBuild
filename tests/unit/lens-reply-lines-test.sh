@@ -47,7 +47,7 @@ printf '    Darwin)  ZBUILD_PLATFORM=macos ;;\n' > "$_zbp_inject"
 echo "second line"
 EOF
 export ZBUILD_REPO_ROOT="$R"
-A="$TEST_TEMP_DIR/art"; mkdir -p "$A"
+A="$TEST_TEMP_DIR/art/artifacts"; mkdir -p "$A"
 printf 'diff --git a/tests/guard.sh b/tests/guard.sh\n+echo "second line"\n' > "$A/diff.patch"
 zb_test_change_record "$A" > /dev/null
 zb_test_issue_output "$A" "Guard the platform line. The host is the target." >/dev/null
@@ -65,7 +65,7 @@ _rq_reply() { zb_test_lens_check_answer "$1" && return 0
 # The model, at the router's own wrapper (ADR-012).
 # shellcheck disable=SC2329  # invoked by the router
 _route_call_claude() { _ROUTE_RESPONSE="$(_rq_reply "$2")"; }
-_lens() { ZBUILD_CURRENT_STAGE=lens-rl _TPL_STAGE_FAIL_ON_lens_rl="medium high critical" \
+_lens() { zb_test_index_dir "$A"; ZBUILD_CURRENT_STAGE=lens-rl _TPL_STAGE_FAIL_ON_lens_rl="medium high critical" \
     _review_lens_run_inner rl "" "$A/diff.patch" "$out" "$A" >/dev/null 2>&1; }
 _calls() { cat "$_RQ/n"; }
 

@@ -68,16 +68,18 @@ load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1 || asser
 unset ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_KINDS 2>/dev/null || true
 
 # ── J8 ───────────────────────────────────────────────────────────────────────
-L8="$TEST_TEMP_DIR/l8"; mkdir -p "$L8"; _l8=""
+L8="$TEST_TEMP_DIR/l8/artifacts"; mkdir -p "$L8"; _l8=""
 zb_rec_new_v _l8 "$L8/design-records.json" design design-part DSPART "a part" '{"type":"decision"}'
+zb_test_index_dir "$L8"
 : > "$TEST_TEMP_DIR/jqn"
 _r8="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn"; command jq "$@"; }
     _m8="" _f8=(); zb_stage_msg_v _m8 _f8 review-lens-b "$MKS/lens-security.yaml" "$L8/lens-b-records.json"; printf '%s' "$_m8" | command jq -c '[.carries, .owes]' )"
 assert_eq "[J8] a records file that holds no finding: nothing carried, no jq" "[[],[]]|0" "$_r8|$(wc -c < "$TEST_TEMP_DIR/jqn" | tr -d ' ')"
 
 # ── J10 ──────────────────────────────────────────────────────────────────────
-L10="$TEST_TEMP_DIR/l10"; mkdir -p "$L10"; _l10=""
+L10="$TEST_TEMP_DIR/l10/artifacts"; mkdir -p "$L10"; _l10=""
 zb_rec_new_v _l10 "$L10/lens-scope-records.json" lens-scope finding LSWIPE "a wipe" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "change"}'
+zb_test_index_dir "$L10"
 : > "$TEST_TEMP_DIR/jqn10"
 _r10="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn10"; command jq "$@"; }
     _m10="" _f10=(); zb_stage_msg_v _m10 _f10 review-lens-b "$MKS/lens-security.yaml" "$L10/lens-b-records.json"; printf '%s' "$_m10" | command jq -r '.carries | join(" ")' )"
@@ -86,7 +88,7 @@ _m10b="" _f10b=(); zb_stage_msg_v _m10b _f10b build "$MKS/build.yaml" "$L10/buil
 assert_eq "[J10] ...and it is owed by the stage that creates its kind" "$_l10" "$(jq -r '.owes | join(" ")' <<< "$_m10b")"
 
 # ── J9 ───────────────────────────────────────────────────────────────────────
-L9="$TEST_TEMP_DIR/l9"; mkdir -p "$L9"; _l9=""
+L9="$TEST_TEMP_DIR/l9/artifacts"; mkdir -p "$L9"; _l9=""
 zb_rec_new_v _l9 "$L9/lens-correctness-records.json" lens-correctness finding LCWIPE "an empty name wipes the folder" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "change"}'
 zb_rec_new_v _b9 "$L9/build-records.json" build change BUCHG "the name is checked" '{}' > /dev/null
 # build's answer, made as its take makes it: the reply read against the message, then written.
@@ -96,15 +98,17 @@ _m9b="$(zb_rec_message engine build "$_l9" "$_l9" "$L9/build-records.json" "$L9/
 _ops9="" _pr9=""; zb_rec_reply_ops_v _ops9 _pr9 "$L9/build-records.json" "$_m9b" '{"by":"build","prefix":"BU","creates":["change"]}' "$_l9: fixed — the name is checked first"
 zb_rec_apply "$L9/build-records.json" build "$_ops9" > /dev/null
 assert_eq "[J9] (fixture) build's answer is in build's file" "fixed" "$(jq -r '.answers[0].state' "$L9/build-records.json")"
+zb_test_index_dir "$L9"
 _m9="" _f9=(); zb_stage_msg_v _m9 _f9 lens-correctness "$MKS/lens-correctness.yaml" "$L9/lens-correctness-records.json"
 assert_contains "[J9] the file holding an answer to the stage's record is among its files" " ${_f9[*]} " " $L9/build-records.json "
 assert_contains "[J9] ...so the answer is shown with the record" "$(zb_rec_render_prompt "$_m9" "${_f9[@]}")" "the name is checked first"
 
 # ── J11 ──────────────────────────────────────────────────────────────────────
-L11="$TEST_TEMP_DIR/l11"; mkdir -p "$L11"; _a11="" _b11="" _c11=""
+L11="$TEST_TEMP_DIR/l11/artifacts"; mkdir -p "$L11"; _a11="" _b11="" _c11=""
 zb_rec_new_v _a11 "$L11/issue-acceptance-records.json" issue-acceptance finding IAUNMT "a requirement is not met" '{"type":"unmet","quote":"core/flag.sh | flag=1","about": "RQFLAG-1", "fix": "change"}'
 zb_rec_new_v _b11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSPT "the code does not do the part" '{"type":"unmet","quote":"core/flag.sh | flag=1","about": "DSFLAG-1", "fix": "change"}'
 zb_rec_new_v _c11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSNK "the part says too much" '{"type":"unmet","quote":"core/flag.sh | flag=1","about": "DSFLAG-1", "fix": "design-part"}'
+zb_test_index_dir "$L11"
 _r11() { local _m11="" _f=(); zb_stage_msg_v _m11 _f "$1" "$MKS/$1.yaml" "$L11/$1-records.json"; jq -r '.owes | join(" ")' <<< "$_m11"; }
 assert_eq "[J11] build owes both findings that name change" "$_a11 $_b11" "$(_r11 build)"
 assert_eq "[J11] design owes only the one that names design-part" "$_c11" "$(_r11 design)"
@@ -112,8 +116,9 @@ assert_eq "[J11] design owes only the one that names design-part" "$_c11" "$(_r1
 # ── J14 ──────────────────────────────────────────────────────────────────────
 # A records file the router cannot read stops the stage, named, on every path:
 # a truncated one where no jq would run, and an empty one.
-L14="$TEST_TEMP_DIR/l14"; mkdir -p "$L14"
+L14="$TEST_TEMP_DIR/l14/artifacts"; mkdir -p "$L14"
 printf '%s' '{"schema":2,"by":"build","next":{},"records":[{"id":"BUCHG-1","kind":"change"' > "$L14/build-records.json"
+zb_test_index_dir "$L14"
 _m14="" _f14=(); _rc14=0; zb_stage_msg_v _m14 _f14 review-lens-b "$MKS/lens-security.yaml" "$L14/lens-b-records.json" || _rc14=$?
 assert_eq "[J14] a truncated records file stops a stage with nothing to carry, naming the file" "1|yes" \
     "$_rc14|$([[ "$_ZB_ABOUT_WHY" == *"$L14/build-records.json"* ]] && echo yes || echo no)"
@@ -126,15 +131,16 @@ assert_eq "[J14] ...and one that is JSON but no records file, named, not the sta
     "$_rc14|$([[ "$_ZB_ABOUT_WHY" == *"$L14/build-records.json"* ]] && echo yes || echo no)|$([[ "$_ZB_ABOUT_WHY" == *"design-records.json"* ]] && echo yes || echo no)"
 
 # ── J15 ──────────────────────────────────────────────────────────────────────
-L15="$TEST_TEMP_DIR/l15"; mkdir -p "$L15"; _q15=""
+L15="$TEST_TEMP_DIR/l15/artifacts"; mkdir -p "$L15"; _q15=""
 zb_rec_new_v _q15 "$L15/intake-records.json" intake requirement RQFLAG "add a flag" > /dev/null
 # Every stage that sees requirements states holds on it, so it is done: no
 # longer shown to them. issue-acceptance judges it each run all the same.
 _m15="" _f15=()
 for _s15 in issue-check design test-author issue-acceptance lens-scope; do
-    zb_stage_msg_v _m15 _f15 "$_s15" "$MKS/$_s15.yaml" "$L15/$_s15-records.json"
+    zb_test_index_dir "$L15"; zb_stage_msg_v _m15 _f15 "$_s15" "$MKS/$_s15.yaml" "$L15/$_s15-records.json"
     zb_rec_answer "$L15/$_s15-records.json" "$_s15" "$_m15" "$_q15" holds "it holds" > /dev/null 2>&1
 done
+zb_test_index_dir "$L15"
 _m15=""; zb_stage_msg_v _m15 _f15 issue-acceptance "$MKS/issue-acceptance.yaml" "$L15/issue-acceptance-records.json"
 assert_eq "[J15] (setup) held by every stage that sees it: done, not carried by itself" "no" \
     "$(jq -r --arg q "$_q15" 'if (.carries | index($q)) then "yes" else "no" end' <<< "$_m15")"
@@ -143,18 +149,17 @@ assert_eq "[J15] a requirement issue-acceptance judges besides: carried, owed no
     "$(jq -r --arg q "$_q15" '"\(if (.carries | index($q)) then "yes" else "no" end)|\(.owes | join(" "))"' <<< "$_m15")"
 
 # ── J12 ──────────────────────────────────────────────────────────────────────
-L12="$TEST_TEMP_DIR/l12"; mkdir -p "$L12/in" "$L12/art"; _c12="" _x12=""
-_c12="$(zb_test_change_record "$L12/in" core/x.sh)"
-zb_test_requirements "$L12/in" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."}]}' > /dev/null
-_x12="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id] | join(" ")' "$L12/in/intake-records.json")"
+unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS   # J15's index is not J12's
+L12="$TEST_TEMP_DIR/l12"; IN12="$L12/run/artifacts" ART12="$L12/other/artifacts"; mkdir -p "$IN12" "$ART12"; _c12="" _x12=""
+_c12="$(zb_test_change_record "$IN12" core/x.sh)"
+zb_test_requirements "$IN12" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."}]}' > /dev/null
+_x12="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id] | join(" ")' "$IN12/hydrate-records.json")"   # hydrate keeps the texts (D-2)
 # A records file in the artifact folder that the index does not name is never read.
-zb_test_change_record "$L12/art" core/y.sh > /dev/null
+( zb_test_change_record "$ART12" core/y.sh ) > /dev/null   # in a subshell: its own index is not handed on here
 # Build's work on a design step keeps its file in its quote, not in files.
-_w12=""; ZBUILD_RUN_ID=j12 ZBUILD_STAGE_TRY=1 zb_rec_new_v _w12 "$L12/in/build-records.json" build change BUSTEP "adds the flag" \
+_w12=""; ZBUILD_RUN_ID=j12 ZBUILD_STAGE_TRY=1 zb_rec_new_v _w12 "$IN12/build-records.json" build change BUSTEP "adds the flag" \
     '{"type": "step-work", "step": "DSSTEP-1", "quote": "core/z.sh | flag=1"}' > /dev/null
-jq -n --arg b "$L12/in/build-records.json" --arg r "$L12/in/intake-records.json" \
-    '{inputs: {b: $b, r: $r}}' > "$L12/index.json"
-_m12="$(ZBUILD_STAGE_INPUTS="$L12/index.json" ZBUILD_ARTIFACT_DIR="$L12/art"; source "$REPO_ROOT/scripts/lib/earlier-output.sh"
+_m12="$(zb_test_index_dir "$IN12"; ZBUILD_ARTIFACT_DIR="$ART12"; source "$REPO_ROOT/scripts/lib/earlier-output.sh"
     _c=(); _r=(); _eo_candidates_v _c; zb_stage_records_only_v _r "${_c[@]}" "${_c[@]}"; zb_stage_about_load
     jq -cn "$ZB_ABOUT_MAP_JQ"'[inputs] | about_map' "${_r[@]}")"
 assert_eq "[J12] a file's change records" "$_c12" "$(jq -r '.files["core/x.sh"] | join(" ")' <<< "$_m12" 2>/dev/null)"
@@ -165,18 +170,18 @@ assert_eq "[J12] a records file the index does not name is not read" "null" "$(j
 # J13 (review on #2725): after a hook's jq failed, only a file that cannot be
 # read is blamed; with none, nothing is blamed and the caller says its own why.
 printf '{"records": [' > "$L12/bad-records.json"
-_ZB_ABOUT_WHY=""; zb_stage_records_bad "$L12/in/intake-records.json" "$L12/bad-records.json"; _rc13=$?
+_ZB_ABOUT_WHY=""; zb_stage_records_bad "$IN12/intake-records.json" "$L12/bad-records.json"; _rc13=$?
 assert_eq "[J13] the file that cannot be read is named" "0|the records file $L12/bad-records.json cannot be read" "$_rc13|$_ZB_ABOUT_WHY"
-_ZB_ABOUT_WHY=""; zb_stage_records_bad "$L12/in/intake-records.json"; _rc13=$?
+_ZB_ABOUT_WHY=""; zb_stage_records_bad "$IN12/intake-records.json"; _rc13=$?
 assert_eq "[J13] ...with every file read, none is blamed" "1|" "$_rc13|$_ZB_ABOUT_WHY"
 
 # J16 (review on #2725, ADR-065): the records files the dispatch hands on
 # from the index (stage-records-index-test RI1–RI3 make them with the engine's
 # writer), each once, read in the shell: with no program on PATH.
-printf '{"inputs": {}}' > "$L12/index14.json"
-_r14=(); ZBUILD_STAGE_INPUTS="$L12/index14.json" ZBUILD_STAGE_RECORDS="$L12/in/build-records.json"$'\n'"$L12/in/intake-records.json"$'\n'"$L12/in/build-records.json" \
-    PATH="" zb_stage_index_records_v _r14 "$L12/art"
-assert_eq "[J16] the index's records files, each once, with no process" "$L12/in/build-records.json $L12/in/intake-records.json" "${_r14[*]-}"
+zb_test_stage_index "$L12/index14.json"
+_r14=(); ZBUILD_STAGE_INPUTS="$L12/index14.json" ZBUILD_STAGE_RECORDS="$IN12/build-records.json"$'\n'"$IN12/intake-records.json"$'\n'"$IN12/build-records.json" \
+    PATH="" zb_stage_index_records_v _r14 "$ART12"
+assert_eq "[J16] the index's records files, each once, with no process" "$IN12/build-records.json $IN12/intake-records.json" "${_r14[*]-}"
 
 print_test_results
 exit $((FAIL > 0))

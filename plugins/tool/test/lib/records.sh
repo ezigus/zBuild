@@ -2,7 +2,7 @@
 # plugins/tool/test/lib/records.sh — test's failures as records in its own
 # records file (#2677 R1/R3/R5, ADR-077): one finding per failing check, and
 # one per finding of test's own checks. Test alone changes them: a check that
-# passes again is closed, one that fails again is reopened under its id.
+# passes again is closed, one that fails again is a new record (D-3).
 #
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
@@ -20,7 +20,7 @@ declare -F zb_id_prefix_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../
 # readers (decided with the user 2026-12-07).
 # shellcheck source=../../../../scripts/lib/stage-readers.sh
 declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-readers.sh"
-zb_reader_load change; zb_reader_load test
+zb_reader_load change; zb_reader_load test; zb_reader_load issue-text
 
 # _test_records_write <stage> <artifact_dir> <result_json> — the try's failures
 # (the result's data.failures, and _TEST_FP_FINDINGS / _TEST_SLOW_FINDINGS
@@ -28,7 +28,7 @@ zb_reader_load change; zb_reader_load test
 # <artifact_dir>/test-records.json in one write. Each failure is one record,
 # matched by its file (or id), its check and, for a check text a file prints more than
 # once, which of them it is: one no record holds is new; one held keeps its id
-# and its why (quote) is the current one; a closed one is reopened. A record
+# and its why (quote) is the current one; a closed one is raised anew. A record
 # closes only when its check is seen to pass: its file ran to its end (printed
 # its own tally) without it, or its file did not
 # fail in a run of the whole suite with no group aborted; only a suite that ran to its end (pass or
@@ -90,19 +90,21 @@ _test_records_write() {
     # their closed states, from the kinds' rules.
     ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --argjson no "$_n" "${oth[@]+"${oth[@]}"}" --slurpfile res "$out" \
         --slurpfile kt "$_ZB_REC_RULES/test.json" --slurpfile kc "$_ZB_REC_RULES/change.json" --arg pre "$_tpx" --arg log "$art/test-output.log" \
-        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$ZB_REC_JQ$_ZB_REC_JQ_BASE$_ZB_FIX_KINDS_JQ$ZB_CHANGE_JQ$ZB_TEST_JQ"'
+        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$ZB_REC_JQ$_ZB_REC_JQ_BASE$_ZB_FIX_KINDS_JQ$ZB_CHANGE_JQ$ZB_TEST_JQ$ZB_ISSUE_TEXT_JQ"'
       ([range(0; $no) | . as $i | store($ARGS.named["o\($i)"])
         | if . != null then . else "record-file: the records file \($ARGS.named["p\($i)"]) cannot be read\n" | halt_error(7) end
         | (.records // [])[] | objects]) as $oth
       # The one record a failure is about (audit A2): the id the acceptance
       # check names, else the test record of its file, else the change record
-      # of what it points at, else none: never one guessed. It names every
+      # of what it points at, else the issue'"'"'s current text: never none (D-3,
+      # decided with the user 2026-12-15). It names every
       # kind that may fix it (fix: test change for a failing check; decided
       # with the user 2026-12-11), so each kind'"'"'s creators are shown it.
       | def aboutx($k; $fs): if $k == "test" then [$oth[] | select(ts and ((.fields.file // "") as $f | $fs | index($f))) | .id]
             else [$oth[] | select(ch and any((.fields.files // [])[]; . as $x | $fs | index($x))) | .id] end;
         def isid: test("^[A-Z][A-Z0-9]{2,7}-[0-9]+$");
-        def aboutof: ([(.ids // [])[] | select(isid)][0]) // aboutx("test"; [.file])[0] // aboutx("change"; .files // [])[0];
+        def aboutof: ([(.ids // [])[] | select(isid)][0]) // aboutx("test"; [.file])[0] // aboutx("change"; .files // [])[0]
+          // ([$oth[] | select(it_current) | .id] | last);
       def code: split("/") | last | sub("\\.[^.]*$"; "") | sub("-test$"; "") | ascii_upcase | gsub("[^A-Z0-9]"; "")
         | (if test("^[A-Z]") then . else "T" + . end) | length as $n | (. + "XX")[0:([$n, 3] | max | [., 4] | min)];
       ["an assertion file changed after its tests were written", "a test file far slower than the rest"] as $owncheck
@@ -162,7 +164,7 @@ _test_records_write() {
             elif $x == null then $whole
             else ($x.finished == true) end;
       [ ($match[] | .w as $w | .r as $r
-          # A closed one reopens; one overturned is never matched: a new record (audit A2).
+          # A closed or overturned one is never matched: a new record (audit A2, D-3).
           | if $r == null then .n
             else (.n | rec_raise($mine)),
                  (if $w.quote != "" and ($r.fields.failure // "") != $w.quote then {op: "field", id: $r.id, field: "failure", value: $w.quote} else empty end) end),

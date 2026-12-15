@@ -349,7 +349,7 @@ _bsj_hold() {
     local _bf=/dev/null; [[ -s "${_BSJ_REC:-}" ]] && _bf="$_BSJ_REC"
     out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "$_BSJ_IDS" --slurpfile f "$_bf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         # A refusal is the same claim raised again (audit A2): it stands, a
-        # closed one reopens, one overturned is never raised again under its id.
+        # closed or overturned one is never raised again under its id (D-3).
         ([($f[0] // {}).records[]? | select(rec_isfinding and .fields.check == "validator:step")]) as $mine
         | reduce .[] as $o ({ops: [], hard: [], soft: [], raised: []};
           # Its status on a change record it finds right (audit A2: no notes).

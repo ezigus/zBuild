@@ -75,11 +75,8 @@ EOF
 
 # ZBUILD_STAGE_INPUTS index pointing to the custom (non-default) paths.
 STAGE_INPUTS_SI="$TEST_TEMP_DIR/stage-inputs.json"
-jq -n \
-    --arg sm "$CUSTOM_SCOPE_SI" \
-    --arg pl "$CUSTOM_PLAN_SI" \
-    '{"schema_version":1,"stage":"build","inputs":{"scope_manifest":$sm,"plan":$pl}}' \
-    > "$STAGE_INPUTS_SI"
+mkdir -p "$TEST_TEMP_DIR/custom/artifacts"   # another run's folder, its scope manifest beside it
+zb_test_stage_index "$STAGE_INPUTS_SI" "$TEST_TEMP_DIR/custom/artifacts"
 
 STATEFILE_SI="$STATE_DIR_SI/state.json"
 printf '{}' > "$STATEFILE_SI"
@@ -213,14 +210,11 @@ cat > "$PLAN_JSON_S16" <<'EOF'
 EOF
 
 # Design's records with a unique marker — not at the default artifact_dir location.
-CUSTOM_DESIGN_S16="$(zb_test_design "$TEST_TEMP_DIR/custom_design_s16" $'DSSXTN: proposed — SPEC-16-UNIQUE-DESIGN-ACCEPTANCE-TEXT-MARKER\ntype: spec\ntag: code\nrequirements: RQSXTN-1\nparts: When: it runs\nparts: Then: the s16 fixture exists')"
+CUSTOM_DESIGN_S16="$(zb_test_design "$TEST_TEMP_DIR/custom_design_s16/artifacts" $'DSSXTN: proposed — SPEC-16-UNIQUE-DESIGN-ACCEPTANCE-TEXT-MARKER\ntype: spec\ntag: code\nrequirements: RQSXTN-1\nparts: When: it runs\nparts: Then: the s16 fixture exists')"
 
-# ZBUILD_STAGE_INPUTS index with .inputs.design pointing to the custom path.
+# The engine writer's index for that run, handed to build.
 STAGE_INPUTS_S16="$TEST_TEMP_DIR/stage-inputs-s16.json"
-jq -n \
-    --arg design "$CUSTOM_DESIGN_S16" \
-    '{"schema_version":1,"stage":"build","inputs":{"design":$design}}' \
-    > "$STAGE_INPUTS_S16"
+zb_test_stage_index "$STAGE_INPUTS_S16" "design_records=$CUSTOM_DESIGN_S16"
 
 REPO_S16="$(setup_build_repo "repo_s16")"
 export ZBUILD_REPO_ROOT="$REPO_S16"

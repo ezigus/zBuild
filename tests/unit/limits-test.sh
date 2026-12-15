@@ -77,7 +77,7 @@ _lim() { jq -r --arg i "$2" '.records[] | select(.id == $i) | '"$3" "$1/intake-r
 
 # ── LM1 / LM3 ────────────────────────────────────────────────────────────────
 print_test_section "LM1/LM3: intake keeps a 'do not' item as a limit"
-REQ="$TEST_TEMP_DIR/lim1"
+REQ="$TEST_TEMP_DIR/lim1/artifacts"
 _intake_list "$REQ" $'RQCLM: open — Add the claimed label before the first stage.\nsource: HYTEXT-1:2\n\nRQNCI: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: HYTEXT-1:4\nlimit: true' \
 $'RQSTG: open — Do not build a do I still hold the claim check before each stage\nsource: HYTEXT-1:5\nlimit: true'
 assert_eq "[LM1] the write call's limit is a record, marked a limit" "true" "$(_lim "$REQ" RQNCI-1 .fields.limit)"
@@ -155,12 +155,13 @@ G="$TEST_TEMP_DIR/repo"; mkdir -p "$G/core"
 ( cd "$G" && git init -q -b main && git config user.email t@t && git config user.name t
   printf 'keep\n' > core/a.sh && git add -A && git commit -q -m base
   git checkout -q -b feature && printf 'keep\nci_job_status_check() { :; }\n' > core/a.sh && git commit -qam change ) >/dev/null 2>&1
-S="$TEST_TEMP_DIR/ia"; A="$S/artifacts"; IN="$S/inputs"; mkdir -p "$A" "$IN"
+S="$TEST_TEMP_DIR/ia"; A="$S/artifacts"; IN="$S/inputs/artifacts"; mkdir -p "$A" "$IN"
 printf '{}' > "$S/pipeline-state.json"
 zb_test_issue_output "$IN" "Add the claimed label. Do not build a check of a CI job status." >/dev/null
 ZBUILD_RUN_ID=lm8 ZBUILD_STAGE_TRY=1 zb_test_design "$IN" $'DSCLM: proposed — the label is added before the first stage\ntype: spec\ntag: doc\nrequirements: RQCLM-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
 zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-zb_test_stage_index "$S/stage-inputs.json" "intake_result=$IN/intake-result.json" "intake_records=$REQR" "design_records=$IN/design-records.json" "test_results=$IN/test-results.json"
+cp "$REQR" "$IN/intake-records.json"   # the run keeps every stage's outputs in one folder
+zb_test_stage_index "$S/stage-inputs.json" "intake_result=$IN/intake-result.json" "intake_records=$IN/intake-records.json" "design_records=$IN/design-records.json" "test_results=$IN/test-results.json"
 _ia() {
     ( export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_REPO_ROOT="$G" _IA_REPLY="$1"
       export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)

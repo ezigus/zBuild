@@ -23,6 +23,9 @@
 # RO7 [change] audit C3: when what is open waits on a stage whose manifest
 #              says stops_run, the run's end says the issue's words must
 #              change (person_needed:<stage>); otherwise no reason of its own
+# RO8 [change] (D-3) a lens finding that the issue itself is wrong (fix:
+#              issue-text) waits on hydrate, which says stops_run: person_needed
+# RO9 [change] (D-3, audit D7) an unchecked lens finding waits on its lens only
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -94,6 +97,22 @@ _r7=""; _runner_end_open_reason_v _r7 "$_o7"
 assert_eq "[RO7] a finding waiting on a stage whose manifest says stops_run (intake): only the issue's author can fix it" \
     "$_f7 waits on intake|person_needed:intake" "$_o7|$_r7"
 zb_rec_move "$A/design-records.json" design "$_f7" closed
+# RO8 (D-3): a lens finding that the issue itself is wrong waits on hydrate, the
+# maker of the issue's texts, which cannot change them: only the issue's author can.
+_o8="$( _TPL_STAGES=(hydrate intake design test-author build test lens-correctness); unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
+    _f8=""; zb_rec_new_v _f8 "$A/lens-correctness-records.json" lens-correctness finding LCISSU "the issue asks for a flag the ADR forbids" \
+        "$(jq -cn --arg i "$_ch" '{type: "finding", severity: "high", introduced: true, about: $i, fix: "issue-text", quote: "core/flag.sh | x"}')"
+    _o=""; zb_run_open_v _o "$ZBUILD_PLUGINS_ROOT" "$SD"; _r=""; _runner_end_open_reason_v _r "$(grep "^$_f8 " <<< "$_o")"
+    printf '%s|%s' "$(grep "^$_f8 " <<< "$_o")" "$_r"; mv "$A/lens-correctness-records.json" "$T/ro8-records.json" )"
+assert_eq "[RO8] a lens finding that the issue is wrong: only the issue's author can fix it" \
+    "LCISSU-1 waits on hydrate|person_needed:hydrate" "$_o8"
+# RO9 (D-3, audit D7): an unchecked lens finding goes to no other stage: it
+# waits on its lens, whose check judges it.
+_o9="$( _TPL_STAGES=(intake design test-author build test lens-correctness); unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
+    _f9=""; zb_rec_new_v _f9 "$A/lens-correctness-records.json" lens-correctness finding LCUNCH "the flag is read before it is set" \
+        "$(jq -cn --arg i "$_ch" '{type: "finding", severity: "high", introduced: true, about: $i, fix: "change", quote: "core/flag.sh | y", unchecked: "its quote is not in core/flag.sh"}')"
+    _o=""; zb_run_open_v _o "$ZBUILD_PLUGINS_ROOT" "$SD"; grep "^$_f9 " <<< "$_o"; mv "$A/lens-correctness-records.json" "$T/ro9-records.json" )"
+assert_eq "[RO9] an unchecked lens finding waits on its lens, not on build" "LCUNCH-1 waits on lens-correctness" "$_o9"
 
 # ── RO4 ──────────────────────────────────────────────────────────────────────
 printf '{not json' > "$A/test-records.json"

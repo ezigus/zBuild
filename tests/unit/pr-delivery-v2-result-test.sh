@@ -91,20 +91,8 @@ _mk_state() {
     printf '%s/pipeline-state.json' "$d"
 }
 
-# _mk_si <dest> [review_report_path] [gate_path] — writes stage-inputs.json
-_mk_si() {
-    local dest="$1" rr="${2:-}" gate="${3:-}"
-    if [[ -n "$rr" && -n "$gate" ]]; then
-        printf '{"inputs":{"review_report":"%s","gate_aggregator_result":"%s"}}\n' \
-            "$rr" "$gate" > "$dest"
-    elif [[ -n "$rr" ]]; then
-        printf '{"inputs":{"review_report":"%s"}}\n' "$rr" > "$dest"
-    elif [[ -n "$gate" ]]; then
-        printf '{"inputs":{"gate_aggregator_result":"%s"}}\n' "$gate" > "$dest"
-    else
-        printf '{"inputs":{}}\n' > "$dest"
-    fi
-}
+# _mk_si <dest> — the engine writer's index, for a stage given no earlier outputs
+_mk_si() { zb_test_stage_index "$1"; }
 
 # ─── SPEC-2: missing state_file → rc=1, pr-result.json verdict=error/misconfigured
 print_test_section "SPEC-2: missing state_file → rc=1, pr-result.json result_contract:2/error/misconfigured"

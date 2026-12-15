@@ -40,8 +40,8 @@ export ZBUILD_REPO_ROOT="$R"
 # Design's records (#2678), by design's own reply path.
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
-D="$(ZBUILD_RUN_ID=lens-plain ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/design" $'DSRSLT: proposed — the stage writes its result on every exit\ntype: spec\ntag: code\nrequirements: RQRSLT-1\nparts: When: it exits\nparts: Then: its result is written\n\nDSDOCS: proposed — the docs describe the result file\ntype: spec\ntag: no-code\nrequirements: RQRSLT-1\nparts: When: the docs are read\nparts: Then: they describe it\n\nDSDRYR: proposed — the dry run opens no PR\ntype: spec\ntag: done\nrequirements: RQRSLT-1\nevidence: plugins/agent/x/plugin.sh | dry_run_guard\nparts: When: a dry run runs\nparts: Then: no PR is opened\n\nDSSDOC: proposed — the stage doc says where the result goes\ntype: spec\ntag: doc\nrequirements: RQRSLT-1\n\nDSWIRE: proposed — x\ntype: wiring\nfiles: plugins/agent/x/plugin.sh')"
-printf '{"inputs":{"design":"%s"}}\n' "$D" > "$TEST_TEMP_DIR/si.json"
+D="$(ZBUILD_RUN_ID=lens-plain ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/design/artifacts" $'DSRSLT: proposed — the stage writes its result on every exit\ntype: spec\ntag: code\nrequirements: RQRSLT-1\nparts: When: it exits\nparts: Then: its result is written\n\nDSDOCS: proposed — the docs describe the result file\ntype: spec\ntag: no-code\nrequirements: RQRSLT-1\nparts: When: the docs are read\nparts: Then: they describe it\n\nDSDRYR: proposed — the dry run opens no PR\ntype: spec\ntag: done\nrequirements: RQRSLT-1\nevidence: plugins/agent/x/plugin.sh | dry_run_guard\nparts: When: a dry run runs\nparts: Then: no PR is opened\n\nDSSDOC: proposed — the stage doc says where the result goes\ntype: spec\ntag: doc\nrequirements: RQRSLT-1\n\nDSWIRE: proposed — x\ntype: wiring\nfiles: plugins/agent/x/plugin.sh')"
+zb_test_stage_index "$TEST_TEMP_DIR/si.json" "design_records=$D"
 _ctx="$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/si.json" _rl_context "" 2>/dev/null)"
 
 assert_contains "[L1] a [code] requirement says it is new behaviour" "$_ctx" "DSRSLT-1 (new behaviour):"

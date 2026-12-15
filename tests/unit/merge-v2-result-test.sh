@@ -111,11 +111,7 @@ _make_state() {
     # The engine's index (lifecycle.sh exports ZBUILD_STAGE_INPUTS for every
     # dispatched stage, pr-delivery included) is the only way a declared input
     # reaches the plugin.
-    if [[ -n "$gate" ]]; then
-        printf '{"inputs":{"gate_aggregator_result":"%s"}}\n' "$d/artifacts/gate-aggregator-result.json" > "$d/stage-inputs.json"
-    else
-        printf '{"inputs":{}}\n' > "$d/stage-inputs.json"
-    fi
+    zb_test_stage_index "$d/stage-inputs.json" "$d/artifacts"
     case "${gate:-}" in pass) printf yes ;; "") : ;; *) printf no ;; esac > "$d/loops-passed"
     printf '%s/pipeline-state.json' "$d"
 }

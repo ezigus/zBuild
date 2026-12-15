@@ -68,6 +68,12 @@ def words: if length < 2 then join("") else (.[:-1] | join(", ")) + " or " + .[-
 # wrong raises a finding about it (there are no verdicts).
 def answered($k; $w): "a \($k) is answered \(words), not \($w): raise a finding to say it is wrong";
 '
+# A file whose record holds a field its kind
+# has not (the form before audit A2, a kinds field), cannot be used either: it
+# is read and written by the rules (D-3, decided with the user 2026-12-15).
+_ZB_REC_JQ_KNOWN='def zbrules: [$ARGS.named | to_entries[] | select(.key | startswith("zbr_")) | {key: (.key | ltrimstr("zbr_")), value: .value[0]}] | from_entries;
+def known: zbrules as $R | if $R == {} then true else all(.records[]; $R[.kind] as $K | $K == null or all(.fields | keys[]; ($K.fields // {})[.] != null)) end;
+'
 # The kinds' rules, read as inputs (each file its kind's name), then the changes
 # every write is made of: a change applied to a file (.) yields {store, out} or {error}.
 _ZB_REC_JQ_RULES='(reduce inputs as $r ({}; .[input_filename | split("/") | last | rtrimstr(".json")] = $r)) as $rules
@@ -285,9 +291,9 @@ _zb_rec_update() {
     # buffers) and parsed once; the rules are read as inputs.
     _res="$(jq "${ZB_REC_RULES_ARGS[@]}" -n -rc --rawfile zbraw "$_in" --arg by "$_by" --arg file "$_file" --arg run "${ZBUILD_RUN_ID:-}" --argjson try "$_try" \
         --arg stamp "$$.$BASHPID.$RANDOM$RANDOM$RANDOM" \
-        --argjson absent "$_absent" --argjson decl "$_decl" --arg dwhy "$_dwhy" "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS
+        --argjson absent "$_absent" --argjson decl "$_decl" --arg dwhy "$_dwhy" "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_JQ_KNOWN
         (if \$absent then {schema: 2, by: \$by, next: {}, records: [], answers: []} else store(\$zbraw) end)
-        | if . == null then {broken: true}
+        | if . == null or (known | not) then {broken: true}
           elif notstage(\$by) != null then {error: notstage(\$by)}
           elif \$decl == null then {error: \$dwhy}
           elif .by != \$by then {error: \"\(\$file) holds \(.by)'s records, not \(\$by)'s: a stage writes only its own\"}
@@ -395,7 +401,7 @@ _zb_rec_read() {
         _res="$(jq -nrc "$_ZB_REC_JQ_BASE {schema: 2, by: \"\", next: {}, records: [], answers: []} | $_prog" "$@" 2>&1)" \
             || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }
     else
-        _res="$(jq -n -rc --rawfile zbraw "$_file" "$_ZB_REC_JQ_BASE store(\$zbraw) as \$zbst | if \$zbst == null then \"BROKEN\" else (\$zbst | $_prog) end" "$@" 2>&1)" \
+        _res="$(jq "${ZB_REC_RULES_ARGS[@]}" -n -rc --rawfile zbraw "$_file" "$_ZB_REC_JQ_BASE $_ZB_REC_JQ_KNOWN store(\$zbraw) as \$zbst | if \$zbst == null or (\$zbst | known | not) then \"BROKEN\" else (\$zbst | $_prog) end" "$@" 2>&1)" \
             || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }
     fi
     case "$_res" in
@@ -414,6 +420,16 @@ zb_rec_get() {
 # zb_rec_list <file> [kind] [state] — the file's records, as a JSON array.
 zb_rec_list() {
     _zb_rec_read "$1" '[.records[] | select(($k == "" or .kind == $k) and ($s == "" or .state == $s))]' --arg k "${2:-}" --arg s "${3:-}"
+}
+
+# zb_rec_keep_kinds <file> <kind>... — drops the file's records of any other
+# kind, keeping the file and its numbering (`next`), so no id is given twice
+# (D-3: a restored file of a maker that no longer creates a kind). Rc 1 when
+# the file cannot be read or written; unchanged then.
+zb_rec_keep_kinds() {
+    local _f="$1" _o; shift
+    _o="$(jq -c "$_ZB_REC_JQ_DEFS"'fixnext | .records |= map(select(.kind | IN($ARGS.positional[])))' "$_f" --args "$@" 2>/dev/null)" \
+        && [[ -n "$_o" ]] && printf '%s\n' "$_o" > "$_f.keep.$$" && mv -f "$_f.keep.$$" "$_f"
 }
 
 # The view and messages, and the checks, live beside this file (each kept under

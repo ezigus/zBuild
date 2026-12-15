@@ -51,9 +51,9 @@ health_check_run() { printf '%s\n' "${ZBUILD_HEALTH_CHECK_URL:-<none>}" >> "$_PR
 # writes no such field (health_url, D2).
 _run_dir() {
     RUN="$TEST_TEMP_DIR/$1"; mkdir -p "$RUN/artifacts" "$RUN/stage-inputs"
-    if [[ "${4:-}" == "{"* ]]; then stage_result_write "$RUN/deploy-result.json" "$2" "$3" "$4"
-    else zb_test_deploy_output "$RUN" "$2" "$3" "" "${5:-}" "${4:-}" >/dev/null; fi
-    jq -n --arg p "$RUN/deploy-result.json" '{inputs:{deploy_result:$p}}' > "$RUN/stage-inputs/validate.json"
+    if [[ "${4:-}" == "{"* ]]; then stage_result_write "$RUN/artifacts/deploy-result.json" "$2" "$3" "$4"
+    else zb_test_deploy_output "$RUN/artifacts" "$2" "$3" "" "${5:-}" "${4:-}" >/dev/null; fi
+    zb_test_stage_index "$RUN/stage-inputs/validate.json" "$RUN/artifacts"
     printf '{"run_id":"dt"}\n' > "$RUN/state.json"
     export ZBUILD_STAGE_INPUTS="$RUN/stage-inputs/validate.json" ZBUILD_ARTIFACT_DIR="$RUN/artifacts"
     export ZBUILD_HEALTH_CHECK_URL="http://configured.example/health"

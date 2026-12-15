@@ -255,9 +255,9 @@ _C7b="$(
     route_to_model() { cat >/dev/null; printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-ta"; printf 'TATEST-1: holds — it holds\n'; }
     # A SPEC's test is found by its tag in the repository's files (#2508).
     R="$TEST_TEMP_DIR/c7-repo"; mkdir -p "$R/tests"; git -C "$R" init -q
-    A="$TEST_TEMP_DIR/c7a"; D="$(zb_test_design "$A" $'DSWORK: proposed — thing holds\ntype: spec\ntag: code\nrequirements: RQWORK-1\nparts: When: it runs\nparts: Then: it holds')"
+    A="$TEST_TEMP_DIR/c7a/artifacts"; D="$(zb_test_design "$A" $'DSWORK: proposed — thing holds\ntype: spec\ntag: code\nrequirements: RQWORK-1\nparts: When: it runs\nparts: Then: it holds')"
     printf 'assert_eq "[DSWORK-1] thing holds" "1" "$got"\n' > "$R/tests/acc-test.sh"
-    jq -n --arg d "$D" '{inputs: {d: $d}}' > "$A/idx.json"
+    zb_test_stage_index "$A/idx.json" "design_records=$D"
     ZBUILD_REPO_ROOT="$R" ZBUILD_STAGE_INPUTS="$A/idx.json" _ta_records_set "$A" add >/dev/null 2>&1
     ZBUILD_REPO_ROOT="$R" _ta_check "$D" "$R" T2 "$A" >/dev/null 2>&1
     printf '%s' "${ZBUILD_ROUTE_CALL:-main}"

@@ -7,12 +7,12 @@
 #             in the quote
 # C2 [change] another type, another kind, another record it is about or
 #             another quoted line is another claim
-# C3 [change] a finding the check overturned is never the same claim: raised
-#             again, it is a new record (F19); a closed one is the same
+# C3 [change] a finding the check overturned or its raiser closed is never the
+#             same claim: raised again, it is a new record (F19; D-3, decided
+#             with the user 2026-12-15: a closed finding is never reopened)
 # C4 [change] a check's findings this try (zb_stage_findings_set): one raised
 #             after it was overturned is a new record and the overturned one
-#             stays as it is; one raised after it was closed is reopened under
-#             its id. What a mechanical check found is its quoted line: its
+#             stays as it is; so is one raised after it was closed (D-3). What a mechanical check found is its quoted line: its
 #             words are what it saw. One thing found about two records is two
 #             findings, one each (audit A2, 2026-12-11): found about a third
 #             as well, a third is raised and the two stay as they were
@@ -21,7 +21,7 @@
 #             its open findings it did not raise again — the same record, its
 #             check, but another quoted line — is closed; one raised again is
 #             kept and judged. rec_raise gives the change a raised finding
-#             makes: new, reopened when closed, nothing when it stands
+#             makes: new (a closed one too, D-3), nothing when it stands
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -65,11 +65,11 @@ assert_eq "[C2] another kind: no record" "none" "$(_same "$(_op own-check test "
 assert_eq "[C2] about another record: no record" "none" "$(_same "$(_op own-check change "$_x" 'src/flag.sh | read_flag() {')")"
 
 # ── C3 ───────────────────────────────────────────────────────────────────────
-print_test_section "C3: an overturned one is never the same"
+print_test_section "C3: an overturned or closed one is never the same"
 _mv() { zb_rec_apply "$BU" build '[{"op":"move","id":"'"$1"'","at":"'"$2"'","to":"'"$3"'"}]' > /dev/null; }
 _same_o() { _same "$(_op own-check change "$_c" 'src/flag.sh | read_flag() {')"; }
 _mv "$_o" open closed
-assert_eq "[C3] a closed one is the same claim" "$_o" "$(_same_o)"
+assert_eq "[C3] a closed one is not: raised again, it is a new record" "none" "$(_same_o)"
 _mv "$_o" closed open; _mv "$_o" open overturned
 assert_eq "[C3] an overturned one is not: raised again, it is a new record" "none" "$(_same_o)"
 
@@ -85,12 +85,13 @@ assert_eq "[C4] raised again the same: one record, nothing changed" "1|1" \
     "$(_f4 '[.records[] | select(.kind == "finding")] | length')|$(_f4 '.records[] | select(.id == "'"$_id4"'") | .history | length')"
 zb_rec_apply "$B4" build '[{"op":"move","id":"'"$_id4"'","at":"open","to":"closed"}]' > /dev/null
 _set "$_c"$'\x1f'"the flag is never read"
-assert_eq "[C4] raised after it was closed: reopened under its id" "1|open" \
-    "$(_f4 '[.records[] | select(.kind == "finding")] | length')|$(_f4 '.records[] | select(.id == "'"$_id4"'") | .state')"
+assert_eq "[C4] raised after it was closed: a new record; the closed one stays closed" "2|closed|open" \
+    "$(_f4 '[.records[] | select(.kind == "finding")] | length')|$(_f4 '.records[] | select(.id == "'"$_id4"'") | .state')|$(_f4 '[.records[] | select(.kind == "finding" and .id != "'"$_id4"'")][0].state')"
+_id4="$(_f4 '[.records[] | select(.kind == "finding" and .state == "open")][0].id')"
 zb_rec_apply "$B4" build '[{"op":"move","id":"'"$_id4"'","at":"open","to":"overturned"}]' > /dev/null
 _set "$_c"$'\x1f'"the flag is never read"; _rc4=$?
-assert_eq "[C4] raised after it was overturned: written, a new record; the overturned one as it was" "0|2|overturned|open" \
-    "$_rc4|$(_f4 '[.records[] | select(.kind == "finding")] | length')|$(_f4 '.records[] | select(.id == "'"$_id4"'") | .state')|$(_f4 '[.records[] | select(.kind == "finding" and .id != "'"$_id4"'")][0].state')"
+assert_eq "[C4] raised after it was overturned: written, a new record; the overturned one as it was" "0|3|overturned|open" \
+    "$_rc4|$(_f4 '[.records[] | select(.kind == "finding")] | length')|$(_f4 '.records[] | select(.id == "'"$_id4"'") | .state')|$(_f4 '[.records[] | select(.kind == "finding" and .state == "open")][0].state')"
 
 B5="$TEST_TEMP_DIR/b5.json"
 _set5() { zb_stage_findings_set "$B5" build BUCHCK build-check change "$1"; }
@@ -123,7 +124,7 @@ zb_stage_validator_close "$B6" build "validator:" "$(_raised 'reads the flag')" 
 assert_eq "[C5] the same record and check, another quoted line: another claim, so the one not raised again is closed" "closed" \
     "$(jq -r '.records[] | select(.id == "'"$_v1"'") | .state' "$B6")"
 _rr2="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --argjson o "$(_vop 'adds the flag')" "$ZB_REC_JQ"'. as $d | [$o | rec_raise([$d.records[] | select(.kind == "finding")]) | "\(.op) \(.id // "") \(.to // "")"]' "$B6")"
-assert_eq "[C5] rec_raise: a closed one raised again is reopened under its id" "[\"move $_v1 open\"]" "$_rr2"
+assert_eq "[C5] rec_raise: a closed one raised again is a new record (D-3)" "[\"new  \"]" "$_rr2"
 
 cleanup_test_env
 print_test_results

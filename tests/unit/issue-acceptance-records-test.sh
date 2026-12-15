@@ -84,7 +84,7 @@ REQS='{"requirements":[{"id":"RQINDX-1","text":"the plugin reads its inputs from
 # the change and its test run, each made by its writer; the repository holds
 # the code the quotes name.
 _setup() {
-    _S="$TEST_TEMP_DIR/$1"; _A="$_S/artifacts"; local _in="$_S/inputs"
+    _S="$TEST_TEMP_DIR/$1"; _A="$_S/artifacts"; local _in="$_S/inputs/artifacts"
     mkdir -p "$_A" "$_in"; : > "$_IAR_CALLS"
     printf '{}' > "$_S/pipeline-state.json"
     printf '%s\n' '#!/usr/bin/env bash' 'gate="$(jq -r .inputs.gate "$ZBUILD_STAGE_INPUTS")"' 'printf "%s\n" "$gate" >> extra.log' > "$_S/p.sh"
@@ -158,7 +158,8 @@ assert_eq "[IAR6] → fail, an unasked finding about the change" "fail|unasked|c
     "$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\(.fields.fix)"')"
 
 # IAR16 (audit A2): raised again with its quote spaced otherwise, it is the
-# same claim, never closed; IAR17: two raised over a closed one are one claim.
+# same claim, never closed; IAR17: raised over a closed one, the closed one
+# stays closed and the claim is raised anew (D-3, decided with the user 2026-12-15: a closed finding is never reopened).
 _IAR_ANSWER="$HOLDS_ALL"$'\n\nIAXTRA: open — the change writes extra.log, which no requirement asks for — ACCEPTED IF: it is taken out\ntype: unasked\nfix: change\nquote: p.sh |  printf "%s\\n" "$gate" >> extra.log'
 _run
 assert_eq "[IAR16] raised again, its quote spaced otherwise: the same record, still open, the stage still fails" "fail|IAXTRA-1 open" \
@@ -166,8 +167,8 @@ assert_eq "[IAR16] raised again, its quote spaced otherwise: the same record, st
 _IAR_ANSWER="$HOLDS_ALL"; _run
 _IAR_ANSWER="$HOLDS_ALL"$'\n\nIAXTRA: open — the change writes extra.log — ACCEPTED IF: it is taken out\ntype: unasked\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log\n\nIAGATE: open — the change prints the gate — ACCEPTED IF: it is taken out\ntype: unasked\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
 _run
-assert_eq "[IAR17] two raised in one reply making the claim of a closed one: it reopens once, the reply used" "fail|IAXTRA-1 open" \
-    "$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding") | "\(.id) \(.state)"] | join(" ")')"
+assert_eq "[IAR17] two raised in one reply making the claim of a closed one: the closed one stays closed, the claim raised anew, the reply used" "fail|closed|yes" \
+    "$(_res .outcome)|$(_recs '.records[] | select(.id == "IAXTRA-1") | .state')|$(_recs 'if any(.records[]; .kind == "finding" and .state == "open" and .id != "IAXTRA-1") then "yes" else "no" end')"
 
 print_test_section "IAR7: a question"
 _setup s7
@@ -212,12 +213,12 @@ _IAR_ANSWER="$HOLDS_ALL"; : > "$_IAR_CALLS"; ZBUILD_STAGE_TRY=3 _run
 assert_eq "[IAR9] one now met closes it" "closed|pass" "$(_recs ".records[] | select(.id == \"$_fid\") | .state")|$(_res .outcome)"
 
 print_test_section "IAR10: a placeholder issue"
-_setup s10; zb_test_intake_result "$_S/inputs" "GitHub issue #12" >/dev/null; _IAR_ANSWER="$HOLDS_ALL"; _run
+_setup s10; zb_test_intake_result "$_S/inputs/artifacts" "GitHub issue #12" >/dev/null; _IAR_ANSWER="$HOLDS_ALL"; _run
 assert_eq "[IAR10] is never a pass" "fail" "$(_res .outcome)"
 
 print_test_section "IAR11: no requirement left"
-_setup s11; rm -f "$_S/inputs/intake-records.json"
-zb_test_requirements "$_S/inputs" '{"requirements":[],"removed":[{"id":"RQPUSH-1","text":"an interrupted push reports unavailable"}]}' >/dev/null
+_setup s11; rm -f "$_S/inputs/artifacts/intake-records.json"
+zb_test_requirements "$_S/inputs/artifacts" '{"requirements":[],"removed":[{"id":"RQPUSH-1","text":"an interrupted push reports unavailable"}]}' >/dev/null
 _IAR_ANSWER=$'IAPUSH: open — the push is not reported — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
 _IAR_ANSWER_2=""; _run
 assert_contains "[IAR11] it is still asked, against the issue's own words" "$(cat "$_IAR_PROMPT")" "No requirement was drawn from the issue"
@@ -238,27 +239,27 @@ assert_eq "[IAR12] asked once, the finding kept, about its requirement, the chan
 # IAR13 (review on #2725): an unasked part is about the quoted file's change
 # records; a records file that cannot be read stops the stage, named.
 print_test_section "IAR13: what an unasked part is about; a file that cannot be read"
-_setup s13; zb_test_change_record "$_S/inputs" p.sh >/dev/null
-_IX+=("build_records=$_S/inputs/build-records.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
+_setup s13; zb_test_change_record "$_S/inputs/artifacts" p.sh >/dev/null
+_IX+=("build_records=$_S/inputs/artifacts/build-records.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
 _IAR_ANSWER="$HOLDS_ALL"$'\n\nIAXTRA: open — the change writes extra.log, which no requirement asks for — ACCEPTED IF: it is taken out\ntype: unasked\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
 _IAR_ANSWER_2=""; _run
 assert_eq "[IAR13] an unasked part is about the quoted file's change record" \
-    "$(jq -r '[.records[] | select(.kind == "change") | .id] | join(" ")' "$_S/inputs/build-records.json")" \
+    "$(jq -r '[.records[] | select(.kind == "change") | .id] | join(" ")' "$_S/inputs/artifacts/build-records.json")" \
     "$(_recs '[.records[] | select(.kind == "finding")][0].fields.about')"
-_setup s13b; printf '{"records": [' > "$_S/inputs/other-records.json"
-_IX+=("lens_security_records=$_S/inputs/other-records.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
+_setup s13b; printf '{"records": [' > "$_S/inputs/artifacts/lens-security-records.json"
+_IX+=("lens_security_records=$_S/inputs/artifacts/lens-security-records.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
 _run
 assert_eq "[IAR13] a records file that cannot be read stops the stage, named, before it is asked (audit B: the router reads it first)" "broken|yes|0" \
-    "$(_res .outcome)|$([[ "$(_res .reason)" == *other-records.json* ]] && echo yes || _res .reason)|$(grep -c x "$_IAR_CALLS")"
+    "$(_res .outcome)|$([[ "$(_res .reason)" == *lens-security-records.json* ]] && echo yes || _res .reason)|$(grep -c x "$_IAR_CALLS")"
 
 # IAR14 (audit A2): with no requirement left, a finding is about the issue's
 # current text, naming the one kind to fix.
 print_test_section "IAR14: no requirement left"
-_setup s14; rm -f "$_S/inputs/intake-records.json"
-zb_test_requirements "$_S/inputs" '{"requirements":[],"removed":[{"id":"RQPUSH-1","text":"an interrupted push reports unavailable"}]}' >/dev/null
+_setup s14; rm -f "$_S/inputs/artifacts/intake-records.json"
+zb_test_requirements "$_S/inputs/artifacts" '{"requirements":[],"removed":[{"id":"RQPUSH-1","text":"an interrupted push reports unavailable"}]}' >/dev/null
 _IAR_ANSWER=$'IAPUSH: open — the push is not reported — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nfix: test\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
 _IAR_ANSWER_2=""; _run
-_it14="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id][0]' "$_S/inputs/hydrate-records.json")"   # hydrate's texts (audit D2/D3)
+_it14="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id][0]' "$_S/inputs/artifacts/hydrate-records.json")"   # hydrate's texts (audit D2/D3)
 assert_eq "[IAR14] about the issue's current text, its one kind to fix" "$_it14|test" \
     "$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.about)|\(.fields.fix)"')"
 
@@ -281,8 +282,8 @@ assert_eq "[IAR15] raised again after it was overturned: a new open record; the 
     "$(_recs "[.records[] | select(.kind == \"finding\" and .state == \"open\" and .id != \"$_f15b\")] | length")|$(_recs ".records[] | select(.id == \"$_f15b\") | .state")"
 
 print_test_section "IAR18: its status on the change it sees"
-_setup s16; zb_test_change_record "$_S/inputs" p.sh > /dev/null
-zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}" "build_records=$_S/inputs/build-records.json"
+_setup s16; zb_test_change_record "$_S/inputs/artifacts" p.sh > /dev/null
+zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}" "build_records=$_S/inputs/artifacts/build-records.json"
 # The run's who-sees-what, as the engine makes it from its stages' files.
 source "$REPO_ROOT/scripts/lib/records-seen.sh"
 ZBUILD_RECORDS_SEEN=""; zb_records_seen_v ZBUILD_RECORDS_SEEN "$REPO_ROOT/plugins" \
@@ -293,8 +294,8 @@ assert_eq "[IAR18] one call: the prompt read is its first" "1" "$(grep -c x "$_I
 assert_contains "[IAR18] build's change record is in its prompt" "$_p" "BUWORK-1: open — the change to p.sh"
 # (Its status on it is asked in the engine's rules: prompt-contract-every-stage-test.sh E14.)
 assert_eq "[IAR18] ...and kept" "pass|holds" "$(_res .outcome)|$(_recs '[.answers[] | select(.id == "BUWORK-1") | .state][0] // "none"')"
-_setup s17; zb_test_change_record "$_S/inputs" p.sh > /dev/null
-zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}" "build_records=$_S/inputs/build-records.json"
+_setup s17; zb_test_change_record "$_S/inputs/artifacts" p.sh > /dev/null
+zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}" "build_records=$_S/inputs/artifacts/build-records.json"
 _IAR_ANSWER="$HOLDS_ALL"; _IAR_ANSWER_2="$HOLDS_ALL"$'\n\nBUWORK-1: holds — the change reads the index'; _run
 assert_eq "[IAR19] no status on the change it sees, no finding: asked again" "2" "$(grep -c x "$_IAR_CALLS")"
 assert_contains "[IAR19] ...naming the record it owes" "$(cat "$_IAR_PROMPT")" "BUWORK-1 is owed your status"

@@ -72,7 +72,7 @@ DSWIRE: proposed — none
 type: wiring
 files: none"
 }
-RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" "$(jq -nc '{requirements: [{id: "RQCLA-1", text: "the holder is read only from the actor'"'"'s comments"}]}')")"
+RF="$(zb_test_requirements "$TEST_TEMP_DIR/req/artifacts" "$(jq -nc '{requirements: [{id: "RQCLA-1", text: "the holder is read only from the actor'"'"'s comments"}]}')")"
 
 print_test_section "CS1: design's check"
 (
@@ -94,7 +94,7 @@ rm -f "$P"
     R="$TEST_TEMP_DIR/cs2/repo"; _repo "$R"; mkdir -p "$R/tests"
     printf '# Given\nh=a\n# When\nread_holder\n# Then\nassert_eq "[DSCLA-1] actor" "a" "$h"\n' > "$R/tests/h-test.sh"
     ( cd "$R" && git add -A && git commit -qm tests ) >/dev/null 2>&1
-    A="$TEST_TEMP_DIR/cs2/art"; D="$(_design_rec "$A")"
+    A="$TEST_TEMP_DIR/cs2/art/artifacts"; D="$(_design_rec "$A")"
     zb_test_stage_index "$A/idx.json" "design_records=$D"
     export ZBUILD_REPO_ROOT="$R" ZBUILD_STAGE_INPUTS="$A/idx.json"
     _ta_records_set "$A" add >/dev/null 2>&1
@@ -108,7 +108,7 @@ assert_contains "[CS7] ...and the design's steps" "$(_against)" "filter by the a
 print_test_section "CS3: issue-acceptance"
 rm -f "$P"
 (
-    S="$TEST_TEMP_DIR/cs3"; A="$S/artifacts"; IN="$S/inputs"; mkdir -p "$A" "$IN"; printf '{}' > "$S/pipeline-state.json"
+    S="$TEST_TEMP_DIR/cs3"; A="$S/artifacts"; IN="$S/inputs/artifacts"; mkdir -p "$A" "$IN"; printf '{}' > "$S/pipeline-state.json"
     export ZBUILD_REPO_ROOT="$S/repo"; _repo "$ZBUILD_REPO_ROOT"
     zb_test_issue_output "$IN" "$ISSUE" >/dev/null
     (
@@ -121,11 +121,10 @@ rm -f "$P"
         }
         _intake_write_requirements "$IN" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')" "$(zb_test_issue_texts "$IN" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')")"
     ) >/dev/null 2>&1
-    _design_md "$IN/design.md"
     printf '%s\n' 'diff --git a/h.sh b/h.sh' '+read_holder' > "$IN/diff.patch"
     zb_test_change_record "$IN" > /dev/null
     zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-    zb_test_stage_index "$S/stage-inputs.json" "intake_result=$IN/intake-result.json" "intake_records=$IN/intake-records.json" "design_summary=$IN/design.md" "diff_patch=$IN/diff.patch" "test_results=$IN/test-results.json"
+    zb_test_stage_index "$S/stage-inputs.json" "intake_result=$IN/intake-result.json" "intake_records=$IN/intake-records.json" "diff_patch=$IN/diff.patch" "test_results=$IN/test-results.json"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
     export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)
     # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
@@ -143,7 +142,7 @@ rm -f "$P" "$P.check"
     XR="$TEST_TEMP_DIR/cs4/repo"; _repo "$XR"
     ( cd "$XR" && printf 'body="$(list_any)"\n' >> h.sh && git commit -qam change ) >/dev/null 2>&1
     export ZBUILD_REPO_ROOT="$XR"
-    ART="$TEST_TEMP_DIR/cs4/art"; mkdir -p "$ART"
+    ART="$TEST_TEMP_DIR/cs4/art/artifacts"; mkdir -p "$ART"
     zb_test_issue_output "$ART" "$ISSUE" >/dev/null
     printf 'diff --git a/h.sh b/h.sh\n+body="$(list_any)"\n' > "$ART/diff.patch"
     zb_test_change_record "$ART" > /dev/null
@@ -157,6 +156,7 @@ rm -f "$P" "$P.check"
         printf '%s' "$2" > "$P"
         zb_test_lens_lines "$(printf '{"score":5,"findings":[{"accepted_if":"only the actor is read","trigger":"another commenter","quote":"body=\\"$(list_any)\\"","file":"h.sh","severity":"high","message":"the fallback reads any commenter","introduced":true,"fix":"code"}]}')" "$2"
     }
+    zb_test_index_dir "$ART"
     artifact_dir="$ART" ZBUILD_CURRENT_STAGE=lens-red-team _TPL_STAGE_FAIL_ON_lens_red_team="high critical" \
         _review_lens_run_inner red-team "$TEST_TEMP_DIR/cs4/scope.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1
 )
@@ -168,7 +168,7 @@ assert_contains "[CS8] ...and the change" "$(_against)" "THE CHANGE"
 print_test_section "CS5: build's step check"
 rm -f "$P"
 (
-    AD="$TEST_TEMP_DIR/cs5/art"; D="$(_design_rec "$AD")"
+    AD="$TEST_TEMP_DIR/cs5/art/artifacts"; D="$(_design_rec "$AD")"
     R="$TEST_TEMP_DIR/cs5/repo"; _repo "$R"
     ( cd "$R" && printf 'body="$(by_actor)"\n' >> h.sh ) >/dev/null 2>&1
     export ZBUILD_REPO_ROOT="$R" ZBUILD_RUN_START_COMMIT="$(git -C "$R" rev-parse main)"

@@ -27,9 +27,9 @@
 #             the requirement held before: it is shown the finding and the answer
 # DR13 [change] (audit A2, F19/F20) the validator's finding raised again is
 #              the same claim (its type, the record it is about, the kind to
-#              fix and its quoted line): a closed one is reopened under its id;
-#              one overturned is never raised again under its id, it is a new
-#              record and the overturned one stays as it was
+#              fix and its quoted line) only while it is live: one closed or
+#              overturned is never raised again under its id, it is a new
+#              record and the old one stays as it was (D-3, decided with the user 2026-12-15: a closed finding is never reopened)
 # DR4 [change] design's script check reads the records: what it finds (a
 #              requirement no SPEC covers) is an open finding of design's
 #              (check: design-check), and the try is unusable; the next try is
@@ -302,13 +302,15 @@ _u0="$(_rec "[.records[] | $_q13][0].id")"
 export ZBUILD_STAGE_TRY=30
 W=($'DSPRNT-1: proposed — the kept value is printed\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed, try 30'); V=("$_v13")
 _design > /dev/null
-assert_eq "[DR13] the closed finding raised again (the same claim, in other words): reopened under its id" "$_u0=open" "$(_unc)"
+assert_eq "[DR13] the closed finding raised again (the same claim, in other words): a new record, the closed one as it was" "2|closed|open" \
+    "$(_rec "[.records[] | $_q13] | length")|$(_rec '.records[] | select(.id == "'"$_u0"'") | .state')|$(_rec "[.records[] | $_q13 | select(.id != \"$_u0\")][0].state")"
+_u0="$(_rec "[.records[] | $_q13 | select(.state == \"open\")][0].id")"
 ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_move "$REC" design "$_u0" overturned '{"text": "overturned"}' > /dev/null ) || echo "fixture: the move to overturned was refused" >&2
 export ZBUILD_STAGE_TRY=31
 W=($'DSPRNT-1: proposed — the kept value is printed\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed, try 31'); V=("$_v13")
 _design > /dev/null
-assert_eq "[DR13] raised again after it was overturned: a new record, the overturned one as it was" "2|overturned|open" \
-    "$(_rec "[.records[] | $_q13] | length")|$(_rec '.records[] | select(.id == "'"$_u0"'") | .state')|$(_rec "[.records[] | $_q13 | select(.id != \"$_u0\")][0].state")"
+assert_eq "[DR13] raised again after it was overturned: a new record, the overturned one as it was" "3|overturned|open" \
+    "$(_rec "[.records[] | $_q13] | length")|$(_rec '.records[] | select(.id == "'"$_u0"'") | .state')|$(_rec "[.records[] | $_q13 | select(.state == \"open\")][0].state")"
 
 print_test_results
 exit $((FAIL > 0))

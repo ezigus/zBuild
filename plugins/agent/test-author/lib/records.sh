@@ -33,7 +33,7 @@ source "${BASH_SOURCE[0]%/*}/reply.sh"
 # take their own code (<prefix>REC), never the one its routed outputs number
 # from. A finding no record holds is new (matched by its text, a before-run
 # one without the log tail it ends with); one held keeps
-# its id, a closed one is reopened, one overturned is never raised again. `all`: its checks ran to the end, so each
+# its id, a closed or overturned one is never raised again under its id. `all`: its checks ran to the end, so each
 # open record it did not find again is closed — a before-run one only when its
 # file was run this try (_TA_BEFORE_RAN) or is no longer a test file of the
 # contract (_TA_BEFORE_LISTED); `add`: none is closed; `none`: its
@@ -100,7 +100,7 @@ _ta_records_write() {
                           + (if $ab then {about: $ab} else {} end) + (if .check then {check: .check, files: .files} else {} end))}
               | {n: ., r: f_same($mine)}] as $match
           | [$match[] | .r.id // empty] as $kept
-          # A closed one reopens; one overturned is never matched: a new record (F19).
+          # A closed or overturned one is never matched: a new record (F19, D-3).
           | [ ($match[] | if .r == null then .n else (.n | rec_raise($mine)) end),
             (if $scope == "all" then ($mine[] | select(rec_live) | . as $h | select($kept | index($h.id) | not)
               # A before-run one: only when its file ran, or is no longer a

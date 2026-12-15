@@ -59,8 +59,8 @@ _hc_calls() { if [[ -f "$_HC_CALLS_F" ]]; then wc -l < "$_HC_CALLS_F" | tr -d ' 
 _run_dir() {
     RUN="$TEST_TEMP_DIR/$1"
     mkdir -p "$RUN/artifacts" "$RUN/stage-inputs"
-    [[ "${2:-1}" == "1" ]] && stage_result_write "$RUN/deploy-result.json" pass "deployed" '{"deployed":true}'
-    jq -n --arg p "$RUN/deploy-result.json" '{inputs:{deploy_result:$p}}' > "$RUN/stage-inputs/validate.json"
+    [[ "${2:-1}" == "1" ]] && stage_result_write "$RUN/artifacts/deploy-result.json" pass "deployed" '{"deployed":true}'
+    zb_test_stage_index "$RUN/stage-inputs/validate.json" "$RUN/artifacts"
     printf '{"run_id":"close"}\n' > "$RUN/state.json"
     export ZBUILD_STAGE_INPUTS="$RUN/stage-inputs/validate.json" ZBUILD_ARTIFACT_DIR="$RUN/artifacts"
     export ZBUILD_HEALTH_CHECK_URL="http://127.0.0.1:9/health"
@@ -77,11 +77,15 @@ else
 fi
 
 print_test_section "close-2: no fallback when the engine gave no index"
-_run_dir c2 1
-# A stage-inputs.json beside the state file, naming a real deploy result — the
-# shape PR #2213's fallback read. It must be ignored.
-jq -n --arg p "$RUN/deploy-result.json" '{inputs:{deploy_result:$p}}' > "$RUN/stage-inputs.json"
-unset ZBUILD_STAGE_INPUTS
+_run_dir c2 0
+# A stage-inputs.json beside the state file, naming a real deploy result in
+# another run's folder — the shape PR #2213's fallback read. It must be ignored:
+# run by hand, a stage searches only its own run's folders (ADR-055), which hold
+# no deploy result here.
+_C2O="$TEST_TEMP_DIR/c2-other/artifacts"; mkdir -p "$_C2O"
+stage_result_write "$_C2O/deploy-result.json" pass "deployed" '{"deployed":true}'
+zb_test_stage_index "$RUN/stage-inputs.json" "$_C2O"
+unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_INPUT_PATHS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_READERS
 _rc=0; ZBUILD_DRY_RUN=1 _validate_agent_run_inner "$RUN/state.json" >/dev/null 2>&1 || _rc=$?
 assert_eq "[close-2] no engine index → the input is missing (rc=1)" "1" "$_rc"
 assert_eq "[close-2] ...recorded as broken, not found by a guessed path" "broken" "$(_res .outcome)"

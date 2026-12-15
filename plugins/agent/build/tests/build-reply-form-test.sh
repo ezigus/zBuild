@@ -58,7 +58,7 @@ source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
 export ZBUILD_CURRENT_STAGE=build
 set +e
 
-R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art"; mkdir -p "$R/scripts" "$A"
+R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art/artifacts"; mkdir -p "$R/scripts" "$A"
 ( cd "$R" && git init -q -b main && git config user.email t@t && git config user.name t
   printf 'main() { :; }\n' > scripts/zbuild && git add -A && git commit -q -m base
   git checkout -q -b feature && printf 'main() { :; }\nflag="$1"\n' > scripts/zbuild && printf 'x=1\n' > scripts/other.sh ) >/dev/null 2>&1
@@ -73,6 +73,7 @@ _rec() { jq -r "$1" "$REC" 2>/dev/null; }
 _H=$'\n\nDSSTEP-1: holds — the argument loop reads it'
 _take() {   # <reply> [re-ask reply] — the call already ran and wrote <reply>; a re-ask writes the second
     printf '%s%s\n' "$1" "$_H" > "$RF"; printf 'the prompt\n' > "$PF"
+    zb_test_index_dir "$A"   # the records files as the dispatch hands them on (D-3)
     export _RE="${2:-$1}$_H" RF; printf '%s\n' 'printf "%s\n" "$_RE" > "$RF"; printf "x\n" >> "$TEST_TEMP_DIR/reasks"' > "$TEST_TEMP_DIR/loop-hook.sh"
     MOCK_CLAUDE_PROMPT="$TEST_TEMP_DIR/build-prompt-2"; export MOCK_CLAUDE_PROMPT TEST_TEMP_DIR
     install_loop_mock_claude "$TEST_TEMP_DIR/loop-hook.sh"

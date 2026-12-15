@@ -66,7 +66,7 @@ source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
 export ZBUILD_CURRENT_STAGE=test-author
 set +e
 
-R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art"; mkdir -p "$R/scripts" "$R/tests/unit" "$A"
+R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art/artifacts"; mkdir -p "$R/scripts" "$R/tests/unit" "$A"
 ( cd "$R" && git init -q -b main && git config user.email t@t && git config user.name t
   printf 'read_flag() { flag="$1"; }\n' > scripts/zbuild && git add -A && git commit -q -m base
   git checkout -q -b feature
@@ -81,6 +81,7 @@ _take() {
     export _RE="${2:-$1}" RF; printf '%s\n' 'printf "%s\n" "$_RE" > "$RF"; printf "x\n" >> "$TEST_TEMP_DIR/reasks"' > "$TEST_TEMP_DIR/loop-hook.sh"
     MOCK_CLAUDE_PROMPT="$TEST_TEMP_DIR/ta-prompt-2"; export MOCK_CLAUDE_PROMPT TEST_TEMP_DIR
     install_loop_mock_claude "$TEST_TEMP_DIR/loop-hook.sh"
+    zb_test_index_dir "$A"
     _TA_REPLY_FILE="$RF" _TA_BASE="$R" _TA_SPEC_IDS=" DSFLAG-1 " _ta_take "$R" "$A" "$PF" T2; printf '%s|%s' "$?" "${_TA_TAKE_FAIL:-}"
 }
 
@@ -175,15 +176,16 @@ assert_eq "[TR5] the next check asks only for what is missing; the good verdict 
 _ROUTE_LOOP_LAST_RESPONSE=$'The tests are written.\nLOOP_COMPLETE'
 : > "$RF"; printf 'the prompt\n' > "$PF"; : > "$TEST_TEMP_DIR/reasks"
 printf '%s\n' 'printf "x\n" >> "$TEST_TEMP_DIR/reasks"' > "$TEST_TEMP_DIR/loop-hook.sh"; install_loop_mock_claude "$TEST_TEMP_DIR/loop-hook.sh"
+zb_test_index_dir "$A"
 _TA_REPLY_FILE="$RF" _TA_BASE="$R" _TA_SPEC_IDS=" DSFLAG-1 " _ta_take "$R" "$A" "$PF" T2 > /dev/null; _r="$?|${_TA_TAKE_FAIL:-}"
 assert_eq "[TR7] an empty reply file with prose last words: taken as no answer, not asked again" "0||0" "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")"
 unset _ROUTE_LOOP_LAST_RESPONSE
 
 # ── TR9 ──────────────────────────────────────────────────────────────────────
-A9="$TEST_TEMP_DIR/art9"; mkdir -p "$A9"; printf 'other() { :; }\n' > "$R/scripts/other"
+A9="$TEST_TEMP_DIR/art9/artifacts"; mkdir -p "$A9"; printf 'other() { :; }\n' > "$R/scripts/other"
 printf 'outside\n' > "$TEST_TEMP_DIR/outside.txt"
 zb_test_design "$A9" $'DSFLAG: proposed — the flag is kept\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --flag 7\nparts: Then: 7 is kept\n\nDSWIRE: proposed — the CLI\ntype: wiring\nfiles: scripts/zbuild, scripts/other, ../outside.txt' > /dev/null
-_dg9() { local o=""; _TA_CONTRACT_DIR=""; _ta_test_items_v o "$A9"; printf '%s' "${o#*wires:}"; }
+_dg9() { local o=""; _TA_CONTRACT_DIR=""; zb_test_index_dir "$A9"; _ta_test_items_v o "$A9"; printf '%s' "${o#*wires:}"; }
 _w1="$(_dg9)"; printf 'other() { echo changed; }\n' > "$R/scripts/other"; _w2="$(_dg9)"
 assert_eq "[TR9] a change to the second wired file moves the digest" "yes" "$([[ -n "$_w1" && "$_w1" != "$_w2" ]] && echo yes || echo no)"
 printf 'changed outside\n' > "$TEST_TEMP_DIR/outside.txt"
@@ -239,6 +241,7 @@ assert_eq "[TR13] raised again after it was overturned: a new open record; the o
 cp "$A/build-records.json" "$TEST_TEMP_DIR/bu.keep"
 printf '%s' '{"schema":2,"by":"build","records":[' > "$A/build-records.json"
 printf 'TAFLAG-1: written — the flag test\n' > "$RF"
+zb_test_index_dir "$A"
 _TA_TAKE_WHY=""; _TA_REPLY_FILE="$RF" _TA_BASE="$R" _TA_SPEC_IDS=" DSFLAG-1 " _ta_take "$R" "$A" "$PF" T2 > /dev/null 2>&1; _r="$?|${_TA_TAKE_FAIL:-}"
 assert_eq "[TR14] a records file of build's test-author cannot read: its take is broken" "1|broken" "$_r"
 assert_contains "[TR14] ...naming that file" "${_TA_TAKE_WHY:-}" "$A/build-records.json"

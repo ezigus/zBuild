@@ -200,8 +200,8 @@ _tck_hold() {
     # quote and what it leaves unanswered; a second jq only when a quote is bad.
     local _tf=/dev/null; [[ -s "${_TCK_REC:-}" ]] && _tf="$_TCK_REC"
     out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "$_TCK_IDS" --arg specs "$_TCK_SPECS" --slurpfile f "$_tf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
-        # The same claim raised again (audit A2): it stands, a closed one
-        # reopens, one overturned is never raised again under its id.
+        # The same claim raised again (audit A2): it stands; a closed
+        # or overturned one is never raised again under its id (D-3).
         ([($f[0] // {}).records[]? | select(rec_isfinding and ((.fields.check // "") | startswith("validator:")))]) as $mine
         | reduce .[] as $o ({ops: [], hard: [], soft: [], raised: [], quotes: []};
           # Its status on a test record it finds right (audit A2: no notes).

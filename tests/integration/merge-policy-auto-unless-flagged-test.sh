@@ -67,9 +67,7 @@ _setup_run() {
     fi
     # The engine's index for the pr stage (lifecycle.sh exports ZBUILD_STAGE_INPUTS
     # for every dispatched stage; merge/pr-open read their inputs only from it).
-    jq -n --arg a "$d/artifacts" '{inputs: {gate_aggregator_result: ($a + "/gate-aggregator-result.json"),
-        review_report: ($a + "/review-report.json"), plan: ($a + "/plan.json"),
-        test_results: ($a + "/test-results.json")}}' > "$d/stage-inputs.json"
+    zb_test_stage_index "$d/stage-inputs.json" "$d/artifacts"
     case "${gate_verdict:-}" in pass) printf yes ;; "") : ;; *) printf no ;; esac > "$d/loops-passed"
     case "${report_readiness:-}" in needs_attention) printf yes ;; "") : ;; *) printf no ;; esac > "$d/flagged"
     printf '%s/pipeline-state.json' "$d"

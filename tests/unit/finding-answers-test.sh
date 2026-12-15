@@ -104,6 +104,7 @@ zb_test_change_record "$ART" > /dev/null
 _lens() {  # <fail_on> <findings json>
     zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$TEST_TEMP_DIR/lens-prompt"; zb_test_lens_lines "{\"score\":7,\"findings\":$_FINDINGS}" "$2"; return 0; }
     rm -f "$ART/lens-performance.json" "$ART/lens-performance-judged.json"
+    zb_test_index_dir "$ART"
     _FINDINGS="$2" _TPL_STAGE_FAIL_ON_lens_performance="$1" ZBUILD_CURRENT_STAGE=lens-performance \
         _review_lens_run_inner performance "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-performance.json" "$ART" >/dev/null 2>&1 || true
 }
