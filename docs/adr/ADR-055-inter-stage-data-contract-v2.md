@@ -1,6 +1,6 @@
 # ADR-055: Inter-Stage Data Contract v2
 
-**Status:** Accepted (2026-08-09); amended 2026-12-14 (audit D2/D3: hydrate reads the issue; intake finds it in hydrate's result; a stage's inputs handed on as a list); amended 2026-12-13 (audit C4: the cycle banner counts the run's records); amended 2026-12-07 (#2678: the PR body reads design's records); amended 2026-12-06 (#2678: no stage reads the issue's comments)
+**Status:** Accepted (2026-08-09); amended 2026-12-15 (audit E, F28: a prompt names no stage); amended 2026-12-14 (audit D2/D3: hydrate reads the issue; intake finds it in hydrate's result; a stage's inputs handed on as a list); amended 2026-12-13 (audit C4: the cycle banner counts the run's records); amended 2026-12-07 (#2678: the PR body reads design's records); amended 2026-12-06 (#2678: no stage reads the issue's comments)
 **Date:** 2026-08-09
 **Issue:** #1820
 **Supersedes:** ADR-020 (inter-stage data contract) — presented as a clean v2 at the current stable state; ADR-020 is retired in-place for audit history.
@@ -600,3 +600,9 @@ Enforced by: `tests/unit/intake-reads-hydrate-texts-test.sh` I1, I4; `tests/unit
 Decided with the user 2026-12-15. The input index lists the outputs by the flow, nearest stage first: the latest stage's, then the one before it, a stage's own in its stage file's order (`_IR_ORDER`, `core/pipeline/input-resolve.sh`). The paths handed on with it (`ZBUILD_STAGE_INPUT_PATHS`) keep that order. A search of earlier outputs takes the first match, so when two outputs match it is the nearest stage's: the latest word. Before this the index came in the order a hash gave, which no one chose. Earliest first was measured and cost one more exec (ADR-065), since a stage most often asks for what the stage just before it wrote.
 
 Enforced by: `tests/unit/stage-records-index-test.sh` RI8; `tests/unit/earlier-output-by-content-test.sh` C9, C10 (the first match in the index, set by the flow).
+
+## Amendment 2026-12-15 (audit E, F28) — §1: a prompt names no stage
+
+- **§1:** a stage's prompt names no other stage either: it says what kind of record or output it means (a design part, a test, the issue's requirements), never which stage makes it.
+
+Enforced by: `tests/unit/prompts-name-no-stage-test.sh` PN1.

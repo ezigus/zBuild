@@ -35,12 +35,12 @@ records:
   stops_run: true
   kinds:
     finding:
-      description: "intake's questions about the issue: a part it could read more than one way, with the reading it took"
+      description: "intake's questions about the issue: a part it could read more than one way, with the reading it took; and its check's findings about the list (audit F15: the check never changes the list)"
       words:
         open: "intake asks it"
         confirmed: "intake still asks it"
         overturned: "intake found it was no question"
-        closed: "intake's check found it answered or not needed"
+        closed: "intake's check found it answered or not needed, or no longer finds it"
         fixed: "the stage answering made the change that settles it"
         wrong: "the stage answering says it is not so, with its evidence"
         not-mine: "the stage answering says another kind must change, naming it"
@@ -57,6 +57,18 @@ records:
         description: "a part of the issue intake could read more than one way, with the readings and the one it took"
         raise_when: "never: intake raises it itself"
         fields: [about, fix, quote]
+      missing:
+        description: "a requirement or limit the issue states that the list misses, quoting the issue's words for it"
+        raise_when: "never: intake's check raises it itself"
+        fields: [about, fix, quote]
+      misread:
+        description: "a listed requirement that is not the issue's own words, or narrower than them, quoting the issue's words"
+        raise_when: "never: intake's check raises it itself"
+        fields: [about, fix, quote]
+      not-asked:
+        description: "a listed item that is not a requirement of the issue"
+        raise_when: "never: intake's check raises it itself"
+        fields: [about, fix]
     requirement:
       requirement:
         description: "something the issue asks the change to do"

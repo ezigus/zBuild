@@ -32,7 +32,7 @@ _rl_lens_job_v() {
     # #2629 (ADR-075 §3): a lens that judges what was asked for names the rule
     # by its mark, and is given it in the words every stage is given.
     if [[ "$_rlj" == *@TRACE_RULE@* ]]; then
-        local _rlt=""; zb_trace_rule_v _rlt "a requirement of the issue" "the issue"
+        local _rlt=""; zb_trace_rule_v _rlt "a requirement of the issue" "the issue's text"
         _rlj="${_rlj//@TRACE_RULE@/$_rlt}"
     fi
     [[ -n "$_rlj" ]]

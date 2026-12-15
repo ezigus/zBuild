@@ -287,7 +287,7 @@ _build_write_build_summary() {
         --argjson loop_input_tokens "${loop_input_tokens:-0}" \
         --argjson loop_output_tokens "${loop_output_tokens:-0}" \
         --arg failing_acceptance_testfile "${_inert_failing_testfile:-}" \
-        --arg notes "Build stage completed. Diff written to artifact; not applied." \
+        --arg notes "Build stage completed. Diff written to artifact; not applied.${_BUILD_TAKE_NOTES:+ Left out of its reply (F14): ${_BUILD_TAKE_NOTES//$'\n'/; }}" \
         --arg build_data_kind "${build_data_kind:-}" \
         --arg step_findings "$_sum_step_f" \
         --arg step_answers "$_sum_step_a" \

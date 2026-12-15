@@ -72,7 +72,7 @@ _ta_msg_v() {
 # _TA_SPEC_IDS and _TA_CODE_IDS (" <ids> "), _TA_BASE and _TA_HOLD_REC (its
 # records file: a finding raised again is the same claim, rec_raise; audit A2).
 _ta_hold() {
-    local out k q w
+    local out l k q w
     # One jq (ADR-065): its ops and problems, then each quote, a line each.
     local _own=/dev/null; [[ -s "${_TA_HOLD_REC:-}" ]] && _own="$_TA_HOLD_REC"
     out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" --slurpfile own "$_own" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
@@ -84,17 +84,20 @@ _ta_hold() {
               elif ($code | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a), which is no [code] SPEC: only a [code] SPEC'"'"'s test must fail on the code from before this change, so only it can be already met — write its test"]
               elif ($o.fields.quote // "") == "" then .hard += ["line \($o.line): \($o.code) quotes nothing: quote: <file> | <the line of the code from before this change that does it>"]
               else .ops += [$o | .fields = (.fields + {type: "own-check", check: "already-done", fix: "design-part"}) | .line as $l | rec_raise($mine) | . + {line: $l}]
-                | .quotes += [{code: $o.code, q: $o.fields.quote}] end
+                | .quotes += [{line: $o.line, code: $o.code, q: $o.fields.quote}] end
           elif $o.op == "new" then .hard += ["line \($o.line): your test records are made from your tests: write answers, and findings about a SPEC already met"]
           else .ops += [$o] end)
-        | holdout([([.quotes[] | "\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+        | holdout([([.quotes[] | "\(.line)\u001f\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     # #2543 (ADR-069): the quote is checked in the code from before this change.
-    while IFS=$'\x1f' read -r k q; do
+    # One that is not there: that finding is left out with a note, the rest
+    # kept (audit E, F14); its SPEC's test is still owed.
+    while IFS=$'\x1f' read -r l k q; do
         [[ -n "$k" ]] || continue
         judge_quote_check_v w "$q" "" "${_TA_BASE:-${ZBUILD_REPO_ROOT:-$PWD}}" && continue
-        _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k's quote $w (in the code from before this change)"
+        zb_rec_hold_leave "$l" "$k's quote $w (in the code from before this change) — left out"
     done <<< "${_ZB_REC_HOLD_X[0]:-}"
+    zb_rec_hold_leave_apply
     return 0
 }
 
@@ -102,12 +105,12 @@ _ta_hold() {
 # rules and written. rc 1 with _TA_TAKE_FAIL its outcome and _TA_TAKE_WHY.
 _ta_take() {
     local repo="$1" art="${2%/}" msg
-    _TA_TAKE_FAIL="" _TA_TAKE_WHY=""
+    _TA_TAKE_FAIL="" _TA_TAKE_WHY="" _TA_TAKE_NOTES=""
     _ZB_ABOUT_WHY=""
     _ta_msg_v msg "$art" || { _TA_TAKE_FAIL=broken; _TA_TAKE_WHY="test-author could not read the records it is shown: ${_ZB_ABOUT_WHY:-$art/test-author-records.json}"; return 1; }
     _TA_HOLD_REC="$art/test-author-records.json"
     zb_rec_loop_take "$art/test-author-records.json" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"]}" \
-        _ta_hold "$repo" "$art" "$3" "$4" "$_TA_REPLY_FILE" && return 0
+        _ta_hold "$repo" "$art" "$3" "$4" "$_TA_REPLY_FILE" && { _TA_TAKE_NOTES="${_ZB_REC_TAKE_NOTES%$'\n'}"; return 0; }
     _TA_TAKE_FAIL="$_ZB_LOOP_TAKE_FAIL" _TA_TAKE_WHY="$_ZB_LOOP_TAKE_WHY"
     return 1
 }
@@ -250,7 +253,7 @@ _ta_check_own() {
     local _tr="" _rf=""; zb_record_form_v _rf
     declare -F zb_trace_rule_v >/dev/null 2>&1 \
         || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh" 2>/dev/null
-    zb_trace_rule_v _tr "a SPEC or a design step's change" "design"
+    zb_trace_rule_v _tr "a SPEC or a design step's change" "a design part"
     cat <<'EOF'
 Your job: judge each of test-author's test records — a test file and the SPECs
 it proves. Open the file. Each assertion tagged with a SPEC must test what that

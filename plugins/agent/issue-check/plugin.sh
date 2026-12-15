@@ -6,8 +6,8 @@
 # requirements, shown as intake's records, in the record reply form (#2678,
 # ADR-077 §8): holds (still needed), or a finding of issue-check's own about
 # it — already true, contradicts an ADR, or about something that no longer
-# exists — saying what is wrong, with the line that shows it, and a better set
-# of requirements. Its findings wait on intake (stops_run), so the engine stops
+# exists — saying what is wrong, with the line that shows it, and what the
+# issue could ask instead (its ACCEPTED IF; audit E, F21). Its findings wait on intake (stops_run), so the engine stops
 # the run for the operator to rewrite the issue (audit C3); it never stops it itself.
 # Sourced library: no set -euo pipefail.
 
@@ -85,17 +85,11 @@ quote: <file> | <the line that shows it>
 - gone — it is about code, a check, an event or a file that has been removed
   or replaced, so it cannot be built as written.
 
-When any requirement does not hold, end with a better set of requirements for
-the issue — what it should ask for, given the system as it is — one record each:
-${_IC_PREFIX:-IC}SUGG: open — <a requirement>
-type: suggest
-
-Keep the requirements that are still needed in it, in their own words.
 ${_rf}
 
 ## What you judge against
 ISSUE — what was asked for, in the requester's own words.
-ISSUE REQUIREMENTS — intake's requirements, as its records.
+ISSUE REQUIREMENTS — the issue's requirements, as records.
 THE SYSTEM — $start. Read it yourself: its code, its tests, its ADRs
 (docs/adr/, each with its amendments; a later amendment overrides an earlier
 statement), and its history (git log). Read the ADRs the issue cites, and the
@@ -104,8 +98,8 @@ behaviour that later changes removed: look for them, and when they are gone,
 find out with git log what removed or replaced them.
 
 A QUOTE is <file> | <one line from it, at least three words>, copied as it
-is, with no quote marks around it: it is checked, and one that is not in that
-file makes the answer unusable. A contradicts-adr quote is an ADR's line, from
+is, with no quote marks around it: it is checked, and a finding whose quote is
+not in that file is left out, so its requirement is not judged. A contradicts-adr quote is an ADR's line, from
 docs/adr/. A holds needs no quote.
 
 ISSUE:
@@ -149,10 +143,9 @@ _ic_finish() {
             # words of the requirement follow its id.
             | (rec_words | ltrimstr($a + " ")) as $t
             | {line: "\($a) (\($words[$a] // "")) \($t) — \(.fields.quote // "")", name: "\($a) \($w[.fields.type] // "does not hold")"}] as $p
-        | [$open[] | select(.fields.type == "suggest") | .text] as $s
         | [$total, ($p | length), ([$p[].name] | join(", ")),
-           ({suggested: $s, problems: ($p | length)} | tojson),
-           ([$p[] | "- \(.line)"] | join("\n")) + "\n\nA better set of requirements for the issue:\n" + ([$s[] | "- \(.)"] | join("\n"))]
+           ({problems: ($p | length)} | tojson),
+           ([$p[] | "- \(.line)"] | join("\n"))]
         | map(tostring | gsub("\u001e"; " ")) | join("\u001e")' "$dir/issue-check-records.json" 2>/dev/null)" || o=""
     if [[ -n "$o" ]]; then
         total="${o%%$'\x1e'*}"; o="${o#*$'\x1e'}"; n="${o%%$'\x1e'*}"; o="${o#*$'\x1e'}"
@@ -168,7 +161,7 @@ _ic_finish() {
     # intake, whose manifest says stops_run; the engine stops the run.
     _ic_emit "issue_check.judged" "verdict=fail" "problems=$n"
     _ic_write "$dir" fail \
-        "the issue needs rewriting: $n of $total requirement(s) no longer hold against the system as it is — $ids; issue-check's report suggests a better set" \
+        "the issue needs rewriting: $n of $total requirement(s) no longer hold against the system as it is — $ids; each finding says what the issue could ask instead" \
         "$data" "$body"
     return 0
 }
@@ -219,11 +212,12 @@ issue_check_run() {
     # take: a reply that cannot be used is asked again once, with what was
     # wrong; a failed call is not.
     local rc=0 rec="$art/issue-check-records.json"
-    _IC_REC="$rec" _IC_REQS="$ids" _IC_REPO="$root" _IC_SAID="" _IC_TIER="$tier"
+    _IC_REC="$rec" _IC_REQS="$ids" _IC_REPO="$root" _IC_SAID="" _IC_TIER="$tier" _IC_LEFT=""
+    _ZB_REC_HOLD_X=()
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"issue-check\",\"prefix\":\"${_IC_PREFIX:-IC}\",\"creates\":[\"finding\"]}" \
         _ic_hold "$framed" "${_IC_TIER:-T2}" > /dev/null 2>&1 || rc=$?
     case "$rc" in
-        0) ;;
+        0) _IC_SAID="${_ZB_REC_HOLD_X[0]:-}" _IC_LEFT="${_ZB_REC_HOLD_X[2]:-}" ;;
         4)  local _v="" _reason="" _disp="broken"
             declare -f _llm_router_classify >/dev/null 2>&1 && _llm_router_classify "$_ZB_REC_TAKE_ASK_RC" _v _reason 2>/dev/null
             declare -f router_reason_disposition >/dev/null 2>&1 \
@@ -240,6 +234,12 @@ issue_check_run() {
     if ! _rm="$(_ic_records_close "$rec" "$req_f" "$_IC_SAID" 2>&1)"; then
         _ic_write "$art" broken "issue-check could not write its records: ${_rm:-the records write failed}"
         return 1
+    fi
+    # A finding left out (its quote not there, F14): its requirement is not
+    # judged, so this try cannot pass; the rest of its answer is kept.
+    if [[ -n "$_IC_LEFT" ]]; then
+        _ic_write "$art" unusable "not judged: $_IC_LEFT — ${_ZB_REC_TAKE_NOTES//$'\n'/; }"
+        return 0
     fi
     _ic_finish "$art" "$req_f"
 }

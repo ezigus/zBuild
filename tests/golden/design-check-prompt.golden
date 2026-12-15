@@ -62,7 +62,7 @@ decision itself. <the problem> is one of:
 - new-owner — only on Title: the SPEC builds something new for a job that
   something in the code from before this change already does; the QUOTE is a
   line of that existing owner, as <file> | <one line of it>
-- test — a step whose work is writing or changing a test: the tests are test-author's.
+- test — a step whose work is writing or changing a test: a test is not a design part.
 - unhandled — a decision that relies on an outside thing it does not say how it handles.
 - status — only on a SPEC's Title, when its tag is not the one its facts give:
   the three facts are the finding's fields, each yes or no —

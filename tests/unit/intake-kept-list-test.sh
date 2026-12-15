@@ -94,10 +94,10 @@ _set_gh_mock "Make the gate quieter" "$_BODY" 0
 
 # ── K3 ───────────────────────────────────────────────────────────────────────
 _fresh
-eval "$(declare -f _ireq_check_own | sed 's/correct the list yourself/correct the list/')"
+eval "$(declare -f _ireq_check_own | sed 's/Never change the list yourself/Never change the list/')"
 _intake
 assert_eq "[K3] a change to intake's instructions makes both calls" "2" "$(_calls)"
-eval "$(declare -f _ireq_check_own | sed 's/correct the list\./correct the list yourself./')"
+eval "$(declare -f _ireq_check_own | sed 's/Never change the list:/Never change the list yourself:/')"
 
 # ── K4 ───────────────────────────────────────────────────────────────────────
 _fresh

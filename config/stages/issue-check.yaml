@@ -10,7 +10,8 @@ description: |
   contradicts an ADR, or about something that no longer exists. Every judgement
   but "still needed" quotes the line that shows it. When one is not still
   needed, the run stops (misconfigured: the operator rewrites the issue),
-  saying what is wrong and suggesting a better set of requirements.
+  saying what is wrong and what the issue could ask instead (audit E, F21: no
+  suggest type).
 
   Intake answers from the issue alone, with no tools (#2448); this stage reads
   the code, git and GitHub, and changes nothing. On #1722 run 45739271221 an
@@ -29,7 +30,7 @@ records:
   sees: [requirement]
   kinds:
     finding:
-      description: "a requirement of the issue that no longer holds against the system as it is, with the line that shows it; or a better requirement the issue could state instead"
+      description: "a requirement of the issue that no longer holds against the system as it is, with the line that shows it, and what the issue could ask instead"
       words:
         open: "issue-check finds the requirement does not hold"
         confirmed: "issue-check finds it again"
@@ -52,10 +53,6 @@ records:
         description: "the requirement is about code, a check, an event or a file that was removed or replaced"
         raise_when: "never: issue-check raises it itself"
         fields: [about, fix, quote]
-      suggest:
-        description: "a requirement the issue could state instead, given the system as it is: one of a better set, made when a requirement does not hold"
-        raise_when: "never: issue-check raises it itself"
-        fields: [about, fix]
 
 config:
   tier_default: T2
@@ -85,7 +82,7 @@ outputs:
     format: json
     required: false
   - id: issue_check_summary
-    description: "issue-check's report: what is wrong with the issue, and a better set of requirements"
+    description: "issue-check's report: what is wrong with the issue, and what it could ask instead"
     path: "${artifact_dir}/issue-check-summary.md"
     type: issue-check-summary.md@1
     format: markdown

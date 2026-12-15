@@ -65,8 +65,8 @@ assert_eq "[H2] test-author's check hook: one jq, no cat" "j|" \
 print_test_section "H3: issue-check's hook"
 I="$TEST_TEMP_DIR/ic"; mkdir -p "$I"
 _O3="$(_ops "$I/issue-check-records.json" '{"by":"issue-check","prefix":"IC","creates":["finding"]}' "" \
-    $'ICTRUE: open — the flag is already read\ntype: already-true\nabout: RQFLAG-1\nquote: scripts/zbuild | read_flag() { flag="$1"; return 0; }\n\nICSUGG: open — read the flag from the config too\ntype: suggest')"
-assert_eq "[H3] (fixture) the parser made two new findings" "2" "$(command jq 'length' <<< "$_O3")"
+    $'ICTRUE: open — the flag is already read\ntype: already-true\nabout: RQFLAG-1\nquote: scripts/zbuild | read_flag() { flag="$1"; return 0; }')"
+assert_eq "[H3] (fixture) the parser made one new finding" "1" "$(command jq 'length' <<< "$_O3")"
 assert_eq "[H3] issue-check's hook: one jq, no cat" "j|" \
     "$(_IC_REQS="RQFLAG-1" _IC_REC="$I/issue-check-records.json" _IC_REPO="$R" _n _ic_hold "$_O3")"
 
@@ -95,9 +95,8 @@ print_test_section "H5: issue-check's finish"
 I5="$TEST_TEMP_DIR/ic5"; mkdir -p "$I5"
 _RF5="$(zb_test_requirements "$TEST_TEMP_DIR/r5" '{"requirements":[{"id":"RQFLAG-1","text":"The CLI reads the flag option"}]}')"
 _f5=""; zb_rec_new_v _f5 "$I5/issue-check-records.json" issue-check finding ICTRUE "RQFLAG-1 is already true today: the flag is read" '{"type":"already-true","about": "RQFLAG-1", "fix": "requirement","quote":"scripts/zbuild | read_flag"}' >/dev/null
-zb_rec_new_v _f5 "$I5/issue-check-records.json" issue-check finding ICSUGG "read the flag from the config too" '{"type":"suggest","about": "DSSTEP-1", "fix": "requirement"}' >/dev/null
 _c5() { : > "$TEST_TEMP_DIR/n"; ( jq() { printf 'j' >> "$TEST_TEMP_DIR/n"; command jq "$@"; }; "$@" >/dev/null 2>&1 ); local c; c="$(command cat "$TEST_TEMP_DIR/n")"; printf '%s' "${#c}"; }
-_wr5() { _ic_emit "issue_check.judged" "verdict=misconfigured" "problems=1"; _ic_write "$I5" misconfigured "x" '{"findings":[],"suggested":["s"],"problems":1}' "y"; }
+_wr5() { _ic_emit "issue_check.judged" "verdict=misconfigured" "problems=1"; _ic_write "$I5" misconfigured "x" '{"problems":1}' "y"; }
 _wr="$(_c5 _wr5)"
 _fin="$(_c5 _ic_finish "$I5" "$_RF5")"
 assert_eq "[H5] issue-check's finish: at most one jq beyond writing its result" "1" "$(( _fin - _wr <= 1 ))"

@@ -58,7 +58,7 @@ _bp="$(_build_compose_instructions | tr -s '[:space:]' ' ')"
 assert_contains "[A1] every change traces to a design step" "$_bp" \
     "Everything here must trace to a design step."
 assert_contains "[A1] ...a finding's fix that needs another file goes to design" "$_bp" \
-    "when its fix needs another file, raise a finding for design (fix: design-part)"
+    "when its fix needs another file, raise a finding (fix: design-part)"
 assert_contains "[A1] ...what a removed step built is undone" "$_bp" \
     "When a step is gone from the design, undo what you built for it"
 assert_contains "[A1] ...unless the current design's steps now name it" "$_bp" \

@@ -23,21 +23,27 @@
 #   IC1 [code]: the prompt shows each requirement as intake's record (the
 #               shared renderer) and asks, in the record reply form (#2678: no
 #               NEEDED:/DONE: lines), for holds on each one still needed, a
-#               finding of its type with a quote for each one that is not, and
-#               a better set of requirements as suggestions
+#               finding of its type with a quote for each one that is not; no
+#               better set of requirements (audit E, F21: what the issue could
+#               ask instead is the finding's ACCEPTED IF)
 #   IC2 [code]: every requirement still needed → pass, no finding
 #   IC3 [change]: one already true, quoted → fail, exit 0 (audit C3: no stage
 #               stops the run on its own; its finding waits on intake, and the
 #               engine stops the run), the reason says the issue needs rewriting and names it; its finding
 #               says what is wrong, the quote, and what the issue could ask
-#               instead; the report lists it and the better set
+#               instead; the report lists it
 #   IC4 [code]: one that contradicts an ADR, quoting the ADR's line → the same,
 #               saying it contradicts the ADR
 #   IC5 [code]: one about something that no longer exists → the same
-#   IC6 [code]: a quote that is not in its file is asked again once, then the
-#               answer is unusable — the run never stops on a guess
+#   IC6 [code]: a quote that is not in its file is asked again once, then that
+#               finding is left out with a note and the rest kept; its
+#               requirement is not judged, so the try ends unusable naming it —
+#               the run never stops on a guess (audit E, F14: one rule)
 #   IC7 [code]: a requirement with no line is asked again, then unusable
-#   IC8 [code]: a problem with no better set of requirements is asked again
+#   (IC8, a problem with no better set asked again: gone with the suggest
+#   type, audit E F21)
+#   IC23 [change]: (audit E, F21) a suggest record is refused: issue-check
+#               declares no such type; asked again, then unusable
 #   IC9 [guard]: a rerun judges again: an earlier stop is never kept
 #   IC10 [code]: its call reads files, git and GitHub only, as the architect
 #   IC11 [code]: no requirements (a goal run) → pass, nothing to check; an
@@ -46,7 +52,9 @@
 #   IC12 [code]: two problems → two findings, both named in the reason
 #   IC13 [code]: a quote is checked for every judgement: none, one not in its
 #               file, one in another file, under three words; a CONTRADICTS
-#               quote is an ADR's line
+#               quote is an ADR's line — each left out with a note (F14); a
+#               finding of no declared type or about no requirement shown is
+#               not the reply's form: asked again, then unusable
 #   IC15 [code]: the stage changes no file of the repository
 #   IC16 [code]: on a branch with this issue's earlier work, the system judged is
 #               the commit the branch began from, not the branch
@@ -137,7 +145,6 @@ _open() { jq -r --arg t "$1" '[.records[]? | select(.kind == "finding" and .stat
 _sum() { cat "$_A/issue-check-summary.md" 2>/dev/null; }
 _run() { _RC=0; issue_check_run "issue-check" "$_S/pipeline-state.json" >/dev/null 2>&1 || _RC=$?; }
 
-GOOD_SUGGEST=$'ICSUGG: open — the acceptance check\'s closing event carries the result\'s reason\ntype: suggest\n\nICSUGG: open — a skip says it was a skip\ntype: suggest'
 H_E='RQEVNT-1: holds — still needed' H_S='RQSKIP-1: holds — still needed'
 DONE_S=$'ICSKIP: open — the skip already says it was a skip, with its reason — ACCEPTED IF: the requirement is dropped\ntype: already-true\nabout: RQSKIP-1\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip'
 
@@ -154,7 +161,7 @@ assert_contains_lines "[IC1] ...and a finding of its type for one that is not" "
     $'ICCODE: open — <what is wrong> — ACCEPTED IF: <what the issue could ask instead, or: the requirement is dropped>\ntype: <already-true, contradicts-adr or gone>\nabout: <the requirement\'s id>\nquote: <file> | <the line that shows it>'
 assert_contains "[IC1] ...contradicts an ADR" "$_p" "contradicts-adr"
 assert_contains "[IC1] ...about something that no longer exists" "$_p" "gone —"
-assert_contains "[IC1] it asks for a better set of requirements" "$_p" "type: suggest"
+assert_eq "[IC1] it asks for no better set of requirements (F21)" "no" "$([[ "$_p" == *"type: suggest"* ]] && echo yes || echo no)"
 assert_contains "[IC1] it is told to read the ADRs" "$_p" "docs/adr"
 
 print_test_section "IC2: every requirement still needed"
@@ -168,28 +175,27 @@ assert_eq "[IC2] one call" "1" "$(grep -c x "$_IC_CALLS")"
 
 print_test_section "IC3: one already true today"
 _setup ic3
-_IC_ANSWER="$H_E"$'\n\n'"$DONE_S"$'\n\n'"$GOOD_SUGGEST"
+_IC_ANSWER="$H_E"$'\n\n'"$DONE_S"
 _run
 assert_eq "[IC3] it found the issue wrong: fail, not a stop of its own (audit C3)" "fail" "$(_res .outcome)"
 assert_contains "[IC3] the reason says the issue needs rewriting" "$(_res .reason)" "the issue needs rewriting"
 assert_contains "[IC3] ...and names the requirement" "$(_res .reason)" "RQSKIP-1"
 assert_eq "[IC3] the stage ends 0: it finished; its finding stops the run, not its exit" "0" "$_RC"
-assert_eq "[IC3] its records: the problem, and the better set (two suggestions)" "1|2" "$(_open problem)|$(_open suggest)"
+assert_eq "[IC3] its records: the problem" "1" "$(_open problem)"
 _f="$(_open problem '.[0] | "\(.text) \(.fields.quote)"')"
 assert_contains "[IC3] the report says it is already true" "$(_sum)" "already true today"
 assert_contains "[IC3] ...why" "$_f" "the skip already says it was a skip"
 assert_contains "[IC3] ...the quote" "$_f" 'lib/check.sh | skip_reason="precondition_unmet" written with the skip'
 assert_contains "[IC3] ...and what would settle it" "$_f" "ACCEPTED IF: the requirement is dropped"
 assert_contains "[IC3] the report names the requirement" "$(_sum)" "RQSKIP-1"
-assert_contains "[IC3] ...and the better set of requirements" "$(_sum)" "the acceptance check's closing event carries the result's reason"
-assert_eq "[IC3] the better set is kept in the result" "2" "$(_res '.data.suggested | length')"
+assert_eq "[IC3] the result keeps no suggestions (F21)" "false" "$(_res '.data | has("suggested")')"
 for _t in design test code; do
     assert_file_not_exists "[IC3] no stage is sent it ($_t): it is the operator's" "$_A/issue-check-$_t-result.json"
 done
 
 print_test_section "IC4: one that contradicts an ADR"
 _setup ic4
-_IC_ANSWER=$'ICEVNT: open — ADR-040 removed the shape floor and its events — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: contradicts-adr\nabout: RQEVNT-1\nquote: docs/adr/ADR-040.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.\n\n'"$H_S"$'\n\n'"$GOOD_SUGGEST"
+_IC_ANSWER=$'ICEVNT: open — ADR-040 removed the shape floor and its events — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: contradicts-adr\nabout: RQEVNT-1\nquote: docs/adr/ADR-040.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.\n\n'"$H_S"
 _run
 assert_eq "[IC4] fail" "fail" "$(_res .outcome)"
 assert_contains "[IC4] the report says it contradicts an ADR" "$(_sum)" "RQEVNT-1 (every shape_floor event has a reason.) contradicts an ADR"
@@ -197,20 +203,23 @@ assert_contains "[IC4] ...quoting the ADR" "$(_open problem '.[0].fields.quote')
 
 print_test_section "IC5: one about something that no longer exists"
 _setup ic5
-_IC_ANSWER=$'ICEVNT: open — the shape-floor check was removed; the acceptance check replaced it — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: gone\nabout: RQEVNT-1\nquote: docs/adr/ADR-040.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.\n\n'"$H_S"$'\n\n'"$GOOD_SUGGEST"
+_IC_ANSWER=$'ICEVNT: open — the shape-floor check was removed; the acceptance check replaced it — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: gone\nabout: RQEVNT-1\nquote: docs/adr/ADR-040.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.\n\n'"$H_S"
 _run
 assert_eq "[IC5] fail" "fail" "$(_res .outcome)"
 assert_contains "[IC5] the report says it no longer exists" "$(_sum)" "no longer exists"
 
 print_test_section "IC6: a quote that is not there"
 _setup ic6
-_IC_ANSWER=$'ICEVNT: open — it is done — ACCEPTED IF: the requirement is dropped\ntype: already-true\nabout: RQEVNT-1\nquote: lib/check.sh | skip_reason="other" written elsewhere\n\n'"$H_S"$'\n\n'"$GOOD_SUGGEST"
+_IC_ANSWER=$'ICEVNT: open — it is done — ACCEPTED IF: the requirement is dropped\ntype: already-true\nabout: RQEVNT-1\nquote: lib/check.sh | skip_reason="other" written elsewhere\n\n'"$H_S"
 _run
 assert_eq "[IC6] asked again once" "2" "$(grep -c x "$_IC_CALLS")"
-assert_eq "[IC6] then unusable — never a stop on a guess" "unusable" "$(_res .outcome)"
-assert_contains "[IC6] ...saying which quote" "$(_res .reason)" 'written elsewhere'
+assert_eq "[IC6] then the finding is left out, the rest kept: RQSKIP-1's holds written, no finding" "RQSKIP-1 holds|0" \
+    "$(jq -r '[.answers[]? | "\(.id) \(.state)"] | join("|")' "$_A/issue-check-records.json" 2>/dev/null)|$(_open problem)"
+assert_eq "[IC6] ...its requirement not judged: the try ends unusable — never a stop on a guess" "unusable" "$(_res .outcome)"
+assert_contains "[IC6] ...naming the requirement" "$(_res .reason)" "RQEVNT-1"
+assert_contains "[IC6] ...and the note says which quote" "$(_res .reason)" 'written elsewhere'
 _setup ic6b
-_IC_ANSWER=$'ICEVNT: open — it is done — ACCEPTED IF: the requirement is dropped\ntype: already-true\nabout: RQEVNT-1\nquote: lib/check.sh | skip_reason="other" written elsewhere\n\n'"$H_S"$'\n\n'"$GOOD_SUGGEST"
+_IC_ANSWER=$'ICEVNT: open — it is done — ACCEPTED IF: the requirement is dropped\ntype: already-true\nabout: RQEVNT-1\nquote: lib/check.sh | skip_reason="other" written elsewhere\n\n'"$H_S"
 _IC_ANSWER_2="$H_E"$'\n\n'"$H_S"
 _run
 assert_eq "[IC6] a re-ask answered well is used" "pass" "$(_res .outcome)"
@@ -223,17 +232,16 @@ assert_eq "[IC7] asked again once" "2" "$(grep -c x "$_IC_CALLS")"
 assert_eq "[IC7] then unusable" "unusable" "$(_res .outcome)"
 assert_contains "[IC7] ...naming it" "$(_res .reason)" "RQSKIP-1"
 
-print_test_section "IC8: a problem with no better set"
-_setup ic8
-_IC_ANSWER="$DONE_S"$'\n\n'"$H_E"
+print_test_section "IC23: no suggest type (F21)"
+_setup ic23
+_IC_ANSWER="$DONE_S"$'\n\n'"$H_E"$'\n\nICSUGG: open — a skip says it was a skip\ntype: suggest'
 _run
-assert_eq "[IC8] asked again once" "2" "$(grep -c x "$_IC_CALLS")"
-assert_contains "[IC8] ...saying there is no better set" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "there is no better set of requirements"
-assert_eq "[IC8] then unusable" "unusable" "$(_res .outcome)"
+assert_eq "[IC23] a suggest record: asked again once" "2" "$(grep -c x "$_IC_CALLS")"
+assert_eq "[IC23] ...then unusable: issue-check declares no such type" "unusable" "$(_res .outcome)"
 
 print_test_section "IC9: a rerun judges again"
 _setup ic9
-_IC_ANSWER="$DONE_S"$'\n\n'"$H_E"$'\n\n'"$GOOD_SUGGEST"
+_IC_ANSWER="$DONE_S"$'\n\n'"$H_E"
 _run
 : > "$_IC_CALLS"; _IC_ANSWER="$H_E"$'\n\n'"$H_S"
 _run
@@ -261,26 +269,34 @@ assert_eq "[IC11] an issue whose requirements were not written → broken" "brok
 
 print_test_section "IC12: two problems"
 _setup ic12
-_IC_ANSWER="$DONE_S"$'\n\nICEVNT: open — ADR-040 removed them — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: contradicts-adr\nabout: RQEVNT-1\nquote: docs/adr/ADR-040.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.\n\n'"$GOOD_SUGGEST"
+_IC_ANSWER="$DONE_S"$'\n\nICEVNT: open — ADR-040 removed them — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: contradicts-adr\nabout: RQEVNT-1\nquote: docs/adr/ADR-040.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.'
 _run
-assert_eq "[IC12] two problems and the better set" "2|2" "$(_open problem)|$(_open suggest)"
+assert_eq "[IC12] two problems" "2" "$(_open problem)"
 assert_contains "[IC12] the reason names one" "$(_res .reason)" "RQSKIP-1 is already true today"
 assert_contains "[IC12] ...and the other" "$(_res .reason)" "RQEVNT-1 contradicts an ADR"
 
 print_test_section "IC13: a quote is checked for every judgement"
-_ic13() {   # _ic13 <label> <block for RQEVNT-1>
+_ic13() {   # _ic13 <label> <block for RQEVNT-1> — a bad quote: left out with a note
     _setup "ic13-$RANDOM"
-    _IC_ANSWER="$2"$'\n\n'"$H_S"$'\n\n'"$GOOD_SUGGEST"
+    _IC_ANSWER="$2"$'\n\n'"$H_S"
     _run
-    assert_eq "[IC13] $1 → asked again, then unusable" "2 unusable" "$(grep -c x "$_IC_CALLS") $(_res .outcome)"
+    assert_eq "[IC13] $1 → asked again, then left out: the rest kept, the try unusable naming RQEVNT-1" "2 unusable RQSKIP-1 0 yes" \
+        "$(grep -c x "$_IC_CALLS") $(_res .outcome) $(jq -r '[.answers[]? | .id] | join(" ")' "$_A/issue-check-records.json" 2>/dev/null) $(_open problem) $([[ "$(_res .reason)" == *RQEVNT-1* ]] && echo yes || echo no)"
+}
+_ic13f() {   # _ic13f <label> <block for RQEVNT-1> — not the reply's form: nothing kept
+    _setup "ic13-$RANDOM"
+    _IC_ANSWER="$2"$'\n\n'"$H_S"
+    _run
+    assert_eq "[IC13] $1 → asked again, then unusable, nothing written" "2 unusable 0" \
+        "$(grep -c x "$_IC_CALLS") $(_res .outcome) $(jq -r '[.answers[]?] | length' "$_A/issue-check-records.json" 2>/dev/null || echo 0)"
 }
 _ic13 "contradicts-adr with no quote" $'ICEVNT: open — ADR-040 removed them\ntype: contradicts-adr\nabout: RQEVNT-1'
 _ic13 "gone with a quote not in its file" $'ICEVNT: open — removed\ntype: gone\nabout: RQEVNT-1\nquote: docs/adr/ADR-040.md | the shape floor stays forever'
 _ic13 "already-true quoting a line from another file" $'ICEVNT: open — done\ntype: already-true\nabout: RQEVNT-1\nquote: lib/check.sh | - **The shape floor is removed**, with its check and its `shape_floor.*` events.'
 _ic13 "a quote under three words" $'ICEVNT: open — done\ntype: already-true\nabout: RQEVNT-1\nquote: lib/check.sh | written'
 _ic13 "contradicts-adr quoting a file that is not an ADR" $'ICEVNT: open — no\ntype: contradicts-adr\nabout: RQEVNT-1\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip'
-_ic13 "a finding of no type it declares" $'ICEVNT: open — done\ntype: obsolete\nabout: RQEVNT-1\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip'
-_ic13 "a finding about no requirement it was shown" $'ICEVNT: open — done\ntype: already-true\nabout: RQNONE-1\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip'
+_ic13f "a finding of no type it declares" $'ICEVNT: open — done\ntype: obsolete\nabout: RQEVNT-1\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip'
+_ic13f "a finding about no requirement it was shown" $'ICEVNT: open — done\ntype: already-true\nabout: RQNONE-1\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip'
 
 print_test_section "IC21: the old form"
 _setup ic21
@@ -293,7 +309,7 @@ assert_contains "[IC21] ...naming the line" "$(tr -s '[:space:]' ' ' < "$_IC_PRO
 print_test_section "IC15: the stage changes no file"
 _setup ic15
 ( cd "$_S" && git init -q -b main && git config user.email t@t && git config user.name t && printf 'artifacts/\ninputs/\npipeline-state.json\nstage-inputs.json\n' > .gitignore && git add -A && git commit -qm base ) >/dev/null 2>&1
-_IC_ANSWER="$H_E"$'\n\n'"$DONE_S"$'\n\n'"$GOOD_SUGGEST"
+_IC_ANSWER="$H_E"$'\n\n'"$DONE_S"
 _run
 assert_eq "[IC15] the repository is as it was" "" "$(git -C "$_S" status --porcelain 2>/dev/null)"
 
@@ -313,7 +329,7 @@ print_test_section "IC18: the run's last comment"
 # shellcheck source=../../../../scripts/lib/run-open-items.sh
 source "$REPO_ROOT/scripts/lib/run-open-items.sh"
 _setup ic18
-_IC_ANSWER="$H_E"$'\n\n'"$DONE_S"$'\n\n'"$GOOD_SUGGEST"
+_IC_ANSWER="$H_E"$'\n\n'"$DONE_S"
 _run
 # The engine saves the records before people see their ids (ADR-077).
 mkdir -p "$_S/saved"; cp "$_A"/*-records.json "$_S/inputs/artifacts/intake-records.json" "$_S/saved/"
@@ -321,7 +337,6 @@ mkdir -p "$_S/saved"; cp "$_A"/*-records.json "$_S/inputs/artifacts/intake-recor
 _oi="$(ZBUILD_INPUTS_FLOW="intake issue-check" open_items_json "$_S" 2>/dev/null | jq -r '.[].text' 2>/dev/null)"
 assert_contains "[IC18] the open items name the problem" "$_oi" "RQSKIP-1"
 assert_contains "[IC18] ...with its quote (escaped for the comment)" "$_oi" 'lib/check.sh \| skip\_reason="precondition\_unmet" written with the skip'
-assert_contains "[IC18] ...and the better set of requirements" "$_oi" "the acceptance check's closing event carries the result's reason"
 
 print_test_section "IC19: its judgements are records"
 # shellcheck source=../../../../scripts/lib/manifest-records.sh
@@ -330,7 +345,7 @@ _M="$REPO_ROOT/config/stages/issue-check.yaml"; _se=""; _cr=""; zb_manifest_reco
 assert_eq "[IC19] its manifest sees requirements and creates findings" "requirement|finding" "$_se|$_cr"
 _setup ic19
 _R="$_A/issue-check-records.json"
-_IC_ANSWER="$H_E"$'\n\n'"$DONE_S"$'\n\n'"$GOOD_SUGGEST"
+_IC_ANSWER="$H_E"$'\n\n'"$DONE_S"
 _run
 assert_eq "[IC19] a requirement still needed: its status holds, by issue-check" "RQEVNT-1 holds" \
     "$(jq -r '[.answers[]? | "\(.id) \(.state)"] | join("|")' "$_R" 2>/dev/null)"
@@ -346,20 +361,20 @@ _run
 assert_eq "[IC19] a later try that judges it still needed: the finding closed; holds stated once for each move" "closed|RQEVNT-1 RQSKIP-1" \
     "$(jq -r '[.records[]? | select(.kind == "finding" and .fields.type != "suggest") | .state] | join(",")' "$_R")|$(jq -r '[.answers[]? | .id] | sort | join(" ")' "$_R")"
 export ZBUILD_STAGE_TRY=3
-_IC_ANSWER="$H_E"$'\n\n'"$DONE_S"$'\n\n'"$GOOD_SUGGEST"
+_IC_ANSWER="$H_E"$'\n\n'"$DONE_S"
 _run
 assert_eq "[IC19] not needed again: a new finding; the closed one stays closed" "closed,open|2" \
     "$(jq -r '[.records[]? | select(.kind == "finding" and .fields.type != "suggest") | .state] | join(",")' "$_R")|$(jq '[.records[]? | select(.kind == "finding" and .fields.type != "suggest")] | length' "$_R")"
 # The person drops RQSKIP-1 from the issue; intake removes it (its own writer):
 # issue-check's finding about it closes, though no try judges it again.
 export ZBUILD_STAGE_TRY=31
-_IC_ANSWER="$H_E"$'\n\n'"$DONE_S"$'\n\n'"$GOOD_SUGGEST"
+_IC_ANSWER="$H_E"$'\n\n'"$DONE_S"
 _run
 _intake_reply "$_S/inputs/artifacts/intake-records.json" 'RQSKIP-1: removed — the issue dropped it'
 export ZBUILD_STAGE_TRY=32
 _IC_ANSWER="$H_E"
 _run
-assert_eq "[IC19] a finding whose requirement intake removed is closed, and the suggestions with it" "closed" \
+assert_eq "[IC19] a finding whose requirement intake removed is closed" "closed" \
     "$(jq -r '[.records[]? | select(.kind == "finding") | .state] | unique | join(",")' "$_R")"
 # Intake moves RQEVNT-1 (new words, with its own writer): a holds is owed again.
 _intake_reply "$_S/inputs/artifacts/intake-records.json" 'RQEVNT-1: open — every shape_floor event carries a reason'
@@ -373,12 +388,12 @@ unset ZBUILD_STAGE_TRY
 print_test_section "IC22: the same claim, and one overturned (audit A2)"
 _setup ic22
 _R="$_A/issue-check-records.json"; export ZBUILD_STAGE_TRY=1
-_IC_ANSWER="$H_E"$'\n\n'"$DONE_S"$'\n\n'"$GOOD_SUGGEST"
+_IC_ANSWER="$H_E"$'\n\n'"$DONE_S"
 _run
 _f21="$(jq -r '[.records[] | select(.kind == "finding" and .fields.type != "suggest")][0].id' "$_R")"
 export ZBUILD_STAGE_TRY=2
 printf '%s\n' 'the skip is written with its reason' >> "$_S/lib/check.sh"
-_IC_ANSWER="$H_E"$'\n\n'"${DONE_S%%quote: *}quote: lib/check.sh | the skip is written with its reason"$'\n\n'"$GOOD_SUGGEST"
+_IC_ANSWER="$H_E"$'\n\n'"${DONE_S%%quote: *}quote: lib/check.sh | the skip is written with its reason"
 _run
 assert_eq "[IC22] the same requirement quoting another line: a new finding; the old claim closed" "closed|open" \
     "$(jq -r --arg i "$_f21" '[.records[] | select(.kind == "finding" and .fields.type != "suggest")] | "\(map(select(.id == $i))[0].state)|\(map(select(.id != $i))[0].state)"' "$_R")"

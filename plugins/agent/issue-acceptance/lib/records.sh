@@ -38,7 +38,7 @@ declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../.
 # again under its id (audit A2). A holds already stated since the requirement's latest change is not
 # stated again.
 _ia_hold() {
-    local out k t q w qt qp="" tk="" unc=""
+    local out l k t q w qt qp="" tk="" unc=""
     local -a qw=()
     # One jq (ADR-065): its ops and problems, then what the reply said (JSON)
     # and each quote, a line each.
@@ -92,7 +92,7 @@ _ia_hold() {
                    else {about: (if $ab == "" then $it[0] else $ab end), fix: (if $fx == "" then "change" else $fx end)} end) as $f
                   | (if $t == "question" then .said.questions += [$q] elif $t == "unasked" then .said.unasked += [$q]
                      elif $ab == "" then .said.issue = true else .about[$ab] = (.about[$ab] // 0) + 1 end)
-                  | .quotes += [{code: $o.code, type: $t, q: $q}]
+                  | .quotes += [{line: $o.line, code: $o.code, type: $t, q: $q}]
                   # ADR-075 §3: a part nothing asks for has one outcome, in the engine words.
                   | ($o | .fields += $f | if $t == "unasked" then .text = ((.text | sub("\\s*—\\s*ACCEPTED IF:.*$"; ""; "s")) + " — ACCEPTED IF: the change without it") else . end) as $n
                   # The same claim stands, a closed one is raised anew, one overturned
@@ -106,12 +106,13 @@ _ia_hold() {
         | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: holds, or a finding about it (a question is never its verdict)"]
         | .hard += [$shown[] | select(($st.about[.] // 0) > 1) | "\(.) has more than one finding about it"]
         | holdout([({held: (.held | keys), about: (.about | keys), unasked: .said.unasked, questions: .said.questions, issue: (.said.issue // false), claims} | tojson),
-            ([.quotes[] | "\(.code)\u001f\(.type)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' - ${_rf[@]+"${_rf[@]}"} <<< "$1" 2>/dev/null)" || { zb_stage_records_bad ${_rf[@]+"${_rf[@]}"} && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
+            ([.quotes[] | "\(.line)\u001f\(.code)\u001f\(.type)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' - ${_rf[@]+"${_rf[@]}"} <<< "$1" 2>/dev/null)" || { zb_stage_records_bad ${_rf[@]+"${_rf[@]}"} && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
     _zb_rec_hold_split "$out"
-    # Every quote is checked. A question's that is not the issue's makes the
-    # answer unusable; a finding's that is not there costs only it (#2598): a
-    # soft problem (asked again once), and the finding kept marked unchecked.
-    while IFS=$'\x1f' read -r k t q; do
+    # Every quote is checked; one that is not there costs only its item, a soft
+    # problem (asked again once). A question's that is not the issue's words is
+    # left out with a note (audit E, F14: the one rule); a finding's is kept
+    # marked unchecked (#2598), so it still fails the stage.
+    while IFS=$'\x1f' read -r l k t q; do
         [[ -n "$k" ]] || continue
         if [[ "$t" == question && "$q" != *"|"* ]]; then
             _zb_unclear_words_hold "$_IA_ISSUE" "$q" && continue   # whole words, as the lens checks them
@@ -126,9 +127,10 @@ _ia_hold() {
                 continue
             else w="$k's quote $w"; fi
         fi
-        if [[ "$t" == question ]]; then _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$w"
+        if [[ "$t" == question ]]; then zb_rec_hold_leave "$l" "$w — left out"
         else _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$w"; unc+="$k"$'\x1f'"${w#"$k"\'s }"$'\n'; fi
     done <<< "${_ZB_REC_HOLD_X[1]:-}"
+    zb_rec_hold_leave_apply
     # Only when one names a test file or is unchecked does a jq change the ops (ADR-065).
     # One about a test file is raised again as stored (fix: test), so the
     # next try's is the same claim (audit A2).

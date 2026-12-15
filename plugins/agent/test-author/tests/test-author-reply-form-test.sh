@@ -12,7 +12,8 @@
 # TR2 [change] a SPEC the code from before this change already meets is a
 #              finding of its for design (check: already-done), its quote
 #              checked in that code; one whose quote is not there is asked
-#              again, then unusable
+#              again, then left out with a note, the rest of the reply used
+#              (audit E, F14: the one rule; its SPEC's test is still owed)
 # TR3 [change] its check call notes each test record it finds right (holds) —
 #              not judged again until its file changes (its digest) — or raises
 #              a finding about it (corresponds, unasked), or about a SPEC no
@@ -102,7 +103,10 @@ _take $'TADONE: open — DSFLAG-1 is met already: it keeps the flag\nkind: findi
 assert_eq "[TR17] the same claim raised again (its quote spaced otherwise, its words new) is the one record (audit A2)" "1" \
     "$(_rec '[.records[] | select(.fields.check == "already-done")] | length')"
 _r="$(_take $'TADONX: open — DSFLAG-1 is already met\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | a line that is not there')"
-assert_eq "[TR2] ...a quote not in the old code: asked again, then unusable" "1|unusable" "$_r"
+assert_eq "[TR2] ...a quote not in the old code: asked again, then that finding left out, the reply used" "0||1|1" \
+    "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")|$(_rec '[.records[] | select(.fields.check == "already-done")] | length')"
+_TA_TAKE_NOTES="TADONX's quote is not in scripts/zbuild — left out" _ta_write_result "$TEST_TEMP_DIR/tr2n" pass "acceptance assertions for 1 SPEC(s)" 1 >/dev/null 2>&1
+assert_contains "[TR2] ...and its note is said in the result" "$(jq -r .reason "$TEST_TEMP_DIR/tr2n/test-author-result.json" 2>/dev/null)" "notes: TADONX's quote is not in scripts/zbuild — left out"
 
 # ── TR3 ──────────────────────────────────────────────────────────────────────
 _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
