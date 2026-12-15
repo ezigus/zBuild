@@ -210,7 +210,7 @@ rsc_render_row() {
                   .no_rerun]
                  | map(. // "" | tostring) | join("\u001f")' <<< "$row")"
     local spath member key try rpath of rounds norerun
-    IFS=$'\x1f' read -r -d '' kind seq started stage ended verdict rc summaries reason spath member key try rpath of rounds norerun <<< "$_f" || true
+    IFS=$'\x1f' read -r -d '' kind seq started stage ended verdict rc summaries reason spath member key try _ of rounds norerun <<< "$_f" || true
     norerun="${norerun%$'\n'}"
     # #2439: a try the engine ran again says which, of how many.
     local tries=""

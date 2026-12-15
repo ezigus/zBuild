@@ -164,6 +164,7 @@ assert_eq "[SPEC-7] inert_build summary: data.build_kind=inert_build (#1832)" "i
 assert_eq "[SPEC-7] inert_build summary: no verdict or disposition field (#2366)" "false" \
     "$(jq 'has("verdict") or has("disposition")' "$_spec7_summary" 2>/dev/null)"
 
+unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS   # SPEC-7's index is not the later cases'
 # SPEC-10: the result contract on the inert_build branch (#2366: contract 3).
 _s7_rc="$(jq -r '.result_contract // ""' "$_spec7_summary" 2>/dev/null)"
 assert_eq "[SPEC-10] inert_build summary: result_contract:3 present" "3" "$_s7_rc"
