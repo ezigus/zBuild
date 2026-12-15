@@ -76,7 +76,7 @@ print_test_section "A8: a lens finding carries accepted_if"
     printf 'keep\n' > core/x.sh && git add -A && git commit -q -m base
     git checkout -q -b feature && printf 'keep\nguard_off() { :; }\n' > core/x.sh && git commit -qam change ) >/dev/null 2>&1
   export ZBUILD_REPO_ROOT="$G" ZBUILD_CURRENT_STAGE=lens-red-team _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical"
-  ART="$TEST_TEMP_DIR/lens-art"; mkdir -p "$ART"
+  ART="$TEST_TEMP_DIR/lens-art/artifacts"; mkdir -p "$ART"
   printf 'diff --git a/core/x.sh b/core/x.sh\n+guard_off() { :; }\n' > "$ART/diff.patch"
   zb_test_change_record "$ART" > /dev/null
   zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" >> "$TEST_TEMP_DIR/lens-prompt"; zb_test_lens_lines "$LENS_REPLY" "$2"; }

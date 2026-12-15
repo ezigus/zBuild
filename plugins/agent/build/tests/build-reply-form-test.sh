@@ -58,7 +58,7 @@ source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
 export ZBUILD_CURRENT_STAGE=build
 set +e
 
-R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art"; mkdir -p "$R/scripts" "$A"
+R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art/artifacts"; mkdir -p "$R/scripts" "$A"
 ( cd "$R" && git init -q -b main && git config user.email t@t && git config user.name t
   printf 'main() { :; }\n' > scripts/zbuild && git add -A && git commit -q -m base
   git checkout -q -b feature && printf 'main() { :; }\nflag="$1"\n' > scripts/zbuild && printf 'x=1\n' > scripts/other.sh ) >/dev/null 2>&1

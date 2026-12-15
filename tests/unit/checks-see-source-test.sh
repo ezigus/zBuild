@@ -94,7 +94,7 @@ rm -f "$P"
     R="$TEST_TEMP_DIR/cs2/repo"; _repo "$R"; mkdir -p "$R/tests"
     printf '# Given\nh=a\n# When\nread_holder\n# Then\nassert_eq "[DSCLA-1] actor" "a" "$h"\n' > "$R/tests/h-test.sh"
     ( cd "$R" && git add -A && git commit -qm tests ) >/dev/null 2>&1
-    A="$TEST_TEMP_DIR/cs2/art"; D="$(_design_rec "$A")"
+    A="$TEST_TEMP_DIR/cs2/art/artifacts"; D="$(_design_rec "$A")"
     zb_test_stage_index "$A/idx.json" "design_records=$D"
     export ZBUILD_REPO_ROOT="$R" ZBUILD_STAGE_INPUTS="$A/idx.json"
     _ta_records_set "$A" add >/dev/null 2>&1
@@ -143,7 +143,7 @@ rm -f "$P" "$P.check"
     XR="$TEST_TEMP_DIR/cs4/repo"; _repo "$XR"
     ( cd "$XR" && printf 'body="$(list_any)"\n' >> h.sh && git commit -qam change ) >/dev/null 2>&1
     export ZBUILD_REPO_ROOT="$XR"
-    ART="$TEST_TEMP_DIR/cs4/art"; mkdir -p "$ART"
+    ART="$TEST_TEMP_DIR/cs4/art/artifacts"; mkdir -p "$ART"
     zb_test_issue_output "$ART" "$ISSUE" >/dev/null
     printf 'diff --git a/h.sh b/h.sh\n+body="$(list_any)"\n' > "$ART/diff.patch"
     zb_test_change_record "$ART" > /dev/null
@@ -169,7 +169,7 @@ assert_contains "[CS8] ...and the change" "$(_against)" "THE CHANGE"
 print_test_section "CS5: build's step check"
 rm -f "$P"
 (
-    AD="$TEST_TEMP_DIR/cs5/art"; D="$(_design_rec "$AD")"
+    AD="$TEST_TEMP_DIR/cs5/art/artifacts"; D="$(_design_rec "$AD")"
     R="$TEST_TEMP_DIR/cs5/repo"; _repo "$R"
     ( cd "$R" && printf 'body="$(by_actor)"\n' >> h.sh ) >/dev/null 2>&1
     export ZBUILD_REPO_ROOT="$R" ZBUILD_RUN_START_COMMIT="$(git -C "$R" rev-parse main)"

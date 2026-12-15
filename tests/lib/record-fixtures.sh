@@ -191,21 +191,20 @@ zb_test_stage_index() {
     ZBUILD_STAGE_INPUT_PATHS="$(jq -r '.inputs[] | if type == "array" then .[] else . end' "$_ix")"; export ZBUILD_STAGE_INPUT_PATHS
 }
 
-# zb_test_index_dir <dir> — the outputs in <dir> handed on as the dispatch
-# hands them (a stage reads records only through its input index, D-3): each
-# file matched to the output a stage file declares at that name, then
-# zb_test_stage_index; the index is <dir>/index.json, set as ZBUILD_STAGE_INPUTS.
+# zb_test_index_dir <artifacts dir> [stage] — the outputs in a run's artifacts
+# folder (<state>/artifacts) handed on by the engine's own writer, as the
+# dispatch hands them (a stage reads records only through its input index,
+# D-3): _inputs_stage_env, with every stage file's stage in the flow (or the
+# template's, when one is loaded). [stage] names the index (zb-test).
 zb_test_index_dir() {
-    local _d="$1" _m _rows _oi _op _f _n; local -a _pairs=(); local -A _byname=()
-    declare -F _registry_output_rows_v >/dev/null 2>&1 || source "$REPO_ROOT/core/plugin-registry/output-paths.sh"
+    local _d="${1%/}" _st="${2:-zb-test}" _m _id _flow=""
+    local IFS=$' \t\n'   # the dispatch's: a caller's IFS never splits the flow
+    [[ "${_d##*/}" == artifacts ]] || { echo "zb_test_index_dir: $_d is not a run's artifacts folder (<state>/artifacts), the only place the engine's writer reads" >&2; return 1; }
+    declare -F _inputs_stage_env >/dev/null 2>&1 || source "$REPO_ROOT/core/pipeline/input-resolve.sh"
     for _m in "${REPO_ROOT:?}"/config/stages/*.yaml ${ZBUILD_STAGES_ROOT:+"$ZBUILD_STAGES_ROOT"/*.yaml}; do
-        _rows=""; _registry_output_rows_v _rows "$_m" 2>/dev/null || continue
-        while IFS=$'\x1f' read -r _oi _op _; do [[ -n "$_oi" ]] && _byname[${_op##*/}]="$_oi"; done <<< "$_rows"
+        [[ -f "$_m" ]] || continue
+        _id="${_m##*/}"; _flow+="${_id%.yaml} "
     done
-    for _f in "$_d"/*; do
-        [[ -e "$_f" ]] || continue
-        _n="${_f##*/}"; [[ -n "${_byname[$_n]+x}" ]] && _pairs+=("${_byname[$_n]}=$_f")
-    done
-    zb_test_stage_index "$_d/index.json" ${_pairs[@]+"${_pairs[@]}"} || return 1
-    export ZBUILD_STAGE_INPUTS="$_d/index.json"
+    ZBUILD_INPUTS_FLOW="${ZBUILD_INPUTS_FLOW:-$_flow}" _inputs_stage_env "$_st" "${ZBUILD_PLUGINS_ROOT:-$REPO_ROOT/plugins}" "${_d%/*}" || return 1
+    export ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS
 }

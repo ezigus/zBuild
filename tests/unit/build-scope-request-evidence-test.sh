@@ -31,7 +31,7 @@ export ZBUILD_CURRENT_STAGE=build
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 export ZBUILD_RUN_ID="scope-evidence" ZBUILD_STAGE_TRY=1 ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
-A="$TEST_TEMP_DIR/art"; mkdir -p "$A"
+A="$TEST_TEMP_DIR/art/artifacts"; mkdir -p "$A"
 _f1=""; _f2=""; _f3=""
 zb_rec_new_v _f1 "$A/test-author-records.json" test-author finding TAORDR "order-test.sh fails" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null
 zb_rec_new_v _f2 "$A/test-author-records.json" test-author finding TAORDR "a1.sh fails" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null

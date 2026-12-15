@@ -171,7 +171,7 @@ print_test_section "Q5: a review lens quotes each finding"
     # shellcheck source=../../plugins/agent/review-lens/plugin.sh
     source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
     export ZBUILD_REPO_ROOT="$XR"
-    ART="$TEST_TEMP_DIR/q5"; mkdir -p "$ART"
+    ART="$TEST_TEMP_DIR/q5/artifacts"; mkdir -p "$ART"
     printf '%s\n' 'diff --git a/scripts/cfg.sh b/scripts/cfg.sh' '-refuse_missing_config() { [[ -f "$1" ]] || return 2; }' '+refuse_missing_config() { [[ -r "$1" ]] || return 3; }' > "$ART/diff.patch"
     zb_test_change_record "$ART" > /dev/null
     printf 'scope: all\n' > "$TEST_TEMP_DIR/q5-scope.md"

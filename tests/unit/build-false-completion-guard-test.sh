@@ -144,7 +144,7 @@ router_rc=0
 build_verdict=""
 
 # #2677: build's own findings are records in its artifact folder.
-artifact_dir="$TEST_TEMP_DIR/spec7-art"; mkdir -p "$artifact_dir"
+artifact_dir="$TEST_TEMP_DIR/spec7-art/artifacts"; mkdir -p "$artifact_dir"
 # The test the finding is about, as test-author records it (audit D5/F22).
 _tfr=""; zb_rec_new_v _tfr "$artifact_dir/test-author-records.json" test-author test TAFAIL "the failing test" '{"type":"test-file","file":"tests/unit/failing-test.sh","requirements":[]}' > /dev/null
 zb_test_index_dir "$artifact_dir"   # its inputs, as the dispatch hands them on (D-3)

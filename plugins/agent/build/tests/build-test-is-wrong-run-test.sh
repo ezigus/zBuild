@@ -41,7 +41,7 @@ route_to_model_loop() {
     _ROUTE_LOOP_ITERATIONS=1; _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"; _ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"
     printf '%s\n' "$MOCK_REPLY" > "$AD/build-reply.txt"; return 0
 }
-R="$TEST_TEMP_DIR/repo"; AD="$TEST_TEMP_DIR/art"; mkdir -p "$R/tests" "$AD"
+R="$TEST_TEMP_DIR/repo"; AD="$TEST_TEMP_DIR/art/artifacts"; mkdir -p "$R/tests" "$AD"
 ( cd "$R" && git init -q && git config user.email t@zbuild && git config user.name t \
   && echo seed > tests/seed.txt && git add -A && git commit -q -m seed ) >/dev/null 2>&1
 export ZBUILD_REPO_ROOT="$R"

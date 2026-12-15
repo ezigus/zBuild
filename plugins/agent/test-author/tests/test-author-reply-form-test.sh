@@ -66,7 +66,7 @@ source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
 export ZBUILD_CURRENT_STAGE=test-author
 set +e
 
-R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art"; mkdir -p "$R/scripts" "$R/tests/unit" "$A"
+R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art/artifacts"; mkdir -p "$R/scripts" "$R/tests/unit" "$A"
 ( cd "$R" && git init -q -b main && git config user.email t@t && git config user.name t
   printf 'read_flag() { flag="$1"; }\n' > scripts/zbuild && git add -A && git commit -q -m base
   git checkout -q -b feature
@@ -182,7 +182,7 @@ assert_eq "[TR7] an empty reply file with prose last words: taken as no answer, 
 unset _ROUTE_LOOP_LAST_RESPONSE
 
 # ── TR9 ──────────────────────────────────────────────────────────────────────
-A9="$TEST_TEMP_DIR/art9"; mkdir -p "$A9"; printf 'other() { :; }\n' > "$R/scripts/other"
+A9="$TEST_TEMP_DIR/art9/artifacts"; mkdir -p "$A9"; printf 'other() { :; }\n' > "$R/scripts/other"
 printf 'outside\n' > "$TEST_TEMP_DIR/outside.txt"
 zb_test_design "$A9" $'DSFLAG: proposed — the flag is kept\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --flag 7\nparts: Then: 7 is kept\n\nDSWIRE: proposed — the CLI\ntype: wiring\nfiles: scripts/zbuild, scripts/other, ../outside.txt' > /dev/null
 _dg9() { local o=""; _TA_CONTRACT_DIR=""; zb_test_index_dir "$A9"; _ta_test_items_v o "$A9"; printf '%s' "${o#*wires:}"; }

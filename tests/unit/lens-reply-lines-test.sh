@@ -47,7 +47,7 @@ printf '    Darwin)  ZBUILD_PLATFORM=macos ;;\n' > "$_zbp_inject"
 echo "second line"
 EOF
 export ZBUILD_REPO_ROOT="$R"
-A="$TEST_TEMP_DIR/art"; mkdir -p "$A"
+A="$TEST_TEMP_DIR/art/artifacts"; mkdir -p "$A"
 printf 'diff --git a/tests/guard.sh b/tests/guard.sh\n+echo "second line"\n' > "$A/diff.patch"
 zb_test_change_record "$A" > /dev/null
 zb_test_issue_output "$A" "Guard the platform line. The host is the target." >/dev/null

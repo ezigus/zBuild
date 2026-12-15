@@ -70,7 +70,7 @@ G="$TEST_TEMP_DIR/repo"; mkdir -p "$G/core"
   git checkout -q -b feature && printf 'keep\nguard_off() { :; }\n[[ -n "$SAFE" ]] || exit 1\n' > core/x.sh && git commit -qam change ) >/dev/null 2>&1
 export ZBUILD_REPO_ROOT="$G" ZBUILD_CURRENT_STAGE=lens-red-team
 export _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical"
-ART="$TEST_TEMP_DIR/art"; mkdir -p "$ART"
+ART="$TEST_TEMP_DIR/art/artifacts"; mkdir -p "$ART"
 printf 'diff --git a/core/x.sh b/core/x.sh\n+guard_off() { :; }\n' > "$ART/diff.patch"
 zb_test_change_record "$ART" > /dev/null
 

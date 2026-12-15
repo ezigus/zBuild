@@ -60,6 +60,8 @@ extends: null
 defaults:
   strategy: fanout
 stages:
+  - id: design
+    gate: auto
   - id: test-author
     gate: auto
 YAML

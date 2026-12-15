@@ -147,7 +147,7 @@ assert_eq "[BR3] a records file build cannot write ends the try broken" "broken"
 assert_contains "[BR3] ...saying why, in the records library's words" "$(jq -r '.reason' "$A/build-summary.json" 2>/dev/null)" "build-records.json"
 
 # ── BR20 ─────────────────────────────────────────────────────────────────────
-A10="$TEST_TEMP_DIR/br10"; mkdir -p "$A10"; _w10=""
+A10="$TEST_TEMP_DIR/br10/artifacts"; mkdir -p "$A10"; _w10=""
 ZBUILD_RUN_ID=b10 ZBUILD_STAGE_TRY=1 zb_rec_new_v _w10 "$A10/build-records.json" build change BUSTEP "adds the flag" \
     '{"type": "step-work", "step": "DSSTEP-1", "quote": "core/z.sh | flag=1"}' > /dev/null
 zb_test_index_dir "$A10"
@@ -158,11 +158,11 @@ assert_eq "[BR20] a finding naming the file its step work quotes is about that c
 # ── BR21 (review on #2725) ───────────────────────────────────────────────────
 # A records file that cannot be read fails the write, named — never read as
 # "about nothing" and refused as the finding's shape.
-printf '{"records": [' > "$A10/intake-records.json"
+printf '{"records": [' > "$A10/test-records.json"   # a stage in the run's flow
 zb_test_index_dir "$A10"
 _rc21=0; _build_findings_set "$A10" all $'\x1fyou changed core/z.sh: it was put back' || _rc21=$?
 assert_eq "[BR21] a records file that cannot be read fails the write, named" "1|yes" \
-    "$_rc21|$([[ "$_BUILD_REC_FAIL" == *intake-records.json* ]] && echo yes || echo "no: $_BUILD_REC_FAIL")"
+    "$_rc21|$([[ "$_BUILD_REC_FAIL" == *test-records.json* ]] && echo yes || echo "no: $_BUILD_REC_FAIL")"
 
 # ── BR22 (F29) ───────────────────────────────────────────────────────────────
 # Others' records are found only through the input index; build's own file it
@@ -184,7 +184,7 @@ assert_eq "[BR22] build's own file it reads itself" "$_w22" "${_v22%%$'\x1f'*}"
 
 # ── BR23 (review on #2725) ───────────────────────────────────────────────────
 # With no records file to read, what comes in on stdin is never read as one.
-A23="$TEST_TEMP_DIR/br23"; mkdir -p "$A23"; zb_test_stage_index "$TEST_TEMP_DIR/br23-index.json"
+A23="$TEST_TEMP_DIR/br23/artifacts"; mkdir -p "$A23"; zb_test_stage_index "$TEST_TEMP_DIR/br23-index.json"
 _v23=""; ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/br23-index.json" _BUILD_STEP_IDS=" DSSTEP-1 " _build_findings_about_v _v23 "$A23" $'\x1fyou changed src/a.sh: it was put back' \
     <<< '{"records":[{"id":"XXSTDN-1","kind":"change","state":"open","fields":{"files":["src/a.sh"]}}]}'
 assert_eq "[BR23] stdin is never read as a records file: the try's steps" "DSSTEP-1" "${_v23%%$'\x1f'*}"

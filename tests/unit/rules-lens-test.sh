@@ -83,7 +83,7 @@ _fixture() {   # <dir> <with rules: yes|no> — a repository and a branch that p
       printf 'ls | head -1\n' >> a.sh; /usr/bin/git commit -qam change ) >/dev/null 2>&1   # sigpipe-ok: the fixture plants the broken rule
 }
 _lens() {   # <repo> — run the rules lens once; its first prompt is in $TEST_TEMP_DIR/prompt
-    local r="$1" b="$TEST_TEMP_DIR/blocks-${1##*/}" a="$TEST_TEMP_DIR/art-${1##*/}"
+    local r="$1" b="$TEST_TEMP_DIR/blocks-${1##*/}" a="$TEST_TEMP_DIR/art-${1##*/}/artifacts"
     mkdir -p "$b/state" "$a"; : > "$TEST_TEMP_DIR/prompt"
     _stage_block_from_repo review_lenses "$r" > "$b/from-repo.md" 2>/dev/null
     _stage_blocks_write_pw_rules "$b" review_lenses "$b/state" "$b/no-manifest.yaml" "$b/plugins" "" "$r" 2>/dev/null
@@ -112,7 +112,7 @@ assert_contains "[RL4] ...said to be the default rules" "$_p" "has no .zbuild/ru
 print_test_section "RL5: a broken rule is kept as a quoted finding"
 REPLY='{"score":4,"findings":[{"severity":"medium","category":"rules","file":"a.sh","quote":"ls | head -1","message":"breaks the rule: Never pipe into a bare `head` in any .sh file.","trigger":"any run of a.sh whose ls output is longer than one line","accepted_if":"a.sh reads ls without a pipe into head"}]}'   # sigpipe-ok: the model's finding quotes the planted line
 _lens "$TEST_TEMP_DIR/with"
-_r="$TEST_TEMP_DIR/art-with/lens-rules-records.json"
+_r="$TEST_TEMP_DIR/art-with/artifacts/lens-rules-records.json"
 # #2679: its findings are records; one whose quote is not in the change is never written.
 assert_eq "[RL5] one finding, checked (its quote is in the change)" "1" "$(jq -r '[.records[] | select(.kind == "finding")] | length' "$_r" 2>/dev/null)"
 assert_contains "[RL5] it names the rule it breaks" "$(jq -r '.records[0].text' "$_r" 2>/dev/null)" "Never pipe into a bare \`head\`"
