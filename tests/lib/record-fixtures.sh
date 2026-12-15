@@ -191,7 +191,7 @@ zb_test_stage_index() {
     ZBUILD_STAGE_INPUT_PATHS="$(jq -r '.inputs[] | if type == "array" then .[] else . end' "$_ix")"; export ZBUILD_STAGE_INPUT_PATHS
 }
 
-# zb_test_index_dir <dir> — the records files in <dir> handed on as the dispatch
+# zb_test_index_dir <dir> — the outputs in <dir> handed on as the dispatch
 # hands them (a stage reads records only through its input index, D-3): each
 # file matched to the output a stage file declares at that name, then
 # zb_test_stage_index; the index is <dir>/index.json, set as ZBUILD_STAGE_INPUTS.
@@ -202,7 +202,7 @@ zb_test_index_dir() {
         _rows=""; _registry_output_rows_v _rows "$_m" 2>/dev/null || continue
         while IFS=$'\x1f' read -r _oi _op _; do [[ -n "$_oi" ]] && _byname[${_op##*/}]="$_oi"; done <<< "$_rows"
     done
-    for _f in "$_d"/*-records.json; do
+    for _f in "$_d"/*; do
         [[ -e "$_f" ]] || continue
         _n="${_f##*/}"; [[ -n "${_byname[$_n]+x}" ]] && _pairs+=("${_byname[$_n]}=$_f")
     done
