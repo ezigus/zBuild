@@ -211,8 +211,9 @@ assert_eq "[#2142] an unmeasured slow red file is reported red" "tests/unit/slow
 assert_eq "[#2142] …and the guard exits 1" "1" "$f_rc"
 # The measurement reaches the probe through the DECLARED test_timing input
 # (ZBUILD_STAGE_INPUTS), as it reaches the gate — not an ambient env var.
-printf 'file 1600 %s/tests/unit/slow-red-test.sh\n' "$REPO" > "$TEST_TEMP_DIR/timing2.log"
-printf '{"inputs":{"test_timing":"%s"}}\n' "$TEST_TEMP_DIR/timing2.log" > "$TEST_TEMP_DIR/si-2142.json"
+mkdir -p "$TEST_TEMP_DIR/t2/artifacts" "$TEST_TEMP_DIR/t3/artifacts"
+printf 'file 1600 %s/tests/unit/slow-red-test.sh\n' "$REPO" > "$TEST_TEMP_DIR/t2/artifacts/test-timing.log"
+zb_test_stage_index "$TEST_TEMP_DIR/si-2142.json" "test_timing=$TEST_TEMP_DIR/t2/artifacts/test-timing.log"
 set +e; g_out="$(ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_TEST_FILE_TIMEOUT=10 ZBUILD_NEGCTL_TIMING_LOG="" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/si-2142.json" _build_guard_false_completion "tests/unit/slow-red-test.sh" "$REPO" 2>/dev/null)"; g_rc=$?; set -e
 assert_eq "[#2142] a measured slow red file (via test_timing input) is reported red" "tests/unit/slow-red-test.sh" "$g_out"
 # review on PR #2147: the case above passes on the floor alone. What the
@@ -225,8 +226,8 @@ sleep 30
 exit 1
 EOF
 chmod +x "$REPO/tests/unit/hang-test.sh"
-printf 'file 1000 %s/tests/unit/hang-test.sh\n' "$REPO" > "$TEST_TEMP_DIR/timing3.log"
-printf '{"inputs":{"test_timing":"%s"}}\n' "$TEST_TEMP_DIR/timing3.log" > "$TEST_TEMP_DIR/si-2142b.json"
+printf 'file 1000 %s/tests/unit/hang-test.sh\n' "$REPO" > "$TEST_TEMP_DIR/t3/artifacts/test-timing.log"
+zb_test_stage_index "$TEST_TEMP_DIR/si-2142b.json" "test_timing=$TEST_TEMP_DIR/t3/artifacts/test-timing.log"
 _t0=$SECONDS
 set +e; h_out="$(ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_TEST_FILE_TIMEOUT=10 ZBUILD_NEGCTL_TIMING_LOG="" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/si-2142b.json" _build_guard_false_completion "tests/unit/hang-test.sh" "$REPO" 2>/dev/null)"; h_rc=$?; set -e
 _el=$(( SECONDS - _t0 ))

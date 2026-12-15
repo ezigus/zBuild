@@ -175,9 +175,10 @@ print_test_section "UR8: the PR description, by the same rule"
 source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh" >/dev/null 2>&1
 P8="$TEST_TEMP_DIR/p8"; mkdir -p "$P8/artifacts" "$P8/runtime"
 printf '{"data":{"unclear":["UNCLEAR RQ-81 | \\"old\\" | a or b | ASSUMED: a"]}}\n' > "$P8/artifacts/intake-result.json"
-printf '{"data":{"unclear":["UNCLEAR RQ-82 | \\"notes\\" | a or b | ASSUMED: a"]}}\n' > "$P8/artifacts/notes.json"
+# An earlier output that is no stage result (design's records file), holding such a list.
+printf '{"data":{"unclear":["UNCLEAR RQ-82 | \\"notes\\" | a or b | ASSUMED: a"]}}\n' > "$P8/artifacts/design-records.json"
 touch "$P8/runtime/run-start"; touch -r "$P8/runtime/run-start" "$P8/artifacts/intake-result.json"
-jq -n --arg a "$P8/artifacts/intake-result.json" --arg b "$P8/artifacts/notes.json" '{inputs:{intake_result:$a, notes:$b}}' > "$P8/inputs.json"
+zb_test_stage_index "$P8/inputs.json" "$P8/artifacts"
 _p8=""; _p8="$(state_dir="$P8" ZBUILD_STAGE_INPUTS="$P8/inputs.json" _pr_open_questions)"
 assert_not_contains "[UR8] a result from before this run's start is not shown" "$(_shown "$_p8")" "RQ-81"
 assert_not_contains "[UR8] a file that is no stage result is not read" "$(_shown "$_p8")" "RQ-82"
