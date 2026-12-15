@@ -348,6 +348,9 @@ _bad empty "" "is empty"
 _bad notjson "{not json" "is not a records file"
 _bad twovalues "$_good$_good" "is not a records file"
 _bad oldschema "$(jq -c '.schema = 1' <<< "$_good")" "schema is not 2"
+# D-3 (decided with the user 2026-12-15): a finding in the form before audit A2
+# (kinds, no about and fix) is no record of the rules: refused like any fault.
+_bad prea2 "$(jq -c '.records[0].fields = {"kinds": ["change"]}' <<< "$_good")" "has no field kinds"
 _bad noby "$(jq -c 'del(.by)' <<< "$_good")" "names no stage (by)"
 _bad records "$(jq -c '.records = {}' <<< "$_good")" "its records must be a list"
 _bad answers "$(jq -c '.answers = null' <<< "$_good")" "its answers must be a list"

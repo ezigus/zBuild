@@ -8,11 +8,11 @@
 #
 # K1 [change] the shared readings (ZB_REC_JQ): a live finding is one in a
 #             state its kind does not close; the same claim skips a closed one
-#             that never moves back (void); raised again, a closed one that
-#             does (shut) moves back to the kind's first state
+#             that never moves back (void), and one that does (shut): raised
+#             again, either is a new finding (D-3: a closed one is never reopened)
 # K2 [change] a check's findings this try (zb_stage_findings_set) are made of
 #             the finding kind; one not found again is moved to the closed
-#             state that moves back; found again, it moves back
+#             state that moves back; found again, a new finding (D-3)
 # K3 [change] a validator's take (zb_stage_validator_close) closes a live one
 #             it did not raise again, in the closed state that moves back
 # K4 [change] a stage owes an answer to a live finding whose fix is a kind it
@@ -82,9 +82,8 @@ zb_rec_move "$BU" build "$_f" standing
 assert_eq "[K1] ...and a standing one" "true" "$(_j '$r | rec_live')"
 zb_rec_move "$BU" build "$_f" shut
 assert_eq "[K1] a shut one is not" "false" "$(_j '$r | rec_live')"
-assert_eq "[K1] raised again, a shut one moves back to raised" \
-    '{"op":"move","id":"BUCHCK-1","at":"shut","to":"raised"}' \
-    "$(_j '{op: "new", kind: "flag", fields: $r.fields} | rec_raise($have)')"
+assert_eq "[K1] raised again, a shut one is a new finding" "\"new\"" \
+    "$(_j '{op: "new", kind: "flag", fields: $r.fields} | rec_raise($have) | .op')"
 zb_rec_move "$BU" build "$_f" raised; zb_rec_move "$BU" build "$_f" void
 assert_eq "[K1] a void one is never the same claim" "null" "$(_j '$r | f_same($have)')"
 
@@ -98,14 +97,14 @@ assert_eq "[K2] a check's finding is made of the finding kind, raised" "flag|rai
 zb_stage_findings_set "$B2" build BUSCRP build-check change ""
 assert_eq "[K2] not found again: shut" "shut" "$(jq -r '[.records[] | select(.fields.check == "build-check")][0].state' "$B2")"
 zb_stage_findings_set "$B2" build BUSCRP build-check change "$_items"
-assert_eq "[K2] found again: raised under its id" "1|raised" \
-    "$(jq -r '[.records[] | select(.fields.check == "build-check")] | "\(length)|\(.[0].state)"' "$B2")"
+assert_eq "[K2] found again: a new finding, raised; the shut one as it was" "2|shut|raised" \
+    "$(jq -r '[.records[] | select(.fields.check == "build-check")] | "\(length)|\(.[0].state)|\(.[1].state)"' "$B2")"
 
 # ── K3 ───────────────────────────────────────────────────────────────────────
-zb_rec_move "$B2" build BUSCRP-1 standing
+zb_rec_move "$B2" build BUSCRP-2 standing
 zb_stage_validator_close "$B2" build "build-" '[]'
 assert_eq "[K3] a standing finding the take did not raise again is shut" "shut" \
-    "$(jq -r '[.records[] | select(.fields.check == "build-check")][0].state' "$B2")"
+    "$(jq -r '[.records[] | select(.fields.check == "build-check")][1].state' "$B2")"
 
 # ── K4 ───────────────────────────────────────────────────────────────────────
 A4="$TEST_TEMP_DIR/a4"; mkdir -p "$A4"; _g=""
