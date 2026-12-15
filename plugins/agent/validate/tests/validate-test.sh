@@ -275,16 +275,14 @@ fi
 # #2364: the deploy result is found by what it says (whether anything was
 # deployed), whatever the index calls it and wherever it sits.
 _v2_run run16 0; _run16="$_V2_DIR"
-_E16="$_run16/elsewhere/artifacts"; mkdir -p "$_E16"
-printf '{"result_contract":3,"outcome":"pass","reason":"other","data":{"pr_url":"x"}}\n' > "$_E16/pr-result.json"
+_E16="$_run16/elsewhere/artifacts"; mkdir -p "$_E16"; printf '{"result_contract":3,"outcome":"pass","reason":"other","data":{"pr_url":"x"}}\n' > "$_E16/pr-result.json"
 zb_test_deploy_output "$_E16" pass "deployed" "" "" true >/dev/null
 zb_test_stage_index "$_run16/stage-inputs/validate.json" "pr_result=$_E16/pr-result.json" "deploy_result=$_E16/deploy-result.json"
 _MOCK_HC_RC=0
 ZBUILD_DRY_RUN=0 _validate_agent_run_inner "$_run16/state.json" >/dev/null 2>&1 || true
 assert_eq "[SPEC-16] the deploy result is found by what it says, among the earlier outputs" "pass" \
     "$(jq -r '.outcome // empty' "$_run16/artifacts/validate-result.json" 2>/dev/null)"
-_E16b="$_run16/other/artifacts"; mkdir -p "$_E16b"; cp "$_E16/pr-result.json" "$_E16b/"
-zb_test_stage_index "$_run16/stage-inputs/validate.json" "pr_result=$_E16b/pr-result.json"
+_E16b="$_run16/other/artifacts"; mkdir -p "$_E16b"; cp "$_E16/pr-result.json" "$_E16b/"; zb_test_stage_index "$_run16/stage-inputs/validate.json" "pr_result=$_E16b/pr-result.json"
 ZBUILD_DRY_RUN=0 _validate_agent_run_inner "$_run16/state.json" >/dev/null 2>&1 || true
 assert_eq "[SPEC-16] an output that is not a deploy result is not taken for one" "broken" \
     "$(jq -r '.outcome // empty' "$_run16/artifacts/validate-result.json" 2>/dev/null)"

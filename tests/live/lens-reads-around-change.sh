@@ -91,12 +91,17 @@ SD="$WORK/state"; ART="$SD/artifacts"; mkdir -p "$ART" "$SD/stage-inputs"
 git -C "$TGT" diff HEAD~1 HEAD > "$ART/diff.patch"
 printf 'Add a helper to scripts/sync.sh that returns the remote default branch.\n' > "$SD/intake.md"
 printf '+ scripts/sync.sh\n' > "$SD/scope-manifest.md"
-jq -n --arg i "$SD/intake.md" --arg s "$SD/scope-manifest.md" --arg p "$ART/diff.patch" \
-    '{inputs:{intake_goal:$i, scope_manifest:$s, diff_patch:$p}}' > "$SD/stage-inputs/review-lens.json"
 printf '{"schema_version":1,"run_id":"lens-live","issue":0}\n' > "$SD/pipeline-state.json"
 
+# The index as the dispatch makes it: the engine's own writer.
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../core/pipeline/input-resolve.sh
+source "$REPO_ROOT/core/pipeline/input-resolve.sh"
+ZBUILD_INPUTS_FLOW="intake build lens-correctness" _inputs_stage_env lens-correctness "$REPO_ROOT/plugins" "$SD" \
+    || { echo "lens-reads-around-change: the engine's writer made no index" >&2; exit 1; }
+export ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS
 export ZBUILD_STATE_DIR="$SD" ZBUILD_ARTIFACT_DIR="$ART" ZBUILD_REPO_ROOT="$TGT"
-export ZBUILD_STAGE_INPUTS="$SD/stage-inputs/review-lens.json"
 export ZBUILD_PLUGIN_DIR="$REPO_ROOT/plugins/agent/review-lens"
 export ZBUILD_CURRENT_STAGE="lens-correctness"
 export ZBUILD_EVENTS_DIR="$SD/events" ZBUILD_EVENTS_JSONL="$SD/events/events.jsonl"

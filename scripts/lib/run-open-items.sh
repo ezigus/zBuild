@@ -110,8 +110,7 @@ open_items_render() {
 }
 
 # The questions the run could not settle (#2508, #2571, ADR-064 §4, ADR-069
-# §12): design's, read from the design it writes, artifacts/design.md (its
-# manifest's path), and every other stage's, from its result's data.unclear —
+# §12): every stage's, design's included, from its result's data.unclear —
 # the results this run wrote, as open_items_json reads them.
 # shellcheck source=unclear.sh
 source "${BASH_SOURCE[0]%/*}/unclear.sh"
@@ -126,7 +125,7 @@ open_items_questions() {
 open_items_questions_v() {
     local -a _oiq_r=()
     zb_unclear_results_in_v _oiq_r "$2/artifacts" "$2/runtime/run-start"
-    zb_unclear_markdown_v "$1" "$2/artifacts/design.md" ${_oiq_r[@]+"${_oiq_r[@]}"}
+    zb_unclear_markdown_v "$1" ${_oiq_r[@]+"${_oiq_r[@]}"}
 }
 
 # open_items_questions_text <state_dir> — the questions section for a terminal
@@ -135,7 +134,7 @@ open_items_questions_v() {
 open_items_questions_text() {
     local -a _oqt_r=(); local _oqt
     zb_unclear_results_in_v _oqt_r "$1/artifacts" "$1/runtime/run-start"
-    zb_unclear_text_v _oqt "$1/artifacts/design.md" ${_oqt_r[@]+"${_oqt_r[@]}"}
+    zb_unclear_text_v _oqt ${_oqt_r[@]+"${_oqt_r[@]}"}
     [[ -n "$_oqt" ]] && printf '%s\n' "$_oqt"
     return 0
 }

@@ -191,17 +191,13 @@ _zb_unclear_retired_v() {
     _zur="**Questions $2 retired** (its check found the issue answers them, or no longer needs them):"$'\n'"$_zur_x"
 }
 
-# zb_unclear_markdown_v <var> <design_md> [result_json...] — the questions
-# section of every report: design's, from its design file, then each result's
-# (data.unclear), what its check retired (data.unclear_dropped) and the
+# zb_unclear_markdown_v <var> [result_json...] — the questions section of
+# every report: each result's (data.unclear; design's too, from its records), what its check retired (data.unclear_dropped) and the
 # suspicions a lens left open (data.suspected, #2584), under the stage's name. Empty when there is none.
 zb_unclear_markdown_v() {
     local -n _zum_out="$1"; local -a _zum=(); local _zum_s _zum_f _zum_st
     _zum_out=""
-    zb_unclear_lines_v _zum "${2:-}"
-    _zb_unclear_section_v _zum_s design _zum
-    [[ -n "$_zum_s" ]] && _zum_out="$_zum_s"
-    for _zum_f in "${@:3}"; do
+    for _zum_f in "${@:2}"; do
         zb_unclear_result_lines_v _zum "$_zum_f"
         _zum_st="${_zum_f##*/}"; _zum_st="${_zum_st%.json}"; _zum_st="${_zum_st%-result}"; _zum_st="${_zum_st%-verdict}"
         _zb_unclear_section_v _zum_s "$_zum_st" _zum
@@ -262,7 +258,7 @@ _zb_unclear_suspected_v() {
 # terminal: the model's words as they are, never escaped for markdown.
 zb_unclear_text_v() { local _ZB_UNCLEAR_ESC=_zb_unclear_as_is_v; zb_unclear_markdown_v "$@"; }
 
-# zb_unclear_markdown <design_md> [result_json...] — the same, printed.
+# zb_unclear_markdown [result_json...] — the same, printed.
 zb_unclear_markdown() {
     local _zm; zb_unclear_markdown_v _zm "$@"
     [[ -n "$_zm" ]] && printf '%s\n' "$_zm"

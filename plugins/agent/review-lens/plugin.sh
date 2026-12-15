@@ -262,7 +262,7 @@ _review_lens_run_inner() {
     # Its open suspicions go in its result too, for the reports a person reads
     # (data.suspected, #2584); what its take left out, in data.notes.
     local _rl_data _rl_uq _rl_src=/dev/null; [[ -s "$rec" ]] && _rl_src="$rec"
-    _rl_unclear_data_v _rl_uq "$rec"
+    zb_unclear_records_data_v _rl_uq "$rec"
     # One pass gives the outcome (its first line), the findings whose type
     # changes (its second: rl_notes) and the result's data.
     _rl_all="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --slurpfile d "$_rl_src" --argjson uq "$_rl_uq" --arg n "$lens" --arg notes "${_ZB_REC_TAKE_NOTES:-}${_RL_CHECK_NOTE:+$_RL_CHECK_NOTE$'\n'}" \

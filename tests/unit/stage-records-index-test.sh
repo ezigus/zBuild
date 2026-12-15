@@ -29,6 +29,10 @@
 #              (ZBUILD_STAGE_INPUT_PATHS, a path a line, in the index's order),
 #              and a search of a stage's earlier outputs lists them from it with
 #              no process (audit D2/D3: ADR-065, a search an input, not a jq)
+# RI8 [change] the index lists the outputs in the flow's order — an earlier
+#              stage's first, a stage's in its stage file's order — so the first
+#              match a reader takes is the earliest stage's, never the order a
+#              hash happens to give (decided with the user 2026-12-15; ADR-055)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -187,6 +191,28 @@ _r7=(); PATH="" _eo_candidates_v _r7
 assert_eq "[RI7] a search lists them from it, a quote and a space kept, no process" \
     "$ZBUILD_STAGE_INPUT_PATHS" "$(printf '%s\n' ${_r7[@]+"${_r7[@]}"})"
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS
+
+print_test_section "RI8: the index in the flow's order"
+_R8="$TEST_TEMP_DIR/r8"; mkdir -p "$_R8/artifacts"
+for _f in validate-summary.md test-timing.log test-output.log deploy-summary.md lint-result.json persist-summary.md hydrate-summary.md; do
+    printf '{"x":1}\n' > "$_R8/artifacts/$_f"
+done
+_ri8() {   # <flow> → the index's keys, a space between, as the dispatch writes it
+    ( unset _TPL_STAGES ZBUILD_STAGES_ROOT   # the repository's stage files, the flow given
+      ZBUILD_INPUTS_FLOW="$1" _inputs_stage_env zb-test "$REPO_ROOT/plugins" "$_R8" >/dev/null 2>&1
+      jq -r '.inputs | keys_unsorted | join(" ")' "$ZBUILD_STAGE_INPUTS" )
+}
+assert_eq "[RI8] an earlier stage's outputs first, a stage's in its file's order" \
+    "validate_summary test_output_log test_timing deploy_summary lint_result persist_summary hydrate_summary" \
+    "$(_ri8 "validate test deploy lint-gate persist hydrate")"
+assert_eq "[RI8] ...and the other way round when the flow is" \
+    "hydrate_summary persist_summary lint_result deploy_summary test_output_log test_timing validate_summary" \
+    "$(_ri8 "hydrate persist lint-gate deploy test validate")"
+_ri8p="$( unset _TPL_STAGES ZBUILD_STAGES_ROOT
+          ZBUILD_INPUTS_FLOW="hydrate persist lint-gate deploy test validate" _inputs_stage_env zb-test "$REPO_ROOT/plugins" "$_R8" >/dev/null 2>&1
+          printf '%s' "${ZBUILD_STAGE_INPUT_PATHS//$_R8\/artifacts\//}" | tr '\n' ' ' )"
+assert_eq "[RI8] the paths handed on are in the same order" \
+    "hydrate-summary.md persist-summary.md lint-result.json deploy-summary.md test-output.log test-timing.log validate-summary.md" "$_ri8p"
 
 cleanup_test_env
 print_test_results

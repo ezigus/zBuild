@@ -32,8 +32,8 @@
 #   zb_unclear_results_in_v                the results in a folder that carry questions
 #   zb_unclear_markdown_v / zb_unclear_markdown   the reports' questions section
 # Only the raising stage retires its question: its own check judges what it
-# carried. Where its questions live: design's in its design file; any other
-# stage's in its result, data.unclear, an array of lines in the one form; the
+# carried. Where its questions live: in its records, and so in its result
+# (design's too, since D-3), data.unclear, an array of lines in the one form; the
 # ones its check retired in data.unclear_dropped, each with its WHY, QUOTE and
 # the question, so no retirement is silent: the reports show them as retired.
 # The reports' side is in unclear-report.sh.
@@ -419,4 +419,20 @@ zb_unclear_from_records_v() {
                why: ($w | sub("^(answered|not needed)\\s*:\\s*"; ""; "i")), quote: ($h.quote // .fields.quote // ""), question: line}])' "$3" 2>/dev/null)" || return 0
     _iqr_u="${_o%%$'\n'*}"; _iqr_d="${_o#*$'\n'}"
     [[ "$_o" == *$'\n'* ]] || _iqr_d="[]"
+}
+
+# zb_unclear_records_data_v <var> <records> — a stage's questions for its
+# result (the lens's, design's: D-3), in the shape every stage's has
+# (zb_unclear_from_records_v): {unclear,
+# unclear_dropped}, each only when it holds one; {} — and no jq (ADR-065) —
+# when its records hold no question.
+zb_unclear_records_data_v() {
+    local -n _rud="$1"; local _c="" _u="[]" _d="[]"
+    _rud="{}"
+    [[ -s "$2" ]] && IFS= read -r -d '' _c < "$2"
+    [[ "$_c" == *'"type":"question"'* ]] || return 0
+    zb_unclear_from_records_v _u _d "$2"
+    [[ "$_u" != "[]" ]] && _rud="{\"unclear\":$_u"
+    [[ "$_d" != "[]" ]] && { [[ "$_rud" == "{}" ]] && _rud="{\"unclear_dropped\":$_d" || _rud+=",\"unclear_dropped\":$_d"; }
+    [[ "$_rud" == "{}" ]] || _rud+="}"
 }

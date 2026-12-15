@@ -13,7 +13,7 @@
 676|core/pipeline/verdict.sh
 650|core/plugin-registry/manifest-validation.sh
 1981|core/router/route.sh
-509|plugins/agent/validate/tests/validate-test.sh
+508|plugins/agent/validate/tests/validate-test.sh
 558|scripts/lib/artifact-render.sh
 1592|scripts/lib/cleanup.sh
 502|scripts/lib/llm-agent.sh
@@ -28,7 +28,7 @@
 588|tests/unit/core-pipeline-template-test.sh
 528|tests/unit/doc-generate-test.sh
 772|tests/unit/map-strategy-test.sh
-529|tests/unit/monitor-v2-result-test.sh
+528|tests/unit/monitor-v2-result-test.sh
 523|tests/unit/persona-resolver-test.sh
-576|tests/unit/pr-delivery-v2-result-test.sh
+564|tests/unit/pr-delivery-v2-result-test.sh
 530|tests/unit/requires-core-resolution-test.sh

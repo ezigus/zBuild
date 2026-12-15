@@ -37,25 +37,11 @@ _review_lens_saved_notes() {
 _review_lens_write_result() {
     local out="$1" outcome="$2" reason="$3" notes="${4:-}" name uq
     name="${out##*/}"; name="${name%.json}"; name="${name#lens-}"
-    _rl_unclear_data_v uq "${out%.json}-records.json"
+    zb_unclear_records_data_v uq "${out%.json}-records.json"
     stage_result_write "$out" "$outcome" "$reason" \
         "$(jq -nc --arg n "$name" --arg pn "$notes" --argjson uq "$uq" '{name: $n, open_findings: 0} + (if $pn != "" then {partial_notes: $pn} else {} end) + $uq')" >/dev/null 2>&1 || true
 }
 
-# _rl_unclear_data_v <var> <records> — the lens's questions for its result, in
-# the shape every stage's has (zb_unclear_from_records_v): {unclear,
-# unclear_dropped}, each only when it holds one; {} — and no jq (ADR-065) —
-# when its records hold no question.
-_rl_unclear_data_v() {
-    local -n _rud="$1"; local _c="" _u="[]" _d="[]"
-    _rud="{}"
-    [[ -s "$2" ]] && IFS= read -r -d '' _c < "$2"
-    [[ "$_c" == *'"type":"question"'* ]] || return 0
-    zb_unclear_from_records_v _u _d "$2"
-    [[ "$_u" != "[]" ]] && _rud="{\"unclear\":$_u"
-    [[ "$_d" != "[]" ]] && { [[ "$_rud" == "{}" ]] && _rud="{\"unclear_dropped\":$_d" || _rud+=",\"unclear_dropped\":$_d"; }
-    [[ "$_rud" == "{}" ]] || _rud+="}"
-}
 
 # ─── _review_lens_interrupt_handler ──────────────────────────────────────────
 # Trap handler for SIGTERM/SIGINT: write disposition:interrupted and propagate.
