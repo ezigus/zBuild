@@ -205,8 +205,9 @@ assert_eq "[Q5] the lens is asked for a quote" "asked" "$(_l Q5p)"
 assert_eq "[Q5] a quote of a line the change removed counts too" "fail" "$(_l Q5b)"
 assert_contains "[Q5] a finding with no quote is asked again, and the answer counts" "$(_l Q5c)" "fail|2|"
 assert_contains "[Q5] ...told which finding" "$(_l Q5c)" "LRF000 has no quote"
-# #2598: the finding costs only itself — the lens fails on it, marked unchecked.
-assert_contains "[Q5] a quote its file does not hold, twice: the lens fails on it" "$(_l Q5d)" "fail|"
+# #2598: the finding costs only itself, marked unchecked; D-3 (audit D7): the
+# check judges it, and confirmed with no line that shows it, it is overturned.
+assert_contains "[Q5] a quote its file does not hold, twice: unchecked, then overturned by the check: the lens passes" "$(_l Q5d)" "pass|"
 assert_contains "[Q5] ...asked again saying which finding" "$(_l Q5d)" "LRF000's quote is not in scripts/cfg.sh"
 
 print_test_section "Q6: formatting aside (#2472)"
