@@ -185,6 +185,7 @@ _review_lens_run_inner() {
     local tier
     if ! tier="$(resolve_tier review-lens "$_RL_DIR")"; then
         # A result on every path (ADR-054, audit C1 of D-2; D-3).
+        stage_summary_write "$summary" "$by" "skip" "the ${lens} lens has no usable model tier, so it reviewed nothing" >/dev/null 2>&1 || true
         _review_lens_write_result "$out" misconfigured "the ${lens} lens has no usable model tier, so it reviewed nothing"
         return 1
     fi

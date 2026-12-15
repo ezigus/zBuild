@@ -10,6 +10,8 @@
 # RO2 [change] (review) a maker whose stage file cannot be read: its file is kept
 # RO3 [change] (D-3) the files are the run's records outputs, never found by a
 #     file name: a file no stage of the run declares is not touched
+# RO4 [change] (D-3 review, SRE) a restored file its maker cannot use (a
+#     finding in the form before A2) is not put back, and the restore says so
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -62,6 +64,14 @@ chmod a-r "$_m"
 ( _artifact_persist_drop_outdated_records "$D" )
 chmod u+r "$_m"
 assert_file_exists "[RO2] its records are kept: nothing is known about what it creates" "$D/keep-records.json"
+
+print_test_section "RO4: a file in the form before A2"
+export ZBUILD_INPUTS_FLOW="pre"; _stage pre PR "finding"
+( zb_rec_new_v _i "$D/pre-records.json" pre finding PRFND "an old finding" '{}' >/dev/null 2>&1 )
+jq '.records[0].fields.kinds = ["change"]' "$D/pre-records.json" > "$D/pre.tmp" && mv "$D/pre.tmp" "$D/pre-records.json"
+_ro4="$( ( _artifact_persist_drop_outdated_records "$D" ) 2>&1 )"
+assert_eq "[RO4] its maker could not use it: it is not put back" "no" "$([[ -e "$D/pre-records.json" ]] && echo yes || echo no)"
+assert_contains "[RO4] ...and the restore says so, naming the file" "$_ro4" "pre-records.json"
 
 print_test_results
 exit $((FAIL > 0))

@@ -451,6 +451,8 @@ assert_eq "[#2366] a critical problem the code already had does not fail the len
 out_d3t="$artifact_dir/lens-d3tier.json"
 set +e; ( export ZBUILD_REVIEW_LENS_TIER=T9; _review_lens_run_inner "d3tier" "$scope_manifest" "$evidence" "$out_d3t" "$artifact_dir" ) >/dev/null 2>&1; set -e
 assert_eq "[D-3] no usable tier: the lens writes a result, misconfigured" "misconfigured" "$(jq -r '.outcome // empty' "$out_d3t" 2>/dev/null)"
+assert_contains "[D-3] ...and its summary says so (a summary is written on every end)" \
+    "$(cat "${out_d3t%.json}-summary.md" 2>/dev/null)" "no usable model tier"
 
 cleanup_test_env
 print_test_results

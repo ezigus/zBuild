@@ -72,7 +72,9 @@ print_test_section "I7: the loop runs intake only when something waits on it"
 _unw() {   # the engine's skip check for intake, over the run's real stage files
     ( source "$REPO_ROOT/core/pipeline/cycle-orchestrator.sh" >/dev/null 2>&1
       _TPL_STAGES=(hydrate intake issue-check design test-author build test); unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
-      export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"; state_dir="$STATE_DIR"
+      export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
+      # shellcheck disable=SC2034  # read by _cycle_member_unwaited_v (cycle-state.sh)
+      state_dir="$STATE_DIR"
       _u=""; _cycle_member_unwaited_v _u intake
       if [[ -n "$_u" ]]; then printf '%s' "$_u"; else _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$STATE_DIR" intake; printf 'waits: %s' "$_w"; fi )
 }

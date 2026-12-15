@@ -31,7 +31,7 @@ _ZB_FIX_KINDS_JQ='def fixkinds: map({"code": "change", "test": "test", "design":
 # F2, F29; zb_stage_message_v): what Previous work draws for it, every finding
 # meant for it, the records of the kinds its manifest sees and its own. The
 # records files are those the input index names (zb_stage_index_records_v;
-# with no index, those in <own-file>'s folder) and <own-file> (written yet or
+# with no index, none: a stage run by hand is told so) and <own-file> (written yet or
 # not), each once, into <files-var>; the stage's manifest id and sees from <manifest>; the run's
 # makers and who sees each kind as the engine has them (records-seen.sh);
 # [extra]: ids its own job has it judge besides (zb_stage_message_v). rc 1

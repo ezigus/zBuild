@@ -374,13 +374,13 @@ assert_eq "[D18] ...each at most 500 characters" "yes" \
 # change are drawn as the reply form writes them in a prompt — an about: line
 # and a fix: line — never as JSON.
 E19="$T/d19/dasher-records.json"; mkdir -p "$T/d19"
-zb_rec_new_v _f19 "$E19" dasher finding DAENTR "the name is not checked" '{"about":"BUWORK-1","fix":"change"}' > /dev/null
+_f19=""; zb_rec_new_v _f19 "$E19" dasher finding DAENTR "the name is not checked" '{"about":"BUWORK-1","fix":"change"}' > /dev/null
 _p19="$(zb_rec_render_prompt "$(zb_rec_message engine build "$_f19" "" "$E19")" "$E19")"
 assert_contains "[D19] in a prompt a finding names the record it is about and the kind that must change" "$_p19" $'about: BUWORK-1\nfix: change'
 if [[ "$_p19" == *'"about"'* ]]; then assert_fail "[D19] ...never JSON" "$_p19"; else assert_pass "[D19] ...never JSON"; fi
 
 # ── D20 ──────────────────────────────────────────────────────────────────────
-zb_rec_new_v _f20 "$E19" dasher finding DAFAIL "a-test fails" '{"about":"BUWORK-1","fix":"test change"}' > /dev/null
+_f20=""; zb_rec_new_v _f20 "$E19" dasher finding DAFAIL "a-test fails" '{"about":"BUWORK-1","fix":"test change"}' > /dev/null
 _p20="$(zb_rec_render_prompt "$(zb_rec_message engine build "$_f20" "" "$E19")" "$E19")"
 _n20="Either a test or a change may fix this: the stage that keeps each is shown it too. Look only for a change of the kind you keep, and make it only if it is the right fix; if it is not, change nothing and answer not-mine, saying why."
 assert_contains "[D20] a finding naming several kinds: the stage is told each kind's stage is fixing it, to change only its own kind, and only if that is the right fix" "$_p20" "$_n20"
