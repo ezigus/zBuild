@@ -182,14 +182,9 @@ _cycle_iter_dispatch() {
     # renders e.g. `seq=1.2` instead of the per-stage cardinal. Empty label
     # means cardinal fallback (back-compat).
     local _cyc_pos=0
-    # DSCMBR-1 edge case (#1805): if _resume_first_iter is true but ALL members
-    # show "complete" in stage_statuses, there are two distinct scenarios:
-    # (A) This iteration FULLY COMPLETED before the interruption (iter entry exists
-    #     in cycle_iterations[$id].iter). Keep _resume_first_iter=true so the
-    #     DSCMBR-1 guard skips every member and populates the blob from persisted
-    #     verdicts. The function returns 0 and the outer loop advances to iter+1.
-    # (B) This iteration was NOT yet started (all statuses are from the prior
-    #     iteration). A fresh start: all members run, stage.start for the first.
+    # DSCMBR-1 (#1805): every member saved complete is either (A) this round done
+    # before the stop (its iter entry exists: the guard below passes over each
+    # member) or (B) a round not started (statuses are the last round's: all run).
     if [[ "$_resume_first_iter" == "true" ]]; then
         local _cid_nc=0 _cid_s _cid_st _cid_v _cid_rows
         _cid_rows="$(jq -r '. as $s | $ARGS.positional[] | "\(.)\u001f\($s.stage_statuses[.] // "pending")\u001f\($s.stage_verdicts[.] // "pass")"' \
@@ -197,11 +192,8 @@ _cycle_iter_dispatch() {
         while IFS=$'\x1f' read -r _cid_s _cid_st _cid_v; do
             [[ -n "$_cid_s" ]] || continue
             [[ "$_cid_st" == complete ]] || _cid_nc=$(( _cid_nc + 1 ))
-            # One that broke (stopped, or its result unusable: verdict error) is the
-            # run's broken member (audit D, S19; SRE review on D-1).
-            if [[ ( "$_cid_st" != complete && "$_cid_st" != pending ) || "$_cid_v" == error ]]; then
-                [[ " ${_CYCLE_BROKE_LAST:-} " == *" $_cid_s "* ]] || _CYCLE_BROKE_LAST+="$_cid_s "
-            fi
+            # One that broke (stopped, or its result unusable: verdict error) is the run's broken member (audit D, S19).
+            if [[ ( "$_cid_st" != complete && "$_cid_st" != pending ) || "$_cid_v" == error ]]; then [[ " ${_CYCLE_BROKE_LAST:-} " == *" $_cid_s "* ]] || _CYCLE_BROKE_LAST+="$_cid_s "; fi
         done <<< "$_cid_rows"
         if [[ "$_cid_nc" -eq 0 ]]; then
             # All members complete — distinguish scenarios A and B by checking

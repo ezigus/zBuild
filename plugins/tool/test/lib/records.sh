@@ -20,7 +20,7 @@ declare -F zb_id_prefix_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../
 # readers (decided with the user 2026-12-07).
 # shellcheck source=../../../../scripts/lib/stage-readers.sh
 declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-readers.sh"
-zb_reader_load change; zb_reader_load test
+zb_reader_load change; zb_reader_load test; zb_reader_load issue-text
 
 # _test_records_write <stage> <artifact_dir> <result_json> — the try's failures
 # (the result's data.failures, and _TEST_FP_FINDINGS / _TEST_SLOW_FINDINGS
@@ -90,7 +90,7 @@ _test_records_write() {
     # their closed states, from the kinds' rules.
     ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --argjson no "$_n" "${oth[@]+"${oth[@]}"}" --slurpfile res "$out" \
         --slurpfile kt "$_ZB_REC_RULES/test.json" --slurpfile kc "$_ZB_REC_RULES/change.json" --arg pre "$_tpx" --arg log "$art/test-output.log" \
-        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$ZB_REC_JQ$_ZB_REC_JQ_BASE$_ZB_FIX_KINDS_JQ$ZB_CHANGE_JQ$ZB_TEST_JQ"'
+        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$ZB_REC_JQ$_ZB_REC_JQ_BASE$_ZB_FIX_KINDS_JQ$ZB_CHANGE_JQ$ZB_TEST_JQ$ZB_ISSUE_TEXT_JQ"'
       ([range(0; $no) | . as $i | store($ARGS.named["o\($i)"])
         | if . != null then . else "record-file: the records file \($ARGS.named["p\($i)"]) cannot be read\n" | halt_error(7) end
         | (.records // [])[] | objects]) as $oth
@@ -104,7 +104,7 @@ _test_records_write() {
             else [$oth[] | select(ch and any((.fields.files // [])[]; . as $x | $fs | index($x))) | .id] end;
         def isid: test("^[A-Z][A-Z0-9]{2,7}-[0-9]+$");
         def aboutof: ([(.ids // [])[] | select(isid)][0]) // aboutx("test"; [.file])[0] // aboutx("change"; .files // [])[0]
-          // ([$oth[] | select(.kind == "issue-text" and .state != "superseded") | .id] | last);
+          // ([$oth[] | select(it_current) | .id] | last);
       def code: split("/") | last | sub("\\.[^.]*$"; "") | sub("-test$"; "") | ascii_upcase | gsub("[^A-Z0-9]"; "")
         | (if test("^[A-Z]") then . else "T" + . end) | length as $n | (. + "XX")[0:([$n, 3] | max | [., 4] | min)];
       ["an assertion file changed after its tests were written", "a test file far slower than the rest"] as $owncheck
