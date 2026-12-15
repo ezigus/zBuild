@@ -72,7 +72,7 @@ DSWIRE: proposed — none
 type: wiring
 files: none"
 }
-RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" "$(jq -nc '{requirements: [{id: "RQCLA-1", text: "the holder is read only from the actor'"'"'s comments"}]}')")"
+RF="$(zb_test_requirements "$TEST_TEMP_DIR/req/artifacts" "$(jq -nc '{requirements: [{id: "RQCLA-1", text: "the holder is read only from the actor'"'"'s comments"}]}')")"
 
 print_test_section "CS1: design's check"
 (
@@ -108,7 +108,7 @@ assert_contains "[CS7] ...and the design's steps" "$(_against)" "filter by the a
 print_test_section "CS3: issue-acceptance"
 rm -f "$P"
 (
-    S="$TEST_TEMP_DIR/cs3"; A="$S/artifacts"; IN="$S/inputs"; mkdir -p "$A" "$IN"; printf '{}' > "$S/pipeline-state.json"
+    S="$TEST_TEMP_DIR/cs3"; A="$S/artifacts"; IN="$S/inputs/artifacts"; mkdir -p "$A" "$IN"; printf '{}' > "$S/pipeline-state.json"
     export ZBUILD_REPO_ROOT="$S/repo"; _repo "$ZBUILD_REPO_ROOT"
     zb_test_issue_output "$IN" "$ISSUE" >/dev/null
     (
@@ -121,11 +121,10 @@ rm -f "$P"
         }
         _intake_write_requirements "$IN" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')" "$(zb_test_issue_texts "$IN" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')")"
     ) >/dev/null 2>&1
-    _design_md "$IN/design.md"
     printf '%s\n' 'diff --git a/h.sh b/h.sh' '+read_holder' > "$IN/diff.patch"
     zb_test_change_record "$IN" > /dev/null
     zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-    zb_test_stage_index "$S/stage-inputs.json" "intake_result=$IN/intake-result.json" "intake_records=$IN/intake-records.json" "design_summary=$IN/design.md" "diff_patch=$IN/diff.patch" "test_results=$IN/test-results.json"
+    zb_test_stage_index "$S/stage-inputs.json" "intake_result=$IN/intake-result.json" "intake_records=$IN/intake-records.json" "diff_patch=$IN/diff.patch" "test_results=$IN/test-results.json"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
     export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)
     # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh

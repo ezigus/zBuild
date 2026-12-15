@@ -167,7 +167,7 @@ assert_eq "[BR21] a records file that cannot be read fails the write, named" "1|
 # ── BR22 (F29) ───────────────────────────────────────────────────────────────
 # Others' records are found only through the input index; build's own file it
 # reads itself. A test record in the folder the index does not name is never read.
-A22="$TEST_TEMP_DIR/br22"; IN22="$TEST_TEMP_DIR/br22-in"; mkdir -p "$A22" "$IN22"
+A22="$TEST_TEMP_DIR/br22/artifacts"; IN22="$TEST_TEMP_DIR/br22-in/artifacts"; mkdir -p "$A22" "$IN22"
 _t22=""; zb_rec_new_v _t22 "$A22/test-author-records.json" test-author test TAGARD "the guard test" '{"type":"test-file","file":"tests/unit/guard-test.sh","requirements":[]}' > /dev/null
 cp "$A22/test-author-records.json" "$IN22/test-author-records.json"
 _w22=""; ZBUILD_RUN_ID=b22 zb_rec_new_v _w22 "$A22/build-records.json" build change BUSTEP "adds the flag" \

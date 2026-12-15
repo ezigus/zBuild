@@ -62,7 +62,7 @@ _run() {
         ZBUILD_RUN_ID="own-$1" ZBUILD_STAGE_TRY=1 zb_test_design "$A" "$2" > /dev/null
         ins+=("design_records=$A/design-records.json")
     fi
-    if [[ -n "$3" ]]; then printf '%s' "$3" > "$A/author-result.json"; ins+=("test_author_result=$A/author-result.json"); fi
+    if [[ -n "$3" ]]; then printf '%s' "$3" > "$A/test-author-result.json"; ins+=("test_author_result=$A/test-author-result.json"); fi
     zb_test_stage_index "$idx" ${ins[@]+"${ins[@]}"}
     export ZBUILD_REPO_ROOT="$R" ZBUILD_STAGE_INPUTS="$idx" ZBUILD_ARTIFACT_DIR="$A"
     export ZBUILD_EVENTS_JSONL="$d/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
@@ -83,7 +83,7 @@ assert_eq "[R1] a changed assertion file fails test" "fail" "$OUTCOME"
 assert_contains "[R1] ...naming the file" "$FINDINGS" "tests/a-test.sh"
 _h="$(git -C "$R" hash-object tests/a-test.sh)"
 # #2677: in R1's folder, its fingerprint now right, R1's record closes.
-_fp "$_h" > "$TEST_TEMP_DIR/r1/state/artifacts/author-result.json"
+_fp "$_h" > "$TEST_TEMP_DIR/r1/state/artifacts/test-author-result.json"
 ( cd "$TEST_TEMP_DIR/r1/repo" && ZBUILD_REPO_ROOT="$TEST_TEMP_DIR/r1/repo" ZBUILD_ARTIFACT_DIR="$TEST_TEMP_DIR/r1/state/artifacts" \
     ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/r1/state/stage-inputs.json" test_run test "$TEST_TEMP_DIR/r1/state/pipeline-state.json" ) >/dev/null 2>&1
 assert_eq "[R2] the file checked again and unchanged closes its record (#2677)" "closed" \

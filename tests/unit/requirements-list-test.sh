@@ -142,7 +142,7 @@ DSWIRE: proposed — none
 type: wiring
 files: none" >/dev/null
     local _v _rf=""
-    [[ "${4:-}" == "no-req" ]] || _rf="$(zb_test_requirements "$_A/req" "$(jq -nc --arg t "${5:-say which file is missing}" \
+    [[ "${4:-}" == "no-req" ]] || _rf="$(zb_test_requirements "$_A/req/artifacts" "$(jq -nc --arg t "${5:-say which file is missing}" \
         '{requirements: [{id: "RQITEM-1", text: "fail on a missing file"}, {id: "RQITEM-2", text: "read the file"}, {id: "RQITEM-3", text: $t}]}')")"
     _design_checks "$_A/design-records.json" "$_ROOT" "$_rf"
     _V=pass; [[ ${#_DESIGN_VIOLATIONS[@]} -gt 0 ]] && _V=fail
@@ -178,7 +178,7 @@ route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/q4-prompt"; return 1; }
 _Q4="$TEST_TEMP_DIR/q4"; _Q4A="$_Q4/state/artifacts"; mkdir -p "$_Q4A"
 /usr/bin/git -C "$_Q4" init -q >/dev/null 2>&1
 printf 'scope: all\n' > "$_Q4/state/scope-manifest.md"
-_Q4R="$(zb_test_requirements "$_Q4/req" '{"requirements":[{"id":"RQITEM-1","text":"fail on a missing file"},{"id":"RQITEM-2","text":"name the missing file"}]}')"
+_Q4R="$(zb_test_requirements "$_Q4/req/artifacts" '{"requirements":[{"id":"RQITEM-1","text":"fail on a missing file"},{"id":"RQITEM-2","text":"name the missing file"}]}')"
 zb_test_stage_index "$_Q4/state/stage-inputs.json" "intake_records=$_Q4R"
 ZBUILD_REPO_ROOT="$_Q4" ZBUILD_EVENTS_JSONL="$_Q4/events.jsonl" ZBUILD_STAGE_INPUTS="$_Q4/state/stage-inputs.json" \
     _design_stage_run_inner "$_Q4/state/scope-manifest.md" "$_Q4A" >/dev/null 2>&1
@@ -193,7 +193,7 @@ _PROMPT="$TEST_TEMP_DIR/prompt.txt"
 route_to_model() { printf '%s' "$2" > "$_PROMPT"; printf 'RQITEM-1: holds — covered by DSWORK-1\n\nRQITEM-2: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; return 0; }
 _S5="$TEST_TEMP_DIR/q5"; mkdir -p "$_S5/artifacts"
 _S5D="$(zb_test_design "$_S5/artifacts" $'DSWORK: proposed — the gate fails\ntype: spec\ntag: code\nrequirements: RQITEM-1\nparts: When: it runs\nparts: Then: it is done\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
-_S5R="$(zb_test_requirements "$_S5/req" '{"requirements":[{"id":"RQITEM-1","text":"the gate fails on a missing file"},{"id":"RQITEM-2","text":"the SPEC-2 label still passes"}]}')"
+_S5R="$(zb_test_requirements "$_S5/req/artifacts" '{"requirements":[{"id":"RQITEM-1","text":"the gate fails on a missing file"},{"id":"RQITEM-2","text":"the SPEC-2 label still passes"}]}')"
 : > "$_PROMPT"
 ZBUILD_REPO_ROOT="$_Q4" _design_validate "$_S5D" "$_S5R" "" "" "" T2 >/dev/null 2>&1
 _P5="$(cat "$_PROMPT")"
@@ -208,11 +208,11 @@ export ZBUILD_CURRENT_STAGE=issue-acceptance   # the stage its code runs as (ADR
 source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh"
 route_to_model() { printf '%s' "$2" > "$_PROMPT"; printf 'VERDICT: pass\nREASON: ok\n'; return 0; }
 resolve_tier() { printf 'T2'; }
-_S6="$TEST_TEMP_DIR/q6"; mkdir -p "$_S6/artifacts" "$_S6/in"; printf '{}' > "$_S6/pipeline-state.json"
-zb_test_issue_output "$_S6/in" "Make the gate fail." >/dev/null
-cp "$_S5D" "$_S6/in/design-records.json"
-cp "$_S5R" "$_S6/in/intake-records.json"
-zb_test_stage_index "$_S6/stage-inputs.json" "intake_result=$_S6/in/intake-result.json" "design_records=$_S6/in/design-records.json" "intake_records=$_S6/in/intake-records.json"
+_S6="$TEST_TEMP_DIR/q6"; mkdir -p "$_S6/artifacts" "$_S6/in/artifacts"; printf '{}' > "$_S6/pipeline-state.json"
+zb_test_issue_output "$_S6/in/artifacts" "Make the gate fail." >/dev/null
+cp "$_S5D" "$_S6/in/artifacts/design-records.json"
+cp "$_S5R" "$_S6/in/artifacts/intake-records.json"
+zb_test_stage_index "$_S6/stage-inputs.json" "intake_result=$_S6/in/artifacts/intake-result.json" "design_records=$_S6/in/artifacts/design-records.json" "intake_records=$_S6/in/artifacts/intake-records.json"
 : > "$_PROMPT"
 ZBUILD_STAGE_INPUTS="$_S6/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_S6/artifacts" ZBUILD_REPO_ROOT="$_Q4" \
     issue_acceptance_run issue-acceptance "$_S6/pipeline-state.json" >/dev/null 2>&1

@@ -91,7 +91,7 @@ _reset
     resolve_tier() { printf 'T2'; }
     _C="$TEST_TEMP_DIR/v4calls"; : > "$_C"
     zb_test_model _t_model; _t_model() { printf 'x\n' >> "$_C"; printf 'RQFLAG-1: holds — the flag is read\n'; }
-    S="$TEST_TEMP_DIR/v4ia"; A="$S/artifacts"; IN="$S/inputs"; mkdir -p "$A" "$IN"; printf '{}' > "$S/pipeline-state.json"
+    S="$TEST_TEMP_DIR/v4ia"; A="$S/artifacts"; IN="$S/inputs/artifacts"; mkdir -p "$A" "$IN"; printf '{}' > "$S/pipeline-state.json"
     zb_test_requirements "$IN" '{"requirements":[{"id":"RQFLAG-1","text":"add a flag"}]}' >/dev/null
     zb_test_intake_result "$IN" "Add a flag." >/dev/null
     printf '%s\n' 'diff --git a/p.sh b/p.sh' '+flag=1' > "$IN/diff.patch"

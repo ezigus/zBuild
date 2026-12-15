@@ -430,7 +430,7 @@ assert_eq "[R11] test's manifest sees tests and changes" "change test" \
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS   # each section below hands on its own index
 # ── R16 ──────────────────────────────────────────────────────────────────────
 A16="$TEST_TEMP_DIR/r16/artifacts"; mkdir -p "$A16"; _withchange "$A16"; _t16=""
-zb_rec_new_v _t16 "$A16/test-author-records.json" test-author test TATEST "the test k" '{"file": "tests/unit/k-test.sh"}'
+mkdir -p "$TEST_TEMP_DIR/r16-other/artifacts"; zb_rec_new_v _t16 "$TEST_TEMP_DIR/r16-other/artifacts/test-author-records.json" test-author test TATEST "the test k" '{"file": "tests/unit/k-test.sh"}'
 zb_test_stage_index "$A16/index.json" "build_records=$A16/build-records.json"
 export ZBUILD_STAGE_TRY=161
 _test_write_result "$A16/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \

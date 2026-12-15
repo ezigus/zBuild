@@ -38,7 +38,7 @@ _setup() {   # <id> — a fixture repository with requirements; sets FIX, AD
     FIX="$TEST_TEMP_DIR/$1"; AD="$FIX/state/artifacts"; mkdir -p "$AD" "$FIX/tests"
     git -C "$FIX" init -q >/dev/null 2>&1
     printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
-    zb_test_stage_index "$FIX/state/stage-inputs.json" "intake_records=$(zb_test_requirements "$FIX/req" '{"requirements":[{"id":"RQWORK-1","text":"the docs say so"}]}')"
+    zb_test_stage_index "$FIX/state/stage-inputs.json" "intake_records=$(zb_test_requirements "$FIX/req/artifacts" '{"requirements":[{"id":"RQWORK-1","text":"the docs say so"}]}')"
     export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json"
 }
 

@@ -57,7 +57,7 @@ requirements: RQCLAM-1
 parts: When: a run starts on an issue another runner holds
 parts: Then: the run stops
 parts: And: pipeline.refused.claimed is registered in config/event-schema.json'
-RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQCLAM-1","text":"a refused claim is reported as an event"}]}')"
+RF="$(zb_test_requirements "$TEST_TEMP_DIR/req/artifacts" '{"requirements":[{"id":"RQCLAM-1","text":"a refused claim is reported as an event"}]}')"
 _run() { : > "$_P_FILE"; _REPLY="$1"; REC="$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$DESIGN")"
     ZBUILD_REPO_ROOT="$XR" _design_validate "$REC" "$RF" "" "" "" T2
     FX="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open") | "\(.fields.check)|\(.text)"] | join("\n")' "$REC" 2>/dev/null)"; }

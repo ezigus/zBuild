@@ -156,39 +156,31 @@ zb_test_stage_file() {
     cp "$2" "$ZBUILD_STAGES_ROOT/$1.yaml"
 }
 
-# zb_test_stage_index <index-file> <output-id>=<path>… — an input index as the
-# dispatch hands it (core/pipeline/input-resolve.sh): each <output-id> one of
-# the declared outputs of the stage files (an id given twice is a map group's
-# members), and its records files those whose output its manifest declares
-# records.json@2, read with the engine's own reader of a manifest's outputs
-# (_registry_output_rows_v). Exports ZBUILD_STAGE_RECORDS and
-# ZBUILD_STAGE_INPUT_PATHS, the lists the dispatch hands on with it; the caller sets ZBUILD_STAGE_INPUTS to the index
-# where the stage runs (a stage reads the list only with an index). For a test
-# whose inputs sit at paths no manifest names; stage-records-index-test.sh
-# RI1–RI2 test the engine's own writer.
+# zb_test_stage_index <index-file> [<output-id>=<path>…] — the input index the
+# engine's own writer makes (zb_test_index_dir: _inputs_stage_env), copied to
+# <index-file>. Each <path> must be where a run keeps that output, in one run's
+# folders (<state>, its artifacts in <state>/artifacts): one the writer does
+# not hand on is refused, named (hand-made data holds what its author assumed).
+# Every output in that run is handed on, as in a run. Exports the lists the
+# dispatch hands on with it; ZBUILD_STAGE_INPUTS is left as it was: the caller
+# sets it to <index-file> where the stage runs.
 zb_test_stage_index() {
-    local _ix="$1" _a _id _p _m _rows _oi _op _ot _recs=""; shift
-    declare -F _registry_output_rows_v >/dev/null 2>&1 || source "$REPO_ROOT/core/plugin-registry/output-paths.sh"
-    local -A _typ=()
-    for _m in "${REPO_ROOT:?}"/config/stages/*.yaml ${ZBUILD_STAGES_ROOT:+"$ZBUILD_STAGES_ROOT"/*.yaml}; do
-        _rows=""; _registry_output_rows_v _rows "$_m" 2>/dev/null || continue
-        while IFS=$'\x1f' read -r _oi _op _ot _; do [[ -n "$_oi" ]] && _typ[$_oi]="$_ot"; done <<< "$_rows"
+    local _ix="$1" _a _id _p _sd _run="" _had="${ZBUILD_STAGE_INPUTS+x}" _old="${ZBUILD_STAGE_INPUTS-}"; shift
+    for _a in "$@"; do
+        _p="${_a#*=}"; _sd="${_p%/*}"; [[ "${_sd##*/}" == artifacts ]] && _sd="${_sd%/*}"
+        [[ -z "$_run" || "$_run" == "$_sd" ]] || { echo "zb_test_stage_index: $_p is not in the run at $_run: a run keeps its outputs in one place" >&2; return 1; }
+        _run="$_sd"
     done
-    local -a _args=()
+    [[ -n "$_run" ]] || _run="${_ix%/*}/zb-no-inputs"
+    mkdir -p "$_run/artifacts"
+    zb_test_index_dir "$_run/artifacts" || return 1
     for _a in "$@"; do
         _id="${_a%%=*}"; _p="${_a#*=}"
-        [[ -n "${_typ[$_id]+x}" ]] || { echo "zb_test_stage_index: no manifest declares the output $_id" >&2; return 1; }
-        _args+=("$_id" "$_p")
-        # As the engine's writer: a records file that is there, empty or not.
-        [[ "${_typ[$_id]}" == records.json@2 && -e "$_p" ]] && _recs+="${_recs:+$'\n'}$_p"
+        [[ $'\n'"$ZBUILD_STAGE_INPUT_PATHS"$'\n'"$ZBUILD_STAGE_RECORDS"$'\n' == *$'\n'"$_p"$'\n'* ]] \
+            || { echo "zb_test_stage_index: $_p ($_id) is not where a run keeps it, or is empty: the engine's writer does not hand it on" >&2; return 1; }
     done
-    jq -n --arg recs "$_recs" '$ARGS.positional as $a | [range(0; ($a | length) - 1; 2) as $i | {key: $a[$i], value: $a[$i + 1]}]
-        | group_by(.key) | map({key: .[0].key, value: (if length > 1 then map(.value) else .[0].value end)}) | from_entries
-        | {schema_version: 2, inputs: ., records: ($recs | split("\n") | map(select(length > 0)))}' \
-        --args ${_args[@]+"${_args[@]}"} > "$_ix" || return 1
-    export ZBUILD_STAGE_RECORDS="$_recs"
-    # The index's inputs, a path a line in its order, as the dispatch hands them on.
-    ZBUILD_STAGE_INPUT_PATHS="$(jq -r '.inputs[] | if type == "array" then .[] else . end' "$_ix")"; export ZBUILD_STAGE_INPUT_PATHS
+    cp "$ZBUILD_STAGE_INPUTS" "$_ix" || return 1
+    if [[ -n "$_had" ]]; then export ZBUILD_STAGE_INPUTS="$_old"; else unset ZBUILD_STAGE_INPUTS; fi
 }
 
 # zb_test_index_dir <artifacts dir> [stage] — the outputs in a run's artifacts
