@@ -49,8 +49,10 @@ ev() {
 
 printf '## intake — pass\n\n- adopted branch zbuild/issue-42\n' > "$STATE/artifacts/intake-summary.md"
 printf '## build — pass\n\n- 3 files changed, tests added\n\nlonger body\n' > "$STATE/artifacts/build-summary.md"
-printf '%s\n' '{"schema_version":1,"stage":"deploy","inputs":{"plan":"/x/plan.json","design":"/x/design.md"}}' > "$STATE/stage-inputs/deploy.json"
-printf '%s\n' '{"schema_version":1,"stage":"test","inputs":{"diff":"/x/diff.patch","plan":"/x/plan.json"}}' > "$STATE/stage-inputs/test.json"
+# Each running stage's index, by the engine's writer: it names the summaries above.
+zb_test_stage_index "$STATE/stage-inputs/deploy.json" "$STATE/artifacts"
+zb_test_stage_index "$STATE/stage-inputs/test.json" "$STATE/artifacts"
+assert_contains "[SPEC-3] fixture: the running stages' indexes name inputs" "$(jq -r '.inputs | keys | join(",")' "$STATE/stage-inputs/test.json")" "summary"
 printf '%s\n' '{"schema_version":1,"run_id":"r-2131","issue":90000042,"engine_sha":"abcdef1234567890","status":"running","stage_statuses":{}}' > "$STATE/pipeline-state.json"
 
 ev 12:00:00 pipeline.start "" "" run_id=r-2131 issue=90000042 engine_sha=abcdef1234567890 engine_branch=main
