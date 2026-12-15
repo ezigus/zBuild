@@ -117,8 +117,8 @@ answer, and fixes the test.
 
 ### When a test should change
 If a test checks behaviour this change is meant to alter — it pins the old
-output, value or rule — the test must change, and a change to a test is not
-yours to make. Answer its finding in your records file:
+output, value or rule — the test must change, and you leave the test as it is.
+Answer its finding in your records file:
 
     <its id>: not-mine — the test must change: <test file>: <why>
     fix: test
