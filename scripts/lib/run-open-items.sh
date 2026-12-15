@@ -76,9 +76,7 @@ open_items_json() {
           | ((.data.already_failing // [])[] | {ref: "\($c): \(.)", opener: $c,
                 text: "\(.) already fails before this change. What would settle it: it passes on the default branch"}),
             (select(passed | not)
-          | if ((.data.findings // []) | length) > 0 then
-                (.data.findings[] | {ref: (if (.id // "" | tostring) != "" then .id else "\($c) finding \(.n)" end), opener: $c, text: (.text // "")})
-            elif ($rst | contains(" \($c) ")) then empty
+          | if ($rst | contains(" \($c) ")) then empty
             else
                 {ref: $c, opener: $c, text: ("the " + $c + " check did not pass: "
                                               + ((.reason // "") | if . == "" then "it gave no reason" else . end))}

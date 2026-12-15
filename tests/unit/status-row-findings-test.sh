@@ -9,40 +9,17 @@
 # since #2470 the findings live in the stage's result only, and the row was
 # built from the summary only. The row is for the person reading the issue.
 #
-# W1 [change] a try that did not pass, whose result holds findings: the row's
-#             line says how many (#2480: not the first finding, which the folded
-#             list repeated); the folded part lists every finding once; nothing
-#             of the summary is shown
-# W2 [change] a map member (a lens) reads its own result, named on its event,
-#             and a lens's finding is its message and file
+# (W1, W2, W5, W6, W8, W10-W12 retired, audit D-2: no result holds a
+#  findings list — a check's findings are its records, drawn by W13; W17)
 # W3 [guard]  a try that did not pass and has no findings shows its summary
 # W4 [guard]  a try that passed shows its summary, whatever its result holds
-# W5 [change] #2480: findings with a severity are counted by it
-# W6 [change] #2480: one finding of several lines: its first line heads the row,
-#             the rest is folded, and the first line is not said twice
-# W8 [change] several findings without a severity: the row's line names the
-#             requirement or SPEC each is about, as the run's rows did not
-#             ("what failed: 2 findings", #1805 run 42293991602)
-# W7 [change] #2480: a try run again because its result held findings shows
-#             the records' word, not `unusable` (test-author's own label for
-#             "my check found something", #2460; audit C4: its own fail is
-#             never shown); one with no findings stays unusable
-# W9 [change] a stage that writes its findings to more than one result (the
-#             test stage: the suite's, and the acceptance check's) shows every
-#             finding its try wrote — on #1722 run 45872552515 the test row said
-#             "9 findings" of the 10 it routed, missing the acceptance check's
-#             (ADR-064 §4, amended by #2627); a finding's routed copy (an output
-#             by topic, with no outcome) is not read, so it is listed once;
-#             #2677: the suite's findings are records, drawn in the row with R6
-# W10 [change] a result an earlier run of the stage wrote — the acceptance
-#             check's, from before this try started — is not shown
-#             (stage_result_is_current, ADR-068 §8)
-# W11 [change] (review) a result that does not parse — cut short, being
-#             written — is left out; the stage's other findings are still shown
-# W12 [change] (review) an extra result that passed is not shown, as
-#             open_items_json reads a check's result
-# (audit C4, 2026-12-13: a result's findings read "found:", never "what
-#             failed" — the row's word is the records', ADR-064 §4)
+# W7 [change] #2480: a try with open records shows the records' word, not
+#             `unusable` (audit C4: its own fail is never shown); one with
+#             none stays unusable
+# W9 [change] test's row, with no records kept, gives the records' word (#2677)
+# W13-W16 [change] (#2677 R6, audit C2) test's row shows its open records
+# W17 [change] (audit D-2) a row's findings are its records only: a findings
+#             list in a result is never read
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -61,7 +38,7 @@ source "$REPO_ROOT/scripts/lib/run-status-comment.sh"
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 # shellcheck source=../../scripts/lib/stage-summary.sh
-source "$REPO_ROOT/scripts/lib/stage-summary.sh"
+source "$REPO_ROOT/scripts/lib/stage-summary.sh"   # stage_summary_write
 
 S="$TEST_TEMP_DIR/state"; A="$S/artifacts"; mkdir -p "$A"
 _row() {   # <seq> <stage> <verdict> [extra-json]
@@ -70,35 +47,6 @@ _row() {   # <seq> <stage> <verdict> [extra-json]
           ended_ts:"2026-11-06T12:05:00.000Z", verdict:$v, rc:null} + $x'
 }
 
-# The stage's own writers make its files (#1799): the result with its findings,
-# the summary with the boilerplate the row must no longer show.
-stage_result_write "$A/judge-result.json" unusable "the design fails 2 of its checks" \
-    "{\"findings\": $(printf '%s\n' \
-        "SKIP-1 Then 1 is not asserted: the test checks the file, not the run" \
-        $'BNDY-1 describes what a file contains\x1e  Given: a test file' | stage_findings_json)}"
-stage_summary_write "$A/judge-summary.md" judge fail "the design fails 2 check(s)" \
-    "The findings are in design's result. This try is kept as the working copy for the next run; design.md is unchanged."
-
-# ── W1 ───────────────────────────────────────────────────────────────────────
-w1="$(rsc_render_row "$S" "$(_row 3.1.1.1.1 judge unusable)")"
-assert_eq "[W1] the row's line names what failed" "found: \`SKIP-1\`, \`BNDY-1\`" "$(sed -n 1p <<< "$w1" | sed 's/.* — //')"
-assert_contains "[W1] the folded part lists every finding" "$w1" "BNDY-1 describes what a file contains"
-assert_eq "[W1] …each once" "1" "$(grep -c "SKIP-1 Then 1 is not asserted" <<< "$w1")"
-if grep -qF "working copy" <<< "$w1" || grep -qF "fails 2 check(s)" <<< "$w1"; then
-    assert_fail "[W1] nothing of the summary is shown" "$w1"
-else
-    assert_pass "[W1] nothing of the summary is shown"
-fi
-
-# ── W2 ───────────────────────────────────────────────────────────────────────
-printf '%s\n' '{"lens":"correctness","findings":[{"file":"core/x.sh","line":12,"severity":"high","message":"the loop never ends","introduced":true,"fix":"code"}]}' \
-    > "$A/lens-correctness.json"
-stage_result_add "$A/lens-correctness.json" fail "the correctness lens found a high problem the change introduced"
-stage_summary_write "$A/lens-correctness-summary.md" lens-correctness fail "reviewed the change — 1 finding(s), score 40" "- artifact: lens-correctness.json"
-w2="$(rsc_render_row "$S" "$(_row 3.2.1 review_lenses.correctness fail \
-    "{\"member\":true,\"summary_path\":\"$A/lens-correctness-summary.md\",\"result_path\":\"$A/lens-correctness.json\"}")")"
-assert_contains "[W2] a lens row says what it found, and where" "$w2" "found: high: the loop never ends (core/x.sh:12)"
-
 # ── W3 ───────────────────────────────────────────────────────────────────────
 stage_result_write "$A/quiet-result.json" timed_out "the model call ran out of time"
 stage_summary_write "$A/quiet-summary.md" quiet timed_out "ran out of time after reading 40 files"
@@ -106,54 +54,15 @@ assert_contains "[W3] no findings: the summary as before" \
     "$(rsc_render_row "$S" "$(_row 4 quiet timed_out)")" "ran out of time after reading 40 files"
 
 # ── W4 ───────────────────────────────────────────────────────────────────────
-stage_result_write "$A/fine-result.json" pass "ok" '{"findings":[{"n":1,"text":"an advisory note"}]}'
+stage_result_write "$A/fine-result.json" pass "ok"
 stage_summary_write "$A/fine-summary.md" fine pass "wrote tests for LOOP-1 and KEEP-1"
 w4="$(rsc_render_row "$S" "$(_row 5 fine pass)")"
 assert_contains "[W4] a pass row shows its summary" "$w4" "wrote tests for LOOP-1 and KEEP-1"
 if grep -qF "what failed" <<< "$w4"; then assert_fail "[W4] …and never says what failed" "$w4"
 else assert_pass "[W4] …and never says what failed"; fi
 
-# ── W8 ───────────────────────────────────────────────────────────────────────
-# The words of #1805 run 42293991602's issue-acceptance and test findings.
-stage_result_write "$A/issue-acceptance-result.json" fail "2 requirements not met" "{\"findings\":$(printf '%s\n' \
-        'The issue requires this and the change does not meet it: LOOP-1: `_cycle_iter_dispatch` has no code to skip cycle members already marked complete' \
-        'The issue requires this and the change does not meet it: GUAR-2: The FRSH-2 third assertion added in this DIFF asserts `_frsh2_cycled_starts==1`' | stage_findings_json)}"
-w8="$(rsc_render_row "$S" "$(_row 3.1.1.1.5 issue-acceptance fail)")"
-assert_eq "[W8] the line names each requirement not met" "found: \`LOOP-1\`, \`GUAR-2\`" "$(sed -n 1p <<< "$w8" | sed 's/.* — //')"
-stage_result_write "$A/test-result.json" fail "2 files fail" "{\"findings\":$(printf '%s\n' \
-        'tests/integration/resume-loop-state-test.sh fails: ✗ `[#1805/CMBR-1]` no stage.start for build in iter 2 — expected: 0, got: 1' \
-        'tests/integration/resume-rehydrate-test.sh fails: ✗ `[#1805/FRSH-2]` fresh run cycle member emits exactly one stage.start — expected: 1, got: 0' | stage_findings_json)}"
-w8t="$(rsc_render_row "$S" "$(_row 3.1.1.1.4 test fail)")"
-assert_eq "[W8] …and the SPEC each failing test is for" "found: \`CMBR-1\`, \`FRSH-2\`" "$(sed -n 1p <<< "$w8t" | sed 's/.* — //')"
-stage_result_write "$A/note-result.json" fail "2 problems" "{\"findings\":$(printf '%s\n' 'the build left a temp file' 'the build log is empty' | stage_findings_json)}"
-w8n="$(rsc_render_row "$S" "$(_row 3.1.1.1.3 note fail)")"
-assert_eq "[W8] findings naming no id are counted" "found: 2 findings" "$(sed -n 1p <<< "$w8n" | sed 's/.* — //')"
-
-# #2482: ids carry their stage's prefix; the row names them whole.
-stage_result_write "$A/issue-acceptance-result.json" fail "2 requirements not met" "{\"findings\":$(printf '%s\n' \
-        'The issue requires this and the change does not meet it: RQLOOP-1: no skip' \
-        'The issue requires this and the change does not meet it: RQGUAR-2: a second start' | stage_findings_json)}"
-w8p="$(rsc_render_row "$S" "$(_row 3.1.1.1.5 issue-acceptance fail)")"
-assert_eq "[W8] …a prefixed id is named whole" "found: \`RQLOOP-1\`, \`RQGUAR-2\`" "$(sed -n 1p <<< "$w8p" | sed 's/.* — //')"
-
-# ── W5 ───────────────────────────────────────────────────────────────────────
-printf '%s\n' '{"lens":"sre","findings":[{"file":"a.sh","severity":"medium","message":"M-ONE"},{"file":"a.sh","severity":"high","message":"H-ONE"},{"file":"a.sh","severity":"medium","message":"M-TWO"}]}' \
-    > "$A/lens-sre.json"
-stage_result_add "$A/lens-sre.json" fail "the sre lens found a high problem"
-w5="$(rsc_render_row "$S" "$(_row 3.2.6 review_lenses.sre fail "{\"member\":true,\"result_path\":\"$A/lens-sre.json\"}")")"
-assert_contains "[W5] findings are counted by severity, highest first" "$w5" "found: 3 findings: 1 high, 2 medium"
-assert_eq "[W5] …and each is listed once" "1" "$(grep -c "M-ONE" <<< "$w5")"
-
-# ── W6 ───────────────────────────────────────────────────────────────────────
-stage_result_write "$A/ta-result.json" unusable "its own check found 1 SPEC to fix" \
-    "{\"findings\": $(printf '%s\n' $'ENTR-1 Given: the test never puts the state under runs/x\x1eENTR-1[code]: the paths restore\x1e  Given: a run is interrupted [FIX IN TEST: …]' | stage_findings_json)}"
-w6="$(rsc_render_row "$S" "$(_row 3.2.1.2.2 ta unusable)")"
-assert_contains "[W6] one finding: its first line heads the row" "$w6" "found: ENTR-1 Given: the test never puts the state under runs/x"
-assert_contains "[W6] …the rest is folded" "$w6" "ENTR-1[code]: the paths restore"
-assert_eq "[W6] …and the first line is said once" "1" "$(grep -c "the test never puts the state" <<< "$w6")"
-
 # ── W7 ───────────────────────────────────────────────────────────────────────
-assert_contains "[W7] a try run again for its findings shows the records' word (audit C4)" "$w6" "· **finished** —"
+# (its first half, a try run again for its records, is W13's last assert)
 stage_result_write "$A/noread-result.json" unusable "the reply could not be read"
 stage_summary_write "$A/noread-summary.md" noread unusable "the judge's reply had no line for LOOP-1"
 assert_contains "[W7] …one with no findings stays unusable" "$(rsc_render_row "$S" "$(_row 6 noread unusable)")" "· **unusable** —"
@@ -191,37 +100,6 @@ w9="$(rsc_render_row "$S9" "$(_row 4.1.1.1.4 test fail)")"
 # never the try's own fail (audit C4).
 assert_contains "[W9] the row gives the records' word" "$w9" "**finished**"
 
-# ── W10 ──────────────────────────────────────────────────────────────────────
-# The acceptance check failed on an earlier run of the stage; this try only
-# the suite ran.
-S10="$TEST_TEMP_DIR/state10"; A10="$S10/artifacts"; mkdir -p "$A10"
-_gate "$A10" fail "OLD-GATE-FINDING from the stage's earlier run"
-touch -t 202001010000 "$A10/acceptance-gate-result.json"
-stage_dispatch_mark "$S10/pipeline-state.json" test
-_suite "$A10" "tests/unit/b-test.sh fails: ✗ B1 this try's failure"
-w10="$(rsc_render_row "$S10" "$(_row 4.1.1.2.4 test fail)")"
-if grep -qF "OLD-GATE-FINDING" <<< "$w10"; then assert_fail "[W10] the earlier run's result is not shown" "$w10"
-else assert_pass "[W10] the earlier run's result is not shown"; fi
-
-# ── W11 ──────────────────────────────────────────────────────────────────────
-S11="$TEST_TEMP_DIR/state11"; A11="$S11/artifacts"; mkdir -p "$A11"
-stage_dispatch_mark "$S11/pipeline-state.json" test
-_suite "$A11" "tests/unit/c-test.sh fails: ✗ C1 the suite failure"
-_gate "$A11" fail "GATE-C1 the acceptance check's finding"
-# A third declared output, cut short while it was being written.
-printf '%s' '{"result_contract":3,"outcome":"fail","reason":"x","data":{"findings":[{"n":1,"text":"cut sh' > "$A11/acceptance-gate-test-result.json"
-w11="$(rsc_render_row "$S11" "$(_row 4.1.1.1.4 test fail)")"
-if grep -qF "cut sh" <<< "$w11"; then assert_fail "[W11] ...the cut-short one is not shown" "$w11"; else assert_pass "[W11] ...the cut-short one is not shown"; fi
-
-# ── W12 ──────────────────────────────────────────────────────────────────────
-S12="$TEST_TEMP_DIR/state12"; A12="$S12/artifacts"; mkdir -p "$A12"
-stage_dispatch_mark "$S12/pipeline-state.json" test
-_suite "$A12" "tests/unit/d-test.sh fails: ✗ D1 the suite failure"
-_gate "$A12" pass "ADVISORY-NOTE the acceptance check passed with"
-w12="$(rsc_render_row "$S12" "$(_row 4.1.1.1.4 test fail)")"
-if grep -qF "ADVISORY-NOTE" <<< "$w12"; then assert_fail "[W12] an extra result that passed is not shown" "$w12"
-else assert_pass "[W12] an extra result that passed is not shown"; fi
-
 # ── W13 ──────────────────────────────────────────────────────────────────────
 # W13 (#2677 R6): test's row shows its open findings, drawn from its records:
 # each by its id once the saved copy holds it, a new one as a new finding; a
@@ -245,6 +123,9 @@ assert_contains "[W13] ...with what it is" "$w13" "ROW-OPEN"
 assert_contains "[W13] ...a finding no saved copy holds as a new finding" "$w13" "new finding"
 if [[ "$w13" == *"ROW-GONE"* ]]; then assert_fail "[W13] a closed finding is not in the row" "$w13"; else assert_pass "[W13] a closed finding is not in the row"; fi
 if [[ "$w13" == *"TEGXX-3"* ]]; then assert_fail "[W13] an unsaved id is never shown" "$w13"; else assert_pass "[W13] an unsaved id is never shown"; fi
+w7="$(rsc_render_row "$S13" "$(_row 4.1.1.1.4 test unusable)")"
+if [[ "$w7" == *"· **unusable**"* ]]; then assert_fail "[W7] a try with open records shows the records' word, never unusable (audit C4)" "$w7"
+else assert_pass "[W7] a try with open records shows the records' word, never unusable (audit C4)"; fi
 
 # ── W14 ──────────────────────────────────────────────────────────────────────
 # W14 (#2677 R6): a row is frozen once its try ends, so it never freezes a
@@ -292,6 +173,18 @@ _update_stage_status "$S15/pipeline-state.json" build complete
 _update_stage_status "$S15/pipeline-state.json" test complete
 w16="$( unset ZBUILD_INPUTS_FLOW; rsc_render_row "$S15" "$(_row 4.1.1.1.4 test fail)" )"
 assert_contains "[W16] with no stage list given, the row still names the run's records" "$w16" "ROW-OWN"
+
+# ── W17 ──────────────────────────────────────────────────────────────────────
+# W17 (audit D-2): a row's findings are its stage's records only: a findings
+# list in a result is never read, so the row gives the summary.
+stage_result_write "$A/oldlist-result.json" fail "x" '{"findings":[{"n":1,"text":"OLD-LIST-FINDING"}]}'
+printf '%s\n' '{"findings":[{"severity":"high","message":"OLD-TOP-FINDING"}]}' > "$A/oldtop-result.json"
+stage_result_add "$A/oldtop-result.json" fail "y"
+stage_summary_write "$A/oldlist-summary.md" oldlist fail "SUMMARY-OF-oldlist"
+w17="$(rsc_render_row "$S" "$(_row 7 oldlist fail)")$(rsc_render_row "$S" "$(_row 8 oldtop fail)")"
+if [[ "$w17" == *OLD-LIST-FINDING* || "$w17" == *OLD-TOP-FINDING* ]]; then assert_fail "[W17] a result's findings list is never read" "$w17"
+else assert_pass "[W17] a result's findings list is never read"; fi
+assert_contains "[W17] ...the row gives the summary" "$w17" "SUMMARY-OF-oldlist"
 
 print_test_results
 exit $((FAIL > 0))

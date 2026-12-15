@@ -304,14 +304,13 @@ _stage_block_previous_work() {
         while IFS=$'\t' read -r k t_topic t_id t_path; do
             [[ "$k" == T ]] && { topic_of["id:$t_id"]="$t_topic"; topic_of["path:$t_path"]="$t_topic"; }
         done <<< "$roles"
-        local res_any="" res_topic=""
+        local res_any=""
         while IFS=$'\t' read -r k raw; do
             [[ "$k" == [SEP] ]] || { [[ "$k" == R ]] && req+="${raw##*/}"$'\n'; continue; }
             # #2480: a map group's primary result is one file a member, each
             # read. #2556 (ADR-071 §2): its findings go by its own topic.
             if [[ "$k" == P && -z "$res_any" ]]; then
                 _sp_output_paths_v prims "$s" "$raw" "$state_dir"; res_any="${prims[0]:-}"
-                res_topic="${topic_of["path:$raw"]:-none}"
             fi
             [[ -z "$takes" || "$takes" == *" ${topic_of["path:$raw"]:-none} "* ]] || continue
             case "$k" in
@@ -320,12 +319,8 @@ _stage_block_previous_work() {
                 P) [[ -z "$res" ]] && _verdict_resolve_path_v res "$raw" "$state_dir" ;;
             esac
         done <<< "$roles"
-        listed=""; local -a found=() found_topic=()
+        listed=""
         for id in ${outs[$s]:-}; do
-            # Every JSON output is read for findings; only a taken one is listed.
-            while IFS= read -r raw; do
-                [[ "$raw" == *.json ]] && { found+=("$raw"); found_topic+=("${topic_of["id:$id"]:-none}"); }
-            done <<< "${outpath[$id]:-}"
             [[ -z "$takes" || "$takes" == *" ${topic_of["id:$id"]:-none} "* ]] || continue
             listed+="${outtext[$id]}"
         done
@@ -333,40 +328,9 @@ _stage_block_previous_work() {
         [[ "$s" == "$stage" ]] && { _sp_notes_version "$_pw_np" "$_pw_sig" "$res_any"; _pw_nv=1; }
         [[ "$res_any" == *.json && -s "$res_any" ]] || res_any=""
 
-        # ADR-071 §2 (#2556): a finding is shown when the stage takes its
-        # output's topic — an output holds one kind of finding.
-        body=""
-        # A map group's results are each labelled by the member's file.
-        local fp lbl more _fx _pnames=" "
-        for fp in ${prims[@]+"${prims[@]}"}; do
-            _pnames+="${fp##*/} "
-            [[ "$fp" == *.json && -s "$fp" ]] && _sp_has_numbered "$(<"$fp")" || continue
-            # #2556: a result with no topic whose stage writes outputs by topic
-            # keeps its findings for the reports; a stage with no takes: gets
-            # them once, from those outputs.
-            [[ -z "$takes" && "$res_topic" == none && $'\n'"$roles" == *$'\nT\t'* ]] && continue
-            [[ -z "$takes" || "$takes" == *" $res_topic "* ]] || continue
-            lbl="$s"; if (( ${#prims[@]} > 1 )); then lbl="${fp##*/}"; lbl="${lbl%.json}"; lbl="${lbl%-result}"; fi
-            more="$(_sp_findings_for "$fp" "$s" "$lbl" "$res_topic" "$takes")"
-            [[ -n "$more" ]] && body+="${body:+$'\n'}$more"
-        done
-        # #2428 (ADR-071 §2): the findings of every other output, labelled by
-        # the output's file — the name open_items_json gives them.
-        for _fx in "${!found[@]}"; do
-            fp="${found[$_fx]}"
-            [[ "$_pnames" != *" ${fp##*/} "* && -s "$fp" ]] || continue
-            # #2556: an output that is not taken costs no subshell; one with no
-            # topic beside outputs by topic gives a stage with no takes: nothing
-            # it does not get from those.
-            [[ -z "$takes" || "$takes" == *" ${found_topic[$_fx]} "* ]] || continue
-            [[ -z "$takes" && "${found_topic[$_fx]}" == none && $'\n'"$roles" == *$'\nT\t'* ]] && continue
-            _sp_has_numbered "$(<"$fp")" || continue
-            lbl="${fp##*/}"; lbl="${lbl%.json}"; lbl="${lbl%-result}"
-            more="$(_sp_findings_for "$fp" "$s" "$lbl" "${found_topic[$_fx]}" "$takes")"
-            [[ -n "$more" ]] && body+="${body:+$'\n'}$more"
-        done
-
-        [[ -n "$listed" || -n "$summ" || -n "$errp" || -n "$res" || -n "$body" || ( "$s" == "$stage" && -n "$notes$cutoff" ) ]] || continue
+        # Findings are records, shown from the records (#2679): a result's own
+        # data.findings is not read (audit C8).
+        [[ -n "$listed" || -n "$summ" || -n "$errp" || -n "$res" || ( "$s" == "$stage" && -n "$notes$cutoff" ) ]] || continue
         any=1
         verdict="${verdicts[$s]:-}"
         content=""; [[ -n "$res_any" && -r "$res_any" ]] && content="$(<"$res_any")"
@@ -385,7 +349,6 @@ _stage_block_previous_work() {
         [[ -n "$own" && -n "$_SP_OUTPUT_OLD" ]] \
             && printf 'Your output below was written for an earlier version of %s — check it against the current one.\n' "$_SP_OUTPUT_OLD"
         [[ -n "$listed" ]] && printf 'Outputs:\n%s' "$listed"
-        [[ -n "$body" ]] && printf '\nFindings:\n%s\n' "$body"
         # #2480: every member's summary, each as a stage's is.
         local _sf
         for _sf in ${summs[@]+"${summs[@]}"}; do
@@ -444,29 +407,6 @@ _stage_block_previous_work() {
     (( _pw_nv )) || _sp_notes_version "$_pw_np" "$_pw_sig" ""
     [[ "$any" -eq 1 ]] || printf '\nNo stage has run before this one.\n'
     return 0
-}
-
-# _sp_has_numbered <json> — rc 0 when it holds a numbered finding, the only kind
-# _sp_findings_for shows: a result with none is not handed to jq (#2480,
-# ADR-065 §5: a lens's own result lists its findings unnumbered).
-_sp_has_numbered() {
-    [[ "$1" == *'"findings"'* && "$1" =~ \"n\"[[:space:]]*:[[:space:]]*[0-9] ]]
-}
-
-# _sp_findings_for <result.json> <stage> <label> <output-topic> <takes> — one
-# line per finding of an output whose topic is among <takes> (" a b ", "" =
-# everything); none when it is not (#2556, ADR-071 §2: a finding goes by its
-# output's topic — a topic a finding names of its own is not read).
-_sp_findings_for() {
-    [[ -z "$5" || "$5" == *" $4 "* ]] || return 0
-    jq -r --arg s "$2" --arg l "$3" \
-        '(.data.findings // [])[]?
-         | select(type == "object" and (.n|type) == "number")
-         # #2470: a finding that shows a SPEC whole keeps its lines, each
-         # indented under the first.
-         # ADR-071 §5: one that does not block is still shown, and marked.
-         # #2574 (ADR-068 §5): by its id; one written before ids by its place.
-         | "- \(if (.id | type) == "string" then .id else "\($l) finding \(.n)" end) (opened by \($s)\(if .blocking == false then ", does not block" else "" end)): \(.text|tostring|gsub("\r"; "")|gsub("\n+$"; "")|gsub("\n"; "\n    "))"' "$1" 2>/dev/null || true
 }
 
 # _sp_list_words " a b c " — "a, b and c".

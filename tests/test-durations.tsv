@@ -508,7 +508,6 @@
 1	tests/unit/engine-keeps-only-stage-outputs-test.sh
 1	tests/unit/engine-stage-reports-test.sh
 1	tests/unit/event-bus-emit-cost-test.sh
-1	tests/unit/finding-ids-test.sh
 1	tests/unit/fresh-judge-prompt-test.sh
 1	tests/unit/hooks-no-event-leak-test.sh
 1	tests/unit/hooks-pre-tool-use-test.sh

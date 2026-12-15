@@ -222,7 +222,7 @@ sleep 30')"
     mkdir -p "$REPO8/.zbuild-state/artifacts/negctl" "$REPO8/.zbuild-state/artifacts/reachability"
     printf 'old\n' > "$REPO8/.zbuild-state/artifacts/negctl/negctl-DSSPEC-14.log"
     printf 'old\n' > "$REPO8/.zbuild-state/artifacts/reachability/reachability-gone.sh.log"
-    printf 'kept\n' > "$REPO8/.zbuild-state/artifacts/finding-ids-BUFND.json"
+    printf 'kept\n' > "$REPO8/.zbuild-state/artifacts/kept-elsewhere.json"
     export ZBUILD_NEGCTL_TIMEOUT=1
     set +e; _run_gate "$REPO8"; set -e
     unset ZBUILD_NEGCTL_TIMEOUT
@@ -241,7 +241,7 @@ sleep 30')"
     assert_file_not_exists "S8/#2611: ...and a reachability log for a file no longer changed" \
         "$REPO8/.zbuild-state/artifacts/reachability/reachability-gone.sh.log"
     assert_file_exists "S8/#2611: nothing outside those folders is cleared" \
-        "$REPO8/.zbuild-state/artifacts/finding-ids-BUFND.json"
+        "$REPO8/.zbuild-state/artifacts/kept-elsewhere.json"
 else
     assert_pass "S8: skipped (no 'timeout' binary available)"
 fi

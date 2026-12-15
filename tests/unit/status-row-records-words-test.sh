@@ -26,8 +26,7 @@
 # RW10 [change] the loop's banner counts the run's records, not failing stages
 # RW11 [change] a try the engine failed (stage.fail, whatever the stage judged)
 #              reads failed, never finished
-# RW12 [change] a result's findings, of a stage that keeps no records, read
-#              "found:", never "what failed"
+# (RW12 retired, audit D-2: no result holds findings — status-row-findings W17)
 # RW13 [change] (review) a try the engine runs again keeps its exit code: one
 #              that broke (rc 1) keeps its own word, never finished
 # RW15 [change] (review) the records rule is set up once in the sidecar's
@@ -185,12 +184,6 @@ for _d in '{"stage":"intake","reason":"no_plugin"}' '{"stage":"intake","verdict"
     _absent "[RW11] ...never finished ($_d)" "$r" "**finished**"
 done
 
-# ── RW12 ─────────────────────────────────────────────────────────────────────
-stage_result_write "$A/lint-result.json" fail "1 problem" "{\"findings\":$(printf '%s\n' 'the build left a temp file' | stage_findings_json)}"
-r="$(_render 7 lint fail)"
-assert_contains "[RW12] a result's findings read found:" "$(_tail "$r")" "**finished** — found: the build left a temp file"
-_absent "[RW12] ...never what failed" "$r" "what failed"
-
 # ── RW13 / RW14 ──────────────────────────────────────────────────────────────
 _retry_row() {   # <stage> <stage.retry data> — a try closed by the engine's retry event
     printf '%s\n%s\n' "$(_ev plugin.run.start 2026-12-13T12:00:00.000Z "{\"stage\":\"$1\",\"plugin\":\"$1\"}")" \
@@ -198,7 +191,7 @@ _retry_row() {   # <stage> <stage.retry data> — a try closed by the engine's r
     _m="$(rsc_rows_json "$T/ev.jsonl")"
     rsc_render_row "$SD" "$(jq -c '.rows[.order[0] | tostring]' <<< "$_m")"
 }
-stage_result_write "$A/design-result.json" unusable "1 problem" "{\"findings\":$(printf '%s\n' 'the design misses a step' | stage_findings_json)}"
+stage_result_write "$A/design-result.json" unusable "the design misses a step"
 r="$(_retry_row design '{"stage":"design","outcome":"unusable","try":"2","of":"2","rc":"1"}')"
 assert_contains "[RW13] a try that broke and runs again keeps its word and exit code" "$(_tail "$r")" "**unusable rc=1**"
 _absent "[RW13] ...never finished" "$r" "**finished**"

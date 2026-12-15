@@ -11,8 +11,8 @@
 #                no for:, an unknown topic, and the old one-line form
 #   C2 [change]: an output that names a topic has a description:
 #   C3 [change]: Previous work reads the topics from the new form
-#   C4 [change]: the findings of every taken output reach the stage, labelled
-#                by the output they are in; an untaken output's never do
+#   C4 [change]: every taken output reaches the stage, once; an untaken one
+#                never does (audit D-2: findings are records, not in outputs)
 #   C5 [change]: every shipped stage's take has a for:, every output with a
 #                topic a description:
 set -uo pipefail
@@ -106,7 +106,7 @@ takes=""
 _sp_takes_v takes "$TEST_TEMP_DIR/c1-ok/manifest.yaml"
 assert_eq "[C3] the topics of the new form" " ask design-findings " "$takes"
 
-print_test_section "C4: every taken output's findings, labelled by their output"
+print_test_section "C4: every taken output reaches the stage"
 PROOT="$TEST_TEMP_DIR/plugins"; STATE="$TEST_TEMP_DIR/state"; ART="$STATE/artifacts"
 mkdir -p "$ART" "$PROOT/tool/tt-test"
 cat > "$PROOT/tool/tt-test/manifest.yaml" <<'EOF'
@@ -134,8 +134,8 @@ EOF
 zb_test_stage_of "$PROOT/tool/tt-test/manifest.yaml"
 printf 'x_run() { return 0; }\n' > "$PROOT/tool/tt-test/plugin.sh"
 init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
-stage_result_write "$ART/tt-results.json" fail fixture '{"findings":[{"n":1,"text":"SUITE-FINDING"}]}'
-stage_result_write "$ART/tt-check-result.json" fail fixture '{"findings":[{"n":1,"text":"CHECK-FINDING"}]}'
+stage_result_write "$ART/tt-results.json" fail fixture
+stage_result_write "$ART/tt-check-result.json" fail fixture
 _update_stage_status "$STATE/pipeline-state.json" tt-test complete
 _zbuild_state_set_stage_verdict "$STATE/pipeline-state.json" tt-test fail
 _consumer() {   # _consumer <name> <topic>...
@@ -156,13 +156,12 @@ _TPL_STAGES=(tt-test tt-req tt-code tt-both)
 _pw() { local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
         _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "$TEST_TEMP_DIR" "$ZBUILD_STAGES_ROOT/$1.yaml"; }
 pw_req="$(_pw tt-req)"; pw_code="$(_pw tt-code)"; pw_both="$(_pw tt-both)"
-assert_contains "[C4] a non-primary output's finding reaches a stage that takes its topic" "$pw_req" \
-    "tt-check finding 1 (opened by tt-test): CHECK-FINDING"
-assert_not_contains "[C4] … and the primary output's (untaken) finding does not" "$pw_req" "SUITE-FINDING"
-assert_contains "[C4] the primary output's finding keeps its label" "$pw_code" "tt-test finding 1 (opened by tt-test): SUITE-FINDING"
-assert_not_contains "[C4] an untaken output's finding never reaches a stage" "$pw_code" "CHECK-FINDING"
-assert_eq "[C4] a stage that takes both sees each finding once" "1|1" \
-    "$(grep -c 'CHECK-FINDING' <<<"$pw_both")|$(grep -c 'SUITE-FINDING' <<<"$pw_both")"
+assert_contains "[C4] a non-primary output reaches a stage that takes its topic" "$pw_req" "$ART/tt-check-result.json"
+assert_not_contains "[C4] … and the primary (untaken) output does not" "$pw_req" "$ART/tt-results.json"
+assert_contains "[C4] the primary output reaches a stage that takes its topic" "$pw_code" "$ART/tt-results.json"
+assert_not_contains "[C4] an untaken output never reaches a stage" "$pw_code" "$ART/tt-check-result.json"
+assert_eq "[C4] a stage that takes both sees each output once" "1|1" \
+    "$(grep -c 'tt-check-result.json' <<<"$pw_both")|$(grep -c 'tt-results.json' <<<"$pw_both")"
 
 print_test_section "C5: the shipped stages state their contract"
 _card_gaps() {   # every take with no for:, every topic'd output with no description:

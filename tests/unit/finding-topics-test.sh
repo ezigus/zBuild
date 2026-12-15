@@ -10,11 +10,9 @@
 # build, and added a SPEC the check then refused. Per-finding tags routed each
 # finding, but a file's path and summary still went by the file's tag.
 #
-#   F1 [change]: stage_findings_json reads every line as a finding's text; a
-#                line "<tag><TAB><text>" names no tag
-#   F2 [change]: a finding goes by its output's tag only: one carrying a tag of
-#                its own in a requirement-findings output reaches design, and
-#                not a stage that takes only code-findings
+#   (F1 retired, audit D-2: stage_findings_json is gone; findings are records)
+#   F2 [change]: an output goes by its tag: a design-findings output reaches
+#                design, and not a stage that takes only code-findings
 #   F3 [change]: an output with no tag — its findings, summary and path — reaches
 #                no stage that declares takes:
 #   F4 [guard] : an output whose manifest quotes its tag goes by that tag
@@ -75,13 +73,6 @@ print_test_header "a stage is shown only what is tagged for it (#2556, ADR-071)"
 setup_test_env "finding-topics"
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_BLOCKS ZBUILD_INPUTS_FLOW ZBUILD_MAP_ELEMENT 2>/dev/null || true
 
-# ── F1 ───────────────────────────────────────────────────────────────────────
-print_test_section "F1: stage_findings_json reads no tag"
-_f1="$(printf 'code-findings\tthe code skips it\nplain finding\n' | stage_findings_json)"
-assert_eq "[F1] a line with a tag word names no tag" "null" "$(jq -r '.[0].topic' <<< "$_f1")"
-assert_eq "[F1] ...and is kept whole" $'code-findings\tthe code skips it' "$(jq -r '.[0].text' <<< "$_f1")"
-assert_eq "[F1] numbering is unchanged" "1 2" "$(jq -r '[.[].n] | map(tostring) | join(" ")' <<< "$_f1")"
-
 # ── Previous work fixtures ───────────────────────────────────────────────────
 PROOT="$TEST_TEMP_DIR/plugins"
 STATE="$TEST_TEMP_DIR/state"
@@ -89,8 +80,8 @@ ART="$STATE/artifacts"
 mkdir -p "$ART"
 init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 
-# _producer <name> <topic|-> <findings-json> — a stage whose result, summary and
-# error log all have <topic> ("-": none), its result holding <findings-json>.
+# _producer <name> <topic|-> <reason> — a stage whose result, summary and
+# error log all have <topic> ("-": none), its result giving <reason>.
 _producer() {
     local s="$1" t="$2" f="$3" u="${1//-/_}" tl=""
     [[ "$t" != - ]] && tl="    topic: $t"$'\n'
@@ -103,7 +94,7 @@ _producer() {
     } > "$PROOT/tool/$s/manifest.yaml"
     zb_test_stage_of "$PROOT/tool/$s/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$PROOT/tool/$s/plugin.sh"
-    stage_result_write "$ART/$s-result.json" fail fixture "{\"findings\":$f}"
+    stage_result_write "$ART/$s-result.json" fail "$f"
     printf 'SUMMARY-OF-%s\n' "$s" > "$ART/$s-summary.md"
     printf 'ERRORS-OF-%s\n' "$s" > "$ART/$s-errors.log"
     _update_stage_status "$STATE/pipeline-state.json" "$s" complete
@@ -123,11 +114,11 @@ _consumer() {
 }
 
 # ft-accept: a design-findings output; one finding carries a tag of its own.
-_producer ft-accept design-findings '[{"n":1,"text":"SELF-TAGGED-CODE","topic":"code-findings"},{"n":2,"text":"DESIGN-GAP"}]'
+_producer ft-accept design-findings "REASON-OF-ft-accept"
 # ft-own: an output with no tag at all.
-_producer ft-own - '[{"n":1,"text":"UNTAGGED-OUTPUT-FINDING"}]'
+_producer ft-own - "REASON-OF-ft-own"
 # ft-quoted: a manifest that quotes its tag, as YAML allows.
-_producer ft-quoted design-findings '[{"n":1,"text":"QUOTED-TOPIC-FINDING"}]'
+_producer ft-quoted design-findings "REASON-OF-ft-quoted"
 sed -i.bak 's/topic: design-findings/topic: "design-findings"/' "$PROOT/tool/ft-quoted/manifest.yaml"
 zb_test_stage_of "$PROOT/tool/ft-quoted/manifest.yaml"
 _consumer ft-design "$(_takes ask design-findings)"
@@ -140,13 +131,12 @@ _pw() {
 }
 _pwd="$(_pw ft-design)"; _pwc="$(_pw ft-coder)"
 
-print_test_section "F2-F4: a finding goes by its output's tag"
-assert_contains "[F2] design is shown the self-tagged finding of a design-findings output" "$_pwd" "SELF-TAGGED-CODE"
-assert_not_contains "[F2] a stage taking only code-findings is not shown it" "$_pwc" "SELF-TAGGED-CODE"
-assert_not_contains "[F3] an untagged output's finding reaches no stage" "$_pwd$_pwc" "UNTAGGED-OUTPUT-FINDING"
+print_test_section "F2-F4: an output goes by its tag"
+assert_contains "[F2] design is shown a design-findings output" "$_pwd" "SUMMARY-OF-ft-accept"
+assert_not_contains "[F2] a stage taking only code-findings is not shown it" "$_pwc" "SUMMARY-OF-ft-accept"
 assert_not_contains "[F3] ...nor its summary" "$_pwd$_pwc" "SUMMARY-OF-ft-own"
 assert_not_contains "[F3] ...nor a path to it" "$_pwd$_pwc" "$ART/ft-own-"
-assert_contains "[F4] a quoted tag is that tag" "$_pwd" "QUOTED-TOPIC-FINDING"
+assert_contains "[F4] a quoted tag is that tag" "$_pwd" "SUMMARY-OF-ft-quoted"
 
 # ── F7 ───────────────────────────────────────────────────────────────────────
 # #2679: issue-acceptance's findings are records, each naming the kinds that

@@ -402,9 +402,15 @@ Decided with the user 2026-12-13 (audit F33, F18; ADR-077's one rule for failed,
 - **Counts are of records.** A running row reads "previous work from <n> stage(s) · <open> of <all> records open", and a loop's banner "summaries(<n> stage summaries, <open> of <all> records open)" (`zb_run_records_count_v`, `core/pipeline/loop-waits.sh`; the sidecar sets the records rule up once, `rsc_records_warm`, so a refresh does not build it again — ADR-065); neither counts failing stages, and `stage.previous_work.written` no longer carries a failing count.
 - **A records file restored from an earlier run is shown** like the run's own: the engine's done rule reads it too, so its open records are rows' and open items' as well.
 
+## Amendment 2026-12-14 (audit D-2) — §4: a row's findings are its records
+
+A try that did not pass shows what it raised and is still open: its stage's records (#2677 R6). No result holds a findings list any more (ADR-068, amended 2026-12-14), so a row reads none from a result; with no records it gives the summary.
+
+
 ## Enforced by
 - Row words amended 2026-12-12 (audit C2: a member held back says what it requires "failed") → `tests/integration/cycle-member-requires-test.sh` [#2640/SPEC-1] ("...and why it did not run")
 
+- Amendment 2026-12-14 (audit D-2: a row's findings are its records only) → `tests/unit/status-row-findings-test.sh` W17, W13, W7
 - §4 amendment 2026-11-29 (#2663: delivering; post-run finishes only this run's comment) → `tests/unit/claim-held-for-delivery-test.sh` HD5 (delivering, with the holder, from the run's end), HD8 (this run's comment under newer ones; never another run's, a no-holder one when this run's is there, or a stranger's; a run with no claim still finished)
 
 - §4 amendment 2026-11-28 (#2534: a refused claim's end words) → `tests/integration/claim-refusal-test.sh` [#2534/SPEC-1] (from the real runner's events, into `run_completion_body`), [#2534/SPEC-4] (`claim_unsure`, F3); `tests/unit/run-open-items-test.sh` [#2534/SPEC-1] (the run cap's refusal is not one)
@@ -412,7 +418,7 @@ Decided with the user 2026-12-13 (audit F33, F18; ADR-077's one rule for failed,
 - §4 amendment 2026-11-27 (#2640: a member held back, a try not run again) → `tests/integration/cycle-member-requires-test.sh` [#2640/SPEC-1] (the not-run row, from the engine's own events); `tests/unit/run-status-retry-row-test.sh` [#2640/SPEC-2] (the try's row)
 
 
-- §4 amendment 2026-11-26 (#2627: every finding a try wrote) → `tests/unit/status-row-findings-test.sh` W9 (the acceptance check's; the suite's are test's records until R6, #2677), W10 (an earlier run's result is not shown), W11 (one that does not parse is left out), W12 (an extra result that passed is not shown)
+- §4 amendment 2026-11-26 (#2627: every finding a try wrote) → `tests/unit/status-row-findings-test.sh` W9 (the acceptance check's; the suite's are test's records until R6, #2677) (W10–W12 gone with audit D-2: no result is read for findings — W17)
 
 - §4 amendment 2026-11-25 (#2611: each finding once; a member's own reason) → `tests/unit/stage-summary-says-what-test.sh` S6, S7; `tests/integration/cycle-map-member-test.sh` M5, M6
 
@@ -426,7 +432,7 @@ Decided with the user 2026-12-13 (audit F33, F18; ADR-077's one rule for failed,
 
 - 2026-11-23 amendment (#2598: a group's summary row follows its members) → `tests/unit/status-group-row-order-test.sh` G1, G2
 
-- §4 amendment 2026-11-22 (#2586: why it stopped, the blocker, every stage's failed checks) → `tests/unit/run-stop-names-blocker-test.sh` B1, B2 (build's and the test stage's results are open items, by id), B3 (a lens's own result adds nothing beside its routed ones), B4 (a passing one is none), B5 (the header says why and names each blocker), B6 (a running run's names none)
+- §4 amendment 2026-11-22 (#2586: why it stopped, the blocker, every stage's failed checks) → `tests/unit/run-stop-names-blocker-test.sh` B1, B2 (build's and the test stage's results are open items, by id), (B3 gone with audit D-2: no routed results), B4 (a passing one is none), B5 (the header says why and names each blocker), B6 (a running run's names none)
 
 - §4 amendment 2026-11-24 (#2607: a reason with no words is shown as written; the end-of-run steps take no stage's row) → `tests/unit/run-open-items-test.sh` R3 (as written, one line, capped; no reason at all), R4 (every code the engine writes in words, never shown; carriage returns and tabs; a blank reason; a credential masked; the run's last end reason read whole into the completion comment); `tests/integration/stage-stop-names-cause-test.sh` S7 (a stage that left no result: the end-of-run words say so, never "finished"); `tests/integration/always-run-exit-paths-test.sh` SPEC-7 (release carries no step number; the stage's row ends before release starts)
 
@@ -435,9 +441,9 @@ Decided with the user 2026-12-13 (audit F33, F18; ADR-077's one rule for failed,
 - §4 amendment 2026-11-21 (#2579: an open finding is named by its id) → `tests/unit/result-outcome-test.sh` O10
 - §4 amendment 2026-11-09 (#2508: the questions design could not settle are shown) → `tests/unit/unclear-questions-shown-test.sh` Q1 (the reader), Q2 (the comment, while running), Q5 (no question, no section)
 
-- §4 amendment 2026-11-06 (#2480: a stage's words are text; every loop's round; each finding once; fail, not unusable — the records' word since audit C4; a running member's name) → `tests/unit/status-row-text-test.sh` X1–X3, R1, R2, L1; `tests/unit/status-row-findings-test.sh` W1, W5–W7; `tests/unit/design-check-every-part-test.sh` (design's validator judges each part), `tests/unit/test-author-correspondence-test.sh` SPEC-3, `plugins/agent/test-author/tests/test-author-reply-form-test.sh` TR3, TR6 (test-author's check), `tests/unit/test-author-already-done-test.sh` U1 (an untestable SPEC ends the round) — #2678: in the record form; gwt-judges-test.sh retired; `tests/unit/test-author-correspondence-test.sh` SPEC-3; `tests/unit/judge-feedback-test.sh` F5; `tests/unit/run-status-comment-render-test.sh` SPEC-3, SPEC-9
+- §4 amendment 2026-11-06 (#2480: a stage's words are text; every loop's round; each finding once; fail, not unusable — the records' word since audit C4; a running member's name) → `tests/unit/status-row-text-test.sh` X1–X3, R1, R2, L1; `tests/unit/status-row-findings-test.sh` W7 (W1, W5, W6 gone with audit D-2: findings are records, W13); `tests/unit/design-check-every-part-test.sh` (design's validator judges each part), `tests/unit/test-author-correspondence-test.sh` SPEC-3, `plugins/agent/test-author/tests/test-author-reply-form-test.sh` TR3, TR6 (test-author's check), `tests/unit/test-author-already-done-test.sh` U1 (an untestable SPEC ends the round) — #2678: in the record form; gwt-judges-test.sh retired; `tests/unit/test-author-correspondence-test.sh` SPEC-3; `tests/unit/judge-feedback-test.sh` F5; `tests/unit/run-status-comment-render-test.sh` SPEC-3, SPEC-9
 
-- §4 amendment 2026-11-06 (#2476: a row says what failed, or what the stage produced) → `tests/unit/status-row-findings-test.sh` W1–W4; `tests/unit/stage-summary-says-what-test.sh` S1–S7; `tests/unit/build-round-summary-test.sh` R1, R2
+- §4 amendment 2026-11-06 (#2476: a row says what failed, or what the stage produced) → `tests/unit/status-row-findings-test.sh` W3, W4 (W1, W2 gone with audit D-2: W13); `tests/unit/stage-summary-says-what-test.sh` S1–S7; `tests/unit/build-round-summary-test.sh` R1, R2
 - Amendment 2026-11-02 (#2460: labels shown as code) → `tests/unit/run-status-comment-render-test.sh` #2460
 - Amendment 2026-11-01 (#2443: stop at 345 minutes) → `tests/unit/ci-stop-before-github-test.sh` C1–C3
 - Amendment 2026-10-28 → `tests/unit/run-status-comment-pages-test.sh` P1–P2 (the whole line, the rest folded), P3 (the snapshot keeps it whole), P4–P6 (parts, not omissions; the newest has the header; earlier parts do not change), P7 (one comment per part); `tests/unit/run-status-comment-render-test.sh` SPEC-4 (never cut), SPEC-6 (no omission); `tests/unit/test-author-loop-test.sh` A9 (test-author counts the test files it changed); `tests/unit/test-author-test.sh` SPEC-14 (a retryable outcome carries no count)
@@ -457,8 +463,8 @@ Decided with the user 2026-12-13 (audit F33, F18; ADR-077's one rule for failed,
 - Amendment 2026-10-31 (the run stops before GitHub does) → `tests/unit/ci-stop-before-github-test.sh` C1–C4
 - Amendment 2026-10-31 (#2439: one row per try) → `tests/unit/run-status-retry-row-test.sh` T4–T7
 - Amendment 2026-10-29 (a map member has its own row) → `tests/integration/map-members-reported-test.sh` MR1–MR4, MR6
-- Amendment 2026-11-06 (#2482: every row is its own paragraph) → `tests/unit/run-status-comment-pages-test.sh` P8; `tests/unit/status-row-findings-test.sh` W1, W8 (a failed row names what it is about)
+- Amendment 2026-11-06 (#2482: every row is its own paragraph) → `tests/unit/run-status-comment-pages-test.sh` P8; `tests/unit/status-row-findings-test.sh` W13 (a failed row names its open records; W1, W8 gone with audit D-2)
 - Amendment 2026-12-02 (#2676) §4 (a record drawn into the comment is escaped by the record renderer) → `tests/unit/record-render-test.sh` D3, D5, D7, D12, D14–D16
 - Amendment 2026-12-04 (#2677: a records write that fails; a stage's records drawn for people from the saved copy, R6) → `plugins/tool/test/tests/records-unit-test.sh` R5; `tests/unit/run-stop-names-blocker-test.sh` B2 (an open record an item, by its id once saved, with why), B5 (the header names it), B7 (no item of the result's beside), B9 (an unsaved one a new finding); `tests/unit/status-row-findings-test.sh` W13 (the row names the open records; a closed one and an unsaved id never), W9; `tests/unit/records-saved-copy-test.sh` S1–S3 (the saved copy)
-- Amendment 2026-12-13 (audit C4: a row says what the records say) → `tests/unit/status-row-records-words-test.sh` RW1–RW15; `tests/unit/loop-waits-test.sh` LW13; `tests/unit/status-row-findings-test.sh` W1, W2, W5–W9; `tests/unit/run-status-comment-render-test.sh` SPEC-3; `tests/unit/run-status-retry-row-test.sh` T7; `tests/integration/map-members-reported-test.sh` MR2; `tests/unit/run-status-render-time-test.sh` SPEC-1; `tests/integration/always-run-exit-paths-test.sh` SPEC-7
+- Amendment 2026-12-13 (audit C4: a row says what the records say) → `tests/unit/status-row-records-words-test.sh` RW1–RW11, RW13–RW15 (RW12 gone with audit D-2); `tests/unit/loop-waits-test.sh` LW13; `tests/unit/status-row-findings-test.sh` W7, W9 (W1, W2, W5, W6, W8 gone with audit D-2); `tests/unit/run-status-comment-render-test.sh` SPEC-3; `tests/unit/run-status-retry-row-test.sh` T7; `tests/integration/map-members-reported-test.sh` MR2; `tests/unit/run-status-render-time-test.sh` SPEC-1; `tests/integration/always-run-exit-paths-test.sh` SPEC-7
 - Amendment 2026-12-14 (audit D: a row `skipped — nothing waits on it`; the reused row gone) → `tests/integration/loop-member-waits-test.sh` W2 (the row names the member and why it did not run); `tests/unit/run-status-comment-render-test.sh` SPEC-3 (skipped rows, no reused row)
