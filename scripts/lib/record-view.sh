@@ -63,10 +63,12 @@ def notmine: .kind as $k | [(.answers // []) | map(objects | select(.current != 
 # its own and those its stages'"'"' latest not-mine answers re-point it to.
 def pointing($kindof): . as $r | ($r | notmine) as $nm
   | {ids: [$r | f_about[] | strings], kinds: ([($r | f_kinds[]), ($nm[] | .fix | strings | splits(" +") | select(. != ""))] | onceeach)};
-def targets($m; $kindof): pointing($kindof) as $p | $p.ids as $ids
+# An unchecked finding goes to no other stage: the check of its raiser judges it (audit D7).
+def targets($m; $kindof): if (.fields.unchecked // "") != "" then [$m.px[.id[0:2]] // .by] else
+  pointing($kindof) as $p | $p.ids as $ids
   | [$p.kinds[] as $kk | [$ids[] | select($kindof[.] == $kk)] as $named
       | if ($named | length) > 0 then $named[] | $m.px[.[0:2]] // empty else ($m.mk[$kk] // [])[] end] | onceeach
-  | if length > 0 then . else [$ids[] | $m.px[.[0:2]] // empty] | onceeach end;
+  | if length > 0 then . else [$ids[] | $m.px[.[0:2]] // empty] | onceeach end end;
 def isopen: .state as $st | ($rules[.kind].closed | index($st)) == null;
 # A kind whose records are about another record (about holds an id): a finding.
 def isfinding: $rules[.kind].fields.about.holds == "id";

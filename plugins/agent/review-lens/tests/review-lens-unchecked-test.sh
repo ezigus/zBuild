@@ -19,10 +19,13 @@
 #                or not
 #   U8 [change]: (audit D7, rewritten) the knock-down check is shown an
 #                unchecked finding, to judge it
-#   U9 [change]: (audit D7, rewritten) an unchecked finding fails the lens until
-#                the check confirms it with a whole line or overturns it: a
-#                later round whose check confirms it with one, a low finding,
-#                passes
+#   U9 [change]: (audit D7, rewritten in D-3) an unchecked finding the check
+#                confirms with no quote is overturned: a claim with no evidence
+#                does not stand
+#   U10 [change]: (D-3, audit D7) an unchecked finding is never a note before
+#                the check judges it: low, with the check not run, it stays a
+#                finding and fails the lens; confirmed with a whole line it is
+#                checked and, low, becomes a note below the bar
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
@@ -41,10 +44,12 @@ source "$REPO_ROOT/core/plugin-registry/registry.sh"
 PLUGIN_DIR="$REPO_ROOT/plugins/agent/review-lens"
 # shellcheck source=../../../../plugins/agent/review-lens/plugin.sh
 source "$PLUGIN_DIR/plugin.sh"
-zb_test_lens_jobs u1 u2 u3 u4 u5 u6 u7 u8
+zb_test_lens_jobs u1 u2 u3 u4 u5 u6 u7 u8 u10
 
 _RQ="$TEST_TEMP_DIR/calls"
-export ZB_TEST_LENS_CHECK_REPLY="$_RQ/check"   # U9 writes its check answer here
+export ZB_TEST_LENS_CHECK_REPLY="$TEST_TEMP_DIR/check"   # the check's answer
+# The check is unusable unless a section writes its answer: an unchecked finding then waits, open (D-3).
+printf 'not an answer\n' > "$ZB_TEST_LENS_CHECK_REPLY"
 _reset() { rm -rf "$_RQ"; mkdir -p "$_RQ"; printf '0' > "$_RQ/n"; local i=0 r; for r in "$@"; do i=$((i + 1)); printf '%s' "$r" > "$_RQ/r$i"; done; }
 _calls() { cat "$_RQ/n"; }
 # shellcheck disable=SC2329  # invoked by the sourced plugin
@@ -101,16 +106,27 @@ _reset "$(_f low 'one line' first)$(_f low 'nowhere' second)" \
 ZBUILD_STAGE_TRY=1 _run u3
 assert_eq "[U3] the lens fails on the unchecked finding" "fail" "$(jq -r '.outcome' "$artifact_dir/lens-u3.json" 2>/dev/null)"
 # Finding nothing, it states its status on the change it sees (#2737: owed).
-_reset "$CH: holds — nothing found against it"; ZBUILD_STAGE_TRY=2 _run u3
-assert_eq "[U9] the next round finds nothing, its check confirming with no line: still unchecked, the lens fails" "fail|1" \
-    "$(jq -r '.outcome' "$artifact_dir/lens-u3.json" 2>/dev/null)|$(_unc u3 '[.records[] | select(.fields.unchecked)] | length')"
 _u9="$(_unc u3 '[.records[] | select(.fields.unchecked)][0].id')"
 _u9o="$(_unc u3 '[.records[] | select(.kind == "finding" and (.fields.unchecked | not))][0].id')"
 _reset "$CH: holds — nothing found against it"
-printf '%s: confirmed — it can happen\n\n%s: confirmed — it can happen\nquote: core/x.sh | two line\n' "$_u9o" "$_u9" > "$_RQ/check"
-ZBUILD_STAGE_TRY=3 _run u3; rm -f "$_RQ/check"
-assert_eq "[U9] a round whose check confirms it with a whole line: checked, and, low, the lens passes" "pass|0" \
-    "$(jq -r '.outcome' "$artifact_dir/lens-u3.json" 2>/dev/null)|$(_unc u3 '[.records[] | select(.fields.unchecked)] | length')"
+printf '%s: confirmed — it can happen\n\n%s: confirmed — it can happen\n' "$_u9o" "$_u9" > "$ZB_TEST_LENS_CHECK_REPLY"
+ZBUILD_STAGE_TRY=2 _run u3; printf 'not an answer\n' > "$ZB_TEST_LENS_CHECK_REPLY"
+assert_eq "[U9] confirmed with no quote: overturned, and the lens passes" "pass|overturned" \
+    "$(jq -r '.outcome' "$artifact_dir/lens-u3.json" 2>/dev/null)|$(_unc u3 "[.records[] | select(.id == \"$_u9\")][0].state")"
+
+print_test_section "U10: not a note before the check judges it"
+_px u10
+_reset "$(_f low 'one line' first)$(_f low 'nowhere' lowone)" "$(_f low 'one line' first)$(_f low 'nowhere either' lowone)"
+ZBUILD_STAGE_TRY=1 _run u10
+assert_eq "[U10] low and unchecked, the check not run: a finding, and the lens fails" "fail|finding" \
+    "$(jq -r '.outcome' "$artifact_dir/lens-u10.json" 2>/dev/null)|$(_unc u10 '[.records[] | select(.fields.unchecked)][0].fields.type')"
+_u10="$(_unc u10 '[.records[] | select(.fields.unchecked)][0].id')"
+_u10o="$(_unc u10 '[.records[] | select(.kind == "finding" and (.fields.unchecked | not))][0].id')"
+_reset "$CH: holds — nothing found against it"
+printf '%s: confirmed — it can happen\n\n%s: confirmed — it can happen\nquote: core/x.sh | two line\n' "$_u10o" "$_u10" > "$ZB_TEST_LENS_CHECK_REPLY"
+ZBUILD_STAGE_TRY=2 _run u10; printf 'not an answer\n' > "$ZB_TEST_LENS_CHECK_REPLY"
+assert_eq "[U10] confirmed with a whole line: checked, a note below the bar, the lens passes" "pass|note|below the bar|" \
+    "$(jq -r '.outcome' "$artifact_dir/lens-u10.json" 2>/dev/null)|$(_unc u10 "[.records[] | select(.id == \"$_u10\")][0] | \"\(.fields.type)|\(.fields.reason)|\(.fields.unchecked // \"\")\"")"
 
 print_test_section "U4: nothing usable"
 _reset "not an answer" "still not one"
