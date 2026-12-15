@@ -45,6 +45,7 @@ source "$REPO_ROOT/scripts/lib/earlier-output.sh"
 # _idx <index-file> <artifacts dir> <flow> — the engine writer's index for that
 # run, its outputs in <flow>'s order. The reader is tested on the index file
 # itself here: the path lists the dispatch also hands on are dropped.
+# The writer lists the nearest stage first: the last stage of <flow> first.
 _idx() {
     ZBUILD_INPUTS_FLOW="$3" zb_test_stage_index "$1" "$2" || assert_fail "[setup] the writer indexed $2" "it refused"
     unset ZBUILD_STAGE_INPUT_PATHS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_READERS
@@ -115,7 +116,7 @@ printf 'x\n' > "$E/persist-errors.log"; printf 'x\n' > "$E/hydrate-errors.log"
 printf 'first\nfile 1 took 2s\n' > "$E/test-timing.log"
 printf 'file 3 took 1s\n' > "$E/deploy-summary.md"
 printf 'file 7 took 1s\n' > "$E/validate-summary.md"
-_idx "$TEST_TEMP_DIR/idx9.json" "$E" "lint-gate persist hydrate test deploy validate"
+_idx "$TEST_TEMP_DIR/idx9.json" "$E" "validate deploy test hydrate persist lint-gate"
 : > "$E/persist-errors.log"; mv "$E/hydrate-errors.log" "$TEST_TEMP_DIR/c9-gone.log"
 _c9() { ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx9.json" earlier_output_with_text "$@"; }
 assert_eq "[C9] several hold the text: the first in the index, not the first by name" "$E/test-timing.log" "$(_c9 '^file [0-9]+ ')"
@@ -123,7 +124,7 @@ assert_eq "[C9] a JSON output is never a text match, an empty or missing one is 
 assert_eq "[C9] a pattern starting with a dash is a pattern" "" "$(_c9 '-x')"
 E9B="$TEST_TEMP_DIR/c9b/artifacts"; mkdir -p "$E9B"
 printf 'x\n' > "$E9B/test-output.log"; printf 'file 3 took 1s\n' > "$E9B/deploy-summary.md"
-_idx "$TEST_TEMP_DIR/idx9b.json" "$E9B" "test deploy"
+_idx "$TEST_TEMP_DIR/idx9b.json" "$E9B" "deploy test"
 head -c 4096 /dev/urandom > "$E9B/test-output.log"   # binary, written after the index
 assert_eq "[C9] a binary output before the match does not stop the search" "$E9B/deploy-summary.md" \
     "$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx9b.json" earlier_output_with_text '^file 3 ')"
@@ -148,7 +149,7 @@ done
 # Design's records, and the same again in a later stage's records file.
 cp "$TEST_TEMP_DIR/c10-d.json" "$E/design-records.json"; cp "$TEST_TEMP_DIR/c10-e.json" "$E/test-author-records.json"
 printf 'text\n' > "$E/persist-summary.md"
-_idx "$TEST_TEMP_DIR/idx10.json" "$E" "hydrate lint-gate mutation-gate persist design test-author"
+_idx "$TEST_TEMP_DIR/idx10.json" "$E" "test-author design persist mutation-gate lint-gate hydrate"
 # After the index: one output gone, one broken.
 mv "$E/mutation-result.json" "$TEST_TEMP_DIR/c10-gone.json"; printf 'not json {\n' > "$E/persist-result.json"
 _DR="$E/design-records.json" _DRS="$E/design-records.json $E/test-author-records.json"

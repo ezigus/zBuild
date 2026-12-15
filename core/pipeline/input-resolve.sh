@@ -86,7 +86,7 @@ _inputs_output_paths_v() {
 # flow (OUTPUT_DUP), which is the whole reason a consumer need not name a stage.
 declare -gA _IR_PRODUCER=()   # output_id → producing stage
 declare -gA _IR_PATHS=()      # output_id → newline-joined resolved paths
-declare -ga _IR_ORDER=()      # the output ids in the flow's order: the index's order (ADR-055)
+declare -ga _IR_ORDER=()      # the output ids, nearest stage first: the index's order (ADR-055)
 declare -gA _IR_FORMAT=()                   # output_id → the producer's declared format (#1895)
 declare -gA _IR_TYPE=()                     # output_id → the producer's declared type (records.json@2 …)
 _IR_RECORDS=""                              # the last index's records files, a path a line (audit B: F29)
@@ -131,7 +131,7 @@ _inputs_build_producer_index() {
         # Each output's declared format and type, in one read in this shell
         # (no process): the index lists the records files by type, never by
         # a file name.
-        local -A _fmts=() _typs=(); local _orow="" _oi _op _ot _orq _opr _ofm
+        local -A _fmts=() _typs=(); local _orow="" _oi _op _ot _orq _opr _ofm; local -a _sids=()
         _registry_output_rows_v _orow "$manifest" 2>/dev/null || _orow=""
         while IFS=$'\x1f' read -r _oi _op _ot _orq _opr _ofm; do
             [[ -n "$_oi" ]] && { _typs[$_oi]="$_ot"; _fmts[$_oi]="$_ofm"; }
@@ -143,7 +143,7 @@ _inputs_build_producer_index() {
             [[ -n "${_IR_PRODUCER[$out_id]:-}" ]] && continue
             _inputs_output_paths_v paths "$stage" "$out_path" "$state_dir"
             _IR_PRODUCER["$out_id"]="$stage"
-            [[ -n "${_IR_PATHS[$out_id]+x}" ]] || _IR_ORDER+=("$out_id")
+            _sids+=("$out_id")
             _IR_PATHS["$out_id"]="$paths"
             # #1895: the producer DECLARES how its artifact is checked. Captured
             # here because the producer index is the only place that already
@@ -152,13 +152,15 @@ _inputs_build_producer_index() {
             _IR_FORMAT["$out_id"]="${_fmts[$out_id]:-}"
             _IR_TYPE["$out_id"]="${_typs[$out_id]:-}"
         done <<< "$_orow"
+        # Nearest stage first: a reader's first match is the latest word.
+        _IR_ORDER=(${_sids[@]+"${_sids[@]}"} ${_IR_ORDER[@]+"${_IR_ORDER[@]}"})
     done < <(_inputs_flow_stages)
 }
 
 # ─── _inputs_resolve_stage <stage> <plugins_root> <state_dir> [manifest] ─────
 # PUBLIC ENTRY. Writes the index of every stage's latest output — every output
-# id in the flow whose file is there, the stage's own included, in the flow's
-# order (a reader's first match is the earliest stage's) — and echoes its path.
+# id in the flow whose file is there, the stage's own included, nearest stage
+# first (a reader's first match is the latest stage's) — and echoes its path.
 # A map producer's id lists the members that are there.
 #
 # Only the latest output is listed: the live file, whichever try or run wrote
