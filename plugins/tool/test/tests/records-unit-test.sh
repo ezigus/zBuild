@@ -92,6 +92,9 @@ _open() { jq -r '[.records[] | select(.state == "open") | "\(.id) \(.fields.chec
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 _withchange() { local _x=""; zb_rec_new_v _x "$1/build-records.json" build change BUWORK "the change under test" '{"files": ["plugins/x/a.sh"]}'; }
 _withchange "$ART"
+# The issue's text, by hydrate's own writer: what a failure about nothing else is about (D-3).
+source "$REPO_ROOT/plugins/tool/hydrate/lib/texts.sh"
+_hydrate_texts_write "$ART/hydrate-records.json" '{"title": "Guard the pipes", "body": "No pipe into grep -q."}' > /dev/null
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
 # Both own checks measured something unless a test says otherwise.
 _TEST_FP_CHECKED=(); _TEST_SLOW_TIMED=()
@@ -108,7 +111,7 @@ assert_eq "[R1] its text names the file and the check" "tests/unit/guard-test.sh
 assert_eq "[R1] its fields: the check, the files (the test file and what it points at), its quote (the file and the check), why it failed, the log, the record it is about (no test record holds the file: the change it points at) and both kinds that may fix it" \
     "no forbidden pipe|tests/unit/guard-test.sh,plugins/x/a.sh|tests/unit/guard-test.sh | no forbidden pipe|found 1|$ART/test-output.log|BUWORK-1|test change" \
     "$(jq -r '.records[0].fields | "\(.check)|\(.files | join(","))|\(.quote)|\(.failure)|\(.log)|\(.about)|\(.fix)"' "$REC")"
-assert_eq "[R1] no record of its file and nothing it points at: about no record, never one guessed" "null|test change" \
+assert_eq "[R1] no record of its file and nothing it points at: about the issue's text, never no record (D-3, decided with the user 2026-12-15)" "HYTEXT-1|test change" \
     "$(jq -r '.records[2].fields | "\(.about)|\(.fix)"' "$REC")"
 assert_eq "[R1] a file with no failing check: one record for the file, its reason why" "tests/unit/state-test.sh fails|the file|timed out before finishing" \
     "$(jq -r '.records[2] | "\(.text)|\(.fields.check)|\(.fields.failure)"' "$REC")"
@@ -147,7 +150,7 @@ assert_eq "[R3] test's own checks are records, each naming its file" \
 assert_eq "[R3] ...the check's words their why" "tests/unit/slow-test.sh took 90 s" "$(jq -r '.records[] | select(.id == "TESLOW-1") | .fields.failure' "$REC" | cut -c1-33)"
 assert_eq "[R3] each own check's finding is of type own-check" "own-check|own-check" \
     "$(jq -r '[(.records[] | select(.id == "TESLOW-1") | .fields.type), (.records[] | select(.id == "TEFPX-1") | .fields.type)] | join("|")' "$REC")"
-assert_eq "[R3] with no record of its file, about no record; a slow file the test or the change to fix, a changed assertion file the change" "null test change|null change" \
+assert_eq "[R3] with no record of its file, about the issue's text (D-3); a slow file the test or the change to fix, a changed assertion file the change" "HYTEXT-1 test change|HYTEXT-1 change" \
     "$(jq -r '[(.records[] | select(.id == "TESLOW-1") | "\(.fields.about) \(.fields.fix)"), (.records[] | select(.id == "TEFPX-1") | "\(.fields.about) \(.fields.fix)")] | join("|")' "$REC")"
 _TEST_SLOW_FINDINGS=("tests/unit/slow-test.sh took 90 s — x" "tests/unit/also-test.sh took 80 s — x")
 _TEST_FP_FINDINGS=(); _TEST_FP_CHECKED=("tests/unit/fp-test.sh")

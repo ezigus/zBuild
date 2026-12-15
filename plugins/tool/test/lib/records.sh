@@ -96,13 +96,15 @@ _test_records_write() {
         | (.records // [])[] | objects]) as $oth
       # The one record a failure is about (audit A2): the id the acceptance
       # check names, else the test record of its file, else the change record
-      # of what it points at, else none: never one guessed. It names every
+      # of what it points at, else the issue'"'"'s current text: never none (D-3,
+      # decided with the user 2026-12-15). It names every
       # kind that may fix it (fix: test change for a failing check; decided
       # with the user 2026-12-11), so each kind'"'"'s creators are shown it.
       | def aboutx($k; $fs): if $k == "test" then [$oth[] | select(ts and ((.fields.file // "") as $f | $fs | index($f))) | .id]
             else [$oth[] | select(ch and any((.fields.files // [])[]; . as $x | $fs | index($x))) | .id] end;
         def isid: test("^[A-Z][A-Z0-9]{2,7}-[0-9]+$");
-        def aboutof: ([(.ids // [])[] | select(isid)][0]) // aboutx("test"; [.file])[0] // aboutx("change"; .files // [])[0];
+        def aboutof: ([(.ids // [])[] | select(isid)][0]) // aboutx("test"; [.file])[0] // aboutx("change"; .files // [])[0]
+          // ([$oth[] | select(.kind == "issue-text" and .state != "superseded") | .id] | last);
       def code: split("/") | last | sub("\\.[^.]*$"; "") | sub("-test$"; "") | ascii_upcase | gsub("[^A-Z0-9]"; "")
         | (if test("^[A-Z]") then . else "T" + . end) | length as $n | (. + "XX")[0:([$n, 3] | max | [., 4] | min)];
       ["an assertion file changed after its tests were written", "a test file far slower than the rest"] as $owncheck
