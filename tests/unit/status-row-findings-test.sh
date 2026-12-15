@@ -20,6 +20,10 @@
 # W13-W16 [change] (#2677 R6, audit C2) test's row shows its open records
 # W17 [change] (audit D-2) a row's findings are its records only: a findings
 #             list in a result is never read
+# W18 [change] (D-3, ADR-064 §4: its own pass or fail is never shown) a try
+#             whose verdict is pass lists what it raised and is still open
+# W19 [change] (D-3) a lens's row (a map member, given its result) lists the
+#             lens's open records
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -185,6 +189,18 @@ w17="$(rsc_render_row "$S" "$(_row 7 oldlist fail)")$(rsc_render_row "$S" "$(_ro
 if [[ "$w17" == *OLD-LIST-FINDING* || "$w17" == *OLD-TOP-FINDING* ]]; then assert_fail "[W17] a result's findings list is never read" "$w17"
 else assert_pass "[W17] a result's findings list is never read"; fi
 assert_contains "[W17] ...the row gives the summary" "$w17" "SUMMARY-OF-oldlist"
+
+# ── W18 / W19 ────────────────────────────────────────────────────────────────
+w18="$(rsc_render_row "$S13" "$(_row 4.1.1.1.4 test pass)")"
+assert_contains "[W18] a try that passed lists what it raised and is still open" "$w18" "ROW-OPEN"
+S19="$TEST_TEMP_DIR/state19"; A19="$S19/artifacts"; mkdir -p "$A19"
+_ch19="$(ZBUILD_RUN_ID=r19 ZBUILD_STAGE_TRY=1 zb_test_change_record "$A19" core/x.sh)"
+ZBUILD_RUN_ID=r19 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$A19/lens-correctness-records.json" lens-correctness finding LCROWS "LENS-ROW-OPEN" \
+    "$(jq -cn --arg i "$_ch19" '{type: "finding", severity: "high", introduced: true, about: $i, fix: "change", quote: "core/x.sh | x"}')" > /dev/null
+stage_result_write "$A19/lens-correctness.json" fail "one finding"
+w19="$( export ZBUILD_INPUTS_FLOW="build lens-correctness"
+    rsc_render_row "$S19" "$(_row 4.2.1 lens-correctness fail "$(jq -cn --arg r "$A19/lens-correctness.json" '{member: true, result_path: $r}')")" )"
+assert_contains "[W19] a lens's row lists the lens's open records" "$w19" "LENS-ROW-OPEN"
 
 print_test_results
 exit $((FAIL > 0))

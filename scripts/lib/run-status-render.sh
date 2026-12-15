@@ -253,10 +253,10 @@ rsc_render_row() {
         if [[ "${_RSC_SNAP[$key]:-}" == *$'\x1f'* && ( -z "${_RSC_SNAP_END[$key]+x}" || "${_RSC_SNAP_END[$key]}" == "$ended" ) ]]; then
             summary="${_RSC_SNAP[$key]}"
         else
-            # #2476: a try that did not pass says what it found — its findings,
-            # from its result — in place of what its summary says.
+            # What a try raised and is still open, in place of its summary, whatever
+            # its own verdict (ADR-064 §4, D-3); a map member's under its own name.
             summary=""; _RSC_RECORDS_UNSAVED=0
-            [[ "$verdict" != pass ]] && rsc_row_findings_v summary "$state_dir" "$stage" "$rpath"
+            rsc_row_findings_v summary "$state_dir" "$stage"
             # A map member names its own summary file; any other row's is its stage's.
             if [[ -n "$summary" ]]; then :
             elif [[ -n "$spath" && -s "$spath" ]]; then _rsc_first_line_v summary "$spath"

@@ -86,15 +86,15 @@ rsc_records_count_v() {
     return 0
 }
 
-# rsc_row_findings_v <var> <state_dir> <stage> [result_path] — what a try that
-# did not pass raised and is still open (ADR-064 §4; audit C4): its stage's
-# records, drawn from the saved copy (an id only once saved, #2677 R6); empty
-# when it keeps none, or for a map member's row (one given its result). A
-# result holds no findings list (audit D-2): only records are read.
+# rsc_row_findings_v <var> <state_dir> <stage> — what a try raised and is
+# still open, whatever its own verdict (ADR-064 §4; audit C4, D-3): its stage's
+# records, a map member's under its own name, drawn from the saved copy (an id
+# only once saved, #2677 R6); empty when it keeps none. A result holds no
+# findings list (audit D-2): only records are read.
 rsc_row_findings_v() {
     local _rfv_l _rfv_rec="" _rfv_n=0
     printf -v "$1" '%s' ""
-    [[ -z "${4:-}" ]] && declare -F rsc_records_v >/dev/null 2>&1 || return 0
+    declare -F rsc_records_v >/dev/null 2>&1 || return 0
     rsc_records_v _rfv_rec "$2" "$3"
     [[ -n "$_rfv_rec" ]] || return 0
     while IFS= read -r _rfv_l; do [[ "$_rfv_l" == "- **"* ]] && _rfv_n=$((_rfv_n + 1)); done <<< "$_rfv_rec"
