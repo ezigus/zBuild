@@ -44,9 +44,8 @@ _ZB_RECORD_JQ_LOADED=1
 #                     each dispatch).
 #   rec_findkind      the finding kind's name; rec_isfinding: a record of it
 #   rec_live          a finding in a state its kind does not close
-#   rec_reopens       a finding in a closed state a move takes back to the
-#                     kind's first state (rec_initial); rec_closeto: the first
-#                     of those, the state its raiser closes it in
+#   rec_closeto       the state its raiser closes a finding in: the first
+#                     closed state a move takes back to the kind's first state
 # These read the finding kind and its states from the kinds' definitions in
 # config/records (audit F27, A2), the standard the record writer checks every
 # write against (ADR-077 §2): the kind whose about holds a record's id, its
@@ -87,7 +86,6 @@ ZB_REC_NAMES_JQ='([$ARGS.named | to_entries[] | select(.key | startswith("zbr_")
 def rec_isfinding: .kind == $__zbf.kind;
 def rec_initial: $__zbf.initial;
 def rec_live: .state as $s | $__zbf.live | index($s) != null;
-def rec_reopens: .state as $s | $__zbf.backs | index($s) != null;
 def rec_closeto: $__zbf.backs[0];
 def rec_standsto: $__zbf.stands;
 def rec_knockedto: $__zbf.knocked;
@@ -101,9 +99,10 @@ def rec_qnorm: tostring | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "");
 # A note is a finding its raiser does not hold against the change (audit C1):
 # the same claim as the finding it was or becomes.
 def f_claim: [(.fields.type // "" | if . == "note" then "finding" else . end), (.fields.about // ""), (f_kinds | unique | join(" ")), ((.fields.quote // "") | rec_qnorm)];
-def f_same($recs): f_claim as $k | first(($recs[]? | objects | select((.fields.about // "") == $k[1] and rec_isfinding and f_claim == $k and (rec_live or rec_reopens))), null);
-def rec_raise($have): f_same($have) as $r
-  | if $r == null then . elif ($r | rec_reopens) then {op: "move", id: $r.id, at: $r.state, to: rec_initial} else empty end;
+# A closed finding is never reopened: a problem that comes back is a new
+# record, under a new id (F19; D-3, decided with the user 2026-12-15).
+def f_same($recs): f_claim as $k | first(($recs[]? | objects | select((.fields.about // "") == $k[1] and rec_isfinding and f_claim == $k and rec_live)), null);
+def rec_raise($have): f_same($have) as $r | if $r == null then . else empty end;
 def rec_words: (([.history[]? | .text // empty] | last) // .text);
 def rec_answer_unseen($d): . as $f | ([$d.answers[]? | select(.id == $f.id and .by == $d.by)] | last) as $a
   | $a != null and ("\($a.state)|\($a.text)" != ($f.fields.answered // ""));
