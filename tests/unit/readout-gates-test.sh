@@ -189,11 +189,11 @@ assert_json_key "[SPEC-2] mutation-gate → no disposition (contract 3)" "$_J" '
 
 # ─── SPEC-5: coverage/lint/mutation resolve test_results via ZBUILD_STAGE_INPUTS
 _si_dir="$TEST_TEMP_DIR/si"
-mkdir -p "$_si_dir"
+mkdir -p "$_si_dir"/{lt,cv,mg}/artifacts
 
-jq -n '{lint:{status:"pass"}}' > "$_si_dir/lt.json"
+jq -n '{lint:{status:"pass"}}' > "$_si_dir/lt/artifacts/test-results.json"
 _lt_si="$TEST_TEMP_DIR/lt-si.json"
-jq -n --arg p "$_si_dir/lt.json" '{inputs:{test_results:$p}}' > "$_lt_si"
+zb_test_stage_index "$_lt_si" "test_results=$_si_dir/lt/artifacts/test-results.json"
 W="$(_mkwork rg-spec5-lint)"
 # No test-results.json in artifacts dir — path must come from ZBUILD_STAGE_INPUTS.
 ZBUILD_STAGE_INPUTS="$_lt_si" lint_gate_run "lint-gate" "$W/state.json" >/dev/null 2>&1
@@ -201,18 +201,18 @@ unset ZBUILD_STAGE_INPUTS
 assert_json_key "[SPEC-5] lint-gate reads test_results from ZBUILD_STAGE_INPUTS → outcome=pass" \
     "$(cat "$W/artifacts/lint-result.json")" '.outcome' "pass"
 
-jq -n '{coverage:{status:"measured",pct:80,floor:29}}' > "$_si_dir/cv.json"
+jq -n '{coverage:{status:"measured",pct:80,floor:29}}' > "$_si_dir/cv/artifacts/test-results.json"
 _cv_si="$TEST_TEMP_DIR/cv-si.json"
-jq -n --arg p "$_si_dir/cv.json" '{inputs:{test_results:$p}}' > "$_cv_si"
+zb_test_stage_index "$_cv_si" "test_results=$_si_dir/cv/artifacts/test-results.json"
 W="$(_mkwork rg-spec5-cov)"
 ZBUILD_STAGE_INPUTS="$_cv_si" coverage_gate_run "coverage-gate" "$W/state.json" >/dev/null 2>&1
 unset ZBUILD_STAGE_INPUTS
 assert_json_key "[SPEC-5] coverage-gate reads test_results from ZBUILD_STAGE_INPUTS → outcome=pass" \
     "$(cat "$W/artifacts/coverage-result.json")" '.outcome' "pass"
 
-jq -n '{mutation:{status:"measured",score:"10/10",floor:0}}' > "$_si_dir/mg.json"
+jq -n '{mutation:{status:"measured",score:"10/10",floor:0}}' > "$_si_dir/mg/artifacts/test-results.json"
 _mg_si="$TEST_TEMP_DIR/mg-si.json"
-jq -n --arg p "$_si_dir/mg.json" '{inputs:{test_results:$p}}' > "$_mg_si"
+zb_test_stage_index "$_mg_si" "test_results=$_si_dir/mg/artifacts/test-results.json"
 W="$(_mkwork rg-spec5-mut)"
 ZBUILD_STAGE_INPUTS="$_mg_si" mutation_gate_run "mutation-gate" "$W/state.json" >/dev/null 2>&1
 unset ZBUILD_STAGE_INPUTS

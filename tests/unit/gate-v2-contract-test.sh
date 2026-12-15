@@ -58,11 +58,11 @@ done
 
 # ── SPEC-5: coverage/lint/mutation resolve test_results via ZBUILD_STAGE_INPUTS ─
 _SI_DIR="$TEST_TEMP_DIR/si-inputs"
-mkdir -p "$_SI_DIR"
+mkdir -p "$_SI_DIR"/{cv,lt,mg}/artifacts
 
-jq -n '{coverage:{status:"measured",pct:80,floor:29}}' > "$_SI_DIR/cv.json"
+jq -n '{coverage:{status:"measured",pct:80,floor:29}}' > "$_SI_DIR/cv/artifacts/test-results.json"
 _CV_SI="$TEST_TEMP_DIR/cv-si.json"
-jq -n --arg p "$_SI_DIR/cv.json" '{inputs:{test_results:$p}}' > "$_CV_SI"
+zb_test_stage_index "$_CV_SI" "test_results=$_SI_DIR/cv/artifacts/test-results.json"
 
 W="$(_mkwork cv-si5)"
 # Deliberately no test-results.json in artifacts dir — must come from ZBUILD_STAGE_INPUTS.
@@ -72,9 +72,9 @@ unset ZBUILD_STAGE_INPUTS
 assert_json_key "[SPEC-5] coverage-gate reads test_results from ZBUILD_STAGE_INPUTS → outcome=pass" \
     "$(cat "$W/artifacts/coverage-result.json")" '.outcome' "pass"
 
-jq -n '{lint:{status:"pass"}}' > "$_SI_DIR/lt.json"
+jq -n '{lint:{status:"pass"}}' > "$_SI_DIR/lt/artifacts/test-results.json"
 _LT_SI="$TEST_TEMP_DIR/lt-si.json"
-jq -n --arg p "$_SI_DIR/lt.json" '{inputs:{test_results:$p}}' > "$_LT_SI"
+zb_test_stage_index "$_LT_SI" "test_results=$_SI_DIR/lt/artifacts/test-results.json"
 
 W="$(_mkwork lt-si5)"
 export ZBUILD_STAGE_INPUTS="$_LT_SI"
@@ -83,9 +83,9 @@ unset ZBUILD_STAGE_INPUTS
 assert_json_key "[SPEC-5] lint-gate reads test_results from ZBUILD_STAGE_INPUTS → outcome=pass" \
     "$(cat "$W/artifacts/lint-result.json")" '.outcome' "pass"
 
-jq -n '{mutation:{status:"measured",score:"10/10",floor:0}}' > "$_SI_DIR/mg.json"
+jq -n '{mutation:{status:"measured",score:"10/10",floor:0}}' > "$_SI_DIR/mg/artifacts/test-results.json"
 _MG_SI="$TEST_TEMP_DIR/mg-si.json"
-jq -n --arg p "$_SI_DIR/mg.json" '{inputs:{test_results:$p}}' > "$_MG_SI"
+zb_test_stage_index "$_MG_SI" "test_results=$_SI_DIR/mg/artifacts/test-results.json"
 
 W="$(_mkwork mg-si5)"
 export ZBUILD_STAGE_INPUTS="$_MG_SI"

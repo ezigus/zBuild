@@ -50,7 +50,7 @@ assert_contains "[HI2] ...and the empty one" "$_out" "x-test.sh:3"
 
 R2b="$(_root patch "jq --arg n \"\$N\" '.$_K.lens_sre = \$n' \"\$I\" > \"\$J\"")"
 _rc=0; _out="$(bash "$LINT" "$R2b" 2>&1)" || _rc=$?
-assert_eq "[HI2] an index patched in place (.inputs.x = …) is refused" "1" "$_rc"
+assert_eq "[HI2] an index patched in place by jq is refused" "1" "$_rc"
 assert_contains "[HI2] ...naming it" "$_out" "x-test.sh:2"
 
 R3="$(_root helper 'zb_test_stage_index "$S/stage-inputs.json" "design_records=$A/design-records.json"
