@@ -18,6 +18,7 @@
 #    no record is written, hydrate ends misconfigured (rc 1)
 # H5 [change] an issue that cannot be read ends hydrate unavailable (rc 1)
 # H6 [change] a run with no issue (--goal): its goal is the run's text, kept
+#             ([guard] one of blank space is no goal: it keeps none)
 #    the same way (form goal; on the first run all of it is new, so intake runs
 #    on it), with no call to GitHub; the same goal again is kept
 # H7 [change] an issue that cannot be read, on an offline smoke run
@@ -119,6 +120,11 @@ assert_eq "[H6] ...its form goal, its parts the goal's" 'goal|["Do the thing","K
     "$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current")][0] | "\(.fields.form)|\(.fields.parts | tojson)"' "$REC" 2>/dev/null)"
 _hy
 assert_eq "[H6] the same goal again: kept" "0|HYTEXT-1 current" "$HY_RC|$(_texts)"
+# [guard] A goal of only blank space is no goal: no text is kept for it (review).
+mv "$REC" "$TEST_TEMP_DIR/h6-records.json"
+export ZBUILD_GOAL=$'   \n  '
+_hy
+assert_eq "[H6] a goal of blank space keeps no text" "0|" "$HY_RC|$(_texts)"
 
 cleanup_test_env
 print_test_results
