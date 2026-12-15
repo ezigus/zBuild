@@ -326,7 +326,7 @@ On #1805 run 42556446368 nobody settled whether `--from-stage` needs `--resume`:
 
 The run summary named an open finding by its check and its place in the list ("lens-red-team-code finding 1"); the prompts and the answers name it by its id (ADR-068 §5, amended 2026-11-20), so the summary and the run's own words did not match.
 
-- **§4: every report of what is still open names a finding by its id** — the one its writer gave it from the check's `finding-ids-<code>.json` (`open_items_json`, `scripts/lib/run-open-items.sh`) — and by its check and place only when it has none.
+- **§4: every report of what is still open names a finding by its id** — its record's id (amended 2026-12-15, D-3: findings are records, ADR-077; the `finding-ids-<code>.json` files are gone) — and by its check and place only when it has none.
 
 ## Amendment 2026-11-21 (#2582) — §4: the stop line names the stage that stopped the run, and its reason
 

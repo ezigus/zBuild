@@ -183,7 +183,7 @@ under a new schema-additive key on `pipeline-state.json`:
 ```json
 "cycle_iterations": {
   "<cycle_id>": {
-    "status": "in_progress|complete|plateau|divergence|max_iterations|verdict_missing|aborted|preflight_failed",
+    "status": "in_progress|complete|max_iterations|verdict_missing|aborted|preflight_failed",
     "current_iter": <N>,
     "max_iterations": <M>,
     "history_file": "<state_dir>/cycle-<id>-history.jsonl",
@@ -207,8 +207,7 @@ Inserted between the existing resume sequence's step 3 and step 4:
 >   re-run iter N from scratch (drop history rows for N, keep N-1).
 > - If artifact present → resume between iters; start iter N+1 with
 >   feedback already wired.
-> - Restore `_cycle_history[]` from JSONL BEFORE plateau/divergence
->   eval; empty rehydration when `iter > 1` → emit `cycle.history.lost`
+> - Restore `_cycle_history[]` from JSONL before the loop is judged (amended 2026-12-15, D-3: a loop ends by its records, ADR-077 audit C1; `plateau` and `divergence` are gone); empty rehydration when `iter > 1` → emit `cycle.history.lost`
 >   and fail closed (no silent coast).
 
 Without this hand-off, a `kill -9` during iter 2 of a 3-iter cycle would
