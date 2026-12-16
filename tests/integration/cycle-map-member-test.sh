@@ -205,6 +205,29 @@ assert_eq "M6: the loop does not end well" "1" "$(( rc != 0 ))"
 assert_eq "M6: after 2 rounds" "2" "$(_runs)"
 assert_not_contains_x "M6: not out of tries" "${_CYCLE_LAST_TERMINATED_REASON:-}" "out_of_tries"
 
+
+print_test_section "MS2/MS3 (#2743): a member after the group is not weighed when the group stops the round"
+TPL_AFTER="$TEST_TEMP_DIR/cycle-map-after.yaml"
+sed 's/^    - lenses$/    - lenses\n    - test/; s/^build:$/build:\ntest:/' "$TPL" > "$TPL_AFTER"
+_TPL_STAGES=(); _TPL_CYCLES=(); _TPL_MAP_GROUPS=()
+load_template "$TPL_AFTER" >/dev/null 2>&1
+_after() { jq -r 'select((.type == "cycle.member.dispatch.start" or .type == "cycle.member.skipped") and ((.data.member // .data.stage) == "test")) | 1' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | grep -c . || true; }
+assert_eq "MS2: the loop's flow has a member after the group" "build,lenses,test" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
+_seed; rm -f "$RAN"; SCENARIO="halted"
+cycle_orchestrator_run "delivery_loop" "$ZBUILD_STATE_DIR" "$STATE_FILE" >/dev/null 2>&1 || true
+assert_eq "[MS2] the group halted the run" "1" "$(_runs)"
+assert_eq "[MS2] the member after it is not weighed" "0" "$(_after)"
+_seed; rm -f "$RAN"; SCENARIO="pass"
+eval "_ms3_saved_$(declare -f map_group_run)"
+unset -f map_group_run
+rc=0; cycle_orchestrator_run "delivery_loop" "$ZBUILD_STATE_DIR" "$STATE_FILE" >/dev/null 2>&1 || rc=$?
+eval "$(declare -f _ms3_saved_map_group_run | sed '1s/^_ms3_saved_//')"
+assert_eq "[MS3] no map strategy loaded: the loop does not end well" "1" "$(( rc != 0 ))"
+assert_eq "[MS3] ...the engine says so" "1" \
+    "$(jq -r 'select(.type == "cycle.config.invalid" and .data.reason == "no_map_strategy") | 1' "$ZBUILD_EVENTS_JSONL" | grep -c . || true)"
+assert_eq "[MS3] ...the group is never started" "0" \
+    "$(jq -r 'select(.type == "map.group.start") | 1' "$ZBUILD_EVENTS_JSONL" | grep -c . || true)"
+assert_eq "[MS3] ...and the member after it is not weighed" "0" "$(_after)"
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
