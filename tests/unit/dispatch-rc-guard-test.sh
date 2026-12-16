@@ -302,7 +302,7 @@ print_test_section "4. The version gate cannot be fed by a subshell global"
 # that the gate LINES exist, which a line that does nothing satisfies perfectly.
 #
 # This is a source-level check, and deliberately so: `cycle_dispatch_stage` is
-# defined INSIDE `main()` in runner.sh, so no test can invoke the real one — a
+# defined only when runner.sh's `main()` runs, so no test can invoke the real one — a
 # behavioural test can only exercise a reproduction of it, which is exactly how
 # the bug slipped through. What can be enforced is that the broken MECHANISM
 # never comes back.
