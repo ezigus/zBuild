@@ -20,8 +20,10 @@
 # Keeping the existing pipe schema means downstream consumers (validators,
 # orchestrator, runner) need zero changes.
 
+# Not named _TPL_*: tests and the env scrub clear that namespace, which is a
+# loaded template's state; this is code, read once.
 # shellcheck disable=SC2034  # used by _tpl_translate_new_shape in template.sh
-IFS= read -r -d '' _TPL_NS_AWK <<'AWK' || true
+IFS= read -r -d '' _ZBUILD_TEMPLATE_NS_AWK <<'AWK' || true
     function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
     function strip_inline_list(line,    s) {
         s = line; sub(/^[^[]*\[/, "", s); sub(/\].*$/, "", s)
