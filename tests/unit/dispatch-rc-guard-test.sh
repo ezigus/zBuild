@@ -139,6 +139,26 @@ _count_legacy() {
 # [SPEC-18] A function moved out of a guarded file (into a part of it, #2743, or
 # a library beside it) stays guarded: every file a guarded file loads from its
 # own folder, however the line names the folder, is pinned too, and so on down.
+# The finder is checked first on a file that loads its neighbours every way
+# bash can: what bash loads is what the guard must see.
+setup_test_env "dispatch-rc-guard"
+_s18_dir="$TEST_TEMP_DIR/s18"; mkdir -p "$_s18_dir/other"
+for _p in a b1 b2 c d e f g; do printf '_s18_%s() { :; }\n' "$_p" > "$_s18_dir/part-$_p.sh"; done
+cat > "$_s18_dir/g.sh" <<'G'
+_D="${BASH_SOURCE[0]%/*}"
+_lib="$_D/part-a.sh"
+source "$_lib"
+source "$_D/part-b1.sh"; source "$_D/part-b2.sh"
+source \
+    "$_D/part-c.sh"
+for _n in part-d; do source "$_D/$_n.sh"; done
+. "$_D/part-e.sh"
+source "$_D/other/../part-f.sh"
+_s18_later() { source "$_D/part-g.sh"; }
+G
+_s18_found="$(zb_test_engine_loads "$TEST_TEMP_DIR" s18/g.sh | sed 's|.*/||' | sort -u | tr '\n' ' ')"
+assert_eq "[SPEC-18] the finder sees every neighbour the file loads, however it is written" \
+    "part-a.sh part-b1.sh part-b2.sh part-c.sh part-d.sh part-e.sh part-f.sh part-g.sh " "$_s18_found"
 _s18_missing=""
 while IFS='|' read -r _file _pin; do
     [[ -z "$_file" || ! -f "$REPO_ROOT/$_file" ]] && continue
@@ -365,11 +385,16 @@ _INTERP_RE='(rc|_rc|rc_[a-z0-9_]*)"?[[:space:]]+-(eq|ne)[[:space:]]+(2|3|4|5|6|7
 _CASE_RE='^[[:space:]]*(2|3|4|5|6|7|8|9|10|11|124|130|137|143)(\|[0-9]+)*\)'
 # A child's raw exit status (a timeout's 124, a signal's 130/143) can only be
 # read as a number: ADR-054 §4a turns it into a word in one file, and only there.
+# That file is held to every other number (it may read only 124, 130 and 143).
 _RAW_STATUS_READER="core/pipeline/dispatch-rc.sh"
+_RAW_INTERP_RE="${_INTERP_RE//|124|130|137|143/|137}"
+_RAW_CASE_RE="${_CASE_RE//|124|130|137|143/|137}"
 _s16_reads=""
 while IFS='|' read -r _file _pin; do
-    [[ -z "$_file" || ! -f "$REPO_ROOT/$_file" || "$_file" == "$_RAW_STATUS_READER" ]] && continue
-    _hits="$($SYSGREP -nE "$_INTERP_RE|$_CASE_RE" "$REPO_ROOT/$_file" 2>/dev/null | $SYSGREP -vE '^[0-9]+:[[:space:]]*#' || true)"
+    [[ -z "$_file" || ! -f "$REPO_ROOT/$_file" ]] && continue
+    _re="$_INTERP_RE|$_CASE_RE"
+    [[ "$_file" == "$_RAW_STATUS_READER" ]] && _re="$_RAW_INTERP_RE|$_RAW_CASE_RE"
+    _hits="$($SYSGREP -nE "$_re" "$REPO_ROOT/$_file" 2>/dev/null | $SYSGREP -vE '^[0-9]+:[[:space:]]*#' || true)"
     [[ -n "$_hits" ]] && _s16_reads+="$_file: ${_hits//$'\n'/; } "
 done <<< "$_PINNED"
 assert_eq "[#1850/SPEC-16] no guarded engine file reads an rc as a legacy number" "" "$_s16_reads"
@@ -392,5 +417,6 @@ else
         "check at line ${_chk_ln:-absent}, hook call at line ${_hook_ln:-absent} of the function"
 fi
 
+cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

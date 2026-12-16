@@ -22,17 +22,29 @@ zb_test_engine_parts() {
 }
 
 # zb_test_engine_loads <repo_root> <repo-relative path> — every file the file
-# loads from its own folder, however the line names that folder (a variable,
-# ${BASH_SOURCE[0]%/*}, or $(cd ...; pwd); `source` or `.`, after `||` or
-# not), one absolute path per line: its parts and the libraries it shares with
-# other files. A path that climbs out with `..` is another folder.
+# loads from its own folder, one absolute path per line: its parts and the
+# libraries it shares with other files. What bash loads when the file is
+# sourced (traced, so a path in a variable, a loop or a continued line is
+# seen), and what a load inside a function names on its line (read, since the
+# function does not run here).
 zb_test_engine_loads() {
-    local root="$1" rel="$2" l d re='(^|[[:space:];&|{])(source|\.)[[:space:]]+(.*)/([A-Za-z0-9._-]+\.sh)"?([[:space:];)]|$)'
+    local root="$1" rel="$2" l d p tf re='(^|[[:space:];&|{])(source|\.)[[:space:]]+(.*)/([A-Za-z0-9._-]+\.sh)"?([[:space:];)]|$)'
+    local -A seen=()
     d="$root/${rel%/*}"
+    tf="$(mktemp "${TMPDIR:-/tmp}/zb-loads.XXXXXX")"
+    ( cd "${TMPDIR:-/tmp}" && PS4='+@ ' BASH_XTRACEFD=9 bash -c 'set -x; source "$1"' _ "$root/$rel" 9>"$tf" >/dev/null 2>&1 ) || true
+    while IFS= read -r l; do
+        [[ "$l" =~ ^\+*@\ (source|\.)\ (.+)$ ]] || continue
+        p="${BASH_REMATCH[2]}"
+        [[ "$p" == */* && -f "$p" && "${p%/*}" -ef "$d" ]] && seen["${p##*/}"]=1
+    done < "$tf"
+    rm -f "$tf"
     while IFS= read -r l; do
         [[ "$l" =~ ^[[:space:]]*# ]] && continue
         if [[ "$l" =~ $re ]] && [[ "${BASH_REMATCH[3]}" != *..* ]] && [[ -f "$d/${BASH_REMATCH[4]}" ]]; then
-            printf '%s\n' "$d/${BASH_REMATCH[4]}"
+            seen["${BASH_REMATCH[4]}"]=1
         fi
     done < "$root/$rel"
+    unset 'seen[${rel##*/}]'
+    for p in "${!seen[@]}"; do printf '%s\n' "$d/$p"; done
 }

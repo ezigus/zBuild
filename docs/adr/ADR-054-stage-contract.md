@@ -792,9 +792,9 @@ A flow with no loop runs on the runner's linear path, which ended every stop as 
 
 ## Amendment 2026-12-16 (#2743) — §4: what the guard holds, and the one raw-status reader
 
-- **The rule binds every file a guarded engine file loads from its own folder**, however its `source` line names the folder (a variable, `${BASH_SOURCE[0]%/*}`, or `$(cd …; pwd)`): a function moved out of a guarded file, into a part of it or a library beside it, stays under §4. The guard found five returns of 2 in such files, none read as anything but a failure; each is now 1.
+- **The rule binds every file a guarded engine file loads from its own folder**: what bash loads when the file is sourced (a path in a variable, a loop or a continued line included), and what a load inside a function names. A function moved out of a guarded file, into a part of it or a library beside it, stays under §4. The guard found five returns of 2 in such files, none read as anything but a failure; each is now 1.
 - **The YAML reader's missing file is rc 1** (`yaml_get`, `yaml_get_v`, `manifest_index_get`, `manifest_index_get_v`; it was 2). A missing key is still rc 0 with no bytes, so the three cases stay apart: a value, no value, no file.
-- **A child's raw exit status is read in one file, `core/pipeline/dispatch-rc.sh`**: a timeout's 124 and a signal's 130/143 can only be read as numbers, and that file turns them into §4a's words. No other engine file reads them.
+- **A child's raw exit status is read in one file, `core/pipeline/dispatch-rc.sh`**: a timeout's 124 and a signal's 130/143 can only be read as numbers, and that file turns them into §4a's words. No other engine file reads them, and that file reads no other number.
 
 ## Enforced by
 - §4 (no engine path returns or reads a legacy rc; amendment 2026-12-16) → `tests/unit/dispatch-rc-guard-test.sh` SPEC-1, SPEC-16 (dispatch-rc.sh the one raw-status reader), SPEC-18 (every file a guarded engine file loads from its own folder is guarded too); `tests/unit/yaml-get-cache-test.sh` SPEC-2, `tests/unit/manifest-index-test.sh` SPEC-6, `tests/unit/shell-work-cost-test.sh` W1 (a missing or unlisted file is rc 1)
