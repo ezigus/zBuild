@@ -24,7 +24,7 @@
 # SPEC-21: dry-run writes result_contract=2, verdict=healthy, disposition=complete,
 #          reason present, data={}; schema_version absent
 # SPEC-22: manifest outputs validate_result with primary: true
-# SPEC-23: manifest provides.role declares validate_agent
+# SPEC-23: the validate stage runs the validate plugin (was provides.role: validate_agent; ADR-078)
 # SPEC-24: manifest provides.events declares exactly validate.input.missing
 #          and validate.probe.failed
 # SPEC-25: manifest hooks block declares only run (no cleanup hook)
@@ -58,7 +58,7 @@ export ZBUILD_ISSUE="$_ZB_ID"
 export ZBUILD_HEALTH_CHECK_URL="http://127.0.0.1:9/health"
 
 PLUGIN_FILE="$REPO_ROOT/plugins/agent/validate/plugin.sh"
-_MANIFEST="$REPO_ROOT/plugins/agent/validate/manifest.yaml"
+_MANIFEST="$REPO_ROOT/config/stages/validate.yaml"
 
 # Source the validate agent plugin
 # shellcheck source=../../../../plugins/agent/validate/plugin.sh
@@ -94,8 +94,7 @@ _make_state() {
     local dir="$1"
     mkdir -p "$dir/artifacts" "$dir/stage-inputs"
     jq -n --arg iss "$_ZB_ID" --arg run "$ZBUILD_RUN_ID" '{issue:$iss, run_id:$run}' > "$dir/state.json"
-    jq -n --arg p "$dir/artifacts/deploy-result.json" \
-        '{"inputs":{"deploy_result":$p}}' > "$dir/stage-inputs/validate.json"
+    zb_test_stage_index "$dir/stage-inputs/validate.json" "$dir/artifacts"
     export ZBUILD_STAGE_INPUTS="$dir/stage-inputs/validate.json"
     export ZBUILD_ARTIFACT_DIR="$dir/artifacts"
     _MS_SF="$dir/state.json"
@@ -138,6 +137,7 @@ _make_state "$_run9"; _sf9="$_MS_SF"
 assert_eq "[helper] state.json carries the test issue id, not the literal \$_ZB_ID" \
     "$_ZB_ID" "$(jq -r '.issue' "$_sf9" 2>/dev/null || true)"
 stage_result_write "$_run9/artifacts/deploy-result.json" pass "dry run" '{"deployed":true,"mode":"dry_run"}'
+zb_test_stage_index "$_run9/stage-inputs/validate.json" "$_run9/artifacts"   # indexed at dispatch, after the outputs
 
 ZBUILD_DRY_RUN=1 _validate_agent_run_inner "$_sf9"
 _v9="$(jq -r '.outcome' "$_run9/artifacts/validate-result.json" 2>/dev/null || echo MISSING)"
@@ -163,6 +163,7 @@ assert_eq "missing deploy-result.json → outcome=broken in output" "broken" "$_
 _run11="$TEST_TEMP_DIR/run11"
 _make_state "$_run11"; _sf11="$_MS_SF"
 stage_result_write "$_run11/artifacts/deploy-result.json" pass "deployed" '{"deployed":true}'
+zb_test_stage_index "$_run11/stage-inputs/validate.json" "$_run11/artifacts"   # indexed at dispatch, after the outputs
 
 _MOCK_HC_RC=0  # probe succeeds
 ZBUILD_DRY_RUN=0 _validate_agent_run_inner "$_sf11"
@@ -175,6 +176,7 @@ assert_eq "healthy probe → outcome=pass" "pass" "$_v11"
 _run12="$TEST_TEMP_DIR/run12"
 _make_state "$_run12"; _sf12="$_MS_SF"
 stage_result_write "$_run12/artifacts/deploy-result.json" pass "deployed" '{"deployed":true}'
+zb_test_stage_index "$_run12/stage-inputs/validate.json" "$_run12/artifacts"   # indexed at dispatch, after the outputs
 
 _MOCK_HC_RC=1  # probe fails
 _rc12=0
@@ -239,9 +241,8 @@ _v2_run() {
     local name="$1" make_dr="${2:-1}"
     local dir="$TEST_TEMP_DIR/$name"
     mkdir -p "$dir/artifacts" "$dir/stage-inputs"
-    local dr="$dir/deploy-result.json"
-    [[ "$make_dr" == "1" ]] && zb_test_deploy_output "$dir" pass "deployed" "" "" true >/dev/null
-    jq -n --arg p "$dr" '{"inputs":{"deploy_result":$p}}' > "$dir/stage-inputs/validate.json"
+    [[ "$make_dr" == "1" ]] && zb_test_deploy_output "$dir/artifacts" pass "deployed" "" "" true >/dev/null
+    zb_test_stage_index "$dir/stage-inputs/validate.json" "$dir/artifacts"
     export ZBUILD_STAGE_INPUTS="$dir/stage-inputs/validate.json"
     export ZBUILD_ARTIFACT_DIR="$dir/artifacts"
     printf '{"run_id":"%s"}\n' "$ZBUILD_RUN_ID" > "$dir/state.json"
@@ -252,7 +253,7 @@ _v2_run() {
 # SPEC-15: manifest provides block carries result_contract: 3 (#2366)
 # ---------------------------------------------------------------------------
 _s15_provides="$(awk '/^provides:/{f=1;next} f && /^[^[:space:]]/{exit} f{print}' \
-    "$_MANIFEST" 2>/dev/null || true)"
+    "$REPO_ROOT/plugins/agent/validate/manifest.yaml" 2>/dev/null || true)"
 if grep -q 'result_contract:.*3' <<< "$_s15_provides"; then
     assert_pass "[SPEC-15] manifest provides block carries result_contract: 3 (#2366)"
 else
@@ -274,16 +275,14 @@ fi
 # #2364: the deploy result is found by what it says (whether anything was
 # deployed), whatever the index calls it and wherever it sits.
 _v2_run run16 0; _run16="$_V2_DIR"
-mkdir -p "$_run16/elsewhere"
-printf '{"result_contract":3,"outcome":"pass","reason":"other","data":{"pr_url":"x"}}\n' > "$_run16/elsewhere/a.json"
-zb_test_deploy_output "$_run16/elsewhere/b" pass "deployed" "" "" true >/dev/null
-jq -n --arg a "$_run16/elsewhere/a.json" --arg b "$_run16/elsewhere/b/deploy-result.json" \
-    '{inputs:{first:$a, second:$b}}' > "$_run16/stage-inputs/validate.json"
+_E16="$_run16/elsewhere/artifacts"; mkdir -p "$_E16"; printf '{"result_contract":3,"outcome":"pass","reason":"other","data":{"pr_url":"x"}}\n' > "$_E16/pr-result.json"
+zb_test_deploy_output "$_E16" pass "deployed" "" "" true >/dev/null
+zb_test_stage_index "$_run16/stage-inputs/validate.json" "pr_result=$_E16/pr-result.json" "deploy_result=$_E16/deploy-result.json"
 _MOCK_HC_RC=0
 ZBUILD_DRY_RUN=0 _validate_agent_run_inner "$_run16/state.json" >/dev/null 2>&1 || true
-assert_eq "[SPEC-16] the deploy result is found by what it says, under any name" "pass" \
+assert_eq "[SPEC-16] the deploy result is found by what it says, among the earlier outputs" "pass" \
     "$(jq -r '.outcome // empty' "$_run16/artifacts/validate-result.json" 2>/dev/null)"
-jq -n --arg a "$_run16/elsewhere/a.json" '{inputs:{first:$a}}' > "$_run16/stage-inputs/validate.json"
+_E16b="$_run16/other/artifacts"; mkdir -p "$_E16b"; cp "$_E16/pr-result.json" "$_E16b/"; zb_test_stage_index "$_run16/stage-inputs/validate.json" "pr_result=$_E16b/pr-result.json"
 ZBUILD_DRY_RUN=0 _validate_agent_run_inner "$_run16/state.json" >/dev/null 2>&1 || true
 assert_eq "[SPEC-16] an output that is not a deploy result is not taken for one" "broken" \
     "$(jq -r '.outcome // empty' "$_run16/artifacts/validate-result.json" 2>/dev/null)"
@@ -341,17 +340,9 @@ else
         "${_s22_stanza:-absent}"
 fi
 
-# ---------------------------------------------------------------------------
-# SPEC-23: manifest provides.role declares validate_agent (#1704)
-# ---------------------------------------------------------------------------
-_s23_provides="$(awk '/^provides:/{f=1;next} f && /^[^[:space:]]/{exit} f{print}' \
-    "$_MANIFEST" 2>/dev/null || true)"
-if grep -q 'role:[[:space:]]*validate_agent' <<< "$_s23_provides"; then
-    assert_pass "[SPEC-23] manifest provides.role declares validate_agent"
-else
-    assert_fail "[SPEC-23] manifest provides.role must declare validate_agent under provides: block" \
-        "${_s23_provides:-absent}"
-fi
+
+# SPEC-23: the validate stage runs the validate plugin (was provides.role; roles are gone, ADR-078)
+assert_eq "[SPEC-23] the validate stage's file runs the validate plugin" "validate" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/validate.yaml")"
 
 # ---------------------------------------------------------------------------
 # SPEC-24: manifest provides.events declares exactly validate.input.missing
@@ -359,7 +350,7 @@ fi
 # ---------------------------------------------------------------------------
 _s24_events="$(awk \
     '/events:/{f=1;next} f && /^[[:space:]]*-/{print;next} f && /^[^[:space:]-]/{exit}' \
-    "$_MANIFEST" 2>/dev/null || true)"
+    "$REPO_ROOT/plugins/agent/validate/manifest.yaml" 2>/dev/null || true)"
 if grep -q 'validate\.input\.missing' <<< "$_s24_events" && \
    grep -q 'validate\.probe\.failed' <<< "$_s24_events"; then
     assert_pass "[SPEC-24] manifest provides.events declares validate.input.missing and validate.probe.failed"
@@ -376,7 +367,7 @@ assert_eq "[SPEC-24] manifest provides.events total list length is exactly 2" "2
 # SPEC-25: manifest hooks block declares only run — no cleanup hook (#1829)
 # ---------------------------------------------------------------------------
 _s25_hooks="$(awk '/^hooks:/{f=1;next} f && /^[^[:space:]]/{exit} f{print}' \
-    "$_MANIFEST" 2>/dev/null || true)"
+    "$REPO_ROOT/plugins/agent/validate/manifest.yaml" 2>/dev/null || true)"
 if grep -q 'run:' <<< "$_s25_hooks"; then
     assert_pass "[SPEC-25] manifest hooks block declares run hook"
 else

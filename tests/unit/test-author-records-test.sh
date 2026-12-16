@@ -12,7 +12,7 @@
 #              test, or design for a SPEC no test can prove)
 # TR2 [change] a try whose checks ran to the end closes each of its records it
 #              did not find again, keeps the id of one it found again, and
-#              reopens a closed one found again
+#              raises a closed one found again as a new record (D-3, decided with the user 2026-12-15: a closed finding is never reopened)
 # TR3 [change] a try that ended before its checks ran (a report that ended the
 #              round, a cut-off call) closes none
 # (TR4, TR5: test-author's answers are written by its take, which keeps only a
@@ -29,12 +29,15 @@
 # TR6 [change] its records take a code of their own (TAREC), never the one its
 #              routed outputs number from (TAFND): one id, one finding
 # TR7 [change] a finding written on several lines is kept on its lines
+# TR13 [audit A2] a finding is about one record: the test record of its file,
+#              else the SPEC its text names first, else none (never guessed)
+# TR15 [audit A2] its findings are matched by the one claim (f_same): its
+#              type, record, kinds and quote (the file and what it found)
+# TR14 [audit A2, F19] an overturned finding found again is a new record
 # TR10 [change] a before-run finding closes only when its file ran that try,
 #              or the file is no longer a test file of the contract
-# TR8 [change] a "not mine" to a record is not also handed to build's file
-#              (test-author-code-result.json), which holds only those to a
-#              finding of a stage not yet moved (#2678: through the answers
-#              bridge, kinds: change)
+# (TR8 retired, #2679: the answers bridge it checked is gone — every stage
+#  that raises findings keeps them as records.)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -53,7 +56,9 @@ source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 ART="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ART"
 R="$ART/test-author-records.json"
 export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
-_rec() { jq -r --arg t "$1" '[.records[] | select(.text == $t)][0] | "\(.id)|\(.state)|\((.fields.kinds // []) | join(","))"' "$R"; }
+# The contract's SPECs: what a finding of its own checks is about, with no test record of its file.
+_TA_SPEC_IDS=" DSSPEC-1 DSSPEC-2 "
+_rec() { jq -r --arg t "$1" '[.records[] | select(.text == $t)][-1] | "\(.id)|\(.state)|\(.fields.fix)"' "$R"; }   # the newest of that text
 
 # ── TR1 ──────────────────────────────────────────────────────────────────────
 _TA_REC_LINES=("test"$'\x1f'"SPEC-1: the assertion checks the exit code, not the message" \
@@ -72,18 +77,19 @@ assert_eq "[TR2] one not found again on a try whose checks ran is closed" "TAREC
 export ZBUILD_STAGE_TRY=3
 _TA_REC_LINES=("design"$'\x1f'"SPEC-2 cannot be proven by any test: no output names the lock")
 _ta_records_write "$ART" all
-assert_eq "[TR2] a closed one found again is reopened under its id" "TAREC-2|open|design-part" "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")"
+assert_eq "[TR2] a closed one found again is a new record; the closed one stays closed" "TAREC-3|open|design-part|closed" \
+    "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")|$(jq -r '.records[] | select(.id == "TAREC-2") | .state' "$R")"
 assert_eq "[TR2] ...and the one fixed is closed" "TAREC-1|closed|test" "$(_rec "SPEC-1: the assertion checks the exit code, not the message")"
 
 # ── TR3 ──────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=4
 _TA_REC_LINES=("design"$'\x1f'"SPEC-3 already met by the code from before this change")
 _ta_records_write "$ART" add
-assert_eq "[TR3] a try that ended before its checks ran adds what it found" "TAREC-3|open|design-part" "$(_rec "SPEC-3 already met by the code from before this change")"
-assert_eq "[TR3] ...and closes none" "TAREC-2|open|design-part" "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")"
+assert_eq "[TR3] a try that ended before its checks ran adds what it found" "TAREC-4|open|design-part" "$(_rec "SPEC-3 already met by the code from before this change")"
+assert_eq "[TR3] ...and closes none" "TAREC-3|open|design-part" "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")"
 _TA_REC_LINES=()
 _ta_records_write "$ART" none
-assert_eq "[TR3] a cut-off try changes none of its records" "TAREC-3|open|design-part" "$(_rec "SPEC-3 already met by the code from before this change")"
+assert_eq "[TR3] a cut-off try changes none of its records" "TAREC-4|open|design-part" "$(_rec "SPEC-3 already met by the code from before this change")"
 
 # ── TR4 ──────────────────────────────────────────────────────────────────────
 # test's records, by test's own writer: one failing check.
@@ -102,17 +108,6 @@ _ta_records_set "$ART" add design "SPEC-5 cannot be proven"$'\x1e'"SPEC-5: Given
 assert_eq "[TR7] a finding written on several lines is kept on its lines" "SPEC-5 cannot be proven
 SPEC-5: Given x
   G1: no test sees it" "$(jq -r '.records[] | select(.text | startswith("SPEC-5")) | .text' "$R")"
-
-# ── TR8 ──────────────────────────────────────────────────────────────────────
-# The ids test-author answers through the bridge are those results hold, never a record's.
-_lf8="$(printf 'no guard on the link\n' | stage_findings_json "$ART" RLREDTEAM)"
-stage_result_write "$ART/lens-red-team-result.json" fail "found" "{\"findings\":$_lf8}" > /dev/null
-_rl8="$(jq -r '.data.findings[0].id' "$ART/lens-red-team-result.json")"
-_j8=""; zb_stage_judge_ids_v _j8 "$ART"
-zb_stage_judge_answers_take "$_id2: not-mine — the code must change: lib/lock.sh: never released"$'\nkinds: change' "$_j8" "$ART/test-author-judge-answers.txt" > /dev/null
-assert_eq "[TR8] a not mine to a record is not handed to build's file too" "no" "$([[ -e "$ART/test-author-code-result.json" ]] && echo yes || echo no)"
-zb_stage_judge_answers_take "$_rl8: not-mine — the code must change: lib/x.sh: no guard"$'\nkinds: change' "$_j8" "$ART/test-author-judge-answers.txt" > /dev/null
-assert_contains "[TR8] ...one to a finding of a stage not yet moved still is" "$(jq -r '[.data.findings[].text] | join(" ")' "$ART/test-author-code-result.json" 2>/dev/null)" "no guard on the link"
 
 # ── TR9 ──────────────────────────────────────────────────────────────────────
 # TR9: a before-run finding is matched by what it found, never by its log tail
@@ -139,6 +134,27 @@ assert_eq "[TR10] a file still listed but not run this try keeps its before-run 
 _TA_BEFORE_LISTED=("tests/new-test.sh")
 _ta_records_set "$ART" all
 assert_eq "[TR10] ...one no longer a test file of the contract is closed" "closed" "$(jq -r --arg t "$_old" '.records[] | select(.text == $t) | .state' "$R")"
+
+# ── TR13 / TR14 ──────────────────────────────────────────────────────────────
+# Audit A2: a finding is about one record. With no test record of its file, it
+# is about the SPEC its text names first, else no record.
+_TA_REC_FILE=(); _ta_records_set "$ART" add design "DSSPEC-2: no output shows the lock"
+assert_eq "[TR13] a finding with no file is about the one SPEC its text names, and names the kind to fix" "DSSPEC-2|design-part" \
+    "$(jq -r '.records[] | select(.text == "DSSPEC-2: no output shows the lock") | "\(.fields.about)|\(.fields.fix)"' "$R")"
+_ta_records_set "$ART" add test "the tests share one folder"
+assert_eq "[TR13] ...one naming no SPEC is about no record, never one guessed" "null|test" \
+    "$(jq -r '.records[] | select(.text == "the tests share one folder") | "\(.fields.about)|\(.fields.fix)"' "$R")"
+# F19: one overturned, found again, is a new record; the overturned one as it was.
+_ov="$(jq -r '.records[] | select(.text == "the tests share one folder") | .id' "$R")"
+zb_rec_move "$R" test-author "$_ov" overturned '{"text": "overturned"}' > /dev/null || echo "fixture: the move to overturned was refused" >&2
+_ta_records_set "$ART" add test "the tests share one folder"
+assert_eq "[TR14] an overturned finding found again is a new record; the overturned one as it was" "2|overturned|open" \
+    "$(jq -r '[.records[] | select(.text == "the tests share one folder")] | "\(length)|\(.[0].state)|\(.[1].state)"' "$R")"
+_ta_records_set "$ART" add test "the tests share one temp file"
+assert_eq "[TR15] another finding about no record, the same kind to fix, is another record" "2" \
+    "$(jq '[.records[] | select(.state == "open" and (.text | startswith("the tests share one")))] | length' "$R")"
+assert_eq "[TR15] ...each quoting what it found" "the tests share one folder|the tests share one temp file" \
+    "$(jq -r '[.records[] | select(.state == "open" and (.text | startswith("the tests share one"))) | .fields.quote] | join("|")' "$R")"
 
 # ── TR11 ─────────────────────────────────────────────────────────────────────
 # #2677 step 7: a test record for each test file of the acceptance contract,

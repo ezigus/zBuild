@@ -27,7 +27,6 @@ source "$REPO_ROOT/core/state/artifact-persist.sh"
 
 print_test_header "from-stage-rehydrate — artifact restore on --from-stage (#1805)"
 setup_test_env "from-stage-rehydrate-1805"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 # ── SPEC-3: --from-stage rehydrates stages before <s> from git state branch ──
 print_test_section "[#1805/DSFSTG-1] --from-stage rehydrates stages before <s> and dispatches <s> first"
@@ -50,7 +49,7 @@ install_template_overlay "$S3_WORK_REPO" artifact-snapshot-coverage
 mock_plugin_factory "intake" "agent" 0 >/dev/null
 mock_plugin_factory "build"  "agent" 0 >/dev/null
 # cycled: inner member of cyc cycle stage (used by SPEC-3 and SPEC-13 sub-case).
-mock_plugin_factory "cycled" "agent" 0 "" "builder" >/dev/null
+mock_plugin_factory "cycled" "agent" 0 "" >/dev/null
 S3_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 
 # Create the intake primary artifact so the snapshot picks it up.
@@ -104,7 +103,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S3_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S3_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage \
@@ -291,7 +289,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S5_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S5_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage \
@@ -425,7 +422,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S4_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S4_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage \

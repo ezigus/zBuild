@@ -30,6 +30,8 @@ OVERRIDE_LIB="$TEST_TEMP_DIR/wt-lib"
 mkdir -p "$OVERRIDE_LIB" "$OVERRIDE_TREE/scripts/lib" "$OVERRIDE_TREE/plugins/agent/design/lib"
 cp "$REPO_ROOT"/scripts/lib/*.sh "$OVERRIDE_LIB/"
 cp "$REPO_ROOT"/scripts/lib/*.sh "$OVERRIDE_TREE/scripts/lib/"
+mkdir -p "$OVERRIDE_LIB/records" "$OVERRIDE_TREE/config/records"   # the kinds' definitions, as the snapshot and a tree hold them
+cp "$REPO_ROOT"/config/records/*.json "$OVERRIDE_LIB/records/"; cp "$REPO_ROOT"/config/records/*.json "$OVERRIDE_TREE/config/records/"
 cp "$REPO_ROOT"/plugins/agent/design/lib/reader*.sh "$OVERRIDE_TREE/plugins/agent/design/lib/"
 # Grammar extension: a part of type spec2 is a SPEC too.
 _rd="$OVERRIDE_TREE/plugins/agent/design/lib/reader.sh"
@@ -64,9 +66,16 @@ source "$impl"; my_feature' > tests/feature-test.sh
 # writer (design's take knows no spec2, as the installed grammar does not).
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
+# The change that adds spec2 declares it in design's manifest too, as the
+# record library requires of every type it writes (audit F16): in its stage file.
+awk '{ print } /^      spec:$/ { s = 1 } s && /^        fields:/ { print "      spec2:"; print "        description: \"a SPEC of the new type\""; print "        raise_when: \"as a spec\""; print; s = 0 }' \
+    "$REPO_ROOT/config/stages/design.yaml" > "$TEST_TEMP_DIR/design-stage.yaml"
+zb_test_stage_file design "$TEST_TEMP_DIR/design-stage.yaml"
+# Only the write reads it: the gate finds design's reader in the run's tree.
+_DSR="$ZBUILD_STAGES_ROOT"; unset ZBUILD_STAGES_ROOT
 _write_design() {
     local _i=""; mkdir -p "$1/design-out"
-    ZBUILD_RUN_ID=redirect ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$1/design-out/design-records.json" design design-part DSFEAT "feature is implemented" \
+    ZBUILD_STAGES_ROOT="$_DSR" ZBUILD_RUN_ID=redirect ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$1/design-out/design-records.json" design design-part DSFEAT "feature is implemented" \
         '{"type": "spec2", "tag": "code", "requirements": ["RQFEAT-1"], "parts": ["When: the feature runs", "Then: it is implemented"]}'
 }
 

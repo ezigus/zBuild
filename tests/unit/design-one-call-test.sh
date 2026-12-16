@@ -33,6 +33,7 @@ setup_test_env "design-one-call"
 source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 export ZBUILD_RUN_ID="design-one-call" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 set +e
 
@@ -44,7 +45,7 @@ NO_WIRING=$'DSWORK: proposed — the docs say so\ntype: spec\ntag: no-code\nrequ
 WRITE=""; RC=0
 route_to_model() {
     if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
-        printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; return 0
+        printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; return 0
     fi
     local n t
     n=$(( $(cat "$TEST_TEMP_DIR/design-calls" 2>/dev/null || echo 0) + 1 ))
@@ -63,7 +64,7 @@ _fresh() {
     export ZBUILD_EVENTS_JSONL="$d/state/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     _F_ART="$d/state/artifacts"
     printf 'scope: all\n' > "$d/state/scope-manifest.md"
-    jq -n --arg r "$(zb_test_requirements "$d/req" '{"requirements":[{"id":"RQWORK-1","text":"the docs say so"}]}')" '{inputs: {r: $r}}' > "$d/state/stage-inputs.json"
+    zb_test_stage_index "$d/state/stage-inputs.json" "intake_records=$(zb_test_requirements "$d/req/artifacts" '{"requirements":[{"id":"RQWORK-1","text":"the docs say so"}]}')"
     export ZBUILD_STAGE_INPUTS="$d/state/stage-inputs.json"
 }
 _run() {

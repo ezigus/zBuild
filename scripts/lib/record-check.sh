@@ -9,8 +9,7 @@
 # none when it meets the record standard (ADR-077 §2, §5). Needs the rules'
 # kind() (_ZB_REC_JQ_RULES). One definition for zb_rec_check and the engine's
 # check of every output after a stage (core/plugin-registry/output-format.sh).
-_ZB_REC_JQ_CHECK='def rec_problems: . as $st
-  | ([$st.records | arrays | .[] | objects | .id | strings | {key: ., value: true}] | from_entries) as $own
+_ZB_REC_JQ_CHECK="$_ZB_REC_JQ_ITEMS"'def rec_problems: . as $st
   | $st
       | (if .schema != 2 then "its schema is not 2" else empty end),
         (if (.by | type) != "string" then "it names no stage (by)" elif (.by | test("^[a-z][a-z0-9_-]*\\z") | not) then "its by is not a stage name" else empty end),
@@ -29,8 +28,8 @@ _ZB_REC_JQ_CHECK='def rec_problems: . as $st
             elif ($r.text | type) != "string" or any($r.history[]; type != "object")
               then "\($r.id): its text must be text and each history entry an object"
             elif ($r.state | type) != "string" or any($r.history[]; (.state | type) != "string") then "\($r.id): its state must be text, in its history too"
-            elif any($r.history[]; (.stamp | type) != "string" or .stamp == "") or ([$r.history | range(1; length) as $j | select(.[$j].noted == true and .[$j].state != .[$j - 1].state)] | length > 0)
-              then "\($r.id): each history entry carries a text stamp, and a note keeps the state before it"
+            elif any($r.history[]; (.stamp | type) != "string" or .stamp == "")
+              then "\($r.id): each history entry carries a text stamp"
             else kind($r.kind) as $K
           | if $K == null then "\($r.id): unknown kind \($r.kind)"
             elif ($K.states | index($r.state)) == null then "\($r.id): a \($r.kind) has no state \($r.state)"
@@ -38,11 +37,11 @@ _ZB_REC_JQ_CHECK='def rec_problems: . as $st
             elif $r.id[0:2] != $p then "\($r.id): this file'"'"'s records start with \($p)"
             elif ($r.id | split("-")) as [$c, $nn] | ($nn | tonumber?) as $n | $n != null and $n >= ((($st.next // {}) | objects | .[$c]) // 1)
               then "\($r.id): at or above its counter, so it could be given again"
-            else ([$r.fields | keys[] | select($K.fields[.] == null) | "\($r.id): a \($r.kind) has no field \(.)"][]) end end),
+            else ([$r.fields | keys[] | select($K.fields[.] == null) | "\($r.id): a \($r.kind) has no field \(.)"][]),
+              ([$r.fields | to_entries[] | select($K.fields[.key] != null) | itemserr($K.fields[.key]; $r.kind; .key; .value) | select(. != null) | "\($r.id): \(.)"][]) end end),
         (.answers | arrays | .[] | . as $a
           | if ($a | type) != "object" or ($a.id | type) != "string" then "an answer: it must be an object with a text id"
             elif $a.by != $st.by then "an answer to \($a.id): by \($a.by), not this file'"'"'s \($st.by)"
-            elif $own[$a.id] then "an answer to \($a.id): the file'"'"'s own record"
             elif ($a.of | type) != "string" or ($a.after | type) != "string" then "an answer to \($a.id): it names no record it answered (of, after)"
             else (if ($a.kind | type) == "string" then kind($a.kind) else null end) as $K
             | if $K == null then "an answer to \($a.id): unknown kind \($a.kind)"
@@ -102,14 +101,28 @@ zb_rec_rules_check() {
       range(0; $n) as $i | $ARGS.named["k\($i)"] as $k | parsed($ARGS.named["r\($i)"]) as $p
           | if ($p | length) != 1 or ($p[0] | type) != "object" then "\($k): the rules file is not one JSON object"
             else $p[0] as $K
-            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "fields") | not) | "\($k): \(.) is not a key of the rules"),
+            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "gone", "moves", "answers", "repoints", "raiser_owes", "fields", "every_type", "reported") | not) | "\($k): \(.) is not a key of the rules"),
+              # reported (optional): the types of a finding that wait on no one (audit C1).
+              (if ($K | has("reported")) and (($K.reported | type) != "array" or any($K.reported[]; type != "string")) then "\($k): reported is a list of type names" else empty end),
+              # repoints (optional): the answer words that re-point a finding, never answer it (2026-12-14).
+              (if ($K | has("repoints")) then ($K.repoints | if type != "array" then "\($k): repoints is a list of answer words"
+                 else .[] as $w | select(($w | type) != "string" or (($K.answers // []) | index([$w]) == null)) | "\($k): repoints names \($w), not an answer" end) else empty end),
+              # raiser_owes (optional): the states in which a record waits on its raiser (audit D2/D3).
+              (if ($K | has("raiser_owes")) then ($K.raiser_owes | if type != "array" then "\($k): raiser_owes is a list of states"
+                 else .[] as $s | select(($s | type) != "string" or (($K.states // []) | index([$s]) == null)) | "\($k): raiser_owes names \($s), not a state" end) else empty end),
+              # every_type (optional): fields any type of the kind may carry (audit F16).
+              (if ($K | has("every_type")) and (($K.fields | type) == "object") then ($K.every_type | if type != "array" then "\($k): every_type is a list of fields"
+                 else .[] | select((type != "string") or ($K.fields[.] == null)) | "\($k): every_type names \(.), not a field" end) else empty end),
               # Every key the code reads is there (a list may be empty): no reader needs a default.
-              (("initial", "states", "closed", "moves", "answers", "fields") | select(. as $x | $K | has($x) | not) | "\($k): it has no \(.)"),
+              (("initial", "states", "closed", "gone", "moves", "answers", "fields") | select(. as $x | $K | has($x) | not) | "\($k): it has no \(.)"),
               (if ($K.states | words | not) or ($K.states | length) == 0 then "\($k): its states must be a list of words (lower-case letters, joined by -)"
                else
                 (if ($K.initial | isword | not) or ($K.states | index($K.initial)) == null then "\($k): first state \($K.initial | if type == "string" then . else tojson end) is not one of its states" else empty end),
                 ($K.closed | if words | not then "\($k): its closed states must be a list of words"
                  else .[] | . as $s | select(($K.states | index($s)) == null) | "\($k): closed state \($s) is not one of its states" end),
+                # gone (audit F30): the closed states that mean the record is gone, never brought back.
+                ($K.gone | if words | not then "\($k): its gone states must be a list of words"
+                 else .[] | . as $s | select(($K.closed | index($s)) == null) | "\($k): gone state \($s) is not one of its closed states" end),
                 ($K.moves | if type == "array" then .[] | objects | ((.from | arrays) // []) + [.to] | .[] | select(isword) else empty end
                   | . as $s | select(($K.states | index($s)) == null) | "\($k): a move names unknown state \($s)")
                end),
@@ -120,7 +133,12 @@ zb_rec_rules_check() {
                else $K.answers | group_by(.)[] | select(length > 1) | "\($k): answer \(.[0]) is given twice" end),
               ($K.fields | if type != "object" or any(.[]; type != "object") then "\($k): its fields must be an object of {type}"
                else (keys[] | select(isfield | not) | "\($k): field \(.) is not a word"),
-                 (to_entries[] | (.value | keys[] | select(. != "type" and . != "lines")) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
+                 (to_entries[] | (.value | keys[] | select(IN("type", "lines", "holds") | not)) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
+                 # What a text field holds (audit A2): the id of one record, or a kind of the rules.
+                 (to_entries[] | select(.value | has("holds")) as $e
+                  | if $e.value.type != "string" then "\($k): field \($e.key) says what it holds, and only a text (string) field does"
+                    elif ($e.value.holds | IN("id", "kind") | not) then "\($k): field \($e.key) holds \($e.value.holds | tostring): it holds an id or a kind"
+                    else empty end),
                  # A list written one item a line (#2678): on a list field, and only true.
                  (to_entries[] | select(.value | has("lines")) | select(.value.lines != true or .value.type != "array")
                   | "\($k): field \(.key) is marked lines, and only a list (array) field is"),

@@ -51,7 +51,7 @@ locked_state_update() {
     local next="${state_file}.lsu-new.$$.${RANDOM}${RANDOM}"
     : > "$current"
     # shellcheck disable=SC2064
-    trap "rm -f '$current' '$next'" RETURN
+    trap "rm -f '$current' '$next'; trap - RETURN" RETURN
 
     # _zbuild_lsu_validate_and_copy <state_file> <dest_tmp>
     # Validates state_file (recovering from .bak when needed), then copies the

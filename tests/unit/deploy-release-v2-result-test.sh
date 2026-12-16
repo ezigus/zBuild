@@ -2,7 +2,7 @@
 # tests/unit/deploy-release-v2-result-test.sh
 # Contract v2 result assertions for the deploy-release plugin (issue #1849).
 # SPEC coverage:
-#   [SPEC-15] manifest provides declares result_contract:3 (role:deploy_release_executor,
+#   [SPEC-15] manifest provides declares result_contract:3 (the stage runs deploy-release, ADR-078;
 #             events retained; valid_verdicts already correct and unchanged)
 #   [SPEC-16] deploy-result.json carries result_contract:3, disposition, reason on every
 #             exit path (dry-run, tag success, tag failure, push failure, state_file-absent)
@@ -13,7 +13,7 @@
 #   [SPEC-23] deploy-result.json verdict=deployed and rc=0 on git tag+push success path
 #   [SPEC-24] tier_default:T0, no router: block
 #   [SPEC-25] outputs.deploy_result retains primary: true after v2 migration
-#   [SPEC-27] provides retains role:deploy_release_executor and events after result_contract:3 added
+#   [SPEC-27] the stage still runs deploy-release, and provides keeps its events, after result_contract:3
 #   [SPEC-28] hooks section has only run:, no cleanup:
 set -uo pipefail
 
@@ -35,17 +35,18 @@ export ZBUILD_RUN_ID="deploy-release-v2-test-$$"
 mkdir -p "$ZBUILD_EVENTS_DIR"
 : > "$ZBUILD_EVENTS_JSONL"
 
+# No stage runs it — deploy's code calls it — so its manifest holds all of it (audit C4 of D-2).
 DR_MANIFEST="$REPO_ROOT/plugins/tool/deploy-release/manifest.yaml"
+DR_CODE="$DR_MANIFEST"
 
 # ─── SPEC-15: manifest provides declares result_contract:3, role/events unchanged ──
 print_test_section "SPEC-15: manifest provides declares result_contract:3 (role/events retained; valid_verdicts unchanged)"
 
-_s15_prov_rc="$(awk '/^provides:/{f=1} f && /result_contract:/{print $2; exit}' "$DR_MANIFEST" || echo '')"
+_s15_prov_rc="$(awk '/^provides:/{f=1} f && /result_contract:/{print $2; exit}' "$DR_CODE" || echo '')"
 assert_eq "[SPEC-15] manifest provides.result_contract is 3 (#2366)" "3" "$_s15_prov_rc"
+assert_eq "[SPEC-15] what deploy calls is the deploy-release plugin's run hook (was role:deploy_release_executor; ADR-078, audit C4)" "deploy-release|deploy_release_run" \
+    "$(awk '/^id:/{i=$2} /^  run:/{print i "|" $2; exit}' "$DR_MANIFEST")"
 
-# role:deploy_release_executor must be retained
-_s15_prov_role="$(awk '/^provides:/{f=1} f && /^[[:space:]]*role:/{print $2; exit}' "$DR_MANIFEST" || echo '')"
-assert_eq "[SPEC-15] manifest provides.role is deploy_release_executor" "deploy_release_executor" "$_s15_prov_role"
 
 # #2366: a contract-3 stage declares no verdict words
 assert_eq "[SPEC-15] manifest declares no valid_verdicts (#2366)" "0" \
@@ -69,27 +70,27 @@ _has_primary="$(grep -v '^#' "$DR_MANIFEST" | grep -c 'primary:[[:space:]]*true'
     || assert_fail "[SPEC-25] manifest has primary: true on deploy_result output" "missing"
 
 # ─── SPEC-27: provides retains role and events after result_contract:3 added ─
-print_test_section "SPEC-27: provides retains role:deploy_release_executor and events after result_contract:3"
+print_test_section "SPEC-27: the stage still runs deploy-release, and provides keeps its events, after result_contract:3"
+assert_eq "[SPEC-27] deploy still calls the deploy-release plugin's run hook" "deploy-release|deploy_release_run" \
+    "$(awk '/^id:/{i=$2} /^  run:/{print i "|" $2; exit}' "$DR_MANIFEST")"
 
-_s27_role="$(awk '/^provides:/{f=1} f && /^[[:space:]]*role:/{print $2; exit}' "$DR_MANIFEST" || echo '')"
-assert_eq "[SPEC-27] provides.role is deploy_release_executor" "deploy_release_executor" "$_s27_role"
 
-_ev_complete="$(awk '/^provides:/{f=1} f && /deploy\.release\.complete/{print; exit}' "$DR_MANIFEST" || echo '')"
+_ev_complete="$(awk '/^provides:/{f=1} f && /deploy\.release\.complete/{print; exit}' "$DR_CODE" || echo '')"
 [[ -n "$_ev_complete" ]] \
     && assert_pass "[SPEC-27] provides.events includes deploy.release.complete" \
     || assert_fail "[SPEC-27] provides.events includes deploy.release.complete" "absent"
 
-_ev_dry_run="$(awk '/^provides:/{f=1} f && /deploy\.release\.dry_run/{print; exit}' "$DR_MANIFEST" || echo '')"
+_ev_dry_run="$(awk '/^provides:/{f=1} f && /deploy\.release\.dry_run/{print; exit}' "$DR_CODE" || echo '')"
 [[ -n "$_ev_dry_run" ]] \
     && assert_pass "[SPEC-27] provides.events includes deploy.release.dry_run" \
     || assert_fail "[SPEC-27] provides.events includes deploy.release.dry_run" "absent"
 
-_ev_published="$(awk '/^provides:/{f=1} f && /release\.published/{print; exit}' "$DR_MANIFEST" || echo '')"
+_ev_published="$(awk '/^provides:/{f=1} f && /release\.published/{print; exit}' "$DR_CODE" || echo '')"
 [[ -n "$_ev_published" ]] \
     && assert_pass "[SPEC-27] provides.events includes release.published" \
     || assert_fail "[SPEC-27] provides.events includes release.published" "absent"
 
-_ev_tagged="$(awk '/^provides:/{f=1} f && /release\.tagged/{print; exit}' "$DR_MANIFEST" || echo '')"
+_ev_tagged="$(awk '/^provides:/{f=1} f && /release\.tagged/{print; exit}' "$DR_CODE" || echo '')"
 [[ -n "$_ev_tagged" ]] \
     && assert_pass "[SPEC-27] provides.events includes release.tagged" \
     || assert_fail "[SPEC-27] provides.events includes release.tagged" "absent"
@@ -97,10 +98,10 @@ _ev_tagged="$(awk '/^provides:/{f=1} f && /release\.tagged/{print; exit}' "$DR_M
 # ─── SPEC-28: hooks has only run:, no cleanup: ───────────────────────────────
 print_test_section "SPEC-28: hooks section has only run:, no cleanup:"
 
-_has_cleanup="$(grep -v '^#' "$DR_MANIFEST" | grep -c '^[[:space:]]*cleanup:' || true)"
+_has_cleanup="$(grep -v '^#' "$DR_CODE" | grep -c '^[[:space:]]*cleanup:' || true)"
 assert_eq "[SPEC-28] manifest hooks has no cleanup:" "0" "$_has_cleanup"
 
-_has_run="$(grep -v '^#' "$DR_MANIFEST" | grep -c '^[[:space:]]*run:[[:space:]]*deploy_release_run' || true)"
+_has_run="$(grep -v '^#' "$DR_CODE" | grep -c '^[[:space:]]*run:[[:space:]]*deploy_release_run' || true)"
 [[ "$_has_run" -gt 0 ]] \
     && assert_pass "[SPEC-28] manifest hooks has run: deploy_release_run" \
     || assert_fail "[SPEC-28] manifest hooks has run: deploy_release_run" "missing"
@@ -108,6 +109,8 @@ _has_run="$(grep -v '^#' "$DR_MANIFEST" | grep -c '^[[:space:]]*run:[[:space:]]*
 # ─── Plugin behavior setup ────────────────────────────────────────────────────
 # shellcheck source=../../plugins/tool/deploy-release/plugin.sh
 source "$REPO_ROOT/plugins/tool/deploy-release/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=deploy-release
 
 # _make_dr_state <dir> [pr_url]
 # Sets up a state dir with pipeline-state.json and optional pr-url.txt.
@@ -317,11 +320,12 @@ _s18a_dir="$TEST_TEMP_DIR/spec18a"
 _s18a_sf="$(_make_dr_state "$_s18a_dir")"   # intentionally: no pr-url.txt in artifacts_dir
 _s18a_art="$_s18a_dir/artifacts"
 
-_s18a_custom="$TEST_TEMP_DIR/custom-pr-url.txt"
+# pr's output where another run's folder keeps it, named only by the index.
+_s18a_custom="$TEST_TEMP_DIR/spec18a-pr/artifacts/pr-url.txt"; mkdir -p "${_s18a_custom%/*}"
 printf 'https://github.com/mock/repo/pull/181\n' > "$_s18a_custom"
 
 _s18a_si="$TEST_TEMP_DIR/spec18a-si.json"
-printf '{"inputs":{"pr_url":"%s"}}\n' "$_s18a_custom" > "$_s18a_si"
+zb_test_stage_index "$_s18a_si" "pr_url=$_s18a_custom"
 
 _mk_dr_mocks "$TEST_TEMP_DIR/bin18a"
 
@@ -349,7 +353,7 @@ fi
 _s18b_dir="$TEST_TEMP_DIR/spec18b"
 _s18b_sf="$(_make_dr_state "$_s18b_dir" "https://github.com/mock/repo/pull/182")"
 _s18b_art="$_s18b_dir/artifacts"
-printf '{"inputs":{}}\n' > "$_s18b_dir/stage-inputs.json"
+zb_test_stage_index "$_s18b_dir/stage-inputs.json"
 
 _mk_dr_mocks "$TEST_TEMP_DIR/bin18b"
 
@@ -382,7 +386,7 @@ _drn="$TEST_TEMP_DIR/drn"; mkdir -p "$_drn"
 ( ZBUILD_ARTIFACT_DIR="$_drn" bash -c 'source "$1/plugins/tool/deploy-release/plugin.sh" >/dev/null 2>&1; deploy_release_run deploy ""' _ "$REPO_ROOT" ) >/dev/null 2>&1
 assert_eq "[DRF] every exit says data.deployed: dispatched with no state file, false" "false" "$(jq -r '.data.deployed | tostring' "$_drn/deploy-result.json" 2>/dev/null)"
 assert_eq "[DRF] ...and its outputs pass the engine's output check" "0" \
-    "$(bash -c 'source "$1/core/plugin-registry/registry.sh" >/dev/null 2>&1; scan_plugin_outputs "$1/plugins/tool/deploy-release" "$2/pipeline-state.json" deploy >/dev/null 2>&1; echo $?' _ "$REPO_ROOT" "$_drf")"
+    "$(bash -c 'source "$1/core/plugin-registry/registry.sh" >/dev/null 2>&1; scan_plugin_outputs "$1/plugins/tool/deploy-release" "$2/pipeline-state.json" deploy-release >/dev/null 2>&1; echo $?' _ "$REPO_ROOT" "$_drf")"
 
 # ─── Teardown ─────────────────────────────────────────────────────────────────
 cleanup_test_env

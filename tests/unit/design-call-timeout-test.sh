@@ -49,6 +49,8 @@ export ZBUILD_RUN_ID="design-call-timeout" ZBUILD_STAGE_TRY=1
 # override with mocks.
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=design
 
 # _MOCK_ROUTER_RC: what the call returns (124 = out of time, 137 = killed).
 # _MOCK_WRITE: 1 = the model writes a complete design to its reply file before
@@ -57,7 +59,7 @@ _MOCK_ROUTER_RC=0
 _MOCK_WRITE=0
 route_to_model() {
     if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
-        printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; return 0
+        printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; return 0
     fi
     local _t; _t="$(grep -m1 -oE '/[^ ]*design-reply\.txt' <<< "$2")"
     [[ "$_MOCK_WRITE" == 1 && -n "$_t" ]] && printf '%s\n' 'DSWORK: proposed — works' 'type: spec' 'tag: no-code' 'requirements: RQWORK-1' '' \
@@ -78,7 +80,7 @@ _setup_fixture() {
     local artifact_dir="$state_dir/artifacts"
     mkdir -p "$artifact_dir"
     printf 'scope: all\n' > "$state_dir/scope-manifest.md"
-    jq -n --arg r "$(zb_test_requirements "$dir/req" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')" '{inputs: {r: $r}}' > "$state_dir/stage-inputs.json"
+    zb_test_stage_index "$state_dir/stage-inputs.json" "intake_records=$(zb_test_requirements "$dir/req/artifacts" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')"
     export ZBUILD_STAGE_INPUTS="$state_dir/stage-inputs.json"
     export ZBUILD_REPO_ROOT="$dir"
     export ZBUILD_EVENTS_JSONL="$state_dir/events.jsonl"
@@ -140,7 +142,7 @@ fi
 # SPEC-11 (#1261, #2366): the engine's readers see that design did not finish.
 # shellcheck source=../../core/pipeline/verdict.sh
 source "$REPO_ROOT/core/pipeline/verdict.sh"
-_dm="$REPO_ROOT/plugins/agent/design/manifest.yaml"
+_dm="$REPO_ROOT/config/stages/design.yaml"
 assert_eq "[SPEC-11] runner_read_stage_disposition(design) reads timed_out" \
     "timed_out" "$(runner_read_stage_disposition "$_F_STATE" "$_dm" "design" 1)"
 _raw="$(runner_read_stage_verdict_raw "$_F_STATE" "$_dm" "design" 1)"

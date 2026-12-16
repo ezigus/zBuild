@@ -16,7 +16,7 @@
 # B5 build's prompt has no scope list; it says it may change any file outside
 #    the test folders and none inside them
 # B6 build may answer a test that should change "not mine", and that answer is
-#    re-pointed to the stage that owns the tests (#2677: kinds: test)
+#    re-pointed to the stage that owns the tests (#2677: fix: test)
 # B7 build asks for no more files: its result carries no request to widen a
 #    file list, and its next try is told the test-folder change was put back
 # B8 what the repository defines as off limits is put back the same way: a
@@ -72,7 +72,9 @@ cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
 cat > "${ZB_PROMPT_COPY}"
 # Build's records go to the reply file its prompt names (#2678).
 rf="$(grep -m1 -oE '/[^ ]*/build-reply\.txt' "${ZB_PROMPT_COPY}")"
-[[ -n "$rf" ]] && printf '%s: not-mine — the test must change: tests/a-test.sh: it pins the old output\nkinds: test\n' "$FAKE_FID" > "$rf"
+# Its answer to the finding, its change for the step, and its status on what
+# else it is shown (audit D: every stage's status is owed).
+[[ -n "$rf" ]] && printf '%s: not-mine — the test must change: tests/a-test.sh: it pins the old output\nfix: test\n\nBUSTEP: done — the app greets\nstep: DSSTEP-1\nquote: src/app.sh | echo app v2\n\nDSAPP-1: holds — the app greets\n' "$FAKE_FID" > "$rf"
 printf 'assert new\n' > "$PWD/tests/a-test.sh"
 printf 'helper\n' > "$PWD/tests/new-helper.sh"
 printf 'echo app v2\n' > "$PWD/src/app.sh"
@@ -96,7 +98,6 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]
     io:
       destinations: [file]
       tail_lines: 40
@@ -108,12 +109,19 @@ printf 'scope: all\n' > "$STATE_DIR/scope-manifest.md"
 STATE_FILE="$STATE_DIR/state.json"
 printf '{"issue":%s,"branch":"feat/2508"}' "$_ZB_ID" > "$STATE_FILE"
 STAGE_INPUTS_DRIVER="$TEST_TEMP_DIR/stage-inputs-driver.json"
-jq -n --arg sm "$STATE_DIR/scope-manifest.md" \
-    '{"schema_version":1,"stage":"build","inputs":{"scope_manifest":$sm}}' > "$STAGE_INPUTS_DRIVER"
+# Design's step for the try, by design's own writer, as a run has before build:
+# what build's put-back finding is about (audit D5/F22).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+ZBUILD_RUN_ID=d ZBUILD_STAGE_TRY=1 zb_test_design "$STATE_DIR/artifacts" $'DSAPP: proposed — the app greets\ntype: spec\ntag: code\nrequirements: RQAPP-1\nparts: When: the app runs\nparts: Then: it greets\n\nDSSTEP: proposed — change the app\ntype: step\nareas: src/app.sh\nserves: DSAPP-1' > /dev/null
 
 # test-author's finding for build, by its own writer: build answers it.
-_fid=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _fid "$STATE_DIR/artifacts/test-author-records.json" test-author finding TAFAIL "tests/a-test.sh fails on the new code" '{"kinds": ["change"]}' >/dev/null; printf '%s' "$_fid" > "$TEST_TEMP_DIR/fid" )
+_fid=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _fid "$STATE_DIR/artifacts/test-author-records.json" test-author finding TAFAIL "tests/a-test.sh fails on the new code" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null; printf '%s' "$_fid" > "$TEST_TEMP_DIR/fid" )
 export FAKE_FID; FAKE_FID="$(cat "$TEST_TEMP_DIR/fid")"
+# Records reach build only through its input index (audit B: F29), as the engine
+# writes it at dispatch: after the stages before it ran.
+zb_test_stage_index "$STAGE_INPUTS_DRIVER" "scope_manifest=$STATE_DIR/scope-manifest.md" \
+    "design_records=$STATE_DIR/artifacts/design-records.json" "test_author_records=$STATE_DIR/artifacts/test-author-records.json"
 PRE_HEAD="$(git -C "$REPO" rev-parse HEAD)"
 DRIVER="$TEST_TEMP_DIR/driver.sh"
 cat > "$DRIVER" <<EOF
@@ -127,7 +135,7 @@ export ZBUILD_EVENTS_DIR="$ZBUILD_EVENTS_DIR" ZBUILD_EVENTS_JSONL="$ZBUILD_EVENT
 export ZBUILD_EVENT_SCHEMA="$ZBUILD_EVENT_SCHEMA" ZBUILD_STATE_DIR="$ZBUILD_STATE_DIR"
 export ZBUILD_MODELS_FILE="$ZBUILD_MODELS_FILE" ZBUILD_RUN_ID="$ZBUILD_RUN_ID" ZBUILD_ISSUE="$ZBUILD_ISSUE"
 export ZBUILD_REPO_ROOT="$REPO" HOME="$HOME" PATH="$PATH" ZB_PROMPT_COPY="$ZB_PROMPT_COPY" FAKE_FID="$FAKE_FID" ZBUILD_STAGE_TRY=1
-export ZBUILD_STAGE_INPUTS="$STAGE_INPUTS_DRIVER"
+export ZBUILD_STAGE_INPUTS="$STAGE_INPUTS_DRIVER" ZBUILD_STAGE_RECORDS="$ZBUILD_STAGE_RECORDS"
 load_template "$TEST_TEMP_DIR/template.yaml"
 export ZBUILD_CURRENT_STAGE=build
 build_stage_run "ignored" "$STATE_FILE"
@@ -174,11 +182,11 @@ fi
 assert_contains "[B5] build may change any file outside the test folders, and none inside" "$_p" \
     "You may change any file outside the test folders (tests/*, plugins/*/*/tests/*), and none inside them"
 assert_contains "[B5] build is told how to answer a test that should change" "$_p" \
-    "answer not-mine, kinds: test, saying why"
+    "answer not-mine, fix: test, saying why"
 
 # ── B6 ─────────────────────────────────────────────────────────────────────
 assert_eq "[B6] build's \"not mine\" about a test is re-pointed to the stage that owns the tests" "not-mine|test|yes" \
-    "$(jq -r --arg i "$FAKE_FID" '[.answers[]? | select(.id == $i)][0] | "\(.state)|\(.kinds // [] | join(","))|\(if (.text | contains("tests/a-test.sh: it pins the old output")) then "yes" else "no" end)"' "$STATE_DIR/artifacts/build-records.json" 2>/dev/null)"
+    "$(jq -r --arg i "$FAKE_FID" '[.answers[]? | select(.id == $i)][0] | "\(.state)|\(.fix // "")|\(if (.text | contains("tests/a-test.sh: it pins the old output")) then "yes" else "no" end)"' "$STATE_DIR/artifacts/build-records.json" 2>/dev/null)"
 
 # ── B7 ─────────────────────────────────────────────────────────────────────
 assert_eq "[B7] build's result carries no request for more files" "false" \
@@ -186,7 +194,7 @@ assert_eq "[B7] build's result carries no request for more files" "false" \
 # #2677: build's own findings are its records, which its next try is shown.
 _own() { jq -r '.records[]? | select(.state == "open") | .text' "$STATE_DIR/artifacts/build-records.json" 2>/dev/null; }
 assert_contains "[B7] its next try is told the test-folder change was put back" \
-    "$(_own)" "in the test folders, which only the stage that writes the tests may change; it was put back"
+    "$(_own)" "in the test folders, which are not yours to change; it was put back"
 
 # ── B8 ─────────────────────────────────────────────────────────────────────
 assert_eq "[B8] a file on the repository's own list that build created is removed" "no" \

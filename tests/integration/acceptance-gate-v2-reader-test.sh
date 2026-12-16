@@ -18,8 +18,6 @@
 #   (recoverable here).
 # [SPEC-3] (CHANGE): the precondition-unmet no-op and the malformed-block
 #   fail both pass the reader; malformed carries severity=terminal.
-# [SPEC-4] (GUARD): the orchestrator still halts on a terminal member and the
-#   aggregator still demotes an advisory one — read from `severity`.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -136,47 +134,6 @@ _design "$REPO_BAD" $'DSDECI: proposed — no requirement needs a test\ntype: de
 set +e; _run_gate "$REPO_BAD"; set -e
 assert_eq "[SPEC-3] malformed block → fail/malformed_acceptance_block" "fail|malformed_acceptance_block" "$(_field outcome)|$(_field reason)"
 assert_eq "[SPEC-3] …no violation; severity terminal" "0|terminal" "$(_violations)|$(_field severity)"
-
-# ─── SPEC-4: the two consumers of the policy word read severity ──────────────
-print_test_section "SPEC-4: the orchestrator halts on severity=terminal"
-# shellcheck source=../../core/pipeline/cycle-orchestrator.sh
-source "$REPO_ROOT/core/pipeline/cycle-orchestrator.sh"
-SD="$TEST_TEMP_DIR/sd"; mkdir -p "$SD/artifacts"
-# A member id that resolves by id (the live gate resolves by ROLE through the
-# template, which this unit-level probe does not load).
-PR4="$TEST_TEMP_DIR/plugins4"; mkdir -p "$PR4/agent/acceptance-gate"
-cat > "$PR4/agent/acceptance-gate/manifest.yaml" <<'EOF'
-id: acceptance-gate
-name: probe
-kind: agent
-version: 0.0.1
-hooks:
-  run: acceptance_gate_run
-provides:
-  role: acceptance_gate
-outputs:
-  - id: acceptance_result
-    path: ${artifact_dir}/acceptance-gate-result.json
-    type: acceptance-gate-result.json@1
-    required: true
-    primary: true
-EOF
-export ZBUILD_PLUGINS_ROOT="$PR4"
-_CYCLE_STAGES=(acceptance-gate)
-# #2366: results made with the engine's writer — the policy word (severity) and
-# failures stay at the top level, where the readers look.
-# shellcheck source=../../scripts/lib/stage-result.sh
-source "$REPO_ROOT/scripts/lib/stage-result.sh"
-printf '{"severity":"terminal","failures":["malformed_acceptance_block"]}\n' > "$SD/artifacts/acceptance-gate-result.json"
-stage_result_add "$SD/artifacts/acceptance-gate-result.json" fail "malformed_acceptance_block"
-_m="$(_cycle_member_terminal_failure "$SD" 2>/dev/null || true)"
-assert_eq "[SPEC-4] the orchestrator halts on severity=terminal (disposition=complete)" "acceptance-gate" "$_m"
-printf '{"severity":"recoverable","failures":["untagged_spec:DSSPEC-1"]}\n' > "$SD/artifacts/acceptance-gate-result.json"
-stage_result_add "$SD/artifacts/acceptance-gate-result.json" fail "x"
-_m="$(_cycle_member_terminal_failure "$SD" 2>/dev/null || true)"
-assert_eq "[SPEC-4] …and not on severity=recoverable" "" "$_m"
-# #2368: gate-aggregator is retired; an advisory-only result is the gate's own
-# pass (tests/integration/acceptance-gate-test.sh S6c).
 
 cleanup_test_env
 print_test_results

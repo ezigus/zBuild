@@ -54,8 +54,10 @@ outputs:
     format: json
     required: true
 EOF
+zb_test_stage_of "$PR/tool/runner/manifest.yaml"
 printf 'runner_reader_loaded() { printf loaded; }\n' > "$PR/tool/runner/lib/reader.sh"
 printf 'id: user\nname: user\nkind: agent\nversion: 1.0.0\nhooks:\n  run: user_run\n' > "$PR/agent/user/manifest.yaml"
+zb_test_stage_of "$PR/agent/user/manifest.yaml"
 
 print_test_section "RS1: the declaration"
 _p=""; zb_manifest_results_v _p "$PR/tool/runner/manifest.yaml" provides
@@ -90,7 +92,9 @@ assert_eq "[RS4] ...which hands on no reader" "" "$_rv"
 sed -i.bak '/  reader: /d' "$L/plugins/tool/runner/manifest.yaml"
 assert_contains "[RS4] results provided with no reader are refused" "$(zb_manifest_records_check "$L" 2>&1)" "results: provides names with no reader"
 cp "$PR/tool/runner/manifest.yaml" "$L/plugins/tool/runner/manifest.yaml"
+zb_test_stage_of "$L/plugins/tool/runner/manifest.yaml"
 mkdir -p "$L/plugins/tool/runner2/lib"; sed 's/^id: runner$/id: runner2/' "$PR/tool/runner/manifest.yaml" > "$L/plugins/tool/runner2/manifest.yaml"
+zb_test_stage_of "$L/plugins/tool/runner2/manifest.yaml"
 : > "$L/plugins/tool/runner2/lib/reader.sh"
 _o4="$(bash "$REPO_ROOT/scripts/lib/lint-record-readers.sh" "$L" 2>&1)"
 assert_contains "[RS4] a topic two stages provide is refused" "$_o4" "run-log is provided by plugins/tool/runner and plugins/tool/runner2"
@@ -126,7 +130,7 @@ assert_eq "[RS5] the issue text in no file is none: rc 1, nothing printed" "1|" 
     "$(bash -c 'source "$1/scripts/lib/earlier-output.sh" 2>/dev/null; o="$(earlier_issue_text_in 2>&1)"; printf "%s|%s" "$?" "$o"' _ "$REPO_ROOT")"
 
 print_test_section "RS6: with nothing handed on, the manifests are read once"
-assert_eq "[RS6] one load with no hand-on maps every declared reader, read once a process" "1|$PR/tool/runner/lib/reader.sh|$PR/tool/runner/lib/reader.sh" \
+assert_eq "[RS6] one load with no hand-on maps every declared reader, read once a process" "1|${PR//\/\//\/}/tool/runner/lib/reader.sh|${PR//\/\//\/}/tool/runner/lib/reader.sh" \
     "$(ZBUILD_PLUGINS_ROOT="$PR" bash -c 'source "$1/scripts/lib/stage-readers.sh"; zb_reader_load run-log; printf "%s|%s|%s" "${_ZB_READER_MAP_BUILT:-}" "${_ZB_READER_MAP[run-log]:-}" "${_ZB_READER_MAP[run-report]:-}"' _ "$REPO_ROOT")"
 
 cleanup_test_env

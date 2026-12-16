@@ -42,6 +42,9 @@ source "$_ZBUILD_REGISTRY_DIR/manifest-validation.sh"
 source "$_ZBUILD_REGISTRY_DIR/discovery.sh"
 # shellcheck source=lifecycle.sh
 source "$_ZBUILD_REGISTRY_DIR/lifecycle.sh"
+# A stage's file and the plugin it runs (ADR-078).
+# shellcheck source=manifest-index.sh
+source "$_ZBUILD_REGISTRY_DIR/manifest-index.sh"
 # persona.sh calls discover_plugins / yaml_get from the modules above.
 # shellcheck source=persona.sh
 source "$_ZBUILD_REGISTRY_DIR/persona.sh"

@@ -118,9 +118,9 @@ printf '["tests/unit/prev-fail-test.sh"]\n' > "$RED_SET_T14"
 # a design with one SPEC, delivered the #2098 way (ZBUILD_STAGE_INPUTS)
 # shellcheck source=../../../../tests/lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
-DESIGN_T14="$(ZBUILD_RUN_ID=t14 ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/design-t14" $'DSTFOR: proposed — x\ntype: spec\ntag: code\nrequirements: RQTFOR-1\nparts: When: it runs\nparts: Then: x')"
+DESIGN_T14="$(ZBUILD_RUN_ID=t14 ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/design-t14/artifacts" $'DSTFOR: proposed — x\ntype: spec\ntag: code\nrequirements: RQTFOR-1\nparts: When: it runs\nparts: Then: x')"
 SI_T14="$TEST_TEMP_DIR/stage-inputs-t14.json"
-printf '{"inputs":{"design":"%s"}}\n' "$DESIGN_T14" > "$SI_T14"
+zb_test_stage_index "$SI_T14" "design_records=$DESIGN_T14"
 _target_t14="$(ZBUILD_TEST_RED_SET="$RED_SET_T14" \
                ZBUILD_TEST_CHANGED_FILES="core/source_module.sh,plugins/agent/x/plugin.sh" \
                ZBUILD_STAGE_INPUTS="$SI_T14" \

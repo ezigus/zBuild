@@ -10,7 +10,7 @@
 #   M1 [change] after a map group the engine writes <group>-summary.md: every
 #               element, its outcome and its one-line reason
 #   M2 [change] (#2611 R5) the group names every element that did not pass
-#               (_ZB_MAP_NOT_PASSED); ZBUILD_RUN_FLAGGED is retired, never set
+#               (_ZB_MAP_UNFINISHED; audit C2); ZBUILD_RUN_FLAGGED is retired, never set
 #   M5 [change] (#2611 R2) the elements whose result halts the run are named
 #               apart (_ZB_MAP_HALTED): rate_limited, unavailable, misconfigured,
 #               broken — not one that failed or did not finish
@@ -18,7 +18,7 @@
 #               not interrupted
 #   M8 [change] (#2611 review) each member's own time limit is its own: one
 #               member's limit marks only it timed_out, not a member stopped by
-#               an outside signal; the marker is keyed on the element
+#               an outside signal; the marker is keyed on the member's stage
 #   M7 [change] (#2611 R6) the group's wait is the stage limit plus the call
 #               grace plus a margin, so the element's own limits stop it first
 set -uo pipefail
@@ -48,7 +48,7 @@ ART="$ZBUILD_STATE_DIR/artifacts"
 # Each work unit "runs" its lens: `b` finds a problem, the others pass.
 orch_spawn()    { return 0; }
 orch_dispatch() {
-    local _e; _e="$(/usr/bin/grep -m1 "^export ZBUILD_REVIEW_LENS_ID=" "$2" | sed "s/^export ZBUILD_REVIEW_LENS_ID='//;s/'$//")"
+    local _e; _e="$(sed -n "s/^plugin_hook_call '[^']*' run '\\([^']*\\)'.*/\\1/p" "$2")"
     if [[ "$_e" == b ]]; then stage_result_write "$ART/lens-$_e.json" fail "a high problem the change introduced"
     else stage_result_write "$ART/lens-$_e.json" pass "nothing found"; fi
     printf 'slot\n'
@@ -56,14 +56,19 @@ orch_dispatch() {
 COLLECT_ARGS="$TEST_TEMP_DIR/collect-args"
 orch_collect()  { printf '%s\n' "$*" > "$COLLECT_ARGS"; return 0; }
 orch_shutdown() { return 0; }
-resolve_plugin_for_role() { echo "$PLUGINS_ROOT/agent/review-lens"; }
 _check_artifact_contract() { return 0; }
 
+# ADR-078: a map lists stages; each member here is a stage of its own (a, b,
+# c), running review-lens, whose result is lens-<stage>.json.
 _run_map() {
-    declare -ga _MAP_DIM_lenses=("$@")
+    local _st _list=""
+    for _st in "$@"; do
+        printf 'id: %s\nruns: review-lens\noutputs:\n  - id: %s_result\n    path: "${artifact_dir}/lens-%s.json"\n    type: json\n    primary: true\n' \
+            "$_st" "$_st" "$_st" > "$ZBUILD_STAGES_ROOT/$_st.yaml"
+        _list+="$_st"$'\n'
+    done
     unset ZBUILD_RUN_FLAGGED
-    _strategy_run_map "pool-m" "review_lenses" "review_lens" "$STATE_FILE" "$PLUGINS_ROOT" \
-        "lenses" "ZBUILD_REVIEW_LENS_ID" 4 continue >/dev/null 2>&1
+    _strategy_run_map "pool-m" "review_lenses" "$_list" "$STATE_FILE" "$PLUGINS_ROOT" 4 continue >/dev/null 2>&1
 }
 
 print_test_section "M1: the group's summary"
@@ -75,21 +80,23 @@ assert_contains "[M1] ...every one" "$(cat "$S" 2>/dev/null)" "- c: pass — not
 
 print_test_section "M2: the engine's word for later stages"
 assert_eq "[M2] ZBUILD_RUN_FLAGGED is retired: never set" "unset" "${ZBUILD_RUN_FLAGGED:-unset}"
-# #1753 (lens review): the run's stop message names every member that did not
-# pass, a conclusive fail as much as one that did not finish.
-assert_eq "[#1753/M3] the members that did not pass, for the runner" \
-    "1 of 3 lenses did not pass: b (fail)" "${_ZB_MAP_NOT_PASSED:-unset}"
-assert_eq "[#1753/M4] a group with a failed member reads fail" "fail" "$(_map_group_verdict)"
+# #1753 named every member that did not pass; audit C2 (ADR-077): a member's own
+# fail is not read, so nothing names it — only one that did not finish is named.
+assert_eq "[#1753/M3] a member that judged fail is not named for the runner" \
+    "unset|" "${_ZB_MAP_NOT_PASSED-unset}|${_ZB_MAP_UNFINISHED:-}"
+# Audit C2 (ADR-077): a member's own fail is not read — the group's word says
+# only whether every member finished (it was: "fail").
+assert_eq "[#1753/M4] a group with a member that judged fail, every member finished, reads pass" "pass" "$(_map_group_verdict)"
 rm -f "$ART"/lens-*.json
 _run_map a c
-assert_eq "[#1753/M3] every member passed → nothing to name" "" "${_ZB_MAP_NOT_PASSED-unset}"
+assert_eq "[#1753/M3] every member passed → nothing to name" "" "${_ZB_MAP_UNFINISHED-unset}"
 assert_eq "[#1753/M4] every member passed → the group reads pass" "pass" "$(_map_group_verdict)"
 assert_eq "[#1753/M4] a member that did not finish → the group reads incomplete" "incomplete" \
-    "$(_ZB_MAP_UNFINISHED="1 of 2 lenses did not finish: a (timed_out)" _ZB_MAP_NOT_PASSED="1 of 2 lenses did not pass: a (timed_out)" _map_group_verdict)"
+    "$(_ZB_MAP_UNFINISHED="1 of 2 lenses did not finish: a (timed_out)" _map_group_verdict)"
 
 print_test_section "#1753/SPEC-1: any non-pass outcome names the element"
-# Requirement: _strategy_run_map names an element in _ZB_MAP_NOT_PASSED when ANY member
-# has an outcome that is not `pass`. The old code only checked `outcome == fail`;
+# Requirement: _strategy_run_map names an element in _ZB_MAP_UNFINISHED when ANY member
+# has an outcome that is not a finish (audit C2: was _ZB_MAP_NOT_PASSED, any non-pass). The old code only checked `outcome == fail`;
 # unfinished outcomes (timed_out, out_of_turns, interrupted) were not flagged.
 # New code: `outcome != pass` → flagged=yes.
 #
@@ -98,36 +105,36 @@ print_test_section "#1753/SPEC-1: any non-pass outcome names the element"
 
 # sub-test: timed_out — lens ran out of time
 orch_dispatch() {
-    local _e; _e="$(/usr/bin/grep -m1 "^export ZBUILD_REVIEW_LENS_ID=" "$2" | sed "s/^export ZBUILD_REVIEW_LENS_ID='//;s/'$//")"
+    local _e; _e="$(sed -n "s/^plugin_hook_call '[^']*' run '\\([^']*\\)'.*/\\1/p" "$2")"
     if [[ "$_e" == b ]]; then stage_result_write "$ART/lens-$_e.json" timed_out "lens ran out of time"
     else stage_result_write "$ART/lens-$_e.json" pass "nothing found"; fi
     printf 'slot\n'
 }
 rm -f "$ART"/lens-*.json
 _run_map a b c
-assert_contains "[#1753/SPEC-1] timed_out outcome → b did not pass" "${_ZB_MAP_NOT_PASSED:-}" "b (timed_out)"
+assert_contains "[#1753/SPEC-1] timed_out outcome → b did not pass" "${_ZB_MAP_UNFINISHED:-}" "b (timed_out)"
 
 # sub-test: out_of_turns — lens exhausted its turn budget
 orch_dispatch() {
-    local _e; _e="$(/usr/bin/grep -m1 "^export ZBUILD_REVIEW_LENS_ID=" "$2" | sed "s/^export ZBUILD_REVIEW_LENS_ID='//;s/'$//")"
+    local _e; _e="$(sed -n "s/^plugin_hook_call '[^']*' run '\\([^']*\\)'.*/\\1/p" "$2")"
     if [[ "$_e" == b ]]; then stage_result_write "$ART/lens-$_e.json" out_of_turns "lens exhausted turn budget"
     else stage_result_write "$ART/lens-$_e.json" pass "nothing found"; fi
     printf 'slot\n'
 }
 rm -f "$ART"/lens-*.json
 _run_map a b c
-assert_contains "[#1753/SPEC-1] out_of_turns outcome → b did not pass" "${_ZB_MAP_NOT_PASSED:-}" "b (out_of_turns)"
+assert_contains "[#1753/SPEC-1] out_of_turns outcome → b did not pass" "${_ZB_MAP_UNFINISHED:-}" "b (out_of_turns)"
 
 # sub-test: interrupted — lens was stopped by an outside signal
 orch_dispatch() {
-    local _e; _e="$(/usr/bin/grep -m1 "^export ZBUILD_REVIEW_LENS_ID=" "$2" | sed "s/^export ZBUILD_REVIEW_LENS_ID='//;s/'$//")"
+    local _e; _e="$(sed -n "s/^plugin_hook_call '[^']*' run '\\([^']*\\)'.*/\\1/p" "$2")"
     if [[ "$_e" == b ]]; then stage_result_write "$ART/lens-$_e.json" interrupted "lens was stopped by signal"
     else stage_result_write "$ART/lens-$_e.json" pass "nothing found"; fi
     printf 'slot\n'
 }
 rm -f "$ART"/lens-*.json
 _run_map a b c
-assert_contains "[#1753/SPEC-1] interrupted outcome → b did not pass" "${_ZB_MAP_NOT_PASSED:-}" "b (interrupted)"
+assert_contains "[#1753/SPEC-1] interrupted outcome → b did not pass" "${_ZB_MAP_UNFINISHED:-}" "b (interrupted)"
 
 # sub-tests: remaining non-pass outcomes — prove the requirement is "any non-pass",
 # not only the three unfinished cases already tested above. All 10 non-pass outcomes
@@ -136,15 +143,16 @@ assert_contains "[#1753/SPEC-1] interrupted outcome → b did not pass" "${_ZB_M
 # No implementation can pass all assertions by hard-coding only a subset.
 _spec1_outcome=""
 orch_dispatch() {
-    local _e; _e="$(/usr/bin/grep -m1 "^export ZBUILD_REVIEW_LENS_ID=" "$2" | sed "s/^export ZBUILD_REVIEW_LENS_ID='//;s/'$//")"
+    local _e; _e="$(sed -n "s/^plugin_hook_call '[^']*' run '\\([^']*\\)'.*/\\1/p" "$2")"
     if [[ "$_e" == b ]]; then stage_result_write "$ART/lens-$_e.json" "$_spec1_outcome" "test: $_spec1_outcome"
     else stage_result_write "$ART/lens-$_e.json" pass "nothing found"; fi
     printf 'slot\n'
 }
-for _spec1_outcome in unusable throttled rate_limited unavailable misconfigured broken fail; do
+# Audit C2: fail is a finish, never named (M3 above); the rest did not finish.
+for _spec1_outcome in unusable throttled rate_limited unavailable misconfigured broken; do
     rm -f "$ART"/lens-*.json
     _run_map a b c
-    assert_contains "[#1753/SPEC-1] $_spec1_outcome outcome → b did not pass" "${_ZB_MAP_NOT_PASSED:-}" "b ($_spec1_outcome)"
+    assert_contains "[#1753/SPEC-1] $_spec1_outcome outcome → b did not pass" "${_ZB_MAP_UNFINISHED:-}" "b ($_spec1_outcome)"
 done
 unset _spec1_outcome
 
@@ -161,7 +169,7 @@ unset _spec1_outcome
 
 print_test_section "M6 (#2611 R7): the group's wait stopped it → timed_out"
 orch_dispatch() {
-    local _e; _e="$(/usr/bin/grep -m1 "^export ZBUILD_REVIEW_LENS_ID=" "$2" | sed "s/^export ZBUILD_REVIEW_LENS_ID='//;s/'$//")"
+    local _e; _e="$(sed -n "s/^plugin_hook_call '[^']*' run '\\([^']*\\)'.*/\\1/p" "$2")"
     if [[ "$_e" == b ]]; then stage_result_write "$ART/lens-$_e.json" interrupted "signal_interrupt"
     else stage_result_write "$ART/lens-$_e.json" pass "nothing found"; fi
     printf 'slot\n'
@@ -169,15 +177,15 @@ orch_dispatch() {
 orch_collect() { printf '%s\n' "$*" > "$COLLECT_ARGS"; _ORCH_COLLECT_OUTCOME="timed_out"; return 1; }
 rm -f "$ART"/lens-*.json; _run_map a b c
 assert_contains "[M6] the summary says timed_out" "$(cat "$S" 2>/dev/null)" "- b: timed_out"
-assert_contains "[M6] ...and so does the element not passed" "${_ZB_MAP_NOT_PASSED:-}" "b (timed_out)"
+assert_contains "[M6] ...and so does the element not passed" "${_ZB_MAP_UNFINISHED:-}" "b (timed_out)"
 assert_contains "[M6] ...and says the group's wait ran out" "$(cat "$S" 2>/dev/null)" "the group's wait for its members ran out"
 orch_collect() { printf '%s\n' "$*" > "$COLLECT_ARGS"; _ORCH_COLLECT_OUTCOME="passed"; return 0; }
 rm -f "$ART"/lens-*.json; _run_map a b c
-assert_contains "[M6] an outside signal stays interrupted" "${_ZB_MAP_NOT_PASSED:-}" "b (interrupted)"
+assert_contains "[M6] an outside signal stays interrupted" "${_ZB_MAP_UNFINISHED:-}" "b (interrupted)"
 
 print_test_section "M8 (#2611 review): a member's own limit marks only it"
 orch_dispatch() {
-    local _e; _e="$(/usr/bin/grep -m1 "^export ZBUILD_REVIEW_LENS_ID=" "$2" | sed "s/^export ZBUILD_REVIEW_LENS_ID='//;s/'$//")"
+    local _e; _e="$(sed -n "s/^plugin_hook_call '[^']*' run '\\([^']*\\)'.*/\\1/p" "$2")"
     case "$_e" in
         b|c) stage_result_write "$ART/lens-$_e.json" interrupted "signal_interrupt" ;;
         *)   stage_result_write "$ART/lens-$_e.json" pass "nothing found" ;;
@@ -185,13 +193,13 @@ orch_dispatch() {
     printf 'slot\n'
 }
 mkdir -p "$ZBUILD_STATE_DIR/runtime"
-_m8_marker="$(ZBUILD_MAP_ELEMENT=b stage_time_limit_marker_path "$STATE_FILE" review_lenses)"
+_m8_marker="$(stage_time_limit_marker_path "$STATE_FILE" b)"
 : > "$_m8_marker"
 rm -f "$ART"/lens-*.json; _run_map a b c
-assert_eq "[M8] the marker is the element's" "$ZBUILD_STATE_DIR/runtime/stage-time-limit.review_lenses.b" "$_m8_marker"
-assert_contains "[M8] b, stopped by its own limit, is timed_out" "${_ZB_MAP_NOT_PASSED:-}" "b (timed_out)"
+assert_eq "[M8] the marker is the member's own stage's" "$ZBUILD_STATE_DIR/runtime/stage-time-limit.b" "$_m8_marker"
+assert_contains "[M8] b, stopped by its own limit, is timed_out" "${_ZB_MAP_UNFINISHED:-}" "b (timed_out)"
 assert_contains "[M8] ...and says its own limit stopped it" "$(cat "$S" 2>/dev/null)" "its stage time limit stopped it"
-assert_contains "[M8] c, stopped by an outside signal, stays interrupted" "${_ZB_MAP_NOT_PASSED:-}" "c (interrupted)"
+assert_contains "[M8] c, stopped by an outside signal, stays interrupted" "${_ZB_MAP_UNFINISHED:-}" "c (interrupted)"
 rm -f "$_m8_marker"
 
 print_test_section "M7 (#2611 R6): the group's wait has the call grace"

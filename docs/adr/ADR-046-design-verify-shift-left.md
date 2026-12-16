@@ -1,6 +1,6 @@
 # ADR-046 — Design-verify shift-left: a mechanical structural gate PRE-build
 
-**Status:** Accepted (2026-07-03, issue #1218, EPIC #1216); amended 2026-11-09 (#2508: C1 SCOPE and C4 CHANGE-HAS-TESTFILE are removed — design names no files, ADR-069 §11)
+**Status:** Accepted (2026-07-03, issue #1218, EPIC #1216); amended 2026-11-09 (#2508: C1 SCOPE and C4 CHANGE-HAS-TESTFILE are removed — design names no files, ADR-069 §11); amended 2026-12-13 (ADR-078: templates name stages; roles gone).
 
 **Amended:** 2026-08-12 (#1768, ADR-055 §1) — the `source: artifacts` prescription for `prior_gate_feedback` is retired. The cross-cycle feedback edge is now an ordinary name-matched input, made legal by ADR-055 §1.3 (a declared `route_back` edge legalises a backwards data edge) rather than by an untyped read of the shared artifact directory. The *reasoning* below stands unchanged and was correct — this edge genuinely is not `cycle_feedback`; only the mechanism changes. ADR-055 did not enumerate `source: artifacts` at all, so this ADR was its sole specification and the two documents disagreed until now.
 
@@ -108,7 +108,7 @@ review_lenses → review-aggregator → pr`.
   `config/templates/simple.yaml`; `design-gate` added to the canonical stage list in
   `core/pipeline/template.sh` (between `design` and `impact`).
 - Events: `design_gate.pass` / `design_gate.fail` registered in `config/event-schema.json`.
-- Tests: `tests/unit/design-gate-test.sh` (C1–C6 red-first + report-all + rc=0 + classifier);
+- Tests: `tests/unit/design-gate-test.sh` *(removed with what it tested)* (C1–C6 red-first + report-all + rc=0 + classifier);
   `tests/unit/template-simple-yaml-test.sh` re-pinned to the 18-stage / 8-dispatch-unit shape.
 
 ## Amendment (#1219, 2026-07-04) — design_verify_cycle is the route_back target for design-rooted acceptance failures
@@ -149,7 +149,7 @@ still-tautological SPEC hard-fails cleanly after one re-author pass — no ping-
 - **C4 CODE-HAS-TESTFILE** applies to `[code]` requirements only (and the old `[change]`). Existence is still checked later, by the acceptance gate (#1649).
 - **C6 GUARD-BASELINE** (#1777) is removed with `[guard]`. The design-gate runs nothing again, and its result has no `guard_precheck` block.
 
-The feedback file says each of these in plain words (#2269). Verification: `tests/unit/design-gate-test.sh` G1–G6, `tests/unit/design-gate-feedback-plain-test.sh`.
+The feedback file says each of these in plain words (#2269). Verification: `tests/unit/design-gate-test.sh` *(removed with what it tested)* G1–G6, `tests/unit/design-gate-feedback-plain-test.sh` *(removed with what it tested)*.
 
 ### Amendment (2026-10-05, #2306) — C7 every issue requirement is covered (ADR-070)
 
@@ -167,3 +167,7 @@ same date; ADR-068 §1–§3). The checks still run no model and execute nothing
 ## Amendment 2026-11-09 (#2508) — C1 and C4 are removed
 
 Design names no files (ADR-069 §11, ADR-030 §8). C1 SCOPE (a ```scope block) and C4 CHANGE-HAS-TESTFILE (a test file for a code SPEC) are gone, with the later C8 (each listed test file in a test folder). C5 WIRING keeps its rule that a WIRING file is no test, now read from the test folders. Design's checks add one: an `UNCLEAR:` line must be `UNCLEAR: <id> | <the question> | <what it assumed>` (ADR-069 §12).
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.

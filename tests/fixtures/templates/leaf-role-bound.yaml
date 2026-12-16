@@ -4,14 +4,13 @@ extends: simple
 defaults:
   strategy: fanout
 
-# A SINGLE leaf stage whose flow name (`role-bound-leaf`) deliberately differs
-# from the id of the plugin that serves it — the binding is by role only. That
-# divergence is the whole point: an id-only lookup finds nothing and the leaf
-# loop hands runner_read_stage_verdict an empty manifest, which returns
-# "unknown" regardless of the plugin's real result (#1770).
-# leaf-dispatch-role-bound-verdict-test.sh supplies the plugin that claims the
-# role and asserts the emitted verdict is the plugin's own, not "unknown".
+# A SINGLE leaf stage whose name (`role-bound-leaf`) deliberately differs from
+# the id of the plugin that serves it — its stage file's runs: names the plugin
+# (ADR-078). That divergence is the whole point: an id-only lookup finds
+# nothing, and a verdict read from it is "unknown" regardless of the plugin's
+# real result (#1770). leaf-dispatch-role-bound-verdict-test.sh supplies the
+# plugin and the stage file, and asserts the emitted verdict is the plugin's
+# own, not "unknown".
 stages:
   - id: role-bound-leaf
     gate: auto
-    roles: [rbl_role]

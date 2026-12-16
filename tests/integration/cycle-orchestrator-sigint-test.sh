@@ -46,6 +46,9 @@ _seed_state() {
     rm -f "$STATE_FILE" "${STATE_FILE}.bak" "${STATE_FILE}.lock"
     rm -f "$ZBUILD_STATE_DIR/.abort.signal"
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
+    # test's finding meant for build, open before the loop: build has work
+    # (D: a member nothing waits on is skipped).
+    rm -rf "$ZBUILD_STATE_DIR/artifacts"; zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
     # Reset call counters.
     DISPATCH_CALLS=0
     : > "$TEST_TEMP_DIR/dispatch-trace"
@@ -105,10 +108,14 @@ cycle_dispatch_stage() {
     printf '%s|%s|%s\n' "$DISPATCH_CALLS" "$stage" "$iter" >> "$TEST_TEMP_DIR/dispatch-trace"
     _CYCLE_DISPATCH_VERDICT="fail"
     _CYCLE_DISPATCH_STATUS="failed"
+    [[ "$stage" == build ]] && zb_test_turn "$ZBUILD_STATE_DIR/artifacts" build
     # After iter 1's "test" stage (call 2), arm the sentinel — simulating a
     # sibling subshell catching SIGINT while we were running.
     if [[ "$stage" == "test" && "$iter" == "1" ]]; then
         : > "$ZBUILD_STATE_DIR/.abort.signal"
+        # Its finding for build is raised again, so the loop would go round
+        # (audit C1: a loop ends by its records).
+        zb_test_turn "$ZBUILD_STATE_DIR/artifacts" test open change
     fi
     # Always succeed so the cycle would naturally continue if pre-flight
     # didn't trip.

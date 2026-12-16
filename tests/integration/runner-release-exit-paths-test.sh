@@ -32,7 +32,6 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "runner dispatches cleanup(release) on every exit path (#1829)"
 setup_test_env "runner-release-exit-paths"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
@@ -57,34 +56,12 @@ mock_plugin_factory "test"   "tool"  0 >/dev/null
 # Declare the optional cleanup hook — without it plugin_hook_call emits
 # `plugin.cleanup.absent`, returns 0 (#1823: rc is binary), and the stage is a
 # no-op rather than a witness.
-# Re-emit the manifest rather than appending: `cleanup:` has to sit inside the
-# contiguous `hooks:` block, and mock_plugin_factory already wrote `requires:`
-# after it. #1850/#2366: the re-emitted manifest keeps the factory's declaration —
-# result_contract 3 and a JSON primary each run hook below writes.
-for _spec in "agent/intake:intake:intake_cleanup" "agent/build:build:build_cleanup" "tool/test:test:test_cleanup"; do
-    _dir="${_spec%%:*}"; _rest="${_spec#*:}"; _id="${_rest%%:*}"; _fn="${_rest#*:}"
-    _kind="${_dir%%/*}"
-    cat > "$PLUGINS_ROOT/$_dir/manifest.yaml" <<EOF
-id: $_id
-name: Test $_id
-kind: $_kind
-version: 0.0.1
-hooks:
-  run: ${_id//-/_}_run
-  cleanup: $_fn
-requires:
-  core:
-    - redaction
-provides:
-  result_contract: 3
-outputs:
-  - id: ${_id//-/_}_result
-    path: \${artifact_dir}/${_id}-result.json
-    type: ${_id}-result.json@1
-    format: json
-    required: true
-    primary: true
-EOF
+# `cleanup:` sits inside the factory manifest's `hooks:` block, after `run:`;
+# the rest is the factory's (#1850/#2366: result_contract 3, a JSON primary).
+for _spec in "agent/intake:intake_cleanup" "agent/build:build_cleanup" "tool/test:test_cleanup"; do
+    _m="$PLUGINS_ROOT/${_spec%%:*}/manifest.yaml"
+    awk -v f="${_spec#*:}" '{ print } /^  run: / { print "  cleanup: " f }' "$_m" > "$_m.tmp" && mv "$_m.tmp" "$_m"
+    zb_test_stage_of "$_m"
 done
 
 # Stubs: run honours env-driven rc/sleep; cleanup records "<stage>:<scope>".

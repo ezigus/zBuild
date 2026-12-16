@@ -47,13 +47,13 @@ evidence="$artifact_dir/diff.patch"; printf 'diff --git a/x b/x\n+ y\n' > "$evid
 # The model call saves notes, then is cut off by the clock (rc 124).
 # shellcheck disable=SC2329
 route_to_model() {
-    local _np; _np="$(stage_notes_path "$state" review_lenses)"; mkdir -p "${_np%/*}"
+    local _np; _np="$(stage_notes_path "$state" "$ZBUILD_CURRENT_STAGE")"; mkdir -p "${_np%/*}"
     printf 'Read plugin.sh: draft is written twice.\nNext: check the merge path.\n' > "$_np"
     return 124
 }
 out="$artifact_dir/lens-correctness.json"
 # shellcheck disable=SC2030,SC2031  # each lens runs in its own subshell on purpose
-( export ZBUILD_MAP_ELEMENT=correctness ZBUILD_REVIEW_LENS_ID=correctness
+( export ZBUILD_CURRENT_STAGE=lens-correctness
   _review_lens_run_inner "correctness" "$scope_manifest" "$evidence" "$out" "$artifact_dir" ) >/dev/null 2>&1
 assert_contains "[N1] the result carries the saved notes" \
     "$(jq -r '.data.partial_notes // empty' "$out" 2>/dev/null)" "draft is written twice"
@@ -63,7 +63,7 @@ assert_contains "[N1] the result carries the saved notes" \
 route_to_model() { return 124; }
 out2="$artifact_dir/lens-red-team.json"
 # shellcheck disable=SC2030,SC2031
-( export ZBUILD_MAP_ELEMENT=red-team ZBUILD_REVIEW_LENS_ID=red-team
+( export ZBUILD_CURRENT_STAGE=lens-red-team
   _review_lens_run_inner "red-team" "$scope_manifest" "$evidence" "$out2" "$artifact_dir" ) >/dev/null 2>&1
 
 sum1="$(cat "$artifact_dir/lens-correctness-summary.md" 2>/dev/null)"
@@ -78,32 +78,32 @@ assert_contains "[N7] ...and saved nothing" "$sum2" "it saved no notes"
 # N2/N3 retired with review-aggregator (#2368): each lens's own result carries its notes.
 
 # A lens stopped by a signal, with notes saved.
-out4="$artifact_dir/lens-architecture.json"
-_np4="$(ZBUILD_MAP_ELEMENT=architecture stage_notes_path "$state" review_lenses)"; mkdir -p "${_np4%/*}"
+out4="$artifact_dir/lens-sre.json"
+_np4="$(stage_notes_path "$state" lens-sre)"; mkdir -p "${_np4%/*}"
 printf 'Read route.sh: the retry loop never resets.\n' > "$_np4"
 # shellcheck disable=SC2031  # each lens runs in its own subshell on purpose
-( export ZBUILD_MAP_ELEMENT=architecture
+( export ZBUILD_CURRENT_STAGE=lens-sre
   _rl_out_ref="$out4"; _review_lens_interrupt_handler ) >/dev/null 2>&1
 assert_contains "[N4] a signal-stopped lens carries its saved notes" \
     "$(jq -r '.data.partial_notes // empty' "$out4" 2>/dev/null)" "the retry loop never resets"
 
 # N8: its summary is its own, not one an earlier run left.
-printf '## review-lens-architecture — skip\n\n- the model call failed, so this lens reviewed nothing\n' \
-    > "$artifact_dir/lens-architecture-summary.md"
+printf '## review-lens-sre — skip\n\n- the model call failed, so this lens reviewed nothing\n' \
+    > "$artifact_dir/lens-sre-summary.md"
 # shellcheck disable=SC2031  # each lens runs in its own subshell on purpose
-( export ZBUILD_MAP_ELEMENT=architecture ZBUILD_REVIEW_LENS_ID=architecture
+( export ZBUILD_CURRENT_STAGE=lens-sre
   _rl_out_ref="$out4"; _review_lens_interrupt_handler ) >/dev/null 2>&1
-sum8="$(cat "$artifact_dir/lens-architecture-summary.md" 2>/dev/null)"
+sum8="$(cat "$artifact_dir/lens-sre-summary.md" 2>/dev/null)"
 assert_contains "[N8] the summary says it was stopped" "$sum8" "was stopped before it finished"
 assert_contains "[N8] ...with what it noted, marked partial" "$sum8" "the retry loop never resets"
 assert_not_contains_x "[N8] ...not the earlier run's words" "$sum8" "the model call failed"
 
 # An artifacts folder with another name.
 odd="$TEST_TEMP_DIR/run-artifacts-x"; mkdir -p "$odd/notes"
-_np5="$(ZBUILD_MAP_ELEMENT=performance stage_notes_path "/_s" review_lenses)"
+_np5="$(stage_notes_path "/_s" lens-performance)"
 printf 'Read lifecycle.sh: the lock is never released.\n' > "$odd/${_np5#/_s/artifacts/}"
 assert_contains "[N5] notes found in an artifacts folder not named 'artifacts'" \
-    "$(ZBUILD_MAP_ELEMENT=performance _review_lens_saved_notes "$odd" 2>/dev/null)" "the lock is never released"
+    "$(ZBUILD_CURRENT_STAGE=lens-performance _review_lens_saved_notes "$odd" 2>/dev/null)" "the lock is never released"
 
 cleanup_test_env
 print_test_results

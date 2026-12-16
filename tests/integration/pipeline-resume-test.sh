@@ -29,7 +29,6 @@ setup_test_env "pipeline-resume"
 _ZB_ID="$(zb_test_issue)"
 # Wave 12-E (#664): default is enforce. Stub plugins used here lack honest
 # inputs/outputs blocks; opt out — this suite tests resume policy.
-export ZBUILD_CONTRACT_VALIDATOR=warn
 STATE_FILE="$TEST_TEMP_DIR/state/pipeline-state.json"
 mkdir -p "$(dirname "$STATE_FILE")"
 
@@ -203,6 +202,12 @@ requires:
 provides:
   result_contract: 3
 outputs:
+  - id: ${_plugin}_summary
+    path: \${artifact_dir}/$_plugin-summary.md
+    type: $_plugin-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: ${_fn}_result
     path: \${artifact_dir}/${_plugin}-result.json
     type: ${_plugin}-result.json@1
@@ -210,6 +215,7 @@ outputs:
     required: true
     primary: true
 EOF
+    zb_test_stage_of "$INT_PLUGINS_ROOT/agent/$_plugin/manifest.yaml"
     cat > "$INT_PLUGINS_ROOT/agent/$_plugin/plugin.sh" <<EOF
 ${_fn}() {
     local _art; _art="\${ZBUILD_ARTIFACT_DIR:-\$(dirname "\$2")/artifacts}"
@@ -223,6 +229,7 @@ done
 
 # #1270: per-repo overlay repo; the runner resolves the fixture from CWD=$PWD.
 INT_OVERLAY_REPO="$(setup_git_temp_repo int-tpl-overlay-repo)"
+zb_test_end_stages "$INT_PLUGINS_ROOT"   # the always-run stages run (audit F25)
 install_template_overlay "$INT_OVERLAY_REPO" runner-state-dir-minimal
 
 # Write state: intake complete, build pending (the remaining stage to run).
@@ -282,6 +289,34 @@ if [[ -f "$INT_EVENTS_DIR/events.jsonl" ]]; then
     _resume_event="$(grep -c '"pipeline.resume"' "$INT_EVENTS_DIR/events.jsonl" || true)"
     assert_eq "integration: pipeline.resume event emitted" "1" "$_resume_event"
 fi
+
+# ─── Integration (audit D4): resume passes over only a stage that did not fail ─
+# Saved "complete" is not enough: intake's output could not be used (verdict
+# error), so by the one rule (zb_stage_failed) it failed, and resume runs it again.
+print_test_section "integration: --resume runs again a complete stage that failed (audit D4)"
+# The state is written by the engine's own writers (state_helpers.sh).
+( source "$REPO_ROOT/core/pipeline/state_helpers.sh"
+  _update_stage_status "$INT_STATE_FILE" intake complete
+  _update_stage_status "$INT_STATE_FILE" build pending
+  _zbuild_state_set_stage_verdict "$INT_STATE_FILE" intake error
+  _set_pipeline_status "$INT_STATE_FILE" in_progress )
+: > "$INT_EVENTS_DIR/events.jsonl"
+set +e
+( cd "$INT_OVERLAY_REPO" && env \
+    ZBUILD_CYCLES_ENABLED=0 \
+    ZBUILD_PLUGINS_ROOT="$INT_PLUGINS_ROOT" \
+    ZBUILD_STATE_DIR="$INT_STATE_DIR" \
+    ZBUILD_STATE_FILE="$INT_STATE_FILE" \
+    ZBUILD_EVENTS_DIR="$INT_EVENTS_DIR" \
+    ZBUILD_EVENTS_JSONL="$INT_EVENTS_DIR/events.jsonl" \
+    ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
+    PATH="$PATH" HOME="$HOME" \
+    bash "$RUNNER" --template runner-state-dir-minimal --resume --issue "$_ZB_ID" ) 2>/dev/null
+_d4_rc=$?
+set -e
+assert_eq "[D4] --resume exits 0" "0" "$_d4_rc"
+assert_eq "[D4] intake, complete but its output unusable, ran again" "1" \
+    "$(jq -c 'select(.type == "stage.start" and .data.stage == "intake")' "$INT_EVENTS_DIR/events.jsonl" | wc -l | tr -d ' ')"
 
 # ─── Integration: --from-stage unknown value exits 1 ──────────────────────────
 # #1850 (ADR-054 §4): a refusal exits 1 (it was 2); the message says which.

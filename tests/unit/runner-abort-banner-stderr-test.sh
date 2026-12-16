@@ -23,6 +23,12 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "the abort banner reaches stderr (ADR-054 §7)"
 setup_test_env "runner-abort-banner-stderr"
+# shellcheck source=../../tests/lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
+# runner.sh with main's steps read back in at their calls (#2743): main's code
+# is read as it runs.
+_RUNNER_MAIN_SRC="$TEST_TEMP_DIR/runner-main.sh"
+zb_test_runner_main_src "$REPO_ROOT" > "$_RUNNER_MAIN_SRC"
 
 RUNNER="$REPO_ROOT/core/pipeline/runner.sh"
 # shellcheck source=../../core/pipeline/runner.sh
@@ -48,11 +54,11 @@ assert_eq "[B1] what follows it inside a silenced call reaches the saved stderr"
 assert_eq "[B2] with nothing saved the redirect stands, and it returns 0" "rc=0" "$(cat "$ERR" 2>/dev/null)"
 
 print_test_section "B3/B4: where the runner uses it"
-trap_body="$(awk '/^    _runner_abort_trap\(\) \{/{f=1} f{print} f && /^    \}$/{exit}' "$RUNNER")"
+trap_body="$(awk '/^    _runner_abort_trap\(\) \{/{f=1} f{print} f && /^    \}$/{exit}' "$_RUNNER_MAIN_SRC")"
 first_stmt="$(printf '%s\n' "$trap_body" | sed 1d | grep -vE '^\s*(#|$)' | sed -n 1p | sed 's/^ *//')"
 assert_eq "[B3] the abort trap's first statement restores stderr" "_runner_restore_stderr" "$first_stmt"
-_save_ln="$(grep -n 'exec {_RUNNER_ERR_FD}>&2' "$RUNNER" | sed -n 1p | cut -d: -f1)"
-_trap_ln="$(grep -n "trap '_runner_abort_trap' EXIT" "$RUNNER" | sed -n 1p | cut -d: -f1)"
+_save_ln="$(grep -n 'exec {_RUNNER_ERR_FD}>&2' "$_RUNNER_MAIN_SRC" | sed -n 1p | cut -d: -f1)"
+_trap_ln="$(grep -n "trap '_runner_abort_trap' EXIT" "$_RUNNER_MAIN_SRC" | sed -n 1p | cut -d: -f1)"
 if [[ -n "$_save_ln" && -n "$_trap_ln" && "$_save_ln" -lt "$_trap_ln" ]]; then
     assert_pass "[B4] stderr is saved (line $_save_ln) before the EXIT trap is set (line $_trap_ln)"
 else

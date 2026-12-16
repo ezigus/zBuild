@@ -1311,12 +1311,10 @@ _stage_io_redact_outbound() {
     local tmp_in tmp_out
     tmp_in="$(mktemp "$(zbuild_engine_tmpdir)/zbio-in.XXXXXX" 2>/dev/null)" || { return 1; }
     tmp_out="$(mktemp "$(zbuild_engine_tmpdir)/zbio-out.XXXXXX" 2>/dev/null)" || { rm -f "$tmp_in"; return 1; }
-    # Cleanup on every return path including SIGPIPE. Double-quote the trap arg
-    # so $tmp_in/$tmp_out expand to literal paths at trap-registration time —
-    # protects against the locals going out of scope before the trap fires and
-    # avoids re-evaluation hazards if another RETURN trap is layered on top.
+    # Cleanup on every return path including SIGPIPE, with the paths expanded now
+    # (the locals are gone when it fires); it clears itself so it fires only here.
     # shellcheck disable=SC2064
-    trap "rm -f '$tmp_in' '$tmp_out'" RETURN
+    trap "rm -f '$tmp_in' '$tmp_out'; trap - RETURN" RETURN
     printf '%s' "$content" > "$tmp_in"
     if apply_scope_redaction "$tmp_in" "$tmp_out" "$manifest" "" "0" >/dev/null 2>&1; then
         cat "$tmp_out"

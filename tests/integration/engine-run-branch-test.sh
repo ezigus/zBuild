@@ -31,13 +31,12 @@ print_test_header "the engine owns the run's branch and starting commit (#2367)"
 setup_test_env "engine-run-branch"
 
 _ZB_ID="$(zb_test_issue)"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 export ZBUILD_RUN_ROOT="$TEST_TEMP_DIR/runroot"
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
 HOME_DIR="$TEST_TEMP_DIR/home"; mkdir -p "$HOME_DIR/.zbuild"
-mock_plugin_factory "intake" "agent" 0 "" "" >/dev/null
-mock_plugin_factory "build"  "agent" 0 "" "" >/dev/null
+mock_plugin_factory "intake" "agent" 0 "" >/dev/null
+mock_plugin_factory "build"  "agent" 0 "" >/dev/null
 
 # The first stage records what it was given, and changes nothing.
 SEEN="$TEST_TEMP_DIR/seen"
@@ -62,7 +61,7 @@ run_pipeline() {
         ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" \
         ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
         ZBUILD_RUN_ROOT="$ZBUILD_RUN_ROOT" \
-        ZBUILD_CYCLES_ENABLED=0 ZBUILD_CONTRACT_VALIDATOR=warn \
+        ZBUILD_CYCLES_ENABLED=0 \
         ZBUILD_RUN_ID="$run_id" HOME="$HOME_DIR" PATH="$PATH" "$@" \
         bash "$RUNNER" --issue "$_ZB_ID" --no-resume --template runner-state-dir-minimal ) \
         > "$TEST_TEMP_DIR/runner-$run_id.log" 2>&1
@@ -109,7 +108,7 @@ print_test_section "E5: no stage's files hold the branch or starting commit"
 _sd="$(_state_dir_for "$T1" run-e1)"
 assert_file_not_exists "[E5] no intake-branch.txt" "$_sd/intake-branch.txt"
 assert_file_not_exists "[E5] no intake-baseline-ref.txt" "$_sd/intake-baseline-ref.txt"
-if grep -qE 'intake-(branch|baseline-ref)\.txt' "$REPO_ROOT/plugins/agent/intake/manifest.yaml"; then
+if grep -qE 'intake-(branch|baseline-ref)\.txt' "$REPO_ROOT/config/stages/intake.yaml"; then
     assert_fail "[E5] intake declares no branch or baseline output" "found in its manifest"
 else
     assert_pass "[E5] intake declares no branch or baseline output"

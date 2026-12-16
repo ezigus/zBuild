@@ -26,10 +26,8 @@ flow:
   - outer_cycle
 
 intake:
-  roles: [intake]
 
 plan:
-  roles: [planner]
 
 design_cycle:
   type: cycle
@@ -37,19 +35,12 @@ design_cycle:
   flow:
     - design
     - gate
-  exit_when:
-    stage: design
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
   on_max: continue
 
 design:
-  roles: [designer]
 
 gate:
-  roles: [shape_floor]
 
 outer_cycle:
   type: cycle
@@ -57,11 +48,6 @@ outer_cycle:
   flow:
     - inner_cycle
     - probe
-  exit_when:
-    stage: probe
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
   on_max: continue
 
@@ -71,19 +57,11 @@ inner_cycle:
   flow:
     - build
     - test
-  exit_when:
-    stage: test
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
   on_max: continue
 
 build:
-  roles: [builder]
 
 test:
-  roles: [tester]
 
 probe:
-  roles: [reviewer]

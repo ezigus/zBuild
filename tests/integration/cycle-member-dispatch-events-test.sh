@@ -49,19 +49,12 @@ the_cycle:
   flow:
     - build
     - review
-  exit_when:
-    stage: review
-    field: verdict
-    op: eq
-    value: approve
   max_iterations: 2
   on_max: continue
 
 build:
-  roles: [builder]
 
 review:
-  roles: [reviewer]
 EOF
 
 cycle_dispatch_stage() {
@@ -70,6 +63,7 @@ cycle_dispatch_stage() {
         build)
             _CYCLE_DISPATCH_VERDICT="pass"
             _CYCLE_DISPATCH_VERDICT_RAW="pass"
+            zb_test_turn "$ZBUILD_STATE_DIR/artifacts" build
             ;;
         review)
             _CYCLE_DISPATCH_VERDICT="pass"
@@ -88,6 +82,9 @@ cycle_dispatch_stage() {
 source "$REPO_ROOT/core/pipeline/template.sh"
 _TPL_STAGES=(); _TPL_CYCLES=()
 load_template "$TPL1" || assert_fail "template load"
+# Build's own finding, open before the loop: build has work, and closes it
+# (D: a member nothing waits on is skipped).
+zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" build change open
 
 set +e; cycle_orchestrator_run "the_cycle" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
 assert_eq "cycle converges rc=0 on iter 1" "0" "$rc"
@@ -141,11 +138,6 @@ outer_cycle:
   flow:
     - inner_cycle
     - review
-  exit_when:
-    stage: review
-    field: verdict
-    op: eq
-    value: approve
   max_iterations: 2
   on_max: continue
 
@@ -154,22 +146,14 @@ inner_cycle:
   flow:
     - build
     - test
-  exit_when:
-    stage: test
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
   on_max: continue
 
 build:
-  roles: [builder]
 
 test:
-  roles: [tester]
 
 review:
-  roles: [reviewer]
 EOF
 
 cycle_dispatch_stage() {
@@ -178,6 +162,7 @@ cycle_dispatch_stage() {
         build|test)
             _CYCLE_DISPATCH_VERDICT="pass"
             _CYCLE_DISPATCH_VERDICT_RAW="pass"
+            zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$stage"
             ;;
         review)
             _CYCLE_DISPATCH_VERDICT="pass"
@@ -190,6 +175,8 @@ cycle_dispatch_stage() {
 
 _TPL_STAGES=(); _TPL_CYCLES=()
 load_template "$TPL2" || assert_fail "2-level template load"
+# test's finding meant for build, open before the loop: build fixes it, test closes it.
+rm -rf "$ZBUILD_STATE_DIR/artifacts"; zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
 
 set +e; cycle_orchestrator_run "outer_cycle" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
 assert_eq "outer cycle converges rc=0" "0" "$rc"
@@ -216,31 +203,30 @@ inner_dispatch_complete_verdict=$(jq -r 'select(.type=="cycle.member.dispatch.co
 assert_eq "inner_cycle dispatch.complete verdict=pass" "pass" "$inner_dispatch_complete_verdict"
 
 # ── Section 3: inner exhausts with FAILING tests → outer HALTS (#1208) ──────
-print_test_section "3. inner exhausts with failing tests → outer goes round, then halts (never advisory-rescued, #1208, #2271)"
+print_test_section "3. a finding stays open → inner runs out of rounds, outer goes round and runs out too (audit C1)"
 
 : > "$ZBUILD_EVENTS_JSONL"
 rm -f "$STATE_FILE" "${STATE_FILE}.bak" "${STATE_FILE}.lock"
+rm -rf "$ZBUILD_STATE_DIR/artifacts"
 jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
 
-# Inner ALWAYS returns test=fail → inner hits max_iterations=3 with FAILING tests.
-# #1208 by-severity: exhaustion with failing tests → outcome failed (the single
-# fatal condition — never ship failing/incomplete work). A nested failed loop
-# propagates to the outer as a blocking_member_failure, so the outer HALTS
-# (rc=1, outcome failed — rc=8 before #1850, ADR-054 §4) and does NOT dispatch
-# the downstream review — a failing
-# build/test cycle is NOT rescued by an advisory review gate. (Pre-#1208 the
-# inner exhaustion returned rc=1 and the outer's review could approve a still-
-# failing tree — exactly the #944 false-`complete` class this fixes.)
+# test ALWAYS keeps its finding for build open → the inner loop runs out of its
+# 3 rounds unconverged each outer round (audit C1: a loop ends by its records);
+# with on_max continue the outer goes on to review, and runs out of its own 2
+# rounds, naming the finding. A review's approve rescues nothing: the finding
+# still waits on build.
 cycle_dispatch_stage() {
     local stage="$1"
     case "$stage" in
         build)
             _CYCLE_DISPATCH_VERDICT="pass"
             _CYCLE_DISPATCH_VERDICT_RAW="pass"
+            zb_test_turn "$ZBUILD_STATE_DIR/artifacts" build
             ;;
         test)
             _CYCLE_DISPATCH_VERDICT="fail"
             _CYCLE_DISPATCH_VERDICT_RAW="fail"
+            zb_test_turn "$ZBUILD_STATE_DIR/artifacts" test open change
             ;;
         review)
             _CYCLE_DISPATCH_VERDICT="pass"
@@ -257,25 +243,18 @@ cycle_dispatch_stage() {
 
 _TPL_STAGES=(); _TPL_CYCLES=()
 load_template "$TPL2" || assert_fail "2-level template load (section 3)"
+zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
 
 set +e; cycle_orchestrator_run "outer_cycle" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
 
 # Instrumentation intact: the inner-cycle member's start+complete pair still fires.
 inner_start=$(jq -c 'select(.type=="cycle.member.dispatch.start" and .data.cycle_id=="outer_cycle" and .data.member=="inner_cycle")' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | wc -l | tr -d ' ')
-# #2271 (ADR-068): with an outer round left, the outer loop goes round instead
-# of halting — so the inner loop runs once per outer round (max_iterations 2).
-# The #1208 guarantee holds on the LAST round: exhausted with failing tests is
-# never rescued, it propagates as blocking_member_failure (rc 1 + that word).
+# #2271 (ADR-068): the inner loop runs once per outer round (max_iterations 2).
 assert_eq "inner_cycle dispatch.start emitted once per outer round (instrumentation intact)" "2" "$inner_start"
 
 inner_member_complete_rc=$(jq -r 'select(.type=="cycle.member.dispatch.complete" and .data.member=="inner_cycle") | .data.rc' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)
-# #1850: the nested loop returns 1 like any failed member; the verdict word
-# below (blocking_member_failure) is what says why — it used to be rc=8.
-assert_eq "inner_cycle's last dispatch.complete rc=1 (#1208: exhausted with failing tests)" "1" "$inner_member_complete_rc"
-
-inner_member_complete_verdict=$(jq -r 'select(.type=="cycle.member.dispatch.complete" and .data.member=="inner_cycle") | .data.verdict' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)
-assert_eq "inner_cycle dispatch.complete verdict=blocking_member_failure (propagated)" \
-    "blocking_member_failure" "$inner_member_complete_verdict"
+# #1850: the nested loop returns 1 when it did not converge.
+assert_eq "inner_cycle's last dispatch.complete rc=1 (out of rounds, the finding open)" "1" "$inner_member_complete_rc"
 
 # #1822: the disposition channel is a global, and every inner leaf above set it
 # to `interrupted`. A nested cycle is not a plugin and declares no disposition,
@@ -292,15 +271,15 @@ inner_leaf_disp=$(jq -r 'select(.type=="cycle.member.dispatch.complete" and .dat
 assert_eq "an inner LEAF member still reports its own disposition" \
     "interrupted" "$inner_leaf_disp"
 
-# The KEY #1208 ASSERTION: a failing inner cycle HALTS the outer — review is NOT
-# reached (no advisory rescue of failing tests).
+# on_max continue: the inner loop out of rounds does not end the outer round.
 review_dispatched=$(jq -c 'select(.type=="cycle.member.dispatch.start" and .data.cycle_id=="outer_cycle" and .data.member=="review")' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | wc -l | tr -d ' ')
-assert_eq "review NOT dispatched after a failing inner cycle (#1208 halt, no rescue)" "0" "$review_dispatched"
+assert_eq "review dispatched each outer round (inner on_max continue)" "2" "$review_dispatched"
 
-# #1850: was rc=8. The outer returns 1 and names a failed end, for the
-# blocking_member_failure reason — not unconverged, not interrupted.
-assert_eq "outer cycle halts rc=1, outcome failed, reason blocking_member_failure (propagated)" \
-    "1 failed blocking_member_failure" "$rc ${_CYCLE_LAST_OUTCOME:-unset} ${_CYCLE_LAST_TERMINATED_REASON:-unset}"
+# The KEY assertion: review's approve rescues nothing — the outer runs out of
+# rounds with the finding still waiting on build.
+assert_eq "outer cycle ends rc=1, unconverged, out of rounds" \
+    "1 unconverged max_iterations" "$rc ${_CYCLE_LAST_OUTCOME:-unset} ${_CYCLE_LAST_TERMINATED_REASON:-unset}"
+assert_contains "...naming the finding and the stage it waits on" "${_CYCLE_LAST_WAITS:-}" " build"
 
 print_test_results
 cleanup_test_env

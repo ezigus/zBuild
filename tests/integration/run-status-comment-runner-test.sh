@@ -31,7 +31,6 @@ export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
 export ZBUILD_EVENTS_JSONL="$EVENTS_JSONL"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_CYCLES_ENABLED=1
-export ZBUILD_CONTRACT_VALIDATOR=warn
 mkdir -p "$STATE_DIR" "$TEST_TEMP_DIR/events"
 
 # shellcheck source=../lib/run-status-comment-mock-roster.sh
@@ -136,7 +135,8 @@ assert_eq "[SPEC-3] non-github origin → no comment API call" "0" "$(( $(posts)
 git -C "$_ZB_REPO" remote set-url origin https://github.com/testuser/testrepo.git
 
 # ─── SPEC-4: TERM mid-run — the running row keeps its start; final says why ─
-# The slow stage is intake, a LINEAR stage: the runner's own trap answers a
+# The slow stage is hydrate, a LINEAR stage (intake runs in delivery_loop
+# since audit D2/D3): the runner's own trap answers a
 # TERM there with exit 1 + pipeline.aborted reason=sigterm (#1850, ADR-054 §4:
 # the exit status was 143; the word is the record now). (A TERM during a CYCLE
 # member is answered by _cycle_on_signal, which emits cycle.aborted and records
@@ -147,25 +147,25 @@ _reset
 ( cd "$_ZB_REPO" && exec bash "$REPO_ROOT/core/pipeline/runner.sh" --issue "$_ZB_ISSUE" --template simple --no-resume \
     >"$TEST_TEMP_DIR/runner4.stdout" 2>"$TEST_TEMP_DIR/runner4.stderr" ) &
 RUNNER_PID=$!
-# ADR-012: the TERM waits for a marker, not a sleep — the slow intake has
+# ADR-012: the TERM waits for a marker, not a sleep — the slow hydrate has
 # started, and the live comment already shows its running row.
-_running_posted() { [[ "$(last_body)" == *"intake**"*"→ running"* ]]; }
+_running_posted() { [[ "$(last_body)" == *"hydrate**"*"→ running"* ]]; }
 if wait_for_event "$ZBUILD_TEST_SLOW_MARK" 'running' 600 0.1; then
     for (( _w = 0; _w < 300; _w++ )); do _running_posted && break; sleep 0.1; done
-    _running_posted || assert_fail "[SPEC-4] the live comment showed the running intake before TERM" "no body did; log: $(tail -5 "$STATE_DIR/status-comment.log" 2>/dev/null)"
+    _running_posted || assert_fail "[SPEC-4] the live comment showed the running hydrate before TERM" "no body did; log: $(tail -5 "$STATE_DIR/status-comment.log" 2>/dev/null)"
     kill -TERM "$RUNNER_PID" 2>/dev/null || true
     set +e; wait "$RUNNER_PID"; rc4=$?; set -e
     assert_eq "[SPEC-4] runner exits 1 on TERM (not 143)" "1" "$rc4"
     assert_eq "[SPEC-4] pipeline.aborted carries reason=sigterm" "sigterm" \
         "$(jq -r 'select(.type=="pipeline.aborted") | .data.reason // empty' "$EVENTS_JSONL" 2>/dev/null | sort -u | tr -d '\n')"
-    intake_seq="$(jq -r 'select(.type=="plugin.run.start" and .stage=="intake") | .seq' "$EVENTS_JSONL" | tail -1)"
-    assert_contains "[SPEC-4] the running intake row is in the final body" "$(last_body)" "**${intake_seq} intake**"
-    assert_contains "[SPEC-4] …still marked running (it never ended)" "$(last_body | grep -F "**${intake_seq} intake**")" '→ running'
+    hydrate_seq="$(jq -r 'select(.type=="plugin.run.start" and .stage=="hydrate") | .seq' "$EVENTS_JSONL" | tail -1)"
+    assert_contains "[SPEC-4] the running hydrate row is in the final body" "$(last_body)" "**${hydrate_seq} hydrate**"
+    assert_contains "[SPEC-4] …still marked running (it never ended)" "$(last_body | grep -F "**${hydrate_seq} hydrate**")" '→ running'
     # #2330: the header says why in words, naming the signal; not the code.
     assert_contains "[SPEC-4] the final header names the signal" "$(last_body)" 'told to stop (TERM signal)'
     assert_eq "[SPEC-4] no sidecar left behind after TERM" "0" "$(sidecars)"
 else
-    assert_fail "[SPEC-4] the slow intake started" "marker never appeared; stderr: $(tail -5 "$TEST_TEMP_DIR/runner4.stderr")"
+    assert_fail "[SPEC-4] the slow hydrate started" "marker never appeared; stderr: $(tail -5 "$TEST_TEMP_DIR/runner4.stderr")"
     zb_test_kill_tree "$RUNNER_PID"   # the runner and what it started (its stage, the watchdog)
 fi
 unset ZBUILD_TEST_SLOW_MARK

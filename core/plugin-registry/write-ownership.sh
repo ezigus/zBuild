@@ -12,39 +12,40 @@
 # Both results come back in _LC_DENY_OUT (newline-separated paths); callers
 # run them in the PARENT shell — a memo filled in a subshell is lost (ADR-065 §3).
 
-# _lc_other_outputs_deny <plugin_dir> <state_dir> — every OTHER plugin's
-# declared outputs, resolved into this run's artifact dir, into _LC_DENY_OUT
-# (newline-separated) (#2174). Served from the manifest index's outputs.path
-# list key — the one find + one awk the run already pays (ADR-065 §4) — so
-# this forks nothing. Call it in the PARENT shell (ADR-065 §3).
+# _lc_other_outputs_deny <stage_file> <state_dir> — every OTHER stage's
+# declared outputs (in the stage files) and those of plugins no stage runs (in
+# their manifests, ADR-078 §2), resolved into this run's artifact dir, into
+# _LC_DENY_OUT (newline-separated) (#2174). Read by the shell: it forks nothing.
 _LC_DENY_OUT=""
 _lc_other_outputs_deny() {
-    local own="$1" state_dir="$2" root="${ZBUILD_PLUGINS_ROOT:-}" f raw resolved
+    local own="$1" state_dir="$2" root f outs
     _LC_DENY_OUT=""
-    if [[ -z "$root" ]]; then
-        local _wo_d="${BASH_SOURCE[0]%/*}"; [[ "$_wo_d" == "${BASH_SOURCE[0]}" ]] && _wo_d="."
-        root="$(cd "$_wo_d/../../plugins" 2>/dev/null && pwd)"
-    fi
-    [[ -d "$root" ]] || return 0
-    declare -F manifest_index_load >/dev/null 2>&1 || return 0
-    declare -F _registry_resolve_output_path >/dev/null 2>&1 || return 0
-    manifest_index_load "$root"
-    local artifact_dir="${state_dir}/artifacts" own_n idx_root
-    # The index lists paths with `//` collapsed (_manifest_index_root); so must own.
-    _manifest_path_key own_n "${own%/}"
-    _manifest_index_root_v idx_root "$root"
-    # The index's own arrays, read in this shell: a `$( manifest_index_get )`
-    # per manifest was a subshell each, on every dispatch (ADR-065 §5).
-    while IFS= read -r f; do
-        [[ -n "$f" ]] || continue
-        case "$f" in */tests/*) continue ;; esac
-        [[ "${f%/manifest.yaml}" == "$own_n" ]] && continue
-        while IFS= read -r raw; do
-            [[ -n "$raw" ]] || continue
-            _registry_resolve_output_path_v resolved "$raw" "$state_dir" "$artifact_dir"
-            [[ -n "$resolved" ]] && _LC_DENY_OUT+="$resolved"$'\n'
-        done <<< "${_ZBUILD_MIDX["$f"$'\034'outputs.path]-}"
-    done <<< "${_ZBUILD_MIDX_FILES[$idx_root]:-}"
+    declare -F zb_stages_root_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/stages-root.sh"
+    declare -F _registry_resolve_output_path_v >/dev/null 2>&1 || return 0
+    zb_stages_root_v root
+    local artifact_dir="${state_dir}/artifacts" proot own_p=""
+    proot="${ZBUILD_PLUGINS_ROOT:-${root%/config/stages}/plugins}"
+    [[ -n "${ZBUILD_PLUGIN_DIR:-}" ]] && own_p="${ZBUILD_PLUGIN_DIR%/}/manifest.yaml"
+    own="${own//\/\//\/}"; own_p="${own_p//\/\//\/}"
+    # Every stage file, then every plugin manifest (a plugin no stage runs, such
+    # as pr-open, keeps its outputs there, ADR-078 §2), read by the shell from a
+    # glob: no index, no find, the same with the YAML cache off (ADR-065 §5).
+    for f in "$root"/*.yaml "$proot"/*/*/manifest.yaml; do
+        [[ -f "$f" ]] || continue
+        f="${f//\/\//\/}"
+        [[ "$f" == "$own" || "$f" == "$own_p" ]] && continue
+        _lc_manifest_output_paths_v outs "$f" || continue
+        [[ -n "$outs" ]] && _lc_deny_paths "$outs" "$state_dir" "$artifact_dir"
+    done
+}
+
+_lc_deny_paths() {   # <paths, one a line> <state_dir> <artifact_dir> — resolved into _LC_DENY_OUT
+    local raw resolved
+    while IFS= read -r raw; do
+        [[ -n "$raw" ]] || continue
+        _registry_resolve_output_path_v resolved "$raw" "$2" "$3"
+        [[ -n "$resolved" ]] && _LC_DENY_OUT+="$resolved"$'\n'
+    done <<< "$1"
 }
 
 # _lc_repo_entries_deny <repo_root> — the repo's tracked top-level entries as
@@ -93,9 +94,11 @@ _lc_artifacts_left_deny() {
 
 # _lc_manifest_output_paths <manifest> — the `path:` values under `outputs:`,
 # read from the file itself: the stage's own manifest need not be in the index.
-_lc_manifest_output_paths() {
+_lc_manifest_output_paths() { local _mop; _lc_manifest_output_paths_v _mop "$1" || return; printf '%s' "$_mop"; }
+_lc_manifest_output_paths_v() {   # <var> <manifest> — appends one path a line
+    local -n _mo_out="$1"; _mo_out=""; shift
     [[ -f "$1" ]] || return 0
-    [[ -r "$1" ]] || return 2
+    [[ -r "$1" ]] || return 1
     # Read by the shell, rule for rule as the awk it replaced (ADR-065 §5): a
     # quote is stripped before the comment, and only a `#` after a space is one.
     local line v o=0 re='^[[:space:]]+(-[[:space:]]+)?path:[[:space:]]*'
@@ -110,7 +113,7 @@ _lc_manifest_output_paths() {
             [[ "$v" =~ [\"\'][[:space:]]*$ ]] && v="${v%"${BASH_REMATCH[0]}"}"
         fi
         [[ "$v" =~ [[:space:]]+# ]] && v="${v%%"${BASH_REMATCH[0]}"*}"
-        printf '%s\n' "$v"
+        _mo_out+="$v"$'\n'
     done < "$1"
     return 0
 }

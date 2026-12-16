@@ -1,5 +1,5 @@
 ## File
-`core/pipeline/runner.sh`
+`core/pipeline/runner-main-traps.sh` (a part of `core/pipeline/runner.sh`, #2743)
 
 ## Mutation
 Suppress the `pipeline.abort` event emission in `_runner_abort_trap` by replacing the `eb_emit_event "pipeline.abort"` call with `true`. The `if ! ...; then` structure stays valid bash; `true` returns 0 so the `if !` branch never fires, but no event is emitted.
@@ -8,7 +8,7 @@ Suppress the `pipeline.abort` event emission in `_runner_abort_trap` by replacin
 
 ## Patch
 ```bash
-sed -i.mutbak 's|eb_emit_event "pipeline.abort"|true|' core/pipeline/runner.sh
+sed -i.mutbak 's|eb_emit_event "pipeline.abort"|true|' core/pipeline/runner-main-traps.sh
 ```
 
 ## Expected failing test

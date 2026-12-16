@@ -37,6 +37,9 @@ STATE_FILE="$ZBUILD_STATE_DIR/pipeline-state.json"
 _seed() {
     : > "$ZBUILD_EVENTS_JSONL"
     rm -f "$STATE_FILE" "${STATE_FILE}.bak" "${STATE_FILE}.lock"
+    rm -rf "$ZBUILD_STATE_DIR/artifacts"
+    # test's finding meant for build, open before the loop: build has work.
+    zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
 }
 
@@ -59,6 +62,12 @@ cycle_dispatch_stage() {
             break
         fi
     done
+    # A failing test keeps a finding for build open; a pass closes it (audit
+    # C1: the loop ends by its records).
+    # Each stand-in answers what waits on it, as its records would (D: a
+    # member nothing waits on is skipped); one that timed out answers nothing.
+    if [[ "$stage" == test && "$v" == fail ]]; then zb_test_turn "$ZBUILD_STATE_DIR/artifacts" test open change
+    elif [[ "$v" != timeout ]]; then zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$stage"; fi
     case "$v" in
         timeout)
             _CYCLE_DISPATCH_VERDICT="error"; _CYCLE_DISPATCH_VERDICT_RAW="error"
@@ -84,8 +93,8 @@ _seed
 load_template "$FIXT/cycle-max-iter.yaml"
 MOCK_PLAN="build:timeout,timeout,timeout;test:fail,fail,fail"
 set +e; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
-assert_eq "T1: NO abandon; exhausted with failing tests → rc=1, outcome failed (by-severity)" \
-    "1 failed" "$rc ${_CYCLE_LAST_OUTCOME:-unset}"
+assert_eq "T1: NO abandon; exhausted with failing tests → rc=1, outcome unconverged (a finding still open)" \
+    "1 unconverged" "$rc ${_CYCLE_LAST_OUTCOME:-unset}"
 if [[ "$_CYCLE_LAST_TERMINATED_REASON" == "timeout_abandoned" ]]; then
     assert_fail "T1: reason is NOT timeout_abandoned (G2 removed)" "$_CYCLE_LAST_TERMINATED_REASON"
 else
@@ -102,13 +111,16 @@ ev_to="$(grep -c '"type":"cycle.member.timeout"' "$ZBUILD_EVENTS_JSONL" 2>/dev/n
     && assert_pass "T1: cycle.member.timeout still emitted (counter retained for G3), count=$ev_to" \
     || assert_fail "T1: expected cycle.member.timeout for G3 accounting"
 
-# ─── T2: timeouts but tests pass at exhaustion → soft-continue, never a halt ──
+# ─── T2: timeouts but tests pass → never abandoned; out of rounds (audit C2) ──
 _seed
 load_template "$FIXT/cycle-max-iter.yaml"
 MOCK_PLAN="build:timeout,timeout,timeout;test:pass,pass,pass"
 set +e; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
-assert_contains "T2: timeouts never fatal — rc is a soft-continue (0 or 2), not abandon(4)/halt(8)" \
-    "0 2" "$rc"
+# Audit C2 (ADR-077): a build that timed out in every round broke in every
+# round, so no round was done — the loop runs out of rounds (rc 1), never
+# abandoning early (it was: a soft-continue, the tests' pass read).
+assert_eq "T2: timeouts never abandon — every round runs, then out of rounds (rc 1), not abandon(4)/halt(8)" \
+    "1|3" "$rc|$(jq -r '.cycle_iterations["build-test"].iter | length' "$STATE_FILE")"
 ev_ab="$(grep -c '"type":"cycle.member.timeout_abandoned"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; true)"
 assert_eq "T2: still no timeout_abandoned" "0" "$ev_ab"
 

@@ -43,7 +43,7 @@ mkdir -p "$STATE_DIR" "$ARTIFACTS_DIR" "$EVENTS_DIR"
 # #476: envelope-aware via the shared helper.
 # A lens finding quotes a real line of a real file (ADR-072 §3).
 install_envelope_mock_claude \
-    "$(zb_test_lens_lines '{"score":8,"findings":[{"file":"scripts/lib/helpers.sh","category":"injection","severity":"low","message":"m","quote":"_ZBUILD_HELPERS_LOADED=1","accepted_if":"the change no longer does this","trigger":"a caller sources helpers.sh twice","introduced":false,"fix":"code"}]}')"
+    "$(zb_test_lens_lines '{"score":8,"findings":[{"file":"scripts/lib/helpers.sh","category":"injection","severity":"low","message":"m","quote":"_ZBUILD_HELPERS_LOADED=1","accepted_if":"the change no longer does this","trigger":"a caller sources helpers.sh twice","introduced":false,"fix":"code"}]}' "LYCODE: open —")"
 
 # ─── Write a minimal scope manifest so redaction passes ──────────────────────
 printf '+ ./\n' | atomic_write "$STATE_DIR/scope-manifest.md"
@@ -86,10 +86,13 @@ jq -cn \
 source "$REPO_ROOT/core/event-bus/event-bus.sh"
 source "$REPO_ROOT/core/router/route.sh"
 source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
+# Build's change to the quoted file, as a run has before the lenses: what the
+# lens finding is about (audit D5/F22).
+zb_test_change_record "$ARTIFACTS_DIR" scripts/lib/helpers.sh > /dev/null
 
 set +e
-( export ZBUILD_MAP_ELEMENT=security ZBUILD_REVIEW_LENS_ID=security ZBUILD_REPO_ROOT="$REPO_ROOT"
-  cd "$REPO_ROOT" && review_lens_run "review-lens" "$STATE_FILE" ) 2>/dev/null
+( export ZBUILD_CURRENT_STAGE=lens-security ZBUILD_REPO_ROOT="$REPO_ROOT"
+  cd "$REPO_ROOT" && review_lens_run lens-security "$STATE_FILE" ) 2>/dev/null
 sl_rc=$?
 set -e
 assert_eq "review-lens (security) exits 0" "0" "$sl_rc"
@@ -98,9 +101,9 @@ assert_eq "review-lens (security) exits 0" "0" "$sl_rc"
 findings_file="$ARTIFACTS_DIR/lens-security.json"
 assert_file_exists "lens-security.json artifact created after the security lens" "$findings_file"
 
-# Assert at least one finding exists
+# Assert at least one finding exists (#2679: in its records)
 if [[ -f "$findings_file" ]]; then
-    finding_count="$(jq '[.findings // [] | .[]] | length' "$findings_file" 2>/dev/null || echo 0)"
+    finding_count="$(jq '[.records // [] | .[] | select(.kind == "finding")] | length' "${findings_file%.json}-records.json" 2>/dev/null || echo 0)"
     assert_gt "lens-security.json has at least 1 finding" "$finding_count" "0"
 fi
 

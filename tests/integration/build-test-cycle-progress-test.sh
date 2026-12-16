@@ -101,7 +101,6 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]
     io:
       destinations: [file]
       tail_lines: 40
@@ -129,11 +128,7 @@ STATE_FILE="$STATE_DIR/state.json"
 printf '{"issue":$_ZB_ID,"branch":"feat/602"}' > "$STATE_FILE"
 
 STAGE_INPUTS_DRIVER="$TEST_TEMP_DIR/stage-inputs-driver.json"
-jq -n \
-    --arg sm "$STATE_DIR/scope-manifest.md" \
-    --arg pl "$STATE_DIR/artifacts/plan.json" \
-    '{"schema_version":1,"stage":"build","inputs":{"scope_manifest":$sm,"plan":$pl}}' \
-    > "$STAGE_INPUTS_DRIVER"
+mkdir -p "$STATE_DIR/artifacts"; zb_test_stage_index "$STAGE_INPUTS_DRIVER" "$STATE_DIR/artifacts"
 
 DRIVER="$TEST_TEMP_DIR/driver.sh"
 cat > "$DRIVER" <<EOF
@@ -156,7 +151,8 @@ export HOME="$HOME"
 export ZBUILD_SCOPE_OVERRIDE=1
 export PATH="$PATH"
 export MARK_FILE="$MARK_FILE"
-export ZBUILD_STAGE_INPUTS="$STAGE_INPUTS_DRIVER"
+# The index lists no records file: the dispatch hands on an empty list.
+export ZBUILD_STAGE_INPUTS="$STAGE_INPUTS_DRIVER" ZBUILD_STAGE_RECORDS=""
 
 load_template "$TEST_TEMP_DIR/template.yaml"
 export ZBUILD_CURRENT_STAGE=build

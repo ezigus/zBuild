@@ -9,18 +9,20 @@
 # the scope lens judged it needed "for the test". Nothing asked for it.
 #
 # T1 [change] §1 the shared pieces: a path lies in an area (a file, a folder);
-#             the rule names what was handed and who adds to it, says a change
+#             the rule names what was handed and the kind of record changed to
+#             ask for more — never a stage (audit E, F28), says a change
 #             only a test needs is asked for by nothing, and that nothing is
 #             kept on a condition about how it is done; the finding says take
 #             it out or answer not mine, naming who adds
-# T2 [change] §2 build: a file its round changed that no step's areas hold and
-#             no fixed answer quotes is a finding, which says to take it out or
-#             raise a finding for design about it; one in a step's areas, one a
-#             fixed answer quotes, a test file, or a design with no steps is
-#             none; a wrong answer naming it does not count; one handed to
+# T2 [change] §2 build: a file its round changed that no step's areas hold is
+#             a finding, which says to take it out or raise a finding for
+#             design about it; one in a step's areas, a test file, or a design
+#             with no steps is none; a fixed answer to a finding that quotes
+#             the file does not trace it (decided with the user 2026-12-14:
+#             build changes only files a step's areas hold); one handed to
 #             design waits (#2678: build's answers are its records)
 # T3 [change] §2 build's prompt: a done answer to a finding names each file it
-#             changed; every change traces to a step or a finding, in the rule
+#             changed; every change traces to a design step, in the rule
 # T4 [change] §2 design: a SPEC that covers nothing, or an id intake did not
 #             list, is refused; one covering a listed requirement or limit is
 #             not; with no list, nothing is asked
@@ -31,11 +33,12 @@
 #             needs is no longer asked for by that — and each part it names
 #             is taken out (amended 2026-11-27)
 # T8 [change] §3 the scope lens judges by the rule
+# T11 [change] §3 (amended 2026-12-11) the scope lens sets each statement the
+#             change writes into a spec beside the code that carries it out
 # T10 [change] (ADR-065) build's trace check reads build's records from the
 #             step check's one read, when the step check ran first
-# T9 [change] §3 issue-acceptance's reader: a part nothing asks for is taken
-#             with the engine's ACCEPTED IF, the change without it, whatever
-#             the check wrote, and with none is not asked again
+# (T9 moved, #2679: issue-acceptance's findings are records — the engine's
+#  ACCEPTED IF for a part nothing asks for is issue-acceptance-test UT2.)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -60,19 +63,26 @@ assert_eq "[T1] a file that is an area lies in it" "yes" "$(_cov scripts/lib/a.s
 assert_eq "[T1] a file under a folder area lies in it" "yes" "$(_cov plugins/p/lib/b.sh "plugins/p/")"
 assert_eq "[T1] a file elsewhere does not" "no" "$(_cov scripts/lib/acceptance-block.sh "plugins/tool/test/lib/acceptance-check.sh")"
 assert_eq "[T1] a path that climbs out lies in no area" "no" "$(_cov plugins/p/../../etc/x "plugins/p/")"
-_rule=""; zb_trace_rule_v _rule "a requirement" "intake" 2>/dev/null
+_rule=""; zb_trace_rule_v _rule "a requirement" "the issue's text" 2>/dev/null
 assert_contains "[T1] the rule names what was handed" "$_rule" "Everything here must trace to a requirement."
 assert_contains "[T1] ...a change only a test would pass with is asked for by nothing" "$_rule" "never by a test that would pass with it: such a test asks for more than it was given, and neither is asked for"
-assert_contains "[T1] ...what nothing asks for is taken out, or who adds to it adds it" "$_rule" "What nothing asks for is taken out, or intake adds what asks for it"
+assert_contains "[T1] ...what nothing asks for is taken out, or the kind that asks is changed to ask for it" "$_rule" "What nothing asks for is taken out, or the issue's text is changed to ask for it"
+_lr=""; zb_trace_list_rule_v _lr "a sentence of the issue" "the issue's text" 2>/dev/null
+assert_contains "[T1] ...the list rule too" "$_lr" "What nothing asks for is taken out, or the issue's text is changed to ask for it"
+# F28: no stage's prompt names a stage in the rule: each passes a kind of record.
+_cl="$(grep -rhoE 'zb_trace(_list)?_rule_v [_a-z]+ "[^"]*" "[^"]*"' "$REPO_ROOT/plugins" | sed -E 's/.*" "([^"]*)"$/\1/' | sort -u | tr '\n' '|')"
+assert_eq "[T1] every caller names a kind of record, never a stage (F28)" "a design part|the issue's text|" "$_cl"
 assert_contains "[T1] ...never kept on a condition about how it is done" "$_rule" "never kept on a condition about how it is done"
-_f=""; zb_trace_finding_v _f "your change to x.sh" "design step" "design" 2>/dev/null
-assert_eq "[T1] the finding: take it out, or not mine naming who adds" \
-    "your change to x.sh traces to no design step — take it out, or, when it must stay, answer not mine: design must add what asks for it" "$_f"
+_f=""; zb_trace_finding_v _f "your change to x.sh" "design step" "design-part" 2>/dev/null
+assert_contains "[T1] the finding: take it out, or keep it" "$_f" "your change to x.sh traces to no design step — take it out, or, when it must stay, answer "
+# The answer it tells a stage to give is the finding kind's word for not
+# mine, naming a kind, as the definitions have them (audit B: a not-mine
+# re-points by kind, never names a stage).
+_fw="$(jq -r '.answers[] | select(test("not"))' "$REPO_ROOT/config/records/finding.json")"
+assert_contains "[T1] ...answer the definitions' not-mine word, naming the kind that must add what asks for it" "$_f" "answer $_fw with fix: design-part"
 
 # ── T2 ───────────────────────────────────────────────────────────────────────
 print_test_section "T2: build's round traces to its steps and its answers"
-# shellcheck source=../../scripts/lib/stage-answers.sh
-source "$REPO_ROOT/scripts/lib/stage-answers.sh"
 # shellcheck source=../../scripts/lib/test-paths.sh
 source "$REPO_ROOT/scripts/lib/test-paths.sh"
 # shellcheck source=../../plugins/agent/build/lib/steps-specs.sh
@@ -89,7 +99,7 @@ _t2_steps() {   # <step records> — design's steps, by design's own reply path,
     _build_steps_load "$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/t2d.XXXXXX")" $'DSEVNT: proposed — the event is emitted\ntype: spec\ntag: code\nrequirements: RQEVNT-1\nparts: When: it runs\nparts: Then: it is emitted'"$1")"
 }
 # test's finding for build, by its own writer; build's answer to it, by the records library.
-_tf=""; zb_rec_new_v _tf "$TEST_TEMP_DIR/t2-art/test-records.json" test finding TEFAIL "tests/unit/design-checks-test.sh fails" '{"kinds": ["change"]}' >/dev/null
+_tf=""; zb_rec_new_v _tf "$TEST_TEMP_DIR/t2-art/test-records.json" test finding TEFAIL "tests/unit/design-checks-test.sh fails" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null
 _t2() {   # <files> [state] [quote] [text] — build's answer, then its trace check's findings, one a line
     local art; art="$(mktemp -d "$TEST_TEMP_DIR/t2a.XXXXXX")"; cp "$TEST_TEMP_DIR/t2-art/test-records.json" "$art/"
     [[ -n "${2:-}" ]] && zb_rec_answer "$art/build-records.json" build "$(zb_rec_message engine build "$_tf" "$_tf" "$art/test-records.json")" \
@@ -102,14 +112,12 @@ _t2_steps $'\n\nDSEMIT: proposed — emit outcome and reason\ntype: step\nareas:
 F=scripts/lib/acceptance-block.sh
 _r="$(_t2 $'plugins/tool/test/lib/acceptance-check.sh\nscripts/lib/acceptance-block.sh\ndocs/adr/ADR-040.md')"
 assert_contains "[T2] a file in no step's areas is a finding naming it" "$_r" "$F traces to no design step"
-assert_contains "[T2] ...saying take it out, or raise a finding for design about it" "$_r" "take it out, or, when it must stay, raise a finding for design about this one"
+assert_contains "[T2] ...saying take it out, or raise a finding about it" "$_r" "take it out, or, when it must stay, raise a finding about this one"
 assert_eq "[T2] ...one finding: the files in a step's areas are none" "1" "$(grep -c 'traces to no' <<< "$_r")"
-assert_eq "[T2] a fixed answer to a finding build was given, quoting the file, traces it" "" "$(_t2 "$F" fixed "$F | [[ \$in_block -eq 1 ]] && return 1")"
-assert_contains "[T2] ...not one that names the file only in its words" "$(_t2 "$F" fixed "" "fixed the parser in $F so the block reads")" "$F traces to no design step"
-assert_contains "[T2] ...not one whose quote names another file" "$(_t2 "$F" fixed "scripts/lib/other.sh | x")" "$F traces to no design step"
-assert_contains "[T2] ...not one whose quote only contains the path" "$(_t2 "$F" fixed "$F.bak | x")" "$F traces to no design step"
-assert_contains "[T2] ...and a wrong answer does not count" "$(_t2 "$F" wrong "$F | x" "fine")" "$F traces to no design step"
-assert_eq "[T2] a quote written in backticks traces its file" "" "$(_t2 "$F" fixed "\`$F | [[ \$in_block -eq 1 ]] && return 1\`")"
+assert_contains "[T2] a fixed answer to a finding build was given, quoting the file, does not trace it" "$(_t2 "$F" fixed "$F | [[ \$in_block -eq 1 ]] && return 1")" "$F traces to no design step"
+assert_contains "[T2] ...nor one in backticks" "$(_t2 "$F" fixed "\`$F | [[ \$in_block -eq 1 ]] && return 1\`")" "$F traces to no design step"
+assert_contains "[T2] ...nor a wrong answer" "$(_t2 "$F" wrong "$F | x" "fine")" "$F traces to no design step"
+assert_eq "[T2] ...the finding names only the design step: no answer to a finding traces a file" "0" "$(grep -c 'answered fixed' <<< "$(_t2 "$F" fixed "$F | x")")"
 assert_eq "[T2] a file in the test folders is none (build may not change them)" "" "$(_t2 'tests/unit/x-test.sh')"
 _t2_steps $'\n\nDSDIRA: proposed — a\ntype: step\nareas: ./scripts/lib/\nserves: DSEVNT-1\n\nDSCONF: proposed — b\ntype: step\nareas: `config/x.json`\nserves: DSEVNT-1'
 assert_eq "[T2] an area written ./dir/ holds the files under it" "" "$(_t2 "$F")"
@@ -125,15 +133,19 @@ print_test_section "T10: the trace check reads what the step check read"
 source "$REPO_ROOT/plugins/agent/build/lib/steps.sh" 2>/dev/null
 _t2_steps $'\n\nDSEMIT: proposed — emit outcome and reason\ntype: step\nareas: plugins/tool/test/lib/acceptance-check.sh\nserves: DSEVNT-1'
 A10="$(mktemp -d "$TEST_TEMP_DIR/t10.XXXXXX")"; cp "$TEST_TEMP_DIR/t2-art/test-records.json" "$A10/"
-zb_rec_answer "$A10/build-records.json" build "$(zb_rec_message engine build "$_tf" "$_tf" "$A10/test-records.json")" \
-    "$_tf" fixed "fixed it" "$(jq -nc --arg q "$F | x=1" '{quote: $q}')" "$A10/test-records.json" >/dev/null
+# Build's finding that $F traces to no step, and its finding handing it to design.
+_u10="" _h10=""
+zb_rec_new_v _u10 "$A10/build-records.json" build finding BUTRCE "$F traces to no design step — take it out" '{"type": "own-check", "check": "build-check", "about": "DSEMIT-1", "fix": "change"}' >/dev/null
+zb_rec_new_v _h10 "$A10/build-records.json" build finding BUHAND "design must add a step whose areas hold $F" \
+    "$(jq -nc --arg a "$_u10" '{type: "handed", about: $a, fix: "design-part"}')" >/dev/null
 _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=()
 _build_steps_check "$TR" "$A10" T2 >/dev/null 2>&1
 : > "$TEST_TEMP_DIR/jqn10"; _BUILD_STEP_FINDINGS=()
 ( jq() { printf x >> "$TEST_TEMP_DIR/jqn10"; command jq "$@"; }
   artifact_dir="$A10" _build_trace_check "$F"$'\nscripts/lib/other.sh' "$TR" 2>/dev/null
   printf '%s\n' "${_BUILD_STEP_FINDINGS[@]+"${_BUILD_STEP_FINDINGS[@]}"}" > "$TEST_TEMP_DIR/t10.out" )
-assert_eq "[T10] after the step check, the trace check runs no jq; a quoted file traces, an unquoted one is a finding" "0|0|1" \
+assert_eq "[T10] (fixture) build handed its finding on $F to design" "2" "$(jq '[.records[] | select(.kind == "finding")] | length' "$A10/build-records.json" 2>/dev/null)"
+assert_eq "[T10] after the step check, the trace check runs no jq; a file handed to design waits, another is a finding" "0|0|1" \
     "$(wc -c < "$TEST_TEMP_DIR/jqn10" | tr -d ' ')|$(grep -c "^$F traces" "$TEST_TEMP_DIR/t10.out")|$(grep -c '^scripts/lib/other.sh traces' "$TEST_TEMP_DIR/t10.out")"
 
 # ── T2b ──────────────────────────────────────────────────────────────────────
@@ -160,8 +172,9 @@ _bp="$(_flat "$(_build_compose_instructions)")"
 _br=""; ( source "$REPO_ROOT/plugins/agent/build/lib/reply.sh" >/dev/null 2>&1; _build_records_instructions_v _br "$TEST_TEMP_DIR/r.txt"; printf '%s' "$_br" ) > "$TEST_TEMP_DIR/t3-rec" 2>/dev/null
 assert_contains "[T3] a fixed answer to a finding quotes a line it added" "$(_flat "$(cat "$TEST_TEMP_DIR/t3-rec")")" \
     "<its id>: fixed — <what you changed> quote: <file> | <a line you added for it>"
-assert_contains "[T3] ...every change traces to a step or a finding, in the rule" "$_bp" \
-    "Everything here must trace to a design step or a finding you were given."
+assert_contains "[T3] ...every change traces to a design step, in the rule" "$_bp" \
+    "Everything here must trace to a design step."
+assert_eq "[T3] ...no fixed answer names a file into the change" "0" "$(grep -c 'no fixed answer names' <<< "$_bp")"
 
 # ── T4 ───────────────────────────────────────────────────────────────────────
 print_test_section "T4: every SPEC covers a requirement intake listed"
@@ -188,7 +201,7 @@ cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
 #!/usr/bin/env bash
 p="$(cat)"
 if [[ "$p" == *"Your job: check the list of requirements"* ]]; then r='LOOP_COMPLETE'
-else r=$'RQGATE: open — Fail on a missing file.\nsource: RQTEXT-1:2\n\nRQSHAP: open — Do not emit shape events.\nsource: RQTEXT-1:3\nlimit: true'; fi
+else r=$'RQGATE: open — Fail on a missing file.\nsource: HYTEXT-1:2\n\nRQSHAP: open — Do not emit shape events.\nsource: HYTEXT-1:3\nlimit: true'; fi
 jq -n --arg r "$r" '{type:"result",subtype:"success",result:$r,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 MOCK
 chmod +x "$TEST_TEMP_DIR/bin/claude"
@@ -198,7 +211,7 @@ chmod +x "$TEST_TEMP_DIR/bin/claude"
   mkdir -p "$ZBUILD_EVENTS_DIR"; : > "$ZBUILD_EVENTS_JSONL"
   # shellcheck source=../../plugins/agent/intake/plugin.sh
   source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-  _intake_requirements_take '{"title":"Gate","body":"Fail on a missing file.\n\nDo not emit shape events."}' "$TEST_TEMP_DIR/t4-records.json" ) >/dev/null 2>&1
+  _intake_requirements_take '{"title":"Gate","body":"Fail on a missing file.\n\nDo not emit shape events."}' "$TEST_TEMP_DIR/t4-records.json" "$(zb_test_issue_texts "$TEST_TEMP_DIR/t4" '{"title":"Gate","body":"Fail on a missing file.\n\nDo not emit shape events."}')" ) >/dev/null 2>&1
 assert_eq "[T4] (fixture) intake's writer listed the requirement and the limit" "RQGATE-1 RQSHAP-1|true" \
     "$(jq -r '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$TEST_TEMP_DIR/t4-records.json" 2>/dev/null)|$(jq -r '.records[] | select(.id == "RQSHAP-1") | .fields.limit' "$TEST_TEMP_DIR/t4-records.json" 2>/dev/null)"
 printf '%s\n' '{"requirements":[{"id":"RQGATE-1","text":"Fail on a missing file."},{"id":"RQSHAP-1","text":"Do not emit shape events.","limit":true}]}' > "$T4_REQ"
@@ -206,7 +219,11 @@ _none="$(zb_test_design "$TEST_TEMP_DIR/t4-none" $'DSWORK: proposed — the gate
 assert_contains "[T4] a SPEC that covers nothing is refused when design writes it" "$_none" "DSWORK is a SPEC that covers no requirement"
 _t4 unknown RQNAME-1
 assert_contains "[T4] a SPEC covering an id intake did not list is refused" "$_VIOL" "SPEC_COVERS_UNKNOWN DSWORK-2 RQNAME-1"
-assert_contains "[T4] ...saying so" "$_FB" "DSWORK-2 covers RQNAME-1, which is not a requirement or limit intake listed"
+# Design's words for a SPEC that covers nothing: not-mine names the kind that
+# must change, the definitions' word, never a stage (audit B; ADR-075 §1).
+assert_contains "[T4] a SPEC that covers nothing: not-mine with fix: requirement" "$(_dck_plain "SPEC_COVERS_NOTHING DSWORK-2")" \
+    "answer $_fw with fix: requirement"
+assert_contains "[T4] ...saying so" "$_FB" "DSWORK-2 covers RQNAME-1, which is not a listed requirement or limit"
 _t4 listed RQGATE-1
 _lacks "[T4] SPECs covering a listed requirement are not refused" "$_VIOL" "SPEC_COVERS_"
 _t4 limit RQSHAP-1
@@ -236,8 +253,8 @@ print_test_section "T5: intake's check names an item the issue does not state"
 source "$REPO_ROOT/plugins/agent/intake/lib/requirements.sh"
 _IREQ_PX=RQ
 _ip="$(_flat "$(_ireq_check_own)")"
-assert_contains "[T5] a listed item the issue does not state is moved to removed (#2678: the record form)" "$_ip" \
-    "or an item no sentence of the issue asks for — is moved to removed, saying why"
+assert_contains "[T5] a listed item the issue does not state is a not-asked finding (audit E, F15: the check never changes the list)" "$_ip" \
+    "or an item no sentence of the issue asks for. It needs no quote."
 assert_contains "[T5] ...in the rule's words" "$_ip" "Everything here must trace to a sentence of the issue."
 
 # ── T6 ───────────────────────────────────────────────────────────────────────
@@ -251,9 +268,9 @@ assert_contains "[T6] the check is given the rule" "$_tp" "Everything here must 
 print_test_section "T7: issue-acceptance's reverse question"
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
 source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
-_ap="$(_flat "$(_ia_prompt "ISSUE-TEXT" "SPEC-TEXT" "DIFF-TEXT" "pass")")"
-assert_contains "[T7] the reverse question gives the rule" "$_ap" "Everything here must trace to a requirement of the issue."
-_rev="${_ap#*Then answer the reverse question}"; _rev="${_rev%%UNASKED: <what*}"
+_t7p="$(_flat "$(_ia_prompt "ISSUE-TEXT" "" "" "DIFF-TEXT" "pass" "")")"
+assert_contains "[T7] the reverse question gives the rule" "$_t7p" "Everything here must trace to a requirement of the issue."
+_rev="${_t7p#*Then answer the reverse question}"; _rev="${_rev%%type: unasked*}"
 # A sentence that says what a test needs is asked for — not the rule's own,
 # which says it is asked for only when a requirement asks for it.
 # Meaning, not one word: no sentence lets what a test needs, requires or uses
@@ -262,8 +279,8 @@ _t7s="$(tr '.' '\n' <<< "$_rev" | grep -iE "test" | grep -iE "\b(needs?|needed|r
 if [[ -n "$_t7s" ]]; then
     assert_fail "[T7] ...no sentence says what a test needs is asked for" "$_t7s"
 else assert_pass "[T7] ...no sentence says what a test needs is asked for"; fi
-assert_contains "[T7] each part it names is taken out: its one outcome" "$_ap" \
-    "Each part you name here is taken out of the change."
+assert_contains "[T7] each part it names is taken out: its one outcome" "$_t7p" \
+    "it is taken out of the change: IACODE: open — <what the change does, and why no requirement asks for it> — ACCEPTED IF: the change without it"
 
 # ── T8 ───────────────────────────────────────────────────────────────────────
 print_test_section "T8: the scope lens"
@@ -280,28 +297,16 @@ assert_contains "[T8] scope's own sentence on it reaches the built prompt" "$_ch
 assert_contains "[T8] the scope lens judges by the rule" "$_ch" "Everything here must trace to a requirement of the issue."
 _lacks "[T8] ...its job names no placeholder" "$_ch" "@TRACE_RULE@"
 
-# ── T9 ───────────────────────────────────────────────────────────────────────
-print_test_section "T9: a part nothing asks for is taken out"
-_IA_REPO="$TEST_TEMP_DIR/t9"; mkdir -p "$_IA_REPO/scripts/lib"; printf 'if [[ $in_block -eq 1 ]]; then\n' > "$_IA_REPO/scripts/lib/acceptance-block.sh"
-# ADR-075 §3 (amended 2026-11-27): an UNASKED part has one outcome, the change
-# without it; its ACCEPTED IF is the engine's words, never a condition the
-# check makes up. The reply as the model writes it, joined as the stage joins it.
-_t9r=""; zb_reply_join_v _t9r "UNASKED: acceptance-block.sh refuses an unclosed block
-why: no requirement asks for it
-accepted if: the file stays under 500 lines
-quote: scripts/lib/acceptance-block.sh | if [[ \$in_block -eq 1 ]]; then"
-_IA_PROBLEM=""; _ia_parse "$_t9r" "" "the issue" "$_IA_REPO" "" "unasked" >/dev/null 2>&1
-_un="$(printf '%s\n' "${_IA_UNASKED[@]+"${_IA_UNASKED[@]}"}")"
-assert_contains "[T9] a part nothing asks for is taken, to be taken out: the change without it" "$_un" "ACCEPTED IF: the change without it"
-_lacks "[T9] ...never on a condition the check made up" "$_un" "500 lines"
-assert_eq "[T9] ...and the answer is not refused" "" "${_IA_PROBLEM:-}"
-_t9r=""; zb_reply_join_v _t9r "UNASKED: acceptance-block.sh refuses an unclosed block
-why: no requirement asks for it
-quote: scripts/lib/acceptance-block.sh | if [[ \$in_block -eq 1 ]]; then"
-_IA_PROBLEM=""; _ia_parse "$_t9r" "" "the issue" "$_IA_REPO" "" "unasked" >/dev/null 2>&1
-assert_contains "[T9] one with no accepted if is taken the same way" \
-    "$(printf '%s\n' "${_IA_UNASKED[@]+"${_IA_UNASKED[@]}"}")" "ACCEPTED IF: the change without it"
-assert_eq "[T9] ...and is not asked again" "" "${_IA_PROBLEM:-}"
+# ── T11 ──────────────────────────────────────────────────────────────────────
+print_test_section "T11: what the change says it does, it does"
+assert_contains "[T11] the scope lens sets each statement the change writes into a spec beside the code that carries it out" "$_ch" \
+    "a statement the change adds to a spec (an ADR, a design document) that no code carries out, neither the change nor code already there, or that code the change touches does otherwise"
+assert_contains "[T11] ...and the code it touches against the statements the change writes" "$_ch" \
+    "Set each statement the change writes into a spec beside the code that carries it out"
+assert_contains "[T11] ...a statement the spec itself marks as not yet built is not a finding" "$_ch" \
+    "a statement the spec itself marks as not yet built (a proposed ADR, a part it says a later change builds)"
+assert_contains "[T11] ...and such a finding is of medium severity" "$_ch" \
+    "- medium: it changes a file nothing asked it to touch in a way that alters behaviour, leaves out part of what the issue asked for, or writes into a spec a statement no code carries out, or one the code it touches does otherwise;"
 
 print_test_results
 exit $((FAIL > 0))

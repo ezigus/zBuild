@@ -8,13 +8,10 @@
 # never emitted. The runner's EXIT trap fired `pipeline.abort` instead of
 # `pipeline.end status=success`.
 #
-# Wave 19-A (#720) fixed the verdict-channel feed into the predicate. This
-# test exercises the missing seam: nested-cycle dispatch followed by a leaf
-# that produces the outer's converge verdict. We assert ALL three events:
+# This test exercises the seam: nested-cycle dispatch followed by a leaf, and
+# the outer loop ending (audit C1: by its records). We assert both events:
 #   - `cycle.iteration.complete cycle_id=outer`
 #   - `cycle.complete cycle_id=outer reason=converged`
-#   - `cycle.predicate.evaluated cycle_id=outer kind=exit_when match=true`
-#     (Wave 19-C-1's instrumentation; precondition for diagnosing this bug)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -60,11 +57,6 @@ build_review_cycle:
   flow:
     - build_test_cycle
     - review
-  exit_when:
-    stage: review
-    field: verdict
-    op: eq
-    value: approve
   max_iterations: 2
   on_max: continue
 
@@ -73,30 +65,20 @@ build_test_cycle:
   flow:
     - build
     - test
-  exit_when:
-    stage: test
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
   on_max: continue
 
 build:
-  roles: [builder]
 
 test:
-  roles: [tester]
 
 review:
-  roles: [reviewer]
 EOF
 
 # Mock dispatch hook — sets both classified AND raw channels for each stage
 # the way the real runner's cycle_dispatch_stage does (runner.sh:1109-1152).
-# Critical for this test: inner-cycle members (build, test) DO set RAW; this
-# is the bleed-through scenario we're hardening against. The outer's review
-# member then sets a DIFFERENT RAW ("approve") and the outer's predicate
-# must see that, not the inner's stale value.
+# The verdicts are never read to end a loop (audit C1); nothing is open, so
+# each loop ends after one round.
 cycle_dispatch_stage() {
     local stage="$1"
     case "$stage" in
@@ -159,22 +141,6 @@ assert_eq "T6: cycle.iteration.complete fired for build_test_cycle (inner, regre
 
 inner_complete=$(jq -c 'select(.type=="cycle.complete" and .data.cycle_id=="build_test_cycle")' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | wc -l | tr -d ' ')
 assert_eq "T7: cycle.complete fired for build_test_cycle (inner, regression guard)" "1" "$inner_complete"
-
-print_test_section "19-C-1 instrumentation: predicate-event diagnostic"
-
-# T8: Wave 19-C-1's cycle.predicate.evaluated event fires for the OUTER
-# cycle's exit_when check and match=true. This diagnoses H1 vs H2 vs H3
-# from the original plan — if this event is missing entirely, the predicate
-# function was never reached (H2). If actual≠approve, verdict accumulation
-# is broken (H1/H3). If match=true and actual=approve, the bug is downstream.
-outer_predicate=$(jq -c 'select(.type=="cycle.predicate.evaluated" and .data.cycle_id=="build_review_cycle" and .data.kind=="exit_when")' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | wc -l | tr -d ' ')
-assert_eq "T8: cycle.predicate.evaluated fires for build_review_cycle exit_when (19-C-1 instrumentation)" "1" "$outer_predicate"
-
-outer_predicate_match=$(jq -r 'select(.type=="cycle.predicate.evaluated" and .data.cycle_id=="build_review_cycle" and .data.kind=="exit_when") | .data.match' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | sed -n 1p)
-assert_eq "T9: predicate match=true (verdict_raw=approve reached the outer predicate)" "true" "$outer_predicate_match"
-
-outer_predicate_actual=$(jq -r 'select(.type=="cycle.predicate.evaluated" and .data.cycle_id=="build_review_cycle" and .data.kind=="exit_when") | .data.actual' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | sed -n 1p)
-assert_eq "T10: predicate actual=approve (RAW verdict propagated, not classified)" "approve" "$outer_predicate_actual"
 
 print_test_section "terminated_reason and iteration count"
 

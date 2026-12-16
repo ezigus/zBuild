@@ -23,7 +23,6 @@ set +e
 
 print_test_header "cost-ledger + cache isolation (#1214)"
 setup_test_env "cost-ledger-cache-isolation-1214"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 # ─── Common env shared by router direct tests ────────────────────────────────
 HOME_DIR="$TEST_TEMP_DIR/home"; mkdir -p "$HOME_DIR/.zbuild"
@@ -118,8 +117,8 @@ export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
 # through _test_run_inner — it never invokes the runner with `--template`, so the
 # prior `cp` of runner-state-dir-minimal into config/templates/ was DEAD (nothing
 # resolved it) yet still leaked the fixture into the tracked tree. Block removed.
-mock_plugin_factory "intake" "agent" 0 "" "" >/dev/null
-mock_plugin_factory "build"  "agent" 0 "" "" >/dev/null
+mock_plugin_factory "intake" "agent" 0 "" >/dev/null
+mock_plugin_factory "build"  "agent" 0 "" >/dev/null
 
 # Source test plugin to get _test_run_inner.
 # shellcheck source=../../plugins/tool/test/plugin.sh

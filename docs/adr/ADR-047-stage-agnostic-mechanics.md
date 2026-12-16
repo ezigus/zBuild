@@ -1,19 +1,19 @@
 # ADR-047 — Stage-agnostic pipeline mechanics (the mechanics name no stage)
 
-**Status:** Accepted (2026-07-08)
+**Status:** Accepted (2026-07-08); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages).; amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; stages that run at once are a map); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
 **Amends:**
 - ADR-013 (canonical-stage list — demoted from an engine-owned closed enumeration to a manifest-derived registry/lint artifact; membership + order are re-expressed as fail-closed, manifest-derived load-time preflights)
 - ADR-019 (fail-closed — re-expressed generically: an unresolved leaf or an unsatisfied upstream-input **errors at load**, for any repo's stages)
 - ADR-040 (§7 marker-discovery — extended from must-pass-set discovery to verdict-channel + capability metadata; the same "discovered, not hardcoded" principle)
 - ADR-042 (stage portability — completes the thesis: resolution is already role-then-id/stage-agnostic; the remaining mechanics — verdict-read, cycle capability decisions, membership/order validation, post-stage hooks — become stage-agnostic too)
 **Amended:** 2026-08-12 (#1768, ADR-055 §1) — §5's upstream-input satisfaction preflight changes basis. It was expressed over `inputs[].source: stage:X`, requiring `X` to appear earlier in the resolved flow. Consumers no longer name a producer, so the check becomes **name resolution**: every declared input name must resolve to exactly one producer in the flow (ADR-055 §5), which must be ordered earlier **or** reachable by a declared `route_back` edge (ADR-055 §1.3). It stays fail-closed and gets strictly stronger — the old form ran only for `required: true` inputs, leaving 33 of 50 unchecked. This also **extends this ADR's thesis one layer out**: the mechanics already named no stage; now plugins name no stage either.
-**Related:** ADR-032 (per-repo prompt overrides — mechanism preserved), ADR-020 (inter-stage data contract), ADR-039 (parallel groups), ADR-055 §1 (extends this thesis to plugin manifests), EPIC #966, EPIC #1277.
+**Related:** ADR-032 (per-repo prompt overrides — mechanism preserved), ADR-020 (inter-stage data contract), ADR-039 (parallel groups; superseded by ADR-078 §6), ADR-055 §1 (extends this thesis to plugin manifests), EPIC #966, EPIC #1277.
 
 ## Context
 
 Marker-driven discovery (ADR-040 §7) and uniform role-then-id resolution (ADR-042)
 established that the pipeline **mechanics** — the generic engine that runs
-leaf/parallel/cycle, dispatches stages, and converges — can be **stage-agnostic**:
+leaf/sequence/cycle, dispatches stages, and converges — can be **stage-agnostic**:
 they read *declared data*, not stage *names*. But the principle was applied only to
 the gate-aggregator's must-pass set and to plugin resolution. The rest of the
 mechanics still embedded specific stage identities:
@@ -44,15 +44,14 @@ runtime — never hardcoded as a stage name in `core/pipeline/`.
 
 ### 1. The closed operator set (the only thing the mechanics enumerate)
 
-The mechanics enumerate exactly four composition operators, and nothing else:
+The mechanics enumerate exactly three composition operators, and nothing else:
 
 - **`leaf`** — a single dispatched stage.
 - **`sequence`** — implicit `flow:` order.
-- **`parallel`** — a `type: parallel` group (ADR-039).
 - **`cycle`** — a `type: cycle` group with convergence (ADR-021/045).
 
-Flow *decisions* these operators make — `exit_when` convergence, `route_back`, parallel
-join/aggregate — read **declared data only**. No operator, and no decision it makes,
+Flow *decisions* these operators make — `exit_when` convergence and `route_back` —
+read **declared data only**. No operator, and no decision it makes,
 references a stage id.
 
 ### 2. The 3-bucket boundary
@@ -220,3 +219,11 @@ not: `all N <dimension> finished`, or `K of N <dimension> did not finish: <eleme
 The runner logs that line and the group's row says `incomplete`. On #1801 and #1944 five of six
 lenses did not finish and nothing said so. Enforced by
 `tests/integration/map-members-reported-test.sh`.
+
+## Amendment 2026-12-12 (audit C1, ADR-077) — a loop ends by its records
+
+Superseded: `exit_when` convergence as a flow decision (§1) and as a mechanic consuming a stage's verdict (§2), and the multi-condition `exit_when` of the implementation notes (G, #1284). A loop ends when nothing open waits on a stage in it, read from the records. See ADR-077, amendment 2026-12-12 (PR C1).
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+A map lists stage names (`elements: [lens-security, …]`) and runs each as itself; it maps no value (`over:`, `as:` refused) and an element carries no settings of its own (`persona:` refused). What the template sets on a map (`fail_on`, `router`, `io`, `timeout_s`) is set on each stage it lists. A member's row on the status comment names its stage. Enforced by `tests/unit/stage-files-test.sh` SF9, SF10; `tests/integration/map-members-reported-test.sh` MR1; `tests/integration/call-limits-agree-test.sh` CL4.

@@ -11,6 +11,9 @@
 
 [[ -n "${_ZBUILD_STAGE_RETRY_LOADED:-}" ]] && return 0
 _ZBUILD_STAGE_RETRY_LOADED=1
+# A stage's file and the plugin it runs (ADR-078).
+# shellcheck source=/dev/null
+declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-index.sh"
 
 _ZB_SR_ROOT="$(cd "${BASH_SOURCE[0]%/*}/../.." 2>/dev/null && pwd)"
 
@@ -69,7 +72,8 @@ _stage_retry_load() {
 # _ATTEMPT_LAST_PROGRESS is the record of the try just made (attempt-archive.sh);
 # a try that left no record counts as having changed something.
 stage_retry_next() {
-    local plugin_dir="$1" stage="$2" state_file="$3" rc="$4" tries="$5" budget="$6"
+    # <plugin_dir> ($1) is not read: what the stage is, its stage file says.
+    local stage="$2" state_file="$3" rc="$4" tries="$5" budget="$6"
     (( tries <= budget )) || return 1
     _stage_retry_load || return 1
     if declare -F _zbuild_check_abort >/dev/null 2>&1 && ! _zbuild_check_abort; then
@@ -79,9 +83,18 @@ stage_retry_next() {
     zb_dirname_v state_dir "$state_file"
     dispatch_rc_observation_v obs "$rc" 2>/dev/null || obs=""
     if declare -F _router_throttle_observed >/dev/null 2>&1 && _router_throttle_observed; then limited=1; fi
-    runner_read_stage_disposition_v outcome "$state_dir" "$plugin_dir/manifest.yaml" "$stage" "$rc" \
+    local _sr_sf=""; _inputs_stage_manifest_v _sr_sf "$stage" 2>/dev/null || _sr_sf=""   # ADR-078
+    runner_read_stage_disposition_v outcome "$state_dir" "$_sr_sf" "$stage" "$rc" \
         "$obs" "$limited" 2>/dev/null || outcome=""
-    [[ -n "$outcome" ]] && disposition_retryable "$outcome" 2>/dev/null || return 1
+    # Audit C2 (the design's retries): a try that finished is run again when a
+    # finding still waits on it — the records, never its own word.
+    if [[ "$outcome" == complete ]]; then
+        declare -F zb_stage_failed >/dev/null 2>&1 || source "$_ZB_SR_ROOT/core/pipeline/loop-waits.sh" 2>/dev/null || return 1
+        zb_stage_failed "${ZBUILD_PLUGINS_ROOT:-$_ZB_SR_ROOT/plugins}" "$state_dir" complete pass "$stage" \
+            && [[ "$_ZB_STAGE_FAILED_WHY" == "still waiting on it: "* ]] || return 1
+    else
+        [[ -n "$outcome" ]] && disposition_retryable "$outcome" 2>/dev/null || return 1
+    fi
     # ADR-058 C12: a try whose repository writes the engine put back did change
     # something — the engine undid it — and is run again once (#2443).
     local _wb_key="${stage//[^A-Za-z0-9._-]/_}"   # zbuild_stage_key
@@ -103,30 +116,4 @@ stage_retry_next() {
     (( wait_s > 0 )) && sleep "$wait_s"
     declare -F _router_clear_throttle_marker >/dev/null 2>&1 && _router_clear_throttle_marker
     return 0
-}
-
-# stage_handoff_clear <plugin_dir> <state_file> — what a stage handed on in its
-# last run (an output marked `handoff: true`, #2565) is removed when it runs
-# again: it was that run's, and the stages it was for have read it. Bash only:
-# asked on every dispatch (ADR-065 §5).
-stage_handoff_clear() {
-    declare -F _attempt_manifest_facts_v >/dev/null 2>&1 || return 0
-    local _shc_f _shc_k _shc_v _shc_p _shc_sd="${2%/*}"
-    _attempt_manifest_facts_v _shc_f "$1/manifest.yaml"
-    [[ $'\n'"$_shc_f" == *$'\nH\t'* ]] || return 0
-    while IFS=$'\t' read -r _shc_k _shc_v; do
-        [[ "$_shc_k" == H ]] || continue
-        _registry_resolve_output_path_v _shc_p "$_shc_v" "$_shc_sd" "${ZBUILD_ARTIFACT_DIR:-$_shc_sd/artifacts}"
-        [[ -n "$_shc_p" && -e "$_shc_p" ]] && rm -f "$_shc_p"
-    done <<< "$_shc_f"
-    return 0
-}
-
-# stage_handoff_unchanged <plugin_dir> <stage> <state_file> — loaded the first
-# time a try changes nothing; scripts/lib/stage-handoff.sh replaces this.
-stage_handoff_unchanged() {
-    unset -f stage_handoff_unchanged
-    source "$_ZB_SR_ROOT/scripts/lib/stage-handoff.sh" 2>/dev/null || return 0
-    declare -F stage_handoff_unchanged >/dev/null 2>&1 || return 0
-    stage_handoff_unchanged "$@"
 }

@@ -35,13 +35,11 @@ stages:
   - id: build
 plan:
   gate: auto
-  roles: [planner]
   router:
     timeout_s: 300
     tier: T3
 build:
   gate: auto
-  roles: [builder]
   router:
     timeout_s: 900
 EOF
@@ -61,7 +59,6 @@ defaults:
 stages:
   - id: impact
     gate: auto
-    roles: [impact_analyzer]
     router:
       timeout_s: 180
       tier: T1
@@ -79,7 +76,6 @@ defaults:
   strategy: fanout
 plan:
   gate: auto
-  roles: [planner]
   router:
     tier: T9
 EOF
@@ -96,7 +92,6 @@ defaults:
   strategy: fanout
 plan:
   gate: auto
-  roles: [planner]
   router:
     tier: sonnet
 EOF
@@ -126,19 +121,12 @@ stages:
     stages: [build, design]
     max_iterations: 3
     on_max: continue
-    until:
-      stage: design
-      field: verdict
-      op: eq
-      value: approved
 stage_definitions:
   build:
-    roles: [builder]
     router:
       timeout_s: 300
       max_turns: 10
   design:
-    roles: [designer]
     router:
       timeout_s: 600
       max_turns: 20
@@ -162,11 +150,9 @@ stages:
   - id: build
 plan:
   gate: auto
-  roles: [planner]
   negctl_timeout_s: 180
 build:
   gate: auto
-  roles: [builder]
 EOF
 load_template "$FIX_NEGCTL_NEW"
 assert_eq "[SPEC-3] new-shape: negctl_timeout_s reads from top-level stage section" \
@@ -187,19 +173,12 @@ stages:
     stages: [build, review]
     max_iterations: 3
     on_max: continue
-    until:
-      stage: review
-      field: verdict
-      op: eq
-      value: approved
 stage_definitions:
   build:
-    roles: [builder]
     router:
       timeout_s: 300
       max_turns: 10
   review:
-    roles: [reviewer]
     negctl_timeout_s: 120
     router:
       timeout_s: 600

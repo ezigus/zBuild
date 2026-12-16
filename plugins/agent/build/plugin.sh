@@ -254,8 +254,8 @@ _build_stage_run_inner() {
 
 
     # #2678: build's records, from its reply file, through the one take; a test
-    # that is wrong reaches its stage as build's not-mine answer (kinds: test).
-    _BUILD_TAKE_FAIL=""
+    # that is wrong reaches its stage as build's not-mine answer (fix: test).
+    _BUILD_TAKE_FAIL="" _BUILD_TAKE_NOTES=""
     if (( router_rc < 2 )); then
         local -x _BUILD_REPLY_FILE="$_build_reply_file"
         _build_take "$repo_root" "$artifact_dir" "$prompt_input_file" "$tier" || true

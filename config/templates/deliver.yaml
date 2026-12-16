@@ -24,7 +24,6 @@ always_run:
 
 hydrate:
   gate: auto
-  roles: [hydrate]
   blocking: false
   router:
     timeout_s: 60
@@ -36,7 +35,6 @@ hydrate:
 # no stage, since hydrate is not blocking, and pr refuses without its word.
 pr:
   gate: auto
-  roles: [pr]
   requires: [hydrate]
   io:
     destinations: [file, stdout]
@@ -44,7 +42,6 @@ pr:
 
 release:
   gate: auto
-  roles: [teardown]
   timeout_s: 30
   router:
     timeout_s: 30

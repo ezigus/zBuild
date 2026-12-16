@@ -144,7 +144,10 @@ router_rc=0
 build_verdict=""
 
 # #2677: build's own findings are records in its artifact folder.
-artifact_dir="$TEST_TEMP_DIR/spec7-art"; mkdir -p "$artifact_dir"
+artifact_dir="$TEST_TEMP_DIR/spec7-art/artifacts"; mkdir -p "$artifact_dir"
+# The test the finding is about, as test-author records it (audit D5/F22).
+_tfr=""; zb_rec_new_v _tfr "$artifact_dir/test-author-records.json" test-author test TAFAIL "the failing test" '{"type":"test-file","file":"tests/unit/failing-test.sh","requirements":[]}' > /dev/null
+zb_test_index_dir "$artifact_dir"   # its inputs, as the dispatch hands them on (D-3)
 ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-spec7-$$}" _build_write_build_summary 2>/dev/null
 
 _s7_verdict="$(jq -r '.outcome // ""' "$_spec7_summary" 2>/dev/null)"
@@ -155,10 +158,13 @@ _s7_kind="$(jq -r '.data.build_kind // ""' "$_spec7_summary" 2>/dev/null)"
 assert_eq "[SPEC-7] inert_build summary: outcome=unusable (#2460)" "unusable" "$_s7_verdict"
 assert_contains "[SPEC-7] ...with a finding naming the test that still fails (#2460)" \
     "$(jq -r '.records[]? | select(.state == "open") | .text' "$artifact_dir/build-records.json" 2>/dev/null)" "tests/unit/failing-test.sh"
+assert_eq "[SPEC-7] ...about that test's record (audit D5/F22, review on #2725)" "$_tfr" \
+    "$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | .fields.about] | unique | join(" ")' "$artifact_dir/build-records.json" 2>/dev/null)"
 assert_eq "[SPEC-7] inert_build summary: data.build_kind=inert_build (#1832)" "inert_build" "$_s7_kind"
 assert_eq "[SPEC-7] inert_build summary: no verdict or disposition field (#2366)" "false" \
     "$(jq 'has("verdict") or has("disposition")' "$_spec7_summary" 2>/dev/null)"
 
+unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS   # SPEC-7's index is not the later cases'
 # SPEC-10: the result contract on the inert_build branch (#2366: contract 3).
 _s7_rc="$(jq -r '.result_contract // ""' "$_spec7_summary" 2>/dev/null)"
 assert_eq "[SPEC-10] inert_build summary: result_contract:3 present" "3" "$_s7_rc"
@@ -205,8 +211,9 @@ assert_eq "[#2142] an unmeasured slow red file is reported red" "tests/unit/slow
 assert_eq "[#2142] …and the guard exits 1" "1" "$f_rc"
 # The measurement reaches the probe through the DECLARED test_timing input
 # (ZBUILD_STAGE_INPUTS), as it reaches the gate — not an ambient env var.
-printf 'file 1600 %s/tests/unit/slow-red-test.sh\n' "$REPO" > "$TEST_TEMP_DIR/timing2.log"
-printf '{"inputs":{"test_timing":"%s"}}\n' "$TEST_TEMP_DIR/timing2.log" > "$TEST_TEMP_DIR/si-2142.json"
+mkdir -p "$TEST_TEMP_DIR/t2/artifacts" "$TEST_TEMP_DIR/t3/artifacts"
+printf 'file 1600 %s/tests/unit/slow-red-test.sh\n' "$REPO" > "$TEST_TEMP_DIR/t2/artifacts/test-timing.log"
+zb_test_stage_index "$TEST_TEMP_DIR/si-2142.json" "test_timing=$TEST_TEMP_DIR/t2/artifacts/test-timing.log"
 set +e; g_out="$(ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_TEST_FILE_TIMEOUT=10 ZBUILD_NEGCTL_TIMING_LOG="" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/si-2142.json" _build_guard_false_completion "tests/unit/slow-red-test.sh" "$REPO" 2>/dev/null)"; g_rc=$?; set -e
 assert_eq "[#2142] a measured slow red file (via test_timing input) is reported red" "tests/unit/slow-red-test.sh" "$g_out"
 # review on PR #2147: the case above passes on the floor alone. What the
@@ -219,8 +226,8 @@ sleep 30
 exit 1
 EOF
 chmod +x "$REPO/tests/unit/hang-test.sh"
-printf 'file 1000 %s/tests/unit/hang-test.sh\n' "$REPO" > "$TEST_TEMP_DIR/timing3.log"
-printf '{"inputs":{"test_timing":"%s"}}\n' "$TEST_TEMP_DIR/timing3.log" > "$TEST_TEMP_DIR/si-2142b.json"
+printf 'file 1000 %s/tests/unit/hang-test.sh\n' "$REPO" > "$TEST_TEMP_DIR/t3/artifacts/test-timing.log"
+zb_test_stage_index "$TEST_TEMP_DIR/si-2142b.json" "test_timing=$TEST_TEMP_DIR/t3/artifacts/test-timing.log"
 _t0=$SECONDS
 set +e; h_out="$(ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_TEST_FILE_TIMEOUT=10 ZBUILD_NEGCTL_TIMING_LOG="" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/si-2142b.json" _build_guard_false_completion "tests/unit/hang-test.sh" "$REPO" 2>/dev/null)"; h_rc=$?; set -e
 _el=$(( SECONDS - _t0 ))
@@ -230,7 +237,7 @@ assert_eq "[#2142] the probe leaves no ZBUILD_NEGCTL_TIMING_LOG behind in the ca
 # Declared inputs are retired (ADR-055 §1, amended 2026-10-12): build reads
 # test_timing from the index of every stage's latest output, undeclared.
 assert_eq "[#2142] build declares no inputs: — test_timing comes from the index of every output" "" \
-    "$(grep -E '^inputs:' "$REPO_ROOT/plugins/agent/build/manifest.yaml" || true)"
+    "$(grep -E '^inputs:' "$REPO_ROOT/config/stages/build.yaml" || true)"
 
 cleanup_test_env
 

@@ -145,7 +145,7 @@ EOF
 _design "$R5" $'DSSPEC: proposed — the feature works\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: the feature works\n\nDSSPEC: proposed — the old flag still parses\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: impl.sh | my_feature() { return 0; }\nparts: When: it runs\nparts: Then: the old flag still parses\n\nDSSPEC: proposed — the docs explain the feature\ntype: spec\ntag: no-code\nrequirements: RQSPEC-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 ST5="$R5/.zbuild-state"; mkdir -p "$ST5/artifacts" "$ST5/events"
 cp "$TEST_TEMP_DIR/designs/${R5##*/}/design-records.json" "$ST5/artifacts/design-records.json"
-printf '{"inputs":{"design":"%s"}}\n' "$ST5/artifacts/design-records.json" > "$ST5/stage-inputs.json"
+zb_test_stage_index "$ST5/stage-inputs.json" "$ST5/artifacts"
 ( cd "$R5" || exit 1
   export ZBUILD_EVENTS_DIR="$ST5/events" ZBUILD_EVENTS_JSONL="$ST5/events/events.jsonl"
   export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"

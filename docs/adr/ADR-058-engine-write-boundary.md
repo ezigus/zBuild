@@ -1,6 +1,6 @@
 # ADR-058: The engine defines where a stage may write
 
-**Status:** Accepted (2026-08-22)
+**Status:** Accepted (2026-08-22); amended 2026-12-13 (ADR-078: scratch keyed on the stage); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; what this ADR says of a parallel group is history, and a map runs stages at once).
 **Date:** 2026-08-22
 **Issue:** #1918
 **Amended:** 2026-08-23 (#1809) — a fifth area, `runtime/`, for live run bookkeeping
@@ -59,7 +59,7 @@ the same idea (not an output, machine-specific, excluded from the CI upload and
 the parity walk):
 
 - **Run-scoped and element-agnostic.** Scratch keys on
-  `<stage>[-<map_element>]`. A `map:` stage has six concurrent members and
+  `<stage>`; each stage a map lists is a stage of its own (ADR-078). A `map:` stage has concurrent members and
   `core/pipeline/verdict.sh` reads a violation flag cross-process *without*
   knowing the element, so a scratch-keyed flag is unfindable for every member of
   a mapped stage. `runtime/` has one location per run and needs no key.
@@ -85,14 +85,14 @@ PID reuse is real and this ADR does not prevent it.
 ### 2. The per-stage scratch dir
 
 ```
-ZBUILD_STAGE_SCRATCH = ${ZBUILD_SCRATCH_ROOT:-$ZBUILD_STATE_DIR}/scratch/<stage>[-<map_element>]
+ZBUILD_STAGE_SCRATCH = ${ZBUILD_SCRATCH_ROOT:-$ZBUILD_STATE_DIR}/scratch/<stage>
 ```
 
 Resolved by `core/pipeline/stage-scratch.sh`; `mkdir -p` + `chmod 700`, copied from the per-run orch scratch precedent in `core/pipeline/strategies/common.sh`. 0700 because scratch holds raw prompts and raw model output on a shared CI runner.
 
 **One dir per stage, reused across cycle iterations.** Build re-runs up to eight times; the key carries no iteration counter, so iteration 8 finds iteration 7's working files where it left them. That is the property that rules out `$TMPDIR` as a base — see §4.
 
-**Keyed on `<stage>[-<map_element>]`, not the stage alone.** Under `map:` all six lens members receive the same stage name concurrently (ADR-047 §2), so a stage-only key would hand six parallel members one directory.
+**Keyed on the stage.** A map lists stages, each dispatched as itself (ADR-078 §5; amended 2026-12-13, it once keyed `<stage>[-<map_element>]` when map members shared one stage name), so no two concurrent members share a key.
 
 **The key is sanitised to a single path component.** Everything outside `[A-Za-z0-9_-]` collapses to `_` — `.` included, so `..` cannot survive and no key can climb out of the job folder.
 
@@ -196,7 +196,7 @@ silent failure, and the reason ADR-059 requires the six silent call sites be ver
 
 ## Implementation Notes (#1918, Phase 0 C8)
 
-`core/pipeline/stage-scratch.sh` is a sourced library — `stage_scratch_dir` resolves, `stage_scratch_ensure` resolves and creates. Both take `[<state_dir>] [<stage>] [<map_element>]` and fall back to the ambient dispatch identity, so a caller already inside `plugin_hook_call` can call them with no arguments.
+`core/pipeline/stage-scratch.sh` is a sourced library — `stage_scratch_dir` resolves, `stage_scratch_ensure` resolves and creates. Both take `[<state_dir>] [<stage>]` and fall back to the ambient dispatch identity, so a caller already inside `plugin_hook_call` can call them with no arguments.
 
 The exports deliberately live in `core/plugin-registry/` (`hook-call-once.sh`, split from `lifecycle.sh` under ADR-076) and **not** in `core/pipeline/runner.sh`. Moving them makes the change gate-3 `By-hand` under ADR-057 *and* trips the shape floor: `config/shape-change-paths.txt` demands that any diff touching `runner.sh` also carry every `event-sequence.golden` and every `_TPL_STAGES[N]` order test.
 
@@ -563,8 +563,7 @@ fences the model's tools, this checks what actually landed.
 - **A non-writer that commits its change evades the content check** (the
   snapshot is relative to HEAD). The commit is in the branch history, where a
   reviewer sees it; judging HEAD moves would blame intake for doing its job.
-- **Concurrent members of one stage share one worktree.** Under `map:` or a
-  parallel group, a write by one member is attributed to each member whose
+- **Concurrent members of one stage share one worktree.** Under `map:`, a write by one member is attributed to each member whose
   window it fell in. That stays inside the run and inside the stage, which is
   where the disposition lands anyway.
 - **Ignored files are not seen** (`git status` excludes them). A build output

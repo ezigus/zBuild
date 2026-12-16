@@ -1,5 +1,5 @@
 ## File
-`scripts/lib/run-status-comment.sh` — `rsc_comment_patch` edits the run's ONE comment via `-X PATCH …/issues/comments/<id>`; `scripts/lib/run-status-render.sh` — `rsc_render_pages` (in `run-status-pages.sh`) keeps each part under `ZBUILD_STATUS_COMMENT_MAX_BYTES` (60,000); `core/pipeline/runner.sh` — `_runner_abort_trap` ends with `_runner_status_comment_reap`.
+`scripts/lib/run-status-comment.sh` — `rsc_comment_patch` edits the run's ONE comment via `-X PATCH …/issues/comments/<id>`; `scripts/lib/run-status-render.sh` — `rsc_render_pages` (in `run-status-pages.sh`) keeps each part under `ZBUILD_STATUS_COMMENT_MAX_BYTES` (60,000); `core/pipeline/runner-main-traps.sh` (a part of `core/pipeline/runner.sh`, #2743) — `_runner_abort_trap` ends with `_runner_status_comment_reap`.
 
 ## Mutation
 Three independent mutations, each a plausible regression:
@@ -17,9 +17,9 @@ assert new != s, "PATCH site not found"; p.write_text(new)
 p = pathlib.Path("scripts/lib/run-status-render.sh"); s = p.read_text()
 new = s.replace(': "${ZBUILD_STATUS_COMMENT_MAX_BYTES:=60000}"', ': "${ZBUILD_STATUS_COMMENT_MAX_BYTES:=600000}"', 1)
 assert new != s, "cap not found"; p.write_text(new)
-p = pathlib.Path("core/pipeline/runner.sh"); s = p.read_text()
+p = pathlib.Path("core/pipeline/runner-main-traps.sh"); s = p.read_text()
 new = s.replace('        ( _render_pipeline_end "aborted" ) || true\n        # #2131: abnormal path', '        ( _render_pipeline_end "aborted" ) || true\n        : # reap removed\n        # #2131: abnormal path', 1)
-new = new.replace('        _runner_status_comment_reap\n    }\n    # #612 / Wave 15-F', '    }\n    # #612 / Wave 15-F', 1)
+new = new.replace('        _runner_status_comment_reap\n    }\n    return 0\n}', '    }\n    return 0\n}', 1)
 assert new != s, "trap reap not found"; p.write_text(new)
 PY
 ```

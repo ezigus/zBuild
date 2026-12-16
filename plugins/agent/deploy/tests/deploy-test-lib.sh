@@ -14,7 +14,7 @@ apply_scope_redaction() {
 }
 
 # ─── Helper: make a minimal state dir and set v2 dispatch env vars ────────────
-# Sets ZBUILD_STAGE_INPUTS (the engine's input index with pr_url) and
+# Writes [pr address] as pr's output, then sets ZBUILD_STAGE_INPUTS (the engine writer's index) and
 # ZBUILD_ARTIFACT_DIR. Called in THIS shell
 # (not a subshell) so the exports reach the calling test.
 _make_state() {
@@ -22,10 +22,8 @@ _make_state() {
     mkdir -p "$dir/artifacts" "$dir/stage-inputs"
     jq -n --arg iss "$_ZB_ID" --arg run "$ZBUILD_RUN_ID" \
         '{issue:$iss, run_id:$run}' > "$dir/state.json"
-    jq -n \
-        --arg pr  "$dir/artifacts/pr-url.txt" \
-        '{"inputs":{"pr_url":$pr}}' \
-        > "$dir/stage-inputs/deploy.json"
+    [[ -n "${2:-}" ]] && printf '%s\n' "$2" > "$dir/artifacts/pr-url.txt"
+    zb_test_stage_index "$dir/stage-inputs/deploy.json" "$dir/artifacts"
     export ZBUILD_STAGE_INPUTS="$dir/stage-inputs/deploy.json"
     export ZBUILD_ARTIFACT_DIR="$dir/artifacts"
 }
@@ -82,8 +80,7 @@ source "$REPO_ROOT/scripts/lib/stage-result.sh"
 _deploy_case() {
     local dir="$1" gate="$2"; shift 2
     (
-        _make_state "$dir"
-        printf 'https://github.com/test/repo/pull/42\n' > "$dir/artifacts/pr-url.txt"
+        _make_state "$dir" https://github.com/test/repo/pull/42
         # The gate's result is made with the writer the gate uses (#2366).
         # #2368: the engine's word on the run's loops; "-" means it gave none.
         unset ZBUILD_RUN_LOOPS_PASSED

@@ -75,11 +75,13 @@ outputs:
     required: $required
     primary: true
 MANIFEST
+    zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<'PLUGIN'
 #!/usr/bin/env bash
 brokenstage_run() { return 0; }   # exits clean, writes nothing
 PLUGIN
     chmod +x "$dir/plugin.sh"
+    zb_test_stage_of "$dir/manifest.yaml"
 }
 
 # ─── SPEC-7 [change]: a required output that is never written still fails ─────

@@ -122,7 +122,7 @@ _ta_drop_stale_tags() {
 }
 
 # #2574 (ADR-068 §5): the code its findings' ids take (TAFND).
-_TA_MANIFEST="${BASH_SOURCE[0]%/*}/manifest.yaml"; _TA_FCODE=""; zb_finding_code_v _TA_FCODE "$_TA_MANIFEST"
+_TA_MANIFEST=""; zb_stage_file_v _TA_MANIFEST; _TA_FCODE=""; zb_finding_code_v _TA_FCODE "$_TA_MANIFEST"
 
 # ─── test_author_run <stage_id> <state_file> [resolved_inputs] ───────────────
 # ADR-054 §4: rc is binary. rc=0 = "my result file is on disk"; rc=1 = "I
@@ -273,7 +273,7 @@ Each assertion must be able to FAIL: if the requirement were not met, your asser
 
 For every condition the code checks, test the case where it is false as well as the one where it is true: a test of only the true case still passes when the condition is deleted. Test the values at each boundary. A test that finds, extracts or lists things must fail when it finds nothing, never pass over an empty set. Derive what a test compares against (a commit, a count, a path) from the code or the setup: never hard-code a value that changes.
 
-A [code] requirement may be one the code from before this change already does — by any route, a fallback included. Then no test of it can fail on that code, and no test you write can change that: do not write a test for it. Say so instead, as a finding for design in your records (below).
+A [code] requirement may be one the code from before this change already does — by any route, a fallback included. Then no test of it can fail on that code, and no test you write can change that: do not write a test for it. Say so instead, as a finding in your records (below).
 
 Write each SPEC's test in sections, marked with comments in the test's own language — in a shell test:
 # Given — the setup its Given lines name
@@ -284,7 +284,7 @@ A test you touch that is not laid out this way — one you update, or one you ad
 
 A test that needs data another part of the code writes — a file, a record, a field, a message — makes it with that code, never by hand: hand-made data holds whatever its author assumed. Find how the existing tests and test helpers already make it, and do the same.
 
-Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a design step changes traces to that step. What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer not mine — no SPEC asks for this change; it is the code's to take out or the design's to ask for. Your own check refuses an assertion that names no SPEC and tests what no SPEC asks for.
+Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a design step changes traces to that step. What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer not-mine with fix: change — no SPEC asks for this change, and what nothing asks for is taken out. Your own check refuses an assertion that names no SPEC and tests what no SPEC asks for.
 
 Tag each assertion in its label. Each tag names one SPEC, exactly as shown — e.g. ${_spec_tag1} — and a line holds one tag. An assertion that proves two SPECs is written twice, one line per SPEC, each with its own tag. A tag on a line this branch added is yours: one whose SPEC is not in this contract is stale from an earlier design — remove the tag and keep the assertion.
 
@@ -354,7 +354,7 @@ EOF
     route_to_model_loop "$tier" "$prompt_file" "$repo" || rc=$?
     local _end="${_ROUTE_LOOP_TERMINATED_REASON:-}"
     # #2678: its records, from its reply file, through the one take.
-    _TA_TAKE_FAIL=""
+    _TA_TAKE_FAIL="" _TA_TAKE_NOTES=""
     if [[ "$_end" == "done_sentinel" ]]; then
         local -x _TA_REPLY_FILE="$_ta_reply_file" _TA_BASE="$_ta_base" _TA_SPEC_IDS=" ${_ta_need} " _TA_CODE_IDS=" ${_ta_code} "
         _ta_take "$repo" "$art" "$prompt_file" "$tier" || true
@@ -398,7 +398,7 @@ EOF
         # result's reason stays the same, so a try that wrote nothing leaves the
         # result as the last one left it (SPEC-14, #2186).
         _ta_records_set "$art" none || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
-        _ta_write_result "$art" "$_disp" "the author did not finish (${_reason})" "$n" "[]" "" "$_kept"
+        _ta_write_result "$art" "$_disp" "the author did not finish (${_reason})" "$n" "" "$_kept"
         return 1
     fi
 
@@ -413,8 +413,8 @@ EOF
         _ta_emit "test_author.already_done" "specs=${_TA_DONE_IDS// /,}"
         _ta_records_set "$art" add || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "fail" \
-            "${_TA_DONE_IDS// /, } already met by the code from before this change — its status must change" "$n" "[]" ends_round
-        return 1
+            "${_TA_DONE_IDS// /, } already met by the code from before this change — its status must change" "$n" ends_round
+        return 0   # a judgement, not a breakage: its finding waits on design (audit C3)
     fi
 
     # #2174: the stage enforces its own invariant — a [SPEC-n] tag whose
@@ -448,8 +448,8 @@ EOF
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
         _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a SPEC cannot be tested"
         _ta_write_result "$art" "fail" \
-            "${_TA_CHECK_UNTESTABLE%% *} cannot be proven by any test — design must rewrite it" "$n" "[]" ends_round
-        return 1
+            "${_TA_CHECK_UNTESTABLE%% *} cannot be proven by any test — design must rewrite it" "$n" ends_round
+        return 0   # a judgement, not a breakage: its finding waits on design (audit C3)
     fi
     local -a _TA_CORR_FINDINGS=()
     _TA_CORR_FINDINGS+=(${_TA_BEFORE_FINDINGS[@]+"${_TA_BEFORE_FINDINGS[@]}"})

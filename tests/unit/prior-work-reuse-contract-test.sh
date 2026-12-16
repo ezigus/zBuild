@@ -24,6 +24,8 @@ export REPO_ROOT
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
 # shellcheck source=../../core/state/artifact-persist.sh
 source "$REPO_ROOT/core/state/artifact-persist.sh"
 # shellcheck source=../../scripts/lib/stage-result.sh
@@ -73,12 +75,16 @@ assert_eq "[C1] every file round-trips, including names no stage has" \
     "zz-not-a-stage-result.json zz-group/member.json design.md " "$_c1_got"
 
 # The persistence code: the library, and the runner's stage-boundary snapshot.
-_c1_code="$(grep -vE '^[[:space:]]*#' "$REPO_ROOT/core/state/artifact-persist.sh")"
-_c1_code+=$'\n'"$(awk '/^_runner_snapshot_artifacts\(\) \{/{on=1} on{print} on&&/^\}/{exit}' \
-    "$REPO_ROOT/core/pipeline/runner.sh" | grep -vE '^[[:space:]]*#')"
-if [[ "$_c1_code" != *"_artifact_persist_snapshot"* ]]; then
+# The runner's half is checked on its own: the library names the helper too, so
+# a premise read from both would hold with the runner's function not found.
+mapfile -t _ep_runner < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/runner.sh)
+_c1_runner="$(awk '/^_runner_snapshot_artifacts\(\) \{/{on=1} on{print} on&&/^\}/{exit}' \
+    "${_ep_runner[@]}" | grep -vE '^[[:space:]]*#')"
+if [[ "$_c1_runner" != *"_artifact_persist_snapshot"* ]]; then
     assert_fail "[C1] premise: the runner's snapshot function was extracted" "not found"
 fi
+_c1_code="$(grep -vE '^[[:space:]]*#' "$REPO_ROOT/core/state/artifact-persist.sh")"
+_c1_code+=$'\n'"$_c1_runner"
 _c1_named=""
 for _d in "$REPO_ROOT"/plugins/*/*/; do
     _id="$(basename "$_d")"

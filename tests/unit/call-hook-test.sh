@@ -66,6 +66,7 @@ _mk_plugin() {  # <name> <calls-block-body> → plugin dir
     mkdir -p "$dir"
     printf 'id: %s\nname: Fixture\nkind: agent\nversion: 0.0.1\nsummary: fixture\nhooks:\n  run: f_run\nrequires:\n  core:\n    - redaction\nconfig:\n  tier_default: T2\ncalls:\n%s' \
         "$1" "$2" > "$dir/manifest.yaml"
+        zb_test_stage_of "$dir/manifest.yaml"
     printf '%s' "$dir"
 }
 cat > "$TEST_TEMP_DIR/bin/claude" <<MOCK
@@ -79,7 +80,7 @@ MOCK
 chmod +x "$TEST_TEMP_DIR/bin/claude"
 _hook_of() {  # <plugin dir> [timeout] [base-code dir] → the hook's command, or "<none>"
     rm -f "$TEST_TEMP_DIR/settings.json"
-    ZBUILD_ROUTER_TIMEOUT="${2:-600}" ZBUILD_ROUTE_BASE_CODE="${3:-}" ZBUILD_PLUGIN_DIR="$1" \
+    ZBUILD_ROUTER_TIMEOUT="${2:-600}" ZBUILD_ROUTE_BASE_CODE="${3:-}" ZBUILD_PLUGIN_DIR="$1" ZBUILD_CURRENT_STAGE="${1##*/}" \
         route_to_model T1 "ping" --skip-precondition >/dev/null 2>&1 || true
     jq -r '.hooks.PreToolUse[0].hooks[0].command // "<none>"' "$TEST_TEMP_DIR/settings.json" 2>/dev/null || echo "<no call>"
 }
@@ -210,7 +211,7 @@ _G7="$(
     source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
     export ZBUILD_RUN_ID=g7 ZBUILD_STAGE_TRY=1
     D="$(zb_test_design "$A" $'DSWORK: proposed — thing holds\ntype: spec\ntag: code\nrequirements: RQWORK-1\nparts: When: it runs\nparts: Then: it holds\n\nDSWIRE: proposed — core/x.sh\ntype: wiring\nfiles: core/x.sh')"
-    jq -n --arg d "$D" '{inputs: {d: $d}}' > "$A/idx.json"
+    zb_test_stage_index "$A/idx.json" "design_records=$D"
     export ZBUILD_ARTIFACT_DIR="$A" ZBUILD_STAGE_INPUTS="$A/idx.json" ZBUILD_REPO_ROOT="$R"
     test_author_run test-author "$TEST_TEMP_DIR/g7/pipeline-state.json" >/dev/null 2>&1
     printf '%s' "${ZBUILD_ROUTE_BASE_CODE:-<unset>}"
@@ -247,7 +248,7 @@ for _tb in gtimeout timeout; do
     chmod +x "$TEST_TEMP_DIR/tbin/$_tb"
 done
 _g9() { ( rm -f "$TEST_TEMP_DIR/timeout-arg"
-    export PATH="$TEST_TEMP_DIR/tbin:$PATH" ZBUILD_ROUTER_TIMEOUT=600 ZBUILD_PLUGIN_DIR="$_quiet"
+    export PATH="$TEST_TEMP_DIR/tbin:$PATH" ZBUILD_ROUTER_TIMEOUT=600 ZBUILD_PLUGIN_DIR="$_quiet" ZBUILD_CURRENT_STAGE="${_quiet##*/}"
     if [[ -n "${1:-}" ]]; then export ZBUILD_CALL_GRACE_S="$1"; else unset ZBUILD_CALL_GRACE_S; fi
     route_to_model T1 "ping" --skip-precondition >/dev/null 2>&1 || true
     cat "$TEST_TEMP_DIR/timeout-arg" 2>/dev/null || echo "<none>" ); }

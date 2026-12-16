@@ -1,6 +1,6 @@
 # ADR-019: Review Fail-Closed on Unknown or Failed Tests
 
-**Status:** Accepted
+**Status:** Accepted; amended 2026-12-13 (ADR-078: templates name stages; roles gone).
 **Date:** 2026-05-30
 **Issue:** #485
 **Related:** ADR-013 (canonical stage list), ADR-018 (stage invocation modes),
@@ -276,7 +276,7 @@ That nothing broke is owed to the halt path, not to the classification.
 `.disposition == "interrupted"` and never calls `verdict_classify` at all.
 
 The drift direction itself is now checked. SPEC-10 of
-`tests/unit/lint-verdict-classify-test.sh` walks manifests→this table; SPEC-13
+`tests/unit/lint-verdict-classify-test.sh` *(removed with what it tested)* walks manifests→this table; SPEC-13
 (#2076) walks this table→`verdict_classify`, so a word cannot sit in a row here
 with no arm behind it.
 
@@ -309,7 +309,7 @@ none of these gate today — the classification is what a promotion would bind t
 (#775, #1208, #1219, #1532, #1687), and every drift was discovered the same way:
 a spurious `pipeline.indicator.unknown_verdict` in a dogfood run, then a one-line
 patch after the fact. Every plugin manifest with a `primary: true` output now
-declares `config.valid_verdicts`, and `scripts/lib/lint-verdict-classify.sh`
+declares `config.valid_verdicts`, and `scripts/lib/lint-verdict-classify.sh` *(removed with what it tested)*
 fails the build — in CI's Lint job and in `npm run lint` — when a declared
 verdict is not classified by `verdict_classify`. A plugin that writes no verdict
 declares an explicit `valid_verdicts: []`; an *absent* key is itself a failure,
@@ -429,3 +429,7 @@ whose state is written by the engine's own loop writers through
 `zb_engine_loop_state`; `scripts/lib/lint-test-engine-state.sh` (tested by
 `tests/unit/lint-test-engine-state-test.sh`) refuses a test that writes
 `cycle_iterations` by hand.
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.

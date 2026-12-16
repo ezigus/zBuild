@@ -64,7 +64,7 @@ source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-lens-context}" ZBUILD_STAGE_TRY=1
 
 PROMPT_F="$TEST_TEMP_DIR/prompt.txt"
-route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$PROMPT_F"; zb_test_lens_lines '{"score":9,"findings":[]}'; return 0; }
+zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$PROMPT_F"; zb_test_lens_lines '{"score":9,"findings":[]}' "$2"; return 0; }
 
 ART="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ART" "$TEST_TEMP_DIR/stage-inputs"
 printf 'ISSUE-BODY-MARKER migrate the validate plugin to contract v2\n' > "$TEST_TEMP_DIR/intake.md"
@@ -72,10 +72,11 @@ DESIGN="$(zb_test_design "$ART" $'DSVALI: proposed — SPEC-TEXT-MARKER validate
 # The engine's scope_manifest is the redaction allow-list (#2302), as on #2035.
 printf '+ ./\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 printf 'diff --git a/plugins/agent/validate/plugin.sh b/plugins/agent/validate/plugin.sh\n+ changed\n' > "$ART/diff.patch"
+zb_test_change_record "$ART" plugins/agent/validate/plugin.sh a.sh b.sh > /dev/null
 # #2364: the issue as intake hands it on — found by what it is, not its name.
-_ISSUE_RESULT="$(zb_test_issue_output "$TEST_TEMP_DIR/intake" "$(cat "$TEST_TEMP_DIR/intake.md")")"
-jq -n --arg i "$_ISSUE_RESULT" --arg d "$DESIGN" --arg s "$TEST_TEMP_DIR/scope-manifest.md" --arg p "$ART/diff.patch" \
-    '{inputs:{intake_result:$i, design:$d, scope_manifest:$s, diff_patch:$p}}' > "$TEST_TEMP_DIR/stage-inputs/review-lens.json"
+_ISSUE_RESULT="$(zb_test_issue_output "$ART" "$(cat "$TEST_TEMP_DIR/intake.md")")"
+zb_test_stage_index "$TEST_TEMP_DIR/stage-inputs/review-lens.json" "intake_result=$_ISSUE_RESULT" "design_records=$DESIGN" \
+    "scope_manifest=$TEST_TEMP_DIR/scope-manifest.md" "diff_patch=$ART/diff.patch" "build_records=$ART/build-records.json"
 export ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/stage-inputs/review-lens.json"
 
 # A restored previous review of this lens, which must NOT be shown to it (C6).
@@ -104,7 +105,7 @@ fi
 assert_contains "[C4] told to read the code around the change" "$P" "read the surrounding code"
 
 print_test_section "C5/C6"
-assert_contains "[C5] each finding says whether the change introduced it" "$P" 'introduced: <yes'
+assert_contains "[C5] each finding says whether the change introduced it" "$P" 'introduced: <true if this change introduced or worsened it'
 if grep -qF "PRIOR-REVIEW-MARKER" <<< "$P"; then
     assert_fail "[C6] the lens is not shown its own previous review" "prior review injected"
 else
@@ -149,7 +150,11 @@ fi
 
 print_test_section "C13: every default lens compares the change with the issue (#2307)"
 # The lens list is the default template's, read from the file the engine runs.
-_c13_lenses="$(yq -r '.review_lenses.elements[].id' "$REPO_ROOT/config/templates/simple.yaml" 2>/dev/null || true)"
+# ADR-078: the map lists lens stages; each stage file says which lens it is.
+_c13_lenses=""
+while IFS= read -r _c13s; do
+    _c13_lenses+="$(awk '/^config:/ { c = 1; next } c && /^[^[:space:]]/ { c = 0 } c && /^  lens:/ { print $2; exit }' "$REPO_ROOT/config/stages/$_c13s.yaml")"$'\n'
+done < <(yq -r '.review_lenses.elements[]' "$REPO_ROOT/config/templates/simple.yaml" 2>/dev/null || true)
 if [[ -z "${_c13_lenses//[[:space:]]/}" ]]; then
     assert_fail "[C13] the default template lists its review lenses" "no elements read from simple.yaml"
 fi
@@ -158,7 +163,7 @@ while IFS= read -r _c13; do
     : > "$PROMPT_F"
     # Its own folder: a kept report of another case is not this lens's prompt.
     _a13="$TEST_TEMP_DIR/c13-$_c13"; mkdir -p "$_a13"; cp "$ART/diff.patch" "$_a13/" 2>/dev/null || true
-    _review_lens_run_inner "$_c13" "$TEST_TEMP_DIR/scope-manifest.md" "$_a13/diff.patch" "$_a13/lens-$_c13.json" "$_a13" >/dev/null 2>&1 || true
+    ZBUILD_CURRENT_STAGE="lens-$_c13" _review_lens_run_inner "$_c13" "$TEST_TEMP_DIR/scope-manifest.md" "$_a13/diff.patch" "$_a13/lens-$_c13.json" "$_a13" >/dev/null 2>&1 || true
     _P13="$(tr '\n' ' ' < "$PROMPT_F" 2>/dev/null | tr -s ' ')"
     [[ -n "${_P13// /}" ]] || { assert_fail "[C13] the $_c13 lens ran and sent a prompt" "no prompt captured"; continue; }
     assert_contains "[C13] the $_c13 lens is told to name any part of the issue the change does not deliver" \
@@ -167,10 +172,10 @@ while IFS= read -r _c13; do
 done <<< "$_c13_lenses"
 
 print_test_section "C10: introduced survives the lens's own result file"
-route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines '{"score":7,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"changed","file":"a.sh","category":"x","severity":"medium","line":3,"message":"OLD-BEHAVIOUR","introduced":false},{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"changed","file":"b.sh","category":"y","severity":"low","line":5,"message":"NEW-THING","introduced":true}]}'; return 0; }
+zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines '{"score":7,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"changed","file":"a.sh","category":"x","severity":"medium","line":3,"message":"OLD-BEHAVIOUR","introduced":false},{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"changed","file":"b.sh","category":"y","severity":"low","line":5,"message":"NEW-THING","introduced":true}]}' "$2"; return 0; }
 _review_lens_run_inner red-team "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1 || true
 assert_eq "[C10] the lens's result keeps introduced:false" "false" \
-    "$(jq -r '[.findings[] | select(.message == "OLD-BEHAVIOUR") | .introduced][0] | tostring' "$ART/lens-red-team.json" 2>/dev/null || true)"
+    "$(jq -r '[.records[] | select(.text | startswith("OLD-BEHAVIOUR")) | .fields.introduced][0] | tostring' "$ART/lens-red-team-records.json" 2>/dev/null || true)"
 
 cleanup_test_env
 print_test_results

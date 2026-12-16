@@ -68,8 +68,6 @@ source "$REPO_ROOT/core/pipeline/template-resolver.sh"
 # template stage id into a plugin.
 # shellcheck source=../../core/plugin-registry/discovery.sh
 source "$REPO_ROOT/core/plugin-registry/discovery.sh"
-# shellcheck source=../../core/pipeline/resolver.sh
-source "$REPO_ROOT/core/pipeline/resolver.sh"
 # shellcheck source=../../core/pipeline/dispatch.sh
 source "$REPO_ROOT/core/pipeline/dispatch.sh"
 PLUGINS_ROOT="$REPO_ROOT/plugins"
@@ -103,18 +101,18 @@ assert_eq "[SPEC-1] deployed.yaml loads without error (exit 0)" "0" "$_load_rc"
 # design_verify_cycle,impact,build_test_cycle. After #1668 impact is absent.
 # This assertion fails on main (three members) and passes once the template is
 # updated (two members). The template is already loaded above by SPEC-1.
-assert_eq "[#1668/SPEC-7] deployed.yaml delivery_loop flow is build_test_cycle,review_lenses (impact absent; ADR-068 §1, 2026-10-31)" \
-    "build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
+assert_eq "[#1668/SPEC-7] deployed.yaml delivery_loop flow is intake,build_test_cycle,review_lenses (impact absent; ADR-068 §1, 2026-10-31; intake in it, audit D2)" \
+    "intake,build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
 assert_eq "[#2369] deployed.yaml ends the run when design fails (ADR-068 §3)" \
     "design" "${_TPL_CYCLE_STOP_RUN_build_test_cycle:-}"
-assert_eq "[ADR-068 §3] deployed.yaml ends the run when the build loop does not pass" \
-    "build_test_cycle" "${_TPL_CYCLE_STOP_RUN_delivery_loop:-}"
+assert_eq "[ADR-068 §3] deployed.yaml ends the run when intake or the build loop does not pass (audit D2)" \
+    "intake build_test_cycle" "${_TPL_CYCLE_STOP_RUN_delivery_loop:-}"
 
 # ─── SPEC-10: review_lenses map group includes 'sre' (issue #1517) ───────────
 # CHANGE: at merge-base deployed.yaml's review_lenses elements list did not
 # include 'sre' — this assertion fails there and passes at HEAD.
 assert_eq "[SPEC-10] deployed.yaml review_lenses elements include 'sre'" \
-    "security,performance,red-team,correctness,tests,scope,sre,rules" \
+    "lens-security,lens-performance,lens-red-team,lens-correctness,lens-tests,lens-scope,lens-sre,lens-rules" \
     "${_TPL_MAP_ELEMENTS_review_lenses:-}"
 
 # ─── SPEC-2: _TPL_STAGES includes deploy, validate, monitor after pr ──────────
@@ -182,6 +180,7 @@ stage_result_write "$ARTIFACTS_DIR/gate-aggregator-result.json" pass "all gates 
 
 # Source the deploy plugin (guard prevents double-load across sourced files)
 # shellcheck source=../../plugins/agent/deploy/plugin.sh
+export ZBUILD_CURRENT_STAGE=deploy   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/deploy/plugin.sh"
 
 if declare -F deploy_agent_init >/dev/null 2>&1; then
@@ -190,14 +189,10 @@ else
     assert_pass "[SPEC-3] deploy_agent_init does not exist (ADR-056: init removed)"
 fi
 
-# v2 dispatch: build the stage-inputs index (ADR-055 §1)
+# v2 dispatch: the engine writer's stage-inputs index (ADR-055 §1)
 _deploy_si_dir="$STATE_DIR/stage-inputs"
 mkdir -p "$_deploy_si_dir"
-jq -n \
-    --arg pr "$ARTIFACTS_DIR/pr-url.txt" \
-    --arg gr "$ARTIFACTS_DIR/gate-aggregator-result.json" \
-    '{"inputs":{"pr_url":$pr,"gate_aggregator_result":$gr}}' \
-    > "$_deploy_si_dir/deploy.json"
+zb_test_stage_index "$_deploy_si_dir/deploy.json" "$ARTIFACTS_DIR"
 
 # ─── SPEC-23 [#1846/SPEC-23]: deploy honours ZBUILD_ARTIFACT_DIR (non-default path) ─
 # This is the canonical deploy run for this test. Using a non-default ZBUILD_ARTIFACT_DIR
@@ -240,6 +235,7 @@ assert_eq "[SPEC-9] ...and deploy records that it deployed" "true" \
 
 # Source the validate plugin
 # shellcheck source=../../plugins/agent/validate/plugin.sh
+export ZBUILD_CURRENT_STAGE=validate   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/validate/plugin.sh"
 
 if declare -F validate_agent_init >/dev/null 2>&1; then
@@ -255,8 +251,8 @@ fi
 # validate's deploy_result to the deploy stage's output.
 # shellcheck source=../../core/pipeline/input-resolve.sh
 source "$REPO_ROOT/core/pipeline/input-resolve.sh"
-ZBUILD_STAGE_INPUTS="$(_inputs_resolve_stage validate "$REPO_ROOT/plugins" "$STATE_DIR" 2>/dev/null || true)"
-export ZBUILD_STAGE_INPUTS ZBUILD_ARTIFACT_DIR="$ARTIFACTS_DIR"
+_inputs_stage_env validate "$REPO_ROOT/plugins" "$STATE_DIR" 2>/dev/null || true
+export ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS ZBUILD_ARTIFACT_DIR="$ARTIFACTS_DIR"
 assert_eq "[#1845] the engine resolves validate's deploy_result from the deployed.yaml flow" \
     "$ARTIFACTS_DIR/deploy-result.json" \
     "$(jq -r '.inputs.deploy_result // empty' "${ZBUILD_STAGE_INPUTS:-/dev/null}" 2>/dev/null || true)"
@@ -280,6 +276,7 @@ assert_eq "[SPEC-9] validate-result.json outcome=pass (#2366)" "pass" "$_validat
 
 # Source the monitor plugin
 # shellcheck source=../../plugins/agent/monitor/plugin.sh
+export ZBUILD_CURRENT_STAGE=monitor   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/monitor/plugin.sh"
 
 if declare -F monitor_stage_init >/dev/null 2>&1; then

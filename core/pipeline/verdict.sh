@@ -165,12 +165,6 @@ _verdict_resolve_path_v() {
     # the runner itself guarantees, so a hostile value cannot traverse.
     local _vrv_rid="${ZBUILD_RUN_ID:-}"; _vrv_rid="${_vrv_rid//[^A-Za-z0-9._-]/_}"
     _vrv_p="${_vrv_p//\$\{run_id\}/$_vrv_rid}"
-    # #2270: a map element's own name, so parallel elements never share a file.
-    # Sanitized like run_id — it is interpolated into a path.
-    # With no element set (outside a map member) it stays unresolved: an empty
-    # name would point at a file no element owns (`lens--checkpoint.md`).
-    local _vrv_me="${ZBUILD_MAP_ELEMENT:-}"; _vrv_me="${_vrv_me//[^A-Za-z0-9._-]/_}"; _vrv_me="${_vrv_me//../__}"
-    [[ -n "$_vrv_me" ]] && _vrv_p="${_vrv_p//\$\{map_element\}/$_vrv_me}"
     if [[ "$_vrv_p" != /* ]]; then
         _vrv_p="$_vrv_sd/$_vrv_p"
     fi
@@ -386,9 +380,8 @@ runner_read_stage_verdict_v() {
     _verdict_read_result "$state_dir" "$manifest" "$stage" "$rc" _r
 
     # ADR-054 (#1821): a contract violation is a STRUCTURAL failure, not a warn.
-    # It returns raw `error` — already in the #550 pass-through set, so
-    # _cycle_detect_blocked halts on it with no predicate or template change —
-    # and carries its detail on the .reason channel. #1850: leaving no readable
+    # It returns raw `error` — in the #550 pass-through set — and carries its
+    # detail on the .reason channel. #1850: leaving no readable
     # result at rc 0 is one too.
     [[ -n "$_r_viol" ]] || _verdict_unreadable_violation_v _r_viol "$_r_state"
     if [[ -n "$_r_viol" ]]; then
@@ -403,14 +396,9 @@ runner_read_stage_verdict_v() {
 
     local cls
     case "$raw_verdict" in pass) cls=pass ;; fail|error) cls=fail ;; *) cls=unknown ;; esac   # verdict_classify
-    # #550: preserve structural-failure raw verdicts so the cycle blocked
-    # predicate (_cycle_detect_blocked) can distinguish them from generic
-    # "fail" (which means "test ran and failed — keep iterating").
-    # `error` means "the stage could not complete its work" and the cycle must
-    # abort early. Without this pass-through, verdict_classify collapses it to
-    # "fail" and _cycle_detect_blocked never fires. (#2366: the reader maps
-    # every outcome that is not pass or fail to `error`; corrupt_diff and block
-    # can no longer occur.)
+    # #550: preserve the structural-failure raw verdict `error` ("the stage
+    # could not complete its work") apart from a generic "fail". (#2366: the
+    # reader maps every outcome that is not pass or fail to `error`.)
     if [[ "$raw_verdict" == error ]]; then
         _rsvo="$raw_verdict"; return 0
     fi
@@ -477,13 +465,8 @@ runner_read_stage_reason_v() {
 #
 # Why a sibling of runner_read_stage_verdict: the original function returns
 # the CLASSIFIED verdict (pass|warn|fail|unknown + structural-failure
-# pass-through) which is correct for the operator-facing indicator glyph,
-# but the cycle orchestrator's exit_when/abort_when/until predicates compare
-# against the RAW value declared in the template (e.g. `value: approve`).
-# Without the raw read, exit_when on review.verdict==approve never matches
-# because the dispatch blob stores "pass" not "approve" — the dogfood
-# 20260605055348-2232 symptom: review approved, but pipeline ran to
-# max_iterations instead of converging via exit_when.
+# pass-through) for the operator-facing indicator glyph; a leaf stage's halt
+# rule reads the raw one. A loop never reads a verdict (audit C1).
 #
 # Side-effects: NONE here (no events). Callers are expected to ALSO call
 # runner_read_stage_verdict in the same dispatch pass (which is what
@@ -522,7 +505,7 @@ runner_read_stage_verdict_raw_v() {
 # artifact by name (ADR-055 §1): it reads this report off the member it just
 # dispatched, so a cycle only ever sees what ITS members reported THIS iteration.
 # Prints compact JSON:
-#   {changes:{files:[…],added:N,removed:N}?, not_reproduced:[…]?,
+#   {changes:{files:[…],added:N,removed:N}?,
 #    tests:{failed:N}? (a numeric failed count), failed_items:[…]? (a failed list),
 #    reason:"…"?, owned_files:[…]?, wiring_files:[…]?}
 # Fields are read from `data.*` first, then the legacy top-level names
@@ -565,7 +548,6 @@ _verdict_report_from_file() {
         ( .data.changes // (if (.files_changed // null) != null
               then {files: .files_changed, added: num(.lines_added), removed: num(.lines_removed)}
               else null end) ) as $ch
-        | ( .data.not_reproduced // null ) as $nr
         | ( .data.failed // .failed // null ) as $fl
         | {} + (if ($fl|type) == "number" then {tests: {failed: $fl}} else {} end)
              + (if ($fl|type) == "array"  then {failed_items: $fl} else {} end)
@@ -573,7 +555,6 @@ _verdict_report_from_file() {
              + (if $ch != null then {changes: $ch} else {} end)
              + ((.data.owned_files  // .owned_files  // null) as $x | if ($x|type) == "array" then {owned_files: $x}  else {} end)
              + ((.data.wiring_files // .wiring_files // null) as $x | if ($x|type) == "array" then {wiring_files: $x} else {} end)
-             + (if $nr != null then {not_reproduced: $nr} else {} end)
              + (if (.data.ends_round // false) == true then {ends_round: true} else {} end)
     ' "$_p_path" 2>/dev/null || printf '{}'
 }
@@ -654,12 +635,10 @@ runner_read_stage_disposition_v() {
        [[ -f "${state_dir}/runtime/artifact-contract-violated" ]]; then
         _rsdo="broken"; return 0
     fi
-    # ADR-058 C12 amendment: this stage changed the repository without
-    # declaring it may, and its changes were put back. Its output cannot be
-    # trusted, so the engine retries it; a second offence wrote the halting
-    # marker above instead.
+    # The engine put back what the stage wrote wrong — repository changes it may not
+    # make (ADR-058 C12), or a records file not in the standard (audit C3): retried.
     local _wb_key="${stage:-stage}"; _wb_key="${_wb_key//[^A-Za-z0-9._-]/_}"   # zbuild_stage_key
-    if [[ -f "${state_dir}/runtime/write-boundary-reverted.${_wb_key}" ]]; then
+    if [[ -f "${state_dir}/runtime/write-boundary-reverted.${_wb_key}" || -f "${state_dir}/runtime/records-put-back.${_wb_key}" ]]; then
         _rsdo="unusable"; return 0
     fi
     if [[ -n "$_d_disp" ]]; then

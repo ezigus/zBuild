@@ -98,11 +98,10 @@ yaml_cache_flush() {
         _ZBUILD_YAML_OUT=()
         _ZBUILD_YAML_RC=()
     fi
-    # #2152: the index and the input-resolve maps are filled from the same
-    # files; a caller that rewrote a manifest wants all of them gone. Whole-index
-    # (a rebuild is one fork), whatever the scope of the yaml flush.
+    # #2152: the index and the input-resolve maps are filled from the same files;
+    # a rewritten manifest drops all of them, whole (a rebuild is one fork).
     manifest_index_flush
-    if declare -p _IR_BY_ID >/dev/null 2>&1; then _IR_BY_ID=(); _IR_BY_ROLE=(); _IR_SCAN_KEY=""; fi
+    if declare -p _IR_BY_ID >/dev/null 2>&1; then _IR_BY_ID=(); _IR_SCAN_KEY=""; fi
 }
 
 # The key vocabulary the engine actually asks for — what prewarm populates.
@@ -173,18 +172,10 @@ yaml_get() {
     # The \034 sentinel preserves BOTH the exact trailing bytes and the exit
     # status in one capture, with no extra fork. Needed because the observable
     # contract distinguishes three cases that `v="$(...)"` alone would flatten:
-    # missing file -> rc=2 + 0 bytes; missing key -> rc=0 + 0 bytes;
+    # missing file -> rc=1 + 0 bytes; missing key -> rc=0 + 0 bytes;
     # a present-but-empty value (`key:`) -> rc=0 + exactly one newline.
-    # `set +e` here is belt-and-braces, scoped to this subshell only (the caller's
-    # errexit is untouched). It guarantees the sentinel printf runs even if a
-    # future change makes the reader's failure trip errexit inside the capture.
-    # Measured, so the comment does not overclaim: with and without it, cached and
-    # uncached agree exactly under `set -euo pipefail` — a caught failure
-    # (`if yaml_get …` / `… || rc=$?`) yields rc=2 either way, and a BARE
-    # `v="$(yaml_get missing)"` terminates the caller either way, because under
-    # errexit an assignment from a failing command substitution is itself fatal.
-    # That last part is pre-existing bash behaviour, not something this cache
-    # introduced. SPEC-11 pins the parity.
+    # `set +e`, in this subshell only, makes sure the sentinel printf runs. Cached
+    # and uncached agree under `set -euo pipefail` (SPEC-11 pins the parity).
     local raw rc
     raw="$(set +e; _yaml_get_uncached "$file" "$key"; printf '\034%s' "$?")"
     rc="${raw##*$'\034'}"
@@ -227,7 +218,7 @@ yaml_get_v() {
 _yaml_get_uncached() {
     local file="$1"
     local key="$2"
-    [[ -f "$file" && -r "$file" ]] || return 2
+    [[ -f "$file" && -r "$file" ]] || return 1
     # Read by the shell, rule for rule as the awk it replaced (ADR-065 §5); the
     # key is a pattern there too, so it is one here.
     local line v in_block=0 re_p re_c

@@ -22,7 +22,6 @@ setup_test_env "verdict-indicators"
 _ZB_ID="$(zb_test_issue)"
 # Wave 12-E (#664): default is enforce. Stub plugins used here lack honest
 # inputs/outputs blocks; opt out — this suite tests verdict indicators.
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 STATE_DIR="$TEST_TEMP_DIR/state"
@@ -65,7 +64,6 @@ EOF
         printf 'provides:\n  result_contract: 3\n'
         [[ -n "$role" ]] && printf '  role: %s\n' "$role"
         cat <<EOF
-inputs: []
 outputs:
   - id: ${id}_out
     path: \${artifact_dir}/$out_rel
@@ -73,6 +71,12 @@ outputs:
     format: json
     required: true
     primary: true
+  - id: ${id}_summary
+    path: \${artifact_dir}/${id}-summary.md
+    type: ${id}-summary.md@1
+    format: markdown
+    required: false
+    summary: true
 EOF
     } > "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<EOF
@@ -103,6 +107,8 @@ _install_verdict_fixture() {
 # _run_pipeline_template <template-id> — single-stage fixture run.
 _run_pipeline_template() {
     rm -f "$EVENTS_JSONL" "$STATE_DIR/pipeline-state.json"
+    zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
+    zb_test_end_stages "$PLUGINS_ROOT"   # the always-run stages run (audit F25)
     ( cd "$VERDICT_OVERLAY_REPO" && bash "$RUNNER" --issue "$_ZB_ID" --template "$1" ) \
         2>"$TEST_TEMP_DIR/runner.err" >/dev/null
 }
@@ -157,14 +163,14 @@ _install_verdict_fixture verdict-indicator-test
 _make_verdict_plugin test tool test-results.json fail tester
 set +e; _run_pipeline_template verdict-indicator-test; rc=$?; set -e
 err="$(cat "$TEST_TEMP_DIR/runner.err")"
-# #1798: a failing verdict now ENDS the run, so the ✗ is on the line that says
-# the stage reported it — not on a "complete" line, which no longer prints.
-if grep -E "✗.*Stage test reported fail" <<<"$err" >/dev/null; then
+# Audit C2 (ADR-054 §4): a stage that says fail and leaves nothing open has not
+# failed — the run goes on, and its complete line carries the ✗ of its word.
+if grep -E "✗ Stage test complete" <<<"$err" >/dev/null; then
     assert_pass "test verdict=fail -> ✗ on test line"
 else
     assert_fail "test verdict=fail -> ✗ on test line" "$(grep -i 'test' <<<"$err" || echo 'no line')"
 fi
-assert_eq "test verdict=fail -> ✗ on test line: the run stops (rc 1)" "1" "$rc"
+assert_eq "test verdict=fail -> ✗ on test line: the run goes on (rc 0)" "0" "$rc"
 
 # ─── Scenario 3: build scope_violation=true → ✗ on build line ────────────────
 # #1095 (PC2): minimal single-stage fixture roster — the assertion only inspects
@@ -177,14 +183,14 @@ _install_verdict_fixture verdict-indicator-build
 _make_verdict_plugin build agent build-summary.json fail builder '{"scope_violation":true}'
 set +e; _run_pipeline_template verdict-indicator-build; rc=$?; set -e
 err="$(cat "$TEST_TEMP_DIR/runner.err")"
-# #1798: a failing verdict now ENDS the run, so the ✗ is on the line that says
-# the stage reported it — not on a "complete" line, which no longer prints.
-if grep -E "✗.*Stage build reported fail" <<<"$err" >/dev/null; then
+# Audit C2 (ADR-054 §4): a stage that says fail and leaves nothing open has not
+# failed — the run goes on, and its complete line carries the ✗ of its word.
+if grep -E "✗ Stage build complete" <<<"$err" >/dev/null; then
     assert_pass "build scope_violation=true -> ✗ on build line"
 else
     assert_fail "build scope_violation=true -> ✗ on build line" "$(grep -i 'build' <<<"$err" || echo 'no line')"
 fi
-assert_eq "build scope_violation=true -> ✗ on build line: the run stops (rc 1)" "1" "$rc"
+assert_eq "build scope_violation=true -> ✗ on build line: the run goes on (rc 0)" "0" "$rc"
 
 # Scenario 4 (review request_changes → ⚠) retired by #2366: an outcome is pass
 # or fail, or how the stage failed to finish — there is no warn outcome.

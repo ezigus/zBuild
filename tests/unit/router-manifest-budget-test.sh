@@ -56,6 +56,8 @@ config:
     timeout_s: 600
     max_turns: 45
 EOF
+zb_test_stage_of "$_FIX/declares/manifest.yaml"
+zb_test_stage_of "$_FIX/declares/manifest.yaml" fixture   # the stage the template tests run as
 
 # Declares NO router block. This is the regression guard: every knob must
 # resolve to the pre-#1816 compile-time constant.
@@ -65,6 +67,7 @@ kind: agent
 config:
   tier_default: T1
 EOF
+zb_test_stage_of "$_FIX/silent/manifest.yaml"
 
 # Declares one knob only — the other two still fall to the constant.
 cat > "$_FIX/partial/manifest.yaml" <<'EOF'
@@ -74,6 +77,7 @@ config:
   router:
     timeout_s: 900
 EOF
+zb_test_stage_of "$_FIX/partial/manifest.yaml"
 
 # Out-of-range / non-numeric. validate_manifest is the loud gate (asserted
 # below); the RESOLVER must not hand a garbage budget to the router.
@@ -85,6 +89,7 @@ config:
     timeout_s: soon
     max_turns: 9999
 EOF
+zb_test_stage_of "$_FIX/malformed/manifest.yaml"
 
 # A `router:` key that is NOT under `config:` must not be read — the block is
 # addressed by path, not by name.
@@ -96,6 +101,7 @@ router:
 config:
   tier_default: T1
 EOF
+zb_test_stage_of "$_FIX/nested/manifest.yaml"
 
 # The shape the issue actually asks for: the number and the reasoning in one
 # place. Comments on the block headers, on the values, and a following
@@ -113,6 +119,7 @@ provides:
   artifact_type: findings.json
   timeout_s: 7
 EOF
+zb_test_stage_of "$_FIX/commented/manifest.yaml"
 
 # claude-review on PR #1870: a comment-only line at or shallower than `router:`
 # must not terminate the block. Comments carry no indentation meaning, and a
@@ -129,6 +136,7 @@ config:
   # and one at the same indent as `router:` itself
     max_turns: 45
 EOF
+zb_test_stage_of "$_FIX/interleaved/manifest.yaml"
 
 # ─── SPEC-0 the reader arrives with the router ───────────────────────────────
 print_test_section "[SPEC-0] sourcing route.sh alone provides the manifest reader"
@@ -144,9 +152,9 @@ fi
 print_test_section "[SPEC-1] a manifest with no config.router block is byte-identical to today"
 
 assert_eq "timeout_s falls to the 300s constant" \
-    "300" "$(ZBUILD_PLUGIN_DIR="$_FIX/silent" _route_resolve_timeout)"
+    "300" "$(ZBUILD_CURRENT_STAGE=silent _route_resolve_timeout)"
 assert_eq "max_turns falls to the default: no limit (#2458)" \
-    "0" "$(ZBUILD_PLUGIN_DIR="$_FIX/silent" _route_resolve_max_turns)"
+    "0" "$(ZBUILD_CURRENT_STAGE=silent _route_resolve_max_turns)"
 
 # The no-dispatch case: nothing set ZBUILD_PLUGIN_DIR at all (direct router
 # use, a test, a non-plugin caller). Same constants, no error.
@@ -163,37 +171,37 @@ assert_eq "ZBUILD_PLUGIN_DIR without a manifest.yaml → constant, no failure" \
 print_test_section "[SPEC-2] config.router.* is read as the default"
 
 assert_eq "manifest timeout_s beats the 300s constant" \
-    "600" "$(ZBUILD_PLUGIN_DIR="$_FIX/declares" _route_resolve_timeout)"
+    "600" "$(ZBUILD_CURRENT_STAGE=declares _route_resolve_timeout)"
 assert_eq "manifest max_turns beats the default" \
-    "45" "$(ZBUILD_PLUGIN_DIR="$_FIX/declares" _route_resolve_max_turns)"
+    "45" "$(ZBUILD_CURRENT_STAGE=declares _route_resolve_max_turns)"
 
 assert_eq "a partial declaration leaves the undeclared knobs on the constant" \
     "900|0" \
     "$(printf '%s|%s' \
-        "$(ZBUILD_PLUGIN_DIR="$_FIX/partial" _route_resolve_timeout)" \
-        "$(ZBUILD_PLUGIN_DIR="$_FIX/partial" _route_resolve_max_turns)")"
+        "$(ZBUILD_CURRENT_STAGE=partial _route_resolve_timeout)" \
+        "$(ZBUILD_CURRENT_STAGE=partial _route_resolve_max_turns)")"
 
 assert_eq "a top-level router: block is NOT the plugin's declaration" \
-    "300" "$(ZBUILD_PLUGIN_DIR="$_FIX/nested" _route_resolve_timeout)"
+    "300" "$(ZBUILD_CURRENT_STAGE=nested _route_resolve_timeout)"
 
 assert_eq "comments on config:/router:/the value do not hide the declaration" \
-    "600" "$(ZBUILD_PLUGIN_DIR="$_FIX/commented" _route_resolve_timeout)"
+    "600" "$(ZBUILD_CURRENT_STAGE=commented _route_resolve_timeout)"
 assert_eq "a later top-level key closes the block (provides.timeout_s is not it)" \
-    "45" "$(ZBUILD_PLUGIN_DIR="$_FIX/commented" _route_resolve_max_turns)"
+    "45" "$(ZBUILD_CURRENT_STAGE=commented _route_resolve_max_turns)"
 
 assert_eq "a comment BETWEEN knobs does not drop the ones after it" \
     "600|45" \
     "$(printf '%s|%s' \
-        "$(ZBUILD_PLUGIN_DIR="$_FIX/interleaved" _route_resolve_timeout)" \
-        "$(ZBUILD_PLUGIN_DIR="$_FIX/interleaved" _route_resolve_max_turns)")"
+        "$(ZBUILD_CURRENT_STAGE=interleaved _route_resolve_timeout)" \
+        "$(ZBUILD_CURRENT_STAGE=interleaved _route_resolve_max_turns)")"
 
 # ─── SPEC-3 env beats the manifest ───────────────────────────────────────────
 print_test_section "[SPEC-3] the operator env knob still wins over the manifest"
 
 assert_eq "ZBUILD_ROUTER_TIMEOUT beats manifest timeout_s" \
-    "42" "$(ZBUILD_PLUGIN_DIR="$_FIX/declares" ZBUILD_ROUTER_TIMEOUT=42 _route_resolve_timeout)"
+    "42" "$(ZBUILD_CURRENT_STAGE=declares ZBUILD_ROUTER_TIMEOUT=42 _route_resolve_timeout)"
 assert_eq "ZBUILD_ROUTER_MAX_TURNS beats manifest max_turns" \
-    "7" "$(ZBUILD_PLUGIN_DIR="$_FIX/declares" ZBUILD_ROUTER_MAX_TURNS=7 _route_resolve_max_turns)"
+    "7" "$(ZBUILD_CURRENT_STAGE=declares ZBUILD_ROUTER_MAX_TURNS=7 _route_resolve_max_turns)"
 
 # ─── SPEC-4 template beats the manifest ──────────────────────────────────────
 print_test_section "[SPEC-4] the template accessor still wins over the manifest"
@@ -204,9 +212,9 @@ template_stage_router_timeout()   { printf '111\n'; }
 template_stage_router_max_turns() { printf '12\n'; }
 
 assert_eq "template timeout_s wins over manifest timeout_s" \
-    "111" "$(ZBUILD_CURRENT_STAGE=fixture ZBUILD_PLUGIN_DIR="$_FIX/declares" _route_resolve_timeout)"
+    "111" "$(ZBUILD_CURRENT_STAGE=fixture _route_resolve_timeout)"
 assert_eq "template max_turns wins over manifest max_turns" \
-    "12" "$(ZBUILD_CURRENT_STAGE=fixture ZBUILD_PLUGIN_DIR="$_FIX/declares" _route_resolve_max_turns)"
+    "12" "$(ZBUILD_CURRENT_STAGE=fixture _route_resolve_max_turns)"
 
 # ─── SPEC-5 the env-vs-template audit event is unchanged ─────────────────────
 print_test_section "[SPEC-5] router.*.override_ignored still fires for env-vs-template"
@@ -215,7 +223,7 @@ _EV_LOG="$TEST_TEMP_DIR/override-events.txt"
 : > "$_EV_LOG"
 eb_emit_event() { printf '%s\n' "$*" >> "$_EV_LOG"; }
 
-ZBUILD_CURRENT_STAGE=fixture ZBUILD_PLUGIN_DIR="$_FIX/declares" \
+ZBUILD_CURRENT_STAGE=fixture \
     ZBUILD_ROUTER_TIMEOUT=999 _route_resolve_timeout >/dev/null
 assert_contains "env-vs-template override_ignored event still emitted" \
     "$(cat "$_EV_LOG")" "router.timeout.override_ignored"
@@ -224,26 +232,28 @@ assert_contains "the event reports the applied (template) value" \
 
 # A manifest value LOSING to env or template is not an override_ignored case:
 # the manifest is the default, and a default being replaced is the design.
+# Here the template gives no value.
+unset -f template_stage_router_timeout template_stage_router_max_turns
 : > "$_EV_LOG"
-ZBUILD_PLUGIN_DIR="$_FIX/declares" ZBUILD_ROUTER_TIMEOUT=999 _route_resolve_timeout >/dev/null
+ZBUILD_CURRENT_STAGE=declares ZBUILD_ROUTER_TIMEOUT=999 _route_resolve_timeout >/dev/null
 assert_eq "manifest-loses-to-env emits no override_ignored event" \
     "" "$(cat "$_EV_LOG")"
 
-unset -f template_stage_router_timeout template_stage_router_max_turns eb_emit_event
+unset -f eb_emit_event
 
 # ─── SPEC-6 a malformed declaration never reaches the router ─────────────────
 print_test_section "[SPEC-6] malformed manifest values fall back, never propagate"
 
 assert_eq "non-numeric timeout_s falls to the constant" \
-    "300" "$(ZBUILD_PLUGIN_DIR="$_FIX/malformed" _route_resolve_timeout)"
+    "300" "$(ZBUILD_CURRENT_STAGE=malformed _route_resolve_timeout)"
 assert_eq "out-of-range max_turns falls to the constant" \
-    "0" "$(ZBUILD_PLUGIN_DIR="$_FIX/malformed" _route_resolve_max_turns)"
+    "0" "$(ZBUILD_CURRENT_STAGE=malformed _route_resolve_max_turns)"
 
 # ─── SPEC-7 the ADR-029 escalation override still outranks everything ────────
 print_test_section "[SPEC-7] ZBUILD_ROUTER_MAX_TURNS_OVERRIDE still outranks all layers"
 
 assert_eq "cycle-orchestrator escalation beats template, env AND manifest" \
-    "88" "$(ZBUILD_PLUGIN_DIR="$_FIX/declares" ZBUILD_ROUTER_MAX_TURNS=7 \
+    "88" "$(ZBUILD_CURRENT_STAGE=declares ZBUILD_ROUTER_MAX_TURNS=7 \
         ZBUILD_ROUTER_MAX_TURNS_OVERRIDE=88 _route_resolve_max_turns)"
 
 # ─── SPEC-7b the 0-sentinel names the source that declared it ────────────────
@@ -255,15 +265,16 @@ print_test_section "[SPEC-7b] a manifest-declared max_turns: 0 classifies as 'ma
 mkdir -p "$_FIX/sentinel"
 printf 'id: sentinel\nkind: agent\nconfig:\n  router:\n    max_turns: 0\n' \
     > "$_FIX/sentinel/manifest.yaml"
+    zb_test_stage_of "$_FIX/sentinel/manifest.yaml"
 
 assert_eq "the sentinel resolves to 0 from the manifest" \
-    "0" "$(ZBUILD_PLUGIN_DIR="$_FIX/sentinel" _route_resolve_max_turns)"
+    "0" "$(ZBUILD_CURRENT_STAGE=sentinel _route_resolve_max_turns)"
 assert_eq "and the telemetry names the manifest, not the default" \
-    "manifest" "$(ZBUILD_PLUGIN_DIR="$_FIX/sentinel" _route_classify_max_turns_source)"
+    "manifest" "$(ZBUILD_CURRENT_STAGE=sentinel _route_classify_max_turns_source)"
 assert_eq "a plugin declaring nothing still classifies as default" \
-    "default" "$(ZBUILD_PLUGIN_DIR="$_FIX/silent" _route_classify_max_turns_source)"
+    "default" "$(ZBUILD_CURRENT_STAGE=silent _route_classify_max_turns_source)"
 assert_eq "an env 0 still classifies as env, even with a manifest 0 present" \
-    "env" "$(ZBUILD_PLUGIN_DIR="$_FIX/sentinel" ZBUILD_ROUTER_MAX_TURNS=0 \
+    "env" "$(ZBUILD_CURRENT_STAGE=sentinel ZBUILD_ROUTER_MAX_TURNS=0 \
         _route_classify_max_turns_source)"
 
 # ─── SPEC-8 the reader addresses the block by path ───────────────────────────
@@ -292,6 +303,7 @@ assert_eq "[SPEC-8b] the value is read" "45" "$_v8b"
 assert_eq "[SPEC-8b] …by the shell, with no awk" "0" "$(grep -c . "$_AWK_LOG" || true)"
 mkdir -p "$_FIX/twice"
 printf 'id: twice\nkind: agent\nconfig:\n  router:\n    timeout_s: 200\n    timeout_s: 300\n' > "$_FIX/twice/manifest.yaml"
+zb_test_stage_of "$_FIX/twice/manifest.yaml"
 assert_eq "[SPEC-8b] a key declared twice reads its first value" \
     "200" "$(manifest_router_knob "$_FIX/twice/manifest.yaml" timeout_s)"
 
@@ -310,6 +322,7 @@ _write_manifest() {  # <router-block-body> → manifest path
         printf 'hooks:\n  run: vm_run\n'
         printf 'config:\n  router:\n%s' "$body"
     } > "$dir/manifest.yaml"
+    zb_test_stage_of "$dir/manifest.yaml"
     printf '%s' "$dir/manifest.yaml"
 }
 

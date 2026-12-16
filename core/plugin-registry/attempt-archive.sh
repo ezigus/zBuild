@@ -21,6 +21,9 @@
 
 [[ -n "${_ZBUILD_ATTEMPT_ARCHIVE_LOADED:-}" ]] && return 0
 _ZBUILD_ATTEMPT_ARCHIVE_LOADED=1
+# A stage's file and the plugin it runs (ADR-078).
+# shellcheck source=/dev/null
+declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/manifest-index.sh"
 
 # shellcheck source=output-paths.sh
 [[ "${BASH_SOURCE[0]}" == */* ]] && _att_dir="${BASH_SOURCE[0]%/*}" || _att_dir="."
@@ -61,9 +64,10 @@ attempt_latest_copy() {
 #   P<TAB><raw path>   every declared output path, unresolved
 #   S<TAB><basename>   an output marked `summary: true` — narrative, never work
 #   X<TAB><basename>   the result file (`primary: true`) — what the try did
-#   H<TAB><raw path>   an output marked `handoff: true` — where a try that
-#                      changed nothing hands its findings on (#2565)
-#   R                  capabilities.writes_repository: true
+#   R                  capabilities.writes_repository: true (read from the
+#                      plugin's manifest: _attempt_writes_repo_v)
+#   K<TAB><raw path>   a records output (type records.json@…): its records,
+#                      its answers — work for any stage (audit C2)
 # A dispatch asks three times (fingerprint before, fingerprint after, archive),
 # so the last manifest's answer is kept; manifests do not change during a run.
 _ATT_FACTS_FOR=""
@@ -72,21 +76,21 @@ _ATT_FACTS=""
 # in the stage's own process, three times a dispatch.
 _attempt_manifest_facts_read_v() {
     local -n _amf="$1"
-    local line l in_out=0 in_cap=0 p="" s=0 x=0 h=0 out=""
+    local line l in_out=0 in_cap=0 p="" s=0 x=0 k=0 out=""
     [[ -f "$2" && -r "$2" ]] || { _amf=""; return 0; }
     while IFS= read -r line || [[ -n "$line" ]]; do
         if [[ "$line" =~ ^outputs:[[:space:]]*$ ]]; then in_out=1; in_cap=0; continue; fi
         if [[ "$line" =~ ^capabilities:[[:space:]]*$ || "$line" =~ ^[a-zA-Z_] ]]; then
-            if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; (( h )) && out+="H"$'\t'"$p"$'\n'; fi
-            p=""; s=0; x=0; h=0
+            if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; (( k )) && out+="K"$'\t'"$p"$'\n'; fi
+            p=""; s=0; x=0; k=0
             if [[ "$line" =~ ^capabilities:[[:space:]]*$ ]]; then in_cap=1; in_out=0; continue; fi
             in_out=0; in_cap=0
         fi
         (( in_cap )) && [[ "$line" =~ ^[[:space:]]+writes_repository:[[:space:]]*true[[:space:]]*(#.*)?$ ]] && out+="R"$'\n'
         (( in_out )) || continue
         if [[ "$line" =~ ^[[:space:]]*-[[:space:]]+id: ]]; then
-            if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; (( h )) && out+="H"$'\t'"$p"$'\n'; fi
-            p=""; s=0; x=0; h=0
+            if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; (( k )) && out+="K"$'\t'"$p"$'\n'; fi
+            p=""; s=0; x=0; k=0
         fi
         if [[ "$line" =~ ^[[:space:]]+path:[[:space:]]* ]]; then
             l="${line:${#BASH_REMATCH[0]}}"
@@ -95,11 +99,24 @@ _attempt_manifest_facts_read_v() {
         fi
         [[ "$line" =~ ^[[:space:]]+summary:[[:space:]]*true ]] && s=1
         [[ "$line" =~ ^[[:space:]]+primary:[[:space:]]*true ]] && x=1
-        [[ "$line" =~ ^[[:space:]]+handoff:[[:space:]]*true ]] && h=1
+        [[ "$line" =~ ^[[:space:]]+type:[[:space:]]*[\"\']?records\.json@ ]] && k=1
     done < "$2"
-    if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; (( h )) && out+="H"$'\t'"$p"$'\n'; fi
+    if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; (( k )) && out+="K"$'\t'"$p"$'\n'; fi
     while [[ "$out" == *$'\n' ]]; do out="${out%$'\n'}"; done
     _amf="$out"
+}
+
+# _attempt_writes_repo_v <var> <plugin_dir> — 1 when the plugin's code writes
+# the repository (capabilities.writes_repository, its manifest: ADR-078 §2),
+# else 0; the last plugin's answer kept.
+_ATT_REPO_FOR="" _ATT_REPO=0
+_attempt_writes_repo_v() {
+    if [[ "$2" != "$_ATT_REPO_FOR" ]]; then
+        local _awr=""; _attempt_manifest_facts_read_v _awr "$2/manifest.yaml"
+        _ATT_REPO=0; [[ $'\n'"$_awr"$'\n' == *$'\nR\n'* ]] && _ATT_REPO=1
+        _ATT_REPO_FOR="$2"
+    fi
+    printf -v "$1" '%s' "$_ATT_REPO"
 }
 
 _attempt_manifest_facts_v() {
@@ -123,15 +140,15 @@ attempt_outputs_fingerprint() {
     return 0
 }
 
-# attempt_outputs_fingerprint_v <var> <plugin_dir> <state_file> [before] — the
+# attempt_outputs_fingerprint_v <var> <plugin_dir> <state_file> [before] [stage] — the
 # same, into <var>: the engine takes it on every run hook, and a `$( )` around
 # it copied the whole engine shell (ADR-065 §5).
 attempt_outputs_fingerprint_v() {
     local -n _fp_var="$1"; shift
     _fp_var=""
     local _fp_pdir="${1:-}" _fp_sf="${2:-}" _fp_before="${3:-}"
-    local manifest="$_fp_pdir/manifest.yaml"
-    [[ -s "$manifest" ]] || return 0
+    # ADR-078: the outputs are the stage's, in its stage file.
+    local manifest=""; _inputs_stage_manifest_v manifest "${4:-${ZBUILD_CURRENT_STAGE:-}}" 2>/dev/null || return 0
     declare -F _registry_resolve_output_path >/dev/null 2>&1 || return 0
     local _fp_sd _fp_ad
     if [[ -n "$_fp_sf" ]]; then _fp_sd="."; [[ "$_fp_sf" == */* ]] && _fp_sd="${_fp_sf%/*}"
@@ -164,7 +181,8 @@ attempt_outputs_fingerprint_v() {
     # declared outputs are reports of it. One more line fingerprints the tree:
     # HEAD, the status, and the diff against HEAD. No readable HEAD → no line,
     # and the outputs decide as for any other stage.
-    if [[ $'\n'"$facts"$'\n' == *$'\nR\n'* ]]; then
+    local _fp_repo=0; [[ -n "$_fp_pdir" ]] && _attempt_writes_repo_v _fp_repo "$_fp_pdir"
+    if (( _fp_repo )); then
         local repo="${ZBUILD_REPO_ROOT:-}" head st df
         if [[ -n "$repo" ]] && head="$(git -C "$repo" rev-parse HEAD 2>/dev/null)" && [[ -n "$head" ]]; then
             st="$(git -C "$repo" status --porcelain -uall 2>/dev/null || true)"
@@ -212,17 +230,14 @@ attempt_outputs_fingerprint_v() {
 # [before] is attempt_outputs_fingerprint taken before the run hook (#2186).
 # Leaves whether this attempt changed its work in _ATTEMPT_LAST_PROGRESS
 # (true|false; empty when there was nothing to compare): the engine's retry
-# reads it in the same shell (stage_retry_next, #2439). #2627: whether it
-# changed its work itself — its files, not only new findings about them — in
-# _ATTEMPT_LAST_WORK_CHANGED (true|false|empty), what a done answer counts.
+# reads it in the same shell (stage_retry_next, #2439).
 attempt_archive_outputs() {
-    _ATTEMPT_LAST_PROGRESS=""; _ATTEMPT_LAST_WORK_CHANGED=""
+    _ATTEMPT_LAST_PROGRESS=""
     local plugin_dir="${1:-}" state_file="${2:-}" stage="${3:-}" rc="${4:-}" before="${5:-}"
     [[ -n "$plugin_dir" && -n "$stage" ]] || return 0
     declare -F _registry_resolve_output_path >/dev/null 2>&1 || return 0
 
-    local manifest="$plugin_dir/manifest.yaml"
-    [[ -s "$manifest" ]] || return 0
+    local manifest=""; _inputs_stage_manifest_v manifest "$stage" 2>/dev/null || return 0   # ADR-078
 
     local state_dir artifact_dir
     if [[ -n "$state_file" ]]; then state_dir="."; [[ "$state_file" == */* ]] && state_dir="${state_file%/*}"
@@ -250,11 +265,15 @@ attempt_archive_outputs() {
     # an old attempt wants. _registry_output_path_rows drops those by design (it
     # serves the fail-closed presence scan), so this reads the block itself —
     # one awk per dispatch, no shared index state to be warm or cold.
-    local _facts _paths="" _notwork="" _fk _fv _repo_stage=0
+    local _facts _paths="" _notwork="" _recs=$'\n' _fk _fv _repo_stage=0
     _attempt_manifest_facts_v _facts "$manifest"
     while IFS=$'\t' read -r _fk _fv; do
-        case "$_fk" in P) _paths+="$_fv"$'\n' ;; S|X) _notwork+="$_fv"$'\n' ;; R) _repo_stage=1 ;; esac
+        case "$_fk" in
+            P) _paths+="$_fv"$'\n' ;; S|X) _notwork+="$_fv"$'\n' ;;
+            K) _registry_resolve_output_path_v _fv "$_fv" "$state_dir" "$artifact_dir"; _recs+="${_fv##*/}"$'\n' ;;
+        esac
     done <<< "$_facts"
+    _attempt_writes_repo_v _repo_stage "$plugin_dir"
     [[ -n "$_paths" ]] || { rmdir "$_dest" 2>/dev/null || true; return 0; }
 
     local raw resolved copied=0
@@ -288,14 +307,15 @@ attempt_archive_outputs() {
     local _unchanged="" _name _was _now _state _progress="" _after _bn _bs
     if [[ -n "$before" ]]; then
         # ADR-054 §6a (#2586): a stage that writes the repository made
-        # progress only when its tracked files changed (__repository__).
+        # progress only when its tracked files (__repository__) or its records
+        # changed (audit C2: a finding raised, a record moved, an answer).
         # Any other stage: a declared output other than its summary and its
-        # result, a cut-off call's saved steps (#2454: it resumes from them),
-        # or (below, #2460) new findings about its own work. The notes are
-        # run state: never.
+        # result — its records among them — or a cut-off call's saved steps
+        # (#2454: it resumes from them). The notes are run state: never, and
+        # findings in a result count for nothing: a stage's findings are records.
         _notwork+="__notes__"$'\n'
         _progress=false
-        attempt_outputs_fingerprint_v _after "$plugin_dir" "$state_file" "$before"
+        attempt_outputs_fingerprint_v _after "$plugin_dir" "$state_file" "$before" "$stage"
         while IFS=$'\t' read -r _name _now; do
             [[ -n "$_name" ]] || continue
             _was=""
@@ -306,29 +326,11 @@ attempt_archive_outputs() {
             elif [[ "$_now" == "$_was" ]]; then _state="unchanged"; _unchanged+="${_unchanged:+,}$_name"
             else _state="changed"; fi
             if [[ "$_state" == "changed" ]]; then
-                if (( _repo_stage )); then [[ "$_name" == "__repository__" ]] && _progress=true
+                if (( _repo_stage )); then [[ "$_name" == "__repository__" || "$_recs" == *$'\n'"$_name"$'\n'* ]] && _progress=true
                 elif [[ $'\n'"$_notwork" != *$'\n'"$_name"$'\n'* ]]; then _progress=true; fi
             fi
             _outputs+=("$_name" "$_state")
         done <<< "$_after"
-    fi
-    _ATTEMPT_LAST_WORK_CHANGED="$_progress"
-    # #2460: a try that changed no file but whose result names a problem with
-    # its own work its last try did not — build said done with its test still
-    # red, a check found something new — left its next try something to act
-    # on. The same findings again, or none, is no progress. One jq per result,
-    # and only on a try that otherwise made none.
-    if [[ "$_progress" == false ]] && (( ! _repo_stage )); then
-        local _xk _xb _xnow _xprev _xpf="" _xnf=""
-        while IFS=$'\t' read -r _xk _xb; do
-            [[ "$_xk" == X && -n "$_xb" && -s "$_dest/$_xb" ]] || continue
-            _xnow="$_dest/$_xb"; _xprev="$_base/iter-${_iter}-attempt-${_n}/$_xb"; _xpf=""
-            _xnf="$(jq -c '[(.data.findings // .findings // [])[]? | (.text? // .)]' "$_xnow" 2>/dev/null || true)"
-            [[ -n "$_xnf" && "$_xnf" != "[]" ]] || continue
-            [[ "$_n" -gt 0 && -s "$_xprev" ]] \
-                && _xpf="$(jq -c '[(.data.findings // .findings // [])[]? | (.text? // .)]' "$_xprev" 2>/dev/null || true)"
-            if [[ "$_xnf" != "$_xpf" ]]; then _progress=true; _outputs+=("__findings__" "changed"); fi
-        done <<< "$_facts"
     fi
     _ATTEMPT_LAST_PROGRESS="$_progress"
     # One jq for the whole record: the outputs go in as name/state pairs, and

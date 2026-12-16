@@ -64,7 +64,7 @@ _run() {   # <case> <policy> [VAR=value...] — one pr stage run on its own bran
     git -C "$R" checkout -q main && git -C "$R" checkout -q -B "$b" main
     printf 'work %s\n' "$c" > "$R/work-$c.txt"; git -C "$R" add -A; git -C "$R" commit -qm "work $c"
     printf '{"issue":2652,"branch":"%s"}\n' "$b" > "$d/pipeline-state.json"
-    printf '{"inputs":{}}\n' > "$d/si.json"
+    zb_test_stage_index "$d/si.json"
     : > "$LOG"
     ( cd "$R" || exit 1
       unset ZBUILD_STATE_FILE ZBUILD_PR_HANDOFF ZBUILD_PR_DELIVER ZBUILD_RUN_LOOPS_PASSED ZBUILD_STAGE_REQUIRES_MET
@@ -123,7 +123,7 @@ git -C "$R" checkout -q -B zbuild/issue-2652-d-ahead main
 printf 'tested\n' > "$R/t.txt"; git -C "$R" add -A; git -C "$R" commit -qm tested
 _tested="$(git -C "$R" rev-parse HEAD)"; printf 'untested\n' > "$R/u.txt"; git -C "$R" add -A; git -C "$R" commit -qm untested
 git -C "$R" push -q origin zbuild/issue-2652-d-ahead; git -C "$R" reset -q --hard "$_tested"
-_d="$TEST_TEMP_DIR/run-d-ahead"; mkdir -p "$_d/artifacts"; printf '{"issue":2652,"branch":"zbuild/issue-2652-d-ahead"}\n' > "$_d/pipeline-state.json"; printf '{"inputs":{}}\n' > "$_d/si.json"; : > "$LOG"
+_d="$TEST_TEMP_DIR/run-d-ahead"; mkdir -p "$_d/artifacts"; printf '{"issue":2652,"branch":"zbuild/issue-2652-d-ahead"}\n' > "$_d/pipeline-state.json"; zb_test_stage_index "$_d/si.json"; : > "$LOG"
 ( cd "$R" || exit 1; unset ZBUILD_STATE_FILE ZBUILD_RUN_LOOPS_PASSED
   export PATH="$BIN:$PATH" ZBUILD_STAGE_INPUTS="$_d/si.json" ZBUILD_DRY_RUN=0 ZBUILD_REPO_ROOT="$R" ZBUILD_PR_DELIVER=merge \
       ZBUILD_STAGE_REQUIRES_MET=yes ZBUILD_RUN_BRANCH=zbuild/issue-2652-d-ahead ZBUILD_BRANCH=zbuild/issue-2652-d-ahead
@@ -135,7 +135,7 @@ assert_eq "[HO4] ...with no gh pr call" "0" "$(_gh '(create|merge)')"
 
 _deliver() {   # <branch> [route] — a delivery run (merge by default) on <branch> as it stands; prints outcome|reason
     local b="$1" route="${2:-merge}" d="$TEST_TEMP_DIR/run-${1##*/}-${2:-merge}"; mkdir -p "$d/artifacts"
-    printf '{"issue":2652,"branch":"%s"}\n' "$b" > "$d/pipeline-state.json"; printf '{"inputs":{}}\n' > "$d/si.json"; : > "$LOG"
+    printf '{"issue":2652,"branch":"%s"}\n' "$b" > "$d/pipeline-state.json"; zb_test_stage_index "$d/si.json"; : > "$LOG"
     ( cd "$R" || exit 1; unset ZBUILD_STATE_FILE ZBUILD_RUN_LOOPS_PASSED
       export PATH="$BIN:$PATH" ZBUILD_STAGE_INPUTS="$d/si.json" ZBUILD_DRY_RUN=0 ZBUILD_REPO_ROOT="$R" ZBUILD_PR_DELIVER="$route" \
           ZBUILD_STAGE_REQUIRES_MET=yes ZBUILD_RUN_BRANCH="$b" ZBUILD_BRANCH="$b"

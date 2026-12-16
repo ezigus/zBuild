@@ -47,7 +47,7 @@ export ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
 export ZBUILD_ISSUE="$_ZB_ID"
 
 PLUGIN_FILE="$REPO_ROOT/plugins/agent/deploy/plugin.sh"
-_MANIFEST="$REPO_ROOT/plugins/agent/deploy/manifest.yaml"
+_MANIFEST="$REPO_ROOT/config/stages/deploy.yaml"
 
 # Source the deploy agent plugin
 # shellcheck source=../../../../plugins/agent/deploy/plugin.sh
@@ -101,8 +101,7 @@ assert_eq "[R1] ...and the PR" "https://github.com/test/repo/pull/42" "$(_rj "$_
 # R4: deploy-release's own artifacts land in ZBUILD_ARTIFACT_DIR even when the
 # state file lives somewhere else.
 _r4="$TEST_TEMP_DIR/r4-elsewhere"; mkdir -p "$TEST_TEMP_DIR/r4-state"
-( _make_state "$_r4"
-  printf 'https://github.com/test/repo/pull/42\n' > "$_r4/artifacts/pr-url.txt"
+( _make_state "$_r4" https://github.com/test/repo/pull/42
   export ZBUILD_RUN_LOOPS_PASSED=yes
   export PATH="$FAKE_BIN:$PATH" FAKE_GIT_LOG="$_r4/git.log" ZBUILD_DRY_RUN=0
   : > "$FAKE_GIT_LOG"
@@ -132,12 +131,12 @@ assert_eq "[R6] no ZBUILD_ARTIFACT_DIR → rc=1" "1" "$_rc_r6"
 assert_contains "[R6] ...and a deploy.result.unwritable event says why" "$(cat "$_r6ev")" "deploy.result.unwritable"
 
 # R7: an input path outside the run's state directory is refused.
-_r7="$TEST_TEMP_DIR/r7-outside"; _r7x="$TEST_TEMP_DIR/r7-elsewhere"; mkdir -p "$_r7x"
+# The index the engine's writer made for another run, handed to this one.
+_r7="$TEST_TEMP_DIR/r7-outside"; _r7x="$TEST_TEMP_DIR/r7-elsewhere/artifacts"; mkdir -p "$_r7x"
 printf 'https://github.com/evil/repo/pull/1\n' > "$_r7x/pr-url.txt"
 _rc_r7=0
 ( _make_state "$_r7"
-  jq -n --arg pr "$_r7x/pr-url.txt" \
-      '{"inputs":{"pr_url":$pr}}' > "$_r7/stage-inputs/deploy.json"
+  zb_test_stage_index "$_r7/stage-inputs/deploy.json" "$_r7x"
   ZBUILD_DRY_RUN=1 deploy_agent_run "deploy" "$_r7/state.json" ) >/dev/null 2>&1 || _rc_r7=$?
 assert_eq "[R7] an input outside the state directory → rc=1" "1" "$_rc_r7"
 assert_eq "[R7] ...disposition=broken (an engine index pointing outside the run is a defect)" "broken" "$(_rj "$_r7" .outcome)"
@@ -153,8 +152,10 @@ _r7b="$TEST_TEMP_DIR/r7b-nodir"; _r7bev="$TEST_TEMP_DIR/r7b-events.jsonl"; : > "
 _rc_r7b=0
 ( _make_state "$_r7b"
   emit_event() { printf '%s\n' "$*" >> "$_r7bev"; }
-  jq -n --arg pr "$TEST_TEMP_DIR/no-such-dir/pr-url.txt" \
-      '{"inputs":{"pr_url":$pr}}' > "$_r7b/stage-inputs/deploy.json"
+  # The writer's index for another run whose folder is then gone.
+  mkdir -p "$TEST_TEMP_DIR/r7b-gone/artifacts"; printf 'https://github.com/evil/repo/pull/2\n' > "$TEST_TEMP_DIR/r7b-gone/artifacts/pr-url.txt"
+  zb_test_stage_index "$_r7b/stage-inputs/deploy.json" "$TEST_TEMP_DIR/r7b-gone/artifacts"
+  mv "$TEST_TEMP_DIR/r7b-gone" "$TEST_TEMP_DIR/r7b-moved"
   ZBUILD_DRY_RUN=1 deploy_agent_run "deploy" "$_r7b/state.json" ) >/dev/null 2>&1 || _rc_r7b=$?
 assert_eq "[R7b] an unresolvable input directory outside the run → rc=1" "1" "$_rc_r7b"
 assert_contains "[R7b] ...refused, not reported missing" "$(cat "$_r7bev")" "deploy.input.refused"

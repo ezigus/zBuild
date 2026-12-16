@@ -17,7 +17,7 @@ Anywhere else is out of bounds. That is what makes a declared output enforceable
 ## The per-stage scratch dir
 
 ```
-$ZBUILD_STATE_DIR/scratch/<stage>[-<map_element>]
+$ZBUILD_STATE_DIR/scratch/<stage>
 ```
 
 Created 0700 at dispatch, one per stage. Three properties matter:

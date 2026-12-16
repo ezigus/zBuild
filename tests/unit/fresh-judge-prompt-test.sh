@@ -19,8 +19,9 @@
 # J2 [change] a building call's prompt keeps its notes, its cut-off list, its
 #             notes file and the confirm rule
 # J3 [change] a stage with no tools is fresh in every call
-# J4 [change] every judging call composes fresh: intake (both calls), design's
-#             check, test-author's check, build's step check, issue-check,
+# J4 [change] every judging call composes fresh: intake (its three calls; its
+#             repository check, audit E), design's
+#             check, test-author's check, build's step check,
 #             issue-acceptance, review-lens, monitor; the building calls (design,
 #             test-author's writing call, build) do not
 set -uo pipefail
@@ -76,7 +77,7 @@ _lacks "[J1] composing from parts, fresh holds no notes either" "$_partsf" "OLD_
 assert_contains "[J1] ...and says to write the whole answer" "$_partsf" "Write your whole answer"
 
 # ── J3 ───────────────────────────────────────────────────────────────────────
-_blocks intake "$REPO_ROOT/plugins/agent/intake/manifest.yaml"
+_blocks intake "$REPO_ROOT/config/stages/intake.yaml"
 _nt="$(stage_prompt_compose_text "own text" "judged text" "limits text" 2>/dev/null)"
 _lacks "[J3] a stage with no tools gets no notes" "$_nt" "OLD_NOTES_MARKER"
 _lacks "[J3] ...and is not told to confirm earlier work" "$_nt" "confirm it and finish"
@@ -99,7 +100,7 @@ _site_fresh "intake (its requirements and their check)" plugins/agent/intake/lib
 _site_fresh "design's check" plugins/agent/design/lib/validate.sh fresh
 _site_fresh "test-author's check" plugins/agent/test-author/lib/reply.sh fresh
 _site_fresh "build's step check" plugins/agent/build/lib/steps.sh fresh
-_site_fresh "issue-check" plugins/agent/issue-check/plugin.sh fresh
+_site_fresh "intake's repository check" plugins/agent/intake/lib/repo-check.sh fresh
 _site_fresh "issue-acceptance" plugins/agent/issue-acceptance/plugin.sh fresh
 _site_fresh "review-lens" plugins/agent/review-lens/plugin.sh fresh
 _site_fresh "monitor" plugins/agent/monitor/plugin.sh fresh

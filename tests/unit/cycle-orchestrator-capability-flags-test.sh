@@ -21,6 +21,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
 print_test_header "cycle-orchestrator — capability flags (ADR-047 §4)"
 setup_test_env "cycle-capability-flags"
 
@@ -57,6 +59,7 @@ capabilities:
     artifact: tester-results.json
     field: failed
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/tool/tester-stage/manifest.yaml"
 
 # Site-2 producer: declares produces_commits
 cat > "$PLUGINS_ROOT/agent/builder-stage/manifest.yaml" <<'EOF'
@@ -78,6 +81,7 @@ capabilities:
   produces_commits: true
   empty_diff_legitimate: true
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/agent/builder-stage/manifest.yaml"
 
 # Fictitious stage for [SPEC-4]: declares detailed_failure_count
 cat > "$PLUGINS_ROOT/agent/frobnicate/manifest.yaml" <<'EOF'
@@ -100,6 +104,7 @@ capabilities:
     artifact: frobnicate-results.json
     field: failed
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/agent/frobnicate/manifest.yaml"
 
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
 
@@ -170,6 +175,7 @@ outputs:
     required: true
     primary: true
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/tool/no-cap-stage/manifest.yaml"
 # Override dispatch for this stage
 cycle_dispatch_stage() {
     _CYCLE_DISPATCH_VERDICT="fail"
@@ -232,7 +238,8 @@ print_test_section "[SPEC-4] Fictitious stage 'frobnicate' honored, no literal i
 # [SPEC-4a] cycle-orchestrator.sh contains no literal "frobnicate"
 _orch_path="$REPO_ROOT/core/pipeline/cycle-orchestrator.sh"
 _frob_hits=0
-/usr/bin/grep -q "frobnicate" "$_orch_path" 2>/dev/null && _frob_hits=1 || true
+mapfile -t _ep_cycle_orchestrator < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/cycle-orchestrator.sh)
+/usr/bin/grep -q "frobnicate" "${_ep_cycle_orchestrator[@]}" 2>/dev/null && _frob_hits=1 || true
 assert_eq "[SPEC-4a] cycle-orchestrator.sh has zero 'frobnicate' literals" \
     "0" "$_frob_hits"
 

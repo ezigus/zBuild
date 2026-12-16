@@ -19,6 +19,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
+source $REPO_ROOT/scripts/lib/record-file.sh
 print_test_header "build_test_cycle: real targeted re-run confirmed by the stage (#846, #2144)"
 setup_test_env "build-test-cycle-targeted-846"
 
@@ -69,6 +70,8 @@ printf '{"schema_version":1,"status":"in_progress"}' > "$ZBUILD_STATE_FILE"
 
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test
 # shellcheck disable=SC1090
 source "$REPO_ROOT/core/pipeline/template.sh"
 # #979: standard.yaml retired. This test drives cycle_orchestrator_run
@@ -93,6 +96,7 @@ cycle_dispatch_stage() {
                 printf '#!/usr/bin/env bash\nexit 0\n' > "$FIXTURE/tests/unit/b.sh"
                 git -C "$FIXTURE" commit -q -am "fix b" 2>/dev/null || true
             fi
+            zb_test_turn "$ad" build
             printf '{"schema_version":1,"verdict":"pass","files_changed":["tests/unit/b.sh"]}' > "$ad/build-summary.json"
             v="pass" ;;
         test)
@@ -105,6 +109,7 @@ cycle_dispatch_stage() {
 }
 
 BANNER_LOG="$TEST_TEMP_DIR/banner.log"
+ZBUILD_RUN_ID=x ZBUILD_STAGE_TRY=1 zb_test_change_record "$ART" tests/unit/b.sh >/dev/null
 set +e
 cycle_orchestrator_run "build_test_cycle" "$ZBUILD_STATE_DIR" "$ZBUILD_STATE_FILE" \
     >"$BANNER_LOG" 2>&1

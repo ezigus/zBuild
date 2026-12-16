@@ -20,6 +20,7 @@ STAGE_SIGNAL_DISPOSITION="interrupted"
 STAGE_SIGNAL_REASON="signal_interrupt"
 _ZB_SIGNAL_PREV=""
 _ZB_SIGNAL_CB=""
+_ZB_SIGNAL_FIRED=0
 
 stage_signal_begin() {
     # One guard at a time: a second begin would save THIS guard's handler as the
@@ -28,7 +29,7 @@ stage_signal_begin() {
         printf 'stage_signal_begin: already guarding (%s) — end it first\n' "$_ZB_SIGNAL_CB" >&2
         return 1
     fi
-    _ZB_SIGNAL_CB="${1:?stage_signal_begin needs a callback}"
+    _ZB_SIGNAL_CB="${1:?stage_signal_begin needs a callback}"; _ZB_SIGNAL_FIRED=0
     _ZB_SIGNAL_PREV="$(trap -p TERM INT)"
     trap '_stage_signal_fire' TERM INT
 }
@@ -37,12 +38,14 @@ _stage_signal_fire() {
     # ADR-054 §7 (#2493): a repeat signal is ignored while this runs, never
     # handled inside it (on bash 5.2 that broke this handler off part-way).
     trap '' INT TERM
+    # Seen by the record take, which then asks the model no more (#2679).
+    _ZB_SIGNAL_FIRED=1
     "$_ZB_SIGNAL_CB" "$STAGE_SIGNAL_DISPOSITION" "$STAGE_SIGNAL_REASON"
 }
 
 stage_signal_end() {
     trap - TERM INT
     [[ -n "$_ZB_SIGNAL_PREV" ]] && eval "$_ZB_SIGNAL_PREV"
-    _ZB_SIGNAL_PREV=""; _ZB_SIGNAL_CB=""
+    _ZB_SIGNAL_PREV=""; _ZB_SIGNAL_CB=""; _ZB_SIGNAL_FIRED=0
     return 0
 }

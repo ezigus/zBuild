@@ -15,6 +15,11 @@
 # B6 (#1138, ADR-040): build_test_cycle converges when every gate named by exit_when passes (#2368)
 # — the stub drives the decomposed gate roster.
 # #2191: SPEC-5/6/7 moved to core-pipeline-cycle-reuse-and-route-back-test.sh.
+# SPEC-3b/3c/3d [change] (D, decided with the user 2026-12-14) on a tree build
+#     did not change, a member nothing waits on is not run again (skipped, never
+#     a verdict copied, #2117/#2170 gone); the failing gate's finding waits on build
+# SPEC-3f [change] a round in which build changes the code runs test and the
+#     gate again: the new change waits on them
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -87,6 +92,10 @@ assert_contains "[SPEC-1] and it is framed as findings to answer, not passive co
     "$_SUMMARY_BLOCK" "(verdict: fail)"
 
 print_test_section "SPEC-3: empty_diff + gate!=pass ⇒ runs ALL iters → rc=1, outcome unconverged (no early stall-break, #1208)"
+# The run's stages again (SPEC-1 narrowed them): the loop reads its records by
+# them (audit C1).
+_TPL_STAGES=(); _TPL_CYCLES=(); load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1
+unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
 _GATE_VERDICT="fail"
 _run_cycle "stall"
 # #1850 (ADR-054 §4): was rc=2. The loop returns 1 and names the end.
@@ -99,43 +108,22 @@ if grep -q 'cycle.stalled' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; then
 else
     assert_pass "[SPEC-3] no cycle.stalled event (stall-break removed)"
 fi
-# #2117: the iterations still all RUN, but an unchanged tree is not
-# re-VERIFIED. After build reports empty_diff on a fingerprint the previous
-# iteration already verified, every member that PASSED then is reused from
-# that iteration; a member that FAILED re-runs (its iter-aware escalation
-# needs to see ZBUILD_CYCLE_ITER advance). #1840 spent 45 min of tests and
-# 68 min of gate on each of three identical trees.
-_n_test="$(grep -c '"cycle.member.dispatch.complete".*"member":"test"' "$ZBUILD_EVENTS_JSONL" || true)"
-assert_eq "[SPEC-3b] the passing test member is dispatched exactly ONCE across 3 iterations" "1" "$_n_test"
-assert_eq "[SPEC-3c] iterations 2–3 reuse the test member's verdict (2 reuse events)" \
-    "2" "$(grep '"cycle.iteration.reused"' "$ZBUILD_EVENTS_JSONL" | grep -c '"member":"test"' || true)"
-assert_contains "[SPEC-3c] a reuse event names the iteration it reuses" \
-    "$(grep '"cycle.iteration.reused"' "$ZBUILD_EVENTS_JSONL" | sed -n 1p)" '"from_iter":"1"'
-_n_ga="$(grep -c '"cycle.member.dispatch.complete".*"member":"issue-acceptance"' "$ZBUILD_EVENTS_JSONL" || true)"
-# #2170: a failing member on an unchanged tree is reused like a passing one
-# (was: re-dispatched every iteration — the 25-minute suite ran five times to
-# fail identically on #1841).
-assert_eq "[SPEC-3d] the FAILING gate (issue-acceptance) is dispatched once and reused on an unchanged tree" "1" "$_n_ga"
+# D (decided with the user 2026-12-14): the iterations still all RUN, and a
+# member is not run again on a tree build did not change because nothing
+# waits on it — not because an earlier round's verdict is copied (#2117/#2170,
+# gone). #1840 spent 45 min of tests and 68 min of gate on three identical trees.
+_disp() { grep -c '"cycle.member.dispatch.complete".*"member":"'"$1"'"' "$ZBUILD_EVENTS_JSONL" || true; }
+_skips() { jq -r --arg m "$1" 'select(.type == "cycle.member.skipped" and .data.stage == $m) | .data.iter' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tr '\n' ' '; }
+assert_eq "[SPEC-3b] the passing test member is dispatched exactly ONCE across 3 iterations" "1" "$(_disp test)"
+assert_eq "[SPEC-3c] iterations 2–3 skip it: nothing waits on it" "2 3 " "$(_skips test)"
+assert_eq "[SPEC-3c] …no verdict is copied from an earlier round" "0" "$(grep -c '"cycle.iteration.reused"' "$ZBUILD_EVENTS_JSONL" || true)"
+assert_eq "[SPEC-3d] the FAILING gate (issue-acceptance) is dispatched once: its finding waits on build" "1" "$(_disp issue-acceptance)"
 
-print_test_section "SPEC-3f: a tree that CHANGED between iterations is fully re-verified"
+print_test_section "SPEC-3f: a round in which build changes the code is fully re-verified"
 _GATE_VERDICT="fail"
-# The orchestrator reads the fingerprint inside a $( ), so the stub cannot
-# keep a counter in shell state — a file does.
-_FP_COUNTER="$TEST_TEMP_DIR/fp.count"; : > "$_FP_COUNTER"
-if declare -F _cycle_tree_fingerprint >/dev/null 2>&1; then
-    eval "$(declare -f _cycle_tree_fingerprint | sed '1s/^_cycle_tree_fingerprint/_orig_cycle_tree_fingerprint/')"
-fi
-_cycle_tree_fingerprint() { printf 'x\n' >> "$_FP_COUNTER"; printf 'fp-%s' "$(wc -l < "$_FP_COUNTER" | tr -d ' ')"; }
-_run_cycle "changed"
-assert_eq "[SPEC-3f] with a different fingerprint each iteration nothing is reused" \
-    "0" "$(grep -c '"cycle.iteration.reused"' "$ZBUILD_EVENTS_JSONL" || true)"
-assert_eq "[SPEC-3f] the test member ran every iteration (3)" \
-    "3" "$(grep -c '"cycle.member.dispatch.complete".*"member":"test"' "$ZBUILD_EVENTS_JSONL" || true)"
-if declare -F _orig_cycle_tree_fingerprint >/dev/null 2>&1; then
-    eval "$(declare -f _orig_cycle_tree_fingerprint | sed '1s/^_orig_cycle_tree_fingerprint/_cycle_tree_fingerprint/')"
-else
-    unset -f _cycle_tree_fingerprint
-fi
+_BUILD_CHANGES=1 _run_cycle "changed"
+assert_eq "[SPEC-3f] the test member ran every iteration (3): build's new change waits on it" "3" "$(_disp test)"
+assert_eq "[SPEC-3f] …and the gate too" "3" "$(_disp issue-acceptance)"
 
 # #2119: a gate that declares `fault: specification` has said whose problem
 # this is. The route_back edge used to be evaluated only at exhaustion (term_rc

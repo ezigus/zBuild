@@ -198,12 +198,12 @@ _router_rc_classify() {
 # so the helpers degrade to no-ops rather than fabricating a path under cwd
 # (mirrors _zbuild_abort_sentinel_path).
 #
-# The path is scoped PER STAGE. Parallel group members run concurrently in
-# forked subshells (parallel-orchestrator.sh `_parallel_run_member`) but share
+# The path is scoped PER STAGE. A map's stages run concurrently in
+# forked subshells (strategies/map.sh) but share
 # one ZBUILD_STATE_DIR, so a single shared filename would let one member's
 # pre-dispatch clear wipe a sibling's live marker, and let a sibling's rate
 # limit be attributed to the wrong member. Both mis-report which stage needs to
-# wait. ZBUILD_CURRENT_STAGE is exported per member (parallel-orchestrator.sh:146)
+# wait. ZBUILD_CURRENT_STAGE is exported per map stage
 # and per stage on the linear path, so it is the right key.
 #
 # The stage id is interpolated into a filesystem path, so it is constrained to

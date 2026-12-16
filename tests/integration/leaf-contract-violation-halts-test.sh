@@ -33,7 +33,6 @@ STATE_DIR="$TEST_TEMP_DIR/state"
 EVENTS_JSONL="$TEST_TEMP_DIR/events/events.jsonl"
 AFTER_LOG="$TEST_TEMP_DIR/after.log"
 
-export ZBUILD_CONTRACT_VALIDATOR=warn
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
 export ZBUILD_STATE_DIR="$STATE_DIR"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
@@ -56,14 +55,21 @@ requires:
   core: [event-bus]
 provides:
   result_contract: 3
-inputs: []
 outputs:
+  - id: ${id}_summary
+    path: \${artifact_dir}/$id-summary.md
+    type: $id-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: ${fn}_out
     path: \${artifact_dir}/$id-result.json
-    type: json
+    type: ${fn}-out.json@1
+    format: json
     required: true
     primary: true
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     printf '%s() {\n    local d; d="$(dirname "$2")/artifacts"; mkdir -p "$d"\n%s\n}\n' \
         "$fn" "$2" > "$dir/plugin.sh"
 }
@@ -85,6 +91,7 @@ install_template_overlay "$OVERLAY_REPO" leaf-contract-violation leaf-contract-v
 _run() {  # <template> <cycles_enabled>
     rm -rf "$STATE_DIR" "$EVENTS_JSONL"; mkdir -p "$STATE_DIR"; : > "$AFTER_LOG"
     set +e
+    zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
     ( cd "$OVERLAY_REPO" && ZBUILD_CYCLES_ENABLED="$2" \
         bash "$RUNNER" --issue "$_ZB_ID" --template "$1" --no-resume ) \
         >"$TEST_TEMP_DIR/runner.out" 2>"$TEST_TEMP_DIR/runner.err"

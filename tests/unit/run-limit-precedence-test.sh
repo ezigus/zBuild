@@ -24,6 +24,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
 
 print_test_header "run-limit-precedence: max_run_s resolution + platform-free + ADR alignment (#1944)"
 setup_test_env "run-limit-precedence"
@@ -176,7 +178,6 @@ export ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 export ZBUILD_STATE_DIR="$TEST_TEMP_DIR/state-miscfg"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events-miscfg"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 export ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
 export ZBUILD_CYCLES_ENABLED=0
 export ZBUILD_SCOPE_OVERRIDE=1
@@ -331,18 +332,19 @@ _ci_sl="$(grep -v '^[[:space:]]*#' "$STAGE_LIMITS" 2>/dev/null | grep -cE '\$\{?
 assert_eq "[#1944/SPEC-5] stage-limits.sh: no bare \$CI in non-comment code" "0" "$_ci_sl"
 
 # runner.sh: no GITHUB_ACTIONS in code lines (excluding pure comments)
-_ga_rn="$(grep -v '^[[:space:]]*#' "$RUNNER" 2>/dev/null | grep -c 'GITHUB_ACTIONS' || true)"
+mapfile -t _ep_runner < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/runner.sh)
+_ga_rn="$(cat "${_ep_runner[@]}" | grep -v '^[[:space:]]*#' 2>/dev/null | grep -c 'GITHUB_ACTIONS' || true)"
 assert_eq "[#1944/SPEC-5] runner.sh: no GITHUB_ACTIONS in code lines" "0" "$_ga_rn"
 
 # runner.sh: no bare $CI in non-comment code lines
-_ci_rn="$(grep -v '^[[:space:]]*#' "$RUNNER" 2>/dev/null | grep -cE '\$\{?CI\}?[^A-Za-z0-9_]' || true)"
+_ci_rn="$(cat "${_ep_runner[@]}" | grep -v '^[[:space:]]*#' 2>/dev/null | grep -cE '\$\{?CI\}?[^A-Za-z0-9_]' || true)"
 assert_eq "[#1944/SPEC-5] runner.sh: no bare \$CI in non-comment code" "0" "$_ci_rn"
 
 # Additional platform-specific variables — none should appear in limit-resolution code
 for _plat_var in TRAVIS CIRCLECI RUNNER_OS BUILD_BUILDID; do
     _cnt_sl="$(grep -c "$_plat_var" "$STAGE_LIMITS" 2>/dev/null || true)"
     assert_eq "[#1944/SPEC-5] stage-limits.sh: no $_plat_var reference" "0" "$_cnt_sl"
-    _cnt_rn="$(grep -v '^[[:space:]]*#' "$RUNNER" 2>/dev/null | grep -c "$_plat_var" || true)"
+    _cnt_rn="$(cat "${_ep_runner[@]}" | grep -v '^[[:space:]]*#' 2>/dev/null | grep -c "$_plat_var" || true)"
     assert_eq "[#1944/SPEC-5] runner.sh: no $_plat_var in code lines" "0" "$_cnt_rn"
 done
 

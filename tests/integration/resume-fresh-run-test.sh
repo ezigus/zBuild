@@ -24,7 +24,6 @@ source "$REPO_ROOT/core/state/artifact-persist.sh"
 
 print_test_header "resume-fresh-run — a new run never skips a stage on prior output (#1805)"
 setup_test_env "resume-fresh-run-1805"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 _ZB_ID="$(zb_test_issue)"
 
@@ -41,8 +40,8 @@ install_template_overlay "$WORK_REPO" artifact-snapshot-coverage
 # Create mock plugins (intake + cycled for the artifact-snapshot-coverage cyclic fixture;
 # cycled is the member of the cyc cycle stage, declared roles:[builder]).
 # intake declares its role: the fixture stage asks for roles: [intake] (ADR-047 §5).
-mock_plugin_factory "intake" "agent" 0 "" "intake" >/dev/null
-mock_plugin_factory "cycled" "agent" 0 "" "builder" >/dev/null
+mock_plugin_factory "intake" "agent" 0 "" >/dev/null
+mock_plugin_factory "cycled" "agent" 0 "" >/dev/null
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 
 # ── SPEC-12: fresh (non-resume) run dispatches all stages ─────────────────────
@@ -63,7 +62,7 @@ S12_WORK_REPO="$(setup_git_temp_repo resume-fresh-work)"
 # artifact-snapshot-coverage has intake (leaf) + cyc (cycle); that satisfies SPEC-13.
 install_template_overlay "$S12_WORK_REPO" artifact-snapshot-coverage
 # cycled sub-stage of the cyc cycle declares roles:[builder]
-mock_plugin_factory "cycled" "agent" 0 "" "builder" >/dev/null
+mock_plugin_factory "cycled" "agent" 0 "" >/dev/null
 
 # Write intake artifact and snapshot to the state branch so the state looks
 # exactly like a run interrupted after intake (the state that would trigger
@@ -119,7 +118,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S12_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S12_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage --no-resume --issue "$_S12_ID" ) \
@@ -278,7 +276,6 @@ set +e
     ZBUILD_EVENTS_DIR="$_S_FRSH2_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$_S_FRSH2_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage --issue "$_S_FRSH2_ID" ) \

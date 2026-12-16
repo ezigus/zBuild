@@ -1,0 +1,176 @@
+# config/stages/intake.yaml — the intake stage (ADR-078): what it is, sees and
+# makes. The code it runs is the intake plugin (runs:).
+id: intake
+runs: intake
+# #2482 (ADR-001): the ids this stage writes start with it.
+id_prefix: RQ
+description: |
+  First stage of the delivery loop (audit D2/D3: it runs when something waits
+  on it — the issue's text hydrate kept changed, a finding meant for it, or a
+  requirement it left in rejudge). Takes the issue from hydrate's issue-text
+  records, never from GitHub. Captures the goal, strips synthesized
+  pipeline context (sentinel-based sanitization), reads state/platforms.json
+  for platform-aware scope defaults, and writes state/scope-manifest.md +
+  state/intake.md. For an issue run it writes the issue's requirement list
+  with a model call and checks it with a second (#2445, ADR-070 §1).
+
+  Note on `requires.core: [redaction]`: its requirement-list calls go
+  through the router, which redacts every prompt (ADR-043).
+
+# ADR-071: intake is the first stage that calls a model; it reads the issue it
+# fetches itself, and takes only what its own run left (#2445).
+takes:
+  - topic: ask
+    for: "its own latest output, when it runs again"
+
+# #2678 (ADR-077): intake raises the issue's requirements and limits, keeps
+# the issue's text (each version of its title and body; no stage reads its
+# comments) and raises its
+# questions about them as findings. Findings about its records stop the run:
+# what is wrong with them is the issue's words, which a person fixes.
+records:
+  creates: [requirement, finding]
+  reader: lib/reader.sh
+  sees: [issue-text]
+  stops_run: true
+  kinds:
+    finding:
+      description: "intake's questions about the issue: a part it could read more than one way, with the reading it took; and its check's findings about the list (audit F15: the check never changes the list)"
+      words:
+        open: "intake asks it"
+        confirmed: "intake still asks it"
+        overturned: "intake found it was no question"
+        closed: "intake's check found it answered or not needed, or no longer finds it"
+        fixed: "the stage answering made the change that settles it"
+        wrong: "the stage answering says it is not so, with its evidence"
+        not-mine: "the stage answering says another kind must change, naming it"
+    requirement:
+      description: "what the issue asks for, in intake's words, each with the part of the issue it came from; a limit is a requirement the change must not break"
+      words:
+        open: "intake holds it as a requirement of the issue"
+        removed: "intake took it out: the issue no longer asks for it"
+        rejudge: "the issue's words for it changed: it must be judged again"
+        holds: "a stage checked it and found it right as it stands"
+  types:
+    finding:
+      question:
+        description: "a part of the issue intake could read more than one way, with the readings and the one it took"
+        raise_when: "never: intake raises it itself"
+        fields: [about, fix, quote]
+      missing:
+        description: "a requirement or limit the issue states that the list misses, quoting the issue's words for it"
+        raise_when: "never: intake's check raises it itself"
+        fields: [about, fix, quote]
+      misread:
+        description: "a listed requirement that is not the issue's own words, or narrower than them, quoting the issue's words"
+        raise_when: "never: intake's check raises it itself"
+        fields: [about, fix, quote]
+      not-asked:
+        description: "a listed item that is not a requirement of the issue"
+        raise_when: "never: intake's check raises it itself"
+        fields: [about, fix]
+      # Audit E: the repository check's (ADR-074), moved here from issue-check.
+      already-true:
+        description: "the repository already does what the requirement asks"
+        raise_when: "never: intake's repository check raises it itself"
+        fields: [about, fix, quote]
+      contradicts-adr:
+        description: "a live ADR decided otherwise, and the issue does not say it changes that decision"
+        raise_when: "never: intake's repository check raises it itself"
+        fields: [about, fix, quote]
+      gone:
+        description: "the requirement is about code, a check, an event or a file that was removed or replaced"
+        raise_when: "never: intake's repository check raises it itself"
+        fields: [about, fix, quote]
+    requirement:
+      requirement:
+        description: "something the issue asks the change to do"
+        raise_when: "when the change does not do it, or it cannot be tested, or it contradicts the code or an ADR"
+        fields: [source, tag]
+      limit:
+        description: "something the change must not break (its limit field true)"
+        raise_when: "when the change breaks it"
+        fields: [limit, source, tag]
+
+# ADR-017 §12 (#2507): every model call this stage makes, by name, with its
+# tools in zbuild's words; the provider turns them into its own.
+# Its writing call and words check answer from the issue they are given: no
+# tools (#2448). Its repository check reads the code, git and the ADRs, and
+# changes nothing (audit E, ADR-074).
+calls:
+  main: []
+  check: []
+  repo: [read-files, read-git]
+# ADR-051 §2: the persona each call runs as — a call that judges work is
+# not run as the persona that wrote it; the architect knows the repository.
+personas:
+  main: product-owner
+  check: quality-assurance
+  repo: architect
+# Audit E (ADR-017 §12): a call's own tier and limits; the others the stage's.
+tiers:
+  repo: T2
+limits:
+  repo: {timeout_s: 600, max_turns: 0}
+
+results:
+  provides: [scope-manifest, issue]
+  reader: lib/reader.sh
+outputs:
+  # ADR-055 v2: JSON result file — verdict-bearing primary output.
+  - id: intake_result
+    topic: ask
+    description: "intake's result: the goal it took in"
+    path: "${artifact_dir}/intake-result.json"
+    type: result.json@2
+    format: json
+    required: true
+    primary: true
+  - id: scope_manifest
+    topic: ask
+    description: "the files the issue names, as a starting scope"
+    path: ${state_dir}/scope-manifest.md
+    type: scope-manifest.md@1
+    format: markdown
+    required: true
+    # ADR-020 amendment (#507): non-JSON secondary output. Under v2, primary
+    # is intake-result.json; scope_manifest is the downstream-consumed artifact.
+  - id: intake_goal
+    topic: ask
+    description: "the issue's goal, as written"
+    path: ${state_dir}/intake.md
+    type: intake.md@1
+    format: markdown
+    required: true
+  # #2306 (ADR-070 §1): the issue's requirements, each with an id that
+  # describes it and never moves (#2462). #2678 (ADR-077): kept as intake's own
+  # records, a limit's limit field true, a removed one moved to removed with
+  # its why. Written only for an issue run (a --goal run has no issue).
+  - id: intake_records
+    topic: ask
+    description: "the issue's requirements and limits, each a record under its id; the removed ones, with why"
+    path: "${artifact_dir}/intake-records.json"
+    type: records.json@2
+    format: json
+    primary: false
+    required: false
+  # ADR-055 §9: this stage's statement of what it DID. required:true —
+  # written on every terminal verdict, so absence means something went wrong.
+  - id: intake_summary
+    topic: ask
+    description: "intake's summary"
+    path: "${artifact_dir}/intake-summary.md"
+    type: intake-summary.md@1
+    format: markdown
+    required: true
+    summary: true
+
+config:
+  tier_default: T1
+  # ADR-017 §11 (#1816): declared so the template override wins. #2445: each
+  # of intake's two model calls has one turn — it answers from the issue it is
+  # given. #2448: and no tools, so it cannot open the code or spend its turn on
+  # a tool call.
+  router:
+    timeout_s: 120
+    max_turns: 1

@@ -21,6 +21,7 @@ print_test_header "design's acceptance contract (#865, ADR-031)"
 setup_test_env "design-acceptance-block"
 export ZBUILD_RUN_ID="design-acceptance-block" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 set +e
 
@@ -29,7 +30,7 @@ GOOD=$'DSWORK: proposed — the docs say so\ntype: spec\ntag: no-code\nrequireme
 MOCK_REPLY="$GOOD"
 route_to_model() {
     if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
-        printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; return 0
+        printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; return 0
     fi
     printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt.txt"; printf '%s\n' "$MOCK_REPLY"; return 0
 }
@@ -37,7 +38,7 @@ _setup() {   # <id> — a fixture repository with requirements; sets FIX, AD
     FIX="$TEST_TEMP_DIR/$1"; AD="$FIX/state/artifacts"; mkdir -p "$AD" "$FIX/tests"
     git -C "$FIX" init -q >/dev/null 2>&1
     printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
-    jq -n --arg r "$(zb_test_requirements "$FIX/req" '{"requirements":[{"id":"RQWORK-1","text":"the docs say so"}]}')" '{inputs: {r: $r}}' > "$FIX/state/stage-inputs.json"
+    zb_test_stage_index "$FIX/state/stage-inputs.json" "intake_records=$(zb_test_requirements "$FIX/req/artifacts" '{"requirements":[{"id":"RQWORK-1","text":"the docs say so"}]}')"
     export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json"
 }
 

@@ -1,26 +1,22 @@
 #!/usr/bin/env bash
-# Unit: core/pipeline/runner.sh — parallel:/map: stage envelope (ADR-039, ADR-047 §2)
+# Unit: core/pipeline/runner.sh — the map: stage envelope (ADR-047 §2)
 #
 # Verifies that the top-level dispatch loop in runner.sh emits stage.start /
 # stage.complete, exports ZBUILD_CURRENT_STAGE, and writes stage_statuses /
-# stage_verdicts for parallel: and map: dispatch units — behavior the baseline
+# stage_verdicts for map: dispatch units — behavior the baseline
 # runner lacked entirely. Each [SPEC-n] assertion greps the actual runner.sh
 # function body for the specific call added by this change; any assertion that
 # names a variable unique to its dispatch arm (_pg_id vs _mg_id) cannot match
 # any pre-existing code, so all 10 fail at the merge-base baseline.
 #
 # SPECs (all CHANGE — absent at baseline):
-#   SPEC-1          parallel: arm emits stage.start
-#   SPEC-2          parallel: arm emits stage.complete
-#   SPEC-3          parallel: arm writes stage_statuses[id]=complete
-#   SPEC-4          parallel: arm writes stage_verdicts[id]=pass
-#   SPEC-5          parallel: arm exports ZBUILD_CURRENT_STAGE=id
+#   SPEC-1–5        the parallel: arm — gone with the parallel group (ADR-078 §6)
 #   SPEC-6          map: arm emits stage.start
 #   SPEC-7          map: arm emits stage.complete
 #   SPEC-8          map: arm writes stage_statuses[id]=complete
 #   SPEC-9          map: arm writes stage_verdicts[id]=pass
 #   SPEC-10         map: arm exports ZBUILD_CURRENT_STAGE=id
-#   #1753/SPEC-4    map: arm checks _ZB_MAP_NOT_PASSED and returns 1 before _update_stage_status
+#   #1753/SPEC-4    map: arm checks _ZB_MAP_UNFINISHED (audit C2) and returns 1 before _update_stage_status
 #                   (#2611 R5: ZBUILD_RUN_FLAGGED is retired; `blocking: false` opts out)
 set -euo pipefail
 
@@ -31,8 +27,15 @@ RUNNER_SH="$REPO_ROOT/core/pipeline/runner.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "runner — parallel:/map: stage envelope (ADR-039, ADR-047 §2)"
+print_test_header "runner — map: stage envelope (ADR-047 §2)"
 setup_test_env "runner-map-parallel-stage-envelope"
+# shellcheck source=../../tests/lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
+# runner.sh with main's steps read back in at their calls (#2743): main's code
+# is read as it runs.
+_RUNNER_MAIN_SRC="$TEST_TEMP_DIR/runner-main.sh"
+zb_test_runner_main_src "$REPO_ROOT" > "$_RUNNER_MAIN_SRC"
+RUNNER_SH="$_RUNNER_MAIN_SRC"
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Part 1 — code-presence assertions on runner.sh
@@ -47,27 +50,6 @@ setup_test_env "runner-map-parallel-stage-envelope"
 MAP_ARM=$(awk '/[[:space:]]map:\*\)/{found=1; count=0} found{print; count++; if(count>=128){exit}}' \
     "$RUNNER_SH" 2>/dev/null || true)
 
-print_test_section "1–5: parallel: arm envelope"
-
-# SPEC-1
-pg_start_hit=$(grep -cF 'eb_emit_event "stage.start" "stage=$_pg_id"' "$RUNNER_SH" 2>/dev/null) || pg_start_hit=0
-assert_eq "[SPEC-1] parallel: dispatch arm emits stage.start" "1" "$pg_start_hit"
-
-# SPEC-2
-pg_complete_hit=$(grep -cF 'eb_emit_event "stage.complete" "stage=$_pg_id"' "$RUNNER_SH" 2>/dev/null) || pg_complete_hit=0
-assert_eq "[SPEC-2] parallel: dispatch arm emits stage.complete" "1" "$pg_complete_hit"
-
-# SPEC-3 — pattern is arm-unique: map: arm uses $_mg_id, so this only matches parallel: arm
-pg_update_hit=$(grep -cF '_update_stage_status "$state_file" "$_pg_id"' "$RUNNER_SH" 2>/dev/null) || pg_update_hit=0
-assert_eq "[SPEC-3] parallel: dispatch arm writes stage_statuses[id]=complete" "1" "$pg_update_hit"
-
-# SPEC-4 — same uniqueness: $_pg_id only appears in the parallel: arm for verdict calls
-pg_verdict_hit=$(grep -cF '_zbuild_state_set_stage_verdict "$state_file" "$_pg_id"' "$RUNNER_SH" 2>/dev/null) || pg_verdict_hit=0
-assert_eq "[SPEC-4] parallel: dispatch arm writes stage_verdicts[id]=pass" "1" "$pg_verdict_hit"
-
-# SPEC-5
-pg_stage_var_hit=$(grep -cF 'export ZBUILD_CURRENT_STAGE="$_pg_id"' "$RUNNER_SH" 2>/dev/null) || pg_stage_var_hit=0
-assert_eq "[SPEC-5] parallel: dispatch arm exports ZBUILD_CURRENT_STAGE=id" "1" "$pg_stage_var_hit"
 
 print_test_section "6–10: map: arm envelope"
 
@@ -95,7 +77,7 @@ assert_eq "[SPEC-10] map: dispatch arm exports ZBUILD_CURRENT_STAGE=id" "1" "$mg
 
 print_test_section "map: #1753 stop block"
 
-# [#1753/SPEC-4]: when a member did not pass (_ZB_MAP_NOT_PASSED, #2611) after
+# [#1753/SPEC-4]: when a member did not finish (_ZB_MAP_UNFINISHED; audit C2) after
 # _strategy_run_map, the map arm returns 1 before calling _update_stage_status
 # for the group, as a failed leaf ends the run. Three assertions:
 #   (a) static: the check appears before _update_stage_status in source
@@ -104,7 +86,9 @@ print_test_section "map: #1753 stop block"
 
 # (a) the check precedes _update_stage_status
 spec4_pre_update=$(awk '/_update_stage_status.*_mg_id.*complete/{exit} {print}' <<< "$MAP_ARM")
-spec4_flagged_cnt=$(grep -cF '_ZB_MAP_NOT_PASSED:-' <<< "$spec4_pre_update") || spec4_flagged_cnt=0
+# Audit C2 (ADR-054 §4): the group failed when an element broke (did not
+# finish, _ZB_MAP_UNFINISHED); its elements' pass or fail is not read.
+spec4_flagged_cnt=$(grep -cF '_ZB_MAP_UNFINISHED:-' <<< "$spec4_pre_update") || spec4_flagged_cnt=0
 assert_eq "[#1753/SPEC-4] map arm: the not-passed check precedes _update_stage_status" "1" "$(( spec4_flagged_cnt > 0 ))"
 assert_eq "[#2611/R5] map arm: ZBUILD_RUN_FLAGGED is not read" "0" "$(grep -c 'ZBUILD_RUN_FLAGGED' <<< "$MAP_ARM")"
 
@@ -112,7 +96,7 @@ assert_eq "[#2611/R5] map arm: ZBUILD_RUN_FLAGGED is not read" "0" "$(grep -c 'Z
 # At baseline the block does not exist → spec4_flagged_if empty → count=0 ≠ 1 → FAILS.
 # After #1753 the block is present with return 1 inside → count=1 → PASSES.
 spec4_flagged_if=$(awk '
-    /if \[\[.*_ZB_MAP_NOT_PASSED/{p=1}
+    /if \[\[.*_ZB_MAP_UNFINISHED/{p=1}
     p{print}
     p && /^[[:space:]]*fi/{p=0; exit}
 ' <<< "$spec4_pre_update")
@@ -128,7 +112,7 @@ assert_eq "[#1753/SPEC-4] map arm: return 1 inside the not-passed block" "1" "$s
 # Starts at the group's own rc check, after its complete event — not the
 # orch_spawn check above it, whose code needs variables this harness lacks.
 _spec4_rc_onward=$(awk '
-    /parallel\.group\.complete/{seen=1}
+    /map\.group\.complete/{seen=1}
     seen && /if \[\[.*_rc.*-ne.*0/{start=1}
     start{print}
     start && /_update_stage_status.*_mg_id.*complete/{exit}
@@ -148,8 +132,7 @@ _spec4_runtime() {
     _runner_run_id="run-001"
     _runner_issue="1753"
     _runner_ended=false
-    _ZB_MAP_UNFINISHED=""
-    _ZB_MAP_NOT_PASSED="1 of 6 lenses did not pass: correctness (fail)"
+    _ZB_MAP_UNFINISHED="1 of 6 lenses did not finish: correctness (timed_out)"
     _ZB_STRATEGY_OUTCOME="failed"
     _rc=0
     eval "$_spec4_rc_onward"
@@ -168,7 +151,7 @@ assert_file_not_exists \
 #       message names the members that did not pass
 #   (f) the group's complete event takes its verdict from _map_group_verdict
 _spec4_log="$TEST_TEMP_DIR/spec4_calls"
-_spec4_run() {   # _spec4_run <blocking> <not_passed>
+_spec4_run() {   # _spec4_run <blocking> <not_passed> [unfinished]
     : > "$_spec4_log"
     _spec4_body() {
         _set_pipeline_status()           { :; }
@@ -180,7 +163,7 @@ _spec4_run() {   # _spec4_run <blocking> <not_passed>
         _update_stage_status()           { printf 'status %s\n' "$3" >> "$_spec4_log"; }
         state_file="$TEST_TEMP_DIR/state.json"; _mg_id="review_lenses"
         _runner_run_id="run-001"; _runner_issue="1753"; _runner_ended=false
-        _ZB_MAP_UNFINISHED=""; _ZB_MAP_NOT_PASSED="$2"; _ZB_STRATEGY_OUTCOME="failed"; _rc=0
+        _ZB_MAP_UNFINISHED="${3:-}"; _ZB_STRATEGY_OUTCOME="failed"; _rc=0
         template_stage_blocking()        { printf '%s' "$_spec4_blocking"; }
         _spec4_blocking="$1"
         eval "$_spec4_rc_onward"
@@ -189,14 +172,16 @@ _spec4_run() {   # _spec4_run <blocking> <not_passed>
 }
 _spec4_run true ""
 assert_contains "[#1753/R4] every member passed → the group is recorded complete" "$(cat "$_spec4_log")" "status complete"
-_spec4_run true "1 of 6 lenses did not pass: correctness (fail)"
+_spec4_run true "1 of 6 lenses did not pass: correctness (timed_out)" "1 of 6 lenses did not finish: correctness (timed_out)"
 assert_contains "[#1753/R3] a member did not pass → the group is recorded failed" "$(cat "$_spec4_log")" "status failed"
-assert_contains "[#1753/R3] … and the stop message names it" "$(cat "$_spec4_log")" "1 of 6 lenses did not pass: correctness (fail)"
-_spec4_run false "1 of 6 lenses did not pass: correctness (fail)"
+assert_contains "[#1753/R3] … and the stop message names it" "$(cat "$_spec4_log")" "1 of 6 lenses did not finish: correctness (timed_out)"
+_spec4_run true "1 of 6 lenses did not pass: correctness (fail)"
+assert_contains "[C2] a member that said fail, every member finished → the group completes" "$(cat "$_spec4_log")" "status complete"
+_spec4_run false "1 of 6 lenses did not pass: correctness (timed_out)" "1 of 6 lenses did not finish: correctness (timed_out)"
 assert_contains "[#2611/R5] blocking: false → the group completes though a member did not pass" "$(cat "$_spec4_log")" "status complete"
 # Static: the source passes _map_group_verdict to the event; M4 tests what it returns.
 assert_contains "[#1753/R3] the group's complete event is emitted with _map_group_verdict (source check)" \
-    "$(grep -A2 'parallel.group.complete' <<< "$MAP_ARM")" '_map_group_verdict'
+    "$(grep -A2 'map.group.complete' <<< "$MAP_ARM")" '_map_group_verdict'
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Part 2 — behavioral: state helpers write the expected values to a real JSON

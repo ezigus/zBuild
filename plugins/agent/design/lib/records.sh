@@ -24,7 +24,7 @@ declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../.
 # shellcheck source=../../../../scripts/lib/record-render.sh
 declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh
-declare -F zb_stage_routed_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
+declare -F zb_stage_msg_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 
 # _design_stage_json [validator] — design as the take is given it.
 # The validator makes findings (its first kind, so a new record of its is one).
@@ -34,27 +34,28 @@ _design_stage_json() {
 }
 
 # _design_view_v <msg-var> <view-var> <records> <artifact_dir> <requirements> [validator]
-# — what a call is shown of design's records: its parts and its open findings,
-# drawn by the shared renderer; for the writing call, the findings other stages
-# raise for design (zb_stage_routed_v), which it answers; for the validator,
-# intake's requirements, on which it states holds. rc 1 when the records cannot
-# be read.
+# — what a call is shown of records, drawn by the shared renderer: for the
+# writing call, the one router's (zb_stage_msg_v: its parts, its open findings,
+# the findings meant for it, the requirements it sees), which it answers; for
+# the validator, its parts and open findings and intake's requirements, on
+# which it states holds. rc 1 when the records cannot be read.
 _design_view_v() {
-    local -n _dvm="$1" _dvv="$2"; local rec="$3" art="$4" rf="$5" val="${6:-}" own="" other="" ids owed=""
+    local -n _dvm="$1" _dvv="$2"; local rec="$3" rf="$5" val="${6:-}" own="" other="" ids
     local -a files=()
     _dvm=""; _dvv=""
-    [[ -s "$rec" ]] && { own="$(jq -r '[.records[]? | select((.kind == "design-part" and .state == "proposed")
-            or (.kind == "finding" and (.state == "open" or .state == "confirmed"))) | .id] | join(" ")' "$rec" 2>/dev/null)" || return 1; files+=("$rec"); }
-    if [[ -n "$val" ]]; then
-        [[ -n "$rf" && -s "$rf" ]] && { other="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_listed) | .id] | join(" ")' "$rf" 2>/dev/null)"; files+=("$rf"); }
-    else
-        zb_stage_routed_v other files "$art" design "design-part finding" "${_DCK_ID_PREFIX:-DS}" owed || other=""
+    if [[ -z "$val" ]]; then
+        zb_stage_msg_v _dvm files "" "" "$rec" || return 1
+        [[ "$_dvm" == *'"carries":[]'* ]] && return 0
+        _dvv="$(zb_rec_render_prompt "$_dvm" "${files[@]}" 2>/dev/null)" || return 1
+        return 0
     fi
+    [[ -s "$rec" ]] && { own="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select((.kind == "design-part" and .state == "proposed")
+            or (rec_isfinding and rec_live)) | .id] | join(" ")' "$rec" 2>/dev/null)" || return 1; files+=("$rec"); }
+    [[ -n "$rf" && -s "$rf" ]] && { other="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_listed) | .id] | join(" ")' "$rf" 2>/dev/null)"; files+=("$rf"); }
     ids="$own${other:+ $other}"
     # No records yet: a message that carries none (the take still needs one).
     (( ${#files[@]} )) || files=("$rec")
-    # ADR-068 §6: each finding raised for design with no current answer is owed one.
-    _dvm="$(zb_rec_message engine design "$ids" "$owed" "${files[@]}" 2>/dev/null)" || return 1
+    _dvm="$(zb_rec_message engine design "$ids" "" "${files[@]}" 2>/dev/null)" || return 1
     [[ -n "${ids// }" ]] || return 0
     _dvv="$(zb_rec_render_prompt "$_dvm" "${files[@]}" 2>/dev/null)" || return 1
     return 0
@@ -66,28 +67,19 @@ _design_view_v() {
 # tag (code, no-code, doc, done) and the requirements it covers; a step its
 # areas and the SPECs it serves; the wiring its files (none for none); a check
 # it supersedes its path and tag. A question quotes the issue's words; design
-# fills its type, kinds and about. A part removed keeps its why.
+# fills its type, fix and about (the issue text holding its quote). A part removed keeps its why.
 _design_hold() {
     local out code q _qi=0 _all=1 _qok=""
-    # A new part's number is past every one its code has in the repository's
-    # tests at the branch's start: a tag is the id alone (#2520, #2550,
-    # ADR-069 §1), so an id another piece of work tagged is taken.
-    local _taken="{}" _t _tags=""
-    if [[ "$1" == *'"op":"new"'* && -n "${ZBUILD_REPO_ROOT:-}" ]]; then
-        declare -F zb_test_tag_ids_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/item-ids.sh"
-        declare -F zb_test_path_globs_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/test-paths.sh"
-        zb_test_tag_ids_v _tags "$ZBUILD_REPO_ROOT" "${_DCK_ID_PREFIX:-DS}"
-        local -A _hi=()
-        local _n
-        for _t in $_tags; do
-            _n="${_t##*-}"; [[ ${#_n} -le 15 ]] || continue; _n=$((10#$_n))   # 08 is eight, not octal
-            (( _n > ${_hi[${_t%-*}]:-0} )) && _hi[${_t%-*}]="$_n"
-        done
-        _taken=""; for _t in "${!_hi[@]}"; do _taken+="${_taken:+,}\"$_t\":${_hi[$_t]}"; done; _taken="{$_taken}"
-    fi
+    # A new part is numbered from design's own file only (audit F5): nothing in
+    # the tests sets a number.
     # One jq (ADR-065): its ops, problems, then its questions (JSON) and each
     # question's code and quote, a line each.
-    out="$(jq -r --argjson taken "$_taken" "$_ZB_REC_HOLD_JQ"'        # A part'"'"'s rules, for a new part and for a part as an edit leaves it
+    local _rqf=/dev/null; [[ -s "${_DESIGN_TEXTSF:-}" ]] && _rqf="$_DESIGN_TEXTSF"
+    declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-readers.sh"
+    zb_reader_load issue-text || { _ZB_REC_HOLD_WHY="the issue-text reader cannot be loaded"; return 2; }
+    local _own=/dev/null; [[ -s "${_DESIGN_RECF:-}" ]] && _own="$_DESIGN_RECF"
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile rq "$_rqf" --slurpfile own "$_own" "$ZB_REC_JQ$ZB_ISSUE_TEXT_JQ$_ZB_REC_HOLD_JQ"'        def itxs: [$rq[]? | objects | .records[]? | objects | select(it_current) | .id];
+        # A part'"'"'s rules, for a new part and for a part as an edit leaves it
         # (#2678: an edit is held as a creation is).
         def partbad($c; $f):
           ($f.type // "") as $t
@@ -111,15 +103,21 @@ _design_hold() {
           elif $o.op == "field" and $o.after.kind == "design-part" then
             partbad($o.id; $o.after.fields) as $b
             | if $b != null then .hard += ["line \($o.line): \($b)"] else .ops += [$o] end
-          elif $o.op == "new" and $o.kind == "finding" then
+          elif $o.op == "new" and ($o | rec_isfinding) then
             if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote the issue'"'"'s unclear words under it, quote: <the words>"]
             elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: give the readings you see and the one you act on, ASSUMED: <the reading>"]
-            else .qs += [$o | .fields = (.fields + {type: "question", kinds: ["issue-text"], about: []})] end
+            # A question is about the issue'"'"'s text as it stands (audit D5/F22).
+            elif (itxs | length) == 0 then .qsoft += ["line \($o.line): \($o.code) is a question, and no issue text is shown to be about: leave it out"]
+            else .qs += [$o | .fields = (.fields + {type: "question", fix: "issue-text", about: ([$rq[]? | objects | .records[]?] | it_about($o.fields.quote // ""))})] end
           elif $o.op == "move" and $o.to == "removed" then .ops += [$o | .note = {why: ($o.note.text // "")}]
           else .ops += [$o] end)
-        | def taken: if .op == "new" and $taken[.code] != null then .taken = $taken[.code] else . end;
-        .ops |= map(taken) | .qs |= map(taken) | .soft = .qsoft
-        | holdout([(.qs | tojson), ([.qs[] | "\(.code)\u001f\(.fields.quote | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+        | .soft = .qsoft
+        # Each question raised as every finding is (audit A2, rec_raise): the
+        # same claim asked again stands while live, else is new; [] or its one change each.
+        | [($own[0] // {}).records[]? | objects | select(rec_isfinding)] as $mine
+        | [.qs[] | [rec_raise($mine)]] as $qr
+        | holdout([($qr | add // [] | tojson), ([.qs[] | "\(.code)\u001f\(.fields.quote | gsub("[\n\u001f]"; " "))"] | join("\n")), ($qr | tojson)])' <<< "$1" 2>/dev/null)" || {
+        [[ "$_rqf" == /dev/null ]] || { zb_stage_records_bad "$_rqf" && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; }; return 2; }
     _zb_rec_hold_split "$out"
     local _qs="${_ZB_REC_HOLD_X[0]:-[]}"
     # A question's words are the issue's (#2571): one that quotes others is left out.
@@ -135,7 +133,7 @@ _design_hold() {
     elif (( _all )); then
         if [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="$_qs"; else _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_OPS%]},${_qs#[}"; fi
     else
-        _ZB_REC_HOLD_OPS="$(jq -nc --argjson o "$_ZB_REC_HOLD_OPS" --argjson q "$_qs" "\$o + (if \"$_qok\" == \"\" then [] else [\$q[$_qok]] end)" 2>/dev/null)"
+        _ZB_REC_HOLD_OPS="$(jq -nc --argjson o "$_ZB_REC_HOLD_OPS" --argjson q "${_ZB_REC_HOLD_X[2]:-[]}" "\$o + (if \"$_qok\" == \"\" then [] else ([\$q[$_qok]] | add // []) end)" 2>/dev/null)"
     fi
     return 0
 }
@@ -145,10 +143,11 @@ _design_hold() {
 _design_findings_set() { zb_stage_findings_set "$1" design "${_DCK_ID_PREFIX:-DS}CHCK" "$2" design-part "${3:-}"; }
 
 # _design_open_findings_v <var> <records> — design's open findings of its own
-# checks (not its questions), one a line: "<id>: <text>".
+# checks (not its questions, nor a requirement no test could observe: the
+# issue's, audit C3), one a line: "<id>: <text>".
 _design_open_findings_v() {
     local -n _dof="$1"; _dof=""
     [[ -s "$2" ]] || return 0
-    _dof="$(jq -r "$ZB_REC_JQ"'.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "own-check")
+    _dof="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[]? | select(rec_isfinding and rec_live and .fields.type == "own-check" and .fields.check != "validator:none")
         | "\(.id): \(rec_words)"' "$2" 2>/dev/null)"
 }

@@ -39,7 +39,6 @@ export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
 export ZBUILD_EVENTS_JSONL="$EVENTS_JSONL"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_CYCLES_ENABLED=1
-export ZBUILD_CONTRACT_VALIDATOR=warn
 mkdir -p "$STATE_DIR" "$TEST_TEMP_DIR/events"
 
 # ─── Plugin stub helpers ──────────────────────────────────────────────────────
@@ -47,10 +46,10 @@ mkdir -p "$STATE_DIR" "$TEST_TEMP_DIR/events"
 export STAGE_RESULT_LIB="$REPO_ROOT/scripts/lib/stage-result.sh"
 
 _make_plugin() {
-    local id="$1" role="${2:-}" rc="${3:-0}"
+    local id="$1" rc="${3:-0}"   # $2 is no longer read: a stage is its stage file
     # #1850/#2366: a stage stub (result_contract 3, JSON primary, a result that
     # says pass on rc 0 and broken otherwise) — mock_plugin_factory's.
-    mock_plugin_factory "$id" agent "$rc" "" "$role" >/dev/null
+    mock_plugin_factory "$id" agent "$rc" "" >/dev/null
 }
 
 _make_design_plugin() {
@@ -70,13 +69,21 @@ provides:
   role: designer
   result_contract: 3
 outputs:
+  - id: design_summary
+    path: ${artifact_dir}/design-summary.md
+    type: design-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: design_out
     path: ${artifact_dir}/design.md
-    type: text/markdown
+    type: design-out.md@1
+    format: markdown
     required: true
   - id: design_result
     path: ${artifact_dir}/design-verdict.json
-    type: json
+    type: design-result.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -109,9 +116,16 @@ provides:
   role: planner
   result_contract: 3
 outputs:
+  - id: plan_summary
+    path: ${artifact_dir}/plan-summary.md
+    type: plan-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: plan_out
     path: ${artifact_dir}/plan.json
-    type: json
+    type: plan-out.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -148,9 +162,16 @@ provides:
   role: acceptance_gate
   result_contract: 3
 outputs:
+  - id: acceptance_gate_summary
+    path: ${artifact_dir}/acceptance-gate-summary.md
+    type: acceptance-gate-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: gate_result
     path: ${artifact_dir}/acceptance-gate-result.json
-    type: json
+    type: gate-result.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -200,9 +221,16 @@ provides:
   role: design_gate
   result_contract: 3
 outputs:
+  - id: design_gate_summary
+    path: ${artifact_dir}/design-gate-summary.md
+    type: design-gate-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: design_gate_out
     path: ${artifact_dir}/design-gate.json
-    type: json
+    type: design-gate-out.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -242,9 +270,16 @@ provides:
   role: gate_aggregator
   result_contract: 3
 outputs:
+  - id: gate_aggregator_summary
+    path: ${artifact_dir}/gate-aggregator-summary.md
+    type: gate-aggregator-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: gate_aggregator_out
     path: ${artifact_dir}/gate-aggregator.json
-    type: json
+    type: gate-aggregator-out.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -293,8 +328,15 @@ provides:
   result_contract: 3
 outputs:
   - id: build_summary
+    path: ${artifact_dir}/build-summary.md
+    type: build-summary.md@1
+    format: markdown
+    required: false
+    summary: true
+  - id: build_result
     path: ${artifact_dir}/build-summary.json
-    type: json
+    type: build-summary.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -326,6 +368,13 @@ requires:
     - redaction
 provides:
   role: tester
+outputs:
+  - id: test_summary
+    path: ${artifact_dir}/test-summary.md
+    type: test-summary.md@1
+    format: markdown
+    required: false
+    summary: true
 EOF
     cat > "$dir/plugin.sh" <<'PLUG'
 test_run() { printf 'test ran\n' >> "${ZBUILD_TEST_DISPATCH_LOG:?}"; return 0; }
@@ -334,7 +383,6 @@ PLUG
 
 _make_plugin "hydrate"         "hydrate"
 _make_plugin "intake"          "intake"
-_make_plugin "issue-check"     "issue_check"   # #2614: after intake (ADR-074)
 _make_plan_plugin
 _make_design_plugin
 _make_design_gate_plugin       # passes so design_verify_cycle converges quickly

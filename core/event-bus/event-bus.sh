@@ -156,8 +156,8 @@ eb_emit_event() {
     if [[ -z "$plugin" ]]; then plugin="$_data_plugin"; fi
     if [[ -z "$kind" ]]; then kind="$_data_kind"; fi
     # ADR-004 / ADR-039 §3: stamp the active stage onto the envelope so the
-    # router's C6 precondition can be scoped PER-STAGE. Parallel-group members
-    # (parallel-orchestrator.sh) each export ZBUILD_CURRENT_STAGE inside their
+    # router's C6 precondition can be scoped PER-STAGE. A map's stages
+    # (strategies/map.sh) each export ZBUILD_CURRENT_STAGE inside their
     # own subshell, so a sibling member's `plugin.run.start` can no longer
     # become the most-recent event that satisfies/clobbers THIS member's
     # `redaction.applied` check. Present ONLY when a stage is active — stage-less

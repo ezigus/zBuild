@@ -77,7 +77,7 @@ The pre-existing message printed a fixed list of five requirements and identifie
 - **A reply still unusable after the second ask makes the stage `unusable`**, and its result says what was wrong. A failed model call (time limit, turns, provider) is not asked again: those are the call's disposition, not the reply's form, and a review lens that does not finish stops the run (ADR-040, #1753).
 - **A review lens keeps every reply it got**, in order (`lens-<id>-reply.txt`). Each lens re-asks inside its own member of the map group, so the lenses re-ask in parallel and none waits for another; the engine sums the group up once every member has finished, and stops the run then when any lens did not pass (ADR-040, #1753).
 
-Enforced by: `tests/unit/stage-prompt-reask-test.sh` Q1–Q4 (the re-ask's content and order); `plugins/agent/review-lens/tests/review-lens-reask-test.sh` L1–L5 (a lens re-asks once with jq's complaint and its reply, a failed call is not re-asked, every reply is kept); `tests/unit/issue-acceptance-test.sh` SPEC-11; `tests/unit/monitor-v2-result-test.sh` RA; `tests/unit/design-coverage-test.sh` RA; `tests/unit/test-author-correspondence-test.sh` RA; `plugins/agent/plan/tests/plan-work-items-test.sh` W10 (the rejected plan is kept, its check named, the next try told, a valid plan clears it).
+Enforced by: `tests/unit/stage-prompt-reask-test.sh` Q1–Q4 (the re-ask's content and order); `plugins/agent/review-lens/tests/review-lens-reask-test.sh` L1–L4 (L5 retired by #2679; a lens re-asks once with jq's complaint and its reply, a failed call is not re-asked, every reply is kept); `tests/unit/issue-acceptance-test.sh` SPEC-11; `tests/unit/monitor-v2-result-test.sh` RA; `tests/unit/design-coverage-test.sh` RA; `tests/unit/test-author-correspondence-test.sh` RA; `plugins/agent/plan/tests/plan-work-items-test.sh` *(removed with what it tested)* W10 (the rejected plan is kept, its check named, the next try told, a valid plan clears it).
 
 ## Consequences
 
@@ -137,7 +137,7 @@ starts a unit of its own (a `KEY:`, an ANSWER, a list item, LOOP_COMPLETE); a li
 The same holds for the design's own blocks: a SPEC, a test-file binding or a step that carries on to the next
 line is read whole, and a binding naming two files is two files.
 
-Enforced by: `tests/unit/reply-multiline-test.sh` J1–J3, Q1–Q7; `tests/unit/design-block-multiline-test.sh` B1, B4 (B2 and B3, wrapped test-file bindings and build's scope list, retired by #2508);
+Enforced by: `tests/unit/reply-multiline-test.sh` J1–J3, Q1–Q7; `tests/unit/design-block-multiline-test.sh` *(removed with what it tested)* B1, B4 (B2 and B3, wrapped test-file bindings and build's scope list, retired by #2508);
 `tests/unit/design-coverage-test.sh`.
 
 ## Amendment 2026-11-18 (#2567) — text a model wrote is read in whole units, design.md's questions included

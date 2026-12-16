@@ -1,79 +1,7 @@
 id: intake
 name: Intake Stage
 kind: agent
-# #2482 (ADR-001): the ids this stage writes start with it.
-id_prefix: RQ
 version: 0.1.0
-description: |
-  First stage of every pipeline run. Captures the goal, strips synthesized
-  pipeline context (sentinel-based sanitization), reads state/platforms.json
-  for platform-aware scope defaults, and writes state/scope-manifest.md +
-  state/intake.md. For an issue run it writes the issue's requirement list
-  with a model call and checks it with a second (#2445, ADR-070 §1).
-
-  Note on `requires.core: [redaction]`: its requirement-list calls go
-  through the router, which redacts every prompt (ADR-043).
-
-# ADR-071: intake is the first stage that calls a model; it reads the issue it
-# fetches itself, and takes only what its own run left (#2445).
-takes:
-  - topic: ask
-    for: "its own latest output, when it runs again"
-
-# #2678 (ADR-077): intake raises the issue's requirements and limits, keeps
-# the issue's text (each version of its title and body; no stage reads its
-# comments) and raises its
-# questions about them as findings. Findings about its records stop the run:
-# what is wrong with them is the issue's words, which a person fixes.
-records:
-  creates: [requirement, issue-text, finding]
-  reader: lib/reader.sh
-  sees: []
-  stops_run: true
-  kinds:
-    issue-text:
-      description: "the issue's own words as intake read them, split into numbered parts: each version of its title and body"
-      words:
-        current: "the issue says this now"
-        superseded: "the issue was edited: newer words replace it"
-        holds: "a stage checked it and found it right as it stands"
-    finding:
-      description: "intake's questions about the issue: a part it could read more than one way, with the reading it took"
-      words:
-        open: "intake asks it"
-        confirmed: "intake still asks it"
-        overturned: "intake found it was no question"
-        closed: "intake's check found it answered or not needed"
-        fixed: "the stage answering made the change that settles it"
-        wrong: "the stage answering says it is not so, with its evidence"
-        not-mine: "the stage answering says another kind must change, naming it"
-    requirement:
-      description: "what the issue asks for, in intake's words, each with the part of the issue it came from; a limit is a requirement the change must not break"
-      words:
-        open: "intake holds it as a requirement of the issue"
-        removed: "intake took it out: the issue no longer asks for it"
-        rejudge: "the issue's words for it changed: it must be judged again"
-        holds: "a stage checked it and found it right as it stands"
-  types:
-    issue-text:
-      body:
-        description: "the issue's title and body, one version of them"
-        raise_when: "when its words contradict the code or an ADR, or ask for something already done"
-        fields: [form, parts]
-    finding:
-      question:
-        description: "a part of the issue intake could read more than one way, with the readings and the one it took"
-        raise_when: "never: intake raises it itself"
-        fields: [about, kinds, quote]
-    requirement:
-      requirement:
-        description: "something the issue asks the change to do"
-        raise_when: "when the change does not do it, or it cannot be tested, or it contradicts the code or an ADR"
-        fields: [source, tag]
-      limit:
-        description: "something the change must not break (its limit field true)"
-        raise_when: "when the change breaks it"
-        fields: [limit, source, tag]
 
 hooks:
   run: intake_run
@@ -87,78 +15,11 @@ requires:
     - event-bus
     - state
 
-# ADR-017 §12 (#2507): every model call this stage makes, by name, with its
-# tools in zbuild's words; the provider turns them into its own.
-# Both its calls answer from the issue they are given: no tools (#2448).
-calls:
-  main: []
-  check: []
-# ADR-051 §2: the persona each call runs as — a call that judges work is
-# not run as the persona that wrote it.
-personas:
-  main: product-owner
-  check: quality-assurance
-
-results:
-  provides: [scope-manifest, issue]
-  reader: lib/reader.sh
-outputs:
-  # ADR-055 v2: JSON result file — verdict-bearing primary output.
-  - id: intake_result
-    topic: ask
-    description: "intake's result: the goal it took in"
-    path: "${artifact_dir}/intake-result.json"
-    type: result.json@2
-    format: json
-    required: true
-    primary: true
-  - id: scope_manifest
-    topic: ask
-    description: "the files the issue names, as a starting scope"
-    path: ${state_dir}/scope-manifest.md
-    type: scope-manifest.md@1
-    format: markdown
-    required: true
-    # ADR-020 amendment (#507): non-JSON secondary output. Under v2, primary
-    # is intake-result.json; scope_manifest is the downstream-consumed artifact.
-  - id: intake_goal
-    topic: ask
-    description: "the issue's goal, as written"
-    path: ${state_dir}/intake.md
-    type: intake.md@1
-    format: markdown
-    required: true
-  # #2306 (ADR-070 §1): the issue's requirements, each with an id that
-  # describes it and never moves (#2462). #2678 (ADR-077): kept as intake's own
-  # records, a limit's limit field true, a removed one moved to removed with
-  # its why. Written only for an issue run (a --goal run has no issue).
-  - id: intake_records
-    topic: ask
-    description: "the issue's requirements and limits, each a record under its id; the removed ones, with why"
-    path: "${artifact_dir}/intake-records.json"
-    type: records.json@2
-    format: json
-    primary: false
-    required: false
-  # ADR-055 §9: this stage's statement of what it DID. required:true —
-  # written on every terminal verdict, so absence means something went wrong.
-  - id: intake_summary
-    topic: ask
-    description: "intake's summary"
-    path: "${artifact_dir}/intake-summary.md"
-    type: intake-summary.md@1
-    format: markdown
-    required: true
-    summary: true
-
 provides:
   result_contract: 3
-  role: intake
   # ADR-001 §"Declared events" (#1717) — this plugin's own events, composed into
   # the engine's known set at load. Adding one here needs no engine-config edit.
   events:
-    - intake.override.closed_issue_allowed
-    - intake.refused.issue_closed
     # #2477: the list was kept, with no model call — nothing it reads changed.
     - intake.requirements.kept
 
@@ -167,13 +28,3 @@ provides:
 # runner keys on this capability flag, not the stage name (mechanics name no stage).
 capabilities:
   merges_scope_override: true
-
-config:
-  tier_default: T1
-  # ADR-017 §11 (#1816): declared so the template override wins. #2445: each
-  # of intake's two model calls has one turn — it answers from the issue it is
-  # given. #2448: and no tools, so it cannot open the code or spend its turn on
-  # a tool call.
-  router:
-    timeout_s: 120
-    max_turns: 1

@@ -26,13 +26,15 @@ declare -F _registry_output_rows_v >/dev/null 2>&1 || source "$_ZB_OF_DIR/output
 # format either. A stage's v2 result (result.json@2) is checked by the result
 # reader. When the check cannot run (jq, the record rules), it says so on
 # stderr and names each output it could not check.
-output_format_problems_v() {
+output_format_problems_v() {   # <var> <manifest> [state_dir] [artifact_dir] [records|other]
     local -n _ofp="$1"; local _m="$2" _sd="${3:-}" _ad="${4:-}" _rows="" _id _p _t _rq _pr _r _c
     local -a _rec=() _dep=() _args=()
     _ofp=""
     _registry_output_rows_v _rows "$_m" || return 0
-    while IFS=$'\x1f' read -r _id _p _t _rq _pr; do
-        case "$_t" in records.json@2|pr-url.txt@1|deploy-result.json@1) ;; *) continue ;; esac
+    while IFS=$'\x1f' read -r _id _p _t _rq _pr _; do
+        # <only>: `records` checks records files alone (zb_records_guard), `other` the rest.
+        case "$_t" in records.json@2) [[ "${5:-}" != other ]] || continue ;;
+            pr-url.txt@1|deploy-result.json@1) [[ "${5:-}" != records ]] || continue ;; *) continue ;; esac
         [[ -n "$_p" ]] || continue
         _registry_resolve_output_path_v _r "$_p" "$_sd" "$_ad"
         [[ -e "$_r" || -L "$_r" ]] || continue            # absent: the presence check's

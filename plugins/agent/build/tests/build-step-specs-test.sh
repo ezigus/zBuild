@@ -39,6 +39,8 @@ export ZBUILD_RUN_ID="build-specs-$$" ZBUILD_STAGE_TRY=1 ZBUILD_EVENT_SCHEMA="$R
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 # shellcheck source=../plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=build
 set +e
 
 R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art"; mkdir -p "$R/core" "$A"
@@ -60,7 +62,7 @@ areas: core/holder.sh
 serves: DSCLAI-1")"
 RF="$TEST_TEMP_DIR/reply.txt"; PF="$TEST_TEMP_DIR/p.txt"; printf 'p\n' > "$PF"
 : > "$TEST_TEMP_DIR/judged"
-route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; printf 'BUSTEP-1: done — holds\n'; }
+route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; printf 'BUSTEP-1: holds — it holds\n'; }
 _check() { : > "$TEST_TEMP_DIR/judged"; _build_steps_load "$D"; _build_steps_check "$R" "$A" T2; grep -c x "$TEST_TEMP_DIR/judged"; }
 _design_note() { zb_test_design "$A" "$1" > /dev/null || echo "fixture: design refused the change" >&2; }
 _build_steps_load "$D"

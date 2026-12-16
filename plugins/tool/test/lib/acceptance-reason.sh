@@ -140,8 +140,7 @@ _AG_REPORT=$'report\t'
 
 # _ag_build_reason <failure...> — compose the human-readable operator reason
 # (#1220) that NAMES the offending SPEC ids grouped by violation class, so the
-# operator sees the FULL scope in one message instead of the opaque
-# member_terminal_failure. Repo-agnostic: ids come verbatim from the design's
+# operator sees the FULL scope in one message. Repo-agnostic: ids come verbatim from the design's
 # acceptance block. Genuine violations lead; infra classes trail.
 _ag_build_reason() {
     local f untagged="" taut="" nohead="" notf="" inert="" notpath="" infra="" malformed=0 nofiles="" sig="" unb="" unh="" untested="" unasked=""

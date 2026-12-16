@@ -20,6 +20,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 
 print_test_header "build #827: timeout-vs-clean scope-violation distinction"
 setup_test_env "build-827-timeout-scope"
@@ -42,6 +44,8 @@ export ZBUILD_SCOPE_OVERRIDE=1
 source "$REPO_ROOT/core/event-bus/event-bus.sh"
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=build
 
 # Mocks. MOCK_ROUTER_RC drives the simulated router exit code and
 # MOCK_TERMINATED_REASON its reason word; the loop body
@@ -97,14 +101,13 @@ _setup_fixture() {
 
     ARTIFACT_DIR="$ZBUILD_STATE_DIR/artifacts-$test_id"
     mkdir -p "$ARTIFACT_DIR"
-    PLAN_JSON="$ARTIFACT_DIR/plan.json"
+    PLAN_JSON="$ARTIFACT_DIR/design-records.json"
     SCOPE_MANIFEST="$ZBUILD_STATE_DIR/scope-manifest-$test_id.md"
     DIFF_PATCH="$ARTIFACT_DIR/diff.patch"
     SUMMARY_JSON="$ARTIFACT_DIR/build-summary.json"
-    cat > "$PLAN_JSON" <<JSON
-{"title":"t","files":["in_scope.txt"]}
-JSON
     echo "scope: in_scope.txt" > "$SCOPE_MANIFEST"
+    # The design build works from, as design writes it: a put-back edit is about its steps (audit D5/F22).
+    zb_test_design "$ARTIFACT_DIR" $'DSSCOP: proposed — in_scope.txt holds the change\ntype: spec\ntag: code\nrequirements: RQSCOP-1\nparts: When: build runs\nparts: Then: in_scope.txt changes\n\nDSSTEP: proposed — change in_scope.txt\ntype: step\nareas: in_scope.txt\nserves: DSSCOP-1' > /dev/null
     cd "$REPO"
     : > "$ZBUILD_EVENTS_JSONL"
 }

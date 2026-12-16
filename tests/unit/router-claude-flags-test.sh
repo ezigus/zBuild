@@ -209,7 +209,6 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]
     router:
       max_turns: 0
 EOF
@@ -282,7 +281,6 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]
     router:
       max_turns: 99
 EOF
@@ -319,7 +317,6 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]
     router:
       max_turns: 201
 EOF

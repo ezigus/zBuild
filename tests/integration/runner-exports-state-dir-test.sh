@@ -29,7 +29,6 @@ _ZB_ID="$(zb_test_issue)"
 # Wave 12-E (#664): default is enforce. This test uses synthetic stub
 # plugins without honest inputs/outputs blocks; opt out of contract
 # validation since the assertions target runner mechanics, not contracts.
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 # ─── Shared env: point all subsystems at the test temp dir ──────────────────
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
@@ -78,7 +77,7 @@ install_template_overlay "$OVERLAY_REPO" runner-state-dir-minimal
 
 # intake is the only non-capture stage in the minimal roster; build is then
 # overridden with the env-capture plugin (the test's assertion mechanism).
-mock_plugin_factory "intake" "agent" 0 "" "" >/dev/null
+mock_plugin_factory "intake" "agent" 0 "" >/dev/null
 _make_capture_plugin "build"   "agent"
 
 # ─── Run the runner end-to-end ──────────────────────────────────────────────

@@ -35,7 +35,6 @@ unset ZBUILD_EVENTS_DIR ZBUILD_EVENTS_JSONL
 # issue's state branch. Only identity positions and the strings DERIVED from
 # them are swept — a bare number elsewhere is not an identity.
 _ZB_ID="$(zb_test_issue)"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
@@ -60,8 +59,8 @@ install_template_overlay "$OVERLAY_REPO" runner-state-dir-minimal
 # Two-leaf roster matching the minimal template: intake (first stage) + build
 # (the env-capture stage T5/T6 overwrite below). build is overwritten per-test,
 # so register it as a plain stub here only to satisfy registry resolution.
-mock_plugin_factory "intake" "agent" 0 "" "" >/dev/null
-mock_plugin_factory "build"  "agent" 0 "" "" >/dev/null
+mock_plugin_factory "intake" "agent" 0 "" >/dev/null
+mock_plugin_factory "build"  "agent" 0 "" >/dev/null
 
 HOME_DIR="$TEST_TEMP_DIR/home"; mkdir -p "$HOME_DIR/.zbuild"
 # #141: the per-run state dir now nests under the run's ISSUE. Derive it from
@@ -101,7 +100,7 @@ run_pipeline() {
     ( cd "$OVERLAY_REPO" && env -u ZBUILD_STATE_DIR -u ZBUILD_STATE_ROOT -u ZBUILD_EVENTS_DIR -u ZBUILD_EVENTS_JSONL -u ZBUILD_STATE_FILE \
         ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" \
         ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-        ZBUILD_CYCLES_ENABLED=0 ZBUILD_CONTRACT_VALIDATOR=warn \
+        ZBUILD_CYCLES_ENABLED=0 \
         ZBUILD_RUN_ID="$run_id" HOME="$HOME_DIR" PATH="$PATH" "$@" \
         bash "$RUNNER" --issue "$_ZB_ID" --no-resume --template runner-state-dir-minimal ) >"$_RUNNER_LOG" 2>&1
     local rc=$?
@@ -143,7 +142,7 @@ set +e
 # set fails on exactly this line.
 ( cd "$OVERLAY_REPO" && env -u ZBUILD_STATE_ROOT -u ZBUILD_STATE_FILE ZBUILD_STATE_DIR="$EXPLICIT" ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CYCLES_ENABLED=0 ZBUILD_CONTRACT_VALIDATOR=warn \
+    ZBUILD_CYCLES_ENABLED=0 \
     ZBUILD_RUN_ID="run-ccc" HOME="$HOME_DIR" PATH="$PATH" \
     bash "$RUNNER" --issue "$_ZB_ID" --no-resume --template runner-state-dir-minimal ) >"$_RUNNER_LOG" 2>&1
 rc=$?; _runner_log run-ccc "$rc"
@@ -190,7 +189,7 @@ set +e
 ( cd "$OVERLAY_REPO" && env -u ZBUILD_STATE_DIR -u ZBUILD_STATE_ROOT -u ZBUILD_EVENTS_DIR -u ZBUILD_EVENTS_JSONL  \
     ZBUILD_STATE_FILE="$RESUME_DIR/pipeline-state.json" \
     ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CYCLES_ENABLED=0 ZBUILD_CONTRACT_VALIDATOR=warn \
+    ZBUILD_CYCLES_ENABLED=0 \
     ZBUILD_RUN_ID="run-eee" HOME="$HOME_DIR" PATH="$PATH" \
     bash "$RUNNER" --issue "$_ZB_ID" --no-resume --template runner-state-dir-minimal ) >"$_RUNNER_LOG" 2>&1
 t6_rc=$?; _runner_log t6 "$t6_rc"
@@ -292,7 +291,7 @@ set +e
 ( cd "$OVERLAY_REPO" && ZBUILD_STATE_FILE="$AMBIENT_STATE_FILE" \
     env -u ZBUILD_STATE_ROOT -u ZBUILD_STATE_FILE ZBUILD_STATE_DIR="$EXPLICIT_B" ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CYCLES_ENABLED=0 ZBUILD_CONTRACT_VALIDATOR=warn \
+    ZBUILD_CYCLES_ENABLED=0 \
     ZBUILD_RUN_ID="run-ddd" HOME="$HOME_DIR" PATH="$PATH" \
     bash "$RUNNER" --issue "$_ZB_ID" --no-resume --template runner-state-dir-minimal ) >"$_RUNNER_LOG" 2>&1
 rc_b=$?; _runner_log run-ddd "$rc_b"

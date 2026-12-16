@@ -28,7 +28,7 @@ source "${BASH_SOURCE[0]%/*}/checks-trace.sh"
 source "${BASH_SOURCE[0]%/*}/reader.sh"
 _DCK_LIB_DIR="${BASH_SOURCE[0]%/*}/../../../../scripts/lib"
 # #2482 (ADR-001): design's id prefix, from its manifest — every id it makes starts with it.
-zb_id_prefix_v _DCK_ID_PREFIX "${BASH_SOURCE[0]%/*}/../manifest.yaml"
+_DCK_SF=""; zb_stage_file_v _DCK_SF; zb_id_prefix_v _DCK_ID_PREFIX "$_DCK_SF"
 
 # The checks' helpers (_dck_*), moved to checks-lib.sh (ADR-076).
 # shellcheck source=checks-lib.sh
@@ -46,7 +46,7 @@ _design_checks() {
     local -A _DCK_COVERS_OF=()
     _dck_add() { violations+=("$1"); about+=("${2:-}"); }
     if [[ -s "$req_json" ]]; then
-        _req_rows="$(jq -r "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'if has("records") then (.records[] | select(rq) | if .state == "removed" then "R\u001f" + .id + "\u001f"
+        _req_rows="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'if has("records") then (.records[] | select(rq) | if .state == "removed" then "R\u001f" + .id + "\u001f"
                             else (if .fields.limit == true then "L" else "A" end) + "\u001f" + .id + "\u001f" + (rec_words | gsub("[[:cntrl:]]"; " ")) end)
                             else (.data.issue_ids[]? | "I\u001f" + . + "\u001f") end' "$req_json" ${_irf:+"$_irf"} 2>/dev/null || true)"
         while IFS=$'\x1f' read -r _rr_k _rr_id _rr_t; do
@@ -132,7 +132,7 @@ _design_checks() {
                 continue
             fi
             [[ "$_rk" == A ]] || continue
-            [[ "$_covered" == *" $_rid "* ]] || _dck_add "REQUIREMENT_NOT_COVERED $_rid ($_rtext)"
+            [[ "$_covered" == *" $_rid "* ]] || _dck_add "REQUIREMENT_NOT_COVERED $_rid ($_rtext)" "$_rid"
         done <<< "$_req_rows"
         # #2629 (ADR-075 §2): and every SPEC traces to what intake listed.
         local _n1=${#violations[@]} _tv

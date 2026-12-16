@@ -27,6 +27,12 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "runner inter-stage blank line (Wave 11B, #646)"
 setup_test_env "runner-inter-stage-blank-line"
+# shellcheck source=../../tests/lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
+# runner.sh with main's steps read back in at their calls (#2743): main's code
+# is read as it runs.
+_RUNNER_MAIN_SRC="$TEST_TEMP_DIR/runner-main.sh"
+zb_test_runner_main_src "$REPO_ROOT" > "$_RUNNER_MAIN_SRC"
 _test_cleanup_hook() { cleanup_test_env; }
 
 # ─── Assertion 0: source-level regression guard. ─────────────────────────────
@@ -39,7 +45,7 @@ _test_cleanup_hook() { cleanup_test_env; }
 # loop needs a full state-file/template fixture that's out of scope for a
 # unit test). The pattern matches lines that emit a blank to fd 2 within
 # the 30 lines preceding `_render_stage_divider "$stage"`.
-RUNNER_SRC="$REPO_ROOT/core/pipeline/runner.sh"
+RUNNER_SRC="$_RUNNER_MAIN_SRC"
 if grep -qE "printf '\\\\n' >&2" <<< "$(grep -B30 '_render_stage_divider "\$stage"' "$RUNNER_SRC" 2>/dev/null)"; then
     assert_pass "runner.sh main loop emits leading blank line to fd 2 before _render_stage_divider"
 else

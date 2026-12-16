@@ -17,8 +17,9 @@
 #             stage fails, ends the round, and its finding says the old code
 #             already does it, naming the evidence; the tests written for the
 #             other requirements are committed; its own check is not run
-# D3 [change] a report whose quote is not in that code is a finding back to
-#             test-author: the try ends unusable, and the round goes on
+# D3 [change] a report whose quote is not in that code is asked again once,
+#             then left out with a note (audit E, F14): the rest of the reply
+#             is kept, no finding goes to design, and the round goes on
 # D4 [guard]  a report for a requirement not marked [code] changes nothing
 # D5 [change] a reported requirement counts as handled for ending the call
 # D6 [change] (#2677) the finding names the kind that must change: a design
@@ -42,6 +43,8 @@ setup_test_env "test-author-already-done"
 
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test-author
 T2="$(acceptance_spec_tag DSSTAT-1)"
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
@@ -68,10 +71,10 @@ route_to_model_loop() {
 # test-author's own check: counts its calls, and agrees.
 route_to_model() {
     printf 'x' >> "$TEST_TEMP_DIR/judge-calls"
-    if [[ -n "${UNTESTABLE:-}" && "$2" == *"judge each of test-author's test records"* ]]; then
+    if [[ -n "${UNTESTABLE:-}" && "$2" == *"Your job: judge each test record"* ]]; then
         # U1: the check finds a SPEC no test can prove, and holds each test record.
         printf 'TACHCK: open — %s cannot be proven: nothing a test sees shows it — ACCEPTED IF: it names what a test can see\ncheck: untestable\nabout: %s\n\n' "$UNTESTABLE" "$UNTESTABLE"
-        grep -oE '^TA[A-Z0-9]+-[0-9]+: written' <<< "$2" | sed 's/: written$/: written — holds\n/'
+        grep -oE '^TA[A-Z0-9]+-[0-9]+: written' <<< "$2" | sed 's/: written$/: holds — it holds\n/'
         return 0
     fi
     zb_test_check_ok "$2"
@@ -97,7 +100,7 @@ _run() {
     ENDS="$(jq -r '.data.ends_round // false' "$RES" 2>/dev/null || echo false)"
     # #2677: its findings are its own records, each naming who fixes it.
     FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/test-author-records.json" 2>/dev/null || true)"
-    FIXES="$(jq -r '[.records[]? | select(.state == "open") | .fields.kinds | join(",")] | unique | join(" ")' "$A/test-author-records.json" 2>/dev/null || true)"
+    FIXES="$(jq -r '[.records[]? | select(.state == "open") | .fields.fix // ""] | unique | join(" ")' "$A/test-author-records.json" 2>/dev/null || true)"
     JUDGED="$(cat "$TEST_TEMP_DIR/judge-calls" 2>/dev/null || true)"
     COMMITTED="$(git -C "$R" log --format=%s -1 -- tests/b-test.sh 2>/dev/null || true)"
     judge_base_release "$d/state" "$R" test >/dev/null 2>&1 || true
@@ -119,7 +122,9 @@ assert_contains "[D5] a reported requirement counts as handled for ending the ca
 print_test_section "D2: a report whose quote is in the old code ends the round"
 REPLY_LINES="$REPORT_OK" _run
 assert_eq "[D2] the stage fails" "fail" "$OUTCOME"
-assert_eq "[D2] ...rc 1" "1" "$RC"
+# Audit C3 (ADR-054 §4, ADR-077): a judgement is no breakage — it exits 0; its
+# finding waits on design (a non-zero exit would say it did not finish).
+assert_eq "[D2] ...exit 0: it finished" "0" "$RC"
 assert_eq "[D2] ...and ends the round" "true" "$ENDS"
 assert_contains "[D2] the finding names the requirement" "$FINDINGS" "DSMODE-1"
 assert_contains "[D2] ...says the old code already does it" "$FINDINGS" "already met by the code from before this change"
@@ -129,9 +134,12 @@ assert_eq "[D2] its own check is not run" "" "${JUDGED:-}"
 
 print_test_section "D3: a quote not in the old code is a finding back to test-author"
 REPLY_LINES="$REPORT_NEW" _run
-assert_eq "[D3] the try ends unusable" "unusable" "$OUTCOME"
+assert_contains "[D3] the report is left out, with a note saying why" "$(jq -r '.reason // ""' "$RES" 2>/dev/null)" \
+    "TADONE's quote is not in scripts/x.sh"
+assert_eq "[D3] ...and no report record is kept" "" "$FINDINGS"
 assert_eq "[D3] ...and does not end the round" "false" "$ENDS"
-assert_eq "[D3] ...and keeps no finding for design" "" "$FIXES"
+assert_eq "[D3] ...and keeps no finding for the design" "" "$FIXES"
+assert_contains "[D3] ...and the rest of the reply is kept: the other requirement's test is committed" "$COMMITTED" "test-author"
 
 print_test_section "D4: a report for a requirement not marked [code]"
 REPLY_LINES="$(_report DSDOCS-1 'mode_of() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }')" _run
@@ -148,6 +156,7 @@ print_test_section "U1: a SPEC no test can prove ends the round"
 UNTESTABLE=DSSTAT-1 REPLY_LINES="" _run
 assert_eq "[U1] the check finding a SPEC no test can prove: the stage fails" "fail" "$OUTCOME"
 assert_eq "[U1] ...and ends the round, for design" "true|design-part" "$ENDS|$FIXES"
+assert_eq "[U1] ...exit 0: it finished (audit C3)" "0" "$RC"
 
 print_test_section "D7: the finding reaches design"
 REPLY_LINES="$REPORT_OK" _run
@@ -175,7 +184,7 @@ _idx7="$(_inputs_resolve_stage design "$REPO_ROOT/plugins" "$S7")"
 # #2677 step 4: a finding goes to the creators of the kind it names; design
 # creates the design parts (#2678), so it is shown test-author's finding.
 assert_contains "[D7] design, which creates the design parts, is shown it" \
-    "$(_stage_block_previous_work design "$S7" "$REPO_ROOT/plugins" "$_idx7" "" "$REPO_ROOT/plugins/agent/design/manifest.yaml")" \
+    "$(_stage_block_previous_work design "$S7" "$REPO_ROOT/plugins" "$_idx7" "" "$REPO_ROOT/config/stages/design.yaml")" \
     "DSMODE-1 is already met by the code from before this change"
 
 cleanup_test_env

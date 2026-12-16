@@ -54,8 +54,9 @@ _design_stage_run_inner() {
     # design's own records (its parts, its open findings) with the findings
     # other stages raised for it.
     local msg="" view="" reqv=""
+    _ZB_ABOUT_WHY=""
     if ! _design_view_v msg view "$rec" "$artifact_dir" "$_req_f"; then
-        _design_write_outcome "$artifact_dir" broken "design could not read its own records ($rec)"
+        _design_write_outcome "$artifact_dir" broken "design could not read the records it is shown: ${_ZB_ABOUT_WHY:-$rec}"
         return 1
     fi
     if [[ -n "$_req_f" && -s "$_req_f" ]]; then
@@ -73,7 +74,7 @@ _design_stage_run_inner() {
     local _data="" _p
     [[ -n "$_base_dir" ]] && _data+=$'\n'"### The code from before this change"$'\n'"The commit this branch started from is a copy at $_base_dir. A done SPEC is checked there: to see whether the code from before your change already does something, open the file there, not in the working copy."$'\n'
     [[ -n "$_issue" ]] && _data+=$'\n'"### The issue, in its own words"$'\n'"$_issue"$'\n'
-    [[ -n "$reqv" ]] && _data+=$'\n'"### Requirements from the issue (intake's records)"$'\n'"$reqv"$'\n\n'"Every requirement above must be covered by at least one SPEC (its requirements: names it). A requirement the code already meets is covered by a done SPEC with evidence."$'\n'
+    [[ -n "$reqv" ]] && _data+=$'\n'"### Requirements from the issue, as records"$'\n'"$reqv"$'\n\n'"Every requirement above must be covered by at least one SPEC (its requirements: names it). A requirement the code already meets is covered by a done SPEC with evidence."$'\n'
     [[ -n "$_terms" ]] && _data+=$'\n'"### Terms from the issue — each means this, and only this"$'\n'"$_terms"$'\n'
     [[ -n "$_lims" ]] && _data+=$'\n'"### Limits from the issue — what this change must not do"$'\n'"$_lims"$'\n\n'"Write no SPEC for a limit, and no step that does what one forbids."$'\n'
     [[ -n "$view" ]] && _data+=$'\n'"### YOUR DESIGN, AND FINDINGS FOR YOU"$'\n'"$view"$'\n'
@@ -93,10 +94,13 @@ $_data
     printf '%s\n' "$_composed" > "$prompt_input_file"
 
     # 1. The writing call, through the one take.
-    local rc=0 _DESIGN_JUDGE_FILE="$artifact_dir/design-judge-answers.txt"
+    local rc=0
     _DESIGN_ISSUE="$_issue" _DESIGN_RECF="$rec"
     printf '0' > "$reply_copy.rc" 2>/dev/null || true
-    zb_rec_call_take "$rec" "$msg" "$(_design_stage_json)" _design_hold "$_composed" "${_DESIGN_TIER:-T2}" "$reply_copy" "$artifact_dir" "$_DESIGN_JUDGE_FILE" > /dev/null 2> "${ZBUILD_STAGE_SCRATCH:-$artifact_dir}/design-take.err" || rc=$?
+    # The issue's texts as they stand (hydrate's records, audit D2/D3): what a
+    # question of design's is about (audit D5/F22). Read in its hook's own jq (ADR-065).
+    _DESIGN_TEXTSF="$(earlier_issue_texts_file "$artifact_dir" "${state_dir:-}" 2>/dev/null)" || _DESIGN_TEXTSF=""
+    zb_rec_call_take "$rec" "$msg" "$(_design_stage_json)" _design_hold "$_composed" "${_DESIGN_TIER:-T2}" "$reply_copy" > /dev/null 2> "${ZBUILD_STAGE_SCRATCH:-$artifact_dir}/design-take.err" || rc=$?
     if (( rc == 4 )); then
         (( _ZB_REC_TAKE_ASK_RC == 130 )) && { warn "_design_stage_run_inner: the model call was interrupted (SIGINT) — propagating abort"; return 130; }
         _design_no_design "$artifact_dir" "$_ZB_REC_TAKE_ASK_RC"
@@ -117,9 +121,13 @@ $_data
 
     # 2. The script check, on the records.
     _design_checks "$rec" "$repo_root" "$_req_f" "" "$_ir_f"
-    local _items="" _i
+    local _items="" _i _rqs=""
+    # A violation that names no part is about the requirements the design
+    # must cover (audit D5/F22, decided with the user 2026-12-10: never none).
+    (( ${#_DESIGN_VIOLATIONS[@]} )) && [[ -s "$_req_f" ]] \
+        && _rqs="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq and .state != "removed") | .id] | join(" ")' "$_req_f" 2>/dev/null)"
     for _i in "${!_DESIGN_VIOLATIONS[@]}"; do
-        _items+="${_DESIGN_VIOLATION_ABOUT[_i]:-}"$'\x1f'"$(_dck_plain "${_DESIGN_VIOLATIONS[_i]}")"$'\n'
+        _items+="${_DESIGN_VIOLATION_ABOUT[_i]:-$_rqs}"$'\x1f'"$(_dck_plain "${_DESIGN_VIOLATIONS[_i]}")"$'\n'
     done
     if ! _design_findings_set "$rec" design-check "$_items"; then
         _design_write_outcome "$artifact_dir" broken "design could not write its records"
@@ -151,16 +159,7 @@ $_data
     local _open="" _none=""
     _design_open_findings_v _open "$rec"
     # Each requirement no test could observe, with why (the validator's words).
-    _none="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:none") | "\(.fields.about[0] // ""): \(.text)"] | join("; ")' "$rec" 2>/dev/null)"
-    if [[ -n "$_none" ]]; then
-        # #2565 (ADR-073 §5): a requirement no test could observe is the issue's
-        # to fix, not design's: the run stops for the issue's owner.
-        _design_write_outcome "$artifact_dir" misconfigured "no test could observe the issue's requirement — fix the issue: $_none"
-        stage_summary_write "$artifact_dir/design-summary.md" "design" "error" \
-            "no test could observe a requirement of the issue: $_none" "The issue's owner must make the requirement something a test can observe."
-        emit_event "plugin.result" "outcome=misconfigured" "plugin=design" "reason=requirement_unobservable"
-        return 1
-    fi
+    _none="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and .fields.check == "validator:none") | "\(.fields.about // ""): \(.text)"] | join("; ")' "$rec" 2>/dev/null)"
     if [[ -n "$_open" ]]; then
         local _n; _n="$(grep -c . <<< "$_open")"
         emit_event "design.checks.failed" "plugin=design" "findings=$_n"
@@ -169,6 +168,16 @@ $_data
             "the design fails $_n check(s)" "The findings are design's open records; the next try is shown them."
         emit_event "plugin.result" "outcome=unusable" "plugin=design" "reason=checks_failed"
         return 1
+    fi
+    if [[ -n "$_none" ]]; then
+        # #2565 (ADR-073 §5), audit C3: a requirement no test could observe is the
+        # issue's to fix: design's finding about it waits on intake (stops_run),
+        # and the engine stops the run. Design stops nothing itself.
+        _design_write_outcome "$artifact_dir" fail "no test could observe the issue's requirement — the issue must change: $_none"
+        stage_summary_write "$artifact_dir/design-summary.md" "design" "fail" \
+            "no test could observe a requirement of the issue: $_none" "The issue must make the requirement something a test can observe."
+        emit_event "plugin.result" "outcome=fail" "plugin=design" "reason=requirement_unobservable"
+        return 0
     fi
     _design_write_outcome "$artifact_dir" pass "design_produced"
     _design_pass_summary_write "$artifact_dir" "$rec"

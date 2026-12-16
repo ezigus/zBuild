@@ -42,6 +42,8 @@ export ZBUILD_SCOPE_OVERRIDE=1
 source "$REPO_ROOT/core/event-bus/event-bus.sh"
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=build
 
 # ─── Build a throwaway repo with baseline + pre-existing commit on branch ────
 # Layout:

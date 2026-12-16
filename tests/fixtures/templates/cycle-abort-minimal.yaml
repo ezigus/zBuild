@@ -9,11 +9,6 @@ stages:
   - id: build_test_cycle
     type: cycle
     stages: [build, test]
-    until:
-      stage: test
-      field: verdict
-      op: eq
-      value: pass
     max_iterations: 3
     on_max: abort
   - id: review
@@ -23,6 +18,4 @@ stages:
 # stubbed: load_template validates the reference before anything is dispatched.
 stage_definitions:
   build:
-    roles: [builder]
   test:
-    roles: [tester]

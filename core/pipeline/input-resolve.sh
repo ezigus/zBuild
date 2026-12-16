@@ -27,8 +27,8 @@ declare -F atomic_write >/dev/null 2>&1 || \
 # shellcheck source=./verdict.sh
 declare -F _verdict_resolve_path >/dev/null 2>&1 || \
     source "$_ZBUILD_IR_ROOT/core/pipeline/verdict.sh"
-# shellcheck source=../plugin-registry/output-paths.sh  # _inputs_manifest_formats
-declare -F _inputs_manifest_formats >/dev/null 2>&1 || \
+# shellcheck source=../plugin-registry/output-paths.sh  # _registry_output_rows_v
+declare -F _registry_output_rows_v >/dev/null 2>&1 || \
     source "$_ZBUILD_IR_ROOT/core/plugin-registry/output-paths.sh"
 # #2152: the manifest index _inputs_scan_manifests reads from.
 # shellcheck source=../plugin-registry/manifest-index.sh
@@ -55,7 +55,8 @@ _ZB_ERRORS_MAX_BYTES="${ZBUILD_ERRORS_MAX_BYTES:-4096}"
 # for exactly that arm; it is set only when the flag is on.
 _inputs_flow_stages() {
     if declare -p _TPL_STAGES >/dev/null 2>&1 && [[ ${#_TPL_STAGES[@]} -gt 0 ]]; then
-        printf '%s\n' "${_TPL_STAGES[@]}"
+        local -a _ifs=(); template_flow_stages_v _ifs
+        printf '%s\n' "${_ifs[@]}"
         return 0
     fi
     local s
@@ -66,33 +67,9 @@ _inputs_flow_stages() {
 # maps, built from the manifest index (core/plugin-registry/manifest-index.sh).
 
 # ─── _inputs_output_paths <stage> <raw_path> <state_dir> ─────────────────────
-# The resolved path(s) a stage's declared output resolves to, one per line. A
-# `map` group yields one line per element: the group's `as:` var is substituted
-# into the raw path before interpolation, which is how lens-${ZBUILD_REVIEW_LENS_ID}.json
-# becomes six concrete filenames.
+# The resolved path a stage's declared output resolves to, one line.
 _inputs_output_paths() {
-    local stage="$1" raw="$2" state_dir="$3"
-    local safe="${stage//-/_}"
-    local type_var="_TPL_STAGE_TYPE_${safe}"
-    if [[ "${!type_var:-}" != "map" ]]; then
-        _verdict_resolve_path "$raw" "$state_dir"; printf '\n'
-        return 0
-    fi
-    local as_var="_TPL_MAP_AS_${safe}" elems_var="_TPL_MAP_ELEMENTS_${safe}"
-    local as="${!as_var:-}" elems="${!elems_var:-}"
-    if [[ -z "$elems" ]]; then
-        _verdict_resolve_path "$raw" "$state_dir"; printf '\n'
-        return 0
-    fi
-    local e p
-    local -a elist=()
-    IFS=',' read -r -a elist <<< "$elems"
-    for e in "${elist[@]}"; do
-        [[ -z "$e" ]] && continue
-        p="$raw"
-        [[ -n "$as" ]] && p="${p//\$\{$as\}/$e}"
-        _verdict_resolve_path "$p" "$state_dir"; printf '\n'
-    done
+    _verdict_resolve_path "$2" "$3"; printf '\n'
 }
 
 # _inputs_output_paths_v <var> <stage> <raw_path> <state_dir> — the same paths,
@@ -100,20 +77,7 @@ _inputs_output_paths() {
 # per declared output at every start (#2556, ADR-065: no subshell an output).
 _inputs_output_paths_v() {
     local -n _iopv="$1"; shift
-    local _iop_safe="${1//-/_}" _iop_one _iop_e _iop_p
-    local _iop_tv="_TPL_STAGE_TYPE_${_iop_safe}" _iop_av="_TPL_MAP_AS_${_iop_safe}" _iop_ev="_TPL_MAP_ELEMENTS_${_iop_safe}"
-    _iopv=""
-    if [[ "${!_iop_tv:-}" != "map" || -z "${!_iop_ev:-}" ]]; then
-        _verdict_resolve_path_v _iop_one "$2" "$3"; _iopv="$_iop_one"; return 0
-    fi
-    local -a _iop_el=()
-    IFS=',' read -r -a _iop_el <<< "${!_iop_ev}"
-    for _iop_e in "${_iop_el[@]}"; do
-        [[ -z "$_iop_e" ]] && continue
-        _iop_p="$2"; [[ -n "${!_iop_av:-}" ]] && _iop_p="${_iop_p//\$\{${!_iop_av}\}/$_iop_e}"
-        _verdict_resolve_path_v _iop_one "$_iop_p" "$3"
-        _iopv+="${_iopv:+$'\n'}$_iop_one"
-    done
+    _verdict_resolve_path_v _iopv "$2" "$3"
 }
 
 # ─── _inputs_build_producer_index <plugins_root> <state_dir> ─────────────────
@@ -122,8 +86,11 @@ _inputs_output_paths_v() {
 # flow (OUTPUT_DUP), which is the whole reason a consumer need not name a stage.
 declare -gA _IR_PRODUCER=()   # output_id → producing stage
 declare -gA _IR_PATHS=()      # output_id → newline-joined resolved paths
-declare -gA _IR_ISMAP=()                    # output_id → 1 when the producer is a map group
+declare -ga _IR_ORDER=()      # the output ids, nearest stage first: the index's order (ADR-055)
 declare -gA _IR_FORMAT=()                   # output_id → the producer's declared format (#1895)
+declare -gA _IR_TYPE=()                     # output_id → the producer's declared type (records.json@2 …)
+_IR_RECORDS=""                              # the last index's records files, a path a line (audit B: F29)
+_IR_INPUT_PATHS=""                          # the last index's inputs, a path a line (audit D2/D3)
 # Memo key. Building the index costs one `find` per stage (resolve_stage_plugin),
 # and both the resolver and the presence check need it within one dispatch —
 # without this the flag doubles that scan on every stage.
@@ -135,16 +102,18 @@ _inputs_build_producer_index() {
     # _inputs_flow_stages' list, each stage then a space, joined by the shell:
     # this runs before the memo check on every call (ADR-065 §5).
     if declare -p _TPL_STAGES >/dev/null 2>&1 && [[ ${#_TPL_STAGES[@]} -gt 0 ]]; then
-        for s in "${_TPL_STAGES[@]}"; do flow+="$s "; done
+        local -a _ibp=(); template_flow_stages_v _ibp
+        for s in "${_ibp[@]}"; do flow+="$s "; done
     else
         for s in ${ZBUILD_INPUTS_FLOW:-}; do flow+="$s "; done
     fi
-    key="${plugins_root}|${state_dir}|${flow}"
+    # The stage files are read too (ADR-078): another stages folder, another index.
+    key="${plugins_root}|${ZBUILD_STAGES_ROOT:-}|${state_dir}|${flow}"
     [[ "$key" == "$_IR_INDEX_KEY" ]] && return 0
     _IR_INDEX_KEY="$key"
-    _IR_PRODUCER=(); _IR_PATHS=(); _IR_ISMAP=(); _IR_FORMAT=(); _IR_READERS=""; _IR_READERS_TSV=""
+    _IR_PRODUCER=(); _IR_PATHS=(); _IR_ORDER=(); _IR_FORMAT=(); _IR_TYPE=(); _IR_READERS=""; _IR_READERS_TSV=""
     declare -F zb_manifest_records_reader_v >/dev/null 2>&1 || source "$_ZBUILD_IR_ROOT/scripts/lib/manifest-records.sh"
-    local stage manifest rec out_id out_path paths safe type_var _rrel _rcr _rk _rp
+    local stage manifest out_id out_path paths _rrel _rcr _rk _rp
     while IFS= read -r stage; do
         [[ -z "$stage" ]] && continue
         _inputs_stage_manifest_v manifest "$stage" "$plugins_root" 2>/dev/null || true
@@ -153,41 +122,46 @@ _inputs_build_producer_index() {
         # shared finding, and of its results, keyed by each name it provides —
         # handed on by the dispatch (decided with the user 2026-12-07; ADR-077).
         # The first stage to declare a key keeps it.
-        _rrel=""; zb_manifest_readers_v _rrel "$manifest"
+        _rrel=""; zb_manifest_readers_v _rrel "$manifest" "$plugins_root"
         while read -r _rcr _rk _rp; do
             [[ -n "$_rk" && $'\n'"$_IR_READERS" != *$'\n'"$_rk="* ]] || continue
             _IR_READERS_TSV+="$_rk"$'\t'"$_rp"$'\n'
             _IR_READERS+="${_IR_READERS:+$'\n'}$_rk=$_rp"
         done <<< "$_rrel"
-        safe="${stage//-/_}"; type_var="_TPL_STAGE_TYPE_${safe}"
-        local -A _fmts=()
-        local _fid _ffmt
-        while IFS=$'\t' read -r _fid _ffmt; do
-            [[ -n "$_fid" ]] && _fmts[$_fid]="$_ffmt"
-        done < <(_inputs_manifest_formats "$manifest")
-        while IFS= read -r rec; do
-            [[ -z "$rec" ]] && continue
-            out_id="${rec%%|*}"; out_path="${rec##*|}"
+        # Each output's declared format and type, in one read in this shell
+        # (no process): the index lists the records files by type, never by
+        # a file name.
+        local -A _fmts=() _typs=(); local _orow="" _oi _op _ot _orq _opr _ofm; local -a _sids=()
+        _registry_output_rows_v _orow "$manifest" 2>/dev/null || _orow=""
+        while IFS=$'\x1f' read -r _oi _op _ot _orq _opr _ofm; do
+            [[ -n "$_oi" ]] && { _typs[$_oi]="$_ot"; _fmts[$_oi]="$_ofm"; }
+        done <<< "$_orow"
+        # The same rows give each output's id and path: no second read.
+        while IFS=$'\x1f' read -r out_id out_path _; do
             [[ -z "$out_id" || -z "$out_path" ]] && continue
             # First producer wins; a second is an OUTPUT_DUP the validator owns.
             [[ -n "${_IR_PRODUCER[$out_id]:-}" ]] && continue
             _inputs_output_paths_v paths "$stage" "$out_path" "$state_dir"
             _IR_PRODUCER["$out_id"]="$stage"
+            _sids+=("$out_id")
             _IR_PATHS["$out_id"]="$paths"
             # #1895: the producer DECLARES how its artifact is checked. Captured
             # here because the producer index is the only place that already
             # knows which manifest owns this id — all of a manifest's formats in
-            # one read (_inputs_manifest_formats), not one read per output.
+            # one read (_registry_output_rows_v), not one read per output.
             _IR_FORMAT["$out_id"]="${_fmts[$out_id]:-}"
-            [[ "${!type_var:-}" == "map" ]] && _IR_ISMAP["$out_id"]=1
-        done < <(manifest_graph_get_outputs "$manifest")
+            _IR_TYPE["$out_id"]="${_typs[$out_id]:-}"
+        done <<< "$_orow"
+        # Nearest stage first: a reader's first match is the latest word.
+        _IR_ORDER=(${_sids[@]+"${_sids[@]}"} ${_IR_ORDER[@]+"${_IR_ORDER[@]}"})
     done < <(_inputs_flow_stages)
 }
 
 # ─── _inputs_resolve_stage <stage> <plugins_root> <state_dir> [manifest] ─────
 # PUBLIC ENTRY. Writes the index of every stage's latest output — every output
-# id in the flow whose file is there, the stage's own included — and echoes its
-# path. A map producer's id lists the members that are there.
+# id in the flow whose file is there, the stage's own included, nearest stage
+# first (a reader's first match is the latest stage's) — and echoes its path.
+# A map producer's id lists the members that are there.
 #
 # Only the latest output is listed: the live file, whichever try or run wrote
 # it (ADR-068 §8). A file that is there but unusable (#1894: empty, or JSON
@@ -198,7 +172,7 @@ _inputs_resolve_stage() { local _irs; _inputs_resolve_stage_v _irs "$@" || retur
 # the index's path into <var>: written in the dispatching shell.
 _inputs_resolve_stage_v() {
     local -n _irso="$1"; shift
-    _irso=""
+    _irso=""; _IR_RECORDS=""; _IR_INPUT_PATHS=""
     local stage="$1" plugins_root="$2" state_dir="$3"
     # The stage id is interpolated into a filesystem path: a value with '/' or
     # '..' must never traverse.
@@ -207,19 +181,21 @@ _inputs_resolve_stage_v() {
 
     _inputs_build_producer_index "$plugins_root" "$state_dir"
 
-    local id paths line tsv="" joined
-    for id in "${!_IR_PATHS[@]}"; do
+    local id paths line tsv="" joined recs=""
+    for id in ${_IR_ORDER[@]+"${_IR_ORDER[@]}"}; do
         paths="${_IR_PATHS[$id]}"
         joined=""
         while IFS= read -r line; do
             # #2519: an empty file is empty — an errors log nothing failed into —
             # and is left out without a word; only a broken one is announced.
+            # A records file is listed even when empty or damaged: its reader
+            # stops the stage naming it, never reads it as no records (audit B).
+            [[ -n "$line" && -e "$line" && "${_IR_TYPE[$id]:-}" == records.json@2 ]] && recs+="${line}"$'\n'
             [[ -n "$line" && -s "$line" ]] || continue
             if _inputs_damaged "$line" "$id" "$state_dir/runtime/form-ok"; then
                 if declare -F eb_emit_event >/dev/null 2>&1; then
-                    local _why="damaged"; [[ -n "${_IR_ISMAP[$id]:-}" ]] && _why="damaged_member"
                     eb_emit_event "stage.input.degraded" \
-                        "stage=$stage" "input=$id" "reason=$_why" \
+                        "stage=$stage" "input=$id" "reason=damaged" \
                         "format=$(_inputs_format_for "$line" "$id")" "path=$line" 2>/dev/null || true
                 fi
                 continue
@@ -227,11 +203,7 @@ _inputs_resolve_stage_v() {
             joined+="${line}"$'\x1f'
         done <<< "$paths"
         [[ -n "$joined" ]] || continue
-        if [[ -n "${_IR_ISMAP[$id]:-}" ]]; then
-            tsv+="${id}"$'\t'"A"$'\t'"${joined}"$'\n'
-        else
-            tsv+="${id}"$'\t'"S"$'\t'"${joined%%$'\x1f'*}"$'\n'
-        fi
+        tsv+="${id}"$'\t'"S"$'\t'"${joined%%$'\x1f'*}"$'\n'
     done
 
     # Each flow stage's reader of its records, keyed by kind (built with the
@@ -243,8 +215,9 @@ _inputs_resolve_stage_v() {
     # Built into a variable first: piping jq straight into atomic_write would let
     # a jq failure write a zero-byte index and still return 0.
     local json
-    json="$(jq -nR --arg stage "$stage" --arg rd "$rd" '
+    json="$(jq -nR --arg stage "$stage" --arg rd "$rd" --arg recs "$recs" '
         {schema_version: 2, stage: $stage,
+         records: ($recs | split("\n") | map(select(length > 0))),
          readers: ($rd | split("\n") | map(select(length > 0) | split("\t") | {key: .[0], value: .[1]}) | from_entries),
          inputs: ([inputs | select(length > 0) | split("\t")
                    | {key: .[0],
@@ -254,7 +227,31 @@ _inputs_resolve_stage_v() {
                   | from_entries)}' 2>/dev/null <<< "${tsv%$'\n'}")"
     [[ -n "$json" ]] || return 1
     atomic_write "$index" <<< "$json" || return 1
+    _IR_RECORDS="${recs%$'\n'}"
+    # The inputs' paths, a line each, in the index's order: a stage's search
+    # lists them with no process (audit D2/D3, ADR-065).
+    local _irl _irp; _IR_INPUT_PATHS=""
+    while IFS=$'\t' read -r _ _ _irl; do
+        while [[ -n "$_irl" ]]; do
+            _irp="${_irl%%$'\x1f'*}"; [[ -n "$_irp" ]] && _IR_INPUT_PATHS+="$_irp"$'\n'
+            [[ "$_irl" == *$'\x1f'* ]] && _irl="${_irl#*$'\x1f'}" || _irl=""
+        done
+    done <<< "${tsv%$'\n'}"
+    _IR_INPUT_PATHS="${_IR_INPUT_PATHS%$'\n'}"
     _irso="$index"
+}
+
+# _inputs_stage_env <stage> <plugins_root> <state_dir> — what the dispatch
+# hands a stage of its inputs, set in this shell: ZBUILD_STAGE_INPUTS (the
+# index), ZBUILD_STAGE_READERS (each kind's reader) and ZBUILD_STAGE_RECORDS
+# (the index's records files, a path a line) and ZBUILD_STAGE_INPUT_PATHS (its
+# inputs, a path a line). The dispatch and tests call it alike. rc 1, all
+# empty, when the index cannot be written.
+# shellcheck disable=SC2034  # set for the caller's dispatch, which exports them
+_inputs_stage_env() {
+    ZBUILD_STAGE_INPUTS="" ZBUILD_STAGE_READERS="" ZBUILD_STAGE_RECORDS="" ZBUILD_STAGE_INPUT_PATHS=""
+    _inputs_resolve_stage_v ZBUILD_STAGE_INPUTS "$@" || return 1
+    ZBUILD_STAGE_READERS="${_IR_READERS:-}" ZBUILD_STAGE_RECORDS="${_IR_RECORDS:-}" ZBUILD_STAGE_INPUT_PATHS="${_IR_INPUT_PATHS:-}"
 }
 
 # ─── _inputs_render_violations <header> <fix_text> <violation...> ────────────
@@ -365,9 +362,14 @@ _summaries_collect() {
     while IFS= read -r stage; do
         [[ -z "$stage" ]] && continue
         # #2480: a map group's summary is one file a member; it counts when
-        # any member wrote one, not only the first.
-        path=""
-        _sc_all="$(_summaries_stage_summary_path "$stage" "$plugins_root" "$state_dir")"
+        # any member wrote one, not only the first. Its members are the stages
+        # it lists, each with its own stage file (ADR-078 §5).
+        path=""; _sc_all=""
+        local _sc_e="_TPL_MAP_ELEMENTS_${stage//-/_}" _sc_s; local -a _sc_el=("$stage")
+        [[ -n "${!_sc_e:-}" ]] && IFS=, read -r -a _sc_el <<< "${!_sc_e}"
+        for _sc_s in "${_sc_el[@]}"; do
+            _sc_all+="$(_summaries_stage_summary_path "$_sc_s" "$plugins_root" "$state_dir")"$'\n'
+        done
         while IFS= read -r _sc_p; do
             [[ -n "$_sc_p" && -s "$_sc_p" ]] && { path="$_sc_p"; break; }
         done <<< "$_sc_all"

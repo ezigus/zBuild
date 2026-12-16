@@ -1,6 +1,6 @@
 # ADR-013: Canonical Stage List
 
-**Status:** Accepted
+**Status:** Accepted; amended 2026-12-14 (ADR-068 §1: a round starts at the top, each member weighed); amended 2026-12-13 (ADR-078: templates name stages; roles gone); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; what this ADR says of a parallel group is history, and a map runs stages at once); amended 2026-12-12 (audit C1, ADR-077: loops and the run end by the records; exit_when, until and abort_when are refused).
 **Date:** 2026-05-27
 **Amended:** 2026-07-03 (#1218, ADR-046) — `design-gate` added to the canonical stage list
 between `design` and `impact` (a T0 `kind: tool`, `convergence: gate` PRE-build structural
@@ -330,7 +330,7 @@ linear dispatch is byte-identical to today (regression-locked in
 - [ARCHITECTURE.md §3](../ARCHITECTURE.md#3-data-flow-a-zbuild-pipeline-start-traversal) — data flow traversal
 - [KEEPERS.md §A](../KEEPERS.md#section-a--pipeline--stage-composition-verified) — stage dispatch and CQ 4-plugin migration
 - [ARCHITECTURE.md §2](../ARCHITECTURE.md#2-plugin-contract) — plugin contract, fail-closed scanner ("absent evidence IS blocking evidence")
-- [ADR-001 §Fail-closed scanner contract](ADR-001-plugin-contract.md#fail-closed-scanner-contract) — synthetic blocking finding when declared artifact is missing after exit 0
+- [ADR-001 §Fail-closed scanner contract](ADR-001-plugin-contract.md#fail-closed-scanner-contract) — a declared artifact missing after exit 0 breaks the try (the synthetic findings file is gone, audit F26 2026-12-15)
 - [ADR-003](ADR-003-models-as-data.md) — tier ordinals T0–T4
 - [ADR-004](ADR-004-redaction-chokepoint.md) — redaction chokepoint, scope-manifest.md
 - [ADR-006](ADR-006-resume-contract.md) — resume semantics, stage status persistence
@@ -476,13 +476,13 @@ entries) and removed from the `_ZBUILD_CANONICAL_STAGES` runtime array in
 `gate-aggregator` verdict (`gate-aggregator-result.json`), which the
 `merge`/`pr-delivery` auto-merge predicate reads in its place.
 
-**Cycle / parallel member-id canonical exemption (clarification).** The
+**Cycle / map member-id canonical exemption (clarification).** The
 decomposed gate stages (`shape-floor`, `lint`, `coverage`, `mutation`,
 `secret-scan`, `gate-aggregator`) live as canonical leaf ids in the runtime
 array but are exercised only as members of a cycle (`build_test_cycle`) or a
-`type: parallel` group (ADR-039). Per the 2026-06-05 (#705 / ADR-027) amendment,
+map (ADR-078 §6). Per the 2026-06-05 (#705 / ADR-027) amendment,
 canonical leaf membership and contiguous-subsequence order are enforced on every
-`flow:` member at every depth; cycle/parallel **container** ids remain
+`flow:` member at every depth; cycle and map **container** ids remain
 template-defined and are not members of the canonical leaf set.
 
 Implementation: issue #1139 (EPIC #1129 B7). See ADR-037 §6 and ADR-040.
@@ -570,9 +570,9 @@ failure, and builds all result JSON via `jq -n` (injection-safe). The unused `ro
 
 **Amendment (2026-09-25, #2188) — `test-author` is blocking.** `test-author` (#2022, not a canonical stage id) is blocking since #2188: when it authors no assertions (after its `retry:` budget), the cycle stops before `build`, which would otherwise write its own acceptance tests — the correlated-error defect #2022 exists to remove. Blocking is not convergence: it is not an `exit_when` gate, so ADR-040 §5 is unaffected. Its testfiles are committed after every attempt, partial ones included, so a retry continues from them.
 
-**Amendment (2026-11-08, #2491) — `test-author` is no longer blocking.** On #1805 run 42439063480 test-author ran out of tries on a SPEC whose Given no test could meet, and being blocking it ended the run in round 1, before design — the only stage that can rewrite a Given — had another round. Out of tries, the round now goes on with the tests as they are, and the loop's next round starts from design, which is shown what test-author's check found (ADR-068 §3, ADR-071 §1, amended). Build still may not edit the acceptance tests, and the acceptance check still names a requirement with no tagged assertion, so a test-author that wrote nothing does not let build write its own. `tests/integration/test-author-out-of-tries-goes-on-test.sh` T1–T3 and `tests/unit/test-author-test.sh` SPEC-7 enforce it.
+**Amendment (2026-11-08, #2491) — `test-author` is no longer blocking.** On #1805 run 42439063480 test-author ran out of tries on a SPEC whose Given no test could meet, and being blocking it ended the run in round 1, before design — the only stage that can rewrite a Given — had another round. Out of tries, the round now goes on with the tests as they are, and the loop's next round starts from design, which is shown what test-author's check found (ADR-068 §3, ADR-071 §1, amended; since 2026-12-14, audit D, design runs then when that finding names its part, `fix: design-part` — ADR-068 §1). Build still may not edit the acceptance tests, and the acceptance check still names a requirement with no tagged assertion, so a test-author that wrote nothing does not let build write its own. `tests/integration/test-author-out-of-tries-goes-on-test.sh` T1–T3 and `tests/unit/test-author-test.sh` SPEC-7 enforce it.
 
-**Amendment (2026-11-27, #2640) — a round in which test-author did not pass ends before build.** `simple.yaml` gives build `requires: [test-author]` (ADR-068 §3, amended): test-author still does not end the run, but a round in which it did not pass ends there — build and the rest do not run — and the next round starts from design. On #2534 run 45997137687 test-author wrote nothing in two rounds and build ran anyway, on no new tests. `tests/integration/test-author-out-of-tries-goes-on-test.sh` T1 (that round ends before build and test; the run goes on) and `tests/integration/cycle-member-requires-test.sh` [#2640/SPEC-1] enforce it.
+**Amendment (2026-11-27, #2640) — a round in which test-author did not pass ends before build.** `simple.yaml` gives build `requires: [test-author]` (ADR-068 §3, amended): test-author still does not end the run, but a round in which it did not pass ends there — build and the rest do not run — and the next round starts from design *(amended 2026-12-14, ADR-068 §1: the next round starts at the top, each member weighed in order; design runs when something waits on it)*. On #2534 run 45997137687 test-author wrote nothing in two rounds and build ran anyway, on no new tests. `tests/integration/test-author-out-of-tries-goes-on-test.sh` T1 (that round ends before build and test; the run goes on) and `tests/integration/cycle-member-requires-test.sh` [#2640/SPEC-1] enforce it. *(Amended 2026-12-12, audit C2: "did not pass" is now "failed" by ADR-077's one rule — test-author broke, or something open still waits on it, as the tests it did not write do; a test-author that judged its work fail (exiting 0) and left nothing open lets build run; one that exits 1 broke (ADR-054 §4); audit C3: its judgements for design (already met, untestable) exit 0. `tests/integration/cycle-member-requires-template-test.sh` [C2].)*
 
 ## Amendment (2026-10-31, issue #2439) — a timeout ends the try
 
@@ -589,3 +589,11 @@ design turns it into `design-steps.json` (`{title, steps:[{id, description, area
 already finds as the work plan by what it contains (`earlier_work_plan`, a `steps` list) — build and pr-open
 read it unchanged. Build no longer refuses to run without a work plan: its scope is the design's.
 Enforced by `tests/unit/design-writes-steps-test.sh` S1–S5.
+
+## Amendment 2026-12-12 (audit C1, ADR-077) — cycle attributes
+
+Superseded: a cycle's `until.stage` rule (4.) and the `exit_when:` / `abort_when:` cycle attributes. A loop ends when nothing open waits on a stage in it, read from the records. See ADR-077, amendment 2026-12-12 (PR C1).
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.

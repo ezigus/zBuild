@@ -15,6 +15,13 @@ if ! declare -F manifest_router_knob >/dev/null 2>&1; then
     source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/core/plugin-registry/manifest-router-budget.sh" 2>/dev/null || true
 fi
 
+# _zb_sl_stage_file_v <var> — the stage file of the stage being run (ADR-078).
+_zb_sl_stage_file_v() {
+    declare -F zb_stage_file_v >/dev/null 2>&1 \
+        || source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/item-ids.sh"
+    zb_stage_file_v "$1"
+}
+
 # ─── _route_manifest_knob <knob> — ADR-017 §11 (#1816) manifest layer ───────
 # The dispatched plugin's OWN declared default, read from its manifest via the
 # dispatch identity the engine exports at plugin_hook_call (ZBUILD_PLUGIN_DIR,
@@ -27,12 +34,15 @@ fi
 # timeout. Fail-safe on the hot path, fail-loud at the boundary.
 _route_manifest_knob() {
     local knob="$1"
-    local dir="${ZBUILD_PLUGIN_DIR:-}"
-    [[ -n "$dir" && -f "$dir/manifest.yaml" ]] || return 0
-    declare -F manifest_router_knob >/dev/null 2>&1 || return 0
-    local v; v="$(manifest_router_knob "$dir/manifest.yaml" "$knob" 2>/dev/null || true)"
+    local sf=""; _zb_sl_stage_file_v sf
+    [[ -n "$sf" ]] || return 0
+    declare -F _manifest_router_block_v >/dev/null 2>&1 || return 0
+    case " $_ZBUILD_MANIFEST_ROUTER_KNOBS " in *" $knob "*) ;; *) return 0 ;; esac
+    # Read in this shell (ADR-065 §5): this runs for every rules block.
+    local v=""; _manifest_router_block_v v "$sf" "$knob" 2>/dev/null || true
+    v="${v%$'\n'}"
     [[ "$v" =~ ^[0-9]+$ ]] || return 0
-    local range; range="$(_manifest_router_range "$knob" 2>/dev/null || true)"
+    local range=""; _manifest_router_range_v range "$knob" 2>/dev/null || true
     [[ -n "$range" ]] || return 0
     local min="${range% *}" max="${range#* }"
     [[ "$v" -ge "$min" && "$v" -le "$max" ]] || return 0
@@ -47,7 +57,8 @@ _route_manifest_knob() {
 # judging call — the first that can change no file — empty when it has none.
 _route_stage_tools_v() {
     local -n _rstk="$1" _rstj="$2"
-    local mf="${3:-${ZBUILD_PLUGIN_DIR:+$ZBUILD_PLUGIN_DIR/manifest.yaml}}" _rst_all _rst_l _rst_main=""
+    local mf="${3:-}" _rst_all _rst_l _rst_main=""
+    [[ -n "$mf" ]] || _zb_sl_stage_file_v mf
     _rstk=build _rstj=""
     [[ -n "$mf" && -f "$mf" ]] || return 0
     declare -F manifest_calls_v >/dev/null 2>&1 \
@@ -91,7 +102,8 @@ _ZB_ROUTE_EFFORT_DEFAULT="medium"
 _route_manifest_effort_v() {
     local -n _rme="$1"
     _rme="$_ZB_ROUTE_EFFORT_DEFAULT"
-    local mf="${2:-${ZBUILD_PLUGIN_DIR:+$ZBUILD_PLUGIN_DIR/manifest.yaml}}"
+    local mf="${2:-}"
+    [[ -n "$mf" ]] || _zb_sl_stage_file_v mf
     [[ -n "$mf" && -f "$mf" ]] || return 0
     declare -F _manifest_router_block_v >/dev/null 2>&1 || return 0
     local _mre; _manifest_router_block_v _mre "$mf" effort
@@ -169,6 +181,13 @@ _route_template_knob_v() {
 # a dispatch of that stage, resolved here.
 zb_call_limits_v() {
     local -n _zcs="$1" _zct="$2"; local st="${3:-${ZBUILD_CURRENT_STAGE:-}}" r="${ZBUILD_CALL_LIMITS:-}"
+    # Audit E: a call the stage file's limits: names has its own limits.
+    if [[ "${ZBUILD_ROUTE_CALL:-main}" != main ]]; then
+        local _zsf=""
+        declare -F zb_stage_file_v >/dev/null 2>&1 && zb_stage_file_v _zsf
+        [[ -n "$_zsf" ]] && declare -F manifest_call_limits_v >/dev/null 2>&1 \
+            && manifest_call_limits_v _zcs _zct "$_zsf" "$ZBUILD_ROUTE_CALL" && return 0
+    fi
     local _zre='^([^ ]+) ([0-9]+) ([0-9]+)$'
     if [[ "$r" =~ $_zre && "${BASH_REMATCH[1]}" == "${st:--}" ]]; then
         _zcs="${BASH_REMATCH[2]}" _zct="${BASH_REMATCH[3]}"; return 0

@@ -38,15 +38,12 @@ print_test_header "every stage publishes a summary; pre-flight enforces it (#200
 setup_test_env "summary-mandatory"
 
 # ─── SPEC-1: the tree conforms ───────────────────────────────────────────────
-print_test_section "1. every stage-bound plugin declares exactly one summary"
+print_test_section "1. every stage declares exactly one summary"
 
 _missing="" _doubled=""
-for _m in "$REPO_ROOT"/plugins/*/*/manifest.yaml; do
+# Every stage has a stage file, and its outputs are there (ADR-078).
+for _m in "$REPO_ROOT"/config/stages/*.yaml; do
     _id="$(manifest_graph_get_stage_id "$_m")"; [[ -n "$_id" ]] || continue
-    # Stage-bound iff it writes a stage result (provides.result_contract) — the
-    # same derivation lint-contract.sh uses, so backend services fall out with
-    # no naming.
-    grep -qE '^[[:space:]]+result_contract:' "$_m" || continue
     _n="$(grep -cE '^[[:space:]]+summary:[[:space:]]*true' "$_m" || true)"
     [[ "$_n" -eq 0 ]] && _missing="${_missing}${_id} "
     [[ "$_n" -gt 1 ]] && _doubled="${_doubled}${_id} "
@@ -78,6 +75,7 @@ outputs:
     required: true
     primary: true
 EOF
+zb_test_stage_of "$EXT/manifest.yaml"
 printf 'ext_stage_run() { return 0; }\n' > "$EXT/plugin.sh"
 
 # shellcheck source=../../core/pipeline/contract-validator.sh
@@ -121,6 +119,7 @@ print_test_section "4. the tree lint mirrors the refusal locally"
 LOCAL="$TEST_TEMP_DIR/local/plugins/tool/loc-stage"
 mkdir -p "$LOCAL"
 sed 's/ext-stage/loc-stage/g; s/ext_stage/loc_stage/g' "$EXT/manifest.yaml" > "$LOCAL/manifest.yaml"
+zb_test_stage_of "$LOCAL/manifest.yaml"
 printf 'loc_stage_run() { return 0; }\n' > "$LOCAL/plugin.sh"
 _ll_out="$(ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/local/plugins" \
     bash "$REPO_ROOT/scripts/lib/lint-contract.sh" 2>&1 || true)"

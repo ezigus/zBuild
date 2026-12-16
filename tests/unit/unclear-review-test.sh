@@ -97,7 +97,7 @@ declare -a BK=(); _has zb_unclear_dropped_lines_v && PATH=/nonexistent zb_unclea
 assert_eq "[UR3] read back with no fork, whatever the key order" $'RQ-2\tnot needed\tR2 is "gone"\t\t'"$Q2" "${BK[1]-}"
 declare -a IN=(); zb_unclear_results_in_v IN "${R3%/*}"
 assert_eq "[UR3] a result with only retired questions is found" "1" "${#IN[@]}"
-_m=""; zb_unclear_markdown_v _m "" "$R3"
+_m=""; zb_unclear_markdown_v _m "$R3"
 assert_contains "[UR3] the reports say what was retired" "$_m" "**Questions intake retired**"
 # _shown <markdown> — what GitHub shows: CommonMark's backslash escapes read
 # as the character, the zero-width spaces that stop a mention or a link gone.
@@ -127,7 +127,7 @@ declare -a EV=('UNCLEAR RQ-5 | "ping @octocat on #123" | a `code` or *bold* | AS
 R5="$TEST_TEMP_DIR/r5/lens-result.json"; mkdir -p "${R5%/*}"
 _j5="[]"; zb_unclear_result_json_v _j5 EV
 stage_result_write "$R5" pass "judged" "$(jq -nc --argjson u "$_j5" '{unclear: $u}')"
-_m5=""; zb_unclear_markdown_v _m5 "" "$R5"
+_m5=""; zb_unclear_markdown_v _m5 "$R5"
 assert_contains "fixture: the question is shown" "$(_shown "$_m5")" "RQ-5"
 assert_not_contains "[UR5] no live @mention" "$_m5" "@octocat"
 assert_not_contains "[UR5] no live issue link" "$_m5" "#123"
@@ -175,9 +175,10 @@ print_test_section "UR8: the PR description, by the same rule"
 source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh" >/dev/null 2>&1
 P8="$TEST_TEMP_DIR/p8"; mkdir -p "$P8/artifacts" "$P8/runtime"
 printf '{"data":{"unclear":["UNCLEAR RQ-81 | \\"old\\" | a or b | ASSUMED: a"]}}\n' > "$P8/artifacts/intake-result.json"
-printf '{"data":{"unclear":["UNCLEAR RQ-82 | \\"notes\\" | a or b | ASSUMED: a"]}}\n' > "$P8/artifacts/notes.json"
+# An earlier output that is no stage result (design's records file), holding such a list.
+printf '{"data":{"unclear":["UNCLEAR RQ-82 | \\"notes\\" | a or b | ASSUMED: a"]}}\n' > "$P8/artifacts/design-records.json"
 touch "$P8/runtime/run-start"; touch -r "$P8/runtime/run-start" "$P8/artifacts/intake-result.json"
-jq -n --arg a "$P8/artifacts/intake-result.json" --arg b "$P8/artifacts/notes.json" '{inputs:{intake_result:$a, notes:$b}}' > "$P8/inputs.json"
+zb_test_stage_index "$P8/inputs.json" "$P8/artifacts"
 _p8=""; _p8="$(state_dir="$P8" ZBUILD_STAGE_INPUTS="$P8/inputs.json" _pr_open_questions)"
 assert_not_contains "[UR8] a result from before this run's start is not shown" "$(_shown "$_p8")" "RQ-81"
 assert_not_contains "[UR8] a file that is no stage result is not read" "$(_shown "$_p8")" "RQ-82"

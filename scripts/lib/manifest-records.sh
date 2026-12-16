@@ -73,11 +73,15 @@ zb_manifest_results_v() {
     return 0
 }
 
-# Every reader it declares, "kind|result <key> <abs path>" a line; none for a
+# zb_manifest_readers_v <var> <stage file> [plugins_root] — every reader it
+# declares, "kind|result <key> <abs path>" a line; none for a
 # reader outside its plugin or missing. The engine, loader and lint read this.
 zb_manifest_readers_v() {
     local -n _zmrd="$1"; local _f="$2" _d _rr="" _cr="" _sr="" _tp="" _k
-    _zmrd=""; _d="${_f%/manifest.yaml}"
+    _zmrd=""
+    # ADR-078: a reader is a file of the plugin the stage runs.
+    declare -F zb_manifest_code_dir_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stages-root.sh"
+    zb_manifest_code_dir_v _d "$_f" "${3:-}" || _d=""
     zb_manifest_records_reader_v _rr "$_f" || return 1
     if [[ -n "$_rr" && "$_rr" != /* && "/$_rr/" != *"/../"* && -f "$_d/$_rr" ]]; then
         zb_manifest_records_v _cr "$_f" creates
@@ -100,10 +104,15 @@ zb_manifest_readers_v() {
 # creates records: findings about them stop the run, #2677 step 4). Prints each problem, naming the manifest; rc 1 when
 # there is one.
 zb_manifest_records_check() {
-    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _stop _kf _words _fields _t _f
+    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _stop _kf _words _fields _t _f; local -a _fs=()
     local -A _dv=()
-    for _m in "$_root"/plugins/*/*/manifest.yaml; do
+    # A stage's records are in its stage file (ADR-078 §1); a plugin no stage
+    # runs keeps its own in its manifest.
+    declare -F zb_manifest_code_dir_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stages-root.sh"
+    local _cd
+    for _m in "$_root"/config/stages/*.yaml "$_root"/plugins/*/*/manifest.yaml; do
         [[ -f "$_m" ]] || continue
+        _cd=""; zb_manifest_code_dir_v _cd "$_m" "$_root/plugins" || _cd=""
         _rel="${_m#"$_root"/}"; _in=0; _pre=0; _rout=0; _oid=""; _opath=""; _stop=""
         while IFS= read -r _l || [[ -n "$_l" ]]; do
             [[ "$_l" =~ ^id_prefix:[[:space:]]*[A-Z] ]] && _pre=1
@@ -153,19 +162,25 @@ zb_manifest_records_check() {
         local _srd="" _stp=""; zb_manifest_results_v _srd "$_m" reader; zb_manifest_results_v _stp "$_m" provides
         if [[ -n "$_srd" ]]; then
             if [[ "$_srd" == /* || "/$_srd/" == *"/../"* ]]; then printf '%s: results: reader %s is outside its plugin\n' "$_rel" "$_srd"; _bad=1
-            elif [[ ! -f "${_m%/manifest.yaml}/$_srd" ]]; then printf '%s: results: reader %s is not a file of the plugin\n' "$_rel" "$_srd"; _bad=1; fi
+            elif [[ ! -f "$_cd/$_srd" ]]; then printf '%s: results: reader %s is not a file of the plugin\n' "$_rel" "$_srd"; _bad=1; fi
         fi
         [[ -n "$_stp" && -z "$_srd" ]] && { printf '%s: results: provides names with no reader\n' "$_rel"; _bad=1; }
         # Its reader is a file of its own plugin, there (decided 2026-12-07).
         local _rd=""; zb_manifest_records_reader_v _rd "$_m"
         if [[ -n "$_rd" ]]; then
             if [[ "$_rd" == /* || "/$_rd/" == *"/../"* ]]; then printf '%s: records: reader %s is outside its plugin\n' "$_rel" "$_rd"; _bad=1
-            elif [[ ! -f "${_m%/manifest.yaml}/$_rd" ]]; then printf '%s: records: reader %s is not a file of the plugin\n' "$_rel" "$_rd"; _bad=1; fi
+            elif [[ ! -f "$_cd/$_rd" ]]; then printf '%s: records: reader %s is not a file of the plugin\n' "$_rel" "$_rd"; _bad=1; fi
         fi
         zb_manifest_records_v _cr "$_m" creates; zb_manifest_records_v _se "$_m" sees
         for _w in $_cr $_se; do
             [[ -f "$_root/config/records/$_w.json" ]] && continue
             printf '%s: records: %s is not a kind of config/records\n' "$_rel" "$_w"; _bad=1
+        done
+        # A finding is never seen (ADR-077 amended, #2737): it reaches the stages it
+        # is meant for, and its raiser; seeing a kind is owing each a status.
+        for _w in $_se; do
+            [[ "$(jq -r '.fields.about.holds // ""' "$_root/config/records/$_w.json" 2>/dev/null)" == id ]] || continue
+            printf '%s: records: sees %s, whose records are about another record: they reach the stages they are meant for, never by sees\n' "$_rel" "$_w"; _bad=1
         done
         if [[ -n "$_cr" ]]; then
             [[ "$_pre" == 1 ]] || { printf '%s: creates records but has no id_prefix\n' "$_rel"; _bad=1; }
@@ -198,7 +213,9 @@ zb_manifest_records_check() {
                 [[ -n "${_dv[type.$_w.$_t.raise_when]:-}" ]] || { printf '%s: records: type %s has no raise_when\n' "$_rel" "$_t"; _bad=1; }
                 [[ -n "${_dv[type.$_w.$_t.fields]+x}" ]] || { printf '%s: records: type %s has no fields\n' "$_rel" "$_t"; _bad=1; }
                 _fields="$(jq -r '.fields | keys | join(" ")' "$_kf" 2>/dev/null)"
-                for _f in ${_dv[type.$_w.$_t.fields]:-}; do
+                read -r -a _fs <<< "${_dv[type.$_w.$_t.fields]:-}"
+                for _f in ${_fs[@]+"${_fs[@]}"}; do
+                    _f="${_f%\?}"   # field? is optional (audit F16/D11)
                     [[ " $_fields " == *" $_f "* ]] || { printf '%s: records: type %s: %s is not a field of %s\n' "$_rel" "$_t" "$_f" "$_w"; _bad=1; }
                 done
             elif [[ "$_k" =~ ^type\.([a-z-]+)\.([a-z0-9-]+)\.(raise_when|fields)$ && -z "${_dv[type.${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.description]:-}" ]]; then
@@ -212,6 +229,7 @@ zb_manifest_records_check() {
 # zb_manifest_records_decl_v <assoc-var> <manifest> — what the stage declares
 # about the kinds and types it creates (#2677 step 5), read in bash with no
 # process: kind.<k>.description, kind.<k>.word.<w> (each word's meaning),
+# kind.<k>.words (the words, in the manifest's order),
 # type.<k>.<t>.description, type.<k>.<t>.raise_when and type.<k>.<t>.fields
 # (space-separated). Its `records:` block:
 #
@@ -252,7 +270,7 @@ zb_manifest_records_decl_v() {
         if [[ "$_l" =~ ^\ {8}([a-z0-9_-]+):[[:space:]]*(.*)$ ]]; then
             _key="${BASH_REMATCH[1]}"; _v="${BASH_REMATCH[2]}"
             if [[ "$_sec" == kinds && "$_sub" == words ]]; then
-                _v="${_v#\"}"; _v="${_v%\"}"; _zmd[kind.$_k.word.$_key]="$_v"
+                _v="${_v#\"}"; _v="${_v%\"}"; _zmd[kind.$_k.word.$_key]="$_v"; _zmd[kind.$_k.words]+="${_zmd[kind.$_k.words]:+ }$_key"
             elif [[ "$_sec" == types && -n "$_t" ]]; then
                 if [[ "$_key" == fields ]]; then _v="${_v#[}"; _v="${_v%]}"; _v="${_v//,/ }"; read -r -a _zmd_f <<< "$_v"; _v="${_zmd_f[*]}"
                 else _v="${_v#\"}"; _v="${_v%\"}"; fi

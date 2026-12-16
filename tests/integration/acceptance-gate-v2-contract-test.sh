@@ -55,10 +55,10 @@ _run_gate() {
     mkdir -p "$state_dir/artifacts"
     export ZBUILD_EVENTS_DIR="$state_dir/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-    local _si_json="$state_dir/stage-inputs.json"
-    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design-records.json" > "$_si_json"
-    export ZBUILD_STAGE_INPUTS="$_si_json"
     [[ -f "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" ]] && cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json" 2>/dev/null || true
+    local _si_json="$state_dir/stage-inputs.json"
+    zb_test_stage_index "$_si_json" "$state_dir/artifacts"
+    export ZBUILD_STAGE_INPUTS="$_si_json"
     unset _ZBUILD_ACCEPTANCE_GATE_LOADED _ACCEPTANCE_REACHABILITY_LOADED \
           _ACCEPTANCE_NEGCTL_LOADED _ACCEPTANCE_BLOCK_LOADED _ZBUILD_MERGE_BASE_LOADED \
           _ACCEPTANCE_COVERAGE_LOADED
@@ -172,9 +172,9 @@ mkdir -p "$_state_c8/artifacts"
 export ZBUILD_EVENTS_DIR="$_state_c8/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
 export ZBUILD_EVENTS_JSONL="$_state_c8/events/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 # Design's records at a path of their own, by design's own reply path (#2678).
-_custom_design="$(zb_test_design "$TEST_TEMP_DIR/custom-inputs" $'DSSPEC: proposed — feature is implemented\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature is implemented\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
+_custom_design="$(zb_test_design "$TEST_TEMP_DIR/custom-inputs/artifacts" $'DSSPEC: proposed — feature is implemented\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature is implemented\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
 _si_c8="$_state_c8/stage-inputs.json"
-printf '{"inputs":{"design":"%s"}}\n' "$_custom_design" > "$_si_c8"
+zb_test_stage_index "$_si_c8" "design_records=$_custom_design"
 export ZBUILD_STAGE_INPUTS="$_si_c8"
 unset _ZBUILD_ACCEPTANCE_GATE_LOADED _ACCEPTANCE_REACHABILITY_LOADED \
       _ACCEPTANCE_NEGCTL_LOADED _ACCEPTANCE_BLOCK_LOADED _ZBUILD_MERGE_BASE_LOADED \
@@ -196,7 +196,7 @@ else
 fi
 
 # ── C9: SPEC-5 — contract 3 (#2366): the manifest declares no verdict words ──
-MANIFEST_PATH="$REPO_ROOT/plugins/tool/test/manifest.yaml"
+MANIFEST_PATH="$REPO_ROOT/config/stages/test.yaml"
 assert_eq "[SPEC-5] manifest declares no valid_verdicts (one outcome, #2366)" \
     "0" "$(grep -c 'valid_verdicts' "$MANIFEST_PATH" || true)"
 
@@ -206,7 +206,7 @@ assert_eq "[SPEC-5] manifest declares no valid_verdicts (one outcome, #2366)" \
 _manifest_text="$(cat "$MANIFEST_PATH")"
 _route_hits="$(grep -c 'model\.route' "$REPO_ROOT/plugins/tool/test/lib/acceptance-check.sh" 2>/dev/null || true)"
 assert_eq "[SPEC-6] the acceptance check makes no model call" "0" "$_route_hits"
-assert_contains "[SPEC-6] test declares result_contract: 3 (#2366)" "$_manifest_text" "result_contract: 3"
+assert_contains "[SPEC-6] test declares result_contract: 3 (#2366)" "$(cat "$REPO_ROOT/plugins/tool/test/manifest.yaml")" "result_contract: 3"
 assert_contains "[SPEC-7] test declares the acceptance check's result" "$_manifest_text" "acceptance-gate-result.json"
 
 # ── C13: SPEC-9 — manifest provides.events lists every acceptance.gate.* event ─
@@ -215,7 +215,7 @@ assert_contains "[SPEC-7] test declares the acceptance check's result" "$_manife
 # #1717 — no event is emitted without a corresponding declaration).
 _declared_events_list="$(awk \
     '/^  events:/{f=1; next} f && /^    - /{print $2; next} f{exit}' \
-    "$MANIFEST_PATH")"
+    "$REPO_ROOT/plugins/tool/test/manifest.yaml")"
 _declared_evt_count="$(grep -c 'acceptance\.gate\.' <<< "$_declared_events_list" || true)"
 assert_gt "[SPEC-9] manifest provides.events is non-empty (at least one event declared)" \
     "$_declared_evt_count" "0"

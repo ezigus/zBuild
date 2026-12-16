@@ -35,16 +35,12 @@ _test_cleanup_hook() { cleanup_test_env; }
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 mkdir -p "$PLUGINS_ROOT/agent/intake" "$PLUGINS_ROOT/agent/security-lens" "$PLUGINS_ROOT/tool/output"
 
-# provides.role mirrors crash-resume-minimal.yaml: resolve_stage_plugin fails
-# closed on a stage that declares roles: but resolves none.
 cat > "$PLUGINS_ROOT/agent/intake/manifest.yaml" <<'YAML'
 id: intake
 name: Slow Intake
 kind: agent
 id_prefix: ZA
 version: 0.0.1
-provides:
-  role: intake
 hooks:
   run: intake_run
 requires:
@@ -61,8 +57,6 @@ name: Fast SL
 kind: agent
 id_prefix: ZB
 version: 0.0.1
-provides:
-  role: security-auditor
 hooks:
   run: security_lens_run
 requires:
@@ -79,8 +73,6 @@ name: Fast Output
 kind: tool
 id_prefix: ZC
 version: 0.0.1
-provides:
-  role: output
 hooks:
   run: output_run
 YAML
@@ -89,6 +81,7 @@ output_run() { return 0; }
 EOF
 
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
+zb_test_end_stages "$PLUGINS_ROOT"   # release and persist run; each test plugin is a stage (ADR-078)
 STATE_FILE="$ZBUILD_STATE_DIR/pipeline-state.json"
 
 # ADR-047 §5 (#1282): the runner's resolvability preflight rejects at LOAD any

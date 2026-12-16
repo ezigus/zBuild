@@ -78,8 +78,8 @@ assert_eq "[V6] a multi-line reason is read in full" $'line one\nline two' "${_v
 
 # V4: the shipped tree.
 _bad=""
-for m in "$REPO_ROOT"/plugins/*/*/manifest.yaml; do
-    grep -qE '^[[:space:]]*result_contract:[[:space:]]*[23]' "$m" || continue
+# Every stage's outputs are in its stage file (ADR-078).
+for m in "$REPO_ROOT"/config/stages/*.yaml; do
     # The primary entry's path: track path per `- id:` entry under outputs:.
     p="$(awk '/^outputs:/{o=1;next} o&&/^[a-zA-Z_]/{o=0} o&&/^[[:space:]]*-[[:space:]]*id:/{if(pr=="true"&&pa!=""){print pa;done=1;exit} pa="";pr=""} o&&/^[[:space:]]+path:/{sub(/^[[:space:]]+path:[[:space:]]*/,"");sub(/[[:space:]]+#.*$/,"");gsub(/["\047]/,"");pa=$0} o&&/^[[:space:]]+primary:[[:space:]]*true/{pr="true"} END{if(!done&&pr=="true"&&pa!="")print pa}' "$m")"
     p="${p//\"/}"

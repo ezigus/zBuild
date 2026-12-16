@@ -40,7 +40,6 @@ flow:
 
 solo:
   gate: auto
-  roles: [intake]
   io:
     destinations: [file]
 EOF
@@ -70,7 +69,6 @@ flow:
 
 solo:
   gate: auto
-  roles: [intake]
   io:
     destinations: [file]
 EOF
@@ -88,7 +86,6 @@ flow:
 
 solo:
   gate: auto
-  roles: [intake]
   io:
     destinations: [file]
 EOF

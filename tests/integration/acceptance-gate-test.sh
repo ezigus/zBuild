@@ -55,7 +55,7 @@ _run_gate_with_summary() {
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json" 2>/dev/null || true
     local _si_json="$state_dir/stage-inputs.json"
-    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design-records.json" > "$_si_json"
+    zb_test_stage_index "$_si_json" "$state_dir/artifacts"
     export ZBUILD_STAGE_INPUTS="$_si_json"
     unset _ZBUILD_ACCEPTANCE_GATE_LOADED
     local _sf; _sf="$(mktemp)"
@@ -79,7 +79,7 @@ _run_gate() {  # _run_gate <repo> → sets RC, RESULT, EVENTS
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json" 2>/dev/null || true
     local _si_json="$state_dir/stage-inputs.json"
-    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design-records.json" > "$_si_json"
+    zb_test_stage_index "$_si_json" "$state_dir/artifacts"
     export ZBUILD_STAGE_INPUTS="$_si_json"
     # fresh plugin load per call (guard var would block re-source)
     unset _ZBUILD_ACCEPTANCE_GATE_LOADED
@@ -222,7 +222,7 @@ sleep 30')"
     mkdir -p "$REPO8/.zbuild-state/artifacts/negctl" "$REPO8/.zbuild-state/artifacts/reachability"
     printf 'old\n' > "$REPO8/.zbuild-state/artifacts/negctl/negctl-DSSPEC-14.log"
     printf 'old\n' > "$REPO8/.zbuild-state/artifacts/reachability/reachability-gone.sh.log"
-    printf 'kept\n' > "$REPO8/.zbuild-state/artifacts/finding-ids-BUFND.json"
+    printf 'kept\n' > "$REPO8/.zbuild-state/artifacts/kept-elsewhere.json"
     export ZBUILD_NEGCTL_TIMEOUT=1
     set +e; _run_gate "$REPO8"; set -e
     unset ZBUILD_NEGCTL_TIMEOUT
@@ -241,7 +241,7 @@ sleep 30')"
     assert_file_not_exists "S8/#2611: ...and a reachability log for a file no longer changed" \
         "$REPO8/.zbuild-state/artifacts/reachability/reachability-gone.sh.log"
     assert_file_exists "S8/#2611: nothing outside those folders is cleared" \
-        "$REPO8/.zbuild-state/artifacts/finding-ids-BUFND.json"
+        "$REPO8/.zbuild-state/artifacts/kept-elsewhere.json"
 else
     assert_pass "S8: skipped (no 'timeout' binary available)"
 fi

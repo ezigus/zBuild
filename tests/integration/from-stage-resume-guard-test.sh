@@ -25,14 +25,13 @@ source "$REPO_ROOT/core/state/artifact-persist.sh"
 
 print_test_header "from-stage-resume-guard — --from-stage targets and the --resume guard (#1805)"
 setup_test_env "from-stage-resume-guard-1805"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 # Shared by the sections below: a work repo with the cyclic fixture, and the mocks.
 S3_WORK_REPO="$(setup_git_temp_repo fs-guard-shared)"
 install_template_overlay "$S3_WORK_REPO" artifact-snapshot-coverage
 mock_plugin_factory "intake" "agent" 0 >/dev/null
 mock_plugin_factory "build"  "agent" 0 >/dev/null
-mock_plugin_factory "cycled" "agent" 0 "" "builder" >/dev/null
+mock_plugin_factory "cycled" "agent" 0 "" >/dev/null
 S3_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 
 # ── SPEC-3c: --from-stage with a leaf stage as target ─────────────────────────
@@ -98,7 +97,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S6_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S6_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template resume-minimal \
@@ -169,7 +167,6 @@ set +e
     ZBUILD_EVENTS_DIR="$_S13_FS_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$_S13_FS_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage --issue "$_S13_FS_ID" ) \
@@ -269,7 +266,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S10_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S10_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template from-stage-combined-resume \
@@ -364,7 +360,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S11_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S11_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage \
@@ -455,7 +450,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S12_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S12_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage \

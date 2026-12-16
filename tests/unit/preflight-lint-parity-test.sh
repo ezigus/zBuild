@@ -40,7 +40,7 @@ else
 fi
 
 # TC-2: the shared parser yields the outputs of a stage manifest.
-FIXTURE="$REPO_ROOT/plugins/agent/build/manifest.yaml"
+FIXTURE="$REPO_ROOT/config/stages/build.yaml"
 outputs_from_parser="$(manifest_graph_get_outputs "$FIXTURE" | LC_ALL=C sort)"
 if [[ -n "$outputs_from_parser" ]]; then
     assert_pass "TC-2: shared parser yields non-empty outputs for build.yaml"
@@ -80,11 +80,12 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$_PARITY_PL/agent/pp-stage/manifest.yaml"
 printf 'pp_run() { :; }\n' > "$_PARITY_PL/agent/pp-stage/plugin.sh"
 # shellcheck source=../../core/pipeline/contract-validator.sh
 source "$_VALIDATOR"
 set +e
-_val_out="$(ZBUILD_CONTRACT_VALIDATOR=warn _contract_validate_pipeline \
+_val_out="$(_contract_validate_pipeline \
     "pp-stage" "$_PARITY_PL" "$TEST_TEMP_DIR/parity-state.json" 2>&1)"
 _lint_out="$(ZBUILD_PLUGINS_ROOT="$_PARITY_PL" bash "$_LINT" 2>&1)"
 set -e

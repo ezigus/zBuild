@@ -23,6 +23,9 @@
 
 [[ -n "${_ZBUILD_STAGE_NOTES_VERSION_LOADED:-}" ]] && return 0
 _ZBUILD_STAGE_NOTES_VERSION_LOADED=1
+# A stage's file and the plugin it runs (ADR-078).
+# shellcheck source=/dev/null
+declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-index.sh"
 
 # shellcheck source=./digest.sh
 source "${BASH_SOURCE[0]%/*}/digest.sh"

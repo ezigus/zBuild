@@ -32,15 +32,11 @@ defaults:
 
 stages:
   - id: intake
-    roles: [intake]
   - id: plan
-    roles: [planner]
 
 stage_definitions:
   intake:
-    roles: [intake]
   plan:
-    roles: [planner]
 EOF
 
 # ─── Test (a): no .zbuild/templates/ directory → returns shipped path unchanged ──
@@ -67,15 +63,11 @@ extends: demo
 
 stages:
   - id: build
-    roles: [builder]
   - id: test
-    roles: [tester]
 
 stage_definitions:
   build:
-    roles: [builder]
   test:
-    roles: [tester]
 EOF
 
 set +e
@@ -100,7 +92,6 @@ assert_eq "merged file does not contain base-only stage 'plan'" "1" "$base_prese
 cat > "$TEST_TEMP_DIR/repo/.zbuild/templates/demo.yaml" <<'EOF'
 stages:
   - id: build
-    roles: [builder]
 EOF
 
 set +e
@@ -118,7 +109,6 @@ extends: nonexistent-base
 
 stages:
   - id: build
-    roles: [builder]
 EOF
 
 set +e

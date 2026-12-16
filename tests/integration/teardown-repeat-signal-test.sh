@@ -40,7 +40,6 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "a second signal during teardown does not cut it short (ADR-054 §7)"
 setup_test_env "teardown-repeat-signal"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
@@ -67,11 +66,9 @@ outcome:
   gate: auto
 release:
   gate: auto
-  roles: [teardown]
   timeout_s: 30
 persist:
   gate: auto
-  roles: [persist]
   timeout_s: 30
 EOF
 (cd "$REPO" && git add .zbuild && git commit -qm "teardown-two template") >/dev/null 2>&1
@@ -79,9 +76,9 @@ EOF
 STARTED="$TEST_TEMP_DIR/outcome-started"
 REL_IN="$TEST_TEMP_DIR/release-entered"; REL_OUT="$TEST_TEMP_DIR/release-finished"
 PERSISTED="$TEST_TEMP_DIR/persist-ran"
-mock_plugin_factory outcome agent 0 "" "" >/dev/null
-mock_plugin_factory teardown tool 0 "" teardown >/dev/null
-mock_plugin_factory persister tool 0 "" persist >/dev/null
+mock_plugin_factory outcome agent 0 "" >/dev/null
+mock_plugin_factory teardown tool 0 "" >/dev/null
+mock_plugin_factory persist tool 0 "" >/dev/null
 cat > "$PLUGINS_ROOT/agent/outcome/plugin.sh" <<PLUG
 outcome_run() { : > "$STARTED"; sleep 60; return 0; }
 PLUG
@@ -89,8 +86,8 @@ PLUG
 cat > "$PLUGINS_ROOT/tool/teardown/plugin.sh" <<PLUG
 teardown_run() { : > "$REL_IN"; sleep 3; : > "$REL_OUT"; return 0; }
 PLUG
-cat > "$PLUGINS_ROOT/tool/persister/plugin.sh" <<PLUG
-persister_run() { : > "$PERSISTED"; return 0; }
+cat > "$PLUGINS_ROOT/tool/persist/plugin.sh" <<PLUG
+persist_run() { : > "$PERSISTED"; return 0; }
 PLUG
 
 ( cd "$REPO" && exec bash "$RUNNER" --template teardown-two --goal "teardown repeat signal" ) \

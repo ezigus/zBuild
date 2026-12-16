@@ -44,20 +44,16 @@ design_loop:
   type: cycle
   flow:
     - design
-  exit_when: { stage: design, field: verdict, op: eq, value: pass }
   max_iterations: 2
 build_loop:
   type: cycle
   flow:
     - build
-  exit_when: { stage: build, field: verdict, op: eq, value: pass }
   max_iterations: 2
   route_back:
     to: design_loop
 design:
-  roles: [designer]
 build:
-  roles: [builder]
 EOF
 _TPL_STAGES=(); _TPL_CYCLES=()
 _out="$(load_template "$T" 2>&1)"; _rc=$?

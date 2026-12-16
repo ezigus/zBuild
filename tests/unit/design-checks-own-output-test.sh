@@ -34,6 +34,7 @@ setup_test_env "design-checks-own-output"
 
 export ZBUILD_RUN_ID="design-checks-own-output" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 set +e
 
@@ -70,7 +71,7 @@ _run() {
     export ZBUILD_EVENTS_JSONL="$d/state/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     _F_ART="$d/state/artifacts"
     printf 'scope: all\n' > "$d/state/scope-manifest.md"
-    jq -n --arg r "$(zb_test_requirements "$d/req" '{"requirements":[{"id":"RQWANT-1","text":"the docs say so"}]}')" '{inputs: {r: $r}}' > "$d/state/stage-inputs.json"
+    zb_test_stage_index "$d/state/stage-inputs.json" "intake_records=$(zb_test_requirements "$d/req/artifacts" '{"requirements":[{"id":"RQWANT-1","text":"the docs say so"}]}')"
     ZBUILD_STAGE_INPUTS="$d/state/stage-inputs.json" _design_stage_run_inner "$d/state/scope-manifest.md" "$_F_ART" >/dev/null 2>&1
     RC=$?
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$_F_ART/design-verdict.json" 2>/dev/null || echo MISSING)"
@@ -81,15 +82,17 @@ _run() {
 }
 
 # ── C1 ───────────────────────────────────────────────────────────────────────
-DESIGNS=("$NO_WIRING" "$GOOD"); JUDGE=($'RQWANT-1: holds — covered by DSDOCS-1\n\nDSDOCS-1: proposed — holds'); JUDGE_RC=0
+DESIGNS=("$NO_WIRING" "$GOOD"); JUDGE=($'RQWANT-1: holds — covered by DSDOCS-1\n\nDSDOCS-1: holds — it holds'); JUDGE_RC=0
 _run
 assert_eq "[C1] one design call: a failed check is not sent back to the model" "1" "$CALLS"
 assert_eq "[C1] a design that fails a check is unusable" "unusable" "$OUTCOME"
 assert_contains "[C1] the finding is kept for the next try" "$FINDINGS" "which existing file calls the new code"
+assert_eq "[C1] ...about the requirements when it names no part (audit D5/F22, review on #2725)" "RQWANT-1" \
+    "$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | .fields.about] | unique | join(" ")' "$_F_ART/design-records.json" 2>/dev/null)"
 
 # ── C2 ───────────────────────────────────────────────────────────────────────
 DESIGNS=("$GOOD"); # #2464 (ADR-072 §3): one line per item, the complaint quoted.
-JUDGE=($'DSCOVR: open — RQWANT-1 is only half covered — ACCEPTED IF: it is accepted\ncheck: uncovered\nabout: RQWANT-1\nquote: the docs say so\n\nDSDOCS-1: proposed — holds'); JUDGE_RC=0
+JUDGE=($'DSCOVR: open — RQWANT-1 is only half covered — ACCEPTED IF: it is accepted\ncheck: uncovered\nabout: RQWANT-1\nquote: the docs say so\n\nDSDOCS-1: holds — it holds'); JUDGE_RC=0
 _run
 assert_eq "[C2] an uncovered requirement: unusable" "unusable" "$OUTCOME"
 assert_contains "[C2] the finding names what is uncovered" "$FINDINGS" 'RQWANT-1 is only half covered'
@@ -105,7 +108,7 @@ assert_eq "[C3] a rate-limited coverage call is design's outcome" "rate_limited"
 unset -f _router_rc_classify
 
 # ── C4 ───────────────────────────────────────────────────────────────────────
-DESIGNS=("$GOOD"); JUDGE=($'RQWANT-1: holds — covered by DSDOCS-1\n\nDSDOCS-1: proposed — holds'); JUDGE_RC=0
+DESIGNS=("$GOOD"); JUDGE=($'RQWANT-1: holds — covered by DSDOCS-1\n\nDSDOCS-1: holds — it holds'); JUDGE_RC=0
 _run
 assert_eq "[C4] a design that passes both checks: pass" "pass" "$OUTCOME"
 assert_eq "[C4] one design call" "1" "$CALLS"

@@ -46,6 +46,7 @@ _mk_fixture() {  # <name> <router-block-or-empty> → plugin dir
         printf 'config:\n  tier_default: T1\n'
         [[ -n "$router_block" ]] && printf '%s' "$router_block"
     } > "$dir/manifest.yaml"
+    zb_test_stage_of "$dir/manifest.yaml"
 
     # The hook asks the ROUTER what budget it has, exactly as a stage does.
     # $_RMB_ROOT / $_RMB_OUT are baked in at construction: they are not ZBUILD_*
@@ -92,7 +93,7 @@ _seen() { grep "^$2=" "$TEST_TEMP_DIR/$1-seen.txt" 2>/dev/null | sed -n 1p | cut
 # ─── SPEC-1: a declared budget reaches the router inside the dispatch ────────
 print_test_section "[SPEC-1] the plugin's declared budget is what the router resolves"
 
-_dispatch "$_DECLARES" budget_fixture_stage
+_dispatch "$_DECLARES" rmb-declares
 assert_eq "[SETUP] declaring fixture dispatched cleanly" "0" "$?"
 assert_eq "[SETUP] the engine — not this test — supplied ZBUILD_PLUGIN_DIR" \
     "$_DECLARES" "$(_seen rmb-declares dir)"
@@ -105,7 +106,7 @@ assert_eq "[SPEC-1] router.max_turns comes from the manifest, not the default" \
 # ─── SPEC-2: a plugin that declares nothing is unchanged ────────────────────
 print_test_section "[SPEC-2] a plugin declaring no budget resolves exactly as before"
 
-_dispatch "$_SILENT" budget_fixture_stage
+_dispatch "$_SILENT" rmb-silent
 assert_eq "[SETUP] silent fixture dispatched cleanly" "0" "$?"
 assert_eq "[SPEC-2] timeout_s is the 300s constant" "300" "$(_seen rmb-silent timeout)"
 assert_eq "[SPEC-2] max_turns is the default: no limit (#2458)" "0" "$(_seen rmb-silent max_turns)"
@@ -127,7 +128,7 @@ fi
 # ─── SPEC-4: the operator escape hatch still beats a declaration ─────────────
 print_test_section "[SPEC-4] ZBUILD_ROUTER_TIMEOUT still overrides a declared budget"
 
-ZBUILD_ROUTER_TIMEOUT=61 _dispatch "$_DECLARES" budget_fixture_stage
+ZBUILD_ROUTER_TIMEOUT=61 _dispatch "$_DECLARES" rmb-declares
 assert_eq "[SPEC-4] env wins over the manifest across the dispatch boundary" \
     "61" "$(_seen rmb-declares timeout)"
 

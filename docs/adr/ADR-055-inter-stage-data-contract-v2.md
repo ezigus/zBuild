@@ -1,6 +1,6 @@
 # ADR-055: Inter-Stage Data Contract v2
 
-**Status:** Accepted (2026-08-09); amended 2026-12-07 (#2678: the PR body reads design's records); amended 2026-12-06 (#2678: no stage reads the issue's comments)
+**Status:** Accepted (2026-08-09); amended 2026-12-15 (audit E, F28: a prompt names no stage); amended 2026-12-14 (audit D2/D3: hydrate reads the issue; intake finds it in hydrate's result; a stage's inputs handed on as a list); amended 2026-12-13 (audit C4: the cycle banner counts the run's records); amended 2026-12-07 (#2678: the PR body reads design's records); amended 2026-12-06 (#2678: no stage reads the issue's comments)
 **Date:** 2026-08-09
 **Issue:** #1820
 **Supersedes:** ADR-020 (inter-stage data contract) — presented as a clean v2 at the current stable state; ADR-020 is retired in-place for audit history.
@@ -140,7 +140,7 @@ gh_issue_body  gh_issue_view  gh_comments  goal_string  scope_paths  working_tre
 
 CI lint (`scripts/lib/lint-contract.sh`) rejects `source: external` for ids outside this allowlist.
 
-`gh_comments` added 2026-08-12 (#1768). §1.2 makes `external` the declared route for everything a stage takes from outside the pipeline, replacing direct environment reads. #1729 — *intake reads only the issue title and body, so every correction made in comments is invisible to the pipeline* — is the first consumer: the correction channel becomes a declared input rather than a missing environment variable. **Amended 2026-12-06 (#2678, decided with the user):** no stage reads the issue's comments; intake fetches the title and body only, and its goal text carries no comments, so `gh_comments` has no consumer. Enforced by `plugins/agent/intake/tests/intake-test.sh` [#1729] (no comment reaches the goal) and `tests/unit/intake-kept-list-test.sh` K6 (a new comment makes no call).
+`gh_comments` added 2026-08-12 (#1768). §1.2 makes `external` the declared route for everything a stage takes from outside the pipeline, replacing direct environment reads. #1729 — *intake reads only the issue title and body, so every correction made in comments is invisible to the pipeline* — is the first consumer: the correction channel becomes a declared input rather than a missing environment variable. **Amended 2026-12-06 (#2678, decided with the user):** no stage reads the issue's comments; intake fetches the title and body only (hydrate does, since audit D2/D3 — amendment 2026-12-14 below), and its goal text carries no comments, so `gh_comments` has no consumer. Enforced by `plugins/agent/intake/tests/intake-test.sh` [#1729] (no comment reaches the goal) and `tests/unit/intake-kept-list-test.sh` K6 (a new comment makes no call).
 
 ### 4. Cycle feedback — retired into the stage-output kind
 
@@ -189,7 +189,7 @@ When the runner resumes a pipeline, the pre-flight validator runs the same contr
 
 ### 7. Pre-flight validator
 
-`_contract_validate_pipeline` in `core/pipeline/contract-validator.sh` runs in `core/pipeline/runner.sh:main()` immediately after `load_template` succeeds and before the `--dry-run` short-circuit. Controlled by `ZBUILD_CONTRACT_VALIDATOR` env var:
+`_contract_validate_pipeline` in `core/pipeline/contract-validator.sh` runs in `core/pipeline/runner.sh:main()` immediately after `load_template` succeeds and before the `--dry-run` short-circuit. *(Amended 2026-12-15, audit F25: always on — a violation writes `status: preflight_failed` and halts the run before any stage; the `ZBUILD_CONTRACT_VALIDATOR` switch below is gone.)* Was controlled by `ZBUILD_CONTRACT_VALIDATOR` env var:
 
 - `warn` — violations print and emit events; pipeline continues.
 - `enforce` — violations write `status: preflight_failed` (ADR-006) and return rc=2. **(superseded 2026-10-08 by ADR-054 §4 / #1850 — now rc 1; `status: preflight_failed` and the `pipeline.preflight.*` events say why)** The runner halts BEFORE intake fires.
@@ -260,8 +260,10 @@ it and no reader knew it existed. `MAY` is what allowed that.
 **Visible and bounded (amended 2026-09-16, #2124).** The router emits
 `prompt.summaries.injected stage= stages= resolve= bytes=` once per injection,
 counted from the rendered block so it states what the stage was told; the
-cycle INPUT banner prints the same count (`summaries(N stage summaries, R
-RESOLVE)`) on every iteration after the first — a cycle with no feedback edges
+cycle INPUT banner prints the same stage count (`summaries(N stage summaries, R
+RESOLVE)`; *amended 2026-12-13, audit C4: `summaries(N stage summaries, <open> of
+<all> records open)` — the run's records, never failing stages; ADR-064 §4; enforced by `tests/unit/status-row-records-words-test.sh` RW10*) on
+every iteration after the first — a cycle with no feedback edges
 used to read "(no feedback — first iteration)" forever. The per-summary cap is
 8192B, the size of the largest producer, and every body passes through the
 LLM-output sanitizer at the renderer — the one chokepoint every producer
@@ -443,7 +445,7 @@ gates, review lenses) are the work of build *and* test-author, and those
 readers already get RESOLVE as repository writers; an aggregator's inputs are
 other judges' verdicts, which no judge fixes.
 
-Verification: `tests/unit/finding-owner-under-review-test.sh` (U1–U15; U9 fails
+Verification: `tests/unit/finding-owner-under-review-test.sh` *(removed with what it tested)* (U1–U15; U9 fails
 on any `under_review` naming an output no plugin produces), and J5/J6 above for
 the scope line.
 
@@ -514,7 +516,7 @@ has run — its own included, whichever try or run wrote it (ADR-068 §8, ADR-05
   output paths, summary, findings, error output, notes file and what moved since it last ran. §9's
   obligation stands: every stage-bound plugin declares exactly one summary output.
 
-Enforced by: `tests/unit/stage-prompt-contract-test.sh` P1–P8 (the block), `tests/unit/stage-input-resolve-test.sh` SPEC-1, SPEC-2, SPEC-9, SPEC-10, SPEC-12 (the index), `tests/unit/stage-blocks-dispatch-test.sh` D3 (no refusal), `tests/unit/review-aggregator-closeout-test.sh` K11 (a stage's own check).
+Enforced by: `tests/unit/stage-prompt-contract-test.sh` P1–P8 (the block), `tests/unit/stage-input-resolve-test.sh` SPEC-1, SPEC-2, SPEC-9, SPEC-10, SPEC-12 (the index), `tests/unit/stage-blocks-dispatch-test.sh` D3 (no refusal), `tests/unit/review-aggregator-closeout-test.sh` *(removed with what it tested)* K11 (a stage's own check).
 
 ### Amendment (2026-10-12) — declared inputs are retired
 
@@ -586,3 +588,29 @@ Enforced by: `tests/unit/pr-open-v2-inputs-test.sh` [SPEC-31]; `tests/unit/earli
 `scripts/lib/earlier-output.sh` no longer finds every kind of content itself: a result one stage writes (a test run, the change as a patch, the review findings, the scope manifest, the issue text) is found by that stage's reader, declared in its manifest and handed on by the engine by name (ADR-077 amendment 2026-12-07, results). The finders keep their names, so a stage still asks for content by what it is and names no other stage; a shape several stages write is still found here.
 
 Enforced by: `tests/unit/results-readers-test.sh` RS5.
+
+## Amendment 2026-12-14 (audit D2/D3) — hydrate reads the issue; the inputs as a list
+
+Decided with the user 2026-12-14 (ADR-077, the audit D2/D3 amendment). Hydrate reads the issue's title and body and keeps them as its `issue-text` records; its result carries the issue as read (`data.issue`). Intake finds both by what they hold, through hydrate's reader (`earlier_issue_read_v`, `earlier_issue_texts_file`, `plugins/tool/hydrate/lib/reader.sh`; only hydrate's own reader names hydrate's file), and design finds the texts the same way. With the input index the dispatch hands a stage its inputs' paths, a line each (`ZBUILD_STAGE_INPUT_PATHS`, ADR-065), which every search of earlier outputs lists first.
+
+Enforced by: `tests/unit/intake-reads-hydrate-texts-test.sh` I1, I4; `tests/unit/earlier-output-by-content-test.sh` C5; `tests/unit/stage-records-index-test.sh` RI7.
+
+## Amendment 2026-12-15 (audit D-3) — the index by the flow, nearest stage first
+
+Decided with the user 2026-12-15. The input index lists the outputs by the flow, nearest stage first: the latest stage's, then the one before it, a stage's own in its stage file's order (`_IR_ORDER`, `core/pipeline/input-resolve.sh`). The paths handed on with it (`ZBUILD_STAGE_INPUT_PATHS`) keep that order. A search of earlier outputs takes the first match, so when two outputs match it is the nearest stage's: the latest word. Before this the index came in the order a hash gave, which no one chose. Earliest first was measured and cost one more exec (ADR-065), since a stage most often asks for what the stage just before it wrote.
+
+Enforced by: `tests/unit/stage-records-index-test.sh` RI8; `tests/unit/earlier-output-by-content-test.sh` C9, C10 (the first match in the index, set by the flow).
+
+## Amendment 2026-12-15 (audit E, F28) — §1: a prompt names no stage
+
+- **§1:** a stage's prompt names no other stage either: it says what kind of record or output it means (a design part, a test, the issue's requirements), never which stage makes it.
+
+Enforced by: `tests/unit/prompts-name-no-stage-test.sh` PN1 (build's, design's, the repository check's prompts and the unclear rule), PN2 (the record-form instructions, design's check's prompt and messages, a lens's prompt); `tests/unit/prompt-contract-every-stage-test.sh` PN3 (every stage's prompt as composed, data set aside).
+
+## Amendment 2026-12-15 (audit F25, #2745) — §7: the pre-flight validator has no switch
+
+The pre-flight validator is always on (decided with the user 2026-12-15): a violation writes `status: preflight_failed` (ADR-006) and the run halts before any stage runs. `ZBUILD_CONTRACT_VALIDATOR` and its `warn` / `off` modes are gone, with the `pipeline.preflight.config_invalid` event that named an unknown mode. Enforced by `tests/integration/contract-checks-always-on-test.sh` [F25].
+
+## Amendment 2026-12-16 (#2748) — §7: a refusal is recorded once, a resume is checked
+
+A pre-flight refusal is recorded by `zb_preflight_record`, the one place every start-up refusal is written (ADR-006 amendment 2026-12-16): `pipeline.preflight.fail` with its reason (`contract_violation` here; the event no longer carries a count) and the `preflight_failed` stub, which never overwrites a state file that holds a run. The validator and every other start-up check run on a resumed run too. Enforced by `tests/integration/startup-refusals-test.sh` [G4] (contract_violation, fresh and resumed) [G2].

@@ -43,7 +43,6 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "resume-after-sigint — aborted run resumes from build (#685, Wave 15-E)"
 setup_test_env "resume-after-sigint-w15e"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 # #1098 (PC5): drive a MINIMAL 3-leaf template (intake → build → test) instead
 # of the full ~14-stage standard roster. The resume-after-SIGINT contract is

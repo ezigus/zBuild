@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# tests/unit/intake-texts-test.sh — intake keeps the issue's texts as records,
-# split into numbered parts, and each requirement names the parts it came from
-# (#2678 R1, ADR-077 §2, ADR-070 §1; decided with the user 2026-12-06).
+# tests/unit/intake-texts-test.sh — the issue's texts are records, split into
+# numbered parts, and each requirement names the parts it came from (#2678 R1,
+# ADR-077 §2, ADR-070 §1; decided with the user 2026-12-06). Hydrate keeps the
+# texts; intake writes the requirements (audit D2/D3, decided 2026-12-14).
 #
 # Why: no requirement ever said where in the issue it came from, so an edit to
 # the issue left every requirement standing or none. Each version of the body
@@ -27,9 +28,10 @@
 #              untouched (its statuses still count)
 # IT7 [guard]  a body past the operating system's limit for one argument is
 #              still written (it reaches jq on a descriptor, never as one)
-# IT6 [change] intake's manifest creates requirements, issue texts and
-#              findings (its questions), declares the body and the question
-#              types, and says that
+# IT6 [change] hydrate's stage file creates issue texts and declares the
+#              body; intake's creates requirements and findings (its
+#              questions), sees issue texts, declares the question type, and
+#              says that
 #              findings about its records stop the run (a person rewrites the
 #              issue)
 set -uo pipefail
@@ -41,86 +43,88 @@ source "$SCRIPT_DIR/../lib/test-helpers.sh"
 setup_test_env "intake-texts"
 # shellcheck source=../../plugins/agent/intake/lib/records.sh
 source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"
-# shellcheck source=../../plugins/agent/intake/lib/texts.sh
-source "$REPO_ROOT/plugins/agent/intake/lib/texts.sh"
+# shellcheck source=../../plugins/tool/hydrate/lib/texts.sh
+source "$REPO_ROOT/plugins/tool/hydrate/lib/texts.sh"
 # shellcheck source=../../plugins/agent/intake/lib/reply.sh
 source "$REPO_ROOT/plugins/agent/intake/lib/reply.sh"
 export ZBUILD_RUN_ID="intake-texts" ZBUILD_STAGE_TRY=1
 # _reply_to <file> <reply> — a reply of intake's taken into its records by the
 # shared take (the model stubbed at the take's ask).
 _reply_to() {
-    local m v o; _ireq_view_v m v "$1" o
+    local m v o _IREQ_TEXTS="$H"; _ireq_view_v m v "$1" o
     _RT_REPLY="$2"; _rt_ask() { printf '%s\n' "$_RT_REPLY"; }
     zb_rec_reply_take "$1" "$m" '{"by":"intake","prefix":"RQ","creates":["requirement","finding"]}' _rt_ask p > /dev/null
 }
 
 # ── IT1 ──────────────────────────────────────────────────────────────────────
 _body=$'## Goal\r\nAdd a flag.\r\nIt prints its value.\r\n\r\n- run from a stage\n  and say which\n- keep the log\n\n```\ncode line\n\nmore code\n```\nLast words.'
-_p=""; _ireq_parts_v _p "$_body"
+_p=""; _hydrate_parts_v _p "$_body"
 assert_eq "[IT1] parts: a heading, a paragraph, each list item with its carried-on lines, a code block whole, a paragraph" \
     '["## Goal","Add a flag.\nIt prints its value.","- run from a stage\n  and say which","- keep the log","```\ncode line\n\nmore code\n```","Last words."]' "$_p"
-_p=""; _ireq_parts_v _p ""
+_p=""; _hydrate_parts_v _p ""
 assert_eq "[IT1] an empty text has no parts" "[]" "$_p"
 
 # ── IT2 ──────────────────────────────────────────────────────────────────────
 _issue="$(jq -nc --arg b "$_body" '{title: "Add a flag", body: $b, comments: [
     {id: "C1", author: {login: "ann"}, authorAssociation: "OWNER", body: "Also: print it in hex."}]}')"
-_t=""; _ireq_texts_v _t "$_issue"
+F="$TEST_TEMP_DIR/intake-records.json" H="$TEST_TEMP_DIR/hydrate-records.json"
+_hw() { ( export ZBUILD_CURRENT_STAGE=hydrate; _hydrate_texts_write "$H" "$1" ) && _ireq_rejudge_write "$F" "$H"; }
+_rc=0; _hw "$_issue" || _rc=$?
 assert_eq "[IT2] the issue's text: its body, its title the first part; never a comment (no stage reads them)" \
-    'body||Add a flag|7' "$(jq -r '[.texts[] | "\(.form)|\(.ref)|\(.parts[0])|\(.parts | length)"] | join(";")' <<< "$_t")"
+    'body|Add a flag|7' "$(jq -r '[.records[] | select(.kind == "issue-text") | "\(.fields.form)|\(.fields.parts[0])|\(.fields.parts | length)"] | join(";")' "$H")"
 
 # ── IT3 ──────────────────────────────────────────────────────────────────────
-F="$TEST_TEMP_DIR/intake-records.json"
-_rc=0; _ireq_texts_records_write "$F" "$_t" || _rc=$?
-_s=""; _ireq_shown_v _s "$F"
+_s=""; _ireq_shown_v _s "$H"
 assert_eq "[IT3] each part labelled by the record and part that hold it, the title first" \
-    $'ISSUE BODY:\n[RQTEXT-1:1] TITLE: Add a flag\n[RQTEXT-1:2] ## Goal\n[RQTEXT-1:3] Add a flag.\nIt prints its value.\n[RQTEXT-1:4] - run from a stage\n  and say which\n[RQTEXT-1:5] - keep the log\n[RQTEXT-1:6] ```\ncode line\n\nmore code\n```\n[RQTEXT-1:7] Last words.' "$_s"
+    $'ISSUE BODY:\n[HYTEXT-1:1] TITLE: Add a flag\n[HYTEXT-1:2] ## Goal\n[HYTEXT-1:3] Add a flag.\nIt prints its value.\n[HYTEXT-1:4] - run from a stage\n  and say which\n[HYTEXT-1:5] - keep the log\n[HYTEXT-1:6] ```\ncode line\n\nmore code\n```\n[HYTEXT-1:7] Last words.' "$_s"
 
 # ── IT4 / IT5 ────────────────────────────────────────────────────────────────
-assert_eq "[IT4] the write succeeds; the file is sound" "0|0" "$_rc|$(zb_rec_check "$F" >/dev/null 2>&1; echo $?)"
-assert_eq "[IT4] the body an issue-text record, its parts" "RQTEXT-1 current body 7" \
-    "$(jq -r '[.records[] | select(.kind == "issue-text") | "\(.id) \(.state) \(.fields.form) \(.fields.parts | length)"] | join("|")' "$F")"
-_reply_to "$F" $'RQFLAG: open — Add a flag.\nsource: RQTEXT-1:3\n\nRQLAST: open — Last words.\nsource: RQTEXT-1:7\n\nRQKEEP: open — Do not drop the log\nsource: RQTEXT-1:5\nlimit: true'
+assert_eq "[IT4] the write succeeds; the files are sound" "0|0|0" "$_rc|$(zb_rec_check "$H" >/dev/null 2>&1; echo $?)|$(zb_rec_check "$F" >/dev/null 2>&1; echo $?)"
+assert_eq "[IT4] the body an issue-text record, its parts" "HYTEXT-1 current body 7" \
+    "$(jq -r '[.records[] | select(.kind == "issue-text") | "\(.id) \(.state) \(.fields.form) \(.fields.parts | length)"] | join("|")' "$H")"
+_reply_to "$F" $'RQFLAG: open — Add a flag.\nsource: HYTEXT-1:3\n\nRQLAST: open — Last words.\nsource: HYTEXT-1:7\n\nRQKEEP: open — Do not drop the log\nsource: HYTEXT-1:5\nlimit: true'
 assert_eq "[IT5] a requirement's source: the record and part it came from, as its reply wrote it" \
-    'RQFLAG-1 RQTEXT-1:3|RQLAST-1 RQTEXT-1:7|RQKEEP-1 RQTEXT-1:5' \
+    'RQFLAG-1 HYTEXT-1:3|RQLAST-1 HYTEXT-1:7|RQKEEP-1 HYTEXT-1:5' \
     "$(jq -r '[.records[] | select(.kind == "requirement") | "\(.id) \(.fields.source | join(","))"] | join("|")' "$F")"
 
 # The body edited: a paragraph added before the list (every later part moves
 # place), and its last words changed.
 _body2=$'## Goal\nAdd a flag.\nIt prints its value.\n\nA new paragraph.\n\n- run from a stage, any stage\n- keep the log\n\n```\ncode line\n\nmore code\n```\nOther last words.'
 _issue2="$(jq -nc --arg b "$_body2" '{title: "Add a flag", body: $b}')"
-_t3=""; _ireq_texts_v _t3 "$_issue2"
-_rc=0; _ireq_texts_records_write "$F" "$_t3" || _rc=$?
-assert_eq "[IT4] the changed body is a new record; the old one superseded" "RQTEXT-1 superseded|RQTEXT-2 current" \
-    "$(jq -r '[.records[] | select(.kind == "issue-text") | "\(.id) \(.state)"] | join("|")' "$F")"
+_rc=0; _hw "$_issue2" || _rc=$?
+assert_eq "[IT4] the changed body is a new record; the old one superseded" "HYTEXT-1 superseded|HYTEXT-2 current" \
+    "$(jq -r '[.records[] | select(.kind == "issue-text") | "\(.id) \(.state)"] | join("|")' "$H")"
 assert_eq "[IT5] its part's words changed: moved to rejudge, though its own words did not" "rejudge" \
     "$(jq -r '.records[] | select(.id == "RQLAST-1") | .state' "$F")"
 assert_eq "[IT5] its part only moved place: untouched — its state, its source (the same words) and its history, so the statuses given to it still count" \
-    "open|RQTEXT-1:3|1|open|RQTEXT-1:5|1" \
+    "open|HYTEXT-1:3|1|open|HYTEXT-1:5|1" \
     "$(jq -r '[.records[] | select(.id == "RQFLAG-1" or .id == "RQKEEP-1") | "\(.state)|\(.fields.source | join(","))|\(.history | length)"] | join("|")' "$F")"
-assert_eq "[IT5] ...one judged again takes the parts in the same places of the new text" "RQTEXT-2:7" "$(jq -r '.records[] | select(.id == "RQLAST-1") | .fields.source | join(",")' "$F")"
-_before="$(cat "$F")"
-_rc=0; _ireq_texts_records_write "$F" "$_t3" || _rc=$?
-assert_eq "[IT4] written again unchanged: nothing changes" "0|same" "$_rc|$([[ "$(cat "$F")" == "$_before" ]] && echo same || echo changed)"
+assert_eq "[IT5] ...one judged again takes the parts in the same places of the new text" "HYTEXT-2:7" "$(jq -r '.records[] | select(.id == "RQLAST-1") | .fields.source | join(",")' "$F")"
+_before="$(cat "$F" "$H")"
+_rc=0; _hw "$_issue2" || _rc=$?
+assert_eq "[IT4] written again unchanged: nothing changes" "0|same" "$_rc|$([[ "$(cat "$F" "$H")" == "$_before" ]] && echo same || echo changed)"
 
 # ── IT6 ──────────────────────────────────────────────────────────────────────
 # shellcheck source=../../scripts/lib/manifest-records.sh
 source "$REPO_ROOT/scripts/lib/manifest-records.sh"
-_M="$REPO_ROOT/plugins/agent/intake/manifest.yaml"; _cr=""; zb_manifest_records_v _cr "$_M" creates
-declare -A _dv=(); zb_manifest_records_decl_v _dv "$_M"
-assert_eq "[IT6] intake creates requirements, issue texts and findings" "requirement issue-text finding" "$_cr"
-assert_eq "[IT6] ...declares a body and a question, and no comment type" "yes|yes|no" \
-    "$([[ -n "${_dv[type.issue-text.body.description]:-}" ]] && echo yes)|$([[ -n "${_dv[type.finding.question.description]:-}" ]] && echo yes)|$([[ -n "${_dv[type.issue-text.comment.description]:-}" ]] && echo yes || echo no)"
+_M="$REPO_ROOT/config/stages/intake.yaml"; _cr=""; zb_manifest_records_v _cr "$_M" creates
+_HM="$REPO_ROOT/config/stages/hydrate.yaml"; _hcr=""; zb_manifest_records_v _hcr "$_HM" creates
+_sv=""; zb_manifest_records_v _sv "$_M" sees
+declare -A _dv=() _hdv=(); zb_manifest_records_decl_v _dv "$_M"; zb_manifest_records_decl_v _hdv "$_HM"
+assert_eq "[IT6] hydrate creates issue texts; intake creates requirements and findings, and sees issue texts" \
+    "issue-text|requirement finding|issue-text" "$_hcr|$_cr|$_sv"
+assert_eq "[IT6] ...hydrate declares a body and no comment type; intake a question" "yes|no|yes" \
+    "$([[ -n "${_hdv[type.issue-text.body.description]:-}" ]] && echo yes)|$([[ -n "${_hdv[type.issue-text.comment.description]:-}" ]] && echo yes || echo no)|$([[ -n "${_dv[type.finding.question.description]:-}" ]] && echo yes)"
 assert_eq "[IT6] ...and findings about its records stop the run" "yes" "$(grep -qE '^  stops_run: true$' "$_M" && echo yes)"
 
 # ── IT7 ──────────────────────────────────────────────────────────────────────
 # A body past the operating system's limit for one argument (Linux: 128 KiB;
 # this one past macOS's 1 MiB for them all) still reaches jq: never as one.
 _big="$(printf 'A line of the issue, long enough to count. %.0s' $(seq 1 26000))"
-_tb=""; _ireq_texts_v _tb "$(jq -Rsc '{title: "Big", body: .}' <<< "$_big")"
+_tbp=""; _hydrate_parts_v _tbp "$_big"
 F7="$TEST_TEMP_DIR/big-records.json"; _rc=0
-_ireq_texts_records_write "$F7" "$_tb" || _rc=$?
-assert_eq "[IT7] a body of $(( ${#_big} / 1024 )) KiB is written: rc 0, its text kept whole" "0|1|$(jq '.texts[0].parts | length' <<< "$_tb")" \
+( export ZBUILD_CURRENT_STAGE=hydrate; _hydrate_texts_write "$F7" "$(jq -Rsc '{title: "Big", body: .}' <<< "$_big")" ) || _rc=$?
+assert_eq "[IT7] a body of $(( ${#_big} / 1024 )) KiB is written: rc 0, its text kept whole" "0|1|$(( $(jq 'length' <<< "$_tbp") + 1 ))" \
     "$_rc|$(jq '[.records[] | select(.kind == "issue-text")] | length' "$F7" 2>/dev/null)|$(jq '[.records[] | select(.kind == "issue-text")][0].fields.parts | length' "$F7" 2>/dev/null)"
 
 print_test_results

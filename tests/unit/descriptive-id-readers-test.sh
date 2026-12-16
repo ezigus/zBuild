@@ -150,7 +150,7 @@ assert_not_contains "[R10] ...with no window of lines" "$_jdg" '13| if $resume_m
 # ── R12 ──────────────────────────────────────────────────────────────────────
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
 source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null
-_iap="$(_ia_prompt "I" "S" "D" "pass" 2>/dev/null | tr -s '[:space:]' ' ')"
+_iap="$(_ia_prompt "I" "" "" "D" "pass" "" 2>/dev/null | tr -s '[:space:]' ' ')"
 assert_contains "[R12] issue-acceptance's prompt names the issue's requirements" "$_iap" "ISSUE REQUIREMENTS"
 _num=0; [[ "$_iap" == *"numbered R-1"* || "$_iap" == *"(R-2:"* ]] && _num=1
 assert_eq "[R12] ...and does not say they are numbered R-1, R-2" "0" "$_num"

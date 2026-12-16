@@ -54,7 +54,6 @@ _drive() {
         export ZBUILD_DATA_ROOT="$TEST_TEMP_DIR/data"
         export ZBUILD_RUN_ROOT="$TEST_TEMP_DIR/runroot"
         export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
-        export ZBUILD_CONTRACT_VALIDATOR=warn
         export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
         export ZBUILD_NO_ISSUE_LOCK=1
         export ZBUILD_RUN_ID="r-${_issue}"
@@ -64,7 +63,6 @@ _drive() {
         resolve_template_file() { echo "$REPO_ROOT/tests/fixtures/templates/two-cycles.yaml"; }
         # #1850: the loop names its end on _CYCLE_LAST_OUTCOME, as the real one does.
         cycle_orchestrator_run() { _CYCLE_LAST_TERMINATED_REASON="converged"; _CYCLE_LAST_OUTCOME="converged"; _CYCLE_LAST_ITERATIONS=1; return 0; }
-        _find_plugin_for_stage() { echo "$REPO_ROOT/plugins/agent/build"; }
         runner_read_stage_verdict() { echo "pass"; }
         # #1850: the leaf contract check reads the reason channel too, which
         # would report this stub's missing result; stub it with the verdict.

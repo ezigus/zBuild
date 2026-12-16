@@ -93,7 +93,6 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]
     io:
       destinations: [file, stdout]
       tail_lines: 80
@@ -124,11 +123,7 @@ STATE_FILE="$STATE_DIR/state.json"
 printf '{"issue":$_ZB_ID,"branch":"feat/498"}' > "$STATE_FILE"
 
 STAGE_INPUTS_DRIVER="$TEST_TEMP_DIR/stage-inputs-driver.json"
-jq -n \
-    --arg sm "$STATE_DIR/scope-manifest.md" \
-    --arg pl "$STATE_DIR/artifacts/plan.json" \
-    '{"schema_version":1,"stage":"build","inputs":{"scope_manifest":$sm,"plan":$pl}}' \
-    > "$STAGE_INPUTS_DRIVER"
+mkdir -p "$STATE_DIR/artifacts"; zb_test_stage_index "$STAGE_INPUTS_DRIVER" "$STATE_DIR/artifacts"
 
 # ── Subprocess driver: real build_stage_run with fd 3 capture ─────────────
 DRIVER="$TEST_TEMP_DIR/driver.sh"

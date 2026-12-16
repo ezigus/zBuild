@@ -79,6 +79,7 @@ _mk_plugin() {  # <name> <calls-block-body> [root] → plugin dir
         printf 'config:\n  tier_default: T2\n'
         [[ -n "$2" ]] && printf 'calls:\n%s' "$2"
     } > "$dir/manifest.yaml"
+    zb_test_stage_of "$dir/manifest.yaml"
     printf '%s' "$dir"
 }
 _valid() { validate_manifest "$1/manifest.yaml" >/dev/null 2>&1 && echo valid || echo refused; }
@@ -104,6 +105,7 @@ assert_eq "[C1] a call written without a list is refused" "refused" "$(_valid "$
 ')")"
 _old="$TEST_TEMP_DIR/plugins/agent/old"; mkdir -p "$_old"
 printf 'id: old\nname: Fixture\nkind: agent\nversion: 0.0.1\nsummary: fixture\nhooks:\n  run: f_run\nrequires:\n  core:\n    - redaction\nconfig:\n  router:\n    tools: read\n' > "$_old/manifest.yaml"
+zb_test_stage_of "$_old/manifest.yaml"
 assert_eq "[C1] config.router.tools is retired: refused" "refused" "$(_valid "$_old")"
 
 # ── C2 ───────────────────────────────────────────────────────────────────────
@@ -143,7 +145,7 @@ chmod +x "$TEST_TEMP_DIR/bin/claude"
 _argv_for() {  # <plugin dir|""> [call] → argv, one per line; "<not run>" when claude did not run
     rm -f "$TEST_TEMP_DIR/argv"
     if [[ -n "$1" ]]; then
-        ZBUILD_ROUTE_CALL="${2:-}" ZBUILD_PLUGIN_DIR="$1" route_to_model T1 "ping" --skip-precondition >/dev/null 2>"$TEST_TEMP_DIR/err" || true
+        ZBUILD_ROUTE_CALL="${2:-}" ZBUILD_PLUGIN_DIR="$1" ZBUILD_CURRENT_STAGE="${1##*/}" route_to_model T1 "ping" --skip-precondition >/dev/null 2>"$TEST_TEMP_DIR/err" || true
     else
         ( unset ZBUILD_PLUGIN_DIR; route_to_model T1 "ping" --skip-precondition ) >/dev/null 2>"$TEST_TEMP_DIR/err" || true
     fi
@@ -160,7 +162,7 @@ assert_eq "[C3] a call named check gets check's tools" "Read,Grep,Glob" "$(_afte
 _a="$(_argv_for "$_gj" review)"
 assert_eq "[C3] a call the manifest does not list is refused before the model runs" "<not run>" "$_a"
 assert_contains "[C3] ...naming the call" "$(cat "$TEST_TEMP_DIR/err")" "review"
-_rc=0; ZBUILD_ROUTE_CALL=review ZBUILD_PLUGIN_DIR="$_gj" route_to_model T1 "ping" --skip-precondition >/dev/null 2>&1 || _rc=$?
+_rc=0; ZBUILD_ROUTE_CALL=review ZBUILD_PLUGIN_DIR="$_gj" ZBUILD_CURRENT_STAGE="${_gj##*/}" route_to_model T1 "ping" --skip-precondition >/dev/null 2>&1 || _rc=$?
 assert_eq "[C3] ...as a fatal error (rc 2)" "2" "$_rc"
 _a="$(_argv_for "$(_mk_plugin nocalls '')")"
 assert_eq "[C3] a stage whose manifest lists no calls cannot call a model" "<not run>" "$_a"
@@ -176,12 +178,12 @@ stage_prompt_compose_parts "$(printf '%s\ndo the thing\n%s\njudge it\n%s\nlimits
 _bl="$(_mk_plugin builder "  main: [${BUILDING// /, }]
 ")"
 rm -f "$TEST_TEMP_DIR/argv"
-( cd "$REPO" && ZBUILD_PLUGIN_DIR="$_bl" route_to_model_loop T2 "$PROMPT_FILE" "$REPO" ) >/dev/null 2>&1 || true
+( cd "$REPO" && ZBUILD_PLUGIN_DIR="$_bl" ZBUILD_CURRENT_STAGE="${_bl##*/}" route_to_model_loop T2 "$PROMPT_FILE" "$REPO" ) >/dev/null 2>&1 || true
 _a="$(cat "$TEST_TEMP_DIR/argv" 2>/dev/null)"
 assert_eq "[C4] a loop call gets its declared tools" "Read,Grep,Glob,Edit,Write,Bash,WebSearch,WebFetch,Task,TodoWrite" "$(_after --tools "$_a")"
 assert_eq "[C4] ...and no MCP server" "1" "$(grep -cx -- '--strict-mcp-config' <<< "$_a")"
 rm -f "$TEST_TEMP_DIR/argv"
-( cd "$REPO" && ZBUILD_ROUTE_CALL=other ZBUILD_PLUGIN_DIR="$_bl" route_to_model_loop T2 "$PROMPT_FILE" "$REPO" ) >/dev/null 2>&1 || true
+( cd "$REPO" && ZBUILD_ROUTE_CALL=other ZBUILD_PLUGIN_DIR="$_bl" ZBUILD_CURRENT_STAGE="${_bl##*/}" route_to_model_loop T2 "$PROMPT_FILE" "$REPO" ) >/dev/null 2>&1 || true
 assert_eq "[C4] a loop call the manifest does not list is refused" "<not run>" "$(cat "$TEST_TEMP_DIR/argv" 2>/dev/null || echo "<not run>")"
 
 # ── C5 ───────────────────────────────────────────────────────────────────────
@@ -189,10 +191,11 @@ print_test_section "C5: a word the provider cannot supply refuses the run at sta
 _C5="$(
     # shellcheck source=../../core/pipeline/runner.sh
     source "$REPO_ROOT/core/pipeline/runner.sh" >/dev/null 2>&1
-    _pf() { ( unset ZBUILD_CONTRACT_VALIDATOR _TPL_SOURCE_FILE; _runner_validate_startup_preflight 2>&1; printf 'rc=%s' "$?" ); }
+    _pf() { ( unset _TPL_SOURCE_FILE; _runner_validate_startup_preflight 2>&1; printf 'rc=%s' "$?" ); }
     printf 'CLEAN:%s\n' "$(_pf)"
     _mk_plugin mcpuser '  main: [read-files, mcp]
 ' "$ZBUILD_REPO_ROOT/.zbuild/plugins" >/dev/null
+    _TPL_STAGES+=(mcpuser)   # a stage the run's template names (ADR-078)
     printf 'MCP:%s\n' "$(_pf)"
 )"
 assert_contains "[C5] with every word supplied the run starts" "$(grep '^CLEAN:' <<< "$_C5")" "rc=0"
@@ -203,22 +206,22 @@ assert_contains "[C5] ...and the word the provider cannot supply" "$_c5m" "mcp"
 
 # ── C6 ───────────────────────────────────────────────────────────────────────
 print_test_section "C6: what each shipped stage's calls get"
-_words() { local _cw=""; manifest_call_words_v _cw "$REPO_ROOT/plugins/agent/$1/manifest.yaml" "$2" || _cw="<undeclared>"; printf '%s' "$_cw"; }
+_words() { local _cw=""; manifest_call_words_v _cw "$REPO_ROOT/config/stages/$1.yaml" "$2" || _cw="<undeclared>"; printf '%s' "$_cw"; }
 for _p in build design test-author; do
     assert_eq "[C6] $_p main: the building set" "$BUILDING" "$(_words "$_p" main)"
 done
 # #2584 (ADR-017 §12): the judging stages also look GitHub up, read-only.
-for _p in issue-acceptance review-lens; do
+for _p in issue-acceptance lens-security; do
     assert_eq "[C6] $_p main: the judging set and read-github" "$JUDGING read-github" "$(_words "$_p" main)"
 done
-assert_eq "[C6] the lens's check: the judging set and read-github" "$JUDGING read-github" "$(_words review-lens check)"
+assert_eq "[C6] the lens's check: the judging set and read-github" "$JUDGING read-github" "$(_words lens-security check)"
 assert_eq "[C6] design's coverage check: the judging set" "$JUDGING" "$(_words design coverage)"
 assert_eq "[C6] test-author's assertion check: the judging set" "$JUDGING" "$(_words test-author check)"
 assert_eq "[C6] intake main: none" "" "$(_words intake main)"
 assert_eq "[C6] intake's check: none" "" "$(_words intake check)"
 assert_eq "[C6] monitor main: none" "" "$(_words monitor main)"
 _mcp=""
-for _mf in "$REPO_ROOT"/plugins/*/*/manifest.yaml; do
+for _mf in "$REPO_ROOT"/config/stages/*.yaml; do
     [[ "$(<"$_mf")" =~ (^|$'\n')calls: ]] || continue
     _cl=""; manifest_calls_v _cl "$_mf"
     [[ " ${_cl//$'\n'/ } " == *" mcp "* ]] && _mcp+="$_mf "
@@ -235,7 +238,7 @@ _C7="$(
     # shellcheck source=../../plugins/agent/design/plugin.sh
     source "$REPO_ROOT/plugins/agent/design/plugin.sh"
     export ZBUILD_RUN_ID=c7 ZBUILD_STAGE_TRY=1
-    route_to_model() { printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-design"; printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; }
+    route_to_model() { printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-design"; printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; }
     D="$(zb_test_design "$TEST_TEMP_DIR/c7d" $'DSWORK: proposed — a flag is accepted\ntype: spec\ntag: code\nrequirements: RQWORK-1\nparts: When: run with it\nparts: Then: it is kept')"
     RF="$(zb_test_requirements "$TEST_TEMP_DIR/c7r" '{"requirements":[{"id":"RQWORK-1","text":"accept a flag"}]}')"
     _design_validate "$D" "$RF" "" "" "" T2 >/dev/null 2>&1
@@ -249,12 +252,12 @@ _C7b="$(
     # shellcheck source=../../plugins/agent/test-author/plugin.sh
     source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
     export ZBUILD_RUN_ID=c7 ZBUILD_STAGE_TRY=1
-    route_to_model() { cat >/dev/null; printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-ta"; printf 'TATEST-1: written — holds\n'; }
+    route_to_model() { cat >/dev/null; printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-ta"; printf 'TATEST-1: holds — it holds\n'; }
     # A SPEC's test is found by its tag in the repository's files (#2508).
     R="$TEST_TEMP_DIR/c7-repo"; mkdir -p "$R/tests"; git -C "$R" init -q
-    A="$TEST_TEMP_DIR/c7a"; D="$(zb_test_design "$A" $'DSWORK: proposed — thing holds\ntype: spec\ntag: code\nrequirements: RQWORK-1\nparts: When: it runs\nparts: Then: it holds')"
+    A="$TEST_TEMP_DIR/c7a/artifacts"; D="$(zb_test_design "$A" $'DSWORK: proposed — thing holds\ntype: spec\ntag: code\nrequirements: RQWORK-1\nparts: When: it runs\nparts: Then: it holds')"
     printf 'assert_eq "[DSWORK-1] thing holds" "1" "$got"\n' > "$R/tests/acc-test.sh"
-    jq -n --arg d "$D" '{inputs: {d: $d}}' > "$A/idx.json"
+    zb_test_stage_index "$A/idx.json" "design_records=$D"
     ZBUILD_REPO_ROOT="$R" ZBUILD_STAGE_INPUTS="$A/idx.json" _ta_records_set "$A" add >/dev/null 2>&1
     ZBUILD_REPO_ROOT="$R" _ta_check "$D" "$R" T2 "$A" >/dev/null 2>&1
     printf '%s' "${ZBUILD_ROUTE_CALL:-main}"
@@ -264,13 +267,15 @@ assert_eq "[C7] ...for its call only" "main" "$_C7b"
 _C7c="$(
     # shellcheck source=../../plugins/agent/intake/plugin.sh
     source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
+    # shellcheck source=../lib/intake-records-fixture.sh
+    source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
     route_to_model() {
         printf '%s\n' "${ZBUILD_ROUTE_CALL:-main}" >> "$TEST_TEMP_DIR/c7-intake"
-        if [[ "${ZBUILD_ROUTE_CALL:-main}" == check ]]; then printf 'LOOP_COMPLETE\n'
-        else printf 'RQFLAG: open — Accept a flag.\nsource: RQTEXT-1:2\n'; fi
+        if [[ "${ZBUILD_ROUTE_CALL:-main}" == check ]]; then printf 'RQFLAG-1: holds — it holds\n'   # F15: a status on each
+        else printf 'RQFLAG: open — Accept a flag.\nsource: HYTEXT-1:2\n'; fi
     }
     stage_prompt_compose_text() { printf '%s' "$2"; }
-    _intake_requirements_take '{"title":"Flags","body":"Accept a flag."}' "$TEST_TEMP_DIR/c7-intake-records.json" >/dev/null 2>&1
+    _intake_requirements_take '{"title":"Flags","body":"Accept a flag."}' "$TEST_TEMP_DIR/c7-intake-records.json" "$(zb_test_issue_texts "$TEST_TEMP_DIR/c7" '{"title":"Flags","body":"Accept a flag."}')" >/dev/null 2>&1
     printf '%s' "${ZBUILD_ROUTE_CALL:-main}"
 )"
 assert_eq "[C7] intake's first call is main, its second check" "main check" "$(tr '\n' ' ' < "$TEST_TEMP_DIR/c7-intake" 2>/dev/null | sed 's/ $//')"

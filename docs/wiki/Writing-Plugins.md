@@ -99,9 +99,9 @@ manifest to give them. A stage that calls a model writes only its own three part
 router refuses a stage prompt that is not in that order. The index in `$ZBUILD_STAGE_INPUTS` lists every
 stage's latest output by id; a stage checks for itself that what it needs is there.
 
-### Role-then-id resolution
+### Stage files
 
-Templates bind to `role`, not `id`. At stage resolution time the engine finds the plugin whose `provides.role` matches the stage name; if no role matches it falls back to the `id`. This is the role-then-id protocol from ADR-042/047.
+Templates name stages. Each stage has a stage file, `config/stages/<stage>.yaml`, whose `runs:` names the plugin that is its code, and which holds what the stage is: its `id_prefix`, `takes`, `records`, `calls`, `personas`, `outputs` and `config`. The plugin's manifest holds only its code (`id`, `kind`, `hooks`, `requires`, `provides`, `capabilities`). Two stages may run one plugin: the eight review lenses are eight stage files running `review-lens` (ADR-078).
 
 ### No declared inputs
 

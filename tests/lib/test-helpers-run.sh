@@ -170,7 +170,8 @@ zb_test_id_prefix() {
 }
 
 # ── mock_plugin_factory ───────────────────────────────────────────────────────
-# Creates a minimal valid stage plugin directory under $TEST_TEMP_DIR/plugins/.
+# Creates a minimal valid stage plugin directory under $TEST_TEMP_DIR/plugins/,
+# with stand-ins for the always-run stages' plugins (zb_test_end_stages).
 # Prints the directory path to stdout.
 #
 # #1850/#2366: a stage that leaves no readable result has failed. So the mock
@@ -178,10 +179,11 @@ zb_test_id_prefix() {
 # engine's writer (stage_result_write) before returning <exit_code>: `pass` on 0,
 # `broken` otherwise (a stage that fails still says so).
 #
-# Usage: mock_plugin_factory <id> [kind=agent] [exit_code=0] [platform=] [role=] [version=0.0.1]
+# Usage: mock_plugin_factory <id> [kind=agent] [exit_code=0] [platform=] [version=0.0.1]
 mock_plugin_factory() {
-    local id="$1" kind="${2:-agent}" exit_code="${3:-0}" platform="${4:-}" role="${5:-}" version="${6:-0.0.1}"
+    local id="$1" kind="${2:-agent}" exit_code="${3:-0}" platform="${4:-}" version="${5:-0.0.1}"
     local dir="$TEST_TEMP_DIR/plugins/$kind/$id"
+    [[ -L "$dir" ]] && unlink "$dir"   # a stand-in (zb_test_end_stages) gives way to the test's own
     mkdir -p "$dir"
     fixture_link_personas "$TEST_TEMP_DIR/plugins"
     local fn; fn="${id//-/_}_run"
@@ -200,7 +202,6 @@ requires:
 EOF
     [[ -n "$platform" ]] && printf 'platform: %s\n' "$platform" >> "$dir/manifest.yaml"
     printf 'provides:\n  result_contract: 3\n' >> "$dir/manifest.yaml"
-    [[ -n "$role" ]] && printf '  role: %s\n' "$role" >> "$dir/manifest.yaml"
     # #2507 (ADR-017 §12): an agent's model call is listed, or the router refuses it.
     [[ "$kind" == agent ]] && printf 'calls:\n  main: [read-files, edit-files, run-commands]\n' >> "$dir/manifest.yaml"
     cat >> "$dir/manifest.yaml" <<EOF
@@ -211,6 +212,12 @@ outputs:
     format: json
     required: true
     primary: true
+  - id: ${id//-/_}_summary
+    path: \${artifact_dir}/${id}-summary.md
+    type: ${id}-summary.md@1
+    format: markdown
+    required: false
+    summary: true
 EOF
     local _outcome=pass _srl
     [[ "$exit_code" -ne 0 ]] && _outcome=broken
@@ -220,10 +227,15 @@ ${fn}() {
     local _art; _art="\${ZBUILD_ARTIFACT_DIR:-\$(dirname "\$2")/artifacts}"
     mkdir -p "\$_art"
     source "$_srl"
-    stage_result_write "\$_art/${id}-result.json" "$_outcome" "mock $id"
+    stage_result_write "\$_art/\${ZBUILD_CURRENT_STAGE:-$id}-result.json" "$_outcome" "mock $id"
     return $exit_code
 }
 EOF
+    # The always-run stages' plugins (persist, release): the engine refuses a
+    # run whose stage no plugin runs (always on since audit F25). Making them
+    # writes every stage file too (zb_test_stages), so it is done once.
+    if [[ -e "$TEST_TEMP_DIR/plugins/tool/persist" ]]; then zb_test_stages "$TEST_TEMP_DIR/plugins"
+    else zb_test_end_stages "$TEST_TEMP_DIR/plugins" >/dev/null; fi
     printf '%s\n' "$dir"
 }
 
@@ -415,3 +427,40 @@ assert_event_emitted() {
     fi
 }
 
+
+# zb_test_stage_shown <build|test-author|design> <art> — the records the stage's
+# take is shown (#2679): its own and the findings other stages raised for it,
+# drawn as its prompt draws them, by the stage's own message builder. The
+# caller sources the stage's plugin first.
+zb_test_stage_shown() {
+    local m="" v="" art="${2%/}"; local -a fs=("$art"/*-records.json)
+    # As the engine runs it: that stage is the one being run (ADR-078).
+    local -x ZBUILD_CURRENT_STAGE="$1" ZBUILD_STAGE_FILE=""
+    # The folder's records files handed on as the dispatch hands them (D-3).
+    declare -F zb_test_index_dir >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-fixtures.sh"
+    zb_test_index_dir "$art" || return 1
+    case "$1" in
+        build) _build_msg_v m "$art" ;;
+        test-author) _ta_msg_v m "$art" ;;
+        design) _design_view_v m v "$art/design-records.json" "$art" "" ""; printf '%s' "$v"; return 0 ;;
+    esac || return 1
+    [[ -e "${fs[0]}" ]] || return 0
+    zb_rec_render_prompt "$m" "${fs[@]}" 2>/dev/null
+}
+
+# zb_test_model <fn> — the model, faked at the router's own wrapper
+# (_route_call_claude, config/test-fake-wrappers.txt) so the router runs for
+# real: each call's reply is what <fn> prints, given <tier> <prompt> as
+# route_to_model is; <fn>'s rc is the call's. The router's redaction check
+# reads the run's events, so a test with none is given its own.
+zb_test_model() {
+    _ZB_TEST_MODEL_FN="$1"
+    if [[ -z "${ZBUILD_EVENTS_JSONL:-}" ]]; then
+        export ZBUILD_EVENTS_DIR="${TEST_TEMP_DIR:?}/model-events"
+        export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"
+    fi
+    export ZBUILD_EVENT_SCHEMA="${ZBUILD_EVENT_SCHEMA:-$REPO_ROOT/config/event-schema.json}"
+    mkdir -p "${ZBUILD_EVENTS_JSONL%/*}"; [[ -e "$ZBUILD_EVENTS_JSONL" ]] || : > "$ZBUILD_EVENTS_JSONL"
+    export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-test-run}" ZBUILD_STAGE_TRY="${ZBUILD_STAGE_TRY:-1}"
+    _route_call_claude() { local _r _rc=0; _r="$("$_ZB_TEST_MODEL_FN" "$@")" || _rc=$?; _ROUTE_RESPONSE="$_r"; return "$_rc"; }
+}

@@ -33,29 +33,19 @@ defaults:
 stages:
   - id: intake
     gate: auto
-    roles: [intake]
   - id: plan
     gate: auto
-    roles: [planner]
   - id: build_test_cycle
     type: cycle
     stages: [build, test]
-    until:
-      stage: test
-      field: verdict
-      op: eq
-      value: pass
     max_iterations: 3
     on_max: continue
   - id: review
     gate: auto
-    roles: [reviewer]
 
 stage_definitions:
   build:
-    roles: [builder]
   test:
-    roles: [tester]
 EOF
 
 _TPL_STAGES=()

@@ -35,7 +35,6 @@ source "$REPO_ROOT/core/state/artifact-persist.sh"
 
 print_test_header "resume-rehydrate — artifact restore on resume (#1805)"
 setup_test_env "resume-rehydrate-1805"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 _ZB_ID="$(zb_test_issue)"
 
@@ -52,8 +51,8 @@ install_template_overlay "$WORK_REPO" artifact-snapshot-coverage
 # Create mock plugins (intake + cycled for the artifact-snapshot-coverage cyclic fixture;
 # cycled is the member of the cyc cycle stage, declared roles:[builder]).
 # intake declares its role: the fixture stage asks for roles: [intake] (ADR-047 §5).
-mock_plugin_factory "intake" "agent" 0 "" "intake" >/dev/null
-mock_plugin_factory "cycled" "agent" 0 "" "builder" >/dev/null
+mock_plugin_factory "intake" "agent" 0 "" >/dev/null
+mock_plugin_factory "cycled" "agent" 0 "" >/dev/null
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 
 # ── SPEC-1: resume rehydrates artifacts from git state branch ─────────────────
@@ -116,7 +115,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S1_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S1_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage --resume --issue "$_ZB_ID" ) \
@@ -296,7 +294,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S2_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S2_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage --resume --issue "$_S2_ID" ) \

@@ -39,6 +39,8 @@ source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="design-prior-hypothesis" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=design
 
 # The design call: it answers with a decision, its prompt kept.
 route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/prompt.txt"; printf 'DSDECI: proposed — keep foo.sh as it is\ntype: decision\n'; return 0; }

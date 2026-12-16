@@ -6,6 +6,7 @@
 #   - plateau
 #   - state init + atomic write
 #   - state_init / write_iter helpers
+#   - MS4: on resume, a member complete in the resumed round is not run again
 # Lifts coverage on core/pipeline/cycle-orchestrator.sh toward ADR-021 §40% bar.
 set -euo pipefail
 
@@ -33,7 +34,11 @@ STATE_FILE="$ZBUILD_STATE_DIR/pipeline-state.json"
 _seed() {
     : > "$ZBUILD_EVENTS_JSONL"
     rm -f "$STATE_FILE" "${STATE_FILE}.bak" "${STATE_FILE}.lock"
+    rm -rf "$ZBUILD_STATE_DIR/artifacts"
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
+    # test's finding meant for build, open before the loop: build has work
+    # (D: a member nothing waits on is skipped).
+    zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
 }
 
 # Mock hook scoped by global MOCK_VERDICTS map (stage→csv-of-verdicts)
@@ -51,12 +56,18 @@ cycle_dispatch_stage() {
             local idx=$(( iter - 1 ))
             [[ $idx -ge ${#vs[@]} ]] && idx=$(( ${#vs[@]} - 1 ))
             _CYCLE_DISPATCH_VERDICT="${vs[$idx]}"
+            # A failing test raises its finding for build again; a pass closes
+            # it (audit C1: the loop ends by its records). Each stand-in answers
+            # what waits on it, as its records would; a failed one answers nothing.
+            if [[ "$stage" == test && "${vs[$idx]}" == fail ]]; then zb_test_turn "$ZBUILD_STATE_DIR/artifacts" test open change
+            elif [[ "${vs[$idx]}" != fail ]]; then zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$stage"; fi
             [[ "${vs[$idx]}" == "fail" ]] && _CYCLE_DISPATCH_STATUS="failed" || _CYCLE_DISPATCH_STATUS="complete"
             [[ "${vs[$idx]}" == "fail" ]] && return 1
             return 0
         fi
     done
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"
+    zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$stage"
     return 0
 }
 # #2189: the stub plays the test stage, which reports a test count.
@@ -92,16 +103,16 @@ assert_eq "state.cycle_iterations.status=complete" "complete" "$ci_status"
 iter_len="$(jq -r '.cycle_iterations["build-test"].iter | length' "$STATE_FILE")"
 assert_eq "1 iter recorded in state" "1" "$iter_len"
 
-# T4: max_iterations exhausted with FAILING tests → failed (#1208 by-severity) +
-# history populated. (#1208: exhaustion is the single fatal condition; failing
-# tests → hard fail. Early plateau/divergence terminators were removed.)
+# T4: out of rounds with the failing test's finding still open → unconverged,
+# reason max_iterations (audit C1: the runner applies on_max) + history
+# populated. Early plateau/divergence terminators were removed (#1208).
 _seed
 load_template "$FIXT/cycle-max-iter.yaml"
 MOCK_VERDICTS="build:pass,pass,pass;test:fail,fail,fail"
 set +e; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
 assert_eq "exhausted with failing tests → rc=1" "1" "$rc"
-assert_eq "exhausted with failing tests → outcome failed (by-severity halt)" "failed" "${_CYCLE_LAST_OUTCOME:-}"
-assert_eq "exhausted with failing tests → reason names it" "max_iterations_tests_failing" "${_CYCLE_LAST_TERMINATED_REASON:-}"
+assert_eq "exhausted with failing tests → outcome unconverged" "unconverged" "${_CYCLE_LAST_OUTCOME:-}"
+assert_eq "exhausted with failing tests → reason max_iterations" "max_iterations" "${_CYCLE_LAST_TERMINATED_REASON:-}"
 hist="$ZBUILD_STATE_DIR/cycle-build-test-history.jsonl"
 assert_file_exists "history file written" "$hist"
 hl="$(wc -l < "$hist" | tr -d ' ')"
@@ -214,16 +225,10 @@ flow:
   - plan
   - outer
 plan:
-  roles: [planner]
 outer:
   type: cycle
   flow:
     - inner
-  exit_when:
-    stage: inner
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   on_max: continue
 inner:
@@ -231,23 +236,16 @@ inner:
   flow:
     - build
     - test
-  exit_when:
-    stage: test
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   on_max: continue
 build:
-  roles: [builder]
 test:
-  roles: [tester]
 EOF
 _seed
 _TPL_STAGES=(); _TPL_CYCLES=()
 set +e; load_template "$NESTED_RB_TPL"; rc=$?; set -e
 assert_eq "N2: nested template LOADS rc=0" "0" "$rc"
-MOCK_VERDICTS="build:pass;test:retry"
+MOCK_VERDICTS="build:pass;test:fail"
 set +e; cycle_orchestrator_run "outer" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc_n2=$?; set -e
 if [[ "$rc_n2" -ne 0 ]]; then
     assert_pass "N2: the outer loop does not converge (rc=$rc_n2)"
@@ -297,6 +295,7 @@ cycle_dispatch_stage() {
         return 1
     fi
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"
+    zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$stage"
     return 0
 }
 # #2189: the stub plays the test stage, which reports a test count.
@@ -345,7 +344,11 @@ assert_eq "[SPEC-8] no reason recorded still reports error" "error" "$(_t15_reas
 _seed
 load_template "$FIXT/cycle-max-iter.yaml"
 cycle_dispatch_stage() {
-    if [[ "$1" == "test" ]]; then _CYCLE_DISPATCH_VERDICT="fail"; _CYCLE_DISPATCH_STATUS="failed"; return 1; fi
+    if [[ "$1" == "test" ]]; then
+        zb_test_turn "$ZBUILD_STATE_DIR/artifacts" test open change
+        _CYCLE_DISPATCH_VERDICT="fail"; _CYCLE_DISPATCH_STATUS="failed"; return 1
+    fi
+    zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$1"
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; return 0
 }
 eval "_t16_saved_$(declare -f _cycle_apply_feedback)"
@@ -373,4 +376,34 @@ _cycle_handle_terminal "build-test" "$STATE_FILE"
 assert_eq "T17 [#1850]: one cycle.complete per loop run, the runner's backstop call included" "1" \
     "$(jq -r 'select(.type == "cycle.complete") | .type' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | grep -c . || true)"
 
+
+# MS4 (#2743, #1805 DSCMBR-1): on resume, a member already complete in the round
+# being resumed is not run again, and the round goes on past it. prep keeps no
+# records, so it is never skipped as one nothing waits on.
+_seed
+TPL_MS4="$TEST_TEMP_DIR/resume-steps.yaml"
+cat > "$TPL_MS4" <<'EOF'
+id: resume-steps
+flow:
+  - delivery_loop
+delivery_loop:
+  type: cycle
+  flow:
+    - prep
+    - build
+  max_iterations: 1
+  on_max: halt
+prep:
+build:
+EOF
+_TPL_STAGES=(); _TPL_CYCLES=(); unset ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN
+load_template "$TPL_MS4" >/dev/null 2>&1
+jq '.stage_statuses.prep = "complete" | .cycle_iterations.delivery_loop.current_iter = 1' "$STATE_FILE" > "$STATE_FILE.tmp" \
+    && mv "$STATE_FILE.tmp" "$STATE_FILE"
+: > "$ZBUILD_EVENTS_JSONL"
+set +e; _ZBUILD_RESUME_ACTIVE=true cycle_orchestrator_run "delivery_loop" "$ZBUILD_STATE_DIR" "$STATE_FILE" >/dev/null 2>&1; set -e
+_ms4_ev() { jq -r --arg m "$1" --arg t "$2" 'select(.type == $t and ((.data.member // .data.stage) == $m)) | 1' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | grep -c . || true; }
+assert_eq "[MS4] on resume, prep (complete in the round) is not run again" "0" "$(_ms4_ev prep cycle.member.dispatch.start)"
+assert_eq "[MS4] ...and the round goes on to build" "1" \
+    "$(( $(_ms4_ev build cycle.member.dispatch.start) + $(_ms4_ev build cycle.member.skipped) ))"
 print_test_results

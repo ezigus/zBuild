@@ -112,7 +112,7 @@ lives in `core/pipeline/contract-validator.sh` and runs in
 `core/pipeline/runner.sh:main()` immediately after `load_template`
 succeeds and before the `--dry-run` short-circuit:
 
-1. Resolve `mode` from `ZBUILD_CONTRACT_VALIDATOR` (default `warn`).
+1. Resolve `mode` from `ZBUILD_CONTRACT_VALIDATOR` (default `warn`). *(Gone 2026-12-15, audit F25: there is no mode; see ADR-055 §7.)*
 2. Build `_CV_STAGE_MANIFEST[stage_id]` → manifest path by walking
    `plugins_root` and matching each `id:`. Distinguish manifest-absent
    from manifest-unparseable via `manifest_graph_probe_sentinel`
@@ -139,7 +139,7 @@ validator returns rc=2 **(superseded 2026-10-08 by ADR-054 §4 / #1850 — now r
 
 ### Rollout escape hatch
 
-`ZBUILD_CONTRACT_VALIDATOR` env var (decision #2):
+`ZBUILD_CONTRACT_VALIDATOR` env var (decision #2). *(Removed 2026-12-15, audit F25: the validator is always on; see ADR-055 §7.)*
 
 - `warn` (default for first release) — violations print and emit events,
   pipeline continues. Used to surface drift in real runs while operators

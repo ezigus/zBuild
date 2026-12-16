@@ -59,6 +59,7 @@ outputs:
     required: false
     summary: true
 EOF
+zb_test_stage_of "$PROOT/tool/$g/manifest.yaml"
 done
 _TPL_STAGES=(sb-gate sb-test)
 printf '{"schema_version":1,"run_id":"sb","stage_statuses":{"sb-gate":"failed","sb-test":"failed"},"stage_verdicts":{"sb-gate":"fail","sb-test":"fail"}}\n' > "$STATE/pipeline-state.json"
@@ -111,6 +112,8 @@ fi
 print_test_section "SPEC-4: the tautology finding is a fact, not an instruction to someone"
 # shellcheck disable=SC1091
 source "$REPO_ROOT/plugins/tool/test/plugin.sh" >/dev/null 2>&1 || true
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test
 if declare -F _ag_build_reason >/dev/null 2>&1; then
     _r="$(_ag_build_reason "tautology:SPEC-21")"
     # #2269: the fact in plain words ("already passes on the code from before
@@ -138,8 +141,9 @@ printf '#!/usr/bin/env bash\n# MODIFIED BY BUILD\nexit 0\n' > "$REPO5/tests/a-te
 export ZBUILD_REPO_ROOT="$REPO5"
 # #2372: test compares the testfiles against the fingerprints an earlier
 # output carries (test-author's data.testfiles), and says what happens next.
-jq -nc '{result_contract:3, outcome:"pass", reason:"x", data:{testfiles:{"tests/a-test.sh":"0000000000000000000000000000000000000000"}}}' > "$ART5/author-result.json"
-jq -n --arg p "$ART5/author-result.json" '{inputs:{author_result:$p}}' > "$ART5/idx.json"
+_TA5="$TEST_TEMP_DIR/run5/artifacts"; mkdir -p "$_TA5"
+jq -nc '{result_contract:3, outcome:"pass", reason:"x", data:{testfiles:{"tests/a-test.sh":"0000000000000000000000000000000000000000"}}}' > "$_TA5/test-author-result.json"
+zb_test_stage_index "$ART5/idx.json" "test_author_result=$_TA5/test-author-result.json"
 _ai="$( source "$REPO_ROOT/plugins/tool/test/plugin.sh" >/dev/null 2>&1
        ZBUILD_STAGE_INPUTS="$ART5/idx.json" _test_assertion_fingerprints "$REPO5" >/dev/null 2>&1
        printf '%s\n' "${_TEST_FP_FINDINGS[@]}" )"

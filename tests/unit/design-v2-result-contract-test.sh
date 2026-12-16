@@ -32,6 +32,7 @@ setup_test_env "design-v2-result-contract"
 export ZBUILD_RUN_ID="design-v2-result" ZBUILD_STAGE_TRY=1
 # Source the design plugin so real dependencies load, then override mocks.
 # shellcheck source=../../plugins/agent/design/plugin.sh
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 set +e
 
@@ -43,7 +44,7 @@ GOOD=$'DSWORK: proposed — works\ntype: spec\ntag: no-code\nrequirements: RQWOR
 _MOCK_REPLY="$GOOD"
 route_to_model() {
     if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
-        printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; return 0
+        printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; return 0
     fi
     printf '%s' "$_MOCK_REPLY"
     return "$_MOCK_ROUTER_RC"
@@ -56,7 +57,7 @@ _setup_fixture() {
     _F_DIR="$dir" _F_STATE="$dir/state" _F_ARTIFACTS="$dir/state/artifacts"
     _F_SCOPE="$dir/state/scope-manifest.md" _F_SIDECAR="$dir/state/artifacts/design-verdict.json"
     printf 'scope: all\n' > "$_F_SCOPE"
-    jq -n --arg r "$(zb_test_requirements "$dir/req" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')" '{inputs: {r: $r}}' > "$_F_STATE/stage-inputs.json"
+    zb_test_stage_index "$_F_STATE/stage-inputs.json" "intake_records=$(zb_test_requirements "$dir/req/artifacts" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')"
     export ZBUILD_REPO_ROOT="$dir" ZBUILD_STAGE_INPUTS="$_F_STATE/stage-inputs.json"
     export ZBUILD_EVENTS_JSONL="$_F_STATE/events.jsonl" ZBUILD_EVENTS_DIR="$_F_STATE"
     : > "$ZBUILD_EVENTS_JSONL"
@@ -114,9 +115,10 @@ else assert_pass "[SPEC-4] a contract-3 manifest declares no valid_verdicts"; fi
 
 # ─── SPEC-5 [change]: design_stage_run reads its inputs from the index ───────
 _setup_fixture t5; _MOCK_REPLY="$GOOD"
-_CUSTOM_SCOPE="$TEST_TEMP_DIR/t5-custom-scope.md"; printf '+ custom/\n' > "$_CUSTOM_SCOPE"
-jq --arg s "$_CUSTOM_SCOPE" '.inputs.scope_manifest = $s' "$_F_STATE/stage-inputs.json" > "$_F_STATE/i.json"
-mv "$_F_STATE/i.json" "$_F_STATE/stage-inputs.json"
+# Another run's folder, its scope manifest and inputs where that run keeps them.
+_T5="$TEST_TEMP_DIR/t5-run"; mkdir -p "$_T5/artifacts"; cp -R "$_F_ARTIFACTS/." "$_T5/artifacts/"
+printf '+ custom/\n' > "$_T5/scope-manifest.md"
+zb_test_stage_index "$_F_STATE/stage-inputs.json" "$_T5/artifacts"
 mv "$_F_SCOPE" "$TEST_TEMP_DIR/t5-default-scope.md"   # only the index's path can succeed
 printf '{}' > "$_F_STATE/pipeline-state.json"
 design_stage_run "design" "$_F_STATE/pipeline-state.json"; _rc5=$?

@@ -11,6 +11,8 @@ _plugin_hook_call_once() {
     shift 2
     local manifest="$plugin_dir/manifest.yaml"
     local plugin_sh="$plugin_dir/plugin.sh"
+    local stage_file=""   # ADR-078: the stage is its stage file; the manifest, its code
+    [[ "$hook_name" == run || "$hook_name" == cleanup ]] && { _inputs_stage_manifest_v stage_file "${1:-}" || stage_file=""; }
 
     # ADR-068 §8: mark when this run of the stage started, FIRST — before any
     # refusal below can return — so a run that writes no result, refused or
@@ -75,6 +77,7 @@ _plugin_hook_call_once() {
     local -x ZBUILD_PLUGIN="$plugin_id"
     local -x ZBUILD_PLUGIN_KIND="$kind"
     local -x ZBUILD_PLUGIN_DIR="$plugin_dir"
+    local -x ZBUILD_STAGE_FILE="$stage_file"
 
     # ADR-058 §2 (#1918): the engine states WHERE this stage may write, for
     # exactly the span of one dispatch. #1809 makes a declared output a write
@@ -148,11 +151,11 @@ _plugin_hook_call_once() {
 
         # #2174: write ownership from the manifests (write-ownership.sh) —
         # other plugins' declared outputs, and the repo unless declared.
-        _lc_other_outputs_deny "$plugin_dir" "$_ws_state_dir"   # parent shell: fills the memo
+        _lc_other_outputs_deny "$stage_file" "$_ws_state_dir"   # parent shell: fills the memo
         ZBUILD_PERMISSION_DENY_EDIT+="$_LC_DENY_OUT"
         # #2379: and whatever else is already in the artifact dir that is not
         # this stage's own — other stages' notes, attempts, the stage reports.
-        _lc_artifacts_left_deny "$manifest" "$_ws_state_dir" "${1:-}"
+        _lc_artifacts_left_deny "$stage_file" "$_ws_state_dir" "${1:-}"
         ZBUILD_PERMISSION_DENY_EDIT+="$_LC_DENY_OUT"
         local _lc_wr; manifest_index_get_v _lc_wr "$manifest" capabilities.writes_repository 2>/dev/null \
             || yaml_get_v _lc_wr "$manifest" "capabilities.writes_repository" 2>/dev/null || true
@@ -172,7 +175,7 @@ _plugin_hook_call_once() {
             # A stage must not be refused dispatch because scratch was
             # unavailable — that would make a diagnostic convenience a new way
             # for a run to die.
-            if stage_scratch_ensure_v _ws_scratch "$_ws_state_dir" "${ZBUILD_CURRENT_STAGE:-}" "${ZBUILD_MAP_ELEMENT:-}" 2>/dev/null \
+            if stage_scratch_ensure_v _ws_scratch "$_ws_state_dir" "${ZBUILD_CURRENT_STAGE:-}" 2>/dev/null \
                && [[ -n "$_ws_scratch" ]]; then
                 local -x ZBUILD_STAGE_SCRATCH="$_ws_scratch"
                 local -x TMPDIR="$_ws_scratch"
@@ -238,8 +241,8 @@ _plugin_hook_call_once() {
         fi
         local _ir_proot; _ir_proot="$(cd "$plugin_dir/../.." 2>/dev/null && pwd)"
         local _ir_state="${ZBUILD_STATE_DIR:-}"
-        if [[ -n "$_ir_state" && -n "${ZBUILD_CURRENT_STAGE:-}" ]] && declare -F _inputs_resolve_stage_v >/dev/null 2>&1; then
-            local -x ZBUILD_STAGE_INPUTS="" ZBUILD_STAGE_BLOCKS="" ZBUILD_STAGE_READERS=""
+        if [[ -n "$_ir_state" && -n "${ZBUILD_CURRENT_STAGE:-}" ]] && declare -F _inputs_stage_env >/dev/null 2>&1; then
+            local -x ZBUILD_STAGE_INPUTS="" ZBUILD_STAGE_BLOCKS="" ZBUILD_STAGE_READERS="" ZBUILD_STAGE_RECORDS="" ZBUILD_STAGE_INPUT_PATHS=""
             # #2584 (ADR-018): the limits of this dispatch's model calls, resolved
             # once — the call, the prompt's budget line and the time-up warning read
             # this one record.
@@ -248,25 +251,22 @@ _plugin_hook_call_once() {
                 local _cl_s="" _cl_t=""; zb_call_limits_v _cl_s _cl_t "$ZBUILD_CURRENT_STAGE" 2>/dev/null
                 [[ "$_cl_s" =~ ^[0-9]+$ && "$_cl_t" =~ ^[0-9]+$ ]] && ZBUILD_CALL_LIMITS="$ZBUILD_CURRENT_STAGE $_cl_s $_cl_t"
             fi
-            # Both written in this shell, and both use one producer index
-            # (ADR-065 §5, round 9: each was its own $( ) before).
-            _inputs_resolve_stage_v ZBUILD_STAGE_INPUTS "$ZBUILD_CURRENT_STAGE" "$_ir_proot" "$_ir_state" 2>/dev/null || true
-            ZBUILD_STAGE_READERS="${_IR_READERS:-}"   # each kind's reader, kind=path a line (decided 2026-12-07)
+            # The index, each kind's reader and the index's records files, in
+            # this shell from one producer index (ADR-065 §5; audit B: F29).
+            _inputs_stage_env "$ZBUILD_CURRENT_STAGE" "$_ir_proot" "$_ir_state" 2>/dev/null || true
             if declare -F stage_blocks_write_v >/dev/null 2>&1; then
                 local _sb_repo="${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
-                stage_blocks_write_v ZBUILD_STAGE_BLOCKS "$ZBUILD_CURRENT_STAGE" "$_ir_state" "$manifest" \
+                stage_blocks_write_v ZBUILD_STAGE_BLOCKS "$ZBUILD_CURRENT_STAGE" "$_ir_state" "$stage_file" \
                     "$_ir_proot" "$ZBUILD_STAGE_INPUTS" "$_sb_repo" 2>/dev/null || true
                 # What Previous work carried, so a run's record says what each
                 # stage was given (#2124).
                 if [[ -s "${ZBUILD_STAGE_BLOCKS:-}/previous-work.md" ]]; then
-                    local _pw_n=0 _pw_f=0 _pw_l
+                    local _pw_n=0 _pw_l
                     while IFS= read -r _pw_l; do
-                        [[ "$_pw_l" == "### "*" (verdict: "* ]] || continue
-                        _pw_n=$((_pw_n + 1))
-                        [[ "$_pw_l" == *"(verdict: fail)"* || "$_pw_l" == *"(verdict: failed)"* ]] && _pw_f=$((_pw_f + 1))
+                        [[ "$_pw_l" == "### "*" (verdict: "* ]] && _pw_n=$((_pw_n + 1))
                     done < "$ZBUILD_STAGE_BLOCKS/previous-work.md"
                     emit_event "stage.previous_work.written" "stage=$ZBUILD_CURRENT_STAGE" \
-                        "stages=$_pw_n" "failing=$_pw_f" 2>/dev/null || true
+                        "stages=$_pw_n" 2>/dev/null || true
                 fi
             fi
         fi
@@ -304,16 +304,16 @@ _plugin_hook_call_once() {
     # #1809 (ADR-058 C9): mark the dispatch start so write_boundary_check can
     # find files written during this dispatch. Fail-open: missing function = no-op.
     if declare -F write_boundary_mark >/dev/null 2>&1; then
-        # Keyed on stage + map element so nested, map and parallel dispatches
-        # against one state file do not share (and re-stamp) one window.
-        write_boundary_mark "${2:-}" "${1:-}" "${ZBUILD_MAP_ELEMENT:-}" || true
+        # Keyed on the stage (a map member is one, ADR-078): dispatches against
+        # one state file never share (and re-stamp) one window.
+        write_boundary_mark "${2:-}" "${1:-}" || true
     fi
 
     # #2186: what the declared outputs were before this run, so the attempt
     # record can say which ones the run actually changed. Fail-open.
     local _lc_outputs_before=""
     if [[ "$hook_name" == "run" ]] && declare -F attempt_outputs_fingerprint >/dev/null 2>&1; then
-        attempt_outputs_fingerprint_v _lc_outputs_before "$plugin_dir" "${2:-}" 2>/dev/null || true
+        attempt_outputs_fingerprint_v _lc_outputs_before "$plugin_dir" "${2:-}" "" "${1:-}" 2>/dev/null || true
     fi
 
     emit_event "plugin.$hook_name.start" "plugin=$plugin_id" "kind=$kind"
@@ -336,7 +336,6 @@ _plugin_hook_call_once() {
         # #2611: a map element's limit is its own (stage_time_limit_marker_path).
         zb_dirname_v _tl_marker "$2"
         _tl_marker+="/runtime/stage-time-limit.${ZBUILD_CURRENT_STAGE//[^A-Za-z0-9._-]/_}"
-        [[ -n "${ZBUILD_MAP_ELEMENT:-}" ]] && _tl_marker+=".${ZBUILD_MAP_ELEMENT//[^A-Za-z0-9._-]/_}"
         [[ -d "${_tl_marker%/*}" ]] || mkdir -p "${_tl_marker%/*}" 2>/dev/null || true
         [[ -e "$_tl_marker" ]] && rm -f "$_tl_marker" 2>/dev/null
     fi
@@ -412,6 +411,7 @@ _plugin_hook_call_once() {
         [[ -f "$_tl_marker" && $rc -eq 0 ]] && rc=1
     fi
 
+    [[ "$hook_name" != run ]] || zb_records_guard "$plugin_dir" "${2:-}" "${1:-}" || rc=1   # audit C3: every try
     if [[ $rc -eq 0 ]]; then
         # #288: after a successful `run`, verify the plugin actually produced
         # the artifacts it declared. Absent evidence IS blocking evidence —
@@ -436,7 +436,7 @@ _plugin_hook_call_once() {
                     && declare -F disposition_unfinished >/dev/null 2>&1 \
                     && [[ -n "$state_file_arg" ]]; then
                 local _lcr_sd; zb_dirname_v _lcr_sd "$state_file_arg"
-                _verdict_read_result "$_lcr_sd" "$manifest" "$stage_arg" 0 _lcr 2>/dev/null || true
+                _verdict_read_result "$_lcr_sd" "$stage_file" "$stage_arg" 0 _lcr 2>/dev/null || true
                 disposition_unfinished "${_lcr_disp:-}" && _lc_unfinished="$_lcr_disp"
             fi
             if [[ -n "$_lc_unfinished" ]]; then
@@ -462,8 +462,7 @@ _plugin_hook_call_once() {
             # undefined = this arm is unreachable.
             if declare -F write_boundary_check >/dev/null 2>&1; then
                 _ZBUILD_WB_ACTION=""
-                if ! write_boundary_check "$plugin_dir" "$state_file_arg" "$stage_arg" \
-                        "${ZBUILD_MAP_ELEMENT:-}"; then
+                if ! write_boundary_check "$plugin_dir" "$state_file_arg" "$stage_arg"; then
                     # See the artifact-check arm above: same missing-terminal
                     # defect. write_boundary_violation_recorded has already named
                     # the offending path on its own three channels; this event
@@ -495,5 +494,5 @@ _plugin_hook_call_once() {
     # every unmigrated plugin at once. The narrowing is gated on the result
     # contract at the dispatch boundary instead (see cycle_dispatch_stage), and
     # becomes unconditional in #1850 when the last v1 reader is dropped.
-    return $rc
+    return "$rc"
 }

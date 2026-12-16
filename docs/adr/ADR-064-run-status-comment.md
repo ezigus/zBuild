@@ -1,9 +1,9 @@
 # ADR-064 — One live run-status comment per run
 
-**Status:** Proposed (2026-09-18); amended 2026-12-04 (#2677: a stage's records that cannot be written are said in zb_rec_status_line's words)
+**Status:** Proposed (2026-09-18); amended 2026-12-14 (audit D: a row `skipped — nothing waits on it`; the reused row gone); amended 2026-12-13 (audit C4: a row says what the records say — failed or finished, open records, records counted, restored records files shown); amended 2026-12-04 (#2677: a stage's records that cannot be written are said in zb_rec_status_line's words)
 **Amended:** 2026-11-29 (#2663) — a run that hands its PR off shows **delivering** and keeps its holder line until post-run finishes it; post-run finishes this run's comment, never another run's (§4; see the amendment below). 2026-11-28 (#2534) — a run refused for a claim ends "did not start" (§4; see the amendment below). 2026-11-27 (#2640) — a member a requirement held back has its own row; a try the engine did not run again says why (§4; see the amendment below). 2026-11-26 (#2627) — a row shows every finding its try wrote, from each of the stage's results (§4). 2026-11-24 (#2607) — a reason the stop line has no words for is shown as written; the end-of-run steps take no stage's row (§4). 2026-11-22 (#2586) — the header of a run that ended says why and names each blocker; the open items are read from every stage's result (§4; see the amendment below).
 **Amended:** 2026-11-06 (#2480) — a row shows what a stage said as text, names the round of every loop it is in, and says each finding once (§4; see the amendment below).
-**Amended:** 2026-10-14 (#2378) — the open items list only results this run wrote. Hydrate restores an earlier run's results with their saved times; one older than this run's start belongs to a stage that did not run this time, and is left out.
+**Amended:** 2026-10-14 (#2378) — the open items list only results this run wrote. Hydrate restores an earlier run's results with their saved times; one older than this run's start belongs to a stage that did not run this time, and is left out. *(Audit C4, 2026-12-13: a restored records file is not left out — the done rule reads it.)*
 **Amended:** 2026-10-31 (#2439) — each try of a stage the engine runs again has its own row (see the amendment below).
 **Amended:** 2026-10-28 — nothing a stage reported is cut, and a run that outgrows one comment continues in the next (§4, §6; see the amendment below).
 **Issue:** #2131
@@ -71,7 +71,10 @@ Two constraints shaped where it lives:
    `stage.complete`, `stage.fail` and `plugin.run.error` close it — by seq when
    they carry one, else the latest open row for that stage name (`stage.fail`
    and the cycle-unit `stage.complete` fire after the label is unset).
-   `cycle.iteration.reused` collapses to one row per iteration. A row that
+   A member not run in a round is its own row saying why: `not run — <what
+   it requires> failed` (#2640) or `skipped — nothing waits on it` (audit D,
+   2026-12-14; it replaced the one row per round of members reused on an
+   unchanged tree, `cycle.iteration.reused`, gone). A row that
    never closes keeps its start — that is the row a killed stage leaves
    behind.
 
@@ -140,7 +143,7 @@ Two constraints shaped where it lives:
 ## Implementation Notes
 
 - `scripts/lib/run-status-render.sh` (pure), `scripts/lib/run-status-comment.sh`
-  (gate, GitHub I/O, loop, `main`), `core/pipeline/runner.sh`
+  (gate, GitHub I/O, loop, `main`), `core/pipeline/runner-report.sh`
   (`_runner_status_comment_spawn` / `_reap`), `core/event-bus/event-bus.sh`
   (`seq`), `scripts/zbuild status-comment`.
 - Tests: `event-bus-seq-envelope`, `run-status-comment-{render,gh,loop}`,
@@ -281,10 +284,10 @@ pass(es), 1 iteration(s)". Since #2470 a stage's findings live in its result onl
 its summary only, so nothing said what failed. A row is written for the person reading the issue, not for the
 next stage, and says nothing about the stage's mechanics.
 
-- **A try that did not pass says what failed.** When its result holds findings, the row's line is "what
+- **A try that did not pass says what failed.** *(Audit C4, 2026-12-13: a result's findings read "found:", a stage's open records "open:"; never "what failed".)* When its result holds findings, the row's line is "what
   failed: <the first finding>" with "(and N more)", and every finding is folded under it; nothing of the
   summary is shown (`rsc_row_findings_v`). The result is the stage's primary output; a map member's (a lens)
-  is named on its `parallel.member.dispatch.complete` event (`result_path`). A finding is its text, or a
+  is named on its `map.member.dispatch.complete` event (`result_path`). A finding is its text, or a
   lens's severity, message and file. With no findings the row shows the summary, as before.
 - **A stage's summary line says what it produced, or what failed.** intake names the requirements it listed,
   each with its words under it; design names its SPECs, each with what it covers; test-author names the SPECs
@@ -299,7 +302,7 @@ On #1805 run 42229975998 design's SPECs said `--from-stage <s>`: GitHub took `<s
 - **A stage's words are text.** `<` and `>` a stage wrote are escaped outside code spans — in a row's line and what is folded under it (`_rsc_text_v`), in its findings, and in the open items (`_RSC_JQ_ESC`); inside a code span they stay. The renderer's own `<details>` stay tags.
 - **A row names the round of every loop it is inside**, by the loop's name when its `cycle.start` named it: `delivery_loop round 2 · build_test_cycle round 1` (`rsc_rows_json` keeps each position's loop; `rounds`). A map member is in its group's rounds.
 - **A failed row says each finding once.** One finding: its first line is the row's line, the rest folded. Several: the line says how many, by severity when they carry one (`3 findings: 1 high, 2 medium`), and each is folded once. This replaces "the first finding (and N more)" of the 2026-11-06 #2476 amendment.
-- **A try run again because its result held findings shows as failed.** `unusable` with findings is a stage's own check finding something (test-author, #2460); the row says `fail`. `unusable` with none — a reply that could not be read — stays.
+- **A try run again because its result held findings shows as failed.** `unusable` with findings is a stage's own check finding something (test-author, #2460); the row says `fail`. `unusable` with none — a reply that could not be read — stays. *(Audit C4, 2026-12-13: it shows the records' word — failed or finished — never `fail`; see that amendment.)*
 - **test-author's finding says what is wrong first:** `ENTR-1 Given: <the judge's reason>` — each part and why — then the SPEC whole with its lines marked; not "ENTR-1: 1 part to fix" (`_sc_judge`).
 - **A running map member shows its own name** (`review_lenses.correctness`), from the unit its start names.
 
@@ -309,7 +312,7 @@ On #1805 run 42293991602, design's first try failed with one finding. Since #248
 
 - **A blank line ends every row**, whatever the row holds (`rsc_render_pages`, `scripts/lib/run-status-pages.sh`). Markdown joins two adjacent lines into one paragraph; a row ending in `</details>` only looked separate because the closing tag ends the block.
 - A part's size counts that blank line, so where a part ends is unchanged in kind.
-- **A failed row with several findings names what they are about.** The same run's test and issue-acceptance rows read only "what failed: 2 findings". When none carries a severity and each names a requirement or SPEC on its first line, the line names them, once each, as code: "what failed: `LOOP-1`, `GUAR-2`". Lens findings, which carry a severity, are still counted by it; findings that name no id are counted.
+- **A failed row with several findings names what they are about.** *(Audit C4, 2026-12-13: "found:" in place of "what failed:".)* The same run's test and issue-acceptance rows read only "what failed: 2 findings". When none carries a severity and each names a requirement or SPEC on its first line, the line names them, once each, as code: "what failed: `LOOP-1`, `GUAR-2`". Lens findings, which carry a severity, are still counted by it; findings that name no id are counted.
 
 ## Amendment 2026-11-09 (#2508) — §4: the questions design could not settle are shown
 
@@ -323,7 +326,7 @@ On #1805 run 42556446368 nobody settled whether `--from-stage` needs `--resume`:
 
 The run summary named an open finding by its check and its place in the list ("lens-red-team-code finding 1"); the prompts and the answers name it by its id (ADR-068 §5, amended 2026-11-20), so the summary and the run's own words did not match.
 
-- **§4: every report of what is still open names a finding by its id** — the one its writer gave it from the check's `finding-ids-<code>.json` (`open_items_json`, `scripts/lib/run-open-items.sh`) — and by its check and place only when it has none.
+- **§4: every report of what is still open names a finding by its id** — its record's id (amended 2026-12-15, D-3: findings are records, ADR-077; the `finding-ids-<code>.json` files are gone) — and by its check and place only when it has none.
 
 ## Amendment 2026-11-21 (#2582) — §4: the stop line names the stage that stopped the run, and its reason
 
@@ -352,7 +355,7 @@ Rows are kept in the order they started, and the comment shows the newest first.
   - `config_invalid`: the run's template is not valid.
   - `error`: a loop could not keep its own state.
   - `contract_violation:<what>`: a stage's result could not be used, and why (e.g. "it left no result").
-- **The end-of-run words follow the stop.** When a leaf stage's result breaks the stage contract, or the stage reports a failure, the words say that stop. Before, they read the loop's last reason and could say "The run finished".
+- **The end-of-run words follow the stop.** When a leaf stage's result breaks the stage contract, or the stage reports a failure, the words say that stop. *(Audit C2, 2026-12-12: a stage that broke — "stopped: a stage's output could not be used (<word>)" — or one something open still waits on — "stopped: <stage> left work open that still waits on it"; `tests/unit/run-open-items-test.sh` O3, C2. Audit C3: what waits on a stage whose manifest says `stops_run` — "stopped: the issue's words must change (no stage can change them)", naming no stage; C3.)* Before, they read the loop's last reason and could say "The run finished".
 - **The end-of-run steps (`always_run:` — release, persist) carry no step number.** They are no stage of the run, so the status comment takes none of them for a stage. The last stage's row keeps its end and how it ended.
 
 On #2533 run 45403848593 the engine stopped the run because the test stage changed files it may not change (`broken: test changed files in the repository that it may not change: …`). That reason had no words, so both comments said only "stopped before finishing", above 13 open items left over from earlier rounds. Release and persist then ran with the test stage's number (3.1.1.2.4), and the test stage's row read "→ running" on a finished run.
@@ -370,7 +373,7 @@ On #2533 run 45403848593 the engine stopped the run because the test stage chang
 
 §4 keeps one row per stage dispatch. Two things the engine decides without a dispatch now have their row text:
 
-- **A loop member a requirement held back** (`requires:`, ADR-068 §3, amended): `cycle.member.not_run` gives it a row of its own, `**<when>** · **<seq> <member>** · not run — <what it requires> did not pass`.
+- **A loop member a requirement held back** (`requires:`, ADR-068 §3, amended): `cycle.member.not_run` gives it a row of its own, `**<when>** · **<seq> <member>** · not run — <what it requires> failed` *(audit C2, 2026-12-12: "failed" by ADR-077's one rule — it broke, or something open waits on it; it said "did not pass")*.
 - **A try the engine did not run again because it changed nothing** (`stage.retry.refused`, ADR-063, amended): the try's row ends `· not run again: the try changed nothing`.
 
 ## Amendment 2026-11-28 (#2534) — §4: a run refused for a claim says it did not start
@@ -388,10 +391,26 @@ As stages move to the shared record (#2677–#2681), what the comment shows of a
 
 ## Amendment 2026-12-04 (#2677) — a records write that fails is said in the status line's words
 
-When the test stage's records cannot be written, the run fails and its reason, which the status row shows, says why in `zb_rec_status_line`'s words. A stage that keeps records (the test stage) has them drawn for people by `zb_rec_render_people` from the saved copy the run keeps each time it saves its state (`<state>/saved`, `_artifact_persist_keep_saved`; decided with the user 2026-12-04), so an id is shown only once saved: its row says what failed from its open records (each with its fields), and each open record is an open item, in the comment and in the log the run prints when it stops (`rsc_records_v`, `rsc_records_items_v`, `scripts/lib/run-status-records.sh`), by its id once saved and as a new finding before; its result adds no item of its own beside them, and §4's header names its blockers by those ids. A closed record is in neither.
+When the test stage's records cannot be written, the run fails and its reason, which the status row shows, says why in `zb_rec_status_line`'s words. A stage that keeps records (the test stage) has them drawn for people by `zb_rec_render_people` from the saved copy the run keeps each time it saves its state (`<state>/saved`, `_artifact_persist_keep_saved`; decided with the user 2026-12-04), so an id is shown only once saved: its row lists its open records (each with its fields; *audit C4, 2026-12-13: as "open:", never "what failed"*), and each open record is an open item, in the comment and in the log the run prints when it stops (`rsc_records_v`, `rsc_records_items_v`, `scripts/lib/run-status-records.sh`), by its id once saved and as a new finding before; its result adds no item of its own beside them, and §4's header names its blockers by those ids. A closed record is in neither.
+
+## Amendment 2026-12-13 (audit C4) — §4: a row says what the records say
+
+Decided with the user 2026-12-13 (audit F33, F18; ADR-077's one rule for failed, audit C2). A row never shows a stage's own pass or fail:
+
+- **A finished try's word is the records'.** A try that exited non-zero with a pass or fail word reads **failed** with its exit code; one the engine failed (`stage.fail`) reads **failed**; a try the engine runs again keeps its exit code, and one run again because a finding waits on it (`complete`) reads **failed** — waiting on it. The word is worked out when the row is first drawn after the try closes. A try that judged pass or fail, or ran again for what it found, reads **failed** — waiting on it: <ids> when something open waits on its stage (or on a stage in it, a loop), **failed** with the reason when the records cannot be read, else **finished**. An id no saved copy holds yet is counted ("1 new record"), not named, and the row is drawn again until it is. A try that broke keeps its own word and exit code (`error rc=1`, `timed_out rc=124`). The word is frozen with the row's text (`rsc_row_word_v`, `scripts/lib/run-status-text.sh`).
+- **What a stage raised and is still open is "open:", never "what failed".** One record is named with what it waits on, several are counted ("open: 3 records"), folded under "open records".
+- **Counts are of records.** A running row reads "previous work from <n> stage(s) · <open> of <all> records open", and a loop's banner "summaries(<n> stage summaries, <open> of <all> records open)" (`zb_run_records_count_v`, `core/pipeline/loop-waits.sh`; the sidecar sets the records rule up once, `rsc_records_warm`, so a refresh does not build it again — ADR-065); neither counts failing stages, and `stage.previous_work.written` no longer carries a failing count.
+- **A records file restored from an earlier run is shown** like the run's own: the engine's done rule reads it too, so its open records are rows' and open items' as well.
+
+## Amendment 2026-12-14 (audit D-2) — §4: a row's findings are its records
+
+A try that did not pass shows what it raised and is still open: its stage's records (#2677 R6). No result holds a findings list any more (ADR-068, amended 2026-12-14), so a row reads none from a result; with no records it gives the summary.
+
 
 ## Enforced by
+- Row words amended 2026-12-12 (audit C2: a member held back says what it requires "failed") → `tests/integration/cycle-member-requires-test.sh` [#2640/SPEC-1] ("...and why it did not run")
 
+- Amendment 2026-12-14 (audit D-2: a row's findings are its records only) → `tests/unit/status-row-findings-test.sh` W17, W13, W7
 - §4 amendment 2026-11-29 (#2663: delivering; post-run finishes only this run's comment) → `tests/unit/claim-held-for-delivery-test.sh` HD5 (delivering, with the holder, from the run's end), HD8 (this run's comment under newer ones; never another run's, a no-holder one when this run's is there, or a stranger's; a run with no claim still finished)
 
 - §4 amendment 2026-11-28 (#2534: a refused claim's end words) → `tests/integration/claim-refusal-test.sh` [#2534/SPEC-1] (from the real runner's events, into `run_completion_body`), [#2534/SPEC-4] (`claim_unsure`, F3); `tests/unit/run-open-items-test.sh` [#2534/SPEC-1] (the run cap's refusal is not one)
@@ -399,7 +418,7 @@ When the test stage's records cannot be written, the run fails and its reason, w
 - §4 amendment 2026-11-27 (#2640: a member held back, a try not run again) → `tests/integration/cycle-member-requires-test.sh` [#2640/SPEC-1] (the not-run row, from the engine's own events); `tests/unit/run-status-retry-row-test.sh` [#2640/SPEC-2] (the try's row)
 
 
-- §4 amendment 2026-11-26 (#2627: every finding a try wrote) → `tests/unit/status-row-findings-test.sh` W9 (the acceptance check's; the suite's are test's records until R6, #2677), W10 (an earlier run's result is not shown), W11 (one that does not parse is left out), W12 (an extra result that passed is not shown)
+- §4 amendment 2026-11-26 (#2627: every finding a try wrote) → `tests/unit/status-row-findings-test.sh` W9 (the acceptance check's; the suite's are test's records until R6, #2677) (W10–W12 gone with audit D-2: no result is read for findings — W17)
 
 - §4 amendment 2026-11-25 (#2611: each finding once; a member's own reason) → `tests/unit/stage-summary-says-what-test.sh` S6, S7; `tests/integration/cycle-map-member-test.sh` M5, M6
 
@@ -413,7 +432,7 @@ When the test stage's records cannot be written, the run fails and its reason, w
 
 - 2026-11-23 amendment (#2598: a group's summary row follows its members) → `tests/unit/status-group-row-order-test.sh` G1, G2
 
-- §4 amendment 2026-11-22 (#2586: why it stopped, the blocker, every stage's failed checks) → `tests/unit/run-stop-names-blocker-test.sh` B1, B2 (build's and the test stage's results are open items, by id), B3 (a lens's own result adds nothing beside its routed ones), B4 (a passing one is none), B5 (the header says why and names each blocker), B6 (a running run's names none)
+- §4 amendment 2026-11-22 (#2586: why it stopped, the blocker, every stage's failed checks) → `tests/unit/run-stop-names-blocker-test.sh` B1, B2 (build's and the test stage's results are open items, by id), (B3 gone with audit D-2: no routed results), B4 (a passing one is none), B5 (the header says why and names each blocker), B6 (a running run's names none)
 
 - §4 amendment 2026-11-24 (#2607: a reason with no words is shown as written; the end-of-run steps take no stage's row) → `tests/unit/run-open-items-test.sh` R3 (as written, one line, capped; no reason at all), R4 (every code the engine writes in words, never shown; carriage returns and tabs; a blank reason; a credential masked; the run's last end reason read whole into the completion comment); `tests/integration/stage-stop-names-cause-test.sh` S7 (a stage that left no result: the end-of-run words say so, never "finished"); `tests/integration/always-run-exit-paths-test.sh` SPEC-7 (release carries no step number; the stage's row ends before release starts)
 
@@ -422,9 +441,9 @@ When the test stage's records cannot be written, the run fails and its reason, w
 - §4 amendment 2026-11-21 (#2579: an open finding is named by its id) → `tests/unit/result-outcome-test.sh` O10
 - §4 amendment 2026-11-09 (#2508: the questions design could not settle are shown) → `tests/unit/unclear-questions-shown-test.sh` Q1 (the reader), Q2 (the comment, while running), Q5 (no question, no section)
 
-- §4 amendment 2026-11-06 (#2480: a stage's words are text; every loop's round; each finding once; fail, not unusable; a running member's name) → `tests/unit/status-row-text-test.sh` X1–X3, R1, R2, L1; `tests/unit/status-row-findings-test.sh` W1, W5–W7; `tests/unit/design-check-every-part-test.sh` (design's validator judges each part), `tests/unit/test-author-correspondence-test.sh` SPEC-3, `plugins/agent/test-author/tests/test-author-reply-form-test.sh` TR3, TR6 (test-author's check), `tests/unit/test-author-already-done-test.sh` U1 (an untestable SPEC ends the round) — #2678: in the record form; gwt-judges-test.sh retired; `tests/unit/test-author-correspondence-test.sh` SPEC-3; `tests/unit/judge-feedback-test.sh` F5; `tests/unit/run-status-comment-render-test.sh` SPEC-3, SPEC-9
+- §4 amendment 2026-11-06 (#2480: a stage's words are text; every loop's round; each finding once; fail, not unusable — the records' word since audit C4; a running member's name) → `tests/unit/status-row-text-test.sh` X1–X3, R1, R2, L1; `tests/unit/status-row-findings-test.sh` W7 (W1, W5, W6 gone with audit D-2: findings are records, W13); `tests/unit/design-check-every-part-test.sh` (design's validator judges each part), `tests/unit/test-author-correspondence-test.sh` SPEC-3, `plugins/agent/test-author/tests/test-author-reply-form-test.sh` TR3, TR6 (test-author's check), `tests/unit/test-author-already-done-test.sh` U1 (an untestable SPEC ends the round) — #2678: in the record form; gwt-judges-test.sh retired; `tests/unit/test-author-correspondence-test.sh` SPEC-3; `tests/unit/judge-feedback-test.sh` F5; `tests/unit/run-status-comment-render-test.sh` SPEC-3, SPEC-9
 
-- §4 amendment 2026-11-06 (#2476: a row says what failed, or what the stage produced) → `tests/unit/status-row-findings-test.sh` W1–W4; `tests/unit/stage-summary-says-what-test.sh` S1–S7; `tests/unit/build-round-summary-test.sh` R1, R2
+- §4 amendment 2026-11-06 (#2476: a row says what failed, or what the stage produced) → `tests/unit/status-row-findings-test.sh` W3, W4 (W1, W2 gone with audit D-2: W13); `tests/unit/stage-summary-says-what-test.sh` S1–S7; `tests/unit/build-round-summary-test.sh` R1, R2
 - Amendment 2026-11-02 (#2460: labels shown as code) → `tests/unit/run-status-comment-render-test.sh` #2460
 - Amendment 2026-11-01 (#2443: stop at 345 minutes) → `tests/unit/ci-stop-before-github-test.sh` C1–C3
 - Amendment 2026-10-28 → `tests/unit/run-status-comment-pages-test.sh` P1–P2 (the whole line, the rest folded), P3 (the snapshot keeps it whole), P4–P6 (parts, not omissions; the newest has the header; earlier parts do not change), P7 (one comment per part); `tests/unit/run-status-comment-render-test.sh` SPEC-4 (never cut), SPEC-6 (no omission); `tests/unit/test-author-loop-test.sh` A9 (test-author counts the test files it changed); `tests/unit/test-author-test.sh` SPEC-14 (a retryable outcome carries no count)
@@ -444,6 +463,8 @@ When the test stage's records cannot be written, the run fails and its reason, w
 - Amendment 2026-10-31 (the run stops before GitHub does) → `tests/unit/ci-stop-before-github-test.sh` C1–C4
 - Amendment 2026-10-31 (#2439: one row per try) → `tests/unit/run-status-retry-row-test.sh` T4–T7
 - Amendment 2026-10-29 (a map member has its own row) → `tests/integration/map-members-reported-test.sh` MR1–MR4, MR6
-- Amendment 2026-11-06 (#2482: every row is its own paragraph) → `tests/unit/run-status-comment-pages-test.sh` P8; `tests/unit/status-row-findings-test.sh` W1, W8 (a failed row names what it is about)
+- Amendment 2026-11-06 (#2482: every row is its own paragraph) → `tests/unit/run-status-comment-pages-test.sh` P8; `tests/unit/status-row-findings-test.sh` W13 (a failed row names its open records; W1, W8 gone with audit D-2)
 - Amendment 2026-12-02 (#2676) §4 (a record drawn into the comment is escaped by the record renderer) → `tests/unit/record-render-test.sh` D3, D5, D7, D12, D14–D16
 - Amendment 2026-12-04 (#2677: a records write that fails; a stage's records drawn for people from the saved copy, R6) → `plugins/tool/test/tests/records-unit-test.sh` R5; `tests/unit/run-stop-names-blocker-test.sh` B2 (an open record an item, by its id once saved, with why), B5 (the header names it), B7 (no item of the result's beside), B9 (an unsaved one a new finding); `tests/unit/status-row-findings-test.sh` W13 (the row names the open records; a closed one and an unsaved id never), W9; `tests/unit/records-saved-copy-test.sh` S1–S3 (the saved copy)
+- Amendment 2026-12-13 (audit C4: a row says what the records say) → `tests/unit/status-row-records-words-test.sh` RW1–RW11, RW13–RW15 (RW12 gone with audit D-2); `tests/unit/loop-waits-test.sh` LW13; `tests/unit/status-row-findings-test.sh` W7, W9 (W1, W2, W5, W6, W8 gone with audit D-2); `tests/unit/run-status-comment-render-test.sh` SPEC-3; `tests/unit/run-status-retry-row-test.sh` T7; `tests/integration/map-members-reported-test.sh` MR2; `tests/unit/run-status-render-time-test.sh` SPEC-1; `tests/integration/always-run-exit-paths-test.sh` SPEC-7
+- Amendment 2026-12-14 (audit D: a row `skipped — nothing waits on it`; the reused row gone) → `tests/integration/loop-member-waits-test.sh` W2 (the row names the member and why it did not run); `tests/unit/run-status-comment-render-test.sh` SPEC-3 (skipped rows, no reused row)

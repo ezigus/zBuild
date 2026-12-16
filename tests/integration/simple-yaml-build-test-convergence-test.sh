@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Integration test: simple.yaml build_test_cycle convergence (B6 #1138, ADR-040;
-# #2368: the engine combines the gates — exit_when names every member that must
-# pass, and gate-aggregator is retired).
+# #2368: gate-aggregator is retired; audit C1: the loop ends by its records).
 #
-# SPEC-1: simple.yaml's build_test_cycle exit_when names every must-pass gate
+# SPEC-1: simple.yaml gives build_test_cycle no exit condition of its own
 # SPEC-2: the cycle roster is the decomposed gate set
-# SPEC-3: cycle converges at iter 2 (issue-acceptance: fail iter 1, pass iter 2)
+# SPEC-3: cycle converges at iter 2 (issue-acceptance's finding: open in round 1, closed in round 2)
 # SPEC-4: convergence is artifact-driven only — no model.route (LLM) events
 set -uo pipefail
 
@@ -44,10 +43,10 @@ source "$REPO_ROOT/core/pipeline/cycle-orchestrator.sh"
 
 ARTIFACTS_DIR="$ZBUILD_STATE_DIR/artifacts"
 
-# ─── SPEC-1: exit_when names every must-pass gate ────────────────────────────
-print_test_section "SPEC-1: build_test_cycle exit_when names its must-pass gates"
-assert_eq "[SPEC-1] exit_when combines with all" "all" "${_TPL_CYCLE_EXIT_COMBINATOR_build_test_cycle:-}"
-assert_eq "[SPEC-1] ...over five must-pass members, design first (ADR-068 §1, 2026-10-31)" "5" "${_TPL_CYCLE_EXIT_COUNT_build_test_cycle:-}"
+# ─── SPEC-1: no exit condition: the loop ends by its records (audit C1) ──────
+print_test_section "SPEC-1: build_test_cycle has no exit condition of its own"
+assert_eq "[SPEC-1] simple.yaml declares no exit_when, until or abort_when" "0" \
+    "$(grep -cE '^[[:space:]]*(exit_when|until|abort_when):' "$REPO_ROOT/config/templates/simple.yaml" || true)"
 
 # ─── SPEC-2: decomposed gate roster ──────────────────────────────────────────
 print_test_section "SPEC-2: cycle roster is the decomposed mechanical gate set"
@@ -58,10 +57,10 @@ assert_eq "[SPEC-2] _TPL_CYCLE_STAGES_build_test_cycle (design runs every round,
     "${_TPL_CYCLE_STAGES_build_test_cycle:-}"
 
 # ─── SPEC-3: fail→pass convergence at iter 2 ─────────────────────────────────
-# Stub cycle_dispatch_stage: issue-acceptance returns fail on iter 1, pass on
-# iter 2. Build/test and every other gate always pass. The cycle must converge
-# at iter 2 via the exit_when predicate (not by hitting max_iterations=5).
-print_test_section "SPEC-3: fail→pass convergence at iter 2 (exit_when predicate)"
+# Stub cycle_dispatch_stage: issue-acceptance's finding for build is open in
+# round 1 and closed in round 2. The cycle must converge at iter 2, when
+# nothing waits on its stages (not by hitting its rounds).
+print_test_section "SPEC-3: open→closed convergence at iter 2 (the records)"
 
 # shellcheck disable=SC2317
 cycle_dispatch_stage() {
@@ -78,16 +77,17 @@ cycle_dispatch_stage() {
         build)
             printf '{"schema_version":1,"verdict":"pass","iterations":1}' \
                 > "$_st_art/build-summary.json"
+            zb_test_turn "$_st_art" build
             ;;
         test)
             printf '{"schema_version":1,"verdict":"pass","exit_code":0}' \
                 > "$_st_art/test-results.json"
             ;;
         issue-acceptance)
-            if [[ "$_st_iter" -le 1 ]]; then
-                _CYCLE_DISPATCH_VERDICT_RAW="fail"
-                _CYCLE_DISPATCH_VERDICT="fail"
-            fi
+            # Its finding, answered by build, raised again in round 1 and
+            # closed in round 2 (D: each stand-in answers what waits on it).
+            if [[ "$_st_iter" -le 1 ]]; then zb_test_turn "$_st_art" issue-acceptance open change
+            else zb_test_turn "$_st_art" issue-acceptance; fi
             ;;
         *)
             # every other gate passes (defaults above).
@@ -97,6 +97,8 @@ cycle_dispatch_stage() {
     return 0
 }
 
+# issue-acceptance's finding meant for build, open before the loop: build has work.
+zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" issue-acceptance change open
 set +e
 cycle_orchestrator_run "build_test_cycle" "$ZBUILD_STATE_DIR" "$ZBUILD_STATE_FILE"
 _ORC_RC=$?
@@ -109,17 +111,17 @@ assert_eq "[SPEC-3] cycle ran exactly 2 iterations (fail then pass)" \
     "2" "${_CYCLE_LAST_ITERATIONS:-}"
 
 # ─── SPEC-4: convergence is artifact-driven only (no LLM) ─────────────────────
-# The exit_when predicate consumes only the members' results, never an LLM call (ADR-037 §3). NB: the flow's gates are
+# The loop's end reads only the members' records, never an LLM call (ADR-037 §3). NB: the flow's gates are
 # LLM-free, but acceptance-gate is kind:agent / T1 (it shells negctl+reachability
 # mechanically, no model call) — so "no model.route" is the precise invariant,
 # not "every gate is a T0 tool".
 print_test_section "SPEC-4: no model.route events — convergence uses artifacts only"
 
 if grep -q '"model\.route"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; then
-    assert_fail "[SPEC-4] no model.route events in events.jsonl — exit_when uses artifact only" \
+    assert_fail "[SPEC-4] no model.route events in events.jsonl — the loop ends by records only" \
         "LLM was consulted; LLM must not gate convergence"
 else
-    assert_pass "[SPEC-4] no model.route events in events.jsonl — exit_when uses artifact only"
+    assert_pass "[SPEC-4] no model.route events in events.jsonl — the loop ends by records only"
 fi
 
 cleanup_test_env

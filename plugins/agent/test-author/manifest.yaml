@@ -1,71 +1,7 @@
 id: test-author
 name: Test Author
 kind: agent
-# #2482 (ADR-001): the ids this stage writes start with it.
-id_prefix: TA
 version: 0.1.0
-# ADR-071: the topics of earlier stages' output its prompt's Previous work holds.
-takes:
-  - topic: ask
-    for: "the design's requirements and test files, to write tests for"
-  - topic: tests
-    for: "the tests written so far, what each covers, and how they ran"
-  # #2569 (ADR-071 §3): the findings a test must fix — the only ones it can.
-  - topic: test-findings
-    for: "what a test must change: an assertion that does not test what its requirement says, a requirement no test checks, a test that never reaches its assertion or passes on the old code, a test build says is wrong, a change to a test no requirement asks for"
-description: |
-  Authors the acceptance assertions from the design's SPEC sentences, in the
-  target's own language, BEFORE build implements against them.
-
-  Build used to own the assertion bodies (#1477, as a side effect of removing a
-  bash stub-writer). That made the code and the assertion two artifacts of ONE
-  reading of the SPEC: they agree by construction, so nothing comparing them can
-  catch a misreading. Two runs shipped exactly that (ADR-036:512; #1978).
-
-  Its ISOLATION is the mechanism, not a courtesy: this stage never sees the
-  diff or the build summary. An author that can read the implementation would
-  describe it, which is the original defect wearing a different hat.
-
-  Never a mechanical stub-writer — #1477 removed one because a bash stub is
-  nonsense in a pytest or Rust repo. Assertions are authored in the target's
-  own language by a model.
-
-# #2677 (ADR-077, decided 2026-12-04): shown the findings other stages keep
-# as records (test's failing checks), each answered by id. What it raises is
-# its own records, and its answers to another stage's records are kept there
-# too: "done" and "not mine" alike, a "not mine" naming who fixes it.
-records:
-  creates: [finding, test]
-  reader: lib/reader.sh
-  sees: [finding, design-part, requirement]
-  kinds:
-    finding:
-      description: "what test-author found wrong in its own tests or in what it was asked to prove"
-      words:
-        open: "test-author found it"
-        confirmed: "test-author found it again"
-        overturned: "test-author found it was not so"
-        closed: "test-author no longer finds it"
-        fixed: "the stage answering made the change that settles it"
-        wrong: "the stage answering says it is not so, with its evidence"
-        not-mine: "the stage answering says another kind must change, naming it"
-    test:
-      description: "a test file test-author wrote, and the requirements it proves"
-      words:
-        written: "test-author wrote the test"
-        removed: "test-author took the test out"
-        holds: "a stage checked the test and found it right as it stands"
-  types:
-    finding:
-      own-check:
-        description: "a check of test-author's own found a test of its wrong, a SPEC no test can prove, or a SPEC the code from before this change already meets"
-        raise_when: "never: test-author raises it itself"
-        fields: [kinds, check, files, about, quote]
-    test:
-      test-file:
-        description: "one test file, the requirements it proves, and the digest of its content (it moves when the file changes)"
-        raise_when: "when the test does not prove what it claims, or fails for a reason in the test itself"
-        fields: [file, requirements, digest]
 
 hooks:
   run: test_author_run
@@ -77,7 +13,6 @@ requires:
     - router
 
 provides:
-  role: test_author
   result_contract: 3
   events:
     - test_author.authored
@@ -89,87 +24,8 @@ provides:
     # #2543 (ADR-069): a [code] requirement the old code already meets, reported
     # and its quote checked there.
     - test_author.already_done
-    # #2464, #2466 (ADR-072 §4): a kept answer saved, used instead of a call,
-    # or found stale and judged again — one event per item.
-    - judge.kept.saved
-    - judge.kept.used
-    - judge.kept.stale
-    # #2574 (ADR-072 §5): a part handed to another stage waits for it.
-    - judge.handoff.waiting
-    - judge.handoff.back
-    - judge.handoff.capped
     - test_author.check.prompt_refused
-
-config:
-  tier_default: T2
 
 # #2174: the author writes the acceptance testfiles INTO the repository.
 capabilities:
   writes_repository: true
-
-# ADR-017 §12 (#2507): every model call this stage makes, by name, with its
-# tools in zbuild's words; the provider turns them into its own.
-# check: does each assertion test its SPEC (ADR-072), a judge.
-calls:
-  main: [read-files, edit-files, run-commands, web-search, subagents, todo-list]
-  check: [read-files, read-git, web-search, subagents]
-# ADR-051 §2: the persona each call runs as — a call that judges work is
-# not run as the persona that wrote it.
-personas:
-  main: test-strategist
-  check: quality-assurance
-
-outputs:
-  # #2569 (ADR-071 §1): its check finds what a test must change: test-findings,
-  # which only test-author takes — build may not edit a test. What only design
-  # can fix reaches it through test_author_handoff below.
-  - id: test_author_result
-    topic: test-findings
-    description: "the tests written for each requirement, with each file's fingerprint, and its answers to the findings it was shown (its own findings are its records)"
-    path: "${artifact_dir}/test-author-result.json"
-    type: result.json@2
-    format: json
-    required: true
-    primary: true
-  # #2565 (ADR-054 §6a, ADR-071 §1): a try that changed nothing and answered a
-  # finding wrong or not mine hands it on here — a test that cannot meet its
-  # SPEC is the design's to change, so design is shown it (#2569: design-findings).
-  # #2677: what test-author raises for design (a SPEC no test can prove, a
-  # requirement the old code already meets) is its records, and a "not mine"
-  # to a record an answer there; this holds what the engine's handoff writes
-  # and "not mine" to findings of stages not yet moved to records.
-  - id: test_author_handoff
-    topic: design-findings
-    description: "findings test-author's last try changed nothing for and answered wrong or not mine, and its not mine to a design finding of a stage not yet moved to records, with its answer"
-    path: "${artifact_dir}/test-author-design-result.json"
-    type: routed-findings.json@1
-    format: json
-    required: false
-    handoff: true
-  # #2599 (ADR-068 §6, ADR-071 §1): a finding test-author answers "not mine"
-  # that is the code's to fix is handed to build, every try — #2677: one of a
-  # stage not yet moved to records (a record's is an answer in its records).
-  - id: test_author_code
-    topic: code-findings
-    description: "findings test-author answered not mine that are the code's to fix, with its answer"
-    path: "${artifact_dir}/test-author-code-result.json"
-    type: routed-findings.json@1
-    format: json
-    required: false
-  # #2677 (ADR-077): what it raises (its check's findings, what only design
-  # can fix) and its answers to other stages' records.
-  - id: test_author_records
-    description: "test-author's findings, each naming who fixes it, and its answers to other stages' findings"
-    path: "${artifact_dir}/test-author-records.json"
-    type: records.json@2
-    format: json
-    required: false
-  # ADR-055 §9: this stage's statement of what it DID.
-  - id: test_author_summary
-    topic: tests
-    description: "which test covers which requirement"
-    path: "${artifact_dir}/test-author-summary.md"
-    type: test-author-summary.md@1
-    format: markdown
-    required: true
-    summary: true

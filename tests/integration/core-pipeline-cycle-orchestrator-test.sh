@@ -15,6 +15,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+source $REPO_ROOT/scripts/lib/record-file.sh
 print_test_header "cycle-orchestrator — integration (ADR-021)"
 setup_test_env "cycle-orchestrator-int"
 
@@ -33,6 +34,8 @@ STATE_FILE="$ZBUILD_STATE_DIR/pipeline-state.json"
 _seed_state() {
     : > "$ZBUILD_EVENTS_JSONL"
     rm -f "$STATE_FILE" "${STATE_FILE}.bak" "${STATE_FILE}.lock"
+    rm -rf "$ZBUILD_STATE_DIR/artifacts"
+    zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
 }
 
@@ -58,6 +61,11 @@ cycle_dispatch_stage() {
             local idx=$(( iter - 1 ))
             [[ $idx -ge ${#vs[@]} ]] && idx=$(( ${#vs[@]} - 1 ))
             _CYCLE_DISPATCH_VERDICT="${vs[$idx]}"
+            [[ "$stage" == build ]] && zb_test_answer_hold "$ZBUILD_STATE_DIR/artifacts" build test
+            # A failing test keeps a finding for build open; a pass closes it
+            # (audit C1: the loop ends by its records).
+            [[ "$stage" == test ]] && zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change \
+                "$([[ "${vs[$idx]}" == fail ]] && echo open || echo close)"
             [[ "${vs[$idx]}" == "fail" ]] && _CYCLE_DISPATCH_STATUS="failed" || _CYCLE_DISPATCH_STATUS="complete"
             [[ "${vs[$idx]}" == "fail" ]] && return 1
             return 0
@@ -93,8 +101,8 @@ _seed_state
 load_template "$FIXT/cycle-max-iter.yaml"
 MOCK_VERDICTS="build:pass,pass,pass;test:fail,fail,fail"
 set +e; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
-assert_eq "T2: exhausted with failing tests → rc=1, outcome failed (#1208 by-severity)" \
-    "1 failed" "$rc ${_CYCLE_LAST_OUTCOME:-unset}"
+assert_eq "T2: out of rounds with the test's finding open → rc=1, outcome unconverged" \
+    "1 unconverged" "$rc ${_CYCLE_LAST_OUTCOME:-unset}"
 
 # T3: #1208 — plateau is NO LONGER an early terminator. A flat-failing run over
 # the cycle-plateau fixture (max_iterations=6) runs to exhaustion and terminates
@@ -103,8 +111,8 @@ _seed_state
 load_template "$FIXT/cycle-plateau.yaml"
 MOCK_VERDICTS="build:pass,pass,pass,pass,pass,pass;test:fail,fail,fail,fail,fail,fail"
 set +e; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
-assert_eq "T3: no early plateau exit — exhausted with failing tests → rc=1, outcome failed" \
-    "1 failed" "$rc ${_CYCLE_LAST_OUTCOME:-unset}"
+assert_eq "T3: no early plateau exit — out of rounds with the finding open → rc=1, outcome unconverged" \
+    "1 unconverged" "$rc ${_CYCLE_LAST_OUTCOME:-unset}"
 if grep -q '"cycle.plateau"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; then
     assert_fail "T3: no cycle.plateau early-terminator event (#1208)" "cycle.plateau emitted"
 else

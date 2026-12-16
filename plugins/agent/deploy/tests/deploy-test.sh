@@ -18,7 +18,7 @@
 # SPEC-14 [#1846/SPEC-14]: all three valid verdicts exercised with v2-shaped result
 # SPEC-15 [#1846/SPEC-15]: manifest has no config.router block; manifest_router_knob returns empty
 # SPEC-16 [#1846/SPEC-16]: manifest outputs.deploy_result retains primary: true
-# SPEC-17 [#1846/SPEC-17]: manifest provides.role = deploy_agent; provides.events = exactly 6 events (4 + deploy.input.refused, deploy.result.unwritable)
+# SPEC-17 [#1846/SPEC-17]: the deploy stage runs the deploy plugin (was provides.role; ADR-078); provides.events = exactly 6 events (4 + deploy.input.refused, deploy.result.unwritable)
 # SPEC-18 [#1846/SPEC-18]: manifest hooks block declares only run; no cleanup entry
 # SPEC-19 [#1846/SPEC-19]: dry-run carries verdict=deployed, disposition=complete, reason present
 # SPEC-20 [#1846/SPEC-20]: deploy-release fails → ITS disposition reaches the engine (deploy-release-interface-test.sh)
@@ -55,7 +55,7 @@ export ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
 export ZBUILD_ISSUE="$_ZB_ID"
 
 PLUGIN_FILE="$REPO_ROOT/plugins/agent/deploy/plugin.sh"
-_MANIFEST="$REPO_ROOT/plugins/agent/deploy/manifest.yaml"
+_MANIFEST="$REPO_ROOT/config/stages/deploy.yaml"
 
 # Source the deploy agent plugin
 # shellcheck source=../../../../plugins/agent/deploy/plugin.sh
@@ -116,7 +116,7 @@ fi
 # SPEC-9 [#1846/SPEC-9]: manifest provides block declares result_contract: 3 (#2366)
 # ---------------------------------------------------------------------------
 _s9_provides="$(awk '/^provides:/{f=1;next} f && /^[^[:space:]]/{exit} f{print}' \
-    "$_MANIFEST" 2>/dev/null || true)"
+    "$REPO_ROOT/plugins/agent/deploy/manifest.yaml" 2>/dev/null || true)"
 if grep -q 'result_contract:.*3' <<< "$_s9_provides"; then
     assert_pass "[#1846/SPEC-9] manifest provides block declares result_contract: 3 (#2366)"
 else
@@ -199,23 +199,16 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# SPEC-17 [#1846/SPEC-17]: manifest provides.role = deploy_agent;
+# SPEC-17 [#1846/SPEC-17]: the deploy stage runs the deploy plugin (was
+#                          provides.role = deploy_agent; roles are gone, ADR-078);
 #                          provides.events = exactly the declared events
 #                          (six since review #2219: deploy.input.refused (R7) and
 #                          deploy.result.unwritable (R6) joined the original four)
 # ---------------------------------------------------------------------------
-_s17_provides="$(awk '/^provides:/{f=1;next} f && /^[^[:space:]]/{exit} f{print}' \
-    "$_MANIFEST" 2>/dev/null || true)"
-if grep -q 'role:[[:space:]]*deploy_agent' <<< "$_s17_provides"; then
-    assert_pass "[#1846/SPEC-17] manifest provides.role = deploy_agent"
-else
-    assert_fail "[#1846/SPEC-17] manifest provides.role must be deploy_agent" \
-        "${_s17_provides:-absent}"
-fi
 
 _s17_events="$(awk \
     '/events:/{f=1;next} f && /^[[:space:]]*-/{print;next} f && /^[^[:space:]-]/{exit}' \
-    "$_MANIFEST" 2>/dev/null || true)"
+    "$REPO_ROOT/plugins/agent/deploy/manifest.yaml" 2>/dev/null || true)"
 for _ev in "deploy.gate.missing" "deploy.input.missing" "deploy.input.refused" "deploy.result.unwritable" "deploy.skipped" "deploy.tool.failed"; do
     if grep -q "$_ev" <<< "$_s17_events"; then
         assert_pass "[#1846/SPEC-17] manifest provides.events includes $_ev"
@@ -226,12 +219,13 @@ for _ev in "deploy.gate.missing" "deploy.input.missing" "deploy.input.refused" "
 done
 _s17_count="$(grep -c '^[[:space:]]*-' <<< "$_s17_events" 2>/dev/null || true)"
 assert_eq "[#1846/SPEC-17] manifest provides.events declares exactly 6 events" "6" "$_s17_count"
+assert_eq "[#1846/SPEC-17] the deploy stage's file runs the deploy plugin" "deploy" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/deploy.yaml")"
 
 # ---------------------------------------------------------------------------
 # SPEC-18 [#1846/SPEC-18]: manifest hooks block declares only run; no cleanup
 # ---------------------------------------------------------------------------
 _s18_hooks="$(awk '/^hooks:/{f=1;next} f && /^[^[:space:]]/{exit} f{print}' \
-    "$_MANIFEST" 2>/dev/null || true)"
+    "$REPO_ROOT/plugins/agent/deploy/manifest.yaml" 2>/dev/null || true)"
 if grep -qE 'run:[[:space:]]*deploy_agent_run' <<< "$_s18_hooks"; then
     assert_pass "[#1846/SPEC-18] manifest hooks block declares run: deploy_agent_run"
 else
@@ -253,13 +247,13 @@ assert_eq "[#1846/SPEC-18] manifest hooks block declares exactly one hook (run o
 # ---------------------------------------------------------------------------
 # #2366: a contract-3 stage declares no verdict words.
 assert_eq "[#1846/SPEC-22] manifest declares no valid_verdicts (#2366)" "0" \
-    "$(grep -v '^#' "$PLUGIN_DIR/manifest.yaml" | grep -c 'valid_verdicts' || true)"
+    "$(grep -v '^#' "$REPO_ROOT/config/stages/deploy.yaml" | grep -c 'valid_verdicts' || true)"
 
 # ---------------------------------------------------------------------------
 # SPEC-24 [#1846/SPEC-24]: manifest carries router-budget-absence comment
 #                          with "router budgets: none" and ADR-037 §3
 # ---------------------------------------------------------------------------
-_s24_ctx="$(grep -B2 -A3 'router budgets: none' "$_MANIFEST" 2>/dev/null || true)"
+_s24_ctx="$(grep -B2 -A3 'router budgets: none' "$REPO_ROOT/plugins/agent/deploy/manifest.yaml" 2>/dev/null || true)"
 if [[ -n "$_s24_ctx" ]]; then
     assert_pass "[#1846/SPEC-24] manifest carries 'router budgets: none' comment"
 else
@@ -283,8 +277,7 @@ fi
 #             reason present (full v2 envelope)
 # ---------------------------------------------------------------------------
 _run_dry="$TEST_TEMP_DIR/run_dry"
-( _make_state "$_run_dry"
-  printf 'https://github.com/test/repo/pull/42\n' > "$_run_dry/artifacts/pr-url.txt"
+( _make_state "$_run_dry" https://github.com/test/repo/pull/42
   ZBUILD_DRY_RUN=1 deploy_agent_run "deploy" "$_run_dry/state.json" ) >/dev/null 2>&1 || true
 _dry_out="$_run_dry/artifacts/deploy-result.json"
 

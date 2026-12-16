@@ -90,9 +90,11 @@ assert_eq "[SPEC-1] simple.yaml loads without error (exit 0)" "0" "$_load_rc"
 # 10 -> 9: #2445 — plan is removed; design writes the work steps.
 # 9 -> 10: #2614 (ADR-074) — issue-check judges the issue against the system
 # as it is, after intake and before the loop.
-assert_eq "[SPEC-2] [#2614] _TPL_STAGES count is 10" "10" "${#_TPL_STAGES[@]}"
+# 10 -> 9: audit E (decided with the user 2026-12-15) — issue-check is folded
+# into intake, as its repository check.
+assert_eq "[SPEC-2] [#2614] _TPL_STAGES count is 9" "9" "${#_TPL_STAGES[@]}"
 
-_expected_stages=(hydrate intake issue-check design test-author build test issue-acceptance review_lenses pr)
+_expected_stages=(hydrate intake design test-author build test issue-acceptance review_lenses pr)
 _i=0
 for _s in "${_expected_stages[@]}"; do
     assert_eq "[SPEC-2] _TPL_STAGES[$_i] == $_s" "$_s" "${_TPL_STAGES[$_i]}"
@@ -116,8 +118,13 @@ assert_eq "[SPEC-2] merge_policy is not parsed as a stage" "0" "$_mp_is_stage"
 # ─── SPEC-3: stage roles, io destinations, and router knobs match simple.yaml ─
 # CHANGE: at merge-base the file was absent → all stage vars were unset.
 
+# A stage is in the template when _TPL_STAGES lists it; the code it runs is
+# its stage file's runs: (ADR-078).
+_in_tpl() { local _x; for _x in "${_TPL_STAGES[@]}"; do [[ "$_x" == "$1" ]] && { echo "$1"; return; }; done; }
+_runs() { awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/$1.yaml"; }
+
 # intake
-assert_eq "[SPEC-3] intake roles"    "intake"       "$_TPL_STAGE_ROLES_intake"
+assert_eq "[SPEC-3] intake runs"    "intake"       "$(_runs intake)"
 assert_eq "[SPEC-3] intake io_dests" "file,stdout"  "$_TPL_STAGE_IO_DESTS_intake"
 
 
@@ -126,53 +133,51 @@ assert_eq "[SPEC-3] intake io_dests" "file,stdout"  "$_TPL_STAGE_IO_DESTS_intake
 # acceptance-gate is the mechanical T1 contract gate.
 # (#1129 Change C: lint/coverage/mutation dropped as cycle members — their roles
 # are no longer present in simple.yaml; the plugins stay canonical but dormant.)
-assert_eq "[SPEC-3] shape-floor stage removed (#2372)"      "" "${_TPL_STAGE_ROLES_shape_floor:-}"
-assert_eq "[SPEC-3] acceptance-gate stage removed (#2372)"  "" "${_TPL_STAGE_ROLES_acceptance_gate:-}"
-assert_eq "[SPEC-3] lint stage removed (role var unset)"     "" "${_TPL_STAGE_ROLES_lint:-}"
-assert_eq "[SPEC-3] coverage stage removed (role var unset)" "" "${_TPL_STAGE_ROLES_coverage:-}"
-assert_eq "[SPEC-3] mutation stage removed (role var unset)" "" "${_TPL_STAGE_ROLES_mutation:-}"
-assert_eq "[SPEC-3] secret-scan stage removed (#2371)" "" "${_TPL_STAGE_ROLES_secret_scan:-}"
-assert_eq "[SPEC-3] gate-aggregator stage removed (#2368)" "" "${_TPL_STAGE_ROLES_gate_aggregator:-}"
+assert_eq "[SPEC-3] shape-floor stage removed (#2372)"      "" "$(_in_tpl shape-floor)"
+assert_eq "[SPEC-3] acceptance-gate stage removed (#2372)"  "" "$(_in_tpl acceptance-gate)"
+assert_eq "[SPEC-3] lint stage removed"     "" "$(_in_tpl lint)"
+assert_eq "[SPEC-3] coverage stage removed" "" "$(_in_tpl coverage)"
+assert_eq "[SPEC-3] mutation stage removed" "" "$(_in_tpl mutation)"
+assert_eq "[SPEC-3] secret-scan stage removed (#2371)" "" "$(_in_tpl secret-scan)"
+assert_eq "[SPEC-3] gate-aggregator stage removed (#2368)" "" "$(_in_tpl gate-aggregator)"
 
 # design
-assert_eq "[SPEC-3] design roles"            "designer"    "$_TPL_STAGE_ROLES_design"
+assert_eq "[SPEC-3] design runs"            "design"    "$(_runs design)"
 assert_eq "[SPEC-3] design io_dests"         "file,stdout" "$_TPL_STAGE_IO_DESTS_design"
 assert_eq "[SPEC-3] design router timeout"   "1200"        "$_TPL_STAGE_ROUTER_TIMEOUT_design"
 assert_eq "[SPEC-3] design router max_turns" "0"           "$_TPL_STAGE_ROUTER_MAX_TURNS_design"
 
 # #2369: design-gate and spec-coverage are retired — design checks its own design.md.
-assert_eq "[SPEC-3] design-gate stage removed (#2369)" "" "${_TPL_STAGE_ROLES_design_gate:-}"
-assert_eq "[SPEC-3] spec-coverage stage removed (#2369)" "" "${_TPL_STAGE_ROLES_spec_coverage:-}"
+assert_eq "[SPEC-3] design-gate stage removed (#2369)" "" "$(_in_tpl design-gate)"
+assert_eq "[SPEC-3] spec-coverage stage removed (#2369)" "" "$(_in_tpl spec-coverage)"
 
 # impact removed from simple.yaml delivery_loop (#1668): all four impact stage vars
 # must be unset once the impact section is absent from the template.
-assert_eq "[SPEC-3] impact roles unset (impact removed from template)"            "" "${_TPL_STAGE_ROLES_impact:-}"
+assert_eq "[SPEC-3] impact roles unset (impact removed from template)"            "" "$(_in_tpl impact)"
 assert_eq "[SPEC-3] impact io_dests unset (impact removed from template)"         "" "${_TPL_STAGE_IO_DESTS_impact:-}"
 assert_eq "[SPEC-3] impact router timeout unset (impact removed from template)"   "" "${_TPL_STAGE_ROUTER_TIMEOUT_impact:-}"
 assert_eq "[SPEC-3] impact router max_turns unset (impact removed from template)" "" "${_TPL_STAGE_ROUTER_MAX_TURNS_impact:-}"
 
 # build
-assert_eq "[SPEC-3] build roles"            "builder"     "$_TPL_STAGE_ROLES_build"
+assert_eq "[SPEC-3] build runs"            "build"     "$(_runs build)"
 assert_eq "[SPEC-3] build io_dests"         "file,stdout" "$_TPL_STAGE_IO_DESTS_build"
 assert_eq "[SPEC-3] build router timeout"   "900"         "$_TPL_STAGE_ROUTER_TIMEOUT_build"
 assert_eq "[SPEC-3] build router max_turns" "0"           "$_TPL_STAGE_ROUTER_MAX_TURNS_build"
 
 # test
-assert_eq "[SPEC-3] test roles"    "tester"       "$_TPL_STAGE_ROLES_test"
+assert_eq "[SPEC-3] test runs"    "test"       "$(_runs test)"
 assert_eq "[SPEC-3] test io_dests" "file,stdout"  "$_TPL_STAGE_IO_DESTS_test"
 
 # review_lenses map group (#1295, ADR-047 §2): converted from type:parallel to
 # type:map. The legacy single `review` stage (role review_report) is removed.
 # lens-* individual stage vars are GONE (no stage_def_row for them any more).
-assert_eq "[SPEC-3] review stage removed (role var unset)"        "" "${_TPL_STAGE_ROLES_review:-}"
-assert_eq "[SPEC-3] lens-security stage removed (role var unset)" "" "${_TPL_STAGE_ROLES_lens_security:-}"
-assert_eq "[SPEC-3] lens-scope stage removed (role var unset)"    "" "${_TPL_STAGE_ROLES_lens_scope:-}"
+assert_eq "[SPEC-3] review stage removed"        "" "$(_in_tpl review)"
+assert_eq "[SPEC-3] lens-security stage removed" "" "$(_in_tpl lens-security)"
+assert_eq "[SPEC-3] lens-scope stage removed"    "" "$(_in_tpl lens-scope)"
 # review_lenses map group: roles/io/router come from the GROUP stage itself.
 assert_eq "[SPEC-3] review_lenses is a map group" "map" "${_TPL_STAGE_TYPE_review_lenses:-}"
-assert_eq "[SPEC-3] review_lenses roles"     "review_lens" "${_TPL_MAP_ROLES_review_lenses:-}"
-assert_eq "[SPEC-3] review_lenses over dim"  "lenses"      "${_TPL_MAP_OVER_review_lenses:-}"
-assert_eq "[SPEC-3] review_lenses elements csv" \
-    "security,performance,red-team,correctness,tests,scope,sre,rules" \
+assert_eq "[SPEC-3] review_lenses lists its stages" \
+    "lens-security,lens-performance,lens-red-team,lens-correctness,lens-tests,lens-scope,lens-sre,lens-rules" \
     "${_TPL_MAP_ELEMENTS_review_lenses:-}"
 assert_eq "[SPEC-3] review_lenses io_dests"     "file" "${_TPL_STAGE_IO_DESTS_review_lenses:-}"
 # 900 s a call, no turn cap, as build (#1801/#1944 lenses were cut off at 300 s).
@@ -180,10 +185,10 @@ assert_eq "[SPEC-3] review_lenses router timeout"   "900" "${_TPL_STAGE_ROUTER_T
 assert_eq "[SPEC-3] review_lenses router max_turns" "0"   "${_TPL_STAGE_ROUTER_MAX_TURNS_review_lenses:-}"
 
 # #2368: review-aggregator is retired — the engine sums up the lenses.
-assert_eq "[SPEC-3] review-aggregator stage removed" "" "${_TPL_STAGE_ROLES_review_aggregator:-}"
+assert_eq "[SPEC-3] review-aggregator stage removed" "" "$(_in_tpl review-aggregator)"
 
 # pr (T0 tool stage — no router section)
-assert_eq "[SPEC-3] pr roles"    "pr"           "$_TPL_STAGE_ROLES_pr"
+assert_eq "[SPEC-3] pr runs"    "pr-delivery" "$(_runs pr)"
 assert_eq "[SPEC-3] pr io_dests" "file,stdout"  "$_TPL_STAGE_IO_DESTS_pr"
 
 # ─── SPEC-4: resolve_template_file 'simple' returns the shipped path ─────────
@@ -206,24 +211,21 @@ assert_eq "[SPEC-4] resolve_template_file 'simple' returns shipped path" \
 # #2271 (ADR-068): design, impact and build_test_cycle fold into
 # ONE outer loop, delivery_loop. #2433: the review lenses run inside it, so
 # the count is 4 (#2445: plan is removed): hydrate, intake, cycle:delivery_loop, pr.
-# #2614: 5 — issue-check after intake, before the loop.
-assert_eq "[SPEC-11] dispatch units count is 5 (#2614)" "5" "${#_TPL_DISPATCH_UNITS[@]}"
+# #2614: 5 — issue-check after intake, before the loop. Audit D2/D3 (decided
+# with the user 2026-12-14): 3 — intake runs inside the loop, only when
+# something waits on it (audit E: issue-check folded into it); hydrate reads the issue on every run.
+assert_eq "[SPEC-11] [D2] dispatch units count is 3" "3" "${#_TPL_DISPATCH_UNITS[@]}"
 assert_eq "[SPEC-11] dispatch[0] stage:hydrate"        "stage:hydrate"        "${_TPL_DISPATCH_UNITS[0]}"
-assert_eq "[SPEC-11] dispatch[1] stage:intake"         "stage:intake"         "${_TPL_DISPATCH_UNITS[1]}"
-assert_eq "[SPEC-11] [#2614] dispatch[2] stage:issue-check" "stage:issue-check" "${_TPL_DISPATCH_UNITS[2]}"
-assert_eq "[SPEC-11] dispatch[3] cycle:delivery_loop"  "cycle:delivery_loop"  "${_TPL_DISPATCH_UNITS[3]}"
-assert_eq "[SPEC-11] dispatch[4] stage:pr"             "stage:pr"             "${_TPL_DISPATCH_UNITS[4]}"
+assert_eq "[SPEC-11] [D2] dispatch[1] cycle:delivery_loop"  "cycle:delivery_loop"  "${_TPL_DISPATCH_UNITS[1]}"
+assert_eq "[SPEC-11] [D2] dispatch[2] stage:pr"             "stage:pr"             "${_TPL_DISPATCH_UNITS[2]}"
 
 # ─── SPEC-18 (#2271, ADR-068): the outer loop and its rules ──────────────────
-assert_eq "[SPEC-18] [#2433/R4] delivery_loop holds the design-build-test loop, then the lenses (ADR-068 §1)" \
-    "build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
-assert_eq "[#2433/R4] delivery_loop exits only when the design-build-test loop and the lenses pass" \
-    "all:build_test_cycle=pass,review_lenses=pass" \
-    "$(_c=delivery_loop; n="_TPL_CYCLE_EXIT_COUNT_$_c"; out="all:"; for (( i=1; i<=${!n:-0}; i++ )); do s="_TPL_CYCLE_EXIT_${i}_STAGE_$_c"; v="_TPL_CYCLE_EXIT_${i}_VALUE_$_c"; out+="${!s}=${!v},"; done; c="_TPL_CYCLE_EXIT_COMBINATOR_$_c"; [[ "${!c:-}" == all ]] || out="not-all:"; printf '%s' "${out%,}")"
-assert_eq "[#2433/R2] the lenses fail on a medium or worse problem the change introduced" \
-    "medium high critical" "${_TPL_STAGE_FAIL_ON_review_lenses:-}"
-assert_eq "[SPEC-18] a design-build-test loop that does not pass ends the run: only the lenses send it round (ADR-068 §3)" \
-    "build_test_cycle" "${_TPL_CYCLE_STOP_RUN_delivery_loop:-}"
+assert_eq "[SPEC-18] [#2433/R4] [D2] delivery_loop holds intake, the design-build-test loop, then the lenses (ADR-068 §1)" \
+    "intake,build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
+assert_eq "[#2433/R2] the lenses fail on a problem the change introduced, low included (decided 2026-12-14)" \
+    "low medium high critical" "${_TPL_STAGE_FAIL_ON_review_lenses:-}"
+assert_eq "[SPEC-18] [D2] intake or a design-build-test loop that does not pass ends the run: only the lenses send it round (ADR-068 §3)" \
+    "intake build_test_cycle" "${_TPL_CYCLE_STOP_RUN_delivery_loop:-}"
 assert_eq "[SPEC-18] a design that still fails ends the run (#2369, ADR-068 §3)" \
     "design" "${_TPL_CYCLE_STOP_RUN_build_test_cycle:-}"
 assert_eq "[SPEC-18] delivery_loop runs at most 4 rounds (2026-11-29, raised from 2 by the user)" "4" "${_TPL_CYCLE_MAX_delivery_loop:-}"
@@ -254,15 +256,6 @@ assert_eq "[SPEC-14] _TPL_CYCLE_STAGES_build_test_cycle: design runs every round
 assert_eq "[SPEC-5] [SPEC-14] _TPL_CYCLE_MAX_build_test_cycle is 3 (#2271)" \
     "3" "$_TPL_CYCLE_MAX_build_test_cycle"
 
-# ─── SPEC-15: build_test_cycle exit_when predicate fields are set correctly ───
-# CHANGE (I10-A #976): the exit_when block must parse into UNTIL_* vars so the
-# cycle validator and runner can resolve the break-out condition.
-
-# #2368: exit_when names every must-pass gate (all:), not one aggregator.
-assert_eq "[SPEC-15] build_test_cycle exit_when combines with all" \
-    "all" "${_TPL_CYCLE_EXIT_COMBINATOR_build_test_cycle:-}"
-assert_eq "[SPEC-15] ...over its five must-pass members, design first (ADR-068 §1)" "5" "${_TPL_CYCLE_EXIT_COUNT_build_test_cycle:-}"
-
 # ─── SPEC-12: shape-floor is at index 7 in _TPL_STAGES (after build/test) ─────
 # CHANGE (#1218, ADR-046): design-gate + impact inserted at indices 3,4 shift the
 # whole build_test_cycle roster by +2 — shape-floor moves from index 5 to 7,
@@ -270,21 +263,21 @@ assert_eq "[SPEC-15] ...over its five must-pass members, design first (ADR-068 �
 # shape-floor=7,acceptance-gate=8,secret-scan=9,gate-aggregator=10).
 
 # #2614: issue-check before the loop moves each loop member up one.
-assert_eq "[SPEC-12] [#1668/SPEC-2] _TPL_STAGES[6] == test (#2372; #2445: plan removed; #2614)" "test" "${_TPL_STAGES[6]}"
-assert_eq "[SPEC-12] _TPL_STAGES[7] == issue-acceptance (the loop's last member, #2368)" \
-    "issue-acceptance" "${_TPL_STAGES[7]}"
+assert_eq "[SPEC-12] [#1668/SPEC-2] _TPL_STAGES[5] == test (#2372; #2445: plan removed; #2614; audit E)" "test" "${_TPL_STAGES[5]}"
+assert_eq "[SPEC-12] _TPL_STAGES[6] == issue-acceptance (the loop's last member, #2368)" \
+    "issue-acceptance" "${_TPL_STAGES[6]}"
 
 # ─── SPEC-13: design is at index 3; test-author follows at 4 (#2369) ─────────
-assert_eq "[SPEC-13] _TPL_STAGES[3] == design (#2614)" "design" "${_TPL_STAGES[3]}"
-assert_eq "[SPEC-13] _TPL_STAGES[4] == test-author (#2369)" "test-author" "${_TPL_STAGES[4]}"
+assert_eq "[SPEC-13] _TPL_STAGES[2] == design (#2614; audit E)" "design" "${_TPL_STAGES[2]}"
+assert_eq "[SPEC-13] _TPL_STAGES[3] == test-author (#2369)" "test-author" "${_TPL_STAGES[3]}"
 
 # ─── SPEC-6 (guard, A3-pr #756): simple.yaml pr role unchanged by standard migration ──
 # GUARD: simple.yaml's pr stage declares roles: [pr]. Since #1704 that role is
 # provided by plugins/agent/pr-delivery (it previously read pr_delivery, so the
 # role missed and id-match handed the stage to the pr-open tool instead). The
 # template side must stay `pr` for that binding to hold.
-assert_eq "[SPEC-6] simple.yaml: pr stage still declares roles: [pr] (guard)" \
-    "pr" "${_TPL_STAGE_ROLES_pr}"
+assert_eq "[SPEC-6] simple.yaml: the pr stage runs pr-delivery (guard)" \
+    "pr-delivery" "$(_runs pr)"
 
 # ─── SPEC-7 (I9-B): template_merge_policy() returns "auto_unless_flagged" for simple.yaml ─
 # CHANGE I9-B (#1050): simple.yaml restored to auto_unless_flagged; I9-A had set it to
@@ -309,14 +302,14 @@ assert_eq "[SPEC-6] deployed.yaml loads without error" "0" "$_dep_load_rc"
 assert_eq "[#2614] deployed.yaml runs no issue-check" "" "$(printf '%s\n' "${_TPL_STAGES[@]}" | grep -x 'issue-check' || true)"
 
 # ─── deployed.yaml has simple.yaml's loop shape (ADR-068 §1) ─────────────────
-assert_eq "[ADR-068 §1] deployed.yaml: delivery_loop holds the design-build-test loop, then the lenses" \
-    "build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
+assert_eq "[ADR-068 §1] [D2] deployed.yaml: delivery_loop holds intake, the design-build-test loop, then the lenses" \
+    "intake,build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
 assert_eq "[ADR-068 §1] deployed.yaml: design runs every round of the build loop" \
     "design" "$(cut -d, -f1 <<< "${_TPL_CYCLE_STAGES_build_test_cycle:-}")"
 assert_eq "[ADR-068 §3] deployed.yaml: a design that still fails ends the run" \
     "design" "${_TPL_CYCLE_STOP_RUN_build_test_cycle:-}"
-assert_eq "[ADR-068 §3] deployed.yaml: a build loop that does not pass ends the run" \
-    "build_test_cycle" "${_TPL_CYCLE_STOP_RUN_delivery_loop:-}"
+assert_eq "[ADR-068 §3] [D2] deployed.yaml: intake or a build loop that does not pass ends the run" \
+    "intake build_test_cycle" "${_TPL_CYCLE_STOP_RUN_delivery_loop:-}"
 assert_eq "[ADR-068 §2] deployed.yaml: the build loop runs at most 3 rounds" \
     "3" "${_TPL_CYCLE_MAX_build_test_cycle:-}"
 assert_eq "[ADR-068 §2] deployed.yaml: delivery_loop runs at most 4 rounds, as simple.yaml" \

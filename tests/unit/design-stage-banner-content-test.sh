@@ -33,6 +33,7 @@ source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 export ZBUILD_RUN_ID="design-stage-banner" ZBUILD_STAGE_TRY=1
 # Source plugin FIRST so its source statements load; then override.
 # shellcheck disable=SC1091
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 
 # Captures the blocks design shows in the run log (kind computed): the output
@@ -56,7 +57,7 @@ stage_io_end() {
 # with a stdout summary, as claude does; the validator answers that it holds.
 route_to_model() {
     if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
-        printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; return 0
+        printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; return 0
     fi
     local _t; _t="$(grep -m1 -oE '/[^ ]*design-reply\.txt' <<< "$2")"
     printf '%s\n' "$MOCK_DESIGN_BODY" > "$_t"
@@ -73,7 +74,7 @@ _setup_test_fixture() {
     mkdir -p "$ARTIFACT_DIR"
     SCOPE_MANIFEST="$state_dir/scope-manifest.md"
     printf 'scope: all\n' > "$SCOPE_MANIFEST"
-    jq -n --arg r "$(zb_test_requirements "$FIXTURE_DIR/req" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')" '{inputs: {r: $r}}' > "$state_dir/stage-inputs.json"
+    zb_test_stage_index "$state_dir/stage-inputs.json" "intake_records=$(zb_test_requirements "$FIXTURE_DIR/req/artifacts" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')"
     export ZBUILD_STAGE_INPUTS="$state_dir/stage-inputs.json"
     export ZBUILD_REPO_ROOT="$FIXTURE_DIR"
     export ZBUILD_EVENTS_JSONL="$state_dir/events.jsonl"

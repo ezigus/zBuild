@@ -314,11 +314,10 @@ _run_one_mutant_in_worktree() {
     test_code="$(cat "${slot_base}.test")"
     file_path="$(cat "${slot_base}.file" 2>/dev/null || true)"
 
-    # The owner's pid is in the name, so a teardown can tell its own trees from
-    # another live run's (#2230). $$ is the runner's pid, also in this subshell.
+    # The owner's pid ($$, also here) names it, so a teardown tells its own (#2230).
     local wt; wt=$(mktemp -d "${TMPDIR:-/tmp}/zb-mut.$$.XXXXXX")
     # shellcheck disable=SC2064
-    trap "git -C '$REPO_ROOT' worktree remove --force '$wt' >/dev/null 2>&1 || true; rm -rf '$wt' 2>/dev/null || true" RETURN
+    trap "git -C '$REPO_ROOT' worktree remove --force '$wt' >/dev/null 2>&1 || true; rm -rf '$wt' 2>/dev/null || true; trap - RETURN" RETURN
 
     # INFRA (non-fatal): worktree could not be materialized after retries+verify.
     if ! _mut_add_worktree_verified "$wt" "$file_path"; then
@@ -378,7 +377,7 @@ _mut_recheck_patch() {
 
     local wt; wt=$(mktemp -d "${TMPDIR:-/tmp}/zb-mut.$$.XXXXXX")
     # shellcheck disable=SC2064
-    trap "git -C '$REPO_ROOT' worktree remove --force '$wt' >/dev/null 2>&1 || true; rm -rf '$wt' 2>/dev/null || true" RETURN
+    trap "git -C '$REPO_ROOT' worktree remove --force '$wt' >/dev/null 2>&1 || true; rm -rf '$wt' 2>/dev/null || true; trap - RETURN" RETURN
 
     if ! _mut_add_worktree_verified "$wt" "$file_path"; then
         printf 'INFRA %s  (patch failed in the parallel run; no clean checkout to re-run it alone)' "$name" > "${slot_base}.line"

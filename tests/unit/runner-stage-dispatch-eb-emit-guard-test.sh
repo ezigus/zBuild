@@ -41,6 +41,12 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "runner stage dispatch: eb_emit_event warn-wrapper guard (#547 review followup)"
 setup_test_env "runner-stage-dispatch-eb-emit-guard-547"
+# shellcheck source=../../tests/lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
+# runner.sh with main's steps read back in at their calls (#2743): main's code
+# is read as it runs.
+_RUNNER_MAIN_SRC="$TEST_TEMP_DIR/runner-main.sh"
+zb_test_runner_main_src "$REPO_ROOT" > "$_RUNNER_MAIN_SRC"
 
 # #1921 follow-up: the runner resolves repo_root from CWD, so an in-process
 # `main` snapshots into whatever repository the test stands in. These files used
@@ -70,7 +76,6 @@ _drive_with_failing_eb() {
         export ZBUILD_STATE_DIR="$_tmp/state"; mkdir -p "$ZBUILD_STATE_DIR"
         export ZBUILD_STATE_FILE="$ZBUILD_STATE_DIR/pipeline-state.json"
         export ZBUILD_CYCLES_ENABLED=1
-        export ZBUILD_CONTRACT_VALIDATOR=warn
         export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
         # shellcheck disable=SC1091
         cd "$_ZB_REPO" || exit 1
@@ -92,7 +97,6 @@ _drive_with_failing_eb() {
             return 0
         }
 
-        _find_plugin_for_stage() { echo "$REPO_ROOT/plugins/agent/build"; }
         runner_read_stage_verdict() { echo "request_changes"; }
         # #1850: the leaf contract check reads the reason channel too, which
         # would report this stub's missing result; stub it with the verdict.
@@ -155,8 +159,10 @@ _got_stage="$(jq -r '.stage_statuses.intake // "absent"' "$_state" 2>/dev/null)"
 assert_eq "S2 #547: stage.start fail — intake dispatched (max_iterations) [#746]" \
     "complete" "$_got_stage"
 _got_status="$(jq -r '.status' "$_state" 2>/dev/null)"
-assert_eq "S2 #547: stage.start fail — pipeline_status=failed" \
-    "failed" "$_got_status"
+# Audit C1: a loop out of rounds is no failure by itself; nothing is open at
+# the run's end, so the run is complete.
+assert_eq "S2 #547: stage.start fail — pipeline_status=complete (nothing open)" \
+    "complete" "$_got_status"
 _assert_warn_and_no_abort "S2 #547" "$_dir" "stage.start"
 
 # ─── S3: eb_emit_event stage.complete fails — must warn, pipeline completes ──
@@ -172,7 +178,7 @@ _assert_warn_and_no_abort "S3 #547" "$_dir" "stage.complete"
 #        This is the safety net for the stage.fail and pipeline.end
 #        status=failed sites, which cannot easily be exercised via real
 #        dispatch due to bash set -e propagation through cycle_dispatch_stage.
-_runner="$REPO_ROOT/core/pipeline/runner.sh"
+_runner="$_RUNNER_MAIN_SRC"
 
 # Each of the 4 event types must appear in a warn-wrapper line. We assert
 # presence of `warn "eb_emit_event <event> ... failed` for each.

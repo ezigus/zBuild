@@ -66,7 +66,7 @@ assert_eq "manifest provides.result_contract is 3 (#2366)" "3" "$_s1_rc"
 # ─── SPEC-7: manifest declares config.router {timeout_s:300, max_turns:10} ──
 print_test_section "manifest declares config.router timeout_s:300, max_turns:10"
 
-_s7_router_block="$(grep -A3 '^[[:space:]]*router:' "$MON_MANIFEST" 2>/dev/null || true)"
+_s7_router_block="$(grep -A3 '^[[:space:]]*router:' "$REPO_ROOT/config/stages/monitor.yaml" 2>/dev/null || true)"
 _s7_timeout="$(grep 'timeout_s:' <<< "$_s7_router_block" | awk '{print $2}' || echo '')"
 _s7_maxturns="$(grep 'max_turns:' <<< "$_s7_router_block" | awk '{print $2}' || echo '')"
 assert_eq "manifest config.router.timeout_s is 300" "300" "$_s7_timeout"
@@ -74,26 +74,26 @@ assert_eq "manifest config.router.max_turns is 10" "10" "$_s7_maxturns"
 
 # ─── SPEC-11 (#2366): one outcome — the manifest declares no verdict words ───
 print_test_section "config declares no valid_verdicts (contract 3)"
-assert_eq "no valid_verdicts in the manifest" "0" "$(grep -c 'valid_verdicts' "$MON_MANIFEST" || true)"
+assert_eq "no valid_verdicts in the manifest" "0" "$(grep -c 'valid_verdicts' "$REPO_ROOT/config/stages/monitor.yaml" || true)"
 
 # ─── SPEC-12: monitor declares no inputs: (ADR-055 §1, amended 2026-10-12) ────
 # deploy_result / pr_url reach it through the index of every stage's latest
 # output (SPEC-18 covers that path), so the manifest declares nothing.
 print_test_section "monitor declares no inputs: block"
 assert_eq "inputs: none declared — every output arrives through the index" "" \
-    "$(grep -E '^inputs:' "$MON_MANIFEST" 2>/dev/null || true)"
+    "$(grep -E '^inputs:' "$REPO_ROOT/config/stages/monitor.yaml" 2>/dev/null || true)"
 
 # ─── SPEC-15: outputs: block still declares exactly one primary:true entry ───
 print_test_section "[#1847/SPEC-15] outputs: block declares exactly one primary:true entry (monitor_report)"
 
-_s15_primary_count="$(grep -c 'primary:[[:space:]]*true' "$MON_MANIFEST" 2>/dev/null || true)"
+_s15_primary_count="$(grep -c 'primary:[[:space:]]*true' "$REPO_ROOT/config/stages/monitor.yaml" 2>/dev/null || true)"
 assert_eq "[#1847/SPEC-15] manifest has exactly one primary:true output" "1" "$_s15_primary_count"
 
 _s15_primary_stanza="$(awk '
     /^  - id: monitor_report/ { found=1 }
     found && /^  - id:/ && !/monitor_report/ { exit }
     found { print }
-' "$MON_MANIFEST" 2>/dev/null || true)"
+' "$REPO_ROOT/config/stages/monitor.yaml" 2>/dev/null || true)"
 if grep -q 'primary:[[:space:]]*true' <<< "$_s15_primary_stanza"; then
     assert_pass "[#1847/SPEC-15] the primary:true output is monitor_report"
 else
@@ -103,8 +103,6 @@ fi
 # ─── SPEC-16: provides.role: monitor unchanged ───────────────────────────────
 print_test_section "manifest still declares provides.role: monitor"
 
-_s16_role="$(awk '/^provides:/{f=1;next} f && /^[a-zA-Z]/{f=0} f && /^[[:space:]]*role:/{print $2; exit}' "$MON_MANIFEST" || echo '')"
-assert_eq "provides.role is monitor" "monitor" "$_s16_role"
 
 # ─── SPEC-19: manifest declares no top-level cleanup: key; ADR-054 §7 comment present ─
 print_test_section "manifest declares no top-level cleanup: key and carries a comment citing ADR-054 §7"

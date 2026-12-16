@@ -87,6 +87,15 @@ _old_inputs_manifest_formats() {
         END { flush() }' "$1" 2>/dev/null
 }
 
+# The producer index reads each output's format from the output rows now
+# (audit B follow-up: one read for its format and its type).
+_new_formats() {
+    local _r="" _i _f
+    _registry_output_rows_v _r "$1" || return
+    while IFS=$'\x1f' read -r _i _ _ _ _ _f; do [[ -n "$_i" ]] && printf '%s\t%s\n' "$_i" "$_f"; done <<< "$_r"
+    return 0
+}
+
 # core/plugin-registry/output-paths.sh at main e77c1653, verbatim
 _old_registry_output_path_rows() {
     local manifest="$1"
@@ -211,11 +220,11 @@ _old_yaml_get_uncached() {
 }
 
 # core/plugin-registry/attempt-archive.sh _attempt_manifest_facts_v's awk at main e77c1653, verbatim,
-# plus #2443's X line (the result file, `primary: true`) in the same form as S,
-# and #2565's H line (an output marked `handoff: true`, its raw path)
+# plus #2443's X line (the result file, `primary: true`) in the same form as S
+# (#2565's H line, an output marked `handoff: true`, went with the hand-off, #2679)
 _old_attempt_facts() {
     awk '
-        function flush() { if (p != "") { print "P\t" p; b = p; sub(/.*\//, "", b); if (s) print "S\t" b; if (x) print "X\t" b; if (h) print "H\t" p } p = ""; s = 0; x = 0; h = 0 }
+        function flush() { if (p != "") { print "P\t" p; b = p; sub(/.*\//, "", b); if (s) print "S\t" b; if (x) print "X\t" b } p = ""; s = 0; x = 0 }
         /^outputs:[[:space:]]*$/      { in_out = 1; in_cap = 0; next }
         /^capabilities:[[:space:]]*$/ { flush(); in_cap = 1; in_out = 0; next }
         /^[a-zA-Z_]/                  { flush(); in_out = 0; in_cap = 0 }
@@ -230,7 +239,6 @@ _old_attempt_facts() {
         }
         in_out && /^[[:space:]]+summary:[[:space:]]*true/ { s = 1 }
         in_out && /^[[:space:]]+primary:[[:space:]]*true/ { x = 1 }
-        in_out && /^[[:space:]]+handoff:[[:space:]]*true/ { h = 1 }
         END { flush() }
     ' "$1" 2>/dev/null
 }
@@ -261,13 +269,22 @@ same() {
     local o n orc nrc
     o="$("$old" "$@" 2>/dev/null; printf 'rc=%s' "$?")"
     n="$("$new" "$@" 2>/dev/null; printf 'rc=%s' "$?")"
+    # awk's own status for a file it cannot open is 2; a reader's is 1 since rc
+    # went binary on the readers too (ADR-054 amendment 2026-12-16).
+    [[ "$o" == *rc=2 ]] && o="${o%rc=2}rc=1"
     _CMPS=$((_CMPS + 1))
     if [[ "$o" != "$n" ]]; then
         _DIFFS=$((_DIFFS + 1))
         (( _DIFFS <= 5 )) && _DIFF_SHOW+="[$label $*] old=[${o//$'\n'/\\n}] new=[${n//$'\n'/\\n}]; "
     fi
 }
-_new_attempt_facts() { local f=""; _ATT_FACTS_FOR=""; _attempt_manifest_facts_v f "$1"; [[ -z "$f" ]] || printf '%s\n' "$f"; }
+# The K lines (a records.json@ output, audit C2) are a fact the old awk never
+# gave; attempt-progress-test.sh P10 holds them. The rest must match.
+_new_attempt_facts() {
+    local f="" l out=""; _ATT_FACTS_FOR=""; _attempt_manifest_facts_v f "$1"
+    while IFS= read -r l; do [[ "$l" == K$'\t'* ]] || out+="$l"$'\n'; done <<< "$f"
+    out="${out%$'\n'}"; [[ -z "$out" ]] || printf '%s\n' "$out"
+}
 _old_attempt_facts_v() { local f; f="$(_old_attempt_facts "$1")"; [[ -z "$f" ]] || printf '%s\n' "$f"; }
 # The new reader reads every stage in one pass (round 8); a fresh memo per call
 # makes each comparison a fresh read of the file.
@@ -279,7 +296,7 @@ for _m in "${MANIFESTS[@]}"; do
     for _k in "" timeout_s max_turns retries retry_on_exhaustion deep bogus; do
         same router _old_manifest_router_block _manifest_router_block "$_m" "$_k"
     done
-    same formats _old_inputs_manifest_formats _inputs_manifest_formats "$_m"
+    same formats _old_inputs_manifest_formats _new_formats "$_m"
     same outrows _old_registry_output_path_rows _registry_output_path_rows "$_m"
     same ownpaths _old_lc_manifest_output_paths _lc_manifest_output_paths "$_m"
     same facts _old_attempt_facts_v _new_attempt_facts "$_m"
@@ -309,7 +326,7 @@ _unwrap() { unset -f "${_PROGS[@]}"; }
 M="$E/quoted.yaml"
 : > "$CALLS"; _wrap
 _manifest_router_block "$M" >/dev/null; _manifest_router_block "$M" timeout_s >/dev/null
-_inputs_manifest_formats "$M" >/dev/null; _registry_output_path_rows "$M" >/dev/null
+_new_formats "$M" >/dev/null; _registry_output_path_rows "$M" >/dev/null
 _lc_manifest_output_paths "$M" >/dev/null; _new_attempt_facts "$M" >/dev/null
 _sp_manifest_scalar "$M" capabilities writes_repository >/dev/null
 _yaml_get_uncached "$M" hooks.run >/dev/null; _yaml_get_uncached "$M" id >/dev/null

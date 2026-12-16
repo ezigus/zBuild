@@ -32,6 +32,8 @@ export _MOCK_ROUTE_CAPTURE="$TEST_TEMP_DIR/route-prompt.txt"
 
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=build
 
 # ─── Shared stubs (AC1/AC2/AC3) ──────────────────────────────────────────────
 # shellcheck disable=SC2317

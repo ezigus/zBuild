@@ -32,11 +32,13 @@ setup_test_env "design-writes-steps"
 
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=design
 # shellcheck source=../../scripts/lib/earlier-output.sh
 source "$REPO_ROOT/scripts/lib/earlier-output.sh"
 
 route_to_model() {
-    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n\nDSADDF-1: proposed — holds\n\nDSREFU-1: proposed — holds\n'; return 0; fi
+    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n\nDSADDF-1: holds — it holds\n\nDSREFU-1: holds — it holds\n'; return 0; fi
     printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt.txt"
     printf '%s\n' 'DSWORK: proposed — works
 type: spec
@@ -64,7 +66,7 @@ D="$TEST_TEMP_DIR/run"; ST="$D/state"; AD="$ST/artifacts"
 mkdir -p "$AD"; git -C "$D" init -q >/dev/null 2>&1
 printf 'scope: all\n' > "$ST/scope-manifest.md"
 _rq="$(zb_test_requirements "$AD" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')"
-jq -n --arg r "$_rq" '{inputs: {r: $r}}' > "$ST/stage-inputs.json"
+zb_test_stage_index "$ST/stage-inputs.json" "intake_records=$_rq"
 export ZBUILD_STAGE_INPUTS="$ST/stage-inputs.json"
 export ZBUILD_REPO_ROOT="$D" ZBUILD_EVENTS_JSONL="$ST/events.jsonl" ZBUILD_EVENTS_DIR="$ST"
 : > "$ZBUILD_EVENTS_JSONL"
@@ -89,7 +91,7 @@ assert_eq "[S2] the steps are kept as its records, in order" "add the flag to fo
     "$(_st '[.records[] | select(.fields.type == "step") | .text] | join("|")')"
 assert_eq "[S2] ...each with its files" "bar.sh" "$(_st '[.records[] | select(.fields.type == "step")][1].fields.areas | join(",")')"
 assert_eq "[S2] ...each under its own id" "DSADDF-1 DSREFU-1" "$(_st '[.records[] | select(.fields.type == "step") | .id] | join(" ")')"
-jq -n --arg r "$_rq" --arg d "$_steps" '{inputs: {r: $r, d: $d}}' > "$ST/stage-inputs.json"
+zb_test_stage_index "$ST/stage-inputs.json" "intake_records=$_rq" "design_records=$_steps"
 assert_eq "[S2] readers find them as the work plan" "$_steps" "$(earlier_work_plan "$AD" "$ST" 2>/dev/null)"
 
 # ── S4 ───────────────────────────────────────────────────────────────────────

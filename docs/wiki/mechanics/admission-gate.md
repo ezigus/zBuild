@@ -37,7 +37,7 @@ The gate does not write pipeline state. If it rejects the run, no `runs/<run_id>
 
 _Newcomers can skip this section._
 
-**Plugin membership enforcement (ADR-047 §5):** `_runner_validate_leaf_resolvability` is the sole load-time membership fence. Every leaf stage in the resolved template flow must resolve to a plugin via `resolve_stage_plugin` (role-then-id, ADR-042). In `enforce` mode (the default for real runs), an unresolved leaf fails closed at rc=2. In `warn` or `off` mode (used by mock-roster test suites), the gate is a no-op and dispatch-time resolution acts as the backstop. The two modes must agree — never set `ZBUILD_CONTRACT_VALIDATOR` to `warn` in production.
+**Plugin membership enforcement (ADR-047 §5):** `_runner_validate_leaf_resolvability` is the sole load-time membership fence. Every leaf stage in the resolved template flow must resolve to a plugin via `resolve_stage_plugin` (role-then-id, ADR-042). An unresolved leaf refuses the run (rc 1). The check is always on: there is no switch, in tests or in production (audit F25, ADR-001).
 
 **Scope allowlist initialization (ADR-043):** `_runner_export_scope_allowlist` is called per-stage after the gate passes, not during the gate itself. Before `plan.json` exists the allowlist is empty — this is safe because the scope manifest is the base allowlist and per-stage values are strictly additive.
 

@@ -17,6 +17,8 @@ setup_test_env "design-prompt-scope-charter-841"
 
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=design
 
 # The design call: its prompt is kept; it writes nothing.
 route_to_model() { printf '%s' "$2" > "${_P_OUT:-$TEST_TEMP_DIR/design-prompt.txt}"; return 0; }
@@ -98,7 +100,7 @@ assert_eq "T6: design timeout_s raised to 1200" "1200" "${tmo:-unset}"
 # T9 (#2482, ADR-001): design is told its id prefix, from its manifest, and
 # every example id in its prompt has it — an example without it is one the
 # check refuses.
-_px9="$(awk '/^id_prefix:/{print $2}' "$REPO_ROOT/plugins/agent/design/manifest.yaml")"
+_px9="$(awk '/^id_prefix:/{print $2}' "$REPO_ROOT/config/stages/design.yaml")"
 assert_contains "[T9] the prompt says every record's code starts with design's prefix" "$(tr -s '[:space:]' ' ' < "$PROMPT")" "A new record has a code and no number: ${_px9:-<none>}, then"
 assert_contains "[T9] ...and its examples have it" "$(cat "$PROMPT")" "${_px9:-<none>}LOOP: proposed —"
 _t9_bare="$(grep -oE '(^|[^A-Z0-9])(LOOP|GARD)-[0-9]+' "$PROMPT" | sed -n 1,3p || true)"

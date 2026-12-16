@@ -16,9 +16,6 @@ vl_cycle:
   type: cycle
   flow:
     - vl-noop
-  exit_when:
-    all:
-      - { stage: vl-noop, field: verdict, op: eq, value: pass }
   max_iterations: 1
   on_max: continue
 

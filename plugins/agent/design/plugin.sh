@@ -62,7 +62,8 @@ source "$_DESIGN_ROOT/scripts/lib/earlier-output.sh"
 
 # _design_write_outcome <artifact_dir> <outcome> <reason> — design-verdict.json
 # (#2366: one outcome from the engine's list), on every terminal exit path so
-# the result is always on disk. Its findings are its records (#2678).
+# the result is always on disk. Its findings are its records (#2678); the
+# questions they hold open ride in it, as every stage's do (D-3: ADR-069 §12).
 _design_write_outcome() {
     local dir="$1" outcome="$2" reason="$3"
     mkdir -p "$dir" 2>/dev/null || true
@@ -79,10 +80,10 @@ _design_write_outcome() {
         _wiring="$(jq -Rnc '[inputs | select(length > 0 and . != "none")] | unique' <<< "$_wl" 2>/dev/null || true)"
         [[ -n "$_wiring" ]] || _wiring="[]"
     fi
-    # #2679: design's answers to the findings of stages that keep no records yet.
-    local _ja="[]"; zb_stage_judge_answers_json_v _ja "$dir/design-judge-answers.txt"
+    local _uq="{}"; zb_unclear_records_data_v _uq "$dir/design-records.json"
     stage_result_write "$dir/design-verdict.json" "$outcome" "$reason" \
-        "$(jq -nc --arg at "$_at" --arg sha "$_sha" --argjson w "${_wiring:-[]}" --argjson ja "$_ja" '{authored_at: $at, authored_at_commit: $sha, wiring_files: $w} + (if ($ja | length) > 0 then {answers: $ja} else {} end)')" 2>/dev/null \
+        "$(jq -nc --arg at "$_at" --arg sha "$_sha" --argjson w "${_wiring:-[]}" --argjson uq "$_uq" --arg n "${_DESIGN_VAL_NOTES:-}" '{authored_at: $at, authored_at_commit: $sha, wiring_files: $w} + $uq
+            + ($n | split("\n") | map(select(length > 0)) | if length > 0 then {notes: .} else {} end)')" 2>/dev/null \
         || warn "_design_write_outcome: failed to write design-verdict.json (outcome=$outcome)"
 }
 

@@ -1,6 +1,6 @@
 # ADR-006: Resume Contract — Pipeline-Resume Memory
 
-**Status:** Accepted; amended 2026-11-13 (#1805: a resume trusts and rehydrates every stage that already ran; `--from-stage` works the same way, may name a stage inside or after a cycle, and starts every cycle it enters at round 1)
+**Status:** Accepted; amended 2026-12-14 (audit D4: resume passes over a unit only when it did not fail by the one rule, never by its saved status alone); amended 2026-11-13 (#1805: a resume trusts and rehydrates every stage that already ran; `--from-stage` works the same way, may name a stage inside or after a cycle, and starts every cycle it enters at round 1)
 **Date:** 2026-05-24
 
 > **Memory type:** This ADR governs **pipeline-resume memory** — the operational
@@ -153,7 +153,7 @@ The engine does NOT guarantee:
 
 ADR-020 introduces a pre-flight inter-stage data contract validator that
 runs at pipeline start (after `load_template`, before any stage executes).
-When the validator fails in `ZBUILD_CONTRACT_VALIDATOR=enforce` mode, the
+When the validator fails (always on since 2026-12-15, audit F25; it was `ZBUILD_CONTRACT_VALIDATOR=enforce` mode), the
 runner writes a minimal state.json with `status: preflight_failed` so
 operators can distinguish "pipeline halted before any stage ran" from
 "pipeline interrupted mid-flight."
@@ -175,6 +175,8 @@ resume policy refuses to restart them (the contract violation is in the
 template or manifests, not in execution state). The resume command should
 surface a "fix the contract first" hint rather than attempting to continue.
 
+**Amended 2026-12-16 (#2748, decided with the user):** every start-up refusal — the id-prefix check, the leaf check, the contract validator, the startup preflight and the vision gate — is recorded the same way, in one place (`zb_preflight_record`, through `_runner_preflight_refuse`): `pipeline.preflight.fail` with its reason, the `preflight_failed` stub with that reason, then `pipeline.end status=preflight_failed` and the end banner. A resumed run is checked at start too, and a refusal never overwrites a state file that holds a run (one with a `run_id`): a refused resume keeps its state, so it resumes once what was wrong is fixed. An explicit resume (`--resume`, as `zbuild pipeline resume` passes) that is refused names that run in its `pipeline.end`; a run refused before it has decided to resume (the automatic resume is decided after the start-up checks) names itself, never a run whose state lies in its state directory. `zbuild pipeline resume` no longer marks the run `in_progress` before the runner starts it (the runner does, once it runs). In the default layout (neither `ZBUILD_STATE_FILE` nor `ZBUILD_STATE_DIR` set) no stub is written: the root's `pipeline-state.json` is read before `latest`, and a stub there would hide the run to resume. Enforced by `tests/integration/startup-refusals-test.sh` [G1] (a shared prefix and a stage no plugin runs: event, reason, stub, no stage run), [G2] (a resume whose plugin is gone is refused at start, by name, its state unchanged; once fixed it resumes), [G3] (default layout: after a refusal the next run resumes the interrupted one), [G4] (each of the six refusals — id prefix, leaf, contract, startup preflight, vision missing, vision invalid — fresh and resumed: rc 1, no stage, its reason, pipeline.end, the banner, a resumed run's state unchanged) and [G5] (`zbuild pipeline resume` refused: state not marked in_progress, pipeline.end carries the run's id; a refused fresh run's end carries its own id).
+
 ## Amendment — `cycle_iterations` persistence (issue #512, ADR-021)
 
 ADR-021 introduces the outer-cycle orchestrator. Cycle state is persisted
@@ -183,7 +185,7 @@ under a new schema-additive key on `pipeline-state.json`:
 ```json
 "cycle_iterations": {
   "<cycle_id>": {
-    "status": "in_progress|complete|plateau|divergence|max_iterations|verdict_missing|aborted|preflight_failed",
+    "status": "in_progress|complete|max_iterations|verdict_missing|aborted|preflight_failed",
     "current_iter": <N>,
     "max_iterations": <M>,
     "history_file": "<state_dir>/cycle-<id>-history.jsonl",
@@ -207,8 +209,7 @@ Inserted between the existing resume sequence's step 3 and step 4:
 >   re-run iter N from scratch (drop history rows for N, keep N-1).
 > - If artifact present → resume between iters; start iter N+1 with
 >   feedback already wired.
-> - Restore `_cycle_history[]` from JSONL BEFORE plateau/divergence
->   eval; empty rehydration when `iter > 1` → emit `cycle.history.lost`
+> - Restore `_cycle_history[]` from JSONL before the loop is judged (amended 2026-12-15, D-3: a loop ends by its records, ADR-077 audit C1; `plateau` and `divergence` are gone); empty rehydration when `iter > 1` → emit `cycle.history.lost`
 >   and fail closed (no silent coast).
 
 Without this hand-off, a `kill -9` during iter 2 of a 3-iter cycle would
@@ -277,6 +278,10 @@ rehydration. The skip guard is conditioned on `resume_mode`; fresh runs never ac
 and always dispatch all stages from stage 1 with no stage skipped.
 
 Enforced by: tests/integration/resume-rehydrate-test.sh (DSSKIP-1); tests/integration/resume-fresh-run-test.sh (DSFRSH-1, DSFRSH-2)
+
+**Amended 2026-12-14 (audit D4, decided with the user).** "Already marked complete" is read by the one rule a stage fails by (ADR-077, audit C2; `zb_stage_failed`), the rule `requires:` reads: a unit is passed over only when it finished, its output could be used, and nothing open waits on it (for a loop, on any of its members). A unit saved `complete` whose output could not be used (verdict `error`), or that something waits on, runs again; its word `fail` alone is never read. One function answers for the stage, loop and linear arms (`stage_resume_done`, `scripts/lib/stage-requires.sh`).
+
+Enforced by: tests/unit/stage-requires-test.sh (RQ14); tests/integration/pipeline-resume-test.sh ([D4])
 
 ### `--from-stage <s>` pre-flight contract
 

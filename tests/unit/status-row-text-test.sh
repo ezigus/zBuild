@@ -66,10 +66,13 @@ assert_eq "[X1] …in an open item too, the code span kept as it is" \
     'a `b <s>` then `c &lt;d&gt;' "$x1c"
 
 # ── X2 ───────────────────────────────────────────────────────────────────────
-printf '%s\n' '{"lens":"scope","findings":[{"file":"a.sh","severity":"medium","message":"auto-resume reads state before the run switches to runs/<run_id>/"}]}' > "$A/lens-scope.json"
-stage_result_add "$A/lens-scope.json" fail "the scope lens found a medium problem"
-x2="$(rsc_render_row "$S" "$(_row 3.1.2.5 review_lenses.scope fail "{\"member\":true,\"result_path\":\"$A/lens-scope.json\"}")")"
-assert_contains "[X2] a finding's <run_id> is escaped" "$x2" "runs/&lt;run_id&gt;/"
+# A finding is its stage's record (ADR-077), by the record writer.
+mkdir -p "$S/x2/artifacts"
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+ZBUILD_RUN_ID=r-x2 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$S/x2/artifacts/test-records.json" test finding TEESC \
+    "auto-resume reads state before the run switches to runs/<run_id>/" '{}' >/dev/null
+x2="$(export ZBUILD_INPUTS_FLOW=test ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"; rsc_render_row "$S/x2" "$(_row 3.1.2.5 test fail)")"
+assert_contains "[X2] a finding's <run_id> is escaped" "$x2" "runs/&lt;run\\_id&gt;/"
 
 # ── X3 ───────────────────────────────────────────────────────────────────────
 x3="$(open_items_render '[{"ref":"lens-scope-code finding 1","opener":"lens-scope-code","text":"reads <state_dir> first"}]')"
@@ -84,10 +87,10 @@ cat > "$EV" <<'EOF'
 {"ts":"2026-11-06T14:02:40.803Z","run_id":"20261106135957-2420","issue":1805,"type":"cycle.start","plugin":"","kind":"","data":{"cycle_id":"delivery_loop","iter":"1","max":"2","stages":"build_test_cycle review_lenses"},"schema_version":1}
 {"ts":"2026-11-06T14:02:40.884Z","run_id":"20261106135957-2420","issue":1805,"type":"cycle.start","plugin":"","kind":"","data":{"cycle_id":"build_test_cycle","iter":"1","max":"3","stages":"design test-author build test issue-acceptance"},"schema_version":1,"stage":"build_test_cycle","seq":"3.1.1"}
 {"ts":"2026-11-06T14:02:41.280Z","run_id":"20261106135957-2420","issue":1805,"type":"plugin.run.start","plugin":"design","kind":"agent","data":{"plugin":"design","kind":"agent"},"schema_version":1,"stage":"design","seq":"3.1.1.1.1"}
-{"ts":"2026-11-06T14:38:39.446Z","run_id":"20261106135957-2420","issue":1805,"type":"parallel.group.start","plugin":"","kind":"","data":{"group":"review_lenses"},"schema_version":1,"stage":"review_lenses","seq":"3.1.2"}
+{"ts":"2026-11-06T14:38:39.446Z","run_id":"20261106135957-2420","issue":1805,"type":"map.group.start","plugin":"","kind":"","data":{"group":"review_lenses"},"schema_version":1,"stage":"review_lenses","seq":"3.1.2"}
 {"ts":"2026-11-06T14:55:11.311Z","run_id":"20261106135957-2420","issue":1805,"type":"cycle.start","plugin":"","kind":"","data":{"cycle_id":"build_test_cycle","iter":"1","max":"3","stages":"design test-author build test issue-acceptance"},"schema_version":1,"stage":"build_test_cycle","seq":"3.2.1"}
 {"ts":"2026-11-06T14:55:11.859Z","run_id":"20261106135957-2420","issue":1805,"type":"plugin.run.start","plugin":"design","kind":"agent","data":{"plugin":"design","kind":"agent"},"schema_version":1,"stage":"design","seq":"3.2.1.1.1"}
-{"ts":"2026-11-06T16:34:30.566Z","run_id":"20261106135957-2420","issue":1805,"type":"parallel.group.start","plugin":"","kind":"","data":{"group":"review_lenses"},"schema_version":1,"stage":"review_lenses","seq":"3.2.2"}
+{"ts":"2026-11-06T16:34:30.566Z","run_id":"20261106135957-2420","issue":1805,"type":"map.group.start","plugin":"","kind":"","data":{"group":"review_lenses"},"schema_version":1,"stage":"review_lenses","seq":"3.2.2"}
 {"ts":"2026-11-06T16:34:32.689Z","run_id":"20261106135957-2420","issue":1805,"type":"plugin.run.start","plugin":"review-lens","kind":"agent","data":{"plugin":"review-lens","kind":"agent"},"schema_version":1,"stage":"review_lenses","seq":"3.2.2.4","unit":"review_lenses.correctness"}
 EOF
 _m="$(rsc_rows_json "$EV")"

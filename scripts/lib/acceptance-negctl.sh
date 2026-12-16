@@ -296,7 +296,7 @@ acceptance_negctl_check() {
     _acceptance_run_cache_begin
     local _rc_rm=""; [[ "${_ACCEPTANCE_RUN_CACHE_OWNED:-0}" -eq 1 ]] && _rc_rm="rm -rf '${_ACCEPTANCE_RUN_CACHE_DIR:-}' 2>/dev/null; unset _ACCEPTANCE_RUN_CACHE_DIR;"
     # shellcheck disable=SC2064
-    trap "git -C '$repo_root' worktree remove --force '$wt_dir' >/dev/null 2>&1 || true; rm -rf '$wt_dir' 2>/dev/null || true; $_rc_rm" RETURN
+    trap "git -C '$repo_root' worktree remove --force '$wt_dir' >/dev/null 2>&1 || true; rm -rf '$wt_dir' 2>/dev/null || true; $_rc_rm trap - RETURN" RETURN
     if ! git -C "$repo_root" worktree add --detach "$wt_dir" "$base_sha" >/dev/null 2>&1; then
         printf 'NEGCTL ERROR worktree_failed\n'
         return 1

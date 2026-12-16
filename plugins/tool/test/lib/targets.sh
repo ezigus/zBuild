@@ -15,6 +15,21 @@ _test_list_file_v() {
     elif [[ -f "$_ZBUILD_TEST_STAGE_ROOT/config/$3" ]]; then _tlf="$_ZBUILD_TEST_STAGE_ROOT/config/$3"; fi
 }
 
+# _test_part_of_v <var> <file> — the path a file says it is part of, on a
+# `# Part of: <path>` line in its first 6 lines; empty when none (ADR-034
+# amendment 2026-12-13). The one reader: tests/unit/engine-parts-declared-test.sh
+# checks every engine part with it, so a part whose line sits below line 6
+# fails there. Each part puts it on line 2 or 3.
+_test_part_of_v() {
+    local -n _tpo="$1"; _tpo=""
+    local _hl _hn=0
+    [[ -f "$2" && -r "$2" ]] || return 0
+    while IFS= read -r _hl && (( _hn++ < 6 )); do
+        [[ "$_hl" =~ ^\#\ Part\ of:\ ([^[:space:]]+) ]] && { _tpo="${BASH_REMATCH[1]}"; break; }
+    done < "$2"
+    return 0
+}
+
 # ─── _test_compute_target_files (ADR-034 / #846, #2121) ──────────────────────
 # Unions: the prior-iter red-set (ZBUILD_TEST_RED_SET JSON array of relative
 # paths, advisory — dead entries dropped); for each ZBUILD_TEST_CHANGED_FILES
@@ -68,26 +83,39 @@ _test_compute_target_files() {
             [[ -n "$_dn" ]] && _dup_bn["$_dn"]=1
         done < <(find "$repo_root" -type f -not -path '*/.git/*' 2>/dev/null \
                     | sed 's|.*/||' | LC_ALL=C sort | uniq -d)
+        # _tgt_named_by <repo-relative path> — the tests naming that path, and
+        # its bare basename when unique in the repo (#2121), added to all_files;
+        # each path looked up once, however many of its parts changed.
+        local -A _tgt_seen=()
+        _tgt_named_by() {
+            [[ -n "${_tgt_seen[$1]:-}" ]] && return 0
+            _tgt_seen[$1]=1
+            local _m _b
+            while IFS= read -r _m; do
+                [[ -n "$_m" ]] && all_files+=("${_m#"$repo_root"/}")
+            done < <(grep -rlF -- "$1" "${_scan_dirs[@]}" 2>/dev/null || true)
+            _b="${1##*/}"
+            if [[ -n "$_b" && -z "${_dup_bn[$_b]+set}" ]]; then
+                while IFS= read -r _m; do
+                    [[ -n "$_m" ]] && all_files+=("${_m#"$repo_root"/}")
+                done < <(grep -rlF -- "$_b" "${_scan_dirs[@]}" 2>/dev/null || true)
+            fi
+        }
         local _IFS_save="$IFS"; IFS=','
         local -a _changed_arr=()
         read -ra _changed_arr <<< "$changed_files_csv"
         IFS="$_IFS_save"
-        local _cf _bn _match _plug_tests
+        local _cf _match _plug_tests _ld
         for _cf in "${_changed_arr[@]}"; do
             _cf="${_cf## }"; _cf="${_cf% }"; _cf="${_cf#./}"
             [[ -z "$_cf" ]] && continue
             if [[ ${#_scan_dirs[@]} -gt 0 ]]; then
-                while IFS= read -r _match; do
-                    [[ -z "$_match" ]] && continue
-                    all_files+=("${_match#"$repo_root"/}")
-                done < <(grep -rlF -- "$_cf" "${_scan_dirs[@]}" 2>/dev/null || true)
-                _bn="$(basename "$_cf")"
-                if [[ -n "$_bn" && -z "${_dup_bn[$_bn]+set}" ]]; then
-                    while IFS= read -r _match; do
-                        [[ -z "$_match" ]] && continue
-                        all_files+=("${_match#"$repo_root"/}")
-                    done < <(grep -rlF -- "$_bn" "${_scan_dirs[@]}" 2>/dev/null || true)
-                fi
+                _tgt_named_by "$_cf"
+                # A file that says it is part of another (`# Part of: <path>`
+                # in its first lines; runner.sh's moved functions, 2026-12-13)
+                # is tested by that file's tests too.
+                _test_part_of_v _ld "$repo_root/$_cf"
+                [[ -n "$_ld" ]] && _tgt_named_by "$_ld"
             fi
             if [[ "$_cf" == plugins/*/*/* ]]; then
                 _plug_tests="$repo_root/$(printf '%s' "$_cf" | cut -d/ -f1-3)/tests"

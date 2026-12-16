@@ -65,7 +65,7 @@ cat > "$_s14b_art/review-report.json" <<'JSON'
 JSON
 # A real work plan (it has its steps), so only the index keeps it out.
 printf '{"schema_version":1,"goal":"ON-DISK GOAL","steps":[]}\n' > "$_s14b_art/plan.json"
-printf '{"inputs":{}}\n' > "$_s14b_dir/stage-inputs.json"
+zb_test_stage_index "$_s14b_dir/stage-inputs.json"
 
 _s14b_body="$TEST_TEMP_DIR/spec14b-body.txt"
 mkdir -p "$TEST_TEMP_DIR/bin14b"
@@ -106,15 +106,14 @@ done
 print_test_section "SPEC-31: the PR body's plan goal and test verdict are read from declared inputs"
 _s31_dir="$TEST_TEMP_DIR/spec31"
 _make_pr_state "$_s31_dir" "approve" >/dev/null
-mkdir -p "$TEST_TEMP_DIR/elsewhere31"
+mkdir -p "$TEST_TEMP_DIR/elsewhere31/artifacts"
 # #2364: design's records (its title and a step, by design's own reply path)
 # and a test run (test's own writer), under any name.
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
-ZBUILD_RUN_ID=spec31 ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/elsewhere31" $'DSTITL: proposed — INDEXED GOAL\ntype: title\n\nDSONE: proposed — it works\ntype: spec\ntag: code\nrequirements: RQONE-1\nparts: When: it runs\nparts: Then: it works\n\nDSSTEP: proposed — WRITE THE RESULT\ntype: step\nareas: a.sh\nserves: DSONE-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
-zb_test_test_run_output "$TEST_TEMP_DIR/elsewhere31" pass 1 0 >/dev/null
-printf '{"inputs":{"a":"%s","b":"%s"}}\n' \
-    "$TEST_TEMP_DIR/elsewhere31/design-records.json" "$TEST_TEMP_DIR/elsewhere31/test-results.json" > "$_s31_dir/stage-inputs.json"
+ZBUILD_RUN_ID=spec31 ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/elsewhere31/artifacts" $'DSTITL: proposed — INDEXED GOAL\ntype: title\n\nDSONE: proposed — it works\ntype: spec\ntag: code\nrequirements: RQONE-1\nparts: When: it runs\nparts: Then: it works\n\nDSSTEP: proposed — WRITE THE RESULT\ntype: step\nareas: a.sh\nserves: DSONE-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
+zb_test_test_run_output "$TEST_TEMP_DIR/elsewhere31/artifacts" pass 1 0 >/dev/null
+zb_test_stage_index "$_s31_dir/stage-inputs.json" "design_records=$TEST_TEMP_DIR/elsewhere31/artifacts/design-records.json" "test_results=$TEST_TEMP_DIR/elsewhere31/artifacts/test-results.json"
 _s14b_body="$TEST_TEMP_DIR/spec31-body.txt"
 sed -i.bak "s|spec14b-body.txt|spec31-body.txt|" "$TEST_TEMP_DIR/bin14b/gh"
 ( PATH="$TEST_TEMP_DIR/bin14b:$PATH" \

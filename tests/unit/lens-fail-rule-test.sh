@@ -26,7 +26,9 @@ export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 print_test_section "F1: the template's list reaches the plugin"
 _got="$(bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/core/pipeline/template.sh"
     load_template "$1/config/templates/simple.yaml" >/dev/null 2>&1; printf "%s" "${_TPL_STAGE_FAIL_ON_review_lenses:-unset}"' _ "$REPO_ROOT")"
-assert_eq "[F1] simple.yaml's review_lenses fail_on reaches the plugin (#2433: medium and above)" "medium high critical" "$_got"
+# Decided with the user 2026-12-14: a low problem the change introduced is a
+# finding too, never a note (a note is the lens's word that the record holds).
+assert_eq "[F1] simple.yaml's review_lenses fail_on reaches the plugin (every severity, low included)" "low medium high critical" "$_got"
 
 print_test_section "F2: the lens fails only on what the template lists"
 # shellcheck source=../../core/plugin-registry/registry.sh
@@ -36,11 +38,11 @@ source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
 ART="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ART"
 # #2464 (ADR-072 §3): each finding quotes the change.
 printf 'diff --git a/a.sh b/a.sh\n+x=1\n' > "$ART/diff.patch"; printf 'scope: all\n' > "$TEST_TEMP_DIR/scope-manifest.md"
+zb_test_change_record "$ART" > /dev/null
 _lens() {  # <fail_on> <findings json> — prints the lens's outcome
-    route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":7,\"findings\":$_FINDINGS}"; return 0; }
-    rm -f "$ART/lens-red-team.json"
-    _FINDINGS="$2" _TPL_STAGE_FAIL_ON_review_lenses="$1" ZBUILD_CURRENT_STAGE=review_lenses \
-        ZBUILD_REVIEW_LENS_ID=red-team \
+    zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":7,\"findings\":$_FINDINGS}" "$2"; return 0; }
+    rm -f "$ART"/lens-red-team*.json   # each case its own records
+    _FINDINGS="$2" _TPL_STAGE_FAIL_ON_lens_red_team="$1" ZBUILD_CURRENT_STAGE=lens-red-team \
         _review_lens_run_inner red-team "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1 || true
     jq -r '.outcome // "none"' "$ART/lens-red-team.json" 2>/dev/null
 }
@@ -55,8 +57,8 @@ assert_eq "[F2] no fail_on: a high problem the change introduced passes" "pass" 
 
 print_test_section "F3: the shipped templates"
 for _t in simple deployed; do
-    assert_contains "[F3] $_t.yaml: a lens fails on medium, high or critical (#2433)" \
-        "$(awk '/^review_lenses:/{f=1} f&&/^[a-z_-]+:/&&!/^review_lenses:/{exit} f' "$REPO_ROOT/config/templates/$_t.yaml")" "fail_on: [medium, high, critical]"
+    assert_contains "[F3] $_t.yaml: a lens fails on any problem the change introduced, low included (2026-12-14)" \
+        "$(awk '/^review_lenses:/{f=1} f&&/^[a-z_-]+:/&&!/^review_lenses:/{exit} f' "$REPO_ROOT/config/templates/$_t.yaml")" "fail_on: [low, medium, high, critical]"
 done
 
 cleanup_test_env

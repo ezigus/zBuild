@@ -30,7 +30,6 @@ flow:
   - secret-scan
 
 secret-scan:
-  roles: [secret_scan]
   blocking: true
 EOF
 
@@ -41,7 +40,6 @@ flow:
   - secret-scan
 
 secret-scan:
-  roles: [secret_scan]
 EOF
 
 export ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
@@ -98,7 +96,6 @@ flow:
   - build
 
 build:
-  roles: [builder]
 EOF
 
 load_template "$TPL_A"
@@ -119,7 +116,6 @@ flow:
   - secret-scan
 
 secret-scan:
-  roles: [secret_scan]
   blocking: false
 EOF
 load_template "$TPL_D"

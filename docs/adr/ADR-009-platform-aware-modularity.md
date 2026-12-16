@@ -1,6 +1,6 @@
 # ADR-009: Platform-Aware Modularity
 
-**Status:** Accepted
+**Status:** Accepted; amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages).
 **Date:** 2026-05-24
 
 ## Context
@@ -280,3 +280,7 @@ Four statements govern its use:
 - [ADR-003 — Models as Data](ADR-003-models-as-data.md) — cost tier model (extended for per-platform ceilings)
 - [ADR-006 — Resume Contract](ADR-006-resume-contract.md) — `state/platforms.json` is persisted state
 - v4 shipwright design at `~/.claude/plans/i-am-about-to-rustling-book.md` — input but not adopted; v4 had a parallel `role` concept which zBuild absorbed into `provides.role` field instead.
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+§2 and §3 no longer hold for stages: a template names stages, not roles, and a stage's plugin is the one its stage file's `runs:` names (`resolve_plugin_for_role` is gone). A stage of more than one platform runs that plugin once per platform. `provides.role` remains only on backends (a cache, a memory store, an orchestrator, a claim coordinator). Enforced by `tests/unit/stage-files-test.sh` SF2, SF6; `tests/integration/core-pipeline-runner-test.sh` (fanout 2 platforms; partial fanout).

@@ -5,7 +5,8 @@
 # SPEC-1: cached output is byte-identical + rc-identical to uncached, across the
 #         whole observable contract (missing file, missing key, empty value,
 #         comment stripping, quotes, a `|` inside a value, nested, block scalar)
-# SPEC-2: missing-file rc=2 survives the cache (distinct from missing-key rc=0)
+# SPEC-2: missing-file rc=1 survives the cache (distinct from missing-key rc=0;
+#         rc is binary, ADR-054 §4)
 # SPEC-3: a present-but-empty value returns exactly one newline, not zero bytes
 # SPEC-4: block scalar keeps its quirk (returns the literal `|`)
 # SPEC-5: yaml_cache_flush <file> drops only that file, and a rewrite is then seen
@@ -97,10 +98,10 @@ else
     assert_fail "[SPEC-1] cached output must match uncached exactly (${_mismatch} mismatch(es))" "$_detail"
 fi
 
-# ── SPEC-2: missing file rc=2, distinct from missing key rc=0 ────────────────
+# ── SPEC-2: missing file rc=1, distinct from missing key rc=0 ────────────────
 yaml_cache_flush
-assert_eq "[SPEC-2] missing file yields rc=2 + 0 bytes through the cache" \
-    "2|0" "$(_probe "$TEST_TEMP_DIR/nope.yaml" "id")"
+assert_eq "[SPEC-2] missing file yields rc=1 + 0 bytes through the cache" \
+    "1|0" "$(_probe "$TEST_TEMP_DIR/nope.yaml" "id")"
 assert_eq "[SPEC-2] missing key yields rc=0 + 0 bytes (not conflated with missing file)" \
     "0|0" "$(_probe "$FIX" "nosuch")"
 

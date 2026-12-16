@@ -16,13 +16,19 @@ ROOT="${1:-$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)}"
 # shellcheck source=./manifest-records.sh
 source "$ROOT/scripts/lib/manifest-records.sh" 2>/dev/null \
     || source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
+# shellcheck source=./stages-root.sh
+source "${BASH_SOURCE[0]%/*}/stages-root.sh"
 
 declare -A owner=() towner=() anyown=()   # kind / result name / either -> its plugin folder
 bad=0
-for m in "$ROOT"/plugins/*/*/manifest.yaml; do
+# A stage's reader is in its stage file, owned by the plugin it runs; a plugin
+# no stage runs keeps its own in its manifest (ADR-078 §1, §2).
+for m in "$ROOT"/config/stages/*.yaml "$ROOT"/plugins/*/*/manifest.yaml; do
     [[ -f "$m" ]] || continue
-    rs=""; zb_manifest_readers_v rs "$m"
-    d="${m%/manifest.yaml}"; d="${d#"$ROOT"/}"
+    rs=""; zb_manifest_readers_v rs "$m" "$ROOT/plugins"
+    [[ -n "$rs" ]] || continue
+    d=""; zb_manifest_code_dir_v d "$m" "$ROOT/plugins" || continue
+    d="${d#"${ROOT//\/\//\/}"/}"; d="${d#"$ROOT"/}"   # its folder is written with one slash between parts
     while read -r w k _p; do
         [[ -n "$k" ]] || continue
         # Kinds and result names are one key space: the engine hands both on in
@@ -41,13 +47,77 @@ for m in "$ROOT"/plugins/*/*/manifest.yaml; do
         if [[ "$w" == result ]]; then towner[$k]="$d"; else owner[$k]="$d"; fi
     done <<< "$rs"
 done
+# A finding's fix field: .fix set or compared, or the key fix: in an object;
+# never a variable ($fix) or a function (fix ==) of that name.
+entre='(\.fix[[:space:]]*(==|!=|=)[[:space:]]*\\?"[a-z. -]+\\?")'
+keyre='(^|[{,[:space:]])(fix[[:space:]]*:[[:space:]]*\\?"[a-z. -]+\\?")'
+# A finding's type: .type compared, or the key type: in an object.
+typre='((\.type[[:space:]]*(==|!=)|(^|[{,[:space:]])type[[:space:]]*:)[[:space:]]*\\?"[a-z-]+\\?")'
+# The finding kind is read with rec_isfinding (ZB_REC_JQ), never by its name:
+# its name and states are the kinds' definitions' (audit A2, ADR-077). Its
+# name is the definition whose about holds an id.
+fk=""
+for f in "$ROOT"/config/records/*.json; do
+    [[ -f "$f" ]] || continue
+    [[ "$(jq -r '.fields.about.holds // ""' "$f" 2>/dev/null)" == id ]] && { fk="${f##*/}"; fk="${fk%.json}"; break; }
+done
+if [[ -n "$fk" ]]; then
+    fq="\\\\?\"${fk//./\\.}\\\\?\""
+    # Any line naming kind (not kinds) and the finding kind quoted, as for the
+    # stages' own kinds above; a finding's fix or type naming it is no kind.
+    fhits="$(grep -rnE --include='*.sh' "kind[^s].*$fq|${fq}.*kind([^s]|\$)" "$ROOT/plugins" "$ROOT/scripts" "$ROOT/core" 2>/dev/null)" || true
+    declare -A fseen=()
+    while IFS= read -r h; do
+        [[ -n "$h" ]] || continue
+        rel="${h%%:*}"; rel="${rel#"$ROOT"/}"
+        [[ "$rel" == */tests/* || -n "${fseen[$rel]:-}" ]] && continue
+        line="${h#*:}"; line="${line#*:}"
+        while [[ "$line" =~ $entre ]]; do line="${line/"${BASH_REMATCH[1]}"/}"; done
+        while [[ "$line" =~ $keyre ]]; do line="${line/"${BASH_REMATCH[2]}"/}"; done
+        while [[ "$line" =~ $typre ]]; do line="${line/"${BASH_REMATCH[1]}"/}"; done
+        [[ "$line" =~ \\?\"$fk\\?\" ]] || continue
+        fseen[$rel]=1
+        printf 'lint-record-readers: %s names the finding kind: read it with rec_isfinding (and its states with rec_live, rec_closeto; ZB_REC_JQ)\n' "$rel" >&2
+        bad=$((bad + 1))
+    done <<< "$fhits"
+fi
+# The finding kind's own states (those no other kind has: the words a check
+# moves a finding with) are read from its definition too — rec_standsto,
+# rec_knockedto, rec_closeto — never compared by name in a stage's code (audit
+# B, ADR-077). Definitions it cannot read fail the lint, said so.
+fst="$(jq -r -n '[inputs | {key: (input_filename | split("/")[-1] | rtrimstr(".json")), value: .}] | from_entries
+    | . as $d | (keys[]) as $k | select($d[$k].fields.about.holds == "id")
+    | ($d[$k].states // []) - ([$d | to_entries[] | select(.key != $k) | .value.states // [] | .[]] | unique)
+    | map(gsub("(?<c>[][.+*?^$(){}|\\\\])"; "\\\(.c)")) | join("|")' \
+    "$ROOT"/config/records/*.json 2>/dev/null)" || {
+    printf "lint-record-readers: cannot read the kinds' definitions (%s/config/records): every file must be JSON\n" "$ROOT" >&2
+    bad=$((bad + 1)); fst=""; }
+sre=""
+if [[ -n "$fst" ]]; then
+    q="\\\\?\"(${fst})\\\\?\""
+    sre="(\\.to|\\.state|\\\$now)[[:space:]]*(==|!=)[[:space:]]*${q}|${q}[[:space:]]*(==|!=)|(\\.to|\\.state)[[:space:]]*\\|[[:space:]]*IN\\([^)]*${q}"
+fi
+if [[ -n "$sre" ]]; then
+    shits="$(grep -rnoE --include='*.sh' "$sre" "$ROOT/plugins" "$ROOT/scripts" "$ROOT/core" 2>/dev/null)" || true
+    declare -A sseen=()
+    while IFS= read -r h; do
+        [[ -n "$h" ]] || continue
+        rel="${h%%:*}"; rel="${rel#"$ROOT"/}"
+        [[ "$rel" == */tests/* || -n "${sseen[$rel]:-}" ]] && continue
+        st="${h#*:}"; st="${st#*:}"; st="${st#*\"}"; st="${st%%\"*}"; st="${st%\\}"
+        sseen[$rel]=1
+        printf 'lint-record-readers: %s names the finding state %s: read it with rec_standsto, rec_knockedto or rec_closeto (ZB_REC_JQ)\n' "$rel" "$st" >&2
+        bad=$((bad + 1))
+    done <<< "$shits"
+fi
+
 if (( ${#owner[@]} == 0 )); then
     (( bad > 0 )) && exit 1
     printf 'lint-record-readers: no stage declares a records reader\n'; exit 0
 fi
 
 # Every line, in every .sh under plugins/, scripts/ and core/ (tests aside),
-# that names kind (not kinds: a finding names the kinds that must change) and
+# that names kind (not kinds) and
 # one of these kinds quoted — any spelling of the comparison (==, !=, IN, the
 # kind first, a JSON form) — in one look.
 alt=""; for k in "${!owner[@]}"; do alt+="${alt:+|}${k//./\\.}"; done
@@ -58,6 +128,11 @@ while IFS= read -r h; do
     [[ -n "$h" ]] || continue
     f="${h%%:*}"; rel="${f#"$ROOT"/}"; line="${h#*:}"; line="${line#*:}"
     [[ "$rel" == */tests/* ]] && continue
+    # A finding's fix naming kinds reads no record (audit D5/F22, A2): one
+    # built (fix: "<kind> ..."), set or compared (.fields.fix = / == "<kind>")
+    # is taken out; a word that only ends in fix (prefix:) is not one.
+    while [[ "$line" =~ $entre ]]; do line="${line/"${BASH_REMATCH[1]}"/}"; done
+    while [[ "$line" =~ $keyre ]]; do line="${line/"${BASH_REMATCH[2]}"/}"; done
     for k in "${!owner[@]}"; do
         [[ "$rel" == "${owner[$k]}/"* ]] && continue
         [[ "$line" =~ \\?\"$k\\?\" ]] || continue

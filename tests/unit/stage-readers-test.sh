@@ -62,6 +62,7 @@ outputs:
     type: records.json@2
     required: true
 EOF
+zb_test_stage_of "$PR/agent/maker/manifest.yaml"
 printf 'maker_reader_loaded() { printf loaded; }\n' > "$PR/agent/maker/lib/reader.sh"
 cat > "$PR/agent/user/manifest.yaml" <<'EOF'
 id: user
@@ -76,6 +77,7 @@ outputs:
     format: json
     required: true
 EOF
+zb_test_stage_of "$PR/agent/user/manifest.yaml"
 
 print_test_section "SR1: the declaration"
 _r1=""; zb_manifest_records_reader_v _r1 "$PR/agent/maker/manifest.yaml"
@@ -116,7 +118,7 @@ print_test_section "SR6: self-grading, only through the snapshot"
 # own libraries (pr-open, issue-acceptance) runs the engine's reader.
 _WT="$TEST_TEMP_DIR/wt"; mkdir -p "$_WT/plugins/agent/maker/lib" "$TEST_TEMP_DIR/snap"
 printf 'maker_reader_loaded() { printf tree; }\n' > "$_WT/plugins/agent/maker/lib/reader.sh"
-cp "$REPO_ROOT/scripts/lib/stage-readers.sh" "$REPO_ROOT/scripts/lib/manifest-records.sh" "$TEST_TEMP_DIR/snap/"
+cp "$REPO_ROOT"/scripts/lib/*.sh "$TEST_TEMP_DIR/snap/"   # as the run snapshots them (_runner_snapshot_contract_libs)
 _sr6() { ZBUILD_PLUGINS_ROOT="$PR" ZBUILD_CONTRACT_LIB_DIR="$TEST_TEMP_DIR/snap" ZBUILD_REPO_ROOT="$_WT" \
     bash -c 'source "$1/stage-readers.sh"; zb_reader_load thing; maker_reader_loaded' _ "$1"; }
 assert_eq "[SR6] loaded from the snapshot: the run's tree's reader" "tree" "$(_sr6 "$TEST_TEMP_DIR/snap")"
@@ -138,6 +140,7 @@ assert_eq "[SR7] a reader that fails to load fails each call, named" "1|1| thing
 assert_contains "[SR7] ...and says so on stderr" "$(cat "$TEST_TEMP_DIR/e7")" "the reader for thing did not load"
 # The dispatch runs no hook of a stage whose reader did not load.
 mkdir -p "$PR/agent/broken"; printf 'id: broken\nname: broken\nkind: agent\nversion: 1.0.0\nhooks:\n  run: broken_run\n' > "$PR/agent/broken/manifest.yaml"
+zb_test_stage_of "$PR/agent/broken/manifest.yaml"
 printf 'source "%s/scripts/lib/stage-readers.sh"\nZBUILD_STAGE_READERS="thing=%s" zb_reader_load thing\nbroken_run() { printf ran > "%s"; }\n' "$REPO_ROOT" "$TEST_TEMP_DIR/bad.sh" "$TEST_TEMP_DIR/ran7" > "$PR/agent/broken/plugin.sh"
 _e7="$(ZBUILD_STATE_DIR="$STATE" ZBUILD_CURRENT_STAGE=broken ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/ev.jsonl" \
     plugin_hook_call "$PR/agent/broken" run broken "$STATE/pipeline-state.json" 2>&1 >/dev/null)"; _r7=$?

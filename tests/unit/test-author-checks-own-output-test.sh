@@ -62,6 +62,8 @@ setup_test_env "test-author-checks-own-output"
 
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test-author
 TAG="$(acceptance_spec_tag DSEMPT-1)"
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
@@ -118,7 +120,7 @@ _run() {
 # #2464 (ADR-072 §3): a verdict short of corresponds quotes the requirement.
 # #2467 (ADR-073 §6): a line per part of the SPEC, and one for the test's sections.
 MISMATCH=$'TACHCK: open — DSEMPT-1\'s Then is not tested: it checks the exit code of the wrong command — ACCEPTED IF: it is accepted\ncheck: corresponds\nabout: @TR@\nquote: tests/acc-test.sh | rc=0'
-CORRESP='@TR@: written — holds'
+CORRESP='@TR@: holds — it holds'
 
 # ── A1 ───────────────────────────────────────────────────────────────────────
 # #2460: the engine owns every retry. A mismatch ends this try `unusable`, the
@@ -148,7 +150,7 @@ unset -f _router_rc_classify
 
 # ── A4 ───────────────────────────────────────────────────────────────────────
 assert_eq "[A4] test-author's manifest sets no rounds of its own" "" \
-    "$(yaml_get "$REPO_ROOT/plugins/agent/test-author/manifest.yaml" config.check_rounds 2>/dev/null)"
+    "$(yaml_get "$REPO_ROOT/config/stages/test-author.yaml" config.check_rounds 2>/dev/null)"
 for _tpl in simple; do
     assert_eq "[A4] $_tpl.yaml gives test-author the engine's retries (retry: 2)" "2" \
         "$(awk '/^test-author:/{f=1;next} /^[a-z_-]+:/{f=0} f && /^  retry:/{print $2}' "$REPO_ROOT/config/templates/$_tpl.yaml")"
@@ -219,11 +221,10 @@ assert_eq "[A15] ...and is no longer told to run nothing at all" "0" "$(grep -c 
 # shellcheck source=../../core/pipeline/template.sh
 source "$REPO_ROOT/core/pipeline/template.sh"
 load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1
-_req=""
-for (( i = 1; i <= ${_TPL_CYCLE_EXIT_COUNT_build_test_cycle:-0}; i++ )); do
-    v="_TPL_CYCLE_EXIT_${i}_STAGE_build_test_cycle"; _req+="${!v} "
-done
-assert_contains "[A5] the build loop requires test-author to pass" "$_req" "test-author "
+_req=" "
+_lv0=(); _tpl_flow_leaves_v _lv0 build_test_cycle; _req+="${_lv0[*]} "
+# Audit C1: what waits on test-author holds the loop while it is a stage of it.
+assert_contains "[A5] test-author is a stage of the build loop" "$_req" " test-author "
 assert_eq "[A5] spec-correspondence is no longer a stage" "" "${_TPL_STAGE_ROLES_spec_correspondence:-}"
 assert_eq "[A5] ...nor a plugin" "absent" "$([[ -d "$REPO_ROOT/plugins/agent/spec-correspondence" ]] && echo present || echo absent)"
 

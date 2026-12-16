@@ -56,8 +56,11 @@ for u in "${_TPL_DISPATCH_UNITS[@]}"; do
     [[ "$u" == "cycle:delivery_loop" ]] && has_outer=1
 done
 assert_eq "T1: dispatch units include cycle:delivery_loop" "1" "$has_outer"
-assert_eq "T1: [#1668/SPEC-3] delivery_loop runs build_test_cycle (design first in it), then the lenses (ADR-068 §1, 2026-10-31)" \
-    "build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
+# Audit D2/D3 (decided with the user 2026-12-14): intake runs in
+# delivery_loop too, only when something waits on it (audit E: issue-check is
+# folded into it).
+assert_eq "T1: [#1668/SPEC-3] delivery_loop runs intake, then build_test_cycle (design first in it), then the lenses (ADR-068 §1)" \
+    "intake,build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
 # ADR-040 (#1138): the inner cycle's feedback edge is now the consolidated
 # gate-aggregator payload (gate-aggregator:gate_feedback → build:gate_feedback)
 # — the composable-gate successor to standard's test_assessment feedback.
@@ -73,7 +76,7 @@ source "$REPO_ROOT/scripts/lib/manifest-graph.sh"
 # own. The invariant is that the GATES declare summaries, which is what makes
 # the engine deliver their findings.
 for _g in lint-gate coverage-gate mutation-gate; do
-    _gm="$REPO_ROOT/plugins/tool/$_g/manifest.yaml"
+    _gm="$REPO_ROOT/config/stages/$_g.yaml"
     _has=0
     while IFS= read -r _r; do
         [[ -n "$_r" ]] || continue
@@ -88,6 +91,7 @@ done
 # nothing" and "this gate published nothing" are different facts; if absence
 # were legitimate the pipeline could not tell them apart.
 # shellcheck disable=SC1090
+export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 ART_DIR="$TEST_TEMP_DIR/artifacts-t2"; mkdir -p "$ART_DIR"
 SUM="$ART_DIR/test-failures-summary.md"
@@ -134,6 +138,7 @@ assert_contains "T2c: error summary names the no-output condition" "$(cat "$SUM"
 # build as the router's STAGE SUMMARIES block (ADR-055 §9). build/plugin.sh is
 # still sourced here for T5+.
 # shellcheck disable=SC1090
+export ZBUILD_CURRENT_STAGE=build   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
 
 # ─── T4: _cycle_apply_feedback resolves via manifest (Pin 2) ─────────────────
@@ -217,6 +222,9 @@ stage_summary_write "$T6_ART_DIR/test-failures-summary.md" "suite" "fail" \
 _test_write_result "$T6_ART_DIR/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file": "tests/unit/sigpipe-antipattern-guard-test.sh", "reason": "x", "points_at": [],
        "checks": [{"check": "all tiers free of the forbidden-pipe antipattern", "detail": "found 1 occurrence(s)"}]}]' >/dev/null 2>&1
+# Build's change record, as a run has before test: what test's findings are
+# about (audit D5/F22).
+zb_test_change_record "$T6_ART_DIR" scripts/lib/helpers.sh > /dev/null
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=("tests/unit/big-test.sh is a test file far slower than the rest")
 ZBUILD_RUN_ID=t6 ZBUILD_STAGE_TRY=1 _test_records_write test "$T6_ART_DIR" "$T6_ART_DIR/test-results.json"
 _TEST_SLOW_FINDINGS=()

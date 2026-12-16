@@ -9,10 +9,8 @@
 #               loop re-ran the stage (#511 Pin 8); now the reader tells by time.
 #   L1b [guard] a stage that does rewrite its result is read as usual.
 #   L2 [change] a loop does not delete a stage's output before running it again.
-#   L3 retired with gate-aggregator (#2368): the engine counts a member with no
-#      outcome this round as failed — engine-combines-loop-test.sh L2. Was: does not count a gate's result from before the
-#               gate's latest run (a suite that timed out on try 2 must not pass
-#               on try 1's result) — review on #2357.
+#   L3 retired with gate-aggregator (#2368); a loop now ends by its records
+#      (audit C1).
 #   L4 [change] the stage report is empty for a run that wrote no result.
 #   L5 [change] data.build_kind is not read from a previous run's result.
 #   L6 [change] a run refused before its hook ran has no result either.
@@ -34,7 +32,6 @@ source "$REPO_ROOT/core/pipeline/verdict.sh"
 
 print_test_header "a stage's latest output, never an engine copy or deletion"
 setup_test_env "stage-latest-output"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/events.jsonl"
 
@@ -116,8 +113,8 @@ print_test_section "L2: a loop keeps a member's output until the member rewrites
 source "$REPO_ROOT/core/pipeline/cycle-orchestrator.sh"
 # shellcheck disable=SC1090
 source "$REPO_ROOT/core/pipeline/template.sh"
-mock_plugin_factory "build" "agent" 0 "" "builder" >/dev/null
-mock_plugin_factory "test" "agent" 0 "" "tester" >/dev/null
+# The real build and test: the loop reads their records files (audit C1).
+export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"
 STATE_FILE="$STATE/pipeline-state.json"
@@ -134,7 +131,13 @@ cycle_dispatch_stage() {
         else
             printf 'iter%s:deleted\n' "$iter" >> "$SEEN"
         fi
-        if [[ "$iter" -ge 2 ]]; then _CYCLE_DISPATCH_VERDICT=pass; _CYCLE_DISPATCH_STATUS=complete; return 0; fi
+        # Its finding for build is open after try 1, closed in try 2 (audit C1:
+        # the loop ends by its records).
+        if [[ "$iter" -ge 2 ]]; then
+            zb_test_hold_loop "$STATE/artifacts" test change close
+            _CYCLE_DISPATCH_VERDICT=pass; _CYCLE_DISPATCH_STATUS=complete; return 0
+        fi
+        zb_test_hold_loop "$STATE/artifacts" test change open
         _CYCLE_DISPATCH_VERDICT=fail; _CYCLE_DISPATCH_STATUS=failed; return 1
     fi
     _CYCLE_DISPATCH_VERDICT=pass; _CYCLE_DISPATCH_STATUS=complete; return 0

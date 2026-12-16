@@ -9,4 +9,3 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]

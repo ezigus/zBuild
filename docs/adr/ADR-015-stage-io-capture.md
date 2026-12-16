@@ -1,6 +1,6 @@
 # ADR-015: Stage I/O Capture Chokepoint
 
-**Status:** Accepted (2026-05-29)
+**Status:** Accepted (2026-05-29); amended 2026-12-13 (ADR-078: templates name stages; roles gone).; amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; stages that run at once are a map); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
 **Date:** 2026-05-29
 
 ## Context
@@ -559,7 +559,7 @@ heading — keeping `seq=N output OK <dur>` as a literal substring for v4
 assertions. The output heading itself colors only the `OK`/`FAIL` token
 (via `$GREEN`/`$RED`), not the surrounding text.
 
-**Heavy stage divider.** `core/pipeline/runner.sh::_render_stage_divider`
+**Heavy stage divider.** `core/pipeline/runner-render-dividers.sh::_render_stage_divider`
 emits a blank line + a full-width `━` (U+2501) rule with the stage name
 centered in stage-color, then another blank line — fired between
 `eb_emit_event "stage.start"` and `info "Running stage:"`. The `▸ Running
@@ -701,7 +701,7 @@ path-only masker on a body the LLM never sees.
 assertions stay byte-identical.
 
 **Stage boundary timestamps (issue #508 — amendment).** The runner's three
-stage-boundary lines (`core/pipeline/runner.sh::_render_stage_divider`,
+stage-boundary lines (`core/pipeline/runner-render-dividers.sh::_render_stage_divider`,
 the `▸ Running stage: X` line, and the `✓/✗ Stage X complete/failed`
 lines) now carry wall-clock timestamps so operators can see *when* each
 stage began and ended, plus elapsed duration:
@@ -862,7 +862,7 @@ The v5 stage-transition divider (`━━━` U+2501, BOLD BLUE) is the heaviest
 visual rule. Outer cycles nest one layer above this with a heavier-feeling
 LIGHT_BLUE `═══` (U+2550) for cycle entry/exit, and one layer below stage
 transitions with a CYAN `─` (U+2500) for per-iter sub-dividers. Four new
-helpers in `core/pipeline/runner.sh` render this hierarchy:
+helpers in `core/pipeline/runner-render-dividers.sh` render this hierarchy:
 
 - `_render_cycle_entry <cycle_id> <max> <stages_csv>` — heavy `═` divider
   with `cycle: <id>` label, `▸ Entering cycle` line, DIM trailer with
@@ -1136,14 +1136,13 @@ Two additions keep the terminal free of raw artifact JSON:
    — the renderer is jq-guarded and score-optional so it never returns non-zero
    (a renderer error would re-trigger the raw passthrough it exists to prevent).
 
-2. **Parallel-group members render a per-member ONE-LINE summary, not full I/O.**
+2. **Map members render a per-member ONE-LINE summary, not full I/O.**
    Lens members are declared `io: { destinations: [file] }` (file-only), which
    suppresses BOTH the input-prompt banner and the raw-output banner (the stdout
    branch of the destinations loop) while still writing the `lens-<id>.json`
-   artifact record. In their place the runner registers a
-   `parallel_member_complete_hook` (the parallel sibling of the §524
-   `cycle_iter_complete_hook`) that emits one human-readable line per member via
-   `render_parallel_member_line` / `render_lens_one_line`. This extends the
+   artifact record. In their place the map prints one line per member as it
+   finishes: `✓ <stage> — finished`, or `✗ <stage> — <outcome>: <reason>`
+   (ADR-078 §6, #2737; the parallel group's hook and renderers went with it). This extends the
    presence rule: a lens that streams its raw JSON denies the operator a readable
    record just as surely as a discarded command does.
 
@@ -1177,3 +1176,11 @@ which declare `io:`, did. Two causes, both fixed:
 
 Every stage, map group and always-run stage in a shipped template, as loaded (inherited stages too),
 declares `io.destinations`, in inline or block form. Enforced by: `tests/unit/template-every-stage-io-test.sh` S1, S2.
+
+## Amendment 2026-12-12 (audit C1, ADR-077) — the loop banner names what waits
+
+Superseded: §G's predicate line (`<exit_when|abort_when> … → MATCHED|NOT MATCHED`), `_cycle_check_until`, `_cycle_check_abort_when` and the `_CYCLE_LAST_PREDICATE_*` stash. A loop has no predicate: it ends when nothing open waits on a stage in it (ADR-077, amendment C1). Its output banner says "nothing waits on this loop's stages", or "waiting:" followed by each record that waits and the stages it waits on. Enforced by `tests/unit/stage-io-cycle-kind-test.sh` SPEC-4b.
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.

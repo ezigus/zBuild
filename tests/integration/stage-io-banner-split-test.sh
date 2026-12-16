@@ -55,7 +55,6 @@ defaults:
 stages:
   - id: plan
     gate: auto
-    roles: [planner]
     io:
       destinations: [file, stdout]
       tail_lines: 5

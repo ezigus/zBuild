@@ -102,14 +102,14 @@ assert_eq "[SPEC-2] build-summary.json data.build_kind=empty_diff" "empty_diff" 
 
 # [SPEC-3] the engine reads the empty_diff resting point as a stage that
 # finished (disposition complete) — #2366: from the outcome, not a field.
-BUILD_MANIFEST="$REPO_ROOT/plugins/agent/build/manifest.yaml"
+BUILD_MANIFEST="$REPO_ROOT/config/stages/build.yaml"
 disposition_from_json=$(runner_read_stage_disposition "$ZBUILD_STATE_DIR" "$BUILD_MANIFEST" "build" 0 2>/dev/null || echo missing)
 assert_eq "[SPEC-3] the engine reads the empty_diff case as finished (complete)" \
     "complete" "$disposition_from_json"
 
 # Verify runner_read_stage_verdict_raw returns the raw verdict ("pass") and
 # classifies it correctly.
-BUILD_MANIFEST="$REPO_ROOT/plugins/agent/build/manifest.yaml"
+BUILD_MANIFEST="$REPO_ROOT/config/stages/build.yaml"
 if [[ -f "$BUILD_MANIFEST" ]]; then
     raw=$(runner_read_stage_verdict_raw "$ZBUILD_STATE_DIR" "$BUILD_MANIFEST" "build" 0 2>/dev/null || echo "missing")
     assert_eq "runner_read_stage_verdict_raw returns 'pass' for new empty_diff format" "pass" "$raw"
@@ -201,6 +201,8 @@ apply_scope_redaction() { local in="$1" out="$2"; [[ -f "$in" ]] && cp "$in" "$o
 
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=build
 
 GUARD_REPO="$TEST_TEMP_DIR/guard-repo"
 mkdir -p "$GUARD_REPO/tests/unit"

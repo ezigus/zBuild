@@ -48,6 +48,8 @@ source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=design
 
 # Design's own prompt, as the stage sends it: through the real router and
 # redaction, with only the claude binary faked; it keeps the first prompt.
@@ -105,7 +107,7 @@ _RULES=(
     "- contradicts — the line cannot be true together with something else, and WHY says what and where"
     "- duplicate — only for the When: another SPEC already has this action, and WHY names it"
     "- new-owner — only on Title: the SPEC builds something new for a job that something in the code from before this change already does; the QUOTE is a line of that existing owner, as <file> | <one line of it>"
-    "- test — a step whose work is writing or changing a test: the tests are test-author's."
+    "- test — a step whose work is writing or changing a test: a test is not a design part."
     "- unhandled — a decision that relies on an outside thing it does not say how it handles."
 )
 # The check says every rule whatever it judges.

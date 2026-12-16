@@ -12,7 +12,8 @@
 #           id, question and assumption; a line inside a fenced block, and one
 #           missing a part, is not a question
 # Q2 [code] the live run-status comment shows each question while the run is
-#           still running
+#           still running (D-3: design's questions are its records, so its
+#           result carries them — Q2–Q5 and Q8 read them from there)
 # Q3 [code] (ADR-068 §8) the report of a failed run shows each question: the end-of-run
 #           banner and the issue's completion comment
 # Q4 [code] the PR description shows each question (ADR-040)
@@ -30,6 +31,9 @@
 # Q9 [change] (#2571) a result an earlier run left (older than this run's start)
 #            is not this run's; the status comment reads the questions with no
 #            program run (it renders on every tick)
+# Q10 [change] (D-3, decided with the user 2026-12-15; ADR-069 §12) design's
+#            result carries the questions its records hold open (data.unclear,
+#            the one form); none open, none; no design file is read for them
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -45,10 +49,9 @@ assert_not_contains() {
     if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "found: $3"; else assert_pass "$1"; fi
 }
 
-# design.md is written by the model; the UNCLEAR line is the shape its prompt
-# asks for.
-S="$TEST_TEMP_DIR/s"; mkdir -p "$S/artifacts"
-cat > "$S/artifacts/design.md" <<'EOF'
+# The parser's input (Q1): the old line form a design file held before #2678.
+P="$TEST_TEMP_DIR/p"; mkdir -p "$P"
+cat > "$P/design.md" <<'EOF'
 # Design
 
 UNCLEAR: R-2 | Does --from-stage need --resume? | it works on its own
@@ -60,8 +63,48 @@ UNCLEAR: R-7 | inside a block | not a question
 DSFLAG-1[code]: the flag works
 ```
 EOF
+
+# Design's questions are its records (#2678): made by design's own take, its
+# result by design's own writer — as a run leaves them.
+# shellcheck source=../lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+# shellcheck source=../lib/record-fixtures.sh
+source "$REPO_ROOT/tests/lib/record-fixtures.sh"
+# shellcheck source=../../plugins/agent/design/plugin.sh
+source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
+export ZBUILD_RUN_ID=r-2508 ZBUILD_STAGE_TRY=1
+export ZB_TEST_ISSUE='## Required behavior
+- **R1.** The flag is documented where users look.'
+ZB_TEST_INTAKE_RECORDS="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQFLAG-1","text":"The flag is documented where users look."}]}')"
+export ZB_TEST_INTAKE_RECORDS
+DSPEC='DSFLAG: proposed — the flag is documented
+type: spec
+tag: code
+requirements: RQFLAG-1
+parts: When: a user runs --help
+parts: Then: the flag is listed
+
+DSWIRE: proposed — none
+type: wiring
+files: none'
+DQ='DSASKQ: open — on the README <b>page</b>, or in --help?; ASSUMED: in --help
+kind: finding
+quote: The flag is documented where users look.'
+DQMD='- DSASKQ-1: "The flag is documented where users look." — on the README <b>page</b>, or in --help? — assumed: in --help'
+S="$TEST_TEMP_DIR/s"; mkdir -p "$S/artifacts"
+zb_test_design "$S/artifacts" "$DSPEC"$'\n\n'"$DQ" > /dev/null
+_design_write_outcome "$S/artifacts" pass "designed"
 EMPTY="$TEST_TEMP_DIR/e"; mkdir -p "$EMPTY/artifacts"
-printf '# Design\n\nNothing unclear.\n' > "$EMPTY/artifacts/design.md"
+zb_test_design "$EMPTY/artifacts" "$DSPEC" > /dev/null
+_design_write_outcome "$EMPTY/artifacts" pass "designed"
+
+print_test_section "Q10: design's result carries its open questions"
+assert_eq "[Q10] design's result: its open question, in the one form" \
+    '["UNCLEAR DSASKQ-1 | \"The flag is documented where users look.\" | on the README <b>page</b>, or in --help? | ASSUMED: in --help"]' \
+    "$(jq -c '.data.unclear // "none"' "$S/artifacts/design-verdict.json")"
+assert_eq "[Q10] none open: no questions in its result" "none" "$(jq -r '.data.unclear // "none"' "$EMPTY/artifacts/design-verdict.json")"
 
 print_test_section "Q1: the reader"
 if [[ -f "$REPO_ROOT/scripts/lib/unclear.sh" ]]; then
@@ -69,7 +112,7 @@ if [[ -f "$REPO_ROOT/scripts/lib/unclear.sh" ]]; then
     source "$REPO_ROOT/scripts/lib/unclear.sh"
 fi
 _q=()
-if declare -F zb_unclear_list_v >/dev/null 2>&1; then zb_unclear_list_v _q "$S/artifacts/design.md"; fi
+if declare -F zb_unclear_list_v >/dev/null 2>&1; then zb_unclear_list_v _q "$P/design.md"; fi
 assert_eq "[Q1] two well-formed questions" "2" "${#_q[@]}"
 # #2571: id, quote, readings, assumption and form — an old line's question is its readings.
 assert_eq "[Q1] id, question, assumption" $'R-2\t\tDoes --from-stage need --resume?\tit works on its own\told' "${_q[0]:-}"
@@ -130,9 +173,9 @@ EV="$S/events.jsonl"
 jq -cn '{ts:"2026-11-09T10:00:00.000Z", run_id:"r-2508", issue:2508, type:"pipeline.start", data:{run_id:"r-2508", issue:"2508"}, schema_version:1}' > "$EV"
 _b="$(ZBUILD_STATUS_NOW=2026-11-09T10:30:00Z rsc_render_body "$EV" "$S")"
 assert_contains "[Q2] a questions section while running" "$_b" "Questions design could not settle"
-assert_contains "[Q2] each question with what it assumed" "$(_shown "$_b")" "- R-2: Does --from-stage need --resume? — assumed: it works on its own"
+assert_contains "[Q2] each question with what it assumed" "$(_shown "$_b")" "$DQMD"
 assert_not_contains "[Q2] text from the model is escaped" "$_b" "<b>"
-assert_contains "[Q2] ...shown as written: escaped for markdown" "$_b" "R\\-2"
+assert_contains "[Q2] ...shown as written: escaped for markdown" "$_b" "DSASKQ\\-1"
 
 print_test_section "Q3: the report of a failed run"
 _e="$(bash -c "
@@ -146,27 +189,25 @@ _e="$(bash -c "
     _CYCLE_LAST_TERMINATED_REASON=blocking_member_failure
     _render_pipeline_end failed
 " 2>&1)"
-assert_contains "[Q3] the end-of-run banner shows each question" "$_e" "- R-2: Does --from-stage need --resume? — assumed: it works on its own"
-assert_contains "[Q3] ...as written, not escaped for markdown (a terminal shows no markdown)" "$_e" "- R-4: Is the flag <b>documented</b>? — assumed: no page is needed"
+assert_contains "[Q3] the end-of-run banner shows each question" "$_e" "$DQMD"
+assert_contains "[Q3] ...as written, not escaped for markdown (a terminal shows no markdown)" "$_e" "$DQMD"
 _o="$(open_items_outbound "$S")"
 _c="$(run_completion_body failure blocking_member_failure "" "https://x/run/1" "" "$_o" "")"
-assert_contains "[Q3] the completion comment shows each question" "$(_shown "$_c")" "- R-4: Is the flag"
-assert_contains "[Q3] ...escaped for GitHub" "$_c" "R\\-4"
+assert_contains "[Q3] the completion comment shows each question" "$(_shown "$_c")" "$DQMD"
+assert_contains "[Q3] ...escaped for GitHub" "$_c" "DSASKQ\\-1"
 
 print_test_section "Q4: the PR description"
 # shellcheck source=../../plugins/tool/pr-open/plugin.sh
 source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh" >/dev/null 2>&1
-_qmd=""
-declare -F zb_unclear_markdown >/dev/null 2>&1 && _qmd="$(zb_unclear_markdown "$S/artifacts/design.md")"
+_qmd="$(zb_unclear_markdown "$S/artifacts/design-verdict.json")"
 _pb="$(_pr_open_compose_body 2508 "" pass "src/x.sh" "" false "" "$_qmd")"
-assert_contains "[Q4] the PR description shows each question" "$(_shown "$_pb")" "- R-2: Does --from-stage need --resume? — assumed: it works on its own"
-assert_contains "[Q4] ...escaped for GitHub" "$_pb" "R\\-2"
-# The design is found among the earlier outputs by what it contains (#2364).
-jq -n --arg d "$S/artifacts/design.md" '{inputs:{design:$d}}' > "$TEST_TEMP_DIR/inputs.json"
-_pq=""
-declare -F _pr_open_questions >/dev/null 2>&1 && _pq="$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/inputs.json" _pr_open_questions)"
-assert_contains "[Q4] pr-open finds the design's questions" "$(_shown "$_pq")" "- R-4: Is the flag"
-assert_contains "[Q4] ...escaped for GitHub, as pr-open fills the description" "$_pq" "R\\-4"
+assert_contains "[Q4] the PR description shows each question" "$(_shown "$_pb")" "$DQMD"
+assert_contains "[Q4] ...escaped for GitHub" "$_pb" "DSASKQ\\-1"
+# Design's result is found among the earlier outputs, as the dispatch hands them on.
+zb_test_stage_index "$TEST_TEMP_DIR/inputs.json" "$S/artifacts"
+_pq="$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/inputs.json" _pr_open_questions)"
+assert_contains "[Q4] pr-open finds the design's questions" "$(_shown "$_pq")" "$DQMD"
+assert_contains "[Q4] ...escaped for GitHub, as pr-open fills the description" "$_pq" "DSASKQ\\-1"
 
 print_test_section "Q8: every stage's questions"
 # shellcheck source=../../scripts/lib/stage-result.sh
@@ -179,14 +220,13 @@ Q8MD='- RQCL-3: "the label is set early" — before the first stage, or before d
 _b8="$(ZBUILD_STATUS_NOW=2026-11-09T10:30:00Z rsc_render_body "$EV" "$S")"
 assert_contains "[Q8] status comment: intake's questions, under its name" "$_b8" "**Questions intake could not settle**"
 assert_contains "[Q8] ...each with its quote, readings and assumption" "$(_shown "$_b8")" "$Q8MD"
-assert_contains "[Q8] ...design's still shown" "$(_shown "$_b8")" "- R-2: Does --from-stage need --resume? — assumed: it works on its own"
+assert_contains "[Q8] ...design's still shown" "$(_shown "$_b8")" "$DQMD"
 _o8="$(open_items_outbound "$S")"
 assert_contains "[Q8] the failed run's report" "$(_shown "$_o8")" "$Q8MD"
-jq -n --arg d "$S/artifacts/design.md" --arg r "$S/artifacts/intake-result.json" '{inputs:{design:$d, intake_result:$r}}' > "$TEST_TEMP_DIR/inputs8.json"
-_pq8=""
-declare -F _pr_open_questions >/dev/null 2>&1 && _pq8="$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/inputs8.json" _pr_open_questions)"
+zb_test_stage_index "$TEST_TEMP_DIR/inputs8.json" "$S/artifacts"
+_pq8="$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/inputs8.json" _pr_open_questions)"
 assert_contains "[Q8] the PR description" "$(_shown "$_pq8")" "$Q8MD"
-assert_contains "[Q8] ...and design's" "$(_shown "$_pq8")" "- R-4: Is the flag"
+assert_contains "[Q8] ...and design's" "$(_shown "$_pq8")" "$DQMD"
 
 print_test_section "Q9: this run's, with no program run"
 mkdir -p "$S/runtime"; touch "$S/runtime/run-start"
@@ -201,7 +241,7 @@ rm -f "$S/runtime/run-start" "$S/artifacts/intake-result.json"
 print_test_section "Q5: no question, no section"
 _b0="$(ZBUILD_STATUS_NOW=2026-11-09T10:30:00Z rsc_render_body "$EV" "$EMPTY")"
 assert_not_contains "[Q5] status comment" "$_b0" "Questions design could not settle"
-assert_eq "[Q5] no markdown" "" "$(declare -F zb_unclear_markdown >/dev/null 2>&1 && zb_unclear_markdown "$EMPTY/artifacts/design.md")"
+assert_eq "[Q5] no markdown" "" "$(zb_unclear_markdown "$EMPTY/artifacts/design-verdict.json")"
 assert_not_contains "[Q5] PR description" "$(_pr_open_compose_body 2508 "" pass "src/x.sh" "" false "" "")" "Questions design"
 
 cleanup_test_env

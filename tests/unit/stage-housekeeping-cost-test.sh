@@ -7,7 +7,6 @@
 # K2 [change] stage_dispatch_mark starts nothing once its dir exists
 # K3 [change] zbuild_goal_hash starts shasum only; zbuild_goal_key adds nothing
 # K4 [guard]  …and both give the old pipelines' answers
-# K5 [change] template_stage_roles starts nothing, and lists the roles as tr did
 # K6 [change] _stage_block_rules starts no cat
 # K7 [change] _router_clear_throttle_marker starts nothing when no marker is set
 # K8 [change] _stage_io_now_short and _runner_now_short start no date, and
@@ -72,19 +71,6 @@ assert_eq "[K4] …and gives the old key" "goal-${_old_hash:0:12}" "$_k"
 assert_eq "[K4] an empty hash input still hashes the empty string" \
     "$(printf '' | command shasum -a 256 | command cut -d' ' -f1)" "$(zbuild_goal_hash '')"
 
-print_test_section "K5: template_stage_roles"
-# shellcheck source=../../core/pipeline/template.sh
-source "$REPO_ROOT/core/pipeline/template.sh"
-_TPL_STAGE_ROLES_build="builder,fixer"
-: > "$CALLS"; _wrap
-_r="$(template_stage_roles build)"
-_unwrap
-assert_eq "[K5] it starts nothing" "" "$(_calls)"
-assert_eq "[K5] …and lists each role on its own line" "$(command tr ',' '\n' <<< "builder,fixer")" "$_r"
-_TPL_STAGE_ROLES_build="solo"
-assert_eq "[K5] one role" "solo" "$(template_stage_roles build)"
-unset _TPL_STAGE_ROLES_build
-
 print_test_section "K6: _stage_block_rules"
 # shellcheck source=../../scripts/lib/stage-prompt.sh
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
@@ -117,7 +103,7 @@ unset ZBUILD_STAGE_IO_NOW_MS_OVERRIDE
 assert_eq "[K8] _stage_io_now_short starts no date" "" "$(_calls)"
 assert_eq "[K8] …and prints date -u's answer" "$_want" "$_t"
 _runner_now_ms() { printf '1792937616000'; }
-eval "$(declare -f _runner_now_short 2>/dev/null || sed -n '/^_runner_now_short() {/,/^}/p' "$REPO_ROOT/core/pipeline/runner.sh")"
+eval "$(declare -f _runner_now_short 2>/dev/null || sed -n '/^_runner_now_short() {/,/^}/p' "$REPO_ROOT/core/pipeline/runner-report.sh")"
 : > "$CALLS"; _wrap
 _t2="$(_runner_now_short)"
 _unwrap

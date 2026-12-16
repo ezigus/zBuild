@@ -6,13 +6,14 @@
 #   - cycle returns rc=1 with outcome unconverged (max_iter, plateau, divergence)
 #     — non-zero but continue
 #   - review stage runs and writes review.json (the ADR-019 fail-closed coercion path)
-#   - runner MUST set pipeline_status="failed" (NOT "complete") at the end of dispatch
+#   - the loop leaves its finding open (audit C1), so the runner MUST set
+#     pipeline_status="failed" (NOT "complete") at the end of dispatch
 #   - new event `cycle.unconverged` MUST fire with reason matching the loop's reason
 #   - stage_statuses[test]="failed" MUST be set so review's coercion has unambiguous signal
 #   - pipeline.end status=failed exactly once
 #
 # Positive control: rc=0 (converged) + review approve → status=complete (only success path).
-# Halt locks: outcome interrupted (config_invalid; blocked, #528) and outcome
+# Halt locks: outcome interrupted (config_invalid) and outcome
 # aborted (abort word sigint) → status=interrupted, review SKIPPED, main returns 1.
 #
 # #1850 (ADR-054 §4): a loop returns 0 or 1 and says how it ended on
@@ -29,6 +30,10 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "cycle fall-through → review → pipeline=failed (#527)"
 setup_test_env "cycle-fallthrough-527"
+# The fixture's leaf after the loop, review, is a stage of its own (ADR-078).
+zb_test_stages_root
+# shellcheck disable=SC2016  # ${artifact_dir} is the stage file's
+printf 'id: review\nruns: build\nid_prefix: RV\noutputs:\n  - id: review_summary\n    path: ${artifact_dir}/review-summary.md\n    type: review-summary.md@1\n    format: markdown\n    required: false\n    summary: true\n' > "$ZBUILD_STAGES_ROOT/review.yaml"
 
 # #1921 follow-up: the runner resolves repo_root from CWD, so an in-process
 # `main` snapshots into whatever repository the test stands in. These files used
@@ -51,7 +56,6 @@ _ZB_REPO="$(zb_test_repo btc-fallthrough)"
 # events location (runner.sh L887) — events land in the case's own events dir.
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_CYCLES_ENABLED=1
-export ZBUILD_CONTRACT_VALIDATOR=warn
 export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/_source_once_events"
 # runner.sh runs `set -e`; isolate the one-time source so a transient nonzero
@@ -118,6 +122,9 @@ _run_case() {
             _CYCLE_LAST_TERMINATED_REASON=\"$_case_reason\"
             _CYCLE_LAST_OUTCOME=\"$_case_outcome\"
             _CYCLE_LAST_ITERATIONS=3
+            # Audit C1: a loop out of rounds leaves its finding open; the run's
+            # end reads it.
+            [[ \"$_case_outcome\" == unconverged ]] && zb_test_hold_loop \"\$2/artifacts\" test change open
             [[ -n \"$_case_word\" ]] && _zbuild_abort \"$_case_word\"
             return $_case_rc
         }"
@@ -126,7 +133,6 @@ _run_case() {
         # retired `review` plugin dir is replaced by a KEEP-set dir; the synthetic
         # "review" stage name below is just the exemplar the rc→status contract is
         # driven with (cycle_orchestrator_run itself is stubbed, template-agnostic).
-        _find_plugin_for_stage() { echo "$REPO_ROOT/plugins/agent/build"; }
         # Stub manifest verdict reader.
         eval "runner_read_stage_verdict() {
             local stage=\"\$3\"
@@ -285,18 +291,6 @@ if _require_state "E" "$E_DIR"; then
         "null" "$(jq -r '.stage_statuses.review // "null"' "$E_STATE" 2>/dev/null)"
     assert_eq "E: main returns 1 on the halt (#1850: never a reason code)" \
         "1" "$(cat "$E_DIR/runner.rc" 2>/dev/null)"
-fi
-
-# ─── Case F: interrupted (blocked, #528) — halt, review SKIPPED, status=interrupted
-F_DIR="$(_run_case_resilient 1 interrupted "blocked" "" "approve")"
-F_STATE="$F_DIR/state/pipeline-state.json"
-if _require_state "F" "$F_DIR"; then
-    assert_eq "F: interrupted/blocked (#528) → status=interrupted" \
-        "interrupted" "$(jq -r '.status' "$F_STATE" 2>/dev/null)"
-    assert_eq "F: review SKIPPED on the blocked halt path" \
-        "null" "$(jq -r '.stage_statuses.review // "null"' "$F_STATE" 2>/dev/null)"
-    assert_eq "F: main returns 1 on the halt (#1850: never a reason code)" \
-        "1" "$(cat "$F_DIR/runner.rc" 2>/dev/null)"
 fi
 
 # ─── Case G: aborted (abort word sigint) — halt, review SKIPPED ───────────────

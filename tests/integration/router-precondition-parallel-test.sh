@@ -2,7 +2,7 @@
 # Tests: core/router/route.sh — redaction by construction is PARALLEL-SAFE
 # (ADR-043 + ADR-039 §3).
 #
-# Parallel-group members (core/pipeline/parallel-orchestrator.sh) run
+# A map's stages (core/pipeline/strategies/map.sh) run
 # concurrently and emit interleaved events to the SHARED run-level event log.
 # Under ADR-043 the router redacts each member's prompt by construction: the
 # per-stage "already redacted?" check (scoped to ZBUILD_CURRENT_STAGE, stamped

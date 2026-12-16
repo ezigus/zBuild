@@ -44,7 +44,6 @@ defaults:
 flow:
   - probe
 probe:
-  roles: [probe]
 YAML
 load_template "$TPL" >/dev/null 2>&1
 

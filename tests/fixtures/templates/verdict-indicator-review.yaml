@@ -9,4 +9,3 @@ defaults:
 stages:
   - id: review
     gate: auto
-    roles: [reviewer]

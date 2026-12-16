@@ -36,16 +36,20 @@ _ROUTE_GH_BIN="" _ROUTE_GH_SECRET_DIR=""
 # guards of core/router/tool-hook.sh). Worked out once per stage, call and provider. rc 2,
 # saying why, when the call cannot be made.
 _route_call_tools_prepare() {
-    local call="${ZBUILD_ROUTE_CALL:-main}" dir="${ZBUILD_PLUGIN_DIR:-}" p="${_ROUTE_PROVIDER:-anthropic}"
+    local call="${ZBUILD_ROUTE_CALL:-main}" sf="" p="${_ROUTE_PROVIDER:-anthropic}"
     local base="${ZBUILD_ROUTE_BASE_CODE:-}" repo="${ZBUILD_REPO_ROOT:-$PWD}"
-    local key="$dir|$call|$p|$base|$repo|${_TPL_SOURCE_FILE:-}|${ZBUILD_STAGE_SCRATCH:-}"
+    # ADR-078: a stage's calls are in its stage file.
+    declare -F zb_stage_file_v >/dev/null 2>&1 || source "$_CALL_TOOLS_DIR/../../scripts/lib/item-ids.sh"
+    zb_stage_file_v sf
+    local key="$sf|$call|$p|$base|$repo|${_TPL_SOURCE_FILE:-}|${ZBUILD_STAGE_SCRATCH:-}"
     [[ "$key" == "$_ROUTE_TOOLS_KEY" ]] && return 0
     _ROUTE_TOOLS_KEY="" _ROUTE_TOOL_ARGS=() _ROUTE_HOOK_FLAGS=() _ROUTE_CALL_WORDS="" _ROUTE_CALL_NAME="$call"
     _ROUTE_GH_BIN="" _ROUTE_GH_SECRET_DIR=""
     local words="" why=""
-    if [[ -n "$dir" ]] && ! manifest_call_words_v words "$dir/manifest.yaml" "$call"; then
+    if [[ -n "$sf" ]] && ! manifest_call_words_v words "$sf" "$call"; then
+        local _sfn="${sf##*/}"
         _route_call_refused "$call" undeclared \
-            "the ${dir##*/} manifest does not list a model call named '$call' under calls:"
+            "the stage file of ${_sfn%.yaml} does not list a model call named '$call' under calls:"
         return 2
     fi
     local fn="provider_${p//-/_}_tool_args" tmp args_f why_f
@@ -177,7 +181,7 @@ route_calls_unsupported_v() {
                 why="$("$fn" ${_ws[@]+"${_ws[@]}"} 2>&1 >/dev/null)"
                 : "${why:=provider '$pv' cannot supply ${_ws[*]}}"
             fi
-            if [[ -n "$why" ]]; then local _d="${mf%/manifest.yaml}"; _rcu+="${_d##*/} call $name: ${why%$'\n'}"$'\n'; fi
+            if [[ -n "$why" ]]; then local _d="${mf%/manifest.yaml}"; _d="${_d##*/}"; _rcu+="${_d%.yaml} call $name: ${why%$'\n'}"$'\n'; fi
         done <<< "$calls"
     done
     return 0

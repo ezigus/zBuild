@@ -1,6 +1,6 @@
 # ADR-025: Abort Propagation Contract
 
-**Status:** Accepted
+**Status:** Accepted; amended 2026-12-13 (#2737, ADR-078 §6: the parallel group and its signal handler are gone)
 **Date:** 2026-06-04
 **Accepted:** 2026-06-04 (Wave 15-B #684 ships the helpers + dispatch-site conversion)
 **Depends on:** ADR-006 (resume contract), ADR-024 (subprocess env isolation — sentinel-file precedent)
@@ -364,7 +364,7 @@ ADR-054 §4 makes exit codes binary everywhere, the engine's own paths included.
 
 - **An abort is recorded once, as a word:** `sigint`, `sigterm`, `cycle_abort`, `llm_unavailable`, `llm_rate_limited`, `scope_too_large`, `timed_out`, or `github_login_rejected` (#2589: a signal sent because GitHub rejected the run's login). It is held in the process (`_ZB_ABORT_REASON`) and written into the sentinel `${ZBUILD_STATE_DIR}/.abort.signal`, which still crosses subshells and env scrubs (ADR-024). The first recorded abort wins. An empty sentinel reads as `sigint`. The run-level watchdog writes `timed_out` before sending SIGTERM to the process group; first-wins preserves `timed_out` over the `sigterm` that the runner's signal trap would otherwise record.
 - **The helpers return 0 or 1.** `_zbuild_abort <word>` records and returns 1; `_zbuild_abort_reason` reads the word back (from the sentinel when this process has none); `_zbuild_check_abort` is 1 when an abort is recorded; `_zbuild_propagate_abort <rc>` is 1 only when the child failed *and* an abort is recorded. `_zbuild_arm_abort_sentinel [word]` records (default `sigint`); disarming clears both channels.
-- **Every signal handler records the word:** the runner's (`_runner_signal_trap`), the cycle's (`_cycle_on_signal`) and the parallel group's (`_parallel_on_signal`). An `abort_when` match records `cycle_abort`; an unavailable model records `llm_unavailable` / `llm_rate_limited`.
+- **Every signal handler records the word:** the runner's (`_runner_signal_trap`), and the cycle's (`_cycle_on_signal`); the parallel group's is gone with it (ADR-078 §6, 2026-12-13). An unavailable model records `llm_unavailable` / `llm_rate_limited`.
 - **The runner ends on the word**, in one place (`_runner_end_on_abort`): `sigint` / `sigterm` / `cycle_abort` → status `interrupted`; `llm_unavailable` / `llm_rate_limited` / `scope_too_large` → status `aborted`. `pipeline.aborted` carries the word as its reason. The process exits 1 — the signal is in that reason, not in 130 or 143.
 
 The dispatch-site contract is unchanged in shape: pre-flight `_zbuild_check_abort || return 1`, post-flight `_zbuild_propagate_abort $? || return 1`.
@@ -379,10 +379,9 @@ The dispatch-site contract is unchanged in shape: pre-flight `_zbuild_check_abor
 
 - Decision, both layers (#1850: the abort is recorded once as a word, in-process and in the sentinel; the first wins; every helper returns 0 or 1; no state dir → in-process only) → `tests/unit/abort-propagation-test.sh` A1–A9
 - Dispatch site contract — the cycle orchestrator (pre-flight before each member, post-flight after a leaf; the signal handler records the word; a leaf abort ends the loop `aborted` with its reason) → `tests/unit/core-pipeline-cycle-orchestrator-run-test.sh` T9, T14
-- Dispatch site contract — the parallel group (a signal kills the in-flight members, records its word, and the group returns 1) → `tests/integration/parallel-orchestrator-test.sh` T4
 - #1850 (the runner ends on the word: status and `pipeline.aborted` reason per word; `main` returns 1) → `tests/unit/runner-cycle-rc-action-mapping-test.sh`
 - No engine path returns or reads an abort rc (130, 143, 6, 9, 10) → `tests/unit/dispatch-rc-guard-test.sh` SPEC-1, SPEC-16
-- Dispatch site contract — the pre-flight sits at the hook call itself, in both dispatch boundaries (a retry after a wait, and each parallel member, never start once an abort is recorded) → `tests/unit/dispatch-rc-guard-test.sh` SPEC-17
+- Dispatch site contract — the pre-flight sits at the hook call itself, in the dispatch boundary (a retry after a wait never starts once an abort is recorded) → `tests/unit/dispatch-rc-guard-test.sh` SPEC-17
 - Cleanup contract (the EXIT trap clears the sentinel; `pipeline.aborted reason=sigint` on Ctrl-C) → `tests/integration/full-pipeline-sigint-test.sh`
 - SIGTERM extension (`reason=sigterm`) → `tests/integration/sigterm-aborts-pipeline-test.sh`
 - Resume clears a stale sentinel before the first pre-flight → `tests/integration/resume-after-sigint-test.sh`

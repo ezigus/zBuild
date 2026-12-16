@@ -39,7 +39,10 @@ install_template_overlay "$OVERLAY_REPO" broken-contract-summary
 # The copies source ../../../{core,scripts}, so those sit beside them as links.
 mkdir -p "$TEST_TEMP_DIR/plugins"; cp -R "$REPO_ROOT/plugins/." "$TEST_TEMP_DIR/plugins/"
 for _d in core scripts config; do ln -s "$REPO_ROOT/$_d" "$TEST_TEMP_DIR/$_d"; done
-mock_plugin_factory "no-summary" "tool" 0 "" "no_summary" >/dev/null
+_ns_dir="$(mock_plugin_factory "no-summary" "tool" 0 "")"
+# The factory's stage states what it did; this one must not (the violation).
+sed -i.bak '/^  - id: no_summary_summary$/,/^    summary: true$/d' "$_ns_dir/manifest.yaml"
+zb_test_stage_of "$_ns_dir/manifest.yaml"
 export ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 
 export ZBUILD_STATE_DIR="$TEST_TEMP_DIR/state"
@@ -56,7 +59,6 @@ rm -f "$ZBUILD_STATE_FILE"
 DRIVER="$TEST_TEMP_DIR/driver.sh"
 cat > "$DRIVER" <<DRV
 set +e
-unset ZBUILD_CONTRACT_VALIDATOR
 source "$REPO_ROOT/core/pipeline/runner.sh"
 set +e
 main "\$@"

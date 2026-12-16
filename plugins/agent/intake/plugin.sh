@@ -20,14 +20,17 @@ source "$_INTAKE_ROOT/core/output/stage-io.sh"
 
 # shellcheck source=lib/sanitize.sh
 source "$_INTAKE_DIR/lib/sanitize.sh"
-# shellcheck source=lib/issue-state.sh
-source "$_INTAKE_DIR/lib/issue-state.sh"
+# Audit D2/D3: the issue as hydrate read it, found by what it holds.
+# shellcheck source=../../../scripts/lib/earlier-output.sh
+declare -F earlier_issue_read_v >/dev/null 2>&1 || source "$_INTAKE_ROOT/scripts/lib/earlier-output.sh"
 # #2445: intake writes the requirement list with a model call (its prompt
 # composed and redacted by the engine's router, like every stage's).
 # shellcheck source=../../../core/router/route.sh
 source "$_INTAKE_ROOT/core/router/route.sh"
 # shellcheck source=lib/requirements.sh
 source "$_INTAKE_DIR/lib/requirements.sh"
+# shellcheck source=lib/repo-check.sh
+source "$_INTAKE_DIR/lib/repo-check.sh"
 # shellcheck source=../../../scripts/lib/stage-result.sh
 source "$_INTAKE_ROOT/scripts/lib/stage-result.sh"
 
@@ -46,7 +49,7 @@ _intake_pass_summary_write() {
     if [[ -n "$rec" && -s "$rec" ]]; then
         # #2550 (ADR-070 §1): a limit is counted and listed apart.
         local _o
-        _o="$(jq -r "$ZB_REC_JQ"'def words: rec_words;
+        _o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'def words: rec_words;
             [.records[]? | select(.kind == "requirement" and .state != "removed")] as $r
             | ($r | map(select(.fields.limit != true)) | "\(length) requirement(s): \(map(.id) | join(", "))")
               + ($r | map(select(.fields.limit == true)) | if length > 0 then "; \(length) limit(s): \(map(.id) | join(", "))" else "" end),
@@ -96,20 +99,6 @@ _intake_on_signal() {
     exit 1
 }
 
-# _intake_compose_goal <issue_json> — the issue's title and body. No stage
-# reads the issue's comments (decided with the user 2026-12-06, #2678).
-_intake_compose_goal() {
-    local json="${1-}" head
-    [[ -n "$json" ]] || return 1
-    head="$(jq -r '
-        (.title // "") as $t | (.body // "") as $b
-        | if ($t | length) == 0 then ""
-          elif ($b | length) == 0 then $t
-          else $t + "\n\n" + $b end' <<< "$json" 2>/dev/null)" || return 1
-    [[ -n "$head" ]] || return 1
-    printf '%s' "$head"
-}
-
 # _intake_result_data_v <var> <issue_text> <platform_count> <changed_json>
 # <notes> <unclear_json> <dropped_json> — intake's result data. The issue text
 # reaches jq on stdin, never as one argument (#2592, ADR-054): an issue can be
@@ -154,7 +143,7 @@ _intake_run_inner() {
     local issue="${ZBUILD_ISSUE:-0}"
     # #2306 (ADR-070 §2): only an issue has a requirement list; a list left by an
     # earlier run must not be read as this run's.
-    local _raw_json="" fetched_ok="" _req_written=""
+    local _raw_json="" fetched_ok="" _req_written="" _intake_texts=""
     # #2460, #2462: the last run's list is where the writing call starts. It is
     # intake's records (#2678), which are never started again (ADR-077 §5): a
     # try that fails leaves them for the next; a write that fails ends intake
@@ -170,69 +159,31 @@ _intake_run_inner() {
     fi
     # #2571, #2678 (ADR-070 §1): the questions intake goes on with are its
     # open question findings, read before this try writes: its check judges them.
-    local _uqd=""; _ireq_questions_result_v _IREQ_UQ_CARRIED_JSON _uqd "${_art:+$_art/intake-records.json}"
+    local _uqd=""; zb_unclear_from_records_v _IREQ_UQ_CARRIED_JSON _uqd "${_art:+$_art/intake-records.json}"
 
     # Support --issue mode: when goal text is absent, derive it from the issue number.
     # Runner exports ZBUILD_GOAL="" in --issue runs, so we fall back rather than hard-fail.
     if [[ -z "$goal" ]]; then
         if [[ -n "$issue" && "$issue" != "0" ]]; then
-            # ADR-015 #456: refuse closed issues before fetching body.
-            local _state_rc=0
-            _intake_check_issue_state "$issue" || _state_rc=$?
-            if [[ $_state_rc -ne 0 ]]; then
-                # Closed is the operator's choice, not an outage: misconfigured.
-                _intake_write_result "$_art" "misconfigured" \
-                    "refused issue #$issue — it is not in an actionable state"
-                stage_summary_write "${_intake_art:+$_intake_art/intake-summary.md}" "intake" "fail" \
-                    "refused issue #$issue — it is not in an actionable state" \
-                    "No goal was taken in. A closed or locked issue is not work to start."
-                return 1
-            fi
-
-            # Fetch real title + body from GitHub so the plan stage has context.
-            # --jq emits "title\n\nbody" (title-only when body is null/empty).
-            # gh failure or empty result → fall back to placeholder + warn so
-            # offline/CI runs without auth still complete.
-            #
-            # Save/restore errexit via $- so callers running with `set +e`
-            # don't get -e flipped back on as a side effect.
-            local fetched="" gh_rc=0 _had_errexit=0
-            [[ $- == *e* ]] && _had_errexit=1
-            set +e
-            # #491: do NOT redirect run_captured_command's stderr — the
-            # command-kind stage-io input banner writes to fd 2 (default
-            # ZBUILD_STAGE_IO_FD) and 2>/dev/null would swallow it, breaking
-            # the ADR-015 §v4 input-before-action ordering contract.
-            # The title and body only: no stage reads the issue's comments
-            # (decided with the user 2026-12-06, #2678; #1729 had read them).
-            _raw_json="$(run_captured_command intake gh issue view "$issue" \
-                --json title,body)"
-            gh_rc=$?
-            [[ $_had_errexit -eq 1 ]] && set -e
-
-            if [[ $gh_rc -eq 0 && -n "$_raw_json" ]]; then
-                fetched="$(_intake_compose_goal "$_raw_json" 2>/dev/null || true)"
-            fi
-            if [[ $gh_rc -eq 0 && -n "$fetched" ]]; then
+            # Audit D2/D3 (decided with the user 2026-12-14): hydrate reads the
+            # issue at the start of every run — refusing a closed one, failing
+            # closed when GitHub does not answer (#1804) — and keeps its texts
+            # as issue-text records. Intake takes the issue from there and
+            # never asks GitHub: an issue run whose issue no stage read stops.
+            local fetched="" _ph=""
+            earlier_issue_read_v _raw_json fetched _intake_texts _ph 2>/dev/null || true
+            [[ -n "$_intake_texts" || -n "$_ph" ]] || fetched=""
+            if [[ -n "$fetched" && -n "$_ph" ]]; then
+                # #1804: an offline smoke run's stand-in for the issue is its
+                # goal; it holds no words of the issue, so no list is written.
+                goal="$fetched"
+            elif [[ -n "$fetched" ]]; then
                 goal="$fetched"
                 fetched_ok=1
-            elif [[ "${ZBUILD_INTAKE_ALLOW_PLACEHOLDER:-0}" == "1" ]]; then
-                # #1804: still reachable, but only when asked for. An offline
-                # smoke run is legitimate — it just has to say so.
-                warn "intake_run: gh issue view #${issue} failed (rc=${gh_rc}); using placeholder (ZBUILD_INTAKE_ALLOW_PLACEHOLDER=1)"
-                goal="GitHub issue #${issue}"
             else
-                # #1804: FAIL CLOSED. This used to warn and set the goal to the
-                # literal "GitHub issue #<N>", and the run proceeded — plan,
-                # design (up to three cycles), impact, build, test and six review
-                # lenses all executing against a goal that says nothing about
-                # what to build. Every other intake failure mode is rc=2; this
-                # one was the exception, and it produced the most expensive
-                # possible way to discover the fetch had failed.
-                error "intake_run: could not read issue #${issue} (gh rc=${gh_rc}) and no --goal was supplied — refusing to run against a goal that says nothing about what to build. Supply --goal, or set ZBUILD_INTAKE_ALLOW_PLACEHOLDER=1 for an offline smoke run."
-                # disposition-ok: GitHub (gh issue view) is not responding
-                _intake_write_result "$_art" "unavailable" \
-                    "could not read issue #${issue} from GitHub (gh rc=${gh_rc}) and no goal was supplied"
+                error "intake_run: no stage read issue #${issue}: intake takes the issue from hydrate's issue-text records, and finds none"
+                _intake_write_result "$_art" "misconfigured" \
+                    "no stage read issue #${issue}: intake takes the issue from hydrate's issue-text records, and the run's earlier outputs hold none"
                 return 1
             fi
         else
@@ -312,7 +263,7 @@ _intake_run_inner() {
     # #2306 (ADR-070 §1): the issue's requirements, numbered by the engine.
     # #2445: a model call writes it and a second checks it; a call that fails
     # ends intake with that call's outcome, so the engine can run it again.
-    if [[ -n "$fetched_ok" && -n "$_art" ]] && ! _intake_write_requirements "$_art" "$_raw_json"; then
+    if [[ -n "$fetched_ok" && -n "$_art" ]] && ! _intake_write_requirements "$_art" "$_raw_json" "$_intake_texts"; then
         if [[ -n "${_INTAKE_REQ_OUTCOME:-}" ]]; then
             # #2678: broken is the records write's (its own words); any other a model call's.
             local _irw="a model call ended $_INTAKE_REQ_OUTCOME${_INTAKE_REQ_WHY:+ — $_INTAKE_REQ_WHY}"
@@ -325,6 +276,32 @@ _intake_run_inner() {
         warn "intake_run: could not write $_art/intake-records.json — later stages judge the issue text alone"
     elif [[ -n "$fetched_ok" && -n "$_art" ]]; then
         _req_written=1
+    elif [[ -z "$issue" || "$issue" == 0 ]] && [[ -n "$_art" ]]; then
+        # A --goal run: hydrate keeps the goal as the run's text; intake states
+        # holds on it, so the loop does not wait on intake again (audit D2/D3).
+        _intake_texts="$(earlier_issue_texts_file 2>/dev/null)" || _intake_texts=""
+        if ! _ireq_texts_hold "$_art/intake-records.json" "$_intake_texts"; then
+            _intake_write_result "$_art" "${_INTAKE_REQ_OUTCOME:-broken}" "the run's goal could not be taken in: ${_INTAKE_REQ_WHY:-its holds were not written}" "{}" || true
+            return 1
+        fi
+    fi
+
+    # Audit E (ADR-074): the repository check, after the words check — on an
+    # issue's list, or a goal run's text whole. Its findings stop the run by
+    # the standard rule (intake's records stop it).
+    if [[ -n "$_art" && ( -n "$_req_written" || -z "$issue" || "$issue" == 0 ) ]]; then
+        if ! _intake_repo_check "$_art/intake-records.json" "$_intake_texts"; then
+            _intake_write_result "$_art" "$_INTAKE_REPO_OUTCOME" "the issue was not checked against the repository: $_INTAKE_REPO_REASON" "{}" || true
+            stage_summary_write "${_intake_art:+$_intake_art/intake-summary.md}" "intake" "error" \
+                "the issue was not checked against the repository ($_INTAKE_REPO_OUTCOME)" ""
+            return 1
+        fi
+        if [[ "$_INTAKE_REPO_OUTCOME" == fail ]]; then
+            _intake_write_result "$_art" fail "$_INTAKE_REPO_REASON" "{}" || return 1
+            stage_summary_write "${_intake_art:+$_intake_art/intake-summary.md}" "intake" "fail" \
+                "$_INTAKE_REPO_REASON" "$_INTAKE_REPO_BODY"
+            return 0
+        fi
     fi
 
     # #2460, #2462 (ADR-070 §2): what changed since the last run's list, by id,
@@ -347,7 +324,7 @@ _intake_run_inner() {
     # pass that wrote no list — its check never judged them — keeps those it carried.
     local _uq_json="${_IREQ_UQ_CARRIED_JSON:-[]}"; _INTAKE_UQ_DROPPED="[]" _INTAKE_UQ_NOTES=""
     if [[ -n "$_req_written" ]]; then
-        _ireq_questions_result_v _uq_json _INTAKE_UQ_DROPPED "$_art/intake-records.json"
+        zb_unclear_from_records_v _uq_json _INTAKE_UQ_DROPPED "$_art/intake-records.json"
     fi
     local _notes="${_req_written:+${_INTAKE_REQ_NOTES:-}${_INTAKE_UQ_NOTES:-}}" _n
     while IFS= read -r _n; do

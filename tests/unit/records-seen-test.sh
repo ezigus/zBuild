@@ -21,6 +21,9 @@
 # RS4 [change] the status comment's process works it out once, before its loop
 # RS5 [change] ...writing no event into the file it watches; with no template
 #              to read, its log says it cannot work them out
+# RS6 [change] a map's stages count each by its own id (#2679 R5; ADR-078: a
+#              map lists stages), and each lens's own prefix names its own lens
+#              stage, where its findings' answers go (#2679 R3)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -46,17 +49,32 @@ load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1 \
 _seen=""
 zb_records_seen_v _seen "$REPO_ROOT/plugins" "${_TPL_STAGES[@]}" "${_TPL_ALWAYS_RUN[@]}"; _rc=$?
 assert_eq "[RS1] the run's stages that see each kind, from their manifests, in the template's order" \
-    "0|change:test design-part:test-author,build finding:design,test-author,build requirement:issue-check,design,test-author test:build,test" "$_rc|$_seen"
+    "0|change:test,issue-acceptance design-part:test-author,build issue-text:intake requirement:design,test-author,issue-acceptance test:build,test" "$_rc|$_seen"
 zb_records_seen_v _seen "$REPO_ROOT/plugins" design build design test-author build
-assert_eq "[RS1] a stage named twice is listed once" "design-part:build,test-author finding:design,build,test-author requirement:design,test-author test:build" "$_seen"
+assert_eq "[RS1] a stage named twice is listed once" "design-part:build,test-author requirement:design,test-author test:build" "$_seen"
 
 # ── RS2 ──────────────────────────────────────────────────────────────────────
-zb_records_seen_v _seen "$REPO_ROOT/plugins" no-such-stage delivery_loop intake
+zb_records_seen_v _seen "$REPO_ROOT/plugins" no-such-stage delivery_loop pr
 assert_eq "[RS2] no manifest, a loop's name, a stage that sees nothing: nothing" "" "$_seen"
 _px="$TEST_TEMP_DIR/plugins"; mkdir -p "$_px/agent/judge"
 printf 'id: judge\nkind: agent\nrecords:\n  sees: [requirement, finding]\n' > "$_px/agent/judge/manifest.yaml"
+zb_test_stage_of "$_px/agent/judge/manifest.yaml"
 zb_records_seen_v _seen "$_px" judge
 assert_eq "[RS1] every kind a stage sees, kinds in name order" "finding:judge requirement:judge" "$_seen"
+
+# ── RS6 (#2679 R5) ───────────────────────────────────────────────────────────
+# A map is a mechanism: it lists stages, and each is counted by its own id once
+# it sees a kind (ADR-078).
+_pm="$TEST_TEMP_DIR/map-plugins"; mkdir -p "$_pm/agent/lensy"
+printf 'id: lensy\nkind: agent\nrecords:\n  sees: [change]\n' > "$_pm/agent/lensy/manifest.yaml"
+zb_test_stage_of "$_pm/agent/lensy/manifest.yaml"
+_sm="$( unset ZBUILD_RECORDS_SEEN; _TPL_STAGES=(lens_group); _TPL_ALWAYS_RUN=(); _TPL_MAP_ELEMENTS_lens_group=lensy
+        ZBUILD_PLUGINS_ROOT="$_pm" zb_records_seen_run_v _r; printf '%s' "$_r")"
+assert_eq "[RS6] a map's stage that sees a kind is counted, by its own id" "change:lensy" "$_sm"
+_mk=""; _fl=(); template_flow_stages_v _fl; zb_records_makers_v _mk "$REPO_ROOT/plugins" "${_fl[@]}"
+for _l in LC:correctness LP:performance LR:red-team LU:rules LS:scope LY:security LE:sre LT:tests; do
+    assert_contains "[RS6] each lens's own prefix names its own lens stage, where its findings' answers go" "$_mk" "@${_l%%:*}:lens-${_l#*:}"
+done
 
 # ── RS3 ──────────────────────────────────────────────────────────────────────
 _r=""; ZBUILD_RECORDS_SEEN="test:judge" zb_records_seen_run_v _r
@@ -64,13 +82,13 @@ assert_eq "[RS3] ZBUILD_RECORDS_SEEN when set" "test:judge" "$_r"
 unset ZBUILD_RECORDS_SEEN
 # The file named is another template, whose stages see nothing: only the loaded one gives this.
 _r=""; _TPL_SOURCE_FILE="$REPO_ROOT/config/templates/deliver.yaml" ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" zb_records_seen_run_v _r
-assert_eq "[RS3] else from the template this process has loaded" "change:test design-part:test-author,build finding:design,test-author,build requirement:issue-check,design,test-author test:build,test" "$_r"
+assert_eq "[RS3] else from the template this process has loaded" "change:test,issue-acceptance,lens-security,lens-performance,lens-red-team,lens-correctness,lens-tests,lens-scope,lens-sre,lens-rules design-part:test-author,build,lens-scope issue-text:intake requirement:design,test-author,issue-acceptance,lens-scope test:build,test,lens-security,lens-performance,lens-red-team,lens-correctness,lens-tests,lens-scope,lens-sre,lens-rules" "$_r"
 unset ZBUILD_RECORDS_SEEN
 _sc="$( _TPL_STAGES=(no-such-stage); _TPL_ALWAYS_RUN=(judge); ZBUILD_PLUGINS_ROOT="$_px" zb_records_seen_run_v _r; printf '%s' "$_r")"
 assert_eq "[RS3] the template's always-run stages count too" "finding:judge requirement:judge" "$_sc"
 _sc="$(env -u ZBUILD_RECORDS_SEEN _TPL_SOURCE_FILE="$REPO_ROOT/config/templates/simple.yaml" ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" \
     bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/scripts/lib/records-seen.sh"; _r=""; zb_records_seen_run_v _r; printf "%s|%s" "$_r" "${ZBUILD_RECORDS_SEEN-unset}"' _ "$REPO_ROOT" 2>/dev/null)"
-assert_eq "[RS3] else from the template file the runner names, kept for the next read" "change:test design-part:test-author,build finding:design,test-author,build requirement:issue-check,design,test-author test:build,test|change:test design-part:test-author,build finding:design,test-author,build requirement:issue-check,design,test-author test:build,test" "$_sc"
+assert_eq "[RS3] else from the template file the runner names, kept for the next read" "change:test,issue-acceptance,lens-security,lens-performance,lens-red-team,lens-correctness,lens-tests,lens-scope,lens-sre,lens-rules design-part:test-author,build,lens-scope issue-text:intake requirement:design,test-author,issue-acceptance,lens-scope test:build,test,lens-security,lens-performance,lens-red-team,lens-correctness,lens-tests,lens-scope,lens-sre,lens-rules|change:test,issue-acceptance,lens-security,lens-performance,lens-red-team,lens-correctness,lens-tests,lens-scope,lens-sre,lens-rules design-part:test-author,build,lens-scope issue-text:intake requirement:design,test-author,issue-acceptance,lens-scope test:build,test,lens-security,lens-performance,lens-red-team,lens-correctness,lens-tests,lens-scope,lens-sre,lens-rules" "$_sc"
 _sc="$(env -u ZBUILD_RECORDS_SEEN -u _TPL_SOURCE_FILE bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/scripts/lib/records-seen.sh"; _r=x; zb_records_seen_run_v _r; printf "%s|%s|%s" "$?" "$_r" "${ZBUILD_RECORDS_SEEN-unset}"' _ "$REPO_ROOT" 2>/dev/null)"
 assert_eq "[RS3] no template at all: rc 1, nothing kept (the reader then takes nothing as done)" "1||unset" "$_sc"
 _sc="$(env -u ZBUILD_RECORDS_SEEN _TPL_SOURCE_FILE="$TEST_TEMP_DIR/gone.yaml" bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/scripts/lib/records-seen.sh"; _r=x; zb_records_seen_run_v _r; printf "%s|%s|%s" "$?" "$_r" "${ZBUILD_RECORDS_SEEN-unset}"' _ "$REPO_ROOT" 2>/dev/null)"
@@ -88,7 +106,7 @@ _rsc() {   # <state_dir> <template or ""> — prints ZBUILD_RECORDS_SEEN after r
 }
 mkdir -p "$TEST_TEMP_DIR/sd4" "$TEST_TEMP_DIR/sd5" "$TEST_TEMP_DIR/sd6"
 : > "$TEST_TEMP_DIR/sd4/events.jsonl"; : > "$TEST_TEMP_DIR/sd5/events.jsonl"; : > "$TEST_TEMP_DIR/sd6/events.jsonl"
-assert_eq "[RS4] the status comment works it out once, before its loop" "change:test design-part:test-author,build finding:design,test-author,build requirement:issue-check,design,test-author test:build,test" \
+assert_eq "[RS4] the status comment works it out once, before its loop" "change:test,issue-acceptance,lens-security,lens-performance,lens-red-team,lens-correctness,lens-tests,lens-scope,lens-sre,lens-rules design-part:test-author,build,lens-scope issue-text:intake requirement:design,test-author,issue-acceptance,lens-scope test:build,test,lens-security,lens-performance,lens-red-team,lens-correctness,lens-tests,lens-scope,lens-sre,lens-rules" \
     "$(_rsc "$TEST_TEMP_DIR/sd4" "$REPO_ROOT/config/templates/simple.yaml")"
 
 # ── RS5 ──────────────────────────────────────────────────────────────────────

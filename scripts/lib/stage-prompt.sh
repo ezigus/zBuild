@@ -72,17 +72,13 @@ _sp_safe() {
     printf '%s' "${v//../__}"
 }
 
-# _sp_unit <stage> — the stage, plus the map element when one is dispatched, so
-# parallel elements never share a file.
+# _sp_unit <stage> — the stage's name made safe for a file name (a map member
+# is a stage of its own, ADR-078, so parallel members never share a file).
 _sp_unit() { local _spu; _sp_unit_v _spu "$1"; printf '%s' "$_spu"; }
 # _sp_unit_v <var> <stage> — the same, into <var>, with no subshell (ADR-065 §5).
 _sp_unit_v() {
-    local _spv_u="${2//[^A-Za-z0-9._-]/_}" _spv_e
-    _spv_u="${_spv_u//../__}"
-    if [[ -n "${ZBUILD_MAP_ELEMENT:-}" ]]; then
-        _spv_e="${ZBUILD_MAP_ELEMENT//[^A-Za-z0-9._-]/_}"; _spv_u+="-${_spv_e//../__}"
-    fi
-    printf -v "$1" '%s' "$_spv_u"
+    local _spv_u="${2//[^A-Za-z0-9._-]/_}"
+    printf -v "$1" '%s' "${_spv_u//../__}"
 }
 
 # stage_blocks_dir <state_dir> <stage>
@@ -117,8 +113,16 @@ _sp_manifest_scalar() {
     return 0
 }
 
+# _sp_writes_repository <manifest or stage file> — what its code may do is
+# its plugin's manifest's to say (capabilities, ADR-078 §2): the plugin being
+# dispatched (ZBUILD_PLUGIN_DIR), else the one the stage file runs.
 _sp_writes_repository() {
-    [[ "$(_sp_manifest_scalar "$1" capabilities writes_repository)" == "true" ]]
+    local _swr="${ZBUILD_PLUGIN_DIR:-}"
+    if [[ "$1" == */manifest.yaml || -z "$_swr" ]]; then
+        declare -F zb_manifest_code_dir_v >/dev/null 2>&1 || source "$_ZBUILD_SP_ROOT/scripts/lib/stages-root.sh"
+        zb_manifest_code_dir_v _swr "$1" 2>/dev/null || return 1
+    fi
+    [[ "$(_sp_manifest_scalar "$_swr/manifest.yaml" capabilities writes_repository)" == "true" ]]
 }
 
 # shellcheck source=./stage-previous-work.sh
@@ -317,14 +321,24 @@ EOF
     local _sbr_rk=""
     declare -F zb_manifest_records_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/manifest-records.sh" 2>/dev/null
     declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_rk "$manifest" creates 2>/dev/null
+    # A stage that sees kinds owes its status on each record of them it is
+    # shown: asked here, for every stage, in one wording (decided with the
+    # user 2026-12-14).
+    local _sbr_sv="" _sbr_seen=""
+    declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_sv "$manifest" sees 2>/dev/null
+    if [[ -n "$_sbr_sv" ]]; then
+        declare -F zb_record_seen_form_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-reply.sh" 2>/dev/null
+        declare -F zb_record_seen_form_v >/dev/null 2>&1 && zb_record_seen_form_v _sbr_seen "$_sbr_sv"
+        [[ -n "$_sbr_seen" ]] && _rules+="- ${_sbr_seen//$'\n'/$'\n'  }"$'\n'
+    fi
     if [[ -n "$_sbr_rk" ]]; then _sbr_fo="${_head_full}${_confirm}${_budget}${_rules}"
     else _sbr_fo="${_head_full}${_confirm}${_budget}${_rules}${_ZB_ANSWER_FORMS}"$'\n'; fi
     _sbr_fr="${_head_fresh}${_write}${_budget}${_rules}"
 }
 
-# stage_answer_forms — how a stage answers each finding it is given, in the
-# three words the engine reads (zb_answer_kind_v, ADR-068 §6). A finding with
-# none of them stays open (#2491). Read once, by the shell (ADR-065 §5).
+# stage_answer_forms — how a stage answers each finding it is given, in three
+# words (ADR-068 §6), for a stage that keeps no records; a stage that does
+# answers on its records (ADR-077). Read once, by the shell (ADR-065 §5).
 IFS= read -r -d '' _ZB_ANSWER_FORMS <<'EOF' || true
 - Answer every finding you are given under Previous work, each on its own line
   in your reply. Name it by its id, as its line there begins, before "(opened by":

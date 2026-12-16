@@ -37,6 +37,7 @@ print_test_header "test checks its own run (#2372)"
 setup_test_env "test-checks-own-run"
 
 # shellcheck source=../../plugins/tool/test/plugin.sh
+export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 export ZBUILD_TEST_CMD="printf 'unit: 1/1 passed\\n'" ZBUILD_TEST_FRAMEWORK=0
 
@@ -53,18 +54,21 @@ _run() {
     # #2517: the design's test file is written on the issue's branch, as test-author does.
     printf '{"schema_version":1}' > "$S/pipeline-state.json"
     git -C "$R" diff main HEAD > "$A/diff.patch"
-    local idx="$S/stage-inputs.json" inputs='{}'
+    # Build's change record for the diff, as a run has before test: what test's
+    # findings are about (audit D5/F22).
+    zb_test_change_record "$A" > /dev/null
+    local idx="$S/stage-inputs.json"; local -a ins=()
     if [[ -n "$2" ]]; then
         ZBUILD_RUN_ID="own-$1" ZBUILD_STAGE_TRY=1 zb_test_design "$A" "$2" > /dev/null
-        inputs="$(jq -c --arg p "$A/design-records.json" '. + {design: $p}' <<< "$inputs")"
+        ins+=("design_records=$A/design-records.json")
     fi
-    if [[ -n "$3" ]]; then printf '%s' "$3" > "$A/author-result.json"; inputs="$(jq -c --arg p "$A/author-result.json" '. + {author_result: $p}' <<< "$inputs")"; fi
-    jq -n --argjson i "$inputs" '{schema_version:2, stage:"test", inputs:$i}' > "$idx"
+    if [[ -n "$3" ]]; then printf '%s' "$3" > "$A/test-author-result.json"; ins+=("test_author_result=$A/test-author-result.json"); fi
+    zb_test_stage_index "$idx" ${ins[@]+"${ins[@]}"}
     export ZBUILD_REPO_ROOT="$R" ZBUILD_STAGE_INPUTS="$idx" ZBUILD_ARTIFACT_DIR="$A"
     export ZBUILD_EVENTS_JSONL="$d/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     ( cd "$R" && test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/test-results.json" 2>/dev/null || echo MISSING)"
-    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | "\(.text)\(if (.fields.quote // "") != "" then " — \(.fields.quote)" else "" end)"' "$A/test-records.json" 2>/dev/null || true)"
+    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | "\(.text)\(if (.fields.failure // "") != "" then " — \(.fields.failure)" else "" end)"' "$A/test-records.json" 2>/dev/null || true)"
 }
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
@@ -79,7 +83,7 @@ assert_eq "[R1] a changed assertion file fails test" "fail" "$OUTCOME"
 assert_contains "[R1] ...naming the file" "$FINDINGS" "tests/a-test.sh"
 _h="$(git -C "$R" hash-object tests/a-test.sh)"
 # #2677: in R1's folder, its fingerprint now right, R1's record closes.
-_fp "$_h" > "$TEST_TEMP_DIR/r1/state/artifacts/author-result.json"
+_fp "$_h" > "$TEST_TEMP_DIR/r1/state/artifacts/test-author-result.json"
 ( cd "$TEST_TEMP_DIR/r1/repo" && ZBUILD_REPO_ROOT="$TEST_TEMP_DIR/r1/repo" ZBUILD_ARTIFACT_DIR="$TEST_TEMP_DIR/r1/state/artifacts" \
     ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/r1/state/stage-inputs.json" test_run test "$TEST_TEMP_DIR/r1/state/pipeline-state.json" ) >/dev/null 2>&1
 assert_eq "[R2] the file checked again and unchanged closes its record (#2677)" "closed" \
@@ -102,7 +106,7 @@ assert_contains "[R4] ...the finding one of test's records" "$FINDINGS" "DSAPPH-
 assert_eq "[R4] ...and no findings list in the check's result" "null" "$(jq -c '.data.findings' "$A/acceptance-gate-result.json" 2>/dev/null)"
 assert_contains "[R4] ...whose reason names the check" "$(jq -r '.reason // ""' "$A/test-results.json")" "the acceptance check failed"
 # #2677: a try the check skips on (no acceptance block) checked nothing: its record stays open.
-jq -n '{schema_version:2, stage:"test", inputs:{}}' > "$S/no-design-inputs.json"
+zb_test_stage_index "$S/no-design-inputs.json"
 ( cd "$R" && ZBUILD_STAGE_INPUTS="$S/no-design-inputs.json" test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
 assert_eq "[R4] a try the check skips on leaves its record open" "open" \
     "$(jq -r '[.records[] | select(.text == "DSAPPH-1: untagged spec")][0].state' "$A/test-records.json")"
@@ -114,14 +118,14 @@ source "$REPO_ROOT/core/pipeline/input-resolve.sh"
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 # shellcheck source=../../core/pipeline/state_helpers.sh
 source "$REPO_ROOT/core/pipeline/state_helpers.sh"
-unset ZBUILD_STAGE_INPUTS
+unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS
 init_state "$S/pipeline-state.json" run-1 1 >/dev/null 2>&1
 _update_stage_status "$S/pipeline-state.json" test complete
 _zbuild_state_set_stage_verdict "$S/pipeline-state.json" test fail
 _TPL_STAGES=(test design test-author build)
 _ap="DSAPPH-1: untagged spec"
 _pw6() { local idx; idx="$(_inputs_resolve_stage "$1" "$REPO_ROOT/plugins" "$S" 2>/dev/null)"
-         _stage_block_previous_work "$1" "$S" "$REPO_ROOT/plugins" "$idx" "$R" "$REPO_ROOT/plugins/agent/$1/manifest.yaml" 2>/dev/null; }
+         _stage_block_previous_work "$1" "$S" "$REPO_ROOT/plugins" "$idx" "$R" "$REPO_ROOT/config/stages/$1.yaml" 2>/dev/null; }
 _pwd="$(_pw6 design)"; _pwb="$(_pw6 build)"; _pwt="$(_pw6 test-author)"
 assert_contains "[R6] test-author is shown the acceptance check's finding, by its record's id (#2569, #2677)" "$_pwt" "(opened by test): ${_ap:0:40}"
 assert_eq "[R6] ...once" "1" \
@@ -134,10 +138,10 @@ assert_eq "[R6] build is not shown it" "0" "$(grep -cF -- "${_ap:0:40}" <<< "$_p
 # finding: the reason is one item, not one per line (#2428 review).
 acceptance_gate_run() { stage_result_write "$ZBUILD_ARTIFACT_DIR/acceptance-gate-result.json" fail $'line one\nline two'; }
 _test_own_checks test "$S/pipeline-state.json" "$A/test-results.json" "$R" >/dev/null 2>&1
-_r7="$(jq -r '[.records[] | select(.fields.check == "acceptance: failed")] | "\(length)|\(.[0].fields.quote)|\(.[0].fields.kinds | join(","))"' "$A/test-records.json" 2>/dev/null)"
+_r7="$(jq -r '[.records[] | select(.fields.check == "acceptance: failed")] | "\(length)|\(.[0].fields.failure)|\([.[].fields.fix | splits(" +")] | unique | join(","))"' "$A/test-records.json" 2>/dev/null)"
 # #2569 (review), #2677: nothing says what must change, so every stage that can is shown it.
-assert_eq "[R7] a two-line reason is one finding, holding both lines, for every stage that can fix" \
-    "1|the acceptance check failed: line one line two|design-part,test,change" "$_r7"
+assert_eq "[R7] a two-line reason is one finding, naming every kind that can fix it, holding both lines" \
+    "1|the acceptance check failed: line one line two|change,design-part,test" "$_r7"
 
 # ── R5 ───────────────────────────────────────────────────────────────────────
 for _p in tool/shape-floor agent/spec-acceptance tool/assertion-integrity; do
@@ -146,7 +150,7 @@ done
 for _s in shape-floor acceptance-gate assertion-integrity; do
     assert_eq "[R5] simple.yaml has no $_s stage" "0" "$(grep -cE "^$_s:|- $_s\$|stage: $_s," "$REPO_ROOT/config/templates/simple.yaml" || true)"
 done
-_out="$(sed -n '/^outputs:/,/^[a-z]/p' "$REPO_ROOT/plugins/tool/test/manifest.yaml")"
+_out="$(sed -n '/^outputs:/,/^[a-z]/p' "$REPO_ROOT/config/stages/test.yaml")"
 assert_contains "[R5] test declares the acceptance check's result" "$_out" "acceptance-gate-result.json"
 assert_eq "[R5] ...and no shape-floor result (#2556)" "0" "$(grep -c 'shape-floor' <<< "$_out" || true)"
 

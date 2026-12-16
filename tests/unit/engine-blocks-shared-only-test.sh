@@ -70,6 +70,7 @@ outputs:
     format: markdown
     required: true
 MF
+zb_test_stage_of "$_P/agent/pw/manifest.yaml"
 _prev() {
     ( _TPL_STAGES=(pw)
       _stage_block_previous_work later "$_S" "$_P" "$(_inputs_resolve_stage later "$_P" "$_S")" "$_R" ) 2>/dev/null

@@ -1,13 +1,13 @@
 # ADR-021: Pipeline Cycle Semantics (Outer-Cycle Framework)
 
-**Status:** Proposed (F1) → Accepted (after F2 / #511); amended 2026-11-13 (#1805: #511 Pin 14 is retired — `--from-stage` may name a stage inside or after a cycle, and every cycle it enters starts at round 1); amended 2026-11-09 (#2508: `blocked_on_scope` is removed — build has no file list to be blocked on, ADR-030 §8)
+**Status:** Proposed (F1) → Accepted (after F2 / #511); amended 2026-12-14 (audit D, #2738: no verdict copied on an unchanged tree; a member runs when something waits on it, `--from-stage` included); amended 2026-11-13 (#1805: #511 Pin 14 is retired — `--from-stage` may name a stage inside or after a cycle, and every cycle it enters starts at round 1); amended 2026-11-09 (#2508: `blocked_on_scope` is removed — build has no file list to be blocked on, ADR-030 §8); amended 2026-12-13 (ADR-078: templates name stages; roles gone); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
 **Date:** 2026-05-30
 **Amends:** ADR-006 (resume contract), ADR-013 (canonical stage list), ADR-015 (stage-io v6), ADR-018 (Pattern 2 inner loops), ADR-020 (contract validator)
 **Amended:** 2026-11-07 (#2487) — Blocked termination: a member whose output could not be used (`unusable`) does not block; the next round runs it again.
 **Amended:** 2026-10-11 — decision point 3 and the per-iter cleanup contract (#511 Pin 8) are replaced by ADR-068 §8: the orchestrator copies nothing between iterations (a `feedback:` edge only declares a backward flow; the consumer reads the producer's latest output) and deletes no member output before re-dispatch (a result older than the member's latest dispatch is read as absent). In #1932's run the iteration copy was handed to the design's checkers after design had rewritten it.
 **Amended:** 2026-10-05 (#2032) — generic member-unfinished convergence suppression: when any iteration member carries an unfinished disposition (`timed_out`, `out_of_turns`, `interrupted`) and the `exit_when` predicate fires, convergence is suppressed and `cycle.member_unfinished.suppressed_convergence` is emitted. This joins the two existing suppressions: `cycle.build_unfinished.suppressed_convergence` (#1208) fires only when the build member is unfinished; `cycle.no_committed_changes.suppressed_convergence` (#1265) fires when an iteration would converge on zero commits. The new suppression fires for ANY member, on ANY cycle type (including design-only cycles without a build member). The `converged==0` guard prevents double-fire with the build-specific suppression. At `max_iterations` when the suppression fires, the existing #1261 exhaustion path halts with `cycle.timeout_exhausted` and `term_rc=8`.
 **Amended:** 2026-10-05 (#2296) — R2: a `stream-json` capture is judged by the CLI's own records (a refused `rate_limit_event`, the final `result` line), never by text found anywhere in it; a call cut off by its time limit is not a rate limit.
-**Amended:** 2026-09-16 (#2117) — an unchanged tree is not re-verified. When `build` reports `empty_diff` on iter ≥ 2 and the tree fingerprint (HEAD + `git status --porcelain`) equals the one recorded when the previous iteration finished all members, every later member that PASSED then is reused from that iteration (blob entry copied, artifact kept — the #511 Pin-8 pre-iteration cleanup is now per member, right before dispatch — `cycle.iteration.reused` emitted, no dispatch). A member that FAILED re-runs so its iter-aware escalation (#1711, #2097) sees `ZBUILD_CYCLE_ITER` advance; (since #2144 a test pass is always full-suite confirmed by the stage itself, so no run mode is read here). The #1208 "run all tries" contract is intact — iterations still run; they no longer re-verify. #1840 spent 45 min of tests and a 68-min gate on each of three identical trees.
+**Amended:** 2026-09-16 (#2117, superseded 2026-12-14 by the audit D amendment below: no verdict is copied) — an unchanged tree is not re-verified. When `build` reports `empty_diff` on iter ≥ 2 and the tree fingerprint (HEAD + `git status --porcelain`) equals the one recorded when the previous iteration finished all members, every later member that PASSED then is reused from that iteration (blob entry copied, artifact kept — the #511 Pin-8 pre-iteration cleanup is now per member, right before dispatch — `cycle.iteration.reused` emitted, no dispatch). A member that FAILED re-runs so its iter-aware escalation (#1711, #2097) sees `ZBUILD_CYCLE_ITER` advance; (since #2144 a test pass is always full-suite confirmed by the stage itself, so no run mode is read here). The #1208 "run all tries" contract is intact — iterations still run; they no longer re-verify. #1840 spent 45 min of tests and a 68-min gate on each of three identical trees.
 **Amended by:** ADR-042 — cycle members now resolve their plugin role-then-id via the shared `resolve_stage_plugin` helper, not id-only.
 **Amended by:** ADR-045 (#1217) — the terminal-rc table gains `11 = route_back`, a NON-halt **CONTINUE-with-bounded-REWIND** class (deliberately absent from the runner halt-case). The orchestrator reclassifies only a *correctable* terminal (`term_rc ∈ {2, 8}`) into rc=11 when a `route_back` predicate matches, stashing the by-severity fallback rc + target; the runner then rewinds the dispatch index to a strictly-earlier unit (bounded by a global budget, default 2 total passes) or, on budget exhaustion, restores the fallback rc and falls through to the normal by-severity handling.
 
@@ -122,7 +122,7 @@ cycles:               # NEW overlay
 *Amended 2026-10-15:* a loop that ends on several conditions (`exit_when` `all:`/`any:`) has no single
 "until" stage, so each history row's `verdict` and `status` name every condition's stage and its
 outcome — `"verdict":"design-gate=fail spec-coverage=pass"` — instead of `missing` (#1801 run
-38554963653). Enforced by `tests/unit/cycle-history-multi-exit-test.sh` H1.
+38554963653). (Its test went with the predicate, audit C1.)
 
 Older state files without `.cycle_iterations` are upgraded in-place by the
 defensive `(.cycle_iterations //= {})` init in every mutator.
@@ -335,9 +335,12 @@ so neither reason holds, and the refusal meant `--from-stage` could name only
   restores a round count (a plain resume does, ADR-006).
 - In that first round, the members before `<S>` are not dispatched and count
   with their verdicts from the run's state; `<S>` and every member after it run.
-  Later rounds run every member.
+  Later rounds run every member. *(Amended 2026-12-14, audit D: `<S>` runs and
+  the members before it count from the state, as above; a member after it, and
+  every member in later rounds, runs when something waits on it — ADR-068 §1.)*
 
-Enforced by `tests/integration/from-stage-in-cycle-test.sh` (FSIC-1–FSIC-5).
+Enforced by `tests/integration/from-stage-in-cycle-test.sh` (FSIC-1–FSIC-5);
+`tests/integration/loop-member-waits-test.sh` W6, W7 (amended 2026-12-14).
 
 ### Auto-enable + env override (#511 Pin 4)
 
@@ -407,7 +410,7 @@ emitted between `cycle.iteration.complete` and `cycle.complete reason=blocked`.
 
 **State enum extension:** `cycle_iterations[X].status ∈ {..., blocked}`.
 
-**Amended 2026-11-07 (#2487): an unusable member does not block.** A member whose verdict is `error` because its output could not be used (disposition `unusable`), after its own retry (ADR-054 §6a), is run again the next round, within `max_iterations`. It is not a stage that cannot recover. On #1805 run 42397891946 issue-acceptance's one unusable reply blocked the build loop after round 1, so build never got the round that fixes the two tests it broke. Enforced by `tests/integration/cycle-blocked-real-artifact-test.sh` C1–C3 (B1–B9 still block on `broken`).
+**Amended 2026-11-07 (#2487): an unusable member does not block.** A member whose verdict is `error` because its output could not be used (disposition `unusable`), after its own retry (ADR-054 §6a), is run again the next round, within `max_iterations`. It is not a stage that cannot recover. On #1805 run 42397891946 issue-acceptance's one unusable reply blocked the build loop after round 1, so build never got the round that fixes the two tests it broke. (Superseded by audit C1: no verdict blocks a loop; its test went with the blocked stop.)
 
 **Fail-CLOSED handling:** jq parse failure on verdicts blob → emit
 `cycle.metric.invalid metric=blocked_eval reason=jq_failed`, treat as
@@ -1017,3 +1020,19 @@ ADR-068 supersedes the rc 11 `route_back` row of this ADR's terminal table. An i
 ## Amendment 2026-11-09 (#2508) — no `blocked_on_scope`
 
 Build has no file list (ADR-030 §8): it may change any file outside the test folders, and a change inside them is put back. So a cycle has no scope request to resolve, and `blocked_on_scope` is no longer a terminal reason; the precedence list above reads `until > cycle_abort > velocity_plateau > max_iterations > plateau (tuple) > divergence > blocked > signal`. Build no longer derives a write scope from design.md.
+
+## Amendment 2026-12-12 (audit C1, ADR-077) — a loop ends by its records
+
+Superseded: a loop's `until:` predicate (§2), its history row's verdict and status read from the until stage, the termination priority list, the blocked stop on a verdict, the mid-flight and member-unfinished convergence suppression (#1208, #2032), the out-of-rounds split on test verdicts, the member `terminal` disposition stop and the no-committed-changes guard (#1265). A loop ends when nothing open waits on a stage in it, read from the records; out of rounds with something still waiting it is `unconverged`, naming what waits, and `on_max` says whether the run goes on. The run succeeds when every record is done (`complete_unconverged` is gone). See ADR-077, amendment 2026-12-12 (PR C1), and its Enforced by.
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.
+
+## Amendment 2026-12-14 (audit D-2, C8) — the plateau, divergence and velocity-plateau detectors are gone
+
+The dormant detectors (`_cycle_detect_plateau`, `_cycle_detect_velocity_plateau`, `_cycle_detect_divergence`), their window settings and their events (`cycle.plateau`, `cycle.divergence`, `cycle.plateau.skipped`) are removed: a loop ends by its records (audit C1). A template that still writes `plateau:`, `divergence:` or `velocity_plateau:` on a loop is refused at load, naming the key, as `exit_when`, `until` and `abort_when` are. What this ADR says above about those keys, detectors and events is history.
+
+## Amendment 2026-12-14 (audit D, #2738) — an unchanged tree runs only what waits
+
+Decided with the user on 2026-12-14. The #2117 amendment above (an unchanged tree is not re-verified: a member's verdict from the round that verified the tree is copied) and the #2183 report of a finding that did not reproduce are superseded. A loop's member runs when something waits on it (ADR-068 §1, amended 2026-12-14), so on a tree build did not change a member nothing waits on is not run again (`cycle.member.skipped`); one something waits on — the raiser of a finding build answered, fixed or wrong (`wrong — not reproduced: <path>`) — really runs, to check the answer. No verdict is copied from an earlier round: a copied verdict answered nothing, and the loop ran out of rounds on the finding. The fingerprint, the copied entries, `cycle.iteration.reused`, `cycle.member.not_reproduced` and build's `not_reproduced` report are gone. Enforced by `tests/unit/core-pipeline-cycle-stall-break-test.sh` SPEC-3b, SPEC-3c, SPEC-3d (not run again: skipped, nothing copied), SPEC-3f (a round in which build changes the code runs test and the gate again); `tests/unit/core-pipeline-cycle-reuse-and-route-back-test.sh` SPEC-5 (a failing test is not run again; the loop runs out naming build), SPEC-7 (build's answer runs its raiser every round), SPEC-8 (one that broke runs again); `tests/unit/cycle-member-report-test.sh` SPEC-1 (no not_reproduced list is read).

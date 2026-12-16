@@ -142,6 +142,19 @@ rc="$(_run_runner_rc_in_overlay --template runner-state-dir-minimal --issue "$_Z
 assert_eq "--dry-run → exit 0" "0" "$rc"
 assert_contains "--dry-run output mentions 'dry-run'" "$out" "dry-run"
 
+# ─── Section 11b: a map stands for its stages (ADR-078 §5) ──────────────────
+# The plan and the pre-run contract check see the stages a map lists, not the map.
+print_test_section "Section 11b: --dry-run and the contract check see a map's stages"
+printf 'id: map-dry\nname: Map dry\nextends: simple\ndefaults:\n  strategy: fanout\nflow:\n  - intake\n  - lenses\nlenses:\n  type: map\n  elements:\n    - lens-security\n    - lens-sre\n' \
+    > "$OVERLAY_REPO/.zbuild/templates/map-dry.yaml"
+out="$(_run_runner_in_overlay --template map-dry --issue "$_ZB_ID2" --dry-run)"
+assert_contains "--dry-run lists a map's stage" "$out" "stage: lens-sre"
+assert_eq "...not the map as a stage" "no" "$([[ "$out" == *"stage lenses has no stage file"* ]] && echo yes || echo no)"
+_sr11="$TEST_TEMP_DIR/stages-11b"; cp -R "$REPO_ROOT/config/stages" "$_sr11"
+sed -i.bak 's/  - id: lens_sre_result/  - id: lens_security_result/' "$_sr11/lens-sre.yaml"
+out="$(ZBUILD_STAGES_ROOT="$_sr11" _run_runner_in_overlay --template map-dry --issue "$_ZB_ID2" --dry-run)"
+assert_contains "the contract check reads a map's stages: an output id two of them declare is refused" "$out" "lens_security_result"
+
 # ─── Section 12: ZBUILD_STATE_FILE issue mismatch → exit 1 ───────────────────
 print_test_section "Section 12: ZBUILD_STATE_FILE with wrong issue → exit 1"
 

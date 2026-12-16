@@ -25,7 +25,7 @@ print_test_section "SPEC-8: build manifest declares result_contract:3 under prov
 
 _manifest_rc="$(grep -oE 'result_contract:[[:space:]]*[0-9]+' "$PLUGIN_DIR/manifest.yaml" | grep -oE '[0-9]+')"
 assert_eq "[SPEC-8] manifest provides.result_contract == 3" "3" "$_manifest_rc"
-if grep -q 'valid_verdicts' "$PLUGIN_DIR/manifest.yaml"; then
+if grep -q 'valid_verdicts' "$REPO_ROOT/config/stages/build.yaml"; then
     assert_fail "[SPEC-8] a contract-3 manifest declares no valid_verdicts" "found"
 else
     assert_pass "[SPEC-8] a contract-3 manifest declares no valid_verdicts"
@@ -75,11 +75,8 @@ EOF
 
 # ZBUILD_STAGE_INPUTS index pointing to the custom (non-default) paths.
 STAGE_INPUTS_SI="$TEST_TEMP_DIR/stage-inputs.json"
-jq -n \
-    --arg sm "$CUSTOM_SCOPE_SI" \
-    --arg pl "$CUSTOM_PLAN_SI" \
-    '{"schema_version":1,"stage":"build","inputs":{"scope_manifest":$sm,"plan":$pl}}' \
-    > "$STAGE_INPUTS_SI"
+mkdir -p "$TEST_TEMP_DIR/custom/artifacts"   # another run's folder, its scope manifest beside it
+zb_test_stage_index "$STAGE_INPUTS_SI" "$TEST_TEMP_DIR/custom/artifacts"
 
 STATEFILE_SI="$STATE_DIR_SI/state.json"
 printf '{}' > "$STATEFILE_SI"
@@ -213,14 +210,11 @@ cat > "$PLAN_JSON_S16" <<'EOF'
 EOF
 
 # Design's records with a unique marker — not at the default artifact_dir location.
-CUSTOM_DESIGN_S16="$(zb_test_design "$TEST_TEMP_DIR/custom_design_s16" $'DSSXTN: proposed — SPEC-16-UNIQUE-DESIGN-ACCEPTANCE-TEXT-MARKER\ntype: spec\ntag: code\nrequirements: RQSXTN-1\nparts: When: it runs\nparts: Then: the s16 fixture exists')"
+CUSTOM_DESIGN_S16="$(zb_test_design "$TEST_TEMP_DIR/custom_design_s16/artifacts" $'DSSXTN: proposed — SPEC-16-UNIQUE-DESIGN-ACCEPTANCE-TEXT-MARKER\ntype: spec\ntag: code\nrequirements: RQSXTN-1\nparts: When: it runs\nparts: Then: the s16 fixture exists')"
 
-# ZBUILD_STAGE_INPUTS index with .inputs.design pointing to the custom path.
+# The engine writer's index for that run, handed to build.
 STAGE_INPUTS_S16="$TEST_TEMP_DIR/stage-inputs-s16.json"
-jq -n \
-    --arg design "$CUSTOM_DESIGN_S16" \
-    '{"schema_version":1,"stage":"build","inputs":{"design":$design}}' \
-    > "$STAGE_INPUTS_S16"
+zb_test_stage_index "$STAGE_INPUTS_S16" "design_records=$CUSTOM_DESIGN_S16"
 
 REPO_S16="$(setup_build_repo "repo_s16")"
 export ZBUILD_REPO_ROOT="$REPO_S16"
@@ -322,16 +316,16 @@ print_test_section "SPEC-21: build declares its own router budget in the manifes
 # shellcheck source=../../../../core/plugin-registry/manifest-router-budget.sh
 source "$REPO_ROOT/core/plugin-registry/manifest-router-budget.sh"
 assert_eq "[SPEC-21] manifest declares config.router.timeout_s" \
-    "900" "$(manifest_router_knob "$PLUGIN_DIR/manifest.yaml" timeout_s)"
+    "900" "$(manifest_router_knob "$REPO_ROOT/config/stages/build.yaml" timeout_s)"
 assert_eq "[SPEC-21] manifest declares config.router.max_turns" \
-    "0" "$(manifest_router_knob "$PLUGIN_DIR/manifest.yaml" max_turns)"
+    "0" "$(manifest_router_knob "$REPO_ROOT/config/stages/build.yaml" max_turns)"
 # [guard] build is a cycle member: the CYCLE re-drives a timeout, so the router
 # must not also retry it, and only `plan` may opt into exhaustion retries
 # (tests/unit/stage-checkpoint-test.sh SPEC-10).
 assert_eq "[SPEC-21] manifest declares no router.retries" \
-    "" "$(manifest_router_knob "$PLUGIN_DIR/manifest.yaml" retries)"
+    "" "$(manifest_router_knob "$REPO_ROOT/config/stages/build.yaml" retries)"
 assert_eq "[SPEC-21] manifest declares no router.retry_on_exhaustion" \
-    "" "$(manifest_router_knob "$PLUGIN_DIR/manifest.yaml" retry_on_exhaustion)"
+    "" "$(manifest_router_knob "$REPO_ROOT/config/stages/build.yaml" retry_on_exhaustion)"
 
 # ─── Teardown ────────────────────────────────────────────────────────────────
 _test_cleanup_hook() { cleanup_test_env; }

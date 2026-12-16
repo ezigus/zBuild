@@ -20,8 +20,9 @@
 # I7 [change] (#2467 J5) untestable is only for a Then or an And, duplicate only
 #             for a When: another line is asked again, then left out
 # I4 [change] a none finding about a requirement is taken, not refused
-# I5 [change] a requirement found none stops design `misconfigured`, its
-#             reason naming the requirement and why, for the issue's owner
+# I5 [change] a requirement found none ends design `fail` (audit C3: no stage
+#             stops the run itself; its finding waits on intake), its reason
+#             naming the requirement and why, for the issue's owner
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -43,6 +44,7 @@ export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENT
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="design-check-instead" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 set +e
 _P_FILE="$TEST_TEMP_DIR/prompt.txt"
@@ -55,7 +57,7 @@ requirements: RQCLAM-1
 parts: When: a run starts on an issue another runner holds
 parts: Then: the run stops
 parts: And: pipeline.refused.claimed is registered in config/event-schema.json'
-RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQCLAM-1","text":"a refused claim is reported as an event"}]}')"
+RF="$(zb_test_requirements "$TEST_TEMP_DIR/req/artifacts" '{"requirements":[{"id":"RQCLAM-1","text":"a refused claim is reported as an event"}]}')"
 _run() { : > "$_P_FILE"; _REPLY="$1"; REC="$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$DESIGN")"
     ZBUILD_REPO_ROOT="$XR" _design_validate "$REC" "$RF" "" "" "" T2
     FX="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open") | "\(.fields.check)|\(.text)"] | join("\n")' "$REC" 2>/dev/null)"; }
@@ -63,7 +65,7 @@ _f() { printf '\n\nDSCHCK: open — %s\ncheck: %s\nabout: %s\nquote: %s' "$1" "$
 OK=$'RQCLAM-1: holds — covered by DSCLAI-1'
 
 print_test_section "I1: the prompt asks what would be accepted"
-_run "$OK"$'\n\nDSCLAI-1: proposed — holds'
+_run "$OK"$'\n\nDSCLAI-1: holds — it holds'
 _P="$(tr -s '[:space:]' ' ' < "$_P_FILE")"
 assert_contains "[I1] an untestable or how finding names what a test could observe instead" "$_P" \
     "For untestable or how, ACCEPTED IF is what a test could observe after the When for the same requirement."
@@ -89,7 +91,7 @@ _run "$OK$(_f "Then: another SPEC has this action — ACCEPTED IF: one SPEC has 
 assert_eq "[I7] duplicate on a Then: asked again, then the check is unusable" "unusable" "$_DESIGN_VAL_OUTCOME"
 
 print_test_section "I4: none is read"
-_run $'DSCLAI-1: proposed — holds'"$(_f "nothing anyone could observe shows an event is reported well — ACCEPTED IF: the requirement names the event a test can see" none RQCLAM-1 "a refused claim is reported as an event")"
+_run $'DSCLAI-1: holds — it holds'"$(_f "nothing anyone could observe shows an event is reported well — ACCEPTED IF: the requirement names the event a test can see" none RQCLAM-1 "a refused claim is reported as an event")"
 assert_eq "[I4] a requirement found none is taken" "" "$_DESIGN_VAL_OUTCOME"
 assert_contains "[I4] ...kept as a finding about the requirement" "$FX" "validator:none|nothing anyone could observe"
 
@@ -98,12 +100,12 @@ print_test_section "I5: none stops design misconfigured"
 FIX="$TEST_TEMP_DIR/fix"; ART="$FIX/state/artifacts"; mkdir -p "$ART"
 git -C "$FIX" init -q >/dev/null 2>&1
 printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
-jq -n --arg r "$RF" '{inputs: {a: $r}}' > "$FIX/state/stage-inputs.json"
+zb_test_stage_index "$FIX/state/stage-inputs.json" "intake_records=$RF"
 DRAFT="$DESIGN"$'\n\nDSWIRE: proposed — the runner\ntype: wiring\nfiles: none'
-( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
+( export ZBUILD_CURRENT_STAGE=design; source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
   route_to_model() {
       if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
-          printf '%s\n' 'DSCLAI-1: proposed — holds' '' 'DSCHCK: open — nothing anyone could observe shows an event is reported well — ACCEPTED IF: the requirement names the event a test can see' 'check: none' 'about: RQCLAM-1' 'quote: a refused claim is reported as an event'
+          printf '%s\n' 'DSCLAI-1: holds — it holds' '' 'DSCHCK: open — nothing anyone could observe shows an event is reported well — ACCEPTED IF: the requirement names the event a test can see' 'check: none' 'about: RQCLAM-1' 'quote: a refused claim is reported as an event'
           return 0
       fi
       printf '%s\n' "$DRAFT"; return 0
@@ -111,7 +113,7 @@ DRAFT="$DESIGN"$'\n\nDSWIRE: proposed — the runner\ntype: wiring\nfiles: none'
   _route_loop_close_final_banner() { return 0; }
   export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json" DRAFT
   _design_stage_run_inner "$FIX/state/scope-manifest.md" "$ART" ) >/dev/null 2>&1
-assert_eq "[I5] design stops misconfigured" "misconfigured" "$(jq -r '.outcome // empty' "$ART/design-verdict.json" 2>/dev/null)"
+assert_eq "[I5] design ends fail, stopping nothing itself (audit C3)" "fail" "$(jq -r '.outcome // empty' "$ART/design-verdict.json" 2>/dev/null)"
 _reason="$(jq -r '.data.reason // .reason // empty' "$ART/design-verdict.json" 2>/dev/null)"
 assert_contains "[I5] ...naming the requirement" "$_reason" "RQCLAM-1"
 assert_contains "[I5] ...and why no test can observe it" "$_reason" "nothing anyone could observe shows an event is reported well"

@@ -24,8 +24,7 @@
 #             answer; accepting it, it closes the finding and build passes
 # BS33 [review on #2718] the check, shown build's answer, refuses the step
 #             again: the same finding stays open, never a second one
-# BS2 [R1] a step with no answer is a finding naming it; the check is not
-#          shown it
+# BS2 [R1] a step with no answer is a finding naming it; the check is not shown it
 # BS3 [R1] a "done" whose quote is not a line this branch added is refused
 #          without asking the check
 # BS4 [R1] a "done" whose quote is in a file outside the step's areas is
@@ -49,8 +48,10 @@
 #          no quote names: unusable (untraced_change), named in the rule's words
 # BS24 a second pass that changed nothing: the first pass's file is untraced
 # BS25 build raises a finding for design about its untraced-file finding: it
-#          reaches design (kinds: design-part), the file waits on design, and
+#          reaches design (fix: design-part), the file waits on design, and
 #          the try fails so the round ends
+# BS34 [audit A2, F19] a refusal raised again after it was overturned is a
+#          new record; the overturned one stays as it was
 # BS27 build cannot move its own untraced-file finding elsewhere: it stays
 #          build's, open
 # BS11 [ADR-072 §3] a check call that fails (rc 1, rc 124) is no pass: build's
@@ -132,6 +133,7 @@ type: wiring
 files: $P/plugin.sh")"
 assert_eq "[setup] design wrote two steps" "2" "$(jq '[.records[] | select(.fields.type == "step")] | length' "$DESIGN" 2>/dev/null)"
 
+export ZBUILD_CURRENT_STAGE=build   # ADR-078: the stage it runs as, whose file it reads
 # shellcheck source=../../../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
 apply_scope_redaction() { cp "$1" "$2"; }
@@ -163,19 +165,17 @@ _run() {   # <case> <build reply> [reuse] — one build try; reuse keeps the cas
 }
 _outcome() { jq -r '.outcome // "none"' "$AD/build-summary.json" 2>/dev/null || echo none; }
 # Build's open findings: "<about>|<text>", one a line.
-_findings() { jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | "\(.fields.about // [] | join(","))|\(.text)"] | join("\n")' "$AD/build-records.json" 2>/dev/null; }
+_findings() { jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | "\(.fields.about // "")|\(.text)"] | join("\n")' "$AD/build-records.json" 2>/dev/null; }
 _ncalls() { local n=0 l; while IFS= read -r l; do [[ -n "$l" ]] && n=$((n + 1)); done < "$CALLS"; printf '%s' "$n"; }
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
 _chk() {   # <code> <about> <why> — a finding of the check call's
     printf 'BUCHCK: open — %s — ACCEPTED IF: the step, in its own words\nabout: %s' "$3" "$2"
 }
-
 DONE1=$'BUAMND: done — the claim plugin\nstep: DSAMND-1\nquote: '"$P/plugin.sh | $SRC_LINE"
 DONE2=$'BURELS: done — the release helper\nstep: DSRELS-1\nquote: '"$P/release.sh | claim_release() {"
-OK2=$'BURELS-1: done — holds'
+OK2=$'BURELS-1: holds — it holds'
 # A try again changes nothing it already has: its records stand (the prompt says so).
 AGAIN=LOOP_COMPLETE
-
 # ── BS1: #1764's case ────────────────────────────────────────────────────────
 print_test_section "BS1: step 1 answered done with the plugin's source line is refused"
 JUDGE_REPLY="$(_chk x BUAMND-1 "the line sources core/claim/claim.sh, which the step says plugin.sh must not do")"$'\n\n'"$OK2"
@@ -191,7 +191,6 @@ _lacks "[BS1] step 2, which the check accepted, has no finding" "$_f" "BURELS-1|
 _ev="$(jq -c 'select(.type == "build.steps.checked")' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
 assert_eq "[BS1] the step check says it ran: two judged, one refused (ADR-073 amendment 2026-12-07)" "2|1" \
     "$(jq -r '"\(.judged // .data.judged // "")|\(.refused // .data.refused // "")"' <<< "${_ev:-{\}}" 2>/dev/null)"
-
 # ── BS28: a refused step stays refused ──────────────────────────────────────
 print_test_section "BS28: the try after a refusal, changing nothing"
 JUDGE_REPLY=""
@@ -199,11 +198,10 @@ _run bs1 "$AGAIN" reuse
 assert_eq "[BS28] a try that changes nothing after a refusal: unusable, the check not asked again" "unusable|0" "$(_outcome)|$(_ncalls)"
 assert_contains "[BS28] ...the refusal still open" "$(_findings)" "BUAMND-1|the line sources core/claim/claim.sh"
 assert_contains "[BS28] ...the step shown refused in build's summary, never held" "$(cat "$AD/build-summary.md" 2>/dev/null)" "DSAMND-1: done — $P/plugin.sh | $SRC_LINE (refused)"
-
 # ── BS32: build answers its check's refusal ─────────────────────────────────
 print_test_section "BS32: build answers its own check's refusal"
 _rid="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and .fields.check == "validator:step")][0].id' "$TEST_TEMP_DIR/bs1/build-records.json")"
-JUDGE_REPLY=$'BUAMND-1: done — holds'
+JUDGE_REPLY=$'BUAMND-1: holds — it holds'
 _run bs1 "$_rid: wrong — the source line loads claim.sh as the plugin pattern does; the step forbids only the claim logic in plugin.sh" reuse
 assert_eq "[BS32] build's answer to its check's refusal: the step judged again, in one call" "1" "$(_ncalls)"
 _jp32="$(cat "$JPROMPT" 2>/dev/null)"
@@ -211,7 +209,6 @@ assert_contains "[BS32] ...the check shown its finding" "$_jp32" "the line sourc
 assert_contains "[BS32] ...and build's answer" "$_jp32" "the step forbids only the claim logic in plugin.sh"
 assert_eq "[BS32] accepting it, the check closes the finding; build passes" "pass|closed" \
     "$(_outcome)|$(jq -r --arg i "$_rid" '.records[] | select(.id == $i) | .state' "$AD/build-records.json")"
-
 # ── BS33: refused again after build's answer ─────────────────────────────────
 print_test_section "BS33: refused again after build's answer"
 JUDGE_REPLY="$(_chk x BUAMND-1 "the line sources core/claim/claim.sh, which the step says plugin.sh must not do")"$'\n\n'"$OK2"
@@ -220,7 +217,15 @@ _rid33="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" an
 JUDGE_REPLY="$(_chk x BUAMND-1 "still: the line sources core/claim/claim.sh")"
 _run bs33 "$_rid33: wrong — the step forbids only the claim logic" reuse
 assert_eq "[BS33] refused again after build's answer: one open finding about the step, the same one" "1|$_rid33" \
-    "$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and .fields.check == "validator:step" and .fields.about[0] == "BUAMND-1")] | "\(length)|\(.[0].id)"' "$AD/build-records.json")"
+    "$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and .fields.check == "validator:step" and .fields.about == "BUAMND-1")] | "\(length)|\(.[0].id)"' "$AD/build-records.json")"
+# ── BS34: refused again after it was overturned ─────────────────────────────
+# Audit A2 (F19): an overturned refusal, refused again, is a new record.
+print_test_section "BS34: refused again after it was overturned"
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_move "$AD/build-records.json" build "$_rid33" overturned '{"text": "overturned"}' > /dev/null ) || echo "fixture: the move to overturned was refused" >&2
+JUDGE_REPLY="$(_chk x BUAMND-1 "the line still sources core/claim/claim.sh")"
+_run bs33 "BUAMND-1: done — the claim plugin, said again" reuse
+assert_eq "[BS34] refused again after it was overturned: a new record about the step; the overturned one as it was" "1|yes|overturned" \
+    "$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and .fields.check == "validator:step" and .fields.about == "BUAMND-1")] | "\(length)|\(if .[0].id != "'"$_rid33"'" then "yes" else "no" end)"' "$AD/build-records.json")|$(jq -r --arg i "$_rid33" '.records[] | select(.id == $i) | .state' "$AD/build-records.json")"
 
 # ── BS2: a step with no answer ───────────────────────────────────────────────
 print_test_section "BS2: a step with no answer is named"
@@ -246,14 +251,20 @@ assert_contains "[BS4] the finding names the step's area" "$(_findings)" "outsid
 # ── BS5: not needed ──────────────────────────────────────────────────────────
 print_test_section "BS5: a step answered not needed, with its reason, is passed on"
 NN1=$'BUAMND: done — not needed: claim_coordinator_claim already adds zbuild:claimed on the base\nstep: DSAMND-1'
-JUDGE_REPLY=$'BUAMND-1: done — holds\n\n'"$OK2"
+JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs5 "$NN1"$'\n\nBURELS: done — not needed: release.sh already removes the label\nstep: DSRELS-1'
 assert_eq "[BS5] reasons the check accepts: build passes, with no finding, after one call for both" "pass||1" "$(_outcome)|$(_findings)|$(_ncalls)"
 assert_contains "[BS5] the check is shown the reason" "$(cat "$JPROMPT" 2>/dev/null)" "release.sh already removes the label"
 assert_contains "[BS5] build's summary carries the answer" "$(cat "$AD/build-summary.md" 2>/dev/null)" \
     "DSAMND-1: not needed: claim_coordinator_claim already adds zbuild:claimed"
+# Audit E, F14 (one rule): the answer with no reason is asked again once, then
+# left out with a note; the rest is kept and judged; its step is still owed.
+JUDGE_REPLY="$OK2"
 _run bs5b $'BUAMND: done — not needed\nstep: DSAMND-1\n\n'"$DONE2"
-assert_eq "[BS5] a not needed with no reason: unusable, before the check is asked" "unusable|0" "$(_outcome)|$(_ncalls)"
+assert_eq "[BS5] a not needed with no reason: left out, never done, so the try does not pass" "no|no" \
+    "$([[ "$(_outcome)" == pass ]] && echo yes || echo no)|$(jq -r '[.records[]? | select(.kind == "change" and .fields.step == "DSAMND-1" and .state == "done")] | if length > 0 then "yes" else "no" end' "$AD/build-records.json" 2>/dev/null || echo no)"
+assert_contains "[BS5] ...with a note saying why" "$(jq -r '.notes // ""' "$AD/build-summary.json" 2>/dev/null)" "is done: quote the line that does it"
+assert_contains "[BS5] ...and the rest is kept: the other step's answer is judged" "$(cat "$JPROMPT" 2>/dev/null)" "release.sh"
 
 # ── BS15–BS17: a not-needed is judged ────────────────────────────────────────
 print_test_section "BS15: a not needed whose reason does not hold is refused"
@@ -266,7 +277,7 @@ assert_contains "[BS15] the check is shown step 1's reason" "$_jp" "used by lega
 assert_contains "[BS15] ...and step 2's line" "$_jp" "claim_release() {"
 assert_contains "[BS15] the finding is about step 1's answer, saying why" "$(_findings)" "BUAMND-1|the step says to change claim_coordinator_claim"
 print_test_section "BS16: an accepted not needed is kept"
-JUDGE_REPLY=$'BUAMND-1: done — holds\n\n'"$OK2"
+JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs16 "$NN1"$'\n\n'"$DONE2"
 assert_eq "[BS16] accepted: build passes" "pass" "$(_outcome)"
 _run bs16 "$AGAIN" reuse
@@ -278,18 +289,18 @@ assert_eq "[BS17] asked again once, then build's try is unusable" "unusable|2" "
 
 # ── BS18 / BS19 ──────────────────────────────────────────────────────────────
 print_test_section "BS18: a kept not needed is judged again when its area's code changes"
-JUDGE_REPLY=$'BUAMND-1: done — holds\n\n'"$OK2"
+JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs18 "$NN1"$'\n\n'"$DONE2"
 _run bs18 "$AGAIN" reuse
 assert_eq "[BS18] nothing changed: the check is not asked" "0" "$(_ncalls)"
 printf '%s\n' '# the label is set here' >> "$R/$P/plugin.sh"; git -C "$R" commit -qam "plugin.sh changed" >/dev/null 2>&1
-JUDGE_REPLY=$'BUAMND-1: done — holds\n\n'"$OK2"
+JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs18 "$AGAIN" reuse
 assert_eq "[BS18] step 1's area changed (step 2's folder holds it too): the check is asked again, in one call" "1" "$(_ncalls)"
 assert_contains "[BS18] ...about step 1's reason" "$(cat "$JPROMPT" 2>/dev/null)" "claim_coordinator_claim already adds zbuild:claimed"
 print_test_section "BS19: a not-needed reason is capped and is a claim to check"
 _long="$(printf 'x%.0s' {1..3000})"
-JUDGE_REPLY=$'BUAMND-1: done — holds\n\n'"$OK2"
+JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs19 $'BUAMND: done — not needed: the code already does it '"$_long"$'\nstep: DSAMND-1\n\n'"$DONE2"
 _jp="$(cat "$JPROMPT" 2>/dev/null)"
 _lacks "[BS19] the reason reaches the check cut short" "$_jp" "$(printf 'x%.0s' {1..1100})"
@@ -301,7 +312,7 @@ print_test_section "BS6: every step done and accepted passes; BS7: the answers a
 _ok_line='    gh issue edit "$1" --add-label zbuild:claimed'
 printf '%s\n' "$_ok_line" >> "$R/$P/plugin.sh"; git -C "$R" commit -qam "step 1" >/dev/null 2>&1
 DONE1_OK=$'BUAMND: done — the label\nstep: DSAMND-1\nquote: '"$P/plugin.sh | $_ok_line"
-JUDGE_REPLY=$'BUAMND-1: done — holds\n\n'"$OK2"
+JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs6 "$DONE1_OK"$'\n\n'"$DONE2"
 assert_eq "[BS6] build passes, with no finding, after one call" "pass||1" "$(_outcome)|$(_findings)|$(_ncalls)"
 _run bs6 "$AGAIN" reuse
@@ -317,7 +328,7 @@ _lacks "[BS7] ...and not step 1, whose answer still holds" "$_jp" "plugin.sh mus
 # ── BS23–BS27 (#2629, ADR-075 §2) ────────────────────────────────────────────
 print_test_section "BS23: a file the try changed in no step's areas sends build round again"
 printf '%s\n' '# a change no step asks for' >> "$R/core/claim/claim.sh"
-JUDGE_REPLY=$'BUAMND-1: done — holds\n\n'"$OK2"
+JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs23 "$DONE1_OK"$'\n\n'"$DONE2"
 assert_eq "[BS23] every step accepted, a file outside them changed: unusable, untraced_change" "unusable|untraced_change" \
     "$(_outcome)|$(jq -r '.reason // ""' "$AD/build-summary.json" 2>/dev/null)"
@@ -337,18 +348,18 @@ assert_eq "[BS24] a second pass that changed nothing: the first pass's file is s
     "$(jq -r '.reason // ""' "$AD/build-summary.json" 2>/dev/null)"
 _uid() { jq -r --arg n "$1" '[.records[]? | select(.state == "open" and (.text | startswith($n + " traces to no design step"))) | .id][0] // ""' "$AD/build-records.json" 2>/dev/null; }
 _u="$(_uid core/claim/claim.sh)"
-_run bs24 $'BUFIND: open — design must add a step whose areas hold core/claim/claim.sh\nkind: finding\nabout: '"$_u"$'\nkinds: design-part' reuse
+_run bs24 $'BUFIND: open — design must add a step whose areas hold core/claim/claim.sh\nkind: finding\nabout: '"$_u"$'\nfix: design-part' reuse
 assert_eq "[BS25] build's finding about its untraced-file finding reaches design" "open|design-part|$_u" \
-    "$(jq -r '.records[] | select(.id == "BUFIND-1") | "\(.state)|\(.fields.kinds | join(","))|\(.fields.about[0])"' "$AD/build-records.json" 2>/dev/null)"
+    "$(jq -r '.records[] | select(.id == "BUFIND-1") | "\(.state)|\(.fields.fix)|\(.fields.about)"' "$AD/build-records.json" 2>/dev/null)"
 assert_eq "[BS25] ...the file waits on design: the try fails and the round ends, so design runs" "fail|design_steps_handed_on" \
     "$(_outcome)|$(jq -r '.reason // ""' "$AD/build-summary.json" 2>/dev/null)"
 git -C "${R:?}" reset -q --hard "$_bs24_head" >/dev/null 2>&1 || true
 printf 'x\n' > "${R:?}/core/claim/stray.sh"
 _run bs27 "$DONE1_OK"$'\n\n'"$DONE2"
 _u="$(_uid core/claim/stray.sh)"
-_run bs27 "$_u: not-mine — the test must change: tests/claim-test.sh pins the old file"$'\nkinds: test' reuse
+_run bs27 "$_u: not-mine — the test must change: tests/claim-test.sh pins the old file"$'\nfix: test' reuse
 assert_eq "[BS27] build cannot move its own untraced-file finding to the test: it stays build's, open" "open|change" \
-    "$(jq -r --arg i "$_u" '.records[]? | select(.id == $i) | "\(.state)|\(.fields.kinds // [] | join(","))"' "$AD/build-records.json" 2>/dev/null)"
+    "$(jq -r --arg i "$_u" '.records[]? | select(.id == $i) | "\(.state)|\(.fields.fix)"' "$AD/build-records.json" 2>/dev/null)"
 rm -f "${R:?}/core/claim/stray.sh"; git -C "${R:?}" reset -q --hard "$_bs24_head" >/dev/null 2>&1 || true
 
 # ── BS11: a check call that fails ────────────────────────────────────────────
@@ -364,7 +375,7 @@ JUDGE_RC=0
 
 # ── BS12 / BS20 / BS22: the quote ────────────────────────────────────────────
 print_test_section "BS12: a done quote is a whole line this branch added, or a piece of one"
-JUDGE_REPLY=$'BUAMND-1: done — holds\n\n'"$OK2"
+JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs12 $'BUAMND: done — the label\nstep: DSAMND-1\nquote: '"$P/plugin.sh | --add-label zbuild:claimed"$'\n\n'"$DONE2"
 assert_eq "[BS12] a piece of one added line is taken" "pass" "$(_outcome)"
 assert_contains "[BS12] ...and judged as the whole line" "$(cat "$JPROMPT" 2>/dev/null)" "the line: $P/plugin.sh | $_ok_line"
@@ -476,7 +487,7 @@ git -C "${R:?}" reset -q --hard >/dev/null 2>&1; git -C "${R:?}" clean -qfd >/de
 print_test_section "BS10: the check call is declared, read-only, as quality-assurance"
 # shellcheck source=../../../../core/plugin-registry/manifest-calls.sh
 source "$REPO_ROOT/core/plugin-registry/manifest-calls.sh"
-_MF="$REPO_ROOT/plugins/agent/build/manifest.yaml"
+_MF="$REPO_ROOT/config/stages/build.yaml"
 _w=""; manifest_call_words_v _w "$_MF" check; _wrc=$?
 assert_eq "[BS10] build's manifest lists the call named check" "0" "$_wrc"
 _lacks "[BS10] ...which cannot edit files" "$_w" "edit-files"

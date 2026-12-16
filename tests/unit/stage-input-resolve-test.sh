@@ -11,23 +11,18 @@
 #              index simply has no entry for it (ADR-055, amended — a missing
 #              prerequisite is the stage's own check)
 #   3 [retired] the refusal that named producer, output id and consumer
-#   4 [change] a `map` producer yields a JSON ARRAY of member paths (§1.4)
+#   4 [change] each stage a map lists is indexed under its own output (ADR-078)
 #   5 [change] ${stage_io_dir}/${run_id} interpolate; ${cycle_feedback_dir} is retired
 #   6 [guard]  flag off (default) writes nothing and leaves the var unset
-#   7 [guard]  role-resolved stages resolve to the manifest DISPATCH would use
+#   7 [guard]  each stage runs the plugin its stage file names (ADR-078)
 #   8 [retired] the router's STAGE INPUTS block — the engine's Previous work
 #              carries the paths now (stage-prompt-contract-test)
 #   9 [change] a damaged output is left out of the index and announced, and the
 #              stage is still launched
 #  10 [change] an OPTIONAL damaged input is OMITTED and announced
 #  11 [guard]  the refusal is NON-RETRYABLE — no retry storm under #1887
-#  12 [change] a damaged MAP member is excluded, not carried by its siblings
-#
-# 515 lines, over CLAUDE.md's 500 guideline, deliberately: 166 of them are one
-# shared fixture (three plugin manifests, a generated consumer, the template-flow
-# globals and the dispatch helper) that all twelve specs run against. Splitting
-# the 122 lines of damage specs into a sibling file would duplicate that fixture
-# or need a new shared helper — 166 lines of duplication to save 15.
+#  12 [change] a damaged output of one of a map's stages is left out, not
+#              carried by another's
 #
 # shellcheck disable=SC2016  # SPEC-5 passes literal ${var} text as the INPUT under test
 set -uo pipefail
@@ -83,6 +78,7 @@ outputs:
     type: json
     required: false
 EOF
+zb_test_stage_of "$PROOT/tool/ir-producer/manifest.yaml"
 printf 'irp_run() { return 0; }\n' > "$PROOT/tool/ir-producer/plugin.sh"
 
 cat > "$PROOT/agent/ir-lens/manifest.yaml" <<'EOF'
@@ -92,16 +88,16 @@ kind: agent
 version: 0.0.1
 hooks:
   run: irl_run
-provides:
-  role: ir_lens
 inputs: []
-outputs:
-  - id: ir_lens_result
-    path: ${artifact_dir}/irlens-${IR_LENS_ID}.json
-    type: json
-    required: true
-    primary: true
 EOF
+# A map lists stages (ADR-078): ir-alpha and ir-beta run ir-lens, each its own
+# stage with its own output.
+for _l in alpha beta; do
+    printf 'id: ir-%s\nruns: ir-lens\noutputs:\n  - id: ir_%s_result\n    path: ${artifact_dir}/irlens-%s.json\n    type: json\n    required: true\n    primary: true\n' \
+        "$_l" "$_l" "$_l" > "$TEST_TEMP_DIR/ir-$_l.yaml"
+done
+zb_test_stages_root
+cp "$TEST_TEMP_DIR/ir-alpha.yaml" "$TEST_TEMP_DIR/ir-beta.yaml" "$ZBUILD_STAGES_ROOT/"
 printf 'irl_run() { return 0; }\n' > "$PROOT/agent/ir-lens/plugin.sh"
 
 cat > "$PROOT/tool/ir-consumer/manifest.yaml" <<'EOF'
@@ -114,7 +110,7 @@ hooks:
 inputs:
   - id: producer_out
     required: true
-  - id: ir_lens_result
+  - id: ir_alpha_result
     required: false
   - id: producer_hint
     required: false
@@ -128,6 +124,7 @@ outputs:
     required: true
     primary: true
 EOF
+zb_test_stage_of "$PROOT/tool/ir-consumer/manifest.yaml"
 
 # The entrypoint writes a SENTINEL first: SPEC-2 asserts on its absence, which
 # separates "the run failed" from "the stage was never launched".
@@ -158,9 +155,7 @@ FIXTURE
 # map group's attrs are the vars template.sh exports for a `type: map` unit.
 _TPL_STAGES=(ir-producer ir_lenses ir-consumer)
 export _TPL_STAGE_TYPE_ir_lenses="map"
-export _TPL_MAP_AS_ir_lenses="IR_LENS_ID"
-export _TPL_MAP_ELEMENTS_ir_lenses="alpha,beta"
-export _TPL_STAGE_ROLES_ir_lenses="ir_lens"
+export _TPL_MAP_ELEMENTS_ir_lenses="ir-alpha,ir-beta"
 
 CONSUMER_DIR="$PROOT/tool/ir-consumer"
 EVENTS="$TEST_TEMP_DIR/events.jsonl"
@@ -222,17 +217,13 @@ fi
 assert_eq "[SPEC-1] the index declares its schema_version" "2" \
     "$(jq -r '.schema_version' "$STATE/stage-inputs/ir-consumer.json")"
 
-# ─── SPEC-4: a map producer yields an ARRAY under one id ────────────────────
-print_test_section "4. a map producer yields a JSON array of member paths"
-_lens_type="$(jq -r '.inputs.ir_lens_result | type' "$STATE/stage-inputs/ir-consumer.json")"
-assert_eq "[SPEC-4] ir_lens_result is a JSON array" "array" "$_lens_type"
-assert_eq "[SPEC-4] one entry per map element" "2" \
-    "$(jq -r '.inputs.ir_lens_result | length' "$STATE/stage-inputs/ir-consumer.json")"
-assert_eq "[SPEC-4] the group's 'as:' var is substituted per element" \
-    "$ART/irlens-alpha.json $ART/irlens-beta.json" \
-    "$(jq -r '.inputs.ir_lens_result | join(" ")' "$STATE/stage-inputs/ir-consumer.json")"
-# [guard] a non-map producer stays a scalar — an array everywhere would satisfy
-# the assertions above while breaking every single-artifact consumer.
+# ─── SPEC-4: each stage a map lists is indexed under its own output ─────────
+print_test_section "4. each stage a map lists is indexed under its own output (ADR-078)"
+assert_eq "[SPEC-4] the map's first stage's output is indexed under its id" \
+    "$ART/irlens-alpha.json" "$(jq -r '.inputs.ir_alpha_result' "$STATE/stage-inputs/ir-consumer.json")"
+assert_eq "[SPEC-4] ...and the second's under its own" \
+    "$ART/irlens-beta.json" "$(jq -r '.inputs.ir_beta_result' "$STATE/stage-inputs/ir-consumer.json")"
+# [guard] every output is a single path, a map's stages' included.
 assert_eq "[SPEC-4] a leaf producer's input stays a scalar string" "string" \
     "$(jq -r '.inputs.producer_out | type' "$STATE/stage-inputs/ir-consumer.json")"
 
@@ -300,27 +291,18 @@ else
     assert_pass "[SPEC-6] ZBUILD_STAGE_INPUTS does not leak into the caller"
 fi
 
-# ─── SPEC-7: role-resolved stages, against the LIVE template ────────────────
-print_test_section "7. role-resolved stages resolve to the dispatch manifest"
+# ─── SPEC-7: each stage runs the plugin its stage file names ───────────────
+print_test_section "7. each stage of the live template runs the plugin its file names (ADR-078)"
 # shellcheck source=../../core/pipeline/template.sh
 source "$REPO_ROOT/core/pipeline/template.sh"
-if load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1; then
-    _m() { basename "$(dirname "$(_inputs_stage_manifest "$1" "$REPO_ROOT/plugins" 2>/dev/null || echo /none/none)")"; }
-    _c() { local p; p="$(manifest_graph_collect "$REPO_ROOT/plugins" "$1" 2>/dev/null || true)"; \
-           [[ -n "$p" ]] && basename "$(dirname "$p")" || echo "<none>"; }
-
-    # The gap: contract-validator.sh:213's id-only collect skips these two
-    # entirely and lands `pr` on pr-open, documented as unreachable at dispatch.
-    assert_eq "[SPEC-7-baseline] id-only finds no manifest for review_lenses"   "<none>" "$(_c review_lenses)"
-    assert_eq "[SPEC-7-baseline] id-only resolves pr to the unreachable pr-open" "pr-open" "$(_c pr)"
-
-    # #2372: acceptance-gate is no longer a stage (test runs the check).
-    assert_eq "[SPEC-7] review_lenses resolves to review-lens"       "review-lens"     "$(_m review_lenses)"
-    assert_eq "[SPEC-7] pr resolves to pr-delivery, not pr-open"     "pr-delivery"     "$(_m pr)"
-    # [guard] the id-matching majority is unchanged.
-    assert_eq "[SPEC-7-guard] intake still resolves to intake" "intake" "$(_m intake)"
-    assert_eq "[SPEC-7-guard] design still resolves to design" \
-        "design" "$(_m design)"
+if ZBUILD_STAGES_ROOT="$REPO_ROOT/config/stages" load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1; then
+    _m() { local d=""; ZBUILD_STAGES_ROOT="$REPO_ROOT/config/stages" zb_stage_plugin_dir_v d "$1" "$REPO_ROOT/plugins" 2>/dev/null; basename "${d:-/none}"; }
+    assert_eq "[SPEC-7] lens-security runs review-lens" "review-lens" "$(_m lens-security)"
+    assert_eq "[SPEC-7] pr runs pr-delivery, not pr-open" "pr-delivery" "$(_m pr)"
+    assert_eq "[SPEC-7] the map is no stage: it runs nothing" "none" "$(_m review_lenses)"
+    # [guard] a stage named as its plugin runs it.
+    assert_eq "[SPEC-7-guard] intake runs intake" "intake" "$(_m intake)"
+    assert_eq "[SPEC-7-guard] design runs design" "design" "$(_m design)"
 else
     assert_fail "[SPEC-7] simple.yaml loads" "load_template failed"
 fi
@@ -369,11 +351,11 @@ else
     assert_pass "[SPEC-10] the damaged optional input is not indexed"
 fi
 # [guard] omission must be SELECTIVE, or dropping everything would also pass.
-if jq -e '.inputs | has("ir_lens_result")' "$_idx10" >/dev/null 2>&1; then
+if jq -e '.inputs | has("ir_alpha_result")' "$_idx10" >/dev/null 2>&1; then
     assert_pass "[SPEC-10] a healthy optional input is still indexed"
 else
     assert_fail "[SPEC-10] a healthy optional input is still indexed" \
-        "ir_lens_result was dropped too — the check is not selective"
+        "ir_alpha_result was dropped too — the check is not selective"
 fi
 assert_eq "[SPEC-10] the run was NOT stopped by an advisory input" "0" "$_rc10"
 assert_contains "[SPEC-10] the omission is announced" \
@@ -405,10 +387,10 @@ else
         "interrupted is not retryable either — the assertion above proves nothing"
 fi
 
-# ─── SPEC-12: a damaged MAP member is excluded, not carried ─────────────────
-# A map input is a SET: without the same rule the scalar branch applies, N-1
-# broken members ride in on one healthy sibling.
-print_test_section "12. a damaged map member is excluded and announced"
+# ─── SPEC-12: a damaged output of a map's stage is left out ─────────────────
+# Each of a map's stages is indexed on its own: one stage's broken output never
+# rides in on another's health.
+print_test_section "12. a damaged output of one of a map's stages is left out and announced"
 _TPL_STAGES=(ir-producer ir_lenses ir-consumer)
 rm -f "$TEST_TEMP_DIR/irc-ran.txt" "$STATE/stage-inputs/ir-consumer.json"
 printf '{"verdict":"pass"}\n' > "$ART/producer-out.json"
@@ -419,22 +401,16 @@ printf '{"lens":'             > "$ART/irlens-beta.json"    # truncated
 
 ZBUILD_INPUTS_RESOLVE=1 ZBUILD_STATE_DIR="$STATE" _dispatch_consumer >/dev/null 2>&1
 _idx12="$STATE/stage-inputs/ir-consumer.json"
-_lens12="$(jq -r '.inputs.ir_lens_result // [] | join(" ")' "$_idx12" 2>/dev/null)"
-
-assert_eq "[SPEC-12] only the healthy member is indexed" "$ART/irlens-alpha.json" "$_lens12"
-if grep -qF 'irlens-beta.json' <<< "$_lens12"; then
-    assert_fail "[SPEC-12] the truncated member is excluded" "beta rode in on alpha's health"
-else
-    assert_pass "[SPEC-12] the truncated member is excluded"
-fi
-assert_contains "[SPEC-12] the exclusion is announced" \
-    "$(cat "$EVENTS" 2>/dev/null)" "damaged_member"
-# [guard] not vacuous — with BOTH members healthy the array keeps two entries.
+assert_eq "[SPEC-12] the healthy stage's output is indexed, the damaged one's is not" \
+    "$ART/irlens-alpha.json|" "$(jq -r '"\(.inputs.ir_alpha_result // "")|\(.inputs.ir_beta_result // "")"' "$_idx12" 2>/dev/null)"
+assert_contains "[SPEC-12] the omission is announced, naming the output" \
+    "$(grep '"stage.input.degraded"' "$EVENTS" 2>/dev/null)" "ir_beta_result"
+# [guard] not vacuous — with both healthy, both are indexed.
 printf '{"lens":"beta"}\n' > "$ART/irlens-beta.json"
 rm -f "$STATE/stage-inputs/ir-consumer.json"
 ZBUILD_INPUTS_RESOLVE=1 ZBUILD_STATE_DIR="$STATE" _dispatch_consumer >/dev/null 2>&1
-assert_eq "[SPEC-12] two healthy members both survive" "2" \
-    "$(jq -r '.inputs.ir_lens_result | length' "$STATE/stage-inputs/ir-consumer.json" 2>/dev/null)"
+assert_eq "[SPEC-12] two healthy stages' outputs both indexed" "$ART/irlens-beta.json" \
+    "$(jq -r '.inputs.ir_beta_result // empty' "$STATE/stage-inputs/ir-consumer.json" 2>/dev/null)"
 
 cleanup_test_env
 print_test_results

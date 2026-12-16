@@ -1,6 +1,6 @@
 # ADR-001: Plugin Contract
 
-**Status:** Accepted; Amended 2026-12-04 (#2677: a manifest's records: block)
+**Status:** Accepted; Amended 2026-12-09 (#2679: a map stage's elements each declare a prefix); amended 2026-12-04 (#2677: a manifest's records: block); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages); amended 2026-12-13 (ADR-078: a lens is a stage; `id_prefixes:` gone); amended 2026-12-13 (#2737, ADR-078 §6: the engine's `parallel.*` events are `map.*`).
 **Date:** 2026-05-24
 **Amended by:** ADR-042 — a stage's flow-name need not equal its manifest `id`; stage→plugin resolution is role-then-id everywhere (leaf, cycle, parallel).
 **Amended:** 2026-08-09 (#1820, ADR-054) — hook lifecycle corrected: only run and cleanup are active at the stage-dispatch layer; init and finalize are never called there. rc table superseded: plugin rc is binary (0 success, 1 error); the rc=1→recovery routing never existed. See ADR-054.
@@ -100,7 +100,7 @@ discriminator for the convergence-path invariant (ADR-040 §5/§7), independent 
 - `convergence: gate` — mechanical, **blocks** convergence (included in the gate-aggregator's
   roster-driven must-pass set). Allowed for `kind: tool` OR `kind: agent` (e.g. `acceptance-gate` is
   `kind: agent` yet mechanical — it makes no `model.route` call).
-- `convergence: advisory` — **never** blocks; must not appear on a must-pass / `exit_when` path
+- `convergence: advisory` — **never** blocks; must not appear on a must-pass path (a loop ends by its records, ADR-077 amendment C1)
   (lenses, review-aggregator).
 - *absent* — not a convergence gate; excluded from the must-pass set (work stages, the
   gate-aggregator itself).
@@ -177,7 +177,7 @@ have inherited this vocabulary anyway.
 
 ### Fail-closed scanner contract
 
-If a plugin declares `provides.artifact_type` but no artifact exists at `outputs[].path` after `run` completes with exit 0, the engine emits a synthetic blocking finding. Absent evidence IS blocking evidence. (Keepers §C.4.)
+If a plugin declares `provides.artifact_type` but no artifact exists at `outputs[].path` after `run` completes with exit 0, the engine emits a synthetic blocking finding. Absent evidence IS blocking evidence. (Keepers §C.4.) *(Amended 2026-12-15, audit F26: no findings file is written; the engine emits `plugin.contract.violated` and marks the try broken with `runtime/artifact-contract-violated` — see the amendment below.)*
 
 ### Discovery + lockfile (amended 2026-09-19 — ADR-065)
 
@@ -215,7 +215,7 @@ exactly one file, and it is always a file already in scope for the plugin being 
 **Ownership rule.** Ownership is by *namespace*, with one exception:
 
 - **Engine** (`config/event-schema.json`): `pipeline.*`, `stage.*`, `stage_io.*`, `plugin.*`, `cycle.*`,
-  `router.*`, `loop.*`, `state.*`, `registry.*`, `parallel.*`, `redaction.*`, `template.*`, `strategy.*`,
+  `router.*`, `loop.*`, `state.*`, `registry.*`, `map.*` (was `parallel.*`; ADR-078 §6, #2737), `redaction.*`, `template.*`, `strategy.*`,
   `artifact.*`, `model.*`, `cost.*`, plus the engine's contract layers —
   `orch.*` (`core/orch/contract.sh`), `memory.*` (`core/memory/contract.sh`),
   `backend.*` (`core/config/config.sh`), `detection.*` (`core/detect`), `llm.*` (`scripts/lib/llm-agent.sh`),
@@ -316,7 +316,7 @@ On #1805 run 42293991602 a SPEC and a requirement could take the same code, and 
 
 - **Every stage declares `id_prefix:`**, two capital letters, in its manifest. A stage here is every plugin of kind `agent` or `tool`, whether or not it writes ids. intake declares `RQ` and design declares `DS`.
 - **The ids a stage writes start with its prefix** (ADR-069 §1, ADR-070 §1): `RQLOOP-1` is a requirement, `DSLOOP-1` a SPEC. Two stages' ids are never the same.
-- **The engine refuses to start** when an installed stage declares no prefix, one that is not two capital letters, or one another stage declares (`zb_id_prefixes_check`, `scripts/lib/item-ids.sh`). It checks this before any stage runs, on a fresh run and a resumed one, but not on `--dry-run`, under the same `ZBUILD_CONTRACT_VALIDATOR=enforce` as the leaf check. Each problem is one line naming the manifest.
+- **The engine refuses to start** when an installed stage declares no prefix, one that is not two capital letters, or one another stage declares (`zb_id_prefixes_check`, `scripts/lib/item-ids.sh`). It checks this before any stage runs, on a fresh run and a resumed one, but not on `--dry-run`. *(Amended 2026-12-15, audit F25: always, with no switch; it was under `ZBUILD_CONTRACT_VALIDATOR=enforce`.)* Each problem is one line naming the manifest.
 - The prefix is read from the manifest index, so the check starts no process.
 
 ## Amendment 2026-12-01 (#2676) — a record's id starts with its kind's prefix (reversed 2026-12-02, #2677: below)
@@ -362,7 +362,25 @@ The 2026-12-01 amendment is reversed: there is no shared store, and a record kin
 
 A stage's manifest may say which record kinds it raises and is shown: `records:` with `creates: [kind, …]` and `sees: [kind, …]`. A stage that creates records declares its records file as an output of type `records.json@2` and has an `id_prefix`. `npm run lint` checks every manifest's block against the kinds in `config/records` (ADR-077, amended 2026-12-04).
 
+## Amendment 2026-12-09 (#2679) — a map stage's elements each declare a prefix
+
+~~A map stage whose elements each raise records declares one prefix per element (`id_prefixes:`).~~ Superseded by ADR-078 (2026-12-13): each lens is a stage with a stage file of its own, and its `id_prefix` is that file's; `id_prefixes:` is gone. Every stage file's prefix is checked with every other's before a run, as above.
+
+Enforced by: `tests/unit/template-resolvability-preflight-test.sh` SPEC-9; `tests/unit/records-seen-test.sh` RS6; `plugins/agent/review-lens/tests/review-lens-records-test.sh` LR1.
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+A stage is no longer a plugin: what a stage is (its prefix, what it takes and sees, its calls, personas, outputs and config) lives in its stage file, `config/stages/<stage>.yaml`, which names the plugin it runs with `runs:`; a manifest holds code only. `provides.role` and a template's `roles:` are gone for stages (a template giving `roles:` is refused): a marker or member resolves through its stage file, never by role. Enforced by `tests/unit/stage-files-test.sh` SF2, SF6, SF7.
+
+## Amendment 2026-12-15 (audit F, #2745) — the start-up checks have no switch; no findings file
+
+- **The engine's start-up checks are always on** (F25, decided with the user 2026-12-15): the id-prefix check, the inputs check (ADR-020), the leaf check (a stage no plugin runs) and the startup preflight (ADR-051) refuse the run whenever they find a problem. `ZBUILD_CONTRACT_VALIDATOR` is gone: there is no warn and no off.
+- **A missing, empty or non-standard output writes no findings file** (F26): the engine emits `plugin.contract.violated` (stage, plugin, expected path, reason) and writes `runtime/artifact-contract-violated`, which marks the try broken. `<stage>-<plugin>-contract-violated-findings.json` is no longer written; nothing read it.
+
 ## Enforced by
+
+- Amendment 2026-12-15 (audit F25: the start-up checks always on) — `tests/integration/contract-checks-always-on-test.sh` [F25] (a shared prefix, an input nothing makes, a stage no plugin runs and a startup preflight problem each refuse the run with the old switch set to warn and to off).
+- Amendment 2026-12-15 (audit F26: no findings file) — `tests/integration/artifact-contract-test.sh` [F26] (a missing output: the event and the broken marker, and no findings file).
 
 - Amendment 2026-12-02 (#2677: a record's id starts with the raising stage's prefix) — `tests/unit/record-file-test.sh` F2 (an id is the stage's prefix, a code and a number; a code of another prefix than the file's is refused; the kind is named, never read from the id), `tests/unit/record-view-test.sh` V2 (two files whose records share a prefix are refused).
 

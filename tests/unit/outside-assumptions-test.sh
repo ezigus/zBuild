@@ -49,6 +49,7 @@ assert_contains "[OA1] ...or the design says why it is safe" "$RULE" "the design
 
 print_test_section "OA2: design"
 (
+    export ZBUILD_CURRENT_STAGE=design; unset ZBUILD_STAGE_FILE   # as design runs (ADR-078)
     # shellcheck source=../../plugins/agent/design/plugin.sh
     source "$REPO_ROOT/plugins/agent/design/plugin.sh"
     route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt"; return 1; }
@@ -64,6 +65,7 @@ assert_contains "[OA2] ...and asks it to name each one" "$D" "Name each outside 
 
 print_test_section "OA3: build"
 # shellcheck source=../../plugins/agent/build/plugin.sh
+export ZBUILD_CURRENT_STAGE=build   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
 B="$(_flat "$(_build_compose_instructions)")"
 assert_contains "[OA3] build's prompt carries the rule" "$B" "$RULE"
@@ -78,6 +80,7 @@ assert_contains "[OA4] the lens's prompt carries the rule" "$(_flat "$(_rl_build
 
 print_test_section "OA5: design's check judges it"
 (
+    export ZBUILD_CURRENT_STAGE=design; unset ZBUILD_STAGE_FILE   # as design runs (ADR-078)
     # shellcheck source=../../plugins/agent/design/plugin.sh
     source "$REPO_ROOT/plugins/agent/design/plugin.sh"
     _P_FILE="$TEST_TEMP_DIR/check-prompt.txt"
@@ -97,11 +100,11 @@ DSWIRE: proposed — core/pipeline/runner.sh
 type: wiring
 files: core/pipeline/runner.sh')"
     RF="$(zb_test_requirements "$TEST_TEMP_DIR/oa5r" '{"requirements":[{"id":"RQCLA-1","text":"the run claims the issue"}]}')"
-    _REPLY=$'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: proposed — holds\n\nDSCHCK: open — the decision: the zbuild:claimed label is assumed to exist in the repository — ACCEPTED IF: the design names the label and how a missing one is handled\ncheck: unhandled\nabout: DSDECI-1\nquote: adding the zbuild:claimed label with gh issue edit'
+    _REPLY=$'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: holds — it holds\n\nDSCHCK: open — the decision: the zbuild:claimed label is assumed to exist in the repository — ACCEPTED IF: the design names the label and how a missing one is handled\ncheck: unhandled\nabout: DSDECI-1\nquote: adding the zbuild:claimed label with gh issue edit'
     : > "$_P_FILE"
     ZBUILD_REPO_ROOT="$XR" _design_validate "$D" "$RF" "" "" "" T2 >/dev/null >/dev/null 2>&1
     printf '%s' "$_DESIGN_VAL_OUTCOME" > "$TEST_TEMP_DIR/oa5-outcome"
-    jq -r '.records[] | select(.fields.check == "validator:unhandled" and .state == "open") | "\(.fields.about[0])|\(.text)"' "$D" > "$TEST_TEMP_DIR/oa5-findings"
+    jq -r '.records[] | select(.fields.check == "validator:unhandled" and .state == "open") | "\(.fields.about)|\(.text)"' "$D" > "$TEST_TEMP_DIR/oa5-findings"
 )
 C="$(_flat "$(cat "$TEST_TEMP_DIR/check-prompt.txt" 2>/dev/null)")"
 assert_contains "[OA5] the check's prompt carries the rule" "$C" "$RULE"
@@ -114,6 +117,7 @@ assert_contains "[OA5] ...a finding for design, about the decision" "$(cat "$TES
 
 print_test_section "OA6: issue-acceptance"
 (
+    export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)
     # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
     source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh"
     _ia_prompt "THE-ISSUE" "" "THE-CHANGE" "pass" "- R1: x" > "$TEST_TEMP_DIR/ia-prompt.txt" 2>/dev/null

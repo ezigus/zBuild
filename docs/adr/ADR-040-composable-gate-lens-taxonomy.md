@@ -1,6 +1,6 @@
 # ADR-040 — Composable gate / lens taxonomy (the convergence-path invariant)
 
-**Status:** Accepted (2026-06-27); amended 2026-12-04 (#2694, §3: the correctness lens reports a fix that leaves the outcome open; the scope lens does not report one that closes it); amended 2026-11-27 (#2639, §3: the tests lens reports a mock reply holding what our own code writes); amended 2026-11-26 (#2630, §3: a tests lens; the correctness lens keeps logic; a suspicion sends the change round once); amended 2026-11-26 (#1722, #2372 amendment: the acceptance check's closing event carries the result's outcome and reason); amended 2026-11-26 (#2615, §3: behaviour the issue asks for that no requirement covers is fix: design); amended 2026-11-22 (#2584, §3: the lens job texts ask about partial reads, data trusted without knowing its writer, calls with no timeout, what an interrupt leaves behind, tests that reach real services and Enforced-by entries; "fails loudly" means an event or a status line); amended 2026-11-16 (#2556: the shape floor is gone; a run-shaping change always runs the shape tests); amended 2026-11-15 (#2548, §3: each lens's job is its own text, ADR-038)
+**Status:** Accepted (2026-06-27); amended 2026-12-14 (audit D: a low finding fails the lens; a note is its status); amended 2026-12-09 (#2679, §3: a lens finding names the kinds that must change); amended 2026-12-04 (#2694, §3: the correctness lens reports a fix that leaves the outcome open; the scope lens does not report one that closes it); amended 2026-11-27 (#2639, §3: the tests lens reports a mock reply holding what our own code writes); amended 2026-11-26 (#2630, §3: a tests lens; the correctness lens keeps logic; a suspicion sends the change round once); amended 2026-11-26 (#1722, #2372 amendment: the acceptance check's closing event carries the result's outcome and reason); amended 2026-11-26 (#2615, §3: behaviour the issue asks for that no requirement covers is fix: design); amended 2026-11-22 (#2584, §3: the lens job texts ask about partial reads, data trusted without knowing its writer, calls with no timeout, what an interrupt leaves behind, tests that reach real services and Enforced-by entries; "fails loudly" means an event or a status line); amended 2026-11-16 (#2556: the shape floor is gone; a run-shaping change always runs the shape tests); amended 2026-11-15 (#2548, §3: each lens's job is its own text, ADR-038); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; what this ADR says of a parallel group is history, and a map runs stages at once); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
 **Related** — dispositions below are **PLANNED** (declared here, executed in later issues of EPIC #1129 alongside the code that lands the decomposition); **this PR edits no existing ADR**:
 - evolve-planned: ADR-037 (the objective-gate *monolith* decomposes into many first-class `kind: tool` gate stages + a gate-aggregator; ADR-037's two-layer invariant is preserved and made machine-enforced)
 - supersede-planned: ADR-038 (its single-stage packaging of the lens fan-out is replaced by composable `kind: agent` lens stages + a review-aggregator; the lens *content* and evidence-fed contract are kept)
@@ -255,8 +255,8 @@ wiring is present and type-correct.
   explicit, non-member `convergence: advisory` aggregator stage. Blocking parallel groups converge via
   their own `exit_when` predicate (the §5 path guard / check (A)) and need no separate aggregator stage.
   Marker resolution is id-first then by `provides.role` — the same resolution the roster-driven
-  gate-aggregator uses. Tests: `tests/integration/preflight-contract-templates-test.sh`,
-  `tests/unit/core-pipeline-template-parallel-test.sh` (the convergence lint itself was retired by #2368).
+  gate-aggregator uses. Tests: `tests/integration/preflight-contract-templates-test.sh` (the convergence lint itself was retired by #2368;
+  the parallel-group test went with `type: parallel`, #2737).
 
 The original ADR PR (issue #1143, D1) authored the ADR text only — no code/template/test changes beyond
 the two new ADR files. The taxonomy + invariant landed in later EPIC #1129 issues (the Phase 1 section
@@ -409,7 +409,7 @@ The gate aggregator no longer rolls up a fault class (ADR-068 §9); it emits the
 
 Why: on #2035 the correctness lens found that the change left a header comment stale that the issue had asked to update. The lens marked it pre-existing, pr-open printed only `findings`, and no reader ever saw it.
 
-Test: `tests/unit/pr-open-advisory-review-test.sh` SPEC-24.
+Test: `tests/unit/pr-open-advisory-review-test.sh` *(removed with what it tested)* SPEC-24.
 
 ### Amendment (2026-10-12) — the reference-input check and review-report are retired
 
@@ -477,7 +477,7 @@ Supersedes §4 and the #2301 amendment.
 - **When `ZBUILD_RUN_FLAGGED=yes`, runner.sh stops the run** at the map dispatch arm before dispatching
   further stages (#1753): no PR is opened and nothing merges unless every element finished and passed.
   The group is recorded failed, its stop message names every element that did not pass and its
-  outcome, and its `parallel.group.complete` event reads `incomplete` when an element did not finish,
+  outcome, and its `map.group.complete` event reads `incomplete` when an element did not finish,
   `fail` when one failed, `pass` otherwise.
 - **The PR body says what the PR is for:** the issue, the goal and the work items from the plan, the
   files changed since the default branch, and the test result. Review findings stay out of it.
@@ -501,7 +501,7 @@ Enforced by: `tests/unit/unclear-questions-shown-test.sh` Q4 (the PR body shows 
 When a lens fails was written into review-lens's code ("a high or critical problem the change
 introduced"). A stage's group in the template now says it: `fail_on:` lists the severities of a problem
 the change introduced that make the stage fail (`review_lenses: fail_on: [high, critical]` in simple.yaml
-and deployed.yaml). The engine passes it to the stage as `_TPL_STAGE_FAIL_ON_<stage>`; a lens with no
+and deployed.yaml; *now `[low, medium, high, critical]`, amendment 2026-12-14*). The engine passes it to the stage as `_TPL_STAGE_FAIL_ON_<stage>`; a lens with no
 list never fails. Whether a failing lens blocks anything stays the template's too (§4, #2368 part 1).
 
 Enforced by: `tests/unit/lens-fail-rule-test.sh` F1–F3.
@@ -622,7 +622,7 @@ The lens group ran after `delivery_loop`, so no stage that could fix a finding r
   and the loop runs it with `map_group_run` (`core/pipeline/strategies/map.sh`), the same function the
   runner uses for a group in the top-level flow.
 - **What sends the run back:** a finding at `medium` or above that the change introduced
-  (`fail_on: [medium, high, critical]`). The lens writes such findings to one output per topic
+  (`fail_on: [medium, high, critical]`; *superseded 2026-12-14: low included, amendment below*). The lens writes such findings to one output per topic
   (ADR-071 §1): `code` and `test` findings to `lens-<id>-code-result.json` (`code-findings`, read by
   test-author and build), `design` findings to `lens-<id>-design-result.json` (`requirement-findings`,
   read by design). Each is numbered and fails when it holds a finding, so the run's open items list them.
@@ -638,7 +638,8 @@ The lens group ran after `delivery_loop`, so no stage that could fix a finding r
 - **A lens that does not finish stops the run at once** (as #1753 made it at top level): the loop records
   the group failed and does not go round. So does a finding that **the issue itself is wrong** at a
   `fail_on` severity: the lens's outcome is `misconfigured` (the operator's to fix — no stage can fix an
-  issue's text), and its reason names the problem.
+  issue's text), and its reason names the problem. *(Audit C3, 2026-12-12 — ADR-077: the lens ends `fail`
+  and its reason names the problem; the finding waits on intake, and the engine stops the run.)*
 - **What does not send the run back:** `low` findings and findings already there before the change. The
   PR body lists them, each with its lens ("Other review findings"), replacing "review findings stay out"
   above.
@@ -648,7 +649,7 @@ the loop), M1 (R5: fail then pass converges in round 2), M2 (R6: fail twice stop
 converged), M3 (R7, R8: a lens that did not finish stops at once), M4 (the group's verdict is recorded);
 `tests/unit/template-simple-yaml-test.sh` SPEC-11, SPEC-18 and the deployed.yaml block (the shipped templates' default number of rounds); `tests/unit/core-pipeline-template-cycles-test.sh` T4 (a loop set above 10 is refused); #2433/R4, #2433/R2;
 `plugins/agent/review-lens/tests/review-lens-loop-test.sh` R2, R3 (findings routed by what fixes them),
-R7 (the issue being wrong → `misconfigured`); `plugins/tool/pr-open/tests/pr-open-body-test.sh` B4 (R9).
+R7 (the issue being wrong → `fail`, saying so — audit C3; was `misconfigured`); `plugins/tool/pr-open/tests/pr-open-body-test.sh` B4 (R9).
 
 ### Amendment (2026-10-31) — a test file far slower than the rest fails test; a timeout of the change's own test file is the change's
 
@@ -712,10 +713,10 @@ K1, K2, K4; `tests/unit/build-false-completion-guard-test.sh` SPEC-7; `tests/uni
 On #1764 run 43772987273 the shape floor listed 7 files as needing an edit that needed none. It looked for the run's test results in the test stage's input list, written before the suite ran, so on test's first run it had no evidence (the #1874 path) and listed every unedited floor file; two of the seven matched only because the check's own test data looks like an order assertion (`_TPL_STAGES[N]`). The suite already says whether a shape test still holds: it fails when the change broke it. The one thing the suite cannot do alone is run the shape tests when a rerun picks only some files.
 
 - **The shape floor's demand to edit a file is removed**, with its check (`plugins/tool/test/lib/shape-floor-check.sh`), its library (`scripts/lib/shape-floor.sh`), its outputs and its `shape_floor.*` events. This supersedes the #1874 amendment and every statement in this or another ADR that a shape change owes edited floor files (ADR-001, ADR-013, ADR-036, ADR-037, ADR-058 mention it as it was).
-- **Two lists, explicit:** `config/shape-change-paths.txt` names the run-shaping files; `config/shape-tests.txt` names the shape tests — the tests that pin the run's stage order and event sequence. When a change touches a file on the first, the test stage always runs every test on the second, a targeted rerun included (`_test_compute_target_files`). Their result is the answer, reported like any test.
+- **Two lists, explicit:** `config/shape-change-paths.txt` names the run-shaping files; `config/shape-tests.txt` names the shape tests — the tests that pin the run's stage order and event sequence. When a change touches a file on the first, the test stage always runs every test on the second, a targeted rerun included (`_test_compute_target_files`). Their result is the answer, reported like any test. A part of a run-shaping file (one marked `# Part of: <file>`) is run-shaping too, and is on the first list (#2743).
 - **A golden no test read is gone:** `tests/golden/full-pipeline/event-sequence.golden`.
 
-Enforced by: - Amendment 2026-11-16 (#2556: the shape floor is gone; the shape tests always run) → `tests/unit/shape-tests-list-test.sh` ST1 (a run-shaping change puts every shape test in the targeted set), ST2 (another change adds none), ST3 (every listed file exists), ST4 (the shape floor's check, library, outputs and events are gone), ST5 (the golden no test read is gone)
+Enforced by: - Amendment 2026-11-16 (#2556: the shape floor is gone; the shape tests always run) → `tests/unit/shape-tests-list-test.sh` ST1 (a run-shaping change puts every shape test in the targeted set), ST2 (another change adds none), ST3 (every listed file exists), ST4 (the shape floor's check, library, outputs and events are gone), ST5 (the golden no test read is gone), ST6 (every part of a run-shaping file is on the list; #2743)
 
 ## Amendment 2026-11-22 (#2584) — §3: what the lens job texts ask
 
@@ -733,12 +734,12 @@ Enforced by: `plugins/agent/review-lens/tests/review-lens-asks-test.sh` S6 (each
 
 On #2533 run 45644128060 one lens of six did not finish and the run ended in round 1 of 2: the three lenses that had found problems never sent them back. Supersedes the #2433 bullet "A lens that does not finish stops the run at once" and the #2368 part-2 bullets on `ZBUILD_RUN_FLAGGED`.
 
-- **A lens that does not finish only does not pass.** The loop goes round, and every finding from the lenses that did finish reaches the next round. A lens whose result halts the run (`rate_limited`, `unavailable`, `misconfigured` — the issue itself wrong — or `broken`) still stops it at once, in its own words (ADR-054 §6). Out of rounds, the loop's `on_max` decides. This is ADR-068 §3: a member the template does not name in `stop_run_on_fail:` never ends the run.
-- **The engine names each element that did not pass** (`_ZB_MAP_NOT_PASSED`), and each whose result halts the run (`_ZB_MAP_HALTED`), for the stop line and the group's verdict. `ZBUILD_RUN_FLAGGED` is retired: nothing sets or reads it.
-- **A top-level map group that does not pass ends the run as a failed leaf does** (ADR-054 §4); `blocking: false` opts it out (ADR-013).
-- **What a PR waits for is the template's:** `pr` requires every stage and loop before it (`requires: all`, ADR-068 §3, amended 2026-11-25) — the lenses among them, as any other. pr-open opens a PR, and merge merges, only when the engine says the stages `pr` requires passed (`ZBUILD_STAGE_REQUIRES_MET=yes`): fail-closed as before (ADR-001), with no lens-only word.
+- **A lens that does not finish only does not pass.** *(Audit C2, 2026-12-12: it broke, so the group is recorded `error`/`failed` and the round is not done — ADR-077.)* The loop goes round, and every finding from the lenses that did finish reaches the next round. A lens whose result halts the run (`rate_limited`, `unavailable`, `misconfigured` — the issue itself wrong — or `broken`) still stops it at once, in its own words (ADR-054 §6). Out of rounds, the loop's `on_max` decides. This is ADR-068 §3: a member the template does not name in `stop_run_on_fail:` never ends the run.
+- **The engine names each element that did not pass** (`_ZB_MAP_NOT_PASSED`), and each whose result halts the run (`_ZB_MAP_HALTED`), for the stop line and the group's verdict. *(Amended 2026-12-12, audit C2: `_ZB_MAP_NOT_PASSED` is retired — an element's own pass or fail is not read. The stop line and the group's failure name the elements that did not finish, `_ZB_MAP_UNFINISHED`; the group's word is `incomplete` or `pass`. `tests/unit/engine-combines-map-test.sh` [#1753/M3], [#1753/M4].)* `ZBUILD_RUN_FLAGGED` is retired: nothing sets or reads it.
+- **A top-level map group that does not pass ends the run as a failed leaf does** (ADR-054 §4); `blocking: false` opts it out (ADR-013). *(Amended 2026-12-12, audit C2: a map group failed when one of its elements broke — did not finish; its elements' pass or fail is not read. What they found is records: inside a loop they keep it going, and they hold `requires: all` and the run's end. A group whose elements all finished is complete. `tests/unit/runner-map-parallel-stage-envelope-test.sh` [#1753/SPEC-4], [#1753/R3], [C2]; `tests/integration/cycle-map-member-test.sh` [C2] M2, M3.)*
+- **What a PR waits for is the template's:** `pr` requires every stage and loop before it (`requires: all`, ADR-068 §3, amended 2026-11-25) — the lenses among them, as any other. pr-open opens a PR, and merge merges, only when the engine says no stage `pr` requires failed (`ZBUILD_STAGE_REQUIRES_MET=yes`; audit C2: it broke, or something open waits on it — and for `all`, nothing open in the run): fail-closed as before (ADR-001), with no lens-only word.
 
-Enforced by: `tests/integration/cycle-map-member-test.sh` M3 (an unfinished lens goes round), M5 (a halting lens stops it, in its words), M6 (on_max decides); `tests/unit/engine-combines-map-test.sh` M2 (the flag is never set), M5 (the halting elements), SPEC-1 (every non-pass outcome is named); `tests/unit/runner-map-parallel-stage-envelope-test.sh` #1753/SPEC-4, #2611/R5 (a top-level group that did not pass ends the run; `blocking: false`); `plugins/tool/pr-open/tests/pr-open-test.sh` 2c; `tests/integration/merge-policy-auto-unless-flagged-test.sh` SPEC-4; `tests/integration/merge-policy-auto-test.sh` SPEC-5.
+Enforced by: `tests/integration/cycle-map-member-test.sh` M3 (an unfinished lens goes round), M5 (a halting lens stops it, in its words), M6 (on_max decides); `tests/unit/engine-combines-map-test.sh` M2 (the flag is never set), M5 (the halting elements), SPEC-1 (every non-pass outcome is named); `tests/unit/runner-map-parallel-stage-envelope-test.sh` #1753/SPEC-4, #2611/R5 (a top-level group that broke ends the run — audit C2: one whose elements did not finish; `blocking: false`); `plugins/tool/pr-open/tests/pr-open-test.sh` 2c; `tests/integration/merge-policy-auto-unless-flagged-test.sh` SPEC-4; `tests/integration/merge-policy-auto-test.sh` SPEC-5.
 
 ## Amendment 2026-11-26 (#2615) — §3: behaviour no requirement covers is design's
 
@@ -755,7 +756,7 @@ On #1722 run 45872552515 the correctness lens judged logic and tests at once and
 - **The correctness lens judges logic only** (`plugins/agent/review-lens/lenses/correctness.md`). **A tests lens judges the change's tests** (`lenses/tests.md`): a test that fakes the project's own code rather than an outside service at the project's own wrapper around it; one that reaches a real service instead of a stand-in; one that waits on a clock; one that does not prove the path it claims; one that would not fail on the code from before the change, or would fail there for another reason; an example input no caller passes; an Enforced by entry naming a test that does not check what it says. Both shipped templates run it in their lens group, as the test strategist; correctness runs as the developer; every lens runs at once (`max_parallel` is the number of lenses: seven here, eight with the rules lens, ADR-038 amended 2026-11-29).
 - **A suspicion sends the change round once a run.** The first time a lens raises a suspicion, it is a blocking finding for the stage its `fix:` names (each of build, test-author and design can run commands): run what would confirm it, and answer done (it holds, and is fixed) or wrong (with what was run and what it showed). The lens does not pass. A suspicion is the line it is about — its file and quote, not its words: two different suspicions about one line are one, sent once. The lens keeps which it sent in its own result (`sent_suspicions`) — every result it writes, a round that ends early included — each run of it adding to the last; one written before the run started (`ZBUILD_RUN_START_MARKER`) does not count. Sent already in the run — a round with none between included, or reworded — it blocks nothing, and a person sees it in the reports (`plugins/agent/review-lens/lib/suspicions.sh`). With no run-start marker every round counts it new: the loop's rounds bound it.
 
-Enforced by: `tests/unit/tests-lens-and-rules-test.sh` L1–L3; `plugins/agent/review-lens/tests/review-lens-asks-test.sh` S4 (the first time: the lens fails, the stage is asked to run it), S11 (sent once: a round with none, then the same — it blocks nothing), S12 (a new one blocks), S13 (reworded, same line: sent), S14 (an earlier run's result does not count), S15 (no marker: each round counts it new), S16 (a round that ends early keeps the list), S17 (another suspicion about the same line: sent), S6
+Enforced by: `tests/unit/tests-lens-and-rules-test.sh` L1–L3; `plugins/agent/review-lens/tests/review-lens-asks-test.sh` S4 (the first time: the lens fails, the stage is asked to run it), S11 (sent once: a round with none, then the same — it blocks nothing), S12 (a new one blocks), S13 (reworded, same line: sent), (S14, S15 retired by #2679: no run-start marker; a suspicion's record says when it was raised), S16 (a round that ends early keeps the list), S17 (another suspicion about the same line: sent), S6
 
 ## Amendment 2026-11-27 (#2639) — §3: the tests lens reports a mock reply that holds what our own code writes
 
@@ -771,3 +772,23 @@ The repository's rules say to fix for the outcome, not the instance (ADR-067 §8
 - **The scope lens** (`lenses/scope.md`) does not report a fix for its breadth alone: a fix that covers every case of a finding or bug, rather than one, is judged by the issue's scope as any other edit is, so its job (an edit beyond what was asked, a behaviour the issue did not ask to change) stays whole.
 
 Enforced by: `tests/unit/tests-lens-and-rules-test.sh` O2 (the correctness charter names the finding and the input), O3 (the scope charter's no-finding line).
+
+## Amendment 2026-12-09 (#2679) — §3: a lens finding names the kinds that must change
+
+A lens's finding or suspicion is a record whose `fix:` names the one kind that must change (ADR-038, amended 2026-12-09; `fix:` in place of `kinds:`, ADR-077 audit A2, 2026-12-11): `change` for the code (build), `test` for its tests (test-author), `design-part` for the design, `issue-text` for the issue itself. It reaches only the stages that create those kinds. A finding about a test file names the test whatever it said (#2599).
+
+How a suspicion is sent once a run changes with it: the lens no longer keeps `sent_suspicions` in its result, reads no run-start marker, and has no `suspicions.sh`. A suspicion is a record; it fails the lens only in the round its record was raised (its first history entry's run and try), and raised again it is the same record (one claim, one record), unless it was overturned: then it is a new one (ADR-077, audit A2).
+
+Enforced by: `tests/unit/topic-vocabulary-test.sh` V4 (each reaches only the stage that fixes it); `plugins/agent/review-lens/tests/review-lens-records-test.sh` LR10 (overturned, raised again: a new record, shown to the check again); `tests/unit/lens-check-test.sh` K17 (change to build, test to test-author); `plugins/agent/review-lens/tests/review-lens-records-test.sh` LR3 (the kinds kept on the record), LR4 (a suspicion fails the round it is raised, not after); `tests/unit/map-findings-reach-stages-test.sh` M1, M3, M5; `plugins/agent/review-lens/tests/review-lens-asks-test.sh` S4.
+
+## Amendment 2026-12-12 (audit C1, ADR-077) — no exit_when
+
+Superseded: every statement that a loop's `exit_when` names its must-pass members or that a stage may or may not appear in one (§2, §5, and the amendments that list build_test_cycle's `exit_when`). A loop ends when nothing open waits on a stage in it, read from the records: a gate or a lens that finds something wrong raises a finding, routed to the stage that can fix it. See ADR-077, amendment 2026-12-12 (PR C1).
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+Marker and member resolution is by the stage's own file (`runs:`), never by `provides.role`; the lenses are eight stages, `lens-<lens>`, each running review-lens. Enforced by `tests/unit/stage-files-test.sh` SF2, SF3; `tests/integration/map-review-lenses-dispatch-test.sh` SPEC-3.
+
+## Amendment 2026-12-14 (audit D, ADR-077) — a low finding fails the lens; a note is its status
+
+What sends the run back is now any finding the change introduced, low included: the shipped templates set `fail_on: [low, medium, high, critical]` (decided with the user 2026-12-14). A finding the change did not introduce is still a note, and the note is the lens's status `holds` on the record it is about, in its words (ADR-077, amendment 2026-12-14). Enforced by `tests/unit/lens-fail-rule-test.sh` F1, F3 and `plugins/agent/review-lens/tests/review-lens-loop-test.sh` R2.

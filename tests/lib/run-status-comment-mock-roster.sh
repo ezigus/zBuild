@@ -4,13 +4,14 @@
 # (no -test.sh suffix, so the tier discovery skips it). Lifted from
 # cycle-rate-limit-aborts-run-test.sh with a passing build, a passing test and
 # an intake that can be told to sleep (the linear stage the TERM case hits).
-# Expects PLUGINS_ROOT to be set by the caller.
+# Expects PLUGINS_ROOT to be set by the caller. Its hand-written stages take Q*
+# id prefixes: mock_plugin_factory hands out Z*, Y*, X* (zb_test_id_prefix).
 
 _make_plugin() {
-    local id="$1" role="${2:-}" rc="${3:-0}"
+    local id="$1" rc="${3:-0}"   # $2 is no longer read: a stage is its stage file
     # #1850/#2366: a stage stub (result_contract 3, JSON primary, a result that
     # says pass on rc 0 and broken otherwise) — mock_plugin_factory's.
-    mock_plugin_factory "$id" agent "$rc" "" "$role" >/dev/null
+    mock_plugin_factory "$id" agent "$rc" "" >/dev/null
 }
 
 _make_design_plugin() {
@@ -20,7 +21,7 @@ _make_design_plugin() {
 id: design
 name: Test design
 kind: agent
-id_prefix: ZA
+id_prefix: QA
 version: 0.0.1
 hooks:
   run: design_run
@@ -31,13 +32,21 @@ provides:
   role: designer
   result_contract: 3
 outputs:
+  - id: design_summary
+    path: ${artifact_dir}/design-summary.md
+    type: design-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: design_out
     path: ${artifact_dir}/design.md
-    type: text/markdown
+    type: design-out.md@1
+    format: markdown
     required: true
   - id: design_result
     path: ${artifact_dir}/design-verdict.json
-    type: json
+    type: design-result.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -60,7 +69,7 @@ _make_plan_plugin() {
 id: plan
 name: Test plan
 kind: agent
-id_prefix: ZB
+id_prefix: QB
 version: 0.0.1
 hooks:
   run: plan_run
@@ -71,9 +80,16 @@ provides:
   role: planner
   result_contract: 3
 outputs:
+  - id: plan_summary
+    path: ${artifact_dir}/plan-summary.md
+    type: plan-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: plan_out
     path: ${artifact_dir}/plan.json
-    type: json
+    type: plan-out.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -98,7 +114,7 @@ _make_acceptance_gate_plugin() {
 id: acceptance-gate
 name: Test acceptance-gate
 kind: agent
-id_prefix: ZC
+id_prefix: QC
 version: 0.0.1
 hooks:
   run: acceptance_gate_run
@@ -109,9 +125,16 @@ provides:
   role: acceptance_gate
   result_contract: 3
 outputs:
+  - id: acceptance_gate_summary
+    path: ${artifact_dir}/acceptance-gate-summary.md
+    type: acceptance-gate-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: gate_result
     path: ${artifact_dir}/acceptance-gate-result.json
-    type: json
+    type: gate-result.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -149,7 +172,7 @@ _make_design_gate_plugin() {
 id: design-gate
 name: Test design-gate
 kind: agent
-id_prefix: ZD
+id_prefix: QD
 version: 0.0.1
 hooks:
   run: design_gate_run
@@ -160,9 +183,16 @@ provides:
   role: design_gate
   result_contract: 3
 outputs:
+  - id: design_gate_summary
+    path: ${artifact_dir}/design-gate-summary.md
+    type: design-gate-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: design_gate_out
     path: ${artifact_dir}/design-gate.json
-    type: json
+    type: design-gate-out.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -191,7 +221,7 @@ _make_gate_aggregator_plugin() {
 id: gate-aggregator
 name: Test gate-aggregator
 kind: agent
-id_prefix: ZE
+id_prefix: QE
 version: 0.0.1
 hooks:
   run: gate_aggregator_run
@@ -202,9 +232,16 @@ provides:
   role: gate_aggregator
   result_contract: 3
 outputs:
+  - id: gate_aggregator_summary
+    path: ${artifact_dir}/gate-aggregator-summary.md
+    type: gate-aggregator-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: gate_aggregator_out
     path: ${artifact_dir}/gate-aggregator.json
-    type: json
+    type: gate-aggregator-out.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -241,7 +278,7 @@ _make_build_plugin() {
 id: build
 name: Test build (passing)
 kind: agent
-id_prefix: ZF
+id_prefix: QF
 version: 0.0.1
 hooks:
   run: build_run
@@ -253,8 +290,15 @@ provides:
   result_contract: 3
 outputs:
   - id: build_summary
+    path: ${artifact_dir}/build-summary.md
+    type: build-summary.md@1
+    format: markdown
+    required: false
+    summary: true
+  - id: build_result
     path: ${artifact_dir}/build-summary.json
-    type: json
+    type: build-summary.json@1
+    format: json
     required: true
     primary: true
 MANIFEST
@@ -268,33 +312,35 @@ build_run() {
 }
 PLUG
 }
-# #1850/#2366: test and the slow intake are stages built by mock_plugin_factory;
-# intake's own body still writes the factory's result after its optional sleep.
+# #1850/#2366: test and the slow hydrate are stages built by mock_plugin_factory;
+# hydrate's own body still writes the factory's result after its optional sleep
+# (audit D2/D3: intake runs in delivery_loop, so the slow top-level stage is hydrate).
 _make_test_plugin() {
-    mock_plugin_factory "test" agent 0 "" "tester" >/dev/null
+    mock_plugin_factory "test" agent 0 "" >/dev/null
 }
 
-_make_slow_intake_plugin() {
-    local dir; dir="$(mock_plugin_factory "intake" agent 0 "" "intake")"
+_make_slow_hydrate_plugin() {
+    local dir; dir="$(mock_plugin_factory "hydrate" agent 0 "")"
     cat > "$dir/plugin.sh" <<PLUG
-intake_run() {
+hydrate_run() {
     if [[ -n "\${ZBUILD_TEST_SLOW_MARK:-}" ]]; then
         printf 'running\n' > "\$ZBUILD_TEST_SLOW_MARK"
         sleep 20
     fi
-    $(mock_result_line intake)
+    $(mock_result_line hydrate)
     return 0
 }
 PLUG
 }
-_make_plugin "hydrate"         "hydrate"
-_make_slow_intake_plugin
-_make_plugin "issue-check"     "issue_check"   # #2614: after intake (ADR-074)
+_make_slow_hydrate_plugin
+_make_plugin "intake"          "intake"
 _make_plan_plugin
 _make_design_plugin
 _make_design_gate_plugin
 _make_build_plugin
 _make_test_plugin
+_make_plugin "test-author"     "test_author"        # simple.yaml stages: the engine
+_make_plugin "issue-acceptance" "issue_acceptance"  # refuses a stage no plugin runs (audit F25)
 _make_plugin "shape-floor"     "shape_floor"
 _make_acceptance_gate_plugin
 _make_plugin "secret-scan"     "secret_scan"

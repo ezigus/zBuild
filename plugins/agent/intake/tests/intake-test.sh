@@ -37,7 +37,7 @@ first_output="$(awk '
         gsub(/^["'"'"']|["'"'"']$/, "")
         print; exit
     }
-' "$PLUGIN_DIR/manifest.yaml" 2>/dev/null || true)"
+' "$REPO_ROOT/config/stages/intake.yaml" 2>/dev/null || true)"
 assert_contains "intake manifest outputs[0].path is intake-result.json" \
     "$first_output" "intake-result.json"
 
@@ -178,6 +178,7 @@ unset ZBUILD_GOAL 2>/dev/null || true
 export ZBUILD_ISSUE="$_ZB_ID"
 
 set +e
+_test_hydrate_run   # hydrate reads the issue (audit D2/D3)
 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 rc=$?
 set -e
@@ -197,6 +198,7 @@ _set_gh_mock "" "" 1
 rm -f "$STATE_DIR/intake.md"
 
 set +e
+_test_hydrate_run   # hydrate reads the issue (audit D2/D3)
 intake_stderr="$(intake_run "intake" "$STATE_FILE" 2>&1 >/dev/null)"
 rc=$?
 set -e
@@ -212,7 +214,8 @@ assert_file_not_exists "[#1804] no fabricated goal is left on disk for the pipel
 _set_gh_mock "" "" 1
 rm -f "$STATE_DIR/intake.md"
 set +e
-ZBUILD_INTAKE_ALLOW_PLACEHOLDER=1 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+ZBUILD_ISSUE_ALLOW_PLACEHOLDER=1 _test_hydrate_run   # hydrate reads the issue (audit D2/D3)
+intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 rc=$?
 set -e
 assert_eq "[#1804] the opt-in still returns rc=0" "0" "$rc"
@@ -234,6 +237,7 @@ assert_contains "[#1804] and is what lands in intake.md" \
 _set_gh_mock "Refactor cache layer" "" 0
 
 set +e
+_test_hydrate_run   # hydrate reads the issue (audit D2/D3)
 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 rc=$?
 set -e
@@ -279,6 +283,7 @@ export MOCK_GH_COMMENTS
 _set_gh_mock "Fix login crash on launch" "Steps to reproduce click login" 0
 rm -f "$STATE_DIR/intake.md"
 set +e
+_test_hydrate_run   # hydrate reads the issue (audit D2/D3)
 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 rc=$?
 set -e

@@ -46,12 +46,13 @@ set +e
 _REQ="$ARTIFACT_DIR/intake-records.json"; _LAST="$ARTIFACT_DIR/requirements.json"
 
 route_to_model() {
+    [[ "$2" == *"THE REPOSITORY —"* ]] && { zb_test_repo_holds "$2"; return 0; }   # audit E: the repository check finds every requirement still needed
     local n; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/calls"
-    if [[ "$2" == *"check the list of requirements"* ]]; then [[ -n "${CHECK_FAILS:-}" ]] && return 1; printf 'LOOP_COMPLETE\n'
+    if [[ "$2" == *"check the list of requirements"* ]]; then [[ -n "${CHECK_FAILS:-}" ]] && return 1; zb_test_intake_holds "$2"
     # A writer that finds its records already there has nothing to add.
     elif [[ "$2" == *"RQLINE-1: open"* ]]; then printf 'LOOP_COMPLETE\n'
-    else printf 'RQLINE: open — Print each line once.\nsource: RQTEXT-1:2\n\nRQCODE: open — Keep the exit code.\nsource: RQTEXT-1:3\n'; fi
+    else printf 'RQLINE: open — Print each line once.\nsource: HYTEXT-1:2\n\nRQCODE: open — Keep the exit code.\nsource: HYTEXT-1:3\n'; fi
     return 0
 }
 _calls() { cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0; }
@@ -61,10 +62,12 @@ _intake() {
     rm -f "$TEST_TEMP_DIR/calls"
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
+    _test_hydrate_run
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
     RES="$ARTIFACT_DIR/intake-result.json"; SUM="$(cat "$ARTIFACT_DIR/intake-summary.md" 2>/dev/null)"
 }
-_fresh() { rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json"; _RUNNER_ENGINE_SHA="engine-a"; _intake; }
+# A fresh run: no list, and no texts of the issue hydrate kept (audit D2/D3).
+_fresh() { rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json" "$ARTIFACT_DIR/hydrate-records.json"; _RUNNER_ENGINE_SHA="engine-a"; _intake; }
 
 _BODY=$'1. Print each line once.\n2. Keep the exit code.'
 _set_gh_mock "Make the gate quieter" "$_BODY" 0
@@ -92,10 +95,10 @@ _set_gh_mock "Make the gate quieter" "$_BODY" 0
 
 # ── K3 ───────────────────────────────────────────────────────────────────────
 _fresh
-eval "$(declare -f _ireq_check_own | sed 's/correct the list yourself/correct the list/')"
+eval "$(declare -f _ireq_check_own | sed 's/Never change the list yourself/Never change the list/')"
 _intake
 assert_eq "[K3] a change to intake's instructions makes both calls" "2" "$(_calls)"
-eval "$(declare -f _ireq_check_own | sed 's/correct the list\./correct the list yourself./')"
+eval "$(declare -f _ireq_check_own | sed 's/Never change the list:/Never change the list yourself:/')"
 
 # ── K4 ───────────────────────────────────────────────────────────────────────
 _fresh

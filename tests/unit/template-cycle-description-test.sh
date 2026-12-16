@@ -38,17 +38,10 @@ foo_cycle:
   type: cycle
   description: Refine until verdict pass
   flow: [a, b]
-  exit_when:
-    stage: b
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
   on_max: continue
 a:
-  roles: [worker]
 b:
-  roles: [tester]
 YAML
 _load_quiet "$T1_YAML"
 assert_eq "T1: _TPL_CYCLE_DESCRIPTION_foo_cycle parsed" \
@@ -64,17 +57,10 @@ flow:
 bare_cycle:
   type: cycle
   flow: [x, y]
-  exit_when:
-    stage: y
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   on_max: continue
 x:
-  roles: [worker]
 y:
-  roles: [tester]
 YAML
 _load_quiet "$T2_YAML"
 assert_eq "T2: _TPL_CYCLE_DESCRIPTION_bare_cycle empty when not declared" \
@@ -91,17 +77,10 @@ quoted_cycle:
   type: cycle
   description: "Quoted description string"
   flow: [u, v]
-  exit_when:
-    stage: v
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   on_max: continue
 u:
-  roles: [worker]
 v:
-  roles: [tester]
 YAML
 _load_quiet "$T3_YAML"
 assert_eq "T3: surrounding double-quotes stripped from description" \
@@ -119,31 +98,17 @@ cycle_with_desc:
   type: cycle
   description: First cycle description
   flow: [a, b]
-  exit_when:
-    stage: b
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   on_max: continue
 cycle_no_desc:
   type: cycle
   flow: [c, d]
-  exit_when:
-    stage: d
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   on_max: continue
 a:
-  roles: [worker]
 b:
-  roles: [tester]
 c:
-  roles: [worker]
 d:
-  roles: [tester]
 YAML
 _load_quiet "$T4_YAML"
 assert_eq "T4: cycle_with_desc has its description" \

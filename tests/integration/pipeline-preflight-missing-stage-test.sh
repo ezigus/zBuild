@@ -9,19 +9,16 @@
 # stages declare no inputs, ADR-055 §1, amended 2026-10-12. The filename is
 # kept for history.)
 #
-# Assertions (enforce mode):
+# Assertions:
 #   - rc=1 from the runner (validator returns 1, runner propagates it;
 #     #1850, ADR-054 §4 — it was 2; status=preflight_failed says why)
 #   - intake's `plugin.run.start` event is NOT emitted (halts BEFORE any stage)
 #   - structured error on stderr names SUMMARY_MISSING and no-summary
 #   - `pipeline.preflight.fail` event in events.jsonl
 #
-# Assertions (warn mode, default):
-#   - structured error printed on stderr
-#   - `pipeline.preflight.fail` event in events.jsonl
-#   - pipeline does NOT exit 2 (warn mode allows continuation; the test
-#     stops short of running real stages because that requires LLM mocks
-#     beyond the scope of this keystone)
+# Assertions with the old ZBUILD_CONTRACT_VALIDATOR=warn set (audit F25: the
+# switch is gone, so it changes nothing):
+#   - rc=1, the violation named, the preflight_failed stub written
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -53,7 +50,10 @@ install_template_overlay "$OVERLAY_REPO" broken-contract-summary
 # copies source ../../../{core,scripts}, so those sit beside them as links.
 mkdir -p "$TEST_TEMP_DIR/plugins"; cp -R "$REPO_ROOT/plugins/." "$TEST_TEMP_DIR/plugins/"
 for _d in core scripts config; do ln -s "$REPO_ROOT/$_d" "$TEST_TEMP_DIR/$_d"; done
-mock_plugin_factory "no-summary" "tool" 0 "" "no_summary" >/dev/null
+_ns_dir="$(mock_plugin_factory "no-summary" "tool" 0 "")"
+# The factory's stage states what it did; this one must not (the violation).
+sed -i.bak '/^  - id: no_summary_summary$/,/^    summary: true$/d' "$_ns_dir/manifest.yaml"
+zb_test_stage_of "$_ns_dir/manifest.yaml"
 export ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 
 # Shared environment: route state into the temp dir so the run is hermetic.
@@ -78,8 +78,7 @@ set +e
 # Source the runner (set -euo pipefail is inherited) and invoke main().
 source "$REPO_ROOT/core/pipeline/runner.sh"
 set +e
-ZBUILD_CONTRACT_VALIDATOR="\${ZBUILD_CONTRACT_VALIDATOR:-enforce}" \
-    main --goal "$_ZB_GOAL" --template broken-contract-summary
+main --goal "$_ZB_GOAL" --template broken-contract-summary
 _rc=\$?
 set -e
 echo "EXIT_CODE=\$_rc"
@@ -90,7 +89,7 @@ chmod +x "$DRIVER"
 # ── Run 1: enforce mode ────────────────────────────────────────────────────
 err1="$TEST_TEMP_DIR/run1.err"
 out1="$TEST_TEMP_DIR/run1.out"
-( cd "$OVERLAY_REPO" && ZBUILD_CONTRACT_VALIDATOR=enforce bash "$DRIVER" ) >"$out1" 2>"$err1" || true
+( cd "$OVERLAY_REPO" && bash "$DRIVER" ) >"$out1" 2>"$err1" || true
 exit_code1="$(grep -E '^EXIT_CODE=' "$out1" 2>/dev/null | tail -1 | cut -d= -f2 || echo "")"
 
 if [[ "$exit_code1" == "1" ]]; then
@@ -146,40 +145,17 @@ else
     assert_fail "enforce: state stub written" "no state file"
 fi
 
-# ── Run 2: warn mode (default for first release) ───────────────────────────
-# Reset state for the second run
+# ── Run 2: the old warn setting changes nothing (audit F25: no switch) ─────
 rm -f "$ZBUILD_STATE_FILE" "$ZBUILD_EVENTS_JSONL"
 mkdir -p "$ZBUILD_EVENTS_DIR"
 
 err2="$TEST_TEMP_DIR/run2.err"
-out2="$TEST_TEMP_DIR/run2.out"
-( cd "$OVERLAY_REPO" && ZBUILD_CONTRACT_VALIDATOR=warn bash "$DRIVER" ) >"$out2" 2>"$err2" || true
-
-if grep -q "Pipeline cannot start" "$err2" 2>/dev/null; then
-    assert_pass "warn: structured error printed on stderr"
-else
-    assert_fail "warn: structured error printed on stderr" \
-        "no 'Pipeline cannot start' in stderr"
-fi
-
-if [[ -f "$ZBUILD_EVENTS_JSONL" ]]; then
-    if jq -e 'select(.type == "pipeline.preflight.fail")' "$ZBUILD_EVENTS_JSONL" >/dev/null 2>&1; then
-        assert_pass "warn: pipeline.preflight.fail event emitted"
-    else
-        assert_fail "warn: pipeline.preflight.fail event emitted" "event missing"
-    fi
-fi
-
-# warn mode shouldn't have written a preflight_failed stub
-if [[ -f "$ZBUILD_STATE_FILE" ]]; then
-    status_val="$(jq -r '.status // empty' "$ZBUILD_STATE_FILE" 2>/dev/null || echo "")"
-    if [[ "$status_val" != "preflight_failed" ]]; then
-        assert_pass "warn: NO preflight_failed state stub (warn doesn't fail-closed)"
-    else
-        assert_fail "warn: NO preflight_failed state stub" \
-            "warn mode wrote preflight_failed stub — should only happen in enforce"
-    fi
-fi
+rc2=0
+( cd "$OVERLAY_REPO" && ZBUILD_CONTRACT_VALIDATOR=warn bash "$DRIVER" ) >/dev/null 2>"$err2" || rc2=$?
+assert_eq "warn setting: the runner still refuses (rc=1)" "1" "$rc2"
+assert_contains "warn setting: the structured error names the violation" "$(cat "$err2")" "no-summary: SUMMARY_MISSING"
+assert_eq "warn setting: the state stub is written" "preflight_failed" \
+    "$(jq -r '.status // empty' "$ZBUILD_STATE_FILE" 2>/dev/null)"
 
 cleanup_test_env
 print_test_results

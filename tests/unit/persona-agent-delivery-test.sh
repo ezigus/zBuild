@@ -24,8 +24,8 @@
 #                 prompt's first section, "## Who you are"
 #   PA6 [guard] : a model call made outside any stage carries no agent
 #   PA7 [change]: the model loop carries the agent on every call
-#   PA8 [change]: a map element runs as the persona the template names for it,
-#                 never one guessed from its name
+#   PA8 [change]: a map's stage runs as the persona its stage file names,
+#                 never one guessed from its name (ADR-078)
 #   PA9 [change]: a stage's persona comes from its manifest, not code: the
 #                 real design plugin's call runs as the persona its manifest
 #                 names (tests/unit/manifest-call-persona-test.sh MP6 lists them)
@@ -84,6 +84,7 @@ persona:
   role: a software architect
   perspective: "REPO-ARCHITECT-PERSPECTIVE: keep this repository's boundaries."
 EOF
+zb_test_stage_of "$TGT/.zbuild/plugins/persona/architect/manifest.yaml"
 export ZBUILD_REPO_ROOT="$TGT"
 PD="$TEST_TEMP_DIR/plugins/agent/pa-agent"; mkdir -p "$PD"
 cat > "$PD/manifest.yaml" <<'EOF'
@@ -102,6 +103,7 @@ outputs:
     required: true
     primary: true
 EOF
+zb_test_stage_of "$PD/manifest.yaml"
 STATE="$TEST_TEMP_DIR/state"; mkdir -p "$STATE/artifacts"
 printf '{"schema_version":1}\n' > "$STATE/pipeline-state.json"
 
@@ -185,8 +187,8 @@ printf '%s\n' "$PROMPT" > "$TEST_TEMP_DIR/loop-prompt.txt"
   route_to_model_loop T2 "$TEST_TEMP_DIR/loop-prompt.txt" "$TGT" >/dev/null 2>&1 )
 assert_eq "[PA7] the loop's call names the agent" "architect" "$(_agent_of "$(cat "$CAP"/args-1 2>/dev/null)")"
 
-# ─── PA8: a map element runs as the persona the template names for it ────────
-print_test_section "PA8: a map element's declared persona"
+# ─── PA8: a map's stage runs as the persona its stage file names ────────────
+print_test_section "PA8: a map's stage runs as its stage file's persona"
 mkdir -p "$TGT/.zbuild/plugins/persona/security"
 cat > "$TGT/.zbuild/plugins/persona/security/manifest.yaml" <<'EOF'
 id: security
@@ -198,29 +200,31 @@ persona:
   role: a security engineer
   perspective: "REPO-SECURITY-PERSPECTIVE: look for the hostile input."
 EOF
+zb_test_stage_of "$TGT/.zbuild/plugins/persona/security/manifest.yaml"
+# Two stages that run pa-agent's code (ADR-078): sec names a persona, architect
+# none (a name like a persona's is no persona).
+sed 's/^id: pa-agent$/id: sec/' "$ZBUILD_STAGES_ROOT/pa-agent.yaml" > "$ZBUILD_STAGES_ROOT/sec.yaml"
+printf 'personas:\n  main: security\n' >> "$ZBUILD_STAGES_ROOT/sec.yaml"
+sed 's/^id: pa-agent$/id: architect/' "$ZBUILD_STAGES_ROOT/pa-agent.yaml" > "$ZBUILD_STAGES_ROOT/architect.yaml"
 cat > "$TEST_TEMP_DIR/tpl-map.yaml" <<'EOF'
 id: pa-map
 flow:
-  - pa-agent
-pa-agent:
+  - pa-group
+pa-group:
   type: map
-  over: lenses
   elements:
-    - id: sec
-      persona: security
-    - id: architect
-  roles: [pa_agent]
+    - sec
+    - architect
 EOF
 _pa8() {
     _reset_cap
-    ( export ZBUILD_PLUGIN_DIR="$PD" ZBUILD_STATE_DIR="$STATE" ZBUILD_CURRENT_STAGE=pa-agent \
-             ZBUILD_MAP_ELEMENT="$1"
+    ( export ZBUILD_PLUGIN_DIR="$PD" ZBUILD_STATE_DIR="$STATE" ZBUILD_CURRENT_STAGE="$1"
       _TPL_SOURCE_FILE="$TEST_TEMP_DIR/tpl-map.yaml"
       route_to_model T2 "$PROMPT" >/dev/null 2>&1 )
     _agent_of "$(_last args)"
 }
-assert_eq "[PA8] an element runs as the persona it names" "security" "$(_pa8 sec)"
-assert_eq "[PA8] an element named like a persona but naming none runs with none (#2548)" "" "$(_pa8 architect)"
+assert_eq "[PA8] a stage runs as the persona its stage file names" "security" "$(_pa8 sec)"
+assert_eq "[PA8] a stage named like a persona but naming none runs with none (#2548)" "" "$(_pa8 architect)"
 assert_eq "[PA8] ...and the model is still asked" "1" "$(ls "$CAP" | /usr/bin/grep -c '^args-' || true)"
 
 # ─── PA9: the manifest names the persona ────────────────────────────────────

@@ -33,7 +33,6 @@ outcome:
 # suite's wall clock. The bound itself is what SPEC-5 asserts.
 release:
   gate: auto
-  roles: [teardown]
   timeout_s: 2
   router:
     timeout_s: 2

@@ -35,6 +35,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
 # shellcheck source=../lib/plain-report-terms.sh
 source "$REPO_ROOT/tests/lib/plain-report-terms.sh"
 
@@ -60,21 +62,26 @@ S1="$TEST_TEMP_DIR/s1"; mkdir -p "$S1/artifacts"
 # #2366: results are made with the engine's writer.
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
-stage_result_write "$S1/artifacts/judge-result.json" fail "not sure one requirement is met" \
-    '{"unsure":["R-1: the flag is documented"],"findings":[{"n":1,"text":"Not sure this requirement is met: R-1: the flag is documented. What would settle it: a test that fails when the flag is not documented, or the page that documents it."}]}'
-stage_result_write "$S1/artifacts/tests-result.json" fail "one test failed" \
-    '{"findings":[{"n":1,"text":"tests/unit/foo-test.sh fails: expected 3, got 2"}]}'
+# A check's findings are its records (ADR-077), by the record writer, saved
+# as the engine saves them so each is named by its id.
+export ZBUILD_INPUTS_FLOW="test"
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+ZBUILD_RUN_ID=r-2330 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$S1/artifacts/test-records.json" test finding TEJUDG \
+    "Not sure this requirement is met: R-1: the flag is documented. What would settle it: a test that fails when the flag is not documented, or the page that documents it." '{}' >/dev/null
+ZBUILD_RUN_ID=r-2330 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$S1/artifacts/test-records.json" test finding TEFOO \
+    "tests/unit/foo-test.sh fails: expected 3, got 2" '{}' >/dev/null
+mkdir -p "$S1/saved"; cp "$S1/artifacts/test-records.json" "$S1/saved/"
 stage_result_write "$S1/artifacts/scan-result.json" fail "the secret scan could not read the diff"
-stage_result_write "$S1/artifacts/ok-result.json" pass "all good" \
-    '{"findings":[{"n":1,"text":"PASSING CHECK TEXT"}]}'
+stage_result_write "$S1/artifacts/ok-result.json" pass "PASSING CHECK TEXT"
 jq -n '{pushed:true}' > "$S1/artifacts/persist-result.json"
 
 print_test_section "O1: failing checks are listed, each with what would settle it"
 _md="$(open_items_markdown "$S1")"; _guard "$_md"
-assert_contains "[O1] the unsure finding is named" "$_md" "judge finding 1"
-assert_contains "[O1] ...with what is unresolved" "$_md" "R-1: the flag is documented"
+assert_contains "[O1] the unsure finding is named" "$_md" "TEJUDG-1"
+assert_contains "[O1] ...with what is unresolved" "$_md" "the flag is documented."
 assert_contains "[O1] ...and the finding's own settle sentence" "$_md" \
-    "What would settle it: a test that fails when the flag is not documented"
+    "a test that fails when the flag is not documented, or the page that documents it."
 assert_contains "[O1] an ordinary failing check's finding is named" "$_md" "expected 3, got 2"
 assert_contains "[O1] a failing check with no findings is listed by its reason" "$_md" \
     "the secret scan could not read the diff"
@@ -94,9 +101,19 @@ assert_contains "[O3] out of rounds, nothing recorded" "$_w3" "ran out of rounds
 # A signal stop keeps which signal it was, in words (review of #2330).
 assert_contains "[O3] a TERM stop names the signal" "$(run_end_words sigterm 0)" "told to stop (TERM signal)"
 assert_contains "[O3] an interrupt names the signal" "$(run_end_words sigint 0)" "interrupted (INT signal, Ctrl-C)"
-# A leaf stage that reported a failure (#1798) says so, and names the word.
-assert_contains "[O3] a stage that reported a failure says so in words" \
-    "$(run_end_words stage_failed:block 0)" "stopped: a stage reported that it failed (block)"
+# A leaf stage that broke says so, and names the word (#1798; audit C2: only a
+# stage whose output could not be used stops this way — its pass or fail is not read).
+assert_contains "[O3] a stage that broke says so in words" \
+    "$(run_end_words stage_failed:block 0)" "stopped: a stage's output could not be used (block)"
+# C2 (audit C2, ADR-077): a stage something open still waits on stopped the
+# run — it did not report that it failed, so the words do not say it did.
+assert_eq "[C2] a stage something open still waits on is named, in words" \
+    "stopped: plan left work open that still waits on it" "$(run_end_words stage_open:plan 0)"
+# C3 (audit C3, decided with the user 2026-12-12): what waits on a stage whose
+# manifest says stops_run is the issue's words; the line says what must change
+# (ADR-068 §8), blames no stage, and the open items under it name each finding.
+assert_eq "[C3] what only the issue's author can fix: what must change, no stage named" \
+    "stopped: the issue's words must change (no stage can change them) with 1 open item" "$(run_end_words person_needed:intake 1)"
 # R2 (#2582, ADR-054 §6, ADR-064): a stage that stopped the run is named, with
 # its own reason; never "the model could not be reached".
 _w4="$(run_end_words 'stage_stopped:pr:PR opened https://github.com/o/r/pull/7; merge refused: gh pr merge: Auto merge is not allowed' 0)"
@@ -124,10 +141,10 @@ assert_eq "[R3] ...capped at 300 characters" "stopped: $(printf 'x%.0s' {1..300}
 assert_eq "[R3] no reason at all: stopped before finishing" "stopped before finishing" "$(run_end_words "" 0)"
 # R4 (review of #2607): a code the engine writes gets words — never shown raw;
 # a reason it has no words for is one line, masked, and blank is no reason.
-for _k in max_iterations max_iterations_tests_failing design_timeout_exhausted blocking_member_failure \
-          member_terminal_failure blocked no_committed_changes cycle_abort timed_out sigterm sigint \
+for _k in max_iterations blocking_member_failure "records_unreadable: the records file x cannot be read" \
+          cycle_abort timed_out sigterm sigint \
           github_login_rejected aborted llm_rate_limited llm_unavailable scope_too_large out_of_tries:design \
-          stage_stopped:pr:merge-refused stage_failed:fail converged complete success config_invalid \
+          stage_stopped:pr:merge-refused stage_failed:fail stage_open:plan person_needed:intake converged complete success config_invalid \
           contract_violation:missing_result contract_violation:malformed_json; do
     _wk="$(run_end_words "$_k" 0)"; _guard "$_wk"
     if [[ "$_wk" == *"${_k%%:*}"* ]]; then assert_fail "[R4] $_k is said in words, not shown" "$_wk"; else assert_pass "[R4] $_k is said in words, not shown"; fi
@@ -161,9 +178,9 @@ _S5="$TEST_TEMP_DIR/s5"; mkdir -p "$_S5"
 assert_eq "[#2534/SPEC-1] a run refused by the run cap is not said to be refused for a claim" "" "$(run_end_reason "$_S5")"
 # Every reason the engine writes (blocked_on_scope is no longer one: ADR-021,
 # #2508); a reason with no words is shown as written (R3).
-for _r in stage_failed:fail max_iterations_tests_failing blocking_member_failure member_terminal_failure \
-          blocked cycle_abort sigint sigterm llm_rate_limited llm_unavailable \
-          scope_too_large design_timeout_exhausted no_committed_changes ""; do
+for _r in stage_failed:fail max_iterations blocking_member_failure "records_unreadable: x" \
+          cycle_abort sigint sigterm llm_rate_limited llm_unavailable \
+          scope_too_large ""; do
     _guard "$(run_end_words "$_r" 1)"
     _guard "$(run_end_words "$_r" 0)"
 done
@@ -172,7 +189,7 @@ print_test_section "O4: the completion comment lists each open item"
 _c1="$(run_completion_body failure "" "" "https://x/run/1" "" "$(open_items_markdown "$S1")" \
     "$(run_end_words max_iterations 3)")"; _guard "$_c1"
 assert_contains "[O4] the end reason in words" "$_c1" "ran out of rounds with 3 open items"
-assert_contains "[O4] each item is listed" "$_c1" "judge finding 1"
+assert_contains "[O4] each item is listed" "$_c1" "TEJUDG-1"
 assert_contains "[O4] ...with what would settle it" "$_c1" "What would settle it:"
 assert_contains "[O4] the run link stays" "$_c1" "https://x/run/1"
 assert_eq "[O4] no bare result word" "0" "$(grep -c '`failure`' <<< "$_c1" || true)"
@@ -195,7 +212,7 @@ jq -cn '{ts:"2026-10-06T10:00:00.000Z", run_id:"r-2330", issue:2330, type:"pipel
 jq -cn '{ts:"2026-10-06T11:00:00.000Z", run_id:"r-2330", issue:2330, type:"pipeline.end", data:{status:"failed", reason:"blocking_member_failure"}, schema_version:1}' >> "$EV"
 _b="$(ZBUILD_STATUS_NOW=2026-10-06T11:00:00Z rsc_render_body "$EV" "$S1")"; _guard "$_b"
 assert_contains "[O5] the end reason in words" "$_b" "a check that must pass failed with 3 open items"
-assert_contains "[O5] each item is listed" "$_b" "judge finding 1"
+assert_contains "[O5] each item is listed" "$_b" "TEJUDG-1"
 assert_contains "[O5] ...with what would settle it" "$_b" "What would settle it:"
 jq -cn '{ts:"2026-10-06T10:00:00.000Z", run_id:"r-2330", issue:2330, type:"pipeline.start", data:{run_id:"r-2330", issue:"2330"}, schema_version:1}' > "$EV"
 _b2="$(ZBUILD_STATUS_NOW=2026-10-06T10:30:00Z rsc_render_body "$EV" "$S1")"
@@ -218,7 +235,7 @@ _e="$(bash -c "
     _render_pipeline_end failed
 " 2>&1)"; _guard "$_e"
 assert_contains "[O6] the banner says why the run stopped" "$_e" "a check that must pass failed with 3 open items"
-assert_contains "[O6] ...and names each item" "$_e" "judge finding 1"
+assert_contains "[O6] ...and names each item" "$_e" "TEJUDG-1"
 assert_contains "[O6] ...with what would settle it" "$_e" "What would settle it:"
 
 print_test_section "O7: guard — no internal term, raw code or 'who must check' wording"
@@ -247,14 +264,18 @@ assert_contains "[O8] ...as a workflow output" "$_pw" 'open_items: ${{ steps.abo
 print_test_section "O9: the runner says in words why a loop ended the run"
 # #1850: the two abort endings are one shared function, _runner_end_on_abort,
 # whose lines name the unit ("cycle <id>: the run …").
-_rn="$(grep -E '^[[:space:]]*error "(Cycle|Pipeline failed|\$\{_ea_unit)' "$REPO_ROOT/core/pipeline/runner.sh" || true)"
+mapfile -t _ep_runner < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/runner.sh)
+_rn="$(grep -hE '^[[:space:]]*error "(Cycle|Pipeline failed|\$\{_ea_unit)' "${_ep_runner[@]}" || true)"
 # Not vacuous: the six lines that say a loop ended the run are all found
 # (#1944 adds a timed_out arm to _runner_end_on_abort, which is a sixth matching line).
 assert_eq "[O9] the runner's six loop-ending lines are found" "6" "$(grep -c . <<< "$_rn" || true)"
 assert_eq "[O9] no such line prints rc=N or the reason code" "" \
     "$(grep -E 'rc=\$_rc|reason=\$_(CYCLE_LAST_TERMINATED|RUNNER_CYCLE_UNCONVERGED)_REASON|: scope_too_large' <<< "$_rn" || true)"
-assert_eq "[O9] each says why through run_end_words" "$(grep -c . <<< "$_rn")" \
+# Audit C1: the run's own end says why by what is still open, each record and
+# the stage it waits on (zb_run_open_v); every loop's line says it in words.
+assert_eq "[O9] each loop's line says why through run_end_words" "$(grep -vc 'still open at the run' <<< "$_rn")" \
     "$(grep -c 'run_end_words' <<< "$_rn" || true)"
+assert_contains "[O9] the run's end names what is still open" "$_rn" 'still open at the run'"'"'s end: ${_run_open'
 
 print_test_section "O10 (#2378): only results this run wrote are open items"
 # On a rerun hydrate restores the earlier run's results, keeping each file's

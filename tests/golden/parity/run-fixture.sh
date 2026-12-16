@@ -44,18 +44,21 @@ done
 # Build (Pattern 2) already wraps, since route_to_model_loop drives it.
 if grep -q "whether a finished CHANGE does what an ISSUE asked" <<< "$prompt"; then
     # issue-acceptance (#1849): the fixture's one-file change meets its issue.
-    # #2464 (ADR-072 §3): one line per requirement.
-    jq -n --arg r $'MET: RQPRTY-1' \
+    # #2679: in the record form, each requirement answered by its id.
+    jq -n --arg r $'RQPRTY-1: holds — the change adds the parity fixture' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "Your job: for each finding below, try to show that it cannot happen" <<< "$prompt"; then
-    # the check of a lens's findings (#2552): the one finding stands.
-    jq -n --arg r '1: stands' \
+    # the check of a lens's findings (#2552; #2679: by each finding's id): each stands.
+    r=""; while IFS= read -r l; do
+        [[ "$l" =~ ^(L[A-Z][A-Z0-9]+-[0-9]+):\ open ]] && r+="${BASH_REMATCH[1]}: confirmed — it can happen"$'\n\n'
+    done <<< "$prompt"
+    jq -n --arg r "$r" \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "Your job: for each design step below" <<< "$prompt"; then
     # the check of build's answers to the design's steps (#2565; #2678: each of
     # build's change records, by its id): the line build quoted does it.
     r=""; while IFS= read -r l; do
-        [[ "$l" =~ ^(BU[A-Z0-9]+-[0-9]+):\ done ]] && r+="${BASH_REMATCH[1]}: done — holds"$'\n\n'
+        [[ "$l" =~ ^(BU[A-Z0-9]+-[0-9]+):\ done ]] && r+="${BASH_REMATCH[1]}: holds — it holds"$'\n\n'
     done <<< "$prompt"
     jq -n --arg r "$r" \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
@@ -64,26 +67,32 @@ elif grep -q 'A report for the ' <<< "$prompt"; then
     # production. #2552: one low finding the code already had, so the check of
     # a lens's findings runs — and is counted by the process budget — while
     # nothing is sent to another stage.
-    # #2598: a lens answers in plain lines.
-    jq -n --arg r $'SCORE: 9\nFINDING\nseverity: low\ncategory: logic\nfix: code\nintroduced: no\nquote: fixtures/parity-fixture.txt | parity-fixture\nmessage: the fixture file holds one fixed line\ntrigger: the build writes the fixture file\naccepted if: the change no longer does this' \
+    # #2679: in the record form, under the lens's own prefix (its prompt names it).
+    px="LC"; [[ "$prompt" =~ ([A-Z]{2})CODE:\ open\ — ]] && px="${BASH_REMATCH[1]}"
+    r="${px}FIXT: open — the fixture file holds one fixed line — ACCEPTED IF: the fixture file holds the line the issue names"$'\n'"type: finding"$'\n'"severity: low"$'\n'"category: logic"$'\n'"introduced: false"$'\n'"trigger: the build writes the fixture file"$'\n'"fix: change"$'\n'"quote: fixtures/parity-fixture.txt | parity-fixture"
+    jq -n --arg r "$r" \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "You are checking whether a DESIGN" <<< "$prompt"; then
     # design's validator (#2445: design is in the fixture now that plan is
     # gone — it is where build's scope comes from; #2678: in the record form):
     # the requirement is covered, and each part holds.
-    jq -n --arg r $'RQPRTY-1: holds — covered by DSFIXT-1\n\nDSFIXT-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n\nDSADDF-1: proposed — holds' \
+    jq -n --arg r $'RQPRTY-1: holds — covered by DSFIXT-1\n\nDSFIXT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSADDF-1: holds — it holds' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "Your job: write the design" <<< "$prompt"; then
     # design (#2678): its records, in the record form, as its reply.
     jq -n --arg r $'DSADDF: proposed — Add the fixture file.\ntype: decision\n\nDSFIXT: proposed — the build adds the parity fixture\ntype: spec\ntag: no-code\nrequirements: RQPRTY-1\nparts: When: the build runs\nparts: Then: the parity fixture file is in fixtures\n\nDSSTEP: proposed — add the parity fixture file\ntype: step\nareas: fixtures/parity-fixture.txt\nserves: DSFIXT-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
+elif grep -q "THE REPOSITORY —" <<< "$prompt"; then
+    # intake's repository check (audit E): the requirement is still needed.
+    jq -n --arg r 'RQPRTY-1: holds — the fixture file is not there yet' \
+       '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "check the list of requirements" <<< "$prompt"; then
-    # intake's check of its requirement list (#2445): nothing is missing.
-    jq -n --arg r 'LOOP_COMPLETE' \
+    # intake's check of its requirement list (#2445, audit E F15): it holds.
+    jq -n --arg r 'RQPRTY-1: holds — the list has the one item' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "list every requirement this issue states" <<< "$prompt"; then
     # intake writes the issue's requirement list (#2445).
-    jq -n --arg r $'RQPRTY: open — Add the parity fixture file.\nsource: RQTEXT-1:1' \
+    jq -n --arg r $'RQPRTY: open — Add the parity fixture file.\nsource: HYTEXT-1:1' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "LOOP_COMPLETE" <<< "$prompt"; then
     # build stage (#467 Pattern 2) — edit the fixture file directly in $PWD
@@ -96,7 +105,9 @@ elif grep -q "LOOP_COMPLETE" <<< "$prompt"; then
     # #2565: and answers the design's one step with the line it added (#2678:
     # its change record, written to the reply file its prompt names).
     rf="$(grep -m1 -oE '/[^ ]*/build-reply\.txt' <<< "$prompt")"
-    [[ -n "$rf" ]] && printf 'BUSTEP: done — adds the parity fixture file\nstep: DSSTEP-1\nquote: fixtures/parity-fixture.txt | parity-fixture\n' > "$rf"
+    # Audit C1: and states its status on each design part it is shown, as its
+    # prompt asks (a record waits on each stage that sees its kind).
+    [[ -n "$rf" ]] && printf 'BUSTEP: done — adds the parity fixture file\nstep: DSSTEP-1\nquote: fixtures/parity-fixture.txt | parity-fixture\n\nDSADDF-1: holds — the file is added\n\nDSFIXT-1: holds — the build adds it\n\nDSSTEP-1: holds — done\n\nDSWIRE-1: holds — nothing to wire\n' > "$rf"
     jq -n --arg r $'Created fixture file.\nLOOP_COMPLETE' \
        '{result:$r, total_cost_usd:0.001, usage:{input_tokens:5, output_tokens:3}}'
 else
@@ -242,25 +253,21 @@ flow:
 
 # A `flow:` override is a FULL replace (ADR-016 lock 1, template-resolver.sh):
 # nothing is inherited from simple.yaml, so every section this run needs is here
-# — the roles the old `stages:` list gave hydrate and pr, and simple.yaml's
-# always-run stages.
+# — simple.yaml's always-run stages. Each stage runs by its stage file
+# (ADR-078).
 always_run:
   - release
   - persist
 
 hydrate:
   gate: auto
-  roles: [hydrate]
 
 pr:
   gate: auto
-  # pr-delivery provides role: pr (canonical, ADR-042).
-  roles: [pr]
   requires: all
 
 release:
   gate: auto
-  roles: [teardown]
   router:
     timeout_s: 30
   io:
@@ -269,7 +276,6 @@ release:
 
 persist:
   gate: auto
-  roles: [persist]
   router:
     timeout_s: 120
   io:
@@ -278,11 +284,8 @@ persist:
 
 review_lenses:
   type: map
-  over: lenses
   elements:
-    - correctness
-  roles: [review_lens]
-  as: ZBUILD_REVIEW_LENS_ID
+    - lens-correctness
   max_parallel: 1
   on_member_error: continue
   aggregate: advisory
@@ -294,8 +297,8 @@ TPL
 # Unset, the template is as above, so the goldens do not change.
 if [[ -n "${FIXTURE_LENSES:-}" ]]; then
     _fx_tpl="$(<"$FIXTURE_TEMPLATE")"; _fx_els=""
-    for _fx_l in $FIXTURE_LENSES; do _fx_els+="    - $_fx_l"$'\n'; done
-    printf '%s\n' "${_fx_tpl/"    - correctness"$'\n'/$_fx_els}" > "$FIXTURE_TEMPLATE"
+    for _fx_l in $FIXTURE_LENSES; do _fx_els+="    - lens-$_fx_l"$'\n'; done
+    printf '%s\n' "${_fx_tpl/"    - lens-correctness"$'\n'/$_fx_els}" > "$FIXTURE_TEMPLATE"
 fi
 
 # ── Mock repo for the test stage to copy and apply diffs against ─────────────
@@ -351,7 +354,7 @@ export ZBUILD_GOAL="parity fixture goal"
 # ZBUILD_GOAL in --issue mode, so intake reaches the fetch and fails closed.
 # That is the change working: a real run must not proceed on a fabricated goal.
 # A smoke fixture is the legitimate exception, and now it says so explicitly.
-export ZBUILD_INTAKE_ALLOW_PLACEHOLDER=1
+export ZBUILD_ISSUE_ALLOW_PLACEHOLDER=1
 export ZBUILD_REPO_ROOT="$MOCK_REPO"
 # The test stage runs this in a tmp dir. #1798: it must print a summary the
 # test plugin can read — a bare `true` prints nothing, so the stage honestly

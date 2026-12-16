@@ -7,8 +7,9 @@
 # design step that had since been removed, and nothing undid it. The check said
 # to add a test, and test-author added one that pins a change nothing asks for.
 #
-# A1 [code] build's prompt: every change traces to a design step or a failing
-#           test; what a step that was removed built is undone
+# A1 [code] build's prompt: every change traces to a design step (a failing
+#           test is fixed in a step's files, or handed to design: amended
+#           2026-12-14, ADR-075 §2); what a step that was removed built is undone
 # A2 [code] test-author's prompt: every test and assertion traces to a SPEC; a
 #           test for a change no SPEC asks for is not test-author's — it answers
 #           not mine
@@ -54,8 +55,10 @@ print_test_section "A1: build's prompt"
 # shellcheck source=../../plugins/agent/build/lib/prompt.sh
 source "$REPO_ROOT/plugins/agent/build/lib/prompt.sh"
 _bp="$(_build_compose_instructions | tr -s '[:space:]' ' ')"
-assert_contains "[A1] every change traces to a design step or a finding" "$_bp" \
-    "Everything here must trace to a design step or a finding you were given."
+assert_contains "[A1] every change traces to a design step" "$_bp" \
+    "Everything here must trace to a design step."
+assert_contains "[A1] ...a finding's fix that needs another file goes to design" "$_bp" \
+    "when its fix needs another file, raise a finding (fix: design-part)"
 assert_contains "[A1] ...what a removed step built is undone" "$_bp" \
     "When a step is gone from the design, undo what you built for it"
 assert_contains "[A1] ...unless the current design's steps now name it" "$_bp" \
@@ -63,6 +66,8 @@ assert_contains "[A1] ...unless the current design's steps now name it" "$_bp" \
 
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test-author
 T1="$(acceptance_spec_tag DSEMPT-1)"
 
 # The author's model writes tests/a-test.sh: the SPEC's tagged assertion, then
@@ -87,7 +92,7 @@ route_to_model_loop() {
 # nothing.
 VERDICT="unasked"
 route_to_model() {
-    [[ "$2" == *"judge each of test-author's test records"* ]] || return 1
+    [[ "$2" == *"Your job: judge each test record"* ]] || return 1
     printf '%s' "$2" > "$TEST_TEMP_DIR/unasked-prompt"; printf 'x' >> "$TEST_TEMP_DIR/unasked-calls"
     local l rid="" sec=0
     while IFS= read -r l; do
@@ -96,7 +101,7 @@ route_to_model() {
         [[ "$l" == "## "* ]] && break
         if [[ "$l" =~ ^(TA[A-Z0-9]+-[0-9]+)\ \( ]]; then
             rid="${BASH_REMATCH[1]}"
-            [[ "$VERDICT" == holds ]] && printf '%s: written — holds\n\n' "$rid"
+            [[ "$VERDICT" == holds ]] && printf '%s: holds — it holds\n\n' "$rid"
         elif [[ "$l" =~ ^\ \ ((tests/[^ ]+)\ line\ [0-9]+):\ (.*)$ ]]; then
             printf '%s\n' "${BASH_REMATCH[1]}" >> "$TEST_TEMP_DIR/unasked-keys"
             [[ "$VERDICT" == unasked ]] && printf 'TACHCK: open — %s: no SPEC or step asks for it — ACCEPTED IF: the line is taken out\ncheck: unasked\nabout: %s\nquote: %s | %s\n\n' \
@@ -138,8 +143,12 @@ EXTRA=""; VERDICT=holds; _run
 _ap="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"
 assert_contains "[A2] every test and assertion traces to a SPEC" "$_ap" \
     "Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a design step changes traces to that step."
-assert_contains "[A2] ...a test for a change no SPEC asks for is not yours: not mine" "$_ap" \
-    "What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer not mine"
+# The not-mine word as the definitions have it, naming the one kind that must
+# change — the change no SPEC asks for, taken out (audit B: a
+# not-mine re-points by kind, never names a stage; ADR-075 §1).
+_nw="$(jq -r '.answers[] | select(test("not"))' "$REPO_ROOT/config/records/finding.json")"
+assert_contains "[A2] ...a test for a change no SPEC asks for is not yours: not mine, by kind" "$_ap" \
+    "What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer $_nw with fix: change"
 
 print_test_section "A3: the check refuses an untagged assertion nothing asks for"
 EXTRA='assert_contains "lists the design plugin" "$(cat config/shape-change-paths.txt)" "plugins/agent/design/plugin.sh"'

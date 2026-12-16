@@ -10,6 +10,9 @@
 
 [[ -n "${_ZBUILD_WRITE_BOUNDARY_LOADED:-}" ]] && return 0
 _ZBUILD_WRITE_BOUNDARY_LOADED=1
+# A stage's file and the plugin it runs (ADR-078).
+# shellcheck source=/dev/null
+declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../plugin-registry/manifest-index.sh"
 
 _ZBUILD_WB_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
 _ZBUILD_WB_ROOT="$(cd "$_ZBUILD_WB_DIR/../.." && pwd)"
@@ -66,9 +69,8 @@ _wb_expand_line_v() {   # <var> <line>: the same, into <var>, with no subshell
 # dispatch's window past writes that already happened. Same hazard the throttle
 # marker was keyed for at runner.sh:2543-2552 (#1823).
 _wb_marker_path() { local _wmp; _wb_marker_path_v _wmp "$@"; printf '%s' "$_wmp"; }
-_wb_marker_path_v() {   # <var> <state_dir> [stage] [element]
-    local _sd="$2" _stage="${3:-}" _el="${4:-}"
-    local _key="${_stage}${_el:+.$_el}"
+_wb_marker_path_v() {   # <var> <state_dir> [stage]
+    local _sd="$2" _key="${3:-}"
     _key="${_key//[^A-Za-z0-9._-]/_}"
     if [[ -z "$_key" ]]; then
         printf -v "$1" '%s/runtime/write-boundary.marker' "$_sd"
@@ -121,12 +123,12 @@ _wb_report_degraded() {
 # ─── write_boundary_mark <state_file> ────────────────────────────────────────
 # Touch the per-dispatch marker. No-op when state_file is empty or relative.
 write_boundary_mark() {
-    local state_file="${1:-}" _stage="${2:-}" _el="${3:-}"
+    local state_file="${1:-}" _stage="${2:-}"
     [[ "$state_file" == /* ]] || return 0
     # Runs every dispatch: the shell does what dirname, mkdir, touch and rm
     # did, and a program runs only to word a failure (ADR-065 §5).
     local state_dir="${state_file%/*}"; [[ -n "$state_dir" ]] || state_dir="/"
-    local _marker; _wb_marker_path_v _marker "$state_dir" "$_stage" "$_el"
+    local _marker; _wb_marker_path_v _marker "$state_dir" "$_stage"
     local _err
     if [[ ! -d "${state_dir}/runtime" ]] && ! _err="$(mkdir -p "${state_dir}/runtime" 2>&1)"; then
         _wb_report_degraded "mark_failed" "dir=${state_dir}/runtime" "${_err//$'\n'/ }"
@@ -226,17 +228,18 @@ _wb_unattributable_recorded() {
     fi
 }
 
-# ─── write_boundary_check <plugin_dir> <state_file> <stage> [<map_element>] ──
+# ─── write_boundary_check <plugin_dir> <state_file> <stage> ──────────────────
 # Returns 1 on an ATTRIBUTABLE violation — a change to the run's own worktree by
 # a stage that does not declare it writes the repository — and 0 otherwise.
 # Sweep hits outside the allowed areas are recorded, never returned (C12).
 # First line guards on empty state_file.
 write_boundary_check() {
-    local _pd="$1" _sf="${2:-}" _stage="${3:-}" _el="${4:-}"
+    local _pd="$1" _sf="${2:-}" _stage="${3:-}" _wb_stf=""
+    _inputs_stage_manifest_v _wb_stf "$_stage" 2>/dev/null || _wb_stf=""   # ADR-078
     [[ -z "$_sf" ]] && return 0
     [[ "$_sf" == /* ]] || return 0
     local _sd="${_sf%/*}"; [[ -n "$_sd" ]] || _sd="/"
-    local _marker; _wb_marker_path_v _marker "$_sd" "$_stage" "$_el"
+    local _marker; _wb_marker_path_v _marker "$_sd" "$_stage"
     # Fall back to the unkeyed name so a dispatch marked by an older engine
     # mid-upgrade still gets swept rather than silently skipped.
     [[ -f "$_marker" ]] || _marker="${_sd}/runtime/write-boundary.marker"
@@ -248,7 +251,7 @@ write_boundary_check() {
     _WB_CANON=()
     while IFS= read -r _cand; do
         [[ -z "$_cand" ]] && continue
-        write_boundary_classify_v _cls "$_cand" "$_sd" "$_pd" "$_allow"
+        write_boundary_classify_v _cls "$_cand" "$_sd" "$_wb_stf" "$_allow"
         [[ "$_cls" == "violation" ]] && _wb_unattributable_recorded "$_sd" "$_stage" "$_cand" "shared_location"
     done <<< "$(write_boundary_sweep "$_marker")"
 

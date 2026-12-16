@@ -37,7 +37,6 @@ print_test_header "sigint-aborts-pipeline — rc=130 chain halts pipeline (#612)
 setup_test_env "sigint-aborts-pipeline"
 # Wave 12-E (#664): default is enforce. Stub plugins used here lack honest
 # inputs/outputs blocks; opt out — this suite tests SIGINT chain semantics.
-export ZBUILD_CONTRACT_VALIDATOR=warn
 _test_cleanup_hook() {
     if [[ "${KEEP_TMP:-0}" == "1" ]]; then
         echo "KEEPTEMP=$TEST_TEMP_DIR" >&2
@@ -127,6 +126,7 @@ start_ts=$(date +%s)
 set +e
 # #1270: CWD = overlay repo so the resolver finds the resume-minimal fixture.
 # route_to_model_loop still targets ${REPO} (work-repo) via its explicit arg.
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
 ( cd "$OVERLAY_REPO" && bash "$RUNNER" --template resume-minimal --goal "test-sigint-halt" ) \
     >"$TEST_TEMP_DIR/runner.stdout" 2>"$TEST_TEMP_DIR/runner.stderr"
 runner_rc=$?

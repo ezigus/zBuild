@@ -41,7 +41,6 @@ defaults:
 flow:
   - testjob
 testjob:
-  roles: [testworker]
   timeout_s: 7
 YAML
 load_template "$TPL" >/dev/null 2>&1
@@ -54,7 +53,7 @@ source "$REPO_ROOT/core/pipeline/strategies/sequential.sh"
 # shellcheck source=../../core/pipeline/strategies/map.sh
 source "$REPO_ROOT/core/pipeline/strategies/map.sh"
 
-# ── Minimal plugin for resolve_plugin_for_role ───────────────────────────────
+# ── Minimal plugin: the stage testworker runs it (ADR-078) ──────────────────
 _SPEC1_PLUGIN_DIR="$TEST_TEMP_DIR/plugins/agent/testworker"
 mkdir -p "$_SPEC1_PLUGIN_DIR"
 cat > "$_SPEC1_PLUGIN_DIR/manifest.yaml" <<'MF'
@@ -64,17 +63,15 @@ kind: agent
 version: 0.0.1
 hooks:
   run: testworker_run
-provides:
-  role: testworker
 MF
+zb_test_stage_of "$_SPEC1_PLUGIN_DIR/manifest.yaml"
 cat > "$_SPEC1_PLUGIN_DIR/plugin.sh" <<'PL'
 testworker_run() { return 0; }
 PL
 
-# Mock orch functions, platform detection, and plugin resolution so the
-# strategy machinery runs without a real backend or runner environment.
+# Mock orch functions and platform detection so the strategy machinery runs
+# without a real backend or runner environment.
 _DETECTED_PLATFORMS=("generic")
-resolve_plugin_for_role() { printf '%s\n' "$_SPEC1_PLUGIN_DIR"; return 0; }
 
 _SPEC1_OC_TIMEOUT=""
 _SPEC1_OC_CALLS=0

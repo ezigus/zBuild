@@ -31,7 +31,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "design's steps are the code work; the tests are test-author's"
+print_test_header "design's steps are the code work; the tests are written apart"
 setup_test_env "design-steps-code-only"
 
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
@@ -44,6 +44,8 @@ source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="design-steps-code-only" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=design
 
 # ── S1 / S2: design's check reads each step's areas ──────────────────────────
 CR="$TEST_TEMP_DIR/check-repo"; mkdir -p "$CR/core" "$CR/tests/unit"
@@ -77,7 +79,7 @@ else assert_pass "[S1] ...but not the step on code"; fi
 _plain=""
 for _v in "${_DESIGN_VIOLATIONS[@]}"; do [[ "$_v" == STEP_IS_TEST* ]] && { _plain="$(_dck_plain "$_v")"; break; }; done
 assert_contains "[S1] the finding names the file" "$_plain" "tests/unit/a-test.sh"
-assert_contains "[S1] ...and says the tests are test-author's" "$_plain" "test-author"
+assert_contains "[S1] ...and says the tests are written apart from the design" "$_plain" "the tests are written apart from the design"
 
 _design_checks "$(_draft "guard the read in a.sh|core/a.sh")" "$CR" ""
 _sit=0; for _v in "${_DESIGN_VIOLATIONS[@]}"; do [[ "$_v" == STEP_IS_TEST* ]] && _sit=1; done
@@ -85,7 +87,7 @@ assert_eq "[S2] a design whose steps name only code passes that check" "0" "$_si
 
 # ── S3: the steps design writes ──────────────────────────────────────────────
 route_to_model() {
-    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n\nDSGARD-1: proposed — holds\n\nDSEXPO-1: proposed — holds\n'; return 0; fi
+    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n\nDSGARD-1: holds — it holds\n\nDSEXPO-1: holds — it holds\n'; return 0; fi
     printf '%s\n' 'DSWORK: proposed — works
 type: spec
 tag: no-code
@@ -113,8 +115,8 @@ mkdir -p "$AD"; git -C "$D" init -q >/dev/null 2>&1
 printf 'scope: all\n' > "$ST/scope-manifest.md"
 export ZBUILD_REPO_ROOT="$D" ZBUILD_EVENTS_JSONL="$ST/events.jsonl" ZBUILD_EVENTS_DIR="$ST"
 : > "$ZBUILD_EVENTS_JSONL"
-RQ="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')"
-jq -n --arg r "$RQ" '{inputs: {r: $r}}' > "$ST/stage-inputs.json"
+RQ="$(zb_test_requirements "$TEST_TEMP_DIR/req/artifacts" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')"
+zb_test_stage_index "$ST/stage-inputs.json" "intake_records=$RQ"
 ZBUILD_STAGE_INPUTS="$ST/stage-inputs.json" _design_stage_run_inner "$ST/scope-manifest.md" "$AD" >/dev/null 2>&1
 STEPS="$AD/design-records.json"
 assert_eq "[S3] design keeps each step's words and areas as its step records, in order" \
@@ -154,9 +156,9 @@ _lacks "[T5] ...and names no test file" "$_bp" "tests/acc-test.sh"
 # no step of the design is.
 TAD="$(_draft "set the flag in the test|tests/acc-test.sh")"
 cp "$TAD" "$AD/design-records.json"
-jq -n --arg d "$AD/design-records.json" --arg i "$AD/intake-result.json" '{inputs: {d: $d, i: $i}}' > "$ST/stage-inputs.json"
 printf '%s\n' '{"result_contract":3,"outcome":"pass","data":{"issue_text":"ISSUE-WORDS-1769: the tests go in tests/unit/acc-test.sh"}}' \
     > "$AD/intake-result.json"
+zb_test_stage_index "$ST/stage-inputs.json" "design_records=$AD/design-records.json" "intake_result=$AD/intake-result.json"
 (
     # shellcheck source=../../plugins/agent/test-author/plugin.sh
     source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"

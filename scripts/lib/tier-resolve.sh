@@ -60,8 +60,8 @@ resolve_tier() {
     fi
 
     # 1. Operator override wins: ZBUILD_<ID>_TIER (ID uppercased, '-'→'_').
-    local env_name
-    env_name="ZBUILD_$(printf '%s' "$plugin_id" | tr '[:lower:]-' '[:upper:]_')_TIER"
+    local env_name="${plugin_id^^}"
+    env_name="ZBUILD_${env_name//-/_}_TIER"
     local tier="${!env_name:-}"
 
     # 2. Else the TEMPLATE's per-stage router.tier override (#1252, ADR-017 §8).
@@ -83,20 +83,29 @@ resolve_tier() {
         [[ -n "$tpl_tier" ]] && tier="$tpl_tier"
     fi
 
-    # 3. Else the manifest's config.tier_default (single source of truth).
+    # 3. Else the stage file's tier for the call being made (tiers:, audit E),
+    #    else its config.tier_default (ADR-078: the stage being run).
+    local manifest=""
     if [[ -z "$tier" ]]; then
-        local manifest="$plugin_dir/manifest.yaml"
-        if [[ ! -f "$manifest" ]]; then
-            error "resolve_tier: manifest not found for '$plugin_id': $manifest"
+        declare -F zb_stage_file_v >/dev/null 2>&1 || source "$_TIER_RESOLVE_ROOT/scripts/lib/item-ids.sh"
+        zb_stage_file_v manifest
+        if [[ -n "$manifest" && "${ZBUILD_ROUTE_CALL:-main}" != main ]]; then
+            declare -F manifest_call_value_v >/dev/null 2>&1 || source "$_TIER_RESOLVE_ROOT/core/plugin-registry/manifest-calls.sh"
+            manifest_call_value_v tier "$manifest" tiers "$ZBUILD_ROUTE_CALL"
+        fi
+    fi
+    if [[ -z "$tier" ]]; then
+        if [[ -z "$manifest" ]]; then
+            error "resolve_tier: no stage file for the stage being run (${ZBUILD_CURRENT_STAGE:-none}), so no tier for '$plugin_id'"
             return 1
         fi
         tier="$(yaml_get "$manifest" "config.tier_default" 2>/dev/null || true)"
     fi
 
-    # 4. Fail loud: a routing plugin with no declared tier is a bug, not a
+    # 4. Fail loud: a routing stage with no declared tier is a bug, not a
     #    silent default (matches the project's fail-loud-preflight convention).
     if [[ -z "$tier" ]]; then
-        error "resolve_tier: no tier for '$plugin_id' — declare config.tier_default in $plugin_dir/manifest.yaml (or set $env_name)"
+        error "resolve_tier: no tier for '$plugin_id' — declare config.tier_default in ${manifest:-its stage file} (or set $env_name)"
         return 1
     fi
     if [[ ! "$tier" =~ ^T[0-4]$ ]]; then

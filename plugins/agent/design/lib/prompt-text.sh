@@ -72,7 +72,7 @@ parts: When: <the one action>
 parts: Then: <what a test can observe after it>
 parts: And: <another thing a test can observe>
 
-Its id is also the tag its test carries ($(acceptance_spec_tag "${_px}LOOP-1" 2>/dev/null || printf '[%sLOOP-1]' "$_px")).
+Its test carries the tag $(acceptance_spec_tag "${_px}LOOP-1" 2>/dev/null || printf '[%sLOOP-1]' "$_px") for it.
 A requirement that asks for several things gets one SPEC per thing, each naming
 the same requirement — never one SPEC that joins them with "and" or ";". Each
 SPEC is checked against one assertion.
@@ -106,7 +106,7 @@ A change that edits code needs at least one code SPEC. You name no test file:
 the tests are written after the design, and a SPEC's test is found by its tag.
 
 ### The steps: the ordered work that changes the code
-One record of type step for each piece of work, in the order build follows them:
+One record of type step for each piece of work, in the order the work follows them:
 
 ${_px}STEP: proposed — <what to do, in one sentence>
 type: step
@@ -117,8 +117,8 @@ A step says where and how; it points to the SPECs it serves and does not
 restate what they require. An area is one file's path from the repository
 root: never a folder, a pattern, or anything around it. A step is code work
 only: it names no file in the test folders. No step's work is writing or
-changing a test: the tests are test-author's. A step over more than one file is split into steps, one file
-each. Every file build changes must lie in a step's areas. When the issue asks
+changing a test: a test is not a design part. A step over more than one file is split into steps, one file
+each. Every file the change edits must lie in a step's areas. When the issue asks
 for a test, the requirement is the behaviour that test proves: write that
 behaviour as the SPEC (done when the code already does it).
 

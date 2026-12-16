@@ -43,15 +43,15 @@ rsc_rows_json() {
           elif $t == "pipeline.claim.acquired" then
             # ADR-005 §2: who holds the claim on the issue, once the run has it.
             .header.holder = ($d.holder // "")
-          elif ($t == "plugin.run.start" or $t == "parallel.group.start") and $seq != "" then
-            (if $t == "parallel.group.start" then .groups[$seq] = true else . end)
+          elif ($t == "plugin.run.start" or $t == "map.group.start") and $seq != "" then
+            (if $t == "map.group.start" then .groups[$seq] = true else . end)
             | cur(.; $seq) as $ck
             | if .next_try[$seq] != null and .rows[$ck].verdict != null then
               # The engine ran the stage again: this try has its own row.
               .next_try[$seq] as $nt
               | ($seq + "~" + $nt.try) as $nk
               | .rows[$nk] = (.rows[$ck] + {key:$nk, started_ts:$e.ts, ended_ts:null, verdict:null, rc:null,
-                                            reason:null, summaries:null, resolve:null, try:$nt.try, of:$nt.of})
+                                            reason:null, summaries:null, try:$nt.try, of:$nt.of})
               | .order += [$nk] | .cur[$seq] = $nk | del(.next_try[$seq])
             elif .rows[$seq] == null then
               (.groups[$seq | split(".")[:-1] | join(".")] // false) as $mem
@@ -60,7 +60,7 @@ rsc_rows_json() {
                              # #2480: a map member is named for its unit from its start.
                              stage:(if $mem and ($e.unit // "") != "" then $e.unit else ($e.stage // "") end),
                              kind:($d.kind // ""), started_ts:$e.ts,
-                             ended_ts:null, verdict:null, rc:null, reason:null, summaries:null, resolve:null,
+                             ended_ts:null, verdict:null, rc:null, reason:null, summaries:null,
                              # A map member (<group>.<n>) is not a loop iteration.
                              member: $mem,
                              rounds: rounds(.; (if $mem then ($seq | split(".")[:-1] | join(".")) else $seq end))}
@@ -69,7 +69,7 @@ rsc_rows_json() {
             elif .rows[$ck].verdict != null then
               # A start the engine did not announce as a retry, after the row
               # ended: the row shows the latest start.
-              .rows[$ck] += {started_ts:$e.ts, ended_ts:null, verdict:null, rc:null, reason:null, summaries:null, resolve:null}
+              .rows[$ck] += {started_ts:$e.ts, ended_ts:null, verdict:null, rc:null, reason:null, summaries:null}
             else . end
           elif $t == "cycle.start" then
             # #2480: which loop a position belongs to. A loop at the top has no
@@ -84,7 +84,7 @@ rsc_rows_json() {
             (if $seq != "" and .rows[cur(.; $seq)] != null then cur(.; $seq) else open_for(.; ($d.stage // $e.stage // "")) end) as $k
             | if $k == null then . else
                 ((($d.try // "2") | tostring | tonumber? // 2) - 1 | tostring) as $prev
-                | .rows[$k] |= (. + {ended_ts: $e.ts, verdict: ($d.outcome // "retry"), rc: null,
+                | .rows[$k] |= (. + {ended_ts: $e.ts, verdict: ($d.outcome // "retry"), rc: ($d.rc // null),
                                      try: (.try // $prev), of: ($d.of // null)})
                 | (if $seq != "" then .next_try[$seq] = {try: ($d.try // "2"), of: ($d.of // null)} else . end)
               end
@@ -94,13 +94,13 @@ rsc_rows_json() {
             | if $k == null then . else .rows[$k].no_rerun = ($d.reason // "the try changed nothing") end
           elif $t == "stage.previous_work.written" then
             open_for(.; ($d.stage // $e.stage // "")) as $k
-            | if $k == null then . else .rows[$k] += {summaries: $d.stages, resolve: $d.failing} end
+            | if $k == null then . else .rows[$k] += {summaries: $d.stages} end
           elif $t == "cycle.member.dispatch.complete" then
             (if $seq != "" and .rows[cur(.; $seq)] != null then cur(.; $seq) else open_for(.; ($d.member // "")) end) as $k
             | close($k; $e; {verdict: ($d.verdict // "unknown"), rc: $d.rc, status: $d.status, disposition: $d.disposition})
-          elif $t == "parallel.group.complete" and $seq != "" and .rows[$seq] != null then
+          elif $t == "map.group.complete" and $seq != "" and .rows[$seq] != null then
             close($seq; $e; {verdict: ($d.verdict // "pass")})
-          elif $t == "parallel.member.dispatch.complete" and $seq != "" and .rows[cur(.; $seq)] != null then
+          elif $t == "map.member.dispatch.complete" and $seq != "" and .rows[cur(.; $seq)] != null then
             # A map member: its own name, outcome and summary (ADR-064 §4). It
             # ended when its run did, not when the group was summed up.
             cur(.; $seq) as $k
@@ -112,29 +112,23 @@ rsc_rows_json() {
             | close($k; $e; {verdict: ($d.verdict // "pass")})
           elif $t == "stage.fail" then
             (if $seq != "" and .rows[cur(.; $seq)] != null then cur(.; $seq) else open_for(.; ($d.stage // "")) end) as $k
-            | close($k; $e; {verdict: "fail", rc: $d.rc, reason: $d.reason})
+            | close($k; $e; {verdict: "failed", rc: $d.rc, reason: $d.reason})
           elif $t == "plugin.run.error" then
             (if $seq != "" and .rows[cur(.; $seq)] != null then cur(.; $seq) else open_for(.; ($e.stage // "")) end) as $k
             | close($k; $e; {verdict: "error", rc: $d.rc, reason: $d.reason})
           elif $t == "plugin.run.complete" and $seq != "" and .rows[cur(.; $seq)] != null then
             cur(.; $seq) as $k
             | if .rows[$k].ended_ts == null then .rows[$k].ended_ts = $e.ts else . end
-          elif $t == "cycle.iteration.reused" then
-            ("reused:" + ($d.cycle_id // "") + ":" + ($d.iter // "")) as $k
-            | if .rows[$k] == null then
-                .rows[$k] = {key:$k, kind:"reused", seq:(.cardinal + "." + ($d.iter // "")), iter:($d.iter // ""),
-                             started_ts:$e.ts, from_iter:($d.from_iter // ""), reason:($d.reason // ""), members:[]}
-                | .order += [$k]
-              else . end
-            | .rows[$k].members += [($d.member // "")]
-          elif $t == "cycle.member.not_run" then
+          elif $t == "cycle.member.not_run" or $t == "cycle.member.skipped" then
             # #2640 (ADR-068 §3): a member that did not run this round, because
-            # one it requires did not pass; it ends the round.
-            ("not_run:" + ($d.cycle_id // "") + ":" + ($d.iter // "") + ":" + ($d.stage // "")) as $k
+            # one it requires failed; it ends the round. Audit D: or because
+            # nothing waited on it (skipped).
+            (if $t == "cycle.member.skipped" then "skipped" else "not_run" end) as $kd
+            | ($kd + ":" + ($d.cycle_id // "") + ":" + ($d.iter // "") + ":" + ($d.stage // "")) as $k
             | if .rows[$k] == null then
-                .rows[$k] = {key:$k, kind:"not_run", seq:(.cardinal + "." + ($d.iter // "")), iter:($d.iter // ""),
-                             stage:($d.stage // ""), started_ts:$e.ts, ended_ts:$e.ts, verdict:"not_run",
-                             reason:($d.requires // "")}
+                .rows[$k] = {key:$k, kind:$kd, seq:(.cardinal + "." + ($d.iter // "")), iter:($d.iter // ""),
+                             stage:($d.stage // ""), started_ts:$e.ts, ended_ts:$e.ts, verdict:$kd,
+                             reason:(if $kd == "skipped" then $d.reason else $d.requires end // "")}
                 | .order += [$k]
               else . end
           elif $t == "pipeline.aborted" then

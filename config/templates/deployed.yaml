@@ -19,7 +19,6 @@ defaults:
 # All three post-PR stages are ADR-018 Pattern 1 (one-shot) leaf stages.
 flow:
   - hydrate
-  - intake
   - delivery_loop
   - pr
   - deploy
@@ -42,10 +41,9 @@ flow:
 # list: it has no place in the pipeline's data dependencies and must not affect
 # convergence, verdicts, or the run's exit status.
 #
-# Each entry is an ordinary top-level stage section — resolved by `roles:` like
-# any other stage, and bounded by its own `timeout_s:` (#1801). A name here with
-# no section, or a section with no `roles:`, REFUSES the template rather than
-# quietly running nothing.
+# Each entry is an ordinary top-level stage section — a stage with its own
+# stage file (ADR-078), bounded by its own `timeout_s:` (#1801). A name here
+# with no section REFUSES the template rather than quietly running nothing.
 always_run:
   - release
   - persist
@@ -58,17 +56,16 @@ delivery_loop:
   type: cycle
   description: The design-build-test loop, then the review lenses, until both pass, up to four rounds
   # #2433 (ADR-040): the lenses run after the build, so what they find goes back
-  # to the stages that can fix it. #2611 (ADR-068 §3): a lens that does not
-  # finish only does not pass; one whose result halts the run (the issue itself
-  # wrong) stops it at once.
+  # to the stages that can fix it. #2611 (ADR-068 §3): one whose result halts
+  # the run (the issue itself wrong) stops it at once. Audit C2: a lens that
+  # did not finish leaves the round not done, so the loop goes round.
+  # Audit D2/D3 (decided with the user 2026-12-14): intake runs first in it,
+  # only when something waits on it (as simple.yaml).
   flow:
+    - intake
     - build_test_cycle
     - review_lenses
-  exit_when:
-    all:
-      - { stage: build_test_cycle, field: verdict, op: eq, value: pass }
-      - { stage: review_lenses, field: verdict, op: eq, value: pass }
-  stop_run_on_fail: [build_test_cycle]
+  stop_run_on_fail: [intake, build_test_cycle]
   max_iterations: 4
   on_max: halt
 
@@ -84,21 +81,13 @@ build_test_cycle:
     # #2371: build scans its own change for secrets (was a stage of its own).
     - build
     - test
-  exit_when:
-    all:
-      - { stage: design, field: verdict, op: eq, value: pass }
-      # #2371: build must pass — it scans its own change for secrets, and a
-      # build that broke scope or did not finish is not done either.
-      - { stage: build, field: verdict, op: eq, value: pass }
-      - { stage: test, field: verdict, op: eq, value: pass }
   stop_run_on_fail: [design]
   max_iterations: 3
   on_max: continue
 
-# ─── intake (leaf) ───────────────────────────────────────────────────────────
+# ─── intake (leaf, delivery_loop member) ─────────────────────────────────────
 intake:
   gate: auto
-  roles: [intake]
   io:
     destinations: [file, stdout]
     tail_lines: 200
@@ -106,7 +95,6 @@ intake:
 # ─── design (leaf, delivery_loop member) ───────────────────────────────
 design:
   gate: auto
-  roles: [designer]
   # The whole stage, every call and check inside it (one 10-minute design call
   # and a 10-minute coverage call, plus a few minutes); the engine stops it
   # here. Each run is a new stage, with its own limit. The default is 900.
@@ -124,7 +112,6 @@ design:
 # ─── build (leaf, cycle member) ──────────────────────────────────────────────
 build:
   gate: auto
-  roles: [builder]
   # The whole stage, every call and check inside it (one 15-minute model call per
   # try, and build's own scans for secrets); the engine stops it here. The
   # default for a stage is 900 (15 minutes).
@@ -143,7 +130,6 @@ build:
 # ─── test (leaf, cycle member) ───────────────────────────────────────────────
 test:
   gate: auto
-  roles: [tester]
   # #2372: test runs the acceptance check over its own run (#2556: the shape floor is gone),
   # and checks the assertion files against their fingerprints. ADR-036 #1188:
   # negctl_timeout_s bounds each requirement's negative-control / reachability
@@ -160,39 +146,28 @@ test:
 review_lenses:
   type: map
   # #2368: a lens fails on a problem the change introduced of these severities
-  # (#2433: medium and above — the scale is defined in the lens charter).
-  fail_on: [medium, high, critical]
-  over: lenses
-  # ADR-051 §2: each lens names the persona it runs as; none is inferred
-  # from the lens's name. The persona is who does the work; the lens's job is
-  # its own text, plugins/agent/review-lens/lenses/<id>.md (#2548, ADR-038).
+  # (every severity, low included: decided with the user 2026-12-14 — the scale
+  # is defined in the lens charter).
+  fail_on: [low, medium, high, critical]
+  # ADR-078: a map runs the stages it lists at once. Each lens is a stage
+  # of its own (config/stages/lens-<lens>.yaml): its persona, prefix and what
+  # it sees are in its stage file; it runs the review-lens plugin.
   elements:
-    - id: security
-      persona: security
-    - id: performance
-      persona: performance
-    - id: red-team
-      persona: red-team
-    - id: correctness
-      persona: developer
+    - lens-security
+    - lens-performance
+    - lens-red-team
+    - lens-correctness
     # #2630 (ADR-040): what the change's tests prove has a lens of its own.
-    - id: tests
-      persona: test-strategist
-    - id: scope
-      persona: product-owner
-    - id: sre
-      persona: sre
+    - lens-tests
+    - lens-scope
+    - lens-sre
     # #2650 (ADR-038): the change kept to the repository's own rules and specs.
-    - id: rules
-      persona: architect
-  roles: [review_lens]
-  as: ZBUILD_REVIEW_LENS_ID
+    - lens-rules
   # Every lens at once (eight, #2650), each call bounded like build's: on #1801 and #1944
   # (2026-10-28) five of six lenses were stopped by a 300 s call limit while
   # still reading. The stage limit holds the one round with room to spare.
   max_parallel: 8
   on_member_error: continue
-  aggregate: advisory
   timeout_s: 1200
   io:
     destinations: [file]
@@ -204,7 +179,6 @@ review_lenses:
 # ─── pr (leaf) ───────────────────────────────────────────────────────────────
 pr:
   gate: auto
-  roles: [pr]
   # #2611 (ADR-068 §3): no PR unless every stage and loop before it passed.
   requires: all
   io:
@@ -216,7 +190,6 @@ pr:
 # T2 agent (kind:agent); no LLM call. Fail-closed: deploys only when every loop passed.
 deploy:
   gate: auto
-  roles: [deploy_agent]
   io:
     destinations: [file, stdout]
     tail_lines: 200
@@ -226,7 +199,6 @@ deploy:
 # T2 agent (kind:agent); no LLM call.
 validate:
   gate: auto
-  roles: [validate_agent]
   io:
     destinations: [file, stdout]
     tail_lines: 200
@@ -236,7 +208,6 @@ validate:
 # deploy-result.json and pr-url.txt (both optional). Advisory by placement.
 monitor:
   gate: auto
-  roles: [monitor]
   # ADR-013: monitor is non-blocking — a monitor that cannot reach its target
   # degrades; it does not fail a run whose change already shipped. A leaf's
   # failing verdict otherwise ends the run (#1798).
@@ -259,7 +230,6 @@ monitor:
 # the exact class of bug the mechanism exists to prevent.
 release:
   gate: auto
-  roles: [teardown]
   timeout_s: 30
   router:
     timeout_s: 30
@@ -278,7 +248,6 @@ release:
 # process-group kill does not.
 persist:
   gate: auto
-  roles: [persist]
   timeout_s: 120
   router:
     timeout_s: 120
@@ -296,7 +265,6 @@ persist:
 # an earlier push never delivered.
 hydrate:
   gate: auto
-  roles: [hydrate]
   # #2366: restoring less than all earlier work is reported as fail; the run
   # carries on without it rather than stopping.
   blocking: false

@@ -89,7 +89,7 @@ _test_run_inner() {
     # rm -rf the staging dir — that is test_cleanup(purge)'s responsibility.
     # shellcheck disable=SC2064
     # #2591: and the starting-code copy an already-failing check makes.
-    trap "_test_kill_staging_pg '$_pid_file' '$_pgid_file'; rm -rf '$tmp-base'" RETURN
+    trap "_test_kill_staging_pg '$_pid_file' '$_pgid_file'; rm -rf '$tmp-base'; trap - RETURN" RETURN
     local verdict="error"
     local exit_code=2
     local diff_applied=false

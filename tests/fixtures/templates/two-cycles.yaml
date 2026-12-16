@@ -5,7 +5,8 @@ extends: null
 # route_back). Tests that fully stub cycle_orchestrator_run/cycle_dispatch_stage
 # key the mock on the dispatch-unit names — `design_impact_cycle` and a second
 # cycle — so the template only needs to declare these two cycle dispatch units
-# in order, after a leaf (intake; #2445 removed plan).
+# in order, after a leaf (intake; #2445 removed plan). Every member is a real
+# stage with a stage file (ADR-078; the start-up checks always run, audit F25).
 defaults:
   strategy: fanout
 
@@ -16,7 +17,6 @@ flow:
   - pr
 
 intake:
-  roles: [intake]
 
 
 design_impact_cycle:
@@ -24,12 +24,7 @@ design_impact_cycle:
   description: Discover post-design consequences until impact is complete
   flow:
     - design
-    - impact
-  exit_when:
-    stage: impact
-    field: verdict
-    op: eq
-    value: complete
+    - test
   max_iterations: 3
   on_max: continue
 
@@ -38,26 +33,16 @@ build_review_cycle:
   description: Build and review until approved
   flow:
     - build
-    - review-aggregator
-  exit_when:
-    stage: review-aggregator
-    field: verdict
-    op: eq
-    value: approve
+    - lens-rules
   max_iterations: 3
   on_max: continue
 
 design:
-  roles: [designer]
 
-impact:
-  roles: [impact_analyzer]
+test:
 
 build:
-  roles: [builder]
 
-review-aggregator:
-  roles: [review_aggregator]
+lens-rules:
 
 pr:
-  roles: [pr]

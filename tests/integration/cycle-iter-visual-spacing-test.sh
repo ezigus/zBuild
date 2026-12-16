@@ -56,11 +56,15 @@ cycle_dispatch_stage() {
     local stage="$1" iter="$2"
     # Emit one anchor line per stage member so we can grep the order.
     printf '[MEMBER iter=%s stage=%s]\n' "$iter" "$stage" >&2
-    if [[ "$stage" == "test_assessment" && "$iter" -ge 2 ]]; then
-        _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"
-    else
-        _CYCLE_DISPATCH_VERDICT="fail"; _CYCLE_DISPATCH_STATUS="failed"
-    fi
+    _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"
+    # test's finding for build is open after round 1, closed in round 2: two
+    # rounds (audit C1: a loop ends by its records). Each stand-in answers what
+    # waits on it, as its records would (D: a member nothing waits on is skipped).
+    case "$stage" in
+        build) zb_test_turn "$ZBUILD_STATE_DIR/artifacts" build ;;
+        test) if (( iter < 2 )); then zb_test_turn "$ZBUILD_STATE_DIR/artifacts" test open change
+              else zb_test_turn "$ZBUILD_STATE_DIR/artifacts" test; fi ;;
+    esac
     return 0
 }
 
@@ -74,24 +78,18 @@ stages:
   - id: build-test
     type: cycle
     stages: [build, test, test_assessment]
-    until:
-      stage: test_assessment
-      field: verdict
-      op: eq
-      value: pass
     max_iterations: 5
     on_max: continue
 stage_definitions:
   build:
-    roles: [builder]
   test:
-    roles: [tester]
   test_assessment:
-    roles: [assessor]
 YAML
 
 jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
 load_template "$TPL"
+# test's finding meant for build, open before the loop: build has work.
+zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
 
 CAP="$TEST_TEMP_DIR/stderr.cap"
 set +e

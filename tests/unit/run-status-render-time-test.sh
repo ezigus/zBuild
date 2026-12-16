@@ -37,7 +37,7 @@ case "$_r1" in "**9:39 PM ET → running**"*) assert_pass "[SPEC-1] a running ro
     *) assert_fail "[SPEC-1] a running row starts with its start time and 'running'" "$_r1" ;; esac
 case "$_r2" in "**9:39 PM ET → 10:38 PM ET (58m16s)**"*) assert_pass "[SPEC-1] a finished row starts with start → end (duration)" ;;
     *) assert_fail "[SPEC-1] a finished row starts with start → end (duration)" "$_r2" ;; esac
-assert_contains "[SPEC-1] seq + stage follow the time, still bold" "$_r2" "· **6.1.4 test** · iter 1 · **fail rc=1**"
+assert_contains "[SPEC-1] seq + stage follow the time, still bold" "$_r2" "· **6.1.4 test** · iter 1 · **failed rc=1**"
 # DST: 2026-01-19T01:39:45Z is January → EST, still labelled ET, 8:39 PM.
 _row_jan='{"key":"3","seq":"3","stage":"plan","kind":"","started_ts":"2026-01-19T01:39:45Z","ended_ts":null,"verdict":null,"rc":null,"summaries":null,"resolve":null}'
 case "$(rsc_render_row "$STATE" "$_row_jan")" in "**8:39 PM ET → running**"*) assert_pass "[SPEC-2] January renders in EST, labelled ET" ;;

@@ -31,10 +31,18 @@
 # P11 [change] a stage whose spec says edits: true changes a set field of its
 #             own record under a move or a note (a change); any other only
 #             fills an empty one
-# P12 [change] under a not-mine answer, kinds: names the kinds that must change
-#             (each a kind of the rules), kept with the answer: it re-points it
+# P12 [change] under a not-mine answer, fix: names the one kind that must
+#             change (a kind of the rules), kept with the answer: it re-points
+#             it; the kinds: list line is gone (audit A2)
 # P13 [change] a new record may name a state its kind's first state moves to:
 #             made in its first state and moved, in one write
+# P14 [change] (audit A2, 2026-12-11) a finding is written with an about:
+#              line, the id of the one record it is about, and a fix: line,
+#              the one kind that must change; two ids, or a kind the rules
+#              lack, is a problem on its line (each record is its own finding)
+# P15 [change] a finding with no about: line is kept as written: the stage's
+#              hook fills it (the lens and issue-acceptance, from the quoted
+#              file) before the write, which refuses a type missing it
 # P7 [change] a reply's field fills only an empty one (quote too, when the
 #             kind has it); a take is at most
 #             four programs and the ids alone reach stdout
@@ -112,7 +120,7 @@ assert_eq "[P10] a lines field: each line one item, in order, a comma kept" '0|[
     "$_rc|$(jq -c '.[0].fields.parts' <<< "$_ops")"
 zb_rec_reply_ops_v _ops _probs "$DS" "$_md" "$SD" $'DSFLAG: proposed — the flag is kept\ntype: spec\ntype: step'; _rc=$?
 assert_eq "[P10] ...any other field given twice is still a problem" "1|yes" "$_rc|$(_yes grep -qF 'type of DSFLAG is given twice' <<< "$_probs")"
-_ask10() { printf '%s\n' $'DSFLAG: proposed — the flag is kept\ntype: spec\nparts: Given: a shell\nparts: Then: the value is kept'; }
+_ask10() { printf '%s\n' $'DSFLAG: proposed — the flag is kept\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: Given: a shell\nparts: Then: the value is kept'; }
 zb_rec_reply_take "$DS" "$_md" "$SD" _ask10 p > /dev/null 2>&1
 _md2="$(zb_rec_message engine design "DSFLAG-1" "" "$DS")"
 assert_contains "[P10] drawn back one line an item, in the reply form" "$(zb_rec_render_prompt "$_md2" "$DS")" $'parts: Given: a shell\nparts: Then: the value is kept'
@@ -131,14 +139,20 @@ assert_eq "[P11] with edits, the set field takes the reply's whole new list; the
     '0|["Given: a terminal","When: it starts","Then: 7 is printed"]|the flag is kept and printed' \
     "$_rc|$(jq -c '.records[] | select(.id == "DSFLAG-1") | .fields.parts' "$DS")|$(jq -r '.records[] | select(.id == "DSFLAG-1") | ([.history[] | .text // empty] | last)' "$DS")"
 
-# ── P12: a not-mine answer names the kinds that must change ──────────────────
+# ── P12: a not-mine answer names the kind that must change ──────────────────
 _m12="$(zb_rec_message engine build "$_f2" "" "$TE" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m12" "$ST" "$_f2: not-mine — the test must change: it pins the old output
-kinds: test"; _rc=$?
-assert_eq "[P12] under a not-mine answer, kinds: names what must change, kept with the answer" '0|["test"]' "$_rc|$(jq -c '.[0].note.kinds' <<< "$_ops")"
+fix: test"; _rc=$?
+assert_eq "[P12] under a not-mine answer, fix: names what must change, kept with the answer" '0|"test"' "$_rc|$(jq -c '.[0].note.fix' <<< "$_ops")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m12" "$ST" "$_f2: not-mine — elsewhere
-kinds: nonsense"; _rc=$?
-assert_eq "[P12] ...a kind the rules lack is a problem" "1|yes" "$_rc|$(_yes grep -qF 'kinds names no kind of the rules: nonsense' <<< "$_probs")"
+fix: nonsense"; _rc=$?
+assert_eq "[P12] ...a kind the rules lack is a problem" "1|yes" "$_rc|$(_yes grep -qF "line 2: an answer's fix is a kind of the rules" <<< "$_probs")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m12" "$ST" "$_f2: not-mine — elsewhere
+fix: test, change"; _rc=$?
+assert_eq "[P12] ...and so are two kinds" "1|yes" "$_rc|$(_yes grep -qF "line 2: an answer's fix is a kind of the rules" <<< "$_probs")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m12" "$ST" "$_f2: not-mine — elsewhere
+kinds: test"; _rc=$?
+assert_eq "[P12] ...and the kinds: list line is gone" "1|yes" "$_rc|$(_yes grep -qF "line 2: under an answer to another stage's record, only why, accepted if, quote and fix" <<< "$_probs")"
 
 # ── P13: a new record in a state its first state moves to ───────────────────
 _m13="$(zb_rec_message engine build "" "" "$BU")"
@@ -151,5 +165,35 @@ assert_eq "[P13] ...written in one write: the record in that state, its first st
     "$(jq -r '.records[] | select(.id == "BUDONE-1") | .state' "$_B13")|$(jq -r '.records[] | select(.id == "BUDONE-1") | [.history[].state] | join(" ")' "$_B13")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUDONX: shut — a state the kind lacks\nkind: finding'; _rc=$?
 assert_eq "[P13] ...a state its first state does not move to is still a problem" "1|yes" "$_rc|$(_yes grep -qF 'a new finding starts open, not shut' <<< "$_probs")"
+
+# ── P14: a finding is about one record, with the kind that must change ────
+_r14=$'BUMISS: open — the message is not checked\nkind: finding\nabout: TSLOCK-2\nfix: test'
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" "$_r14"; _rc=$?
+assert_eq "[P14] about: names the record, fix: the kind that must change" '0|"TSLOCK-2"|"test"' \
+    "$_rc|$(jq -c '.[0].fields.about' <<< "$_ops")|$(jq -c '.[0].fields.fix' <<< "$_ops")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUMISS: open — x\nkind: finding\nabout: TSLOCK-2, CHLOCK-3\nfix: test'; _rc=$?
+assert_eq "[P14] two records on the about: line is a problem on its line: each is its own finding" "1|yes" "$_rc|$(_yes grep -qF "line 3: a finding's about is the id of one record" <<< "$_probs")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUMISS: open — x\nkind: finding\nabout: CHLOCK-3\nfix: code'; _rc=$?
+assert_eq "[P14] a fix naming no kind of the rules is a problem" "1|yes" "$_rc|$(_yes grep -qF "line 4: a finding's fix names kinds of the rules" <<< "$_probs")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUMISS: open — x\nkind: finding\nkinds: test TSLOCK-2 — x'; _rc=$?
+assert_eq "[P14] the kinds: list line is gone" "1|yes" "$_rc|$(_yes grep -qF "line 3: a finding has no field kinds" <<< "$_probs")"
+
+# ── P15: a finding with no about: line is left for the hook ─────────────────
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUMISS: open — x\nkind: finding\nfix: change'; _rc=$?
+assert_eq "[P15] a finding with no about: line is kept as written, for the hook to fill" '0|{"fix":"change"}' "$_rc|$(jq -c '.[0].fields' <<< "$_ops")"
+
+# ── P16 (review on #2725): a refusal names the line of the change refused ───
+# The hook drops the first change; the library refuses the second, now first:
+# the model is told the second's own line, not the first's.
+_B16="$T/records-b16.json"; cp "$BU" "$_B16"; : > "$T/asks16"
+_ask16() { printf 'ask\n' >> "$T/asks16"; printf '%s\n' "$1" > "$T/p16-prompt.$(wc -l < "$T/asks16" | tr -d ' ')"
+    printf '%s\n' "BUDROP: open — dropped by the hook" "" "BUKEEP: open — kept"; }
+_hold16() { _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""
+    if [[ ! -s "$T/held16" ]]; then : > "$T/held16"; printf x > "$T/held16"
+        _ZB_REC_HOLD_OPS="$(jq -c '[.[1] | .kind = "nokind"]' <<< "$1")"
+    else _ZB_REC_HOLD_OPS="$(jq -c '[.[1]]' <<< "$1")"; fi; }
+zb_rec_reply_take "$_B16" "$_m9" "$ST" _ask16 "p16" _hold16 > /dev/null 2>&1; _rc=$?
+assert_eq "[P16] asked again naming the refused change's own line" "0|yes|no" \
+    "$_rc|$(_yes grep -qE '^line 3: ' "$T/p16-prompt.2")|$(_yes grep -qE '^line 1: ' "$T/p16-prompt.2")"
 
 print_test_results

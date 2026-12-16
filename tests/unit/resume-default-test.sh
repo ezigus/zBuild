@@ -46,6 +46,12 @@ source "$REPO_ROOT/scripts/lib/stage-result.sh"
 
 print_test_header "resume by default; --no-resume recreates (#2225 §4)"
 setup_test_env "resume-default"
+# shellcheck source=../../tests/lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
+# runner.sh with main's steps read back in at their calls (#2743): main's code
+# is read as it runs.
+_RUNNER_MAIN_SRC="$TEST_TEMP_DIR/runner-main.sh"
+zb_test_runner_main_src "$REPO_ROOT" > "$_RUNNER_MAIN_SRC"
 unset ZBUILD_RESUME 2>/dev/null || true
 
 print_test_section "R1/R2: the runner"
@@ -60,7 +66,7 @@ _intent="$(
     fi
 )"
 assert_eq "[R1] default → 1, --no-resume → 0, ZBUILD_RESUME=0 → 0" "1 0 0" "$_intent"
-if grep -qE 'export ZBUILD_RESUME' "$REPO_ROOT/core/pipeline/runner.sh"; then
+if grep -qE 'export ZBUILD_RESUME' "$_RUNNER_MAIN_SRC"; then
     assert_pass "[R2] the runner exports ZBUILD_RESUME for the stages"
 else
     assert_fail "[R2] the runner exports ZBUILD_RESUME for the stages" "no export"
@@ -79,6 +85,9 @@ fi
 print_test_section "R4: hydrate under --no-resume"
 _H="$TEST_TEMP_DIR/hydrate"; mkdir -p "$_H/state/artifacts" "$_H/events"
 _calls="$TEST_TEMP_DIR/hydrate-calls"; : > "$_calls"
+# Hydrate reads the issue on every run (audit D2/D3): GitHub, faked.
+# shellcheck source=../lib/gh-issue-fake.sh
+source "$REPO_ROOT/tests/lib/gh-issue-fake.sh"; _set_gh_mock "an issue" "its body" 0
 (
     export ZBUILD_STATE_DIR="$_H/state" ZBUILD_ARTIFACT_DIR="$_H/state/artifacts" ZBUILD_ISSUE="$(zb_test_issue)"
     export ZBUILD_EVENTS_DIR="$_H/events" ZBUILD_EVENTS_JSONL="$_H/events/events.jsonl" ZBUILD_RESUME=0
@@ -97,13 +106,15 @@ assert_contains "[R4] ...and the result says why" \
 print_test_section "R5–R11: design always runs"
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=design
 MODEL_CALLS="$TEST_TEMP_DIR/design-model-calls"; : > "$MODEL_CALLS"
 DESIGN_EVENTS="$TEST_TEMP_DIR/design-events"; : > "$DESIGN_EVENTS"
 # The model: design's call answers in design's records (#2678), so the stage
 # reaches its success path; its validator call answers that all holds.
 route_to_model() {
     if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
-        printf 'RQWORK-1: holds — covered by DSFRSH-1\n\nDSFRSH-1: proposed — holds\n'; return 0
+        printf 'RQWORK-1: holds — covered by DSFRSH-1\n\nDSFRSH-1: holds — it holds\n'; return 0
     fi
     echo call >> "$MODEL_CALLS"
     printf '%s\n' "$2" > "$MOCK_PROMPT_COPY" 2>/dev/null || true
@@ -130,7 +141,7 @@ _design_case() {
     mkdir -p "$ad"
     printf 'scope: all\n' > "$d/state/scope-manifest.md"
     printf '%s\n' "$goal" > "$d/state/intake.md"
-    jq -n --arg r "$(zb_test_requirements "$d/req" "$(jq -nc --arg g "$goal" '{requirements: [{id: "RQWORK-1", text: $g}]}')")" '{inputs: {r: $r}}' > "$d/state/stage-inputs.json"
+    zb_test_stage_index "$d/state/stage-inputs.json" "intake_records=$(zb_test_requirements "$d/req" "$(jq -nc --arg g "$goal" '{requirements: [{id: "RQWORK-1", text: $g}]}')")"
     # The prior run's design: its records, where hydrate puts them (#2678).
     ZBUILD_RUN_ID=prior ZBUILD_STAGE_TRY=1 zb_test_design "$ad" $'DSPRIO: proposed — Design (prior): the empty input is refused\ntype: spec\ntag: no-code\nrequirements: RQWORK-1' > /dev/null
     local _sha; _sha="$(git hash-object "$ad/design-records.json")"

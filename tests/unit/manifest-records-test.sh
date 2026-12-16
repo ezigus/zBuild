@@ -30,6 +30,8 @@
 #             description or a word missing, a word the kind lacks, a type of a
 #             kind it does not create, a type with no description, raise_when
 #             or fields, and a field its kind lacks
+# M5 [change] (ADR-078 §1) the lint checks a stage file's records: the same
+#             way, its reader a file of the plugin the stage runs
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -84,9 +86,9 @@ _decl=(
   '        fields: [check, files, quote]'
 )
 _out='  - id: s_records' ;_typ='    type: records.json@2'; _pth='    path: "${artifact_dir}/s-records.json"'
-_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  sees: [finding, test]' "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  sees: [test]' "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M2] a stage creating findings, with a prefix and a records output, passes" "0|" "$_rc|$_o"
-_lintm 'id: s' 'records:' '  sees: [finding]' 'outputs:' '  - id: s_result'
+_lintm 'id: s' 'records:' '  sees: [test]' 'outputs:' '  - id: s_result'
 assert_eq "[M2] a stage that only sees needs neither" "0|" "$_rc|$_o"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [findng]' 'outputs:' "$_out" "$_typ"
 assert_eq "[M2] a kind no rules file has fails, named" "1|yes" "$_rc|$(_has "$_o" "plugins/tool/s/manifest.yaml: records: findng is not a kind of config/records")"
@@ -107,6 +109,21 @@ assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$
 _lintm 'id: s' 'records:' '  sees:' '    - finding'
 assert_eq "[M2] a list not written [a, b] fails, named" "1|yes" "$_rc|$(_has "$_o" "records: sees is written [kind, kind]")"
 
+# ── M5 ───────────────────────────────────────────────────────────────────────
+mkdir -p "$_fx/config/stages" "$_fx/plugins/tool/s/lib"; : > "$_fx/plugins/tool/s/lib/r.sh"
+_lints() {   # <stage file lines…> — the lint over one stage file running s
+    printf 'id: s\nkind: tool\n' > "$_fx/plugins/tool/s/manifest.yaml"
+    printf '%s\n' 'id: st' 'runs: s' "$@" > "$_fx/config/stages/st.yaml"
+    _o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
+}
+_lints 'id_prefix: SS' 'records:' '  creates: [findng]' 'outputs:' "$_out" "$_typ"
+assert_eq "[M5] a stage file's kind no rules file has fails, named" "1|yes" "$_rc|$(_has "$_o" "config/stages/st.yaml: records: findng is not a kind of config/records")"
+_lints 'records:' '  sees: [test]' '  reader: lib/r.sh' 'outputs:' '  - id: s_result'
+assert_eq "[M5] its reader is a file of the plugin it runs" "0|" "$_rc|$_o"
+_lints 'records:' '  sees: [test]' '  reader: lib/missing.sh' 'outputs:' '  - id: s_result'
+assert_eq "[M5] ...and one that is not is named" "1|yes" "$_rc|$(_has "$_o" "config/stages/st.yaml: records: reader lib/missing.sh is not a file of the plugin")"
+unlink "$_fx/config/stages/st.yaml"
+
 # ── M3 ───────────────────────────────────────────────────────────────────────
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  stops_run: true' "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M3] stops_run: true on a stage that creates records passes" "0|" "$_rc|$_o"
@@ -114,7 +131,7 @@ _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  stops_run: f
 assert_eq "[M3] ...and false" "0|" "$_rc|$_o"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  stops_run: yes' 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M3] any other value fails, named" "1|yes" "$_rc|$(_has "$_o" "records: stops_run is true or false")"
-_lintm 'id: s' 'records:' '  sees: [finding]' '  stops_run: true'
+_lintm 'id: s' 'records:' '  sees: [test]' '  stops_run: true'
 assert_eq "[M3] on a stage that creates nothing it fails, named" "1|yes" "$_rc|$(_has "$_o" "records: stops_run is for a stage that creates records")"
 
 # ── M4 ───────────────────────────────────────────────────────────────────────
@@ -139,6 +156,16 @@ _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#  
 assert_eq "[M4] a type with no raise_when fails, named" "1|yes" "$_rc|$(_has "$_o" "records: type slow-file has no raise_when")"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        fields:*/        fields: [check, colour]}" 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M4] a type field its kind lacks fails, named" "1|yes" "$_rc|$(_has "$_o" "records: type slow-file: colour is not a field of finding")"
+# Audit F16/D11: a field ending in ? is optional, and is still a field of its kind.
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        fields:*/        fields: [check, quote?]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] an optional field (quote?) of its kind passes" "0" "$_rc"
+# (review on #2725) ...run where a file the name would match is (quotes): a
+# field name is never a file pattern.
+mkdir -p "$TEST_TEMP_DIR/glob4"; : > "$TEST_TEMP_DIR/glob4/quotes"
+_rc4=0; (cd "$TEST_TEMP_DIR/glob4" && _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        fields:*/        fields: [check, quote?]}" 'outputs:' "$_out" "$_pth" "$_typ"; exit "$_rc") || _rc4=$?
+assert_eq "[M4] ...and where a file the name would match is" "0" "$_rc4"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        fields:*/        fields: [check, colour?]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] an optional field its kind lacks fails, named" "1|yes" "$_rc|$(_has "$_o" "records: type slow-file: colour is not a field of finding")"
 
 print_test_results
 exit $((FAIL > 0))

@@ -60,9 +60,10 @@ extends: null
 defaults:
   strategy: fanout
 stages:
+  - id: design
+    gate: auto
   - id: test-author
     gate: auto
-    roles: [test_author]
 YAML
 
 # shellcheck source=../lib/design-records-fixture.sh
@@ -85,20 +86,25 @@ _in="$(cat)"
 # #2370: test-author's check of its assertions is a model call too; the fake
 # answers it as a model would (every assertion corresponds) and it is not one
 # of the authoring calls this file counts.
-if [[ "$_in" == *"judge each of test-author's test records"* ]]; then
+if [[ "$_in" == *"Your job: judge each test record"* ]]; then
     # #2678: the check in the record form — each test record holds.
     _r=""; while IFS= read -r _l; do
-        [[ "$_l" =~ ^(TA[A-Z0-9]+-[0-9]+):\ written\ — ]] && _r+="${BASH_REMATCH[1]}: written — holds"$'\n\n'
+        [[ "$_l" =~ ^(TA[A-Z0-9]+-[0-9]+):\ written\ — ]] && _r+="${BASH_REMATCH[1]}: holds — it holds"$'\n\n'
     done <<< "$_in"
     jq -n --arg r "$_r" '{type:"result",result:$r,usage:{input_tokens:1,output_tokens:1}}'
     exit 0
 fi
 _ids=(DSFRST-1 DSSCND-1 DSTHRD-1)
+_parts=("${_ids[@]}" DSWIRE-1)
 printf '%s' "$_in" > "$FAKE_DIR/prompt.$(( $(wc -l < "$FAKE_DIR/calls") + 1 ))"
 echo x >> "$FAKE_DIR/calls"
 n="$(wc -l < "$FAKE_DIR/calls" | tr -d ' ')"
 [[ "${FAKE_NOWRITE:-0}" == "1" ]] || printf 'assert_eq "[%s] assertion %s" "1" "$v"\n' "${_ids[$(( (n - 1) % 3 ))]}" "$n" >> "$FAKE_REPO/tests/acc-test.sh"
 grep -c 'assertion' "$FAKE_REPO/tests/acc-test.sh" >> "$FAKE_DIR/commits-seen" || true
+# Its status on each design part it sees, on its first call, in its reply file
+# (asked in the engine's rules for every stage; decided with the user 2026-12-14).
+rf="$(grep -m1 -oE '/[^ ]*/test-author-reply\.txt' <<< "$_in")"
+[[ "$n" == 1 && -n "$rf" ]] && printf '%s: holds — it is the requirement\n\n' "${_parts[@]}" > "$rf"
 if [[ "${FAKE_DONE_AT:-0}" != "0" && "$n" -ge "$FAKE_DONE_AT" ]]; then last=LOOP_COMPLETE; else last="wrote ${_ids[$(( (n - 1) % 3 ))]}"; fi
 jq -n --arg r "$(printf 'done some\n%s' "$last")" '{type:"result",result:$r,usage:{input_tokens:1,output_tokens:1}}'
 MOCK
@@ -144,6 +150,7 @@ _run() {
         source "$REPO_ROOT/core/output/stage-io.sh"
         load_template "$TEST_TEMP_DIR/template.yaml" >/dev/null 2>&1
         source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
+        zb_test_index_dir "$d/state/artifacts"   # its inputs, as the dispatch hands them on (D-3)
         cd "$d/repo" && test_author_run test-author "$d/state/pipeline-state.json"
     ) >/dev/null 2>&1
     printf '%s' "$?"

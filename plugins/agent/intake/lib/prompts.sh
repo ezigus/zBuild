@@ -18,7 +18,7 @@ Answer only with records, one block each, a blank line after each:
   source: <each part it came from, as labelled, comma separated>
   Requirements about the same thing share the code. Never write a number for a
   new record, and never use an id that is already removed.
-- A change to one of your records shown under INTAKE'S RECORDS: its id, the
+- A change to one of your records shown under THE RECORDS: its id, the
   state it moves to and why:
   ${_IREQ_PX}LOOP-2: removed — <why>
 - ${_rf}
@@ -26,7 +26,8 @@ EOF
 }
 
 _ireq_write_own() {
-    local _q=""; zb_question_record_rules_v _q "$_IREQ_PX"
+    local _q="" _a=""; zb_question_record_rules_v _q "$_IREQ_PX"
+    zb_record_answer_form_v _a "requirement"
     cat <<EOF
 Your job: list every requirement this issue states — each thing the change must
 do or deliver, in the issue's own words. A requirement may be written as a
@@ -49,9 +50,9 @@ When the issue says not to do something, decide which it is:
 
 When a requirement refers to another of the issue's items by the issue's own
 name for it (R1, R1–R5), write the ids of the requirements it means instead:
-every later stage sees only intake's records, never the issue's names.
+every later stage sees only these records, never the issue's names.
 
-Your records from earlier runs are shown under INTAKE'S RECORDS. They are a
+Your records from earlier runs are shown under THE RECORDS. They are a
 starting point, not the whole issue: read the whole issue for every requirement
 it states, and make each one they miss.
 - Leave each requirement the issue still states as it is: write nothing for it.
@@ -59,6 +60,10 @@ it states, and make each one they miss.
   removed only once the issue no longer states it.
 - One in rejudge: the issue's words for it changed. Move it to open with its
   words as the issue now writes them, or to removed, saying why.
+
+Each finding of your check shown under THE RECORDS (it never changes the
+list itself, audit F15): make the change it asks for, then answer it by its id:
+${_a}
 
 ${_q}
 Write the requirement in the issue's own words all the same.
@@ -69,42 +74,55 @@ EOF
 
 _ireq_check_own() {
     # #2629 (ADR-075 §3): the list traces to the issue, in the rule's words.
-    local _trace=""; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue"
+    local _trace="" _rf=""; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue's text"; zb_record_form_v _rf
     cat <<EOF
-Your job: check the list of requirements against the issue it was taken from,
-and correct the list yourself. A requirement may be written in the issue as a
-checkbox, a numbered or bulleted item, or a sentence. Context, background,
-rationale, links and history are not requirements.
+Your job: check the list of requirements against the issue it was taken from.
+Never change the list yourself: say what is wrong as a finding, and the
+writing call changes the list (audit F15). A requirement may be written in the
+issue as a checkbox, a numbered or bulleted item, or a sentence. Context,
+background, rationale, links and history are not requirements.
 
-The list is shown under INTAKE'S RECORDS, one record each: its id, its state
+The list is shown under THE RECORDS, one record each: its id, its state
 and its words, then source: the parts of the issue it came from, and limit:
-true for a limit.
+true for a limit. Your findings from earlier are shown there too, with the
+writing call's answers: raise one again only while it still holds.
 
-$(_ireq_form_text)
+Answer only with records, one block each, a blank line after each. ${_rf}
 
-- A requirement the issue states that the list misses: a new record in the
-  issue's own words — its whole sentence or item, never a paraphrase and never
-  a part of a sentence — with the parts it came from.
-- Something the issue says the change must not build, which the list misses,
-  is a limit: a new record keeping its "Do not" (or "Never"), with the line
-  limit: true. Something it says the change must keep doing is a requirement,
-  and a note that another issue covers something is neither.
-- A listed item that is not a requirement — a note about how or when to do
-  the work, which no change to the code can show is met, or an item no
-  sentence of the issue asks for — is moved to removed, saying why. A limit
-  is never removed here.
-- Each question intake asked about the issue is shown too. When the issue now
-  answers it, or it is not needed, close it, saying which:
+A finding is one record, its code ${_IREQ_PX}, then 4 capital letters or
+digits that say what it is about, with no number:
+${_IREQ_PX}CODE: open — <what is wrong> — ACCEPTED IF: <what would settle it>
+kind: finding
+type: <missing, misread or not-asked>
+about: <the requirement's id; none for missing>
+quote: <the issue's words it is about, copied as they are>
+
+- missing — a requirement the issue states that the list misses, or something
+  the issue says the change must not build (a limit, its "Do not" or
+  "Never"). Its quote is the issue's whole sentence or item for it — in the
+  issue's own words, never a paraphrase and never a part of a sentence.
+- misread — a listed requirement that is not the issue's own words, or is
+  narrower than them; its quote is the issue's words it should be.
+- not-asked — a listed item that is not a requirement: a note about how or
+  when to do the work, which no change to the code can show is met, or an item
+  no sentence of the issue asks for. It needs no quote. A limit is never
+  not-asked while the issue states it.
+A quote that is not the issue's words is left out, with a note.
+
+You may state that a requirement holds: <its id>: holds — <why>.
+
+Each question asked about the issue is shown too. When the issue now
+answers it, or it is not needed, close it, saying which:
   ${_IREQ_PX}ASKQ-1: closed — answered: <the issue's words that answer it>
   ${_IREQ_PX}ASKQ-1: closed — not needed: <why>
-  Leave it as it is while it stands.
+Leave it as it is while it stands.
 
-When a requirement refers to another of the issue's items by the issue's own
-name for it (R1, R1–R5), write the ids of the requirements it means instead.
+A requirement that names another of the issue's items by the issue's own name
+for it (R1, R1–R5), not by the ids of the requirements it means, is misread.
 
 Read the issue literally, not charitably: a listed requirement narrower than the issue's words —
 fewer of its cases, a weaker condition, some of its files — misses the rest. Name what it misses as
-its own requirement. $_trace
+a misread finding. $_trace
 
 When the list misses nothing and holds nothing that is not a requirement,
 answer only: LOOP_COMPLETE

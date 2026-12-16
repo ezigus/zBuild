@@ -22,6 +22,7 @@ export ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
 export ZBUILD_ISSUE="$_ZB_ID"
 
 PLUGIN_DIR="$REPO_ROOT/plugins/agent/build"
+export ZBUILD_CURRENT_STAGE=build   # the stage its code runs as (ADR-078)
 
 # shellcheck source=../../../../plugins/agent/build/plugin.sh
 source "$PLUGIN_DIR/plugin.sh"
@@ -110,7 +111,7 @@ mkdir -p "$ARTIFACT_DIR_PROMPT"
 PLAN_JSON_PROMPT="$(zb_test_design "$TEST_TEMP_DIR/design_prompt" $'DSFIXT: proposed — the fixture exists\ntype: spec\ntag: code\nrequirements: RQFIXT-1\nparts: When: the build runs\nparts: Then: the fixture is there\n\nDSDUMM: proposed — create the fixture\ntype: step\nareas: fixtures/build-test-dummy.txt\nserves: DSFIXT-1')"
 # Build answers it in its reply file; its check notes each answer holds.
 MOCK_LOOP_REPLY=""
-route_to_model() { local i; for i in $(grep -oE '^BU[A-Z0-9]+-[0-9]+: done' <<< "$2" | cut -d: -f1 | sort -u); do printf '%s: done — holds\n\n' "$i"; done; }
+route_to_model() { local i; for i in $(grep -oE '^BU[A-Z0-9]+-[0-9]+: done' <<< "$2" | cut -d: -f1 | sort -u); do printf '%s: holds — it holds\n\n' "$i"; done; }
 
 OUT_DIFF_PROMPT="$ARTIFACT_DIR_PROMPT/diff.patch"
 OUT_SUMMARY_PROMPT="$ARTIFACT_DIR_PROMPT/build-summary.json"

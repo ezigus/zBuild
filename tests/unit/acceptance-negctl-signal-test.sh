@@ -146,7 +146,7 @@ assert_eq "[S6] rc=137 with no kill-after → NEGCTL ERROR sigkill:DSSPEC-1 (inf
 print_test_section "S8: the gate reports a sigkill like a timeout"
 _st8="$REPO6/.zbuild-state"; mkdir -p "$_st8/artifacts" "$_st8/events"
 cp "$TEST_TEMP_DIR/designs/${REPO6##*/}/design-records.json" "$_st8/artifacts/design-records.json"
-printf '{"inputs":{"design":"%s"}}\n' "$_st8/artifacts/design-records.json" > "$_st8/stage-inputs.json"
+zb_test_stage_index "$_st8/stage-inputs.json" "$_st8/artifacts"
 : > "$_st8/events/events.jsonl"
 ( cd "$REPO6" || exit 1
   export ZBUILD_EVENTS_DIR="$_st8/events" ZBUILD_EVENTS_JSONL="$_st8/events/events.jsonl"
@@ -167,7 +167,7 @@ source "$REPO_ROOT/scripts/lib/acceptance-disposition.sh"
 assert_eq "[S5] killed_by_signal is recoverable (the test's author can fix it)" \
     "recoverable" "$(_ag_failure_class_disposition killed_by_signal)"
 assert_contains "[S5] the gate declares the class" \
-    "$(cat "$REPO_ROOT/plugins/tool/test/manifest.yaml")" "- killed_by_signal"
+    "$(cat "$REPO_ROOT/config/stages/test.yaml")" "- killed_by_signal"
 # The real plugin, sourced in a subshell — no extraction by line pattern (review #2220).
 _reason="$( source "$REPO_ROOT/plugins/tool/test/plugin.sh" >/dev/null 2>&1
             _ag_build_reason "killed_by_signal:SPEC-8" "killed_by_signal:SPEC-9" 2>/dev/null )"

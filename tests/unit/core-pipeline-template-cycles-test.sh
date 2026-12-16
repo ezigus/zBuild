@@ -45,12 +45,6 @@ assert_eq "multi-cycle: declares stage:plan dispatch unit (leaf)" \
     "1" "$has_plan_stage"
 assert_eq "multi-cycle: declares stage:pr dispatch unit (leaf)" \
     "1" "$has_pr_stage"
-# #845: the velocity-plateau early-exit wiring must survive the parse. This pins
-# the inner_cycle's window=2 wiring so the feature can't silently regress to inert
-# (window unset = disabled). window=2 (< max_iterations=3) makes a stuck cycle
-# abandon early. See ADR-021 "Flat-velocity plateau termination" amendment.
-assert_eq "multi-cycle: inner_cycle wires velocity_plateau.window=2 (#845)" \
-    "2" "${_TPL_CYCLE_VELOCITY_PLATEAU_W_inner_cycle:-}"
 
 # T2: cycle-converges-iter2 — one cycle declared, dispatch unit emitted once
 load_template "$FIXT/cycle-converges-iter2.yaml"
@@ -60,10 +54,6 @@ assert_eq "cycle-converges-iter2: cycle id" "build-test" "${_TPL_CYCLES[0]}"
 assert_eq "cycle-converges-iter2: 1 dispatch unit (cycle:build-test)" "1" "${#_TPL_DISPATCH_UNITS[@]}"
 assert_eq "cycle-converges-iter2: dispatch unit is cycle:build-test" "cycle:build-test" "${_TPL_DISPATCH_UNITS[0]}"
 assert_eq "cycle-converges-iter2: max_iterations=5" "5" "${_TPL_CYCLE_MAX_build_test:-}"
-assert_eq "cycle-converges-iter2: until.stage=test" "test" "${_TPL_CYCLE_UNTIL_STAGE_build_test:-}"
-assert_eq "cycle-converges-iter2: until.field=verdict" "verdict" "${_TPL_CYCLE_UNTIL_FIELD_build_test:-}"
-assert_eq "cycle-converges-iter2: until.op=eq" "eq" "${_TPL_CYCLE_UNTIL_OP_build_test:-}"
-assert_eq "cycle-converges-iter2: until.value=pass" "pass" "${_TPL_CYCLE_UNTIL_VALUE_build_test:-}"
 
 # T3: a cycle `feedback:` wire is retired (ADR-055 §4, amended 2026-10-12) —
 # every stage gets every stage's latest output, so load_template refuses one.
@@ -82,13 +72,10 @@ stages:
   - id: build-test
     type: cycle
     stages: [build, test]
-    until: { stage: test, field: verdict, op: eq, value: pass }
     max_iterations: 11
 stage_definitions:
   build:
-    roles: [builder]
   test:
-    roles: [tester]
 EOF
 set +e; err="$(load_template "$BAD_MAX_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "bad-max: load_template rc != 0" "1" "$rc"
@@ -103,63 +90,12 @@ stages:
   - id: just-build
     type: cycle
     stages: [build]
-    until: { stage: build, field: verdict, op: eq, value: pass }
 stage_definitions:
   build:
-    roles: [builder]
 EOF
 set +e; err="$(load_template "$NO_MAX_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "no-max: load_template rc != 0" "1" "$rc"
 assert_contains "no-max: error mentions max_iterations" "$err" "max_iterations"
-
-# T6: until.stage outside cycle → rc=1
-BAD_UNTIL_TPL="$TEST_TEMP_DIR/bad-until.yaml"
-cat > "$BAD_UNTIL_TPL" <<'EOF'
-id: bad-until
-defaults: {strategy: fanout}
-stages:
-  - id: just-build
-    type: cycle
-    stages: [build]
-    until: { stage: test, field: verdict, op: eq, value: pass }
-    max_iterations: 3
-stage_definitions:
-  build:
-    roles: [builder]
-  test:
-    roles: [tester]
-EOF
-set +e; err="$(load_template "$BAD_UNTIL_TPL" 2>&1)"; rc=$?; set -e
-assert_eq "bad-until: load_template rc != 0" "1" "$rc"
-assert_contains "bad-until: error mentions until.stage" "$err" "until.stage"
-
-# T7: non-contiguous subsequence → rc=1
-NON_CONTIG_TPL="$TEST_TEMP_DIR/non-contig.yaml"
-cat > "$NON_CONTIG_TPL" <<'EOF'
-id: non-contig
-defaults: {strategy: fanout}
-stages:
-  - id: skip-cycle
-    type: cycle
-    stages: [plan, test]
-    until: { stage: test, field: verdict, op: eq, value: pass }
-    max_iterations: 2
-stage_definitions:
-  plan:
-    roles: [planner]
-  build:
-    roles: [builder]
-  test:
-    roles: [tester]
-EOF
-set +e; err="$(load_template "$NON_CONTIG_TPL" 2>&1)"; rc=$?; set -e
-assert_eq "non-contig: load_template rc != 0" "1" "$rc"
-# #585 v2: legacy "non-contiguous subsequence" rule no longer applies because
-# v2 has no top-level flat stages list — cycle.stages IS the cycle. This
-# fixture now fails earlier (inline-flow until: { … } isn't parsed → until.stage
-# unset → "until.stage required"). The intent of T7 (reject a malformed cycle
-# declaration) is preserved by the rc != 0 assertion above.
-assert_contains "non-contig: error fires before/at validation" "$err" "until.stage"
 
 # T8: overlapping cycles → rc=1 (#585: inline form makes structural overlap
 # very tricky to express; emulate by repeating a member id across two cycles.)
@@ -171,20 +107,15 @@ stages:
   - id: c1
     type: cycle
     stages: [build, test]
-    until: { stage: test, field: verdict, op: eq, value: pass }
     max_iterations: 2
   - id: c2
     type: cycle
     stages: [test, review]
-    until: { stage: review, field: verdict, op: eq, value: pass }
     max_iterations: 2
 stage_definitions:
   build:
-    roles: [builder]
   test:
-    roles: [tester]
   review:
-    roles: [reviewer]
 EOF
 set +e; err="$(load_template "$OVERLAP_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "overlap: load_template rc != 0" "1" "$rc"
@@ -205,13 +136,10 @@ id: legacy
 defaults: {strategy: fanout}
 stages:
   - id: build
-    roles: [builder]
   - id: test
-    roles: [tester]
 cycles:
   - id: build-test
     stages: [build, test]
-    until: { stage: test, field: verdict, op: eq, value: pass }
     max_iterations: 3
 EOF
 set +e; err="$(load_template "$LEGACY_TPL" 2>&1)"; rc=$?; set -e
@@ -251,7 +179,6 @@ assert_eq "v2/dispatch: units match expected (nested outer-cycle folding)" \
 # comes from the fixture's build.router.timeout_s.
 assert_eq "v2/attrs: build.router.timeout_s reaches _TPL_STAGE_ROUTER_TIMEOUT_build" "900" "${_TPL_STAGE_ROUTER_TIMEOUT_build:-}"
 # design roles = [designer]
-assert_eq "v2/attrs: design.roles propagated" "designer" "${_TPL_STAGE_ROLES_design:-}"
 
 # T15: missing stage_definitions entry for a cycle member → rc=1
 MISSING_DEF_TPL="$TEST_TEMP_DIR/missing-def.yaml"
@@ -262,11 +189,9 @@ stages:
   - id: build-test
     type: cycle
     stages: [build, test]
-    until: { stage: test, field: verdict, op: eq, value: pass }
     max_iterations: 2
 stage_definitions:
   build:
-    roles: [builder]
 EOF
 set +e; err="$(load_template "$MISSING_DEF_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "v2/missing-def: load_template rc != 0" "1" "$rc"

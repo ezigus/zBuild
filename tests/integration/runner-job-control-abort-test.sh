@@ -45,7 +45,6 @@ _test_cleanup_hook() {
     fi
 }
 
-export ZBUILD_CONTRACT_VALIDATOR=warn
 export ZBUILD_SCOPE_OVERRIDE=1
 mkdir -p "$HOME/.zbuild"
 printf '%s' "bootstrap" > "$HOME/.zbuild/scope-override-token"

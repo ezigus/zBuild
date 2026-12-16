@@ -4,7 +4,6 @@
 90	tests/integration/cycle-member-requires-test.sh
 77	tests/e2e/parity-local-vs-ci-test.sh
 76	tests/unit/run-status-comment-pages-test.sh
-61	tests/integration/cycle-acceptance-terminal-failure-test.sh
 61	tests/integration/leaf-verdict-halts-test.sh
 57	tests/integration/stop-run-on-fail-test.sh
 55	tests/integration/stage-stop-names-cause-test.sh
@@ -25,13 +24,10 @@
 35	tests/unit/stage-stop-on-signal-test.sh
 34	tests/integration/always-run-exit-paths-test.sh
 34	tests/integration/claim-release-on-exit-test.sh
-32	tests/unit/issue-acceptance-per-item-test.sh
 32	tests/unit/manifest-line-readers-test.sh
-30	tests/unit/convergence-timeouts-never-fatal-1208-test.sh
-29	tests/integration/issue-check-stops-run-test.sh
+29	tests/integration/intake-stops-run-test.sh
 28	tests/unit/doc-generate-all-test.sh
 27	plugins/agent/build/tests/build-step-stands-test.sh
-26	tests/integration/cycle-multi-exit-when-e2e-test.sh
 25	plugins/claim-coordinator/github-labels/tests/claim-race-unit-test.sh
 25	tests/unit/run-tests-tier-concurrency-test.sh
 25	tests/unit/templates-dir-hermeticity-test.sh
@@ -61,16 +57,13 @@
 17	tests/integration/cycle-member-ends-round-test.sh
 17	tests/integration/engine-isolation-test.sh
 17	tests/integration/state-root-isolation-test.sh
-17	tests/unit/no-change-handoff-test.sh
 17	tests/unit/runner-pipeline-end-test.sh
 17	tests/unit/test-author-before-run-test.sh
 16	plugins/agent/review-lens/tests/review-lens-whole-inputs-test.sh
 16	tests/integration/acceptance-every-change-tested-test.sh
 16	tests/integration/cycle-map-member-test.sh
 16	tests/unit/acceptance-negctl-test.sh
-16	tests/unit/checks-held-to-findings-test.sh
 16	tests/unit/claim-held-for-delivery-test.sh
-16	tests/unit/issue-acceptance-unclear-test.sh
 16	tests/unit/large-text-not-argv-test.sh
 16	tests/unit/lens-unclear-test.sh
 16	tests/unit/tests-signal-only-their-own-test.sh
@@ -79,7 +72,6 @@
 15	tests/integration/leaf-contract-violation-halts-test.sh
 15	tests/integration/resume-rehydrate-paths-test.sh
 15	tests/unit/cycle-g3-maxturns-escalation-test.sh
-15	tests/unit/design-timeout-exhaustion-halt-1261-test.sh
 15	tests/unit/judge-quotes-test.sh
 15	tests/unit/lint-file-size-test.sh
 14	plugins/agent/build/tests/build-test.sh
@@ -87,15 +79,13 @@
 14	tests/integration/from-stage-rehydrate-test.sh
 14	tests/integration/runner-job-control-abort-test.sh
 14	tests/integration/teardown-repeat-signal-test.sh
-14	tests/unit/judge-kept-test.sh
 14	tests/unit/legacy-donotuse-guard-test.sh
 14	tests/unit/test-author-test.sh
 13	plugins/agent/build/tests/build-step-specs-test.sh
-13	tests/integration/core-pipeline-cycle-blocked-integration-test.sh
 13	tests/integration/resume-fresh-run-test.sh
 13	tests/unit/checks-see-source-test.sh
 13	tests/unit/runner-stage-dispatch-eb-emit-guard-test.sh
-12	plugins/agent/issue-check/tests/issue-check-test.sh
+12	plugins/agent/intake/tests/intake-repo-check-test.sh
 12	tests/integration/claim-holder-status-comment-test.sh
 12	tests/integration/cycle-gate-unavailable-aborts-run-test.sh
 12	tests/integration/runner-cycle-on-max-halt-test.sh
@@ -145,7 +135,6 @@
 8	tests/integration/acceptance-gate-quiet-test.sh
 8	tests/integration/artifact-snapshot-runner-test.sh
 8	tests/integration/cut-off-steps-test.sh
-8	tests/integration/cycle-member-unfinished-no-convergence-test.sh
 8	tests/integration/mutation-parallel-equivalence-test.sh
 8	tests/integration/mutation-teardown-ownership-test.sh
 8	tests/integration/resume-rehydrate-test.sh
@@ -162,7 +151,6 @@
 8	tests/unit/vision-admission-gate-test.sh
 7	tests/integration/cleanup-cli-e2e-test.sh
 7	tests/integration/core-pipeline-strategy-test.sh
-7	tests/integration/cycle-blocked-real-artifact-test.sh
 7	tests/integration/cycle-inner-iter-resets-per-outer-iter-test.sh
 7	tests/integration/dispatch-rc-signal-boundary-test.sh
 7	tests/integration/pipeline-test-stage-fresh-shell-test.sh
@@ -184,7 +172,6 @@
 7	tests/unit/vacuous-call-guard-test.sh
 6	plugins/agent/review-lens/tests/review-lens-unchecked-test.sh
 6	tests/integration/core-plugin-registry-test.sh
-6	tests/integration/cycle-velocity-plateau-early-exit-test.sh
 6	tests/integration/design-pipeline-test.sh
 6	tests/integration/full-pipeline-enforce-mode-test.sh
 6	tests/integration/retry-mark-boundary-test.sh
@@ -213,9 +200,7 @@
 5	tests/integration/build-test-cycle-targeted-rerun-test.sh
 5	tests/integration/core-orch-parallel-test.sh
 5	tests/integration/core-router-route-test.sh
-5	tests/integration/cycle-abort-when-no-match-converges-test.sh
 5	tests/integration/full-pipeline-seq-cardinal-test.sh
-5	tests/integration/parallel-orchestrator-test.sh
 5	tests/integration/pipeline-resume-test.sh
 5	tests/integration/release-sh-test.sh
 5	tests/integration/release-wrapper-test.sh
@@ -233,7 +218,6 @@
 5	tests/unit/design-steps-code-only-test.sh
 5	tests/unit/head-on-run-branch-test.sh
 5	tests/unit/judge-change-list-test.sh
-5	tests/unit/map-element-persona-test.sh
 5	tests/unit/merge-v2-result-test.sh
 5	tests/unit/monitor-v2-result-test.sh
 5	tests/unit/persist-stage-test.sh
@@ -251,7 +235,6 @@
 4	tests/e2e/zbuild-cli-verbs-test.sh
 4	tests/integration/acceptance-gate-npah-from-reachability-test.sh
 4	tests/integration/build-test-cycle-progress-test.sh
-4	tests/integration/cycle-predicate-event-test.sh
 4	tests/integration/cycle-stage-seq-labels-test.sh
 4	tests/integration/deliver-job-workflow-test.sh
 4	tests/integration/full-pipeline-sigint-test.sh
@@ -261,7 +244,6 @@
 4	tests/unit/acceptance-unclaimed-code-test.sh
 4	tests/unit/build-acceptance-spec-feedback-test.sh
 4	tests/unit/clock-dirname-cost-test.sh
-4	tests/unit/cycle-history-multi-exit-test.sh
 4	tests/unit/design-one-call-test.sh
 4	tests/unit/design-prior-gate-feedback-test.sh
 4	tests/unit/design-stage-banner-content-test.sh
@@ -272,8 +254,6 @@
 4	tests/unit/engine-combines-map-test.sh
 4	tests/unit/finding-answers-test.sh
 4	tests/unit/gh-get-wrapper-test.sh
-4	tests/unit/issue-acceptance-unasked-test.sh
-4	tests/unit/judge-kept-code-test.sh
 4	tests/unit/lint-test-durations-test.sh
 4	tests/unit/manifest-call-persona-test.sh
 4	tests/unit/map-strategy-test.sh
@@ -297,7 +277,6 @@
 3	tests/integration/merge-policy-auto-unless-flagged-test.sh
 3	tests/integration/preflight-contract-templates-test.sh
 3	tests/integration/release-sh-cadence-test.sh
-3	tests/integration/review-lenses-output-test.sh
 3	tests/integration/router-loop-rate-limit-test.sh
 3	tests/integration/suite-under-teststage-env-test.sh
 3	tests/integration/test-author-router-dispatch-test.sh
@@ -311,7 +290,6 @@
 3	tests/unit/build-discrepancy-warn-inside-banner-test.sh
 3	tests/unit/build-secret-scan-test.sh
 3	tests/unit/build-timeout-scope-violation-preserves-inscope-test.sh
-3	tests/unit/checks-handoff-test.sh
 3	tests/unit/core-pipeline-runner-stage-timestamps-test.sh
 3	tests/unit/core-pipeline-template-test.sh
 3	tests/unit/coverage-parallel-safety-test.sh
@@ -350,7 +328,7 @@
 3	tests/unit/test-stage-timing-history-test.sh
 3	tests/unit/test-wait-for-exit-test.sh
 3	tests/unit/trace-rule-test.sh
-2	plugins/agent/intake/tests/intake-closed-issue-test.sh
+2	plugins/tool/hydrate/tests/hydrate-closed-issue-test.sh
 2	plugins/agent/monitor/tests/monitor-test.sh
 2	plugins/agent/review-lens/tests/review-lens-v2-budget-test.sh
 2	plugins/agent/validate/tests/validate-test.sh
@@ -369,13 +347,10 @@
 2	tests/integration/concurrent-state-test.sh
 2	tests/integration/cycle-commit-summary-fallback-test.sh
 2	tests/integration/cycle-commits-per-iter-test.sh
-2	tests/integration/cycle-exit-when-success-test.sh
 2	tests/integration/cycle-iter-visual-spacing-test.sh
 2	tests/integration/cycle-nested-outer-converges-test.sh
-2	tests/integration/cycle-no-committed-changes-fail-fast-test.sh
 2	tests/integration/cycle-orchestrator-nested-cycle-test.sh
 2	tests/integration/cycle-orchestrator-sigint-test.sh
-2	tests/integration/cycle-parallel-member-test.sh
 2	tests/integration/cycle-seq-deep-nesting-test.sh
 2	tests/integration/hooks-pre-tool-use-integration-test.sh
 2	tests/integration/install-copy-flow-test.sh
@@ -409,7 +384,6 @@
 2	tests/unit/core-orch-parallel-test.sh
 2	tests/unit/core-output-stage-io-split-test.sh
 2	tests/unit/cut-off-hand-off-test.sh
-2	tests/unit/cycle-predicate-ops-test.sh
 2	tests/unit/descriptive-id-readers-test.sh
 2	tests/unit/design-acceptance-block-test.sh
 2	tests/unit/design-coverage-test.sh
@@ -468,7 +442,6 @@
 1	tests/integration/core-orch-contract-test.sh
 1	tests/integration/core-pipeline-cycle-build-test-wiring-test.sh
 1	tests/integration/cost-ledger-cache-isolation-test.sh
-1	tests/integration/cycle-orchestrator-abort-when-test.sh
 1	tests/integration/deployed-template-e2e-test.sh
 1	tests/integration/design-build-decisions-flow-test.sh
 1	tests/integration/doctor-test.sh
@@ -521,7 +494,6 @@
 1	tests/unit/core-output-stage-io-blank-line-spacing-test.sh
 1	tests/unit/core-output-stage-io-visual-test.sh
 1	tests/unit/core-pipeline-cycle-final-gate-test.sh
-1	tests/unit/core-pipeline-resolver-test.sh
 1	tests/unit/core-pipeline-verdict-test.sh
 1	tests/unit/core-router-loop-banner-test.sh
 1	tests/unit/coverage-trace-volume-report-test.sh
@@ -536,7 +508,6 @@
 1	tests/unit/engine-keeps-only-stage-outputs-test.sh
 1	tests/unit/engine-stage-reports-test.sh
 1	tests/unit/event-bus-emit-cost-test.sh
-1	tests/unit/finding-ids-test.sh
 1	tests/unit/fresh-judge-prompt-test.sh
 1	tests/unit/hooks-no-event-leak-test.sh
 1	tests/unit/hooks-pre-tool-use-test.sh
@@ -544,7 +515,6 @@
 1	tests/unit/issue-acceptance-status-test.sh
 1	tests/unit/issue-lock-test.sh
 1	tests/unit/judge-base-code-test.sh
-1	tests/unit/judge-pass-baseline-test.sh
 1	tests/unit/judge-tools-test.sh
 1	tests/unit/leaf-resolvability-prewarm-test.sh
 1	tests/unit/lens-reply-lines-test.sh
@@ -705,27 +675,19 @@
 0	tests/unit/core-output-stage-io-fd-fallback-test.sh
 0	tests/unit/core-output-stage-io-render-test.sh
 0	tests/unit/core-pipeline-contract-validator-test.sh
-0	tests/unit/core-pipeline-cycle-acceptance-terminal-test.sh
-0	tests/unit/core-pipeline-cycle-blocked-test.sh
 0	tests/unit/core-pipeline-cycle-convergence-test.sh
-0	tests/unit/core-pipeline-cycle-divergence-test.sh
 0	tests/unit/core-pipeline-cycle-events-test.sh
 0	tests/unit/core-pipeline-cycle-high-banner-integration-test.sh
-0	tests/unit/core-pipeline-cycle-plateau-test.sh
-0	tests/unit/core-pipeline-cycle-velocity-plateau-test.sh
 0	tests/unit/core-pipeline-dispatch-test.sh
 0	tests/unit/core-pipeline-disposition-test.sh
 0	tests/unit/core-pipeline-strategy-test.sh
 0	tests/unit/core-pipeline-template-cycles-test.sh
-0	tests/unit/core-pipeline-template-parallel-test.sh
 0	tests/unit/core-pipeline-template-router-tier-test.sh
 0	tests/unit/core-redaction-test.sh
 0	tests/unit/core-state-test.sh
 0	tests/unit/coverage-trace-fd-collision-test.sh
 0	tests/unit/coverage-untraced-file-test.sh
 0	tests/unit/cycle-member-report-test.sh
-0	tests/unit/cycle-multi-exit-when-test.sh
-0	tests/unit/cycle-on-max-continue-pipeline-status-test.sh
 0	tests/unit/cycle-orchestrator-capability-flags-test.sh
 0	tests/unit/deliver-template-test.sh
 0	tests/unit/dependabot-excludes-legacy-test.sh
@@ -776,7 +738,6 @@
 0	tests/unit/identity-lib-test.sh
 0	tests/unit/init-state-write-check-test.sh
 0	tests/unit/installer-test.sh
-0	tests/unit/issue-acceptance-unchecked-test.sh
 0	tests/unit/issue-scoped-spec-tags-test.sh
 0	tests/unit/json-text-test.sh
 0	tests/unit/layout-resolver-test.sh

@@ -31,6 +31,8 @@ setup_test_env "test-slow-file-check"
 
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test
 
 R="$TEST_TEMP_DIR/repo"
 mkdir -p "$R/tests"
@@ -94,8 +96,9 @@ assert_eq "[T5] ...and no file counts as timed, so no record closes (#2677)" "0"
 
 # ── T6 ───────────────────────────────────────────────────────────────────────
 A="$TEST_TEMP_DIR/state/artifacts"; mkdir -p "$A"
+# The test and change a slow-file finding is about (audit D5/F22).
+zb_test_change_record "$A" core/x.sh > /dev/null
 export ZBUILD_ARTIFACT_DIR="$A" ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-unset ZBUILD_STAGE_INPUTS
 _timing 210229 1000 72000; cp "$LOG" "$A/test-timing.log"
 stage_result_write "$A/test-results.json" pass "all passed" '{}' >/dev/null 2>&1
 acceptance_gate_run() { stage_result_write "$ZBUILD_ARTIFACT_DIR/acceptance-gate-result.json" pass ok; }

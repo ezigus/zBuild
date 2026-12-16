@@ -7,6 +7,8 @@
 
 [[ -n "${_ZBUILD_REVIEW_LENS_RESULT_LOADED:-}" ]] && return 0
 _ZBUILD_REVIEW_LENS_RESULT_LOADED=1
+# shellcheck source=../../../../scripts/lib/unclear.sh
+declare -F zb_unclear_from_records_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/unclear.sh"
 
 # ─── _review_lens_write_result <out> <verdict> <disposition> <reason> ────────
 # Write a v2-compliant lens result file atomically. The output path is derived
@@ -27,31 +29,19 @@ _review_lens_saved_notes() {
     head -c 4000 "$cp" 2>/dev/null || true
 }
 
-# #2366 (contract 3): a lens that reviewed nothing — score 0, no findings — with
-# the outcome saying how it ended; any partial notes under data.
+# The lens's primary output, lens-<lens>.json (its stage file's), is written by
+# stage_result_write, which writes through atomic_write.
+# #2366 (contract 3): a lens that reviewed nothing, with the outcome saying how
+# it ended; any partial notes under data.
+# Its questions are kept in it too (#2679 LU6).
 _review_lens_write_result() {
-    local out="$1" outcome="$2" reason="$3" notes="${4:-}"
-    local _base _name
-    _base="$(basename "$out")"
-    _name="${_base%.json}"; _name="${_name#lens-}"
-    # Built beside the result and written to it ONCE: a signal that reaches the
-    # trap and the rc=130 branch must still leave exactly one write (#2165).
-    local _tmp="${out%/*}/.review-lens-result.$BASHPID.tmp"
-    # #2571 (ADR-038): a lens that ends before its call judged them keeps the
-    # questions it carried.
-    jq -nc \
-        --arg n "$_name" \
-        --arg pn "$notes" \
-        --argjson u "${_RL_UQ_JSON:-[]}" \
-        --argjson ss "${_RL_PRIOR_SENT:-[]}" \
-        '{schema_version:1, name:$n, score:0, findings:[]}
-         + (if ($ss | length) > 0 then {sent_suspicions: $ss} else {} end)
-         + (if $pn != "" or ($u | length) > 0 then {data:((if $pn != "" then {partial_notes:$pn} else {} end)
-             + (if ($u | length) > 0 then {unclear:$u} else {} end))} else {} end)' > "$_tmp" 2>/dev/null \
-        && stage_result_add "$_tmp" "$outcome" "$reason" 2>/dev/null \
-        && atomic_write "$out" 2>/dev/null < "$_tmp"
-    rm -f "$_tmp" 2>/dev/null || true
+    local out="$1" outcome="$2" reason="$3" notes="${4:-}" name uq
+    name="${out##*/}"; name="${name%.json}"; name="${name#lens-}"
+    zb_unclear_records_data_v uq "${out%.json}-records.json"
+    stage_result_write "$out" "$outcome" "$reason" \
+        "$(jq -nc --arg n "$name" --arg pn "$notes" --argjson uq "$uq" '{name: $n, open_findings: 0} + (if $pn != "" then {partial_notes: $pn} else {} end) + $uq')" >/dev/null 2>&1 || true
 }
+
 
 # ─── _review_lens_interrupt_handler ──────────────────────────────────────────
 # Trap handler for SIGTERM/SIGINT: write disposition:interrupted and propagate.
@@ -67,7 +57,8 @@ _review_lens_interrupt_handler() {
     if [[ -n "${_rl_out_ref:-}" && -n "$_rih_lens" ]] && declare -F stage_summary_write >/dev/null 2>&1; then
         _rih_body="Nothing it found is known: it saved no notes."
         [[ -n "$_rih_notes" ]] && _rih_body="What it noted before it was stopped (partial):"$'\n\n'"$_rih_notes"
-        stage_summary_write "${_rl_out_ref%/*}/lens-${_rih_lens}-summary.md" "review-lens-${_rih_lens}" "skip" \
+        local _rih_by=""; _rl_by_v _rih_by "$_rih_lens"
+        stage_summary_write "${_rl_out_ref%.json}-summary.md" "${_rih_by:-the $_rih_lens lens}" "skip" \
             "the ${_rih_lens} lens was stopped before it finished" "$_rih_body" 2>/dev/null || true
     fi
     # Ctrl-C reaches the whole process group: this trap fires AND the router
@@ -77,12 +68,17 @@ _review_lens_interrupt_handler() {
 
 # Moved from plugin.sh (#2574: under 500 lines).
 # ─── _review_lens_id ─────────────────────────────────────────────────────────
-# Resolve the lens identity: explicit override, else the running stage id, else
-# the manifest default. A leading "lens-"/"lens_"/"review-lens-" prefix on a
-# stage id is stripped so a stage `lens_security` maps to the `security` charter.
+# The lens identity: the lens the stage's file names (config.lens, ADR-078 §4)
+# — never read from a name or the environment.
 _review_lens_id() {
-    local lens="${ZBUILD_REVIEW_LENS_ID:-${ZBUILD_CURRENT_STAGE:-}}"
-    lens="${lens#review-lens-}"; lens="${lens#lens-}"; lens="${lens#lens_}"
+    local lens="" _rli_f="" _rli_l _rli_in=0
+    zb_stage_file_v _rli_f
+    [[ -r "$_rli_f" ]] && while IFS= read -r _rli_l || [[ -n "$_rli_l" ]]; do
+        if [[ "$_rli_l" == "config:"* ]]; then _rli_in=1; continue; fi
+        (( _rli_in )) || continue
+        [[ "$_rli_l" =~ ^[[:space:]] || -z "$_rli_l" ]] || break
+        [[ "$_rli_l" =~ ^[[:space:]]+lens:[[:space:]]*\"?([a-z0-9-]+)\"? ]] && { lens="${BASH_REMATCH[1]}"; break; }
+    done < "$_rli_f"
     printf '%s' "$lens"
 }
 

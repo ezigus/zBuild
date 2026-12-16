@@ -40,7 +40,6 @@ export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
 export ZBUILD_EVENTS_JSONL="$EVENTS_JSONL"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_CYCLES_ENABLED=1
-export ZBUILD_CONTRACT_VALIDATOR=warn
 mkdir -p "$STATE_DIR" "$TEST_TEMP_DIR/events"
 
 # ─── Stub plugins (every required role) ──────────────────────────────────
@@ -51,62 +50,45 @@ mkdir -p "$STATE_DIR" "$TEST_TEMP_DIR/events"
 # (on_max: continue in the overlay, #2241), and the runner walks past it to
 # review_lenses → pr.
 _make_plugin() {
-    local id="$1" role="${2:-}" rc="${3:-0}"
+    local id="$1" rc="${3:-0}"   # $2 is no longer read: a stage is its stage file
     # #1850/#2366: a contract-3 stage stub (JSON primary, an outcome of pass on
     # rc 0 and broken otherwise) — mock_plugin_factory's.
-    mock_plugin_factory "$id" agent "$rc" "" "$role" >/dev/null
+    mock_plugin_factory "$id" agent "$rc" "" >/dev/null
 }
 
 # _fill_writer <plugin.sh> — point the stub at the engine's result writer. The
 # stub bodies are quoted heredocs, so the path is filled in afterwards.
 _fill_writer() {
-    sed "s|@STAGE_RESULT_LIB@|$REPO_ROOT/scripts/lib/stage-result.sh|" "$1" > "$1.tmp" && mv "$1.tmp" "$1"
+    sed -e "s|@STAGE_RESULT_LIB@|$REPO_ROOT/scripts/lib/stage-result.sh|" \
+        -e "s|@RECORD_FIXTURES@|$REPO_ROOT/tests/lib/record-fixtures.sh|" "$1" > "$1.tmp" && mv "$1.tmp" "$1"
 }
 
-# Override design to produce design.md with a scope block (so impact's input contract holds)
-_make_design_plugin() {
-    local dir="$PLUGINS_ROOT/agent/design"
-    mkdir -p "$dir"
-    cat > "$dir/manifest.yaml" <<'EOF'
-id: design
-name: Test design
-kind: agent
-version: 0.0.1
-hooks:
-  run: design_run
-requires:
-  core:
-    - redaction
-provides:
-  role: designer
-  result_contract: 3
-outputs:
-  - id: design_out
-    path: ${artifact_dir}/design.md
-    type: text/markdown
-    required: true
-  - id: design_result
-    path: ${artifact_dir}/design-verdict.json
-    type: json
-    required: true
-    primary: true
-EOF
-    cat > "$dir/plugin.sh" <<'PLUG'
-design_run() {
-    local state_dir; state_dir="$(dirname "$2")"
-    mkdir -p "$state_dir/artifacts"
-    printf '# Design\n```scope\nf.txt\n```\n' > "$state_dir/artifacts/design.md"
-    source "@STAGE_RESULT_LIB@"
-    stage_result_write "$state_dir/artifacts/design-verdict.json" pass "stub design"
-    return 0
+# _records_stub <id> <creates> <sees> [turn args…] — a stub stage that keeps
+# records as the real one does (audit D: a member runs when something waits on
+# it): its records file declared, and each run its turn (zb_test_turn) —
+# answering what waits on it, with [turn args…] (make a record once, or hold
+# a finding open).
+_records_stub() {
+    local id="$1" cr="$2" se="$3" dir="$PLUGINS_ROOT/agent/$1"; shift 3
+    printf '  - id: %s_records\n    path: ${artifact_dir}/%s-records.json\n    type: records.json@2\n    format: json\n    required: false\nrecords:\n  creates: [%s]\n  sees: [%s]\n' \
+        "${id//-/_}" "$id" "$cr" "$se" >> "$dir/manifest.yaml"
+    zb_test_stage_of "$dir/manifest.yaml"
+    cat > "$dir/plugin.sh" <<PLUG
+${id//-/_}_run() {
+    local _art; _art="\${ZBUILD_ARTIFACT_DIR:-\$(dirname "\$2")/artifacts}"; mkdir -p "\$_art"
+    source "@STAGE_RESULT_LIB@"; source "@RECORD_FIXTURES@"
+    stage_result_write "\$_art/${id}-result.json" pass "stub $id"
+    zb_test_turn "\$_art" $id $*
 }
 PLUG
     _fill_writer "$dir/plugin.sh"
 }
 
-# A test stage that ALWAYS reports fail (outcome fail, rc 0), so build_test_cycle
-# never converges and runs out of rounds with on_max=continue — the exhaustion
-# under test. (A stub that returned non-zero would be `broken`, which halts.)
+# A test stage that ALWAYS reports fail (outcome fail, rc 0) and keeps a finding
+# for build open in its records file, so build_test_cycle never converges (audit
+# C1: a loop ends by its records) and runs out of rounds with on_max=continue —
+# the exhaustion under test. (A stub that returned non-zero would be `broken`,
+# which halts.)
 _make_failing_test_plugin() {
     local dir="$PLUGINS_ROOT/agent/test"
     mkdir -p "$dir"
@@ -115,6 +97,10 @@ id: test
 name: Test test (always fails)
 kind: agent
 version: 0.0.1
+id_prefix: TE
+records:
+  creates: [finding]
+  sees: [change]
 hooks:
   run: test_stage_run
 requires:
@@ -124,12 +110,25 @@ provides:
   role: tester
   result_contract: 3
 outputs:
+  - id: test_summary
+    path: ${artifact_dir}/test-summary.md
+    type: test-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: test_out
     path: ${artifact_dir}/test-results.json
-    type: json
+    type: test-out.json@1
+    format: json
     required: true
     primary: true
+  - id: test_records
+    path: ${artifact_dir}/test-records.json
+    type: records.json@2
+    format: json
+    required: false
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<'PLUG'
 test_stage_run() {
     local state_dir; state_dir="$(dirname "$2")"
@@ -137,6 +136,8 @@ test_stage_run() {
     source "@STAGE_RESULT_LIB@"
     stage_result_write "$state_dir/artifacts/test-results.json" fail stub \
         '{"summary":"forced fail to test max_iterations"}'
+    source "@RECORD_FIXTURES@"
+    zb_test_turn "$state_dir/artifacts" test open change
     return 0
 }
 PLUG
@@ -162,12 +163,20 @@ provides:
   role: gate_aggregator
   result_contract: 3
 outputs:
+  - id: gate_aggregator_summary
+    path: ${artifact_dir}/gate-aggregator-summary.md
+    type: gate-aggregator-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: gate_aggregator_out
     path: ${artifact_dir}/gate-aggregator.json
-    type: json
+    type: gate-aggregator-out.json@1
+    format: json
     required: true
     primary: true
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<'PLUG'
 gate_aggregator_run() {
     local state_dir; state_dir="$(dirname "$2")"
@@ -199,12 +208,20 @@ provides:
   role: planner
   result_contract: 3
 outputs:
+  - id: plan_summary
+    path: ${artifact_dir}/plan-summary.md
+    type: plan-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: plan_out
     path: ${artifact_dir}/plan.json
-    type: json
+    type: plan-out.json@1
+    format: json
     required: true
     primary: true
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<'PLUG'
 plan_run() {
     local state_dir; state_dir="$(dirname "$2")"
@@ -226,15 +243,22 @@ PLUG
 # and every assertion below fails for a reason unrelated to what it tests.
 _make_plugin "hydrate"         "hydrate"
 _make_plugin "intake"          "intake"
-_make_plugin "issue-check"     "issue_check"   # #2614: after intake (ADR-074)
+# The run's records, as the real stages keep them: hydrate's text of the run
+# (its goal, audit D2/D3) waits on intake, intake's requirement on design,
+# design's part on build, build's change on test.
+_records_stub hydrate issue-text "" '$([[ -s "$_art/hydrate-records.json" ]] || echo make issue-text)'
+_records_stub intake requirement issue-text '$([[ -s "$_art/intake-records.json" ]] || echo make requirement)'
 _make_plan_plugin
-_make_design_plugin
+_make_plugin "design"          "designer"
+_records_stub design design-part requirement '$([[ -s "$_art/design-records.json" ]] || echo make design-part)'
 # #2187: build_test_cycle's newer members. Unresolved, each was a silent
 # `broken` the cycle absorbed; `broken`/`misconfigured` now halt the run.
 _make_plugin "test-author"         "test_author"
 _make_plugin "assertion-integrity" "assertion_integrity"
 _make_plugin "issue-acceptance"    "issue_acceptance"   # #1849
 _make_plugin "build"           "builder"
+# build makes the kind test's finding names (audit C1: the finding waits on it).
+_records_stub build "finding, change" design-part '$([[ -s "$_art/build-records.json" ]] || echo make change)'
 _make_failing_test_plugin   # forces build_test_cycle to exhaust
 # Decomposed mechanical gates (ADR-040) — all pass so build_test_cycle converges.
 _make_plugin "shape-floor"     "shape_floor"
@@ -305,22 +329,13 @@ assert_eq "T1.3: pipeline.abort MUST NOT fire on on_max=continue cycle exhaustio
 end_count="$(jq -c 'select(.type=="pipeline.end")' "$EVENTS_JSONL" 2>/dev/null | wc -l | tr -d ' ')"
 assert_eq "T1.4: pipeline.end emitted exactly once" "1" "$end_count"
 
-# T1.5 (#979 COUPLING FINDING): under the retired standard.yaml this asserted
-# status=success — #796/ADR-021 v3 R1 "rescued" an unconverged on_max=continue run
-# to success when the terminal `review` stage approved. That rescue path is engine
-# code (core/pipeline/runner.sh) that hardcodes reading artifacts/review.json:
-#     _review_json="$(dirname "$state_file")/artifacts/review.json"
-#     case "$_review_verdict" in approve|pass) _downstream_success=1 ;; ...
-# simple.yaml has NO `review` stage (its advisory review_lenses group writes no
-# review.json), so no review.json exists → _downstream_success=0 → status=failed.
-# This test does NOT edit core/pipeline (EPIC #1277 / #979 guardrail); it asserts
-# the ACTUAL current engine behavior. The review.json-rescue branch is now dead
-# code coupled to the retired lattice — reported as a #979 coupling finding for a
-# follow-up (generalize the rescue to the template's terminal-stage verdict, or
-# drop it). The #766 mechanic under test (unconverged on_max=continue → NO
-# pipeline.abort, runner CONTINUES past the cycle) is fully proven by T1.1–T2.1; T2.2 is pr's requires: (#2611).
+# T1.5: the run fails — the test's finding is still open at the run's end
+# (audit C1: the run succeeds only when every record is done). The #766
+# mechanic under test (unconverged on_max=continue → NO pipeline.abort, the
+# runner CONTINUES past the cycle) is proven by T1.1–T2.1; T2.2 is pr's
+# requires: (#2611).
 end_status="$(jq -r 'select(.type=="pipeline.end") | .data.status' "$EVENTS_JSONL" 2>/dev/null | sed -n 1p)"
-assert_eq "T1.5 (#979): pipeline.end status=failed (no review.json rescue under simple.yaml; see coupling note)" "failed" "$end_status"
+assert_eq "T1.5: pipeline.end status=failed (a finding is still open)" "failed" "$end_status"
 
 print_test_section "T2: build ran; the runner reached pr, which requires every stage before it (#2611)"
 
@@ -331,12 +346,12 @@ build_run_count="$(jq -c 'select(.type=="plugin.run.start" and .data.plugin=="bu
     || assert_fail "T2.1: build plugin did NOT run (runner stopped before build_test_cycle)" "build_run_count=$build_run_count"
 
 # T2.2 (#2611, ADR-068 §3): the runner walks past the exhausted loop to pr, and
-# pr — `requires: all` in simple.yaml — does not run on a loop that did not pass;
+# pr — `requires: all` in simple.yaml — does not run on a loop that failed;
 # the run ends there, naming it.
 pr_run_count="$(jq -c 'select(.type=="plugin.run.start" and .data.plugin=="pr")' "$EVENTS_JSONL" 2>/dev/null | wc -l | tr -d ' ')"
 assert_eq "T2.2: pr is not run on a loop that did not pass" "0" "$pr_run_count"
 end_reason="$(jq -r 'select(.type=="pipeline.end") | .data.reason // empty' "$EVENTS_JSONL" 2>/dev/null | sed -n 1p)"
-assert_contains "T2.2: the run ends at pr, naming the loop it requires" "$end_reason" "stage_stopped:pr:it requires"
+assert_contains "T2.2: the run ends at pr, naming the loop it requires" "$end_reason" "stage_stopped:pr:what it requires failed"
 assert_contains "T2.2: ...delivery_loop among them" "$end_reason" "delivery_loop"
 
 cleanup_test_env

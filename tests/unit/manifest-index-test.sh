@@ -17,7 +17,7 @@
 #         reads with `cd && pwd`'s, and a miss rebuilt the index 519 times in one
 #         test file. The memos (index, input-resolve maps, yaml_get) all hit.
 # SPEC-6: absent key → 0 bytes rc 0; `key:` → one newline; a path outside the
-#         root → rc 2 (the lazy path, unchanged).
+#         root → rc 1 (the lazy path, unchanged; rc is binary, ADR-054 §4).
 # SPEC-7: sourcing core/pipeline/runner.sh forks ≤ 400 awk (was 1,050).
 # SPEC-9: a plugin dir that is a symlink under the root (fixture_link_personas
 #         links the real personas in) is indexed like any other — its reads
@@ -62,7 +62,7 @@ _m agent/a5 'id: a5\nkind: tool\nconvergence: gate\ncapabilities:\n  empty_diff_
 _m agent/a6 ''
 _m agent/a7 'id: a7\nsummary: >-\nname: >\nversion: |+\nkind: |-\n'
 _m tool/t1 'id: t1\nkind: tool\nprovides:\n  role: tester\n'
-mkdir -p "$CORPUS/tool/t1/tests"; printf 'id: t1-fixture\nkind: tool\nprovides:\n  role: tester\n' > "$CORPUS/tool/t1/tests/manifest.yaml"
+mkdir -p "$CORPUS/tool/t1/tests"; printf 'id: t1\nkind: tool\nprovides:\n  role: tester\n' > "$CORPUS/tool/t1/tests/manifest.yaml"
 
 # ─── SPEC-1: equivalence ─────────────────────────────────────────────────────
 print_test_section "SPEC-1: index == _yaml_get_uncached, byte for byte, for every manifest and key"
@@ -104,19 +104,23 @@ _inputs_scan_manifests "$CORPUS"
 _fill_awks="$(_n "$AWKS")"
 if (( _fill_awks <= 1 )); then assert_pass "[SPEC-3] the fill itself is one pass ($_fill_awks awk)"; else assert_fail "[SPEC-3] the fill is one pass" "$_fill_awks awks"; fi
 : > "$AWKS"
-_TPL_STAGE_ROLES_build="builder"; _TPL_STAGE_ROLES_test="tester"
-_m1="$(_inputs_stage_manifest build "$CORPUS")"; _m2="$(_inputs_stage_manifest test "$CORPUS")"; _m3="$(_inputs_stage_manifest a5 "$CORPUS")"
+# ADR-078: a stage's file names the plugin it runs; the plugin is found by its id.
+ST="$TEST_TEMP_DIR/stages"; mkdir -p "$ST"
+printf 'id: build\nruns: a1\n' > "$ST/build.yaml"; printf 'id: test\nruns: t1\n' > "$ST/test.yaml"; printf 'id: a5\nruns: a5\n' > "$ST/a5.yaml"
+export ZBUILD_STAGES_ROOT="$ST"
+_m1="$(zb_stage_plugin_dir_v _d build "$CORPUS"; printf '%s' "$_d")"; _m2="$(zb_stage_plugin_dir_v _d test "$CORPUS"; printf '%s' "$_d")"; _m3="$(zb_stage_plugin_dir_v _d a5 "$CORPUS"; printf '%s' "$_d")"
 assert_eq "[SPEC-3] three \$( ) lookups fork zero awk" "0" "$(_n "$AWKS")"
-assert_eq "[SPEC-3] role → manifest (provides.role, first occurrence)" "$CORPUS/agent/a1/manifest.yaml" "$_m1"
-assert_eq "[SPEC-3] a tests/ manifest is never a producer" "$CORPUS/tool/t1/manifest.yaml" "$_m2"
-assert_eq "[SPEC-3] id → manifest when no role is declared" "$CORPUS/agent/a5/manifest.yaml" "$_m3"
+assert_eq "[SPEC-3] stage → the plugin its runs: names, by id" "$CORPUS/agent/a1" "$_m1"
+assert_eq "[SPEC-3] a tests/ manifest is never a producer" "$CORPUS/tool/t1" "$_m2"
+assert_eq "[SPEC-3] a stage named as its plugin finds it" "$CORPUS/agent/a5" "$_m3"
 assert_eq "[SPEC-3] a duplicated id keeps its first occurrence" "$CORPUS/agent/a2/manifest.yaml" "${_IR_BY_ID[a2]:-}"
-assert_eq "[SPEC-3] platform-specific plugins never win the generic role slot" "" "${_IR_BY_ROLE[rolename]:+set}"
+assert_eq "[SPEC-3] no role map: roles are gone (ADR-078)" "gone" "$(declare -p _IR_BY_ROLE >/dev/null 2>&1 && echo there || echo gone)"
 # shellcheck disable=SC1091
 source "$REPO_ROOT/core/pipeline/input-resolve.sh"
 : > "$AWKS"
-_m1b="$(_inputs_stage_manifest build "$CORPUS")"
-assert_eq "[SPEC-3] re-sourcing input-resolve.sh keeps the fill (route.sh re-sources it lazily)" "0|$CORPUS/agent/a1/manifest.yaml" "$(_n "$AWKS")|$_m1b"
+_m1b="$(zb_stage_plugin_dir_v _d build "$CORPUS"; printf '%s' "$_d")"
+assert_eq "[SPEC-3] re-sourcing input-resolve.sh keeps the fill (route.sh re-sources it lazily)" "0|$CORPUS/agent/a1" "$(_n "$AWKS")|$_m1b"
+unset ZBUILD_STAGES_ROOT
 
 # ─── SPEC-4: flush and the kill switch ───────────────────────────────────────
 print_test_section "SPEC-4: yaml_cache_flush clears the index and the maps; ZBUILD_YAML_CACHE=0 bypasses"
@@ -129,10 +133,9 @@ manifest_index_load "$CORPUS"
 assert_eq "[SPEC-4] with the kill switch the index is not built" "0|0" "${#_ZBUILD_MIDX[@]}|$(_n "$AWKS")"
 # review on #2155: with the kill switch the rows come straight from the build,
 # whose row ORDER differs from the memo's — the maps must not depend on it.
-_IR_BY_ID=(); _IR_BY_ROLE=(); _IR_SCAN_KEY=""
+_IR_BY_ID=(); _IR_SCAN_KEY=""
 _inputs_scan_manifests "$CORPUS"
 assert_eq "[SPEC-4] kill switch: id lookup still resolves" "$CORPUS/agent/a5/manifest.yaml" "${_IR_BY_ID[a5]:-}"
-assert_eq "[SPEC-4] kill switch: role lookup still resolves" "$CORPUS/agent/a1/manifest.yaml" "${_IR_BY_ROLE[builder]:-}"
 assert_eq "[SPEC-4] kill switch: every non-tests manifest with an id is mapped" \
     "$(command find "$CORPUS" -name manifest.yaml -not -path '*/tests/*' -exec grep -l '^id:' {} + | wc -l | tr -d ' ')" "${#_IR_BY_ID[@]}"
 ZBUILD_YAML_CACHE=1
@@ -149,7 +152,7 @@ assert_eq "[SPEC-5] <a>//<b> and <a>/<b> are one build" "1" "$(_n "$AWKS")"
 assert_eq "[SPEC-5] a doubled-slash manifest path is served from the index" "0|a1" \
     "$(v="$(manifest_index_get "$CORPUS_DS/agent/a1/manifest.yaml" id)"; printf '%s|%s' "$?" "${v%$'\n'}")"
 yaml_cache_flush; _inputs_scan_manifests "$CORPUS_DS"; : > "$AWKS"; : > "$FINDS"
-_m5="$(_inputs_stage_manifest build "$CORPUS")"
+_m5="$(ZBUILD_STAGES_ROOT="$ST"; zb_stage_plugin_dir_v _d build "$CORPUS"; printf '%s/manifest.yaml' "$_d")"
 assert_eq "[SPEC-5] maps filled from <a>//<b> serve a \$( ) lookup of <a>/<b> with no rebuild" \
     "0|0|$CORPUS/agent/a1/manifest.yaml" "$(_n "$AWKS")|$(_n "$FINDS")|$_m5"
 yaml_cache_flush; yaml_cache_prewarm "$CORPUS_DS"; : > "$AWKS"
@@ -166,12 +169,12 @@ assert_eq "[SPEC-5] flushing one file by either spelling drops its cached keys" 
     "|set" "${_ZBUILD_YAML_RC["$CORPUS/agent/a1/manifest.yaml"$'\034'id]+set}|${_ZBUILD_YAML_RC["$CORPUS/agent/a2/manifest.yaml"$'\034'id]+set}"
 
 # ─── SPEC-6: absent vs empty vs missing ──────────────────────────────────────
-print_test_section "SPEC-6: absent → 0 bytes rc 0; empty → one newline; outside the root → rc 2"
+print_test_section "SPEC-6: absent → 0 bytes rc 0; empty → one newline; outside the root → rc 1"
 yaml_cache_flush; manifest_index_load "$CORPUS"
 _probe() { local out; out="$(manifest_index_get "$1" "$2" | od -An -c | tr -d ' \n')"; printf '%s|%s' "${PIPESTATUS[0]}" "$out"; }
 assert_eq "[SPEC-6] absent key: rc 0, 0 bytes" "0|" "$(_probe "$CORPUS/tool/t1/manifest.yaml" summary)"
 assert_eq "[SPEC-6] empty value: rc 0, one newline" '0|\n' "$(_probe "$CORPUS/agent/a1/manifest.yaml" summary)"
-assert_eq "[SPEC-6] a path outside the root: rc 2" "2|" "$(_probe "$TEST_TEMP_DIR/nope.yaml" id)"
+assert_eq "[SPEC-6] a path outside the root: rc 1" "1|" "$(_probe "$TEST_TEMP_DIR/nope.yaml" id)"
 yaml_cache_flush; yaml_cache_prewarm "$CORPUS"
 assert_eq "[SPEC-6] prewarm records absent keys as rc 0 empty (so a subshell lookup never re-parses)" "0" "${_ZBUILD_YAML_RC["$CORPUS/tool/t1/manifest.yaml"$'\034'summary]:-unset}"
 
@@ -198,8 +201,11 @@ unset -f awk find
 print_test_section "SPEC-8: outputs.path lists every declared output, from the one pass"
 _O="$TEST_TEMP_DIR/corpus-out/plugins"; mkdir -p "$_O/a" "$_O/b" "$_O/c"
 printf 'id: a\noutputs:\n  - id: one\n    path: ${artifact_dir}/one.md\n    required: true\n  - id: two\n    path: "${artifact_dir}/two.json"\n    required: false\n    primary: true\nhooks:\n  run: x\n' > "$_O/a/manifest.yaml"
+zb_test_stage_of "$_O/a/manifest.yaml"
 printf 'id: b\nhooks:\n  run: x\n' > "$_O/b/manifest.yaml"
+zb_test_stage_of "$_O/b/manifest.yaml"
 printf 'id: c\ninputs:\n  - id: q\n    path: ${artifact_dir}/not-an-output.md\noutputs:\n  - id: only\n    path: ${artifact_dir}/only.md\nconfig:\n  path: ${artifact_dir}/nor-this.md\n' > "$_O/c/manifest.yaml"
+zb_test_stage_of "$_O/c/manifest.yaml"
 # SPEC-7 unset the counters; re-arm them for this section.
 awk()  { printf 'x\n' >> "$AWKS";  command awk  "$@"; }
 find() { printf 'x\n' >> "$FINDS"; command find "$@"; }
@@ -224,6 +230,7 @@ assert_eq "[SPEC-8] …and forks nothing" "0|0" "$(_n "$AWKS")|$(_n "$FINDS")"
 print_test_section "SPEC-9: a plugin dir linked in by a symlink is in the index"
 _L="$TEST_TEMP_DIR/linked/plugins"; mkdir -p "$_L/persona" "$TEST_TEMP_DIR/real-persona/p9"
 printf 'id: p9\nkind: persona\npersona:\n  role: tester\n' > "$TEST_TEMP_DIR/real-persona/p9/manifest.yaml"
+zb_test_stage_of "$TEST_TEMP_DIR/real-persona/p9/manifest.yaml"
 ln -s "$TEST_TEMP_DIR/real-persona/p9" "$_L/persona/p9"
 yaml_cache_flush; manifest_index_load "$_L"
 _v9="$(manifest_index_get "$_L/persona/p9/manifest.yaml" persona.role)"; _rc9=$?

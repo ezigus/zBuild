@@ -11,13 +11,8 @@
 # Integration: called from core/pipeline/runner.sh:~165 after load_template +
 # init_state but before the --dry-run branch and before the stage loop.
 #
-# Rollout: gated by ZBUILD_CONTRACT_VALIDATOR=warn|enforce. As of Wave 12-E
-# (#664), the default is `enforce` — manifest contracts were made honest by
-# Wave 12-D so the validator is now safe to fail-closed by default. In
-# `warn` mode (explicit opt-out), violations are reported on stderr and a
-# `pipeline.preflight.fail` event is emitted, but the pipeline is allowed
-# to proceed; in `enforce` mode (default) the function returns rc=1 (#1850: was 2) and
-# the runner halts before any stage starts.
+# Always on (audit F25, decided with the user 2026-12-15): a violation
+# returns 1 and the runner halts before any stage starts; there is no switch.
 #
 # Output-uniqueness rule (ADR-020 amendment §D, Wave 12-A): each output
 # `id` value MUST be claimed by exactly one stage manifest across the
@@ -56,44 +51,16 @@ fi
 # stub on hard failure (decision #4).
 #
 # Returns:
-#   0  — no violation, OR mode=warn (warn always returns 0)
-#   1  — contract violation detected AND mode=enforce (#1850: was 2)
+#   0  — no violation
+#   1  — a contract violation (#1850: was 2)
 #
 # Side-effects:
-#   - Emits `pipeline.preflight.fail` event on violation (mode-agnostic).
-#   - Writes a minimal state.json with `status: preflight_failed` on enforce.
+#   - Emits `pipeline.preflight.fail` event on violation.
+#   - Writes a minimal state.json with `status: preflight_failed` on a violation.
 #   - Prints structured error to stderr per ADR-020 (stable ordering: by
 #     template position, alphabetical by input id within stage).
 _contract_validate_pipeline() {
     local template_stages_csv="$1" plugins_root="$2" state_file="$3"
-
-    # Mode (decision #2). Default `enforce` as of Wave 12-E (#664) —
-    # contracts are honest after Wave 12-D so fail-closed is safe.
-    # Operators can opt out with ZBUILD_CONTRACT_VALIDATOR=warn.
-    local mode="${ZBUILD_CONTRACT_VALIDATOR:-enforce}"
-    case "$mode" in
-        warn|enforce|off) ;;
-        *)
-            # #1888: FAIL CLOSED, and say so. This used to silently become
-            # `warn` under a comment promising a log line that was never
-            # written — so `ZBUILD_CONTRACT_VALIDATOR=enfoce` (or `Enforce`, or
-            # a trailing space from a CI yaml value) handed an operator the
-            # PERMISSIVE mode while they believed they had hardened the gate,
-            # with nothing in the run distinguishing that from a deliberate
-            # `warn`. A validator that cannot understand its own configuration
-            # is in no position to pick the weaker option on the operator's
-            # behalf. Same shape as #1760, opposite resolution: there the
-            # unmatched case silently never matched; here it silently downgraded.
-            error "contract-validator: unrecognised ZBUILD_CONTRACT_VALIDATOR='${mode}' (expected: enforce | warn | off)"
-            eb_emit_event "pipeline.preflight.config_invalid" \
-                "reason=unknown_validator_mode" "value=$mode" \
-                "accepted=enforce|warn|off" 2>/dev/null || true
-            return 1
-            ;;
-    esac
-
-    # Skip entirely if explicitly disabled (escape hatch for ops emergencies).
-    if [[ "$mode" == "off" ]]; then return 0; fi
 
     # Parse stage list (newline-delimited input from runner)
     local -a stages=()
@@ -115,14 +82,11 @@ _contract_validate_pipeline() {
     local fail_count=0
     local stage manifest
     for stage in "${stages[@]}"; do
-        # Role-aware, matching dispatch: manifest_graph_collect is id-only, so
-        # `acceptance-gate` (role spec-acceptance) and the `review_lenses` map
-        # group resolved to NO manifest and their outputs never reached the
-        # producer index — which the ADR-055 §1.5 name check depends on.
+        # The stage's own file, as dispatch reads it (ADR-078): never a plugin
+        # found by the stage's name, which may be another stage's code.
         manifest="$(manifest_graph_resolve_member "$plugins_root" "$stage" 2>/dev/null || true)"
-        [[ -n "$manifest" ]] || manifest="$(manifest_graph_collect "$plugins_root" "$stage" 2>/dev/null || true)"
         if [[ -z "$manifest" ]]; then
-            # No manifest for this stage. NOT a contract violation by itself
+            # No stage file for this stage. NOT a contract violation by itself
             # (runner has its own fail-closed "no plugin registered" path);
             # we just skip output enumeration for this stage and let any
             # downstream stage that depends on it surface the violation.
@@ -214,7 +178,9 @@ _contract_validate_pipeline() {
         # stage gets every stage's latest output (ADR-068 §8), so a declaration
         # would promise something nothing reads. Refused, not ignored, so a
         # stage written for the old contract is told rather than misled.
-        if grep -qE '^inputs:' "$manifest" 2>/dev/null; then
+        local _cv_l _cv_in=0
+        while IFS= read -r _cv_l || [[ -n "$_cv_l" ]]; do [[ "$_cv_l" == inputs:* ]] && { _cv_in=1; break; }; done < "$manifest"
+        if (( _cv_in )); then
             violations+=("$stage|INPUTS_RETIRED|-|the manifest declares inputs:, which are retired — every stage gets every stage's latest output under Previous work (ADR-068 §8); remove the block")
             fail_count=$(( fail_count + 1 ))
         fi
@@ -251,8 +217,8 @@ _contract_validate_pipeline() {
     # retired too, so is the mirror check (an input naming no producer).
 
     # #2368: the typed-aggregator preflight is gone with the `convergence:`
-    # marker it read. A loop's exit_when names its must-pass members, and the
-    # engine combines them; no aggregator stage is required.
+    # marker it read. A loop ends by its records (audit C1); no aggregator
+    # stage is required.
 
     # No violations → success
     if [[ $fail_count -eq 0 ]]; then
@@ -267,7 +233,7 @@ _contract_validate_pipeline() {
         for v in "${violations[@]}"; do
             IFS='|' read -r sstage scode sid smsg _ <<< "$v"
             case "$scode" in
-                FORMAT_MISSING|FORMAT_UNKNOWN|TYPE_UNVERSIONED|INPUTS_RETIRED|OUTPUT_DUP|SUMMARY_MISSING|SUMMARY_DUP|CYCLE_AGG_NOT_MEMBER|CYCLE_AGG_TYPE|PARALLEL_NO_AGG)
+                FORMAT_MISSING|FORMAT_UNKNOWN|TYPE_UNVERSIONED|INPUTS_RETIRED|OUTPUT_DUP|SUMMARY_MISSING|SUMMARY_DUP|CYCLE_AGG_NOT_MEMBER|CYCLE_AGG_TYPE)
                     printf '  %s: %s (id=%s)\n    %s\n\n' "$sstage" "$scode" "$sid" "$smsg"
                     ;;
                 *)
@@ -281,32 +247,25 @@ _contract_validate_pipeline() {
     } >&2
 
     # Emit event (best-effort; do not fail the validator on event-bus errors)
-    if declare -F eb_emit_event >/dev/null 2>&1; then
-        eb_emit_event "pipeline.preflight.fail" \
-            "reason=contract_violation" \
-            "violation_count=$fail_count" \
-            "mode=$mode" 2>/dev/null || true
-    fi
-
-    # Mode-specific resolution
-    if [[ "$mode" == "warn" ]]; then
-        printf '  ZBUILD_CONTRACT_VALIDATOR=warn — continuing despite violations. Set =enforce to fail-fast.\n\n' >&2
-        return 0
-    fi
-
-    # enforce: write preflight_failed status and return 1 (#1850: was 2 — the
-    # status and the pipeline.preflight.* events say why)
-    if [[ -n "$state_file" ]]; then
-        local sdir; sdir="$(dirname "$state_file")"
-        mkdir -p "$sdir" 2>/dev/null || true
-        if declare -F atomic_write >/dev/null 2>&1; then
-            jq -n \
-                --arg status "preflight_failed" \
-                --arg reason "contract_violation" \
-                --argjson count "$fail_count" \
-                '{schema_version: 1, status: $status, reason: $reason, violation_count: $count}' \
-                2>/dev/null | atomic_write "$state_file" 2>/dev/null || true
-        fi
-    fi
+    # Return 1 (#1850: was 2 — the status and the pipeline.preflight.* events say why).
+    zb_preflight_record "$state_file" contract_violation
     return 1
+}
+
+# zb_preflight_record <state_file> <reason> — the record of a start-up refusal
+# (#2748), the one place it is written: pipeline.preflight.fail with its reason
+# and a preflight_failed status stub (ADR-006). A state file that holds a run
+# (it has a run_id) is never overwritten: a refused resume keeps its state, so
+# the run can be resumed once what was wrong is fixed.
+zb_preflight_record() {
+    local state_file="$1" reason="$2"
+    if declare -F eb_emit_event >/dev/null 2>&1; then
+        eb_emit_event "pipeline.preflight.fail" "reason=$reason" 2>/dev/null || true
+    fi
+    [[ -n "$state_file" ]] || return 0
+    [[ -s "$state_file" ]] && jq -e '.run_id // empty' "$state_file" >/dev/null 2>&1 && return 0
+    mkdir -p "$(dirname "$state_file")" 2>/dev/null || true
+    declare -F atomic_write >/dev/null 2>&1 || return 0
+    jq -n --arg reason "$reason" '{schema_version: 1, status: "preflight_failed", reason: $reason}' \
+        2>/dev/null | atomic_write "$state_file" 2>/dev/null || true
 }

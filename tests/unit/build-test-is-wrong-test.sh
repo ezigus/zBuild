@@ -38,7 +38,7 @@
 #             on it, to see whether it still fails. "Red RIGHT NOW" was false at
 #             the start of every rerun and after a test was changed.
 # (W9, a not-mine's "the test is wrong:" read in any marks, is obsolete: in the
-#  record form a not mine is re-pointed by its kinds: line, not its words —
+#  record form a not mine is re-pointed by its fix: line, not its words —
 #  build-reply-form-test.sh BR2.)
 set -uo pipefail
 
@@ -111,7 +111,7 @@ assert_not_contains "[W8] ...nor that the listed tests fail now and are not to b
     "do not run them to find that out"
 
 # ── W2 ───────────────────────────────────────────────────────────────────────
-BM="$REPO_ROOT/plugins/agent/build/manifest.yaml"
+BM="$REPO_ROOT/config/stages/build.yaml"
 _entry="$(awk '/^  - id: build_records$/ {f=1} f && /^  - id: / && !/build_records/ {exit} f' "$BM")"
 assert_contains "[W2] build declares its records file" "$_entry" "build-records.json"
 assert_contains "[W2] ...described as its answers to other stages' findings" "$_entry" "its answers to other stages' findings"
@@ -128,15 +128,15 @@ printf '## build — pass\nBUILD-SECRET-SUMMARY-MD\n' > "$ART/build-summary.md"
 # test-author's finding for build, and build's answer, each by its writer.
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
-_tf=""; ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _tf "$ART/test-author-records.json" test-author finding TAXTST "tests/x-test.sh fails on the new code" '{"kinds": ["change"]}' >/dev/null
+_tf=""; ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _tf "$ART/test-author-records.json" test-author finding TAXTST "tests/x-test.sh fails on the new code" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null
 ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_answer "$ART/build-records.json" build \
     "$(zb_rec_message engine build "$_tf" "$_tf" "$ART/test-author-records.json")" "$_tf" not-mine \
-    "the test is wrong: tests/x-test.sh: TEST-IS-WRONG-BECAUSE" '{"kinds": ["test"]}' "$ART/test-author-records.json" >/dev/null
+    "the test is wrong: tests/x-test.sh: TEST-IS-WRONG-BECAUSE" '{"fix": "test"}' "$ART/test-author-records.json" >/dev/null
 _update_stage_status "$STATE/pipeline-state.json" build complete
 _zbuild_state_set_stage_verdict "$STATE/pipeline-state.json" build pass
 _TPL_STAGES=(build test-author)
 TGT="$TEST_TEMP_DIR/target"; git init -q -b main "$TGT"
-TAM="$PROOT/agent/test-author/manifest.yaml"
+TAM="$REPO_ROOT/config/stages/test-author.yaml"
 idx="$(_inputs_resolve_stage test-author "$PROOT" "$STATE")"
 pw="$(_stage_block_previous_work test-author "$STATE" "$PROOT" "$idx" "$TGT" "$TAM")"
 assert_contains "[W3] test-author is shown build's 'test is wrong' finding" "$pw" "TEST-IS-WRONG-BECAUSE"

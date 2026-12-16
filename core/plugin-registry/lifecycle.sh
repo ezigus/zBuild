@@ -13,6 +13,9 @@
 
 [[ -n "${_ZBUILD_REGISTRY_LIFECYCLE_LOADED:-}" ]] && return 0
 _ZBUILD_REGISTRY_LIFECYCLE_LOADED=1
+# A stage's file and the plugin it runs (ADR-078).
+# shellcheck source=/dev/null
+declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/manifest-index.sh"
 
 # #1809 (ADR-058 C9): declared-output path resolution is shared with
 # core/pipeline/write-boundary.sh so the artifact scanner and the write-boundary
@@ -54,27 +57,25 @@ source "${BASH_SOURCE[0]%/*}/output-format.sh"
 #
 # Path-template substitution (Phase 0.5): supports ${state_dir} and
 # ${artifact_dir} / ${artifacts_dir}. Any other ${VAR} resolves from the work
-# unit's exported environment (#1803) — per-member outputs such as review-lens's
-# `lens-${ZBUILD_REVIEW_LENS_ID}.json` (ADR-047 §2) are only checkable once the
-# element var is expanded. A var that is unset stays literal and fails the check.
+# unit's exported environment (#1803). A var that is unset stays literal and
+# fails the check.
 scan_plugin_outputs() {
     local plugin_dir="$1"
     local state_file="${2:-}"
     local stage="${3:-}"
     # #2252: `probe` answers present-or-not with no events, findings or marker.
     local probe="${4:-}"
-    local manifest="$plugin_dir/manifest.yaml"
+    local code="$plugin_dir/manifest.yaml" manifest=""
+    # ADR-078: the outputs are the stage's, in its stage file; none, nothing to scan.
+    _inputs_stage_manifest_v manifest "$stage" || return 0
 
-    # No manifest, no outputs to scan — silently succeed.
-    [[ ! -f "$manifest" ]] && return 0
-
-    local plugin_id; yaml_get_v plugin_id "$manifest" "id" 2>/dev/null || true
-    local kind; yaml_get_v kind "$manifest" "kind" 2>/dev/null || true
+    local plugin_id; yaml_get_v plugin_id "$code" "id" 2>/dev/null || true
+    local kind; yaml_get_v kind "$code" "kind" 2>/dev/null || true
     # ADR-047 §4 capability flag: build legitimately writes a zero-byte diff.patch
     # when a turn changed no code. The exemption is deliberately narrow — it never
     # covers a `primary: true` output, so a stage cannot mask an empty verdict
     # artifact (e.g. build-summary.json) by declaring the flag in its own manifest.
-    local empty_diff_ok; yaml_get_v empty_diff_ok "$manifest" "capabilities.empty_diff_legitimate" 2>/dev/null || true
+    local empty_diff_ok; yaml_get_v empty_diff_ok "$code" "capabilities.empty_diff_legitimate" 2>/dev/null || true
 
     # Compute substitution roots from state_file.
     local state_dir="" artifact_dir=""
@@ -139,7 +140,8 @@ scan_plugin_outputs() {
     # 2026-12-07; ADR-077): one that does not is a violation like a missing one.
     if [[ "$probe" != "probe" ]]; then
         local _ofp_out="" _ofp_l _ofp_path _ofp_type
-        output_format_problems_v _ofp_out "$manifest" "$state_dir" "$artifact_dir"
+        # Records files: zb_records_guard, after every try.
+        output_format_problems_v _ofp_out "$manifest" "$state_dir" "$artifact_dir" other
         while IFS=$'\t' read -r _ofp_path _ofp_type; do
             [[ -n "$_ofp_path" ]] || continue
             error "scan_plugin_outputs: plugin=$plugin_id output ${_ofp_path##*/} is not in the standard format ($_ofp_type): $_ofp_path"
@@ -148,17 +150,52 @@ scan_plugin_outputs() {
             missing=$((missing + 1))
         done <<< "$_ofp_out"
     elif [[ $missing -eq 0 ]]; then
-        local _ofp_probe=""; output_format_problems_v _ofp_probe "$manifest" "$state_dir" "$artifact_dir"
+        local _ofp_probe=""; output_format_problems_v _ofp_probe "$manifest" "$state_dir" "$artifact_dir" other
         [[ -z "$_ofp_probe" ]] || return 1
     fi
 
     return $((missing > 0))
 }
 
+# zb_records_guard <plugin_dir> <state_file> <stage> — audit C3 (F32, ADR-077
+# §9): after every try of a stage, whatever it exited or said, a records file
+# not in the standard never reaches the saved copy. Each is replaced by its
+# saved copy (none yet: moved aside, <path>.unusable) and the try's marker makes
+# it unusable — run again. As write-boundary's (ADR-058 C12), the first offence
+# in a run is retried; a second broke. rc 1 when one was put back.
+zb_records_guard() {
+    local _m="" _sd="${2%/*}" _zrg_bad="" _p _t _id="" _last=""
+    [[ "${2:-}" == /* ]] && _inputs_stage_manifest_v _m "${3:-}" || return 0
+    # Keyed by stage, as write-boundary's: a map member is a stage of its own (ADR-078).
+    local _mk="$_sd/runtime/records-put-back.${3//[^A-Za-z0-9._-]/_}"
+    [[ -e "$_mk" ]] && rm -f "$_mk"   # this try's alone
+    output_format_problems_v _zrg_bad "$_m" "$_sd" "$_sd/artifacts" records
+    [[ -n "$_zrg_bad" ]] || return 0
+    yaml_get_v _id "$1/manifest.yaml" id 2>/dev/null || true
+    while IFS=$'\t' read -r _p _t; do
+        [[ -n "$_p" ]] || continue
+        error "zb_records_guard: plugin=$_id output ${_p##*/} is not in the standard format ($_t): $_p"
+        emit_event "plugin.artifact.malformed" "plugin=$_id" "expected_path=$_p" "template=$_t"
+        _lc_records_put_back "$_p" "$_sd" "$_mk" "$_id"; _last="$_p"
+    done <<< "$_zrg_bad"
+    [[ -f "$_mk.offences" ]] && _lc_contract_violated "${3:-$_id}" "$_id" "$_last" not_standard_format "$_sd"
+    : > "$_mk.offences"
+    return 1
+}
+
+_lc_records_put_back() {
+    local _p="$1" _sv="$2/saved/${1##*/}" _how="moved aside"
+    rm -rf "$_p.tmp"   # never through a link left there
+    if [[ -f "$_sv" && ! -L "$_sv" ]] && cp "$_sv" "$_p.tmp" 2>/dev/null; then rm -rf "$_p"; mv -f "$_p.tmp" "$_p"; _how="its saved copy put back"
+    else rm -rf "$_p.unusable" "$_p.tmp"; mv -f "$_p" "$_p.unusable" 2>/dev/null || rm -rf "$_p"; fi
+    mkdir -p "$2/runtime"; printf '%s: %s\n' "${_p##*/}" "$_how" >> "$3"
+    emit_event "plugin.records.put_back" "plugin=$4" "path=${_p##*/}" "how=$_how"
+}
+
 # _lc_contract_violated <stage> <plugin> <path> <absent|empty|not_standard_format> <state_dir>
-# ADR-001 §Fail-closed contract: emit plugin.contract.violated, write a
-# synthetic blocking finding so the output stage can surface the violation, and
-# the file marker runner_read_stage_disposition reads (#1809) to return broken.
+# ADR-001 §Fail-closed contract: emit plugin.contract.violated and write the
+# marker runner_read_stage_disposition reads (#1809) to return broken. No
+# findings file (audit F26): the event and the broken try say it.
 _lc_contract_violated() {
     local _stage_id="$1" plugin_id="$2" resolved="$3" _violation="$4" state_dir="${5:-}" _why=artifact_missing_or_empty
     [[ "$_violation" == not_standard_format ]] && _why=not_standard_format
@@ -168,29 +205,6 @@ _lc_contract_violated() {
         "expected_path=$resolved" \
         "reason=$_why"
     [[ -n "$state_dir" ]] || return 0
-    mkdir -p "${state_dir}/artifacts"
-    local _findings_file="${state_dir}/artifacts/${_stage_id}-${plugin_id}-contract-violated-findings.json"
-    jq -n \
-        --arg stage "$_stage_id" \
-        --arg plugin "$plugin_id" \
-        --arg path "$resolved" \
-        --arg violation "$_violation" \
-        '{
-            schema_version: 1,
-            findings: [{
-                id: "artifact-contract-violated",
-                title: ("Plugin contract violated: " + $plugin +
-                        (if $violation == "empty"
-                         then " wrote an empty (zero-byte) required output"
-                         elif $violation == "not_standard_format"
-                         then " wrote an output not in the standard format"
-                         else " declared a required output but wrote no artifact" end)),
-                severity: "blocking",
-                stage: $stage,
-                plugin: $plugin,
-                detail: ("Expected artifact at: " + $path)
-            }]
-        }' > "$_findings_file" 2>/dev/null || true
     [[ -d "${state_dir}/runtime" ]] || mkdir -p "${state_dir}/runtime"
     touch "${state_dir}/runtime/artifact-contract-violated" 2>/dev/null || true
 }
@@ -238,28 +252,18 @@ plugin_hook_call() {
     # it dispatches runs once; a program it starts, such as the test suite, does not.
     local _ZB_LC_RETRYING=1
     local -x ZBUILD_STAGE_TRY=1
-    local _ph_budget _ph_tries=0 _ph_rc _ph_changed=0
+    local _ph_budget _ph_tries=0 _ph_rc
     stage_retry_budget_v _ph_budget "$3"
-    stage_handoff_clear "$1" "$4"
     while :; do
         # #2443: each try knows its number, so its records are its own.
         ZBUILD_STAGE_TRY=$(( _ph_tries + 1 ))
         # A try that ends before its outputs are archived leaves no record of
         # its own: an earlier try's (or stage's) must not stand for it.
-        _ATTEMPT_LAST_PROGRESS=""; _ATTEMPT_LAST_WORK_CHANGED=""
+        _ATTEMPT_LAST_PROGRESS=""
         _ph_rc=0; _plugin_hook_call_once "$@" || _ph_rc=$?
         _ph_tries=$(( _ph_tries + 1 ))
-        # #2627 (ADR-068 §6): the work any try of this run of the stage changed
-        # counts for its done answers.
-        [[ "${_ATTEMPT_LAST_WORK_CHANGED:-}" == true ]] && _ph_changed=1
         stage_retry_next "$1" "$3" "$4" "$_ph_rc" "$_ph_tries" "$_ph_budget" || break
     done
-    # #2565 (ADR-054 §6a): a last try that changed nothing, its findings the
-    # same, hands them on by its answers instead of being run again.
-    # A try whose repository writes the engine put back did change something.
-    [[ "${_ATTEMPT_LAST_PROGRESS:-}" == false \
-       && ! -f "${4%/*}/runtime/write-boundary-reverted.${3//[^A-Za-z0-9._-]/_}" ]] \
-        && stage_handoff_unchanged "$1" "$3" "$4" "$_ph_changed"
     return "$_ph_rc"
 }
 

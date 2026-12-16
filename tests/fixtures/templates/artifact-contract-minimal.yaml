@@ -13,4 +13,3 @@ defaults:
 stages:
   - id: intake
     gate: auto
-    roles: [intake]

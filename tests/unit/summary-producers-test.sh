@@ -38,9 +38,9 @@ source "$REPO_ROOT/scripts/lib/manifest-graph.sh"
 print_test_header "summary producers — the declarations that make #1976 live (#1977)"
 setup_test_env "summary-producers"
 
-ACC_M="$REPO_ROOT/plugins/tool/test/manifest.yaml"
+ACC_M="$REPO_ROOT/config/stages/test.yaml"
 AGG_M="$REPO_ROOT/plugins/tool/gate-aggregator/manifest.yaml"
-TEST_M="$REPO_ROOT/plugins/tool/test/manifest.yaml"
+TEST_M="$REPO_ROOT/config/stages/test.yaml"
 
 # ─── SPEC-1: the undeclared output is declared ───────────────────────────────
 print_test_section "1. the acceptance check's detail is declared (#2372: by test, which runs it)"

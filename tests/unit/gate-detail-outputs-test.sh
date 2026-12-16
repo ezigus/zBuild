@@ -42,7 +42,7 @@ _GATES="lint-gate coverage-gate mutation-gate"
 print_test_section "1. each gate declares a summary output"
 
 for _g in $_GATES; do
-    _m="$REPO_ROOT/plugins/tool/$_g/manifest.yaml"
+    _m="$REPO_ROOT/config/stages/$_g.yaml"
     _found=""
     while IFS= read -r _rec; do
         [[ -n "$_rec" ]] || continue
@@ -117,7 +117,7 @@ while IFS= read -r -d '' _m; do
     # that still names a retired output anywhere is an inert leftover.
     grep -qE '(^|[^A-Za-z_])(gate_feedback|design_feedback)([^A-Za-z_]|$)' "$_m" 2>/dev/null \
         && _orphans="${_orphans}$(manifest_graph_get_stage_id "$_m") "
-done < <(find "$REPO_ROOT/plugins" -name manifest.yaml -not -path '*/tests/*' -print0 2>/dev/null)
+done < <(find "$REPO_ROOT/plugins" "$REPO_ROOT/config/stages" \( -name manifest.yaml -o -name '*.yaml' -path '*/config/stages/*' \) -not -path '*/tests/*' -print0 2>/dev/null)
 assert_eq "[SPEC-3] no consumer still names the retired outputs" "" \
     "$(printf '%s' "$_orphans" | sed 's/[[:space:]]*$//')"
 

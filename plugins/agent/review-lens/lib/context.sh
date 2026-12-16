@@ -68,7 +68,7 @@ _rl_context_section_v() {
     _rcs_t="$(printf '%s' "$_rcs_t" | _zbuild_sanitize_for_llm)"
     if (( ${#_rcs_t} > _RL_CONTEXT_INLINE_MAX )); then
         _rcs_d="${ZBUILD_STAGE_SCRATCH:-}"; [[ -n "$_rcs_d" ]] || zbuild_engine_tmpdir_v _rcs_d
-        _rcs_f="$_rcs_d/lens-${ZBUILD_REVIEW_LENS_ID:-${lens:-lens}}-context-$4.md" _rcs_raw="$_rcs_d/.lens-context-$4.raw"
+        _rcs_f="$_rcs_d/lens-${lens:-lens}-context-$4.md" _rcs_raw="$_rcs_d/.lens-context-$4.raw"
         if printf '%s\n' "$_rcs_t" > "$_rcs_raw" 2>/dev/null \
             && apply_scope_redaction "$_rcs_raw" "$_rcs_f" "" "" 0 >/dev/null 2>&1; then
             rm -f "$_rcs_raw" 2>/dev/null
@@ -80,11 +80,15 @@ _rl_context_section_v() {
     _rcs="## $2"$'\n'"$_rcs_t"$'\n\n'
 }
 
-_rl_context() {
-    local f out="" _txt _sec _dir="${artifact_dir:-${artifacts_dir:-${art:-}}}" _if
+_rl_context() { local _rlo; _rl_context_v _rlo; printf '%s' "$_rlo"; }
+# _rl_context_v <var> — the same into <var>, in this shell: _RL_ISSUE is set to
+# the issue's words, which a question of the lens quotes (#2679).
+_rl_context_v() {
+    local -n _rlcv="$1"; local f out="" _txt _sec _dir="${artifact_dir:-${artifacts_dir:-${art:-}}}" _if
     # #2364: the issue text and the acceptance contract, found by what they are.
     _if="$(earlier_issue_file "$_dir" "${state_dir:-}" 2>/dev/null || true)"
     _txt=""; [[ -n "$_if" ]] && _txt="$(earlier_issue_text_in "$_if" || true)"
+    _RL_ISSUE="$_txt"
     _rl_context_section_v _sec "THE ISSUE (what was asked for)" "$_txt" issue; out+="$_sec"
     f="$(earlier_acceptance_contract "$_dir" "${state_dir:-}" 2>/dev/null || true)"
     if [[ -n "$f" && -s "$f" ]] && declare -F acceptance_list_spec_ids >/dev/null 2>&1; then
@@ -114,8 +118,8 @@ _rl_context() {
         _txt="$(jq -r '(.data.steps // empty) | arrays | .[] | strings
             | select(test("^[A-Z][A-Z0-9]*-[0-9]+: not needed: ")) | sub(" [(]holds[)]$"; "")' \
             "${_rl_j[@]}" 2>/dev/null | awk '!seen[$0]++')"
-        _rl_context_section_v _sec "THE DESIGN STEPS BUILD FOUND NOT NEEDED (its check accepted each reason)" "$_txt" not-needed; out+="$_sec"
+        _rl_context_section_v _sec "THE DESIGN STEPS FOUND NOT NEEDED (its check accepted each reason)" "$_txt" not-needed; out+="$_sec"
     fi
     # #2302's planned scope is gone: design names no files (#2508, ADR-069 §11).
-    printf '%s' "$out"
+    _rlcv="$out"
 }

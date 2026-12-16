@@ -1,6 +1,6 @@
 # ADR-027: Recursive Flow Template Format
 
-**Status:** Accepted (flipped from Proposed in Wave 17-B / #703)
+**Status:** Accepted (flipped from Proposed in Wave 17-B / #703); amended 2026-12-13 (ADR-078: templates name stages; roles gone); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; what this ADR says of a parallel group is history, and a map runs stages at once); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
 **Date:** 2026-06-05
 **Depends on:** ADR-013 (canonical stage list), ADR-016 (per-repository template resolution), ADR-020 (inter-stage data contract), ADR-021 v2 (pipeline cycle semantics)
 **Implemented by:** #703 (Wave 17-B template loader + validator), #704 (Wave 17-C migration of `config/templates/standard.yaml` + golden updates), #705 (Wave 17-D amendments to ADR-013 and ADR-016).
@@ -357,11 +357,8 @@ ADR text.
 
 ### Phase 1 — `aggregate:` is a runtime-parsed group key (issue #1177)
 
-`aggregate: <type>` on a `type: parallel` group is now first-class in the loader, not just the CI lint:
-the translator emits it as a 5th `IP|` field (`<gid>|<members>|<max_parallel>|<on_member_error>|<aggregate>`)
-and the loader exports `_TPL_PARALLEL_AGGREGATE_<id>`. The grammar is unchanged for templates that omit
-`aggregate:` (the field is empty). The preflight contract validator reads this side-channel to enforce
-the typed-aggregator binding (ADR-040 §Phase 1 / ADR-039 §Phase 1).
+`aggregate:` was a key of a `type: parallel` group, and went with it (#2737, ADR-078 §6): stages that
+run at once are a map.
 
 This ADR originally shipped in **Proposed** status; its first PR made no code/test/event-schema changes
 (the Phase 1 section above, issue #1177, is later implementation work). The status flips to **Accepted** when Wave 17-B
@@ -454,24 +451,19 @@ A loop condition's `op` (in `until`/`exit_when`, each multi-condition `exit_when
 
 A condition that cannot be evaluated at run time (a number op on a word, or an op that reached evaluation anyway) is never a silent no-match: it is said in the log and as a `cycle.config.invalid` event (`reason=predicate_error`). An `exit_when` that cannot be evaluated does not converge; an `abort_when` that cannot be evaluated stops the loop (it fails closed). Evaluators keep rc 0/1 (ADR-054 §4); why rides `_CYCLE_OP_ERROR`.
 
-Enforced by: `tests/unit/cycle-predicate-ops-test.sh` P1–P7.
+(The predicate and its test went with audit C1.)
+
+## Amendment 2026-12-12 (audit C1, ADR-077) — no loop conditions
+
+Superseded: §4's break-out contract and §5's loop conditions. A loop has no `exit_when`, `until` or `abort_when`: the loader refuses each, naming it. A loop ends when nothing open waits on a stage in it, read from the records, or when its rounds run out (`max_iterations`, `on_max`). The eight condition ops and their checks at load and at run time are gone with the conditions. See ADR-077, amendment 2026-12-12 (PR C1).
 
 ## Enforced by
 
-§5 (supported op set: `eq|neq|gt|gte|lt|lte|contains|matches`, validated at template load and
-in every runtime evaluator) is enforced by:
+- Amendment 2026-12-13 (ADR-078) → `tests/unit/stage-files-test.sh` SF6 (a template giving `roles:` is refused), SF7 (a manifest a stage runs giving a role is named)
+§5's op set went with the loop conditions (amendment 2026-12-12, audit C1).
 
-- `tests/unit/template-loader-recursive-flow-test.sh` — SPEC-1 (abort_when.op refused at load),
-  SPEC-2 (single-condition until.op refused at load), SPEC-3 (multi-condition exit_when op
-  refused at load), SPEC-9 (ADR enforcement metadata)
-- `tests/integration/cycle-abort-when-no-match-converges-test.sh` — SPEC-4 (eight ops in
-  _cycle_check_until single-condition), SPEC-5 (eight ops in _cycle_eval_one_condition
-  multi-condition)
-- `tests/integration/cycle-orchestrator-abort-when-test.sh` — SPEC-6 (eight ops in
-  _cycle_check_abort_when)
-- `tests/unit/core-pipeline-cycle-events-test.sh` — SPEC-7 (numeric ops reject non-numeric
-  operands with error), SPEC-8 (*) branch: an unrecognized op never matches an exit_when, and
-  stops the loop as an abort_when)
-- `tests/unit/cycle-predicate-ops-test.sh` — P1 (`ne` refused everywhere), P2 (a malformed
-  pattern), P3 (a declared until/abort_when with no op), P4 (a number op's value), P5 (abort_when
-  fails closed), P6 (the loop's own checks), P7 (until's errors say until)
+- Amendment 2026-12-12 (audit C1: no loop conditions) → `tests/integration/loop-ends-by-records-test.sh` LR6 (exit_when, until, abort_when and — audit D-2, C8, ADR-021 — plateau, divergence and velocity_plateau are each refused at load, naming the key); `tests/unit/template-loader-recursive-flow-test.sh` SPEC-9 (ADR enforcement metadata)
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.

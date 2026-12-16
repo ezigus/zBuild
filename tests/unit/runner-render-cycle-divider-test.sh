@@ -9,8 +9,8 @@
 #   - _render_cycle_iter_complete <iter> <verdict> <score> <failure_count> <elapsed_s>
 #     DIM `↳ iter N complete: verdict=X score=Y ...` (#1254: was `velocity=`)
 #   - _render_cycle_exit <cycle_id> <reason> <iter> <max>
-#     heavy ═ divider + verdict glyph line (✓ converged | ✗ max_iterations/plateau/
-#     divergence/blocked | ⚠ aborted/verdict_missing)
+#     heavy ═ divider + verdict glyph line (✓ converged | ✗ max_iterations/
+#     blocked | ⚠ aborted/verdict_missing)
 #
 # Determinism env:
 #   ZBUILD_TERM_WIDTH_OVERRIDE=100  ZBUILD_STAGE_IO_NOW_MS_OVERRIDE=12345000
@@ -80,12 +80,6 @@ render_mode() {
                 exit-max-iterations)
                     _render_cycle_exit build-test max_iterations 5 5
                     ;;
-                exit-plateau)
-                    _render_cycle_exit build-test plateau 3 5
-                    ;;
-                exit-divergence)
-                    _render_cycle_exit build-test divergence 3 5
-                    ;;
                 exit-aborted)
                     _render_cycle_exit build-test aborted 2 5
                     ;;
@@ -132,8 +126,6 @@ declare -a VARIANTS=(
     "iter-complete-pass"
     "exit-converged"
     "exit-max-iterations"
-    "exit-plateau"
-    "exit-divergence"
     "exit-aborted"
     "exit-verdict-missing"
     "exit-blocked"
@@ -241,8 +233,6 @@ verify_glyph() {
 }
 verify_glyph "converged" "✓" "converged"
 verify_glyph "max-iterations" "✗" "max_iterations"
-verify_glyph "plateau" "✗" "plateau"
-verify_glyph "divergence" "✗" "divergence"
 verify_glyph "aborted" "⚠" "aborted"
 verify_glyph "verdict-missing" "⚠" "verdict_missing"
 verify_glyph "blocked" "✗" "blocked"

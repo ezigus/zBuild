@@ -52,7 +52,6 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]
     router:
       max_turns: 42
 EOF

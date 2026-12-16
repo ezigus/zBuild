@@ -83,7 +83,7 @@ zb_design_load() {
         fi
     fi
     if [[ -z "$_zbd_lines" ]]; then
-        _zbd_lines="$(jq -r "$ZB_REC_JQ$_ZBD_JQ" "$f" 2>/dev/null)"
+        _zbd_lines="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ$_ZBD_JQ" "$f" 2>/dev/null)"
         [[ -n "$_zbd_cf" && -n "$_zbd_lines" ]] && { printf '%s\x1d%s\x1dZ' "$c" "$_zbd_lines" > "$_zbd_cf"; } 2>/dev/null
     fi
     while IFS=$'\x1f' read -r k a b d e g h; do
@@ -127,9 +127,10 @@ _ZBD_JQ='def one: gsub("[\u0000-\u001f\u007f]"; " ");
               elif $f.type == "step" then ["P", .id, words, ($f.areas | list(", ")),
                   ([($f.serves // [])[] | strings | scan("[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+")] | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end) | join(" ")),
                   ([rec_lastmove] + [($f.serves // [])[] | $by[.] | select(. != null) | rec_lastmove] | join("+")),
-                  (. as $r | ($r | rec_chg) as $c
-                    | (([$r.history[0:([$c.i, 0] | max)][]? | select(rec_status | not) | .text // empty] | last) // $r.text) as $before
-                    | if $c.i > 0 and $before != ($r | rec_words) then $before | one else "" end)]
+                  # Its words before its latest change, when that change gave new words.
+                  (. as $r | ((.history // []) | length - 1) as $i
+                    | (([$r.history[0:([$i, 0] | max)][]? | .text // empty] | last) // $r.text) as $before
+                    | if $i > 0 and $before != ($r | rec_words) then $before | one else "" end)]
               elif $f.type == "supersedes" then ["U", ($f.path // "" | one), ($f.tag // "" | one), words]
               elif $f.type == "title" then ["T", words]
               elif $f.type == "decision" then ["D", words]

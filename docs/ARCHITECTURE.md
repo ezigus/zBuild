@@ -37,12 +37,12 @@ System view, plugin contract, data flow, state model, glossary. Complements [KEE
 │                                                                     │
 │   kind: agent         kind: tool         kind: orchestrator         │
 │   (LLM-driven:        (non-LLM:          (patrol)                   │
-│    5 review lenses,    git, gh, CLI                                 │
+│    8 review lenses,    git, gh, CLI                                 │
 │    stage handlers:     integrations)                                │
-│    plan, design,                                                    │
-│    build,                                                           │
+│    intake, design,                                                  │
+│    test-author, build,                                              │
 │    review-lens,                                                     │
-│    review-aggregator)                                               │
+│    issue-acceptance)                                                │
 │                                                                     │
 │   kind: claim-        kind: daemon                                  │
 │   coordinator         (poll, triage,                                │
@@ -52,7 +52,7 @@ System view, plugin contract, data flow, state model, glossary. Complements [KEE
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-The engine is intentionally small. All behavior is plugin-delivered. The seams between engine and plugins are: the **manifest contract** (what a plugin declares), the **lifecycle hooks** (what the engine calls), and the **event bus** (what plugins emit).
+The engine is intentionally small. All behavior is plugin-delivered. The seams between engine and plugins are: the **manifest contract** (what a plugin's code declares), the **stage file** (what a stage is, ADR-078), the **lifecycle hooks** (what the engine calls), and the **event bus** (what plugins emit).
 
 ---
 
@@ -71,26 +71,13 @@ plugins/agent/review-lens/
 
 **Every plugin — except `kind: persona` — requires a wiki page at `docs/wiki/plugins/<id>.md`.** The `lint-doc-freshness` gate (`scripts/lib/lint-doc-freshness.sh`) checks the real repo at test time and fails if the page is absent or lacks a prose opening paragraph. A new plugin ships with its page. `kind: persona` plugins are data-only and share a single index at `docs/wiki/plugins/personas.md`; the gate enforces that the index exists and lists every persona id.
 
-### Manifest schema (`manifest.yaml`)
+### Manifest schema (`manifest.yaml`) — the code (ADR-078 §2)
 
 ```yaml
 id: review-lens                   # globally unique; lowercase-kebab
 name: Review Lens (single, advisory)  # human-readable
 kind: agent                       # agent | tool | orchestrator | claim-coordinator | daemon
-id_prefix: RL                     # the ids this stage writes start with it (ADR-001, #2482)
 version: 0.1.0
-description: |
-  A single advisory review lens as its own isolated model stage. The same
-  plugin serves every lens of the review_lenses map group (security,
-  performance, red-team, correctness, scope, sre); each lens's job is its
-  own text, lenses/<lens>.md.
-
-# The topics of earlier stages' output its prompt's Previous work holds (ADR-071).
-takes:
-  - topic: ask
-    for: "what the change is meant to do"
-  - topic: change
-    for: "the change to review"
 
 # Lifecycle entry points (function names in plugin.sh)
 hooks:
@@ -106,36 +93,60 @@ requires:
     - router            # I call route_to_model
   plugins: []           # other plugins I depend on (cross-plugin contracts)
 
-# What I provide (consumed by the engine and orchestrators)
+# What the code provides
 provides:
-  role: review_lens     # the role a template binds a stage to
   result_contract: 3
   events:               # my own events, composed into the engine's known set
     - review_lens.failed
+```
 
-# Configuration surface (env vars, config keys)
+A manifest of a plugin a stage runs holds no stage key; a backend (a cache, a
+memory store, an orchestrator, a claim coordinator) keeps its own settings and
+its `provides.role`.
+
+### Stage file (`config/stages/<stage>.yaml`) — what a stage is (ADR-078 §1)
+
+A template names stages. Each stage has a stage file that names the plugin it
+runs; two stages may run one plugin (the eight lenses run `review-lens`), each
+its own stage, with its own prefix, records and outputs.
+
+```yaml
+id: lens-security                 # the stage's name, as templates name it
+runs: review-lens                 # the plugin whose code it runs
+id_prefix: LY                     # the ids this stage writes start with it (ADR-001, #2482)
+
+# The topics of earlier stages' output its prompt's Previous work holds (ADR-071).
+takes:
+  - topic: ask
+    for: "what the change is meant to do"
+  - topic: change
+    for: "the change to review"
+
+# Configuration surface
 config:
+  lens: security        # which lens this stage is: lenses/<lens>.md
   tier_default: T2      # T0–T4 routing tier; resolved by core router
-  router:               # ADR-017 §11: my own budget defaults (a template still wins)
+  router:               # ADR-017 §11: its own budget defaults (a template still wins)
     timeout_s: 600      # 1..3600   (constant: 300)
     max_turns: 20       # 0..200    (constant: 25)
-                        # no retries here: the template's per-stage retry:
-                        # is the one retry (ADR-054 §6a, #2439)
 
-# Every model call I make, by name, with its tools in zbuild's words (ADR-017
+# Every model call it makes, by name, with its tools in zbuild's words (ADR-017
 # §12): read-files, edit-files, run-commands, read-git, web-search, subagents,
 # todo-list, mcp. The provider module turns them into its own; [] is no tools;
-# a call not listed here is refused. A check inside a stage names its call
-# with ZBUILD_ROUTE_CALL; the stage's own call is main.
+# a call not listed here is refused. The stage's own call is main.
 calls:
   main: [read-files, read-git, web-search, subagents]
+
+# The persona each call runs as (ADR-051).
+personas:
+  main: security
 
 # I/O contract (ADR-055). A stage declares only what it writes; it declares no
 # inputs — every stage gets every stage's latest output, by id, in its index.
 outputs:
-  - id: lens_result
-    path: "${artifact_dir}/lens-${ZBUILD_REVIEW_LENS_ID}.json"
-    type: review-lens.json@1
+  - id: lens_security_result
+    path: "${artifact_dir}/lens-security.json"
+    type: result.json@2
     format: json
     required: true
     primary: true
@@ -170,8 +181,7 @@ The engine is responsible for: discovery, manifest validation, lifecycle orderin
   events. `kind: recovery` was retired (#1900): a stage does not get to suggest what
   should happen to it — it declares `disposition` and the engine's response table above
   decides. The four action verbs that kind existed to return are all owned elsewhere now
-  — retry, escalate and halt by `disposition` (ADR-054 §6), backtrack by `route_back`
-  (ADR-045).
+  — retry, escalate and halt by `disposition` (ADR-054 §6), backtrack by nested loops (`route_back` was removed, #2271).
 - The engine MUST emit a synthetic blocking finding if a plugin declares `provides.artifact_type` but no artifact exists at `outputs[].path` after `run` completes. (Fail-closed scanner from Keepers §C.4.)
 
 ### Discovery + lockfile
@@ -216,7 +226,7 @@ zbuild pipeline start --issue 42
    ├─▶ [state.update(stage_status, CURRENT_ITERATION) → atomic_write + .bak]
    │
    ▼
-[build_test_cycle mechanical gates → gate-aggregator convergence; review_lenses (lens-*) → review-aggregator advisory — see simple.yaml / ADR-040]
+[delivery_loop: each stage runs when something waits on it; a loop and the run end by the records — nothing open waits (ADR-077) — see simple.yaml]
    │
    ▼
 [github.update_live_comment(pipeline-progress-marker, new_status)]
@@ -312,7 +322,7 @@ Required event types (lifted from legacy; carry forward):
 - `redaction.{applied,refused}`
 - `model.{route,outcome}`
 - `claim.{acquire,renew,release,expire}`
-- `cycle.{start,complete,plateau,divergence}`
+- `cycle.{start,complete}` (a loop ends by its records; plateau and divergence are gone, ADR-077)
 
 Schema-as-warn: unknown event types are logged with a warning but never block the pipeline.
 
@@ -350,7 +360,7 @@ zBuild has two distinct kinds of "memory." They share no storage and have indepe
 - **Plugin kind** — the type discriminator on a manifest: `agent | tool | orchestrator | claim-coordinator | daemon`. Determines required lifecycle hooks.
 - **Chokepoint** — a single function/seam through which all data of a certain kind must pass (e.g., redaction). Enforced by code review + test, not by language-level access control.
 - **Tier (T0–T4)** — model routing ordinal. T0 = no LLM (Agent Booster / WASM); T1 = micro / haiku; T2 = sonnet; T3 = opus; T4 = experimental. Models are data in `config/models.json`; tier numbers are stable, model names are not referenced in code.
-- **Scope manifest** — fenced markdown block in `design.md` (or runtime equivalent) listing allowed paths. Artifact-as-contract: humans edit visually, the engine reads it line by line. Design and build each carry a copy of `_extract_scope_from_design` (`plugins/agent/design/plugin.sh`, `plugins/agent/build/lib/scope.sh`) that accepts trailing whitespace on the opening and closing fence lines and drops whitespace-only lines inside the block, because build's guard for the block's presence matches only the start of the fence line, so an exact match there would silently fall back to `plan.json` on a padded fence.
+- **Scope manifest** — fenced markdown block in `design.md` (or runtime equivalent) listing allowed paths *(Retired: ADR-030 §8, ADR-069 §11 — design writes no scope block; what build may change is the design steps' areas, ADR-075 §2.)* Artifact-as-contract: humans edit visually, the engine reads it line by line. Design and build each carry a copy of `_extract_scope_from_design` (`plugins/agent/design/plugin.sh`, `plugins/agent/build/lib/scope.sh`) that accepts trailing whitespace on the opening and closing fence lines and drops whitespace-only lines inside the block, because build's guard for the block's presence matches only the start of the fence line, so an exact match there would silently fall back to `plan.json` on a padded fence.
 - **Atomic write** — `tmp file + mv + fsync + .bak rotation`. Every state write goes through this.
 - **State read** — every read of a state file validates it first (`validate_json`, `scripts/lib/helpers.sh`); a corrupt file is restored from its `.bak` atomically. When both are corrupt, `get_state_field` (`core/state/resume.sh`) returns the caller's default, while `read_state` and `locked_state_update` (`core/state/atomic.sh`) fail closed with rc 2; `locked_state_update` also emits `state.corruption.unrecoverable`.
 - **Legacy citation** — a `legacy-DoNotUse/path/file:line` reference in a KEEPERS section or issue body. Resolves until that file is `git rm`'d when its keeper's replacement lands.

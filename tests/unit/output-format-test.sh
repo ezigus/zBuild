@@ -4,12 +4,10 @@
 # each stage's details may differ, the overall format may not. The check asks
 # only "is this the standard format?", never looks for a stage's old forms.
 #
-# OF1 [change] an output whose declared type is neither one of the engine's
-#             standard types (config/output-types.json) nor on the list of
-#             types not yet moved (config/output-types-legacy.txt) fails the
-#             lint, named
-# OF2 [change] a list entry no manifest declares fails (the list only shrinks)
-# OF3 [change] an entry the branch adds to the list fails
+# OF1 [change] (audit F24/D8, C7 of D-2) the engine checks only outputs of a
+#             standard type (config/output-types.json): an output of any other
+#             type is not its concern — the lint passes it, and there is no
+#             list of types not yet moved. An output with no type fails, named.
 # OF4 [change] after a stage, an output of a standard type that does not meet
 #             its standard fails the dispatch's output check, named and marked
 #             like a missing output: a records file not in the record standard,
@@ -33,14 +31,18 @@ source "$REPO_ROOT/core/plugin-registry/registry.sh" >/dev/null 2>&1
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 print_test_header "every output in the engine's standard format (#2678)"
 setup_test_env "output-format"
+# The test stages it writes as, declared as a manifest declares a stage (audit F6).
+zb_test_record_stages out:OU:finding
 LINT="$REPO_ROOT/scripts/lib/lint-output-types.sh"
 
-# A repository: the engine's standard types, the list, one plugin.
-G="$TEST_TEMP_DIR/repo"; mkdir -p "$G/config" "$G/plugins/tool/maker"
+# A repository: the engine's standard types, the list, one plugin and the
+# stage that runs it, whose outputs are in its stage file (ADR-078 §1).
+G="$TEST_TEMP_DIR/repo"; mkdir -p "$G/config/stages" "$G/plugins/tool/maker"
 cp "$REPO_ROOT/config/output-types.json" "$G/config/"
-printf '# types not yet moved\nold-thing.json@1\n' > "$G/config/output-types-legacy.txt"
-cat > "$G/plugins/tool/maker/manifest.yaml" <<'EOF'
+printf 'id: maker\nkind: tool\n' > "$G/config/stages/maker.yaml"
+cat > "$G/config/stages/maker.yaml" <<'EOF'
 id: maker
+runs: maker
 outputs:
   - id: maker_records
     path: "${artifact_dir}/maker-records.json"
@@ -53,44 +55,31 @@ git -C "$G" init -q -b main && git -C "$G" -c user.email=t@t -c user.name=t add 
 git -C "$G" checkout -qb work
 _lint() { _o="$(bash "$LINT" "$G" 2>&1)"; _rc=$?; }
 
-print_test_section "OF1–OF3: the lint"
+print_test_section "OF1: the lint"
 _lint
-assert_eq "[OF1] a standard type and a listed one pass" "0" "$_rc"
-printf '  - id: maker_new\n    path: "${artifact_dir}/new.json"\n    type: new-thing.json@1\n' >> "$G/plugins/tool/maker/manifest.yaml"; _lint
-assert_eq "[OF1] a type neither standard nor listed fails" "1" "$_rc"
-assert_contains "[OF1] ...named" "$_o" "plugins/tool/maker/manifest.yaml: maker_new is of type new-thing.json@1, not a standard type"
-git -C "$G" checkout -q -- plugins
-sed -i.bak 's/type: old-thing.json@1/type: records.json@2/' "$G/plugins/tool/maker/manifest.yaml"; _lint
-assert_eq "[OF2] a list entry nothing declares fails" "1" "$_rc"
-assert_contains "[OF2] ...named" "$_o" "old-thing.json@1 is declared by no output: remove it"
-git -C "$G" checkout -q -- plugins
-printf '  - id: maker_new\n    path: "${artifact_dir}/new.json"\n    type: new-thing.json@1\n' >> "$G/plugins/tool/maker/manifest.yaml"
-printf 'new-thing.json@1\n' >> "$G/config/output-types-legacy.txt"; _lint
-assert_eq "[OF3] an entry the branch adds fails" "1" "$_rc"
-assert_contains "[OF3] ...named" "$_o" "new-thing.json@1 was added: the list only shrinks"
-
-git -C "$G" checkout -q -- plugins config
-printf '  - id: maker_untyped\n    path: "${artifact_dir}/u.json"\n' >> "$G/plugins/tool/maker/manifest.yaml"; _lint
+assert_eq "[OF1] a standard type and another type pass" "0" "$_rc"
+assert_file_not_exists "[OF1] there is no list of types not yet moved" "$REPO_ROOT/config/output-types-legacy.txt"
+printf '  - id: maker_new\n    path: "${artifact_dir}/new.json"\n    type: new-thing.json@1\n' >> "$G/config/stages/maker.yaml"; _lint
+assert_eq "[OF1] a new type that is not standard passes: not the engine's concern" "0" "$_rc"
+git -C "$G" checkout -q -- config/stages
+printf '  - id: maker_untyped\n    path: "${artifact_dir}/u.json"\n' >> "$G/config/stages/maker.yaml"; _lint
 assert_eq "[OF1] an output with no type fails" "1" "$_rc"
 assert_contains "[OF1] ...named" "$_o" "maker_untyped declares no type"
-git -C "$G" checkout -q -- plugins
-printf '# a note at the margin\n  - type: new-thing.json@1\n    id: maker_late\n    path: "${artifact_dir}/late.json"\n' >> "$G/plugins/tool/maker/manifest.yaml"; _lint
-assert_eq "[OF1] ...a type past a comment, written on the dash line, is read" "1" "$_rc"
-assert_contains "[OF1] ...and named" "$_o" "new-thing.json@1, not a standard type"
-git -C "$G" checkout -q -- plugins
-printf '  - id: maker_result\n    path: "${artifact_dir}/maker-result.json"\n    type: result.json@2\n    primary: true\n' >> "$G/plugins/tool/maker/manifest.yaml"; _lint
+git -C "$G" checkout -q -- config/stages
+printf '# a note at the margin\n  - type: result.json@2\n    id: maker_late\n    path: "${artifact_dir}/late.json"\n' >> "$G/config/stages/maker.yaml"; _lint
+assert_eq "[OF6] ...a type past a comment, written on the dash line, is read" "1" "$_rc"
+assert_contains "[OF6] ...and named" "$_o" "maker_late is of type result.json@2 but is not the stage's primary output"
+git -C "$G" checkout -q -- config/stages
+printf '  - id: maker_result\n    path: "${artifact_dir}/maker-result.json"\n    type: result.json@2\n    primary: true\n' >> "$G/config/stages/maker.yaml"; _lint
 assert_eq "[OF6] a stage's v2 result is of the standard type result.json@2" "0" "$_rc"
-git -C "$G" checkout -q -- plugins
-printf '  - id: maker_other\n    path: "${artifact_dir}/other.json"\n    type: result.json@2\n' >> "$G/plugins/tool/maker/manifest.yaml"; _lint
+git -C "$G" checkout -q -- config/stages
+printf '  - id: maker_other\n    path: "${artifact_dir}/other.json"\n    type: result.json@2\n' >> "$G/config/stages/maker.yaml"; _lint
 assert_eq "[OF6] ...an output of it that is not the stage's primary fails" "1" "$_rc"
 assert_contains "[OF6] ...named" "$_o" "maker_other is of type result.json@2 but is not the stage's primary output"
-git -C "$G" checkout -q -- plugins
-_nb="$TEST_TEMP_DIR/nobase"; mkdir -p "$_nb"; cp -R "$G/config" "$G/plugins" "$_nb/"
-_o="$(bash "$LINT" "$_nb" 2>&1)"
-assert_contains "[OF3] with no starting commit, the lint says the list's growth was not checked" "$_o" "no commit the branch started from"
+git -C "$G" checkout -q -- config/stages
 
-assert_contains "[OF3] npm run lint runs the lint" "$(jq -r '.scripts.lint' "$REPO_ROOT/package.json")" "lint-output-types.sh"
-assert_contains "[OF3] ...and so does the CI lint job" "$(cat "$REPO_ROOT/.github/workflows/test.yml")" "bash scripts/lib/lint-output-types.sh"
+assert_contains "[OF1] npm run lint runs the lint" "$(jq -r '.scripts.lint' "$REPO_ROOT/package.json")" "lint-output-types.sh"
+assert_contains "[OF1] ...and so does the CI lint job" "$(cat "$REPO_ROOT/.github/workflows/test.yml")" "bash scripts/lib/lint-output-types.sh"
 
 print_test_section "OF4–OF5: after a stage"
 P="$TEST_TEMP_DIR/plugins/tool/out"; mkdir -p "$P"
@@ -98,6 +87,9 @@ S="$TEST_TEMP_DIR/state"; A="$S/artifacts"; mkdir -p "$A" "$S/runtime"
 cat > "$P/manifest.yaml" <<'EOF'
 id: out
 kind: tool
+id_prefix: OU
+records:
+  creates: [finding]
 outputs:
   - id: out_records
     path: "${artifact_dir}/out-records.json"
@@ -112,18 +104,24 @@ outputs:
     type: deploy-result.json@1
     required: true
 EOF
+zb_test_stage_of "$P/manifest.yaml"
 _good() {
     rm -f "$A/out-records.json"
-    ZBUILD_RUN_ID=of ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$A/out-records.json" out finding OUTONE "a finding" '{"type": "own-check"}' >/dev/null 2>&1
+    ZBUILD_RUN_ID=of ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$A/out-records.json" out finding OUTONE "a finding" '{}' >/dev/null 2>&1
     printf 'https://github.com/o/r/pull/12\n' > "$A/pr-url.txt"
     printf '{"data":{"deployed":false}}\n' > "$A/deploy-result.json"
     rm -f "$S/runtime/artifact-contract-violated"
 }
 _of_scan() { _so="$(ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/ev.jsonl" scan_plugin_outputs "$P" "$S/pipeline-state.json" out 2>&1)"; _src=$?; }
+# A records file is checked by the guard after every try (audit C3); the rest by the scan.
+_of_guard() { _so="$(ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/ev.jsonl" zb_records_guard "$P" "$S/pipeline-state.json" out 2>&1)"; _src=$?; }
 _good; _of_scan
 assert_eq "[OF5] outputs that meet their standards pass" "0" "$_src"
-_good; printf '{"records": "not a list"}\n' > "$A/out-records.json"; _of_scan
-assert_eq "[OF4] a records file not in the record standard fails" "1|yes" "$_src|$([[ -f "$S/runtime/artifact-contract-violated" ]] && echo yes)"
+_good; printf '{"records": "not a list"}\n' > "$A/out-records.json"; _of_guard
+# Audit C3 (F32): a records file not in the standard is put back (tests/integration/
+# records-saved-copy-test.sh) and the try made unusable — never the broken marker.
+assert_eq "[OF4] a records file not in the record standard fails, the try marked unusable, not broken" "1|yes|no" \
+    "$_src|$([[ -f "$S/runtime/records-put-back.out" ]] && echo yes)|$([[ -f "$S/runtime/artifact-contract-violated" ]] && echo yes || echo no)"
 assert_contains "[OF4] ...named, not in the standard format" "$_so" "out-records.json is not in the standard format (records.json@2)"
 _good; printf 'see https://github.com/o/r/pull/12\n' > "$A/pr-url.txt"; _of_scan
 assert_eq "[OF4] a pull request address that is not one fails" "1" "$_src"
@@ -132,17 +130,19 @@ _good; printf '{"data":{"deployed":"yes"}}\n' > "$A/deploy-result.json"; _of_sca
 assert_eq "[OF4] a deploy result with no deployed true/false fails" "1" "$_src"
 assert_contains "[OF4] ...named" "$_so" "deploy-result.json is not in the standard format (deploy-result.json@1)"
 
-_good; cp "$A/out-records.json" "$TEST_TEMP_DIR/real-records.json"; rm -f "$A/out-records.json"; ln -s "$TEST_TEMP_DIR/real-records.json" "$A/out-records.json"; _of_scan
+_good; cp "$A/out-records.json" "$TEST_TEMP_DIR/real-records.json"; rm -f "$A/out-records.json"; ln -s "$TEST_TEMP_DIR/real-records.json" "$A/out-records.json"; _of_guard
 assert_eq "[OF4] a records file that is a link fails (a records file is a plain file)" "1" "$_src"
-_good; : > "$A/deploy-result.json"; sed -i.bak 's/    required: true/    required: false/' "$P/manifest.yaml"; _of_scan
+_good; : > "$A/deploy-result.json"; sed -i.bak 's/    required: true/    required: false/' "$P/manifest.yaml"; zb_test_stage_of "$P/manifest.yaml"; _of_scan
 assert_eq "[OF4] a present output of a standard type that is empty fails, optional too" "1" "$_src"
 cp "$P/manifest.yaml.bak" "$P/manifest.yaml"
+zb_test_stage_of "$P/manifest.yaml"
 _good; printf 'https://github.com/o/r/pull/12\0and more\n' > "$A/pr-url.txt"; _of_scan
 assert_eq "[OF4] a pull request address with a NUL and more after it fails" "1" "$_src"
-_good; sed -i.bak 's|    path: "${artifact_dir}/out-records.json"|    path: '"'"'${artifact_dir}/out-records.json'"'"'|' "$P/manifest.yaml"
-printf '{"records": "not a list"}\n' > "$A/out-records.json"; _of_scan
+_good; sed -i.bak 's|    path: "${artifact_dir}/out-records.json"|    path: '"'"'${artifact_dir}/out-records.json'"'"'|' "$P/manifest.yaml"; zb_test_stage_of "$P/manifest.yaml"
+printf '{"records": "not a list"}\n' > "$A/out-records.json"; _of_guard
 assert_eq "[OF4] a single-quoted path is read as the presence check reads it" "1" "$_src"
 cp "$P/manifest.yaml.bak" "$P/manifest.yaml"
+zb_test_stage_of "$P/manifest.yaml"
 _good; _so="$(ZBUILD_RECORD_RULES="$TEST_TEMP_DIR/no-rules" bash -c 'source "$1/core/plugin-registry/registry.sh" >/dev/null 2>&1; ZBUILD_EVENTS_JSONL="$4/ev2.jsonl" scan_plugin_outputs "$2" "$3/pipeline-state.json" out' _ "$REPO_ROOT" "$P" "$S" "$TEST_TEMP_DIR" 2>&1)"; _src=$?
 assert_eq "[OF4] the check that cannot run fails closed" "1" "$_src"
 assert_contains "[OF4] ...saying why" "$_so" "the standard-format check could not run"
@@ -158,13 +158,33 @@ out_run() {
 }
 EOF
 printf 'hooks:\n  run: out_run\n' >> "$P/manifest.yaml"
+zb_test_stage_of "$P/manifest.yaml"
 rm -f "$S/runtime/artifact-contract-violated"; : > "$TEST_TEMP_DIR/ev3.jsonl"
 ZBUILD_STATE_DIR="$S" ZBUILD_CURRENT_STAGE=out ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/ev3.jsonl" \
     plugin_hook_call "$P" run out "$S/pipeline-state.json" >/dev/null 2>&1; _dr=$?
-assert_eq "[OF4] a dispatch whose records output is not standard fails, marked" "1|yes" "$(( _dr != 0 ))|$([[ -f "$S/runtime/artifact-contract-violated" ]] && echo yes)"
+assert_eq "[OF4] a dispatch whose records output is not standard fails, marked unusable (audit C3)" "1|yes" "$(( _dr != 0 ))|$([[ -f "$S/runtime/records-put-back.out" ]] && echo yes)"
 assert_contains "[OF4] ...with plugin.artifact.malformed" "$(cat "$TEST_TEMP_DIR/ev3.jsonl")" '"plugin.artifact.malformed"'
-assert_contains "[OF4] ...and plugin.contract.violated, reason not_standard_format" "$(jq -r 'select(.type=="plugin.contract.violated") | .data.reason' "$TEST_TEMP_DIR/ev3.jsonl" 2>/dev/null)" "not_standard_format"
-assert_contains "[OF4] ...and a blocking finding saying so" "$(cat "$A"/out-out-contract-violated-findings.json 2>/dev/null)" "wrote an output not in the standard format"
+assert_contains "[OF4] ...and plugin.records.put_back, saying how" "$(jq -r 'select(.type=="plugin.records.put_back") | .data.how' "$TEST_TEMP_DIR/ev3.jsonl" 2>/dev/null)" "moved aside"
+
+print_test_section "OF7: the types checked are the ones config/output-types.json lists"
+# Audit F24/D8 (#2745): the engine checks only the declared standard types, and
+# those are what output-types.json lists — every one, and no other (a stage's
+# v2 result is checked by the result reader). Each is declared once, empty.
+# Both ways (#2748): every type a real stage file or plugin manifest declares
+# is fed too, so a type the check handles but the list does not name fails.
+OT="${OF7_OUTPUT_TYPES:-$REPO_ROOT/config/output-types.json}"
+P6="$TEST_TEMP_DIR/of6/manifest.yaml"; A6="$TEST_TEMP_DIR/of6/art"; mkdir -p "$A6"
+{ printf 'id: of6\nkind: tool\noutputs:\n'
+  _n=0; while IFS= read -r _t; do _n=$((_n + 1))
+      printf '  - id: o%s\n    path: "${artifact_dir}/o%s"\n    type: %s\n' "$_n" "$_n" "$_t"; : > "$A6/o$_n"
+  done < <({ jq -r '.types | keys[] | select(. != "result.json@2")' "$OT"
+              grep -rhoE '^[[:space:]]+type: [a-z0-9.-]+@[0-9]+' "$REPO_ROOT/config/stages" "$REPO_ROOT"/plugins/*/*/manifest.yaml \
+                  | awk '{print $2}'; printf 'other-thing.json@1\n'; } | sort -u | grep -vx 'result.json@2')
+} > "$P6"
+_of6=""; output_format_problems_v _of6 "$P6" "$TEST_TEMP_DIR/of6" "$A6" 2>/dev/null
+assert_eq "[OF7] each type the list names is checked; another type is not" \
+    "$(jq -r '.types | keys[] | select(. != "result.json@2")' "$OT" | sort | tr '\n' ' ')" \
+    "$(cut -f2 <<< "$_of6" | sed '/^$/d' | sort | tr '\n' ' ')"
 
 cleanup_test_env
 print_test_results

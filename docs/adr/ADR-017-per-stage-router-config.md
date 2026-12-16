@@ -1,6 +1,6 @@
 # ADR-017: Per-Stage Router Configuration
 
-**Status:** Accepted (2026-05-29); amended 2026-11-03 (#2464, §11: `tools: read`); amended 2026-11-09 (#2507, §12: every model call is listed by name, with its tools in zbuild's words — `tools:` is removed); amended 2026-11-22 (#2584, §12: `read-github`, a read-only lookup of GitHub for the judging stages)
+**Status:** Accepted (2026-05-29); amended 2026-11-03 (#2464, §11: `tools: read`); amended 2026-11-09 (#2507, §12: every model call is listed by name, with its tools in zbuild's words — `tools:` is removed); amended 2026-11-22 (#2584, §12: `read-github`, a read-only lookup of GitHub for the judging stages); amended 2026-12-13 (ADR-078: templates name stages; roles gone); amended 2026-12-15 (audit E, §12: a call's own tier and limits, `tiers:` and `limits:`).
 **Date:** 2026-05-29
 **Amended:** 2026-10-31 (#2439, ADR-054 §6a) — `router.retries`, `router.retry_on_exhaustion` and `router.max_iterations` are removed: a stage makes one model call per try, and the template's per-stage `retry:` is the only retry (amendment at the end).
 **Amended:** 2026-08-09 (#1820, ADR-054) — noting that #1816 inserts the manifest layer into ADR-017's resolution chain; per-stage router config is now resolved through the manifest-declared data path before falling through to the template/global config tiers documented here.
@@ -54,8 +54,8 @@ and `io.redact` to the per-stage template block. Each is plumbed through:
 1. Awk parser arm in `_tpl_parse_stage_data` (template.sh:107-145).
 2. Name-mangled env var `_TPL_STAGE_<KNOB>_${safe_id}`, exported for
    plugin subshell inheritance (#448 lesson).
-3. Accessor function `template_stage_<knob>` (template.sh:152-160).
-4. Validator (`_tpl_validate_io_knobs`, template.sh:119-150).
+3. Accessor function `template_stage_<knob>` (template-accessors.sh).
+4. Validator (`_tpl_validate_io_knobs`, template-validate.sh).
 5. Consumer reads the accessor with a fall-back chain.
 
 Adding a per-stage **router** configuration surface in the template is
@@ -275,7 +275,7 @@ stage-aware via the already-exported `ZBUILD_CURRENT_STAGE` (PR #438).
 - `core/pipeline/template.sh:107-145` — awk parser to extend.
 - `core/pipeline/template.sh:117-126` — name-mangled env var export
   pattern (#448 lesson: must export for plugin subshells).
-- `core/pipeline/template.sh:152-160` — accessor pattern to mirror.
+- `core/pipeline/template-accessors.sh` — accessor pattern to mirror.
 - `core/pipeline/template.sh:119-150` — validator pattern.
 - `config/templates/standard.yaml` — defaults landing target.
 - `config/event-schema.json` — `model.route` event extension.
@@ -467,7 +467,7 @@ On #1805 run 42556446368 tools were chosen in two places: a stage's main call fr
    - `validate_manifest` refuses a call that is not a list, and a word that is not one of the words below.
    - `config.router.tools` and `ZBUILD_ROUTE_TOOLS` are removed. The §11 amendments of 2026-11-01 (`tools: none`) and 2026-11-03 (`tools: read`) no longer apply: those calls now list `[]` and the judging set.
 2. **The words are zbuild's:** `read-files`, `edit-files`, `run-commands`, `read-git` (git's reading commands: diff, log, show, status), `web-search`, `subagents`, `todo-list`, `mcp`. No word is a bundle of others. `mcp` is given to no call: how a manifest names the MCP servers a call may use is a later decision.
-3. **The provider turns the words into its own arguments** (`provider_<name>_tool_args`, ADR-003). A word a stage's provider cannot supply refuses the run at start, with the reason, in warn mode too (`_runner_validate_startup_preflight`, `TOOLS_UNSUPPORTED`).
+3. **The provider turns the words into its own arguments** (`provider_<name>_tool_args`, ADR-003). A word a stage's provider cannot supply refuses the run at start, with the reason (`_runner_validate_startup_preflight`, `TOOLS_UNSUPPORTED`; there is no warn mode since audit F25, 2026-12-15, ADR-001).
 4. **Every call passes no MCP server** (`--strict-mcp-config` for Anthropic), whatever its words.
 5. **Who gets what:**
    - build's, design's and test-author's own calls: read-files, edit-files, run-commands, web-search, subagents, todo-list;
@@ -498,8 +498,25 @@ On #1764 the engine claimed issues with a `zbuild:claimed` label that did not ex
 6. **The rules say so:** a judge with it is told it can "look GitHub up, read-only, with zbuild-gh-get <endpoint> [jq-filter] (a GET of GitHub's REST API, …)" (`_route_tools_said_v`).
 7. **What it returns is redacted before the model sees it:** the wrapper passes gh's reply (and its error text) through `apply_scope_redaction`, then the secret mask (`zbuild_mask_secrets_v`), and replaces the token itself; a reply over `ZB_GH_GET_MAX` characters (60,000 by default) is cut, saying so and how to narrow it with a jq filter.
 
+## Amendment 2026-12-15 (audit E) — §12: a call's own tier and limits
+
+Decided with the user 2026-12-15. A stage file names each call's tools (`calls:`) and persona (`personas:`); it may also give a call its own tier and limits, beside them:
+
+```yaml
+tiers:
+  repo: T2
+limits:
+  repo: {timeout_s: 600, max_turns: 0}
+```
+
+1. **The tier:** a call `tiers:` names runs at it; every other call at the stage's `config.tier_default`. The operator's `ZBUILD_<STAGE>_TIER` and the template's tier still win (`resolve_tier`, `scripts/lib/tier-resolve.sh`).
+2. **The limits:** a call `limits:` names gets its seconds and turns (0: no turn limit); every other call the stage's one record (ADR-018, #2584). The router, the time-up warning and the prompt's budget line read them (`zb_call_limits_v`, `scripts/lib/stage-limits.sh`; the budget line in `stage_prompt_compose`).
+3. **Validated:** `validate_manifest` refuses an entry for a call `calls:` does not list, a tier outside T0–T4, and limits that are not two whole numbers (`_manifest_validate_call_settings`, `core/plugin-registry/manifest-calls.sh`).
+
 ## Enforced by
 
+- Amendment 2026-12-15 (audit E, §12: a call's own tier and limits) → `tests/unit/call-tier-limits-test.sh` CT1 (the tier), CT2 (the limits), CT3 (validated), CT4 (the budget line)
+- Amendment 2026-12-13 (ADR-078) → `tests/unit/stage-files-test.sh` SF6 (a template giving `roles:` is refused), SF7 (a manifest a stage runs giving a role is named)
 - §12 amendment 2026-11-22 (#2584: `read-github`) → `tests/unit/read-github-tool-test.sh` RG1 (the word), RG2 (the provider allows only the wrapper), RG3 (the guard, its secret folder and the wrapper's folder are given; not to a call that runs commands), RG4 (the wrapper runs, `&` and `|` quoted as data), RG5 (the six bypasses and their separated forms, every gh command line, and anything chained, expanded or redirected refused), RG6 (with and without read-git; `--no-index` and every git path to the token refused), RG7 (who gets it), RG8 (the rules say so), RG9 (no token in the model's environment; Read and Grep kept from its folder); `tests/unit/gh-get-wrapper-test.sh` GW1 (gh's argv), GW2 (an endpoint not a REST path refused before gh runs), GW3 (no write from any input), GW4 (the token from its file), GW5 (the reply redacted and masked), GW6 (the size cap), GW7 (the time limit), GW8 (the shim); `tests/unit/call-tools-test.sh` C6 (amended: issue-acceptance and the lens have it)
 - §12 amendment 2026-11-09 (#2507: every call listed by name, with its tools in zbuild's words) → `tests/unit/call-tools-test.sh` C1 (the calls read; none means none; unknown words and `config.router.tools` refused), C2 (the provider translates; `--strict-mcp-config`), C3, C4 (a call gets its tools; an unlisted call is refused; outside a stage, none), C5 (an unsupported word refuses the run at start), C6 (who gets what), C7 (each check names its call); `tests/unit/call-hook-test.sh` G1–G6 (the guards), G8 (a refusal is valid JSON; the web guard fails closed); `tests/unit/call-tools-test.sh` C8 (the provider module is loaded for the tools); `tests/unit/judge-tools-test.sh` T5 (the rules say what a judge can do); `tests/unit/intake-no-tools-test.sh` T1, T2, T4
 
@@ -510,3 +527,7 @@ On #1764 the engine claimed issues with a `zbuild:claimed` label that did not ex
 - §Per-stage `timeout_s:` (top-level stage block) is used by fanout, map, and sequential strategies via `template_stage_time_limit`; `ZBUILD_ORCH_TIMEOUT` flat deadline removed — `tests/integration/orch-timeout-applies-test.sh` [#1801/SPEC-1].
 - §`_runner_dispatch_always_run` bounds each always-run stage with `template_stage_time_limit` (`timeout_s:` in the stage block); `ZBUILD_RELEASE_TIMEOUT` and `router.timeout_s` no longer read for this purpose — `tests/integration/runner-release-exit-paths-test.sh` [#1801/SPEC-5].
 - §Override precedence (`per-stage template > env var > compile-time default`) — `tests/integration/router-timeout-precedence-e2e-test.sh`.
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.

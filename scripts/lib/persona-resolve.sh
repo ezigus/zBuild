@@ -6,9 +6,6 @@
 #   resolve_persona <stage_id>
 #     Walks the precedence chain:
 #       1. ZBUILD_<STAGE>_PERSONA env (stage_id uppercased, '-'→'_')
-#       1b. for a map element (ZBUILD_MAP_ELEMENT), the persona the template
-#           names for that element (template_map_element_persona) — never one
-#           guessed from the element's name (ADR-051 §2, amended 2026-10-12)
 #       2. template_stage_router_persona (per-stage template binding) — for
 #          the stage's `main` call only
 #       2b. the persona the stage's manifest names for the call
@@ -69,8 +66,8 @@ resolve_persona() {
     # caller's stage_id while step 2 preferred ZBUILD_CURRENT_STAGE, so
     # `resolve_persona build` under `ZBUILD_CURRENT_STAGE=design` read the env
     # override for build but the template binding for design — two stages in one
-    # resolution. The orchestrator does export ZBUILD_CURRENT_STAGE per member
-    # (core/pipeline/parallel-orchestrator.sh:146), so it is a sound *fallback*
+    # resolution. The engine exports ZBUILD_CURRENT_STAGE per stage,
+    # a map's included, so it is a sound *fallback*
     # when the caller passes no stage, but never an override of an explicit one.
     local _stage="${stage_id:-${ZBUILD_CURRENT_STAGE:-}}"
 
@@ -78,14 +75,6 @@ resolve_persona() {
     local _env_name
     _env_name="ZBUILD_$(printf '%s' "$_stage" | tr '[:lower:]-' '[:upper:]_')_PERSONA"
     local persona_id="${!_env_name:-}"
-
-    # 1b. A map element's own declared persona (ADR-051 §2) — for the stage's
-    # main call only, as a template pin is (#2552): a call that judges the
-    # element's work is not run as its persona.
-    if [[ -z "$persona_id" && -n "${ZBUILD_MAP_ELEMENT:-}" && "${ZBUILD_ROUTE_CALL:-main}" == main ]] \
-        && declare -F template_map_element_persona >/dev/null 2>&1; then
-        persona_id="$(template_map_element_persona "$_stage" "$ZBUILD_MAP_ELEMENT" 2>/dev/null || true)"
-    fi
 
     # 2. Template per-stage binding (template_stage_router_persona, ADR-051 §5):
     # the stage's own call's. A judging call inside the stage is not run as it.
@@ -96,9 +85,11 @@ resolve_persona() {
         fi
     fi
 
-    # 2b. The persona the stage's manifest names for this call (ADR-051 §5).
-    if [[ -z "$persona_id" && -n "${ZBUILD_PLUGIN_DIR:-}" ]] && declare -F manifest_call_persona_v >/dev/null 2>&1; then
-        manifest_call_persona_v persona_id "$ZBUILD_PLUGIN_DIR/manifest.yaml" "$_call"
+    # 2b. The persona the stage's file names for this call (ADR-051 §5, ADR-078).
+    if [[ -z "$persona_id" ]] && declare -F manifest_call_persona_v >/dev/null 2>&1; then
+        declare -F zb_stage_file_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/item-ids.sh"
+        local _prs_sf=""; zb_stage_file_v _prs_sf
+        [[ -n "$_prs_sf" ]] && manifest_call_persona_v persona_id "$_prs_sf" "$_call"
     fi
 
     # 3. Template global default (template_config_persona, ADR-051 §5).

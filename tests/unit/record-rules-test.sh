@@ -14,14 +14,19 @@
 #              finding's answers (fixed, wrong, not mine), and holds for every other kind, a stage's
 #              status that it checked the record (one that finds it wrong
 #              raises a finding; there are no verdicts, decided 2026-12-05)
-# RL2 [change] each kind's moves
-# RL3 [change] each kind's fields and their JSON types; a finding names the
-#              kinds that must change (kinds), the records it is about
-#              (about) and the files (files), never who fixes it (#2677 step 4);
+# RL2 [change] each kind's moves (audit A2: a confirmed finding goes back to
+#              open when what its check judged it against changes; audit F30:
+#              one confirmed and later judged wrong is overturned, never closed)
+# RL3 [change] each kind's fields and their JSON types; a finding is about
+#              one record (about: its id) and names the one kind that must
+#              change (fix: a kind of the rules; audit A2, 2026-12-11: each
+#              id a finding names is its own finding) and the files (files),
+#              never who fixes it;
 #              every kind has a type field: the type its creating stage
 #              declares in its manifest (#2677 step 5)
 # RL4 [change] no rules file names a stage or holds a key outside the rules'
-#              (a list field may be marked lines: true, #2678);
+#              (a list field may be marked lines: true, #2678; a text
+#              field may say it holds an id or a kind: holds);
 #              npm run lint checks the rules (scripts/lib/lint-records-rules.sh,
 #              zb_rec_rules_check): a bad rules file fails it, named
 set -uo pipefail
@@ -44,7 +49,7 @@ _have="$(for _f in "$_rules"/*.json; do _k="${_f##*/}"; _k="${_k%.json}"
     jq -r --arg k "$_k" '. as $K
       | "kind \($k) initial=\($K.initial) states=\($K.states | join(",")) closed=\($K.closed | join(",")) answers=\($K.answers | join(","))",
         ($K.moves[] | "move \($k) \(.from | join(",")) > \(.to)"),
-        ($K.fields | to_entries[] | "field \($k) \(.key) \(.value.type)")' "$_f" 2>&1; done)"
+        ($K.fields | to_entries[] | "field \($k) \(.key) \(.value.type)\(if .value.holds then " holds=\(.value.holds)" else "" end)")' "$_f" 2>&1; done)"
 
 _want="$(cat <<'RULES'
 kind change initial=open states=open,done,wrong,not-mine closed=done answers=holds
@@ -71,14 +76,15 @@ field design-part files array
 field design-part path string
 kind finding initial=open states=open,confirmed,overturned,closed closed=overturned,closed answers=fixed,wrong,not-mine
 move finding open > confirmed
-move finding open > overturned
+move finding open,confirmed > overturned
 move finding open,confirmed,overturned > closed
-move finding closed > open
+move finding closed,confirmed > open
 field finding check string
-field finding about array
-field finding kinds array
+field finding about string holds=id
+field finding fix string holds=kind
 field finding files array
 field finding quote string
+field finding failure string
 field finding severity string
 field finding score number
 field finding proven boolean
@@ -92,7 +98,12 @@ field finding before string
 field finding work string
 field finding judged string
 field finding answered string
+field finding category string
+field finding introduced boolean
+field finding trigger string
+field finding unchecked string
 field finding issue string
+field finding reason string
 kind issue-text initial=current states=current,superseded closed=superseded answers=holds
 move issue-text current > superseded
 field issue-text form string
@@ -130,9 +141,12 @@ assert_eq "[RL1] the rules hold nothing more than decided ($_n lines)" "$_n" "$_
 
 # ── RL4: no stage named; the lint ────────────────────────────────────────────
 _keys="$(jq -r '[keys[], (.moves[] | keys[]), (.fields[] | keys[])] | unique | join(",")' "$_rules"/*.json | sort -u | tr '\n' ' ')"
-# Each file's keys; design-part's fields mark one list lines (#2678).
+# Each file's keys; design-part's fields mark one list lines (#2678); a finding's
+# every_type names the fields the shared library sets on any type (audit F16);
+# a requirement's raiser_owes, the states it waits on its raiser in (audit D2/D3);
+# every kind's gone, its closed states never brought back (audit F30).
 assert_eq "[RL4] the rules hold only their own keys: no create, no by, no stage" \
-    "_doc,answers,closed,fields,from,initial,lines,moves,states,to,type _doc,answers,closed,fields,from,initial,moves,states,to,type " "$_keys"
+    "_doc,answers,closed,every_type,fields,from,gone,holds,initial,moves,repoints,reported,states,to,type _doc,answers,closed,fields,from,gone,initial,lines,moves,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,raiser_owes,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,to,type " "$_keys"
 
 _lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
 _fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config"
@@ -151,6 +165,23 @@ _lintwith test '.moves += [{"from": ["written"], "to": "gone"}]'
 assert_eq "[RL4] a move to a state not the kind's fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"test: a move names unknown state gone"* ]] && echo yes || echo no)"
 _lintwith requirement '.moves[0].by = ["intake"]'
 assert_eq "[RL4] a move naming a stage fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"requirement: a move holds by, not a key of the rules"* ]] && echo yes || echo no)"
+# Audit F16: every_type names the fields any type of the kind may carry (set by
+# the shared library, never by one stage), each a field of the kind.
+_lintwith finding '.every_type = ["judged", "answered"]'
+assert_eq "[RL4] every_type naming fields of the kind passes" "0" "$_rc"
+_lintwith finding '.every_type = ["judged", "colour"]'
+assert_eq "[RL4] every_type naming a field the kind lacks fails, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: every_type names colour, not a field"* ]] && echo yes || echo no)"
+# Decided with the user 2026-12-14: which answer words re-point a finding
+# rather than answer it is the kind file's (repoints), each an answer word.
+assert_eq "[RL4] a finding's not-mine re-points it; fixed and wrong answer it" "not-mine" \
+    "$(jq -r '.repoints | join(",")' "$_rules/finding.json")"
+_lintwith finding '.repoints = ["passed"]'
+assert_eq "[RL4] repoints naming a word that is no answer fails, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: repoints names passed, not an answer"* ]] && echo yes || echo no)"
+# Audit D2/D3 (decided with the user 2026-12-14): the states in which a record
+# waits on its raiser are the kind file's (raiser_owes), each a state of it.
+assert_eq "[RL4] a requirement in rejudge waits on its raiser" "rejudge" "$(jq -r '.raiser_owes | join(",")' "$_rules/requirement.json")"
+_lintwith requirement '.raiser_owes = ["pending"]'
+assert_eq "[RL4] raiser_owes naming a state the kind lacks fails, named" "1|yes" "$_rc|$([[ "$_o" == *"requirement: raiser_owes names pending, not a state"* ]] && echo yes || echo no)"
 _lintwith requirement '.create = ["intake"]'
 assert_eq "[RL4] a kind naming who creates it fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"requirement: create is not a key of the rules"* ]] && echo yes || echo no)"
 _lintwith finding '.fields.check.by = ["any"]'
@@ -166,6 +197,12 @@ _lintwith change '.fields.step.lines = true'
 assert_eq "[RL4] lines on a field that is no list fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"change: field step is marked lines, and only a list (array) field is"* ]] && echo yes || echo no)"
 _lintwith design-part '.fields.parts.lines = "yes"'
 assert_eq "[RL4] lines that is not true fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"design-part: field parts is marked lines, and only a list (array) field is"* ]] && echo yes || echo no)"
+# Audit A2 (2026-12-11): a text field may say what it holds (holds): the id of
+# a record (id) or a kind of the rules (kind); a list field never does.
+_lintwith change '.fields.files.holds = "id"'
+assert_eq "[RL4] holds on a field that is not text fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"change: field files says what it holds, and only a text (string) field does"* ]] && echo yes || echo no)"
+_lintwith finding '.fields.about.holds = "ids"'
+assert_eq "[RL4] holds naming no id or kind fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: field about holds ids: it holds an id or a kind"* ]] && echo yes || echo no)"
 _lintwith finding '.fields["Bad-Name"] = {"type": "string"}'
 assert_eq "[RL4] a field name that is no word (lower-case letters and _) fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: field Bad-Name is not a word"* ]] && echo yes || echo no)"
 _lintwith requirement '.closed = {"x": "removed"}'

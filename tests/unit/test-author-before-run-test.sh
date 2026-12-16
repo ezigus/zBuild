@@ -76,6 +76,8 @@ setup_test_env "test-author-before-run"
 
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test-author
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-before-run}" ZBUILD_STAGE_TRY="${ZBUILD_STAGE_TRY:-1}"

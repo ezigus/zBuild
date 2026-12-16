@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# plugins/agent/intake/lib/records.sh — the issue's texts as intake's records,
-# and what an edit of the issue does to its requirements (#2678 R1, ADR-077
-# §2 §4 §7, ADR-070 §1; decided with the user 2026-12-06).
+# plugins/agent/intake/lib/records.sh — what an edit of the issue does to
+# intake's requirements (#2678 R1, ADR-077 §2 §4 §7, ADR-070 §1; decided with
+# the user 2026-12-06), and intake's status on the issue's texts.
 #
-# Each version of the issue's body is an issue-text record, split into parts:
-# one unchanged is kept; a changed one is made anew and the old one moved to
-# superseded. Each requirement names the parts it came from (its source,
-# `<text id>:<part>`). After an edit, one whose words are still in the issue is
-# left as it is (its statuses still count); one whose words are gone is moved
-# to rejudge, for the writing call to judge again. Intake's models write every other change, in
-# the reply form (reply.sh): nothing here turns text into records.
+# The issue's texts are hydrate's issue-text records (audit D2/D3, decided with
+# the user 2026-12-14): each version of the body, split into parts. Each
+# requirement names the parts it came from (its source, `<text id>:<part>`).
+# After an edit, one whose words are still in the issue is left as it is (its
+# statuses still count); one whose words are gone is moved to rejudge, for the
+# writing call to judge again: intake moves it itself, since only the raiser
+# changes its record. Once its calls are done, intake states holds on each
+# current text, so the loop waits on it again only when the text changes.
+# Intake's models write every other change, in the reply form (reply.sh):
+# nothing here turns text into records.
 #
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
@@ -17,67 +20,68 @@
 _ZBUILD_INTAKE_RECORDS_LOADED=1
 # shellcheck source=../../../../scripts/lib/record-file.sh
 declare -F zb_rec_apply >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-file.sh"
+# The issue-text kind is hydrate's: its reader (audit D2/D3).
+# shellcheck source=../../../../scripts/lib/stage-readers.sh
+declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-readers.sh"
+declare -p ZB_ISSUE_TEXT_JQ >/dev/null 2>&1 || zb_reader_load issue-text
 
-# _ireq_texts_records_write <file> <texts_json> — the texts (_ireq_texts_v) set
-# against intake's records in one write, with what the edit does to its
-# requirements (above). A new text's id is known before the write: the file
-# gives exactly the next number. Rc of the write (2: a file that cannot be
-# used; 3: the texts or jq).
-_ireq_texts_records_write() {
-    local file="$1" texts="$2" ops
+# _ireq_rejudge_write <file> <texts_file> — each open requirement in <file>
+# set against the issue's texts in <texts_file> (hydrate's records) in one
+# write (above): one whose words are gone is moved to rejudge, its source
+# pointed at the parts in the same places of the current text. Rc of the write
+# (2: a file that cannot be used; 3: the texts or jq).
+_ireq_rejudge_write() {
+    local file="$1" texts="${2:-}" ops
     local -a cur=(--argjson cur '[]')
     if [[ -e "$file" ]]; then
         # A file that cannot be read as one is the library's to name.
         [[ -f "$file" && -s "$file" ]] || { zb_rec_apply "$file" intake "[]" > /dev/null; return; }
         cur=(--slurpfile cur "$file")
     fi
-    # The texts reach jq on descriptor 3, never as one argument: an issue can be
-    # past the system's limit for one (#2592).
-    ops="$(jq -nc "${cur[@]}" --slurpfile textsf /dev/fd/3 --arg px "${_IREQ_PX:-RQ}" '
-        def code: sub("-[0-9]+$"; ""); def num: (capture("-(?<n>[0-9]+)$").n | tonumber);
-        $textsf[0] as $texts
-        | [$cur[0].records[]? | objects] as $recs
-        | ([$recs[] | select(.kind == "issue-text")]) as $itx
-        | ([$itx[] | select(.state == "current") | {key: (.fields.ref // ""), value: .}] | from_entries) as $curtx
-        | ($cur[0].next // {}) as $next
-        | (reduce $texts.texts[] as $t ({n: {}, l: []};
-            ($curtx[$t.ref] // null) as $c
-            | (if $t.form == "body" then $px + "TEXT" else $px + "NOTE" end) as $cd
-            | if $c != null and $c.fields.parts == $t.parts then .l += [$t + {id: $c.id, kept: true}]
-              else (([$next[$cd] // 1, ([$itx[] | select(.id | code == $cd) | .id | num] | max // 0) + 1] | max) + (.n[$cd] // 0)) as $nx
-                | .n[$cd] = ((.n[$cd] // 0) + 1) | .l += [$t + {id: "\($cd)-\($nx)", code: $cd, num: $nx, old: ($c.id // null)}] end) | .l) as $tx
-        | ([$tx[] | select(.kept | not) | {op: "new", kind: "issue-text", code, num,
-              text: "the issue body: \(.parts[0])",
-              fields: ({form, parts} + (if .ref != "" then {ref} else {} end))}]
-           + [$tx[] | select(.old != null) | {op: "move", id: .old, to: "superseded"}]
-           + [$itx[] | select(.state == "current") | select(.id as $i | $tx | any(.id == $i or .old == $i) | not)
-              | {op: "move", id, to: "superseded"}]) as $txops
+    [[ -n "$texts" && -f "$texts" ]] || return 3
+    ops="$(jq -nc "${cur[@]}" --slurpfile tf "$texts" "$ZB_ISSUE_TEXT_JQ"'
+        ([$tf[0].records[]? | objects | select(it_text)]) as $itx
+        | ([$itx[] | select(.state == "current")] | first // null) as $now
         # Every text a part ref may name, old or new: its parts by id.
-        | (([$itx[] | {key: .id, value: (.fields.parts // [])}] + [$tx[] | {key: .id, value: .parts}]) | from_entries) as $parts
-        # The parts of the texts now, in order: {ref, words}.
-        | [$tx[] | . as $t | range(0; $t.parts | length) | {ref: "\($t.id):\(. + 1)", words: $t.parts[.]}] as $now
-        | def words($ref): ($ref | capture("^(?<t>.+):(?<p>[0-9]+)$")) as $c | $parts[$c.t][($c.p | tonumber) - 1];
-          def renow($ref): words($ref) as $w | [$now[] | select(.words == $w) | .ref][0];
-        # Each open requirement after an edit: one whose words are all still
-        # in the issue is left as it is — its source still names those words,
-        # and a field changed would void the statuses given to it. One whose
-        # words are gone is moved to rejudge (which voids them), its source
-        # pointed at the parts in the same places of the text now.
-        ([$tx[] | select(.kept | not)] | first // null) as $newtx
-        | ([$recs[] | select(.kind == "requirement" and .state == "open" and ((.fields.source // []) | length) > 0)
+        | ([$itx[] | {key: .id, value: (.fields.parts // [])}] | from_entries) as $parts
+        # The parts of the text now, in order: {ref, words}.
+        | [if $now != null then ($now | . as $t | range(0; $t.fields.parts | length) | {ref: "\($t.id):\(. + 1)", words: $t.fields.parts[.]}) else empty end] as $nowp
+        | def words($ref): ($ref | capture("^(?<t>.+):(?<p>[0-9]+)$")) as $c | ($parts[$c.t] // [])[($c.p | tonumber) - 1];
+          def renow($ref): words($ref) as $w | if $w == null then null else [$nowp[] | select(.words == $w) | .ref][0] end;
+        [$cur[0].records[]? | objects | select(.kind == "requirement" and .state == "open" and ((.fields.source // []) | length) > 0)
           | . as $r | [($r.fields.source)[] | renow(.)] as $ns
           | if any($ns[]; . == null) then {op: "move", id: $r.id, to: "rejudge"},
-              (if $newtx != null then
+              (if $now != null then
                  [($r.fields.source)[] | (capture(":(?<p>[0-9]+)$").p | tonumber) as $k
-                  | if $k <= ($newtx.parts | length) then "\($newtx.id):\($k)" else "\($newtx.id):1" end] | unique as $pos
+                  | if $k <= ($now.fields.parts | length) then "\($now.id):\($k)" else "\($now.id):1" end] | unique as $pos
                  | if $pos != $r.fields.source then {op: "field", id: $r.id, field: "source", value: $pos} else empty end
                else empty end)
-            else empty end]) as $reqops
-        | $txops + $reqops' 3<<< "$texts" 2>/dev/null)" \
+            else empty end]' 2>/dev/null)" \
         || { local _r=0; [[ -e "$file" ]] && { zb_rec_apply "$file" intake "[]" > /dev/null || _r=$?; }; (( _r )) && return "$_r"; return 3; }
-    # Nothing to change: the file is still this run's.
+    # Nothing to change: the file is still this run's (made, when it was not).
     [[ "$ops" == "[]" && -f "$file" ]] && { touch "$file"; return 0; }
     zb_rec_apply "$file" intake "$ops" > /dev/null
+}
+
+# _ireq_texts_hold <file> <texts_file> — intake's status on each current issue
+# text it has not yet stated one on: holds (it took the text in). A text's id
+# is never given new words (an edit is a new text), so one stated stays. rc 1,
+# intake broken, when the write is refused.
+_ireq_texts_hold() {
+    local file="$1" texts="${2:-}" ids msg id rc=0 err
+    local -a mf=(--argjson mf '[{}]')
+    [[ -n "$texts" && -f "$texts" ]] || return 0
+    [[ -s "$file" ]] && mf=(--slurpfile mf "$file")
+    ids="$(jq -rn --slurpfile tf "$texts" "${mf[@]}" "$ZB_ISSUE_TEXT_JQ"'
+        ([$mf[0].answers[]? | select(it_held) | .id]) as $held
+        | [$tf[0].records[]? | select(it_current) | .id | select(. as $i | $held | index([$i]) | not)] | join(" ")' 2>/dev/null)" || ids=""
+    [[ -n "${ids// }" ]] || return 0
+    msg="$(zb_rec_message engine intake "$ids" "" "$file" "$texts" 2>/dev/null)" || { _ireq_broken 2 "$file" "intake could not read the issue's texts ($texts)"; return 1; }
+    for id in $ids; do
+        rc=0; err="$(zb_rec_answer "$file" intake "$msg" "$id" holds "the issue's text, taken in" 2>&1 > /dev/null)" || rc=$?
+        (( rc == 0 )) || { _ireq_broken "$rc" "$file" "$err"; return 1; }
+    done
+    return 0
 }
 
 # _ireq_records_apply <file> <ops> — one write of intake's changes; a write

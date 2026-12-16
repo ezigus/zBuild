@@ -199,34 +199,29 @@ _rsc_snapshot_save() {   # <state_dir> — atomic; only when something new was f
 # ─── rsc_render_row <state_dir> <row_json> — one markdown line ──────────────
 rsc_render_row() {
     local state_dir="$1" row="$2"
-    local kind seq stage started ended verdict rc summaries resolve iter line
+    local kind seq stage started ended verdict rc summaries iter line
     # One jq for every field (ADR-065 §4), joined by the unit separator so an
     # empty field stays a field; a value may carry a newline, so `read -d ''`.
-    local members from reason it _f
+    local reason _f
     _f="$(jq -r '[.kind, .seq, .started_ts, .stage, .ended_ts, .verdict, .rc, .summaries,
-                  (.resolve // "0"), ((.members // []) | map(tostring) | join(", ")), .from_iter, .reason, .iter,
+                  .reason,
                   .summary_path, (.member // false), (.key // .seq), .try, .result_path, .of,
                   ((.rounds // []) | map((if .name != "" then .name + " " else "" end) + "round " + .round) | join(" · ")),
                   .no_rerun]
                  | map(. // "" | tostring) | join("\u001f")' <<< "$row")"
-    local spath member key try rpath of rounds norerun
-    IFS=$'\x1f' read -r -d '' kind seq started stage ended verdict rc summaries resolve members from reason it spath member key try rpath of rounds norerun <<< "$_f" || true
+    local spath member key try of rounds norerun
+    IFS=$'\x1f' read -r -d '' kind seq started stage ended verdict rc summaries reason spath member key try _ of rounds norerun <<< "$_f" || true
     norerun="${norerun%$'\n'}"
     # #2439: a try the engine ran again says which, of how many.
     local tries=""
     [[ -n "$try" ]] && tries=" · try ${try}${of:+ of ${of}}"
     # #2640: a try the engine did not run again says why.
     [[ -n "$norerun" ]] && tries+=" · not run again: ${norerun}"
-    if [[ "$kind" == "reused" ]]; then
-        printf '**%s** · **%s reused** · iter %s · %s from iter %s (%s)' \
-            "$(_rsc_clock "$started")" "$seq" "$it" "$members" "$from" "$reason"
-        return 0
-    fi
-    # #2640: a member a requirement held back this round.
-    if [[ "$kind" == "not_run" ]]; then
-        printf '**%s** · **%s %s** · not run — %s did not pass' "$(_rsc_clock "$started")" "$seq" "$stage" "$reason"
-        return 0
-    fi
+    # #2640: a member a requirement held back this round; audit D: one nothing waited on.
+    case "$kind" in
+        not_run) printf '**%s** · **%s %s** · not run — %s failed' "$(_rsc_clock "$started")" "$seq" "$stage" "$reason"; return 0 ;;
+        skipped) printf '**%s** · **%s %s** · skipped — %s' "$(_rsc_clock "$started")" "$seq" "$stage" "$reason"; return 0 ;;
+    esac
     # #2480: the round of every loop the row is inside, named when known
     # (`delivery_loop round 2 · build_test_cycle round 1`); a row made before
     # rounds were kept says the innermost, as `iter`: `6.1.3` → 1.
@@ -242,7 +237,8 @@ rsc_render_row() {
         line="**${_c1} → running** · **${seq} ${stage}**"
         [[ -n "$iter" ]] && line+=" · ${iter}"
         line+="$tries"
-        [[ -n "$summaries" ]] && line+=" · previous work from ${summaries} stage(s) (${resolve} failing)"
+        local _rc; rsc_records_count_v _rc "$state_dir"   # audit C4: never failing stages
+        [[ -n "$summaries" ]] && line+=" · previous work from ${summaries} stage(s)${_rc:+ · $_rc}"
     else
         [[ -z "$ended" ]] && ended="$started"
         local _c1 _c2 _du; _rsc_clock_v _c1 "$started"; _rsc_clock_v _c2 "$ended"; rsc_duration_v _du "$started" "$ended"
@@ -253,26 +249,26 @@ rsc_render_row() {
         # Frozen for THIS close: a retry closes again with a new ended_ts and
         # the line re-freezes from the live file (#2166).
         # Keyed by the row (#2439: two tries share a seq).
-        if [[ -n "${_RSC_SNAP[$key]+x}" && ( -z "${_RSC_SNAP_END[$key]+x}" || "${_RSC_SNAP_END[$key]}" == "$ended" ) ]]; then
+        # Audit C4: the word is frozen with it, "<word>US<summary>".
+        if [[ "${_RSC_SNAP[$key]:-}" == *$'\x1f'* && ( -z "${_RSC_SNAP_END[$key]+x}" || "${_RSC_SNAP_END[$key]}" == "$ended" ) ]]; then
             summary="${_RSC_SNAP[$key]}"
         else
-            # #2476: a try that did not pass says what failed — its findings,
-            # from its result — in place of what its summary says.
+            # What a try raised and is still open, in place of its summary, whatever
+            # its own verdict (ADR-064 §4, D-3); a map member's under its own name.
             summary=""; _RSC_RECORDS_UNSAVED=0
-            [[ "$verdict" != pass ]] && rsc_row_findings_v summary "$state_dir" "$stage" "$rpath"
+            rsc_row_findings_v summary "$state_dir" "$stage"
             # A map member names its own summary file; any other row's is its stage's.
             if [[ -n "$summary" ]]; then :
             elif [[ -n "$spath" && -s "$spath" ]]; then _rsc_first_line_v summary "$spath"
             else rsc_row_summary_line_v summary "$state_dir" "$stage"; fi
-            if [[ -n "$summary" && -n "$_RSC_SNAP_RUN" && "$_RSC_RECORDS_UNSAVED" == 0 ]]; then
+            rsc_row_word_v v "$state_dir" "$stage" "$verdict" "$rc" "$summary"
+            summary="$v"$'\x1f'"$summary"
+            if [[ "$summary" != *$'\x1f' && -n "$_RSC_SNAP_RUN" && "$_RSC_RECORDS_UNSAVED" == 0 ]]; then
                 _RSC_SNAP["$key"]="$summary"; _RSC_SNAP_END["$key"]="$ended"; _RSC_SNAP_DIRTY=1
             fi
         fi
-        # #2480: a try the engine ran again because its result held findings
-        # (`unusable`, a stage's "my own check found something") failed.
-        [[ "$v" == unusable && "$summary" == "what failed: "* ]] && v=fail
-        [[ "$v" != "pass" && -n "$rc" && "$rc" != "0" ]] && v+=" rc=${rc}"
-        line+=" · **${v}**"
+        v="${summary%%$'\x1f'*}"; summary="${summary#*$'\x1f'}"
+        line+=" · ${v}"
         if [[ -n "$summary" ]]; then
             line+=" — ${summary}"
         else
@@ -292,7 +288,7 @@ rsc_render_header() {
     _f="$(jq -r '. as $m | [.header.run_id, .header.issue, .header.engine_sha, .header.engine_branch,
                   .header.started, .terminal.status, .terminal.reason, .terminal.detail,
                   .terminal.end_reason, .pr.url, .header.holder, .terminal.delivering,
-                  ([$m.order[]? | $m.rows[. | tostring] | select(. != null and .kind != "reused" and .verdict == null)]
+                  ([$m.order[]? | $m.rows[. | tostring] | select(. != null and .verdict == null)]
                    | last | if . == null then "" else "\(.seq) \(.stage)" end)]
                  | map(. // "" | tostring) | join("\u001f")' <<< "$model")"
     IFS=$'\x1f' read -r -d '' run_id issue sha branch started status reason detail end_reason pr holder delivering current <<< "$_f" || true
@@ -322,7 +318,7 @@ rsc_render_header() {
         local _route=""; declare -F zb_ci_handed_v >/dev/null 2>&1 && zb_ci_handed_v _route "$state_dir" && _held=1
     fi
     if (( _held )) && [[ -z "$override" ]]; then
-        case "$status" in complete|success|complete_unconverged) status="delivering" ;; esac
+        case "$status" in complete|success) status="delivering" ;; esac
     fi
     # ZBUILD_STATUS_NOW: tests pin "now"; production reads the clock.
     updated="${ZBUILD_STATUS_NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
@@ -375,7 +371,7 @@ rsc_render_header() {
     # #2330 (ADR-068 §8): once the run has ended without passing, each open
     # item, with what would settle it.
     local items="" _ended=0
-    case "$status" in running|delivering|complete|success|complete_unconverged) ;; *) _ended=1 ;; esac
+    case "$status" in running|delivering|complete|success) ;; *) _ended=1 ;; esac
     (( _ended )) && items="$(open_items_markdown "$state_dir")"
     # #2330: the reason in words; the events keep the engine's code. #2586
     # (ADR-064 §4): a run that ended always says why — the end's reason when
@@ -406,7 +402,7 @@ rsc_render_header() {
         fi
     fi
     case "$status" in
-        running|delivering|complete|success|complete_unconverged) ;;
+        running|delivering|complete|success) ;;
         *)
             if [[ -n "$items" ]]; then
                 local words; words="$(run_end_words "${end_reason:-$reason}" "$(grep -c '^[0-9][0-9]*\. ' <<< "$items" || true)")"

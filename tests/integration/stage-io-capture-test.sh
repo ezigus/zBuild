@@ -52,7 +52,6 @@ defaults:
 stages:
   - id: plan
     gate: auto
-    roles: [planner]
     io:
       destinations: [file]
 EOF
@@ -119,7 +118,6 @@ defaults:
 stages:
   - id: plan
     gate: auto
-    roles: [planner]
     io:
       destinations: [file, gh_comment]
 EOF

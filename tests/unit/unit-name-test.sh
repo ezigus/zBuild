@@ -11,19 +11,23 @@
 # one name at the same time. The group id stays where template settings are
 # looked up.
 #
-# U1 [change] a map member's unit name is <stage>.<element>, for a declared
-#             dimension and for platforms alike
+# ADR-078: a map lists stages and each runs as itself, so a map member's name
+# is its own stage's; a member over platforms is still <stage>.<platform>.
+#
+# U1 [change] a map member is named by its own stage; a platform member is
+#             <stage>.<platform>
 # U2 [guard]  a dispatch outside a map is named by its stage alone
 # U3 [change] the name lives for one dispatch: a stage dispatched from inside a
 #             member is named by its own stage, and nothing is left set after
 # U4 [change] an engine event emitted inside a member carries its unit name;
 #             an event outside a map carries no `unit` key (envelope unchanged)
 # U5 [change] two members' router error records have different file names
-# U6 [change] a map whose members would share a name is refused before any
-#             member starts, and the refusal names the duplicate
-# U7 [change] a map with two roles runs every role on every element: each unit
-#             is named <stage>.<role>.<element>, so all of them run, each with
-#             its own name
+# U6 [change] a map whose members would share a name (a stage listed twice) is
+#             refused before any member starts, and the refusal names the duplicate
+# U7 [change] a map of two stages that run one plugin runs both, each under its
+#             own stage's name
+# U8 [change] a work unit takes the member's place in the run as its fifth
+#             argument, and sets no map element
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -53,6 +57,7 @@ source "$REPO_ROOT/core/pipeline/strategies/map.sh"
 SEEN="$TEST_TEMP_DIR/seen.txt"; : > "$SEEN"
 P="$TEST_TEMP_DIR/plugins/tool/namer"; mkdir -p "$P"
 printf 'id: namer\nkind: tool\nversion: 0.0.1\nhooks:\n  run: namer_run\n' > "$P/manifest.yaml"
+for _st in namer plan inner build_matrix lens-correctness lens-red-team lens-security; do zb_test_stage_of "$P/manifest.yaml" "$_st"; done
 {
     printf '_NM_SEEN=%q\n_NM_DIR=%q\n' "$SEEN" "$P"
     cat <<'PLUG'
@@ -71,10 +76,10 @@ _unit_of() {   # _unit_of <stage> → the unit name the plugin saw for that stag
     grep -E "^$1=" "$SEEN" | tail -1 | cut -d= -f2-
 }
 
-print_test_section "U1: map members are <stage>.<element>"
-wu="$(_strategy_make_work_unit "$P" review_lenses "$SF" generic correctness lenses)"
+print_test_section "U1: a map member is named by its own stage"
+wu="$(_strategy_make_work_unit "$P" lens-correctness "$SF")"
 bash "$wu" >/dev/null 2>&1; rm -f "$wu"
-assert_eq "[U1] a lens member is review_lenses.correctness" "review_lenses.correctness" "$(_unit_of review_lenses)"
+assert_eq "[U1] a lens member is its own stage, lens-correctness" "lens-correctness" "$(_unit_of lens-correctness)"
 wu="$(_strategy_make_work_unit "$P" build_matrix "$SF" ios)"
 bash "$wu" >/dev/null 2>&1; rm -f "$wu"
 assert_eq "[U1] a platform member is build_matrix.ios" "build_matrix.ios" "$(_unit_of build_matrix)"
@@ -84,21 +89,26 @@ print_test_section "U2: outside a map, the stage name"
 assert_eq "[U2] a plain dispatch is named by its stage" "plan" "$(_unit_of plan)"
 
 print_test_section "U3: the name lives for one dispatch"
-wu="$(_strategy_make_work_unit "$P" review_lenses "$SF" generic red-team lenses)"
+wu="$(_strategy_make_work_unit "$P" build_matrix "$SF" node)"
 NAMER_NEST=1 bash "$wu" >/dev/null 2>&1; rm -f "$wu"
-assert_eq "[U3] the member is review_lenses.red-team" "review_lenses.red-team" "$(_unit_of review_lenses)"
+assert_eq "[U3] the member is build_matrix.node" "build_matrix.node" "$(_unit_of build_matrix)"
 assert_eq "[U3] a stage dispatched inside it is named by its own stage" "inner" "$(_unit_of inner)"
 ( plugin_hook_call "$P" run plan "$SF" >/dev/null 2>&1; printf '%s' "${ZBUILD_UNIT-<unset>}" ) > "$TEST_TEMP_DIR/after"
 assert_eq "[U3] nothing is left set after the dispatch" "<unset>" "$(cat "$TEST_TEMP_DIR/after")"
 
 print_test_section "U4: events carry the unit name"
 : > "$ZBUILD_EVENTS_JSONL"
-wu="$(_strategy_make_work_unit "$P" review_lenses "$SF" generic security lenses)"
+wu="$(_strategy_make_work_unit "$P" build_matrix "$SF" ios)"
 bash "$wu" >/dev/null 2>&1; rm -f "$wu"
-assert_eq "[U4] the member's plugin.run.start names its unit" "review_lenses.security" \
+assert_eq "[U4] a platform member's plugin.run.start names its unit" "build_matrix.ios" \
     "$(jq -r 'select(.type=="plugin.run.start") | .unit // empty' "$ZBUILD_EVENTS_JSONL" | tail -1)"
-assert_eq "[U4] ...and keeps the group as its stage" "review_lenses" \
+assert_eq "[U4] ...and keeps its stage" "build_matrix" \
     "$(jq -r 'select(.type=="plugin.run.start") | .stage // empty' "$ZBUILD_EVENTS_JSONL" | tail -1)"
+: > "$ZBUILD_EVENTS_JSONL"
+wu="$(_strategy_make_work_unit "$P" lens-security "$SF")"
+bash "$wu" >/dev/null 2>&1; rm -f "$wu"
+assert_eq "[U4] a lens member's event is its own stage's, with no unit key" "lens-security|absent" \
+    "$(jq -r 'select(.type=="plugin.run.start") | "\(.stage)|\(if has("unit") then "present" else "absent" end)"' "$ZBUILD_EVENTS_JSONL" | tail -1)"
 : > "$ZBUILD_EVENTS_JSONL"
 ( plugin_hook_call "$P" run plan "$SF" ) >/dev/null 2>&1
 assert_eq "[U4] an event outside a map has no unit key" "absent" \
@@ -107,9 +117,9 @@ assert_eq "[U4] an event outside a map has no unit key" "absent" \
 print_test_section "U5: each member's router error record is its own file"
 # shellcheck source=../../core/router/route.sh
 source "$REPO_ROOT/core/router/route.sh" >/dev/null 2>&1 || true
-_a="$(ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_UNIT=review_lenses.correctness _route_sync_diag_base 2>/dev/null)"
-_b="$(ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_UNIT=review_lenses.red-team _route_sync_diag_base 2>/dev/null)"
-assert_eq "[U5] the correctness lens's record" "review_lenses.correctness-sync-error" "$_a"
+_a="$(ZBUILD_CURRENT_STAGE=lens-correctness ZBUILD_UNIT=lens-correctness _route_sync_diag_base 2>/dev/null)"
+_b="$(ZBUILD_CURRENT_STAGE=lens-red-team ZBUILD_UNIT=lens-red-team _route_sync_diag_base 2>/dev/null)"
+assert_eq "[U5] the correctness lens's record" "lens-correctness-sync-error" "$_a"
 if [[ -n "$_a" && "$_a" != "$_b" ]]; then
     assert_pass "[U5] two members' records never share a file"
 else
@@ -126,12 +136,8 @@ orch_dispatch() { printf '%s\n' "$2" >> "$DISPATCHED"; printf 'slot-001\n'; retu
 orch_collect()  { return 0; }
 # shellcheck disable=SC2329
 orch_shutdown() { return 0; }
-# shellcheck disable=SC2329
-resolve_plugin_for_role() { printf '%s\n' "$P"; }
-# shellcheck disable=SC2034  # read by the strategy by name
-_MAP_DIM_lenses=(correctness security correctness)
 : > "$ZBUILD_EVENTS_JSONL"
-_strategy_run_map "pool-u6" review_lenses review_lens "$SF" "$TEST_TEMP_DIR/plugins" lenses >/dev/null 2>&1; _rc=$?
+_strategy_run_map "pool-u6" review_lenses $'lens-correctness\nlens-security\nlens-correctness' "$SF" "$TEST_TEMP_DIR/plugins" >/dev/null 2>&1; _rc=$?
 if [[ $_rc -ne 0 && $_rc -ne 3 ]]; then
     assert_pass "[U6] the map is refused (rc=$_rc)"
 else
@@ -139,21 +145,24 @@ else
 fi
 assert_eq "[U6] no member started" "0" "$(grep -c . "$DISPATCHED" || true)"
 assert_contains "[U6] the refusal names the duplicate" \
-    "$(cat "$ZBUILD_EVENTS_JSONL" 2>/dev/null)" "review_lenses.correctness"
+    "$(cat "$ZBUILD_EVENTS_JSONL" 2>/dev/null)" "lens-correctness"
 
-print_test_section "U7: a map with two roles names each unit by role too"
+print_test_section "U7: a map of two stages runs both, each named by its stage"
 # Dispatch for real, so each member reports the name it ran under.
 # shellcheck disable=SC2329
 orch_dispatch() { printf '%s\n' "$2" >> "$DISPATCHED"; bash "$2" >/dev/null 2>&1 || true; printf 'slot-001\n'; return 0; }
 : > "$DISPATCHED"; : > "$SEEN"
-# shellcheck disable=SC2034
-_MAP_DIM_lenses=(correctness security)
-_strategy_run_map "pool-u7" review_lenses $'lens_one\nlens_two' "$SF" "$TEST_TEMP_DIR/plugins" lenses >/dev/null 2>&1; _rc=$?
-assert_eq "[U7] the two-role map runs" "0" "$_rc"
-assert_eq "[U7] every role ran on every element" "4" "$(grep -c . "$DISPATCHED" || true)"
-_names="$(grep -E '^review_lenses=' "$SEEN" | cut -d= -f2- | sort -u | tr '\n' ' ')"
-assert_eq "[U7] each unit has its own name, role included" \
-    "review_lenses.lens_one.correctness review_lenses.lens_one.security review_lenses.lens_two.correctness review_lenses.lens_two.security " "$_names"
+_strategy_run_map "pool-u7" review_lenses $'lens-correctness\nlens-security' "$SF" "$TEST_TEMP_DIR/plugins" >/dev/null 2>&1; _rc=$?
+assert_eq "[U7] the map runs" "0" "$_rc"
+assert_eq "[U7] every stage it lists ran" "2" "$(grep -c . "$DISPATCHED" || true)"
+assert_eq "[U7] each ran under its own stage's name" "lens-correctness=lens-correctness lens-security=lens-security " \
+    "$(grep -E '^lens-' "$SEEN" | sort -u | tr '\n' ' ')"
+
+print_test_section "U8: a work unit takes the member's place, and no map element"
+wu="$(_strategy_make_work_unit "$P" lens-correctness "$SF" generic 3.2 2>/dev/null)"
+assert_contains "[U8] the fifth argument is the member's place in the run" "$(cat "$wu" 2>/dev/null)" "ZBUILD_STAGE_IO_SEQ_LABEL='3.2'"
+assert_eq "[U8] ...and it sets no map element" "0" "$(grep -c ZBUILD_MAP_ELEMENT "$wu" 2>/dev/null || true)"
+rm -f "$wu"
 
 cleanup_test_env
 print_test_results

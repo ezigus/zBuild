@@ -10,15 +10,18 @@
 # the engine reruns it. Every stage now works that way.
 #
 # R1 [guard]  test-author's next try is shown, under Previous work, the
-#             findings its own check left in its result
+#             findings its own check left as its records
 # R2 [guard]  build's next try is shown the finding it left when it said done,
-#             changed nothing, and its test still failed
+#             changed nothing, and its test still failed (its record)
 # R3 [guard]  the engine runs again a try that ended `unusable` with new
 #             findings about its own work, even when it changed no file — how
 #             those findings are compared is attempt-progress-test.sh P10-P12;
 #             a later one with the same findings is not (#2487: the first
 #             unusable try is run again once whatever it changed, R12 in
 #             stage-retry-test.sh)
+# R4 [change] (audit C2) a try that finished with a finding still waiting on it
+#             is run again when it made progress — from the records, not its
+#             own word; one with nothing waiting runs once
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -44,21 +47,24 @@ export ZBUILD_ARTIFACT_DIR="$ART" ZBUILD_STATE_DIR="$STATE"
 _TPL_STAGES=(test-author build)
 
 # ── R1 ───────────────────────────────────────────────────────────────────────
-stage_result_write "$ART/test-author-result.json" unusable "1 finding open" \
-    '{"findings":[{"n":1,"text":"SPEC-4: tests/x-test.sh passes on the code from before this change"}]}'
+# Its check's finding is its record, by the record writer (ADR-077).
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$ART/test-author-records.json" test-author finding TAOWN \
+    "SPEC-4: tests/x-test.sh passes on the code from before this change" '{}' >/dev/null 2>&1
+stage_result_write "$ART/test-author-result.json" unusable "1 finding open"
 _update_stage_status "$STATE/pipeline-state.json" test-author complete
 _idx="$(_inputs_resolve_stage test-author "$PROOT" "$STATE")"
-_pw="$(_stage_block_previous_work test-author "$STATE" "$PROOT" "$_idx" "" "$PROOT/agent/test-author/manifest.yaml")"
+_pw="$(_stage_block_previous_work test-author "$STATE" "$PROOT" "$_idx" "" "$REPO_ROOT/config/stages/test-author.yaml")"
 assert_contains "[R1] test-author's next try is shown its own check's finding" "$_pw" "passes on the code from before this change"
 
 # ── R2 ───────────────────────────────────────────────────────────────────────
-jq -n '{schema_version:4, files_changed:[], data:{build_kind:"inert_build",
-        findings:[{n:1, text:"you said the work was done but changed no file, and tests/x-test.sh still fails"}]}}' \
-    > "$ART/build-summary.json"
+ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$ART/build-records.json" build finding BUOWN \
+    "you said the work was done but changed no file, and tests/x-test.sh still fails" '{}' >/dev/null 2>&1
+jq -n '{schema_version:4, files_changed:[], data:{build_kind:"inert_build"}}' > "$ART/build-summary.json"
 stage_result_add "$ART/build-summary.json" unusable false_completion_detected >/dev/null 2>&1
 _update_stage_status "$STATE/pipeline-state.json" build complete
 _idx="$(_inputs_resolve_stage build "$PROOT" "$STATE")"
-_pw="$(_stage_block_previous_work build "$STATE" "$PROOT" "$_idx" "" "$PROOT/agent/build/manifest.yaml")"
+_pw="$(_stage_block_previous_work build "$STATE" "$PROOT" "$_idx" "" "$REPO_ROOT/config/stages/build.yaml")"
 assert_contains "[R2] build's next try is shown that its test still fails" "$_pw" "tests/x-test.sh still fails"
 
 # ── R3 ───────────────────────────────────────────────────────────────────────
@@ -78,6 +84,41 @@ if stage_retry_next "$PROOT/agent/build" build "$STATE/pipeline-state.json" 1 2 
 else
     assert_pass "[R3] ...the same findings again (no progress) are not"
 fi
+
+# ── R4 (audit C2) ────────────────────────────────────────────────────────────
+# The design: "a try that ends with open findings routed to it is run again" —
+# from the records, not the stage's own word. A try that finished (complete)
+# with a finding still waiting on build is run again when it made progress.
+source "$REPO_ROOT/core/pipeline/template.sh"
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 ZBUILD_PLUGINS_ROOT="$PROOT"
+cat > "$TEST_TEMP_DIR/r4.yaml" <<'YAML'
+id: r4
+name: retry by records
+defaults:
+  strategy: fanout
+flow:
+  - intake
+  - build
+intake:
+build:
+YAML
+_TPL_STAGES=(); load_template "$TEST_TEMP_DIR/r4.yaml" >/dev/null 2>&1
+# build's try finished: its result written by the result writer, read by the
+# engine's own reader (R3's stand-in goes).
+unset -f runner_read_stage_disposition_v; unset _ZBUILD_VERDICT_LOADED; source "$REPO_ROOT/core/pipeline/verdict.sh"
+jq -n '{schema_version:4, files_changed:[], data:{}}' > "$ART/build-summary.json"
+stage_result_add "$ART/build-summary.json" pass "done" >/dev/null 2>&1
+_d4=""; runner_read_stage_disposition_v _d4 "$STATE" "$REPO_ROOT/config/stages/build.yaml" build 0 "" 0 2>/dev/null
+assert_eq "[R4] (setup) the engine reads build's try as finished" "complete" "$_d4"
+_r4() { _ATTEMPT_LAST_PROGRESS="$1"; stage_retry_next "$PROOT/agent/build" build "$STATE/pipeline-state.json" 0 1 2 >/dev/null 2>&1 && echo again || echo once; }
+assert_eq "[R4] (guard) a try that finished with nothing waiting on it runs once" "once" "$(_r4 true)"
+_c4="$(zb_test_change_record "$ART" core/x.sh)"; _f4=""
+zb_rec_new_v _f4 "$ART/build-records.json" build finding BUSTEP "step 2 not done" \
+    "$(jq -cn --arg i "$_c4" '{about: $i, fix: "change"}')" > /dev/null
+assert_eq "[R4] (setup) a finding waiting on build" "BUSTEP-1" "$_f4"
+assert_eq "[R4] a try that finished with a finding still waiting on it, having made progress, is run again" "again" "$(_r4 true)"
+assert_eq "[R4] ...one that made no progress is not" "once" "$(_r4 false)"
 
 cleanup_test_env
 print_test_results

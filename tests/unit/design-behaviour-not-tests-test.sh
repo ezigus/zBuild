@@ -15,7 +15,8 @@
 #              proves: code that already does it gives BEFORE yes, though no
 #              test exists yet
 # BT3 [change] design's check offers check: test for a step whose job is
-#              writing or changing a test, saying the tests are test-author's
+#              writing or changing a test, saying a test is not a design part
+#              (audit E, F28: a prompt names no stage)
 # BT4 [change] that answer is a finding of design's about the step, with the
 #              check's ACCEPTED IF (#2678: design's records)
 # BT5 [guard]  a test finding whose quote is in no step's words is not
@@ -41,6 +42,7 @@ source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="design-behaviour-not-tests" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 
 # ── BT1: design's own prompt ─────────────────────────────────────────────────
@@ -60,7 +62,7 @@ assert_contains "[BT1] design's prompt: an area is one file's path, never a fold
 assert_contains "[BT1] design's prompt: a test the issue asks for is the behaviour it proves" "$_dp" \
     "When the issue asks for a test, the requirement is the behaviour that test proves"
 assert_contains "[BT1] ...and no step's work is writing or changing a test" "$_dp" \
-    "No step's work is writing or changing a test: the tests are test-author's."
+    "No step's work is writing or changing a test: a test is not a design part."
 
 # ── BT2-BT5: design's check ──────────────────────────────────────────────────
 XR="$TEST_TEMP_DIR/repo"; mkdir -p "$XR/scripts/lib"
@@ -86,7 +88,7 @@ files: none'; }
 DM="$(_mk d)"
 RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQTEST-1","text":"a guard test fails when code reads ZBUILD_PLATFORM to make a host decision"}]}')"
 _CP="$TEST_TEMP_DIR/check-prompt"; _CN="$TEST_TEMP_DIR/check-n"
-_reply() { printf 'RQTEST-1: holds — covered by DSPLAT-1\n\nDSPLAT-1: proposed — holds\n\nDSCHCK: open — the step: it writes a guard test — ACCEPTED IF: no step'"'"'s work is writing a test\ncheck: test\nabout: DSGARD-1\nquote: %s\n' "$1"; }
+_reply() { printf 'RQTEST-1: holds — covered by DSPLAT-1\n\nDSPLAT-1: holds — it holds\n\nDSCHCK: open — the step: it writes a guard test — ACCEPTED IF: no step'"'"'s work is writing a test\ncheck: test\nabout: DSGARD-1\nquote: %s\n' "$1"; }
 REPLY="$(_reply "Add a guard test that scans core/")"
 route_to_model() {
     local n; n=$(( $(cat "$_CN" 2>/dev/null || echo 0) + 1 )); printf '%s' "$n" > "$_CN"
@@ -99,9 +101,9 @@ assert_contains "[BT2] the check judges a requested test by the behaviour it pro
     "When a SPEC is a test the issue asks for, judge the behaviour that test proves"
 assert_contains "[BT2] ...code that already does it is BEFORE yes, though no test exists yet" "$_cp" \
     "no test of it existing yet does not make it [code]"
-assert_contains "[BT3] the check offers check: test, saying the tests are test-author's" "$_cp" \
-    "test — a step whose work is writing or changing a test: the tests are test-author's."
-_f="$(jq -r '[.records[] | select(.kind == "finding" and .fields.check == "validator:test" and .state == "open") | "\(.fields.about[0])|\(.text)"] | join("\n")' "$DM" 2>/dev/null)"
+assert_contains "[BT3] the check offers check: test, saying a test is not a design part (F28: no stage named)" "$_cp" \
+    "test — a step whose work is writing or changing a test: a test is not a design part."
+_f="$(jq -r '[.records[] | select(.kind == "finding" and .fields.check == "validator:test" and .state == "open") | "\(.fields.about)|\(.text)"] | join("\n")' "$DM" 2>/dev/null)"
 assert_contains "[BT4] the answer is a finding of design's about the step" "$_f" "DSGARD-1|the step: it writes a guard test"
 assert_contains "[BT4] ...with the check's ACCEPTED IF" "$_f" "ACCEPTED IF: no step's work is writing a test"
 

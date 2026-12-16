@@ -16,9 +16,6 @@ cv_cycle:
   type: cycle
   flow:
     - cv-noop
-  exit_when:
-    all:
-      - { stage: cv-noop, field: verdict, op: eq, value: pass }
   max_iterations: 1
   on_max: continue
 

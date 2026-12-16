@@ -1,6 +1,6 @@
 # ADR-036 — Acceptance-contract teeth (mechanical SPEC↔assertion gate)
 
-**Status:** Accepted (2026-06-17); amended 2026-11-16 (#2554: a tag names one SPEC, one a line; test-author refuses tag-shaped text for two); amended 2026-07-01 (role/strategy split + preconditions);; amended 2026-11-04 (#2467: build and a test that leaves something behind); amended 2026-11-09 (#2508: every level reads a requirement's tests from its tag in the test folders, never from a list design wrote)
+**Status:** Accepted (2026-06-17); amended 2026-11-16 (#2554: a tag names one SPEC, one a line; test-author refuses tag-shaped text for two); amended 2026-07-01 (role/strategy split + preconditions);; amended 2026-11-04 (#2467: build and a test that leaves something behind); amended 2026-11-09 (#2508: every level reads a requirement's tests from its tag in the test folders, never from a list design wrote); amended 2026-12-13 (ADR-078: templates name stages; roles gone); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
 amended 2026-07-03 (#1218, ADR-046 — Level-1 SPEC-tag-presence shifts LEFT to a PRE-build
 `design-gate`; this post-build acceptance-gate retains Level-2 negative-control/tautology +
 Level-3 reachability, which cannot shift left — they need a built assertion + baseline-vs-HEAD);
@@ -1056,8 +1056,15 @@ On #1764 run 44782866204 a design step that changed `config/shape-change-paths.t
 - **Named:** `REACHABILITY FAIL untested_change <file>`, as before — to the code and the tests ("add a test that fails without the change to it"). When a step names the file the detail is `<file>@step-<n>` and the finding says "(step <n>)".
 - **Named nowhere:** `REACHABILITY FAIL unasked_change <file>`, class `unasked_change` (recoverable), event `acceptance.gate.unasked_change`. The finding says the file was put back with every test still passing, that the design names it nowhere, and "nothing asks for this change — take it out, or name what asks for it". It goes to the code only (`code-findings`): build takes the change out, or answers `not mine` and the finding reaches design through the answer handoff (ADR-068 §6). One stage is told, so no two stages get opposite instructions in one round.
 
+
+## Amendment 2026-12-12 (audit C1, ADR-077) — no stop on a terminal disposition
+
+Superseded: a loop member's `terminal` disposition no longer stops its loop, and the no-committed-changes guard (#1265) is gone from the loop. A loop ends by its records (ADR-077, amendment C1): what the acceptance gate finds wrong is a finding, and the run fails while it is open. pr-open still refuses a branch with no commits (#1265, SPEC-21).
+
 ## Enforced by
 
+- Amendment 2026-12-13 (ADR-078) → `tests/unit/stage-files-test.sh` SF6 (a template giving `roles:` is refused), SF7 (a manifest a stage runs giving a role is named)
+- Amendment 2026-12-12 (audit C1: no stop on a terminal disposition) → `tests/integration/loop-ends-by-records-test.sh` LR4 (no verdict or disposition ends a loop), LR3 (the run fails while a finding is open); `tests/unit/pr-open-zero-commits-halts-test.sh` SPEC-21 (pr-open still refuses a branch with no commits)
 - Amendment 2026-11-20 (#2575: a changed file the design names nowhere) → `tests/integration/acceptance-every-change-tested-test.sh` E1–E5 (no steps block: the old rule), E6 (#1764's leftover line is `unasked_change`), E7 (a file a step's folder or a SPEC's words name is `untested_change`, with the step's number), E8 (the finding's words; to the code only; the event), E9 (a SPEC on a.sh, a step on b.sh: b.sh is `untested_change (step 2)` to the code and the tests); `tests/unit/design-asks-for-test.sh` D1, D2, D3, D4, D5, D6, D7, D8 (was D9, D10 — #2678: a step's areas are a field of its record — `tests/unit/design-steps-one-file-test.sh` OF1, OF2) (full path, path suffix, backticks, `file:func`, link target, a step's description, shared basenames, [no-code] SPEC, WIRING, prose, design-steps.json, a function name alone, patterns, no steps, the set's type, one parser, an unmarked step line); `tests/unit/design-steps-code-only-test.sh` (was S7 — #2678: a step is a record — `tests/unit/record-reply-test.sh` P4) (design's check refuses a step line with no list marker); `scripts/lib/lint-disposition-classify.sh` (`unasked_change` is mapped)
 
 - Amendment 2026-11-16 (#2554: a tag names one SPEC, one a line) → `tests/unit/test-author-before-run-test.sh` B13 (a tag-shaped text naming two SPECs is a finding: file, line, rule), B14 (two tags side by side; one tag a label is no finding), B15 (the prompt), B16 (a new file is checked whole), B17 (only the branch's added lines, at their own numbers), B18 (text that only mentions an id is no finding), B19 (a committed branch line is read whatever the diff settings), B20 (at most 10 findings, then a count)
@@ -1074,10 +1081,10 @@ On #1764 run 44782866204 a design step that changed `config/shape-change-paths.t
 - Amendment (#951) → `tests/unit/build-acceptance-spec-feedback-test.sh` L1a–L1c (build's prompt lists every SPEC id)
 - Amendment (#956) → `tests/integration/acceptance-gate-reachability-test.sh` R1–R5; `tests/unit/acceptance-block-test.sh` TC-8–TC-13 (`acceptance_list_wiring`, path-traversal guard); `tests/unit/acceptance-gate-reachability-test.sh` #2109-B1, B2, B4, B5; `tests/unit/acceptance-gate-runs-per-file-test.sh` #2110-1 to #2110-4
 - Amendment (#1188) → `tests/unit/acceptance-negctl-test.sh` NC-G, NC-H; `tests/integration/acceptance-gate-test.sh` S8; `tests/unit/acceptance-gate-reachability-test.sh` REACH-GUARD
-- Amendment (Phase 2) → `tests/unit/acceptance-disposition-classify-test.sh`; `tests/unit/core-pipeline-cycle-acceptance-terminal-test.sh` SPEC-1, SPEC-2, SPEC-5, DECOUPLING; `tests/integration/acceptance-gate-test.sh` S6c, S8 (#2368: an advisory-only result is a pass)
+- Amendment (Phase 2) → `tests/unit/acceptance-disposition-classify-test.sh`; `tests/integration/acceptance-gate-test.sh` S6c, S8 (#2368: an advisory-only result is a pass)
 - Amendment (#1211) → `tests/integration/acceptance-gate-quiet-test.sh` SPEC-1–SPEC-4
 - Amendment (#1219) → superseded (#1583, then ADR-068/#2271); `tests/integration/acceptance-gate-test.sh` S13, S14 check that no fault is set
-- Amendment (#1265) → `tests/integration/cycle-no-committed-changes-fail-fast-test.sh`; `tests/unit/pr-open-zero-commits-halts-test.sh` SPEC-21
+- Amendment (#1265) → `tests/unit/pr-open-zero-commits-halts-test.sh` SPEC-21
 - Amendment (#1583) → `tests/integration/acceptance-gate-test.sh` S12; `tests/unit/build-acceptance-spec-feedback-test.sh` L2c, L2d (retired by #2022)
 - Amendment (#1585) → `tests/unit/acceptance-disposition-classify-test.sh` (`tautology`, `inert_wiring` recoverable); `tests/integration/acceptance-gate-test.sh` S10, S12
 - Amendment (#1660) → `tests/unit/acceptance-negctl-test.sh` NC-O, NC-P, NC-P2, NC-P3, NC-Q, NC-R; `tests/unit/acceptance-gate-reachability-test.sh` REACH-KILL-1, REACH-KILL-2; the `gtimeout` resolution: `tests/unit/timeout-cmd-test.sh` H1, `tests/unit/timeout-cmd-sites-test.sh` S6
@@ -1088,7 +1095,7 @@ On #1764 run 44782866204 a design step that changed `config/shape-change-paths.t
 - Amendment (#1711), Amendment (#2157), and the iteration-2 escalation in Amendment (#2097) → superseded by ADR-068 (#2271), which removed escalation and fault routing: `tests/unit/no-fault-routing-test.sh` R2; `tests/integration/acceptance-gate-reachability-test.sh` R6a, R6b
 - Amendment (#2022) → `tests/unit/template-simple-yaml-test.sh` SPEC-14; `tests/unit/test-author-test.sh` SPEC-1–SPEC-3; `tests/unit/lifecycle-testfile-deny-role-test.sh` SPEC-1–SPEC-3; `tests/integration/test-checks-own-run-test.sh` R1–R3 (was assertion-integrity-test.sh; #2372) SPEC-1, SPEC-2
 - Amendment (#2097) → `tests/unit/acceptance-disposition-classify-test.sh` (`not_passing_at_head` recoverable); `tests/integration/acceptance-gate-test.sh` S14
-- Amendment (#2161) → `tests/integration/acceptance-gate-v2-reader-test.sh` SPEC-1–SPEC-4; `tests/unit/gate-v2-contract-test.sh` SPEC-15; `tests/unit/core-pipeline-cycle-acceptance-terminal-test.sh`
+- Amendment (#2161) → `tests/integration/acceptance-gate-v2-reader-test.sh` SPEC-1–SPEC-3; `tests/unit/gate-v2-contract-test.sh` SPEC-15
 - Amendment (2026-09-28, a tag carries its issue) → `tests/unit/issue-scoped-spec-tags-test.sh` T1–T5
 - Amendment (2026-09-28, a signal is not a timeout) → `tests/unit/acceptance-negctl-signal-test.sh` S1–S6, S8
 - Amendment (#2234) → `tests/unit/acceptance-negctl-unreached-test.sh` U2, U8–U12
@@ -1100,3 +1107,7 @@ On #1764 run 44782866204 a design step that changed `config/shape-change-paths.t
 - Amendment (#1752 run 37920468204, the gate fails closed) → `tests/integration/acceptance-gate-fails-closed-test.sh` F1, F2, F3, F4, F6, F7 (was F5 — went with the shape floor, #2556); `tests/unit/runner-contract-lib-seam-test.sh` SPEC-6, SPEC-7
 - Amendment (#1752) → `scripts/lib/lint-bare-timeout.sh` (in `npm run lint`), proven by `tests/unit/lint-bare-timeout-test.sh` L1 (a planted bare call fails, in every command position), L2 (a hand-written probe outside the helper fails), L3–L5 (mentions, opt-outs with a reason, the test-helpers mock), L6 (the real tree passes; `npm run lint` runs it), L7 (`release.sh` is opted out with a reason); `tests/unit/timeout-cmd-test.sh` H1–H6 (the helper on a `gtimeout`-only host; `none`; the `-k` probe once per process; no binary → empty bound, rc 0), C1–C3 (the contract-lib closure and snapshot carry the helper; build's guard still loads `acceptance-block.sh`); `tests/unit/timeout-cmd-sites-test.sh` S1–S7 (each converted site bounds its command on a `gtimeout`-only host; a red acceptance testfile still yields `inert_build`)
 - Amendment (#2429) → `tests/unit/design-checks-plain-test.sh` #2429-R1 (a TESTFILE named as WIRING is refused, in plain words), #2429-R2 (a non-test WIRING file and `WIRING: none` pass); `tests/unit/acceptance-gate-reachability-test.sh` #2429-R3 (the target stays at the merge-base when it is also a TESTFILE)
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.

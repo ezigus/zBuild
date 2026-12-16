@@ -23,10 +23,8 @@ flow:
   - pr
 
 intake:
-  roles: [intake]
 
 plan:
-  roles: [planner]
   # io block present so the _TPL_STAGE_IO_* export coverage has a populated stage.
   io:
     destinations: [file, stdout]
@@ -39,11 +37,6 @@ verify_cycle:
   flow:
     - design
     - impact
-  exit_when:
-    stage: impact
-    field: verdict
-    op: eq
-    value: complete
   max_iterations: 3
   on_max: continue
 
@@ -56,11 +49,6 @@ outer_cycle:
   flow:
     - inner_cycle
     - acceptance-gate
-  exit_when:
-    stage: acceptance-gate
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
   on_max: continue
 
@@ -71,33 +59,20 @@ inner_cycle:
   flow:
     - build
     - test
-  exit_when:
-    stage: test
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
   on_max: continue
-  velocity_plateau:
-    window: 2
 
 design:
-  roles: [designer]
 
 impact:
-  roles: [impact_analyzer]
 
 build:
-  roles: [builder]
   router:
     timeout_s: 900
     max_turns: 0
 
 test:
-  roles: [tester]
 
 acceptance-gate:
-  roles: [acceptance_gate]
 
 pr:
-  roles: [pr]

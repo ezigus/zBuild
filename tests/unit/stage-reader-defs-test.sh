@@ -34,11 +34,12 @@ r_open="$(_n intake requirement RQOPEN "it opens")"
 r_limit="$(_n intake requirement RQLIMT "Do not close" '{"limit": true}')"
 r_gone="$(_n intake requirement RQGONE "it went")"; zb_rec_move "$F" intake "$r_gone" removed >/dev/null 2>&1
 r_again="$(_n intake requirement RQAGIN "judge it again")"; zb_rec_move "$F" intake "$r_again" rejudge >/dev/null 2>&1
-t_now="$(_n intake issue-text RQTEXT "the text" '{"type": "body"}')"
-t_old="$(_n intake issue-text RQOLDT "an old text" '{"type": "body"}')"; zb_rec_move "$TEST_TEMP_DIR/intake-records.json" intake "$t_old" superseded >/dev/null 2>&1
+# The issue's texts are hydrate's (audit D2/D3).
+t_now="$(_n hydrate issue-text HYTEXT "the text" '{"type": "body", "form": "body", "parts": []}')"
+t_old="$(_n hydrate issue-text HYOLDT "an old text" '{"type": "body", "form": "body", "parts": []}')"; zb_rec_move "$TEST_TEMP_DIR/hydrate-records.json" hydrate "$t_old" superseded >/dev/null 2>&1
 d_one="$(_n design design-part DSONE "a part" '{"type": "decision"}')"
-c_one="$(_n build change CHONE "a change" '{"type": "edit", "files": ["a.sh"]}')"
-s_one="$(_n test-author test TSONE "a test" '{"type": "unit", "file": "t.sh"}')"
+c_one="$(_n build change BUONE "a change" '{"type": "step-work", "step": "DSONE-1", "files": ["a.sh"]}')"
+s_one="$(_n test-author test TAONE "a test" '{"type": "test-file", "file": "t.sh", "requirements": []}')"
 for _v in r_open r_limit r_gone r_again t_now t_old d_one c_one s_one; do
     [[ -n "${!_v}" ]] || { assert_fail "[RD] the writer made $_v" "zb_rec_new_v made nothing"; }
 done
@@ -49,7 +50,7 @@ zb_reader_load requirement; assert_eq "[RD1] intake's reader loads for a require
 assert_eq "[RD1] rq: every requirement" "$r_open $r_limit $r_gone $r_again" "$(_ids "${ZB_REQUIREMENT_JQ:-}" rq)"
 assert_eq "[RD1] rq_open: open or to be judged again" "$r_open $r_limit $r_again" "$(_ids "${ZB_REQUIREMENT_JQ:-}" rq_open)"
 assert_eq "[RD1] rq_listed: ...and not a limit" "$r_open $r_again" "$(_ids "${ZB_REQUIREMENT_JQ:-}" rq_listed)"
-zb_reader_load issue-text
+zb_reader_load issue-text; assert_eq "[RD1] hydrate's reader loads for an issue text" "0" "$?"
 assert_eq "[RD1] it_current: the issue text in force, never a superseded one" "$t_now" "$(_ids "${ZB_ISSUE_TEXT_JQ:-}" it_current)"
 
 print_test_section "RD2–RD4: design's, build's, test-author's"

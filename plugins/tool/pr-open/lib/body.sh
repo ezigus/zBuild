@@ -5,53 +5,89 @@
 # The body names the issue, the goal, each work item, the files changed and the
 # test result. A finding that sent the change back was fixed before the PR; the
 # review findings that did not — low ones, and ones already there before the
-# change — are listed, each with its lens (#2433).
+# change — are listed, each with its lens (#2433), the notes grouped by the
+# reason each carries (audit D6).
 
-# Text from the design is LLM-authored and lands in a GitHub PR body: strip ANSI,
-# flatten control chars, and escape \ [ ] < > — the characters that inject
-# (a link, raw HTML). Backticks, _ and * are left alone: they are prose.
+# Text from the design is LLM-authored and lands in a GitHub PR body and
+# comments: strip ANSI, flatten control chars, escape \ [ ] < > — the characters
+# that inject (a link, raw HTML) — and stop mentions, issue links and bare links.
+# Backticks, _ and * are left alone: they are prose.
 _PR_OPEN_FINDING_JQ_DEFS='
     def esc: tostring
         | gsub("\\e\\[[0-9;?]*[A-Za-z~]"; "")
         | gsub("\\p{Cntrl}"; " ")
-        | gsub("(?<c>[\\\\\\[\\]<>])"; "\\" + .c);
+        | gsub("(?<c>[\\\\\\[\\]<>])"; "\\" + .c)
+        # As md-text.sh stops them: an @ mentions no one, a # or GH- before a
+        # digit links no issue, :// makes no link (a zero-width space after each).
+        | gsub("@"; "@\u200b") | gsub("(?<h>#|[Gg][Hh]-)(?<d>[0-9])"; .h + "\u200b" + .d) | gsub("://"; ":\u200b//");
 '
 
-# _pr_open_review_findings <lens-result>... — one line per finding in the lens
-# results, escaped like plan text.
+# _pr_open_review_findings <lens-records>... — one line per finding in the
+# lenses' records, escaped like plan text: the findings first, then the notes
+# under one heading per reason (audit D6), in one jq.
+# shellcheck source=../../../../scripts/lib/secret-patterns.sh
+declare -F zbuild_mask_secrets_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/secret-patterns.sh"
+# shellcheck source=../../../../scripts/lib/record-jq.sh
+declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-jq.sh"
 _pr_open_review_findings() {
-    local f
-    for f in "$@"; do
-        [[ -s "$f" ]] || continue
-        jq -r "${_PR_OPEN_FINDING_JQ_DEFS}"'(.name // "a") as $n | (.findings // [])[]?
-            | "- \($n | esc) lens, \(.severity | esc)\(if .introduced == false then ", already there before the change" else "" end): \(.message | esc) (\(.file | esc)\(if .line then ":\(.line)" else "" end))"' \
-            "$f" 2>/dev/null || true
-    done
+    local f; local -a fs=()
+    for f in "$@"; do [[ -s "$f" ]] && fs+=("$f"); done
+    (( ${#fs[@]} )) || return 0
+    # #2679: a lens's open findings, notes (audit C1) and suspicions, from its records.
+    jq "${ZB_REC_RULES_ARGS[@]}" -rn "${_PR_OPEN_FINDING_JQ_DEFS}$ZB_REC_JQ"'[inputs | ((.by // "") | ltrimstr("lens-")) as $n
+        | .records[]? | select(rec_isfinding and (.fields.type | IN("finding", "note", "suspicion")) and rec_live)
+        | {r: (if .fields.type != "note" then "" else .fields.reason // (if .fields.introduced == false then "already there before this change" else "" end) end),
+           l: "- \($n | esc) lens, \(.fields.severity | esc)\(if .fields.type == "suspicion" then ", suspected" else "" end): \(rec_words | esc) (\((.fields.quote // "") | split(" | ")[0] | esc))"}]
+        | ["", "already there before this change", "below the bar", "no bar set"] as $k
+        | . as $all | ($k + ([$all[].r] | unique - $k))[] as $r | [$all[] | select(.r == $r) | .l]
+        | select(length > 0) | (if $r == "" then empty else (($r[:1] | ascii_upcase) + $r[1:] + ":" | esc) end), .[]' \
+        "${fs[@]}" 2>/dev/null || true
+}
+
+# _pr_open_person_comment <pr_url> <issue> <review_lines> <questions> — what
+# the run left for a person (audit C1, decided with the user 2026-12-12): the
+# review notes no stage of the run fixes (problems not held against the change,
+# such as ones already there before it) and the questions, as a comment on the
+# PR and on the issue. Nothing left: no comment. A refused comment is warned and
+# named in _PR_OPEN_COMMENTS_REFUSED for the stage's result, never the stage's
+# failure: the PR body holds the same.
+_pr_open_person_comment() {
+    local url="$1" issue="$2" lines="$3" qs="$4" body
+    _PR_OPEN_COMMENTS_REFUSED=""
+    [[ -n "$lines" || -n "$qs" ]] || return 0
+    body="**For a person to assess:** the review findings this run left open, and its questions. Some were already broken before the PR ran."
+    [[ -n "$lines" ]] && body+=$'\n\n'"$lines"
+    [[ -n "$qs" ]] && body+=$'\n\n'"$qs"
+    # A secret a lens repeats never leaves the machine (secret-patterns.sh).
+    zbuild_mask_secrets_v body "$body"; body="${body//<secret>/\\<secret\\>}"
+    if [[ -n "$url" ]] && ! gh pr comment "$url" --body "$body" >/dev/null 2>&1; then
+        warn "pr_open: the comment on $url was refused"; _PR_OPEN_COMMENTS_REFUSED+="${_PR_OPEN_COMMENTS_REFUSED:+, }$url"
+    fi
+    if [[ "$issue" =~ ^[1-9][0-9]*$ ]] && ! gh issue comment "$issue" --body "$body" >/dev/null 2>&1; then
+        warn "pr_open: the comment on issue #$issue was refused"; _PR_OPEN_COMMENTS_REFUSED+="${_PR_OPEN_COMMENTS_REFUSED:+, }issue #$issue"
+    fi
+    return 0
 }
 
 # The questions the run could not settle (#2508, #2571, ADR-040, ADR-069
-# §12): design's, read from the design, and every other stage's, from its
-# result's data.unclear — each found among the earlier outputs by what it
-# contains (#2364): one list of them, each read by the shell (ADR-065). A result
+# §12): every stage's, design's included, from its result's data.unclear —
+# each found among the earlier outputs by what it contains (#2364), read by
+# the shell (ADR-065). A result
 # is read by the rule the run-status comment reads it (zb_unclear_result_ok):
 # a stage result of this run, of bounded size (#2571 review).
 # shellcheck source=../../../../scripts/lib/unclear.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../../scripts/lib/unclear.sh"
 # _pr_open_questions — the questions section, or nothing.
 _pr_open_questions() {
-    local d="" f t start="${state_dir:+$state_dir/runtime/run-start}"
+    local f start="${state_dir:+$state_dir/runtime/run-start}"
     local -a all=() res=()
     declare -F _eo_candidates_v >/dev/null 2>&1 || return 0
     _eo_candidates_v all "${artifact_dir:-${artifacts_dir:-}}" "${state_dir:-}"
     for f in ${all[@]+"${all[@]}"}; do
         [[ -n "$f" && -s "$f" ]] || continue
-        if [[ "$f" == *.json ]]; then zb_unclear_result_ok "$f" "$start" && res+=("$f"); continue; fi
-        # The design: the first output with an ```acceptance block, as
-        # earlier_acceptance_contract finds it.
-        if [[ -n "$d" ]] || ! _zb_unclear_read_v t "$f"; then continue; fi
-        [[ "$t" == '```acceptance'* || "$t" == *$'\n''```acceptance'* ]] && d="$f"
+        [[ "$f" == *.json ]] && zb_unclear_result_ok "$f" "$start" && res+=("$f")
     done
-    zb_unclear_markdown "$d" ${res[@]+"${res[@]}"}
+    zb_unclear_markdown ${res[@]+"${res[@]}"}
 }
 
 # _pr_open_compose_body <issue> <plan_json> <test_outcome> <files_changed>

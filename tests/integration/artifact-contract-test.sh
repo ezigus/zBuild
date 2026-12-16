@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: A3 artifact contract check — a plugin declares an output and writes
-# nothing → plugin.contract.violated event + synthetic findings.json.
+# nothing → plugin.contract.violated event + the try marked broken (no findings file, audit F26).
 # ARCHITECTURE.md §2.
 #
 # #1906: the check used to be gated on provides.artifact_type being declared.
@@ -75,6 +75,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$A3_PLUGINS/agent/noartifact/manifest.yaml"
 cat > "$A3_PLUGINS/agent/noartifact/plugin.sh" <<'EOF'
 noartifact_run() {
     # Intentionally does NOT write artifacts/intake-findings.json
@@ -108,6 +109,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$A3_PLUGINS/agent/security-lens/manifest.yaml"
 cat > "$A3_PLUGINS/agent/security-lens/plugin.sh" <<'EOF'
 sl_run() {
     _d="${ZBUILD_ARTIFACT_DIR:-$(dirname "${2:-/tmp/x}")/artifacts}"
@@ -135,6 +137,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$A3_PLUGINS/tool/output/manifest.yaml"
 cat > "$A3_PLUGINS/tool/output/plugin.sh" <<'EOF'
 out_run() {
     _d="${ZBUILD_ARTIFACT_DIR:-$(dirname "${2:-/tmp/x}")/artifacts}"
@@ -160,6 +163,7 @@ install_template_overlay "$OVERLAY_REPO" artifact-contract-minimal
 # Runner is expected to fail (non-zero) on contract violation, but the
 # behaviour under test is event emission, not the exit code itself. Tolerate
 # non-zero with `|| true` rather than capturing an unused rc.
+zb_test_end_stages "$A3_PLUGINS"   # release and persist run (ADR-078 §3)
 ( cd "$OVERLAY_REPO" && ZBUILD_PLUGINS_ROOT="$A3_PLUGINS" \
     ZBUILD_STATE_DIR="$A3_STATE_DIR" \
     ZBUILD_EVENTS_DIR="$A3_EVENTS_DIR" \
@@ -179,17 +183,12 @@ else
     assert_fail "events.jsonl created for contract violation run"
 fi
 
-# ─── Assert synthetic findings.json exists with blocking finding ──────────────
-# Written to artifacts/<stage>-<plugin_id>-contract-violated-findings.json so the output
-# plugin's aggregator (which reads artifacts/*-findings.json) picks it up.
-a3_findings="$A3_STATE_DIR/artifacts/intake-intake-contract-violated-findings.json"
-assert_file_exists "synthetic findings.json created" "$a3_findings"
-
-if [[ -f "$a3_findings" ]]; then
-    blocking_count="$(jq '[.findings[] | select(.severity == "blocking")] | length' \
-        "$a3_findings" 2>/dev/null || echo 0)"
-    assert_eq "synthetic findings.json has exactly 1 blocking finding" "1" "$blocking_count"
-fi
+# ─── Audit F26 (#2745): no findings file; the try is marked broken ─────────────
+# The violation is said by the event (above) and the broken marker; the old
+# <stage>-<plugin>-contract-violated-findings.json is no longer written.
+assert_eq "[F26] no contract-violated findings file is written" "none" \
+    "$(ls "$A3_STATE_DIR/artifacts/"*contract-violated-findings.json 2>/dev/null || echo none)"
+assert_file_exists "[F26] the try is marked broken" "$A3_STATE_DIR/runtime/artifact-contract-violated"
 
 # ─── Assert the event names the correct plugin and artifact type ──────────────
 if [[ -f "$A3_EVENTS_JSONL" ]]; then
@@ -249,6 +248,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$B_PLUGINS/agent/noartifact-nopaths/manifest.yaml"
 cat > "$B_PLUGINS/agent/noartifact-nopaths/plugin.sh" <<'EOF'
 noartifact_nopaths_run() {
     _d="${ZBUILD_ARTIFACT_DIR:-$(dirname "${2:-/tmp/x}")/artifacts}"
@@ -263,6 +263,7 @@ cp "$A3_PLUGINS/tool/output/manifest.yaml"        "$B_PLUGINS/tool/output/"
 cp "$A3_PLUGINS/tool/output/plugin.sh"            "$B_PLUGINS/tool/output/"
 
 # Same as A3 above: assertion is event-based, exit code is not under test.
+zb_test_end_stages "$B_PLUGINS"   # release and persist run (ADR-078 §3)
 ( cd "$OVERLAY_REPO" && ZBUILD_PLUGINS_ROOT="$B_PLUGINS" \
     ZBUILD_STATE_DIR="$B_STATE_DIR" \
     ZBUILD_EVENTS_DIR="$B_EVENTS_DIR" \

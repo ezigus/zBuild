@@ -101,7 +101,7 @@ _gate() {
     local repo="$1" st="$1/.zbuild-state"
     mkdir -p "$st/artifacts" "$st/events"
     cp "$DF" "$st/artifacts/design-records.json"
-    printf '{"inputs":{"design":"%s"}}\n' "$st/artifacts/design-records.json" > "$st/stage-inputs.json"
+    zb_test_stage_index "$st/stage-inputs.json" "$st/artifacts"
     : > "$st/events/events.jsonl"
     ( cd "$repo" || exit 1
       export ZBUILD_EVENTS_DIR="$st/events" ZBUILD_EVENTS_JSONL="$st/events/events.jsonl"
@@ -135,7 +135,7 @@ source "$REPO_ROOT/scripts/lib/acceptance-disposition.sh"
 assert_eq "[U4] the class unclaimed_code is recoverable in the disposition table" "recoverable" \
     "$(_ag_failure_class_disposition unclaimed_code)"
 assert_contains "[U4] ...and listed in the manifest's valid_failure_classes" \
-    "$(sed -n '/valid_failure_classes:/,/tier_default/p' "$REPO_ROOT/plugins/tool/test/manifest.yaml")" \
+    "$(sed -n '/valid_failure_classes:/,/tier_default/p' "$REPO_ROOT/config/stages/test.yaml")" \
     "- unclaimed_code"
 
 R5="$(_repo unclaimed-u4b scripts/x.sh tests/a-test.sh)"

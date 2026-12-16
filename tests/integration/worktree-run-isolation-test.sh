@@ -42,7 +42,6 @@ setup_test_env "worktree-run-isolation"
 # issue's state branch. Only identity positions and the strings DERIVED from
 # them are swept — a bare number elsewhere is not an identity.
 _ZB_ID="$(zb_test_issue)"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 # Keep worktrees in the sandbox rather than the developer's real ~/.zbuild.
 export ZBUILD_RUN_ROOT="$TEST_TEMP_DIR/runroot"
 
@@ -54,8 +53,8 @@ HOME_DIR="$TEST_TEMP_DIR/home"; mkdir -p "$HOME_DIR/.zbuild"
 # stage cannot exhibit a defect that only appears when the NEXT stage runs.
 TARGET="$(setup_git_temp_repo target)"
 install_template_overlay "$TARGET" runner-state-dir-minimal
-mock_plugin_factory "intake" "agent" 0 "" "" >/dev/null
-mock_plugin_factory "build"  "agent" 0 "" "" >/dev/null
+mock_plugin_factory "intake" "agent" 0 "" >/dev/null
+mock_plugin_factory "build"  "agent" 0 "" >/dev/null
 
 # #2367: the engine puts the run on its branch before any stage runs.
 WORK_BRANCH="zbuild/issue-$_ZB_ID"
@@ -104,7 +103,7 @@ run_pipeline() {
         ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" \
         ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
         ZBUILD_RUN_ROOT="$ZBUILD_RUN_ROOT" \
-        ZBUILD_CYCLES_ENABLED=0 ZBUILD_CONTRACT_VALIDATOR=warn \
+        ZBUILD_CYCLES_ENABLED=0 \
         ZBUILD_RUN_ID="$run_id" HOME="$HOME_DIR" PATH="$PATH" "$@" \
         bash "$RUNNER" --issue "$_ZB_ID" --no-resume --template runner-state-dir-minimal ) >/dev/null 2>&1
     return $?

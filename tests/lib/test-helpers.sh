@@ -49,8 +49,7 @@ export ZBUILD_TEST_EXEC_ACTIVE=1
 
 # The vision admission gate (ADR-049 / #1360) enforces a conforming vision doc by
 # default. Fixture-based tests spin up temp repos with no vision doc and are not
-# testing vision, so they must opt out — same hermeticity precedent as
-# ZBUILD_CONTRACT_VALIDATOR. Tests that DO exercise the gate set the mode inline
+# testing vision, so they must opt out. Tests that DO exercise the gate set the mode inline
 # per-case, which overrides this default. Real (non-test) runs never source this
 # file, so dogfood-on-zbuild still enforces against the real .zbuild/vision.md.
 export ZBUILD_VISION_GATE="${ZBUILD_VISION_GATE:-off}"
@@ -330,7 +329,7 @@ assert_file_not_exists() {
 _ZB_TEST_ISOLATED_VARS=(
     ZBUILD_STATE_ROOT ZBUILD_STATE_DIR ZBUILD_ARTIFACT_DIR ZBUILD_STATE_FILE
     ZBUILD_DATA_ROOT ZBUILD_RUN_ROOT ZBUILD_POOL_ROOT ZBUILD_SCRATCH_ROOT
-    ZBUILD_WORKTREE_ROOT ZBUILD_STAGE_INPUTS ZBUILD_STAGE_BLOCKS
+    ZBUILD_WORKTREE_ROOT ZBUILD_STAGE_INPUTS ZBUILD_STAGE_BLOCKS ZBUILD_STAGE_FILE ZBUILD_STAGES_ROOT
     ZBUILD_CYCLE_FEEDBACK_DIR ZBUILD_NEGCTL_ARTIFACT_DIR
     ZBUILD_RUN_START_MARKER ZBUILD_EVENTS_DIR ZBUILD_EVENTS_JSONL
     ZBUILD_MEMORY_DB ZBUILD_CACHE_DIR ZBUILD_COST_LEDGER ZBUILD_ROUTER_TOOL_USES_FILE ZBUILD_ROUTER_OPENED_FILE ZBUILD_ROUTE_CALL ZBUILD_ROUTE_BASE_CODE
@@ -418,6 +417,9 @@ setup_test_env() {
     # ADR-005: a run's issue claim never reaches GitHub from a test — NO_GITHUB
     # skips it, and a test that unsets NO_GITHUB still claims on a local store.
     export ZBUILD_CLAIM_BACKEND=local-fs ZBUILD_CLAIM_STORE="$TEST_TEMP_DIR/claim-store"
+    # ADR-078: the test's own stages folder, the repository's stage files linked
+    # in; a test plugin made later adds its own (zb_test_stages), in any shell.
+    zb_test_stages_root
 
     # ADR-067 §8: a stage that calls a model composes its prompt with the
     # engine's three blocks, which plugin_hook_call writes at dispatch. A test
@@ -465,3 +467,7 @@ source "${BASH_SOURCE[0]%/*}/test-helpers-mocks.sh"
 source "${BASH_SOURCE[0]%/*}/test-helpers-run.sh"
 # shellcheck source=./test-helpers-repos.sh
 source "${BASH_SOURCE[0]%/*}/test-helpers-repos.sh"
+# shellcheck source=./record-fixtures.sh
+source "${BASH_SOURCE[0]%/*}/record-fixtures.sh"
+# shellcheck source=./stage-fixtures.sh
+source "${BASH_SOURCE[0]%/*}/stage-fixtures.sh"

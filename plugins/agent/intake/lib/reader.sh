@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# plugins/agent/intake/lib/reader.sh — intake's requirements, limits and issue texts, read by their fields: intake's
+# plugins/agent/intake/lib/reader.sh — intake's requirements and limits, read by their fields: intake's
 # reader, declared in its manifest and handed by the engine to every stage
 # (zb_reader_load; decided with the user 2026-12-07). Every other stage reads
 # these records through it, never a copy of its own.
@@ -15,16 +15,12 @@ declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../..
 # its own program (no process of its own), named by kind (a stage names no
 # other stage, ADR-055 §1): rq a requirement (a limit too), rq_open one still
 # to be met (open, or to be judged again), rq_listed one of those that is not a
-# limit; it_current the issue text in force.
+# limit. (The issue's texts are hydrate's: plugins/tool/hydrate/lib/reader.sh.)
 # shellcheck disable=SC2034  # read by other stages, after zb_reader_load
 ZB_REQUIREMENT_JQ='def rq: .kind == "requirement";
 def rq_open: rq and (.state == "open" or .state == "rejudge");
 def rq_listed: rq_open and .fields.limit != true;
 '
-# shellcheck disable=SC2034  # read by other stages, after zb_reader_load
-ZB_ISSUE_TEXT_JQ='def it_current: .kind == "issue-text" and .state == "current";
-'
-
 # acceptance_requirements_list <intake-records.json>  (#2306, ADR-070 §4; #2678)
 # The issue's requirements as every stage is shown them: one `- <id>: <text>`
 # line each, in order — intake's requirement records not removed, each in its
@@ -34,7 +30,7 @@ acceptance_requirements_list() {
     local f="${1:-}"
     [[ -n "$f" && -s "$f" ]] || return 0
     # #2550 (ADR-070 §1): a limit is not a requirement — acceptance_limits_list.
-    jq -r "$ZB_REC_JQ"'.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit != true) | "- \(.id): \(rec_words)"' "$f" 2>/dev/null || true
+    jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit != true) | "- \(.id): \(rec_words)"' "$f" 2>/dev/null || true
 }
 
 # acceptance_limits_list <intake-records.json>  (#2550, ADR-070 §1; #2678)
@@ -43,13 +39,14 @@ acceptance_requirements_list() {
 acceptance_limits_list() {
     local f="${1:-}"
     [[ -n "$f" && -s "$f" ]] || return 0
-    jq -r "$ZB_REC_JQ"'.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit == true) | "- \(.id): \(rec_words)"' "$f" 2>/dev/null || true
+    jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit == true) | "- \(.id): \(rec_words)"' "$f" 2>/dev/null || true
 }
 
 # acceptance_terms_v <var> <intake result> — the issue's ## Terms, word for word (#2555, ADR-070; #2678: in intake's result, data.terms); no fork without them.
 acceptance_terms_v() {
     local -n _atv="$1"; local _atc=""; _atv=""; [[ -n "${2:-}" && -s "$2" ]] || return 0
-    IFS= read -r -d '' _atc < "$2" || true; [[ "$_atc" == *'"terms"'* ]] && _atv="$(jq -r '.data.terms // empty' "$2" 2>/dev/null)"; return 0; }
+    IFS= read -r -d '' _atc < "$2" || true; [[ "$_atc" == *'"terms"'* ]] && _atv="$(jq -r '.data.terms // empty' "$2" 2>/dev/null)"; return 0
+}
 
 # shellcheck source=../../../../scripts/lib/earlier-output.sh
 declare -F earlier_outputs_with_json >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/earlier-output.sh"

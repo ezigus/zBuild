@@ -1,0 +1,20 @@
+id: cycle-two-gates
+name: A loop of two gates
+defaults:
+  strategy: fanout
+
+build-test-cycle:
+  type: cycle
+  description: "Two gates"
+  flow:
+    - gate-a
+    - gate-b
+  max_iterations: 5
+  on_max: continue
+
+gate-a:
+
+gate-b:
+
+flow:
+  - build-test-cycle

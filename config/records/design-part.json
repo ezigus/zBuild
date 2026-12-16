@@ -3,6 +3,7 @@
   "initial": "proposed",
   "states": ["proposed", "removed"],
   "closed": ["removed"],
+  "gone": ["removed"],
   "moves": [
     {"from": ["proposed"], "to": "removed"},
     {"from": ["removed"], "to": "proposed"}

@@ -2,7 +2,7 @@
 # tests/unit/merge-v2-result-test.sh
 # Contract v2 result assertions for the merge plugin (issue #1849).
 # SPEC coverage:
-#   [SPEC-1]  manifest provides declares result_contract:3, role:merge_executor
+#   [SPEC-1]  manifest provides declares result_contract:3; the merge stage runs the merge plugin (was role:merge_executor; ADR-078)
 #   [SPEC-2]  merge/config valid_verdicts updated to [pass, error]
 #   [SPEC-3]  merge-result.json carries result_contract:3, verdict=pass, disposition:complete, reason
 #   [SPEC-4]  merge-result.json carries result_contract:3, verdict=pass, data.mode=pr_fallback on fallback paths
@@ -37,18 +37,18 @@ export ZBUILD_RUN_ID="merge-v2-result-test-$$"
 mkdir -p "$ZBUILD_EVENTS_DIR"
 : > "$ZBUILD_EVENTS_JSONL"
 
-MERGE_MANIFEST="$REPO_ROOT/plugins/tool/merge/manifest.yaml"
+MERGE_MANIFEST="$REPO_ROOT/config/stages/merge.yaml"
+MERGE_MANIFEST_CODE="$REPO_ROOT/plugins/tool/merge/manifest.yaml"   # its code (ADR-078 §2)
 
 # ─── SPEC-1: manifest provides declares result_contract:3, role ──────────────
 # plugin.result is an engine-owned event (ADR-001 §"Declared events"); the
 # manifest no longer declares it under provides.events (#1951/SPEC-4).
 print_test_section "SPEC-1: manifest provides declares result_contract:3, role:merge_executor"
 
-_prov_rc="$(awk '/^provides:/{f=1} f && /result_contract:/{print $2; exit}' "$MERGE_MANIFEST" || echo '')"
+_prov_rc="$(awk '/^provides:/{f=1} f && /result_contract:/{print $2; exit}' "$MERGE_MANIFEST_CODE" || echo '')"
 assert_eq "[SPEC-1] manifest provides.result_contract is 3 (#2366)" "3" "$_prov_rc"
+assert_eq "[SPEC-1] the merge stage's file runs the merge plugin" "merge" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/merge.yaml")"
 
-_prov_role="$(awk '/^provides:/{f=1} f && /^[[:space:]]*role:/{print $2; exit}' "$MERGE_MANIFEST" || echo '')"
-assert_eq "[SPEC-1] manifest provides.role is merge_executor" "merge_executor" "$_prov_role"
 
 # ─── SPEC-2: a contract-3 stage declares no verdict words (#2366) ───────────
 print_test_section "SPEC-2: no valid_verdicts (#2366)"
@@ -75,10 +75,10 @@ _has_primary="$(grep -v '^#' "$MERGE_MANIFEST" | grep -c 'primary:[[:space:]]*tr
 # ─── SPEC-28: hooks has only run:, no cleanup: ───────────────────────────────
 print_test_section "SPEC-28: hooks section has only run:, no cleanup:"
 
-_has_cleanup="$(grep -v '^#' "$MERGE_MANIFEST" | grep -c '^[[:space:]]*cleanup:' || true)"
+_has_cleanup="$(grep -v '^#' "$MERGE_MANIFEST_CODE" | grep -c '^[[:space:]]*cleanup:' || true)"
 assert_eq "[SPEC-28] manifest hooks has no cleanup:" "0" "$_has_cleanup"
 
-_has_run="$(grep -v '^#' "$MERGE_MANIFEST" | grep -c '^[[:space:]]*run:[[:space:]]*merge_run' || true)"
+_has_run="$(grep -v '^#' "$MERGE_MANIFEST_CODE" | grep -c '^[[:space:]]*run:[[:space:]]*merge_run' || true)"
 [[ "$_has_run" -gt 0 ]] \
     && assert_pass "[SPEC-28] manifest hooks has run: merge_run" \
     || assert_fail "[SPEC-28] manifest hooks has run: merge_run" "missing"
@@ -86,6 +86,8 @@ _has_run="$(grep -v '^#' "$MERGE_MANIFEST" | grep -c '^[[:space:]]*run:[[:space:
 # ─── Plugin behavior setup ────────────────────────────────────────────────────
 # shellcheck source=../../plugins/tool/merge/plugin.sh
 source "$REPO_ROOT/plugins/tool/merge/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=merge
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 
@@ -109,11 +111,7 @@ _make_state() {
     # The engine's index (lifecycle.sh exports ZBUILD_STAGE_INPUTS for every
     # dispatched stage, pr-delivery included) is the only way a declared input
     # reaches the plugin.
-    if [[ -n "$gate" ]]; then
-        printf '{"inputs":{"gate_aggregator_result":"%s"}}\n' "$d/artifacts/gate-aggregator-result.json" > "$d/stage-inputs.json"
-    else
-        printf '{"inputs":{}}\n' > "$d/stage-inputs.json"
-    fi
+    zb_test_stage_index "$d/stage-inputs.json" "$d/artifacts"
     case "${gate:-}" in pass) printf yes ;; "") : ;; *) printf no ;; esac > "$d/loops-passed"
     printf '%s/pipeline-state.json' "$d"
 }

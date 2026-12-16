@@ -8,8 +8,8 @@
 #   - a done one's quote must be a line this branch added, in a file in the
 #     step's areas; a not-needed one gives its reason;
 #   - each done one build's check call has not judged since its latest change
-#     is judged by that call, as its own persona, in the record form: it notes
-#     the change record (holds) or raises a finding about it (check:
+#     is judged by that call, as its own persona, in the record form: it states
+#     holds on the change record or raises a finding about it (check:
 #     validator:step); a finding of the check it does not raise again is closed;
 #   - one moved to not-mine waits on design: build's finding about the step is
 #     the hand-off, and the step is not judged until build changes it again.
@@ -68,21 +68,18 @@ _build_steps_check() {
                 R) refused[$_a]=1; _BUILD_STEP_VAL=$((_BUILD_STEP_VAL + 1)) ;;
                 # What the trace check reads (_build_trace_check), in this one read.
                 TH) _BUILD_TRACE_PRE+="H"$'\t'"$_a"$'\n' ;;
-                TN) _BUILD_TRACE_PRE+="N"$'\t'"$_a"$'\n' ;;
             esac
-        done < <(jq -r "$ZB_REC_JQ"'def one: gsub("[\u0000-\u001f]"; " ");
+        done < <(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'def one: gsub("[\u0000-\u001f]"; " ");
             . as $d
             | (.records[]? | select(.kind == "change" and (.fields.step // "") != "")
               | ["C", .fields.step, .id, .state, (rec_words | one), (.fields.quote // "" | one),
                  (if rec_held($d; "validator:") then "1" else "" end)] | join("\u001f")),
-            (.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | .fields.about[]? | "H\u001f\(.)"),
-            (.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step") | "R\u001f\(.fields.about[0] // "")"),
+            (.records[]? | select(rec_isfinding and rec_live and .fields.type == "handed") | (.fields.about | strings) | "H\u001f\(.)"),
+            (.records[]? | select(rec_isfinding and rec_live and .fields.check == "validator:step") | "R\u001f\([(.fields.about | strings)][0] // "")"),
             ((.records // []) as $r
-             | ([$r[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | .fields.about[]?] as $a
-                | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
-                | "TH\u001f" + (.text | split(" traces to no design step")[0] | gsub("[\t\n\u001f]"; " "))),
-               (($r[] | select(.kind == "change") | .fields.quote // empty), (.answers[]? | select(.state == "fixed") | .quote // empty)
-                | "TN\u001f" + (tostring | gsub("[\t\n\u001f]"; " "))))' "$rec" 2>/dev/null)
+             | [$r[] | select(rec_isfinding and rec_live and .fields.type == "handed") | (.fields.about | strings)] as $a
+             | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
+             | "TH\u001f" + (.text | split(" traces to no design step")[0] | gsub("[\t\n\u001f]"; " ")))' "$rec" 2>/dev/null)
         _BUILD_TRACE_PRE_FOR="$rec"
     fi
     zbuild_resolve_merge_base_v base "$repo" 2>/dev/null || true
@@ -104,8 +101,8 @@ _build_steps_check() {
         fi
         case "$st" in
             not-mine)
-                [[ -n "${handed[$sid]+x}" ]] || _bstep_find "$cid moves step $sid to not-mine, and no finding of yours says what design must settle: raise one, about: $sid, kinds: design-part" "$cid"
-                _BUILD_STEP_LINES+=("$sid: not-mine — $txt (waits on design)"); continue ;;
+                [[ -n "${handed[$sid]+x}" ]] || _bstep_find "$cid moves step $sid to not-mine, and no finding of yours says what the design must settle: raise one, about: $sid, fix: design-part" "$cid"
+                _BUILD_STEP_LINES+=("$sid: not-mine — $txt (waits on the design)"); continue ;;
             done) : ;;
             *) _bstep_find "$cid: step $sid is $st, not done: do it, and answer it done (the step: ${_BUILD_STEP_DESC[n-1]})" "$cid"
                _BUILD_STEP_LINES+=("$sid: $st"); continue ;;
@@ -279,7 +276,7 @@ _build_change_digests() {
 
 # _build_steps_judge <repo> <art> <tier> <n…> — build's check call on the
 # change records of steps <n…>, in the record form through the one take. Its
-# note (holds) or finding stands on each; one of its findings it does not raise
+# status (holds) or finding stands on each; one of its findings it does not raise
 # again is closed.
 _build_steps_judge() {
     local repo="$1" ad="${2%/}" tier="$3" rec="${2%/}/build-records.json" n sid ids="" list="" msg view framed rc=0 w l capped="" changed=""
@@ -288,8 +285,8 @@ _build_steps_judge() {
     local -A _bsj_cid=(); local vids="" _k _v
     while IFS=$'\x1f' read -r _k _v; do
         if [[ "$_k" == $'\x1e' ]]; then vids="$_v"; else [[ -n "${_bsj_cid[$_k]+x}" ]] || _bsj_cid[$_k]="$_v"; fi
-    done < <(jq -r '(.records[]? | select(.kind == "change" and (.fields.step // "") != "") | "\(.fields.step)\u001f\(.id)"),
-        "\u001e\u001f\([.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step") | .id] | join(" "))"' "$rec" 2>/dev/null)
+    done < <(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'(.records[]? | select(.kind == "change" and (.fields.step // "") != "") | "\(.fields.step)\u001f\(.id)"),
+        "\u001e\u001f\([.records[]? | select(rec_isfinding and rec_live and .fields.check == "validator:step") | .id] | join(" "))"' "$rec" 2>/dev/null)
     for n in "$@"; do
         sid="${_BSL[$n]}"
         ids+=" ${_bsj_cid[$sid]:-}"
@@ -335,7 +332,7 @@ _build_steps_judge() {
     local _bsv=""; IFS= read -r -d '' _bsv 2>/dev/null < "$rec" || true
     _BUILD_STEP_VAL=0   # a file that names no such check holds none of its findings: no jq (ADR-065)
     [[ "$_bsv" == *'"check":"validator:step"'* ]] && \
-        _BUILD_STEP_VAL="$(jq '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step")] | length' "$rec" 2>/dev/null || echo 0)"
+        _BUILD_STEP_VAL="$(jq "${ZB_REC_RULES_ARGS[@]}" "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and .fields.check == "validator:step")] | length' "$rec" 2>/dev/null || echo 0)"
     # The check says it ran, what it judged and what it refused (its manifest's
     # build.steps.checked).
     local -a _bsj_n=(); read -ra _bsj_n <<< "$ids"
@@ -344,29 +341,30 @@ _build_steps_judge() {
 }
 
 
-# _bsj_hold <ops> — the check call's rules (the take's hook): a note on each
-# change record it was shown (holds), or a finding about it naming why and an
+# _bsj_hold <ops> — the check call's rules (the take's hook): its status on
+# each change record it was shown (holds), or a finding about it naming why and an
 # ACCEPTED IF; nothing else.
 _bsj_hold() {
     local out
     local _bf=/dev/null; [[ -s "${_BSJ_REC:-}" ]] && _bf="$_BSJ_REC"
-    out="$(jq -r --arg ids "$_BSJ_IDS" --slurpfile f "$_bf" "$_ZB_REC_HOLD_JQ"'
-        # A refusal of a step it refused before stays that one finding (review on #2718).
-        ([($f[0] // {}).records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step")
-          | {key: (.fields.about[0] // ""), value: .id}] | from_entries) as $have
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "$_BSJ_IDS" --slurpfile f "$_bf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
+        # A refusal is the same claim raised again (audit A2): it stands, a
+        # closed or overturned one is never raised again under its id (D-3).
+        ([($f[0] // {}).records[]? | select(rec_isfinding and .fields.check == "validator:step")]) as $mine
         | reduce .[] as $o ({ops: [], hard: [], soft: [], raised: []};
-          if $o.op == "note" and ($ids | contains(" \($o.id) ")) then
-            if ($o.note.text // "" | test("^\\s*holds"; "i")) then .ops += [$o]
-            else .soft += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"] end
-          elif $o.op == "new" and $o.kind == "finding" then
-            (($o.fields.about // [])[0] // "") as $a
-            | if ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the answers shown, about: <its id>"]
+          # Its status on a change record it finds right (audit A2: no notes).
+          if $o.op == "answer" and $o.state == "holds" and ($ids | contains(" \($o.id) ")) then .ops += [$o]
+          elif $o.op == "new" and ($o | rec_isfinding) then
+            ($o | f_about[0] // "") as $a
+            | if ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the answers shown: about: <its id>"]
               elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for the answer to hold"]
-              elif $have[$a] != null then .raised += [{about: $a, check: "validator:step"}]
-              else .ops += [$o | .fields = (.fields + {type: "own-check", check: "validator:step", kinds: ["change"]})] | .raised += [{about: $a, check: "validator:step"}] end
-          else .hard += ["line \($o.line): the check notes an answer it finds right (holds) or raises a finding about it; nothing else"] end)
+              # A finding of the check is for the change.
+              else ($o | .fields = (.fields + {type: "own-check", check: "validator:step", fix: "change"})) as $n
+                | .raised += [{about: $a, check: "validator:step", claim: ($n | f_claim)}]
+                | .ops += [$n | rec_raise($mine) | if .op == "move" then . + {line: $o.line} else . end] end
+          else .hard += ["line \($o.line): the check states holds on an answer it finds right or raises a finding about it; nothing else"] end)
         # ADR-072 §3: a bad line, or an answer with no verdict, costs only its own item.
-        | . as $s | .left = [$ids | split(" ")[] | select(. != "") | select(. as $i | (($s.ops | any(.id == $i or (.fields.about // [])[0] == $i)) or ($s.raised | any(.about == $i))) | not)]
+        | . as $s | .left = [$ids | split(" ")[] | select(. != "") | select(. as $i | (($s.ops | any(.id == $i or [(.fields.about | strings)][0] == $i)) or ($s.raised | any(.about == $i))) | not)]
         | .soft += [.left[] | "\(.) has no answer: holds, or a finding about it"]
         | holdout([(.raised | tojson), (.left | join(" "))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
@@ -392,7 +390,7 @@ what the step says but breaks one of those SPECs does not hold.
 
 Answer each of build's answers (its change records, by their ids), one block
 each, a blank line after each:
-<its id>: done — holds
+<its id>: holds — <why it holds>
 or a finding about it:
 BUCHCK: open — <what the step asks that the line or the reason does not show> — ACCEPTED IF: <the step, in its own words>
 about: <its id>

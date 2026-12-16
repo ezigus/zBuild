@@ -12,9 +12,8 @@
 # An item comes from the checks' latest results (ADR-068 §8): every check whose
 # result did not pass — each of its numbered findings, or its reason when it has
 # none. Nothing is kept beside those results.
-# A finding is named by its id (#2579, ADR-064): the one its writer gave it
-# from the check's finding-ids-<code>.json (#2574), as the prompts name it;
-# by its check and place only when it has none.
+# A finding is named by its record's id (#2579, ADR-064 §4); by its check and
+# place only when it has none.
 # A finding may say what would settle it itself, after "What would settle it:"
 # or, as every check's refusal says it (#2569, ADR-072 §3), "ACCEPTED IF:".
 #
@@ -76,9 +75,7 @@ open_items_json() {
           | ((.data.already_failing // [])[] | {ref: "\($c): \(.)", opener: $c,
                 text: "\(.) already fails before this change. What would settle it: it passes on the default branch"}),
             (select(passed | not)
-          | if ((.data.findings // []) | length) > 0 then
-                (.data.findings[] | {ref: (if (.id // "" | tostring) != "" then .id else "\($c) finding \(.n)" end), opener: $c, text: (.text // "")})
-            elif ($rst | contains(" \($c) ")) then empty
+          | if ($rst | contains(" \($c) ")) then empty
             else
                 {ref: $c, opener: $c, text: ("the " + $c + " check did not pass: "
                                               + ((.reason // "") | if . == "" then "it gave no reason" else . end))}
@@ -113,8 +110,7 @@ open_items_render() {
 }
 
 # The questions the run could not settle (#2508, #2571, ADR-064 §4, ADR-069
-# §12): design's, read from the design it writes, artifacts/design.md (its
-# manifest's path), and every other stage's, from its result's data.unclear —
+# §12): every stage's, design's included, from its result's data.unclear —
 # the results this run wrote, as open_items_json reads them.
 # shellcheck source=unclear.sh
 source "${BASH_SOURCE[0]%/*}/unclear.sh"
@@ -129,7 +125,7 @@ open_items_questions() {
 open_items_questions_v() {
     local -a _oiq_r=()
     zb_unclear_results_in_v _oiq_r "$2/artifacts" "$2/runtime/run-start"
-    zb_unclear_markdown_v "$1" "$2/artifacts/design.md" ${_oiq_r[@]+"${_oiq_r[@]}"}
+    zb_unclear_markdown_v "$1" ${_oiq_r[@]+"${_oiq_r[@]}"}
 }
 
 # open_items_questions_text <state_dir> — the questions section for a terminal
@@ -138,7 +134,7 @@ open_items_questions_v() {
 open_items_questions_text() {
     local -a _oqt_r=(); local _oqt
     zb_unclear_results_in_v _oqt_r "$1/artifacts" "$1/runtime/run-start"
-    zb_unclear_text_v _oqt "$1/artifacts/design.md" ${_oqt_r[@]+"${_oqt_r[@]}"}
+    zb_unclear_text_v _oqt ${_oqt_r[@]+"${_oqt_r[@]}"}
     [[ -n "$_oqt" ]] && printf '%s\n' "$_oqt"
     return 0
 }
@@ -161,14 +157,12 @@ run_end_words() {
     [[ "$n" =~ ^[0-9]+$ ]] || n=0
     [[ "$n" -gt 0 ]] && with=" with $(_open_items_n "$n" "open item")"
     case "$reason" in
-        max_iterations|max_iterations_tests_failing)
+        max_iterations)
             printf 'ran out of rounds%s' "$with" ;;
-        design_timeout_exhausted)
-            printf 'ran out of rounds: the design step did not finish in time%s' "$with" ;;
-        blocking_member_failure|member_terminal_failure)
+        blocking_member_failure)
             printf 'stopped: a check that must pass failed%s' "$with" ;;
-        blocked|no_committed_changes)
-            printf 'stopped: the work could not go further%s' "$with" ;;
+        records_unreadable*)
+            printf 'stopped: the records cannot be read%s' "$with" ;;
         cycle_abort)
             printf 'stopped: a check asked for the run to stop%s' "$with" ;;
         timed_out)
@@ -190,15 +184,21 @@ run_end_words() {
         not_run:*)
             # #2640 (ADR-068 §3): `not_run:<member>:<what it requires>`.
             local nr="${reason#not_run:}"
-            printf 'ran out of rounds: %s never ran — %s did not pass%s' "${nr%%:*}" "${nr#*:}" "$with" ;;
+            printf 'ran out of rounds: %s never ran — %s failed%s' "${nr%%:*}" "${nr#*:}" "$with" ;;
         out_of_tries:*)
             printf 'stopped: %s found no way forward in its tries%s' "${reason#out_of_tries:}" "$with" ;;
         stage_stopped:*)
             # #2582 (ADR-054 §6): `stage_stopped:<stage>:<the stage's reason>`.
             local s="${reason#stage_stopped:}"
             printf 'stopped: %s stopped the run — %s%s' "${s%%:*}" "${s#*:}" "$with" ;;
+        stage_open:*)
+            # Audit C2 (ADR-077): something open still waits on the stage.
+            printf 'stopped: %s left work open that still waits on it%s' "${reason#stage_open:}" "$with" ;;
+        person_needed:*)
+            # Audit C3 (ADR-077): what waits on a stops_run stage; no stage is blamed.
+            printf "stopped: the issue's words must change (no stage can change them)%s" "$with" ;;
         stage_failed:*)
-            printf 'stopped: a stage reported that it failed (%s)%s' "${reason#stage_failed:}" "$with" ;;
+            printf 'stopped: a stage'\''s output could not be used (%s)%s' "${reason#stage_failed:}" "$with" ;;
         converged|complete|success)
             printf 'finished%s' "$with" ;;
         claimed)

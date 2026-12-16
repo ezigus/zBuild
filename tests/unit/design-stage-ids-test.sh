@@ -36,6 +36,7 @@ setup_test_env "design-stage-ids"
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="design-stage-ids" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 set +e
 
@@ -44,7 +45,7 @@ DRAFT="" REPLY2=""
 route_to_model() {
     if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
         printf '%s\n' "$2" > "$TEST_TEMP_DIR/judge-prompt"
-        printf 'RQDOCS-1: holds — covered by DSDOCW-1\n\nDSDOCW-1: proposed — holds\n\nDSNOTE-1: proposed — holds\n'; return 0
+        printf 'RQDOCS-1: holds — covered by DSDOCW-1\n\nDSDOCW-1: holds — it holds\n\nDSNOTE-1: holds — it holds\n'; return 0
     fi
     local n; n=$(( $(cat "$TEST_TEMP_DIR/dn" 2>/dev/null || echo 0) + 1 )); printf '%s' "$n" > "$TEST_TEMP_DIR/dn"
     printf '%s\n' "$2" > "$TEST_TEMP_DIR/design-prompt.$n"
@@ -60,7 +61,7 @@ _run() {   # <issue text> — one design try in a fresh run
     _F_ART="$d/state/artifacts"
     printf 'scope: all\n' > "$d/state/scope-manifest.md"
     local _l; _l="$(jq -nc --argjson i "${ISSUE_IDS:-[]}" '{requirements: [{id: "RQDOCS-1", text: "the docs say so"}], issue_ids: $i}')"
-    jq -n --arg r "$(zb_test_requirements "$_F_ART" "$_l")" --arg i "$(zb_test_intake_result "$_F_ART" "$1" "$_l")" '{inputs: {r: $r, i: $i}}' > "$d/state/stage-inputs.json"
+    zb_test_stage_index "$d/state/stage-inputs.json" "intake_records=$(zb_test_requirements "$_F_ART" "$_l")" "intake_result=$(zb_test_intake_result "$_F_ART" "$1" "$_l")"
     ${PRE_RUN:-:}
     ZBUILD_STAGE_INPUTS="$d/state/stage-inputs.json" _design_stage_run_inner "$d/state/scope-manifest.md" "$_F_ART" >/dev/null 2>&1
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$_F_ART/design-verdict.json" 2>/dev/null || echo MISSING)"
@@ -88,8 +89,11 @@ assert_eq "[E4] ...and is not told the ids are R-1, R-2" "0" "$_num"
 
 # ── E6 ───────────────────────────────────────────────────────────────────────
 # test-author raises a finding about design's part, by its own writer.
-_ta() { ( source "$REPO_ROOT/scripts/lib/record-file.sh"; _x=""; zb_rec_new_v _x "$_F_ART/test-author-records.json" test-author finding TADOCS "DSDOCW-1 cannot be tested" '{"about": ["DSDOCW-1"], "kinds": ["design-part"]}' > /dev/null ) ; }
-_pre() { zb_test_design "$_F_ART" "$DOCS" > /dev/null; _ta; }
+_ta() { ( source "$REPO_ROOT/scripts/lib/record-file.sh"; _x=""; zb_rec_new_v _x "$_F_ART/test-author-records.json" test-author finding TADOCS "DSDOCW-1 cannot be tested" '{ "about": "DSDOCW-1", "fix": "design-part"}' > /dev/null ) ; }
+# Records reach a stage only through the input index (audit B: F29).
+_pre() { zb_test_design "$_F_ART" "$DOCS" > /dev/null; _ta
+    zb_test_stage_index "$ZBUILD_REPO_ROOT/state/stage-inputs.json" "intake_records=$_F_ART/intake-records.json" \
+        "intake_result=$_F_ART/intake-result.json" "test_author_records=$_F_ART/test-author-records.json"; }
 PRE_RUN=_pre
 DRAFT='LOOP_COMPLETE'; REPLY2='TADOCS-1: fixed — DSDOCW-1 now says what a test sees'
 _run "Write the docs."

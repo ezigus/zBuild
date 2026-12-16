@@ -3,7 +3,7 @@
 # the pr-delivery plugin (issue #1844).
 #
 # SPEC coverage:
-#   [#1844/SPEC-1]  manifest: result_contract:2, valid_verdicts, events, role, primary, hooks
+#   [#1844/SPEC-1]  manifest: result_contract, no valid_verdicts, events, primary, hooks; the pr stage runs pr-delivery
 #   [#1844/SPEC-2]  missing state_file → rc=1, pr-result.json verdict=error/misconfigured
 #   [#1844/SPEC-3]  a review that did not pass (its loop unpassed, #2611) never blocks delivery
 #   [#1844/SPEC-4]  dry-run → rc=0, verdict=pass, disposition=complete
@@ -38,22 +38,23 @@ export ZBUILD_RUN_ID="pr-delivery-v2-result-test-$$"
 mkdir -p "$ZBUILD_EVENTS_DIR"
 : > "$ZBUILD_EVENTS_JSONL"
 
-PR_MANIFEST="$REPO_ROOT/plugins/agent/pr-delivery/manifest.yaml"
+PR_MANIFEST="$REPO_ROOT/config/stages/pr.yaml"
+PR_MANIFEST_CODE="$REPO_ROOT/plugins/agent/pr-delivery/manifest.yaml"   # its code (ADR-078 §2)
 PR_PLUGIN="$REPO_ROOT/plugins/agent/pr-delivery/plugin.sh"
 
-# ─── SPEC-1: manifest provides declares result_contract:2, valid_verdicts, events ─
-print_test_section "SPEC-1: manifest provides declares result_contract:2, valid_verdicts, events, role, primary, hooks"
+print_test_section "SPEC-1: manifest provides declares result_contract, no valid_verdicts, events, primary, hooks; the pr stage runs pr-delivery"
 
-_prov_rc="$(awk '/^provides:/{f=1} f && /result_contract:/{print $2; exit}' "$PR_MANIFEST" || echo '')"
+_prov_rc="$(awk '/^provides:/{f=1} f && /result_contract:/{print $2; exit}' "$PR_MANIFEST_CODE" || echo '')"
 assert_eq "[#1844/SPEC-1] manifest provides.result_contract is 3" "3" "$_prov_rc"
+assert_eq "[#1844/SPEC-1] the pr stage's file runs pr-delivery (was role: pr; ADR-078)" "pr-delivery" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/pr.yaml")"
 
 # #2366: a contract-3 stage declares no verdict words.
 assert_eq "[#1844/SPEC-1] manifest declares no valid_verdicts (#2366)" "0" \
     "$(grep -v '^#' "$PR_MANIFEST" | grep -c 'valid_verdicts' || true)"
 
-_ev_blocked="$(grep -c 'pr\.delivery\.blocked' "$PR_MANIFEST" || true)"
-_ev_opened="$(grep -c 'pr\.delivery\.opened' "$PR_MANIFEST" || true)"
-_ev_dry="$(grep -c 'pr\.delivery\.dry_run' "$PR_MANIFEST" || true)"
+_ev_blocked="$(grep -c 'pr\.delivery\.blocked' "$PR_MANIFEST_CODE" || true)"
+_ev_opened="$(grep -c 'pr\.delivery\.opened' "$PR_MANIFEST_CODE" || true)"
+_ev_dry="$(grep -c 'pr\.delivery\.dry_run' "$PR_MANIFEST_CODE" || true)"
 [[ "$_ev_blocked" -gt 0 ]] \
     && assert_pass "[#1844/SPEC-1] provides.events includes pr.delivery.blocked" \
     || assert_fail "[#1844/SPEC-1] provides.events includes pr.delivery.blocked" "absent"
@@ -64,18 +65,16 @@ _ev_dry="$(grep -c 'pr\.delivery\.dry_run' "$PR_MANIFEST" || true)"
     && assert_pass "[#1844/SPEC-1] provides.events includes pr.delivery.dry_run" \
     || assert_fail "[#1844/SPEC-1] provides.events includes pr.delivery.dry_run" "absent"
 
-_prov_role="$(awk '/^provides:/{f=1} f && /^[[:space:]]*role:/{print $2; exit}' "$PR_MANIFEST" || echo '')"
-assert_eq "[#1844/SPEC-1] provides.role is pr" "pr" "$_prov_role"
 
 _has_primary="$(grep -v '^#' "$PR_MANIFEST" | grep -c 'primary:[[:space:]]*true' || true)"
 [[ "$_has_primary" -gt 0 ]] \
     && assert_pass "[#1844/SPEC-1] an output is primary (the v2 result, ADR-054 §5)" \
     || assert_fail "[#1844/SPEC-1] an output is primary (the v2 result, ADR-054 §5)" "missing"
 
-_has_cleanup="$(grep -v '^#' "$PR_MANIFEST" | grep -c '^[[:space:]]*cleanup:' || true)"
+_has_cleanup="$(grep -v '^#' "$PR_MANIFEST_CODE" | grep -c '^[[:space:]]*cleanup:' || true)"
 assert_eq "[#1844/SPEC-1] hooks has no cleanup:" "0" "$_has_cleanup"
 
-_has_run="$(grep -v '^#' "$PR_MANIFEST" | grep -c '^[[:space:]]*run:' || true)"
+_has_run="$(grep -v '^#' "$PR_MANIFEST_CODE" | grep -c '^[[:space:]]*run:' || true)"
 [[ "$_has_run" -gt 0 ]] \
     && assert_pass "[#1844/SPEC-1] hooks has run:" \
     || assert_fail "[#1844/SPEC-1] hooks has run:" "missing"
@@ -92,20 +91,8 @@ _mk_state() {
     printf '%s/pipeline-state.json' "$d"
 }
 
-# _mk_si <dest> [review_report_path] [gate_path] — writes stage-inputs.json
-_mk_si() {
-    local dest="$1" rr="${2:-}" gate="${3:-}"
-    if [[ -n "$rr" && -n "$gate" ]]; then
-        printf '{"inputs":{"review_report":"%s","gate_aggregator_result":"%s"}}\n' \
-            "$rr" "$gate" > "$dest"
-    elif [[ -n "$rr" ]]; then
-        printf '{"inputs":{"review_report":"%s"}}\n' "$rr" > "$dest"
-    elif [[ -n "$gate" ]]; then
-        printf '{"inputs":{"gate_aggregator_result":"%s"}}\n' "$gate" > "$dest"
-    else
-        printf '{"inputs":{}}\n' > "$dest"
-    fi
-}
+# _mk_si <dest> — the engine writer's index, for a stage given no earlier outputs
+_mk_si() { zb_test_stage_index "$1"; }
 
 # ─── SPEC-2: missing state_file → rc=1, pr-result.json verdict=error/misconfigured
 print_test_section "SPEC-2: missing state_file → rc=1, pr-result.json result_contract:2/error/misconfigured"

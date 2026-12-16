@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # scripts/lib/lint-contract.sh — ADR-020 CI lint (issue #496).
 #
-# Statically validates every plugin manifest's inputs[]/outputs[] block
-# against the inter-stage data contract:
+# Statically validates every stage file's inputs[]/outputs[] block (ADR-078 §1:
+# what a stage writes is in its stage file) against the inter-stage data contract:
 #
 #   - Every input with `source: stage:X` requires:
 #       (a) X to exist in plugins/ tree
@@ -27,12 +27,15 @@ _LINT_CONTRACT_REPO="$(cd "$_LINT_CONTRACT_DIR/../.." && pwd)"
 
 # shellcheck source=./manifest-graph.sh
 source "$_LINT_CONTRACT_DIR/manifest-graph.sh"
+# shellcheck source=./stages-root.sh
+source "$_LINT_CONTRACT_DIR/stages-root.sh"
 
 _PLUGINS_ROOT="${ZBUILD_PLUGINS_ROOT:-$_LINT_CONTRACT_REPO/plugins}"
+_STAGES_ROOT=""; zb_stages_root_v _STAGES_ROOT
 
-# ADR-047 §5: lint scope is DERIVED from the manifests, not a hardcoded roster. A
-# manifest is in scope iff it is a stage: it writes a stage result
-# (provides.result_contract). A backend service (orchestrator, cache, memory,
+# ADR-047 §5: lint scope is DERIVED, not a hardcoded roster. A stage file is in
+# scope iff the plugin it runs writes a stage result (its manifest's
+# provides.result_contract). A backend service (orchestrator, cache, memory,
 # persona, output destination) writes none. Declared inputs are retired
 # (ADR-055 §1, amended 2026-10-12), so the old graph built from them would leave
 # nothing in scope.
@@ -49,45 +52,20 @@ _lc_id_in_scope() {
     [[ -n "${_LC_IS_STAGE[$1]:-}" ]]
 }
 
-# Build {stage_id → manifest_path} and {stage_id:output_id → 1} indices.
+# {stage id → stage file} and {stage id → 1 when its plugin writes a stage result}.
 declare -A _LC_STAGE_MANIFEST=()
-declare -A _LC_STAGE_OUTPUTS=()
-declare -A _LC_IS_STAGE=()   # manifest key → 1 if it writes a stage result
-# _lc_manifest_role <manifest> — echo provides.role (nested one level under provides:).
-_lc_manifest_role() {
-    awk '
-        /^provides:/ { inp=1; next }
-        inp && /^[A-Za-z_]/ { inp=0 }
-        inp && /^[[:space:]]+role:[[:space:]]*/ {
-            sub(/^[[:space:]]+role:[[:space:]]*/, ""); sub(/[[:space:]]*#.*/, "")
-            gsub(/^["'"'"']|["'"'"']$/, ""); print; exit
-        }
-    ' "$1" 2>/dev/null
-}
+declare -A _LC_IS_STAGE=()
 
 _offences=0
 
-while IFS= read -r -d '' m; do
+for m in "$_STAGES_ROOT"/*.yaml; do
+    [[ -f "$m" ]] || continue
     id="$(manifest_graph_get_stage_id "$m")"
     [[ -z "$id" ]] && continue
-    _role="$(_lc_manifest_role "$m")"
-    # Index the manifest maps by BOTH the plugin id AND a `role:<role>` key, so a
-    # template reference (feedback.from.stage / input source:stage:X) whose stage
-    # id ≠ plugin id can still resolve via role-then-id — mirroring dispatch's
-    # resolve_stage_plugin (ADR-042). E.g. the `acceptance-gate` stage binds role
-    # `acceptance_gate`, served by the method-named `spec-acceptance` plugin.
-    _keys=("$id")
-    [[ -n "$_role" ]] && _keys+=("role:$_role")
-    if grep -qE '^[[:space:]]+result_contract:' "$m" 2>/dev/null; then
-        for _k in "${_keys[@]}"; do _LC_IS_STAGE["$_k"]=1; done
-    fi
-    for _k in "${_keys[@]}"; do _LC_STAGE_MANIFEST["$_k"]="$m"; done
-    while IFS= read -r rec; do
-        [[ -z "$rec" ]] && continue
-        out_id="${rec%%|*}"
-        [[ -n "$out_id" ]] && for _k in "${_keys[@]}"; do _LC_STAGE_OUTPUTS["$_k:$out_id"]=1; done
-    done < <(manifest_graph_get_outputs "$m")
-done < <(find "$_PLUGINS_ROOT" -name manifest.yaml -not -path '*/tests/*' -print0 2>/dev/null)
+    _LC_STAGE_MANIFEST["$id"]="$m"
+    _code=""; zb_manifest_code_dir_v _code "$m" "$_PLUGINS_ROOT" || continue
+    grep -qE '^[[:space:]]+result_contract:' "$_code/manifest.yaml" 2>/dev/null && _LC_IS_STAGE["$id"]=1
+done
 
 _complain() {
     printf 'lint-contract: %s\n' "$*" >&2
@@ -95,16 +73,10 @@ _complain() {
 }
 
 for id in "${!_LC_STAGE_MANIFEST[@]}"; do
-    # Each manifest is indexed under BOTH its plugin id and a `role:<role>` alias
-    # (for reference resolution). Enforce ONCE, via the id key — skip the role:
-    # alias so a role-bound manifest isn't linted twice (duplicate diagnostics /
-    # double-counted offences). _LC_IS_STAGE is set on every key, so the id
-    # key carries the same in-scope decision.
-    [[ "$id" == role:* ]] && continue
     m="${_LC_STAGE_MANIFEST[$id]}"
     rel="${m#"$_LINT_CONTRACT_REPO"/}"
 
-    # Only enforce on stage-bound plugins (ADR-020 scope).
+    # Only enforce on stages whose plugin writes a stage result (ADR-020 scope).
     _lc_id_in_scope "$id" || continue
 
     if grep -qE '^inputs:' "$m" 2>/dev/null; then
@@ -139,7 +111,7 @@ for id in "${!_LC_STAGE_MANIFEST[@]}"; do
         END { print n }
     ' "$m" 2>/dev/null)
     if [[ "$summary_count" -eq 0 ]]; then
-        _complain "$rel: declares no outputs[] entry with 'summary: true' — every stage-bound plugin must state what it did [ADR-055 §9 SUMMARY_MISSING]"
+        _complain "$rel: declares no outputs[] entry with 'summary: true' — every stage must state what it did [ADR-055 §9 SUMMARY_MISSING]"
     elif [[ "$summary_count" -gt 1 ]]; then
         _complain "$rel: $summary_count outputs[] entries declare 'summary: true' (exactly one) [ADR-055 §9 SUMMARY_DUP]"
     fi
@@ -154,7 +126,7 @@ done
 # producer) went with declared inputs (ADR-055 §1, amended 2026-10-12).
 
 # #2368: the ADR-040 §5 convergence-path guard is gone with the `convergence:`
-# marker it read; a loop's exit_when names its must-pass members.
+# marker it read; a loop ends by its records (audit C1).
 
 if [[ $_offences -gt 0 ]]; then
     printf '\nlint-contract: %d violation(s). See docs/adr/ADR-020-inter-stage-data-contract.md.\n' "$_offences" >&2

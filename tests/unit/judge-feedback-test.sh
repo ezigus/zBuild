@@ -13,7 +13,8 @@
 # F2 every model sees a SPEC's parts by the words design wrote — never
 #    `Then 1` (#2678: drawn from design's records by the shared reader)
 # F4 a judge never sees its own stage's earlier output
-# F5 Previous work shows a finding whole, line by line
+# (F5 retired, audit D-2: a finding is a record, shown on its line by the record
+#  view; no result carries findings)
 # (F1, F3, F5's marks and F6: design's and test-author's checks keep their
 #  findings as records, each about the part it names, and keep their verdicts
 #  per record — design-records-test.sh, design-check-every-part-test.sh E9 P1,
@@ -76,21 +77,20 @@ print_test_section "F3-F5: what the next stage is shown"
     _TPL_STAGES=(design)
     init_state "$sd/pipeline-state.json" run-1 7 >/dev/null 2>&1
     _update_stage_status "$sd/pipeline-state.json" design complete
-    _f=$'DSFRSH-1: 1 part to fix\x1eFRSH-1[code]: a new run starts from the first stage\x1e  Then: every stage is dispatched [FIX IN DESIGN: say what a test can see]'
-    stage_result_write "$sd/artifacts/design-verdict.json" unusable "the design fails 1 of its checks" \
-        "$(jq -nc --argjson f "$(printf '%s\n' "$_f" | stage_findings_json)" '{findings: $f}')" >/dev/null
+    # Design's finding is its record, made by the record writer (ADR-077).
+    source "$REPO_ROOT/scripts/lib/record-file.sh"
+    ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$sd/artifacts/design-records.json" design finding DSFRSH \
+        '1 part to fix [FIX IN DESIGN: say what a test can see]' '{}' >/dev/null 2>&1
+    stage_result_write "$sd/artifacts/design-verdict.json" unusable "the design fails 1 of its checks" >/dev/null
     # shellcheck source=../../core/pipeline/input-resolve.sh
     source "$REPO_ROOT/core/pipeline/input-resolve.sh"
     # The producer index, as the engine resolves it for a dispatch of design.
     idx="$(_inputs_resolve_stage design "$REPO_ROOT/plugins" "$sd")"
-    b=""; stage_blocks_write_v b design "$sd" "$REPO_ROOT/plugins/agent/design/manifest.yaml" "$REPO_ROOT/plugins" "$idx" "$TEST_TEMP_DIR" >/dev/null 2>&1
+    b=""; stage_blocks_write_v b design "$sd" "$REPO_ROOT/config/stages/design.yaml" "$REPO_ROOT/plugins" "$idx" "$TEST_TEMP_DIR" >/dev/null 2>&1
     full="$(cat "$b/previous-work.md" 2>/dev/null)"; fresh="$(cat "$b/previous-work-fresh.md" 2>/dev/null)"
-    echo "F5c|$(tr '\n' '~' <<< "$full")"
     echo "F4b|$([[ "$full" == *"### design"* ]] && echo full-has)|$([[ "$fresh" == *"### design"* ]] && echo fresh-has)|$([[ "$fresh" == *"FIX IN DESIGN"* ]] && echo fresh-finding)"
 ) > "$TEST_TEMP_DIR/pw.out" 2>/dev/null
 W="$TEST_TEMP_DIR/pw.out"
-assert_contains "[F5] Previous work shows a finding whole, line by line" "$(_l "$W" F5c)" "DSFRSH-1: 1 part to fix~"
-assert_contains "[F5] ...its marked line on a line of its own" "$(_l "$W" F5c)" "~      Then: every stage is dispatched [FIX IN DESIGN: say what a test can see]"
 assert_eq "[F4] a building call sees its stage's earlier output; a judging call does not" "full-has||" "$(_l "$W" F4b)"
 
 cleanup_test_env

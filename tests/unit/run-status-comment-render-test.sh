@@ -49,8 +49,10 @@ ev() {
 
 printf '## intake — pass\n\n- adopted branch zbuild/issue-42\n' > "$STATE/artifacts/intake-summary.md"
 printf '## build — pass\n\n- 3 files changed, tests added\n\nlonger body\n' > "$STATE/artifacts/build-summary.md"
-printf '%s\n' '{"schema_version":1,"stage":"deploy","inputs":{"plan":"/x/plan.json","design":"/x/design.md"}}' > "$STATE/stage-inputs/deploy.json"
-printf '%s\n' '{"schema_version":1,"stage":"test","inputs":{"diff":"/x/diff.patch","plan":"/x/plan.json"}}' > "$STATE/stage-inputs/test.json"
+# Each running stage's index, by the engine's writer: it names the summaries above.
+zb_test_stage_index "$STATE/stage-inputs/deploy.json" "$STATE/artifacts"
+zb_test_stage_index "$STATE/stage-inputs/test.json" "$STATE/artifacts"
+assert_contains "[SPEC-3] fixture: the running stages' indexes name inputs" "$(jq -r '.inputs | keys | join(",")' "$STATE/stage-inputs/test.json")" "summary"
 printf '%s\n' '{"schema_version":1,"run_id":"r-2131","issue":90000042,"engine_sha":"abcdef1234567890","status":"running","stage_statuses":{}}' > "$STATE/pipeline-state.json"
 
 ev 12:00:00 pipeline.start "" "" run_id=r-2131 issue=90000042 engine_sha=abcdef1234567890 engine_branch=main
@@ -59,12 +61,12 @@ ev 12:00:01 plugin.run.complete 1 intake plugin=intake kind=agent
 ev 12:00:01 stage.complete 1 intake stage=intake verdict=pass
 ev 12:20:14 plugin.run.start 6.1.1 build plugin=build kind=agent
 ev 12:20:20 plugin.run.start 6.1.1 build plugin=build-nested kind=tool    # nested hook: same seq
-ev 12:20:30 stage.previous_work.written 6.1.1 build stage=build stages=16 failing=4
+ev 12:20:30 stage.previous_work.written 6.1.1 build stage=build stages=16
 ev 13:21:47 cycle.member.dispatch.complete 6.1.1 build cycle_id=build_test_cycle iter=1 position=1 member=build rc=0 verdict=pass status=complete disposition=
 ev 13:22:00 plugin.run.start 6.1.2 test plugin=test kind=tool
-ev 13:22:05 stage.previous_work.written 6.1.2 test stage=test stages=3 failing=0
-ev 13:40:00 cycle.iteration.reused "" "" cycle_id=build_test_cycle iter=2 member=build from_iter=1 reason=empty_diff
-ev 13:40:00 cycle.iteration.reused "" "" cycle_id=build_test_cycle iter=2 member=test from_iter=1 reason=empty_diff
+ev 13:22:05 stage.previous_work.written 6.1.2 test stage=test stages=3
+ev 13:40:00 cycle.member.skipped "" "" cycle_id=build_test_cycle iter=2 stage=build "reason=nothing waits on it"
+ev 13:40:00 cycle.member.skipped "" "" cycle_id=build_test_cycle iter=2 stage=test "reason=nothing waits on it"
 ev 14:00:00 plugin.run.start 7 review plugin=review kind=agent
 ev 14:00:45 stage.fail "" "" stage=review rc=1                              # no seq: emitted after the unset
 ev 14:10:00 plugin.run.start 8 pr-open plugin=pr-open kind=tool
@@ -89,12 +91,12 @@ assert_contains "[SPEC-1] header names the current stage" "$body" 'current: **9 
 row_line() { grep -n -F -- "$1" <<< "$body" | grep -v 'current:' | cut -d: -f1 | sed -n 1p; }
 row_of() { grep -F -- "$1" <<< "$body" | grep -v 'current:' | sed -n 1p; }
 l_deploy="$(row_line '**9 deploy**')"; l_pr="$(row_line '**8 pr-open**')"
-l_reused="$(row_line '**6.2 reused**')"; l_review="$(row_line '**7 review**')"
+l_reused="$(row_line '**6.2 test** · skipped')"; l_review="$(row_line '**7 review**')"
 l_test="$(row_line '**6.1.2 test**')"; l_build="$(row_line '**6.1.1 build**')"; l_intake="$(row_line '**1 intake**')"
 if [[ -n "$l_deploy" && -n "$l_pr" && -n "$l_reused" && -n "$l_review" && -n "$l_test" && -n "$l_build" && -n "$l_intake" \
       && "$l_deploy" -lt "$l_pr" && "$l_pr" -lt "$l_review" && "$l_review" -lt "$l_reused" \
       && "$l_reused" -lt "$l_test" && "$l_test" -lt "$l_build" && "$l_build" -lt "$l_intake" ]]; then
-    assert_pass "[SPEC-2] rows render newest-first (deploy > pr-open > review > reused > test > build > intake)"
+    assert_pass "[SPEC-2] rows render newest-first (deploy > pr-open > review > skipped > test > build > intake)"
 else
     assert_fail "[SPEC-2] rows render newest-first" "lines: deploy=$l_deploy pr=$l_pr reused=$l_reused review=$l_review test=$l_test build=$l_build intake=$l_intake"
 fi
@@ -104,17 +106,17 @@ assert_eq "[SPEC-2] a nested plugin.run.start for the same seq opens no second r
 # ─── SPEC-3: row cells ──────────────────────────────────────────────────────
 build_row="$(row_of '**6.1.1 build**')"
 assert_eq "[SPEC-3] closed cycle-member row: start → end (duration) first, then seq, the round (#2480), verdict, summary first line (#2145)" \
-    '**8:20 AM ET → 9:21 AM ET (61m33s)** · **6.1.1 build** · round 1 · **pass** — 3 files changed, tests added' \
+    '**8:20 AM ET → 9:21 AM ET (61m33s)** · **6.1.1 build** · round 1 · **finished** — 3 files changed, tests added' \
     "$build_row"
 intake_row="$(row_of '**1 intake**')"
 assert_eq "[SPEC-3] linear row: no iter, <1s for equal timestamps" \
-    '**8:00 AM ET → 8:00 AM ET (<1s)** · **1 intake** · **pass** — adopted branch zbuild/issue-42' \
+    '**8:00 AM ET → 8:00 AM ET (<1s)** · **1 intake** · **finished** — adopted branch zbuild/issue-42' \
     "$intake_row"
 test_row="$(row_of '**6.1.2 test**')"
 # A running row names no inputs: every stage gets every earlier stage's latest
 # output, so the list said the same thing on every row.
 assert_eq "[SPEC-3] open row: start, running, injected summaries count, no inputs" \
-    '**9:22 AM ET → running** · **6.1.2 test** · round 1 · previous work from 3 stage(s) (0 failing)' \
+    '**9:22 AM ET → running** · **6.1.2 test** · round 1 · previous work from 3 stage(s)' \
     "$test_row"
 deploy_row="$(row_of '**9 deploy**')"
 assert_eq "[SPEC-3] open row without an injection: start and running only" \
@@ -122,12 +124,13 @@ assert_eq "[SPEC-3] open row without an injection: start and running only" \
     "$deploy_row"
 review_row="$(row_of '**7 review**')"
 assert_eq "[SPEC-3] a seq-less stage.fail closes the open row for that stage" \
-    '**10:00 AM ET → 10:00 AM ET (45s)** · **7 review** · **fail rc=1**' \
+    '**10:00 AM ET → 10:00 AM ET (45s)** · **7 review** · **failed rc=1**' \
     "$review_row"
-reused_row="$(row_of '**6.2 reused**')"
-assert_eq "[SPEC-3] reused members collapse to one row per iteration" \
-    '**9:40 AM ET** · **6.2 reused** · iter 2 · build, test from iter 1 (empty_diff)' \
-    "$reused_row"
+# D (2026-12-14): a member not run again is its own row, saying why (was: the
+# members reused on an unchanged tree, one row per round — the shortcut is gone).
+assert_eq "[SPEC-3] a member not run this round: its own row, saying why" \
+    '**9:40 AM ET** · **6.2 build** · skipped — nothing waits on it|**9:40 AM ET** · **6.2 test** · skipped — nothing waits on it' \
+    "$(row_of '**6.2 build**')|$(row_of '**6.2 test**')"
 
 # ─── SPEC-4: summary line is whole (ADR-064 §4, 2026-10-28) and `|` is escaped
 long="$(printf 'x%.0s' $(seq 1 260))"
@@ -198,7 +201,7 @@ EV="$STATE/events.jsonl"   # SPEC-6 pointed EV at the bound fixture
 printf '## build — pass\n\n- OVERWRITTEN by iteration 2\n' > "$STATE/artifacts/build-summary.md"
 body="$(rsc_render_body "$EV" "$STATE")"
 assert_eq "[SPEC-9] the build row still says what it said when it closed" \
-    '**8:20 AM ET → 9:21 AM ET (61m33s)** · **6.1.1 build** · round 1 · **pass** — 3 files changed, tests added' \
+    '**8:20 AM ET → 9:21 AM ET (61m33s)** · **6.1.1 build** · round 1 · **finished** — 3 files changed, tests added' \
     "$(row_of '**6.1.1 build**')"
 _fresh="$(bash -c 'source "$1"; rsc_render_body "$2" "$3"' _ "$LIB" "$EV" "$STATE" 2>/dev/null | grep -F -- '**6.1.1 build**' | sed -n 1p)"
 assert_contains "[SPEC-9] …and a fresh process (the post-run finalize) renders the same snapshot" "$_fresh" "3 files changed, tests added"
@@ -207,7 +210,7 @@ assert_eq "[SPEC-9] …keyed by the run id" "r-2131" "$(jq -r '.run_id // ""' "$
 # A row that closed with NO summary on disk (the file came later) still reads live.
 _probe_row="$(row_of '**7 review**')"
 assert_eq "[SPEC-9] a row that closed without a summary is not frozen empty" \
-    '**10:00 AM ET → 10:00 AM ET (45s)** · **7 review** · **fail rc=1**' "$_probe_row"
+    '**10:00 AM ET → 10:00 AM ET (45s)** · **7 review** · **failed rc=1**' "$_probe_row"
 printf '## review — fail\n\n- late\tsummary\n' > "$STATE/artifacts/review-summary.md"
 body="$(rsc_render_body "$EV" "$STATE")"
 assert_contains "[SPEC-9] …and picks the summary up once it exists" "$(row_of '**7 review**')" $'late\tsummary'
