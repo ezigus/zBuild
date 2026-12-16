@@ -7,7 +7,8 @@
 # Its call is shown intake's requirements (on a goal run, the run's text, whole)
 # and answers each: holds, or a finding of intake's about it — already-true,
 # contradicts-adr or gone, its why and ACCEPTED IF in its text, a quote
-# `<file> | <line>`, fix: issue-text. It is asked only about a requirement new
+# `<file> | <line>`, fix: requirement (it waits on intake, which stops the
+# run). It is asked only about a requirement new
 # or changed since its last status (its holds say "the repository: "). A
 # finding whose quote is not in its file is left out with a note (F14), its
 # requirement not judged. Its findings stop the run by the standard rule:
@@ -118,7 +119,7 @@ _irc_hold() {
                   # Its text names the requirement and what is wrong, for any
                   # reader; the same claim stands, a closed one is raised anew,
                   # one overturned never again under its id (audit A2).
-                  | ($o | .fields.fix = "issue-text" | .text = "\($ab[0]) \($say[$t]): \($o.text)") as $n
+                  | ($o | .fields.fix = "requirement" | .text = "\($ab[0]) \($say[$t]): \($o.text)") as $n
                   | .claims += [$n | f_claim]
                   | .ops += [$n | rec_raise($mine) | . + {line: $o.line}] end
             else .hard += ["line \($o.line): the repository check answers each requirement it is shown, holds or a finding about it; nothing else"] end)
@@ -213,7 +214,10 @@ _intake_repo_check() {
         framed="$(stage_prompt_compose_parts --fresh "$(_irc_prompt "$issue" "$view" "$base" "$goal")")" \
             || { _INTAKE_REPO_OUTCOME=misconfigured _INTAKE_REPO_REASON="the prompt could not be composed — the engine's blocks are missing"; return 1; }
         _ireq_tier_v tier
-        _IRC_REC="$file" _IRC_SHOWN="$owed" _IRC_REPO="$root"; _ZB_REC_HOLD_X=()
+        # ADR-074 §2: a quote is checked in the commit the branch began from, the
+        # repository judged, not in the branch's own earlier work.
+        local bdir=""; [[ -n "$base" ]] && { judge_base_dir_v bdir "$root" 2>/dev/null || bdir=""; }
+        _IRC_REC="$file" _IRC_SHOWN="$owed" _IRC_REPO="${bdir:-$root}"; _ZB_REC_HOLD_X=()
         zb_rec_call_take "$file" "$msg" "{\"by\":\"intake\",\"prefix\":\"${_IREQ_PX:-RQ}\",\"creates\":[\"finding\"],\"closes\":true}" \
             _irc_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
         case "$rc" in

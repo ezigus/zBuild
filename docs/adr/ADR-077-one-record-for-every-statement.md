@@ -332,7 +332,7 @@ Decided with the user 2026-12-15. Amends the 2026-12-11 A2 amendment (a closed f
 
 ## Amendment 2026-12-15 (audit E) — issue-check folded into intake
 
-Decided with the user 2026-12-15. The check of each requirement against the repository is intake's third call (ADR-074, amended 2026-12-15): its statuses (`holds`, said "the repository: …") and its findings (`already-true`, `contradicts-adr`, `gone`; `fix: issue-text`) are intake's own records, `RQ`, and stop the run by intake's `stops_run`. What each stage sees loses `issue-check: requirement`; `delivery_loop` holds intake, the build loop and the lenses. Old `issue-check-records.json` files are not read.
+Decided with the user 2026-12-15. The check of each requirement against the repository is intake's third call (ADR-074, amended 2026-12-15): its statuses (`holds`, said "the repository: …") and its findings (`already-true`, `contradicts-adr`, `gone`; `fix: requirement`, so they wait on intake) are intake's own records, `RQ`, and stop the run by intake's `stops_run`. What each stage sees loses `issue-check: requirement`; `delivery_loop` holds intake, the build loop and the lenses. Old `issue-check-records.json` files are not read.
 
 ## Enforced by
 - Amendment 2026-12-15 (audit E: issue-check folded into intake) → `plugins/agent/intake/tests/intake-repo-check-test.sh` IC19 (its statuses and findings are intake's records), IC25 (no issue-check stage); `tests/unit/records-seen-test.sh` RS1, RS3; `tests/unit/stage-files-test.sh` SF14

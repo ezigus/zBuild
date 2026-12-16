@@ -165,7 +165,8 @@ _ireq_hold() {
           # F15: the writing call answers its check'"'"'s findings; the check may
           # state holds on a requirement. Each is the take'"'"'s answer op.
           | if $o.op == "answer" and $r != null and ($r | rec_isfinding) and ($r | ctype) and $call == "write" then .ops += [$o]
-            elif $o.op == "answer" and $r != null and $r.kind == "requirement" and $call == "check" and $o.state == "holds" then .ops += [$o]
+            # Its holds never read as the repository check'"'"'s (their mark, audit E).
+            elif $o.op == "answer" and $r != null and $r.kind == "requirement" and $call == "check" and $o.state == "holds" then .ops += [$o | .text |= ((. // "") | sub("^\\s*the repository:\\s*"; ""; "i"))]
             elif $call == "check" and ($o.op == "new" and $o.kind == "requirement" or ($o.op | IN("field", "reword")) or ($o.op == "move" and ($r.kind // "") == "requirement")) then
               .hard += ["line \($o.line): \($o.code // $o.id): \($never)"]
             elif $call == "check" and $o.op == "new" and ($o | rec_isfinding) and ($o | ctype) then

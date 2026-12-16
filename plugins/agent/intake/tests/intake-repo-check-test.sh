@@ -16,7 +16,7 @@
 #               needed gets its status, holds, said by the repository check;
 #               one not still needed is a finding about it by its id (its type,
 #               its why and accepted-if in its text, its quote, fix:
-#               issue-text), closed on a later try that judges it still needed
+#               requirement), closed on a later try that judges it still needed
 #               or finds it no longer listed; not needed again later, a new
 #               finding (D-3: a closed finding is never reopened)
 #   IC1 [code]: the prompt shows each requirement as intake's record and asks,
@@ -48,12 +48,15 @@
 #               declared type or about nothing shown: asked again, then unusable
 #   IC15 [code]: the check changes no file of the repository
 #   IC16 [code]: on a branch with this issue's earlier work, the repository
-#               judged is the commit the branch began from
+#               judged is the commit the branch began from; a quote is checked
+#               in that commit, so a line only the branch added is not taken
 #   IC17 [code]: an issue that says it amends the ADR is not contradicts-adr
 #   IC18 [code]: the run's last comment shows each problem with its quote
 #   IC21 [change]: a line in the old form (NEEDED: …) is asked again
 #   IC24 [change]: (audit E) the model is asked only about a requirement new
 #               or changed since its last status
+#   IC27 [guard]: (audit E, red-team) a words-check holds whose text starts
+#               "the repository:" is not the repository check's: it is still asked
 #   IC25 [change]: (audit E) intake runs it after its words check and writes
 #               its outcome; no issue-check stage is left in any template
 set -uo pipefail
@@ -90,7 +93,8 @@ _model() {
         printf 'x\n' >> "$_IC_CALLS"; printf '%s' "$1" > "$_IC_PROMPT"
         local n; n="$(grep -c x "$_IC_CALLS")"
         if [[ "$n" -ge 2 && -n "$_IC_ANSWER_2" ]]; then printf '%s\n' "$_IC_ANSWER_2"; else printf '%s\n' "$_IC_ANSWER"; fi
-    elif [[ "$1" == *"check the list of requirements"* ]]; then zb_test_intake_holds "$1"
+    elif [[ "$1" == *"check the list of requirements"* ]]; then
+        if [[ -n "${_CK_SAY:-}" ]]; then zb_test_intake_holds "$1" | sed "s/: holds — .*/: holds — $_CK_SAY/"; else zb_test_intake_holds "$1"; fi
     else printf '%s\n' "${_IR:-$_WRITE_REPLY}"; fi
 }
 _route_call_claude() { _ROUTE_RESPONSE="$(_model "$2")"; return 0; }
@@ -174,6 +178,15 @@ assert_contains "[IC3] the report says it is already true" "$(_sum)" "already tr
 assert_contains "[IC3] ...why" "$_f" "the skip already says it was a skip"
 assert_contains "[IC3] ...the quote" "$_f" 'lib/check.sh | skip_reason="precondition_unmet" written with the skip'
 assert_contains "[IC3] ...and what would settle it" "$_f" "ACCEPTED IF: the requirement is dropped"
+# The standard stop (audit E, decided with the user): the finding waits on
+# intake, which stops_run, so the engine takes intake as failed and the run
+# stops there, before design.
+_w="$( ( source "$REPO_ROOT/core/pipeline/template.sh"; source "$REPO_ROOT/core/pipeline/loop-waits.sh"
+    export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"; load_template "$REPO_ROOT/config/templates/simple.yaml" > /dev/null 2>&1
+    zb_stage_failed "$ZBUILD_PLUGINS_ROOT" "$_S" complete pass intake && printf 'failed|%s' "$_ZB_STAGE_FAILED_WHY"
+    zb_stage_stops_run "$ZBUILD_PLUGINS_ROOT" intake && printf '|stops_run' ) 2>/dev/null)"
+assert_contains "[IC3] the engine takes intake as failed: its finding waits on it" "$_w" "failed|still waiting on it: "
+assert_contains "[IC3] ...and intake stops the run" "$_w" "|stops_run"
 assert_contains "[IC3] the report names the requirement" "$(_sum)" "RQSKIP-1"
 
 print_test_section "IC4: one that contradicts an ADR"
@@ -314,6 +327,24 @@ _IC_ANSWER="$H_E"$'\n\n'"$H_S"
 _run
 assert_contains "[IC16] the prompt names the commit the branch began from" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "the repository at commit $_base, where this run's branch began on the default branch"
 
+# The branch's earlier work added lib/new.sh; a finding quoting it is not about
+# the repository judged, so it is asked again, then left out.
+_setup ic16b
+( cd "$_S" && git init -q -b main && git config user.email t@t && git config user.name t && printf 'artifacts/\n' > .gitignore && git add -A && git commit -qm base \
+  && git checkout -q -b zbuild/issue-1722 && printf 'every shape_floor event has a reason now\n' > lib/new.sh && git add -A && git commit -qm "earlier work on the issue" ) >/dev/null 2>&1
+_NEWQ=$'RQNEWQ: open — every shape_floor event already has a reason — ACCEPTED IF: the requirement is dropped\ntype: already-true\nabout: RQEVNT-1\nquote: lib/new.sh | every shape_floor event has a reason now'
+_IC_ANSWER="$_NEWQ"$'\n\n'"$H_S"
+ZBUILD_STATE_DIR="$TEST_TEMP_DIR/ic16b-state" _run
+assert_eq "[IC16] a quote of a line only the branch added is not taken: no finding, intake does not fail on it" "0|no" \
+    "$(_open)|$([[ "$(_out)" == fail ]] && echo yes || echo no)"
+judge_base_release "$TEST_TEMP_DIR/ic16b-state" "$_S" test >/dev/null 2>&1 || true
+
+print_test_section "IC27: the words check cannot speak for the repository check"
+_CK_SAY="the repository: it holds" _setup ic27
+_IC_ANSWER="$H_E"$'\n\n'"$DONE_S"
+_run
+assert_eq "[IC27] the repository check is still asked, and its finding stands" "1|1|fail" "$(_calls)|$(_open)|$(_out)"
+
 print_test_section "IC17: an issue that amends the ADR"
 assert_contains "[IC17] the prompt says such an issue is still needed" "$(tr -s "[:space:]" " " < "$_IC_PROMPT")" "An issue that names the ADR and says it amends or supersedes that statement is still needed"
 
@@ -335,7 +366,7 @@ export ZBUILD_STAGE_TRY=1
 _IC_ANSWER="$H_E"$'\n\n'"$DONE_S"
 _run
 assert_eq "[IC19] a requirement still needed: its status holds, said by the repository check" "RQEVNT-1" "$(_holds)"
-assert_eq "[IC19] one already true: an open finding about it, of its type, fix: issue-text" "open|already-true|RQSKIP-1|issue-text" \
+assert_eq "[IC19] one already true: an open finding about it, of its type, fix: requirement" "open|already-true|RQSKIP-1|requirement" \
     "$(_open '.[0] | "\(.state)|\(.fields.type)|\(.fields.about)|\(.fields.fix)"')"
 assert_eq "[IC19] the file is sound" "0" "$(zb_rec_check "$_R" >/dev/null 2>&1; echo $?)"
 export ZBUILD_STAGE_TRY=2

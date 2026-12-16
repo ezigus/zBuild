@@ -182,11 +182,11 @@ build_test_cycle:
 # ─── intake (leaf, delivery_loop member) ─────────────────────────────────────
 intake:
   gate: auto
-  # Its writing call and words check (120s each, each asked again once, a
-  # second turn when the check finds the list wrong) and its repository check
-  # (600s, asked again once), plus a few minutes; a try that cannot be used
-  # is run once more (audit E: the limits of #2614's check, folded in).
-  timeout_s: 1980
+  # Its writing call and words check (120s each), a second turn of each when
+  # the check finds the list wrong, and its repository check (600s), each asked
+  # again once: 2 x (4 x 120 + 600); a try that cannot be used is run once more
+  # (audit E: the limits of #2614's check, folded in; CT5).
+  timeout_s: 2160
   retry: 1
   io:
     destinations: [file, stdout]
