@@ -564,10 +564,6 @@ source "$_ZBUILD_TEMPLATE_DIR/template-accessors.sh"
 # <stage_rows>\037<defs_rows>. The awk program, in named steps, is in
 # template-new-shape.sh.
 _tpl_translate_new_shape() {
-    if [[ -z "${_ZBUILD_TEMPLATE_NS_AWK:-}" ]]; then
-        error "template.sh: the new-shape program is not loaded (template-new-shape.sh); cannot read $1"
-        return 1
-    fi
     awk -v US=$'\037' "$_ZBUILD_TEMPLATE_NS_AWK" "$1"
 }
 

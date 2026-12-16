@@ -47,24 +47,42 @@ _list_text=""
 [[ -f "$ROOT/$_LIST_F" ]] && _list_text="$(cat "$ROOT/$_LIST_F")"
 _lfn_read_list "$_list_text" _rec "$_LIST_F"
 
-# Every function's length, the longest when a file defines a name twice.
+# Every function's length, the longest when a file defines a name twice. A
+# tracked file deleted but not staged has no functions; one that cannot be read
+# fails the lint, never goes unmeasured.
 _files="$(git -C "$ROOT" ls-files --cached --others --exclude-standard -- \
     'core/*.sh' 'scripts/*.sh' 'plugins/*.sh' scripts/zbuild ':!*/tests/*' ':!legacy-DoNotUse')"
-if [[ -n "$_files" ]]; then
+_read=()
+while IFS= read -r _p; do
+    [[ -n "$_p" && -e "$ROOT/$_p" ]] || continue
+    if [[ -r "$ROOT/$_p" ]]; then _read+=("$_p"); else _lfn_fail "$_p: cannot be read, so its functions are not measured ($_ADR)."; fi
+done <<< "$_files"
+_rows=""
+if (( ${#_read[@]} )); then
     # shellcheck disable=SC2016  # the awk program is meant to be in single quotes
-    while IFS='|' read -r _p _f _n; do
-        [[ -n "${_len[$_p|$_f]:-}" && "${_len[$_p|$_f]}" -ge "$_n" ]] || _len["$_p|$_f"]="$_n"
-    done < <(cd "$ROOT" && tr '\n' '\0' <<< "$_files" | xargs -0 awk '
-        FNR == 1 { top = 0 }
-        match($0, /^[ \t]*(function[ \t]+[A-Za-z_][A-Za-z0-9_:.-]*([ \t]*\(\))?|[A-Za-z_][A-Za-z0-9_:.-]*[ \t]*\(\))[ \t]*\{[ \t]*$/) {
+    _rows="$(cd "$ROOT" && awk '
+        FNR == 1 { top = 0; hd = "" }
+        # A heredoc body is text, not code: skipped to its terminator.
+        hd != "" { l = $0; if (hdtab) sub(/^\t+/, "", l); if (l == hd) hd = ""; next }
+        match($0, /^[ \t]*(function[ \t]+[A-Za-z_][A-Za-z0-9_:.-]*([ \t]*\(\))?|[A-Za-z_][A-Za-z0-9_:.-]*[ \t]*\(\))[ \t]*[{(][ \t]*(#.*)?$/) {
             ind = $0; sub(/[^ \t].*$/, "", ind)
             nm = $0; sub(/^[ \t]*(function[ \t]+)?/, "", nm); sub(/[ \t(].*$/, "", nm)
-            top++; sn[top] = nm; si[top] = ind; ss[top] = FNR; next
+            op = $0; sub(/[ \t]*(#.*)?$/, "", op); op = substr(op, length(op), 1)
+            top++; sn[top] = nm; si[top] = ind; ss[top] = FNR; sc[top] = (op == "(" ? ")" : "}"); next
         }
-        top > 0 && index($0, si[top] "}") == 1 && substr($0, length(si[top]) + 2, 1) !~ /[A-Za-z0-9_]/ {
-            printf "%s|%s|%d\n", FILENAME, sn[top], FNR - ss[top] + 1; top--
-        }')
+        top > 0 && index($0, si[top] sc[top]) == 1 && substr($0, length(si[top]) + 2, 1) !~ /[A-Za-z0-9_]/ {
+            printf "%s|%s|%d\n", FILENAME, sn[top], FNR - ss[top] + 1; top--; next
+        }
+        # A heredoc starts here (not a <<< here-string): its word, quoted or not.
+        match($0, /(^|[^<])<<-?[ \t]*["\047]?[A-Za-z_][A-Za-z0-9_]*["\047]?/) {
+            w = substr($0, RSTART, RLENGTH); sub(/^[^<]*<</, "", w)
+            hdtab = (substr(w, 1, 1) == "-"); sub(/^-?[ \t]*/, "", w); gsub(/["\047]/, "", w); hd = w
+        }' "${_read[@]}")" || { _lfn_fail "awk failed reading the code, so functions are not measured ($_ADR)."; exit 1; }
 fi
+while IFS='|' read -r _p _f _n; do
+    [[ -n "$_p" ]] || continue
+    [[ -n "${_len[$_p|$_f]:-}" && "${_len[$_p|$_f]}" -ge "$_n" ]] || _len["$_p|$_f"]="$_n"
+done <<< "$_rows"
 
 for _k in "${!_len[@]}"; do
     _c="${_len[$_k]}"; _p="${_k%|*}"; _f="${_k##*|}"
@@ -85,7 +103,9 @@ done
 
 # Against the commit the branch started from: nothing added, no count raised.
 _base=""; zbuild_resolve_merge_base_v _base "$ROOT"
-if [[ -n "$_base" ]] && git -C "$ROOT" cat-file -e "$_base:$_LIST_F" 2>/dev/null; then
+if [[ -z "$_base" ]]; then
+    printf '::warning file=%s::lint-function-size: no commit the branch started from was found; additions to the list and raised counts are not checked (%s).\n' "$_LIST_F" "$_ADR" >&2
+elif git -C "$ROOT" cat-file -e "$_base:$_LIST_F" 2>/dev/null; then
     _lfn_read_list "$(git -C "$ROOT" show "$_base:$_LIST_F")" _brec "$_LIST_F (at $_base)"
     for _k in "${!_rec[@]}"; do
         if [[ -z "${_brec[$_k]:-}" ]]; then

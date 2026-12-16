@@ -18,6 +18,7 @@
 # ST3 [change] every file on config/shape-tests.txt exists
 # ST4 [change] the shape floor is gone: its check, its library, its outputs and
 #              its events
+# ST6 [change] every part of a run-shaping file is itself on the list
 # ST5 [change] tests/golden/full-pipeline/event-sequence.golden, which no test
 #              read, is gone
 set -uo pipefail
@@ -65,6 +66,17 @@ for t in ${SHAPE[@]+"${SHAPE[@]}"}; do [[ -f "$REPO_ROOT/$t" ]] || _gone+=" $t";
 assert_eq "[ST3] every file on config/shape-tests.txt exists" "" "$_gone"
 
 print_test_section "ST4/ST5: the shape floor is gone"
+# A part of a run-shaping file (`# Part of: <file>` on line 2 or 3) is run-shaping too.
+_unlisted=""
+while IFS= read -r _f; do
+    [[ "$_f" == *'*'* || -z "$_f" || "$_f" == \#* ]] && continue
+    while IFS= read -r _part; do
+        _rel="${_part#"$REPO_ROOT"/}"
+        grep -qxF "$_rel" "$REPO_ROOT/config/shape-change-paths.txt" || _unlisted+="$_rel "
+    done < <(grep -rlE "^# Part of: $_f([^A-Za-z0-9_./-]|$)" "$REPO_ROOT/core" "$REPO_ROOT/scripts" "$REPO_ROOT/plugins" 2>/dev/null)
+done < "$REPO_ROOT/config/shape-change-paths.txt"
+assert_eq "[ST6] every part of a run-shaping file is on config/shape-change-paths.txt" "" "$_unlisted"
+
 assert_file_not_exists "[ST4] the shape floor's check is gone" "$REPO_ROOT/plugins/tool/test/lib/shape-floor-check.sh"
 assert_file_not_exists "[ST4] ...and its library" "$REPO_ROOT/scripts/lib/shape-floor.sh"
 assert_eq "[ST4] ...and its outputs and events in test's manifest" "0" \

@@ -12,14 +12,20 @@
 # FS2 [change] a function is measured from its first line to its own closing
 #              brace: a function defined inside another is measured on its own,
 #              and the outer one counts all its lines; a one-line function
-#              passes; `function name {` is read too
+#              passes; `function name {`, a comment after the brace and a
+#              `name() ( … )` body are read; a heredoc's lines are not code
 # FS3 [change] a listed function within its count passes; grown past it fails
 # FS4 [change] a listed function now at or under 250, or gone, fails until its
 #              entry is removed
 # FS5 [change] an entry the branch adds fails; a count the branch raises fails
 # FS6 [guard]  tests/, a plugin's tests/ and legacy-DoNotUse/ are not read
 # FS7 [change] a malformed entry fails, named
-# FS8 [change] npm run lint runs it (and so judges the real code and list)
+# FS9 [change] a file the lint cannot read fails it, named; a tracked file
+#              deleted but not staged is skipped; the rest is still measured
+# FS10 [change] with no starting commit found, a warning says the list's
+#              shrink rule was not checked
+# FS8 [change] npm run lint and the CI lint job run it (and so judge the real
+#              code and list)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -71,6 +77,18 @@ assert_contains "[FS2] a function inside another is measured on its own" "$out" 
 assert_contains "[FS2] ...and the outer one counts all its lines" "$out" "plugins/agent/x/plugin.sh: outer is 256 lines"
 assert_contains "[FS2] \`function name {\` is read too" "$out" "plugins/agent/x/plugin.sh: kw is 253 lines"
 assert_eq "[FS2] a one-line function is not named" "" "$(grep -E ': (one|short) is' <<< "$out")"
+# Other first lines and bodies the engine writes: a comment after the brace, a
+# heredoc holding a bare `}`, a body in a subshell `( … )`.
+_repo fs2b; mkdir -p "$R/core"
+{ printf 'cmt() {   # <arg>\n'; for _i in $(seq 1 251); do printf '    : %s\n' "$_i"; done; printf '}\n'
+  printf 'hd() {\n    cat <<EOF\n}\nEOF\n'; for _i in $(seq 1 251); do printf '    : %s\n' "$_i"; done; printf '}\n'
+  printf 'hq() {\n    cat <<-'"'"'X'"'"'\n}\n\tX\n'; for _i in $(seq 1 251); do printf '    : %s\n' "$_i"; done; printf '}\n'
+  printf 'sub() (\n'; for _i in $(seq 1 251); do printf '    : %s\n' "$_i"; done; printf ')\n'
+} > "$R/core/forms.sh"; _commit; _lint
+assert_contains "[FS2] a first line with a comment after the brace is read" "$out" "core/forms.sh: cmt is 253 lines"
+assert_contains "[FS2] a heredoc holding a bare } does not end the function" "$out" "core/forms.sh: hd is 256 lines"
+assert_contains "[FS2] ...nor does a quoted <<- heredoc" "$out" "core/forms.sh: hq is 256 lines"
+assert_contains "[FS2] a body in a subshell ( … ) is read" "$out" "core/forms.sh: sub is 253 lines"
 
 # ── FS3 ──────────────────────────────────────────────────────────────────────
 _repo fs3; _lint
@@ -109,8 +127,25 @@ assert_eq "[FS6] tests/, a plugin's tests/ and legacy-DoNotUse/ are not read" "0
 _repo fs7; printf '%s\n' '# shrink only' '300|core/big.sh|big' 'oops' > "$R/$LIST"; _commit; _lint
 assert_contains "[FS7] a malformed entry fails, named" "$out" '"oops" is not'
 
+# ── FS9 ──────────────────────────────────────────────────────────────────────
+_repo fs9; _fn "$R/core/a.sh" a_fn 5; _fn "$R/core/b.sh" huge 400; _commit
+chmod 000 "$R/core/a.sh"; _lint; chmod 644 "$R/core/a.sh"
+assert_eq "[FS9] a file the lint cannot read fails it, named, and the rest is still measured" "1|yes|yes" \
+    "$rc|$(grep -q 'core/a.sh: cannot be read' <<< "$out" && echo yes)|$(grep -q 'core/b.sh: huge is 402 lines' <<< "$out" && echo yes)"
+mv "$R/core/a.sh" "$TEST_TEMP_DIR/a.sh.away"; _lint
+assert_eq "[FS9] a tracked file deleted but not staged is skipped; the rest is still measured" "1|yes" \
+    "$rc|$(grep -q 'core/b.sh: huge is 402 lines' <<< "$out" && echo yes)"
+
+# ── FS10 ─────────────────────────────────────────────────────────────────────
+_repo fs10; _fn "$R/core/new.sh" added 260; printf '262|core/new.sh|added\n' >> "$R/$LIST"; _commit
+git -C "$R" branch -qm main trunkx; _lint
+assert_contains "[FS10] with no starting commit found, the lint says what it did not check" "$out" "no commit the branch started from was found"
+
 # ── FS8 ──────────────────────────────────────────────────────────────────────
 assert_contains "[FS8] npm run lint runs it" "$(jq -r .scripts.lint "$REPO_ROOT/package.json")" "scripts/lib/lint-function-size.sh"
+_ci="$(cat "$REPO_ROOT/.github/workflows/test.yml")"
+assert_contains "[FS8] the CI lint job runs it" "$_ci" "run: bash scripts/lib/lint-function-size.sh"
+assert_contains "[FS8] ...under a name with the limit it enforces" "$_ci" "Functions stay under 250 lines"
 
 cleanup_test_env
 print_test_results
