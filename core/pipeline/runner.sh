@@ -290,7 +290,6 @@ main() {
         return
     fi
 
-    local stage
     # #682 (Wave 15-D): cardinal counter for the legacy linear stage loop.
     # Increments per active stage; exported as ZBUILD_STAGE_IO_SEQ_LABEL so the
     # stage-io banner renders `seq=N` reflecting position in the pipeline rather

@@ -58,6 +58,8 @@ zb_test_runner_main_src() {
     mapfile -t files < <(zb_test_engine_parts "$root" core/pipeline/runner.sh)
     awk '
         function back(l,   s) {
+            # A step returns a literal code (return:0, return:1); a code in a
+            # variable would be left as written here.
             while (match(l, /_rn_next="return:[0-9]+"; return 0/)) {
                 s = substr(l, RSTART + 17, RLENGTH - 17 - 11)
                 l = substr(l, 1, RSTART - 1) "return " s substr(l, RSTART + RLENGTH)
