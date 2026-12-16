@@ -12,7 +12,8 @@
 # TR2 [change] a SPEC the code from before this change already meets is a
 #              finding of its for design (check: already-done), its quote
 #              checked in that code; one whose quote is not there is asked
-#              again, then unusable
+#              again, then left out with a note, the rest of the reply used
+#              (audit E, F14: the one rule; its SPEC's test is still owed)
 # TR3 [change] its check call notes each test record it finds right (holds) —
 #              not judged again until its file changes (its digest) — or raises
 #              a finding about it (corresponds, unasked), or about a SPEC no
@@ -96,13 +97,15 @@ assert_contains "[TR1] a finding raised for it and left unanswered is asked for,
 
 # ── TR2 ──────────────────────────────────────────────────────────────────────
 _r="$(_take $'TADONE: open — DSFLAG-1 is already met by the code from before this change: it keeps the flag\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | read_flag() { flag="$1"; }')"
-assert_eq "[TR2] a SPEC already met: a finding of its for design, its quote checked in the old code" "0||already-done|design-part|DSFLAG-1" \
+assert_eq "[TR2] a SPEC already met: a finding of its, fixed in the design, its quote checked in the old code" "0||already-done|design-part|DSFLAG-1" \
     "$_r|$(_rec '[.records[] | select(.fields.check == "already-done")][0] | "\(.fields.check)|\(.fields.fix)|\(.fields.about)"')"
 _take $'TADONE: open — DSFLAG-1 is met already: it keeps the flag\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild |  read_flag() { flag="$1"; }' > /dev/null
 assert_eq "[TR17] the same claim raised again (its quote spaced otherwise, its words new) is the one record (audit A2)" "1" \
     "$(_rec '[.records[] | select(.fields.check == "already-done")] | length')"
 _r="$(_take $'TADONX: open — DSFLAG-1 is already met\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | a line that is not there')"
-assert_eq "[TR2] ...a quote not in the old code: asked again, then unusable" "1|unusable" "$_r"
+assert_eq "[TR2] ...a quote not in the old code: asked again, then that finding left out, the reply used" "0||1|1" \
+    "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")|$(_rec '[.records[] | select(.fields.check == "already-done")] | length')"
+# Its note reaching the result is shown by a whole run: test-author-already-done D3.
 
 # ── TR3 ──────────────────────────────────────────────────────────────────────
 _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1

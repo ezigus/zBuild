@@ -57,7 +57,7 @@ second record for one step. A step accepted before stands until you change it;
 it is judged again when the code in the step's areas changes, its line is gone,
 or the step or a SPEC it serves changes.
 
-When a step cannot be done as written, say so as a finding for design, and move
+When a step cannot be done as written, say so as a finding about it, and move
 its change record to not-mine:
 ${px}FIND: open — <what is wrong with the step, and why>
 kind: finding
@@ -90,10 +90,11 @@ _build_msg_v() {
 
 # _build_hold <ops> — build's rules on its reply (the take's hook). A change
 # record names a design step (step:), one record a step; one done quotes a line
-# (<file> | <line>) or says "not needed: <why>". A finding of build's is about a
-# design step, for design. Reads _BUILD_RECF and _BUILD_STEP_IDS (" <ids> ").
+# (<file> | <line>) or says "not needed: <why>": one that does neither is left
+# out with a note, the rest kept, so its step is still owed (audit E, F14: the
+# one rule). A finding of build's is about a design step, for design. Reads _BUILD_RECF and _BUILD_STEP_IDS (" <ids> ").
 _build_hold() {
-    local out _rf="$_BUILD_RECF"
+    local out _rf="$_BUILD_RECF" l w
     [[ -s "$_rf" ]] || _rf=/dev/null
     out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg steps "${_BUILD_STEP_IDS:- }" --slurpfile f "$_rf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         ([($f[0] // {}).records[]? | select(.kind == "change") | {key: (.fields.step // ""), value: .id}] | from_entries) as $have
@@ -102,27 +103,29 @@ _build_hold() {
         | def isstep($s): ($steps | contains(" \($s) "));
           def untraced($s): (($by[$s].fields.check // "") == "build-check") and ($by[$s].text // "" | contains(" traces to no design step"));
           def doneok($t; $q): ($q // "") != "" or ($t | test("^\\s*not needed\\s*:"; "i"));
-        reduce .[] as $o ({ops: [], hard: [], seen: {}};
+        reduce .[] as $o ({ops: [], hard: [], seen: {}, left: []};
           if $o.op == "new" and $o.kind == "change" then
             ($o.fields.step // "") as $s
             | if (isstep($s) | not) then .hard += ["line \($o.line): \($o.code) names no design step: step: <one of the steps shown>"]
               elif $have[$s] != null then .hard += ["line \($o.line): step \($s) has your change record \($have[$s]): change it by its id"]
               elif .seen[$s] then .hard += ["line \($o.line): step \($s) has two change records in this reply: one a step"]
-              elif ($o.to // $o.state) == "done" and (doneok($o.text; $o.fields.quote) | not) then .hard += ["line \($o.line): \($o.code) is done: quote the line that does it, quote: <file> | <line>, or say not needed: <why>"]
+              elif ($o.to // $o.state) == "done" and (doneok($o.text; $o.fields.quote) | not) then .left += ["\($o.line)\u001f\($o.code) is done: quote the line that does it, quote: <file> | <line>, or say not needed: <why> — left out"]
               else .seen[$s] = true | .ops += [$o | .fields.type = "step-work"] end
           elif ($o.op == "move" or $o.op == "reword") and ($by[$o.id].kind // "") == "change"
                and (($o.to // $by[$o.id].state) == "done")
                and (doneok($o.note.text // ""; $qf[$o.id] // $by[$o.id].fields.quote) | not) then
-            .hard += ["line \($o.line): \($o.id) is done: quote the line that does it, quote: <file> | <line>, or say not needed: <why>"]
+            .left += ["\($o.line)\u001f\($o.id) is done: quote the line that does it, quote: <file> | <line>, or say not needed: <why> — left out"]
           elif $o.op == "new" and ($o | rec_isfinding) then
             # For design (audit D5/F22, A2): about one design step, or one
             # finding of build'"'"'s about a file that traces to no step.
             ($o | f_about[0] // "") as $a
             | if ($o | f_kinds) != ["design-part"] or $a == "" or ((isstep($a) or untraced($a)) | not) then
-              .hard += ["line \($o.line): \($o.code): a finding of yours is for design, about a design step, or a file of yours that traces to no step: about: <the step id, or that finding'"'"'s id>, fix: design-part"]
+              .hard += ["line \($o.line): \($o.code): a finding of yours is about a design step, or a file of yours that traces to no step: about: <the step id, or that finding'"'"'s id>, fix: design-part"]
             else .ops += [$o | .fields.type = "handed"] end
-          else .ops += [$o] end) | holdout([])' <<< "$1" 2>/dev/null)" || return 2
+          else .ops += [$o] end) | holdout([.left | map(gsub("\n"; " ")) | join("\n")])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
+    while IFS=$'\x1f' read -r l w; do [[ -n "$l" ]] && zb_rec_hold_leave "$l" "line $l: $w"; done <<< "${_ZB_REC_HOLD_X[0]:-}"
+    zb_rec_hold_leave_apply
     return 0
 }
 
@@ -131,12 +134,12 @@ _build_hold() {
 # outcome (unusable, broken, or the failed call's) and _BUILD_TAKE_WHY.
 _build_take() {
     local repo="$1" art="${2%/}" msg
-    _BUILD_TAKE_FAIL="" _BUILD_TAKE_WHY=""
+    _BUILD_TAKE_FAIL="" _BUILD_TAKE_WHY="" _BUILD_TAKE_NOTES=""
     _ZB_ABOUT_WHY=""
     _build_msg_v msg "$art" || { _BUILD_TAKE_FAIL=broken; _BUILD_TAKE_WHY="build could not read the records it is shown: ${_ZB_ABOUT_WHY:-$art/build-records.json}"; return 1; }
     local -x _BUILD_RECF="$art/build-records.json"
     zb_rec_loop_take "$art/build-records.json" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"change\",\"finding\"],\"edits\":true}" \
-        _build_hold "$repo" "$art" "$3" "$4" "$_BUILD_REPLY_FILE" && return 0
+        _build_hold "$repo" "$art" "$3" "$4" "$_BUILD_REPLY_FILE" && { _BUILD_TAKE_NOTES="${_ZB_REC_TAKE_NOTES%$'\n'}"; return 0; }
     _BUILD_TAKE_FAIL="$_ZB_LOOP_TAKE_FAIL" _BUILD_TAKE_WHY="$_ZB_LOOP_TAKE_WHY"
     return 1
 }

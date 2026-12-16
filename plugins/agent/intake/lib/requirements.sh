@@ -134,6 +134,14 @@ _intake_requirements_take() {
     _INTAKE_REQ_WROTE=1   # the records now hold this try's texts (plugin.sh)
     _ireq_take write "$file" "$issue" || return 1
     _ireq_take check "$file" "$issue" || return 1
+    # F15: the check never changes the list. What it finds, the writing call
+    # fixes on a second turn, and the check judges again; still found, the try
+    # cannot be used.
+    if [[ -n "$_IREQ_OPEN" ]]; then
+        _ireq_take write "$file" "$issue" || return 1
+        _ireq_take check "$file" "$issue" || return 1
+        [[ -z "$_IREQ_OPEN" ]] || { _INTAKE_REQ_OUTCOME=unusable; _INTAKE_REQ_WHY="intake's check still finds the list wrong after the writing call's second turn: $_IREQ_OPEN"; return 1; }
+    fi
     _ireq_texts_hold "$file" "$_IREQ_TEXTS" || return 1
     # Only now do the records hold what the fingerprint describes.
     _INTAKE_REQ_META="$_meta"

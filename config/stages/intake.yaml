@@ -35,12 +35,12 @@ records:
   stops_run: true
   kinds:
     finding:
-      description: "intake's questions about the issue: a part it could read more than one way, with the reading it took"
+      description: "intake's questions about the issue: a part it could read more than one way, with the reading it took; and its check's findings about the list (audit F15: the check never changes the list)"
       words:
         open: "intake asks it"
         confirmed: "intake still asks it"
         overturned: "intake found it was no question"
-        closed: "intake's check found it answered or not needed"
+        closed: "intake's check found it answered or not needed, or no longer finds it"
         fixed: "the stage answering made the change that settles it"
         wrong: "the stage answering says it is not so, with its evidence"
         not-mine: "the stage answering says another kind must change, naming it"
@@ -57,6 +57,31 @@ records:
         description: "a part of the issue intake could read more than one way, with the readings and the one it took"
         raise_when: "never: intake raises it itself"
         fields: [about, fix, quote]
+      missing:
+        description: "a requirement or limit the issue states that the list misses, quoting the issue's words for it"
+        raise_when: "never: intake's check raises it itself"
+        fields: [about, fix, quote]
+      misread:
+        description: "a listed requirement that is not the issue's own words, or narrower than them, quoting the issue's words"
+        raise_when: "never: intake's check raises it itself"
+        fields: [about, fix, quote]
+      not-asked:
+        description: "a listed item that is not a requirement of the issue"
+        raise_when: "never: intake's check raises it itself"
+        fields: [about, fix]
+      # Audit E: the repository check's (ADR-074), moved here from issue-check.
+      already-true:
+        description: "the repository already does what the requirement asks"
+        raise_when: "never: intake's repository check raises it itself"
+        fields: [about, fix, quote]
+      contradicts-adr:
+        description: "a live ADR decided otherwise, and the issue does not say it changes that decision"
+        raise_when: "never: intake's repository check raises it itself"
+        fields: [about, fix, quote]
+      gone:
+        description: "the requirement is about code, a check, an event or a file that was removed or replaced"
+        raise_when: "never: intake's repository check raises it itself"
+        fields: [about, fix, quote]
     requirement:
       requirement:
         description: "something the issue asks the change to do"
@@ -69,15 +94,24 @@ records:
 
 # ADR-017 §12 (#2507): every model call this stage makes, by name, with its
 # tools in zbuild's words; the provider turns them into its own.
-# Both its calls answer from the issue they are given: no tools (#2448).
+# Its writing call and words check answer from the issue they are given: no
+# tools (#2448). Its repository check reads the code, git and the ADRs, and
+# changes nothing (audit E, ADR-074).
 calls:
   main: []
   check: []
+  repo: [read-files, read-git]
 # ADR-051 §2: the persona each call runs as — a call that judges work is
-# not run as the persona that wrote it.
+# not run as the persona that wrote it; the architect knows the repository.
 personas:
   main: product-owner
   check: quality-assurance
+  repo: architect
+# Audit E (ADR-017 §12): a call's own tier and limits; the others the stage's.
+tiers:
+  repo: T2
+limits:
+  repo: {timeout_s: 600, max_turns: 0}
 
 results:
   provides: [scope-manifest, issue]

@@ -23,7 +23,9 @@
 # IU7 [change] left as it is: the question is kept; closed not needed: it is
 #              dropped, and recorded
 # IU8 [change] a question the check does not close is kept, never lost
-# IU9 [change] an answer whose words are not the issue's is asked again
+# IU9 [change] an answer whose words are not the issue's is asked again; still
+#              not, that close is left out with a note and the question stays
+#              open, the rest kept (audit E, F14: the one rule)
 # IU10 [change] an unchanged issue asks no model, and keeps the questions
 # IU11 [change] a try whose requirement call fails keeps the questions in its
 #              result, for the next try
@@ -52,13 +54,16 @@ _RES="$ARTIFACT_DIR/intake-result.json"
 # gets CHECK_REPLY, then CHECK_REPLY_2. A failing writer: WRITE_RC.
 WRITE_REPLY=""; WRITE_REPLY_2=""; CHECK_REPLY=""; CHECK_REPLY_2=""; WRITE_RC=0
 route_to_model() {
+    [[ "$2" == *"THE REPOSITORY —"* ]] && { zb_test_repo_holds "$2"; return 0; }   # audit E: the repository check finds every requirement still needed
     local n w c; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/calls"
     printf '%s' "$2" > "$TEST_TEMP_DIR/prompt-$n"
     if [[ "$2" == *"check the list of requirements"* ]]; then
         c=$(( $(cat "$TEST_TEMP_DIR/checks" 2>/dev/null || echo 0) + 1 )); printf '%s' "$c" > "$TEST_TEMP_DIR/checks"
         printf '%s' "$2" > "$TEST_TEMP_DIR/check-$c"
-        if (( c == 1 )); then printf '%s\n' "$CHECK_REPLY"; else printf '%s\n' "${CHECK_REPLY_2:-$CHECK_REPLY}"; fi
+        # F15: holds on each requirement shown, beside what it finds.
+        if (( c == 1 )); then printf '%s\n\n' "$CHECK_REPLY"; else printf '%s\n\n' "${CHECK_REPLY_2:-$CHECK_REPLY}"; fi
+        zb_test_intake_holds "$2"
         return 0
     fi
     [[ "$WRITE_RC" -eq 0 ]] || return "$WRITE_RC"
@@ -194,6 +199,12 @@ _intake
 assert_eq "[IU9] an answer whose words are not the issue's is asked again" "2" "$CHECKS"
 assert_contains "[IU9] ...saying so" "$(_flat "$TEST_TEMP_DIR/check-2")" "RQASKQ-1 is answered with words that are not in the issue"
 assert_eq "[IU9] ...and the question is not dropped on it" "$QR" "$(_unclear)"
+CHECK_REPLY='RQASKQ-1: closed — answered: items expire on Sundays'
+CHECK_REPLY_2="$CHECK_REPLY"
+_set_gh_mock "Tidy the report" "$BODY"$'\n\nSee the Terms again.' 0
+_intake
+assert_eq "[IU9] still not the issue's words: that close is left out, the question kept open, intake passes (F14)" "pass|$QR" "$OUTCOME|$(_unclear)"
+assert_contains "[IU9] ...with a note saying why" "$(jq -r '.data.notes // [] | join("|")' "$_RES" 2>/dev/null)" "RQASKQ-1 is answered with words that are not in the issue"
 
 # ── IU10 / IU11 ──────────────────────────────────────────────────────────────
 print_test_section "IU10/IU11: an unchanged issue, and a failed try"

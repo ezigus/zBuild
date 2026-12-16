@@ -273,7 +273,7 @@ Each assertion must be able to FAIL: if the requirement were not met, your asser
 
 For every condition the code checks, test the case where it is false as well as the one where it is true: a test of only the true case still passes when the condition is deleted. Test the values at each boundary. A test that finds, extracts or lists things must fail when it finds nothing, never pass over an empty set. Derive what a test compares against (a commit, a count, a path) from the code or the setup: never hard-code a value that changes.
 
-A [code] requirement may be one the code from before this change already does — by any route, a fallback included. Then no test of it can fail on that code, and no test you write can change that: do not write a test for it. Say so instead, as a finding for design in your records (below).
+A [code] requirement may be one the code from before this change already does — by any route, a fallback included. Then no test of it can fail on that code, and no test you write can change that: do not write a test for it. Say so instead, as a finding in your records (below).
 
 Write each SPEC's test in sections, marked with comments in the test's own language — in a shell test:
 # Given — the setup its Given lines name
@@ -354,7 +354,7 @@ EOF
     route_to_model_loop "$tier" "$prompt_file" "$repo" || rc=$?
     local _end="${_ROUTE_LOOP_TERMINATED_REASON:-}"
     # #2678: its records, from its reply file, through the one take.
-    _TA_TAKE_FAIL=""
+    _TA_TAKE_FAIL="" _TA_TAKE_NOTES=""
     if [[ "$_end" == "done_sentinel" ]]; then
         local -x _TA_REPLY_FILE="$_ta_reply_file" _TA_BASE="$_ta_base" _TA_SPEC_IDS=" ${_ta_need} " _TA_CODE_IDS=" ${_ta_code} "
         _ta_take "$repo" "$art" "$prompt_file" "$tier" || true

@@ -14,7 +14,7 @@ defaults:
 
 # ─── Flow ────────────────────────────────────────────────────────────────────
 # Simplified pipeline (ADR-037 EPIC #966 / ADR-040 EPIC #1129): the top-level flow
-# units — hydrate, delivery_loop (intake, issue-check, build_test_cycle, review_lenses),
+# units — hydrate, delivery_loop (intake, build_test_cycle, review_lenses),
 # pr — where build_test_cycle groups the build/test leaves plus the decomposed
 # mechanical gate stages, and review_lenses is the advisory lens group.
 #
@@ -40,7 +40,7 @@ defaults:
 # merge by itself.
 flow:
   # Audit D2/D3 (decided with the user 2026-12-14): hydrate reads the issue on
-  # every run and keeps its texts; intake and issue-check run inside the loop.
+  # every run and keeps its texts; intake runs inside the loop.
   - hydrate
   - delivery_loop
   - pr
@@ -78,23 +78,22 @@ always_run:
 # rounds (2026-11-29).
 delivery_loop:
   type: cycle
-  description: Intake and issue-check when something waits on them, the design-build-test loop, then the review lenses, until nothing open waits on them, up to four rounds
+  description: Intake when something waits on it, the design-build-test loop, then the review lenses, until nothing open waits on them, up to four rounds
   # #2433 (ADR-040): the lenses run after the build, so what they find goes back
   # to the stages that can fix it. #2611 (ADR-068 §3): one whose result halts
   # the run (the issue itself wrong) stops it at once. Audit C2: a lens that
   # did not finish leaves the round not done, so the loop goes round.
-  # Audit D2/D3 (decided with the user 2026-12-14): intake and issue-check run
-  # first in it, only when something waits on them: intake when the issue's
-  # text changed (all of it is new on a first run), a finding is meant for it,
-  # or requirements it left wait to be judged again; issue-check (#2614,
-  # ADR-074) when a requirement waits for its status. One that does not pass
-  # ends the run.
+  # Audit D2/D3 (decided with the user 2026-12-14): intake runs first in it,
+  # only when something waits on it: when the issue's text changed (all of it
+  # is new on a first run), a finding is meant for it, or requirements it left
+  # wait to be judged again. Its repository check (ADR-074; audit E: the
+  # check of #2614 folded into intake) judges each requirement against the
+  # repository. A stage that does not pass ends the run.
   flow:
     - intake
-    - issue-check
     - build_test_cycle
     - review_lenses
-  stop_run_on_fail: [intake, issue-check, build_test_cycle]
+  stop_run_on_fail: [intake, build_test_cycle]
   max_iterations: 4
   on_max: halt
 
@@ -183,28 +182,15 @@ build_test_cycle:
 # ─── intake (leaf, delivery_loop member) ─────────────────────────────────────
 intake:
   gate: auto
-  io:
-    destinations: [file, stdout]
-    tail_lines: 200
-
-# ─── issue-check (leaf, delivery_loop member) — #2614, ADR-074 ───────────────
-# One read-only call judges each of intake's requirements against the code and
-# the ADRs as they are now. One already true, that contradicts an ADR, or about
-# something that no longer exists ends the run (misconfigured: the operator
-# rewrites the issue), saying what is wrong and suggesting better requirements.
-# It runs when a requirement waits for its status (audit D2/D3).
-issue-check:
-  gate: auto
-  # The one call, asked again once when its answer cannot be used, plus a
-  # minute; a try that cannot be used is run once more.
-  timeout_s: 1500
+  # Its writing call and words check (120s each), a second turn of each when
+  # the check finds the list wrong, and its repository check (600s), each asked
+  # again once: 2 x (4 x 120 + 600); a try that cannot be used is run once more
+  # (audit E: the limits of #2614's check, folded in; CT5).
+  timeout_s: 2160
   retry: 1
   io:
     destinations: [file, stdout]
     tail_lines: 200
-  router:
-    timeout_s: 600
-    max_turns: 0
 
 # ─── design (leaf, build_test_cycle member) ─────────────────────────────
 design:

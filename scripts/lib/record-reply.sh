@@ -377,7 +377,9 @@ zb_rec_reply_ops_v() {
 # line of the reply caused (2 a file that cannot be used, 3 the disk or the
 # setup, else 0), which is what zb_rec_status_line takes; the take's rc is not.
 _ZB_REC_LIB_RC=0 _ZB_REC_TAKE_NOTES="" _ZB_REC_TAKE_OPS="[]" _ZB_REC_TAKE_REPLY="" _ZB_REC_TAKE_ASK_RC=0 _ZB_REC_TAKE_WHY=""
-_ZB_REC_HOLD_OPS="[]" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY=""
+_ZB_REC_HOLD_OPS="[]" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_LEFT=""
+# shellcheck source=record-leave-out.sh
+source "${BASH_SOURCE[0]%/*}/record-leave-out.sh"
 _ZB_REC_HOLD_X=()
 # A hook's one jq ends with holdout([<its own fields>]): its ops (JSON), its hard
 # problems and its soft ones (a line each), then its own fields, joined by a
@@ -430,7 +432,7 @@ zb_rec_reply_take() {
         _by="$_ZB_REC_REPLY_BY"
         (( _n == 2 )) && { _zb_rec_take_fail "$_probs; the model is not asked again"; return 3; }
         if (( _n == 0 )) && [[ -n "$_hold" ]]; then
-            _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_STALE=""
+            _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_STALE="" _ZB_REC_HOLD_LEFT=""
             ZB_REC_DUE="$_ZB_REC_REPLY_DUE" "$_hold" "$_ops" || { _zb_rec_take_fail "the stage could not hold the reply to its rules: ${_ZB_REC_HOLD_WHY:-it cannot read its own records}"; return 3; }
             _ops="$_ZB_REC_HOLD_OPS"; _probs="$_ZB_REC_HOLD_HARD"; _soft="$_ZB_REC_HOLD_SOFT"
             [[ -n "$_probs" ]] && _n=1

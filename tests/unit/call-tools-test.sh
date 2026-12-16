@@ -271,7 +271,7 @@ _C7c="$(
     source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
     route_to_model() {
         printf '%s\n' "${ZBUILD_ROUTE_CALL:-main}" >> "$TEST_TEMP_DIR/c7-intake"
-        if [[ "${ZBUILD_ROUTE_CALL:-main}" == check ]]; then printf 'LOOP_COMPLETE\n'
+        if [[ "${ZBUILD_ROUTE_CALL:-main}" == check ]]; then printf 'RQFLAG-1: holds — it holds\n'   # F15: a status on each
         else printf 'RQFLAG: open — Accept a flag.\nsource: HYTEXT-1:2\n'; fi
     }
     stage_prompt_compose_text() { printf '%s' "$2"; }

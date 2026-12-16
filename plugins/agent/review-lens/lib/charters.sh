@@ -32,7 +32,7 @@ _rl_lens_job_v() {
     # #2629 (ADR-075 §3): a lens that judges what was asked for names the rule
     # by its mark, and is given it in the words every stage is given.
     if [[ "$_rlj" == *@TRACE_RULE@* ]]; then
-        local _rlt=""; zb_trace_rule_v _rlt "a requirement of the issue" "the issue"
+        local _rlt=""; zb_trace_rule_v _rlt "a requirement of the issue" "the issue's text"
         _rlj="${_rlj//@TRACE_RULE@/$_rlt}"
     fi
     [[ -n "$_rlj" ]]
@@ -68,8 +68,8 @@ say whether the change INTRODUCED it (or made it worse), or whether the code bef
 Something the issue or the design asks this change to do, and the change does
 not do, is the change's: introduced is true, even where the code before the
 change behaved the same way.
-A design step build answered not needed, its check accepting the reason (THE
-DESIGN STEPS BUILD FOUND NOT NEEDED), is not undone work; report it only if you
+A design step answered not needed, its check accepting the reason (THE DESIGN
+STEPS FOUND NOT NEEDED), is not undone work; report it only if you
 show the reason is wrong, quoting the code that shows it.
 Compare the change with the issue it was made for. If the change does not
 deliver part of what the issue asked for, report it as a finding: name any part

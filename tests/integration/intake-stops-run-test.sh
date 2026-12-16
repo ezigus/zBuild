@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# tests/integration/issue-check-stops-run-test.sh — the real runner over the
-# simple template's stub stages (#2614, ADR-074, ADR-068 §3).
+# tests/integration/intake-stops-run-test.sh — the real runner over the
+# simple template's stub stages (#2614, ADR-074, ADR-068 §3; audit E: the
+# repository check is intake's, so intake's place is the one that stops).
 #
-#   SR1 [code] a stage in issue-check's place that broke (misconfigured) stops
-#              the run before design, and the stop line names it with its
-#              reason. (Audit C3: issue-check itself ends fail, its findings
-#              waiting on intake — issue-check-test.sh IC3; the run's end
-#              says so — loop-ends-by-records-test.sh LR7.)
+#   SR1 [code] intake that found the issue needs rewriting (misconfigured)
+#              stops the run before design, and the stop line names it with
+#              its reason. (Audit C3: its repository check ends fail, its
+#              findings intake's — intake-repo-check-test.sh IC3, IC25; the
+#              run's end says so — loop-ends-by-records-test.sh LR7.)
 #   SR2 [code] a failed hydrate (not blocking) holds nothing back: pr still runs
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,11 +16,11 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "issue-check stops a run before design; a failed hydrate does not (#2614)"
-setup_test_env "issue-check-stops-run"
+print_test_header "intake stops a run before design; a failed hydrate does not (#2614)"
+setup_test_env "intake-stops-run"
 
-_ZB_REPO="$(zb_test_repo issue-check-stops-run)"
-_ZB_GOAL="$(zb_test_goal issue-check-stops-run)"
+_ZB_REPO="$(zb_test_repo intake-stops-run)"
+_ZB_GOAL="$(zb_test_goal intake-stops-run)"
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 STATE_DIR="$TEST_TEMP_DIR/state"
 EVENTS_JSONL="$TEST_TEMP_DIR/events/events.jsonl"
@@ -51,15 +52,15 @@ PLUG
 _ran() { jq -r --arg s "$1" 'select(.type=="plugin.run.start" and .stage==$s) | .stage' "$EVENTS_JSONL" 2>/dev/null | grep -c . || true; }
 
 print_test_section "SR1: the issue needs rewriting"
-_stub_stage issue-check issue_check misconfigured "the issue needs rewriting: 1 of 2 requirement(s) no longer hold — RQSKIP-1 is already true today" 1
+_stub_stage intake intake misconfigured "the issue needs rewriting: 1 of 2 requirement(s) no longer hold — RQSKIP-1 is already true today" 1
 _run_pipeline
 assert_eq "[SR1] design never ran" "0" "$(_ran design)"
 assert_eq "[SR1] the run failed" "failed" "$(jq -r 'select(.type=="pipeline.end") | .data.status' "$EVENTS_JSONL" | tail -1)"
-assert_contains "[SR1] the stop line names issue-check and its reason" "$(cat "$TEST_TEMP_DIR/runner.stderr")" \
-    "issue-check stopped the run — the issue needs rewriting: 1 of 2 requirement(s) no longer hold"
+assert_contains "[SR1] the stop line names intake and its reason" "$(cat "$TEST_TEMP_DIR/runner.stderr")" \
+    "intake stopped the run — the issue needs rewriting: 1 of 2 requirement(s) no longer hold"
 
 print_test_section "SR2: a failed hydrate holds nothing back"
-_make_plugin "issue-check" "issue_check"
+_make_plugin "intake" "intake"
 _stub_stage hydrate hydrate fail "the saved state could not be restored" 0
 _run_pipeline
 assert_eq "[SR2] hydrate ran and failed" "1" "$(_ran hydrate)"

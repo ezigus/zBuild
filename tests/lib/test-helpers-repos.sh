@@ -383,7 +383,7 @@ zb_test_acceptance_ok() {
 zb_test_check_ok() {
     local l
     # #2678: test-author's check in the record form — each test record holds.
-    if [[ "$1" == *"judge each of test-author's test records"* ]]; then
+    if [[ "$1" == *"Your job: judge each test record"* ]]; then
         while IFS= read -r l; do
             [[ "$l" =~ ^(TA[A-Z0-9]+-[0-9]+):\ written\ — ]] && printf '%s: holds — it holds\n\n' "${BASH_REMATCH[1]}"
         done <<< "$1"

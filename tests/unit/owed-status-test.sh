@@ -6,7 +6,7 @@
 #
 # Why: the owed status was checked only in the lenses' and issue-acceptance's
 # own rules, and any one finding excused every owed status; build, test-author,
-# design, issue-check and the test stage were never asked again, so a record
+# design, the repository check and the test stage were never asked again, so a record
 # they skipped kept the loop going a whole round.
 #
 # OS1 [change] build is shown design's part (build sees design-part) and

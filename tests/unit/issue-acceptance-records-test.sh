@@ -23,7 +23,9 @@
 #   IAR15 [audit A2] the same claim stands; one quoting another line is new, the
 #                 old closed; one overturned, raised again, is a new record
 #   IAR7 [change] a question is a finding of type question about a requirement
-#                 (fix: issue-text) and never stands for its verdict
+#                 (fix: issue-text) and never stands for its verdict; one whose
+#                 quote is not the issue's words is asked again once, then left
+#                 out with a note, the rest kept (audit E, F14: the one rule)
 #   IAR8 [change] a requirement with no answer is asked again once; a finding whose
 #                 quote is not in its file is asked again once, then kept, marked
 #                 unchecked, and fails the stage — it costs only itself (#2598, #2679)
@@ -184,7 +186,9 @@ assert_eq "[IAR7] a question never stands for the requirement's verdict: unusabl
 _setup s7c
 _IAR_ANSWER="$HOLDS_ALL"$'\n\nIAWORD: open — which index? — ACCEPTED IF: the issue says\ntype: question\nquote: nde'
 _IAR_ANSWER_2="$_IAR_ANSWER"; _run
-assert_eq "[IAR7] a question's quote must be whole words of the issue, not part of a word: asked again, then unusable" "2|unusable" "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)"
+assert_eq "[IAR7] a question's quote must be whole words of the issue, not part of a word: asked again, then the question left out, the rest kept" "2|pass|0" \
+    "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")] | length')"
+assert_contains "[IAR7] ...with a note saying why" "$(_res .reason)" "IAWORD quotes words that are not the issue's"
 
 print_test_section "IAR8: asked again; a bad quote costs only its finding"
 _setup s8

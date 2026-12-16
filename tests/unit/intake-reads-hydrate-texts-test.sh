@@ -71,7 +71,7 @@ assert_eq "[I3] holds on the new text" "HYTEXT-1 HYTEXT-2" "$(_holds)"
 print_test_section "I7: the loop runs intake only when something waits on it"
 _unw() {   # the engine's skip check for intake, over the run's real stage files
     ( source "$REPO_ROOT/core/pipeline/cycle-orchestrator.sh" >/dev/null 2>&1
-      _TPL_STAGES=(hydrate intake issue-check design test-author build test); unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
+      _TPL_STAGES=(hydrate intake design test-author build test); unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
       export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
       # shellcheck disable=SC2034  # read by _cycle_member_unwaited_v (cycle-state.sh)
       state_dir="$STATE_DIR"

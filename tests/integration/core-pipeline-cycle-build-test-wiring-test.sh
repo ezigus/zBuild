@@ -56,10 +56,11 @@ for u in "${_TPL_DISPATCH_UNITS[@]}"; do
     [[ "$u" == "cycle:delivery_loop" ]] && has_outer=1
 done
 assert_eq "T1: dispatch units include cycle:delivery_loop" "1" "$has_outer"
-# Audit D2/D3 (decided with the user 2026-12-14): intake and issue-check run
-# in delivery_loop too, each only when something waits on it.
-assert_eq "T1: [#1668/SPEC-3] delivery_loop runs intake and issue-check, then build_test_cycle (design first in it), then the lenses (ADR-068 §1)" \
-    "intake,issue-check,build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
+# Audit D2/D3 (decided with the user 2026-12-14): intake runs in
+# delivery_loop too, only when something waits on it (audit E: issue-check is
+# folded into it).
+assert_eq "T1: [#1668/SPEC-3] delivery_loop runs intake, then build_test_cycle (design first in it), then the lenses (ADR-068 §1)" \
+    "intake,build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
 # ADR-040 (#1138): the inner cycle's feedback edge is now the consolidated
 # gate-aggregator payload (gate-aggregator:gate_feedback → build:gate_feedback)
 # — the composable-gate successor to standard's test_assessment feedback.

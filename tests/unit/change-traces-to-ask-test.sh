@@ -58,7 +58,7 @@ _bp="$(_build_compose_instructions | tr -s '[:space:]' ' ')"
 assert_contains "[A1] every change traces to a design step" "$_bp" \
     "Everything here must trace to a design step."
 assert_contains "[A1] ...a finding's fix that needs another file goes to design" "$_bp" \
-    "when its fix needs another file, raise a finding for design (fix: design-part)"
+    "when its fix needs another file, raise a finding (fix: design-part)"
 assert_contains "[A1] ...what a removed step built is undone" "$_bp" \
     "When a step is gone from the design, undo what you built for it"
 assert_contains "[A1] ...unless the current design's steps now name it" "$_bp" \
@@ -92,7 +92,7 @@ route_to_model_loop() {
 # nothing.
 VERDICT="unasked"
 route_to_model() {
-    [[ "$2" == *"judge each of test-author's test records"* ]] || return 1
+    [[ "$2" == *"Your job: judge each test record"* ]] || return 1
     printf '%s' "$2" > "$TEST_TEMP_DIR/unasked-prompt"; printf 'x' >> "$TEST_TEMP_DIR/unasked-calls"
     local l rid="" sec=0
     while IFS= read -r l; do

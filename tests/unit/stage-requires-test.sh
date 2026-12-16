@@ -117,7 +117,7 @@ assert_contains "[RQ2] ...and says which" "$out" "requires 'build'"
 
 print_test_section "RQ3: the shipped templates"
 # #2614: hydrate is not blocking, so it is not required. Audit D2/D3: intake
-# and issue-check run in delivery_loop, so pr requires the loop.
+# runs in delivery_loop, so pr requires the loop.
 for _t in "simple:delivery_loop" "deployed:delivery_loop"; do
     rc=0; load_template "$REPO_ROOT/config/templates/${_t%%:*}.yaml" >/dev/null 2>&1 || rc=$?
     assert_eq "[RQ3] ${_t%%:*}.yaml loads" "0" "$rc"

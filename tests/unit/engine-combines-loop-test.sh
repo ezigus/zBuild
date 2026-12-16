@@ -72,7 +72,7 @@ done
 # (C1 review) the leaves fill an array in the caller's shell, nested loops
 # included, in flow order: a loop's start costs no process.
 _lv=(); _tpl_flow_leaves_v _lv delivery_loop
-assert_eq "[L3] delivery_loop's leaves, the inner loop's in its place (intake and issue-check first, audit D2/D3)" "intake issue-check design test-author build test issue-acceptance review_lenses" "${_lv[*]:-}"
+assert_eq "[L3] delivery_loop's leaves, the inner loop's in its place (intake first, audit D2/D3; audit E: no issue-check)" "intake design test-author build test issue-acceptance review_lenses" "${_lv[*]:-}"
 
 print_test_section "L4: no stage declares its own convergence"
 _conv="$(grep -l '^convergence:' "$REPO_ROOT"/plugins/*/*/manifest.yaml 2>/dev/null || true)"

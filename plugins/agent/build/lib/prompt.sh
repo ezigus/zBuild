@@ -41,7 +41,7 @@ _build_compose_instructions() {
     local _framing="Your job is to edit the working tree to make the code do what the
 design's steps below decide. You have Read, Edit, Write, and Bash tools available."
     # #2629 (ADR-075): what build was handed, in the rule every stage is given.
-    local _trace=""; zb_trace_rule_v _trace "a design step" "design"
+    local _trace=""; zb_trace_rule_v _trace "a design step" "a design part"
     cat <<BUILD_PROMPT
 ${_framing}
 
@@ -56,7 +56,7 @@ ${_framing}
   has that traces to neither.
 - You change only files a design step's areas hold. A finding you were given
   is fixed in those files; when its fix needs another file, raise a finding
-  for design (fix: design-part) asking for a step whose areas hold it.
+  (fix: design-part) asking for a step whose areas hold it.
 - An answer fixed to a finding names a file you changed for it, under it:
   quote: <file> | <a line you added>.
 - When a step is gone from the design, undo what you built for it, unless the
@@ -112,20 +112,20 @@ stop working on that test:
     <its id>: not-mine — the test is wrong: <test file>: <why>
     fix: test
 
-Say exactly why it cannot pass. The stage that writes the tests is given this
-answer, and fixes the test.
+Say exactly why it cannot pass. The test is fixed from this answer, by whoever
+writes the tests.
 
 ### When a test should change
 If a test checks behaviour this change is meant to alter — it pins the old
-output, value or rule — the test must change, and the stage that writes the
-tests changes it. Answer its finding in your records file:
+output, value or rule — the test must change, and you leave the test as it is.
+Answer its finding in your records file:
 
     <its id>: not-mine — the test must change: <test file>: <why>
     fix: test
 
-or, when design must settle it:
+or, when the design must settle it:
 
-    <its id>: not-mine — design must <what design must settle>: <why>
+    <its id>: not-mine — the design must settle <what>: <why>
     fix: design-part
 
 Say what the test pins and what the change makes it.
@@ -188,7 +188,7 @@ _build_compose_limits() {
     zb_test_path_globs_v _globs "${1:-}"
     cat <<BUILD_LIMITS
 ### The files you may change
-You may change any file outside the test folders (${_globs// /, }), and none inside them. Every file in the test folders — a test, a fixture, a test helper — belongs to the stage that writes the tests: a change you make there is put back.
+You may change any file outside the test folders (${_globs// /, }), and none inside them. Every file in the test folders — a test, a fixture, a test helper — is written apart from this change: a change you make there is put back.
 
 ### Rules
 - Do not run \`git commit\` — the pipeline owns commit semantics.

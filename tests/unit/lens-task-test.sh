@@ -209,7 +209,7 @@ assert_contains "[L7] the lens is shown the accepted not-needed answer" "$_ctx" 
     "DSAMND-1: not needed: plugin.sh already adds zbuild:claimed in claim_coordinator_claim"
 _p7="$(_rl_build_lens_prompt scope "EVIDENCE" "CONTEXT" 2>/dev/null | tr -s '[:space:]' ' ')"
 assert_contains "[L7] ...and told it is not undone work unless the reason is wrong" "$_p7" \
-    "A design step build answered not needed, its check accepting the reason (THE DESIGN STEPS BUILD FOUND NOT NEEDED), is not undone work; report it only if you show the reason is wrong, quoting the code that shows it."
+    "A design step answered not needed, its check accepting the reason (THE DESIGN STEPS FOUND NOT NEEDED), is not undone work; report it only if you show the reason is wrong, quoting the code that shows it."
 
 cleanup_test_env
 print_test_results

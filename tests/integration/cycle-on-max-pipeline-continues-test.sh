@@ -228,7 +228,6 @@ _make_plugin "intake"          "intake"
 # design's part on build, build's change on test.
 _records_stub hydrate issue-text "" '$([[ -s "$_art/hydrate-records.json" ]] || echo make issue-text)'
 _records_stub intake requirement issue-text '$([[ -s "$_art/intake-records.json" ]] || echo make requirement)'
-_make_plugin "issue-check"     "issue_check"   # #2614: after intake (ADR-074)
 _make_plan_plugin
 _make_plugin "design"          "designer"
 _records_stub design design-part requirement '$([[ -s "$_art/design-records.json" ]] || echo make design-part)'

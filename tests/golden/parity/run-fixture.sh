@@ -82,9 +82,13 @@ elif grep -q "Your job: write the design" <<< "$prompt"; then
     # design (#2678): its records, in the record form, as its reply.
     jq -n --arg r $'DSADDF: proposed — Add the fixture file.\ntype: decision\n\nDSFIXT: proposed — the build adds the parity fixture\ntype: spec\ntag: no-code\nrequirements: RQPRTY-1\nparts: When: the build runs\nparts: Then: the parity fixture file is in fixtures\n\nDSSTEP: proposed — add the parity fixture file\ntype: step\nareas: fixtures/parity-fixture.txt\nserves: DSFIXT-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
+elif grep -q "THE REPOSITORY —" <<< "$prompt"; then
+    # intake's repository check (audit E): the requirement is still needed.
+    jq -n --arg r 'RQPRTY-1: holds — the fixture file is not there yet' \
+       '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "check the list of requirements" <<< "$prompt"; then
-    # intake's check of its requirement list (#2445): nothing is missing.
-    jq -n --arg r 'LOOP_COMPLETE' \
+    # intake's check of its requirement list (#2445, audit E F15): it holds.
+    jq -n --arg r 'RQPRTY-1: holds — the list has the one item' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "list every requirement this issue states" <<< "$prompt"; then
     # intake writes the issue's requirement list (#2445).

@@ -9,7 +9,8 @@
 # the scope lens judged it needed "for the test". Nothing asked for it.
 #
 # T1 [change] §1 the shared pieces: a path lies in an area (a file, a folder);
-#             the rule names what was handed and who adds to it, says a change
+#             the rule names what was handed and the kind of record changed to
+#             ask for more — never a stage (audit E, F28), says a change
 #             only a test needs is asked for by nothing, and that nothing is
 #             kept on a condition about how it is done; the finding says take
 #             it out or answer not mine, naming who adds
@@ -62,10 +63,15 @@ assert_eq "[T1] a file that is an area lies in it" "yes" "$(_cov scripts/lib/a.s
 assert_eq "[T1] a file under a folder area lies in it" "yes" "$(_cov plugins/p/lib/b.sh "plugins/p/")"
 assert_eq "[T1] a file elsewhere does not" "no" "$(_cov scripts/lib/acceptance-block.sh "plugins/tool/test/lib/acceptance-check.sh")"
 assert_eq "[T1] a path that climbs out lies in no area" "no" "$(_cov plugins/p/../../etc/x "plugins/p/")"
-_rule=""; zb_trace_rule_v _rule "a requirement" "intake" 2>/dev/null
+_rule=""; zb_trace_rule_v _rule "a requirement" "the issue's text" 2>/dev/null
 assert_contains "[T1] the rule names what was handed" "$_rule" "Everything here must trace to a requirement."
 assert_contains "[T1] ...a change only a test would pass with is asked for by nothing" "$_rule" "never by a test that would pass with it: such a test asks for more than it was given, and neither is asked for"
-assert_contains "[T1] ...what nothing asks for is taken out, or who adds to it adds it" "$_rule" "What nothing asks for is taken out, or intake adds what asks for it"
+assert_contains "[T1] ...what nothing asks for is taken out, or the kind that asks is changed to ask for it" "$_rule" "What nothing asks for is taken out, or the issue's text is changed to ask for it"
+_lr=""; zb_trace_list_rule_v _lr "a sentence of the issue" "the issue's text" 2>/dev/null
+assert_contains "[T1] ...the list rule too" "$_lr" "What nothing asks for is taken out, or the issue's text is changed to ask for it"
+# F28: no stage's prompt names a stage in the rule: each passes a kind of record.
+_cl="$(grep -rhoE 'zb_trace(_list)?_rule_v [_a-z]+ "[^"]*" "[^"]*"' "$REPO_ROOT/plugins" | sed -E 's/.*" "([^"]*)"$/\1/' | sort -u | tr '\n' '|')"
+assert_eq "[T1] every caller names a kind of record, never a stage (F28)" "a design part|the issue's text|" "$_cl"
 assert_contains "[T1] ...never kept on a condition about how it is done" "$_rule" "never kept on a condition about how it is done"
 _f=""; zb_trace_finding_v _f "your change to x.sh" "design step" "design-part" 2>/dev/null
 assert_contains "[T1] the finding: take it out, or keep it" "$_f" "your change to x.sh traces to no design step — take it out, or, when it must stay, answer "
@@ -106,7 +112,7 @@ _t2_steps $'\n\nDSEMIT: proposed — emit outcome and reason\ntype: step\nareas:
 F=scripts/lib/acceptance-block.sh
 _r="$(_t2 $'plugins/tool/test/lib/acceptance-check.sh\nscripts/lib/acceptance-block.sh\ndocs/adr/ADR-040.md')"
 assert_contains "[T2] a file in no step's areas is a finding naming it" "$_r" "$F traces to no design step"
-assert_contains "[T2] ...saying take it out, or raise a finding for design about it" "$_r" "take it out, or, when it must stay, raise a finding for design about this one"
+assert_contains "[T2] ...saying take it out, or raise a finding about it" "$_r" "take it out, or, when it must stay, raise a finding about this one"
 assert_eq "[T2] ...one finding: the files in a step's areas are none" "1" "$(grep -c 'traces to no' <<< "$_r")"
 assert_contains "[T2] a fixed answer to a finding build was given, quoting the file, does not trace it" "$(_t2 "$F" fixed "$F | [[ \$in_block -eq 1 ]] && return 1")" "$F traces to no design step"
 assert_contains "[T2] ...nor one in backticks" "$(_t2 "$F" fixed "\`$F | [[ \$in_block -eq 1 ]] && return 1\`")" "$F traces to no design step"
@@ -217,7 +223,7 @@ assert_contains "[T4] a SPEC covering an id intake did not list is refused" "$_V
 # must change, the definitions' word, never a stage (audit B; ADR-075 §1).
 assert_contains "[T4] a SPEC that covers nothing: not-mine with fix: requirement" "$(_dck_plain "SPEC_COVERS_NOTHING DSWORK-2")" \
     "answer $_fw with fix: requirement"
-assert_contains "[T4] ...saying so" "$_FB" "DSWORK-2 covers RQNAME-1, which is not a requirement or limit intake listed"
+assert_contains "[T4] ...saying so" "$_FB" "DSWORK-2 covers RQNAME-1, which is not a listed requirement or limit"
 _t4 listed RQGATE-1
 _lacks "[T4] SPECs covering a listed requirement are not refused" "$_VIOL" "SPEC_COVERS_"
 _t4 limit RQSHAP-1
@@ -247,8 +253,8 @@ print_test_section "T5: intake's check names an item the issue does not state"
 source "$REPO_ROOT/plugins/agent/intake/lib/requirements.sh"
 _IREQ_PX=RQ
 _ip="$(_flat "$(_ireq_check_own)")"
-assert_contains "[T5] a listed item the issue does not state is moved to removed (#2678: the record form)" "$_ip" \
-    "or an item no sentence of the issue asks for — is moved to removed, saying why"
+assert_contains "[T5] a listed item the issue does not state is a not-asked finding (audit E, F15: the check never changes the list)" "$_ip" \
+    "or an item no sentence of the issue asks for. It needs no quote."
 assert_contains "[T5] ...in the rule's words" "$_ip" "Everything here must trace to a sentence of the issue."
 
 # ── T6 ───────────────────────────────────────────────────────────────────────

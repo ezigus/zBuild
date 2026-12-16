@@ -90,3 +90,33 @@ zb_test_rules_object_source() {
     jq '.fields.source.type = "object"' "$REPO_ROOT/config/records/requirement.json" > "$TEST_TEMP_DIR/rules/requirement.json"
     export ZBUILD_RECORD_RULES="$TEST_TEMP_DIR/rules"
 }
+
+# zb_test_intake_holds <prompt> — what a model that finds nothing wrong answers
+# intake's check (audit E, F15): holds on each requirement shown under
+# THE RECORDS (a record line followed by its source: line). A stand-in,
+# never intake's own code: it reads only the prompt the model is sent.
+zb_test_intake_holds() {
+    local l id="" on=0
+    while IFS= read -r l; do
+        [[ "$l" == "THE RECORDS:" ]] && { on=1; continue; }
+        (( on )) || continue
+        [[ "$l" == "## "* ]] && break
+        if [[ "$l" =~ ^([A-Z0-9]+-[0-9]+):\ (open|rejudge)\ — ]]; then id="${BASH_REMATCH[1]}"
+        elif [[ -n "$id" && "$l" == source:* ]]; then printf '%s: holds — it holds\n\n' "$id"; id=""
+        elif [[ -z "$l" ]]; then id=""; fi
+    done <<< "$1"
+}
+
+# zb_test_repo_holds <prompt> — what a model that finds nothing wrong answers
+# intake's repository check (audit E): holds on each record shown under ISSUE
+# REQUIREMENTS. A stand-in: it reads only the prompt the model is sent.
+zb_test_repo_holds() {
+    local l on=0
+    while IFS= read -r l; do
+        [[ "$l" == "ISSUE REQUIREMENTS:" ]] && { on=1; continue; }
+        (( on )) || continue
+        [[ "$l" == "## "* ]] && break
+        [[ "$l" =~ ^([A-Z0-9]+-[0-9]+):\ [a-z-]+\ — ]] && printf '%s: holds — still needed\n\n' "${BASH_REMATCH[1]}"
+    done <<< "$1"
+    return 0
+}

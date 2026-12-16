@@ -74,7 +74,7 @@ _ia_issue_is_placeholder() {
 _ia_prompt() {
     local _rf="" _trace="" _ans=""; zb_record_form_v _rf
     zb_record_answer_form_v _ans finding
-    zb_trace_rule_v _trace "a requirement of the issue" "the issue"
+    zb_trace_rule_v _trace "a requirement of the issue" "the issue's text"
     local P="${_IA_PREFIX:-IA}" _none=""
     [[ -n "${_IA_NONE:-}" ]] && _none="No requirement was drawn from the issue, so ISSUE REQUIREMENTS is empty: judge
 THE CHANGE against the ISSUE's own words. If it does not do what the issue asks,
@@ -144,7 +144,7 @@ ${_rf}
 Five things, shown at the end of this part:
 
 ISSUE — what was asked for, in the requester's own words. This is the standard.
-ISSUE REQUIREMENTS — the issue's requirements and limits, as intake's records.
+ISSUE REQUIREMENTS — the issue's requirements and limits, as records.
 REQUIREMENTS — what the design committed to, each with what was done about it.
 THE CHANGE — the commit the branch started from and the files it changed.
 Read each change yourself with git, as it says there.
@@ -221,7 +221,9 @@ _ia_write() {
 # requirement or limit is not met or a part of the change is not asked for; a
 # question alone is no failure.
 _ia_finish() {
-    local dir="$1" o n=0 names="" body="" q=""
+    local dir="$1" o n=0 names="" body="" q="" nt=""
+    # What the take left out or kept unchecked, said with the verdict (F14).
+    [[ -z "${_ZB_REC_TAKE_NOTES:-}" ]] || nt="; notes: ${_ZB_REC_TAKE_NOTES//$'\n'/; }"
     o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'
         [.records[]? | select(rec_isfinding and rec_live)] as $open
         | [$open[] | select(.fields.type != "question")] as $p
@@ -235,12 +237,12 @@ _ia_finish() {
     fi
     if (( n == 0 )); then
         _ia_emit "issue_acceptance.judged" "verdict=pass"
-        _ia_write "$dir" pass "judged the change against the issue: every requirement is met" \
+        _ia_write "$dir" pass "judged the change against the issue: every requirement is met$nt" \
             "- every requirement the issue states is met by the change${body:+$'\n'$body}"
         return 0
     fi
     _ia_emit "issue_acceptance.judged" "verdict=fail"
-    _ia_write "$dir" fail "judged the change against the issue: $n finding(s) — $names${q:+ ($q question(s) asked)}" "$body"
+    _ia_write "$dir" fail "judged the change against the issue: $n finding(s) — $names${q:+ ($q question(s) asked)}$nt" "$body"
     return 0
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/record-call-take-test.sh — the one take of a stage whose call is a
 # single model call (#2678; decided with the user 2026-12-07): design's writing
-# call and its check, intake, issue-check, test-author's check, build's step
+# call and its check, intake's three calls, test-author's check, build's step
 # check. Its reply is the reply file when the call wrote one, else its final
 # answer.
 #

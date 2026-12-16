@@ -249,7 +249,7 @@ _build_write_build_summary() {
         elif [[ ${#_BUILD_STEP_FINDINGS[@]} -gt 0 ]]; then build_verdict="unusable"; build_reason="untraced_change"
         # #2574 (ADR-072 §5): a step handed to design is open — no pass — and
         # nothing more build can do this round: the round ends, so design runs.
-        elif [[ " ${_BUILD_STEP_LINES[*]:-} " == *"(waits on design)"* ]]; then build_verdict="fail"; build_reason="design_steps_handed_on"; fi
+        elif [[ " ${_BUILD_STEP_LINES[*]:-} " == *"(waits on the design)"* ]]; then build_verdict="fail"; build_reason="design_steps_handed_on"; fi
     fi
 
     # shellcheck disable=SC2154  # scope_violations[] injected via dynamic scope from caller
@@ -287,7 +287,7 @@ _build_write_build_summary() {
         --argjson loop_input_tokens "${loop_input_tokens:-0}" \
         --argjson loop_output_tokens "${loop_output_tokens:-0}" \
         --arg failing_acceptance_testfile "${_inert_failing_testfile:-}" \
-        --arg notes "Build stage completed. Diff written to artifact; not applied." \
+        --arg notes "Build stage completed. Diff written to artifact; not applied.${_BUILD_TAKE_NOTES:+ Left out of its reply (F14): ${_BUILD_TAKE_NOTES//$'\n'/; }}" \
         --arg build_data_kind "${build_data_kind:-}" \
         --arg step_findings "$_sum_step_f" \
         --arg step_answers "$_sum_step_a" \
@@ -300,7 +300,7 @@ _build_write_build_summary() {
         ( ($offl | split("\n") | map(select(length > 0))) as $fl
           | ($scope_violations - $fl) as $tv
           | ( (if ($tv | length) > 0 then [
-                "you changed \($tv | join(", ")) in the test folders, which only the stage that writes the tests may change; it was put back — change the code instead, or, if a test should change, answer its finding: not-mine, fix: test, saying why"] else [] end)
+                "you changed \($tv | join(", ")) in the test folders, which are not yours to change; it was put back — change the code instead, or, if a test should change, answer its finding: not-mine, fix: test, saying why"] else [] end)
             + (if ($fl | length) > 0 then [
                 "you changed \($fl | join(", ")), which no stage may change (outside the repository, inside .git/, or listed in .zbuild/private-paths); it was put back — do the work without it"] else [] end)
             + (if $failing_acceptance_testfile != "" then [
