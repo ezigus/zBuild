@@ -127,6 +127,8 @@ _tpl_load_rows() {
         stage_rows="$(_tpl_parse_stages_v2 "$template_file")"
         defs_rows="$(_tpl_parse_stage_definitions "$template_file")"
     fi
+    # The old-shape parsers' status was never acted on (#2743 moved this, no change).
+    return 0
 }
 
 # _tpl_load_defs — load_template's stage_def_row: each defined stage's settings.
