@@ -24,7 +24,9 @@ _zb_test_stage_write() {
         # Only the stage's keys (ADR-078 §1): a code key (ADR-078 §2) copied
         # here would let the engine read the code from the stage file unseen.
         local _skip=0
+        _ZB_TSF_PX=0
         while IFS= read -r _l || [[ -n "$_l" ]]; do
+            [[ "$_l" == id_prefix:* ]] && _ZB_TSF_PX=1
             if [[ "$_l" =~ ^[A-Za-z_] ]]; then
                 _skip=0
                 [[ "$_l" =~ ^(id|runs|name|kind|version|hooks|requires|provides|capabilities|state|platform): ]] && _skip=1
@@ -35,7 +37,7 @@ _zb_test_stage_write() {
     # Every stage declares its own prefix and the engine refuses a run without
     # one (ADR-001, always on since audit F25): a test's stage that declares
     # none gets one no other stage file here holds, the same for the same name.
-    grep -q '^id_prefix:' "$_out" || _zb_test_stage_prefix "$_out" "$2" "$4"
+    (( _ZB_TSF_PX )) || _zb_test_stage_prefix "$_out" "$2" "$4"
 }
 
 # _zb_test_stage_prefix <file> <stage> <root> — add a free id prefix to <file>.

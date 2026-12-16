@@ -232,7 +232,6 @@ _runner_validate_startup_preflight() {
             "violation_count=$fail_count" 2>/dev/null || true
     fi
 
-    # enforce: fail-closed
     return 1
 }
 

@@ -400,7 +400,7 @@ main() {
         _usage
         return 1
     fi
-    # ADR-051 §warn-first (#1318): startup preflight — persona bindings + requires.plugins.
+    # ADR-051 (#1318): startup preflight — persona bindings + requires.plugins; always refuses (audit F25).
     # Routed through _runner_startup_preflight_gate (defined above) so the dry-run/resume
     # exemption logic is testable independently of the full pipeline startup sequence.
     if ! _runner_startup_preflight_gate "$dry_run" "$resume_mode"; then

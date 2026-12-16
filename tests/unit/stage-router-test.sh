@@ -74,7 +74,7 @@ _drawn() {
     local idx pw; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
     pw="$(_stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "")"
     { grep -oE '^(- |  · )[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+ \(' <<< "$pw" | grep -oE '[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+'
-      grep -E '^(Done, leave as is|Closed, never bring back): ' <<< "$pw" | sed 's/^[^:]*: //' | tr ',' '\n' | tr -d ' '
+      grep -E '^(Done, leave as is|Removed, never bring back): ' <<< "$pw" | sed 's/^[^:]*: //' | tr ',' '\n' | tr -d ' '
     } | sort -u | tr '\n' ' '
 }
 # The ones it draws in full that another stage raised.

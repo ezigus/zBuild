@@ -20,8 +20,6 @@ setup_test_env "pipeline-runner"
 # issue's state branch. Only identity positions and the strings DERIVED from
 # them are swept — a bare number elsewhere is not an identity.
 _ZB_ID2="$(zb_test_issue)"
-# Wave 12-E (#664): default is enforce. Stub plugins below lack honest
-# inputs/outputs blocks; opt out — this suite tests runner mechanics.
 # ADR-049 §Phase-1.1: vision gate defaults to enforce; this suite tests runner
 # orchestration mechanics, not vision gate behavior — disable the gate here.
 export ZBUILD_VISION_GATE=off
@@ -288,7 +286,7 @@ set +e; bash "$RUNNER" --template runner-state-dir-minimal --issue "$_ZB_ID2" >/
 assert_eq "fanout 2 platforms exits 0" "0" "$rc"
 
 # Re-pointed: fixture's 2 stages × 2 platforms = 4 plugin.run.start events via fanout.
-# The always-run stages (persist, release) start once each; they are not fanned out.
+# The always-run stages (persist; release, which runs teardown) start once each; they are not fanned out.
 plugin_run_count=$(grep '"plugin.run.start"' "$EVENTS_JSONL" | grep -cvE '"(persist|teardown)"' || true)
 assert_eq "fanout 2 platforms: 4 plugin.run.start events (2 stages × 2)" "4" "$plugin_run_count"
 
@@ -495,6 +493,7 @@ fi
 # Audit F26 (#2745): the violation writes no findings file.
 assert_eq "[F26] A3 artifact contract: no findings file is written" "none" \
     "$(ls "$A3_STATE_DIR/artifacts/"*contract-violated-findings.json 2>/dev/null || echo none)"
+assert_file_exists "[F26] A3 artifact contract: the try is marked broken" "$A3_STATE_DIR/runtime/artifact-contract-violated"
 
 # ─── Test I1 (#508): happy path emits divider+running+complete with UTC ──────
 # Reset to a clean plugin set in the shared PLUGINS_ROOT (mock_plugin_factory

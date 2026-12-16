@@ -231,10 +231,11 @@ ${fn}() {
     return $exit_code
 }
 EOF
-    zb_test_stages "$TEST_TEMP_DIR/plugins"
     # The always-run stages' plugins (persist, release): the engine refuses a
-    # run whose stage no plugin runs (always on since audit F25).
-    [[ -e "$TEST_TEMP_DIR/plugins/tool/persist" ]] || zb_test_end_stages "$TEST_TEMP_DIR/plugins" >/dev/null
+    # run whose stage no plugin runs (always on since audit F25). Making them
+    # writes every stage file too (zb_test_stages), so it is done once.
+    if [[ -e "$TEST_TEMP_DIR/plugins/tool/persist" ]]; then zb_test_stages "$TEST_TEMP_DIR/plugins"
+    else zb_test_end_stages "$TEST_TEMP_DIR/plugins" >/dev/null; fi
     printf '%s\n' "$dir"
 }
 
