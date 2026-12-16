@@ -67,6 +67,11 @@ jobs:
         if: always()
         # ONE definition, shared with `npm run lint` (#2673).
         run: bash scripts/lib/lint-file-size.sh
+      - name: Functions stay under 150 lines (ADR-076 §5)
+        if: always()
+        # ONE definition, shared with `npm run lint` (#2743). Its list only
+        # shrinks, judged against the commit the branch started from.
+        run: bash scripts/lib/lint-function-size.sh
       - name: Every output of a standard type or of one not yet moved (ADR-077)
         if: always()
         # ONE definition, shared with `npm run lint` (#2678 PR C). Its list only

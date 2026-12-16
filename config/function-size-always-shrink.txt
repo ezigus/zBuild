@@ -1,0 +1,39 @@
+# Functions that were over 150 lines when ADR-076 §5 came in (#2743), with
+# their length then: `<lines>|<path>|<function>`. This list only shrinks:
+#   - a listed function never grows past its count;
+#   - one split to 150 lines or fewer, or gone, has its entry removed;
+#   - nothing is ever added, and no count rises.
+200|core/detect/platforms.sh|detect_platforms
+187|core/output/stage-io.sh|stage_io_end
+192|core/pipeline/contract-validator.sh|_contract_validate_pipeline
+714|core/pipeline/cycle-orchestrator.sh|_cycle_iter_dispatch
+377|core/pipeline/cycle-run.sh|_cycle_orchestrator_run_body
+2255|core/pipeline/runner.sh|main
+194|core/pipeline/strategies/map.sh|_strategy_run_map
+165|core/pipeline/template-parse.sh|_tpl_parse_stages_v2
+391|core/pipeline/template.sh|_tpl_translate_new_shape
+493|core/pipeline/template.sh|load_template
+491|core/plugin-registry/hook-call-once.sh|_plugin_hook_call_once
+249|core/plugin-registry/manifest-validation.sh|validate_manifest
+294|core/router/route.sh|_route_call_claude
+688|core/router/route.sh|_route_to_model_loop_run
+179|core/state/artifact-persist.sh|_artifact_persist_snapshot
+174|plugins/agent/build/lib/summary.sh|_build_write_build_summary
+305|plugins/agent/build/plugin.sh|_build_stage_run_inner
+167|plugins/agent/design/lib/prompt-text.sh|_design_prompt_text
+159|plugins/agent/design/lib/run.sh|_design_stage_run_inner
+216|plugins/agent/intake/plugin.sh|_intake_run_inner
+186|plugins/agent/monitor/plugin.sh|_monitor_stage_run_inner
+264|plugins/agent/pr-delivery/plugin.sh|_pr_stage_run_inner
+183|plugins/agent/review-lens/plugin.sh|_review_lens_run_inner
+355|plugins/agent/test-author/plugin.sh|test_author_run
+339|plugins/tool/pr-open/plugin.sh|_pr_open_run_inner
+237|plugins/tool/teardown/plugin.sh|teardown_run
+408|plugins/tool/test/lib/acceptance-check.sh|acceptance_gate_run
+155|plugins/tool/test/lib/result.sh|_test_write_result
+385|plugins/tool/test/lib/run.sh|_test_run_inner
+262|scripts/lib/acceptance-negctl.sh|acceptance_negctl_check
+225|scripts/lib/stage-previous-work.sh|_stage_block_previous_work
+170|scripts/release.sh|_release_ship
+212|scripts/release.sh|main
+179|scripts/run-tests-tiers.sh|run_tier
