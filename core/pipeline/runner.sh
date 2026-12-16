@@ -240,7 +240,7 @@ main() {
     case "$_rn_next" in return:*) return "${_rn_next#return:}" ;; esac
     _runner_main_define_exit
     _runner_main_define_signal
-    local _DETECTED_PLATFORMS _eng_sha _eng_br _RUNNER_SELF_PID _all _p _skip _c
+    local _DETECTED_PLATFORMS _eng_sha _eng_br _RUNNER_SELF_PID
     local skip_until_stage _template_has_cycle _u _cycles_enabled_raw
     local _has_cycle_unit _pu _template_has_map _run_dispatch_units
     _rn_next=""

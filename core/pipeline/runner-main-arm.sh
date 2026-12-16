@@ -101,7 +101,7 @@ _runner_main_arm() {
         # them) and without this watchdog's own subtree (_lc_tree, as
         # plugin_stop_running reads it).
         _wdg_list() {
-            _skip=" "
+            local _all _p _skip=" " _c
             _all="$(_lc_tree "$_wdg_runner_pid" 2>/dev/null)"
             for _c in $(_lc_tree "$_wdg_self" 2>/dev/null); do _skip+="$_c "; done
             for _p in $_all; do [[ "$_skip" == *" $_p "* ]] || printf '%s ' "$_p"; done
