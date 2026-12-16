@@ -31,7 +31,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "design's steps are the code work; the tests are test-author's"
+print_test_header "design's steps are the code work; the tests are written apart"
 setup_test_env "design-steps-code-only"
 
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
@@ -79,7 +79,7 @@ else assert_pass "[S1] ...but not the step on code"; fi
 _plain=""
 for _v in "${_DESIGN_VIOLATIONS[@]}"; do [[ "$_v" == STEP_IS_TEST* ]] && { _plain="$(_dck_plain "$_v")"; break; }; done
 assert_contains "[S1] the finding names the file" "$_plain" "tests/unit/a-test.sh"
-assert_contains "[S1] ...and says the tests are test-author's" "$_plain" "test-author"
+assert_contains "[S1] ...and says the tests are written apart from the design" "$_plain" "the tests are written apart from the design"
 
 _design_checks "$(_draft "guard the read in a.sh|core/a.sh")" "$CR" ""
 _sit=0; for _v in "${_DESIGN_VIOLATIONS[@]}"; do [[ "$_v" == STEP_IS_TEST* ]] && _sit=1; done

@@ -102,7 +102,7 @@ The decisions must name each outside assumption the design makes and how it is h
 ISSUE — the issue itself, in the requester's own words:
 the issue
 
-REQUIREMENTS — the issue's requirements, as intake's records. Judge each by its
+REQUIREMENTS — the issue's requirements, as records. Judge each by its
 words; read the issue for what it means. An issue holds more than requirements
 — context, rationale, links, history: their absence from the SPECs is no gap.
 You judge the design before any code exists: a requirement about how the change
