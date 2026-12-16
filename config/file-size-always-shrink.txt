@@ -9,7 +9,7 @@
 1458|core/output/stage-io.sh
 871|core/pipeline/cycle-orchestrator.sh
 2455|core/pipeline/runner.sh
-985|core/pipeline/template.sh
+586|core/pipeline/template.sh
 676|core/pipeline/verdict.sh
 650|core/plugin-registry/manifest-validation.sh
 1981|core/router/route.sh

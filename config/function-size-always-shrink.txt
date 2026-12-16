@@ -1,0 +1,19 @@
+# Functions that were over 250 lines when ADR-076 §5 came in (#2743), with
+# their length then: `<lines>|<path>|<function>`. This list only shrinks:
+#   - a listed function never grows past its count;
+#   - one split to 250 lines or fewer, or gone, has its entry removed;
+#   - nothing is ever added, and no count rises.
+714|core/pipeline/cycle-orchestrator.sh|_cycle_iter_dispatch
+377|core/pipeline/cycle-run.sh|_cycle_orchestrator_run_body
+2255|core/pipeline/runner.sh|main
+493|core/pipeline/template.sh|load_template
+491|core/plugin-registry/hook-call-once.sh|_plugin_hook_call_once
+294|core/router/route.sh|_route_call_claude
+688|core/router/route.sh|_route_to_model_loop_run
+305|plugins/agent/build/plugin.sh|_build_stage_run_inner
+264|plugins/agent/pr-delivery/plugin.sh|_pr_stage_run_inner
+355|plugins/agent/test-author/plugin.sh|test_author_run
+339|plugins/tool/pr-open/plugin.sh|_pr_open_run_inner
+408|plugins/tool/test/lib/acceptance-check.sh|acceptance_gate_run
+385|plugins/tool/test/lib/run.sh|_test_run_inner
+262|scripts/lib/acceptance-negctl.sh|acceptance_negctl_check
