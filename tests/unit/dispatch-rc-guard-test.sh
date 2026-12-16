@@ -72,6 +72,13 @@ SYSGREP=/usr/bin/grep
 # #1850 deletes them with the rest of the vocabulary.
 _PINNED="
 core/pipeline/runner.sh|0
+core/pipeline/runner-main-start.sh|0
+core/pipeline/runner-main-admit.sh|0
+core/pipeline/runner-main-traps.sh|0
+core/pipeline/runner-main-arm.sh|0
+core/pipeline/runner-main-hooks.sh|0
+core/pipeline/runner-units.sh|0
+core/pipeline/runner-stages.sh|0
 core/pipeline/cycle-orchestrator.sh|0
 core/pipeline/cycle-events.sh|0
 core/pipeline/cycle-progress.sh|0
@@ -236,7 +243,13 @@ print_test_section "3. The stage dispatch boundary narrows before reading"
 # subshell). What is checked here is the ORDER, which no behavioural test can
 # see: the observation must be taken from the RAW status BEFORE narrowing, or
 # the one fact worth keeping is already gone.
-_runner="$REPO_ROOT/core/pipeline/runner.sh"
+# The file of runner.sh's that defines cycle_dispatch_stage (a part of it since #2743).
+_runner=""
+mapfile -t _rn_files < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/runner.sh)
+for _f in "${_rn_files[@]}"; do
+    $SYSGREP -q '^ *cycle_dispatch_stage() {' "$_f" && _runner="$_f"
+done
+[[ -n "$_runner" ]] || _runner="$REPO_ROOT/core/pipeline/runner.sh"
 # Round 9: both are read into a variable in the dispatching shell (the _v forms).
 _obs_line="$($SYSGREP -n 'dispatch_rc_observation_v _cd_observation "\$_cd_rc"' "$_runner" | sed -n 1p | cut -d: -f1)" || _obs_line=""
 _narrow_line="$($SYSGREP -n 'dispatch_rc_narrow_v _cd_rc "\$_cd_rc"' "$_runner" | sed -n 1p | cut -d: -f1)" || _narrow_line=""
@@ -407,7 +420,8 @@ print_test_section "[#1850/SPEC-17] every dispatch boundary checks for an abort 
 # Ctrl-C recorded meanwhile must stop the next model call, not be read after it
 # (#1850 review).
 _fn=cycle_dispatch_stage
-_body="$(awk -v f="    ${_fn}() {" '$0 == f {p=1} p {print} p && /^    }$/ {exit}' "$_runner")"
+# From its definition to the closing brace at the same indent, wherever it sits.
+_body="$(awk -v f="${_fn}() {" '!p { t = $0; sub(/^ */, "", t); if (t == f) { p = 1; ind = substr($0, 1, length($0) - length(t)) } } p {print} p && $0 == ind "}" {exit}' "$_runner")"
 _hook_ln="$($SYSGREP -n 'plugin_hook_call ' <<< "$_body" | sed -n 1p | cut -d: -f1 || true)"
 _chk_ln="$($SYSGREP -n '_zbuild_check_abort' <<< "$_body" | sed -n 1p | cut -d: -f1 || true)"
 if [[ -n "$_hook_ln" && -n "$_chk_ln" && "$_chk_ln" -lt "$_hook_ln" ]]; then
