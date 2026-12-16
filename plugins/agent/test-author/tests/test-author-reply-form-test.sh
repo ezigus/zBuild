@@ -97,7 +97,7 @@ assert_contains "[TR1] a finding raised for it and left unanswered is asked for,
 
 # ── TR2 ──────────────────────────────────────────────────────────────────────
 _r="$(_take $'TADONE: open — DSFLAG-1 is already met by the code from before this change: it keeps the flag\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | read_flag() { flag="$1"; }')"
-assert_eq "[TR2] a SPEC already met: a finding of its for design, its quote checked in the old code" "0||already-done|design-part|DSFLAG-1" \
+assert_eq "[TR2] a SPEC already met: a finding of its, fixed in the design, its quote checked in the old code" "0||already-done|design-part|DSFLAG-1" \
     "$_r|$(_rec '[.records[] | select(.fields.check == "already-done")][0] | "\(.fields.check)|\(.fields.fix)|\(.fields.about)"')"
 _take $'TADONE: open — DSFLAG-1 is met already: it keeps the flag\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild |  read_flag() { flag="$1"; }' > /dev/null
 assert_eq "[TR17] the same claim raised again (its quote spaced otherwise, its words new) is the one record (audit A2)" "1" \
@@ -105,8 +105,7 @@ assert_eq "[TR17] the same claim raised again (its quote spaced otherwise, its w
 _r="$(_take $'TADONX: open — DSFLAG-1 is already met\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | a line that is not there')"
 assert_eq "[TR2] ...a quote not in the old code: asked again, then that finding left out, the reply used" "0||1|1" \
     "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")|$(_rec '[.records[] | select(.fields.check == "already-done")] | length')"
-_TA_TAKE_NOTES="TADONX's quote is not in scripts/zbuild — left out" _ta_write_result "$TEST_TEMP_DIR/tr2n" pass "acceptance assertions for 1 SPEC(s)" 1 >/dev/null 2>&1
-assert_contains "[TR2] ...and its note is said in the result" "$(jq -r .reason "$TEST_TEMP_DIR/tr2n/test-author-result.json" 2>/dev/null)" "notes: TADONX's quote is not in scripts/zbuild — left out"
+# Its note reaching the result is shown by a whole run: test-author-already-done D3.
 
 # ── TR3 ──────────────────────────────────────────────────────────────────────
 _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1

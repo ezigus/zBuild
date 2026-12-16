@@ -104,7 +104,7 @@ _dval_prompt_judge() {
     [[ -n "${1:-}" ]] && printf 'ISSUE — the issue itself, in the requester'"'"'s own words:\n%s\n' "$1"
     [[ -n "${2:-}" ]] && cat <<EOF2
 
-REQUIREMENTS — the issue's requirements, as intake's records. Judge each by its
+REQUIREMENTS — the issue's requirements, as records. Judge each by its
 words; read the issue for what it means. An issue holds more than requirements
 — context, rationale, links, history: their absence from the SPECs is no gap.
 You judge the design before any code exists: a requirement about how the change
@@ -269,7 +269,7 @@ _dval_close() {
 _design_validate() {
     local rec="$1" rf="$2" issue="$3" lims="$4" terms="$5" tier="$6" msg="" reqv="" desv="" ids="" rids="" pids="" rc=0
     local -a files=("$rec")
-    _DESIGN_VAL_OUTCOME="" _DVAL_RAISED="[]" _DVAL_LEFT=""
+    _DESIGN_VAL_OUTCOME="" _DESIGN_VAL_NOTES="" _DVAL_RAISED="[]" _DVAL_LEFT=""
     # ADR-072 §4 (#2678: as build's and test-author's validators): a part or
     # question is judged when it has no holds since its latest change; the
     # requirements whenever anything is judged, or one has no holds of
@@ -322,7 +322,9 @@ _design_validate() {
            # ADR-072 §3: its good verdicts are kept; an item still unjudged after
            # the one re-ask makes the check unusable, and the next try asks for it.
            local _left="${_DVAL_LEFT:-}"
-           [[ -z "$_left" ]] || { _DESIGN_VAL_OUTCOME=unusable; _DESIGN_VAL_WHY="not judged: $_left${_ZB_REC_TAKE_NOTES:+ ($_ZB_REC_TAKE_NOTES)}"; return 1; } ;;
+           [[ -z "$_left" ]] || { _DESIGN_VAL_OUTCOME=unusable; _DESIGN_VAL_WHY="not judged: $_left${_ZB_REC_TAKE_NOTES:+ ($_ZB_REC_TAKE_NOTES)}"; return 1; }
+           # F14: what was left out is said in design's result.
+           _DESIGN_VAL_NOTES="${_ZB_REC_TAKE_NOTES:-}" ;;
         4) local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
            _DESIGN_VAL_OUTCOME="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_DESIGN_VAL_OUTCOME" ]] || _DESIGN_VAL_OUTCOME=unavailable; return 1 ;;
         2) _DESIGN_VAL_OUTCOME=unusable; _DESIGN_VAL_WHY="$_ZB_REC_TAKE_WHY"; return 1 ;;

@@ -68,8 +68,8 @@ say whether the change INTRODUCED it (or made it worse), or whether the code bef
 Something the issue or the design asks this change to do, and the change does
 not do, is the change's: introduced is true, even where the code before the
 change behaved the same way.
-A design step build answered not needed, its check accepting the reason (THE
-DESIGN STEPS BUILD FOUND NOT NEEDED), is not undone work; report it only if you
+A design step answered not needed, its check accepting the reason (THE DESIGN
+STEPS FOUND NOT NEEDED), is not undone work; report it only if you
 show the reason is wrong, quoting the code that shows it.
 Compare the change with the issue it was made for. If the change does not
 deliver part of what the issue asked for, report it as a finding: name any part

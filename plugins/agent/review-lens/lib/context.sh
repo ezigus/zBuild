@@ -118,7 +118,7 @@ _rl_context_v() {
         _txt="$(jq -r '(.data.steps // empty) | arrays | .[] | strings
             | select(test("^[A-Z][A-Z0-9]*-[0-9]+: not needed: ")) | sub(" [(]holds[)]$"; "")' \
             "${_rl_j[@]}" 2>/dev/null | awk '!seen[$0]++')"
-        _rl_context_section_v _sec "THE DESIGN STEPS BUILD FOUND NOT NEEDED (its check accepted each reason)" "$_txt" not-needed; out+="$_sec"
+        _rl_context_section_v _sec "THE DESIGN STEPS FOUND NOT NEEDED (its check accepted each reason)" "$_txt" not-needed; out+="$_sec"
     fi
     # #2302's planned scope is gone: design names no files (#2508, ADR-069 §11).
     _rlcv="$out"

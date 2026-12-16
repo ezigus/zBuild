@@ -93,12 +93,12 @@ zb_test_rules_object_source() {
 
 # zb_test_intake_holds <prompt> — what a model that finds nothing wrong answers
 # intake's check (audit E, F15): holds on each requirement shown under
-# INTAKE'S RECORDS (a record line followed by its source: line). A stand-in,
+# THE RECORDS (a record line followed by its source: line). A stand-in,
 # never intake's own code: it reads only the prompt the model is sent.
 zb_test_intake_holds() {
     local l id="" on=0
     while IFS= read -r l; do
-        [[ "$l" == "INTAKE'S RECORDS:" ]] && { on=1; continue; }
+        [[ "$l" == "THE RECORDS:" ]] && { on=1; continue; }
         (( on )) || continue
         [[ "$l" == "## "* ]] && break
         if [[ "$l" =~ ^([A-Z0-9]+-[0-9]+):\ (open|rejudge)\ — ]]; then id="${BASH_REMATCH[1]}"

@@ -194,7 +194,7 @@ assert_eq "[B7] build's result carries no request for more files" "false" \
 # #2677: build's own findings are its records, which its next try is shown.
 _own() { jq -r '.records[]? | select(.state == "open") | .text' "$STATE_DIR/artifacts/build-records.json" 2>/dev/null; }
 assert_contains "[B7] its next try is told the test-folder change was put back" \
-    "$(_own)" "in the test folders, which only the stage that writes the tests may change; it was put back"
+    "$(_own)" "in the test folders, which are not yours to change; it was put back"
 
 # ── B8 ─────────────────────────────────────────────────────────────────────
 assert_eq "[B8] a file on the repository's own list that build created is removed" "no" \

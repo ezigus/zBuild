@@ -112,7 +112,7 @@ _t2_steps $'\n\nDSEMIT: proposed — emit outcome and reason\ntype: step\nareas:
 F=scripts/lib/acceptance-block.sh
 _r="$(_t2 $'plugins/tool/test/lib/acceptance-check.sh\nscripts/lib/acceptance-block.sh\ndocs/adr/ADR-040.md')"
 assert_contains "[T2] a file in no step's areas is a finding naming it" "$_r" "$F traces to no design step"
-assert_contains "[T2] ...saying take it out, or raise a finding for design about it" "$_r" "take it out, or, when it must stay, raise a finding for design about this one"
+assert_contains "[T2] ...saying take it out, or raise a finding about it" "$_r" "take it out, or, when it must stay, raise a finding about this one"
 assert_eq "[T2] ...one finding: the files in a step's areas are none" "1" "$(grep -c 'traces to no' <<< "$_r")"
 assert_contains "[T2] a fixed answer to a finding build was given, quoting the file, does not trace it" "$(_t2 "$F" fixed "$F | [[ \$in_block -eq 1 ]] && return 1")" "$F traces to no design step"
 assert_contains "[T2] ...nor one in backticks" "$(_t2 "$F" fixed "\`$F | [[ \$in_block -eq 1 ]] && return 1\`")" "$F traces to no design step"
@@ -223,7 +223,7 @@ assert_contains "[T4] a SPEC covering an id intake did not list is refused" "$_V
 # must change, the definitions' word, never a stage (audit B; ADR-075 §1).
 assert_contains "[T4] a SPEC that covers nothing: not-mine with fix: requirement" "$(_dck_plain "SPEC_COVERS_NOTHING DSWORK-2")" \
     "answer $_fw with fix: requirement"
-assert_contains "[T4] ...saying so" "$_FB" "DSWORK-2 covers RQNAME-1, which is not a requirement or limit intake listed"
+assert_contains "[T4] ...saying so" "$_FB" "DSWORK-2 covers RQNAME-1, which is not a listed requirement or limit"
 _t4 listed RQGATE-1
 _lacks "[T4] SPECs covering a listed requirement are not refused" "$_VIOL" "SPEC_COVERS_"
 _t4 limit RQSHAP-1

@@ -48,7 +48,7 @@ Answer each finding about your tests (under Previous work), by its id:
 ${_tans}
 
 When a code SPEC is something the code from before this change already does,
-no test can fail first: say so, as a finding for design, quoting the line of
+no test can fail first: say so, as a finding about the SPEC, quoting the line of
 the code from before this change that already does it:
 ${px}DONE: open — <the SPEC's id> is already met by the code from before this change: <how>
 kind: finding
@@ -255,7 +255,7 @@ _ta_check_own() {
         || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh" 2>/dev/null
     zb_trace_rule_v _tr "a SPEC or a design step's change" "a design part"
     cat <<'EOF'
-Your job: judge each of test-author's test records — a test file and the SPECs
+Your job: judge each test record — a test file and the SPECs
 it proves. Open the file. Each assertion tagged with a SPEC must test what that
 SPEC demands: its When, and each of its Thens, a check that fails when the code
 does not do it — never one that passes whatever the code does, and never one

@@ -18,7 +18,7 @@ Answer only with records, one block each, a blank line after each:
   source: <each part it came from, as labelled, comma separated>
   Requirements about the same thing share the code. Never write a number for a
   new record, and never use an id that is already removed.
-- A change to one of your records shown under INTAKE'S RECORDS: its id, the
+- A change to one of your records shown under THE RECORDS: its id, the
   state it moves to and why:
   ${_IREQ_PX}LOOP-2: removed — <why>
 - ${_rf}
@@ -50,9 +50,9 @@ When the issue says not to do something, decide which it is:
 
 When a requirement refers to another of the issue's items by the issue's own
 name for it (R1, R1–R5), write the ids of the requirements it means instead:
-every later stage sees only intake's records, never the issue's names.
+every later stage sees only these records, never the issue's names.
 
-Your records from earlier runs are shown under INTAKE'S RECORDS. They are a
+Your records from earlier runs are shown under THE RECORDS. They are a
 starting point, not the whole issue: read the whole issue for every requirement
 it states, and make each one they miss.
 - Leave each requirement the issue still states as it is: write nothing for it.
@@ -61,7 +61,7 @@ it states, and make each one they miss.
 - One in rejudge: the issue's words for it changed. Move it to open with its
   words as the issue now writes them, or to removed, saying why.
 
-Each finding of your check shown under INTAKE'S RECORDS (it never changes the
+Each finding of your check shown under THE RECORDS (it never changes the
 list itself, audit F15): make the change it asks for, then answer it by its id:
 ${_a}
 
@@ -82,7 +82,7 @@ writing call changes the list (audit F15). A requirement may be written in the
 issue as a checkbox, a numbered or bulleted item, or a sentence. Context,
 background, rationale, links and history are not requirements.
 
-The list is shown under INTAKE'S RECORDS, one record each: its id, its state
+The list is shown under THE RECORDS, one record each: its id, its state
 and its words, then source: the parts of the issue it came from, and limit:
 true for a limit. Your findings from earlier are shown there too, with the
 writing call's answers: raise one again only while it still holds.
@@ -111,7 +111,7 @@ A quote that is not the issue's words is left out, with a note.
 
 You may state that a requirement holds: <its id>: holds — <why>.
 
-Each question intake asked about the issue is shown too. When the issue now
+Each question asked about the issue is shown too. When the issue now
 answers it, or it is not needed, close it, saying which:
   ${_IREQ_PX}ASKQ-1: closed — answered: <the issue's words that answer it>
   ${_IREQ_PX}ASKQ-1: closed — not needed: <why>

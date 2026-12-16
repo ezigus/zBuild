@@ -142,7 +142,7 @@ _dck_plain() {
         GWT_EMPTY_PART*)     local _gp="${rest#* }"; _gp="${_gp%% (*}"
             printf '%s has an empty %s — write what it says, or remove the line' "$id" "$_gp" ;;
         GWT_CLEANUP*)        printf '%s has a Cleanup: line — putting things back is the test'"'"'s concern, not the requirement'"'"'s: take the Cleanup: line out' "$id" ;;
-        STEP_IS_TEST*)       printf 'a step names %s, in the test folders — the tests are test-author'"'"'s to write: which cases, in which files, and how. Name only the code a step changes, and drop a step that is only about tests; the SPECs say what the tests must prove' "$id" ;;
+        STEP_IS_TEST*)       printf 'a step names %s, in the test folders — the tests are written apart from the design: which cases, in which files, and how. Name only the code a step changes, and drop a step that is only about tests; the SPECs say what the tests must prove' "$id" ;;
         STEP_NO_SPEC*)       local _sd="${rest#* (}"; _sd="${_sd%)}"
             printf 'step %s names no SPEC it serves (%s) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them' "$id" "$_sd" ;;
         STEP_NO_AREA*)       local _na="${rest#(}"; _na="${_na%)}"

@@ -104,7 +104,7 @@ _ireq_take() {
     _ireq_shown_v shown "${_IREQ_TEXTS:-/dev/null}"
     if [[ "$call" == write ]]; then own="$(_ireq_write_own)"; else own="$(_ireq_check_own)"; fi
     prompt="$(stage_prompt_compose_text --fresh "$own" \
-        "ISSUE (each part labelled by the record and part that hold it):"$'\n'"$shown"$'\n\n'"INTAKE'S RECORDS:"$'\n'"${view:-(none yet)}" "$(_ireq_limits)")" \
+        "ISSUE (each part labelled by the record and part that hold it):"$'\n'"$shown"$'\n\n'"THE RECORDS:"$'\n'"${view:-(none yet)}" "$(_ireq_limits)")" \
         || { _INTAKE_REQ_OUTCOME=misconfigured; return 1; }
     _IREQ_CALL="$call" _IREQ_FILE="$file" _IREQ_ISSUE="$issue" _IREQ_NI=""
     _ireq_issue_labels_v _IREQ_LABELS "$issue"

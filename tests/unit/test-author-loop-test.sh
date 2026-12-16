@@ -86,7 +86,7 @@ _in="$(cat)"
 # #2370: test-author's check of its assertions is a model call too; the fake
 # answers it as a model would (every assertion corresponds) and it is not one
 # of the authoring calls this file counts.
-if [[ "$_in" == *"judge each of test-author's test records"* ]]; then
+if [[ "$_in" == *"Your job: judge each test record"* ]]; then
     # #2678: the check in the record form — each test record holds.
     _r=""; while IFS= read -r _l; do
         [[ "$_l" =~ ^(TA[A-Z0-9]+-[0-9]+):\ written\ — ]] && _r+="${BASH_REMATCH[1]}: holds — it holds"$'\n\n'

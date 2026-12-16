@@ -272,6 +272,15 @@ _check "build (step check)" "$RAW/build-check.txt"
 _c_design_coverage
 _check "design (coverage call)" "$RAW/design-coverage.txt"
 
+# ─── PN3: no stage's prompt names a stage (audit E, F28) ─────────────────────
+# shellcheck source=../lib/stage-named.sh
+source "$REPO_ROOT/tests/lib/stage-named.sh"
+# What a prompt shows as data is set aside: a path, and who answered a record.
+for f in "$RAW"/*.txt; do
+    _t="$(grep -v '^ *-* *answer from ' "$f" | tr -s '[:space:]' '\n' | grep -v /)"
+    assert_eq "[PN3] ${f##*/}: names no stage" "" "$(zb_test_stage_named "$_t")"
+done
+
 # ─── E5: no stage frames a persona ──────────────────────────────────────────
 _persp=()
 # The personas the stages run as: each manifest's `personas:` block (ADR-051 §2).

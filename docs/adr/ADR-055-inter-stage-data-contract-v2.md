@@ -605,4 +605,4 @@ Enforced by: `tests/unit/stage-records-index-test.sh` RI8; `tests/unit/earlier-o
 
 - **§1:** a stage's prompt names no other stage either: it says what kind of record or output it means (a design part, a test, the issue's requirements), never which stage makes it.
 
-Enforced by: `tests/unit/prompts-name-no-stage-test.sh` PN1.
+Enforced by: `tests/unit/prompts-name-no-stage-test.sh` PN1 (build's, design's, the repository check's prompts and the unclear rule), PN2 (the record-form instructions, design's check's prompt and messages, a lens's prompt); `tests/unit/prompt-contract-every-stage-test.sh` PN3 (every stage's prompt as composed, data set aside).

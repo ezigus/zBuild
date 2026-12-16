@@ -101,8 +101,8 @@ _build_steps_check() {
         fi
         case "$st" in
             not-mine)
-                [[ -n "${handed[$sid]+x}" ]] || _bstep_find "$cid moves step $sid to not-mine, and no finding of yours says what design must settle: raise one, about: $sid, fix: design-part" "$cid"
-                _BUILD_STEP_LINES+=("$sid: not-mine — $txt (waits on design)"); continue ;;
+                [[ -n "${handed[$sid]+x}" ]] || _bstep_find "$cid moves step $sid to not-mine, and no finding of yours says what the design must settle: raise one, about: $sid, fix: design-part" "$cid"
+                _BUILD_STEP_LINES+=("$sid: not-mine — $txt (waits on the design)"); continue ;;
             done) : ;;
             *) _bstep_find "$cid: step $sid is $st, not done: do it, and answer it done (the step: ${_BUILD_STEP_DESC[n-1]})" "$cid"
                _BUILD_STEP_LINES+=("$sid: $st"); continue ;;

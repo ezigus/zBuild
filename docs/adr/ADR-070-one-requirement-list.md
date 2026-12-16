@@ -283,7 +283,7 @@ Decided with the user 2026-12-15. The 2026-11-26 amendment's stage of its own is
 ## Enforced by
 
 - Amendment 2026-12-15 (audit E: the repository check is intake's third call) → `plugins/agent/intake/tests/intake-repo-check-test.sh` IC25 (after the words check; its outcome intake's), IC10 (only it reads files and git)
-- §1 amendment 2026-12-15 (audit E, F15: the check only checks) → `tests/unit/intake-requirements-model-test.sh` I2, I4; `tests/unit/limits-test.sh` LM1
+- §1 amendment 2026-12-15 (audit E, F15: the check only checks) → `tests/unit/intake-requirements-model-test.sh` I2, I4, I9 (still open after the second turn: unusable), I10 (a check that writes a requirement: asked again, then unusable); `tests/unit/intake-reply-form-test.sh` IR7; `tests/unit/intake-process-notes-test.sh` P4; `tests/unit/limits-test.sh` LM1, LM9
 - §1 amendment 2026-12-15 (audit E, F15: a status on every requirement) → `tests/unit/intake-requirements-model-test.sh` I11 (asked again naming each owed, then unusable; a status on each passes), I12 (a finding left out for its quote: unusable, not judged), I13 (a left-out finding closes nothing)
 - Amendment 2026-12-03 (#2677) §1 (a limit is a requirement under intake's own prefix: its id since 2026-12-05, #2678; its record when intake moves to records) → `tests/unit/record-file-test.sh` F2 (a records file holds one prefix: a code of another is refused), `tests/unit/limits-test.sh`, `tests/unit/record-file-test.sh` F1 (#2678: a limit is a record of intake's)
 - §1 §3 amendment 2026-11-26 (#2629: an item the issue does not state; both ways) → `tests/unit/trace-rule-test.sh` T5, T4

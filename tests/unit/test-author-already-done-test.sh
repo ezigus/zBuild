@@ -71,7 +71,7 @@ route_to_model_loop() {
 # test-author's own check: counts its calls, and agrees.
 route_to_model() {
     printf 'x' >> "$TEST_TEMP_DIR/judge-calls"
-    if [[ -n "${UNTESTABLE:-}" && "$2" == *"judge each of test-author's test records"* ]]; then
+    if [[ -n "${UNTESTABLE:-}" && "$2" == *"Your job: judge each test record"* ]]; then
         # U1: the check finds a SPEC no test can prove, and holds each test record.
         printf 'TACHCK: open — %s cannot be proven: nothing a test sees shows it — ACCEPTED IF: it names what a test can see\ncheck: untestable\nabout: %s\n\n' "$UNTESTABLE" "$UNTESTABLE"
         grep -oE '^TA[A-Z0-9]+-[0-9]+: written' <<< "$2" | sed 's/: written$/: holds — it holds\n/'
@@ -138,7 +138,8 @@ assert_contains "[D3] the report is left out, with a note saying why" "$(jq -r '
     "TADONE's quote is not in scripts/x.sh"
 assert_eq "[D3] ...and no report record is kept" "" "$FINDINGS"
 assert_eq "[D3] ...and does not end the round" "false" "$ENDS"
-assert_eq "[D3] ...and keeps no finding for design" "" "$FIXES"
+assert_eq "[D3] ...and keeps no finding for the design" "" "$FIXES"
+assert_contains "[D3] ...and the rest of the reply is kept: the other requirement's test is committed" "$COMMITTED" "test-author"
 
 print_test_section "D4: a report for a requirement not marked [code]"
 REPLY_LINES="$(_report DSDOCS-1 'mode_of() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }')" _run

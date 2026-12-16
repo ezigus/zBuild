@@ -57,7 +57,7 @@ second record for one step. A step accepted before stands until you change it;
 it is judged again when the code in the step's areas changes, its line is gone,
 or the step or a SPEC it serves changes.
 
-When a step cannot be done as written, say so as a finding for design, and move
+When a step cannot be done as written, say so as a finding about it, and move
 its change record to not-mine:
 ${px}FIND: open — <what is wrong with the step, and why>
 kind: finding
@@ -120,7 +120,7 @@ _build_hold() {
             # finding of build'"'"'s about a file that traces to no step.
             ($o | f_about[0] // "") as $a
             | if ($o | f_kinds) != ["design-part"] or $a == "" or ((isstep($a) or untraced($a)) | not) then
-              .hard += ["line \($o.line): \($o.code): a finding of yours is for design, about a design step, or a file of yours that traces to no step: about: <the step id, or that finding'"'"'s id>, fix: design-part"]
+              .hard += ["line \($o.line): \($o.code): a finding of yours is about a design step, or a file of yours that traces to no step: about: <the step id, or that finding'"'"'s id>, fix: design-part"]
             else .ops += [$o | .fields.type = "handed"] end
           else .ops += [$o] end) | holdout([.left | map(gsub("\n"; " ")) | join("\n")])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"

@@ -144,7 +144,7 @@ ${_rf}
 Five things, shown at the end of this part:
 
 ISSUE — what was asked for, in the requester's own words. This is the standard.
-ISSUE REQUIREMENTS — the issue's requirements and limits, as intake's records.
+ISSUE REQUIREMENTS — the issue's requirements and limits, as records.
 REQUIREMENTS — what the design committed to, each with what was done about it.
 THE CHANGE — the commit the branch started from and the files it changed.
 Read each change yourself with git, as it says there.

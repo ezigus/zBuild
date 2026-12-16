@@ -92,7 +92,7 @@ route_to_model_loop() {
 # nothing.
 VERDICT="unasked"
 route_to_model() {
-    [[ "$2" == *"judge each of test-author's test records"* ]] || return 1
+    [[ "$2" == *"Your job: judge each test record"* ]] || return 1
     printf '%s' "$2" > "$TEST_TEMP_DIR/unasked-prompt"; printf 'x' >> "$TEST_TEMP_DIR/unasked-calls"
     local l rid="" sec=0
     while IFS= read -r l; do

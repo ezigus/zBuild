@@ -53,10 +53,10 @@ _build_trace_check() {
         for (( n = 0; n < ${#_BUILD_STEP_DESC[@]}; n++ )); do
             zb_trace_covered "$f" "${_BUILD_STEP_AREAS[n]:-}" && continue 2
         done
-        [[ -n "${handed[$f]+x}" ]] && { _BUILD_STEP_LINES+=("$f: (waits on design)"); continue; }
+        [[ -n "${handed[$f]+x}" ]] && { _BUILD_STEP_LINES+=("$f: (waits on the design)"); continue; }
         # This finding is build's own: it cannot answer it, so it hands it to
         # design with a finding about it (ADR-077; build-step-answers BS25).
-        msg="$f traces to no design step — take it out, or, when it must stay, raise a finding for design about this one (about: its id, fix: design-part) asking for a step whose areas hold it"
+        msg="$f traces to no design step — take it out, or, when it must stay, raise a finding about this one (about: its id, fix: design-part) asking for a step whose areas hold it"
         _BUILD_STEP_FINDINGS+=("$msg"); _BUILD_STEP_ABOUT+=("")
     done <<< "$files"
     return 0

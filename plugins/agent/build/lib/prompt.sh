@@ -112,8 +112,8 @@ stop working on that test:
     <its id>: not-mine — the test is wrong: <test file>: <why>
     fix: test
 
-Say exactly why it cannot pass. The stage that writes the tests is given this
-answer, and fixes the test.
+Say exactly why it cannot pass. The test is fixed from this answer, by whoever
+writes the tests.
 
 ### When a test should change
 If a test checks behaviour this change is meant to alter — it pins the old
@@ -188,7 +188,7 @@ _build_compose_limits() {
     zb_test_path_globs_v _globs "${1:-}"
     cat <<BUILD_LIMITS
 ### The files you may change
-You may change any file outside the test folders (${_globs// /, }), and none inside them. Every file in the test folders — a test, a fixture, a test helper — belongs to the stage that writes the tests: a change you make there is put back.
+You may change any file outside the test folders (${_globs// /, }), and none inside them. Every file in the test folders — a test, a fixture, a test helper — is written apart from this change: a change you make there is put back.
 
 ### Rules
 - Do not run \`git commit\` — the pipeline owns commit semantics.
