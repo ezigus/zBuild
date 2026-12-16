@@ -610,3 +610,7 @@ Enforced by: `tests/unit/prompts-name-no-stage-test.sh` PN1 (build's, design's, 
 ## Amendment 2026-12-15 (audit F25, #2745) — §7: the pre-flight validator has no switch
 
 The pre-flight validator is always on (decided with the user 2026-12-15): a violation writes `status: preflight_failed` (ADR-006) and the run halts before any stage runs. `ZBUILD_CONTRACT_VALIDATOR` and its `warn` / `off` modes are gone, with the `pipeline.preflight.config_invalid` event that named an unknown mode. Enforced by `tests/integration/contract-checks-always-on-test.sh` [F25].
+
+## Amendment 2026-12-16 (#2748) — §7: a refusal is recorded once, a resume is checked
+
+A pre-flight refusal is recorded by `zb_preflight_record`, the one place every start-up refusal is written (ADR-006 amendment 2026-12-16): `pipeline.preflight.fail` with its reason (`contract_violation` here; the event no longer carries a count) and the `preflight_failed` stub, which never overwrites a state file that holds a run. The validator and every other start-up check run on a resumed run too. Enforced by `tests/integration/startup-refusals-test.sh` [G4] (contract_violation, fresh and resumed) [G2].

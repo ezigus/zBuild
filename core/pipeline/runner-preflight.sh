@@ -131,8 +131,8 @@ _runner_template_personas() {
 # _runner_validate_startup_preflight [violation_fixture] (ADR-051) — every
 # persona the template and the stages' calls name exists, and every call's tools
 # are ones its provider supplies. Any problem refuses the run (no switch, audit
-# F25); --dry-run and --resume do not run it (_runner_startup_preflight_gate,
-# ADR-051). A non-empty argument adds one made-up problem, for tests.
+# F25); --dry-run does not run it, a resumed run does (#2748;
+# _runner_startup_preflight_gate, ADR-051). A non-empty argument adds one made-up problem, for tests.
 # shellcheck disable=SC2120  # $1 is used by unit tests; runtime call sites pass no arg
 _runner_validate_startup_preflight() {
     local _violation_fixture="${1:-}"
@@ -225,14 +225,38 @@ _runner_validate_startup_preflight() {
      See docs/adr/ADR-051-engine-owned-stage-keyed-data-provision.md." \
         "${violations[@]}"
 
-    # Emit event (best-effort)
-    if declare -F eb_emit_event >/dev/null 2>&1; then
-        eb_emit_event "pipeline.preflight.fail" \
-            "reason=startup_preflight" \
-            "violation_count=$fail_count" 2>/dev/null || true
-    fi
-
     return 1
+}
+
+# _runner_preflight_refuse <reason> <message> — every start-up refusal ends here
+# (#2748): the message on stderr, the refusal's record (zb_preflight_record; an
+# empty reason when the check wrote it itself), pipeline.end and the end banner.
+_runner_preflight_refuse() {
+    error "$2"
+    local _sf; _runner_preflight_state_file _sf
+    # A refused resume is checked before its run's id is read: its end names
+    # that run, from the state file that holds it (a fresh run, never).
+    [[ -n "${_runner_run_id:-}" || "${resume_mode:-false}" != true || ! -s "$_sf" ]] \
+        || _runner_run_id="$(jq -r '.run_id // empty' "$_sf" 2>/dev/null || true)"
+    _runner_run_id="${_runner_run_id:-${ZBUILD_RUN_ID:-preflight}}"
+    _runner_issue="${_runner_issue:-${issue:-0}}"
+    : "${_RUNNER_PIPELINE_START_MS:=$(_runner_now_ms)}"
+    [[ -z "$1" ]] || zb_preflight_record "$_sf" "$1"
+    eb_emit_event "pipeline.end" "status=preflight_failed" \
+        "run_id=$_runner_run_id" "issue=$_runner_issue" 2>/dev/null || true
+    _render_pipeline_end "preflight_failed"
+    return 1
+}
+
+# _runner_preflight_state_file <var> — the state file a refusal's stub goes to,
+# set into <var> (no subshell). Empty in the default layout (neither
+# ZBUILD_STATE_FILE nor ZBUILD_STATE_DIR set): there the root's
+# pipeline-state.json is read before <root>/latest, so a stub would hide the
+# run to resume (#2748); the events say why instead.
+_runner_preflight_state_file() {
+    local _f="${ZBUILD_STATE_FILE:-}"
+    [[ -n "$_f" || -z "${ZBUILD_STATE_DIR:-}" ]] || _f="$ZBUILD_STATE_DIR/pipeline-state.json"
+    printf -v "$1" '%s' "$_f"
 }
 
 # _runner_resume_intent <no_resume:true|false> — 1 (resume: reuse prior work)
@@ -246,13 +270,11 @@ _runner_resume_intent() {
     fi
 }
 
-# _runner_startup_preflight_gate <dry_run> <resume_mode> (ADR-051, #1318)
-# Testable gateway: calls _runner_validate_startup_preflight only when neither
-# --dry-run nor --resume is active, matching the leaf_resolvability exemption.
-# Extracted so the call-site condition is independently unit-testable (SPEC-5).
+# _runner_startup_preflight_gate <dry_run> (ADR-051, #1318): runs the startup
+# preflight on every run, a resumed one too (#2748), but not a --dry-run preview.
 _runner_startup_preflight_gate() {
-    local dry_run="${1:-false}" resume_mode="${2:-false}"
-    if ! $dry_run && ! $resume_mode; then
+    local dry_run="${1:-false}"
+    if ! $dry_run; then
         _runner_validate_startup_preflight || return $?
     fi
     return 0

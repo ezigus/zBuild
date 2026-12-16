@@ -8,7 +8,7 @@
 924|config/test-determinism-baseline.txt|own-lint
 1458|core/output/stage-io.sh
 871|core/pipeline/cycle-orchestrator.sh
-2491|core/pipeline/runner.sh
+2455|core/pipeline/runner.sh
 985|core/pipeline/template.sh
 676|core/pipeline/verdict.sh
 650|core/plugin-registry/manifest-validation.sh
@@ -19,7 +19,7 @@
 502|scripts/lib/llm-agent.sh
 793|scripts/release.sh
 603|scripts/run-mutation.sh
-1273|scripts/zbuild
+1272|scripts/zbuild
 708|tests/integration/core-pipeline-runner-test.sh
 581|tests/integration/core-plugin-registry-test.sh
 522|tests/integration/core-router-route-test.sh

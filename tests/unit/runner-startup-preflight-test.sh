@@ -78,24 +78,20 @@ assert_eq "[SPEC-1] _runner_validate_startup_preflight is defined in runner.sh" 
         _spec5_saved=$(declare -f _runner_validate_startup_preflight)
         _runner_validate_startup_preflight() { _spec5_called=$((_spec5_called + 1)); return 0; }
 
-        # Normal mode (not dry-run, not resume): preflight MUST be invoked.
+        # A run (fresh or resumed, #2748): preflight MUST be invoked.
         _spec5_called=0
-        _runner_startup_preflight_gate false false
-        assert_eq "[SPEC-5] wiring: preflight called in normal (non-dry-run, non-resume) mode" \
+        _runner_startup_preflight_gate false
+        assert_eq "[SPEC-5] wiring: preflight called on a run (not --dry-run)" \
             "1" "$_spec5_called"
 
         # --dry-run: preflight MUST be skipped (matching leaf_resolvability exemption).
         _spec5_called=0
-        _runner_startup_preflight_gate true false
+        _runner_startup_preflight_gate true
         assert_eq "[SPEC-5] wiring: preflight exempt in --dry-run" "0" "$_spec5_called"
 
-        # The gate exempts BOTH dry-run and resume (`! $dry_run && ! $resume_mode`).
-        # Testing only the dry-run arm would let a regression in the resume arm through —
-        # and resume is the path where re-running preflight is most likely to be wrong,
-        # since the state it would validate was already accepted by the original run.
-        _spec5_called=0
-        _runner_startup_preflight_gate false true
-        assert_eq "[SPEC-5] wiring: preflight exempt on --resume" "0" "$_spec5_called"
+        # --resume is no longer exempt (#2748, decided with the user 2026-12-16): a
+        # resumed run is checked at start like a fresh one. That a resume is refused
+        # at start is proven end to end by startup-refusals-test.sh [G4].
 
         eval "$_spec5_saved"
     fi
@@ -103,7 +99,7 @@ assert_eq "[SPEC-1] _runner_validate_startup_preflight is defined in runner.sh" 
     # wiring is deleted from runner.sh.
     #
     # This grep previously required `plugins_root` at the call site, which the gate has
-    # never taken: its signature is <dry_run> <resume_mode> and it derives plugins_root
+    # never taken: its signature is <dry_run> (#2748: <resume_mode> went) and it derives plugins_root
     # itself from ${ZBUILD_PLUGINS_ROOT:-${_ZBUILD_ROOT}/plugins}. The assertion was
     # therefore false against every version of the code, and it was added (commit
     # 41b5bce, "add structural grep to SPEC-5 to break inert-wiring gate failure") to
@@ -114,7 +110,7 @@ assert_eq "[SPEC-1] _runner_validate_startup_preflight is defined in runner.sh" 
     # mode, exempt under --dry-run); this one only guards against the call being removed.
     # shellcheck disable=SC2016  # the literal '$dry_run' text is the thing being matched
     assert_eq "[SPEC-5] call-site: _runner_startup_preflight_gate is invoked from main()" \
-        "1" "$(grep -c '_runner_startup_preflight_gate "\$dry_run" "\$resume_mode"' "$REPO_ROOT/core/pipeline/runner.sh")"
+        "1" "$(grep -c '_runner_startup_preflight_gate "\$dry_run"; then' "$REPO_ROOT/core/pipeline/runner.sh")"
 }
 
 # ─── SPEC-6: the old off setting turns nothing off (audit F25) ────────────────

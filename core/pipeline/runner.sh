@@ -343,20 +343,16 @@ main() {
         # NOT in --dry-run: dry-run is a plan PREVIEW that deliberately tolerates
         # unregistered plugins and reports each as "(no plugin registered)" — it
         # must not fail-closed on the very condition it exists to surface.
-        # NOT in --resume: resume has its own preconditions (state-file existence,
-        # aborted/complete status) that must decide first; the remaining stages it
-        # re-dispatches each resolve fail-closed at dispatch time (the guarantee
-        # holds, just at dispatch rather than load). The fresh-run path — where a
-        # membership mistake is most likely and cheapest to catch — is enforced here.
-        if ! $dry_run && ! $resume_mode \
-            && ! _runner_validate_leaf_resolvability active_stages "$plugins_root"; then
-            error "Failed to load template '$template' — a stage resolves to no plugin (see above); aborting"
+        # A resumed run is checked too (#2748): a plugin gone since is refused
+        # here, by name, before any stage runs.
+        if ! $dry_run && ! _runner_validate_leaf_resolvability active_stages "$plugins_root"; then
+            _runner_preflight_refuse unresolved_stage "Failed to load template '$template' — a stage resolves to no plugin (see above); aborting"
             return 1
         fi
         # #2482 (ADR-001): every stage declares its own id prefix, checked before
         # any stage runs — a resumed run too (its stages write ids), not --dry-run.
         if ! $dry_run && ! zb_id_prefixes_check; then
-            error "Failed to load template '$template' — a stage's id prefix is missing or shared (see above); aborting"
+            _runner_preflight_refuse id_prefix "Failed to load template '$template' — a stage's id prefix is missing or shared (see above); aborting"
             return 1
         fi
     else
@@ -371,23 +367,10 @@ main() {
     # contract violations; a violation writes a state stub with status:
     # preflight_failed (ADR-006 amendment).
     {
-        local _cv_state_file_pf="${ZBUILD_STATE_FILE:-${ZBUILD_STATE_DIR:-${ZBUILD_STATE_ROOT:-$HOME/.zbuild/state}}/pipeline-state.json}"
-        local _cv_stages_nl=""
+        local _cv_stages_nl="" _cv_sf; _runner_preflight_state_file _cv_sf
         printf -v _cv_stages_nl '%s\n' ${_rn_flow[@]+"${_rn_flow[@]}"}
-        if ! _contract_validate_pipeline "$_cv_stages_nl" "$plugins_root" "$_cv_state_file_pf"; then
-            error "Pre-flight contract validation failed. See above."
-            # #525: pre-flight failure is a pipeline terminal — emit the
-            # durable pipeline.end event FIRST (event-bus is fail-closed)
-            # then the operator banner. run_id/issue may not yet be
-            # established here; fall back to the CLI args / env / "-".
-            _runner_run_id="${_runner_run_id:-${ZBUILD_RUN_ID:-preflight}}"
-            _runner_issue="${_runner_issue:-${issue:-0}}"
-            # Cache start time defensively so the duration token doesn't
-            # render "?s" for preflight failures triggered very early.
-            : "${_RUNNER_PIPELINE_START_MS:=$(_runner_now_ms)}"
-            eb_emit_event "pipeline.end" "status=preflight_failed" \
-                "run_id=$_runner_run_id" "issue=$_runner_issue" 2>/dev/null || true
-            _render_pipeline_end "preflight_failed"
+        if ! _contract_validate_pipeline "$_cv_stages_nl" "$plugins_root" "$_cv_sf"; then
+            _runner_preflight_refuse "" "Pre-flight contract validation failed. See above."
             return 1
         fi
     }
@@ -401,16 +384,9 @@ main() {
         return 1
     fi
     # ADR-051 (#1318): startup preflight — persona bindings + requires.plugins; always refuses (audit F25).
-    # Routed through _runner_startup_preflight_gate (defined above) so the dry-run/resume
-    # exemption logic is testable independently of the full pipeline startup sequence.
-    if ! _runner_startup_preflight_gate "$dry_run" "$resume_mode"; then
-        error "Startup preflight validation failed. See above."
-        _runner_run_id="${_runner_run_id:-${ZBUILD_RUN_ID:-preflight}}"
-        _runner_issue="${_runner_issue:-${issue:-0}}"
-        : "${_RUNNER_PIPELINE_START_MS:=$(_runner_now_ms)}"
-        eb_emit_event "pipeline.end" "status=preflight_failed" \
-            "run_id=$_runner_run_id" "issue=$_runner_issue" 2>/dev/null || true
-        _render_pipeline_end "preflight_failed"
+    # Every run but a --dry-run preview, a resumed one too (#2748).
+    if ! _runner_startup_preflight_gate "$dry_run"; then
+        _runner_preflight_refuse startup_preflight "Startup preflight validation failed. See above."
         return 1
     fi
 
@@ -427,13 +403,7 @@ main() {
             if [[ -z "$_vg_path" ]]; then
                 local _vg_search_hint=".zbuild/vision.md"
                 if [[ "$_vg_mode" == "enforce" ]]; then
-                    error "Vision document not found (searched: $_vg_search_hint). Run: zbuild vision init"
-                    _runner_run_id="${_runner_run_id:-${ZBUILD_RUN_ID:-preflight}}"
-                    _runner_issue="${_runner_issue:-${issue:-0}}"
-                    : "${_RUNNER_PIPELINE_START_MS:=$(_runner_now_ms)}"
-                    eb_emit_event "pipeline.end" "status=preflight_failed" \
-                        "run_id=$_runner_run_id" "issue=$_runner_issue" 2>/dev/null || true
-                    _render_pipeline_end "preflight_failed"
+                    _runner_preflight_refuse vision_missing "Vision document not found (searched: $_vg_search_hint). Run: zbuild vision init"
                     return 1
                 else
                     warn "Vision document not found (searched: $_vg_search_hint). Run: zbuild vision init"
@@ -443,13 +413,7 @@ main() {
                 if ! _vg_diag="$(validate_vision_doc "$_vg_path" 2>&1)"; then
                     [[ -n "$_vg_diag" ]] && printf '%s\n' "$_vg_diag" >&2
                     if [[ "$_vg_mode" == "enforce" ]]; then
-                        error "Vision document validation failed. Fix the issues above or run: zbuild vision init --condense"
-                        _runner_run_id="${_runner_run_id:-${ZBUILD_RUN_ID:-preflight}}"
-                        _runner_issue="${_runner_issue:-${issue:-0}}"
-                        : "${_RUNNER_PIPELINE_START_MS:=$(_runner_now_ms)}"
-                        eb_emit_event "pipeline.end" "status=preflight_failed" \
-                            "run_id=$_runner_run_id" "issue=$_runner_issue" 2>/dev/null || true
-                        _render_pipeline_end "preflight_failed"
+                        _runner_preflight_refuse vision_invalid "Vision document validation failed. Fix the issues above or run: zbuild vision init --condense"
                         return 1
                     else
                         warn "Vision document validation failed. Fix the issues above or run: zbuild vision init --condense"
