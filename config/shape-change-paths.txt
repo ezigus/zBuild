@@ -13,6 +13,8 @@ core/pipeline/template-dispatch-units.sh
 core/pipeline/template-flow.sh
 core/pipeline/template-accessors.sh
 core/pipeline/template-new-shape.sh
+core/pipeline/template-load.sh
+core/pipeline/template-load-rows.sh
 core/pipeline/runner.sh
 core/pipeline/runner-halts.sh
 core/pipeline/runner-report.sh

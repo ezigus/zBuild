@@ -6,7 +6,6 @@
 714|core/pipeline/cycle-orchestrator.sh|_cycle_iter_dispatch
 377|core/pipeline/cycle-run.sh|_cycle_orchestrator_run_body
 2255|core/pipeline/runner.sh|main
-493|core/pipeline/template.sh|load_template
 491|core/plugin-registry/hook-call-once.sh|_plugin_hook_call_once
 294|core/router/route.sh|_route_call_claude
 688|core/router/route.sh|_route_to_model_loop_run
