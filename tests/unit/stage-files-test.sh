@@ -272,7 +272,7 @@ printf 'id: s\nrecords:\n  sees: [change]\n' > "$_s14/config/stages/s.yaml"
 bash "$REPO_ROOT/scripts/lib/lint-records-rules.sh" "$_s14" >/dev/null 2>&1; _rc=$?
 assert_eq "[SF14] ...and passes seeing change alone" "0" "$_rc"
 source "$REPO_ROOT/scripts/lib/manifest-records.sh"
-for _p in intake:issue-text issue-check:requirement design:requirement \
+for _p in intake:issue-text design:requirement \
           test-author:design-part,requirement build:design-part,test test:test,change \
           issue-acceptance:requirement,change lens-scope:requirement,design-part,test,change \
           lens-correctness:change,test lens-performance:change,test lens-red-team:change,test \

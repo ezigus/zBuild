@@ -386,7 +386,6 @@ own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { print
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/review-lens.txt"; return 1; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/issue-acceptance.txt"; return 1; }
-own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/issue-check.txt"; return 1; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|_check() {
 own-code|tests/unit/dispatch-work-cost-test.sh|_check() {   # <fn> <want> <got> <label>
 own-code|tests/unit/dispatch-work-cost-test.sh|eb_emit_event() { :; }
@@ -612,9 +611,6 @@ own-code|plugins/agent/validate/tests/validate-test.sh|health_check_run() {
 own-code|plugins/agent/validate/tests/validate-close-unit-test.sh|emit_event() { return 0; }
 own-code|plugins/agent/validate/tests/validate-close-unit-test.sh|health_check_run() { printf 'x\n' >> "$_HC_CALLS_F"; printf '%s\n' "$_MOCK_HC_OUT"; return "$_MOCK_HC_RC"; }
 own-code|plugins/agent/monitor/tests/monitor-test.sh|route_to_model() {
-own-code|plugins/agent/issue-check/tests/issue-check-test.sh|route_to_model() {
-own-code|plugins/agent/issue-check/tests/issue-check-test.sh|resolve_tier() { printf 'T2'; }
-own-code|plugins/agent/issue-check/tests/issue-check-test.sh|route_to_model() {
 own-code|plugins/agent/deploy/tests/deploy-release-interface-test.sh|emit_event() { printf '%s\n' "$*" >> "$_r6ev"; }
 own-code|plugins/agent/deploy/tests/deploy-release-interface-test.sh|emit_event() { printf '%s\n' "$*" >> "$_r7bev"; }
 own-code|plugins/agent/deploy/tests/deploy-test-lib.sh|emit_event() { return 0; }
@@ -711,7 +707,6 @@ own-code|tests/unit/design-coverage-test.sh|route_to_model() { local n; n=$(( $(
 own-code|tests/unit/design-coverage-test.sh|route_to_model() { printf '%s' "$2" > "$_P_FILE"; printf '%s' "$OK"; return 0; }
 own-code|tests/unit/design-wiring-guidance-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt.txt"; printf 'LOOP_COMPLETE\n'; return 0; }
 own-code|tests/integration/acceptance-gate-summary-test.sh|( cd "$repo" && source "$REPO_ROOT/plugins/tool/test/plugin.sh" \
-own-code|plugins/agent/issue-check/tests/issue-check-test.sh|_IR="$2" _IREQ_TEXTS="${1%/*}/hydrate-records.json"; route_to_model() { if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'; else printf '%s\n' "$_IR"; fi; }
 own-code|plugins/agent/build/tests/build-stage-fixture.sh|route_to_model() { local i; for i in $(grep -oE '^BU[A-Z0-9]+-[0-9]+: done' <<< "$2" | cut -d: -f1 | sort -u); do printf '%s: holds — it holds\n\n' "$i"; done; }
 own-code|plugins/agent/build/tests/build-test-is-wrong-run-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
 own-code|plugins/agent/build/tests/build-test-is-wrong-run-test.sh|_route_loop_close_final_banner() { return 0; }

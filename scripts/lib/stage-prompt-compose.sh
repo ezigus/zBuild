@@ -42,6 +42,18 @@ stage_prompt_compose() {
     IFS= read -r -d '' _sp_r < "$dir/from-repo.md" || true
     IFS= read -r -d '' _sp_p < "$dir/previous-work$_v.md" || true
     IFS= read -r -d '' _sp_u < "$dir/rules$_v.md" || true
+    # Audit E: the engine's rules say the stage's limits; a call the stage file
+    # gives its own (limits:) is told those.
+    local _sf="" _s1 _t1 _w1 _pre _rest
+    if [[ "${ZBUILD_ROUTE_CALL:-main}" != main && "$_sp_u" == *"each model call has "* ]] \
+        && declare -F zb_stage_file_v manifest_call_limits_v zb_call_limits_said_v >/dev/null 2>&1; then
+        zb_stage_file_v _sf
+        if [[ -n "$_sf" ]] && manifest_call_limits_v _s1 _t1 "$_sf" "$ZBUILD_ROUTE_CALL"; then
+            zb_call_limits_said_v _w1 "$_s1" "$_t1"
+            _pre="${_sp_u%%each model call has *}"; _rest="${_sp_u#*each model call has }"; _rest="${_rest#*.}"
+            _sp_u="${_pre}each model call has $_w1.$_rest"
+        fi
+    fi
     printf '%s\n\n%s\n%s\n\n%s\n%s\n\n%s\n%s\n\n%s\n%s\n\n%s\n%s\n\n%s' \
         "$_ZB_SP_REPO" "$_sp_r" "$_ZB_SP_OWN" "$_sp_o" "$_ZB_SP_JUDGE" "$_sp_j" \
         "$_ZB_SP_PREV" "$_sp_p" "$_ZB_SP_LIMITS" "$_sp_l" "$_ZB_SP_RULES" "$_sp_u" \

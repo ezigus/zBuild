@@ -153,7 +153,7 @@ _test_records_write() {
       | [$wantx[] | {w: ., n: newop} | . + {r: (.n | f_same($mine))}] as $match
       | [$match[] | .r.id // empty] as $kept
       # A live one whose quote (its file and check) a new claim now holds is
-      # replaced by it: one finding per failure (as issue-check replaces).
+      # replaced by it: one finding per failure (as a repository check replaces).
       | [$match[] | select(.r == null) | .n.fields.quote] as $requoted
       | def seenpass: fileof as $f | checkof as $c | $failing[$f] as $x
           | if ((.fields | objects | .source) // "") == "acceptance"

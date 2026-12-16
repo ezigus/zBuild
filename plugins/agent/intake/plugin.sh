@@ -29,6 +29,8 @@ declare -F earlier_issue_read_v >/dev/null 2>&1 || source "$_INTAKE_ROOT/scripts
 source "$_INTAKE_ROOT/core/router/route.sh"
 # shellcheck source=lib/requirements.sh
 source "$_INTAKE_DIR/lib/requirements.sh"
+# shellcheck source=lib/repo-check.sh
+source "$_INTAKE_DIR/lib/repo-check.sh"
 # shellcheck source=../../../scripts/lib/stage-result.sh
 source "$_INTAKE_ROOT/scripts/lib/stage-result.sh"
 
@@ -281,6 +283,24 @@ _intake_run_inner() {
         if ! _ireq_texts_hold "$_art/intake-records.json" "$_intake_texts"; then
             _intake_write_result "$_art" "${_INTAKE_REQ_OUTCOME:-broken}" "the run's goal could not be taken in: ${_INTAKE_REQ_WHY:-its holds were not written}" "{}" || true
             return 1
+        fi
+    fi
+
+    # Audit E (ADR-074): the repository check, after the words check — on an
+    # issue's list, or a goal run's text whole. Its findings stop the run by
+    # the standard rule (intake's records stop it).
+    if [[ -n "$_art" && ( -n "$_req_written" || -z "$issue" || "$issue" == 0 ) ]]; then
+        if ! _intake_repo_check "$_art/intake-records.json" "$_intake_texts"; then
+            _intake_write_result "$_art" "$_INTAKE_REPO_OUTCOME" "the issue was not checked against the repository: $_INTAKE_REPO_REASON" "{}" || true
+            stage_summary_write "${_intake_art:+$_intake_art/intake-summary.md}" "intake" "error" \
+                "the issue was not checked against the repository ($_INTAKE_REPO_OUTCOME)" ""
+            return 1
+        fi
+        if [[ "$_INTAKE_REPO_OUTCOME" == fail ]]; then
+            _intake_write_result "$_art" fail "$_INTAKE_REPO_REASON" "{}" || return 1
+            stage_summary_write "${_intake_art:+$_intake_art/intake-summary.md}" "intake" "fail" \
+                "$_INTAKE_REPO_REASON" "$_INTAKE_REPO_BODY"
+            return 0
         fi
     fi
 

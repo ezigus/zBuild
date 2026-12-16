@@ -181,6 +181,13 @@ _route_template_knob_v() {
 # a dispatch of that stage, resolved here.
 zb_call_limits_v() {
     local -n _zcs="$1" _zct="$2"; local st="${3:-${ZBUILD_CURRENT_STAGE:-}}" r="${ZBUILD_CALL_LIMITS:-}"
+    # Audit E: a call the stage file's limits: names has its own limits.
+    if [[ "${ZBUILD_ROUTE_CALL:-main}" != main ]]; then
+        local _zsf=""
+        declare -F zb_stage_file_v >/dev/null 2>&1 && zb_stage_file_v _zsf
+        [[ -n "$_zsf" ]] && declare -F manifest_call_limits_v >/dev/null 2>&1 \
+            && manifest_call_limits_v _zcs _zct "$_zsf" "$ZBUILD_ROUTE_CALL" && return 0
+    fi
     local _zre='^([^ ]+) ([0-9]+) ([0-9]+)$'
     if [[ "$r" =~ $_zre && "${BASH_REMATCH[1]}" == "${st:--}" ]]; then
         _zcs="${BASH_REMATCH[2]}" _zct="${BASH_REMATCH[3]}"; return 0

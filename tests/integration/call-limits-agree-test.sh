@@ -96,7 +96,7 @@ PLUGIN
 zb_test_stages_root   # the stages' own files, as shipped
 
 # What this template has always set (CL4), stage: seconds turns.
-declare -A WAS=([test-author]="900 0" [issue-acceptance]="600 0" [intake]="120 1" [design]="1200 0" [build]="900 0" [review_lenses]="900 0" [issue-check]="600 0")
+declare -A WAS=([test-author]="900 0" [issue-acceptance]="600 0" [intake]="120 1" [design]="1200 0" [build]="900 0" [review_lenses]="900 0")
 
 _n=0
 # #2640: NUL-separated: a stage with no timeout_s but a max_turns must not
@@ -140,7 +140,7 @@ while IFS= read -r -d '' stage && IFS= read -r -d '' group && IFS= read -r -d ''
 done < <(yq -o=json "$TPL" | jq -j 'to_entries[] | select(.value | type == "object") | .key as $g | .value as $v
     | (if $v.type == "map" then ($v.elements // [])[] | [., $g] else [$g, ""] end)
     | "\(.[0])\u0000\(.[1])\u0000\($v.router.timeout_s // "")\u0000\($v.router.max_turns // "")\u0000"')
-assert_eq "[CL1] fixture: every model-calling stage and lens was dispatched (6 stages, 8 lenses; #2614 adds issue-check, #2630 the tests lens, #2650 the rules lens)" "14" "$_n"
+assert_eq "[CL1] fixture: every model-calling stage and lens was dispatched (5 stages, 8 lenses; #2630 the tests lens, #2650 the rules lens; audit E: issue-check folded into intake, its call's limits in call-tier-limits-test.sh CT2, CT4)" "13" "$_n"
 
 print_test_section "CL5: a stage's own turn limit is the record's"
 # shellcheck disable=SC2016  # the probe's code, expanded when it runs

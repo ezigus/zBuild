@@ -44,6 +44,8 @@ source "$PLUGIN_DIR/plugin.sh"
 # test about the list sets its own.
 route_to_model() {
     if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'; return 0; fi
+    # Audit E: the repository check finds every requirement still needed.
+    if [[ "$2" == *"THE REPOSITORY —"* ]]; then zb_test_repo_holds "$2"; return 0; fi
     local _p="$2" _t="HYTEXT-1"
     while [[ "$_p" =~ (RQ[A-Z0-9]{3,4}-[0-9]+):\ rejudge ]]; do
         printf '%s: removed — the issue changed\n\n' "${BASH_REMATCH[1]}"; _p="${_p#*"${BASH_REMATCH[0]}"}"
@@ -51,6 +53,10 @@ route_to_model() {
     [[ "$2" =~ \[([A-Z]{2}TEXT-[0-9]+):1\]\ TITLE ]] && _t="${BASH_REMATCH[1]}"
     printf 'RQGOAL: open — %s\nsource: %s:1\n' "${MOCK_GH_ISSUE_TITLE:-the goal}" "$_t"
 }
+
+# The stand-ins for intake's checks (tests/lib/intake-records-fixture.sh).
+# shellcheck source=../../../../tests/lib/intake-records-fixture.sh
+declare -F zb_test_repo_holds >/dev/null 2>&1 || source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 
 # The fake gh, shared with every test of a run on an issue.
 # shellcheck source=../../../../tests/lib/gh-issue-fake.sh

@@ -182,19 +182,16 @@ _c_issue_acceptance() { ( ad="$(_fixture issue-acceptance)"; sd="${ad%/artifacts
     route_to_model() { printf '%s' "$2" > "$RAW/issue-acceptance.txt"; return 1; }
     ZBUILD_STAGE_INPUTS="$sd/idx.json" ZBUILD_ARTIFACT_DIR="$ad" ZBUILD_REPO_ROOT="${sd%/state}" \
         issue_acceptance_run issue-acceptance "$sd/pipeline-state.json" ) >/dev/null 2>&1; }
-# #2614 (ADR-074): issue-check's one call, over intake's own requirements.
-_c_issue_check() { ( ad="$(_fixture issue-check)"; sd="${ad%/artifacts}"
-    zb_test_issue_output "$ad" "ISSUE-TEXT: make the stage write its result" >/dev/null
-    ( export ZBUILD_CURRENT_STAGE=intake; source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-      _route_call_claude() {   # the model, at our innermost wrapper (ADR-012)
-          if [[ "$2" == *"check the list of requirements"* ]]; then _ROUTE_RESPONSE='LOOP_COMPLETE'; else _ROUTE_RESPONSE=$'RQRSLT: open — the stage writes its result\nsource: HYTEXT-1:1'; fi; return 0; }
-      _intake_write_requirements "$sd" '{"title":"Result","body":"ISSUE-TEXT: make the stage write its result"}' "$(zb_test_issue_texts "$sd" '{"title":"Result","body":"ISSUE-TEXT: make the stage write its result"}')" ) >/dev/null 2>&1
-    zb_test_stage_index "$sd/idx.json" "intake_result=$sd/intake-result.json" "intake_records=$sd/intake-records.json"
-    export ZBUILD_CURRENT_STAGE=issue-check; unset ZBUILD_STAGE_FILE   # as issue-check runs (ADR-078)
-    source "$REPO_ROOT/plugins/agent/issue-check/plugin.sh" >/dev/null 2>&1
-    route_to_model() { printf '%s' "$2" > "$RAW/issue-check.txt"; return 1; }
-    ZBUILD_STAGE_INPUTS="$sd/idx.json" ZBUILD_ARTIFACT_DIR="$ad" ZBUILD_REPO_ROOT="${sd%/state}" \
-        issue_check_run issue-check "$sd/pipeline-state.json" ) >/dev/null 2>&1; }
+# #2614 (ADR-074; audit E): intake's repository check, over its own requirements.
+_c_intake_repo() { ( ad="$(_fixture intake-repo)"; sd="${ad%/artifacts}"
+    export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs (ADR-078)
+    source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
+    _t="$(zb_test_issue_texts "$sd" '{"title":"Result","body":"ISSUE-TEXT: make the stage write its result"}')"
+    ( _route_call_claude() {   # the model, at our innermost wrapper (ADR-012)
+          if [[ "$2" == *"check the list of requirements"* ]]; then _ROUTE_RESPONSE="$(zb_test_intake_holds "$2")"; else _ROUTE_RESPONSE=$'RQRSLT: open — the stage writes its result\nsource: HYTEXT-1:1'; fi; return 0; }
+      _intake_write_requirements "$sd" '{"title":"Result","body":"ISSUE-TEXT: make the stage write its result"}' "$_t" ) >/dev/null 2>&1
+    _route_call_claude() { printf '%s' "$2" > "$RAW/intake-repo.txt"; return 1; }   # the model, at our innermost wrapper
+    ZBUILD_ARTIFACT_DIR="$ad" ZBUILD_REPO_ROOT="${sd%/state}" _intake_repo_check "$sd/intake-records.json" "$_t" ) >/dev/null 2>&1; }
 # #2370: test-author's check of its own tests (#2678: one call over its test
 # records). Checked beside test-author's own prompt.
 _c_test_author_check() { ( ad="$(_fixture test-author-check)"; R="${ad%/state/artifacts}"
@@ -266,6 +263,8 @@ for _s in "${STAGES[@]}"; do
     "_c_${_s//-/_}"
     _check "$_s" "$RAW/$_s.txt"
 done
+_c_intake_repo
+_check "intake (repository check)" "$RAW/intake-repo.txt"
 _c_test_author_check
 _check "test-author (check)" "$RAW/test-author-check.txt"
 _c_build_check
@@ -345,7 +344,7 @@ source "$REPO_ROOT/scripts/lib/record-reply.sh"
 _form=""; zb_record_form_v _form 2>/dev/null || true
 assert_contains "[E7] the shared wording says a quote: line holds only the quote" "$_form" "A quote: line holds only the quote, copied as it is"
 _bad7=""
-for _s in intake design build test-author issue-check test-author-check build-check design-coverage; do
+for _s in intake design build test-author intake-repo test-author-check build-check design-coverage; do
     _t7="$(tr '\n' ' ' < "$RAW/$_s.txt" 2>/dev/null | tr -s ' ')"
     [[ -n "$_form" && "$_t7" == *"$(tr '\n' ' ' <<< "$_form" | tr -s ' ' | sed 's/ $//')"* ]] || _bad7+="$_s "
 done
@@ -362,7 +361,7 @@ assert_eq "[E8] every stage that answers findings shows a not mine with its fix:
 # ─── E9: one answer form ───────────────────────────────────────────────────
 # The engine's rules, as it builds them for each stage's working call.
 _bad9=""
-for _s in intake issue-check design build test-author; do
+for _s in intake design build test-author; do
     _r9="" _r9f=""
     _stage_block_rules_pair_v _r9 _r9f "$_s" "$TEST_TEMP_DIR/state9" "$REPO_ROOT/config/stages/$_s.yaml" 2>/dev/null
     [[ -n "$_r9" ]] || { _bad9+="$_s(no rules) "; continue; }
@@ -410,8 +409,8 @@ assert_eq "[E14] every stage that sees kinds is asked its status on them, once, 
 # ─── E13: one call take ────────────────────────────────────────────────────
 _bad13=""
 for _f in plugins/agent/design/lib/run.sh plugins/agent/design/lib/validate.sh plugins/agent/intake/lib/reply.sh \
-          plugins/agent/issue-check/plugin.sh plugins/agent/test-author/lib/reply.sh plugins/agent/build/lib/steps.sh; do
-    grep -qE '^_(design|dval|ireq|ic|tck|bsj)_ask\(\)' "$REPO_ROOT/$_f" && _bad13+="$_f(its own ask) "
+          plugins/agent/intake/lib/repo-check.sh plugins/agent/test-author/lib/reply.sh plugins/agent/build/lib/steps.sh; do
+    grep -qE '^_(design|dval|ireq|irc|tck|bsj)_ask\(\)' "$REPO_ROOT/$_f" && _bad13+="$_f(its own ask) "
     grep -qE '^[[:space:]]*zb_rec_reply_take ' "$REPO_ROOT/$_f" && _bad13+="$_f(the take, not the call take) "
     grep -qE '^[^#]*zb_rec_call_take ' "$REPO_ROOT/$_f" || _bad13+="$_f(no call take) "
     grep -qE '^[^#]*route_to_model[[:space:]]' "$REPO_ROOT/$_f" && _bad13+="$_f(a call of its own) "

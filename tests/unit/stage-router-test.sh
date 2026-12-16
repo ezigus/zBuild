@@ -157,9 +157,9 @@ assert_contains "[SR4] the rest are said to wait" "$(_stage_block_previous_work 
 
 # ── SR5 ──────────────────────────────────────────────────────────────────────
 # A file the input index does not name: no manifest declares it as an output.
-_s5=""; zb_rec_new_v _s5 "$ART/stray-records.json" issue-check finding ICSTRY "the parser is slow" "$(jq -cn --arg c "$_c" '{about: $c, fix: "change"}')" > /dev/null 2>&1
+_s5=""; zb_rec_new_v _s5 "$ART/stray-records.json" test finding TESTRY "the parser is slow" "$(jq -cn --arg c "$_c" '{about: $c, fix: "change"}')" > /dev/null 2>&1
 if [[ -s "$ART/stray-records.json" ]]; then
-    _no "[SR5] a records file the index does not name routes nothing" "$(_carries build agent/build)" "ICSTRY"
+    _no "[SR5] a records file the index does not name routes nothing" "$(_carries build agent/build)" "TESTRY"
 else
     assert_fail "[SR5] the stray file is written" "zb_rec_new_v wrote nothing"
 fi

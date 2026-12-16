@@ -90,9 +90,11 @@ assert_eq "[SPEC-1] simple.yaml loads without error (exit 0)" "0" "$_load_rc"
 # 10 -> 9: #2445 — plan is removed; design writes the work steps.
 # 9 -> 10: #2614 (ADR-074) — issue-check judges the issue against the system
 # as it is, after intake and before the loop.
-assert_eq "[SPEC-2] [#2614] _TPL_STAGES count is 10" "10" "${#_TPL_STAGES[@]}"
+# 10 -> 9: audit E (decided with the user 2026-12-15) — issue-check is folded
+# into intake, as its repository check.
+assert_eq "[SPEC-2] [#2614] _TPL_STAGES count is 9" "9" "${#_TPL_STAGES[@]}"
 
-_expected_stages=(hydrate intake issue-check design test-author build test issue-acceptance review_lenses pr)
+_expected_stages=(hydrate intake design test-author build test issue-acceptance review_lenses pr)
 _i=0
 for _s in "${_expected_stages[@]}"; do
     assert_eq "[SPEC-2] _TPL_STAGES[$_i] == $_s" "$_s" "${_TPL_STAGES[$_i]}"
@@ -210,20 +212,20 @@ assert_eq "[SPEC-4] resolve_template_file 'simple' returns shipped path" \
 # ONE outer loop, delivery_loop. #2433: the review lenses run inside it, so
 # the count is 4 (#2445: plan is removed): hydrate, intake, cycle:delivery_loop, pr.
 # #2614: 5 — issue-check after intake, before the loop. Audit D2/D3 (decided
-# with the user 2026-12-14): 3 — intake and issue-check run inside the loop,
-# only when something waits on them; hydrate reads the issue on every run.
+# with the user 2026-12-14): 3 — intake runs inside the loop, only when
+# something waits on it (audit E: issue-check folded into it); hydrate reads the issue on every run.
 assert_eq "[SPEC-11] [D2] dispatch units count is 3" "3" "${#_TPL_DISPATCH_UNITS[@]}"
 assert_eq "[SPEC-11] dispatch[0] stage:hydrate"        "stage:hydrate"        "${_TPL_DISPATCH_UNITS[0]}"
 assert_eq "[SPEC-11] [D2] dispatch[1] cycle:delivery_loop"  "cycle:delivery_loop"  "${_TPL_DISPATCH_UNITS[1]}"
 assert_eq "[SPEC-11] [D2] dispatch[2] stage:pr"             "stage:pr"             "${_TPL_DISPATCH_UNITS[2]}"
 
 # ─── SPEC-18 (#2271, ADR-068): the outer loop and its rules ──────────────────
-assert_eq "[SPEC-18] [#2433/R4] [D2] delivery_loop holds intake, issue-check, the design-build-test loop, then the lenses (ADR-068 §1)" \
-    "intake,issue-check,build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
+assert_eq "[SPEC-18] [#2433/R4] [D2] delivery_loop holds intake, the design-build-test loop, then the lenses (ADR-068 §1)" \
+    "intake,build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
 assert_eq "[#2433/R2] the lenses fail on a problem the change introduced, low included (decided 2026-12-14)" \
     "low medium high critical" "${_TPL_STAGE_FAIL_ON_review_lenses:-}"
-assert_eq "[SPEC-18] [D2] intake, issue-check or a design-build-test loop that does not pass ends the run: only the lenses send it round (ADR-068 §3)" \
-    "intake issue-check build_test_cycle" "${_TPL_CYCLE_STOP_RUN_delivery_loop:-}"
+assert_eq "[SPEC-18] [D2] intake or a design-build-test loop that does not pass ends the run: only the lenses send it round (ADR-068 §3)" \
+    "intake build_test_cycle" "${_TPL_CYCLE_STOP_RUN_delivery_loop:-}"
 assert_eq "[SPEC-18] a design that still fails ends the run (#2369, ADR-068 §3)" \
     "design" "${_TPL_CYCLE_STOP_RUN_build_test_cycle:-}"
 assert_eq "[SPEC-18] delivery_loop runs at most 4 rounds (2026-11-29, raised from 2 by the user)" "4" "${_TPL_CYCLE_MAX_delivery_loop:-}"
@@ -261,13 +263,13 @@ assert_eq "[SPEC-5] [SPEC-14] _TPL_CYCLE_MAX_build_test_cycle is 3 (#2271)" \
 # shape-floor=7,acceptance-gate=8,secret-scan=9,gate-aggregator=10).
 
 # #2614: issue-check before the loop moves each loop member up one.
-assert_eq "[SPEC-12] [#1668/SPEC-2] _TPL_STAGES[6] == test (#2372; #2445: plan removed; #2614)" "test" "${_TPL_STAGES[6]}"
-assert_eq "[SPEC-12] _TPL_STAGES[7] == issue-acceptance (the loop's last member, #2368)" \
-    "issue-acceptance" "${_TPL_STAGES[7]}"
+assert_eq "[SPEC-12] [#1668/SPEC-2] _TPL_STAGES[5] == test (#2372; #2445: plan removed; #2614; audit E)" "test" "${_TPL_STAGES[5]}"
+assert_eq "[SPEC-12] _TPL_STAGES[6] == issue-acceptance (the loop's last member, #2368)" \
+    "issue-acceptance" "${_TPL_STAGES[6]}"
 
 # ─── SPEC-13: design is at index 3; test-author follows at 4 (#2369) ─────────
-assert_eq "[SPEC-13] _TPL_STAGES[3] == design (#2614)" "design" "${_TPL_STAGES[3]}"
-assert_eq "[SPEC-13] _TPL_STAGES[4] == test-author (#2369)" "test-author" "${_TPL_STAGES[4]}"
+assert_eq "[SPEC-13] _TPL_STAGES[2] == design (#2614; audit E)" "design" "${_TPL_STAGES[2]}"
+assert_eq "[SPEC-13] _TPL_STAGES[3] == test-author (#2369)" "test-author" "${_TPL_STAGES[3]}"
 
 # ─── SPEC-6 (guard, A3-pr #756): simple.yaml pr role unchanged by standard migration ──
 # GUARD: simple.yaml's pr stage declares roles: [pr]. Since #1704 that role is

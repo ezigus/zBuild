@@ -171,13 +171,11 @@ _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else ass
 _chk() {   # <code> <about> <why> — a finding of the check call's
     printf 'BUCHCK: open — %s — ACCEPTED IF: the step, in its own words\nabout: %s' "$3" "$2"
 }
-
 DONE1=$'BUAMND: done — the claim plugin\nstep: DSAMND-1\nquote: '"$P/plugin.sh | $SRC_LINE"
 DONE2=$'BURELS: done — the release helper\nstep: DSRELS-1\nquote: '"$P/release.sh | claim_release() {"
 OK2=$'BURELS-1: holds — it holds'
 # A try again changes nothing it already has: its records stand (the prompt says so).
 AGAIN=LOOP_COMPLETE
-
 # ── BS1: #1764's case ────────────────────────────────────────────────────────
 print_test_section "BS1: step 1 answered done with the plugin's source line is refused"
 JUDGE_REPLY="$(_chk x BUAMND-1 "the line sources core/claim/claim.sh, which the step says plugin.sh must not do")"$'\n\n'"$OK2"
@@ -193,7 +191,6 @@ _lacks "[BS1] step 2, which the check accepted, has no finding" "$_f" "BURELS-1|
 _ev="$(jq -c 'select(.type == "build.steps.checked")' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
 assert_eq "[BS1] the step check says it ran: two judged, one refused (ADR-073 amendment 2026-12-07)" "2|1" \
     "$(jq -r '"\(.judged // .data.judged // "")|\(.refused // .data.refused // "")"' <<< "${_ev:-{\}}" 2>/dev/null)"
-
 # ── BS28: a refused step stays refused ──────────────────────────────────────
 print_test_section "BS28: the try after a refusal, changing nothing"
 JUDGE_REPLY=""
@@ -201,7 +198,6 @@ _run bs1 "$AGAIN" reuse
 assert_eq "[BS28] a try that changes nothing after a refusal: unusable, the check not asked again" "unusable|0" "$(_outcome)|$(_ncalls)"
 assert_contains "[BS28] ...the refusal still open" "$(_findings)" "BUAMND-1|the line sources core/claim/claim.sh"
 assert_contains "[BS28] ...the step shown refused in build's summary, never held" "$(cat "$AD/build-summary.md" 2>/dev/null)" "DSAMND-1: done — $P/plugin.sh | $SRC_LINE (refused)"
-
 # ── BS32: build answers its check's refusal ─────────────────────────────────
 print_test_section "BS32: build answers its own check's refusal"
 _rid="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and .fields.check == "validator:step")][0].id' "$TEST_TEMP_DIR/bs1/build-records.json")"
@@ -213,7 +209,6 @@ assert_contains "[BS32] ...the check shown its finding" "$_jp32" "the line sourc
 assert_contains "[BS32] ...and build's answer" "$_jp32" "the step forbids only the claim logic in plugin.sh"
 assert_eq "[BS32] accepting it, the check closes the finding; build passes" "pass|closed" \
     "$(_outcome)|$(jq -r --arg i "$_rid" '.records[] | select(.id == $i) | .state' "$AD/build-records.json")"
-
 # ── BS33: refused again after build's answer ─────────────────────────────────
 print_test_section "BS33: refused again after build's answer"
 JUDGE_REPLY="$(_chk x BUAMND-1 "the line sources core/claim/claim.sh, which the step says plugin.sh must not do")"$'\n\n'"$OK2"
@@ -223,7 +218,6 @@ JUDGE_REPLY="$(_chk x BUAMND-1 "still: the line sources core/claim/claim.sh")"
 _run bs33 "$_rid33: wrong — the step forbids only the claim logic" reuse
 assert_eq "[BS33] refused again after build's answer: one open finding about the step, the same one" "1|$_rid33" \
     "$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and .fields.check == "validator:step" and .fields.about == "BUAMND-1")] | "\(length)|\(.[0].id)"' "$AD/build-records.json")"
-
 # ── BS34: refused again after it was overturned ─────────────────────────────
 # Audit A2 (F19): an overturned refusal, refused again, is a new record.
 print_test_section "BS34: refused again after it was overturned"

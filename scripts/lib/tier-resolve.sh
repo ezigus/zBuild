@@ -83,11 +83,18 @@ resolve_tier() {
         [[ -n "$tpl_tier" ]] && tier="$tpl_tier"
     fi
 
-    # 3. Else the stage file's config.tier_default (ADR-078: the stage being run).
+    # 3. Else the stage file's tier for the call being made (tiers:, audit E),
+    #    else its config.tier_default (ADR-078: the stage being run).
     local manifest=""
     if [[ -z "$tier" ]]; then
         declare -F zb_stage_file_v >/dev/null 2>&1 || source "$_TIER_RESOLVE_ROOT/scripts/lib/item-ids.sh"
         zb_stage_file_v manifest
+        if [[ -n "$manifest" && "${ZBUILD_ROUTE_CALL:-main}" != main ]]; then
+            declare -F manifest_call_value_v >/dev/null 2>&1 || source "$_TIER_RESOLVE_ROOT/core/plugin-registry/manifest-calls.sh"
+            manifest_call_value_v tier "$manifest" tiers "$ZBUILD_ROUTE_CALL"
+        fi
+    fi
+    if [[ -z "$tier" ]]; then
         if [[ -z "$manifest" ]]; then
             error "resolve_tier: no stage file for the stage being run (${ZBUILD_CURRENT_STAGE:-none}), so no tier for '$plugin_id'"
             return 1

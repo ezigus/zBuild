@@ -138,7 +138,9 @@ _manifest_validate_personas() {
             _vp_n=$((_vp_n + 1))
         fi
     done < "$_vp_mf"
-    return "$_vp_n"
+    # Audit E: a call's own tier and limits, checked with its persona.
+    local _vp_s=0; _manifest_validate_call_settings "$_vp_mf" || _vp_s=$?
+    return "$((_vp_n + _vp_s))"
 }
 
 # manifest_personas_v <var> <manifest> — every persona id the `personas:` block
@@ -158,4 +160,65 @@ manifest_personas_v() {
         fi
     done < "$_mpo_mf"
     return 0
+}
+
+# manifest_call_value_v <var> <manifest> <block> <call> — the value <block>
+# (tiers: or limits:) gives <call>, as written; empty when it gives none (audit
+# E: a call's own tier, `tiers: {repo: T2}`, and its own limits, `limits:
+# {repo: {timeout_s: 600, max_turns: 0}}`, beside its tools and persona).
+manifest_call_value_v() {
+    local -n _mcv="$1"; local _mcv_mf="${2:-}" _mcv_l _mcv_in=0
+    _mcv=""
+    [[ -n "$_mcv_mf" && -f "$_mcv_mf" ]] || return 0
+    while IFS= read -r _mcv_l || [[ -n "$_mcv_l" ]]; do
+        if [[ "$_mcv_l" =~ ^$3:[[:space:]]*(#.*)?$ ]]; then _mcv_in=1; continue; fi
+        (( _mcv_in )) || continue
+        [[ "$_mcv_l" =~ ^[[:space:]]*(#.*)?$ ]] && continue
+        [[ "$_mcv_l" =~ ^[^[:space:]] ]] && break
+        if [[ "$_mcv_l" =~ ^[[:space:]]+([A-Za-z0-9_-]+):[[:space:]]*([^#]*) ]] && [[ "${BASH_REMATCH[1]}" == "$4" ]]; then
+            _mcv="${BASH_REMATCH[2]%"${BASH_REMATCH[2]##*[![:space:]]}"}"
+            return 0
+        fi
+    done < "$_mcv_mf"
+    return 0
+}
+
+# manifest_call_limits_v <secs-var> <turns-var> <manifest> <call> — the limits
+# the manifest's limits: block gives <call>; rc 1 when it gives none, or they
+# are not whole numbers.
+manifest_call_limits_v() {
+    local -n _mcls="$1" _mclt="$2"; local _mcl_v=""
+    manifest_call_value_v _mcl_v "$3" limits "$4"
+    [[ "$_mcl_v" =~ ^\{[[:space:]]*timeout_s:[[:space:]]*([0-9]+)[[:space:]]*,[[:space:]]*max_turns:[[:space:]]*([0-9]+)[[:space:]]*\}$ ]] || return 1
+    _mcls="${BASH_REMATCH[1]}" _mclt="${BASH_REMATCH[2]}"
+}
+
+# _manifest_validate_call_settings <manifest> — validate_manifest's check of
+# the tiers: and limits: blocks: each entry a call calls: lists, a tier T0–T4,
+# limits two whole numbers. Prints each problem with `error`; returns the number.
+_manifest_validate_call_settings() {
+    local _vs_mf="$1" _vs_b _vs_l _vs_in _vs_k _vs_v _vs_n=0 _vs_w _vs_s _vs_t
+    for _vs_b in tiers limits; do
+        _vs_in=0
+        while IFS= read -r _vs_l || [[ -n "$_vs_l" ]]; do
+            if [[ "$_vs_l" =~ ^$_vs_b:[[:space:]]*(#.*)?$ ]]; then _vs_in=1; continue; fi
+            (( _vs_in )) || continue
+            [[ "$_vs_l" =~ ^[[:space:]]*(#.*)?$ ]] && continue
+            [[ "$_vs_l" =~ ^[^[:space:]] ]] && break
+            [[ "$_vs_l" =~ ^[[:space:]]+([A-Za-z0-9_-]+):[[:space:]]*([^#]*) ]] || continue
+            _vs_k="${BASH_REMATCH[1]}"; _vs_v="${BASH_REMATCH[2]%"${BASH_REMATCH[2]##*[![:space:]]}"}"
+            if ! manifest_call_words_v _vs_w "$_vs_mf" "$_vs_k"; then
+                error "validate_manifest($_vs_mf): $_vs_b.$_vs_k names a call the manifest does not list under calls:"
+                _vs_n=$((_vs_n + 1))
+            fi
+            if [[ "$_vs_b" == tiers && ! "$_vs_v" =~ ^T[0-4]$ ]]; then
+                error "validate_manifest($_vs_mf): tiers.$_vs_k must be a tier T0–T4, got: ${_vs_v:-<empty>}"
+                _vs_n=$((_vs_n + 1))
+            elif [[ "$_vs_b" == limits ]] && ! manifest_call_limits_v _vs_s _vs_t "$_vs_mf" "$_vs_k"; then
+                error "validate_manifest($_vs_mf): limits.$_vs_k must be {timeout_s: <seconds>, max_turns: <turns, 0 for none>}, got: ${_vs_v:-<empty>}"
+                _vs_n=$((_vs_n + 1))
+            fi
+        done < "$_vs_mf"
+    done
+    return "$_vs_n"
 }

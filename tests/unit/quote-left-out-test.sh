@@ -3,7 +3,7 @@
 # for every stage (audit E, F14; decided with the user 2026-12-15, replacing
 # the 2026-12-10 "hard everywhere"; ADR-072 §3, ADR-077).
 #
-# Why: a bad quote cost a whole reply in issue-check, issue-acceptance's
+# Why: a bad quote cost a whole reply in the repository check, issue-acceptance's
 # questions and test-author's writing call, and only its own item in design's
 # and test-author's checks. One line threw away every good answer beside it.
 #

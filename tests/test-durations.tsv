@@ -25,7 +25,7 @@
 34	tests/integration/always-run-exit-paths-test.sh
 34	tests/integration/claim-release-on-exit-test.sh
 32	tests/unit/manifest-line-readers-test.sh
-29	tests/integration/issue-check-stops-run-test.sh
+29	tests/integration/intake-stops-run-test.sh
 28	tests/unit/doc-generate-all-test.sh
 27	plugins/agent/build/tests/build-step-stands-test.sh
 25	plugins/claim-coordinator/github-labels/tests/claim-race-unit-test.sh
@@ -85,7 +85,7 @@
 13	tests/integration/resume-fresh-run-test.sh
 13	tests/unit/checks-see-source-test.sh
 13	tests/unit/runner-stage-dispatch-eb-emit-guard-test.sh
-12	plugins/agent/issue-check/tests/issue-check-test.sh
+12	plugins/agent/intake/tests/intake-repo-check-test.sh
 12	tests/integration/claim-holder-status-comment-test.sh
 12	tests/integration/cycle-gate-unavailable-aborts-run-test.sh
 12	tests/integration/runner-cycle-on-max-halt-test.sh

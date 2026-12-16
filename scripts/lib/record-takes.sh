@@ -6,7 +6,7 @@
 #                     reply file as it goes (build, test-author): its reply is
 #                     that file; a re-ask runs the call again.
 #   zb_rec_call_take  a single model call (design's writing call and its check,
-#                     intake, issue-check, test-author's check, build's step
+#                     intake's three calls, test-author's check, build's step
 #                     check): its reply is the reply file when it wrote one,
 #                     else its final answer.
 #

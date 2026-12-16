@@ -5,12 +5,13 @@
 #
 # Why: build was told to raise "a finding for design", design that "the tests
 # are test-author's" and that steps are "in the order build follows them",
-# issue-check that it is shown "intake's requirements". A stage renamed, split
+# issue-check (now intake's repository check) that it is shown "intake's
+# requirements". A stage renamed, split
 # or replaced left its name in every other stage's prompt; what the model must
 # know is the kind (a design part, a test, a requirement).
 #
 # PN1 [change] build's prompt, design's prompt with its check's rules,
-#              issue-check's prompt and the rule for what is unclear name no
+#              intake's repository check's prompt and the rule for what is unclear name no
 #              stage: no stage id, and no stage as the one who acts ("design
 #              must", "for design", "build changes", "build follows", "the
 #              stage that writes")
@@ -39,14 +40,14 @@ _named() {
 
 _B="$( ( source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1; _build_compose_instructions ) 2>/dev/null)"
 _D="$( ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1; set +u; _judged=""; _design_judged_rules_v _judged; reply_copy="$TEST_TEMP_DIR/design-reply.txt" _design_prompt_text ) 2>/dev/null)"
-_I="$( ( source "$REPO_ROOT/plugins/agent/issue-check/plugin.sh" >/dev/null 2>&1; _ic_prompt "the issue" "RQONE-1: open — a requirement" "" ) 2>/dev/null)"
+_I="$( ( export ZBUILD_CURRENT_STAGE=intake; source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1; _irc_prompt "the issue" "RQONE-1: open — a requirement" "" ) 2>/dev/null)"
 _U="$( ( source "$REPO_ROOT/scripts/lib/unclear.sh" >/dev/null 2>&1; printf '%s' "${ZB_UNCLEAR_NOT_YOURS:-}" ) 2>/dev/null)"
 
 assert_eq "[PN1] (fixture) each prompt was composed" "yes|yes|yes|yes" \
     "$([[ "$_B" == *"design step"* ]] && echo yes || echo no)|$([[ "$_D" == *"type: step"* ]] && echo yes || echo no)|$([[ "$_I" == *"ISSUE REQUIREMENTS"* ]] && echo yes || echo no)|$([[ -n "$_U" ]] && echo yes || echo no)"
 assert_eq "[PN1] build's prompt names no stage" "" "$(_named "$_B")"
 assert_eq "[PN1] design's prompt and its check's rules name no stage" "" "$(_named "$_D")"
-assert_eq "[PN1] issue-check's prompt names no stage" "" "$(_named "$_I")"
+assert_eq "[PN1] the repository check's prompt names no stage" "" "$(_named "$_I")"
 assert_eq "[PN1] the rule for what is unclear names no stage" "" "$(_named "$_U")"
 
 cleanup_test_env
