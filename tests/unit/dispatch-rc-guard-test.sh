@@ -114,7 +114,7 @@ _count_legacy() {
     printf '%s' "${n:-0}"
 }
 
-# [SPEC-17] A function moved out of a guarded file into a part of it (a file it
+# [SPEC-18] A function moved out of a guarded file into a part of it (a file it
 # sources from its own folder, #2743) stays guarded: every part is pinned too.
 _s17_missing=""
 while IFS='|' read -r _file _pin; do
@@ -124,7 +124,7 @@ while IFS='|' read -r _file _pin; do
         [[ "$_PINNED" == *$'\n'"$_part|"* ]] || _s17_missing+="$_part "
     done < <(zb_test_engine_parts "$REPO_ROOT" "$_file")
 done <<< "$_PINNED"
-assert_eq "[SPEC-17] every part of a guarded engine file is guarded too" "" "$_s17_missing"
+assert_eq "[SPEC-18] every part of a guarded engine file is guarded too" "" "$_s17_missing"
 
 # ─────────────────────────────────────────────────────────────────────────────
 print_test_section "1. The inventory matches the pin exactly"
