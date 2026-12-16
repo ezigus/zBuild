@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: A3 artifact contract check — a plugin declares an output and writes
-# nothing → plugin.contract.violated event + synthetic findings.json.
+# nothing → plugin.contract.violated event + the try marked broken (no findings file, audit F26).
 # ARCHITECTURE.md §2.
 #
 # #1906: the check used to be gated on provides.artifact_type being declared.

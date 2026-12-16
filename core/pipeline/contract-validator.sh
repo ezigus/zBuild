@@ -247,25 +247,25 @@ _contract_validate_pipeline() {
     } >&2
 
     # Emit event (best-effort; do not fail the validator on event-bus errors)
-    if declare -F eb_emit_event >/dev/null 2>&1; then
-        eb_emit_event "pipeline.preflight.fail" \
-            "reason=contract_violation" \
-            "violation_count=$fail_count" 2>/dev/null || true
-    fi
-
-    # Write preflight_failed status and return 1 (#1850: was 2 — the
-    # status and the pipeline.preflight.* events say why)
-    if [[ -n "$state_file" ]]; then
-        local sdir; sdir="$(dirname "$state_file")"
-        mkdir -p "$sdir" 2>/dev/null || true
-        if declare -F atomic_write >/dev/null 2>&1; then
-            jq -n \
-                --arg status "preflight_failed" \
-                --arg reason "contract_violation" \
-                --argjson count "$fail_count" \
-                '{schema_version: 1, status: $status, reason: $reason, violation_count: $count}' \
-                2>/dev/null | atomic_write "$state_file" 2>/dev/null || true
-        fi
-    fi
+    # Return 1 (#1850: was 2 — the status and the pipeline.preflight.* events say why).
+    zb_preflight_record "$state_file" contract_violation
     return 1
+}
+
+# zb_preflight_record <state_file> <reason> — the record of a start-up refusal
+# (#2748), the one place it is written: pipeline.preflight.fail with its reason
+# and a preflight_failed status stub (ADR-006). A state file that holds a run
+# (it has a run_id) is never overwritten: a refused resume keeps its state, so
+# the run can be resumed once what was wrong is fixed.
+zb_preflight_record() {
+    local state_file="$1" reason="$2"
+    if declare -F eb_emit_event >/dev/null 2>&1; then
+        eb_emit_event "pipeline.preflight.fail" "reason=$reason" 2>/dev/null || true
+    fi
+    [[ -n "$state_file" ]] || return 0
+    [[ -s "$state_file" ]] && jq -e '.run_id // empty' "$state_file" >/dev/null 2>&1 && return 0
+    mkdir -p "$(dirname "$state_file")" 2>/dev/null || true
+    declare -F atomic_write >/dev/null 2>&1 || return 0
+    jq -n --arg reason "$reason" '{schema_version: 1, status: "preflight_failed", reason: $reason}' \
+        2>/dev/null | atomic_write "$state_file" 2>/dev/null || true
 }

@@ -175,6 +175,8 @@ resume policy refuses to restart them (the contract violation is in the
 template or manifests, not in execution state). The resume command should
 surface a "fix the contract first" hint rather than attempting to continue.
 
+**Amended 2026-12-16 (#2748, decided with the user):** every start-up refusal — the id-prefix check, the leaf check, the contract validator, the startup preflight and the vision gate — is recorded the same way, in one place (`zb_preflight_record`, through `_runner_preflight_refuse`): `pipeline.preflight.fail` with its reason, the `preflight_failed` stub with that reason, then `pipeline.end status=preflight_failed` and the end banner. A resumed run is checked at start too, and a refusal never overwrites a state file that holds a run (one with a `run_id`): a refused resume keeps its state, so it resumes once what was wrong is fixed. Enforced by `tests/integration/startup-refusals-test.sh` [G1] (a shared prefix and a stage no plugin runs: event, reason, stub, no stage run) and [G2] (a resume whose plugin is gone is refused at start, by name, its state unchanged; once fixed it resumes).
+
 ## Amendment — `cycle_iterations` persistence (issue #512, ADR-021)
 
 ADR-021 introduces the outer-cycle orchestrator. Cycle state is persisted

@@ -170,12 +170,16 @@ print_test_section "OF7: the types checked are the ones config/output-types.json
 # Audit F24/D8 (#2745): the engine checks only the declared standard types, and
 # those are what output-types.json lists — every one, and no other (a stage's
 # v2 result is checked by the result reader). Each is declared once, empty.
+# Both ways (#2748): every type a real stage file or plugin manifest declares
+# is fed too, so a type the check handles but the list does not name fails.
 OT="${OF7_OUTPUT_TYPES:-$REPO_ROOT/config/output-types.json}"
 P6="$TEST_TEMP_DIR/of6/manifest.yaml"; A6="$TEST_TEMP_DIR/of6/art"; mkdir -p "$A6"
 { printf 'id: of6\nkind: tool\noutputs:\n'
   _n=0; while IFS= read -r _t; do _n=$((_n + 1))
       printf '  - id: o%s\n    path: "${artifact_dir}/o%s"\n    type: %s\n' "$_n" "$_n" "$_t"; : > "$A6/o$_n"
-  done < <(jq -r '.types | keys[] | select(. != "result.json@2")' "$OT"; printf 'other-thing.json@1\n')
+  done < <({ jq -r '.types | keys[] | select(. != "result.json@2")' "$OT"
+              grep -rhoE '^[[:space:]]+type: [a-z0-9.-]+@[0-9]+' "$REPO_ROOT/config/stages" "$REPO_ROOT"/plugins/*/*/manifest.yaml \
+                  | awk '{print $2}'; printf 'other-thing.json@1\n'; } | sort -u | grep -vx 'result.json@2')
 } > "$P6"
 _of6=""; output_format_problems_v _of6 "$P6" "$TEST_TEMP_DIR/of6" "$A6" 2>/dev/null
 assert_eq "[OF7] each type the list names is checked; another type is not" \

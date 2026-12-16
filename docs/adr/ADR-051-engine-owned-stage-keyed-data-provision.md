@@ -245,7 +245,7 @@ This ADR is the gate for Initiative 1.3; the stories that codify it are `blocked
   violation aggregation and the render-all-at-once block (same pattern as
   `_contract_validate_pipeline`), and defaults to `warn` mode so operators see failures before
   enforcement is mandatory. Gated by `ZBUILD_CONTRACT_VALIDATOR` (`warn` / `enforce` / `off`) *(amended 2026-12-15, audit F25: always on, any problem refuses the run; the switch is gone)*;
-  exempted in `--dry-run` / `--resume` (matching `_runner_validate_leaf_resolvability`).
+  exempted in `--dry-run` / `--resume` (matching `_runner_validate_leaf_resolvability`) *(amended 2026-12-16, #2748: only `--dry-run` is exempt; a resumed run is checked at start, the leaf check too)*.
   Implemented via `_runner_startup_preflight_gate` (testable gateway) in
   `core/pipeline/runner-preflight.sh`. It contributes **no checks of its own** — the concrete producers
   land in **#1320** (persona-binding existence) and **#1321** (`requires.plugins` resolution),
@@ -275,6 +275,7 @@ This ADR is the gate for Initiative 1.3; the stories that codify it are `blocked
 ## Enforced by
 
 - Amendment 2026-12-15 (audit F25: the startup preflight always refuses a problem, no switch) — `tests/integration/contract-checks-always-on-test.sh` [F25].
+- Amendment 2026-12-16 (#2748: a resumed run is checked at start; only `--dry-run` is exempt) — `tests/integration/startup-refusals-test.sh` [G2]; `tests/unit/runner-startup-preflight-test.sh` [SPEC-5].
 
 - §1 (a persona is data: id, role, perspective; the resolvers and the live manifests) → `tests/unit/persona-resolver-test.sh`, `tests/unit/persona-kind-validation-test.sh`
 - §2, §5 (the template pin picks the persona; the env override wins) → `tests/unit/persona-agent-delivery-test.sh` PA2, PA3
