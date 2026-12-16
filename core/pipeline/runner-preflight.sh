@@ -130,8 +130,9 @@ _runner_template_personas() {
 
 # _runner_validate_startup_preflight [violation_fixture] (ADR-051) — every
 # persona the template and the stages' calls name exists, and every call's tools
-# are ones its provider supplies. Any problem refuses the run (always on, audit
-# F25). A non-empty argument adds one made-up problem, for tests.
+# are ones its provider supplies. Any problem refuses the run (no switch, audit
+# F25); --dry-run and --resume do not run it (_runner_startup_preflight_gate,
+# ADR-051). A non-empty argument adds one made-up problem, for tests.
 # shellcheck disable=SC2120  # $1 is used by unit tests; runtime call sites pass no arg
 _runner_validate_startup_preflight() {
     local _violation_fixture="${1:-}"

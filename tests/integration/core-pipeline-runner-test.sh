@@ -189,6 +189,7 @@ assert_eq "...before any stage runs" "0" "$(grep -c '"plugin.run.start"' "$EVENT
 printf 'id: map-np\nname: Map np\nextends: simple\ndefaults:\n  strategy: fanout\nflow:\n  - m\nm:\n  type: map\n  elements:\n    - intake\n' > "$OVERLAY_REPO/.zbuild/templates/map-np.yaml"; rm -f "$EVENTS_JSONL" "$STATE_FILE"
 set +e; _np_out="$(bash "$RUNNER" --template map-np --issue "$_ZB_ID2" 2>&1)"; set -e
 assert_contains "a map whose stage cannot run is refused, naming it" "$_np_out" "stage intake runs intake, which is not a plugin"
+assert_eq "...at load, before any stage runs" "0" "$(grep -c '"plugin.run.start"' "$EVENTS_JSONL" 2>/dev/null || true)"
 
 # ─── Test 10: EXIT trap emits pipeline.abort (not pipeline.end) ──────────────
 _make_plugin "intake" "agent" 0

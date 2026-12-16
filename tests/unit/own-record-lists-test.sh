@@ -39,7 +39,7 @@ MK="change:build finding:build requirement:intake @BU:build @RQ:intake"
 # build: a change done, a finding overturned, one fixed.
 _cd="" _fw="" _ff=""
 zb_rec_new_v _cd "$BU" build change BUSTEP "add the flag" '{"step": "1"}'
-zb_rec_move "$BU" build "$_cd" done > /dev/null
+zb_rec_move "$BU" build "$_cd" "done" > /dev/null
 zb_rec_new_v _fw "$BU" build finding BUFIND "the flag is never read" '{"about": "DSSTEP-1", "fix": "change"}'
 zb_rec_move "$BU" build "$_fw" overturned '{"text": "the reader takes it at start-up"}' > /dev/null
 zb_rec_new_v _ff "$BU" build finding BUFIND "the flag has no help line" '{"about": "DSSTEP-1", "fix": "change"}'
@@ -62,6 +62,14 @@ _gone="$(sed -n 's/^Removed, never bring back: //p' <<< "$_I")"
 assert_contains "[F30] a removed requirement: Removed, never bring back" "$_gone" "RQMANY-1,"
 assert_eq "[F30] the list shows 40" "40" "$(tr ',' '\n' <<< "${_gone%% (*}" | grep -c 'RQMANY-')"
 assert_contains "[F30] ...then how many more" "$_gone" "(5 more)"
+
+# The reason shown is the check's, from the move that judged it wrong: the
+# stage's own words said again in that state do not replace it (red-team on
+# #2745).
+zb_rec_apply "$BU" build "$(jq -cn --arg id "$_fw" '[{op: "reword", id: $id, at: "overturned", note: {text: "the check misread it; the flag is never read"}}]')" > /dev/null
+_B2=""; zb_rec_render_sections_v _B2 build "" "$MK" "" "" "" "$BU"
+assert_contains "[F30] the judged-wrong reason stays the check's" "$_B2" "  · $_fw — the reader takes it at start-up"
+_no "[F30] ...not the stage's own words said again" "$_B2" "the check misread it"
 
 # Every kind file declares its gone states, each a closed state.
 for _k in "$REPO_ROOT"/config/records/*.json; do

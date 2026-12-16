@@ -15,7 +15,8 @@
 #              status that it checked the record (one that finds it wrong
 #              raises a finding; there are no verdicts, decided 2026-12-05)
 # RL2 [change] each kind's moves (audit A2: a confirmed finding goes back to
-#              open when what its check judged it against changes)
+#              open when what its check judged it against changes; audit F30:
+#              one confirmed and later judged wrong is overturned, never closed)
 # RL3 [change] each kind's fields and their JSON types; a finding is about
 #              one record (about: its id) and names the one kind that must
 #              change (fix: a kind of the rules; audit A2, 2026-12-11: each
@@ -75,7 +76,7 @@ field design-part files array
 field design-part path string
 kind finding initial=open states=open,confirmed,overturned,closed closed=overturned,closed answers=fixed,wrong,not-mine
 move finding open > confirmed
-move finding open > overturned
+move finding open,confirmed > overturned
 move finding open,confirmed,overturned > closed
 move finding closed,confirmed > open
 field finding check string

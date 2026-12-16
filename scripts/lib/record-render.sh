@@ -281,10 +281,11 @@ zb_rec_render_sections_v() {
               + ($ix | map("\n  · \(.id) (\(.kind)\(if (.fields.type // "") != "" then ", \(.fields.type | word | cleanc)" else "" end)): \(short)") | join(""))
               + (if $im > 0 then "\n(\($im) more not shown)" else "" end)
               # Its own closed records (audit F30): each list 40 at most, then how many more.
+              # A judged-wrong reason is the one the move into that state gave, never words said again in it.
               + ([$gi[] | select(.how == "done") | .r.id] | if length > 0 then "\nDone, leave as is: " + capids else "" end)
               + ([$gi[] | select(.how == "gone") | .r.id] | if length > 0 then "\nRemoved, never bring back: " + capids else "" end)
               + ([$gi[] | select(.how == "wrong") | .r] | if length > 0 then "\nJudged wrong — raise again only with new evidence:"
-                  + (.[0:40] | map(. as $w | "\n  · \($w.id) — \(([$w.history[]? | select(.state == rec_knockedto) | .text // .why // empty] | last) // "" | word | cleanc)") | join(""))
+                  + (.[0:40] | map(. as $w | "\n  · \($w.id) — \(($w.history // []) as $h | ([range(0; $h | length) as $i | select($h[$i].state == rec_knockedto and ($i == 0 or $h[$i - 1].state != rec_knockedto)) | $h[$i] | .text // .why // empty] | last) // "" | word | cleanc)") | join(""))
                   + (if length > 40 then "\n(\(length - 40) more)" else "" end) else "" end)]
         | join("\n\n");' \
         "${_ZB_REC_PATS[@]}" --arg self "$_self" --arg sees "$_sees" --arg makers "$_mk" --arg seen "$_seen" --arg kt "$_kt" --arg by "$_by" -- "$@" || return

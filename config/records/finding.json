@@ -21,7 +21,8 @@
     },
     {
       "from": [
-        "open"
+        "open",
+        "confirmed"
       ],
       "to": "overturned"
     },

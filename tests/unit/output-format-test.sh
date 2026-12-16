@@ -166,7 +166,6 @@ assert_eq "[OF4] a dispatch whose records output is not standard fails, marked u
 assert_contains "[OF4] ...with plugin.artifact.malformed" "$(cat "$TEST_TEMP_DIR/ev3.jsonl")" '"plugin.artifact.malformed"'
 assert_contains "[OF4] ...and plugin.records.put_back, saying how" "$(jq -r 'select(.type=="plugin.records.put_back") | .data.how' "$TEST_TEMP_DIR/ev3.jsonl" 2>/dev/null)" "moved aside"
 
-cleanup_test_env
 print_test_section "OF7: the types checked are the ones config/output-types.json lists"
 # Audit F24/D8 (#2745): the engine checks only the declared standard types, and
 # those are what output-types.json lists — every one, and no other (a stage's
@@ -183,5 +182,6 @@ assert_eq "[OF7] each type the list names is checked; another type is not" \
     "$(jq -r '.types | keys[] | select(. != "result.json@2")' "$OT" | sort | tr '\n' ' ')" \
     "$(cut -f2 <<< "$_of6" | sed '/^$/d' | sort | tr '\n' ' ')"
 
+cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

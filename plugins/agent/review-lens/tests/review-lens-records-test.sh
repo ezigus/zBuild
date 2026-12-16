@@ -273,6 +273,10 @@ rm -rf "$A"; _A1="$F_HIGH"; _A2=$'LCWIPE-1: overturned — the script ends befor
 rm -f "$_P".*; _A1="$F_HIGH"; _A2=$'LCWIPE-2: confirmed — the guard is gone'; _lens correctness 2
 assert_contains "[LR10] an overturned finding raised again is shown to the check again" "$(cat "$_P.2" 2>/dev/null)" "an empty name wipes the whole folder"
 assert_eq "[LR10] ...and, confirmed, fails the lens" "fail" "$(_res correctness .outcome)"
+# [F30] confirmed, then judged wrong on a later round: overturned, never closed,
+# so the lens is shown it as judged wrong and does not raise it again.
+_A1="$F_HIGH"; _A2=$'LCWIPE-2: overturned — the guard is back\nquote: core/x.sh | printf done'; _lens correctness 3
+assert_eq "[F30] a confirmed finding judged wrong later is overturned" "overturned" "$(_recs correctness '.records[] | select(.id == "LCWIPE-2") | .state')"
 
 # LR11 (review on #2725): a field the finding's type does not list is a
 # problem the lens is asked again about, never a reply thrown away as broken.

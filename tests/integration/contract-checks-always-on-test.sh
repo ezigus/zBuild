@@ -63,7 +63,7 @@ for _mode in warn off; do
     set +e
     ZBUILD_CONTRACT_VALIDATOR="$_mode" _contract_validate_pipeline consumer "$PLUGINS_ROOT" "$TEST_TEMP_DIR/cv-state.json" >/dev/null 2>&1; _rc=$?
     set -e
-    assert_eq "[F25] an input nothing makes refuses the run, switch set to $_mode" "1" "$_rc"
+    assert_eq "[F25] a manifest that breaks the contract refuses the run, switch set to $_mode" "1" "$_rc"
 done
 
 # The leaf check and the startup preflight.

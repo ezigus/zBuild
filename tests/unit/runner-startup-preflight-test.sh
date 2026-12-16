@@ -41,8 +41,8 @@ assert_eq "[SPEC-1] _runner_validate_startup_preflight is defined in runner.sh" 
 {
     _pf_out=""
     set +e
-    ZBUILD_CONTRACT_VALIDATOR=warn \
-        _pf_out="$(_runner_validate_startup_preflight "__SPEC2_SYNTHETIC__" 2>&1)"
+    _pf_out="$(ZBUILD_CONTRACT_VALIDATOR=warn \
+        _runner_validate_startup_preflight "__SPEC2_SYNTHETIC__" 2>&1)"
     _pf_rc=$?
     set -e
     assert_eq "[SPEC-2] the old warn setting: a problem still refuses (rc=1)" "1" "$_pf_rc"
