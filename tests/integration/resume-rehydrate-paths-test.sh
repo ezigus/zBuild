@@ -24,7 +24,6 @@ source "$REPO_ROOT/core/state/artifact-persist.sh"
 
 print_test_header "resume-rehydrate-paths — rehydrate on every resume path (#1805)"
 setup_test_env "resume-rehydrate-paths-1805"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 _ZB_ID="$(zb_test_issue)"
 
@@ -108,7 +107,6 @@ set +e
     ZBUILD_EVENTS_DIR="$_DSPK_LEAF_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$_DSPK_LEAF_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template resume-minimal --resume --issue "$_DSPK_LEAF_ID" ) \
@@ -196,7 +194,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S1P2_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S1P2_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage --issue "$S1P2_ID" ) \
@@ -309,7 +306,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S1P3_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S1P3_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$ZBUILD_CLI" pipeline resume \

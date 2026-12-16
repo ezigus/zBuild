@@ -355,8 +355,7 @@ main() {
         fi
         # #2482 (ADR-001): every stage declares its own id prefix, checked before
         # any stage runs — a resumed run too (its stages write ids), not --dry-run.
-        if [[ "${ZBUILD_CONTRACT_VALIDATOR:-enforce}" == enforce ]] && ! $dry_run \
-            && ! zb_id_prefixes_check; then
+        if ! $dry_run && ! zb_id_prefixes_check; then
             error "Failed to load template '$template' — a stage's id prefix is missing or shared (see above); aborting"
             return 1
         fi
@@ -367,21 +366,16 @@ main() {
         return 1
     fi
 
-    # ADR-020 (#496) pre-flight inter-stage data contract validator.
-    # Runs BEFORE the --dry-run branch so dry-run also surfaces contract
-    # violations. Default mode is `warn` for the first release; operators
-    # opt into hard enforcement via ZBUILD_CONTRACT_VALIDATOR=enforce.
-    # The validator returns 0 in warn mode regardless of violations and
-    # 2 in enforce mode when at least one required input is unsatisfied.
-    # Pre-flight state-file path defaults to the same target the runner
-    # will later use; on enforce-failure the validator writes a minimal
-    # state stub with status: preflight_failed (ADR-006 amendment).
+    # ADR-020 (#496) pre-flight inter-stage data contract validator, always on
+    # (audit F25). Runs BEFORE the --dry-run branch so dry-run also surfaces
+    # contract violations; a violation writes a state stub with status:
+    # preflight_failed (ADR-006 amendment).
     {
         local _cv_state_file_pf="${ZBUILD_STATE_FILE:-${ZBUILD_STATE_DIR:-${ZBUILD_STATE_ROOT:-$HOME/.zbuild/state}}/pipeline-state.json}"
         local _cv_stages_nl=""
         printf -v _cv_stages_nl '%s\n' ${_rn_flow[@]+"${_rn_flow[@]}"}
         if ! _contract_validate_pipeline "$_cv_stages_nl" "$plugins_root" "$_cv_state_file_pf"; then
-            error "Pre-flight contract validation failed (ZBUILD_CONTRACT_VALIDATOR=${ZBUILD_CONTRACT_VALIDATOR:-warn}). See above."
+            error "Pre-flight contract validation failed. See above."
             # #525: pre-flight failure is a pipeline terminal — emit the
             # durable pipeline.end event FIRST (event-bus is fail-closed)
             # then the operator banner. run_id/issue may not yet be
@@ -410,7 +404,7 @@ main() {
     # Routed through _runner_startup_preflight_gate (defined above) so the dry-run/resume
     # exemption logic is testable independently of the full pipeline startup sequence.
     if ! _runner_startup_preflight_gate "$dry_run" "$resume_mode"; then
-        error "Startup preflight validation failed (ZBUILD_CONTRACT_VALIDATOR=${ZBUILD_CONTRACT_VALIDATOR:-warn}). See above."
+        error "Startup preflight validation failed. See above."
         _runner_run_id="${_runner_run_id:-${ZBUILD_RUN_ID:-preflight}}"
         _runner_issue="${_runner_issue:-${issue:-0}}"
         : "${_RUNNER_PIPELINE_START_MS:=$(_runner_now_ms)}"

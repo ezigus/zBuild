@@ -33,7 +33,6 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "sigterm-aborts-pipeline — kill -TERM halts pipeline (#686)"
 setup_test_env "sigterm-aborts-pipeline"
 # Wave 12-E (#664): stub plugins lack honest inputs/outputs blocks; opt out.
-export ZBUILD_CONTRACT_VALIDATOR=warn
 _test_cleanup_hook() {
     if [[ "${KEEP_TMP:-0}" == "1" ]]; then
         echo "KEEPTEMP=$TEST_TEMP_DIR" >&2

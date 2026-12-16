@@ -27,7 +27,6 @@ source "$REPO_ROOT/core/state/artifact-persist.sh"
 
 print_test_header "from-stage-rehydrate — artifact restore on --from-stage (#1805)"
 setup_test_env "from-stage-rehydrate-1805"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 # ── SPEC-3: --from-stage rehydrates stages before <s> from git state branch ──
 print_test_section "[#1805/DSFSTG-1] --from-stage rehydrates stages before <s> and dispatches <s> first"
@@ -104,7 +103,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S3_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S3_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage \
@@ -291,7 +289,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S5_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S5_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage \
@@ -425,7 +422,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S4_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S4_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage \

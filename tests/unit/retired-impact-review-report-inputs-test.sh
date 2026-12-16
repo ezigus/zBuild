@@ -118,7 +118,7 @@ outputs:
 EOF
 zb_test_stage_of "$PROOT/agent/rt-stage/manifest.yaml"
 printf 'x_run() { return 0; }\n' > "$PROOT/agent/rt-stage/plugin.sh"
-mkdir -p "$TEST_TEMP_DIR/cv"; _out="$(ZBUILD_CONTRACT_VALIDATOR=enforce _contract_validate_pipeline rt-stage "$PROOT" "$TEST_TEMP_DIR/cv/pipeline-state.json" 2>&1)"; _rc=$?
+mkdir -p "$TEST_TEMP_DIR/cv"; _out="$(_contract_validate_pipeline rt-stage "$PROOT" "$TEST_TEMP_DIR/cv/pipeline-state.json" 2>&1)"; _rc=$?
 assert_eq "[RT4] a manifest declaring inputs: is refused" "1" "$([[ $_rc -ne 0 ]] && echo 1 || echo 0)"
 assert_contains "[RT4] …saying inputs are retired" "$_out" "INPUTS_RETIRED"
 

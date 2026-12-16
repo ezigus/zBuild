@@ -107,15 +107,19 @@ def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entri
 # the record'"'"'s stage and kind, in the view'"'"'s order). how: "full", its own
 # open records, the findings meant for it (targets) and the records of the
 # kinds it sees ($sv) it has not stated its status on since their latest
-# change; "index", those it has; "done" and "closed", its own done and closed
-# records; "more" and "ixmore", those past a group'"'"'s cap (25 in full, 40 one
+# change; "index", those it has; "done", "gone", "wrong" and "fixed", its own
+# done records, gone records, overturned findings and closed findings (audit
+# F30); "more" and "ixmore", those past a group'"'"'s cap (25 in full, 40 one
 # line each) of another stage'"'"'s records, those it has answered last: shown
 # next time, and neither carried nor owed now. Its own are never capped. Previous work draws it; the
 # stage'"'"'s message carries every record it draws and owes an answer to each
 # finding of another stage'"'"'s drawn in full with no current answer of its own.
 def stagesel($by; $self; $sv; $m; $dm): . as $v | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
   | [$v[] | . as $r | ($r | isopen) as $op | ($r | isfinding) as $f
-      | (if $r.by == $by then (if ($op | not) then "closed" elif ($f | not) and ($dm[$r.id].done // false) then "done" else "full" end)
+      # Its own closed (audit F30): gone (a gone state of the kind), judged wrong (a
+      # finding overturned), fixed (a finding closed: drawn on no list), done.
+      | (if $r.by == $by then (if ($op | not) then (if (($rules[$r.kind].gone // []) | index([$r.state])) != null then "gone"
+             elif $f then (if $r.state == rec_knockedto then "wrong" else "fixed" end) else "done" end) elif ($f | not) and ($dm[$r.id].done // false) then "done" else "full" end)
          elif $f then (if $op and ($r | targets($m; $kindof) | index([$self])) then "full" else null end)
          elif ($sv | index([$r.kind])) then (if ($op | not) or ($dm[$r.id].done // false) then null
              elif any($r.statuses[]; .by == $by) then "index" else "full" end)
@@ -126,7 +130,7 @@ def stagesel($by; $self; $sv; $m; $dm): . as $v | ($v | map({key: .id, value: .k
       | ([$gi[] | select(.how == "full")] | (map(select(any(.r.statuses[]; .by == $by) | not)) + map(select(any(.r.statuses[]; .by == $by))))
          | to_entries[] | .value + (if .key >= 25 and ($mine | not) then {how: "more"} else {} end)),
         ([$gi[] | select(.how == "index")] | to_entries[] | .value + (if .key >= 40 then {how: "ixmore"} else {} end)),
-        ($gi[] | select(.how == "done" or .how == "closed"))];
+        ($gi[] | select(.how | IN("done", "gone", "wrong", "fixed")))];
 def selowes($by): [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding)) | select(any(.r.statuses[]; .by == $by) | not) | .r.id];
 # The records due its status (#2737): of another stage, of a kind it sees (not
 # a finding), drawn in full: it has given none since their latest change.
@@ -134,7 +138,7 @@ def selowes($by): [.[] | select(.how == "full" and .r.by != $by and (.r | isfind
 # on it. A question or a note of its own is no word on it (ADR-077, 2026-12-14).
 def seldue($by): ([.[] | select(.r.by == $by and (.r | isfinding) and (.r | isopen) and (.r | isreported | not)) | .r | f_about[] | strings] | map({key: ., value: true}) | from_entries) as $said
   | [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding | not) and ($said[.r.id] | not)) | .r.id];
-def selcarries: [.[] | select(.how | IN("full", "index", "done", "closed")) | .r.id];
+def selcarries: [.[] | select(.how | IN("full", "index", "done", "gone", "wrong", "fixed")) | .r.id];
 # A message over the view (§6): from, to, the records it carries and owes, and
 # each carried record'"'"'s state, kind, stamp and its raiser'"'"'s latest move.
 def msgof($from; $to; $c; $o): (map({key: .id, value: .}) | from_entries) as $ix

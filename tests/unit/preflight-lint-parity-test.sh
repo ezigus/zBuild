@@ -85,7 +85,7 @@ printf 'pp_run() { :; }\n' > "$_PARITY_PL/agent/pp-stage/plugin.sh"
 # shellcheck source=../../core/pipeline/contract-validator.sh
 source "$_VALIDATOR"
 set +e
-_val_out="$(ZBUILD_CONTRACT_VALIDATOR=warn _contract_validate_pipeline \
+_val_out="$(_contract_validate_pipeline \
     "pp-stage" "$_PARITY_PL" "$TEST_TEMP_DIR/parity-state.json" 2>&1)"
 _lint_out="$(ZBUILD_PLUGINS_ROOT="$_PARITY_PL" bash "$_LINT" 2>&1)"
 set -e

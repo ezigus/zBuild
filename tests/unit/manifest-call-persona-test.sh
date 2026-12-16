@@ -149,7 +149,7 @@ flow:
   - design
 EOF
 load_template "$TEST_TEMP_DIR/tpl.yaml" >/dev/null 2>&1
-_pf() { ( unset ZBUILD_CONTRACT_VALIDATOR; _runner_validate_startup_preflight 2>&1; printf 'rc=%s' "$?" ); }
+_pf() { ( :; _runner_validate_startup_preflight 2>&1; printf 'rc=%s' "$?" ); }
 assert_contains "[MP5] every persona the shipped manifests name exists → clean" "$(_pf)" "rc=0"
 mkdir -p "$TGT/.zbuild/plugins/agent/mp-typo"
 sed -e 's/^id: mp-agent/id: mp-typo/' -e 's/^name: mp-agent/name: mp-typo/' \

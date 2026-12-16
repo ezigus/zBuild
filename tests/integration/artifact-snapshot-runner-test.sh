@@ -35,7 +35,6 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "ADR-050 artifact snapshot via the real runner (#1878)"
 setup_test_env "artifact-snapshot-runner"
 
-export ZBUILD_CONTRACT_VALIDATOR=warn   # synthetic stubs have no honest contracts
 # ADR-049 §Phase-1.1: the vision gate defaults to enforce. This suite tests
 # snapshot mechanics, not the vision gate, and the fixture repo has no vision doc.
 export ZBUILD_VISION_GATE=off
@@ -71,6 +70,12 @@ requires:
   core:
     - redaction
 outputs:
+  - id: ${id}_summary
+    path: \${artifact_dir}/$id-summary.md
+    type: $id-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: ${fn}_result
     path: \${artifact_dir}/${id}-result.json
     type: ${id}-result.json@1
@@ -101,7 +106,6 @@ _run_pipeline() {
         ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events" \
         ZBUILD_EVENTS_JSONL="$EVENTS_JSONL" \
         ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-        ZBUILD_CONTRACT_VALIDATOR=warn \
         ZBUILD_VISION_GATE=off \
         ZBUILD_RUN_ID="run-1878-$$-$issue" \
         HOME="$TEST_TEMP_DIR/home" \
@@ -117,6 +121,7 @@ mkdir -p "$TEST_TEMP_DIR/home/.zbuild"
 
 # ─── Fixture: a git repo carrying the template overlay ──────────────────────
 REPO="$(setup_git_temp_repo snapshot-cov-repo)"
+zb_test_end_stages "$PLUGINS_ROOT"   # the always-run stages run (audit F25)
 install_template_overlay "$REPO" artifact-snapshot-coverage
 _make_artifact_plugin "intake"  "agent" "intake"
 _make_artifact_plugin "cycled"  "agent" "builder"   # the fixture's cycle member declares roles: [builder]

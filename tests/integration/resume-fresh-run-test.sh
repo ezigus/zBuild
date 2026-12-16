@@ -24,7 +24,6 @@ source "$REPO_ROOT/core/state/artifact-persist.sh"
 
 print_test_header "resume-fresh-run — a new run never skips a stage on prior output (#1805)"
 setup_test_env "resume-fresh-run-1805"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 _ZB_ID="$(zb_test_issue)"
 
@@ -119,7 +118,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S12_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S12_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage --no-resume --issue "$_S12_ID" ) \
@@ -278,7 +276,6 @@ set +e
     ZBUILD_EVENTS_DIR="$_S_FRSH2_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$_S_FRSH2_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage --issue "$_S_FRSH2_ID" ) \

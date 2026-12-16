@@ -29,7 +29,6 @@ _ZB_ID="$(zb_test_issue)"
 # Wave 12-E (#664): default is enforce. This test uses synthetic stub
 # plugins without honest inputs/outputs blocks; opt out of contract
 # validation since the assertions target runner mechanics, not contracts.
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 # ─── Shared env: point all subsystems at the test temp dir ──────────────────
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"

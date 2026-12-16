@@ -40,7 +40,6 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "a second signal during teardown does not cut it short (ADR-054 §7)"
 setup_test_env "teardown-repeat-signal"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"

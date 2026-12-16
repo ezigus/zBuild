@@ -177,7 +177,7 @@ have inherited this vocabulary anyway.
 
 ### Fail-closed scanner contract
 
-If a plugin declares `provides.artifact_type` but no artifact exists at `outputs[].path` after `run` completes with exit 0, the engine emits a synthetic blocking finding. Absent evidence IS blocking evidence. (Keepers §C.4.)
+If a plugin declares `provides.artifact_type` but no artifact exists at `outputs[].path` after `run` completes with exit 0, the engine emits a synthetic blocking finding. Absent evidence IS blocking evidence. (Keepers §C.4.) *(Amended 2026-12-15, audit F26: no findings file is written; the engine emits `plugin.contract.violated` and marks the try broken with `runtime/artifact-contract-violated` — see the amendment below.)*
 
 ### Discovery + lockfile (amended 2026-09-19 — ADR-065)
 
@@ -316,7 +316,7 @@ On #1805 run 42293991602 a SPEC and a requirement could take the same code, and 
 
 - **Every stage declares `id_prefix:`**, two capital letters, in its manifest. A stage here is every plugin of kind `agent` or `tool`, whether or not it writes ids. intake declares `RQ` and design declares `DS`.
 - **The ids a stage writes start with its prefix** (ADR-069 §1, ADR-070 §1): `RQLOOP-1` is a requirement, `DSLOOP-1` a SPEC. Two stages' ids are never the same.
-- **The engine refuses to start** when an installed stage declares no prefix, one that is not two capital letters, or one another stage declares (`zb_id_prefixes_check`, `scripts/lib/item-ids.sh`). It checks this before any stage runs, on a fresh run and a resumed one, but not on `--dry-run`, under the same `ZBUILD_CONTRACT_VALIDATOR=enforce` as the leaf check. Each problem is one line naming the manifest.
+- **The engine refuses to start** when an installed stage declares no prefix, one that is not two capital letters, or one another stage declares (`zb_id_prefixes_check`, `scripts/lib/item-ids.sh`). It checks this before any stage runs, on a fresh run and a resumed one, but not on `--dry-run`. *(Amended 2026-12-15, audit F25: always, with no switch; it was under `ZBUILD_CONTRACT_VALIDATOR=enforce`.)* Each problem is one line naming the manifest.
 - The prefix is read from the manifest index, so the check starts no process.
 
 ## Amendment 2026-12-01 (#2676) — a record's id starts with its kind's prefix (reversed 2026-12-02, #2677: below)
@@ -372,7 +372,15 @@ Enforced by: `tests/unit/template-resolvability-preflight-test.sh` SPEC-9; `test
 
 A stage is no longer a plugin: what a stage is (its prefix, what it takes and sees, its calls, personas, outputs and config) lives in its stage file, `config/stages/<stage>.yaml`, which names the plugin it runs with `runs:`; a manifest holds code only. `provides.role` and a template's `roles:` are gone for stages (a template giving `roles:` is refused): a marker or member resolves through its stage file, never by role. Enforced by `tests/unit/stage-files-test.sh` SF2, SF6, SF7.
 
+## Amendment 2026-12-15 (audit F, #2745) — the start-up checks have no switch; no findings file
+
+- **The engine's start-up checks are always on** (F25, decided with the user 2026-12-15): the id-prefix check, the inputs check (ADR-020), the leaf check (a stage no plugin runs) and the startup preflight (ADR-051) refuse the run whenever they find a problem. `ZBUILD_CONTRACT_VALIDATOR` is gone: there is no warn and no off.
+- **A missing, empty or non-standard output writes no findings file** (F26): the engine emits `plugin.contract.violated` (stage, plugin, expected path, reason) and writes `runtime/artifact-contract-violated`, which marks the try broken. `<stage>-<plugin>-contract-violated-findings.json` is no longer written; nothing read it.
+
 ## Enforced by
+
+- Amendment 2026-12-15 (audit F25: the start-up checks always on) — `tests/integration/contract-checks-always-on-test.sh` [F25] (a shared prefix, an input nothing makes, a stage no plugin runs and a startup preflight problem each refuse the run with the old switch set to warn and to off).
+- Amendment 2026-12-15 (audit F26: no findings file) — `tests/integration/artifact-contract-test.sh` [F26] (a missing output: the event and the broken marker, and no findings file).
 
 - Amendment 2026-12-02 (#2677: a record's id starts with the raising stage's prefix) — `tests/unit/record-file-test.sh` F2 (an id is the stage's prefix, a code and a number; a code of another prefix than the file's is refused; the kind is named, never read from the id), `tests/unit/record-view-test.sh` V2 (two files whose records share a prefix are refused).
 

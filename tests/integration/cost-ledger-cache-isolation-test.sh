@@ -23,7 +23,6 @@ set +e
 
 print_test_header "cost-ledger + cache isolation (#1214)"
 setup_test_env "cost-ledger-cache-isolation-1214"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 # ─── Common env shared by router direct tests ────────────────────────────────
 HOME_DIR="$TEST_TEMP_DIR/home"; mkdir -p "$HOME_DIR/.zbuild"

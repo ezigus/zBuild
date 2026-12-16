@@ -7,7 +7,6 @@
     "pipeline.resume",
     "pipeline.end",
     "pipeline.abort",
-    "pipeline.preflight.config_invalid",
     "pipeline.preflight.fail",
     "stage.start",
     "stage.complete",

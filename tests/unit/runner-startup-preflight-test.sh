@@ -3,11 +3,12 @@
 #
 # Unit tests for _runner_validate_startup_preflight:
 #   - render-all-at-once (SPEC-1)
-#   - warn mode returns 0 with violations (SPEC-2)
-#   - enforce mode returns 2 with violations (SPEC-3)
-#   - no violations → rc=0 in both modes (SPEC-4)
+#   - a problem refuses the run (rc 1) even with the old switch set to warn
+#     (SPEC-2; audit F25, 2026-12-15: the switch is gone)
+#   - violations → rc=1 (SPEC-3)
+#   - no violations → rc=0 (SPEC-4)
 #   - wired after _contract_validate_pipeline in startup sequence (SPEC-5)
-#   - off mode is a complete no-op (SPEC-6)
+#   - the old switch set to off does not turn it off (SPEC-6; audit F25)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -18,7 +19,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "runner startup preflight warn-first skeleton (#1318)"
+print_test_header "runner startup preflight (#1318)"
 setup_test_env "runner-startup-preflight"
 
 # Source runner.sh — guarded behind an execution check so sourcing only defines
@@ -36,7 +37,7 @@ source "$REPO_ROOT/core/pipeline/runner.sh"
 assert_eq "[SPEC-1] _runner_validate_startup_preflight is defined in runner.sh" "ok" \
     "$(declare -f _runner_validate_startup_preflight >/dev/null 2>&1 && echo ok || echo missing)"
 
-# ─── SPEC-2: warn mode — violations present → rc=0 ───────────────────────────
+# ─── SPEC-2: the old warn setting — violations present → refused (audit F25) ──
 {
     _pf_out=""
     set +e
@@ -44,29 +45,25 @@ assert_eq "[SPEC-1] _runner_validate_startup_preflight is defined in runner.sh" 
         _pf_out="$(_runner_validate_startup_preflight "__SPEC2_SYNTHETIC__" 2>&1)"
     _pf_rc=$?
     set -e
-    assert_eq "[SPEC-2] warn mode: rc=0 even with violations" "0" "$_pf_rc"
+    assert_eq "[SPEC-2] the old warn setting: a problem still refuses (rc=1)" "1" "$_pf_rc"
+    assert_contains "[SPEC-2] ...and is shown" "$_pf_out" "__SPEC2_SYNTHETIC__"
 }
 
-# ─── SPEC-3: enforce mode — violations present → rc=1 (#1850: was 2) ─────────
+# ─── SPEC-3: violations present → rc=1 (#1850: was 2) ─────────────────────────
 {
     set +e
-    ZBUILD_CONTRACT_VALIDATOR=enforce \
-        _pf_out_enforce="$(_runner_validate_startup_preflight "__SPEC3_SYNTHETIC__" 2>&1)"
+    _pf_out_enforce="$(_runner_validate_startup_preflight "__SPEC3_SYNTHETIC__" 2>&1)"
     _pf_rc_enforce=$?
     set -e
-    assert_eq "[SPEC-3] enforce mode: rc=1 with violations" "1" "$_pf_rc_enforce"
+    assert_eq "[SPEC-3] rc=1 with violations" "1" "$_pf_rc_enforce"
 }
 
-# ─── SPEC-4: no violations → rc=0 in both modes ──────────────────────────────
+# ─── SPEC-4: no violations → rc=0 ─────────────────────────────────────────────
 {
     set +e
-    ZBUILD_CONTRACT_VALIDATOR=warn \
-        _pf_rc_ok_warn="$(  _runner_validate_startup_preflight "" 2>/dev/null; echo $?  )"
-    ZBUILD_CONTRACT_VALIDATOR=enforce \
-        _pf_rc_ok_enf="$(   _runner_validate_startup_preflight "" 2>/dev/null; echo $?  )"
+    _pf_rc_ok="$(_runner_validate_startup_preflight "" 2>/dev/null; echo $?)"
     set -e
-    assert_eq "[SPEC-4] warn+clean: rc=0"    "0" "${_pf_rc_ok_warn:-1}"
-    assert_eq "[SPEC-4] enforce+clean: rc=0" "0" "${_pf_rc_ok_enf:-1}"
+    assert_eq "[SPEC-4] clean: rc=0" "0" "${_pf_rc_ok:-1}"
 }
 
 # ─── SPEC-5: wiring — _runner_startup_preflight_gate calls preflight when active ──
@@ -120,15 +117,15 @@ assert_eq "[SPEC-1] _runner_validate_startup_preflight is defined in runner.sh" 
         "1" "$(grep -c '_runner_startup_preflight_gate "\$dry_run" "\$resume_mode"' "$REPO_ROOT/core/pipeline/runner.sh")"
 }
 
-# ─── SPEC-6: off mode — complete no-op, rc=0, no output ──────────────────────
+# ─── SPEC-6: the old off setting turns nothing off (audit F25) ────────────────
 {
     set +e
     _off_out="$(ZBUILD_CONTRACT_VALIDATOR=off \
         _runner_validate_startup_preflight "__SPEC6_SYNTHETIC__" 2>&1)"
     _off_rc=$?
     set -e
-    assert_eq "[SPEC-6] off mode: rc=0"       "0" "$_off_rc"
-    assert_eq "[SPEC-6] off mode: no output"  ""  "$_off_out"
+    assert_eq "[SPEC-6] the old off setting: a problem still refuses (rc=1)" "1" "$_off_rc"
+    assert_contains "[SPEC-6] ...and is shown" "$_off_out" "__SPEC6_SYNTHETIC__"
 }
 
 cleanup_test_env

@@ -54,7 +54,7 @@ mkdir -p "$RSTATE" "$TEST_TEMP_DIR/run-events"
 _run_env() {
     ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" ZBUILD_STATE_DIR="$RSTATE" \
     ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/run-events" ZBUILD_EVENTS_JSONL="$EVENTS_JSONL" \
-    ZBUILD_CYCLES_ENABLED=1 ZBUILD_CONTRACT_VALIDATOR=warn \
+    ZBUILD_CYCLES_ENABLED=1 \
     ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json" ZB_STUB_ROOT="$REPO_ROOT" "$@"
 }
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
@@ -66,11 +66,13 @@ mock_plugin_factory "test-author" agent 0 "" >/dev/null
 cat >> "$PLUGINS_ROOT/agent/test-author/manifest.yaml" <<'MF'
   - id: test_author_work
     path: ${artifact_dir}/test-author-work.txt
-    type: text
+    type: test-author-work.txt@1
+    format: text
     required: false
   - id: test_author_records
     path: ${artifact_dir}/test-author-records.json
     type: records.json@2
+    format: json
     required: false
 records:
   creates: [finding, test]
@@ -82,6 +84,7 @@ cat >> "$PLUGINS_ROOT/agent/design/manifest.yaml" <<'MF'
   - id: design_records
     path: ${artifact_dir}/design-records.json
     type: records.json@2
+    format: json
     required: false
 records:
   creates: [design-part, finding]
@@ -125,6 +128,7 @@ cat >> "$PLUGINS_ROOT/agent/build/manifest.yaml" <<'MF'
   - id: build_records
     path: ${artifact_dir}/build-records.json
     type: records.json@2
+    format: json
     required: false
 records:
   creates: [finding, change]
@@ -298,6 +302,7 @@ cat >> "$PLUGINS_ROOT/agent/lint/manifest.yaml" <<'MF'
   - id: lint_records
     path: ${artifact_dir}/lint-records.json
     type: records.json@2
+    format: json
     required: false
 records:
   creates: [finding]
@@ -317,6 +322,7 @@ cat >> "$PLUGINS_ROOT/agent/check/manifest.yaml" <<'MF'
   - id: check_records
     path: ${artifact_dir}/check-records.json
     type: records.json@2
+    format: json
     required: false
 records:
   creates: [finding]

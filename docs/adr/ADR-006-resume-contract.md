@@ -153,7 +153,7 @@ The engine does NOT guarantee:
 
 ADR-020 introduces a pre-flight inter-stage data contract validator that
 runs at pipeline start (after `load_template`, before any stage executes).
-When the validator fails in `ZBUILD_CONTRACT_VALIDATOR=enforce` mode, the
+When the validator fails (always on since 2026-12-15, audit F25; it was `ZBUILD_CONTRACT_VALIDATOR=enforce` mode), the
 runner writes a minimal state.json with `status: preflight_failed` so
 operators can distinguish "pipeline halted before any stage ran" from
 "pipeline interrupted mid-flight."

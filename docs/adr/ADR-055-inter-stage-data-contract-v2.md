@@ -189,7 +189,7 @@ When the runner resumes a pipeline, the pre-flight validator runs the same contr
 
 ### 7. Pre-flight validator
 
-`_contract_validate_pipeline` in `core/pipeline/contract-validator.sh` runs in `core/pipeline/runner.sh:main()` immediately after `load_template` succeeds and before the `--dry-run` short-circuit. Controlled by `ZBUILD_CONTRACT_VALIDATOR` env var:
+`_contract_validate_pipeline` in `core/pipeline/contract-validator.sh` runs in `core/pipeline/runner.sh:main()` immediately after `load_template` succeeds and before the `--dry-run` short-circuit. *(Amended 2026-12-15, audit F25: always on — a violation writes `status: preflight_failed` and halts the run before any stage; the `ZBUILD_CONTRACT_VALIDATOR` switch below is gone.)* Was controlled by `ZBUILD_CONTRACT_VALIDATOR` env var:
 
 - `warn` — violations print and emit events; pipeline continues.
 - `enforce` — violations write `status: preflight_failed` (ADR-006) and return rc=2. **(superseded 2026-10-08 by ADR-054 §4 / #1850 — now rc 1; `status: preflight_failed` and the `pipeline.preflight.*` events say why)** The runner halts BEFORE intake fires.
@@ -606,3 +606,7 @@ Enforced by: `tests/unit/stage-records-index-test.sh` RI8; `tests/unit/earlier-o
 - **§1:** a stage's prompt names no other stage either: it says what kind of record or output it means (a design part, a test, the issue's requirements), never which stage makes it.
 
 Enforced by: `tests/unit/prompts-name-no-stage-test.sh` PN1 (build's, design's, the repository check's prompts and the unclear rule), PN2 (the record-form instructions, design's check's prompt and messages, a lens's prompt); `tests/unit/prompt-contract-every-stage-test.sh` PN3 (every stage's prompt as composed, data set aside).
+
+## Amendment 2026-12-15 (audit F25, #2745) — §7: the pre-flight validator has no switch
+
+The pre-flight validator is always on (decided with the user 2026-12-15): a violation writes `status: preflight_failed` (ADR-006) and the run halts before any stage runs. `ZBUILD_CONTRACT_VALIDATOR` and its `warn` / `off` modes are gone, with the `pipeline.preflight.config_invalid` event that named an unknown mode. Enforced by `tests/integration/contract-checks-always-on-test.sh` [F25].

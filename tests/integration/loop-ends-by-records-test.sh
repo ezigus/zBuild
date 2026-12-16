@@ -52,7 +52,7 @@ export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"
 export ZBUILD_STATE_DIR="$TEST_TEMP_DIR/state"
 export ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
-export ZBUILD_CYCLES_ENABLED=1 ZBUILD_CONTRACT_VALIDATOR=warn
+export ZBUILD_CYCLES_ENABLED=1
 LOG="$TEST_TEMP_DIR/dispatch.log"; export LOG
 
 TPL="$TEST_TEMP_DIR/loop.yaml"
@@ -103,9 +103,16 @@ requires:
 provides:
   result_contract: 3
 outputs:
+  - id: $1_summary
+    path: \${artifact_dir}/$1-summary.md
+    type: $1-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: $1_result
     path: \${artifact_dir}/$1-result.json
-    type: json
+    type: $1-result.json@1
+    format: json
     required: true
     primary: true
   - id: $1_records

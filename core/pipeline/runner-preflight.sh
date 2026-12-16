@@ -35,24 +35,10 @@ EOF
 # resolved template flow must resolve to a plugin via resolve_stage_plugin
 # (role-then-id, ADR-042); an unresolved leaf names the id.
 #
-# It is a CONTRACT check, so it is gated by the SAME ZBUILD_CONTRACT_VALIDATOR mode
-# the inter-stage contract-validator uses (they must agree). Load-time membership
-# enforcement is the ENFORCE-mode job; the opt-out modes (warn/off) skip it — so
-# this preflight is a TRUE NO-OP whenever enforcement is off and never perturbs the
-# mock-roster suites that drive runner.sh under warn (they resolve their leaves at
-# dispatch via mocked plugin_hook_call, not through a real registry):
-#   - enforce (default, real runs) / unset → ERROR fail-closed (rc=2). This is the
-#     load-time guarantee that replaces the old canonical membership gate.
-#   - warn / off (or any unknown mode)     → skip. Dispatch-time resolution
-#     (resolve_stage_plugin in the stage loop) still fails a genuinely-missing
-#     plugin mid-run — the backstop for opt-out runs.
+# Always on (audit F25): a run whose stage no plugin runs is refused at load.
 # Takes the stage array BY NAME to avoid a subshell copy on read.
 _runner_validate_leaf_resolvability() {
     local _arr_name="$1" plugins_root="$2"
-    # Only enforce gates at load; warn/off/unknown are opt-outs → no-op. (The
-    # default is enforce, matching contract-validator's default; unknown modes
-    # degrade to non-enforce, exactly as contract-validator degrades them to warn.)
-    [[ "${ZBUILD_CONTRACT_VALIDATOR:-enforce}" == "enforce" ]] || return 0
     # Validate the array name is a plain identifier before binding the nameref
     # below — never bind a name assembled from unvalidated input (Copilot #1290:
     # injection footgun). Callers pass a literal ("active_stages"), so a
@@ -120,31 +106,6 @@ _runner_validate_leaf_resolvability() {
     [[ $_ok -eq 1 ]]
 }
 
-# ─── _runner_validate_startup_preflight [violation_fixture] (ADR-051 §warn-first) ──
-# Aggregation SKELETON (#1318 / D1): owns the violations[]/fail_count collection,
-# the render-all-at-once block (same pattern as _contract_validate_pipeline) and the
-# warn/enforce/off mode dispatch. Separate gate from _runner_validate_leaf_
-# resolvability — it covers non-contract elements the DAG validator does not address.
-#
-# It deliberately contributes NO checks of its own yet. The concrete producers land
-# downstream, each against the discriminating fixtures #1605 pre-stages:
-#   - persona-binding existence (PERSONA_MISSING) → #1320 (D3)
-#   - requires.plugins resolution (PLUGIN_MISSING) → #1321 (D4)
-# An earlier draft carried both checks here, untested; the requires.plugins one was
-# an acknowledged approximation that raised spurious PLUGIN_MISSING for any entry
-# naming an ordinary plugin. Shipping checks no test discriminates is the green-but-
-# inert shape #1605 exists to prevent, so they were removed rather than carried.
-#
-# Deliberate divergence from _runner_validate_leaf_resolvability: the DEFAULT mode
-# here is WARN (not enforce). This lands warn-first so operators see failures before
-# enforcement is mandatory. Set ZBUILD_CONTRACT_VALIDATOR=enforce to fail-closed.
-# ZBUILD_CONTRACT_VALIDATOR=off is a full no-op (skips all checks, emits nothing).
-#
-# The optional first argument is a synthetic violation fixture: it injects one
-# pre-formed violation so the aggregation, rendering and mode dispatch are testable
-# before any real producer exists. A non-empty string yields exactly one violation;
-# empty (or omitted) yields none. Runtime call sites in runner.sh pass no argument,
-# so until D3/D4 land the live path always renders nothing and returns 0.
 # _runner_template_personas <template> — every persona the template names, one
 # "<where>|<persona id>" per line: <where> is the section, or section/element
 # for a map element's own persona (ADR-051 §2).
@@ -167,18 +128,13 @@ _runner_template_personas() {
     ' "$1" 2>/dev/null
 }
 
+# _runner_validate_startup_preflight [violation_fixture] (ADR-051) — every
+# persona the template and the stages' calls name exists, and every call's tools
+# are ones its provider supplies. Any problem refuses the run (always on, audit
+# F25). A non-empty argument adds one made-up problem, for tests.
 # shellcheck disable=SC2120  # $1 is used by unit tests; runtime call sites pass no arg
 _runner_validate_startup_preflight() {
     local _violation_fixture="${1:-}"
-    local mode="${ZBUILD_CONTRACT_VALIDATOR:-warn}"
-    case "$mode" in
-        warn|enforce|off) ;;
-        *) mode="warn" ;;
-    esac
-
-    # off = complete no-op, no output
-    [[ "$mode" == "off" ]] && return 0
-
     local -a violations=()
     local fail_count=0
 
@@ -191,11 +147,11 @@ _runner_validate_startup_preflight() {
     # ADR-051 §2 (amended 2026-10-12): every persona the template names — a
     # stage's pin, a map element's, the config default — exists in the target
     # repository's .zbuild/plugins/persona or the install. A misspelt persona
-    # must not quietly run as generic, so this refuses in warn mode too.
+    # must not quietly run as generic.
     # #2538 (amended 2026-11-14): and every persona a manifest names for a call
     # — the plugins this run dispatches (its plugins root) and the repository's.
     # Each id is looked up once, in this shell.
-    local _persona_missing=0 _pw _pid _pdir _pmf _plist _prr="${ZBUILD_REPO_ROOT:-}"
+    local _pw _pid _pdir _pmf _plist _prr="${ZBUILD_REPO_ROOT:-}"
     local -A _pseen=()
     # shellcheck source=/dev/null  # followed, it re-reads runner.sh's own includes
     declare -F persona_find_dir_v >/dev/null 2>&1 \
@@ -208,7 +164,7 @@ _runner_validate_startup_preflight() {
         _pseen[$2]=1
         persona_find_dir_v _pdir "$2" "$_prr" && return 0
         violations+=("${1}|PERSONA_MISSING|${2}|${3} names persona '${2}', which is in neither the repository's .zbuild/plugins/persona nor the install")
-        fail_count=$((fail_count + 1)); _persona_missing=1
+        fail_count=$((fail_count + 1))
     }
     # The stage files of the stages this run runs (ADR-078), each once.
     local -a _pf_sfs=() _pf_st=(); local _pf_s _pf_f
@@ -238,8 +194,8 @@ _runner_validate_startup_preflight() {
 
     # ADR-017 §12 (#2507): every tool word of every stage's calls — the
     # install's and the repository's — is one its provider can supply. A call
-    # that would run without a tool it needs refuses the run, in warn mode too.
-    local _tools_bad=0 _tw _tl
+    # that would run without a tool it needs refuses the run.
+    local _tw _tl
     declare -F route_calls_unsupported_v >/dev/null 2>&1 \
         || source "$_ZBUILD_ROOT/core/router/call-tools.sh" 2>/dev/null || true
     if declare -F route_calls_unsupported_v >/dev/null 2>&1; then
@@ -249,7 +205,7 @@ _runner_validate_startup_preflight() {
             [[ -n "$_tl" ]] || continue
             local _tr="${_tl#* call }"
             violations+=("${_tl%% *}|TOOLS_UNSUPPORTED|${_tr%%:*}|${_tl//|//}")
-            fail_count=$((fail_count + 1)); _tools_bad=1
+            fail_count=$((fail_count + 1))
         done <<< "$_tw"
     fi
 
@@ -272,13 +228,7 @@ _runner_validate_startup_preflight() {
     if declare -F eb_emit_event >/dev/null 2>&1; then
         eb_emit_event "pipeline.preflight.fail" \
             "reason=startup_preflight" \
-            "violation_count=$fail_count" \
-            "mode=$mode" 2>/dev/null || true
-    fi
-
-    if [[ "$mode" == "warn" && "$_persona_missing" -eq 0 && "$_tools_bad" -eq 0 ]]; then
-        printf '  ZBUILD_CONTRACT_VALIDATOR=warn — continuing despite startup preflight violations. Set =enforce to fail-fast.\n\n' >&2
-        return 0
+            "violation_count=$fail_count" 2>/dev/null || true
     fi
 
     # enforce: fail-closed
@@ -296,7 +246,7 @@ _runner_resume_intent() {
     fi
 }
 
-# _runner_startup_preflight_gate <dry_run> <resume_mode> (ADR-051 §warn-first, #1318)
+# _runner_startup_preflight_gate <dry_run> <resume_mode> (ADR-051, #1318)
 # Testable gateway: calls _runner_validate_startup_preflight only when neither
 # --dry-run nor --resume is active, matching the leaf_resolvability exemption.
 # Extracted so the call-site condition is independently unit-testable (SPEC-5).

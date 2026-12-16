@@ -69,8 +69,7 @@ _run() {
     local stages="$1" sf="$TEST_TEMP_DIR/st/state.json"
     mkdir -p "$(dirname "$sf")"; rm -f "$sf"
     set +e
-    OUT="$(ZBUILD_CONTRACT_VALIDATOR=enforce \
-        _contract_validate_pipeline "$stages" "$FX" "$sf" 2>&1)"
+    OUT="$(_contract_validate_pipeline "$stages" "$FX" "$sf" 2>&1)"
     RC=$?
     set +e
 }

@@ -142,9 +142,10 @@ assert_eq "[RL1] the rules hold nothing more than decided ($_n lines)" "$_n" "$_
 _keys="$(jq -r '[keys[], (.moves[] | keys[]), (.fields[] | keys[])] | unique | join(",")' "$_rules"/*.json | sort -u | tr '\n' ' ')"
 # Each file's keys; design-part's fields mark one list lines (#2678); a finding's
 # every_type names the fields the shared library sets on any type (audit F16);
-# a requirement's raiser_owes, the states it waits on its raiser in (audit D2/D3).
+# a requirement's raiser_owes, the states it waits on its raiser in (audit D2/D3);
+# every kind's gone, its closed states never brought back (audit F30).
 assert_eq "[RL4] the rules hold only their own keys: no create, no by, no stage" \
-    "_doc,answers,closed,every_type,fields,from,holds,initial,moves,repoints,reported,states,to,type _doc,answers,closed,fields,from,initial,lines,moves,states,to,type _doc,answers,closed,fields,from,initial,moves,raiser_owes,states,to,type _doc,answers,closed,fields,from,initial,moves,states,to,type " "$_keys"
+    "_doc,answers,closed,every_type,fields,from,gone,holds,initial,moves,repoints,reported,states,to,type _doc,answers,closed,fields,from,gone,initial,lines,moves,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,raiser_owes,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,to,type " "$_keys"
 
 _lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
 _fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config"

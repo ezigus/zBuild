@@ -101,7 +101,7 @@ zb_rec_rules_check() {
       range(0; $n) as $i | $ARGS.named["k\($i)"] as $k | parsed($ARGS.named["r\($i)"]) as $p
           | if ($p | length) != 1 or ($p[0] | type) != "object" then "\($k): the rules file is not one JSON object"
             else $p[0] as $K
-            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "repoints", "raiser_owes", "fields", "every_type", "reported") | not) | "\($k): \(.) is not a key of the rules"),
+            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "gone", "moves", "answers", "repoints", "raiser_owes", "fields", "every_type", "reported") | not) | "\($k): \(.) is not a key of the rules"),
               # reported (optional): the types of a finding that wait on no one (audit C1).
               (if ($K | has("reported")) and (($K.reported | type) != "array" or any($K.reported[]; type != "string")) then "\($k): reported is a list of type names" else empty end),
               # repoints (optional): the answer words that re-point a finding, never answer it (2026-12-14).
@@ -114,12 +114,15 @@ zb_rec_rules_check() {
               (if ($K | has("every_type")) and (($K.fields | type) == "object") then ($K.every_type | if type != "array" then "\($k): every_type is a list of fields"
                  else .[] | select((type != "string") or ($K.fields[.] == null)) | "\($k): every_type names \(.), not a field" end) else empty end),
               # Every key the code reads is there (a list may be empty): no reader needs a default.
-              (("initial", "states", "closed", "moves", "answers", "fields") | select(. as $x | $K | has($x) | not) | "\($k): it has no \(.)"),
+              (("initial", "states", "closed", "gone", "moves", "answers", "fields") | select(. as $x | $K | has($x) | not) | "\($k): it has no \(.)"),
               (if ($K.states | words | not) or ($K.states | length) == 0 then "\($k): its states must be a list of words (lower-case letters, joined by -)"
                else
                 (if ($K.initial | isword | not) or ($K.states | index($K.initial)) == null then "\($k): first state \($K.initial | if type == "string" then . else tojson end) is not one of its states" else empty end),
                 ($K.closed | if words | not then "\($k): its closed states must be a list of words"
                  else .[] | . as $s | select(($K.states | index($s)) == null) | "\($k): closed state \($s) is not one of its states" end),
+                # gone (audit F30): the closed states that mean the record is gone, never brought back.
+                ($K.gone | if words | not then "\($k): its gone states must be a list of words"
+                 else .[] | . as $s | select(($K.closed | index($s)) == null) | "\($k): gone state \($s) is not one of its closed states" end),
                 ($K.moves | if type == "array" then .[] | objects | ((.from | arrays) // []) + [.to] | .[] | select(isword) else empty end
                   | . as $s | select(($K.states | index($s)) == null) | "\($k): a move names unknown state \($s)")
                end),

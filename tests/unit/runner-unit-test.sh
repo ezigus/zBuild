@@ -152,7 +152,7 @@ assert_contains "--dry-run lists a map's stage" "$out" "stage: lens-sre"
 assert_eq "...not the map as a stage" "no" "$([[ "$out" == *"stage lenses has no stage file"* ]] && echo yes || echo no)"
 _sr11="$TEST_TEMP_DIR/stages-11b"; cp -R "$REPO_ROOT/config/stages" "$_sr11"
 sed -i.bak 's/  - id: lens_sre_result/  - id: lens_security_result/' "$_sr11/lens-sre.yaml"
-out="$(ZBUILD_STAGES_ROOT="$_sr11" ZBUILD_CONTRACT_VALIDATOR=enforce _run_runner_in_overlay --template map-dry --issue "$_ZB_ID2" --dry-run)"
+out="$(ZBUILD_STAGES_ROOT="$_sr11" _run_runner_in_overlay --template map-dry --issue "$_ZB_ID2" --dry-run)"
 assert_contains "the contract check reads a map's stages: an output id two of them declare is refused" "$out" "lens_security_result"
 
 # ─── Section 12: ZBUILD_STATE_FILE issue mismatch → exit 1 ───────────────────

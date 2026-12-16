@@ -37,7 +37,6 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "map members on the status comment; an incomplete group says so"
 setup_test_env "map-members-reported"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
@@ -63,7 +62,8 @@ EOF
 (cd "$REPO" && git add .zbuild && git commit -qm "map-rows template") >/dev/null 2>&1
 
 # A lens stand-in: writes its result and its summary, as the review lens does.
-# alpha and beta are stages that run it, each with its own outputs (ADR-078).
+# alpha and beta are stages that run it, each with its own outputs and output
+# ids (ADR-078; ADR-020 §D: one stage claims each id).
 # MOCK_BETA_OUTCOME says how beta ends.
 _d="$PLUGINS_ROOT/agent/mock-lens"; mkdir -p "$_d"; fixture_link_personas "$PLUGINS_ROOT"
 cat > "$_d/manifest.yaml" <<'EOF'
@@ -78,19 +78,19 @@ requires:
 provides:
   result_contract: 3
 outputs:
-  - id: lens_result
+  - id: STAGE_lens_result
     path: "${artifact_dir}/mock-STAGE.json"
     type: mock-lens.json@1
     format: json
     required: true
     primary: true
-  - id: lens_summary
+  - id: STAGE_lens_summary
     path: "${artifact_dir}/mock-STAGE-summary.md"
     type: mock-lens-summary.md@1
     format: markdown
     required: true
     summary: true
-  - id: lens_records
+  - id: STAGE_lens_records
     path: "${artifact_dir}/STAGE-records.json"
     type: records.json@2
     format: json
@@ -102,7 +102,7 @@ EOF
 # alpha makes a change beta must state its status on (MR9).
 for _s in alpha beta; do
     _px=AL; _rc="creates: [change]"; [[ "$_s" == beta ]] && { _px=BE; _rc="sees: [change]"; }
-    sed "s/STAGE/$_s/; s/^id_prefix: PX/id_prefix: $_px/; s/^  RECS/  $_rc/" "$_d/manifest.yaml" > "$TEST_TEMP_DIR/$_s.manifest"
+    sed "s/STAGE/$_s/g; s/^id_prefix: PX/id_prefix: $_px/; s/^  RECS/  $_rc/" "$_d/manifest.yaml" > "$TEST_TEMP_DIR/$_s.manifest"
     zb_test_stage_of "$TEST_TEMP_DIR/$_s.manifest" "$_s"
 done
 cat > "$_d/plugin.sh" <<EOF

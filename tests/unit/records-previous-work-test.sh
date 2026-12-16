@@ -221,7 +221,7 @@ _no "[W10] a removed one is not shown to act on" "$_B10" "RQCCCC-1"
 # The creator: its closed records as a short list, never to act on.
 _TA_ANSWERS=(); _ta_records_set "$ART" all test "SPEC-1: the assertion checks the exit code, not the message"
 _TA10="$(_pw test-author)"
-assert_contains "[W10] its creator is shown its closed records as a short list" "$_TA10" "Closed, never bring back: "
+assert_contains "[W10] its creator is shown its removed records as a short list (audit F30)" "$_TA10" "Removed, never bring back: TAGUAR-1"
 _no "[W10] ...never in full" "$_TA10" "(opened by test-author): SPEC-2 cannot be proven"
 # The creator's done records: a short list. intake sees its own done requirement
 # (build stated holds on RQAAAA-1 and is the only stage that sees requirements).

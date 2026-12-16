@@ -45,7 +45,6 @@ export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
 export ZBUILD_EVENTS_JSONL="$EVENTS_JSONL"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_CYCLES_ENABLED=1
-export ZBUILD_CONTRACT_VALIDATOR=warn
 mkdir -p "$STATE_DIR" "$TEST_TEMP_DIR/events"
 
 # shellcheck source=../lib/simple-run-stubs.sh
@@ -71,9 +70,16 @@ provides:
   role: issue_acceptance
   result_contract: 3
 outputs:
+  - id: issue_acceptance_summary
+    path: ${artifact_dir}/issue-acceptance-summary.md
+    type: issue-acceptance-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: issue_acceptance_result
     path: ${artifact_dir}/issue-acceptance-result.json
-    type: json
+    type: issue-acceptance-result.json@1
+    format: json
     required: true
     primary: true
 EOF

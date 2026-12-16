@@ -21,7 +21,6 @@ setup_test_env "design-pipeline-754"
 # issue's state branch. Only identity positions and the strings DERIVED from
 # them are swept — a bare number elsewhere is not an identity.
 _ZB_ID="$(zb_test_issue)"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 STATE_DIR="$TEST_TEMP_DIR/state"

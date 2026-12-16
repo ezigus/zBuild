@@ -32,6 +32,21 @@ _zb_test_stage_write() {
             (( _skip )) || printf '%s\n' "$_l"
         done < "$1"
     } > "$_out"
+    # Every stage declares its own prefix and the engine refuses a run without
+    # one (ADR-001, always on since audit F25): a test's stage that declares
+    # none gets one no other stage file here holds, the same for the same name.
+    grep -q '^id_prefix:' "$_out" || _zb_test_stage_prefix "$_out" "$2" "$4"
+}
+
+# _zb_test_stage_prefix <file> <stage> <root> — add a free id prefix to <file>.
+_zb_test_stage_prefix() {
+    local _taken _i _h=0 _c _p _a=ABCDEFGHIJKLMNOPQRSTUVWXYZ
+    _taken=" $(awk '/^id_prefix:/{printf "%s ", $2}' "$3"/*.yaml 2>/dev/null)"
+    for (( _i = 0; _i < ${#2}; _i++ )); do printf -v _c '%d' "'${2:_i:1}"; _h=$(( (_h * 31 + _c) % 676 )); done
+    for (( _i = 0; _i < 676; _i++ )); do
+        _c=$(( (_h + _i) % 676 )); _p="${_a:_c / 26:1}${_a:_c % 26:1}"
+        [[ "$_taken" == *" $_p "* ]] || { printf 'id_prefix: %s\n' "$_p" >> "$1"; return 0; }
+    done
 }
 
 # _zb_test_is_stage_plugin <manifest> — rc 0 when the plugin can run a stage:
@@ -75,8 +90,9 @@ zb_test_stages() {
     done
     # A stub plugin stands for every repository stage that runs it (the eight
     # lens-<lens> stages run review-lens): their files, as shipped, take the
-    # stub's outputs, each under its own stage's name (the stub writes
-    # <stage>-result.json), and keep their own id prefix: two stages are two.
+    # stub's outputs, each under its own stage's name (its ids and files: the
+    # stub writes <stage>-result.json), and keep their own id prefix: two
+    # stages are two.
     local _sf _sr_runs _px _t
     for _sf in "$_sr"/*.yaml; do
         _sr_runs="$(awk '/^runs:/{print $2; exit}' "$_sf")"
@@ -88,7 +104,7 @@ zb_test_stages() {
         cmp -s "$_sf" "$_ZB_TSF_REPO/config/stages/$_f.yaml" || continue   # a test's own stays
         _px="$(awk '/^id_prefix:/{print $2; exit}' "$_sf")"
         _zb_test_stage_write "$_m" "$_f" "$_sr_runs" "$_sr"
-        _t="$(<"$_sf")"; _t="${_t//"$_sr_runs-result.json"/"$_f-result.json"}"; _t="${_t//"id: ${_sr_runs//-/_}_result"/"id: ${_f//-/_}_result"}"
+        _t="$(<"$_sf")"; _t="${_t//"\${artifact_dir}/$_sr_runs-"/"\${artifact_dir}/$_f-"}"; _t="${_t//"id: ${_sr_runs//-/_}_"/"id: ${_f//-/_}_"}"
         local _o="" _tl
         while IFS= read -r _tl; do
             [[ -n "$_px" && "$_tl" == id_prefix:* ]] && _tl="id_prefix: $_px"
@@ -109,6 +125,18 @@ zb_test_stage_of() {
     _zb_test_stage_write "$1" "${2:-$_id}" "$_id" "$ZBUILD_STAGES_ROOT"
 }
 
+# zb_test_summary_output <manifest>... — add the summary output every stage
+# declares (ADR-055 §9) to each hand-written manifest; its outputs: list is last.
+zb_test_summary_output() {
+    local _m _id
+    for _m in "$@"; do
+        _id="$(awk '/^id:/{print $2; exit}' "$_m")"
+        grep -q '^outputs:' "$_m" || printf 'outputs:\n' >> "$_m"
+        # shellcheck disable=SC2016  # ${artifact_dir} is the manifest's
+        printf '  - id: %s_summary\n    path: ${artifact_dir}/%s-summary.md\n    type: %s-summary.md@1\n    format: markdown\n    required: false\n    summary: true\n' "${_id//-/_}" "$_id" "$_id" >> "$_m"
+    done
+}
+
 # zb_test_end_stages [plugins_root] — stand-ins for the plugins the
 # always-run stages run (release, persist), so a test whose template extends
 # simple can run: a stage that cannot run refuses the run (ADR-078 §3). Each
@@ -118,6 +146,7 @@ zb_test_end_stages() {
     _srl="$_ZB_TSF_REPO/scripts/lib/stage-result.sh"
     for _s in release persist; do
         _r="$(awk '/^runs:/{print $2; exit}' "$_ZB_TSF_REPO/config/stages/$_s.yaml")"; _fn="${_r//-/_}_standin_run"
+        [[ -e "$_root/tool/$_r" && ! -L "$_root/tool/$_r" ]] && continue   # the test's own stands
         # Made outside the plugins root and linked in: a linked plugin is no
         # stage of the test's own, so the shipped stage file stands, prefix and all.
         local _d="${TEST_TEMP_DIR:?}/end-stages/$_r"; mkdir -p "$_d" "$_root/tool"

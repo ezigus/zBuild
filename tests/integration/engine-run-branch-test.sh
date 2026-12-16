@@ -31,7 +31,6 @@ print_test_header "the engine owns the run's branch and starting commit (#2367)"
 setup_test_env "engine-run-branch"
 
 _ZB_ID="$(zb_test_issue)"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 export ZBUILD_RUN_ROOT="$TEST_TEMP_DIR/runroot"
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
@@ -62,7 +61,7 @@ run_pipeline() {
         ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" \
         ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
         ZBUILD_RUN_ROOT="$ZBUILD_RUN_ROOT" \
-        ZBUILD_CYCLES_ENABLED=0 ZBUILD_CONTRACT_VALIDATOR=warn \
+        ZBUILD_CYCLES_ENABLED=0 \
         ZBUILD_RUN_ID="$run_id" HOME="$HOME_DIR" PATH="$PATH" "$@" \
         bash "$RUNNER" --issue "$_ZB_ID" --no-resume --template runner-state-dir-minimal ) \
         > "$TEST_TEMP_DIR/runner-$run_id.log" 2>&1

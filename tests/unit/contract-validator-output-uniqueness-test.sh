@@ -102,12 +102,12 @@ source "$REPO_ROOT/core/pipeline/contract-validator.sh"
 STATE_FILE="$TEST_TEMP_DIR/state/pipeline-state.json"
 mkdir -p "$(dirname "$STATE_FILE")"
 
-# TC-1: enforce mode rejects duplicate output id across two stages
+# TC-1: a duplicate output id across two stages is refused
 rc=0
-err_out="$(ZBUILD_CONTRACT_VALIDATOR=enforce _contract_validate_pipeline "intake
+err_out="$(_contract_validate_pipeline "intake
 build
 extra_build" "$PLUGINS_ROOT" "$STATE_FILE" 2>&1)" || rc=$?
-assert_eq "TC-1: enforce returns rc=1 on duplicate output id (#1850: was 2)" "1" "$rc"
+assert_eq "TC-1: returns rc=1 on duplicate output id (#1850: was 2)" "1" "$rc"
 assert_contains "TC-1: error names the duplicate id" "$err_out" "diff_patch"
 assert_contains "TC-1: error names producer 'build'" "$err_out" "build"
 assert_contains "TC-1: error names producer 'extra_build'" "$err_out" "extra_build"
@@ -120,19 +120,19 @@ assert_contains_regex "[SPEC-7] OUTPUT_DUP still fires alongside OUTPUT_UNCONSUM
 
 rm -f "$STATE_FILE"
 
-# TC-2: warn mode emits diagnostic but returns 0 (opt-out preserved)
+# TC-2: the old warn setting does not weaken the gate (audit F25: no switch)
 rc=0
 err_out="$(ZBUILD_CONTRACT_VALIDATOR=warn _contract_validate_pipeline "intake
 build
 extra_build" "$PLUGINS_ROOT" "$STATE_FILE" 2>&1)" || rc=$?
-assert_eq "TC-2: warn mode returns 0 even on duplicate output" "0" "$rc"
-assert_contains "TC-2: warn mode still surfaces the duplicate id" "$err_out" "diff_patch"
+assert_eq "TC-2: the old warn setting still refuses a duplicate output (rc=1)" "1" "$rc"
+assert_contains "TC-2: the refusal names the duplicate id" "$err_out" "diff_patch"
 
 rm -f "$STATE_FILE"
 
 # TC-3: only one stage declares the output → no violation
 rc=0
-ZBUILD_CONTRACT_VALIDATOR=enforce _contract_validate_pipeline "intake
+_contract_validate_pipeline "intake
 build" "$PLUGINS_ROOT" "$STATE_FILE" >/dev/null 2>&1 || rc=$?
 assert_eq "TC-3: single producer for diff_patch is fine" "0" "$rc"
 

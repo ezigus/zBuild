@@ -11,13 +11,8 @@
 # Integration: called from core/pipeline/runner.sh:~165 after load_template +
 # init_state but before the --dry-run branch and before the stage loop.
 #
-# Rollout: gated by ZBUILD_CONTRACT_VALIDATOR=warn|enforce. As of Wave 12-E
-# (#664), the default is `enforce` — manifest contracts were made honest by
-# Wave 12-D so the validator is now safe to fail-closed by default. In
-# `warn` mode (explicit opt-out), violations are reported on stderr and a
-# `pipeline.preflight.fail` event is emitted, but the pipeline is allowed
-# to proceed; in `enforce` mode (default) the function returns rc=1 (#1850: was 2) and
-# the runner halts before any stage starts.
+# Always on (audit F25, decided with the user 2026-12-15): a violation
+# returns 1 and the runner halts before any stage starts; there is no switch.
 #
 # Output-uniqueness rule (ADR-020 amendment §D, Wave 12-A): each output
 # `id` value MUST be claimed by exactly one stage manifest across the
@@ -56,44 +51,16 @@ fi
 # stub on hard failure (decision #4).
 #
 # Returns:
-#   0  — no violation, OR mode=warn (warn always returns 0)
-#   1  — contract violation detected AND mode=enforce (#1850: was 2)
+#   0  — no violation
+#   1  — a contract violation (#1850: was 2)
 #
 # Side-effects:
-#   - Emits `pipeline.preflight.fail` event on violation (mode-agnostic).
-#   - Writes a minimal state.json with `status: preflight_failed` on enforce.
+#   - Emits `pipeline.preflight.fail` event on violation.
+#   - Writes a minimal state.json with `status: preflight_failed` on a violation.
 #   - Prints structured error to stderr per ADR-020 (stable ordering: by
 #     template position, alphabetical by input id within stage).
 _contract_validate_pipeline() {
     local template_stages_csv="$1" plugins_root="$2" state_file="$3"
-
-    # Mode (decision #2). Default `enforce` as of Wave 12-E (#664) —
-    # contracts are honest after Wave 12-D so fail-closed is safe.
-    # Operators can opt out with ZBUILD_CONTRACT_VALIDATOR=warn.
-    local mode="${ZBUILD_CONTRACT_VALIDATOR:-enforce}"
-    case "$mode" in
-        warn|enforce|off) ;;
-        *)
-            # #1888: FAIL CLOSED, and say so. This used to silently become
-            # `warn` under a comment promising a log line that was never
-            # written — so `ZBUILD_CONTRACT_VALIDATOR=enfoce` (or `Enforce`, or
-            # a trailing space from a CI yaml value) handed an operator the
-            # PERMISSIVE mode while they believed they had hardened the gate,
-            # with nothing in the run distinguishing that from a deliberate
-            # `warn`. A validator that cannot understand its own configuration
-            # is in no position to pick the weaker option on the operator's
-            # behalf. Same shape as #1760, opposite resolution: there the
-            # unmatched case silently never matched; here it silently downgraded.
-            error "contract-validator: unrecognised ZBUILD_CONTRACT_VALIDATOR='${mode}' (expected: enforce | warn | off)"
-            eb_emit_event "pipeline.preflight.config_invalid" \
-                "reason=unknown_validator_mode" "value=$mode" \
-                "accepted=enforce|warn|off" 2>/dev/null || true
-            return 1
-            ;;
-    esac
-
-    # Skip entirely if explicitly disabled (escape hatch for ops emergencies).
-    if [[ "$mode" == "off" ]]; then return 0; fi
 
     # Parse stage list (newline-delimited input from runner)
     local -a stages=()
@@ -283,17 +250,10 @@ _contract_validate_pipeline() {
     if declare -F eb_emit_event >/dev/null 2>&1; then
         eb_emit_event "pipeline.preflight.fail" \
             "reason=contract_violation" \
-            "violation_count=$fail_count" \
-            "mode=$mode" 2>/dev/null || true
+            "violation_count=$fail_count" 2>/dev/null || true
     fi
 
-    # Mode-specific resolution
-    if [[ "$mode" == "warn" ]]; then
-        printf '  ZBUILD_CONTRACT_VALIDATOR=warn — continuing despite violations. Set =enforce to fail-fast.\n\n' >&2
-        return 0
-    fi
-
-    # enforce: write preflight_failed status and return 1 (#1850: was 2 — the
+    # Write preflight_failed status and return 1 (#1850: was 2 — the
     # status and the pipeline.preflight.* events say why)
     if [[ -n "$state_file" ]]; then
         local sdir; sdir="$(dirname "$state_file")"

@@ -34,14 +34,14 @@ print_test_header "a cycle marked on_max: halt stops the run (#2241)"
 setup_test_env "cycle-on-max-halt"
 # The fixture's leaf after the loop, review, is a stage of its own (ADR-078).
 zb_test_stages_root
-printf 'id: review\nruns: build\nid_prefix: RV\n' > "$ZBUILD_STAGES_ROOT/review.yaml"
+# shellcheck disable=SC2016  # ${artifact_dir} is the stage file's
+printf 'id: review\nruns: build\nid_prefix: RV\noutputs:\n  - id: review_summary\n    path: ${artifact_dir}/review-summary.md\n    type: review-summary.md@1\n    format: markdown\n    required: false\n    summary: true\n' > "$ZBUILD_STAGES_ROOT/review.yaml"
 
 _ZB_ISSUE="$(zb_test_issue)"
 _ZB_REPO="$(zb_test_repo cycle-halt)"
 
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_CYCLES_ENABLED=1
-export ZBUILD_CONTRACT_VALIDATOR=warn
 export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/_source_once_events"
 set +e

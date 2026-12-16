@@ -40,7 +40,6 @@ export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
 export ZBUILD_EVENTS_JSONL="$EVENTS_JSONL"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_CYCLES_ENABLED=1
-export ZBUILD_CONTRACT_VALIDATOR=warn
 mkdir -p "$STATE_DIR" "$TEST_TEMP_DIR/events"
 
 # ─── Stub plugins (every required role) ──────────────────────────────────
@@ -111,9 +110,16 @@ provides:
   role: tester
   result_contract: 3
 outputs:
+  - id: test_summary
+    path: ${artifact_dir}/test-summary.md
+    type: test-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: test_out
     path: ${artifact_dir}/test-results.json
-    type: json
+    type: test-out.json@1
+    format: json
     required: true
     primary: true
   - id: test_records
@@ -157,9 +163,16 @@ provides:
   role: gate_aggregator
   result_contract: 3
 outputs:
+  - id: gate_aggregator_summary
+    path: ${artifact_dir}/gate-aggregator-summary.md
+    type: gate-aggregator-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: gate_aggregator_out
     path: ${artifact_dir}/gate-aggregator.json
-    type: json
+    type: gate-aggregator-out.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -195,9 +208,16 @@ provides:
   role: planner
   result_contract: 3
 outputs:
+  - id: plan_summary
+    path: ${artifact_dir}/plan-summary.md
+    type: plan-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: plan_out
     path: ${artifact_dir}/plan.json
-    type: json
+    type: plan-out.json@1
+    format: json
     required: true
     primary: true
 EOF

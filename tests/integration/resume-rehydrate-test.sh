@@ -35,7 +35,6 @@ source "$REPO_ROOT/core/state/artifact-persist.sh"
 
 print_test_header "resume-rehydrate — artifact restore on resume (#1805)"
 setup_test_env "resume-rehydrate-1805"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 _ZB_ID="$(zb_test_issue)"
 
@@ -116,7 +115,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S1_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S1_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage --resume --issue "$_ZB_ID" ) \
@@ -296,7 +294,6 @@ set +e
     ZBUILD_EVENTS_DIR="$S2_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$S2_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage --resume --issue "$_S2_ID" ) \

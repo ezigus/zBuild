@@ -21,7 +21,7 @@ claim_fixture_setup() {
     RUNNER="$REPO_ROOT/core/pipeline/runner.sh"
     PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
     export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
-    export ZBUILD_CONTRACT_VALIDATOR=warn ZBUILD_CYCLES_ENABLED=0 ZBUILD_SCOPE_OVERRIDE=1
+    export ZBUILD_CYCLES_ENABLED=0 ZBUILD_SCOPE_OVERRIDE=1
     export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
     export ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
     export ZBUILD_NO_WORKTREE=1 ZBUILD_NO_ISSUE_LOCK=1

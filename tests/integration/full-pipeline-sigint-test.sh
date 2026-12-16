@@ -28,7 +28,6 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "full-pipeline SIGINT (ADR-025 sentinel + propagation, #684)"
 setup_test_env "full-pipeline-sigint-w15b"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 _test_cleanup_hook() {
     if [[ "${KEEP_TMP:-0}" == "1" ]]; then
         echo "KEEPTEMP=$TEST_TEMP_DIR" >&2

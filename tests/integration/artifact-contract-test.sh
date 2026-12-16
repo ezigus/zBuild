@@ -183,17 +183,12 @@ else
     assert_fail "events.jsonl created for contract violation run"
 fi
 
-# ─── Assert synthetic findings.json exists with blocking finding ──────────────
-# Written to artifacts/<stage>-<plugin_id>-contract-violated-findings.json so the output
-# plugin's aggregator (which reads artifacts/*-findings.json) picks it up.
-a3_findings="$A3_STATE_DIR/artifacts/intake-intake-contract-violated-findings.json"
-assert_file_exists "synthetic findings.json created" "$a3_findings"
-
-if [[ -f "$a3_findings" ]]; then
-    blocking_count="$(jq '[.findings[] | select(.severity == "blocking")] | length' \
-        "$a3_findings" 2>/dev/null || echo 0)"
-    assert_eq "synthetic findings.json has exactly 1 blocking finding" "1" "$blocking_count"
-fi
+# ─── Audit F26 (#2745): no findings file; the try is marked broken ─────────────
+# The violation is said by the event (above) and the broken marker; the old
+# <stage>-<plugin>-contract-violated-findings.json is no longer written.
+assert_eq "[F26] no contract-violated findings file is written" "none" \
+    "$(ls "$A3_STATE_DIR/artifacts/"*contract-violated-findings.json 2>/dev/null || echo none)"
+assert_file_exists "[F26] the try is marked broken" "$A3_STATE_DIR/runtime/artifact-contract-violated"
 
 # ─── Assert the event names the correct plugin and artifact type ──────────────
 if [[ -f "$A3_EVENTS_JSONL" ]]; then

@@ -22,7 +22,6 @@ setup_test_env "pipeline-runner"
 _ZB_ID2="$(zb_test_issue)"
 # Wave 12-E (#664): default is enforce. Stub plugins below lack honest
 # inputs/outputs blocks; opt out — this suite tests runner mechanics.
-export ZBUILD_CONTRACT_VALIDATOR=warn
 # ADR-049 §Phase-1.1: vision gate defaults to enforce; this suite tests runner
 # orchestration mechanics, not vision gate behavior — disable the gate here.
 export ZBUILD_VISION_GATE=off
@@ -176,31 +175,20 @@ assert_eq "stage.fail event emitted" "1" "$stage_fail_event"
 build_fail_status="$(jq -r '.stage_statuses.build // empty' "$STATE_FILE" 2>/dev/null)"
 assert_eq "build stage_status=failed in state" "failed" "$build_fail_status"
 
-# ─── Test 9: missing plugin for required stage → fails pipeline ───────────────
-# This suite runs under ZBUILD_CONTRACT_VALIDATOR=warn (top of file), so the
-# ADR-047 §5 resolvability preflight (#1282) is a NO-OP at load (enforce-only) —
-# the missing plugin is caught fail-closed at DISPATCH (rc=1, pipeline.end
-# status=failed), the original behavior. The dispatch error names the unresolved
-# id. (The fail-closed-AT-LOAD path is proven under the default enforce mode in
-# tests/unit/template-resolvability-preflight-test.sh.)
+# ─── Test 9: missing plugin for required stage → refused at load ─────────────
+# The ADR-047 §5 resolvability check (#1282) is always on (audit F25): a stage
+# no plugin runs refuses the run before any stage runs, naming the stage.
 rm -rf "$PLUGINS_ROOT/agent/intake"
 rm -f "$EVENTS_JSONL" "$STATE_FILE"
 
 set +e; _no_plugin_out="$(bash "$RUNNER" --template runner-state-dir-minimal --issue "$_ZB_ID2" 2>&1)"; rc=$?; set -e
-assert_eq "missing required plugin exits 1 (warn: caught at dispatch)" "1" "$rc"
-assert_contains "dispatch-time missing-plugin error names the unresolved stage 'intake'" "$_no_plugin_out" "intake"
-
-if [[ -f "$EVENTS_JSONL" ]]; then
-    fail_from_no_plugin=$(grep '"pipeline.end"' "$EVENTS_JSONL" | grep -c '"failed"' || true)
-    assert_eq "missing plugin causes pipeline.end status=failed" "1" "$fail_from_no_plugin"
-    assert_contains "...and its pipeline.end says why, naming the stage" "$(grep '"pipeline.end"' "$EVENTS_JSONL")" '"reason":"stage intake '
-else
-    assert_fail "events.jsonl not created for missing-plugin failure"
-fi
-# ...and a map listing that stage stops the run saying why too.
+assert_eq "missing required plugin exits 1" "1" "$rc"
+assert_contains "the refusal names the stage and why" "$_no_plugin_out" "stage intake runs intake, which is not a plugin"
+assert_eq "...before any stage runs" "0" "$(grep -c '"plugin.run.start"' "$EVENTS_JSONL" 2>/dev/null || true)"
+# ...and a map listing that stage is refused the same way.
 printf 'id: map-np\nname: Map np\nextends: simple\ndefaults:\n  strategy: fanout\nflow:\n  - m\nm:\n  type: map\n  elements:\n    - intake\n' > "$OVERLAY_REPO/.zbuild/templates/map-np.yaml"; rm -f "$EVENTS_JSONL" "$STATE_FILE"
-set +e; bash "$RUNNER" --template map-np --issue "$_ZB_ID2" >/dev/null 2>&1; set -e
-assert_contains "a map whose stage cannot run: its pipeline.end says why" "$(grep '"pipeline.end"' "$EVENTS_JSONL" 2>/dev/null)" '"reason":"stage intake '
+set +e; _np_out="$(bash "$RUNNER" --template map-np --issue "$_ZB_ID2" 2>&1)"; set -e
+assert_contains "a map whose stage cannot run is refused, naming it" "$_np_out" "stage intake runs intake, which is not a plugin"
 
 # ─── Test 10: EXIT trap emits pipeline.abort (not pipeline.end) ──────────────
 _make_plugin "intake" "agent" 0
@@ -219,6 +207,7 @@ requires:
   core:
     - redaction
 EOF
+zb_test_summary_output "$PLUGINS_ROOT/agent/intake/manifest.yaml"
 zb_test_stage_of "$PLUGINS_ROOT/agent/intake/manifest.yaml"
 cat > "$PLUGINS_ROOT/agent/intake/plugin.sh" <<'EOF'
 intake_run() { sleep 5; return 0; }
@@ -270,6 +259,7 @@ _make_stage_plugin() {   # <plugin id> <stage>: runs: is the only link; the mock
 
 rm -rf "$PLUGINS_ROOT/agent/" "$PLUGINS_ROOT/tool/"
 _make_stage_plugin "intake-agent" intake; _make_stage_plugin "build-agent" build   # runner-state-dir-minimal.yaml's two
+rm -f "$ZBUILD_STAGES_ROOT"/{intake,build}-agent.yaml   # the factory's stages of those names: one prefix each
 rm -f "$EVENTS_JSONL" "$STATE_DIR/pipeline-state.json" "$STATE_DIR/platforms.json"
 
 set +e; bash "$RUNNER" --template runner-state-dir-minimal --issue "$_ZB_ID2" >/dev/null 2>&1; rc=$?; set -e   # #619: suppress info banner
@@ -297,13 +287,15 @@ set +e; bash "$RUNNER" --template runner-state-dir-minimal --issue "$_ZB_ID2" >/
 assert_eq "fanout 2 platforms exits 0" "0" "$rc"
 
 # Re-pointed: fixture's 2 stages × 2 platforms = 4 plugin.run.start events via fanout.
-plugin_run_count=$(grep -c '"plugin.run.start"' "$EVENTS_JSONL" || true)
+# The always-run stages (persist, release) start once each; they are not fanned out.
+plugin_run_count=$(grep '"plugin.run.start"' "$EVENTS_JSONL" | grep -cvE '"(persist|teardown)"' || true)
 assert_eq "fanout 2 platforms: 4 plugin.run.start events (2 stages × 2)" "4" "$plugin_run_count"
 
 # ─── Test 14: partial fanout failure — stage.fail + pipeline.end status=failed ─
 # One plugin (its stage file's runs:, ADR-078), once per platform of test 13's
 # ["node","ios"]: passes on node, fails on ios → partial (rc=1, #1850).
 _ba="$(mock_plugin_factory "build-agent" agent 0 "")"
+rm -f "$ZBUILD_STAGES_ROOT"/{intake,build}-agent.yaml   # as in test 12
 perl -0pi -e 's/\n    return 0\n\}/\n    [[ "\$\{ZBUILD_PLATFORM:-\}" == ios ]] \&\& return 1\n    return 0\n}/' "$_ba/plugin.sh"
 rm -f "$EVENTS_JSONL" "$STATE_DIR/pipeline-state.json"
 
@@ -375,7 +367,8 @@ cat > "$A2_PLUGINS/agent/review/plugin.sh" <<'EOF'
 review_run() { return 0; }
 EOF
 
-zb_test_stages "$A2_PLUGINS"   # its plugins are the stages (ADR-078)
+zb_test_summary_output "$A2_PLUGINS"/agent/*/manifest.yaml
+zb_test_stages "$A2_PLUGINS"; zb_test_end_stages "$A2_PLUGINS" >/dev/null   # its plugins are the stages (ADR-078)
 ZBUILD_PLUGINS_ROOT="$A2_PLUGINS" \
 ZBUILD_STATE_DIR="$A2_STATE_DIR" \
 ZBUILD_EVENTS_DIR="$A2_EVENTS_DIR" \
@@ -439,9 +432,10 @@ requires:
 provides:
   artifact_type: findings.json
 outputs:
-  - name: findings
+  - id: findings
     path: artifacts/intake-findings.json
-    type: findings.json
+    type: findings.json@1
+    format: json
 EOF
 cat > "$A3_PLUGINS/agent/noartifact/plugin.sh" <<'EOF'
 noartifact_run() {
@@ -482,7 +476,8 @@ EOF
 # Behaviour under test is the plugin.contract.violated event count, not the
 # runner's exit code (which is non-zero on violation). Use `|| true` instead
 # of capturing an unused rc.
-zb_test_stages "$A3_PLUGINS"   # its plugins are the stages (ADR-078)
+zb_test_summary_output "$A3_PLUGINS"/agent/*/manifest.yaml
+zb_test_stages "$A3_PLUGINS"; zb_test_end_stages "$A3_PLUGINS" >/dev/null   # its plugins are the stages (ADR-078)
 ZBUILD_PLUGINS_ROOT="$A3_PLUGINS" \
 ZBUILD_STATE_DIR="$A3_STATE_DIR" \
 ZBUILD_EVENTS_DIR="$A3_EVENTS_DIR" \
@@ -496,14 +491,9 @@ else
     assert_fail "A3 artifact contract: events.jsonl not created"
 fi
 
-# The engine creates the synthetic file under artifacts/ so the output aggregator picks it up
-a3_findings="$A3_STATE_DIR/artifacts/intake-intake-contract-violated-findings.json"
-if [[ -f "$a3_findings" ]]; then
-    a3_blocking=$(jq '[.findings[] | select(.severity == "blocking")] | length' "$a3_findings" 2>/dev/null || echo "0")
-    assert_eq "A3 artifact contract: synthetic findings.json has 1 blocking finding" "1" "$a3_blocking"
-else
-    assert_fail "A3 artifact contract: synthetic findings.json not created"
-fi
+# Audit F26 (#2745): the violation writes no findings file.
+assert_eq "[F26] A3 artifact contract: no findings file is written" "none" \
+    "$(ls "$A3_STATE_DIR/artifacts/"*contract-violated-findings.json 2>/dev/null || echo none)"
 
 # ─── Test I1 (#508): happy path emits divider+running+complete with UTC ──────
 # Reset to a clean plugin set in the shared PLUGINS_ROOT (mock_plugin_factory
@@ -622,7 +612,9 @@ requires:
   core:
     - redaction
 EOF
-zb_test_stage_of "$I6_PLUGINS/agent/intake/manifest.yaml"
+zb_test_summary_output "$I6_PLUGINS/agent/intake/manifest.yaml"
+cp -R "$A2_PLUGINS/agent/build" "$I6_PLUGINS/agent/build"   # the template's other stage (refused without it, audit F25)
+zb_test_stages "$I6_PLUGINS"; zb_test_end_stages "$I6_PLUGINS" >/dev/null
 cat > "$I6_PLUGINS/agent/intake/plugin.sh" <<'EOF'
 intake_run() { sleep 5; return 0; }
 EOF

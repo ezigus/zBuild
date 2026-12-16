@@ -244,6 +244,7 @@ zb_rec_render_sections_v() {
     _zrs=""
     _zb_rec_render_pats
     _zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
+      def capids: (.[0:40] | join(", ")) + (if length > 40 then " (\(length - 40) more)" else "" end);
       def short: .text | word | cleanc | if length > 100 then .[0:100] + "…" else . end;
       def failtail: ((.fields | objects | .failure | strings) // "") | if . != "" then " — \(word | cleanc)" else "" end;
       def fullline: . as $r | (($r.fields | objects | .quote | strings) // "") as $q
@@ -279,8 +280,12 @@ zb_rec_render_sections_v() {
               + (if $fm > 0 then "\n(\($fm) more not shown yet: they come once these are answered)" else "" end)
               + ($ix | map("\n  · \(.id) (\(.kind)\(if (.fields.type // "") != "" then ", \(.fields.type | word | cleanc)" else "" end)): \(short)") | join(""))
               + (if $im > 0 then "\n(\($im) more not shown)" else "" end)
-              + ([$gi[] | select(.how == "done") | .r.id] | if length > 0 then "\nDone, leave as is: " + join(", ") else "" end)
-              + ([$gi[] | select(.how == "closed") | .r.id] | if length > 0 then "\nClosed, never bring back: " + join(", ") else "" end)]
+              # Its own closed records (audit F30): each list 40 at most, then how many more.
+              + ([$gi[] | select(.how == "done") | .r.id] | if length > 0 then "\nDone, leave as is: " + capids else "" end)
+              + ([$gi[] | select(.how == "gone") | .r.id] | if length > 0 then "\nRemoved, never bring back: " + capids else "" end)
+              + ([$gi[] | select(.how == "wrong") | .r] | if length > 0 then "\nJudged wrong — raise again only with new evidence:"
+                  + (.[0:40] | map(. as $w | "\n  · \($w.id) — \(([$w.history[]? | select(.state == rec_knockedto) | .text // .why // empty] | last) // "" | word | cleanc)") | join(""))
+                  + (if length > 40 then "\n(\(length - 40) more)" else "" end) else "" end)]
         | join("\n\n");' \
         "${_ZB_REC_PATS[@]}" --arg self "$_self" --arg sees "$_sees" --arg makers "$_mk" --arg seen "$_seen" --arg kt "$_kt" --arg by "$_by" -- "$@" || return
     _zrs="$_ZB_REC_VIEW_OUT"
