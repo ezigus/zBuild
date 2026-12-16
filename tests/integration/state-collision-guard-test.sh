@@ -117,6 +117,12 @@ assert_eq "cost: one jq to validate and one for the guard (the update's own jq i
 # Round 5: the .bak's temp name is made by the shell, so no mktemp.
 assert_eq "cost: one cp and no mktemp for the .bak" "0|1" "$(grep -c '^mktemp$' "$_CALLS" || true)|$(grep -c '^cp$' "$_CALLS" || true)"
 
+# #2743: its temp-file cleanup is its own. A RETURN trap left set fires again on
+# every later return in its caller's frame: one more rm each time.
+_lsu_caller() { locked_state_update "$STATE_FILE" _guard_noop >/dev/null 2>&1 || true; trap -p RETURN; }
+assert_eq "cost: no RETURN trap is left in the caller" "" "$(ZBUILD_RUN_ID="this-run" _lsu_caller)"
+# Every other RETURN trap: tests/unit/return-trap-test.sh.
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

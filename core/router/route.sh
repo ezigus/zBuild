@@ -1357,14 +1357,11 @@ _route_to_model_loop_run() {
     # A temp dir outside the caller's artifacts dir so the parity goldens that
     # snapshot artifact filenames are not polluted by the call's files.
     local _loop_tmp; _loop_tmp="$(mktemp -d "$(zbuild_engine_tmpdir)/zb-loop-iters.XXXXXX")"
-    # #628: function-scoped RETURN trap self-cleans on every exit path
-    # (SIGINT propagation, timeout, done_sentinel, no_done_sentinel). RETURN fires per-function-frame; does not
-    # conflict with the runner's SCRIPT-level EXIT trap or the loop's
-    # INT/TERM signal traps installed by _route_loop_install_traps.
-    # Single-quoted body: $_loop_tmp is expanded NOW and frozen into the
-    # trap action, so any future reassignment can't redirect rm.
+    # #628: a RETURN trap cleans up on every exit path (SIGINT, timeout,
+    # done_sentinel, no_done_sentinel), then clears itself so it fires only here.
+    # $_loop_tmp is expanded NOW, so a later reassignment can't redirect rm.
     # shellcheck disable=SC2064
-    trap "rm -rf '$_loop_tmp' 2>/dev/null || true" RETURN
+    trap "rm -rf '$_loop_tmp' 2>/dev/null || true; trap - RETURN" RETURN
 
     local static_prompt
     static_prompt="$(cat "$prompt_file")"

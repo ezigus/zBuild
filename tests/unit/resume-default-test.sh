@@ -46,6 +46,12 @@ source "$REPO_ROOT/scripts/lib/stage-result.sh"
 
 print_test_header "resume by default; --no-resume recreates (#2225 §4)"
 setup_test_env "resume-default"
+# shellcheck source=../../tests/lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
+# runner.sh with main's steps read back in at their calls (#2743): main's code
+# is read as it runs.
+_RUNNER_MAIN_SRC="$TEST_TEMP_DIR/runner-main.sh"
+zb_test_runner_main_src "$REPO_ROOT" > "$_RUNNER_MAIN_SRC"
 unset ZBUILD_RESUME 2>/dev/null || true
 
 print_test_section "R1/R2: the runner"
@@ -60,7 +66,7 @@ _intent="$(
     fi
 )"
 assert_eq "[R1] default → 1, --no-resume → 0, ZBUILD_RESUME=0 → 0" "1 0 0" "$_intent"
-if grep -qE 'export ZBUILD_RESUME' "$REPO_ROOT/core/pipeline/runner.sh"; then
+if grep -qE 'export ZBUILD_RESUME' "$_RUNNER_MAIN_SRC"; then
     assert_pass "[R2] the runner exports ZBUILD_RESUME for the stages"
 else
     assert_fail "[R2] the runner exports ZBUILD_RESUME for the stages" "no export"

@@ -325,10 +325,14 @@ rc=0; stage_resume_done "$SF12" intake || rc=$?
 assert_eq "[RQ14] a unit with no saved status → runs" "1" "$rc"
 
 print_test_section "RQ5: the runner asks the gate before each top-level unit"
-_loop="$(awk '/for \(\( _ui = 0; _ui < \$\{#_TPL_DISPATCH_UNITS\[@\]\}/{p=1} p{print} p&&/case "\$_unit" in/{exit}' "$REPO_ROOT/core/pipeline/runner.sh")"
+# shellcheck source=../../tests/lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
+# runner.sh with main's steps read back in at their calls (#2743).
+_rq5_main="$(zb_test_runner_main_src "$REPO_ROOT")"
+_loop="$(awk '/for \(\( _ui = 0; _ui < \$\{#_TPL_DISPATCH_UNITS\[@\]\}/{p=1} p{print} p&&/case "\$_unit" in/{exit}' <<< "$_rq5_main")"
 assert_contains "[RQ5] the gate is asked before the unit's case" "$_loop" "stage_requires_gate"
 assert_contains "[RQ5] ...a later unit's requires are asked too" "$_loop" "stage_requires_ahead"
-_lin="$(awk '/for stage in "\$\{active_stages\[@\]\}"; do/{b=""; p=1} p{b=b $0 "\n"} p&&/When resuming, skip stages/{printf "%s", b; exit}' "$REPO_ROOT/core/pipeline/runner.sh")"
+_lin="$(awk '/for stage in "\$\{active_stages\[@\]\}"; do/{b=""; p=1} p{b=b $0 "\n"} p&&/When resuming, skip stages/{printf "%s", b; exit}' <<< "$_rq5_main")"
 assert_contains "[RQ5] the linear loop asks the gate too" "$_lin" "stage_requires_gate"
 
 cleanup_test_env

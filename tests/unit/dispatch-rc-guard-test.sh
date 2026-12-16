@@ -72,6 +72,13 @@ SYSGREP=/usr/bin/grep
 # #1850 deletes them with the rest of the vocabulary.
 _PINNED="
 core/pipeline/runner.sh|0
+core/pipeline/runner-main-start.sh|0
+core/pipeline/runner-main-admit.sh|0
+core/pipeline/runner-main-traps.sh|0
+core/pipeline/runner-main-arm.sh|0
+core/pipeline/runner-main-hooks.sh|0
+core/pipeline/runner-units.sh|0
+core/pipeline/runner-stages.sh|0
 core/pipeline/cycle-orchestrator.sh|0
 core/pipeline/cycle-events.sh|0
 core/pipeline/cycle-progress.sh|0
@@ -124,7 +131,8 @@ core/pipeline/template-parse.sh|0
 core/pipeline/template-validate.sh|0
 "
 
-_LEGACY_RE='(return|exit)[[:space:]]+(2|3|4|5|6|7|8|9|10|11|124|130|137|143)([[:space:]]|;|$)'
+# A step of runner main returns N through main as `_rn_next="return:N"` (#2743).
+_LEGACY_RE='((return|exit)[[:space:]]+|_rn_next="return:)(2|3|4|5|6|7|8|9|10|11|124|130|137|143)([[:space:]]|;|"|$)'
 
 # `grep -c` prints 0 AND returns rc=1 when there are no matches, so the naive
 # `grep -c ... || printf 0` prints "00" for an empty file — the antipattern
@@ -236,7 +244,13 @@ print_test_section "3. The stage dispatch boundary narrows before reading"
 # subshell). What is checked here is the ORDER, which no behavioural test can
 # see: the observation must be taken from the RAW status BEFORE narrowing, or
 # the one fact worth keeping is already gone.
-_runner="$REPO_ROOT/core/pipeline/runner.sh"
+# The file of runner.sh's that defines cycle_dispatch_stage (a part of it since #2743).
+_runner=""
+mapfile -t _rn_files < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/runner.sh)
+for _f in "${_rn_files[@]}"; do
+    $SYSGREP -q '^ *cycle_dispatch_stage() {' "$_f" && _runner="$_f"
+done
+[[ -n "$_runner" ]] || _runner="$REPO_ROOT/core/pipeline/runner.sh"
 # Round 9: both are read into a variable in the dispatching shell (the _v forms).
 _obs_line="$($SYSGREP -n 'dispatch_rc_observation_v _cd_observation "\$_cd_rc"' "$_runner" | sed -n 1p | cut -d: -f1)" || _obs_line=""
 _narrow_line="$($SYSGREP -n 'dispatch_rc_narrow_v _cd_rc "\$_cd_rc"' "$_runner" | sed -n 1p | cut -d: -f1)" || _narrow_line=""
@@ -289,7 +303,7 @@ print_test_section "4. The version gate cannot be fed by a subshell global"
 # that the gate LINES exist, which a line that does nothing satisfies perfectly.
 #
 # This is a source-level check, and deliberately so: `cycle_dispatch_stage` is
-# defined INSIDE `main()` in runner.sh, so no test can invoke the real one — a
+# defined only when runner.sh's `main()` runs, so no test can invoke the real one — a
 # behavioural test can only exercise a reproduction of it, which is exactly how
 # the bug slipped through. What can be enforced is that the broken MECHANISM
 # never comes back.
@@ -407,7 +421,8 @@ print_test_section "[#1850/SPEC-17] every dispatch boundary checks for an abort 
 # Ctrl-C recorded meanwhile must stop the next model call, not be read after it
 # (#1850 review).
 _fn=cycle_dispatch_stage
-_body="$(awk -v f="    ${_fn}() {" '$0 == f {p=1} p {print} p && /^    }$/ {exit}' "$_runner")"
+# From its definition to the closing brace at the same indent, wherever it sits.
+_body="$(awk -v f="${_fn}() {" '!p { t = $0; sub(/^ */, "", t); if (t == f) { p = 1; ind = substr($0, 1, length($0) - length(t)) } } p {print} p && $0 == ind "}" {exit}' "$_runner")"
 _hook_ln="$($SYSGREP -n 'plugin_hook_call ' <<< "$_body" | sed -n 1p | cut -d: -f1 || true)"
 _chk_ln="$($SYSGREP -n '_zbuild_check_abort' <<< "$_body" | sed -n 1p | cut -d: -f1 || true)"
 if [[ -n "$_hook_ln" && -n "$_chk_ln" && "$_chk_ln" -lt "$_hook_ln" ]]; then
@@ -416,6 +431,48 @@ else
     assert_fail "[SPEC-17] $_fn checks for an abort before plugin_hook_call" \
         "check at line ${_chk_ln:-absent}, hook call at line ${_hook_ln:-absent} of the function"
 fi
+
+# ─────────────────────────────────────────────────────────────────────────────
+print_test_section "[#2743] runner main's steps: a step's stop reaches main, and is counted"
+
+# A step stops main with `_rn_next="return:N"; return 0`, and main returns N.
+# The count above reads that form as `return N`, so a step cannot hide one.
+_rs1_a="$($SYSGREP -cE "$_LEGACY_RE" <<< '        _rn_next="return:4"; return 0' || true)"
+_rs1_b="$($SYSGREP -cE "$_LEGACY_RE" <<< '        _rn_next="return:1"; return 0' || true)"
+assert_eq "[#2743/RS1] a step's return:4 is counted as return 4; its return:1 is not" "1|0" "${_rs1_a//[$'\n\r ']/}|${_rs1_b//[$'\n\r ']/}"
+
+# Each call of a step that can stop main is followed by main's dispatcher
+# (`case "$_rn_next" in …`): the next line for a call on its own, the line after
+# `esac` for a case arm. Without it the step's stop is set and never acted on.
+# The parts are read first, for which steps can stop main; runner.sh last.
+mapfile -t _rs_files < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/runner.sh)
+_rs2_missing="$(awk '
+    FILENAME == mainf { m = 1 }
+    !m && /^_runner_(main|unit|stage)_[a-z_]+\(\) \{$/ { fn = $1; sub(/\(\).*/, "", fn); next }
+    !m && fn != "" && /^\}$/ { fn = ""; next }
+    !m && fn != "" && /_rn_next="/ { stops[fn] = 1; next }
+    m && /^main\(\) \{$/ { inmain = 1; next }
+    m && inmain && /^\}$/ { inmain = 0; if (pend != "") bad = bad pend " "; pend = ""; next }
+    m && inmain {
+        t = $0; sub(/^ +/, "", t); sub(/ +$/, "", t)
+        if (t == "") next
+        c = t; sub(/ "\$@"$/, "", c)
+        arm = ""
+        if (match(t, /^[a-z]+:\*\) _runner_[a-z_]+ ;;$/)) { split(t, w, " "); arm = w[2] }
+        if (t ~ /^case "\$_rn_next" in/) { pend = ""; armed = 0; next }
+        if (armed && (arm != "" || t == "esac")) { if (arm in stops) pend = pend == "" ? arm : pend; next }
+        if (pend != "") { bad = bad pend " "; pend = "" }
+        armed = 0
+        if (t ~ /^case "\$_unit" in$/) { armed = 1; next }
+        if (c in stops) pend = c
+    }
+    END { printf "%s", bad }' mainf="${_rs_files[0]}" "${_rs_files[@]:1}" "${_rs_files[0]}")"
+assert_eq "[#2743/RS2] every call of a step that can stop main is followed by main's dispatcher" "" "$_rs2_missing"
+
+# The guard above reads the one cycle_dispatch_stage that runs: runner.sh's
+# files define it once.
+_rs3_n="$(cat "${_rs_files[@]}" | $SYSGREP -cE '^ *cycle_dispatch_stage\(\) \{' || true)"
+assert_eq "[#2743/RS3] cycle_dispatch_stage is defined once across runner.sh's files" "1" "${_rs3_n//[$'\n\r ']/}"
 
 cleanup_test_env
 print_test_results

@@ -21,6 +21,12 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "leaf dispatch verdict resolution — resolve_stage_plugin parity (#1770)"
 setup_test_env "leaf-dispatch-verdict-parity"
+# shellcheck source=../../tests/lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
+# runner.sh with main's steps read back in at their calls (#2743): main's code
+# is read as it runs.
+_RUNNER_MAIN_SRC="$TEST_TEMP_DIR/runner-main.sh"
+zb_test_runner_main_src "$REPO_ROOT" > "$_RUNNER_MAIN_SRC"
 
 _test_cleanup_hook() { cleanup_test_env; }
 
@@ -95,7 +101,7 @@ assert_eq "[SPEC-1] the verdict read by the stage file is 'pass' (not 'unknown')
 print_test_section "[SPEC-2] runner.sh verdict-resolution block reads the stage file"
 
 _good_assign="$(grep '_inputs_stage_manifest_v _verdict_manifest "\$stage"' \
-    "$REPO_ROOT/core/pipeline/runner.sh" || true)"
+    "$_RUNNER_MAIN_SRC" || true)"
 assert_contains "[SPEC-2] runner.sh reads _verdict_manifest from the stage's file" \
     "$_good_assign" "_inputs_stage_manifest_v"
 

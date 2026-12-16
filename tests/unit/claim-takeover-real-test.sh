@@ -64,6 +64,12 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "the stale takeover, end to end (#2533 review)"
 setup_test_env "claim-takeover-real"
+# shellcheck source=../../tests/lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
+# runner.sh with main's steps read back in at their calls (#2743): main's code
+# is read as it runs.
+_RUNNER_MAIN_SRC="$TEST_TEMP_DIR/runner-main.sh"
+zb_test_runner_main_src "$REPO_ROOT" > "$_RUNNER_MAIN_SRC"
 unset NO_GITHUB GITHUB_ACTIONS
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 _ZBUILD_ROOT="$REPO_ROOT"
@@ -271,7 +277,7 @@ print_test_section "TR10: a run with no status comment says its claim has no hea
 assert_contains "[TR10] said" "$(_ZBUILD_CLAIM_ACQUIRED=9 zbuild_claim_heartbeat_say "" 2>&1)" "its claim has no heartbeat"
 assert_eq "[TR10] ...not when it has one" "" "$(_ZBUILD_CLAIM_ACQUIRED=9 zbuild_claim_heartbeat_say 1234 2>&1)"
 assert_eq "[TR10] ...nor when it holds no claim" "" "$(_ZBUILD_CLAIM_ACQUIRED="" zbuild_claim_heartbeat_say "" 2>&1)"
-_rn="$(awk '/zbuild_claim_acquire "\$\{_runner_issue:-\}"/{p=1} p{print} p&&/zbuild_claim_heartbeat_say/{exit}' "$REPO_ROOT/core/pipeline/runner.sh")"
+_rn="$(awk '/zbuild_claim_acquire "\$\{_runner_issue:-\}"/{p=1} p{print} p&&/zbuild_claim_heartbeat_say/{exit}' "$_RUNNER_MAIN_SRC")"
 assert_contains "[TR10] the runner says it after the claim" "$_rn" 'zbuild_claim_heartbeat_say "$_RUNNER_STATUS_COMMENT_PID"'
 
 print_test_section "TR13: now is GitHub's"

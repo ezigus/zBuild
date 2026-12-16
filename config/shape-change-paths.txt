@@ -20,6 +20,13 @@ core/pipeline/runner-halts.sh
 core/pipeline/runner-report.sh
 core/pipeline/runner-preflight.sh
 core/pipeline/runner-self-grade.sh
+core/pipeline/runner-main-start.sh
+core/pipeline/runner-main-admit.sh
+core/pipeline/runner-main-traps.sh
+core/pipeline/runner-main-arm.sh
+core/pipeline/runner-main-hooks.sh
+core/pipeline/runner-units.sh
+core/pipeline/runner-stages.sh
 core/pipeline/runner-render-end.sh
 core/pipeline/runner-render-dividers.sh
 core/pipeline/runner-worktree.sh
