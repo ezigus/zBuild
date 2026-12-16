@@ -95,7 +95,6 @@ _tpl_row_cycle() {
     printf -v "_TPL_CYCLE_STAGES_${safe}"        '%s' "$cstages"
     printf -v "_TPL_CYCLE_MAX_${safe}"           '%s' "$cmax"
     printf -v "_TPL_CYCLE_ON_MAX_${safe}"        '%s' "${conmax:-continue}"
-    printf -v "_TPL_CYCLE_UNOWNED_${safe}"       '%s' ""
     printf -v "_TPL_CYCLE_DESCRIPTION_${safe}"          '%s' "${cdesc:-}"
     export "_TPL_CYCLE_STAGES_${safe}" "_TPL_CYCLE_MAX_${safe}" \
            "_TPL_CYCLE_ON_MAX_${safe}" "_TPL_CYCLE_DESCRIPTION_${safe}"

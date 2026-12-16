@@ -3,6 +3,7 @@
 # when a template leaves a setting out, and the stale settings it clears (#2743:
 # the split moved this code into template-load.sh; nothing tested these).
 #
+# LD0 [guard] a template with no settings loads
 # LD1 [guard] a template with no branch: gets zbuild/{key}
 # LD2 [guard] a stage with no strategy, in a template with no defaults.strategy,
 #             gets fanout
@@ -12,6 +13,8 @@
 # LD5 [change] a section outside the flow whose name is no shell name does not
 #             refuse the load (as before the split)
 # LD6 [change] a bad stage name is refused saying why (as before the split)
+# LD7 [change] a loop keeps no unowned setting: the retired key is refused, and
+#             nothing reads one
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,7 +41,7 @@ printf '%s\n' 'flow:' '  - build' '' 'build:' > "$BARE"
 # ── LD3 first: the stale values are in the environment before any load ───────
 export _TPL_STAGE_FAIL_ON_build="low medium" _TPL_MAP_OF_build="lenses" _TPL_REQUIRES_ALL_build="1"
 load_template "$BARE"; rc=$?
-assert_eq "[LD1] a template with no settings loads" "0" "$rc"
+assert_eq "[LD0] a template with no settings loads" "0" "$rc"
 assert_eq "[LD3] a stale fail rule is cleared" "unset" "${_TPL_STAGE_FAIL_ON_build-unset}"
 assert_eq "[LD3] a stale map membership is cleared" "unset" "${_TPL_MAP_OF_build-unset}"
 assert_eq "[LD3] a stale requires: all is cleared" "unset" "${_TPL_REQUIRES_ALL_build-unset}"
@@ -52,6 +55,7 @@ printf '%s\n' 'stages:' '  - id: build-test' '    type: cycle' '    stages: [bui
 load_template "$OLD" 2>/dev/null; rc=$?
 assert_eq "[LD4] an old-shape loop with no on_max: loads" "0" "$rc"
 assert_eq "[LD4] ...and gets on_max continue" "continue" "${_TPL_CYCLE_ON_MAX_build_test:-}"
+assert_eq "[LD7] a loop keeps no unowned setting (retired, ADR-068 §8)" "" "${!_TPL_CYCLE_UNOWNED_*}"
 
 # ── LD5 / LD6: a step's last command does not decide the load ─────────────────
 ODD="$TEST_TEMP_DIR/odd-section.yaml"
