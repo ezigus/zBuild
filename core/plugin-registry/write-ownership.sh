@@ -98,7 +98,7 @@ _lc_manifest_output_paths() { local _mop; _lc_manifest_output_paths_v _mop "$1" 
 _lc_manifest_output_paths_v() {   # <var> <manifest> — appends one path a line
     local -n _mo_out="$1"; _mo_out=""; shift
     [[ -f "$1" ]] || return 0
-    [[ -r "$1" ]] || return 2
+    [[ -r "$1" ]] || return 1
     # Read by the shell, rule for rule as the awk it replaced (ADR-065 §5): a
     # quote is stripped before the comment, and only a `#` after a space is one.
     local line v o=0 re='^[[:space:]]+(-[[:space:]]+)?path:[[:space:]]*'

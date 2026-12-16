@@ -25,7 +25,7 @@ _ZBUILD_REGISTRY_OUTPUT_PATHS_LOADED=1
 # since made it `required: true`, so it is now enforced like any other output.)
 _registry_output_path_rows() {
     local manifest="$1"
-    [[ -f "$manifest" && -r "$manifest" ]] || return 2
+    [[ -f "$manifest" && -r "$manifest" ]] || return 1
     # Read by the shell, rule for rule as the awk it replaced (ADR-065 §5).
     local line v re in_block=0 cur_path="" cur_required="" cur_primary=""
     while IFS= read -r line || [[ -n "$line" ]]; do
@@ -66,7 +66,7 @@ _registry_output_path_rows() {
 _registry_output_rows_v() {
     local -n _rorv="$1"; local manifest="$2" line v key in_block=0 o_id="" o_path="" o_type="" o_req="" o_pri="" o_fmt="" started=0
     _rorv=""
-    [[ -f "$manifest" && -r "$manifest" ]] || return 2
+    [[ -f "$manifest" && -r "$manifest" ]] || return 1
     while IFS= read -r line || [[ -n "$line" ]]; do
         if [[ "$line" =~ ^outputs:[[:space:]]*$ ]]; then in_block=1; continue; fi
         (( in_block )) || continue

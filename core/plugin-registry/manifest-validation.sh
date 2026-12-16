@@ -172,14 +172,14 @@ yaml_get() {
     # The \034 sentinel preserves BOTH the exact trailing bytes and the exit
     # status in one capture, with no extra fork. Needed because the observable
     # contract distinguishes three cases that `v="$(...)"` alone would flatten:
-    # missing file -> rc=2 + 0 bytes; missing key -> rc=0 + 0 bytes;
+    # missing file -> rc=1 + 0 bytes; missing key -> rc=0 + 0 bytes;
     # a present-but-empty value (`key:`) -> rc=0 + exactly one newline.
     # `set +e` here is belt-and-braces, scoped to this subshell only (the caller's
     # errexit is untouched). It guarantees the sentinel printf runs even if a
     # future change makes the reader's failure trip errexit inside the capture.
     # Measured, so the comment does not overclaim: with and without it, cached and
     # uncached agree exactly under `set -euo pipefail` — a caught failure
-    # (`if yaml_get …` / `… || rc=$?`) yields rc=2 either way, and a BARE
+    # (`if yaml_get …` / `… || rc=$?`) yields rc=1 either way, and a BARE
     # `v="$(yaml_get missing)"` terminates the caller either way, because under
     # errexit an assignment from a failing command substitution is itself fatal.
     # That last part is pre-existing bash behaviour, not something this cache
@@ -226,7 +226,7 @@ yaml_get_v() {
 _yaml_get_uncached() {
     local file="$1"
     local key="$2"
-    [[ -f "$file" && -r "$file" ]] || return 2
+    [[ -f "$file" && -r "$file" ]] || return 1
     # Read by the shell, rule for rule as the awk it replaced (ADR-065 §5); the
     # key is a pattern there too, so it is one here.
     local line v in_block=0 re_p re_c

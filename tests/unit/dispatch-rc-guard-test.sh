@@ -100,6 +100,28 @@ core/pipeline/disposition.sh|0
 core/pipeline/contract-validator.sh|0
 core/orch/local_engine.sh|0
 plugins/tool/orch-mock/plugin.sh|0
+core/pipeline/dispatch-rc.sh|0
+core/pipeline/dispatch.sh|0
+core/pipeline/input-resolve.sh|0
+core/pipeline/loop-waits.sh|0
+core/pipeline/state_helpers.sh|0
+core/pipeline/strategies/map-summary.sh|0
+core/pipeline/template-resolver.sh|0
+core/pipeline/template.sh|0
+core/pipeline/verdict.sh|0
+core/plugin-registry/attempt-archive.sh|0
+core/plugin-registry/manifest-index.sh|0
+core/plugin-registry/output-format.sh|0
+core/plugin-registry/output-paths.sh|0
+core/plugin-registry/write-ownership.sh|0
+core/pipeline/template-accessors.sh|0
+core/pipeline/template-dispatch-units.sh|0
+core/pipeline/template-flow.sh|0
+core/pipeline/template-load-rows.sh|0
+core/pipeline/template-load.sh|0
+core/pipeline/template-new-shape.sh|0
+core/pipeline/template-parse.sh|0
+core/pipeline/template-validate.sh|0
 "
 
 _LEGACY_RE='(return|exit)[[:space:]]+(2|3|4|5|6|7|8|9|10|11|124|130|137|143)([[:space:]]|;|$)'
@@ -114,17 +136,18 @@ _count_legacy() {
     printf '%s' "${n:-0}"
 }
 
-# [SPEC-18] A function moved out of a guarded file into a part of it (a file it
-# sources from its own folder, #2743) stays guarded: every part is pinned too.
-_s17_missing=""
+# [SPEC-18] A function moved out of a guarded file (into a part of it, #2743, or
+# a library beside it) stays guarded: every file a guarded file loads from its
+# own folder, however the line names the folder, is pinned too, and so on down.
+_s18_missing=""
 while IFS='|' read -r _file _pin; do
     [[ -z "$_file" || ! -f "$REPO_ROOT/$_file" ]] && continue
     while IFS= read -r _part; do
         _part="${_part#"$REPO_ROOT"/}"
-        [[ "$_PINNED" == *$'\n'"$_part|"* ]] || _s17_missing+="$_part "
-    done < <(zb_test_engine_parts "$REPO_ROOT" "$_file")
+        [[ "$_PINNED" == *$'\n'"$_part|"* ]] || _s18_missing+="$_part "
+    done < <(zb_test_engine_loads "$REPO_ROOT" "$_file")
 done <<< "$_PINNED"
-assert_eq "[SPEC-18] every part of a guarded engine file is guarded too" "" "$_s17_missing"
+assert_eq "[SPEC-18] every file a guarded engine file loads from its own folder is guarded too" "" "$_s18_missing"
 
 # ─────────────────────────────────────────────────────────────────────────────
 print_test_section "1. The inventory matches the pin exactly"
@@ -340,9 +363,12 @@ assert_eq "[#1850/SPEC-16] every guarded engine file is pinned at 0" "" "$_s16_b
 # kept alive on the receiving side. Crude on purpose, like the count above.
 _INTERP_RE='(rc|_rc|rc_[a-z0-9_]*)"?[[:space:]]+-(eq|ne)[[:space:]]+(2|3|4|5|6|7|8|9|10|11|124|130|137|143)([^0-9]|$)'
 _CASE_RE='^[[:space:]]*(2|3|4|5|6|7|8|9|10|11|124|130|137|143)(\|[0-9]+)*\)'
+# A child's raw exit status (a timeout's 124, a signal's 130/143) can only be
+# read as a number: ADR-054 §4a turns it into a word in one file, and only there.
+_RAW_STATUS_READER="core/pipeline/dispatch-rc.sh"
 _s16_reads=""
 while IFS='|' read -r _file _pin; do
-    [[ -z "$_file" || ! -f "$REPO_ROOT/$_file" ]] && continue
+    [[ -z "$_file" || ! -f "$REPO_ROOT/$_file" || "$_file" == "$_RAW_STATUS_READER" ]] && continue
     _hits="$($SYSGREP -nE "$_INTERP_RE|$_CASE_RE" "$REPO_ROOT/$_file" 2>/dev/null | $SYSGREP -vE '^[0-9]+:[[:space:]]*#' || true)"
     [[ -n "$_hits" ]] && _s16_reads+="$_file: ${_hits//$'\n'/; } "
 done <<< "$_PINNED"

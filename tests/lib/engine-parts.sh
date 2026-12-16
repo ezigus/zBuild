@@ -20,3 +20,19 @@ zb_test_engine_parts() {
         fi
     done < "$root/$rel"
 }
+
+# zb_test_engine_loads <repo_root> <repo-relative path> — every file the file
+# loads from its own folder, however the line names that folder (a variable,
+# ${BASH_SOURCE[0]%/*}, or $(cd ...; pwd); `source` or `.`, after `||` or
+# not), one absolute path per line: its parts and the libraries it shares with
+# other files. A path that climbs out with `..` is another folder.
+zb_test_engine_loads() {
+    local root="$1" rel="$2" l d re='(^|[[:space:];&|{])(source|\.)[[:space:]]+(.*)/([A-Za-z0-9._-]+\.sh)"?([[:space:];)]|$)'
+    d="$root/${rel%/*}"
+    while IFS= read -r l; do
+        [[ "$l" =~ ^[[:space:]]*# ]] && continue
+        if [[ "$l" =~ $re ]] && [[ "${BASH_REMATCH[3]}" != *..* ]] && [[ -f "$d/${BASH_REMATCH[4]}" ]]; then
+            printf '%s\n' "$d/${BASH_REMATCH[4]}"
+        fi
+    done < "$root/$rel"
+}
