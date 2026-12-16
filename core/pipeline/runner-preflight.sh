@@ -236,15 +236,17 @@ _runner_preflight_refuse() {
     _runner_run_id="${_runner_run_id:-${ZBUILD_RUN_ID:-preflight}}"
     _runner_issue="${_runner_issue:-${issue:-0}}"
     : "${_RUNNER_PIPELINE_START_MS:=$(_runner_now_ms)}"
-    [[ -z "$1" ]] || zb_preflight_record "$(_runner_preflight_state_file)" "$1"
+    local _sf; _runner_preflight_state_file _sf
+    [[ -z "$1" ]] || zb_preflight_record "$_sf" "$1"
     eb_emit_event "pipeline.end" "status=preflight_failed" \
         "run_id=$_runner_run_id" "issue=$_runner_issue" 2>/dev/null || true
     _render_pipeline_end "preflight_failed"
     return 1
 }
 
+# _runner_preflight_state_file <var> — the state file a refusal's stub goes to, set into <var> (no subshell).
 _runner_preflight_state_file() {
-    printf '%s' "${ZBUILD_STATE_FILE:-${ZBUILD_STATE_DIR:-${ZBUILD_STATE_ROOT:-$HOME/.zbuild/state}}/pipeline-state.json}"
+    printf -v "$1" '%s' "${ZBUILD_STATE_FILE:-${ZBUILD_STATE_DIR:-${ZBUILD_STATE_ROOT:-$HOME/.zbuild/state}}/pipeline-state.json}"
 }
 
 # _runner_resume_intent <no_resume:true|false> — 1 (resume: reuse prior work)

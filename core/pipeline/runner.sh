@@ -367,9 +367,9 @@ main() {
     # contract violations; a violation writes a state stub with status:
     # preflight_failed (ADR-006 amendment).
     {
-        local _cv_stages_nl=""
+        local _cv_stages_nl="" _cv_sf; _runner_preflight_state_file _cv_sf
         printf -v _cv_stages_nl '%s\n' ${_rn_flow[@]+"${_rn_flow[@]}"}
-        if ! _contract_validate_pipeline "$_cv_stages_nl" "$plugins_root" "$(_runner_preflight_state_file)"; then
+        if ! _contract_validate_pipeline "$_cv_stages_nl" "$plugins_root" "$_cv_sf"; then
             _runner_preflight_refuse "" "Pre-flight contract validation failed. See above."
             return 1
         fi
