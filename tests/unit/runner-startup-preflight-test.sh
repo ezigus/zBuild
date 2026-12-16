@@ -91,7 +91,7 @@ assert_eq "[SPEC-1] _runner_validate_startup_preflight is defined in runner.sh" 
 
         # --resume is no longer exempt (#2748, decided with the user 2026-12-16): a
         # resumed run is checked at start like a fresh one. That a resume is refused
-        # at start is proven end to end by startup-refusals-test.sh [G2].
+        # at start is proven end to end by startup-refusals-test.sh [G4].
 
         eval "$_spec5_saved"
     fi

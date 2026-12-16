@@ -275,7 +275,7 @@ This ADR is the gate for Initiative 1.3; the stories that codify it are `blocked
 ## Enforced by
 
 - Amendment 2026-12-15 (audit F25: the startup preflight always refuses a problem, no switch) — `tests/integration/contract-checks-always-on-test.sh` [F25].
-- Amendment 2026-12-16 (#2748: a resumed run is checked at start; only `--dry-run` is exempt) — `tests/integration/startup-refusals-test.sh` [G2]; `tests/unit/runner-startup-preflight-test.sh` [SPEC-5].
+- Amendment 2026-12-16 (#2748: a resumed run is checked at start; only `--dry-run` is exempt) — `tests/integration/startup-refusals-test.sh` [G4] (startup_preflight and unresolved_stage on a resume); `tests/unit/runner-startup-preflight-test.sh` [SPEC-5].
 
 - §1 (a persona is data: id, role, perspective; the resolvers and the live manifests) → `tests/unit/persona-resolver-test.sh`, `tests/unit/persona-kind-validation-test.sh`
 - §2, §5 (the template pin picks the persona; the env override wins) → `tests/unit/persona-agent-delivery-test.sh` PA2, PA3

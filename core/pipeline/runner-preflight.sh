@@ -233,10 +233,14 @@ _runner_validate_startup_preflight() {
 # empty reason when the check wrote it itself), pipeline.end and the end banner.
 _runner_preflight_refuse() {
     error "$2"
+    local _sf; _runner_preflight_state_file _sf
+    # A refused resume is checked before its run's id is read: its end names
+    # that run, from the state file that holds it.
+    [[ -n "${_runner_run_id:-}" || ! -s "$_sf" ]] \
+        || _runner_run_id="$(jq -r '.run_id // empty' "$_sf" 2>/dev/null || true)"
     _runner_run_id="${_runner_run_id:-${ZBUILD_RUN_ID:-preflight}}"
     _runner_issue="${_runner_issue:-${issue:-0}}"
     : "${_RUNNER_PIPELINE_START_MS:=$(_runner_now_ms)}"
-    local _sf; _runner_preflight_state_file _sf
     [[ -z "$1" ]] || zb_preflight_record "$_sf" "$1"
     eb_emit_event "pipeline.end" "status=preflight_failed" \
         "run_id=$_runner_run_id" "issue=$_runner_issue" 2>/dev/null || true
@@ -244,9 +248,15 @@ _runner_preflight_refuse() {
     return 1
 }
 
-# _runner_preflight_state_file <var> — the state file a refusal's stub goes to, set into <var> (no subshell).
+# _runner_preflight_state_file <var> — the state file a refusal's stub goes to,
+# set into <var> (no subshell). Empty in the default layout (neither
+# ZBUILD_STATE_FILE nor ZBUILD_STATE_DIR set): there the root's
+# pipeline-state.json is read before <root>/latest, so a stub would hide the
+# run to resume (#2748); the events say why instead.
 _runner_preflight_state_file() {
-    printf -v "$1" '%s' "${ZBUILD_STATE_FILE:-${ZBUILD_STATE_DIR:-${ZBUILD_STATE_ROOT:-$HOME/.zbuild/state}}/pipeline-state.json}"
+    local _f="${ZBUILD_STATE_FILE:-}"
+    [[ -n "$_f" || -z "${ZBUILD_STATE_DIR:-}" ]] || _f="$ZBUILD_STATE_DIR/pipeline-state.json"
+    printf -v "$1" '%s' "$_f"
 }
 
 # _runner_resume_intent <no_resume:true|false> — 1 (resume: reuse prior work)

@@ -644,8 +644,9 @@ UPHELP
                     runner_args+=(--issue "$saved_issue")
                 fi
 
-                set_state_field "$state_file" '.status' '"in_progress"'
-
+                # The runner marks the run in_progress itself once it starts
+                # it; a resume refused at start leaves the state as it was
+                # (#2748), never a run marked running with nothing running.
                 export ZBUILD_STATE_DIR="$state_dir"
                 exec bash "$REPO_ROOT/core/pipeline/runner.sh" "${runner_args[@]}"
                 ;;
