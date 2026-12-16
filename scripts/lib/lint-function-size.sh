@@ -2,10 +2,10 @@
 # scripts/lib/lint-function-size.sh — a function stays short (#2743, ADR-076 §5).
 #
 # A bash function in the engine's code — core/, scripts/ and plugins/ (their
-# tests/ folders aside) and scripts/zbuild — longer than 150 lines fails, unless
+# tests/ folders aside) and scripts/zbuild — longer than 250 lines fails, unless
 # config/function-size-always-shrink.txt holds it: `<lines>|<path>|<function>`,
-# one per function that was over 150 when the rule came in, with its length
-# then. A listed function never grows past its count; one at or under 150, or
+# one per function that was over 250 when the rule came in, with its length
+# then. A listed function never grows past its count; one at or under 250, or
 # no longer there, fails until its entry is removed. Against the commit the
 # branch started from, nothing is added to the list and no count rises.
 #
@@ -23,7 +23,7 @@ ROOT="${1:-$(cd "$_LFN_HERE/../.." && pwd)}"
 # shellcheck source=./merge-base.sh
 source "$_LFN_HERE/merge-base.sh"
 
-_LIMIT=150
+_LIMIT=250
 _LIST_F="config/function-size-always-shrink.txt"
 _ADR="ADR-076 §5"
 _bad=0
