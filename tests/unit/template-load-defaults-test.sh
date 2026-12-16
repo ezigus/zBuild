@@ -9,6 +9,9 @@
 # LD3 [guard] a fail rule, map membership or requires: all left in the
 #             environment is cleared when a template that sets none is loaded
 # LD4 [guard] an old-shape loop with no on_max: gets continue
+# LD5 [change] a section outside the flow whose name is no shell name does not
+#             refuse the load (as before the split)
+# LD6 [change] a bad stage name is refused saying why (as before the split)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -49,5 +52,16 @@ printf '%s\n' 'stages:' '  - id: build-test' '    type: cycle' '    stages: [bui
 load_template "$OLD" 2>/dev/null; rc=$?
 assert_eq "[LD4] an old-shape loop with no on_max: loads" "0" "$rc"
 assert_eq "[LD4] ...and gets on_max continue" "continue" "${_TPL_CYCLE_ON_MAX_build_test:-}"
+
+# ── LD5 / LD6: a step's last command does not decide the load ─────────────────
+ODD="$TEST_TEMP_DIR/odd-section.yaml"
+printf '%s\n' 'flow:' '  - build' '' 'build:' '' 'my.note:' '  blocking: true' > "$ODD"
+load_template "$ODD" 2>/dev/null; rc=$?
+assert_eq "[LD5] a section outside the flow with an odd name does not refuse the load" "0|build" "$rc|${_TPL_STAGES[*]:-}"
+BADID="$TEST_TEMP_DIR/bad-id.yaml"
+printf '%s\n' 'flow:' '  - build' '  - my.stage' '' 'build:' '' 'my.stage:' > "$BADID"
+out="$(load_template "$BADID" 2>&1)"; rc=$?
+assert_eq "[LD6] a bad stage name is refused" "1" "$rc"
+assert_contains "[LD6] ...saying why" "$out" "'my.stage' is not a stage name"
 
 print_test_results

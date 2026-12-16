@@ -123,6 +123,8 @@ source "$_ZBUILD_TEMPLATE_DIR/template-dispatch-units.sh"
 source "$_ZBUILD_TEMPLATE_DIR/template-new-shape.sh"
 # shellcheck source=./template-load.sh
 source "$_ZBUILD_TEMPLATE_DIR/template-load.sh"
+# shellcheck source=./template-load-rows.sh
+source "$_ZBUILD_TEMPLATE_DIR/template-load-rows.sh"
 # shellcheck source=./template-flow.sh
 source "$_ZBUILD_TEMPLATE_DIR/template-flow.sh"
 # shellcheck source=./template-accessors.sh
