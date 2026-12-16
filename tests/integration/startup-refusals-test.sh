@@ -186,5 +186,13 @@ assert_eq "[G5] ...and its pipeline.end carries the run's id" "$_rid" \
     "$(jq -r 'select(.type=="pipeline.end") | .data.run_id' "$EV" 2>/dev/null)"
 _mend
 
+# A fresh run refused where an earlier run's state lies names itself, not that run.
+mv "$PLUGINS_ROOT/tool/test" "$TEST_TEMP_DIR/test-plugin.keep"
+: > "$EV"; _out="$(cd "$REPO" && ZBUILD_STATE_DIR="$S4" ZBUILD_RUN_ID=g5-fresh-run bash "$RUNNER" \
+    --template resume-minimal --goal g5 --no-resume 2>&1)" || true
+assert_eq "[G5] a refused fresh run's pipeline.end carries its own id, not the earlier run's" "g5-fresh-run" \
+    "$(jq -r 'select(.type=="pipeline.end") | .data.run_id' "$EV" 2>/dev/null)"
+_mend
+
 cleanup_test_env
 print_test_results

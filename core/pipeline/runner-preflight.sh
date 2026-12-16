@@ -235,8 +235,8 @@ _runner_preflight_refuse() {
     error "$2"
     local _sf; _runner_preflight_state_file _sf
     # A refused resume is checked before its run's id is read: its end names
-    # that run, from the state file that holds it.
-    [[ -n "${_runner_run_id:-}" || ! -s "$_sf" ]] \
+    # that run, from the state file that holds it (a fresh run, never).
+    [[ -n "${_runner_run_id:-}" || "${resume_mode:-false}" != true || ! -s "$_sf" ]] \
         || _runner_run_id="$(jq -r '.run_id // empty' "$_sf" 2>/dev/null || true)"
     _runner_run_id="${_runner_run_id:-${ZBUILD_RUN_ID:-preflight}}"
     _runner_issue="${_runner_issue:-${issue:-0}}"
