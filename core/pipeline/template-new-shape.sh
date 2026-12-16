@@ -3,6 +3,7 @@
 # core/pipeline/template-new-shape.sh — the awk program _tpl_translate_new_shape
 # runs (#2743: split into named steps, ADR-076 §5). Read once, when sourced.
 #
+# It reads an ADR-027 template and emits the same
 # pipe-delimited row stream that _tpl_parse_stages_v2 + _tpl_parse_stage_definitions
 # emit for the old shape. Output is two streams separated by an ASCII Unit
 # Separator (\037): <stage_rows>\037<defs_rows>.
@@ -22,8 +23,8 @@
 
 # Not named _TPL_*: tests and the env scrub clear that namespace, which is a
 # loaded template's state; this is code, read once.
-# shellcheck disable=SC2034  # used by _tpl_translate_new_shape in template.sh
-IFS= read -r -d '' _ZBUILD_TEMPLATE_NS_AWK <<'AWK' || true
+# shellcheck disable=SC2034,SC2016  # used by _tpl_translate_new_shape in template.sh; awk text, not expanded
+_ZBUILD_TEMPLATE_NS_AWK='
     function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
     function strip_inline_list(line,    s) {
         s = line; sub(/^[^[]*\[/, "", s); sub(/\].*$/, "", s)
@@ -143,8 +144,8 @@ IFS= read -r -d '' _ZBUILD_TEMPLATE_NS_AWK <<'AWK' || true
     }
 
     # ── Within a stage section ────────────────────────────────────────────────
-    # A line of a stage section: the keys every stage may carry, then a
-    # loop's own keys, then a map group's. Each step returns 1 when it read
+    # A line of a stage section: the keys every stage may carry, then the
+    # keys of a loop, then those of a map group. Each step returns 1 when it read
     # the line.
     cur_key != "" && !is_reserved(cur_key) {
         if (stage_key()) next
@@ -289,7 +290,7 @@ IFS= read -r -d '' _ZBUILD_TEMPLATE_NS_AWK <<'AWK' || true
         # control flow.
         if ($0 ~ /^[[:space:]]+description:[[:space:]]*/) {
             v = $0; sub(/^[[:space:]]+description:[[:space:]]*/, "", v); v = trim(v)
-            gsub(/^"|"$/, "", v); gsub(/^'|'$/, "", v)
+            gsub(/^"|"$/, "", v); gsub(/^'\''|'\''$/, "", v)
             cyc_desc = v; return 1
         }
         # #2271 (ADR-068): the key is refused at load — nested loops replace it.
@@ -428,4 +429,4 @@ IFS= read -r -d '' _ZBUILD_TEMPLATE_NS_AWK <<'AWK' || true
         sub(/\|.*$/, "", d)
         return d
     }
-AWK
+'

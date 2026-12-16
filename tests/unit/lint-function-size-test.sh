@@ -24,6 +24,8 @@
 #              deleted but not staged is skipped; the rest is still measured
 # FS10 [change] with no starting commit found, a warning says the list's
 #              shrink rule was not checked
+# FS11 [change] a brace on the line after the name is read; a function whose
+#              end the lint cannot find fails it, named — never goes unmeasured
 # FS8 [change] npm run lint and the CI lint job run it (and so judge the real
 #              code and list)
 set -uo pipefail
@@ -126,6 +128,14 @@ assert_eq "[FS6] tests/, a plugin's tests/ and legacy-DoNotUse/ are not read" "0
 # ── FS7 ──────────────────────────────────────────────────────────────────────
 _repo fs7; printf '%s\n' '# shrink only' '300|core/big.sh|big' 'oops' > "$R/$LIST"; _commit; _lint
 assert_contains "[FS7] a malformed entry fails, named" "$out" '"oops" is not'
+
+# ── FS11 ─────────────────────────────────────────────────────────────────────
+_repo fs11; mkdir -p "$R/core"
+{ printf 'nl()\n{\n'; for _i in $(seq 1 251); do printf '    : %s\n' "$_i"; done; printf '}\n'; } > "$R/core/nl.sh"
+{ printf 'tail_close() {\n'; for _i in $(seq 1 3); do printf '    : %s\n' "$_i"; done; printf '    return 0; }\n'; } > "$R/core/tc.sh"
+_commit; _lint
+assert_contains "[FS11] a brace on the line after the name is read" "$out" "core/nl.sh: nl is 254 lines"
+assert_contains "[FS11] a function whose end the lint cannot find fails it, named" "$out" "core/tc.sh: tail_close has no closing brace the lint can find"
 
 # ── FS9 ──────────────────────────────────────────────────────────────────────
 _repo fs9; _fn "$R/core/a.sh" a_fn 5; _fn "$R/core/b.sh" huge 400; _commit

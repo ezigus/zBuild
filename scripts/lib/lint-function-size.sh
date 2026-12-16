@@ -61,9 +61,19 @@ _rows=""
 if (( ${#_read[@]} )); then
     # shellcheck disable=SC2016  # the awk program is meant to be in single quotes
     _rows="$(cd "$ROOT" && awk '
-        FNR == 1 { top = 0; hd = "" }
+        # A function still open when its file ends has an end the lint cannot find.
+        function unclosed() { while (top > 0) { printf "%s|%s|open\n", pf, sn[top]; top-- } }
+        FNR == 1 { unclosed(); top = 0; hd = ""; pn = ""; pf = FILENAME }
         # A heredoc body is text, not code: skipped to its terminator.
         hd != "" { l = $0; if (hdtab) sub(/^\t+/, "", l); if (l == hd) hd = ""; next }
+        # `name()` alone, its brace on the next line at the same indent.
+        pn != "" { if (index($0, pi) == 1 && substr($0, length(pi) + 1) ~ /^[{(][ \t]*(#.*)?$/) {
+                       top++; sn[top] = pn; si[top] = pi; ss[top] = pl; sc[top] = (substr($0, length(pi) + 1, 1) == "(" ? ")" : "}"); pn = ""; next }
+                   pn = "" }
+        match($0, /^[ \t]*(function[ \t]+[A-Za-z_][A-Za-z0-9_:.-]*([ \t]*\(\))?|[A-Za-z_][A-Za-z0-9_:.-]*[ \t]*\(\))[ \t]*(#.*)?$/) {
+            pi = $0; sub(/[^ \t].*$/, "", pi)
+            pn = $0; sub(/^[ \t]*(function[ \t]+)?/, "", pn); sub(/[ \t(].*$/, "", pn); pl = FNR; next
+        }
         match($0, /^[ \t]*(function[ \t]+[A-Za-z_][A-Za-z0-9_:.-]*([ \t]*\(\))?|[A-Za-z_][A-Za-z0-9_:.-]*[ \t]*\(\))[ \t]*[{(][ \t]*(#.*)?$/) {
             ind = $0; sub(/[^ \t].*$/, "", ind)
             nm = $0; sub(/^[ \t]*(function[ \t]+)?/, "", nm); sub(/[ \t(].*$/, "", nm)
@@ -77,10 +87,15 @@ if (( ${#_read[@]} )); then
         match($0, /(^|[^<])<<-?[ \t]*["\047]?[A-Za-z_][A-Za-z0-9_]*["\047]?/) {
             w = substr($0, RSTART, RLENGTH); sub(/^[^<]*<</, "", w)
             hdtab = (substr(w, 1, 1) == "-"); sub(/^-?[ \t]*/, "", w); gsub(/["\047]/, "", w); hd = w
-        }' "${_read[@]}")" || { _lfn_fail "awk failed reading the code, so functions are not measured ($_ADR)."; exit 1; }
+        }
+        END { unclosed() }' "${_read[@]}")" || { _lfn_fail "awk failed reading the code, so functions are not measured ($_ADR)."; exit 1; }
 fi
 while IFS='|' read -r _p _f _n; do
     [[ -n "$_p" ]] || continue
+    if [[ "$_n" == open ]]; then
+        _lfn_fail "$_p: $_f has no closing brace the lint can find, so it is not measured. Put its closing } on a line of its own ($_ADR)."
+        continue
+    fi
     [[ -n "${_len[$_p|$_f]:-}" && "${_len[$_p|$_f]}" -ge "$_n" ]] || _len["$_p|$_f"]="$_n"
 done <<< "$_rows"
 
