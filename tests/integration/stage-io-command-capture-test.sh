@@ -12,6 +12,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 
 print_test_header "stage-io command-kind capture — hydrate's issue read (ADR-015 v2, #439)"
 setup_test_env "stage-io-command-int"
@@ -91,7 +93,8 @@ export ZBUILD_CURRENT_STAGE=intake
 # them with a second; this test is about the gh call's capture, so the model
 # answers at once.
 route_to_model() {
-    if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'; else printf 'RQGOAL: open — the goal\nsource: HYTEXT-1:1\n'; fi
+    [[ "$2" == *"THE REPOSITORY —"* ]] && { zb_test_repo_holds "$2"; return 0; }   # audit E: the repository check finds every requirement still needed
+    if [[ "$2" == *"check the list of requirements"* ]]; then zb_test_intake_holds "$2"; else printf 'RQGOAL: open — the goal\nsource: HYTEXT-1:1\n'; fi
 }
 
 STATE_DIR="$TEST_TEMP_DIR/intake-state"

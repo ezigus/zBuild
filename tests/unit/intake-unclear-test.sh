@@ -54,13 +54,16 @@ _RES="$ARTIFACT_DIR/intake-result.json"
 # gets CHECK_REPLY, then CHECK_REPLY_2. A failing writer: WRITE_RC.
 WRITE_REPLY=""; WRITE_REPLY_2=""; CHECK_REPLY=""; CHECK_REPLY_2=""; WRITE_RC=0
 route_to_model() {
+    [[ "$2" == *"THE REPOSITORY —"* ]] && { zb_test_repo_holds "$2"; return 0; }   # audit E: the repository check finds every requirement still needed
     local n w c; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/calls"
     printf '%s' "$2" > "$TEST_TEMP_DIR/prompt-$n"
     if [[ "$2" == *"check the list of requirements"* ]]; then
         c=$(( $(cat "$TEST_TEMP_DIR/checks" 2>/dev/null || echo 0) + 1 )); printf '%s' "$c" > "$TEST_TEMP_DIR/checks"
         printf '%s' "$2" > "$TEST_TEMP_DIR/check-$c"
-        if (( c == 1 )); then printf '%s\n' "$CHECK_REPLY"; else printf '%s\n' "${CHECK_REPLY_2:-$CHECK_REPLY}"; fi
+        # F15: holds on each requirement shown, beside what it finds.
+        if (( c == 1 )); then printf '%s\n\n' "$CHECK_REPLY"; else printf '%s\n\n' "${CHECK_REPLY_2:-$CHECK_REPLY}"; fi
+        zb_test_intake_holds "$2"
         return 0
     fi
     [[ "$WRITE_RC" -eq 0 ]] || return "$WRITE_RC"

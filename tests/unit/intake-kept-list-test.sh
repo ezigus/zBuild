@@ -46,9 +46,10 @@ set +e
 _REQ="$ARTIFACT_DIR/intake-records.json"; _LAST="$ARTIFACT_DIR/requirements.json"
 
 route_to_model() {
+    [[ "$2" == *"THE REPOSITORY —"* ]] && { zb_test_repo_holds "$2"; return 0; }   # audit E: the repository check finds every requirement still needed
     local n; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/calls"
-    if [[ "$2" == *"check the list of requirements"* ]]; then [[ -n "${CHECK_FAILS:-}" ]] && return 1; printf 'LOOP_COMPLETE\n'
+    if [[ "$2" == *"check the list of requirements"* ]]; then [[ -n "${CHECK_FAILS:-}" ]] && return 1; zb_test_intake_holds "$2"
     # A writer that finds its records already there has nothing to add.
     elif [[ "$2" == *"RQLINE-1: open"* ]]; then printf 'LOOP_COMPLETE\n'
     else printf 'RQLINE: open — Print each line once.\nsource: HYTEXT-1:2\n\nRQCODE: open — Keep the exit code.\nsource: HYTEXT-1:3\n'; fi

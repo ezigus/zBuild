@@ -274,6 +274,7 @@ Decided with the user 2026-12-14 (ADR-077, the audit D2/D3 amendment).
 
 ## Amendment 2026-12-15 (audit E, F15) — §1: intake's check only checks
 - **§1: intake's check never changes the list.** It raises a finding — `missing` (a requirement or limit the issue states that the list lacks, quoting the issue), `misread` (a listed item that says other than the issue), `not-asked` (an item no sentence of the issue asks for) — and the writing call fixes the list on its next turn, answering each. A check that writes a requirement is refused. The `NOT-A-REQUIREMENT:` line of the 2026-11-20 amendment is now a `not-asked` finding.
+- **§1: the check owes a status on every requirement.** Each open requirement gets `holds` or a finding about it. A reply that leaves one with neither is asked again once, naming each it owes; still none, intake is unusable. A finding of the check's left out for its quote (ADR-077, F14) is not judged: intake is unusable, and an earlier finding it would have raised again is not closed by it.
 
 ## Amendment 2026-12-15 (audit E) — §1: intake judges its list against the repository too
 
@@ -283,6 +284,7 @@ Decided with the user 2026-12-15. The 2026-11-26 amendment's stage of its own is
 
 - Amendment 2026-12-15 (audit E: the repository check is intake's third call) → `plugins/agent/intake/tests/intake-repo-check-test.sh` IC25 (after the words check; its outcome intake's), IC10 (only it reads files and git)
 - §1 amendment 2026-12-15 (audit E, F15: the check only checks) → `tests/unit/intake-requirements-model-test.sh` I2, I4; `tests/unit/limits-test.sh` LM1
+- §1 amendment 2026-12-15 (audit E, F15: a status on every requirement) → `tests/unit/intake-requirements-model-test.sh` I11 (asked again naming each owed, then unusable; a status on each passes), I12 (a finding left out for its quote: unusable, not judged), I13 (a left-out finding closes nothing)
 - Amendment 2026-12-03 (#2677) §1 (a limit is a requirement under intake's own prefix: its id since 2026-12-05, #2678; its record when intake moves to records) → `tests/unit/record-file-test.sh` F2 (a records file holds one prefix: a code of another is refused), `tests/unit/limits-test.sh`, `tests/unit/record-file-test.sh` F1 (#2678: a limit is a record of intake's)
 - §1 §3 amendment 2026-11-26 (#2629: an item the issue does not state; both ways) → `tests/unit/trace-rule-test.sh` T5, T4
 

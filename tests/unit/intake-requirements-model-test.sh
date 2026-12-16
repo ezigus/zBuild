@@ -25,6 +25,13 @@
 #             second turn ends intake unusable, naming it
 # I10 [change] (F15) a check that writes a requirement itself is asked again,
 #             then unusable: the check only judges
+# I11 [change] (F15) the check owes a status on every requirement: holds, or a
+#             finding about it; one with neither is asked for again, naming it,
+#             then intake ends unusable
+# I12 [change] (F14, F15) a check finding left out for its quote is not
+#             judged: intake ends unusable naming it, never passes
+# I13 [change] (F14) a finding raised again with a bad quote is left out, and
+#             never closes the finding it repeats
 # I5 [change] each call has one turn (intake's manifest: max_turns 1), so it
 #             cannot open the code
 # I6 [change] a call that fails ends intake with that call's outcome, so the
@@ -56,15 +63,21 @@ _reqs() { jq -r '[.records[]? | select(.kind == "requirement" and .state != "rem
 # The model: the writing call answers $WRITE_REPLY, the check $CHECK_REPLY;
 # FAIL_CALL=n makes call n fail with rc 124.
 # WRITE_REPLY_2 / CHECK_REPLY_2: each call's later answers (else the first).
-WRITE_REPLY=""; WRITE_REPLY_2=""; CHECK_REPLY="LOOP_COMPLETE"; CHECK_REPLY_2=""; FAIL_CALL=0
+WRITE_REPLY=""; WRITE_REPLY_2=""; CHECK_REPLY="HOLDS"; CHECK_REPLY_2=""; FAIL_CALL=0
 route_to_model() {
+    # Audit E: the repository check finds every requirement still needed; it is
+    # not one of the calls counted here.
+    [[ "$2" == *"THE REPOSITORY —"* ]] && { zb_test_repo_holds "$2"; return 0; }
     local n k; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/calls"
     printf '%s' "$2" > "$TEST_TEMP_DIR/prompt-$n"
     [[ "$FAIL_CALL" == "$n" ]] && return 124
-    k=write; [[ "$2" == *"check the list of requirements"* ]] && k=check
+    printf -v k '%s' write; [[ "$2" == *"check the list of requirements"* ]] && k=check
     printf 'x\n' >> "$TEST_TEMP_DIR/$k-calls"
     if [[ "$k" == check ]]; then
+        # HOLDS: a check that finds nothing wrong (F15: holds on each requirement).
+        local _cr="$CHECK_REPLY"; [[ "$(wc -l < "$TEST_TEMP_DIR/check-calls")" -gt 1 ]] && _cr="${CHECK_REPLY_2:-$CHECK_REPLY}"
+        [[ "$_cr" == HOLDS ]] && { zb_test_intake_holds "$2"; return 0; }
         if [[ "$(wc -l < "$TEST_TEMP_DIR/check-calls")" -gt 1 ]]; then printf '%s\n' "${CHECK_REPLY_2:-$CHECK_REPLY}"; else printf '%s\n' "$CHECK_REPLY"; fi
     elif [[ "$(wc -l < "$TEST_TEMP_DIR/write-calls")" -gt 1 ]]; then printf '%s\n' "${WRITE_REPLY_2:-$WRITE_REPLY}"
     else printf '%s\n' "$WRITE_REPLY"; fi
@@ -89,8 +102,8 @@ _set_gh_mock "Make the gate quieter" "$_body" 0
 # ── I1 / I3 / I4 ─────────────────────────────────────────────────────────────
 WRITE_REPLY=$'RQPRNT: open — Print each line once.\nsource: HYTEXT-1:3\n\nRQEXIT: open — Keep the exit code.\nsource: HYTEXT-1:4'
 # The check finds the third item missing: a finding, the list unchanged by it.
-CHECK_REPLY=$'RQMISS: open — the list misses the third item — ACCEPTED IF: a requirement in the issue\'s words for it\nkind: finding\ntype: missing\nquote: Say how many lines it printed.'
-CHECK_REPLY_2='LOOP_COMPLETE'
+CHECK_REPLY=$'RQMISS: open — the list misses the third item — ACCEPTED IF: a requirement in the issue\'s words for it\nkind: finding\ntype: missing\nquote: Say how many lines it printed.\n\nRQPRNT-1: holds — it holds\n\nRQEXIT-1: holds — it holds'
+CHECK_REPLY_2='HOLDS'
 WRITE_REPLY_2=$'RQCNT: open — Say how many lines it printed.\nsource: HYTEXT-1:5\n\nRQMISS-1: fixed — RQCNT is the third item'
 _intake
 assert_eq "[I1] intake passes" "pass" "$OUTCOME"
@@ -121,11 +134,34 @@ CHECK_REPLY_2="$CHECK_REPLY"; WRITE_REPLY_2=$'RQMISS-1: wrong — the third item
 _intake
 assert_eq "[I9] a finding the check still raises after the second turn: unusable" "unusable" "$OUTCOME"
 assert_contains "[I9] ...naming it" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)" "RQMISS-1"
-CHECK_REPLY=$'RQCNT: open — Say how many lines it printed.\nsource: HYTEXT-1:5'; CHECK_REPLY_2=""; WRITE_REPLY_2=""
+CHECK_REPLY=$'RQCNT: open — Say how many lines it printed.\nsource: HYTEXT-1:5\n\nRQPRNT-1: holds — it holds\n\nRQEXIT-1: holds — it holds'; CHECK_REPLY_2=""; WRITE_REPLY_2=""
 _intake
 assert_eq "[I10] a check that writes a requirement: asked again, then unusable" "3|unusable" "$(cat "$TEST_TEMP_DIR/calls")|$OUTCOME"
 assert_contains "[I10] ...saying the check only judges" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)" "never changes the list"
-CHECK_REPLY='LOOP_COMPLETE'
+CHECK_REPLY='HOLDS'
+
+# ── I11 / I12 / I13 ──────────────────────────────────────────────────────────
+WRITE_REPLY=$'RQPRNT: open — Print each line once.\nsource: HYTEXT-1:3\n\nRQEXIT: open — Keep the exit code.\nsource: HYTEXT-1:4\n\nRQCNT: open — Say how many lines it printed.\nsource: HYTEXT-1:5'
+WRITE_REPLY_2=""; CHECK_REPLY='LOOP_COMPLETE'; CHECK_REPLY_2=""
+_intake
+assert_contains "[I11] a check that states nothing is asked again, naming each requirement it owes" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-3" 2>/dev/null)" "RQEXIT-1 is owed an answer"
+assert_eq "[I11] ...still none: unusable" "unusable" "$OUTCOME"
+CHECK_REPLY=$'RQPRNT-1: holds — it holds\n\nRQEXIT-1: holds — it holds\n\nRQCNT-1: holds — it holds'
+_intake
+assert_eq "[I11] a status on each: intake passes" "pass" "$OUTCOME"
+WRITE_REPLY=$'RQPRNT: open — Print each line once.\nsource: HYTEXT-1:3\n\nRQEXIT: open — Keep the exit code.\nsource: HYTEXT-1:4'
+CHECK_REPLY=$'RQMISS: open — the list misses the count — ACCEPTED IF: a requirement for it\nkind: finding\ntype: missing\nquote: Report the count of printed lines.\n\nRQPRNT-1: holds — it holds\n\nRQEXIT-1: holds — it holds'
+_intake
+assert_eq "[I12] a missing finding left out for its quote: intake does not pass" "unusable" "$OUTCOME"
+assert_contains "[I12] ...naming what was not judged" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)" "not judged"
+CHECK_REPLY=$'RQMISS: open — the list misses the third item — ACCEPTED IF: a requirement for it\nkind: finding\ntype: missing\nquote: Say how many lines it printed.\n\nRQPRNT-1: holds — it holds\n\nRQEXIT-1: holds — it holds'
+CHECK_REPLY_2=$'RQMISX: open — the list still misses the count — ACCEPTED IF: a requirement for it\nkind: finding\ntype: missing\nquote: Report the count of printed lines.\n\nRQPRNT-1: holds — it holds\n\nRQEXIT-1: holds — it holds'
+WRITE_REPLY_2=$'RQMISS-1: wrong — the third item is not a requirement'
+_intake
+assert_eq "[I13] the first finding, raised again with a bad quote, is not closed by it" "open" \
+    "$(jq -r '.records[] | select(.id == "RQMISS-1") | .state' "$_REQ" 2>/dev/null)"
+assert_eq "[I13] ...and intake does not pass" "unusable" "$OUTCOME"
+CHECK_REPLY='HOLDS'; CHECK_REPLY_2=""; WRITE_REPLY_2=""
 
 # ── I5 ───────────────────────────────────────────────────────────────────────
 assert_eq "[I5] each call has one turn" "1" \
@@ -141,13 +177,13 @@ assert_eq "[I6] ...and no requirement is written" "" "$(_reqs .id 2>/dev/null)"
 # Behaviour, not text: an issue made only of checkboxes gets exactly the list
 # the model wrote — nothing scraped from the body joins it (review on #2446).
 _set_gh_mock "Checkbox issue" $'- [ ] first box\n- [x] second box' 0
-WRITE_REPLY=$'RQREAD: open — what the model read\nsource: HYTEXT-1:2'; CHECK_REPLY='LOOP_COMPLETE'
+WRITE_REPLY=$'RQREAD: open — what the model read\nsource: HYTEXT-1:2'; CHECK_REPLY='HOLDS'
 _intake
 assert_eq "[I7] the list is the model's alone; no checkbox is scraped into it" "what the model read" "$(_reqs .text '|')"
 
 # ── I8 ───────────────────────────────────────────────────────────────────────
 WRITE_REPLY=$'RQNCI: open — a CI status check\nsource: HYTEXT-1:2\nlimit: true'
-CHECK_REPLY='LOOP_COMPLETE'
+CHECK_REPLY='HOLDS'
 _intake
 assert_eq "[I8] an answer that breaks a rule twice: unusable" "unusable" "$OUTCOME"
 assert_contains "[I8] ...and the reason names the rule the last answer broke" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)" 'RQNCI is a limit, and a limit starts "Do not"'

@@ -43,7 +43,8 @@ source "$PLUGIN_DIR/plugin.sh"
 # issue the edit left to judge again it removes) and finds nothing missing; a
 # test about the list sets its own.
 route_to_model() {
-    if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'; return 0; fi
+    # Audit E, F15: the words check states holds on each requirement it is shown.
+    if [[ "$2" == *"check the list of requirements"* ]]; then zb_test_intake_holds "$2"; return 0; fi
     # Audit E: the repository check finds every requirement still needed.
     if [[ "$2" == *"THE REPOSITORY —"* ]]; then zb_test_repo_holds "$2"; return 0; fi
     local _p="$2" _t="HYTEXT-1"

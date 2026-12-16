@@ -72,7 +72,8 @@ _route_call_claude() {
     printf '%s\n\x1e\n' "$2" >> "$P"
     if [[ "$2" == *"Your job: check the list"* ]]; then
         n="$(grep -c 'Your job: check the list' "$P")"; (( n > ${#C[@]} )) && n=${#C[@]}
-        _ROUTE_RESPONSE="${C[n-1]}"
+        # F15: holds on each requirement the reply does not name.
+        _ROUTE_RESPONSE="${C[n-1]}"$'\n\n'"$(zb_test_intake_holds "$2" | grep -v -F -f <(grep -o '^RQ[A-Z0-9]*-[0-9]*' <<< "${C[n-1]}"; echo '@none@'))"
     else
         n="$(grep -c 'Your job: list every requirement' "$P")"; (( n > ${#W[@]} )) && n=${#W[@]}
         _ROUTE_RESPONSE="${W[n-1]}"

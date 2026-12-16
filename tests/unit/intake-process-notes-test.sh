@@ -44,10 +44,15 @@ assert_not_contains() {
 
 declare -a REPLY=()
 route_to_model() {
+    # Audit E: the repository check finds every requirement still needed.
+    [[ "$2" == *"THE REPOSITORY —"* ]] && { zb_test_repo_holds "$2"; return 0; }
     local n; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/calls"
     printf '%s' "$2" > "$TEST_TEMP_DIR/prompt-$n"
-    printf '%s\n' "${REPLY[$n]:-LOOP_COMPLETE}"
+    printf '%s\n\n' "${REPLY[$n]:-LOOP_COMPLETE}"
+    # F15: the words check holds on each requirement its reply does not name.
+    [[ "$2" == *"check the list of requirements"* ]] || return 0
+    zb_test_intake_holds "$2" | grep -v -F -f <(grep -o '^RQ[A-Z0-9]*-[0-9]*' <<< "${REPLY[$n]:-}"; echo '@none@')
     return 0
 }
 _intake() {

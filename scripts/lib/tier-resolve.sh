@@ -60,8 +60,8 @@ resolve_tier() {
     fi
 
     # 1. Operator override wins: ZBUILD_<ID>_TIER (ID uppercased, '-'→'_').
-    local env_name
-    env_name="ZBUILD_$(printf '%s' "$plugin_id" | tr '[:lower:]-' '[:upper:]_')_TIER"
+    local env_name="${plugin_id^^}"
+    env_name="ZBUILD_${env_name//-/_}_TIER"
     local tier="${!env_name:-}"
 
     # 2. Else the TEMPLATE's per-stage router.tier override (#1252, ADR-017 §8).

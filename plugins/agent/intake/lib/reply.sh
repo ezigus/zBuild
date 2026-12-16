@@ -60,10 +60,16 @@ _ireq_shown_v() {
 _ireq_view_v() {
     local -n _ivm="$1" _ivv="$2" _ivo="$4"; local _o _carry _rm
     _ivm=""; _ivv=""; _ivo=""
-    _o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg call "${5:-}" "$ZB_REC_JQ"'[.records[]? | select((.kind == "requirement" and (.state == "open" or .state == "rejudge"))
+    _o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg call "${5:-}" "$ZB_REC_JQ"'[.answers[]? | select(.state == "holds" and (.text | startswith("the repository: ") | not))] as $ans
+        | [.records[]? | select((.kind == "requirement" and (.state == "open" or .state == "rejudge"))
                     or (rec_isfinding and rec_live))] as $c
         | [($c | map(.id) | join(" ")),
-           ([$c[] | select(.state == "rejudge" or ($call == "write" and rec_isfinding and ((.fields.type // "") | IN("missing", "misread", "not-asked")))) | .id] | join(" ")),
+           # F15: the check owes a status on each open requirement it has not
+           # said holds on since its latest move (the holds of the repository check
+           # are its own).
+           ([$c[] | select(.state == "rejudge" or ($call == "write" and rec_isfinding and ((.fields.type // "") | IN("missing", "misread", "not-asked")))
+               or ($call == "check" and .kind == "requirement" and .state == "open"
+                   and (. as $r | any($ans[]; .id == $r.id and .after == ($r | rec_lastmove)) | not))) | .id] | join(" ")),
            ([.records[]? | select(.kind == "requirement" and .state == "removed")
              | "- \(.id) — \(rec_words) (removed: \([.history[] | select(.state == "removed")] | last | .why // ""))"] | join("\n"))]
         | join("\u001f")' "$3" 2>/dev/null)" || return 1
@@ -117,6 +123,10 @@ _ireq_take() {
     done <<< "$_ZB_REC_TAKE_NOTES"
     case "$rc" in
         0)  [[ "$call" == check ]] || return 0
+            if [[ -n "${_ZB_REC_HOLD_X[7]:-}" ]]; then
+                _INTAKE_REQ_OUTCOME=unusable; _INTAKE_REQ_WHY="not judged: ${_ZB_REC_HOLD_X[7]} — ${_ZB_REC_TAKE_NOTES//$'\n'/; }"
+                return 1
+            fi
             _ireq_check_close "$file" && return 0
             _ireq_broken 1 "$file" "the check's findings could not be closed" ;;
         4)  local _rv _rr
@@ -260,14 +270,18 @@ _ireq_hold() {
     done <<< "${_ZB_REC_HOLD_X[4]:-}"
     # The check's findings quote the issue's words (F14: one that does not is
     # left out, with a note; not-asked needs no quote).
+    local left=""
     while IFS=$'\x1f' read -r l code text q; do
         [[ -n "$code" ]] || continue
-        if [[ -z "$q" && "$text" != not-asked ]]; then zb_rec_hold_leave "$l" "$code has no quote: quote: <the issue's words>"
+        if [[ -z "$q" && "$text" != not-asked ]]; then zb_rec_hold_leave "$l" "$code has no quote: quote: <the issue's words>"; left+="${left:+ }$code"
         elif [[ -n "$q" ]] && ! _zb_unclear_words_hold "$_IREQ_ISSUE" "$q"; then
-            zb_rec_hold_leave "$l" "$code quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"
+            zb_rec_hold_leave "$l" "$code quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"; left+="${left:+ }$code"
         fi
     done <<< "${_ZB_REC_HOLD_X[5]:-}"
     zb_rec_hold_leave_apply
+    # F14, F15: a finding of the check's left out is not judged: the try
+    # cannot pass, and closes nothing (kept with the reply, [7]).
+    _ZB_REC_HOLD_X[7]="$left"
     return 0
 }
 

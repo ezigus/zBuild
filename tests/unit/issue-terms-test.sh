@@ -59,7 +59,8 @@ _intake_list() {
       # shellcheck source=../../plugins/agent/intake/plugin.sh
       source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
       route_to_model() {
-          if [[ "$2" == *"Your job: check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
+          [[ "$2" == *"THE REPOSITORY —"* ]] && { zb_test_repo_holds "$2"; return 0; }   # audit E: the repository check finds every requirement still needed
+          if [[ "$2" == *"Your job: check the list of requirements"* ]]; then zb_test_intake_holds "$2"
           else printf '%s\n' "$REPLY"; fi
       }
       mkdir -p "$1"

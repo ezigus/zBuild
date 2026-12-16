@@ -70,10 +70,13 @@ _intake_list() {
       export _LW="$2" _LC="$3" _LR="${4:-}"
       : > "$TEST_TEMP_DIR/ic"; rm -f "$TEST_TEMP_DIR/ic-checked"
       route_to_model() {
+          [[ "$2" == *"THE REPOSITORY —"* ]] && { zb_test_repo_holds "$2"; return 0; }   # audit E: the repository check finds every requirement still needed
           local n; n=$(( $(grep -c . "$TEST_TEMP_DIR/ic") + 1 )); printf 'x\n' >> "$TEST_TEMP_DIR/ic"
           printf '%s' "$2" > "$TEST_TEMP_DIR/ip-$n"
           if [[ "$2" == *"Your job: check the list of requirements"* ]]; then
-              if [[ -e "$TEST_TEMP_DIR/ic-checked" ]]; then printf 'LOOP_COMPLETE\n'; else : > "$TEST_TEMP_DIR/ic-checked"; printf '%s\n' "$_LC"; fi
+              # F15: holds on each requirement shown, beside what it finds.
+              if [[ -e "$TEST_TEMP_DIR/ic-checked" ]]; then zb_test_intake_holds "$2"; else : > "$TEST_TEMP_DIR/ic-checked"; printf '%s\n\n' "$_LC"
+                  zb_test_intake_holds "$2" | grep -v -F -f <(grep -o '^[A-Z0-9]*-[0-9]*' <<< "$_LC"); fi   # those it did not answer
           elif [[ -n "$_LR" && "$n" -gt 1 ]]; then printf '%s\n' "$_LR"
           else printf '%s\n' "$_LW"; fi
       }

@@ -68,10 +68,11 @@ _REQ="$ARTIFACT_DIR/intake-records.json"
 # same); the check finds nothing (F15: it never changes the list).
 WRITE_REPLY=""; WRITE_REPLY_2=""
 route_to_model() {
+    [[ "$2" == *"THE REPOSITORY —"* ]] && { zb_test_repo_holds "$2"; return 0; }   # audit E: the repository check finds every requirement still needed
     local n; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/calls"
     printf '%s' "$2" > "$TEST_TEMP_DIR/prompt-$n"
-    if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
+    if [[ "$2" == *"check the list of requirements"* ]]; then zb_test_intake_holds "$2"
     elif (( n == 1 )); then printf '%s\n' "$WRITE_REPLY"
     else printf '%s\n' "${WRITE_REPLY_2:-$WRITE_REPLY}"; fi
     return 0

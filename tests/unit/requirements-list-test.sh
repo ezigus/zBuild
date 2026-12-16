@@ -55,7 +55,8 @@ _REQ="$ARTIFACT_DIR/intake-records.json"
 # #2445: a model writes the list (tests/unit/intake-requirements-model-test.sh
 # covers how); here, its two requirements are numbered by the engine.
 route_to_model() {
-    if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
+    [[ "$2" == *"THE REPOSITORY —"* ]] && { zb_test_repo_holds "$2"; return 0; }   # audit E: the repository check finds every requirement still needed
+    if [[ "$2" == *"check the list of requirements"* ]]; then zb_test_intake_holds "$2"
     else printf 'RQLIST: open — Test: intake writes the list. Fails on main.\nsource: HYTEXT-1:2\n\nRQLBL: open — the SPEC-2 label in tests/x-test.sh still passes\nsource: HYTEXT-1:3\n'; fi
 }
 _set_gh_mock "One list of requirements" "1. Test: intake writes the list. Fails on main.
