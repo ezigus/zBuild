@@ -28,5 +28,7 @@ core/pipeline/cycle-events.sh
 core/pipeline/cycle-progress.sh
 core/pipeline/cycle-state.sh
 core/pipeline/cycle-run.sh
+core/pipeline/cycle-member.sh
+core/pipeline/cycle-member-run.sh
 core/dispatch/*.sh
 config/event-schema.json
