@@ -9,7 +9,7 @@
 1458|core/output/stage-io.sh
 2455|core/pipeline/runner.sh
 676|core/pipeline/verdict.sh
-650|core/plugin-registry/manifest-validation.sh
+642|core/plugin-registry/manifest-validation.sh
 1981|core/router/route.sh
 508|plugins/agent/validate/tests/validate-test.sh
 558|scripts/lib/artifact-render.sh
