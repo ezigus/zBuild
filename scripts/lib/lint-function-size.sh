@@ -70,14 +70,18 @@ if (( ${#_read[@]} )); then
         pn != "" { if (index($0, pi) == 1 && substr($0, length(pi) + 1) ~ /^[{(][ \t]*(#.*)?$/) {
                        top++; sn[top] = pn; si[top] = pi; ss[top] = pl; sc[top] = (substr($0, length(pi) + 1, 1) == "(" ? ")" : "}"); pn = ""; next }
                    pn = "" }
-        match($0, /^[ \t]*(function[ \t]+[A-Za-z_][A-Za-z0-9_:.-]*([ \t]*\(\))?|[A-Za-z_][A-Za-z0-9_:.-]*[ \t]*\(\))[ \t]*(#.*)?$/) {
+        match($0, /^[ \t]*(function[ \t]+[^] \t()=;|&<>{}$"\047`[]+([ \t]*\(\))?|[^] \t()=;|&<>{}$"\047`[]+[ \t]*\(\))[ \t]*(#.*)?$/) {
             pi = $0; sub(/[^ \t].*$/, "", pi)
             pn = $0; sub(/^[ \t]*(function[ \t]+)?/, "", pn); sub(/[ \t(].*$/, "", pn); pl = FNR; next
         }
-        match($0, /^[ \t]*(function[ \t]+[A-Za-z_][A-Za-z0-9_:.-]*([ \t]*\(\))?|[A-Za-z_][A-Za-z0-9_:.-]*[ \t]*\(\))[ \t]*[{(][ \t]*(#.*)?$/) {
+        match($0, /^[ \t]*(function[ \t]+[^] \t()=;|&<>{}$"\047`[]+([ \t]*\(\))?|[^] \t()=;|&<>{}$"\047`[]+[ \t]*\(\))[ \t]*[{(]([ \t]|$)/) {
+            # A one-line function (its body closed on the same line) is not measured.
+            if ($0 ~ /[ \t;&][})][ \t]*(#.*)?$/) next
             ind = $0; sub(/[^ \t].*$/, "", ind)
             nm = $0; sub(/^[ \t]*(function[ \t]+)?/, "", nm); sub(/[ \t(].*$/, "", nm)
-            op = $0; sub(/[ \t]*(#.*)?$/, "", op); op = substr(op, length(op), 1)
+            op = $0; sub(/^[ \t]*(function[ \t]+)?[^ \t(]+([ \t]*\(\))?[ \t]*/, "", op); op = substr(op, 1, 1)
+            # A `( … )` body follows `()`; `function name(` is awk text, not bash.
+            if (op == "(" && $0 !~ /\(\)[ \t]*\(/) next
             top++; sn[top] = nm; si[top] = ind; ss[top] = FNR; sc[top] = (op == "(" ? ")" : "}"); next
         }
         top > 0 && index($0, si[top] sc[top]) == 1 && substr($0, length(si[top]) + 2, 1) !~ /[A-Za-z0-9_]/ {

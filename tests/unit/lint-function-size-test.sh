@@ -26,6 +26,7 @@
 #              shrink rule was not checked
 # FS11 [change] a brace on the line after the name is read; a function whose
 #              end the lint cannot find fails it, named — never goes unmeasured
+# FS12 [change] code after the opening brace, and any name bash accepts, are read
 # FS8 [change] npm run lint and the CI lint job run it (and so judge the real
 #              code and list)
 set -uo pipefail
@@ -136,6 +137,18 @@ _repo fs11; mkdir -p "$R/core"
 _commit; _lint
 assert_contains "[FS11] a brace on the line after the name is read" "$out" "core/nl.sh: nl is 254 lines"
 assert_contains "[FS11] a function whose end the lint cannot find fails it, named" "$out" "core/tc.sh: tail_close has no closing brace the lint can find"
+
+# ── FS12 ─────────────────────────────────────────────────────────────────────
+_repo fs12; mkdir -p "$R/core"
+{ printf 'same_line() { local x=1\n'; for _i in $(seq 1 251); do printf '    : %s\n' "$_i"; done; printf '}\n'
+  printf 'odd@name() {\n'; for _i in $(seq 1 251); do printf '    : %s\n' "$_i"; done; printf '}\n'
+  printf 'one_liner() { a; b; }\n'
+  printf 'prog=%s\n' "'"; printf '    function awk_fn(    i, k) {\n        return 1\n    }\n'; printf '%s\n' "'"
+} > "$R/core/shapes.sh"; _commit; _lint
+assert_contains "[FS12] code after the opening brace is read" "$out" "core/shapes.sh: same_line is 253 lines"
+assert_contains "[FS12] any name bash accepts is read" "$out" "core/shapes.sh: odd@name is 253 lines"
+assert_eq "[FS12] a one-line function is still not measured, nor left open" "" "$(grep -E 'one_liner' <<< "$out")"
+assert_eq "[FS12] an awk \`function name(\` in a string is not read as bash" "" "$(grep -E 'awk_fn' <<< "$out")"
 
 # ── FS9 ──────────────────────────────────────────────────────────────────────
 _repo fs9; _fn "$R/core/a.sh" a_fn 5; _fn "$R/core/b.sh" huge 400; _commit
