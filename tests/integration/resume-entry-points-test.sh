@@ -32,7 +32,6 @@ source "$REPO_ROOT/core/state/artifact-persist.sh"
 
 print_test_header "resume-entry-points — all resume paths rehydrate artifacts (#1805)"
 setup_test_env "resume-entry-points-1805"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 # Common mock plugins for all three paths.
 mock_plugin_factory "intake" "agent" 0 >/dev/null
@@ -121,7 +120,6 @@ set +e
     ZBUILD_EVENTS_DIR="$P1_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$P1_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage \
@@ -220,7 +218,6 @@ set +e
     ZBUILD_EVENTS_DIR="$P2_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$P2_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage ) \
@@ -315,7 +312,6 @@ set +e
     ZBUILD_EVENTS_DIR="$P3_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$P3_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$ZBUILD_CLI" pipeline resume \
@@ -399,7 +395,6 @@ set +e
     ZBUILD_EVENTS_DIR="$_S13_EP_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$_S13_EP_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     ZBUILD_CYCLES_ENABLED=1 \
     PATH="$PATH" HOME="$HOME" \

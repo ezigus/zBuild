@@ -23,7 +23,6 @@ source "$REPO_ROOT/core/state/run-cap.sh"
 
 print_test_header "run cap through the runner (#1932)"
 setup_test_env "run-cap-runner"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 export ZBUILD_STATE_ROOT="$TEST_TEMP_DIR/root"

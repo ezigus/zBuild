@@ -54,7 +54,6 @@ _drive() {
         export ZBUILD_DATA_ROOT="$TEST_TEMP_DIR/data"
         export ZBUILD_RUN_ROOT="$TEST_TEMP_DIR/runroot"
         export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
-        export ZBUILD_CONTRACT_VALIDATOR=warn
         export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
         export ZBUILD_NO_ISSUE_LOCK=1
         export ZBUILD_RUN_ID="r-${_issue}"

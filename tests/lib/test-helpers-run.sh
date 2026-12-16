@@ -170,7 +170,8 @@ zb_test_id_prefix() {
 }
 
 # ── mock_plugin_factory ───────────────────────────────────────────────────────
-# Creates a minimal valid stage plugin directory under $TEST_TEMP_DIR/plugins/.
+# Creates a minimal valid stage plugin directory under $TEST_TEMP_DIR/plugins/,
+# with stand-ins for the always-run stages' plugins (zb_test_end_stages).
 # Prints the directory path to stdout.
 #
 # #1850/#2366: a stage that leaves no readable result has failed. So the mock
@@ -182,6 +183,7 @@ zb_test_id_prefix() {
 mock_plugin_factory() {
     local id="$1" kind="${2:-agent}" exit_code="${3:-0}" platform="${4:-}" version="${5:-0.0.1}"
     local dir="$TEST_TEMP_DIR/plugins/$kind/$id"
+    [[ -L "$dir" ]] && unlink "$dir"   # a stand-in (zb_test_end_stages) gives way to the test's own
     mkdir -p "$dir"
     fixture_link_personas "$TEST_TEMP_DIR/plugins"
     local fn; fn="${id//-/_}_run"
@@ -210,6 +212,12 @@ outputs:
     format: json
     required: true
     primary: true
+  - id: ${id//-/_}_summary
+    path: \${artifact_dir}/${id}-summary.md
+    type: ${id}-summary.md@1
+    format: markdown
+    required: false
+    summary: true
 EOF
     local _outcome=pass _srl
     [[ "$exit_code" -ne 0 ]] && _outcome=broken
@@ -223,7 +231,11 @@ ${fn}() {
     return $exit_code
 }
 EOF
-    zb_test_stages "$TEST_TEMP_DIR/plugins"
+    # The always-run stages' plugins (persist, release): the engine refuses a
+    # run whose stage no plugin runs (always on since audit F25). Making them
+    # writes every stage file too (zb_test_stages), so it is done once.
+    if [[ -e "$TEST_TEMP_DIR/plugins/tool/persist" ]]; then zb_test_stages "$TEST_TEMP_DIR/plugins"
+    else zb_test_end_stages "$TEST_TEMP_DIR/plugins" >/dev/null; fi
     printf '%s\n' "$dir"
 }
 

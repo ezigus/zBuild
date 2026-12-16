@@ -34,7 +34,6 @@ setup_test_env "full-pipeline-seq-cardinal"
 # issue's state branch. Only identity positions and the strings DERIVED from
 # them are swept — a bare number elsewhere is not an identity.
 _ZB_ID="$(zb_test_issue)"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 STATE_DIR="$TEST_TEMP_DIR/state"
@@ -90,7 +89,6 @@ zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
     ZBUILD_CYCLES_ENABLED=0 \
     ZBUILD_SEQ_LABEL_LOG="$LABEL_LOG" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template runner-state-dir-minimal --issue "$_ZB_ID" ) >/dev/null 2>&1
 rc=$?

@@ -191,7 +191,7 @@ print_test_section "C5: a word the provider cannot supply refuses the run at sta
 _C5="$(
     # shellcheck source=../../core/pipeline/runner.sh
     source "$REPO_ROOT/core/pipeline/runner.sh" >/dev/null 2>&1
-    _pf() { ( unset ZBUILD_CONTRACT_VALIDATOR _TPL_SOURCE_FILE; _runner_validate_startup_preflight 2>&1; printf 'rc=%s' "$?" ); }
+    _pf() { ( unset _TPL_SOURCE_FILE; _runner_validate_startup_preflight 2>&1; printf 'rc=%s' "$?" ); }
     printf 'CLEAN:%s\n' "$(_pf)"
     _mk_plugin mcpuser '  main: [read-files, mcp]
 ' "$ZBUILD_REPO_ROOT/.zbuild/plugins" >/dev/null

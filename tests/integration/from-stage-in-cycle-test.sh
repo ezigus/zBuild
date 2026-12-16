@@ -33,7 +33,6 @@ DISPATCH_LOG="$TEST_TEMP_DIR/dispatched.log"
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_CYCLES_ENABLED=1
-export ZBUILD_CONTRACT_VALIDATOR=warn
 export ZBUILD_VISION_GATE=off
 export ZBUILD_DISPATCH_LOG="$DISPATCH_LOG"
 
@@ -56,9 +55,16 @@ requires:
   core:
     - redaction
 outputs:
+  - id: ${id}_summary
+    path: \${artifact_dir}/$id-summary.md
+    type: $id-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: ${id}_result
     path: \${artifact_dir}/${id}-result.json
-    type: json
+    type: ${id}-result.json@1
+    format: json
     required: true
     primary: true
 EOF

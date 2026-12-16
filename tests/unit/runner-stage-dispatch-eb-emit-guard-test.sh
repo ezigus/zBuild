@@ -70,7 +70,6 @@ _drive_with_failing_eb() {
         export ZBUILD_STATE_DIR="$_tmp/state"; mkdir -p "$ZBUILD_STATE_DIR"
         export ZBUILD_STATE_FILE="$ZBUILD_STATE_DIR/pipeline-state.json"
         export ZBUILD_CYCLES_ENABLED=1
-        export ZBUILD_CONTRACT_VALIDATOR=warn
         export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
         # shellcheck disable=SC1091
         cd "$_ZB_REPO" || exit 1

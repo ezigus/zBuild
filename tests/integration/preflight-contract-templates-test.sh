@@ -52,8 +52,7 @@ for _tpl in simple deployed; do
     set +e
     # Capture the validator's diagnostic so a failure names the stranded
     # stage/input (the whole point of this guard) rather than just "expected 0".
-    _cv_out="$(ZBUILD_CONTRACT_VALIDATOR=enforce \
-        _contract_validate_pipeline "$_stages_nl" "$REPO_ROOT/plugins" "$_sf" 2>&1)"
+    _cv_out="$(_contract_validate_pipeline "$_stages_nl" "$REPO_ROOT/plugins" "$_sf" 2>&1)"
     _rc=$?
     set -e
     if [[ "$_rc" -eq 0 ]]; then

@@ -166,6 +166,22 @@ assert_eq "[OF4] a dispatch whose records output is not standard fails, marked u
 assert_contains "[OF4] ...with plugin.artifact.malformed" "$(cat "$TEST_TEMP_DIR/ev3.jsonl")" '"plugin.artifact.malformed"'
 assert_contains "[OF4] ...and plugin.records.put_back, saying how" "$(jq -r 'select(.type=="plugin.records.put_back") | .data.how' "$TEST_TEMP_DIR/ev3.jsonl" 2>/dev/null)" "moved aside"
 
+print_test_section "OF7: the types checked are the ones config/output-types.json lists"
+# Audit F24/D8 (#2745): the engine checks only the declared standard types, and
+# those are what output-types.json lists — every one, and no other (a stage's
+# v2 result is checked by the result reader). Each is declared once, empty.
+OT="${OF7_OUTPUT_TYPES:-$REPO_ROOT/config/output-types.json}"
+P6="$TEST_TEMP_DIR/of6/manifest.yaml"; A6="$TEST_TEMP_DIR/of6/art"; mkdir -p "$A6"
+{ printf 'id: of6\nkind: tool\noutputs:\n'
+  _n=0; while IFS= read -r _t; do _n=$((_n + 1))
+      printf '  - id: o%s\n    path: "${artifact_dir}/o%s"\n    type: %s\n' "$_n" "$_n" "$_t"; : > "$A6/o$_n"
+  done < <(jq -r '.types | keys[] | select(. != "result.json@2")' "$OT"; printf 'other-thing.json@1\n')
+} > "$P6"
+_of6=""; output_format_problems_v _of6 "$P6" "$TEST_TEMP_DIR/of6" "$A6" 2>/dev/null
+assert_eq "[OF7] each type the list names is checked; another type is not" \
+    "$(jq -r '.types | keys[] | select(. != "result.json@2")' "$OT" | sort | tr '\n' ' ')" \
+    "$(cut -f2 <<< "$_of6" | sed '/^$/d' | sort | tr '\n' ' ')"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

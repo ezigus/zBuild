@@ -271,7 +271,6 @@ else
         ZBUILD_EVENT_SCHEMA="$_E2E_S4_INSTALL/config/event-schema.json" \
         ZBUILD_PLUGINS_ROOT="$_E2E_S4_INSTALL/plugins" \
         ZBUILD_ORCHESTRATOR_BACKEND=bash-parallel \
-        ZBUILD_CONTRACT_VALIDATOR=warn \
         ZBUILD_CYCLES_ENABLED=0 \
         ZBUILD_VISION_GATE=off \
         bash "$_E2E_S4_INSTALL/core/pipeline/runner.sh" \
@@ -341,7 +340,6 @@ else
         ZBUILD_EVENT_SCHEMA="$_E2E_S10_INSTALL/config/event-schema.json" \
         ZBUILD_PLUGINS_ROOT="$_E2E_S10_INSTALL/plugins" \
         ZBUILD_ORCHESTRATOR_BACKEND=bash-parallel \
-        ZBUILD_CONTRACT_VALIDATOR=warn \
         ZBUILD_CYCLES_ENABLED=0 \
         ZBUILD_VISION_GATE=off \
         bash "$_E2E_S10_INSTALL/core/pipeline/runner.sh" \

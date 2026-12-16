@@ -32,7 +32,8 @@ print_test_header "cycle fall-through → review → pipeline=failed (#527)"
 setup_test_env "cycle-fallthrough-527"
 # The fixture's leaf after the loop, review, is a stage of its own (ADR-078).
 zb_test_stages_root
-printf 'id: review\nruns: build\nid_prefix: RV\n' > "$ZBUILD_STAGES_ROOT/review.yaml"
+# shellcheck disable=SC2016  # ${artifact_dir} is the stage file's
+printf 'id: review\nruns: build\nid_prefix: RV\noutputs:\n  - id: review_summary\n    path: ${artifact_dir}/review-summary.md\n    type: review-summary.md@1\n    format: markdown\n    required: false\n    summary: true\n' > "$ZBUILD_STAGES_ROOT/review.yaml"
 
 # #1921 follow-up: the runner resolves repo_root from CWD, so an in-process
 # `main` snapshots into whatever repository the test stands in. These files used
@@ -55,7 +56,6 @@ _ZB_REPO="$(zb_test_repo btc-fallthrough)"
 # events location (runner.sh L887) — events land in the case's own events dir.
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_CYCLES_ENABLED=1
-export ZBUILD_CONTRACT_VALIDATOR=warn
 export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/_source_once_events"
 # runner.sh runs `set -e`; isolate the one-time source so a transient nonzero

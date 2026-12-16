@@ -42,7 +42,6 @@ fixture_link_personas "$PLUGINS_ROOT"
 STATE_DIR="$TEST_TEMP_DIR/state"
 EVENTS_JSONL="$TEST_TEMP_DIR/events/events.jsonl"
 
-export ZBUILD_CONTRACT_VALIDATOR=warn
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
 export ZBUILD_STATE_DIR="$STATE_DIR"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
@@ -71,11 +70,17 @@ requires:
   core: [event-bus]
 provides:
   result_contract: 3
-inputs: []
 outputs:
+  - id: ${PLUGIN_ID}_summary
+    path: \${artifact_dir}/$PLUGIN_ID-summary.md
+    type: $PLUGIN_ID-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: rbl_out
     path: \${artifact_dir}/rbl-result.json
-    type: json
+    type: rbl-out.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -92,6 +97,7 @@ rbl_provider_run() {
 EOF
 
 OVERLAY_REPO="$(setup_git_temp_repo rbl-overlay-repo)"
+zb_test_end_stages "$PLUGINS_ROOT"   # the always-run stages run (audit F25)
 install_template_overlay "$OVERLAY_REPO" leaf-role-bound
 
 rm -f "$EVENTS_JSONL" "$STATE_DIR/pipeline-state.json"

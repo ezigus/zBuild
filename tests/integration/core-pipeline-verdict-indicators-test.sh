@@ -22,7 +22,6 @@ setup_test_env "verdict-indicators"
 _ZB_ID="$(zb_test_issue)"
 # Wave 12-E (#664): default is enforce. Stub plugins used here lack honest
 # inputs/outputs blocks; opt out — this suite tests verdict indicators.
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 STATE_DIR="$TEST_TEMP_DIR/state"
@@ -65,7 +64,6 @@ EOF
         printf 'provides:\n  result_contract: 3\n'
         [[ -n "$role" ]] && printf '  role: %s\n' "$role"
         cat <<EOF
-inputs: []
 outputs:
   - id: ${id}_out
     path: \${artifact_dir}/$out_rel
@@ -73,6 +71,12 @@ outputs:
     format: json
     required: true
     primary: true
+  - id: ${id}_summary
+    path: \${artifact_dir}/${id}-summary.md
+    type: ${id}-summary.md@1
+    format: markdown
+    required: false
+    summary: true
 EOF
     } > "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<EOF
@@ -104,6 +108,7 @@ _install_verdict_fixture() {
 _run_pipeline_template() {
     rm -f "$EVENTS_JSONL" "$STATE_DIR/pipeline-state.json"
     zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
+    zb_test_end_stages "$PLUGINS_ROOT"   # the always-run stages run (audit F25)
     ( cd "$VERDICT_OVERLAY_REPO" && bash "$RUNNER" --issue "$_ZB_ID" --template "$1" ) \
         2>"$TEST_TEMP_DIR/runner.err" >/dev/null
 }

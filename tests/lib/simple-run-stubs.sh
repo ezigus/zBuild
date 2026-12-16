@@ -38,13 +38,21 @@ provides:
   role: designer
   result_contract: 3
 outputs:
+  - id: design_summary
+    path: ${artifact_dir}/design-summary.md
+    type: design-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: design_out
     path: ${artifact_dir}/design.md
-    type: text/markdown
+    type: design-out.md@1
+    format: markdown
     required: true
   - id: design_result
     path: ${artifact_dir}/design-verdict.json
-    type: json
+    type: design-result.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -77,9 +85,16 @@ provides:
   role: planner
   result_contract: 3
 outputs:
+  - id: plan_summary
+    path: ${artifact_dir}/plan-summary.md
+    type: plan-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: plan_out
     path: ${artifact_dir}/plan.json
-    type: json
+    type: plan-out.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -116,9 +131,16 @@ provides:
   role: acceptance_gate
   result_contract: 3
 outputs:
+  - id: acceptance_gate_summary
+    path: ${artifact_dir}/acceptance-gate-summary.md
+    type: acceptance-gate-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: gate_result
     path: ${artifact_dir}/acceptance-gate-result.json
-    type: json
+    type: gate-result.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -168,9 +190,16 @@ provides:
   role: design_gate
   result_contract: 3
 outputs:
+  - id: design_gate_summary
+    path: ${artifact_dir}/design-gate-summary.md
+    type: design-gate-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: design_gate_out
     path: ${artifact_dir}/design-gate.json
-    type: json
+    type: design-gate-out.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -210,9 +239,16 @@ provides:
   role: gate_aggregator
   result_contract: 3
 outputs:
+  - id: gate_aggregator_summary
+    path: ${artifact_dir}/gate-aggregator-summary.md
+    type: gate-aggregator-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: gate_aggregator_out
     path: ${artifact_dir}/gate-aggregator.json
-    type: json
+    type: gate-aggregator-out.json@1
+    format: json
     required: true
     primary: true
 EOF

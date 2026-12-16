@@ -43,7 +43,7 @@ export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"
 export ZBUILD_STATE_DIR="$TEST_TEMP_DIR/state"
 export ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
-export ZBUILD_CYCLES_ENABLED=1 ZBUILD_CONTRACT_VALIDATOR=warn
+export ZBUILD_CYCLES_ENABLED=1
 LOG="$TEST_TEMP_DIR/dispatch.log"; export LOG
 
 # _wp <id> <PX> <records block or ""> <body> — a plugin the runner dispatches.
@@ -53,8 +53,8 @@ _wp() {
         printf 'id: %s\nname: Waits test %s\nkind: agent\nversion: 0.0.1\nid_prefix: %s\n' "$1" "$1" "$2"
         [[ -z "$3" ]] || printf 'records:\n%s\n' "$3"
         # shellcheck disable=SC2016  # ${artifact_dir} is the manifest's
-        printf 'hooks:\n  run: w_%s_run\nrequires:\n  core:\n    - redaction\nprovides:\n  result_contract: 3\noutputs:\n  - id: %s_result\n    path: ${artifact_dir}/%s-result.json\n    type: json\n    required: true\n    primary: true\n' \
-            "${1//-/_}" "${1//-/_}" "$1"
+        printf 'hooks:\n  run: w_%s_run\nrequires:\n  core:\n    - redaction\nprovides:\n  result_contract: 3\noutputs:\n  - id: %s_result\n    path: ${artifact_dir}/%s-result.json\n    type: %s-result.json@1\n    format: json\n    required: true\n    primary: true\n  - id: %s_summary\n    path: ${artifact_dir}/%s-summary.md\n    type: %s-summary.md@1\n    format: markdown\n    required: false\n    summary: true\n' \
+            "${1//-/_}" "${1//-/_}" "$1" "$1" "${1//-/_}" "$1" "$1"
         # shellcheck disable=SC2016
         [[ -z "$3" ]] || printf '  - id: %s_records\n    path: ${artifact_dir}/%s-records.json\n    type: records.json@2\n    format: json\n    required: false\n' "$1" "$1"
     } > "$d/manifest.yaml"

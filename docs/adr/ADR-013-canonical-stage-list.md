@@ -330,7 +330,7 @@ linear dispatch is byte-identical to today (regression-locked in
 - [ARCHITECTURE.md §3](../ARCHITECTURE.md#3-data-flow-a-zbuild-pipeline-start-traversal) — data flow traversal
 - [KEEPERS.md §A](../KEEPERS.md#section-a--pipeline--stage-composition-verified) — stage dispatch and CQ 4-plugin migration
 - [ARCHITECTURE.md §2](../ARCHITECTURE.md#2-plugin-contract) — plugin contract, fail-closed scanner ("absent evidence IS blocking evidence")
-- [ADR-001 §Fail-closed scanner contract](ADR-001-plugin-contract.md#fail-closed-scanner-contract) — synthetic blocking finding when declared artifact is missing after exit 0
+- [ADR-001 §Fail-closed scanner contract](ADR-001-plugin-contract.md#fail-closed-scanner-contract) — a declared artifact missing after exit 0 breaks the try (the synthetic findings file is gone, audit F26 2026-12-15)
 - [ADR-003](ADR-003-models-as-data.md) — tier ordinals T0–T4
 - [ADR-004](ADR-004-redaction-chokepoint.md) — redaction chokepoint, scope-manifest.md
 - [ADR-006](ADR-006-resume-contract.md) — resume semantics, stage status persistence

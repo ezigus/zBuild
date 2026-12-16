@@ -29,7 +29,6 @@ setup_test_env "pipeline-resume"
 _ZB_ID="$(zb_test_issue)"
 # Wave 12-E (#664): default is enforce. Stub plugins used here lack honest
 # inputs/outputs blocks; opt out — this suite tests resume policy.
-export ZBUILD_CONTRACT_VALIDATOR=warn
 STATE_FILE="$TEST_TEMP_DIR/state/pipeline-state.json"
 mkdir -p "$(dirname "$STATE_FILE")"
 
@@ -203,6 +202,12 @@ requires:
 provides:
   result_contract: 3
 outputs:
+  - id: ${_plugin}_summary
+    path: \${artifact_dir}/$_plugin-summary.md
+    type: $_plugin-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: ${_fn}_result
     path: \${artifact_dir}/${_plugin}-result.json
     type: ${_plugin}-result.json@1
@@ -224,6 +229,7 @@ done
 
 # #1270: per-repo overlay repo; the runner resolves the fixture from CWD=$PWD.
 INT_OVERLAY_REPO="$(setup_git_temp_repo int-tpl-overlay-repo)"
+zb_test_end_stages "$INT_PLUGINS_ROOT"   # the always-run stages run (audit F25)
 install_template_overlay "$INT_OVERLAY_REPO" runner-state-dir-minimal
 
 # Write state: intake complete, build pending (the remaining stage to run).

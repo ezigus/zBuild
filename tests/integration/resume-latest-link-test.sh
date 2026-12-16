@@ -22,7 +22,6 @@ source "$REPO_ROOT/core/state/artifact-persist.sh"
 
 print_test_header "resume-latest-link — auto-resume finds the run through the latest link (#1805)"
 setup_test_env "resume-latest-link-1805"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 # Common mock plugins for all three paths.
 mock_plugin_factory "intake" "agent" 0 >/dev/null
@@ -139,7 +138,6 @@ set +e
     ZBUILD_EVENTS_DIR="$P4_EVENTS_DIR" \
     ZBUILD_EVENTS_JSONL="$P4_EVENTS_JSONL" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    ZBUILD_CONTRACT_VALIDATOR=warn \
     ZBUILD_VISION_GATE=off \
     PATH="$PATH" HOME="$HOME" \
     bash "$RUNNER" --template artifact-snapshot-coverage ) \

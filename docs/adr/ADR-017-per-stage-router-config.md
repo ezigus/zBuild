@@ -467,7 +467,7 @@ On #1805 run 42556446368 tools were chosen in two places: a stage's main call fr
    - `validate_manifest` refuses a call that is not a list, and a word that is not one of the words below.
    - `config.router.tools` and `ZBUILD_ROUTE_TOOLS` are removed. The §11 amendments of 2026-11-01 (`tools: none`) and 2026-11-03 (`tools: read`) no longer apply: those calls now list `[]` and the judging set.
 2. **The words are zbuild's:** `read-files`, `edit-files`, `run-commands`, `read-git` (git's reading commands: diff, log, show, status), `web-search`, `subagents`, `todo-list`, `mcp`. No word is a bundle of others. `mcp` is given to no call: how a manifest names the MCP servers a call may use is a later decision.
-3. **The provider turns the words into its own arguments** (`provider_<name>_tool_args`, ADR-003). A word a stage's provider cannot supply refuses the run at start, with the reason, in warn mode too (`_runner_validate_startup_preflight`, `TOOLS_UNSUPPORTED`).
+3. **The provider turns the words into its own arguments** (`provider_<name>_tool_args`, ADR-003). A word a stage's provider cannot supply refuses the run at start, with the reason (`_runner_validate_startup_preflight`, `TOOLS_UNSUPPORTED`; there is no warn mode since audit F25, 2026-12-15, ADR-001).
 4. **Every call passes no MCP server** (`--strict-mcp-config` for Anthropic), whatever its words.
 5. **Who gets what:**
    - build's, design's and test-author's own calls: read-files, edit-files, run-commands, web-search, subagents, todo-list;

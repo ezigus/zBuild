@@ -33,7 +33,6 @@ STATE_DIR="$TEST_TEMP_DIR/state"
 EVENTS_JSONL="$TEST_TEMP_DIR/events/events.jsonl"
 AFTER_LOG="$TEST_TEMP_DIR/after.log"
 
-export ZBUILD_CONTRACT_VALIDATOR=warn
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
 export ZBUILD_STATE_DIR="$STATE_DIR"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
@@ -56,11 +55,17 @@ requires:
   core: [event-bus]
 provides:
   result_contract: 3
-inputs: []
 outputs:
+  - id: ${id}_summary
+    path: \${artifact_dir}/$id-summary.md
+    type: $id-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: ${fn}_out
     path: \${artifact_dir}/$id-result.json
-    type: json
+    type: ${fn}-out.json@1
+    format: json
     required: true
     primary: true
 EOF

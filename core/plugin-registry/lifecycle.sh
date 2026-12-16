@@ -193,9 +193,9 @@ _lc_records_put_back() {
 }
 
 # _lc_contract_violated <stage> <plugin> <path> <absent|empty|not_standard_format> <state_dir>
-# ADR-001 §Fail-closed contract: emit plugin.contract.violated, write a
-# synthetic blocking finding so the output stage can surface the violation, and
-# the file marker runner_read_stage_disposition reads (#1809) to return broken.
+# ADR-001 §Fail-closed contract: emit plugin.contract.violated and write the
+# marker runner_read_stage_disposition reads (#1809) to return broken. No
+# findings file (audit F26): the event and the broken try say it.
 _lc_contract_violated() {
     local _stage_id="$1" plugin_id="$2" resolved="$3" _violation="$4" state_dir="${5:-}" _why=artifact_missing_or_empty
     [[ "$_violation" == not_standard_format ]] && _why=not_standard_format
@@ -205,29 +205,6 @@ _lc_contract_violated() {
         "expected_path=$resolved" \
         "reason=$_why"
     [[ -n "$state_dir" ]] || return 0
-    mkdir -p "${state_dir}/artifacts"
-    local _findings_file="${state_dir}/artifacts/${_stage_id}-${plugin_id}-contract-violated-findings.json"
-    jq -n \
-        --arg stage "$_stage_id" \
-        --arg plugin "$plugin_id" \
-        --arg path "$resolved" \
-        --arg violation "$_violation" \
-        '{
-            schema_version: 1,
-            findings: [{
-                id: "artifact-contract-violated",
-                title: ("Plugin contract violated: " + $plugin +
-                        (if $violation == "empty"
-                         then " wrote an empty (zero-byte) required output"
-                         elif $violation == "not_standard_format"
-                         then " wrote an output not in the standard format"
-                         else " declared a required output but wrote no artifact" end)),
-                severity: "blocking",
-                stage: $stage,
-                plugin: $plugin,
-                detail: ("Expected artifact at: " + $path)
-            }]
-        }' > "$_findings_file" 2>/dev/null || true
     [[ -d "${state_dir}/runtime" ]] || mkdir -p "${state_dir}/runtime"
     touch "${state_dir}/runtime/artifact-contract-violated" 2>/dev/null || true
 }

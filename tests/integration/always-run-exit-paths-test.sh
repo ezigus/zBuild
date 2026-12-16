@@ -24,7 +24,6 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "always_run dispatches on every exit path (#1831)"
 setup_test_env "zb-always-run-exit"
-export ZBUILD_CONTRACT_VALIDATOR=warn
 
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
@@ -327,24 +326,27 @@ assert_file_not_exists "[#1801/SPEC-5] persist hook killed before completing (bo
 # The code this replaces did `[[ -d "$_td_dir" ]] || return 0` — a missing
 # plugin was a silent no-op. An always-run stage that cannot be resolved has not
 # run, and the operator must be able to see that rather than infer it from a
-# missing effect.
-print_test_section "[SPEC-6][guard] an unresolvable role emits an event instead of failing silently"
+# missing effect. Audit F25 (2026-12-15) removed the switch that let a run start
+# anyway: the start-up check refuses the run and names the stage, before any
+# stage runs.
+print_test_section "[SPEC-6][guard] an unresolvable always-run stage refuses the run, by name"
 _arm_outcome "" 0
 rm -f "$RELEASE_MARKER"
 rm -rf "$PLUGINS_ROOT/tool/teardown"
 export ZBUILD_STATE_DIR="$TEST_TEMP_DIR/state-unresolved"
 export ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/events/unresolved.jsonl"
 mkdir -p "$ZBUILD_STATE_DIR"
+export STAGE_STARTED="$TEST_TEMP_DIR/unresolved-outcome-started"
 set +e
 ( cd "$OVERLAY_REPO" && bash "$RUNNER" --template always-run-minimal \
     --goal "always-run unresolved" ) >"$TEST_TEMP_DIR/unresolved.out" 2>&1
 _unres_rc=$?
 set -e
-assert_event_emitted "[SPEC-6] stage.always_run.unresolved is emitted" \
-    "$ZBUILD_EVENTS_JSONL" "stage.always_run.unresolved"
-# And it must not change the run's fate — an always-run stage never decides the
-# verdict, including when it could not be found.
-assert_eq "[SPEC-6] an unresolvable always-run stage does not fail the run" "0" "$_unres_rc"
+assert_eq "[SPEC-6] an unresolvable always-run stage refuses the run (rc 1)" "1" "$_unres_rc"
+assert_contains "[SPEC-6] ...and names the stage and why" "$(cat "$TEST_TEMP_DIR/unresolved.out")" \
+    "stage release runs teardown, which is not a plugin"
+assert_file_not_exists "[SPEC-6] ...before any stage runs" "$STAGE_STARTED"
+unset STAGE_STARTED
 
 # [#1801/SPEC-5] static: always-run-minimal.yaml carries timeout_s: at stage level
 # template_stage_time_limits_load matches `timeout_s:` at stage-level indent

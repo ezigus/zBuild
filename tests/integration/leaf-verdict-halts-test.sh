@@ -60,7 +60,6 @@ STATE_DIR="$TEST_TEMP_DIR/state"
 EVENTS_JSONL="$TEST_TEMP_DIR/events/events.jsonl"
 AFTER_LOG="$TEST_TEMP_DIR/after.log"
 
-export ZBUILD_CONTRACT_VALIDATOR=warn
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
 export ZBUILD_STATE_DIR="$STATE_DIR"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
@@ -91,13 +90,19 @@ requires:
 EOF
         [[ "$contract" == 3 ]] && printf 'provides:\n  result_contract: 3\n'
         cat <<EOF
-inputs: []
 outputs:
   - id: ${fn}_out
     path: \${artifact_dir}/$id-result.json
-    type: json
+    type: $id-result.json@1
+    format: json
     required: $req
     primary: true
+  - id: ${fn}_summary
+    path: \${artifact_dir}/$id-summary.md
+    type: $id-summary.md@1
+    format: markdown
+    required: false
+    summary: true
 EOF
     } > "$dir/manifest.yaml"
     printf '%s() {\n    local d; d="$(dirname "$2")/artifacts"; mkdir -p "$d"\n%s\n}\n' \
@@ -118,6 +123,7 @@ _vl_leaf() {  # <contract> [required]
   - id: vl_leaf_records\
     path: ${artifact_dir}/vl-leaf-records.json\
     type: records.json@2\
+    format: json\
     required: false|' "$PLUGINS_ROOT/tool/vl-leaf/manifest.yaml"
 }
 _plugin vl-noop 3 '    source "$STAGE_RESULT_LIB"; stage_result_write "$d/vl-noop-result.json" pass ok; return 0'

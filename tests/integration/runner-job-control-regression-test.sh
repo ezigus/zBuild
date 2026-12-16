@@ -24,7 +24,6 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "runner job-control happy-path regression (Wave 15-H / #688)"
 setup_test_env "runner-job-control-regression"
 
-export ZBUILD_CONTRACT_VALIDATOR=warn
 _test_cleanup_hook() {
     if [[ "${KEEP_TMP:-0}" == "1" ]]; then
         echo "KEEPTEMP=$TEST_TEMP_DIR" >&2

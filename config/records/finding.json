@@ -11,6 +11,7 @@
     "overturned",
     "closed"
   ],
+  "gone": [],
   "moves": [
     {
       "from": [
@@ -20,7 +21,8 @@
     },
     {
       "from": [
-        "open"
+        "open",
+        "confirmed"
       ],
       "to": "overturned"
     },

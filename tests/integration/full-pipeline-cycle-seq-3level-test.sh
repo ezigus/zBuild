@@ -60,7 +60,6 @@ export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
 export ZBUILD_EVENTS_JSONL="$EVENTS_JSONL"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_CYCLES_ENABLED=1
-export ZBUILD_CONTRACT_VALIDATOR=warn
 export ZBUILD_SEQ_LABEL_LOG="$LABEL_LOG"
 mkdir -p "$STATE_DIR" "$TEST_TEMP_DIR/events"
 : > "$LABEL_LOG"
@@ -106,9 +105,16 @@ requires:
   core:
     - redaction
 outputs:
+  - id: ${id}_summary
+    path: \${artifact_dir}/$id-summary.md
+    type: $id-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: ${id}_result
     path: \${artifact_dir}/${id}-result.json
-    type: json
+    type: ${id}-result.json@1
+    format: json
     required: true
     primary: true
 EOF
@@ -150,9 +156,16 @@ requires:
   core:
     - redaction
 outputs:
+  - id: ${id}_summary
+    path: \${artifact_dir}/$id-summary.md
+    type: $id-summary.md@1
+    format: markdown
+    required: false
+    summary: true
   - id: ${id}_out
     path: \${artifact_dir}/${id}.json
-    type: json
+    type: ${id}-out.json@1
+    format: json
     required: true
     primary: true
 EOF
