@@ -6,6 +6,7 @@
 #   - plateau
 #   - state init + atomic write
 #   - state_init / write_iter helpers
+#   - MS4: on resume, a member complete in the resumed round is not run again
 # Lifts coverage on core/pipeline/cycle-orchestrator.sh toward ADR-021 §40% bar.
 set -euo pipefail
 
@@ -375,4 +376,34 @@ _cycle_handle_terminal "build-test" "$STATE_FILE"
 assert_eq "T17 [#1850]: one cycle.complete per loop run, the runner's backstop call included" "1" \
     "$(jq -r 'select(.type == "cycle.complete") | .type' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | grep -c . || true)"
 
+
+# MS4 (#2743, #1805 DSCMBR-1): on resume, a member already complete in the round
+# being resumed is not run again, and the round goes on past it. prep keeps no
+# records, so it is never skipped as one nothing waits on.
+_seed
+TPL_MS4="$TEST_TEMP_DIR/resume-steps.yaml"
+cat > "$TPL_MS4" <<'EOF'
+id: resume-steps
+flow:
+  - delivery_loop
+delivery_loop:
+  type: cycle
+  flow:
+    - prep
+    - build
+  max_iterations: 1
+  on_max: halt
+prep:
+build:
+EOF
+_TPL_STAGES=(); _TPL_CYCLES=(); unset ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN
+load_template "$TPL_MS4" >/dev/null 2>&1
+jq '.stage_statuses.prep = "complete" | .cycle_iterations.delivery_loop.current_iter = 1' "$STATE_FILE" > "$STATE_FILE.tmp" \
+    && mv "$STATE_FILE.tmp" "$STATE_FILE"
+: > "$ZBUILD_EVENTS_JSONL"
+set +e; _ZBUILD_RESUME_ACTIVE=true cycle_orchestrator_run "delivery_loop" "$ZBUILD_STATE_DIR" "$STATE_FILE" >/dev/null 2>&1; set -e
+_ms4_ev() { jq -r --arg m "$1" --arg t "$2" 'select(.type == $t and ((.data.member // .data.stage) == $m)) | 1' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | grep -c . || true; }
+assert_eq "[MS4] on resume, prep (complete in the round) is not run again" "0" "$(_ms4_ev prep cycle.member.dispatch.start)"
+assert_eq "[MS4] ...and the round goes on to build" "1" \
+    "$(( $(_ms4_ev build cycle.member.dispatch.start) + $(_ms4_ev build cycle.member.skipped) ))"
 print_test_results

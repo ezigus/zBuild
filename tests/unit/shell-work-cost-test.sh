@@ -82,7 +82,7 @@ else
     assert_fail "[W1] the same work for 6 manifests as for 80" "$_w_small vs $_w_big commands"
 fi
 assert_eq "[W1] …and the value" "p70" "$(manifest_index_get "$TEST_TEMP_DIR/big/tool/p70/manifest.yaml" id)"
-assert_eq "[W1] a file no root lists is still rc 2" "2" \
+assert_eq "[W1] a file no root lists is rc 1 (rc is binary, ADR-054 §4)" "1" \
     "$(manifest_index_get "$TEST_TEMP_DIR/elsewhere/manifest.yaml" id >/dev/null; echo $?)"
 
 print_test_section "W2: a stage's manifest"

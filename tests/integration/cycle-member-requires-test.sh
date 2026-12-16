@@ -17,6 +17,7 @@
 #                from the saved state: cycle-member-requires-template-test.sh)
 # [#2640/SPEC-2] a try the engine does not run again says so on its row, and a
 #                try it runs again does not
+# [MS1] the members after one held back are not weighed in that round (#2743)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -394,6 +395,20 @@ assert_eq "[#2640/SPEC-1] ...and check, which requires lint, runs in round 2" "1
 assert_eq "[#2640/SPEC-1] ...with no member said not to have run" "0" \
     "$(grep -c '"cycle.member.not_run"' "$EVENTS_JSONL" || true)"
 
+
+print_test_section "[MS1] the members after one held back are not weighed (#2743)"
+# The same loop with a member after build: an unmet requirement ends the round
+# there, so test is not dispatched, skipped or held back in round 1.
+{ sed 's/^    - build$/    - build\n    - test/; s/^id: req-loop$/id: req-after/' \
+    "$_ZB_REPO/.zbuild/templates/req-loop.yaml"; printf 'test:\n  gate: auto\n'; } > "$_ZB_REPO/.zbuild/templates/req-after.yaml"
+( cd "$_ZB_REPO" && git add .zbuild && git commit -qm "req-after template" ) >/dev/null 2>&1
+_ZB_TEMPLATE=req-after TA_FAILS="1" _go
+assert_eq "[MS1] build is held back in round 1" "1" \
+    "$(jq -r 'select(.type == "cycle.member.not_run" and .data.stage == "build" and .data.iter == "1") | 1' "$EVENTS_JSONL" 2>/dev/null | grep -c . || true)"
+assert_eq "[MS1] the member after build is not weighed in round 1" "0" \
+    "$(jq -r 'select((.type == "cycle.member.dispatch.start" or .type == "cycle.member.skipped" or .type == "cycle.member.not_run") and .data.iter == "1" and ((.data.member // .data.stage) == "test")) | 1' "$EVENTS_JSONL" 2>/dev/null | grep -c . || true)"
+assert_eq "[MS1] ...though it is weighed in a later round" "1" \
+    "$(( $(jq -r 'select((.type == "cycle.member.dispatch.start" or .type == "cycle.member.skipped") and .data.iter != "1" and ((.data.member // .data.stage) == "test")) | 1' "$EVENTS_JSONL" 2>/dev/null | grep -c . || true) > 0 ))"
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

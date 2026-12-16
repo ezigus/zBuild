@@ -17,7 +17,7 @@
 #         reads with `cd && pwd`'s, and a miss rebuilt the index 519 times in one
 #         test file. The memos (index, input-resolve maps, yaml_get) all hit.
 # SPEC-6: absent key → 0 bytes rc 0; `key:` → one newline; a path outside the
-#         root → rc 2 (the lazy path, unchanged).
+#         root → rc 1 (the lazy path, unchanged; rc is binary, ADR-054 §4).
 # SPEC-7: sourcing core/pipeline/runner.sh forks ≤ 400 awk (was 1,050).
 # SPEC-9: a plugin dir that is a symlink under the root (fixture_link_personas
 #         links the real personas in) is indexed like any other — its reads
@@ -169,12 +169,12 @@ assert_eq "[SPEC-5] flushing one file by either spelling drops its cached keys" 
     "|set" "${_ZBUILD_YAML_RC["$CORPUS/agent/a1/manifest.yaml"$'\034'id]+set}|${_ZBUILD_YAML_RC["$CORPUS/agent/a2/manifest.yaml"$'\034'id]+set}"
 
 # ─── SPEC-6: absent vs empty vs missing ──────────────────────────────────────
-print_test_section "SPEC-6: absent → 0 bytes rc 0; empty → one newline; outside the root → rc 2"
+print_test_section "SPEC-6: absent → 0 bytes rc 0; empty → one newline; outside the root → rc 1"
 yaml_cache_flush; manifest_index_load "$CORPUS"
 _probe() { local out; out="$(manifest_index_get "$1" "$2" | od -An -c | tr -d ' \n')"; printf '%s|%s' "${PIPESTATUS[0]}" "$out"; }
 assert_eq "[SPEC-6] absent key: rc 0, 0 bytes" "0|" "$(_probe "$CORPUS/tool/t1/manifest.yaml" summary)"
 assert_eq "[SPEC-6] empty value: rc 0, one newline" '0|\n' "$(_probe "$CORPUS/agent/a1/manifest.yaml" summary)"
-assert_eq "[SPEC-6] a path outside the root: rc 2" "2|" "$(_probe "$TEST_TEMP_DIR/nope.yaml" id)"
+assert_eq "[SPEC-6] a path outside the root: rc 1" "1|" "$(_probe "$TEST_TEMP_DIR/nope.yaml" id)"
 yaml_cache_flush; yaml_cache_prewarm "$CORPUS"
 assert_eq "[SPEC-6] prewarm records absent keys as rc 0 empty (so a subshell lookup never re-parses)" "0" "${_ZBUILD_YAML_RC["$CORPUS/tool/t1/manifest.yaml"$'\034'summary]:-unset}"
 

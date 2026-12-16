@@ -269,6 +269,9 @@ same() {
     local o n orc nrc
     o="$("$old" "$@" 2>/dev/null; printf 'rc=%s' "$?")"
     n="$("$new" "$@" 2>/dev/null; printf 'rc=%s' "$?")"
+    # awk's own status for a file it cannot open is 2; a reader's is 1 since rc
+    # went binary on the readers too (ADR-054 amendment 2026-12-16).
+    [[ "$o" == *rc=2 ]] && o="${o%rc=2}rc=1"
     _CMPS=$((_CMPS + 1))
     if [[ "$o" != "$n" ]]; then
         _DIFFS=$((_DIFFS + 1))

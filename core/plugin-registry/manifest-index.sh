@@ -179,24 +179,24 @@ manifest_index_rows() {
 
 # ─── manifest_index_get <path> <key> ─────────────────────────────────────────
 # yaml_get's exact shape from the loaded index: present → value + newline, rc 0;
-# absent key of a listed file → 0 bytes, rc 0; a file no loaded root lists → rc 2.
+# absent key of a listed file → 0 bytes, rc 0; a file no loaded root lists → rc 1.
 manifest_index_get() {
     local f k="$2"
     _manifest_path_key f "$1"
     # A lookup, not a walk of every root's file list (ADR-065 §5): it ran on
     # every manifest read, and its work grew with the number of plugins.
-    [[ -n "${_ZBUILD_MIDX_LISTED[$f]+x}" ]] || return 2
+    [[ -n "${_ZBUILD_MIDX_LISTED[$f]+x}" ]] || return 1
     [[ -n "${_ZBUILD_MIDX["$f"$'\034'"$k"]+x}" ]] && printf '%s' "${_ZBUILD_MIDX["$f"$'\034'"$k"]}"
     return 0
 }
 # manifest_index_get_v <var> <manifest> <key> — the same into <var> (empty when
-# the key is absent), rc 2 when no loaded root lists the file.
+# the key is absent), rc 1 when no loaded root lists the file.
 manifest_index_get_v() {
     local -n _migo="$1"
     local _mig_f
     _migo=""
     _manifest_path_key _mig_f "$2"
-    [[ -n "${_ZBUILD_MIDX_LISTED[$_mig_f]+x}" ]] || return 2
+    [[ -n "${_ZBUILD_MIDX_LISTED[$_mig_f]+x}" ]] || return 1
     _migo="${_ZBUILD_MIDX["$_mig_f"$'\034'"$3"]-}"
     return 0
 }
