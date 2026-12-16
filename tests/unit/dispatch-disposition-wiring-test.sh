@@ -20,8 +20,14 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "dispatch wiring — the disposition table decides (#1887)"
 setup_test_env "dispatch-disposition-wiring"
+# shellcheck source=../../tests/lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
+# runner.sh with main's steps read back in at their calls (#2743): main's code
+# is read as it runs.
+_RUNNER_MAIN_SRC="$TEST_TEMP_DIR/runner-main.sh"
+zb_test_runner_main_src "$REPO_ROOT" > "$_RUNNER_MAIN_SRC"
 
-RUNNER="$REPO_ROOT/core/pipeline/runner.sh"
+RUNNER="$_RUNNER_MAIN_SRC"
 # #2439 (ADR-054 §6a): the retry moved to the one place every dispatch reaches —
 # plugin_hook_call asks scripts/lib/stage-retry.sh — so the callers are read
 # from both files.

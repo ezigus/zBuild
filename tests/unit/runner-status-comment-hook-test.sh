@@ -16,6 +16,12 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "runner — status-comment sidecar spawn/reap (#2131)"
 setup_test_env "runner-status-comment-hook"
+# shellcheck source=../../tests/lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
+# runner.sh with main's steps read back in at their calls (#2743): main's code
+# is read as it runs.
+_RUNNER_MAIN_SRC="$TEST_TEMP_DIR/runner-main.sh"
+zb_test_runner_main_src "$REPO_ROOT" > "$_RUNNER_MAIN_SRC"
 
 RUNNER="$REPO_ROOT/core/pipeline/runner.sh"
 # shellcheck source=../../core/pipeline/runner.sh
@@ -31,16 +37,16 @@ assert_eq "[SPEC-1] _runner_status_comment_reap is defined" "ok" \
 # Normal path: the reap sits on the `_runner_ended` early return, AFTER
 # pipeline.end and the always-run stages are on disk. Abnormal path: the reap
 # is the LAST statement of the trap, after pipeline.aborted/pipeline.abort.
-trap_body="$(awk '/^    _runner_abort_trap\(\) \{/{f=1} f{print} f && /^    \}$/{exit}' "$RUNNER")"
+trap_body="$(awk '/^    _runner_abort_trap\(\) \{/{f=1} f{print} f && /^    \}$/{exit}' "$_RUNNER_MAIN_SRC")"
 assert_contains "[SPEC-2] reap on the _runner_ended early return" \
     "$trap_body" 'if [[ "$_runner_ended" == "true" ]]; then _runner_status_comment_reap; return 0; fi'
 last_stmt="$(printf '%s\n' "$trap_body" | grep -vE '^\s*(#|$)' | tail -2 | sed -n 1p | sed 's/^ *//')"
 assert_eq "[SPEC-2] reap is the last statement of the abort trap" "_runner_status_comment_reap" "$last_stmt"
 assert_contains "[SPEC-2] the signal walk exempts the sidecar pid" \
-    "$(awk '/_w15h_collect_pgid\(\) \{/{f=1} f{print} f && /^            \}$/{exit}' "$RUNNER")" \
+    "$(awk '/_w15h_collect_pgid\(\) \{/{f=1} f{print} f && /^            \}$/{exit}' "$_RUNNER_MAIN_SRC")" \
     '_RUNNER_STATUS_COMMENT_PID'
 assert_contains "[SPEC-2] spawn is called after the events path is exported" \
-    "$(awk '/_ZBUILD_EVENTS_PINNED" \]\]; then/{f=1} f{print} f && /_runner_status_comment_spawn/{exit}' "$RUNNER" | tail -1)" \
+    "$(awk '/_ZBUILD_EVENTS_PINNED" \]\]; then/{f=1} f{print} f && /_runner_status_comment_spawn/{exit}' "$_RUNNER_MAIN_SRC" | tail -1)" \
     '_runner_status_comment_spawn'
 
 # ─── SPEC-3: the harness kill switch ────────────────────────────────────────

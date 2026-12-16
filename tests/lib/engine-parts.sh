@@ -48,3 +48,45 @@ zb_test_engine_loads() {
     unset 'seen[${rel##*/}]'
     for p in "${!seen[@]}"; do printf '%s\n' "$d/$p"; done
 }
+
+# zb_test_runner_main_src <repo_root> — runner.sh with main's steps read back
+# in (#2743): each step call becomes its body, at the call's place, and a step's
+# `_rn_next=… ; return 0` its `return N` / `continue` again. A test that reads
+# main's code by its text reads this, so it reads the code in the order it runs.
+zb_test_runner_main_src() {
+    local root="$1" files=()
+    mapfile -t files < <(zb_test_engine_parts "$root" core/pipeline/runner.sh)
+    awk '
+        function back(l,   s) {
+            while (match(l, /_rn_next="return:[0-9]+"; return 0/)) {
+                s = substr(l, RSTART + 17, RLENGTH - 17 - 11)
+                l = substr(l, 1, RSTART - 1) "return " s substr(l, RSTART + RLENGTH)
+            }
+            gsub(/_rn_next="continue"; return 0/, "continue", l)
+            gsub(/_rn_next="break"; return 0/, "break", l)
+            return l
+        }
+        function emit(fn, pre,   i) {
+            for (i = 1; i <= nb[fn]; i++)
+                print (body[fn, i] == "" ? "" : pre back(body[fn, i]))
+        }
+        FNR == 1 { file++ }
+        file == 1 { src[++n] = $0; next }
+        /^_runner_(main|unit|stage)_[a-z_]+\(\) \{$/ { fn = $1; sub(/\(\).*/, "", fn); nb[fn] = 0; next }
+        fn != "" && /^\}$/ { if (body[fn, nb[fn]] == "    return 0") nb[fn]--; fn = ""; next }
+        fn != "" { body[fn, ++nb[fn]] = $0 }
+        END {
+            for (i = 1; i <= n; i++) {
+                l = src[i]; t = l; sub(/^ +/, "", t); ind = substr(l, 1, length(l) - length(t))
+                if (t == "_rn_next=\"\"" || t ~ /^case "\$_rn_next" in/) continue
+                c = t; sub(/ "\$@"$/, "", c)
+                if (c in nb) { emit(c, substr(ind, 5)); continue }
+                if (match(t, /^[a-z]+:\*\) _runner_unit_[a-z_]+ ;;$/)) {
+                    split(t, w, " ")
+                    print ind w[1]; emit(w[2], ind); print ind "    ;;"
+                    continue
+                }
+                print l
+            }
+        }' "${files[0]}" "${files[@]:1}"
+}

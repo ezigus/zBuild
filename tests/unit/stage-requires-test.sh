@@ -325,20 +325,10 @@ rc=0; stage_resume_done "$SF12" intake || rc=$?
 assert_eq "[RQ14] a unit with no saved status → runs" "1" "$rc"
 
 print_test_section "RQ5: the runner asks the gate before each top-level unit"
-# main's loops call their steps by name (#2743): each step's call is read as
-# its body, from runner.sh's own files, so the order is the order they run in.
-_rq5_main="$(awk '
-    FNR == 1 { file++ }
-    file == 1 { src[++n] = $0; next }
-    /^_runner_[a-z_]+\(\) \{$/ { fn = $1; sub(/\(\).*/, "", fn); next }
-    fn != "" && /^\}$/ { fn = ""; next }
-    fn != "" { body[fn] = body[fn] $0 "\n" }
-    END {
-        for (i = 1; i <= n; i++) {
-            w = src[i]; gsub(/^ +| +$/, "", w)
-            if (w in body) printf "%s", body[w]; else print src[i]
-        }
-    }' "$REPO_ROOT/core/pipeline/runner.sh" "$REPO_ROOT"/core/pipeline/runner*.sh)"
+# shellcheck source=../../tests/lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
+# runner.sh with main's steps read back in at their calls (#2743).
+_rq5_main="$(zb_test_runner_main_src "$REPO_ROOT")"
 _loop="$(awk '/for \(\( _ui = 0; _ui < \$\{#_TPL_DISPATCH_UNITS\[@\]\}/{p=1} p{print} p&&/case "\$_unit" in/{exit}' <<< "$_rq5_main")"
 assert_contains "[RQ5] the gate is asked before the unit's case" "$_loop" "stage_requires_gate"
 assert_contains "[RQ5] ...a later unit's requires are asked too" "$_loop" "stage_requires_ahead"

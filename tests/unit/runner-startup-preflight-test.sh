@@ -21,6 +21,12 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "runner startup preflight (#1318)"
 setup_test_env "runner-startup-preflight"
+# shellcheck source=../../tests/lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
+# runner.sh with main's steps read back in at their calls (#2743): main's code
+# is read as it runs.
+_RUNNER_MAIN_SRC="$TEST_TEMP_DIR/runner-main.sh"
+zb_test_runner_main_src "$REPO_ROOT" > "$_RUNNER_MAIN_SRC"
 
 # Source runner.sh — guarded behind an execution check so sourcing only defines
 # functions without running the pipeline.
@@ -110,7 +116,7 @@ assert_eq "[SPEC-1] _runner_validate_startup_preflight is defined in runner.sh" 
     # mode, exempt under --dry-run); this one only guards against the call being removed.
     # shellcheck disable=SC2016  # the literal '$dry_run' text is the thing being matched
     assert_eq "[SPEC-5] call-site: _runner_startup_preflight_gate is invoked from main()" \
-        "1" "$(grep -c '_runner_startup_preflight_gate "\$dry_run"; then' "$REPO_ROOT/core/pipeline/runner.sh")"
+        "1" "$(grep -c '_runner_startup_preflight_gate "\$dry_run"; then' "$_RUNNER_MAIN_SRC")"
 }
 
 # ─── SPEC-6: the old off setting turns nothing off (audit F25) ────────────────

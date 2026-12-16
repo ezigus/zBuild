@@ -22,9 +22,15 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "orch kill sites use zbuild_pg_kill (not direct kill) (#1801 SPEC-6)"
 setup_test_env "orch-kill-uses-pg-kill-guard"
+# shellcheck source=../../tests/lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
+# runner.sh with main's steps read back in at their calls (#2743): main's code
+# is read as it runs.
+_RUNNER_MAIN_SRC="$TEST_TEMP_DIR/runner-main.sh"
+zb_test_runner_main_src "$REPO_ROOT" > "$_RUNNER_MAIN_SRC"
 
 LOCAL_ENGINE="$REPO_ROOT/core/orch/local_engine.sh"
-RUNNER="$REPO_ROOT/core/pipeline/runner.sh"
+RUNNER="$_RUNNER_MAIN_SRC"
 
 assert_file_exists "SPEC-0a: local_engine.sh exists" "$LOCAL_ENGINE"
 assert_file_exists "SPEC-0b: runner.sh exists" "$RUNNER"

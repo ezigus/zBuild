@@ -20,6 +20,12 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "runner _runner_rearm_traps after nested trap clear (#1759)"
 setup_test_env "runner-signal-rearm"
+# shellcheck source=../../tests/lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
+# runner.sh with main's steps read back in at their calls (#2743): main's code
+# is read as it runs.
+_RUNNER_MAIN_SRC="$TEST_TEMP_DIR/runner-main.sh"
+zb_test_runner_main_src "$REPO_ROOT" > "$_RUNNER_MAIN_SRC"
 
 # Source runner.sh so _runner_rearm_traps is available if it is a top-level
 # function (which this change makes it). At merge-base the function is absent.
@@ -81,7 +87,7 @@ fi
 # it cannot be introspected after sourcing. Only _runner_rearm_traps was promoted
 # to top level. That is why this asserts install-site parity rather than calling
 # the handler and observing the ADR-025 sentinel write.
-_runner_sh="$REPO_ROOT/core/pipeline/runner.sh"
+_runner_sh="$_RUNNER_MAIN_SRC"
 # The startup installs are the ones INSIDE main(). Anchor past the `main()`
 # definition: a bare `grep -m1` matches _runner_rearm_traps' OWN body first
 # (it is defined above main()), which would compare the function against itself
