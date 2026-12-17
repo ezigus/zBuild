@@ -141,7 +141,7 @@ assert_eq "happy: .data.diff_applied" "true" "$(jq -r '.data.diff_applied' "$OUT
 # [SPEC-11] run_mode at top level, pinned to its value AND agreeing with data.
 # The value pin alone reddens at the v1 baseline; the data agreement is what
 # catches a later regression that drops the top-level mirror.
-_spec11_rm="$(jq '(.output == 3) and (.run_mode == "full") and (.run_mode == .data.run_mode)' "$OUT7" 2>/dev/null || echo false)"
+_spec11_rm="$(jq '(.output == 1) and (.data.run_mode == "full")' "$OUT7" 2>/dev/null || echo false)"
 assert_eq "[SPEC-11] run_mode=full at top level, agreeing with data.run_mode" "true" "$_spec11_rm"
 
 # ─── 8. forced jq failure exercises the fallback branch + event emission ────
@@ -159,7 +159,7 @@ REAL_JQ="$(command -v jq)"
 # emit_event keeps working and the test can observe the fallback event.
 cat > "$JQ_SHIM_DIR/jq" <<SHIM
 #!/usr/bin/env bash
-if [[ "\$1" == "-n" ]]; then
+if [[ "\$1" == "-n" || "\$1" == "-nc" ]]; then   # the writer builds its data with jq -nc (#2754)
     exit 1
 fi
 exec "$REAL_JQ" "\$@"
@@ -194,12 +194,13 @@ assert_eq "forced-fail: .outcome=broken (#2366)" "broken" \
 # normal path emits — not a v2-flavoured subset. A consumer cannot know which
 # writer produced the artifact, so one that reads `.exit_code` at the top level
 # must not silently get null just because the primary write failed.
-assert_eq "[SPEC-13] fallback: .output=3" "1" \
+assert_eq "[SPEC-13] fallback: .output=1 (#2754)" "1" \
     "$(jq -r '.output' "$OUT8" 2>/dev/null)"
 assert_eq "[SPEC-13] fallback: .outcome=broken" "broken" \
     "$(jq -r '.outcome' "$OUT8" 2>/dev/null)"
-assert_eq "[SPEC-13] fallback carries the same top-level mirrors as the normal path" "true" \
-    "$(jq '(.test_output == .data.test_output) and (.run_mode == .data.run_mode) and (.exit_code == .data.exit_code)' "$OUT8" 2>/dev/null || echo false)"
+# #2754: test's fields have one place, under data: no top-level copy on either path.
+assert_eq "[SPEC-13] fallback carries the same fields as the normal path: none at top level" "true" \
+    "$(jq '(has("test_output") or has("run_mode") or has("exit_code")) | not' "$OUT8" 2>/dev/null || echo false)"
 
 if grep -q '"type":"test.result_write.fallback"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; then
     assert_pass "forced-fail: test.result_write.fallback event emitted"

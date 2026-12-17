@@ -60,7 +60,7 @@ _mf="$PLUGIN_DIR/manifest.yaml"
 
 # ─── SPEC-4 [change]: manifest declares provides.output: 1 (#2366) ─
 _s4_contract="$(yaml_get "$_mf" "provides.output" 2>/dev/null || true)"
-assert_eq "[#1837/SPEC-4] manifest provides.output == 3" "1" "$_s4_contract"
+assert_eq "[#1837/SPEC-4] manifest provides.output == 1" "1" "$_s4_contract"
 
 # ─── SPEC-5 [change]: no per-stage verdict list (#2366) ──────────────────────
 if grep -q 'valid_verdicts' "$REPO_ROOT/config/stages/intake.yaml" 2>/dev/null; then

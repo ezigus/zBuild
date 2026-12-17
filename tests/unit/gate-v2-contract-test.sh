@@ -111,13 +111,13 @@ _seed_results "$W" '{coverage:{status:"measured",pct:10,floor:29}}'
 set +e; coverage_gate_run "coverage-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] coverage-gate fail → rc=0" "0" "$_rc"
 assert_json_key "[SPEC-2] coverage-gate fail → output: 1" \
-    "$(cat "$W/artifacts/coverage-gate-output.json")" '.output' "3"
+    "$(cat "$W/artifacts/coverage-gate-output.json")" '.output' "1"
 
 W="$(_mkwork cv-v2-skip)"
 set +e; coverage_gate_run "coverage-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] coverage-gate skip → rc=0" "0" "$_rc"
 assert_json_key "[SPEC-2] coverage-gate skip → output: 1" \
-    "$(cat "$W/artifacts/coverage-gate-output.json")" '.output' "3"
+    "$(cat "$W/artifacts/coverage-gate-output.json")" '.output' "1"
 
 # lint-gate: pass / fail / skip
 W="$(_mkwork lt-v2-pass)"
@@ -135,13 +135,13 @@ _seed_results "$W" '{lint:{status:"fail"}}'
 set +e; lint_gate_run "lint-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] lint-gate fail → rc=0" "0" "$_rc"
 assert_json_key "[SPEC-2] lint-gate fail → output: 1" \
-    "$(cat "$W/artifacts/lint-gate-output.json")" '.output' "3"
+    "$(cat "$W/artifacts/lint-gate-output.json")" '.output' "1"
 
 W="$(_mkwork lt-v2-skip)"
 set +e; lint_gate_run "lint-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] lint-gate skip → rc=0" "0" "$_rc"
 assert_json_key "[SPEC-2] lint-gate skip → output: 1" \
-    "$(cat "$W/artifacts/lint-gate-output.json")" '.output' "3"
+    "$(cat "$W/artifacts/lint-gate-output.json")" '.output' "1"
 
 # mutation-gate: pass / fail / skip
 W="$(_mkwork mg-v2-pass)"
@@ -158,13 +158,13 @@ _seed_results "$W" '{mutation:{status:"measured",score:"5/22",floor:15}}'
 set +e; mutation_gate_run "mutation-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] mutation-gate fail → rc=0" "0" "$_rc"
 assert_json_key "[SPEC-2] mutation-gate fail → output: 1" \
-    "$(cat "$W/artifacts/mutation-gate-output.json")" '.output' "3"
+    "$(cat "$W/artifacts/mutation-gate-output.json")" '.output' "1"
 
 W="$(_mkwork mg-v2-skip)"
 set +e; mutation_gate_run "mutation-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] mutation-gate skip → rc=0" "0" "$_rc"
 assert_json_key "[SPEC-2] mutation-gate skip → output: 1" \
-    "$(cat "$W/artifacts/mutation-gate-output.json")" '.output' "3"
+    "$(cat "$W/artifacts/mutation-gate-output.json")" '.output' "1"
 
 # #2556: the shape floor is gone (ADR-040); its cases went with it.
 

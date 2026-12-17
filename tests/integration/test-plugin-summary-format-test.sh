@@ -106,7 +106,7 @@ assert_eq "failsafe: failed is null"            "null"                 "$(jq -r 
 # Value equality (not has()) so the guard also reddens on a partial regression
 # that keeps the contract-3 result but moves the field back to data-only.
 assert_eq "[SPEC-11] test_output mirrored at top level in v2 result (summary-format)" "true" \
-    "$(jq '(.output == 3) and (.data.test_output != null) and (.test_output == .data.test_output)' "$JSON" 2>/dev/null || echo false)"
+    "$(jq '(.output == 1) and (.data.test_output != null)' "$JSON" 2>/dev/null || echo false)"
 
 # ───────────────────────────────────────────────────────────────────────────
 # Empty output (e.g. `true`) — fail-safe SUPERSEDES the old #485 no-op

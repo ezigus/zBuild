@@ -78,7 +78,7 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0;
 
 # ─── SPEC-7 [change]: manifest provides.output == 2 and valid_verdicts ─
 _1840_contract="$(yaml_get "$PLUGIN_DIR/manifest.yaml" "provides.output" 2>/dev/null || true)"
-assert_eq "[SPEC-7] manifest provides.output == 3 (#2366)" "1" "$_1840_contract"
+assert_eq "[SPEC-7] manifest provides.output == 1 (#2366)" "1" "$_1840_contract"
 # A lens is a stage like any other: one outcome, no verdict words of its own.
 assert_eq "[SPEC-7] config declares no valid_verdicts (#2366)" "0" \
     "$(grep -c 'valid_verdicts' "$REPO_ROOT/config/stages/lens-security.yaml" || true)"
