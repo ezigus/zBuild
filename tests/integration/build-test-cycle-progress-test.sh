@@ -171,8 +171,8 @@ if [[ ! -f "$SUMMARY" ]]; then
     exit 1
 fi
 
-lines_added="$(jq -r '.lines_added' "$SUMMARY" 2>/dev/null || echo 0)"
-files_changed_count="$(jq -r '.files_changed | length' "$SUMMARY" 2>/dev/null || echo 0)"
+lines_added="$(jq -r '.data.lines_added' "$SUMMARY" 2>/dev/null || echo 0)"
+files_changed_count="$(jq -r '.data.files_changed | length' "$SUMMARY" 2>/dev/null || echo 0)"
 verdict="$(jq -r '.outcome' "$SUMMARY" 2>/dev/null || echo error)"
 
 # lines_added must be >= 2 (one line per try, 2 tries)

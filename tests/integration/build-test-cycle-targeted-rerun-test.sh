@@ -97,7 +97,8 @@ cycle_dispatch_stage() {
                 git -C "$FIXTURE" commit -q -am "fix b" 2>/dev/null || true
             fi
             zb_test_turn "$ad" build
-            printf '{"schema_version":1,"verdict":"pass","files_changed":["tests/unit/b.sh"]}' > "$ad/build-output.json"
+            # #2754: its verdict, ahead of the records its turn wrote.
+            stage_result_write "$ad/build-output.json" pass built '{"schema_version":1,"files_changed":["tests/unit/b.sh"]}' >/dev/null
             v="pass" ;;
         test)
             test_run "test" "$state_file" >/dev/null 2>&1 || true

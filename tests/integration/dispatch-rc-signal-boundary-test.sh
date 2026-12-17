@@ -260,7 +260,7 @@ assert_eq "[SPEC-7] with the meaning carried by its declared word" \
 # And the dictionary is enforced. An off-list outcome is a structural failure
 # (#1822, #2366); the engine never substitutes a plausible member.
 _d="$(_mkstage v2_bogus_stage '
-    printf %s "{\"result_contract\":3,\"outcome\":\"wedged\",\"reason\":\"x\"}" \
+    printf %s "{\"output\":1,\"outcome\":\"wedged\",\"reason\":\"x\"}" \
         > "$ZBUILD_STATE_DIR/artifacts/v2_bogus_stage-output.json"
     return 1;')"
 _dispatch "$_d" v2_bogus_stage
@@ -270,7 +270,7 @@ assert_contains "[SPEC-7] and is reported as a contract violation naming the wor
     "$(runner_read_stage_reason "$ZBUILD_STATE_DIR" "$_d/manifest.yaml" v2_bogus_stage 1)" \
     "unknown_outcome:wedged"
 
-# #1850: a v1 result — no result_contract — is no longer read at all. It is a
+# #1850: a v1 result — no output version (#2754) — is no longer read at all. It is a
 # contract violation, so the stage resolves to broken and its reason channel
 # names the unsupported contract instead of staying blank.
 _d="$(_mkstage v1_plain_stage '
@@ -281,7 +281,7 @@ _dispatch "$_d" v1_plain_stage
 assert_eq "[SPEC-7] a v1 result resolves to broken" "broken" "$_LAST_DISPOSITION"
 assert_contains "[SPEC-7] and its reason channel names the unsupported contract" \
     "$(runner_read_stage_reason "$ZBUILD_STATE_DIR" "$_d/manifest.yaml" v1_plain_stage 1)" \
-    "contract_violation:unsupported_contract:1"
+    "contract_violation:unsupported_contract:0"   # #2754: no output version reads as 0
 
 # ─────────────────────────────────────────────────────────────────────────────
 print_test_section "8. The narrowing depends on no reader's answer"
