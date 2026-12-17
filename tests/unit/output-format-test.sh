@@ -13,8 +13,8 @@
 #             like a missing output: a records file not in the record standard,
 #             a pull request address that is not one; deploy-output.json@1
 #             is no standard type since the deploy stage went (#2680)
-# OF6 [change] a stage's v2 result is of the standard type stage-output.json@1, and
-#             only its primary output is
+# OF6 [change] a stage's one output file is of the standard type
+#             stage-output.json@1, and only its primary output is (#2754)
 # OF5 [change] ...and outputs that meet it pass (a records file made with the
 #             record library's own writer)
 set -uo pipefail
@@ -29,6 +29,8 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 source "$REPO_ROOT/core/plugin-registry/registry.sh" >/dev/null 2>&1
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
+# shellcheck source=../../scripts/lib/stage-result.sh
+source "$REPO_ROOT/scripts/lib/stage-result.sh"
 print_test_header "every output in the engine's standard format (#2678)"
 setup_test_env "output-format"
 # The test stages it writes as, declared as a manifest declares a stage (audit F6).
@@ -44,9 +46,10 @@ cat > "$G/config/stages/maker.yaml" <<'EOF'
 id: maker
 runs: maker
 outputs:
-  - id: maker_records
+  - id: maker_output
     path: "${artifact_dir}/maker-output.json"
     type: stage-output.json@1
+    primary: true
   - id: maker_old
     path: "${artifact_dir}/old.json"
     type: old-thing.json@1
@@ -70,9 +73,8 @@ printf '# a note at the margin\n  - type: stage-output.json@1\n    id: maker_lat
 assert_eq "[OF6] ...a type past a comment, written on the dash line, is read" "1" "$_rc"
 assert_contains "[OF6] ...and named" "$_o" "maker_late is of type stage-output.json@1 but is not the stage's primary output"
 git -C "$G" checkout -q -- config/stages
-printf '  - id: maker_result\n    path: "${artifact_dir}/maker-output.json"\n    type: stage-output.json@1\n    primary: true\n' >> "$G/config/stages/maker.yaml"; _lint
-assert_eq "[OF6] a stage's v2 result is of the standard type stage-output.json@1" "0" "$_rc"
-git -C "$G" checkout -q -- config/stages
+_lint
+assert_eq "[OF6] a stage's one output file is of the standard type stage-output.json@1, its primary (#2754)" "0" "$_rc"
 printf '  - id: maker_other\n    path: "${artifact_dir}/other.json"\n    type: stage-output.json@1\n' >> "$G/config/stages/maker.yaml"; _lint
 assert_eq "[OF6] ...an output of it that is not the stage's primary fails" "1" "$_rc"
 assert_contains "[OF6] ...named" "$_o" "maker_other is of type stage-output.json@1 but is not the stage's primary output"
@@ -95,6 +97,7 @@ outputs:
     path: "${artifact_dir}/out-output.json"
     type: stage-output.json@1
     required: true
+    primary: true
   - id: out_pr
     path: "${artifact_dir}/pr-url.txt"
     type: pr-url.txt@1
@@ -108,6 +111,7 @@ zb_test_stage_of "$P/manifest.yaml"
 _good() {
     rm -f "$A/out-output.json"
     ZBUILD_RUN_ID=of ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$A/out-output.json" out finding OUTONE "a finding" '{}' >/dev/null 2>&1
+    stage_result_write "$A/out-output.json" pass "it is done" >/dev/null   # its verdict, ahead of its records (#2754)
     printf 'https://github.com/o/r/pull/12\n' > "$A/pr-url.txt"
     printf '{"data":{"deployed":false}}\n' > "$A/deploy-output.json"
     rm -f "$S/runtime/artifact-contract-violated"

@@ -55,7 +55,7 @@ export ZBUILD_ARTIFACT_DIR="$ART" ZBUILD_RUN_ID=sc ZBUILD_STAGE_TRY=1
 # is not in the standard (its records not a list).
 FX="$TEST_TEMP_DIR/plugins/sc"; mkdir -p "$FX"
 # shellcheck disable=SC2016  # ${artifact_dir} is the manifest's, filled at dispatch
-printf 'id: sc\nname: sc\nkind: agent\nversion: 0.0.1\nid_prefix: SC\nhooks:\n  run: sc_run\nprovides:\n  output: 1\nrecords:\n  creates: [finding]\noutputs:\n  - id: result\n    path: ${artifact_dir}/sc-output.json\n    required: true\n    primary: true\n  - id: sc_records\n    path: ${artifact_dir}/sc-output.json\n    type: stage-output.json@1\n    required: false\n' > "$FX/manifest.yaml"
+printf 'id: sc\nname: sc\nkind: agent\nversion: 0.0.1\nid_prefix: SC\nhooks:\n  run: sc_run\nprovides:\n  output: 1\nrecords:\n  creates: [finding]\noutputs:\n  - id: sc_output\n    path: ${artifact_dir}/sc-output.json\n    type: stage-output.json@1\n    required: true\n    primary: true\n' > "$FX/manifest.yaml"
 zb_test_stage_of "$FX/manifest.yaml"
 cat > "$FX/plugin.sh" <<PEOF
 sc_run() {
@@ -94,9 +94,11 @@ assert_eq "[SC5] ...the bad file is still kept out of the records" "no" "$([[ -e
 
 print_test_section "SC4: a sound records file is kept"
 rm -rf "$JOB/runtime" "$ART/sc-output.json.unusable"; mkdir -p "$JOB/runtime"
-_good; _before="$(cat "$ART/sc-output.json")"
+# #2754: its records part, which its verdict, written by the try, comes before.
+_rp() { jq -c '{by, next, records, answers}' "$ART/sc-output.json" 2>/dev/null; }
+_good; _before="$(_rp)"
 _try
-assert_eq "[SC4] kept as written" "$_before" "$(cat "$ART/sc-output.json")"
+assert_eq "[SC4] kept as written" "$_before" "$(_rp)"
 assert_eq "[SC4] the try is complete" "complete" "$(_disp)"
 
 print_test_section "SC6: a sound try after a bad one"

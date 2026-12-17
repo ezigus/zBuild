@@ -10,10 +10,10 @@
 # SO3 [change] a file with records and no verdict is refused, named
 # SO4 [change] a stage that splits its verdict and records into two files is
 #             refused: one that creates records declares its records in its one
-#             output (stage-output.json@1, its primary); a stage-output.json@1 or
-#             stage-output.json@1 output is refused
-# SO5 [change] the standard types: stage-output.json@1 in, stage-output.json@1 and
-#             stage-output.json@1 out
+#             output (stage-output.json@1, its primary); a records.json@2 or
+#             result.json@2 output is refused
+# SO5 [change] the standard types: stage-output.json@1 in, records.json@2 and
+#             result.json@2 out
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -93,7 +93,7 @@ records:
         not-mine: "another kind must change"
 outputs:
   - id: out_records
-    path: "\${artifact_dir}/out-output.json"
+    path: "\${artifact_dir}/out-records.json"
     type: $1
   - id: out_result
     path: "\${artifact_dir}/out-output.json"
@@ -105,7 +105,7 @@ EOF
 _stage notes.txt@1 stage-output.json@1
 _o="$(zb_manifest_records_check "$R" 2>&1)"; _rc=$?
 assert_eq "[SO4] the one file as its primary passes (${_o:-no problems})" "0" "$_rc"
-_stage stage-output.json@1 stage-output.json@1
+_stage records.json@2 result.json@2
 _o="$(zb_manifest_records_check "$R" 2>&1)"; _rc=$?
 assert_eq "[SO4] a records file beside a result is refused" "1" "$_rc"
 assert_contains "[SO4] … naming the stage and what is wrong" "$_o" "out.yaml: creates records but its primary output is not of type stage-output.json@1"
@@ -113,7 +113,7 @@ assert_contains "[SO4] … naming the stage and what is wrong" "$_o" "out.yaml: 
 print_test_section "SO5: the standard types"
 _types="$(jq -r '.types | keys[]' "$REPO_ROOT/config/output-types.json")"
 assert_contains "[SO5] stage-output.json@1 is a standard type" "$_types" "stage-output.json@1"
-assert_eq "[SO5] stage-output.json@1 and stage-output.json@1 are not" "0" "$(grep -cE '^(records|result)\.json@2$' <<< "$_types" || true)"
+assert_eq "[SO5] records.json@2 and result.json@2 are not" "0" "$(grep -cE '^(records|result)\.json@2$' <<< "$_types" || true)"
 
 cleanup_test_env
 print_test_results

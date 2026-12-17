@@ -26,7 +26,8 @@ declare -F _registry_output_rows_v >/dev/null 2>&1 || source "$_ZB_OF_DIR/output
 # format either. A stage's one output file (stage-output.json@1, #2754): its
 # verdict first and sound, its records part, when it has one, the record
 # standard whole. <only>: `records` checks the records part alone (zb_records_guard,
-# after every try — a try that died leaves no verdict); `other` the verdict and
+# after every try — a try that died leaves no verdict; a file that is not one
+# JSON object is left to the verdict reader, which names it); `other` the verdict and
 # every other type. When the check cannot run (jq, the record rules), it says so
 # on stderr and names each output it could not check.
 output_format_problems_v() {
@@ -61,10 +62,13 @@ output_format_problems_v() {
     if [[ -f "${_rules[0]}" ]] && _bad="$(jq -n -r --argjson nr "$_i" --arg only "$_only" "${_args[@]}" "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_BASE $_ZB_REC_JQ_CHECK $_ZB_VRD_JQ_CHECK"'
         $ARGS.named as $a
         | range(0; $nr) | . as $k | ($a["r\($k)"] | parsed(.)) as $p
-            | select(($p | length) != 1 or ($p[0] | type) != "object"
+            # A file that is not one object has no records part to judge:
+            # the verdict reader names it (malformed_json, #2754).
+            | select(($only != "records" and (($p | length) != 1 or ($p[0] | type) != "object"))
+                or (($p | length) == 1 and ($p[0] | type) == "object" and (false
                 or ($only != "records" and ([$p[0] | vrd_problems] | length) > 0)
                 or ($only != "other" and ($p[0] | has("records")) and ([$p[0] | rec_problems] | length) > 0)
-                or ($only != "other" and ($p[0] | has("records") | not) and ($p[0] | has("by") or has("next") or has("answers"))))
+                or ($only != "other" and ($p[0] | has("records") | not) and ($p[0] | has("by") or has("next") or has("answers"))))))
             | "\($a["rp\($k)"])\tstage-output.json@1"' "${_rules[@]}" 2>/dev/null)"; then
         [[ -n "$_bad" ]] && _ofp+="$_bad"$'\n'
         return 0

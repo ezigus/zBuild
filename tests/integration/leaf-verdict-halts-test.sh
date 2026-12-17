@@ -115,16 +115,11 @@ EOF
 # VL_OPEN=1: it also leaves a finding open that waits on itself (it creates the
 # kind the finding asks for), written by the records library as a stage does.
 _vl_leaf() {  # <contract> [required]
-    _plugin vl-leaf "$1" '    if [[ -n "${VL_OPEN:-}" ]]; then source "${STAGE_RESULT_LIB%/scripts/lib/stage-result.sh}/tests/lib/record-fixtures.sh"; zb_test_hold_loop "$d" vl-leaf test open; fi
-    if [[ -n "${VL_BODY:-}" ]]; then printf "%s" "$VL_BODY" > "$d/vl-leaf-output.json"; fi; return 0' "${2:-true}"
-    # shellcheck disable=SC2016  # ${artifact_dir} is the manifest's, filled at dispatch
+    # #2754: its verdict first, then its records after it, in its one file.
+    _plugin vl-leaf "$1" '    if [[ -n "${VL_BODY:-}" ]]; then printf "%s" "$VL_BODY" > "$d/vl-leaf-output.json"; fi
+    if [[ -n "${VL_OPEN:-}" ]]; then source "${STAGE_RESULT_LIB%/scripts/lib/stage-result.sh}/tests/lib/record-fixtures.sh"; zb_test_hold_loop "$d" vl-leaf test open; fi; return 0' "${2:-true}"
     printf '%s\n' 'id_prefix: VL' 'records:' '  creates: [finding, test]' >> "$PLUGINS_ROOT/tool/vl-leaf/manifest.yaml"
-    sed -i.bak 's|^outputs:$|outputs:\
-  - id: vl_leaf_records\
-    path: ${artifact_dir}/vl-leaf-output.json\
-    type: stage-output.json@1\
-    format: json\
-    required: false|' "$PLUGINS_ROOT/tool/vl-leaf/manifest.yaml"
+    sed -i.bak 's|type: vl-leaf-output.json@1|type: stage-output.json@1|' "$PLUGINS_ROOT/tool/vl-leaf/manifest.yaml"
 }
 _plugin vl-noop 3 '    source "$STAGE_RESULT_LIB"; stage_result_write "$d/vl-noop-output.json" pass ok; return 0'
 _plugin vl-after 3 '    printf '"'"'ran\n'"'"' >> "${VL_AFTER_LOG:?}"
