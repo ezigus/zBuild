@@ -339,11 +339,11 @@ _build_write_build_summary() {
         _build_findings_set "${artifact_dir:-}" "$_sum_scope" "$_sum_items" \
             || { build_verdict="broken"; _sum_build_reason="$_BUILD_REC_FAIL"; }
     fi
-    # shellcheck disable=SC2154  # output_summary_json from the caller's scope
     # #2754 (ADR-054 §6): the summary is build's data, in its one output file,
-    # after its verdict and before its records.
-    # A verdict that cannot be written is a broken try: the stage exits 1.
+    # after its verdict and before its records. A verdict that cannot be
+    # written is a broken try: the stage exits 1.
     _BUILD_OUT_FAIL=""
+    # shellcheck disable=SC2154  # output_summary_json from the caller's scope
     if [[ "$_sum_out" != "{"* ]] || ! stage_result_write "$output_summary_json" "$build_verdict" \
         "${_sum_build_reason:-${build_reason:-unknown}}" "$(jq -c 'del(.data) + (.data // {})' <<< "$_sum_out")"; then
         _BUILD_OUT_FAIL=1; build_verdict="broken"

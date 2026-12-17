@@ -65,7 +65,6 @@ _ev_dry="$(grep -c 'pr\.delivery\.dry_run' "$PR_MANIFEST_CODE" || true)"
     && assert_pass "[#1844/SPEC-1] provides.events includes pr.delivery.dry_run" \
     || assert_fail "[#1844/SPEC-1] provides.events includes pr.delivery.dry_run" "absent"
 
-
 _has_primary="$(grep -v '^#' "$PR_MANIFEST" | grep -c 'primary:[[:space:]]*true' || true)"
 [[ "$_has_primary" -gt 0 ]] \
     && assert_pass "[#1844/SPEC-1] an output is primary (the v2 result, ADR-054 §5)" \

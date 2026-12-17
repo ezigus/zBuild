@@ -13,7 +13,7 @@
 793|scripts/release.sh
 602|scripts/run-mutation.sh
 1272|scripts/zbuild
-708|tests/integration/core-pipeline-runner-test.sh
+707|tests/integration/core-pipeline-runner-test.sh
 581|tests/integration/core-plugin-registry-test.sh
 522|tests/integration/core-router-route-test.sh
 767|tests/unit/core-output-stage-io-test.sh
@@ -21,5 +21,5 @@
 528|tests/unit/doc-generate-test.sh
 772|tests/unit/map-strategy-test.sh
 523|tests/unit/persona-resolver-test.sh
-564|tests/unit/pr-delivery-v2-result-test.sh
+563|tests/unit/pr-delivery-v2-result-test.sh
 522|tests/unit/requires-core-resolution-test.sh

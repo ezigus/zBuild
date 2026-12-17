@@ -680,7 +680,6 @@ _kill_assert "$i6_event_ok" "I6 #525: SIGTERM emits pipeline.abort event via EXI
 _kill_assert "$i6_banner_ok" "I6 #525: SIGTERM emits ✗ aborted terminal banner" \
     "stderr: $i6_err_detail"
 
-
 # ─── Test R1 (#619): _usage() writes to stderr, not stdout ────────────────────
 # REGRESSION LOCK: catches a revert of runner.sh's `cat >&2 <<EOF`.
 r1_stdout="$(bash "$RUNNER" 2>/dev/null || true)"
