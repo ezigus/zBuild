@@ -9,6 +9,8 @@
 #   - capture_stage_io shim continues to work identically
 #   - timing via begin's stash, ZBUILD_STAGE_IO_NOW_MS_OVERRIDE deterministic
 #   - --duration-ms override beats computed
+#   - S11: stage-io is split over five files (ADR-076); loading it fails when any
+#     part is missing, so a caller's "missing include" stop still fires
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -235,6 +237,18 @@ assert_event_emitted "S10 EXIT trap emits stage.io.error" "$ZBUILD_EVENTS_JSONL"
 s10_evt="$(jq -c --arg t "stage.io.error" 'select(.type==$t) | select(.data.reason=="output_never_emitted")' "$ZBUILD_EVENTS_JSONL" | sed -n 1p)"
 assert_contains "S10 event reason=output_never_emitted" "$s10_evt" "output_never_emitted"
 assert_file_exists "S10 partial record written" "$ZBUILD_STATE_DIR/artifacts/stage-io/orphan_stage-1.partial.json"
+
+# ── S11: a missing part fails the load ─────────────────────────────────────
+for _part in stage-io-end.sh stage-io-render.sh stage-io-stdout.sh stage-io-dest.sh; do
+    _cp="$TEST_TEMP_DIR/s11-${_part%.sh}"; mkdir -p "$_cp"
+    cp -R "$REPO_ROOT/core" "$REPO_ROOT/scripts" "$REPO_ROOT/config" "$_cp/"
+    rm -f "$_cp/core/output/$_part"
+    # A fresh load: this test has loaded stage-io already, and its guards hold.
+    _rc=0; ( unset _ZBUILD_STAGE_IO_LOADED _ZBUILD_STAGE_IO_END_LOADED _ZBUILD_STAGE_IO_RENDER_LOADED \
+                 _ZBUILD_STAGE_IO_STDOUT_LOADED _ZBUILD_STAGE_IO_DEST_LOADED
+             source "$_cp/core/output/stage-io.sh" ) >/dev/null 2>&1 || _rc=$?
+    assert_eq "S11 loading stage-io.sh without $_part fails" "fails" "$([[ $_rc -ne 0 ]] && echo fails || echo "rc 0")"
+done
 
 cleanup_test_env
 print_test_results

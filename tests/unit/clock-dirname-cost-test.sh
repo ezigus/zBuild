@@ -73,7 +73,8 @@ assert_eq "[T2] each stamps now, in date -u's form" "" "$_bad"
 print_test_section "T3: stage-io records"
 # shellcheck source=../../core/output/stage-io.sh
 source "$REPO_ROOT/core/output/stage-io.sh"
-_sio_fns="$(grep -n 'ts="$(date -u' "$REPO_ROOT/core/output/stage-io.sh" | wc -l | tr -d ' ')"
+# stage-io is split over core/output/stage-io*.sh (ADR-076): each is read.
+_sio_fns="$(cat "$REPO_ROOT"/core/output/stage-io*.sh | grep -c 'ts="$(date -u' || true)"
 assert_eq "[T3] stage-io asks date for no record's time" "0" "$_sio_fns"
 
 print_test_section "T4: loading a library"

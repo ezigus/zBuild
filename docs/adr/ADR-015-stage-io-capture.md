@@ -491,7 +491,7 @@ call, whereas the stdout-banner is *operator-visible logging* that must
 survive callers wrapping the action in `$()`. Do not collapse this asymmetry
 without a follow-up issue; moving the gh_comment renderer to fd 2 would make
 the body unavailable for the gh CLI invocation. Cross-reference:
-`core/output/stage-io.sh::_stage_io_to_gh_comment` carries the same note.
+`core/output/stage-io-dest.sh::_stage_io_to_gh_comment` carries the same note.
 
 **Pre-begin error frames are intentionally unframed.** Errors that fire
 before `stage_io_begin` (budget overflow, precondition failure, router
@@ -777,7 +777,7 @@ for the verdict table and primary-output declaration rules.
 
 ### v5 Implementation Note — Renderer-side prose/JSON split (#510)
 
-`_stage_io_stdout_end` (`core/output/stage-io.sh:1030`) dispatches to
+`_stage_io_stdout_end` (`core/output/stage-io-stdout.sh`) dispatches to
 `render_artifact "$_artifact_id" "$output"` when the capture metadata
 carries an `artifact` tag. As of #510, the registered renderers for
 `plan` and `review` may split the captured payload into two visual
