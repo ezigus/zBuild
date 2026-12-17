@@ -77,8 +77,9 @@ _records_stub() {
 ${id//-/_}_run() {
     local _art; _art="\${ZBUILD_ARTIFACT_DIR:-\$(dirname "\$2")/artifacts}"; mkdir -p "\$_art"
     source "@STAGE_RESULT_LIB@"; source "@RECORD_FIXTURES@"
-    stage_result_write "\$_art/${id}-output.json" pass "stub $id"
+    # #2754: its turn first (it looks at its file as it was), then its verdict, ahead of the records.
     zb_test_turn "\$_art" $id $*
+    stage_result_write "\$_art/${id}-output.json" pass "stub $id"
 }
 PLUG
     _fill_writer "$dir/plugin.sh"
