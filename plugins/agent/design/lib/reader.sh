@@ -48,6 +48,8 @@ ZB_DESIGN_PART_JQ='def dp: .kind == "design-part";
 # Loaded first: the finder below replaces its stand-in for this reader.
 # shellcheck source=../../../../scripts/lib/earlier-output.sh
 declare -F _eo_candidates_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/earlier-output.sh"
+# shellcheck source=../../../../scripts/lib/manifest-records.sh
+declare -F zb_output_records_part_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/manifest-records.sh"
 
 _ZBD_FILE="" _ZBD_CONTENT=""
 _zbd_clear() {
@@ -75,7 +77,8 @@ zb_design_load() {
     # #2754: the lines come from the records part alone, which follows the
     # verdict from its first top-level "by" on (a quote inside a string is
     # escaped): kept by that part, so a verdict said again is no new read.
-    local _zbd_lines="" _zbd_cf="" _zbd_key="" _zbd_got="" _zbd_r="${c#*,\"by\":\"}"
+    local _zbd_lines="" _zbd_cf="" _zbd_key="" _zbd_got="" _zbd_r=""
+    zb_output_records_part_v _zbd_r "$c"; [[ -n "$_zbd_r" ]] || _zbd_r="$c"
     if [[ -n "${ZBUILD_STATE_DIR:-}" && -d "${ZBUILD_STATE_DIR}/runtime" ]]; then
         # Keyed by the file and its size, which cost nothing: a hit still holds
         # the whole records part, compared before it is used.

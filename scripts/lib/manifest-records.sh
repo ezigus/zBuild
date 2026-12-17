@@ -308,13 +308,39 @@ zb_manifest_records_outputs_v() {
     return 0
 }
 
-# _inputs_verdict_only <file> — rc 0 when a stage's one output file holds its
-# verdict alone (#2754): as its writer starts it, whole (its last byte `}`), no records
-# part, so it holds no records — a try that wrote none. Anything else, cut
-# short or damaged included, is a records file its reader judges. Read by
-# the shell, no process.
+# _zb_output_verdict_only_text <text> — rc 0 when a stage's one output file's
+# text is its verdict alone, as its writer makes it (#2754): one line, opening
+# with the writer's version and outcome, its last byte `}`, no key of a records
+# part in any spacing, and no escape (\u) that could spell one. A quote inside a
+# string is escaped, so the text is a key's. Anything else, cut short or damaged
+# included, is a records file its reader judges. No process.
+_zb_output_verdict_only_text() {
+    local _t="${1%"${1##*[![:space:]]}"}"
+    [[ "$_t" == '{"output":1,"outcome":"'*'}' && "$_t" != *$'\n'* && "$_t" != *'\u'* \
+        && "$_t" != *'"by"'* && "$_t" != *'"records"'* && "$_t" != *'"next"'* && "$_t" != *'"answers"'* ]]
+}
+
+# _inputs_verdict_only <file> — the same, read from the file.
 _inputs_verdict_only() {
     local _ivo=""; IFS= read -r -d '' _ivo < "$1" || true
-    _ivo="${_ivo%"${_ivo##*[![:space:]]}"}"
-    [[ "$_ivo" == '{"output":1,"outcome":"'*'}' && "$_ivo" != *'"by":'* && "$_ivo" != *'"records":'* ]]
+    _zb_output_verdict_only_text "$_ivo"
+}
+
+# zb_output_records_part_v <var> <text> — a stage's one output file's records
+# part, from `"by":"<stage>","next":{` on; "" when it holds its verdict alone
+# (#2754). Found a piece at a time: one pattern over the whole text costs the
+# square of the verdict's size, which a test log makes tens of kilobytes.
+zb_output_records_part_v() {
+    local -n _orp="$1"; local _ot="$2" _ok=',"by":"' _oo=0 _oc
+    _orp=""
+    while (( _oo < ${#_ot} )); do
+        _oc="${_ot:_oo:4103}"
+        if [[ "$_oc" != *"$_ok"* ]]; then (( _oo += 4096 )); continue; fi
+        _oc="${_oc%%"$_ok"*}"; _oo=$(( _oo + ${#_oc} + 1 ))
+        if [[ "${_ot:_oo:140}" =~ ^\"by\":\"[a-z][a-z0-9_-]*\",\"next\":\{ ]]; then
+            _orp="${_ot:_oo}"; return 0
+        fi
+        (( _oo += 1 ))
+    done
+    return 0
 }

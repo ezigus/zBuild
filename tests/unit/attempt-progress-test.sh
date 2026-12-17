@@ -46,7 +46,8 @@
 #             records part: a new verdict with the same records is no
 #             progress; a records change is
 # P16 [change] (#2754) ...and a file holding its verdict alone counts as none:
-#             a try cut off that only said so made no progress
+#             a try cut off that only said so made no progress, whatever keys
+#             its data holds
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -201,6 +202,8 @@ rm -f "$ART/build-output.json"
 _attempt "$B2" build ':'
 _attempt "$B2" build 'stage_result_write "$ART/build-output.json" timed_out "cut off" >/dev/null'
 assert_eq "[P16] no file, then its verdict alone (a try cut off that changed nothing) → no progress" "no" "$(_progress build)"
+_attempt "$B2" build 'stage_result_write "$ART/build-output.json" timed_out "cut off again" "{\"k\":1,\"by\":\"x\",\"next\":1}" >/dev/null'
+assert_eq "[P16] ...its verdict alone again, its data holding by and next keys → no progress" "no" "$(_progress build)"
 
 print_test_section "P14: writes_repository is the plugin's (ADR-078 §2)"
 W="$TEST_TEMP_DIR/plugins/writer"; mkdir -p "$W"

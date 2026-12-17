@@ -29,6 +29,8 @@ declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%
 
 # shellcheck source=./digest.sh
 source "${BASH_SOURCE[0]%/*}/digest.sh"
+# shellcheck source=./manifest-records.sh
+declare -F zb_output_records_part_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
 
 # _sp_ask_version_v <var> <path> — the fingerprint of what defines
 # the ask in one output, or empty when nothing in it does.
@@ -65,7 +67,8 @@ _sp_records_version_v() {
     if [[ "$t" =~ ,\"asked\":\"([^\"\\]+)\"\}$ ]]; then
         _srv="asked:${BASH_REMATCH[1]}"
     else
-        zb_digest_v _srv "${t#*,\"by\":\"}"
+        local _srp=""; zb_output_records_part_v _srp "$t"
+        zb_digest_v _srv "${_srp:-$t}"
     fi
 }
 

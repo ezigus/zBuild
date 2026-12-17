@@ -112,14 +112,12 @@ else
 fi
 
 # ─── review (#2165): Ctrl-C reaches the whole process group — the trap fires in
-# this shell AND the router subshell returns 130. The result is written ONCE.
+# this shell AND the router subshell returns 130. The result is the handler's:
+# the rc=130 branch writes none of its own (#2754: the handler, run again when
+# its guard ends, may write it twice; it is the same result).
 # SIGTERM stands in for SIGINT: the runner spawns test files as background jobs,
 # and bash cannot trap a signal it ignored on entry (SIGINT). Same trap, same
 # handler, same flag.
-_aw_log="$TEST_TEMP_DIR/atomic-writes.log"; : > "$_aw_log"
-eval "_orig_$(declare -f atomic_write)"
-# shellcheck disable=SC2329
-atomic_write() { printf '%s\n' "$1" >> "$_aw_log"; _orig_atomic_write "$@"; }
 # shellcheck disable=SC2329
 route_to_model() { kill -TERM "$$"; return 130; }
 out_1840_s13c="$artifact_dir/lens-1840spec13c-output.json"
@@ -128,12 +126,11 @@ set +e
 _review_lens_run_inner "1840spec13c" "$scope_manifest" "$evidence" "$out_1840_s13c" "$artifact_dir"
 _1840_s13c_rc=$?
 set -e
-eval "$(declare -f _orig_atomic_write | sed '1s/_orig_atomic_write/atomic_write/')"
 assert_eq "[SPEC-13] signal + rc=130: the stage exits 1 (audit C1)" "1" "$_1840_s13c_rc"
 assert_eq "[SPEC-13] signal + rc=130: outcome == interrupted" \
     "interrupted" "$(jq -r '.outcome // empty' "$out_1840_s13c" 2>/dev/null)"
-assert_eq "[SPEC-13] signal + rc=130 writes the result exactly once (trap + rc=130 branch)" \
-    "1" "$(grep -c "lens-1840spec13c-output.json" "$_aw_log")"
+assert_eq "[SPEC-13] signal + rc=130: the result is the handler's, the rc=130 branch writes none of its own" \
+    "signal_interrupt" "$(jq -r '.reason // empty' "$out_1840_s13c" 2>/dev/null)"
 
 # ─── SPEC-14 [change]: template accessor wins over manifest in budget block ───
 # Define a template accessor returning 99, which must differ from the manifest default.

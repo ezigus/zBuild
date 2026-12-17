@@ -197,7 +197,9 @@ _verdict_parse_result_v() {
     else
         _vp_mark=""
     fi
-    if ! _vp_r="$(jq -r '. as $o
+    # One JSON value: a file of two (a verdict added to an earlier one) is no
+    # stage's result (#2754).
+    if ! _vp_r="$(jq -rn '[inputs] | if length == 1 then .[0] else error("not one value") end | . as $o
         | def ok($f): ($o|has($f)) and ($o[$f]|type == "string") and ($o[$f]|length > 0);
         ["outcome", "reason"] as $need
         | [ ($o.output // 0 | tostring),
@@ -293,7 +295,7 @@ _verdict_read_result() {
     # One parse for every field (ADR-065), shared by every reader.
     local _rr_out _rr_rest
     if ! _verdict_parse_result_v _rr_out "$resolved" "$state_dir"; then
-        if ! jq empty "$resolved" >/dev/null 2>&1; then
+        if ! jq -en '[inputs] | length == 1' "$resolved" >/dev/null 2>&1; then
             printf -v "${p}_state" '%s' "malformed"
             printf -v "${p}_viol" '%s' "contract_violation:malformed_json"
             return 0

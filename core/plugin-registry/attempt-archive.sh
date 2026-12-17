@@ -28,6 +28,8 @@ declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%
 # shellcheck source=output-paths.sh
 [[ "${BASH_SOURCE[0]}" == */* ]] && _att_dir="${BASH_SOURCE[0]%/*}" || _att_dir="."
 source "$_att_dir/output-paths.sh" 2>/dev/null || true
+# shellcheck source=../../scripts/lib/manifest-records.sh
+declare -F zb_output_records_part_v >/dev/null 2>&1 || source "$_att_dir/../../scripts/lib/manifest-records.sh"
 unset _att_dir
 
 # ─── attempt_is_this_run <file> ──────────────────────────────────────────────
@@ -179,7 +181,8 @@ attempt_outputs_fingerprint_v() {
         _fp_c=""
         if [[ "$_fp_recs" == *$'\n'"$raw"$'\n'* && -f "$resolved" ]]; then
             IFS= read -r -d '' _fp_c < "$resolved" || true
-            [[ "$_fp_c" == *',"by":"'* ]] || { _fp_rows+=("$name"$'\t'":absent"); continue; }
+            zb_output_records_part_v _fp_c "$_fp_c"
+            [[ -n "$_fp_c" ]] || { _fp_rows+=("$name"$'\t'":absent"); continue; }
         fi
         # Only a file that is there is summed, and after the run only one that
         # had a sum before: nothing else can compare equal.
@@ -194,7 +197,7 @@ attempt_outputs_fingerprint_v() {
             # process. Without it the whole file is summed, so a new verdict
             # reads as progress: one try more, never one less.
             if [[ -n "$_fp_c" && -d "$_fp_sd/runtime" ]]; then
-                printf '%s' "${_fp_c#*,\"by\":\"*\",\"next\":}" > "$_fp_sd/runtime/fp-records.$name" 2>/dev/null \
+                printf '%s' "$_fp_c" > "$_fp_sd/runtime/fp-records.$name" 2>/dev/null \
                     && resolved="$_fp_sd/runtime/fp-records.$name"
             fi
             _fp_rows+=("$name"$'\t'"$resolved"); _fp_sum+=("$resolved")

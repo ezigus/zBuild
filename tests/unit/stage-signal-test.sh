@@ -18,6 +18,9 @@
 # G6 [change] a second stage_signal_begin before stage_signal_end is refused, and
 #             the first guard still restores the caller's handler (review #2229:
 #             nesting overwrote the saved handler and swallowed later signals)
+# G7 [change] (#2754) a callback that fired runs once more when the guard
+#             ends: a write under way when the signal came (a records write to
+#             the one output file) cannot undo the verdict it wrote
 # G5 [change] the real tree passes both (every plugin uses the helper; every
 #             `unavailable` names its service)
 set -uo pipefail
@@ -51,6 +54,26 @@ else
     assert_fail "[G1] scripts/lib/stage-signal.sh exists" "missing"
     assert_fail "[G2] scripts/lib/stage-signal.sh exists" "missing"
 fi
+
+print_test_section "G7: a write under way when the signal came does not undo the callback's"
+# The records and the verdict share one file (#2754). A TERM is handled only
+# between commands, so a records write already under way lands after the
+# callback's verdict, from a copy made before it. A real signal; the write
+# landing is the copy put back.
+_g7="$TEST_TEMP_DIR/g7-output.json"
+_out="$(
+    # shellcheck source=../../scripts/lib/stage-signal.sh
+    source "$REPO_ROOT/scripts/lib/stage-signal.sh"
+    _g7cb() { printf '{"outcome":"%s"}' "$1" > "$_g7"; }
+    printf '{"records":[1]}' > "$_g7"
+    stage_signal_begin _g7cb
+    _g7c="$(<"$_g7")"            # the write under way: its copy, made before
+    kill -TERM "$BASHPID"        # the signal; its callback runs here
+    printf '%s' "$_g7c" > "$_g7" # ...and the write lands
+    stage_signal_end
+    cat "$_g7"
+)"
+assert_eq "[G7] after the guard ends, the callback's verdict is the stage's last word" '{"outcome":"interrupted"}' "$_out"
 
 print_test_section "G6: no nesting"
 if [[ -f "$REPO_ROOT/scripts/lib/stage-signal.sh" ]]; then

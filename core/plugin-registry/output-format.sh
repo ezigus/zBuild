@@ -46,20 +46,24 @@ output_format_problems_v() {
         fi
         case "$_t" in
             stage-output.json@1)
-                # No process for what the text settles (ADR-065, #2754). The
-                # records part alone: a file with none has nothing to judge.
-                # The verdict: the reader judges its version, outcome and
-                # reason; a file that opens with the writer's version and
-                # outcome has no records key before them, and one whose only
-                # "data": key opens an object has its data an object (a quote
-                # inside a string is escaped, so the text is a key's).
+                # No process for what the text settles (ADR-065, #2754); a
+                # quote inside a string is escaped, so the text is a key's, and
+                # a file not as its writer makes it (another line, an escape
+                # that could spell a key) goes to the parse. The records part
+                # alone: a file with no records key has nothing to judge. The
+                # verdict: the reader judges its version, outcome and reason; a
+                # writer's file whose only "data" key opens an object has its
+                # data an object.
                 _c=""; IFS= read -r -d '' _c < "$_r" || true
                 if [[ "$_only" == records ]]; then
-                    [[ "$_c" == *'"by":'* || "$_c" == *'"records":'* || "$_c" == *'"next":'* || "$_c" == *'"answers":'* ]] || continue
-                elif [[ "$_c" == '{"output":1,"outcome":"'* ]]; then
-                    _d="${_c#*\"data\":}"
-                    [[ "$_d" == "$_c" ]] && continue
-                    [[ "$_d" == "{"* && "$_d" != *'"data":'* ]] && continue
+                    [[ "$_c" == *'"by"'* || "$_c" == *'"records"'* || "$_c" == *'"next"'* || "$_c" == *'"answers"'* || "$_c" == *'\u'* ]] || continue
+                else
+                    _d="${_c%"${_c##*[![:space:]]}"}"
+                    if [[ "$_d" == '{"output":1,"outcome":"'*'}' && "$_d" != *$'\n'* && "$_d" != *'\u'* ]]; then
+                        _d="${_c#*\"data\"}"
+                        [[ "$_d" == "$_c" ]] && continue
+                        [[ "$_d" == ':{'* && "$_d" != *'"data"'* ]] && continue
+                    fi
                 fi
                 _out+=("$_r") ;;
             pr-url.txt@1)

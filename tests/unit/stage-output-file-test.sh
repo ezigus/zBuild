@@ -17,6 +17,11 @@
 # SO7 [change] (ADR-068 §8) a records write in a try after an earlier try's
 #             verdict leaves no verdict in the file: a try that dies before
 #             its verdict is never read as the earlier try's
+# SO9 [change] a file of two values, data not an object however spaced, and
+#             records keys spelled another way are never taken for the
+#             writer's form (the text checks fall to the parse)
+# SO10 [change] the records part is found linearly, after a verdict of any
+#             size, and a by key in the verdict's data is not it
 # SO8 [change] the verdict writer refuses a link at its path: it reads and
 #             writes no file through one
 # SO5 [change] the standard types: stage-output.json@1 in, records.json@2 and
@@ -39,6 +44,8 @@ source "$REPO_ROOT/scripts/lib/stage-result.sh"
 source "$REPO_ROOT/scripts/lib/stage-dispatch-mark.sh"
 # shellcheck source=../../scripts/lib/manifest-records.sh
 source "$REPO_ROOT/scripts/lib/manifest-records.sh"
+# shellcheck source=../../core/pipeline/verdict.sh
+source "$REPO_ROOT/core/pipeline/verdict.sh" >/dev/null 2>&1 || true
 print_test_header "one output file per stage: the verdict, then its records (#2754)"
 setup_test_env "stage-output-file"
 zb_test_record_stages out:OU:finding
@@ -111,6 +118,32 @@ _id=""; zb_rec_new_v _id "$F" out finding OUMORE "another of try 2" > /dev/null 
 assert_eq "[SO7] (guard) a verdict this try wrote stays when it writes records after it" "fail|2" \
     "$(jq -r '.outcome // "none"' "$F" 2>/dev/null)|$(jq '.records | length' "$F" 2>/dev/null)"
 assert_eq "[SO7] (guard) ...and the engine reads it as this try's" "0" "$(stage_result_is_current "$TEST_TEMP_DIR/state" out "$F"; echo $?)"
+
+print_test_section "SO9: a file that is not the writer's one object is refused"
+printf '%s\n' '{"output":1,"outcome":"pass","reason":"try 1 held"}' '{"output":1,"outcome":"fail","reason":"try 2: tests fail"}' > "$F"
+assert_eq "[SO9] (setup) the engine's reader is loaded" "yes" "$(declare -F _verdict_read_result >/dev/null && echo yes)"
+_verdict_read_result "$TEST_TEMP_DIR/state" "$M" out 0 _v9 >/dev/null 2>&1 || true
+assert_eq "[SO9] two verdicts in one file: the engine reads neither" "contract_violation:malformed_json" "${_v9_viol:-}"
+printf '%s' '{"output":1,"outcome":"pass","reason":"r","data" : 5}' > "$F"
+assert_contains "[SO9] data that is not an object, its key spaced, is named" "$(_problems)" "out-output.json"
+_id=""; rm -f "$F"; zb_rec_new_v _id "$F" out finding OUCHK "a finding" >/dev/null 2>&1
+stage_result_write "$F" fail "it did not hold" >/dev/null 2>&1
+_t="$(<"$F")"; _t2="${_t//\"by\":/\"by\" :}"; _t2="${_t2//\"records\":/\"records\" :}"; printf '%s' "$_t2" > "$F"
+assert_eq "[SO9] (setup) the file still holds its finding" "1" "$(jq '.records | length' "$F" 2>/dev/null)"
+assert_eq "[SO9] records with a key spelled another way are not a verdict alone" "no" "$(_inputs_verdict_only "$F" && echo yes || echo no)"
+_t2="${_t//\"by\":/\"\\u0062y\":}"; _t2="${_t2//\"records\":/\"r\\u0065cords\":}"; printf '%s' "$_t2" > "$F"
+assert_eq "[SO9] ...nor a key written with an escape" "no" "$(_inputs_verdict_only "$F" && echo yes || echo no)"
+rm -f "$F"
+
+print_test_section "SO10: the records part is found in a file of any size"
+_big="$(printf '%*s' 60000 '' | tr ' ' x)"
+stage_result_write "$F" fail "r" "{\"log\":\"$_big\",\"by\":\"x\"}" >/dev/null 2>&1
+_p=""; zb_output_records_part_v _p "$(<"$F")"
+assert_eq "[SO10] a verdict alone, its data holding a by key: no records part" "" "$_p"
+zb_rec_new_v _id "$F" out finding OUCHK "a finding" >/dev/null 2>&1
+_p=""; zb_output_records_part_v _p "$(<"$F")"
+assert_eq "[SO10] ...with records: the part is the records, from the stage's name on" "$(jq -c '{by,next,records,answers}' "$F" | cut -c2-)" "$_p"
+rm -f "$F"
 
 print_test_section "SO8: the verdict writer reads no file through a link"
 # A link at the output path (to a file a stage may not read): refused, nothing
