@@ -112,7 +112,7 @@ jobs:
           git config --global user.name  "zbuild-pipeline[bot]"
           git config --global user.email "zbuild-pipeline[bot]@users.noreply.github.com"
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: zbuild-work-${{ needs.trigger.outputs.issue_number }}
           path: ${{ runner.temp }}/zbuild-work
