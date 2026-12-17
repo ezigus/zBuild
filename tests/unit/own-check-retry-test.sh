@@ -60,8 +60,8 @@ assert_contains "[R1] test-author's next try is shown its own check's finding" "
 # ── R2 ───────────────────────────────────────────────────────────────────────
 ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$ART/build-output.json" build finding BUOWN \
     "you said the work was done but changed no file, and tests/x-test.sh still fails" '{}' >/dev/null 2>&1
-jq -n '{schema_version:4, files_changed:[], data:{build_kind:"inert_build"}}' > "$ART/build-output.json"
-stage_result_add "$ART/build-output.json" unusable false_completion_detected >/dev/null 2>&1
+# #2754: its verdict, ahead of the record it wrote.
+stage_result_write "$ART/build-output.json" unusable false_completion_detected '{"schema_version":4,"files_changed":[],"build_kind":"inert_build"}' >/dev/null 2>&1
 _update_stage_status "$STATE/pipeline-state.json" build complete
 _idx="$(_inputs_resolve_stage build "$PROOT" "$STATE")"
 _pw="$(_stage_block_previous_work build "$STATE" "$PROOT" "$_idx" "" "$REPO_ROOT/config/stages/build.yaml")"
