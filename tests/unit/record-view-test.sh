@@ -131,7 +131,7 @@ assert_eq "[V3] and each carried record's state and kind, as the view holds them
 zb_rec_message engine build "TENOPE-1" "" "$TE" > /dev/null 2> "$T/v3.err"; _rc=$?
 assert_eq "[V3] an unknown record is refused" "1|yes" "$_rc|$(_yes grep -q 'a message carries no unknown record: TENOPE-1' "$T/v3.err")"
 # A kind retired since: the record written by the library under rules that still had it.
-_old="$T/rules-old"; mkdir -p "$_old"; cp "$REPO_ROOT"/config/records/*.json "$_old/"; cp "$_old/finding.json" "$_old/lens-note-output.json"
+_old="$T/rules-old"; mkdir -p "$_old"; cp "$REPO_ROOT"/config/records/*.json "$_old/"; cp "$_old/finding.json" "$_old/lens-note.json"
 _uk="$T/records-unknownkind.json"
 ( TEST_TEMP_DIR="$T/alt-kind"; zb_test_record_stages lens:LN:lens-note )
 ZBUILD_PLUGINS_ROOT="$T/alt-kind/rec-plugins" ZBUILD_STAGES_ROOT="$T/alt-kind/stages" ZBUILD_RECORD_RULES="$_old" bash -c 'source "$1"; zb_rec_new_v _x "$2" lens lens-note LNKIND "a kind retired since"' _ "$REPO_ROOT/scripts/lib/record-file.sh" "$_uk"
