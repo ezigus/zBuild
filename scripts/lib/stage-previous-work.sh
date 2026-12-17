@@ -300,7 +300,9 @@ _stage_block_previous_work() {
         [[ -n "$manifest" ]] && _sp_manifest_roles_v roles "$manifest" "$state_dir"
         # ADR-071: an output is shown when the stage takes its topic (by id
         # for the listed paths, by manifest path for the summary, the errors
-        # and the result). With no takes:, everything is.
+        # and the result). With no takes:, everything is; a stage's own
+        # output always is (#2681: no findings topic carries it back).
+        local sees_all=""; [[ -z "$takes" || "$s" == "$stage" ]] && sees_all=1
         while IFS=$'\t' read -r k t_topic t_id t_path; do
             [[ "$k" == T ]] && { topic_of["id:$t_id"]="$t_topic"; topic_of["path:$t_path"]="$t_topic"; }
         done <<< "$roles"
@@ -312,16 +314,18 @@ _stage_block_previous_work() {
             if [[ "$k" == P && -z "$res_any" ]]; then
                 _sp_output_paths_v prims "$s" "$raw" "$state_dir"; res_any="${prims[0]:-}"
             fi
-            [[ -z "$takes" || "$takes" == *" ${topic_of["path:$raw"]:-none} "* ]] || continue
+            [[ -n "$sees_all" || "$takes" == *" ${topic_of["path:$raw"]:-none} "* ]] || continue
             case "$k" in
-                S) [[ -z "$summ" ]] && { _sp_output_paths_v summs "$s" "$raw" "$state_dir"; summ="${summs[0]:-}"; } ;;
+                # #2681: a stage's own summary only repeats its own records
+                # and result, so it is not shown back to it.
+                S) [[ -z "$summ" && "$s" != "$stage" ]] && { _sp_output_paths_v summs "$s" "$raw" "$state_dir"; summ="${summs[0]:-}"; } ;;
                 E) [[ -z "$errp" ]] && _verdict_resolve_path_v errp "$raw" "$state_dir" ;;
                 P) [[ -z "$res" ]] && _verdict_resolve_path_v res "$raw" "$state_dir" ;;
             esac
         done <<< "$roles"
         listed=""
         for id in ${outs[$s]:-}; do
-            [[ -z "$takes" || "$takes" == *" ${topic_of["id:$id"]:-none} "* ]] || continue
+            [[ -n "$sees_all" || "$takes" == *" ${topic_of["id:$id"]:-none} "* ]] || continue
             listed+="${outtext[$id]}"
         done
         [[ "$res" == *.json && -s "$res" ]] || res=""

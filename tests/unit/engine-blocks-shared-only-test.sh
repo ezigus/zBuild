@@ -23,7 +23,7 @@
 #               work: "open the code that writes it" is in build and the review
 #               lenses instead; test-author makes such data the way the existing
 #               tests and test helpers do (it reads no implementation)
-#   B5 [change] the shared output contract has no FORBIDDEN phrase list
+#   (B5 retired, #2681: the shared output contract is removed — no stage replies in JSON)
 #   B6 [change] the repo's rules file holds facts about this repo; the retired
 #               impact stage's overrides file is gone
 set -uo pipefail
@@ -173,17 +173,6 @@ for _st in build:"open the code that writes it" review-lens:"open the code that 
         assert_fail "[B4] ${_st%%:*}'s own text has the rule" "not found"
     fi
 done
-
-print_test_section "B5: no FORBIDDEN list"
-# shellcheck source=../../scripts/lib/llm-agent.sh
-source "$REPO_ROOT/scripts/lib/llm-agent.sh"
-_oc="$(_llm_output_contract --stage x --verdicts none --schema-json '{"a":1}' 2>/dev/null)"
-if grep -qE "FORBIDDEN|Based on my analysis" <<< "$_oc"; then
-    assert_fail "[B5] the output contract has no FORBIDDEN list" "found"
-else
-    assert_pass "[B5] the output contract has no FORBIDDEN list"
-fi
-assert_contains "[B5] the output contract still asks for one JSON object" "$_oc" "EXACTLY ONE JSON object"
 
 print_test_section "B6: the repo's own files"
 assert_contains "[B6] rules.md holds facts about this repo" "$(cat "$REPO_ROOT/.zbuild/rules.md")" \

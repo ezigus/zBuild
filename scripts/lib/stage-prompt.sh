@@ -315,12 +315,9 @@ These rules are the same for every stage.
   changes. Name the file and the function, or quote the text.
 EOF
     # ADR-068 §6: a call that does the stage's work answers every finding it
-    # is given; a judging call (fresh) judges, and is not asked to. A stage
-    # that keeps records answers in its own record form, shown in its own part
-    # (ADR-077 §8, #2678): the ANSWER lines are for a stage with none.
-    local _sbr_rk=""
+    # is given, in its own record form, shown in its own part (ADR-077 §8,
+    # #2678; #2681: no stage answers in ANSWER lines).
     declare -F zb_manifest_records_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/manifest-records.sh" 2>/dev/null
-    declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_rk "$manifest" creates 2>/dev/null
     # A stage that sees kinds owes its status on each record of them it is
     # shown: asked here, for every stage, in one wording (decided with the
     # user 2026-12-14).
@@ -331,31 +328,9 @@ EOF
         declare -F zb_record_seen_form_v >/dev/null 2>&1 && zb_record_seen_form_v _sbr_seen "$_sbr_sv"
         [[ -n "$_sbr_seen" ]] && _rules+="- ${_sbr_seen//$'\n'/$'\n'  }"$'\n'
     fi
-    if [[ -n "$_sbr_rk" ]]; then _sbr_fo="${_head_full}${_confirm}${_budget}${_rules}"
-    else _sbr_fo="${_head_full}${_confirm}${_budget}${_rules}${_ZB_ANSWER_FORMS}"$'\n'; fi
+    _sbr_fo="${_head_full}${_confirm}${_budget}${_rules}"
     _sbr_fr="${_head_fresh}${_write}${_budget}${_rules}"
 }
-
-# stage_answer_forms — how a stage answers each finding it is given, in three
-# words (ADR-068 §6), for a stage that keeps no records; a stage that does
-# answers on its records (ADR-077). Read once, by the shell (ADR-065 §5).
-IFS= read -r -d '' _ZB_ANSWER_FORMS <<'EOF' || true
-- Answer every finding you are given under Previous work, each on its own line
-  in your reply. Name it by its id, as its line there begins, before "(opened by":
-    ANSWER <its id>: done — <what you changed for it>
-    ANSWER <its id>: wrong — <why it does not hold>
-    ANSWER <its id>: not mine — <why your job cannot fix it>
-  Only the answers in this reply count: answer every finding listed, even one you answered in an earlier reply or a past run.
-  A finding you do not answer stays open, and is shown to you again.
-- What each answer means:
-  - done — you changed your output for it, in this try or an earlier one of this round.
-  - wrong — it does not hold, or it needs no change. Say why.
-  - not mine — it holds and needs a change, and that change is to another stage's output, not yours.
-  Answer done for what this stage changed for it in this round, in this try or an earlier one; when an earlier try made the change, say so. If the finding needs no change because your output is already right, answer wrong, and say why. If someone else must change something, answer not mine, and say who.
-  A finding about your own output is yours, even when its fix is outside this issue's requirements or needs a file you may not touch:
-  fix it, or answer wrong and say why it needs no change. A file you may not touch, ask for it the way your instructions say.
-EOF
-stage_answer_forms() { printf '%s' "$_ZB_ANSWER_FORMS"; }
 
 # _sp_own_notes_split_v <full_var> <fresh_var> <marked> [judge_var] — Previous
 # work as a building call reads it (the marks taken out), as a fresh call of a

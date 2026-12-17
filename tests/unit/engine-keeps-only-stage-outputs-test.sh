@@ -162,8 +162,12 @@ assert_contains "[K5] each finding is answered only with what goes into that out
     "$_c" "Answer each finding only with what goes into that output"
 assert_contains "[K5] …and what a finding needs beyond it is said, not done" \
     "$_c" "say so in your result and do not do it"
+# #2681: the answer forms are the record form, in each stage's own working
+# call — here issue-acceptance's.
+_k5f="$(export ZBUILD_CURRENT_STAGE=issue-acceptance; source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
+        _ia_prompt "the issue" "<none>" "" "<no diff>" pass "" 2>/dev/null)"
 assert_contains "[K5] a working call is told to answer every finding in its reply" \
-    "$_c" "ANSWER <its id>: not mine — <why your job cannot fix it>"
+    "$_k5f" "<its id>: not-mine — <why your job cannot fix it>"
 
 cleanup_test_env
 print_test_results

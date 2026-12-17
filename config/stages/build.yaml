@@ -12,9 +12,6 @@ takes:
     for: "the tests the change must pass, and how they ran"
   - topic: change
     for: "the change made so far"
-  # #2569 (ADR-071 §3): the findings the code must fix — the only ones build can.
-  - topic: code-findings
-    for: "what the code must change: a failing test, a requirement the change does not meet yet, a lens's code finding, a part of the change no requirement asks for"
 description: |
   Build stage agent. Reads the plan.json artifact produced by the plan stage
   and invokes the LLM (T2) to produce a diff.patch and build-summary.json.

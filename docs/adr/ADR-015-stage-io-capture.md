@@ -1,6 +1,6 @@
 # ADR-015: Stage I/O Capture Chokepoint
 
-**Status:** Accepted (2026-05-29); amended 2026-12-13 (ADR-078: templates name stages; roles gone).; amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; stages that run at once are a map); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
+**Status:** Accepted (2026-05-29); amended 2026-12-16 (#2681: `core/output/destinations.sh` is gone with its only caller, the output-github-comment plugin; stage-io keeps its own destinations); amended 2026-12-13 (ADR-078: templates name stages; roles gone).; amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; stages that run at once are a map); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
 **Date:** 2026-05-29
 
 ## Context
@@ -1184,3 +1184,7 @@ Superseded: §G's predicate line (`<exit_when|abort_when> … → MATCHED|NOT MA
 ## Amendment 2026-12-13 (ADR-078: stage files)
 
 Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.
+## Amendment 2026-12-16 (#2681) — the end-of-pipeline destinations go
+
+`core/output/destinations.sh` (`emit_output` and its `_dest_*` writers) had one caller, the `output-github-comment` plugin, which no template ran and which read per-stage findings files (ADR-077, amended 2026-12-16). Both are removed. This ADR's mentions of `destinations.sh` describe the design stage-io's own destinations (file, stdout, gh_comment) were modelled on; stage-io keeps them, and its issue comment's body goes to `gh` on stdin (`tests/unit/large-text-not-argv-test.sh` L3).
+

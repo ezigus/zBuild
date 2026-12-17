@@ -270,8 +270,6 @@ own-code|tests/unit/issue-terms-test.sh|route_to_model() { zb_test_check_ok "$2"
 own-code|tests/unit/issue-terms-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/ia-prompt"; printf 'MET: RQCLA-1\nUNASKED: none\n'; }
 own-code|tests/unit/build-lib-source-wiring-test.sh|route_to_model_loop() { return 0; }
 own-code|tests/unit/build-lib-source-wiring-test.sh|emit_event() { return 0; }
-own-code|tests/unit/core-output-destinations-test.sh|atomic_write() { cat >/dev/null; return 1; }
-own-code|tests/unit/core-output-destinations-test.sh|atomic_write() { cat >/dev/null; return 1; }
 own-code|tests/unit/reply-multiline-test.sh|route_to_model() {
 own-code|tests/unit/test-helpers-skip-guard-test.sh|strip_ansi() {
 own-code|tests/unit/no-guard-paths-test.sh|_scan() {
@@ -491,7 +489,6 @@ own-code|tests/integration/build-empty-diff-done-sentinel-test.sh|apply_scope_re
 own-code|tests/integration/stage-errors-log-per-dispatch-test.sh|emit_event() { :; }
 own-code|tests/integration/stage-errors-log-per-dispatch-test.sh|verify_plugin_for_source() { return 0; }
 own-code|tests/integration/stage-errors-log-per-dispatch-test.sh|scan_plugin_outputs() { return 0; }
-own-code|tests/integration/llm-cli-fail-fast-test.sh|emit_event() { return 0; }
 own-code|tests/integration/build-test-cycle-fallthrough-to-review-test.sh|runner_read_stage_reason() { echo ""; }
 own-code|tests/integration/build-test-cycle-fallthrough-to-review-test.sh|zbuild_claim_acquire() { return 0; }
 own-code|tests/integration/acceptance-gate-test.sh|( cd "$repo" && source "$REPO_ROOT/plugins/tool/test/plugin.sh" \
@@ -568,7 +565,6 @@ own-code|tests/integration/cycle-iter-visual-spacing-test.sh|cycle_iter_begin_ho
 own-code|tests/integration/cycle-iter-visual-spacing-test.sh|cycle_iter_complete_hook() {
 own-code|tests/integration/cycle-iter-visual-spacing-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/test-author-out-of-tries-goes-on-test.sh|cycle_dispatch_stage() {
-own-code|tests/integration/llm-agent-renderer-interop-test.sh|emit_event() { return 0; }
 own-code|tests/integration/stage-io-gh-comment-ansi-strip-test.sh|template_stage_io_dests()      { printf 'file\nstdout\ngh_comment\n'; }
 own-code|tests/integration/stage-io-gh-comment-ansi-strip-test.sh|template_stage_io_tail_lines() { printf ''; }
 own-code|tests/integration/stage-io-gh-comment-ansi-strip-test.sh|template_stage_io_redact()     { printf 'false'; }

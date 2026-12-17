@@ -31,7 +31,8 @@
 #            as they stand)
 # V10 [code] the record beside the notes holds fingerprints, not copies: neither
 #            the notes nor the design are in it, and no temp file is left
-# V11 [code] a byte after a NUL in an input still counts
+# (V11 retired, #2681: a NUL could only sit raw in a document input — design.md;
+#  every input that counts is now JSON or records, where jq escapes it)
 # V12 [code] second review on #2575: a large input (100 KB of requirements) is
 #            fingerprinted whole: a change in its last bytes marks the notes
 # V13 [code] a stage that makes no model call (no `calls:`) has no notes and
@@ -98,10 +99,10 @@ _stage() {
 init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 _stage agent nv-intake "-" "requirements:requirements.json:ask" "intake_goal:intake.md:ask:required" \
     "nv_intake_result:nv-intake-result.json:ask:primary"
-_stage agent nv-design "ask design-findings" "design:design-records.json:ask:required" \
-    "design_draft:design-draft.md:ask" "nv_design_result:nv-design-result.json:design-findings:primary"
-_stage agent nv-build "ask change code-findings" "nv_build_result:nv-build-result.json:change:primary"
-_stage agent nv-lens "change" "nv_lens_result:nv-lens-result.json:code-findings:primary"
+_stage agent nv-design "ask" "design:design-records.json:ask:required" \
+    "design_draft:design-draft.md:ask" "nv_design_result:nv-design-result.json:ask:primary"
+_stage agent nv-build "ask change" "nv_build_result:nv-build-result.json:change:primary"
+_stage agent nv-lens "change" "nv_lens_result:nv-lens-result.json:change:primary"
 _TPL_STAGES=(nv-intake nv-design nv-build nv-lens)
 # nv-build's result is written by its first call, below.
 for s in nv-intake nv-design nv-build nv-lens; do
@@ -227,14 +228,6 @@ assert_eq "[V10] the record is there" "yes" "$([[ -n "$_rec" ]] && echo yes || e
 assert_eq "[V10] ...without the notes in it" "0" "$(grep -c 'notes for v6' <<< "$_rec" || true)"
 assert_eq "[V10] ...or the design" "0" "$(grep -c 'spec v6' <<< "$_rec" || true)"
 assert_eq "[V10] no temp file is left beside it" "0" "$(find "${_nb%/*}" -name '*.asked.*' | wc -l | tr -d ' ')"
-
-print_test_section "V11: a NUL in an input"
-_nul() { printf '# Design\n```steps\n- step v6 | areas: claim.sh\n```\n```acceptance\nSPEC-1[code]: spec\0%s\n```\n' "$1" > "$ART/design.md"; }
-_nul one; _pw nv-build >/dev/null; _notes nv-build "notes after nul one"; _pw nv-build >/dev/null
-_nul two
-_o11="$(_pw nv-build)"
-assert_contains "[V11] a change after the NUL marks the notes" "$_o11" \
-    "written for an earlier version of design"
 
 print_test_section "V12: a large input"
 _big() { { printf '{"requirements":[{"id":"R1","text":"'; head -c 100000 /dev/zero | tr '\0' 'a'; printf '%s"}]}\n' "$1"; } > "$ART/requirements.json"; }

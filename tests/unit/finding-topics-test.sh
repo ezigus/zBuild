@@ -11,8 +11,9 @@
 # finding, but a file's path and summary still went by the file's tag.
 #
 #   (F1 retired, audit D-2: stage_findings_json is gone; findings are records)
-#   F2 [change]: an output goes by its tag: a design-findings output reaches
-#                design, and not a stage that takes only code-findings
+#   F2 [change]: an output goes by its tag: a tests output reaches a stage
+#                that takes tests, and not one that takes only change (#2681:
+#                no findings topics; the routing is the same)
 #   F3 [change]: an output with no tag — its findings, summary and path — reaches
 #                no stage that declares takes:
 #   F4 [guard] : an output whose manifest quotes its tag goes by that tag
@@ -113,16 +114,16 @@ _consumer() {
     printf 'x_run() { return 0; }\n' > "$PROOT/agent/$s/plugin.sh"
 }
 
-# ft-accept: a design-findings output; one finding carries a tag of its own.
-_producer ft-accept design-findings "REASON-OF-ft-accept"
+# ft-accept: a tests output.
+_producer ft-accept tests "REASON-OF-ft-accept"
 # ft-own: an output with no tag at all.
 _producer ft-own - "REASON-OF-ft-own"
 # ft-quoted: a manifest that quotes its tag, as YAML allows.
-_producer ft-quoted design-findings "REASON-OF-ft-quoted"
-sed -i.bak 's/topic: design-findings/topic: "design-findings"/' "$PROOT/tool/ft-quoted/manifest.yaml"
+_producer ft-quoted tests "REASON-OF-ft-quoted"
+sed -i.bak 's/topic: tests/topic: "tests"/' "$PROOT/tool/ft-quoted/manifest.yaml"
 zb_test_stage_of "$PROOT/tool/ft-quoted/manifest.yaml"
-_consumer ft-design "$(_takes ask design-findings)"
-_consumer ft-coder "$(_takes ask code-findings)"
+_consumer ft-design "$(_takes ask tests)"
+_consumer ft-coder "$(_takes ask change)"
 _TPL_STAGES=(ft-accept ft-own ft-quoted ft-design ft-coder)
 
 _pw() {
@@ -132,8 +133,8 @@ _pw() {
 _pwd="$(_pw ft-design)"; _pwc="$(_pw ft-coder)"
 
 print_test_section "F2-F4: an output goes by its tag"
-assert_contains "[F2] design is shown a design-findings output" "$_pwd" "SUMMARY-OF-ft-accept"
-assert_not_contains "[F2] a stage taking only code-findings is not shown it" "$_pwc" "SUMMARY-OF-ft-accept"
+assert_contains "[F2] a stage taking tests is shown a tests output" "$_pwd" "SUMMARY-OF-ft-accept"
+assert_not_contains "[F2] a stage taking only change is not shown it" "$_pwc" "SUMMARY-OF-ft-accept"
 assert_not_contains "[F3] ...nor its summary" "$_pwd$_pwc" "SUMMARY-OF-ft-own"
 assert_not_contains "[F3] ...nor a path to it" "$_pwd$_pwc" "$ART/ft-own-"
 assert_contains "[F4] a quoted tag is that tag" "$_pwd" "SUMMARY-OF-ft-quoted"
@@ -178,7 +179,7 @@ _TEST_AG=()
 print_test_section "F9: no finding_topics"
 assert_eq "[F9] no shipped manifest has finding_topics:" "" "$(grep -l 'finding_topics:' "$REPO_ROOT"/plugins/*/*/manifest.yaml 2>/dev/null)"
 mkdir -p "$TEST_TEMP_DIR/m9"
-printf 'id: m9\nname: m9\nkind: tool\nversion: 0.0.1\nhooks:\n  run: x\noutputs:\n  - id: r\n    path: ${artifact_dir}/m9-result.json\n    type: json\n    topic: code-findings\n    description: "x"\n    finding_topics: code-findings\n' > "$TEST_TEMP_DIR/m9/manifest.yaml"
+printf 'id: m9\nname: m9\nkind: tool\nversion: 0.0.1\nhooks:\n  run: x\noutputs:\n  - id: r\n    path: ${artifact_dir}/m9-result.json\n    type: json\n    topic: change\n    description: "x"\n    finding_topics: change\n' > "$TEST_TEMP_DIR/m9/manifest.yaml"
 ( source "$REPO_ROOT/core/plugin-registry/manifest-validation.sh" >/dev/null 2>&1
   validate_manifest "$TEST_TEMP_DIR/m9/manifest.yaml" > "$TEST_TEMP_DIR/m9.out" 2>&1; printf '%s' "$?" > "$TEST_TEMP_DIR/m9.rc" )
 assert_eq "[F9] validate_manifest refuses an output with finding_topics:" "1" "$(cat "$TEST_TEMP_DIR/m9.rc" 2>/dev/null)"

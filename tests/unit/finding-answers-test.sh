@@ -15,13 +15,18 @@
 #
 # (A1 retired, 2026-12-10: no engine code reads an answer's word from a reply
 #  line any more — answers are records, read by record-reply.sh)
-# H8 (moved from no-change-handoff-test.sh) the answer forms say done is for
-#    what the stage changed in this round, in any try (#2627)
+# H8 (moved from no-change-handoff-test.sh) the answer form says fixed is for
+#    what the stage changed in this round, in any try (#2627; #2681: the record
+#    form every stage that answers findings is shown)
 # (A2 retired, #2679: every answer is a record in the answerer's file, and the
 #  view joins it to the finding for every reader — record-view-test.sh V6)
-# A3 a working call is told the three forms; a judging call is not
-# A4 only this reply's answers count: a finding answered before is answered again
-# A5 what each answer means; a finding about your own output is yours
+# A3 a working call is told the three forms; a judging call is not (#2681: the
+#    forms are the record form, in the stage's own part; the shared prompt holds
+#    no ANSWER lines)
+# (A4 retired, #2681: an answer is a record, kept until the finding changes, so
+#  none is given again — the outcome is gone with the ANSWER lines)
+# A5 what each answer means; a finding about your own output is yours (#2681:
+#    in the record form)
 # (B1-B3 and B6 retired, #2679: an answer is a record; one not given leaves the
 #  finding open on the record and shown again — build-reply-form-test.sh BR2;
 #  no result carries answers, so none is carried from one)
@@ -54,38 +59,45 @@ export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 source "$REPO_ROOT/scripts/lib/judge.sh"
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
+# shellcheck source=../../scripts/lib/record-reply.sh
+source "$REPO_ROOT/scripts/lib/record-reply.sh"
 
-print_test_section "H8: done is for what the stage changed this round (#2627)"
-_forms="$(stage_answer_forms)"
-assert_contains "[H8] done is for what the stage changed in this round, in any try" "$_forms" "Answer done for what this stage changed for it in this round, in this try or an earlier one"
+print_test_section "H8: fixed is for what the stage changed this round (#2627)"
+_forms=""; zb_record_answer_form_v _forms finding
+assert_contains "[H8] fixed is for what the stage changed in this round, in any try" "$_forms" "Answer fixed for what this stage changed for it in this round, in this try or an earlier one"
 assert_contains "[H8] ...and an earlier try's change is said to be one" "$_forms" "when an earlier try made the change, say so"
-if grep -qF "only for what you changed in this call" <<< "$_forms"; then assert_fail "[H8] ...not only this call" "$_forms"
-else assert_pass "[H8] ...not only this call"; fi
-assert_contains "[H8] already right is wrong, and why" "$_forms" "If the finding needs no change because your output is already right, answer wrong, and say why."
-assert_contains "[H8] someone else's is not mine, and who" "$_forms" "If someone else must change something, answer not mine, and say who."
+# #2681 correctness lens: a wrong answer sends a finding back to its raiser
+# alone (config/records/finding.json repoints only not-mine), so a finding that
+# holds but needs another kind's change is not-mine with that kind on fix:,
+# never wrong because "your output is already right".
+assert_contains "[H8] needs no change anywhere is wrong, and why" "$_forms" "If the finding needs no change anywhere, answer wrong, and say why."
+assert_contains "[H8] another kind's change is not-mine, with that kind on fix:" "$_forms" "If it holds but the change it needs is of another kind than yours, answer not-mine, and name that kind on the fix: line."
+_h8_old=0; [[ "$_forms" == *"already right, answer wrong"* || "$_forms" == *"say who"* ]] && _h8_old=1
+assert_eq "[H8] no answer is told to route by \"already right\" or by naming a stage" "0" "$_h8_old"
 
 print_test_section "A3: a working call is told the forms; a judging call is not"
+# #2681: the forms are each stage's record form, in its working call (here
+# issue-acceptance's, as B5 builds it); the shared prompt a judging call is
+# composed from holds none.
+_a3w="$(export ZBUILD_CURRENT_STAGE=issue-acceptance; source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
+        _ia_prompt "the issue" "<none>" "" "<no diff>" pass "" 2>/dev/null)"
+assert_contains "[A3] a working call is told every finding gets an answer" "$_a3w" "<its id>: not-mine — <why your job cannot fix it>"
+assert_contains "[A3] ...and the other two forms" "$_a3w" "<its id>: wrong — <why it does not hold>"
 _own=$'## What you own\nWrite x.'
-_work="$(stage_prompt_compose_text "$_own" "THE THING" "- do not y" 2>/dev/null)"
 _judge="$(stage_prompt_compose_text --fresh "$_own" "THE THING" "- do not y" 2>/dev/null)"
-assert_contains "[A3] a working call is told every finding gets an answer" "$_work" "ANSWER <its id>: not mine — <why your job cannot fix it>"
-assert_contains "[A3] ...and the other two forms" "$_work" "ANSWER <its id>: wrong — <why it does not hold>"
-_a3_j=1; [[ "$_judge" == *"ANSWER <its id>"* ]] && _a3_j=0
+_a3_j=1; [[ "$_judge" == *"<its id>:"* || "$_judge" == *"ANSWER <"* ]] && _a3_j=0
 assert_eq "[A3] a judging call is not told to answer findings" "1" "$_a3_j"
+assert_contains "[A3] (fixture) the judging prompt was composed" "$_judge" "THE THING"
 
-print_test_section "A4-A5: what each answer means, and only this reply counts (#2501)"
-# #1805 run 42488374386: build skipped 11 findings its earlier output had
-# answered, and answered "not mine" for "needs no change", "needs a file outside
-# my scope" and "a function is not sourced" — none of them another stage's work.
-assert_contains "[A4] only this reply's answers count" "$_work" "Only the answers in this reply count"
-assert_contains "[A4] ...so a finding answered before is answered again" "$_work" "even one you answered in an earlier reply or a past run"
-assert_contains "[A5] done means the stage changed its output" "$_work" "done — you changed your output for it"
-assert_contains "[A5] wrong covers a finding that needs no change" "$_work" "wrong — it does not hold, or it needs no change"
-assert_contains "[A5] not mine is only another stage's output" "$_work" "not mine — it holds and needs a change, and that change is to another stage's output, not yours"
-assert_contains "[A5] a finding about your own output is yours" "$_work" "A finding about your own output is yours, even when its fix is outside this issue's requirements or needs a file you may not touch"
-assert_contains "[A5] ...and a file you may not touch is asked for" "$_work" "ask for it the way your instructions say"
-_a5_j=1; [[ "$_judge" == *"Only the answers in this reply count"* ]] && _a5_j=0
-assert_eq "[A5] a judging call is told none of it" "1" "$_a5_j"
+print_test_section "A5: what each answer means"
+# #1805 run 42488374386: build answered "not mine" for "needs no change",
+# "needs a file outside my scope" and "a function is not sourced" — none of
+# them another stage's work.
+assert_contains "[A5] fixed means the stage changed its output" "$_forms" "fixed — you changed your output for it"
+assert_contains "[A5] wrong covers a finding that needs no change" "$_forms" "wrong — it does not hold: nothing needs to change, in your output or anyone's"
+assert_contains "[A5] not-mine is only another kind's change" "$_forms" "not-mine — it holds, and the change it needs is of another kind than yours"
+assert_contains "[A5] a finding whose change is of your kind is yours" "$_forms" "A finding whose change is of your kind is yours, even when its fix is outside this issue's requirements or needs a file you may not touch"
+assert_contains "[A5] ...and a file you may not touch is asked for" "$_forms" "ask for it the way your instructions say"
 
 print_test_section "B5: issue-acceptance"
 (

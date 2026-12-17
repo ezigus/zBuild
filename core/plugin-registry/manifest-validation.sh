@@ -51,10 +51,9 @@ ZBUILD_PLUGIN_KINDS=(agent tool orchestrator claim-coordinator daemon persona)
 
 # ─── What an output is about, and what a stage takes (ADR-071) ──────────────
 # Each output names one topic; a stage's `takes:` names the topics its prompt's
-# Previous work holds. #2569: a findings topic is named by what must change —
-# the design, a test, or the code — the same words as a lens's fix:.
+# Previous work holds. #2681: no topic carries findings; they are records.
 # shellcheck disable=SC2034  # read by manifest-topics.sh and its callers
-ZBUILD_STAGE_TOPICS=(ask tests change design-findings test-findings code-findings)
+ZBUILD_STAGE_TOPICS=(ask tests change)
 
 # The YAML readers (yaml_get, yaml_get_v, yaml_get_list and their cache); a
 # part that does not load fails the load (ADR-076 split).

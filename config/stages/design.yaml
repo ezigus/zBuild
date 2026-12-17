@@ -8,9 +8,6 @@ id_prefix: DS
 takes:
   - topic: ask
     for: "the issue and its requirements, to design against"
-  # #2569 (ADR-071 §3): the findings the design must fix — the only ones it can.
-  - topic: design-findings
-    for: "what the design must change: a requirement it misses or gets wrong, its acceptance contract or WIRING, a Given or Then no test can meet"
 description: |
   Design stage agent. Invokes the LLM (T2) to write the design as its records
   (#2678): each decision, each SPEC of its acceptance contract, each ordered
@@ -113,7 +110,6 @@ outputs:
   # as timed_out, not as "design.md present"). Written on every exit after
   # the model call (plugin.sh), so it is never stale.
   - id: design_result
-    topic: design-findings
     description: "design's result: whether its records pass its checks — by script and by its validator — and why not"
     path: "${artifact_dir}/design-verdict.json"
     type: result.json@2
@@ -123,7 +119,6 @@ outputs:
   # ADR-055 §9: this stage's statement of what it DID. required:true —
   # written on every terminal verdict, so absence means something went wrong.
   - id: design_summary
-    topic: design-findings
     description: "design's summary of the round, and what it did about each finding"
     path: "${artifact_dir}/design-summary.md"
     type: design-summary.md@1

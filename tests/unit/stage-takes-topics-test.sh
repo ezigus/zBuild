@@ -14,10 +14,11 @@
 #   T4 [change]: the line naming the files the work changed is a `change` —
 #                shown only to a stage that takes change
 #   T5 [guard] : a stage's own notes always come back to it
-#   T6 [change]: a manifest naming a topic or a take outside the six is
+#   T6 [change]: a manifest naming a topic or a take outside the three is
 #                refused at load, naming the word
 #   T7 [change]: the shipped stages — each model stage's takes:, and every
-#                output of the shipped stages has a topic from the six (#2569)
+#                output of the shipped stages names a topic from the three or
+#                none (#2681: no findings topic — findings are records)
 #   T8 [change]: the dispatch passes the stage's own manifest, so its takes:
 #                apply (stage_blocks_write_v)
 set -uo pipefail
@@ -102,11 +103,11 @@ _consumer() {
 
 init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 _producer tt-plan ask
-_producer tt-accept design-findings
-_producer tt-test code-findings
+_producer tt-accept tests
+_producer tt-test change
 _producer tt-build change
 _producer tt-plumb ""
-_consumer tt-design "$(_takes ask design-findings)"$'\n'
+_consumer tt-design "$(_takes ask tests)"$'\n'
 _consumer tt-any ""
 _TPL_STAGES=(tt-plan tt-accept tt-test tt-build tt-plumb tt-design tt-any)
 
@@ -129,11 +130,11 @@ pw="$(_stage_block_previous_work tt-design "$STATE" "$PROOT" "$idx" "$TGT" "$DM"
 
 print_test_section "T1: only the topics the stage takes"
 assert_contains "[T1] an ask summary is shown" "$pw" "SUMMARY-OF-tt-plan"
-assert_contains "[T1] a design-findings output's summary is shown" "$pw" "SUMMARY-OF-tt-accept"
+assert_contains "[T1] a tests output's summary is shown" "$pw" "SUMMARY-OF-tt-accept"
 assert_contains "[T1] … and its errors" "$pw" "ERRORS-OF-tt-accept"
-assert_not_contains "[T1] no code-findings summary" "$pw" "SUMMARY-OF-tt-test"
-assert_not_contains "[T1] no code-findings errors" "$pw" "ERRORS-OF-tt-test"
-assert_not_contains "[T1] no path to a code-findings output" "$pw" "$ART/tt-test-"
+assert_not_contains "[T1] no change output's summary" "$pw" "SUMMARY-OF-tt-test"
+assert_not_contains "[T1] no change output's errors" "$pw" "ERRORS-OF-tt-test"
+assert_not_contains "[T1] no path to a change output" "$pw" "$ART/tt-test-"
 assert_not_contains "[T1] the stage that wrote only untaken topics is not listed" "$pw" "### tt-test"
 assert_not_contains "[T1] no change summary" "$pw" "SUMMARY-OF-tt-build"
 
@@ -149,7 +150,7 @@ assert_contains "[T5] the stage's own notes come back to it" "$pw" "MY-OWN-NOTES
 print_test_section "T3: no takes: — everything"
 idx2="$(_inputs_resolve_stage tt-any "$PROOT" "$STATE")"
 pw2="$(_stage_block_previous_work tt-any "$STATE" "$PROOT" "$idx2" "$TGT" "$ZBUILD_STAGES_ROOT/tt-any.yaml")"
-assert_contains "[T3] code findings shown" "$pw2" "SUMMARY-OF-tt-test"
+assert_contains "[T3] a change output shown" "$pw2" "SUMMARY-OF-tt-test"
 assert_contains "[T3] an output with no topic shown" "$pw2" "SUMMARY-OF-tt-plumb"
 assert_contains "[T3] the changed-files line shown" "$pw2" "changed-file.txt"
 pw3="$(_stage_block_previous_work tt-any "$STATE" "$PROOT" "$idx2" "$TGT")"
@@ -173,7 +174,7 @@ assert_not_contains "[T8] the written block honours the stage's takes:" \
 assert_contains "[T8] … and still holds what it takes" \
     "$(cat "$t8dir/previous-work.md" 2>/dev/null)" "SUMMARY-OF-tt-accept"
 
-print_test_section "T6: only the six topics (#2569)"
+print_test_section "T6: only the three topics (#2569, #2681)"
 # shellcheck source=../../core/plugin-registry/manifest-validation.sh
 source "$REPO_ROOT/core/plugin-registry/manifest-validation.sh" 2>/dev/null || true
 # _valid <dir> <takes-line> <topic> — a manifest that passes every other check.
@@ -187,15 +188,21 @@ _valid() {
     } > "$1/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$1/plugin.sh"
 }
-_valid "$TEST_TEMP_DIR/v-ok" "$(_takes ask tests change design-findings test-findings code-findings)" ask
+_valid "$TEST_TEMP_DIR/v-ok" "$(_takes ask tests change)" ask
 out="$(validate_manifest "$TEST_TEMP_DIR/v-ok/manifest.yaml" 2>&1)"; rc=$?
-assert_eq "[T6] the six words are accepted" "0" "$rc"
+assert_eq "[T6] the three words are accepted" "0" "$rc"
 # #2569: the old words are gone — a manifest naming one is refused.
 _valid "$TEST_TEMP_DIR/v-old" "$(_takes ask requirement-findings)" change-findings
 out="$(validate_manifest "$TEST_TEMP_DIR/v-old/manifest.yaml" 2>&1)"; rc=$?
 assert_eq "[T6] an old word is refused" "1" "$rc"
 assert_contains "[T6] … naming it" "$out" "takes 'requirement-findings'"
 assert_contains "[T6] … and the other" "$out" "topic 'change-findings'"
+# #2681: the findings topics are gone too — findings are records.
+_valid "$TEST_TEMP_DIR/v-find" "$(_takes ask code-findings)" design-findings
+out="$(validate_manifest "$TEST_TEMP_DIR/v-find/manifest.yaml" 2>&1)"; rc=$?
+assert_eq "[T6] a findings topic is refused (#2681)" "1" "$rc"
+assert_contains "[T6] … naming the take" "$out" "takes 'code-findings'"
+assert_contains "[T6] … and the topic" "$out" "topic 'design-findings'"
 _valid "$TEST_TEMP_DIR/v-topic" "" everything
 out="$(validate_manifest "$TEST_TEMP_DIR/v-topic/manifest.yaml" 2>&1)"; rc=$?
 assert_eq "[T6] an unknown topic is refused" "1" "$rc"
@@ -207,10 +214,9 @@ assert_contains "[T6] … naming it" "$out" "takes 'test-logs'"
 
 print_test_section "T7: the shipped stages"
 _takes_of() { local t; _sp_takes_v t "$REPO_ROOT/config/stages/$1.yaml"; t="${t# }"; t="${t% }"; printf '%s' "${t// /,}"; }
-# #2569 (ADR-071 §3): each stage takes the findings it can fix — named by what must change.
-assert_eq "[T7] design takes the design's findings" "ask,design-findings" "$(_takes_of design)"
-assert_eq "[T7] test-author takes the tests' findings (never change)" "ask,tests,test-findings" "$(_takes_of test-author)"
-assert_eq "[T7] build takes the code's findings, and the tests and how they ran" "ask,tests,change,code-findings" "$(_takes_of build)"
+assert_eq "[T7] design takes the ask (its findings are records, #2681)" "ask" "$(_takes_of design)"
+assert_eq "[T7] test-author takes the ask and the tests (never change)" "ask,tests" "$(_takes_of test-author)"
+assert_eq "[T7] build takes the ask, the tests and how they ran, and the change" "ask,tests,change" "$(_takes_of build)"
 assert_eq "[T7] issue-acceptance takes the tests and how they ran, as evidence; no findings" "ask,change,tests" "$(_takes_of issue-acceptance)"
 assert_eq "[T7] a lens takes" "ask,change" "$(_takes_of lens-security)"
 
@@ -226,14 +232,13 @@ assert_eq "[T7] intake: every output is ask" \
     "$(_topics_of "$REPO_ROOT/config/stages/intake.yaml")"
 # #2679: every stage keeps records, so a not mine is an answer on the record,
 # shown by kind: no stage writes a finding on another kind's topic.
-assert_eq "[T7] design: its records are ask (#2678), its checks design-findings" \
-    "design_records=ask design_result=design-findings design_summary=design-findings " \
+assert_eq "[T7] design: its records are ask (#2678); its result and summary no topic — shown to design as its own (#2681)" \
+    "design_records=ask design_result= design_summary= " \
     "$(_topics_of "$REPO_ROOT/config/stages/design.yaml")"
-# #2569: test-author's check finds what a test must change: test-findings, which
-# build, which may not edit a test, does not take. (Its hand-off output went
-# with the hand-off, 2026-12-10: what only design can fix is a record.)
-assert_eq "[T7] test-author: its checker is test-findings, its records no topic (#2677: shown by kind; what the code must fix too, #2679), its list of tests is tests; no hand-off output (its answers are on the records, #2679)" \
-    "test_author_result=test-findings test_author_records= test_author_summary=tests " \
+# #2681: test-author's result names no topic — shown to test-author as its own;
+# what a test must change is a record naming the test kind.
+assert_eq "[T7] test-author: its result no topic (its own, #2681), its records no topic (#2677: shown by kind; what the code must fix too, #2679), its list of tests is tests; no hand-off output (its answers are on the records, #2679)" \
+    "test_author_result= test_author_records= test_author_summary=tests " \
     "$(_topics_of "$REPO_ROOT/config/stages/test-author.yaml")"
 assert_eq "[T7] build: change; its answers and its findings are its records, no topic (#2677: shown by kind)" "diff_patch=change build_summary=change build_records= build_stage_summary=change " \
     "$(_topics_of "$REPO_ROOT/config/stages/build.yaml")"

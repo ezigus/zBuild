@@ -71,27 +71,8 @@ while IFS= read -r m; do
 done < <(find "$REPO_ROOT/plugins" -name manifest.yaml -not -path '*/tests/*' 2>/dev/null | sort)
 assert_eq "[SPEC-3] no manifest declares provides.artifact_type" "" "${_s3_hits%$'\n'}"
 
-# ─── SPEC-4 [change]: output-github-comment declares what it writes ───────────
-# It was the only plugin with no outputs[] at all, which is why it was also the
-# only occupant of the retired check's "no outputs declared" fallback. It does
-# write files — output-body.md always, report-${ZBUILD_RUN_ID}.md unless the
-# local-report destination is switched off.
-print_test_section "SPEC-4. output-github-comment declares its outputs"
-_ogc="$REPO_ROOT/plugins/tool/output-github-comment/manifest.yaml"
-# #1850: it writes no stage result, so it declares no primary output — but the
-# file it always writes is still declared, and required.
-if grep -qE 'path:.*/output-body\.md' "$_ogc" 2>/dev/null; then
-    assert_pass "[SPEC-4] output-github-comment declares output-body.md"
-else
-    assert_fail "[SPEC-4] output-github-comment declares output-body.md" "not declared"
-fi
-assert_eq "[SPEC-4] ...and, writing no stage result, declares no primary (#1850)" \
-    "0" "$(grep -c 'primary: true' "$_ogc" 2>/dev/null || true)"
-if grep -qE 'path:.*report-\$\{ZBUILD_RUN_ID\}\.md' "$_ogc" 2>/dev/null; then
-    assert_pass "[SPEC-4b] the toggleable local report is declared too"
-else
-    assert_fail "[SPEC-4b] the toggleable local report is declared too" "not declared"
-fi
+# (SPEC-4/4b retired, #2681: output-github-comment, the plugin they held to
+#  declaring its files, is removed — it read per-stage findings files)
 
 # ─── SPEC-5 [guard]: the 20 unchanged plugins keep their filename ─────────────
 # Deleting the field must be a no-op wherever it already equalled the primary

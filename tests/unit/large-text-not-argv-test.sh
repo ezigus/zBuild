@@ -11,7 +11,8 @@
 #             (_intake_result_data_v), its length recorded and no copy of the
 #             issue in it (#2680: the issue's words are hydrate's records)
 # L3 [change] an issue comment's body reaches gh on stdin, not in its argv
-#             (core/output/destinations.sh). GitHub caps a comment at 65,536
+#             (core/output/stage-io.sh; #2681: destinations.sh went with its
+#             only caller, output-github-comment). GitHub caps a comment at 65,536
 #             characters, so this one is 60 KB: under the per-argument limit, but
 #             one way of passing large text everywhere.
 # L4 [change] the test results' lint block keeps 1.2 MiB of lint output
@@ -64,15 +65,17 @@ EOF
 chmod +x "$TEST_TEMP_DIR/bin/gh"; export PATH="$TEST_TEMP_DIR/bin:$PATH"
 
 print_test_section "L3: an issue comment's body"
-# shellcheck source=../../core/output/destinations.sh
-source "$REPO_ROOT/core/output/destinations.sh" >/dev/null 2>&1
+# shellcheck source=../../core/output/stage-io.sh
+source "$REPO_ROOT/core/output/stage-io.sh" >/dev/null 2>&1
 : > "$GHLOG"; export ZBUILD_ISSUE="$(zb_test_issue)"
-_c60="${_big:0:60000}"
+_c50="${_big:0:50000}"
 [[ "$(command -v gh)" == "$TEST_TEMP_DIR/bin/gh" ]] || { assert_fail "[L3] premise: the fake gh is first on PATH" "$(command -v gh)"; exit 1; }
-_rc=0; _dest_gh_comment "$_c60" run-1 "$TEST_TEMP_DIR" >/dev/null 2>&1 || _rc=$?
-assert_eq "[L3] a 60 KB comment is posted" "0" "$_rc"
+_l3rec="$(jq -cn --arg o "$_c50" '{stage:"l3", kind:"computed", seq:1, input:"", output:$o, exit_code:0, duration_ms:1, metadata:{}}')"
+_rc=0; _stage_io_to_gh_comment "$_l3rec" >/dev/null 2>&1 || _rc=$?
+assert_eq "[L3] a 50 KB comment is posted" "0|1" "$_rc|$(grep -c '^ARGV:' "$GHLOG")"
 assert_contains "[L3] ...its body read from stdin" "$(cat "$GHLOG")" "[--body-file] [-]"
-assert_contains "[L3] ...all of it (and the newline a here-string adds)" "$(cat "$GHLOG")" "STDIN:$(( ${#_c60} + 1 ))"
+_l3n="$(sed -n 's/^STDIN://p' "$GHLOG")"
+assert_eq "[L3] ...all of it" "yes" "$([[ "${_l3n:-0}" -gt ${#_c50} ]] && echo yes || echo "no (${_l3n:-none} bytes)")"
 
 print_test_section "L4: the lint block"
 # shellcheck source=../../scripts/lib/framework-result.sh

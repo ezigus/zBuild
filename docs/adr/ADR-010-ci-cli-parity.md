@@ -1,6 +1,6 @@
 # ADR-010: CI / CLI Parity
 
-**Status:** Accepted
+**Status:** Accepted; amended 2026-12-16 (#2681, §3: the output destinations are gone)
 **Date:** 2026-05-24
 
 > **Memory split:** This ADR covers the **transport** for pipeline-resume memory
@@ -124,6 +124,10 @@ This is the property the user asked for: "consistent regardless of underlying re
 | Parity test (`tests/e2e/parity-local-vs-ci-test.sh`) diffing state, artifacts, event sequence | Implemented | #306 (ADR-010 parity depth); golden + sha256 + event-type sequence |
 | `bootstrap` / `teardown` commands in CLI | Deferred → Phase 1 | not yet needed for single-machine Phase 0.5; includes plugin `init`/`cleanup` hook coordination at CI boundary (see ADR-001 §Open questions and [PHASE-DEFERRALS.md](PHASE-DEFERRALS.md)) |
 | Pluggable cache backend contract | Deferred → Phase 1 | ADR-011 backends (#211, #215, #217, #219, #221) define the pattern |
+
+## Amendment 2026-12-16 (#2681) — §3: the output destinations are gone
+
+§3's output stage and its destinations (`core/output/destinations.sh`: `state/report-<run_id>.md`, `gh-check-run`, `step-summary`, the issue comment) were called only by the `output-github-comment` plugin, which no template ran and which read the per-stage findings files the records replaced (ADR-077, amended 2026-12-16). Both are removed. What a run says reaches people through the run-status comment (ADR-064), the failed run's report and the PR description, drawn from the records; a stage's own issue comment is `_stage_io_to_gh_comment` (ADR-015). Enforced by: `tests/unit/old-forms-gone-test.sh` OG7 (no output destination code).
 
 ## References
 

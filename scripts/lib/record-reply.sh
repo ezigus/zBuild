@@ -293,6 +293,8 @@ zb_record_answer_form_v() {
 <its id>: wrong — <why it does not hold>
 <its id>: not-mine — <why your job cannot fix it>
 fix: <the kind that must change: $ks>
+What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's; not-mine — it holds, and the change it needs is of another kind than yours.
+Answer fixed for what this stage changed for it in this round, in this try or an earlier one; when an earlier try made the change, say so. If the finding needs no change anywhere, answer wrong, and say why. If it holds but the change it needs is of another kind than yours, answer not-mine, and name that kind on the fix: line. A finding whose change is of your kind is yours, even when its fix is outside this issue's requirements or needs a file you may not touch: fix it, or answer wrong and say why it needs no change. A file you may not touch, ask for it the way your instructions say.
 A finding your own check raised: change what it is about, or answer it by its id as above, saying why; your check is shown your answer and decides, and only it closes the finding."
 }
 

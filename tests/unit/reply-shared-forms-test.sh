@@ -6,7 +6,8 @@
 # the commonest answer read as "finding 2 has no line"; a block head written as
 # a bullet, a number or a heading lost its why: and quote:; a quote holding
 # ` | WHY:` was cut at it; and a design Decision: right after an UNCLEAR line
-# was read as part of the question and dropped from the decisions.
+# was read as part of the question and dropped from the decisions (a question
+# and a decision are separate records since #2678).
 #
 # R1 [change] numbered answers, one per line, are one unit each — the lens check
 #             reads every finding
@@ -14,8 +15,13 @@
 #             head does
 # R3 [change] a block's quote is read back exactly as written, whatever labels
 #             it holds
-# R4 [change] a Decision: line after an UNCLEAR line is its own unit, and the
-#             design's decisions keep it
+# R4 [change] the design's decisions keep a decision's words, and never a
+#             question's: each is a record of its own (#2678)
+# #2681 retired the [#2648/R4] and [#2648/R2] assertions that read UNCLEAR
+# lines in a reply — where a question ends, its ASSUMED, a Decision after it,
+# answers to questions: no reply is read for UNCLEAR lines (old-forms-gone-test
+# OG6). The outcome R4 guarded, the decisions keeping the decision and not the
+# question, is the record assertion that stays under R4.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -99,20 +105,7 @@ assert_eq "[#2648/R3] the old one-line form still reads a WHY after its QUOTE" \
     "UNMET: RQX-1"$'\x1e'"w"$'\x1e\x1e'"f.sh | l" "$(_fields 'UNMET: RQX-1 | QUOTE: f.sh | l | WHY: w')"
 
 # ── R4 ───────────────────────────────────────────────────────────────────────
-print_test_section "R4: a Decision after an UNCLEAR line is its own"
-_uq='UNCLEAR RQX-1 | "the old file" | the old path, or the moved one | ASSUMED: the moved one'
-assert_eq "[#2648/R4] a Decision: line after an UNCLEAR line is its own unit" \
-    "$_uq"$'\nDecision: read the moved file, and keep the old path as a fallback.' \
-    "$(_j "$_uq"$'\nDecision: read the moved file, and keep the old path as a fallback.')"
-assert_eq "[#2648/R4] ...a bold one too" \
-    "$_uq"$'\n**Decision:** read the moved file.' "$(_j "$_uq"$'\n**Decision:** read the moved file.')"
-assert_eq "[#2648/R4] ...an UNCLEAR line that wraps still takes its own next line" \
-    "$_uq"$'\nDecision: read the moved file.' \
-    "$(_j "${_uq% | ASSUMED*}"$'\n| ASSUMED: the moved one\nDecision: read the moved file.')"
-# shellcheck source=../../scripts/lib/unclear.sh
-source "$REPO_ROOT/scripts/lib/unclear.sh"
-_ul=(); zb_unclear_lines_text_v _ul "$_uq"$'\nDecision: read the moved file.'
-assert_eq "[#2648/R4] the question's ASSUMED is not given the Decision" "$_uq" "${_ul[0]:-}"
+print_test_section "R4: the decisions keep a decision, never a question"
 # #2678: design's decisions are its decision records, and a question is a
 # record of its own: the decisions hold the decision's words and never the
 # question's, nor its ASSUMED.
@@ -125,28 +118,21 @@ source "$REPO_ROOT/scripts/lib/record-file.sh"
 _d="$(ZBUILD_RUN_ID=forms ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/dd" $'DSMOVD: proposed — read the moved file\ntype: decision')"
 _q4=""; ZBUILD_RUN_ID=forms ZBUILD_STAGE_TRY=1 zb_rec_new_v _q4 "$_d" design finding DSASKQ "the old file or the moved one; ASSUMED: the moved one" '{"quote": "the file"}' > /dev/null
 _p=""; design_decisions_prose_v _p "$_d" 0
-assert_contains "[#2648/R4] the design's decisions keep a Decision after an UNCLEAR" "$_p" "read the moved file"
+assert_contains "[#2648/R4] the design's decisions keep a decision beside a question" "$_p" "read the moved file"
 case "$_p" in *ASSUMED*|*"old file"*) assert_fail "[#2648/R4] ...and still leave the UNCLEAR out" "it has the question: $_p" ;;
               *) assert_pass "[#2648/R4] ...and still leave the UNCLEAR out" ;; esac
 
 # ── Review round 1 ───────────────────────────────────────────────────────────
-print_test_section "R2/R4 review: a bullet inside a block, and a question's own lines"
+print_test_section "R2 review: a bullet inside a block"
 assert_eq "[#2648/R2] a bullet under an open why: is the why's text, not a new block" \
     "UNMET: RQX-1 | WHY: two gaps: - SPEC-2: no test - the empty case | QUOTE: a.sh | x" \
     "$(_j $'UNMET: RQX-1\nwhy: two gaps:\n- SPEC-2: no test\n- the empty case\nquote: a.sh | x')"
 assert_eq "[#2648/R2] ...a bullet in a head that wraps is the head's text" \
     "UNMET: SPEC-3 is not met because - SEE: the loop | WHY: no test | QUOTE: f.sh | l" \
     "$(_j $'UNMET: SPEC-3 is not met because\n- SEE: the loop\nwhy: no test\nquote: f.sh | l')"
-_ul=(); zb_unclear_lines_text_v _ul "- $_uq"$'\nDecision: read the moved file.'
-assert_eq "[#2648/R4] a bulleted question's ASSUMED is not given the Decision" "$_uq" "${_ul[0]:-}"
-_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "the words" | reading a or reading b\nDecision: go with reading a for now\nASSUMED: reading a'
-assert_contains "[#2648/R4] a Decision before the question's ASSUMED leaves the question its ASSUMED" \
-    "${_ul[0]:-}" "| ASSUMED: reading a"
-assert_contains "[#2648/R4] ...a Decision before the ASSUMED is the question's own words (R4 read narrowly: J6)" \
-    "${_ul[0]:-}" "reading b Decision: go with reading a for now"
 
 # ── Review round 2 ───────────────────────────────────────────────────────────
-print_test_section "R2/R4 review 2: a list of formatted heads, and where a question ends"
+print_test_section "R2 review 2: a list of formatted heads"
 assert_eq "[#2648/R2] bulleted heads one after another are their own blocks, the first with no fields" \
     $'- MET: RQX-1\nUNMET: [fix-code] RQX-2 | WHY: no test | ACCEPTED IF: it is tested | QUOTE: a.sh | x' \
     "$(_j $'- MET: RQX-1\n- UNMET: [fix-code] RQX-2\n  why: no test\n  accepted if: it is tested\n  quote: a.sh | x')"
@@ -165,71 +151,30 @@ assert_eq "[#2648/R2] ...a bulleted verdict after a question is its own block" \
 assert_eq "[#2648/R2] ...a deeper bullet under a bulleted head is its field's text" \
     "UNMET: RQX-1 | WHY: two gaps: - SPEC-2: no test | QUOTE: a.sh | x" \
     "$(_j $'- UNMET: RQX-1\n  why: two gaps:\n    - SPEC-2: no test\n  quote: a.sh | x')"
-_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | a or b\nASSUMED: a\nDecision: go a'
-assert_eq "[#2648/R4] a Decision after an ASSUMED on its own line is not the assumption" \
-    'UNCLEAR RQ-1 | "w" | a or b | ASSUMED: a' "${_ul[0]:-}"
-_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "the words" | reading a (assumed: by the old code) or reading b\nDecision: go with reading a for now\nASSUMED: reading a'
-assert_contains "[#2648/R4] an 'assumed:' inside the readings is not the question's ASSUMED" \
-    "${_ul[0]:-}" "| ASSUMED: reading a"
-_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR: RQ-1 | the old file? | the moved one\nDecision: read the moved file.'
-assert_eq "[#2648/R4] the old question form holds its assumption: a Decision after it is its own" \
-    "UNCLEAR: RQ-1 | the old file? | the moved one" "${_ul[0]:-}"
-for _mark in "+ " "1. " "2) "; do
-    _ul=(); zb_unclear_lines_text_v _ul "${_mark}$_uq"$'\nDecision: read the moved file.'
-    assert_eq "[#2648/R4] a question written '${_mark}UNCLEAR' keeps its ASSUMED" "$_uq" "${_ul[0]:-}"
-done
 
 # ── Review round 3 ───────────────────────────────────────────────────────────
-print_test_section "R2/R4 review 3: a second answer under another mark, and one ASSUMED rule"
+print_test_section "R2 review 3: a second answer under another mark"
 assert_eq "[#2648/R2] a bulleted head after a numbered block that repeats its why: is its own block" \
     $'UNMET: RQX-1 | WHY: a\nUNMET: RQX-2 | WHY: b | QUOTE: x.sh | y' \
     "$(_j $'1. UNMET: RQX-1\n   why: a\n- UNMET: RQX-2\n   why: b\n   quote: x.sh | y')"
 assert_eq "[#2648/R2] ...a bulleted UNASKED after a numbered MET with no quote is not swallowed" \
     $'MET: SPEC-1 | WHY: retry_loop does it\nUNASKED: a retry loop | WHY: no requirement asks for it | QUOTE: a.sh | sleep_until_ready' \
     "$(_j $'1. MET: SPEC-1\n   why: retry_loop does it\n- UNASKED: a retry loop\n  why: no requirement asks for it\n  quote: a.sh | sleep_until_ready')"
-assert_eq "[#2648/R2] ...answers to two questions under different marks are two answers" \
-    $'UNCLEAR DSG-1: not needed | WHY: the requirement is gone\nUNCLEAR DSG-2: answered | WHY: the issue says so | QUOTE: the issue now says new' \
-    "$(_j $'- UNCLEAR DSG-1: not needed\n  why: the requirement is gone\n1. UNCLEAR DSG-2: answered\n   why: the issue says so\n   quote: the issue now says new')"
 assert_eq "[#2648/R2] ...a bulleted head after a plain block's quote is its own block" \
     $'UNMET: RQX-1 | WHY: gap | QUOTE: a.sh | x\nMET: RQX-2 | WHY: done | QUOTE: b.sh | y' \
     "$(_j $'UNMET: RQX-1\nwhy: gap\nquote: a.sh | x\n- MET: RQX-2\n  why: done\n  quote: b.sh | y')"
-assert_eq "[#2648/R2] ...a bullet inside a question's why is the why's text" \
-    "UNCLEAR RQ-1: open | WHY: two readings: - MET: no | QUOTE: q.sh | z" \
-    "$(_j $'UNCLEAR RQ-1: open\nwhy: two readings:\n- MET: no\nquote: q.sh | z')"
-_ul=(); zb_unclear_lines_text_v _ul $'UNMET: d\nwhy: e\n- sub\n1. UNCLEAR: q | w | x\nDecision: y'
-assert_eq "[#2648/R4] a numbered question inside a why is a question of its own" "UNCLEAR: q | w | x" "${_ul[0]:-}"
-_lack() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
-_w=$'UNCLEAR DSG-1 | "the reader" | it could be the old one or the new one, both are\npossible | ASSUMED: the new one\nDecision: keep the new reader in reply-units.sh'
-_ul=(); zb_unclear_lines_text_v _ul "$_w"
-_lack "[#2648/R4] a wrapped question's ASSUMED holds it: the Decision is not its text" "${_ul[0]:-}" "Decision"
-_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR: DSG-1 | which reader is meant\n| the new one\nDecision: keep it.'
-_lack "[#2648/R4] a wrapped old-form question holds its assumption" "${_ul[0]:-}" "Decision"
-_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | a or b\n| ASSUMED: a\nDecision: go a'
-assert_eq "[#2648/R4] an ASSUMED on its own line after a bar is the question's" 'UNCLEAR RQ-1 | "w" | a or b | ASSUMED: a' "${_ul[0]:-}"
-_q=$'UNCLEAR RQ-1 | "the words" | reading a, the one the code assumed: the old path, or reading b\nDecision: go with reading a for now\nASSUMED: reading a'
-_ul=(); zb_unclear_lines_text_v _ul "$_q"
-assert_contains "[#2648/R4] 'assumed:' after a space in the readings is not the label" "${_ul[0]:-}" "| ASSUMED: reading a"
-_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | a, or UNCLEAR: x | y | z\nDecision: go a\nASSUMED: a'
-assert_contains "[#2648/R4] a one-form question whose readings hold 'UNCLEAR: x | y' is not the old form" "${_ul[0]:-}" "| ASSUMED: a"
 
 # ── Review round 4 ───────────────────────────────────────────────────────────
-print_test_section "R2/R4 review 4: what is not a head, and the ASSUMED label in capitals"
+print_test_section "R2 review 4: what is not a head"
 assert_eq "[#2648/R2] a bulleted line naming UNCLEAR without the question's bar is the why's text" \
     "UNMET: RQX-1 | WHY: the design leaves this open: - UNCLEAR DSG-1 is not answered | QUOTE: the words" \
     "$(_j $'UNMET: RQX-1\nwhy: the design leaves this open:\n- UNCLEAR DSG-1 is not answered\nquote: the words')"
 assert_eq "[#2648/R2] the lookahead stops at the next plain head" \
     $'UNMET: RQX-1 | WHY: it misses these: - SPEC-3: has no Then\nUNMET: RQX-2 | WHY: b | QUOTE: c' \
     "$(_j $'UNMET: RQX-1\nwhy: it misses these:\n- SPEC-3: has no Then\nUNMET: RQX-2\nwhy: b\nquote: c')"
-_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQX-1 | "the old file" | the old path, or the moved one. ASSUMED: the moved one\nDecision: read the moved file.'
-assert_eq "[#2648/R4] an ASSUMED in capitals after a space is the label: the Decision is its own" \
-    'UNCLEAR RQX-1 | "the old file" | the old path, or the moved one. ASSUMED: the moved one' "${_ul[0]:-}"
 assert_eq "[#2648/R4] a check's Decision: unhandled is a unit of its own (ADR-060)" \
     "2" "$(_j $'Steps: ok\nDecision: unhandled' | /usr/bin/grep -c .)"
 
-_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | a or b | Assumed: a\nDecision: go a'
-assert_eq "[#2648/R4] a mixed-case Assumed: after the bar is the label" 'UNCLEAR RQ-1 | "w" | a or b | Assumed: a' "${_ul[0]:-}"
-_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | a or b | ASSUMED: a\nASSUMED: z'
-assert_eq "[#2648/R4] a question that holds its ASSUMED does not take a second one" 'UNCLEAR RQ-1 | "w" | a or b | ASSUMED: a' "${_ul[0]:-}"
 assert_eq "[#2648/R2] a blank line ends what the lookahead reads" \
     "UNMET: RQX-1 | WHY: two readings - MET: no" \
     "$(_j $'1. UNMET: RQX-1\n   why: two readings\n   - MET: no\n\nwhy: later' | sed -n 1p)"
@@ -237,7 +182,7 @@ assert_eq "[#2648/R2] ...and so does the next marked head" \
     $'UNMET: RQX-1 | WHY: a - MET: RQX-3\nUNMET: RQX-2 | WHY: b' \
     "$(_j $'1. UNMET: RQX-1\n   why: a\n- MET: RQX-3\n- UNMET: RQX-2\n  why: b')"
 # ── Review round 5 ───────────────────────────────────────────────────────────
-print_test_section "R2/R4 review 5: errexit, the label's marks and case, and answers to questions"
+print_test_section "R2 review 5: errexit"
 # shellcheck disable=SC2154  # _eo is set through the nameref
 _ee="$(set -e; zb_reply_join_v _eo $'The design reads well.\nUNMET: RQX-1\nwhy: no test\nquote: a.sh | x'; printf 'ok:%s' "$_eo")"
 assert_eq "[#2648/R2] the reader returns 0 under set -e when the reply opens with prose" \
@@ -245,88 +190,22 @@ assert_eq "[#2648/R2] the reader returns 0 under set -e when the reply opens wit
 assert_eq "[#2648/R2] the lookahead reads past a sub-bullet to the second answer's repeated field" \
     $'UNMET: RQX-1 | WHY: a\nUNMET: RQX-2 - in the empty case | WHY: b | QUOTE: f.sh | x' \
     "$(_j $'1. UNMET: RQX-1\n   why: a\n- UNMET: RQX-2\n- in the empty case\n   why: b\n   quote: f.sh | x')"
-assert_eq "[#2648/R2] bulleted answers to questions, with no bar, are units of their own" \
-    $'UNMET: A-1 | WHY: the cap is never checked\n- UNCLEAR D1: open\n- UNCLEAR D2: stands' \
-    "$(_j $'UNMET: A-1\nwhy: the cap is never checked\n- UNCLEAR D1: open\n- UNCLEAR D2: stands')"
-for _form in '— **ASSUMED:** the new one' '. Assumed: the new one'; do
-    _qq="UNCLEAR DSG-1 | \"the reader\" | old or new $_form"
-    _ul=(); zb_unclear_lines_text_v _ul "$_qq"$'\nDecision: keep it'
-    assert_eq "[#2648/R4] '$_form' after a space is the label: the Decision is its own" "$_qq" "${_ul[0]:-}"
-done
-_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | reading a or reading b\nAssumed: reading a\nDecision: go with a'
-_lack "[#2648/R4] an own-line Assumed: in mixed case holds the question: the Decision is not its text" "${_ul[0]:-}" "Decision"
-_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | reading a or reading b\nassumed: reading a\nDecision: go with a'
-_lack "[#2648/R4] an own-line lower-case assumed: at the line's start holds it too" "${_ul[0]:-}" "Decision"
 
 # ── Review round 6 ───────────────────────────────────────────────────────────
-print_test_section "R2/R4 review 6: where one question ends, the trim, and marked ASSUMED lines"
-assert_contains "[#2648/R4] an own-line ASSUMED holds only its own question, not the next one" \
-    "$(_j $'UNCLEAR RQ-1 | "w" | a or b\nassumed: a\nDecision: go with a\nUNCLEAR RQ-2 | "v" | c or d\nDecision: is it c or d\nASSUMED: c')" \
-    'UNCLEAR RQ-2 | "v" | c or d Decision: is it c or d'
-assert_contains "[#2648/R4] ...nor a question that follows it straight away" \
-    "$(_j $'UNCLEAR RQ-1 | "w" | a or b | ASSUMED: a\nUNCLEAR RQ-2 | "v" | c or d\nDecision: is it c or d\nASSUMED: c')" \
-    'UNCLEAR RQ-2 | "v" | c or d Decision: is it c or d'
+print_test_section "R2 review 6: the trim"
 assert_eq "[#2648/R3] a field whose text is on the next line is read with one space after its label" \
     "UNMET: RQX-1 | WHY: the cap is never checked | QUOTE: a.sh | x" \
     "$(_j $'UNMET: RQX-1\nwhy:\n  the cap is never checked\nquote: a.sh | x')"
 assert_eq "[#2648/R3] ...and the empty WHY written before a quote that holds one is empty" \
     "UNMET: RQX-1 | WHY:  | QUOTE: a.sh | WHY: x" "$(_j $'UNMET: RQX-1\nquote: a.sh | WHY: x')"
-_qq='UNCLEAR DSG-1 | "the reader" | old or new | ASSUMED: the new one'
-_ul=(); zb_unclear_lines_text_v _ul "$_qq"$'\nDecision: keep the new reader\nWhy: the issue names it'
-assert_eq "[#2648/R4] a Decision with a Why: under it after a question is not the question's" "$_qq" "${_ul[0]:-}"
-for _mark in "+ " "1. "; do
-    _ul=(); zb_unclear_lines_text_v _ul "${_mark}UNCLEAR DSG-1 | \"the reader\" | old or new"$'\n'"${_mark}ASSUMED: the new one"$'\nDecision: keep it'
-    _lack "[#2648/R4] an own-line '${_mark}ASSUMED:' holds its question" "${_ul[0]:-}" "Decision"
-done
-assert_eq "[#2648/R2] an answer to a question with a space before its colon is its own unit" \
-    $'UNMET: A-1 | WHY: the cap is never checked\n- UNCLEAR D1 : open' \
-    "$(_j $'UNMET: A-1\nwhy: the cap is never checked\n- UNCLEAR D1 : open')"
 
 # ── Review round 7 ───────────────────────────────────────────────────────────
-print_test_section "R3/R4 review 7: a quote's own labels, own-line ASSUMED blocks, old-form state"
+print_test_section "R3 review 7: a quote's own labels"
 judge_reply_field_v _fv ' RQX-1 | QUOTE: a.sh | WHY: y | QUOTE: z' WHY
 # shellcheck disable=SC2154  # _fv is set through the nameref
 assert_eq "[#2648/R3] a WHY inside a quote that holds a second QUOTE is the quote's, not the line's" "" "$_fv"
 judge_reply_field_v _fv ' RQX-1 | QUOTE: a.sh | ACCEPTED IF: y | QUOTE: z' "ACCEPTED IF"
 assert_eq "[#2648/R3] ...an ACCEPTED IF too" "" "$_fv"
-_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR DSG-1 | "the reader" | old or new\nASSUMED: the new one\nDecision: keep the new reader\nWhy: the issue names it'
-_lack "[#2648/R4] after an own-line ASSUMED, a Decision with a Why: is not the question's" "${_ul[0]:-}" "Decision"
-_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | reading a or reading b\nassumed: reading a\nDecision: go with a\nwhy: the issue says so'
-_lack "[#2648/R4] ...nor after a lower-case own-line assumed:" "${_ul[0]:-}" "Decision"
-for _mark in "+ " "1. "; do
-    _ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | r1 or r2\n'"${_mark}"$'assumed: r1\nDecision: we do d'
-    _lack "[#2648/R4] an own-line '${_mark}assumed:' holds its question" "${_ul[0]:-}" "Decision"
-done
-_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR: which reader | old or new | the new one\nDecision: keep the new reader\nWhy: the issue names it'
-_lack "[#2648/R4] after an old-form question, a Decision with a Why: is not the question's" "${_ul[0]:-}" "Decision"
-assert_contains "[#2648/R4] an old-form question's bars are its own: the next old-form one starts at none" \
-    "$(_j $'UNCLEAR: a | b | c\nUNCLEAR: which one\nDecision: is it d\nor e')" 'UNCLEAR: which one Decision: is it d or e'
-assert_contains "[#2648/R4] ...and a new-form question after an old-form one is not the old form" \
-    "$(_j $'UNCLEAR: a | b | c\nUNCLEAR RQ-2 | "v" | c or d\nDecision: is it c or d\nASSUMED: c')" 'UNCLEAR RQ-2 | "v" | c or d Decision: is it c or d'
-assert_contains "[#2648/R4] an old-form question with one bar so far does not hold its assumption" \
-    "$(_j $'UNCLEAR: which reader | old or\nDecision: is it old\nor new | ASSUMED: new')" 'old or Decision: is it old'
-
-# ── Review round 8 ───────────────────────────────────────────────────────────
-print_test_section "R4 review 8: the decisions reader's wrapped old form, list-marked and marked ASSUMED lines"
-for _mark in "+ " "1. "; do
-    _lack "[#2648/R4] after an own-line '${_mark}assumed:', the join keeps the Decision its own line" \
-        "$(_j $'UNCLEAR RQ-1 | "w" | r1 or r2\n'"${_mark}"$'assumed: r1\nDecision: we do d')" "r1 Decision"
-done
-for _al in '__ASSUMED__: kept' '### ASSUMED: kept'; do
-    _lack "[#2648/R4] after an own-line '${_al%%:*}:', a Decision with a why: is its own line" \
-        "$(_j $'UNCLEAR Q1 | "keep the cache" | kept or dropped\n'"$_al"$'\nDecision: we drop the cache\nwhy: the issue says\nquote: f.sh | the cache goes')" \
-        "kept Decision"
-done
-
-# ── Review round 9 ───────────────────────────────────────────────────────────
-print_test_section "R4 review 9: heading marks on a question and its ASSUMED"
-for _form in $'### UNCLEAR Q1 | "keep the cache" | kept or dropped\nASSUMED: kept' \
-             $'UNCLEAR Q1 | "keep the cache" | kept or dropped\n#ASSUMED: kept' \
-             $'UNCLEAR Q1 | "keep the cache" | kept or dropped\n### assumed: kept'; do
-    _ul=(); zb_unclear_lines_text_v _ul "$_form"$'\nDecision: we drop the cache'
-    _lack "[#2648/R4] '${_form//$'\n'/ ⏎ }': the Decision is not the question's" "${_ul[0]:-}" "Decision"
-done
-
 
 cleanup_test_env
 print_test_results

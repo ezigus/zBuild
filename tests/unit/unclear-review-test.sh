@@ -2,35 +2,29 @@
 # tests/unit/unclear-review-test.sh — the shared questions code holds against
 # what a model may write into it (#2571 review, ADR-069 §12, ADR-064 §4).
 #
-# Why: review of #2571 found that an `answered` only had to quote some words
-# of the issue — the question's own words, or "he" — to retire a question;
-# that a quote shaped `<file> | <line>` was read as a file under /; that two
-# questions on one requirement collapsed into one; that what a model wrote
+# Why: review of #2571 found that what a model wrote
 # reached the issue comment and the PR body with `@name` and `#123` live; and
 # that reading a stage's questions was quadratic and read every output in full
 # on every status tick.
 #
-# UR1 [change] answered: a quote inside or equal to the question's own words is
-#              refused; a quote of fewer than three words, or of parts of words,
-#              is refused; the issue's own words, whole, retire it
-# UR2 [change] a quote is matched against the issue's text, never read as a file
 # UR3 [change] every question closed in this run is shown in the reports as
 #              retired, with its WHY and QUOTE, from its record (#2680: no copy
 #              in a result, data.unclear_dropped)
-# UR4 [change] one question per requirement id: a second one on the same id is
-#              refused, told to use RQ-1a / RQ-1b; carried lines that share an
-#              id (written before this rule) are one question to answer
 # UR5 [change] text a model wrote cannot mention a user, link an issue, or open
 #              a code span or emphasis in the reports
 # UR6 [change] a stage's questions are read bounded: at most 50 of at most 500
 #              characters each; a records file over 1 MiB is still read, its
 #              questions shown (SRE lens, #2680)
-# UR7 [change] a stage carries at most 20 questions (zb_unclear_cap_v)
 # UR8 [change] the PR description reads the questions only from the records
 #              files the dispatch hands on (#2680)
 # UR9 [change] a question kept in a form the report cannot split (ASSUMED: after
 #              ACCEPTED IF:, or with nothing after it) is still shown, never
 #              dropped (red-team lens, #2680)
+# Retired by #2681 (the UNCLEAR reply line is gone, old-forms-gone-test OG6):
+# UR1 and UR2 (an answer line's quote), UR4 (one line per id), UR7 (the carry
+# cap). Their outcomes hold for question records: a close's quote is checked
+# against the issue (intake-unclear-test IU3/IU9, design-unclear-judged-test
+# DU6), and a record's id is its own (the record standard).
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -62,48 +56,9 @@ _qclose() {
     zb_rec_apply "$1/intake-records.json" intake "$(jq -nc --arg id "$2" --arg t "$3" --arg q "${4:-}" \
         '[{op: "move", id: $id, to: "closed", note: ({text: $t} + (if $q != "" then {quote: $q} else {} end))}]')" >/dev/null 2>&1
 }
-_has() { declare -F "$1" >/dev/null 2>&1; }
 assert_not_contains() {
     if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "found: $3"; else assert_pass "$1"; fi
 }
-
-ISSUE='## Terms
-- **Run-status comment:** the comment ADR-064 already posts and edits for every run. Not a new comment.
-
-## Required behavior
-- **R1.** The holder is in the run-status comment.'
-CARRIED='UNCLEAR RQ-1 | "The holder is in the run-status comment" | a new comment, or the ADR-064 one | ASSUMED: the ADR-064 one'
-_ans() {  # _ans <reply> [carried] — K, DR, PR
-    K=(); DR=(); PR=""
-    zb_unclear_answers_v K DR PR "$1" "${2:-$CARRIED}" "$ISSUE"
-}
-
-print_test_section "UR1: what retires a question"
-_ans 'UNCLEAR RQ-1: answered | WHY: it says so | QUOTE: The holder is in the run-status comment'
-assert_eq "[UR1] the question's own words quoted back: not retired" "0" "${#DR[@]}"
-assert_contains "[UR1] ...asked again, saying the quote is the question's own words" "$PR" "the question's own words"
-_ans 'UNCLEAR RQ-1: answered | WHY: it says so | QUOTE: run-status comment'
-assert_eq "[UR1] a piece of the question's words: not retired" "0" "${#DR[@]}"
-_ans 'UNCLEAR RQ-1: answered | WHY: yes | QUOTE: he'
-assert_eq "[UR1] a fragment: not retired" "0" "${#DR[@]}"
-assert_contains "[UR1] ...at least three words" "$PR" "at least three words"
-_ans 'UNCLEAR RQ-1: answered | WHY: yes | QUOTE: omment ADR-064 already pos'
-assert_eq "[UR1] parts of words: not retired" "0" "${#DR[@]}"
-assert_contains "[UR1] ...not in the issue as whole words" "$PR" "not in the issue"
-_ans 'UNCLEAR RQ-1: answered | WHY: the Terms say | QUOTE: the comment ADR-064 already posts'
-assert_eq "[UR1] the issue's own words, whole: retired" $'RQ-1\tanswered\tthe Terms say\tthe comment ADR-064 already posts' "${DR[0]-}"
-assert_eq "[UR1] ...no problem" "" "$PR"
-_ans 'UNCLEAR RQ-1: answered | WHY: the Terms say | QUOTE: Not a new comment.'
-assert_eq "[UR1] a quote ending a sentence, with its full stop: retired" "1" "${#DR[@]}"
-OLD='UNCLEAR: RQ-1 | "The holder is in the run-status comment" — which comment? | the ADR-064 one'
-_ans 'UNCLEAR RQ-1: answered | WHY: it says so | QUOTE: The holder is in the run-status comment' "$OLD"
-assert_eq "[UR1] an old-form question's own words quoted back: not retired" "0" "${#DR[@]}"
-
-print_test_section "UR2: the quote is the issue's text, never a file"
-_ans 'UNCLEAR RQ-1: answered | WHY: yes | QUOTE: etc/hosts | localhost'
-assert_eq "[UR2] a file-shaped quote not in the issue: not retired" "0" "${#DR[@]}"
-_w=""; _rc=0; zb_unclear_check_v _w 'UNCLEAR RQ-1 | "etc/hosts" | a or b | ASSUMED: a' "$ISSUE" || _rc=$?
-assert_eq "[UR2] a raised quote that names a file, not in the issue: refused" "1" "$_rc"
 
 print_test_section "UR3: every retirement is shown, from its record"
 R3="$TEST_TEMP_DIR/r3"
@@ -122,19 +77,6 @@ assert_contains "[UR3] ...answered, with its WHY and QUOTE" "$(_shown "$_m")" '-
 assert_contains "[UR3] ...not needed, with its WHY" "$(_shown "$_m")" '- RQTWO-1: not needed — R2 is "gone"'
 _m=""; ZBUILD_RUN_ID=a-later-run zb_unclear_records_markdown_v _m "$R3/intake-records.json"
 assert_eq "[UR3] a question closed in an earlier run is not this run's to report" "" "$_m"
-
-print_test_section "UR4: one question per requirement id"
-declare -A SEEN=(); _w=""; _rc=0
-zb_unclear_check_v _w 'UNCLEAR RQ-1 | "The holder" | a or b | ASSUMED: a' "$ISSUE" SEEN || _rc=$?
-assert_eq "[UR4] the first question on RQ-1 passes" "0" "$_rc"
-_rc=0; zb_unclear_check_v _w 'UNCLEAR RQ-1 | "run-status comment" | c or d | ASSUMED: c' "$ISSUE" SEEN || _rc=$?
-assert_eq "[UR4] a second on RQ-1: refused" "1" "$_rc"
-assert_contains "[UR4] ...told to give each its own id" "$_w" "RQ-1a"
-_rc=0; zb_unclear_check_v _w 'UNCLEAR RQ-1b | "run-status comment" | c or d | ASSUMED: c' "$ISSUE" SEEN || _rc=$?
-assert_eq "[UR4] RQ-1b passes" "0" "$_rc"
-DUP=$'UNCLEAR RQ-1 | "The holder" | a or b | ASSUMED: a\nUNCLEAR RQ-1 | "run-status comment" | c or d | ASSUMED: c'
-_ans 'UNCLEAR RQ-1: open' "$DUP"
-assert_eq "[UR4] carried lines sharing an id: one answer, no problem" "RQ-1:" "${K[*]-}:$PR"
 
 print_test_section "UR5: model text is inert in the reports"
 _qrec "$TEST_TEMP_DIR/r5" RQFIVE 'a `code` or *bold*; ASSUMED: see https://evil.example/x' "ping @octocat on #123"
@@ -174,12 +116,6 @@ R9B="$TEST_TEMP_DIR/r9b"
 _qrec "$R9B" RQODDB "x or y; ASSUMED:" "The holder"
 _m9=""; zb_unclear_records_markdown_v _m9 "$R9B/intake-records.json"
 assert_contains "[UR9] a bare ASSUMED: still shown" "$_m9" "RQODDB"
-
-print_test_section "UR7: at most 20 carried"
-declare -a MANY=(); for i in $(seq 1 23); do MANY+=("UNCLEAR RQ-$i | \"w\" | a or b | ASSUMED: a"); done
-declare -a C7=("${MANY[@]}"); _n7=""; _has zb_unclear_cap_v && zb_unclear_cap_v C7 _n7
-assert_eq "[UR7] the shared cap keeps the first 20" "20:UNCLEAR RQ-20" "${#C7[@]}:${C7[19]%% |*}"
-assert_contains "[UR7] ...the three left out are noted" "$_n7" "3 more"
 
 print_test_section "UR8: the PR description reads the records it is handed"
 # shellcheck source=../../plugins/tool/pr-open/plugin.sh

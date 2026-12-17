@@ -4,13 +4,10 @@
 #
 # Why: #1805 run 42556446368 — whether `--from-stage` needs `--resume` was not
 # in the issue. Design never said it had to decide, and issue-acceptance read
-# it one way in one run and the other way in the next. Design now writes
-# `UNCLEAR: <id> | <the question> | <what it assumed>` and carries on with the
-# assumption; the question must reach the people who can answer it.
+# it one way in one run and the other way in the next. A stage now writes the
+# question as a record and carries on with the assumption; the question must
+# reach the people who can answer it.
 #
-# Q1 [code] the reader lists each well-formed UNCLEAR line of design.md as
-#           id, question and assumption; a line inside a fenced block, and one
-#           missing a part, is not a question
 # Q2 [code] the live run-status comment shows each question while the run is
 #           still running (#2680: read from the stages' question records —
 #           Q2–Q5 and Q8 read them there, never from a copy in a result)
@@ -18,11 +15,6 @@
 #           banner and the issue's completion comment
 # Q4 [code] the PR description shows each question (ADR-040)
 # Q5 [code] with no question, none of them has a questions section
-# Q7 [change] (review on #2567) an UNCLEAR whose assumption is only the word
-#            Assumed: is not a question; a leading Assumed: is set aside
-# Q6 [change] (#2567) a question design wrapped over lines is read whole: its
-#            assumption on the next line is kept, the prose after a blank line
-#            is not, and a wrapped line inside a block is still no question
 # Q8 [change] (#2571, ADR-069 §12; #2680) every stage's open questions are
 #            shown, not only design's: a question finding in a stage's records
 #            (written with the record library) reaches the run-status comment,
@@ -33,6 +25,9 @@
 # Q10 [change] (#2680, decided with the user 2026-12-16) design's result
 #            carries no copy of its questions (data.unclear): they are its
 #            records, and every report reads them there
+# Retired by #2681: Q1, Q6 and Q7 read UNCLEAR lines out of design.md; design
+# keeps no design.md (#2678) and no reply is read for UNCLEAR lines
+# (old-forms-gone-test OG6). The questions are records, which Q2–Q5 and Q8 read.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -47,21 +42,6 @@ setup_test_env "unclear-questions"
 assert_not_contains() {
     if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "found: $3"; else assert_pass "$1"; fi
 }
-
-# The parser's input (Q1): the old line form a design file held before #2678.
-P="$TEST_TEMP_DIR/p"; mkdir -p "$P"
-cat > "$P/design.md" <<'EOF'
-# Design
-
-UNCLEAR: R-2 | Does --from-stage need --resume? | it works on its own
-  UNCLEAR:  R-4  |  Is the flag <b>documented</b>?  |  no page is needed
-UNCLEAR: R-9 | only a question, no assumption
-
-```acceptance
-UNCLEAR: R-7 | inside a block | not a question
-DSFLAG-1[code]: the flag works
-```
-EOF
 
 # Design's questions are its records (#2678): made by design's own take, its
 # result by design's own writer — as a run leaves them.
@@ -108,61 +88,10 @@ assert_eq "[Q10] design's result: no copy of its open question" "none" \
 assert_eq "[Q10] ...the question is in its records" "open" \
     "$(jq -r '[.records[] | select(.fields.type == "question")][0].state // "none"' "$S/artifacts/design-records.json")"
 
-print_test_section "Q1: the reader"
 if [[ -f "$REPO_ROOT/scripts/lib/unclear.sh" ]]; then
     # shellcheck source=../../scripts/lib/unclear.sh
     source "$REPO_ROOT/scripts/lib/unclear.sh"
 fi
-_q=()
-if declare -F zb_unclear_list_v >/dev/null 2>&1; then zb_unclear_list_v _q "$P/design.md"; fi
-assert_eq "[Q1] two well-formed questions" "2" "${#_q[@]}"
-# #2571: id, quote, readings, assumption and form — an old line's question is its readings.
-assert_eq "[Q1] id, question, assumption" $'R-2\t\tDoes --from-stage need --resume?\tit works on its own\told' "${_q[0]:-}"
-assert_eq "[Q1] trimmed" $'R-4\t\tIs the flag <b>documented</b>?\tno page is needed\told' "${_q[1]:-}"
-
-print_test_section "Q6: a wrapped question is read whole"
-# #1764 run 44417314654: design wrapped its assumption onto the next line.
-W="$TEST_TEMP_DIR/w"; mkdir -p "$W/artifacts"
-cat > "$W/artifacts/design.md" <<'EOF'
-# Design
-
-UNCLEAR: RQADR-2 | "the holder is in the run-status comment" — which comment is this? | Assumed:
-the ADR-064 run-status comment (`scripts/lib/run-status-comment.sh`), not a new one.
-
-The claim lives in the coordinator plugin.
-
-```acceptance
-UNCLEAR: R-7 | inside a block |
-not a question
-DSFLAG-1[code]: the flag works
-```
-EOF
-_w=()
-declare -F zb_unclear_list_v >/dev/null 2>&1 && zb_unclear_list_v _w "$W/artifacts/design.md"
-assert_eq "[Q6] one question, outside the block" "1" "${#_w[@]}"
-assert_eq "[Q6] its assumption whole, the next line included, the word Assumed: set aside" \
-    $'RQADR-2\t\t"the holder is in the run-status comment" — which comment is this?\tthe ADR-064 run-status comment (`scripts/lib/run-status-comment.sh`), not a new one.\told' "${_w[0]:-}"
-assert_not_contains "[Q6] the prose after the blank line is not part of it" "${_w[0]:-}" "coordinator plugin"
-
-print_test_section "Q7: a question with no assumption is not one"
-B="$TEST_TEMP_DIR/b"; mkdir -p "$B/artifacts"
-cat > "$B/artifacts/design.md" <<'EOF'
-# Design
-
-UNCLEAR: R-3 | is it bare? | Assumed:
-
-UNCLEAR: R-4 | is it led by a hash? | Assumed:
-#2460's reader joins it
-
-UNCLEAR: R-5 | is it led by a dash? | Assumed:
-- the existing one
-
-UNCLEAR: R-6 | is it whole? | Assumed: it is
-EOF
-_q7=()
-zb_unclear_list_v _q7 "$B/artifacts/design.md"
-assert_eq "[Q7] only the question with an assumption is listed" "1" "${#_q7[@]}"
-assert_eq "[Q7] ...its assumption without the word Assumed:" $'R-6\t\tis it whole?\tit is\told' "${_q7[0]:-}"
 
 # _shown <markdown> — what GitHub shows: CommonMark's backslash escapes read
 # as the character, the zero-width spaces that stop a mention or a link gone.

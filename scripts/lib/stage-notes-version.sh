@@ -4,12 +4,12 @@
 # (#2575, ADR-068 §8). Sourced by stage-previous-work.sh.
 #
 # What a stage is asked is what defines the ask in the `ask` outputs of the
-# other stages it takes: a document counts by its ```acceptance block, and only
-# the stage's own one (required: true — not a working copy); a JSON file counts
-# whole, less a top-level "title" — a records file by its records as they
-# stand (_sp_records_version_v). Results, summaries, prose (the issue text,
-# a design's reasoning) and drafts do not count: they change when the ask does
-# not. Each is a fingerprint taken by the shell (digest.sh): no program, and a
+# other stages it takes: a JSON file counts whole, less a top-level "title" —
+# a records file by its records as they stand (_sp_records_version_v).
+# Results, summaries, prose (the issue text, a design's reasoning) and drafts do
+# not count: they change when the ask does not (#2681: no document holds an
+# acceptance block; design's parts are its records).
+# Each is a fingerprint taken by the shell (digest.sh): no program, and a
 # restored file's time says nothing.
 #
 # The record sits beside the notes (<notes>.asked, saved and restored with
@@ -30,27 +30,14 @@ declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%
 # shellcheck source=./digest.sh
 source "${BASH_SOURCE[0]%/*}/digest.sh"
 
-# _sp_ask_version_v <var> <path> <required> — the fingerprint of what defines
+# _sp_ask_version_v <var> <path> — the fingerprint of what defines
 # the ask in one output, or empty when nothing in it does.
 _sp_ask_version_v() {
-    local -n _sav="$1"; local p="$2" l l2 in=0 blk=""
+    local -n _sav="$1"; local p="$2"
     local -a parts=()
     _sav=""
     [[ -r "$p" ]] || return 0
     case "$p" in
-        *.md)
-            [[ "$3" == 1 ]] || return 0
-            # Read in its NUL-separated parts, each NUL kept as \x1a, so a byte
-            # after a NUL still counts.
-            mapfile -d '' parts < "$p"
-            local IFS=$'\x1a'; l="${parts[*]}"; unset IFS
-            while IFS= read -r l2 || [[ -n "$l2" ]]; do
-                if [[ "$l2" == '```acceptance'* ]]; then in=1; continue; fi
-                (( in )) || continue
-                [[ "$l2" == '```'* ]] && break
-                blk+="$l2"$'\n'
-            done <<< "$l"
-            [[ -n "$blk" ]] && zb_digest_v _sav "$blk" ;;
         *.json)
             mapfile -d '' parts < "$p"
             [[ ${#parts[@]} -gt 0 ]] || return 0
@@ -85,8 +72,8 @@ _sp_records_version_v() {
 # separated, in the index's order. "" when it is asked nothing.
 _sp_asked_sig_v() {
     local -n _sas="$1" _sas_ins="$6"
-    local stage="$2" state_dir="$3" proot="$4" takes="$5" e id v k m roles r t tid tp p d all rq
-    local -A _sas_roles=() _sas_not=() _sas_req=()
+    local stage="$2" state_dir="$3" proot="$4" takes="$5" e id v k m roles r t tid tp p d all
+    local -A _sas_roles=() _sas_not=()
     _sas=""
     [[ -z "$takes" || "$takes" == *" ask "* ]] || return 0
     for e in ${_sas_ins[@]+"${_sas_ins[@]}"}; do
@@ -100,7 +87,6 @@ _sp_asked_sig_v() {
             _sas_roles[$k]="$roles"
             while IFS=$'\t' read -r r tp; do
                 [[ "$r" == [PS] ]] && _sas_not["$k:$tp"]=1
-                [[ "$r" == R ]] && _sas_req["$k:$tp"]=1
             done <<< "$roles"
         fi
         t=""
@@ -110,10 +96,10 @@ _sp_asked_sig_v() {
             break
         done <<< "${_sas_roles[$k]}"
         [[ "$t" == ask ]] || continue
-        all=""; rq=""; [[ -n "${_sas_req["$k:$p"]+x}" ]] && rq=1
+        all=""
         while IFS= read -r tp; do
             [[ -n "$tp" ]] || continue
-            _sp_ask_version_v d "$tp" "$rq"
+            _sp_ask_version_v d "$tp"
             [[ -n "$d" ]] && all+="${all:+,}$d"
         done <<< "${v//$'\x1f'/$'\n'}"
         [[ -n "$all" ]] && _sas+="${_sas:+ }$id=$all"

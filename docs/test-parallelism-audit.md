@@ -62,9 +62,9 @@ exported HOME for its `run-618` write; it still needs the `run-618-$$` fix.
 | MED | `cleanup-cli-e2e-test.sh:23,81`, `cleanup-stashes-e2e-test.sh:20`, `build-test-cycle-multi-iter-test.sh:48,99,146,213` | Top-level bare `cd "$REPO"` with no `trap` → process CWD leaks on early-exit/failure (latent for any in-process runner; also leaves CWD wrong on failure). | Wrap repo ops in a subshell `( cd "$REPO" && … )`, or `trap 'cd "$REPO_ROOT"' EXIT`. |
 
 ### Informational (no action for parallelism)
-- **The 2 tests without `setup_test_env`** — `daemon-workflow-test.sh` (read-only YAML parse of the
-  daemon workflow) and `llm-agent-renderer-interop-test.sh` (pure in-memory function calls). Both
-  hermetic by construction; safe to parallelize. Add a one-line comment documenting *why* they skip the
+- **The test without `setup_test_env`** — `daemon-workflow-test.sh` (read-only YAML parse of the
+  daemon workflow; the in-memory envelope interop test was removed with the JSON envelope, #2681).
+  Hermetic by construction; safe to parallelize. Add a one-line comment documenting *why* they skip the
   harness rather than forcing `setup_test_env`.
 - `build-empty-diff-done-sentinel-test.sh:77` — `/tmp/empty.patch` is a JSON **string value**, never
   opened. No action.
