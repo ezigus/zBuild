@@ -79,7 +79,7 @@ assert_eq "[O1] the outcome list" \
 print_test_section "O2: the shared writer"
 stage_result_write "$R" pass "all checks ran" >/dev/null 2>&1; _rc=$?
 assert_eq "[O2] writes a pass" "0" "$_rc"
-assert_eq "[O2] contract 3" "1" "$(jq -r .output "$R" 2>/dev/null)"
+assert_eq "[O2] output version 1 (#2754)" "1" "$(jq -r .output "$R" 2>/dev/null)"
 assert_eq "[O2] one outcome field" "pass" "$(jq -r .outcome "$R" 2>/dev/null)"
 assert_eq "[O2] no verdict or disposition field" "false" "$(jq 'has("verdict") or has("disposition")' "$R" 2>/dev/null)"
 stage_result_write "$R" pass "x" '{"detail":"t"}' >/dev/null 2>&1

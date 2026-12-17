@@ -119,7 +119,7 @@ else
 fi
 assert_eq "[SPEC-2] → returns rc=1" "1" "$_rc"
 _sidecar="$_F_ARTIFACTS/design-output.json"
-assert_eq "[SPEC-2] → the result is contract 3" "1" "$(jq -r '.output // "MISSING"' "$_sidecar" 2>/dev/null)"
+assert_eq "[SPEC-2] → the result is output version 1 (#2754)" "1" "$(jq -r '.output // "MISSING"' "$_sidecar" 2>/dev/null)"
 assert_eq "[SPEC-2] → its outcome is timed_out (the engine re-runs it)" "timed_out" "$(_run_design_gate)"
 
 _ev_to="$(grep '"plugin.result"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)"

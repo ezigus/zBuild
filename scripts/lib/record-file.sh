@@ -280,6 +280,12 @@ _zb_rec_update() {
         [[ -s "$_file" ]] || { _zb_rec_broken "$_file" "it is empty"; return 2; }
         _in="$_file"; _absent=false
     fi
+    # #2754 (ADR-068 §8): a verdict older than the stage's latest dispatch is an
+    # earlier try's; this write leaves it out, so a try that dies before its own
+    # verdict is never read as that try's. The mark is the engine's
+    # (stage_dispatch_mark), beside the artifacts, keyed by the stage.
+    local _stale=false _mk="${_dir%/*}/runtime/dispatched/${_by//[^A-Za-z0-9._-]/_}"
+    [[ "$_absent" == false && -e "$_mk" && "$_mk" -nt "$_file" ]] && _stale=true
     # What the disk or the setup refuses is rc 3, with its reason: never a
     # refused change, never a file to put back.
     if [[ -L "$_file.tmp" || ( -e "$_file.tmp" && ! -f "$_file.tmp" ) || "$_file.tmp" -ef "$_file" ]]; then
@@ -296,7 +302,7 @@ _zb_rec_update() {
     # buffers) and parsed once; the rules are read as inputs.
     _res="$(jq "${ZB_REC_RULES_ARGS[@]}" -n -rc --rawfile zbraw "$_in" --arg by "$_by" --arg file "$_file" --arg run "${ZBUILD_RUN_ID:-}" --argjson try "$_try" \
         --arg stamp "$$.$BASHPID.$RANDOM$RANDOM$RANDOM" \
-        --argjson absent "$_absent" --argjson decl "$_decl" --arg dwhy "$_dwhy" "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_JQ_KNOWN
+        --argjson absent "$_absent" --argjson stale "$_stale" --argjson decl "$_decl" --arg dwhy "$_dwhy" "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_JQ_KNOWN
         (if \$absent then {output: 1} else parsed(\$zbraw) | if length == 1 and (.[0] | type) == \"object\" and .[0].output == 1 and (.[0] | has(\"by\") or has(\"records\") | not) then .[0] else null end end) as \$zbv
         # #2754: a file with only its verdict gets its records part after it.
         | (if \$zbv != null then \$zbv + {by: \$by, next: {}, records: [], answers: []} else store(\$zbraw) end)
@@ -315,7 +321,7 @@ _zb_rec_update() {
             | if \$de == null then . else ((.out // \"\" | tostring | split(\" \") | index(\$de.id)) as \$n
                 | {error: (if \$n != null then \"change \\(\$n + 1): \\(\$de.msg)\" else \$de.msg end)}) end end
         | if .broken then \"BROKEN\" elif .error then \"ERR \" + (.error | tostring | gsub(\"\\n\"; \" \"))
-          else (\"OK \" + (.out // \"\" | tostring | gsub(\"\\n\"; \" \"))), (.store | tojson) end" "$@" "${_rf[@]}" 2>&1)" \
+          else (\"OK \" + (.out // \"\" | tostring | gsub(\"\\n\"; \" \"))), (.store | if \$stale then del(.outcome, .reason, .data) else . end | tojson) end" "$@" "${_rf[@]}" 2>&1)" \
         || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }
     _head="${_res%%$'\n'*}"
     case "$_head" in

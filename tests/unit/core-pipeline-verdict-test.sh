@@ -305,7 +305,7 @@ assert_eq "schema_version:4 artifact with no output version -> refused as versio
     "contract_violation:unsupported_contract:0" "$(runner_read_stage_reason "$STATE_DIR" "$c3_dir/manifest.yaml" "c3stage" 0)"
 # And the two keys are orthogonal: a result may carry its own artifact schema.
 jq -nc '{schema_version:4,output: 1,outcome:"pass",reason:"both keys present"}' > "$_c3_result"
-assert_eq "output: 1 alongside schema_version:4 -> read as contract 3" \
+assert_eq "output: 1 alongside schema_version:4 -> read as output version 1" \
     "complete" "$(runner_read_stage_disposition "$STATE_DIR" "$c3_dir/manifest.yaml" "c3stage" 0)"
 
 print_test_section "an outcome that is how the stage ended is its disposition"

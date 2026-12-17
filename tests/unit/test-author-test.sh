@@ -142,7 +142,7 @@ assert_eq "[SPEC-2][guard] nor the build summary" \
     "0" "$(grep -c 'files_changed_count' <<< "$_P" || true)"
 assert_file_exists "[SPEC-3][change] a completed pass records the assertion digests" \
     "$_A/assertion-digests.txt"
-assert_eq "[SPEC-4][guard] the result declares result_contract 3 (#2366)" "1" "$(_res '.output')"
+assert_eq "[SPEC-4][guard] the result declares output version 1 (#2366, #2754)" "1" "$(_res '.output')"
 assert_eq "[SPEC-4][guard] one outcome: no verdict or disposition field (#2366)" "false" "$(_res 'has("verdict") or has("disposition")')"
 assert_eq "[SPEC-4][guard] rc is binary — a good pass is 0" "0" "$_rc"
 assert_eq "[SPEC-4][guard] a completed pass is outcome=pass" \

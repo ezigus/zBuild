@@ -1,6 +1,6 @@
 # ADR-064 — One live run-status comment per run
 
-**Status:** Proposed (2026-09-18); amended 2026-12-14 (audit D: a row `skipped — nothing waits on it`; the reused row gone); amended 2026-12-13 (audit C4: a row says what the records say — failed or finished, open records, records counted, restored records files shown); amended 2026-12-04 (#2677: a stage's records that cannot be written are said in zb_rec_status_line's words)
+**Status:** Proposed (2026-09-18); amended 2026-12-17 (#2754: the open items read every stage's one output file); amended 2026-12-14 (audit D: a row `skipped — nothing waits on it`; the reused row gone); amended 2026-12-13 (audit C4: a row says what the records say — failed or finished, open records, records counted, restored records files shown); amended 2026-12-04 (#2677: a stage's records that cannot be written are said in zb_rec_status_line's words)
 **Amended:** 2026-11-29 (#2663) — a run that hands its PR off shows **delivering** and keeps its holder line until post-run finishes it; post-run finishes this run's comment, never another run's (§4; see the amendment below). 2026-11-28 (#2534) — a run refused for a claim ends "did not start" (§4; see the amendment below). 2026-11-27 (#2640) — a member a requirement held back has its own row; a try the engine did not run again says why (§4; see the amendment below). 2026-11-26 (#2627) — a row shows every finding its try wrote, from each of the stage's results (§4). 2026-11-24 (#2607) — a reason the stop line has no words for is shown as written; the end-of-run steps take no stage's row (§4). 2026-11-22 (#2586) — the header of a run that ended says why and names each blocker; the open items are read from every stage's result (§4; see the amendment below).
 **Amended:** 2026-11-06 (#2480) — a row shows what a stage said as text, names the round of every loop it is in, and says each finding once (§4; see the amendment below).
 **Amended:** 2026-10-14 (#2378) — the open items list only results this run wrote. Hydrate restores an earlier run's results with their saved times; one older than this run's start belongs to a stage that did not run this time, and is left out. *(Audit C4, 2026-12-13: a restored records file is not left out — the done rule reads it.)*
@@ -407,7 +407,13 @@ Decided with the user 2026-12-13 (audit F33, F18; ADR-077's one rule for failed,
 A try that did not pass shows what it raised and is still open: its stage's records (#2677 R6). No result holds a findings list any more (ADR-068, amended 2026-12-14), so a row reads none from a result; with no records it gives the summary.
 
 
+
+## Amendment 2026-12-17 (#2754) — the open items read every stage's one output file
+
+§4's open items are read from every stage's one output file (ADR-054 §5, amended 2026-12-17): `<stage>-output.json`, the check named by its name with `-output` taken off. The other result names (`-result`, `-results`, `-summary`, `-verdict`) and the `result_contract` test are gone with the files that carried them.
+
 ## Enforced by
+- Amendment 2026-12-17 (#2754: open items from the one output file) → `tests/unit/run-open-items-test.sh` O1 (a failing check's findings and its reason, read from `<stage>-output.json`)
 - Row words amended 2026-12-12 (audit C2: a member held back says what it requires "failed") → `tests/integration/cycle-member-requires-test.sh` [#2640/SPEC-1] ("...and why it did not run")
 
 - Amendment 2026-12-14 (audit D-2: a row's findings are its records only) → `tests/unit/status-row-findings-test.sh` W17, W13, W7

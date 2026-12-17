@@ -14,6 +14,9 @@
 #             result.json@2 output is refused
 # SO6 [guard] a file holding its verdict alone is judged whole: its data an
 #             object, its records part (when it has one) after its verdict
+# SO7 [change] (ADR-068 §8) a records write in a try after an earlier try's
+#             verdict leaves no verdict in the file: a try that dies before
+#             its verdict is never read as the earlier try's
 # SO5 [change] the standard types: stage-output.json@1 in, records.json@2 and
 #             result.json@2 out
 set -uo pipefail
@@ -30,6 +33,8 @@ source "$REPO_ROOT/core/plugin-registry/registry.sh" >/dev/null 2>&1
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
+# shellcheck source=../../scripts/lib/stage-dispatch-mark.sh
+source "$REPO_ROOT/scripts/lib/stage-dispatch-mark.sh"
 # shellcheck source=../../scripts/lib/manifest-records.sh
 source "$REPO_ROOT/scripts/lib/manifest-records.sh"
 print_test_header "one output file per stage: the verdict, then its records (#2754)"
@@ -47,7 +52,10 @@ outputs:
     primary: true
 EOF
 F="$ART/out-output.json"
-_problems() { local _sop=""; output_format_problems_v _sop "$M" "$TEST_TEMP_DIR/state" "$ART"; printf '%s' "$_sop"; }
+# Both of the engine's checks, as it runs them: after every try (records) and
+# after the stage (other).
+_problems() { local _sop="" _sor=""; output_format_problems_v _sop "$M" "$TEST_TEMP_DIR/state" "$ART" other
+    output_format_problems_v _sor "$M" "$TEST_TEMP_DIR/state" "$ART" records; printf '%s%s' "$_sop" "$_sor"; }
 _keys() { jq -r 'keys_unsorted | join(" ")' "$F" 2>/dev/null; }
 
 print_test_section "SO1: the engine's writers make the one file"
@@ -71,6 +79,8 @@ assert_contains "[SO2] named, as stage-output.json@1" "$(_problems)" "$F"$'\t'"s
 print_test_section "SO3: records with no verdict are refused"
 jq -c 'del(.outcome, .reason, .data)' "$F" > "$F.x" && mv "$F.x" "$F"
 assert_contains "[SO3] named, as stage-output.json@1" "$(_problems)" "$F"$'\t'"stage-output.json@1"
+_sor=""; output_format_problems_v _sor "$M" "$TEST_TEMP_DIR/state" "$ART" records
+assert_eq "[SO3] (guard) ...but the check after a try that died looks at its records part alone: it passes" "" "$_sor"
 
 print_test_section "SO6: a verdict alone is judged whole, whoever wrote it"
 rm -f "$F"; stage_result_write "$F" pass "nothing to keep" '{"n":1}' > /dev/null
@@ -85,6 +95,20 @@ printf '{"output":1,"outcome":"pass","reason":"r","answers":[],"by":"s","next":{
 assert_eq "[SO6] (guard) its records part after the verdict, in any order: passes" "" "$(_problems)"
 printf '{"answers":[],"output":1,"outcome":"pass","reason":"r","by":"s","next":{},"records":[]}\n' > "$F"
 assert_contains "[SO6] (guard) one records key before the verdict: named" "$(_problems)" "$F"$'\t'"stage-output.json@1"
+
+print_test_section "SO7: an earlier try's verdict is never this try's (ADR-068 §8)"
+# Try 1 says pass; try 2 is dispatched and writes a record, then dies before
+# its verdict: the file holds no verdict, so the engine reads none.
+rm -f "$F"; stage_result_write "$F" pass "try 1 passed" > /dev/null
+stage_dispatch_mark "$TEST_TEMP_DIR/state/pipeline-state.json" out
+_id=""; zb_rec_new_v _id "$F" out finding OUSTAL "try 2's finding" > /dev/null 2>&1
+assert_eq "[SO7] try 2's record is kept, try 1's verdict is not" "OUSTAL-1|none" \
+    "$(jq -r '[.records[].id] | join(" ")' "$F" 2>/dev/null)|$(jq -r '.outcome // "none"' "$F" 2>/dev/null)"
+stage_result_write "$F" fail "try 2 did not hold" > /dev/null
+_id=""; zb_rec_new_v _id "$F" out finding OUMORE "another of try 2" > /dev/null 2>&1
+assert_eq "[SO7] (guard) a verdict this try wrote stays when it writes records after it" "fail|2" \
+    "$(jq -r '.outcome // "none"' "$F" 2>/dev/null)|$(jq '.records | length' "$F" 2>/dev/null)"
+assert_eq "[SO7] (guard) ...and the engine reads it as this try's" "0" "$(stage_result_is_current "$TEST_TEMP_DIR/state" out "$F"; echo $?)"
 
 print_test_section "SO4: a stage that splits them into two files is refused"
 R="$TEST_TEMP_DIR/root"; mkdir -p "$R/config/stages" "$R/config"
@@ -125,6 +149,12 @@ _stage records.json@2 result.json@2
 _o="$(zb_manifest_records_check "$R" 2>&1)"; _rc=$?
 assert_eq "[SO4] a records file beside a result is refused" "1" "$_rc"
 assert_contains "[SO4] … naming the stage and what is wrong" "$_o" "out.yaml: creates records but its primary output is not of type stage-output.json@1"
+for _old in records.json@2 result.json@2; do
+    _stage "$_old" stage-output.json@1
+    _o="$(zb_manifest_records_check "$R" 2>&1)"; _rc=$?
+    assert_eq "[SO4] a $_old output beside the one file is refused" "1|yes" \
+        "$_rc|$(grep -qF "is of type $_old: a stage's verdict and records are its one output file" <<< "$_o" && echo yes || echo no)"
+done
 
 print_test_section "SO5: the standard types"
 _types="$(jq -r '.types | keys[]' "$REPO_ROOT/config/output-types.json")"

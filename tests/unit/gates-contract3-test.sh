@@ -30,7 +30,7 @@ done
 
 _v3() {  # _v3 <label> <file> <outcome>
     local f="$2"
-    assert_eq "$1: contract 3" "1" "$(jq -r '.output' "$f" 2>/dev/null)"
+    assert_eq "$1: output version 1 (#2754)" "1" "$(jq -r '.output' "$f" 2>/dev/null)"
     assert_eq "$1: outcome $3" "$3" "$(jq -r '.outcome' "$f" 2>/dev/null)"
     assert_eq "$1: no verdict or disposition" "false" "$(jq 'has("verdict") or has("disposition")' "$f" 2>/dev/null)"
 }

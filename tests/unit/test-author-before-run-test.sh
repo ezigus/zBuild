@@ -197,13 +197,13 @@ export ZBUILD_STAGE_TRY=5; _try
 assert_eq "[B21] a passing try that fixed it closes it" "closed|pass" "$(_rstate "$_P")|$OUTCOME"
 # B22 (#2677): a records file test-author cannot write ends the try broken,
 # said in the records library's words.
-mv "$A/test-author-output.json" "$A/records.was"; mkdir -p "$A/test-author-output.json/x"
-# #2754: its one output file is where its verdict goes too: none can be
-# written, so the try exits 1 (broken, ADR-054) and says why on stderr.
-export ZBUILD_STAGE_TRY=6
-_b22_err="$(ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/run/events.jsonl" test_author_run test-author "$TEST_TEMP_DIR/run/state/pipeline-state.json" 2>&1 >/dev/null)"; RC=$?
-assert_eq "[B22] a records file that cannot be written ends the try broken" "1" "$RC"
-assert_contains "[B22] ...saying why, in the records library's words" "$_b22_err" "test-author-output.json"
+# #2754: a sound verdict, then a records part the library cannot use.
+mv "$A/test-author-output.json" "$A/records.was"
+stage_result_write "$A/test-author-output.json" pass "an earlier try" > /dev/null
+jq -c '. + {by: "test-author", next: {}, records: "not a list", answers: []}' "$A/test-author-output.json" > "$A/b22.tmp" && mv "$A/b22.tmp" "$A/test-author-output.json"
+export ZBUILD_STAGE_TRY=6; _try
+assert_eq "[B22] a records file that cannot be written ends the try broken" "broken" "$OUTCOME"
+assert_contains "[B22] ...saying why, in the records library's words" "$(jq -r '.reason' "$A/test-author-output.json")" "test-author-output.json"
 unset ZBUILD_STAGE_TRY
 
 # ── B4 ───────────────────────────────────────────────────────────────────────

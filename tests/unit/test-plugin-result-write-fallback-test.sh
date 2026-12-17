@@ -138,11 +138,10 @@ assert_eq "happy: .verdict" "pass" "$(jq -r '.outcome' "$OUT7" 2>/dev/null)"
 assert_eq "happy: .data.exit_code" "0" "$(jq -r '.data.exit_code' "$OUT7" 2>/dev/null)"
 assert_eq "happy: .data.passed" "5" "$(jq -r '.data.passed' "$OUT7" 2>/dev/null)"
 assert_eq "happy: .data.diff_applied" "true" "$(jq -r '.data.diff_applied' "$OUT7" 2>/dev/null)"
-# [SPEC-11] run_mode at top level, pinned to its value AND agreeing with data.
-# The value pin alone reddens at the v1 baseline; the data agreement is what
-# catches a later regression that drops the top-level mirror.
-_spec11_rm="$(jq '(.output == 1) and (.data.run_mode == "full")' "$OUT7" 2>/dev/null || echo false)"
-assert_eq "[SPEC-11] run_mode=full at top level, agreeing with data.run_mode" "true" "$_spec11_rm"
+# [SPEC-11] run_mode, pinned to its value, in its one place (#2754: under
+# data; the top-level mirror is gone, and no copy is left there).
+_spec11_rm="$(jq '(.output == 1) and (.data.run_mode == "full") and (has("run_mode") | not)' "$OUT7" 2>/dev/null || echo false)"
+assert_eq "[SPEC-11] run_mode=full under data, none at top level (#2754)" "true" "$_spec11_rm"
 
 # ─── 8. forced jq failure exercises the fallback branch + event emission ────
 # Copilot P1 on #640: without this case the suite proved sanitization works
@@ -192,8 +191,8 @@ assert_eq "forced-fail: .outcome=broken (#2366)" "broken" \
 
 # [SPEC-13] The fail-closed fallback is a v2 result too, in the SAME shape the
 # normal path emits — not a v2-flavoured subset. A consumer cannot know which
-# writer produced the artifact, so one that reads `.exit_code` at the top level
-# must not silently get null just because the primary write failed.
+# writer produced the artifact, so one that reads `.data.exit_code` must not
+# silently get null just because the primary write failed.
 assert_eq "[SPEC-13] fallback: .output=1 (#2754)" "1" \
     "$(jq -r '.output' "$OUT8" 2>/dev/null)"
 assert_eq "[SPEC-13] fallback: .outcome=broken" "broken" \
@@ -201,6 +200,8 @@ assert_eq "[SPEC-13] fallback: .outcome=broken" "broken" \
 # #2754: test's fields have one place, under data: no top-level copy on either path.
 assert_eq "[SPEC-13] fallback carries the same fields as the normal path: none at top level" "true" \
     "$(jq '(has("test_output") or has("run_mode") or has("exit_code")) | not' "$OUT8" 2>/dev/null || echo false)"
+assert_eq "[SPEC-13] ...each under data, as the normal path has them" "true|true|true" \
+    "$(jq -r '[(.data | has("exit_code")), (.data | has("run_mode")), (.data | has("test_output"))] | map(tostring) | join("|")' "$OUT8" 2>/dev/null)"
 
 if grep -q '"type":"test.result_write.fallback"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; then
     assert_pass "forced-fail: test.result_write.fallback event emitted"

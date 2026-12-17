@@ -130,7 +130,7 @@ print_test_section "SPEC-2: unmet by the code → fail, a finding about it"
 _setup s2; _IA_ANSWER=$'RQPATH-1: holds — none named\n\n'"$UNMET_PUSH"; _run; _rc=$?
 assert_eq "[SPEC-2] rc=0 (the verdict is in the artifact)" "0" "$_rc"
 assert_eq "[SPEC-2] outcome=fail" "fail" "$(_res .outcome)"
-assert_eq "[SPEC-2] contract 3 (#2366)" "1" "$(_res .output)"
+assert_eq "[SPEC-2] output version 1 (#2366, #2754)" "1" "$(_res .output)"
 assert_eq "[SPEC-2] no verdict or disposition field" "false" "$(_res 'has("verdict") or has("disposition")')"
 assert_eq "[SPEC-2] no findings list: findings are records (audit D-2, D-3)" "false" "$(_res '.data | has("findings")')"
 assert_eq "[SPEC-2] the unmet requirement is a finding about it, by its id" "unmet|RQPUSH-1" \

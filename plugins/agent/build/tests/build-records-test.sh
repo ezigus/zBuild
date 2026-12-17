@@ -11,6 +11,7 @@
 #              the design not-mine for the design
 # BR3 [change] a records file build cannot write ends the try broken, said in
 #              the records library's words
+#              — and a verdict it cannot write, rc 1 (#2754)
 # BR4 [change] build's own findings (here: its change to the test folders, put
 #              back) are records in build-output.json naming who fixes it (the
 #              code), never a findings list in build-output.json, and build is
@@ -141,12 +142,18 @@ assert_eq "[BR6] found again later: a new record; the closed one stays closed" "
 # ── BR3 ──────────────────────────────────────────────────────────────────────
 FAKE_EDIT=plugins/seed.sh _run   # a try with nothing else wrong
 mv "$A/build-output.json" "$A/records.was"
-mkdir -p "$A/build-output.json/x"
-# #2754: its one output file is where its verdict goes too: none can be written,
-# so the try exits 1 (broken, ADR-054) and says why on stderr.
+# #2754: a sound verdict, then a records part the library cannot use.
+stage_result_write "$A/build-output.json" pass "an earlier try" > /dev/null
+jq -c '. + {by: "build", next: {}, records: "not a list", answers: []}' "$A/build-output.json" > "$A/br3.tmp" && mv "$A/br3.tmp" "$A/build-output.json"
+FAKE_EDIT=plugins/seed.sh _run
+assert_eq "[BR3] a records file build cannot write ends the try broken" "broken" "$(jq -r '.outcome' "$A/build-output.json" 2>/dev/null)"
+assert_contains "[BR3] ...saying why, in the records library's words" "$(jq -r '.reason' "$A/build-output.json" 2>/dev/null)" "build-output.json"
+# #2754: its one output file is where its verdict goes too: when none can be
+# written there, the try exits 1 (broken, ADR-054) and says why on stderr.
+mv "$A/build-output.json" "$A/br3.was"; mkdir -p "$A/build-output.json/x"
 set +e; _br3_err="$(_build_stage_run_inner "" "$A/design-output.json" "$A/diff.patch" "$A/build-output.json" "$A" 2>&1 >/dev/null)"; _br3_rc=$?; set -e
-assert_eq "[BR3] a records file build cannot write ends the try broken" "1" "$_br3_rc"
-assert_contains "[BR3] ...saying why, in the records library's words" "$_br3_err" "build-output.json"
+assert_eq "[BR3] a verdict build cannot write ends the try with rc 1 (#2754)" "1" "$_br3_rc"
+assert_contains "[BR3] ...saying where" "$_br3_err" "build-output.json is not one JSON object; nothing written"
 
 # ── BR20 ─────────────────────────────────────────────────────────────────────
 A10="$TEST_TEMP_DIR/br10/artifacts"; mkdir -p "$A10"; _w10=""
