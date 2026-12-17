@@ -143,7 +143,7 @@ if [[ -f "$_art5/pr-output.json" ]]; then
     # Non-empty — ADR-054 §5 makes reason mandatory, and the engine refuses "".
     assert_contains "[#1844/SPEC-16] pr-output.json reason is pr-delivery's (names the hand-over)" \
         "$(jq -r '.reason // ""' "$_art5/pr-output.json" 2>/dev/null || true)" "PR opened by pr-open"
-    assert_eq "[#1844/SPEC-16] pr-output.json result_contract is 3" "3" \
+    assert_eq "[#1844/SPEC-16] pr-output.json output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_art5/pr-output.json" 2>/dev/null || true)"
     assert_eq "[#1844/SPEC-16] pr-output.json outcome is pass" "pass" \
         "$(jq -r '.outcome // empty' "$_art5/pr-output.json" 2>/dev/null || true)"
@@ -223,7 +223,7 @@ zb_test_stage_index "$_si8"
     ZBUILD_STAGE_INPUTS="$_si8" _pr_stage_run_inner "$_sf8" ) >/dev/null 2>&1; _rc8=$?
 assert_eq "[#1844/SPEC-8] pr-open blocked → rc=1" "1" "$_rc8"
 if [[ -f "$_art8/pr-output.json" ]]; then
-    assert_eq "[#1844/SPEC-8] pr-output.json result_contract is 3" "3" \
+    assert_eq "[#1844/SPEC-8] pr-output.json output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_art8/pr-output.json" 2>/dev/null || true)"
     assert_eq "[#1844/SPEC-8] a refusal is outcome fail (Eric 2026-10-03)" "fail" \
         "$(jq -r '.outcome // empty' "$_art8/pr-output.json" 2>/dev/null || true)"
@@ -269,7 +269,7 @@ zb_test_stage_index "$_si10"
     _pr_stage_run_inner "$_sf10" ) >/dev/null 2>&1; _rc10=$?
 assert_eq "[#1844/SPEC-10] fallback gh failure → rc=1" "1" "$_rc10"
 if [[ -f "$_art10/pr-output.json" ]]; then
-    assert_eq "[#1844/SPEC-10] pr-output.json result_contract is 3" "3" \
+    assert_eq "[#1844/SPEC-10] pr-output.json output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_art10/pr-output.json" 2>/dev/null || true)"
     assert_eq "[#1844/SPEC-10] pr-output.json did not finish (outcome neither pass nor fail)" "true" \
         "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_art10/pr-output.json" 2>/dev/null || true)"

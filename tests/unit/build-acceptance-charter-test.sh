@@ -195,7 +195,7 @@ else
 fi
 
 # Also confirm build-output.json records scope_violation=true, and the edit is put back.
-summary_violation="$(jq -r '.scope_violation' "$SUMMARY_JSON" 2>/dev/null || echo 'null')"
+summary_violation="$(jq -r '.data.scope_violation' "$SUMMARY_JSON" 2>/dev/null || echo 'null')"
 if [[ "$summary_violation" == "true" ]]; then
     assert_pass "AC4: build-output.json scope_violation=true"
 else

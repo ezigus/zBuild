@@ -217,8 +217,8 @@ for _field in outcome reason; do
     fi
 done
 
-assert_eq "[SPEC-6 guard] result_contract is 3 (#2366)" \
-    "3" "$(jq -r '.output // ""' "$RESULT" 2>/dev/null || true)"
+assert_eq "[SPEC-6 guard] output version is 1 (#2754) (#2366)" \
+    "1" "$(jq -r '.output // ""' "$RESULT" 2>/dev/null || true)"
 
 # ─── [#1754/SPEC-2] the reader never sees the earlier round's result ────────
 # R1 seen from the reader: after a failed result write over an earlier round's

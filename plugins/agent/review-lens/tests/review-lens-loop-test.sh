@@ -67,9 +67,9 @@ _lens() {   # _lens <id> <finding-json>... — run one lens on a reply holding t
     local IFS=,; _RLL_REPLY="{\"score\":5,\"findings\":[$*]}"
     ( export ZBUILD_CURRENT_STAGE="lens-$id" "_TPL_STAGE_FAIL_ON_lens_${id//-/_}=$RLL_FAIL_ON"
       zb_test_index_dir "$artifact_dir"
-      _review_lens_run_inner "$id" "$scope_manifest" "$evidence" "$artifact_dir/lens-$id.json" "$artifact_dir" ) >/dev/null 2>&1
+      _review_lens_run_inner "$id" "$scope_manifest" "$evidence" "$artifact_dir/lens-$id-output.json" "$artifact_dir" ) >/dev/null 2>&1
 }
-_out() { jq -r "$2" "$artifact_dir/lens-$1.json" 2>/dev/null; }
+_out() { jq -r "$2" "$artifact_dir/lens-$1-output.json" 2>/dev/null; }
 
 # ─── R1 ──────────────────────────────────────────────────────────────────────
 _p="$(_rl_build_lens_prompt correctness "diff" "")"

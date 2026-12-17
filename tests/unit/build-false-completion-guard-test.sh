@@ -167,7 +167,7 @@ assert_eq "[SPEC-7] inert_build summary: no verdict or disposition field (#2366)
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS   # SPEC-7's index is not the later cases'
 # SPEC-10: the result contract on the inert_build branch (#2366: contract 3).
 _s7_rc="$(jq -r '.output // ""' "$_spec7_summary" 2>/dev/null)"
-assert_eq "[SPEC-10] inert_build summary: output: 1 present" "3" "$_s7_rc"
+assert_eq "[SPEC-10] inert_build summary: output: 1 present" "1" "$_s7_rc"
 
 # ─── #2138: the guard reads the design's TESTFILES as the design writes them ──
 # The block binds testfiles per SPEC ("SPEC-1: tests/unit/failing-test.sh");

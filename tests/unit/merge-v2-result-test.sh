@@ -164,7 +164,7 @@ _mk_mocks "$TEST_TEMP_DIR/bin3" "zbuild/issue-1849-test"
 
 assert_file_exists "[SPEC-3] merge-output.json written on success" "$_s3_art/merge-output.json"
 if [[ -f "$_s3_art/merge-output.json" ]]; then
-    assert_eq "[SPEC-3] result_contract is 3" "3" \
+    assert_eq "[SPEC-3] output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s3_art/merge-output.json" 2>/dev/null || true)"
     assert_eq "[SPEC-3] outcome is pass" "pass" \
         "$(jq -r '.outcome // empty' "$_s3_art/merge-output.json" 2>/dev/null || true)"
@@ -189,7 +189,7 @@ _mk_mocks "$TEST_TEMP_DIR/bin4a" "zbuild/issue-1849-test"
 
 assert_file_exists "[SPEC-4] gate-absent: merge-output.json written" "$_s4a_art/merge-output.json"
 if [[ -f "$_s4a_art/merge-output.json" ]]; then
-    assert_eq "[SPEC-4] gate-absent: result_contract is 3" "3" \
+    assert_eq "[SPEC-4] gate-absent: output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s4a_art/merge-output.json" 2>/dev/null || true)"
     assert_eq "[SPEC-4] gate-absent: outcome is pass" "pass" \
         "$(jq -r '.outcome // empty' "$_s4a_art/merge-output.json" 2>/dev/null || true)"
@@ -207,7 +207,7 @@ _mk_mocks "$TEST_TEMP_DIR/bin4b" "zbuild/issue-1849-test"
 
 assert_file_exists "[SPEC-4] gate-fail: merge-output.json written" "$_s4b_art/merge-output.json"
 if [[ -f "$_s4b_art/merge-output.json" ]]; then
-    assert_eq "[SPEC-4] gate-fail: result_contract is 3" "3" \
+    assert_eq "[SPEC-4] gate-fail: output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s4b_art/merge-output.json" 2>/dev/null || true)"
     assert_eq "[SPEC-4] gate-fail: outcome is pass" "pass" \
         "$(jq -r '.outcome // empty' "$_s4b_art/merge-output.json" 2>/dev/null || true)"
@@ -228,7 +228,7 @@ _mk_mocks "$TEST_TEMP_DIR/bin5a" "main"
 
 assert_file_exists "[SPEC-5] branch-is-main: merge-output.json written" "$_s5a_art/merge-output.json"
 if [[ -f "$_s5a_art/merge-output.json" ]]; then
-    assert_eq "[SPEC-5] branch-is-main: result_contract is 3" "3" \
+    assert_eq "[SPEC-5] branch-is-main: output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s5a_art/merge-output.json" 2>/dev/null || true)"
     assert_eq "[SPEC-5] branch-is-main: not finished: neither pass nor fail" "true" \
         "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s5a_art/merge-output.json" 2>/dev/null || true)"
@@ -250,7 +250,7 @@ _mk_mocks "$TEST_TEMP_DIR/bin5b" "zbuild/issue-1849-test" 1
 
 assert_file_exists "[SPEC-5] push-failure: merge-output.json written" "$_s5b_art/merge-output.json"
 if [[ -f "$_s5b_art/merge-output.json" ]]; then
-    assert_eq "[SPEC-5] push-failure: result_contract is 3" "3" \
+    assert_eq "[SPEC-5] push-failure: output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s5b_art/merge-output.json" 2>/dev/null || true)"
     assert_eq "[SPEC-5] push-failure: not finished: neither pass nor fail" "true" \
         "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s5b_art/merge-output.json" 2>/dev/null || true)"
@@ -272,7 +272,7 @@ _mk_mocks "$TEST_TEMP_DIR/bin5c" "zbuild/issue-1849-test" 0 1
 
 assert_file_exists "[SPEC-5] gh-failure: merge-output.json written" "$_s5c_art/merge-output.json"
 if [[ -f "$_s5c_art/merge-output.json" ]]; then
-    assert_eq "[SPEC-5] gh-failure: result_contract is 3" "3" \
+    assert_eq "[SPEC-5] gh-failure: output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s5c_art/merge-output.json" 2>/dev/null || true)"
     assert_eq "[SPEC-5] gh-failure: not finished: neither pass nor fail" "true" \
         "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s5c_art/merge-output.json" 2>/dev/null || true)"

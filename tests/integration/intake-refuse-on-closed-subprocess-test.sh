@@ -156,7 +156,7 @@ assert_file_exists "[#1837/SPEC-16] fixture: the stub was reached before the sig
 assert_file_exists "[#1837/SPEC-2][#1837/SPEC-16] SIGTERM: intake-output.json written before exit" \
     "$_s16_art_dir/intake-output.json"
 if [[ -f "$_s16_art_dir/intake-output.json" ]]; then
-    assert_eq "[#1837/SPEC-16] SIGTERM: contract 3" "3" \
+    assert_eq "[#1837/SPEC-16] SIGTERM: contract 3" "1" \
         "$(jq -r '.output // empty' "$_s16_art_dir/intake-output.json" 2>/dev/null || true)"
     assert_eq "[#1837/SPEC-16] SIGTERM: outcome=interrupted (retry), not broken (halt)" "interrupted" \
         "$(jq -r '.outcome // empty' "$_s16_art_dir/intake-output.json" 2>/dev/null || true)"

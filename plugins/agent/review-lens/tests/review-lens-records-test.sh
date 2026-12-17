@@ -105,8 +105,8 @@ _lens() {   # _lens <lens> [try] — one lens round
     [[ -n "${_OWN_INDEX:-}" ]] || zb_test_index_dir "$A"   # the folder as the dispatch hands it on, unless the case hands its own
     ZBUILD_CURRENT_STAGE="lens-$1" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_STAGE_TRY="${2:-1}" review_lens_run "lens-$1" "$S/pipeline-state.json" >/dev/null 2>&1
 }
-_dbg() { cat "$A/lens-$1.json"; ls "$A"; }
-_res() { jq -r "$2" "$A/lens-$1.json" 2>/dev/null || echo MISSING; }
+_dbg() { cat "$A/lens-$1-output.json"; ls "$A"; }
+_res() { jq -r "$2" "$A/lens-$1-output.json" 2>/dev/null || echo MISSING; }
 _recs() { jq -r "$2" "$A/lens-$1-output.json" 2>/dev/null || echo MISSING; }
 F_HIGH=$'LCWIPE: open — an empty name wipes the whole folder — ACCEPTED IF: the name is checked before the rm\ntype: finding\nseverity: high\ncategory: logic\nintroduced: true\ntrigger: a caller passes an empty name on a normal run\nfix: change\nquote: core/x.sh | rm -rf "$dir/$name"'
 CHECK_OK=$'LCWIPE-1: confirmed — the name is not checked anywhere'

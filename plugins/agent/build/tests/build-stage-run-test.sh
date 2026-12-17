@@ -46,7 +46,7 @@ assert_exit_code "[SPEC-27] build_stage_run returns rc=1 (not rc=2) when state_f
 _s13_summary="$_S13_ARTIFACT_DIR/build-output.json"
 assert_file_exists "[SPEC-27] build-output.json written when state_file absent" "$_s13_summary"
 assert_eq "[SPEC-27] state_file-absent summary has output: 1" \
-    "3" "$(jq -r '.output // ""' "$_s13_summary" 2>/dev/null || echo "")"
+    "1" "$(jq -r '.output // ""' "$_s13_summary" 2>/dev/null || echo "")"
 assert_eq "[SPEC-27] state_file-absent summary has outcome:broken" \
     "broken" "$(jq -r '.outcome // ""' "$_s13_summary" 2>/dev/null || echo "")"
 assert_eq "[SPEC-27] state_file-absent summary has reason:missing_state_file" \
@@ -301,7 +301,7 @@ assert_exit_code "[SPEC-31] build_stage_run returns rc=1 when ZBUILD_STAGE_INPUT
 _ni_summary="$STATE_DIR_NI/artifacts/build-output.json"
 assert_file_exists "[SPEC-31] build-output.json written when ZBUILD_STAGE_INPUTS is absent" "$_ni_summary"
 assert_eq "[SPEC-31] stage-inputs-absent summary has output: 1" \
-    "3" "$(jq -r '.output // ""' "$_ni_summary" 2>/dev/null || echo "")"
+    "1" "$(jq -r '.output // ""' "$_ni_summary" 2>/dev/null || echo "")"
 assert_eq "[SPEC-31] stage-inputs-absent summary has outcome:broken" \
     "broken" "$(jq -r '.outcome // ""' "$_ni_summary" 2>/dev/null || echo "")"
 assert_eq "[SPEC-31] stage-inputs-absent summary has reason:missing_stage_inputs" \

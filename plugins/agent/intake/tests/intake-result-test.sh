@@ -202,8 +202,8 @@ intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 set -e
 _s3_file="$ARTIFACT_DIR/intake-output.json"
 if [[ -f "$_s3_file" ]]; then
-    assert_eq "[#1837/SPEC-3] result_contract == 3" \
-        "3" "$(jq -r '.output // empty' "$_s3_file" 2>/dev/null || true)"
+    assert_eq "[#1837/SPEC-3] output version is 1 (#2754)" \
+        "1" "$(jq -r '.output // empty' "$_s3_file" 2>/dev/null || true)"
     assert_eq "[#1837/SPEC-3] one outcome: no verdict or disposition field" "false" \
         "$(jq 'has("verdict") or has("disposition")' "$_s3_file" 2>/dev/null || true)"
     _s3_disp="$(jq -r '.outcome // empty' "$_s3_file" 2>/dev/null || true)"

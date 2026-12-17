@@ -105,7 +105,7 @@ mkdir -p "$_s2_art"
 ) >/dev/null 2>&1; _s2_rc=$?
 assert_eq "[#1844/SPEC-2] missing state_file → rc=1 (not rc=2)" "1" "$_s2_rc"
 if [[ -f "$_s2_art/pr-output.json" ]]; then
-    assert_eq "[#1844/SPEC-2] pr-output.json result_contract is 3" "3" \
+    assert_eq "[#1844/SPEC-2] pr-output.json output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s2_art/pr-output.json" 2>/dev/null || true)"
     assert_eq "[#1844/SPEC-2] pr-output.json did not finish (outcome neither pass nor fail)" "true" \
         "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s2_art/pr-output.json" 2>/dev/null || true)"
@@ -165,7 +165,7 @@ _mk_si "$_s4_si"
 ) >/dev/null 2>&1; _s4_rc=$?
 assert_eq "[#1844/SPEC-4] dry-run → rc=0" "0" "$_s4_rc"
 if [[ -f "$_s4_art/pr-output.json" ]]; then
-    assert_eq "[#1844/SPEC-4] pr-output.json result_contract is 3" "3" \
+    assert_eq "[#1844/SPEC-4] pr-output.json output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s4_art/pr-output.json" 2>/dev/null || true)"
     assert_eq "[#1844/SPEC-4] pr-output.json outcome is pass" "pass" \
         "$(jq -r '.outcome // empty' "$_s4_art/pr-output.json" 2>/dev/null || true)"
@@ -202,7 +202,7 @@ _mk_si "$_s5_si"
 ) >/dev/null 2>&1; _s5_rc=$?
 assert_eq "[#1844/SPEC-5] merge delegation success → rc=0" "0" "$_s5_rc"
 if [[ -f "$_s5_art/pr-output.json" ]]; then
-    assert_eq "[#1844/SPEC-5] pr-output.json result_contract is 3" "3" \
+    assert_eq "[#1844/SPEC-5] pr-output.json output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s5_art/pr-output.json" 2>/dev/null || true)"
     assert_eq "[#1844/SPEC-5] pr-output.json outcome is pass" "pass" \
         "$(jq -r '.outcome // empty' "$_s5_art/pr-output.json" 2>/dev/null || true)"
@@ -236,7 +236,7 @@ _mk_si "$_s6_si"
 ) >/dev/null 2>&1; _s6_rc=$?
 assert_eq "[#1844/SPEC-6] merge delegation failure → rc=1" "1" "$_s6_rc"
 if [[ -f "$_s6_art/pr-output.json" ]]; then
-    assert_eq "[#1844/SPEC-6] pr-output.json result_contract is 3" "3" \
+    assert_eq "[#1844/SPEC-6] pr-output.json output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s6_art/pr-output.json" 2>/dev/null || true)"
     assert_eq "[#1844/SPEC-6] pr-output.json did not finish (outcome neither pass nor fail)" "true" \
         "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s6_art/pr-output.json" 2>/dev/null || true)"
@@ -280,7 +280,7 @@ _mk_si "$_s7_si"
 # tagged assertion fails there — making the negctl check non-tautological.
 if [[ -f "$_s7_art/pr-output.json" ]]; then
     assert_pass "[#1844/SPEC-7] pr-output.json written on pr-open delegation success"
-    assert_eq "[#1844/SPEC-7] pr-output.json result_contract is 3" "3" \
+    assert_eq "[#1844/SPEC-7] pr-output.json output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s7_art/pr-output.json" 2>/dev/null || true)"
     assert_eq "[#1844/SPEC-7] pr-output.json outcome is pass" "pass" \
         "$(jq -r '.outcome // empty' "$_s7_art/pr-output.json" 2>/dev/null || true)"
@@ -317,7 +317,7 @@ _mk_si "$_s8_si"
 ) >/dev/null 2>&1; _s8_rc=$?
 assert_eq "[#1844/SPEC-8] pr-open verdict=blocked → rc=1" "1" "$_s8_rc"
 if [[ -f "$_s8_art/pr-output.json" ]]; then
-    assert_eq "[#1844/SPEC-8] pr-output.json result_contract is 3" "3" \
+    assert_eq "[#1844/SPEC-8] pr-output.json output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s8_art/pr-output.json" 2>/dev/null || true)"
     assert_eq "[#1844/SPEC-8] a refusal is outcome fail (Eric 2026-10-03)" "fail" \
         "$(jq -r '.outcome // empty' "$_s8_art/pr-output.json" 2>/dev/null || true)"
@@ -369,7 +369,7 @@ _mk_si "$_s9_si"
 ) >/dev/null 2>&1; _s9_rc=$?
 assert_eq "[#1844/SPEC-9] fallback gh-pr-create success → rc=0" "0" "$_s9_rc"
 if [[ -f "$_s9_art/pr-output.json" ]]; then
-    assert_eq "[#1844/SPEC-9] pr-output.json result_contract is 3" "3" \
+    assert_eq "[#1844/SPEC-9] pr-output.json output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s9_art/pr-output.json" 2>/dev/null || true)"
     assert_eq "[#1844/SPEC-9] pr-output.json outcome is pass" "pass" \
         "$(jq -r '.outcome // empty' "$_s9_art/pr-output.json" 2>/dev/null || true)"
@@ -413,7 +413,7 @@ _mk_si "$_s10_si"
 ) >/dev/null 2>&1; _s10_rc=$?
 assert_eq "[#1844/SPEC-10] fallback gh-pr-create failure → rc=1" "1" "$_s10_rc"
 if [[ -f "$_s10_art/pr-output.json" ]]; then
-    assert_eq "[#1844/SPEC-10] pr-output.json result_contract is 3" "3" \
+    assert_eq "[#1844/SPEC-10] pr-output.json output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s10_art/pr-output.json" 2>/dev/null || true)"
     assert_eq "[#1844/SPEC-10] pr-output.json did not finish (outcome neither pass nor fail)" "true" \
         "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s10_art/pr-output.json" 2>/dev/null || true)"
@@ -487,7 +487,7 @@ mkdir -p "$_s14_fake/plugins/tool/merge" "$_s14_fake/plugins/tool/pr-open"
 # rc must be 1 (the run function exits 1 after the signal handler fires)
 assert_eq "[#1844/SPEC-14] signal → run exits rc=1" "1" "$_s14_rc"
 if [[ -f "$_s14_art/pr-output.json" ]]; then
-    assert_eq "[#1844/SPEC-14] pr-output.json result_contract is 3" "3" \
+    assert_eq "[#1844/SPEC-14] pr-output.json output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s14_art/pr-output.json" 2>/dev/null || true)"
     assert_eq "[#1844/SPEC-14] pr-output.json did not finish (outcome neither pass nor fail)" "true" \
         "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s14_art/pr-output.json" 2>/dev/null || true)"

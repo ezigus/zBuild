@@ -116,7 +116,7 @@ fi
 
 if [[ -f "$_spec1_result" ]]; then
     _rc_val="$(jq -r '.output // empty' "$_spec1_result" 2>/dev/null || true)"
-    assert_eq "[SPEC-1] result_contract is 3 (#2366)" "3" "$_rc_val"
+    assert_eq "[SPEC-1] output version is 1 (#2754)" "1" "$_rc_val"
 
     _verdict="$(jq -r '.outcome // empty' "$_spec1_result" 2>/dev/null || true)"
     if [[ -n "$_verdict" ]]; then

@@ -77,7 +77,7 @@ REPO_C1="$(_build_repo "v2c-c1" '#!/usr/bin/env bash
 exit 0')"
 : # $REPO_C1: no design records at all
 set +e; _run_gate "$REPO_C1"; set -e
-assert_eq "[SPEC-1] design_acceptance_block: output: 1 present (#2366)" "3" \
+assert_eq "[SPEC-1] design_acceptance_block: output: 1 present (#2366)" "1" \
     "$(jq -r '.output // empty' <<<"$RESULT")"
 assert_eq "[SPEC-2] design_acceptance_block: acceptance-summary.txt written" "1" \
     "$([[ -f "$REPO_C1/.zbuild-state/artifacts/acceptance-summary.txt" ]] && echo 1 || echo 0)"
@@ -101,7 +101,7 @@ mkdir -p "$REPO_C2"
 ) >/dev/null 2>&1
 _design "$REPO_C2" $'DSSPEC: proposed — something\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: something\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO_C2"; set -e
-assert_eq "[SPEC-1] merge_base_resolvable: output: 1 present (#2366)" "3" \
+assert_eq "[SPEC-1] merge_base_resolvable: output: 1 present (#2366)" "1" \
     "$(jq -r '.output // empty' <<<"$RESULT")"
 assert_eq "[SPEC-2] merge_base_resolvable: acceptance-summary.txt written" "1" \
     "$([[ -f "$REPO_C2/.zbuild-state/artifacts/acceptance-summary.txt" ]] && echo 1 || echo 0)"
@@ -112,7 +112,7 @@ REPO_C3="$(_build_repo "v2c-c3" '#!/usr/bin/env bash
 exit 0')"
 _design "$REPO_C3" $'DSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO_C3"; set -e
-assert_eq "[SPEC-1] tagged_testfiles: output: 1 present (#2366)" "3" \
+assert_eq "[SPEC-1] tagged_testfiles: output: 1 present (#2366)" "1" \
     "$(jq -r '.output // empty' <<<"$RESULT")"
 assert_eq "[SPEC-2] tagged_testfiles: acceptance-summary.txt written" "1" \
     "$([[ -f "$REPO_C3/.zbuild-state/artifacts/acceptance-summary.txt" ]] && echo 1 || echo 0)"
@@ -123,7 +123,7 @@ REPO_C4="$(_build_repo "v2c-c4" '#!/usr/bin/env bash
 exit 0')"
 _design "$REPO_C4" $'DSSPEC: proposed — missing testfiles section and closing fence\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: missing testfiles section and closing fence\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO_C4"; set -e
-assert_eq "[SPEC-1] malformed_acceptance_block: output: 1 present (#2366)" "3" \
+assert_eq "[SPEC-1] malformed_acceptance_block: output: 1 present (#2366)" "1" \
     "$(jq -r '.output // empty' <<<"$RESULT")"
 assert_eq "[SPEC-2] malformed_acceptance_block: acceptance-summary.txt written" "1" \
     "$([[ -f "$REPO_C4/.zbuild-state/artifacts/acceptance-summary.txt" ]] && echo 1 || echo 0)"
@@ -137,7 +137,7 @@ impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 source "$impl"; my_feature')"
 _design "$REPO_C5" $'DSSPEC: proposed — feature is implemented\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature is implemented\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO_C5"; set -e
-assert_eq "[SPEC-1][SPEC-5] pass path: output: 1 present (#2366)" "3" \
+assert_eq "[SPEC-1][SPEC-5] pass path: output: 1 present (#2366)" "1" \
     "$(jq -r '.output // empty' <<<"$RESULT")"
 assert_eq "pass path: outcome=pass" "pass" "$(jq -r .outcome <<<"$RESULT")"
 
@@ -147,7 +147,7 @@ REPO_C6="$(_build_repo "v2c-c6" '#!/usr/bin/env bash
 exit 0')"
 _design "$REPO_C6" $'DSSPEC: proposed — always true\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: always true\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO_C6"; set -e
-assert_eq "[SPEC-1] fail path: output: 1 present (#2366)" "3" \
+assert_eq "[SPEC-1] fail path: output: 1 present (#2366)" "1" \
     "$(jq -r '.output // empty' <<<"$RESULT")"
 assert_eq "[SPEC-5] fail path: verdict=fail (dedicated fail test case)" \
     "fail" "$(jq -r .outcome <<<"$RESULT")"

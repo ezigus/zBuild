@@ -237,7 +237,7 @@ _unstub
 
 assert_file_exists "[SPEC-10] opened: pr-output.json written" "$_s10a_pr"
 if [[ -f "$_s10a_pr" ]]; then
-    assert_eq "[SPEC-10] opened: result_contract is 3" "3" \
+    assert_eq "[SPEC-10] opened: output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s10a_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-10] opened: outcome is pass" "pass" \
         "$(jq -r '.outcome // empty' "$_s10a_pr" 2>/dev/null || true)"
@@ -264,7 +264,7 @@ _unstub
 
 assert_file_exists "[SPEC-10] updated: pr-output.json written" "$_s10b_pr"
 if [[ -f "$_s10b_pr" ]]; then
-    assert_eq "[SPEC-10] updated: result_contract is 3" "3" \
+    assert_eq "[SPEC-10] updated: output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s10b_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-10] updated: outcome is pass" "pass" \
         "$(jq -r '.outcome // empty' "$_s10b_pr" 2>/dev/null || true)"
@@ -299,7 +299,7 @@ _unstub
 
 assert_file_exists "[SPEC-11] no-review-signal: pr-output.json written" "$_s11b_pr"
 if [[ -f "$_s11b_pr" ]]; then
-    assert_eq "[SPEC-11] no-review-signal: result_contract is 3" "3" \
+    assert_eq "[SPEC-11] no-review-signal: output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s11b_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-11] no-review-signal: outcome is fail (fail-closed refusal)" "fail" \
         "$(jq -r '.outcome // empty' "$_s11b_pr" 2>/dev/null || true)"
@@ -330,7 +330,7 @@ _unstub
 
 assert_file_exists "[SPEC-12] branch-is-main: pr-output.json written" "$_s12a_pr"
 if [[ -f "$_s12a_pr" ]]; then
-    assert_eq "[SPEC-12] branch-is-main: result_contract is 3" "3" \
+    assert_eq "[SPEC-12] branch-is-main: output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s12a_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-12] branch-is-main: did not finish (outcome neither pass nor fail)" "true" \
         "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s12a_pr" 2>/dev/null || true)"
@@ -358,7 +358,7 @@ _unstub
 
 assert_file_exists "[SPEC-12] push-failure: pr-output.json written" "$_s12b_pr"
 if [[ -f "$_s12b_pr" ]]; then
-    assert_eq "[SPEC-12] push-failure: result_contract is 3" "3" \
+    assert_eq "[SPEC-12] push-failure: output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s12b_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-12] push-failure: did not finish (outcome neither pass nor fail)" "true" \
         "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s12b_pr" 2>/dev/null || true)"
@@ -386,7 +386,7 @@ _unstub
 
 assert_file_exists "[SPEC-12] gh-failure: pr-output.json written" "$_s12c_pr"
 if [[ -f "$_s12c_pr" ]]; then
-    assert_eq "[SPEC-12] gh-failure: result_contract is 3" "3" \
+    assert_eq "[SPEC-12] gh-failure: output version is 1 (#2754)" "1" \
         "$(jq -r '.output // empty' "$_s12c_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-12] gh-failure: did not finish (outcome neither pass nor fail)" "true" \
         "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s12c_pr" 2>/dev/null || true)"

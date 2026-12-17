@@ -143,8 +143,8 @@ _1840_s1_rc=$?
 set -e
 assert_eq "[SPEC-1] success path returns 0" "0" "$_1840_s1_rc"
 assert_file_exists "[SPEC-1] success path writes lens file" "$out_1840_s1"
-assert_eq "[SPEC-1] result_contract == 3 on success (#2366)" \
-    "3" "$(jq -r '.output // empty' "$out_1840_s1")"
+assert_eq "[SPEC-1] output version is 1 (#2754) on success (#2366)" \
+    "1" "$(jq -r '.output // empty' "$out_1840_s1")"
 assert_eq "[SPEC-1] no verdict or disposition field on success" \
     "false" "$(jq -r 'has("verdict") or has("disposition")' "$out_1840_s1")"
 _1840_s1_reason="$(jq -r '.reason // ""' "$out_1840_s1" 2>/dev/null || true)"
@@ -172,8 +172,8 @@ set +e
 _review_lens_run_inner "1840spec2" "$scope_manifest" "$evidence" "$out_1840_s2" "$artifact_dir"
 set -e
 assert_file_exists "[SPEC-2] router-failure degrade writes lens file" "$out_1840_s2"
-assert_eq "[SPEC-2] result_contract == 3 on router failure" \
-    "3" "$(jq -r '.output // empty' "$out_1840_s2")"
+assert_eq "[SPEC-2] output version is 1 (#2754) on router failure" \
+    "1" "$(jq -r '.output // empty' "$out_1840_s2")"
 assert_eq "[SPEC-2] outcome == misconfigured on a router setup failure (rc=2, #2187)" \
     "misconfigured" "$(jq -r '.outcome // empty' "$out_1840_s2")"
 
@@ -185,8 +185,8 @@ set +e
 _review_lens_run_inner "1840spec3" "$scope_manifest" "$evidence" "$out_1840_s3" "$artifact_dir"
 set -e
 assert_file_exists "[SPEC-3] unparseable degrade writes lens file" "$out_1840_s3"
-assert_eq "[SPEC-3] result_contract == 3 on unparseable reply" \
-    "3" "$(jq -r '.output // empty' "$out_1840_s3")"
+assert_eq "[SPEC-3] output version is 1 (#2754) on unparseable reply" \
+    "1" "$(jq -r '.output // empty' "$out_1840_s3")"
 assert_eq "[SPEC-3] outcome == unusable on unparseable reply (#2187)" \
     "unusable" "$(jq -r '.outcome // empty' "$out_1840_s3")"
 
@@ -375,8 +375,8 @@ assert_eq "[SPEC-9] v1 field score present and unmodified (== 6)" \
 assert_eq "[SPEC-9] v1 field findings[] present with 1 entry (unmodified)" \
     "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "$out_1840_s9")"
 # v2 additions must also be present — coexistence with v1 fields proves additive-only change
-assert_eq "[SPEC-9] result_contract present and == 3 (#2366)" \
-    "3" "$(jq -r '.output // empty' "$out_1840_s9")"
+assert_eq "[SPEC-9] output version is 1 (#2754) (#2366)" \
+    "1" "$(jq -r '.output // empty' "$out_1840_s9")"
 # A medium finding is not a high or critical problem the change introduced.
 assert_eq "[SPEC-9] a lens whose findings are below high passes (#2366)" \
     "pass" "$(jq -r '.outcome // empty' "$out_1840_s9")"
