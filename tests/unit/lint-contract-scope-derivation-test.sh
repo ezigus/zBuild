@@ -40,7 +40,7 @@ while IFS= read -r -d '' m; do
     _MANIFEST_ID["$id"]=1
     _role="$(awk '/^provides:/{p=1;next} p&&/^[A-Za-z_]/{p=0} p&&/^[[:space:]]+role:/{sub(/^[[:space:]]+role:[[:space:]]*/,"");gsub(/["'"'"']/,"");print;exit}' "$m")"
     [[ -n "$_role" ]] && _ROLE_ID["$_role"]="$id"
-    grep -qE '^[[:space:]]+result_contract:' "$m" && _IS_STAGE["$id"]=1
+    grep -qE '^[[:space:]]+output:[[:space:]]*[0-9]' "$m" && _IS_STAGE["$id"]=1
 done < <(find "$REPO_ROOT/plugins" -name manifest.yaml -not -path '*/tests/*' -print0 2>/dev/null)
 
 # in-scope iff a stage (mirrors _lc_id_in_scope). Resolve curated ids that are

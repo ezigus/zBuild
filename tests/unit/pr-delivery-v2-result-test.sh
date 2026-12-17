@@ -44,8 +44,8 @@ PR_PLUGIN="$REPO_ROOT/plugins/agent/pr-delivery/plugin.sh"
 
 print_test_section "SPEC-1: manifest provides declares result_contract, no valid_verdicts, events, primary, hooks; the pr stage runs pr-delivery"
 
-_prov_rc="$(awk '/^provides:/{f=1} f && /result_contract:/{print $2; exit}' "$PR_MANIFEST_CODE" || echo '')"
-assert_eq "[#1844/SPEC-1] manifest provides.output is 3" "1" "$_prov_rc"
+_prov_rc="$(awk '/^provides:/{f=1} f && /^[[:space:]]+output:[[:space:]]*[0-9]/{print $2; exit}' "$PR_MANIFEST_CODE" || echo '')"
+assert_eq "[#1844/SPEC-1] manifest provides.output is 1 (#2754)" "1" "$_prov_rc"
 assert_eq "[#1844/SPEC-1] the pr stage's file runs pr-delivery (was role: pr; ADR-078)" "pr-delivery" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/pr.yaml")"
 
 # #2366: a contract-3 stage declares no verdict words.

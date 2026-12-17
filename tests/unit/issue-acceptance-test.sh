@@ -259,7 +259,7 @@ assert_eq "[SPEC-14] ...and its answer is kept in its records" "wrong" "$(_recs 
 
 print_test_section "#2366: contract 3 and no verdict words"
 _M="$PLUGIN_DIR/manifest.yaml"
-assert_eq "[#2366] provides.output: 1" "1" "$(grep -cE '^[[:space:]]+result_contract:[[:space:]]*3' "$_M" || true)"
+assert_eq "[#2366] provides.output: 1" "1" "$(grep -cE '^[[:space:]]+output:[[:space:]]*1' "$_M" || true)"
 assert_eq "[#2366] no valid_verdicts" "0" "$(grep -c 'valid_verdicts' "$_M" || true)"
 
 print_test_section "UT1: an unasked part in a test file is the tests' (#2523)"

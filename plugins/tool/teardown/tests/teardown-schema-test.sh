@@ -252,9 +252,9 @@ print_test_section "SPEC-6: manifest result_contract consistency (guard)"
 
 _spec6_manifest="$REPO_ROOT/plugins/tool/teardown/manifest.yaml"
 
-_spec6_rc_val="$(grep -m1 "result_contract:" "$REPO_ROOT/plugins/tool/teardown/manifest.yaml" | awk '{print $2}' || echo '')"
+_spec6_rc_val="$(grep -m1 -E '^[[:space:]]+output:[[:space:]]*[0-9]' "$REPO_ROOT/plugins/tool/teardown/manifest.yaml" | awk '{print $2}' || echo '')"
 if [[ -n "$_spec6_rc_val" ]]; then
-    assert_eq "[SPEC-6] manifest result_contract is 3 (if declared, #2366)" "3" "$_spec6_rc_val"
+    assert_eq "[SPEC-6] manifest output version is 1 (if declared, #2754)" "1" "$_spec6_rc_val"
 else
     assert_pass "[SPEC-6] manifest has no result_contract declared (guard: vacuously true)"
 fi
@@ -264,12 +264,13 @@ fi
 # — lint-verdict-classify requires config.valid_verdicts of any manifest with a
 # `primary: true` output, and #1831 dispatches teardown as an ordinary stage
 # whose required output the engine enforces.
-_spec6_has_td="$(grep "teardown_result" "$REPO_ROOT/config/stages/release.yaml" 2>/dev/null || echo '')"
-if [[ -n "$_spec6_has_td" ]]; then
-    assert_pass "[SPEC-6] manifest outputs declare teardown_result"
+# #2754: the stage's result is its one output file, release-output.json.
+_spec6_has_td="$(grep -A3 -- "- id: release_output" "$REPO_ROOT/config/stages/release.yaml" 2>/dev/null || echo '')"
+if [[ "$_spec6_has_td" == *"type: stage-output.json@1"* ]]; then
+    assert_pass "[SPEC-6] manifest outputs declare the stage's one output file (release_output, #2754)"
 else
-    assert_fail "[SPEC-6] manifest outputs declare teardown_result" \
-        "no teardown_result entry in config/stages/release.yaml"
+    assert_fail "[SPEC-6] manifest outputs declare the stage's one output file (release_output, #2754)" \
+        "no release_output of type stage-output.json@1 in config/stages/release.yaml"
 fi
 
 _spec6_has_valid_verdicts="$(grep -m1 "valid_verdicts:" "$REPO_ROOT/config/stages/release.yaml" 2>/dev/null || echo '')"

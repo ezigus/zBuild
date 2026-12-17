@@ -40,8 +40,8 @@ PR_MANIFEST="$REPO_ROOT/plugins/tool/pr-open/manifest.yaml"
 # ─── SPEC-8: manifest provides declares output: 1, no role ───────────
 print_test_section "SPEC-8: manifest provides declares output: 1 (no role — constraint preserved)"
 
-_s8_prov_rc="$(awk '/^provides:/{f=1} f && /result_contract:/{print $2; exit}' "$PR_MANIFEST" || echo '')"
-assert_eq "[SPEC-8] manifest provides.output is 3" "1" "$_s8_prov_rc"
+_s8_prov_rc="$(awk '/^provides:/{f=1} f && /^[[:space:]]+output:[[:space:]]*[0-9]/{print $2; exit}' "$PR_MANIFEST" || echo '')"
+assert_eq "[SPEC-8] manifest provides.output is 1 (#2754)" "1" "$_s8_prov_rc"
 
 # provides section ends at the next top-level key; look for role: within provides
 _s8_role="$(awk '

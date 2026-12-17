@@ -66,7 +66,7 @@ for _sf in "$REPO_ROOT"/config/stages/*.yaml; do
     for _m in "$REPO_ROOT"/plugins/*/"$_runs"/manifest.yaml; do
         [[ -f "$_m" ]] || continue
         while IFS= read -r _line; do
-            [[ "$_line" =~ ^[[:space:]]+result_contract:[[:space:]]*([0-9]+) ]] && _contract="${BASH_REMATCH[1]}"
+            [[ "$_line" =~ ^[[:space:]]+output:[[:space:]]*([0-9]+) ]] && _contract="${BASH_REMATCH[1]}"
         done < "$_m"
     done
     contract_version_supported "${_contract:-}" \

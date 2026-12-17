@@ -45,8 +45,8 @@ MERGE_MANIFEST_CODE="$REPO_ROOT/plugins/tool/merge/manifest.yaml"   # its code (
 # manifest no longer declares it under provides.events (#1951/SPEC-4).
 print_test_section "SPEC-1: manifest provides declares output: 1, role:merge_executor"
 
-_prov_rc="$(awk '/^provides:/{f=1} f && /result_contract:/{print $2; exit}' "$MERGE_MANIFEST_CODE" || echo '')"
-assert_eq "[SPEC-1] manifest provides.output is 3 (#2366)" "1" "$_prov_rc"
+_prov_rc="$(awk '/^provides:/{f=1} f && /^[[:space:]]+output:[[:space:]]*[0-9]/{print $2; exit}' "$MERGE_MANIFEST_CODE" || echo '')"
+assert_eq "[SPEC-1] manifest provides.output is 1 (#2754)" "1" "$_prov_rc"
 assert_eq "[SPEC-1] the merge stage's file runs the merge plugin" "merge" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/merge.yaml")"
 
 

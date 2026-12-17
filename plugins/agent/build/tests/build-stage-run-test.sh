@@ -23,7 +23,7 @@ source "$SCRIPT_DIR/build-stage-fixture.sh"
 # ─── SPEC-8: manifest declares output: 1 (#2366) ─────────────────────
 print_test_section "SPEC-8: build manifest declares output: 1 under provides"
 
-_manifest_rc="$(grep -oE 'result_contract:[[:space:]]*[0-9]+' "$PLUGIN_DIR/manifest.yaml" | grep -oE '[0-9]+')"
+_manifest_rc="$(grep -oE '^[[:space:]]+output:[[:space:]]*[0-9]+' "$PLUGIN_DIR/manifest.yaml" | grep -oE '[0-9]+')"
 assert_eq "[SPEC-8] manifest provides.output == 3" "1" "$_manifest_rc"
 if grep -q 'valid_verdicts' "$REPO_ROOT/config/stages/build.yaml"; then
     assert_fail "[SPEC-8] a contract-3 manifest declares no valid_verdicts" "found"
@@ -150,7 +150,7 @@ assert_file_exists "[SPEC-28] build-output.json written on SIGINT path" "$OUT_SU
 _s14_rc="$(jq -r '.output // ""' "$OUT_SUMMARY_S14" 2>/dev/null || echo "")"
 _s14_disp="$(jq -r '.outcome // ""' "$OUT_SUMMARY_S14" 2>/dev/null || echo "")"
 _s14_rsn="$(jq -r '.reason // ""' "$OUT_SUMMARY_S14" 2>/dev/null || echo "")"
-assert_eq "[SPEC-28] SIGINT summary has output: 1" "3" "$_s14_rc"
+assert_eq "[SPEC-28] SIGINT summary has output: 1" "1" "$_s14_rc"
 assert_eq "[SPEC-28] SIGINT summary has outcome:interrupted" "interrupted" "$_s14_disp"
 assert_eq "[SPEC-28] SIGINT summary has reason:sigint" "sigint" "$_s14_rsn"
 

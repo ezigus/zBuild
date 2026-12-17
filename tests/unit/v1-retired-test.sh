@@ -70,7 +70,7 @@ _manifest() {
         else
             printf 'hooks:\n  run: %s_run\n' "${id//-/_}"
         fi
-        [[ -n "$contract" ]] && printf 'provides:\n  result_contract: %s\n' "$contract"
+        [[ -n "$contract" ]] && printf 'provides:\n  output: %s\n' "$contract"
         printf 'inputs: []\n'
         if [[ -n "$prim" ]]; then
             printf 'outputs:\n  - id: result\n    path: %s\n    type: json\n    required: true\n    primary: true\n' "$prim"
@@ -82,8 +82,8 @@ _manifest() {
 # ─── R1/R2/R3: refused at load ──────────────────────────────────────────────
 print_test_section "R1–R3: a stage plugin must declare v2; a plugin with no stage result need not"
 _manifest "$TEST_TEMP_DIR/m/undeclared" undeclared-stage tool "" '${artifact_dir}/u-output.json'
-_manifest "$TEST_TEMP_DIR/m/v1"         v1-stage         tool 1  '${artifact_dir}/v1-output.json'
-_manifest "$TEST_TEMP_DIR/m/v2"         v2-stage         tool 3  '${artifact_dir}/v2-output.json'
+_manifest "$TEST_TEMP_DIR/m/v1"         v1-stage         tool 3  '${artifact_dir}/v1-output.json'
+_manifest "$TEST_TEMP_DIR/m/v2"         v2-stage         tool 1  '${artifact_dir}/v2-output.json'
 _manifest "$TEST_TEMP_DIR/m/backend"    some-backend     tool "" ""
 _manifest "$TEST_TEMP_DIR/m/persona"    some-persona     persona "" ""
 
@@ -94,12 +94,12 @@ _out_1="$(_load "$TEST_TEMP_DIR/m/v1")" || _rc_1=$?
 _load "$TEST_TEMP_DIR/m/v2" >/dev/null || _rc_2=$?
 _load "$TEST_TEMP_DIR/m/backend" >/dev/null || _rc_b=$?
 _load "$TEST_TEMP_DIR/m/persona" >/dev/null || _rc_p=$?
-assert_eq "[R1] a stage plugin declaring no result_contract is refused" "1" "$_rc_u"
+assert_eq "[R1] a stage plugin declaring no output version is refused" "1" "$_rc_u"
 assert_contains "[R1] ...naming the plugin" "$_out_u" "undeclared-stage"
 assert_contains "[R1] ...and the accepted range" "$_out_u" "1..1"
-assert_eq "[R2] a stage plugin declaring output: 1 is refused" "1" "$_rc_1"
+assert_eq "[R2] a stage plugin declaring a retired version (3, contract 3: #2754) is refused" "1" "$_rc_1"
 assert_contains "[R2] ...naming the plugin" "$_out_1" "v1-stage"
-assert_eq "[R3] guard: a v3 stage plugin loads" "0" "$_rc_2"
+assert_eq "[R3] guard: a stage plugin declaring output: 1 loads (#2754)" "0" "$_rc_2"
 assert_eq "[R3] a backend with no primary output loads without a contract" "0" "$_rc_b"
 assert_eq "[R3] a persona loads without a contract" "0" "$_rc_p"
 

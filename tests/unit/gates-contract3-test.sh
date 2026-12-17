@@ -2,7 +2,7 @@
 # tests/unit/gates-contract3-test.sh — the gate and housekeeping stages write
 # result contract 3: one outcome from the engine's closed list (#2366, ADR-054 §6).
 #
-#   G1 [change] each manifest declares result_contract 3 and no valid_verdicts
+#   G1 [change] each manifest declares output version 1 (#2754) and no valid_verdicts
 #   G2 [change] lint/coverage/mutation: pass → pass, fail → fail, skip → pass;
 #               no verdict or disposition field; the detail under data
 #   G3 retired with design-gate (#2369: design checks its own design.md and
@@ -39,8 +39,8 @@ _mkwork() { local w="$TEST_TEMP_DIR/$1"; mkdir -p "$w/artifacts"; printf '{}\n' 
 print_test_section "G1: manifests"
 for _p in lint-gate coverage-gate mutation-gate hydrate persist teardown; do
     _mf="$REPO_ROOT/plugins/tool/$_p/manifest.yaml"
-    assert_eq "[G1] $_p declares result_contract 3" "3" \
-        "$(awk '/^provides:/{f=1;next} f&&/^[a-zA-Z]/{exit} f&&/result_contract:/{sub(/.*result_contract:[[:space:]]*/,""); print; exit}' "$_mf")"
+    assert_eq "[G1] $_p declares output version 1 (#2754)" "1" \
+        "$(awk '/^provides:/{f=1;next} f&&/^[a-zA-Z]/{exit} f&&/^[[:space:]]+output:[[:space:]]*[0-9]/{sub(/.*output:[[:space:]]*/,""); print; exit}' "$_mf")"
     if grep -q 'valid_verdicts' "$_mf"; then
         assert_fail "[G1] $_p declares no valid_verdicts" "found"
     else

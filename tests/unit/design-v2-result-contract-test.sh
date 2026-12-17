@@ -109,7 +109,7 @@ _MOCK_ROUTER_RC=0
 
 # ─── SPEC-4 [change]: manifest ───────────────────────────────────────────────
 _DM="$REPO_ROOT/plugins/agent/design/manifest.yaml"
-assert_eq "[SPEC-4] manifest provides.output=1 (#2366)" "1" "$(grep -m1 'result_contract:' "$_DM" | awk '{print $2}' || true)"
+assert_eq "[SPEC-4] manifest provides.output=1 (#2366)" "1" "$(grep -m1 -E '^[[:space:]]+output:[[:space:]]*[0-9]' "$_DM" | awk '{print $2}' || true)"
 if grep -q 'valid_verdicts' "$_DM" 2>/dev/null; then assert_fail "[SPEC-4] a contract-3 manifest declares no valid_verdicts" "found"
 else assert_pass "[SPEC-4] a contract-3 manifest declares no valid_verdicts"; fi
 
