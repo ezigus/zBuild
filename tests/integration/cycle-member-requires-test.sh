@@ -315,7 +315,7 @@ lint_run() {
     local art; art="$(dirname "$2")/artifacts"; mkdir -p "$art"
     source "$STAGE_RESULT_LIB"; source "${STAGE_RESULT_LIB%/scripts/lib/stage-result.sh}/tests/lib/record-fixtures.sh"
     zb_test_turn "$art" lint
-    stage_result_write "$art/lint-gate-output.json" pass "linted"
+    stage_result_write "$art/lint-output.json" pass "linted"
 }
 PLUG
 mock_plugin_factory "check" agent 0 "" >/dev/null

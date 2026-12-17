@@ -174,6 +174,13 @@ attempt_outputs_fingerprint_v() {
         _registry_resolve_output_path_v resolved "$raw" "$_fp_sd" "$_fp_ad"
         [[ -n "$resolved" ]] || continue
         name="${resolved##*/}"
+        # #2754: a stage's one output file holding its verdict alone holds no
+        # records: counted as none, so a try that only said so made no progress.
+        _fp_c=""
+        if [[ "$_fp_recs" == *$'\n'"$raw"$'\n'* && -f "$resolved" ]]; then
+            IFS= read -r -d '' _fp_c < "$resolved" || true
+            [[ "$_fp_c" == *',"by":"'* ]] || { _fp_rows+=("$name"$'\t'":absent"); continue; }
+        fi
         # Only a file that is there is summed, and after the run only one that
         # had a sum before: nothing else can compare equal.
         if [[ ! -e "$resolved" ]]; then
@@ -186,8 +193,7 @@ attempt_outputs_fingerprint_v() {
             # shell into the run's runtime folder (the runner makes it): no
             # process. Without it the whole file is summed, so a new verdict
             # reads as progress: one try more, never one less.
-            if [[ "$_fp_recs" == *$'\n'"$raw"$'\n'* && -d "$_fp_sd/runtime" ]]; then
-                _fp_c=""; IFS= read -r -d '' _fp_c < "$resolved" || true
+            if [[ -n "$_fp_c" && -d "$_fp_sd/runtime" ]]; then
                 printf '%s' "${_fp_c#*,\"by\":\"*\",\"next\":}" > "$_fp_sd/runtime/fp-records.$name" 2>/dev/null \
                     && resolved="$_fp_sd/runtime/fp-records.$name"
             fi

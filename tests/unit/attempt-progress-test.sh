@@ -45,6 +45,8 @@
 # P15 [change] (#2754, ADR-054 §5) a stage's one output file counts by its
 #             records part: a new verdict with the same records is no
 #             progress; a records change is
+# P16 [change] (#2754) ...and a file holding its verdict alone counts as none:
+#             a try cut off that only said so made no progress
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -59,6 +61,8 @@ source "$REPO_ROOT/core/plugin-registry/attempt-archive.sh"
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
 
 print_test_header "attempt progress counts the work, not the report (#2252 D1)"
 setup_test_env "attempt-progress"
@@ -142,8 +146,8 @@ RP="$TEST_TEMP_DIR/plugins/recorder"; _plugin "$RP" false
 sed -i.bak -e 's#recorder-output.json"#recorder-output.json"\n    type: stage-output.json@1#' "$RP/manifest.yaml"
 printf 'id_prefix: RE\nrecords:\n  creates: [finding]\n' >> "$RP/manifest.yaml"
 zb_test_stage_of "$RP/manifest.yaml"
-_attempt "$RP" recorder 'printf "{\"v\":1}" > "$ART/recorder-output.json"'
-_attempt "$RP" recorder 'printf "{\"v\":2}" > "$ART/recorder-output.json"'
+_attempt "$RP" recorder 'zb_rec_new_v _p10 "$ART/recorder-output.json" recorder finding REONE "a finding" "{}" >/dev/null'
+_attempt "$RP" recorder 'zb_rec_new_v _p10 "$ART/recorder-output.json" recorder finding RETWO "another finding" "{}" >/dev/null'
 # A stage that does not write the repository already counted any declared
 # output (P7): a guard that its records file is one of them.
 assert_eq "[P10] (guard) a stage that does not write the repository: its records changed → progress" "yes" "$(_progress recorder)"
@@ -193,6 +197,10 @@ assert_eq "[P15] (setup) its records stay after the new verdict" "1" "$(jq '.ans
 assert_eq "[P15] a new verdict, its records the same → no progress" "no" "$(_progress build)"
 _attempt "$B2" build 'zb_rec_new_v _p15 "$ART/build-output.json" build change BUP15 "the change to y" "{\"files\":[\"y\"]}" >/dev/null'
 assert_eq "[P15] ...its records changed → progress" "yes" "$(_progress build)"
+rm -f "$ART/build-output.json"
+_attempt "$B2" build ':'
+_attempt "$B2" build 'stage_result_write "$ART/build-output.json" timed_out "cut off" >/dev/null'
+assert_eq "[P16] no file, then its verdict alone (a try cut off that changed nothing) → no progress" "no" "$(_progress build)"
 
 print_test_section "P14: writes_repository is the plugin's (ADR-078 §2)"
 W="$TEST_TEMP_DIR/plugins/writer"; mkdir -p "$W"
