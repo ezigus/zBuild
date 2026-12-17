@@ -75,11 +75,13 @@ _set_gh_mock "Make the gate quieter" "$_BODY" 0
 # ── K1 ───────────────────────────────────────────────────────────────────────
 _fresh
 assert_eq "[K1] setup: the first run writes the list with its two calls" "2" "$(_calls)"
-_first="$(cat "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)"
+# #2754: its records part; the verdict before it is the try's own.
+_recpart() { jq -c '{by, next, records, answers}' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null; }
+_first="$(_recpart)"
 _ev0="$(_kept_events)"
 _intake
 assert_eq "[K1] a second run on the unchanged issue makes no model call" "0" "$(_calls)"
-assert_eq "[K1] ...and keeps the records exactly as they were" "$_first" "$(cat "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)"
+assert_eq "[K1] ...and keeps the records exactly as they were" "$_first" "$(_recpart)"
 assert_eq "[K1] ...intake passes" "pass" "$(jq -r '.outcome' "$RES" 2>/dev/null)"
 assert_contains "[K1] ...its summary says the list was kept because the issue is unchanged" "$SUM" "kept"
 assert_eq "[K1] ...and nothing was added or removed" "0 0" \

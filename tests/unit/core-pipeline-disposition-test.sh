@@ -271,8 +271,9 @@ assert_eq "v1 result -> broken (#1850)" \
 assert_eq "v1 result -> verdict error (#1850)" \
     "error" "$(runner_read_stage_verdict "$STATE_DIR" "$v1_dir/manifest.yaml" "v1stage" 0)"
 jq -nc '{verdict:"fail",disposition:"terminal",reason:"acceptance gate"}' > "$ART_DIR/v1-output.json"
-assert_eq "a v1 artifact carrying ADR-021's terminal -> refused as contract 1" \
-    "contract_violation:unsupported_contract:1" "$(runner_read_stage_reason "$STATE_DIR" "$v1_dir/manifest.yaml" "v1stage" 0)"
+# #2754: a file with no output version reads as version 0, which no engine speaks.
+assert_eq "a v1 artifact carrying ADR-021's terminal -> refused, its version absent (0)" \
+    "contract_violation:unsupported_contract:0" "$(runner_read_stage_reason "$STATE_DIR" "$v1_dir/manifest.yaml" "v1stage" 0)"
 
 # ═══ 8. The disposition appears on the dispatch event ═══════════════════════
 print_test_section "the disposition is surfaced on the dispatch event"

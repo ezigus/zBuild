@@ -43,6 +43,8 @@ MF="$TEST_TEMP_DIR/manifest.yaml"
 cat > "$MF" <<'EOF'
 id: rr
 kind: agent
+provides:
+  output: 1
 outputs:
   - id: rr_result
     path: ${artifact_dir}/rr.json
@@ -86,6 +88,7 @@ assert_eq "[R4] the malformed violation" "contract_violation:malformed_json" "$_
 
 print_test_section "R5: the build kind"
 _kinds=""
+rm -f "$RES"   # R4 left it cut short: the writer refuses to write over that (#2754)
 for _d in '{"build_kind":"docs"}' '{}' '{"build_kind":3}' '{"build_kind":null}' '{"build_kind":false}'; do
     stage_result_write "$RES" pass "r" "$_d"
     _kinds+="[$(runner_read_stage_data_kind "$SD" "$MF" rr 2>/dev/null)]"
