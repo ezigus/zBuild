@@ -316,7 +316,9 @@ _stage_block_previous_work() {
             fi
             [[ -n "$sees_all" || "$takes" == *" ${topic_of["path:$raw"]:-none} "* ]] || continue
             case "$k" in
-                S) [[ -z "$summ" ]] && { _sp_output_paths_v summs "$s" "$raw" "$state_dir"; summ="${summs[0]:-}"; } ;;
+                # #2681: a stage's own summary only repeats its own records
+                # and result, so it is not shown back to it.
+                S) [[ -z "$summ" && "$s" != "$stage" ]] && { _sp_output_paths_v summs "$s" "$raw" "$state_dir"; summ="${summs[0]:-}"; } ;;
                 E) [[ -z "$errp" ]] && _verdict_resolve_path_v errp "$raw" "$state_dir" ;;
                 P) [[ -z "$res" ]] && _verdict_resolve_path_v res "$raw" "$state_dir" ;;
             esac

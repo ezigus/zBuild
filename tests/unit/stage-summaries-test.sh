@@ -44,6 +44,9 @@
 #                    test-failures-summary.md is not the part that is cut
 #  SPEC-14 [change]: (#2124) bodies are sanitized (ANSI, stage-io banners) at
 #                    the renderer — the one chokepoint every producer crosses
+#  SPEC-15 [change]: (#2681) a stage's own summary is not shown back to it —
+#                    it repeats what its own records and result already show;
+#                    every other stage's summary still is
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -258,6 +261,14 @@ print_test_section "4. an advisory stage contributes (#1898 decided)"
 
 assert_contains "[SPEC-4] the advisory stage's summary is present" \
     "$OUT_B" "LENS-DETAIL-BODY"
+
+# ─── SPEC-15: a stage is not shown its own summary ──────────────────────────
+print_test_section "15. a stage's own summary is not repeated to it (#2681)"
+OUT_OWN="$(zb_test_previous_work "$STATE/pipeline-state.json" "$PROOT" ss-lens 2>/dev/null || true)"
+assert_contains "[SPEC-15] the stage's own section is still there" "$OUT_OWN" "ss-lens (verdict: warn) — your own"
+assert_eq "[SPEC-15] its own summary body is not shown to it" "0" \
+    "$(grep -cF 'LENS-DETAIL-BODY' <<< "$OUT_OWN" || true)"
+assert_contains "[SPEC-15] another stage's summary still is" "$OUT_OWN" "SECOND-DETAIL-BODY"
 
 # ─── SPEC-5: one entry per stage, however many iterations ────────────────────
 print_test_section "5. one entry per stage — no per-iteration accumulation"
