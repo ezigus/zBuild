@@ -300,8 +300,9 @@ _ag_write_result() {
     local result_file="$1" outcome="$2" reason="$3" fields="${4:-}"
     [[ -n "$fields" ]] || fields='{}'
     outcome_is_valid "$outcome" || { printf '_ag_write_result: "%s" is not an outcome\n' "$outcome" >&2; return 1; }
-    jq -c --arg o "$outcome" --arg r "$reason" '{outcome: $o, reason: $r} + .' <<< "$fields" 2>/dev/null \
-        | atomic_write "$result_file"
+    local _agw
+    _agw="$(jq -c --arg o "$outcome" --arg r "$reason" '{outcome: $o, reason: $r} + .' <<< "$fields" 2>/dev/null)" || return 1
+    atomic_write "$result_file" <<< "$_agw" || return 1
 }
 
 # _ag_noop_precondition_unmet <result_file> <precondition_id> — write the no-op

@@ -32,7 +32,7 @@ zb_run_records_files_v() {
     fi
     _inputs_build_producer_index "$2" "$3"
     for _zrf_id in "${!_IR_TYPE[@]}"; do
-        [[ -n "${_IR_RECORDS[$_zrf_id]:-}" ]] || continue
+        [[ -n "${_IR_RECOUT[$_zrf_id]:-}" ]] || continue
         while IFS= read -r _zrf_p; do [[ -n "$_zrf_p" && -e "$_zrf_p" ]] && _zrf+=("$_zrf_p"); done <<< "${_IR_PATHS[$_zrf_id]:-}"
     done
     return 0
