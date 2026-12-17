@@ -228,31 +228,31 @@ _topics_of() {
          END{ if (id!="") print id "=" t }' "$1" | tr '\n' ' '
 }
 assert_eq "[T7] intake: every output is ask" \
-    "intake_result=ask scope_manifest=ask intake_goal=ask intake_records=ask intake_summary=ask " \
+    "intake_output=ask scope_manifest=ask intake_goal=ask intake_summary=ask " \
     "$(_topics_of "$REPO_ROOT/config/stages/intake.yaml")"
 # #2679: every stage keeps records, so a not mine is an answer on the record,
 # shown by kind: no stage writes a finding on another kind's topic.
 assert_eq "[T7] design: its records are ask (#2678); its result and summary no topic — shown to design as its own (#2681)" \
-    "design_records=ask design_result= design_summary= " \
+    "design_output=ask design_summary= " \
     "$(_topics_of "$REPO_ROOT/config/stages/design.yaml")"
 # #2681: test-author's result names no topic — shown to test-author as its own;
 # what a test must change is a record naming the test kind.
 assert_eq "[T7] test-author: its result no topic (its own, #2681), its records no topic (#2677: shown by kind; what the code must fix too, #2679), its list of tests is tests; no hand-off output (its answers are on the records, #2679)" \
-    "test_author_result= test_author_records= test_author_summary=tests " \
+    "test_author_output= test_author_summary=tests " \
     "$(_topics_of "$REPO_ROOT/config/stages/test-author.yaml")"
-assert_eq "[T7] build: change; its answers and its findings are its records, no topic (#2677: shown by kind)" "diff_patch=change build_summary=change build_records= build_stage_summary=change " \
+assert_eq "[T7] build: change; its answers and its findings are its records, no topic (#2677: shown by kind)" "diff_patch=change build_output=change build_stage_summary=change " \
     "$(_topics_of "$REPO_ROOT/config/stages/build.yaml")"
 # #2556 (ADR-071 §1): each result names no topic; one output per topic holds its findings.
 # #2569: the suite's and the check's logs are how the tests ran: tests.
 # #2677 (ADR-077): the suite's findings are test's records, which have no topic.
 assert_eq "[T7] test: its findings, the suite's and the acceptance check's, are its records" \
-    "test_errors=tests test_results= test_failures_summary= test_output_log=tests test_timing=tests test_records= acceptance_result= acceptance_detail=tests acceptance_errors=tests " \
+    "test_errors=tests test_output= test_failures_summary= test_output_log=tests test_timing=tests acceptance_result= acceptance_detail=tests acceptance_errors=tests " \
     "$(_topics_of "$REPO_ROOT/config/stages/test.yaml")"
 assert_eq "[T7] issue-acceptance: its findings are its records (#2679), shown by kind; no output names a topic" \
-    "issue_acceptance_result= issue_acceptance_records= issue_acceptance_summary= " \
+    "issue_acceptance_output= issue_acceptance_summary= " \
     "$(_topics_of "$REPO_ROOT/config/stages/issue-acceptance.yaml")"
 # #2491: its verdict and summary reach no stage; #2679: its findings are its records, shown by kind.
-assert_eq "[T7] a lens: its findings are its records; no output names a topic" "lens_security_result= lens_security_records= lens_security_summary= " \
+assert_eq "[T7] a lens: its findings are its records; no output names a topic" "lens_security_output= lens_security_summary= " \
     "$(_topics_of "$REPO_ROOT/config/stages/lens-security.yaml")"
 # Every model stage composes its prompt through stage_prompt_compose*; each one
 # declares takes:.

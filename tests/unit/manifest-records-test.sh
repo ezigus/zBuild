@@ -85,7 +85,8 @@ _decl=(
   '        raise_when: "never: s raises it itself"'
   '        fields: [check, files, quote]'
 )
-_out='  - id: s_records' ;_typ='    type: stage-output.json@1'; _pth='    path: "${artifact_dir}/s-output.json"'
+# #2754: a stage's records are in its one output file, its primary.
+_out='  - id: s_records' ;_typ=$'    type: stage-output.json@1\n    primary: true'; _pth='    path: "${artifact_dir}/s-output.json"'
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  sees: [test]' "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M2] a stage creating findings, with a prefix and a records output, passes" "0|" "$_rc|$_o"
 _lintm 'id: s' 'records:' '  sees: [test]' 'outputs:' '  - id: s_result'
@@ -95,13 +96,13 @@ assert_eq "[M2] a kind no rules file has fails, named" "1|yes" "$_rc|$(_has "$_o
 _lintm 'id: s' 'records:' '  creates: [finding]' 'outputs:' "$_out" "$_typ"
 assert_eq "[M2] creating with no id_prefix fails, named" "1|yes" "$_rc|$(_has "$_o" "creates records but has no id_prefix")"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' '  - id: s_result'
-assert_eq "[M2] creating with no records output fails, named" "1|yes" "$_rc|$(_has "$_o" "creates records but declares no output of type stage-output.json@1")"
-_lintm 'id: s' 'id_prefix: SS' 'outputs:' "$_out" "$_typ"
-assert_eq "[M2] a records output with nothing created fails, named" "1|yes" "$_rc|$(_has "$_o" "declares a records output but creates no kind")"
+assert_eq "[M2] creating with no records output fails, named" "1|yes" "$_rc|$(_has "$_o" "creates records but its primary output is not of type stage-output.json@1")"
+_lintm 'id: s' 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M2] a stage that creates nothing writes the one output file too: it passes (#2754)" "0|" "$_rc|$_o"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' "$_out" '    path: "${artifact_dir}/s-recs.json"' "$_typ"
-assert_eq "[M2] a records output not named <name>-records.json fails, named (its saved copy is found by that name)" "1|yes" "$_rc|$(_has "$_o" "s_records is a records file: name it <name>-records.json")"
+assert_eq "[M2] a records output not named <name>-output.json fails, named (its saved copy is found by that name)" "1|yes" "$_rc|$(_has "$_o" "s_records is a stage's output file: name it <name>-output.json")"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' "$_out" '    path: "${artifact_dir}/sub/s-output.json"' "$_typ"
-assert_eq "[M2] a records output in a subfolder fails (the saved copy takes the artifact folder's own files)" "1|yes" "$_rc|$(_has "$_o" "s_records is a records file: name it <name>-records.json")"
+assert_eq "[M2] a records output in a subfolder fails (the saved copy takes the artifact folder's own files)" "1|yes" "$_rc|$(_has "$_o" "s_records is a stage's output file: name it <name>-output.json")"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" 'outputs:' "$_out" '    path: ${artifact_dir}/s-output.json   # its records' "$_typ"
 assert_eq "[M2] an unquoted path with a comment after it passes" "0|" "$_rc|$_o"
 _lintm 'id: s' 'records:' '  makes: [finding]'
