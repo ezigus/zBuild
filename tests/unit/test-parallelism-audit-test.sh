@@ -52,12 +52,12 @@ fi
 _gw="$( { grep -rlE 'git worktree|git config --global' "$ITDIR" 2>/dev/null || true; } | wc -l | tr -d ' ')"
 assert_eq "no git worktree / git config --global in integration tests" "0" "$_gw"
 
-# ── 4: no NEW non-isolated test — exactly the 2 documented files skip setup_test_env
+# ── 4: no NEW non-isolated test — exactly the documented file skips setup_test_env (#2681: llm-agent-renderer-interop-test.sh removed)
 # Assert the SPECIFIC filenames, not just the count (review M2): a count-only check
 # passes if one documented file gains setup_test_env while a new offender appears.
 _nosetup="$( { grep -L 'setup_test_env' "$ITDIR"/*.sh 2>/dev/null || true; } | xargs -n1 basename 2>/dev/null | sort | tr '\n' ' ' | sed 's/ $//')"
-assert_eq "exactly the 2 documented files skip setup_test_env (review M2)" \
-    "daemon-workflow-test.sh llm-agent-renderer-interop-test.sh" "$_nosetup"
+assert_eq "exactly the documented file skips setup_test_env (review M2)" \
+    "daemon-workflow-test.sh" "$_nosetup"
 
 cleanup_test_env
 print_test_results
