@@ -113,14 +113,19 @@ assert_eq "[SPEC-5] every cycle/gate member still resolves to its own result fil
 
 # ─── SPEC-6 [guard]: artifact_type is no longer an accepted manifest key ──────
 print_test_section "SPEC-6. the key is out of the allowed-keys list"
-if grep -q "provides.artifact_type" "$REPO_ROOT/core/plugin-registry/manifest-validation.sh" 2>/dev/null; then
+# The list itself, as the manifest layer loads it (it lives in yaml-get.sh since
+# the ADR-076 split): not a grep of one file the list may move out of.
+_s6_keys="$( source "$REPO_ROOT/core/plugin-registry/manifest-validation.sh" >/dev/null 2>&1
+             printf ' %s ' "${_ZBUILD_YAML_PREWARM_KEYS[@]}" )"
+[[ "$_s6_keys" == *" provides.role "* ]] || assert_fail "[SPEC-6] premise: the allowed-keys list loads" "empty: '$_s6_keys'"
+if [[ "$_s6_keys" == *" provides.artifact_type "* ]]; then
     assert_fail "[SPEC-6] provides.artifact_type removed from the allowed-keys list" "still listed"
 else
     assert_pass "[SPEC-6] provides.artifact_type removed from the allowed-keys list"
 fi
 
-# #2042: the grep above is a proxy — it establishes a string is absent from one
-# source file, not that a manifest carrying the key behaves as retired. Assert
+# #2042: the list check above is a proxy — it establishes a key is absent from
+# the allowed-keys list, not that a manifest carrying the key behaves as retired. Assert
 # the BEHAVIOUR the retirement actually promises.
 #
 # Note what that behaviour IS: #1906 moved artifact enforcement to

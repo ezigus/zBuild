@@ -8,7 +8,6 @@
 924|config/test-determinism-baseline.txt|own-lint
 1456|core/output/stage-io.sh
 676|core/pipeline/verdict.sh
-642|core/plugin-registry/manifest-validation.sh
 1978|core/router/route.sh
 558|scripts/lib/artifact-render.sh
 1592|scripts/lib/cleanup.sh
