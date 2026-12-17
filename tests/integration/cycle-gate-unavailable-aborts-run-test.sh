@@ -68,7 +68,7 @@ requires:
     - redaction
 provides:
   role: issue_acceptance
-  result_contract: 3
+  output: 1
 outputs:
   - id: issue_acceptance_summary
     path: ${artifact_dir}/issue-acceptance-summary.md
@@ -77,8 +77,8 @@ outputs:
     required: false
     summary: true
   - id: issue_acceptance_result
-    path: ${artifact_dir}/issue-acceptance-result.json
-    type: issue-acceptance-result.json@1
+    path: ${artifact_dir}/issue-acceptance-output.json
+    type: issue-acceptance-output.json@1
     format: json
     required: true
     primary: true
@@ -90,7 +90,7 @@ issue_acceptance_run() {
     source "$STAGE_RESULT_LIB"
     # #2582 review: no router mark here — the router reason alone
     # (router_rc_nonzero) says a model call failed.
-    stage_result_write "$state_dir/artifacts/issue-acceptance-result.json" unavailable "router_rc_nonzero"
+    stage_result_write "$state_dir/artifacts/issue-acceptance-output.json" unavailable "router_rc_nonzero"
     printf 'issue-acceptance ran\n' >> "${ZBUILD_TEST_DISPATCH_LOG:?}"
     return 0
 }

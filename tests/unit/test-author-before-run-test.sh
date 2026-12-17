@@ -136,9 +136,9 @@ _try() {
     export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$d/events.jsonl"
     test_author_run test-author "$d/state/pipeline-state.json" >/dev/null 2>&1
     RC=$?
-    OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/test-author-result.json" 2>/dev/null || echo MISSING)"
+    OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/test-author-output.json" 2>/dev/null || echo MISSING)"
     # #2677: test-author's findings are its own records, open ones naming what is still wrong.
-    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/test-author-records.json" 2>/dev/null || true)"
+    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/test-author-output.json" 2>/dev/null || true)"
     CALLS="$(cat "$TEST_TEMP_DIR/author-calls" 2>/dev/null || echo 0)"
 }
 
@@ -179,7 +179,7 @@ assert_contains "[B2] ...the file, and that it passes on the code from before th
 # that found one ran again and did not find it. A file with an open finding is
 # run again though the try left it as it was; a cut-off try closes none; a
 # passing try closes the ones it fixed.
-_rstate() { jq -r --arg t "$1" '[.records[]? | select(.text | contains($t))][0].state // "none"' "$A/test-author-records.json" 2>/dev/null; }
+_rstate() { jq -r --arg t "$1" '[.records[]? | select(.text | contains($t))][0].state // "none"' "$A/test-author-output.json" 2>/dev/null; }
 _P="tests/a-test.sh passes on the code from before this change"
 WRITE=(passes same same cut fails); export ZBUILD_STAGE_TRY=1; _run
 assert_eq "[B21] a test that passes on the old code is an open record" "open" "$(_rstate "$_P")"
@@ -197,10 +197,10 @@ export ZBUILD_STAGE_TRY=5; _try
 assert_eq "[B21] a passing try that fixed it closes it" "closed|pass" "$(_rstate "$_P")|$OUTCOME"
 # B22 (#2677): a records file test-author cannot write ends the try broken,
 # said in the records library's words.
-mv "$A/test-author-records.json" "$A/records.was"; mkdir -p "$A/test-author-records.json/x"
+mv "$A/test-author-output.json" "$A/records.was"; mkdir -p "$A/test-author-output.json/x"
 export ZBUILD_STAGE_TRY=6; _try
 assert_eq "[B22] a records file that cannot be written ends the try broken" "broken" "$OUTCOME"
-assert_contains "[B22] ...saying why, in the records library's words" "$(jq -r '.reason' "$A/test-author-result.json")" "test-author-records.json"
+assert_contains "[B22] ...saying why, in the records library's words" "$(jq -r '.reason' "$A/test-author-output.json")" "test-author-output.json"
 unset ZBUILD_STAGE_TRY
 
 # ── B4 ───────────────────────────────────────────────────────────────────────
@@ -239,12 +239,12 @@ zb_test_design "$_d8" $'DSEMPT: proposed — x\ntype: spec\ntag: code\nrequireme
 (
     acceptance_list_testfiles() { printf '../outside-test.sh\n'; }
     acceptance_list_testfiles_for_spec() { printf '../outside-test.sh\n'; }
-    _ta_before_run "$_d8/design-records.json" "$_d8/repo" ""
+    _ta_before_run "$_d8/design-output.json" "$_d8/repo" ""
 ) >/dev/null 2>&1
 assert_file_not_exists "[B8] a test path outside the repository is never run" "$OUTSIDE.ran"
 _wl="$( acceptance_list_testfiles() { printf '../outside-test.sh\ntests/a-test.sh\n'; }
         acceptance_list_spec_ids() { :; }
-        _ta_written_list "$_d8/design-records.json" "$_d8/repo" )"
+        _ta_written_list "$_d8/design-output.json" "$_d8/repo" )"
 if grep -qF 'outside-test.sh' <<< "$_wl"; then
     assert_fail "[B8] ...nor listed in the prompt" "$_wl"
 else
@@ -309,7 +309,7 @@ printf 'assert_eq "%s %s" x x\nassert_eq "[DSEMPT-1/2] old" x x\n' "$T1" "$T2" >
     && git add -A && git commit -q -m seed && git checkout -q -b work ) >/dev/null 2>&1
 printf 'assert_eq "[DSDOCS-1, DSEMPT-1] new" x x\n' > "$R16/tests/new-test.sh"
 zb_test_design "$_d16" $'DSEMPT: proposed — x\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: it runs\nparts: Then: x\n\nDSDOCS: proposed — y\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: it runs\nparts: Then: y' > /dev/null
-_shape() { _ta_tag_shape "$_d16/design-records.json" "$R16"; _tf="$(printf '%s\n' ${_TA_TAG_FINDINGS[@]+"${_TA_TAG_FINDINGS[@]}"})"; }
+_shape() { _ta_tag_shape "$_d16/design-output.json" "$R16"; _tf="$(printf '%s\n' ${_TA_TAG_FINDINGS[@]+"${_TA_TAG_FINDINGS[@]}"})"; }
 _shape
 assert_contains "[B16] a new test file, not in git yet, is checked whole" "$_tf" \
     "tests/new-test.sh line 1: [DSDOCS-1, DSEMPT-1] is not a tag"

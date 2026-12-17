@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Tests: gate result contract — result_contract:3, outcome, reason across all
+# Tests: gate result contract — output: 1, outcome, reason across all
 # three gate plugins (ADR-054, ADR-055 §9, issue #1848; contract 3 since #2366).
 #
-# SPEC-1: all four gates declare result_contract: 3 (#2366)
+# SPEC-1: all four gates declare output: 1 (#2366)
 # SPEC-2: every gate result JSON carries its contract, its outcome (no disposition on contract 3) and a reason
 # SPEC-4: retired with design-gate (#2369; design checks its own design.md — design-checks-own-output-test.sh)
 # SPEC-5: coverage/lint/mutation resolve test_results path via ZBUILD_STAGE_INPUTS
@@ -21,7 +21,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 
-print_test_header "gate result contract — result_contract:3 outcome reason (#1848, #2366)"
+print_test_header "gate result contract — output: 1 outcome reason (#1848, #2366)"
 setup_test_env "gate-v2-contract"
 _test_cleanup_hook() { cleanup_test_env; }
 
@@ -46,53 +46,53 @@ _mkwork() {
 
 _seed_results() {
     local work="$1" block="$2"
-    jq -n "$block" > "$work/artifacts/test-results.json"
+    jq -n "$block" > "$work/artifacts/test-output.json"
 }
 
-# ── SPEC-1: all three manifests declare result_contract: 3 under provides: (#2366) ─
+# ── SPEC-1: all three manifests declare output: 1 under provides: (#2366) ─
 for _plugin in coverage-gate lint-gate mutation-gate; do
     _mf="$REPO_ROOT/plugins/tool/$_plugin/manifest.yaml"
-    assert_contains "[SPEC-1] $_plugin manifest declares result_contract: 3" \
-        "$(cat "$_mf")" "result_contract: 3"
+    assert_contains "[SPEC-1] $_plugin manifest declares output: 1" \
+        "$(cat "$_mf")" "output: 1"
 done
 
 # ── SPEC-5: coverage/lint/mutation resolve test_results via ZBUILD_STAGE_INPUTS ─
 _SI_DIR="$TEST_TEMP_DIR/si-inputs"
 mkdir -p "$_SI_DIR"/{cv,lt,mg}/artifacts
 
-jq -n '{coverage:{status:"measured",pct:80,floor:29}}' > "$_SI_DIR/cv/artifacts/test-results.json"
+jq -n '{coverage:{status:"measured",pct:80,floor:29}}' > "$_SI_DIR/cv/artifacts/test-output.json"
 _CV_SI="$TEST_TEMP_DIR/cv-si.json"
-zb_test_stage_index "$_CV_SI" "test_results=$_SI_DIR/cv/artifacts/test-results.json"
+zb_test_stage_index "$_CV_SI" "test_results=$_SI_DIR/cv/artifacts/test-output.json"
 
 W="$(_mkwork cv-si5)"
-# Deliberately no test-results.json in artifacts dir — must come from ZBUILD_STAGE_INPUTS.
+# Deliberately no test-output.json in artifacts dir — must come from ZBUILD_STAGE_INPUTS.
 export ZBUILD_STAGE_INPUTS="$_CV_SI"
 set +e; coverage_gate_run "coverage-gate" "$W/state.json" >/dev/null 2>&1; set -e
 unset ZBUILD_STAGE_INPUTS
 assert_json_key "[SPEC-5] coverage-gate reads test_results from ZBUILD_STAGE_INPUTS → outcome=pass" \
-    "$(cat "$W/artifacts/coverage-result.json")" '.outcome' "pass"
+    "$(cat "$W/artifacts/coverage-gate-output.json")" '.outcome' "pass"
 
-jq -n '{lint:{status:"pass"}}' > "$_SI_DIR/lt/artifacts/test-results.json"
+jq -n '{lint:{status:"pass"}}' > "$_SI_DIR/lt/artifacts/test-output.json"
 _LT_SI="$TEST_TEMP_DIR/lt-si.json"
-zb_test_stage_index "$_LT_SI" "test_results=$_SI_DIR/lt/artifacts/test-results.json"
+zb_test_stage_index "$_LT_SI" "test_results=$_SI_DIR/lt/artifacts/test-output.json"
 
 W="$(_mkwork lt-si5)"
 export ZBUILD_STAGE_INPUTS="$_LT_SI"
 set +e; lint_gate_run "lint-gate" "$W/state.json" >/dev/null 2>&1; set -e
 unset ZBUILD_STAGE_INPUTS
 assert_json_key "[SPEC-5] lint-gate reads test_results from ZBUILD_STAGE_INPUTS → outcome=pass" \
-    "$(cat "$W/artifacts/lint-result.json")" '.outcome' "pass"
+    "$(cat "$W/artifacts/lint-gate-output.json")" '.outcome' "pass"
 
-jq -n '{mutation:{status:"measured",score:"10/10",floor:0}}' > "$_SI_DIR/mg/artifacts/test-results.json"
+jq -n '{mutation:{status:"measured",score:"10/10",floor:0}}' > "$_SI_DIR/mg/artifacts/test-output.json"
 _MG_SI="$TEST_TEMP_DIR/mg-si.json"
-zb_test_stage_index "$_MG_SI" "test_results=$_SI_DIR/mg/artifacts/test-results.json"
+zb_test_stage_index "$_MG_SI" "test_results=$_SI_DIR/mg/artifacts/test-output.json"
 
 W="$(_mkwork mg-si5)"
 export ZBUILD_STAGE_INPUTS="$_MG_SI"
 set +e; mutation_gate_run "mutation-gate" "$W/state.json" >/dev/null 2>&1; set -e
 unset ZBUILD_STAGE_INPUTS
 assert_json_key "[SPEC-5] mutation-gate reads test_results from ZBUILD_STAGE_INPUTS → outcome=pass" \
-    "$(cat "$W/artifacts/mutation-result.json")" '.outcome' "pass"
+    "$(cat "$W/artifacts/mutation-gate-output.json")" '.outcome' "pass"
 
 # ── SPEC-2 + SPEC-8: every gate result JSON carries v2 fields on all paths ────
 
@@ -101,8 +101,8 @@ W="$(_mkwork cv-v2-pass)"
 _seed_results "$W" '{coverage:{status:"measured",pct:80,floor:29}}'
 set +e; coverage_gate_run "coverage-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] coverage-gate pass → rc=0" "0" "$_rc"
-_J="$(cat "$W/artifacts/coverage-result.json")"
-assert_json_key "[SPEC-2] coverage-gate pass → result_contract:3" "$_J" '.result_contract' "3"
+_J="$(cat "$W/artifacts/coverage-gate-output.json")"
+assert_json_key "[SPEC-2] coverage-gate pass → output: 1" "$_J" '.output' "3"
 assert_json_key "[SPEC-2] coverage-gate pass → no disposition (contract 3)" "$_J" 'has("disposition")' "false"
 assert_contains "[SPEC-2] coverage-gate pass → reason present" "$_J" '"reason"'
 
@@ -110,22 +110,22 @@ W="$(_mkwork cv-v2-fail)"
 _seed_results "$W" '{coverage:{status:"measured",pct:10,floor:29}}'
 set +e; coverage_gate_run "coverage-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] coverage-gate fail → rc=0" "0" "$_rc"
-assert_json_key "[SPEC-2] coverage-gate fail → result_contract:3" \
-    "$(cat "$W/artifacts/coverage-result.json")" '.result_contract' "3"
+assert_json_key "[SPEC-2] coverage-gate fail → output: 1" \
+    "$(cat "$W/artifacts/coverage-gate-output.json")" '.output' "3"
 
 W="$(_mkwork cv-v2-skip)"
 set +e; coverage_gate_run "coverage-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] coverage-gate skip → rc=0" "0" "$_rc"
-assert_json_key "[SPEC-2] coverage-gate skip → result_contract:3" \
-    "$(cat "$W/artifacts/coverage-result.json")" '.result_contract' "3"
+assert_json_key "[SPEC-2] coverage-gate skip → output: 1" \
+    "$(cat "$W/artifacts/coverage-gate-output.json")" '.output' "3"
 
 # lint-gate: pass / fail / skip
 W="$(_mkwork lt-v2-pass)"
 _seed_results "$W" '{lint:{status:"pass"}}'
 set +e; lint_gate_run "lint-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] lint-gate pass → rc=0" "0" "$_rc"
-_J="$(cat "$W/artifacts/lint-result.json")"
-assert_json_key "[SPEC-2] lint-gate pass → result_contract:3" "$_J" '.result_contract' "3"
+_J="$(cat "$W/artifacts/lint-gate-output.json")"
+assert_json_key "[SPEC-2] lint-gate pass → output: 1" "$_J" '.output' "3"
 assert_json_key "[SPEC-2] lint-gate pass → no disposition (contract 3)" "$_J" 'has("disposition")' "false"
 assert_contains "[SPEC-2] lint-gate pass → reason present" "$_J" '"reason"'
 assert_json_key "[SPEC-2] lint-gate pass → reason value non-empty" "$_J" '.reason' "lint passed"
@@ -134,22 +134,22 @@ W="$(_mkwork lt-v2-fail)"
 _seed_results "$W" '{lint:{status:"fail"}}'
 set +e; lint_gate_run "lint-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] lint-gate fail → rc=0" "0" "$_rc"
-assert_json_key "[SPEC-2] lint-gate fail → result_contract:3" \
-    "$(cat "$W/artifacts/lint-result.json")" '.result_contract' "3"
+assert_json_key "[SPEC-2] lint-gate fail → output: 1" \
+    "$(cat "$W/artifacts/lint-gate-output.json")" '.output' "3"
 
 W="$(_mkwork lt-v2-skip)"
 set +e; lint_gate_run "lint-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] lint-gate skip → rc=0" "0" "$_rc"
-assert_json_key "[SPEC-2] lint-gate skip → result_contract:3" \
-    "$(cat "$W/artifacts/lint-result.json")" '.result_contract' "3"
+assert_json_key "[SPEC-2] lint-gate skip → output: 1" \
+    "$(cat "$W/artifacts/lint-gate-output.json")" '.output' "3"
 
 # mutation-gate: pass / fail / skip
 W="$(_mkwork mg-v2-pass)"
 _seed_results "$W" '{mutation:{status:"measured",score:"10/10",floor:0}}'
 set +e; mutation_gate_run "mutation-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] mutation-gate pass → rc=0" "0" "$_rc"
-_J="$(cat "$W/artifacts/mutation-result.json")"
-assert_json_key "[SPEC-2] mutation-gate pass → result_contract:3" "$_J" '.result_contract' "3"
+_J="$(cat "$W/artifacts/mutation-gate-output.json")"
+assert_json_key "[SPEC-2] mutation-gate pass → output: 1" "$_J" '.output' "3"
 assert_json_key "[SPEC-2] mutation-gate pass → no disposition (contract 3)" "$_J" 'has("disposition")' "false"
 assert_contains "[SPEC-2] mutation-gate pass → reason present" "$_J" '"reason"'
 
@@ -157,14 +157,14 @@ W="$(_mkwork mg-v2-fail)"
 _seed_results "$W" '{mutation:{status:"measured",score:"5/22",floor:15}}'
 set +e; mutation_gate_run "mutation-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] mutation-gate fail → rc=0" "0" "$_rc"
-assert_json_key "[SPEC-2] mutation-gate fail → result_contract:3" \
-    "$(cat "$W/artifacts/mutation-result.json")" '.result_contract' "3"
+assert_json_key "[SPEC-2] mutation-gate fail → output: 1" \
+    "$(cat "$W/artifacts/mutation-gate-output.json")" '.output' "3"
 
 W="$(_mkwork mg-v2-skip)"
 set +e; mutation_gate_run "mutation-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] mutation-gate skip → rc=0" "0" "$_rc"
-assert_json_key "[SPEC-2] mutation-gate skip → result_contract:3" \
-    "$(cat "$W/artifacts/mutation-result.json")" '.result_contract' "3"
+assert_json_key "[SPEC-2] mutation-gate skip → output: 1" \
+    "$(cat "$W/artifacts/mutation-gate-output.json")" '.output' "3"
 
 # #2556: the shape floor is gone (ADR-040); its cases went with it.
 

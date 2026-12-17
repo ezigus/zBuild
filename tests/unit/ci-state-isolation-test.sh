@@ -207,7 +207,7 @@ else
 fi
 
 # ── SPEC-8 [change]: Surface persist result step is always-run ──────────────
-# This step (#1921) surfaces persist-result.json fields as ::notice:: annotations
+# This step (#1921) surfaces persist-output.json fields as ::notice:: annotations
 # so an operator can see why a snapshot was skipped or why a push failed without
 # downloading the artifact zip. It must run on every outcome — if it were
 # conditional it would be absent on the failure cases where it matters most.
@@ -246,7 +246,7 @@ print_test_section "[SPEC-10][change] surface steps read the live artifacts path
 # grep -q, not `grep -c || printf 0`: grep -c prints 0 AND exits 1, so the
 # fallback would append a second 0 and the comparison would read "00".
 # lint-grep-c bans that idiom repo-wide, and #1969 extended it to tests/.
-if grep -q "find \"\$ZBUILD_STATE_DIR\" -name '[a-z]*-result.json' -print -quit" "$WF"; then
+if grep -q "find \"\$ZBUILD_STATE_DIR\" -name '[a-z]*-output.json' -print -quit" "$WF"; then
     assert_fail "[SPEC-10] no surface step may search the whole state dir for a result file" \
         "an unanchored find remains — it can return restored-artifacts/"
 else
@@ -264,8 +264,8 @@ fi
 
 # And each step must name the live path explicitly.
 for _stage in persist hydrate; do
-    if grep -q "ZBUILD_STATE_DIR}\?/artifacts/${_stage}-result.json" "$WF"; then
-        assert_pass "[SPEC-10] the ${_stage} step names \$ZBUILD_STATE_DIR/artifacts/${_stage}-result.json"
+    if grep -q "ZBUILD_STATE_DIR}\?/artifacts/${_stage}-output.json" "$WF"; then
+        assert_pass "[SPEC-10] the ${_stage} step names \$ZBUILD_STATE_DIR/artifacts/${_stage}-output.json"
     else
         assert_fail "[SPEC-10] the ${_stage} step must read the live artifacts path" "not found in workflow"
     fi
@@ -276,7 +276,7 @@ done
 # backstop step and the Surface step ran the same lookup ONE SECOND apart and
 # disagreed — the backstop parsed a result file ("backstop is a no-op") while
 # Surface printed verdict=? snapshot=? pushed=? reason=?. The uploaded artifact
-# had no persist-result.json under artifacts/ at all, because the upload
+# had no persist-output.json under artifacts/ at all, because the upload
 # excludes scratch/ (ADR-058 §3) — which is exactly where the copies they each
 # found were living. The engine redirects TMPDIR into <state_dir>/scratch, so
 # every stage's throwaway writes land there.

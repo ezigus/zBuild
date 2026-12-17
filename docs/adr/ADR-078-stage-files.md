@@ -1,6 +1,6 @@
 # ADR-078 — Stage files: a stage is told to the engine apart from its code
 
-**Status:** Accepted (2026-12-13); amended 2026-12-14 (audit D-2: C4 a called plugin is no stage, C5 a map member's log line, C9 no made-up lens stage name); amended 2026-12-13 (#2737: §6, `type: parallel` removed)
+**Status:** Accepted (2026-12-13); amended 2026-12-17 (#2754: a stage file declares one output of type stage-output.json@1); amended 2026-12-14 (audit D-2: C4 a called plugin is no stage, C5 a map member's log line, C9 no made-up lens stage name); amended 2026-12-13 (#2737: §6, `type: parallel` removed)
 **Issue:** none (audit 2026-12-10, the stage-files work, decided with the user 2026-12-13)
 **Related:** ADR-001 (plugin contract), ADR-039 (parallel stage groups), ADR-047 (map), ADR-051 (personas), ADR-055 §1 (a stage finds what it needs by content), ADR-077 (records)
 
@@ -16,7 +16,7 @@ A stage is told to the engine in `config/stages/<stage>.yaml` (`ZBUILD_STAGES_RO
 
 ### §2 — A plugin manifest holds code only
 
-A manifest keeps `id`, `name`, `kind`, `version`, `hooks`, `requires`, `provides` (its `result_contract` and `events`), `capabilities`, `state` and `platform`. A manifest of a plugin a stage runs holds no stage key and gives no `provides.role`. What the code can do (`capabilities`) is read from the manifest of the plugin the stage runs. A plugin no stage runs (a backend: a cache, an orchestrator, a persona; a hand-off tool another stage's code calls, `pr-open`) keeps its own settings, its outputs among them: they are another stage's, which no stage may edit.
+A manifest keeps `id`, `name`, `kind`, `version`, `hooks`, `requires`, `provides` (its `output` version and `events`; #2754), `capabilities`, `state` and `platform`. A manifest of a plugin a stage runs holds no stage key and gives no `provides.role`. What the code can do (`capabilities`) is read from the manifest of the plugin the stage runs. A plugin no stage runs (a backend: a cache, an orchestrator, a persona; a hand-off tool another stage's code calls, `pr-open`) keeps its own settings, its outputs among them: they are another stage's, which no stage may edit.
 
 ### §3 — Templates name stages; roles are gone
 
@@ -48,7 +48,12 @@ A map is the one way to run stages at once (amended 2026-12-13, #2737; supersede
 - **A map member's line on the run's log follows the one failed rule** (C5): `✓ <member> — finished`, or `✗ <member> — failed — <why>` when something open waits on it (`zb_stage_failed`).
 - **A lens with no stage file has no stage name** (C9): none is made up from the lens's name; it reviews nothing and says so.
 
+## Amendment 2026-12-17 (#2754) — one output file per stage
+
+A stage file declares its verdict and its records as one output, its primary: `<stage>_output`, path `${artifact_dir}/<stage>-output.json`, type `stage-output.json@1` (ADR-054 §5, ADR-077, amended). A stage file that creates records and whose primary output is not of that type is refused, naming the stage file; so is an output of the gone types `result.json@2` or `records.json@2`, and a `stage-output.json@1` output at any other path (`zb_manifest_records_check`, `scripts/lib/manifest-records.sh`). Only a stage's primary output may be of that type (`scripts/lib/lint-output-types.sh`).
+
 ## Enforced by
+- Amendment 2026-12-17 (#2754: one output file per stage) → `tests/unit/stage-output-file-test.sh` SO4 (a stage file splitting its verdict and records refused; the one output accepted)
 - Amendment 2026-12-14 (audit D-2) → `tests/unit/stage-files-test.sh` SF16 (a called plugin has no stage file; its manifest holds its outputs); `tests/integration/map-members-reported-test.sh` MR9 (a member something waits on is failed on the log); `plugins/agent/review-lens/tests/review-lens-test.sh` #1140-7 (no lens-<lens> made up)
 - §1 → `tests/unit/stage-files-test.sh` SF1 (a stage's file by its name), SF7 (the lint: a template stage with no stage file, a map's and an always-run one too; a stage file whose id is not its name; one a manifest's checks refuse; a `runs:` the engine cannot read)
 - §2 → `tests/unit/stage-files-test.sh` SF7 (the lint: a manifest holding a stage's key or giving a role); `tests/unit/stage-prompt-contract-test.sh` R2 (what the code may do, from its manifest, given its stage file); `tests/unit/lifecycle-testfile-deny-role-test.sh` SPEC-3 (a plugin's outputs no stage runs are denied to the stages)

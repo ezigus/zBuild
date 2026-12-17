@@ -257,7 +257,7 @@ git -C "$F_FIXTURE" commit -q -m init
 # runner resolves the fixture from its CWD (SPEC-7).
 install_template_overlay_committed "$F_FIXTURE" runner-state-dir-minimal
 F_PATCH="$STAGE_ARTIFACTS/diff.patch"; : > "$F_PATCH"
-F_OUT="$STAGE_ARTIFACTS/test-results.json"
+F_OUT="$STAGE_ARTIFACTS/test-output.json"
 
 # The suite command: spawn a bare default-state runner. It relies on HOME
 # (preserved by the scrub) — WITHOUT the fence it would re-root under

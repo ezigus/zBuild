@@ -49,7 +49,7 @@ source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
 # #2678: intake keeps its list as records; nothing reads a list back.
 _REQ="$TEST_TEMP_DIR/no-list.json"
-_RES="$ARTIFACT_DIR/intake-result.json"
+_RES="$ARTIFACT_DIR/intake-output.json"
 
 # The writing call gets WRITE_REPLY, then WRITE_REPLY_2 on a re-ask; the check
 # gets CHECK_REPLY, then CHECK_REPLY_2. A failing writer: WRITE_RC.
@@ -77,7 +77,7 @@ route_to_model() {
 # from run to run (#2678); "fresh" starts with none. "keep" also leaves the
 # last list, so an unchanged issue is kept with no model call.
 _intake() {
-    [[ "${1:-}" == fresh ]] && rm -f "$ARTIFACT_DIR/intake-records.json" "$ARTIFACT_DIR/hydrate-records.json"
+    [[ "${1:-}" == fresh ]] && rm -f "$ARTIFACT_DIR/intake-output.json" "$ARTIFACT_DIR/hydrate-output.json"
     [[ "${1:-}" == keep ]] || rm -f "$_REQ"
     rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/checks "$TEST_TEMP_DIR"/writes \
         "$TEST_TEMP_DIR"/prompt-* "$TEST_TEMP_DIR"/check-* "$TEST_TEMP_DIR"/write-*
@@ -92,7 +92,7 @@ _intake() {
 }
 # #2680: intake's questions are its records, read with the shared reader; its
 # result carries no copy (_copies).
-_REC="$ARTIFACT_DIR/intake-records.json"
+_REC="$ARTIFACT_DIR/intake-output.json"
 _unclear() { local u="[]" d="[]"; zb_unclear_from_records_v u d "$_REC"; jq -r '.[]' <<< "$u" 2>/dev/null; }
 _closed() { local u="[]" d="[]"; zb_unclear_from_records_v u d "$_REC"; jq -r "$1" <<< "$d" 2>/dev/null || echo MISSING; }
 _copies() { jq -r '[.data.unclear // empty, .data.unclear_dropped // empty] | length' "$_RES" 2>/dev/null; }

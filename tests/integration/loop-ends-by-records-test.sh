@@ -101,7 +101,7 @@ requires:
   core:
     - redaction
 provides:
-  result_contract: 3
+  output: 1
 outputs:
   - id: $1_summary
     path: \${artifact_dir}/$1-summary.md
@@ -110,14 +110,14 @@ outputs:
     required: false
     summary: true
   - id: $1_result
-    path: \${artifact_dir}/$1-result.json
-    type: $1-result.json@1
+    path: \${artifact_dir}/$1-output.json
+    type: $1-output.json@1
     format: json
     required: true
     primary: true
   - id: $1_records
-    path: \${artifact_dir}/$1-records.json
-    type: records.json@2
+    path: \${artifact_dir}/$1-output.json
+    type: stage-output.json@1
     format: json
     required: false
 EOF
@@ -131,30 +131,30 @@ EOF
 # loop, writes the tests build works to (build states its status on them); build
 # makes a change each round, which test checks.
 # shellcheck disable=SC2016  # the plugins' code, expanded when they run
-_lr_plugin ask AK test '    local _t; zb_rec_new_v _t "$A/ask-records.json" ask test AKFLAG "the flag prints its value" > /dev/null
-    stage_result_write "$A/ask-result.json" pass "the stub ask"'
+_lr_plugin ask AK test '    local _t; zb_rec_new_v _t "$A/ask-output.json" ask test AKFLAG "the flag prints its value" > /dev/null
+    stage_result_write "$A/ask-output.json" pass "the stub ask"'
 # shellcheck disable=SC2016
 _lr_plugin build BU change '    printf "build|\n" >> "$LOG"
-    [[ -s "$A/build-records.json" ]] || zb_rec_answer "$A/build-records.json" build \
-        "$(zb_rec_message engine build AKFLAG-1 AKFLAG-1 "$A/ask-records.json")" AKFLAG-1 holds "built to it" "{}" "$A/ask-records.json" > /dev/null
-    local _c; zb_rec_new_v _c "$A/build-records.json" build change BUWORK "the change to core/flag.sh" "{\"files\": [\"core/flag.sh\"]}" > /dev/null
-    stage_result_write "$A/build-result.json" "${BUILD_VERDICT:-pass}" "the stub build"' "sees: [test]"
+    [[ -s "$A/build-output.json" ]] || zb_rec_answer "$A/build-output.json" build \
+        "$(zb_rec_message engine build AKFLAG-1 AKFLAG-1 "$A/ask-output.json")" AKFLAG-1 holds "built to it" "{}" "$A/ask-output.json" > /dev/null
+    local _c; zb_rec_new_v _c "$A/build-output.json" build change BUWORK "the change to core/flag.sh" "{\"files\": [\"core/flag.sh\"]}" > /dev/null
+    stage_result_write "$A/build-output.json" "${BUILD_VERDICT:-pass}" "the stub build"' "sees: [test]"
 # shellcheck disable=SC2016
 _lr_plugin test TE finding '    local _id _o n; n=$(( $(grep -c "^test|" "$LOG" || true) + 1 ))
     printf "test|%s\n" "$n" >> "$LOG"
-    for _id in $(jq -r ".records[] | select(.kind == \"change\") | .id" "$A/build-records.json"); do
-        zb_rec_answer "$A/test-records.json" test "$(zb_rec_message engine test "$_id" "$_id" "$A/build-records.json")" \
-            "$_id" holds "checked" "{}" "$A/build-records.json" > /dev/null
+    for _id in $(jq -r ".records[] | select(.kind == \"change\") | .id" "$A/build-output.json"); do
+        zb_rec_answer "$A/test-output.json" test "$(zb_rec_message engine test "$_id" "$_id" "$A/build-output.json")" \
+            "$_id" holds "checked" "{}" "$A/build-output.json" > /dev/null
     done
-    _o="$(jq -r "[.records[]? | select(.kind == \"finding\" and .state == \"open\") | .id][0] // \"\"" "$A/test-records.json" 2>/dev/null)"
+    _o="$(jq -r "[.records[]? | select(.kind == \"finding\" and .state == \"open\") | .id][0] // \"\"" "$A/test-output.json" 2>/dev/null)"
     if (( n <= ${TEST_FAILS:-0} )); then
-        [[ -n "$_o" ]] || zb_rec_new_v _o "$A/test-records.json" test finding TEFAIL "the flag test fails" \
-            "$(jq -cn --arg i "$(jq -r ".records[0].id" "$A/build-records.json")" --arg f "${TEST_FIX:-change}" "{about: \$i, fix: \$f}")" > /dev/null
+        [[ -n "$_o" ]] || zb_rec_new_v _o "$A/test-output.json" test finding TEFAIL "the flag test fails" \
+            "$(jq -cn --arg i "$(jq -r ".records[0].id" "$A/build-output.json")" --arg f "${TEST_FIX:-change}" "{about: \$i, fix: \$f}")" > /dev/null
     elif [[ -n "$_o" ]]; then
-        zb_rec_move "$A/test-records.json" test "$_o" closed
+        zb_rec_move "$A/test-output.json" test "$_o" closed
     fi
-    stage_result_write "$A/test-result.json" "${TEST_VERDICT:-pass}" "the stub test"
-    [[ -z "${TEST_DAMAGES:-}" ]] || printf "{not json" > "$A/test-records.json"' "sees: [change]"
+    stage_result_write "$A/test-output.json" "${TEST_VERDICT:-pass}" "the stub test"
+    [[ -z "${TEST_DAMAGES:-}" ]] || printf "{not json" > "$A/test-output.json"' "sees: [change]"
 
 _ZB_ID="$(zb_test_issue)"
 REPO="$(setup_git_temp_repo loop-records-repo)"
@@ -199,7 +199,7 @@ assert_eq "[LR5] ...and the run fails" "failed" "${_END%%|*}"
 print_test_section "LR7: open at the run's end, waiting on a stops_run stage"
 # shellcheck disable=SC2016
 _lr_plugin pre PR requirement '    printf "pre|\n" >> "$LOG"
-    stage_result_write "$A/pre-result.json" pass "the stub pre"' "stops_run: true"
+    stage_result_write "$A/pre-output.json" pass "the stub pre"' "stops_run: true"
 awk '{ print } /^flow:$/ { print "  - pre" }' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
 printf 'pre:\n  gate: auto\n' >> "$REPO/.zbuild/templates/loop-records.yaml"
 TEST_FAILS=9 TEST_FIX=requirement _run

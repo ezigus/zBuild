@@ -63,21 +63,21 @@ hooks:
 requires:
   core: [event-bus]
 provides:
-  result_contract: 3
+  output: 1
 EOF
 cat > "$ZBUILD_STAGES_ROOT/my-stage.yaml" <<'EOF'
 id: my-stage
 runs: my-impl-plugin
 outputs:
   - id: my_result
-    path: ${artifact_dir}/my-result.json
+    path: ${artifact_dir}/my-output.json
     type: json
     required: true
     primary: true
 EOF
 
 # Write a passing verdict artifact so runner_read_stage_verdict returns 'pass'.
-printf '%s' '{"result_contract":3,"outcome":"pass","reason":"fixture"}' > "$ART_DIR/my-result.json"
+printf '%s' '{"output":1,"outcome":"pass","reason":"fixture"}' > "$ART_DIR/my-output.json"
 
 FIXTURE_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 

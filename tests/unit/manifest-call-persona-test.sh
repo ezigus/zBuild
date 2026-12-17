@@ -70,7 +70,7 @@ personas:
   check: quality-assurance
 outputs:
   - id: mp_agent_result
-    path: ${artifact_dir}/mp-agent-result.json
+    path: ${artifact_dir}/mp-agent-output.json
     type: json
     required: true
     primary: true

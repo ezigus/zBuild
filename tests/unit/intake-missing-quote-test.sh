@@ -62,7 +62,7 @@ setup_test_env "intake-missing-quote"
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
 # #2678: intake keeps its list as records; each assertion reads them.
-_REQ="$ARTIFACT_DIR/intake-records.json"
+_REQ="$ARTIFACT_DIR/intake-output.json"
 
 # The writing call answers WRITE_REPLY, its one re-ask WRITE_REPLY_2 (else the
 # same); the check finds nothing (F15: it never changes the list).
@@ -78,16 +78,16 @@ route_to_model() {
     return 0
 }
 _intake() {
-    rm -f "$_REQ" "$ARTIFACT_DIR/hydrate-records.json" "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
+    rm -f "$_REQ" "$ARTIFACT_DIR/hydrate-output.json" "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     _test_hydrate_run
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
-    OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || echo MISSING)"
+    OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null || echo MISSING)"
     CALLS="$(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0)"
 }
 _texts() { jq -r '[.records[] | select(.kind == "requirement" and .state != "removed") | .text] | join("\n")' "$_REQ" 2>/dev/null || echo MISSING; }
-_notes() { jq -r '(.data.notes // [])[]' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null; }
+_notes() { jq -r '(.data.notes // [])[]' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null; }
 
 # R5 and R6 as #1764 writes them.
 _R6_1='The engine claims and releases only through the claim coordinator'"'"'s `claim` and `release` hooks, called through the plugin registry; the label calls (`gh issue edit`) are in `plugins/claim-coordinator/github-labels/`, and nothing under `core/` calls `gh` for the label.'

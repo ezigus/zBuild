@@ -4,7 +4,7 @@
 # learns what an artifact means).
 #
 # #1849 run 35949629759: design_verify_cycle (no build member) opened
-# artifacts/build-summary.json, found build's leftover scope request, denied it
+# artifacts/build-output.json, found build's leftover scope request, denied it
 # and ended the run blocked_on_scope with 2h15m left.
 #
 # SPEC-1 [change]: runner_read_stage_report reads a member's primary result into
@@ -55,7 +55,7 @@ hooks:
   run: rp_run
 outputs:
   - id: rp_result
-    path: ${artifact_dir}/rp-result.json
+    path: ${artifact_dir}/rp-output.json
     type: json
     required: true
     primary: true
@@ -64,10 +64,10 @@ zb_test_stage_of "$PD/manifest.yaml"
 
 # ─── SPEC-1 ──────────────────────────────────────────────────────────────────
 print_test_section "SPEC-1: one report per member, from its primary result"
-jq -n '{result_contract:3, outcome:"fail", reason:"r",
+jq -n '{output: 1, outcome:"fail", reason:"r",
         files_changed:["a.sh","b.sh"], lines_added:7, lines_removed:2,
         scope_expansion_request:{files:[{path:"docs/x.md",category:"collateral_docs"}]},
-        data:{not_reproduced:["test"]}}' > "$ART/rp-result.json"
+        data:{not_reproduced:["test"]}}' > "$ART/rp-output.json"
 _rep="$(runner_read_stage_report "$STATE" "$PD/manifest.yaml" rp 0 2>/dev/null)"
 assert_eq "[SPEC-1] changes.files" '["a.sh","b.sh"]' "$(jq -c '.changes.files' <<< "$_rep" 2>/dev/null)"
 assert_eq "[SPEC-1] changes.added" "7" "$(jq -r '.changes.added' <<< "$_rep" 2>/dev/null)"
@@ -75,10 +75,10 @@ assert_eq "[SPEC-1] changes.removed" "2" "$(jq -r '.changes.removed' <<< "$_rep"
 assert_eq "[SPEC-1] a scope request is not read (#2508)" "null" "$(jq -c '.scope_request' <<< "$_rep" 2>/dev/null)"
 assert_eq "[SPEC-1] a not_reproduced list is not read (D)" "null" "$(jq -c '.not_reproduced' <<< "$_rep" 2>/dev/null)"
 # The v2 shape — fields under data.* — takes precedence over the legacy names.
-jq -n '{result_contract:3, outcome:"pass", reason:"r",
+jq -n '{output: 1, outcome:"pass", reason:"r",
         files_changed:["legacy.sh"],
         data:{changes:{files:["new.sh"],added:4,removed:0},
-              scope_request:{files:[{path:"docs/y.md",category:"collateral_docs"}]}}}' > "$ART/rp-result.json"
+              scope_request:{files:[{path:"docs/y.md",category:"collateral_docs"}]}}}' > "$ART/rp-output.json"
 _rep="$(runner_read_stage_report "$STATE" "$PD/manifest.yaml" rp 0 2>/dev/null)"
 assert_eq "[SPEC-1] data.changes wins over the legacy fields" '["new.sh"]' "$(jq -c '.changes.files' <<< "$_rep" 2>/dev/null)"
 assert_eq "[SPEC-1] nor data.scope_request (#2508)" "null" "$(jq -c '.scope_request' <<< "$_rep" 2>/dev/null)"
@@ -87,7 +87,7 @@ _blob_none='{"design":{"verdict":"pass","report":{}},"design-gate":{"verdict":"f
 
 # ─── SPEC-4 ──────────────────────────────────────────────────────────────────
 print_test_section "SPEC-4: progress is what members reported"
-jq -n '{files_changed:["stale.sh"], lines_added:99, lines_removed:99}' > "$ART/build-summary.json"
+jq -n '{files_changed:["stale.sh"], lines_added:99, lines_removed:99}' > "$ART/build-output.json"
 assert_eq "[SPEC-4] no member reported changes → no progress, whatever is on disk" "0 0 0" \
     "$(_cycle_read_progress "$_blob_none" 2>/dev/null)"
 _blob_chg='{"build":{"report":{"changes":{"files":["a.sh"],"added":3,"removed":1}}},"test":{"report":{}}}'
@@ -104,11 +104,11 @@ assert_eq "[SPEC-5] none reported → empty" "" \
 
 # ─── SPEC-6 ──────────────────────────────────────────────────────────────────
 print_test_section "SPEC-6: test counts, failed items and the reason travel in the report"
-jq -n '{result_contract:3, outcome:"fail", reason:"3 failing", data:{failed:3, passed:9}}' > "$ART/rp-result.json"
+jq -n '{output: 1, outcome:"fail", reason:"3 failing", data:{failed:3, passed:9}}' > "$ART/rp-output.json"
 _rep="$(runner_read_stage_report "$STATE" "$PD/manifest.yaml" rp 0 2>/dev/null)"
 assert_eq "[SPEC-6] tests.failed" "3" "$(jq -r '.tests.failed' <<< "$_rep" 2>/dev/null)"
 assert_eq "[SPEC-6] reason" "3 failing" "$(jq -r '.reason' <<< "$_rep" 2>/dev/null)"
-jq -n '{result_contract:3, outcome:"fail", reason:"gates failed: lint", failed:["lint","secret-scan"]}' > "$ART/rp-result.json"
+jq -n '{output: 1, outcome:"fail", reason:"gates failed: lint", failed:["lint","secret-scan"]}' > "$ART/rp-output.json"
 _rep="$(runner_read_stage_report "$STATE" "$PD/manifest.yaml" rp 0 2>/dev/null)"
 assert_eq "[SPEC-6] failed_items" '["lint","secret-scan"]' "$(jq -c '.failed_items' <<< "$_rep" 2>/dev/null)"
 assert_eq "[SPEC-6] a list is not a test count" "null" "$(jq -c '.tests' <<< "$_rep" 2>/dev/null)"

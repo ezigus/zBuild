@@ -85,7 +85,7 @@ outcome_run() {
     $1
     local _art; _art="\${ZBUILD_ARTIFACT_DIR:-\$(dirname "\$2")/artifacts}"; mkdir -p "\$_art"
     source "$REPO_ROOT/scripts/lib/stage-result.sh"
-    stage_result_write "\$_art/outcome-result.json" "pass" "claim fixture"
+    stage_result_write "\$_art/outcome-output.json" "pass" "claim fixture"
     return 0
 }
 PLUG

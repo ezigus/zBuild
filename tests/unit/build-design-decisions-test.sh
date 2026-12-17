@@ -68,7 +68,7 @@ ARTIFACT_DIR="$ZBUILD_STATE_DIR/artifacts"
 PLAN_JSON="$ARTIFACT_DIR/plan.json"
 SCOPE_MANIFEST="$ZBUILD_STATE_DIR/scope-manifest.md"
 DIFF_PATCH="$ARTIFACT_DIR/diff.patch"
-SUMMARY_JSON="$ARTIFACT_DIR/build-summary.json"
+SUMMARY_JSON="$ARTIFACT_DIR/build-output.json"
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_STAGE_TRY=1
@@ -95,7 +95,7 @@ assert_contains "D1: prompt contains '## DESIGN DECISIONS' header" "$prompt" "##
 assert_contains "D2: prompt contains the decision's words" "$prompt" "register the new event in config/event-schema.json"
 
 # ─── D3: no design → no DESIGN DECISIONS section ─────────────────────────────
-mv "$D1" "$TEST_TEMP_DIR/d1-records.json"
+mv "$D1" "$TEST_TEMP_DIR/d1-output.json"
 prompt="$(_run_build)"
 if grep -qF "## DESIGN DECISIONS" <<< "$prompt"; then
     assert_fail "D3: no DESIGN DECISIONS section when there is no design" "section present"
@@ -111,7 +111,7 @@ if grep -qF "## DESIGN DECISIONS" <<< "$prompt"; then
 else
     assert_pass "D4: DESIGN DECISIONS omitted when the design has no decision"
 fi
-mv "$D4" "$TEST_TEMP_DIR/d4-records.json"
+mv "$D4" "$TEST_TEMP_DIR/d4-output.json"
 
 # ─── D5: every decision is read ──────────────────────────────────────────────
 D5="$(zb_test_design "$TEST_TEMP_DIR/d5" "$SPEC"$'\n\nDSDECI: proposed — the first decision\ntype: decision\n\nDSDECI: proposed — the decision after it\ntype: decision')"
@@ -131,7 +131,7 @@ else
 fi
 
 # ─── H: helper returns empty for a design with no decision / an absent file ──
-h_out="$(_build_read_design_decisions "$TEST_TEMP_DIR/d4-records.json" 2>/dev/null || true)"
+h_out="$(_build_read_design_decisions "$TEST_TEMP_DIR/d4-output.json" 2>/dev/null || true)"
 assert_eq "H: helper returns empty for a design with no decision" "" "${h_out//[[:space:]]/}"
 h_absent="$(_build_read_design_decisions "$TEST_TEMP_DIR/does-not-exist.json" 2>/dev/null || true)"
 assert_eq "H: helper returns empty for an absent design" "" "${h_absent//[[:space:]]/}"

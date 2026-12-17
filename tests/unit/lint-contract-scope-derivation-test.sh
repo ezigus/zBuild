@@ -3,7 +3,7 @@
 #
 # lint-contract's check-scope is DERIVED from the manifests (ADR-047 §5), not a
 # hardcoded roster: a manifest is in scope iff it is a stage — it writes a stage
-# result (provides.result_contract). (Declared inputs, which the old graph was
+# result (provides.output). (Declared inputs, which the old graph was
 # built from, are retired — ADR-055 §1, amended 2026-10-12.) This test guards
 # two properties:
 #
@@ -76,7 +76,7 @@ name: Producer
 kind: agent
 version: 0.0.1
 provides:
-  result_contract: 3
+  output: 1
 outputs:
   - id: real_out
     path: "${artifact_dir}/producer.json"
@@ -102,7 +102,7 @@ name: Frobnicate
 kind: agent
 version: 0.0.1
 provides:
-  result_contract: 3
+  output: 1
 outputs:
   - id: frob_out
     path: "${artifact_dir}/frob.json"

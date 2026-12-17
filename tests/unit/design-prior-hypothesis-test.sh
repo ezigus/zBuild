@@ -64,12 +64,12 @@ printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
 
 print_test_section "SPEC-1: the result is stamped with when and against what it was authored"
 ( cd "$FIX" && _design_stage_run_inner "$FIX/state/scope-manifest.md" "$AD" >/dev/null 2>&1 ) || true
-_at="$(jq -r '.data.authored_at // empty' "$AD/design-verdict.json" 2>/dev/null)"
-_sha="$(jq -r '.data.authored_at_commit // empty' "$AD/design-verdict.json" 2>/dev/null)"
+_at="$(jq -r '.data.authored_at // empty' "$AD/design-output.json" 2>/dev/null)"
+_sha="$(jq -r '.data.authored_at_commit // empty' "$AD/design-output.json" 2>/dev/null)"
 if [[ "$_at" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
-    assert_pass "[SPEC-1] design-verdict.json data.authored_at is an ISO-8601 UTC timestamp"
+    assert_pass "[SPEC-1] design-output.json data.authored_at is an ISO-8601 UTC timestamp"
 else
-    assert_fail "[SPEC-1] design-verdict.json data.authored_at is an ISO-8601 UTC timestamp" "got: '$_at'"
+    assert_fail "[SPEC-1] design-output.json data.authored_at is an ISO-8601 UTC timestamp" "got: '$_at'"
 fi
 assert_eq "[SPEC-1] data.authored_at_commit is the repo HEAD at authoring" "$(git -C "$FIX" rev-parse HEAD)" "$_sha"
 

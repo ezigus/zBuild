@@ -46,12 +46,12 @@ id: cut
 kind: agent
 outputs:
   - id: cut-result
-    path: ${artifact_dir}/cut-result.json
+    path: ${artifact_dir}/cut-output.json
     format: json
     required: true
     primary: true
 MF
-stage_result_write "$S/artifacts/cut-result.json" timed_out stopped >/dev/null
+stage_result_write "$S/artifacts/cut-output.json" timed_out stopped >/dev/null
 printf '{"stage_statuses":{"cut":"failed"},"stage_verdicts":{"cut":"error"}}\n' > "$S/pipeline-state.json"
 
 print_test_section "H1: the notes rule"

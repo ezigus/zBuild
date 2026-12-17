@@ -48,7 +48,7 @@ outputs:
     required: true
     primary: true
 provides:
-  result_contract: 3
+  output: 1
 EOF
 }
 
@@ -77,9 +77,9 @@ done
 print_test_section "[SPEC-3] no unknown_verdict event for a contract-3 result"
 : > "$ZBUILD_EVENTS_JSONL"
 spec3_dir="$TEST_TEMP_DIR/plugins/impact"
-_make_manifest "$spec3_dir" "impact" "${ART_DIR}/impact-result.json" "impact_result"
+_make_manifest "$spec3_dir" "impact" "${ART_DIR}/impact-output.json" "impact_result"
 for _o in pass fail timed_out; do
-    _res "$_o" "$ART_DIR/impact-result.json"
+    _res "$_o" "$ART_DIR/impact-output.json"
     runner_read_stage_verdict "$STATE_DIR" "$spec3_dir/manifest.yaml" "impact" 0 >/dev/null
 done
 unk_count=$(grep -c '"pipeline.indicator.unknown_verdict"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)
@@ -88,22 +88,22 @@ assert_eq "[SPEC-3] no pipeline.indicator.unknown_verdict emitted" "0" "$unk_cou
 # ─── Test: rc != 0 always wins ───────────────────────────────────────────────
 print_test_section "rc != 0 overrides verdict"
 m_dir="$TEST_TEMP_DIR/plugins/test"
-_make_manifest "$m_dir" "test" "${ART_DIR}/test-results.json" "test_results"
-_res pass "$ART_DIR/test-results.json"
+_make_manifest "$m_dir" "test" "${ART_DIR}/test-output.json" "test_results"
+_res pass "$ART_DIR/test-output.json"
 got="$(runner_read_stage_verdict "$STATE_DIR" "$m_dir/manifest.yaml" "test" 1)"
 assert_eq "rc=1 forces fail even when verdict=pass" "fail" "$got"
 
 # ─── Test: test outcome pass / fail / did not finish ──────────────────────────
 print_test_section "test plugin outcome mapping"
-_res pass "$ART_DIR/test-results.json"
+_res pass "$ART_DIR/test-output.json"
 got="$(runner_read_stage_verdict "$STATE_DIR" "$m_dir/manifest.yaml" "test" 0)"
 assert_eq "test outcome=pass -> pass" "pass" "$got"
 
-_res fail "$ART_DIR/test-results.json"
+_res fail "$ART_DIR/test-output.json"
 got="$(runner_read_stage_verdict "$STATE_DIR" "$m_dir/manifest.yaml" "test" 0)"
 assert_eq "test outcome=fail -> fail" "fail" "$got"
 
-_res broken "$ART_DIR/test-results.json"
+_res broken "$ART_DIR/test-output.json"
 got="$(runner_read_stage_verdict "$STATE_DIR" "$m_dir/manifest.yaml" "test" 0)"
 # #550: a stage that did not finish reads as raw `error`, so the cycle blocked
 # predicate can tell it from a generic "fail".
@@ -114,18 +114,18 @@ assert_eq "test outcome=broken -> error (pass-through #550)" "error" "$got"
 # with the detail kept beside it.
 print_test_section "build plugin outcome"
 b_dir="$TEST_TEMP_DIR/plugins/build"
-_make_manifest "$b_dir" "build" "${ART_DIR}/build-summary.json" "build_summary"
+_make_manifest "$b_dir" "build" "${ART_DIR}/build-output.json" "build_summary"
 
-_res pass "$ART_DIR/build-summary.json"
+_res pass "$ART_DIR/build-output.json"
 got="$(runner_read_stage_verdict "$STATE_DIR" "$b_dir/manifest.yaml" "build" 0)"
 assert_eq "build outcome=pass -> pass" "pass" "$got"
 
-printf '{"scope_violation":true}\n' > "$ART_DIR/build-summary.json"
-stage_result_add "$ART_DIR/build-summary.json" fail "scope_violation"
+printf '{"scope_violation":true}\n' > "$ART_DIR/build-output.json"
+stage_result_add "$ART_DIR/build-output.json" fail "scope_violation"
 got="$(runner_read_stage_verdict "$STATE_DIR" "$b_dir/manifest.yaml" "build" 0)"
 assert_eq "build scope violation (outcome=fail) -> fail" "fail" "$got"
 
-_res timed_out "$ART_DIR/build-summary.json"
+_res timed_out "$ART_DIR/build-output.json"
 got="$(runner_read_stage_verdict "$STATE_DIR" "$b_dir/manifest.yaml" "build" 0)"
 assert_eq "build outcome=timed_out -> error (pass-through #550)" "error" "$got"
 
@@ -133,7 +133,7 @@ assert_eq "build outcome=timed_out -> error (pass-through #550)" "error" "$got"
 print_test_section "a result with no outcome -> error"
 p_dir="$TEST_TEMP_DIR/plugins/plan"
 _make_manifest "$p_dir" "plan" "${ART_DIR}/plan.json" "plan"
-jq -nc '{result_contract:3, reason:"fixture", steps:[]}' > "$ART_DIR/plan.json"
+jq -nc '{output: 1, reason:"fixture", steps:[]}' > "$ART_DIR/plan.json"
 got="$(runner_read_stage_verdict "$STATE_DIR" "$p_dir/manifest.yaml" "plan" 0)"
 # #1850/#2366: a result always carries an outcome; one with none is a violation
 # (it used to read as a clean pass).
@@ -142,7 +142,7 @@ assert_eq "a result with no .outcome -> error (missing_field)" "error" "$got"
 # ─── Test: missing artifact -> structural failure (#1850; was warn) ──────────
 print_test_section "missing primary artifact at rc 0 is a contract violation"
 : > "$ZBUILD_EVENTS_JSONL"
-rm -f "$ART_DIR/test-results.json"
+rm -f "$ART_DIR/test-output.json"
 got="$(runner_read_stage_verdict "$STATE_DIR" "$m_dir/manifest.yaml" "test" 0)"
 assert_eq "missing artifact -> error (#1850)" "error" "$got"
 miss_count=$(grep -c '"stage.verdict.contract_violation"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)
@@ -160,7 +160,7 @@ assert_eq "missing artifact -> reason contract_violation:missing_result" "contra
 # halts on it without any predicate or template change.
 print_test_section "malformed JSON primary -> contract violation"
 : > "$ZBUILD_EVENTS_JSONL"
-printf '%s' 'not-json{{{' > "$ART_DIR/test-results.json"
+printf '%s' 'not-json{{{' > "$ART_DIR/test-output.json"
 got="$(runner_read_stage_verdict "$STATE_DIR" "$m_dir/manifest.yaml" "test" 0)"
 assert_eq "malformed JSON -> error (structural)" "error" "$got"
 malformed_count=$(grep -c '"stage.verdict.contract_violation"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)
@@ -169,7 +169,7 @@ malformed_count=$(grep -c '"stage.verdict.contract_violation"' "$ZBUILD_EVENTS_J
     || assert_fail "stage.verdict.contract_violation emitted on malformed JSON" "got $malformed_count"
 # The event names the stage and the path so an operator can find the artifact.
 _cv_line="$(grep '"stage.verdict.contract_violation"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)"
-if grep -q 'test-results.json' <<< "$_cv_line"; then
+if grep -q 'test-output.json' <<< "$_cv_line"; then
     assert_pass "contract_violation event carries the artifact path"
 else
     assert_fail "contract_violation event carries the artifact path" "path absent from event"
@@ -222,17 +222,17 @@ assert_eq "no primary declared, rc=0 -> error (#1850)" "error" "$got"
 # The engine reads one contract: 3 (#2366; v1 went with #1850, v2 with #2366).
 #
 # The version key is `result_contract`, NOT `schema_version`: schema_version is
-# already the ARTIFACT's own schema, independently per type (build-summary.json
+# already the ARTIFACT's own schema, independently per type (build-output.json
 # is at 4, #602). See the regression guard at the end of this section.
 
 c3_dir="$TEST_TEMP_DIR/plugins/c3stage"
-_make_manifest "$c3_dir" "c3stage" "${ART_DIR}/c3-result.json" "result" "json"
-_c3_result="$ART_DIR/c3-result.json"
+_make_manifest "$c3_dir" "c3stage" "${ART_DIR}/c3-output.json" "result" "json"
+_c3_result="$ART_DIR/c3-output.json"
 
 # _write_c3 <outcome> <reason> — omit a field by passing OMIT. Hand-written on
 # purpose: the writer refuses exactly the results these cases need.
 _write_c3() {
-    local jqf='{result_contract:3}'
+    local jqf='{output: 1}'
     [[ "$1" != OMIT ]] && jqf="$jqf + {outcome:\$o}"
     [[ "$2" != OMIT ]] && jqf="$jqf + {reason:\$r}"
     jq -nc --arg o "$1" --arg r "$2" \
@@ -245,7 +245,7 @@ assert_eq "v1 fixture (no result_contract) -> error (#1850)" \
     "error" "$(runner_read_stage_verdict "$STATE_DIR" "$c3_dir/manifest.yaml" "c3stage" 0)"
 assert_eq "v1 fixture -> the reason names the unsupported contract" "contract_violation:unsupported_contract:1" \
     "$(runner_read_stage_reason "$STATE_DIR" "$c3_dir/manifest.yaml" "c3stage" 0)"
-jq -nc '{result_contract:2,verdict:"pass",disposition:"complete",reason:"r"}' > "$_c3_result"
+jq -nc '{output: 1,verdict:"pass",disposition:"complete",reason:"r"}' > "$_c3_result"
 assert_eq "v2 fixture -> the reason names the unsupported contract (#2366)" "contract_violation:unsupported_contract:2" \
     "$(runner_read_stage_reason "$STATE_DIR" "$c3_dir/manifest.yaml" "c3stage" 0)"
 _write_c3 pass "both mandatory fields present"
@@ -285,7 +285,7 @@ assert_eq "an outcome off the list -> error" \
 assert_eq "...and the reason names the word" "contract_violation:unknown_outcome:xyzzy" \
     "$(runner_read_stage_reason "$STATE_DIR" "$c3_dir/manifest.yaml" "c3stage" 0)"
 _cv_line="$(grep '"stage.verdict.contract_violation"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)"
-if grep -q 'c3-result.json' <<< "$_cv_line"; then
+if grep -q 'c3-output.json' <<< "$_cv_line"; then
     assert_pass "the contract_violation event carries a non-empty artifact path"
 else
     assert_fail "the contract_violation event carries a non-empty artifact path" \
@@ -296,7 +296,7 @@ print_test_section "the contract key is NOT schema_version (regression guard)"
 # CAUGHT BY THE local-vs-CI PARITY GOLDEN, not by review: the first cut of the
 # v2 reader keyed the contract version off `.schema_version >= 2`. But
 # schema_version is already taken — it is the ARTIFACT's own schema, versioned
-# independently per artifact type. build-summary.json has been at 4 since #602.
+# independently per artifact type. build-output.json has been at 4 since #602.
 # A result is identified by `result_contract`, which nothing else uses. Such an
 # artifact is refused, and the reason proves which key was read: contract 1
 # (absent result_contract), never schema_version's 4.
@@ -304,8 +304,8 @@ jq -nc '{schema_version:4,verdict:"fail",files_changed:[],iterations:1}' > "$_c3
 assert_eq "schema_version:4 artifact with no result_contract -> refused as contract 1" \
     "contract_violation:unsupported_contract:1" "$(runner_read_stage_reason "$STATE_DIR" "$c3_dir/manifest.yaml" "c3stage" 0)"
 # And the two keys are orthogonal: a result may carry its own artifact schema.
-jq -nc '{schema_version:4,result_contract:3,outcome:"pass",reason:"both keys present"}' > "$_c3_result"
-assert_eq "result_contract:3 alongside schema_version:4 -> read as contract 3" \
+jq -nc '{schema_version:4,output: 1,outcome:"pass",reason:"both keys present"}' > "$_c3_result"
+assert_eq "output: 1 alongside schema_version:4 -> read as contract 3" \
     "complete" "$(runner_read_stage_disposition "$STATE_DIR" "$c3_dir/manifest.yaml" "c3stage" 0)"
 
 print_test_section "an outcome that is how the stage ended is its disposition"

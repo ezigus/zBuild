@@ -53,7 +53,7 @@ zb_test_change_record "$A" > /dev/null
 zb_test_issue_output "$A" "Guard the platform line. The host is the target." >/dev/null
 # The issue's texts a question is about (audit D5/F22), as intake writes them.
 zb_test_requirements "$A" '{"requirements":[{"id":"RQGARD-1","text":"Guard the platform line. The host is the target."}]}' > /dev/null
-out="$A/lens-rl.json"; rec="$A/lens-rl-records.json"
+out="$A/lens-rl.json"; rec="$A/lens-rl-output.json"
 PX=""; _rl_prefix_v PX rl
 _RQ="$TEST_TEMP_DIR/calls"
 _reset() { rm -rf "$_RQ"; mkdir -p "$_RQ"; printf '0' > "$_RQ/n"; local r; for r in "$@"; do printf '%s\n' "$r"; done > "$_RQ/replies"; }

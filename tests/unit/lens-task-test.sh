@@ -198,7 +198,7 @@ L7A="$TEST_TEMP_DIR/l7/artifacts"; mkdir -p "$L7A"
     printf 'BUAMND: done — not needed: plugin.sh already adds zbuild:claimed in claim_coordinator_claim\nstep: DSAMND-1\n' > "$L7A/r.txt"; printf 'p\n' > "$L7A/p.txt"
     _BUILD_REPLY_FILE="$L7A/r.txt" _build_take "$TEST_TEMP_DIR/l7" "$L7A" "$L7A/p.txt" T2 >/dev/null 2>&1
     # shellcheck disable=SC2034  # read by _build_write_build_summary, in its scope
-    output_summary_json="$L7A/build-summary.json" output_diff_patch="$L7A/diff.patch"
+    output_summary_json="$L7A/build-output.json" output_diff_patch="$L7A/diff.patch"
     # shellcheck disable=SC2034  # read by _build_write_build_summary, in its scope
     terminated_reason=done_sentinel router_rc=0 files_changed_count=0 artifact_dir="$L7A" repo_root="$TEST_TEMP_DIR/l7"
     # shellcheck disable=SC2034  # read by _build_write_build_summary, in its scope
@@ -206,7 +206,7 @@ L7A="$TEST_TEMP_DIR/l7/artifacts"; mkdir -p "$L7A"
     _build_write_build_summary >/dev/null 2>&1
 )
 assert_contains "[L7] setup: build's summary holds the accepted answer" \
-    "$(jq -r '.data.steps[]?' "$L7A/build-summary.json" 2>/dev/null)" "DSAMND-1: not needed: plugin.sh already adds zbuild:claimed"
+    "$(jq -r '.data.steps[]?' "$L7A/build-output.json" 2>/dev/null)" "DSAMND-1: not needed: plugin.sh already adds zbuild:claimed"
 _ctx="$(ZBUILD_ARTIFACT_DIR="$L7A" ZBUILD_STAGE_INPUTS="" artifact_dir="$L7A" _rl_context 2>/dev/null)"
 assert_contains "[L7] the lens is shown the accepted not-needed answer" "$_ctx" \
     "DSAMND-1: not needed: plugin.sh already adds zbuild:claimed in claim_coordinator_claim"

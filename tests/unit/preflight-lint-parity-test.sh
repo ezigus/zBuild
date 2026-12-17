@@ -63,13 +63,13 @@ version: 0.0.1
 hooks:
   run: pp_run
 provides:
-  result_contract: 3
+  output: 1
 inputs:
   - id: plan
 outputs:
   - id: pp_result
-    path: "${artifact_dir}/pp-result.json"
-    type: pp-result.json@1
+    path: "${artifact_dir}/pp-output.json"
+    type: pp-output.json@1
     format: json
     required: true
     primary: true

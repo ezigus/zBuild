@@ -62,7 +62,7 @@ source "$REPO_ROOT/scripts/lib/record-file.sh"
 _waits_on_build() {
     local _a="$TEST_TEMP_DIR/artifacts" _c _f=""; mkdir -p "$_a"
     _c="$(zb_test_change_record "$_a" core/x.sh)"
-    zb_rec_new_v _f "$_a/build-records.json" build finding BUSTEP "step 2 not done" \
+    zb_rec_new_v _f "$_a/build-output.json" build finding BUSTEP "step 2 not done" \
         "$(jq -cn --arg i "$_c" '{about: $i, fix: "change"}')" > /dev/null
 }
 
@@ -200,8 +200,8 @@ done
 # A finding about a test record, where no stage of the run creates tests (no
 # test-author): the record-view's targets give it no stage — for a person.
 _c11=""; zb_test_record_stages tester:TS:test
-zb_rec_new_v _c11 "$TEST_TEMP_DIR/s11/artifacts/tester-records.json" tester test TSFLAG "the flag prints its value" > /dev/null; _f11=""
-zb_rec_new_v _f11 "$TEST_TEMP_DIR/s11/artifacts/build-records.json" build finding BUNOTE "the flag has no test" \
+zb_rec_new_v _c11 "$TEST_TEMP_DIR/s11/artifacts/tester-output.json" tester test TSFLAG "the flag prints its value" > /dev/null; _f11=""
+zb_rec_new_v _f11 "$TEST_TEMP_DIR/s11/artifacts/build-output.json" build finding BUNOTE "the flag has no test" \
     "$(jq -cn --arg i "$_c11" '{about: $i, fix: "test"}')" > /dev/null
 assert_eq "[RQ11] (setup) the finding is written" "BUNOTE-1" "$_f11"
 load_template "$T1" >/dev/null 2>&1
@@ -231,7 +231,7 @@ load_template "$T1" >/dev/null 2>&1
 rc=0; stage_requires_gate "$SF11" pr || rc=$?
 assert_eq "[RQ13] [intake, build] met, the records read once" "0|1" "$rc|$RQ13_N"
 _bu13=""; _ch13="$(zb_test_change_record "$TEST_TEMP_DIR/s11/artifacts" core/x.sh)"
-zb_rec_new_v _bu13 "$TEST_TEMP_DIR/s11/artifacts/build-records.json" build finding BUWAIT "step 2 not done" \
+zb_rec_new_v _bu13 "$TEST_TEMP_DIR/s11/artifacts/build-output.json" build finding BUWAIT "step 2 not done" \
     "$(jq -cn --arg i "$_ch13" '{about: $i, fix: "change"}')" > /dev/null
 RQ13_N=0; rc=0; stage_requires_gate "$SF11" pr || rc=$?
 assert_eq "[RQ13] ...one waiting on build: build alone unmet, named, records read once" "1|build|1" "$rc|${_STAGE_REQUIRES_UNMET:-}|$RQ13_N"
@@ -318,7 +318,7 @@ assert_eq "[RQ14] did not finish → runs again" "1" "$rc"
 _update_stage_status "$SF12" build complete >/dev/null 2>&1
 mkdir -p "${SF12%/*}/artifacts"
 _c12="$(zb_test_change_record "${SF12%/*}/artifacts" core/x.sh)"
-zb_rec_new_v _f12 "${SF12%/*}/artifacts/build-records.json" build finding BUSTEP "step 2 not done" \
+zb_rec_new_v _f12 "${SF12%/*}/artifacts/build-output.json" build finding BUSTEP "step 2 not done" \
     "$(jq -cn --arg i "$_c12" '{about: $i, fix: "change"}')" > /dev/null
 rc=0; stage_resume_done "$SF12" build || rc=$?
 assert_eq "[RQ14] complete but something waits on it → runs again" "1" "$rc"

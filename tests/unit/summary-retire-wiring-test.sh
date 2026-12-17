@@ -61,7 +61,7 @@ hooks:
 inputs: []
 outputs:
   - id: rw_gate_result
-    path: ${artifact_dir}/rw-gate-result.json
+    path: ${artifact_dir}/rw-gate-output.json
     type: json
     required: true
     primary: true

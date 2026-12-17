@@ -64,10 +64,10 @@ hooks:
   run: answerer_run
 provides:
   role: answerer
-  result_contract: 3
+  output: 1
 outputs:
   - id: answerer_result
-    path: ${artifact_dir}/answerer-result.json
+    path: ${artifact_dir}/answerer-output.json
     type: json
     required: true
     primary: true
@@ -88,7 +88,7 @@ answerer_run() {
     _TPL_STAGES=("$1"); _stage_block_previous_work "$1" "$(dirname "$2")" "$PW_ROOT" \
         "$(_inputs_resolve_stage "$1" "$PW_ROOT" "$(dirname "$2")")" "$(dirname "$2")" > "$PW_OUT.$n" 2>/dev/null
     source "@RESULT_LIB@"
-    stage_result_write "$art/answerer-result.json" "${w[$i]}" "try $n" '{}'
+    stage_result_write "$art/answerer-output.json" "${w[$i]}" "try $n" '{}'
     [[ "${w[$i]}" == pass || "${w[$i]}" == fail ]] && return 0
     return 1
 }

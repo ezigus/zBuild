@@ -131,9 +131,9 @@ _again() {
     rm -f "$TEST_TEMP_DIR"/unasked-*
     export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$d/events.jsonl"
     test_author_run test-author "$d/state/pipeline-state.json" >/dev/null 2>&1
-    OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/test-author-result.json" 2>/dev/null || echo MISSING)"
+    OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/test-author-output.json" 2>/dev/null || echo MISSING)"
     # Its check's open findings: "<check>|<quote>".
-    FINDINGS="$(jq -r '.records[]? | select(.kind == "finding" and .state == "open") | "\(.fields.check)|\(.fields.quote // "")"' "$A/test-author-records.json" 2>/dev/null || true)"
+    FINDINGS="$(jq -r '.records[]? | select(.kind == "finding" and .state == "open") | "\(.fields.check)|\(.fields.quote // "")"' "$A/test-author-output.json" 2>/dev/null || true)"
 }
 _keys() { cat "$TEST_TEMP_DIR/unasked-keys" 2>/dev/null; }
 _calls() { local c; c="$(cat "$TEST_TEMP_DIR/unasked-calls" 2>/dev/null)"; printf '%s' "${#c}"; }
@@ -153,7 +153,7 @@ assert_contains "[A2] ...a test for a change no SPEC asks for is not yours: not 
 print_test_section "A3: the check refuses an untagged assertion nothing asks for"
 EXTRA='assert_contains "lists the design plugin" "$(cat config/shape-change-paths.txt)" "plugins/agent/design/plugin.sh"'
 VERDICT=unasked; _run
-cp "$A/test-author-records.json" "$TEST_TEMP_DIR/../zz-a3-records.json" 2>/dev/null; cp "$TEST_TEMP_DIR/unasked-prompt" "$TEST_TEMP_DIR/../zz-a3-prompt.txt" 2>/dev/null
+cp "$A/test-author-output.json" "$TEST_TEMP_DIR/../zz-a3-output.json" 2>/dev/null; cp "$TEST_TEMP_DIR/unasked-prompt" "$TEST_TEMP_DIR/../zz-a3-prompt.txt" 2>/dev/null
 assert_contains "[A3] the check is shown the untagged line" "$(_keys)" "tests/a-test.sh line 3"
 assert_contains "[A3] its finding that no SPEC asks for it stands, quoting the line" "$FINDINGS" "validator:unasked|tests/a-test.sh | assert_contains"
 assert_eq "[A3] ...and the try does not pass" "no" "$([[ "$OUTCOME" == pass ]] && echo yes || echo no)"

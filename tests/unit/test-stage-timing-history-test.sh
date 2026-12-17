@@ -12,7 +12,7 @@
 #
 # SPEC-1[change]: a run appends to test-timing.log under a `run <n> <mode>` marker;
 #   rows from the previous run are still there afterwards
-# SPEC-2[change]: the timing summary folded into test-results.json describes the LAST run only
+# SPEC-2[change]: the timing summary folded into test-output.json describes the LAST run only
 #   (tier totals are not summed across runs; slowest_files is not a union)
 # SPEC-3[guard]:  the acceptance gate's measured bound still sees the earlier full run's
 #   slow row after a targeted re-run (it takes the max across rows)
@@ -47,7 +47,7 @@ PLUGIN_DIR="$REPO_ROOT/plugins/tool/test"
 # shellcheck source=../../plugins/tool/test/plugin.sh
 export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
 source "$PLUGIN_DIR/plugin.sh"
-OUT="$ARTIFACT_DIR/test-results.json"
+OUT="$ARTIFACT_DIR/test-output.json"
 LOG="$ARTIFACT_DIR/test-timing.log"
 
 # The "suite": writes the rows run-tests.sh would, then reports like it.

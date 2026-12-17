@@ -123,7 +123,7 @@ rm -f "$P"
     printf '%s\n' 'diff --git a/h.sh b/h.sh' '+read_holder' > "$IN/diff.patch"
     zb_test_change_record "$IN" > /dev/null
     zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-    zb_test_stage_index "$S/stage-inputs.json" "hydrate_records=$IN/hydrate-records.json" "intake_records=$IN/intake-records.json" "diff_patch=$IN/diff.patch" "test_results=$IN/test-results.json"
+    zb_test_stage_index "$S/stage-inputs.json" "hydrate_records=$IN/hydrate-output.json" "intake_records=$IN/intake-output.json" "diff_patch=$IN/diff.patch" "test_results=$IN/test-output.json"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
     export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)
     # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh

@@ -3,7 +3,7 @@
 #
 # Drives _test_run_inner with stubbed test commands emitting each known
 # runner shape, asserts:
-#   - test-results.json reflects the parsed counts (or null on fail-safe)
+#   - test-output.json reflects the parsed counts (or null on fail-safe)
 #   - the verdict + reason field are honest
 #   - the no-op silent-failure path still triggers as `summary_unavailable`
 #     because empty output cannot be recognized by any pattern.
@@ -17,7 +17,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "integration: test-plugin parser → test-results.json (#584)"
+print_test_header "integration: test-plugin parser → test-output.json (#584)"
 
 setup_test_env "test-plugin-summary-format"
 
@@ -106,7 +106,7 @@ assert_eq "failsafe: failed is null"            "null"                 "$(jq -r 
 # Value equality (not has()) so the guard also reddens on a partial regression
 # that keeps the contract-3 result but moves the field back to data-only.
 assert_eq "[SPEC-11] test_output mirrored at top level in v2 result (summary-format)" "true" \
-    "$(jq '(.result_contract == 3) and (.data.test_output != null) and (.test_output == .data.test_output)' "$JSON" 2>/dev/null || echo false)"
+    "$(jq '(.output == 3) and (.data.test_output != null) and (.test_output == .data.test_output)' "$JSON" 2>/dev/null || echo false)"
 
 # ───────────────────────────────────────────────────────────────────────────
 # Empty output (e.g. `true`) — fail-safe SUPERSEDES the old #485 no-op

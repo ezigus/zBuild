@@ -53,7 +53,7 @@ source "$REPO_ROOT/plugins/tool/hydrate/plugin.sh"
 REPO="$(setup_git_temp_repo hydrate-issue-repo)"
 SD="$TEST_TEMP_DIR/state"; A="$SD/artifacts"; mkdir -p "$A"
 export ZBUILD_ARTIFACT_DIR="$A" MOCK_GH_LOG="$TEST_TEMP_DIR/gh.log"
-REC="$A/hydrate-records.json"
+REC="$A/hydrate-output.json"
 _hy() { : > "$MOCK_GH_LOG"; ( cd "$REPO" && hydrate_run hydrate "$SD/pipeline-state.json" ) > "$TEST_TEMP_DIR/hy.out" 2>&1; HY_RC=$?; }
 _texts() { jq -r '[.records[]? | select(.kind == "issue-text") | "\(.id) \(.state)"] | join(", ")' "$REC" 2>/dev/null; }
 # shellcheck source=../../scripts/lib/earlier-output.sh
@@ -71,7 +71,7 @@ assert_eq "[H1] its parts: the title, then the body's parts" \
     '["Read the flag once","The tool reads --flag.","- it keeps the value","- it prints it with -h"]' "$(_cur_parts)"
 assert_eq "[H1] the issue's words, read from the records: its title, then its body's parts" \
     $'Read the flag once\n\nThe tool reads --flag.\n\n- it keeps the value\n\n- it prints it with -h' "$(_words)"
-assert_eq "[H1] ...and hydrate's result carries no copy of them (#2680)" "none" "$(jq -r '.data.issue // "none" | if type == "string" then . else "a copy" end' "$A/hydrate-result.json" 2>/dev/null)"
+assert_eq "[H1] ...and hydrate's result carries no copy of them (#2680)" "none" "$(jq -r '.data.issue // "none" | if type == "string" then . else "a copy" end' "$A/hydrate-output.json" 2>/dev/null)"
 assert_eq "[H1] the issue is read for its title and body only, never its comments" "1|0" \
     "$(grep -c -- '--json title,body$' "$MOCK_GH_LOG" || true)|$(grep -c comments "$MOCK_GH_LOG" || true)"
 
@@ -86,10 +86,10 @@ assert_eq "[H3] a new current record; the old one superseded" "0|HYTEXT-1 supers
 assert_eq "[H3] ...the issue's words read are the new ones" $'Read the flag once\n\nThe tool reads --flag once.\n\n- it keeps the value' "$(_words)"
 
 print_test_section "H4: a closed issue is refused"
-mv "$REC" "$TEST_TEMP_DIR/h3-records.json"
+mv "$REC" "$TEST_TEMP_DIR/h3-output.json"
 _set_gh_mock "x" "y" 0 CLOSED COMPLETED
 _hy
-assert_eq "[H4] hydrate ends misconfigured, rc 1" "1|misconfigured" "$HY_RC|$(jq -r '.outcome' "$A/hydrate-result.json" 2>/dev/null)"
+assert_eq "[H4] hydrate ends misconfigured, rc 1" "1|misconfigured" "$HY_RC|$(jq -r '.outcome' "$A/hydrate-output.json" 2>/dev/null)"
 assert_contains "[H4] the run says the issue is closed, and how to override" "$(cat "$TEST_TEMP_DIR/hy.out")" "ZBUILD_ALLOW_CLOSED_ISSUE"
 assert_eq "[H4] no issue text kept" "" "$(_texts)"
 assert_eq "[H4] the event says hydrate refused it" "1" "$(grep -c '"hydrate.refused.issue_closed"' "$ZBUILD_EVENTS_JSONL" || true)"
@@ -97,21 +97,21 @@ assert_eq "[H4] the event says hydrate refused it" "1" "$(grep -c '"hydrate.refu
 print_test_section "H5: an issue that cannot be read"
 _set_gh_mock "x" "y" 1
 _hy
-assert_eq "[H5] hydrate ends unavailable, rc 1" "1|unavailable" "$HY_RC|$(jq -r '.outcome' "$A/hydrate-result.json" 2>/dev/null)"
-assert_contains "[H5] ...saying it could not read the issue" "$(jq -r '.reason' "$A/hydrate-result.json" 2>/dev/null)" "could not read issue #$ZBUILD_ISSUE"
+assert_eq "[H5] hydrate ends unavailable, rc 1" "1|unavailable" "$HY_RC|$(jq -r '.outcome' "$A/hydrate-output.json" 2>/dev/null)"
+assert_contains "[H5] ...saying it could not read the issue" "$(jq -r '.reason' "$A/hydrate-output.json" 2>/dev/null)" "could not read issue #$ZBUILD_ISSUE"
 
 print_test_section "H7: a placeholder on an offline smoke run"
-mv "$TEST_TEMP_DIR/h3-records.json" "$REC"
+mv "$TEST_TEMP_DIR/h3-output.json" "$REC"
 _set_gh_mock "x" "y" 1
 ZBUILD_ISSUE_ALLOW_PLACEHOLDER=1 _hy
 assert_eq "[H7] hydrate goes on; the issue's words it keeps stay as they are" "0|HYTEXT-1 superseded, HYTEXT-2 current" "$HY_RC|$(_texts)"
-mv "$REC" "$TEST_TEMP_DIR/h7-records.json"
+mv "$REC" "$TEST_TEMP_DIR/h7-output.json"
 ZBUILD_ISSUE_ALLOW_PLACEHOLDER=1 _hy
 assert_eq "[H7] with none kept, none is made; the result names the stand-in, and holds no copy of an issue" "0||GitHub issue #$ZBUILD_ISSUE|none" \
-    "$HY_RC|$(_texts)|$(jq -r '"\(.data.placeholder)|\(.data.issue // "none" | if type == "string" then . else "a copy" end)"' "$A/hydrate-result.json" 2>/dev/null)"
+    "$HY_RC|$(_texts)|$(jq -r '"\(.data.placeholder)|\(.data.issue // "none" | if type == "string" then . else "a copy" end)"' "$A/hydrate-output.json" 2>/dev/null)"
 
 print_test_section "H8: an issue past one argument's limit (#2592)"
-mv "$REC" "$TEST_TEMP_DIR/h8-before-records.json"
+mv "$REC" "$TEST_TEMP_DIR/h8-before-output.json"
 { printf 'Line one\n\n'; dd if=/dev/zero bs=1045000 count=1 2>/dev/null | LC_ALL=C tr '\0' x; printf '\n'; } > "$TEST_TEMP_DIR/big-body.txt"
 _set_gh_mock "A long issue" "" 0; export MOCK_GH_ISSUE_BODY_FILE="$TEST_TEMP_DIR/big-body.txt"
 _hy
@@ -121,7 +121,7 @@ assert_eq "[H8] the issue is kept and read back whole, whatever its size" "0|A l
 unset MOCK_GH_ISSUE_BODY_FILE
 
 print_test_section "H6: a run with no issue"
-mv "$REC" "$TEST_TEMP_DIR/h7b-records.json"
+mv "$REC" "$TEST_TEMP_DIR/h7b-output.json"
 # The fake gh stays installed, so a call to GitHub would be logged.
 unset MOCK_GH_ISSUE_TITLE MOCK_GH_ISSUE_BODY; : > "$MOCK_GH_LOG"; export ZBUILD_ISSUE=0
 export ZBUILD_GOAL=$'Do the thing\n\nKeep the exit code.'
@@ -132,7 +132,7 @@ assert_eq "[H6] ...its form goal, its parts the goal's" 'goal|["Do the thing","K
 _hy
 assert_eq "[H6] the same goal again: kept" "0|HYTEXT-1 current" "$HY_RC|$(_texts)"
 # [guard] A goal of only blank space is no goal: no text is kept for it (review).
-mv "$REC" "$TEST_TEMP_DIR/h6-records.json"
+mv "$REC" "$TEST_TEMP_DIR/h6-output.json"
 export ZBUILD_GOAL=$'   \n  '
 _hy
 assert_eq "[H6] a goal of blank space keeps no text" "0|" "$HY_RC|$(_texts)"

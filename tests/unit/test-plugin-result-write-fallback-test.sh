@@ -2,7 +2,7 @@
 # Tests: plugins/tool/test/plugin.sh — _test_write_result defensive fallback (#626).
 #
 # Wave 10 defense-in-depth on top of #625. The writer must fail-CLOSED:
-# test-results.json is ALWAYS written and ALWAYS parseable as JSON, even when
+# test-output.json is ALWAYS written and ALWAYS parseable as JSON, even when
 # callers pass adversarial input (whitespace in numeric slots, control chars in
 # test_output, embedded quotes/backticks in test_cmd). When jq rejects the
 # input, a degenerate-but-valid fallback object is written and a
@@ -141,7 +141,7 @@ assert_eq "happy: .data.diff_applied" "true" "$(jq -r '.data.diff_applied' "$OUT
 # [SPEC-11] run_mode at top level, pinned to its value AND agreeing with data.
 # The value pin alone reddens at the v1 baseline; the data agreement is what
 # catches a later regression that drops the top-level mirror.
-_spec11_rm="$(jq '(.result_contract == 3) and (.run_mode == "full") and (.run_mode == .data.run_mode)' "$OUT7" 2>/dev/null || echo false)"
+_spec11_rm="$(jq '(.output == 3) and (.run_mode == "full") and (.run_mode == .data.run_mode)' "$OUT7" 2>/dev/null || echo false)"
 assert_eq "[SPEC-11] run_mode=full at top level, agreeing with data.run_mode" "true" "$_spec11_rm"
 
 # ─── 8. forced jq failure exercises the fallback branch + event emission ────
@@ -194,8 +194,8 @@ assert_eq "forced-fail: .outcome=broken (#2366)" "broken" \
 # normal path emits — not a v2-flavoured subset. A consumer cannot know which
 # writer produced the artifact, so one that reads `.exit_code` at the top level
 # must not silently get null just because the primary write failed.
-assert_eq "[SPEC-13] fallback: .result_contract=3" "3" \
-    "$(jq -r '.result_contract' "$OUT8" 2>/dev/null)"
+assert_eq "[SPEC-13] fallback: .output=3" "3" \
+    "$(jq -r '.output' "$OUT8" 2>/dev/null)"
 assert_eq "[SPEC-13] fallback: .outcome=broken" "broken" \
     "$(jq -r '.outcome' "$OUT8" 2>/dev/null)"
 assert_eq "[SPEC-13] fallback carries the same top-level mirrors as the normal path" "true" \

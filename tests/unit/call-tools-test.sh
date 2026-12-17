@@ -274,7 +274,7 @@ _C7c="$(
         else printf 'RQFLAG: open — Accept a flag.\nsource: HYTEXT-1:2\n'; fi
     }
     stage_prompt_compose_text() { printf '%s' "$2"; }
-    _intake_requirements_take '{"title":"Flags","body":"Accept a flag."}' "$TEST_TEMP_DIR/c7-intake-records.json" "$(zb_test_issue_texts "$TEST_TEMP_DIR/c7" '{"title":"Flags","body":"Accept a flag."}')" >/dev/null 2>&1
+    _intake_requirements_take '{"title":"Flags","body":"Accept a flag."}' "$TEST_TEMP_DIR/c7-intake-output.json" "$(zb_test_issue_texts "$TEST_TEMP_DIR/c7" '{"title":"Flags","body":"Accept a flag."}')" >/dev/null 2>&1
     printf '%s' "${ZBUILD_ROUTE_CALL:-main}"
 )"
 assert_eq "[C7] intake's first call is main, its second check" "main check" "$(tr '\n' ' ' < "$TEST_TEMP_DIR/c7-intake" 2>/dev/null | sed 's/ $//')"

@@ -393,7 +393,7 @@ assert_eq "[D55] a kind read from a broken file brings no control, no forged tex
 
 # ── D56: an id any saved file holds may be shown, records file or not ────────
 _sd="$T/saved-other"; mkdir -p "$_sd"; printf '{"requirements":[{"id":"RQFSTG-1"}]}\n' > "$_sd/requirements.json"
-printf '{\n  "issue_text": "see RQGONE-2 and \\"id\\": \\"RQGONE-2\\""\n}\n' > "$_sd/intake-result.json"
+printf '{\n  "issue_text": "see RQGONE-2 and \\"id\\": \\"RQGONE-2\\""\n}\n' > "$_sd/intake-output.json"
 printf '{\n  "requirements": [\n    {\n      "id": "RQPRTY-3"\n    }\n  ]\n}\n' > "$_sd/pretty.json"
 _rf="$T/records-cites.json"; zb_rec_new_v _id "$_rf" lens finding RLCITE "breaks RQFSTG-1, RQPRTY-3 and RQGONE-2"
 _o="$(zb_rec_render_people "$_sd" terminal "$_rf")"

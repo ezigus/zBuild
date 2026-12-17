@@ -50,7 +50,7 @@ results:
   reader: lib/reader.sh
 outputs:
   - id: runner_result
-    path: "{artifact_dir}/runner-result.json"
+    path: "{artifact_dir}/runner-output.json"
     format: json
     required: true
 EOF

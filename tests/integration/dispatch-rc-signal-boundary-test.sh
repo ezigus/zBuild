@@ -66,10 +66,10 @@ version: 0.0.1
 hooks:
   run: ${id}_run
 provides:
-  result_contract: 3
+  output: 1
 outputs:
   - id: result
-    path: \${artifact_dir}/${id}-result.json
+    path: \${artifact_dir}/${id}-output.json
     primary: true
 EOF
     cat > "$dir/plugin.sh" <<EOF
@@ -195,7 +195,7 @@ print_test_section "5. A stage that wrote a result keeps its own word"
 # writing a result is not re-classified — the engine's inference applies only
 # where the stage said nothing.
 _d="$(_mkstage spoke_then_died '
-    source "'"$REPO_ROOT"'/scripts/lib/stage-result.sh"; stage_result_write "$ZBUILD_STATE_DIR/artifacts/spoke_then_died-result.json" out_of_turns budget
+    source "'"$REPO_ROOT"'/scripts/lib/stage-result.sh"; stage_result_write "$ZBUILD_STATE_DIR/artifacts/spoke_then_died-output.json" out_of_turns budget
     kill -TERM $BASHPID; sleep 5;')"
 _dispatch "$_d" spoke_then_died
 assert_eq "[SPEC-5] it really was killed (raw rc 143)" "143" "$_LAST_RAW_RC"
@@ -249,7 +249,7 @@ assert_eq "[SPEC-7] and rc=10 is no longer read as a legacy word: it is broken" 
 # A stage that wrote a result and returned the same rc IS narrowed — it declared
 # how it ended, so nothing is lost by dropping the number.
 _d="$(_mkstage v2_scope_stage '
-    source "'"$REPO_ROOT"'/scripts/lib/stage-result.sh"; stage_result_write "$ZBUILD_STATE_DIR/artifacts/v2_scope_stage-result.json" out_of_turns "scope too large"
+    source "'"$REPO_ROOT"'/scripts/lib/stage-result.sh"; stage_result_write "$ZBUILD_STATE_DIR/artifacts/v2_scope_stage-output.json" out_of_turns "scope too large"
     return 10;')"
 _dispatch "$_d" v2_scope_stage
 assert_eq "[SPEC-7] its raw rc really was 10" "10" "$_LAST_RAW_RC"
@@ -261,7 +261,7 @@ assert_eq "[SPEC-7] with the meaning carried by its declared word" \
 # (#1822, #2366); the engine never substitutes a plausible member.
 _d="$(_mkstage v2_bogus_stage '
     printf %s "{\"result_contract\":3,\"outcome\":\"wedged\",\"reason\":\"x\"}" \
-        > "$ZBUILD_STATE_DIR/artifacts/v2_bogus_stage-result.json"
+        > "$ZBUILD_STATE_DIR/artifacts/v2_bogus_stage-output.json"
     return 1;')"
 _dispatch "$_d" v2_bogus_stage
 assert_eq "[SPEC-7] an outcome outside the list resolves to broken" \
@@ -275,7 +275,7 @@ assert_contains "[SPEC-7] and is reported as a contract violation naming the wor
 # names the unsupported contract instead of staying blank.
 _d="$(_mkstage v1_plain_stage '
     printf %s "{\"verdict\":\"fail\"}" \
-        > "$ZBUILD_STATE_DIR/artifacts/v1_plain_stage-result.json"
+        > "$ZBUILD_STATE_DIR/artifacts/v1_plain_stage-output.json"
     return 1;')"
 _dispatch "$_d" v1_plain_stage
 assert_eq "[SPEC-7] a v1 result resolves to broken" "broken" "$_LAST_DISPOSITION"
@@ -293,7 +293,7 @@ print_test_section "8. The narrowing depends on no reader's answer"
 # halves still hold end to end — a v2 stage that wrote a result and a stage
 # that wrote nothing are both narrowed.
 _d="$(_mkstage inert_probe_stage '
-    source "'"$REPO_ROOT"'/scripts/lib/stage-result.sh"; stage_result_write "$ZBUILD_STATE_DIR/artifacts/inert_probe_stage-result.json" broken x
+    source "'"$REPO_ROOT"'/scripts/lib/stage-result.sh"; stage_result_write "$ZBUILD_STATE_DIR/artifacts/inert_probe_stage-output.json" broken x
     return 10;')"
 _dispatch "$_d" inert_probe_stage
 assert_eq "[SPEC-8] a stage that wrote a result is narrowed" "1" "$_LAST_NARROW_RC"

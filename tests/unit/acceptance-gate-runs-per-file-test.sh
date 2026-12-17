@@ -68,7 +68,7 @@ EOS
     chmod +x tests/one-test.sh tests/guard-test.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl + one tagged test file"
 )
-DM="$TEST_TEMP_DIR/designs/${REPO##*/}/design-records.json"
+DM="$TEST_TEMP_DIR/designs/${REPO##*/}/design-output.json"
 _design_at "$DM" $'DSSPEC: proposed — feature_a exists\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a exists\n\nDSSPEC: proposed — feature_b exists\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_b exists\n\nDSSPEC: proposed — feature_a callable\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a callable\n\nDSSPEC: proposed — feature_b callable\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_b callable\n\nDSSPEC: proposed — a and b\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: a and b\n\nDSSPEC: proposed — bash still works\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: tests/guard-test.sh | my_feature() { return 0; }\nparts: When: it runs\nparts: Then: bash still works\n\nDSWIRE: proposed — impl.sh\ntype: wiring\nfiles: impl.sh'
 
 export ZBUILD_NEGCTL_ARTIFACT_DIR="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ZBUILD_NEGCTL_ARTIFACT_DIR"

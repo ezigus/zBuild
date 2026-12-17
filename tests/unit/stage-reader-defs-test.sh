@@ -28,22 +28,22 @@ unset ZBUILD_STAGE_READERS ZBUILD_PLUGINS_ROOT 2>/dev/null || true
 export ZBUILD_RUN_ID=rd ZBUILD_STAGE_TRY=1
 
 # One records file per stage: a stage writes only its own.
-F="$TEST_TEMP_DIR/intake-records.json"
-_n() { local _o="" _f="$TEST_TEMP_DIR/$1-records.json"; zb_rec_new_v _o "$_f" "$@" >/dev/null 2>&1; printf '%s' "$_o"; }
+F="$TEST_TEMP_DIR/intake-output.json"
+_n() { local _o="" _f="$TEST_TEMP_DIR/$1-output.json"; zb_rec_new_v _o "$_f" "$@" >/dev/null 2>&1; printf '%s' "$_o"; }
 r_open="$(_n intake requirement RQOPEN "it opens")"
 r_limit="$(_n intake requirement RQLIMT "Do not close" '{"limit": true}')"
 r_gone="$(_n intake requirement RQGONE "it went")"; zb_rec_move "$F" intake "$r_gone" removed >/dev/null 2>&1
 r_again="$(_n intake requirement RQAGIN "judge it again")"; zb_rec_move "$F" intake "$r_again" rejudge >/dev/null 2>&1
 # The issue's texts are hydrate's (audit D2/D3).
 t_now="$(_n hydrate issue-text HYTEXT "the text" '{"type": "body", "form": "body", "parts": []}')"
-t_old="$(_n hydrate issue-text HYOLDT "an old text" '{"type": "body", "form": "body", "parts": []}')"; zb_rec_move "$TEST_TEMP_DIR/hydrate-records.json" hydrate "$t_old" superseded >/dev/null 2>&1
+t_old="$(_n hydrate issue-text HYOLDT "an old text" '{"type": "body", "form": "body", "parts": []}')"; zb_rec_move "$TEST_TEMP_DIR/hydrate-output.json" hydrate "$t_old" superseded >/dev/null 2>&1
 d_one="$(_n design design-part DSONE "a part" '{"type": "decision"}')"
 c_one="$(_n build change BUONE "a change" '{"type": "step-work", "step": "DSONE-1", "files": ["a.sh"]}')"
 s_one="$(_n test-author test TAONE "a test" '{"type": "test-file", "file": "t.sh", "requirements": []}')"
 for _v in r_open r_limit r_gone r_again t_now t_old d_one c_one s_one; do
     [[ -n "${!_v}" ]] || { assert_fail "[RD] the writer made $_v" "zb_rec_new_v made nothing"; }
 done
-_ids() { jq -rs "$1"'[.[].records[] | select('"$2"') | .id] | join(" ")' "$TEST_TEMP_DIR"/*-records.json 2>/dev/null; }
+_ids() { jq -rs "$1"'[.[].records[] | select('"$2"') | .id] | join(" ")' "$TEST_TEMP_DIR"/*-output.json 2>/dev/null; }
 
 print_test_section "RD1: intake's"
 zb_reader_load requirement; assert_eq "[RD1] intake's reader loads for a requirement" "0" "$?"

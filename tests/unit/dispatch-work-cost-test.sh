@@ -97,7 +97,7 @@ subs() { sort -u "$SUB" | tr '\n' ' ' | sed 's/ $//'; }
 mkplug() {
     local d="$1/tool/$2"
     mkdir -p "$d"
-    printf 'id: %s\nname: %s\nkind: tool\nversion: 0.0.1\nhooks:\n  run: %s_run\nrequires:\n  core: [event-bus]\noutputs:\n  - id: %s\n    path: ${artifact_dir}/%s.json\n    primary: true\n    summary: true\n    required: true\nprovides:\n  result_contract: 3\n' \
+    printf 'id: %s\nname: %s\nkind: tool\nversion: 0.0.1\nhooks:\n  run: %s_run\nrequires:\n  core: [event-bus]\noutputs:\n  - id: %s\n    path: ${artifact_dir}/%s.json\n    primary: true\n    summary: true\n    required: true\nprovides:\n  output: 1\n' \
         "$2" "$2" "${2//-/_}" "$3" "$2" > "$d/manifest.yaml"
         zb_test_stage_of "$d/manifest.yaml"
     printf '%s_run() { return 0; }\n' "${2//-/_}" > "$d/plugin.sh"

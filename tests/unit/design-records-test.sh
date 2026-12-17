@@ -77,7 +77,7 @@ REQF="$(zb_test_requirements "$ART" '{"requirements":[{"id":"RQFLAG-1","text":"A
 IRF="$(zb_test_intake_result "$ART" "Add a --flag option. Print its value when set.")"
 _IX=("intake_records=$REQF" "intake_result=$IRF"); zb_test_stage_index "$FIX/state/stage-inputs.json" "${_IX[@]}"
 printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
-REC="$ART/design-records.json"; P="$TEST_TEMP_DIR/prompts"
+REC="$ART/design-output.json"; P="$TEST_TEMP_DIR/prompts"
 
 W=() V=()
 # _design — one try: the writing call answers W[n] on its n-th ask, the
@@ -97,7 +97,7 @@ _design() {
       }
       export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json"
       _design_stage_run_inner "$FIX/state/scope-manifest.md" "$ART" ) >/dev/null 2>&1
-    jq -r '.outcome' "$ART/design-verdict.json" 2>/dev/null
+    jq -r '.outcome' "$ART/design-output.json" 2>/dev/null
 }
 _prompt() { awk -v n="$1" 'BEGIN{RS="\x1e\n"} NR==n' "$P"; }
 _rec() { jq -r "$1" "$REC" 2>/dev/null; }
@@ -181,9 +181,9 @@ assert_eq "[DR5] a quote that is not in what it is about: asked again, then the 
 # ── DR6 ──────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=8
 # test-author raises a finding about DSFLAG-1, by its own writer.
-_tf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$ART/test-author-records.json" test-author finding TAFLAG "DSFLAG-1 cannot be tested as written" '{ "about": "DSFLAG-1", "fix": "design-part"}' > /dev/null )
+_tf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$ART/test-author-output.json" test-author finding TAFLAG "DSFLAG-1 cannot be tested as written" '{ "about": "DSFLAG-1", "fix": "design-part"}' > /dev/null )
 # Records reach a stage only through the input index (audit B: F29).
-_IX+=("test_author_records=$ART/test-author-records.json"); zb_test_stage_index "$FIX/state/stage-inputs.json" "${_IX[@]}"
+_IX+=("test_author_records=$ART/test-author-output.json"); zb_test_stage_index "$FIX/state/stage-inputs.json" "${_IX[@]}"
 W=('TAFLAG-1: fixed — DSFLAG-1 now says what a test sees')
 V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
 _o="$(_design)"
@@ -192,9 +192,9 @@ assert_eq "[DR6] ...and its answer is kept in design's records" "fixed" "$(_rec 
 
 # ── DR8 ──────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=9
-( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$ART/lens-scope-records.json" lens-scope finding LSSCOP "DSPRNT-1 prints more than asked" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "design-part"}' >/dev/null )
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$ART/lens-scope-output.json" lens-scope finding LSSCOP "DSPRNT-1 prints more than asked" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "design-part"}' >/dev/null )
 # Records reach a stage only through the input index (audit B: F29).
-_IX+=("lens_scope_records=$ART/lens-scope-records.json"); zb_test_stage_index "$FIX/state/stage-inputs.json" "${_IX[@]}"
+_IX+=("lens_scope_records=$ART/lens-scope-output.json"); zb_test_stage_index "$FIX/state/stage-inputs.json" "${_IX[@]}"
 W=('LSSCOP-1: wrong — the issue asks for the value printed')
 _o="$(_design)"
 assert_eq "[DR8] an answer to a lens's finding does not stop design's take" "pass" "$_o"
@@ -202,12 +202,12 @@ assert_eq "[DR8] ...it is in design's records, where the lens's check reads it" 
     "$(_rec '[.answers[]? | select(.id == "LSSCOP-1")][-1] | "\(.state)|\(.text)"')"
 
 # ── DR10 ─────────────────────────────────────────────────────────────────────
-cp "$ART/lens-scope-records.json" "$TEST_TEMP_DIR/ls.keep"
-printf '%s' '{"schema":2,"by":"lens-scope","records":[' > "$ART/lens-scope-records.json"
+cp "$ART/lens-scope-output.json" "$TEST_TEMP_DIR/ls.keep"
+printf '%s' '{"output":1,"by":"lens-scope","records":[' > "$ART/lens-scope-output.json"
 _o="$(_design)"
 assert_eq "[DR10] a records file of a lens's design cannot read: broken, no writing call" "broken|0" "$_o|$(grep -c 'Your job: write the design' "$P")"
-assert_contains "[DR10] ...naming that file" "$(jq -r '.reason // ""' "$ART/design-verdict.json" 2>/dev/null)" "$ART/lens-scope-records.json"
-cp "$TEST_TEMP_DIR/ls.keep" "$ART/lens-scope-records.json"
+assert_contains "[DR10] ...naming that file" "$(jq -r '.reason // ""' "$ART/design-output.json" 2>/dev/null)" "$ART/lens-scope-output.json"
+cp "$TEST_TEMP_DIR/ls.keep" "$ART/lens-scope-output.json"
 
 # ── DR7 ──────────────────────────────────────────────────────────────────────
 # shellcheck source=../../scripts/lib/acceptance-block.sh
@@ -289,10 +289,10 @@ assert_eq "[DR9] ...a large design too: no program at all (no cksum for its key)
 # A records file design reads that cannot be read stops design's take, named:
 # never blamed on design's own records. Since audit D2/D3 that is hydrate's
 # file of the issue's texts.
-_D10="$TEST_TEMP_DIR/dr10"; mkdir -p "$_D10"; printf '{"records": [' > "$_D10/hydrate-records.json"
-_e10="$(ZB_TEST_INTAKE_RECORDS="$_D10/intake-records.json" ZBUILD_RUN_ID=dr10 ZBUILD_STAGE_TRY=1 \
+_D10="$TEST_TEMP_DIR/dr10"; mkdir -p "$_D10"; printf '{"records": [' > "$_D10/hydrate-output.json"
+_e10="$(ZB_TEST_INTAKE_RECORDS="$_D10/intake-output.json" ZBUILD_RUN_ID=dr10 ZBUILD_STAGE_TRY=1 \
     zb_test_design "$_D10" $'DSONE: proposed — one\ntype: spec\ntag: doc\nrequirements: RQONE-1' 2>&1 >/dev/null)"
-assert_contains "[DR10] a records file design reads that cannot be read is named" "$_e10" "hydrate-records.json cannot be read"
+assert_contains "[DR10] a records file design reads that cannot be read is named" "$_e10" "hydrate-output.json cannot be read"
 
 # ── DR13 ─────────────────────────────────────────────────────────────────────
 _v13=$'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVCOV: open — RQPRNT-1 is not covered — ACCEPTED IF: a SPEC says the value is printed\ncheck: uncovered\nabout: RQPRNT-1\nquote: Print its value when set.\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds'

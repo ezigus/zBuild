@@ -72,7 +72,7 @@ assert_eq "[FR1] each kind's creators and each stage's prefix, in the template's
     "change:build finding:test-author,build,test requirement:intake test:test-author @RQ:intake @TA:test-author @BU:build @TE:test" "$MK"
 
 # ── FR2 ──────────────────────────────────────────────────────────────────────
-TA="$T/test-author-records.json"; BU="$T/build-records.json"; TE="$T/test-records.json"
+TA="$T/test-author-output.json"; BU="$T/build-output.json"; TE="$T/test-output.json"
 _t="" _c="" _f1="" _f2="" _f3="" _f4="" _f5="" _f6=""
 zb_rec_new_v _t "$TA" test-author test TATSTA "the a test" '{"file": "tests/a-test.sh"}'
 zb_rec_new_v _c "$BU" build change BUCHNG "the change to a.sh" '{"files": ["a.sh"]}'
@@ -130,14 +130,14 @@ assert_eq "[FR5] a stage that stops the run on findings about its records is mar
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 A6="$T/a6"; mkdir -p "$A6"; _h6=""
-_q=""; zb_rec_new_v _q "$A6/intake-records.json" intake requirement RQFLAG "add a flag"
-zb_rec_new_v _h6 "$A6/test-records.json" test finding TEREQQ "$_q contradicts the code's exit codes" "$(jq -cn --arg q "$_q" '{about: $q, fix: "requirement"}')"
+_q=""; zb_rec_new_v _q "$A6/intake-output.json" intake requirement RQFLAG "add a flag"
+zb_rec_new_v _h6 "$A6/test-output.json" test finding TEREQQ "$_q contradicts the code's exit codes" "$(jq -cn --arg q "$_q" '{about: $q, fix: "requirement"}')"
 ( export ZBUILD_RECORDS_MAKERS="$MK5" ZBUILD_PLUGIN=test ZBUILD_ARTIFACT_DIR="$A6"
-  stage_result_write "$A6/test-results.json" fail "1 check failed" )
+  stage_result_write "$A6/test-output.json" fail "1 check failed" )
 assert_eq "[FR6] (audit C3) a try with an open finding a person must fix keeps its own outcome" "fail|1 check failed" \
-    "$(jq -r '"\(.outcome)|\(.reason)"' "$A6/test-results.json")"
+    "$(jq -r '"\(.outcome)|\(.reason)"' "$A6/test-output.json")"
 ( export ZBUILD_RECORDS_MAKERS="$MK5" ZBUILD_PLUGIN=test ZBUILD_ARTIFACT_DIR="$A6"
-  stage_result_write "$A6/test-results.json" pass "all checks pass" )
-assert_eq "[FR6] ...a try that passed too" "pass" "$(jq -r '.outcome' "$A6/test-results.json")"
+  stage_result_write "$A6/test-output.json" pass "all checks pass" )
+assert_eq "[FR6] ...a try that passed too" "pass" "$(jq -r '.outcome' "$A6/test-output.json")"
 
 print_test_results

@@ -117,7 +117,7 @@ REPO_Q="$(setup_git_temp_repo negctl-repo-q)"
     chmod +x tests/sigkill-test.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: rc=137 fixture"
 )
-DM_Q="$TEST_TEMP_DIR/designs/${REPO_Q##*/}/design-records.json"
+DM_Q="$TEST_TEMP_DIR/designs/${REPO_Q##*/}/design-output.json"
 _design_at "$DM_Q" $'DSSPEC: proposed — sigkill-rc fixture\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: sigkill-rc fixture\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_Q="$(acceptance_negctl_check "$DM_Q" "$REPO_Q")"; RC_Q=$?; set -e
 assert_eq "[SPEC-4] rc=137 TESTFILE → NEGCTL ERROR timeout:DSSPEC-1 (not not_passing_at_head)" \

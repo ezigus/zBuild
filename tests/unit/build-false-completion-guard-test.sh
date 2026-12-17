@@ -120,7 +120,7 @@ assert_eq "C: empty_out is empty (no testfiles)" "" "$empty_out"
 # data: {build_kind: "inert_build"} + disposition="broken" (ADR-054 §6).
 print_test_section "SPEC-7 [change]: inert_build → verdict=fail + data.build_kind=inert_build (#1832)"
 
-_spec7_summary="$TEST_TEMP_DIR/spec7-build-summary.json"
+_spec7_summary="$TEST_TEMP_DIR/spec7-build-output.json"
 # Set up the caller-scope variables that _build_write_build_summary reads.
 scope_violation="false"
 terminated_reason="done_sentinel"
@@ -146,7 +146,7 @@ build_verdict=""
 # #2677: build's own findings are records in its artifact folder.
 artifact_dir="$TEST_TEMP_DIR/spec7-art/artifacts"; mkdir -p "$artifact_dir"
 # The test the finding is about, as test-author records it (audit D5/F22).
-_tfr=""; zb_rec_new_v _tfr "$artifact_dir/test-author-records.json" test-author test TAFAIL "the failing test" '{"type":"test-file","file":"tests/unit/failing-test.sh","requirements":[]}' > /dev/null
+_tfr=""; zb_rec_new_v _tfr "$artifact_dir/test-author-output.json" test-author test TAFAIL "the failing test" '{"type":"test-file","file":"tests/unit/failing-test.sh","requirements":[]}' > /dev/null
 zb_test_index_dir "$artifact_dir"   # its inputs, as the dispatch hands them on (D-3)
 ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-spec7-$$}" _build_write_build_summary 2>/dev/null
 
@@ -157,17 +157,17 @@ _s7_kind="$(jq -r '.data.build_kind // ""' "$_spec7_summary" 2>/dev/null)"
 # told which test still fails.
 assert_eq "[SPEC-7] inert_build summary: outcome=unusable (#2460)" "unusable" "$_s7_verdict"
 assert_contains "[SPEC-7] ...with a finding naming the test that still fails (#2460)" \
-    "$(jq -r '.records[]? | select(.state == "open") | .text' "$artifact_dir/build-records.json" 2>/dev/null)" "tests/unit/failing-test.sh"
+    "$(jq -r '.records[]? | select(.state == "open") | .text' "$artifact_dir/build-output.json" 2>/dev/null)" "tests/unit/failing-test.sh"
 assert_eq "[SPEC-7] ...about that test's record (audit D5/F22, review on #2725)" "$_tfr" \
-    "$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | .fields.about] | unique | join(" ")' "$artifact_dir/build-records.json" 2>/dev/null)"
+    "$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | .fields.about] | unique | join(" ")' "$artifact_dir/build-output.json" 2>/dev/null)"
 assert_eq "[SPEC-7] inert_build summary: data.build_kind=inert_build (#1832)" "inert_build" "$_s7_kind"
 assert_eq "[SPEC-7] inert_build summary: no verdict or disposition field (#2366)" "false" \
     "$(jq 'has("verdict") or has("disposition")' "$_spec7_summary" 2>/dev/null)"
 
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS   # SPEC-7's index is not the later cases'
 # SPEC-10: the result contract on the inert_build branch (#2366: contract 3).
-_s7_rc="$(jq -r '.result_contract // ""' "$_spec7_summary" 2>/dev/null)"
-assert_eq "[SPEC-10] inert_build summary: result_contract:3 present" "3" "$_s7_rc"
+_s7_rc="$(jq -r '.output // ""' "$_spec7_summary" 2>/dev/null)"
+assert_eq "[SPEC-10] inert_build summary: output: 1 present" "3" "$_s7_rc"
 
 # ─── #2138: the guard reads the design's TESTFILES as the design writes them ──
 # The block binds testfiles per SPEC ("SPEC-1: tests/unit/failing-test.sh");

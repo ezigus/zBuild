@@ -66,10 +66,10 @@ assert_eq "[L1b] first run's pass is read" "ok|pass" "$(_read)"
 print_test_section "L1: a run that did not rewrite its result has none"
 # Backdate the first result so the second run's mark is strictly newer on any
 # filesystem's timestamp resolution.
-touch -t 202601010000 "$STATE/artifacts/once-writer-result.json"
+touch -t 202601010000 "$STATE/artifacts/once-writer-output.json"
 plugin_hook_call "$SDIR" run "once-writer" "$STATE/pipeline-state.json" >/dev/null 2>&1
 assert_file_exists "[L1] the engine did not delete the stage's file" \
-    "$STATE/artifacts/once-writer-result.json"
+    "$STATE/artifacts/once-writer-output.json"
 assert_eq "[L1] the second run's result reads as absent, not the first run's pass" \
     "absent|" "$(_read)"
 
@@ -79,8 +79,8 @@ assert_eq "[L4] the stage report of that run is empty" "{}" \
     "$(runner_read_stage_report "$STATE" "$SDIR/manifest.yaml" "once-writer" 0)"
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
-stage_result_write "$STATE/artifacts/once-writer-result.json" pass r '{"build_kind":"empty_diff"}' >/dev/null
-touch -t 202601010000 "$STATE/artifacts/once-writer-result.json"
+stage_result_write "$STATE/artifacts/once-writer-output.json" pass r '{"build_kind":"empty_diff"}' >/dev/null
+touch -t 202601010000 "$STATE/artifacts/once-writer-output.json"
 assert_eq "[L5] build_kind is not read from a result older than the run" "" \
     "$(runner_read_stage_data_kind "$STATE" "$SDIR/manifest.yaml" "once-writer")"
 
@@ -91,7 +91,7 @@ _TPL_STAGES=(once-writer needy)
 plugin_hook_call "$NDIR" run "needy" "$STATE/pipeline-state.json" >/dev/null 2>&1
 _verdict_read_result "$STATE" "$NDIR/manifest.yaml" "needy" 0 _n
 assert_eq "[L6-guard] the first run wrote its result" "ok|pass" "$_n_state|$_n_verdict"
-touch -t 202601010000 "$STATE/artifacts/needy-result.json"
+touch -t 202601010000 "$STATE/artifacts/needy-output.json"
 # The engine refuses the next run before its hook: the manifest no longer
 # declares one (plugin.run.refused, reason=hook-not-declared).
 python3 - "$NDIR/manifest.yaml" <<'PY'
@@ -119,14 +119,14 @@ export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"
 STATE_FILE="$STATE/pipeline-state.json"
 jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
-stage_result_write "$STATE/artifacts/test-result.json" fail "try 1" >/dev/null
+stage_result_write "$STATE/artifacts/test-output.json" fail "try 1" >/dev/null
 SEEN="$TEST_TEMP_DIR/seen.txt"; : > "$SEEN"
 # The dispatch stub records, as each member starts, whether its own output from
 # the previous try is still where it wrote it.
 cycle_dispatch_stage() {
     local stage="$1" iter="$2"
     if [[ "$stage" == "test" ]]; then
-        if [[ -f "$STATE/artifacts/test-result.json" ]]; then
+        if [[ -f "$STATE/artifacts/test-output.json" ]]; then
             printf 'iter%s:present\n' "$iter" >> "$SEEN"
         else
             printf 'iter%s:deleted\n' "$iter" >> "$SEEN"

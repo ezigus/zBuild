@@ -46,11 +46,11 @@ source "$REPO_ROOT/plugins/agent/test-author/lib/reply.sh"
 
 A="$TEST_TEMP_DIR/a"; mkdir -p "$A"
 _p="" _f=""
-zb_rec_new_v _p "$A/design-records.json" design design-part DSSTEP "add the flag" > /dev/null
-zb_rec_new_v _f "$A/test-records.json" test finding TEFAIL "a-test fails" "$(jq -cn --arg p "$_p" '{about: $p, fix: "change"}')" > /dev/null
+zb_rec_new_v _p "$A/design-output.json" design design-part DSSTEP "add the flag" > /dev/null
+zb_rec_new_v _f "$A/test-output.json" test finding TEFAIL "a-test fails" "$(jq -cn --arg p "$_p" '{about: $p, fix: "change"}')" > /dev/null
 BU='{"by":"build","prefix":"BU","creates":["finding","change"]}'
 TA='{"by":"test-author","prefix":"TA","creates":["finding","test"]}'
-_msg() { zb_rec_message engine "$1" "$_p $_f" "" "$A/design-records.json" "$A/test-records.json" "$A/$1-records.json"; }
+_msg() { zb_rec_message engine "$1" "$_p $_f" "" "$A/design-output.json" "$A/test-output.json" "$A/$1-output.json"; }
 
 # A form's lines filled as a model fills them: ids for the ids, the kind it
 # names, words for the rest.
@@ -62,7 +62,7 @@ _fill() {
 # reply that makes no change is a problem too: the form was not found.
 _probs() {
     local _o="" _pr="" _st="$1"; local _sj; [[ "$_st" == build ]] && _sj="$BU" || _sj="$TA"
-    zb_rec_reply_ops_v _o _pr "$A/$_st-records.json" "$(_msg "$_st")" "$_sj" "$2"
+    zb_rec_reply_ops_v _o _pr "$A/$_st-output.json" "$(_msg "$_st")" "$_sj" "$2"
     [[ "$(jq 'length' <<< "$_o")" -gt 0 ]] || _pr+="no change read from: $2"
     printf '%s' "$_pr"
 }
@@ -94,14 +94,14 @@ assert_eq "[RF3] test-author's finding for a SPEC the old code meets is read wit
 RULES="$TEST_TEMP_DIR/rules"; mkdir -p "$RULES"; cp "$REPO_ROOT"/config/records/*.json "$RULES/"
 jq '.answers |= map(if . == "fixed" then "settled" else . end)' "$REPO_ROOT/config/records/finding.json" > "$RULES/finding.json"
 _r4="$(ZBUILD_RECORD_RULES="$RULES" bash -c 'source "$1/scripts/lib/record-file.sh"; source "$1/scripts/lib/record-reply.sh"
-    m="$(zb_rec_message engine build "$2" "" "$3/test-records.json" "$3/build-records.json")"
-    o="" p=""; zb_rec_reply_ops_v o p "$3/build-records.json" "$m" "$4" "$5"; printf "%s" "$p"' _ "$REPO_ROOT" "$_f" "$A" "$BU" "$_fixed")"
+    m="$(zb_rec_message engine build "$2" "" "$3/test-output.json" "$3/build-output.json")"
+    o="" p=""; zb_rec_reply_ops_v o p "$3/build-output.json" "$m" "$4" "$5"; printf "%s" "$p"' _ "$REPO_ROOT" "$_f" "$A" "$BU" "$_fixed")"
 assert_contains "[RF4] a definition changed without its form: the form's answer is refused" "$_r4" "answered settled, wrong or not-mine, not fixed"
 
 # ── RF5 ──────────────────────────────────────────────────────────────────────
 jq '.answers = []' "$REPO_ROOT/config/records/finding.json" > "$RULES/finding.json"
 _r5="$(ZBUILD_RECORD_RULES="$RULES" bash -c 'source "$1/scripts/lib/record-file.sh"; source "$1/scripts/lib/record-render.sh"
-    v=""; zb_rec_render_sections_v v build "" "change:build @BU:build @TE:test" "" "" "" "$2/test-records.json" 2>&1; printf "|%s|%s" "$?" "$v"' _ "$REPO_ROOT" "$A")"
+    v=""; zb_rec_render_sections_v v build "" "change:build @BU:build @TE:test" "" "" "" "$2/test-output.json" 2>&1; printf "|%s|%s" "$?" "$v"' _ "$REPO_ROOT" "$A")"
 assert_eq "[RF5] a kind with no answer words: drawing fails, never a heading with no word" "no|yes" \
     "$([[ "$_r5" =~ by\ its\ id:\ ([^a-z]|$) ]] && echo yes || echo no)|$([[ "$_r5" == *"|0|"* ]] && echo no || echo yes)"
 assert_contains "[RF5] ...naming the kind" "$_r5" "the kind finding has no answer words"

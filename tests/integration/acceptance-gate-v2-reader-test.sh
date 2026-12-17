@@ -46,7 +46,7 @@ cat > "$GATE_MANIFEST" <<'MF'
 id: acceptance-check
 kind: tool
 provides:
-  result_contract: 3
+  output: 1
 outputs:
   - id: acceptance_result
     path: ${artifact_dir}/acceptance-gate-result.json
@@ -63,7 +63,7 @@ _run_gate() {   # <repo> → RC, RESULT, STATE (state dir), EVENTS
     mkdir -p "$STATE/artifacts"
     export ZBUILD_EVENTS_DIR="$STATE/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$STATE/artifacts/design-records.json" 2>/dev/null || true
+    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-output.json" "$STATE/artifacts/design-output.json" 2>/dev/null || true
     unset _ZBUILD_ACCEPTANCE_GATE_LOADED _ACCEPTANCE_REACHABILITY_LOADED \
           _ACCEPTANCE_NEGCTL_LOADED _ACCEPTANCE_BLOCK_LOADED _ZBUILD_MERGE_BASE_LOADED \
           _ACCEPTANCE_COVERAGE_LOADED
@@ -122,14 +122,14 @@ assert_contains "[SPEC-2] reason names the SPEC" "$(_field reason)" "SPEC-1"
 
 # ─── SPEC-3: the no-op and the malformed paths ───────────────────────────────
 print_test_section "SPEC-3: precondition-unmet no-op and malformed block pass the reader"
-REPO_NOOP="$(_mk_repo "gate-v2-noop" "✓")"; rm -f "$TEST_TEMP_DIR/designs/${REPO_NOOP##*/}/design-records.json"
+REPO_NOOP="$(_mk_repo "gate-v2-noop" "✓")"; rm -f "$TEST_TEMP_DIR/designs/${REPO_NOOP##*/}/design-output.json"
 set +e; _run_gate "$REPO_NOOP"; set -e
 assert_eq "[SPEC-3] no design → precondition_unmet pass" "pass|precondition_unmet" "$(_field outcome)|$(_field reason)"
 assert_eq "[SPEC-3] …reads as pass with no violation" "pass|0" "$(_read)|$(_violations)"
 assert_eq "[SPEC-3] …severity none" "none" "$(_field severity)"
 REPO_BAD="$(_mk_repo "gate-v2-bad" "✓")"
 # #2678: design's records that hold no SPEC — a contract with nothing in it.
-rm -f "$TEST_TEMP_DIR/designs/${REPO_BAD##*/}/design-records.json"
+rm -f "$TEST_TEMP_DIR/designs/${REPO_BAD##*/}/design-output.json"
 _design "$REPO_BAD" $'DSDECI: proposed — no requirement needs a test\ntype: decision'
 set +e; _run_gate "$REPO_BAD"; set -e
 assert_eq "[SPEC-3] malformed block → fail/malformed_acceptance_block" "fail|malformed_acceptance_block" "$(_field outcome)|$(_field reason)"

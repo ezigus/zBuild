@@ -36,7 +36,7 @@ requires:
     - redaction
 provides:
   role: designer
-  result_contract: 3
+  output: 1
 outputs:
   - id: design_summary
     path: ${artifact_dir}/design-summary.md
@@ -50,8 +50,8 @@ outputs:
     format: markdown
     required: true
   - id: design_result
-    path: ${artifact_dir}/design-verdict.json
-    type: design-result.json@1
+    path: ${artifact_dir}/design-output.json
+    type: design-output.json@1
     format: json
     required: true
     primary: true
@@ -62,7 +62,7 @@ design_run() {
     mkdir -p "$state_dir/artifacts"
     printf '# Design\n```scope\nf.txt\n```\n' > "$state_dir/artifacts/design.md"
     source "$STAGE_RESULT_LIB"
-    stage_result_write "$state_dir/artifacts/design-verdict.json" pass "stub design"
+    stage_result_write "$state_dir/artifacts/design-output.json" pass "stub design"
     return 0
 }
 PLUG
@@ -83,7 +83,7 @@ requires:
     - redaction
 provides:
   role: planner
-  result_contract: 3
+  output: 1
 outputs:
   - id: plan_summary
     path: ${artifact_dir}/plan-summary.md
@@ -129,7 +129,7 @@ requires:
     - redaction
 provides:
   role: acceptance_gate
-  result_contract: 3
+  output: 1
 outputs:
   - id: acceptance_gate_summary
     path: ${artifact_dir}/acceptance-gate-summary.md
@@ -139,7 +139,7 @@ outputs:
     summary: true
   - id: gate_result
     path: ${artifact_dir}/acceptance-gate-result.json
-    type: gate-result.json@1
+    type: gate-output.json@1
     format: json
     required: true
     primary: true
@@ -188,7 +188,7 @@ requires:
     - redaction
 provides:
   role: design_gate
-  result_contract: 3
+  output: 1
 outputs:
   - id: design_gate_summary
     path: ${artifact_dir}/design-gate-summary.md
@@ -237,7 +237,7 @@ requires:
     - redaction
 provides:
   role: gate_aggregator
-  result_contract: 3
+  output: 1
 outputs:
   - id: gate_aggregator_summary
     path: ${artifact_dir}/gate-aggregator-summary.md

@@ -103,8 +103,8 @@ _q() {   # _q [quote] [assumed-part] — the question record, as the model write
         "$PX" "${2-; ASSUMED: exit with an error}" "${1:-Refuse a missing config file}"
 }
 _close() { printf 'RAW:%sCNFG-1: open — answered: the issue says to exit\\nquote: %s' "$PX" "${1:-exit with an error}"; }
-_unc() { local u="[]" d="[]"; zb_unclear_from_records_v u d "${out%.json}-records.json"; jq -r '.[]' <<< "$u" 2>/dev/null; }
-_dropped() { local u="[]" d="[]"; zb_unclear_from_records_v u d "${out%.json}-records.json"; jq -r "$1" <<< "$d" 2>/dev/null || echo MISSING; }
+_unc() { local u="[]" d="[]"; zb_unclear_from_records_v u d "${out%.json}-output.json"; jq -r '.[]' <<< "$u" 2>/dev/null; }
+_dropped() { local u="[]" d="[]"; zb_unclear_from_records_v u d "${out%.json}-output.json"; jq -r "$1" <<< "$d" 2>/dev/null || echo MISSING; }
 _copies() { _res '[.data.unclear // empty, .data.unclear_dropped // empty, .data.suspected // empty] | length'; }
 _notes() { jq -r '(.data.notes // [])[]' "$out" 2>/dev/null; }
 _fresh() { rm -f "$out" "${out%.json}"-*.json; }
@@ -121,7 +121,7 @@ assert_eq "[LU2] ...on the first answer" "1" "$(_calls)"
 assert_eq "[LU2] the question is open in the lens's records" "$QL" "$(_unc)"
 assert_eq "[LU2] ...and its result carries no copy of it" "0" "$(_copies)"
 assert_eq "[LU2] ...its record names the issue's text, so no stage that fixes code is sent it" "issue-text" \
-    "$(jq -r '[.records[] | select(.fields.type == "question")][0] | .fields.fix' "${out%.json}-records.json" 2>/dev/null)"
+    "$(jq -r '[.records[] | select(.fields.type == "question")][0] | .fields.fix' "${out%.json}-output.json" 2>/dev/null)"
 
 print_test_section "LU3: a bad question is asked again"
 _fresh; _reset "$(_q "" "")" "$(_q)"; _lens

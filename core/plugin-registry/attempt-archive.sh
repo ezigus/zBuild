@@ -183,7 +183,9 @@ attempt_outputs_fingerprint_v() {
         else
             # #2754: a stage's one output file is summed from its records part:
             # its verdict, said on every try, is never its work. Copied by the
-            # shell beside the run's runtime files: no process.
+            # shell into the run's runtime folder (the runner makes it): no
+            # process. Without it the whole file is summed, so a new verdict
+            # reads as progress: one try more, never one less.
             if [[ "$_fp_recs" == *$'\n'"$raw"$'\n'* && -d "$_fp_sd/runtime" ]]; then
                 _fp_c=""; IFS= read -r -d '' _fp_c < "$resolved" || true
                 printf '%s' "${_fp_c#*,\"by\":\"*\",\"next\":}" > "$_fp_sd/runtime/fp-records.$name" 2>/dev/null \

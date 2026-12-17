@@ -60,7 +60,7 @@ export ZB_TEST_ISSUE="$ISSUE"
 RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQHOLD-1","text":"The holder is in the run-status comment."}]}')"
 export ZB_TEST_INTAKE_RECORDS="$RF"
 # The issue's texts, hydrate's, as run.sh finds them (audit D2/D3).
-_DESIGN_TEXTSF="$TEST_TEMP_DIR/req/hydrate-records.json"
+_DESIGN_TEXTSF="$TEST_TEMP_DIR/req/hydrate-output.json"
 DESIGN='DSHOLD: proposed — the holder is shown in the run-status comment
 type: spec
 tag: code

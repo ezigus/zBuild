@@ -89,7 +89,7 @@ _go() {   # <dir> [issue] — intake's requirements for the issue; rc|outcome
 }
 _prompt() { awk -v n="$1" 'BEGIN{RS="\x1e\n"} NR==n' "$P"; }
 _asks() { grep -c "$1" "$P"; }
-_rec() { jq -r "$1" "$2/intake-records.json" 2>/dev/null; }
+_rec() { jq -r "$1" "$2/intake-output.json" 2>/dev/null; }
 assert_not_contains() { if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "found: $3"; else assert_pass "$1"; fi; }
 
 # ── IR1 / IR2 / IR8 ──────────────────────────────────────────────────────────
@@ -107,7 +107,7 @@ assert_eq "[IR2] each new requirement a record under the next number, its source
 assert_eq "[IR2] ...a limit's limit true" "true" "$(_rec '.records[] | select(.id == "RQCODE-1") | .fields.limit' "$A1")"
 _p2="$(_prompt 2)"
 assert_contains "[IR1] the check sees intake's records drawn in the reply form" "$_p2" $'RQCODE-1: open — Do not change the exit code\nlimit: true\nsource: HYTEXT-1:4'
-_intake_pass_summary_write "$TEST_TEMP_DIR/s1.md" 1 "$A1/intake-records.json" "" "Add a flag" > /dev/null 2>&1
+_intake_pass_summary_write "$TEST_TEMP_DIR/s1.md" 1 "$A1/intake-output.json" "" "Add a flag" > /dev/null 2>&1
 assert_contains "[IR8] the summary is drawn from the records" "$(cat "$TEST_TEMP_DIR/s1.md" 2>/dev/null)" "2 requirement(s): RQFLAG-1, RQPRNT-1; 1 limit(s): RQCODE-1"
 
 # The second run on the same records: the writing call sees them in the reply form.
@@ -166,7 +166,7 @@ ISSUE5="$(jq -c '.body = "Some context first.\n\n- R1: Add a --flag option.\n\nP
 W=('LOOP_COMPLETE' $'RQPRNT-1: open — Print its value in hex when set.') C=('LOOP_COMPLETE')
 _r="$(_go "$A5" "$ISSUE5")"
 assert_eq "[IR5] a changed body: a new text record, the old one superseded" "HYTEXT-1 superseded|HYTEXT-2 current" \
-    "$(jq -r '[.records[] | select(.kind == "issue-text") | "\(.id) \(.state)"] | join("|")' "$A5/hydrate-records.json" 2>/dev/null)"
+    "$(jq -r '[.records[] | select(.kind == "issue-text") | "\(.id) \(.state)"] | join("|")' "$A5/hydrate-output.json" 2>/dev/null)"
 assert_eq "[IR5] a requirement whose words are still in the issue is left as it is (its source still names those words; its statuses still count)" "open|HYTEXT-1:2|1" \
     "$(_rec '.records[] | select(.id == "RQFLAG-1") | "\(.state)|\(.fields.source | join(","))|\(.history | length)"' "$A5")"
 assert_contains "[IR5] one whose words are gone is owed a move: left alone, asked again, naming it" "$(_prompt 2)" "RQPRNT-1 is owed"

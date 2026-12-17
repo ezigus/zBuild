@@ -64,12 +64,12 @@ export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 : > "$ZBUILD_EVENTS_JSONL"
 
-# Synthesize the build-summary.json the way the build plugin produces it after
+# Synthesize the build-output.json the way the build plugin produces it after
 # #1832/#2366: the summary object, then outcome=pass added with the engine's
 # writer (stage_result_add), data.build_kind=empty_diff.
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
-SUMMARY_FIXTURE="$ZBUILD_STATE_DIR/artifacts/build-summary.json"
+SUMMARY_FIXTURE="$ZBUILD_STATE_DIR/artifacts/build-output.json"
 cat > "$SUMMARY_FIXTURE" <<'EOF'
 {
   "schema_version": 4,
@@ -93,12 +93,12 @@ stage_result_add "$SUMMARY_FIXTURE" pass "build_complete_no_changes"
 # [SPEC-2] After #1832, build reports pass (not empty_diff) when done_sentinel +
 # 0 files; #2366: the word is the contract-3 outcome.
 verdict_from_json=$(jq -r '.outcome' "$SUMMARY_FIXTURE")
-assert_eq "[SPEC-2] build-summary.json outcome=pass (empty_diff resting-point uses pass+kind)" \
+assert_eq "[SPEC-2] build-output.json outcome=pass (empty_diff resting-point uses pass+kind)" \
     "pass" "$verdict_from_json"
 
 # [SPEC-2] data.build_kind carries the "empty_diff" signal.
 kind_from_json=$(jq -r '.data.build_kind // ""' "$SUMMARY_FIXTURE")
-assert_eq "[SPEC-2] build-summary.json data.build_kind=empty_diff" "empty_diff" "$kind_from_json"
+assert_eq "[SPEC-2] build-output.json data.build_kind=empty_diff" "empty_diff" "$kind_from_json"
 
 # [SPEC-3] the engine reads the empty_diff resting point as a stage that
 # finished (disposition complete) — #2366: from the outcome, not a field.
@@ -136,7 +136,7 @@ print_test_section "4. inert_build false-completion guard — new format (#1832)
 # [SPEC-7 is in build-false-completion-guard-test.sh]
 # Here we verify the new build-summary format for the inert_build case:
 # verdict=fail + disposition=complete (#2187) + data.build_kind=inert_build
-INERT_FIXTURE="$ZBUILD_STATE_DIR/artifacts/build-summary.json"
+INERT_FIXTURE="$ZBUILD_STATE_DIR/artifacts/build-output.json"
 cat > "$INERT_FIXTURE" <<'EOF'
 {
   "schema_version": 4,

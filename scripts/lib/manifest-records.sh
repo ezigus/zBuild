@@ -303,3 +303,14 @@ zb_manifest_records_outputs_v() {
     done < "$2"
     return 0
 }
+
+# _inputs_verdict_only <file> — rc 0 when a stage's one output file holds its
+# verdict alone (#2754): whole (one object, its last byte `}`) and no records
+# part, so it holds no records — a try that wrote none. Anything else, cut
+# short or damaged included, is a records file its reader judges. Read by
+# the shell, no process.
+_inputs_verdict_only() {
+    local _ivo=""; IFS= read -r -d '' _ivo < "$1" || true
+    _ivo="${_ivo%"${_ivo##*[![:space:]]}"}"
+    [[ "$_ivo" == '{"output":1,'*'}' && "$_ivo" != *'"by":'* && "$_ivo" != *'"records":'* ]]
+}

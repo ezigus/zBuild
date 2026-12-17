@@ -90,7 +90,7 @@ _ia_inputs() {   # <dir>
 }
 _ia_inputs "$IN"
 zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-zb_test_stage_index "$S/stage-inputs.json" "intake_records=$IN/intake-records.json" "intake_result=$IN/intake-result.json" "design_records=$IN/design-records.json" "test_results=$IN/test-results.json"
+zb_test_stage_index "$S/stage-inputs.json" "intake_records=$IN/intake-output.json" "intake_result=$IN/intake-output.json" "design_records=$IN/design-output.json" "test_results=$IN/test-output.json"
 export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
 _ia() { : > "$PROMPT"; ( cd "$G" && issue_acceptance_run issue-acceptance "$S/pipeline-state.json" ) >/dev/null 2>&1; }
 ANSWER='RQLINE-1: holds — each line is printed once'
@@ -117,7 +117,7 @@ unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS
 # The change a lens finding is about (audit D5/F22).
 zb_test_change_record "$LA" core/a.sh > /dev/null
 # The lens's findings that stand, by message (#2679: its records).
-_standing() { jq -r --arg m "$_MSG" '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and (.text | contains($m)))] | length' "$LA/lens-correctness-records.json" 2>/dev/null; }
+_standing() { jq -r --arg m "$_MSG" '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and (.text | contains($m)))] | length' "$LA/lens-correctness-output.json" 2>/dev/null; }
 _lens() {
     : > "$PROMPT"
     ( cd "$G" && export ZBUILD_CURRENT_STAGE=lens-correctness
@@ -167,7 +167,7 @@ printf '{}' > "$N/pipeline-state.json"
 _ia_inputs "$NIN"
 printf '%s\n' 'diff --git a/p.sh b/p.sh' '+PATCH_LINE_ADDED' > "$NIN/diff.patch"
 zb_test_change_record "$NIN" > /dev/null
-zb_test_stage_index "$N/stage-inputs.json" "intake_records=$NIN/intake-records.json" "intake_result=$NIN/intake-result.json" "design_records=$NIN/design-records.json" "diff_patch=$NIN/diff.patch"
+zb_test_stage_index "$N/stage-inputs.json" "intake_records=$NIN/intake-output.json" "intake_result=$NIN/intake-output.json" "design_records=$NIN/design-output.json" "diff_patch=$NIN/diff.patch"
 ANSWER='RQLINE-1: holds — each line is printed once'
 ( export ZBUILD_STAGE_INPUTS="$N/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$NA" ZBUILD_REPO_ROOT="$N"
   cd "$N" && issue_acceptance_run issue-acceptance "$N/pipeline-state.json" ) >/dev/null 2>&1

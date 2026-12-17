@@ -140,12 +140,12 @@ assert_eq "[SPEC-5] empty_diff_legitimate still fails an ABSENT output (rc 1)" "
 
 # ── SPEC-6/7: the real build manifest, not a fixture ──────────────────────────
 # Production check: build declares empty_diff_legitimate and two required
-# outputs — diff.patch (non-primary, legitimately empty) and build-summary.json
+# outputs — diff.patch (non-primary, legitimately empty) and build-output.json
 # (primary). The empty diff must pass; an empty summary must not.
 BUILD_PLUGIN="$REPO_ROOT/plugins/agent/build"
 if [[ -f "$BUILD_PLUGIN/manifest.yaml" ]]; then
     : > "$STATE_DIR/artifacts/diff.patch"
-    echo '{"verdict":"pass"}' > "$STATE_DIR/artifacts/build-summary.json"
+    echo '{"verdict":"pass"}' > "$STATE_DIR/artifacts/build-output.json"
     # ADR-055 §9 (#2000): build now declares a required summary output too.
     printf '## build — pass\n\n- staged by fixture\n' > "$STATE_DIR/artifacts/build-summary.md"
     set +e
@@ -154,12 +154,12 @@ if [[ -f "$BUILD_PLUGIN/manifest.yaml" ]]; then
     set -e
     assert_eq "[SPEC-6] real build plugin: empty diff.patch + written summary passes" "0" "$rc"
 
-    : > "$STATE_DIR/artifacts/build-summary.json"
+    : > "$STATE_DIR/artifacts/build-output.json"
     set +e
     scan_plugin_outputs "$BUILD_PLUGIN" "$STATE_FILE" build 2>/dev/null
     rc=$?
     set -e
-    assert_eq "[SPEC-7] real build plugin: zero-byte primary build-summary.json fails" "1" "$rc"
+    assert_eq "[SPEC-7] real build plugin: zero-byte primary build-output.json fails" "1" "$rc"
 
     # [SPEC-11] (#1832, ADR-054 §6): lifecycle enforcement accepts verdict=fail (the new
     # encoding for inert_build). scan_plugin_outputs checks artifact presence, not verdict
@@ -167,7 +167,7 @@ if [[ -f "$BUILD_PLUGIN/manifest.yaml" ]]; then
     # so this is a guard: primary artifact present with any non-empty verdict JSON passes.
     # shellcheck source=../../scripts/lib/stage-result.sh
     source "$REPO_ROOT/scripts/lib/stage-result.sh"
-    stage_result_write "$STATE_DIR/artifacts/build-summary.json" broken "inert build" \
+    stage_result_write "$STATE_DIR/artifacts/build-output.json" broken "inert build" \
         '{"build_kind":"inert_build"}' >/dev/null
     set +e
     scan_plugin_outputs "$BUILD_PLUGIN" "$STATE_FILE" build 2>/dev/null

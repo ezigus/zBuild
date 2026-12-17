@@ -51,18 +51,18 @@ _design() {
     local r=$'DSREPT: proposed — the report carries a v2 verdict\ntype: spec\ntag: code\nrequirements: RQREPT-1\nparts: When: the report is written\nparts: Then: it carries a v2 verdict'
     [[ "${1:-}" == with ]] && r+="$(_supr tests/old-test.sh '[SPEC-3]' "\`verdict\` is now the v2 result's status key, not a merge decision")$(_supr /etc/passwd '[SPEC-9]' "absolute — refused")$(_supr ../outside-test.sh '[SPEC-8]' "traversal — refused")"
     [[ "${2:-}" == more ]] && r+="$(_supr tests/other-test.sh '[SPEC-4]' "a second record")"
-    rm -f "$D/design-records.json"
+    rm -f "$D/design-output.json"
     zb_test_design "$D" "$r" > /dev/null || echo "fixture: design refused the records" >&2
     return 0
 }
 
 print_test_section "S1: the records"
 _design with
-_sup="$(acceptance_list_supersedes "$D/design-records.json" 2>/dev/null)"
+_sup="$(acceptance_list_supersedes "$D/design-output.json" 2>/dev/null)"
 assert_eq "[S1] one listed check, as path<TAB>tag<TAB>why" \
     $'tests/old-test.sh\t[SPEC-3]\t`verdict` is now the v2 result\'s status key, not a merge decision' "$_sup"
 _design
-assert_eq "[S1] no block → nothing" "" "$(acceptance_list_supersedes "$D/design-records.json" 2>/dev/null)"
+assert_eq "[S1] no block → nothing" "" "$(acceptance_list_supersedes "$D/design-output.json" 2>/dev/null)"
 
 # _author — run test-author with a stubbed loop that records its prompt and args.
 _author() {
@@ -81,7 +81,7 @@ _author() {
 }
 
 _design with more
-assert_contains "[S6] a second supersedes block is read too" "$(acceptance_list_supersedes "$D/design-records.json" 2>/dev/null)" "tests/other-test.sh"
+assert_contains "[S6] a second supersedes block is read too" "$(acceptance_list_supersedes "$D/design-output.json" 2>/dev/null)" "tests/other-test.sh"
 
 print_test_section "S2/S3: test-author with a supersedes block"
 _design with; _author

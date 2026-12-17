@@ -122,7 +122,7 @@ chmod +x "$DRIVER"
 DISPATCH_LOG="$TEST_TEMP_DIR/dispatch.log"
 bash "$DRIVER" "$REPO_ROOT" "$STATE_FILE" \
     "$REPO_ROOT/plugins/agent/test-author" "$PROBE" >"$DISPATCH_LOG" 2>&1
-_res() { jq -r "$1" "$ART/test-author-result.json" 2>/dev/null || echo MISSING; }
+_res() { jq -r "$1" "$ART/test-author-output.json" 2>/dev/null || echo MISSING; }
 
 # ─── SPEC-1: the router is present where production dispatches the stage ────
 print_test_section "SPEC-1: the dispatched stage does not report 'no router available'"
@@ -131,7 +131,7 @@ assert_eq "[SPEC-1][guard] the dispatch shell had no route_to_model of its own" 
     "absent" "$(cat "$PROBE" 2>/dev/null || echo MISSING)"
 
 assert_file_exists "[SPEC-1][guard] the dispatch wrote a result at all" \
-    "$ART/test-author-result.json"
+    "$ART/test-author-output.json"
 
 if [[ "$(_res '.reason')" == *"no router available"* ]]; then
     assert_fail "[SPEC-1][guard] the dispatched stage does not report 'no router available'" \

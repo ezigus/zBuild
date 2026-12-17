@@ -67,7 +67,7 @@ assert_eq "[IT1] an empty text has no parts" "[]" "$_p"
 # ── IT2 ──────────────────────────────────────────────────────────────────────
 _issue="$(jq -nc --arg b "$_body" '{title: "Add a flag", body: $b, comments: [
     {id: "C1", author: {login: "ann"}, authorAssociation: "OWNER", body: "Also: print it in hex."}]}')"
-F="$TEST_TEMP_DIR/intake-records.json" H="$TEST_TEMP_DIR/hydrate-records.json"
+F="$TEST_TEMP_DIR/intake-output.json" H="$TEST_TEMP_DIR/hydrate-output.json"
 _hw() { ( export ZBUILD_CURRENT_STAGE=hydrate; _hydrate_texts_write "$H" "$1" ) && _ireq_rejudge_write "$F" "$H"; }
 _rc=0; _hw "$_issue" || _rc=$?
 assert_eq "[IT2] the issue's text: its body, its title the first part; never a comment (no stage reads them)" \
@@ -122,7 +122,7 @@ assert_eq "[IT6] ...and findings about its records stop the run" "yes" "$(grep -
 # this one past macOS's 1 MiB for them all) still reaches jq: never as one.
 _big="$(printf 'A line of the issue, long enough to count. %.0s' $(seq 1 26000))"
 _tbp=""; _hydrate_parts_v _tbp "$_big"
-F7="$TEST_TEMP_DIR/big-records.json"; _rc=0
+F7="$TEST_TEMP_DIR/big-output.json"; _rc=0
 ( export ZBUILD_CURRENT_STAGE=hydrate; _hydrate_texts_write "$F7" "$(jq -Rsc '{title: "Big", body: .}' <<< "$_big")" ) || _rc=$?
 assert_eq "[IT7] a body of $(( ${#_big} / 1024 )) KiB is written: rc 0, its text kept whole" "0|1|$(( $(jq 'length' <<< "$_tbp") + 1 ))" \
     "$_rc|$(jq '[.records[] | select(.kind == "issue-text")] | length' "$F7" 2>/dev/null)|$(jq '[.records[] | select(.kind == "issue-text")][0].fields.parts | length' "$F7" 2>/dev/null)"

@@ -105,7 +105,7 @@ assert_file_exists "lens-security.json artifact created after the security lens"
 
 # Assert at least one finding exists (#2679: in its records)
 if [[ -f "$findings_file" ]]; then
-    finding_count="$(jq '[.records // [] | .[] | select(.kind == "finding")] | length' "${findings_file%.json}-records.json" 2>/dev/null || echo 0)"
+    finding_count="$(jq '[.records // [] | .[] | select(.kind == "finding")] | length' "${findings_file%.json}-output.json" 2>/dev/null || echo 0)"
     assert_gt "lens-security.json has at least 1 finding" "$finding_count" "0"
 fi
 

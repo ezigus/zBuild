@@ -61,7 +61,7 @@ state_dir="$fx/state"
 mkdir -p "$state_dir/artifacts"
 printf 'PRIOR DESIGN — the acceptance contract from the earlier attempt.\n' > "$state_dir/artifacts/design.md"
 printf '{"schema_version":1,"goal":"prior plan goal"}\n' > "$state_dir/artifacts/plan.json"
-printf '{"schema_version":4,"verdict":"empty_diff","files_changed":["app.txt"]}\n' > "$state_dir/artifacts/build-summary.json"
+printf '{"schema_version":4,"verdict":"empty_diff","files_changed":["app.txt"]}\n' > "$state_dir/artifacts/build-output.json"
 
 # ─── T1: snapshot the artifact area onto the state branch ─────────────────────
 _artifact_persist_snapshot "$state_dir" "$ISSUE" "$fx"
@@ -110,7 +110,7 @@ unset ZBUILD_CYCLE_ITER ZBUILD_CYCLE_FEEDBACK_DIR ZBUILD_RESTORED_ARTIFACTS_DIR
 export ZBUILD_STATE_DIR="$runner_ws/state"
 mkdir -p "$ZBUILD_STATE_DIR/artifacts"
 # A file this run already wrote is newer: hydrate keeps it.
-printf 'THIS RUN build summary\n' > "$ZBUILD_STATE_DIR/artifacts/build-summary.json"
+printf 'THIS RUN build summary\n' > "$ZBUILD_STATE_DIR/artifacts/build-output.json"
 _hydrate_put_back "$restored_root/artifacts" "$ZBUILD_STATE_DIR/artifacts"
 
 got_design="$(_read_prior_output "design.md")"
@@ -119,7 +119,7 @@ got_plan="$(_read_prior_output "plan.json")"
 assert_contains "T4 the seam reads the earlier run's plan.json" "$got_plan" "prior plan goal"
 
 # ─── T5: a file the run already has is kept ──────────────────────────────────
-got_bs="$(_read_prior_output "build-summary.json")"
+got_bs="$(_read_prior_output "build-output.json")"
 assert_contains "T5 this run's own output is not overwritten by an earlier run's" "$got_bs" "THIS RUN build summary"
 
 # ─── T6: absent state branch → restore no-op, seam falls through to empty ──────

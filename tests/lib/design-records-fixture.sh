@@ -3,7 +3,7 @@
 # them (#2678): made by design's own reply path — a reply in the record form,
 # taken by the shared take and held to design's rules — never by hand.
 #
-#   zb_test_design <artifact_dir> [reply] — <artifact_dir>/design-records.json
+#   zb_test_design <artifact_dir> [reply] — <artifact_dir>/design-output.json
 #       from the reply (or stdin), added to what the file holds; prints its
 #       path. rc 1, saying why on stderr, when design's take refuses it.
 #
@@ -38,20 +38,20 @@ zb_test_design() {
       source "$root/scripts/lib/record-reply.sh" >/dev/null 2>&1 || exit 1
       source "$root/scripts/lib/unclear.sh" >/dev/null 2>&1 || exit 1
       source "$root/plugins/agent/design/lib/records.sh" >/dev/null 2>&1 || exit 1
-      _DCK_ID_PREFIX=DS _DESIGN_RECF="$dir/design-records.json" _DESIGN_ISSUE="${ZB_TEST_ISSUE:-}"
+      _DCK_ID_PREFIX=DS _DESIGN_RECF="$dir/design-output.json" _DESIGN_ISSUE="${ZB_TEST_ISSUE:-}"
       # What a question is about (audit D5/F22): the issue's texts, from
       # hydrate's records beside intake's (in <dir>, or beside
       # ZB_TEST_INTAKE_RECORDS), as zb_test_requirements writes them (audit D2/D3).
-      _DESIGN_TEXTSF="$dir/hydrate-records.json"
-      [[ -n "${ZB_TEST_INTAKE_RECORDS:-}" ]] && _DESIGN_TEXTSF="${ZB_TEST_INTAKE_RECORDS%/*}/hydrate-records.json"
+      _DESIGN_TEXTSF="$dir/hydrate-output.json"
+      [[ -n "${ZB_TEST_INTAKE_RECORDS:-}" ]] && _DESIGN_TEXTSF="${ZB_TEST_INTAKE_RECORDS%/*}/hydrate-output.json"
       _zt_ids=""
       [[ -s "$_DESIGN_RECF" ]] && _zt_ids="$(jq -r '[.records[] | select(.state != "removed" and .state != "closed") | .id] | join(" ")' "$_DESIGN_RECF")"
       _zt_m="$(zb_rec_message engine design "$_zt_ids" "" "$_DESIGN_RECF")" || exit 1
       _ZT_REPLY="$reply"; _zt_ask() { printf '%s\n' "$_ZT_REPLY"; }
       zb_rec_reply_take "$_DESIGN_RECF" "$_zt_m" "$(_design_stage_json)" _zt_ask p _design_hold > /dev/null \
           || { printf 'zb_test_design: design refused the reply: %s\n' "${_ZB_REC_TAKE_WHY:-}" >&2; exit 1; } ) || return 1
-    [[ -s "$dir/design-records.json" ]] || return 1
-    printf '%s\n' "$dir/design-records.json"
+    [[ -s "$dir/design-output.json" ]] || return 1
+    printf '%s\n' "$dir/design-output.json"
 }
 
 zb_test_design_specs() {

@@ -54,8 +54,8 @@ _idx() {
 D="$TEST_TEMP_DIR/out/artifacts"; mkdir -p "$D"
 printf '# notes\nnothing here\n' > "$D/hydrate-summary.md"
 printf '# D\n```acceptance\nSPEC-1[code]: x\n```\n' > "$D/design-summary.md"
-printf '{"steps":[{"id":"s1"}],"goal":"g"}\n' > "$D/merge-result.json"
-printf '{"result_contract":3,"outcome":"pass","reason":"x"}\n' > "$D/test-results.json"
+printf '{"steps":[{"id":"s1"}],"goal":"g"}\n' > "$D/merge-output.json"
+printf '{"output":1,"outcome":"pass","reason":"x"}\n' > "$D/test-output.json"
 _idx "$TEST_TEMP_DIR/idx.json" "$D" "hydrate design merge test"
 assert_eq "[setup] the writer hands on all four" "4" "$(jq '.inputs | length' "$TEST_TEMP_DIR/idx.json")"
 export ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx.json"
@@ -63,7 +63,7 @@ export ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx.json"
 # ── C1 / C2 / C3 ─────────────────────────────────────────────────────────────
 assert_eq "[C1] the output holding an acceptance block is found by content" "$D/design-summary.md" \
     "$(earlier_output_with_text '^```acceptance')"
-assert_eq "[C2] the JSON output with work items is found by content" "$D/merge-result.json" \
+assert_eq "[C2] the JSON output with work items is found by content" "$D/merge-output.json" \
     "$(earlier_output_with_json '(.steps | type) == "array"')"
 earlier_output_with_text '^NOTHING-MATCHES' >/dev/null; _rc=$?
 assert_eq "[C3] nothing matches: rc 1" "1" "$_rc"
@@ -89,7 +89,7 @@ _c5="$( unset ZBUILD_STAGE_INPUTS ZBUILD_STATE_DIR
     _test_hydrate_run >/dev/null 2>&1   # hydrate reads the issue (audit D2/D3)
     intake_run intake "$STATE_FILE" >/dev/null 2>&1
     earlier_issue_text "$ARTIFACT_DIR" 2>/dev/null
-    printf '\nINTAKE-COPY:%s\n' "$(jq -r '.data.issue_text // "none" | if . == "none" then . else "a copy" end' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)" )"
+    printf '\nINTAKE-COPY:%s\n' "$(jq -r '.data.issue_text // "none" | if . == "none" then . else "a copy" end' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)" )"
 assert_contains "[C5] the issue text, read from hydrate's records by what they hold" "$_c5" $'C5 title\n\nC5-ISSUE-BODY-MARKER the body as written'
 assert_contains "[C5] ...and intake's result carries no copy of it" "$_c5" "INTAKE-COPY:none"
 
@@ -102,7 +102,7 @@ ZBUILD_STAGE_INPUTS="" ZBUILD_STATE_DIR="" ZBUILD_ARTIFACT_DIR="" earlier_issue_
 # In index order: a JSON output, one emptied and one gone after the index was
 # written, then three text outputs — the first by index order last by name.
 E="$TEST_TEMP_DIR/c9/artifacts"; mkdir -p "$E"
-printf '{"x":"file 9 took 1s"}\n' > "$E/lint-result.json"
+printf '{"x":"file 9 took 1s"}\n' > "$E/lint-gate-output.json"
 printf 'x\n' > "$E/persist-errors.log"; printf 'x\n' > "$E/hydrate-errors.log"
 printf 'first\nfile 1 took 2s\n' > "$E/test-timing.log"
 printf 'file 3 took 1s\n' > "$E/teardown-summary.md"
@@ -129,8 +129,8 @@ assert_eq "[C8] an empty issue text is not found: rc 1" "1" "$_rc8"
 E="$TEST_TEMP_DIR/c10/artifacts"; mkdir -p "$E"
 # TMPDIR is this test's own folder: what is left in it is this test's.
 _C10_TMP="$TEST_TEMP_DIR/c10-tmp"; mkdir -p "$_C10_TMP"; _OLD_TMPDIR="${TMPDIR-}"; export TMPDIR="$_C10_TMP"
-printf '{"x":1}\n' > "$E/hydrate-result.json"; printf '{"y":2}\n' > "$E/lint-result.json"
-printf '{"z":3}\n' > "$E/mutation-result.json"; printf '{"w":4}\n' > "$E/persist-result.json"
+printf '{"x":1}\n' > "$E/hydrate-output.json"; printf '{"y":2}\n' > "$E/lint-gate-output.json"
+printf '{"z":3}\n' > "$E/mutation-gate-output.json"; printf '{"w":4}\n' > "$E/persist-output.json"
 # The work plan is design's records (#2678), by design's own reply path.
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
@@ -138,12 +138,12 @@ for _c10x in d e; do
     cp "$(ZBUILD_RUN_ID=c10 ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/c10-$_c10x" $'DSPLAN: proposed — the plan\ntype: title')" "$TEST_TEMP_DIR/c10-$_c10x.json"
 done
 # Design's records, and the same again in a later stage's records file.
-cp "$TEST_TEMP_DIR/c10-d.json" "$E/design-records.json"; cp "$TEST_TEMP_DIR/c10-e.json" "$E/test-author-records.json"
+cp "$TEST_TEMP_DIR/c10-d.json" "$E/design-output.json"; cp "$TEST_TEMP_DIR/c10-e.json" "$E/test-author-output.json"
 printf 'text\n' > "$E/persist-summary.md"
 _idx "$TEST_TEMP_DIR/idx10.json" "$E" "test-author design persist mutation-gate lint-gate hydrate"
 # After the index: one output gone, one broken.
-mv "$E/mutation-result.json" "$TEST_TEMP_DIR/c10-gone.json"; printf 'not json {\n' > "$E/persist-result.json"
-_DR="$E/design-records.json" _DRS="$E/design-records.json $E/test-author-records.json"
+mv "$E/mutation-gate-output.json" "$TEST_TEMP_DIR/c10-gone.json"; printf 'not json {\n' > "$E/persist-output.json"
+_DR="$E/design-output.json" _DRS="$E/design-output.json $E/test-author-output.json"
 _C10_N="$TEST_TEMP_DIR/c10.jq"; : > "$_C10_N"
 jq() { printf 'x\n' >> "$_C10_N"; command jq "$@"; }
 _c10="$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx10.json" earlier_output_with_json '(.records // []) | any(.kind == "design-part")')"

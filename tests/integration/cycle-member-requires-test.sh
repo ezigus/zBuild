@@ -71,8 +71,8 @@ cat >> "$PLUGINS_ROOT/agent/test-author/manifest.yaml" <<'MF'
     format: text
     required: false
   - id: test_author_records
-    path: ${artifact_dir}/test-author-records.json
-    type: records.json@2
+    path: ${artifact_dir}/test-author-output.json
+    type: stage-output.json@1
     format: json
     required: false
 records:
@@ -83,8 +83,8 @@ sed -i.bak 's/^id_prefix: .*/id_prefix: TA/' "$PLUGINS_ROOT/agent/test-author/ma
 # design keeps its parts as records, as the real design does.
 cat >> "$PLUGINS_ROOT/agent/design/manifest.yaml" <<'MF'
   - id: design_records
-    path: ${artifact_dir}/design-records.json
-    type: records.json@2
+    path: ${artifact_dir}/design-output.json
+    type: stage-output.json@1
     format: json
     required: false
 records:
@@ -105,21 +105,21 @@ test_author_run() {
     # names its try), so the engine runs it again; the second passes.
     if [[ " ${TA_MOVES:-} " == *" ${ZBUILD_CYCLE_ITER:-0} "* && "${ZBUILD_STAGE_TRY:-1}" == 1 ]]; then
         printf 'try %s\n' "${ZBUILD_STAGE_TRY:-1}" > "$art/test-author-work.txt"
-        stage_result_write "$art/test-author-result.json" timed_out "the author did not finish"
+        stage_result_write "$art/test-author-output.json" timed_out "the author did not finish"
         return 1
     fi
     # TA_SAME: a try cut off that changed nothing, the same every time.
     if [[ " ${TA_SAME:-} " == *" ${ZBUILD_CYCLE_ITER:-0} "* ]]; then
-        stage_result_write "$art/test-author-result.json" timed_out "the author did not finish"
+        stage_result_write "$art/test-author-output.json" timed_out "the author did not finish"
         return 1
     fi
     if [[ " ${TA_FAILS:-} " == *" ${ZBUILD_CYCLE_ITER:-0} "* ]]; then
         zb_test_turn "$art" test-author open test
-        stage_result_write "$art/test-author-result.json" fail "no tests written this round"
+        stage_result_write "$art/test-author-output.json" fail "no tests written this round"
         return 1
     fi
     zb_test_turn "$art" test-author make test
-    stage_result_write "$art/test-author-result.json" pass "tests written"
+    stage_result_write "$art/test-author-output.json" pass "tests written"
 }
 PLUG
 mock_plugin_factory "build" agent 0 "" >/dev/null
@@ -127,8 +127,8 @@ mock_plugin_factory "build" agent 0 "" >/dev/null
 sed -i.bak 's/^id_prefix: .*/id_prefix: BU/' "$PLUGINS_ROOT/agent/build/manifest.yaml"
 cat >> "$PLUGINS_ROOT/agent/build/manifest.yaml" <<'MF'
   - id: build_records
-    path: ${artifact_dir}/build-records.json
-    type: records.json@2
+    path: ${artifact_dir}/build-output.json
+    type: stage-output.json@1
     format: json
     required: false
 records:
@@ -142,11 +142,11 @@ build_run() {
     if [[ " ${BUILD_FAILS:-} " == *" ${ZBUILD_CYCLE_ITER:-0} "* ]]; then
         # What failed is the tests: build's finding waits on their maker.
         zb_test_turn "$art" build open test
-        stage_result_write "$art/build-result.json" fail "the build did not pass"
+        stage_result_write "$art/build-output.json" fail "the build did not pass"
         return 1
     fi
     zb_test_turn "$art" build make change
-    stage_result_write "$art/build-result.json" pass "built"
+    stage_result_write "$art/build-output.json" pass "built"
 }
 PLUG
 zb_test_stages "$PLUGINS_ROOT"   # their stage files, from the manifests as they now are (ADR-078)
@@ -183,7 +183,7 @@ _go() {
     : > "$EVENTS_JSONL"; rm -rf "${RSTATE:?}"; mkdir -p "$RSTATE/artifacts"
     # Each run reads its own template's records lists, not the last one loaded here.
     unset ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN; _TPL_STAGES=(); _TPL_CYCLES=()
-    local _dp=""; ZBUILD_RUN_ID=req ZBUILD_STAGE_TRY=1 zb_rec_new_v _dp "$RSTATE/artifacts/design-records.json" design design-part DSFLAG "the flag prints its value" > /dev/null
+    local _dp=""; ZBUILD_RUN_ID=req ZBUILD_STAGE_TRY=1 zb_rec_new_v _dp "$RSTATE/artifacts/design-output.json" design design-part DSFLAG "the flag prints its value" > /dev/null
     _run_env _run_pipeline
 }
 # _ran <member> <round> — dispatches of <member> in <round>, from the engine's events.
@@ -301,8 +301,8 @@ print_test_section "a member not run again this round"
 mock_plugin_factory "lint" agent 0 "" >/dev/null
 cat >> "$PLUGINS_ROOT/agent/lint/manifest.yaml" <<'MF'
   - id: lint_records
-    path: ${artifact_dir}/lint-records.json
-    type: records.json@2
+    path: ${artifact_dir}/lint-output.json
+    type: stage-output.json@1
     format: json
     required: false
 records:
@@ -315,14 +315,14 @@ lint_run() {
     local art; art="$(dirname "$2")/artifacts"; mkdir -p "$art"
     source "$STAGE_RESULT_LIB"; source "${STAGE_RESULT_LIB%/scripts/lib/stage-result.sh}/tests/lib/record-fixtures.sh"
     zb_test_turn "$art" lint
-    stage_result_write "$art/lint-result.json" pass "linted"
+    stage_result_write "$art/lint-gate-output.json" pass "linted"
 }
 PLUG
 mock_plugin_factory "check" agent 0 "" >/dev/null
 cat >> "$PLUGINS_ROOT/agent/check/manifest.yaml" <<'MF'
   - id: check_records
-    path: ${artifact_dir}/check-records.json
-    type: records.json@2
+    path: ${artifact_dir}/check-output.json
+    type: stage-output.json@1
     format: json
     required: false
 records:
@@ -338,10 +338,10 @@ check_run() {
         # It finishes (rc 0), its finding open: it runs in round 2 only
         # because that finding waits on it once build answers (never because it broke).
         zb_test_turn "$art" check open change
-        stage_result_write "$art/check-result.json" fail "not yet"; return 0
+        stage_result_write "$art/check-output.json" fail "not yet"; return 0
     fi
     zb_test_turn "$art" check
-    stage_result_write "$art/check-result.json" pass "checked"
+    stage_result_write "$art/check-output.json" pass "checked"
 }
 PLUG
 # build makes a change in round 1, which check judges; check's finding waits
@@ -352,11 +352,11 @@ build_run() {
     source "$STAGE_RESULT_LIB"; source "${STAGE_RESULT_LIB%/scripts/lib/stage-result.sh}/tests/lib/record-fixtures.sh"
     if [[ "${ZBUILD_CYCLE_ITER:-0}" -ge 2 ]]; then
         zb_test_turn "$art" build
-        stage_result_write "$art/build-result.json" pass "nothing to change" '{"build_kind":"empty_diff"}'
+        stage_result_write "$art/build-output.json" pass "nothing to change" '{"build_kind":"empty_diff"}'
         return 0
     fi
     zb_test_turn "$art" build make change
-    stage_result_write "$art/build-result.json" pass "built"
+    stage_result_write "$art/build-output.json" pass "built"
 }
 PLUG
 zb_test_stages "$PLUGINS_ROOT"

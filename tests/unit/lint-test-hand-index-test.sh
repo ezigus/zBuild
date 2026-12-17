@@ -53,7 +53,7 @@ _rc=0; _out="$(bash "$LINT" "$R2b" 2>&1)" || _rc=$?
 assert_eq "[HI2] an index patched in place by jq is refused" "1" "$_rc"
 assert_contains "[HI2] ...naming it" "$_out" "x-test.sh:2"
 
-R3="$(_root helper 'zb_test_stage_index "$S/stage-inputs.json" "design_records=$A/design-records.json"
+R3="$(_root helper 'zb_test_stage_index "$S/stage-inputs.json" "design_records=$A/design-output.json"
 zb_test_index_dir "$A"
 jq -r ".inputs.design_records" "$ZBUILD_STAGE_INPUTS"
 # a comment may say {"inputs":{}} is what the writer makes')"

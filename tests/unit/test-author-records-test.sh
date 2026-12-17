@@ -54,7 +54,7 @@ source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 
 ART="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ART"
-R="$ART/test-author-records.json"
+R="$ART/test-author-output.json"
 export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
 # The contract's SPECs: what a finding of its own checks is about, with no test record of its file.
 _TA_SPEC_IDS=" DSSPEC-1 DSSPEC-2 "
@@ -94,12 +94,12 @@ assert_eq "[TR3] a cut-off try changes none of its records" "TAREC-4|open|design
 # ── TR4 ──────────────────────────────────────────────────────────────────────
 # test's records, by test's own writer: one failing check.
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
-_test_write_result "$ART/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+_test_write_result "$ART/test-output.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file":"tests/unit/lock-test.sh","reason":"x","points_at":[],"finished":true,"checks":[{"check":"LOCK-1","detail":"held"},{"check":"LOCK-2","detail":"held"},{"check":"LOCK-3","detail":"held"}]}]' >/dev/null 2>&1
-_test_records_write test "$ART" "$ART/test-results.json"
-_id1="$(jq -r '.records[] | select(.fields.check == "LOCK-1") | .id' "$ART/test-records.json")"
-_id2="$(jq -r '.records[] | select(.fields.check == "LOCK-2") | .id' "$ART/test-records.json")"
-_id3="$(jq -r '.records[] | select(.fields.check == "LOCK-3") | .id' "$ART/test-records.json")"
+_test_records_write test "$ART" "$ART/test-output.json"
+_id1="$(jq -r '.records[] | select(.fields.check == "LOCK-1") | .id' "$ART/test-output.json")"
+_id2="$(jq -r '.records[] | select(.fields.check == "LOCK-2") | .id' "$ART/test-output.json")"
+_id3="$(jq -r '.records[] | select(.fields.check == "LOCK-3") | .id' "$ART/test-output.json")"
 # ── TR6 ──────────────────────────────────────────────────────────────────────
 assert_eq "[TR6] its records take a code of their own, not its routed outputs' TAFND" "0" "$(jq '[.records[] | select(.id | startswith("TAFND-"))] | length' "$R")"
 
@@ -172,7 +172,7 @@ git -C "$R11" add -A && git -C "$R11" commit --quiet -m base
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 zb_test_design "$A11" $'DSFLAG: proposed — the flag parses\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: it runs\nparts: Then: it is set\n\nDSFLAG: proposed — its value prints\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: it runs\nparts: Then: it prints' > /dev/null
-_tr11() { jq -r '[.records[]? | select(.kind == "test") | "\(.fields.file)|\(.state)|\(.fields.requirements | join(","))|\(.fields.type)"] | join(";")' "$A11/test-author-records.json" 2>/dev/null; }
+_tr11() { jq -r '[.records[]? | select(.kind == "test") | "\(.fields.file)|\(.state)|\(.fields.requirements | join(","))|\(.fields.type)"] | join(";")' "$A11/test-author-output.json" 2>/dev/null; }
 ( export ZBUILD_REPO_ROOT="$R11" ZBUILD_ISSUE="$_iss"; _TA_ANSWERS=(); _TA_REC_LINES=(); _ta_records_write "$A11" all )
 assert_eq "[TR11] a test record for each test file, naming the SPECs it proves" \
     "tests/unit/flag-test.sh|written|DSFLAG-1,DSFLAG-2|test-file;tests/unit/print-test.sh|written|DSFLAG-2|test-file" "$(_tr11)"

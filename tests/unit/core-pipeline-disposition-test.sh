@@ -183,10 +183,10 @@ assert_exit_code "disposition_retryable: an unknown word is not retryable" 1 \
     "$(_rc_of disposition_retryable "wedged")"
 
 unk_dir="$TEST_TEMP_DIR/plugins/unkstage"
-_make_manifest "$unk_dir" "unkstage" "${ART_DIR}/unk-result.json"
+_make_manifest "$unk_dir" "unkstage" "${ART_DIR}/unk-output.json"
 # Deliberately off-contract, so written by hand (the writer refuses the word).
-jq -nc '{result_contract:3,outcome:"wedged",reason:"a word off the list"}' \
-    > "$ART_DIR/unk-result.json"
+jq -nc '{output: 1,outcome:"wedged",reason:"a word off the list"}' \
+    > "$ART_DIR/unk-output.json"
 
 assert_eq "a result with an off-list outcome -> structural failure (error)" \
     "error" "$(runner_read_stage_verdict "$STATE_DIR" "$unk_dir/manifest.yaml" "unkstage" 0)"
@@ -207,8 +207,8 @@ assert_eq "an off-list outcome resolves to broken (channels agree)" \
 
 # The same rule for a violation on a DIFFERENT mandatory field: a result with a
 # reason but no outcome is untrustworthy, and is broken rather than defaulted.
-jq -nc '{result_contract:3,reason:"outcome is missing"}' \
-    > "$ART_DIR/unk-result.json"
+jq -nc '{output: 1,reason:"outcome is missing"}' \
+    > "$ART_DIR/unk-output.json"
 assert_eq "a result missing its outcome -> broken" \
     "broken" "$(runner_read_stage_disposition "$STATE_DIR" "$unk_dir/manifest.yaml" "unkstage" 0)"
 assert_eq "...and that result is a structural failure on the verdict channel" \
@@ -220,13 +220,13 @@ assert_eq "...and that result is a structural failure on the verdict channel" \
 print_test_section "a dispatch that left no result is broken"
 
 dead_dir="$TEST_TEMP_DIR/plugins/deadstage"
-_make_manifest "$dead_dir" "deadstage" "${ART_DIR}/dead-result.json"
-rm -f "$ART_DIR/dead-result.json"
+_make_manifest "$dead_dir" "deadstage" "${ART_DIR}/dead-output.json"
+rm -f "$ART_DIR/dead-output.json"
 
 assert_eq "died (rc=1) with no result -> broken" \
     "broken" "$(runner_read_stage_disposition "$STATE_DIR" "$dead_dir/manifest.yaml" "deadstage" 1)"
 assert_file_not_exists "the engine did not fabricate a result file" \
-    "$ART_DIR/dead-result.json"
+    "$ART_DIR/dead-output.json"
 
 # No manifest at all — a member whose plugin does not resolve. This is the rule
 # `cycle_dispatch_stage`'s no-plugin early return mirrors explicitly: that path
@@ -239,19 +239,19 @@ assert_eq "...and a CLEAN exit with no manifest is broken too (#1850: no contrac
 
 # A result that exists but is unparseable is a defect too — the stage claimed
 # to have written an answer and did not.
-printf '{not json' > "$ART_DIR/dead-result.json"
+printf '{not json' > "$ART_DIR/dead-output.json"
 assert_eq "died with an unparseable result -> broken" \
     "broken" "$(runner_read_stage_disposition "$STATE_DIR" "$dead_dir/manifest.yaml" "deadstage" 1)"
-rm -f "$ART_DIR/dead-result.json"
+rm -f "$ART_DIR/dead-output.json"
 
 # A stage that died AFTER declaring a disposition keeps its own word: this is
 # `plan`'s hand-rolled `return 1`, which is exactly what #1822 exists to stop
 # being fatal-by-default. rc≠0 must not overwrite a declared field.
 alive_dir="$TEST_TEMP_DIR/plugins/alivestage"
-_make_manifest "$alive_dir" "alivestage" "${ART_DIR}/alive-result.json"
+_make_manifest "$alive_dir" "alivestage" "${ART_DIR}/alive-output.json"
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
-stage_result_write "$ART_DIR/alive-result.json" interrupted router_timeout >/dev/null
+stage_result_write "$ART_DIR/alive-output.json" interrupted router_timeout >/dev/null
 assert_eq "died (rc=1) but declared interrupted -> interrupted, not broken" \
     "interrupted" "$(runner_read_stage_disposition "$STATE_DIR" "$alive_dir/manifest.yaml" "alivestage" 1)"
 
@@ -264,13 +264,13 @@ assert_eq "died (rc=1) but declared interrupted -> interrupted, not broken" \
 print_test_section "a v1 result is broken, whatever it carries"
 
 v1_dir="$TEST_TEMP_DIR/plugins/v1stage"
-_make_manifest "$v1_dir" "v1stage" "${ART_DIR}/v1-result.json"
-jq -nc '{verdict:"pass"}' > "$ART_DIR/v1-result.json"
+_make_manifest "$v1_dir" "v1stage" "${ART_DIR}/v1-output.json"
+jq -nc '{verdict:"pass"}' > "$ART_DIR/v1-output.json"
 assert_eq "v1 result -> broken (#1850)" \
     "broken" "$(runner_read_stage_disposition "$STATE_DIR" "$v1_dir/manifest.yaml" "v1stage" 0)"
 assert_eq "v1 result -> verdict error (#1850)" \
     "error" "$(runner_read_stage_verdict "$STATE_DIR" "$v1_dir/manifest.yaml" "v1stage" 0)"
-jq -nc '{verdict:"fail",disposition:"terminal",reason:"acceptance gate"}' > "$ART_DIR/v1-result.json"
+jq -nc '{verdict:"fail",disposition:"terminal",reason:"acceptance gate"}' > "$ART_DIR/v1-output.json"
 assert_eq "a v1 artifact carrying ADR-021's terminal -> refused as contract 1" \
     "contract_violation:unsupported_contract:1" "$(runner_read_stage_reason "$STATE_DIR" "$v1_dir/manifest.yaml" "v1stage" 0)"
 

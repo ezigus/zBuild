@@ -75,7 +75,7 @@ zb_test_stage_file design "$TEST_TEMP_DIR/design-stage.yaml"
 _DSR="$ZBUILD_STAGES_ROOT"; unset ZBUILD_STAGES_ROOT
 _write_design() {
     local _i=""; mkdir -p "$1/design-out"
-    ZBUILD_STAGES_ROOT="$_DSR" ZBUILD_RUN_ID=redirect ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$1/design-out/design-records.json" design design-part DSFEAT "feature is implemented" \
+    ZBUILD_STAGES_ROOT="$_DSR" ZBUILD_RUN_ID=redirect ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$1/design-out/design-output.json" design design-part DSFEAT "feature is implemented" \
         '{"type": "spec2", "tag": "code", "requirements": ["RQFEAT-1"], "parts": ["When: the feature runs", "Then: it is implemented"]}'
 }
 
@@ -85,7 +85,7 @@ _run_gate() {  # _run_gate <repo> <override_lib_or_empty> → sets RC, RESULT
     local repo="$1" override="$2"
     local state_dir="$repo/.zbuild-state"
     rm -rf "$state_dir"; mkdir -p "$state_dir/artifacts"
-    cp "$repo/design-out/design-records.json" "$state_dir/artifacts/design-records.json"
+    cp "$repo/design-out/design-output.json" "$state_dir/artifacts/design-output.json"
     local ev_dir="$state_dir/events"; mkdir -p "$ev_dir"
     RC=0
     env _ZBUILD_ACCEPTANCE_GATE_LOADED= \

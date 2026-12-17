@@ -4,7 +4,7 @@
 #
 # Why: a timed-out stage is retried only while its last attempt made progress
 # (#2187). The check counted ANY changed output — and a stage's own report
-# (build-summary.json, build-summary.md) changes on every attempt, because it
+# (build-output.json, build-summary.md) changes on every attempt, because it
 # describes that attempt. #1844 run 36969128968: build attempt 1 committed its
 # work and timed out; attempts 2 and 3 changed nothing (diff.patch "unchanged")
 # but rewrote their reports, so each counted as progress — ~60 more minutes of
@@ -42,6 +42,9 @@
 # P11 [change] ...the same records again are none, and findings in its result
 #             count for nothing: a stage's findings are records (#2460's
 #             result findings, and the twin-result rule, go)
+# P15 [change] (#2754, ADR-054 §5) a stage's one output file counts by its
+#             records part: a new verdict with the same records is no
+#             progress; a records change is
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -54,12 +57,15 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 source "$REPO_ROOT/core/plugin-registry/attempt-archive.sh"
 # shellcheck source=../../scripts/lib/stage-prompt.sh
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
+# shellcheck source=../../scripts/lib/stage-result.sh
+source "$REPO_ROOT/scripts/lib/stage-result.sh"
 
 print_test_header "attempt progress counts the work, not the report (#2252 D1)"
 setup_test_env "attempt-progress"
 GIT="$(command -v git)"
 
-S="$TEST_TEMP_DIR/state"; ART="$S/artifacts"; mkdir -p "$ART"
+# A run's state folder, as the runner admits it (runtime/ beside artifacts/).
+S="$TEST_TEMP_DIR/state"; ART="$S/artifacts"; mkdir -p "$ART" "$S/runtime"
 export ZBUILD_STATE_DIR="$S" ZBUILD_ARTIFACT_DIR="$ART"
 REPO="$(setup_git_temp_repo "attempt-progress")"
 export ZBUILD_REPO_ROOT="$REPO"
@@ -72,7 +78,7 @@ _plugin() {
         printf 'id: %s\nkind: agent\n' "$(basename "$1")"
         printf 'capabilities:\n  writes_repository: %s\n' "$2"
         printf 'outputs:\n'
-        printf '  - id: result\n    path: "${artifact_dir}/%s-result.json"\n    primary: true\n' "$(basename "$1")"
+        printf '  - id: result\n    path: "${artifact_dir}/%s-output.json"\n    primary: true\n' "$(basename "$1")"
         printf '  - id: summary\n    path: "${artifact_dir}/%s-summary.md"\n    summary: true\n' "$(basename "$1")"
         printf '  - id: work\n    path: "${artifact_dir}/%s-work.md"\n' "$(basename "$1")"
     } > "$1/manifest.yaml"
@@ -90,8 +96,8 @@ export ZBUILD_CYCLE_ITER=1
 
 print_test_section "P1-P3: a repository-writing stage"
 P="$TEST_TEMP_DIR/plugins/builder"; _plugin "$P" true
-_attempt "$P" builder 'printf "{\"n\":1}" > "$ART/builder-result.json"; printf "a1" > "$ART/builder-summary.md"'
-_attempt "$P" builder 'printf "{\"n\":2}" > "$ART/builder-result.json"; printf "a2" > "$ART/builder-summary.md"'
+_attempt "$P" builder 'printf "{\"n\":1}" > "$ART/builder-output.json"; printf "a1" > "$ART/builder-summary.md"'
+_attempt "$P" builder 'printf "{\"n\":2}" > "$ART/builder-output.json"; printf "a2" > "$ART/builder-summary.md"'
 assert_eq "[P1] only its result and its summary changed → no progress" "no" "$(_progress builder)"
 _attempt "$P" builder 'printf "a3" > "$ART/builder-summary.md"'
 assert_eq "[P1] only its summary changed → no progress" "no" "$(_progress builder)"
@@ -102,17 +108,17 @@ assert_eq "[P3] an uncommitted edit alone (no output changed) → progress" "yes
 
 print_test_section "P4-P5: any other stage"
 Q="$TEST_TEMP_DIR/plugins/designer"; _plugin "$Q" false
-_attempt "$Q" designer 'printf "d1" > "$ART/designer-result.json"; printf "s1" > "$ART/designer-summary.md"'
+_attempt "$Q" designer 'printf "d1" > "$ART/designer-output.json"; printf "s1" > "$ART/designer-summary.md"'
 _attempt "$Q" designer 'printf "s2" > "$ART/designer-summary.md"'
 assert_eq "[P4] only its summary changed → no progress" "no" "$(_progress designer)"
-_attempt "$Q" designer 'printf "d2" > "$ART/designer-result.json"'
+_attempt "$Q" designer 'printf "d2" > "$ART/designer-output.json"'
 assert_eq "[P5] only its result file changed → no progress" "no" "$(_progress designer)"
 
 print_test_section "P6-P7: notes and other outputs"
 mkdir -p "$ART/notes"
 _attempt "$Q" designer 'printf "found X" > "$ART/notes/designer.md"'
 assert_eq "[P6] its notes changed, nothing else → no progress" "no" "$(_progress designer)"
-_attempt "$Q" designer 'printf "d4" > "$ART/designer-result.json"'
+_attempt "$Q" designer 'printf "d4" > "$ART/designer-output.json"'
 assert_eq "[P6] ...its notes unchanged, only its result → no progress" "no" "$(_progress designer)"
 _attempt "$Q" designer 'printf "w1" > "$ART/designer-work.md"'
 assert_eq "[P7] another declared output changed → progress" "yes" "$(_progress designer)"
@@ -127,15 +133,17 @@ _attempt "$Q" designer 'rm -f "$_cut"'
 assert_eq "[P9] the call finished and the list was removed → no progress" "no" "$(_progress designer)"
 
 print_test_section "P10-P11: its records (audit C2)"
-_fr() { printf '{"outcome":"unusable","data":{"findings":[{"n":1,"text":"%s"}]}}' "$1" > "$ART/designer-result.json"; }
+_fr() { printf '{"outcome":"unusable","data":{"findings":[{"n":1,"text":"%s"}]}}' "$1" > "$ART/designer-output.json"; }
 _attempt "$Q" designer '_fr "tests/a-test.sh still fails"'
 _attempt "$Q" designer '_fr "tests/b-test.sh still fails"'
 assert_eq "[P11] new findings in its result, nothing else changed → no progress" "no" "$(_progress designer)"
 RP="$TEST_TEMP_DIR/plugins/recorder"; _plugin "$RP" false
-printf '  - id: records\n    path: "${artifact_dir}/recorder-records.json"\n    type: records.json@2\n' >> "$RP/manifest.yaml"
+# #2754: its records are in its one output file, its primary.
+sed -i.bak -e 's#recorder-output.json"#recorder-output.json"\n    type: stage-output.json@1#' "$RP/manifest.yaml"
+printf 'id_prefix: RE\nrecords:\n  creates: [finding]\n' >> "$RP/manifest.yaml"
 zb_test_stage_of "$RP/manifest.yaml"
-_attempt "$RP" recorder 'printf "{\"v\":1}" > "$ART/recorder-records.json"'
-_attempt "$RP" recorder 'printf "{\"v\":2}" > "$ART/recorder-records.json"'
+_attempt "$RP" recorder 'printf "{\"v\":1}" > "$ART/recorder-output.json"'
+_attempt "$RP" recorder 'printf "{\"v\":2}" > "$ART/recorder-output.json"'
 # A stage that does not write the repository already counted any declared
 # output (P7): a guard that its records file is one of them.
 assert_eq "[P10] (guard) a stage that does not write the repository: its records changed → progress" "yes" "$(_progress recorder)"
@@ -147,18 +155,19 @@ B="$TEST_TEMP_DIR/plugins/build"; mkdir -p "$B"
 {
     printf 'id: build\nkind: agent\ncapabilities:\n  writes_repository: true\noutputs:\n'
     printf '  - id: diff\n    path: "${artifact_dir}/diff.patch"\n'
-    printf '  - id: result\n    path: "${artifact_dir}/build-summary.json"\n    primary: true\n'
+    printf '  - id: result\n    path: "${artifact_dir}/build-output.json"\n    primary: true\n'
     printf '  - id: summary\n    path: "${artifact_dir}/build-summary.md"\n    summary: true\n'
 } > "$B/manifest.yaml"
 zb_test_stage_of "$B/manifest.yaml"
-_bt() { printf '{"outcome":"unusable","data":{"findings":[{"n":1,"text":"%s"}]}}' "$1" > "$ART/build-summary.json"; }
+_bt() { stage_result_write "$ART/build-output.json" unusable "$1" "$(jq -cn --arg t "$1" '{findings: [{n: 1, text: $t}]}')"; }
 _attempt "$B" build 'printf "d1" > "$ART/diff.patch"; _bt "step 2 not done"; printf "n1" > "$ART/notes/build.md"'
 _attempt "$B" build 'printf "d2" > "$ART/diff.patch"; _bt "step 3 not done"; printf "n2" > "$ART/notes/build.md"; printf -- "- Read: x\n" > "$ART/notes/build.cut-off.md"'
 assert_eq "[P13] its notes, cut-off steps, a report and new findings changed, the repository did not → no progress" "no" "$(_progress build)"
 _attempt "$B" build 'printf z > "$REPO/h.txt"'
 assert_eq "[P13] ...a change to its files → progress" "yes" "$(_progress build)"
-B2="$TEST_TEMP_DIR/plugins2/build"; mkdir -p "$B2"; cp "$B/manifest.yaml" "$B2/manifest.yaml"
-printf '  - id: records\n    path: "${artifact_dir}/build-records.json"\n    type: records.json@2\n' >> "$B2/manifest.yaml"
+B2="$TEST_TEMP_DIR/plugins2/build"; mkdir -p "$B2"
+# #2754: its verdict and records are its one output file.
+sed -e 's#build-output.json"#build-output.json"\n    type: stage-output.json@1#' "$B/manifest.yaml" > "$B2/manifest.yaml"
 # As build's stage: its prefix and the kinds it keeps (ADR-078: in its stage file).
 printf 'id_prefix: BU\nrecords:\n  creates: [finding, change]\n' >> "$B2/manifest.yaml"
 zb_test_stage_of "$B2/manifest.yaml"
@@ -170,10 +179,20 @@ _ATT_FACTS_FOR=""
 export ZBUILD_RUN_ID=ap ZBUILD_STAGE_TRY=1
 zb_test_hold_loop "$ART" test change open
 _attempt "$B2" build 'zb_test_answer_hold "$ART" build test'
-assert_eq "[P10] (setup) build's answer is in its records file" "1" "$(jq '.answers | length' "$ART/build-records.json" 2>/dev/null)"
+assert_eq "[P10] (setup) build's answer is in its records file" "1" "$(jq '.answers | length' "$ART/build-output.json" 2>/dev/null)"
 assert_eq "[P10] a repository-writing stage that only answered (its records changed, the repository not) → progress" "yes" "$(_progress build)"
 _attempt "$B2" build ':'
 assert_eq "[P11] ...a try that answered nothing and changed nothing → no progress" "no" "$(_progress build)"
+
+print_test_section "P15: the one output file's verdict is not progress (#2754)"
+# Its verdict, written by the engine's writer, said again differently with its
+# records unchanged: no progress; its records changed: progress.
+_attempt "$B2" build 'stage_result_write "$ART/build-output.json" unusable "step 2 not done" "{\"n\":1}"'
+_attempt "$B2" build 'stage_result_write "$ART/build-output.json" fail "step 3 not done" "{\"n\":2}"'
+assert_eq "[P15] (setup) its records stay after the new verdict" "1" "$(jq '.answers | length' "$ART/build-output.json" 2>/dev/null)"
+assert_eq "[P15] a new verdict, its records the same → no progress" "no" "$(_progress build)"
+_attempt "$B2" build 'zb_rec_new_v _p15 "$ART/build-output.json" build change BUP15 "the change to y" "{\"files\":[\"y\"]}" >/dev/null'
+assert_eq "[P15] ...its records changed → progress" "yes" "$(_progress build)"
 
 print_test_section "P14: writes_repository is the plugin's (ADR-078 §2)"
 W="$TEST_TEMP_DIR/plugins/writer"; mkdir -p "$W"

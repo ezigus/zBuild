@@ -97,13 +97,13 @@ cycle_dispatch_stage() {
                 git -C "$FIXTURE" commit -q -am "fix b" 2>/dev/null || true
             fi
             zb_test_turn "$ad" build
-            printf '{"schema_version":1,"verdict":"pass","files_changed":["tests/unit/b.sh"]}' > "$ad/build-summary.json"
+            printf '{"schema_version":1,"verdict":"pass","files_changed":["tests/unit/b.sh"]}' > "$ad/build-output.json"
             v="pass" ;;
         test)
             test_run "test" "$state_file" >/dev/null 2>&1 || true
-            local rm; rm="$(jq -r '.run_mode // "?"' "$ad/test-results.json" 2>/dev/null || echo "?")"
+            local rm; rm="$(jq -r '.run_mode // "?"' "$ad/test-output.json" 2>/dev/null || echo "?")"
             printf 'iter=%s run_mode=%s\n' "$iter" "$rm" >> "$RUN_MODES"
-            v="$(jq -r '.outcome // .verdict // "fail"' "$ad/test-results.json" 2>/dev/null || echo fail)" ;;
+            v="$(jq -r '.outcome // .verdict // "fail"' "$ad/test-output.json" 2>/dev/null || echo fail)" ;;
     esac
     _CYCLE_DISPATCH_VERDICT="$v"; _CYCLE_DISPATCH_STATUS="complete"; return 0
 }

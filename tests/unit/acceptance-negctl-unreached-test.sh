@@ -121,7 +121,7 @@ assert_eq "[U10] rc 127 inside a file that printed other verdicts → unreached,
 _gate_run() {
     local repo="$1" iter="$2" st="$1/.zbuild-state-$2"
     mkdir -p "$st/artifacts" "$st/events"
-    cp "$3" "$st/artifacts/design-records.json"
+    cp "$3" "$st/artifacts/design-output.json"
     zb_test_stage_index "$st/stage-inputs.json" "$st/artifacts"
     : > "$st/events/events.jsonl"
     ( cd "$repo" || exit 1
@@ -170,7 +170,7 @@ if declare -F new_feature >/dev/null; then echo "  ✓ [DSSP02-1] a second featu
 EOF12
   chmod +x tests/u-test.sh impl.sh; "$GIT" add -A; "$GIT" commit -q -m u )
 zb_test_design "$TEST_TEMP_DIR/design-12" $'DSSP01: proposed — the feature\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: the feature\n\nDSSP02: proposed — a second feature\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: a second feature\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
-_r12="$(_gate_run "$REPO12" 2 "$TEST_TEMP_DIR/design-12/design-records.json")"
+_r12="$(_gate_run "$REPO12" 2 "$TEST_TEMP_DIR/design-12/design-output.json")"
 assert_eq "[U12] the only failure is unreached_at_base" "unreached_at_base:DSSP02-1" \
     "$(jq -r '.failures | join(",")' "$_r12" 2>/dev/null)"
 assert_eq "[U12] not a specification fault, even on round 2" "" "$(jq -r '.fault // empty' "$_r12" 2>/dev/null)"

@@ -76,7 +76,7 @@ exec 3>"$TERM_CAP_A"
 export ZBUILD_STAGE_IO_FD=3
 export ZBUILD_NEGCTL_ARTIFACT_DIR="$LOGDIR_A"
 set +e
-acceptance_negctl_check "$TEST_TEMP_DIR/designs/${REPO_A##*/}/design-records.json" "$REPO_A" >/dev/null 2>&1
+acceptance_negctl_check "$TEST_TEMP_DIR/designs/${REPO_A##*/}/design-output.json" "$REPO_A" >/dev/null 2>&1
 set -e
 exec 3>&-
 unset ZBUILD_STAGE_IO_FD ZBUILD_NEGCTL_ARTIFACT_DIR
@@ -112,7 +112,7 @@ exec 3>"$TERM_CAP_B"
 export ZBUILD_STAGE_IO_FD=3
 export ZBUILD_NEGCTL_ARTIFACT_DIR="$LOGDIR_B"
 set +e
-acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_B##*/}/design-records.json" "$REPO_B" >/dev/null 2>&1
+acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_B##*/}/design-output.json" "$REPO_B" >/dev/null 2>&1
 set -e
 exec 3>&-
 unset ZBUILD_STAGE_IO_FD ZBUILD_NEGCTL_ARTIFACT_DIR
@@ -141,7 +141,7 @@ _run_gate_capture() {  # _run_gate_capture <repo> <fd3_capture_file>
     mkdir -p "$state_dir/artifacts"
     export ZBUILD_EVENTS_DIR="$state_dir/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json" 2>/dev/null || true
+    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-output.json" "$state_dir/artifacts/design-output.json" 2>/dev/null || true
     local _si_json="$state_dir/stage-inputs.json"
     zb_test_stage_index "$_si_json" "$state_dir/artifacts"
     export ZBUILD_STAGE_INPUTS="$_si_json"

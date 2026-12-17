@@ -76,12 +76,12 @@ cycle_dispatch_stage() {
     case "$_st_stage" in
         build)
             printf '{"schema_version":1,"verdict":"pass","iterations":1}' \
-                > "$_st_art/build-summary.json"
+                > "$_st_art/build-output.json"
             zb_test_turn "$_st_art" build
             ;;
         test)
             printf '{"schema_version":1,"verdict":"pass","exit_code":0}' \
-                > "$_st_art/test-results.json"
+                > "$_st_art/test-output.json"
             ;;
         issue-acceptance)
             # Its finding, answered by build, raised again in round 1 and

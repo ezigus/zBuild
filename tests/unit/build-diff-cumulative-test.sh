@@ -114,7 +114,7 @@ ARTIFACT_DIR="$ZBUILD_STATE_DIR/artifacts"
 PLAN_JSON="$ARTIFACT_DIR/plan.json"
 SCOPE_MANIFEST="$ZBUILD_STATE_DIR/scope-manifest.md"
 DIFF_PATCH="$ARTIFACT_DIR/diff.patch"
-SUMMARY_JSON="$ARTIFACT_DIR/build-summary.json"
+SUMMARY_JSON="$ARTIFACT_DIR/build-output.json"
 
 cat > "$PLAN_JSON" <<JSON
 {
@@ -227,7 +227,7 @@ _build_stage_run_inner \
     "$ZBUILD_STATE_DIR/scope-manifest2.md" \
     "$ART2/plan.json" \
     "$ART2/diff.patch" \
-    "$ART2/build-summary.json" \
+    "$ART2/build-output.json" \
     "$ART2" \
     >/dev/null 2>&1 || true
 

@@ -462,14 +462,14 @@ assert_eq "[F7] a write that lands starts one subshell, jq's: none for the write
 assert_eq "[F7] a jq that fails on a write is rc 3" "3" "$(cat "$T/f7jw.out")"
 
 # ── F8 ───────────────────────────────────────────────────────────────────────
-F8="$T/f8/design-records.json"; mkdir -p "$T/f8"
+F8="$T/f8/design-output.json"; mkdir -p "$T/f8"
 _ask() { jq -r '.asked // ""' "$F8" 2>/dev/null; }
 zb_rec_new_v _id "$F8" design design-part DSASKD "it works" '{"type": "decision"}'; _a1="$(_ask)"
 assert_eq "[F8] a new record sets it" "yes" "$([[ -n "$_a1" ]] && echo yes || echo no)"
 zb_rec_answer "$F8" design "$(zb_rec_message engine design DSASKD-1 "" "$F8")" DSASKD-1 holds "checked" > /dev/null || echo "fixture: the status was refused" >&2
 _f8f=""; zb_rec_new_v _f8f "$F8" design finding DSCHCK "DSASKD-1 is vague" '{"type": "own-check", "check": "validator:vague", "about": "DSASKD-1", "fix": "design-part"}' || echo "fixture: the finding was refused" >&2
-_f8t=""; zb_rec_new_v _f8t "$T/f8/test-records.json" test finding TEASKD "it fails" '{"about": "DSASKD-1", "fix": "design-part"}' || echo "fixture: the test finding was refused" >&2
-zb_rec_answer "$F8" design "$(zb_rec_message engine design "$_f8t" "" "$T/f8/test-records.json")" "$_f8t" fixed "DSASKD-1 says it now" > /dev/null
+_f8t=""; zb_rec_new_v _f8t "$T/f8/test-output.json" test finding TEASKD "it fails" '{"about": "DSASKD-1", "fix": "design-part"}' || echo "fixture: the test finding was refused" >&2
+zb_rec_answer "$F8" design "$(zb_rec_message engine design "$_f8t" "" "$T/f8/test-output.json")" "$_f8t" fixed "DSASKD-1 says it now" > /dev/null
 assert_eq "[F8] a status, a finding and an answer leave it as it was" "$_a1" "$(_ask)"
 zb_rec_apply "$F8" design '[{"op": "reword", "id": "DSASKD-1", "at": "proposed", "note": {"text": "it works, and says how"}}]' > /dev/null || echo "fixture: the rewording was refused" >&2; _a2="$(_ask)"
 assert_eq "[F8] new words move it" "moved" "$([[ -n "$_a2" && "$_a2" != "$_a1" ]] && echo moved || echo "same: $_a2")"
@@ -477,7 +477,7 @@ zb_rec_move "$F8" design DSASKD-1 removed '{"text": "folded"}' > /dev/null || ec
 assert_eq "[F8] ...and so does a move" "moved" "$([[ "$(_ask)" != "$_a2" ]] && echo moved || echo same)"
 
 # ── F9 ───────────────────────────────────────────────────────────────────────
-F9="$T/f9/design-records.json"; mkdir -p "$T/f9"
+F9="$T/f9/design-output.json"; mkdir -p "$T/f9"
 _f9="$(zb_rec_apply "$F9" design '[{"op": "new", "kind": "design-part", "code": "DSCLM", "text": "one", "fields": {"type": "decision"}, "taken": 5}]' 2>&1)"
 assert_eq "[F9] a new record given a number taken elsewhere is still its file's next: DSCLM-1" "DSCLM-1" "$_f9"
 zb_rec_new_v _id "$F9" design design-part DSCLM "two" '{"type": "decision"}'

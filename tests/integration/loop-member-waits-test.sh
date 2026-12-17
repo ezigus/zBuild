@@ -53,17 +53,17 @@ _wp() {
         printf 'id: %s\nname: Waits test %s\nkind: agent\nversion: 0.0.1\nid_prefix: %s\n' "$1" "$1" "$2"
         [[ -z "$3" ]] || printf 'records:\n%s\n' "$3"
         # shellcheck disable=SC2016  # ${artifact_dir} is the manifest's
-        printf 'hooks:\n  run: w_%s_run\nrequires:\n  core:\n    - redaction\nprovides:\n  result_contract: 3\noutputs:\n  - id: %s_result\n    path: ${artifact_dir}/%s-result.json\n    type: %s-result.json@1\n    format: json\n    required: true\n    primary: true\n  - id: %s_summary\n    path: ${artifact_dir}/%s-summary.md\n    type: %s-summary.md@1\n    format: markdown\n    required: false\n    summary: true\n' \
+        printf 'hooks:\n  run: w_%s_run\nrequires:\n  core:\n    - redaction\nprovides:\n  output: 1\noutputs:\n  - id: %s_result\n    path: ${artifact_dir}/%s-output.json\n    type: %s-output.json@1\n    format: json\n    required: true\n    primary: true\n  - id: %s_summary\n    path: ${artifact_dir}/%s-summary.md\n    type: %s-summary.md@1\n    format: markdown\n    required: false\n    summary: true\n' \
             "${1//-/_}" "${1//-/_}" "$1" "$1" "${1//-/_}" "$1" "$1"
         # shellcheck disable=SC2016
-        [[ -z "$3" ]] || printf '  - id: %s_records\n    path: ${artifact_dir}/%s-records.json\n    type: records.json@2\n    format: json\n    required: false\n' "$1" "$1"
+        [[ -z "$3" ]] || printf '  - id: %s_records\n    path: ${artifact_dir}/%s-output.json\n    type: stage-output.json@1\n    format: json\n    required: false\n' "$1" "$1"
     } > "$d/manifest.yaml"
     zb_test_stage_of "$d/manifest.yaml"
     # shellcheck disable=SC2016  # the plugin's code, expanded when it runs
     { printf 'w_%s_run() {\n    local A; A="${ZBUILD_ARTIFACT_DIR:-$(dirname "$2")/artifacts}"; mkdir -p "$A"\n' "${1//-/_}"
       printf '    source "%s/scripts/lib/stage-result.sh"; source "%s/scripts/lib/record-file.sh"\n' "$REPO_ROOT" "$REPO_ROOT"
       printf '    printf "%s|%%s\\n" "${ZBUILD_CYCLE_ITER:-0}" >> "$LOG"\n' "$1"
-      printf '%s\n    stage_result_write "$A/%s-result.json" pass "the stub %s"\n    return 0\n}\n' "$4" "$1" "$1"; } > "$d/plugin.sh"
+      printf '%s\n    stage_result_write "$A/%s-output.json" pass "the stub %s"\n    return 0\n}\n' "$4" "$1" "$1"; } > "$d/plugin.sh"
 }
 # What each does when dispatched, with the library's writers. _ans <file>
 # <stage> <id> <word> <its file> — <stage>'s answer to another's record.
@@ -71,24 +71,24 @@ _wp() {
 _ANS='_ans() { zb_rec_answer "$1" "$2" "$(zb_rec_message engine "$2" "$3" "$3" "$5")" "$3" "$4" "checked" "{}" "$5" > /dev/null; }'
 # intake: its requirement, once.
 # shellcheck disable=SC2016
-_wp intake RQ '  creates: [requirement]' '    local _r; [[ -s "$A/intake-records.json" ]] || zb_rec_new_v _r "$A/intake-records.json" intake requirement RQFLAG "the tool reads the flag once" > /dev/null'
+_wp intake RQ '  creates: [requirement]' '    local _r; [[ -s "$A/intake-output.json" ]] || zb_rec_new_v _r "$A/intake-output.json" intake requirement RQFLAG "the tool reads the flag once" > /dev/null'
 # design: its status on the requirement; a part, once; build's open finding answered fixed.
 # shellcheck disable=SC2016
 _wp design DS $'  creates: [design-part, finding]\n  sees: [requirement]' "    $_ANS"'
-    local _d _f; _ans "$A/design-records.json" design RQFLAG-1 holds "$A/intake-records.json"
-    jq -e "any(.records[]?; .kind == \"design-part\")" "$A/design-records.json" > /dev/null 2>&1 \
-        || zb_rec_new_v _d "$A/design-records.json" design design-part DSPART "the flag is read once" "{}" > /dev/null
-    _f="$(jq -r "[.records[]? | select(.kind == \"finding\" and .state == \"open\") | .id][0] // \"\"" "$A/build-records.json" 2>/dev/null)"
-    [[ -z "$_f" ]] || _ans "$A/design-records.json" design "$_f" fixed "$A/build-records.json"'
+    local _d _f; _ans "$A/design-output.json" design RQFLAG-1 holds "$A/intake-output.json"
+    jq -e "any(.records[]?; .kind == \"design-part\")" "$A/design-output.json" > /dev/null 2>&1 \
+        || zb_rec_new_v _d "$A/design-output.json" design design-part DSPART "the flag is read once" "{}" > /dev/null
+    _f="$(jq -r "[.records[]? | select(.kind == \"finding\" and .state == \"open\") | .id][0] // \"\"" "$A/build-output.json" 2>/dev/null)"
+    [[ -z "$_f" ]] || _ans "$A/design-output.json" design "$_f" fixed "$A/build-output.json"'
 # build: its status on the part; its own answered finding closed; in the rounds
 # BUILD_FINDS names, a finding meant for design.
 # shellcheck disable=SC2016
 _wp build BU $'  creates: [finding, change]\n  sees: [design-part]' "    $_ANS"'
-    local _f _i; _ans "$A/build-records.json" build DSPART-1 holds "$A/design-records.json"
-    _f="$(jq -r "[.records[]? | select(.kind == \"finding\" and .state == \"open\") | .id][0] // \"\"" "$A/build-records.json" 2>/dev/null)"
-    [[ -z "$_f" ]] || zb_rec_move "$A/build-records.json" build "$_f" closed > /dev/null
+    local _f _i; _ans "$A/build-output.json" build DSPART-1 holds "$A/design-output.json"
+    _f="$(jq -r "[.records[]? | select(.kind == \"finding\" and .state == \"open\") | .id][0] // \"\"" "$A/build-output.json" 2>/dev/null)"
+    [[ -z "$_f" ]] || zb_rec_move "$A/build-output.json" build "$_f" closed > /dev/null
     if [[ " ${BUILD_FINDS:-} " == *" ${ZBUILD_CYCLE_ITER:-0} "* ]]; then
-        zb_rec_new_v _i "$A/build-records.json" build finding BUFIX "the part misses the default of the flag" \
+        zb_rec_new_v _i "$A/build-output.json" build finding BUFIX "the part misses the default of the flag" \
             "{\"about\": \"DSPART-1\", \"fix\": \"design-part\"}" > /dev/null
     fi'
 # W5's: two stages that keep no records.
@@ -168,10 +168,10 @@ assert_eq "[W7] ...build runs, as asked" "1" "$(_ran build 1)"
 
 print_test_section "W4: records that cannot be read"
 _run waits-loop
-printf 'not json' > "$ART/design-records.json"
+printf 'not json' > "$ART/design-output.json"
 _run waits-loop keep
 assert_eq "[W4] a records file that cannot be read: no skip is said for design" "" "$(_skipped design 1)"
-assert_contains "[W4] ...the run stops on the file, naming it" "$(cat "$TEST_TEMP_DIR/run.out")" "design-records.json cannot be read"
+assert_contains "[W4] ...the run stops on the file, naming it" "$(cat "$TEST_TEMP_DIR/run.out")" "design-output.json cannot be read"
 # shellcheck source=../../core/pipeline/cycle-orchestrator.sh
 source "$REPO_ROOT/core/pipeline/cycle-orchestrator.sh"
 _TPL_STAGES=(); _TPL_CYCLES=(); load_template "$REPO/.zbuild/templates/waits-loop.yaml" > /dev/null 2>&1

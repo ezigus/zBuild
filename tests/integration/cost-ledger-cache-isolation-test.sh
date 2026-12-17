@@ -139,7 +139,7 @@ printf 'hi\n' > "$F_FIXTURE/tracked.txt"
 git -C "$F_FIXTURE" add tracked.txt
 git -C "$F_FIXTURE" commit -q -m init
 F_PATCH="$STAGE_ARTIFACTS/diff.patch"; : > "$F_PATCH"
-F_OUT="$STAGE_ARTIFACTS/test-results.json"
+F_OUT="$STAGE_ARTIFACTS/test-output.json"
 
 # Suite command: dump the env vars seen inside the fresh shell, then write to
 # the env-var-resolved ledger and cache paths (simulating a nested router+cache).

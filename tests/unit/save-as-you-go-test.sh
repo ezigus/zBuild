@@ -59,14 +59,14 @@ id: cut
 kind: agent
 outputs:
   - id: cut-result
-    path: ${artifact_dir}/cut-result.json
+    path: ${artifact_dir}/cut-output.json
     format: json
     required: true
     primary: true
 MF
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
-stage_result_write "$_s3/artifacts/cut-result.json" timed_out stopped >/dev/null
+stage_result_write "$_s3/artifacts/cut-output.json" timed_out stopped >/dev/null
 _n3="$(stage_notes_path "$_s3" cut)"; mkdir -p "${_n3%/*}"
 printf 'Read plugin.sh: the dry run writes no result.\n' > "$_n3"
 printf '{"stage_statuses":{"cut":"failed"},"stage_verdicts":{"cut":"error"}}\n' > "$_s3/pipeline-state.json"

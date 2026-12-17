@@ -205,10 +205,10 @@ EOF
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 _sd="$TEST_TEMP_DIR/sd"; mkdir -p "$_sd/artifacts"
-_pd="$(_mkplugin "$TEST_TEMP_DIR/fx" "fx-result.json")"
+_pd="$(_mkplugin "$TEST_TEMP_DIR/fx" "fx-output.json")"
 
 # No result on disk + rc=1. This is the case the whole issue is about.
-rm -f "$_sd/artifacts/fx-result.json"
+rm -f "$_sd/artifacts/fx-output.json"
 
 assert_eq "[SPEC-6] no result + killed by signal → interrupted" "interrupted" \
     "$(runner_read_stage_disposition "$_sd" "$_pd/manifest.yaml" fx 1 signal 0)"
@@ -236,14 +236,14 @@ assert_eq "[SPEC-6] rc=0 with no result is broken, observation or not (#1850)" \
 # `interrupted` forever.
 # #2187: a non-retryable word, because a RETRYABLE one seen alongside a rate
 # limit is read as the rate limit it was (#2111) — see SPEC-6b.
-stage_result_write "$_sd/artifacts/fx-result.json" misconfigured "no tier" >/dev/null
+stage_result_write "$_sd/artifacts/fx-output.json" misconfigured "no tier" >/dev/null
 assert_eq "[SPEC-6] a DECLARED disposition beats a signal observation" "misconfigured" \
     "$(runner_read_stage_disposition "$_sd" "$_pd/manifest.yaml" fx 1 signal 0)"
 assert_eq "[SPEC-6] a DECLARED disposition beats a rate-limit observation" "misconfigured" \
     "$(runner_read_stage_disposition "$_sd" "$_pd/manifest.yaml" fx 1 "" 1)"
 # SPEC-6b (#2111, #2187): a RETRYABLE declared word seen alongside a rate limit
 # was the rate limit — retrying would just be throttled again.
-stage_result_write "$_sd/artifacts/fx-result.json" timed_out router_timeout >/dev/null
+stage_result_write "$_sd/artifacts/fx-output.json" timed_out router_timeout >/dev/null
 assert_eq "[SPEC-6b] a retryable word with a rate limit observed reads as rate_limited" "rate_limited" \
     "$(runner_read_stage_disposition "$_sd" "$_pd/manifest.yaml" fx 1 "" 1)"
 
@@ -251,8 +251,8 @@ assert_eq "[SPEC-6b] a retryable word with a rate limit observed reads as rate_l
 # engine has already rejected this result as structurally invalid; reporting it
 # as retryable would retry an invalid result forever (#1822's named regression).
 # Deliberately off-contract, so written by hand (the writer refuses the word).
-printf '{"result_contract":3,"outcome":"wedged","reason":"x"}' \
-    > "$_sd/artifacts/fx-result.json"
+printf '{"output":1,"outcome":"wedged","reason":"x"}' \
+    > "$_sd/artifacts/fx-output.json"
 assert_eq "[SPEC-6] an invalid declared disposition stays broken despite a signal" \
     "broken" "$(runner_read_stage_disposition "$_sd" "$_pd/manifest.yaml" fx 1 signal 0)"
 
@@ -297,7 +297,7 @@ print_test_section "8. With no result, only the observation classifies — never
 # now and records those causes itself (router_reason_disposition), so a stage
 # that exits with NO result has crashed whatever number it chose: broken. Only
 # what the boundary observed about its death changes that.
-rm -f "$_sd/artifacts/fx-result.json"
+rm -f "$_sd/artifacts/fx-output.json"
 
 assert_eq "[SPEC-8] rc=9 with no result and nothing observed → broken" "broken" \
     "$(runner_read_stage_disposition "$_sd" "$_pd/manifest.yaml" fx 9 "" 0)"

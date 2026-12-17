@@ -93,11 +93,11 @@ _fixture() {
     {
         printf 'id: %s\nname: %s\nkind: tool\nversion: 0.0.1\nhooks:\n  run: %s_run\n' "$id" "$id" "${id//-/_}"
         [[ "$wr" == "true" ]] && printf 'capabilities:\n  writes_repository: true\n'
-        printf 'outputs:\n  - id: result\n    path: ${artifact_dir}/%s-result.json\n    required: true\n    primary: true\n' "$id"
+        printf 'outputs:\n  - id: result\n    path: ${artifact_dir}/%s-output.json\n    required: true\n    primary: true\n' "$id"
     } > "$d/manifest.yaml"
     cat > "$d/plugin.sh" <<PEOF
 ${id//-/_}_run() {
-    printf '{"result_contract":3,"outcome":"pass","reason":"ok"}\n' > "\${ZBUILD_ARTIFACT_DIR:-$JOB/artifacts}/${id}-result.json"
+    printf '{"output":1,"outcome":"pass","reason":"ok"}\n' > "\${ZBUILD_ARTIFACT_DIR:-$JOB/artifacts}/${id}-output.json"
 ${body}
 }
 PEOF

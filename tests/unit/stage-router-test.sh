@@ -89,7 +89,7 @@ _msg() {
     # shellcheck disable=SC2034  # read by zb_stage_msg_v
     local _m="" _fs=() ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS
     _inputs_stage_env "$1" "$PROOT" "$STATE"
-    zb_stage_msg_v _m _fs "$1" "$REPO_ROOT/config/stages/$1.yaml" "$ART/$1-records.json" || { echo "rc $?"; return; }
+    zb_stage_msg_v _m _fs "$1" "$REPO_ROOT/config/stages/$1.yaml" "$ART/$1-output.json" || { echo "rc $?"; return; }
     printf '%s\n' "$_m"
 }
 _carries() { _msg "$1" "$2" | jq -r '.carries | sort | join(" ")' | sed 's/$/ /;s/^ $//'; }
@@ -97,11 +97,11 @@ _owes() { _msg "$1" "$2" | jq -r '.owes | sort | join(" ")' | sed 's/$/ /;s/^ $/
 
 # The run's records, each made by its own stage.
 _p="" _t="" _c="" _r=""
-zb_rec_new_v _r "$ART/intake-records.json" intake requirement RQFLAG "add a flag" > /dev/null
-zb_rec_new_v _p "$ART/design-records.json" design design-part DSSTEP "add the flag to the parser" > /dev/null
-zb_rec_new_v _t "$ART/test-author-records.json" test-author test TATSTA "the flag test" '{"file": "tests/a-test.sh"}' > /dev/null
-zb_rec_new_v _c "$ART/build-records.json" build change BUCHNG "the parser change" '{"step": "'"$_p"'"}' > /dev/null
-TE="$ART/test-records.json"
+zb_rec_new_v _r "$ART/intake-output.json" intake requirement RQFLAG "add a flag" > /dev/null
+zb_rec_new_v _p "$ART/design-output.json" design design-part DSSTEP "add the flag to the parser" > /dev/null
+zb_rec_new_v _t "$ART/test-author-output.json" test-author test TATSTA "the flag test" '{"file": "tests/a-test.sh"}' > /dev/null
+zb_rec_new_v _c "$ART/build-output.json" build change BUCHNG "the parser change" '{"step": "'"$_p"'"}' > /dev/null
+TE="$ART/test-output.json"
 _f1="" _f2="" _f3=""
 zb_rec_new_v _f1 "$TE" test finding TEAAAA "a-test fails" "$(jq -cn --arg t "$_t" '{about: $t, fix: "test change"}')" > /dev/null
 zb_rec_new_v _f2 "$TE" test finding TEBBBB "the parser drops the flag" "$(jq -cn --arg c "$_c" '{about: $c, fix: "change"}')" > /dev/null
@@ -113,7 +113,7 @@ for _s in design:agent/design test-author:agent/test-author build:agent/build; d
     assert_eq "[SR1] $_st: what Previous work draws is what its message carries" "$(_drawn "$_st")" "$(_carries "$_st" "${_s#*:}")"
     # Of another stage's records drawn in full, the findings (by kind, as the
     # records say), whoever raised them.
-    _fk="$(jq -rs '[.[].records[] | select(.kind == "finding") | .id] | join(" ")' "$ART"/*-records.json)"
+    _fk="$(jq -rs '[.[].records[] | select(.kind == "finding") | .id] | join(" ")' "$ART"/*-output.json)"
     _df=""; for _i in $(_drawn_full_others "$_st"); do [[ " $_fk " == *" $_i "* ]] && _df+="$_i "; done
     assert_eq "[SR1] $_st: it owes the findings meant for it drawn in full" "$_df" "$(_owes "$_st" "${_s#*:}")"
 done
@@ -125,7 +125,7 @@ assert_eq "[SR1] design owes the finding about its part" "$_f3 " "$_m"
 _no() { if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
 _no "[SR2] before any answer, test-author is not meant the finding about the change" "$(_owes test-author agent/test-author)" "$_f2"
 _bm="$(_msg build agent/build)"
-zb_rec_answer "$ART/build-records.json" build "$_bm" "$_f2" not-mine "the test asserts the old flag name" '{"fix": "test"}' > /dev/null \
+zb_rec_answer "$ART/build-output.json" build "$_bm" "$_f2" not-mine "the test asserts the old flag name" '{"fix": "test"}' > /dev/null \
     || assert_fail "[SR2] build answers not-mine" "zb_rec_answer failed"
 assert_contains "[SR2] a not-mine re-points it by kind: test-author owes it" "$(_owes test-author agent/test-author)" "$_f2"
 assert_contains "[SR2] ...and Previous work shows it to test-author" "$(_drawn test-author)" "$_f2"
@@ -135,7 +135,7 @@ _no "[SR2] build answered it: it owes it no more" "$(_owes build agent/build)" "
 _bm="$(_msg build agent/build)"
 assert_contains "[SR3] build's message carries the design part it sees" "$(_carries build agent/build)" "$_p"
 _ops="" _probs=""
-zb_rec_reply_ops_v _ops _probs "$ART/build-records.json" "$_bm" '{"by":"build","prefix":"BU","creates":["finding","change"]}' \
+zb_rec_reply_ops_v _ops _probs "$ART/build-output.json" "$_bm" '{"by":"build","prefix":"BU","creates":["finding","change"]}' \
     "$_p: holds — the step says what the change does
 $_f1: fixed — the parser reads the flag
 $_t: holds — the test asks for the flag"   # build sees tests too: each owes its status (ADR-077)
@@ -157,8 +157,8 @@ assert_contains "[SR4] the rest are said to wait" "$(_stage_block_previous_work 
 
 # ── SR5 ──────────────────────────────────────────────────────────────────────
 # A file the input index does not name: no manifest declares it as an output.
-_s5=""; zb_rec_new_v _s5 "$ART/stray-records.json" test finding TESTRY "the parser is slow" "$(jq -cn --arg c "$_c" '{about: $c, fix: "change"}')" > /dev/null 2>&1
-if [[ -s "$ART/stray-records.json" ]]; then
+_s5=""; zb_rec_new_v _s5 "$ART/stray-output.json" test finding TESTRY "the parser is slow" "$(jq -cn --arg c "$_c" '{about: $c, fix: "change"}')" > /dev/null 2>&1
+if [[ -s "$ART/stray-output.json" ]]; then
     _no "[SR5] a records file the index does not name routes nothing" "$(_carries build agent/build)" "TESTRY"
 else
     assert_fail "[SR5] the stray file is written" "zb_rec_new_v wrote nothing"
@@ -167,7 +167,7 @@ fi
 # ── SR6 ──────────────────────────────────────────────────────────────────────
 _bm="$(_msg build agent/build)"
 for _o in $_bo; do
-    zb_rec_answer "$ART/build-records.json" build "$_bm" "$_o" wrong "the parser reads it" > /dev/null || assert_fail "[SR6] build answers $_o" "zb_rec_answer failed"
+    zb_rec_answer "$ART/build-output.json" build "$_bm" "$_o" wrong "the parser reads it" > /dev/null || assert_fail "[SR6] build answers $_o" "zb_rec_answer failed"
 done
 _bo6="$(_owes build agent/build)"; _w6=""
 for _o in $_bo6; do [[ " $_bo " == *" $_o "* ]] || _w6+="$_o "; done
@@ -178,13 +178,13 @@ assert_contains "[SR6] ...and Previous work draws them" "$(_drawn build)" "${_w6
 
 # ── SR7 ──────────────────────────────────────────────────────────────────────
 for _i in $(seq 1 30); do
-    zb_rec_new_v _x "$ART/build-records.json" build change BUMORE "the change for part $_i" '{"step": "'"$_p"'"}' > /dev/null
+    zb_rec_new_v _x "$ART/build-output.json" build change BUMORE "the change for part $_i" '{"step": "'"$_p"'"}' > /dev/null
 done
 assert_eq "[SR7] all 31 of build's own changes are in its message" "31" \
     "$(_msg build agent/build | jq '[.carries[] | select(startswith("BU"))] | length')"
 
 # ── SR8 ──────────────────────────────────────────────────────────────────────
-LZ="$ART/lens-correctness-records.json"; _l8=""
+LZ="$ART/lens-correctness-output.json"; _l8=""
 zb_rec_new_v _l8 "$LZ" lens-correctness finding LCWIPE "an empty name wipes the folder" \
     "$(jq -cn --arg c "$_c" '{type: "finding", severity: "high", introduced: true, about: $c, fix: "change"}')" > /dev/null
 _update_stage_status "$STATE/pipeline-state.json" lens-correctness complete >/dev/null 2>&1
@@ -203,19 +203,19 @@ assert_contains "[SR8] ...in full" "$_lpw" "- $_l8 (opened by lens-correctness)"
 # said so. Build answers holds on each design part as it is shown in full,
 # round by round, until it has answered all of them.
 for _i in $(seq 1 45); do
-    zb_rec_new_v _x "$ART/design-records.json" design design-part DSMANY "part $_i of the parser" > /dev/null
+    zb_rec_new_v _x "$ART/design-output.json" design design-part DSMANY "part $_i of the parser" > /dev/null
 done
 for _r in 1 2 3 4; do
     _bm="$(_msg build agent/build)"
     _full="$(jq -r '[.carries[] as $i | select(.kinds[$i] == "design-part") | $i] | join(" ")' <<< "$_bm")"
     _n=0
     for _i in $_full; do
-        jq -e --arg i "$_i" '[.answers[]? | select(.id == $i and .by == "build")] | length > 0' "$ART/build-records.json" > /dev/null 2>&1 && continue
-        zb_rec_answer "$ART/build-records.json" build "$_bm" "$_i" holds "it says what the change does" > /dev/null && _n=$((_n + 1))
+        jq -e --arg i "$_i" '[.answers[]? | select(.id == $i and .by == "build")] | length > 0' "$ART/build-output.json" > /dev/null 2>&1 && continue
+        zb_rec_answer "$ART/build-output.json" build "$_bm" "$_i" holds "it says what the change does" > /dev/null && _n=$((_n + 1))
     done
     (( _n == 0 )) && break
 done
-_dp="$(jq '[.records[] | select(.kind == "design-part" and .state != "removed")] | length' "$ART/design-records.json")"
+_dp="$(jq '[.records[] | select(.kind == "design-part" and .state != "removed")] | length' "$ART/design-output.json")"
 assert_eq "[SR9] with every design part answered, build's message carries 40 of them" "40" \
     "$(_msg build agent/build | jq '[.carries[] as $i | select(.kinds[$i] == "design-part")] | length')"
 assert_contains "[SR9] ...and Previous work says the rest are not shown" \

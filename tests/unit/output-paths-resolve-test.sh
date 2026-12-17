@@ -31,7 +31,7 @@ _cases=(
     '${state_dir}/a.json'
     '${artifact_dir}/b.json'
     '${artifacts_dir}/c.json'
-    '${artifact_dir}/${ZB_OPR_STAGE}-result.json'
+    '${artifact_dir}/${ZB_OPR_STAGE}-output.json'
     '${artifact_dir}/${ZB_OPR_NEST}.md'
     '${artifact_dir}/${ZB_OPR_UNSET_VAR}.md'
     ''

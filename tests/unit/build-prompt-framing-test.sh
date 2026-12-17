@@ -85,7 +85,7 @@ _build_stage_run_inner \
     "$scope_manifest" \
     "$plan_path" \
     "$artifact_dir/diff.patch" \
-    "$artifact_dir/build-summary.json" \
+    "$artifact_dir/build-output.json" \
     "$artifact_dir" >/dev/null 2>&1
 rc1=$?
 set -e
@@ -134,7 +134,7 @@ _build_stage_run_inner \
     "$scope_manifest" \
     "$plan_path" \
     "$artifact_dir/diff.patch" \
-    "$artifact_dir/build-summary.json" \
+    "$artifact_dir/build-output.json" \
     "$artifact_dir" >/dev/null 2>&1
 rc2=$?
 set -e

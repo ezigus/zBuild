@@ -113,8 +113,8 @@ DRAFT="$DESIGN"$'\n\nDSWIRE: proposed — the runner\ntype: wiring\nfiles: none'
   _route_loop_close_final_banner() { return 0; }
   export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json" DRAFT
   _design_stage_run_inner "$FIX/state/scope-manifest.md" "$ART" ) >/dev/null 2>&1
-assert_eq "[I5] design ends fail, stopping nothing itself (audit C3)" "fail" "$(jq -r '.outcome // empty' "$ART/design-verdict.json" 2>/dev/null)"
-_reason="$(jq -r '.data.reason // .reason // empty' "$ART/design-verdict.json" 2>/dev/null)"
+assert_eq "[I5] design ends fail, stopping nothing itself (audit C3)" "fail" "$(jq -r '.outcome // empty' "$ART/design-output.json" 2>/dev/null)"
+_reason="$(jq -r '.data.reason // .reason // empty' "$ART/design-output.json" 2>/dev/null)"
 assert_contains "[I5] ...naming the requirement" "$_reason" "RQCLAM-1"
 assert_contains "[I5] ...and why no test can observe it" "$_reason" "nothing anyone could observe shows an event is reported well"
 

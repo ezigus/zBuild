@@ -5,7 +5,7 @@
 # Why: pr-open asked `gh pr list … --jq '.[0].number'` whether a PR exists and
 # used ANY non-empty answer as the PR number. In #1844 run 36969128968 the
 # merge-policy test's gh fake answered every call with a URL; pr-open took it as
-# a number, `--argjson pr_number <url>` failed, and pr-result.json was written
+# a number, `--argjson pr_number <url>` failed, and pr-output.json was written
 # empty — which #2250's blocked check would have read as a refusal.
 #
 # N1 [change] a non-numeric answer means no existing PR

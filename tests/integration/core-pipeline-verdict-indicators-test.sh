@@ -61,7 +61,7 @@ hooks:
 requires:
   core: $core_list
 EOF
-        printf 'provides:\n  result_contract: 3\n'
+        printf 'provides:\n  output: 1\n'
         [[ -n "$role" ]] && printf '  role: %s\n' "$role"
         cat <<EOF
 outputs:
@@ -125,8 +125,8 @@ rm -rf "$PLUGINS_ROOT"
 _install_verdict_fixture verdict-indicator-allpass
 ALLPASS_STAGES=(intake build test)
 _make_verdict_plugin intake agent intake.json pass intake
-_make_verdict_plugin build  agent build-summary.json pass builder '{"scope_violation":false}'
-_make_verdict_plugin test   tool  test-results.json  pass tester
+_make_verdict_plugin build  agent build-output.json pass builder '{"scope_violation":false}'
+_make_verdict_plugin test   tool  test-output.json  pass tester
 set +e; _run_pipeline_template verdict-indicator-allpass; rc=$?; set -e
 if [[ $rc -ne 0 ]]; then
     echo "--- runner.err on failure ---" >&2
@@ -160,7 +160,7 @@ assert_eq "state.stage_verdicts.intake == pass" "pass" "$verdict_intake"
 print_test_section "test verdict=fail produces ✗"
 rm -rf "$PLUGINS_ROOT"
 _install_verdict_fixture verdict-indicator-test
-_make_verdict_plugin test tool test-results.json fail tester
+_make_verdict_plugin test tool test-output.json fail tester
 set +e; _run_pipeline_template verdict-indicator-test; rc=$?; set -e
 err="$(cat "$TEST_TEMP_DIR/runner.err")"
 # Audit C2 (ADR-054 §4): a stage that says fail and leaves nothing open has not
@@ -180,7 +180,7 @@ assert_eq "test verdict=fail -> ✗ on test line: the run goes on (rc 0)" "0" "$
 print_test_section "build scope_violation=true produces ✗"
 rm -rf "$PLUGINS_ROOT"
 _install_verdict_fixture verdict-indicator-build
-_make_verdict_plugin build agent build-summary.json fail builder '{"scope_violation":true}'
+_make_verdict_plugin build agent build-output.json fail builder '{"scope_violation":true}'
 set +e; _run_pipeline_template verdict-indicator-build; rc=$?; set -e
 err="$(cat "$TEST_TEMP_DIR/runner.err")"
 # Audit C2 (ADR-054 §4): a stage that says fail and leaves nothing open has not

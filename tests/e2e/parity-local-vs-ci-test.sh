@@ -173,7 +173,7 @@ _normalize_for_sha() {
         # number), so they differ between any two runs (#2677) — "asked" and a
         # finding's "judged" field are such stamps too (#2678).
         body="$(jq -S 'del(.updated_at, .generated_at, .ts, .created_at, .duration_ms, .data.authored_at?)
-            | if (.schema == 2 and (.records | type) == "array")
+            | if (.output == 1 and (.records | type) == "array")
               then del(.asked) | (.records[] |= (del(.born, .fields.judged) | .history[]? |= del(.stamp))) | (.answers[]? |= del(.of, .after)) else . end' "$f" 2>/dev/null)" \
             || body="$(cat "$f")"
     else

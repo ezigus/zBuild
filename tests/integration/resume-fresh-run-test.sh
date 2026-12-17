@@ -67,8 +67,8 @@ mock_plugin_factory "cycled" "agent" 0 "" >/dev/null
 # Write intake artifact and snapshot to the state branch so the state looks
 # exactly like a run interrupted after intake (the state that would trigger
 # auto-resume if the --no-resume guard were absent).
-printf '{"result_contract":3,"outcome":"pass","reason":"prior-run intake"}' \
-    > "$S12_STATE_DIR/artifacts/intake-result.json"
+printf '{"output":1,"outcome":"pass","reason":"prior-run intake"}' \
+    > "$S12_STATE_DIR/artifacts/intake-output.json"
 
 _s12_snap_rc=0
 ( export ZBUILD_STATE_DIR="$S12_STATE_DIR"
@@ -80,7 +80,7 @@ if [[ "$_s12_snap_rc" -ne 0 ]]; then
 fi
 # Remove the artifact from disk — only the state branch has it now, matching a
 # real interrupted run where the workspace was cleaned between pipeline stages.
-rm -f "$S12_STATE_DIR/artifacts/intake-result.json"
+rm -f "$S12_STATE_DIR/artifacts/intake-output.json"
 
 # State: intake=complete, status=interrupted — exactly what auto-resume would
 # act on (skip intake) if the --no-resume flag were NOT passed.
@@ -180,13 +180,13 @@ assert_gt "[#1805/DSFRSH-1] fresh run dispatches cycle stage (cyc) — cycle.sta
     "$_s12_cyc_cycle_starts" "0"
 
 # [#1805/DSFRSH-1]: no artifact from a prior run must appear in ZBUILD_ARTIFACT_DIR.
-# The setup placed prior-run intake-result.json content on the state branch only
+# The setup placed prior-run intake-output.json content on the state branch only
 # (the disk copy was removed before the runner was invoked). A fresh run must NOT
 # call _artifact_persist_restore, so the content "prior-run intake" (which is in
 # the state branch but not on disk) must NOT appear in ZBUILD_ARTIFACT_DIR.
 # If the runner mistakenly invoked _artifact_persist_restore on the --no-resume path,
-# "prior-run intake" would appear in intake-result.json, failing this assertion.
-_s12_prior_artifact_content="$(cat "$S12_STATE_DIR/artifacts/intake-result.json" 2>/dev/null || true)"
+# "prior-run intake" would appear in intake-output.json, failing this assertion.
+_s12_prior_artifact_content="$(cat "$S12_STATE_DIR/artifacts/intake-output.json" 2>/dev/null || true)"
 _s12_prior_in_dir=0
 if grep -q "prior-run intake" <<< "$_s12_prior_artifact_content"; then
     _s12_prior_in_dir=1
@@ -238,8 +238,8 @@ install_template_overlay "$_S_FRSH2_WORK_REPO" artifact-snapshot-coverage
 
 # Put prior-run artifact on the state branch to simulate a completed prior run.
 # The disk copy is then removed so the artifact lives only on the state branch.
-printf '{"result_contract":3,"outcome":"pass","reason":"prior-run intake"}' \
-    > "$_S_FRSH2_STATE_DIR/artifacts/intake-result.json"
+printf '{"output":1,"outcome":"pass","reason":"prior-run intake"}' \
+    > "$_S_FRSH2_STATE_DIR/artifacts/intake-output.json"
 
 _frsh2_snap_rc=0
 ( export ZBUILD_STATE_DIR="$_S_FRSH2_STATE_DIR"
@@ -249,7 +249,7 @@ if [[ "$_frsh2_snap_rc" -ne 0 ]]; then
     assert_fail "[#1805/DSFRSH-2] setup: snapshot to state branch failed" \
         "rc=$_frsh2_snap_rc; $(cat "$TEST_TEMP_DIR/frsh2-snap.log" 2>/dev/null | tail -5)"
 fi
-rm -f "$_S_FRSH2_STATE_DIR/artifacts/intake-result.json"
+rm -f "$_S_FRSH2_STATE_DIR/artifacts/intake-output.json"
 
 # Fresh state file: status=in_progress (not interrupted), no stage marked complete.
 # The runner that sees status != interrupted will NOT auto-resume; without --resume it

@@ -68,7 +68,7 @@ _producer() {
     mkdir -p "$PROOT/tool/$s"
     {
         printf 'id: %s\nname: %s\nkind: tool\nversion: 0.0.1\nhooks:\n  run: x_run\noutputs:\n' "$s" "$s"
-        printf '  - id: %s_result\n    path: ${artifact_dir}/%s-result.json\n    type: json\n    required: true\n    primary: true\n' "$u" "$s"
+        printf '  - id: %s_result\n    path: ${artifact_dir}/%s-output.json\n    type: json\n    required: true\n    primary: true\n' "$u" "$s"
         [[ -n "$tl" ]] && printf '%s\n' "$tl"
         printf '  - id: %s_summary\n    path: ${artifact_dir}/%s-summary.md\n    type: text\n    required: false\n    summary: true\n' "$u" "$s"
         [[ -n "$tl" ]] && printf '%s\n' "$tl"
@@ -77,7 +77,7 @@ _producer() {
     } > "$PROOT/tool/$s/manifest.yaml"
     zb_test_stage_of "$PROOT/tool/$s/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$PROOT/tool/$s/plugin.sh"
-    stage_result_write "$ART/$s-result.json" fail fixture
+    stage_result_write "$ART/$s-output.json" fail fixture
     printf 'SUMMARY-OF-%s\n' "$s" > "$ART/$s-summary.md"
     printf 'ERRORS-OF-%s\n' "$s" > "$ART/$s-errors.log"
     _update_stage_status "$STATE/pipeline-state.json" "$s" complete
@@ -95,7 +95,7 @@ _consumer() {
         printf 'id: %s\nname: %s\nkind: agent\nversion: 0.0.1\n' "$s" "$s"
         [[ -n "$takes" ]] && printf '%s' "$takes"
         printf 'hooks:\n  run: x_run\noutputs:\n'
-        printf '  - id: %s_result\n    path: ${artifact_dir}/%s-result.json\n    type: json\n    required: true\n    primary: true\n    topic: ask\n' "$u" "$s"
+        printf '  - id: %s_result\n    path: ${artifact_dir}/%s-output.json\n    type: json\n    required: true\n    primary: true\n    topic: ask\n' "$u" "$s"
     } > "$PROOT/agent/$s/manifest.yaml"
     zb_test_stage_of "$PROOT/agent/$s/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$PROOT/agent/$s/plugin.sh"
@@ -121,7 +121,7 @@ git -C "$TGT" add changed-file.txt; git -C "$TGT" commit -qm change
 # Own notes for the design consumer.
 mkdir -p "$ART/notes"
 printf 'MY-OWN-NOTES\n' > "$(stage_notes_path "$STATE" tt-design)"
-stage_result_write "$ART/tt-design-result.json" pass fixture
+stage_result_write "$ART/tt-design-output.json" pass fixture
 _update_stage_status "$STATE/pipeline-state.json" tt-design complete
 
 DM="$ZBUILD_STAGES_ROOT/tt-design.yaml"
@@ -183,8 +183,8 @@ _valid() {
     {
         printf 'id: v\nname: v\nkind: tool\nversion: 0.0.1\n'
         [[ -n "$2" ]] && printf '%s\n' "$2"
-        printf 'provides:\n  result_contract: 3\nhooks:\n  run: x_run\noutputs:\n'
-        printf '  - id: v_result\n    path: ${artifact_dir}/v-result.json\n    type: json\n    required: true\n    primary: true\n    topic: %s\n    description: x\n' "$3"
+        printf 'provides:\n  output: 1\nhooks:\n  run: x_run\noutputs:\n'
+        printf '  - id: v_result\n    path: ${artifact_dir}/v-output.json\n    type: json\n    required: true\n    primary: true\n    topic: %s\n    description: x\n' "$3"
     } > "$1/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$1/plugin.sh"
 }

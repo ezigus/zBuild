@@ -161,7 +161,7 @@ $_fn() {
     while IFS= read -r _l; do
         [[ "\$_l" =~ path:[[:space:]]*\"?([^\"]+)\"? ]] || continue
         _p="\${BASH_REMATCH[1]//\\\${artifact_dir\}/\$_art}"; _p="\${_p//\\\${state_dir\}/\$_sd}"
-        case "\$_p" in *-result.json) stage_result_write "\$_p" pass "stand-in \$1" ;; *) printf 'stand-in %s\\n' "\$1" > "\$_p" ;; esac
+        case "\$_p" in *-output.json) stage_result_write "\$_p" pass "stand-in \$1" ;; *) printf 'stand-in %s\\n' "\$1" > "\$_p" ;; esac
     done < "\${ZBUILD_STAGE_FILE:-/dev/null}"
     return 0
 }

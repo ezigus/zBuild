@@ -90,7 +90,7 @@ SCOPE_MANIFEST="$ZBUILD_STATE_DIR/scope-manifest.md"
 printf '+ target-file.txt\n' > "$SCOPE_MANIFEST"
 
 DIFF_PATCH="$ART/diff.patch"
-SUMMARY_JSON="$ART/build-summary.json"
+SUMMARY_JSON="$ART/build-output.json"
 
 # ─── Stub route_to_model_loop: simulate 3 inner iterations ──────────────────
 # Each iteration emits a distinct COMMIT_SUMMARY. Mirroring the real router
@@ -117,7 +117,7 @@ route_to_model_loop() {
 (
     cd "$REPO"
     ZBUILD_CYCLE_ITER=1 _build_stage_run_inner \
-        "$SCOPE_MANIFEST" "$ART/design-records.json" \
+        "$SCOPE_MANIFEST" "$ART/design-output.json" \
         "$DIFF_PATCH" "$SUMMARY_JSON" "$ART"
 ) >/dev/null 2>&1 || true
 

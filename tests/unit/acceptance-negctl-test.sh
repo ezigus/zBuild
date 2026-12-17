@@ -75,7 +75,7 @@ EOF
 )
 
 # design.md naming the 4 SPECs (their tests are found by tag, #2508)
-DM="$TEST_TEMP_DIR/designs/${REPO##*/}/design-records.json"
+DM="$TEST_TEMP_DIR/designs/${REPO##*/}/design-output.json"
 _design_at "$DM" $'DSSPEC: proposed — feature is implemented\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature is implemented\n\nDSSPEC: proposed — something is fine\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: something is fine\n\nDSSPEC: proposed — not yet implemented\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: not yet implemented\n\nDSSPEC: proposed — cross-run state persists\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: cross-run state persists\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 
 set +e
@@ -101,7 +101,7 @@ REPO2="$(setup_git_temp_repo negctl-repo2)"
     printf '#!/usr/bin/env bash\n# [DSSPEC-1] x\nexit 0\n' > tests/x-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "on main"
 )
-DM2="$TEST_TEMP_DIR/designs/${REPO2##*/}/design-records.json"
+DM2="$TEST_TEMP_DIR/designs/${REPO2##*/}/design-output.json"
 _design_at "$DM2" $'DSSPEC: proposed — x\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: x\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT2="$(acceptance_negctl_check "$DM2" "$REPO2")"; RC2=$?; set -e
 assert_eq "[SPEC-2] NC-E: merge-base==HEAD → per-SPEC SKIP no_impl_delta" \
@@ -126,7 +126,7 @@ if command -v timeout >/dev/null 2>&1; then
         chmod +x tests/slow-test.sh impl.sh
         "$GIT" add -A; "$GIT" commit -q -m "feat: slow tagged test"
     )
-    DM4="$TEST_TEMP_DIR/designs/${REPO4##*/}/design-records.json"
+    DM4="$TEST_TEMP_DIR/designs/${REPO4##*/}/design-output.json"
     _design_at "$DM4" $'DSSPEC: proposed — slow feature\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: slow feature\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
     set +e
     OUT4="$(ZBUILD_NEGCTL_TIMEOUT=1 acceptance_negctl_check "$DM4" "$REPO4")"; RC4=$?
@@ -185,7 +185,7 @@ PYEOF
         "$GIT" commit -q -m "feat: python testfile fixtures"
     )
 
-    DM5="$TEST_TEMP_DIR/designs/${REPO5##*/}/design-records.json"
+    DM5="$TEST_TEMP_DIR/designs/${REPO5##*/}/design-output.json"
     _design_at "$DM5" $'DSSPEC: proposed — load-bearing python spec\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: load-bearing python spec\n\nDSSPEC: proposed — tautological python spec\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: tautological python spec\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 
     set +e
@@ -238,7 +238,7 @@ EOF
     chmod +x tests/nc-k-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: test-only change"
 )
-DM_K="$TEST_TEMP_DIR/designs/${REPO_K##*/}/design-records.json"
+DM_K="$TEST_TEMP_DIR/designs/${REPO_K##*/}/design-output.json"
 _design_at "$DM_K" $'DSSPEC: proposed — test-only change\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: test-only change\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_K="$(acceptance_negctl_check "$DM_K" "$REPO_K")"; RC_K=$?; set -e
 assert_eq "[SPEC-3] test-only diff → NEGCTL SKIP DSSPEC-1 no_prod_delta" \
@@ -264,7 +264,7 @@ EOF
     chmod +x tests/nc-k2a-test.sh tests/nc-k2b-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: test-only two-SPEC change"
 )
-DM_K2="$TEST_TEMP_DIR/designs/${REPO_K2##*/}/design-records.json"
+DM_K2="$TEST_TEMP_DIR/designs/${REPO_K2##*/}/design-output.json"
 _design_at "$DM_K2" $'DSSPEC: proposed — test-only spec one\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: test-only spec one\n\nDSSPEC: proposed — test-only spec two\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: test-only spec two\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_K2="$(acceptance_negctl_check "$DM_K2" "$REPO_K2")"; RC_K2=$?; set -e
 # `grep -c` prints 0 AND exits 1 on no-match, so `|| echo 0` would emit "0\n0"
@@ -310,7 +310,7 @@ EOF
     chmod +x tests/nc-l-test.sh impl_l.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl + test (mixed diff)"
 )
-DM_L="$TEST_TEMP_DIR/designs/${REPO_L##*/}/design-records.json"
+DM_L="$TEST_TEMP_DIR/designs/${REPO_L##*/}/design-output.json"
 _design_at "$DM_L" $'DSSPEC: proposed — load-bearing test for impl_l\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: load-bearing test for impl_l\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_L="$(acceptance_negctl_check "$DM_L" "$REPO_L")"; RC_L=$?; set -e
 assert_eq "[SPEC-3] mixed diff does NOT emit no_prod_delta skip" \
@@ -353,7 +353,7 @@ EOF
     chmod +x tests/nc-m-lb-test.sh tests/nc-m-taut-test.sh impl_m.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: per-SPEC negctl fixture"
 )
-DM_M="$TEST_TEMP_DIR/designs/${REPO_M##*/}/design-records.json"
+DM_M="$TEST_TEMP_DIR/designs/${REPO_M##*/}/design-output.json"
 _design_at "$DM_M" $'DSSPEC: proposed — per-SPEC load-bearing\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: per-SPEC load-bearing\n\nDSSPEC: proposed — per-SPEC tautological\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: per-SPEC tautological\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 
 set +e; OUT_M="$(acceptance_negctl_check "$DM_M" "$REPO_M")"; RC_M=$?; set -e

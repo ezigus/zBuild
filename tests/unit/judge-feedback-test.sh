@@ -79,9 +79,9 @@ print_test_section "F3-F5: what the next stage is shown"
     _update_stage_status "$sd/pipeline-state.json" design complete
     # Design's finding is its record, made by the record writer (ADR-077).
     source "$REPO_ROOT/scripts/lib/record-file.sh"
-    ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$sd/artifacts/design-records.json" design finding DSFRSH \
+    ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$sd/artifacts/design-output.json" design finding DSFRSH \
         '1 part to fix [FIX IN DESIGN: say what a test can see]' '{}' >/dev/null 2>&1
-    stage_result_write "$sd/artifacts/design-verdict.json" unusable "the design fails 1 of its checks" >/dev/null
+    stage_result_write "$sd/artifacts/design-output.json" unusable "the design fails 1 of its checks" >/dev/null
     # shellcheck source=../../core/pipeline/input-resolve.sh
     source "$REPO_ROOT/core/pipeline/input-resolve.sh"
     # The producer index, as the engine resolves it for a dispatch of design.

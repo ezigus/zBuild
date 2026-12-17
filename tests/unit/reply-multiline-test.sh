@@ -80,12 +80,12 @@ assert_eq "[J6] ...a check's Decision answer is a unit of its own" "2" "$(/usr/b
     }
     # #2569: a requirement is the issue's own sentence (audit E, F15: the
     # writing call makes it; the check never changes the list).
-    _intake_requirements_take '{"title":"t","body":"- retries 3 times; on the last failure it exits 2"}' "$TEST_TEMP_DIR/q1-records.json" "$(zb_test_issue_texts "$TEST_TEMP_DIR/q1" '{"title":"t","body":"- retries 3 times; on the last failure it exits 2"}')" >/dev/null 2>&1
+    _intake_requirements_take '{"title":"t","body":"- retries 3 times; on the last failure it exits 2"}' "$TEST_TEMP_DIR/q1-output.json" "$(zb_test_issue_texts "$TEST_TEMP_DIR/q1" '{"title":"t","body":"- retries 3 times; on the last failure it exits 2"}')" >/dev/null 2>&1
 )
-_q1="$(jq -r '.records[] | select(.kind == "requirement") | .text' "$TEST_TEMP_DIR/q1-records.json" 2>/dev/null)"
+_q1="$(jq -r '.records[] | select(.kind == "requirement") | .text' "$TEST_TEMP_DIR/q1-output.json" 2>/dev/null)"
 assert_contains "[Q1] a requirement carried on with \"| \" is kept whole (#2678: the reply form)" "$_q1" "the gate must reject a test that passes on the old code"
 assert_contains "[Q1] a requirement holding ';' stays one" "$_q1" "retries 3 times; on the last failure it exits 2"
-assert_eq "[Q1] ...three requirements, not four" "3" "$(jq '[.records[] | select(.kind == "requirement")] | length' "$TEST_TEMP_DIR/q1-records.json" 2>/dev/null)"
+assert_eq "[Q1] ...three requirements, not four" "3" "$(jq '[.records[] | select(.kind == "requirement")] | length' "$TEST_TEMP_DIR/q1-output.json" 2>/dev/null)"
 
 # ── Q7 ───────────────────────────────────────────────────────────────────────
 (

@@ -58,7 +58,7 @@ cycle_dispatch_stage() {
     _CYCLE_DISPATCH_REASON=""
     case "$_st_stage" in
         design|test-author)
-            zb_test_turn "$_art" "$_st_stage" $([[ -s "$_art/$_st_stage-records.json" ]] || { [[ $_st_stage == design ]] && echo make design-part || echo make test; })
+            zb_test_turn "$_art" "$_st_stage" $([[ -s "$_art/$_st_stage-output.json" ]] || { [[ $_st_stage == design ]] && echo make design-part || echo make test; })
             ;;
         build)
             if [[ "$_st_iter" == 1 || -n "${_BUILD_CHANGES:-}" ]]; then zb_test_turn "$_art" build make change
@@ -66,19 +66,19 @@ cycle_dispatch_stage() {
             elif [[ -n "${_BUILD_ANSWERS:-}" ]]; then zb_test_turn "$_art" build; fi
             # ADR-054/#2366: outcome=pass + data.build_kind=empty_diff
             printf '{"schema_version":1,"data":{"build_kind":"empty_diff"},"iterations":1,"terminated_reason":"done_sentinel","files_changed":[]}' \
-                > "$_art/build-summary.json"
-            stage_result_add "$_art/build-summary.json" pass "done_sentinel"
+                > "$_art/build-output.json"
+            stage_result_add "$_art/build-output.json" pass "done_sentinel"
             _CYCLE_DISPATCH_VERDICT="pass"
             _CYCLE_DISPATCH_VERDICT_RAW="pass"
             _CYCLE_DISPATCH_DISPOSITION="complete"
             _CYCLE_DISPATCH_DATA_KIND="empty_diff"
             # #2189: a real dispatch hands the cycle the member's report.
-            _CYCLE_DISPATCH_REPORT="$(_verdict_report_from_file "$_art/build-summary.json")"
+            _CYCLE_DISPATCH_REPORT="$(_verdict_report_from_file "$_art/build-output.json")"
             ;;
         test)
             # _TEST_BREAKS_IN: the rounds its dispatch breaks in (error), else _TEST_VERDICT.
             local _tv="${_TEST_VERDICT:-pass}"; [[ " ${_TEST_BREAKS_IN:-} " == *" $_st_iter "* ]] && _tv=error
-            stage_result_write "$_art/test-results.json" "$_tv" mock \
+            stage_result_write "$_art/test-output.json" "$_tv" mock \
                 '{"exit_code":0,"passed":1,"failed":0}'
             _CYCLE_DISPATCH_VERDICT="$_tv"
             _CYCLE_DISPATCH_VERDICT_RAW="$_tv"
@@ -91,7 +91,7 @@ cycle_dispatch_stage() {
             _CYCLE_DISPATCH_VERDICT_RAW="${_AG_VERDICT:-pass}"
             ;;
         issue-acceptance)
-            stage_result_write "$_art/issue-acceptance-result.json" "$_GATE_VERDICT" x
+            stage_result_write "$_art/issue-acceptance-output.json" "$_GATE_VERDICT" x
             zb_test_turn "$_art" issue-acceptance
             _CYCLE_DISPATCH_VERDICT="$_GATE_VERDICT"
             _CYCLE_DISPATCH_VERDICT_RAW="$_GATE_VERDICT"
@@ -115,7 +115,7 @@ _run_cycle() {
     mkdir -p "$_sd/artifacts"
     printf '{"schema_version":1,"status":"in_progress"}' > "$_sd/pipeline-state.json"
     # Intake's requirement, as the run starts with it.
-    local _rq=""; ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-stall}" zb_rec_new_v _rq "$_sd/artifacts/intake-records.json" intake requirement RQFLAG "the tool reads the flag once" > /dev/null
+    local _rq=""; ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-stall}" zb_rec_new_v _rq "$_sd/artifacts/intake-output.json" intake requirement RQFLAG "the tool reads the flag once" > /dev/null
     : > "$ZBUILD_EVENTS_JSONL"
     set +e
     cycle_orchestrator_run "build_test_cycle" "$_sd" "$_sd/pipeline-state.json"

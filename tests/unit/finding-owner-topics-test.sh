@@ -77,14 +77,14 @@ print_test_section "O5: a failing file is in the result, its findings in test's 
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 O5D="$TEST_TEMP_DIR/o5"; mkdir -p "$O5D"
 cp "$DESIGN" "$O5D/design.md"
-_test_write_result "$O5D/test-results.json" fail exited 1 0 2 "out" true "cmd" "" full "" "" "" "" "" "" \
+_test_write_result "$O5D/test-output.json" fail exited 1 0 2 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file":"tests/a-test.sh","reason":"A-FAILS","points_at":[],"checks":[]},{"file":"tests/other-test.sh","reason":"OTHER-FAILS","points_at":[],"checks":[]}]' >/dev/null 2>&1
 assert_eq "[O5] the design's own test file and any other are the result's failures, with no findings list" \
     "tests/a-test.sh tests/other-test.sh|null" \
-    "$(jq -r '"\([.data.failures[].file] | join(" "))|\(.data.findings)"' "$O5D/test-results.json" 2>/dev/null)"
-assert_file_not_exists "[O5] ...no code output" "$O5D/test-code-result.json"
-assert_file_not_exists "[O5] ...and no output under the old word change" "$O5D/test-change-result.json"
-assert_file_not_exists "[O5] ...nor a test output" "$O5D/test-test-result.json"
+    "$(jq -r '"\([.data.failures[].file] | join(" "))|\(.data.findings)"' "$O5D/test-output.json" 2>/dev/null)"
+assert_file_not_exists "[O5] ...no code output" "$O5D/test-code-output.json"
+assert_file_not_exists "[O5] ...and no output under the old word change" "$O5D/test-change-output.json"
+assert_file_not_exists "[O5] ...nor a test output" "$O5D/test-test-output.json"
 
 cleanup_test_env
 print_test_results

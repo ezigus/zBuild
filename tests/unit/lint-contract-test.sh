@@ -4,7 +4,7 @@
 # The lint checks what a STAGE declares it writes (ADR-020 §D, ADR-055 §9) and
 # that it declares no inputs (ADR-055 §1, amended 2026-10-12). A stage is a
 # stage file (ADR-078 §1) whose plugin writes a stage result
-# (provides.result_contract); its plugin's manifest is code only (§2).
+# (provides.output); its plugin's manifest is code only (§2).
 #
 #   TC-1: a clean pair of stages passes
 #   TC-2: a stage declaring inputs: is refused (INPUTS_RETIRED)
@@ -36,7 +36,7 @@ _lint() { ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" ZBUILD_STAGES_ROOT="$SR" bash "$RE
 # _code <dir> <id> [kind] [result_contract] — a plugin's manifest: code only.
 _code() {
     { printf 'id: %s\nname: %s\nkind: %s\nversion: 0.1.0\nhooks:\n  run: r\nrequires:\n  core: [redaction]\n' "$2" "$2" "${3:-agent}"
-      if [[ "${4:-yes}" == yes ]]; then printf 'provides:\n  result_contract: 3\n'; fi; } > "$1/manifest.yaml"
+      if [[ "${4:-yes}" == yes ]]; then printf 'provides:\n  output: 1\n'; fi; } > "$1/manifest.yaml"
 }
 _code "$PLUGINS_ROOT/agent/intake" intake
 _code "$PLUGINS_ROOT/agent/plan" plan

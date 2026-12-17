@@ -250,7 +250,7 @@ _o="$(zb_rec_render_people "$T/bad2" terminal "$LN" 2> "$T/d13c.err")"; _rc=$?
 assert_eq "[D13] a saved copy that is not a records file: rc 3, no id, named" "3|no|yes" "$_rc|$(_has "$_o" RLLOCK-1)|$(_yes grep -q 'bad2/records-lens.json' "$T/d13c.err")"
 mkdir -p "$T/saved-mixed"; cp "$LN" "$T/saved-mixed/"
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
-stage_result_write "$T/saved-mixed/test-results.json" pass "the suite passed"
+stage_result_write "$T/saved-mixed/test-output.json" pass "the suite passed"
 _o="$(zb_rec_render_people "$T/saved-mixed" terminal "$LN" 2> "$T/d13e.err")"; _rc=$?
 assert_eq "[D13] a saved file that is no records file (a stage's result) is not a saved copy: skipped, ids shown" "0|yes|" "$_rc|$(_has "$_o" "RLLOCK-1 [open]")|$(cat "$T/d13e.err")"
 zb_rec_render_people "" terminal "$LN" > /dev/null 2> "$T/d13d.err"; _rc=$?
@@ -298,7 +298,7 @@ assert_eq "[D14] a zero-width space inside a token, in a C locale: dropped, the 
     "$(_has "$(LC_ALL=C zb_rec_status_line 1 "$LN" build "$(printf 'ghp_abcdefghijklmnopq\u200brstuvwxyzABCDEFGHIJ0123')")" rstuvwxyz)"
 mkdir -p "$T/saved-results"; cp "$SV/records-lens.json" "$T/saved-results/"
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
-stage_result_write "$T/saved-results/test-results.json" pass "the suite passed" "{\"records\": [{\"id\": \"$_idn\", \"kind\": \"finding\"}]}"
+stage_result_write "$T/saved-results/test-output.json" pass "the suite passed" "{\"records\": [{\"id\": \"$_idn\", \"kind\": \"finding\"}]}"
 assert_eq "[D14] a saved result that names an id is saved output: the id is shown" "build: the records file did not carry out the call: $_idn refused" \
     "$(zb_rec_status_line 1 "$LN" build "$_idn refused" "$T/saved-results")"
 _many=""; for _i in $(seq 1 250); do _many+="RLNOPE-$_i "; done
@@ -373,7 +373,7 @@ assert_eq "[D18] ...each at most 500 characters" "yes" \
 # D19 (audit D5/F22, A2): what a finding is about and the kind that must
 # change are drawn as the reply form writes them in a prompt — an about: line
 # and a fix: line — never as JSON.
-E19="$T/d19/dasher-records.json"; mkdir -p "$T/d19"
+E19="$T/d19/dasher-output.json"; mkdir -p "$T/d19"
 _f19=""; zb_rec_new_v _f19 "$E19" dasher finding DAENTR "the name is not checked" '{"about":"BUWORK-1","fix":"change"}' > /dev/null
 _p19="$(zb_rec_render_prompt "$(zb_rec_message engine build "$_f19" "" "$E19")" "$E19")"
 assert_contains "[D19] in a prompt a finding names the record it is about and the kind that must change" "$_p19" $'about: BUWORK-1\nfix: change'

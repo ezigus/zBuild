@@ -117,7 +117,7 @@ done
 print_test_section "SPEC-9: a v2 result on disk does not change which lens a stage is"
 _s9_art="$TEST_TEMP_DIR/s9-artifacts"; mkdir -p "$_s9_art"
 for _el in "${_LENSES[@]}"; do
-    printf '{"result_contract":3,"outcome":"pass","lens":"not-%s"}\n' "$_el" > "$_s9_art/lens-$_el.json"
+    printf '{"output":1,"outcome":"pass","lens":"not-%s"}\n' "$_el" > "$_s9_art/lens-$_el.json"
     _id_v2="$(ZBUILD_CURRENT_STAGE="lens-$_el" ZBUILD_ARTIFACT_DIR="$_s9_art" bash -c '
         source "$1/scripts/lib/helpers.sh"
         source "$1/plugins/agent/review-lens/plugin.sh"

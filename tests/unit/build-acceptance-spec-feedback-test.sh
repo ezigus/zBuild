@@ -60,7 +60,7 @@ export ZBUILD_REPO_ROOT="$_REPO"
 
 ARTIFACT_DIR="$ZBUILD_STATE_DIR/artifacts"
 PLAN_JSON="$ARTIFACT_DIR/plan.json"; SCOPE_MANIFEST="$ZBUILD_STATE_DIR/scope-manifest.md"
-DIFF_PATCH="$ARTIFACT_DIR/diff.patch"; SUMMARY_JSON="$ARTIFACT_DIR/build-summary.json"
+DIFF_PATCH="$ARTIFACT_DIR/diff.patch"; SUMMARY_JSON="$ARTIFACT_DIR/build-output.json"
 printf '{"title":"t","files":["plugins/agent/build/plugin.sh"]}' > "$PLAN_JSON"
 touch "$SCOPE_MANIFEST"
 # shellcheck source=../lib/design-records-fixture.sh

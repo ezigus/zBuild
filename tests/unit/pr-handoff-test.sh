@@ -72,7 +72,7 @@ _run() {   # <case> <policy> [VAR=value...] — one pr stage run on its own bran
       export PATH="$BIN:$PATH" ZBUILD_STAGE_INPUTS="$d/si.json" ZBUILD_DRY_RUN=0 ZBUILD_REPO_ROOT="$R" \
           ZBUILD_RUN_BRANCH="$b" ZBUILD_BRANCH="$b"
       _TPL_MERGE_POLICY="$policy" _pr_stage_run_inner "$d/pipeline-state.json" ) >/dev/null 2>&1
-    jq -r '"\(.outcome)|\(.reason)|\(.data.handoff // "")"' "$d/artifacts/pr-result.json" 2>/dev/null
+    jq -r '"\(.outcome)|\(.reason)|\(.data.handoff // "")"' "$d/artifacts/pr-output.json" 2>/dev/null
 }
 _gh() { grep -cE "^gh pr $1" "$LOG" || true; }
 _pushed() { [[ -n "$(git -C "$ORIGIN" for-each-ref "refs/heads/zbuild/issue-2652-$1")" ]] && echo yes || echo no; }
@@ -128,7 +128,7 @@ _d="$TEST_TEMP_DIR/run-d-ahead"; mkdir -p "$_d/artifacts"; printf '{"issue":2652
   export PATH="$BIN:$PATH" ZBUILD_STAGE_INPUTS="$_d/si.json" ZBUILD_DRY_RUN=0 ZBUILD_REPO_ROOT="$R" ZBUILD_PR_DELIVER=merge \
       ZBUILD_STAGE_REQUIRES_MET=yes ZBUILD_RUN_BRANCH=zbuild/issue-2652-d-ahead ZBUILD_BRANCH=zbuild/issue-2652-d-ahead
   _TPL_MERGE_POLICY=manual _pr_stage_run_inner "$_d/pipeline-state.json" ) >/dev/null 2>&1
-_r="$(jq -r '"\(.outcome)|\(.reason)"' "$_d/artifacts/pr-result.json" 2>/dev/null)"
+_r="$(jq -r '"\(.outcome)|\(.reason)"' "$_d/artifacts/pr-output.json" 2>/dev/null)"
 assert_eq "[HO4] origin's branch ahead of the tested commit: the delivery run refuses" "fail" "${_r%%|*}"
 assert_contains "[HO4] ...and says why" "${_r#*|}" "not tested"
 assert_eq "[HO4] ...with no gh pr call" "0" "$(_gh '(create|merge)')"
@@ -140,7 +140,7 @@ _deliver() {   # <branch> [route] — a delivery run (merge by default) on <bran
       export PATH="$BIN:$PATH" ZBUILD_STAGE_INPUTS="$d/si.json" ZBUILD_DRY_RUN=0 ZBUILD_REPO_ROOT="$R" ZBUILD_PR_DELIVER="$route" \
           ZBUILD_STAGE_REQUIRES_MET=yes ZBUILD_RUN_BRANCH="$b" ZBUILD_BRANCH="$b"
       _TPL_MERGE_POLICY=manual _pr_stage_run_inner "$d/pipeline-state.json" ) >/dev/null 2>&1
-    jq -r '"\(.outcome)|\(.reason)"' "$d/artifacts/pr-result.json" 2>/dev/null
+    jq -r '"\(.outcome)|\(.reason)"' "$d/artifacts/pr-output.json" 2>/dev/null
 }
 # Origin's newer commit pushed from another clone: this clone has never seen it.
 C2="$TEST_TEMP_DIR/handoff-clone2"; git clone -q "$ORIGIN" "$C2" 2>/dev/null

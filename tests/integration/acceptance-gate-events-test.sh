@@ -51,7 +51,7 @@ _run_gate() {
     mkdir -p "$state_dir/artifacts"
     export ZBUILD_EVENTS_DIR="$state_dir/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json" 2>/dev/null || true
+    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-output.json" "$state_dir/artifacts/design-output.json" 2>/dev/null || true
     local _si_json="$state_dir/stage-inputs.json"
     zb_test_stage_index "$_si_json" "$state_dir/artifacts"
     export ZBUILD_STAGE_INPUTS="$_si_json"
@@ -144,7 +144,7 @@ REPO_E7="$(_build_repo evnt-advisory '#!/usr/bin/env bash
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 [[ -f "$impl" ]] || exit 127
 source "$impl"; my_feature')"
-mkdir -p "$TEST_TEMP_DIR/designs/${REPO_E7##*/}" && cp "$TEST_TEMP_DIR/designs/${REPO_E1##*/}/design-records.json" "$TEST_TEMP_DIR/designs/${REPO_E7##*/}/"
+mkdir -p "$TEST_TEMP_DIR/designs/${REPO_E7##*/}" && cp "$TEST_TEMP_DIR/designs/${REPO_E1##*/}/design-output.json" "$TEST_TEMP_DIR/designs/${REPO_E7##*/}/"
 # When
 set +e; _run_gate "$REPO_E7"; set -e
 # Then
@@ -203,7 +203,7 @@ mkdir -p "$REPO_E3B/tests"
 ( cd "$REPO_E3B" && "$GIT" init -q -b feature && "$GIT" config user.email t@t && "$GIT" config user.name t \
     && printf '#!/usr/bin/env bash\n# [DSSPEC-1] x\nexit 0\n' > tests/feature-test.sh \
     && "$GIT" add -A && "$GIT" commit -q -m one ) >/dev/null 2>&1
-mkdir -p "$TEST_TEMP_DIR/designs/${REPO_E3B##*/}" && cp "$TEST_TEMP_DIR/designs/${REPO_E1##*/}/design-records.json" "$TEST_TEMP_DIR/designs/${REPO_E3B##*/}/"
+mkdir -p "$TEST_TEMP_DIR/designs/${REPO_E3B##*/}" && cp "$TEST_TEMP_DIR/designs/${REPO_E1##*/}/design-output.json" "$TEST_TEMP_DIR/designs/${REPO_E3B##*/}/"
 # When
 set +e; _run_gate "$REPO_E3B"; set -e
 # Then

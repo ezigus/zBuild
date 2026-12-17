@@ -49,7 +49,7 @@ hooks:
 inputs: []
 outputs:
   - id: ${g//-/_}_result
-    path: \${artifact_dir}/$g-result.json
+    path: \${artifact_dir}/$g-output.json
     type: json
     required: true
     primary: true
@@ -65,8 +65,8 @@ _TPL_STAGES=(sb-gate sb-test)
 printf '{"schema_version":1,"run_id":"sb","stage_statuses":{"sb-gate":"failed","sb-test":"failed"},"stage_verdicts":{"sb-gate":"fail","sb-test":"fail"}}\n' > "$STATE/pipeline-state.json"
 printf 'SPEC-21 passes at the baseline\n' > "$ART/sb-gate-detail.txt"
 printf 'integration: TIMEOUT tests/x-test.sh\n' > "$ART/sb-test-detail.txt"
-printf '{"result_contract":3,"outcome":"fail","reason":"x","fault":"specification"}\n' > "$ART/sb-gate-result.json"
-printf '{"result_contract":3,"outcome":"fail","reason":"1 of 2 tests failed"}\n' > "$ART/sb-test-result.json"
+printf '{"output":1,"outcome":"fail","reason":"x","fault":"specification"}\n' > "$ART/sb-gate-output.json"
+printf '{"output":1,"outcome":"fail","reason":"1 of 2 tests failed"}\n' > "$ART/sb-test-output.json"
 _blk="$(zb_test_previous_work "$STATE/pipeline-state.json" "$PROOT" 2>/dev/null || true)"
 _gate_head="$(grep -E '^### sb-gate' <<< "$_blk" || true)"
 _test_head="$(grep -E '^### sb-test' <<< "$_blk" || true)"
@@ -142,8 +142,8 @@ export ZBUILD_REPO_ROOT="$REPO5"
 # #2372: test compares the testfiles against the fingerprints an earlier
 # output carries (test-author's data.testfiles), and says what happens next.
 _TA5="$TEST_TEMP_DIR/run5/artifacts"; mkdir -p "$_TA5"
-jq -nc '{result_contract:3, outcome:"pass", reason:"x", data:{testfiles:{"tests/a-test.sh":"0000000000000000000000000000000000000000"}}}' > "$_TA5/test-author-result.json"
-zb_test_stage_index "$ART5/idx.json" "test_author_result=$_TA5/test-author-result.json"
+jq -nc '{output: 1, outcome:"pass", reason:"x", data:{testfiles:{"tests/a-test.sh":"0000000000000000000000000000000000000000"}}}' > "$_TA5/test-author-output.json"
+zb_test_stage_index "$ART5/idx.json" "test_author_result=$_TA5/test-author-output.json"
 _ai="$( source "$REPO_ROOT/plugins/tool/test/plugin.sh" >/dev/null 2>&1
        ZBUILD_STAGE_INPUTS="$ART5/idx.json" _test_assertion_fingerprints "$REPO5" >/dev/null 2>&1
        printf '%s\n' "${_TEST_FP_FINDINGS[@]}" )"

@@ -70,14 +70,14 @@ _fill_writer() {
 # a finding open).
 _records_stub() {
     local id="$1" cr="$2" se="$3" dir="$PLUGINS_ROOT/agent/$1"; shift 3
-    printf '  - id: %s_records\n    path: ${artifact_dir}/%s-records.json\n    type: records.json@2\n    format: json\n    required: false\nrecords:\n  creates: [%s]\n  sees: [%s]\n' \
+    printf '  - id: %s_records\n    path: ${artifact_dir}/%s-output.json\n    type: stage-output.json@1\n    format: json\n    required: false\nrecords:\n  creates: [%s]\n  sees: [%s]\n' \
         "${id//-/_}" "$id" "$cr" "$se" >> "$dir/manifest.yaml"
     zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<PLUG
 ${id//-/_}_run() {
     local _art; _art="\${ZBUILD_ARTIFACT_DIR:-\$(dirname "\$2")/artifacts}"; mkdir -p "\$_art"
     source "@STAGE_RESULT_LIB@"; source "@RECORD_FIXTURES@"
-    stage_result_write "\$_art/${id}-result.json" pass "stub $id"
+    stage_result_write "\$_art/${id}-output.json" pass "stub $id"
     zb_test_turn "\$_art" $id $*
 }
 PLUG
@@ -108,7 +108,7 @@ requires:
     - redaction
 provides:
   role: tester
-  result_contract: 3
+  output: 1
 outputs:
   - id: test_summary
     path: ${artifact_dir}/test-summary.md
@@ -117,14 +117,14 @@ outputs:
     required: false
     summary: true
   - id: test_out
-    path: ${artifact_dir}/test-results.json
+    path: ${artifact_dir}/test-output.json
     type: test-out.json@1
     format: json
     required: true
     primary: true
   - id: test_records
-    path: ${artifact_dir}/test-records.json
-    type: records.json@2
+    path: ${artifact_dir}/test-output.json
+    type: stage-output.json@1
     format: json
     required: false
 EOF
@@ -134,7 +134,7 @@ test_stage_run() {
     local state_dir; state_dir="$(dirname "$2")"
     mkdir -p "$state_dir/artifacts"
     source "@STAGE_RESULT_LIB@"
-    stage_result_write "$state_dir/artifacts/test-results.json" fail stub \
+    stage_result_write "$state_dir/artifacts/test-output.json" fail stub \
         '{"summary":"forced fail to test max_iterations"}'
     source "@RECORD_FIXTURES@"
     zb_test_turn "$state_dir/artifacts" test open change
@@ -161,7 +161,7 @@ requires:
     - redaction
 provides:
   role: gate_aggregator
-  result_contract: 3
+  output: 1
 outputs:
   - id: gate_aggregator_summary
     path: ${artifact_dir}/gate-aggregator-summary.md
@@ -206,7 +206,7 @@ requires:
     - redaction
 provides:
   role: planner
-  result_contract: 3
+  output: 1
 outputs:
   - id: plan_summary
     path: ${artifact_dir}/plan-summary.md
@@ -246,11 +246,11 @@ _make_plugin "intake"          "intake"
 # The run's records, as the real stages keep them: hydrate's text of the run
 # (its goal, audit D2/D3) waits on intake, intake's requirement on design,
 # design's part on build, build's change on test.
-_records_stub hydrate issue-text "" '$([[ -s "$_art/hydrate-records.json" ]] || echo make issue-text)'
-_records_stub intake requirement issue-text '$([[ -s "$_art/intake-records.json" ]] || echo make requirement)'
+_records_stub hydrate issue-text "" '$([[ -s "$_art/hydrate-output.json" ]] || echo make issue-text)'
+_records_stub intake requirement issue-text '$([[ -s "$_art/intake-output.json" ]] || echo make requirement)'
 _make_plan_plugin
 _make_plugin "design"          "designer"
-_records_stub design design-part requirement '$([[ -s "$_art/design-records.json" ]] || echo make design-part)'
+_records_stub design design-part requirement '$([[ -s "$_art/design-output.json" ]] || echo make design-part)'
 # #2187: build_test_cycle's newer members. Unresolved, each was a silent
 # `broken` the cycle absorbed; `broken`/`misconfigured` now halt the run.
 _make_plugin "test-author"         "test_author"
@@ -258,7 +258,7 @@ _make_plugin "assertion-integrity" "assertion_integrity"
 _make_plugin "issue-acceptance"    "issue_acceptance"   # #1849
 _make_plugin "build"           "builder"
 # build makes the kind test's finding names (audit C1: the finding waits on it).
-_records_stub build "finding, change" design-part '$([[ -s "$_art/build-records.json" ]] || echo make change)'
+_records_stub build "finding, change" design-part '$([[ -s "$_art/build-output.json" ]] || echo make change)'
 _make_failing_test_plugin   # forces build_test_cycle to exhaust
 # Decomposed mechanical gates (ADR-040) — all pass so build_test_cycle converges.
 _make_plugin "shape-floor"     "shape_floor"

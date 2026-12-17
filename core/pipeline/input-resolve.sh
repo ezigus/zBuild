@@ -215,7 +215,7 @@ _inputs_resolve_stage_v() {
             # and is left out without a word; only a broken one is announced.
             # A records file is listed even when empty or damaged: its reader
             # stops the stage naming it, never reads it as no records (audit B).
-            [[ -n "$line" && -e "$line" && -n "${_IR_RECOUT[$id]:-}" ]] && recs+="${line}"$'\n'
+            [[ -n "$line" && -e "$line" && -n "${_IR_RECOUT[$id]:-}" ]] && ! _inputs_verdict_only "$line" && recs+="${line}"$'\n'
             [[ -n "$line" && -s "$line" ]] || continue
             if _inputs_damaged "$line" "$id" "$state_dir/runtime/form-ok"; then
                 if declare -F eb_emit_event >/dev/null 2>&1; then

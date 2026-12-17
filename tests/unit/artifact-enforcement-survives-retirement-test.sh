@@ -69,8 +69,8 @@ provides:
 
 outputs:
   - id: result
-    path: \${artifact_dir}/brokenstage-result.json
-    type: brokenstage-result.json@1
+    path: \${artifact_dir}/brokenstage-output.json
+    type: brokenstage-output.json@1
     format: json
     required: $required
     primary: true
@@ -110,7 +110,7 @@ fi
 # The retired check gated on provides.artifact_type. This fixture declares NONE,
 # so under the old check it would have returned 0 and caught nothing — which is
 # exactly the enforcement the survivor has to supply on its own.
-if grep -q "brokenstage-result.json" "$ZBUILD_EVENTS_JSONL" 2>/dev/null; then
+if grep -q "brokenstage-output.json" "$ZBUILD_EVENTS_JSONL" 2>/dev/null; then
     assert_pass "[SPEC-7d] the missing path is named in the event (no artifact_type needed)"
 else
     assert_fail "[SPEC-7d] the missing path is named in the event (no artifact_type needed)" "absent"

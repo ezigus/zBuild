@@ -12,7 +12,7 @@
 #   Path 2 — bash runner.sh (no --resume; state status=interrupted → auto_resume)
 #   Path 3 — bash zbuild pipeline resume --run-id
 #
-# Discriminating assertion for all paths: intake-result.json is present in
+# Discriminating assertion for all paths: intake-output.json is present in
 # ZBUILD_ARTIFACT_DIR after the runner call (artifact restored from state branch).
 # Before this change: no rehydration → artifact absent → FAILS.
 # After this change: _runner_resume_rehydrate restores it → PASSES.
@@ -60,8 +60,8 @@ _setup_path_state() {
     mkdir -p "$P_STATE_DIR/artifacts" "$P_EVENTS_DIR"
 
     # Write the intake artifact so the snapshot captures it.
-    printf '{"result_contract":3,"outcome":"pass","reason":"prior-run intake"}' \
-        > "$P_STATE_DIR/artifacts/intake-result.json"
+    printf '{"output":1,"outcome":"pass","reason":"prior-run intake"}' \
+        > "$P_STATE_DIR/artifacts/intake-output.json"
 
     # Snapshot onto the state branch.
     local _snap_rc=0
@@ -74,7 +74,7 @@ _setup_path_state() {
     fi
 
     # Remove artifact from disk; it now lives only on the state branch.
-    rm -f "$P_STATE_DIR/artifacts/intake-result.json"
+    rm -f "$P_STATE_DIR/artifacts/intake-output.json"
 }
 
 # ── PATH 1: --resume flag to runner.sh ────────────────────────────────────────
@@ -132,8 +132,8 @@ set -e
 # Before change: no rehydration → file absent → FAILS.
 # After change: _runner_resume_rehydrate restores it → PASSES.
 assert_file_exists \
-    "[#1805/DSENTR-1] path 1 (--resume flag): intake-result.json restored from state branch" \
-    "$P1_STATE_DIR/artifacts/intake-result.json"
+    "[#1805/DSENTR-1] path 1 (--resume flag): intake-output.json restored from state branch" \
+    "$P1_STATE_DIR/artifacts/intake-output.json"
 
 # [#1805/DSENTR-1] path 1: pipeline.resume event must be emitted BEFORE the first
 # stage.start. The runner emits pipeline.resume immediately after
@@ -229,8 +229,8 @@ set -e
 # Before change: no rehydration → file absent → FAILS.
 # After change: auto-resume path invokes _runner_resume_rehydrate → PASSES.
 assert_file_exists \
-    "[#1805/DSENTR-1] path 2 (auto-resume/interrupted): intake-result.json restored from state branch" \
-    "$P2_STATE_DIR/artifacts/intake-result.json"
+    "[#1805/DSENTR-1] path 2 (auto-resume/interrupted): intake-output.json restored from state branch" \
+    "$P2_STATE_DIR/artifacts/intake-output.json"
 
 # [#1805/DSENTR-1] path 2: pipeline.resume event emitted before first stage.start,
 # proving _runner_resume_rehydrate was called before the dispatch loop.
@@ -325,8 +325,8 @@ set -e
 # Before change: no rehydration → file absent → FAILS.
 # After change: zbuild pipeline resume → runner --resume → _runner_resume_rehydrate → PASSES.
 assert_file_exists \
-    "[#1805/DSENTR-1] path 3 (zbuild pipeline resume): intake-result.json restored from state branch" \
-    "$P3_STATE_DIR/artifacts/intake-result.json"
+    "[#1805/DSENTR-1] path 3 (zbuild pipeline resume): intake-output.json restored from state branch" \
+    "$P3_STATE_DIR/artifacts/intake-output.json"
 
 # [#1805/DSENTR-1] path 3: pipeline.resume event emitted before first stage.start,
 # proving zbuild pipeline resume invokes _runner_resume_rehydrate before the

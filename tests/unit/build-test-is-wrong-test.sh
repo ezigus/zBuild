@@ -13,7 +13,7 @@
 # W1 [change] build's prompt says how to answer a test that is wrong, and to
 #             stop working on it
 # W2 [change] build declares its records file, which holds its answers (#2677:
-#             build-tests-result.json is gone)
+#             build-tests-output.json is gone)
 # W3 [change] test-author's Previous work shows build's "test is wrong" answer
 #             beside its finding, and nothing of build's code: not its diff,
 #             not its summary
@@ -113,25 +113,25 @@ assert_not_contains "[W8] ...nor that the listed tests fail now and are not to b
 # ── W2 ───────────────────────────────────────────────────────────────────────
 BM="$REPO_ROOT/config/stages/build.yaml"
 _entry="$(awk '/^  - id: build_records$/ {f=1} f && /^  - id: / && !/build_records/ {exit} f' "$BM")"
-assert_contains "[W2] build declares its records file" "$_entry" "build-records.json"
+assert_contains "[W2] build declares its records file" "$_entry" "build-output.json"
 assert_contains "[W2] ...described as its answers to other stages' findings" "$_entry" "its answers to other stages' findings"
-if grep -q 'build-tests-result.json' "$BM"; then assert_fail "[W2] build-tests-result.json is gone" "still declared"
-else assert_pass "[W2] build-tests-result.json is gone"; fi
+if grep -q 'build-tests-output.json' "$BM"; then assert_fail "[W2] build-tests-output.json is gone" "still declared"
+else assert_pass "[W2] build-tests-output.json is gone"; fi
 
 # ── W3 ───────────────────────────────────────────────────────────────────────
 PROOT="$REPO_ROOT/plugins"
 STATE="$TEST_TEMP_DIR/state"; ART="$STATE/artifacts"; mkdir -p "$ART"
 init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 printf 'diff --git a/x b/x\n+BUILD-SECRET-DIFF\n' > "$ART/diff.patch"
-stage_result_write "$ART/build-summary.json" pass "BUILD-SECRET-SUMMARY-JSON"
+stage_result_write "$ART/build-output.json" pass "BUILD-SECRET-SUMMARY-JSON"
 printf '## build — pass\nBUILD-SECRET-SUMMARY-MD\n' > "$ART/build-summary.md"
 # test-author's finding for build, and build's answer, each by its writer.
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
-_tf=""; ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _tf "$ART/test-author-records.json" test-author finding TAXTST "tests/x-test.sh fails on the new code" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null
-ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_answer "$ART/build-records.json" build \
-    "$(zb_rec_message engine build "$_tf" "$_tf" "$ART/test-author-records.json")" "$_tf" not-mine \
-    "the test is wrong: tests/x-test.sh: TEST-IS-WRONG-BECAUSE" '{"fix": "test"}' "$ART/test-author-records.json" >/dev/null
+_tf=""; ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _tf "$ART/test-author-output.json" test-author finding TAXTST "tests/x-test.sh fails on the new code" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null
+ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_answer "$ART/build-output.json" build \
+    "$(zb_rec_message engine build "$_tf" "$_tf" "$ART/test-author-output.json")" "$_tf" not-mine \
+    "the test is wrong: tests/x-test.sh: TEST-IS-WRONG-BECAUSE" '{"fix": "test"}' "$ART/test-author-output.json" >/dev/null
 _update_stage_status "$STATE/pipeline-state.json" build complete
 _zbuild_state_set_stage_verdict "$STATE/pipeline-state.json" build pass
 _TPL_STAGES=(build test-author)

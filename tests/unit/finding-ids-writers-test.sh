@@ -35,7 +35,7 @@ source "$REPO_ROOT/scripts/lib/judge.sh"
 _ids() { jq -r '[.data.findings[]? | .id] | join(" ")' "$1" 2>/dev/null; }
 
 print_test_section "W1: build's own findings take its records' ids (#2677)"
-_rids() { jq -r '[.records[]? | select(.state == "open") | .id] | join(" ")' "$1/build-records.json" 2>/dev/null; }
+_rids() { jq -r '[.records[]? | select(.state == "open") | .id] | join(" ")' "$1/build-output.json" 2>/dev/null; }
 (
     # shellcheck source=../../plugins/agent/build/lib/summary.sh
     source "$REPO_ROOT/plugins/agent/build/lib/summary.sh"
@@ -43,11 +43,11 @@ _rids() { jq -r '[.records[]? | select(.state == "open") | .id] | join(" ")' "$1
     D="$TEST_TEMP_DIR/w1"; mkdir -p "$D"; artifact_dir="$D"
     # The try's design step, as build loads it: what a put-back finding is about (audit D5/F22).
     _BUILD_STEP_IDS=" DSSTEP-1 "
-    output_summary_json="$D/build-summary.json"; build_verdict=fail; build_reason=x; scope_violation=true
+    output_summary_json="$D/build-output.json"; build_verdict=fail; build_reason=x; scope_violation=true
     scope_violations=(tests/a-test.sh); _build_write_build_summary >/dev/null 2>&1
     echo "try1=$(_rids "$D")"
     scope_violations=(tests/b-test.sh); _build_write_build_summary >/dev/null 2>&1
-    echo "try2=$(_rids "$D") list=$(_ids "$D/build-summary.json")"
+    echo "try2=$(_rids "$D") list=$(_ids "$D/build-output.json")"
 ) > "$TEST_TEMP_DIR/w1.log" 2>&1
 assert_contains "[W1] try 1's finding is build's record BUCHCK-1" "$(cat "$TEST_TEMP_DIR/w1.log")" "try1=BUCHCK-1"
 if grep -qx "try2=BUCHCK-1 BUCHCK-2 list=" "$TEST_TEMP_DIR/w1.log"; then assert_pass "[W1] try 2's other finding takes BUCHCK-2, never BUCHCK-1 again; no findings list"

@@ -183,7 +183,7 @@ assert_contains "[V8] ...it is in the check's own reason, for the report" \
 D8b="$TEST_TEMP_DIR/ag8b"; mkdir -p "$D8b"
 ( _ag_fail_load "$D8b/acceptance-gate-result.json" "acceptance_spec_tag" ) >/dev/null 2>&1
 for _o in design test code; do
-    assert_file_not_exists "[V8] the check's code failing to load reaches no $_o output" "$D8b/acceptance-gate-$_o-result.json"
+    assert_file_not_exists "[V8] the check's code failing to load reaches no $_o output" "$D8b/acceptance-gate-$_o-output.json"
 done
 assert_eq "[V8] ...it stops the run: broken, terminal" "broken terminal" \
     "$(jq -r '"\(.outcome) \(.severity)"' "$D8b/acceptance-gate-result.json" 2>/dev/null)"
@@ -193,7 +193,7 @@ assert_contains "[V8] ...and its result says so" "$(jq -r '.reason' "$D8b/accept
 print_test_section "V7: an old topic's file restored from an earlier run reaches no stage"
 for _old in issue-acceptance-requirement issue-acceptance-change test-change acceptance-gate-requirement \
             lens-correctness-change test-author-requirement; do
-    printf '{"data":{"findings":[{"n":1,"text":"OLD-NAME %s"}]}}\n' "$_old" > "$ART/$_old-result.json"
+    printf '{"data":{"findings":[{"n":1,"text":"OLD-NAME %s"}]}}\n' "$_old" > "$ART/$_old-output.json"
 done
 _update_stage_status "$STATE/pipeline-state.json" issue-acceptance complete
 _update_stage_status "$STATE/pipeline-state.json" test complete

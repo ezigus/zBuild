@@ -88,7 +88,7 @@ cycle_dispatch_stage() {
         design)
             # Count outer rounds by design's own round-1 dispatches.
             [[ "$iter" == "1" ]] && printf 'x' >> "$OUTER_ROUND_FILE"
-            zb_test_turn "$ART" design $([[ -s "$ART/design-records.json" ]] || echo make design-part) ;;
+            zb_test_turn "$ART" design $([[ -s "$ART/design-output.json" ]] || echo make design-part) ;;
         design_gate)
             case "${DESIGN_GATE:-pass}" in
                 fail) _CYCLE_DISPATCH_VERDICT="fail" ;;
@@ -97,7 +97,7 @@ cycle_dispatch_stage() {
             esac
             zb_test_turn "$ART" design_gate $([[ "$_CYCLE_DISPATCH_VERDICT" == fail ]] && echo open design-part) ;;
         build)
-            zb_test_turn "$ART" build $([[ -s "$ART/build-records.json" ]] || echo make change) ;;
+            zb_test_turn "$ART" build $([[ -s "$ART/build-output.json" ]] || echo make change) ;;
         test)
             if [[ "${TEST:-pass}" == "broken" ]]; then
                 # ADR-068 §3 (amended 2026-10-26): a result that halts the run.
@@ -123,7 +123,7 @@ _run() {   # _run → rc of the outer loop; the dispatch log is left in $LOG
     rm -rf "$ART"
     # Intake's requirement, as a run starts with it: it waits on design
     # (audit D: a member runs when something waits on it).
-    local _rq=""; ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-nested}" ZBUILD_STAGE_TRY=1 zb_rec_new_v _rq "$ART/intake-records.json" intake requirement RQFLAG "the tool reads the flag once" > /dev/null
+    local _rq=""; ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-nested}" ZBUILD_STAGE_TRY=1 zb_rec_new_v _rq "$ART/intake-output.json" intake requirement RQFLAG "the tool reads the flag once" > /dev/null
     # A test's own records before the loop, when it seeds any (_run_seed).
     if declare -F _run_seed >/dev/null; then _run_seed; fi
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$sf"

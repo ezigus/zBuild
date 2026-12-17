@@ -28,7 +28,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source=../lib/test-helpers.sh
 source "$SCRIPT_DIR/../lib/test-helpers.sh"
 setup_test_env "intake-records"
-# The run's stages, so its records files are known (audit C2: never any *-records.json).
+# The run's stages, so its records files are known (audit C2: never any *-output.json).
 export ZBUILD_INPUTS_FLOW="hydrate intake issue-acceptance build test"
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
@@ -38,7 +38,7 @@ source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 export ZBUILD_RUN_ID="intake-records" ZBUILD_STAGE_TRY=1
 
 print_test_section "IR9: a records write that fails"
-A9="$TEST_TEMP_DIR/a9"; mkdir -p "$A9/intake-records.json"   # a folder where the file goes: the library refuses it
+A9="$TEST_TEMP_DIR/a9"; mkdir -p "$A9/intake-output.json"   # a folder where the file goes: the library refuses it
 ( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR" ZBUILD_RUN_ID="intake-records-ir9" ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
   export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
   source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
@@ -47,12 +47,12 @@ A9="$TEST_TEMP_DIR/a9"; mkdir -p "$A9/intake-records.json"   # a folder where th
   _intake_write_requirements "$A9" '{"title":"t","body":"Add a flag."}' "$(zb_test_issue_texts "$A9" '{"title":"t","body":"Add a flag."}')"
   printf '%s|%s' "$?" "${_INTAKE_REQ_OUTCOME:-}" > "$TEST_TEMP_DIR/ir9"; printf '%s' "${_INTAKE_REQ_WHY:-}" > "$TEST_TEMP_DIR/ir9-why" ) >/dev/null 2>&1
 assert_eq "[IR9] intake ends broken" "1|broken" "$(cat "$TEST_TEMP_DIR/ir9" 2>/dev/null)"
-assert_contains "[IR9] ...saying the records could not be kept, in the library's words" "$(cat "$TEST_TEMP_DIR/ir9-why" 2>/dev/null)" "intake-records.json"
+assert_contains "[IR9] ...saying the records could not be kept, in the library's words" "$(cat "$TEST_TEMP_DIR/ir9-why" 2>/dev/null)" "intake-output.json"
 
 print_test_section "IR10: open items"
 SD="$TEST_TEMP_DIR/sd"; mkdir -p "$SD/artifacts" "$SD/saved"
 zb_test_requirements "$SD/artifacts" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."},{"id":"RQCODE-1","text":"Keep the exit code."}]}' > /dev/null
-cp "$SD/artifacts/intake-records.json" "$SD/saved/" "$SD/artifacts/hydrate-records.json" "$SD/saved/"
+cp "$SD/artifacts/intake-output.json" "$SD/saved/" "$SD/artifacts/hydrate-output.json" "$SD/saved/"
 # shellcheck source=../../scripts/lib/run-status-records.sh
 source "$REPO_ROOT/scripts/lib/run-status-records.sh"
 # The stages of the run that see each kind, made by their writer from the stages' manifests.
@@ -74,35 +74,35 @@ _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] a requirement no stage that sees its kind has stated its status on is an open item" "RQCODE-1 RQFLAG-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 assert_eq "[IR10] ...saying which stage it waits on" "yes" "$(jq -r 'if all(.[]; .text | contains("waits on issue-acceptance")) then "yes" else "no" end' <<< "$_oi")"
 # The stage that sees it (in its own records file) states RQFLAG-1 holds.
-zb_rec_answer "$SD/artifacts/issue-acceptance-records.json" issue-acceptance \
-    "$(zb_rec_message engine issue-acceptance RQFLAG-1 RQFLAG-1 "$SD/artifacts/intake-records.json")" RQFLAG-1 holds "the flag is added" > /dev/null
-cp "$SD/artifacts/issue-acceptance-records.json" "$SD/saved/"
+zb_rec_answer "$SD/artifacts/issue-acceptance-output.json" issue-acceptance \
+    "$(zb_rec_message engine issue-acceptance RQFLAG-1 RQFLAG-1 "$SD/artifacts/intake-output.json")" RQFLAG-1 holds "the flag is added" > /dev/null
+cp "$SD/artifacts/issue-acceptance-output.json" "$SD/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] every stage that sees it has stated its status since its latest change: done, no open item" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 # A finding another stage raises about RQFLAG-1 keeps it open until its raiser closes it.
-_tf=""; zb_rec_new_v _tf "$SD/artifacts/test-records.json" test finding TEFLAG "the flag's test fails" '{"about": "RQFLAG-1", "fix": "requirement"}'
-cp "$SD/artifacts/test-records.json" "$SD/saved/"
+_tf=""; zb_rec_new_v _tf "$SD/artifacts/test-output.json" test finding TEFLAG "the flag's test fails" '{"about": "RQFLAG-1", "fix": "requirement"}'
+cp "$SD/artifacts/test-output.json" "$SD/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] an open finding that names it makes it an open item again, beside the finding" "RQCODE-1 RQFLAG-1 TEFLAG-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
-_tn=""; zb_rec_new_v _tn "$SD/artifacts/test-records.json" test finding TEDSGN "no design part covers it" '{"about": "DSSTEP-1", "fix": "design-part"}'
-cp "$SD/artifacts/test-records.json" "$SD/saved/"
+_tn=""; zb_rec_new_v _tn "$SD/artifacts/test-output.json" test finding TEDSGN "no design part covers it" '{"about": "DSSTEP-1", "fix": "design-part"}'
+cp "$SD/artifacts/test-output.json" "$SD/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] a finding no stage of the run can take says so: no stage creates its kind (#2677 step 4)" "yes" \
     "$(jq -r --arg i "$_tn" '[.[] | select(.ref == $i)][0].text | if contains("no stage in this run creates design-part") then "yes" else . end' <<< "$_oi")"
-zb_rec_move "$SD/artifacts/test-records.json" test "$_tn" closed
-zb_rec_move "$SD/artifacts/test-records.json" test "$_tf" closed; cp "$SD/artifacts/test-records.json" "$SD/saved/"
+zb_rec_move "$SD/artifacts/test-output.json" test "$_tn" closed
+zb_rec_move "$SD/artifacts/test-output.json" test "$_tf" closed; cp "$SD/artifacts/test-output.json" "$SD/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] its raiser closes the finding: neither is an open item" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 
 # A rerun: the runner marks the run's start; intake keeps the list unchanged.
-mkdir -p "$SD/runtime"; touch "$SD/runtime/run-start"; touch -t 202001010000 "$SD/artifacts/intake-records.json"
-( source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"; _ireq_rejudge_write "$SD/artifacts/intake-records.json" "$SD/artifacts/hydrate-records.json" )
+mkdir -p "$SD/runtime"; touch "$SD/runtime/run-start"; touch -t 202001010000 "$SD/artifacts/intake-output.json"
+( source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"; _ireq_rejudge_write "$SD/artifacts/intake-output.json" "$SD/artifacts/hydrate-output.json" )
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] a list kept on a rerun is still this run's open items" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 SH="$TEST_TEMP_DIR/sdh"; mkdir -p "$SH/artifacts" "$SH/saved"
 zb_test_requirements "$SH/artifacts" '{"requirements":[{"id":"RQHIGH-1","text":"Run at high speed."}]}' > /dev/null
-zb_rec_answer "$SH/artifacts/issue-acceptance-records.json" issue-acceptance \
-    "$(zb_rec_message engine issue-acceptance RQHIGH-1 RQHIGH-1 "$SH/artifacts/intake-records.json")" RQHIGH-1 holds "fast" > /dev/null
+zb_rec_answer "$SH/artifacts/issue-acceptance-output.json" issue-acceptance \
+    "$(zb_rec_message engine issue-acceptance RQHIGH-1 RQHIGH-1 "$SH/artifacts/intake-output.json")" RQHIGH-1 holds "fast" > /dev/null
 cp "$SH"/artifacts/*.json "$SH/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SH"
 assert_eq "[IR10] a done id the drawing escapes is no open item" "[]" "$_oi"
@@ -116,11 +116,11 @@ A11="$TEST_TEMP_DIR/a11"; mkdir -p "$A11"
 ( source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
   _INTAKE_PREV_META='{"input_fp":"old-fp"}'; _INTAKE_REQ_META='{"input_fp":"new-fp"}'; _INTAKE_REQ_WROTE=1
   _intake_write_result "$A11" interrupted "signal" ) >/dev/null 2>&1
-assert_eq "[IR11] it carries its own fingerprint" "new-fp" "$(jq -r '.data.input_fp' "$A11/intake-result.json" 2>/dev/null)"
+assert_eq "[IR11] it carries its own fingerprint" "new-fp" "$(jq -r '.data.input_fp' "$A11/intake-output.json" 2>/dev/null)"
 ( source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
   _INTAKE_PREV_META='{"input_fp":"old-fp"}'; _INTAKE_REQ_META='{}'; _INTAKE_REQ_WROTE=1
   _intake_write_result "$A11" interrupted "signal" ) >/dev/null 2>&1
-assert_eq "[IR11] one that failed while writing them carries none" "null" "$(jq -r '.data.input_fp' "$A11/intake-result.json" 2>/dev/null)"
+assert_eq "[IR11] one that failed while writing them carries none" "null" "$(jq -r '.data.input_fp' "$A11/intake-output.json" 2>/dev/null)"
 
 cleanup_test_env
 print_test_results

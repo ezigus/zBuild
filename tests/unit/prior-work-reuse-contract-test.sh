@@ -62,17 +62,17 @@ print_test_section "C1 §1: persistence is stage-agnostic"
 _R1="$(_mk_repo c1)"
 _S1="$TEST_TEMP_DIR/c1-state"
 mkdir -p "$_S1/artifacts/zz-group"
-printf 'made-up stage\n' > "$_S1/artifacts/zz-not-a-stage-result.json"
+printf 'made-up stage\n' > "$_S1/artifacts/zz-not-a-stage-output.json"
 printf 'member\n' > "$_S1/artifacts/zz-group/member.json"
 printf 'a design\n' > "$_S1/artifacts/design.md"
 _artifact_persist_snapshot "$_S1" "$_ZB_ID1" "$_R1" >/dev/null 2>&1
 _artifact_persist_restore "$_ZB_ID1" "$TEST_TEMP_DIR/c1-restored" "$_R1" >/dev/null 2>&1
 _c1_got=""
-for _f in zz-not-a-stage-result.json zz-group/member.json design.md; do
+for _f in zz-not-a-stage-output.json zz-group/member.json design.md; do
     cmp -s "$_S1/artifacts/$_f" "$TEST_TEMP_DIR/c1-restored/artifacts/$_f" && _c1_got+="$_f "
 done
 assert_eq "[C1] every file round-trips, including names no stage has" \
-    "zz-not-a-stage-result.json zz-group/member.json design.md " "$_c1_got"
+    "zz-not-a-stage-output.json zz-group/member.json design.md " "$_c1_got"
 
 # The persistence code: the library, and the runner's stage-boundary snapshot.
 # The runner's half is checked on its own: the library names the helper too, so
@@ -115,8 +115,8 @@ mkdir -p "$_C3/artifacts" "$_C3R"
 printf '{}' > "$_C3/pipeline-state.json"
 printf '# Design\n\nno scope, no acceptance\n' > "$_C3/artifacts/design.md"
 printf '# Design\n\n```scope\nfoo.sh\n```\n' > "$_C3R/design.md"
-for _rf in design-verdict.json test-results.json shape-floor-result.json acceptance-gate-result.json \
-           lint-result.json coverage-result.json mutation-result.json secret-scan-result.json; do
+for _rf in design-output.json test-output.json shape-floor-output.json acceptance-gate-result.json \
+           lint-gate-output.json coverage-gate-output.json mutation-gate-output.json secret-scan-output.json; do
     stage_result_write "$_C3R/$_rf" pass "prior run" >/dev/null
 done
 # #2369: design's own checks (were the design-gate stage) judge the design on disk.
@@ -150,10 +150,10 @@ printf '{"issue":1849,"branch":"zbuild/issue-1849-test"}\n' > "$_C5/pipeline-sta
         esac
     }
     export -f git gh
-    _pr_open_run_inner "" "$_C5/pipeline-state.json" "$_C5/artifacts/pr-result.json" 1849
+    _pr_open_run_inner "" "$_C5/pipeline-state.json" "$_C5/artifacts/pr-output.json" 1849
 ) >/dev/null 2>&1 || true
 assert_eq "[C5] the result says the PR was updated" "updated 1849" \
-    "$(jq -r '"\(.data.status) \(.data.pr_number)"' "$_C5/artifacts/pr-result.json" 2>/dev/null)"
+    "$(jq -r '"\(.data.status) \(.data.pr_number)"' "$_C5/artifacts/pr-output.json" 2>/dev/null)"
 if grep -q '^pr edit 1849' "$_GH_LOG"; then
     assert_pass "[C5] the existing PR is edited"
 else

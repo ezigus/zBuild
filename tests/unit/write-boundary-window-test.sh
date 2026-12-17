@@ -48,7 +48,7 @@ hooks:
   run: wb_run
 outputs:
   - name: result
-    path: ${artifact_dir}/wb-result.json
+    path: ${artifact_dir}/wb-output.json
     required: true
 MANIFEST_EOF
 

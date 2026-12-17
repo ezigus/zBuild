@@ -79,9 +79,9 @@ _run() {
     A="$TEST_TEMP_DIR/art-$1"; rm -rf "$A"; mkdir -p "$A"; : > "$A/diff.patch"
     ( unset ZBUILD_TEST_CHANGED_FILES ZBUILD_TEST_CMD_TARGETED
       [[ -n "${RED:-}" ]] && export ZBUILD_TEST_RED_SET="$RED" || unset ZBUILD_TEST_RED_SET
-      _test_run_inner "$A/diff.patch" "$R" "$A/test-results.json" "bash scripts/run-tests.sh" >/dev/null 2>&1 ) || true
+      _test_run_inner "$A/diff.patch" "$R" "$A/test-output.json" "bash scripts/run-tests.sh" >/dev/null 2>&1 ) || true
 }
-_j() { jq -r "$1" "$A/test-results.json" 2>/dev/null; }
+_j() { jq -r "$1" "$A/test-output.json" 2>/dev/null; }
 
 print_test_section "AF1: already failing on the starting code"
 _repo r1; printf '# a change\n' > "$R/README.md"; _g add -A; _g commit -q -m change
@@ -111,7 +111,7 @@ assert_eq "[AF3] ...nothing is excused" "" "$(_j '.data.already_failing // [] | 
 print_test_section "AF4: open items name an already-failing file"
 _repo r4; printf '# a change\n' > "$R/README.md"; _g add -A; _g commit -q -m change
 _run 4
-SD="$TEST_TEMP_DIR/sd4"; mkdir -p "$SD/artifacts"; cp "$A/test-results.json" "$SD/artifacts/"
+SD="$TEST_TEMP_DIR/sd4"; mkdir -p "$SD/artifacts"; cp "$A/test-output.json" "$SD/artifacts/"
 assert_contains "[AF4] the open items name it" "$(open_items_json "$SD")" "tests/unit/old-test.sh"
 assert_contains "[AF4] ...as failing before this change" "$(open_items_json "$SD")" "already fails before this change"
 

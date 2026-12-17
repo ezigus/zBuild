@@ -57,8 +57,8 @@ install_template_overlay "$S6_WORK_REPO" resume-minimal
 mock_plugin_factory "test" "agent" 0 >/dev/null
 
 # Create intake primary artifact so the snapshot picks it up.
-printf '{"result_contract":3,"outcome":"pass","reason":"prior-run-leaf-intake"}' \
-    > "$S6_STATE_DIR/artifacts/intake-result.json"
+printf '{"output":1,"outcome":"pass","reason":"prior-run-leaf-intake"}' \
+    > "$S6_STATE_DIR/artifacts/intake-output.json"
 
 # Snapshot onto the state branch.
 _s6_snap_rc=0
@@ -73,7 +73,7 @@ else
 fi
 
 # Remove from disk — the artifact lives only on the state branch.
-rm -f "$S6_STATE_DIR/artifacts/intake-result.json"
+rm -f "$S6_STATE_DIR/artifacts/intake-output.json"
 
 # State: intake=complete, build=pending, test=pending.
 jq -n \
@@ -214,8 +214,8 @@ install_template_overlay "$S10_WORK_REPO" from-stage-combined-resume 2>/dev/null
 mock_plugin_factory "verify" "agent" 0 >/dev/null
 
 # Create intake primary artifact so the --from-stage preflight can restore it.
-printf '{"result_contract":3,"outcome":"pass","reason":"s10-intake-complete"}' \
-    > "$S10_STATE_DIR/artifacts/intake-result.json"
+printf '{"output":1,"outcome":"pass","reason":"s10-intake-complete"}' \
+    > "$S10_STATE_DIR/artifacts/intake-output.json"
 
 # Snapshot onto the state branch (places intake artifact on git state branch).
 _s10_snap_rc=0
@@ -230,7 +230,7 @@ else
 fi
 
 # Remove from disk — the artifact lives only on the state branch.
-rm -f "$S10_STATE_DIR/artifacts/intake-result.json"
+rm -f "$S10_STATE_DIR/artifacts/intake-output.json"
 
 # State: intake=complete (before <s>), cyc=pending (<s>, the interrupted stage),
 # verify=complete (after <s>). status=in_progress; --resume flag passed explicitly.

@@ -94,7 +94,7 @@ else
 fi
 
 # ─── G2: build-summary-artifact ───────────────────────────────────────────────
-# plugins/agent/build produces state/artifacts/build-summary.json
+# plugins/agent/build produces state/artifacts/build-output.json
 # Required fields: schema_version=1, files_changed, lines_added, lines_removed,
 #                  diff_patch_path, notes
 print_test_section "G2: build-summary-artifact.golden"
@@ -178,7 +178,7 @@ else
 fi
 
 # ─── G4: pr-result-artifact ───────────────────────────────────────────────────
-# plugins/tool/pr-open produces state/artifacts/pr-result.json
+# plugins/tool/pr-open produces state/artifacts/pr-output.json
 # contract 3 (#2366): result_contract=3, outcome, reason; plugin fields under data.*
 print_test_section "G4: pr-result-artifact.golden"
 assert_golden_exists "pr-result-artifact"
@@ -188,7 +188,7 @@ assert_golden_contains "pr-result-artifact" '"outcome"'
 assert_golden_contains "pr-result-artifact" '"data"'
 
 g4_content="$(cat "$GOLDEN_DIR/pr-result-artifact.golden" 2>/dev/null || echo '{}')"
-g4_rc="$(printf '%s' "$g4_content" | jq -r '.result_contract' 2>/dev/null || echo '')"
+g4_rc="$(printf '%s' "$g4_content" | jq -r '.output' 2>/dev/null || echo '')"
 if [[ "$g4_rc" == "3" ]]; then
     assert_pass "G4: pr-result-artifact result_contract == 3"
 else
@@ -230,7 +230,7 @@ else
     assert_fail "[#1844/SPEC-16] pr-result-artifact golden data.pr_url is non-empty" "empty or absent"
 fi
 
-g4_rc2="$(printf '%s' "$g4_content" | jq -r '.result_contract' 2>/dev/null || echo '')"
+g4_rc2="$(printf '%s' "$g4_content" | jq -r '.output' 2>/dev/null || echo '')"
 if [[ "$g4_rc2" == "3" ]]; then
     assert_pass "[#1844/SPEC-16] pr-result-artifact golden result_contract == 3"
 else

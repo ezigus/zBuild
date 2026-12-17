@@ -74,7 +74,7 @@ outputs:
     primary: true
 provides:
   role: frobnicator
-  result_contract: 3
+  output: 1
 EOF
 zb_test_stage_of "$FIXROOT/tool/frobnicate/manifest.yaml"
 

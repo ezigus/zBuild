@@ -90,7 +90,7 @@ for _d in '{"build_kind":"docs"}' '{}' '{"build_kind":3}' '{"build_kind":null}' 
     stage_result_write "$RES" pass "r" "$_d"
     _kinds+="[$(runner_read_stage_data_kind "$SD" "$MF" rr 2>/dev/null)]"
 done
-printf '{"result_contract":3,"outcome":"pass","reason":"r","data":"flat"}\n' > "$RES"
+printf '{"output":1,"outcome":"pass","reason":"r","data":"flat"}\n' > "$RES"
 _kinds+="[$(runner_read_stage_data_kind "$SD" "$MF" rr 2>/dev/null)]"
 assert_eq "[R5] string, none, number, null, false, data not an object" "[docs][][3][][][]" "$_kinds"
 : > "$CALLS"

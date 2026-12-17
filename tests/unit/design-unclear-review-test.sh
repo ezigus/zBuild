@@ -54,7 +54,7 @@ _req() { zb_test_requirements "$TEST_TEMP_DIR/req" "{\"requirements\":[{\"id\":\
 RF="$(_req "$ISSUE")"
 export ZB_TEST_INTAKE_RECORDS="$RF"
 # The issue's texts, hydrate's, as run.sh finds them (audit D2/D3).
-_DESIGN_TEXTSF="$TEST_TEMP_DIR/req/hydrate-records.json"
+_DESIGN_TEXTSF="$TEST_TEMP_DIR/req/hydrate-output.json"
 _DTXT='DSHOLD: proposed — the holder is shown in the run-status comment
 type: spec
 tag: code
@@ -105,7 +105,7 @@ _run "$OK"$'\n\n'"$_BADQ" "$OK"$'\n\n'"$_BADQ"
 assert_eq "[DR5] left out after the re-ask: the check is not unusable, the question stays open" "|yes" \
     "$_DESIGN_VAL_OUTCOME|$([[ "$(jq -r '.records[] | select(.id == "DSASKQ-1") | .state' "$REC")" != closed ]] && echo yes || echo no)"
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1; _design_write_outcome "$TEST_TEMP_DIR/dr5" pass design_produced ) 2>/dev/null
-assert_contains "[DR5] ...and the note reaches design's result" "$(jq -r '.data.notes // [] | join("\n")' "$TEST_TEMP_DIR/dr5/design-verdict.json" 2>/dev/null)" \
+assert_contains "[DR5] ...and the note reaches design's result" "$(jq -r '.data.notes // [] | join("\n")' "$TEST_TEMP_DIR/dr5/design-output.json" 2>/dev/null)" \
     "DSASKQ-1 is retired quoting words that are not in the issue"
 REC="$_REC0"
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests: plugins/tool/test/plugin.sh — `reason` is mandatory in the result (#2050).
 #
-# test-results.json declares result_contract: 3. Since #1821 the reader treats a
+# test-output.json declares output: 1. Since #1821 the reader treats a
 # missing/empty `reason` as a STRUCTURAL failure and returns raw `error`
 # (core/pipeline/verdict.sh). So a red suite that omits `reason` is reported as
 # a broken stage rather than a failing one (run 33720837199).
@@ -38,7 +38,7 @@ source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 export ZBUILD_CURRENT_STAGE=test
 STATE_DIR="$TEST_TEMP_DIR/state"
 ART_DIR="$STATE_DIR/artifacts"
-RESULT="$ART_DIR/test-results.json"
+RESULT="$ART_DIR/test-output.json"
 # The stage's own shipped manifest — the `${artifact_dir}` template, the
 # `primary: true` marker and the declared type all come from the real file, so a
 # manifest change that breaks this contract surfaces here too.
@@ -218,7 +218,7 @@ for _field in outcome reason; do
 done
 
 assert_eq "[SPEC-6 guard] result_contract is 3 (#2366)" \
-    "3" "$(jq -r '.result_contract // ""' "$RESULT" 2>/dev/null || true)"
+    "3" "$(jq -r '.output // ""' "$RESULT" 2>/dev/null || true)"
 
 # ─── [#1754/SPEC-2] the reader never sees the earlier round's result ────────
 # R1 seen from the reader: after a failed result write over an earlier round's

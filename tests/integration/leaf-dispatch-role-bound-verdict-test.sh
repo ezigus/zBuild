@@ -69,7 +69,7 @@ hooks:
 requires:
   core: [event-bus]
 provides:
-  result_contract: 3
+  output: 1
 outputs:
   - id: ${PLUGIN_ID}_summary
     path: \${artifact_dir}/$PLUGIN_ID-summary.md
@@ -78,7 +78,7 @@ outputs:
     required: false
     summary: true
   - id: rbl_out
-    path: \${artifact_dir}/rbl-result.json
+    path: \${artifact_dir}/rbl-output.json
     type: rbl-out.json@1
     format: json
     required: true
@@ -91,7 +91,7 @@ rbl_provider_run() {
     local state_dir; state_dir="\$(dirname "\$state_file")"
     mkdir -p "\$state_dir/artifacts"
     source "$REPO_ROOT/scripts/lib/stage-result.sh"
-    stage_result_write "\$state_dir/artifacts/rbl-result.json" pass "rbl stub"
+    stage_result_write "\$state_dir/artifacts/rbl-output.json" pass "rbl stub"
     return 0
 }
 EOF

@@ -186,13 +186,13 @@ else
     assert_fail "diff.patch artifact non-empty" "diff.patch missing or empty"
 fi
 
-# ── (5) build-summary.json has NO apply_check field (#602) ─────────────────
-SUMMARY="$STATE_DIR/artifacts/build-summary.json"
+# ── (5) build-output.json has NO apply_check field (#602) ─────────────────
+SUMMARY="$STATE_DIR/artifacts/build-output.json"
 if [[ -f "$SUMMARY" ]]; then
     has_apply_check="$(jq -r 'has("apply_check")' "$SUMMARY" 2>/dev/null || echo true)"
-    assert_eq "build-summary.json has no apply_check field (#602)" "false" "$has_apply_check"
+    assert_eq "build-output.json has no apply_check field (#602)" "false" "$has_apply_check"
 else
-    assert_fail "build-summary.json present" "missing"
+    assert_fail "build-output.json present" "missing"
 fi
 
 cleanup_test_env

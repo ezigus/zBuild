@@ -65,7 +65,7 @@ hooks:
   run: $fn
 provides:
   role: $role
-  result_contract: 3
+  output: 1
 requires:
   core:
     - redaction
@@ -77,8 +77,8 @@ outputs:
     required: false
     summary: true
   - id: ${fn}_result
-    path: \${artifact_dir}/${id}-result.json
-    type: ${id}-result.json@1
+    path: \${artifact_dir}/${id}-output.json
+    type: ${id}-output.json@1
     format: json
     required: true
     primary: true
@@ -90,7 +90,7 @@ ${fn}() {
     mkdir -p "\$_ad"
     printf 'artifact written by %s\n' "$id" > "\$_ad/${id}-output.txt"
     source "$REPO_ROOT/scripts/lib/stage-result.sh"
-    stage_result_write "\$_ad/${id}-result.json" pass stub
+    stage_result_write "\$_ad/${id}-output.json" pass stub
     return 0
 }
 EOF

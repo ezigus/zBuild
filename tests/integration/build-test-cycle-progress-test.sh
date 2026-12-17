@@ -164,9 +164,9 @@ bash "$DRIVER" >/dev/null 2>/dev/null || true
 
 # Build-summary.json should record > 0 lines added — proof that progress
 # survived across the two tries.
-SUMMARY="$STATE_DIR/artifacts/build-summary.json"
+SUMMARY="$STATE_DIR/artifacts/build-output.json"
 if [[ ! -f "$SUMMARY" ]]; then
-    assert_fail "build-summary.json present" "missing"
+    assert_fail "build-output.json present" "missing"
     print_test_results
     exit 1
 fi

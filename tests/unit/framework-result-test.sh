@@ -4,7 +4,7 @@
 #
 # Covers the lib functions (lint pass/fail/skipped; coverage measured/skipped/
 # error/below-floor; mutation parse) and the ADDITIVE, opt-in integration into
-# test-results.json: the new blocks appear under opt-in and are OMITTED by
+# test-output.json: the new blocks appear under opt-in and are OMITTED by
 # default (default writer output stays byte-unchanged).
 set -uo pipefail
 
@@ -16,7 +16,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "framework-result: lint/coverage/mutation + opt-in test-results.json (#1133)"
+print_test_header "framework-result: lint/coverage/mutation + opt-in test-output.json (#1133)"
 
 setup_test_env "framework-result"
 
@@ -131,8 +131,8 @@ print_test_section "9. opt-in gate (_test_framework_enabled)"
     && assert_pass "gate: auto-enabled when a *_CMD is configured" \
     || assert_fail "gate: auto-enabled when a *_CMD is configured"
 
-# ─── 10. test-results.json carries the blocks under opt-in ────────────────────
-print_test_section "10. test-results.json carries lint/coverage/mutation (opt-in)"
+# ─── 10. test-output.json carries the blocks under opt-in ────────────────────
+print_test_section "10. test-output.json carries lint/coverage/mutation (opt-in)"
 
 OPT_OUT="$ARTIFACT_DIR/results-optin.json"
 _test_write_result "$OPT_OUT" "pass" "complete" 0 10 0 "ok" "true" "npm test" "" "full" \

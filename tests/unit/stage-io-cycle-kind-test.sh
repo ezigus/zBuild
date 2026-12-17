@@ -167,9 +167,9 @@ assert_contains "[SPEC-4b] each record that waits, and the stages it waits on" "
 _CYCLE_LAST_WAITS=""
 assert_contains "[SPEC-4b] nothing waiting is said so" "$(_cycle_render_predicate_result 3 2>/dev/null)" "nothing waits on this loop's stages"
 # [SPEC-4f] records that cannot be read are never shown as nothing waiting.
-_CYCLE_LAST_WAITS_WHY="the records file /x/test-records.json cannot be read"
+_CYCLE_LAST_WAITS_WHY="the records file /x/test-output.json cannot be read"
 pr_unr="$(_cycle_render_predicate_result 3 2>/dev/null)"
-assert_contains "[SPEC-4f] unreadable records are said, with why" "$pr_unr" "the records cannot be read: the records file /x/test-records.json cannot be read"
+assert_contains "[SPEC-4f] unreadable records are said, with why" "$pr_unr" "the records cannot be read: the records file /x/test-output.json cannot be read"
 if grep -q "nothing waits" <<< "$pr_unr"; then
     assert_fail "[SPEC-4f] ...never as nothing waiting" "got: $pr_unr"
 else

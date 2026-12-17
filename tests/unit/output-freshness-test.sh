@@ -3,7 +3,7 @@
 # outputs THIS run changed. It never learns what an output means — it compares
 # the file before and after the run hook.
 #
-# #1849 run 35949629759: the engine acted on a build-summary.json that no stage
+# #1849 run 35949629759: the engine acted on a build-output.json that no stage
 # of the running cycle had written. An output the run did not touch is not fresh
 # from that run, and the record has to say so.
 #
@@ -45,7 +45,7 @@ hooks:
 inputs: []
 outputs:
   - id: fr_result
-    path: ${artifact_dir}/fr-result.json
+    path: ${artifact_dir}/fr-output.json
     type: json
     required: true
     primary: true
@@ -59,7 +59,7 @@ zb_test_stage_of "$PDIR/manifest.yaml"
 cat > "$PDIR/plugin.sh" <<'EOF'
 fr_stage_run() {
     local art; art="$(dirname "$2")/artifacts"
-    printf '{"verdict":"pass","n":%s}\n' "$RANDOM" > "$art/fr-result.json"
+    printf '{"verdict":"pass","n":%s}\n' "$RANDOM" > "$art/fr-output.json"
     [[ "${FR_WRITE_SUMMARY:-0}" == "1" ]] && printf 'new %s\n' "$RANDOM" > "$art/fr-summary.md"
     return 0
 }
@@ -74,13 +74,13 @@ _latest_attempt() {
 
 # ─── SPEC-1/2: the summary is left over from an earlier dispatch ─────────────
 print_test_section "SPEC-1/2: an output the run did not touch is recorded unchanged"
-printf '{"verdict":"pass","n":0}\n' > "$ART/fr-result.json"
+printf '{"verdict":"pass","n":0}\n' > "$ART/fr-output.json"
 printf 'old summary from an earlier pass\n' > "$ART/fr-summary.md"
 : > "$ZBUILD_EVENTS_JSONL"
 FR_WRITE_SUMMARY=0 plugin_hook_call "$PDIR" run "fr-stage" "$STATE/pipeline-state.json" >/dev/null 2>&1
 _a="$(_latest_attempt)"
 assert_eq "[SPEC-1] the rewritten output is recorded changed" "changed" \
-    "$(jq -r '.outputs["fr-result.json"] // "MISSING"' "$_a" 2>/dev/null || echo MISSING)"
+    "$(jq -r '.outputs["fr-output.json"] // "MISSING"' "$_a" 2>/dev/null || echo MISSING)"
 assert_eq "[SPEC-1] the untouched output is recorded unchanged" "unchanged" \
     "$(jq -r '.outputs["fr-summary.md"] // "MISSING"' "$_a" 2>/dev/null || echo MISSING)"
 _ev="$(grep '"stage.outputs.unchanged"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)"

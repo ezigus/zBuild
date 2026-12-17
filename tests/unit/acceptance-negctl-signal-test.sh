@@ -95,7 +95,7 @@ EOF
     chmod +x tests/*.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: handler + self-signalling tests"
 )
-DM="$TEST_TEMP_DIR/designs/${REPO##*/}/design-records.json"
+DM="$TEST_TEMP_DIR/designs/${REPO##*/}/design-output.json"
 _design_at "$DM" $'DSSPEC: proposed — survives a TERM\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: survives a TERM\n\nDSSPEC: proposed — handler installed\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: handler installed\n\nDSSPEC: proposed — still fine\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: still fine\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 
 print_test_section "S1–S3: a file that dies on a signal"
@@ -120,7 +120,7 @@ if command -v gtimeout >/dev/null 2>&1 || command -v timeout >/dev/null 2>&1; th
       printf '#!/usr/bin/env bash\n# [DSSPEC-1] slow\nsleep 30\n' > tests/slow-test.sh
       chmod +x tests/slow-test.sh impl.sh; "$GIT" add -A; "$GIT" commit -q -m slow )
     _design "$REPO4" $'DSSPEC: proposed — slow\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: slow\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
-    OUT4="$(ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_NEGCTL_KILL_GRACE=1 acceptance_negctl_check "$TEST_TEMP_DIR/designs/${REPO4##*/}/design-records.json" "$REPO4" 2>/dev/null || true)"
+    OUT4="$(ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_NEGCTL_KILL_GRACE=1 acceptance_negctl_check "$TEST_TEMP_DIR/designs/${REPO4##*/}/design-output.json" "$REPO4" 2>/dev/null || true)"
     assert_eq "[S4] a run the timer stops → NEGCTL ERROR timeout:DSSPEC-1" \
         "NEGCTL ERROR timeout:DSSPEC-1" "$(grep 'SPEC-1' <<< "$OUT4" || true)"
 else
@@ -139,13 +139,13 @@ echo "  ✓ [DSSPEC-1] survives"
 EOF2
   chmod +x tests/k-test.sh impl.sh; "$GIT" add -A; "$GIT" commit -q -m k )
 _design "$REPO6" $'DSSPEC: proposed — survives\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: survives\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
-OUT6="$(_ACCEPTANCE_TIMEOUT_KILL_OK=no ZBUILD_NEGCTL_TIMEOUT=60 acceptance_negctl_check "$TEST_TEMP_DIR/designs/${REPO6##*/}/design-records.json" "$REPO6" 2>/dev/null || true)"
+OUT6="$(_ACCEPTANCE_TIMEOUT_KILL_OK=no ZBUILD_NEGCTL_TIMEOUT=60 acceptance_negctl_check "$TEST_TEMP_DIR/designs/${REPO6##*/}/design-output.json" "$REPO6" 2>/dev/null || true)"
 assert_eq "[S6] rc=137 with no kill-after → NEGCTL ERROR sigkill:DSSPEC-1 (infra)" \
     "NEGCTL ERROR sigkill:DSSPEC-1" "$(grep 'SPEC-1' <<< "$OUT6" || true)"
 
 print_test_section "S8: the gate reports a sigkill like a timeout"
 _st8="$REPO6/.zbuild-state"; mkdir -p "$_st8/artifacts" "$_st8/events"
-cp "$TEST_TEMP_DIR/designs/${REPO6##*/}/design-records.json" "$_st8/artifacts/design-records.json"
+cp "$TEST_TEMP_DIR/designs/${REPO6##*/}/design-output.json" "$_st8/artifacts/design-output.json"
 zb_test_stage_index "$_st8/stage-inputs.json" "$_st8/artifacts"
 : > "$_st8/events/events.jsonl"
 ( cd "$REPO6" || exit 1

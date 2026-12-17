@@ -308,10 +308,10 @@ zb_test_issue_output() {
     mkdir -p "$dir"
     ( declare -F _hydrate_texts_write >/dev/null 2>&1 \
         || source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/plugins/tool/hydrate/lib/texts.sh"
-      ZBUILD_CURRENT_STAGE=hydrate _hydrate_texts_write "$dir/hydrate-records.json" "$(jq -nc --arg t "$text" '{body: $t}')" goal
-    ) >/dev/null 2>&1 && [[ -s "$dir/hydrate-records.json" ]] \
+      ZBUILD_CURRENT_STAGE=hydrate _hydrate_texts_write "$dir/hydrate-output.json" "$(jq -nc --arg t "$text" '{body: $t}')" goal
+    ) >/dev/null 2>&1 && [[ -s "$dir/hydrate-output.json" ]] \
         || { printf 'zb_test_issue_output: hydrate kept no issue text in %s\n' "$dir" >&2; return 1; }
-    printf '%s\n' "$dir/hydrate-records.json"
+    printf '%s\n' "$dir/hydrate-output.json"
 }
 
 # zb_test_test_run_output <dir> <pass|fail> [passed] [failed] — a test run's
@@ -323,11 +323,11 @@ zb_test_test_run_output() {
     mkdir -p "$dir"
     ( unset ZBUILD_STAGE_FILE; export ZBUILD_CURRENT_STAGE=test   # as test runs
         source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/plugins/tool/test/plugin.sh" >/dev/null 2>&1
-        _test_write_result "$dir/test-results.json" "$v" "$d" "$ec" "$p" "$f" \
+        _test_write_result "$dir/test-output.json" "$v" "$d" "$ec" "$p" "$f" \
             "unit: $p/$((p + f)) passed" "false" "npm test" "" "full"
-    ) >/dev/null 2>&1 && [[ -s "$dir/test-results.json" ]] \
+    ) >/dev/null 2>&1 && [[ -s "$dir/test-output.json" ]] \
         || { printf 'zb_test_test_run_output: test wrote no result in %s\n' "$dir" >&2; return 1; }
-    printf '%s\n' "$dir/test-results.json"
+    printf '%s\n' "$dir/test-output.json"
 }
 
 # zb_test_coverage_ok <prompt> — design's coverage check answering that it

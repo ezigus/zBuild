@@ -100,15 +100,15 @@ A="$TEST_TEMP_DIR/state/artifacts"; mkdir -p "$A"
 zb_test_change_record "$A" core/x.sh > /dev/null
 export ZBUILD_ARTIFACT_DIR="$A" ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 _timing 210229 1000 72000; cp "$LOG" "$A/test-timing.log"
-stage_result_write "$A/test-results.json" pass "all passed" '{}' >/dev/null 2>&1
+stage_result_write "$A/test-output.json" pass "all passed" '{}' >/dev/null 2>&1
 acceptance_gate_run() { stage_result_write "$ZBUILD_ARTIFACT_DIR/acceptance-gate-result.json" pass ok; }
-_test_own_checks test "$TEST_TEMP_DIR/state/pipeline-state.json" "$A/test-results.json" "$R" >/dev/null 2>&1
-assert_eq "[T6] test fails" "fail" "$(jq -r '.outcome // "MISSING"' "$A/test-results.json")"
+_test_own_checks test "$TEST_TEMP_DIR/state/pipeline-state.json" "$A/test-output.json" "$R" >/dev/null 2>&1
+assert_eq "[T6] test fails" "fail" "$(jq -r '.outcome // "MISSING"' "$A/test-output.json")"
 assert_contains "[T6] ...with the finding one of test's records" \
-    "$(jq -r '.records[] | select(.state == "open") | .text' "$A/test-records.json" 2>/dev/null)" "tests/new-test.sh"
-assert_contains "[T6] ...and its reason says why" "$(jq -r '.reason // ""' "$A/test-results.json")" "slower"
+    "$(jq -r '.records[] | select(.state == "open") | .text' "$A/test-output.json" 2>/dev/null)" "tests/new-test.sh"
+assert_contains "[T6] ...and its reason says why" "$(jq -r '.reason // ""' "$A/test-output.json")" "slower"
 assert_eq "[T7] one record, no output by topic, no findings list in the result" "1|no|no|null" \
-    "$(jq -r '[.records[] | select(.text | contains("tests/new-test.sh"))] | length' "$A/test-records.json" 2>/dev/null)|$([[ -e "$A/test-test-result.json" ]] && echo yes || echo no)|$([[ -e "$A/test-code-result.json" ]] && echo yes || echo no)|$(jq -c '.data.findings' "$A/test-results.json")"
+    "$(jq -r '[.records[] | select(.text | contains("tests/new-test.sh"))] | length' "$A/test-output.json" 2>/dev/null)|$([[ -e "$A/test-test-output.json" ]] && echo yes || echo no)|$([[ -e "$A/test-code-output.json" ]] && echo yes || echo no)|$(jq -c '.data.findings' "$A/test-output.json")"
 
 cleanup_test_env
 print_test_results

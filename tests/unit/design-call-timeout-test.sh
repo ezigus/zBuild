@@ -90,12 +90,12 @@ _setup_fixture() {
     _F_STATE="$state_dir"
     _F_ARTIFACTS="$artifact_dir"
     _F_SCOPE="$state_dir/scope-manifest.md"
-    _F_DESIGN="$artifact_dir/design-records.json"
+    _F_DESIGN="$artifact_dir/design-output.json"
 }
 
 # _run_design_gate — design's own outcome for this call.
 _run_design_gate() {
-    jq -r '.outcome // "MISSING"' "$_F_ARTIFACTS/design-verdict.json" 2>/dev/null || echo "MISSING"
+    jq -r '.outcome // "MISSING"' "$_F_ARTIFACTS/design-output.json" 2>/dev/null || echo "MISSING"
 }
 
 # ─── SPEC-1..4: out of time, nothing written ─────────────────────────────────
@@ -116,8 +116,8 @@ else
     assert_fail "[SPEC-1b] design passed with no new design"
 fi
 assert_eq "[SPEC-2] → returns rc=1" "1" "$_rc"
-_sidecar="$_F_ARTIFACTS/design-verdict.json"
-assert_eq "[SPEC-2] → the result is contract 3" "3" "$(jq -r '.result_contract // "MISSING"' "$_sidecar" 2>/dev/null)"
+_sidecar="$_F_ARTIFACTS/design-output.json"
+assert_eq "[SPEC-2] → the result is contract 3" "3" "$(jq -r '.output // "MISSING"' "$_sidecar" 2>/dev/null)"
 assert_eq "[SPEC-2] → its outcome is timed_out (the engine re-runs it)" "timed_out" "$(_run_design_gate)"
 
 _ev_to="$(grep '"plugin.result"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)"

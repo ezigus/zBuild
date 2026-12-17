@@ -116,12 +116,12 @@ source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 ZBUILD_RUN_ID=d ZBUILD_STAGE_TRY=1 zb_test_design "$STATE_DIR/artifacts" $'DSAPP: proposed — the app greets\ntype: spec\ntag: code\nrequirements: RQAPP-1\nparts: When: the app runs\nparts: Then: it greets\n\nDSSTEP: proposed — change the app\ntype: step\nareas: src/app.sh\nserves: DSAPP-1' > /dev/null
 
 # test-author's finding for build, by its own writer: build answers it.
-_fid=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _fid "$STATE_DIR/artifacts/test-author-records.json" test-author finding TAFAIL "tests/a-test.sh fails on the new code" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null; printf '%s' "$_fid" > "$TEST_TEMP_DIR/fid" )
+_fid=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _fid "$STATE_DIR/artifacts/test-author-output.json" test-author finding TAFAIL "tests/a-test.sh fails on the new code" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null; printf '%s' "$_fid" > "$TEST_TEMP_DIR/fid" )
 export FAKE_FID; FAKE_FID="$(cat "$TEST_TEMP_DIR/fid")"
 # Records reach build only through its input index (audit B: F29), as the engine
 # writes it at dispatch: after the stages before it ran.
 zb_test_stage_index "$STAGE_INPUTS_DRIVER" "scope_manifest=$STATE_DIR/scope-manifest.md" \
-    "design_records=$STATE_DIR/artifacts/design-records.json" "test_author_records=$STATE_DIR/artifacts/test-author-records.json"
+    "design_records=$STATE_DIR/artifacts/design-output.json" "test_author_records=$STATE_DIR/artifacts/test-author-output.json"
 PRE_HEAD="$(git -C "$REPO" rev-parse HEAD)"
 DRIVER="$TEST_TEMP_DIR/driver.sh"
 cat > "$DRIVER" <<EOF
@@ -151,7 +151,7 @@ assert_eq "[B2] a file build created in a test folder is removed" "no" \
 _sv="$(jq -r 'select(.type=="build.scope.violation") | .data.path' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)"
 assert_contains "[B3] the changed test file is reported" "$_sv" "tests/a-test.sh"
 assert_contains "[B3] ...and the created one" "$_sv" "tests/new-helper.sh"
-SUMMARY="$STATE_DIR/artifacts/build-summary.json"
+SUMMARY="$STATE_DIR/artifacts/build-output.json"
 assert_contains "[B3] the summary lists what was put back" \
     "$(jq -r '.scope_violations[]?' "$SUMMARY" 2>/dev/null)" "tests/a-test.sh"
 assert_contains "[B3] build's summary says the test-folder change was put back" \
@@ -186,13 +186,13 @@ assert_contains "[B5] build is told how to answer a test that should change" "$_
 
 # ── B6 ─────────────────────────────────────────────────────────────────────
 assert_eq "[B6] build's \"not mine\" about a test is re-pointed to the stage that owns the tests" "not-mine|test|yes" \
-    "$(jq -r --arg i "$FAKE_FID" '[.answers[]? | select(.id == $i)][0] | "\(.state)|\(.fix // "")|\(if (.text | contains("tests/a-test.sh: it pins the old output")) then "yes" else "no" end)"' "$STATE_DIR/artifacts/build-records.json" 2>/dev/null)"
+    "$(jq -r --arg i "$FAKE_FID" '[.answers[]? | select(.id == $i)][0] | "\(.state)|\(.fix // "")|\(if (.text | contains("tests/a-test.sh: it pins the old output")) then "yes" else "no" end)"' "$STATE_DIR/artifacts/build-output.json" 2>/dev/null)"
 
 # ── B7 ─────────────────────────────────────────────────────────────────────
 assert_eq "[B7] build's result carries no request for more files" "false" \
     "$(jq 'has("scope_expansion_request") or has("out_of_scope_files")' "$SUMMARY" 2>/dev/null)"
 # #2677: build's own findings are its records, which its next try is shown.
-_own() { jq -r '.records[]? | select(.state == "open") | .text' "$STATE_DIR/artifacts/build-records.json" 2>/dev/null; }
+_own() { jq -r '.records[]? | select(.state == "open") | .text' "$STATE_DIR/artifacts/build-output.json" 2>/dev/null; }
 assert_contains "[B7] its next try is told the test-folder change was put back" \
     "$(_own)" "in the test folders, which are not yours to change; it was put back"
 

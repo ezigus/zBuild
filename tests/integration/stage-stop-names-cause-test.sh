@@ -116,7 +116,7 @@ pr_run() {
     mkdir -p "\$state_dir/artifacts"
     $call
     source "\$STAGE_RESULT_LIB"
-    stage_result_write "\$state_dir/artifacts/pr-result.json" $1 "$2"
+    stage_result_write "\$state_dir/artifacts/pr-output.json" $1 "$2"
     return 1
 }
 PLUG
@@ -190,7 +190,7 @@ test_run() {
     local state_dir; state_dir="$(dirname "$2")"
     mkdir -p "$state_dir/artifacts"
     source "$STAGE_RESULT_LIB"
-    stage_result_write "$state_dir/artifacts/test-result.json" misconfigured "gh auth: HTTP 401: token=ghs_Z9y8X7w6V5u4T3s2R1q0 read from .env failed"
+    stage_result_write "$state_dir/artifacts/test-output.json" misconfigured "gh auth: HTTP 401: token=ghs_Z9y8X7w6V5u4T3s2R1q0 read from .env failed"
     return 1
 }
 PLUG

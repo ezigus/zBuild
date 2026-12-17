@@ -103,10 +103,10 @@ source "$REPO_ROOT/scripts/lib/stage-result.sh"
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh" >/dev/null 2>&1
 mv "$ZBUILD_STAGES_ROOT/build.yaml" "$TEST_TEMP_DIR/build.yaml.real"; cp "$TEST_TEMP_DIR/build.yaml.real" "$ZBUILD_STAGES_ROOT/build.yaml"
-_test_write_result "$A2/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+_test_write_result "$A2/test-output.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file":"tests/unit/run-tests-test.sh","reason":"fails on line 40","points_at":[],"finished":true,"checks":[{"check":"RUN-40","detail":"fails on line 40"}]}]' >/dev/null 2>&1
 zb_test_change_record "$A2" core/x.sh > /dev/null
-ZBUILD_RUN_ID=k2 ZBUILD_STAGE_TRY=1 _test_records_write test "$A2" "$A2/test-results.json"
+ZBUILD_RUN_ID=k2 ZBUILD_STAGE_TRY=1 _test_records_write test "$A2" "$A2/test-output.json"
 source "$REPO_ROOT/core/state/resume.sh"; init_state "$S2/pipeline-state.json" k2 7 >/dev/null 2>&1
 B2="$TEST_TEMP_DIR/blocks2"; mkdir -p "$B2"
 (
@@ -148,7 +148,7 @@ S4="$TEST_TEMP_DIR/state4"; mkdir -p "$S4/artifacts"
 # A record kept beside the results, from an earlier round (#1668's shape).
 jq -n -c '[{ref:"issue-acceptance finding 5", opener:"issue-acceptance", text:"", answers:[]}]' \
     > "$S4/artifacts/open-items.json"
-stage_result_write "$S4/artifacts/issue-acceptance-result.json" fail "one requirement unmet" >/dev/null
+stage_result_write "$S4/artifacts/issue-acceptance-output.json" fail "one requirement unmet" >/dev/null
 _items="$(open_items_json "$S4")"
 assert_eq "[K4] one item is open" "1" "$(jq 'length' <<< "$_items" 2>/dev/null)"
 assert_eq "[K4] it is the check's latest result, not the old engine record" "issue-acceptance|the issue-acceptance check did not pass: one requirement unmet" \

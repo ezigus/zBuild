@@ -67,8 +67,8 @@ S1_STATE_FILE="$S1_STATE_DIR/pipeline-state.json"
 mkdir -p "$S1_STATE_DIR/artifacts" "$S1_EVENTS_DIR"
 
 # Write the intake primary artifact so the snapshot captures it.
-printf '{"result_contract":3,"outcome":"pass","reason":"prior-run intake"}' \
-    > "$S1_STATE_DIR/artifacts/intake-result.json"
+printf '{"output":1,"outcome":"pass","reason":"prior-run intake"}' \
+    > "$S1_STATE_DIR/artifacts/intake-output.json"
 
 # Snapshot the artifact onto the state branch in WORK_REPO.
 _s1_snap_rc=0
@@ -79,11 +79,11 @@ if [[ "$_s1_snap_rc" -ne 0 ]]; then
     assert_fail "[#1805/DSRHYD-1] setup: snapshot to state branch failed" \
         "rc=$_s1_snap_rc; $(cat "$TEST_TEMP_DIR/s1-snap.log" 2>/dev/null | tail -5)"
 else
-    assert_pass "[#1805/DSRHYD-1] setup: state branch populated with intake-result.json"
+    assert_pass "[#1805/DSRHYD-1] setup: state branch populated with intake-output.json"
 fi
 
 # Remove the artifact from disk to simulate the "artifacts not on disk" scenario.
-rm -f "$S1_STATE_DIR/artifacts/intake-result.json"
+rm -f "$S1_STATE_DIR/artifacts/intake-output.json"
 
 # Write state file: intake=complete, cyc=pending.
 jq -n \
@@ -126,8 +126,8 @@ set -e
 # [#1805/DSRHYD-1]: artifact must be present in ZBUILD_ARTIFACT_DIR after resume.
 # Before the change: no rehydration → file absent → FAILS.
 # After the change: rehydration copies artifact from state branch → PASSES.
-assert_file_exists "[#1805/DSRHYD-1] intake-result.json rehydrated into ZBUILD_ARTIFACT_DIR" \
-    "$S1_STATE_DIR/artifacts/intake-result.json"
+assert_file_exists "[#1805/DSRHYD-1] intake-output.json rehydrated into ZBUILD_ARTIFACT_DIR" \
+    "$S1_STATE_DIR/artifacts/intake-output.json"
 
 # [#1805/DSRHYD-1]: artifact content must be byte-identical to what was snapshotted to the
 # git state branch, proving _artifact_persist_restore read the artifact FROM the git state
@@ -138,10 +138,10 @@ assert_file_exists "[#1805/DSRHYD-1] intake-result.json rehydrated into ZBUILD_A
 # Before the change: no rehydration → file absent → content="" → not equal → FAILS.
 # After the change: _artifact_persist_restore reads git branch; _artifact_persist_put_back
 # writes to ZBUILD_ARTIFACT_DIR → content exactly matches the snapshotted payload → PASSES.
-_s1_artifact_content="$(cat "$S1_STATE_DIR/artifacts/intake-result.json" 2>/dev/null || true)"
+_s1_artifact_content="$(cat "$S1_STATE_DIR/artifacts/intake-output.json" 2>/dev/null || true)"
 assert_eq \
     "[#1805/DSRHYD-1] artifact content is byte-identical to its state at interruption (via _artifact_persist_restore + _artifact_persist_put_back from git state branch)" \
-    '{"result_contract":3,"outcome":"pass","reason":"prior-run intake"}' "$_s1_artifact_content"
+    '{"output":1,"outcome":"pass","reason":"prior-run intake"}' "$_s1_artifact_content"
 
 # [#1805/DSRHYD-1]: at least one stage must have dispatched, proving the dispatch loop ran.
 # Combined with artifact-present (from git) and no-intake-stage.start, this establishes

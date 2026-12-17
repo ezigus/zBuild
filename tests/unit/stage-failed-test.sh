@@ -41,7 +41,7 @@ _failed() { local _rc=0; zb_stage_failed "$ZBUILD_PLUGINS_ROOT" "$SD" "$@" || _r
 assert_eq "[SF1] finished, judged fail, nothing waits on it: not failed" "1|" "$(_failed complete fail test)"
 
 _ch="$(zb_test_change_record "$A" core/flag.sh)"
-_fi=""; zb_rec_new_v _fi "$A/test-records.json" test finding TEFAIL "the flag's test fails" \
+_fi=""; zb_rec_new_v _fi "$A/test-output.json" test finding TEFAIL "the flag's test fails" \
     "$(jq -cn --arg i "$_ch" '{about: $i, fix: "change"}')" > /dev/null
 _r="$(_failed complete pass build)"
 assert_eq "[SF2] judged pass, an open finding waits on it: failed" "0" "${_r%%|*}"
@@ -63,11 +63,11 @@ _r="$(_failed complete pass build_test_cycle)"
 assert_eq "[SF6] a loop: what waits on a stage in it" "0" "${_r%%|*}"
 assert_contains "[SF6] ...naming the record" "$_r" "$_fi"
 
-cp "$A/test-records.json" "$T/keep.json"; printf '{not json' > "$A/test-records.json"
+cp "$A/test-output.json" "$T/keep.json"; printf '{not json' > "$A/test-output.json"
 _r="$(_failed complete pass build)"
 assert_eq "[SF5] records that cannot be read: failed" "0" "${_r%%|*}"
-assert_contains "[SF5] ...naming the file" "$_r" "test-records.json"
-cp "$T/keep.json" "$A/test-records.json"
+assert_contains "[SF5] ...naming the file" "$_r" "test-output.json"
+cp "$T/keep.json" "$A/test-output.json"
 
 cleanup_test_env
 print_test_results

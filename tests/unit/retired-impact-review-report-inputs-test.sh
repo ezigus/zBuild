@@ -103,14 +103,14 @@ version: 0.1.0
 hooks:
   run: x_run
 provides:
-  result_contract: 3
+  output: 1
   role: rt_stage
 inputs:
   - id: plan
 outputs:
   - id: rt_stage_result
-    path: ${artifact_dir}/rt-stage-result.json
-    type: rt-stage-result.json@1
+    path: ${artifact_dir}/rt-stage-output.json
+    type: rt-stage-output.json@1
     format: json
     required: true
     primary: true

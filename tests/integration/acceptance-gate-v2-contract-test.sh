@@ -2,7 +2,7 @@
 # tests/integration/acceptance-gate-v2-contract-test.sh
 # TDD red step for issue #1839: spec-acceptance adopts the v2 result contract.
 #
-# [SPEC-1] result_contract:3 is present on every terminal exit path of
+# [SPEC-1] output: 1 is present on every terminal exit path of
 #          acceptance_gate_run — precondition_unmet (all three preconditions),
 #          malformed_acceptance_block, pass, and fail
 # [SPEC-2] acceptance-summary.txt is written on the precondition_unmet path and
@@ -55,7 +55,7 @@ _run_gate() {
     mkdir -p "$state_dir/artifacts"
     export ZBUILD_EVENTS_DIR="$state_dir/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-    [[ -f "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" ]] && cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json" 2>/dev/null || true
+    [[ -f "$TEST_TEMP_DIR/designs/${repo##*/}/design-output.json" ]] && cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-output.json" "$state_dir/artifacts/design-output.json" 2>/dev/null || true
     local _si_json="$state_dir/stage-inputs.json"
     zb_test_stage_index "$_si_json" "$state_dir/artifacts"
     export ZBUILD_STAGE_INPUTS="$_si_json"
@@ -70,19 +70,19 @@ _run_gate() {
     EVENTS="$ZBUILD_EVENTS_JSONL"
 }
 
-# ── C1: precondition_unmet:design_acceptance_block → result_contract:3 ─────────
+# ── C1: precondition_unmet:design_acceptance_block → output: 1 ─────────
 # No design.md → ZBUILD_STAGE_INPUTS points to a non-existent file → no block.
 REPO_C1="$(_build_repo "v2c-c1" '#!/usr/bin/env bash
 # [DSSPEC-1] x
 exit 0')"
 : # $REPO_C1: no design records at all
 set +e; _run_gate "$REPO_C1"; set -e
-assert_eq "[SPEC-1] design_acceptance_block: result_contract:3 present (#2366)" "3" \
-    "$(jq -r '.result_contract // empty' <<<"$RESULT")"
+assert_eq "[SPEC-1] design_acceptance_block: output: 1 present (#2366)" "3" \
+    "$(jq -r '.output // empty' <<<"$RESULT")"
 assert_eq "[SPEC-2] design_acceptance_block: acceptance-summary.txt written" "1" \
     "$([[ -f "$REPO_C1/.zbuild-state/artifacts/acceptance-summary.txt" ]] && echo 1 || echo 0)"
 
-# ── C2: precondition_unmet:merge_base_resolvable → result_contract:3 ────────────
+# ── C2: precondition_unmet:merge_base_resolvable → output: 1 ────────────
 # Orphan branch with no ancestor: origin/main absent, main absent, HEAD~1 absent
 # → zbuild_resolve_merge_base returns empty → merge_base_resolvable unmet.
 REPO_C2="$TEST_TEMP_DIR/repo-c2"
@@ -101,34 +101,34 @@ mkdir -p "$REPO_C2"
 ) >/dev/null 2>&1
 _design "$REPO_C2" $'DSSPEC: proposed — something\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: something\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO_C2"; set -e
-assert_eq "[SPEC-1] merge_base_resolvable: result_contract:3 present (#2366)" "3" \
-    "$(jq -r '.result_contract // empty' <<<"$RESULT")"
+assert_eq "[SPEC-1] merge_base_resolvable: output: 1 present (#2366)" "3" \
+    "$(jq -r '.output // empty' <<<"$RESULT")"
 assert_eq "[SPEC-2] merge_base_resolvable: acceptance-summary.txt written" "1" \
     "$([[ -f "$REPO_C2/.zbuild-state/artifacts/acceptance-summary.txt" ]] && echo 1 || echo 0)"
 
-# ── C3: precondition_unmet:tagged_testfiles → result_contract:3 ─────────────────
+# ── C3: precondition_unmet:tagged_testfiles → output: 1 ─────────────────
 REPO_C3="$(_build_repo "v2c-c3" '#!/usr/bin/env bash
 # [DSSPEC-1] x
 exit 0')"
 _design "$REPO_C3" $'DSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO_C3"; set -e
-assert_eq "[SPEC-1] tagged_testfiles: result_contract:3 present (#2366)" "3" \
-    "$(jq -r '.result_contract // empty' <<<"$RESULT")"
+assert_eq "[SPEC-1] tagged_testfiles: output: 1 present (#2366)" "3" \
+    "$(jq -r '.output // empty' <<<"$RESULT")"
 assert_eq "[SPEC-2] tagged_testfiles: acceptance-summary.txt written" "1" \
     "$([[ -f "$REPO_C3/.zbuild-state/artifacts/acceptance-summary.txt" ]] && echo 1 || echo 0)"
 
-# ── C4: malformed_acceptance_block → result_contract:3 ──────────────────────────
+# ── C4: malformed_acceptance_block → output: 1 ──────────────────────────
 REPO_C4="$(_build_repo "v2c-c4" '#!/usr/bin/env bash
 # [DSSPEC-1] x
 exit 0')"
 _design "$REPO_C4" $'DSSPEC: proposed — missing testfiles section and closing fence\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: missing testfiles section and closing fence\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO_C4"; set -e
-assert_eq "[SPEC-1] malformed_acceptance_block: result_contract:3 present (#2366)" "3" \
-    "$(jq -r '.result_contract // empty' <<<"$RESULT")"
+assert_eq "[SPEC-1] malformed_acceptance_block: output: 1 present (#2366)" "3" \
+    "$(jq -r '.output // empty' <<<"$RESULT")"
 assert_eq "[SPEC-2] malformed_acceptance_block: acceptance-summary.txt written" "1" \
     "$([[ -f "$REPO_C4/.zbuild-state/artifacts/acceptance-summary.txt" ]] && echo 1 || echo 0)"
 
-# ── C5: pass path → result_contract:3 ──────────────────────────────────────────
+# ── C5: pass path → output: 1 ──────────────────────────────────────────
 REPO_C5="$(_build_repo "v2c-c5" '#!/usr/bin/env bash
 # [DSSPEC-1] feature is implemented
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
@@ -137,18 +137,18 @@ impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 source "$impl"; my_feature')"
 _design "$REPO_C5" $'DSSPEC: proposed — feature is implemented\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature is implemented\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO_C5"; set -e
-assert_eq "[SPEC-1][SPEC-5] pass path: result_contract:3 present (#2366)" "3" \
-    "$(jq -r '.result_contract // empty' <<<"$RESULT")"
+assert_eq "[SPEC-1][SPEC-5] pass path: output: 1 present (#2366)" "3" \
+    "$(jq -r '.output // empty' <<<"$RESULT")"
 assert_eq "pass path: outcome=pass" "pass" "$(jq -r .outcome <<<"$RESULT")"
 
-# ── C6: fail path → result_contract:3 ──────────────────────────────────────────
+# ── C6: fail path → output: 1 ──────────────────────────────────────────
 REPO_C6="$(_build_repo "v2c-c6" '#!/usr/bin/env bash
 # [DSSPEC-1] always true
 exit 0')"
 _design "$REPO_C6" $'DSSPEC: proposed — always true\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: always true\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO_C6"; set -e
-assert_eq "[SPEC-1] fail path: result_contract:3 present (#2366)" "3" \
-    "$(jq -r '.result_contract // empty' <<<"$RESULT")"
+assert_eq "[SPEC-1] fail path: output: 1 present (#2366)" "3" \
+    "$(jq -r '.output // empty' <<<"$RESULT")"
 assert_eq "[SPEC-5] fail path: verdict=fail (dedicated fail test case)" \
     "fail" "$(jq -r .outcome <<<"$RESULT")"
 
@@ -206,7 +206,7 @@ assert_eq "[SPEC-5] manifest declares no valid_verdicts (one outcome, #2366)" \
 _manifest_text="$(cat "$MANIFEST_PATH")"
 _route_hits="$(grep -c 'model\.route' "$REPO_ROOT/plugins/tool/test/lib/acceptance-check.sh" 2>/dev/null || true)"
 assert_eq "[SPEC-6] the acceptance check makes no model call" "0" "$_route_hits"
-assert_contains "[SPEC-6] test declares result_contract: 3 (#2366)" "$(cat "$REPO_ROOT/plugins/tool/test/manifest.yaml")" "result_contract: 3"
+assert_contains "[SPEC-6] test declares output: 1 (#2366)" "$(cat "$REPO_ROOT/plugins/tool/test/manifest.yaml")" "output: 1"
 assert_contains "[SPEC-7] test declares the acceptance check's result" "$_manifest_text" "acceptance-gate-result.json"
 
 # ── C13: SPEC-9 — manifest provides.events lists every acceptance.gate.* event ─

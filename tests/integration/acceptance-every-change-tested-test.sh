@@ -86,7 +86,7 @@ export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-every-change}" ZBUILD_STAGE_TRY=1
 # _records <repo> <records> — design's records for the run on <repo>, by design's
 # own reply path (#2678), written afresh beside the repo.
 _records() {
-    local d="$TEST_TEMP_DIR/designs/${1##*/}"; rm -f "$d/design-records.json"
+    local d="$TEST_TEMP_DIR/designs/${1##*/}"; rm -f "$d/design-output.json"
     zb_test_design "$d" "$2" > /dev/null || echo "fixture: design refused the records for ${1##*/}" >&2
 }
 _design() {   # <wiring: none, a file, or empty for the default>
@@ -96,7 +96,7 @@ _design() {   # <wiring: none, a file, or empty for the default>
 _reach() {
     unset _ACCEPTANCE_REACHABILITY_LOADED _ACCEPTANCE_NEGCTL_LOADED _ACCEPTANCE_BLOCK_LOADED _ZBUILD_MERGE_BASE_LOADED
     ( cd "$REPO" && source "$REPO_ROOT/scripts/lib/acceptance-reachability.sh" \
-        && acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO##*/}/design-records.json" "$REPO" ) 2>/dev/null || true
+        && acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO##*/}/design-output.json" "$REPO" ) 2>/dev/null || true
 }
 
 print_test_section "E1–E3: under WIRING: none"
@@ -129,7 +129,7 @@ _run_gate() {
     mkdir -p "$state_dir/artifacts"
     export ZBUILD_EVENTS_DIR="$state_dir/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-    cp "$TEST_TEMP_DIR/designs/${REPO##*/}/design-records.json" "$state_dir/artifacts/design-records.json"
+    cp "$TEST_TEMP_DIR/designs/${REPO##*/}/design-output.json" "$state_dir/artifacts/design-output.json"
     zb_test_stage_index "$state_dir/stage-inputs.json" "$state_dir/artifacts"
     export ZBUILD_STAGE_INPUTS="$state_dir/stage-inputs.json"
     unset _ZBUILD_ACCEPTANCE_GATE_LOADED _ACCEPTANCE_REACHABILITY_LOADED \
@@ -178,7 +178,7 @@ TESTEOF
 _records "$R2" $'DSSPEC: proposed — the limit is 2\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: limit is called\nparts: Then: it gives 2\n\nDSSPEC: proposed — named.sh says n when called\ntype: spec\ntag: no-code\nrequirements: RQSPEC-1\n\nDSRAIS: proposed — raise the limit\ntype: step\nareas: lib.sh\nserves: DSSPEC-1\n\nDSTIDY: proposed — tidy the tools\ntype: step\nareas: tools/\nserves: DSSPEC-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 _out6="$( unset _ACCEPTANCE_REACHABILITY_LOADED _ACCEPTANCE_NEGCTL_LOADED _ACCEPTANCE_BLOCK_LOADED _ZBUILD_MERGE_BASE_LOADED _ZBUILD_DESIGN_STEPS_LOADED
     cd "$R2" && source "$REPO_ROOT/scripts/lib/acceptance-reachability.sh" \
-        && acceptance_reachability_check "$TEST_TEMP_DIR/designs/${R2##*/}/design-records.json" "$R2" 2>/dev/null || true )"
+        && acceptance_reachability_check "$TEST_TEMP_DIR/designs/${R2##*/}/design-output.json" "$R2" 2>/dev/null || true )"
 assert_contains "[E6] the leftover change is reported as asked for by nothing" "$_out6" \
     "REACHABILITY FAIL unasked_change config/shape-change-paths.txt"
 assert_eq "[E6] ...not as an untested change" "0" \
