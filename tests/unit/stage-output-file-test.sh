@@ -12,6 +12,8 @@
 #             refused: one that creates records declares its records in its one
 #             output (stage-output.json@1, its primary); a records.json@2 or
 #             result.json@2 output is refused
+# SO6 [guard] a file holding its verdict alone is judged whole: its data an
+#             object, its records part (when it has one) after its verdict
 # SO5 [change] the standard types: stage-output.json@1 in, records.json@2 and
 #             result.json@2 out
 set -uo pipefail
@@ -69,6 +71,20 @@ assert_contains "[SO2] named, as stage-output.json@1" "$(_problems)" "$F"$'\t'"s
 print_test_section "SO3: records with no verdict are refused"
 jq -c 'del(.outcome, .reason, .data)' "$F" > "$F.x" && mv "$F.x" "$F"
 assert_contains "[SO3] named, as stage-output.json@1" "$(_problems)" "$F"$'\t'"stage-output.json@1"
+
+print_test_section "SO6: a verdict alone is judged whole, whoever wrote it"
+rm -f "$F"; stage_result_write "$F" pass "nothing to keep" '{"n":1}' > /dev/null
+assert_eq "[SO6] (guard) the writer's verdict alone passes" "" "$(_problems)"
+printf '{"output":1,"outcome":"pass","reason":"r","data":"x"}\n' > "$F"
+assert_contains "[SO6] (guard) its data not an object: named" "$(_problems)" "$F"$'\t'"stage-output.json@1"
+printf '{"output":1,"outcome":"pass","reason":"r","x":{"data":{}},"data":[1]}\n' > "$F"
+assert_contains "[SO6] (guard) ...when an inner object holds a data object too" "$(_problems)" "$F"$'\t'"stage-output.json@1"
+printf '{"outcome":"pass","output":1,"reason":"r","data":{}}\n' > "$F"
+assert_eq "[SO6] (guard) keys in another order, sound: passes" "" "$(_problems)"
+printf '{"output":1,"outcome":"pass","reason":"r","answers":[],"by":"s","next":{},"records":[]}\n' > "$F"
+assert_eq "[SO6] (guard) its records part after the verdict, in any order: passes" "" "$(_problems)"
+printf '{"answers":[],"output":1,"outcome":"pass","reason":"r","by":"s","next":{},"records":[]}\n' > "$F"
+assert_contains "[SO6] (guard) one records key before the verdict: named" "$(_problems)" "$F"$'\t'"stage-output.json@1"
 
 print_test_section "SO4: a stage that splits them into two files is refused"
 R="$TEST_TEMP_DIR/root"; mkdir -p "$R/config/stages" "$R/config"

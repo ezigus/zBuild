@@ -48,9 +48,10 @@ _sp_records_v() {
         for _id in $_ids; do
             [[ " ${_spout[$_s]} " == *" $_id "* ]] || continue
             # A map group's output is one file a member (a lens's records,
-            # audit B: F1): each is read, as a single file is.
+            # audit B: F1): each is read, as a single file is. One holding
+            # its verdict alone holds no records (#2754): no process for it.
             while IFS= read -r _p; do
-                [[ -n "$_p" && -e "$_p" ]] && _files+=("$_p")
+                [[ -n "$_p" && -e "$_p" ]] && ! _inputs_verdict_only "$_p" && _files+=("$_p")
             done <<< "${_sppath[$_id]:-}"
         done
     done

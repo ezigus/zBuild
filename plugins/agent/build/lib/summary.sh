@@ -329,7 +329,8 @@ _build_write_build_summary() {
             # #2565: the answer to each design step (its change records).
             + ($step_answers | split("\n") | map(select(length > 0)) | if length > 0 then {steps: .} else {} end)
             + (if $build_reason == "design_steps_handed_on" then {ends_round: true} else {} end)
-            ) as $d | if ($d | length) > 0 then {data: $d} else {} end )),
+            # #2754: all of it is data in the one output file, flat.
+            ) as $d | $d )),
           $items
         ')"
     _sum_items="$(jq -r '.' <<< "${_sum_out##*$'\n'}" 2>/dev/null)"; _sum_out="${_sum_out%$'\n'*}"
@@ -345,7 +346,7 @@ _build_write_build_summary() {
     _BUILD_OUT_FAIL=""
     # shellcheck disable=SC2154  # output_summary_json from the caller's scope
     if [[ "$_sum_out" != "{"* ]] || ! stage_result_write "$output_summary_json" "$build_verdict" \
-        "${_sum_build_reason:-${build_reason:-unknown}}" "$(jq -c 'del(.data) + (.data // {})' <<< "$_sum_out")"; then
+        "${_sum_build_reason:-${build_reason:-unknown}}" "$_sum_out"; then
         _BUILD_OUT_FAIL=1; build_verdict="broken"
     fi
 }

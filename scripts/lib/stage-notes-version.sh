@@ -41,8 +41,11 @@ _sp_ask_version_v() {
         *.json)
             mapfile -d '' parts < "$p"
             [[ ${#parts[@]} -gt 0 ]] || return 0
-            if [[ ${#parts[@]} -eq 1 && "${parts[0]}" == '{"output":1,'*'"records":['* ]]; then
-                _sp_records_version_v _sav "${parts[0]}"; return 0
+            # A stage's one output file (#2754) by its records alone: its
+            # verdict is a result, and one holding its verdict alone asks nothing.
+            if [[ ${#parts[@]} -eq 1 && "${parts[0]}" == '{"output":1,'* ]]; then
+                [[ "${parts[0]}" == *',"records":['* ]] && _sp_records_version_v _sav "${parts[0]}"
+                return 0
             fi
             [[ "${parts[0]}" =~ ^\{\"title\":\"([^\"\\]|\\.)*\",? ]] && parts[0]="{${parts[0]:${#BASH_REMATCH[0]}}"
             zb_parts_digest_v _sav parts ;;
@@ -55,13 +58,14 @@ _sp_ask_version_v() {
 # record's words, state or fields ("asked", record-file.sh) — its findings,
 # its answers and its history aside (#2678). The writer writes one line and
 # puts the key last; inside a string every " is escaped, so ,"asked":" is only
-# ever that key. A file written before it counts whole.
+# ever that key. A file written before it counts whole, from its records part
+# on (its first top-level "by", after the verdict, #2754).
 _sp_records_version_v() {
     local -n _srv="$1"; local t="${2%$'\n'}"
     if [[ "$t" =~ ,\"asked\":\"([^\"\\]+)\"\}$ ]]; then
         _srv="asked:${BASH_REMATCH[1]}"
     else
-        zb_digest_v _srv "$t"
+        zb_digest_v _srv "${t#*,\"by\":\"}"
     fi
 }
 
@@ -86,7 +90,9 @@ _sp_asked_sig_v() {
             [[ -n "$m" ]] && _sp_manifest_roles_v roles "$m" "$state_dir"
             _sas_roles[$k]="$roles"
             while IFS=$'\t' read -r r tp; do
-                [[ "$r" == [PS] ]] && _sas_not["$k:$tp"]=1
+                # #2754: a primary is the stage's one output file, its records
+                # in it: it counts by them (_sp_ask_version_v); a summary never.
+                [[ "$r" == S ]] && _sas_not["$k:$tp"]=1
             done <<< "$roles"
         fi
         t=""

@@ -11,7 +11,8 @@
 
 # The files, each read whole and checked, then joined. A file that cannot be
 # used is named "BAD <why>"; files that disagree (two of one stage, a prefix two
-# give, an id two hold: the caller's or the setup's fault) "SETUP <why>"; else
+# give, an id two hold: the caller's or the setup's fault; a file holding its
+# verdict alone, by "", is no stage's records, #2754) "SETUP <why>"; else
 # the view, one line.
 _ZB_REC_VIEW_JQ='
 [range(0; $nf) as $i | {path: $ARGS.named["p\($i)"], raw: $ARGS.named["f\($i)"]}
@@ -19,7 +20,7 @@ _ZB_REC_VIEW_JQ='
 | ([$fs[] | select(.doc == null)][0]) as $bad
 | if $bad != null then "BAD \($bad.path) is not a records file (not one JSON object of its shape): zb_rec_check \($bad.path) names why; \($fix)"
   else
-    ([$fs | group_by(.doc.by)[] | select(length > 1) | "\(.[0].path) and \(.[1].path) both hold \(.[0].doc.by)'"'"'s records"][0]) as $twice
+    ([$fs | map(select(.doc.by != "")) | group_by(.doc.by)[] | select(length > 1) | "\(.[0].path) and \(.[1].path) both hold \(.[0].doc.by)'"'"'s records"][0]) as $twice
     | ([[$fs[] | select(.doc | fprefix != null) | {p: (.doc | fprefix), by: .doc.by}] | group_by(.p)[] | select(length > 1)
         | "\(.[0].by) and \(.[1].by) both give ids starting \(.[0].p)"][0]) as $shared
     | ([[$fs[] | .path as $p | .doc.records[] | {id, path: $p}] | group_by(.id)[] | select(length > 1)

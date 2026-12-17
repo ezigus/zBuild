@@ -72,19 +72,22 @@ zb_design_load() {
     # runtime folder beside the content they came from, and a later stage that
     # finds the same content there reads them with no jq (ADR-065). The content
     # is compared whole, so a key shared by two contents never serves the wrong one.
-    local _zbd_lines="" _zbd_cf="" _zbd_key="" _zbd_got=""
+    # #2754: the lines come from the records part alone, which follows the
+    # verdict from its first top-level "by" on (a quote inside a string is
+    # escaped): kept by that part, so a verdict said again is no new read.
+    local _zbd_lines="" _zbd_cf="" _zbd_key="" _zbd_got="" _zbd_r="${c#*,\"by\":\"}"
     if [[ -n "${ZBUILD_STATE_DIR:-}" && -d "${ZBUILD_STATE_DIR}/runtime" ]]; then
         # Keyed by the file and its size, which cost nothing: a hit still holds
-        # the whole content, compared before it is used.
-        _zbd_key="${f}.${#c}"; _zbd_cf="${ZBUILD_STATE_DIR}/runtime/design-load.${_zbd_key//[^A-Za-z0-9_-]/_}"
+        # the whole records part, compared before it is used.
+        _zbd_key="${f}.${#_zbd_r}"; _zbd_cf="${ZBUILD_STATE_DIR}/runtime/design-load.${_zbd_key//[^A-Za-z0-9_-]/_}"
         [[ -f "$_zbd_cf" && ! -L "$_zbd_cf" ]] && { IFS= read -r -d '' _zbd_got < "$_zbd_cf" || true; }
-        if [[ "$_zbd_got" == "$c"$'\x1d'*$'\x1dZ' ]]; then
-            _zbd_lines="${_zbd_got#"$c"$'\x1d'}"; _zbd_lines="${_zbd_lines%$'\x1dZ'}"
+        if [[ "$_zbd_got" == "$_zbd_r"$'\x1d'*$'\x1dZ' ]]; then
+            _zbd_lines="${_zbd_got#"$_zbd_r"$'\x1d'}"; _zbd_lines="${_zbd_lines%$'\x1dZ'}"
         fi
     fi
     if [[ -z "$_zbd_lines" ]]; then
         _zbd_lines="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ$_ZBD_JQ" "$f" 2>/dev/null)"
-        [[ -n "$_zbd_cf" && -n "$_zbd_lines" ]] && { printf '%s\x1d%s\x1dZ' "$c" "$_zbd_lines" > "$_zbd_cf"; } 2>/dev/null
+        [[ -n "$_zbd_cf" && -n "$_zbd_lines" ]] && { printf '%s\x1d%s\x1dZ' "$_zbd_r" "$_zbd_lines" > "$_zbd_cf"; } 2>/dev/null
     fi
     while IFS=$'\x1f' read -r k a b d e g h; do
         case "$k" in

@@ -23,10 +23,13 @@ source "$_zb_sr_root/core/pipeline/disposition.sh"
 source "$_zb_sr_root/core/contract/version.sh"
 unset _zb_sr_d _zb_sr_root
 
-# _stage_result_json <outcome> <reason> [data-json] — the result object, or rc 1
-# for an outcome off the list, an empty reason or data that is not an object.
+# _stage_result_json <outcome> <reason> [data-json] [file] — the result object,
+# or rc 1 for an outcome off the list, an empty reason or data that is not an
+# object. With <file>, that verdict ahead of the rest of the file (its records),
+# in the same jq (ADR-065): rc not 0 when the file is not one JSON object.
 _stage_result_json() {
-    local outcome="${1-}" reason="${2-}" data="${3:-}"
+    local outcome="${1-}" reason="${2-}" data="${3:-}" _srj_f=()
+    [[ -n "${4:-}" ]] && _srj_f=(--slurpfile f "$4")
     if ! outcome_is_valid "$outcome"; then
         printf 'stage_result: "%s" is not an outcome (%s)\n' "$outcome" "$(outcome_vocabulary)" >&2
         return 1
@@ -36,11 +39,14 @@ _stage_result_json() {
     # #2592 (ADR-054): the data reaches jq on stdin, never as one argument — a
     # stage's data can hold a whole issue, past Linux's 128 KiB per argument.
     # Slurped, so the data must be exactly one JSON object, as --argjson made it.
-    jq -sc --argjson c "$_ZBUILD_OUTPUT_V1" --arg o "$outcome" --arg r "$reason" \
+    jq -sc --argjson c "$_ZBUILD_OUTPUT_V1" --arg o "$outcome" --arg r "$reason" "${_srj_f[@]}" \
         'if length != 1 or (.[0] | type) != "object" then error("data must be one object") else .[0] end
          | . as $d
          | {output: $c, outcome: $o, reason: $r}
-         + (if $d == {} then {} else {data: $d} end)' 2>/dev/null <<< "$data"
+         + (if $d == {} then {} else {data: $d} end)
+         | if $ARGS.named.f == null then . else $ARGS.named.f as $f
+             | if ($f | length) != 1 or ($f[0] | type) != "object" then error("not one object")
+               else . + ($f[0] | del(.output, .outcome, .reason, .data)) end end' 2>/dev/null <<< "$data"
 }
 
 # stage_result_write <path> <outcome> <reason> [data-json]
@@ -51,12 +57,18 @@ _stage_result_json() {
 stage_result_write() {
     local path="${1-}" json outcome="${2-}" reason="${3-}"
     [[ -n "$path" ]] || { printf 'stage_result_write: no path\n' >&2; return 1; }
-    json="$(_stage_result_json "$outcome" "$reason" "${4:-}")" || return 1
-    [[ -n "$json" ]] || { printf 'stage_result_write: data is not a JSON object\n' >&2; return 1; }
-    if [[ -s "$path" ]]; then
-        json="$(jq -c --argjson h "$json" \
-            'if type != "object" then error("not an object") else $h + del(.output, .outcome, .reason, .data) end' "$path" 2>/dev/null)" \
-            || { printf 'stage_result_write: %s is not one JSON object; nothing written\n' "$path" >&2; return 1; }
+    local _srw_f=""; [[ -s "$path" ]] && _srw_f="$path"
+    json="$(_stage_result_json "$outcome" "$reason" "${4:-}" "$_srw_f")"
+    if [[ -z "$json" ]]; then
+        # The outcome and the reason say what is wrong with them themselves;
+        # else the data or the file there, asked only on failure.
+        outcome_is_valid "$outcome" && [[ -n "$reason" ]] || return 1
+        if [[ -n "$_srw_f" ]] && _stage_result_json "$outcome" "$reason" "${4:-}" > /dev/null; then
+            printf 'stage_result_write: %s is not one JSON object; nothing written\n' "$path" >&2
+        else
+            printf 'stage_result_write: data is not a JSON object\n' >&2
+        fi
+        return 1
     fi
     if declare -F atomic_write >/dev/null 2>&1; then
         atomic_write "$path" <<< "$json"

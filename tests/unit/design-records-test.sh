@@ -44,8 +44,9 @@
 # DR6 [change] a finding another stage raised about a part of design's is
 #              shown to it, and its answer (fixed) is kept in design's records
 # DR9 [change] (ADR-065) a run's later stage reads a design another stage of
-#             the run already read with no jq; a design that changed is read
-#             afresh, never served from what was kept
+#             the run already read with no jq, its verdict said again too
+#             (#2754); a design that changed is read afresh, never served
+#             from what was kept
 # DR10 [change] (audit B) another stage's records file design cannot read
 #             stops it before its writing call, naming that file
 # DR8 [change] (#2679) a lens's finding, in its records, is answered by its id
@@ -272,6 +273,10 @@ _r9() {   # <records> — "<jq calls>|<the SPECs read>" in a fresh process
 _REC9="$(ZBUILD_RUN_ID=dr9 ZBUILD_STAGE_TRY=1 zb_test_design "$_D9" $'DSONE: proposed — one\ntype: spec\ntag: doc\nrequirements: RQONE-1')"
 assert_eq "[DR9] the first stage to read the design runs its one jq" "1|DSONE-1" "$(_r9 "$_REC9")"
 assert_eq "[DR9] ...a later stage reads the same design with none" "0|DSONE-1" "$(_r9 "$_REC9")"
+# #2754: its verdict, written again over the same records, is not its design.
+( source "$REPO_ROOT/scripts/lib/stage-result.sh"; stage_result_write "$_REC9" fail "said again" '{"n":2}' > /dev/null )
+assert_eq "[DR9] (setup) the verdict changed" "fail" "$(jq -r .outcome "$_REC9" 2>/dev/null)"
+assert_eq "[DR9] ...and after a new verdict over the same records, with none (#2754)" "0|DSONE-1" "$(_r9 "$_REC9")"
 ZBUILD_RUN_ID=dr9 ZBUILD_STAGE_TRY=2 zb_test_design "$_D9" $'DSTWO: proposed — two\ntype: spec\ntag: doc\nrequirements: RQONE-1' > /dev/null
 assert_eq "[DR9] a design that changed is read afresh" "1|DSONE-1 DSTWO-1" "$(_r9 "$_REC9")"
 # A large design (its file over 16 KB): a later stage still reads it with no

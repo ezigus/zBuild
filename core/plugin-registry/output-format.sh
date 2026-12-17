@@ -31,7 +31,7 @@ declare -F _registry_output_rows_v >/dev/null 2>&1 || source "$_ZB_OF_DIR/output
 # every other type. When the check cannot run (jq, the record rules), it says so
 # on stderr and names each output it could not check.
 output_format_problems_v() {
-    local -n _ofp="$1"; local _m="$2" _sd="${3:-}" _ad="${4:-}" _only="${5:-}" _rows="" _id _p _t _rq _pr _r _c
+    local -n _ofp="$1"; local _m="$2" _sd="${3:-}" _ad="${4:-}" _only="${5:-}" _rows="" _id _p _t _rq _pr _r _c _d
     local -a _out=() _args=()
     _ofp=""
     _registry_output_rows_v _rows "$_m" || return 0
@@ -45,7 +45,23 @@ output_format_problems_v() {
             _ofp+="$_r"$'\t'"$_t"$'\n'; continue
         fi
         case "$_t" in
-            stage-output.json@1) _out+=("$_r") ;;
+            stage-output.json@1)
+                # No process for what the text settles (ADR-065, #2754). The
+                # records part alone: a file with none has nothing to judge.
+                # The verdict: the reader judges its version, outcome and
+                # reason; a file that opens with the writer's version and
+                # outcome has no records key before them, and one whose only
+                # "data": key opens an object has its data an object (a quote
+                # inside a string is escaped, so the text is a key's).
+                _c=""; IFS= read -r -d '' _c < "$_r" || true
+                if [[ "$_only" == records ]]; then
+                    [[ "$_c" == *'"by":'* || "$_c" == *'"records":'* || "$_c" == *'"next":'* || "$_c" == *'"answers":'* ]] || continue
+                elif [[ "$_c" == '{"output":1,"outcome":"'* ]]; then
+                    _d="${_c#*\"data\":}"
+                    [[ "$_d" == "$_c" ]] && continue
+                    [[ "$_d" == "{"* && "$_d" != *'"data":'* ]] && continue
+                fi
+                _out+=("$_r") ;;
             pr-url.txt@1)
                 # read stops at a NUL and then returns 0: no address holds one.
                 _c=""

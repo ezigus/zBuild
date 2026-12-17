@@ -99,14 +99,15 @@ _stage() {
 init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 _stage agent nv-intake "-" "requirements:requirements.json:ask" "intake_goal:intake.md:ask:required" \
     "nv_intake_result:nv-intake-output.json:ask:primary"
-_stage agent nv-design "ask" "design:design-output.json:ask:required" \
-    "design_draft:design-draft.md:ask" "nv_design_result:nv-design-output.json:ask:primary"
+# #2754: design's records are in its one output file, its primary, as the real design's.
+_stage agent nv-design "ask" "design:design-output.json:ask:primary" "design_draft:design-draft.md:ask"
 _stage agent nv-build "ask change" "nv_build_result:nv-build-output.json:change:primary"
 _stage agent nv-lens "change" "nv_lens_result:nv-lens-output.json:change:primary"
 _TPL_STAGES=(nv-intake nv-design nv-build nv-lens)
 # nv-build's result is written by its first call, below.
 for s in nv-intake nv-design nv-build nv-lens; do
-    [[ "$s" == nv-build ]] || stage_result_write "$ART/$s-output.json" pass "ok" >/dev/null
+    _of="$s-output.json"; [[ "$s" == nv-design ]] && _of=design-output.json
+    [[ "$s" == nv-build ]] || stage_result_write "$ART/$_of" pass "ok" >/dev/null
     _update_stage_status "$STATE/pipeline-state.json" "$s" complete
     _zbuild_state_set_stage_verdict "$STATE/pipeline-state.json" "$s" pass
 done
