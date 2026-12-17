@@ -153,7 +153,7 @@ assert_contains "[B3] the changed test file is reported" "$_sv" "tests/a-test.sh
 assert_contains "[B3] ...and the created one" "$_sv" "tests/new-helper.sh"
 SUMMARY="$STATE_DIR/artifacts/build-output.json"
 assert_contains "[B3] the summary lists what was put back" \
-    "$(jq -r '.scope_violations[]?' "$SUMMARY" 2>/dev/null)" "tests/a-test.sh"
+    "$(jq -r '.data.scope_violations[]?' "$SUMMARY" 2>/dev/null)" "tests/a-test.sh"
 assert_contains "[B3] build's summary says the test-folder change was put back" \
     "$(cat "$STATE_DIR/artifacts/build-summary.md" 2>/dev/null)" "it changed files in the test folders, which were put back"
 
@@ -199,7 +199,7 @@ assert_contains "[B7] its next try is told the test-folder change was put back" 
 # ── B8 ─────────────────────────────────────────────────────────────────────
 assert_eq "[B8] a file on the repository's own list that build created is removed" "no" \
     "$([[ -e "$REPO/config/prod-keys/k.txt" ]] && echo yes || echo no)"
-_v8="$(jq -r '.scope_violations[]?' "$SUMMARY" 2>/dev/null)"
+_v8="$(jq -r '.data.scope_violations[]?' "$SUMMARY" 2>/dev/null)"
 assert_contains "[B8] it is reported" "$_v8" "config/prod-keys/k.txt"
 assert_contains "[B8] its next try is told it may not be changed" \
     "$(_own)" "which no stage may change"

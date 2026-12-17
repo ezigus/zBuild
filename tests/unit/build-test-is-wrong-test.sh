@@ -112,7 +112,8 @@ assert_not_contains "[W8] ...nor that the listed tests fail now and are not to b
 
 # ── W2 ───────────────────────────────────────────────────────────────────────
 BM="$REPO_ROOT/config/stages/build.yaml"
-_entry="$(awk '/^  - id: build_records$/ {f=1} f && /^  - id: / && !/build_records/ {exit} f' "$BM")"
+# #2754: its records are in its one output file.
+_entry="$(awk '/^  - id: build_output$/ {f=1} f && /^  - id: / && !/build_output/ {exit} f' "$BM")"
 assert_contains "[W2] build declares its records file" "$_entry" "build-output.json"
 assert_contains "[W2] ...described as its answers to other stages' findings" "$_entry" "its answers to other stages' findings"
 if grep -q 'build-tests-output.json' "$BM"; then assert_fail "[W2] build-tests-output.json is gone" "still declared"

@@ -131,9 +131,9 @@ head_line="$(sed -n 3p "$SUMMARY_MD" 2>/dev/null || true)"
 assert_contains "R1: build-summary.md names the round's file" "$head_line" "- changed in_scope.txt (+"
 assert_contains "R1: …over 2 passes" "$(cat "$SUMMARY_MD" 2>/dev/null)" "- over 2 pass(es), 4 iteration(s)"
 assert_eq "R1: build-output.json files_changed is the round's file" \
-    "in_scope.txt" "$(jq -r '(.files_changed // []) | join(",")' "$SUMMARY_JSON" 2>/dev/null || true)"
+    "in_scope.txt" "$(jq -r '(.data.files_changed // []) | join(",")' "$SUMMARY_JSON" 2>/dev/null || true)"
 assert_eq "R1: build-output.json passes = 2" \
-    "2" "$(jq -r '.passes // empty' "$SUMMARY_JSON" 2>/dev/null || true)"
+    "2" "$(jq -r '.data.passes // empty' "$SUMMARY_JSON" 2>/dev/null || true)"
 assert_eq "R1: plugin.result files_changed_count = 1" "1" "$(_last_result_field files_changed_count)"
 assert_eq "R1: plugin.result passes = 2" "2" "$(_last_result_field passes)"
 assert_eq "R1: a round that changed a file is not an empty-diff resting point" \
@@ -149,8 +149,8 @@ head_line="$(sed -n 3p "$SUMMARY_MD" 2>/dev/null || true)"
 assert_eq "R2: a new round starts its own count" "- changed no file" "$head_line"
 assert_contains "R2: …over 1 pass" "$(cat "$SUMMARY_MD" 2>/dev/null)" "- over 1 pass(es), 1 iteration(s)"
 assert_eq "R2: files_changed empty" \
-    "0" "$(jq -r '(.files_changed // []) | length' "$SUMMARY_JSON" 2>/dev/null || true)"
-assert_eq "R2: passes = 1" "1" "$(jq -r '.passes // empty' "$SUMMARY_JSON" 2>/dev/null || true)"
+    "0" "$(jq -r '(.data.files_changed // []) | length' "$SUMMARY_JSON" 2>/dev/null || true)"
+assert_eq "R2: passes = 1" "1" "$(jq -r '.data.passes // empty' "$SUMMARY_JSON" 2>/dev/null || true)"
 
 # ─── R4: the outer loop's next round is a new round ──────────────────────────
 export ZBUILD_CYCLE_ITER=1 ZBUILD_STAGE_IO_SEQ_LABEL="3.1.1.1.3"
@@ -177,7 +177,7 @@ echo "someone else" > "$REPO/elsewhere.txt"; git -C "$REPO" add elsewhere.txt
 git -C "$REPO" -c commit.gpgsign=false commit -q -m "another stage"
 MOCK_WRITE=0; MOCK_TERMINATED_REASON="done_sentinel"
 _run_pass || true
-_r5="$(jq -r '(.files_changed // []) | join(",")' "$SUMMARY_JSON" 2>/dev/null)"
+_r5="$(jq -r '(.data.files_changed // []) | join(",")' "$SUMMARY_JSON" 2>/dev/null)"
 assert_contains "R5: setup: two passes in one round" "$(cat "$SUMMARY_MD" 2>/dev/null)" "- over 2 pass(es)"
 assert_eq "R5: the round's change is build's own file only" "in_scope.txt" "$_r5"
 unset ZBUILD_STAGE_IO_SEQ_LABEL

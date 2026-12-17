@@ -136,14 +136,14 @@ _assert_inscope_kept() {
     committed="$(git -C "$REPO" diff --name-only "$BASELINE" HEAD 2>/dev/null || true)"
     assert_eq "$tag: in-scope work is committed (and nothing else)" "in_scope.txt" "$committed"
     assert_eq "$tag: the summary names the file it put back" "tests/oos-test.sh" \
-        "$(jq -r '(.scope_violations // []) | join(",")' "$SUMMARY_JSON" 2>/dev/null || true)"
+        "$(jq -r '(.data.scope_violations // []) | join(",")' "$SUMMARY_JSON" 2>/dev/null || true)"
     assert_eq "$tag: no request for more files" "false" \
         "$(jq 'has("scope_expansion_request")' "$SUMMARY_JSON" 2>/dev/null || true)"
     local fc
-    fc="$(jq -r '(.files_changed // []) | join(",")' "$SUMMARY_JSON" 2>/dev/null || true)"
+    fc="$(jq -r '(.data.files_changed // []) | join(",")' "$SUMMARY_JSON" 2>/dev/null || true)"
     assert_eq "$tag: build-summary reports the in-scope file it changed" "in_scope.txt" "$fc"
     local v
-    v="$(jq -r '.scope_violation // empty' "$SUMMARY_JSON" 2>/dev/null || true)"
+    v="$(jq -r '.data.scope_violation // empty' "$SUMMARY_JSON" 2>/dev/null || true)"
     assert_eq "$tag: the violation is still reported (scope_violation)" "true" "$v"
     assert_eq "$tag: ...and the outcome is fail (#2366)" "fail" "$(jq -r '.outcome // empty' "$SUMMARY_JSON" 2>/dev/null || true)"
     if grep -q '"type":"build.scope.inscope_preserved"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; then
@@ -195,7 +195,7 @@ set -e
 unset MOCK_EDIT_TARGET
 assert_eq "T3: clean run rc=0" "0" "$rc"
 assert_eq "T3: the edited test file is reported" "$OOS_REL" \
-    "$(jq -r '(.scope_violations // []) | join(",")' "$SUMMARY_JSON" 2>/dev/null)"
+    "$(jq -r '(.data.scope_violations // []) | join(",")' "$SUMMARY_JSON" 2>/dev/null)"
 if grep -q '8 stages' "$REPO/$OOS_REL" 2>/dev/null && ! grep -q 'NEW value' "$REPO/$OOS_REL" 2>/dev/null; then
     assert_pass "T3: edited test file restored to HEAD (old value back)"
 else

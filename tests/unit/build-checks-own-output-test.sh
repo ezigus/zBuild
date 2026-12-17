@@ -47,12 +47,12 @@ _build_stage_run_inner() {
     printf '%s' "${_BUILD_CHECK_FOUND:-}" > "$TEST_TEMP_DIR/found-$n"
     printf '%s\n' "${PASSES[$((n - 1))]:-${PASSES[${#PASSES[@]}-1]}}" > "$R/src/app.sh"
     git -C "$R" add -A >/dev/null 2>&1; git -C "$R" commit -qm "pass $n" >/dev/null 2>&1
-    printf '{"schema_version":4,"files_changed_count":1}' > "$4"
     # As build does: a change record for the file it changed (what a finding about it is about).
-    [[ -s "$5/build-output.json" ]] || zb_test_change_record "$5" src/app.sh > /dev/null
-    # A records write that failed (as the summary's would): broken, and why.
-    if [[ -n "${FAKE_REC_FAIL:-}" ]]; then _BUILD_REC_FAIL="$FAKE_REC_FAIL"; stage_result_add "$4" broken "$FAKE_REC_FAIL" >/dev/null 2>&1
-    else _BUILD_REC_FAIL=""; stage_result_add "$4" pass "built" >/dev/null 2>&1; fi
+    [[ -s "$4" ]] || zb_test_change_record "$5" src/app.sh > /dev/null
+    # Its verdict, ahead of its records (#2754). A records write that failed
+    # (as the summary's would): broken, and why.
+    if [[ -n "${FAKE_REC_FAIL:-}" ]]; then _BUILD_REC_FAIL="$FAKE_REC_FAIL"; stage_result_write "$4" broken "$FAKE_REC_FAIL" '{"schema_version":4,"files_changed_count":1}' >/dev/null 2>&1
+    else _BUILD_REC_FAIL=""; stage_result_write "$4" pass "built" '{"schema_version":4,"files_changed_count":1}' >/dev/null 2>&1; fi
     return 0
 }
 
