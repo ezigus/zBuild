@@ -4,7 +4,7 @@
 #
 # SPEC coverage:
 #   [#1844/SPEC-1]  manifest: result_contract, no valid_verdicts, events, primary, hooks; the pr stage runs pr-delivery
-#   [#1844/SPEC-2]  missing state_file → rc=1, pr-result.json verdict=error/misconfigured
+#   [#1844/SPEC-2]  missing state_file → rc=1, pr-output.json verdict=error/misconfigured
 #   [#1844/SPEC-3]  a review that did not pass (its loop unpassed, #2611) never blocks delivery
 #   [#1844/SPEC-4]  dry-run → rc=0, verdict=pass, disposition=complete
 #   [#1844/SPEC-5]  merge delegation success → rc=0, verdict=pass, disposition=complete
@@ -13,7 +13,7 @@
 #   [#1844/SPEC-8]  pr-open verdict=blocked → rc=1, verdict=error, disposition=complete, reason=review_signal_missing
 #   [#1844/SPEC-9]  fallback gh-pr-create success → rc=0, verdict=pass, disposition=complete
 #   [#1844/SPEC-10] fallback gh-pr-create failure → rc=1, verdict=error, disposition=unavailable
-#   [#1844/SPEC-11] plugin.sh has no hardcoded gate-aggregator-result.json or review-report.json
+#   [#1844/SPEC-11] plugin.sh has no hardcoded gate-aggregator-output.json or review-report.json
 #   [#1844/SPEC-12] plugin.sh has no hardcoded review.json literal
 #   [#1844/SPEC-13] manifest config: section comments intentional router: absence
 #   [#1844/SPEC-14] plugin.sh installs _pr_delivery_on_signal trap; SIGTERM → interrupted/rc=1
@@ -44,8 +44,8 @@ PR_PLUGIN="$REPO_ROOT/plugins/agent/pr-delivery/plugin.sh"
 
 print_test_section "SPEC-1: manifest provides declares result_contract, no valid_verdicts, events, primary, hooks; the pr stage runs pr-delivery"
 
-_prov_rc="$(awk '/^provides:/{f=1} f && /result_contract:/{print $2; exit}' "$PR_MANIFEST_CODE" || echo '')"
-assert_eq "[#1844/SPEC-1] manifest provides.result_contract is 3" "3" "$_prov_rc"
+_prov_rc="$(awk '/^provides:/{f=1} f && /^[[:space:]]+output:[[:space:]]*[0-9]/{print $2; exit}' "$PR_MANIFEST_CODE" || echo '')"
+assert_eq "[#1844/SPEC-1] manifest provides.output is 1 (#2754)" "1" "$_prov_rc"
 assert_eq "[#1844/SPEC-1] the pr stage's file runs pr-delivery (was role: pr; ADR-078)" "pr-delivery" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/pr.yaml")"
 
 # #2366: a contract-3 stage declares no verdict words.
@@ -64,7 +64,6 @@ _ev_dry="$(grep -c 'pr\.delivery\.dry_run' "$PR_MANIFEST_CODE" || true)"
 [[ "$_ev_dry" -gt 0 ]] \
     && assert_pass "[#1844/SPEC-1] provides.events includes pr.delivery.dry_run" \
     || assert_fail "[#1844/SPEC-1] provides.events includes pr.delivery.dry_run" "absent"
-
 
 _has_primary="$(grep -v '^#' "$PR_MANIFEST" | grep -c 'primary:[[:space:]]*true' || true)"
 [[ "$_has_primary" -gt 0 ]] \
@@ -94,8 +93,8 @@ _mk_state() {
 # _mk_si <dest> — the engine writer's index, for a stage given no earlier outputs
 _mk_si() { zb_test_stage_index "$1"; }
 
-# ─── SPEC-2: missing state_file → rc=1, pr-result.json verdict=error/misconfigured
-print_test_section "SPEC-2: missing state_file → rc=1, pr-result.json result_contract:2/error/misconfigured"
+# ─── SPEC-2: missing state_file → rc=1, pr-output.json verdict=error/misconfigured
+print_test_section "SPEC-2: missing state_file → rc=1, pr-output.json output: 1/error/misconfigured"
 
 _s2_art="$TEST_TEMP_DIR/spec2-artifacts"
 mkdir -p "$_s2_art"
@@ -104,15 +103,15 @@ mkdir -p "$_s2_art"
     pr_stage_run "pr"
 ) >/dev/null 2>&1; _s2_rc=$?
 assert_eq "[#1844/SPEC-2] missing state_file → rc=1 (not rc=2)" "1" "$_s2_rc"
-if [[ -f "$_s2_art/pr-result.json" ]]; then
-    assert_eq "[#1844/SPEC-2] pr-result.json result_contract is 3" "3" \
-        "$(jq -r '.result_contract // empty' "$_s2_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-2] pr-result.json did not finish (outcome neither pass nor fail)" "true" \
-        "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s2_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-2] pr-result.json disposition is misconfigured" "misconfigured" \
-        "$(jq -r '.outcome // empty' "$_s2_art/pr-result.json" 2>/dev/null || true)"
+if [[ -f "$_s2_art/pr-output.json" ]]; then
+    assert_eq "[#1844/SPEC-2] pr-output.json output version is 1 (#2754)" "1" \
+        "$(jq -r '.output // empty' "$_s2_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-2] pr-output.json did not finish (outcome neither pass nor fail)" "true" \
+        "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s2_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-2] pr-output.json disposition is misconfigured" "misconfigured" \
+        "$(jq -r '.outcome // empty' "$_s2_art/pr-output.json" 2>/dev/null || true)"
 else
-    assert_fail "[#1844/SPEC-2] pr-result.json written on missing state_file" "file absent at $_s2_art/pr-result.json"
+    assert_fail "[#1844/SPEC-2] pr-output.json written on missing state_file" "file absent at $_s2_art/pr-output.json"
 fi
 
 # ─── SPEC-3: a review that needs attention never blocks delivery ──────────────
@@ -134,7 +133,7 @@ pr_open_run() {
     local d; d="\$(dirname "\$2")/artifacts"; mkdir -p "\$d"
     : > "$_s3_called"
     printf 'https://github.com/owner/repo/pull/3\n' > "\$d/pr-url.txt"
-    stage_result_write "\$d/pr-result.json" pass "PR opened"
+    stage_result_write "\$d/pr-output.json" pass "PR opened"
     return 0
 }
 PROMOCK
@@ -148,11 +147,11 @@ PROMOCK
 ) >/dev/null 2>&1; _s3_rc=$?
 assert_eq "[#1844/SPEC-3] a flagged review does not refuse delivery (rc=0)" "0" "$_s3_rc"
 assert_file_exists "[#1844/SPEC-3] pr-open was called" "$_s3_called"
-assert_eq "[#1844/SPEC-3] pr-result.json outcome is pass" "pass" \
-    "$(jq -r '.outcome // empty' "$_s3_art/pr-result.json" 2>/dev/null || true)"
+assert_eq "[#1844/SPEC-3] pr-output.json outcome is pass" "pass" \
+    "$(jq -r '.outcome // empty' "$_s3_art/pr-output.json" 2>/dev/null || true)"
 
-# ─── SPEC-4: dry-run → rc=0, result_contract:2, verdict=pass, disposition=complete
-print_test_section "SPEC-4: dry-run → rc=0, pr-result.json result_contract:2/pass/complete"
+# ─── SPEC-4: dry-run → rc=0, output: 1, verdict=pass, disposition=complete
+print_test_section "SPEC-4: dry-run → rc=0, pr-output.json output: 1/pass/complete"
 
 _s4_sf="$(_mk_state s4)"
 _s4_art="$(dirname "$_s4_sf")/artifacts"
@@ -164,19 +163,19 @@ _mk_si "$_s4_si"
     _pr_stage_run_inner "$_s4_sf"
 ) >/dev/null 2>&1; _s4_rc=$?
 assert_eq "[#1844/SPEC-4] dry-run → rc=0" "0" "$_s4_rc"
-if [[ -f "$_s4_art/pr-result.json" ]]; then
-    assert_eq "[#1844/SPEC-4] pr-result.json result_contract is 3" "3" \
-        "$(jq -r '.result_contract // empty' "$_s4_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-4] pr-result.json outcome is pass" "pass" \
-        "$(jq -r '.outcome // empty' "$_s4_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-4] pr-result.json no verdict or disposition field" "false" \
-        "$(jq 'has("verdict") or has("disposition")' "$_s4_art/pr-result.json" 2>/dev/null || true)"
+if [[ -f "$_s4_art/pr-output.json" ]]; then
+    assert_eq "[#1844/SPEC-4] pr-output.json output version is 1 (#2754)" "1" \
+        "$(jq -r '.output // empty' "$_s4_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-4] pr-output.json outcome is pass" "pass" \
+        "$(jq -r '.outcome // empty' "$_s4_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-4] pr-output.json no verdict or disposition field" "false" \
+        "$(jq 'has("verdict") or has("disposition")' "$_s4_art/pr-output.json" 2>/dev/null || true)"
 else
-    assert_fail "[#1844/SPEC-4] pr-result.json written on dry-run" "file absent"
+    assert_fail "[#1844/SPEC-4] pr-output.json written on dry-run" "file absent"
 fi
 
-# ─── SPEC-5: merge delegation success → rc=0, result_contract:2, verdict=pass ─
-print_test_section "SPEC-5: merge delegation success → rc=0, pr-result.json result_contract:2/pass/complete"
+# ─── SPEC-5: merge delegation success → rc=0, output: 1, verdict=pass ─
+print_test_section "SPEC-5: merge delegation success → rc=0, pr-output.json output: 1/pass/complete"
 
 _s5_fake="$TEST_TEMP_DIR/fake-s5"
 mkdir -p "$_s5_fake/plugins/tool/merge"
@@ -184,8 +183,8 @@ cat > "$_s5_fake/plugins/tool/merge/plugin.sh" <<'MERGEMOCK'
 merge_run() {
     local d; d="$(dirname "$2")/artifacts"
     mkdir -p "$d"
-    stage_result_write "$d/merge-result.json" pass "squash-merged"
-    MERGE_RESULT_FILE="$d/merge-result.json"   # where merge says its result is (#2364)
+    stage_result_write "$d/merge-output.json" pass "squash-merged"
+    MERGE_RESULT_FILE="$d/merge-output.json"   # where merge says its result is (#2364)
     return 0
 }
 MERGEMOCK
@@ -201,20 +200,20 @@ _mk_si "$_s5_si"
     _pr_stage_run_inner "$_s5_sf"
 ) >/dev/null 2>&1; _s5_rc=$?
 assert_eq "[#1844/SPEC-5] merge delegation success → rc=0" "0" "$_s5_rc"
-if [[ -f "$_s5_art/pr-result.json" ]]; then
-    assert_eq "[#1844/SPEC-5] pr-result.json result_contract is 3" "3" \
-        "$(jq -r '.result_contract // empty' "$_s5_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-5] pr-result.json outcome is pass" "pass" \
-        "$(jq -r '.outcome // empty' "$_s5_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-5] pr-result.json no verdict or disposition field" "false" \
-        "$(jq 'has("verdict") or has("disposition")' "$_s5_art/pr-result.json" 2>/dev/null || true)"
+if [[ -f "$_s5_art/pr-output.json" ]]; then
+    assert_eq "[#1844/SPEC-5] pr-output.json output version is 1 (#2754)" "1" \
+        "$(jq -r '.output // empty' "$_s5_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-5] pr-output.json outcome is pass" "pass" \
+        "$(jq -r '.outcome // empty' "$_s5_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-5] pr-output.json no verdict or disposition field" "false" \
+        "$(jq 'has("verdict") or has("disposition")' "$_s5_art/pr-output.json" 2>/dev/null || true)"
 else
-    assert_fail "[#1844/SPEC-5] pr-result.json written on merge delegation success" "file absent"
+    assert_fail "[#1844/SPEC-5] pr-output.json written on merge delegation success" "file absent"
 fi
 
 # ─── SPEC-6: merge delegation failure → rc=1, verdict=error, disposition=unavailable
-# The delegate writes no pr-result.json; pr-delivery supplies the fallback v2 result.
-print_test_section "SPEC-6: merge delegation failure → rc=1, pr-result.json result_contract:2/error/unavailable"
+# The delegate writes no pr-output.json; pr-delivery supplies the fallback v2 result.
+print_test_section "SPEC-6: merge delegation failure → rc=1, pr-output.json output: 1/error/unavailable"
 
 _s6_fake="$TEST_TEMP_DIR/fake-s6"
 mkdir -p "$_s6_fake/plugins/tool/merge"
@@ -235,20 +234,20 @@ _mk_si "$_s6_si"
     _pr_stage_run_inner "$_s6_sf"
 ) >/dev/null 2>&1; _s6_rc=$?
 assert_eq "[#1844/SPEC-6] merge delegation failure → rc=1" "1" "$_s6_rc"
-if [[ -f "$_s6_art/pr-result.json" ]]; then
-    assert_eq "[#1844/SPEC-6] pr-result.json result_contract is 3" "3" \
-        "$(jq -r '.result_contract // empty' "$_s6_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-6] pr-result.json did not finish (outcome neither pass nor fail)" "true" \
-        "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s6_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-6] pr-result.json disposition is unavailable" "unavailable" \
-        "$(jq -r '.outcome // empty' "$_s6_art/pr-result.json" 2>/dev/null || true)"
+if [[ -f "$_s6_art/pr-output.json" ]]; then
+    assert_eq "[#1844/SPEC-6] pr-output.json output version is 1 (#2754)" "1" \
+        "$(jq -r '.output // empty' "$_s6_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-6] pr-output.json did not finish (outcome neither pass nor fail)" "true" \
+        "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s6_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-6] pr-output.json disposition is unavailable" "unavailable" \
+        "$(jq -r '.outcome // empty' "$_s6_art/pr-output.json" 2>/dev/null || true)"
 else
-    assert_fail "[#1844/SPEC-6] pr-result.json written on merge delegation failure" "file absent"
+    assert_fail "[#1844/SPEC-6] pr-output.json written on merge delegation failure" "file absent"
 fi
 
 # ─── SPEC-7: pr-open delegation success → rc=0, verdict=pass, disposition=complete
 # policy=manual bypasses both merge paths and goes directly to pr-open.
-print_test_section "SPEC-7: pr-open delegation success → rc=0, pr-result.json result_contract:2/pass/complete"
+print_test_section "SPEC-7: pr-open delegation success → rc=0, pr-output.json output: 1/pass/complete"
 
 _s7_fake="$TEST_TEMP_DIR/fake-s7"
 mkdir -p "$_s7_fake/plugins/tool/pr-open"
@@ -257,8 +256,8 @@ pr_open_run() {
     local d; d="$(dirname "$2")/artifacts"
     mkdir -p "$d"
     # Write ONLY pr-url.txt — pr-delivery must write its own v2 result.
-    # A mock that pre-writes result_contract:2 is tautological: the baseline
-    # passed through pr-open's file without overwriting it, so result_contract:2
+    # A mock that pre-writes output: 1 is tautological: the baseline
+    # passed through pr-open's file without overwriting it, so output: 1
     # would already be present and no pr-delivery change would be required to pass.
     printf 'https://github.com/mock/pull/7\n' > "$d/pr-url.txt"
     return 0
@@ -276,23 +275,23 @@ _mk_si "$_s7_si"
     _pr_stage_run_inner "$_s7_sf"
 ) >/dev/null 2>&1; _s7_rc=$?
 # File-existence check is FIRST: at the pre-build baseline the plugin never writes
-# pr-result.json on the pr-open success path (it just returns 0), so the first
+# pr-output.json on the pr-open success path (it just returns 0), so the first
 # tagged assertion fails there — making the negctl check non-tautological.
-if [[ -f "$_s7_art/pr-result.json" ]]; then
-    assert_pass "[#1844/SPEC-7] pr-result.json written on pr-open delegation success"
-    assert_eq "[#1844/SPEC-7] pr-result.json result_contract is 3" "3" \
-        "$(jq -r '.result_contract // empty' "$_s7_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-7] pr-result.json outcome is pass" "pass" \
-        "$(jq -r '.outcome // empty' "$_s7_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-7] pr-result.json no verdict or disposition field" "false" \
-        "$(jq 'has("verdict") or has("disposition")' "$_s7_art/pr-result.json" 2>/dev/null || true)"
+if [[ -f "$_s7_art/pr-output.json" ]]; then
+    assert_pass "[#1844/SPEC-7] pr-output.json written on pr-open delegation success"
+    assert_eq "[#1844/SPEC-7] pr-output.json output version is 1 (#2754)" "1" \
+        "$(jq -r '.output // empty' "$_s7_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-7] pr-output.json outcome is pass" "pass" \
+        "$(jq -r '.outcome // empty' "$_s7_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-7] pr-output.json no verdict or disposition field" "false" \
+        "$(jq 'has("verdict") or has("disposition")' "$_s7_art/pr-output.json" 2>/dev/null || true)"
 else
-    assert_fail "[#1844/SPEC-7] pr-result.json written on pr-open delegation success" "file absent"
+    assert_fail "[#1844/SPEC-7] pr-output.json written on pr-open delegation success" "file absent"
 fi
 assert_eq "[#1844/SPEC-7] pr-open delegation success → rc=0" "0" "$_s7_rc"
 
 # ─── SPEC-8: pr-open returns verdict=blocked → rc=1, error/complete, reason=review_signal_missing
-print_test_section "SPEC-8: pr-open verdict=blocked → rc=1, pr-result.json result_contract:2/error/complete/review_signal_missing"
+print_test_section "SPEC-8: pr-open verdict=blocked → rc=1, pr-output.json output: 1/error/complete/review_signal_missing"
 
 _s8_fake="$TEST_TEMP_DIR/fake-s8"
 mkdir -p "$_s8_fake/plugins/tool/pr-open"
@@ -300,7 +299,7 @@ cat > "$_s8_fake/plugins/tool/pr-open/plugin.sh" <<'PROMOCK'
 pr_open_run() {
     local d; d="$(dirname "$2")/artifacts"
     mkdir -p "$d"
-    stage_result_write "$d/pr-result.json" fail "no review signal — fail-closed per ADR-001"
+    stage_result_write "$d/pr-output.json" fail "no review signal — fail-closed per ADR-001"
     return 0
 }
 PROMOCK
@@ -316,27 +315,27 @@ _mk_si "$_s8_si"
     _pr_stage_run_inner "$_s8_sf"
 ) >/dev/null 2>&1; _s8_rc=$?
 assert_eq "[#1844/SPEC-8] pr-open verdict=blocked → rc=1" "1" "$_s8_rc"
-if [[ -f "$_s8_art/pr-result.json" ]]; then
-    assert_eq "[#1844/SPEC-8] pr-result.json result_contract is 3" "3" \
-        "$(jq -r '.result_contract // empty' "$_s8_art/pr-result.json" 2>/dev/null || true)"
+if [[ -f "$_s8_art/pr-output.json" ]]; then
+    assert_eq "[#1844/SPEC-8] pr-output.json output version is 1 (#2754)" "1" \
+        "$(jq -r '.output // empty' "$_s8_art/pr-output.json" 2>/dev/null || true)"
     assert_eq "[#1844/SPEC-8] a refusal is outcome fail (Eric 2026-10-03)" "fail" \
-        "$(jq -r '.outcome // empty' "$_s8_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-8] pr-result.json no verdict or disposition field" "false" \
-        "$(jq 'has("verdict") or has("disposition")' "$_s8_art/pr-result.json" 2>/dev/null || true)"
-    _s8_reason="$(jq -r '.reason // empty' "$_s8_art/pr-result.json" 2>/dev/null || true)"
+        "$(jq -r '.outcome // empty' "$_s8_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-8] pr-output.json no verdict or disposition field" "false" \
+        "$(jq 'has("verdict") or has("disposition")' "$_s8_art/pr-output.json" 2>/dev/null || true)"
+    _s8_reason="$(jq -r '.reason // empty' "$_s8_art/pr-output.json" 2>/dev/null || true)"
     if grep -q 'no review signal' <<< "$_s8_reason"; then
-        assert_pass "[#1844/SPEC-8] pr-result.json reason keeps pr-open's own reason"
+        assert_pass "[#1844/SPEC-8] pr-output.json reason keeps pr-open's own reason"
     else
-        assert_fail "[#1844/SPEC-8] pr-result.json reason keeps pr-open's own reason" \
+        assert_fail "[#1844/SPEC-8] pr-output.json reason keeps pr-open's own reason" \
             "got: $_s8_reason"
     fi
 else
-    assert_fail "[#1844/SPEC-8] pr-result.json written on pr-open blocked" "file absent"
+    assert_fail "[#1844/SPEC-8] pr-output.json written on pr-open blocked" "file absent"
 fi
 
 # ─── SPEC-9: fallback gh-pr-create success → rc=0, verdict=pass, disposition=complete
 # No pr-open plugin in fake root → falls through to direct gh pr create.
-print_test_section "SPEC-9: fallback gh-pr-create success → rc=0, pr-result.json result_contract:2/pass/complete"
+print_test_section "SPEC-9: fallback gh-pr-create success → rc=0, pr-output.json output: 1/pass/complete"
 
 _s9_fake="$TEST_TEMP_DIR/fake-s9"
 mkdir -p "$_s9_fake/plugins/tool"
@@ -368,19 +367,19 @@ _mk_si "$_s9_si"
     _pr_stage_run_inner "$_s9_sf"
 ) >/dev/null 2>&1; _s9_rc=$?
 assert_eq "[#1844/SPEC-9] fallback gh-pr-create success → rc=0" "0" "$_s9_rc"
-if [[ -f "$_s9_art/pr-result.json" ]]; then
-    assert_eq "[#1844/SPEC-9] pr-result.json result_contract is 3" "3" \
-        "$(jq -r '.result_contract // empty' "$_s9_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-9] pr-result.json outcome is pass" "pass" \
-        "$(jq -r '.outcome // empty' "$_s9_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-9] pr-result.json no verdict or disposition field" "false" \
-        "$(jq 'has("verdict") or has("disposition")' "$_s9_art/pr-result.json" 2>/dev/null || true)"
+if [[ -f "$_s9_art/pr-output.json" ]]; then
+    assert_eq "[#1844/SPEC-9] pr-output.json output version is 1 (#2754)" "1" \
+        "$(jq -r '.output // empty' "$_s9_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-9] pr-output.json outcome is pass" "pass" \
+        "$(jq -r '.outcome // empty' "$_s9_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-9] pr-output.json no verdict or disposition field" "false" \
+        "$(jq 'has("verdict") or has("disposition")' "$_s9_art/pr-output.json" 2>/dev/null || true)"
 else
-    assert_fail "[#1844/SPEC-9] pr-result.json written on fallback gh success" "file absent"
+    assert_fail "[#1844/SPEC-9] pr-output.json written on fallback gh success" "file absent"
 fi
 
 # ─── SPEC-10: fallback gh-pr-create failure → rc=1, verdict=error, disposition=unavailable
-print_test_section "SPEC-10: fallback gh-pr-create failure → rc=1, pr-result.json result_contract:2/error/unavailable"
+print_test_section "SPEC-10: fallback gh-pr-create failure → rc=1, pr-output.json output: 1/error/unavailable"
 
 _s10_fake="$TEST_TEMP_DIR/fake-s10"
 mkdir -p "$_s10_fake/plugins/tool"
@@ -412,22 +411,22 @@ _mk_si "$_s10_si"
     _pr_stage_run_inner "$_s10_sf"
 ) >/dev/null 2>&1; _s10_rc=$?
 assert_eq "[#1844/SPEC-10] fallback gh-pr-create failure → rc=1" "1" "$_s10_rc"
-if [[ -f "$_s10_art/pr-result.json" ]]; then
-    assert_eq "[#1844/SPEC-10] pr-result.json result_contract is 3" "3" \
-        "$(jq -r '.result_contract // empty' "$_s10_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-10] pr-result.json did not finish (outcome neither pass nor fail)" "true" \
-        "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s10_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-10] pr-result.json disposition is unavailable" "unavailable" \
-        "$(jq -r '.outcome // empty' "$_s10_art/pr-result.json" 2>/dev/null || true)"
+if [[ -f "$_s10_art/pr-output.json" ]]; then
+    assert_eq "[#1844/SPEC-10] pr-output.json output version is 1 (#2754)" "1" \
+        "$(jq -r '.output // empty' "$_s10_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-10] pr-output.json did not finish (outcome neither pass nor fail)" "true" \
+        "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s10_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-10] pr-output.json disposition is unavailable" "unavailable" \
+        "$(jq -r '.outcome // empty' "$_s10_art/pr-output.json" 2>/dev/null || true)"
 else
-    assert_fail "[#1844/SPEC-10] pr-result.json written on fallback gh failure" "file absent"
+    assert_fail "[#1844/SPEC-10] pr-output.json written on fallback gh failure" "file absent"
 fi
 
-# ─── SPEC-11: plugin.sh has no hardcoded gate-aggregator-result.json or review-report.json
-print_test_section "SPEC-11: plugin.sh has no hardcoded gate-aggregator-result.json or review-report.json"
+# ─── SPEC-11: plugin.sh has no hardcoded gate-aggregator-output.json or review-report.json
+print_test_section "SPEC-11: plugin.sh has no hardcoded gate-aggregator-output.json or review-report.json"
 
-_s11_gate="$(grep -v '^[[:space:]]*#' "$PR_PLUGIN" | grep -cF 'gate-aggregator-result.json' || true)"
-assert_eq "[#1844/SPEC-11] plugin.sh has no hardcoded gate-aggregator-result.json" "0" "$_s11_gate"
+_s11_gate="$(grep -v '^[[:space:]]*#' "$PR_PLUGIN" | grep -cF 'gate-aggregator-output.json' || true)"
+assert_eq "[#1844/SPEC-11] plugin.sh has no hardcoded gate-aggregator-output.json" "0" "$_s11_gate"
 
 _s11_rr="$(grep -v '^[[:space:]]*#' "$PR_PLUGIN" | grep -cF 'review-report.json' || true)"
 assert_eq "[#1844/SPEC-11] plugin.sh has no hardcoded review-report.json" "0" "$_s11_rr"
@@ -450,7 +449,7 @@ _s13_router_comment="$(awk '/^config:/{f=1} /^[^c]/{if(f && !/^config:|^[[:space
         "no router-related comment found in config: section of $PR_MANIFEST"
 
 # ─── SPEC-14: signal trap installs _pr_delivery_on_signal; SIGTERM → interrupted/rc=1
-print_test_section "SPEC-14: plugin.sh installs _pr_delivery_on_signal; signal → pr-result.json interrupted/rc=1"
+print_test_section "SPEC-14: plugin.sh installs _pr_delivery_on_signal; signal → pr-output.json interrupted/rc=1"
 
 # _pr_delivery_on_signal must be defined by the plugin
 if declare -f _pr_delivery_on_signal >/dev/null 2>&1; then
@@ -486,15 +485,15 @@ mkdir -p "$_s14_fake/plugins/tool/merge" "$_s14_fake/plugins/tool/pr-open"
 ) >/dev/null 2>&1; _s14_rc=$?
 # rc must be 1 (the run function exits 1 after the signal handler fires)
 assert_eq "[#1844/SPEC-14] signal → run exits rc=1" "1" "$_s14_rc"
-if [[ -f "$_s14_art/pr-result.json" ]]; then
-    assert_eq "[#1844/SPEC-14] pr-result.json result_contract is 3" "3" \
-        "$(jq -r '.result_contract // empty' "$_s14_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-14] pr-result.json did not finish (outcome neither pass nor fail)" "true" \
-        "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s14_art/pr-result.json" 2>/dev/null || true)"
-    assert_eq "[#1844/SPEC-14] pr-result.json disposition is interrupted" "interrupted" \
-        "$(jq -r '.outcome // empty' "$_s14_art/pr-result.json" 2>/dev/null || true)"
+if [[ -f "$_s14_art/pr-output.json" ]]; then
+    assert_eq "[#1844/SPEC-14] pr-output.json output version is 1 (#2754)" "1" \
+        "$(jq -r '.output // empty' "$_s14_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-14] pr-output.json did not finish (outcome neither pass nor fail)" "true" \
+        "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s14_art/pr-output.json" 2>/dev/null || true)"
+    assert_eq "[#1844/SPEC-14] pr-output.json disposition is interrupted" "interrupted" \
+        "$(jq -r '.outcome // empty' "$_s14_art/pr-output.json" 2>/dev/null || true)"
 else
-    assert_fail "[#1844/SPEC-14] pr-result.json written on signal" "file absent"
+    assert_fail "[#1844/SPEC-14] pr-output.json written on signal" "file absent"
 fi
 
 # ─── SPEC-15: manifest inputs: every entry has only id: and required: fields ──
@@ -518,23 +517,23 @@ _d4_fake="$TEST_TEMP_DIR/fake-d4"; mkdir -p "$_d4_fake/plugins/tool/merge"
 cat > "$_d4_fake/plugins/tool/merge/plugin.sh" <<'MERGEMOCK'
 merge_run() {
     local d; d="$(dirname "$2")/artifacts"; mkdir -p "$d"
-    stage_result_write "$d/merge-result.json" pass "squash-merged" '{"pr_url":"https://github.com/owner/repo/pull/44"}'
-    MERGE_RESULT_FILE="$d/merge-result.json"   # where merge says its result is (#2364)
+    stage_result_write "$d/merge-output.json" pass "squash-merged" '{"pr_url":"https://github.com/owner/repo/pull/44"}'
+    MERGE_RESULT_FILE="$d/merge-output.json"   # where merge says its result is (#2364)
     return 0
 }
 MERGEMOCK
 _d4_sf="$(_mk_state d4)"; _d4_art="$(dirname "$_d4_sf")/artifacts"; _d4_si="$TEST_TEMP_DIR/d4-si.json"; _mk_si "$_d4_si"
 ( _PR_ROOT="$_d4_fake"; _TPL_MERGE_POLICY=auto; ZBUILD_DRY_RUN=0; ZBUILD_STAGE_INPUTS="$_d4_si"; _pr_stage_run_inner "$_d4_sf" ) >/dev/null 2>&1
 assert_eq "[D4] the merge path keeps merge's pr_url" "https://github.com/owner/repo/pull/44" \
-    "$(jq -r '.data.pr_url // empty' "$_d4_art/pr-result.json" 2>/dev/null)"
+    "$(jq -r '.data.pr_url // empty' "$_d4_art/pr-output.json" 2>/dev/null)"
 # D5: every pass result explains itself (ADR-054 §5: reason is mandatory and non-empty).
 for _d5 in "$_s4_art" "$_s5_art" "$_s7_art" "$_s3_art" "$_d4_art"; do
-    _r="$(jq -r '.reason // ""' "$_d5/pr-result.json" 2>/dev/null)"
+    _r="$(jq -r '.reason // ""' "$_d5/pr-output.json" 2>/dev/null)"
     assert_eq "[D5] a pass result has a non-empty reason (${_d5##*/state-})" "1" "$([[ -n "$_r" ]] && echo 1 || echo 0)"
 done
 # D6: plugin fields live under data only (ADR-054 §5) — no top-level draft.
 assert_eq "[D6] no top-level draft in the v2 result" "false" \
-    "$(jq -r 'has("draft")' "$_s7_art/pr-result.json" 2>/dev/null)"
+    "$(jq -r 'has("draft")' "$_s7_art/pr-output.json" 2>/dev/null)"
 # D7: the events the manifest declares are emitted.
 for _ev in pr.delivery.opened pr.delivery.blocked pr.delivery.dry_run; do
     _n="$(jq -r --arg t "$_ev" 'select(.type==$t) | .type' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | wc -l | tr -d ' ')"
@@ -548,7 +547,7 @@ _d9_sf="$(_mk_state d9)"; _d9_art="$(dirname "$_d9_sf")/artifacts"; _d9_si="$TES
     _pr_stage_run_inner "$_d9_sf"
 ) >/dev/null 2>&1
 assert_eq "[D9] a signal during a dry run leaves an interrupted result" "interrupted" \
-    "$(jq -r '.outcome // empty' "$_d9_art/pr-result.json" 2>/dev/null)"
+    "$(jq -r '.outcome // empty' "$_d9_art/pr-output.json" 2>/dev/null)"
 
 # D10: the direct-gh fallback reports gh's own error (review on #2285).
 _d10_sf="$(_mk_state d10)"; _d10_art="$(dirname "$_d10_sf")/artifacts"; _d10_si="$TEST_TEMP_DIR/d10-si.json"; _mk_si "$_d10_si"
@@ -557,7 +556,7 @@ printf '#!/usr/bin/env bash\necho "GraphQL: Resource not accessible by integrati
 ( _PR_ROOT="$TEST_TEMP_DIR/fake-d10"; _TPL_MERGE_POLICY=manual; ZBUILD_DRY_RUN=0; ZBUILD_STAGE_INPUTS="$_d10_si"
   PATH="$TEST_TEMP_DIR/d10bin:$PATH" _pr_stage_run_inner "$_d10_sf" ) >/dev/null 2>&1
 assert_contains "[D10] the fallback's failure reason carries gh's own error" \
-    "$(jq -r '.reason // empty' "$_d10_art/pr-result.json" 2>/dev/null)" "Resource not accessible"
+    "$(jq -r '.reason // empty' "$_d10_art/pr-output.json" 2>/dev/null)" "Resource not accessible"
 
 cleanup_test_env
 print_test_results

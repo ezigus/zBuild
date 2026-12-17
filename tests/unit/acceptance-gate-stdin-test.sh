@@ -49,7 +49,7 @@ EOS
     chmod +x tests/drain-test.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl + stdin-draining test"
 )
-DM="$TEST_TEMP_DIR/designs/${REPO##*/}/design-records.json"
+DM="$TEST_TEMP_DIR/designs/${REPO##*/}/design-output.json"
 _design_at "$DM" $'DSSPEC: proposed — feature_a exists (1)\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a exists (1)\n\nDSSPEC: proposed — feature_a exists (2)\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a exists (2)\n\nDSSPEC: proposed — feature_a exists (3)\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a exists (3)\n\nDSSPEC: proposed — feature_a exists (4)\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a exists (4)\n\nDSWIRE: proposed — impl.sh\ntype: wiring\nfiles: impl.sh'
 
 # Bounded: before #2108 a stdin-draining TESTFILE run outside a read loop

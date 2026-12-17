@@ -2,7 +2,7 @@
 # Tests: plugins/tool/test/plugin.sh — _test_write_result defensive fallback (#626).
 #
 # Wave 10 defense-in-depth on top of #625. The writer must fail-CLOSED:
-# test-results.json is ALWAYS written and ALWAYS parseable as JSON, even when
+# test-output.json is ALWAYS written and ALWAYS parseable as JSON, even when
 # callers pass adversarial input (whitespace in numeric slots, control chars in
 # test_output, embedded quotes/backticks in test_cmd). When jq rejects the
 # input, a degenerate-but-valid fallback object is written and a
@@ -138,11 +138,10 @@ assert_eq "happy: .verdict" "pass" "$(jq -r '.outcome' "$OUT7" 2>/dev/null)"
 assert_eq "happy: .data.exit_code" "0" "$(jq -r '.data.exit_code' "$OUT7" 2>/dev/null)"
 assert_eq "happy: .data.passed" "5" "$(jq -r '.data.passed' "$OUT7" 2>/dev/null)"
 assert_eq "happy: .data.diff_applied" "true" "$(jq -r '.data.diff_applied' "$OUT7" 2>/dev/null)"
-# [SPEC-11] run_mode at top level, pinned to its value AND agreeing with data.
-# The value pin alone reddens at the v1 baseline; the data agreement is what
-# catches a later regression that drops the top-level mirror.
-_spec11_rm="$(jq '(.result_contract == 3) and (.run_mode == "full") and (.run_mode == .data.run_mode)' "$OUT7" 2>/dev/null || echo false)"
-assert_eq "[SPEC-11] run_mode=full at top level, agreeing with data.run_mode" "true" "$_spec11_rm"
+# [SPEC-11] run_mode, pinned to its value, in its one place (#2754: under
+# data; the top-level mirror is gone, and no copy is left there).
+_spec11_rm="$(jq '(.output == 1) and (.data.run_mode == "full") and (has("run_mode") | not)' "$OUT7" 2>/dev/null || echo false)"
+assert_eq "[SPEC-11] run_mode=full under data, none at top level (#2754)" "true" "$_spec11_rm"
 
 # ─── 8. forced jq failure exercises the fallback branch + event emission ────
 # Copilot P1 on #640: without this case the suite proved sanitization works
@@ -159,7 +158,7 @@ REAL_JQ="$(command -v jq)"
 # emit_event keeps working and the test can observe the fallback event.
 cat > "$JQ_SHIM_DIR/jq" <<SHIM
 #!/usr/bin/env bash
-if [[ "\$1" == "-n" ]]; then
+if [[ "\$1" == "-n" || "\$1" == "-nc" ]]; then   # the writer builds its data with jq -nc (#2754)
     exit 1
 fi
 exec "$REAL_JQ" "\$@"
@@ -192,14 +191,17 @@ assert_eq "forced-fail: .outcome=broken (#2366)" "broken" \
 
 # [SPEC-13] The fail-closed fallback is a v2 result too, in the SAME shape the
 # normal path emits — not a v2-flavoured subset. A consumer cannot know which
-# writer produced the artifact, so one that reads `.exit_code` at the top level
-# must not silently get null just because the primary write failed.
-assert_eq "[SPEC-13] fallback: .result_contract=3" "3" \
-    "$(jq -r '.result_contract' "$OUT8" 2>/dev/null)"
+# writer produced the artifact, so one that reads `.data.exit_code` must not
+# silently get null just because the primary write failed.
+assert_eq "[SPEC-13] fallback: .output=1 (#2754)" "1" \
+    "$(jq -r '.output' "$OUT8" 2>/dev/null)"
 assert_eq "[SPEC-13] fallback: .outcome=broken" "broken" \
     "$(jq -r '.outcome' "$OUT8" 2>/dev/null)"
-assert_eq "[SPEC-13] fallback carries the same top-level mirrors as the normal path" "true" \
-    "$(jq '(.test_output == .data.test_output) and (.run_mode == .data.run_mode) and (.exit_code == .data.exit_code)' "$OUT8" 2>/dev/null || echo false)"
+# #2754: test's fields have one place, under data: no top-level copy on either path.
+assert_eq "[SPEC-13] fallback carries the same fields as the normal path: none at top level" "true" \
+    "$(jq '(has("test_output") or has("run_mode") or has("exit_code")) | not' "$OUT8" 2>/dev/null || echo false)"
+assert_eq "[SPEC-13] ...each under data, as the normal path has them" "true|true|true" \
+    "$(jq -r '[(.data | has("exit_code")), (.data | has("run_mode")), (.data | has("test_output"))] | map(tostring) | join("|")' "$OUT8" 2>/dev/null)"
 
 if grep -q '"type":"test.result_write.fallback"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; then
     assert_pass "forced-fail: test.result_write.fallback event emitted"

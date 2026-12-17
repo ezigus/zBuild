@@ -68,7 +68,7 @@ done
 cat > "$PLUGINS_ROOT/agent/intake/plugin.sh" <<'PLUG'
 intake_run() {
     local _art; _art="${ZBUILD_ARTIFACT_DIR:-$(dirname "$2")/artifacts}"; mkdir -p "$_art"
-    printf '%s' '{"result_contract":3,"outcome":"pass","reason":"stub"}' > "$_art/intake-result.json"
+    printf '%s' '{"output":1,"outcome":"pass","reason":"stub"}' > "$_art/intake-output.json"
     return 0
 }
 intake_cleanup() { printf 'intake:%s\n' "${3:-NOSCOPE}" >> "${RELEASE_MARKER}"; return 0; }
@@ -82,9 +82,9 @@ build_run() {
     local _art; _art="${ZBUILD_ARTIFACT_DIR:-$(dirname "$2")/artifacts}"; mkdir -p "$_art"
     [[ "${BUILD_ARM_ABORT:-0}" == "1" ]] && : > "${ZBUILD_STATE_DIR}/.abort.signal"
     if [[ "${BUILD_RC:-0}" == "0" ]]; then
-        printf '%s' '{"result_contract":3,"outcome":"pass","reason":"stub"}' > "$_art/build-result.json"
+        printf '%s' '{"output":1,"outcome":"pass","reason":"stub"}' > "$_art/build-output.json"
     else
-        printf '%s' '{"result_contract":3,"outcome":"broken","reason":"stub failure"}' > "$_art/build-result.json"
+        printf '%s' '{"output":1,"outcome":"broken","reason":"stub failure"}' > "$_art/build-output.json"
     fi
     return "${BUILD_RC:-0}"
 }
@@ -107,7 +107,7 @@ PLUG
 cat > "$PLUGINS_ROOT/tool/test/plugin.sh" <<'PLUG'
 test_run() {
     local _art; _art="${ZBUILD_ARTIFACT_DIR:-$(dirname "$2")/artifacts}"; mkdir -p "$_art"
-    printf '%s' '{"result_contract":3,"outcome":"pass","reason":"stub"}' > "$_art/test-result.json"
+    printf '%s' '{"output":1,"outcome":"pass","reason":"stub"}' > "$_art/test-output.json"
     return 0
 }
 test_cleanup() { printf 'test:%s\n' "${3:-NOSCOPE}" >> "${RELEASE_MARKER}"; return 0; }

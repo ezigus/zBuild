@@ -249,9 +249,9 @@ _sf8x() {   # <stage> — the stage run as the engine runs it
 }
 assert_eq "[SF8] a stage whose name is no lens's is the lens its stage file names" "security" "$(_sf8x lens-x id)"
 _sf8x lens-x run; _sf8x lens-y run
-assert_eq "[SF8] ...and writes its own result, not the lens's" "yes|no" "$([[ -s "$TEST_TEMP_DIR/sf8/artifacts/lens-x.json" ]] && echo yes || echo no)|$([[ -e "$TEST_TEMP_DIR/sf8/artifacts/lens-security.json" ]] && echo yes || echo no)"
+assert_eq "[SF8] ...and writes its own result, not the lens's" "yes|no" "$([[ -s "$TEST_TEMP_DIR/sf8/artifacts/lens-x-output.json" ]] && echo yes || echo no)|$([[ -e "$TEST_TEMP_DIR/sf8/artifacts/lens-security-output.json" ]] && echo yes || echo no)"
 assert_eq "[SF8] ...and its own summary" "yes" "$([[ -s "$TEST_TEMP_DIR/sf8/artifacts/lens-x-summary.md" ]] && echo yes || echo no)"
-assert_eq "[SF8] a stage that names no lens says so in its own result" "misconfigured" "$(jq -r '.outcome // empty' "$TEST_TEMP_DIR/sf8/artifacts/lens-y.json" 2>/dev/null)"
+assert_eq "[SF8] a stage that names no lens says so in its own result" "misconfigured" "$(jq -r '.outcome // empty' "$TEST_TEMP_DIR/sf8/artifacts/lens-y-output.json" 2>/dev/null)"
 
 print_test_section "SF9: nothing names a map element"
 _sf9=""

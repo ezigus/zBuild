@@ -21,7 +21,7 @@ ZB_REQUIREMENT_JQ='def rq: .kind == "requirement";
 def rq_open: rq and (.state == "open" or .state == "rejudge");
 def rq_listed: rq_open and .fields.limit != true;
 '
-# acceptance_requirements_list <intake-records.json>  (#2306, ADR-070 §4; #2678)
+# acceptance_requirements_list <intake-output.json>  (#2306, ADR-070 §4; #2678)
 # The issue's requirements as every stage is shown them: one `- <id>: <text>`
 # line each, in order — intake's requirement records not removed, each in its
 # latest words (a move may carry new ones). Empty when
@@ -33,7 +33,7 @@ acceptance_requirements_list() {
     jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit != true) | "- \(.id): \(rec_words)"' "$f" 2>/dev/null || true
 }
 
-# acceptance_limits_list <intake-records.json>  (#2550, ADR-070 §1; #2678)
+# acceptance_limits_list <intake-output.json>  (#2550, ADR-070 §1; #2678)
 # What the change must not do, as intake listed it: one `- <id>: <Do not …>`
 # line each. Empty when there is none.
 acceptance_limits_list() {
@@ -58,10 +58,11 @@ earlier_requirements_pair_v() {
     local -n _erp_r="$1" _erp_i="$2"; shift 2; local _f _c _rf="" _none=""
     _erp_r=""; _erp_i=""
     while IFS= read -r _f; do
-        [[ -n "$_f" ]] || continue; _c=""; IFS= read -r -d '' _c < "$_f" || true
-        if [[ "$_c" == *'"records":'* ]]; then [[ -n "$_rf" ]] || _rf="$_f"
-        elif [[ -z "$_erp_i" ]]; then _erp_i="$_f"; [[ "$_c" == *'"no_requirements":true'* ]] && _none=1; fi
-    done <<< "$(earlier_outputs_with_json '((.schema == 2) and ((.records // []) | any(.kind == "requirement"))) or ((.data.goal_len | type) == "number")' "$@")"
+        [[ -n "$_f" && -z "$_erp_i" ]] || continue; _c=""; IFS= read -r -d '' _c < "$_f" || true
+        # #2754: intake's one output file holds both, its verdict then its records.
+        _erp_i="$_f"; [[ "$_c" == *'"no_requirements":true'* ]] && _none=1
+        [[ "$_c" == *'"kind":"requirement"'* ]] && _rf="$_f"
+    done <<< "$(earlier_outputs_with_json '(.output == 1) and (((.records // []) | any(.kind == "requirement")) or ((.data.goal_len | type) == "number"))' "$@")"
     [[ -n "$_none" ]] || _erp_r="$_rf"
     return 0
 }

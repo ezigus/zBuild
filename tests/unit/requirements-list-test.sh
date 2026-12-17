@@ -9,7 +9,7 @@
 # prose are not deterministic, so the engine numbers the requirements itself.
 #
 # Q1 [code] intake writes its list as its own records (#2678:
-#           artifacts/intake-records.json, one requirement record each, under
+#           artifacts/intake-output.json, one requirement record each, under
 #           the id each line gives; #2445: a model writes the list from the
 #           issue — tests/unit/intake-requirements-model-test.sh). A goal run
 #           writes none. Intake's manifest declares the records file as an
@@ -51,7 +51,7 @@ print_test_section "Q1: intake writes the numbered list"
 # shellcheck source=../../plugins/agent/intake/tests/intake-test-lib.sh
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
-_REQ="$ARTIFACT_DIR/intake-records.json"
+_REQ="$ARTIFACT_DIR/intake-output.json"
 # #2445: a model writes the list (tests/unit/intake-requirements-model-test.sh
 # covers how); here, its two requirements are numbered by the engine.
 route_to_model() {
@@ -67,8 +67,8 @@ rm -f "$_REQ"
 _test_hydrate_run
 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 assert_eq "[Q1] intake passes on an issue" "pass" \
-    "$(jq -r '.outcome' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || echo MISSING)"
-assert_eq "[Q1] the list is intake's records file" "2|intake" "$(jq -r '"\(.schema)|\(.by)"' "$_REQ" 2>/dev/null || echo MISSING)"
+    "$(jq -r '.outcome' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null || echo MISSING)"
+assert_eq "[Q1] the list is intake's records file" "1|intake" "$(jq -r '"\(.output)|\(.by)"' "$_REQ" 2>/dev/null || echo MISSING)"
 assert_eq "[Q1] each requirement a requirement record under the next number for its code (#2678), in order" "RQLIST-1 RQLBL-1" \
     "$(jq -r '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$_REQ" 2>/dev/null || echo MISSING)"
 assert_eq "[Q1] an identifier in a requirement's words is text, never an id" \
@@ -83,12 +83,12 @@ ZBUILD_GOAL="A goal with no issue" ZBUILD_ISSUE=0 intake_run "intake" "$STATE_FI
 # shellcheck source=../../scripts/lib/earlier-output.sh
 source "$REPO_ROOT/scripts/lib/earlier-output.sh"
 assert_eq "[Q1] after a goal run, later stages find no requirement list" "" "$(earlier_requirements "$ARTIFACT_DIR" 2>/dev/null)"
-rm -f "$ARTIFACT_DIR/intake-result.json" "$_REQ"   # the next checks hand their own lists
+rm -f "$ARTIFACT_DIR/intake-output.json" "$_REQ"   # the next checks hand their own lists
 
 _out="$(awk '/^outputs:/{o=1;next} o&&/^[a-z_]+:/{exit} o' "$REPO_ROOT/config/stages/intake.yaml")"
-assert_contains "[Q1] intake declares its records output" "$_out" '- id: intake_records'
-assert_contains "[Q1] at artifacts/intake-records.json, a records file" "$_out" 'path: "${artifact_dir}/intake-records.json"'
-assert_contains "[Q1] ...of records.json@2" "$_out" 'type: records.json@2'
+assert_contains "[Q1] intake declares its records output: its one output file (#2754)" "$_out" '- id: intake_output'
+assert_contains "[Q1] at artifacts/intake-output.json, a records file" "$_out" 'path: "${artifact_dir}/intake-output.json"'
+assert_contains "[Q1] ...of stage-output.json@1" "$_out" 'type: stage-output.json@1'
 if [[ "$_out" == *requirements.json* ]]; then assert_fail "[Q1] intake declares no requirements.json" "still declared"; else assert_pass "[Q1] intake declares no requirements.json"; fi
 # Declared inputs are retired (ADR-055 §1, amended 2026-10-12): each consumer
 # finds the list among every stage's latest output by what it is (#2364) — the
@@ -145,7 +145,7 @@ files: none" >/dev/null
     local _v _rf=""
     [[ "${4:-}" == "no-req" ]] || _rf="$(zb_test_requirements "$_A/req/artifacts" "$(jq -nc --arg t "${5:-say which file is missing}" \
         '{requirements: [{id: "RQITEM-1", text: "fail on a missing file"}, {id: "RQITEM-2", text: "read the file"}, {id: "RQITEM-3", text: $t}]}')")"
-    _design_checks "$_A/design-records.json" "$_ROOT" "$_rf"
+    _design_checks "$_A/design-output.json" "$_ROOT" "$_rf"
     _V=pass; [[ ${#_DESIGN_VIOLATIONS[@]} -gt 0 ]] && _V=fail
     _VIOL="$(printf '%s\n' "${_DESIGN_VIOLATIONS[@]}")"
     _FB="$(for _v in "${_DESIGN_VIOLATIONS[@]}"; do _dck_plain "$_v"; printf '\n'; done)"
@@ -211,9 +211,9 @@ route_to_model() { printf '%s' "$2" > "$_PROMPT"; printf 'VERDICT: pass\nREASON:
 resolve_tier() { printf 'T2'; }
 _S6="$TEST_TEMP_DIR/q6"; mkdir -p "$_S6/artifacts" "$_S6/in/artifacts"; printf '{}' > "$_S6/pipeline-state.json"
 zb_test_issue_output "$_S6/in/artifacts" "Make the gate fail." >/dev/null
-cp "$_S5D" "$_S6/in/artifacts/design-records.json"
-cp "$_S5R" "$_S6/in/artifacts/intake-records.json"
-zb_test_stage_index "$_S6/stage-inputs.json" "hydrate_records=$_S6/in/artifacts/hydrate-records.json" "design_records=$_S6/in/artifacts/design-records.json" "intake_records=$_S6/in/artifacts/intake-records.json"
+cp "$_S5D" "$_S6/in/artifacts/design-output.json"
+cp "$_S5R" "$_S6/in/artifacts/intake-output.json"
+zb_test_stage_index "$_S6/stage-inputs.json" "hydrate_records=$_S6/in/artifacts/hydrate-output.json" "design_records=$_S6/in/artifacts/design-output.json" "intake_records=$_S6/in/artifacts/intake-output.json"
 : > "$_PROMPT"
 ZBUILD_STAGE_INPUTS="$_S6/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_S6/artifacts" ZBUILD_REPO_ROOT="$_Q4" \
     issue_acceptance_run issue-acceptance "$_S6/pipeline-state.json" >/dev/null 2>&1

@@ -37,7 +37,7 @@ printf 'n\n' > "$A/notes/plan.md"
 printf 'n\n' > "$A/notes/me-stage.md"
 printf '{}\n' > "$A/attempts/plan/1/plan.json"
 printf '{}\n' > "$A/stage-reports.json"
-printf '{}\n' > "$A/me-result.json"
+printf '{}\n' > "$A/me-output.json"
 
 WT="$TEST_TEMP_DIR/wt"; mkdir -p "$WT"; git -C "$WT" init -q
 export ZBUILD_REPO_ROOT="$WT"
@@ -53,7 +53,7 @@ hooks:
   run: me_run
 outputs:
   - id: result
-    path: ${artifact_dir}/me-result.json
+    path: ${artifact_dir}/me-output.json
     required: true
     primary: true
 YAML
@@ -74,7 +74,7 @@ else assert_fail "[A1] the stage reports" "not denied"; fi
 print_test_section "A2: what is the stage's own is not"
 if grep -qxF "$A/notes/me-stage.md" <<< "$D"; then assert_fail "[A2] own notes are writable" "denied"
 else assert_pass "[A2] own notes are writable"; fi
-if grep -qxF "$A/me-result.json" <<< "$D"; then assert_fail "[A2] own declared output is writable" "denied"
+if grep -qxF "$A/me-output.json" <<< "$D"; then assert_fail "[A2] own declared output is writable" "denied"
 else assert_pass "[A2] own declared output is writable"; fi
 
 print_test_section "A3: a folder with nothing of the stage's is denied whole"

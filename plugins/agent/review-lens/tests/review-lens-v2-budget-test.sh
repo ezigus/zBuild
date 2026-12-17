@@ -79,7 +79,7 @@ route_to_model() {
 # interrupted one returns 1, its word in the result (it returned 130).
 # shellcheck disable=SC2329
 route_to_model() { printf 'call\n' >> "$_RL_CALLS"; return 130; }
-out_1840_s13a="$artifact_dir/lens-1840spec13a.json"
+out_1840_s13a="$artifact_dir/lens-1840spec13a-output.json"
 rm -f "$out_1840_s13a" 2>/dev/null || true
 set +e
 _review_lens_run_inner "1840spec13a" "$scope_manifest" "$evidence" "$out_1840_s13a" "$artifact_dir"
@@ -89,12 +89,12 @@ set -e
 assert_eq "[SPEC-13] the model's rc=130: the stage exits 1, not 0 (distinct from advisory rc=0; audit C1)" \
     "1" "$_1840_s13a_rc"
 assert_file_exists "[SPEC-13] rc=130 path writes lens file before returning" "$out_1840_s13a"
-assert_eq "[SPEC-13] rc=130 path result_contract == 3 (#2366)" \
-    "3" "$(jq -r '.result_contract // empty' "$out_1840_s13a")"
+assert_eq "[SPEC-13] rc=130 path output version is 1 (#2754) (#2366)" \
+    "1" "$(jq -r '.output // empty' "$out_1840_s13a")"
 assert_eq "[SPEC-13] rc=130 path outcome == interrupted" \
     "interrupted" "$(jq -r '.outcome // empty' "$out_1840_s13a")"
 # Direct invocation of _review_lens_interrupt_handler (SIGTERM simulation)
-out_1840_s13b="$artifact_dir/lens-1840spec13b.json"
+out_1840_s13b="$artifact_dir/lens-1840spec13b-output.json"
 rm -f "$out_1840_s13b" 2>/dev/null || true
 if declare -F _review_lens_interrupt_handler >/dev/null 2>&1; then
     _rl_out_ref="$out_1840_s13b"
@@ -103,8 +103,8 @@ if declare -F _review_lens_interrupt_handler >/dev/null 2>&1; then
     set -e
     assert_file_exists "[SPEC-13] interrupt_handler writes lens file (SIGTERM simulation)" \
         "$out_1840_s13b"
-    assert_eq "[SPEC-13] interrupt_handler result_contract == 3 (#2366)" \
-        "3" "$(jq -r '.result_contract // empty' "$out_1840_s13b")"
+    assert_eq "[SPEC-13] interrupt_handler output version is 1 (#2754) (#2366)" \
+        "1" "$(jq -r '.output // empty' "$out_1840_s13b")"
     assert_eq "[SPEC-13] interrupt_handler outcome == interrupted" \
         "interrupted" "$(jq -r '.outcome // empty' "$out_1840_s13b")"
 else
@@ -112,28 +112,25 @@ else
 fi
 
 # ─── review (#2165): Ctrl-C reaches the whole process group — the trap fires in
-# this shell AND the router subshell returns 130. The result is written ONCE.
+# this shell AND the router subshell returns 130. The result is the handler's:
+# the rc=130 branch writes none of its own (#2754: the handler, run again when
+# its guard ends, may write it twice; it is the same result).
 # SIGTERM stands in for SIGINT: the runner spawns test files as background jobs,
 # and bash cannot trap a signal it ignored on entry (SIGINT). Same trap, same
 # handler, same flag.
-_aw_log="$TEST_TEMP_DIR/atomic-writes.log"; : > "$_aw_log"
-eval "_orig_$(declare -f atomic_write)"
-# shellcheck disable=SC2329
-atomic_write() { printf '%s\n' "$1" >> "$_aw_log"; _orig_atomic_write "$@"; }
 # shellcheck disable=SC2329
 route_to_model() { kill -TERM "$$"; return 130; }
-out_1840_s13c="$artifact_dir/lens-1840spec13c.json"
+out_1840_s13c="$artifact_dir/lens-1840spec13c-output.json"
 rm -f "$out_1840_s13c" 2>/dev/null || true
 set +e
 _review_lens_run_inner "1840spec13c" "$scope_manifest" "$evidence" "$out_1840_s13c" "$artifact_dir"
 _1840_s13c_rc=$?
 set -e
-eval "$(declare -f _orig_atomic_write | sed '1s/_orig_atomic_write/atomic_write/')"
 assert_eq "[SPEC-13] signal + rc=130: the stage exits 1 (audit C1)" "1" "$_1840_s13c_rc"
 assert_eq "[SPEC-13] signal + rc=130: outcome == interrupted" \
     "interrupted" "$(jq -r '.outcome // empty' "$out_1840_s13c" 2>/dev/null)"
-assert_eq "[SPEC-13] signal + rc=130 writes the result exactly once (trap + rc=130 branch)" \
-    "1" "$(grep -c "lens-1840spec13c.json" "$_aw_log")"
+assert_eq "[SPEC-13] signal + rc=130: the result is the handler's, the rc=130 branch writes none of its own" \
+    "signal_interrupt" "$(jq -r '.reason // empty' "$out_1840_s13c" 2>/dev/null)"
 
 # ─── SPEC-14 [change]: template accessor wins over manifest in budget block ───
 # Define a template accessor returning 99, which must differ from the manifest default.
@@ -150,7 +147,7 @@ route_to_model() {
     printf '%s' '{"score":5,"findings":[]}'
     return 0
 }
-out_1840_s14="$artifact_dir/lens-1840spec14.json"
+out_1840_s14="$artifact_dir/lens-1840spec14-output.json"
 _1840_prev_s14_stage="${ZBUILD_CURRENT_STAGE:-__UNSET__}"
 export ZBUILD_CURRENT_STAGE="review-lens"
 unset ZBUILD_ROUTER_MAX_TURNS 2>/dev/null || true
@@ -181,7 +178,7 @@ unset -f template_stage_router_max_turns 2>/dev/null || true
 # router_rc!=0 handler that writes disposition:broken/reason:router_error.
 # shellcheck disable=SC2329
 route_to_model() { printf 'call\n' >> "$_RL_CALLS"; return 10; }
-out_1840_s15="$artifact_dir/lens-1840spec15.json"
+out_1840_s15="$artifact_dir/lens-1840spec15-output.json"
 rm -f "$out_1840_s15" 2>/dev/null || true
 set +e
 _review_lens_run_inner "1840spec15" "$scope_manifest" "$evidence" "$out_1840_s15" "$artifact_dir"
@@ -190,8 +187,8 @@ set -e
 assert_eq "[SPEC-15] the model's rc=10: the stage exits 1 (distinct from advisory rc=0; audit C1)" \
     "1" "$_1840_s15_rc"
 assert_file_exists "[SPEC-15] rc=10 path writes lens file before returning" "$out_1840_s15"
-assert_eq "[SPEC-15] rc=10 result_contract == 3 (#2366)" \
-    "3" "$(jq -r '.result_contract // empty' "$out_1840_s15")"
+assert_eq "[SPEC-15] rc=10 output version is 1 (#2754) (#2366)" \
+    "1" "$(jq -r '.output // empty' "$out_1840_s15")"
 assert_eq "[SPEC-15] rc=10 outcome == out_of_turns (#2187)" \
     "out_of_turns" "$(jq -r '.outcome // empty' "$out_1840_s15")"
 assert_eq "[SPEC-15] rc=10 reason == budget_exhausted" \
@@ -234,7 +231,7 @@ route_to_model() {
     printf '%s' '{"score":5,"findings":[]}'
     return 0
 }
-out_1840_s17="$artifact_dir/lens-1840spec17.json"
+out_1840_s17="$artifact_dir/lens-1840spec17-output.json"
 _1840_s17_summary="$artifact_dir/lens-1840spec17-summary.md"
 rm -f "$_1840_s17_summary" 2>/dev/null || true
 set +e
@@ -265,7 +262,7 @@ route_to_model() {
     printf '%s' '{"score":5,"findings":[]}'
     return 0
 }
-out_1840_s18="$artifact_dir/lens-1840spec18.json"
+out_1840_s18="$artifact_dir/lens-1840spec18-output.json"
 : > "$_RL_CALLS"
 set +e
 _review_lens_run_inner "1840spec18" "$scope_manifest" "$evidence" "$out_1840_s18" "$artifact_dir"

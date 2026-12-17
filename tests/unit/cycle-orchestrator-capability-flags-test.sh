@@ -268,12 +268,12 @@ print_test_section "[SPEC-5] Real plugin manifests declare required capabilities
 
 source "$REPO_ROOT/scripts/lib/manifest-graph.sh"
 
-# test plugin: detailed_failure_count.artifact = test-results.json
+# test plugin: detailed_failure_count.artifact = test-output.json
 _dfc_art="$(manifest_graph_capability_field \
     "$REPO_ROOT/plugins/tool/test/manifest.yaml" \
     "detailed_failure_count" "artifact" 2>/dev/null || true)"
-assert_eq "[SPEC-5] test plugin: detailed_failure_count.artifact=test-results.json" \
-    "test-results.json" "$_dfc_art"
+assert_eq "[SPEC-5] test plugin: detailed_failure_count.artifact=test-output.json" \
+    "test-output.json" "$_dfc_art"
 
 _dfc_fld="$(manifest_graph_capability_field \
     "$REPO_ROOT/plugins/tool/test/manifest.yaml" \

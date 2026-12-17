@@ -77,21 +77,15 @@ records:
         fields: [about, fix, quote, unchecked?]
 
 outputs:
-  # Its result names no topic: its findings are records, and go to the stages
-  # that create the kinds they name (#2679, ADR-077).
-  - id: issue_acceptance_result
-    description: "whether the change meets each of the issue's requirements and limits; its findings are its records"
-    path: "${artifact_dir}/issue-acceptance-result.json"
-    type: result.json@2
+  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # its verdict first, then its records. Its primary output.
+  - id: issue_acceptance_output
+    description: "whether the change meets each of the issue's requirements and limits; its findings are its records; then issue-acceptance's statuses on the requirements, and its findings: each requirement or limit not met, each part of the change no requirement asks for, each question about the issue's words"
+    path: "${artifact_dir}/issue-acceptance-output.json"
+    type: stage-output.json@1
     format: json
     required: true
     primary: true
-  - id: issue_acceptance_records
-    description: "issue-acceptance's statuses on the requirements, and its findings: each requirement or limit not met, each part of the change no requirement asks for, each question about the issue's words"
-    path: "${artifact_dir}/issue-acceptance-records.json"
-    type: records.json@2
-    format: json
-    required: false
   - id: issue_acceptance_summary
     description: "issue-acceptance's summary of what is met and what is not"
     path: "${artifact_dir}/issue-acceptance-summary.md"

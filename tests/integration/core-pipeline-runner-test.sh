@@ -254,7 +254,7 @@ assert_contains "missing template error names the template" "$out" "not found"
 
 # ─── Test 12: a stage runs the plugin its stage file names (ADR-078 §1) ──────
 _make_stage_plugin() {   # <plugin id> <stage>: runs: is the only link; the mock writes <stage>-result.json
-    local _m; _m="$(mock_plugin_factory "$1" agent 0 "")"; zb_test_stage_of "$_m/manifest.yaml" "$2"; sed -i.bak "s/$1-result.json/$2-result.json/" "$ZBUILD_STAGES_ROOT/$2.yaml"; }
+    local _m; _m="$(mock_plugin_factory "$1" agent 0 "")"; zb_test_stage_of "$_m/manifest.yaml" "$2"; sed -i.bak "s/$1-output.json/$2-output.json/" "$ZBUILD_STAGES_ROOT/$2.yaml"; }
 
 rm -rf "$PLUGINS_ROOT/agent/" "$PLUGINS_ROOT/tool/"
 _make_stage_plugin "intake-agent" intake; _make_stage_plugin "build-agent" build   # runner-state-dir-minimal.yaml's two
@@ -679,7 +679,6 @@ _kill_assert "$i6_event_ok" "I6 #525: SIGTERM emits pipeline.abort event via EXI
     "events: $i6_ev_detail"
 _kill_assert "$i6_banner_ok" "I6 #525: SIGTERM emits ✗ aborted terminal banner" \
     "stderr: $i6_err_detail"
-
 
 # ─── Test R1 (#619): _usage() writes to stderr, not stdout ────────────────────
 # REGRESSION LOCK: catches a revert of runner.sh's `cat >&2 <<EOF`.

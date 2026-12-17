@@ -62,7 +62,7 @@ source "$PLUGIN_DIR/plugin.sh"
 
 print_test_section "1. eval subshell has NO ZBUILD_* env and fd 3 is closed"
 
-OUT_JSON="$ARTIFACT_DIR/test-results.json"
+OUT_JSON="$ARTIFACT_DIR/test-output.json"
 
 # This test_cmd exits 0 ONLY IF:
 #   - ZBUILD_RUN_ID is unset
@@ -81,7 +81,7 @@ exit 0
 _test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$OUT_JSON" "$ISO_CMD" \
     >"$TEST_TEMP_DIR/out" 2>"$TEST_TEMP_DIR/err" || true
 
-assert_file_exists "test-results.json written" "$OUT_JSON"
+assert_file_exists "test-output.json written" "$OUT_JSON"
 
 actual_exit="$(jq -r '.data.exit_code' "$OUT_JSON" 2>/dev/null || echo "missing")"
 assert_eq "subshell exit_code is 0 (all ZBUILD_* unset AND fd 3 closed)" "0" "$actual_exit"

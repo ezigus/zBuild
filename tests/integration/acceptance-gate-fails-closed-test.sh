@@ -77,7 +77,7 @@ _run_gate() {
     mkdir -p "$state_dir/artifacts" "$state_dir/events"
     export ZBUILD_EVENTS_DIR="$state_dir/events"
     export ZBUILD_EVENTS_JSONL="$state_dir/events/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json"
+    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-output.json" "$state_dir/artifacts/design-output.json"
     zb_test_stage_index "$state_dir/stage-inputs.json" "$state_dir/artifacts"
     export ZBUILD_STAGE_INPUTS="$state_dir/stage-inputs.json"
     set +e

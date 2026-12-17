@@ -128,10 +128,10 @@ route_to_model() { printf 'x\n' >> "$CALLS"; printf '{"score":10,"findings":[]}\
 resolve_tier() { printf 'T2'; }
 printf 'diff --git a/foo.sh b/foo.sh\n+echo hi\n' > "$AD/bundle.txt"
 ( export ZBUILD_ARTIFACT_DIR="$AD" ZBUILD_STATE_DIR="$TEST_TEMP_DIR"
-  _review_lens_run_inner no-such-lens "" "$AD/bundle.txt" "$AD/lens-no-such-lens.json" "$AD" ) >/dev/null 2>&1
+  _review_lens_run_inner no-such-lens "" "$AD/bundle.txt" "$AD/lens-no-such-lens-output.json" "$AD" ) >/dev/null 2>&1
 assert_eq "[L3] no model was asked" "0" "$(grep -c . "$CALLS")"
 assert_eq "[L3] the lens ended misconfigured" "misconfigured" \
-    "$(jq -r '.disposition // .outcome // empty' "$AD/lens-no-such-lens.json" 2>/dev/null)"
+    "$(jq -r '.disposition // .outcome // empty' "$AD/lens-no-such-lens-output.json" 2>/dev/null)"
 
 # A lens name that is not a plain name is no lens: a path does not reach a file.
 # A job file where ../x would land from the lens folder: only the name check
@@ -139,17 +139,17 @@ assert_eq "[L3] the lens ended misconfigured" "misconfigured" \
 mkdir -p "$TEST_TEMP_DIR/t3/lenses"; printf 'What this lens looks for: TRAVERSAL\n' > "$TEST_TEMP_DIR/t3/x.md"
 : > "$CALLS"
 ( export ZBUILD_ARTIFACT_DIR="$AD" ZBUILD_STATE_DIR="$TEST_TEMP_DIR"; _RL_LENSES_DIR="$TEST_TEMP_DIR/t3/lenses"
-  _review_lens_run_inner "../x" "" "$AD/bundle.txt" "$AD/lens-trav.json" "$AD" ) >/dev/null 2>&1
+  _review_lens_run_inner "../x" "" "$AD/bundle.txt" "$AD/lens-trav-output.json" "$AD" ) >/dev/null 2>&1
 assert_eq "[L3] a lens named ../x asks no model" "0" "$(grep -c . "$CALLS")"
-assert_eq "[L3] ...and ends misconfigured" "misconfigured" "$(jq -r '.outcome // empty' "$AD/lens-trav.json" 2>/dev/null)"
+assert_eq "[L3] ...and ends misconfigured" "misconfigured" "$(jq -r '.outcome // empty' "$AD/lens-trav-output.json" 2>/dev/null)"
 
 # The prompt that cannot be composed: the lens reviews nothing, and says so.
 : > "$CALLS"
 ( export ZBUILD_ARTIFACT_DIR="$AD" ZBUILD_STATE_DIR="$TEST_TEMP_DIR"
   stage_prompt_compose_parts() { return 1; }
-  _review_lens_run_inner security "" "$AD/bundle.txt" "$AD/lens-nocompose.json" "$AD" ) >/dev/null 2>&1
+  _review_lens_run_inner security "" "$AD/bundle.txt" "$AD/lens-nocompose-output.json" "$AD" ) >/dev/null 2>&1
 assert_eq "[L3] a prompt that cannot be composed asks no model" "0" "$(grep -c . "$CALLS")"
-assert_eq "[L3] ...and ends misconfigured" "misconfigured" "$(jq -r '.outcome // empty' "$AD/lens-nocompose.json" 2>/dev/null)"
+assert_eq "[L3] ...and ends misconfigured" "misconfigured" "$(jq -r '.outcome // empty' "$AD/lens-nocompose-output.json" 2>/dev/null)"
 
 # ── L4 ───────────────────────────────────────────────────────────────────────
 print_test_section "L4: the lenses run as roles"
@@ -198,7 +198,7 @@ L7A="$TEST_TEMP_DIR/l7/artifacts"; mkdir -p "$L7A"
     printf 'BUAMND: done — not needed: plugin.sh already adds zbuild:claimed in claim_coordinator_claim\nstep: DSAMND-1\n' > "$L7A/r.txt"; printf 'p\n' > "$L7A/p.txt"
     _BUILD_REPLY_FILE="$L7A/r.txt" _build_take "$TEST_TEMP_DIR/l7" "$L7A" "$L7A/p.txt" T2 >/dev/null 2>&1
     # shellcheck disable=SC2034  # read by _build_write_build_summary, in its scope
-    output_summary_json="$L7A/build-summary.json" output_diff_patch="$L7A/diff.patch"
+    output_summary_json="$L7A/build-output.json" output_diff_patch="$L7A/diff.patch"
     # shellcheck disable=SC2034  # read by _build_write_build_summary, in its scope
     terminated_reason=done_sentinel router_rc=0 files_changed_count=0 artifact_dir="$L7A" repo_root="$TEST_TEMP_DIR/l7"
     # shellcheck disable=SC2034  # read by _build_write_build_summary, in its scope
@@ -206,7 +206,7 @@ L7A="$TEST_TEMP_DIR/l7/artifacts"; mkdir -p "$L7A"
     _build_write_build_summary >/dev/null 2>&1
 )
 assert_contains "[L7] setup: build's summary holds the accepted answer" \
-    "$(jq -r '.data.steps[]?' "$L7A/build-summary.json" 2>/dev/null)" "DSAMND-1: not needed: plugin.sh already adds zbuild:claimed"
+    "$(jq -r '.data.steps[]?' "$L7A/build-output.json" 2>/dev/null)" "DSAMND-1: not needed: plugin.sh already adds zbuild:claimed"
 _ctx="$(ZBUILD_ARTIFACT_DIR="$L7A" ZBUILD_STAGE_INPUTS="" artifact_dir="$L7A" _rl_context 2>/dev/null)"
 assert_contains "[L7] the lens is shown the accepted not-needed answer" "$_ctx" \
     "DSAMND-1: not needed: plugin.sh already adds zbuild:claimed in claim_coordinator_claim"

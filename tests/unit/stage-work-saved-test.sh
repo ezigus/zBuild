@@ -71,7 +71,7 @@ _on_origin() { git -C "$REPO" ls-remote --heads origin "refs/heads/$1" 2>/dev/nu
 
 # ─── SPEC-1/2: a FAILED member is snapshotted, and the snapshot is pushed ─────
 print_test_section "SPEC-1/2: a failed member's work is snapshotted and pushed"
-printf '{"verdict":"degraded","disposition":"interrupted"}\n' > "$STATE/artifacts/test-author-result.json"
+printf '{"verdict":"degraded","disposition":"interrupted"}\n' > "$STATE/artifacts/test-author-output.json"
 ( cd "$REPO" && ZBUILD_WORKSPACE_BRANCH="zbuild/issue-$_ID-ci" _CYCLE_TRAP_CYCLE_ID=c _CYCLE_TRAP_ITER=1 \
     _cycle_emit_member_dispatch_complete 1 "test-author" 1 "fail" "failed" ) >/dev/null 2>&1
 assert_eq "[SPEC-1] the failed member's artifacts are on the local state branch" "1" \
@@ -86,7 +86,7 @@ fi
 print_test_section "SPEC-3: the work branch is pushed at the stage end"
 ( cd "$REPO" && echo work > w.txt && git add w.txt && git commit -q -m "stage work" ) >/dev/null 2>&1
 HEAD_SHA="$(git -C "$REPO" rev-parse HEAD)"
-printf 'more\n' >> "$STATE/artifacts/test-author-result.json"
+printf 'more\n' >> "$STATE/artifacts/test-author-output.json"
 ( cd "$REPO" && ZBUILD_WORKSPACE_BRANCH="zbuild/issue-$_ID-ci" \
     _runner_snapshot_artifacts "$STATE" "build" ) >/dev/null 2>&1
 assert_eq "[SPEC-3] the work branch on origin is the run's HEAD" "$HEAD_SHA" \
@@ -96,7 +96,7 @@ assert_eq "[SPEC-3] the work branch on origin is the run's HEAD" "$HEAD_SHA" \
 print_test_section "SPEC-4: a run with no declared work branch pushes nothing at a stage end"
 _state_before="$(_on_origin "$STATE_BRANCH")"
 _ci_before="$(git -C "$REPO" ls-remote --heads origin 2>/dev/null | /usr/bin/grep -c -- '-ci$')"
-printf 'again\n' >> "$STATE/artifacts/test-author-result.json"
+printf 'again\n' >> "$STATE/artifacts/test-author-output.json"
 ( cd "$REPO" && unset ZBUILD_WORKSPACE_BRANCH && _runner_snapshot_artifacts "$STATE" "test" ) >/dev/null 2>&1
 assert_eq "[SPEC-4] no work branch is pushed" "$_ci_before" \
     "$(git -C "$REPO" ls-remote --heads origin 2>/dev/null | /usr/bin/grep -c -- '-ci$')"
@@ -147,7 +147,7 @@ WB="zbuild/issue-$_ID-prior-ci"
 PRIOR="$(_on_origin "$WB")"
 unset ZBUILD_RUN_START_COMMIT
 STATE8="$TEST_TEMP_DIR/state8"; mkdir -p "$STATE8/artifacts"
-printf 'x\n' > "$STATE8/artifacts/hydrate-result.json"
+printf 'x\n' > "$STATE8/artifacts/hydrate-output.json"
 ( cd "$REPO" && ZBUILD_STATE_DIR="$STATE8" ZBUILD_WORKSPACE_BRANCH="$WB" \
     _runner_snapshot_artifacts "$STATE8" "hydrate" ) >/dev/null 2>&1
 assert_eq "[SPEC-8] the earlier work is on origin (fixture live)" "1" "$([[ -n "$PRIOR" ]] && echo 1 || echo 0)"

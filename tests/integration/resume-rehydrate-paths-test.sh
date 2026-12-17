@@ -72,8 +72,8 @@ mock_plugin_factory "test" "agent" 0 >/dev/null
 
 # Write intake artifact and snapshot to the state branch to simulate a run
 # that completed intake (k-1) before being interrupted at build (k).
-printf '{"result_contract":3,"outcome":"pass","reason":"prior-run intake"}' \
-    > "$_DSPK_LEAF_STATE_DIR/artifacts/intake-result.json"
+printf '{"output":1,"outcome":"pass","reason":"prior-run intake"}' \
+    > "$_DSPK_LEAF_STATE_DIR/artifacts/intake-output.json"
 
 _dspk_leaf_snap_rc=0
 ( export ZBUILD_STATE_DIR="$_DSPK_LEAF_STATE_DIR"
@@ -83,7 +83,7 @@ if [[ "$_dspk_leaf_snap_rc" -ne 0 ]]; then
     assert_fail "[#1805/DSDSPK-1] setup (leaf): snapshot to state branch failed" \
         "rc=$_dspk_leaf_snap_rc; $(cat "$TEST_TEMP_DIR/dspk-leaf-snap.log" 2>/dev/null | tail -5)"
 fi
-rm -f "$_DSPK_LEAF_STATE_DIR/artifacts/intake-result.json"
+rm -f "$_DSPK_LEAF_STATE_DIR/artifacts/intake-output.json"
 
 # State: intake=complete (k-1), build=pending (k = interrupted leaf stage).
 jq -n \
@@ -158,8 +158,8 @@ touch "$S1P2_EVENTS_JSONL"
 S1P2_WORK_REPO="$(setup_git_temp_repo resume-reh-s1p2)"
 install_template_overlay "$S1P2_WORK_REPO" artifact-snapshot-coverage
 
-printf '{"result_contract":3,"outcome":"pass","reason":"prior-run intake"}' \
-    > "$S1P2_STATE_DIR/artifacts/intake-result.json"
+printf '{"output":1,"outcome":"pass","reason":"prior-run intake"}' \
+    > "$S1P2_STATE_DIR/artifacts/intake-output.json"
 
 _s1p2_snap_rc=0
 ( export ZBUILD_STATE_DIR="$S1P2_STATE_DIR"
@@ -169,7 +169,7 @@ if [[ "$_s1p2_snap_rc" -ne 0 ]]; then
     assert_fail "setup s1p2: snapshot failed (rc=$_s1p2_snap_rc)" \
         "$(cat "$TEST_TEMP_DIR/s1p2-snap.log" 2>/dev/null | tail -5)"
 fi
-rm -f "$S1P2_STATE_DIR/artifacts/intake-result.json"
+rm -f "$S1P2_STATE_DIR/artifacts/intake-output.json"
 
 jq -n \
     --arg run_id "s1p2-reh-1805" \
@@ -205,8 +205,8 @@ set -e
 # [#1805/DSRHYD-1] path 2 artifact restored.
 # Before change: no rehydration → absent → FAILS. After change: PASSES.
 assert_file_exists \
-    "[#1805/DSRHYD-1] path 2 (auto-resume/interrupted): intake-result.json restored" \
-    "$S1P2_STATE_DIR/artifacts/intake-result.json"
+    "[#1805/DSRHYD-1] path 2 (auto-resume/interrupted): intake-output.json restored" \
+    "$S1P2_STATE_DIR/artifacts/intake-output.json"
 
 # [#1805/DSRHYD-1] path 2: content must be byte-identical to what was snapshotted to the git
 # state branch. Proves the artifact was placed into ZBUILD_ARTIFACT_DIR FROM the git state
@@ -214,10 +214,10 @@ assert_file_exists \
 # _artifact_persist_put_back (copies to ZBUILD_ARTIFACT_DIR). These are the only functions
 # that together produce this effect.
 # Before fix: file absent → content="" → not equal → FAILS. After fix: PASSES.
-_s1p2_artifact_content="$(cat "$S1P2_STATE_DIR/artifacts/intake-result.json" 2>/dev/null || true)"
+_s1p2_artifact_content="$(cat "$S1P2_STATE_DIR/artifacts/intake-output.json" 2>/dev/null || true)"
 assert_eq \
     "[#1805/DSRHYD-1] path 2 (auto-resume): artifact content is byte-identical to its state at interruption (via _artifact_persist_restore + _artifact_persist_put_back from git state branch)" \
-    '{"result_contract":3,"outcome":"pass","reason":"prior-run intake"}' "$_s1p2_artifact_content"
+    '{"output":1,"outcome":"pass","reason":"prior-run intake"}' "$_s1p2_artifact_content"
 
 # [#1805/DSRHYD-1] path 2: at least one stage must have dispatched (proving pipeline ran and events written).
 # Before fix: path-2 auto-resume doesn't exist → runner exits without events → 0 stage.start → FAILS.
@@ -272,8 +272,8 @@ touch "$S1P3_EVENTS_JSONL"
 S1P3_WORK_REPO="$(setup_git_temp_repo resume-reh-s1p3)"
 install_template_overlay "$S1P3_WORK_REPO" artifact-snapshot-coverage
 
-printf '{"result_contract":3,"outcome":"pass","reason":"prior-run intake"}' \
-    > "$S1P3_STATE_DIR/artifacts/intake-result.json"
+printf '{"output":1,"outcome":"pass","reason":"prior-run intake"}' \
+    > "$S1P3_STATE_DIR/artifacts/intake-output.json"
 
 _s1p3_snap_rc=0
 ( export ZBUILD_STATE_DIR="$S1P3_STATE_DIR"
@@ -283,7 +283,7 @@ if [[ "$_s1p3_snap_rc" -ne 0 ]]; then
     assert_fail "setup s1p3: snapshot failed (rc=$_s1p3_snap_rc)" \
         "$(cat "$TEST_TEMP_DIR/s1p3-snap.log" 2>/dev/null | tail -5)"
 fi
-rm -f "$S1P3_STATE_DIR/artifacts/intake-result.json"
+rm -f "$S1P3_STATE_DIR/artifacts/intake-output.json"
 
 jq -n \
     --arg run_id "$S1P3_RUN_ID" \
@@ -319,8 +319,8 @@ set -e
 # [#1805/DSRHYD-1] path 3 artifact restored.
 # Before change: zbuild resume path has no rehydration → absent → FAILS. After change: PASSES.
 assert_file_exists \
-    "[#1805/DSRHYD-1] path 3 (zbuild pipeline resume): intake-result.json restored" \
-    "$S1P3_STATE_DIR/artifacts/intake-result.json"
+    "[#1805/DSRHYD-1] path 3 (zbuild pipeline resume): intake-output.json restored" \
+    "$S1P3_STATE_DIR/artifacts/intake-output.json"
 
 # [#1805/DSRHYD-1] path 3: content must be byte-identical to what was snapshotted to the git
 # state branch. Proves the artifact was placed into ZBUILD_ARTIFACT_DIR FROM the git state
@@ -328,10 +328,10 @@ assert_file_exists \
 # _artifact_persist_put_back (copies to ZBUILD_ARTIFACT_DIR). These are the only functions
 # that together produce this effect.
 # Before fix: file absent → content="" → not equal → FAILS. After fix: PASSES.
-_s1p3_artifact_content="$(cat "$S1P3_STATE_DIR/artifacts/intake-result.json" 2>/dev/null || true)"
+_s1p3_artifact_content="$(cat "$S1P3_STATE_DIR/artifacts/intake-output.json" 2>/dev/null || true)"
 assert_eq \
     "[#1805/DSRHYD-1] path 3 (zbuild pipeline resume): artifact content is byte-identical to its state at interruption (via _artifact_persist_restore + _artifact_persist_put_back from git state branch)" \
-    '{"result_contract":3,"outcome":"pass","reason":"prior-run intake"}' "$_s1p3_artifact_content"
+    '{"output":1,"outcome":"pass","reason":"prior-run intake"}' "$_s1p3_artifact_content"
 
 # [#1805/DSRHYD-1] path 3: at least one stage must have dispatched (proving pipeline ran via zbuild pipeline resume).
 # Before fix: zbuild pipeline resume path has no rehydration / may not exist → no events → FAILS.

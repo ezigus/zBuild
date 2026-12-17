@@ -33,7 +33,7 @@ _design_stage_run_inner() {
         return 1
     fi
     mkdir -p "$artifact_dir"
-    local rec="$artifact_dir/design-records.json"
+    local rec="$artifact_dir/design-output.json"
     local reply_copy="${ZBUILD_STAGE_SCRATCH:-$artifact_dir}/design-reply.txt"
     local repo_root="${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
     local tier; tier="$(resolve_tier design "$_DESIGN_DIR")" || return 1
@@ -181,6 +181,6 @@ $_data
     fi
     _design_write_outcome "$artifact_dir" pass "design_produced"
     _design_pass_summary_write "$artifact_dir" "$rec"
-    emit_event "plugin.result" "stage=design" "plugin=design" "artifact=design-records.json"
+    emit_event "plugin.result" "stage=design" "plugin=design" "artifact=design-output.json"
     return 0
 }

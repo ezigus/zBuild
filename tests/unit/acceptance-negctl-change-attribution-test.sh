@@ -74,7 +74,7 @@ SEOF
     chmod +x tests/attr-a-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl_a + tagged test with a red sibling"
 )
-DM_A="$TEST_TEMP_DIR/designs/${REPO_A##*/}/design-records.json"
+DM_A="$TEST_TEMP_DIR/designs/${REPO_A##*/}/design-output.json"
 _design_at "$DM_A" $'DSSPEC: proposed — impl_a.sh present at HEAD\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: impl_a.sh present at HEAD\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_A="$(acceptance_negctl_check "$DM_A" "$REPO_A")"; RC_A=$?; set -e
 
@@ -105,7 +105,7 @@ SEOF
     chmod +x tests/attr-b-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl_b + a genuinely failing tagged test"
 )
-DM_B="$TEST_TEMP_DIR/designs/${REPO_B##*/}/design-records.json"
+DM_B="$TEST_TEMP_DIR/designs/${REPO_B##*/}/design-output.json"
 _design_at "$DM_B" $'DSSPEC: proposed — required_file.txt present at HEAD\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: required_file.txt present at HEAD\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_B="$(acceptance_negctl_check "$DM_B" "$REPO_B")"; RC_B=$?; set -e
 
@@ -142,7 +142,7 @@ SEOF
     chmod +x tests/attr-c-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl_c + a test that cannot parse-run at baseline"
 )
-DM_C="$TEST_TEMP_DIR/designs/${REPO_C##*/}/design-records.json"
+DM_C="$TEST_TEMP_DIR/designs/${REPO_C##*/}/design-output.json"
 _design_at "$DM_C" $'DSSPEC: proposed — _attr_c_helper exists at HEAD\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: _attr_c_helper exists at HEAD\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_C="$(acceptance_negctl_check "$DM_C" "$REPO_C")"; RC_C=$?; set -e
 
@@ -178,7 +178,7 @@ SEOF
     chmod +x tests/attr-d-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl_d + a tautological tagged test"
 )
-DM_D="$TEST_TEMP_DIR/designs/${REPO_D##*/}/design-records.json"
+DM_D="$TEST_TEMP_DIR/designs/${REPO_D##*/}/design-output.json"
 _design_at "$DM_D" $'DSSPEC: proposed — anchor_d.sh present at HEAD\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: anchor_d.sh present at HEAD\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_D="$(acceptance_negctl_check "$DM_D" "$REPO_D")"; RC_D=$?; set -e
 

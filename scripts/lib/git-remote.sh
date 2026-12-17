@@ -7,7 +7,7 @@
 # remote tip and pushes safely: absent → push -u, up-to-date → skip,
 # fast-forward → plain push, diverged → --force-with-lease (feature branches
 # only; NEVER the default branch). Real stderr is surfaced in
-# ZBUILD_PUSH_RECONCILE_ERR so callers can put it in pr-result.json .reason.
+# ZBUILD_PUSH_RECONCILE_ERR so callers can put it in pr-output.json .reason.
 #
 # No new events, no model calls (preserves the pr stage's T0 contract).
 # Sourced library: no set -euo pipefail.

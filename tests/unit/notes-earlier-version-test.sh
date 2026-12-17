@@ -98,15 +98,16 @@ _stage() {
 
 init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 _stage agent nv-intake "-" "requirements:requirements.json:ask" "intake_goal:intake.md:ask:required" \
-    "nv_intake_result:nv-intake-result.json:ask:primary"
-_stage agent nv-design "ask" "design:design-records.json:ask:required" \
-    "design_draft:design-draft.md:ask" "nv_design_result:nv-design-result.json:ask:primary"
-_stage agent nv-build "ask change" "nv_build_result:nv-build-result.json:change:primary"
-_stage agent nv-lens "change" "nv_lens_result:nv-lens-result.json:change:primary"
+    "nv_intake_result:nv-intake-output.json:ask:primary"
+# #2754: design's records are in its one output file, its primary, as the real design's.
+_stage agent nv-design "ask" "design:design-output.json:ask:primary" "design_draft:design-draft.md:ask"
+_stage agent nv-build "ask change" "nv_build_result:nv-build-output.json:change:primary"
+_stage agent nv-lens "change" "nv_lens_result:nv-lens-output.json:change:primary"
 _TPL_STAGES=(nv-intake nv-design nv-build nv-lens)
 # nv-build's result is written by its first call, below.
 for s in nv-intake nv-design nv-build nv-lens; do
-    [[ "$s" == nv-build ]] || stage_result_write "$ART/$s-result.json" pass "ok" >/dev/null
+    _of="$s-output.json"; [[ "$s" == nv-design ]] && _of=design-output.json
+    [[ "$s" == nv-build ]] || stage_result_write "$ART/$_of" pass "ok" >/dev/null
     _update_stage_status "$STATE/pipeline-state.json" "$s" complete
     _zbuild_state_set_stage_verdict "$STATE/pipeline-state.json" "$s" pass
 done
@@ -132,7 +133,7 @@ UNMARKED="Your notes so far (where they disagree with a list or a result elsewhe
 print_test_section "V1: notes written for the design as it is"
 _pw nv-build >/dev/null                       # build's first call: no notes yet
 _notes nv-build "Status: COMPLETE — claim.sh sources plugin.sh"   # what that call wrote
-stage_result_write "$ART/nv-build-result.json" pass "built" >/dev/null
+stage_result_write "$ART/nv-build-output.json" pass "built" >/dev/null
 _o1="$(_pw nv-build)"
 assert_contains "[V1] the notes come back" "$_o1" "Status: COMPLETE — claim.sh sources plugin.sh"
 assert_contains "[V1] ...as now, under the plain line" "$_o1" "$UNMARKED"
@@ -151,7 +152,7 @@ assert_contains "[V3] the stage's own output is marked the same way" "$_o2" \
 
 print_test_section "V4: notes written after the change"
 _notes nv-build "Rebuilt for design v2"
-stage_result_write "$ART/nv-build-result.json" pass "rebuilt for v2" >/dev/null
+stage_result_write "$ART/nv-build-output.json" pass "rebuilt for v2" >/dev/null
 _o4="$(_pw nv-build)"
 assert_contains "[V4] notes written after the change are shown as now" "$_o4" "$UNMARKED"
 assert_eq "[V4] ...unmarked, notes and output" "0" "$(grep -c 'earlier version' <<< "$_o4" || true)"
@@ -188,13 +189,13 @@ assert_eq "[V7] ...unmarked" "0" "$(grep -c 'earlier version' <<< "$_o7" || true
 
 print_test_section "V8: the output mark stays until a new result"
 _pw nv-build >/dev/null; _notes nv-build "notes for v4"
-stage_result_write "$ART/nv-build-result.json" pass "built for v4" >/dev/null; _pw nv-build >/dev/null
+stage_result_write "$ART/nv-build-output.json" pass "built for v4" >/dev/null; _pw nv-build >/dev/null
 _design $'DSCLAM-1: proposed — spec v5\n\nDSSTEP-1: proposed — step v5'
 _o8a="$(_pw nv-build)"; _o8b="$(_pw nv-build)"
 _om="Your output below was written for an earlier version of"
 assert_contains "[V8] the first prompt after the change marks the output" "$_o8a" "$_om"
 assert_contains "[V8] ...and so does the next, with no new result written" "$_o8b" "$_om"
-stage_result_write "$ART/nv-build-result.json" pass "rebuilt for v5" >/dev/null
+stage_result_write "$ART/nv-build-output.json" pass "rebuilt for v5" >/dev/null
 _pw nv-build >/dev/null
 _o8c="$(_pw nv-build)"
 assert_eq "[V8] a result written for the current design clears it" "0" "$(grep -c "$_om" <<< "$_o8c" || true)"
@@ -204,10 +205,10 @@ _notes nv-build "notes for v5"; _pw nv-build >/dev/null
 # #2678: what design keeps beside its parts — its answers to other stages'
 # findings, the findings its own check raised, a record's history — is not
 # what it asks.
-_v9f=""; zb_rec_new_v _v9f "$ART/nv-lens-records.json" nv-lens finding LNCLAM "claim.sh has no test" '{"about": "DSSTEP-1", "fix": "design-part"}' >/dev/null
-_v9m="$(zb_rec_message engine design "$_v9f" "" "$ART/nv-lens-records.json")"
-zb_rec_answer "$ART/design-records.json" design "$_v9m" "$_v9f" fixed "DSCLAM-1 now says it" >/dev/null || echo "fixture: the answer was not written" >&2
-_v9c=""; zb_rec_new_v _v9c "$ART/design-records.json" design finding DSCHCK "DSCLAM-1 covers nothing" '{"type": "own-check", "about": "DSCLAM-1", "fix": "design-part", "check": "validator:cover"}' >/dev/null || echo "fixture: the finding was not written" >&2
+_v9f=""; zb_rec_new_v _v9f "$ART/nv-lens-output.json" nv-lens finding LNCLAM "claim.sh has no test" '{"about": "DSSTEP-1", "fix": "design-part"}' >/dev/null
+_v9m="$(zb_rec_message engine design "$_v9f" "" "$ART/nv-lens-output.json")"
+zb_rec_answer "$ART/design-output.json" design "$_v9m" "$_v9f" fixed "DSCLAM-1 now says it" >/dev/null || echo "fixture: the answer was not written" >&2
+_v9c=""; zb_rec_new_v _v9c "$ART/design-output.json" design finding DSCHCK "DSCLAM-1 covers nothing" '{"type": "own-check", "about": "DSCLAM-1", "fix": "design-part", "check": "validator:cover"}' >/dev/null || echo "fixture: the finding was not written" >&2
 printf 'scratch draft\n' > "$ART/design-draft.md"
 printf 'The issue, edited.\n' > "$ART/intake.md"
 _o9a="$(_pw nv-build)"

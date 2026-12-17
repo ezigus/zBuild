@@ -419,7 +419,7 @@ _cycle_orchestrator_run_body() {
         if [[ -n "${_CYCLE_IO_SEQ[$iter]:-}" ]] && declare -F stage_io_end >/dev/null 2>&1; then
             local _cycle_out_body
             # #1243/#1241: plumb state_dir so the banner can compute the
-            # multi-axis health score (artifacts/build-summary.json) and name
+            # multi-axis health score (artifacts/build-output.json) and name
             # the failing gate(s).
             _cycle_out_body="$(_cycle_render_predicate_result "$iter" "$state_dir")"
             # Suppress stdout only (stage_io_end prints nothing useful on fd 1);

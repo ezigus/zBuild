@@ -63,7 +63,7 @@ source "$PLUGIN_DIR/plugin.sh"
 
 print_test_section "1. eval subshell does NOT inherit fd 3 or ZBUILD_STAGE_IO_FD"
 
-OUT_JSON="$ARTIFACT_DIR/test-results.json"
+OUT_JSON="$ARTIFACT_DIR/test-output.json"
 
 # This test_cmd:
 #   - exits 0 ONLY IF ZBUILD_STAGE_IO_FD is unset AND fd 3 is closed.
@@ -76,8 +76,8 @@ _test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$OUT_JSON" "$ISO_CMD" \
     >"$TEST_TEMP_DIR/out" 2>"$TEST_TEMP_DIR/err" || true
 
 # The plugin always exits 0 and stuffs the subshell's exit code into
-# test-results.json::.exit_code. If isolation works, exit_code should be 0.
-assert_file_exists "test-results.json written" "$OUT_JSON"
+# test-output.json::.exit_code. If isolation works, exit_code should be 0.
+assert_file_exists "test-output.json written" "$OUT_JSON"
 
 actual_exit="$(jq -r '.data.exit_code' "$OUT_JSON" 2>/dev/null || echo "missing")"
 assert_eq "subshell exit_code is 0 (env var unset AND fd 3 closed)" "0" "$actual_exit"

@@ -33,7 +33,7 @@ _CRED='api_''key = "Zq8vN3kLx7PwR2mT"'
 
 ART="$TEST_TEMP_DIR/art"
 mkdir -p "$ART/sub"
-for n in 1 2 3 4 5; do printf '{"stage":"s%s","outcome":"pass"}\n' "$n" > "$ART/s$n-result.json"; done
+for n in 1 2 3 4 5; do printf '{"stage":"s%s","outcome":"pass"}\n' "$n" > "$ART/s$n-output.json"; done
 printf 'plain notes\n' > "$ART/sub/notes.md"
 printf '\000\001binary\n' > "$ART/blob.bin"
 

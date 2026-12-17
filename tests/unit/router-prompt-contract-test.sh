@@ -64,7 +64,7 @@ calls:
   main: [read-files, edit-files]
 outputs:
   - id: rc_agent_result
-    path: ${artifact_dir}/rc-agent-result.json
+    path: ${artifact_dir}/rc-agent-output.json
     type: json
     required: true
     primary: true

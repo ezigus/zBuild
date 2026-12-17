@@ -39,8 +39,8 @@ print_test_header "a record's history, not notes (audit A2)"
 setup_test_env "record-history"
 export ZBUILD_RUN_ID="history" ZBUILD_STAGE_TRY=1
 
-DS="$TEST_TEMP_DIR/design-records.json"
-TA="$TEST_TEMP_DIR/test-author-records.json"
+DS="$TEST_TEMP_DIR/design-output.json"
+TA="$TEST_TEMP_DIR/test-author-output.json"
 _p="" _f=""
 zb_rec_new_v _p "$DS" design design-part DSSTEP "release the lock in the trap" '{"type":"decision"}'
 zb_rec_new_v _f "$DS" design finding DSCHCK "the step names no file" \

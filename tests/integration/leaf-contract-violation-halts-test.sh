@@ -54,7 +54,7 @@ hooks:
 requires:
   core: [event-bus]
 provides:
-  result_contract: 3
+  output: 1
 outputs:
   - id: ${id}_summary
     path: \${artifact_dir}/$id-summary.md
@@ -63,7 +63,7 @@ outputs:
     required: false
     summary: true
   - id: ${fn}_out
-    path: \${artifact_dir}/$id-result.json
+    path: \${artifact_dir}/$id-output.json
     type: ${fn}-out.json@1
     format: json
     required: true
@@ -76,14 +76,14 @@ EOF
 
 # cv-leaf: CV_REASON unset → the #1835 shape (no reason); set → conformant.
 _plugin cv-leaf '    if [[ -n "${CV_REASON:-}" ]]; then
-        printf '"'"'{"result_contract":3,"outcome":"pass","reason":"%s"}'"'"' "$CV_REASON" > "$d/cv-leaf-result.json"
+        printf '"'"'{"output":1,"outcome":"pass","reason":"%s"}'"'"' "$CV_REASON" > "$d/cv-leaf-output.json"
     else
-        printf '"'"'{"result_contract":3,"outcome":"pass"}'"'"' > "$d/cv-leaf-result.json"
+        printf '"'"'{"output":1,"outcome":"pass"}'"'"' > "$d/cv-leaf-output.json"
     fi
     return 0'
-_plugin cv-noop '    printf '"'"'{"result_contract":3,"outcome":"pass","reason":"ok"}'"'"' > "$d/cv-noop-result.json"; return 0'
+_plugin cv-noop '    printf '"'"'{"output":1,"outcome":"pass","reason":"ok"}'"'"' > "$d/cv-noop-output.json"; return 0'
 _plugin cv-after '    printf '"'"'ran\n'"'"' >> "${CV_AFTER_LOG:?}"
-    printf '"'"'{"result_contract":3,"outcome":"pass","reason":"ok"}'"'"' > "$d/cv-after-result.json"; return 0'
+    printf '"'"'{"output":1,"outcome":"pass","reason":"ok"}'"'"' > "$d/cv-after-output.json"; return 0'
 
 OVERLAY_REPO="$(setup_git_temp_repo cv-overlay-repo)"
 install_template_overlay "$OVERLAY_REPO" leaf-contract-violation leaf-contract-violation-units

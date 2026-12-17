@@ -92,7 +92,7 @@ hooks:
 inputs: []
 outputs:
   - id: ss_gate_result
-    path: ${artifact_dir}/ss-gate-result.json
+    path: ${artifact_dir}/ss-gate-output.json
     type: json
     required: true
     primary: true
@@ -117,7 +117,7 @@ hooks:
 inputs: []
 outputs:
   - id: ss_second_result
-    path: ${artifact_dir}/ss-second-result.json
+    path: ${artifact_dir}/ss-second-output.json
     type: json
     required: true
     primary: true
@@ -142,7 +142,7 @@ hooks:
 inputs: []
 outputs:
   - id: ss_lens_result
-    path: ${artifact_dir}/ss-lens-result.json
+    path: ${artifact_dir}/ss-lens-output.json
     type: json
     required: true
     primary: true
@@ -167,7 +167,7 @@ hooks:
 inputs: []
 outputs:
   - id: ss_plain_result
-    path: ${artifact_dir}/ss-plain-result.json
+    path: ${artifact_dir}/ss-plain-output.json
     type: json
     required: true
     primary: true
@@ -324,7 +324,7 @@ assert_eq "[SPEC-7] no declaring stage → no summary in the block" "0" \
 # Mirrors the exactly-one-`primary` rule (lint-contract.sh:177). Two summaries
 # would make "the stage's summary" ambiguous and the renderer's first-wins scan
 # order-dependent. The fixture is a stage (it writes a stage result,
-# provides.result_contract) — what puts a manifest in the lint's scope.
+# provides.output) — what puts a manifest in the lint's scope.
 print_test_section "9. lint refuses two summary outputs in one manifest"
 
 LINTDIR="$TEST_TEMP_DIR/lintfix/plugins/tool/ss-double"
@@ -338,10 +338,10 @@ convergence: gate
 hooks:
   run: ssd_run
 provides:
-  result_contract: 3
+  output: 1
 outputs:
   - id: ss_double_result
-    path: ${artifact_dir}/ss-double-result.json
+    path: ${artifact_dir}/ss-double-output.json
     type: json
     required: true
     primary: true
@@ -384,7 +384,7 @@ inputs:
     required: true
 outputs:
   - id: ss_unc_result
-    path: ${artifact_dir}/ss-unc-result.json
+    path: ${artifact_dir}/ss-unc-output.json
     type: json
     required: true
     primary: true

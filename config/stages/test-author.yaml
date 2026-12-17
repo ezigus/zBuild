@@ -80,21 +80,15 @@ personas:
   check: quality-assurance
 
 outputs:
-  - id: test_author_result
-    description: "the tests written for each requirement, with each file's fingerprint (its findings and its answers are its records)"
-    path: "${artifact_dir}/test-author-result.json"
-    type: result.json@2
+  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # its verdict first, then its records. Its primary output.
+  - id: test_author_output
+    description: "the tests written for each requirement, with each file's fingerprint (its findings and its answers are its records); then test-author's findings, each naming who fixes it, and its answers to other stages' findings"
+    path: "${artifact_dir}/test-author-output.json"
+    type: stage-output.json@1
     format: json
     required: true
     primary: true
-  # #2677 (ADR-077): what it raises (its check's findings, what only design
-  # can fix) and its answers to other stages' records.
-  - id: test_author_records
-    description: "test-author's findings, each naming who fixes it, and its answers to other stages' findings"
-    path: "${artifact_dir}/test-author-records.json"
-    type: records.json@2
-    format: json
-    required: false
   # ADR-055 §9: this stage's statement of what it DID.
   - id: test_author_summary
     topic: tests

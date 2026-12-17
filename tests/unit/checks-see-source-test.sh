@@ -123,7 +123,7 @@ rm -f "$P"
     printf '%s\n' 'diff --git a/h.sh b/h.sh' '+read_holder' > "$IN/diff.patch"
     zb_test_change_record "$IN" > /dev/null
     zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-    zb_test_stage_index "$S/stage-inputs.json" "hydrate_records=$IN/hydrate-records.json" "intake_records=$IN/intake-records.json" "diff_patch=$IN/diff.patch" "test_results=$IN/test-results.json"
+    zb_test_stage_index "$S/stage-inputs.json" "hydrate_records=$IN/hydrate-output.json" "intake_records=$IN/intake-output.json" "diff_patch=$IN/diff.patch" "test_results=$IN/test-output.json"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
     export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)
     # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
@@ -157,7 +157,7 @@ rm -f "$P" "$P.check"
     }
     zb_test_index_dir "$ART"
     artifact_dir="$ART" ZBUILD_CURRENT_STAGE=lens-red-team _TPL_STAGE_FAIL_ON_lens_red_team="high critical" \
-        _review_lens_run_inner red-team "$TEST_TEMP_DIR/cs4/scope.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1
+        _review_lens_run_inner red-team "$TEST_TEMP_DIR/cs4/scope.md" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1
 )
 assert_contains "[CS4] the issue the change was for" "$(_against)" "$ISSUE"
 cp "$P.check" "$P" 2>/dev/null || : > "$P"

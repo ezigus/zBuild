@@ -67,7 +67,7 @@ requires:
     - redaction
 provides:
   role: designer
-  result_contract: 3
+  output: 1
 outputs:
   - id: design_summary
     path: ${artifact_dir}/design-summary.md
@@ -81,8 +81,8 @@ outputs:
     format: markdown
     required: true
   - id: design_result
-    path: ${artifact_dir}/design-verdict.json
-    type: design-result.json@1
+    path: ${artifact_dir}/design-output.json
+    type: design-output.json@1
     format: json
     required: true
     primary: true
@@ -93,7 +93,7 @@ design_run() {
     mkdir -p "$state_dir/artifacts"
     printf '# Design\n```scope\nf.txt\n```\n' > "$state_dir/artifacts/design.md"
     source "$STAGE_RESULT_LIB"
-    stage_result_write "$state_dir/artifacts/design-verdict.json" pass "stub design"
+    stage_result_write "$state_dir/artifacts/design-output.json" pass "stub design"
     return 0
 }
 PLUG
@@ -114,7 +114,7 @@ requires:
     - redaction
 provides:
   role: planner
-  result_contract: 3
+  output: 1
 outputs:
   - id: plan_summary
     path: ${artifact_dir}/plan-summary.md
@@ -160,7 +160,7 @@ requires:
     - redaction
 provides:
   role: acceptance_gate
-  result_contract: 3
+  output: 1
 outputs:
   - id: acceptance_gate_summary
     path: ${artifact_dir}/acceptance-gate-summary.md
@@ -170,7 +170,7 @@ outputs:
     summary: true
   - id: gate_result
     path: ${artifact_dir}/acceptance-gate-result.json
-    type: gate-result.json@1
+    type: gate-output.json@1
     format: json
     required: true
     primary: true
@@ -219,7 +219,7 @@ requires:
     - redaction
 provides:
   role: design_gate
-  result_contract: 3
+  output: 1
 outputs:
   - id: design_gate_summary
     path: ${artifact_dir}/design-gate-summary.md
@@ -268,7 +268,7 @@ requires:
     - redaction
 provides:
   role: gate_aggregator
-  result_contract: 3
+  output: 1
 outputs:
   - id: gate_aggregator_summary
     path: ${artifact_dir}/gate-aggregator-summary.md
@@ -325,7 +325,7 @@ requires:
     - redaction
 provides:
   role: builder
-  result_contract: 3
+  output: 1
 outputs:
   - id: build_summary
     path: ${artifact_dir}/build-summary.md
@@ -334,8 +334,8 @@ outputs:
     required: false
     summary: true
   - id: build_result
-    path: ${artifact_dir}/build-summary.json
-    type: build-summary.json@1
+    path: ${artifact_dir}/build-output.json
+    type: build-output.json@1
     format: json
     required: true
     primary: true
@@ -345,7 +345,7 @@ build_run() {
     local state_dir; state_dir="$(dirname "$2")"
     mkdir -p "$state_dir/artifacts"
     source "$STAGE_RESULT_LIB"
-    stage_result_write "$state_dir/artifacts/build-summary.json" unavailable "router_rate_limited" \
+    stage_result_write "$state_dir/artifacts/build-output.json" unavailable "router_rate_limited" \
         '{"rate_limit":{"message":"LLM rate-limited — resets 3pm (UTC)"}}'
     printf 'build ran\n' >> "${ZBUILD_TEST_DISPATCH_LOG:?}"
     return 1

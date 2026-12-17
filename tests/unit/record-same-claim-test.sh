@@ -35,7 +35,7 @@ print_test_header "one same-claim key for every stage (audit A2)"
 setup_test_env "record-same-claim"
 export ZBUILD_RUN_ID="claim" ZBUILD_STAGE_TRY=1
 
-BU="$TEST_TEMP_DIR/build-records.json"
+BU="$TEST_TEMP_DIR/build-output.json"
 _c="" _o="" _x=""
 zb_rec_new_v _c "$BU" build change BUSTEP "adds the flag" '{"step":"DSSTEP-1"}'
 zb_rec_new_v _x "$BU" build change BUSTEP "reads the flag" '{"step":"DSSTEP-2"}'

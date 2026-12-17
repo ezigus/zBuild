@@ -98,7 +98,7 @@ git -C "$REPO2" -c user.name=t -c user.email=t@t commit -q -m seed
 
 ART2="$TEST_TEMP_DIR/art2"; mkdir -p "$ART2"
 DIFF2="$ART2/diff.patch"; : > "$DIFF2"
-OUT2="$ART2/test-results.json"
+OUT2="$ART2/test-output.json"
 
 # Runner emits a FAIL line whose path is the PHYSICAL staging path (pwd -P),
 # mirroring how a real runner globs its tests dir off a resolved cwd.
@@ -133,7 +133,7 @@ git -C "$REPO3" -c user.name=t -c user.email=t@t commit -q -m seed
 
 ART3="$TEST_TEMP_DIR/art3"; mkdir -p "$ART3"
 DIFF3="$ART3/diff.patch"; : > "$DIFF3"
-OUT3="$ART3/test-results.json"
+OUT3="$ART3/test-output.json"
 
 # A red-set that resolves to NOTHING in the current tree (stale temp paths).
 RS3="$TEST_TEMP_DIR/red-dead.json"

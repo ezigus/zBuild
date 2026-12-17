@@ -94,7 +94,7 @@ else
 fi
 
 # ─── G2: build-summary-artifact ───────────────────────────────────────────────
-# plugins/agent/build produces state/artifacts/build-summary.json
+# plugins/agent/build produces state/artifacts/build-output.json
 # Required fields: schema_version=1, files_changed, lines_added, lines_removed,
 #                  diff_patch_path, notes
 print_test_section "G2: build-summary-artifact.golden"
@@ -178,21 +178,21 @@ else
 fi
 
 # ─── G4: pr-result-artifact ───────────────────────────────────────────────────
-# plugins/tool/pr-open produces state/artifacts/pr-result.json
-# contract 3 (#2366): result_contract=3, outcome, reason; plugin fields under data.*
+# plugins/tool/pr-open produces state/artifacts/pr-output.json
+# one output file (#2754): output=1, outcome, reason; plugin fields under data.*
 print_test_section "G4: pr-result-artifact.golden"
 assert_golden_exists "pr-result-artifact"
 assert_golden_is_valid_json "pr-result-artifact"
-assert_golden_contains "pr-result-artifact" '"result_contract"'
+assert_golden_contains "pr-result-artifact" '"output"'
 assert_golden_contains "pr-result-artifact" '"outcome"'
 assert_golden_contains "pr-result-artifact" '"data"'
 
 g4_content="$(cat "$GOLDEN_DIR/pr-result-artifact.golden" 2>/dev/null || echo '{}')"
-g4_rc="$(printf '%s' "$g4_content" | jq -r '.result_contract' 2>/dev/null || echo '')"
-if [[ "$g4_rc" == "3" ]]; then
-    assert_pass "G4: pr-result-artifact result_contract == 3"
+g4_rc="$(printf '%s' "$g4_content" | jq -r '.output' 2>/dev/null || echo '')"
+if [[ "$g4_rc" == "1" ]]; then
+    assert_pass "G4: pr-result-artifact output version == 1 (#2754)"
 else
-    assert_fail "G4: pr-result-artifact result_contract == 3" "got: $g4_rc"
+    assert_fail "G4: pr-result-artifact output version == 1 (#2754)" "got: $g4_rc"
 fi
 
 g4_draft="$(printf '%s' "$g4_content" | jq -r '.data.draft' 2>/dev/null || echo '')"
@@ -202,8 +202,8 @@ else
     assert_fail "[SPEC-7] G4: pr-result-artifact data.draft == false (non-draft default)" "got: $g4_draft"
 fi
 
-# [#1844/SPEC-16]: the golden encodes the pr-delivery result shape (contract 3
-# since #2366) — result_contract=3, outcome=pass, data.pr_url non-empty,
+# [#1844/SPEC-16]: the golden encodes the pr-delivery result shape (the one output file
+# since #2366) — output=1 (#2754), outcome=pass, data.pr_url non-empty,
 # data.draft=false — with a non-empty reason (ADR-054 §5: reason is mandatory, and
 # the engine refuses an empty one) and plugin fields under data only (no
 # top-level draft). The run's first golden had reason:"" and a top-level draft.
@@ -230,11 +230,11 @@ else
     assert_fail "[#1844/SPEC-16] pr-result-artifact golden data.pr_url is non-empty" "empty or absent"
 fi
 
-g4_rc2="$(printf '%s' "$g4_content" | jq -r '.result_contract' 2>/dev/null || echo '')"
-if [[ "$g4_rc2" == "3" ]]; then
-    assert_pass "[#1844/SPEC-16] pr-result-artifact golden result_contract == 3"
+g4_rc2="$(printf '%s' "$g4_content" | jq -r '.output' 2>/dev/null || echo '')"
+if [[ "$g4_rc2" == "1" ]]; then
+    assert_pass "[#1844/SPEC-16] pr-result-artifact golden output version == 1 (#2754)"
 else
-    assert_fail "[#1844/SPEC-16] pr-result-artifact golden result_contract == 3" "got: $g4_rc2"
+    assert_fail "[#1844/SPEC-16] pr-result-artifact golden output version == 1 (#2754)" "got: $g4_rc2"
 fi
 
 g4_dd="$(printf '%s' "$g4_content" | jq -r '.data.draft' 2>/dev/null || echo '')"

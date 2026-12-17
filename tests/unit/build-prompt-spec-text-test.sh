@@ -52,7 +52,7 @@ source "$REPO_ROOT/plugins/agent/build/plugin.sh" 2>/dev/null || true
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-spec-text}" ZBUILD_STAGE_TRY=1
 _P=$'\nparts: When: the stage runs\nparts: Then: it holds'
-DESIGN="$(zb_test_design "$TEST_TEMP_DIR/d" "DSRSLT: proposed — test-results.json emits result_contract=2 at the top level
+DESIGN="$(zb_test_design "$TEST_TEMP_DIR/d" "DSRSLT: proposed — test-output.json emits result_contract=2 at the top level
 type: spec
 tag: code
 requirements: RQRSLT-1$_P
@@ -100,7 +100,7 @@ fi
 # is passed in the same way). The spec-id list carries "SPEC-n<TAB>text"; a line
 # with no tab is an id whose text could not be resolved (SPEC-4).
 _SPEC_LINES="$(printf '%s\n' \
-    "$(printf 'SPEC-1\ttest-results.json emits result_contract=2 at the top level')" \
+    "$(printf 'SPEC-1\ttest-output.json emits result_contract=2 at the top level')" \
     "$(printf 'SPEC-7\tplugin-specific fields live under data:{} not at the top level')" \
     "$(printf 'SPEC-9\t_test_write_result does not construct artifact paths internally')")"
 

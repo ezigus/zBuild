@@ -7,7 +7,7 @@
 # path, so without this the result described only the LAST pass: #2032 run
 # 37289606005 committed one file on pass 1 and reported "changed 0 file(s)"
 # after pass 2 changed nothing. The round is carried in build's own primary
-# output (`.round`), keyed by run, cycle, iteration and the dispatch's place
+# output (`.data.round`, #2754), keyed by run, cycle, iteration and the dispatch's place
 # (its seq label, which holds every enclosing loop's round: #2598, #2532 run
 # 45231040380 — the outer loop's round 2 is again "iteration 1" of the inner
 # cycle, and its build took itself for round 1's second pass). The round's
@@ -42,7 +42,7 @@ _build_round_open() {
     { IFS= read -r -d '' base && IFS= read -r -d '' passes && IFS= read -r -d '' iters; } < <(jq -j --arg r "${ZBUILD_RUN_ID}" \
             --arg c "${ZBUILD_CYCLE_ID:-}" --arg i "${ZBUILD_CYCLE_ITER:-0}" \
             --arg s "${ZBUILD_STAGE_IO_SEQ_LABEL:-}" \
-            '.round // empty | select(.run_id == $r and .cycle_id == $c and .iter == $i and (.seq // "") == $s)
+            '.data.round // empty | select(.run_id == $r and .cycle_id == $c and .iter == $i and (.seq // "") == $s)
              | "\(.base // "")\u0000\(.passes // 0)\u0000\(.iterations // 0)\u0000"' \
             "$summary_json" 2>/dev/null || true) || true   # no match: read hits EOF (rc 1) under set -e
     [[ "$passes" =~ ^[0-9]+$ && "$iters" =~ ^[0-9]+$ ]] || return 0

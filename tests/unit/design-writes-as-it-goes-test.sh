@@ -84,7 +84,7 @@ print_test_section "D4: what was written before a timeout is kept"
 MOCK_RC=124 MOCK_TEXT="the decision written before the time ran out"; export ZBUILD_STAGE_TRY=2
 _design_stage_run_inner "$SCOPE_MANIFEST" "$ARTIFACT_DIR" >/dev/null 2>&1 || true
 assert_contains "[D4] the records written before the timeout are kept" \
-    "$(jq -r '[.records[] | .text] | join("|")' "$ARTIFACT_DIR/design-records.json" 2>/dev/null)" "the decision written before the time ran out"
+    "$(jq -r '[.records[] | .text] | join("|")' "$ARTIFACT_DIR/design-output.json" 2>/dev/null)" "the decision written before the time ran out"
 
 cleanup_test_env
 print_test_results

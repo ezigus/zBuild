@@ -16,7 +16,7 @@
 # K5 [change] secret-scan is no longer a stage, and the build loop requires
 #             build to pass
 # K6 [change] (#2677) each secret is a record of build's naming the code, never
-#             a findings list in build-summary.json
+#             a findings list in build-output.json
 # K7 [change] (#2677) build's other checks, run to the end, close no secret's
 #             record; the secret check closes it once a try's change holds it no more
 # K8 [change] (#2677) a try already broken by a records write it could not make
@@ -47,12 +47,12 @@ _build_stage_run_inner() {
     printf '%s' "${_BUILD_CHECK_FOUND:-}" > "$TEST_TEMP_DIR/found-$n"
     printf '%s\n' "${PASSES[$((n - 1))]:-${PASSES[${#PASSES[@]}-1]}}" > "$R/src/app.sh"
     git -C "$R" add -A >/dev/null 2>&1; git -C "$R" commit -qm "pass $n" >/dev/null 2>&1
-    printf '{"schema_version":4,"files_changed_count":1}' > "$4"
     # As build does: a change record for the file it changed (what a finding about it is about).
-    [[ -s "$5/build-records.json" ]] || zb_test_change_record "$5" src/app.sh > /dev/null
-    # A records write that failed (as the summary's would): broken, and why.
-    if [[ -n "${FAKE_REC_FAIL:-}" ]]; then _BUILD_REC_FAIL="$FAKE_REC_FAIL"; stage_result_add "$4" broken "$FAKE_REC_FAIL" >/dev/null 2>&1
-    else _BUILD_REC_FAIL=""; stage_result_add "$4" pass "built" >/dev/null 2>&1; fi
+    [[ -s "$4" ]] || zb_test_change_record "$5" src/app.sh > /dev/null
+    # Its verdict, ahead of its records (#2754). A records write that failed
+    # (as the summary's would): broken, and why.
+    if [[ -n "${FAKE_REC_FAIL:-}" ]]; then _BUILD_REC_FAIL="$FAKE_REC_FAIL"; stage_result_write "$4" broken "$FAKE_REC_FAIL" '{"schema_version":4,"files_changed_count":1}' >/dev/null 2>&1
+    else _BUILD_REC_FAIL=""; stage_result_write "$4" pass "built" '{"schema_version":4,"files_changed_count":1}' >/dev/null 2>&1; fi
     return 0
 }
 
@@ -64,11 +64,11 @@ _run() {
         && printf 'seed\n' > README && git add -A && git commit -q -m seed \
         && git checkout -q -b zbuild/issue-1 ) >/dev/null 2>&1
     export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$d/events.jsonl"
-    _build_stage_run_checked "$d/state/scope.md" "$A/plan.json" "$A/diff.patch" "$A/build-summary.json" "$A" >/dev/null 2>&1
+    _build_stage_run_checked "$d/state/scope.md" "$A/plan.json" "$A/diff.patch" "$A/build-output.json" "$A" >/dev/null 2>&1
     RC=$?
-    OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/build-summary.json" 2>/dev/null || echo MISSING)"
+    OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/build-output.json" 2>/dev/null || echo MISSING)"
     # #2677: build's own findings are its open records.
-    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/build-records.json" 2>/dev/null || true)"
+    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/build-output.json" 2>/dev/null || true)"
     N="$(cat "$TEST_TEMP_DIR/passes" 2>/dev/null || echo 0)"
 }
 
@@ -79,23 +79,23 @@ assert_eq "[K1] a secret ends the try after one pass" "1" "$N"
 assert_eq "[K1] ...unusable, for the engine to run build again" "unusable" "$OUTCOME"
 assert_eq "[K1] ...rc 1" "1" "$RC"
 assert_contains "[K1] the result names where it is" "$FINDINGS" "src/app.sh:1"
-assert_eq "[K1] ...never the value" "0" "$(grep -c 'AKIAABCDEFGHIJKLMNOP' "$A/build-summary.json" || true)"
-assert_eq "[K1] ...never the value, in the records either" "0" "$(grep -c 'AKIAABCDEFGHIJKLMNOP' "$A/build-records.json" || true)"
+assert_eq "[K1] ...never the value" "0" "$(grep -c 'AKIAABCDEFGHIJKLMNOP' "$A/build-output.json" || true)"
+assert_eq "[K1] ...never the value, in the records either" "0" "$(grep -c 'AKIAABCDEFGHIJKLMNOP' "$A/build-output.json" || true)"
 
 # ── K6 / K7 ──────────────────────────────────────────────────────────────────
-_sec() { jq -r '[.records[]? | select(.text | contains("src/app.sh:1"))][0] | "\(.state)|\(.fields.fix // "")"' "$A/build-records.json" 2>/dev/null; }
+_sec() { jq -r '[.records[]? | select(.text | contains("src/app.sh:1"))][0] | "\(.state)|\(.fields.fix // "")"' "$A/build-output.json" 2>/dev/null; }
 assert_eq "[K6] the secret is an open record of build's naming the code" "open|change" "$(_sec)"
-assert_eq "[K6] ...never a findings list in build-summary.json" "null" "$(jq -c '.data.findings' "$A/build-summary.json" 2>/dev/null)"
+assert_eq "[K6] ...never a findings list in build-output.json" "null" "$(jq -c '.data.findings' "$A/build-output.json" 2>/dev/null)"
 _build_records_set "$A" all "[]" >/dev/null 2>&1
 assert_eq "[K7] build's other checks, run to the end, do not close it" "open|change" "$(_sec)"
-_build_stage_run_checked "$TEST_TEMP_DIR/run/state/scope.md" "$A/plan.json" "$A/diff.patch" "$A/build-summary.json" "$A" >/dev/null 2>&1
+_build_stage_run_checked "$TEST_TEMP_DIR/run/state/scope.md" "$A/plan.json" "$A/diff.patch" "$A/build-output.json" "$A" >/dev/null 2>&1
 assert_eq "[K7] the next try's change holds it no more: the secret check closes it" "closed|change" "$(_sec)"
 
 # ── K8 ───────────────────────────────────────────────────────────────────────
 PASSES=("$SECRET")
-FAKE_REC_FAIL="build's records could not be written: test-records.json is not a records file" _run
+FAKE_REC_FAIL="build's records could not be written: test-output.json is not a records file" _run
 assert_eq "[K8] a try broken by its records write stays broken" "broken" "$OUTCOME"
-assert_contains "[K8] ...with its reason" "$(jq -r '.reason // ""' "$A/build-summary.json" 2>/dev/null)" "test-records.json is not a records file"
+assert_contains "[K8] ...with its reason" "$(jq -r '.reason // ""' "$A/build-output.json" 2>/dev/null)" "test-output.json is not a records file"
 
 # ── K2 ───────────────────────────────────────────────────────────────────────
 assert_eq "[K2] build no longer re-asks itself" "0" \

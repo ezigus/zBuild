@@ -83,7 +83,7 @@ EOF
 # (ADR-078).
 zb_test_hold_stage lens:LN:finding
 for _s in lens-correctness:LC lens-scope:LS; do
-    sed -e "s|/lens-records.json|/${_s%:*}-records.json|" -e "s|^id_prefix: LN|id_prefix: ${_s#*:}|" \
+    sed -e "s|/lens-output.json|/${_s%:*}-output.json|" -e "s|^id_prefix: LN|id_prefix: ${_s#*:}|" \
         "$ZBUILD_PLUGINS_ROOT/fixture/lens/manifest.yaml" > "$TEST_TEMP_DIR/${_s%:*}.manifest"
     zb_test_stage_of "$TEST_TEMP_DIR/${_s%:*}.manifest" "${_s%:*}"
 done
@@ -92,11 +92,11 @@ ART="$ZBUILD_STATE_DIR/artifacts"
 # _hold <open|close> — the correctness lens's finding for build.
 _hold() {
     local _id=""
-    [[ -s "$ART/lens-correctness-records.json" ]] && _id="$(jq -r '[.records[] | select(.state == "open") | .id][0] // ""' "$ART/lens-correctness-records.json")"
+    [[ -s "$ART/lens-correctness-output.json" ]] && _id="$(jq -r '[.records[] | select(.state == "open") | .id][0] // ""' "$ART/lens-correctness-output.json")"
     if [[ "$1" == open && -z "$_id" ]]; then
-        mkdir -p "$ART"; zb_rec_new_v _id "$ART/lens-correctness-records.json" lens-correctness finding LCHOLD "a test holds the loop open" '{"fix": "change"}' > /dev/null
+        mkdir -p "$ART"; zb_rec_new_v _id "$ART/lens-correctness-output.json" lens-correctness finding LCHOLD "a test holds the loop open" '{"fix": "change"}' > /dev/null
     elif [[ "$1" == close && -n "$_id" ]]; then
-        zb_rec_move "$ART/lens-correctness-records.json" lens-correctness "$_id" closed > /dev/null
+        zb_rec_move "$ART/lens-correctness-output.json" lens-correctness "$_id" closed > /dev/null
     fi
 }
 RAN="$TEST_TEMP_DIR/ran"

@@ -99,11 +99,11 @@ _t2_steps() {   # <step records> — design's steps, by design's own reply path,
     _build_steps_load "$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/t2d.XXXXXX")" $'DSEVNT: proposed — the event is emitted\ntype: spec\ntag: code\nrequirements: RQEVNT-1\nparts: When: it runs\nparts: Then: it is emitted'"$1")"
 }
 # test's finding for build, by its own writer; build's answer to it, by the records library.
-_tf=""; zb_rec_new_v _tf "$TEST_TEMP_DIR/t2-art/test-records.json" test finding TEFAIL "tests/unit/design-checks-test.sh fails" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null
+_tf=""; zb_rec_new_v _tf "$TEST_TEMP_DIR/t2-art/test-output.json" test finding TEFAIL "tests/unit/design-checks-test.sh fails" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null
 _t2() {   # <files> [state] [quote] [text] — build's answer, then its trace check's findings, one a line
-    local art; art="$(mktemp -d "$TEST_TEMP_DIR/t2a.XXXXXX")"; cp "$TEST_TEMP_DIR/t2-art/test-records.json" "$art/"
-    [[ -n "${2:-}" ]] && zb_rec_answer "$art/build-records.json" build "$(zb_rec_message engine build "$_tf" "$_tf" "$art/test-records.json")" \
-        "$_tf" "$2" "${4:-fixed it}" "$(jq -nc --arg q "${3:-}" 'if $q == "" then {} else {quote: $q} end')" "$art/test-records.json" >/dev/null
+    local art; art="$(mktemp -d "$TEST_TEMP_DIR/t2a.XXXXXX")"; cp "$TEST_TEMP_DIR/t2-art/test-output.json" "$art/"
+    [[ -n "${2:-}" ]] && zb_rec_answer "$art/build-output.json" build "$(zb_rec_message engine build "$_tf" "$_tf" "$art/test-output.json")" \
+        "$_tf" "$2" "${4:-fixed it}" "$(jq -nc --arg q "${3:-}" 'if $q == "" then {} else {quote: $q} end')" "$art/test-output.json" >/dev/null
     _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=()
     artifact_dir="$art" _build_trace_check "$1" "$TR" 2>/dev/null
     printf '%s\n' "${_BUILD_STEP_FINDINGS[@]+"${_BUILD_STEP_FINDINGS[@]}"}"
@@ -132,11 +132,11 @@ print_test_section "T10: the trace check reads what the step check read"
 # shellcheck source=../../plugins/agent/build/lib/steps.sh
 source "$REPO_ROOT/plugins/agent/build/lib/steps.sh" 2>/dev/null
 _t2_steps $'\n\nDSEMIT: proposed — emit outcome and reason\ntype: step\nareas: plugins/tool/test/lib/acceptance-check.sh\nserves: DSEVNT-1'
-A10="$(mktemp -d "$TEST_TEMP_DIR/t10.XXXXXX")"; cp "$TEST_TEMP_DIR/t2-art/test-records.json" "$A10/"
+A10="$(mktemp -d "$TEST_TEMP_DIR/t10.XXXXXX")"; cp "$TEST_TEMP_DIR/t2-art/test-output.json" "$A10/"
 # Build's finding that $F traces to no step, and its finding handing it to design.
 _u10="" _h10=""
-zb_rec_new_v _u10 "$A10/build-records.json" build finding BUTRCE "$F traces to no design step — take it out" '{"type": "own-check", "check": "build-check", "about": "DSEMIT-1", "fix": "change"}' >/dev/null
-zb_rec_new_v _h10 "$A10/build-records.json" build finding BUHAND "design must add a step whose areas hold $F" \
+zb_rec_new_v _u10 "$A10/build-output.json" build finding BUTRCE "$F traces to no design step — take it out" '{"type": "own-check", "check": "build-check", "about": "DSEMIT-1", "fix": "change"}' >/dev/null
+zb_rec_new_v _h10 "$A10/build-output.json" build finding BUHAND "design must add a step whose areas hold $F" \
     "$(jq -nc --arg a "$_u10" '{type: "handed", about: $a, fix: "design-part"}')" >/dev/null
 _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=()
 _build_steps_check "$TR" "$A10" T2 >/dev/null 2>&1
@@ -144,7 +144,7 @@ _build_steps_check "$TR" "$A10" T2 >/dev/null 2>&1
 ( jq() { printf x >> "$TEST_TEMP_DIR/jqn10"; command jq "$@"; }
   artifact_dir="$A10" _build_trace_check "$F"$'\nscripts/lib/other.sh' "$TR" 2>/dev/null
   printf '%s\n' "${_BUILD_STEP_FINDINGS[@]+"${_BUILD_STEP_FINDINGS[@]}"}" > "$TEST_TEMP_DIR/t10.out" )
-assert_eq "[T10] (fixture) build handed its finding on $F to design" "2" "$(jq '[.records[] | select(.kind == "finding")] | length' "$A10/build-records.json" 2>/dev/null)"
+assert_eq "[T10] (fixture) build handed its finding on $F to design" "2" "$(jq '[.records[] | select(.kind == "finding")] | length' "$A10/build-output.json" 2>/dev/null)"
 assert_eq "[T10] after the step check, the trace check runs no jq; a file handed to design waits, another is a finding" "0|0|1" \
     "$(wc -c < "$TEST_TEMP_DIR/jqn10" | tr -d ' ')|$(grep -c "^$F traces" "$TEST_TEMP_DIR/t10.out")|$(grep -c '^scripts/lib/other.sh traces' "$TEST_TEMP_DIR/t10.out")"
 
@@ -188,7 +188,7 @@ _t4() {   # <name> <requirements of DSWORK-2> [no-req] — design's records, the
     local _a="$TEST_TEMP_DIR/t4-$1"; mkdir -p "$_a"
     zb_test_design "$_a" $'DSWORK: proposed — the gate fails on a missing file\ntype: spec\ntag: code\nrequirements: RQGATE-1\nparts: When: it runs\nparts: Then: it fails\n\nDSWORK: proposed — the gate names the file\ntype: spec\ntag: code\nrequirements: '"$2"$'\nparts: When: it runs\nparts: Then: it names it\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
     [[ "${3:-}" == no-req ]] || zb_test_requirements "$_a" "$(cat "$T4_REQ")" >/dev/null
-    _design_checks "$_a/design-records.json" "$_ROOT" "$([[ "${3:-}" == no-req ]] || printf '%s' "$_a/intake-records.json")"
+    _design_checks "$_a/design-output.json" "$_ROOT" "$([[ "${3:-}" == no-req ]] || printf '%s' "$_a/intake-output.json")"
     _VIOL="$(printf '%s\n' "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}")"
     local _v; _FB="$(for _v in "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}"; do _dck_plain "$_v"; printf '\n'; done)"
 }
@@ -211,9 +211,9 @@ chmod +x "$TEST_TEMP_DIR/bin/claude"
   mkdir -p "$ZBUILD_EVENTS_DIR"; : > "$ZBUILD_EVENTS_JSONL"
   # shellcheck source=../../plugins/agent/intake/plugin.sh
   source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-  _intake_requirements_take '{"title":"Gate","body":"Fail on a missing file.\n\nDo not emit shape events."}' "$TEST_TEMP_DIR/t4-records.json" "$(zb_test_issue_texts "$TEST_TEMP_DIR/t4" '{"title":"Gate","body":"Fail on a missing file.\n\nDo not emit shape events."}')" ) >/dev/null 2>&1
+  _intake_requirements_take '{"title":"Gate","body":"Fail on a missing file.\n\nDo not emit shape events."}' "$TEST_TEMP_DIR/t4-output.json" "$(zb_test_issue_texts "$TEST_TEMP_DIR/t4" '{"title":"Gate","body":"Fail on a missing file.\n\nDo not emit shape events."}')" ) >/dev/null 2>&1
 assert_eq "[T4] (fixture) intake's writer listed the requirement and the limit" "RQGATE-1 RQSHAP-1|true" \
-    "$(jq -r '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$TEST_TEMP_DIR/t4-records.json" 2>/dev/null)|$(jq -r '.records[] | select(.id == "RQSHAP-1") | .fields.limit' "$TEST_TEMP_DIR/t4-records.json" 2>/dev/null)"
+    "$(jq -r '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$TEST_TEMP_DIR/t4-output.json" 2>/dev/null)|$(jq -r '.records[] | select(.id == "RQSHAP-1") | .fields.limit' "$TEST_TEMP_DIR/t4-output.json" 2>/dev/null)"
 printf '%s\n' '{"requirements":[{"id":"RQGATE-1","text":"Fail on a missing file."},{"id":"RQSHAP-1","text":"Do not emit shape events.","limit":true}]}' > "$T4_REQ"
 _none="$(zb_test_design "$TEST_TEMP_DIR/t4-none" $'DSWORK: proposed — the gate names the file\ntype: spec\ntag: code\nparts: When: it runs\nparts: Then: it names it' 2>&1)"
 assert_contains "[T4] a SPEC that covers nothing is refused when design writes it" "$_none" "DSWORK is a SPEC that covers no requirement"
@@ -242,7 +242,7 @@ _lacks "[T4] with no requirements list nothing is asked" "$_VIOL" "SPEC_COVERS_"
 # what it covers (#2678: the wiring is a record of its own).
 _a="$TEST_TEMP_DIR/t4-wiring"; mkdir -p "$_a"; zb_test_requirements "$_a" "$(cat "$T4_REQ")" >/dev/null
 zb_test_design "$_a" $'DSWORK: proposed — the gate is named in the ADR\ntype: spec\ntag: doc\nrequirements: RQGATE-1\n\nDSWIRE: proposed — the script\ntype: wiring\nfiles: scripts/x.sh' > /dev/null
-_design_checks "$_a/design-records.json" "$_ROOT" "$_a/intake-records.json"
+_design_checks "$_a/design-output.json" "$_ROOT" "$_a/intake-output.json"
 _VIOL="$(printf '%s\n' "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}")"
 _lacks "[#2647/SPEC-1] a SPEC beside a WIRING list covers only what it names (the #1608 refusal)" "$_VIOL" "SPEC_COVERS_UNKNOWN"
 _lacks "[#2647/SPEC-1] ...and its WIRING is read" "$_VIOL" "WIRING_MISSING"

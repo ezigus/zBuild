@@ -16,7 +16,7 @@
 #                    the build summary. Isolation is the whole mechanism
 #   SPEC-3 [change]: a completed authoring pass records the assertion digests,
 #                    so assertion-integrity has a baseline to compare against
-#   SPEC-4 [guard] : result contract — result_contract:3 on the result, rc binary
+#   SPEC-4 [guard] : result contract — output: 1 on the result, rc binary
 #   SPEC-5 [change]: a router failure maps to a DISPOSITION (ADR-054 §6), not to
 #                    a cheerful verdict — the stage did not do its job
 #   SPEC-7 [change]: same budget as build, and blocking (#2188)
@@ -108,10 +108,10 @@ _setup() {
     # The implementation, sitting right beside the design where a careless
     # prompt builder would sweep it in.
     printf 'diff --git a/x b/x\n+exit_code at top level\n' > "$_A/diff.patch"
-    printf '{"verdict":"pass","files_changed_count":3}' > "$_A/build-summary.json"
+    printf '{"verdict":"pass","files_changed_count":3}' > "$_A/build-output.json"
     printf '{}' > "$_S/pipeline-state.json"
 }
-_res() { jq -r "$1" "$_A/test-author-result.json" 2>/dev/null || echo MISSING; }
+_res() { jq -r "$1" "$_A/test-author-output.json" 2>/dev/null || echo MISSING; }
 
 # ─── Happy path ─────────────────────────────────────────────────────────────
 _setup ok
@@ -142,7 +142,7 @@ assert_eq "[SPEC-2][guard] nor the build summary" \
     "0" "$(grep -c 'files_changed_count' <<< "$_P" || true)"
 assert_file_exists "[SPEC-3][change] a completed pass records the assertion digests" \
     "$_A/assertion-digests.txt"
-assert_eq "[SPEC-4][guard] the result declares result_contract 3 (#2366)" "3" "$(_res '.result_contract')"
+assert_eq "[SPEC-4][guard] the result declares output version 1 (#2366, #2754)" "1" "$(_res '.output')"
 assert_eq "[SPEC-4][guard] one outcome: no verdict or disposition field (#2366)" "false" "$(_res 'has("verdict") or has("disposition")')"
 assert_eq "[SPEC-4][guard] rc is binary — a good pass is 0" "0" "$_rc"
 assert_eq "[SPEC-4][guard] a completed pass is outcome=pass" \
@@ -150,7 +150,7 @@ assert_eq "[SPEC-4][guard] a completed pass is outcome=pass" \
 
 # ─── T2 (#2517): every requirement already done → the model still writes their tests ─
 _setup alldone
-rm -f "$_A/design-records.json"
+rm -f "$_A/design-output.json"
 zb_test_design "$_A" $'DSSPEC: proposed — results already carry a schema_version\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: tests/acc-test.sh | assert_eq\nparts: When: a result is written\nparts: Then: it carries a schema_version\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
 rm -f "$_TA_PROMPT"
 set +e; test_author_run "test-author" "$_S/pipeline-state.json" >/dev/null 2>&1; _rc_ad=$?; set -e
@@ -282,15 +282,15 @@ route_to_model() { printf 'assert_eq "[SPEC-1] part %s" "1" "$n"\n' "$RANDOM" >>
 test_author_run "test-author" "$_S/pipeline-state.json" >/dev/null 2>&1 || true
 assert_eq "[SPEC-14][change] a timed-out call that wrote reports the file's content hash" \
     "$(git -C "$_R" hash-object tests/acc-test.sh 2>/dev/null)" "$(_res '.data.testfiles["tests/acc-test.sh"]')"
-_r1="$(cat "$_A/test-author-result.json" 2>/dev/null)"
+_r1="$(cat "$_A/test-author-output.json" 2>/dev/null)"
 test_author_run "test-author" "$_S/pipeline-state.json" >/dev/null 2>&1 || true
-_r2="$(cat "$_A/test-author-result.json" 2>/dev/null)"
+_r2="$(cat "$_A/test-author-output.json" 2>/dev/null)"
 if [[ -n "$_r1" && "$_r1" != "$_r2" ]]; then assert_pass "[SPEC-14][change] an attempt that wrote more changes the result"
 else assert_fail "[SPEC-14][change] an attempt that wrote more changes the result" "result identical across attempts"; fi
 route_to_model() { return 124; }
 test_author_run "test-author" "$_S/pipeline-state.json" >/dev/null 2>&1 || true
 assert_eq "[SPEC-14][guard] an attempt that wrote nothing leaves the result identical" \
-    "$_r2" "$(cat "$_A/test-author-result.json" 2>/dev/null)"
+    "$_r2" "$(cat "$_A/test-author-output.json" 2>/dev/null)"
 route_to_model() { _ta_judge "$2" && return 0; printf '%s' "$2" > "$_TA_PROMPT"; printf 'authored\n'; return $_TA_RC; }
 
 print_test_results

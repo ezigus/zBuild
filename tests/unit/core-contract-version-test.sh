@@ -28,26 +28,27 @@ fi
 # shellcheck source=../../core/contract/version.sh
 source "$REPO_ROOT/core/contract/version.sh"
 
-# TC-2 [SPEC-2]: the range is legible. #2366 made it v3 only.
-assert_eq "[SPEC-2] TC-2: range renders as MIN..MAX" "3..3" "$(contract_version_range)"
+# TC-2 [SPEC-2]: the range is legible. #2754: one version, the one output
+# file's (`output: 1`); the result contracts before it (2, 3) are gone.
+assert_eq "[SPEC-2] TC-2: range renders as MIN..MAX" "1..1" "$(contract_version_range)"
 set +e; contract_version_supported 1; r1=$?; contract_version_supported 2; r2=$?; contract_version_supported 3; r3=$?; set -e
-assert_eq "[SPEC-2] TC-2: v1 is no longer supported (#1850)" "1" "$r1"
-assert_eq "[SPEC-2] TC-2: v2 is no longer supported (#2366)" "1" "$r2"
-assert_eq "[SPEC-2] TC-2: v3 supported" "0" "$r3"
+assert_eq "[SPEC-2] TC-2: output version 1 supported (#2754)" "0" "$r1"
+assert_eq "[SPEC-2] TC-2: result contract 2 is no longer supported (#2366)" "1" "$r2"
+assert_eq "[SPEC-2] TC-2: result contract 3 is no longer supported (#2754)" "1" "$r3"
 
 # TC-3 [SPEC-2]: outside the range, and non-integers, are unsupported. A typo'd
 # version must refuse rather than default to v1 — defaulting is how an
 # unreadable plugin gets read anyway.
-for bad in 0 2 4 99 "v2" "2.0" "" "1x"; do
+for bad in 0 2 3 4 99 "v2" "1.0" "" "1x"; do
     set +e; contract_version_supported "$bad"; rc=$?; set -e
     assert_eq "[SPEC-2] TC-3: '$bad' is unsupported" "1" "$rc"
 done
 
-# TC-4 [SPEC-3]: an ABSENT declaration resolves to v1, which is out of the
-# range since #1850 — so it is refused, never read as an implied v1.
-assert_eq "[SPEC-3] TC-4: absent resolves to the v1 default" "1" "$(contract_version_resolve "")"
+# TC-4 [SPEC-3]: an ABSENT declaration resolves to 0, which is out of the
+# range — so it is refused, never read as an implied version.
+assert_eq "[SPEC-3] TC-4: absent resolves to the default, 0" "0" "$(contract_version_resolve "")"
 set +e; contract_version_check "" "plugin 'x'" >/dev/null; rc=$?; set -e
-assert_eq "[SPEC-3] TC-4: absent is refused now that v1 is out of the range" "1" "$rc"
+assert_eq "[SPEC-3] TC-4: absent is refused" "1" "$rc"
 
 # TC-5 [SPEC-4]: the refusal message names the subject, the declared version and
 # the accepted range — the three facts needed to act without reading the source.
@@ -58,27 +59,27 @@ case "$msg" in
     *) assert_fail "[SPEC-4] TC-5: message names the plugin" "got: $msg" ;;
 esac
 case "$msg" in
-    *"contract 7"*) assert_pass "[SPEC-4] TC-5: message names the declared version" ;;
+    *"version 7"*) assert_pass "[SPEC-4] TC-5: message names the declared version" ;;
     *) assert_fail "[SPEC-4] TC-5: message names the declared version" "got: $msg" ;;
 esac
 case "$msg" in
-    *"3..3"*) assert_pass "[SPEC-4] TC-5: message names the accepted range" ;;
+    *"1..1"*) assert_pass "[SPEC-4] TC-5: message names the accepted range" ;;
     *) assert_fail "[SPEC-4] TC-5: message names the accepted range" "got: $msg" ;;
 esac
 
-# TC-6 [SPEC-5]: dropping a version is a ONE-LINE change (#1850 dropped v1,
-# #2366 v2): the floor in the single declaration is 3, and that alone retires
-# every earlier version and the absent default.
-assert_eq "[SPEC-5] TC-6: the declared floor is 3" "1" \
-    "$(grep -cE '^_ZBUILD_CONTRACT_MIN=3$' "$REPO_ROOT/core/contract/version.sh" 2>/dev/null || true)"
-set +e; contract_version_supported 1; a=$?; contract_version_check "" "plugin 'y'" >/dev/null; b=$?; set -e
-assert_eq "[SPEC-5] TC-6: ...so v1 and an absent declaration are both refused" "1 1" "$a $b"
+# TC-6 [SPEC-5]: the range is declared once (#2754: the one output file's
+# version, 1, both floor and ceiling); an absent declaration and every result
+# contract before it are refused.
+assert_eq "[SPEC-5] TC-6: the declared floor is 1" "1" \
+    "$(grep -cE '^_ZBUILD_CONTRACT_MIN=1$' "$REPO_ROOT/core/contract/version.sh" 2>/dev/null || true)"
+set +e; contract_version_supported 3; a=$?; contract_version_check "" "plugin 'y'" >/dev/null; b=$?; set -e
+assert_eq "[SPEC-5] TC-6: ...so result contract 3 and an absent declaration are both refused" "1 1" "$a $b"
 
 # TC-7 [SPEC-6]: the bounds are declared in EXACTLY ONE place. A second copy is
 # how a range becomes advisory — the reader drifts from the validator and each
 # is individually defensible. Anchored to assignments, so prose and `$_ZBUILD_*`
 # references don't false-positive.
-dupes="$(grep -rnE '^[[:space:]]*_ZBUILD_CONTRACT_(MIN|MAX|V2|DEFAULT)=' \
+dupes="$(grep -rnE '^[[:space:]]*_ZBUILD_(CONTRACT_MIN|CONTRACT_MAX|OUTPUT_V1|CONTRACT_DEFAULT)=' \
     "$REPO_ROOT/core" "$REPO_ROOT/scripts" "$REPO_ROOT/plugins" 2>/dev/null \
     | grep -v '/core/contract/version.sh:' || true)"
 if [[ -z "$dupes" ]]; then
@@ -112,11 +113,11 @@ _mk() { # <file> <id> [declared-contract] — a stage plugin: it declares a prim
     {
         printf 'id: %s\nname: Test\nkind: tool\nversion: 0.1.0\n' "$2"
         printf 'hooks:\n  run: test_run\nprovides:\n  role: t\n'
-        if [[ -n "${3:-}" ]]; then printf '  result_contract: %s\n' "$3"; fi
-        printf 'outputs:\n  - id: result\n    path: ${artifact_dir}/t-result.json\n    type: t.json@1\n    required: true\n    primary: true\n'
+        if [[ -n "${3:-}" ]]; then printf '  output: %s\n' "$3"; fi
+        printf 'outputs:\n  - id: result\n    path: ${artifact_dir}/t-output.json\n    type: t.json@1\n    required: true\n    primary: true\n'
     } > "$1"
 }
-_mk "$TEST_TEMP_DIR/ok.yaml"   "ok-plugin"   3
+_mk "$TEST_TEMP_DIR/ok.yaml"   "ok-plugin"   1
 _mk "$TEST_TEMP_DIR/none.yaml" "none-plugin" ""
 _mk "$TEST_TEMP_DIR/bad.yaml"  "bad-plugin"  7
 
@@ -126,26 +127,26 @@ validate_manifest "$TEST_TEMP_DIR/none.yaml" >/dev/null 2>&1; none_rc=$?
 bad_out="$(validate_manifest "$TEST_TEMP_DIR/bad.yaml" 2>&1)"; bad_rc=$?
 set -e
 assert_eq "[SPEC-7] TC-8: in-range manifest loads" "0" "$ok_rc"
-assert_eq "[SPEC-7] TC-8: a stage plugin with no declaration is REFUSED (v1 is gone, #1850)" "1" "$none_rc"
+assert_eq "[SPEC-7] TC-8: a stage plugin with no declaration is REFUSED" "1" "$none_rc"
 assert_eq "[SPEC-7] TC-8: out-of-range manifest is REFUSED at load" "1" "$bad_rc"
 case "$bad_out" in
-    *"bad-plugin"*"3..3"*) assert_pass "[SPEC-7] TC-8: refusal names the plugin and the range" ;;
+    *"bad-plugin"*"1..1"*) assert_pass "[SPEC-7] TC-8: refusal names the plugin and the range" ;;
     *) assert_fail "[SPEC-7] TC-8: refusal names the plugin and the range" "got: $bad_out" ;;
 esac
 
 # TC-9 [SPEC-5]: the floor works THROUGH validate_manifest, not just the
 # library: an undeclared stage plugin is refused naming itself and the range,
-# and a declared v3 one loads.
+# and a declared version-1 one loads.
 (
     set +e
     out_none="$(validate_manifest "$TEST_TEMP_DIR/none.yaml" 2>&1)"; rc_none=$?
     out_v2="$(validate_manifest "$TEST_TEMP_DIR/ok.yaml" 2>&1)";     rc_v2=$?
     set -e
-    [[ "$rc_none" -eq 1 && "$out_none" == *"none-plugin"*"3..3"* && "$rc_v2" -eq 0 ]] && exit 0
+    [[ "$rc_none" -eq 1 && "$out_none" == *"none-plugin"*"1..1"* && "$rc_v2" -eq 0 ]] && exit 0
     printf 'none rc=%s out=%s | v2 rc=%s\n' "$rc_none" "$out_none" "$rc_v2" >&2
     exit 1
 )
-assert_eq "[SPEC-5] TC-9: undeclared stage plugins are refused at load, v3 loads" "0" "$?"
+assert_eq "[SPEC-5] TC-9: undeclared stage plugins are refused at load, version 1 loads" "0" "$?"
 
 cleanup_test_env
 print_test_results

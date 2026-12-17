@@ -55,7 +55,7 @@ apply_scope_redaction() {
 # ── Fixture: design's records, one step (#2678) ──
 artifact_dir="$TEST_TEMP_DIR/state/artifacts"
 mkdir -p "$artifact_dir"
-design_records="$artifact_dir/design-records.json"
+design_records="$artifact_dir/design-output.json"
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 ZBUILD_RUN_ID=render ZBUILD_STAGE_TRY=1 zb_test_design "$artifact_dir" $'DSONE: proposed — it works\ntype: spec\ntag: code\nrequirements: RQONE-1\nparts: When: it runs\nparts: Then: it works\n\nDSSTEP: proposed — step one\ntype: step\nareas: a.sh\nserves: DSONE-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
@@ -72,7 +72,7 @@ _build_stage_run_inner \
     "$scope_manifest" \
     "$design_records" \
     "$artifact_dir/diff.patch" \
-    "$artifact_dir/build-summary.json" \
+    "$artifact_dir/build-output.json" \
     "$artifact_dir" >/dev/null 2>&1
 rc=$?
 set -e

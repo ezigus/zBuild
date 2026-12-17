@@ -60,7 +60,7 @@ source "$PLUGIN_DIR/plugin.sh"
 
 print_test_section "1. _test_run_inner stdout contains no 'Removing ' lines"
 
-OUT_JSON="$ARTIFACT_DIR/test-results.json"
+OUT_JSON="$ARTIFACT_DIR/test-output.json"
 STDOUT_FILE="$TEST_TEMP_DIR/_test_run_inner.stdout"
 STDERR_FILE="$TEST_TEMP_DIR/_test_run_inner.stderr"
 

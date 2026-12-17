@@ -165,7 +165,7 @@ assert_eq "[RS8] ...one of the two records open" "1/2" "${_r8%%|*}"
 _p8="$(env -u ZBUILD_INPUTS_FLOW ZBUILD_RECORDS_TEMPLATE=simple ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" bash -c 'cd "$1"; source "$1/scripts/lib/helpers.sh"; source "$1/core/pipeline/template.sh"
     load_template "$1/config/templates/deliver.yaml" >/dev/null 2>&1; source "$1/core/pipeline/input-resolve.sh"
     _inputs_stage_env pr "$1/plugins" "$2" >/dev/null 2>&1; printf "%s" "$ZBUILD_STAGE_RECORDS"' _ "$REPO_ROOT" "$_S8" 2>/dev/null)"
-assert_contains "[RS8] ...and the PR stage is handed intake's records file, for the PR body's questions" "$_p8" "$_S8/artifacts/intake-records.json"
+assert_contains "[RS8] ...and the PR stage is handed intake's records file, for the PR body's questions" "$_p8" "$_S8/artifacts/intake-output.json"
 
 # ── RS9 ──────────────────────────────────────────────────────────────────────
 _W9="$TEST_TEMP_DIR/rs9-worktree"; mkdir -p "$_W9/.zbuild/templates"
@@ -179,6 +179,6 @@ _rs9() {   # done rule and pr's records from inside the worktree, the main check
 }
 _r9="$(_rs9)"
 assert_eq "[RS9] a template on the work branch does not replace the building run's: one of two open" "1/2" "${_r9%%|*}"
-assert_contains "[RS9] ...and the PR stage is still handed intake's records" "$_r9" "$_S8/artifacts/intake-records.json"
+assert_contains "[RS9] ...and the PR stage is still handed intake's records" "$_r9" "$_S8/artifacts/intake-output.json"
 
 print_test_results

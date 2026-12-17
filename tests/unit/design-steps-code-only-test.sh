@@ -118,7 +118,7 @@ export ZBUILD_REPO_ROOT="$D" ZBUILD_EVENTS_JSONL="$ST/events.jsonl" ZBUILD_EVENT
 RQ="$(zb_test_requirements "$TEST_TEMP_DIR/req/artifacts" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')"
 zb_test_stage_index "$ST/stage-inputs.json" "intake_records=$RQ"
 ZBUILD_STAGE_INPUTS="$ST/stage-inputs.json" _design_stage_run_inner "$ST/scope-manifest.md" "$AD" >/dev/null 2>&1
-STEPS="$AD/design-records.json"
+STEPS="$AD/design-output.json"
 assert_eq "[S3] design keeps each step's words and areas as its step records, in order" \
     '[{"id":"DSGARD-1","text":"guard the read in a.sh","areas":["core/a.sh"],"serves":["DSWORK-1"]},{"id":"DSEXPO-1","text":"export the flag and check it","areas":["core/b.sh"],"serves":["DSWORK-1"]}]' \
     "$(jq -c '[.records[] | select(.fields.type == "step") | {id, text, areas: .fields.areas, serves: .fields.serves}]' "$STEPS" 2>/dev/null || echo MISSING)"
@@ -142,8 +142,8 @@ cp "$STEPS" "$BAD/"; cp "$ST/scope-manifest.md" "$BST/"
         && echo seed > seed.txt && git add seed.txt && git commit -q -m seed ) >/dev/null 2>&1
     export ZBUILD_REPO_ROOT="$R" ZBUILD_STATE_DIR="$BST" ZBUILD_ARTIFACT_DIR="$BAD"
     unset ZBUILD_CYCLE_ITER ZBUILD_SCOPE_ALLOWLIST
-    _build_stage_run_inner "$BST/scope-manifest.md" "$BAD/design-records.json" "$BAD/diff.patch" \
-        "$BAD/build-summary.json" "$BAD" >/dev/null 2>&1
+    _build_stage_run_inner "$BST/scope-manifest.md" "$BAD/design-output.json" "$BAD/diff.patch" \
+        "$BAD/build-output.json" "$BAD" >/dev/null 2>&1
 ) || true
 _bp="$(cat "$BAD/build-prompt.txt" 2>/dev/null)"
 assert_contains "[S4] build's prompt holds the design's first step" "$_bp" "guard the read in a.sh"
@@ -155,9 +155,9 @@ _lacks "[T5] ...and names no test file" "$_bp" "tests/acc-test.sh"
 # A design with a step, even one on a test file, shows test-author no step:
 # no step of the design is.
 TAD="$(_draft "set the flag in the test|tests/acc-test.sh")"
-cp "$TAD" "$AD/design-records.json"
+cp "$TAD" "$AD/design-output.json"
 zb_test_issue_output "$AD" "ISSUE-WORDS-1769: the tests go in tests/unit/acc-test.sh" >/dev/null
-zb_test_stage_index "$ST/stage-inputs.json" "design_records=$AD/design-records.json" "hydrate_records=$AD/hydrate-records.json"
+zb_test_stage_index "$ST/stage-inputs.json" "design_records=$AD/design-output.json" "hydrate_records=$AD/hydrate-output.json"
 (
     # shellcheck source=../../plugins/agent/test-author/plugin.sh
     source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"

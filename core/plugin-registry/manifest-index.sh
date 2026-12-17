@@ -30,7 +30,7 @@ _ZBUILD_MIDX_KEYS=(
     id name kind version summary platform
     persona.role persona.perspective
     hooks.run hooks.cleanup
-    provides.role provides.result_contract provides.alias
+    provides.role provides.output provides.alias
     capabilities.empty_diff_legitimate config.tier_default
     capabilities.writes_repository
     id_prefix

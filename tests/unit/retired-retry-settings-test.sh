@@ -66,7 +66,7 @@ requires:
     - redaction
 provides:
   role: p
-  result_contract: 3
+  output: 1
 config:
   router:
     $_k: 1

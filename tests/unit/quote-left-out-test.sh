@@ -44,7 +44,7 @@ PATH="" zb_rec_hold_leave_apply
 assert_eq "[QL1] nothing left out: the changes as they were, no process" "$_before" "$_ZB_REC_HOLD_OPS"
 
 print_test_section "QL2: through the take"
-A="$TEST_TEMP_DIR/art"; mkdir -p "$A"; REC="$A/design-records.json"
+A="$TEST_TEMP_DIR/art"; mkdir -p "$A"; REC="$A/design-output.json"
 ST='{"by":"design","prefix":"DS","creates":["finding"]}'
 _R1="" _R2="" _P="$TEST_TEMP_DIR/prompts" _C="$TEST_TEMP_DIR/calls"; : > "$_C"
 # The model at its wrapper; each call counted in a file (it may run in a subshell).
@@ -68,7 +68,7 @@ assert_eq "[QL2] asked again once" "2" "$(_n)"
 assert_contains "[QL2] ...naming it" "$(awk 'BEGIN{RS="\x1e\n"} NR==2' "$_P")" "DSBADQ's quote \"made up words\" is not in lib/x.sh"
 assert_eq "[QL2] still wrong: the rest is written, the item is not" "0|a good one — ACCEPTED IF: x" "$_rc|$(_texts)"
 assert_contains "[QL2] ...and its why is a note" "$_ZB_REC_TAKE_NOTES" "DSBADQ's quote \"made up words\" is not in lib/x.sh"
-REC="$A/design2-records.json"; : > "$_C"; : > "$_P"
+REC="$A/design2-output.json"; : > "$_C"; : > "$_P"
 _R2=$'DSGOOD: open — a good one — ACCEPTED IF: x\nquote: real line here\n\nDSBADQ: open — a bad one — ACCEPTED IF: y\nquote: real other line'
 zb_rec_call_take "$REC" "$(zb_rec_message engine design "" "" "$REC")" "$ST" _hold "the prompt" T1 > /dev/null 2>&1; _rc=$?
 assert_eq "[QL2] answered well on the re-ask: the whole reply is used" "0|2|a good one — ACCEPTED IF: x|a bad one — ACCEPTED IF: y" "$_rc|$(_n)|$(_texts)"

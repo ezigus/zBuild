@@ -29,7 +29,7 @@ def it_about($q): ($q | tostring | gsub("\\s+"; " ")) as $w | [.[]? | objects | 
 
 # The records file that holds the issue's current text: found by what it
 # holds, never by hydrate's file names (ADR-055 §1). Rc 1 when none does.
-earlier_issue_texts_file() { earlier_output_with_json '(.schema == 2) and ((.records // []) | any(.kind == "issue-text" and .state == "current"))' "$@"; }
+earlier_issue_texts_file() { earlier_output_with_json '(.output == 1) and ((.records // []) | any(.kind == "issue-text" and .state == "current"))' "$@"; }
 
 # The issue's words, as every stage that reads the issue is shown them (#2680:
 # no stage keeps a copy, decided with the user 2026-12-16): the current text's
@@ -60,7 +60,7 @@ earlier_issue_read_v() {
     [[ -n "$_eif" ]] || return 1
     # One jq over that result and the records file hydrate keeps beside it (its
     # own file, named only here): the stand-in, or the current text (ADR-065).
-    local _eitf="${_eif%/*}/hydrate-records.json"
+    local _eitf="${_eif%/*}/hydrate-output.json"
     [[ -s "$_eitf" ]] || _eitf=/dev/null
     _eio="$(jq -nj --slurpfile r "$_eif" --slurpfile t "$_eitf" "$ZB_ISSUE_TEXT_JQ"'($r[0].data.placeholder // "") as $ph
         | if ($ph | type) == "string" and $ph != "" then "1\u001f" + ({title: $ph, body: ""} | tojson) + "\u001f" + $ph

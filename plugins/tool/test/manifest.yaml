@@ -19,7 +19,7 @@ requires:
   plugins: []
 
 provides:
-  result_contract: 3
+  output: 1
   # ADR-001 §"Declared events" (#1717) — this plugin's own events, composed into
   # the engine's known set at load. Adding one here needs no engine-config edit.
   events:
@@ -65,5 +65,5 @@ state:
 # declared artifact's integer field over the generic rc-based failure count.
 capabilities:
   detailed_failure_count:
-    artifact: test-results.json
+    artifact: test-output.json
     field: failed

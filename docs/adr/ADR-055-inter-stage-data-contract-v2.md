@@ -1,6 +1,6 @@
 # ADR-055: Inter-Stage Data Contract v2
 
-**Status:** Accepted (2026-08-09); amended 2026-12-15 (audit E, F28: a prompt names no stage); amended 2026-12-14 (audit D2/D3: hydrate reads the issue; intake finds it in hydrate's result; a stage's inputs handed on as a list); amended 2026-12-13 (audit C4: the cycle banner counts the run's records); amended 2026-12-07 (#2678: the PR body reads design's records); amended 2026-12-06 (#2678: no stage reads the issue's comments)
+**Status:** Accepted (2026-08-09); amended 2026-12-17 (#2754: the lint scope is provides.output); amended 2026-12-15 (audit E, F28: a prompt names no stage); amended 2026-12-14 (audit D2/D3: hydrate reads the issue; intake finds it in hydrate's result; a stage's inputs handed on as a list); amended 2026-12-13 (audit C4: the cycle banner counts the run's records); amended 2026-12-07 (#2678: the PR body reads design's records); amended 2026-12-06 (#2678: no stage reads the issue's comments)
 **Date:** 2026-08-09
 **Issue:** #1820
 **Supersedes:** ADR-020 (inter-stage data contract) — presented as a clean v2 at the current stable state; ADR-020 is retired in-place for audit history.
@@ -615,3 +615,9 @@ The pre-flight validator is always on (decided with the user 2026-12-15): a viol
 ## Amendment 2026-12-16 (#2748) — §7: a refusal is recorded once, a resume is checked
 
 A pre-flight refusal is recorded by `zb_preflight_record`, the one place every start-up refusal is written (ADR-006 amendment 2026-12-16): `pipeline.preflight.fail` with its reason (`contract_violation` here; the event no longer carries a count) and the `preflight_failed` stub, which never overwrites a state file that holds a run. The validator and every other start-up check run on a resumed run too. Enforced by `tests/integration/startup-refusals-test.sh` [G4] (contract_violation, fresh and resumed) [G2].
+
+## Amendment 2026-12-17 (#2754) — the lint scope is provides.output
+
+Where this ADR says the lint's scope is a manifest that writes a stage result (`provides.result_contract`), read `provides.output` (ADR-054 §5, amended 2026-12-17): the stage's one output file, its verdict then its records.
+
+Enforced by: `tests/unit/lint-contract-scope-derivation-test.sh`

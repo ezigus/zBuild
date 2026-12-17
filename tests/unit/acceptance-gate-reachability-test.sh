@@ -57,7 +57,7 @@ REPO_K="$(setup_git_temp_repo reach-repo-137)"
     "$GIT" add -A; "$GIT" commit -q -m "feat: rc=137 fixture"
 ) >/dev/null 2>&1
 _design "$REPO_K" $'DSSPEC: proposed — sigkill-rc fixture\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: sigkill-rc fixture\n\nDSWIRE: proposed — impl.sh\ntype: wiring\nfiles: impl.sh'
-set +e; OUT_K="$(acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_K##*/}/design-records.json" "$REPO_K" 2>/dev/null)"; set -e
+set +e; OUT_K="$(acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_K##*/}/design-output.json" "$REPO_K" 2>/dev/null)"; set -e
 assert_eq "[SPEC-3] rc=137 TESTFILE → REACHABILITY ERROR timeout:impl.sh" \
     "REACHABILITY ERROR timeout:impl.sh" "$(grep 'impl.sh' <<<"$OUT_K")"
 assert_eq "[SPEC-3] rc=137 TESTFILE is not condemned as inert_wiring" \
@@ -80,7 +80,7 @@ REPO_NP="$(setup_git_temp_repo reach-repo-nopath)"
     "$GIT_NP" commit -q -m "feat: impl only, no ci.yml change"
 ) >/dev/null 2>&1
 _design "$REPO_NP" $'DSSPEC: proposed — wiring-not-on-path fixture\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: wiring-not-on-path fixture\n\nDSWIRE: proposed — .github/workflows/ci.yml\ntype: wiring\nfiles: .github/workflows/ci.yml'
-set +e; OUT_NP="$(acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_NP##*/}/design-records.json" "$REPO_NP" 2>/dev/null)"; set -e
+set +e; OUT_NP="$(acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_NP##*/}/design-output.json" "$REPO_NP" 2>/dev/null)"; set -e
 assert_eq "[SPEC-1] target absent from diff → REACHABILITY FAIL wiring_not_on_path" \
     "REACHABILITY FAIL wiring_not_on_path .github/workflows/ci.yml" \
     "$(grep 'wiring_not_on_path\|ci.yml' <<<"$OUT_NP")"
@@ -112,7 +112,7 @@ REPO_INERT="$(setup_git_temp_repo reach-repo-inert)"
     "$GIT_NP" commit -q -m "feat: impl + ci.yml changed (wiring IS in diff)"
 ) >/dev/null 2>&1
 _design "$REPO_INERT" $'DSSPEC: proposed — inert-wiring guard fixture\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: inert-wiring guard fixture\n\nDSWIRE: proposed — .github/workflows/ci.yml\ntype: wiring\nfiles: .github/workflows/ci.yml'
-set +e; OUT_INERT="$(acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_INERT##*/}/design-records.json" "$REPO_INERT" 2>/dev/null)"; set -e
+set +e; OUT_INERT="$(acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_INERT##*/}/design-output.json" "$REPO_INERT" 2>/dev/null)"; set -e
 assert_eq "[SPEC-5] target IS in diff but no flip → REACHABILITY FAIL inert_wiring (not wiring_not_on_path)" \
     "REACHABILITY FAIL inert_wiring .github/workflows/ci.yml" \
     "$(grep 'inert_wiring\|ci.yml' <<<"$OUT_INERT")"
@@ -144,7 +144,7 @@ impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"; [[ -f "$impl" ]] && source "$i
 if declare -F my_feature_v2 >/dev/null; then echo "  ✓ [DSSPEC-1] my_feature exists"; exit 0; fi
 echo "  ✗ [DSSPEC-1] my_feature exists"; exit 1')"
 _design1 "$REPO_B1"
-set +e; OUT_B1="$(acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_B1##*/}/design-records.json" "$REPO_B1" 2>/dev/null)"; set -e
+set +e; OUT_B1="$(acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_B1##*/}/design-output.json" "$REPO_B1" 2>/dev/null)"; set -e
 assert_eq "[#2109-B1] a TESTFILE red at HEAD → not_passing_at_head, naming the file" \
     "REACHABILITY FAIL not_passing_at_head impl.sh tests/t-test.sh" "$OUT_B1"
 assert_eq "[#2109-B1] and never inert_wiring" "" "$(grep 'inert_wiring' <<<"$OUT_B1" || true)"
@@ -158,7 +158,7 @@ impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"; [[ -f "$impl" ]] && source "$i
 my_feature
 echo "  ✓ [DSSPEC-1] my_feature exists"')"
 _design1 "$REPO_B2"
-set +e; OUT_B2="$(acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_B2##*/}/design-records.json" "$REPO_B2" 2>/dev/null)"; set -e
+set +e; OUT_B2="$(acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_B2##*/}/design-output.json" "$REPO_B2" 2>/dev/null)"; set -e
 assert_eq "[#2109-B2] a reverted run that could not execute (127) is harness, not a flip" \
     "REACHABILITY ERROR harness:impl.sh tests/t-test.sh" "$OUT_B2"
 
@@ -166,7 +166,7 @@ assert_eq "[#2109-B2] a reverted run that could not execute (127) is harness, no
 REPO_B4="$(_mk_reach_repo reach-b4 '#!/usr/bin/env bash
 exit 0')"
 _design "$REPO_B4" $'DSSPEC: proposed — my_feature exists\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: my_feature exists\n\nDSWIRE: proposed — impl.sh\ntype: wiring\nfiles: impl.sh'
-set +e; OUT_B4="$(acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_B4##*/}/design-records.json" "$REPO_B4" 2>/dev/null)"; set -e
+set +e; OUT_B4="$(acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_B4##*/}/design-output.json" "$REPO_B4" 2>/dev/null)"; set -e
 assert_eq "[#2109-B4] no declared TESTFILE on disk → no_testfiles, not inert_wiring" \
     "REACHABILITY FAIL no_testfiles impl.sh" "$OUT_B4"
 
@@ -179,7 +179,7 @@ if declare -F my_feature >/dev/null; then echo "  ✓ [DSSPEC-1] my_feature exis
 echo "  ✗ unrelated legacy assertion"
 exit 1')"
 _design1 "$REPO_B5"
-set +e; OUT_B5="$(acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_B5##*/}/design-records.json" "$REPO_B5" 2>/dev/null)"; set -e
+set +e; OUT_B5="$(acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_B5##*/}/design-output.json" "$REPO_B5" 2>/dev/null)"; set -e
 assert_eq "[#2109-B5] a tagged ✓→✗ flip is PASS even when an untagged line is ✗ in both runs" \
     "REACHABILITY PASS impl.sh" "$OUT_B5"
 
@@ -201,7 +201,7 @@ REPO_TT="$(setup_git_temp_repo reach-tt)"
 ) >/dev/null 2>&1
 _design "$REPO_TT" $'DSSPEC: proposed — the marker is new\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: the marker is new\n\nDSWIRE: proposed — tests/t-test.sh\ntype: wiring\nfiles: tests/t-test.sh'
 _tt_logs="$TEST_TEMP_DIR/reach-tt-logs"
-set +e; ZBUILD_NEGCTL_ARTIFACT_DIR="$_tt_logs" acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_TT##*/}/design-records.json" "$REPO_TT" >/dev/null 2>&1; set -e
+set +e; ZBUILD_NEGCTL_ARTIFACT_DIR="$_tt_logs" acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_TT##*/}/design-output.json" "$REPO_TT" >/dev/null 2>&1; set -e
 _tt_rev="$(sed -n '/^### tests\/t-test.sh reverted/,/^### tests\/t-test.sh head/p' "$_tt_logs/reachability/reachability-tests_t-test.sh.log" 2>/dev/null)"
 assert_contains "[#2429-R3] the reverted run sees the target's merge-base content" "$_tt_rev" "marker OLD"
 assert_eq "[#2429-R3] the TESTFILE overlay does not undo the revert" "" "$(grep 'marker NEW' <<<"$_tt_rev" || true)"

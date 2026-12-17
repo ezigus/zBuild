@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests: plugins/tool/teardown — v2 result file schema (issue #1830)
 #
-# SPEC-1: teardown_run writes teardown-result.json with all mandatory v2 keys
+# SPEC-1: teardown_run writes release-output.json with all mandatory v2 keys
 # SPEC-2: one target cleanup failure is recorded; remaining targets still run; outcome=fail
 # SPEC-3: no-cleanup-hook targets appear in data.targets with outcome=no_op
 # SPEC-4: a partial failure is outcome=fail (#2366; was verdict=degraded, disposition=complete)
@@ -107,16 +107,16 @@ _make_state_file "$_spec1_state" "spec1-ok"
     teardown_run "teardown" "$_spec1_state" >/dev/null 2>&1
 ) || true
 
-_spec1_result="$_spec1_artifacts/teardown-result.json"
+_spec1_result="$_spec1_artifacts/release-output.json"
 if [[ -f "$_spec1_result" ]]; then
-    assert_pass "[SPEC-1] teardown-result.json written to artifacts dir"
+    assert_pass "[SPEC-1] release-output.json written to artifacts dir"
 else
-    assert_fail "[SPEC-1] teardown-result.json written to artifacts dir" "file missing: $_spec1_result"
+    assert_fail "[SPEC-1] release-output.json written to artifacts dir" "file missing: $_spec1_result"
 fi
 
 if [[ -f "$_spec1_result" ]]; then
-    _rc_val="$(jq -r '.result_contract // empty' "$_spec1_result" 2>/dev/null || true)"
-    assert_eq "[SPEC-1] result_contract is 3 (#2366)" "3" "$_rc_val"
+    _rc_val="$(jq -r '.output // empty' "$_spec1_result" 2>/dev/null || true)"
+    assert_eq "[SPEC-1] output version is 1 (#2754)" "1" "$_rc_val"
 
     _verdict="$(jq -r '.outcome // empty' "$_spec1_result" 2>/dev/null || true)"
     if [[ -n "$_verdict" ]]; then
@@ -176,7 +176,7 @@ _spec2_rc=0
 
 assert_eq "[SPEC-2] teardown_run exits 0 despite a failing cleanup hook" "0" "$_spec2_rc"
 
-_spec2_result="$_spec2_artifacts/teardown-result.json"
+_spec2_result="$_spec2_artifacts/release-output.json"
 if [[ -f "$_spec2_result" ]]; then
     _fail_outcome="$(jq -r '.data.targets[] | select(.stage=="spec2-fail") | .outcome' "$_spec2_result" 2>/dev/null || true)"
     assert_eq "[SPEC-2] failed stage recorded as outcome=failed" "failed" "$_fail_outcome"
@@ -187,7 +187,7 @@ if [[ -f "$_spec2_result" ]]; then
     _target_count="$(jq '.data.targets | length' "$_spec2_result" 2>/dev/null || true)"
     assert_eq "[SPEC-2] both targets appear in data.targets" "2" "$_target_count"
 else
-    assert_fail "[SPEC-2] teardown-result.json exists after partial failure" "missing"
+    assert_fail "[SPEC-2] release-output.json exists after partial failure" "missing"
 fi
 
 # ─── SPEC-3: absent cleanup hook → outcome=no_op in data.targets ─────────────
@@ -217,7 +217,7 @@ _make_state_file "$_spec3_state" "spec3-noclean" "spec3-ok"
     teardown_run "teardown" "$_spec3_state" >/dev/null 2>&1
 ) || true
 
-_spec3_result="$_spec3_artifacts/teardown-result.json"
+_spec3_result="$_spec3_artifacts/release-output.json"
 if [[ -f "$_spec3_result" ]]; then
     _noclean_outcome="$(jq -r '.data.targets[] | select(.stage=="spec3-noclean") | .outcome' "$_spec3_result" 2>/dev/null || true)"
     assert_eq "[SPEC-3] no-cleanup-hook target has outcome=no_op" "no_op" "$_noclean_outcome"
@@ -225,7 +225,7 @@ if [[ -f "$_spec3_result" ]]; then
     _ok_outcome="$(jq -r '.data.targets[] | select(.stage=="spec3-ok") | .outcome' "$_spec3_result" 2>/dev/null || true)"
     assert_eq "[SPEC-3] stage with cleanup hook has outcome=ok" "ok" "$_ok_outcome"
 else
-    assert_fail "[SPEC-3] teardown-result.json exists" "missing"
+    assert_fail "[SPEC-3] release-output.json exists" "missing"
 fi
 
 # ─── SPEC-4: a partial failure is outcome=fail (#2366) ──────────────────────────
@@ -235,7 +235,7 @@ print_test_section "SPEC-4: partial failure → outcome=fail (#2366)"
 # Reuses SPEC-2's run deliberately — same partial-failure scenario, different
 # claim. SPEC-2 above already asserted that run's rc, so a missing file here can
 # only mean the write itself failed.
-_spec4_result="$_spec2_artifacts/teardown-result.json"
+_spec4_result="$_spec2_artifacts/release-output.json"
 if [[ -f "$_spec4_result" ]]; then
     _spec4_verdict="$(jq -r '.outcome' "$_spec4_result" 2>/dev/null || true)"
     assert_eq "[SPEC-4] partial failure → outcome=fail (teardown finished; a hook failed)" "fail" "$_spec4_verdict"
@@ -252,9 +252,9 @@ print_test_section "SPEC-6: manifest result_contract consistency (guard)"
 
 _spec6_manifest="$REPO_ROOT/plugins/tool/teardown/manifest.yaml"
 
-_spec6_rc_val="$(grep -m1 "result_contract:" "$REPO_ROOT/plugins/tool/teardown/manifest.yaml" | awk '{print $2}' || echo '')"
+_spec6_rc_val="$(grep -m1 -E '^[[:space:]]+output:[[:space:]]*[0-9]' "$REPO_ROOT/plugins/tool/teardown/manifest.yaml" | awk '{print $2}' || echo '')"
 if [[ -n "$_spec6_rc_val" ]]; then
-    assert_eq "[SPEC-6] manifest result_contract is 3 (if declared, #2366)" "3" "$_spec6_rc_val"
+    assert_eq "[SPEC-6] manifest output version is 1 (if declared, #2754)" "1" "$_spec6_rc_val"
 else
     assert_pass "[SPEC-6] manifest has no result_contract declared (guard: vacuously true)"
 fi
@@ -264,12 +264,13 @@ fi
 # — lint-verdict-classify requires config.valid_verdicts of any manifest with a
 # `primary: true` output, and #1831 dispatches teardown as an ordinary stage
 # whose required output the engine enforces.
-_spec6_has_td="$(grep "teardown_result" "$REPO_ROOT/config/stages/release.yaml" 2>/dev/null || echo '')"
-if [[ -n "$_spec6_has_td" ]]; then
-    assert_pass "[SPEC-6] manifest outputs declare teardown_result"
+# #2754: the stage's result is its one output file, release-output.json.
+_spec6_has_td="$(grep -A3 -- "- id: release_output" "$REPO_ROOT/config/stages/release.yaml" 2>/dev/null || echo '')"
+if [[ "$_spec6_has_td" == *"type: stage-output.json@1"* ]]; then
+    assert_pass "[SPEC-6] manifest outputs declare the stage's one output file (release_output, #2754)"
 else
-    assert_fail "[SPEC-6] manifest outputs declare teardown_result" \
-        "no teardown_result entry in config/stages/release.yaml"
+    assert_fail "[SPEC-6] manifest outputs declare the stage's one output file (release_output, #2754)" \
+        "no release_output of type stage-output.json@1 in config/stages/release.yaml"
 fi
 
 _spec6_has_valid_verdicts="$(grep -m1 "valid_verdicts:" "$REPO_ROOT/config/stages/release.yaml" 2>/dev/null || echo '')"

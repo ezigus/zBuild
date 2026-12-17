@@ -69,7 +69,7 @@ _run() {
     rm -f "$sf" "$sf.bak" "$sf.lock"
     rm -rf "$ZBUILD_STATE_DIR/artifacts"
     # Intake's requirement, before the loop: design has work.
-    local _rq=""; zb_rec_new_v _rq "$ZBUILD_STATE_DIR/artifacts/intake-records.json" intake requirement RQFLAG "the tool reads the flag once" > /dev/null
+    local _rq=""; zb_rec_new_v _rq "$ZBUILD_STATE_DIR/artifacts/intake-output.json" intake requirement RQFLAG "the tool reads the flag once" > /dev/null
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$sf"
     _TPL_STAGES=(); _TPL_CYCLES=()
     load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1 || { echo "load_template failed" >&2; return 99; }

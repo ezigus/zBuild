@@ -27,11 +27,12 @@ outputs:
     type: pr-url.txt@1
     format: text
     required: false   # written only when a PR is open (an address, ADR-077)
-  # ADR-054 §5 (#1844): the v2 result file is the primary output, so the engine
-  # reads its verdict, disposition and reason. pr-url.txt stays an ordinary output.
-  - id: pr_result
-    path: ${artifact_dir}/pr-result.json
-    type: pr-result.json@1
+  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # its verdict first, then its records. Its primary output.
+  - id: pr_output
+    description: "the stage's verdict"
+    path: "${artifact_dir}/pr-output.json"
+    type: stage-output.json@1
     format: json
     required: true
     primary: true

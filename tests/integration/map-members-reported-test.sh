@@ -76,7 +76,7 @@ hooks:
 requires:
   core: [redaction]
 provides:
-  result_contract: 3
+  output: 1
 outputs:
   - id: STAGE_lens_result
     path: "${artifact_dir}/mock-STAGE.json"
@@ -91,8 +91,8 @@ outputs:
     required: true
     summary: true
   - id: STAGE_lens_records
-    path: "${artifact_dir}/STAGE-records.json"
-    type: records.json@2
+    path: "${artifact_dir}/STAGE-output.json"
+    type: stage-output.json@1
     format: json
     required: false
 id_prefix: PX
@@ -117,7 +117,7 @@ mock_lens_run() {
     printf '## mock %s — %s\n\n- %s reported this\n' "\$_id" "\$_o" "\$_id" > "\$_art/mock-\$_id-summary.md"
     if [[ "\$_id" == alpha && -n "\${MOCK_ALPHA_CHANGE:-}" ]]; then
         source "$REPO_ROOT/scripts/lib/record-file.sh"; local _c
-        zb_rec_new_v _c "\$_art/alpha-records.json" alpha change ALWORK "the change to src/alpha.sh" '{"files":["src/alpha.sh"]}' > /dev/null
+        zb_rec_new_v _c "\$_art/alpha-output.json" alpha change ALWORK "the change to src/alpha.sh" '{"files":["src/alpha.sh"]}' > /dev/null
     fi
     return 0
 }

@@ -84,9 +84,9 @@ _design_write_outcome "$EMPTY/artifacts" pass "designed"
 
 print_test_section "Q10: design's result carries no copy of its questions"
 assert_eq "[Q10] design's result: no copy of its open question" "none" \
-    "$(jq -r '.data.unclear // .data.unclear_dropped // "none"' "$S/artifacts/design-verdict.json")"
+    "$(jq -r '.data.unclear // .data.unclear_dropped // "none"' "$S/artifacts/design-output.json")"
 assert_eq "[Q10] ...the question is in its records" "open" \
-    "$(jq -r '[.records[] | select(.fields.type == "question")][0].state // "none"' "$S/artifacts/design-records.json")"
+    "$(jq -r '[.records[] | select(.fields.type == "question")][0].state // "none"' "$S/artifacts/design-output.json")"
 
 if [[ -f "$REPO_ROOT/scripts/lib/unclear.sh" ]]; then
     # shellcheck source=../../scripts/lib/unclear.sh
@@ -130,7 +130,7 @@ assert_contains "[Q3] ...escaped for GitHub" "$_c" "DSASKQ\\-1"
 print_test_section "Q4: the PR description"
 # shellcheck source=../../plugins/tool/pr-open/plugin.sh
 source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh" >/dev/null 2>&1
-_qmd="$(zb_unclear_records_markdown "$S/artifacts/design-records.json")"
+_qmd="$(zb_unclear_records_markdown "$S/artifacts/design-output.json")"
 _pb="$(_pr_open_compose_body 2508 "" pass "src/x.sh" "" false "" "$_qmd")"
 assert_contains "[Q4] the PR description shows each question" "$(_shown "$_pb")" "$DQMD"
 assert_contains "[Q4] ...escaped for GitHub" "$_pb" "DSASKQ\\-1"
@@ -144,8 +144,8 @@ print_test_section "Q8: every stage's questions"
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 # Intake's question, written by the record library as intake's take writes one.
-cp "$ZB_TEST_INTAKE_RECORDS" "$S/artifacts/intake-records.json"
-ZBUILD_CURRENT_STAGE=intake zb_rec_new_v _q8id "$S/artifacts/intake-records.json" intake finding RQLBL \
+cp "$ZB_TEST_INTAKE_RECORDS" "$S/artifacts/intake-output.json"
+ZBUILD_CURRENT_STAGE=intake zb_rec_new_v _q8id "$S/artifacts/intake-output.json" intake finding RQLBL \
     "before the first stage, or before design; ASSUMED: before the first stage" \
     '{"type":"question","about":"RQFLAG-1","fix":"issue-text","quote":"the label is set early"}' >/dev/null 2>&1
 assert_eq "[setup] intake's question is written" "RQLBL-1" "${_q8id:-}"
@@ -172,7 +172,7 @@ assert_eq "[Q9] a question that cannot be read is an error, not none" "1" "$_q9r
 print_test_section "Q5: no question, no section"
 _b0="$(ZBUILD_STATUS_NOW=2026-11-09T10:30:00Z rsc_render_body "$EV" "$EMPTY")"
 assert_not_contains "[Q5] status comment" "$_b0" "Questions design could not settle"
-assert_eq "[Q5] no markdown" "" "$(zb_unclear_records_markdown "$EMPTY/artifacts/design-records.json")"
+assert_eq "[Q5] no markdown" "" "$(zb_unclear_records_markdown "$EMPTY/artifacts/design-output.json")"
 assert_not_contains "[Q5] PR description" "$(_pr_open_compose_body 2508 "" pass "src/x.sh" "" false "" "")" "Questions design"
 
 cleanup_test_env

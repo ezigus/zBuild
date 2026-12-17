@@ -200,7 +200,7 @@ requires:
   core:
     - redaction
 provides:
-  result_contract: 3
+  output: 1
 outputs:
   - id: ${_plugin}_summary
     path: \${artifact_dir}/$_plugin-summary.md
@@ -209,8 +209,8 @@ outputs:
     required: false
     summary: true
   - id: ${_fn}_result
-    path: \${artifact_dir}/${_plugin}-result.json
-    type: ${_plugin}-result.json@1
+    path: \${artifact_dir}/${_plugin}-output.json
+    type: ${_plugin}-output.json@1
     format: json
     required: true
     primary: true
@@ -220,8 +220,8 @@ EOF
 ${_fn}() {
     local _art; _art="\${ZBUILD_ARTIFACT_DIR:-\$(dirname "\$2")/artifacts}"
     mkdir -p "\$_art"
-    printf '{"result_contract":3,"outcome":"pass","reason":"stub"}' \\
-        > "\$_art/${_plugin}-result.json"
+    printf '{"output":1,"outcome":"pass","reason":"stub"}' \\
+        > "\$_art/${_plugin}-output.json"
     return 0
 }
 EOF
@@ -257,8 +257,8 @@ jq -n \
 # check (ADR-006 §3.6, added in #1805) does not abort the resume when the
 # state branch has no artifact (this test predates artifact rehydration).
 mkdir -p "$INT_STATE_DIR/artifacts"
-printf '{"result_contract":3,"outcome":"pass","reason":"stub"}' \
-    > "$INT_STATE_DIR/artifacts/intake-result.json"
+printf '{"output":1,"outcome":"pass","reason":"stub"}' \
+    > "$INT_STATE_DIR/artifacts/intake-output.json"
 
 # Run runner --resume against this state file (CWD = overlay repo).
 set +e

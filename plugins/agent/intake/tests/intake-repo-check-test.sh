@@ -106,10 +106,10 @@ ISSUE_JSON="$(jq -nc --arg b "$ISSUE_TEXT" '{title: "Shape-floor events", body: 
 # the requirements by intake's own (its writing call and words check); the
 # repository holds the lines a quote may name.
 _setup() {
-    _S="$TEST_TEMP_DIR/$1"; _A="$_S/artifacts"; _R="$_A/intake-records.json"
+    _S="$TEST_TEMP_DIR/$1"; _A="$_S/artifacts"; _R="$_A/intake-output.json"
     mkdir -p "$_A" "$_S/docs/adr" "$_S/lib"
     if [[ "${2:-}" == goal ]]; then
-        _T="$_A/hydrate-records.json"
+        _T="$_A/hydrate-output.json"
         ( export ZBUILD_CURRENT_STAGE=hydrate; source "$REPO_ROOT/plugins/tool/hydrate/lib/texts.sh" >/dev/null 2>&1
           _HYDRATE_PX=HY _hydrate_texts_write "$_T" "$(jq -nc --arg b "$ISSUE_TEXT" '{body: $b}')" goal ) >/dev/null 2>&1
     else
@@ -355,7 +355,7 @@ _setup ic18
 _IC_ANSWER="$H_E"$'\n\n'"$DONE_S"
 _run
 # The engine saves the records before people see their ids (ADR-077).
-mkdir -p "$_S/saved"; cp "$_A"/*-records.json "$_S/saved/"
+mkdir -p "$_S/saved"; cp "$_A"/*-output.json "$_S/saved/"
 _oi="$(ZBUILD_INPUTS_FLOW="hydrate intake" open_items_json "$_S" 2>/dev/null | jq -r '.[].text' 2>/dev/null)"
 assert_contains "[IC18] the open items name the problem" "$_oi" "RQSKIP-1"
 assert_contains "[IC18] ...with its quote (escaped for the comment)" "$_oi" 'lib/check.sh \| skip\_reason="precondition\_unmet" written with the skip'
@@ -423,16 +423,16 @@ Every shape_floor event has a reason.'
 _set_gh_mock "Shape-floor events" "$_body" 0
 _WRITE_REPLY=$'RQEVNT: open — Every shape_floor event has a reason.\nsource: HYTEXT-1:3'
 _whole() {   # _whole <repo answer> — a whole intake run on the issue
-    rm -f "$ARTIFACT_DIR/intake-records.json" "$ARTIFACT_DIR/hydrate-records.json"; : > "$_IC_CALLS"
+    rm -f "$ARTIFACT_DIR/intake-output.json" "$ARTIFACT_DIR/hydrate-output.json"; : > "$_IC_CALLS"
     export ZBUILD_ISSUE="$_ZB_ID" ZBUILD_ARTIFACT_DIR="$ARTIFACT_DIR" ZBUILD_REPO_ROOT="$_S"; unset ZBUILD_GOAL
     _IC_ANSWER="$1"; _test_hydrate_run
     intake_run intake "$STATE_FILE" >/dev/null 2>&1
 }
 _whole 'RQEVNT-1: holds — still needed'
-assert_eq "[IC25] the words check, then the repository check: pass" "1|pass" "$(_calls)|$(jq -r .outcome "$ARTIFACT_DIR/intake-result.json")"
+assert_eq "[IC25] the words check, then the repository check: pass" "1|pass" "$(_calls)|$(jq -r .outcome "$ARTIFACT_DIR/intake-output.json")"
 _whole $'RQADR: open — ADR-040 removed them — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: contradicts-adr\nabout: RQEVNT-1\nquote: docs/adr/ADR-040.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.'
 assert_eq "[IC25] a finding: intake fails, saying the issue needs rewriting" "fail|yes" \
-    "$(jq -r .outcome "$ARTIFACT_DIR/intake-result.json")|$([[ "$(jq -r .reason "$ARTIFACT_DIR/intake-result.json")" == *"the issue needs rewriting"* ]] && echo yes || echo no)"
+    "$(jq -r .outcome "$ARTIFACT_DIR/intake-output.json")|$([[ "$(jq -r .reason "$ARTIFACT_DIR/intake-output.json")" == *"the issue needs rewriting"* ]] && echo yes || echo no)"
 assert_contains "[IC25] ...its summary lists it" "$(cat "$ARTIFACT_DIR/intake-summary.md")" "RQEVNT-1"
 assert_file_not_exists "[IC25] no issue-check stage file" "$REPO_ROOT/config/stages/issue-check.yaml"
 assert_eq "[IC25] no template runs issue-check" "" "$(grep -l 'issue-check' "$REPO_ROOT"/config/templates/*.yaml 2>/dev/null)"

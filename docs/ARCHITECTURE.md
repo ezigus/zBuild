@@ -95,7 +95,7 @@ requires:
 
 # What the code provides
 provides:
-  result_contract: 3
+  output: 1             # my one output file's version (ADR-054 §5)
   events:               # my own events, composed into the engine's known set
     - review_lens.failed
 ```
@@ -144,9 +144,9 @@ personas:
 # I/O contract (ADR-055). A stage declares only what it writes; it declares no
 # inputs — every stage gets every stage's latest output, by id, in its index.
 outputs:
-  - id: lens_security_result
-    path: "${artifact_dir}/lens-security.json"
-    type: result.json@2
+  - id: lens_security_output
+    path: "${artifact_dir}/lens-security-output.json"
+    type: stage-output.json@1   # its verdict, then its records (ADR-054 §5)
     format: json
     required: true
     primary: true

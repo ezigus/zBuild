@@ -57,7 +57,7 @@ EOF
 # are read), so design has work (D: a member nothing
 # waits on is skipped); design states its status on it.
 # shellcheck disable=SC2329  # called by _run
-_run_seed() { local _rq=""; ZBUILD_RUN_ID=x ZBUILD_STAGE_TRY=1 zb_rec_new_v _rq "$ART/intake-records.json" intake requirement RQFLAG "the tool reads the flag once" > /dev/null; }
+_run_seed() { local _rq=""; ZBUILD_RUN_ID=x ZBUILD_STAGE_TRY=1 zb_rec_new_v _rq "$ART/intake-output.json" intake requirement RQFLAG "the tool reads the flag once" > /dev/null; }
 # The stub records what each member sees; every member passes.
 # shellcheck disable=SC2329  # called by the orchestrator
 cycle_dispatch_stage() {

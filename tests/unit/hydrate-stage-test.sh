@@ -118,7 +118,7 @@ assert_file_exists "[SPEC-1] prior plan.json was restored" \
 assert_file_exists "[SPEC-1] prior design.md was restored" \
     "$ZBUILD_ARTIFACT_DIR/design.md"
 assert_eq "[SPEC-1] the result records how many were restored" "2" \
-    "$(jq -r '.data.restored' "$ZBUILD_ARTIFACT_DIR/hydrate-result.json" 2>/dev/null)"
+    "$(jq -r '.data.restored' "$ZBUILD_ARTIFACT_DIR/hydrate-output.json" 2>/dev/null)"
 
 # ─── [SPEC-6][change] an earlier run's outputs land in the live places ──────
 for _gone in handoffs/issue-acceptance-judged-handed-RQHBT-1 issue-acceptance-judged-handoffs-RQHBT-1 \
@@ -185,7 +185,7 @@ assert_contains "[SPEC-2] and the LOCAL (unpushed) content is what got restored"
 # satisfies a bare -d/-n check. PR #1880's review caught the engine adopting one
 # and gated on a status; staging + a single mv removes the failure mode instead.
 # ─── [SPEC-4][change] the result records WHERE the restore came from ────────
-# hydrate-result.json recorded {status, restored} but not the source, so a warm
+# hydrate-output.json recorded {status, restored} but not the source, so a warm
 # start could only ever be INFERRED. #1836 is the standing proof that inference
 # gets misattributed: its state branch was credited to a push path that had
 # already been deleted. The core tracks _ARTIFACT_PERSIST_LAST_SOURCE; hydrate
@@ -203,10 +203,10 @@ export ZBUILD_ARTIFACT_DIR="$_S_STATE/artifacts"
     hydrate_run hydrate "" ) >/dev/null 2>&1 || true
 # Guard: the restore itself still worked (existing invariant, no [SPEC-N] tag).
 assert_eq "[source-guard] the fresh-clone restore still reports restored" "restored" \
-    "$(jq -r '.data.status' "$ZBUILD_ARTIFACT_DIR/hydrate-result.json" 2>/dev/null)"
+    "$(jq -r '.data.status' "$ZBUILD_ARTIFACT_DIR/hydrate-output.json" 2>/dev/null)"
 # Change: source is a NEW field — absent at baseline, so jq returns "null".
 assert_eq "[SPEC-4] a fresh clone records source=remote, not local" "remote" \
-    "$(jq -r '.data.source | tostring' "$ZBUILD_ARTIFACT_DIR/hydrate-result.json" 2>/dev/null)"
+    "$(jq -r '.data.source | tostring' "$ZBUILD_ARTIFACT_DIR/hydrate-output.json" 2>/dev/null)"
 
 # ─── [SPEC-5][change] hydrate leaves a local ref for the snapshot to chain on ─
 # Without this the CI path can never accumulate: _artifact_persist_snapshot
@@ -316,7 +316,7 @@ else
     assert_pass "[SPEC-3] the staging tree is discarded whole"
 fi
 assert_eq "[SPEC-3] and the result records fail (#2366)" "fail" \
-    "$(jq -r '.outcome' "$ZBUILD_ARTIFACT_DIR/hydrate-result.json" 2>/dev/null)"
+    "$(jq -r '.outcome' "$ZBUILD_ARTIFACT_DIR/hydrate-output.json" 2>/dev/null)"
 
 cleanup_test_env
 print_test_results

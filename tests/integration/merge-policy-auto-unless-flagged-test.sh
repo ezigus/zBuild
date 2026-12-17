@@ -3,7 +3,7 @@
 #
 # SPEC coverage:
 #   [SPEC-1] auto_unless_flagged + gate pass + merge_readiness=ready
-#            → auto-merge: merge-result.json status=merged, gh pr merge called (CHANGE)
+#            → auto-merge: merge-output.json status=merged, gh pr merge called (CHANGE)
 #   [SPEC-2] auto_unless_flagged + gate pass + merge_readiness=needs_attention
 #            → PR open: pr-url.txt written, gh pr merge NOT called (GUARD)
 #   [SPEC-3] auto_unless_flagged + gate artifact absent + merge_readiness=ready
@@ -11,7 +11,7 @@
 #   [SPEC-4] auto_unless_flagged + gate pass + no review ran → no PR, no merge (fail-closed)
 #            → PR open: pr-url.txt written, gh pr merge NOT called (GUARD)
 #   [SPEC-5] auto_unless_flagged + gate pass + merge_readiness=advisory
-#            → auto-merge: merge-result.json status=merged, gh pr merge called (CHANGE)
+#            → auto-merge: merge-output.json status=merged, gh pr merge called (CHANGE)
 #   [SPEC-6] auto_unless_flagged + gate verdict=fail + merge_readiness=ready
 #            → PR open: pr-url.txt written, gh pr merge NOT called (GUARD)
 set -euo pipefail
@@ -58,8 +58,8 @@ _setup_run() {
     printf '{"issue":1051,"branch":"zbuild/issue-1051-test"}\n' \
         > "$d/pipeline-state.json"
     if [[ -n "$gate_verdict" ]]; then
-        printf '{"result_contract":3,"outcome":"%s","reason":"gate"}\n' "$gate_verdict" \
-            > "$d/artifacts/gate-aggregator-result.json"
+        printf '{"output":1,"outcome":"%s","reason":"gate"}\n' "$gate_verdict" \
+            > "$d/artifacts/gate-aggregator-output.json"
     fi
     if [[ -n "$report_readiness" ]]; then
         printf '{"schema_version":1,"merge_readiness":"%s","findings":[]}\n' "$report_readiness" \
@@ -120,10 +120,10 @@ export _TPL_MERGE_POLICY="auto_unless_flagged"
 ( ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_sf1")" ZBUILD_STAGE_REQUIRES_MET="$(_flag "$_sf1")" ZBUILD_STAGE_INPUTS="$(dirname "$_sf1")/stage-inputs.json" pr_stage_run "pr" "$_sf1" ) >/dev/null 2>&1; _rc1=$?
 
 assert_eq "[SPEC-1] pr_stage_run exits 0 on auto-merge path (ready)" "0" "$_rc1"
-assert_file_exists "[SPEC-1] merge-result.json written when gate+report both pass" \
-    "$_art1/merge-result.json"
-_merge_status1="$(jq -r '.outcome // empty' "$_art1/merge-result.json" 2>/dev/null || true)"
-assert_eq "[SPEC-1] merge-result.json verdict==pass (gate pass + ready)" "pass" "$_merge_status1"
+assert_file_exists "[SPEC-1] merge-output.json written when gate+report both pass" \
+    "$_art1/merge-output.json"
+_merge_status1="$(jq -r '.outcome // empty' "$_art1/merge-output.json" 2>/dev/null || true)"
+assert_eq "[SPEC-1] merge-output.json verdict==pass (gate pass + ready)" "pass" "$_merge_status1"
 _merge_calls1="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _merge_called1=0
 [[ "$_merge_calls1" == *"merged"* ]] && _merge_called1=1
@@ -144,8 +144,8 @@ export _TPL_MERGE_POLICY="auto_unless_flagged"
 
 assert_eq "[SPEC-2] pr_stage_run exits 0 on PR-open path (needs_attention)" "0" "$_rc2"
 assert_file_exists "[SPEC-2] pr-url.txt written (PR opened, not merged)" "$_art2/pr-url.txt"
-assert_file_not_exists "[SPEC-2] no merge-result.json when needs_attention (pr-open path)" \
-    "$_art2/merge-result.json"
+assert_file_not_exists "[SPEC-2] no merge-output.json when needs_attention (pr-open path)" \
+    "$_art2/merge-output.json"
 _merge_calls2="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge2=0
 [[ "$_merge_calls2" == *"merged"* ]] && _gh_merge2=1
@@ -163,8 +163,8 @@ export _TPL_MERGE_POLICY="auto_unless_flagged"
 
 assert_eq "[SPEC-3] pr_stage_run exits 0 when gate absent" "0" "$_rc3"
 assert_file_exists "[SPEC-3] pr-url.txt written (PR opened, gate absent)" "$_art3/pr-url.txt"
-assert_file_not_exists "[SPEC-3] no merge-result.json when gate absent" \
-    "$_art3/merge-result.json"
+assert_file_not_exists "[SPEC-3] no merge-output.json when gate absent" \
+    "$_art3/merge-output.json"
 _merge_calls3="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge3=0
 [[ "$_merge_calls3" == *"merged"* ]] && _gh_merge3=1
@@ -186,9 +186,9 @@ _rc4=0
 
 assert_file_not_exists "[SPEC-4] no PR opened when no review ran" "$_art4/pr-url.txt"
 assert_eq "[SPEC-4] the PR result says it was refused" "fail" \
-    "$(jq -r '.outcome // empty' "$_art4/pr-result.json" 2>/dev/null || true)"
-assert_file_not_exists "[SPEC-4] no merge-result.json when no review ran" \
-    "$_art4/merge-result.json"
+    "$(jq -r '.outcome // empty' "$_art4/pr-output.json" 2>/dev/null || true)"
+assert_file_not_exists "[SPEC-4] no merge-output.json when no review ran" \
+    "$_art4/merge-output.json"
 _merge_calls4="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge4=0
 [[ "$_merge_calls4" == *"merged"* ]] && _gh_merge4=1
@@ -205,10 +205,10 @@ export _TPL_MERGE_POLICY="auto_unless_flagged"
 ( ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_sf5")" ZBUILD_STAGE_REQUIRES_MET="$(_flag "$_sf5")" ZBUILD_STAGE_INPUTS="$(dirname "$_sf5")/stage-inputs.json" pr_stage_run "pr" "$_sf5" ) >/dev/null 2>&1; _rc5=$?
 
 assert_eq "[SPEC-5] pr_stage_run exits 0 on auto-merge path (advisory)" "0" "$_rc5"
-assert_file_exists "[SPEC-5] merge-result.json written when gate pass + advisory" \
-    "$_art5/merge-result.json"
-_merge_status5="$(jq -r '.outcome // empty' "$_art5/merge-result.json" 2>/dev/null || true)"
-assert_eq "[SPEC-5] merge-result.json verdict==pass (gate pass + advisory)" "pass" "$_merge_status5"
+assert_file_exists "[SPEC-5] merge-output.json written when gate pass + advisory" \
+    "$_art5/merge-output.json"
+_merge_status5="$(jq -r '.outcome // empty' "$_art5/merge-output.json" 2>/dev/null || true)"
+assert_eq "[SPEC-5] merge-output.json verdict==pass (gate pass + advisory)" "pass" "$_merge_status5"
 _merge_calls5="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _merge_called5=0
 [[ "$_merge_calls5" == *"merged"* ]] && _merge_called5=1
@@ -226,8 +226,8 @@ export _TPL_MERGE_POLICY="auto_unless_flagged"
 
 assert_eq "[SPEC-6] pr_stage_run exits 0 when gate fails (PR open)" "0" "$_rc6"
 assert_file_exists "[SPEC-6] pr-url.txt written when gate fails" "$_art6/pr-url.txt"
-assert_file_not_exists "[SPEC-6] no merge-result.json when gate fails" \
-    "$_art6/merge-result.json"
+assert_file_not_exists "[SPEC-6] no merge-output.json when gate fails" \
+    "$_art6/merge-output.json"
 _merge_calls6="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge6=0
 [[ "$_merge_calls6" == *"merged"* ]] && _gh_merge6=1
@@ -252,8 +252,8 @@ export _TPL_MERGE_POLICY="auto_unless_flagged"
 
 assert_eq "[SPEC-7] pr_stage_run exits 0 on PR-open path (high+advisory)" "0" "$_rc7"
 assert_file_exists "[SPEC-7] pr-url.txt written (escalated despite advisory)" "$_art7/pr-url.txt"
-assert_file_not_exists "[SPEC-7] no merge-result.json for high finding + advisory" \
-    "$_art7/merge-result.json"
+assert_file_not_exists "[SPEC-7] no merge-output.json for high finding + advisory" \
+    "$_art7/merge-output.json"
 _merge_calls7="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge7=0
 [[ "$_merge_calls7" == *"merged"* ]] && _gh_merge7=1

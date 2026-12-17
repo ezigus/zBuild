@@ -101,7 +101,7 @@ BR="$(_sha "$REPO" "refs/heads/$B")"; RM_BEFORE="$(_sha "$REMOTE" "refs/heads/$B
 ( cd "$REPO" && pr_open_run "pr" "$STATE_FILE" ) >/dev/null 2>&1; rc=$?
 assert_eq "[P5] pr-open refuses (rc 1)" "1" "$rc"
 assert_contains "[P5] the result names the divergence" \
-    "$(jq -r '.reason // ""' "$STATE_DIR/artifacts/pr-result.json" 2>/dev/null)" "diverged"
+    "$(jq -r '.reason // ""' "$STATE_DIR/artifacts/pr-output.json" 2>/dev/null)" "diverged"
 assert_eq "[P5] the branch keeps its own commit" "$BR" "$(_sha "$REPO" "refs/heads/$B")"
 assert_eq "[P5] origin is untouched" "$RM_BEFORE" "$(_sha "$REMOTE" "refs/heads/$B")"
 assert_eq "[P5] gh was never called" "" "$(cat "$GH_LOG" 2>/dev/null)"
@@ -112,15 +112,15 @@ _fixture p6
   pr_open_run "pr" "$STATE_FILE" ) >/dev/null 2>&1; rc=$?
 assert_eq "[P6] pr-open refuses (rc 1)" "1" "$rc"
 assert_contains "[P6] the result says the HEAD check failed" \
-    "$(jq -r '.reason // ""' "$STATE_DIR/artifacts/pr-result.json" 2>/dev/null)" "could not check"
+    "$(jq -r '.reason // ""' "$STATE_DIR/artifacts/pr-output.json" 2>/dev/null)" "could not check"
 assert_eq "[P6] gh was never called" "" "$(cat "$GH_LOG" 2>/dev/null)"
 
 print_test_section "M: merge has the same plumbing"
 # shellcheck source=../../plugins/tool/merge/plugin.sh
 source "$REPO_ROOT/plugins/tool/merge/plugin.sh"
 _gate_pass() {   # a passing gate, handed to merge by name
-    printf '{"result_contract":3,"outcome":"pass","reason":"ok"}\n' \
-        > "$STATE_DIR/artifacts/gate-aggregator-result.json"
+    printf '{"output":1,"outcome":"pass","reason":"ok"}\n' \
+        > "$STATE_DIR/artifacts/gate-aggregator-output.json"
     zb_test_stage_index "$STATE_DIR/stage-inputs.json" "$STATE_DIR/artifacts"
 }
 _fixture m1; _gate_pass; HEAD_SHA="$(_sha "$REPO" HEAD)"

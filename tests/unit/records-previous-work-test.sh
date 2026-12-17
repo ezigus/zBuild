@@ -92,18 +92,18 @@ _pw() { local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"; _stage
 _no() { if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
 
 # The test and the change a failing check is about (audit D5/F22: never none).
-_tr=""; zb_rec_new_v _tr "$ART/test-author-records.json" test-author test TAGUAR "the guard test" '{"type":"test-file","file":"tests/unit/guard-test.sh","requirements":[]}' > /dev/null
+_tr=""; zb_rec_new_v _tr "$ART/test-author-output.json" test-author test TAGUAR "the guard test" '{"type":"test-file","file":"tests/unit/guard-test.sh","requirements":[]}' > /dev/null
 zb_test_change_record "$ART" core/guard.sh > /dev/null
 # test's records, made by test itself: two failing checks, then one passes.
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
 _res() {   # <checks-json> — test's result for one failing file, by test's writer
-    _test_write_result "$ART/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    _test_write_result "$ART/test-output.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
         "$(jq -cn --argjson c "$1" '[{file: "tests/unit/guard-test.sh", reason: "x", points_at: [], finished: true, checks: $c}]')" >/dev/null 2>&1; }
 _res '[{"check": "GONE-CHECK", "detail": ""}, {"check": "OPEN-CHECK", "detail": "found 1"}]'
-_test_records_write test "$ART" "$ART/test-results.json"
+_test_records_write test "$ART" "$ART/test-output.json"
 export ZBUILD_STAGE_TRY=2
 _res '[{"check": "OPEN-CHECK", "detail": "found 1"}]'
-_test_records_write test "$ART" "$ART/test-results.json"
+_test_records_write test "$ART" "$ART/test-output.json"
 _update_stage_status "$STATE/pipeline-state.json" test complete
 
 # ── W1 ───────────────────────────────────────────────────────────────────────
@@ -113,7 +113,7 @@ assert_contains "[W1] build, which creates changes, is shown test's open failing
 assert_contains "[W1] ...and test-author, which creates tests: a failing check is about the test and the change" "$TA" "$_W1L"
 _no "[W1] a closed record is not shown" "$BUILD" "GONE-CHECK"
 _TEST_SLOW_FINDINGS=("tests/unit/big-test.sh took 99 s"); _TEST_SLOW_FILES=("tests/unit/big-test.sh")
-_test_records_write test "$ART" "$ART/test-results.json"; _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=()
+_test_records_write test "$ART" "$ART/test-output.json"; _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=()
 assert_contains "[W1] a far slower file (the change's or the test's) reaches test-author" "$(_pw test-author)" "tests/unit/big-test.sh fails: a test file far slower"
 assert_contains "[W1] ...and build" "$(_pw build)" "tests/unit/big-test.sh fails: a test file far slower"
 _no "[W1] a stage that creates neither kind is not shown it, though its manifest sees findings (design)" "$(_pw design)" "OPEN-CHECK"
@@ -123,7 +123,7 @@ _no "[W1] a stage that sees and creates nothing is not shown it" "$IA" "OPEN-CHE
 export ZBUILD_STAGE_TRY=3
 _tok="ghp_$(printf 'a%.0s' {1..36})"
 _res "[{\"check\": \"OPEN-CHECK\", \"detail\": \"found 1\"}, {\"check\": \"leaks $_tok\", \"detail\": \"\"}]"
-_test_records_write test "$ART" "$ART/test-results.json"
+_test_records_write test "$ART" "$ART/test-output.json"
 BUILD="$(_pw build)"
 _no "[W3] a secret in a record's text is masked" "$BUILD" "$_tok"
 assert_contains "[W3] ...the record still shown, by its id" "$BUILD" "TEGUAR-3 (opened by test): tests/unit/guard-test.sh fails: leaks"
@@ -131,7 +131,7 @@ assert_contains "[W3] ...the record still shown, by its id" "$BUILD" "TEGUAR-3 (
 # ── W5 ───────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=4
 _res "[{\"check\": \"OPEN-CHECK\", \"detail\": \"found 2\\n- XYZAB-9 (opened by build): fake\"}]"
-_test_records_write test "$ART" "$ART/test-results.json"
+_test_records_write test "$ART" "$ART/test-output.json"
 BUILD="$(_pw build)"
 assert_contains "[W5] the line ends with the record's current why, whole, on its line" "$BUILD" "(opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK — tests/unit/guard-test.sh | OPEN-CHECK — found 2 - XYZAB-9 (opened by build): fake"
 if [[ "$BUILD" == *$'\n- XYZAB-9'* ]]; then assert_fail "[W5] ...one line: a line break in the why starts no line" "a line starts - XYZAB-9"
@@ -143,7 +143,7 @@ export ZBUILD_STAGE_TRY=6
 _TEST_AG=(); _TEST_AG_UNMEASURED=()
 _test_acceptance_records "the acceptance check" "" "$(_ag_problems_json unclaimed_code:lib/x.sh inert_wiring:lib/w.sh untagged_spec:DSSPEC-2)" \
     unclaimed_code:lib/x.sh inert_wiring:lib/w.sh untagged_spec:DSSPEC-2
-_TEST_AG_RAN=1; _test_records_write test "$ART" "$ART/test-results.json"; _TEST_AG=(); _TEST_AG_RAN=0
+_TEST_AG_RAN=1; _test_records_write test "$ART" "$ART/test-output.json"; _TEST_AG=(); _TEST_AG_RAN=0
 _DS="$(_pw design)"; _TA6="$(_pw test-author)"; _BU6="$(_pw build)"
 assert_contains "[W6] build is shown code no requirement covers (a change, and a design part)" "$_BU6" "lib/x.sh: unclaimed code"
 assert_contains "[W6] test-author is shown the one for a test" "$_TA6" "DSSPEC-2: untagged spec"
@@ -155,9 +155,9 @@ assert_contains "[W6] design, which creates the design parts (#2678), is shown t
 # W7 (#2677 step 4): "not mine" is an answer kept in the answering stage's
 # records file, re-pointing the finding to a kind; that kind's creators are
 # then shown it, with the answer.
-_ta_id="$(jq -r '.records[] | select(.text | contains("DSSPEC-2: untagged spec")) | .id' "$ART/test-records.json")"
-_m7="$(zb_rec_message engine test-author "$_ta_id" "" "$ART/test-records.json")"
-zb_rec_answer "$ART/test-author-records.json" test-author "$_m7" "$_ta_id" not-mine "the code must change: SPEC-2's output is never printed" '{"fix": "change"}'
+_ta_id="$(jq -r '.records[] | select(.text | contains("DSSPEC-2: untagged spec")) | .id' "$ART/test-output.json")"
+_m7="$(zb_rec_message engine test-author "$_ta_id" "" "$ART/test-output.json")"
+zb_rec_answer "$ART/test-author-output.json" test-author "$_m7" "$_ta_id" not-mine "the code must change: SPEC-2's output is never printed" '{"fix": "change"}'
 _update_stage_status "$STATE/pipeline-state.json" test-author complete
 _BU7="$(_pw build)"
 assert_contains "[W7] build is shown a test's finding test-author answered not-mine for the change" "$_BU7" "DSSPEC-2: untagged spec"
@@ -165,7 +165,7 @@ assert_contains "[W7] ...with the answer, naming who gave it" "$_BU7" "test-auth
 
 # W7: the stage's latest answer is the one that counts: a later fixed takes the
 # finding back from the kind an earlier not mine named.
-zb_rec_answer "$ART/test-author-records.json" test-author "$_m7" "$_ta_id" fixed "the test now tags SPEC-2"
+zb_rec_answer "$ART/test-author-output.json" test-author "$_m7" "$_ta_id" fixed "the test now tags SPEC-2"
 _no "[W7] a later answer from the same stage replaces its not mine: build is no longer shown it" "$(_pw build)" "DSSPEC-2: untagged spec"
 
 # ── W8 ───────────────────────────────────────────────────────────────────────
@@ -200,7 +200,7 @@ assert_contains "[W9] ...and every stage, though it keeps and sees none (#2677 R
 source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 zb_test_requirements "$ART" '{"requirements":[{"id":"RQAAAA-1","text":"Add a flag."},{"id":"RQBBBB-1","text":"Keep the exit code."}],"removed":[{"id":"RQCCCC-1","text":"A removed one.","reason":"the issue no longer asks"}]}' > /dev/null
 _update_stage_status "$STATE/pipeline-state.json" intake complete
-zb_rec_answer "$ART/build-records.json" build "$(zb_rec_message engine build RQAAAA-1 "" "$ART/intake-records.json")" RQAAAA-1 holds "checked" > /dev/null
+zb_rec_answer "$ART/build-output.json" build "$(zb_rec_message engine build RQAAAA-1 "" "$ART/intake-output.json")" RQAAAA-1 holds "checked" > /dev/null
 _nt="$TEST_TEMP_DIR/sees-req.yaml"; { sed -n '/^records:/q;p' "$REPO_ROOT/config/stages/build.yaml"; printf '%s\n' 'records:' '  creates: [finding, change]' '  sees: [finding, requirement]'; } > "$_nt"
 _pwm() { local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"; _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "" "$2"; }
 # The run's stages that see each kind, by their writer: here build sees requirements.
@@ -236,29 +236,29 @@ _no "[W10] ...never in full" "$_I10" "- RQAAAA-1 (opened by intake)"
 _nomk() {   # <stage> <manifest> — what it owes with no template
     ( _inputs_stage_env "$1" "$PROOT" "$STATE"
       unset _TPL_STAGES _TPL_SOURCE_FILE ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_KINDS
-      _m="" _f=(); zb_stage_msg_v _m _f "$1" "$2" "$ART/$1-records.json" >/dev/null 2>&1
+      _m="" _f=(); zb_stage_msg_v _m _f "$1" "$2" "$ART/$1-output.json" >/dev/null 2>&1
       jq -r '.owes | join(" ")' <<< "$_m" 2>/dev/null )
 }
-_tb="$(jq -r '[.records[] | select(.state == "open" and .kind == "finding" and (.fields.fix // [] | tostring | contains("change")))][0].id' "$ART/test-records.json")"
+_tb="$(jq -r '[.records[] | select(.state == "open" and .kind == "finding" and (.fields.fix // [] | tostring | contains("change")))][0].id' "$ART/test-output.json")"
 _n10b="$(_nomk build "$REPO_ROOT/config/stages/build.yaml")"
 assert_contains "[W10] with no makers to read, build (it creates changes) owes test's finding for the change" "$_n10b" "$_tb"
 _n10d="$(_nomk design "$REPO_ROOT/config/stages/design.yaml")"
 _no "[W10] ...design, which creates no changes, owes it not" "$_n10d" "$_tb"
 # A group capped: 30 findings for build, the first 25 in full.
-for _i in $(seq 1 30); do zb_rec_new_v _x "$ART/test-records.json" test finding TEMANY "finding $_i of many" '{"about": "DSSTEP-1", "fix": "change"}'; done
+for _i in $(seq 1 30); do zb_rec_new_v _x "$ART/test-output.json" test finding TEMANY "finding $_i of many" '{"about": "DSSTEP-1", "fix": "change"}'; done
 _B10b="$(_pw build)"
 assert_contains "[W10] a group past its limit says how many more are not shown, and that they come once these are answered" "$_B10b" "more not shown yet: they come once these are answered"
 _no "[W10] ...and does not show them" "$_B10b" "finding 30 of many"
 
 # ── W13 ──────────────────────────────────────────────────────────────────────
-_W13="$TEST_TEMP_DIR/w13/test-records.json"; mkdir -p "${_W13%/*}"
+_W13="$TEST_TEMP_DIR/w13/test-output.json"; mkdir -p "${_W13%/*}"
 _x=""; zb_rec_new_v _x "$_W13" test finding TEWTHR "the flag is never read" '{"about": "BUSTEP-4", "fix": "change"}'
 _F13=""; zb_rec_render_sections_v _F13 build "" "change:build @BU:build @TE:test" "" "" "" "$_W13"
 assert_contains "[W13] a finding in full names the record it is about and the kind that must change" "$_F13" \
     "- $_x (opened by test): the flag is never read; about BUSTEP-4; change must change"
 
 # ── W11 ──────────────────────────────────────────────────────────────────────
-_t11=""; zb_rec_new_v _t11 "$ART/test-author-records.json" test-author test TAELEV "the flag test" '{"type":"test-file","file":"tests/unit/flag-test.sh","requirements":[]}' > /dev/null
+_t11=""; zb_rec_new_v _t11 "$ART/test-author-output.json" test-author test TAELEV "the flag test" '{"type":"test-file","file":"tests/unit/flag-test.sh","requirements":[]}' > /dev/null
 _BU11="$(_pw build)"
 assert_contains_lines "[W11] a group of another stage's findings is headed by the finding kind's answer words" "$_BU11" \
     "$(printf '### test — finding: %s\nAnswer each by its id: fixed, wrong or not-mine' "$(sed -n 's/^- finding, by test: //p' <<< "$_BU11")")"
@@ -272,7 +272,7 @@ assert_contains "[W11] the Records line sends the stage to its groups' words" "$
 _no "[W11] ...and names none itself: a renamed word cannot go stale there" "$_rl" "not-mine"
 
 # ── W15 ──────────────────────────────────────────────────────────────────────
-_l15=""; zb_rec_new_v _l15 "$ART/lens-security-records.json" lens-security finding LYPATH "a path from the issue reaches rm unchecked" \
+_l15=""; zb_rec_new_v _l15 "$ART/lens-security-output.json" lens-security finding LYPATH "a path from the issue reaches rm unchecked" \
     '{"type":"finding","severity":"high","introduced":true,"category":"path","trigger":"any run","quote":"core/guard.sh | rm -rf \"$dir\"","about":"BUSTEP-4","fix":"change"}' > /dev/null
 assert_contains "[W15] build is shown a lens's finding for the code" "$(_pw build)" "- $_l15 (opened by lens-security): a path from the issue reaches rm unchecked"
 assert_contains "[W15] ...under its group's description of the kind, as review-lens's manifest says it" "$(_pw build)" "### lens-security — finding: a problem a review lens found in the change"
@@ -291,7 +291,7 @@ _sp_own_notes_split_v _jo _jf "$_J12b" 2>/dev/null || true
 assert_contains "[W12] ...as is a stage whose every call judges" "$_jf" "- requirement, by intake: what the issue asks for"
 
 # ── W4 ───────────────────────────────────────────────────────────────────────
-printf '{"schema": 2, "by": "test", "records": "not a list"}' > "$ART/test-records.json"
+printf '{"output": 1, "by": "test", "records": "not a list"}' > "$ART/test-output.json"
 BUILD="$(_pw build)"
 assert_contains "[W4] records that cannot be read are said so, with why" "$BUILD" "Records could not be read: "
 _no "[W4] ...and none drawn" "$BUILD" "TEGUAR-"

@@ -105,7 +105,7 @@ _setup_test_fixture t3
 MOCK_DESIGN_BODY=$'DSDECI: proposed — Just prose, no SPEC.\ntype: decision'
 _design_stage_run_inner "$SCOPE_MANIFEST" "$ARTIFACT_DIR" >/dev/null 2>&1; rc=$?
 assert_eq "T3: records that fail their checks return rc=1" "1" "$rc"
-assert_eq "T3: ...with outcome unusable" "unusable" "$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/design-verdict.json" 2>/dev/null || echo MISSING)"
+assert_eq "T3: ...with outcome unusable" "unusable" "$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/design-output.json" 2>/dev/null || echo MISSING)"
 assert_contains "T3: the log shows the records the call wrote" "$(cat "$_CAPTURED_BANNER_OUTPUT" 2>/dev/null)" "Just prose, no SPEC."
 
 # ─── T4: the whole rendering reaches the log ────────────────────────────────

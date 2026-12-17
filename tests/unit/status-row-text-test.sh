@@ -69,7 +69,7 @@ assert_eq "[X1] …in an open item too, the code span kept as it is" \
 # A finding is its stage's record (ADR-077), by the record writer.
 mkdir -p "$S/x2/artifacts"
 source "$REPO_ROOT/scripts/lib/record-file.sh"
-ZBUILD_RUN_ID=r-x2 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$S/x2/artifacts/test-records.json" test finding TEESC \
+ZBUILD_RUN_ID=r-x2 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$S/x2/artifacts/test-output.json" test finding TEESC \
     "auto-resume reads state before the run switches to runs/<run_id>/" '{}' >/dev/null
 x2="$(export ZBUILD_INPUTS_FLOW=test ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"; rsc_render_row "$S/x2" "$(_row 3.1.2.5 test fail)")"
 assert_contains "[X2] a finding's <run_id> is escaped" "$x2" "runs/&lt;run\\_id&gt;/"

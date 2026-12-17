@@ -41,7 +41,7 @@ cat > "$PLAN_JSON_TS" <<'EOF'
 EOF
 
 OUT_DIFF_TS="$ARTIFACT_DIR_TS/diff.patch"
-OUT_SUMMARY_TS="$ARTIFACT_DIR_TS/build-summary.json"
+OUT_SUMMARY_TS="$ARTIFACT_DIR_TS/build-output.json"
 
 REPO_TS="$(setup_build_repo "repo_ts")"
 export ZBUILD_REPO_ROOT="$REPO_TS"
@@ -89,17 +89,17 @@ assert_event_emitted "[SPEC-11] build.scratch.cleaned event emitted for stranded
 
 # SPEC-12 (CHANGE): scope_violation=false — scratch siblings do not void the commit.
 ts_summary="$(cat "$OUT_SUMMARY_TS" 2>/dev/null || echo '{}')"
-if printf '%s' "$ts_summary" | jq -e '.scope_violation == false' >/dev/null 2>&1; then
+if printf '%s' "$ts_summary" | jq -e '.data.scope_violation == false' >/dev/null 2>&1; then
     assert_pass "[SPEC-12] scope_violation=false: scratch siblings do not void the commit"
 else
     assert_fail "[SPEC-12] scope_violation=false: scratch siblings do not void the commit" \
         "summary: $ts_summary"
 fi
 
-# SPEC-15 (CHANGE): build-summary.json must not report the files it just deleted.
+# SPEC-15 (CHANGE): build-output.json must not report the files it just deleted.
 # $_diff_content is captured BEFORE scope validation, so without a refresh the
 # cleaned scratch paths survive into files_changed/lines_added.
-ts_fc="$(jq -c '.files_changed' "$OUT_SUMMARY_TS" 2>/dev/null || echo '[]')"
+ts_fc="$(jq -c '.data.files_changed' "$OUT_SUMMARY_TS" 2>/dev/null || echo '[]')"
 if [[ "$ts_fc" == *scratch-target.txt.bak* || "$ts_fc" == *scratch-target.txt.head* ]]; then
     assert_fail "[SPEC-15] build-summary files_changed excludes cleaned scratch paths" \
         "files_changed=$ts_fc"
@@ -107,7 +107,7 @@ else
     assert_pass "[SPEC-15] build-summary files_changed excludes cleaned scratch paths"
 fi
 assert_eq "[SPEC-16] build-summary lines_added counts only the in-scope edit" \
-    "1" "$(jq -r '.lines_added' "$OUT_SUMMARY_TS" 2>/dev/null || echo X)"
+    "1" "$(jq -r '.data.lines_added' "$OUT_SUMMARY_TS" 2>/dev/null || echo X)"
 
 # SPEC-13 (CHANGE): .bak file absent from working tree after the run.
 if [[ ! -f "$REPO_TS/fixtures/scratch-target.txt.bak" ]]; then
@@ -146,7 +146,7 @@ cat > "$PLAN_JSON_T2" <<'EOF'
 EOF
 
 OUT_DIFF_T2="$ARTIFACT_DIR_T2/diff.patch"
-OUT_SUMMARY_T2="$ARTIFACT_DIR_T2/build-summary.json"
+OUT_SUMMARY_T2="$ARTIFACT_DIR_T2/build-output.json"
 
 REPO_T2="$(setup_build_repo "repo_ts2")"
 # TRACKED .bak and .orig files — content, not residue.

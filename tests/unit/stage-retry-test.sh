@@ -86,10 +86,10 @@ hooks:
   run: flaky_run
 provides:
   role: flaky
-  result_contract: 3
+  output: 1
 outputs:
   - id: flaky_result
-    path: ${artifact_dir}/flaky-result.json
+    path: ${artifact_dir}/flaky-output.json
     type: json
     required: true
     primary: true
@@ -112,7 +112,7 @@ flaky_run() {
     else printf 'run %s' "$n" > "$art/flaky-work.txt"; fi
     source "@RESULT_LIB@"
     local why="run $n"; [[ "${SAME:-0}" == "1" ]] && why="same"
-    stage_result_write "$art/flaky-result.json" "${w[$i]}" "$why"
+    stage_result_write "$art/flaky-output.json" "${w[$i]}" "$why"
     [[ "${w[$i]}" == pass || "${w[$i]}" == fail ]] && return 0
     return 1
 }
@@ -201,7 +201,7 @@ cat > "$O/plugin.sh" <<PL
 outer_run() {
     plugin_hook_call "$P" run plain "\$2" >/dev/null 2>&1
     source "$REPO_ROOT/scripts/lib/stage-result.sh"
-    stage_result_write "\$(dirname "\$2")/artifacts/outer-result.json" pass "outer ran"
+    stage_result_write "\$(dirname "\$2")/artifacts/outer-output.json" pass "outer ran"
 }
 PL
 _fresh; OUTCOMES="timed_out" plugin_hook_call "$O" run plain-outer "$S/pipeline-state.json" >/dev/null 2>&1
@@ -216,7 +216,7 @@ capabilities:
   writes_repository: true
 outputs:
   - id: result
-    path: "${artifact_dir}/coder-result.json"
+    path: "${artifact_dir}/coder-output.json"
     primary: true
   - id: summary
     path: "${artifact_dir}/coder-summary.md"
@@ -233,8 +233,8 @@ _coder_try() {
     attempt_archive_outputs "$C" "$S/pipeline-state.json" coder 1 "$before" >/dev/null 2>&1
 }
 _fresh
-_coder_try 'printf "{\"n\":1}" > "$S/artifacts/coder-result.json"'
-_coder_try 'printf "{\"n\":2}" > "$S/artifacts/coder-result.json"'
+_coder_try 'printf "{\"n\":1}" > "$S/artifacts/coder-output.json"'
+_coder_try 'printf "{\"n\":2}" > "$S/artifacts/coder-output.json"'
 assert_eq "[R10] a code-writing stage whose result alone changed made no progress" "false" "${_ATTEMPT_LAST_PROGRESS:-unset}"
 _coder_try 'printf "a1" > "$S/artifacts/coder-answers.json"'
 assert_eq "[R10] ...one whose other output alone changed did not (#2586)" "false" "${_ATTEMPT_LAST_PROGRESS:-unset}"

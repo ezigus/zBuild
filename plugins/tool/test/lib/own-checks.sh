@@ -208,7 +208,7 @@ _test_own_checks() {
     if (( _rrc )); then
         [[ "$outcome" == pass || "$outcome" == fail ]] && outcome=fail
         [[ -r "$_rerr" ]] && { IFS= read -r -d '' _rmsg < "$_rerr" || true; }
-        why+=("$(zb_rec_status_line "$_rrc" "$art/test-records.json" "$stage" "$_rmsg")")
+        why+=("$(zb_rec_status_line "$_rrc" "$art/test-output.json" "$stage" "$_rmsg")")
         # A file it cannot use is not build's to fix: the run stops, said why.
         (( _rrc == 2 )) && _rterm=1
     fi
@@ -216,7 +216,8 @@ _test_own_checks() {
     # the run: the engine reads `severity: terminal` on a member's result, so
     # test carries it from the acceptance check.
     if [[ "$outcome" == fail ]] && { (( _rterm )) || [[ "$(jq -r '.severity // empty' "$art/acceptance-gate-result.json" 2>/dev/null)" == terminal ]]; }; then
-        tmp="$(jq '. + {severity: "terminal"}' "$out" 2>/dev/null)" && printf '%s\n' "$tmp" | atomic_write "$out" || true
+        # #2754: under data, so its one output file keeps its verdict first.
+        tmp="$(jq -c '.data = ((.data // {}) + {severity: "terminal"})' "$out" 2>/dev/null)" && printf '%s\n' "$tmp" | atomic_write "$out" || true
     fi
     if [[ "$outcome" != "$own" || ${#why[@]} -gt 0 ]]; then
         reason="$(jq -r '.reason // ""' "$out" 2>/dev/null)"

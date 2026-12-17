@@ -2,13 +2,13 @@
 # Integration test: merge_policy auto dispatch (I9-B / #1050)
 #
 # Test coverage:
-#   merge_policy==auto + gate verdict==pass → merge path: merge-result.json
+#   merge_policy==auto + gate verdict==pass → merge path: merge-output.json
 #            verdict==pass, gh pr merge called (not a draft PR)
 #   merge_policy==auto + gate verdict==fail → PR fallback: pr-url.txt
-#            written, merge-result.json verdict==pass data.mode==pr_fallback [SPEC-19]
+#            written, merge-output.json verdict==pass data.mode==pr_fallback [SPEC-19]
 #   merge_policy==auto + gate artifact absent → PR fallback: same as above [SPEC-19]
 #   merge_policy==auto_unless_flagged + a review lens flagged → PR, not merged:
-#            pr-url.txt written, no merge-result.json
+#            pr-url.txt written, no merge-output.json
 #   merge_policy==auto + gate pass but no word that a review ran → fail-closed:
 #            PR fallback (data.mode==pr_fallback), gh pr merge NOT called (ADR-001/#358)
 set -euo pipefail
@@ -51,8 +51,8 @@ _setup_run() {
     printf '{"issue":1050,"branch":"zbuild/issue-1050-test"}\n' \
         > "$d/pipeline-state.json"
     if [[ -n "$gate_verdict" ]]; then
-        printf '{"result_contract":3,"outcome":"%s","reason":"gate"}\n' "$gate_verdict" \
-            > "$d/artifacts/gate-aggregator-result.json"
+        printf '{"output":1,"outcome":"%s","reason":"gate"}\n' "$gate_verdict" \
+            > "$d/artifacts/gate-aggregator-output.json"
     fi
     # The engine's index for the pr stage (lifecycle.sh exports ZBUILD_STAGE_INPUTS
     # for every dispatched stage; merge/pr-open read their inputs only from it).
@@ -108,20 +108,20 @@ export _TPL_MERGE_POLICY="auto"
 ( ZBUILD_STAGE_REQUIRES_MET=yes ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_sf1")" ZBUILD_STAGE_INPUTS="$(dirname "$_sf1")/stage-inputs.json" pr_stage_run "pr" "$_sf1" ) >/dev/null 2>&1; _rc1=$?
 
 assert_eq "pr_stage_run exits 0 on merge path" "0" "$_rc1"
-assert_file_exists "merge-result.json written on merge path" \
-    "$_art1/merge-result.json"
-_merge_verdict1="$(jq -r '.outcome // empty' "$_art1/merge-result.json" 2>/dev/null || true)"
-assert_eq "merge-result.json verdict==pass on merge path" "pass" "$_merge_verdict1"
+assert_file_exists "merge-output.json written on merge path" \
+    "$_art1/merge-output.json"
+_merge_verdict1="$(jq -r '.outcome // empty' "$_art1/merge-output.json" 2>/dev/null || true)"
+assert_eq "merge-output.json verdict==pass on merge path" "pass" "$_merge_verdict1"
 _merge_calls1="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _merge_called=0
 [[ "$_merge_calls1" == *"merged"* ]] && _merge_called=1
 assert_eq "gh pr merge --squash called on gate-pass path" "1" "$_merge_called"
-# pr-delivery's manifest declares pr-result.json a REQUIRED output on every pr-stage
-# path (#1064 review) — the merge path must write it, not only merge-result.json.
-assert_file_exists "pr-result.json written on merge path (manifest output)" \
-    "$_art1/pr-result.json"
-_pr_result_verdict1="$(jq -r '.outcome // empty' "$_art1/pr-result.json" 2>/dev/null || true)"
-assert_eq "pr-result.json verdict==pass on merge path" "pass" "$_pr_result_verdict1"
+# pr-delivery's manifest declares pr-output.json a REQUIRED output on every pr-stage
+# path (#1064 review) — the merge path must write it, not only merge-output.json.
+assert_file_exists "pr-output.json written on merge path (manifest output)" \
+    "$_art1/pr-output.json"
+_pr_result_verdict1="$(jq -r '.outcome // empty' "$_art1/pr-output.json" 2>/dev/null || true)"
+assert_eq "pr-output.json verdict==pass on merge path" "pass" "$_pr_result_verdict1"
 
 # ─── SPEC-2: auto + gate verdict==fail → PR fallback ─────────────────────────
 print_test_section "SPEC-2: merge_policy==auto + gate verdict==fail → PR fallback"
@@ -135,12 +135,12 @@ export _TPL_MERGE_POLICY="auto"
 
 assert_eq "pr_stage_run exits 0 on PR fallback (gate fail)" "0" "$_rc2"
 assert_file_exists "pr-url.txt written on gate-fail fallback" "$_art2/pr-url.txt"
-assert_file_exists "merge-result.json written on fallback" "$_art2/merge-result.json"
-_merge_verdict2="$(jq -r '.outcome // empty' "$_art2/merge-result.json" 2>/dev/null || true)"
-assert_eq "[SPEC-19] merge-result.json verdict==pass on gate-fail fallback" \
+assert_file_exists "merge-output.json written on fallback" "$_art2/merge-output.json"
+_merge_verdict2="$(jq -r '.outcome // empty' "$_art2/merge-output.json" 2>/dev/null || true)"
+assert_eq "[SPEC-19] merge-output.json verdict==pass on gate-fail fallback" \
     "pass" "$_merge_verdict2"
-_merge_mode2="$(jq -r '.data.mode // empty' "$_art2/merge-result.json" 2>/dev/null || true)"
-assert_eq "[SPEC-19] merge-result.json data.mode==pr_fallback on gate fail" \
+_merge_mode2="$(jq -r '.data.mode // empty' "$_art2/merge-output.json" 2>/dev/null || true)"
+assert_eq "[SPEC-19] merge-output.json data.mode==pr_fallback on gate fail" \
     "pr_fallback" "$_merge_mode2"
 _merge_calls2="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge2=0
@@ -159,13 +159,13 @@ export _TPL_MERGE_POLICY="auto"
 
 assert_eq "pr_stage_run exits 0 on PR fallback (gate absent)" "0" "$_rc3"
 assert_file_exists "pr-url.txt written on gate-absent fallback" "$_art3/pr-url.txt"
-assert_file_exists "merge-result.json written on gate-absent fallback" \
-    "$_art3/merge-result.json"
-_merge_verdict3="$(jq -r '.outcome // empty' "$_art3/merge-result.json" 2>/dev/null || true)"
-assert_eq "[SPEC-19] merge-result.json verdict==pass on gate-absent fallback" \
+assert_file_exists "merge-output.json written on gate-absent fallback" \
+    "$_art3/merge-output.json"
+_merge_verdict3="$(jq -r '.outcome // empty' "$_art3/merge-output.json" 2>/dev/null || true)"
+assert_eq "[SPEC-19] merge-output.json verdict==pass on gate-absent fallback" \
     "pass" "$_merge_verdict3"
-_merge_mode3="$(jq -r '.data.mode // empty' "$_art3/merge-result.json" 2>/dev/null || true)"
-assert_eq "[SPEC-19] merge-result.json data.mode==pr_fallback on gate absent" \
+_merge_mode3="$(jq -r '.data.mode // empty' "$_art3/merge-output.json" 2>/dev/null || true)"
+assert_eq "[SPEC-19] merge-output.json data.mode==pr_fallback on gate absent" \
     "pr_fallback" "$_merge_mode3"
 _merge_calls3="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge3=0
@@ -189,11 +189,11 @@ export _TPL_MERGE_POLICY="auto"
 
 assert_eq "pr_stage_run exits 0 on specification PR fallback" "0" "$_rc8"
 assert_file_exists "pr-url.txt written on specification fallback" "$_art8/pr-url.txt"
-_merge_verdict8="$(jq -r '.outcome // empty' "$_art8/merge-result.json" 2>/dev/null || true)"
-assert_eq "[SPEC-19] merge-result.json verdict==pass on specification fallback" \
+_merge_verdict8="$(jq -r '.outcome // empty' "$_art8/merge-output.json" 2>/dev/null || true)"
+assert_eq "[SPEC-19] merge-output.json verdict==pass on specification fallback" \
     "pass" "$_merge_verdict8"
-_merge_mode8="$(jq -r '.data.mode // empty' "$_art8/merge-result.json" 2>/dev/null || true)"
-assert_eq "[SPEC-19] merge-result.json data.mode==pr_fallback on specification" \
+_merge_mode8="$(jq -r '.data.mode // empty' "$_art8/merge-output.json" 2>/dev/null || true)"
+assert_eq "[SPEC-19] merge-output.json data.mode==pr_fallback on specification" \
     "pr_fallback" "$_merge_mode8"
 _merge_calls8="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge8=0
@@ -214,8 +214,8 @@ export _TPL_MERGE_POLICY="auto_unless_flagged"
 
 assert_eq "pr_stage_run exits 0 for auto_unless_flagged" "0" "$_rc4"
 assert_file_exists "pr-url.txt written (PR opened, not merged)" "$_art4/pr-url.txt"
-assert_file_not_exists "no merge-result.json for auto_unless_flagged path" \
-    "$_art4/merge-result.json"
+assert_file_not_exists "no merge-output.json for auto_unless_flagged path" \
+    "$_art4/merge-output.json"
 _merge_calls4="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge4=0
 [[ "$_merge_calls4" == *"merged"* ]] && _gh_merge4=1
@@ -237,8 +237,8 @@ export _TPL_MERGE_POLICY="auto"
 _rc5=0
 ( unset ZBUILD_STAGE_REQUIRES_MET; ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_sf5")" ZBUILD_STAGE_INPUTS="$(dirname "$_sf5")/stage-inputs.json" pr_stage_run "pr" "$_sf5" ) >/dev/null 2>&1 || _rc5=$?
 
-_merge_verdict5="$(jq -r '.outcome // empty' "$_art5/merge-result.json" 2>/dev/null || true)"
-_merge_mode5="$(jq -r '.data.mode // empty' "$_art5/merge-result.json" 2>/dev/null || true)"
+_merge_verdict5="$(jq -r '.outcome // empty' "$_art5/merge-output.json" 2>/dev/null || true)"
+_merge_mode5="$(jq -r '.data.mode // empty' "$_art5/merge-output.json" 2>/dev/null || true)"
 assert_eq "gate pass but review absent → verdict==pass (not a v=error)" \
     "pass" "$_merge_verdict5"
 assert_eq "gate pass but review absent → data.mode==pr_fallback (not merged)" \
@@ -271,16 +271,16 @@ for _r3_policy in auto auto_unless_flagged; do
     ( export _TPL_MERGE_POLICY="$_r3_policy"; PATH="$TEST_TEMP_DIR/bin-refuse:$PATH" ZBUILD_STAGE_REQUIRES_MET=yes \
       ZBUILD_RUN_LOOPS_PASSED=yes ZBUILD_STAGE_INPUTS="$(dirname "$_sf_r3")/stage-inputs.json" \
       pr_stage_run "pr" "$_sf_r3" ) >/dev/null 2>&1 || _rc_r3=$?
-    _r3_reason="$(jq -r '.reason // empty' "$_art_r3/pr-result.json" 2>/dev/null || true)"
+    _r3_reason="$(jq -r '.reason // empty' "$_art_r3/pr-output.json" 2>/dev/null || true)"
     assert_eq "[R3 $_r3_policy] pr stops (rc=1)" "1" "$_rc_r3"
     assert_eq "[R3 $_r3_policy] pr keeps the PR's link" "https://github.com/mock/repo/pull/2581" \
-        "$(jq -r '.data.pr_url // empty' "$_art_r3/pr-result.json" 2>/dev/null || true)"
+        "$(jq -r '.data.pr_url // empty' "$_art_r3/pr-output.json" 2>/dev/null || true)"
     assert_contains "[R3 $_r3_policy] pr's reason says the PR was opened, with its link" \
         "$_r3_reason" "PR opened https://github.com/mock/repo/pull/2581"
     assert_contains "[R3 $_r3_policy] ...and that the merge was refused, with why" \
         "$_r3_reason" "merge refused: gh pr merge: GraphQL: Auto merge is not allowed"
     assert_eq "[R3 $_r3_policy] pr ends as the merge code did (misconfigured)" "misconfigured" \
-        "$(jq -r '.outcome // empty' "$_art_r3/pr-result.json" 2>/dev/null || true)"
+        "$(jq -r '.outcome // empty' "$_art_r3/pr-output.json" 2>/dev/null || true)"
     _r3_sum="$(cat "$_art_r3/pr-delivery-summary.md" 2>/dev/null || true)"
     if [[ "$_r3_sum" == *"No PR was delivered"* ]]; then
         assert_fail "[R3 $_r3_policy] the summary does not say no PR was delivered" "it does"

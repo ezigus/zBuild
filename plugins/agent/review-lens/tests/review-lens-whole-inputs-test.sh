@@ -71,12 +71,12 @@ _setup() {
     if (( $5 > 0 )); then
         steps="$(jq -nc --argjson n "$5" '[range(1; $n + 1) | "DSSTP\(.)-1: not needed: STEPWHY-\(.) the label already exists in every repository the engine runs on"]')"
     fi
-    stage_result_write "$d/art/build-summary.json" pass "built" "$(jq -nc --argjson s "$steps" '{steps: $s}')" >/dev/null
+    stage_result_write "$d/art/build-output.json" pass "built" "$(jq -nc --argjson s "$steps" '{steps: $s}')" >/dev/null
     printf 'diff --git a/a.sh b/a.sh\n+x=1\n' > "$d/art/diff.patch"
 }
 _run() {
     : > "$PROMPT_F"
-    _review_lens_run_inner correctness "" "$1/art/diff.patch" "$1/art/lens-correctness.json" "$1/art" >/dev/null 2>&1 || true
+    _review_lens_run_inner correctness "" "$1/art/diff.patch" "$1/art/lens-correctness-output.json" "$1/art" >/dev/null 2>&1 || true
     P="$(cat "$PROMPT_F")"
 }
 

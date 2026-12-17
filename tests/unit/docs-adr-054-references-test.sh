@@ -61,7 +61,7 @@ for disposition in complete interrupted throttled exhausted unavailable broken; 
 done
 
 # TC-5 [SPEC-6]: the result file's version key is result_contract, not
-# schema_version — schema_version is the artifact's OWN schema (build-summary.json
+# schema_version — schema_version is the artifact's OWN schema (build-output.json
 # has been at 4 since #602), and conflating them reinterprets every artifact.
 set +e
 grep -q "^| \`result_contract\` |" "$ADR" 2>/dev/null

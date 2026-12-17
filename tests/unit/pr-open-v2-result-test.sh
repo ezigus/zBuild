@@ -2,11 +2,11 @@
 # tests/unit/pr-open-v2-result-test.sh
 # Contract v2 result assertions for the pr-open plugin (issue #1849).
 # SPEC coverage:
-#   [SPEC-8]  manifest provides declares result_contract:2 (no role — constraint preserved)
+#   [SPEC-8]  manifest provides declares output: 1 (no role — constraint preserved)
 #   [SPEC-9]  pr-open/config valid_verdicts updated to [pass,blocked,error]
-#   [SPEC-10] pr-result.json carries result_contract:2, verdict=pass, disposition, reason
-#   [SPEC-11] pr-result.json carries result_contract:2, verdict=blocked, disposition, reason; rc=0
-#   [SPEC-12] pr-result.json carries result_contract:2, verdict=error, disposition, reason; rc=1
+#   [SPEC-10] pr-output.json carries output: 1, verdict=pass, disposition, reason
+#   [SPEC-11] pr-output.json carries output: 1, verdict=blocked, disposition, reason; rc=0
+#   [SPEC-12] pr-output.json carries output: 1, verdict=error, disposition, reason; rc=1
 #   [SPEC-13] all exit paths return rc ∈ {0,1} — no rc=2
 #   [SPEC-14] / [SPEC-31] — inputs from the engine's index: pr-open-v2-inputs-test.sh
 #   [SPEC-30] an outward action that fails (push, gh pr create) reports unavailable
@@ -37,11 +37,11 @@ mkdir -p "$ZBUILD_EVENTS_DIR"
 
 PR_MANIFEST="$REPO_ROOT/plugins/tool/pr-open/manifest.yaml"
 
-# ─── SPEC-8: manifest provides declares result_contract:2, no role ───────────
-print_test_section "SPEC-8: manifest provides declares result_contract:2 (no role — constraint preserved)"
+# ─── SPEC-8: manifest provides declares output: 1, no role ───────────
+print_test_section "SPEC-8: manifest provides declares output: 1 (no role — constraint preserved)"
 
-_s8_prov_rc="$(awk '/^provides:/{f=1} f && /result_contract:/{print $2; exit}' "$PR_MANIFEST" || echo '')"
-assert_eq "[SPEC-8] manifest provides.result_contract is 3" "3" "$_s8_prov_rc"
+_s8_prov_rc="$(awk '/^provides:/{f=1} f && /^[[:space:]]+output:[[:space:]]*[0-9]/{print $2; exit}' "$PR_MANIFEST" || echo '')"
+assert_eq "[SPEC-8] manifest provides.output is 1 (#2754)" "1" "$_s8_prov_rc"
 
 # provides section ends at the next top-level key; look for role: within provides
 _s8_role="$(awk '
@@ -51,7 +51,7 @@ _s8_role="$(awk '
 ' "$PR_MANIFEST" || echo '')"
 assert_eq "[SPEC-8] manifest provides has no role (do-not-add constraint)" "" "$_s8_role"
 
-# existing events must be retained after adding result_contract:2
+# existing events must be retained after adding output: 1
 _s8_ev1="$(awk '/^provides:/{f=1} f && /plugin\.pr_open\.branch_fallback_used/{print; exit}' "$PR_MANIFEST" || echo '')"
 [[ -n "$_s8_ev1" ]] \
     && assert_pass "[SPEC-8] provides retains event plugin.pr_open.branch_fallback_used" \
@@ -85,7 +85,7 @@ _has_primary="$(grep -v '^#' "$PR_MANIFEST" | grep -c 'primary:[[:space:]]*true'
     || assert_fail "[SPEC-25] manifest has primary: true on pr_url output" "missing"
 
 # ─── SPEC-26: provides retains events, no role ───────────────────────────────
-print_test_section "SPEC-26: provides retains events and has no role after result_contract:2 added"
+print_test_section "SPEC-26: provides retains events and has no role after output: 1 added"
 
 _ev1="$(awk '/^provides:/{f=1} f && /plugin\.pr_open\.branch_fallback_used/{print; exit}' "$PR_MANIFEST" || echo '')"
 [[ -n "$_ev1" ]] \
@@ -220,13 +220,13 @@ _stub_git_gh_create_fail() {
 _unstub() { unset -f git gh 2>/dev/null || true; }
 
 # ─── SPEC-10: pass paths — opened and updated ────────────────────────────────
-print_test_section "SPEC-10: pass paths — result_contract:2, verdict=pass, disposition, reason"
+print_test_section "SPEC-10: pass paths — output: 1, verdict=pass, disposition, reason"
 
 # opened path: no existing PR on remote
 _s10a_dir="$TEST_TEMP_DIR/spec10a"
 _make_pr_state "$_s10a_dir" "approve" >/dev/null
 _s10a_art="$_s10a_dir/artifacts"
-_s10a_pr="$_s10a_art/pr-result.json"
+_s10a_pr="$_s10a_art/pr-output.json"
 
 _stub_git_pass
 set +e
@@ -235,10 +235,10 @@ _s10a_rc=$?
 set +e
 _unstub
 
-assert_file_exists "[SPEC-10] opened: pr-result.json written" "$_s10a_pr"
+assert_file_exists "[SPEC-10] opened: pr-output.json written" "$_s10a_pr"
 if [[ -f "$_s10a_pr" ]]; then
-    assert_eq "[SPEC-10] opened: result_contract is 3" "3" \
-        "$(jq -r '.result_contract // empty' "$_s10a_pr" 2>/dev/null || true)"
+    assert_eq "[SPEC-10] opened: output version is 1 (#2754)" "1" \
+        "$(jq -r '.output // empty' "$_s10a_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-10] opened: outcome is pass" "pass" \
         "$(jq -r '.outcome // empty' "$_s10a_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-10] opened: no verdict or disposition field" "false" \
@@ -253,7 +253,7 @@ fi
 _s10b_dir="$TEST_TEMP_DIR/spec10b"
 _make_pr_state "$_s10b_dir" "approve" >/dev/null
 _s10b_art="$_s10b_dir/artifacts"
-_s10b_pr="$_s10b_art/pr-result.json"
+_s10b_pr="$_s10b_art/pr-output.json"
 
 _stub_git_existing_pr
 set +e
@@ -262,10 +262,10 @@ _s10b_rc=$?
 set +e
 _unstub
 
-assert_file_exists "[SPEC-10] updated: pr-result.json written" "$_s10b_pr"
+assert_file_exists "[SPEC-10] updated: pr-output.json written" "$_s10b_pr"
 if [[ -f "$_s10b_pr" ]]; then
-    assert_eq "[SPEC-10] updated: result_contract is 3" "3" \
-        "$(jq -r '.result_contract // empty' "$_s10b_pr" 2>/dev/null || true)"
+    assert_eq "[SPEC-10] updated: output version is 1 (#2754)" "1" \
+        "$(jq -r '.output // empty' "$_s10b_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-10] updated: outcome is pass" "pass" \
         "$(jq -r '.outcome // empty' "$_s10b_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-10] updated: no verdict or disposition field" "false" \
@@ -288,7 +288,7 @@ _make_pr_state "$_s11b_dir" >/dev/null   # no review_verdict arg → no review r
 _s11b_art="$_s11b_dir/artifacts"
 # The retired review stage's file on disk authorises nothing (#2364).
 printf '{"schema_version":1,"verdict":"approve","summary":"ok"}\n' > "$_s11b_art/review.json"
-_s11b_pr="$_s11b_art/pr-result.json"
+_s11b_pr="$_s11b_art/pr-output.json"
 
 _stub_git_pass
 set +e
@@ -297,10 +297,10 @@ _s11b_rc=$?
 set +e
 _unstub
 
-assert_file_exists "[SPEC-11] no-review-signal: pr-result.json written" "$_s11b_pr"
+assert_file_exists "[SPEC-11] no-review-signal: pr-output.json written" "$_s11b_pr"
 if [[ -f "$_s11b_pr" ]]; then
-    assert_eq "[SPEC-11] no-review-signal: result_contract is 3" "3" \
-        "$(jq -r '.result_contract // empty' "$_s11b_pr" 2>/dev/null || true)"
+    assert_eq "[SPEC-11] no-review-signal: output version is 1 (#2754)" "1" \
+        "$(jq -r '.output // empty' "$_s11b_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-11] no-review-signal: outcome is fail (fail-closed refusal)" "fail" \
         "$(jq -r '.outcome // empty' "$_s11b_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-11] no-review-signal: no verdict or disposition field" "false" \
@@ -313,13 +313,13 @@ fi
 assert_eq "[SPEC-11] no-review-signal: rc=0 (not rc=2, the refusal is the outcome)" "0" "$_s11b_rc"
 
 # ─── SPEC-12: error paths — branch-is-main, push failure, gh failure ─────────
-print_test_section "SPEC-12: error paths — result_contract:2, verdict=error, disposition, reason; rc=1 not rc=2"
+print_test_section "SPEC-12: error paths — output: 1, verdict=error, disposition, reason; rc=1 not rc=2"
 
 # branch is main
 _s12a_dir="$TEST_TEMP_DIR/spec12a"
 _make_pr_state "$_s12a_dir" "approve" >/dev/null
 _s12a_art="$_s12a_dir/artifacts"
-_s12a_pr="$_s12a_art/pr-result.json"
+_s12a_pr="$_s12a_art/pr-output.json"
 
 _stub_git_main
 set +e
@@ -328,10 +328,10 @@ _s12a_rc=$?
 set +e
 _unstub
 
-assert_file_exists "[SPEC-12] branch-is-main: pr-result.json written" "$_s12a_pr"
+assert_file_exists "[SPEC-12] branch-is-main: pr-output.json written" "$_s12a_pr"
 if [[ -f "$_s12a_pr" ]]; then
-    assert_eq "[SPEC-12] branch-is-main: result_contract is 3" "3" \
-        "$(jq -r '.result_contract // empty' "$_s12a_pr" 2>/dev/null || true)"
+    assert_eq "[SPEC-12] branch-is-main: output version is 1 (#2754)" "1" \
+        "$(jq -r '.output // empty' "$_s12a_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-12] branch-is-main: did not finish (outcome neither pass nor fail)" "true" \
         "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s12a_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-12] branch-is-main: no verdict or disposition field" "false" \
@@ -347,7 +347,7 @@ assert_eq "[SPEC-12] branch-is-main: rc=1 (not rc=2)" "1" "$_s12a_rc"
 _s12b_dir="$TEST_TEMP_DIR/spec12b"
 _make_pr_state "$_s12b_dir" "approve" >/dev/null
 _s12b_art="$_s12b_dir/artifacts"
-_s12b_pr="$_s12b_art/pr-result.json"
+_s12b_pr="$_s12b_art/pr-output.json"
 
 _stub_git_push_fail
 set +e
@@ -356,10 +356,10 @@ _s12b_rc=$?
 set +e
 _unstub
 
-assert_file_exists "[SPEC-12] push-failure: pr-result.json written" "$_s12b_pr"
+assert_file_exists "[SPEC-12] push-failure: pr-output.json written" "$_s12b_pr"
 if [[ -f "$_s12b_pr" ]]; then
-    assert_eq "[SPEC-12] push-failure: result_contract is 3" "3" \
-        "$(jq -r '.result_contract // empty' "$_s12b_pr" 2>/dev/null || true)"
+    assert_eq "[SPEC-12] push-failure: output version is 1 (#2754)" "1" \
+        "$(jq -r '.output // empty' "$_s12b_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-12] push-failure: did not finish (outcome neither pass nor fail)" "true" \
         "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s12b_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-12] push-failure: no verdict or disposition field" "false" \
@@ -375,7 +375,7 @@ assert_eq "[SPEC-12] push-failure: rc=1 (not rc=2)" "1" "$_s12b_rc"
 _s12c_dir="$TEST_TEMP_DIR/spec12c"
 _make_pr_state "$_s12c_dir" "approve" >/dev/null
 _s12c_art="$_s12c_dir/artifacts"
-_s12c_pr="$_s12c_art/pr-result.json"
+_s12c_pr="$_s12c_art/pr-output.json"
 
 _stub_git_gh_create_fail
 set +e
@@ -384,10 +384,10 @@ _s12c_rc=$?
 set +e
 _unstub
 
-assert_file_exists "[SPEC-12] gh-failure: pr-result.json written" "$_s12c_pr"
+assert_file_exists "[SPEC-12] gh-failure: pr-output.json written" "$_s12c_pr"
 if [[ -f "$_s12c_pr" ]]; then
-    assert_eq "[SPEC-12] gh-failure: result_contract is 3" "3" \
-        "$(jq -r '.result_contract // empty' "$_s12c_pr" 2>/dev/null || true)"
+    assert_eq "[SPEC-12] gh-failure: output version is 1 (#2754)" "1" \
+        "$(jq -r '.output // empty' "$_s12c_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-12] gh-failure: did not finish (outcome neither pass nor fail)" "true" \
         "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s12c_pr" 2>/dev/null || true)"
     assert_eq "[SPEC-12] gh-failure: no verdict or disposition field" "false" \

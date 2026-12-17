@@ -31,7 +31,7 @@ _wire() { printf '\n\nDSWIRE: proposed — the wiring\ntype: wiring\nfiles: %s' 
 
 # ── TC-1: no design records: no SPEC, non-zero exit ──────────────────────────
 set +e
-tc1_out="$(acceptance_list_spec_ids "$WORK_DIR/no-design-records.json")"; tc1_rc=$?
+tc1_out="$(acceptance_list_spec_ids "$WORK_DIR/no-design-output.json")"; tc1_rc=$?
 set -e
 assert_eq "TC-1: absent design records return non-zero" "1" "$tc1_rc"
 assert_eq "TC-1: absent design records produce empty stdout" "" "$tc1_out"

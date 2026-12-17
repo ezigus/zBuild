@@ -57,8 +57,8 @@ _card() {
     {
         printf 'id: v\nname: v\nkind: tool\nversion: 0.0.1\n'
         [[ -n "$2" ]] && printf '%s\n' "$2"
-        printf 'provides:\n  result_contract: 3\nhooks:\n  run: x_run\noutputs:\n'
-        printf '  - id: v_result\n    path: ${artifact_dir}/v-result.json\n    type: json\n    required: true\n    primary: true\n'
+        printf 'provides:\n  output: 1\nhooks:\n  run: x_run\noutputs:\n'
+        printf '  - id: v_result\n    path: ${artifact_dir}/v-output.json\n    type: json\n    required: true\n    primary: true\n'
         [[ -n "$3" ]] && printf '%s\n' "$3"
     } > "$1/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$1/plugin.sh"
@@ -125,7 +125,7 @@ outputs:
     topic: change
     description: the suite's result
   - id: tt_check_result
-    path: ${artifact_dir}/tt-check-result.json
+    path: ${artifact_dir}/tt-check-output.json
     type: json
     required: false
     topic: tests
@@ -135,7 +135,7 @@ zb_test_stage_of "$PROOT/tool/tt-test/manifest.yaml"
 printf 'x_run() { return 0; }\n' > "$PROOT/tool/tt-test/plugin.sh"
 init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 stage_result_write "$ART/tt-results.json" fail fixture
-stage_result_write "$ART/tt-check-result.json" fail fixture
+stage_result_write "$ART/tt-check-output.json" fail fixture
 _update_stage_status "$STATE/pipeline-state.json" tt-test complete
 _zbuild_state_set_stage_verdict "$STATE/pipeline-state.json" tt-test fail
 _consumer() {   # _consumer <name> <topic>...
@@ -156,12 +156,12 @@ _TPL_STAGES=(tt-test tt-req tt-code tt-both)
 _pw() { local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
         _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "$TEST_TEMP_DIR" "$ZBUILD_STAGES_ROOT/$1.yaml"; }
 pw_req="$(_pw tt-req)"; pw_code="$(_pw tt-code)"; pw_both="$(_pw tt-both)"
-assert_contains "[C4] a non-primary output reaches a stage that takes its topic" "$pw_req" "$ART/tt-check-result.json"
+assert_contains "[C4] a non-primary output reaches a stage that takes its topic" "$pw_req" "$ART/tt-check-output.json"
 assert_not_contains "[C4] … and the primary (untaken) output does not" "$pw_req" "$ART/tt-results.json"
 assert_contains "[C4] the primary output reaches a stage that takes its topic" "$pw_code" "$ART/tt-results.json"
-assert_not_contains "[C4] an untaken output never reaches a stage" "$pw_code" "$ART/tt-check-result.json"
+assert_not_contains "[C4] an untaken output never reaches a stage" "$pw_code" "$ART/tt-check-output.json"
 assert_eq "[C4] a stage that takes both sees each output once" "1|1" \
-    "$(grep -c 'tt-check-result.json' <<<"$pw_both")|$(grep -c 'tt-results.json' <<<"$pw_both")"
+    "$(grep -c 'tt-check-output.json' <<<"$pw_both")|$(grep -c 'tt-results.json' <<<"$pw_both")"
 
 print_test_section "C5: the shipped stages state their contract"
 _card_gaps() {   # every take with no for:, every topic'd output with no description:

@@ -25,7 +25,7 @@ zb_reader_load change; zb_reader_load test; zb_reader_load issue-text
 # _test_records_write <stage> <artifact_dir> <result_json> — the try's failures
 # (the result's data.failures, and _TEST_FP_FINDINGS / _TEST_SLOW_FINDINGS
 # with the file each is about in _TEST_FP_FILES / _TEST_SLOW_FILES) set against
-# <artifact_dir>/test-records.json in one write. Each failure is one record,
+# <artifact_dir>/test-output.json in one write. Each failure is one record,
 # matched by its file (or id), its check and, for a check text a file prints more than
 # once, which of them it is: one no record holds is new; one held keeps its id
 # and its why (quote) is the current one; a closed one is raised anew. A record
@@ -44,7 +44,7 @@ zb_reader_load change; zb_reader_load test; zb_reader_load issue-text
 # closed only on a try the check ran on (_TEST_AG_RAN=1). Rc of the write; a
 # try with nothing to change writes nothing.
 _test_records_write() {
-    local stage="$1" art="$2" out="$3" rec="$2/test-records.json" ops _i
+    local stage="$1" art="$2" out="$3" rec="$2/test-output.json" ops _i
     local own="" fpchk="" slowtimed="" _f; local -a cur=(--arg cur '{}')
     # Its ids start with the prefix of the stage it writes for (ADR-078).
     local _tsf="" _tpx=""; zb_stage_file_of_v _tsf "$stage"; zb_id_prefix_v _tpx "$_tsf"
@@ -137,7 +137,8 @@ _test_records_write() {
       # A file that is not a records file is the library'"'"'s to name: read as
       # none here, the write then refuses it, saying why.
       | ($cur | fromjson? // null) as $doc
-      | ($read == "1" and ($doc == null or ($doc | type) != "object" or ($doc.records | type) != "array")) as $bad
+      # #2754: a file with only its verdict has no records part yet: none.
+      | ($read == "1" and ($doc == null or ($doc | type) != "object" or (($doc.records // []) | type) != "array")) as $bad
       | (if $bad then [] else [($doc // {}).records // [] | .[] | objects] end) as $have
       | def fileof: ((.fields | objects | .files | arrays | .[0]) // (.fields | objects | .about)) // "";
         def checkof: (.fields | objects | .check) // "";
@@ -187,7 +188,9 @@ _test_records_write() {
          else empty end) ]
       # A file that is no records file is still given to the write, which
       # refuses it: never taken as nothing to change.
-      | if $bad then "BAD \(tojson)" else tojson end')" || { _n=$?; (( _n == 7 )) && return 2; return 3; }
+      | if $bad then "BAD \(tojson)" else tojson end')" || { _n=$?; (( _n == 7 )) && return 2
+        # #2754: the result is the records file; one jq cannot read is the library's to refuse.
+        [[ "$out" != "$rec" ]] || zb_rec_apply "$rec" "$stage" "[]" > /dev/null || return; return 3; }
     if [[ "$ops" == "BAD "* ]]; then ops="${ops#BAD }"
     elif [[ "$ops" == "[]" ]]; then return 0; fi
     zb_rec_apply "$rec" "$stage" "$ops" > /dev/null

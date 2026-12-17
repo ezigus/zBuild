@@ -88,7 +88,8 @@ declare -gA _IR_PRODUCER=()   # output_id → producing stage
 declare -gA _IR_PATHS=()      # output_id → newline-joined resolved paths
 declare -ga _IR_ORDER=()      # the output ids, nearest stage first: the index's order (ADR-055)
 declare -gA _IR_FORMAT=()                   # output_id → the producer's declared format (#1895)
-declare -gA _IR_TYPE=()                     # output_id → the producer's declared type (records.json@2 …)
+declare -gA _IR_TYPE=()                     # output_id → the producer's declared type (stage-output.json@1 …)
+declare -gA _IR_RECOUT=()                  # output_id → 1: a records file (the one output file of a stage that creates records, #2754)
 _IR_RECORDS=""                              # the last index's records files, a path a line (audit B: F29)
 _IR_INPUT_PATHS=""                          # the last index's inputs, a path a line (audit D2/D3)
 # Memo key. Building the index costs one `find` per stage (resolve_stage_plugin),
@@ -132,7 +133,7 @@ _inputs_build_producer_index() {
     key="${plugins_root}|${ZBUILD_STAGES_ROOT:-}|${state_dir}|${flow}"
     [[ "$key" == "$_IR_INDEX_KEY" ]] && return 0
     _IR_INDEX_KEY="$key"
-    _IR_PRODUCER=(); _IR_PATHS=(); _IR_ORDER=(); _IR_FORMAT=(); _IR_TYPE=(); _IR_READERS=""; _IR_READERS_TSV=""
+    _IR_PRODUCER=(); _IR_PATHS=(); _IR_ORDER=(); _IR_FORMAT=(); _IR_TYPE=(); _IR_RECOUT=(); _IR_READERS=""; _IR_READERS_TSV=""
     declare -F zb_manifest_records_reader_v >/dev/null 2>&1 || source "$_ZBUILD_IR_ROOT/scripts/lib/manifest-records.sh"
     local stage manifest out_id out_path paths _rrel _rcr _rk _rp
     while IFS= read -r stage; do
@@ -152,7 +153,9 @@ _inputs_build_producer_index() {
         # Each output's declared format and type, in one read in this shell
         # (no process): the index lists the records files by type, never by
         # a file name.
-        local -A _fmts=() _typs=(); local _orow="" _oi _op _ot _orq _opr _ofm; local -a _sids=()
+        local -A _fmts=() _typs=(); local _orow="" _oi _op _ot _orq _opr _ofm _ocr=""; local -a _sids=()
+        # #2754: its one output file holds records when it creates a kind.
+        zb_manifest_records_v _ocr "$manifest" creates 2>/dev/null || _ocr=""
         _registry_output_rows_v _orow "$manifest" 2>/dev/null || _orow=""
         while IFS=$'\x1f' read -r _oi _op _ot _orq _opr _ofm; do
             [[ -n "$_oi" ]] && { _typs[$_oi]="$_ot"; _fmts[$_oi]="$_ofm"; }
@@ -172,6 +175,7 @@ _inputs_build_producer_index() {
             # one read (_registry_output_rows_v), not one read per output.
             _IR_FORMAT["$out_id"]="${_fmts[$out_id]:-}"
             _IR_TYPE["$out_id"]="${_typs[$out_id]:-}"
+            [[ -n "$_ocr" && "${_typs[$out_id]:-}" == stage-output.json@1 ]] && _IR_RECOUT["$out_id"]=1
         done <<< "$_orow"
         # Nearest stage first: a reader's first match is the latest word.
         _IR_ORDER=(${_sids[@]+"${_sids[@]}"} ${_IR_ORDER[@]+"${_IR_ORDER[@]}"})
@@ -211,7 +215,7 @@ _inputs_resolve_stage_v() {
             # and is left out without a word; only a broken one is announced.
             # A records file is listed even when empty or damaged: its reader
             # stops the stage naming it, never reads it as no records (audit B).
-            [[ -n "$line" && -e "$line" && "${_IR_TYPE[$id]:-}" == records.json@2 ]] && recs+="${line}"$'\n'
+            [[ -n "$line" && -e "$line" && -n "${_IR_RECOUT[$id]:-}" ]] && ! _inputs_verdict_only "$line" && recs+="${line}"$'\n'
             [[ -n "$line" && -s "$line" ]] || continue
             if _inputs_damaged "$line" "$id" "$state_dir/runtime/form-ok"; then
                 if declare -F eb_emit_event >/dev/null 2>&1; then

@@ -98,7 +98,7 @@ calls:
   main: [read-files, edit-files]
 outputs:
   - id: pa_agent_result
-    path: ${artifact_dir}/pa-agent-result.json
+    path: ${artifact_dir}/pa-agent-output.json
     type: json
     required: true
     primary: true

@@ -97,7 +97,7 @@ review_lens_run() {
     # Its files are its stage's (ADR-078 §4); config.lens picks only its charter.
     local stage="${1:-${ZBUILD_CURRENT_STAGE:-review-lens}}" lens; lens="$(_review_lens_id)"
     if [[ -z "$lens" ]]; then
-        _review_lens_write_result "$artifact_dir/$stage.json" misconfigured "the stage $1 names no lens (config.lens in its stage file), so it reviewed nothing"
+        _review_lens_write_result "$artifact_dir/$stage-output.json" misconfigured "the stage $1 names no lens (config.lens in its stage file), so it reviewed nothing"
         return 0
     fi
 
@@ -108,13 +108,13 @@ review_lens_run() {
         "$lens" \
         "$(earlier_scope_manifest "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)" \
         "$(earlier_change_patch "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)" \
-        "$artifact_dir/$stage.json" \
+        "$artifact_dir/$stage-output.json" \
         "$artifact_dir"
 }
 
 # Inner implementation — unit-testable with explicit paths.
 # Args: $1=lens  $2=scope_manifest  $3=the round's patch, read only when no
-#       starting commit is known  $4=out lens-<name>.json
+#       starting commit is known  $4=out lens-<name>-output.json (its verdict, then its records; #2754)
 #       $5=(optional) artifact dir for the intermediate redacted prompt
 _review_lens_run_inner() {
     local IFS=$' \t\n'   # item lists split on blanks, whatever the caller's IFS
@@ -127,7 +127,7 @@ _review_lens_run_inner() {
         return 1
     fi
     mkdir -p "$artifact_dir"
-    local summary="${out%.json}-summary.md" rec="${out%.json}-records.json" px="" by="" sf=""
+    local summary="${out%-output.json}-summary.md" rec="$out" px="" by="" sf=""
     _rl_prefix_v px "$lens"; _rl_by_v by "$lens"; _rl_stage_file_v sf "$lens"
     # Its stage file is what the router, its personas and its calls read too.
     [[ -n "$sf" ]] && local -x ZBUILD_STAGE_FILE="$sf"

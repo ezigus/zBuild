@@ -45,7 +45,7 @@ _bstep_find() { _BUILD_STEP_FINDINGS+=("$1"); _BUILD_STEP_ABOUT+=("${2:-}"); }
 # its check call could not run (ADR-072 §3: it fails closed); _BUILD_STEP_RC 130
 # when that call was interrupted.
 _build_steps_check() {
-    local repo="${1%/}" ad="${2%/}" tier="${3:-T2}" rec="${2%/}/build-records.json" n sid cid st txt q cur base="" qf qt _jqs_path _jqs_txt
+    local repo="${1%/}" ad="${2%/}" tier="${3:-T2}" rec="${2%/}/build-output.json" n sid cid st txt q cur base="" qf qt _jqs_path _jqs_txt
     _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_RC=0 _BUILD_STEP_DISP="" _BUILD_STEP_RAN=1 _BUILD_STEP_VAL=0
     _BUILD_TRACE_PRE="" _BUILD_TRACE_PRE_FOR=""
     local count=${#_BUILD_STEP_DESC[@]}
@@ -279,7 +279,7 @@ _build_change_digests() {
 # status (holds) or finding stands on each; one of its findings it does not raise
 # again is closed.
 _build_steps_judge() {
-    local repo="$1" ad="${2%/}" tier="$3" rec="${2%/}/build-records.json" n sid ids="" list="" msg view framed rc=0 w l capped="" changed=""
+    local repo="$1" ad="${2%/}" tier="$3" rec="${2%/}/build-output.json" n sid ids="" list="" msg view framed rc=0 w l capped="" changed=""
     shift 3
     # One jq (ADR-065): each step's change record, then build's open findings of this check.
     local -A _bsj_cid=(); local vids="" _k _v

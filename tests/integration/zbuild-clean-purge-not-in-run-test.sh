@@ -3,7 +3,7 @@
 #
 # SPEC-4: ZBUILD_TEARDOWN_SCOPE is never `purge` inside the EXIT-trap teardown
 #         invocation (the runner always pins scope=release).
-# SPEC-6: teardown-result.json records scope=release for a run-path teardown
+# SPEC-6: release-output.json records scope=release for a run-path teardown
 #         dispatch (verifying purge cannot propagate from ambient env).
 set -euo pipefail
 
@@ -110,11 +110,11 @@ _captured_scope2=""
 assert_eq "[SPEC-4] ambient purge cannot override runner-exported release scope" \
     "release" "$_captured_scope2"
 
-# ─── SPEC-6: teardown-result.json records scope=release ──────────────────────
-# GUARD: the teardown plugin writes teardown-result.json; when scope=release the
+# ─── SPEC-6: release-output.json records scope=release ──────────────────────
+# GUARD: the teardown plugin writes release-output.json; when scope=release the
 # cleanup hooks receive scope=release. Verify this is reflected in the result
 # file's data.targets entries (outcome=ok means the hook ran with the given scope).
-print_test_section "SPEC-6: teardown-result.json data reflects scope=release dispatch"
+print_test_section "SPEC-6: release-output.json data reflects scope=release dispatch"
 
 _spec6_state_dir="$TEST_TEMP_DIR/spec6-state"
 _spec6_artifacts="$_spec6_state_dir/artifacts"
@@ -147,10 +147,10 @@ printf '{"stage_statuses":{"spec6-ok":"complete"}}' \
     teardown_run "teardown" "$_spec6_state_dir/pipeline-state.json" >/dev/null 2>&1
 ) || true
 
-_spec6_result="$_spec6_artifacts/teardown-result.json"
+_spec6_result="$_spec6_artifacts/release-output.json"
 if [[ -f "$_spec6_result" ]]; then
     _spec6_verdict="$(jq -r '.outcome // empty' "$_spec6_result" 2>/dev/null || true)"
-    assert_eq "[SPEC-6] teardown-result.json outcome=pass for scope=release run (#2366)" \
+    assert_eq "[SPEC-6] release-output.json outcome=pass for scope=release run (#2366)" \
         "pass" "$_spec6_verdict"
 
     _spec6_outcome="$(jq -r '.data.targets[] | select(.stage=="spec6-ok") | .outcome' \
@@ -158,7 +158,7 @@ if [[ -f "$_spec6_result" ]]; then
     assert_eq "[SPEC-6] stage outcome=ok confirms scope=release dispatch succeeded" \
         "ok" "$_spec6_outcome"
 else
-    assert_fail "[SPEC-6] teardown-result.json written for scope=release run" \
+    assert_fail "[SPEC-6] release-output.json written for scope=release run" \
         "file missing: $_spec6_result"
 fi
 

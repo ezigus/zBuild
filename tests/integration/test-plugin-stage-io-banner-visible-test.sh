@@ -65,7 +65,7 @@ source "$PLUGIN_DIR/plugin.sh"
 
 print_test_section "1. capture_stage_io banner from test subshell is visible in test_output"
 
-OUT_JSON="$ARTIFACT_DIR/test-results.json"
+OUT_JSON="$ARTIFACT_DIR/test-output.json"
 
 # Build a test_cmd that:
 #   1. Stubs `template_stage_io_dests` so stage-io emits to stdout.
@@ -81,9 +81,9 @@ BANNER_CMD='set +e; template_stage_io_dests() { printf "stdout\n"; }; export -f 
 _test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$OUT_JSON" "$BANNER_CMD" \
     >"$TEST_TEMP_DIR/out" 2>"$TEST_TEMP_DIR/err" || true
 
-assert_file_exists "test-results.json written" "$OUT_JSON"
+assert_file_exists "test-output.json written" "$OUT_JSON"
 
-captured="$(jq -r '.test_output' "$OUT_JSON" 2>/dev/null || echo "")"
+captured="$(jq -r '.data.test_output' "$OUT_JSON" 2>/dev/null || echo "")"
 
 # Sanity: test_cmd actually ran.
 case "$captured" in

@@ -1,6 +1,6 @@
 # ADR-047 — Stage-agnostic pipeline mechanics (the mechanics name no stage)
 
-**Status:** Accepted (2026-07-08); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages).; amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; stages that run at once are a map); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
+**Status:** Accepted (2026-07-08); amended 2026-12-17 (#2754: a stage is a plugin that says provides.output); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages).; amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; stages that run at once are a map); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
 **Amends:**
 - ADR-013 (canonical-stage list — demoted from an engine-owned closed enumeration to a manifest-derived registry/lint artifact; membership + order are re-expressed as fail-closed, manifest-derived load-time preflights)
 - ADR-019 (fail-closed — re-expressed generically: an unresolved leaf or an unsatisfied upstream-input **errors at load**, for any repo's stages)
@@ -227,3 +227,9 @@ Superseded: `exit_when` convergence as a flow decision (§1) and as a mechanic c
 ## Amendment 2026-12-13 (ADR-078: stage files)
 
 A map lists stage names (`elements: [lens-security, …]`) and runs each as itself; it maps no value (`over:`, `as:` refused) and an element carries no settings of its own (`persona:` refused). What the template sets on a map (`fail_on`, `router`, `io`, `timeout_s`) is set on each stage it lists. A member's row on the status comment names its stage. Enforced by `tests/unit/stage-files-test.sh` SF9, SF10; `tests/integration/map-members-reported-test.sh` MR1; `tests/integration/call-limits-agree-test.sh` CL4.
+
+## Amendment 2026-12-17 (#2754) — a stage is a plugin that says provides.output
+
+§5's lint scope is derived from `provides.output` (ADR-054 §5, amended 2026-12-17), which replaces `provides.result_contract`: a manifest that writes a stage's one output file says `output: 1`. The scope is otherwise as §5 says.
+
+Enforced by: `tests/unit/lint-contract-test.sh` TC-5 (a plugin that writes no stage output is not linted); `tests/unit/lint-contract-scope-derivation-test.sh`

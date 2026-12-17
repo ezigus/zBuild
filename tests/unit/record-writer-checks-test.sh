@@ -43,7 +43,7 @@ print_test_header "a writing call cannot judge its own records (#2678)"
 setup_test_env "record-writer-checks"
 export ZBUILD_RUN_ID="writer-checks" ZBUILD_STAGE_TRY=1
 
-BU="$TEST_TEMP_DIR/build-records.json"
+BU="$TEST_TEMP_DIR/build-output.json"
 _c1="" _f1=""
 zb_rec_new_v _c1 "$BU" build change BUTRAP "release the lock in the trap" '{"step":"DSSTEP-1"}'
 zb_rec_new_v _f1 "$BU" build finding BUCHCK "step DSSTEP-1 is not done" '{"type":"own-check","check":"validator:step","about": "'"$_c1"'", "fix": "change"}'

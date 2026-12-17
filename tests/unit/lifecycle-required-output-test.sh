@@ -140,12 +140,12 @@ assert_eq "[SPEC-5] empty_diff_legitimate still fails an ABSENT output (rc 1)" "
 
 # ── SPEC-6/7: the real build manifest, not a fixture ──────────────────────────
 # Production check: build declares empty_diff_legitimate and two required
-# outputs — diff.patch (non-primary, legitimately empty) and build-summary.json
+# outputs — diff.patch (non-primary, legitimately empty) and build-output.json
 # (primary). The empty diff must pass; an empty summary must not.
 BUILD_PLUGIN="$REPO_ROOT/plugins/agent/build"
 if [[ -f "$BUILD_PLUGIN/manifest.yaml" ]]; then
     : > "$STATE_DIR/artifacts/diff.patch"
-    echo '{"verdict":"pass"}' > "$STATE_DIR/artifacts/build-summary.json"
+    echo '{"output":1,"outcome":"pass","reason":"built"}' > "$STATE_DIR/artifacts/build-output.json"   # #2754: a verdict
     # ADR-055 §9 (#2000): build now declares a required summary output too.
     printf '## build — pass\n\n- staged by fixture\n' > "$STATE_DIR/artifacts/build-summary.md"
     set +e
@@ -154,12 +154,12 @@ if [[ -f "$BUILD_PLUGIN/manifest.yaml" ]]; then
     set -e
     assert_eq "[SPEC-6] real build plugin: empty diff.patch + written summary passes" "0" "$rc"
 
-    : > "$STATE_DIR/artifacts/build-summary.json"
+    : > "$STATE_DIR/artifacts/build-output.json"
     set +e
     scan_plugin_outputs "$BUILD_PLUGIN" "$STATE_FILE" build 2>/dev/null
     rc=$?
     set -e
-    assert_eq "[SPEC-7] real build plugin: zero-byte primary build-summary.json fails" "1" "$rc"
+    assert_eq "[SPEC-7] real build plugin: zero-byte primary build-output.json fails" "1" "$rc"
 
     # [SPEC-11] (#1832, ADR-054 §6): lifecycle enforcement accepts verdict=fail (the new
     # encoding for inert_build). scan_plugin_outputs checks artifact presence, not verdict
@@ -167,7 +167,7 @@ if [[ -f "$BUILD_PLUGIN/manifest.yaml" ]]; then
     # so this is a guard: primary artifact present with any non-empty verdict JSON passes.
     # shellcheck source=../../scripts/lib/stage-result.sh
     source "$REPO_ROOT/scripts/lib/stage-result.sh"
-    stage_result_write "$STATE_DIR/artifacts/build-summary.json" broken "inert build" \
+    stage_result_write "$STATE_DIR/artifacts/build-output.json" broken "inert build" \
         '{"build_kind":"inert_build"}' >/dev/null
     set +e
     scan_plugin_outputs "$BUILD_PLUGIN" "$STATE_FILE" build 2>/dev/null
@@ -195,7 +195,7 @@ assert_eq "[SPEC-10] 'primary: True' still counts as primary (zero-byte rejected
 # lens-<lens>.json; the scan reads that file, so a missing one fails the stage.
 LENS_PLUGIN="$REPO_ROOT/plugins/agent/review-lens"
 if [[ -f "$LENS_PLUGIN/manifest.yaml" ]]; then
-    echo '{"lens":"security"}' > "$STATE_DIR/artifacts/lens-security.json"
+    echo '{"output":1,"outcome":"pass","reason":"nothing found","data":{"lens":"security"}}' > "$STATE_DIR/artifacts/lens-security-output.json"   # #2754
     # ADR-055 §9 (#2000): the lens summary is the stage's too (lens-security,
     # ADR-078: each lens a stage with its own file).
     printf '## lens-security — pass\n\n- staged by fixture\n' \
@@ -207,7 +207,7 @@ if [[ -f "$LENS_PLUGIN/manifest.yaml" ]]; then
     assert_eq "[SPEC-8] the real lens-security stage: its outputs present, it passes" "0" "$rc"
 
     # The same stage, its artifact absent → still fails (enforcement real).
-    rm -f "$STATE_DIR/artifacts/lens-security.json"
+    rm -f "$STATE_DIR/artifacts/lens-security-output.json"
     set +e
     scan_plugin_outputs "$LENS_PLUGIN" "$STATE_FILE" lens-security 2>/dev/null
     rc=$?

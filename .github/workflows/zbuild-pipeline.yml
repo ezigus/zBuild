@@ -339,15 +339,15 @@ jobs:
           # finding a different scratch copy).
           persist_result=""
           if [[ -n "${ZBUILD_STATE_DIR:-}" && -d "${ZBUILD_STATE_DIR:-}" ]]; then
-            if [[ -f "$ZBUILD_STATE_DIR/artifacts/persist-result.json" ]]; then
-              persist_result="$ZBUILD_STATE_DIR/artifacts/persist-result.json"
+            if [[ -f "$ZBUILD_STATE_DIR/artifacts/persist-output.json" ]]; then
+              persist_result="$ZBUILD_STATE_DIR/artifacts/persist-output.json"
             else
               persist_result="$(find "$ZBUILD_STATE_DIR" -type d \( -name 'restored-artifacts' -o -name 'scratch' \) -prune -o \
-                            -name 'persist-result.json' -print -quit 2>/dev/null || true)"
+                            -name 'persist-output.json' -print -quit 2>/dev/null || true)"
             fi
           fi
           if [[ -z "$persist_result" ]]; then
-            echo "::notice::no persist-result.json — run ended before the persist stage; pushing as backstop"
+            echo "::notice::no persist-output.json — run ended before the persist stage; pushing as backstop"
             "$HOME/.local/bin/zbuild" persist --push || true
           else
             pushed="$(jq -r '.data.pushed // false' "$persist_result" 2>/dev/null || echo false)"
@@ -446,7 +446,7 @@ jobs:
           printf 'claim_left=%s\n' "$left" >> "$GITHUB_OUTPUT"
 
       - name: Surface persist result
-        # #1921/#1966: persist-result.json records WHY a snapshot was skipped,
+        # #1921/#1966: persist-output.json records WHY a snapshot was skipped,
         # failed or pushed — but it lives inside the artifact zip, so the outcome
         # was invisible without downloading it. Rendering it here means CI and a
         # local run report the SAME artifact, rather than CI annotating a push of
@@ -466,18 +466,18 @@ jobs:
           # finding a different scratch copy).
           result_file=""
           if [[ -n "${ZBUILD_STATE_DIR:-}" && -d "${ZBUILD_STATE_DIR:-}" ]]; then
-            if [[ -f "$ZBUILD_STATE_DIR/artifacts/persist-result.json" ]]; then
-              result_file="$ZBUILD_STATE_DIR/artifacts/persist-result.json"
+            if [[ -f "$ZBUILD_STATE_DIR/artifacts/persist-output.json" ]]; then
+              result_file="$ZBUILD_STATE_DIR/artifacts/persist-output.json"
             else
               result_file="$(find "$ZBUILD_STATE_DIR" -type d \( -name 'restored-artifacts' -o -name 'scratch' \) -prune -o \
-                            -name 'persist-result.json' -print -quit 2>/dev/null || true)"
+                            -name 'persist-output.json' -print -quit 2>/dev/null || true)"
             fi
           fi
           if [[ -z "$result_file" ]]; then
-            echo "::notice::persist-result.json not found (run ended before the persist stage)"
+            echo "::notice::persist-output.json not found (run ended before the persist stage)"
             exit 0
           fi
-          verdict="$(jq -r '.verdict // empty' "$result_file" 2>/dev/null || true)"
+          verdict="$(jq -r '.outcome // empty' "$result_file" 2>/dev/null || true)"
           snapshot="$(jq -r '.data.snapshot // empty' "$result_file" 2>/dev/null || true)"
           pushed="$(jq -r '.data.pushed // false' "$result_file" 2>/dev/null || true)"
           reason="$(jq -r '.reason // empty' "$result_file" 2>/dev/null || true)"
@@ -504,15 +504,15 @@ jobs:
           # finding a different scratch copy).
           result_file=""
           if [[ -n "${ZBUILD_STATE_DIR:-}" && -d "${ZBUILD_STATE_DIR:-}" ]]; then
-            if [[ -f "$ZBUILD_STATE_DIR/artifacts/hydrate-result.json" ]]; then
-              result_file="$ZBUILD_STATE_DIR/artifacts/hydrate-result.json"
+            if [[ -f "$ZBUILD_STATE_DIR/artifacts/hydrate-output.json" ]]; then
+              result_file="$ZBUILD_STATE_DIR/artifacts/hydrate-output.json"
             else
               result_file="$(find "$ZBUILD_STATE_DIR" -type d \( -name 'restored-artifacts' -o -name 'scratch' \) -prune -o \
-                            -name 'hydrate-result.json' -print -quit 2>/dev/null || true)"
+                            -name 'hydrate-output.json' -print -quit 2>/dev/null || true)"
             fi
           fi
           if [[ -z "$result_file" ]]; then
-            echo "::notice::hydrate-result.json not found (run ended before the hydrate stage)"
+            echo "::notice::hydrate-output.json not found (run ended before the hydrate stage)"
             exit 0
           fi
           status="$(jq -r '.data.status // empty' "$result_file" 2>/dev/null || true)"

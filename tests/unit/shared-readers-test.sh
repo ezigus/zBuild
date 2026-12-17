@@ -73,7 +73,7 @@ LA="$TEST_TEMP_DIR/r5/artifacts"; mkdir -p "$LA"
     _build_steps_check() { _BUILD_STEP_LINES=("DSRDR-1: not needed: the reader already joins it" "DSRTR-1: not needed: the router already does it"); }
     _build_trace_check() { :; }
     # shellcheck disable=SC2034  # read by the summary writer, by dynamic scope
-    { artifact_dir="$LA" output_summary_json="$LA/build-summary.json" terminated_reason=done_sentinel files_changed_count=1 files_changed_json='["a.sh"]' iterations=1; scope_violations=(); }
+    { artifact_dir="$LA" output_summary_json="$LA/build-output.json" terminated_reason=done_sentinel files_changed_count=1 files_changed_json='["a.sh"]' iterations=1; scope_violations=(); }
     _build_write_build_summary >/dev/null 2>&1
 )
 # shellcheck source=../../core/plugin-registry/registry.sh
@@ -81,7 +81,7 @@ source "$REPO_ROOT/core/plugin-registry/registry.sh" 2>/dev/null
 # shellcheck source=../../plugins/agent/review-lens/plugin.sh
 source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" 2>/dev/null
 _ctx="$(ZBUILD_ARTIFACT_DIR="$LA" ZBUILD_STAGE_INPUTS="" artifact_dir="$LA" _rl_context 2>/dev/null)"
-assert_contains "[#2649/R5] (setup) build's summary carries each step's answer" "$(jq -r '.data.steps | join("|")' "$LA/build-summary.json" 2>/dev/null)" "DSRDR-1: not needed: the reader already joins it"
+assert_contains "[#2649/R5] (setup) build's summary carries each step's answer" "$(jq -r '.data.steps | join("|")' "$LA/build-output.json" 2>/dev/null)" "DSRDR-1: not needed: the reader already joins it"
 assert_contains "[#2649/R5] the lens is shown each not-needed reason" "$_ctx" "DSRDR-1: not needed: the reader already joins it"
 assert_contains "[#2649/R5] ...every one" "$_ctx" "DSRTR-1: not needed: the router already does it"
 

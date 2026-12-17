@@ -164,15 +164,15 @@ bash "$DRIVER" >/dev/null 2>/dev/null || true
 
 # Build-summary.json should record > 0 lines added — proof that progress
 # survived across the two tries.
-SUMMARY="$STATE_DIR/artifacts/build-summary.json"
+SUMMARY="$STATE_DIR/artifacts/build-output.json"
 if [[ ! -f "$SUMMARY" ]]; then
-    assert_fail "build-summary.json present" "missing"
+    assert_fail "build-output.json present" "missing"
     print_test_results
     exit 1
 fi
 
-lines_added="$(jq -r '.lines_added' "$SUMMARY" 2>/dev/null || echo 0)"
-files_changed_count="$(jq -r '.files_changed | length' "$SUMMARY" 2>/dev/null || echo 0)"
+lines_added="$(jq -r '.data.lines_added' "$SUMMARY" 2>/dev/null || echo 0)"
+files_changed_count="$(jq -r '.data.files_changed | length' "$SUMMARY" 2>/dev/null || echo 0)"
 verdict="$(jq -r '.outcome' "$SUMMARY" 2>/dev/null || echo error)"
 
 # lines_added must be >= 2 (one line per try, 2 tries)

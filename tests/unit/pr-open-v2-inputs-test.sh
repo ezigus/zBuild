@@ -5,7 +5,7 @@
 # guideline; the result-shape SPECs stay there.
 # SPEC coverage:
 #   [SPEC-14] reads its inputs ONLY via ZBUILD_STAGE_INPUTS; plugin.sh constructs no
-#             plan.json / test-results.json path (#1849; review_report retired, #2368)
+#             plan.json / test-output.json path (#1849; review_report retired, #2368)
 #   [SPEC-31] the PR body's plan goal and test verdict are read from declared inputs
 #             (#2678: the goal is design's title record, the work items its steps)
 set -uo pipefail
@@ -98,7 +98,7 @@ _s14b_body_text="$(cat "$_s14b_body" 2>/dev/null || true)"
 assert_eq "[SPEC-14] no index entry: a plan.json on disk is not read" "0" "$(grep -c "ON-DISK GOAL" <<< "$_s14b_body_text" || true)"
 assert_contains "[SPEC-14] …and the PR was still opened (body captured)" "$_s14b_body_text" "Closes #1849"
 _pr_code="$(grep -v '^[[:space:]]*#' "$REPO_ROOT/plugins/tool/pr-open/plugin.sh")"
-for _f in plan.json test-results.json; do
+for _f in plan.json test-output.json; do
     assert_eq "[SPEC-14] plugin.sh constructs no $_f path" "0" "$(grep -cF "$_f" <<< "$_pr_code" || true)"
 done
 
@@ -113,7 +113,7 @@ mkdir -p "$TEST_TEMP_DIR/elsewhere31/artifacts"
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 ZBUILD_RUN_ID=spec31 ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/elsewhere31/artifacts" $'DSTITL: proposed — INDEXED GOAL\ntype: title\n\nDSONE: proposed — it works\ntype: spec\ntag: code\nrequirements: RQONE-1\nparts: When: it runs\nparts: Then: it works\n\nDSSTEP: proposed — WRITE THE RESULT\ntype: step\nareas: a.sh\nserves: DSONE-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
 zb_test_test_run_output "$TEST_TEMP_DIR/elsewhere31/artifacts" pass 1 0 >/dev/null
-zb_test_stage_index "$_s31_dir/stage-inputs.json" "design_records=$TEST_TEMP_DIR/elsewhere31/artifacts/design-records.json" "test_results=$TEST_TEMP_DIR/elsewhere31/artifacts/test-results.json"
+zb_test_stage_index "$_s31_dir/stage-inputs.json" "design_records=$TEST_TEMP_DIR/elsewhere31/artifacts/design-output.json" "test_results=$TEST_TEMP_DIR/elsewhere31/artifacts/test-output.json"
 _s14b_body="$TEST_TEMP_DIR/spec31-body.txt"
 sed -i.bak "s|spec14b-body.txt|spec31-body.txt|" "$TEST_TEMP_DIR/bin14b/gh"
 ( PATH="$TEST_TEMP_DIR/bin14b:$PATH" \

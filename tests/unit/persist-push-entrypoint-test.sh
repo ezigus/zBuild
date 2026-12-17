@@ -113,7 +113,7 @@ _S4="$TEST_TEMP_DIR/s4"; _seed "$_S4"
 # NOT `// "MISSING"`: jq's alternative operator fires on `false` as well as
 # `null`, so the fallback would fire on exactly the value this asserts.
 _ip="$(jq -r 'if .data|has("identity_present") then (.data.identity_present|tostring) else "MISSING" end' \
-        "$_S4/artifacts/persist-result.json" 2>/dev/null)"
+        "$_S4/artifacts/persist-output.json" 2>/dev/null)"
 assert_eq "[SPEC-4] a run with no identity records identity_present=false" "false" "$_ip"
 
 # #2042: the SPEC says the field DISTINGUISHES two failure kinds. Pinning only
@@ -127,7 +127,7 @@ _S4b="$TEST_TEMP_DIR/s4b"; _seed "$_S4b"
 ( cd "$REPO" && ZBUILD_ISSUE_NUMBER="$_ZB_ID_S4B" ZBUILD_GOAL="" ZBUILD_STATE_DIR="$_S4b" \
     ZBUILD_ARTIFACT_DIR="$_S4b/artifacts" bash "$REPO_ROOT/scripts/zbuild" persist --push ) >/dev/null 2>&1 || true
 _ip_b="$(jq -r 'if .data|has("identity_present") then (.data.identity_present|tostring) else "MISSING" end' \
-    "$_S4b/artifacts/persist-result.json" 2>/dev/null || echo MISSING)"
+    "$_S4b/artifacts/persist-output.json" 2>/dev/null || echo MISSING)"
 assert_eq "[SPEC-4] a run WITH identity records identity_present=true" "true" "$_ip_b"
 assert_eq "[SPEC-4] so the field discriminates rather than being a constant" \
     "1" "$([[ "$_ip" != "$_ip_b" ]] && echo 1 || echo 0)"
@@ -136,7 +136,7 @@ _S5="$TEST_TEMP_DIR/s5"; _seed "$_S5"
 ( cd "$REPO" && ZBUILD_ISSUE_NUMBER=$_ZB_ID3 ZBUILD_STATE_DIR="$_S5" \
     ZBUILD_ARTIFACT_DIR="$_S5/artifacts" bash "$REPO_ROOT/scripts/zbuild" persist --push ) >/dev/null 2>&1 || true
 _ip2="$(jq -r 'if .data|has("identity_present") then (.data.identity_present|tostring) else "MISSING" end' \
-        "$_S5/artifacts/persist-result.json" 2>/dev/null)"
+        "$_S5/artifacts/persist-output.json" 2>/dev/null)"
 assert_eq "[SPEC-5] an issue run records identity_present=true" "true" "$_ip2"
 
 # ─── [SPEC-6][guard] CI owns no push of its own ────────────────────────────
@@ -223,7 +223,7 @@ fi
 
 # ─── [SPEC-9][guard] the backstop never hands find an empty path ───────────
 # `find "" -name …` is a path error: it exits non-zero, `2>/dev/null || true`
-# swallows it, the result reads as "no persist-result.json", and the backstop
+# swallows it, the result reads as "no persist-output.json", and the backstop
 # then pushes UNCONDITIONALLY — breaking the exactly-once guarantee on a healthy
 # run that already pushed.
 print_test_section "[SPEC-9][guard] no unguarded find on ZBUILD_STATE_DIR"
@@ -256,7 +256,7 @@ _rc=0
     bash "$REPO_ROOT/scripts/zbuild" persist --push ) >/dev/null 2>&1 || _rc=$?
 assert_exit_code "[SPEC-10] the backstop still exits 0" "0" "$_rc"
 assert_eq "[SPEC-10] the state file's issue IS the identity" "true" \
-    "$(jq -r '.data.identity_present | tostring' "$_S10/artifacts/persist-result.json" 2>/dev/null)"
+    "$(jq -r '.data.identity_present | tostring' "$_S10/artifacts/persist-output.json" 2>/dev/null)"
 if git -C "$ORIGIN" rev-parse --verify --quiet "refs/heads/zbuild/state/issue-$_ZB_ID5" >/dev/null 2>&1; then
     assert_pass "[SPEC-10] and that issue's state branch reached origin"
 else
@@ -282,7 +282,7 @@ jq -n '{schema_version:1, issue:0, goal:null}' > "$_S10n/pipeline-state.json"
     ZBUILD_STATE_DIR="$_S10n" ZBUILD_ARTIFACT_DIR="$_S10n/artifacts" \
     bash "$REPO_ROOT/scripts/zbuild" persist --push ) >/dev/null 2>&1 || true
 assert_eq "[SPEC-10] a state file with neither issue nor goal is still no identity" "false" \
-    "$(jq -r '.data.identity_present | tostring' "$_S10n/artifacts/persist-result.json" 2>/dev/null)"
+    "$(jq -r '.data.identity_present | tostring' "$_S10n/artifacts/persist-output.json" 2>/dev/null)"
 
 # ─── [SPEC-11][change] the run step execs the runner (#2178) ────────────────
 # GitHub cancels the STEP SHELL. A shell waiting on a child does not forward

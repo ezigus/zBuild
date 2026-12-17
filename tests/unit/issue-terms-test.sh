@@ -64,7 +64,7 @@ _intake_list() {
           else printf '%s\n' "$REPLY"; fi
       }
       mkdir -p "$1"
-      _intake_requirements_take "$2" "$1/intake-records.json" "$(zb_test_issue_texts "$1" "$2")" && printf '%s\n' "$_INTAKE_REQ_META" > "$1/meta.json" ) >/dev/null 2>&1
+      _intake_requirements_take "$2" "$1/intake-output.json" "$(zb_test_issue_texts "$1" "$2")" && printf '%s\n' "$_INTAKE_REQ_META" > "$1/meta.json" ) >/dev/null 2>&1
 }
 
 # ── TM1 / TM2 / TM3 ──────────────────────────────────────────────────────────
@@ -72,10 +72,10 @@ print_test_section "TM1-TM3: intake copies the Terms section"
 REQ="$TEST_TEMP_DIR/req"
 _intake_list "$REQ" "$ISSUE_JSON"
 assert_eq "[TM1] intake's result meta holds the issue's Terms section, word for word" "$TERMS" "$(jq -r '.terms // empty' "$REQ/meta.json" 2>/dev/null)"
-assert_eq "[TM1] ...and the requirement is the model's" "RQCLA-1" "$(jq -r '[.records[] | select(.kind == "requirement")][0].id // empty' "$REQ/intake-records.json" 2>/dev/null)"
+assert_eq "[TM1] ...and the requirement is the model's" "RQCLA-1" "$(jq -r '[.records[] | select(.kind == "requirement")][0].id // empty' "$REQ/intake-output.json" 2>/dev/null)"
 _intake_list "$TEST_TEMP_DIR/plain" "$PLAIN_JSON"
 assert_eq "[TM2] an issue with no Terms section: no terms" "absent" "$(jq -r 'if has("terms") then "present" else "absent" end' "$TEST_TEMP_DIR/plain/meta.json" 2>/dev/null)"
-assert_eq "[TM2] ...and its requirements as before" "RQCLA-1" "$(jq -r '[.records[] | select(.kind == "requirement")][0].id // empty' "$TEST_TEMP_DIR/plain/intake-records.json" 2>/dev/null)"
+assert_eq "[TM2] ...and its requirements as before" "RQCLA-1" "$(jq -r '[.records[] | select(.kind == "requirement")][0].id // empty' "$TEST_TEMP_DIR/plain/intake-output.json" 2>/dev/null)"
 # Records from an earlier run, for this same issue: kept, with no model asked.
 _intake_list "$REQ" "$ISSUE_JSON" "$(jq -r '.input_fp' "$REQ/meta.json")"
 assert_eq "[TM3] records kept from an earlier run get the terms too" "$TERMS" "$(jq -r '.terms // empty' "$REQ/meta.json" 2>/dev/null)"
@@ -128,7 +128,7 @@ R="$TEST_TEMP_DIR/ta/repo"; TA="$TEST_TEMP_DIR/ta/state/artifacts"; mkdir -p "$R
     && : > README && git add -A && git commit -q -m seed && git checkout -q -b work ) >/dev/null 2>&1
 printf '{"schema_version":1}' > "$TEST_TEMP_DIR/ta/state/pipeline-state.json"
 export ZBUILD_RUN_ID=tm6 ZBUILD_STAGE_TRY=1; zb_test_design "$TA" $'DSCLA: proposed — the run-status comment names the holder\ntype: spec\ntag: code\nrequirements: RQCLA-1\nparts: When: a run claims the issue\nparts: Then: the comment names the holder\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
-cp "$REQR" "$TA/intake-records.json"; cp "$IRF" "$TA/intake-result.json"
+cp "$REQR" "$TA/intake-output.json"; cp "$IRF" "$TA/intake-output.json"
 ( export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/ta/events.jsonl"
   export ZBUILD_CURRENT_STAGE=test-author; unset ZBUILD_STAGE_FILE   # as test-author runs (ADR-078)
   # shellcheck source=../../plugins/agent/test-author/plugin.sh
@@ -148,9 +148,9 @@ printf '{}' > "$S/pipeline-state.json"
 zb_test_intake_result "$IN" "Claim an issue." "$(cat "$REQ/meta.json")" >/dev/null
 zb_test_design "$IN" $'DSCLA: proposed — the run-status comment names the holder\ntype: spec\ntag: code\nrequirements: RQCLA-1\nparts: When: a run claims the issue\nparts: Then: the comment names the holder\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
 zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-cp "$REQR" "$IN/intake-records.json"   # the run keeps every stage's outputs in one folder
-cp "${REQR%/*}/hydrate-records.json" "$IN/hydrate-records.json"   # the issue's words, hydrate's (#2680)
-zb_test_stage_index "$S/stage-inputs.json" "hydrate_records=$IN/hydrate-records.json" "intake_result=$IN/intake-result.json" "intake_records=$IN/intake-records.json" "design_records=$IN/design-records.json" "test_results=$IN/test-results.json"
+cp "$REQR" "$IN/intake-output.json"   # the run keeps every stage's outputs in one folder
+cp "${REQR%/*}/hydrate-output.json" "$IN/hydrate-output.json"   # the issue's words, hydrate's (#2680)
+zb_test_stage_index "$S/stage-inputs.json" "hydrate_records=$IN/hydrate-output.json" "intake_result=$IN/intake-output.json" "intake_records=$IN/intake-output.json" "design_records=$IN/design-output.json" "test_results=$IN/test-output.json"
 ( export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_REPO_ROOT="$G"
   export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)
   # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh

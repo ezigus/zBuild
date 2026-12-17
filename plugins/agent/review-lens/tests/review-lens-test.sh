@@ -76,7 +76,7 @@ diff --git a/core/y.sh b/core/y.sh
 EOF
 
 # ─── SPEC-1: ONE isolated LLM call → normalized lens-<name>.json ─────────────
-out="$artifact_dir/lens-security.json"
+out="$artifact_dir/lens-security-output.json"
 : > "$_RL_CALLS"
 set +e
 _review_lens_run_inner "security" "$scope_manifest" "$evidence" "$out" "$artifact_dir"
@@ -84,11 +84,11 @@ _rc=$?
 set -e
 assert_eq "[#1140-1] run returns 0 (advisory never aborts)" "0" "$_rc"
 assert_eq "[#1140-1] exactly ONE LLM call for the lens" "1" "$(wc -l < "$_RL_CALLS" | tr -d ' ')"
-assert_file_exists "[#1140-1] writes lens-security.json" "$out"
+assert_file_exists "[#1140-1] writes lens-security-output.json" "$out"
 # #2679: the result is a v2 result naming the lens; its findings are records.
-rec="${out%.json}-records.json"
+rec="$out"
 assert_eq "[#1140-1] normalized name == lens id" "security" "$(jq -r '.data.name' "$out")"
-assert_eq "[#1140-1] schema_version present" "3" "$(jq -r '.result_contract' "$out")"
+assert_eq "[#1140-1] schema_version present" "1" "$(jq -r '.output' "$out")"
 assert_eq "[#1140-1] its open findings counted, an integer" "1" "$(jq -r '.data.open_findings' "$out")"
 assert_eq "[#1140-1] findings normalized (1 finding)" "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "$rec")"
 assert_eq "[#1140-1] severity lowercased to enum" "critical" "$(jq -r '.records[0].fields.severity' "$rec")"
@@ -100,13 +100,13 @@ assert_contains "[#1140-2] ...and the file in it" "$_p" "core/y.sh"
 assert_contains "[#1140-2] prompt is the single-lens advisory contract" "$_p" '"security" lens'
 
 # ─── SPEC-3: parametrized — SAME plugin serves a different lens ──────────────
-out_perf="$artifact_dir/lens-performance.json"
+out_perf="$artifact_dir/lens-performance-output.json"
 : > "$_RL_CALLS"
 set +e
 _review_lens_run_inner "performance" "$scope_manifest" "$evidence" "$out_perf" "$artifact_dir"
 set -e
 assert_eq "[#1140-3] performance lens name" "performance" "$(jq -r '.data.name' "$out_perf")"
-assert_eq "[#1140-3] performance finding under its own prefix" "LP" "$(jq -r '.records[0].id[0:2]' "${out_perf%.json}-records.json")"
+assert_eq "[#1140-3] performance finding under its own prefix" "LP" "$(jq -r '.records[0].id[0:2]' "$out_perf")"
 _pp="$(cat "$_RL_PROMPT")"
 assert_contains "[#1140-3] the prompt names the performance lens" "$_pp" '"performance" lens'
 
@@ -116,7 +116,7 @@ assert_contains "[#1140-3] the prompt names the performance lens" "$_pp" '"perfo
 # precondition — refusing every lens (the observed #952 failure). ADR-043 moves
 # redaction into route_to_model (owned by the router, not the plugin), so the
 # guard is gone: an empty bundle must STILL route and produce a lens result.
-out_empty="$artifact_dir/lens-correctness.json"
+out_empty="$artifact_dir/lens-correctness-output.json"
 empty_evidence="$artifact_dir/empty-diff.patch"
 : > "$empty_evidence"
 : > "$_RL_CALLS"
@@ -131,14 +131,14 @@ assert_file_exists "[#1140-4] lens result written for empty evidence" "$out_empt
 # ─── SPEC-5: unparseable model output degrades to empty + event + rc 0 ───────
 # shellcheck disable=SC2329  # re-defined mock invoked indirectly by the plugin
 route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf 'call\n' >> "$_RL_CALLS"; printf '%s' 'not json at all'; return 0; }
-out_bad="$artifact_dir/lens-edge-case.json"
+out_bad="$artifact_dir/lens-edge-case-output.json"
 : > "$_RL_CALLS"
 set +e
 _review_lens_run_inner "edge-case" "$scope_manifest" "$evidence" "$out_bad" "$artifact_dir"
 _rc_bad=$?
 set -e
 assert_eq "[#1140-5] unparseable output returns 0 (fail-open)" "0" "$_rc_bad"
-assert_eq "[#1140-5] unparseable yields empty findings" "0" "$(jq '[.records[]?] | length' "${out_bad%.json}-records.json" 2>/dev/null || echo 0)"
+assert_eq "[#1140-5] unparseable yields empty findings" "0" "$(jq '[.records[]?] | length' "$out_bad" 2>/dev/null || echo 0)"
 if grep -q '"review_lens.unparseable"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; then
     assert_pass "[#1140-5] review_lens.unparseable event emitted"
 else
@@ -148,13 +148,13 @@ fi
 # ─── SPEC-6: router failure (rc!=0) degrades to empty + review_lens.failed ───
 # shellcheck disable=SC2329  # re-defined mock invoked indirectly by the plugin
 route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf 'call\n' >> "$_RL_CALLS"; return 2; }
-out_fail="$artifact_dir/lens-integration.json"
+out_fail="$artifact_dir/lens-integration-output.json"
 set +e
 _review_lens_run_inner "integration" "$scope_manifest" "$evidence" "$out_fail" "$artifact_dir"
 _rc_fail=$?
 set -e
 assert_eq "[#1140-6] router failure returns 0 (advisory never blocks)" "0" "$_rc_fail"
-assert_eq "[#1140-6] router failure yields empty findings" "0" "$(jq '[.records[]?] | length' "${out_fail%.json}-records.json" 2>/dev/null || echo 0)"
+assert_eq "[#1140-6] router failure yields empty findings" "0" "$(jq '[.records[]?] | length' "$out_fail" 2>/dev/null || echo 0)"
 if grep -q '"review_lens.failed"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; then
     assert_pass "[#1140-6] review_lens.failed event emitted"
 else
@@ -180,13 +180,13 @@ _rc_hook=$?
 set -e
 assert_eq "[#1140-7] review_lens_run(stage, state_file) returns 0" "0" "$_rc_hook"
 assert_file_exists "[#1140-7] hook derives lens-<id>.json from its stage file (ADR-078)" \
-    "$STATE_DIR/artifacts/lens-red-team.json"
+    "$STATE_DIR/artifacts/lens-red-team-output.json"
 # ADR-078: the lens is never read from the stage's name; a stage with no stage file runs no lens.
 set +e
 ZBUILD_CURRENT_STAGE="lens_maintainability" review_lens_run "lens_maintainability" "$STATE_FILE" >/dev/null 2>&1
 set -e
 assert_file_not_exists "[#1140-7] a lens is not read from a stage's name (ADR-078)" \
-    "$STATE_DIR/artifacts/lens-maintainability.json"
+    "$STATE_DIR/artifacts/lens-maintainability-output.json"
 # Audit C9 (ADR-078): a lens with no stage file has no stage name either —
 # none is made up from the lens's name.
 assert_eq "[#1140-7] a lens with no stage file is by no stage (no lens-<lens> made up)" "" \

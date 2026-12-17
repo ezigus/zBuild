@@ -71,8 +71,8 @@ _run() {
     rm -f "$TEST_TEMP_DIR"/design-calls "$TEST_TEMP_DIR"/design-prompt-*
     _design_stage_run_inner "$TEST_TEMP_DIR/run/state/scope-manifest.md" "$_F_ART" >/dev/null 2>&1
     STAGE_RC=$?
-    OUTCOME="$(jq -r '.outcome // "MISSING"' "$_F_ART/design-verdict.json" 2>/dev/null || echo MISSING)"
-    FINDINGS="$(jq -r '.records[]? | select(.kind == "finding" and .state == "open") | .text' "$_F_ART/design-records.json" 2>/dev/null)"
+    OUTCOME="$(jq -r '.outcome // "MISSING"' "$_F_ART/design-output.json" 2>/dev/null || echo MISSING)"
+    FINDINGS="$(jq -r '.records[]? | select(.kind == "finding" and .state == "open") | .text' "$_F_ART/design-output.json" 2>/dev/null)"
     CALLS="$(cat "$TEST_TEMP_DIR/design-calls" 2>/dev/null || echo 0)"
 }
 

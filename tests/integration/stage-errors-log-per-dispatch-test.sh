@@ -48,7 +48,7 @@ hooks:
   run: me_run
 outputs:
   - id: result
-    path: ${artifact_dir}/me-result.json
+    path: ${artifact_dir}/me-output.json
     required: true
     primary: true
   - id: errors
@@ -58,7 +58,7 @@ outputs:
 YAML
 cat > "$FX/plugin.sh" <<PEOF
 source '$REPO_ROOT/scripts/lib/stage-summary.sh'
-me_run() { printf '{}\n' > '$A/me-result.json'; stage_errors_append me "this dispatch failed"; }
+me_run() { printf '{}\n' > '$A/me-output.json'; stage_errors_append me "this dispatch failed"; }
 PEOF
 plugin_hook_call "$FX" run me "$SF" >/dev/null 2>&1 || true
 L="$(cat "$A/me-errors.log" 2>/dev/null)"

@@ -114,7 +114,7 @@ MOCK_LOOP_REPLY=""
 route_to_model() { local i; for i in $(grep -oE '^BU[A-Z0-9]+-[0-9]+: done' <<< "$2" | cut -d: -f1 | sort -u); do printf '%s: holds — it holds\n\n' "$i"; done; }
 
 OUT_DIFF_PROMPT="$ARTIFACT_DIR_PROMPT/diff.patch"
-OUT_SUMMARY_PROMPT="$ARTIFACT_DIR_PROMPT/build-summary.json"
+OUT_SUMMARY_PROMPT="$ARTIFACT_DIR_PROMPT/build-output.json"
 
 # Configure mock to edit fixtures/build-test-dummy.txt inside the repo.
 REPO_PROMPT="$(setup_build_repo "repo_prompt")"

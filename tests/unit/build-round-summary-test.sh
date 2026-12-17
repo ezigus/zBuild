@@ -8,7 +8,7 @@
 # changed nothing. The stage then said "changed 0 file(s) over 1 iteration(s)".
 #
 #   R1 pass 1 commits a file, pass 2 (same round) changes nothing →
-#      1 file over 2 passes, in build-summary.md, build-summary.json and the
+#      1 file over 2 passes, in build-summary.md, build-output.json and the
 #      plugin.result event.
 #   R2 a NEW round that changes nothing → 0 files over 1 pass (the previous
 #      round's work and pass count do not carry over).
@@ -93,7 +93,7 @@ ARTIFACT_DIR="$ZBUILD_STATE_DIR/artifacts"
 PLAN_JSON="$ARTIFACT_DIR/plan.json"
 SCOPE_MANIFEST="$ZBUILD_STATE_DIR/scope-manifest.md"
 DIFF_PATCH="$ARTIFACT_DIR/diff.patch"
-SUMMARY_JSON="$ARTIFACT_DIR/build-summary.json"
+SUMMARY_JSON="$ARTIFACT_DIR/build-output.json"
 SUMMARY_MD="$ARTIFACT_DIR/build-summary.md"
 printf '%s\n' '{"title":"t","files":["in_scope.txt"]}' > "$PLAN_JSON"
 echo "scope: in_scope.txt" > "$SCOPE_MANIFEST"
@@ -130,17 +130,17 @@ head_line="$(sed -n 3p "$SUMMARY_MD" 2>/dev/null || true)"
 # #2476 (ADR-064 §4): the line names the file; how many passes it took is below.
 assert_contains "R1: build-summary.md names the round's file" "$head_line" "- changed in_scope.txt (+"
 assert_contains "R1: …over 2 passes" "$(cat "$SUMMARY_MD" 2>/dev/null)" "- over 2 pass(es), 4 iteration(s)"
-assert_eq "R1: build-summary.json files_changed is the round's file" \
-    "in_scope.txt" "$(jq -r '(.files_changed // []) | join(",")' "$SUMMARY_JSON" 2>/dev/null || true)"
-assert_eq "R1: build-summary.json passes = 2" \
-    "2" "$(jq -r '.passes // empty' "$SUMMARY_JSON" 2>/dev/null || true)"
+assert_eq "R1: build-output.json files_changed is the round's file" \
+    "in_scope.txt" "$(jq -r '(.data.files_changed // []) | join(",")' "$SUMMARY_JSON" 2>/dev/null || true)"
+assert_eq "R1: build-output.json passes = 2" \
+    "2" "$(jq -r '.data.passes // empty' "$SUMMARY_JSON" 2>/dev/null || true)"
 assert_eq "R1: plugin.result files_changed_count = 1" "1" "$(_last_result_field files_changed_count)"
 assert_eq "R1: plugin.result passes = 2" "2" "$(_last_result_field passes)"
 assert_eq "R1: a round that changed a file is not an empty-diff resting point" \
     "" "$(jq -r '.data.build_kind // empty' "$SUMMARY_JSON" 2>/dev/null || true)"
 
 # ─── R2: the next round changes nothing ─────────────────────────────────────
-# The cycle normally clears build-summary.json at a round's start; it is left
+# The cycle normally clears build-output.json at a round's start; it is left
 # in place here so the round boundary must come from the iteration itself.
 export ZBUILD_CYCLE_ITER=3
 : > "$ZBUILD_EVENTS_JSONL"
@@ -149,8 +149,8 @@ head_line="$(sed -n 3p "$SUMMARY_MD" 2>/dev/null || true)"
 assert_eq "R2: a new round starts its own count" "- changed no file" "$head_line"
 assert_contains "R2: …over 1 pass" "$(cat "$SUMMARY_MD" 2>/dev/null)" "- over 1 pass(es), 1 iteration(s)"
 assert_eq "R2: files_changed empty" \
-    "0" "$(jq -r '(.files_changed // []) | length' "$SUMMARY_JSON" 2>/dev/null || true)"
-assert_eq "R2: passes = 1" "1" "$(jq -r '.passes // empty' "$SUMMARY_JSON" 2>/dev/null || true)"
+    "0" "$(jq -r '(.data.files_changed // []) | length' "$SUMMARY_JSON" 2>/dev/null || true)"
+assert_eq "R2: passes = 1" "1" "$(jq -r '.data.passes // empty' "$SUMMARY_JSON" 2>/dev/null || true)"
 
 # ─── R4: the outer loop's next round is a new round ──────────────────────────
 export ZBUILD_CYCLE_ITER=1 ZBUILD_STAGE_IO_SEQ_LABEL="3.1.1.1.3"
@@ -177,7 +177,7 @@ echo "someone else" > "$REPO/elsewhere.txt"; git -C "$REPO" add elsewhere.txt
 git -C "$REPO" -c commit.gpgsign=false commit -q -m "another stage"
 MOCK_WRITE=0; MOCK_TERMINATED_REASON="done_sentinel"
 _run_pass || true
-_r5="$(jq -r '(.files_changed // []) | join(",")' "$SUMMARY_JSON" 2>/dev/null)"
+_r5="$(jq -r '(.data.files_changed // []) | join(",")' "$SUMMARY_JSON" 2>/dev/null)"
 assert_contains "R5: setup: two passes in one round" "$(cat "$SUMMARY_MD" 2>/dev/null)" "- over 2 pass(es)"
 assert_eq "R5: the round's change is build's own file only" "in_scope.txt" "$_r5"
 unset ZBUILD_STAGE_IO_SEQ_LABEL

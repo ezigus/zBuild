@@ -75,9 +75,9 @@ FAIL_ON="medium high critical"
 _run() { : > "$ZBUILD_EVENTS_JSONL"
     ( cd "$R" && export ZBUILD_CURRENT_STAGE="lens-$1" "_TPL_STAGE_FAIL_ON_lens_${1//-/_}=$FAIL_ON" &&
         zb_test_index_dir "$artifact_dir"
-        _review_lens_run_inner "$1" "$scope" "$evidence" "$artifact_dir/lens-$1.json" "$artifact_dir" ) >/dev/null 2>&1; }
-_msgs() { jq -r '[.records[] | select(.kind == "finding") | .text | split(" — ")[0]] | join(",")' "$artifact_dir/lens-$1-records.json" 2>/dev/null; }
-_unc() { jq -r "$2" "$artifact_dir/lens-$1-records.json" 2>/dev/null; }
+        _review_lens_run_inner "$1" "$scope" "$evidence" "$artifact_dir/lens-$1-output.json" "$artifact_dir" ) >/dev/null 2>&1; }
+_msgs() { jq -r '[.records[] | select(.kind == "finding") | .text | split(" — ")[0]] | join(",")' "$artifact_dir/lens-$1-output.json" 2>/dev/null; }
+_unc() { jq -r "$2" "$artifact_dir/lens-$1-output.json" 2>/dev/null; }
 
 print_test_section "U1: one finding still not found"
 _px u1
@@ -86,7 +86,7 @@ _reset "$(_f medium 'one line' first)$(_f medium 'not in the file' second)$(_f m
 _run u1
 assert_eq "[U1] the lens was asked twice" "2" "$(_calls)"
 assert_contains "[U1] the re-ask names the finding whose quote is not there" "$(cat "$_RQ/prompt-2.txt" 2>/dev/null)" "${P}SECO's quote"
-assert_eq "[U1] the lens fails" "fail" "$(jq -r '.outcome' "$artifact_dir/lens-u1.json" 2>/dev/null)"
+assert_eq "[U1] the lens fails" "fail" "$(jq -r '.outcome' "$artifact_dir/lens-u1-output.json" 2>/dev/null)"
 assert_eq "[U1] the other findings are kept, with the one that could not be checked" "first,second,third" "$(_msgs u1)"
 assert_eq "[U1] ...which is marked unchecked" "1" "$(_unc u1 '[.records[] | select(.fields.unchecked)] | length')"
 assert_contains "[U1] ...saying why" "$(_unc u1 '[.records[] | select(.text | startswith("second"))][0].fields.unchecked // ""')" "not"
@@ -98,14 +98,14 @@ _reset "$(_f low 'one line' first)$(_f low 'not in the file' second)" \
 _run u2
 assert_eq "[U2] both findings" "first,second" "$(_msgs u2)"
 assert_eq "[U2] none unchecked" "0" "$(_unc u2 '[.records[] | select(.fields.unchecked)] | length')"
-assert_eq "[U2] low findings: the lens passes" "pass" "$(jq -r '.outcome' "$artifact_dir/lens-u2.json" 2>/dev/null)"
+assert_eq "[U2] low findings: the lens passes" "pass" "$(jq -r '.outcome' "$artifact_dir/lens-u2-output.json" 2>/dev/null)"
 
 print_test_section "U3: a low unchecked finding fails the lens"
 _px u3
 _reset "$(_f low 'one line' first)$(_f low 'nowhere' second)" \
        "$(_f low 'one line' first)$(_f low 'nowhere either' second)"
 ZBUILD_STAGE_TRY=1 _run u3
-assert_eq "[U3] the lens fails on the unchecked finding" "fail" "$(jq -r '.outcome' "$artifact_dir/lens-u3.json" 2>/dev/null)"
+assert_eq "[U3] the lens fails on the unchecked finding" "fail" "$(jq -r '.outcome' "$artifact_dir/lens-u3-output.json" 2>/dev/null)"
 # Finding nothing, it states its status on the change it sees (#2737: owed).
 _u9="$(_unc u3 '[.records[] | select(.fields.unchecked)][0].id')"
 _u9o="$(_unc u3 '[.records[] | select(.kind == "finding" and (.fields.unchecked | not))][0].id')"
@@ -113,40 +113,40 @@ _reset "$CH: holds — nothing found against it"
 printf '%s: confirmed — it can happen\n\n%s: confirmed — it can happen\n' "$_u9o" "$_u9" > "$ZB_TEST_LENS_CHECK_REPLY"
 ZBUILD_STAGE_TRY=2 _run u3; printf 'not an answer\n' > "$ZB_TEST_LENS_CHECK_REPLY"
 assert_eq "[U9] confirmed with no quote: overturned, and the lens passes" "pass|overturned" \
-    "$(jq -r '.outcome' "$artifact_dir/lens-u3.json" 2>/dev/null)|$(_unc u3 "[.records[] | select(.id == \"$_u9\")][0].state")"
+    "$(jq -r '.outcome' "$artifact_dir/lens-u3-output.json" 2>/dev/null)|$(_unc u3 "[.records[] | select(.id == \"$_u9\")][0].state")"
 
 print_test_section "U10: not a note before the check judges it"
 _px u10
 _reset "$(_f low 'one line' first)$(_f low 'nowhere' lowone)" "$(_f low 'one line' first)$(_f low 'nowhere either' lowone)"
 ZBUILD_STAGE_TRY=1 _run u10
 assert_eq "[U10] low and unchecked, the check's reply unusable: a finding, and the lens fails" "fail|finding" \
-    "$(jq -r '.outcome' "$artifact_dir/lens-u10.json" 2>/dev/null)|$(_unc u10 '[.records[] | select(.fields.unchecked)][0].fields.type')"
+    "$(jq -r '.outcome' "$artifact_dir/lens-u10-output.json" 2>/dev/null)|$(_unc u10 '[.records[] | select(.fields.unchecked)][0].fields.type')"
 _u10="$(_unc u10 '[.records[] | select(.fields.unchecked)][0].id')"
 _u10o="$(_unc u10 '[.records[] | select(.kind == "finding" and (.fields.unchecked | not))][0].id')"
 _reset "$CH: holds — nothing found against it"
 printf '%s: confirmed — it can happen\n\n%s: confirmed — it can happen\nquote: core/x.sh | two line\n' "$_u10o" "$_u10" > "$ZB_TEST_LENS_CHECK_REPLY"
 ZBUILD_STAGE_TRY=2 _run u10; printf 'not an answer\n' > "$ZB_TEST_LENS_CHECK_REPLY"
 assert_eq "[U10] confirmed with a whole line: checked, a note below the bar, the lens passes" "pass|note|below the bar|" \
-    "$(jq -r '.outcome' "$artifact_dir/lens-u10.json" 2>/dev/null)|$(_unc u10 "[.records[] | select(.id == \"$_u10\")][0] | \"\(.fields.type)|\(.fields.reason)|\(.fields.unchecked // \"\")\"")"
+    "$(jq -r '.outcome' "$artifact_dir/lens-u10-output.json" 2>/dev/null)|$(_unc u10 "[.records[] | select(.id == \"$_u10\")][0] | \"\(.fields.type)|\(.fields.reason)|\(.fields.unchecked // \"\")\"")"
 
 print_test_section "U4: nothing usable"
 _reset "not an answer" "still not one"
 _run u4
-assert_eq "[U4] unusable" "unusable" "$(jq -r '.outcome' "$artifact_dir/lens-u4.json" 2>/dev/null)"
+assert_eq "[U4] unusable" "unusable" "$(jq -r '.outcome' "$artifact_dir/lens-u4-output.json" 2>/dev/null)"
 
 print_test_section "U6: an unchecked fix: issue finding"
 _fi() { _f low "$1" "$2" | sed 's/^fix: change$/fix: issue-text/; s/^introduced: true$/introduced: false/'; }
 _px u6
 _reset "$(_f low 'one line' first)$(_fi 'nowhere' second)" "$(_f low 'one line' first)$(_fi 'nowhere again' second)"
 _run u6
-assert_eq "[U6] an ordinary failure, not misconfigured" "fail" "$(jq -r '.outcome' "$artifact_dir/lens-u6.json" 2>/dev/null)"
+assert_eq "[U6] an ordinary failure, not misconfigured" "fail" "$(jq -r '.outcome' "$artifact_dir/lens-u6-output.json" 2>/dev/null)"
 
 print_test_section "U7: no fail_on"
 FAIL_ON=""
 _px u7
 _reset "$(_f low 'one line' first)$(_f low 'nowhere' second)" "$(_f low 'one line' first)$(_f low 'nowhere again' second)"
 _run u7
-assert_eq "[U7] the lens never fails" "pass" "$(jq -r '.outcome' "$artifact_dir/lens-u7.json" 2>/dev/null)"
+assert_eq "[U7] the lens never fails" "pass" "$(jq -r '.outcome' "$artifact_dir/lens-u7-output.json" 2>/dev/null)"
 FAIL_ON="medium high critical"
 
 print_test_section "U8: the check"

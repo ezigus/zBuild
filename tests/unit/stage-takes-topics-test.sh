@@ -68,7 +68,7 @@ _producer() {
     mkdir -p "$PROOT/tool/$s"
     {
         printf 'id: %s\nname: %s\nkind: tool\nversion: 0.0.1\nhooks:\n  run: x_run\noutputs:\n' "$s" "$s"
-        printf '  - id: %s_result\n    path: ${artifact_dir}/%s-result.json\n    type: json\n    required: true\n    primary: true\n' "$u" "$s"
+        printf '  - id: %s_result\n    path: ${artifact_dir}/%s-output.json\n    type: json\n    required: true\n    primary: true\n' "$u" "$s"
         [[ -n "$tl" ]] && printf '%s\n' "$tl"
         printf '  - id: %s_summary\n    path: ${artifact_dir}/%s-summary.md\n    type: text\n    required: false\n    summary: true\n' "$u" "$s"
         [[ -n "$tl" ]] && printf '%s\n' "$tl"
@@ -77,7 +77,7 @@ _producer() {
     } > "$PROOT/tool/$s/manifest.yaml"
     zb_test_stage_of "$PROOT/tool/$s/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$PROOT/tool/$s/plugin.sh"
-    stage_result_write "$ART/$s-result.json" fail fixture
+    stage_result_write "$ART/$s-output.json" fail fixture
     printf 'SUMMARY-OF-%s\n' "$s" > "$ART/$s-summary.md"
     printf 'ERRORS-OF-%s\n' "$s" > "$ART/$s-errors.log"
     _update_stage_status "$STATE/pipeline-state.json" "$s" complete
@@ -95,7 +95,7 @@ _consumer() {
         printf 'id: %s\nname: %s\nkind: agent\nversion: 0.0.1\n' "$s" "$s"
         [[ -n "$takes" ]] && printf '%s' "$takes"
         printf 'hooks:\n  run: x_run\noutputs:\n'
-        printf '  - id: %s_result\n    path: ${artifact_dir}/%s-result.json\n    type: json\n    required: true\n    primary: true\n    topic: ask\n' "$u" "$s"
+        printf '  - id: %s_result\n    path: ${artifact_dir}/%s-output.json\n    type: json\n    required: true\n    primary: true\n    topic: ask\n' "$u" "$s"
     } > "$PROOT/agent/$s/manifest.yaml"
     zb_test_stage_of "$PROOT/agent/$s/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$PROOT/agent/$s/plugin.sh"
@@ -121,7 +121,7 @@ git -C "$TGT" add changed-file.txt; git -C "$TGT" commit -qm change
 # Own notes for the design consumer.
 mkdir -p "$ART/notes"
 printf 'MY-OWN-NOTES\n' > "$(stage_notes_path "$STATE" tt-design)"
-stage_result_write "$ART/tt-design-result.json" pass fixture
+stage_result_write "$ART/tt-design-output.json" pass fixture
 _update_stage_status "$STATE/pipeline-state.json" tt-design complete
 
 DM="$ZBUILD_STAGES_ROOT/tt-design.yaml"
@@ -183,8 +183,8 @@ _valid() {
     {
         printf 'id: v\nname: v\nkind: tool\nversion: 0.0.1\n'
         [[ -n "$2" ]] && printf '%s\n' "$2"
-        printf 'provides:\n  result_contract: 3\nhooks:\n  run: x_run\noutputs:\n'
-        printf '  - id: v_result\n    path: ${artifact_dir}/v-result.json\n    type: json\n    required: true\n    primary: true\n    topic: %s\n    description: x\n' "$3"
+        printf 'provides:\n  output: 1\nhooks:\n  run: x_run\noutputs:\n'
+        printf '  - id: v_result\n    path: ${artifact_dir}/v-output.json\n    type: json\n    required: true\n    primary: true\n    topic: %s\n    description: x\n' "$3"
     } > "$1/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$1/plugin.sh"
 }
@@ -228,31 +228,31 @@ _topics_of() {
          END{ if (id!="") print id "=" t }' "$1" | tr '\n' ' '
 }
 assert_eq "[T7] intake: every output is ask" \
-    "intake_result=ask scope_manifest=ask intake_goal=ask intake_records=ask intake_summary=ask " \
+    "intake_output=ask scope_manifest=ask intake_goal=ask intake_summary=ask " \
     "$(_topics_of "$REPO_ROOT/config/stages/intake.yaml")"
 # #2679: every stage keeps records, so a not mine is an answer on the record,
 # shown by kind: no stage writes a finding on another kind's topic.
 assert_eq "[T7] design: its records are ask (#2678); its result and summary no topic — shown to design as its own (#2681)" \
-    "design_records=ask design_result= design_summary= " \
+    "design_output=ask design_summary= " \
     "$(_topics_of "$REPO_ROOT/config/stages/design.yaml")"
 # #2681: test-author's result names no topic — shown to test-author as its own;
 # what a test must change is a record naming the test kind.
 assert_eq "[T7] test-author: its result no topic (its own, #2681), its records no topic (#2677: shown by kind; what the code must fix too, #2679), its list of tests is tests; no hand-off output (its answers are on the records, #2679)" \
-    "test_author_result= test_author_records= test_author_summary=tests " \
+    "test_author_output= test_author_summary=tests " \
     "$(_topics_of "$REPO_ROOT/config/stages/test-author.yaml")"
-assert_eq "[T7] build: change; its answers and its findings are its records, no topic (#2677: shown by kind)" "diff_patch=change build_summary=change build_records= build_stage_summary=change " \
+assert_eq "[T7] build: change; its answers and its findings are its records, no topic (#2677: shown by kind)" "diff_patch=change build_output=change build_stage_summary=change " \
     "$(_topics_of "$REPO_ROOT/config/stages/build.yaml")"
 # #2556 (ADR-071 §1): each result names no topic; one output per topic holds its findings.
 # #2569: the suite's and the check's logs are how the tests ran: tests.
 # #2677 (ADR-077): the suite's findings are test's records, which have no topic.
 assert_eq "[T7] test: its findings, the suite's and the acceptance check's, are its records" \
-    "test_errors=tests test_results= test_failures_summary= test_output_log=tests test_timing=tests test_records= acceptance_result= acceptance_detail=tests acceptance_errors=tests " \
+    "test_errors=tests test_output= test_failures_summary= test_output_log=tests test_timing=tests acceptance_result= acceptance_detail=tests acceptance_errors=tests " \
     "$(_topics_of "$REPO_ROOT/config/stages/test.yaml")"
 assert_eq "[T7] issue-acceptance: its findings are its records (#2679), shown by kind; no output names a topic" \
-    "issue_acceptance_result= issue_acceptance_records= issue_acceptance_summary= " \
+    "issue_acceptance_output= issue_acceptance_summary= " \
     "$(_topics_of "$REPO_ROOT/config/stages/issue-acceptance.yaml")"
 # #2491: its verdict and summary reach no stage; #2679: its findings are its records, shown by kind.
-assert_eq "[T7] a lens: its findings are its records; no output names a topic" "lens_security_result= lens_security_records= lens_security_summary= " \
+assert_eq "[T7] a lens: its findings are its records; no output names a topic" "lens_security_output= lens_security_summary= " \
     "$(_topics_of "$REPO_ROOT/config/stages/lens-security.yaml")"
 # Every model stage composes its prompt through stage_prompt_compose*; each one
 # declares takes:.

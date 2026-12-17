@@ -64,14 +64,14 @@ outputs:
     required: true
     primary: true
 provides:
-  result_contract: 3
+  output: 1
 EOF
 }
 
 # ─── SPEC-1: a fictitious stage pushes outcome `fail` in its result ──────────
 FROB="$TEST_TEMP_DIR/plugins/frobnicate"
-_make_manifest "$FROB" "frobnicate" "${ART_DIR}/frobnicate-result.json" "frob_result" "json"
-stage_result_write "$ART_DIR/frobnicate-result.json" fail r
+_make_manifest "$FROB" "frobnicate" "${ART_DIR}/frobnicate-output.json" "frob_result" "json"
+stage_result_write "$ART_DIR/frobnicate-output.json" fail r
 got="$(runner_read_stage_verdict "$STATE_DIR" "$FROB/manifest.yaml" "frobnicate" 0)"
 assert_eq "SPEC-1: result outcome=fail -> fail" "fail" "$got"
 raw="$(runner_read_stage_verdict_raw "$STATE_DIR" "$FROB/manifest.yaml" "frobnicate" 0)"
@@ -82,7 +82,7 @@ assert_eq "SPEC-1: raw channel returns the pushed outcome 'fail'" "fail" "$raw"
 DOC="$TEST_TEMP_DIR/plugins/docstage"
 _make_manifest "$DOC" "docstage" "${ART_DIR}/docstage.md" "doc" "markdown"
 printf '# a document\n' > "$ART_DIR/docstage.md"
-printf '%s' '{"verdict":"approve"}' > "$ART_DIR/docstage-verdict.json"
+printf '%s' '{"verdict":"approve"}' > "$ART_DIR/docstage-output.json"
 got="$(runner_read_stage_verdict "$STATE_DIR" "$DOC/manifest.yaml" "docstage" 0)"
 assert_eq "SPEC-2: non-JSON primary, even with a sidecar -> error (#1850)" "error" "$got"
 

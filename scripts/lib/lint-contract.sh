@@ -35,7 +35,7 @@ _STAGES_ROOT=""; zb_stages_root_v _STAGES_ROOT
 
 # ADR-047 §5: lint scope is DERIVED, not a hardcoded roster. A stage file is in
 # scope iff the plugin it runs writes a stage result (its manifest's
-# provides.result_contract). A backend service (orchestrator, cache, memory,
+# provides.output, #2754). A backend service (orchestrator, cache, memory,
 # persona, output destination) writes none. Declared inputs are retired
 # (ADR-055 §1, amended 2026-10-12), so the old graph built from them would leave
 # nothing in scope.
@@ -64,7 +64,7 @@ for m in "$_STAGES_ROOT"/*.yaml; do
     [[ -z "$id" ]] && continue
     _LC_STAGE_MANIFEST["$id"]="$m"
     _code=""; zb_manifest_code_dir_v _code "$m" "$_PLUGINS_ROOT" || continue
-    grep -qE '^[[:space:]]+result_contract:' "$_code/manifest.yaml" 2>/dev/null && _LC_IS_STAGE["$id"]=1
+    grep -qE '^[[:space:]]+output:[[:space:]]*[0-9]' "$_code/manifest.yaml" 2>/dev/null && _LC_IS_STAGE["$id"]=1
 done
 
 _complain() {

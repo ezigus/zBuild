@@ -16,7 +16,7 @@ zb_test_change_record() {
     (( $# )) || return 1
     declare -F zb_rec_new_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/record-file.sh"
     mkdir -p "$_d"
-    zb_rec_new_v _id "$_d/build-records.json" build change BUWORK "the change to $*" \
+    zb_rec_new_v _id "$_d/build-output.json" build change BUWORK "the change to $*" \
         "$(jq -cn '{files: $ARGS.positional}' --args "$@")" > /dev/null 2>&1 || return 1
     # Handed on as the dispatch hands it: a stage reads records only through
     # its input index (D-3). In a command substitution the caller indexes.
@@ -31,7 +31,7 @@ zb_test_change_record() {
 # (audit C1); close, it is closed. Written by the records library, in the
 # raiser's own records file, as a stage writes it.
 zb_test_hold_loop() {
-    local _f="${1%/}/$2-records.json" _id="" _px="" _m
+    local _f="${1%/}/$2-output.json" _id="" _px="" _m
     for _m in "${BASH_SOURCE[0]%/*}/../../config/stages/$2.yaml" ${ZBUILD_STAGES_ROOT:+"$ZBUILD_STAGES_ROOT/$2.yaml"}; do
         [[ -f "$_m" ]] && _px="$(awk '/^id_prefix:/{print $2; exit}' "$_m")"
     done
@@ -53,7 +53,7 @@ zb_test_hold_loop() {
 # file, as a stage the finding is meant for does (word: fixed by default); then
 # the finding waits on its raiser. Nothing when none is open.
 zb_test_answer_hold() {
-    local _rf="${1%/}/$3-records.json" _af="${1%/}/$2-records.json" _id=""
+    local _rf="${1%/}/$3-output.json" _af="${1%/}/$2-output.json" _id=""
     [[ -s "$_rf" ]] || return 0
     _id="$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open" and .text == "a test holds the loop open") | .id][0] // ""' "$_rf")"
     [[ -n "$_id" ]] || return 0
@@ -77,14 +77,14 @@ zb_test_turn() {
     zb_loop_waits_v _w "${ZBUILD_PLUGINS_ROOT:-${BASH_SOURCE[0]%/*}/../../plugins}" "${_a%/*}" "$_s" || return 1
     while IFS= read -r _l; do
         _id="${_l%% *}"; [[ -n "$_id" ]] || continue
-        _rf=""; for _f in "$_a"/*-records.json; do jq -e --arg i "$_id" 'any(.records[]?; .id == $i)' "$_f" >/dev/null 2>&1 && { _rf="$_f"; break; }; done
+        _rf=""; for _f in "$_a"/*-output.json; do jq -e --arg i "$_id" 'any(.records[]?; .id == $i)' "$_f" >/dev/null 2>&1 && { _rf="$_f"; break; }; done
         [[ -n "$_rf" ]] || continue
         _k="$(jq -r --arg i "$_id" '.records[] | select(.id == $i) | .kind' "$_rf")"; _by="$(jq -r .by "$_rf")"
         if [[ "$_by" == "$_s" ]]; then
             zb_rec_move "$_rf" "$_s" "$_id" closed > /dev/null
             [[ -n "$_hold" ]] && { zb_rec_move "$_rf" "$_s" "$_id" open > /dev/null; _new=1; }
         else
-            zb_rec_answer "$_a/$_s-records.json" "$_s" "$(zb_rec_message engine "$_s" "$_id" "$_id" "$_rf")" "$_id" \
+            zb_rec_answer "$_a/$_s-output.json" "$_s" "$(zb_rec_message engine "$_s" "$_id" "$_id" "$_rf")" "$_id" \
                 "$([[ "$_k" == finding ]] && echo "$_fw" || echo holds)" "$([[ "$_k" == finding ]] && echo "$_ft" || echo checked)" '{}' "$_rf" > /dev/null
         fi
     done <<< "$_w"
@@ -93,14 +93,14 @@ zb_test_turn() {
         for _f in "${BASH_SOURCE[0]%/*}/../../config/stages/$_s.yaml" ${ZBUILD_STAGES_ROOT:+"$ZBUILD_STAGES_ROOT/$_s.yaml"}; do
             [[ -f "$_f" ]] && _px="$(awk '/^id_prefix:/{print $2; exit}' "$_f")"
         done
-        zb_rec_new_v _l "$_a/$_s-records.json" "$_s" "$_make" "${_px}WORK" "the work of a round" '{}' > /dev/null
+        zb_rec_new_v _l "$_a/$_s-output.json" "$_s" "$_make" "${_px}WORK" "the work of a round" '{}' > /dev/null
     fi
     return 0
 }
 
 # zb_test_hold_stage <id>:<PX>:<kind,kind>[:<role>] … — test stages
 # (zb_test_record_stages) that also declare their records file,
-# <id>-records.json, so the engine reads it, and the role a template names
+# <id>-output.json, so the engine reads it, and the role a template names
 # them by: a stage of a test's loop that zb_test_hold_loop can hold open or
 # wait on. Exports ZBUILD_PLUGINS_ROOT.
 zb_test_hold_stage() {
@@ -112,7 +112,7 @@ zb_test_hold_stage() {
         _id="${_s%%:*}"; _role="$(cut -d: -f4 <<< "$_s")"; _m="$ZBUILD_PLUGINS_ROOT/fixture/$_id/manifest.yaml"
         [[ -n "$_role" ]] && printf 'provides:\n  role: %s\n' "$_role" >> "$_m"
         # shellcheck disable=SC2016  # ${artifact_dir} is the manifest's, filled at dispatch
-        printf 'outputs:\n  - id: %s_records\n    path: "${artifact_dir}/%s-records.json"\n    type: records.json@2\n    format: json\n    required: false\n' \
+        printf 'outputs:\n  - id: %s_records\n    path: "${artifact_dir}/%s-output.json"\n    type: stage-output.json@1\n    format: json\n    required: false\n' \
             "${_id//-/_}" "$_id" >> "$_m"
     done
     zb_test_stages "$ZBUILD_PLUGINS_ROOT"

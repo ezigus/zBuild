@@ -1,6 +1,6 @@
 # ADR-001: Plugin Contract
 
-**Status:** Accepted; Amended 2026-12-09 (#2679: a map stage's elements each declare a prefix); amended 2026-12-04 (#2677: a manifest's records: block); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages); amended 2026-12-13 (ADR-078: a lens is a stage; `id_prefixes:` gone); amended 2026-12-13 (#2737, ADR-078 §6: the engine's `parallel.*` events are `map.*`).
+**Status:** Accepted; amended 2026-12-17 (#2754: a stage's records are in its one output file); Amended 2026-12-09 (#2679: a map stage's elements each declare a prefix); amended 2026-12-04 (#2677: a manifest's records: block); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages); amended 2026-12-13 (ADR-078: a lens is a stage; `id_prefixes:` gone); amended 2026-12-13 (#2737, ADR-078 §6: the engine's `parallel.*` events are `map.*`).
 **Date:** 2026-05-24
 **Amended by:** ADR-042 — a stage's flow-name need not equal its manifest `id`; stage→plugin resolution is role-then-id everywhere (leaf, cycle, parallel).
 **Amended:** 2026-08-09 (#1820, ADR-054) — hook lifecycle corrected: only run and cleanup are active at the stage-dispatch layer; init and finalize are never called there. rc table superseded: plugin rc is binary (0 success, 1 error); the rc=1→recovery routing never existed. See ADR-054.
@@ -377,8 +377,14 @@ A stage is no longer a plugin: what a stage is (its prefix, what it takes and se
 - **The engine's start-up checks are always on** (F25, decided with the user 2026-12-15): the id-prefix check, the inputs check (ADR-020), the leaf check (a stage no plugin runs) and the startup preflight (ADR-051) refuse the run whenever they find a problem. `ZBUILD_CONTRACT_VALIDATOR` is gone: there is no warn and no off.
 - **A missing, empty or non-standard output writes no findings file** (F26): the engine emits `plugin.contract.violated` (stage, plugin, expected path, reason) and writes `runtime/artifact-contract-violated`, which marks the try broken. `<stage>-<plugin>-contract-violated-findings.json` is no longer written; nothing read it.
 
+
+## Amendment 2026-12-17 (#2754) — a stage's records are in its one output file
+
+A stage that creates records keeps them in its one output file, its primary (`stage-output.json@1`, ADR-054 §5 and ADR-077, amended 2026-12-17), after its verdict: it declares no separate records file, and the type `records.json@2` is gone.
+
 ## Enforced by
 
+- Amendment 2026-12-17 (#2754: records in the one output file) → `tests/unit/stage-output-file-test.sh` SO4 (a stage that creates records and splits them into another file refused)
 - Amendment 2026-12-15 (audit F25: the start-up checks always on) — `tests/integration/contract-checks-always-on-test.sh` [F25] (a shared prefix, an input nothing makes, a stage no plugin runs and a startup preflight problem each refuse the run with the old switch set to warn and to off).
 - Amendment 2026-12-15 (audit F26: no findings file) — `tests/integration/artifact-contract-test.sh` [F26] (a missing output: the event and the broken marker, and no findings file).
 

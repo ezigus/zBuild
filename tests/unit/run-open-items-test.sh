@@ -67,14 +67,14 @@ source "$REPO_ROOT/scripts/lib/stage-result.sh"
 export ZBUILD_INPUTS_FLOW="test"
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
-ZBUILD_RUN_ID=r-2330 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$S1/artifacts/test-records.json" test finding TEJUDG \
+ZBUILD_RUN_ID=r-2330 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$S1/artifacts/test-output.json" test finding TEJUDG \
     "Not sure this requirement is met: R-1: the flag is documented. What would settle it: a test that fails when the flag is not documented, or the page that documents it." '{}' >/dev/null
-ZBUILD_RUN_ID=r-2330 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$S1/artifacts/test-records.json" test finding TEFOO \
+ZBUILD_RUN_ID=r-2330 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$S1/artifacts/test-output.json" test finding TEFOO \
     "tests/unit/foo-test.sh fails: expected 3, got 2" '{}' >/dev/null
-mkdir -p "$S1/saved"; cp "$S1/artifacts/test-records.json" "$S1/saved/"
-stage_result_write "$S1/artifacts/scan-result.json" fail "the secret scan could not read the diff"
-stage_result_write "$S1/artifacts/ok-result.json" pass "PASSING CHECK TEXT"
-jq -n '{pushed:true}' > "$S1/artifacts/persist-result.json"
+mkdir -p "$S1/saved"; cp "$S1/artifacts/test-output.json" "$S1/saved/"
+stage_result_write "$S1/artifacts/scan-output.json" fail "the secret scan could not read the diff"
+stage_result_write "$S1/artifacts/ok-output.json" pass "PASSING CHECK TEXT"
+jq -n '{pushed:true}' > "$S1/artifacts/persist-output.json"
 
 print_test_section "O1: failing checks are listed, each with what would settle it"
 _md="$(open_items_markdown "$S1")"; _guard "$_md"
@@ -282,10 +282,10 @@ print_test_section "O10 (#2378): only results this run wrote are open items"
 # saved time (git archive, then cp -p). A stage that did not run this time
 # leaves its old result on disk; it is not this run's open item.
 S10="$TEST_TEMP_DIR/s10"; mkdir -p "$S10/artifacts" "$S10/runtime"
-stage_result_write "$S10/artifacts/oldgate-result.json" fail "an earlier run's gate failed" >/dev/null 2>&1
-touch -t 202601010000 "$S10/artifacts/oldgate-result.json"
+stage_result_write "$S10/artifacts/oldgate-output.json" fail "an earlier run's gate failed" >/dev/null 2>&1
+touch -t 202601010000 "$S10/artifacts/oldgate-output.json"
 : > "$S10/runtime/run-start"
-stage_result_write "$S10/artifacts/newgate-result.json" fail "this run's gate failed" >/dev/null 2>&1
+stage_result_write "$S10/artifacts/newgate-output.json" fail "this run's gate failed" >/dev/null 2>&1
 _md10="$(open_items_markdown "$S10")"
 assert_contains "[O10] a failing result this run wrote is listed" "$_md10" "this run's gate failed"
 assert_eq "[O10] an earlier run's restored result is not listed" "0" \

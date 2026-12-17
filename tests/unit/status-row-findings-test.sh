@@ -34,7 +34,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "a row for a try that did not pass says what failed (#2476)"
 setup_test_env "status-row-findings"
-# The run's stages, so its records files are known (audit C2: never any *-records.json).
+# The run's stages, so its records files are known (audit C2: never any *-output.json).
 export ZBUILD_INPUTS_FLOW="build test"
 
 # shellcheck source=../../scripts/lib/run-status-comment.sh
@@ -52,13 +52,13 @@ _row() {   # <seq> <stage> <verdict> [extra-json]
 }
 
 # ── W3 ───────────────────────────────────────────────────────────────────────
-stage_result_write "$A/quiet-result.json" timed_out "the model call ran out of time"
+stage_result_write "$A/quiet-output.json" timed_out "the model call ran out of time"
 stage_summary_write "$A/quiet-summary.md" quiet timed_out "ran out of time after reading 40 files"
 assert_contains "[W3] no findings: the summary as before" \
     "$(rsc_render_row "$S" "$(_row 4 quiet timed_out)")" "ran out of time after reading 40 files"
 
 # ── W4 ───────────────────────────────────────────────────────────────────────
-stage_result_write "$A/fine-result.json" pass "ok"
+stage_result_write "$A/fine-output.json" pass "ok"
 stage_summary_write "$A/fine-summary.md" fine pass "wrote tests for LOOP-1 and KEEP-1"
 w4="$(rsc_render_row "$S" "$(_row 5 fine pass)")"
 assert_contains "[W4] a pass row shows its summary" "$w4" "wrote tests for LOOP-1 and KEEP-1"
@@ -67,7 +67,7 @@ else assert_pass "[W4] …and never says what failed"; fi
 
 # ── W7 ───────────────────────────────────────────────────────────────────────
 # (its first half, a try run again for its records, is W13's last assert)
-stage_result_write "$A/noread-result.json" unusable "the reply could not be read"
+stage_result_write "$A/noread-output.json" unusable "the reply could not be read"
 stage_summary_write "$A/noread-summary.md" noread unusable "the judge's reply had no line for LOOP-1"
 assert_contains "[W7] …one with no findings stays unusable" "$(rsc_render_row "$S" "$(_row 6 noread unusable)")" "· **unusable** —"
 
@@ -86,7 +86,7 @@ source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 # ADR-078: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=test
 _suite() {   # <artifacts> <text> — the suite's failing result, by test's writer (#2677: its failures, no findings list)
-    _test_write_result "$1/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    _test_write_result "$1/test-output.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
         "$(jq -cn --arg t "$2" '[{file: "tests/unit/a-test.sh", reason: $t, points_at: [], checks: []}]')" >/dev/null 2>&1
 }
 _gate() {   # <artifacts> <outcome> <text> — the acceptance check's result, by its own writer (#2677: its problems, no findings list)
@@ -110,17 +110,17 @@ assert_contains "[W9] the row gives the records' word" "$w9" "**finished**"
 # closed one is not in it.
 S13="$TEST_TEMP_DIR/state13"; A13="$S13/artifacts"; mkdir -p "$A13"
 stage_dispatch_mark "$S13/pipeline-state.json" test
-_test_write_result "$A13/test-results.json" fail exited 1 0 2 "out" true "cmd" "" full "" "" "" "" "" "" \
+_test_write_result "$A13/test-output.json" fail exited 1 0 2 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file":"tests/unit/g-test.sh","reason":"x","points_at":[],"finished":true,"checks":[{"check":"ROW-OPEN","detail":"found 1"},{"check":"ROW-GONE","detail":""}]}]' >/dev/null 2>&1
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
 # The change a test finding is about (audit D5/F22).
 zb_test_change_record "$A13" core/x.sh > /dev/null
-ZBUILD_RUN_ID=r13 ZBUILD_STAGE_TRY=1 _test_records_write test "$A13" "$A13/test-results.json"
+ZBUILD_RUN_ID=r13 ZBUILD_STAGE_TRY=1 _test_records_write test "$A13" "$A13/test-output.json"
 # shellcheck source=../../core/state/artifact-persist.sh
 source "$REPO_ROOT/core/state/artifact-persist.sh"
 _artifact_persist_keep_saved "$S13"
-ZBUILD_RUN_ID=r13 ZBUILD_STAGE_TRY=1 zb_rec_move "$A13/test-records.json" test TEGXX-2 closed
-ZBUILD_RUN_ID=r13 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$A13/test-records.json" test finding TEGXX "ROW-NEW"
+ZBUILD_RUN_ID=r13 ZBUILD_STAGE_TRY=1 zb_rec_move "$A13/test-output.json" test TEGXX-2 closed
+ZBUILD_RUN_ID=r13 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$A13/test-output.json" test finding TEGXX "ROW-NEW"
 w13="$(rsc_render_row "$S13" "$(_row 4.1.1.1.4 test fail)")"
 assert_contains "[W13] the row names test's open finding, by its id once saved" "$w13" "TEGXX-1"
 assert_contains "[W13] ...with what it is" "$w13" "ROW-OPEN"
@@ -137,10 +137,10 @@ else assert_pass "[W7] a try with open records shows the records' word, never un
 # "new finding", and once the save lands it names the id.
 S14="$TEST_TEMP_DIR/state14"; A14="$S14/artifacts"; mkdir -p "$A14"
 stage_dispatch_mark "$S14/pipeline-state.json" test
-_test_write_result "$A14/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+_test_write_result "$A14/test-output.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file":"tests/unit/g-test.sh","reason":"x","points_at":[],"finished":true,"checks":[{"check":"ROW-LATE","detail":"found 1"}]}]' >/dev/null 2>&1
 zb_test_change_record "$A14" core/x.sh > /dev/null
-ZBUILD_RUN_ID=r14 ZBUILD_STAGE_TRY=1 _test_records_write test "$A14" "$A14/test-results.json"
+ZBUILD_RUN_ID=r14 ZBUILD_STAGE_TRY=1 _test_records_write test "$A14" "$A14/test-output.json"
 _rsc_snapshot_load "$S14" r14
 # Drawn in this shell (no subshell), as the comment draws each tick, so the
 # first draw's freeze is what the second one sees.
@@ -154,18 +154,18 @@ assert_contains "[W14] ...and once the save lands it names the id: it never froz
 
 # ── W15 ──────────────────────────────────────────────────────────────────────
 # W15 (audit C2, ADR-077): the records drawn are the run's records files — the
-# outputs a stage of the run declares records.json@2 — never any file named
-# *-records.json: one no stage of the run declares is not drawn.
+# outputs a stage of the run declares stage-output.json@1 — never any file named
+# *-output.json: one no stage of the run declares is not drawn.
 S15="$TEST_TEMP_DIR/state15"; A15="$S15/artifacts"; mkdir -p "$A15"
 stage_dispatch_mark "$S15/pipeline-state.json" test
-_test_write_result "$A15/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+_test_write_result "$A15/test-output.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file":"tests/unit/g-test.sh","reason":"x","points_at":[],"finished":true,"checks":[{"check":"ROW-OWN","detail":"found 1"}]}]' >/dev/null 2>&1
 zb_test_change_record "$A15" core/x.sh > /dev/null
-ZBUILD_RUN_ID=r15 ZBUILD_STAGE_TRY=1 _test_records_write test "$A15" "$A15/test-results.json"
-ZBUILD_RUN_ID=r15 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$A15/stray-records.json" test finding TEGXX "ROW-STRAY"
+ZBUILD_RUN_ID=r15 ZBUILD_STAGE_TRY=1 _test_records_write test "$A15" "$A15/test-output.json"
+ZBUILD_RUN_ID=r15 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$A15/stray-output.json" test finding TEGXX "ROW-STRAY"
 w15="$(rsc_render_row "$S15" "$(_row 4.1.1.1.4 test fail)")"
 assert_contains "[W15] the row names test's own records file's finding" "$w15" "ROW-OWN"
-if [[ "$w15" == *"ROW-STRAY"* ]]; then assert_fail "[W15] a *-records.json no stage of the run declares is not drawn" "$w15"; else assert_pass "[W15] a *-records.json no stage of the run declares is not drawn"; fi
+if [[ "$w15" == *"ROW-STRAY"* ]]; then assert_fail "[W15] a *-output.json no stage of the run declares is not drawn" "$w15"; else assert_pass "[W15] a *-output.json no stage of the run declares is not drawn"; fi
 
 # ── W16 ──────────────────────────────────────────────────────────────────────
 # W16 (audit D-2 review): read after the runner exits (the workflow's closing
@@ -181,9 +181,9 @@ assert_contains "[W16] with no stage list given, the row still names the run's r
 # ── W17 ──────────────────────────────────────────────────────────────────────
 # W17 (audit D-2): a row's findings are its stage's records only: a findings
 # list in a result is never read, so the row gives the summary.
-stage_result_write "$A/oldlist-result.json" fail "x" '{"findings":[{"n":1,"text":"OLD-LIST-FINDING"}]}'
-printf '%s\n' '{"findings":[{"severity":"high","message":"OLD-TOP-FINDING"}]}' > "$A/oldtop-result.json"
-stage_result_add "$A/oldtop-result.json" fail "y"
+stage_result_write "$A/oldlist-output.json" fail "x" '{"findings":[{"n":1,"text":"OLD-LIST-FINDING"}]}'
+printf '%s\n' '{"findings":[{"severity":"high","message":"OLD-TOP-FINDING"}]}' > "$A/oldtop-output.json"
+stage_result_add "$A/oldtop-output.json" fail "y"
 stage_summary_write "$A/oldlist-summary.md" oldlist fail "SUMMARY-OF-oldlist"
 w17="$(rsc_render_row "$S" "$(_row 7 oldlist fail)")$(rsc_render_row "$S" "$(_row 8 oldtop fail)")"
 if [[ "$w17" == *OLD-LIST-FINDING* || "$w17" == *OLD-TOP-FINDING* ]]; then assert_fail "[W17] a result's findings list is never read" "$w17"
@@ -195,11 +195,11 @@ w18="$(rsc_render_row "$S13" "$(_row 4.1.1.1.4 test pass)")"
 assert_contains "[W18] a try that passed lists what it raised and is still open" "$w18" "ROW-OPEN"
 S19="$TEST_TEMP_DIR/state19"; A19="$S19/artifacts"; mkdir -p "$A19"
 _ch19="$(ZBUILD_RUN_ID=r19 ZBUILD_STAGE_TRY=1 zb_test_change_record "$A19" core/x.sh)"
-ZBUILD_RUN_ID=r19 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$A19/lens-correctness-records.json" lens-correctness finding LCROWS "LENS-ROW-OPEN" \
+ZBUILD_RUN_ID=r19 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$A19/lens-correctness-output.json" lens-correctness finding LCROWS "LENS-ROW-OPEN" \
     "$(jq -cn --arg i "$_ch19" '{type: "finding", severity: "high", introduced: true, about: $i, fix: "change", quote: "core/x.sh | x"}')" > /dev/null
-stage_result_write "$A19/lens-correctness.json" fail "one finding"
+stage_result_write "$A19/lens-correctness-output.json" fail "one finding"
 w19="$( export ZBUILD_INPUTS_FLOW="build lens-correctness"
-    rsc_render_row "$S19" "$(_row 4.2.1 lens-correctness fail "$(jq -cn --arg r "$A19/lens-correctness.json" '{member: true, result_path: $r}')")" )"
+    rsc_render_row "$S19" "$(_row 4.2.1 lens-correctness fail "$(jq -cn --arg r "$A19/lens-correctness-output.json" '{member: true, result_path: $r}')")" )"
 assert_contains "[W19] a lens's row lists the lens's open records" "$w19" "LENS-ROW-OPEN"
 
 print_test_results

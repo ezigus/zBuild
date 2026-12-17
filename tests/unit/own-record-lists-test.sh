@@ -33,7 +33,7 @@ source "$REPO_ROOT/scripts/lib/record-check.sh"
 
 _no() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "unexpected: $3"; else assert_pass "$1"; fi; }
 A="$TEST_TEMP_DIR/art"; mkdir -p "$A"
-BU="$A/build-records.json" RQ="$A/intake-records.json"
+BU="$A/build-output.json" RQ="$A/intake-output.json"
 MK="change:build finding:build requirement:intake @BU:build @RQ:intake"
 
 # build: a change done, a finding overturned, one fixed.

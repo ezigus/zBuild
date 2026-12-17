@@ -10,7 +10,7 @@
 #   - otherwise                   → pass
 # Floor preference: the `floor` recorded in the test run wins; otherwise
 # ZBUILD_MUTATION_FLOOR (default 0). Absent file / missing block → skip. Writes
-# verdict to mutation-result.json and always returns rc=0 (verdict-in-artifact).
+# verdict to mutation-gate-output.json and always returns rc=0 (verdict-in-artifact).
 #
 # Hook prefix: mutation_gate_
 # Sourced library: no set -euo pipefail.
@@ -44,7 +44,7 @@ _mg_emit() { declare -f eb_emit_event >/dev/null 2>&1 && eb_emit_event "$@" || t
 # Resolves test_results from ZBUILD_STAGE_INPUTS when set, otherwise reads
 # the test run (found by content, #2364). Parses the .mutation block ("N/M" score +
 # floor) → verdict, emits mutation_gate.{pass,fail,skip}, writes
-# mutation-result.json. Always rc=0.
+# mutation-gate-output.json. Always rc=0.
 # Args: $1 = stage_id, $2 = state_file
 mutation_gate_run() {
     local stage_id="${1:-mutation-gate}"; : "$stage_id"
@@ -58,7 +58,7 @@ mutation_gate_run() {
     fi
     mkdir -p "$artifacts_dir"
 
-    local result_path="$artifacts_dir/mutation-result.json"
+    local result_path="$artifacts_dir/mutation-gate-output.json"
     # #2364: the test run that carries a mutation block, found by what it carries.
     local results_json
     results_json="$(earlier_test_mutation "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"

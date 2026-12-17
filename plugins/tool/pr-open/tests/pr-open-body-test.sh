@@ -67,7 +67,7 @@ source "$REPO_ROOT/scripts/lib/record-file.sh"
 # Audit C1: the lens makes both notes (one below the bar; one not introduced),
 # each with its reason (audit D6).
 B4A="$TEST_TEMP_DIR/b4/artifacts"; mkdir -p "$B4A"
-L1="$B4A/lens-correctness-records.json"; L2="$B4A/lens-sre-records.json"
+L1="$B4A/lens-correctness-output.json"; L2="$B4A/lens-sre-output.json"
 ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L1" lens-correctness finding LCNAME 'a <i>misleading</i> name — ACCEPTED IF: the name says what it holds' \
     '{"type": "finding", "severity": "low", "category": "logic", "introduced": true, "trigger": "a reader", "about": "DSSTEP-1", "fix": "change", "quote": "core/x.sh | x=1"}' >/dev/null 2>&1
 ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L2" lens-sre finding LEEVNT 'no event on failure — ACCEPTED IF: a failure is logged' \
@@ -96,7 +96,7 @@ assert_eq "[B7] ...and only it" "1" "$(_under "$_lines" "Below the bar:" | grep 
 assert_not_contains "[B4] escaped" "$_body4" "<i>"
 # (C1 review) a lens's words now also reach a comment on the PR and the issue:
 # an @, a # or GH- before a digit, and :// are stopped as md-text.sh stops them.
-L3="$TEST_TEMP_DIR/lens-security-records.json"
+L3="$TEST_TEMP_DIR/lens-security-output.json"
 ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L3" lens-security finding LYMENT 'cc @octocat about octo/repo#12, GH-7 and https://evil.example/a — ACCEPTED IF: x' \
     '{"type": "note", "severity": "low", "category": "ops", "introduced": false, "trigger": "a run", "about": "DSSTEP-1", "fix": "change", "quote": "core/z.sh | z=3"}' >/dev/null 2>&1
 _l4m="$(_pr_open_review_findings "$L3")"

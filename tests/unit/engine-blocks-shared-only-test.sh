@@ -57,7 +57,7 @@ id: pw
 kind: agent
 outputs:
   - id: pw-result
-    path: ${artifact_dir}/pw-result.json
+    path: ${artifact_dir}/pw-output.json
     format: json
     required: true
     primary: true
@@ -77,7 +77,7 @@ _prev() {
 }
 
 print_test_section "B1: the header"
-jq -n '{result_contract:3,outcome:"pass",reason:"ok"}' > "$_S/artifacts/pw-result.json"
+jq -n '{output: 1,outcome:"pass",reason:"ok"}' > "$_S/artifacts/pw-output.json"
 printf '## pw — pass\n- did it\n' > "$_S/artifacts/pw-summary.md"
 printf '{"stage_statuses":{"pw":"complete"},"stage_verdicts":{"pw":"pass"}}\n' > "$_S/pipeline-state.json"
 _pw="$(_prev)"
@@ -117,17 +117,17 @@ fi
 
 print_test_section "B3: a failed attempt shows the last good output"
 _good="$_S/artifacts/attempts/pw/iter-0-attempt-1"; mkdir -p "$_good"
-jq -n '{result_contract:3,outcome:"pass",reason:"ok"}' > "$_good/pw-result.json"
+jq -n '{output: 1,outcome:"pass",reason:"ok"}' > "$_good/pw-output.json"
 printf '## pw — pass\n- the good work items\n' > "$_good/pw-summary.md"
 printf '# doc\n' > "$_good/pw-doc.md"
 _bad="$_S/artifacts/attempts/pw/iter-0-attempt-2"; mkdir -p "$_bad"
-jq -n '{result_contract:3,outcome:"timed_out",reason:"stopped"}' > "$_bad/pw-result.json"
-cp "$_bad/pw-result.json" "$_S/artifacts/pw-result.json"
+jq -n '{output: 1,outcome:"timed_out",reason:"stopped"}' > "$_bad/pw-output.json"
+cp "$_bad/pw-output.json" "$_S/artifacts/pw-output.json"
 printf '## pw — error\n- no output\n' > "$_S/artifacts/pw-summary.md"
 cp "$_S/artifacts/pw-summary.md" "$_bad/pw-summary.md"
 printf '{"stage_statuses":{"pw":"failed"},"stage_verdicts":{"pw":"error"}}\n' > "$_S/pipeline-state.json"
 _pw3="$(_prev)"
-assert_contains "[B3] the last good output's path is given" "$_pw3" "$_good/pw-result.json"
+assert_contains "[B3] the last good output's path is given" "$_pw3" "$_good/pw-output.json"
 assert_contains "[B3] the last good output's summary is shown" "$_pw3" "the good work items"
 assert_contains "[B3] the latest attempt's failure is still shown" "$_pw3" "(verdict: error)"
 
@@ -135,12 +135,12 @@ print_test_section "B3b: an attempt without its required output is not good"
 # #1801's rerun: "last good output" named attempts that had written no
 # design.md — their result was not an error, but the output was missing.
 _nodoc="$_S/artifacts/attempts/pw/iter-0-attempt-3"; mkdir -p "$_nodoc"
-jq -n '{result_contract:3,outcome:"fail",reason:"no doc"}' > "$_nodoc/pw-result.json"
+jq -n '{output: 1,outcome:"fail",reason:"no doc"}' > "$_nodoc/pw-output.json"
 printf '## pw — fail\n- wrote no doc\n' > "$_nodoc/pw-summary.md"
 _bad4="$_S/artifacts/attempts/pw/iter-0-attempt-4"; mkdir -p "$_bad4"
-cp "$_bad/pw-result.json" "$_bad4/pw-result.json"
+cp "$_bad/pw-output.json" "$_bad4/pw-output.json"
 _pw3b="$(_prev)"
-assert_contains "[B3b] the attempt that wrote its required output is named" "$_pw3b" "$_good/pw-result.json"
+assert_contains "[B3b] the attempt that wrote its required output is named" "$_pw3b" "$_good/pw-output.json"
 if grep -qF "$_nodoc" <<< "$_pw3b"; then
     assert_fail "[B3b] the attempt missing its required output is not named" "$(grep -F "$_nodoc" <<< "$_pw3b")"
 else

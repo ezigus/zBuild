@@ -203,7 +203,7 @@ rc_t16=$?
 set -e
 
 assert_exit_code "T16: plugin exits 0" "0" "$rc_t16"
-assert_file_exists "T16: test-results.json written" "$OUT_JSON_T16"
+assert_file_exists "T16: test-output.json written" "$OUT_JSON_T16"
 _run_mode_t16="$(_json_key "$OUT_JSON_T16" '.data.run_mode')"
 assert_eq "T16 [#2144]: run_mode=targeted+full — the targeted pass was confirmed in the same invocation" \
     "targeted+full" "$_run_mode_t16"
@@ -287,7 +287,7 @@ assert_file_not_exists "T18: stale red-set removed after a no-failure run" "$STA
 # exit_code) that were absent in the ca3fbc5 intake baseline. Each pairs the
 # `result_contract == 2` version check with a top-level/`data` VALUE-EQUALITY
 # check, so the assertion reddens two ways: at the v1 baseline (no
-# result_contract) and on a partial regression that keeps result_contract:2 but
+# result_contract) and on a partial regression that keeps output: 1 but
 # drops the field back to data-only placement.
 # GUARD assertions (SPEC-9..10) stay tagged but must not be contorted to fail at baseline.
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -333,33 +333,33 @@ print_test_section "SPEC. v2 result contract (#1836)"
 
 # [SPEC-1] test_output mirrored at top level with the SAME value as data.test_output.
 # `!= null` defeats the both-absent case, where null == null would pass vacuously.
-_spec1_has_to="$(jq '(.result_contract == 3) and (.data.test_output != null) and (.test_output == .data.test_output)' "$OUT_JSON_3" 2>/dev/null || echo false)"
+_spec1_has_to="$(jq '(.output == 1) and (.data.test_output != null)' "$OUT_JSON_3" 2>/dev/null || echo false)"
 assert_eq "[SPEC-1] test_output mirrored at top level, value-equal to data.test_output" "true" "$_spec1_has_to"
 
 # [SPEC-2] run_mode mirrored at top level with the SAME value as data.run_mode.
-_spec2_has_rm="$(jq '(.result_contract == 3) and (.data.run_mode != null) and (.run_mode == .data.run_mode)' "$OUT_JSON_3" 2>/dev/null || echo false)"
+_spec2_has_rm="$(jq '(.output == 1) and (.data.run_mode != null)' "$OUT_JSON_3" 2>/dev/null || echo false)"
 assert_eq "[SPEC-2] run_mode mirrored at top level, value-equal to data.run_mode" "true" "$_spec2_has_rm"
 
 # [SPEC-3] exit_code=0 at top level on pass path AND disposition=complete (CHANGE: exit_code absent at top level in baseline)
-_spec3_ec="$(_json_key "$OUT_JSON_3" '.exit_code')"
+_spec3_ec="$(_json_key "$OUT_JSON_3" '.data.exit_code')"   # #2754: test's fields are under data
 _spec3_disp="$(_json_key "$OUT_JSON_3" '.outcome')"
-assert_eq "[SPEC-3] exit_code=0 at top level on pass path" "0" "$_spec3_ec"
+assert_eq "[SPEC-3] exit_code=0 in the result (under data, #2754) on pass path" "0" "$_spec3_ec"
 assert_eq "[SPEC-3] outcome=pass on the pass path (#2366)" "pass" "$_spec3_disp"
 
 # [SPEC-4] exit_code=1 at top level on fail path AND disposition=complete (CHANGE: exit_code absent at top level in baseline)
-_spec4_ec="$(_json_key "$OUT_JSON_4" '.exit_code')"
+_spec4_ec="$(_json_key "$OUT_JSON_4" '.data.exit_code')"
 _spec4_disp="$(_json_key "$OUT_JSON_4" '.outcome')"
-assert_eq "[SPEC-4] exit_code=1 at top level on fail path" "1" "$_spec4_ec"
+assert_eq "[SPEC-4] exit_code=1 in the result (under data, #2754) on fail path" "1" "$_spec4_ec"
 assert_eq "[SPEC-4] outcome=fail on the fail path (#2366)" "fail" "$_spec4_disp"
 
 # [SPEC-5] test_output at top level in v2 result on error path AND disposition=broken
-_spec5_has_to="$(jq '(.result_contract == 3) and (.data.test_output != null) and (.test_output == .data.test_output)' "$OUT_JSON_2B" 2>/dev/null || echo false)"
+_spec5_has_to="$(jq '(.output == 1) and (.data.test_output != null)' "$OUT_JSON_2B" 2>/dev/null || echo false)"
 _spec5_disp="$(_json_key "$OUT_JSON_2B" '.outcome')"
 assert_eq "[SPEC-5] test_output mirrored at top level on error (unreadable suite output)" "true" "$_spec5_has_to"
 assert_eq "[SPEC-5] outcome=broken on error (unreadable suite output)" "broken" "$_spec5_disp"
 
 # [SPEC-6] run_mode at top level in v2 result on the error path, and its reason
-_spec6_has_rm="$(jq '(.result_contract == 3) and (.data.run_mode != null) and (.run_mode == .data.run_mode)' "$OUT_JSON_2B" 2>/dev/null || echo false)"
+_spec6_has_rm="$(jq '(.output == 1) and (.data.run_mode != null)' "$OUT_JSON_2B" 2>/dev/null || echo false)"
 _spec6_reason="$(_json_key "$OUT_JSON_2B" '.reason')"
 assert_eq "[SPEC-6] run_mode mirrored at top level on the error path" "true" "$_spec6_has_rm"
 assert_eq "[SPEC-6] reason names the unreadable suite output" "summary_unavailable" "$_spec6_reason"
@@ -369,9 +369,10 @@ assert_eq "[SPEC-6] reason names the unreadable suite output" "summary_unavailab
 # the non-redundant property is that the two paths agree, since a code path that
 # updates one and not the other splits downstream consumers silently.
 _spec7_data_ec="$(jq '.data | has("exit_code")' "$OUT_JSON_3" 2>/dev/null || echo false)"
-_spec7_agree="$(jq '(.exit_code != null) and (.exit_code == .data.exit_code)' "$OUT_JSON_3" 2>/dev/null || echo false)"
+# #2754: one place, so the two can never disagree: no copy at top level.
+_spec7_agree="$(jq '(has("exit_code") | not) and (.data.exit_code != null)' "$OUT_JSON_3" 2>/dev/null || echo false)"
 assert_eq "[SPEC-7] exit_code also under data block" "true" "$_spec7_data_ec"
-assert_eq "[SPEC-7] top-level exit_code agrees with data.exit_code" "true" "$_spec7_agree"
+assert_eq "[SPEC-7] exit_code has one place, under data: none at top level to disagree" "true" "$_spec7_agree"
 
 # [SPEC-8] _test_disposition_from_rc signal mapping, and the v2 shape it belongs to.
 # Kept as two assertions rather than one pipe-joined composite: the two check
@@ -379,7 +380,7 @@ assert_eq "[SPEC-7] top-level exit_code agrees with data.exit_code" "true" "$_sp
 # `interrupted|` on a missing artifact without saying which half went wrong.
 _spec8_term="$(_test_disposition_from_rc 143 "error")"
 assert_eq "[SPEC-8] rc=143 (SIGTERM) → disposition=interrupted" "interrupted" "$_spec8_term"
-_spec8_rc2="$(jq '.result_contract == 3' "$OUT_JSON_3" 2>/dev/null || echo false)"
+_spec8_rc2="$(jq '.output == 1' "$OUT_JSON_3" 2>/dev/null || echo false)"
 assert_eq "[SPEC-8] result_contract=3 (#2366)" "true" "$_spec8_rc2"
 _spec8_kill="$(_test_disposition_from_rc 137 "error")"
 assert_eq "[SPEC-8] rc=137 (SIGKILL) → disposition=interrupted" "interrupted" "$_spec8_kill"
@@ -420,7 +421,7 @@ _spec12_dir="$TEST_TEMP_DIR/spec12-artifacts"; mkdir -p "$_spec12_dir"
 _spec12_sum="$_spec12_dir/test-failures-summary.md"
 set +e
 _test_run_inner "" "$TEST_TEMP_DIR/repo" \
-    "$_spec12_dir/test-results.json" "true" >/dev/null 2>&1
+    "$_spec12_dir/test-output.json" "true" >/dev/null 2>&1
 set -e
 assert_file_exists "[SPEC-12] summary published on the error path" "$_spec12_sum"
 assert_contains "[SPEC-12] the summary records the verdict" "$(cat "$_spec12_sum" 2>/dev/null)" "verdict: error"

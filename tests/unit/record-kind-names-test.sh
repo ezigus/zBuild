@@ -67,7 +67,7 @@ source "$REPO_ROOT/scripts/lib/stage-record-answers.sh"
 # shellcheck source=../../scripts/lib/unclear.sh
 source "$REPO_ROOT/scripts/lib/unclear.sh"
 
-BU="$TEST_TEMP_DIR/build-records.json"
+BU="$TEST_TEMP_DIR/build-output.json"
 _c="" _f=""
 zb_rec_new_v _c "$BU" build change BUSTEP "adds the flag" '{"step":"DSSTEP-1"}'
 zb_rec_new_v _f "$BU" build flag BUCHCK "the flag is never read" \
@@ -88,7 +88,7 @@ zb_rec_move "$BU" build "$_f" raised; zb_rec_move "$BU" build "$_f" void
 assert_eq "[K1] a void one is never the same claim" "null" "$(_j '$r | f_same($have)')"
 
 # ── K2 ───────────────────────────────────────────────────────────────────────
-B2="$TEST_TEMP_DIR/b2-records.json"; _c2=""
+B2="$TEST_TEMP_DIR/b2-output.json"; _c2=""
 zb_rec_new_v _c2 "$B2" build change BUSTEP "adds the flag" '{"step":"DSSTEP-1"}'
 _items="$_c2"$'\037'"src/x.sh | x=1"
 zb_stage_findings_set "$B2" build BUSCRP build-check change "$_items"
@@ -108,13 +108,13 @@ assert_eq "[K3] a standing finding the take did not raise again is shut" "shut" 
 
 # ── K4 ───────────────────────────────────────────────────────────────────────
 A4="$TEST_TEMP_DIR/a4"; mkdir -p "$A4"; _g=""
-zb_rec_new_v _g "$A4/test-records.json" test flag TEFAIL "a-test fails" '{"type":"failing-check","about":"BUSTEP-1","fix":"change"}'
+zb_rec_new_v _g "$A4/test-output.json" test flag TEFAIL "a-test fails" '{"type":"failing-check","about":"BUSTEP-1","fix":"change"}'
 _m4=""
-zb_stage_message_v _m4 build build "" "change:build flag:test @BU:build @TE:test" "" "" "$A4/build-records.json" "$A4/test-records.json"
+zb_stage_message_v _m4 build build "" "change:build flag:test @BU:build @TE:test" "" "" "$A4/build-output.json" "$A4/test-output.json"
 assert_eq "[K4] build owes the raised finding whose fix is change" "$_g" "$(jq -r '.owes | join(" ")' <<< "$_m4")"
 
 # ── K5 ───────────────────────────────────────────────────────────────────────
-L5="$TEST_TEMP_DIR/lens-records.json"; _q1="" _q2=""
+L5="$TEST_TEMP_DIR/lens-output.json"; _q1="" _q2=""
 zb_rec_new_v _q1 "$L5" review-lens flag RLONEQ "first reading; ASSUMED: a" '{"type":"question","quote":"Guard the line"}'
 zb_rec_new_v _q2 "$L5" review-lens flag RLTWOQ "second reading; ASSUMED: b" '{"type":"question","quote":"The host"}'
 zb_rec_move "$L5" review-lens "$_q1" standing
@@ -134,7 +134,7 @@ assert_eq "[K6] a jq not given the kinds' definitions stops, saying so" "5|yes" 
 
 # ── K8 ───────────────────────────────────────────────────────────────────────
 _mf agent lensk8 LK "flag" finding "severity?, introduced?"
-K8F="$TEST_TEMP_DIR/k8/lens-records.json"; mkdir -p "${K8F%/*}"
+K8F="$TEST_TEMP_DIR/k8/lens-output.json"; mkdir -p "${K8F%/*}"
 zb_rec_new_v _f "$K8F" lensk8 flag LKBUG "the flag is never read" '{"type":"finding","severity":"high","introduced":true}'
 # shellcheck source=../../plugins/agent/review-lens/lib/records.sh
 source "$REPO_ROOT/plugins/agent/review-lens/lib/records.sh" 2>/dev/null
@@ -144,7 +144,7 @@ assert_eq "[K8] a live finding of the renamed kind fails the lens" "fail" "${_k8
 
 # ── K9 ───────────────────────────────────────────────────────────────────────
 _mf agent issue-acceptance IA "flag" unasked "quote"
-IA="$TEST_TEMP_DIR/k9/issue-acceptance-records.json"; mkdir -p "${IA%/*}"
+IA="$TEST_TEMP_DIR/k9/issue-acceptance-output.json"; mkdir -p "${IA%/*}"
 zb_rec_new_v _f "$IA" issue-acceptance flag IAXTRA "an unasked flag" '{"type":"unasked","quote":"src/flag.sh | x"}'
 # shellcheck source=../../plugins/agent/issue-acceptance/lib/records.sh
 source "$REPO_ROOT/plugins/agent/issue-acceptance/lib/records.sh" 2>/dev/null
@@ -156,7 +156,7 @@ assert_eq "[K9] a finding of the renamed kind not raised again is closed, to its
 
 # ── K10 ──────────────────────────────────────────────────────────────────────
 _mf agent design DS "flag" question "quote, issue?"
-DQ="$TEST_TEMP_DIR/k10/design-records.json"; mkdir -p "${DQ%/*}"
+DQ="$TEST_TEMP_DIR/k10/design-output.json"; mkdir -p "${DQ%/*}"
 zb_rec_new_v _f "$DQ" design flag DSASKQ "a or b; ASSUMED: a" '{"type":"question","quote":"x","issue":"HYTEXT-1"}'
 zb_rec_move "$DQ" design "$_f" standing
 # shellcheck source=../../plugins/agent/design/lib/validate.sh
@@ -167,7 +167,7 @@ assert_eq "[K10] a standing question judged against other words goes back to rai
 
 # ── K11 ──────────────────────────────────────────────────────────────────────
 _mf agent test-author TA "flag" own-check "check, files?, about?, fix?"
-TF="$TEST_TEMP_DIR/k11/test-author-records.json"; mkdir -p "${TF%/*}"
+TF="$TEST_TEMP_DIR/k11/test-author-output.json"; mkdir -p "${TF%/*}"
 zb_rec_new_v _f "$TF" test-author flag TABFOR "the test did not run" '{"type":"own-check","check":"before-run","files":["tests/a-test.sh"]}'
 # shellcheck source=../../plugins/agent/test-author/lib/records.sh
 source "$REPO_ROOT/plugins/agent/test-author/lib/records.sh" 2>/dev/null

@@ -45,7 +45,7 @@ REPO_P1="$(setup_git_temp_repo negctl-plugin-tests-p1)"
     chmod +x plugins/agent/x/tests/a-test.sh tests/unit/b-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "test: plugin + unit tests only"
 )
-DM_P1="$TEST_TEMP_DIR/designs/${REPO_P1##*/}/design-records.json"
+DM_P1="$TEST_TEMP_DIR/designs/${REPO_P1##*/}/design-output.json"
 _design_at "$DM_P1" $'DSSPEC: proposed — plugin tests change\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: plugin tests change\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_P1="$(acceptance_negctl_check "$DM_P1" "$REPO_P1")"; RC_P1=$?; set -e
 assert_eq "[SPEC-1] P1: plugin tests + tests/unit only → NEGCTL SKIP DSSPEC-1 no_prod_delta" \
@@ -71,7 +71,7 @@ EOF
     chmod +x plugins/agent/x/tests/a-test.sh tests/unit/b-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: plugin code + tests"
 )
-DM_P2="$TEST_TEMP_DIR/designs/${REPO_P2##*/}/design-records.json"
+DM_P2="$TEST_TEMP_DIR/designs/${REPO_P2##*/}/design-output.json"
 _design_at "$DM_P2" $'DSSPEC: proposed — plugin code is present\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: plugin code is present\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_P2="$(acceptance_negctl_check "$DM_P2" "$REPO_P2")"; set -e
 assert_eq "[SPEC-2] P2: a change to plugin.sh is production code → no no_prod_delta skip" \

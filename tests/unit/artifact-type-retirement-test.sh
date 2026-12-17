@@ -35,8 +35,8 @@ setup_test_env "artifact-type-retirement"
 # intake's declared value was a bracketed list; the fallback is the real file.
 print_test_section "SPEC-1. result filename resolves from the primary output"
 _s1="$(manifest_graph_result_filename "$REPO_ROOT/config/stages/intake.yaml" 2>/dev/null || echo "<rc1>")"
-assert_eq "[SPEC-1] intake result filename is intake-result.json (v2 primary, not scope-manifest.md)" \
-    "intake-result.json" "$_s1"
+assert_eq "[SPEC-1] intake result filename is intake-output.json (v2 primary, not scope-manifest.md)" \
+    "intake-output.json" "$_s1"
 
 # ─── SPEC-2 [change]: a TYPE name is not a filename ───────────────────────────
 # security-lens declared `findings.json` (its outputs[].type) while the file it
@@ -79,10 +79,10 @@ assert_eq "[SPEC-3] no manifest declares provides.artifact_type" "" "${_s3_hits%
 # output's basename. A regression here would silently re-point a gate member.
 print_test_section "SPEC-5. the unchanged majority keep the same filename"
 declare -A _expect=(
-    [config/stages/build.yaml]=build-summary.json
+    [config/stages/build.yaml]=build-output.json
     # #1844 (ADR-054 §5): design's primary is now its v2 result, not design.md.
-    [config/stages/design.yaml]=design-verdict.json
-    [config/stages/test.yaml]=test-results.json
+    [config/stages/design.yaml]=design-output.json
+    [config/stages/test.yaml]=test-output.json
 )
 _s5_bad=""
 for _rel in "${!_expect[@]}"; do
@@ -124,12 +124,12 @@ hooks:
   run: s6_run
 provides:
   role: s6_legacy
-  result_contract: 3
+  output: 1
   artifact_type: findings.json
 outputs:
   - id: s6_result
-    path: ${artifact_dir}/s6-result.json
-    type: s6-result.json@1
+    path: ${artifact_dir}/s6-output.json
+    type: s6-output.json@1
     format: json
     required: true
     primary: true

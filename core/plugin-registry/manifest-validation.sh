@@ -253,7 +253,7 @@ validate_manifest() {
     # than an unspeakable one. Never a warning: a version the engine cannot read
     # means every verdict it produces is uninterpretable.
     #
-    # NB `provides.result_contract`, NOT `provides.schema_version`. The latter is
+    # NB `provides.output` (#2754; `provides.result_contract` before), NOT `provides.schema_version`. The latter is
     # gone as of #1827: it versioned the ARTIFACT's own schema, but per-MANIFEST
     # while artifacts are per-OUTPUT, and it drifted unnoticed because nothing
     # read it — build declared 1 while summary.sh:193 wrote 4 (#602). That version
@@ -269,7 +269,7 @@ validate_manifest() {
     # result contract to declare; dispatched-stage-plugins-v2-test.sh checks
     # that no template dispatches one as a stage. Plain bash, no fork (ADR-065).
     local _decl_contract
-    yaml_get_v _decl_contract "$manifest" "provides.result_contract" 2>/dev/null || true
+    yaml_get_v _decl_contract "$manifest" "provides.output" 2>/dev/null || true
     local _pid_c; yaml_get_v _pid_c "$manifest" "id" 2>/dev/null || true
     local _msg _has_prim=0 _hp_line
     while IFS= read -r _hp_line || [[ -n "$_hp_line" ]]; do
@@ -282,11 +282,9 @@ validate_manifest() {
         error "validate_manifest($manifest): $_msg"
         errors=$((errors + 1))
     fi
-    # ADR-054 §5 (#1844): a v2 stage's result file IS its primary output. A
-    # non-JSON primary (design.md, pr-url.txt) makes the engine read the stage
-    # as v1 — its disposition and reason are never seen. (ADR-047 §3's
-    # `<stage>-verdict.json` sidecar was v1's channel; #1850 retired it.)
-    if [[ "$_decl_contract" =~ ^[0-9]+$ && "$_decl_contract" -ge "$_ZBUILD_CONTRACT_V2" ]]; then
+    # ADR-054 §5 (#1844, #2754): a stage's one output file IS its primary
+    # output: a non-JSON primary (design.md, pr-url.txt) holds no verdict.
+    if [[ "$_decl_contract" =~ ^[0-9]+$ && "$_decl_contract" -ge "$_ZBUILD_OUTPUT_V1" ]]; then
         # Plain bash, no fork: this runs for every plugin at load (ADR-065).
         local _prim_c="" _pc_line _pc_in=0 _pc_path="" _pc_prim=0
         while IFS= read -r _pc_line || [[ -n "$_pc_line" ]]; do
@@ -308,7 +306,7 @@ validate_manifest() {
         [[ -z "$_prim_c" && $_pc_prim -eq 1 ]] && _prim_c="$_pc_path"
         _prim_c="${_prim_c//\"/}"
         if [[ -n "$_prim_c" && "$_prim_c" != *.json ]]; then
-            error "validate_manifest($manifest): plugin '${_pid_c:-unknown}' declares result_contract ${_decl_contract} but its primary output is ${_prim_c} — a v2 stage's primary output must be its v2 result JSON (ADR-054 §5); make the result file primary and keep ${_prim_c##*/} as an ordinary output"
+            error "validate_manifest($manifest): plugin '${_pid_c:-unknown}' declares output ${_decl_contract} but its primary output is ${_prim_c} — a stage's primary output is its one output file, JSON (ADR-054 §5); make that file primary and keep ${_prim_c##*/} as an ordinary output"
             errors=$((errors + 1))
         fi
     fi

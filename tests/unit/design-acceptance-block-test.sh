@@ -46,7 +46,7 @@ _setup() {   # <id> — a fixture repository with requirements; sets FIX, AD
 _setup t1
 _design_stage_run_inner "$FIX/state/scope-manifest.md" "$AD" >/dev/null 2>&1; rc=$?
 assert_eq "T1: design with a SPEC returns rc=0" "0" "$rc"
-assert_eq "T1: its SPEC is kept as its record" "DSWORK-1" "$(jq -r '[.records[] | select(.fields.type == "spec") | .id] | join(" ")' "$AD/design-records.json" 2>/dev/null)"
+assert_eq "T1: its SPEC is kept as its record" "DSWORK-1" "$(jq -r '[.records[] | select(.fields.type == "spec") | .id] | join(" ")' "$AD/design-output.json" 2>/dev/null)"
 if [[ -z "$(find "$FIX/tests" -type f 2>/dev/null)" ]]; then
     assert_pass "[SPEC-3] design plugin wrote no stub file into target tree"
 else
@@ -58,9 +58,9 @@ _setup t2; MOCK_REPLY=$'DSDECI: proposed — Minimal.\ntype: decision'
 _design_stage_run_inner "$FIX/state/scope-manifest.md" "$AD" >/dev/null 2>&1; rc=$?
 assert_eq "T2: no SPEC: the stage returns rc=1" "1" "$rc"
 assert_eq "T2: ...with outcome unusable (the engine runs design again)" "unusable" \
-    "$(jq -r '.outcome // "MISSING"' "$AD/design-verdict.json" 2>/dev/null)"
+    "$(jq -r '.outcome // "MISSING"' "$AD/design-output.json" 2>/dev/null)"
 assert_contains "T2: ...and the finding names it" \
-    "$(jq -r '.records[] | select(.kind == "finding" and .state == "open") | .text' "$AD/design-records.json" 2>/dev/null)" "the design has no SPEC"
+    "$(jq -r '.records[] | select(.kind == "finding" and .state == "open") | .text' "$AD/design-output.json" 2>/dev/null)" "the design has no SPEC"
 
 # ─── T3: an existing test file is not touched ───────────────────────────────
 _setup t3; MOCK_REPLY="$GOOD"

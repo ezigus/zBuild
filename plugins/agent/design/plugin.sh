@@ -5,7 +5,7 @@
 #
 # Stage: design (ADR-013 T2). One writing call per try (ADR-068 §8): the
 # engine re-runs the stage, never the stage itself.
-# Produces: state/artifacts/design-records.json — the design as design's
+# Produces: state/artifacts/design-output.json — the design as design's
 # records (#2678, ADR-077): its decisions, its acceptance contract, its steps,
 # its wiring; it names no test files (#2508, ADR-069 §11)
 #
@@ -60,7 +60,7 @@ source "$_DESIGN_DIR/lib/run.sh"
 # shellcheck source=../../../scripts/lib/earlier-output.sh
 source "$_DESIGN_ROOT/scripts/lib/earlier-output.sh"
 
-# _design_write_outcome <artifact_dir> <outcome> <reason> — design-verdict.json
+# _design_write_outcome <artifact_dir> <outcome> <reason> — design-output.json
 # (#2366: one outcome from the engine's list), on every terminal exit path so
 # the result is always on disk. Its findings are its records (#2678); the
 # questions they hold open ride in it, as every stage's do (D-3: ADR-069 §12).
@@ -76,15 +76,15 @@ _design_write_outcome() {
     # reads design's records by path to learn them. Only a passing design's.
     local _wiring="[]"
     if [[ "$outcome" == pass ]]; then
-        local _wl; _wl="$(acceptance_list_wiring "$dir/design-records.json" 2>/dev/null || true)"
+        local _wl; _wl="$(acceptance_list_wiring "$dir/design-output.json" 2>/dev/null || true)"
         _wiring="$(jq -Rnc '[inputs | select(length > 0 and . != "none")] | unique' <<< "$_wl" 2>/dev/null || true)"
         [[ -n "$_wiring" ]] || _wiring="[]"
     fi
     # #2680: its questions are its records; every report reads them there.
-    stage_result_write "$dir/design-verdict.json" "$outcome" "$reason" \
+    stage_result_write "$dir/design-output.json" "$outcome" "$reason" \
         "$(jq -nc --arg at "$_at" --arg sha "$_sha" --argjson w "${_wiring:-[]}" --arg n "${_DESIGN_VAL_NOTES:-}" '{authored_at: $at, authored_at_commit: $sha, wiring_files: $w}
             + ($n | split("\n") | map(select(length > 0)) | if length > 0 then {notes: .} else {} end)')" 2>/dev/null \
-        || warn "_design_write_outcome: failed to write design-verdict.json (outcome=$outcome)"
+        || warn "_design_write_outcome: failed to write design-output.json (outcome=$outcome)"
 }
 
 # ─── run ────────────────────────────────────────────────────────────────────

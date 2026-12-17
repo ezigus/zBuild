@@ -76,9 +76,9 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     return 0
 }
 
-# ─── SPEC-7 [change]: manifest provides.result_contract == 2 and valid_verdicts ─
-_1840_contract="$(yaml_get "$PLUGIN_DIR/manifest.yaml" "provides.result_contract" 2>/dev/null || true)"
-assert_eq "[SPEC-7] manifest provides.result_contract == 3 (#2366)" "3" "$_1840_contract"
+# ─── SPEC-7 [change]: manifest provides.output == 2 and valid_verdicts ─
+_1840_contract="$(yaml_get "$PLUGIN_DIR/manifest.yaml" "provides.output" 2>/dev/null || true)"
+assert_eq "[SPEC-7] manifest provides.output == 1 (#2366)" "1" "$_1840_contract"
 # A lens is a stage like any other: one outcome, no verdict words of its own.
 assert_eq "[SPEC-7] config declares no valid_verdicts (#2366)" "0" \
     "$(grep -c 'valid_verdicts' "$REPO_ROOT/config/stages/lens-security.yaml" || true)"
@@ -87,15 +87,15 @@ set +e
 validate_manifest "$PLUGIN_DIR/manifest.yaml" >/dev/null 2>&1
 _1840_vm_rc=$?
 set -e
-assert_eq "[SPEC-7] validate_manifest passes with result_contract:3" \
+assert_eq "[SPEC-7] validate_manifest passes with output: 1" \
     "0" "$_1840_vm_rc"
 
 # ─── SPEC-12 [guard]: outputs[].lens_result declares primary: true ────────────
 # Scoped to the lens_result stanza so a stray primary:true on a different output
 # entry cannot satisfy this check.
 _1840_s12_stanza="$(awk '
-    /lens_security_result/ { found=1 }
-    found && /^[[:space:]]*-[[:space:]]*id:/ && !/lens_security_result/ { exit }
+    /lens_security_output/ { found=1 }
+    found && /^[[:space:]]*-[[:space:]]*id:/ && !/lens_security_output/ { exit }
     found { print }
 ' "$REPO_ROOT/config/stages/lens-security.yaml" 2>/dev/null || true)"
 if grep -q 'primary: true' <<< "$_1840_s12_stanza"; then
@@ -134,8 +134,8 @@ else
     assert_pass "[#1840-review] _review_lens_empty is removed (no callers remain)"
 fi
 
-# ─── SPEC-1 [change]: success path writes result_contract:2 + v2 fields ──────
-out_1840_s1="$artifact_dir/lens-1840spec1.json"
+# ─── SPEC-1 [change]: success path writes output: 1 + v2 fields ──────
+out_1840_s1="$artifact_dir/lens-1840spec1-output.json"
 : > "$_RL_CALLS"
 set +e
 _review_lens_run_inner "1840spec1" "$scope_manifest" "$evidence" "$out_1840_s1" "$artifact_dir"
@@ -143,8 +143,8 @@ _1840_s1_rc=$?
 set -e
 assert_eq "[SPEC-1] success path returns 0" "0" "$_1840_s1_rc"
 assert_file_exists "[SPEC-1] success path writes lens file" "$out_1840_s1"
-assert_eq "[SPEC-1] result_contract == 3 on success (#2366)" \
-    "3" "$(jq -r '.result_contract // empty' "$out_1840_s1")"
+assert_eq "[SPEC-1] output version is 1 (#2754) on success (#2366)" \
+    "1" "$(jq -r '.output // empty' "$out_1840_s1")"
 assert_eq "[SPEC-1] no verdict or disposition field on success" \
     "false" "$(jq -r 'has("verdict") or has("disposition")' "$out_1840_s1")"
 _1840_s1_reason="$(jq -r '.reason // ""' "$out_1840_s1" 2>/dev/null || true)"
@@ -155,38 +155,38 @@ else
 fi
 # Pre-existing fields must be unmodified
 # #2679: its findings are records, in their own file; the result names the lens.
-assert_eq "[SPEC-1] schema_version unchanged (1)" \
-    "2" "$(jq -r '.schema' "${out_1840_s1%.json}-records.json")"
+assert_eq "[SPEC-1] the file's version: output 1 (#2754)" \
+    "1" "$(jq -r '.output' "$out_1840_s1")"
 assert_eq "[SPEC-1] name unchanged (1840spec1)" \
     "1840spec1" "$(jq -r '.data.name' "$out_1840_s1")"
 assert_eq "[SPEC-1] score intact" \
     "1" "$(jq -r '.data.open_findings' "$out_1840_s1")"
 assert_eq "[SPEC-1] findings[] present and intact (1 finding)" \
-    "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "${out_1840_s1%.json}-records.json")"
+    "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "$out_1840_s1")"
 
-# ─── SPEC-2 [change]: router-failure degrade writes result_contract:2 ─────────
+# ─── SPEC-2 [change]: router-failure degrade writes output: 1 ─────────
 # shellcheck disable=SC2329
 route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf 'call\n' >> "$_RL_CALLS"; return 2; }
-out_1840_s2="$artifact_dir/lens-1840spec2.json"
+out_1840_s2="$artifact_dir/lens-1840spec2-output.json"
 set +e
 _review_lens_run_inner "1840spec2" "$scope_manifest" "$evidence" "$out_1840_s2" "$artifact_dir"
 set -e
 assert_file_exists "[SPEC-2] router-failure degrade writes lens file" "$out_1840_s2"
-assert_eq "[SPEC-2] result_contract == 3 on router failure" \
-    "3" "$(jq -r '.result_contract // empty' "$out_1840_s2")"
+assert_eq "[SPEC-2] output version is 1 (#2754) on router failure" \
+    "1" "$(jq -r '.output // empty' "$out_1840_s2")"
 assert_eq "[SPEC-2] outcome == misconfigured on a router setup failure (rc=2, #2187)" \
     "misconfigured" "$(jq -r '.outcome // empty' "$out_1840_s2")"
 
-# ─── SPEC-3 [change]: unparseable-reply degrade writes result_contract:2 ──────
+# ─── SPEC-3 [change]: unparseable-reply degrade writes output: 1 ──────
 # shellcheck disable=SC2329
 route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf 'call\n' >> "$_RL_CALLS"; printf '%s' 'not json at all'; return 0; }
-out_1840_s3="$artifact_dir/lens-1840spec3.json"
+out_1840_s3="$artifact_dir/lens-1840spec3-output.json"
 set +e
 _review_lens_run_inner "1840spec3" "$scope_manifest" "$evidence" "$out_1840_s3" "$artifact_dir"
 set -e
 assert_file_exists "[SPEC-3] unparseable degrade writes lens file" "$out_1840_s3"
-assert_eq "[SPEC-3] result_contract == 3 on unparseable reply" \
-    "3" "$(jq -r '.result_contract // empty' "$out_1840_s3")"
+assert_eq "[SPEC-3] output version is 1 (#2754) on unparseable reply" \
+    "1" "$(jq -r '.output // empty' "$out_1840_s3")"
 assert_eq "[SPEC-3] outcome == unusable on unparseable reply (#2187)" \
     "unusable" "$(jq -r '.outcome // empty' "$out_1840_s3")"
 
@@ -204,7 +204,7 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     (( n > 1 )) || printf '\n\nSome postamble reasoning text here.\nAnd a second line of it.'
     return 0
 }
-out_1840_s4="$artifact_dir/lens-1840spec4.json"
+out_1840_s4="$artifact_dir/lens-1840spec4-output.json"
 : > "$ZBUILD_EVENTS_JSONL"
 set +e
 _review_lens_run_inner "1840spec4" "$scope_manifest" "$evidence" "$out_1840_s4" "$artifact_dir"
@@ -220,9 +220,9 @@ else
 fi
 # The recovered result must be valid (findings array present)
 assert_eq "[SPEC-4] recovered lens result has valid findings array (1 finding)" \
-    "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "${out_1840_s4%.json}-records.json" 2>/dev/null || echo 0)"
+    "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "$out_1840_s4" 2>/dev/null || echo 0)"
 assert_eq "[SPEC-4] ...the prose is in no field" "nit — ACCEPTED IF: the change no longer does this" \
-    "$(jq -r '.records[0].text // empty' "${out_1840_s4%.json}-records.json" 2>/dev/null)"
+    "$(jq -r '.records[0].text // empty' "$out_1840_s4" 2>/dev/null)"
 
 # ─── SPEC-5 [change]: ADR-063 budget guidance in prompt when max_turns > 0 ────
 # Shadow _route_resolve_max_turns so the budget block fires regardless of manifest.
@@ -238,7 +238,7 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     zb_test_lens_lines '{"score":5,"findings":[]}' "$2"
     return 0
 }
-out_1840_s5="$artifact_dir/lens-1840spec5.json"
+out_1840_s5="$artifact_dir/lens-1840spec5-output.json"
 : > "$_RL_CALLS"
 set +e
 _review_lens_run_inner "1840spec5" "$scope_manifest" "$evidence" "$out_1840_s5" "$artifact_dir"
@@ -300,7 +300,7 @@ assert_eq "[SPEC-6] _route_resolve_max_turns returns manifest config.router.max_
 # Router failure path: rc=0, review_lens.failed emitted, advisory-absence language.
 # shellcheck disable=SC2329
 route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf 'call\n' >> "$_RL_CALLS"; return 2; }
-out_1840_s8f="$artifact_dir/lens-1840spec8fail.json"
+out_1840_s8f="$artifact_dir/lens-1840spec8fail-output.json"
 rm -f "$artifact_dir/lens-1840spec8fail-summary.md" 2>/dev/null || true
 : > "$ZBUILD_EVENTS_JSONL"
 set +e
@@ -323,7 +323,7 @@ fi
 # Unparseable path: rc=0, review_lens.unparseable emitted, advisory-absence language.
 # shellcheck disable=SC2329
 route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf 'call\n' >> "$_RL_CALLS"; printf '%s' 'not json'; return 0; }
-out_1840_s8u="$artifact_dir/lens-1840spec8unparse.json"
+out_1840_s8u="$artifact_dir/lens-1840spec8unparse-output.json"
 rm -f "$artifact_dir/lens-1840spec8unparse-summary.md" 2>/dev/null || true
 : > "$ZBUILD_EVENTS_JSONL"
 set +e
@@ -356,7 +356,7 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     zb_test_lens_lines '{"score":6,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/b.sh","category":"correctness","severity":"medium","line":3,"message":"null deref"}]}' "$2"
     return 0
 }
-out_1840_s9="$artifact_dir/lens-1840spec9.json"
+out_1840_s9="$artifact_dir/lens-1840spec9-output.json"
 : > "$_RL_CALLS"
 set +e
 _review_lens_run_inner "1840spec9" "$scope_manifest" "$evidence" "$out_1840_s9" "$artifact_dir"
@@ -366,17 +366,17 @@ assert_eq "[SPEC-9] success path returns 0" "0" "$_1840_s9_rc"
 assert_file_exists "[SPEC-9] success path writes lens file" "$out_1840_s9"
 # v1 fields must be present with correct values — absence produces empty string, which fails
 # #2679: the lens's own fields are under data; its findings are records.
-assert_eq "[SPEC-9] v1 field schema_version present and == 1" \
-    "2" "$(jq -r '.schema // empty' "${out_1840_s9%.json}-records.json")"
+assert_eq "[SPEC-9] the file's version present: output 1 (#2754)" \
+    "1" "$(jq -r '.output // empty' "$out_1840_s9")"
 assert_eq "[SPEC-9] v1 field name present and unmodified (== 1840spec9)" \
     "1840spec9" "$(jq -r '.data.name // empty' "$out_1840_s9")"
 assert_eq "[SPEC-9] v1 field score present and unmodified (== 6)" \
     "1" "$(jq -r '.data.open_findings // empty' "$out_1840_s9")"
 assert_eq "[SPEC-9] v1 field findings[] present with 1 entry (unmodified)" \
-    "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "${out_1840_s9%.json}-records.json")"
+    "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "$out_1840_s9")"
 # v2 additions must also be present — coexistence with v1 fields proves additive-only change
-assert_eq "[SPEC-9] result_contract present and == 3 (#2366)" \
-    "3" "$(jq -r '.result_contract // empty' "$out_1840_s9")"
+assert_eq "[SPEC-9] output version is 1 (#2754) (#2366)" \
+    "1" "$(jq -r '.output // empty' "$out_1840_s9")"
 # A medium finding is not a high or critical problem the change introduced.
 assert_eq "[SPEC-9] a lens whose findings are below high passes (#2366)" \
     "pass" "$(jq -r '.outcome // empty' "$out_1840_s9")"
@@ -428,31 +428,31 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     zb_test_lens_lines '{"score":3,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/c.sh","category":"injection","severity":"high","line":9,"message":"unquoted eval","introduced":true}]}' "$2"
     return 0
 }
-out_2366_f="$artifact_dir/lens-2366fail.json"
+out_2366_f="$artifact_dir/lens-2366fail-output.json"
 # #2368: the template says when a lens fails (fail_on); give it simple.yaml's.
 set +e; ZBUILD_CURRENT_STAGE=lens-2366fail _TPL_STAGE_FAIL_ON_lens_2366fail="high critical" \
     _review_lens_run_inner "2366fail" "$scope_manifest" "$evidence" "$out_2366_f" "$artifact_dir"; set -e
 assert_eq "[#2366] a high problem the change introduced fails the lens" \
     "fail" "$(jq -r '.outcome // empty' "$out_2366_f")"
 assert_eq "[#2366] ...its findings stay where the aggregator reads them" \
-    "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "${out_2366_f%.json}-records.json")"
+    "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "$out_2366_f")"
 # shellcheck disable=SC2329
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
     zb_test_lens_lines '{"score":4,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/c.sh","category":"injection","severity":"critical","line":9,"message":"old eval","introduced":false}]}' "$2"
     return 0
 }
-out_2366_p="$artifact_dir/lens-2366pre.json"
+out_2366_p="$artifact_dir/lens-2366pre-output.json"
 set +e; _review_lens_run_inner "2366pre" "$scope_manifest" "$evidence" "$out_2366_p" "$artifact_dir"; set -e
 assert_eq "[#2366] a critical problem the code already had does not fail the lens" \
     "pass" "$(jq -r '.outcome // empty' "$out_2366_p")"
 
 # ─── D-3 [change] (ADR-054, audit C1): no tier for its call: a result all the same
-out_d3t="$artifact_dir/lens-d3tier.json"
+out_d3t="$artifact_dir/lens-d3tier-output.json"
 set +e; ( export ZBUILD_REVIEW_LENS_TIER=T9; _review_lens_run_inner "d3tier" "$scope_manifest" "$evidence" "$out_d3t" "$artifact_dir" ) >/dev/null 2>&1; set -e
 assert_eq "[D-3] no usable tier: the lens writes a result, misconfigured" "misconfigured" "$(jq -r '.outcome // empty' "$out_d3t" 2>/dev/null)"
 assert_contains "[D-3] ...and its summary says so (a summary is written on every end)" \
-    "$(cat "${out_d3t%.json}-summary.md" 2>/dev/null)" "no usable model tier"
+    "$(cat "${out_d3t%-output.json}-summary.md" 2>/dev/null)" "no usable model tier"
 
 cleanup_test_env
 print_test_results

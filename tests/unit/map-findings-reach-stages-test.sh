@@ -72,7 +72,7 @@ _lens() {   # <lens> <code finding words> <design finding words>
     _FINDINGS="[{\"accepted_if\":\"the change no longer does this\",\"trigger\":\"a caller passes this on a normal run\",\"quote\":\"x=1\",\"file\":\"a.sh\",\"category\":\"x\",\"severity\":\"high\",\"line\":1,\"message\":\"$2\",\"introduced\":true,\"fix\":\"code\"},{\"accepted_if\":\"the change no longer does this\",\"trigger\":\"a caller passes this on a normal run\",\"quote\":\"x=1\",\"file\":\"a.sh\",\"category\":\"x\",\"severity\":\"medium\",\"line\":1,\"message\":\"$3\",\"introduced\":true,\"fix\":\"design\"}]"
     zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}" "$2"; return 0; }
     export ZBUILD_CURRENT_STAGE="lens-$1" "_TPL_STAGE_FAIL_ON_lens_${1//-/_}=medium high critical"
-        _review_lens_run_inner "$1" "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-$1.json" "$ART" >/dev/null 2>&1 || true
+        _review_lens_run_inner "$1" "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-$1-output.json" "$ART" >/dev/null 2>&1 || true
 }
 _lens security "SEC-CODE the issue is read unchecked" "SEC-DESIGN the design omits the check"
 _lens correctness "CORR-CODE resume starts one round early" "CORR-DESIGN the SPEC names the wrong iteration"

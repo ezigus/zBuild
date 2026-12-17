@@ -67,9 +67,9 @@ _lens() {   # _lens <id> <finding-json>... — run one lens on a reply holding t
     local IFS=,; _RLL_REPLY="{\"score\":5,\"findings\":[$*]}"
     ( export ZBUILD_CURRENT_STAGE="lens-$id" "_TPL_STAGE_FAIL_ON_lens_${id//-/_}=$RLL_FAIL_ON"
       zb_test_index_dir "$artifact_dir"
-      _review_lens_run_inner "$id" "$scope_manifest" "$evidence" "$artifact_dir/lens-$id.json" "$artifact_dir" ) >/dev/null 2>&1
+      _review_lens_run_inner "$id" "$scope_manifest" "$evidence" "$artifact_dir/lens-$id-output.json" "$artifact_dir" ) >/dev/null 2>&1
 }
-_out() { jq -r "$2" "$artifact_dir/lens-$1.json" 2>/dev/null; }
+_out() { jq -r "$2" "$artifact_dir/lens-$1-output.json" 2>/dev/null; }
 
 # ─── R1 ──────────────────────────────────────────────────────────────────────
 _p="$(_rl_build_lens_prompt correctness "diff" "")"
@@ -98,15 +98,15 @@ _lens r2c "$(_f high false code "was already wrong")"
 assert_eq "R2: a pre-existing finding does not" "pass" "$(_out r2c .outcome)"
 # Decided with the user 2026-12-14: a finding the lens does not hold against the
 # change is a note, and the note is its status on the record: holds, in its words.
-_st() { jq -r --arg c "$CH" '[.answers[]? | select(.id == $c)] | last | "\(.state)|\(.text)"' "$artifact_dir/lens-$1-records.json" 2>/dev/null; }
+_st() { jq -r --arg c "$CH" '[.answers[]? | select(.id == $c)] | last | "\(.state)|\(.text)"' "$artifact_dir/lens-$1-output.json" 2>/dev/null; }
 assert_eq "R2: ...its note is the lens's status on the change: holds, in its words" "holds|was already wrong" "$(_st r2c)"
 assert_eq "R2: a finding it holds is no status on the change" "null|null" "$(_st r2a)"
 assert_eq "R2: ...a low one neither" "null|null" "$(_st r2b)"
 # Build changes the change record (a new field voids every status on it); the
 # lens reports the same note again: its status is given again, on the record as
 # it is now (lens review on D-1: a note raised before excused nothing).
-zb_rec_apply "$artifact_dir/build-records.json" build "$(jq -cn --arg i "$CH" '[{op: "field", id: $i, field: "files", value: ["core/x.sh", "core/y.sh"]}]')" > /dev/null
-_cur() { zb_rec_view "$artifact_dir/build-records.json" "$artifact_dir/lens-r2c-records.json" 2>/dev/null \
+zb_rec_apply "$artifact_dir/build-output.json" build "$(jq -cn --arg i "$CH" '[{op: "field", id: $i, field: "files", value: ["core/x.sh", "core/y.sh"]}]')" > /dev/null
+_cur() { zb_rec_view "$artifact_dir/build-output.json" "$artifact_dir/lens-r2c-output.json" 2>/dev/null \
     | jq -r --arg c "$CH" '.[] | select(.id == $c) | [.statuses[]? | select(.by == "lens-r2c") | .state] | join(",")'; }
 assert_eq "R2: (fixture) the change moved: the lens's status no longer counts" "" "$(_cur)"
 _lens r2c "$(_f high false code "was already wrong")"
@@ -116,7 +116,7 @@ assert_eq "R2: ...the same note again: holds, on the change as it is now" "holds
 _lens r3 "$(_f medium true code "the code misses ne")" "$(_f high true test "the test proves nothing")" \
          "$(_f medium true design "the design leaves the empty op open")" "$(_f medium false design "a design nit")"
 # #2679: each fix word is the fix on the finding's record.
-_k() { jq -r --arg m "$2" '[.records[] | select(.text | startswith($m)) | .fields.fix][0] // ""' "$artifact_dir/lens-$1-records.json" 2>/dev/null; }
+_k() { jq -r --arg m "$2" '[.records[] | select(.text | startswith($m)) | .fields.fix][0] // ""' "$artifact_dir/lens-$1-output.json" 2>/dev/null; }
 assert_eq "R3: a code finding names the change" "change" "$(_k r3 "the code misses ne")"
 assert_eq "R3: a test finding names the test" "test" "$(_k r3 "the test proves nothing")"
 assert_eq "R3: a design finding names the design" "design-part" "$(_k r3 "the design leaves the empty op open")"

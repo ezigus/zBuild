@@ -92,7 +92,7 @@ zb_test_issue_output "$artifact_dir" "Add a flag. Refuse a missing config file. 
 # The run's change and the issue's texts: what a finding and a question are about (audit D5/F22).
 zb_test_change_record "$artifact_dir" core/x.sh > /dev/null
 zb_test_requirements "$artifact_dir" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."},{"id":"RQCNFG-1","text":"Refuse a missing config file. On a missing config file, exit with an error."}]}' > /dev/null
-out="$artifact_dir/lens-lu.json"
+out="$artifact_dir/lens-lu-output.json"
 _lens() { zb_test_index_dir "$artifact_dir"; _review_lens_run_inner lu "$scope" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1; }
 _res() { jq -r "$1" "$out" 2>/dev/null || echo MISSING; }
 
@@ -103,8 +103,8 @@ _q() {   # _q [quote] [assumed-part] — the question record, as the model write
         "$PX" "${2-; ASSUMED: exit with an error}" "${1:-Refuse a missing config file}"
 }
 _close() { printf 'RAW:%sCNFG-1: open — answered: the issue says to exit\\nquote: %s' "$PX" "${1:-exit with an error}"; }
-_unc() { local u="[]" d="[]"; zb_unclear_from_records_v u d "${out%.json}-records.json"; jq -r '.[]' <<< "$u" 2>/dev/null; }
-_dropped() { local u="[]" d="[]"; zb_unclear_from_records_v u d "${out%.json}-records.json"; jq -r "$1" <<< "$d" 2>/dev/null || echo MISSING; }
+_unc() { local u="[]" d="[]"; zb_unclear_from_records_v u d "$out"; jq -r '.[]' <<< "$u" 2>/dev/null; }
+_dropped() { local u="[]" d="[]"; zb_unclear_from_records_v u d "$out"; jq -r "$1" <<< "$d" 2>/dev/null || echo MISSING; }
 _copies() { _res '[.data.unclear // empty, .data.unclear_dropped // empty, .data.suspected // empty] | length'; }
 _notes() { jq -r '(.data.notes // [])[]' "$out" 2>/dev/null; }
 _fresh() { rm -f "$out" "${out%.json}"-*.json; }
@@ -121,7 +121,7 @@ assert_eq "[LU2] ...on the first answer" "1" "$(_calls)"
 assert_eq "[LU2] the question is open in the lens's records" "$QL" "$(_unc)"
 assert_eq "[LU2] ...and its result carries no copy of it" "0" "$(_copies)"
 assert_eq "[LU2] ...its record names the issue's text, so no stage that fixes code is sent it" "issue-text" \
-    "$(jq -r '[.records[] | select(.fields.type == "question")][0] | .fields.fix' "${out%.json}-records.json" 2>/dev/null)"
+    "$(jq -r '[.records[] | select(.fields.type == "question")][0] | .fields.fix' "$out" 2>/dev/null)"
 
 print_test_section "LU3: a bad question is asked again"
 _fresh; _reset "$(_q "" "")" "$(_q)"; _lens

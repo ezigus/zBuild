@@ -412,7 +412,7 @@ zb_rec_status_line() {
                 # A records file holds its records; any other saved file is saved
                 # output too: an id it holds as an object's id may be shown, never
                 # one only named inside a text (a quote inside a string is escaped).
-                if [[ "$_p" == '{"schema":2,'* ]]; then _keep+="$_p"; else _other+=" $_p "; fi
+                if [[ "$_p" == '{"output":1,'*'"records":['* ]]; then _keep+="$_p"; else _other+=" $_p "; fi
             done
         fi
         [[ -f "$2" && -r "$2" ]] && { IFS= read -r -d '' _st < "$2" || :; }

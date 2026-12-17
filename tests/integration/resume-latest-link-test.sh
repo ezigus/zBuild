@@ -50,8 +50,8 @@ _setup_path_state() {
     mkdir -p "$P_STATE_DIR/artifacts" "$P_EVENTS_DIR"
 
     # Write the intake artifact so the snapshot captures it.
-    printf '{"result_contract":3,"outcome":"pass","reason":"prior-run intake"}' \
-        > "$P_STATE_DIR/artifacts/intake-result.json"
+    printf '{"output":1,"outcome":"pass","reason":"prior-run intake"}' \
+        > "$P_STATE_DIR/artifacts/intake-output.json"
 
     # Snapshot onto the state branch.
     local _snap_rc=0
@@ -64,7 +64,7 @@ _setup_path_state() {
     fi
 
     # Remove artifact from disk; it now lives only on the state branch.
-    rm -f "$P_STATE_DIR/artifacts/intake-result.json"
+    rm -f "$P_STATE_DIR/artifacts/intake-output.json"
 }
 
 # ── PATH 4 (DSENTR-2): auto-resume via `latest` symlink, no ZBUILD_STATE_FILE ───
@@ -89,8 +89,8 @@ P4_EVENTS_JSONL="$P4_EVENTS_DIR/events.jsonl"
 mkdir -p "$P4_RUN_DIR/artifacts" "$P4_EVENTS_DIR"
 
 # Write the intake artifact and snapshot it to the git state branch.
-printf '{"result_contract":3,"outcome":"pass","reason":"prior-run intake entr2"}' \
-    > "$P4_RUN_DIR/artifacts/intake-result.json"
+printf '{"output":1,"outcome":"pass","reason":"prior-run intake entr2"}' \
+    > "$P4_RUN_DIR/artifacts/intake-output.json"
 
 _p4_snap_rc=0
 ( export ZBUILD_STATE_DIR="$P4_RUN_DIR"
@@ -102,7 +102,7 @@ if [[ "$_p4_snap_rc" -ne 0 ]]; then
 fi
 
 # Remove artifact from disk; it now lives only on the state branch.
-rm -f "$P4_RUN_DIR/artifacts/intake-result.json"
+rm -f "$P4_RUN_DIR/artifacts/intake-output.json"
 
 # Create the latest symlink pointing to the per-run state dir.
 ln -sfn "$P4_RUN_DIR" "$P4_STATE_ROOT/latest"
@@ -182,8 +182,8 @@ assert_gt "[#1805/DSENTR-2] auto-resume via latest symlink: pipeline.resume prec
 # Before change: auto-resume not triggered → no rehydration call → artifact absent → FAILS.
 # After change: auto-resume via latest → _runner_resume_rehydrate → artifact restored → PASSES.
 assert_file_exists \
-    "[#1805/DSENTR-2] auto-resume via latest symlink: intake-result.json restored from per-run state dir" \
-    "$P4_RUN_DIR/artifacts/intake-result.json"
+    "[#1805/DSENTR-2] auto-resume via latest symlink: intake-output.json restored from per-run state dir" \
+    "$P4_RUN_DIR/artifacts/intake-output.json"
 
 # [#1805/DSENTR-2]: no stage.start event for intake (a stage marked complete in the
 #   per-run state file). The dispatch loop must skip it.

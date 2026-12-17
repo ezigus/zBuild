@@ -170,7 +170,7 @@ _rc=0
 ( ZBUILD_ISSUE_NUMBER=0 ZBUILD_STATE_DIR="$TEST_TEMP_DIR/r5" persist_run persist "" ) >/dev/null 2>&1 || _rc=$?
 assert_exit_code "[SPEC-5] a --goal run (no issue) returns 0" "0" "$_rc"
 assert_file_exists "[SPEC-5] and still writes its result file" \
-    "$ZBUILD_ARTIFACT_DIR/persist-result.json"
+    "$ZBUILD_ARTIFACT_DIR/persist-output.json"
 
 # A credential present: refused, still 0, and the result says degraded.
 printf 'aws: AKIA%s\n' "ABCDEFGHIJKLMNOP" > "$ZBUILD_ARTIFACT_DIR/leak.txt"
@@ -181,9 +181,9 @@ _R5="$(_mk_repo r5repo)"
 ( cd "$_R5" && ZBUILD_ISSUE_NUMBER=$_ZB_ID4 ZBUILD_STATE_DIR="$TEST_TEMP_DIR/r5" persist_run persist "" ) >/dev/null 2>&1 || _rc=$?
 assert_exit_code "[SPEC-5] a refused push still returns 0" "0" "$_rc"
 assert_eq "[SPEC-5] and records fail, not pass (#2366)" "fail" \
-    "$(jq -r '.outcome' "$ZBUILD_ARTIFACT_DIR/persist-result.json" 2>/dev/null)"
+    "$(jq -r '.outcome' "$ZBUILD_ARTIFACT_DIR/persist-output.json" 2>/dev/null)"
 assert_eq "[SPEC-5] and records that nothing was pushed" "false" \
-    "$(jq -r '.data.pushed' "$ZBUILD_ARTIFACT_DIR/persist-result.json" 2>/dev/null)"
+    "$(jq -r '.data.pushed' "$ZBUILD_ARTIFACT_DIR/persist-output.json" 2>/dev/null)"
 
 # ─── [SPEC-2][change] data.identity_present=false for the no-identity path ────
 # persist_run writes identity_present:false when there is no issue/goal identity
@@ -199,11 +199,11 @@ printf 'clean\n' > "$_s2dir/artifacts/plan.json"
 # Guard: snapshot still shows skipped (existing invariant, no [SPEC-N] tag).
 assert_eq "[data-snapshot-guard] no-identity run writes data.snapshot=skipped" \
     "skipped" \
-    "$(jq -r '.data.snapshot // empty' "$_s2dir/artifacts/persist-result.json" 2>/dev/null)"
+    "$(jq -r '.data.snapshot // empty' "$_s2dir/artifacts/persist-output.json" 2>/dev/null)"
 # Change: identity_present is a NEW field — absent at baseline (jq returns "null").
-assert_eq "[SPEC-2] no-identity run writes data.identity_present=false in persist-result.json" \
+assert_eq "[SPEC-2] no-identity run writes data.identity_present=false in persist-output.json" \
     "false" \
-    "$(jq -r '.data.identity_present | tostring' "$_s2dir/artifacts/persist-result.json" 2>/dev/null)"
+    "$(jq -r '.data.identity_present | tostring' "$_s2dir/artifacts/persist-output.json" 2>/dev/null)"
 
 # ─── [SPEC-3][change] data.identity_present=true after a credential-refused push
 # The snapshot runs at step 1 of persist_run for identity runs, BEFORE the secret
@@ -219,7 +219,7 @@ _S3REPO="$(_mk_repo s3repo)"
 ( cd "$_S3REPO" && ZBUILD_ISSUE_NUMBER=$_ZB_ID4 ZBUILD_ARTIFACT_DIR="$_s3dir/artifacts" \
   ZBUILD_STATE_DIR="$_s3dir" persist_run persist "" ) >/dev/null 2>&1 || true
 # Guard: snapshot field still carries the outcome (existing invariant).
-_snap3="$(jq -r '.data.snapshot // empty' "$_s3dir/artifacts/persist-result.json" 2>/dev/null)"
+_snap3="$(jq -r '.data.snapshot // empty' "$_s3dir/artifacts/persist-output.json" 2>/dev/null)"
 if [[ -n "$_snap3" && "$_snap3" != "skipped" && "$_snap3" != "null" ]]; then
     assert_pass "[data-snapshot-guard] credential-refused persist writes non-null/non-skipped snapshot (got: $_snap3)"
 else
@@ -227,9 +227,9 @@ else
         "got: [${_snap3:-<empty>}]"
 fi
 # Change: identity_present is a NEW field — absent at baseline (jq returns "null").
-assert_eq "[SPEC-3] credential-refused persist writes data.identity_present=true in persist-result.json" \
+assert_eq "[SPEC-3] credential-refused persist writes data.identity_present=true in persist-output.json" \
     "true" \
-    "$(jq -r '.data.identity_present | tostring' "$_s3dir/artifacts/persist-result.json" 2>/dev/null)"
+    "$(jq -r '.data.identity_present | tostring' "$_s3dir/artifacts/persist-output.json" 2>/dev/null)"
 
 # ─── [SPEC-7][change] the state branch carries persist's own result ─────────
 # Every other stage's result file is in the state branch — hydrate, the gates,
@@ -237,12 +237,12 @@ assert_eq "[SPEC-3] credential-refused persist writes data.identity_present=true
 # snapshot, so the snapshot could never contain it, and the work branch carries
 # code only. The stage whose whole job is durability was the one stage with no
 # durable record (measured on zbuild/state/issue-1836: 90 commits, 8 result
-# files, no persist-result.json in any of them).
+# files, no persist-output.json in any of them).
 #
 # A push cannot record its own outcome, so the branch copy carries
 # data.pushed = null. The authoritative pushed value stays in the LOCAL file
 # and the CI log. ADR-050 §3 amendment.
-print_test_section "[SPEC-7][change] persist-result.json reaches the state branch"
+print_test_section "[SPEC-7][change] persist-output.json reaches the state branch"
 
 _P7="$(_mk_repo p7)"
 _P7_STATE="$TEST_TEMP_DIR/p7-state"
@@ -262,24 +262,24 @@ assert_eq "[SPEC-7] a persist run adds exactly ONE commit to the state branch" \
 # grep -q inside an if: `grep -c` exits 1 on zero matches, which under
 # `set -euo pipefail` aborts the whole file — and lint-grep-c bans the idiom.
 if ( cd "$_P7" && git ls-tree -r --name-only "$_p7_branch" 2>/dev/null ) \
-        | /usr/bin/grep -q 'artifacts/persist-result.json'; then
-    assert_pass "[SPEC-7] the snapshot on the state branch contains persist-result.json"
+        | /usr/bin/grep -q 'artifacts/persist-output.json'; then
+    assert_pass "[SPEC-7] the snapshot on the state branch contains persist-output.json"
 else
-    assert_fail "[SPEC-7] the state branch must carry persist-result.json" \
+    assert_fail "[SPEC-7] the state branch must carry persist-output.json" \
         "absent from $_p7_branch"
 fi
 
 # The branch copy is honest about what it cannot know.
-_p7_pushed="$( cd "$_P7" && git show "${_p7_branch}:artifacts/persist-result.json" 2>/dev/null \
+_p7_pushed="$( cd "$_P7" && git show "${_p7_branch}:artifacts/persist-output.json" 2>/dev/null \
     | jq -r '.data.pushed | tostring' 2>/dev/null )"
 assert_eq "[SPEC-7] and records pushed=null there — a push cannot describe itself" \
     "null" "$_p7_pushed"
 
 # The LOCAL copy carries the authoritative outcome.
 assert_eq "[SPEC-7] while the local copy records the real push outcome" "true" \
-    "$(jq -r '.data.pushed | tostring' "$_P7_STATE/artifacts/persist-result.json" 2>/dev/null)"
+    "$(jq -r '.data.pushed | tostring' "$_P7_STATE/artifacts/persist-output.json" 2>/dev/null)"
 assert_eq "[SPEC-7] and the local copy still reports its snapshot status" "saved" \
-    "$(jq -r '.data.snapshot' "$_P7_STATE/artifacts/persist-result.json" 2>/dev/null)"
+    "$(jq -r '.data.snapshot' "$_P7_STATE/artifacts/persist-output.json" 2>/dev/null)"
 
 # ─── [amend-guard] amend must never discard an earlier boundary snapshot ────
 # persist amends ONLY when its own snapshot created the tip. If that snapshot
@@ -308,7 +308,7 @@ else
 fi
 assert_eq "[amend-guard] and the result file still reached the branch" "1" \
     "$( cd "$_P8" && git ls-tree -r --name-only refs/heads/zbuild/state/issue-$_ZB_ID6 2>/dev/null \
-        | /usr/bin/grep -q 'artifacts/persist-result.json' && echo 1 || echo 0 )"
+        | /usr/bin/grep -q 'artifacts/persist-output.json' && echo 1 || echo 0 )"
 
 # ─── [SPEC-6][guard] the suite leaves no state refs in the real checkout ─────
 # Every persist_run above must run inside a throwaway repo. If one does not, the

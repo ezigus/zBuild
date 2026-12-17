@@ -125,10 +125,10 @@ _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a tes
     resolve_tier() { printf 'T2'; }
     S="$TEST_TEMP_DIR/q4"; A="$S/artifacts"; mkdir -p "$A"; printf '{}' > "$S/pipeline-state.json"
     _mk_inputs "$S/inputs/artifacts"
-    zb_test_stage_index "$S/stage-inputs.json" "hydrate_records=$S/inputs/artifacts/hydrate-records.json" "intake_records=$S/inputs/artifacts/intake-records.json" "design_records=$S/inputs/artifacts/design-records.json" "diff_patch=$S/inputs/artifacts/diff.patch" "test_results=$S/inputs/artifacts/test-results.json"
+    zb_test_stage_index "$S/stage-inputs.json" "hydrate_records=$S/inputs/artifacts/hydrate-output.json" "intake_records=$S/inputs/artifacts/intake-output.json" "design_records=$S/inputs/artifacts/design-output.json" "diff_patch=$S/inputs/artifacts/diff.patch" "test_results=$S/inputs/artifacts/test-output.json"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
     # Each case is a new answer to the same inputs: the kept one is cleared (ADR-072 §4).
-    _ia() { printf 0 > "$_N"; rm -f "$A/issue-acceptance-result.json" "$A/issue-acceptance-judged.json"; issue_acceptance_run issue-acceptance "$S/pipeline-state.json" >/dev/null 2>&1; jq -r '.outcome' "$A/issue-acceptance-result.json" 2>/dev/null; }
+    _ia() { printf 0 > "$_N"; rm -f "$A/issue-acceptance-output.json" "$A/issue-acceptance-judged.json"; issue_acceptance_run issue-acceptance "$S/pipeline-state.json" >/dev/null 2>&1; jq -r '.outcome' "$A/issue-acceptance-output.json" 2>/dev/null; }
 
     _H1=$'RQFLAG-1: holds — the flag is read'; _H2=$'RQCNFG-1: holds — a missing file is refused'
     _R1="$_H1"$'\n\n'"$_H2"; _R2=""
@@ -138,16 +138,16 @@ _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a tes
     echo "Q4w2|$([[ "$_p1" == *'scripts/cfg.sh | refuse_missing_config()'* ]] && echo named)"
 
     _R1="$_H1"$'\n\nIACNFG: open — an unreadable file is not refused — ACCEPTED IF: a missing config file is refused\ntype: unmet\nabout: RQCNFG-1\nfix: change\nquote: scripts/cfg.sh | refuse_missing_config() { [[ -r "$1" ]] || return 3; }'; _R2=""
-    echo "Q4b|$(_ia)|$(jq -r '[.records[] | select(.kind == "finding") | "\(.fields.about) \(.text)"][0] // ""' "$A/issue-acceptance-records.json")"
+    echo "Q4b|$(_ia)|$(jq -r '[.records[] | select(.kind == "finding") | "\(.fields.about) \(.text)"][0] // ""' "$A/issue-acceptance-output.json")"
 
     _R1="$_H1"; _R2="$_H1"$'\n\n'"$_H2"
-    rm -f "$A/issue-acceptance-records.json"
+    rm -f "$A/issue-acceptance-output.json"
     echo "Q4c|$(_ia)|$(cat "$_N")|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
 
     _R1="$_H1"$'\n\nIAQUOT: open — it returns the wrong code — ACCEPTED IF: a missing config file is refused\ntype: unmet\nabout: RQCNFG-1\nfix: change\nquote: scripts/cfg.sh | it returns 9 here'; _R2=""
-    rm -f "$A/issue-acceptance-records.json"
+    rm -f "$A/issue-acceptance-output.json"
     echo "Q4d|$(_ia)|$(cat "$_N")|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
-    echo "Q4u|$(jq -r '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "") | .fields.about] | join(" ")' "$A/issue-acceptance-records.json" 2>/dev/null)"
+    echo "Q4u|$(jq -r '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "") | .fields.about] | join(" ")' "$A/issue-acceptance-output.json" 2>/dev/null)"
 ) > "$TEST_TEMP_DIR/q4.out" 2>/dev/null
 _l() { grep "^$1|" "$TEST_TEMP_DIR/q4.out" | sed -n 1p | cut -d'|' -f2-; }
 assert_eq "[Q4] every requirement met: pass, in one call" "pass|1" "$(_l Q4a)"
@@ -180,23 +180,23 @@ print_test_section "Q5: a review lens quotes each finding"
         if [[ $n -eq 1 ]]; then zb_test_lens_lines "$_R1" "$2"; else zb_test_lens_lines "${_R2:-$_R1}" "$2"; fi
     }
     _lens() {
-        printf 0 > "$_N"; rm -f "$ART/lens-red-team.json" "$ART/lens-red-team-judged.json"
+        printf 0 > "$_N"; rm -f "$ART/lens-red-team-output.json" "$ART/lens-red-team-judged.json"
         zb_test_index_dir "$ART"
         _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical" ZBUILD_CURRENT_STAGE=lens-red-team \
-            _review_lens_run_inner red-team "$TEST_TEMP_DIR/q5-scope.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1 || true
-        jq -r '.outcome // "none"' "$ART/lens-red-team.json" 2>/dev/null
+            _review_lens_run_inner red-team "$TEST_TEMP_DIR/q5-scope.md" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1 || true
+        jq -r '.outcome // "none"' "$ART/lens-red-team-output.json" 2>/dev/null
     }
     _f() { printf '{"score":5,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","file":"scripts/cfg.sh","severity":"high","message":"exit code changed","introduced":true,"quote":%s}]}' "$1"; }
     _R1="$(_f '"[[ -r \"$1\" ]] || return 3"')"; _R2=""
-    echo "Q5a|$(_lens)|$(cat "$_N")|$(jq -r '[.records[] | select(.kind == "finding")][0].fields.quote // ""' "$ART/lens-red-team-records.json")"
+    echo "Q5a|$(_lens)|$(cat "$_N")|$(jq -r '[.records[] | select(.kind == "finding")][0].fields.quote // ""' "$ART/lens-red-team-output.json")"
     echo "Q5p|$([[ "$(cat "$_P.1")" == *'quote: <file> | <the exact line'* ]] && echo asked)"
     _R1="$(_f '"[[ -f \"$1\" ]] || return 2"')"; _R2=""
-    rm -f "$ART/lens-red-team-records.json"; echo "Q5b|$(_lens)"
+    rm -f "$ART/lens-red-team-output.json"; echo "Q5b|$(_lens)"
     _R1='{"score":5,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","file":"scripts/cfg.sh","severity":"high","message":"m","introduced":true}]}'; _R2="$(_f '"[[ -r \"$1\" ]] || return 3"')"
-    rm -f "$ART/lens-red-team-records.json"; echo "Q5c|$(_lens)|$(cat "$_N")|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
+    rm -f "$ART/lens-red-team-output.json"; echo "Q5c|$(_lens)|$(cat "$_N")|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
     _R1="$(_f '"return 9"')"; _R2=""
-    rm -f "$ART/lens-red-team-records.json"; echo "Q5d|$(_lens)|$(cat "$_N")|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
-    echo "Q5s|$(jq -r '[.records[]? | select(.fields.quote != null) | .state] | join(" ")' "$ART/lens-red-team-records.json" 2>/dev/null)"
+    rm -f "$ART/lens-red-team-output.json"; echo "Q5d|$(_lens)|$(cat "$_N")|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
+    echo "Q5s|$(jq -r '[.records[]? | select(.fields.quote != null) | .state] | join(" ")' "$ART/lens-red-team-output.json" 2>/dev/null)"
 ) > "$TEST_TEMP_DIR/q5.out" 2>/dev/null
 _l() { grep "^$1|" "$TEST_TEMP_DIR/q5.out" | sed -n 1p | cut -d'|' -f2-; }
 assert_contains "[Q5] a finding quoting its file's text counts" "$(_l Q5a)" "fail|1|"

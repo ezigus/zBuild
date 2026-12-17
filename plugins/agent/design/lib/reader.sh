@@ -48,6 +48,8 @@ ZB_DESIGN_PART_JQ='def dp: .kind == "design-part";
 # Loaded first: the finder below replaces its stand-in for this reader.
 # shellcheck source=../../../../scripts/lib/earlier-output.sh
 declare -F _eo_candidates_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/earlier-output.sh"
+# shellcheck source=../../../../scripts/lib/manifest-records.sh
+declare -F zb_output_records_part_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/manifest-records.sh"
 
 _ZBD_FILE="" _ZBD_CONTENT=""
 _zbd_clear() {
@@ -72,19 +74,23 @@ zb_design_load() {
     # runtime folder beside the content they came from, and a later stage that
     # finds the same content there reads them with no jq (ADR-065). The content
     # is compared whole, so a key shared by two contents never serves the wrong one.
-    local _zbd_lines="" _zbd_cf="" _zbd_key="" _zbd_got=""
+    # #2754: the lines come from the records part alone, which follows the
+    # verdict from its first top-level "by" on (a quote inside a string is
+    # escaped): kept by that part, so a verdict said again is no new read.
+    local _zbd_lines="" _zbd_cf="" _zbd_key="" _zbd_got="" _zbd_r=""
+    zb_output_records_part_v _zbd_r "$c"; [[ -n "$_zbd_r" ]] || _zbd_r="$c"
     if [[ -n "${ZBUILD_STATE_DIR:-}" && -d "${ZBUILD_STATE_DIR}/runtime" ]]; then
         # Keyed by the file and its size, which cost nothing: a hit still holds
-        # the whole content, compared before it is used.
-        _zbd_key="${f}.${#c}"; _zbd_cf="${ZBUILD_STATE_DIR}/runtime/design-load.${_zbd_key//[^A-Za-z0-9_-]/_}"
+        # the whole records part, compared before it is used.
+        _zbd_key="${f}.${#_zbd_r}"; _zbd_cf="${ZBUILD_STATE_DIR}/runtime/design-load.${_zbd_key//[^A-Za-z0-9_-]/_}"
         [[ -f "$_zbd_cf" && ! -L "$_zbd_cf" ]] && { IFS= read -r -d '' _zbd_got < "$_zbd_cf" || true; }
-        if [[ "$_zbd_got" == "$c"$'\x1d'*$'\x1dZ' ]]; then
-            _zbd_lines="${_zbd_got#"$c"$'\x1d'}"; _zbd_lines="${_zbd_lines%$'\x1dZ'}"
+        if [[ "$_zbd_got" == "$_zbd_r"$'\x1d'*$'\x1dZ' ]]; then
+            _zbd_lines="${_zbd_got#"$_zbd_r"$'\x1d'}"; _zbd_lines="${_zbd_lines%$'\x1dZ'}"
         fi
     fi
     if [[ -z "$_zbd_lines" ]]; then
         _zbd_lines="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ$_ZBD_JQ" "$f" 2>/dev/null)"
-        [[ -n "$_zbd_cf" && -n "$_zbd_lines" ]] && { printf '%s\x1d%s\x1dZ' "$c" "$_zbd_lines" > "$_zbd_cf"; } 2>/dev/null
+        [[ -n "$_zbd_cf" && -n "$_zbd_lines" ]] && { printf '%s\x1d%s\x1dZ' "$_zbd_r" "$_zbd_lines" > "$_zbd_cf"; } 2>/dev/null
     fi
     while IFS=$'\x1f' read -r k a b d e g h; do
         case "$k" in
@@ -162,7 +168,7 @@ earlier_design_records() {
     _eo_candidates_v _edr_all "$@"
     for f in ${_edr_all[@]+"${_edr_all[@]}"}; do [[ "$f" == *.json && -f "$f" && -s "$f" ]] && _edr_js+=("$f"); done
     [[ ${#_edr_js[@]} -gt 0 ]] || return 1
-    out="$(grep -lE '^\{"schema":2,.*\{"id":"[A-Z][A-Z0-9]*-[0-9]+","kind":"design-part"' "${_edr_js[@]}" 2>/dev/null)" || true
+    out="$(grep -lE '^\{"output":1,.*\{"id":"[A-Z][A-Z0-9]*-[0-9]+","kind":"design-part"' "${_edr_js[@]}" 2>/dev/null)" || true
     [[ -n "$out" ]] || return 1
     printf '%s\n' "${out%%$'\n'*}"
 }

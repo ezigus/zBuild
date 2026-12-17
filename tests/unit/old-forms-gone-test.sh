@@ -10,7 +10,7 @@
 #     record form
 # OG3 [change] no code reads findings files: neither per-stage findings files
 #     (`*-findings.json`) nor a stage's findings routed into side results
-#     (`<name>-*-result.json`) — findings are records
+#     (`<name>-*-output.json`) — findings are records
 # OG4 [change] no reader parses a design document's fenced blocks
 #     (```acceptance, ```steps, ```supersedes): design's parts are its records
 # OG5 [change] no finding is routed by a takes: topic: the topics are ask, tests

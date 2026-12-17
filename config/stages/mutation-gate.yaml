@@ -7,15 +7,15 @@ id_prefix: MU
 description: |
   Deterministic, LLM-free T0 read-out gate (ADR-040, issue #1135, EPIC #1129).
   A THIN read-out gate: it consumes the SHARED test-framework result
-  (test-results.json, produced by the test stage / #1133) and NEVER re-runs the
+  (test-output.json, produced by the test stage / #1133) and NEVER re-runs the
   mutation harness. Reads the `mutation` block and maps it to a verdict:
     - mutation.status skipped         → verdict=skip
     - score N/M parsed, N < floor     → verdict=fail
     - otherwise                       → verdict=pass
-  Floor preference: the `floor` recorded in test-results.json wins; otherwise
-  ZBUILD_MUTATION_FLOOR (default 0). When test-results.json is absent or carries
+  Floor preference: the `floor` recorded in test-output.json wins; otherwise
+  ZBUILD_MUTATION_FLOOR (default 0). When test-output.json is absent or carries
   no `mutation` block → verdict=skip.
-  Always returns rc=0; the verdict lives in mutation-result.json and the finding
+  Always returns rc=0; the verdict lives in mutation-gate-output.json and the finding
   detail in mutation-detail.md (ADR-040 verdict-in-artifact, ADR-055 §9).
   ADR-037 §3 invariant: T0 tool stages contain no LLM/router calls.
 
@@ -24,9 +24,12 @@ config:
   mutation_floor: 0
 
 outputs:
-  - id: mutation_result
-    path: "${artifact_dir}/mutation-result.json"
-    type: mutation-result.json@1
+  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # its verdict first, then its records. Its primary output.
+  - id: mutation_gate_output
+    description: "the stage's verdict"
+    path: "${artifact_dir}/mutation-gate-output.json"
+    type: stage-output.json@1
     format: json
     required: true
     primary: true

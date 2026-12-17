@@ -4,7 +4,7 @@
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 #
 # Stage: build (ADR-013 T2, ADR-018 Pattern 2 — agent-loop with derived diff)
-# Produces: state/artifacts/diff.patch AND state/artifacts/build-summary.json
+# Produces: state/artifacts/diff.patch AND state/artifacts/build-output.json
 #
 # Lifecycle:
 #   build_stage_run         — derive paths, delegate to _build_stage_run_inner
@@ -50,7 +50,7 @@ source "$_BUILD_ROOT/scripts/lib/acceptance-block.sh"
 # #721: strip stage-io banners and ANSI from feedback text before LLM prompt.
 # shellcheck source=../../../scripts/lib/test-output-sanitize.sh
 source "$_BUILD_ROOT/scripts/lib/test-output-sanitize.sh"
-# ADR-050 (#1581): unified prior-work seam — read a prior run's build-summary.json.
+# ADR-050 (#1581): unified prior-work seam — read a prior run's build-output.json.
 # shellcheck source=../../../scripts/lib/prior-output-reader.sh
 source "$_BUILD_ROOT/scripts/lib/prior-output-reader.sh"
 # #2366: one outcome from the engine's list, through the one writer.
@@ -113,7 +113,7 @@ build_stage_run() {
         # no state dir to derive the artifact dir from, so this is the one path
         # that depends on the engine having exported ZBUILD_ARTIFACT_DIR.
         if [[ -n "${ZBUILD_ARTIFACT_DIR:-}" ]]; then
-            stage_result_write "$ZBUILD_ARTIFACT_DIR/build-summary.json" broken "missing_state_file" 2>/dev/null || true
+            stage_result_write "$ZBUILD_ARTIFACT_DIR/build-output.json" broken "missing_state_file" 2>/dev/null || true
         fi
         return 1
     fi
@@ -132,7 +132,7 @@ build_stage_run() {
     # scope manifest it used to stop on is no longer looked for).
     if [[ -z "${ZBUILD_STAGE_INPUTS:-}" || ! -s "${ZBUILD_STAGE_INPUTS}" ]]; then
         error "build_stage_run: ZBUILD_STAGE_INPUTS is unset or empty — the engine must resolve and export the input index (ADR-055 §1)"
-        stage_result_write "$artifacts_dir/build-summary.json" broken "missing_stage_inputs" 2>/dev/null || true
+        stage_result_write "$artifacts_dir/build-output.json" broken "missing_stage_inputs" 2>/dev/null || true
         return 1
     fi
     # #2364: the work plan, found by what it contains. #2445, #2678: it is
@@ -144,7 +144,7 @@ build_stage_run() {
         "" \
         "$plan_json_path" \
         "$artifacts_dir/diff.patch" \
-        "$artifacts_dir/build-summary.json" \
+        "$artifacts_dir/build-output.json" \
         "$artifacts_dir"
 }
 
@@ -287,18 +287,14 @@ _build_stage_run_inner() {
         warn "_build_stage_run_inner: route_to_model_loop rc=130 (SIGINT) — writing interrupted summary"
         emit_event "build.aborted" "plugin=build" \
             "reason=sigint" "iterations=$iterations" >/dev/null 2>&1 || true
-        jq -n \
-            --argjson schema_version 4 \
+        # #2323: an interrupted pass reports no file counts, only that it was
+        # interrupted; it carries the round so the next pass of the same round
+        # continues the count. #2754: under data, its records kept.
+        stage_result_write "$output_summary_json" interrupted "sigint" "$(jq -nc \
             --argjson iterations "${iterations:-0}" \
             --argjson round "$(_build_round_json "${iterations:-0}" 2>/dev/null || printf 'null')" \
-            '# #2323: an interrupted pass reports no file counts, only that it was
-            # interrupted; it carries the round so the next pass of the same round
-            # continues the count. Widening here would claim stats for a pass that
-            # did not finish.
-            {"schema_version":$schema_version,"iterations":$iterations}
-             + (if $round != null then {passes: $round.passes, round: $round} else {} end)' \
-            | atomic_write "$output_summary_json" 2>/dev/null \
-            && stage_result_add "$output_summary_json" interrupted "sigint" 2>/dev/null || true
+            '{schema_version: 4, iterations: $iterations}
+             + (if $round != null then {passes: $round.passes, round: $round} else {} end)')" 2>/dev/null || true
         # Best-effort: clear `git add -N` intent-to-add entries so a downstream
         # `git diff HEAD` after the abort sees a clean index.
         git -C "$repo_root" reset -q 2>/dev/null || true
@@ -366,7 +362,7 @@ _build_stage_run_inner() {
     # #2323: the result reports the round — what earlier passes committed too.
     _build_round_widen "$repo_root"
 
-    # ─── Write build-summary.json ─────────────────────────────────────────────────
+    # ─── Write build-output.json ─────────────────────────────────────────────────
     local issue="${ZBUILD_ISSUE:-0}"; [[ "$issue" =~ ^[0-9]+$ ]] || issue=0
     # shellcheck disable=SC2034  # read by _build_write_build_summary via dynamic scope
     local loop_input_tokens="${_ROUTE_LOOP_INPUT_TOKENS:-0}"
@@ -422,7 +418,7 @@ _build_stage_run_inner() {
         "$output_diff_patch" "$_diff_failure" || true
 
     # #2124: headed by the verdict actually reached — `pass` here on an
-    # `incomplete` run told the next prompt the opposite of build-summary.json.
+    # `incomplete` run told the next prompt the opposite of build-output.json.
     # #2476 (ADR-064 §4): the line names what changed; how it got there is below.
     local _sum_head; _build_summary_head_v _sum_head "$build_verdict" "$terminated_reason" \
         "$lines_added" "$lines_removed" "$files_changed_json"
@@ -449,7 +445,7 @@ _build_stage_run_inner() {
         "terminated_reason=$terminated_reason" \
         "scope_violation=$scope_violation" \
         "verdict=$build_verdict" \
-        "artifact=build-summary.json"
+        "artifact=build-output.json"
 
     # #530: clear `git add -N` intent-to-add entries from the index now that
     # scope-validation has run + the diff has been written. Downstream
@@ -458,7 +454,8 @@ _build_stage_run_inner() {
 
     # #602: no more fail-CLOSED rc-wins path — the apply-check gate that
     # forced rc=1 on `verdict=corrupt_diff` was removed with the stash dance.
-    return 0
+    # #2754: a verdict that could not be written leaves the engine none: rc 1.
+    [[ -z "${_BUILD_OUT_FAIL:-}" ]]
 }
 
 # ─── cleanup ────────────────────────────────────────────────────────────────

@@ -53,7 +53,7 @@ _run_gate_with_summary() {
     mkdir -p "$state_dir/artifacts"
     export ZBUILD_EVENTS_DIR="$state_dir/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json" 2>/dev/null || true
+    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-output.json" "$state_dir/artifacts/design-output.json" 2>/dev/null || true
     local _si_json="$state_dir/stage-inputs.json"
     zb_test_stage_index "$_si_json" "$state_dir/artifacts"
     export ZBUILD_STAGE_INPUTS="$_si_json"
@@ -77,7 +77,7 @@ _run_gate() {  # _run_gate <repo> → sets RC, RESULT, EVENTS
     mkdir -p "$state_dir/artifacts"
     export ZBUILD_EVENTS_DIR="$state_dir/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json" 2>/dev/null || true
+    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-output.json" "$state_dir/artifacts/design-output.json" 2>/dev/null || true
     local _si_json="$state_dir/stage-inputs.json"
     zb_test_stage_index "$_si_json" "$state_dir/artifacts"
     export ZBUILD_STAGE_INPUTS="$_si_json"

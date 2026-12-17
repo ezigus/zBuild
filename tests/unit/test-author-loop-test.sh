@@ -156,7 +156,7 @@ _run() {
     printf '%s' "$?"
 }
 _calls() { wc -l < "$TEST_TEMP_DIR/$1/fake/calls" | tr -d ' '; }
-_res() { jq -r "$2 // empty" "$TEST_TEMP_DIR/$1/state/artifacts/test-author-result.json" 2>/dev/null || true; }
+_res() { jq -r "$2 // empty" "$TEST_TEMP_DIR/$1/state/artifacts/test-author-output.json" 2>/dev/null || true; }
 
 print_test_section "A1/A4: a call that says it is done"
 # Its "done" is true: an earlier attempt wrote the other assertions, so every

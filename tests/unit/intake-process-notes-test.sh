@@ -37,7 +37,7 @@ setup_test_env "intake-process-notes"
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
 # #2678: intake keeps its list as records; each assertion reads them.
-_REQ="$ARTIFACT_DIR/intake-records.json"
+_REQ="$ARTIFACT_DIR/intake-output.json"
 assert_not_contains() {
     if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "found: $3"; else assert_pass "$1"; fi
 }
@@ -56,12 +56,12 @@ route_to_model() {
     return 0
 }
 _intake() {
-    rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-* "$_REQ" "$ARTIFACT_DIR/hydrate-records.json"
+    rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-* "$_REQ" "$ARTIFACT_DIR/hydrate-output.json"
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     _test_hydrate_run
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
-    OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || echo MISSING)"
+    OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null || echo MISSING)"
 }
 _ids() { jq -r '[.records[]? | select(.kind == "requirement" and .state != "removed") | .id] | join(" ")' "$_REQ" 2>/dev/null; }
 _prompt() { tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-$1" 2>/dev/null; }

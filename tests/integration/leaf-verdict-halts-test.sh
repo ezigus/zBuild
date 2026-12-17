@@ -88,12 +88,12 @@ hooks:
 requires:
   core: [event-bus]
 EOF
-        [[ "$contract" == 3 ]] && printf 'provides:\n  result_contract: 3\n'
+        [[ "$contract" == 3 ]] && printf 'provides:\n  output: 1\n'
         cat <<EOF
 outputs:
   - id: ${fn}_out
-    path: \${artifact_dir}/$id-result.json
-    type: $id-result.json@1
+    path: \${artifact_dir}/$id-output.json
+    type: $id-output.json@1
     format: json
     required: $req
     primary: true
@@ -115,20 +115,15 @@ EOF
 # VL_OPEN=1: it also leaves a finding open that waits on itself (it creates the
 # kind the finding asks for), written by the records library as a stage does.
 _vl_leaf() {  # <contract> [required]
-    _plugin vl-leaf "$1" '    if [[ -n "${VL_OPEN:-}" ]]; then source "${STAGE_RESULT_LIB%/scripts/lib/stage-result.sh}/tests/lib/record-fixtures.sh"; zb_test_hold_loop "$d" vl-leaf test open; fi
-    if [[ -n "${VL_BODY:-}" ]]; then printf "%s" "$VL_BODY" > "$d/vl-leaf-result.json"; fi; return 0' "${2:-true}"
-    # shellcheck disable=SC2016  # ${artifact_dir} is the manifest's, filled at dispatch
+    # #2754: its verdict first, then its records after it, in its one file.
+    _plugin vl-leaf "$1" '    if [[ -n "${VL_BODY:-}" ]]; then printf "%s" "$VL_BODY" > "$d/vl-leaf-output.json"; fi
+    if [[ -n "${VL_OPEN:-}" ]]; then source "${STAGE_RESULT_LIB%/scripts/lib/stage-result.sh}/tests/lib/record-fixtures.sh"; zb_test_hold_loop "$d" vl-leaf test open; fi; return 0' "${2:-true}"
     printf '%s\n' 'id_prefix: VL' 'records:' '  creates: [finding, test]' >> "$PLUGINS_ROOT/tool/vl-leaf/manifest.yaml"
-    sed -i.bak 's|^outputs:$|outputs:\
-  - id: vl_leaf_records\
-    path: ${artifact_dir}/vl-leaf-records.json\
-    type: records.json@2\
-    format: json\
-    required: false|' "$PLUGINS_ROOT/tool/vl-leaf/manifest.yaml"
+    sed -i.bak 's|type: vl-leaf-output.json@1|type: stage-output.json@1|' "$PLUGINS_ROOT/tool/vl-leaf/manifest.yaml"
 }
-_plugin vl-noop 3 '    source "$STAGE_RESULT_LIB"; stage_result_write "$d/vl-noop-result.json" pass ok; return 0'
+_plugin vl-noop 3 '    source "$STAGE_RESULT_LIB"; stage_result_write "$d/vl-noop-output.json" pass ok; return 0'
 _plugin vl-after 3 '    printf '"'"'ran\n'"'"' >> "${VL_AFTER_LOG:?}"
-    source "$STAGE_RESULT_LIB"; stage_result_write "$d/vl-after-result.json" pass ok; return 0'
+    source "$STAGE_RESULT_LIB"; stage_result_write "$d/vl-after-output.json" pass ok; return 0'
 
 OVERLAY_REPO="$(setup_git_temp_repo vl-overlay-repo)"
 install_template_overlay "$OVERLAY_REPO" leaf-verdict-halt leaf-verdict-halt-units \
@@ -206,7 +201,7 @@ for _loop in "linear:leaf-verdict-halt:0" "units:leaf-verdict-halt-units:1"; do
     _vl_leaf 3
     VL_BODY='{"outcome":"pa'; _expect_halt "SPEC-2 $_name truncated JSON" "$_tpl" "$_cyc" "malformed_json"
     VL_BODY='this is not a result'; _expect_halt "SPEC-2 $_name non-JSON" "$_tpl" "$_cyc" "malformed_json"
-    VL_BODY='{"result_contract":3,"outcome":"splendid","reason":"the stage says splendid"}'
+    VL_BODY='{"output":1,"outcome":"splendid","reason":"the stage says splendid"}'
     _expect_halt "SPEC-2 $_name word off the outcome list" "$_tpl" "$_cyc" "unknown_outcome"
 
     print_test_section "[SPEC-3][change] $_name loop — a stage marked blocking: false is advisory"

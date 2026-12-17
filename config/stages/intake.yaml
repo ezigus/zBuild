@@ -117,12 +117,13 @@ results:
   provides: [scope-manifest]
   reader: lib/reader.sh
 outputs:
-  # ADR-055 v2: JSON result file — verdict-bearing primary output.
-  - id: intake_result
+  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # its verdict first, then its records. Its primary output.
+  - id: intake_output
     topic: ask
-    description: "intake's result: the goal it took in"
-    path: "${artifact_dir}/intake-result.json"
-    type: result.json@2
+    description: "intake's result: the goal it took in; then the issue's requirements and limits, each a record under its id; the removed ones, with why"
+    path: "${artifact_dir}/intake-output.json"
+    type: stage-output.json@1
     format: json
     required: true
     primary: true
@@ -134,7 +135,7 @@ outputs:
     format: markdown
     required: true
     # ADR-020 amendment (#507): non-JSON secondary output. Under v2, primary
-    # is intake-result.json; scope_manifest is the downstream-consumed artifact.
+    # is intake-output.json; scope_manifest is the downstream-consumed artifact.
   - id: intake_goal
     topic: ask
     description: "the issue's goal, as written"
@@ -142,18 +143,6 @@ outputs:
     type: intake.md@1
     format: markdown
     required: true
-  # #2306 (ADR-070 §1): the issue's requirements, each with an id that
-  # describes it and never moves (#2462). #2678 (ADR-077): kept as intake's own
-  # records, a limit's limit field true, a removed one moved to removed with
-  # its why. Written only for an issue run (a --goal run has no issue).
-  - id: intake_records
-    topic: ask
-    description: "the issue's requirements and limits, each a record under its id; the removed ones, with why"
-    path: "${artifact_dir}/intake-records.json"
-    type: records.json@2
-    format: json
-    primary: false
-    required: false
   # ADR-055 §9: this stage's statement of what it DID. required:true —
   # written on every terminal verdict, so absence means something went wrong.
   - id: intake_summary

@@ -11,7 +11,7 @@
 #
 # This test drives every _test_write_result caller path and asserts:
 #   1. jq does not crash (no "invalid JSON" on stderr)
-#   2. test-results.json is written and parseable
+#   2. test-output.json is written and parseable
 #   3. .exit_code is numeric (never a string label)
 set -uo pipefail
 
@@ -75,7 +75,7 @@ _test_run_inner "$BAD_PATCH" "$REPO_FIXTURE" "$APPLY_FAIL_JSON" \
     $'printf \'%s\\n\' "Tests:       0 failed, 2 passed, 2 total"; exit 0' \
     >/dev/null 2>"$APPLY_FAIL_STDERR" || true
 
-assert_file_exists "bad-patch: test-results.json written" "$APPLY_FAIL_JSON"
+assert_file_exists "bad-patch: test-output.json written" "$APPLY_FAIL_JSON"
 
 # jq must not have crashed with "invalid JSON" / "Could not open file" / etc.
 if grep -qiE 'invalid (numeric literal|json|input)|jq: error' "$APPLY_FAIL_STDERR"; then
@@ -115,7 +115,7 @@ NONEXISTENT_PATCH="$TEST_TEMP_DIR/does-not-exist.patch"
 _test_run_inner "$NONEXISTENT_PATCH" "$REPO_FIXTURE" "$MISSING_JSON" "true" \
     >/dev/null 2>"$MISSING_STDERR" || true
 
-assert_file_exists "missing-diff: test-results.json written" "$MISSING_JSON"
+assert_file_exists "missing-diff: test-output.json written" "$MISSING_JSON"
 
 if grep -qiE 'invalid (numeric literal|json|input)|jq: error' "$MISSING_STDERR"; then
     assert_fail "missing-diff: jq did not crash" \
@@ -143,7 +143,7 @@ HAPPY_CMD=$'printf "%s\\n" "Tests:       0 failed, 5 passed, 5 total"; exit 0'
 _test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$HAPPY_JSON" "$HAPPY_CMD" \
     >/dev/null 2>"$HAPPY_STDERR" || true
 
-assert_file_exists "happy: test-results.json written" "$HAPPY_JSON"
+assert_file_exists "happy: test-output.json written" "$HAPPY_JSON"
 
 if grep -qiE 'invalid (numeric literal|json|input)|jq: error' "$HAPPY_STDERR"; then
     assert_fail "happy: jq did not crash" \

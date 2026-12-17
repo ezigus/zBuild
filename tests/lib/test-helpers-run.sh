@@ -201,14 +201,14 @@ requires:
     - redaction
 EOF
     [[ -n "$platform" ]] && printf 'platform: %s\n' "$platform" >> "$dir/manifest.yaml"
-    printf 'provides:\n  result_contract: 3\n' >> "$dir/manifest.yaml"
+    printf 'provides:\n  output: 1\n' >> "$dir/manifest.yaml"
     # #2507 (ADR-017 §12): an agent's model call is listed, or the router refuses it.
     [[ "$kind" == agent ]] && printf 'calls:\n  main: [read-files, edit-files, run-commands]\n' >> "$dir/manifest.yaml"
     cat >> "$dir/manifest.yaml" <<EOF
 outputs:
   - id: ${id//-/_}_result
-    path: \${artifact_dir}/${id}-result.json
-    type: ${id}-result.json@1
+    path: \${artifact_dir}/${id}-output.json
+    type: ${id}-output.json@1
     format: json
     required: true
     primary: true
@@ -227,7 +227,7 @@ ${fn}() {
     local _art; _art="\${ZBUILD_ARTIFACT_DIR:-\$(dirname "\$2")/artifacts}"
     mkdir -p "\$_art"
     source "$_srl"
-    stage_result_write "\$_art/\${ZBUILD_CURRENT_STAGE:-$id}-result.json" "$_outcome" "mock $id"
+    stage_result_write "\$_art/\${ZBUILD_CURRENT_STAGE:-$id}-output.json" "$_outcome" "mock $id"
     return $exit_code
 }
 EOF
@@ -274,7 +274,7 @@ mock_result_line() {
     srl="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/scripts/lib/stage-result.sh"
     # shellcheck disable=SC2016  # the $-expressions are for the stub, not here
     printf '%s' 'local _art; _art="${ZBUILD_ARTIFACT_DIR:-$(dirname "$2")/artifacts}"; mkdir -p "$_art"; '
-    printf 'source "%s"; stage_result_write "$_art/%s-result.json" %s "mock %s"' "$srl" "$id" "$outcome" "$id"
+    printf 'source "%s"; stage_result_write "$_art/%s-output.json" %s "mock %s"' "$srl" "$id" "$outcome" "$id"
 }
 
 # ── Standard-pipeline roster: REMOVED (#979, EPIC #1277) ──────────────────────
@@ -433,7 +433,7 @@ assert_event_emitted() {
 # drawn as its prompt draws them, by the stage's own message builder. The
 # caller sources the stage's plugin first.
 zb_test_stage_shown() {
-    local m="" v="" art="${2%/}"; local -a fs=("$art"/*-records.json)
+    local m="" v="" art="${2%/}"; local -a fs=("$art"/*-output.json)
     # As the engine runs it: that stage is the one being run (ADR-078).
     local -x ZBUILD_CURRENT_STAGE="$1" ZBUILD_STAGE_FILE=""
     # The folder's records files handed on as the dispatch hands them (D-3).
@@ -442,7 +442,7 @@ zb_test_stage_shown() {
     case "$1" in
         build) _build_msg_v m "$art" ;;
         test-author) _ta_msg_v m "$art" ;;
-        design) _design_view_v m v "$art/design-records.json" "$art" "" ""; printf '%s' "$v"; return 0 ;;
+        design) _design_view_v m v "$art/design-output.json" "$art" "" ""; printf '%s' "$v"; return 0 ;;
     esac || return 1
     [[ -e "${fs[0]}" ]] || return 0
     zb_rec_render_prompt "$m" "${fs[@]}" 2>/dev/null

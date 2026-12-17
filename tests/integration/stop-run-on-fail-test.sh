@@ -124,7 +124,7 @@ _run() {   # _run <template>
     rm -rf "$ART"
     # Intake's requirement, before the loop: design has work. Review's finding
     # meant for build: the review has a change to judge once build answers it.
-    local _rq=""; zb_rec_new_v _rq "$ART/intake-records.json" intake requirement RQFLAG "the tool reads the flag once" > /dev/null
+    local _rq=""; zb_rec_new_v _rq "$ART/intake-output.json" intake requirement RQFLAG "the tool reads the flag once" > /dev/null
     zb_test_hold_loop "$ART" review change open
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$sf"
     _TPL_STAGES=(); _TPL_CYCLES=()

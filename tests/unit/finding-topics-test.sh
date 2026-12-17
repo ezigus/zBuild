@@ -89,13 +89,13 @@ _producer() {
     mkdir -p "$PROOT/tool/$s"
     {
         printf 'id: %s\nname: %s\nkind: tool\nversion: 0.0.1\nhooks:\n  run: x_run\noutputs:\n' "$s" "$s"
-        printf '  - id: %s_result\n    path: ${artifact_dir}/%s-result.json\n    type: json\n    required: true\n    primary: true\n%s' "$u" "$s" "$tl"
+        printf '  - id: %s_result\n    path: ${artifact_dir}/%s-output.json\n    type: json\n    required: true\n    primary: true\n%s' "$u" "$s" "$tl"
         printf '  - id: %s_summary\n    path: ${artifact_dir}/%s-summary.md\n    type: text\n    required: false\n    summary: true\n%s' "$u" "$s" "$tl"
         printf '  - id: %s_errors\n    path: ${artifact_dir}/%s-errors.log\n    type: text\n    required: false\n    errors: true\n%s' "$u" "$s" "$tl"
     } > "$PROOT/tool/$s/manifest.yaml"
     zb_test_stage_of "$PROOT/tool/$s/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$PROOT/tool/$s/plugin.sh"
-    stage_result_write "$ART/$s-result.json" fail "$f"
+    stage_result_write "$ART/$s-output.json" fail "$f"
     printf 'SUMMARY-OF-%s\n' "$s" > "$ART/$s-summary.md"
     printf 'ERRORS-OF-%s\n' "$s" > "$ART/$s-errors.log"
     _update_stage_status "$STATE/pipeline-state.json" "$s" complete
@@ -108,7 +108,7 @@ _consumer() {
     {
         printf 'id: %s\nname: %s\nkind: agent\nversion: 0.0.1\n%s\n' "$s" "$s" "$takes"
         printf 'hooks:\n  run: x_run\noutputs:\n'
-        printf '  - id: %s_result\n    path: ${artifact_dir}/%s-result.json\n    type: json\n    required: true\n    primary: true\n    topic: ask\n' "$u" "$s"
+        printf '  - id: %s_result\n    path: ${artifact_dir}/%s-output.json\n    type: json\n    required: true\n    primary: true\n    topic: ask\n' "$u" "$s"
     } > "$PROOT/agent/$s/manifest.yaml"
     zb_test_stage_of "$PROOT/agent/$s/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$PROOT/agent/$s/plugin.sh"
@@ -153,8 +153,8 @@ source "$REPO_ROOT/plugins/agent/build/plugin.sh" 2>/dev/null
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh" 2>/dev/null
 IAS="$TEST_TEMP_DIR/ia-state"; mkdir -p "$IAS/artifacts"
-zb_rec_new_v _f7 "$IAS/artifacts/issue-acceptance-records.json" issue-acceptance finding IACODE "intake still runs on resume" '{"type":"unmet","about": "RQRSME-1", "fix": "change","quote":"p.sh | x=1"}' >/dev/null
-zb_rec_new_v _f7 "$IAS/artifacts/issue-acceptance-records.json" issue-acceptance finding IADSGN "the design never says only on a resume" '{"type":"unmet","about": "RQRSME-2", "fix": "design-part","quote":"p.sh | x=1"}' >/dev/null
+zb_rec_new_v _f7 "$IAS/artifacts/issue-acceptance-output.json" issue-acceptance finding IACODE "intake still runs on resume" '{"type":"unmet","about": "RQRSME-1", "fix": "change","quote":"p.sh | x=1"}' >/dev/null
+zb_rec_new_v _f7 "$IAS/artifacts/issue-acceptance-output.json" issue-acceptance finding IADSGN "the design never says only on a resume" '{"type":"unmet","about": "RQRSME-2", "fix": "design-part","quote":"p.sh | x=1"}' >/dev/null
 print_test_section "F7: design is not shown build's finding"
 _pd="$(zb_test_stage_shown design "$IAS/artifacts")"; _pb="$(zb_test_stage_shown build "$IAS/artifacts")"
 assert_not_contains "[F7] design is not shown the [fix-code] finding" "$_pd" "intake still runs on resume"
@@ -179,7 +179,7 @@ _TEST_AG=()
 print_test_section "F9: no finding_topics"
 assert_eq "[F9] no shipped manifest has finding_topics:" "" "$(grep -l 'finding_topics:' "$REPO_ROOT"/plugins/*/*/manifest.yaml 2>/dev/null)"
 mkdir -p "$TEST_TEMP_DIR/m9"
-printf 'id: m9\nname: m9\nkind: tool\nversion: 0.0.1\nhooks:\n  run: x\noutputs:\n  - id: r\n    path: ${artifact_dir}/m9-result.json\n    type: json\n    topic: change\n    description: "x"\n    finding_topics: change\n' > "$TEST_TEMP_DIR/m9/manifest.yaml"
+printf 'id: m9\nname: m9\nkind: tool\nversion: 0.0.1\nhooks:\n  run: x\noutputs:\n  - id: r\n    path: ${artifact_dir}/m9-output.json\n    type: json\n    topic: change\n    description: "x"\n    finding_topics: change\n' > "$TEST_TEMP_DIR/m9/manifest.yaml"
 ( source "$REPO_ROOT/core/plugin-registry/manifest-validation.sh" >/dev/null 2>&1
   validate_manifest "$TEST_TEMP_DIR/m9/manifest.yaml" > "$TEST_TEMP_DIR/m9.out" 2>&1; printf '%s' "$?" > "$TEST_TEMP_DIR/m9.rc" )
 assert_eq "[F9] validate_manifest refuses an output with finding_topics:" "1" "$(cat "$TEST_TEMP_DIR/m9.rc" 2>/dev/null)"
@@ -198,12 +198,12 @@ init_state "$TS/pipeline-state.json" run-3 7 >/dev/null 2>&1
 # shellcheck source=../../plugins/tool/test/plugin.sh
 export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
-_test_write_result "$TS/artifacts/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+_test_write_result "$TS/artifacts/test-output.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file":"lib/x.sh","reason":"OTHER-ONLY-CODE fails","points_at":[],"checks":[]}]' >/dev/null 2>&1
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=("tests/a-test.sh A-SLOW")
 # The change a test finding is about (audit D5/F22).
 zb_test_change_record "$TS/artifacts" core/x.sh > /dev/null
-ZBUILD_RUN_ID=run-3 ZBUILD_STAGE_TRY=1 _test_records_write test "$TS/artifacts" "$TS/artifacts/test-results.json"
+ZBUILD_RUN_ID=run-3 ZBUILD_STAGE_TRY=1 _test_records_write test "$TS/artifacts" "$TS/artifacts/test-output.json"
 _TEST_SLOW_FINDINGS=()
 printf '## test — fail\n\n## Failing files\n- lib/x.sh: OTHER-ONLY-CODE fails\n' > "$TS/artifacts/test-failures-summary.md"
 _update_stage_status "$TS/pipeline-state.json" test complete

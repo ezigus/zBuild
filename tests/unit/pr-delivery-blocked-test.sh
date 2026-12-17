@@ -33,11 +33,11 @@ source "$REPO_ROOT/scripts/lib/stage-result.sh"
 _fake_pr_open() {  # _fake_pr_open <outcome> <reason>
     # The result is made with the writer pr-open uses (#2366), and the fake only
     # copies it into place (review on #2255).
-    stage_result_write "$FAKE/pr-result.json" "$1" "$2"
+    stage_result_write "$FAKE/pr-output.json" "$1" "$2"
     cat > "$FAKE/plugins/tool/pr-open/plugin.sh" <<EOF
 pr_open_run() {
     local d; d="\$(dirname "\$2")/artifacts"
-    cp "$FAKE/pr-result.json" "\$d/pr-result.json"
+    cp "$FAKE/pr-output.json" "\$d/pr-output.json"
     [[ "$1" == pass ]] && printf 'https://example.test/pr/1\n' > "\$d/pr-url.txt"
     return 0
 }

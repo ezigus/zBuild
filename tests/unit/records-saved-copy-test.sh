@@ -16,8 +16,8 @@
 # S4 [change] a saved copy that already holds the records file as it is is
 #             not written again: no process for it (ADR-065)
 # S5 [change] (audit C2, ADR-077) the records files saved are the run's —
-#             the outputs a stage of the run declares records.json@2 — never
-#             any file named *-records.json
+#             the outputs a stage of the run declares stage-output.json@1 — never
+#             any file named *-output.json
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,28 +38,28 @@ fx="$TEST_TEMP_DIR/repo"; mkdir -p "$fx"
     && echo code > app.txt && git add app.txt && git commit -q -m base ) >/dev/null 2>&1
 SD="$fx/state"; mkdir -p "$SD/artifacts"
 export ZBUILD_RUN_ID=r ZBUILD_STAGE_TRY=1
-# The run's stages, so its records files are known (audit C2: never any *-records.json).
+# The run's stages, so its records files are known (audit C2: never any *-output.json).
 export ZBUILD_INPUTS_FLOW="test"
-zb_rec_new_v _id "$SD/artifacts/test-records.json" test finding TEGUAR "first"
+zb_rec_new_v _id "$SD/artifacts/test-output.json" test finding TEGUAR "first"
 printf '{"x":1}\n' > "$SD/artifacts/plan.json"
 
 # ── S1 ───────────────────────────────────────────────────────────────────────
 _artifact_persist_snapshot "$SD" "$_ID" "$fx"; _rc=$?
 assert_eq "[S1] a save that lands keeps each records file as a saved copy" "0|saved|yes|no" \
-    "$_rc|$_ARTIFACT_PERSIST_LAST_STATUS|$(cmp -s "$SD/artifacts/test-records.json" "$SD/saved/test-records.json" && echo yes || echo no)|$([[ -e "$SD/saved/plan.json" ]] && echo yes || echo no)"
-zb_rec_new_v _id "$SD/artifacts/test-records.json" test finding TEGUAR "second"
+    "$_rc|$_ARTIFACT_PERSIST_LAST_STATUS|$(cmp -s "$SD/artifacts/test-output.json" "$SD/saved/test-output.json" && echo yes || echo no)|$([[ -e "$SD/saved/plan.json" ]] && echo yes || echo no)"
+zb_rec_new_v _id "$SD/artifacts/test-output.json" test finding TEGUAR "second"
 _artifact_persist_snapshot "$SD" "$_ID" "$fx"
 # A resumed run's first save is unchanged and it has no saved copy yet.
 mv "$SD/saved" "$SD/saved.earlier"
 _artifact_persist_snapshot "$SD" "$_ID" "$fx"
 assert_eq "[S1] ...and so does one the branch already holds (unchanged), with no copy before it" "unchanged|2" \
-    "$_ARTIFACT_PERSIST_LAST_STATUS|$(jq '.records | length' "$SD/saved/test-records.json" 2>/dev/null)"
+    "$_ARTIFACT_PERSIST_LAST_STATUS|$(jq '.records | length' "$SD/saved/test-output.json" 2>/dev/null)"
 
 # ── S2 ───────────────────────────────────────────────────────────────────────
-zb_rec_new_v _id "$SD/artifacts/test-records.json" test finding TEGUAR "third"
+zb_rec_new_v _id "$SD/artifacts/test-output.json" test finding TEGUAR "third"
 _artifact_persist_snapshot "$SD" "$_ID" "$TEST_TEMP_DIR/no-repo"; _rc=$?
 assert_eq "[S2] a save that fails copies nothing: the saved copy is the last that landed" "1|2" \
-    "$_rc|$(jq '.records | length' "$SD/saved/test-records.json")"
+    "$_rc|$(jq '.records | length' "$SD/saved/test-output.json")"
 
 # ── S3 ───────────────────────────────────────────────────────────────────────
 assert_eq "[S3] the saved copy is outside the outputs" "no" "$([[ -e "$SD/artifacts/saved" ]] && echo yes || echo no)"
@@ -72,13 +72,13 @@ _np="$TEST_TEMP_DIR/logged"; mkdir -p "$_np"; _mvl="$TEST_TEMP_DIR/mv.log"; : > 
 printf '#!/usr/bin/env bash\necho mv >> "%s"\nexec /bin/mv "$@"\n' "$_mvl" > "$_np/mv"; chmod +x "$_np/mv"
 ( PATH="$_np:$PATH"; _artifact_persist_keep_saved "$SD" )
 assert_eq "[S4] a saved copy already the same is not written again: no mv runs" "0|yes" \
-    "$(wc -l < "$_mvl" | tr -d ' ')|$(cmp -s "$SD/artifacts/test-records.json" "$SD/saved/test-records.json" && echo yes || echo no)"
+    "$(wc -l < "$_mvl" | tr -d ' ')|$(cmp -s "$SD/artifacts/test-output.json" "$SD/saved/test-output.json" && echo yes || echo no)"
 
 # ── S5 ───────────────────────────────────────────────────────────────────────
-zb_rec_new_v _id "$SD/artifacts/stray-records.json" test finding TEGUAR "stray"
+zb_rec_new_v _id "$SD/artifacts/stray-output.json" test finding TEGUAR "stray"
 ( export ZBUILD_INPUTS_FLOW="test"; _artifact_persist_keep_saved "$SD" )
-assert_eq "[S5] a *-records.json no stage of the run declares is not saved" "no|yes" \
-    "$([[ -e "$SD/saved/stray-records.json" ]] && echo yes || echo no)|$(cmp -s "$SD/artifacts/test-records.json" "$SD/saved/test-records.json" && echo yes || echo no)"
+assert_eq "[S5] a *-output.json no stage of the run declares is not saved" "no|yes" \
+    "$([[ -e "$SD/saved/stray-output.json" ]] && echo yes || echo no)|$(cmp -s "$SD/artifacts/test-output.json" "$SD/saved/test-output.json" && echo yes || echo no)"
 
 print_test_results
 exit $((FAIL > 0))

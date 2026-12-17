@@ -235,7 +235,7 @@ _test_timing_mark_run() {
     return 0
 }
 
-# Parse a run-tests.sh timing log into a compact JSON object for test-results.json.
+# Parse a run-tests.sh timing log into a compact JSON object for test-output.json.
 # #2167: the log holds every run's block; the summary describes the LAST one.
 # The log holds two line kinds (whitespace-separated):
 #   tier <ms> <name>

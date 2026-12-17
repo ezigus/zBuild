@@ -95,7 +95,7 @@ JUDGE=(); JUDGE_RC=0
 route_to_model() {
     local n tr; n=$(( $(cat "$TEST_TEMP_DIR/judge-calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/judge-calls"
-    tr="$(jq -r '[.records[] | select(.kind == "test")][0].id // ""' "$A/test-author-records.json" 2>/dev/null)"
+    tr="$(jq -r '[.records[] | select(.kind == "test")][0].id // ""' "$A/test-author-output.json" 2>/dev/null)"
     local a="${JUDGE[$((n - 1))]:-${JUDGE[${#JUDGE[@]}-1]}}"; printf '%s\n' "${a//@TR@/$tr}"
     return "$JUDGE_RC"
 }
@@ -111,9 +111,9 @@ _run() {
     export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$d/events.jsonl"
     test_author_run test-author "$d/state/pipeline-state.json" >/dev/null 2>&1
     RC=$?
-    OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/test-author-result.json" 2>/dev/null || echo MISSING)"
+    OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/test-author-output.json" 2>/dev/null || echo MISSING)"
     # #2677: test-author's findings are its own records, open ones naming what is still wrong.
-    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/test-author-records.json" 2>/dev/null || true)"
+    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/test-author-output.json" 2>/dev/null || true)"
     CALLS="$(cat "$TEST_TEMP_DIR/author-calls" 2>/dev/null || echo 0)"
 }
 

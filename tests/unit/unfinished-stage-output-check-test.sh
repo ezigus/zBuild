@@ -48,10 +48,10 @@ requires:
   core:
     - redaction
 provides:
-  result_contract: 3
+  output: 1
 outputs:
   - id: result
-    path: "\${artifact_dir}/$1-result.json"
+    path: "\${artifact_dir}/$1-output.json"
     required: true
     primary: true
   - id: work
@@ -61,8 +61,8 @@ EOF
     zb_test_stage_of "$d/manifest.yaml"
     cat > "$d/plugin.sh" <<EOF
 ${1//-/_}_run() {
-    printf '{"result_contract":3,"outcome":"$2","reason":"r"}\n' \\
-        > "\$ZBUILD_ARTIFACT_DIR/$1-result.json"
+    printf '{"output":1,"outcome":"$2","reason":"r"}\n' \\
+        > "\$ZBUILD_ARTIFACT_DIR/$1-output.json"
     return 0
 }
 EOF

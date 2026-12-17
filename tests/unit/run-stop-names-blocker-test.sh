@@ -7,8 +7,8 @@
 # comment's header showed no stop line, the completion comment said only
 # "build_test_cycle found no way forward in its tries", and the open items
 # missed build's unfinished step and the failing test: they were read only from
-# `*-result.json` files, and build's result is build-summary.json, the test
-# stage's test-results.json.
+# `*-output.json` files, and build's result is build-output.json, the test
+# stage's test-output.json.
 #
 # B1 [change] build's open finding is an open item, by its record's id
 # B2 [change] the test stage's open findings are items, each by its record's
@@ -32,7 +32,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "the end of a run says why it stopped and names the blocker (#2586)"
 setup_test_env "run-stop-names-blocker"
-# The run's stages, so its records files are known (audit C2: never any *-records.json).
+# The run's stages, so its records files are known (audit C2: never any *-output.json).
 export ZBUILD_INPUTS_FLOW="hydrate intake build test test-author lens-correctness lens-sre"
 
 # shellcheck source=../../scripts/lib/run-status-comment.sh
@@ -49,7 +49,7 @@ S="$TEST_TEMP_DIR/s"; A="$S/artifacts"; mkdir -p "$A"
     # shellcheck source=../../plugins/agent/build/lib/summary.sh
     source "$REPO_ROOT/plugins/agent/build/lib/summary.sh"
     export ZBUILD_RUN_ID=r-2586 ZBUILD_CURRENT_STAGE=build; artifact_dir="$A"; _BUILD_STEP_IDS=" DSSTEP-1 "
-    output_summary_json="$A/build-summary.json"; build_verdict=fail; build_reason=x; scope_violation=true
+    output_summary_json="$A/build-output.json"; build_verdict=fail; build_reason=x; scope_violation=true
     scope_violations=(tests/a-test.sh); _build_write_build_summary
 ) >/dev/null 2>&1
 # #2677: test's result keeps its failures and no findings list (its findings
@@ -58,17 +58,17 @@ S="$TEST_TEMP_DIR/s"; A="$S/artifacts"; mkdir -p "$A"
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 # ADR-078: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=test
-_test_write_result "$A/test-results.json" fail exited 1 950 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+_test_write_result "$A/test-output.json" fail exited 1 950 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file":"tests/integration/claim-release-on-exit-test.sh","reason":"x","points_at":[],"finished":true,"checks":[{"check":"[C7] the claim is released","detail":"expected 0, got 1"}]}]' >/dev/null 2>&1
 # test's records, by test's writer; the run then saves its state (the saved copy).
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
 # The change a test finding is about (audit D5/F22).
 zb_test_change_record "$A" core/x.sh > /dev/null
-ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=1 _test_records_write test "$A" "$A/test-results.json"
+ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=1 _test_records_write test "$A" "$A/test-output.json"
 # shellcheck source=../../core/state/artifact-persist.sh
 source "$REPO_ROOT/core/state/artifact-persist.sh"
 _artifact_persist_keep_saved "$S"
-stage_result_write "$A/design-verdict.json" pass "PASSING DESIGN TEXT" >/dev/null
+stage_result_write "$A/design-output.json" pass "PASSING DESIGN TEXT" >/dev/null
 
 _md="$(open_items_markdown "$S")"
 print_test_section "B1-B4, B8: every stage's failed checks"
@@ -108,8 +108,8 @@ assert_contains "[B5] ...and names each blocker by its id, test's by its record'
 # B10 (#2677 R6): a record's text is shown whole whatever it holds: brackets
 # never split it, a state word in it never hides it, and it is escaped for
 # GitHub (no mention, no link).
-ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=2 zb_rec_new_v _b10a "$A/test-records.json" test finding TECLAI "alpha [wip] beta"
-ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=2 zb_rec_new_v _b10b "$A/test-records.json" test finding TECLAI "still open [closed] here @octocat [x](http://evil.example)"
+ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=2 zb_rec_new_v _b10a "$A/test-output.json" test finding TECLAI "alpha [wip] beta"
+ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=2 zb_rec_new_v _b10b "$A/test-output.json" test finding TECLAI "still open [closed] here @octocat [x](http://evil.example)"
 _artifact_persist_keep_saved "$S"
 _j="$(open_items_json "$S")"; _md="$(open_items_markdown "$S")"
 assert_eq "[B10] brackets in a record's text never split it: its id is its ref" "yes" \
@@ -121,7 +121,7 @@ if [[ "$_md" == *"@octocat"* || "$_md" == *"[x](http"* ]]; then assert_fail "[B1
 # ── B9 ───────────────────────────────────────────────────────────────────────
 # B9 (#2677 R6): a finding the saved copy does not hold yet (it holds others)
 # is shown as a new finding, never by an id the next run might give again.
-ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=3 zb_rec_new_v _id "$A/test-records.json" test finding TECLAI "UNSAVED-ONE"
+ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=3 zb_rec_new_v _id "$A/test-output.json" test finding TECLAI "UNSAVED-ONE"
 _md="$(open_items_markdown "$S")"
 assert_contains "[B9] a finding the saved copy does not hold is a new finding" "$_md" "**new finding** (opened by test): UNSAVED-ONE"
 assert_eq "[B9] ...its id not shown" "0" "$(grep -c -- "$_id" <<< "$_md" || true)"

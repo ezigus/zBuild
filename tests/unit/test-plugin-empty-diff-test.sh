@@ -56,7 +56,7 @@ TEST_CMD="printf '%s\\n%s\\n' '$MARKER' 'Tests:       0 failed, 3 passed, 3 tota
 _test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$OUT_JSON" "$TEST_CMD" \
     >/dev/null 2>"$STDERR_LOG" || true
 
-assert_file_exists "empty-diff: test-results.json written" "$OUT_JSON"
+assert_file_exists "empty-diff: test-output.json written" "$OUT_JSON"
 
 # Verdict must NOT be diff_apply_failed — should be pass (or at minimum a
 # verdict produced by parsing the test command output, not the apply-error

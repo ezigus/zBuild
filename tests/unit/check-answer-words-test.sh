@@ -38,10 +38,10 @@ source "$REPO_ROOT/scripts/lib/record-reply.sh"
 
 A="$TEST_TEMP_DIR/a"; mkdir -p "$A"
 _p="" _lf="" _q=""
-zb_rec_new_v _p "$A/design-records.json" design design-part DSSTEP "add the flag" > /dev/null
-zb_rec_new_v _lf "$A/lens-correctness-records.json" lens-correctness finding LCNULL "an empty name is read as none" \
+zb_rec_new_v _p "$A/design-output.json" design design-part DSSTEP "add the flag" > /dev/null
+zb_rec_new_v _lf "$A/lens-correctness-output.json" lens-correctness finding LCNULL "an empty name is read as none" \
     "$(jq -cn --arg p "$_p" '{type: "finding", severity: "medium", introduced: true, about: $p, fix: "change"}')" > /dev/null
-zb_rec_new_v _q "$A/design-records.json" design finding DSASKQ "does --flag take a value?" \
+zb_rec_new_v _q "$A/design-output.json" design finding DSASKQ "does --flag take a value?" \
     "$(jq -cn --arg p "$_p" '{type: "question", about: $p, fix: "design-part", quote: "add the flag"}')" > /dev/null
 LC='{"by":"lens-correctness","prefix":"LC","creates":["finding"],"closes":true}'
 DS='{"by":"design","prefix":"DS","creates":["design-part","finding"],"closes":true}'
@@ -69,22 +69,22 @@ _probs() {
 _lc="$(_fill "$(grep -E "^<the finding's id>: confirmed" <<< "$_LFORM")" "$_lf")"
 _lo="$(_fill "$(grep -E "^<the finding's id>: overturned|^quote: <file>" <<< "$_LFORM")" "$_lf")"
 _lx="$(_fill "$(grep -E "^<the finding's id>: closed" <<< "$_LFORM")" "$_lf")"
-assert_eq "[CW1] the lens check's confirm line is read with no problem" "" "$(_probs "$A/lens-correctness-records.json" "$LC" "$_lf" "$_lc")"
-assert_eq "[CW1] ...its overturn, with its quote" "" "$(_probs "$A/lens-correctness-records.json" "$LC" "$_lf" "$_lo")"
-assert_eq "[CW1] ...its close" "" "$(_probs "$A/lens-correctness-records.json" "$LC" "$_lf" "$_lx")"
+assert_eq "[CW1] the lens check's confirm line is read with no problem" "" "$(_probs "$A/lens-correctness-output.json" "$LC" "$_lf" "$_lc")"
+assert_eq "[CW1] ...its overturn, with its quote" "" "$(_probs "$A/lens-correctness-output.json" "$LC" "$_lf" "$_lo")"
+assert_eq "[CW1] ...its close" "" "$(_probs "$A/lens-correctness-output.json" "$LC" "$_lf" "$_lx")"
 _dc="$(_fill "$(grep -E "^<its id>: confirmed" <<< "$_DFORM")" "$_q")"
 _dx="$(_fill "$(grep -E "^<its id>: closed — <the issue" <<< "$_DFORM")" "$_q")"
-assert_eq "[CW1] design's validator confirms a question with no problem" "" "$(_probs "$A/design-records.json" "$DS" "$_q" "$_dc")"
-assert_eq "[CW1] ...and closes one" "" "$(_probs "$A/design-records.json" "$DS" "$_q" "$_dx")"
+assert_eq "[CW1] design's validator confirms a question with no problem" "" "$(_probs "$A/design-output.json" "$DS" "$_q" "$_dc")"
+assert_eq "[CW1] ...and closes one" "" "$(_probs "$A/design-output.json" "$DS" "$_q" "$_dx")"
 
 # ── CW2 ──────────────────────────────────────────────────────────────────────
 RULES="$TEST_TEMP_DIR/rules"; mkdir -p "$RULES"; cp "$REPO_ROOT"/config/records/*.json "$RULES/"
 jq 'def rn: if . == "confirmed" then "stands" elif . == "overturned" then "refuted" else . end;
     .states |= map(rn) | .closed |= map(rn) | .moves |= map(.to |= rn | .from |= map(rn))' \
     "$REPO_ROOT/config/records/finding.json" > "$RULES/finding.json"
-assert_eq "[CW2] the definitions renamed: the lens check's confirm line is refused" "refused" "$([[ -n "$(_probs "$A/lens-correctness-records.json" "$LC" "$_lf" "$_lc" "$RULES")" ]] && echo refused || echo taken)"
-assert_eq "[CW2] ...its overturn" "refused" "$([[ -n "$(_probs "$A/lens-correctness-records.json" "$LC" "$_lf" "$_lo" "$RULES")" ]] && echo refused || echo taken)"
-assert_eq "[CW2] ...design's validator's confirm" "refused" "$([[ -n "$(_probs "$A/design-records.json" "$DS" "$_q" "$_dc" "$RULES")" ]] && echo refused || echo taken)"
+assert_eq "[CW2] the definitions renamed: the lens check's confirm line is refused" "refused" "$([[ -n "$(_probs "$A/lens-correctness-output.json" "$LC" "$_lf" "$_lc" "$RULES")" ]] && echo refused || echo taken)"
+assert_eq "[CW2] ...its overturn" "refused" "$([[ -n "$(_probs "$A/lens-correctness-output.json" "$LC" "$_lf" "$_lo" "$RULES")" ]] && echo refused || echo taken)"
+assert_eq "[CW2] ...design's validator's confirm" "refused" "$([[ -n "$(_probs "$A/design-output.json" "$DS" "$_q" "$_dc" "$RULES")" ]] && echo refused || echo taken)"
 
 # ── CW3 ──────────────────────────────────────────────────────────────────────
 # The lens's check (_rl_check_hold) under the renamed definitions: a finding
@@ -96,9 +96,9 @@ _cw3() {
         zb_rec_reply_ops_v o p "$2" "$m" "$5" "$6"
         _RL_REC="$2" _RL_OPEN="$3 $4" _RL_REPO="$7"; _rl_check_hold "$o"
         printf "%s|%s" "$(jq -r "[.[] | select(.op == \"move\") | \"\(.id)>\(.to)\"] | join(\" \")" <<< "$_ZB_REC_HOLD_OPS")" "$_ZB_REC_HOLD_HARD"' \
-        _ "$REPO_ROOT" "$A/lens-correctness-records.json" "$_lf" "$_lf2" "$LC" "$1" "$TEST_TEMP_DIR"
+        _ "$REPO_ROOT" "$A/lens-correctness-output.json" "$_lf" "$_lf2" "$LC" "$1" "$TEST_TEMP_DIR"
 }
-_lf2=""; zb_rec_new_v _lf2 "$A/lens-correctness-records.json" lens-correctness finding LCLOOP "the loop runs once too often" \
+_lf2=""; zb_rec_new_v _lf2 "$A/lens-correctness-output.json" lens-correctness finding LCLOOP "the loop runs once too often" \
     "$(jq -cn --arg p "$_p" '{type: "finding", severity: "medium", introduced: true, about: $p, fix: "change"}')" > /dev/null
 _o3="$(_cw3 "$_lf: stands — it can happen")"
 assert_eq "[CW3] the renamed word for a finding that stands is taken" "$_lf>stands" "${_o3%%|*}"

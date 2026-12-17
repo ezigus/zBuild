@@ -293,12 +293,12 @@ _ag_fail_load() {
 }
 
 # _ag_write_result <result_file> <outcome> <reason> <fields-json> — the gate's
-# result (#2366, contract 3): the gate's own top-level fields (severity,
-# failures, precondition, data) with the one outcome added by the shared writer.
+# result (#2366): the gate's own top-level fields (severity, failures,
+# precondition, data) with its verdict added by the shared writer.
 _ag_write_result() {
     local result_file="$1" outcome="$2" reason="$3" fields="${4:-}"
     [[ -n "$fields" ]] || fields='{}'
-    printf '%s\n' "$fields" | atomic_write "$result_file" \
+    atomic_write "$result_file" <<< "$fields" \
         && stage_result_add "$result_file" "$outcome" "$reason"
 }
 

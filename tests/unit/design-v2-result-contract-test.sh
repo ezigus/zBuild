@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Tests: design plugin result contract (issue #1834; contract 3 since #2366;
 # #2678: design keeps its design as records, written by its one take).
-# SPEC-1 [change]: success path writes design-verdict.json with result_contract:3,
+# SPEC-1 [change]: success path writes design-output.json with output: 1,
 #                  outcome=pass, no verdict field
 # SPEC-2 [change]: error path (the model writes no records) writes
-#                  design-verdict.json with result_contract:3, outcome=unusable
+#                  design-output.json with output: 1, outcome=unusable
 # SPEC-3 [guard]:  timeout path writes the disposition as the outcome
-# SPEC-4 [change]: manifest declares provides.result_contract:3 and no
+# SPEC-4 [change]: manifest declares provides.output: 1 and no
 #                  config.valid_verdicts
 # SPEC-5 [change]: design_stage_run reads the scope manifest from the
 #                  ZBUILD_STAGE_INPUTS index when the env var is set
@@ -55,7 +55,7 @@ _setup_fixture() {
     mkdir -p "$dir/state/artifacts"
     git -C "$dir" init --quiet >/dev/null 2>&1
     _F_DIR="$dir" _F_STATE="$dir/state" _F_ARTIFACTS="$dir/state/artifacts"
-    _F_SCOPE="$dir/state/scope-manifest.md" _F_SIDECAR="$dir/state/artifacts/design-verdict.json"
+    _F_SCOPE="$dir/state/scope-manifest.md" _F_SIDECAR="$dir/state/artifacts/design-output.json"
     printf 'scope: all\n' > "$_F_SCOPE"
     zb_test_stage_index "$_F_STATE/stage-inputs.json" "intake_records=$(zb_test_requirements "$dir/req/artifacts" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')"
     export ZBUILD_REPO_ROOT="$dir" ZBUILD_STAGE_INPUTS="$_F_STATE/stage-inputs.json"
@@ -68,15 +68,15 @@ _sc() { jq -r "$1 // \"MISSING\"" "$_F_SIDECAR" 2>/dev/null || echo MISSING; }
 _setup_fixture t1
 _design_stage_run_inner "$_F_SCOPE" "$_F_ARTIFACTS"; _rc=$?
 assert_eq "[SPEC-1] success → rc=0" "0" "$_rc"
-assert_eq "[SPEC-1] success → design-verdict.json result_contract=3" "3" "$(_sc .result_contract)"
-assert_eq "[SPEC-1] success → design-verdict.json has no verdict field (#2366)" "MISSING" "$(_sc .verdict)"
-assert_eq "[SPEC-1] success → design-verdict.json outcome=pass" "pass" "$(_sc .outcome)"
+assert_eq "[SPEC-1] success → design-output.json output=1" "1" "$(_sc .output)"
+assert_eq "[SPEC-1] success → design-output.json has no verdict field (#2366)" "MISSING" "$(_sc .verdict)"
+assert_eq "[SPEC-1] success → design-output.json outcome=pass" "pass" "$(_sc .outcome)"
 
 # ─── SPEC-2 / SPEC-6: the model writes nothing ───────────────────────────────
 _assert_error_path() {   # <spec> <label> <reason> [outcome]
     local spec="$1" label="$2" want_reason="$3" want_disp="${4:-unusable}"
     assert_eq "[$spec] $label → rc=1" "1" "$_rc"
-    assert_eq "[$spec] $label → result_contract=3" "3" "$(_sc .result_contract)"
+    assert_eq "[$spec] $label → output=1" "1" "$(_sc .output)"
     assert_eq "[$spec] $label → no verdict field (#2366)" "MISSING" "$(_sc .verdict)"
     assert_eq "[$spec] $label → outcome=$want_disp" "$want_disp" "$(_sc .outcome)"
     assert_contains "[$spec] $label → reason" "$(_sc .reason)" "$want_reason"
@@ -104,12 +104,12 @@ _setup_fixture t3; _MOCK_REPLY=""; _MOCK_ROUTER_RC=124
 _design_stage_run_inner "$_F_SCOPE" "$_F_ARTIFACTS"; _rc=$?
 assert_eq "[SPEC-3] timeout → no verdict field (#2366)" "MISSING" "$(_sc .verdict)"
 assert_eq "[SPEC-3] timeout → outcome=timed_out (#2187)" "timed_out" "$(_sc .outcome)"
-assert_eq "[SPEC-3] timeout → result_contract=3 (guard)" "3" "$(_sc .result_contract)"
+assert_eq "[SPEC-3] timeout → output=1 (guard)" "1" "$(_sc .output)"
 _MOCK_ROUTER_RC=0
 
 # ─── SPEC-4 [change]: manifest ───────────────────────────────────────────────
 _DM="$REPO_ROOT/plugins/agent/design/manifest.yaml"
-assert_eq "[SPEC-4] manifest provides.result_contract=3 (#2366)" "3" "$(grep -m1 'result_contract:' "$_DM" | awk '{print $2}' || true)"
+assert_eq "[SPEC-4] manifest provides.output=1 (#2366)" "1" "$(grep -m1 -E '^[[:space:]]+output:[[:space:]]*[0-9]' "$_DM" | awk '{print $2}' || true)"
 if grep -q 'valid_verdicts' "$_DM" 2>/dev/null; then assert_fail "[SPEC-4] a contract-3 manifest declares no valid_verdicts" "found"
 else assert_pass "[SPEC-4] a contract-3 manifest declares no valid_verdicts"; fi
 
@@ -123,7 +123,7 @@ mv "$_F_SCOPE" "$TEST_TEMP_DIR/t5-default-scope.md"   # only the index's path ca
 printf '{}' > "$_F_STATE/pipeline-state.json"
 design_stage_run "design" "$_F_STATE/pipeline-state.json"; _rc5=$?
 assert_eq "[SPEC-5] design_stage_run uses the index's inputs (rc=0)" "0" "$_rc5"
-assert_eq "[SPEC-5] ...and keeps its records" "DSWORK-1" "$(jq -r '[.records[] | select(.fields.type == "spec") | .id] | join(" ")' "$_F_ARTIFACTS/design-records.json" 2>/dev/null)"
+assert_eq "[SPEC-5] ...and keeps its records" "DSWORK-1" "$(jq -r '[.records[] | select(.fields.type == "spec") | .id] | join(" ")' "$_F_ARTIFACTS/design-output.json" 2>/dev/null)"
 
 # ─── SPEC-7: a reply its rules refuse ────────────────────────────────────────
 _setup_fixture t7; _MOCK_REPLY=$'```acceptance\nDSWORK-1[no-code]: works\n```'
@@ -135,7 +135,7 @@ _setup_fixture t8; _MOCK_REPLY=$'DSDECI: proposed — Minimal.\ntype: decision'
 _design_stage_run_inner "$_F_SCOPE" "$_F_ARTIFACTS"; _rc=$?
 _assert_error_path "SPEC-8" "no SPEC" "fails"
 assert_contains "[SPEC-8] the finding is design's open record" \
-    "$(jq -r '.records[] | select(.kind == "finding" and .state == "open") | .text' "$_F_ARTIFACTS/design-records.json" 2>/dev/null)" "the design has no SPEC"
+    "$(jq -r '.records[] | select(.kind == "finding" and .state == "open") | .text' "$_F_ARTIFACTS/design-output.json" 2>/dev/null)" "the design has no SPEC"
 
 _test_cleanup_hook() { cleanup_test_env; }
 print_test_results

@@ -444,15 +444,15 @@ _artifact_persist_snapshot() {
 
 # _artifact_persist_keep_saved <state_dir> — #2677 (ADR-077 §9, decided with
 # the user 2026-12-04): once the branch holds the outputs, each records file
-# (<name>-records.json) is kept as it was saved in <state_dir>/saved, outside
+# (<stage>-output.json, #2754) is kept as it was saved in <state_dir>/saved, outside
 # the outputs (so it never changes what the next save holds). The status
 # comment shows an id only once this copy holds it. Read by the shell; one mv
 # a records file, so a reader never sees half a copy.
 _artifact_persist_keep_saved() {
-    local _sd="$1" _f _c _s _r="${BASH_SOURCE[0]%/*}/../.."; local -a _rf=("$1"/artifacts/*-records.json)
+    local _sd="$1" _f _c _s _r="${BASH_SOURCE[0]%/*}/../.."; local -a _rf=("$1"/artifacts/*-output.json)
     [[ -e "${_rf[0]}" ]] || return 0   # none: no load, no process
     _rf=()
-    # The run's records files, never any *-records.json (audit C2).
+    # The run's records files, never any *-output.json (audit C2).
     declare -F zb_run_records_files_v >/dev/null 2>&1 || source "$_r/core/pipeline/loop-waits.sh" 2>/dev/null || return 0
     zb_run_records_files_v _rf "${ZBUILD_PLUGINS_ROOT:-${_ZBUILD_ROOT:-$_r}/plugins}" "$_sd"   # the runner's spelling, so its index memo holds
     for _f in ${_rf[@]+"${_rf[@]}"}; do

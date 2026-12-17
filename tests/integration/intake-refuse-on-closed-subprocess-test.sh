@@ -92,7 +92,9 @@ assert_contains "subprocess: stderr mentions CLOSED" "$subprocess_err" "CLOSED"
 assert_contains "subprocess: stderr mentions the issue" "$subprocess_err" "#$_ZB_ID"
 
 # No issue text kept on refusal
-if [[ -e "$ARTIFACT_DIR/hydrate-records.json" ]]; then
+# #2754: the refusal's verdict is kept in hydrate's one output file; its records
+# (the issue's texts) are not.
+if [[ "$(jq -r '(.records // []) | length' "$ARTIFACT_DIR/hydrate-output.json" 2>/dev/null || echo 0)" != 0 ]]; then
     assert_fail "subprocess: no issue text kept on refusal"
 else
     assert_pass "subprocess: no issue text kept on refusal"
@@ -102,10 +104,10 @@ refused_count=$(grep -c '"hydrate.refused.issue_closed"' "$ZBUILD_EVENTS_JSONL" 
 assert_gt "subprocess: hydrate.refused.issue_closed event in jsonl" "$refused_count" "0"
 
 # ─── SPEC-2 [change]: the result written on the refusal path ─────────────────
-assert_file_exists "[#1837/SPEC-2] hydrate-result.json written on refusal" \
-    "$ARTIFACT_DIR/hydrate-result.json"
+assert_file_exists "[#1837/SPEC-2] hydrate-output.json written on refusal" \
+    "$ARTIFACT_DIR/hydrate-output.json"
 assert_eq "[#1837] a closed issue is misconfigured — nothing was down" "misconfigured" \
-    "$(jq -r '.outcome // empty' "$ARTIFACT_DIR/hydrate-result.json" 2>/dev/null || true)"
+    "$(jq -r '.outcome // empty' "$ARTIFACT_DIR/hydrate-output.json" 2>/dev/null || true)"
 
 # ─── SPEC-16 [change] / SPEC-2 [change]: SIGTERM mid-run ────────────────────
 # Reading the detected platforms — mid-stage, before any result exists — is
@@ -125,7 +127,7 @@ _s16_ready="$TEST_TEMP_DIR/sigterm-ready"
 echo '{"schema_version":1,"run_id":"sigterm","issue":"0","stage_statuses":{}}' \
     > "$_s16_state_file"
 
-if [[ -f "$_s16_art_dir/intake-result.json" ]]; then
+if [[ -f "$_s16_art_dir/intake-output.json" ]]; then
     assert_fail "[#1837/SPEC-16] artifact dir must be empty before SIGTERM test starts" \
         "pre-existing file found"
 fi
@@ -153,15 +155,15 @@ bash -c "
 set -e
 
 assert_file_exists "[#1837/SPEC-16] fixture: the stub was reached before the signal" "$_s16_ready"
-assert_file_exists "[#1837/SPEC-2][#1837/SPEC-16] SIGTERM: intake-result.json written before exit" \
-    "$_s16_art_dir/intake-result.json"
-if [[ -f "$_s16_art_dir/intake-result.json" ]]; then
-    assert_eq "[#1837/SPEC-16] SIGTERM: contract 3" "3" \
-        "$(jq -r '.result_contract // empty' "$_s16_art_dir/intake-result.json" 2>/dev/null || true)"
+assert_file_exists "[#1837/SPEC-2][#1837/SPEC-16] SIGTERM: intake-output.json written before exit" \
+    "$_s16_art_dir/intake-output.json"
+if [[ -f "$_s16_art_dir/intake-output.json" ]]; then
+    assert_eq "[#1837/SPEC-16] SIGTERM: output version 1 (#2754)" "1" \
+        "$(jq -r '.output // empty' "$_s16_art_dir/intake-output.json" 2>/dev/null || true)"
     assert_eq "[#1837/SPEC-16] SIGTERM: outcome=interrupted (retry), not broken (halt)" "interrupted" \
-        "$(jq -r '.outcome // empty' "$_s16_art_dir/intake-result.json" 2>/dev/null || true)"
+        "$(jq -r '.outcome // empty' "$_s16_art_dir/intake-output.json" 2>/dev/null || true)"
     assert_eq "[#1837/SPEC-16] SIGTERM: reason=signal_interrupt" "signal_interrupt" \
-        "$(jq -r '.reason // empty' "$_s16_art_dir/intake-result.json" 2>/dev/null || true)"
+        "$(jq -r '.reason // empty' "$_s16_art_dir/intake-output.json" 2>/dev/null || true)"
 fi
 
 cleanup_test_env

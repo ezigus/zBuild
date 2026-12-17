@@ -72,12 +72,12 @@ _absent() {   # <label> <text> <must-not-hold>
     if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "$2"; else assert_pass "$1"; fi
 }
 _render() { rsc_render_row "$SD" "$(_row "$@")"; }
-_save() { cp "$A"/*-records.json "$SD/saved/"; }
+_save() { cp "$A"/*-output.json "$SD/saved/"; }
 _tail() { local l="${1%%$'\n'*}"; printf '**%s' "${l##* · \*\*}"; }   # from the word on
 
 # The test stage's finding about build's change: it waits on build.
 _ch="$(zb_test_change_record "$A" core/flag.sh)"
-_fi=""; zb_rec_new_v _fi "$A/test-records.json" test finding TEFAIL "the flag's test fails" \
+_fi=""; zb_rec_new_v _fi "$A/test-output.json" test finding TEFAIL "the flag's test fails" \
     "$(jq -cn --arg i "$_ch" '{about: $i, fix: "change"}')" > /dev/null
 _save
 stage_summary_write "$A/test-summary.md" test fail "1 test fails"
@@ -99,7 +99,7 @@ assert_contains "[RW2] judged pass, a finding waits on it: failed, naming the id
 _absent "[RW2] ...its own pass is never shown" "$(_tail "$r")" "**pass"
 
 # ── RW3 several ──────────────────────────────────────────────────────────────
-_f2=""; zb_rec_new_v _f2 "$A/test-records.json" test finding TEFAIL "the flag's help test fails" \
+_f2=""; zb_rec_new_v _f2 "$A/test-output.json" test finding TEFAIL "the flag's help test fails" \
     "$(jq -cn --arg i "$_ch" '{about: $i, fix: "change"}')" > /dev/null
 _save
 r="$(_render 6.2.2 test fail)"
@@ -121,7 +121,7 @@ assert_contains "[RW6] a running row counts the run's records" "$run" "previous 
 _absent "[RW6] ...not failing stages" "$run" "failing"
 
 # ── RW7 ──────────────────────────────────────────────────────────────────────
-_f3=""; zb_rec_new_v _f3 "$A/test-records.json" test finding TEFAIL "the flag's exit test fails" \
+_f3=""; zb_rec_new_v _f3 "$A/test-output.json" test finding TEFAIL "the flag's exit test fails" \
     "$(jq -cn --arg i "$_ch" '{about: $i, fix: "change"}')" > /dev/null
 r="$(_render 6.5.1 build pass)"
 assert_contains "[RW7] a saved id is named" "$(_tail "$r")" "waiting on it: $_fi, $_f2"
@@ -132,19 +132,19 @@ _absent "[RW7] ...not named" "$r" "$_f3"
 _save
 
 # ── RW5 ──────────────────────────────────────────────────────────────────────
-touch -t 202001010000 "$A/test-records.json" "$SD/saved/test-records.json"
+touch -t 202001010000 "$A/test-output.json" "$SD/saved/test-output.json"
 r="$(_render 6.6.2 test fail)"
 assert_contains "[RW5] a records file restored from an earlier run is shown" "$(_tail "$r")" "— open: 3 records"
 
 # ── RW8 ──────────────────────────────────────────────────────────────────────
-cp "$A/test-records.json" "$T/keep.json"; printf '{not json' > "$A/test-records.json"
+cp "$A/test-output.json" "$T/keep.json"; printf '{not json' > "$A/test-output.json"
 r="$(_render 6.7.1 build pass)"
 assert_contains "[RW8] records that cannot be read: failed" "$(_tail "$r")" "**failed** — "
-assert_contains "[RW8] ...saying why" "$(_tail "$r")" "test-records.json"
+assert_contains "[RW8] ...saying why" "$(_tail "$r")" "test-output.json"
 rsc_render_row "$SD" "$(_row 6.7.1 build pass)" > /dev/null
 assert_eq "[RW8] ...and the row is not frozen" "" "${_RSC_SNAP[6.7.1]+frozen}"
 _RSC_SNAP_RUN=""
-cp "$T/keep.json" "$A/test-records.json"
+cp "$T/keep.json" "$A/test-output.json"
 
 # ── RW9 ──────────────────────────────────────────────────────────────────────
 S0="$T/none"; mkdir -p "$S0/artifacts"
@@ -164,7 +164,7 @@ _zbuild_state_set_stage_verdict "$SD/pipeline-state.json" test fail > /dev/null 
 _zbuild_state_set_stage_verdict "$SD/pipeline-state.json" build pass > /dev/null 2>&1
 # shellcheck source=../../core/pipeline/cycle-orchestrator.sh
 source "$REPO_ROOT/core/pipeline/cycle-orchestrator.sh" 2>/dev/null || true
-zb_rec_move "$A/test-records.json" test "$_f3" closed > /dev/null
+zb_rec_move "$A/test-output.json" test "$_f3" closed > /dev/null
 dig="$(_cycle_render_summaries_digest "$SD" 2>/dev/null || true)"
 assert_contains "[RW10] the banner counts the run's records: open of all" "$dig" ", 3 of 4 records open)"
 _absent "[RW10] ...not failing stages" "$dig" "failing"
@@ -191,7 +191,7 @@ _retry_row() {   # <stage> <stage.retry data> — a try closed by the engine's r
     _m="$(rsc_rows_json "$T/ev.jsonl")"
     rsc_render_row "$SD" "$(jq -c '.rows[.order[0] | tostring]' <<< "$_m")"
 }
-stage_result_write "$A/design-result.json" unusable "the design misses a step"
+stage_result_write "$A/design-output.json" unusable "the design misses a step"
 r="$(_retry_row design '{"stage":"design","outcome":"unusable","try":"2","of":"2","rc":"1"}')"
 assert_contains "[RW13] a try that broke and runs again keeps its word and exit code" "$(_tail "$r")" "**unusable rc=1**"
 _absent "[RW13] ...never finished" "$r" "**finished**"

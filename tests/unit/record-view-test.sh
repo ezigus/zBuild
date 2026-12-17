@@ -14,6 +14,7 @@
 #             given
 # V2 [change] two files of one stage, two files sharing a prefix, an id two
 #             files hold, and a file that cannot be used are rc 2, named
+#             — two files holding their verdicts alone are none of these (#2754)
 # V3 [change] a message names who it comes from and goes to, what it carries
 #             and owes, and each carried record's state and kind; an unknown
 #             id, or an owed one it does not carry, is refused; ids are never
@@ -67,6 +68,8 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/core/pipeline/input-resolve.sh"
 # shellcheck source=../../scripts/lib/records-seen.sh
 source "$REPO_ROOT/scripts/lib/records-seen.sh"
+# shellcheck source=../../scripts/lib/stage-result.sh
+source "$REPO_ROOT/scripts/lib/stage-result.sh"
 
 print_test_header "every stage's records seen together (#2677, ADR-077)"
 setup_test_env "record-view"
@@ -105,6 +108,12 @@ assert_eq "[V1] a file not there yet is a stage with no records" "0|[]" "$_rc|$_
 TE2="$T/records-test-again.json"; zb_rec_new_v _x "$TE2" test finding TEOTHR "a second file of test"
 zb_rec_view "$TE" "$TE2" > /dev/null 2> "$T/v2.err"; _rc=$?
 assert_eq "[V2] two files of one stage are the caller's fault: rc 3, named" "3|yes" "$_rc|$(_yes grep -q "$TE and $TE2 both hold test's records" "$T/v2.err")"
+# #2754: two stages' files that hold their verdicts alone hold no records: no clash.
+_vo1="$T/vo-a-output.json"; _vo2="$T/vo-b-output.json"
+stage_result_write "$_vo1" pass "a" > /dev/null; stage_result_write "$_vo2" pass "b" > /dev/null
+assert_eq "[V2] (setup) each holds its verdict alone" "pass|pass" "$(jq -r .outcome "$_vo1" 2>/dev/null)|$(jq -r .outcome "$_vo2" 2>/dev/null)"
+_vo="$(zb_rec_view "$_vo1" "$_vo2" "$TE" 2> "$T/v2v.err")"; _rc=$?
+assert_eq "[V2] two files holding a verdict alone: no records, no clash (#2754)" "0|$(jq '.records | length' "$TE")" "$_rc|$(jq 'length' <<< "$_vo" 2>/dev/null)"
 # Written under a manifest that, at the time, gave the lens test's prefix.
 LN="$T/records-lens.json"
 ( TEST_TEMP_DIR="$T/alt-px"; zb_test_record_stages review_lenses:TE:finding; zb_rec_new_v _x "$LN" review_lenses finding TEBUGS "a lens using test's prefix" )
@@ -326,7 +335,7 @@ assert_eq "[V7] a not-mine answer re-points who acts, not what it holds back: on
 zb_rec_move "$TE7" test "$_fn" closed
 BU7="$T/v7b/artifacts"; mkdir -p "$BU7"; _ch7="$(zb_test_change_record "$BU7" core/flag.sh)"
 _fc=""; zb_rec_new_v _fc "$TE7" test finding TECHNG "the flag is not added" "$(jq -cn --arg i "$_q1" '{about: $i, fix: "change"}')"
-_d7b=""; _w7b=""; _n7b=""; zb_rec_done_v _d7b _w7b _n7b "$SEEN7" "" "$IN7" "$DE7" "$TA7" "$TE7" "$BU7/build-records.json"
+_d7b=""; _w7b=""; _n7b=""; zb_rec_done_v _d7b _w7b _n7b "$SEEN7" "" "$IN7" "$DE7" "$TA7" "$TE7" "$BU7/build-output.json"
 assert_eq "[V7] a finding about a requirement, the change to fix, holds back that requirement, not the run's change records (audit D5)" \
     "$_ch7 RQBOTH-1" "$(printf '%s\n' $_d7b | sort | paste -sd' ' -)"
 

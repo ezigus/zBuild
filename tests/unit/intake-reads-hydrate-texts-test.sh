@@ -43,7 +43,7 @@ export ZBUILD_RESUME=0 ZBUILD_RUN_ID=run-i ZBUILD_STAGE_TRY=1 MOCK_GH_LOG="$TEST
 REPO="$(setup_git_temp_repo intake-hydrate-repo)"
 unset ZBUILD_GOAL 2>/dev/null || true
 export ZBUILD_ISSUE="$_ZB_ID"
-IR="$ARTIFACT_DIR/intake-records.json"
+IR="$ARTIFACT_DIR/intake-output.json"
 _hydrate() { ( cd "$REPO" && ZBUILD_CURRENT_STAGE=hydrate hydrate_run hydrate "$STATE_FILE" ) > /dev/null 2>&1; }
 _intake() { : > "$MOCK_GH_LOG"; intake_run intake "$STATE_FILE" > "$TEST_TEMP_DIR/in.out" 2>&1; IN_RC=$?; }
 _reqs() { jq -r '[.records[] | select(.kind == "requirement") | "\(.id) \(.state) \(.fields.source | join(","))"] | join("; ")' "$IR" 2>/dev/null; }
@@ -53,7 +53,7 @@ print_test_section "I1/I2: the first run"
 _set_gh_mock "Read the flag once" $'The tool reads --flag.' 0
 _hydrate
 _intake
-assert_eq "[I1] intake passed" "0|pass" "$IN_RC|$(jq -r '.outcome' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)"
+assert_eq "[I1] intake passed" "0|pass" "$IN_RC|$(jq -r '.outcome' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)"
 assert_eq "[I1] no call to GitHub" "" "$(cat "$MOCK_GH_LOG")"
 assert_eq "[I1] intake keeps no issue text" "0" "$(jq '[.records[] | select(.kind == "issue-text")] | length' "$IR" 2>/dev/null)"
 assert_eq "[I1] its requirement names hydrate's part" "RQGOAL-1 open HYTEXT-1:1" "$(_reqs)"
@@ -84,25 +84,25 @@ _hydrate
 assert_contains "[I7] the issue edited: intake waits on hydrate's new text" "$(_unw)" "HYTEXT-3"
 
 print_test_section "I4: no issue text"
-mv "$ARTIFACT_DIR/hydrate-records.json" "$TEST_TEMP_DIR/hr.json"
-mv "$ARTIFACT_DIR/hydrate-result.json" "$TEST_TEMP_DIR/hres.json"
+mv "$ARTIFACT_DIR/hydrate-output.json" "$TEST_TEMP_DIR/hr.json"
+mv "$ARTIFACT_DIR/hydrate-output.json" "$TEST_TEMP_DIR/hres.json"
 _intake
-assert_eq "[I4] intake stops misconfigured" "1|misconfigured" "$IN_RC|$(jq -r '.outcome' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)"
-assert_contains "[I4] ...saying no stage read the issue" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)" "no stage read issue #$ZBUILD_ISSUE"
+assert_eq "[I4] intake stops misconfigured" "1|misconfigured" "$IN_RC|$(jq -r '.outcome' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)"
+assert_contains "[I4] ...saying no stage read the issue" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)" "no stage read issue #$ZBUILD_ISSUE"
 
 print_test_section "I5: a placeholder"
 rm -f "$IR"; _set_gh_mock "x" "y" 1
 ZBUILD_ISSUE_ALLOW_PLACEHOLDER=1 _hydrate
 _intake
 assert_eq "[I5] intake passes with the placeholder goal and no list" "0|pass|true|0" \
-    "$IN_RC|$(jq -r '"\(.outcome)|\(.data.no_requirements)"' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)|$(jq '[.records[]? | select(.kind == "requirement")] | length' "$IR" 2>/dev/null || echo 0)"
+    "$IN_RC|$(jq -r '"\(.outcome)|\(.data.no_requirements)"' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)|$(jq '[.records[]? | select(.kind == "requirement")] | length' "$IR" 2>/dev/null || echo 0)"
 assert_contains "[I5] ...its goal the placeholder" "$(cat "$STATE_DIR/intake.md" 2>/dev/null)" "GitHub issue #$ZBUILD_ISSUE"
 
 print_test_section "I6: a --goal run"
-mv "$ARTIFACT_DIR/hydrate-records.json" "$TEST_TEMP_DIR/hr5.json" 2>/dev/null; rm -f "$IR" "$ARTIFACT_DIR/hydrate-result.json"
+mv "$ARTIFACT_DIR/hydrate-output.json" "$TEST_TEMP_DIR/hr5.json" 2>/dev/null; rm -f "$IR" "$ARTIFACT_DIR/hydrate-output.json"
 ( export ZBUILD_ISSUE=0 ZBUILD_GOAL="Print each line once."; _hydrate; _intake; printf '%s' "$IN_RC" > "$TEST_TEMP_DIR/i6rc" )
 assert_eq "[I6] intake passes on the goal, writes no list, and holds the goal's text" "0|true|0|HYTEXT-1" \
-    "$(cat "$TEST_TEMP_DIR/i6rc")|$(jq -r '.data.no_requirements' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)|$(jq '[.records[]? | select(.kind == "requirement")] | length' "$IR" 2>/dev/null || echo 0)|$(_holds)"
+    "$(cat "$TEST_TEMP_DIR/i6rc")|$(jq -r '.data.no_requirements' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)|$(jq '[.records[]? | select(.kind == "requirement")] | length' "$IR" 2>/dev/null || echo 0)|$(_holds)"
 
 cleanup_test_env
 print_test_results

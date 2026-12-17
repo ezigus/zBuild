@@ -98,7 +98,7 @@ kind: agent
 version: 0.0.1
 provides:
   role: $role
-  result_contract: 3
+  output: 1
 hooks:
   run: $fn
 requires:
@@ -112,8 +112,8 @@ outputs:
     required: false
     summary: true
   - id: ${id}_result
-    path: \${artifact_dir}/${id}-result.json
-    type: ${id}-result.json@1
+    path: \${artifact_dir}/${id}-output.json
+    type: ${id}-output.json@1
     format: json
     required: true
     primary: true
@@ -129,7 +129,7 @@ ${fn}() {
     local state_dir; state_dir="\$(dirname "\$2")"
     mkdir -p "\$state_dir/artifacts"
     source "$REPO_ROOT/scripts/lib/stage-result.sh"
-    stage_result_write "\$state_dir/artifacts/${id}-result.json" pass "stub"
+    stage_result_write "\$state_dir/artifacts/${id}-output.json" pass "stub"
     return 0
 }
 PLUGIN
@@ -149,7 +149,7 @@ kind: agent
 version: 0.0.1
 provides:
   role: $role
-  result_contract: 3
+  output: 1
 hooks:
   run: $fn
 requires:

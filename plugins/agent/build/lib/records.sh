@@ -32,7 +32,7 @@ _build_findings_about_v() {
     [[ "$3" == *$'\n\x1f'* || "$3" == $'\x1f'* ]] || { _bfa="$3"; return 0; }
     # Its own file it reads itself; others' only through the input index (F29).
     local -a _bc=(); zb_stage_index_records_v _bc "$art" || { _BUILD_REC_FAIL="build: $_ZB_ABOUT_WHY"; return 1; }
-    zb_stage_records_only_v rf "$art/build-records.json" ${_bc[@]+"${_bc[@]}"}
+    zb_stage_records_only_v rf "$art/build-output.json" ${_bc[@]+"${_bc[@]}"}
     # With none, jq reads /dev/null: never stdin.
     (( ${#rf[@]} )) || rf=(/dev/null)
     # Changes and tests read with their makers' readers (ADR-077).
@@ -55,7 +55,7 @@ _build_findings_about_v() {
 
 # _build_findings_set <artifact_dir> <all|add> <findings> [check] — a check's
 # findings this try (<findings>: one a line, "<about><US><text>"; [check]:
-# build-check, or secret) in build-records.json. `add`: none is closed (the
+# build-check, or secret) in build-output.json. `add`: none is closed (the
 # checks did not run to the end). A write that fails sets _BUILD_REC_FAIL to
 # what the status line says (zb_rec_status_line, in the library's words), rc 1.
 _build_findings_set() {
@@ -67,13 +67,13 @@ _build_findings_set() {
     [[ -d "${err%/*}" ]] || err=/dev/null
     local items="${3:-}"
     [[ -z "$items" ]] || _build_findings_about_v items "$art" "$items" || return 1
-    zb_stage_findings_set "$art/build-records.json" build "${_BUILD_PX:-BU}CHCK" "${4:-build-check}" change "$items" "$keep" 2> "$err" || rc=$?
+    zb_stage_findings_set "$art/build-output.json" build "${_BUILD_PX:-BU}CHCK" "${4:-build-check}" change "$items" "$keep" 2> "$err" || rc=$?
     (( rc == 0 )) && return 0
     [[ -r "$err" ]] && { IFS= read -r -d '' msg < "$err" || true; }
     declare -F zb_rec_status_line >/dev/null 2>&1 || {
         # shellcheck source=../../../../scripts/lib/record-render.sh
         source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
     }
-    _BUILD_REC_FAIL="$(zb_rec_status_line "$rc" "$art/build-records.json" build "$msg")"
+    _BUILD_REC_FAIL="$(zb_rec_status_line "$rc" "$art/build-output.json" build "$msg")"
     return 1
 }

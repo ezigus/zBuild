@@ -53,7 +53,7 @@ outcome_run() {
     cat "$ZBUILD_CLAIM_STORE/90001802/labels.txt" > "$SEEN" 2>/dev/null
     local _art; _art="\${ZBUILD_ARTIFACT_DIR:-\$(dirname "\$2")/artifacts}"; mkdir -p "\$_art"
     source "$REPO_ROOT/scripts/lib/stage-result.sh"
-    stage_result_write "\$_art/outcome-result.json" "broken" "deliberate failure"
+    stage_result_write "\$_art/outcome-output.json" "broken" "deliberate failure"
     return 1
 }
 PLUG

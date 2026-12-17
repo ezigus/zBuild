@@ -53,11 +53,11 @@ git -C "$FIX" add tests/other-test.sh >/dev/null 2>&1
 git -C "$FIX" -c user.email=t@t -c user.name=t commit -q -m other >/dev/null 2>&1
 _new() {   # <dir> — design's records made by its take, in the repo $FIX; prints the new SPEC's id
     ZB_TEST_DESIGN_REPO="$FIX" zb_test_design "$1" $'DSCLM: proposed — the claim is read\ntype: spec\ntag: doc\nrequirements: RQCLM-1' > /dev/null || return
-    jq -r '.records[] | select(.text == "the claim is read") | .id' "$1/design-records.json"
+    jq -r '.records[] | select(.text == "the claim is read") | .id' "$1/design-output.json"
 }
 assert_eq "[N6] design's take numbers a new SPEC from its own file only, whatever the tests tag" "DSCLM-1" "$(_new "$TEST_TEMP_DIR/d6")"
 assert_eq "[N6] ...a code no test tags starts at 1" "DSOTHR-1" \
-    "$(ZB_TEST_DESIGN_REPO="$FIX" zb_test_design "$TEST_TEMP_DIR/d6b" $'DSOTHR: proposed — x\ntype: decision' > /dev/null; jq -r '.records[0].id' "$TEST_TEMP_DIR/d6b/design-records.json")"
+    "$(ZB_TEST_DESIGN_REPO="$FIX" zb_test_design "$TEST_TEMP_DIR/d6b" $'DSOTHR: proposed — x\ntype: decision' > /dev/null; jq -r '.records[0].id' "$TEST_TEMP_DIR/d6b/design-output.json")"
 
 cleanup_test_env
 print_test_results

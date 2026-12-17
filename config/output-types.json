@@ -1,8 +1,7 @@
 {
-  "_doc": "The engine's standard output types (ADR-077, decided with the user 2026-12-07): an output declared with one of these types meets its standard, checked after each stage (core/plugin-registry/output-format.sh). A stage's v2 result (its primary output, result.json@2) is checked by the engine's result reader. An output of any other type is not the engine's concern: kept as an artifact, unchecked (audit F24/D8).",
+  "_doc": "The engine's standard output types (ADR-077, decided with the user 2026-12-07): an output declared with one of these types meets its standard, checked after each stage (core/plugin-registry/output-format.sh). An output of any other type is not the engine's concern: kept as an artifact, unchecked (audit F24/D8).",
   "types": {
-    "records.json@2": "a records file that meets the record standard whole (zb_rec_check)",
-    "pr-url.txt@1": "one line: a GitHub pull request address",
-    "result.json@2": "a stage's v2 result, its primary output: checked by the engine's result reader (result_contract, outcome, reason)"
+    "stage-output.json@1": "a stage's one output file, its primary (#2754): the verdict first (output, outcome, reason, data), then its records, which meet the record standard whole (zb_rec_check)",
+    "pr-url.txt@1": "one line: a GitHub pull request address"
   }
 }

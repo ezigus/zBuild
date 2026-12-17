@@ -8,7 +8,7 @@
 #   - is surfaced on a distinct `mutation-infra:` line,
 #   - leaves the harness exit code 0 (does not fail the run), and
 #   - does NOT roll up into test verdict=fail (via the shared parse + framework
-#     result helpers that feed test-results.json).
+#     result helpers that feed test-output.json).
 #
 # Fixtures patch/test INSIDE each throwaway HEAD worktree (never the live tree),
 # so _assert_clean_targets stays satisfied on a clean dev tree.
@@ -138,7 +138,7 @@ fi
 # ─── Test 2: the shared parse roll-up does NOT yield test verdict=fail ───────
 print_test_section "2. shared parse of the output → verdict pass (not fail)"
 # _test_parse_summary is what the test plugin uses to derive the verdict that
-# lands in test-results.json. rc 0 + a clean `mutation: 1/1 passed` line (infra
+# lands in test-output.json. rc 0 + a clean `mutation: 1/1 passed` line (infra
 # excluded) must yield verdict=pass.
 summary_line="$(_test_parse_summary "$raw" "$rc")"
 verdict="${summary_line%%|*}"

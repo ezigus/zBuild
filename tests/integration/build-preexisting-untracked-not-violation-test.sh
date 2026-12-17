@@ -142,7 +142,7 @@ else
 fi
 
 # ── (2) build-summary verdict is NOT scope_violation; stray not in list ────
-SUMMARY="$STATE_DIR/artifacts/build-summary.json"
+SUMMARY="$STATE_DIR/artifacts/build-output.json"
 if [[ -f "$SUMMARY" ]]; then
     verdict="$(jq -r '.scope_violation // ""' "$SUMMARY" 2>/dev/null || echo "")"
     if [[ "$verdict" == "true" ]]; then
@@ -157,7 +157,7 @@ if [[ -f "$SUMMARY" ]]; then
         assert_pass "stray absent from scope_violations"
     fi
 else
-    assert_fail "build-summary.json written" "missing"
+    assert_fail "build-output.json written" "missing"
 fi
 
 # ── (3) the stray is left as it was, and is not build's ────────────────────

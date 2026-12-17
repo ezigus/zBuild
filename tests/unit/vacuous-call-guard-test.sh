@@ -14,6 +14,9 @@
 # Scope is deliberately the SWALLOWED form only. An unswallowed call to a
 # missing function already fails loudly; the swallowed one is what goes silent,
 # and narrowing to it is what keeps the false-positive budget at zero.
+#
+# SPEC-11 (#2754): an assert_* call with nothing defining it — unswallowed, but
+# silent all the same, since the tests run without `set -e`.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -238,6 +241,34 @@ for _l in "${_vcg_corpus[@]}"; do
     [[ "$_vcg_old" == "$_vcg_new" ]] || _vcg_diff+="[$_l] sed:[$_vcg_old] now:[$_vcg_new] "
 done
 assert_eq "[SPEC-10] the same command for every shape of line" "" "$_vcg_diff"
+
+# ─── SPEC-11: every assert_* a test calls is defined ─────────────────────────
+# #2754. The tests run without `set -e`, so a call to an assert_* nothing
+# defines prints "command not found" and the test goes on: its check never runs
+# and never counts. Each test file's own definitions, plus tests/lib's.
+print_test_section "SPEC-11: no test calls an undefined assert_* function"
+_vcg_lib="$(cat "$REPO_ROOT"/tests/lib/*.sh 2>/dev/null)"
+# _vcg_undef_asserts <dir>... — "<file>: <assert_x>" for each assert_* a test
+# file under <dir> calls that neither it nor tests/lib defines.
+_vcg_undef_asserts() {
+    local f calls here a
+    while IFS= read -r f; do
+        calls="$(grep -v '^[[:space:]]*#' "$f" | grep -oE '(^|[[:space:];&|(!])assert_[a-z_]+' | grep -oE 'assert_[a-z_]+' | sort -u || true)"
+        [[ -n "$calls" ]] || continue
+        here="$(<"$f")"$'\n'"$_vcg_lib"
+        while IFS= read -r a; do
+            [[ -n "$a" ]] || continue
+            grep -qE "^[[:space:]]*(function[[:space:]]+)?${a}[[:space:]]*\\(\\)" <<< "$here" || printf '%s: %s\n' "${f#"$REPO_ROOT"/}" "$a"
+        done <<< "$calls"
+    done < <(find "$@" -name '*-test.sh' -type f 2>/dev/null | sort)
+}
+_vcg_fx="$TEST_TEMP_DIR/asserts"; mkdir -p "$_vcg_fx"
+printf 'assert_eq "a" "" ""\nassert_gone_x "b" "x" "y"\nassert_own_y() { :; }\nassert_own_y "c"\n' > "$_vcg_fx/fx-test.sh"
+assert_contains "[SPEC-11] a call to an undefined assert_* is found" "$(_vcg_undef_asserts "$_vcg_fx")" "assert_gone_x"
+assert_eq "[SPEC-11] … and only that one (tests/lib's and the file's own count as defined)" "1" \
+    "$(_vcg_undef_asserts "$_vcg_fx" | grep -c . || true)"
+_vcg_undef="$(_vcg_undef_asserts "$REPO_ROOT/tests" "$REPO_ROOT/plugins")"
+assert_eq "[SPEC-11] every assert_* called is defined (in the file or tests/lib)" "" "$_vcg_undef"
 
 cleanup_test_env
 print_test_results

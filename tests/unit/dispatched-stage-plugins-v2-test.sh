@@ -7,7 +7,7 @@
 # runs is the plugin its runs: names (ADR-078):
 #
 #   * A stage file that declares a `primary: true` output writes a stage
-#     result, so the plugin it runs must declare a `provides.result_contract`
+#     result, so the plugin it runs must declare a `provides.output`
 #     the engine reads (the loader refuses it otherwise — v1-retired-test.sh R1;
 #     this checks the shipped tree).
 #   * Personas (data), the orch-/memory-/cache- backends and helper executors
@@ -66,7 +66,7 @@ for _sf in "$REPO_ROOT"/config/stages/*.yaml; do
     for _m in "$REPO_ROOT"/plugins/*/"$_runs"/manifest.yaml; do
         [[ -f "$_m" ]] || continue
         while IFS= read -r _line; do
-            [[ "$_line" =~ ^[[:space:]]+result_contract:[[:space:]]*([0-9]+) ]] && _contract="${BASH_REMATCH[1]}"
+            [[ "$_line" =~ ^[[:space:]]+output:[[:space:]]*([0-9]+) ]] && _contract="${BASH_REMATCH[1]}"
         done < "$_m"
     done
     contract_version_supported "${_contract:-}" \

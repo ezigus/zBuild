@@ -7,8 +7,8 @@
 # creators of the kinds they fix (routed by fix: and ids): no topic files.
 #
 #   IAR1 [change] its manifest: records creates [finding], sees [requirement];
-#                 its records file is an output (records.json@2), its result a
-#                 v2 result (result.json@2), and it writes no routed-findings file
+#                 its records file is an output (stage-output.json@1), its result a
+#                 v2 result (stage-output.json@1), and it writes no routed-findings file
 #   IAR2 [change] the prompt shows each requirement and limit as intake's records
 #                 and asks, in the record form, for holds or a finding of its type
 #                 (unmet, broken-limit, unasked, question) with a quote; the
@@ -96,14 +96,14 @@ _setup() {
     printf '%s\n' 'diff --git a/p.sh b/p.sh' '+gate="$(jq -r .inputs.gate "$ZBUILD_STAGE_INPUTS")"' > "$_in/diff.patch"
     zb_test_test_run_output "$_in" pass 1 0 >/dev/null
     # The index as the dispatch hands it: its records files by declared type.
-    _IX=("hydrate_records=$_in/hydrate-records.json" "intake_records=$_in/intake-records.json" "intake_result=$_in/intake-result.json" "design_records=$_in/design-records.json" \
-        "diff_patch=$_in/diff.patch" "test_results=$_in/test-results.json")
+    _IX=("hydrate_records=$_in/hydrate-output.json" "intake_records=$_in/intake-output.json" "intake_result=$_in/intake-output.json" "design_records=$_in/design-output.json" \
+        "diff_patch=$_in/diff.patch" "test_results=$_in/test-output.json")
     zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
     export ZBUILD_STAGE_INPUTS="$_S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_A" ZBUILD_REPO_ROOT="$_S"
 }
 _run() { : > "$_IAR_PROMPT"; issue_acceptance_run issue-acceptance "$_S/pipeline-state.json" >/dev/null 2>&1; }
-_res() { jq -r "$1" "$_A/issue-acceptance-result.json" 2>/dev/null || echo MISSING; }
-_recs() { jq -r "$1" "$_A/issue-acceptance-records.json" 2>/dev/null || echo MISSING; }
+_res() { jq -r "$1" "$_A/issue-acceptance-output.json" 2>/dev/null || echo MISSING; }
+_recs() { jq -r "$1" "$_A/issue-acceptance-output.json" 2>/dev/null || echo MISSING; }
 HOLDS_ALL=$'RQINDX-1: holds — the plugin reads .inputs.gate from the index\n\nRQPUSH-1: holds — the push reports unavailable when interrupted\n\nRQPATH-1: holds — no artifact path is named'
 
 print_test_section "IAR1: its stage file"
@@ -114,8 +114,8 @@ _c=""; zb_manifest_records_v _c "$M" creates; _s=""; zb_manifest_records_v _s "$
 assert_eq "[IAR1] it creates findings and sees requirements and the change (#2737)" "finding|requirement change" "$_c|$_s"
 source "$REPO_ROOT/core/plugin-registry/output-paths.sh"
 _rows=""; _registry_output_rows_v _rows "$M"
-assert_contains "[IAR1] its records file is an output" "$_rows" "issue-acceptance-records.json"$'\x1f'"records.json@2"
-assert_contains "[IAR1] its result is a v2 result" "$_rows" "result.json@2"$'\x1f'
+assert_contains "[IAR1] its records file is an output" "$_rows" "issue-acceptance-output.json"$'\x1f'"stage-output.json@1"
+assert_contains "[IAR1] its result is a v2 result" "$_rows" "stage-output.json@1"$'\x1f'
 assert_eq "[IAR1] it writes no routed-findings file" "0" "$(grep -c 'routed-findings.json' "$M" || true)"
 
 print_test_section "IAR2: the prompt"
@@ -219,12 +219,12 @@ assert_eq "[IAR9] one now met closes it" "closed|pass" "$(_recs ".records[] | se
 print_test_section "IAR10: a placeholder issue"
 # An offline smoke run's stand-in: hydrate keeps no issue text (#1804), so the
 # run's records hold none (#2680: no stage keeps a copy of the issue).
-_setup s10; rm -f "$_S/inputs/artifacts/hydrate-records.json"; zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]:1}"
+_setup s10; rm -f "$_S/inputs/artifacts/hydrate-output.json"; zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]:1}"
 _IAR_ANSWER="$HOLDS_ALL"; _run
 assert_eq "[IAR10] is never a pass" "fail" "$(_res .outcome)"
 
 print_test_section "IAR11: no requirement left"
-_setup s11; rm -f "$_S/inputs/artifacts/intake-records.json"
+_setup s11; rm -f "$_S/inputs/artifacts/intake-output.json"
 zb_test_requirements "$_S/inputs/artifacts" '{"requirements":[],"removed":[{"id":"RQPUSH-1","text":"an interrupted push reports unavailable"}]}' >/dev/null
 _IAR_ANSWER=$'IAPUSH: open — the push is not reported — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
 _IAR_ANSWER_2=""; _run
@@ -247,26 +247,26 @@ assert_eq "[IAR12] asked once, the finding kept, about its requirement, the chan
 # records; a records file that cannot be read stops the stage, named.
 print_test_section "IAR13: what an unasked part is about; a file that cannot be read"
 _setup s13; zb_test_change_record "$_S/inputs/artifacts" p.sh >/dev/null
-_IX+=("build_records=$_S/inputs/artifacts/build-records.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
+_IX+=("build_records=$_S/inputs/artifacts/build-output.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
 _IAR_ANSWER="$HOLDS_ALL"$'\n\nIAXTRA: open — the change writes extra.log, which no requirement asks for — ACCEPTED IF: it is taken out\ntype: unasked\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
 _IAR_ANSWER_2=""; _run
 assert_eq "[IAR13] an unasked part is about the quoted file's change record" \
-    "$(jq -r '[.records[] | select(.kind == "change") | .id] | join(" ")' "$_S/inputs/artifacts/build-records.json")" \
+    "$(jq -r '[.records[] | select(.kind == "change") | .id] | join(" ")' "$_S/inputs/artifacts/build-output.json")" \
     "$(_recs '[.records[] | select(.kind == "finding")][0].fields.about')"
-_setup s13b; printf '{"records": [' > "$_S/inputs/artifacts/lens-security-records.json"
-_IX+=("lens_security_records=$_S/inputs/artifacts/lens-security-records.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
+_setup s13b; printf '{"records": [' > "$_S/inputs/artifacts/lens-security-output.json"
+_IX+=("lens_security_records=$_S/inputs/artifacts/lens-security-output.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
 _run
 assert_eq "[IAR13] a records file that cannot be read stops the stage, named, before it is asked (audit B: the router reads it first)" "broken|yes|0" \
-    "$(_res .outcome)|$([[ "$(_res .reason)" == *lens-security-records.json* ]] && echo yes || _res .reason)|$(grep -c x "$_IAR_CALLS")"
+    "$(_res .outcome)|$([[ "$(_res .reason)" == *lens-security-output.json* ]] && echo yes || _res .reason)|$(grep -c x "$_IAR_CALLS")"
 
 # IAR14 (audit A2): with no requirement left, a finding is about the issue's
 # current text, naming the one kind to fix.
 print_test_section "IAR14: no requirement left"
-_setup s14; rm -f "$_S/inputs/artifacts/intake-records.json"
+_setup s14; rm -f "$_S/inputs/artifacts/intake-output.json"
 zb_test_requirements "$_S/inputs/artifacts" '{"requirements":[],"removed":[{"id":"RQPUSH-1","text":"an interrupted push reports unavailable"}]}' >/dev/null
 _IAR_ANSWER=$'IAPUSH: open — the push is not reported — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nfix: test\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
 _IAR_ANSWER_2=""; _run
-_it14="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id][0]' "$_S/inputs/artifacts/hydrate-records.json")"   # hydrate's texts (audit D2/D3)
+_it14="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id][0]' "$_S/inputs/artifacts/hydrate-output.json")"   # hydrate's texts (audit D2/D3)
 assert_eq "[IAR14] about the issue's current text, its one kind to fix" "$_it14|test" \
     "$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.about)|\(.fields.fix)"')"
 
@@ -283,14 +283,14 @@ ZBUILD_STAGE_TRY=2 _run
 assert_eq "[IAR15] quoting another line: a new finding; the old claim closed" "closed|1" \
     "$(_recs ".records[] | select(.id == \"$_f15\") | .state")|$(_recs '[.records[] | select(.kind == "finding" and .state == "open")] | length')"
 _f15b="$(_recs '[.records[] | select(.kind == "finding" and .state == "open")][0].id')"
-( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_move "$_A/issue-acceptance-records.json" issue-acceptance "$_f15b" overturned '{"text": "overturned"}' > /dev/null ) || echo "fixture: the move to overturned was refused" >&2
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_move "$_A/issue-acceptance-output.json" issue-acceptance "$_f15b" overturned '{"text": "overturned"}' > /dev/null ) || echo "fixture: the move to overturned was refused" >&2
 ZBUILD_STAGE_TRY=3 _run
 assert_eq "[IAR15] raised again after it was overturned: a new open record; the overturned one as it was" "1|overturned" \
     "$(_recs "[.records[] | select(.kind == \"finding\" and .state == \"open\" and .id != \"$_f15b\")] | length")|$(_recs ".records[] | select(.id == \"$_f15b\") | .state")"
 
 print_test_section "IAR18: its status on the change it sees"
 _setup s16; zb_test_change_record "$_S/inputs/artifacts" p.sh > /dev/null
-zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}" "build_records=$_S/inputs/artifacts/build-records.json"
+zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}" "build_records=$_S/inputs/artifacts/build-output.json"
 # The run's who-sees-what, as the engine makes it from its stages' files.
 source "$REPO_ROOT/scripts/lib/records-seen.sh"
 ZBUILD_RECORDS_SEEN=""; zb_records_seen_v ZBUILD_RECORDS_SEEN "$REPO_ROOT/plugins" \
@@ -302,7 +302,7 @@ assert_contains "[IAR18] build's change record is in its prompt" "$_p" "BUWORK-1
 # (Its status on it is asked in the engine's rules: prompt-contract-every-stage-test.sh E14.)
 assert_eq "[IAR18] ...and kept" "pass|holds" "$(_res .outcome)|$(_recs '[.answers[] | select(.id == "BUWORK-1") | .state][0] // "none"')"
 _setup s17; zb_test_change_record "$_S/inputs/artifacts" p.sh > /dev/null
-zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}" "build_records=$_S/inputs/artifacts/build-records.json"
+zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}" "build_records=$_S/inputs/artifacts/build-output.json"
 _IAR_ANSWER="$HOLDS_ALL"; _IAR_ANSWER_2="$HOLDS_ALL"$'\n\nBUWORK-1: holds — the change reads the index'; _run
 assert_eq "[IAR19] no status on the change it sees, no finding: asked again" "2" "$(grep -c x "$_IAR_CALLS")"
 assert_contains "[IAR19] ...naming the record it owes" "$(cat "$_IAR_PROMPT")" "BUWORK-1 is owed your status"

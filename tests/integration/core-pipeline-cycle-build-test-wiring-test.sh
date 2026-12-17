@@ -199,8 +199,8 @@ done
 # Two failing gates (#2556: the shape floor is gone).
 printf '{"severity":"recoverable","failures":["tautology:SPEC-1"]}\n' > "$T6_ART_DIR/acceptance-gate-result.json"
 stage_result_add "$T6_ART_DIR/acceptance-gate-result.json" fail "tautology"
-printf '{"test_output":"FAIL tests/unit/sigpipe-antipattern-guard-test.sh"}\n' > "$T6_ART_DIR/test-results.json"
-stage_result_add "$T6_ART_DIR/test-results.json" fail "1 test failed"
+printf '{"test_output":"FAIL tests/unit/sigpipe-antipattern-guard-test.sh"}\n' > "$T6_ART_DIR/test-output.json"
+stage_result_add "$T6_ART_DIR/test-output.json" fail "1 test failed"
 
 # #1988: the last hop is the engine's summary collector reading each GATE's own
 # detail, not the aggregator's rendering. Re-pointed rather than deleted: this is
@@ -219,14 +219,14 @@ stage_summary_write "$T6_ART_DIR/test-failures-summary.md" "suite" "fail" \
     "FAIL tests/unit/sigpipe-antipattern-guard-test.sh"
 # #2677 (ADR-077): test's failures reach later stages as its records, written
 # by test's own writer; build sees findings (its manifest's records: sees:).
-_test_write_result "$T6_ART_DIR/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+_test_write_result "$T6_ART_DIR/test-output.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file": "tests/unit/sigpipe-antipattern-guard-test.sh", "reason": "x", "points_at": [],
        "checks": [{"check": "all tiers free of the forbidden-pipe antipattern", "detail": "found 1 occurrence(s)"}]}]' >/dev/null 2>&1
 # Build's change record, as a run has before test: what test's findings are
 # about (audit D5/F22).
 zb_test_change_record "$T6_ART_DIR" scripts/lib/helpers.sh > /dev/null
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=("tests/unit/big-test.sh is a test file far slower than the rest")
-ZBUILD_RUN_ID=t6 ZBUILD_STAGE_TRY=1 _test_records_write test "$T6_ART_DIR" "$T6_ART_DIR/test-results.json"
+ZBUILD_RUN_ID=t6 ZBUILD_STAGE_TRY=1 _test_records_write test "$T6_ART_DIR" "$T6_ART_DIR/test-output.json"
 _TEST_SLOW_FINDINGS=()
 
 printf '{"schema_version":1,"stage_statuses":{"test":"failed"},"stage_verdicts":{"test":"fail"}}\n' \

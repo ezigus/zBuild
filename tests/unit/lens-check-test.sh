@@ -104,12 +104,12 @@ _lens() {  # run the red-team lens once, fresh
     : > "$CALLS"; rm -f "$ART"/lens-red-team*.json "$ART"/*judged*.json
     ( export ZBUILD_CURRENT_STAGE=lens-red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
       zb_test_index_dir "$ART"
-      cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" ) >/dev/null 2>&1
+      cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" ) >/dev/null 2>&1
 }
-_out() { jq -r "$1" "$ART/lens-red-team.json" 2>/dev/null; }
+_out() { jq -r "$1" "$ART/lens-red-team-output.json" 2>/dev/null; }
 # What stands: the lens's open or confirmed findings, which reach the stages
 # that fix them (#2679).
-_recs() { jq -r "$1" "$ART/lens-red-team-records.json" 2>/dev/null; }
+_recs() { jq -r "$1" "$ART/lens-red-team-output.json" 2>/dev/null; }
 _routed() { _recs '[.records[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed")) | .text] | join("\n")'; }
 _n() { grep -c "^$1 " "$CALLS" 2>/dev/null || true; }
 
@@ -136,7 +136,7 @@ assert_contains "[K3] ...its file and severity" "$_cp" "core/x.sh"
 assert_eq "[K2] the finding's record keeps its trigger, for the stage that fixes it" "a template turns the guard on through outside config" \
     "$(_recs '[.records[] | select(.kind == "finding")][0].fields.trigger')"
 assert_eq "[K3] the finding stands: the lens fails" "fail" "$(_out .outcome)"
-_k19f="$ART/lens-red-team-records.json"; _k19i="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
+_k19f="$ART/lens-red-team-output.json"; _k19i="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
 _k19="$(zb_rec_render_prompt "$(zb_rec_message engine build "$_k19i" "" "$_k19f")" "$_k19f" 2>/dev/null)"
 assert_contains "[K19] a confirmed finding is shown by its own words" "$_k19" "$_k19i: confirmed — guard_off turns the safety check off"
 LENS_REPLY='{"score":10,"findings":[]}'
@@ -214,7 +214,7 @@ CHECK_REPLY='@1: confirmed — it can happen'
 ( : > "$CALLS"; rm -f "$ART"/lens-red-team*.json "$ART"/*judged*.json
   export ZBUILD_CURRENT_STAGE=lens-red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
   zb_test_index_dir "$ART"
-  cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" ) >/dev/null 2>&1
+  cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" ) >/dev/null 2>&1
 assert_eq "[K6] the lens's own call runs as its stage's persona" "lens main red-team" "$(grep '^lens ' "$CALLS" | sed -n 1p)"
 assert_eq "[K6] the check call runs as quality-assurance" "check check quality-assurance" "$(grep '^check ' "$CALLS" | sed -n 1p)"
 
@@ -226,7 +226,7 @@ _lens
 ( export ZBUILD_CURRENT_STAGE=lens-red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
   rm -f "$ART/lens-red-team-judged.json"
   zb_test_index_dir "$ART"
-  cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" ) >/dev/null 2>&1
+  cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" ) >/dev/null 2>&1
 assert_eq "[K7] the same findings on the same change: checked again" "1" "$(_n check)"
 
 # ── K8 ───────────────────────────────────────────────────────────────────────

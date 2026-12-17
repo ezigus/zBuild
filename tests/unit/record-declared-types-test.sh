@@ -79,61 +79,61 @@ _new_to() {   # <var> <file> <by> <kind> <code> <fields-json> — <var> gets rc|
 }
 
 print_test_section "D1/D7: what the manifest declares is written"
-_new_to _r "$A/maker-records.json" maker change MKWORK '{}'
+_new_to _r "$A/maker-output.json" maker change MKWORK '{}'
 assert_eq "[D1] a kind maker creates, under its prefix, is written" "0|MKWORK-1|" "$_r"
-_new_to _r "$A/maker-records.json" maker finding MKCHCK "{\"type\":\"checked\",$K,\"check\":\"c\"}"
+_new_to _r "$A/maker-output.json" maker finding MKCHCK "{\"type\":\"checked\",$K,\"check\":\"c\"}"
 assert_eq "[D1] a declared type with its required fields is written" "0|MKCHCK-1|" "$_r"
-_new_to _r "$A/maker-records.json" maker finding MKQUOT "{\"type\":\"checked\",$K,\"check\":\"c\",\"quote\":\"a | b\"}"
+_new_to _r "$A/maker-output.json" maker finding MKQUOT "{\"type\":\"checked\",$K,\"check\":\"c\",\"quote\":\"a | b\"}"
 assert_eq "[D7] an optional field may be given" "0|MKQUOT-1|" "$_r"
 
 print_test_section "D2-D6: what it does not declare is refused"
-_new_to _r "$A/fresh/maker-records.json" maker change RQWORK '{}'
+_new_to _r "$A/fresh/maker-output.json" maker change RQWORK '{}'
 assert_eq "[D2] another stage's prefix is refused" "1" "${_r%%|*}"
 assert_contains "[D2] ...saying whose prefix it is" "$_r" "MK"
-_new_to _r "$A/maker-records.json" maker requirement MKREQT '{}'
+_new_to _r "$A/maker-output.json" maker requirement MKREQT '{}'
 assert_eq "[D3] a kind maker does not create is refused" "1" "${_r%%|*}"
 assert_contains "[D3] ...naming the kind" "$_r" "requirement"
-_new_to _r "$A/maker-records.json" maker finding MKNONS "{\"type\":\"nonsense-type\",$K,\"check\":\"c\"}"
+_new_to _r "$A/maker-output.json" maker finding MKNONS "{\"type\":\"nonsense-type\",$K,\"check\":\"c\"}"
 assert_eq "[D4] a type maker does not declare is refused" "1" "${_r%%|*}"
 assert_contains "[D4] ...naming the type" "$_r" "nonsense-type"
-_new_to _r "$A/maker-records.json" maker finding MKMISS "{\"type\":\"checked\",$K}"
+_new_to _r "$A/maker-output.json" maker finding MKMISS "{\"type\":\"checked\",$K}"
 assert_eq "[D5] a missing required field is refused" "1" "${_r%%|*}"
 assert_contains "[D5] ...naming the field" "$_r" "check"
-_new_to _r "$A/maker-records.json" maker finding MKXTRA "{\"type\":\"checked\",$K,\"check\":\"c\",\"severity\":\"high\"}"
+_new_to _r "$A/maker-output.json" maker finding MKXTRA "{\"type\":\"checked\",$K,\"check\":\"c\",\"severity\":\"high\"}"
 assert_eq "[D6] a field the type does not list is refused" "1" "${_r%%|*}"
 assert_contains "[D6] ...naming the field" "$_r" "severity"
 
 print_test_section "D9/D10: the stage is one a manifest declares"
-_new_to _r "$A/ghost-records.json" ghost finding GHFIND "{$K}"
+_new_to _r "$A/ghost-output.json" ghost finding GHFIND "{$K}"
 assert_eq "[D9] a stage no manifest declares writes nothing" "1" "${_r%%|*}"
-assert_eq "[D9] ...and no file is made" "no" "$([[ -e "$A/ghost-records.json" ]] && echo yes || echo no)"
-_new_to _r "$A/grouper-one-records.json" grouper-one finding GAFIND "{$K}"
+assert_eq "[D9] ...and no file is made" "no" "$([[ -e "$A/ghost-output.json" ]] && echo yes || echo no)"
+_new_to _r "$A/grouper-one-output.json" grouper-one finding GAFIND "{$K}"
 assert_eq "[D10] a stage a map lists writes under its own prefix" "0|GAFIND-1|" "$_r"
-_new_to _r "$A/grouper-two-records.json" grouper-two finding GAFIND "{$K}"
+_new_to _r "$A/grouper-two-output.json" grouper-two finding GAFIND "{$K}"
 assert_eq "[D10] ...never another stage's" "1" "${_r%%|*}"
 
 print_test_section "D11: a field change is checked as a new record is"
-_rc=0; _why="$(zb_rec_field "$A/maker-records.json" maker MKCHCK-1 severity '"high"' 2>&1)" || _rc=$?
+_rc=0; _why="$(zb_rec_field "$A/maker-output.json" maker MKCHCK-1 severity '"high"' 2>&1)" || _rc=$?
 assert_eq "[D11] setting a field the type does not list is refused" "1" "$_rc"
 assert_contains "[D11] ...naming the field" "$_why" "severity"
 
 print_test_section "D12: a field every type of the kind may carry"
-_rc=0; _why="$(zb_rec_field "$A/maker-records.json" maker MKCHCK-1 judged '"r1.1"' 2>&1)" || _rc=$?
+_rc=0; _why="$(zb_rec_field "$A/maker-output.json" maker MKCHCK-1 judged '"r1.1"' 2>&1)" || _rc=$?
 assert_eq "[D12] judged, which every finding may carry, is set on a typed finding" "0|" "$_rc|$_why"
 
 print_test_section "D14: a refused change is named by its place"
 _ops14="$(jq -cn '[{op: "new", kind: "finding", code: "MKOKAY", text: "fine", fields: {type: "checked", about: "MKWORK-1", fix: "change", check: "c"}},
     {op: "new", kind: "finding", code: "MKXTRA", text: "an extra field", fields: {type: "checked", about: "MKWORK-1", fix: "change", check: "c", files: ["a"]}}]')"
-_o14="$(zb_rec_apply "$A/maker14-records.json" maker "$_ops14" 2>&1)"; _rc14=$?
+_o14="$(zb_rec_apply "$A/maker14-output.json" maker "$_ops14" 2>&1)"; _rc14=$?
 assert_eq "[D14] a field its type does not list is refused as the change that wrote it" "1|yes" \
     "$_rc14|$([[ "$_o14" == *"change 2: MKXTRA-1: a checked has no field files"* ]] && echo yes || echo "no: $_o14")"
-_o14="$(zb_rec_apply "$A/maker14-records.json" maker "$(jq -cn '[{op: "new", kind: "finding", code: "MKMISS", text: "no check", fields: {type: "checked", about: "MKWORK-1", fix: "change"}}]')" 2>&1)"; _rc14=$?
+_o14="$(zb_rec_apply "$A/maker14-output.json" maker "$(jq -cn '[{op: "new", kind: "finding", code: "MKMISS", text: "no check", fields: {type: "checked", about: "MKWORK-1", fix: "change"}}]')" 2>&1)"; _rc14=$?
 assert_eq "[D14] ...and a missing required field too" "1|yes" \
     "$_rc14|$([[ "$_o14" == *"change 1: MKMISS-1: a checked needs check"* ]] && echo yes || echo "no: $_o14")"
 
 print_test_section "D13: field names are never file patterns"
 mkdir -p "$TEST_TEMP_DIR/globdir"; : > "$TEST_TEMP_DIR/globdir/quotes"
-_r13="$(cd "$TEST_TEMP_DIR/globdir" && _ZB_REC_DECLS=() && _new_to _r "$A/maker-records.json" maker finding MKGLOB "{\"type\":\"checked\",$K,\"check\":\"c\",\"quote\":\"a | b\"}" && printf '%s' "$_r")"
+_r13="$(cd "$TEST_TEMP_DIR/globdir" && _ZB_REC_DECLS=() && _new_to _r "$A/maker-output.json" maker finding MKGLOB "{\"type\":\"checked\",$K,\"check\":\"c\",\"quote\":\"a | b\"}" && printf '%s' "$_r")"
 assert_eq "[D13] quote? stays the field quote where a file named quotes is" "0|MKGLOB-1|" "$_r13"
 
 cleanup_test_env

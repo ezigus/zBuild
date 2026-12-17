@@ -72,7 +72,7 @@ assert_contains "[SPEC-5] …naming the finding that waits on build" "${_CYCLE_L
 print_test_section "SPEC-7: build answers the finding on an unchanged tree: its raiser runs again"
 _BUILD_ANSWERS=wrong _run_cycle "answered"
 assert_eq "[SPEC-7] build answers it wrong — not reproduced" "wrong|yes" \
-    "$(jq -r '[.answers[]? | select(.state == "wrong")][0] | "\(.state)|\(if (.text | test("not reproduced")) then "yes" else "no" end)"' "$TEST_TEMP_DIR/run-answered/state/artifacts/build-records.json" 2>/dev/null)"
+    "$(jq -r '[.answers[]? | select(.state == "wrong")][0] | "\(.state)|\(if (.text | test("not reproduced")) then "yes" else "no" end)"' "$TEST_TEMP_DIR/run-answered/state/artifacts/build-output.json" 2>/dev/null)"
 assert_eq "[SPEC-7] the test that raised it runs in every round, checking the answer" "3" "$(_disp test)"
 assert_eq "[SPEC-7] …no verdict is copied from an earlier round" "0" "$(grep -c '"cycle.iteration.reused"' "$ZBUILD_EVENTS_JSONL" || true)"
 _TEST_VERDICT="pass"; _AG_VERDICT="pass"

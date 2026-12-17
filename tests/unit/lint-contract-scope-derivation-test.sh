@@ -3,7 +3,7 @@
 #
 # lint-contract's check-scope is DERIVED from the manifests (ADR-047 §5), not a
 # hardcoded roster: a manifest is in scope iff it is a stage — it writes a stage
-# result (provides.result_contract). (Declared inputs, which the old graph was
+# result (provides.output). (Declared inputs, which the old graph was
 # built from, are retired — ADR-055 §1, amended 2026-10-12.) This test guards
 # two properties:
 #
@@ -40,7 +40,7 @@ while IFS= read -r -d '' m; do
     _MANIFEST_ID["$id"]=1
     _role="$(awk '/^provides:/{p=1;next} p&&/^[A-Za-z_]/{p=0} p&&/^[[:space:]]+role:/{sub(/^[[:space:]]+role:[[:space:]]*/,"");gsub(/["'"'"']/,"");print;exit}' "$m")"
     [[ -n "$_role" ]] && _ROLE_ID["$_role"]="$id"
-    grep -qE '^[[:space:]]+result_contract:' "$m" && _IS_STAGE["$id"]=1
+    grep -qE '^[[:space:]]+output:[[:space:]]*[0-9]' "$m" && _IS_STAGE["$id"]=1
 done < <(find "$REPO_ROOT/plugins" -name manifest.yaml -not -path '*/tests/*' -print0 2>/dev/null)
 
 # in-scope iff a stage (mirrors _lc_id_in_scope). Resolve curated ids that are
@@ -76,7 +76,7 @@ name: Producer
 kind: agent
 version: 0.0.1
 provides:
-  result_contract: 3
+  output: 1
 outputs:
   - id: real_out
     path: "${artifact_dir}/producer.json"
@@ -102,7 +102,7 @@ name: Frobnicate
 kind: agent
 version: 0.0.1
 provides:
-  result_contract: 3
+  output: 1
 outputs:
   - id: frob_out
     path: "${artifact_dir}/frob.json"

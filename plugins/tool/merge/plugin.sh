@@ -50,7 +50,7 @@ merge_run() {
     local artifacts_dir="$state_dir/artifacts"
     mkdir -p "$artifacts_dir"
 
-    local merge_result_out="$artifacts_dir/merge-result.json"
+    local merge_result_out="$artifacts_dir/merge-output.json"
     # #2364: a caller reads this stage's result from here, never by its name.
     # shellcheck disable=SC2034  # read by the stage that called this one
     MERGE_RESULT_FILE="$merge_result_out"
@@ -85,7 +85,7 @@ merge_run() {
 }
 
 # ─── _merge_pr_fallback ───────────────────────────────────────────────────────
-# Gate not pass → delegate to pr_open_run and write merge-result.json=pr_fallback.
+# Gate not pass → delegate to pr_open_run and write merge-output.json=pr_fallback.
 _merge_pr_fallback() {
     local stage_id="$1" state_file="$2" merge_result_out="$3" reason="$4"
     local pr_open_plugin="$_MERGE_ROOT/plugins/tool/pr-open/plugin.sh"

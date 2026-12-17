@@ -6,14 +6,14 @@
 # `own-lint`: a list another lint already shrinks; editing it does not have to
 # bring it under 500 (ADR-076 §4).
 924|config/test-determinism-baseline.txt|own-lint
-676|core/pipeline/verdict.sh
+674|core/pipeline/verdict.sh
 1978|core/router/route.sh
 558|scripts/lib/artifact-render.sh
 1592|scripts/lib/cleanup.sh
 793|scripts/release.sh
 602|scripts/run-mutation.sh
 1272|scripts/zbuild
-708|tests/integration/core-pipeline-runner-test.sh
+707|tests/integration/core-pipeline-runner-test.sh
 581|tests/integration/core-plugin-registry-test.sh
 522|tests/integration/core-router-route-test.sh
 767|tests/unit/core-output-stage-io-test.sh
@@ -21,5 +21,5 @@
 528|tests/unit/doc-generate-test.sh
 772|tests/unit/map-strategy-test.sh
 523|tests/unit/persona-resolver-test.sh
-564|tests/unit/pr-delivery-v2-result-test.sh
+563|tests/unit/pr-delivery-v2-result-test.sh
 522|tests/unit/requires-core-resolution-test.sh

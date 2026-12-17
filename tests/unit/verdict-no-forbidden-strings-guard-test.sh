@@ -30,7 +30,7 @@ print_test_header "verdict-no-forbidden-strings guard (#1832, ADR-054)"
 setup_test_env "verdict-no-forbidden-strings-guard"
 
 # The four strings that must never appear as .verdict values in primary
-# plugin outputs (build-summary.json, design-verdict.json).
+# plugin outputs (build-output.json, design-output.json).
 # They describe *how the stage ran*, not *what the stage found in the code*.
 PATTERN='"verdict"[[:space:]]*:[[:space:]]*"(did_not_finish|empty_diff|scope_too_large|inert_build)"'
 

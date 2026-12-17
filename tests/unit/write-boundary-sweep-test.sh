@@ -57,7 +57,7 @@ hooks:
   run: wb_run
 outputs:
   - name: result
-    path: ${artifact_dir}/wb-result.json
+    path: ${artifact_dir}/wb-output.json
     required: true
 MANIFEST_EOF
 zb_test_stage_of "$FIXTURE_DIR/manifest.yaml" my-stage   # the stage the checks name (ADR-078)
@@ -171,7 +171,7 @@ unset ZBUILD_REPO_ROOT
 #   declared: the manifest's resolved output path
 #   allowed:  something under state_dir but not a declared output
 #   violation: something under the canary watch dir (not in allow list)
-DECL_PATH="$JOB_DIR/artifacts/wb-result.json"
+DECL_PATH="$JOB_DIR/artifacts/wb-output.json"
 ALLOWED_PATH="$JOB_DIR/runtime/some-internal-file"
 VIOL_PATH="$WATCH_DIR/another-bad-file.txt"
 

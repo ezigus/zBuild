@@ -50,26 +50,26 @@ _n() {
 
 print_test_section "H1: test-author's writing hook"
 A="$TEST_TEMP_DIR/ta"; mkdir -p "$A"
-_O1="$(_ops "$A/test-author-records.json" '{"by":"test-author","prefix":"TA","creates":["finding","test"]}' "" \
+_O1="$(_ops "$A/test-author-output.json" '{"by":"test-author","prefix":"TA","creates":["finding","test"]}' "" \
     $'TADONE: open — DSFLAG-1 is already met by the code from before this change — ACCEPTED IF: design marks it done\nabout: DSFLAG-1\nquote: scripts/zbuild | read_flag() { flag="$1"; return 0; }')"
 assert_eq "[H1] (fixture) the parser made one new finding" "new" "$(command jq -r '.[0].op' <<< "$_O1")"
 assert_eq "[H1] test-author's writing hook: one jq, no cat" "j|" \
     "$(_TA_SPEC_IDS=" DSFLAG-1 " _TA_CODE_IDS=" DSFLAG-1 " _TA_BASE="$R" _n _ta_hold "$_O1")"
 
 print_test_section "H2: test-author's check hook"
-_t1=""; zb_rec_new_v _t1 "$A/test-author-records.json" test-author test TATEST "tests/unit/flag-test.sh" '{"files":["tests/unit/flag-test.sh"]}' >/dev/null
-_O2="$(_ops "$A/test-author-records.json" '{"by":"test-author","prefix":"TA","creates":["finding","test"],"closes":true}' "$_t1" \
+_t1=""; zb_rec_new_v _t1 "$A/test-author-output.json" test-author test TATEST "tests/unit/flag-test.sh" '{"files":["tests/unit/flag-test.sh"]}' >/dev/null
+_O2="$(_ops "$A/test-author-output.json" '{"by":"test-author","prefix":"TA","creates":["finding","test"],"closes":true}' "$_t1" \
     "$_t1: holds — it holds")"
 assert_eq "[H2] test-author's check hook: one jq, no cat" "j|" \
     "$(_TCK_IDS=" $_t1 " _TCK_SPECS=" DSFLAG-1 " _TCK_REPO="$R" _n _tck_hold "$_O2")"
 
 print_test_section "H3: the repository check's hook"
 I="$TEST_TEMP_DIR/ic"; mkdir -p "$I"
-_O3="$(_ops "$I/intake-records.json" '{"by":"intake","prefix":"RQ","creates":["finding"],"closes":true}' "" \
+_O3="$(_ops "$I/intake-output.json" '{"by":"intake","prefix":"RQ","creates":["finding"],"closes":true}' "" \
     $'RQTRUE: open — the flag is already read\ntype: already-true\nabout: RQFLAG-1\nquote: scripts/zbuild | read_flag() { flag="$1"; return 0; }')"
 assert_eq "[H3] (fixture) the parser made one new finding" "1" "$(command jq 'length' <<< "$_O3")"
 assert_eq "[H3] the repository check's hook: one jq, no cat" "j|" \
-    "$(_IRC_SHOWN="RQFLAG-1" _IRC_REC="$I/intake-records.json" _IRC_REPO="$R" _n _irc_hold "$_O3")"
+    "$(_IRC_SHOWN="RQFLAG-1" _IRC_REC="$I/intake-output.json" _IRC_REPO="$R" _n _irc_hold "$_O3")"
 
 print_test_section "H4: design's validator hook"
 # shellcheck source=../../plugins/agent/design/plugin.sh

@@ -99,10 +99,10 @@ assert_eq "T5: a planted cycle copy is not read with all three present (ADR-068 
 unset ZBUILD_CYCLE_ITER ZBUILD_CYCLE_FEEDBACK_DIR ZBUILD_RESTORED_ARTIFACTS_DIR
 export ZBUILD_STATE_DIR="$TEST_TEMP_DIR/state-only"
 mkdir -p "$ZBUILD_STATE_DIR/artifacts"
-printf 'summary from state' > "$ZBUILD_STATE_DIR/artifacts/build-summary.json"
+printf 'summary from state' > "$ZBUILD_STATE_DIR/artifacts/build-output.json"
 
-result=$(_read_prior_output "build-summary.json")
-assert_eq "T5b: field name stripping (build-summary.json works)" \
+result=$(_read_prior_output "build-output.json")
+assert_eq "T5b: field name stripping (build-output.json works)" \
     "summary from state" "$result"
 
 # ─── T6: Empty prior file is treated as missing ────────────────────────────

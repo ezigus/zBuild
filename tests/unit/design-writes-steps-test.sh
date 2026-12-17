@@ -76,7 +76,7 @@ set +e
 _design_stage_run_inner "$ST/scope-manifest.md" "$AD" >/dev/null 2>&1
 _rc=$?
 assert_eq "[S3] design runs with no plan.json" "0" "$_rc"
-assert_eq "[S3] ...and passes" "pass" "$(jq -r '.outcome // "MISSING"' "$AD/design-verdict.json" 2>/dev/null)"
+assert_eq "[S3] ...and passes" "pass" "$(jq -r '.outcome // "MISSING"' "$AD/design-output.json" 2>/dev/null)"
 _p="$(cat "$TEST_TEMP_DIR/design-prompt.txt" 2>/dev/null)"
 assert_contains "[S1] the prompt asks for its steps as step records" "$_p" 'type: step'
 assert_contains "[S1] ...each work item with the files it touches" "$_p" "areas:"
@@ -85,7 +85,7 @@ if grep -qE '^### Plan$|plan\.files' <<< "$_p"; then
 else
     assert_pass "[S1] the prompt shows no plan"
 fi
-_steps="$AD/design-records.json"
+_steps="$AD/design-output.json"
 _st() { jq -r "$1" "$_steps" 2>/dev/null || echo MISSING; }
 assert_eq "[S2] the steps are kept as its records, in order" "add the flag to foo.sh|refuse a missing config" \
     "$(_st '[.records[] | select(.fields.type == "step") | .text] | join("|")')"

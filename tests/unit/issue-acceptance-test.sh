@@ -106,14 +106,14 @@ _setup() {
     printf '%s\n' 'diff --git a/p.sh b/p.sh' '+gate="$(jq -r .inputs.gate "$ZBUILD_STAGE_INPUTS")"' > "$_in/diff.patch"
     zb_test_test_run_output "$_in" pass 1 0 >/dev/null
     # The index as the dispatch hands it: its records files by declared type.
-    _IX=("hydrate_records=$_in/hydrate-records.json" "intake_records=$_in/intake-records.json" "intake_result=$_in/intake-result.json" "design_records=$_in/design-records.json" \
-        "diff_patch=$_in/diff.patch" "test_results=$_in/test-results.json")
+    _IX=("hydrate_records=$_in/hydrate-output.json" "intake_records=$_in/intake-output.json" "intake_result=$_in/intake-output.json" "design_records=$_in/design-output.json" \
+        "diff_patch=$_in/diff.patch" "test_results=$_in/test-output.json")
     zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
     # #2482: no git repository, so no branch diff — the index's diff.patch is the change.
     export ZBUILD_STAGE_INPUTS="$_S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_A" ZBUILD_REPO_ROOT="$_S"
 }
-_res() { jq -r "$1" "$_A/issue-acceptance-result.json" 2>/dev/null || echo MISSING; }
-_recs() { jq -r "$1" "$_A/issue-acceptance-records.json" 2>/dev/null || echo MISSING; }
+_res() { jq -r "$1" "$_A/issue-acceptance-output.json" 2>/dev/null || echo MISSING; }
+_recs() { jq -r "$1" "$_A/issue-acceptance-output.json" 2>/dev/null || echo MISSING; }
 _run() { : > "$_IA_PROMPT"; issue_acceptance_run "issue-acceptance" "$_S/pipeline-state.json" >/dev/null 2>&1; }
 UNMET_PUSH=$'IAPUSH: open — the push failure is reported as broken — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nabout: RQPUSH-1\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt'
 
@@ -130,7 +130,7 @@ print_test_section "SPEC-2: unmet by the code → fail, a finding about it"
 _setup s2; _IA_ANSWER=$'RQPATH-1: holds — none named\n\n'"$UNMET_PUSH"; _run; _rc=$?
 assert_eq "[SPEC-2] rc=0 (the verdict is in the artifact)" "0" "$_rc"
 assert_eq "[SPEC-2] outcome=fail" "fail" "$(_res .outcome)"
-assert_eq "[SPEC-2] contract 3 (#2366)" "3" "$(_res .result_contract)"
+assert_eq "[SPEC-2] output version 1 (#2366, #2754)" "1" "$(_res .output)"
 assert_eq "[SPEC-2] no verdict or disposition field" "false" "$(_res 'has("verdict") or has("disposition")')"
 assert_eq "[SPEC-2] no findings list: findings are records (audit D-2, D-3)" "false" "$(_res '.data | has("findings")')"
 assert_eq "[SPEC-2] the unmet requirement is a finding about it, by its id" "unmet|RQPUSH-1" \
@@ -155,7 +155,7 @@ assert_eq "[SPEC-4] no open finding on a pass" "0" "$(_recs '[.records[] | selec
 print_test_section "SPEC-5: a placeholder issue is never a pass"
 # An offline smoke run's stand-in: hydrate keeps no issue text (#1804), so the
 # run's records hold none (#2680: no stage keeps a copy of the issue).
-_setup s5; rm -f "$_S/inputs/artifacts/hydrate-records.json"; zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]:1}"
+_setup s5; rm -f "$_S/inputs/artifacts/hydrate-output.json"; zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]:1}"
 _IA_ANSWER="$HOLDS"; _run
 assert_eq "[SPEC-5] outcome=fail" "fail" "$(_res .outcome)"
 assert_contains "[SPEC-5] ...because the issue was unreadable" "$(_res .reason)" "the issue text is absent or a placeholder"
@@ -172,7 +172,7 @@ zb_test_intake_result "$_A" "on-disk issue" >/dev/null
 _IA_ANSWER="$HOLDS"; _run
 assert_contains "[SPEC-7] no index entry → nothing to judge against, whatever is on disk" "$(_res .reason)" "the issue text is absent or a placeholder"
 _code="$(grep -v '^[[:space:]]*#' "$PLUGIN_DIR/plugin.sh")"
-for _f in intake.md design.md diff.patch test-results.json intake-records.json; do
+for _f in intake.md design.md diff.patch test-output.json intake-output.json; do
     assert_eq "[SPEC-7] plugin.sh constructs no $_f path" "0" "$(grep -cF "$_f" <<< "$_code" || true)"
 done
 
@@ -247,10 +247,10 @@ print_test_section "SPEC-14: the findings it is given are answered (ADR-068 §6)
 _setup s14; _IA_ANSWER=$'RQPATH-1: holds — none named\n\n'"$UNMET_PUSH"; _run
 _fid="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
 # Build disputes it, in build's own records file among the run's outputs, by its writer.
-_bf=""; ZBUILD_RUN_ID=ia ZBUILD_STAGE_TRY=1 zb_rec_new_v _bf "$_S/inputs/artifacts/build-records.json" build finding BUDISP "the push is reported unavailable already" \
+_bf=""; ZBUILD_RUN_ID=ia ZBUILD_STAGE_TRY=1 zb_rec_new_v _bf "$_S/inputs/artifacts/build-output.json" build finding BUDISP "the push is reported unavailable already" \
     "{\"type\": \"handed\", \"about\":\"$_fid\",\"fix\":\"finding\"}" >/dev/null 2>&1
 # Records reach a stage only through the input index (audit B: F29).
-_IX+=("build_records=$_S/inputs/artifacts/build-records.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
+_IX+=("build_records=$_S/inputs/artifacts/build-output.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
 printf '0' > "$_IA_N"
 _IA_ANSWER=$'RQPATH-1: holds — none named\n\n'"$UNMET_PUSH"$'\n\n'"${_bf}"$': wrong — the push failure is still reported as broken\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt'
 ZBUILD_STAGE_TRY=2 _run
@@ -259,7 +259,7 @@ assert_eq "[SPEC-14] ...and its answer is kept in its records" "wrong" "$(_recs 
 
 print_test_section "#2366: contract 3 and no verdict words"
 _M="$PLUGIN_DIR/manifest.yaml"
-assert_eq "[#2366] provides.result_contract: 3" "1" "$(grep -cE '^[[:space:]]+result_contract:[[:space:]]*3' "$_M" || true)"
+assert_eq "[#2366] provides.output: 1" "1" "$(grep -cE '^[[:space:]]+output:[[:space:]]*1' "$_M" || true)"
 assert_eq "[#2366] no valid_verdicts" "0" "$(grep -c 'valid_verdicts' "$_M" || true)"
 
 print_test_section "UT1: an unasked part in a test file is the tests' (#2523)"

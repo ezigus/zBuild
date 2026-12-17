@@ -72,7 +72,7 @@ unset ZBUILD_SCRATCH_ROOT 2>/dev/null || true
 # body that means "the stage finished" writes $_V2_PASS there. An optional 4th arg declares a second required output, which
 # lets SPEC-3 miss a declared output while its result is still readable.
 # A literal, not the writer: it is spliced into stub bodies as text.
-_V2_PASS='{"result_contract":3,"outcome":"pass","reason":"fixture"}'
+_V2_PASS='{"output":1,"outcome":"pass","reason":"fixture"}'
 _make_fixture() {
     local _dir="$1" _id="$2" _body="$3" _extra="${4:-}" _extra_out=""
     mkdir -p "$_dir"
@@ -88,10 +88,10 @@ version: 0.0.1
 hooks:
   run: ${_id}_run
 provides:
-  result_contract: 3
+  output: 1
 outputs:
   - name: result
-    path: \${artifact_dir}/${_id}-result.json
+    path: \${artifact_dir}/${_id}-output.json
     required: true
     primary: true${_extra_out}
 MEOF
@@ -109,7 +109,7 @@ print_test_section "SPEC-2: write-boundary violation overrides disposition=compl
 FX2="$TEST_TEMP_DIR/plugins/wb-fx2"
 _make_fixture "$FX2" "wb-fx2" "
     # Write a v2 result declaring disposition=complete.
-    cat > \"\${ZBUILD_ARTIFACT_DIR:-\${artifact_dir:-}}/wb-fx2-result.json\" <<'REOF'
+    cat > \"\${ZBUILD_ARTIFACT_DIR:-\${artifact_dir:-}}/wb-fx2-output.json\" <<'REOF'
 {\"result_contract\":2,\"disposition\":\"complete\",\"verdict\":\"pass\",\"reason\":\"declared complete on purpose\"}
 REOF
     # Change the run's own worktree without declaring writes_repository —
@@ -164,7 +164,7 @@ FX3="$TEST_TEMP_DIR/plugins/wb-fx3"
 # that alone (missing_result), and the assertion below would prove nothing
 # about the artifact-contract marker.
 _make_fixture "$FX3" "wb-fx3" "
-    printf '%s' '$_V2_PASS' > \"\${ZBUILD_ARTIFACT_DIR:-\${artifact_dir:-}}/wb-fx3-result.json\"
+    printf '%s' '$_V2_PASS' > \"\${ZBUILD_ARTIFACT_DIR:-\${artifact_dir:-}}/wb-fx3-output.json\"
     # Intentionally does NOT write the second declared artifact.
     return 0
 " extra
@@ -214,7 +214,7 @@ echo '{}' > "$SF6"
 
 FX6="$TEST_TEMP_DIR/plugins/wb-fx6"
 _make_fixture "$FX6" "wb-fx6" "
-    printf '%s' '$_V2_PASS' > \"\${ZBUILD_ARTIFACT_DIR:-\${artifact_dir:-}}/wb-fx6-result.json\"
+    printf '%s' '$_V2_PASS' > \"\${ZBUILD_ARTIFACT_DIR:-\${artifact_dir:-}}/wb-fx6-output.json\"
     touch \"\$ZB_WB_CANARY6_FILE\"
 "
 export ZB_WB_CANARY6_FILE="$CANARY6/bad-write-spec6.txt"
@@ -260,7 +260,7 @@ unset ZBUILD_REPO_ROOT 2>/dev/null || true
 write_boundary_mark "$SF6B"
 
 # Write a file inside the state dir (the engine-owned root that must always be allowed).
-touch "$JOB6B/artifacts/wb-fx6b-result.json"
+touch "$JOB6B/artifacts/wb-fx6b-output.json"
 
 _6b_rc=0
 write_boundary_check "$FX6" "$SF6B" "wb-stage6b" "" 2>/dev/null || _6b_rc=$?
@@ -305,7 +305,7 @@ printf '# nothing extra — the shipped list must carry this on its own\n' > "$A
 
 FX_CLI="$TEST_TEMP_DIR/plugins/wb-cli"
 _make_fixture "$FX_CLI" "wb-cli" "
-    printf '%s' '$_V2_PASS' > \"\${ZBUILD_ARTIFACT_DIR:-\${artifact_dir:-}}/wb-cli-result.json\"
+    printf '%s' '$_V2_PASS' > \"\${ZBUILD_ARTIFACT_DIR:-\${artifact_dir:-}}/wb-cli-output.json\"
     printf '{}\n' > \"\$HOME/.claude.json\"
 "
 
@@ -357,7 +357,7 @@ echo '{}' > "$SF_STRAY"
 
 FX_STRAY="$TEST_TEMP_DIR/plugins/wb-stray"
 _make_fixture "$FX_STRAY" "wb-stray" "
-    printf '%s' '$_V2_PASS' > \"\${ZBUILD_ARTIFACT_DIR:-\${artifact_dir:-}}/wb-stray-result.json\"
+    printf '%s' '$_V2_PASS' > \"\${ZBUILD_ARTIFACT_DIR:-\${artifact_dir:-}}/wb-stray-output.json\"
     printf 'x\n' > \"\$HOME/stray-note.txt\"
 "
 

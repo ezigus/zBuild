@@ -53,8 +53,8 @@ mock_plugin_factory "cycled" "agent" 0 "" >/dev/null
 S3_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 
 # Create the intake primary artifact so the snapshot picks it up.
-printf '{"result_contract":3,"outcome":"pass","reason":"prior-run intake"}' \
-    > "$S3_STATE_DIR/artifacts/intake-result.json"
+printf '{"output":1,"outcome":"pass","reason":"prior-run intake"}' \
+    > "$S3_STATE_DIR/artifacts/intake-output.json"
 
 # Snapshot onto the state branch in S3_WORK_REPO.
 _s3_snap_rc=0
@@ -69,7 +69,7 @@ else
 fi
 
 # Remove the artifact from disk; it now lives only on the state branch.
-rm -f "$S3_STATE_DIR/artifacts/intake-result.json"
+rm -f "$S3_STATE_DIR/artifacts/intake-output.json"
 
 # Write state file: intake=complete, cyc=pending, status=in_progress.
 jq -n \
@@ -119,8 +119,8 @@ set -e
 # Before the change: no rehydration → file absent → FAILS.
 # After the change: _runner_from_stage_preflight restores it → PASSES.
 assert_file_exists \
-    "[#1805/DSFSTG-1] intake-result.json rehydrated into ZBUILD_ARTIFACT_DIR via --from-stage" \
-    "$S3_STATE_DIR/artifacts/intake-result.json"
+    "[#1805/DSFSTG-1] intake-output.json rehydrated into ZBUILD_ARTIFACT_DIR via --from-stage" \
+    "$S3_STATE_DIR/artifacts/intake-output.json"
 
 # [#1805/DSFSTG-1]: the restored artifact must carry the payload originally snapshotted to
 # the git state branch — this proves _artifact_persist_restore read from git and
@@ -128,7 +128,7 @@ assert_file_exists \
 # the runner through any other mechanism).
 # Before the change: no restore → file absent → content="" → FAILS.
 # After the change: git state restore → original content present → PASSES.
-_s3_restored_content="$(cat "$S3_STATE_DIR/artifacts/intake-result.json" 2>/dev/null || true)"
+_s3_restored_content="$(cat "$S3_STATE_DIR/artifacts/intake-output.json" 2>/dev/null || true)"
 assert_contains \
     "[#1805/DSFSTG-1] restored artifact contains original payload (proves _artifact_persist_restore + _artifact_persist_put_back used git state branch)" \
     "$_s3_restored_content" "prior-run intake"
@@ -238,8 +238,8 @@ S5_WORK_REPO="$(setup_git_temp_repo fs-rehydrate-s5)"
 install_template_overlay "$S5_WORK_REPO" artifact-snapshot-coverage
 
 # Create intake primary artifact so the snapshot picks it up.
-printf '{"result_contract":3,"outcome":"pass","reason":"prior-run-noresume-intake"}' \
-    > "$S5_STATE_DIR/artifacts/intake-result.json"
+printf '{"output":1,"outcome":"pass","reason":"prior-run-noresume-intake"}' \
+    > "$S5_STATE_DIR/artifacts/intake-output.json"
 
 # Snapshot onto the state branch in S5_WORK_REPO.
 _s5_snap_rc=0
@@ -254,7 +254,7 @@ else
 fi
 
 # Remove the artifact from disk — it now lives only on the state branch.
-rm -f "$S5_STATE_DIR/artifacts/intake-result.json"
+rm -f "$S5_STATE_DIR/artifacts/intake-output.json"
 
 # State file: intake=complete, cyc=pending — the runner needs to know intake
 # was done in the prior run so it rehydrates rather than dispatches it.
@@ -302,11 +302,11 @@ set -e
 # After the change: _runner_from_stage_preflight (--resume path) restores
 #   the artifact from the git state branch → PASSES.
 assert_file_exists \
-    "[#1805/DSFSTG-1] intake-result.json rehydrated via --resume --from-stage (second coverage sub-case)" \
-    "$S5_STATE_DIR/artifacts/intake-result.json"
+    "[#1805/DSFSTG-1] intake-output.json rehydrated via --resume --from-stage (second coverage sub-case)" \
+    "$S5_STATE_DIR/artifacts/intake-output.json"
 
 # Then — restored artifact must contain the original payload.
-_s5_restored_content="$(cat "$S5_STATE_DIR/artifacts/intake-result.json" 2>/dev/null || true)"
+_s5_restored_content="$(cat "$S5_STATE_DIR/artifacts/intake-output.json" 2>/dev/null || true)"
 assert_contains \
     "[#1805/DSFSTG-1] restored artifact contains prior-run payload (--resume --from-stage used git state branch)" \
     "$_s5_restored_content" "prior-run-noresume-intake"

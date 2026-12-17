@@ -63,13 +63,13 @@ zb_records_seen_v ZBUILD_RECORDS_SEEN "$ZBUILD_PLUGINS_ROOT" "$REPO_ROOT/config/
 zb_records_makers_v ZBUILD_RECORDS_MAKERS "$ZBUILD_PLUGINS_ROOT" "$REPO_ROOT/config/stages/design.yaml" "$REPO_ROOT/config/stages/build.yaml"
 export ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
 _dp="" _rq=""
-zb_rec_new_v _dp "$A/design-records.json" design design-part DSFLAG "read the flag once" '{"type": "decision"}' > /dev/null
-zb_rec_new_v _rq "$A/design-records.json" design design-part DSHELP "print help on -h" '{"type": "decision"}' > /dev/null
+zb_rec_new_v _dp "$A/design-output.json" design design-part DSFLAG "read the flag once" '{"type": "decision"}' > /dev/null
+zb_rec_new_v _rq "$A/design-output.json" design design-part DSHELP "print help on -h" '{"type": "decision"}' > /dev/null
 ST='{"by":"build","prefix":"BU","creates":["finding","change"]}'
 _msg="" _files=()
 zb_test_index_dir "$A"
-zb_stage_msg_v _msg _files build "$REPO_ROOT/config/stages/build.yaml" "$A/build-records.json"
-_probs() { local _o="" _p=""; zb_rec_reply_ops_v _o _p "$A/build-records.json" "$_msg" "$ST" "$1"; printf '%s' "$_p"; }
+zb_stage_msg_v _msg _files build "$REPO_ROOT/config/stages/build.yaml" "$A/build-output.json"
+_probs() { local _o="" _p=""; zb_rec_reply_ops_v _o _p "$A/build-output.json" "$_msg" "$ST" "$1"; printf '%s' "$_p"; }
 _owed() { if grep -qF "$1 is owed your status" <<< "$2"; then echo yes; else echo no; fi; }
 _fnd() { printf 'BUFLAG: open — %s\ntype: own-check\nabout: %s\nfix: design-part\ncheck: the step\nquote: core/x.sh | x' "$2" "$1"; }
 
@@ -89,11 +89,11 @@ assert_eq "[OS4] a finding about another record: the part is still owed" "yes|no
 _hout() { _zb_rec_hold_split "$(jq -r "$_ZB_REC_HOLD_JQ"'{ops: .} | holdout([])' <<< "$1")"; }
 _hold() { _hout "$(jq -c --arg a "$_HOLD_ABOUT" 'map(if .op == "new" then .fields.about = $a else . end)' <<< "$1")"; }
 _ask() { printf x >> "$T/calls"; printf 'BUFLAG: open — the part reads it twice\ntype: own-check\nfix: design-part\ncheck: the step\nquote: core/x.sh | x\n\n%s: holds — -h prints it' "$_rq"; }
-_take() { : > "$T/calls"; zb_rec_reply_take "$A/build-records.json" "$_msg" "$ST" _ask "the prompt" _hold > /dev/null 2>&1; _tk="$?|$(wc -c < "$T/calls" | tr -d ' ')"; }
+_take() { : > "$T/calls"; zb_rec_reply_take "$A/build-output.json" "$_msg" "$ST" _ask "the prompt" _hold > /dev/null 2>&1; _tk="$?|$(wc -c < "$T/calls" | tr -d ' ')"; }
 _HOLD_ABOUT="$_dp"; _take; _o5="$_tk"
 assert_eq "[OS5] the hold names the part: written, asked once" "0|1" "$_o5"
-assert_eq "[OS5] ...the finding is about the part" "$_dp" "$(jq -r '[.records[] | select(.kind == "finding")][0].fields.about' "$A/build-records.json")"
-mv "$A/build-records.json" "$T/os5-records.json"
+assert_eq "[OS5] ...the finding is about the part" "$_dp" "$(jq -r '[.records[] | select(.kind == "finding")][0].fields.about' "$A/build-output.json")"
+mv "$A/build-output.json" "$T/os5-output.json"
 _HOLD_ABOUT="$_rq"; _take; _o6="$_tk"
 assert_eq "[OS6] the hold names another record: asked again, then unusable" "2|2" "$_o6"
 assert_eq "[OS6] ...naming the part" "yes" "$(_owed "$_dp" "$_ZB_REC_TAKE_WHY")"
@@ -108,10 +108,10 @@ for _h9 in _drop _tonote; do
     assert_eq "[OS9] ...naming the part" "yes" "$(_owed "$_dp" "$_ZB_REC_TAKE_WHY")"
 done
 
-_f7=""; zb_rec_new_v _f7 "$A/build-records.json" build finding BUSEEN "the part reads it twice" \
+_f7=""; zb_rec_new_v _f7 "$A/build-output.json" build finding BUSEEN "the part reads it twice" \
     "$(jq -cn --arg a "$_dp" '{about: $a, fix: "design-part"}')" > /dev/null
 zb_test_index_dir "$A"
-_m7="" _fl7=(); zb_stage_msg_v _m7 _fl7 build "$REPO_ROOT/config/stages/build.yaml" "$A/build-records.json"
+_m7="" _fl7=(); zb_stage_msg_v _m7 _fl7 build "$REPO_ROOT/config/stages/build.yaml" "$A/build-output.json"
 assert_eq "[OS7] its own open finding about the part: only the other is due" "$_rq" "$(jq -r '.due | join(" ")' <<< "$_m7")"
 # OS8: a lens (it may raise notes and questions) is shown build's change.
 L="$REPO_ROOT/config/stages/lens-correctness.yaml"
@@ -120,16 +120,16 @@ zb_records_seen_v ZBUILD_RECORDS_SEEN "$ZBUILD_PLUGINS_ROOT" "$REPO_ROOT/config/
 zb_records_makers_v ZBUILD_RECORDS_MAKERS "$ZBUILD_PLUGINS_ROOT" "$REPO_ROOT/config/stages/build.yaml" "$L"
 _ch="$(zb_test_change_record "$A" core/x.sh)"
 zb_test_index_dir "$A"
-_m8="" _fl8=(); zb_stage_msg_v _m8 _fl8 lens-correctness "$L" "$A/lens-correctness-records.json"
+_m8="" _fl8=(); zb_stage_msg_v _m8 _fl8 lens-correctness "$L" "$A/lens-correctness-output.json"
 assert_eq "[OS8] (fixture) build's change is due the lens's status" "$_ch" "$(jq -r '.due | join(" ")' <<< "$_m8")"
 for _ty in question note; do
-    _f8=""; zb_rec_new_v _f8 "$A/lens-correctness-records.json" lens-correctness finding "LC$(tr a-z A-Z <<< "${_ty:0:3}")" "x is read twice" \
+    _f8=""; zb_rec_new_v _f8 "$A/lens-correctness-output.json" lens-correctness finding "LC$(tr a-z A-Z <<< "${_ty:0:3}")" "x is read twice" \
         "$(jq -cn --arg a "$_ch" --arg t "$_ty" '{about: $a, fix: "change", type: $t, quote: "core/x.sh | x"} + (if $t == "note" then {severity: "low", introduced: false} else {} end)')" > /dev/null \
         || echo "OS8 fixture: the $_ty was not written" >&2
     zb_test_index_dir "$A"
-    _m8="" _fl8=(); zb_stage_msg_v _m8 _fl8 lens-correctness "$L" "$A/lens-correctness-records.json"
+    _m8="" _fl8=(); zb_stage_msg_v _m8 _fl8 lens-correctness "$L" "$A/lens-correctness-output.json"
     assert_eq "[OS8] the lens's own open $_ty about the change: the change is still due" "$_ch" "$(jq -r '.due | join(" ")' <<< "$_m8")"
-    mv "$A/lens-correctness-records.json" "$T/os8-$_ty.json"
+    mv "$A/lens-correctness-output.json" "$T/os8-$_ty.json"
 done
 
 # OS10: build answers the step with its change, as its prompt asks (build's
@@ -152,28 +152,28 @@ for _h11 in _hout ""; do
 done
 
 # OS12: build already has its change for the step (OS7's finding moved away).
-mv "$A/build-records.json" "$T/os7-records.json"
-_c12=""; zb_rec_new_v _c12 "$A/build-records.json" build change BUSTEP "reads the flag once" \
+mv "$A/build-output.json" "$T/os7-output.json"
+_c12=""; zb_rec_new_v _c12 "$A/build-output.json" build change BUSTEP "reads the flag once" \
     "$(jq -cn --arg s "$_dp" '{step: $s, quote: "core/x.sh | x"}')" > /dev/null || echo "OS12 fixture: build's change not written" >&2
 zb_test_index_dir "$A"
-_m12="" _fl12=(); zb_stage_msg_v _m12 _fl12 build "$REPO_ROOT/config/stages/build.yaml" "$A/build-records.json"
+_m12="" _fl12=(); zb_stage_msg_v _m12 _fl12 build "$REPO_ROOT/config/stages/build.yaml" "$A/build-output.json"
 _ask12() { printf x >> "$T/calls"; printf '%s: open — reads the flag once, now in main\n\n%s: holds — -h prints it' "$_c12" "$_rq"; }
 for _h12 in _hout ""; do
-    cp "$A/build-records.json" "$T/os12-${_h12:-none}.json"
+    cp "$A/build-output.json" "$T/os12-${_h12:-none}.json"
     : > "$T/calls"; zb_rec_reply_take "$T/os12-${_h12:-none}.json" "$_m12" '{"by":"build","prefix":"BU","creates":["change","finding"],"edits":true}' _ask12 "the prompt" $_h12 > /dev/null 2>&1
     assert_eq "[OS12] its own change for the step, reworded (hold: ${_h12:-none}): written, asked once" "0|1" "$?|$(wc -c < "$T/calls" | tr -d ' ')"
 done
 
 # OS13: build's change with no step; the reply fills its step.
-mv "$A/build-records.json" "$T/os12-records.json"
-_c13=""; zb_rec_new_v _c13 "$A/build-records.json" build change BUSTEP "reads the flag once" '{"quote": "core/x.sh | x"}' > /dev/null || echo "OS13 fixture: build's change not written" >&2
+mv "$A/build-output.json" "$T/os12-output.json"
+_c13=""; zb_rec_new_v _c13 "$A/build-output.json" build change BUSTEP "reads the flag once" '{"quote": "core/x.sh | x"}' > /dev/null || echo "OS13 fixture: build's change not written" >&2
 zb_test_index_dir "$A"
-_m13="" _fl13=(); zb_stage_msg_v _m13 _fl13 build "$REPO_ROOT/config/stages/build.yaml" "$A/build-records.json"
-cp "$A/build-records.json" "$T/os13-records.json"
+_m13="" _fl13=(); zb_stage_msg_v _m13 _fl13 build "$REPO_ROOT/config/stages/build.yaml" "$A/build-output.json"
+cp "$A/build-output.json" "$T/os13-output.json"
 _ask13() { printf x >> "$T/calls"; printf '%s: open — reads the flag once, now in main\nstep: %s\n\n%s: holds — -h prints it' "$_c13" "$_dp" "$_rq"; }
-: > "$T/calls"; zb_rec_reply_take "$T/os13-records.json" "$_m13" '{"by":"build","prefix":"BU","creates":["change","finding"],"edits":true}' _ask13 "the prompt" > /dev/null 2>&1
+: > "$T/calls"; zb_rec_reply_take "$T/os13-output.json" "$_m13" '{"by":"build","prefix":"BU","creates":["change","finding"],"edits":true}' _ask13 "the prompt" > /dev/null 2>&1
 assert_eq "[OS13] its own change given the step by a field line: written, asked once, the step its" "0|1|$_dp" \
-    "$?|$(wc -c < "$T/calls" | tr -d ' ')|$(jq -r --arg c "$_c13" '.records[] | select(.id == $c) | .fields.step' "$T/os13-records.json")"
+    "$?|$(wc -c < "$T/calls" | tr -d ' ')|$(jq -r --arg c "$_c13" '.records[] | select(.id == $c) | .fields.step' "$T/os13-output.json")"
 
 cleanup_test_env
 print_test_results

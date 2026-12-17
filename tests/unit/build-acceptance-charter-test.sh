@@ -79,7 +79,7 @@ ARTIFACT_DIR="$ZBUILD_STATE_DIR/artifacts"
 PLAN_JSON="$ARTIFACT_DIR/plan.json"
 SCOPE_MANIFEST="$ZBUILD_STATE_DIR/scope-manifest.md"
 DIFF_PATCH="$ARTIFACT_DIR/diff.patch"
-SUMMARY_JSON="$ARTIFACT_DIR/build-summary.json"
+SUMMARY_JSON="$ARTIFACT_DIR/build-output.json"
 
 cat > "$PLAN_JSON" <<'JSON'
 {
@@ -194,12 +194,12 @@ else
         "count=$violation_count in $ZBUILD_EVENTS_JSONL"
 fi
 
-# Also confirm build-summary.json records scope_violation=true, and the edit is put back.
-summary_violation="$(jq -r '.scope_violation' "$SUMMARY_JSON" 2>/dev/null || echo 'null')"
+# Also confirm build-output.json records scope_violation=true, and the edit is put back.
+summary_violation="$(jq -r '.data.scope_violation' "$SUMMARY_JSON" 2>/dev/null || echo 'null')"
 if [[ "$summary_violation" == "true" ]]; then
-    assert_pass "AC4: build-summary.json scope_violation=true"
+    assert_pass "AC4: build-output.json scope_violation=true"
 else
-    assert_fail "AC4: build-summary.json must have scope_violation=true" \
+    assert_fail "AC4: build-output.json must have scope_violation=true" \
         "got scope_violation=$summary_violation"
 fi
 assert_eq "AC4: the weakened acceptance test is put back" 'assert "[DSCHRT-1] charter" 1 1' \

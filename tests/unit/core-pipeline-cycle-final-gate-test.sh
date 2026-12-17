@@ -28,13 +28,13 @@ _CYCLE_TRAP_CYCLE_ID="build-test"
 STATE_DIR="$TEST_TEMP_DIR/state"
 mkdir -p "$STATE_DIR/artifacts"
 
-# ─── Helper: write a test-results.json with a given run_mode ─────────────────
+# ─── Helper: write a test-output.json with a given run_mode ─────────────────
 _write_test_results() {
     local run_mode="${1:-full}" verdict="${2:-pass}"
     mkdir -p "$STATE_DIR/artifacts"
     jq -n --arg rm "$run_mode" --arg v "$verdict" \
-        '{result_contract:3, outcome:$v, reason:"mock", data:{run_mode:$rm, exit_code:0, passed:1, failed:0}}' \
-        > "$STATE_DIR/artifacts/test-results.json"
+        '{output: 1, outcome:$v, reason:"mock", data:{run_mode:$rm, exit_code:0, passed:1, failed:0}}' \
+        > "$STATE_DIR/artifacts/test-output.json"
 }
 
 # ─── T4: _cycle_apply_feedback exports ZBUILD_TEST_RED_SET when file present ──
@@ -95,7 +95,7 @@ assert_eq "T8: no ZBUILD_TEST_FULL_SUITE_GATE / full_suite_gate reference remain
 
 # Run 35412141973 (#1840): design_verify_cycle — no test member — spun to its
 # max because build_test_cycle's iteration 2 had left `run_mode: targeted` in
-# artifacts/test-results.json and the gate read it. A cycle whose members all
+# artifacts/test-output.json and the gate read it. A cycle whose members all
 # pass converges on iteration 1 whatever a test artifact from elsewhere says.
 print_test_section "T9 [#2144]. a stale run_mode=targeted artifact does not hold a cycle open"
 # The cycle that spun was simple.yaml's design_verify_cycle (retired, #2369): it
@@ -125,9 +125,9 @@ load_template "$TEST_TEMP_DIR/t9.yaml"
 STATE_T9="$TEST_TEMP_DIR/state-t9"
 mkdir -p "$STATE_T9/artifacts"
 printf '{"schema_version":1,"status":"in_progress"}' > "$STATE_T9/pipeline-state.json"
-jq -n '{result_contract:3, outcome:"pass", reason:"mock",
+jq -n '{output: 1, outcome:"pass", reason:"mock",
         data:{run_mode:"targeted", exit_code:0, passed:1, failed:0}}' \
-    > "$STATE_T9/artifacts/test-results.json"
+    > "$STATE_T9/artifacts/test-output.json"
 cycle_dispatch_stage() {
     local stage="$1"
     _CYCLE_DISPATCH_VERDICT="pass"

@@ -95,12 +95,12 @@ _run() {
     export ZBUILD_REPO_ROOT="$R" ZBUILD_STATE_DIR="$d/state" ZBUILD_EVENTS_JSONL="$d/events.jsonl"
     test_author_run test-author "$d/state/pipeline-state.json" >/dev/null 2>&1
     RC=$?
-    RES="$A/test-author-result.json"
+    RES="$A/test-author-output.json"
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$RES" 2>/dev/null || echo MISSING)"
     ENDS="$(jq -r '.data.ends_round // false' "$RES" 2>/dev/null || echo false)"
     # #2677: its findings are its own records, each naming who fixes it.
-    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/test-author-records.json" 2>/dev/null || true)"
-    FIXES="$(jq -r '[.records[]? | select(.state == "open") | .fields.fix // ""] | unique | join(" ")' "$A/test-author-records.json" 2>/dev/null || true)"
+    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/test-author-output.json" 2>/dev/null || true)"
+    FIXES="$(jq -r '[.records[]? | select(.state == "open") | .fields.fix // ""] | unique | join(" ")' "$A/test-author-output.json" 2>/dev/null || true)"
     JUDGED="$(cat "$TEST_TEMP_DIR/judge-calls" 2>/dev/null || true)"
     COMMITTED="$(git -C "$R" log --format=%s -1 -- tests/b-test.sh 2>/dev/null || true)"
     judge_base_release "$d/state" "$R" test >/dev/null 2>&1 || true
@@ -128,7 +128,7 @@ assert_eq "[D2] ...exit 0: it finished" "0" "$RC"
 assert_eq "[D2] ...and ends the round" "true" "$ENDS"
 assert_contains "[D2] the finding names the requirement" "$FINDINGS" "DSMODE-1"
 assert_contains "[D2] ...says the old code already does it" "$FINDINGS" "already met by the code from before this change"
-assert_contains "[D2] ...and names the evidence" "$(jq -r '.records[]? | select(.state == "open") | .fields.quote // empty' "$A/test-author-records.json" 2>/dev/null)" "scripts/x.sh | mode_of()"
+assert_contains "[D2] ...and names the evidence" "$(jq -r '.records[]? | select(.state == "open") | .fields.quote // empty' "$A/test-author-output.json" 2>/dev/null)" "scripts/x.sh | mode_of()"
 assert_contains "[D2] the other requirement's test is committed" "$COMMITTED" "test-author"
 assert_eq "[D2] its own check is not run" "" "${JUDGED:-}"
 

@@ -44,6 +44,14 @@ _stage_signal_fire() {
 }
 
 stage_signal_end() {
+    # #2754: a callback that fired runs once more, its signals ignored: a TERM
+    # is handled between commands, so a write under way when it came (a
+    # records write to the one output file) lands after the callback's verdict,
+    # from a copy made before it. Its verdict is the stage's last word.
+    if [[ "$_ZB_SIGNAL_FIRED" == 1 && -n "$_ZB_SIGNAL_CB" ]]; then
+        trap '' INT TERM
+        "$_ZB_SIGNAL_CB" "$STAGE_SIGNAL_DISPOSITION" "$STAGE_SIGNAL_REASON"
+    fi
     trap - TERM INT
     [[ -n "$_ZB_SIGNAL_PREV" ]] && eval "$_ZB_SIGNAL_PREV"
     _ZB_SIGNAL_PREV=""; _ZB_SIGNAL_CB=""; _ZB_SIGNAL_FIRED=0

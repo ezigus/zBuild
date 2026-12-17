@@ -74,7 +74,7 @@ apply_scope_redaction() {
 
 ART="$ZBUILD_STATE_DIR/artifacts"
 DIFF_PATCH="$ART/diff.patch"
-SUMMARY_JSON="$ART/build-summary.json"
+SUMMARY_JSON="$ART/build-output.json"
 SCOPE_MANIFEST="$ZBUILD_STATE_DIR/scope-manifest.md"
 echo "scope: file_A.txt, file_B.txt" > "$SCOPE_MANIFEST"
 

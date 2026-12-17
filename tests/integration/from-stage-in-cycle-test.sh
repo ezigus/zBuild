@@ -48,7 +48,7 @@ kind: agent
 version: 0.0.1
 provides:
   role: $role
-  result_contract: 3
+  output: 1
 hooks:
   run: $fn
 requires:
@@ -62,8 +62,8 @@ outputs:
     required: false
     summary: true
   - id: ${id}_result
-    path: \${artifact_dir}/${id}-result.json
-    type: ${id}-result.json@1
+    path: \${artifact_dir}/${id}-output.json
+    type: ${id}-output.json@1
     format: json
     required: true
     primary: true
@@ -75,7 +75,7 @@ ${fn}() {
     local state_dir; state_dir="\$(dirname "\$2")"
     mkdir -p "\$state_dir/artifacts"
     source "$REPO_ROOT/scripts/lib/stage-result.sh"
-    stage_result_write "\$state_dir/artifacts/${id}-result.json" pass "stub"
+    stage_result_write "\$state_dir/artifacts/${id}-output.json" pass "stub"
     return 0
 }
 PLUGIN
@@ -96,7 +96,7 @@ _run_from() {
     local case_id="$1" target="$2" sd="$TEST_TEMP_DIR/$1-state" s
     mkdir -p "$sd/artifacts" "$TEST_TEMP_DIR/$1-events"
     for s in intake build test probe; do
-        printf '{"result_contract":3,"outcome":"pass","reason":"prior"}' > "$sd/artifacts/$s-result.json"
+        printf '{"output":1,"outcome":"pass","reason":"prior"}' > "$sd/artifacts/$s-output.json"
     done
     jq -n --argjson issue "$_ZB_ISSUE" --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{
         schema_version: 1, run_id: "fsic-1805", issue: $issue, status: "in_progress",

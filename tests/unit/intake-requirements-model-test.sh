@@ -57,7 +57,7 @@ setup_test_env "intake-requirements-model"
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
 # #2678: intake keeps its list as records; each assertion reads them.
-_REQ="$ARTIFACT_DIR/intake-records.json"
+_REQ="$ARTIFACT_DIR/intake-output.json"
 _reqs() { jq -r '[.records[]? | select(.kind == "requirement" and .state != "removed") | '"$1"'] | join("'"${2:- }"'")' "$_REQ" 2>/dev/null || echo MISSING; }
 
 # The model: the writing call answers $WRITE_REPLY, the check $CHECK_REPLY;
@@ -84,12 +84,12 @@ route_to_model() {
     return 0
 }
 _intake() {
-    rm -f "$_REQ" "$ARTIFACT_DIR/hydrate-records.json" "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-* "$TEST_TEMP_DIR"/*-calls
+    rm -f "$_REQ" "$ARTIFACT_DIR/hydrate-output.json" "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-* "$TEST_TEMP_DIR"/*-calls
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     _test_hydrate_run
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
-    OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || echo MISSING)"
+    OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null || echo MISSING)"
 }
 
 _body='The gate prints every line twice.
@@ -107,7 +107,7 @@ CHECK_REPLY_2='HOLDS'
 WRITE_REPLY_2=$'RQCNT: open — Say how many lines it printed.\nsource: HYTEXT-1:5\n\nRQMISS-1: fixed — RQCNT is the third item'
 _intake
 assert_eq "[I1] intake passes" "pass" "$OUTCOME"
-assert_eq "[I1] the list is intake's records (#2678)" "intake" "$(jq -r '.by' "$ARTIFACT_DIR/intake-records.json" 2>/dev/null || echo MISSING)"
+assert_eq "[I1] the list is intake's records (#2678)" "intake" "$(jq -r '.by' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null || echo MISSING)"
 assert_eq "[I1][I2] one requirement per item, numbered from intake's records, the missing one added by the writing call" "RQPRNT-1 RQEXIT-1 RQCNT-1" "$(_reqs .id)"
 assert_eq "[I1] RQPRNT-1 is the first item's words" "Print each line once." "$(jq -r '.records[] | select(.id == "RQPRNT-1") | .text' "$_REQ" 2>/dev/null)"
 assert_eq "[I2] the check's finding: missing, about the issue text, for the requirement kind, closed once the check no longer finds it" "missing|HYTEXT-1|requirement|closed" \
@@ -133,11 +133,11 @@ assert_contains "[I2] a second turn that leaves the finding unanswered is asked 
 CHECK_REPLY_2="$CHECK_REPLY"; WRITE_REPLY_2=$'RQMISS-1: wrong — the third item is not a requirement'
 _intake
 assert_eq "[I9] a finding the check still raises after the second turn: unusable" "unusable" "$OUTCOME"
-assert_contains "[I9] ...naming it" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)" "RQMISS-1"
+assert_contains "[I9] ...naming it" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)" "RQMISS-1"
 CHECK_REPLY=$'RQCNT: open — Say how many lines it printed.\nsource: HYTEXT-1:5\n\nRQPRNT-1: holds — it holds\n\nRQEXIT-1: holds — it holds'; CHECK_REPLY_2=""; WRITE_REPLY_2=""
 _intake
 assert_eq "[I10] a check that writes a requirement: asked again, then unusable" "3|unusable" "$(cat "$TEST_TEMP_DIR/calls")|$OUTCOME"
-assert_contains "[I10] ...saying the check only judges" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)" "never changes the list"
+assert_contains "[I10] ...saying the check only judges" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)" "never changes the list"
 CHECK_REPLY='HOLDS'
 
 # ── I11 / I12 / I13 ──────────────────────────────────────────────────────────
@@ -153,7 +153,7 @@ WRITE_REPLY=$'RQPRNT: open — Print each line once.\nsource: HYTEXT-1:3\n\nRQEX
 CHECK_REPLY=$'RQMISS: open — the list misses the count — ACCEPTED IF: a requirement for it\nkind: finding\ntype: missing\nquote: Report the count of printed lines.\n\nRQPRNT-1: holds — it holds\n\nRQEXIT-1: holds — it holds'
 _intake
 assert_eq "[I12] a missing finding left out for its quote: intake does not pass" "unusable" "$OUTCOME"
-assert_contains "[I12] ...naming what was not judged" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)" "not judged"
+assert_contains "[I12] ...naming what was not judged" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)" "not judged"
 CHECK_REPLY=$'RQMISS: open — the list misses the third item — ACCEPTED IF: a requirement for it\nkind: finding\ntype: missing\nquote: Say how many lines it printed.\n\nRQPRNT-1: holds — it holds\n\nRQEXIT-1: holds — it holds'
 CHECK_REPLY_2=$'RQMISX: open — the list still misses the count — ACCEPTED IF: a requirement for it\nkind: finding\ntype: missing\nquote: Report the count of printed lines.\n\nRQPRNT-1: holds — it holds\n\nRQEXIT-1: holds — it holds'
 WRITE_REPLY_2=$'RQMISS-1: wrong — the third item is not a requirement'
@@ -186,7 +186,7 @@ WRITE_REPLY=$'RQNCI: open — a CI status check\nsource: HYTEXT-1:2\nlimit: true
 CHECK_REPLY='HOLDS'
 _intake
 assert_eq "[I8] an answer that breaks a rule twice: unusable" "unusable" "$OUTCOME"
-assert_contains "[I8] ...and the reason names the rule the last answer broke" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)" 'RQNCI is a limit, and a limit starts "Do not"'
+assert_contains "[I8] ...and the reason names the rule the last answer broke" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)" 'RQNCI is a limit, and a limit starts "Do not"'
 
 cleanup_test_env
 print_test_results

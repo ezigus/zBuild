@@ -57,10 +57,10 @@ mkdir -p "$_FLOW_REPO"
 export ZBUILD_REPO_ROOT="$_FLOW_REPO"
 
 ARTIFACT_DIR="$ZBUILD_STATE_DIR/artifacts"
-PLAN_JSON="$ARTIFACT_DIR/design-records.json"
+PLAN_JSON="$ARTIFACT_DIR/design-output.json"
 SCOPE_MANIFEST="$ZBUILD_STATE_DIR/scope-manifest.md"
 DIFF_PATCH="$ARTIFACT_DIR/diff.patch"
-SUMMARY_JSON="$ARTIFACT_DIR/build-summary.json"
+SUMMARY_JSON="$ARTIFACT_DIR/build-output.json"
 PROMPT_ARTIFACT="$ARTIFACT_DIR/build-prompt.txt"
 touch "$SCOPE_MANIFEST"
 unset ZBUILD_CYCLE_ITER ZBUILD_CYCLE_FEEDBACK_DIR

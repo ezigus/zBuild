@@ -28,6 +28,8 @@ declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%
 # shellcheck source=output-paths.sh
 [[ "${BASH_SOURCE[0]}" == */* ]] && _att_dir="${BASH_SOURCE[0]%/*}" || _att_dir="."
 source "$_att_dir/output-paths.sh" 2>/dev/null || true
+# shellcheck source=../../scripts/lib/manifest-records.sh
+declare -F zb_output_records_part_v >/dev/null 2>&1 || source "$_att_dir/../../scripts/lib/manifest-records.sh"
 unset _att_dir
 
 # ─── attempt_is_this_run <file> ──────────────────────────────────────────────
@@ -66,8 +68,9 @@ attempt_latest_copy() {
 #   X<TAB><basename>   the result file (`primary: true`) — what the try did
 #   R                  capabilities.writes_repository: true (read from the
 #                      plugin's manifest: _attempt_writes_repo_v)
-#   K<TAB><raw path>   a records output (type records.json@…): its records,
-#                      its answers — work for any stage (audit C2)
+#   K<TAB><raw path>   the stage's one output file (type stage-output.json@…):
+#                      its records, its answers — work for any stage (audit C2),
+#                      its verdict not (#2754: summed from its records part)
 # A dispatch asks three times (fingerprint before, fingerprint after, archive),
 # so the last manifest's answer is kept; manifests do not change during a run.
 _ATT_FACTS_FOR=""
@@ -76,7 +79,7 @@ _ATT_FACTS=""
 # in the stage's own process, three times a dispatch.
 _attempt_manifest_facts_read_v() {
     local -n _amf="$1"
-    local line l in_out=0 in_cap=0 p="" s=0 x=0 k=0 out=""
+    local line l in_out=0 in_cap=0 p="" s=0 x=0 k=0 out="" cr=0
     [[ -f "$2" && -r "$2" ]] || { _amf=""; return 0; }
     while IFS= read -r line || [[ -n "$line" ]]; do
         if [[ "$line" =~ ^outputs:[[:space:]]*$ ]]; then in_out=1; in_cap=0; continue; fi
@@ -87,6 +90,8 @@ _attempt_manifest_facts_read_v() {
             in_out=0; in_cap=0
         fi
         (( in_cap )) && [[ "$line" =~ ^[[:space:]]+writes_repository:[[:space:]]*true[[:space:]]*(#.*)?$ ]] && out+="R"$'\n'
+        # #2754: its output file holds records only when it creates a kind.
+        [[ "$line" =~ ^[[:space:]]{2}creates:[[:space:]]*\[[[:space:]]*[a-z] ]] && cr=1
         (( in_out )) || continue
         if [[ "$line" =~ ^[[:space:]]*-[[:space:]]+id: ]]; then
             if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; (( k )) && out+="K"$'\t'"$p"$'\n'; fi
@@ -99,9 +104,12 @@ _attempt_manifest_facts_read_v() {
         fi
         [[ "$line" =~ ^[[:space:]]+summary:[[:space:]]*true ]] && s=1
         [[ "$line" =~ ^[[:space:]]+primary:[[:space:]]*true ]] && x=1
-        [[ "$line" =~ ^[[:space:]]+type:[[:space:]]*[\"\']?records\.json@ ]] && k=1
+        [[ "$line" =~ ^[[:space:]]+type:[[:space:]]*[\"\']?stage-output\.json@ ]] && k=1
     done < "$2"
     if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; (( k )) && out+="K"$'\t'"$p"$'\n'; fi
+    if (( ! cr )) && [[ "$out" == *K$'\t'* ]]; then
+        local _nk=""; while IFS= read -r l; do [[ "$l" == K$'\t'* ]] || _nk+="$l"$'\n'; done <<< "$out"; out="$_nk"
+    fi
     while [[ "$out" == *$'\n' ]]; do out="${out%$'\n'}"; done
     _amf="$out"
 }
@@ -155,18 +163,27 @@ attempt_outputs_fingerprint_v() {
     else _fp_sd="${ZBUILD_STATE_DIR:-}"; fi
     [[ -n "$_fp_sd" ]] || return 0
     _fp_ad="${ZBUILD_ARTIFACT_DIR:-$_fp_sd/artifacts}"
-    local _k raw resolved sum facts name
+    local _k raw resolved sum facts name _fp_recs=$'\n' _fp_c
     # #2477 (ADR-065 §5): every file is summed by one cksum, after the walk —
     # it was one `$( )` and one cksum a file. <name>\t<path> rows, in order;
     # a path of `:absent` or `:new` is that word, and `:=<sum>` a sum already
     # taken; neither is summed.
     local -a _fp_rows=() _fp_sum=()
     _attempt_manifest_facts_v facts "$manifest"
+    while IFS=$'\t' read -r _k raw; do [[ "$_k" == K ]] && _fp_recs+="$raw"$'\n'; done <<< "$facts"
     while IFS=$'\t' read -r _k raw; do
         [[ "$_k" == P && -n "$raw" ]] || continue
         _registry_resolve_output_path_v resolved "$raw" "$_fp_sd" "$_fp_ad"
         [[ -n "$resolved" ]] || continue
         name="${resolved##*/}"
+        # #2754: a stage's one output file holding its verdict alone holds no
+        # records: counted as none, so a try that only said so made no progress.
+        _fp_c=""
+        if [[ "$_fp_recs" == *$'\n'"$raw"$'\n'* && -f "$resolved" ]]; then
+            IFS= read -r -d '' _fp_c < "$resolved" || true
+            zb_output_records_part_v _fp_c "$_fp_c"
+            [[ -n "$_fp_c" ]] || { _fp_rows+=("$name"$'\t'":absent"); continue; }
+        fi
         # Only a file that is there is summed, and after the run only one that
         # had a sum before: nothing else can compare equal.
         if [[ ! -e "$resolved" ]]; then
@@ -174,6 +191,15 @@ attempt_outputs_fingerprint_v() {
         elif [[ -n "$_fp_before" && $'\n'"$_fp_before" != *$'\n'"$name"$'\t'[0-9]* ]]; then
             _fp_rows+=("$name"$'\t'":new")
         else
+            # #2754: a stage's one output file is summed from its records part:
+            # its verdict, said on every try, is never its work. Copied by the
+            # shell into the run's runtime folder (the runner makes it): no
+            # process. Without it the whole file is summed, so a new verdict
+            # reads as progress: one try more, never one less.
+            if [[ -n "$_fp_c" && -d "$_fp_sd/runtime" ]]; then
+                printf '%s' "$_fp_c" > "$_fp_sd/runtime/fp-records.$name" 2>/dev/null \
+                    && resolved="$_fp_sd/runtime/fp-records.$name"
+            fi
             _fp_rows+=("$name"$'\t'"$resolved"); _fp_sum+=("$resolved")
         fi
     done <<< "$facts"
@@ -327,7 +353,8 @@ attempt_archive_outputs() {
             else _state="changed"; fi
             if [[ "$_state" == "changed" ]]; then
                 if (( _repo_stage )); then [[ "$_name" == "__repository__" || "$_recs" == *$'\n'"$_name"$'\n'* ]] && _progress=true
-                elif [[ $'\n'"$_notwork" != *$'\n'"$_name"$'\n'* ]]; then _progress=true; fi
+                # #2754: its one output file is its result and its records: work by its records.
+                elif [[ "$_recs" == *$'\n'"$_name"$'\n'* || $'\n'"$_notwork" != *$'\n'"$_name"$'\n'* ]]; then _progress=true; fi
             fi
             _outputs+=("$_name" "$_state")
         done <<< "$_after"

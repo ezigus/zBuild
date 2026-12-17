@@ -30,7 +30,7 @@ _get() { zb_rec_get "$1" "$2" | jq -r "$3"; }   # <file> <id> <jq filter>
 _id=""
 
 # ── F10 ──────────────────────────────────────────────────────────────────────
-F10="$T/f10/test-records.json"; mkdir -p "$T/f10"
+F10="$T/f10/test-output.json"; mkdir -p "$T/f10"
 zb_rec_new_v _id "$F10" test finding TEENTR "TS-2 checks the exit code only" '{"about": "TSLOCK-2", "fix": "test"}'
 zb_rec_new_v _id "$F10" test finding TEENTR "CH-3 never prints the message" '{"about": "CHLOCK-3", "fix": "change"}'
 assert_eq "[F10] each finding is about one record, with the kind that must change" \
@@ -51,7 +51,7 @@ _o="$(zb_rec_check "$T/f10/bad.json")"
 assert_eq "[F10] a file holding a finding about no one record fails the check, named" "1|yes" "$?|$([[ "$_o" == *"TEENTR-1: a finding's about is the id of one record"* ]] && echo yes || echo "no: $_o")"
 
 # ── F11 ──────────────────────────────────────────────────────────────────────
-F11="$T/f11/test-records.json"; mkdir -p "$T/f11"
+F11="$T/f11/test-output.json"; mkdir -p "$T/f11"
 zb_rec_new_v _id "$F11" test finding TEFAIL "a-test fails" '{"about": "TSLOCK-2", "fix": "test change"}'
 assert_eq "[F11] a fix naming two kinds is kept, each a kind: f_kinds gives both" '["test","change"]' \
     "$(jq "${ZB_REC_RULES_ARGS[@]}" -c "$ZB_REC_JQ"'.records[0] | f_kinds' "$F11")"

@@ -57,9 +57,9 @@ records:
   reader: lib/reader.sh
 outputs:
   - id: maker_records
-    path: "{artifact_dir}/maker-records.json"
+    path: "{artifact_dir}/maker-output.json"
     format: json
-    type: records.json@2
+    type: stage-output.json@1
     required: true
 EOF
 zb_test_stage_of "$PR/agent/maker/manifest.yaml"
@@ -73,7 +73,7 @@ hooks:
   run: user_run
 outputs:
   - id: user_result
-    path: "{artifact_dir}/user-result.json"
+    path: "{artifact_dir}/user-output.json"
     format: json
     required: true
 EOF
@@ -101,7 +101,7 @@ assert_eq "[SR3] zb_reader_load loads the reader the engine handed on" "0|handed
     "$(ZBUILD_PLUGINS_ROOT="$PR" ZBUILD_STAGE_READERS="other=/x"$'\n'"thing=$TEST_TEMP_DIR/handed.sh" bash -c 'source "$1/scripts/lib/stage-readers.sh"; zb_reader_load thing; printf "%s|" "$?"; maker_reader_loaded' _ "$REPO_ROOT")"
 assert_eq "[SR3] ...a kind with no reader: rc 1" "1" \
     "$(ZBUILD_PLUGINS_ROOT="$PR" bash -c 'source "$1/scripts/lib/stage-readers.sh"; zb_reader_load nothing; printf "%s" "$?"' _ "$REPO_ROOT")"
-printf 'user_run() { printf "%%s" "${ZBUILD_STAGE_READERS-<unset>}" > "%s"; printf "{}" > "$ZBUILD_STATE_DIR/artifacts/user-result.json"; }\n' "$TEST_TEMP_DIR/seen.txt" > "$PR/agent/user/plugin.sh"
+printf 'user_run() { printf "%%s" "${ZBUILD_STAGE_READERS-<unset>}" > "%s"; printf "{}" > "$ZBUILD_STATE_DIR/artifacts/user-output.json"; }\n' "$TEST_TEMP_DIR/seen.txt" > "$PR/agent/user/plugin.sh"
 ZBUILD_STATE_DIR="$STATE" ZBUILD_CURRENT_STAGE=user ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/ev.jsonl" \
     plugin_hook_call "$PR/agent/user" run user "$STATE/pipeline-state.json" >/dev/null 2>&1
 assert_eq "[SR3] the dispatch hands each flow stage's reader on, kind=path" \

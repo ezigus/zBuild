@@ -139,8 +139,8 @@ mv "$_c2s/test-author.yaml" "$TEST_TEMP_DIR/"   # its id prefix is writer's now
 export ZBUILD_STAGES_ROOT="$_c2s"
 unset ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN   # a run's own: this is another
 mkdir -p "$TEST_TEMP_DIR/c2-state/artifacts"; _c2f=""
-_c2t=""; ZBUILD_RUN_ID=c2 ZBUILD_STAGE_TRY=1 zb_rec_new_v _c2t "$TEST_TEMP_DIR/c2-state/artifacts/test-author-records.json" writer test TAFLAG "the flag prints its value" > /dev/null
-ZBUILD_RUN_ID=c2 ZBUILD_STAGE_TRY=1 zb_rec_new_v _c2f "$TEST_TEMP_DIR/c2-state/artifacts/test-author-records.json" writer finding TAMISS "the flag's test checks nothing" \
+_c2t=""; ZBUILD_RUN_ID=c2 ZBUILD_STAGE_TRY=1 zb_rec_new_v _c2t "$TEST_TEMP_DIR/c2-state/artifacts/test-author-output.json" writer test TAFLAG "the flag prints its value" > /dev/null
+ZBUILD_RUN_ID=c2 ZBUILD_STAGE_TRY=1 zb_rec_new_v _c2f "$TEST_TEMP_DIR/c2-state/artifacts/test-author-output.json" writer finding TAMISS "the flag's test checks nothing" \
     "$(jq -cn --arg i "$_c2t" '{about: $i, fix: "test"}')" > /dev/null
 _u=""; state_dir="$TEST_TEMP_DIR/c2-state" _cycle_requires_unmet_v _u build
 assert_eq "[C2] (setup) an open finding the writer raised" "TAMISS-1" "$_c2f"

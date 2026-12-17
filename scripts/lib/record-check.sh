@@ -9,9 +9,22 @@
 # none when it meets the record standard (ADR-077 §2, §5). Needs the rules'
 # kind() (_ZB_REC_JQ_RULES). One definition for zb_rec_check and the engine's
 # check of every output after a stage (core/plugin-registry/output-format.sh).
+# The problems of a stage's verdict, the first part of its one output file
+# (#2754, ADR-054 §5): $o | vrd_problems — one line each, none when it is
+# sound. The engine's result reader judges the words themselves.
+_ZB_VRD_JQ_CHECK='def vrd_problems: . as $o
+  | if type != "object" then "it is not one JSON object" else
+      (if .output != 1 then "its output version is not 1" else empty end),
+      (if (.outcome | type) != "string" or .outcome == "" then "it has no verdict (outcome)" else empty end),
+      (if (.reason | type) != "string" or .reason == "" then "its verdict has no reason" else empty end),
+      (if has("data") and (.data | type) != "object" then "its data is not an object" else empty end),
+      ((keys_unsorted) as $k | ($k | index("outcome")) as $vo
+        | ([$k[] | select(IN("by", "next", "records", "answers"))] | map(. as $x | $k | index($x)) | min) as $ro
+        | if $vo != null and $ro != null and $ro < $vo then "its records come before its verdict" else empty end)
+    end;'
 _ZB_REC_JQ_CHECK="$_ZB_REC_JQ_ITEMS"'def rec_problems: . as $st
   | $st
-      | (if .schema != 2 then "its schema is not 2" else empty end),
+      | (if .output != 1 then "its output version is not 1" else empty end),
         (if (.by | type) != "string" then "it names no stage (by)" elif (.by | test("^[a-z][a-z0-9_-]*\\z") | not) then "its by is not a stage name" else empty end),
         (if (.records | type) != "array" then "its records must be a list" else empty end),
         (if (.answers | type) != "array" then "its answers must be a list" else empty end),

@@ -259,7 +259,7 @@ else
         # Long enough that `ps` still sees the child when the PGID is resolved:
         # an instant command is already reaped, and no group is recorded at all.
         _test_run_inner "$TEST_TEMP_DIR/spec7.patch" "$_spec7_repo" \
-            "$_spec7_art/test-results.json" "sleep 2"
+            "$_spec7_art/test-output.json" "sleep 2"
     ) >/dev/null 2>&1 || true
 
     _spec7_rt="$_spec7_state/runtime"

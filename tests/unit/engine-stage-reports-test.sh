@@ -103,13 +103,13 @@ git -C "$R6" init -q >/dev/null 2>&1
 _d6="$( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
         declare -F _design_write_outcome >/dev/null || { echo "design plugin.sh did not load"; exit; }
         _design_write_outcome "$S6" pass "ok" >/dev/null 2>&1
-        jq -c '.data.wiring_files' "$S6/design-verdict.json" 2>/dev/null )"
+        jq -c '.data.wiring_files' "$S6/design-output.json" 2>/dev/null )"
 assert_eq "[SPEC-6] design reports its WIRING files" '["scripts/lib/wired.sh"]' "$_d6"
 _t6="$( export ZBUILD_REPO_ROOT="$R6"; unset ZBUILD_ISSUE
         source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
         declare -F _ta_write_result >/dev/null || { echo "test-author plugin.sh did not load"; exit; }
         _ta_write_result "$S6" pass "ok" 1 >/dev/null 2>&1
-        jq -c '.data.owned_files' "$S6/test-author-result.json" 2>/dev/null )"
+        jq -c '.data.owned_files' "$S6/test-author-output.json" 2>/dev/null )"
 assert_eq "[SPEC-6] test-author reports the testfiles it owns" '["tests/acc-test.sh"]' "$_t6"
 # Plan no longer reports scope files (#2363): its work items name areas, and the
 # scope is design's — plan-work-items-test W7.

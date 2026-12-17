@@ -3,7 +3,8 @@
 # standards (#2675, #2677, ADR-077).
 #
 # A record is {id, kind, text, by, state, fields, history, born}. A stage keeps its
-# records in its own file, {schema: 2, by, next, records, answers}, which no
+# records in its own file — its one output file, after its verdict (#2754):
+# {output: 1, outcome, reason, data, by, next, records, answers} — which no
 # other stage writes; it answers other stages' records in it. A kind's states,
 # moves, answer words and fields come from config/records/<kind>.json, which
 # name no stage: a record's raiser makes every move and sets every field, and
@@ -40,7 +41,7 @@ _zb_rec_broken() { _zb_rec_fail "$1 is not a records file ($2): zb_rec_check $1 
 
 # The shape of a records file, with no rules: a file not of it cannot be used.
 _ZB_REC_JQ_BASE="$ZB_REC_LASTMOVE_JQ"'
-def sound: type == "object" and .schema == 2 and (.by | type) == "string" and (.by | test("^[a-z][a-z0-9_-]*\\z"))
+def sound: type == "object" and .output == 1 and (.by | type) == "string" and (.by | test("^[a-z][a-z0-9_-]*\\z"))
   and (.records | type) == "array" and (.answers | type) == "array" and ((.next // {}) | type) == "object"
   and all((.next // {})[]; type == "number" and . == floor and . >= 0 and . <= 1e15)
   and all((.next // {}) | keys[]; test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}\\z"))
@@ -52,7 +53,11 @@ def sound: type == "object" and .schema == 2 and (.by | type) == "string" and (.
       and (.of | type) == "string" and (.after | type) == "string" and (.state | type) == "string" and (.seen | type) == "string"))
   and ([.records[].id] | length == (unique | length));
 def parsed($raw): [$raw | try fromjson catch empty];
-def store($raw): parsed($raw) | if length == 1 and (.[0] | sound) then .[0] else null end;
+# #2754: the one output file of a stage, holding only its verdict (a try that
+# wrote no records), holds no records: read as an empty records part.
+def vonly: type == "object" and .output == 1 and has("outcome") and (has("by") or has("next") or has("records") or has("answers") | not);
+def store($raw): parsed($raw) | if length == 1 and (.[0] | vonly) then .[0] + {by: "", next: {}, records: [], answers: []}
+  elif length == 1 and (.[0] | sound) then .[0] else null end;
 # What names the record an answer answered, beyond its id (which a file put
 # back from its saved copy may give again): the stamp it was made with, a short
 # mark of the writing process and a random number, so no other record shares it.
@@ -275,6 +280,12 @@ _zb_rec_update() {
         [[ -s "$_file" ]] || { _zb_rec_broken "$_file" "it is empty"; return 2; }
         _in="$_file"; _absent=false
     fi
+    # #2754 (ADR-068 §8): a verdict older than the stage's latest dispatch is an
+    # earlier try's; this write leaves it out, so a try that dies before its own
+    # verdict is never read as that try's. The mark is the engine's
+    # (stage_dispatch_mark), beside the artifacts, keyed by the stage.
+    local _stale=false _mk="${_dir%/*}/runtime/dispatched/${_by//[^A-Za-z0-9._-]/_}"
+    [[ "$_absent" == false && -e "$_mk" && "$_mk" -nt "$_file" ]] && _stale=true
     # What the disk or the setup refuses is rc 3, with its reason: never a
     # refused change, never a file to put back.
     if [[ -L "$_file.tmp" || ( -e "$_file.tmp" && ! -f "$_file.tmp" ) || "$_file.tmp" -ef "$_file" ]]; then
@@ -291,8 +302,10 @@ _zb_rec_update() {
     # buffers) and parsed once; the rules are read as inputs.
     _res="$(jq "${ZB_REC_RULES_ARGS[@]}" -n -rc --rawfile zbraw "$_in" --arg by "$_by" --arg file "$_file" --arg run "${ZBUILD_RUN_ID:-}" --argjson try "$_try" \
         --arg stamp "$$.$BASHPID.$RANDOM$RANDOM$RANDOM" \
-        --argjson absent "$_absent" --argjson decl "$_decl" --arg dwhy "$_dwhy" "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_JQ_KNOWN
-        (if \$absent then {schema: 2, by: \$by, next: {}, records: [], answers: []} else store(\$zbraw) end)
+        --argjson absent "$_absent" --argjson stale "$_stale" --argjson decl "$_decl" --arg dwhy "$_dwhy" "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_JQ_KNOWN
+        (if \$absent then {output: 1} else parsed(\$zbraw) | if length == 1 and (.[0] | type) == \"object\" and .[0].output == 1 and (.[0] | has(\"by\") or has(\"records\") | not) then .[0] else null end end) as \$zbv
+        # #2754: a file with only its verdict gets its records part after it.
+        | (if \$zbv != null then \$zbv + {by: \$by, next: {}, records: [], answers: []} else store(\$zbraw) end)
         | if . == null or (known | not) then {broken: true}
           elif notstage(\$by) != null then {error: notstage(\$by)}
           elif \$decl == null then {error: \$dwhy}
@@ -308,7 +321,7 @@ _zb_rec_update() {
             | if \$de == null then . else ((.out // \"\" | tostring | split(\" \") | index(\$de.id)) as \$n
                 | {error: (if \$n != null then \"change \\(\$n + 1): \\(\$de.msg)\" else \$de.msg end)}) end end
         | if .broken then \"BROKEN\" elif .error then \"ERR \" + (.error | tostring | gsub(\"\\n\"; \" \"))
-          else (\"OK \" + (.out // \"\" | tostring | gsub(\"\\n\"; \" \"))), (.store | tojson) end" "$@" "${_rf[@]}" 2>&1)" \
+          else (\"OK \" + (.out // \"\" | tostring | gsub(\"\\n\"; \" \"))), (.store | if \$stale then del(.outcome, .reason, .data) else . end | tojson) end" "$@" "${_rf[@]}" 2>&1)" \
         || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }
     _head="${_res%%$'\n'*}"
     case "$_head" in
@@ -398,7 +411,7 @@ _zb_rec_read() {
     elif [[ -e "$_file" && ! -r "$_file" ]]; then _zb_rec_fail "cannot read $_file: make $_file readable"; return 2
     elif [[ -e "$_file" && ! -s "$_file" ]]; then _zb_rec_broken "$_file" "it is empty"; return 2
     elif [[ ! -e "$_file" ]]; then
-        _res="$(jq -nrc "$_ZB_REC_JQ_BASE {schema: 2, by: \"\", next: {}, records: [], answers: []} | $_prog" "$@" 2>&1)" \
+        _res="$(jq -nrc "$_ZB_REC_JQ_BASE {output: 1, by: \"\", next: {}, records: [], answers: []} | $_prog" "$@" 2>&1)" \
             || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }
     else
         _res="$(jq "${ZB_REC_RULES_ARGS[@]}" -n -rc --rawfile zbraw "$_file" "$_ZB_REC_JQ_BASE $_ZB_REC_JQ_KNOWN store(\$zbraw) as \$zbst | if \$zbst == null or (\$zbst | known | not) then \"BROKEN\" else (\$zbst | $_prog) end" "$@" 2>&1)" \

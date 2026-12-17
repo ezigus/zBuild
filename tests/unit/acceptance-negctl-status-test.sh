@@ -81,7 +81,7 @@ EOF
     "$GIT" add -A; "$GIT" commit -q -m "feature"
 ) >/dev/null 2>&1
 
-DM="$TEST_TEMP_DIR/designs/${REPO##*/}/design-records.json"
+DM="$TEST_TEMP_DIR/designs/${REPO##*/}/design-output.json"
 _design_at "$DM" $'DSSPEC: proposed — the feature works\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: the feature works\n\nDSSPEC: proposed — something that is already true\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: something that is already true\n\nDSSPEC: proposed — the old behaviour stays\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: impl.sh | my_feature() { return 0; }\nparts: When: it runs\nparts: Then: the old behaviour stays\n\nDSSPEC: proposed — the docs explain the feature\ntype: spec\ntag: no-code\nrequirements: RQSPEC-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 OUT="$(acceptance_negctl_check "$DM" "$REPO" 2>&1)"; RC=$?
 
@@ -122,7 +122,7 @@ print_test_section "N3: tag coverage asks every requirement for a tagged asserti
 CV="$TEST_TEMP_DIR/cov"; mkdir -p "$CV/tests"; "$GIT" -C "$CV" init -q
 printf 'echo "[DSSPEC-1] tagged"\n' > "$CV/tests/a-test.sh"
 _design "$CV" $'DSSPEC: proposed — tagged\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: tagged\n\nDSSPEC: proposed — not tagged anywhere\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: not tagged anywhere\n\nDSSPEC: proposed — not tagged either\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: tests/a-test.sh | my_feature() { return 0; }\nparts: When: it runs\nparts: Then: not tagged either\n\nDSSPEC: proposed — not tagged either\ntype: spec\ntag: no-code\nrequirements: RQSPEC-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
-COV="$(acceptance_coverage_check "$TEST_TEMP_DIR/designs/${CV##*/}/design-records.json" "$CV" 2>&1 || true)"
+COV="$(acceptance_coverage_check "$TEST_TEMP_DIR/designs/${CV##*/}/design-output.json" "$CV" 2>&1 || true)"
 assert_eq "[N3] every untagged requirement is reported, [done] and [no-code] too" \
     "UNTAGGED DSSPEC-2 UNTAGGED DSSPEC-3 UNTAGGED DSSPEC-4" "$(tr '\n' ' ' <<< "$COV" | sed 's/ $//')"
 
@@ -144,7 +144,7 @@ EOF
 ) >/dev/null 2>&1
 _design "$R5" $'DSSPEC: proposed — the feature works\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: the feature works\n\nDSSPEC: proposed — the old flag still parses\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: impl.sh | my_feature() { return 0; }\nparts: When: it runs\nparts: Then: the old flag still parses\n\nDSSPEC: proposed — the docs explain the feature\ntype: spec\ntag: no-code\nrequirements: RQSPEC-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 ST5="$R5/.zbuild-state"; mkdir -p "$ST5/artifacts" "$ST5/events"
-cp "$TEST_TEMP_DIR/designs/${R5##*/}/design-records.json" "$ST5/artifacts/design-records.json"
+cp "$TEST_TEMP_DIR/designs/${R5##*/}/design-output.json" "$ST5/artifacts/design-output.json"
 zb_test_stage_index "$ST5/stage-inputs.json" "$ST5/artifacts"
 ( cd "$R5" || exit 1
   export ZBUILD_EVENTS_DIR="$ST5/events" ZBUILD_EVENTS_JSONL="$ST5/events/events.jsonl"

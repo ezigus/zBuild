@@ -57,7 +57,7 @@ id_prefix: $(zb_test_id_prefix "$PLUGINS_ROOT")
 version: 0.0.1
 provides:
   role: $role
-  result_contract: 3
+  output: 1
 hooks:
   run: $fn
 requires:
@@ -73,9 +73,9 @@ outputs:
     summary: true
   # #1850: the v2 result is the primary — the engine reads nothing else.
   - id: ${id//-/_}_result
-    type: $id-result.json@1
+    type: $id-output.json@1
     format: json
-    path: \${artifact_dir}/$id-result.json
+    path: \${artifact_dir}/$id-output.json
     required: true
     primary: true
 EOF
@@ -88,7 +88,7 @@ ${fn}() {
     mkdir -p "\$_d" 2>/dev/null || true
     printf '## %s — pass\n\n- stub stage\n' "$id" > "\$_d/$id-summary.md" 2>/dev/null || true
     source "$REPO_ROOT/scripts/lib/stage-result.sh"
-    stage_result_write "\$_d/$id-result.json" pass "stub" 2>/dev/null || true
+    stage_result_write "\$_d/$id-output.json" pass "stub" 2>/dev/null || true
     return 0
 }
 EOF

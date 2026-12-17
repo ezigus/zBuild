@@ -45,14 +45,14 @@ source "$REPO_ROOT/scripts/lib/stage-result.sh"
 
 # ── E1 ───────────────────────────────────────────────────────────────────────
 # Given a result written by the stage's own writer, failing, with ends_round
-R1="$TEST_TEMP_DIR/writer-result.json"
+R1="$TEST_TEMP_DIR/writer-output.json"
 stage_result_write "$R1" fail "a SPEC no test can prove: design must rewrite it" '{"ends_round":true}'
 # When the engine reads what the stage reported
 REPORT="$(_verdict_report_from_file "$R1")"
 # Then the report says the round ends
 assert_eq "[E1] a result with ends_round is reported as ending the round" "true" \
     "$(jq -r '.ends_round // false' <<< "$REPORT")"
-R0="$TEST_TEMP_DIR/plain-result.json"
+R0="$TEST_TEMP_DIR/plain-output.json"
 stage_result_write "$R0" fail "an ordinary failure"
 assert_eq "[E1] a result without it is not" "false" "$(jq -r '.ends_round // false' <<< "$(_verdict_report_from_file "$R0")")"
 
@@ -107,7 +107,7 @@ cycle_dispatch_stage() {
         fail)      _CYCLE_DISPATCH_VERDICT="fail"; return 1 ;;
         ends_pass) _CYCLE_DISPATCH_REPORT='{"ends_round":true}' ;;
         ends_spaced) _CYCLE_DISPATCH_VERDICT="fail"; _CYCLE_DISPATCH_REPORT=$'{\n  "ends_round": true\n}'; return 1 ;;
-        damage)    printf '{not json' > "$ART/test-author-records.json" ;;
+        damage)    printf '{not json' > "$ART/test-author-output.json" ;;
     esac
     return 0
 }
@@ -118,7 +118,7 @@ _run() {
     rm -f "$sf" "$sf.bak" "$sf.lock"
     rm -rf "$ART"
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$sf"
-    local _rq; zb_rec_new_v _rq "$ART/intake-records.json" intake requirement RQFLAG "the tool reads the flag once" >/dev/null
+    local _rq; zb_rec_new_v _rq "$ART/intake-output.json" intake requirement RQFLAG "the tool reads the flag once" >/dev/null
     _TPL_STAGES=(); _TPL_CYCLES=()
     load_template "$TPL" >/dev/null 2>&1 || { echo "load_template failed" >&2; return 99; }
     cycle_orchestrator_run build_loop "$ZBUILD_STATE_DIR" "$sf" >/dev/null 2>&1
@@ -166,7 +166,7 @@ assert_eq "[E6] ...and the run converges" "0" "$RUN_RC"
 WRITER=damage _run
 assert_eq "[E7] records that cannot be read: one round, the loop failed" "1|1" "$(_count design)|$RUN_RC"
 assert_contains "[E7] ...records_unreadable, naming the file" "${_CYCLE_LAST_TERMINATED_REASON:-}" "records_unreadable: the records file"
-assert_contains "[E7] ...the file" "${_CYCLE_LAST_TERMINATED_REASON:-}" "test-author-records.json"
+assert_contains "[E7] ...the file" "${_CYCLE_LAST_TERMINATED_REASON:-}" "test-author-output.json"
 
 cleanup_test_env
 print_test_results

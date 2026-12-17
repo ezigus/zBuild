@@ -11,7 +11,7 @@
 # Wave 12-C removes the apply block entirely. This test pins the new contract:
 #   1. tests run against the rsync'd HEAD (post-#608 committed state)
 #   2. NO `git apply` is attempted (no `diff_apply_failed` verdict path)
-#   3. test-results.json reflects actual test runner output
+#   3. test-output.json reflects actual test runner output
 #   4. a non-empty diff.patch whose contents are ALREADY in HEAD does NOT
 #      produce a dup-apply failure (the pre-12-C bug)
 #
@@ -87,7 +87,7 @@ TEST_CMD_A="test -f iter1.txt && printf '%s\\n' '$MARKER' && printf '%s\\n' 'Tes
 _test_run_inner "$CUMULATIVE_PATCH" "$REPO_FIXTURE" "$OUT_JSON_A" "$TEST_CMD_A" \
     >/dev/null 2>"$STDERR_LOG_A" || true
 
-assert_file_exists "test-results.json written" "$OUT_JSON_A"
+assert_file_exists "test-output.json written" "$OUT_JSON_A"
 
 # Core contract: verdict is NOT diff_apply_failed (the pre-12-C dup-apply bug).
 REASON_A="$(jq -r '.reason // empty' "$OUT_JSON_A" 2>/dev/null)"

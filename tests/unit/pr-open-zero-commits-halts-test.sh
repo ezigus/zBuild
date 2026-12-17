@@ -74,12 +74,12 @@ source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh"
 assert_eq "[SPEC-21] pr_open_run returns 1 on 0-commit branch (not rc=2)" "1" "$RC"
 
 # ── (2) reason=no_committed_changes (not a push/gh error) ──────────────────
-if [[ -f "$ART/pr-result.json" ]]; then
-    reason="$(jq -r '.reason // ""' "$ART/pr-result.json" 2>/dev/null || echo "")"
-    assert_contains "[SPEC-21] pr-result.json .reason cites no committed changes" \
+if [[ -f "$ART/pr-output.json" ]]; then
+    reason="$(jq -r '.reason // ""' "$ART/pr-output.json" 2>/dev/null || echo "")"
+    assert_contains "[SPEC-21] pr-output.json .reason cites no committed changes" \
         "$reason" "no committed changes"
 else
-    assert_fail "[SPEC-21] pr-result.json written on halt" "file missing"
+    assert_fail "[SPEC-21] pr-output.json written on halt" "file missing"
 fi
 if grep -q '"reason":"no_committed_changes"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; then
     assert_pass "[SPEC-21] plugin.result verdict=error reason=no_committed_changes emitted"

@@ -30,7 +30,7 @@ requires:
     - redaction
 provides:
   role: designer
-  result_contract: 3
+  output: 1
 outputs:
   - id: design_summary
     path: ${artifact_dir}/design-summary.md
@@ -44,8 +44,8 @@ outputs:
     format: markdown
     required: true
   - id: design_result
-    path: ${artifact_dir}/design-verdict.json
-    type: design-result.json@1
+    path: ${artifact_dir}/design-output.json
+    type: design-output.json@1
     format: json
     required: true
     primary: true
@@ -55,8 +55,8 @@ design_run() {
     local state_dir; state_dir="$(dirname "$2")"
     mkdir -p "$state_dir/artifacts"
     printf '# Design\n```scope\nf.txt\n```\n' > "$state_dir/artifacts/design.md"
-    printf '{"result_contract":3,"outcome":"pass","reason":"stub design"}' \
-        > "$state_dir/artifacts/design-verdict.json"
+    printf '{"output":1,"outcome":"pass","reason":"stub design"}' \
+        > "$state_dir/artifacts/design-output.json"
     return 0
 }
 PLUG
@@ -78,7 +78,7 @@ requires:
     - redaction
 provides:
   role: planner
-  result_contract: 3
+  output: 1
 outputs:
   - id: plan_summary
     path: ${artifact_dir}/plan-summary.md
@@ -97,7 +97,7 @@ EOF
 plan_run() {
     local state_dir; state_dir="$(dirname "$2")"
     mkdir -p "$state_dir/artifacts"
-    printf '{"result_contract":3,"outcome":"pass","reason":"stub plan","schema_version":1,"title":"t","goal":"g","steps":[{"id":"step-1","description":"d","files":["f.txt"],"estimated_lines":1}],"estimated_total_lines":1,"notes":""}' \
+    printf '{"output":1,"outcome":"pass","reason":"stub plan","schema_version":1,"title":"t","goal":"g","steps":[{"id":"step-1","description":"d","files":["f.txt"],"estimated_lines":1}],"estimated_total_lines":1,"notes":""}' \
         > "$state_dir/artifacts/plan.json"
     return 0
 }
@@ -123,7 +123,7 @@ requires:
     - redaction
 provides:
   role: acceptance_gate
-  result_contract: 3
+  output: 1
 outputs:
   - id: acceptance_gate_summary
     path: ${artifact_dir}/acceptance-gate-summary.md
@@ -133,7 +133,7 @@ outputs:
     summary: true
   - id: gate_result
     path: ${artifact_dir}/acceptance-gate-result.json
-    type: gate-result.json@1
+    type: gate-output.json@1
     format: json
     required: true
     primary: true
@@ -144,7 +144,7 @@ acceptance_gate_run() {
     mkdir -p "$state_dir/artifacts"
     local f="${ZBUILD_TEST_GATE_FAILURE:-}"
     if [[ -z "$f" ]]; then
-        printf '{"result_contract":3,"outcome":"pass","severity":"none","reason":"no failures","failures":[]}' \
+        printf '{"output":1,"outcome":"pass","severity":"none","reason":"no failures","failures":[]}' \
             > "$state_dir/artifacts/acceptance-gate-result.json"
         return 0
     fi
@@ -156,7 +156,7 @@ acceptance_gate_run() {
         negctl_error:* | reachability_error:*)  disp="advisory" ;;
         *)                                      disp="terminal" ;;
     esac
-    printf '{"result_contract":3,"outcome":"fail","severity":"%s","reason":"%s","failures":["%s"]}' "$disp" "$f" "$f" \
+    printf '{"output":1,"outcome":"fail","severity":"%s","reason":"%s","failures":["%s"]}' "$disp" "$f" "$f" \
         > "$state_dir/artifacts/acceptance-gate-result.json"
     return 1
 }
@@ -181,7 +181,7 @@ requires:
     - redaction
 provides:
   role: design_gate
-  result_contract: 3
+  output: 1
 outputs:
   - id: design_gate_summary
     path: ${artifact_dir}/design-gate-summary.md
@@ -200,7 +200,7 @@ EOF
 design_gate_run() {
     local state_dir; state_dir="$(dirname "$2")"
     mkdir -p "$state_dir/artifacts"
-    printf '{"result_contract":3,"reason":"stub","schema_version":1,"outcome":"pass","summary":"ok"}' \
+    printf '{"output":1,"reason":"stub","schema_version":1,"outcome":"pass","summary":"ok"}' \
         > "$state_dir/artifacts/design-gate.json"
     return 0
 }
@@ -230,7 +230,7 @@ requires:
     - redaction
 provides:
   role: gate_aggregator
-  result_contract: 3
+  output: 1
 outputs:
   - id: gate_aggregator_summary
     path: ${artifact_dir}/gate-aggregator-summary.md
@@ -249,7 +249,7 @@ EOF
 gate_aggregator_run() {
     local state_dir; state_dir="$(dirname "$2")"
     mkdir -p "$state_dir/artifacts"
-    printf '{"result_contract":3,"reason":"stub","schema_version":1,"outcome":"pass","summary":"ok","gates":[]}' \
+    printf '{"output":1,"reason":"stub","schema_version":1,"outcome":"pass","summary":"ok","gates":[]}' \
         > "$state_dir/artifacts/gate-aggregator.json"
     return 0
 }
@@ -287,7 +287,7 @@ requires:
     - redaction
 provides:
   role: builder
-  result_contract: 3
+  output: 1
 outputs:
   - id: build_summary
     path: ${artifact_dir}/build-summary.md
@@ -296,8 +296,8 @@ outputs:
     required: false
     summary: true
   - id: build_result
-    path: ${artifact_dir}/build-summary.json
-    type: build-summary.json@1
+    path: ${artifact_dir}/build-output.json
+    type: build-output.json@1
     format: json
     required: true
     primary: true
@@ -306,8 +306,8 @@ MANIFEST
 build_run() {
     local state_dir; state_dir="$(dirname "$2")"
     mkdir -p "$state_dir/artifacts"
-    printf '%s\n' '{"result_contract":3,"outcome":"pass","reason":"stub build","data":{}}' \
-        > "$state_dir/artifacts/build-summary.json"
+    printf '%s\n' '{"output":1,"outcome":"pass","reason":"stub build","data":{}}' \
+        > "$state_dir/artifacts/build-output.json"
     return 0
 }
 PLUG

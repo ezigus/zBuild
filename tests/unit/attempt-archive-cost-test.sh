@@ -46,7 +46,7 @@ requires:
   core:
     - redaction
 provides:
-  result_contract: 3
+  output: 1
 outputs:
   - id: o1
     path: ${artifact_dir}/o1.json
@@ -68,7 +68,7 @@ zb_test_stage_of "$PDIR/manifest.yaml"
 cat > "$PDIR/plugin.sh" <<'EOF'
 cs_run() {
     local a="${ZBUILD_ARTIFACT_DIR}"
-    printf '{"result_contract":3,"outcome":"pass","reason":"x"}\n' > "$a/o1.json"
+    printf '{"output":1,"outcome":"pass","reason":"x"}\n' > "$a/o1.json"
     printf 'same\n' > "$a/o2.md"
     printf 'new\n' > "$a/o3.log"
 }

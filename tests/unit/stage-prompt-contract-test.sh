@@ -175,7 +175,7 @@ hooks:
   run: x_run
 outputs:
   - id: ${s//-/_}_result
-    path: \${artifact_dir}/$s-result.json
+    path: \${artifact_dir}/$s-output.json
     type: json
     required: true
     primary: true
@@ -198,7 +198,7 @@ hooks:
   run: x_run
 outputs:
   - id: pc_agent_result
-    path: ${artifact_dir}/pc-agent-result.json
+    path: ${artifact_dir}/pc-agent-output.json
     type: json
     required: true
     primary: true
@@ -221,24 +221,24 @@ _update_stage_status "$STATE/pipeline-state.json" pc-gate complete
 _zbuild_state_set_stage_verdict "$STATE/pipeline-state.json" pc-gate fail
 _update_stage_status "$STATE/pipeline-state.json" pc-agent complete
 _zbuild_state_set_stage_verdict "$STATE/pipeline-state.json" pc-agent pass
-stage_result_write "$ART/pc-gate-result.json" fail fixture
+stage_result_write "$ART/pc-gate-output.json" fail fixture
 printf 'GATE-SUMMARY: two checks red\n' > "$ART/pc-gate-detail.md"
-stage_result_write "$ART/pc-agent-result.json" pass fixture
+stage_result_write "$ART/pc-agent-output.json" pass fixture
 printf 'AGENT-OWN-SUMMARY\n' > "$ART/pc-agent-summary.md"
 # pc-old ran in an EARLIER run: its output is here (hydrate put it back), it has
 # no status in this run's state.
-stage_result_write "$ART/pc-old-result.json" pass fixture
+stage_result_write "$ART/pc-old-output.json" pass fixture
 printf 'OLD-RUN-SUMMARY\n' > "$ART/pc-old-detail.md"
 
 idx="$(_inputs_resolve_stage pc-agent "$PROOT" "$STATE")"
 pw="$(_stage_block_previous_work pc-agent "$STATE" "$PROOT" "$idx" "$TGT")"
 assert_contains "[P1] another stage's summary inline" "$pw" "GATE-SUMMARY: two checks red"
-assert_contains "[P1] another stage's output path" "$pw" "$ART/pc-gate-result.json"
+assert_contains "[P1] another stage's output path" "$pw" "$ART/pc-gate-output.json"
 # #2681: the stage's own summary is listed by its path, not inline — its body
 # only repeats the stage's own records and result.
 assert_contains "[P1] the stage's OWN latest summary, by its path" "$pw" "$ART/pc-agent-summary.md"
 assert_eq "[P1] … and not inline" "0" "$(grep -cF 'AGENT-OWN-SUMMARY' <<< "$pw" || true)"
-assert_contains "[P1] the stage's own output path" "$pw" "$ART/pc-agent-result.json"
+assert_contains "[P1] the stage's own output path" "$pw" "$ART/pc-agent-output.json"
 assert_contains "[P2] an earlier run's output, listed like any other" "$pw" "OLD-RUN-SUMMARY"
 assert_not_contains "[P2] no earlier-run label" "$pw" "earlier run"
 assert_not_contains "[P3] no engine framing" "$pw" "its findings, to answer"
@@ -288,7 +288,7 @@ hooks:
   run: x_run
 outputs:
   - id: pc_err_result
-    path: ${artifact_dir}/pc-err-result.json
+    path: ${artifact_dir}/pc-err-output.json
     type: json
     required: true
     primary: true
@@ -307,7 +307,7 @@ outputs:
 EOF
 zb_test_stage_of "$PROOT/tool/pc-err/manifest.yaml"
 printf 'x_run() { return 0; }\n' > "$PROOT/tool/pc-err/plugin.sh"
-stage_result_write "$ART/pc-err-result.json" fail fixture
+stage_result_write "$ART/pc-err-output.json" fail fixture
 printf 'ERR-SUMMARY\n' > "$ART/pc-err-summary.md"
 printf 'THE-NESTED-STDERR\n' > "$ART/pc-err-stderr.txt"
 _update_stage_status "$STATE/pipeline-state.json" pc-err complete
@@ -326,7 +326,7 @@ sed 's/pc-err/pc-agg/g; s/pc_err/pc_agg/g' "$PROOT/tool/pc-err/manifest.yaml" \
 printf 'x_run() { return 0; }\n' > "$PROOT/tool/pc-agg/plugin.sh"
 awk '/^hooks:/ { print "convergence: gate" } { print }' "$PROOT/tool/pc-gate/manifest.yaml" > "$TEST_TEMP_DIR/g.yaml" \
     && mv "$TEST_TEMP_DIR/g.yaml" "$PROOT/tool/pc-gate/manifest.yaml"
-stage_result_write "$ART/pc-agg-result.json" fail fixture
+stage_result_write "$ART/pc-agg-output.json" fail fixture
 printf 'AGG-SUMMARY\n' > "$ART/pc-agg-summary.md"
 _update_stage_status "$STATE/pipeline-state.json" pc-agg complete
 _TPL_STAGES+=(pc-agg)
@@ -352,7 +352,7 @@ hooks:
   run: x_run
 outputs:
   - id: pc_writer_result
-    path: ${artifact_dir}/pc-writer-result.json
+    path: ${artifact_dir}/pc-writer-output.json
     type: json
     required: true
     primary: true

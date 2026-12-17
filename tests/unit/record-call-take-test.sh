@@ -41,7 +41,7 @@ export ZBUILD_RUN_ID="call-take" ZBUILD_STAGE_TRY=1
 # The run's events file, which the router's redaction writes to.
 mkdir -p "$(dirname "$ZBUILD_EVENTS_JSONL")"; : > "$ZBUILD_EVENTS_JSONL"
 
-A="$TEST_TEMP_DIR/art"; mkdir -p "$A"; REC="$A/design-records.json"; RF="$TEST_TEMP_DIR/reply.txt"
+A="$TEST_TEMP_DIR/art"; mkdir -p "$A"; REC="$A/design-output.json"; RF="$TEST_TEMP_DIR/reply.txt"
 # Design is the caller that passes a reply file and an answers file.
 ST='{"by":"design","prefix":"DS","creates":["finding"]}'
 MSG="$(zb_rec_message engine design "" "" "$REC")"
@@ -70,7 +70,7 @@ _CALL_RC=0
 
 print_test_section "C5: an answer to another stage's routed finding (#2679)"
 source "$REPO_ROOT/scripts/lib/record-file.sh"
-LREC="$A/lens-correctness-records.json"; _jid=""
+LREC="$A/lens-correctness-output.json"; _jid=""
 zb_rec_new_v _jid "$LREC" lens-correctness finding LCCONF 'a missing config file is skipped — ACCEPTED IF: it is refused' \
     '{"type":"finding","severity":"high","introduced":true,"about": "DSSTEP-1", "fix": "design-part","quote":"core/x.sh | x=1"}' > /dev/null
 _FILE_REPLY="" _ANSWER="$_jid: fixed — the config is read now"$'\n\nDSANS5: open — a finding of its own'
@@ -94,11 +94,11 @@ stage_signal_begin _c6_cb
 zb_rec_call_take "$C6REC" "$(zb_rec_message engine design "" "" "$C6REC")" '{"by":"design","prefix":"DS","creates":["finding"]}' "" "the prompt" T1 >/dev/null 2>&1
 printf '%s|%s' "$?" "$_ZB_REC_TAKE_ASK_RC"
 C6
-_c6r="$(REPO_ROOT="$REPO_ROOT" C6N="$_c6n" C6REC="$A/c6-records.json" ZBUILD_RUN_ID=c6 ZBUILD_STAGE_TRY=1 \
+_c6r="$(REPO_ROOT="$REPO_ROOT" C6N="$_c6n" C6REC="$A/c6-output.json" ZBUILD_RUN_ID=c6 ZBUILD_STAGE_TRY=1 \
     ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_JSONL" bash "$_c6" 2>/dev/null)"
 assert_eq "[C6] not asked again after a signal" "1" "$(cat "$_c6n")"
 assert_eq "[C6] ...the take ends rc 4, the call's 130" "4|130" "$_c6r"
-assert_eq "[C6] ...nothing written" "no" "$([[ -e "$A/c6-records.json" ]] && echo yes || echo no)"
+assert_eq "[C6] ...nothing written" "no" "$([[ -e "$A/c6-output.json" ]] && echo yes || echo no)"
 
 print_test_section "C7: a re-ask answered worse leaves the first reply"
 # The stage's hook: a soft problem on every reply it holds.
@@ -106,7 +106,7 @@ _c7_hold() { _ZB_REC_HOLD_OPS="$1"; _ZB_REC_HOLD_HARD=""; _ZB_REC_HOLD_SOFT="DSS
 _n7="$TEST_TEMP_DIR/n7"; printf '0' > "$_n7"
 _route_call_claude() { local n; n=$(( $(cat "$_n7") + 1 )); printf '%s' "$n" > "$_n7"
     if (( n == 1 )); then _ROUTE_RESPONSE=$'DSSOFT: open — the first reply'; else _ROUTE_RESPONSE="prose, not the form"; fi; return 0; }
-REC7="$A/c7-records.json"
+REC7="$A/c7-output.json"
 zb_rec_call_take "$REC7" "$(zb_rec_message engine design "" "" "$REC7")" "$ST" _c7_hold "the prompt" T1 > /dev/null 2>&1; _rc=$?
 assert_eq "[C7] asked again once" "2" "$(cat "$_n7")"
 assert_eq "[C7] ...the first reply is written: rc 0" "0|the first reply" "$_rc|$(jq -r '[.records[]?.text] | join("|")' "$REC7" 2>/dev/null)"

@@ -5,7 +5,7 @@
 # Thin read-out gate: consumes the SHARED test-framework result (the test run
 # from the test stage, #1133) and NEVER re-runs the linter. Reads the `lint`
 # block and maps lint.status → verdict (skipped→skip, fail→fail, pass→pass).
-# Absent file or missing block → skip. Writes verdict to lint-result.json and
+# Absent file or missing block → skip. Writes verdict to lint-gate-output.json and
 # always returns rc=0 (verdict-in-artifact).
 #
 # Hook prefix: lint_gate_
@@ -38,7 +38,7 @@ _lg_emit() { declare -f eb_emit_event >/dev/null 2>&1 && eb_emit_event "$@" || t
 
 # ─── lint_gate_run ────────────────────────────────────────────────────────────
 # Reads the test run (found by content, #2364), maps .lint.status → verdict, emits
-# lint_gate.{pass,fail,skip}, writes lint-result.json. Always rc=0.
+# lint_gate.{pass,fail,skip}, writes lint-gate-output.json. Always rc=0.
 # Args: $1 = stage_id, $2 = state_file
 lint_gate_run() {
     local stage_id="${1:-lint-gate}"; : "$stage_id"
@@ -52,7 +52,7 @@ lint_gate_run() {
     fi
     mkdir -p "$artifacts_dir"
 
-    local result_path="$artifacts_dir/lint-result.json"
+    local result_path="$artifacts_dir/lint-gate-output.json"
     # #2364: the test run that carries a lint block, found by what it carries.
     local results_json
     results_json="$(earlier_test_lint "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"

@@ -89,7 +89,7 @@ _f() { printf '{"accepted_if":"the change no longer does this","trigger":"a call
 _FINDINGS="[$(_f "CODE-FIX the read is unchecked" code),$(_f "TEST-FIX the test sets a value the engine never writes" test)]"
 zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}" "$2"; return 0; }
 _TPL_STAGE_FAIL_ON_lens_correctness="medium high critical" ZBUILD_CURRENT_STAGE=lens-correctness \
-    _review_lens_run_inner correctness "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-correctness.json" "$ART" >/dev/null 2>&1 || true
+    _review_lens_run_inner correctness "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-correctness-output.json" "$ART" >/dev/null 2>&1 || true
 _update_stage_status "$STATE/pipeline-state.json" review_lenses complete
 
 assert_not_contains() {
@@ -133,7 +133,7 @@ print_test_section "F4: design is not shown what test-author's check found (#256
     _TA_REC_LINES=("test"$'\x1f'"DSCMBR-1: the Given says in-progress; the engine writes aborted")
     ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 ZBUILD_CURRENT_STAGE=test-author _ta_records_write "$ART" add
 ) >/dev/null 2>&1
-stage_result_write "$ART/test-author-result.json" unusable "1 finding about its assertions is open" >/dev/null
+stage_result_write "$ART/test-author-output.json" unusable "1 finding about its assertions is open" >/dev/null
 _update_stage_status "$STATE/pipeline-state.json" test-author complete
 assert_not_contains "[F4] design is not shown test-author's check finding" "$(_pw design)" \
     "DSCMBR-1: the Given says in-progress"
@@ -144,10 +144,10 @@ IA="$(_pw issue-acceptance)"
 assert_not_contains "[F5] issue-acceptance is not shown the lens finding the code must fix" "$IA" "CODE-FIX"
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
-_test_write_result "$ART/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+_test_write_result "$ART/test-output.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file":"lib/other.sh","reason":"OTHER-FILE fails: not one of the design test files","points_at":[],"checks":[]}]' >/dev/null 2>&1
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
-ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 _test_records_write test "$ART" "$ART/test-results.json"
+ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 _test_records_write test "$ART" "$ART/test-output.json"
 _update_stage_status "$STATE/pipeline-state.json" test complete
 assert_contains "[F5] build is shown a failing file" "$(_pw build)" "OTHER-FILE fails"
 assert_not_contains "[F5] ...and issue-acceptance is not" "$(_pw issue-acceptance)" "OTHER-FILE fails"
@@ -162,8 +162,8 @@ print_test_section "F7: an unasked part in a test file reaches test-author (#252
 # #2679: issue-acceptance's unasked findings, as its records writer keeps them;
 # the kind each names (test for one in a test file) is issue-acceptance's
 # own rule, tested in tests/unit/issue-acceptance-test.sh UT1.
-zb_rec_new_v _f7 "$ART/issue-acceptance-records.json" issue-acceptance finding IATEST "UNASKED-TEST shown as code" '{"type":"unasked","about": "DSSTEP-1", "fix": "test","quote":"tests/unit/r-test.sh | assert_eq x y"}' >/dev/null
-zb_rec_new_v _f7 "$ART/issue-acceptance-records.json" issue-acceptance finding IACODE "UNASKED_CODE=1" '{"type":"unasked","about": "DSSTEP-1", "fix": "change","quote":"lib/r.sh | UNASKED_CODE=1"}' >/dev/null
+zb_rec_new_v _f7 "$ART/issue-acceptance-output.json" issue-acceptance finding IATEST "UNASKED-TEST shown as code" '{"type":"unasked","about": "DSSTEP-1", "fix": "test","quote":"tests/unit/r-test.sh | assert_eq x y"}' >/dev/null
+zb_rec_new_v _f7 "$ART/issue-acceptance-output.json" issue-acceptance finding IACODE "UNASKED_CODE=1" '{"type":"unasked","about": "DSSTEP-1", "fix": "change","quote":"lib/r.sh | UNASKED_CODE=1"}' >/dev/null
 _update_stage_status "$STATE/pipeline-state.json" issue-acceptance complete
 TA7="$(_pw test-author)"
 assert_contains "[F7] test-author is shown the unasked part in a test file" "$TA7" "UNASKED-TEST shown as code"

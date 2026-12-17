@@ -59,10 +59,10 @@ hooks:
   run: probe_run
 provides:
   role: probe
-  result_contract: 3
+  output: 1
 outputs:
   - id: probe_result
-    path: ${artifact_dir}/probe-result.json
+    path: ${artifact_dir}/probe-output.json
     type: json
     required: true
     primary: true
@@ -81,7 +81,7 @@ probe_run() {
     [[ -n "\${INNER:-}" && "\$1" != inner ]] && \\
         INNER= OUTCOME=timed_out plugin_hook_call "$P" run inner "\$2" >/dev/null 2>&1
     source "$REPO_ROOT/scripts/lib/stage-result.sh"
-    stage_result_write "\$art/probe-result.json" "\${OUTCOME:-pass}" "run \$(( n + 1 ))"
+    stage_result_write "\$art/probe-output.json" "\${OUTCOME:-pass}" "run \$(( n + 1 ))"
     return 0
 }
 PL

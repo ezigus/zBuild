@@ -101,7 +101,7 @@ source "$REPO_ROOT/tests/lib/gh-issue-fake.sh"; _set_gh_mock "an issue" "its bod
 ) >/dev/null 2>&1 || true
 assert_eq "[R4] nothing is restored — the saved history is still fetched and adopted" "fetch adopt " "$(tr '\n' ' ' < "$_calls")"
 assert_contains "[R4] ...and the result says why" \
-    "$(jq -r '.reason // empty' "$_H/state/artifacts/hydrate-result.json" 2>/dev/null)" "--no-resume"
+    "$(jq -r '.reason // empty' "$_H/state/artifacts/hydrate-output.json" 2>/dev/null)" "--no-resume"
 
 print_test_section "R5–R11: design always runs"
 # shellcheck source=../../plugins/agent/design/plugin.sh
@@ -144,13 +144,13 @@ _design_case() {
     zb_test_stage_index "$d/state/stage-inputs.json" "intake_records=$(zb_test_requirements "$d/req" "$(jq -nc --arg g "$goal" '{requirements: [{id: "RQWORK-1", text: $g}]}')")"
     # The prior run's design: its records, where hydrate puts them (#2678).
     ZBUILD_RUN_ID=prior ZBUILD_STAGE_TRY=1 zb_test_design "$ad" $'DSPRIO: proposed — Design (prior): the empty input is refused\ntype: spec\ntag: no-code\nrequirements: RQWORK-1' > /dev/null
-    local _sha; _sha="$(git hash-object "$ad/design-records.json")"
+    local _sha; _sha="$(git hash-object "$ad/design-output.json")"
     [[ -n "$mismatch" ]] && _sha="0000000000000000000000000000000000000000"
-    jq -n --arg sha "$_sha" '{result_contract:3,outcome:"pass",reason:"build-ready",data:{design_sha:$sha}}' > "$rr/artifacts/design-gate-result.json"
-    stage_result_write "$rr/artifacts/spec-coverage-result.json" "$coverage" "x"
+    jq -n --arg sha "$_sha" '{output: 1,outcome:"pass",reason:"build-ready",data:{design_sha:$sha}}' > "$rr/artifacts/design-gate-output.json"
+    stage_result_write "$rr/artifacts/spec-coverage-gate-output.json" "$coverage" "x"
     # $2 set → the prior run ended on an ordinary failed gate.
     if [[ -n "$fault" ]]; then
-        printf '{"result_contract":3,"outcome":"fail","reason":"x"}\n' > "$rr/artifacts/gate-aggregator-result.json"
+        printf '{"output":1,"outcome":"fail","reason":"x"}\n' > "$rr/artifacts/gate-aggregator-output.json"
     fi
     [[ -n "$existing" ]] && ZBUILD_RUN_ID=this ZBUILD_STAGE_TRY=1 zb_test_design "$ad" $'DSTHIS: proposed — Design (this run)\ntype: decision' > /dev/null
     : > "$MODEL_CALLS"; : > "$DESIGN_EVENTS"
@@ -169,7 +169,7 @@ else
 fi
 assert_eq "[R5] ...and the design stage finishes successfully" "0" "$(cat "$TEST_TEMP_DIR/r5/stage-rc" 2>/dev/null)"
 assert_contains "[R5] ...this run's design is the one the model wrote" \
-    "$(jq -r '[.records[].text] | join(" ")' "$TEST_TEMP_DIR/r5/state/artifacts/design-records.json" 2>/dev/null)" "Design (fresh)"
+    "$(jq -r '[.records[].text] | join(" ")' "$TEST_TEMP_DIR/r5/state/artifacts/design-output.json" 2>/dev/null)" "Design (fresh)"
 _r5_prompt="$(tr '\n' ' ' < "$TEST_TEMP_DIR/r5/prompt-seen.txt" 2>/dev/null | tr -s ' ')"
 assert_contains "[R5] ...the prior design reaches the prompt" "$_r5_prompt" "Design (prior)"
 assert_contains "[R5] ...as design's latest design, every claim re-checked against the tree" "$_r5_prompt" "### YOUR DESIGN, AND FINDINGS FOR YOU"
@@ -186,13 +186,13 @@ assert_eq "[R10] when the prior spec-coverage said uncovered (fail), design runs
 assert_eq "[R11] when the gate's pass was for a different design.md, design runs" "1" "$(_design_case r11 "" 1 "Migrate the thing." "" covered yes)"
 
 print_test_section "R12: design's result carries no design_sha"
-# #2369: design-gate's checks are design's own; its result is design-verdict.json.
+# #2369: design-gate's checks are design's own; its result is design-output.json.
 _design_case r12 >/dev/null
 # Vacuity guard: design must have written its result, or "no design_sha" is trivially true.
 assert_eq "[R12] design wrote its result with an outcome" "yes" \
-    "$(jq -r 'if (.outcome // "") != "" then "yes" else "no" end' "$TEST_TEMP_DIR/r12/state/artifacts/design-verdict.json" 2>/dev/null)"
+    "$(jq -r 'if (.outcome // "") != "" then "yes" else "no" end' "$TEST_TEMP_DIR/r12/state/artifacts/design-output.json" 2>/dev/null)"
 assert_eq "[R12] ...and the result has no design_sha" "absent" \
-    "$(jq -r 'if (.data | has("design_sha")) or has("design_sha") then "present" else "absent" end' "$TEST_TEMP_DIR/r12/state/artifacts/design-verdict.json" 2>/dev/null)"
+    "$(jq -r 'if (.data | has("design_sha")) or has("design_sha") then "present" else "absent" end' "$TEST_TEMP_DIR/r12/state/artifacts/design-output.json" 2>/dev/null)"
 
 cleanup_test_env
 print_test_results

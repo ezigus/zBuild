@@ -59,7 +59,7 @@ export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-unclaimed-code}" ZBUILD_STAGE_TRY=1
 # design's own reply path (#2678), written afresh beside <repo>; DF names them.
 _design() {
     local repo="$1" sp r=""; shift
-    DF="$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json"; rm -f "$DF"
+    DF="$TEST_TEMP_DIR/designs/${repo##*/}/design-output.json"; rm -f "$DF"
     for sp in "$@"; do
         r+="DSSPEC: proposed — ${sp#*|}"$'\n'"type: spec"$'\n'"tag: ${sp%%|*}"$'\n'"requirements: RQSPEC-1"
         [[ "${sp%%|*}" == "done" ]] && r+=$'\n'"evidence: tests/a-test.sh | exit 0"
@@ -100,7 +100,7 @@ print_test_section "U4: through the gate"
 _gate() {
     local repo="$1" st="$1/.zbuild-state"
     mkdir -p "$st/artifacts" "$st/events"
-    cp "$DF" "$st/artifacts/design-records.json"
+    cp "$DF" "$st/artifacts/design-output.json"
     zb_test_stage_index "$st/stage-inputs.json" "$st/artifacts"
     : > "$st/events/events.jsonl"
     ( cd "$repo" || exit 1

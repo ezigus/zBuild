@@ -13,7 +13,7 @@ requires:
     - router
 
 provides:
-  result_contract: 3
+  output: 1
   events:
     - test_author.authored
     - test_author.committed

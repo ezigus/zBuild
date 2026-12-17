@@ -90,18 +90,20 @@ _setup_fixture() {
     _F_STATE="$state_dir"
     _F_ARTIFACTS="$artifact_dir"
     _F_SCOPE="$state_dir/scope-manifest.md"
-    _F_DESIGN="$artifact_dir/design-records.json"
+    _F_DESIGN="$artifact_dir/design-output.json"
 }
 
 # _run_design_gate — design's own outcome for this call.
 _run_design_gate() {
-    jq -r '.outcome // "MISSING"' "$_F_ARTIFACTS/design-verdict.json" 2>/dev/null || echo "MISSING"
+    jq -r '.outcome // "MISSING"' "$_F_ARTIFACTS/design-output.json" 2>/dev/null || echo "MISSING"
 }
 
 # ─── SPEC-1..4: out of time, nothing written ─────────────────────────────────
 _setup_fixture t1
 zb_test_design "$_F_ARTIFACTS" $'DSDECI: proposed — the last design\ntype: decision' > /dev/null
-LAST_GOOD="$(cat "$_F_DESIGN")"
+# #2754: its records part; the verdict before it is each try's own.
+_recpart() { jq -c '{by, next, records, answers}' "$_F_DESIGN" 2>/dev/null; }
+LAST_GOOD="$(_recpart)"
 _MOCK_ROUTER_RC=124; _MOCK_WRITE=0
 set +e
 _design_stage_run_inner "$_F_SCOPE" "$_F_ARTIFACTS"
@@ -109,15 +111,15 @@ _rc=$?
 set +e
 
 assert_eq "[SPEC-1] timeout, nothing written → design's records are kept as they were" \
-    "$LAST_GOOD" "$(cat "$_F_DESIGN" 2>/dev/null)"
+    "$LAST_GOOD" "$(_recpart)"
 if [[ "$(_run_design_gate)" != "pass" ]]; then
     assert_pass "[SPEC-1b] design does not pass without a new design"
 else
     assert_fail "[SPEC-1b] design passed with no new design"
 fi
 assert_eq "[SPEC-2] → returns rc=1" "1" "$_rc"
-_sidecar="$_F_ARTIFACTS/design-verdict.json"
-assert_eq "[SPEC-2] → the result is contract 3" "3" "$(jq -r '.result_contract // "MISSING"' "$_sidecar" 2>/dev/null)"
+_sidecar="$_F_ARTIFACTS/design-output.json"
+assert_eq "[SPEC-2] → the result is output version 1 (#2754)" "1" "$(jq -r '.output // "MISSING"' "$_sidecar" 2>/dev/null)"
 assert_eq "[SPEC-2] → its outcome is timed_out (the engine re-runs it)" "timed_out" "$(_run_design_gate)"
 
 _ev_to="$(grep '"plugin.result"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)"
@@ -168,8 +170,8 @@ else
     assert_fail "[SPEC-6] rc=137 → plugin.result reason=router_oom_kill missing" \
         "events: $(cat "$ZBUILD_EVENTS_JSONL")"
 fi
-[[ ! -f "$_F_DESIGN" ]] \
-    && assert_pass "[SPEC-7] rc=137 → no records written" \
+[[ "$(jq -r '(.records // []) | length' "$_F_DESIGN" 2>/dev/null || echo 0)" == 0 ]] \
+    && assert_pass "[SPEC-7] rc=137 → no records written (its verdict only, #2754)" \
     || assert_fail "[SPEC-7] rc=137 → records unexpectedly written"
 
 # ─── SPEC-8: rc=0 with a valid design ────────────────────────────────────────

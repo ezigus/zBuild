@@ -44,7 +44,7 @@ _stub_stage() {
 $fn() {
     local state_dir; state_dir="\$(dirname "\$2")"; mkdir -p "\$state_dir/artifacts"
     source "\$STAGE_RESULT_LIB"
-    stage_result_write "\$state_dir/artifacts/$1-result.json" $3 "$4"
+    stage_result_write "\$state_dir/artifacts/$1-output.json" $3 "$4"
     return $5
 }
 PLUG

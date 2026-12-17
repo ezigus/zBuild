@@ -114,7 +114,7 @@ outputs:
   - id: test_results
     type: file@1
     format: text
-    path: \${artifact_dir}/test-results.json
+    path: \${artifact_dir}/test-output.json
     required: true
   # ADR-055 §9 (#2000): every stage-bound plugin declares one summary.
   - id: test_summary

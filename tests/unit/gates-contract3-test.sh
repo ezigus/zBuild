@@ -2,7 +2,7 @@
 # tests/unit/gates-contract3-test.sh — the gate and housekeeping stages write
 # result contract 3: one outcome from the engine's closed list (#2366, ADR-054 §6).
 #
-#   G1 [change] each manifest declares result_contract 3 and no valid_verdicts
+#   G1 [change] each manifest declares output version 1 (#2754) and no valid_verdicts
 #   G2 [change] lint/coverage/mutation: pass → pass, fail → fail, skip → pass;
 #               no verdict or disposition field; the detail under data
 #   G3 retired with design-gate (#2369: design checks its own design.md and
@@ -30,7 +30,7 @@ done
 
 _v3() {  # _v3 <label> <file> <outcome>
     local f="$2"
-    assert_eq "$1: contract 3" "3" "$(jq -r '.result_contract' "$f" 2>/dev/null)"
+    assert_eq "$1: output version 1 (#2754)" "1" "$(jq -r '.output' "$f" 2>/dev/null)"
     assert_eq "$1: outcome $3" "$3" "$(jq -r '.outcome' "$f" 2>/dev/null)"
     assert_eq "$1: no verdict or disposition" "false" "$(jq 'has("verdict") or has("disposition")' "$f" 2>/dev/null)"
 }
@@ -39,8 +39,8 @@ _mkwork() { local w="$TEST_TEMP_DIR/$1"; mkdir -p "$w/artifacts"; printf '{}\n' 
 print_test_section "G1: manifests"
 for _p in lint-gate coverage-gate mutation-gate hydrate persist teardown; do
     _mf="$REPO_ROOT/plugins/tool/$_p/manifest.yaml"
-    assert_eq "[G1] $_p declares result_contract 3" "3" \
-        "$(awk '/^provides:/{f=1;next} f&&/^[a-zA-Z]/{exit} f&&/result_contract:/{sub(/.*result_contract:[[:space:]]*/,""); print; exit}' "$_mf")"
+    assert_eq "[G1] $_p declares output version 1 (#2754)" "1" \
+        "$(awk '/^provides:/{f=1;next} f&&/^[a-zA-Z]/{exit} f&&/^[[:space:]]+output:[[:space:]]*[0-9]/{sub(/.*output:[[:space:]]*/,""); print; exit}' "$_mf")"
     if grep -q 'valid_verdicts' "$_mf"; then
         assert_fail "[G1] $_p declares no valid_verdicts" "found"
     else
@@ -52,29 +52,29 @@ print_test_section "G2: lint / coverage / mutation"
 for _case in "pass|pass" "fail|fail" "skipped|pass"; do
     IFS='|' read -r _st _want <<< "$_case"
     W="$(_mkwork "lint-$_st")"
-    jq -n --arg s "$_st" '{lint:{status:$s}}' > "$W/artifacts/test-results.json"
+    jq -n --arg s "$_st" '{lint:{status:$s}}' > "$W/artifacts/test-output.json"
     lint_gate_run lint-gate "$W/state.json" >/dev/null 2>&1
-    _v3 "[G2] lint status=$_st" "$W/artifacts/lint-result.json" "$_want"
+    _v3 "[G2] lint status=$_st" "$W/artifacts/lint-gate-output.json" "$_want"
 done
-assert_eq "[G2] lint's status is under data" "skipped" "$(jq -r '.data.status' "$W/artifacts/lint-result.json" 2>/dev/null)"
+assert_eq "[G2] lint's status is under data" "skipped" "$(jq -r '.data.status' "$W/artifacts/lint-gate-output.json" 2>/dev/null)"
 W="$(_mkwork cov-fail)"
-jq -n '{coverage:{status:"measured",pct:10,floor:29}}' > "$W/artifacts/test-results.json"
+jq -n '{coverage:{status:"measured",pct:10,floor:29}}' > "$W/artifacts/test-output.json"
 coverage_gate_run coverage-gate "$W/state.json" >/dev/null 2>&1
-_v3 "[G2] coverage below floor" "$W/artifacts/coverage-result.json" fail
-assert_eq "[G2] coverage's pct is under data" "10" "$(jq -r '.data.pct' "$W/artifacts/coverage-result.json" 2>/dev/null)"
+_v3 "[G2] coverage below floor" "$W/artifacts/coverage-gate-output.json" fail
+assert_eq "[G2] coverage's pct is under data" "10" "$(jq -r '.data.pct' "$W/artifacts/coverage-gate-output.json" 2>/dev/null)"
 W="$(_mkwork cov-none)"
 coverage_gate_run coverage-gate "$W/state.json" >/dev/null 2>&1
-_v3 "[G2] no coverage block" "$W/artifacts/coverage-result.json" pass
+_v3 "[G2] no coverage block" "$W/artifacts/coverage-gate-output.json" pass
 W="$(_mkwork mut-pass)"
-jq -n '{mutation:{status:"measured",score:"10/10",floor:0}}' > "$W/artifacts/test-results.json"
+jq -n '{mutation:{status:"measured",score:"10/10",floor:0}}' > "$W/artifacts/test-output.json"
 mutation_gate_run mutation-gate "$W/state.json" >/dev/null 2>&1
-_v3 "[G2] mutation at floor" "$W/artifacts/mutation-result.json" pass
+_v3 "[G2] mutation at floor" "$W/artifacts/mutation-gate-output.json" pass
 
 print_test_section "G6: teardown"
 W="$(_mkwork td)"
 printf '{"stage_statuses":{}}\n' > "$W/pipeline-state.json"
 ZBUILD_STATE_DIR="$W" ZBUILD_ARTIFACT_DIR="$W/artifacts" teardown_run teardown "$W/pipeline-state.json" >/dev/null 2>&1
-_v3 "[G6] nothing to clean" "$W/artifacts/teardown-result.json" pass
+_v3 "[G6] nothing to clean" "$W/artifacts/release-output.json" pass
 
 cleanup_test_env
 print_test_results

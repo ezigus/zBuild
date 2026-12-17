@@ -46,9 +46,9 @@ export ZBUILD_REPO_ROOT="$R"
 D="$(zb_test_design "$A" $'DSTHNG: proposed — the thing holds on an empty input\ntype: spec\ntag: code\nrequirements: RQTHNG-1\nparts: When: thing runs with --empty\nparts: Then: it exits 1\nparts: Then: it prints nothing')"
 # The implementation, beside the design, where a careless prompt builder would sweep it in.
 printf 'diff --git a/thing b/thing\n+exit 1\n' > "$A/diff.patch"
-printf '{"files_changed_count":3}\n' > "$A/build-summary.json"
+printf '{"files_changed_count":3}\n' > "$A/build-output.json"
 _ta_records_set "$A" add > /dev/null 2>&1
-TR="$(jq -r '[.records[] | select(.kind == "test")][0].id // ""' "$A/test-author-records.json" 2>/dev/null)"
+TR="$(jq -r '[.records[] | select(.kind == "test")][0].id // ""' "$A/test-author-output.json" 2>/dev/null)"
 assert_eq "(fixture) test-author keeps a test record for the test file" "yes" "$([[ -n "$TR" ]] && echo yes || echo no)"
 
 # The model, at the router: it records the prompt and answers with $REPLY.
@@ -65,7 +65,7 @@ assert_eq "[SPEC-2] the prompt carries NO diff" "0" "$(grep -c 'diff --git' "$P"
 assert_eq "[SPEC-2] ...nor the build summary" "0" "$(grep -c 'files_changed_count' "$P" || true)"
 assert_eq "[SPEC-2] a corresponding assertion: no finding" "0|" "$_TA_CHECK_OPEN|$_TA_CHECK_OUTCOME"
 assert_eq "[SPEC-2] ...and the check was judged" "holds" \
-    "$(jq -r --arg i "$TR" '[.answers[] | select(.id == $i and .by == "test-author")][-1].state // ""' "$A/test-author-records.json" 2>/dev/null)"
+    "$(jq -r --arg i "$TR" '[.answers[] | select(.id == $i and .by == "test-author")][-1].state // ""' "$A/test-author-output.json" 2>/dev/null)"
 
 # ── SPEC-3 ───────────────────────────────────────────────────────────────────
 # The file changes: its record moves, and the check judges it again.
@@ -75,7 +75,7 @@ _check "TACHCK: open — DSTHNG-1's second Then is missing: it checks the exit c
 check: corresponds
 about: $TR
 quote: tests/acc-test.sh | assert_eq \"[DSTHNG-1] thing holds\" \"1\" \"\$(thing --empty; echo \$?)\""
-_f3="$(jq -r '.records[] | select(.kind == "finding" and .fields.check == "validator:corresponds") | "\(.state)|\(.fields.about)|\(.text)"' "$A/test-author-records.json" 2>/dev/null)"
+_f3="$(jq -r '.records[] | select(.kind == "finding" and .fields.check == "validator:corresponds") | "\(.state)|\(.fields.about)|\(.text)"' "$A/test-author-output.json" 2>/dev/null)"
 assert_contains "[SPEC-3] a part short of its SPEC is one finding" "$_f3" "open|$TR|"
 assert_contains "[SPEC-3] ...headed with the SPEC, the part and why (#2480)" "$_f3" "DSTHNG-1's second Then is missing: it checks the exit code"
 assert_contains "[SPEC-3] ...marking the part with why and what to do" "$_f3" "ACCEPTED IF: an assertion checks the output is empty"

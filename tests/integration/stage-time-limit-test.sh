@@ -69,10 +69,10 @@ hooks:
   run: sleeper_run
 provides:
   role: sleeper
-  result_contract: 3
+  output: 1
 outputs:
   - id: sleeper_result
-    path: ${artifact_dir}/sleeper-result.json
+    path: ${artifact_dir}/sleeper-output.json
     type: json
     required: true
     primary: true
@@ -87,7 +87,7 @@ sleeper_run() {
         wait
     fi
     source "@RESULT_LIB@"
-    stage_result_write "$art/sleeper-result.json" pass "slept"
+    stage_result_write "$art/sleeper-output.json" pass "slept"
 }
 PL
 sed -i.bak "s|@RESULT_LIB@|$REPO_ROOT/scripts/lib/stage-result.sh|" "$P/plugin.sh"

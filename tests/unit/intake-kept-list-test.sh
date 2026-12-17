@@ -43,7 +43,7 @@ source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
 # #2678: intake keeps its list as records; _LAST is an old requirements.json,
 # which intake never reads (K9).
-_REQ="$ARTIFACT_DIR/intake-records.json"; _LAST="$ARTIFACT_DIR/requirements.json"
+_REQ="$ARTIFACT_DIR/intake-output.json"; _LAST="$ARTIFACT_DIR/requirements.json"
 
 route_to_model() {
     [[ "$2" == *"THE REPOSITORY —"* ]] && { zb_test_repo_holds "$2"; return 0; }   # audit E: the repository check finds every requirement still needed
@@ -64,10 +64,10 @@ _intake() {
     export ZBUILD_ISSUE="$_ZB_ID"
     _test_hydrate_run
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
-    RES="$ARTIFACT_DIR/intake-result.json"; SUM="$(cat "$ARTIFACT_DIR/intake-summary.md" 2>/dev/null)"
+    RES="$ARTIFACT_DIR/intake-output.json"; SUM="$(cat "$ARTIFACT_DIR/intake-summary.md" 2>/dev/null)"
 }
 # A fresh run: no list, and no texts of the issue hydrate kept (audit D2/D3).
-_fresh() { rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json" "$ARTIFACT_DIR/hydrate-records.json"; _RUNNER_ENGINE_SHA="engine-a"; _intake; }
+_fresh() { rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-output.json" "$ARTIFACT_DIR/hydrate-output.json"; _RUNNER_ENGINE_SHA="engine-a"; _intake; }
 
 _BODY=$'1. Print each line once.\n2. Keep the exit code.'
 _set_gh_mock "Make the gate quieter" "$_BODY" 0
@@ -75,11 +75,13 @@ _set_gh_mock "Make the gate quieter" "$_BODY" 0
 # ── K1 ───────────────────────────────────────────────────────────────────────
 _fresh
 assert_eq "[K1] setup: the first run writes the list with its two calls" "2" "$(_calls)"
-_first="$(cat "$ARTIFACT_DIR/intake-records.json" 2>/dev/null)"
+# #2754: its records part; the verdict before it is the try's own.
+_recpart() { jq -c '{by, next, records, answers}' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null; }
+_first="$(_recpart)"
 _ev0="$(_kept_events)"
 _intake
 assert_eq "[K1] a second run on the unchanged issue makes no model call" "0" "$(_calls)"
-assert_eq "[K1] ...and keeps the records exactly as they were" "$_first" "$(cat "$ARTIFACT_DIR/intake-records.json" 2>/dev/null)"
+assert_eq "[K1] ...and keeps the records exactly as they were" "$_first" "$(_recpart)"
 assert_eq "[K1] ...intake passes" "pass" "$(jq -r '.outcome' "$RES" 2>/dev/null)"
 assert_contains "[K1] ...its summary says the list was kept because the issue is unchanged" "$SUM" "kept"
 assert_eq "[K1] ...and nothing was added or removed" "0 0" \
@@ -109,7 +111,7 @@ assert_eq "[K4] another engine makes both calls" "2" "$(_calls)"
 # ── K5 ───────────────────────────────────────────────────────────────────────
 _fresh
 # #2678: what the list was written from is in intake's result.
-jq -c 'del(.data.input_fp)' "$ARTIFACT_DIR/intake-result.json" > "$TEST_TEMP_DIR/r.tmp" && mv "$TEST_TEMP_DIR/r.tmp" "$ARTIFACT_DIR/intake-result.json"
+jq -c 'del(.data.input_fp)' "$ARTIFACT_DIR/intake-output.json" > "$TEST_TEMP_DIR/r.tmp" && mv "$TEST_TEMP_DIR/r.tmp" "$ARTIFACT_DIR/intake-output.json"
 _intake
 assert_eq "[K5] a list with no record of what it was written from makes both calls" "2" "$(_calls)"
 
@@ -138,11 +140,11 @@ _intake
 assert_eq "[K8] the next run on the unchanged issue keeps the list, no model call" "0|pass" "$(_calls)|$(jq -r '.outcome' "$RES" 2>/dev/null)"
 
 # ── K9 ───────────────────────────────────────────────────────────────────────
-rm -f "$ARTIFACT_DIR/intake-records.json"
+rm -f "$ARTIFACT_DIR/intake-output.json"
 printf '%s\n' '{"requirements":[{"id":"RQSTAL-1","text":"an old list'"'"'s requirement"}]}' > "$_LAST"
 _intake
 assert_eq "[K9] an old requirements.json is never read: a fresh list, intake passes" "pass|RQLINE-1 RQCODE-1" \
-    "$(jq -r '.outcome' "$RES" 2>/dev/null)|$(jq -r '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$ARTIFACT_DIR/intake-records.json" 2>/dev/null)"
+    "$(jq -r '.outcome' "$RES" 2>/dev/null)|$(jq -r '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)"
 rm -f "$_LAST"
 
 # ── K10 ──────────────────────────────────────────────────────────────────────
