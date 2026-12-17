@@ -10,7 +10,6 @@
 1978|core/router/route.sh
 558|scripts/lib/artifact-render.sh
 1592|scripts/lib/cleanup.sh
-502|scripts/lib/llm-agent.sh
 793|scripts/release.sh
 602|scripts/run-mutation.sh
 1272|scripts/zbuild
