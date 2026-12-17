@@ -35,7 +35,7 @@ _RL_ROOT="$_ZBUILD_PLUGIN_ROOT"
 source "$_RL_ROOT/core/event-bus/event-bus.sh"
 # shellcheck source=../../../core/router/route.sh
 source "$_RL_ROOT/core/router/route.sh"
-# The CLI fail-fast helpers, and the router rc classes and abort propagation they load.
+# The router rc classes (_router_rc_classify, through router-rc-classify.sh).
 # shellcheck source=../../../scripts/lib/llm-agent.sh
 source "$_RL_ROOT/scripts/lib/llm-agent.sh"
 # shellcheck source=../../../scripts/lib/test-paths.sh

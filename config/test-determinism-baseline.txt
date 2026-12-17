@@ -489,7 +489,6 @@ own-code|tests/integration/build-empty-diff-done-sentinel-test.sh|apply_scope_re
 own-code|tests/integration/stage-errors-log-per-dispatch-test.sh|emit_event() { :; }
 own-code|tests/integration/stage-errors-log-per-dispatch-test.sh|verify_plugin_for_source() { return 0; }
 own-code|tests/integration/stage-errors-log-per-dispatch-test.sh|scan_plugin_outputs() { return 0; }
-own-code|tests/integration/llm-cli-fail-fast-test.sh|emit_event() { return 0; }
 own-code|tests/integration/build-test-cycle-fallthrough-to-review-test.sh|runner_read_stage_reason() { echo ""; }
 own-code|tests/integration/build-test-cycle-fallthrough-to-review-test.sh|zbuild_claim_acquire() { return 0; }
 own-code|tests/integration/acceptance-gate-test.sh|( cd "$repo" && source "$REPO_ROOT/plugins/tool/test/plugin.sh" \

@@ -585,7 +585,6 @@
 0	tests/integration/daemon-workflow-test.sh
 0	tests/integration/hard-kill-sweep-e2e-test.sh
 0	tests/integration/intake-refuse-on-closed-subprocess-test.sh
-0	tests/integration/llm-cli-fail-fast-test.sh
 0	tests/integration/release-tarball-test.sh
 0	tests/integration/release-yml-test.sh
 0	tests/integration/release-yml-version-test.sh

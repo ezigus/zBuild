@@ -22,9 +22,9 @@
 # B6 [guard]  the table: each way a model has mis-copied a quote, written on a
 #             quote: line, reaches the shared quote check whole and is found —
 #             marks, quote marks, escapes, `…`, part of a line, a file in marks
-# B7 [guard]  every prompt that asks for a quote in the block form says how,
-#             and none still shows a one-line `| QUOTE:` form (the calls that
-#             ask for records say it in the record form's one wording:
+# (was B7 — #2681: the last prompt outside the record form that asked for a
+#             quote, unclear.sh's judge block, is gone; every call that asks
+#             for a quote asks in the record form's one wording:
 #             prompt-contract-every-stage-test.sh E7)
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -109,17 +109,6 @@ for _form in "scripts/a.sh | $LN" \
     assert_eq "[B6] found: $_form" "ok" "$(_q6 "$_form")"
 done
 
-print_test_section "B7: every prompt that asks for a quote asks for the block form"
-# #2679: issue-acceptance and the lenses ask for records: E7 covers them.
-_pfs=(scripts/lib/unclear.sh)   # the prompts that still ask for a quote outside the record form
-for _pf in "${_pfs[@]}"; do
-    _pt="$(<"$REPO_ROOT/$_pf")"
-    assert_contains "[B7] $_pf asks for the block form" "${_pt//$'\n'/ }" "A quote: line holds only the"
-    _old_form=""; while IFS= read -r _pl; do
-        [[ "$_pl" =~ ^[[:space:]]*\<[^\>]*\>.*\|\ QUOTE:\ \< || "$_pl" =~ ^[A-Z][A-Za-z]*:.*\|\ QUOTE:\ \< ]] && _old_form+="$_pl"$'\n'
-    done <<< "$_pt"
-    assert_eq "[B7] $_pf shows no one-line | QUOTE: form" "" "$_old_form"
-done
 
 cleanup_test_env
 print_test_results
