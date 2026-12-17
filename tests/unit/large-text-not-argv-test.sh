@@ -18,7 +18,7 @@
 #             (scripts/lib/framework-result.sh _fr_emit_lint)
 # L5 went with the monitor stage (#2680)
 # L6 [change] a stage-io comment renders a stage whose prompt is 1.2 MiB
-#             (core/output/stage-io.sh _stage_io_to_gh_comment)
+#             (core/output/stage-io-dest.sh _stage_io_to_gh_comment)
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"

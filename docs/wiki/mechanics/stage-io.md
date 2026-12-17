@@ -2,7 +2,7 @@
 
 In plain terms: every time a stage runs, zBuild prints an INPUT banner before the action and an OUTPUT banner after, so an operator always knows exactly what went in and what came back.
 
-**Per-stage INPUT/OUTPUT banners emitted through a single chokepoint** (`_stage_io_compose_banner` in `core/output/stage-io.sh`).
+**Per-stage INPUT/OUTPUT banners emitted through a single chokepoint** (`_stage_io_compose_banner` in `core/output/stage-io-render.sh`, loaded by `core/output/stage-io.sh`).
 
 ## persona: field
 

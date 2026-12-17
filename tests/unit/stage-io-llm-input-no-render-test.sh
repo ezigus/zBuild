@@ -26,10 +26,12 @@ setup_test_env "stage-io-llm-input-no-render"
 # _stage_io_to_stdout must NOT contain `render_artifact "$artifact_id" "$input"`.
 STAGE_IO_SH="$REPO_ROOT/core/output/stage-io.sh"
 assert_file_exists "T1: stage-io.sh present" "$STAGE_IO_SH"
+# stage-io is split over core/output/stage-io*.sh (ADR-076): each is read.
+STAGE_IO_FILES=("$REPO_ROOT"/core/output/stage-io*.sh)
 
 # T2: scan for any `render_artifact "$artifact_id" "$input"` or
 # `render_artifact "$_artifact_id" "$input"` (both call-site spellings).
-if grep -E 'render_artifact +"\$_?artifact_id" +"\$input"' "$STAGE_IO_SH" >/dev/null 2>&1; then
+if grep -E 'render_artifact +"\$_?artifact_id" +"\$input"' "${STAGE_IO_FILES[@]}" >/dev/null 2>&1; then
     assert_fail "T2: input-side renderer dispatch must NOT exist (#785)"
 else
     assert_pass "T2: no input-side render_artifact dispatch (#785)"
@@ -37,7 +39,7 @@ fi
 
 # T3: ensure OUTPUT-side dispatch remains intact (regression guard — don't
 # kill the producer-side renderer wiring from #483).
-if grep -E 'render_artifact +"\$_?artifact_id" +"\$output"' "$STAGE_IO_SH" >/dev/null 2>&1; then
+if grep -E 'render_artifact +"\$_?artifact_id" +"\$output"' "${STAGE_IO_FILES[@]}" >/dev/null 2>&1; then
     assert_pass "T3: output-side render_artifact dispatch preserved (#483 regression guard)"
 else
     assert_fail "T3: output-side renderer dispatch missing — regression?"
