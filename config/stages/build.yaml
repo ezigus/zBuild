@@ -14,7 +14,7 @@ takes:
     for: "the change made so far"
 description: |
   Build stage agent. Reads the plan.json artifact produced by the plan stage
-  and invokes the LLM (T2) to produce a diff.patch and build-summary.json.
+  and invokes the LLM (T2) to produce a diff.patch and build-output.json.
   The diff.patch is NEVER applied inside this plugin — it is written as an
   artifact for the downstream test stage to validate and apply.
 
@@ -98,23 +98,16 @@ outputs:
     type: diff.patch@1
     format: patch
     required: true
-  - id: build_summary
+  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # its verdict first, then its records. Its primary output.
+  - id: build_output
     topic: change
-    description: "build's result: its outcome, and what it did about each finding it received"
-    path: "${artifact_dir}/build-summary.json"
-    type: result.json@2
+    description: "build's result: its outcome, and what it did about each finding it received; then build's change record for each design step, its own findings, and its answers to other stages' findings (a not mine naming the kind that must change)"
+    path: "${artifact_dir}/build-output.json"
+    type: stage-output.json@1
     format: json
     required: true
-    # ADR-020 amendment (#507): primary output; .verdict (pass|scope_violation)
-    # drives indicator. Added in build-summary schema_version=3.
     primary: true
-  # #2677 (ADR-077): build's answers to other stages' records.
-  - id: build_records
-    description: "build's change record for each design step, its own findings, and its answers to other stages' findings (a not mine naming the kind that must change)"
-    path: "${artifact_dir}/build-records.json"
-    type: records.json@2
-    format: json
-    required: false
   - id: build_stage_summary
     topic: change
     description: "build's summary of the change, in words"

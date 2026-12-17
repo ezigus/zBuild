@@ -82,7 +82,7 @@ zb_stage_msg_v() {
             [[ "$_zf" == "$_own" ]] && continue
             _zc=""; IFS= read -r -d '' _zc < "$_zf" || true
             _zx="${_zc%"${_zc##*[![:space:]]}"}"
-            [[ "$_zx" == '{"schema":2,'*'}' ]] || { _zany=1; break; }
+            [[ "$_zx" == '{"output":1,'*'}' ]] || { _zany=1; break; }
             for _zk in $_sees; do [[ "$_zc" == *"\"kind\":\"$_zk\""* ]] && { _zany=1; break 2; }; done
             [[ "$_zc" == *'"fix":"'* ]] || continue
             # Split once on each fix (one pass, no process): each part after
@@ -219,7 +219,7 @@ zb_stage_records_only_v() {
 }
 
 # zb_stage_index_records_v <var> [dir...] — the records files the input index
-# names: the outputs their stages declare records.json@2, handed on by the
+# names: the one output file of each stage that creates records, handed on by the
 # dispatch a path a line (ZBUILD_STAGE_RECORDS), each once; a file the index
 # does not list does not exist for the stage. With no index and no list (a
 # stage run by hand), no records, said on stderr: never the folders (D-3,

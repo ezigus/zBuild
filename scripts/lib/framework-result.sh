@@ -3,14 +3,14 @@
 #
 # Generalizes the retired gate's lint/coverage/mutation read-out into reusable
 # functions the `test` stage calls so a single run records suite + lint +
-# coverage + mutation into test-results.json. Later read-out gates then consume
+# coverage + mutation into test-output.json. Later read-out gates then consume
 # ONE result instead of re-running the framework.
 #
 # Generic across targets (ADR-032/033): every command comes from a ZBUILD_*_CMD
 # env var. zBuild's defaults are applied only when the var is UNSET; setting the
 # var to the empty string is an explicit "skip" for a target that lacks that
 # tool. Each function echoes a single JSON object on stdout — never mutates
-# shared state — so callers can fold the blocks into test-results.json.
+# shared state — so callers can fold the blocks into test-output.json.
 #
 # Sourced library: no `set -euo pipefail`.
 

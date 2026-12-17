@@ -95,9 +95,9 @@ _test_default_reason() {
 }
 
 # ─── _test_write_result ───────────────────────────────────────────────────────
-# Writes test-results.json atomically via a temp file (v2 result contract,
-# ADR-054 §5, #1836). Top-level: result_contract, verdict, disposition, reason.
-# Plugin-specific detail lives under data:{}.
+# Writes the verdict of test-output.json, test's one output file (ADR-054 §5,
+# #2754): output, outcome, reason, and every detail under data:{}; its records
+# after it, kept.
 # Usage: _test_write_result <path> <verdict> <disposition> <exit_code> <passed> <failed>
 #                            <test_output> <diff_applied> <test_cmd> [reason]
 #                            [run_mode] [timing_json] [tree_sha]
@@ -187,15 +187,11 @@ _test_write_result() {
                                        "$exit_code_json")"
     fi
 
-    # #507: write via atomic_write (helpers.sh) so the manifest-declared
-    # primary output `test-results.json` passes the atomicity guard test.
-    # #626 + Copilot P2 on #640: stream jq → atomic_write directly with a
-    # subshell-scoped pipefail so large test_output never buffers in a
-    # bash variable. Check the jq-side exit via PIPESTATUS[0]; on failure
-    # write a degenerate-but-valid fallback so the primary artifact always
-    # exists and emit test.result_write.fallback. All jq stderr is
-    # suppressed so internal sanitization failures never leak.
-    jq -n \
+    # #2754 (ADR-054 §6): every detail of the run under data, in test's one
+    # output file — its verdict first, its records kept after it. The run's
+    # output is already held in a bash variable; jq builds the data once.
+    local _tw_data="" _jq_rc=0
+    _tw_data="$(jq -nc \
         --argjson exit_code "$exit_code_json" \
         --argjson passed "$passed_json" \
         --argjson failed "$failed_json" \
@@ -212,13 +208,7 @@ _test_write_result() {
         --arg findings "$findings_json" \
         --arg already "$already_json" \
         '($findings | try fromjson catch []) as $fnd
-        | {
-            test_output: $test_output,
-            run_mode: $run_mode,
-            exit_code: $exit_code
-        }
-        + {
-            data: (
+        | (
                 {
                     exit_code: $exit_code,
                     passed: $passed,
@@ -236,32 +226,16 @@ _test_write_result() {
                 + (if $targeted != "" then (try {targeted: ($targeted | fromjson)} catch {}) else {} end)
                 + (if ($fnd | length) > 0 then {failures: $fnd} else {} end)
                 + (($already | try fromjson catch []) as $af | if ($af | length) > 0 then {already_failing: $af} else {} end)
-            )
-        }' \
-        2>/dev/null \
-      | atomic_write "$path"
-    local _jq_rc="${PIPESTATUS[0]}" _aw_rc="${PIPESTATUS[1]}"
-    (( _aw_rc != 0 )) && _jq_rc="$_aw_rc"
-    (( _jq_rc != 0 )) || stage_result_add "$path" "$outcome" "$reason" 2>/dev/null || _jq_rc=1
+            )' 2>/dev/null)" || _jq_rc=1
+    (( _jq_rc != 0 )) || stage_result_write "$path" "$outcome" "$reason" "$_tw_data" 2>/dev/null || _jq_rc=1
 
     if (( _jq_rc != 0 )); then
-        # #1754: a file still at the path is an earlier round's; it goes first,
-        # so a fallback that cannot be written leaves no result, never a stale one.
-        rm -f "$path" 2>/dev/null || true
-        # Fail-closed: overwrite with a degenerate-but-valid JSON object so
-        # the primary output always parses. Sanitizers already constrained
-        # exit_code_json to {integer, "null"} so %s interpolation is safe.
-        # The top-level mirrors are emitted here too: a consumer cannot tell
-        # which writer produced the artifact, so a fallback that dropped them
-        # would hand `.exit_code` back as null purely because the primary write
-        # failed. Same shape, degenerate values — not a v2-flavoured subset.
-        # run_mode is interpolated raw (no jq --arg here), so constrain it to
-        # the declared tokens rather than trusting the caller's string.
+        # Fail-closed: a degenerate-but-valid verdict, its records kept; when
+        # even that cannot be written, no verdict at all — never a stale one.
         local _fb_run_mode="full"
         case "$run_mode" in targeted|targeted+full) _fb_run_mode="$run_mode" ;; esac
-        printf '{"test_output":"","run_mode":"%s","exit_code":%s,"data":{"exit_code":%s,"passed":null,"failed":null,"test_output":"","diff_applied":false,"test_cmd":"","run_mode":"%s"}}\n' \
-            "$_fb_run_mode" "$exit_code_json" "$exit_code_json" "$_fb_run_mode" | atomic_write "$path" \
-            && stage_result_add "$path" broken "result_write_failed" 2>/dev/null \
+        stage_result_write "$path" broken "result_write_failed" \
+            "$(printf '{"exit_code":%s,"passed":null,"failed":null,"test_output":"","diff_applied":false,"test_cmd":"","run_mode":"%s"}' "$exit_code_json" "$_fb_run_mode")" 2>/dev/null \
             || rm -f "$path" 2>/dev/null || true
         local _fb_result=broken; [[ -f "$path" ]] || _fb_result=absent
         emit_event "test.result_write.fallback" "path=$path" "result=$_fb_result" 2>/dev/null || true

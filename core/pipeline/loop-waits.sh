@@ -15,14 +15,14 @@ declare -F zb_records_seen_run_v >/dev/null 2>&1 || source "$_ZB_LW_ROOT/scripts
 declare -F zb_rec_done_v >/dev/null 2>&1 || source "$_ZB_LW_ROOT/scripts/lib/record-file.sh"
 
 # zb_run_records_files_v <array-var> <plugins_root> <state_dir> — the run's
-# records files: the outputs a stage of the run declares records.json@2, as the
-# input index lists them, that are there — never any file named *-records.json
-# (audit C2). None when the run's stages are unknown.
+# records files: the one output file (stage-output.json@1) of each stage of the
+# run that creates records, as the input index lists them, that are there —
+# never a file found by its name (audit C2; #2754). None when the run's stages are unknown.
 zb_run_records_files_v() {
     local -n _zrf="$1"; local _zrf_id _zrf_p
     _zrf=()
     # No records file at all: nothing to list, and no index built (no process).
-    local -a _zrf_any=("$3"/artifacts/*-records.json)
+    local -a _zrf_any=("$3"/artifacts/*-output.json)
     [[ -e "${_zrf_any[0]}" ]] || return 0
     # Read after the runner exits (a workflow's closing comment), no stage list
     # is given: the run's stages are the ones its state names (D-2 review).
@@ -32,7 +32,7 @@ zb_run_records_files_v() {
     fi
     _inputs_build_producer_index "$2" "$3"
     for _zrf_id in "${!_IR_TYPE[@]}"; do
-        [[ "${_IR_TYPE[$_zrf_id]}" == records.json@2 ]] || continue
+        [[ -n "${_IR_RECORDS[$_zrf_id]:-}" ]] || continue
         while IFS= read -r _zrf_p; do [[ -n "$_zrf_p" && -e "$_zrf_p" ]] && _zrf+=("$_zrf_p"); done <<< "${_IR_PATHS[$_zrf_id]:-}"
     done
     return 0
@@ -43,8 +43,8 @@ zb_run_records_files_v() {
 # stage, "<id> <stage> <stage>…" (an open finding: the stages it is meant for),
 # and _ZB_LW_NOBODY, a line for each open finding no stage of the run can take,
 # "<id> <kind,kind>"; _ZB_LW_OPEN_N and _ZB_LW_ALL_N, how many are open (not
-# done) of all (audit C4). The records files are the run's outputs whose manifest
-# declares records.json@2, as the input index lists them. Rc 1, why in
+# done) of all (audit C4). The records files are the one output files of the
+# run's stages that create records (#2754), as the input index lists them. Rc 1, why in
 # _ZB_LOOP_WAITS_WHY, when the run's stages are unknown (no template) or a file
 # cannot be read — never taken as nothing open.
 _zb_lw_done() {

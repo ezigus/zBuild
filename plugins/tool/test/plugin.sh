@@ -3,7 +3,7 @@
 #
 # Kind: tool  Tier: T0  (NO LLM calls — NEVER call route_to_model)
 # Rsyncs the repo HEAD (which post-#608 contains the committed iter work)
-# into a temp dir, runs the project test suite, and writes test-results.json.
+# into a temp dir, runs the project test suite, and writes test-output.json.
 # Always exits 0; verdict is encoded in the artifact.
 # Wave 12-C (#662) removed the historic `git apply diff.patch` step — see
 # ADR-020 amendment §A; diff.patch is now consumed only by review + audit.
@@ -92,7 +92,7 @@ test_run() {
     state_dir="$(dirname "$state_file")"
     local artifact_dir="${ZBUILD_ARTIFACT_DIR:-${state_dir}/artifacts}"
     local repo_root="${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || echo "$state_dir")}"
-    local output_json="${artifact_dir}/test-results.json"
+    local output_json="${artifact_dir}/test-output.json"
     local test_cmd="${ZBUILD_TEST_CMD:-npm test}"
 
     mkdir -p "$artifact_dir"

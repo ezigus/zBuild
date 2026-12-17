@@ -62,7 +62,7 @@ The quote is checked in that code. ${_rf}"
 # meant for it and the records it sees.
 _ta_msg_v() {
     local -a _tmf=()
-    zb_stage_msg_v "$1" _tmf "" "" "${2%/}/test-author-records.json"
+    zb_stage_msg_v "$1" _tmf "" "" "${2%/}/test-author-output.json"
 }
 
 # _ta_hold <ops> — test-author's rules on its call's reply (the take's hook): its
@@ -107,9 +107,9 @@ _ta_take() {
     local repo="$1" art="${2%/}" msg
     _TA_TAKE_FAIL="" _TA_TAKE_WHY="" _TA_TAKE_NOTES=""
     _ZB_ABOUT_WHY=""
-    _ta_msg_v msg "$art" || { _TA_TAKE_FAIL=broken; _TA_TAKE_WHY="test-author could not read the records it is shown: ${_ZB_ABOUT_WHY:-$art/test-author-records.json}"; return 1; }
-    _TA_HOLD_REC="$art/test-author-records.json"
-    zb_rec_loop_take "$art/test-author-records.json" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"]}" \
+    _ta_msg_v msg "$art" || { _TA_TAKE_FAIL=broken; _TA_TAKE_WHY="test-author could not read the records it is shown: ${_ZB_ABOUT_WHY:-$art/test-author-output.json}"; return 1; }
+    _TA_HOLD_REC="$art/test-author-output.json"
+    zb_rec_loop_take "$art/test-author-output.json" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"]}" \
         _ta_hold "$repo" "$art" "$3" "$4" "$_TA_REPLY_FILE" && { _TA_TAKE_NOTES="${_ZB_REC_TAKE_NOTES%$'\n'}"; return 0; }
     _TA_TAKE_FAIL="$_ZB_LOOP_TAKE_FAIL" _TA_TAKE_WHY="$_ZB_LOOP_TAKE_WHY"
     return 1
@@ -119,8 +119,8 @@ _ta_take() {
 # about, space separated.
 _ta_done_open_v() {
     local -n _tdo="$1"; _tdo=""
-    [[ -s "${2%/}/test-author-records.json" ]] || return 0
-    _tdo="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and .fields.check == "already-done") | .fields.about // empty] | unique | join(" ")' "${2%/}/test-author-records.json" 2>/dev/null)"
+    [[ -s "${2%/}/test-author-output.json" ]] || return 0
+    _tdo="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and .fields.check == "already-done") | .fields.about // empty] | unique | join(" ")' "${2%/}/test-author-output.json" 2>/dev/null)"
 }
 
 # _ta_check <design> <repo> <tier> <art> — the validator above. Sets
@@ -128,7 +128,7 @@ _ta_done_open_v() {
 # broken); _TA_CHECK_UNTESTABLE to the SPECs it says no test can prove; and
 # _TA_CHECK_OPEN to how many of its findings are open.
 _ta_check() {
-    local design="$1" repo="$2" tier="$3" art="${4%/}" rec="${4%/}/test-author-records.json" ids="" vids="" view="" specs="" lines="" msg framed rc=0 t f
+    local design="$1" repo="$2" tier="$3" art="${4%/}" rec="${4%/}/test-author-output.json" ids="" vids="" view="" specs="" lines="" msg framed rc=0 t f
     _TA_CHECK_OUTCOME="" _TA_CHECK_UNTESTABLE="" _TA_CHECK_OPEN=0 _TA_CHECK_RAISED="[]"
     [[ -s "$rec" ]] || return 0
     # The test records it has not judged since their latest change.

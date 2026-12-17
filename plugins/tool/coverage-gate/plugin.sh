@@ -11,7 +11,7 @@
 #   - otherwise                       → pass
 # Floor preference: the `floor` recorded in the test run wins; otherwise
 # ZBUILD_COVERAGE_FLOOR (default 29). Absent file / missing block → skip. Writes
-# verdict to coverage-result.json and always returns rc=0 (verdict-in-artifact).
+# verdict to coverage-gate-output.json and always returns rc=0 (verdict-in-artifact).
 #
 # Hook prefix: coverage_gate_
 # Sourced library: no set -euo pipefail.
@@ -54,7 +54,7 @@ _cg_lt() {
 # ─── coverage_gate_run ────────────────────────────────────────────────────────
 # Resolves test_results from ZBUILD_STAGE_INPUTS when set, otherwise reads
 # the test run (found by content, #2364). Maps the .coverage block → verdict, emits
-# coverage_gate.{pass,fail,skip}, writes coverage-result.json. Always rc=0.
+# coverage_gate.{pass,fail,skip}, writes coverage-gate-output.json. Always rc=0.
 # Args: $1 = stage_id, $2 = state_file
 coverage_gate_run() {
     local stage_id="${1:-coverage-gate}"; : "$stage_id"
@@ -68,7 +68,7 @@ coverage_gate_run() {
     fi
     mkdir -p "$artifacts_dir"
 
-    local result_path="$artifacts_dir/coverage-result.json"
+    local result_path="$artifacts_dir/coverage-gate-output.json"
     # #2364: the test run that carries a coverage block, found by what it carries.
     local results_json
     results_json="$(earlier_test_coverage "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"

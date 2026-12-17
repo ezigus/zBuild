@@ -45,7 +45,7 @@ source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/lib/unsettled.sh"
 # Args: $1 = stage_id, $2 = state_file
 # _pr_open_existing_number <branch> — the number of the open PR for <branch>, or
 # nothing. #2250: any non-numeric answer (a URL, an error line) is "no PR";
-# taking it as a number made `--argjson pr_number` fail and left pr-result.json
+# taking it as a number made `--argjson pr_number` fail and left pr-output.json
 # empty (#1844 run 36969128968).
 _pr_open_existing_number() {
     local n
@@ -104,7 +104,7 @@ pr_open_run() {
     local state_dir; state_dir="$(dirname "$state_file")"
     local artifacts_dir="$state_dir/artifacts"
     local review_json_path=""   # #2364: retired; kept as the inner call's first argument
-    local output_pr_result_json="$artifacts_dir/pr-result.json"
+    local output_pr_result_json="$artifacts_dir/pr-output.json"
     # #2364: a caller reads this stage's result from here, never by its name.
     # shellcheck disable=SC2034  # read by the stage that called this one
     PR_OPEN_RESULT_FILE="$output_pr_result_json"
@@ -439,8 +439,8 @@ _pr_open_run_inner() {
     _PR_OPEN_COMMENTS_REFUSED=""
     [[ "$pr_status" == opened ]] && _pr_open_person_comment "$pr_url" "$issue_num" "$_review_lines" "$_questions"
 
-    # ── Write pr-result.json ──────────────────────────────────────────────────
-    # Write canonical pr-url.txt (ADR-013 artifact) and richer pr-result.json.
+    # ── Write pr-output.json ──────────────────────────────────────────────────
+    # Write canonical pr-url.txt (ADR-013 artifact) and richer pr-output.json.
     # #507: pr-url.txt is the manifest-declared primary output — written via
     # atomic_write to satisfy the primary-output atomicity guard test.
     zb_pr_url_write "$pr_url" "$artifacts_dir/pr-url.txt" || true

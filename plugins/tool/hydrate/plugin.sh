@@ -54,9 +54,9 @@ _hydrate_issue_or_stop() {
         mkdir -p "$1" 2>/dev/null || true
         local _gm="" _grc=0 _gj
         _gj="$(jq -Rsc '{body: .}' <<< "$ZBUILD_GOAL")" || _grc=3
-        (( _grc )) || _gm="$(_hydrate_texts_write "$1/hydrate-records.json" "$_gj" goal 2>&1)" || _grc=$?
+        (( _grc )) || _gm="$(_hydrate_texts_write "$1/hydrate-output.json" "$_gj" goal 2>&1)" || _grc=$?
         (( _grc == 0 )) && { _HYDRATE_READ=1; return 0; }
-        _hydrate_write_result "$1" broken "the run's goal could not be kept in hydrate-records.json (rc $_grc)${_gm:+: ${_gm%%$'\n'*}}" "issue" 0
+        _hydrate_write_result "$1" broken "the run's goal could not be kept in hydrate-output.json (rc $_grc)${_gm:+: ${_gm%%$'\n'*}}" "issue" 0
         return 1
     fi
     _hydrate_issue "$1" "$2" && { [[ -n "$_HYDRATE_PLACEHOLDER" ]] || _HYDRATE_READ=1; return 0; }
@@ -222,7 +222,7 @@ hydrate_run() {
 _hydrate_write_result() {
     local _dir="$1" _verdict="$2" _reason="$3" _status="$4" _count="$5" _src="${6:-}"
     mkdir -p "$_dir" 2>/dev/null || true
-    local _file="$_dir/hydrate-result.json"
+    local _file="$_dir/hydrate-output.json"
     # #2680: the issue's words are hydrate's records, never copied here. The
     # result says whether this run read them (issue_read), so a run whose read
     # failed never goes on with an earlier run's text; a stand-in it made for an

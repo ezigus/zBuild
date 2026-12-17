@@ -2,7 +2,7 @@
 # scripts/lib/stage-previous-records.sh — the records a stage is shown in
 # Previous work (#2677, ADR-077, ADR-067 §8): those of the kinds its manifest
 # sees (records: sees:), from each earlier stage's records file (an output of
-# type records.json@2), one line each. Split from stage-previous-work.sh, which
+# type stage-output.json@1, #2754), one line each. Split from stage-previous-work.sh, which
 # is near 500 lines.
 #
 # Sourced library: no set -euo pipefail.

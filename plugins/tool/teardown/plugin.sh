@@ -190,7 +190,7 @@ teardown_run() {
         _artifacts_dir="${ZBUILD_ARTIFACT_DIR:-$(zbuild_engine_tmpdir)/zbuild-teardown-artifacts}"
     fi
     mkdir -p "$_artifacts_dir"
-    local _result_file="$_artifacts_dir/teardown-result.json"
+    local _result_file="$_artifacts_dir/release-output.json"
 
     local _any_failed=0
     # Per-target outcome array: each entry is a JSON object string.

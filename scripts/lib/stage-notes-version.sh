@@ -41,7 +41,7 @@ _sp_ask_version_v() {
         *.json)
             mapfile -d '' parts < "$p"
             [[ ${#parts[@]} -gt 0 ]] || return 0
-            if [[ ${#parts[@]} -eq 1 && "${parts[0]}" == '{"schema":2,'*'"records":['* ]]; then
+            if [[ ${#parts[@]} -eq 1 && "${parts[0]}" == '{"output":1,'*'"records":['* ]]; then
                 _sp_records_version_v _sav "${parts[0]}"; return 0
             fi
             [[ "${parts[0]}" =~ ^\{\"title\":\"([^\"\\]|\\.)*\",? ]] && parts[0]="{${parts[0]:${#BASH_REMATCH[0]}}"

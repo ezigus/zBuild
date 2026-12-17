@@ -16,7 +16,7 @@ requires:
     - state
 
 provides:
-  result_contract: 3
+  output: 1
 
 state:
   persisted: []

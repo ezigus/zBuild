@@ -96,23 +96,13 @@ personas:
   coverage: quality-assurance
 
 outputs:
-  # #2678 (ADR-077): the design is design's records — the acceptance contract,
-  # the work plan and the wiring are found by what this file holds.
-  - id: design_records
+  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # its verdict first, then its records. Its primary output.
+  - id: design_output
     topic: ask
-    description: "the design as design's records: each decision, each SPEC (its tag, the requirements it covers, its parts), each step (its areas and the SPECs it serves), the wiring, the checks it supersedes; its own findings and questions"
-    path: "${artifact_dir}/design-records.json"
-    type: records.json@2
-    format: json
-    required: true
-  # ADR-054 §5 (#1844): the v2 result file is the primary output, so the engine
-  # reads design's verdict, disposition and reason (a timed-out design is seen
-  # as timed_out, not as "design.md present"). Written on every exit after
-  # the model call (plugin.sh), so it is never stale.
-  - id: design_result
-    description: "design's result: whether its records pass its checks — by script and by its validator — and why not"
-    path: "${artifact_dir}/design-verdict.json"
-    type: result.json@2
+    description: "design's result: whether its records pass its checks — by script and by its validator — and why not; then the design as design's records: each decision, each SPEC (its tag, the requirements it covers, its parts), each step (its areas and the SPECs it serves), the wiring, the checks it supersedes; its own findings and questions"
+    path: "${artifact_dir}/design-output.json"
+    type: stage-output.json@1
     format: json
     required: true
     primary: true

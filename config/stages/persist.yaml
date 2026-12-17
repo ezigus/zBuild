@@ -32,9 +32,12 @@ outputs:
     format: text
     required: false
     errors: true
-  - id: persist_result
-    path: "${artifact_dir}/persist-result.json"
-    type: persist-result.json@1
+  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # its verdict first, then its records. Its primary output.
+  - id: persist_output
+    description: "the stage's verdict"
+    path: "${artifact_dir}/persist-output.json"
+    type: stage-output.json@1
     format: json
     required: true
     primary: true

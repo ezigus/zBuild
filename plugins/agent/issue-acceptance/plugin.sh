@@ -212,7 +212,7 @@ EOF
 _ia_write() {
     local dir="$1" o="$2" r="$3" b="${4:-}"
     mkdir -p "$dir" 2>/dev/null || true
-    stage_result_write "$dir/issue-acceptance-result.json" "$o" "$r" '{}' >/dev/null 2>&1 \
+    stage_result_write "$dir/issue-acceptance-output.json" "$o" "$r" '{}' >/dev/null 2>&1 \
         || _ia_emit "issue_acceptance.result.write_failed" "dir=$dir"
     stage_summary_write "$dir/issue-acceptance-summary.md" "issue-acceptance" "$o" "$r" "${b:-- $r}"
 }
@@ -230,7 +230,7 @@ _ia_finish() {
         | [($p | length), ([$open[] | select(.fields.type == "question")] | length),
            ([$p[] | (if .fields.type == "unasked" then "\(.id) (a part nothing asks for)" else "\(.fields.about // .id) \(.fields.type)" end)] | join(", ")),
            ([$open[] | "- \(.id) \(.fields.type)\(if (.fields.about // "") != "" then " about \(.fields.about)" else "" end): \(rec_words)"] | join("\n"))]
-        | map(tostring | gsub("\u001e"; " ")) | join("\u001e")' "$dir/issue-acceptance-records.json" 2>/dev/null)" || o=""
+        | map(tostring | gsub("\u001e"; " ")) | join("\u001e")' "$dir/issue-acceptance-output.json" 2>/dev/null)" || o=""
     if [[ -n "$o" ]]; then
         n="${o%%$'\x1e'*}"; o="${o#*$'\x1e'}"; q="${o%%$'\x1e'*}"; o="${o#*$'\x1e'}"; [[ "$q" == 0 ]] && q=""
         names="${o%%$'\x1e'*}"; body="${o#*$'\x1e'}"
@@ -282,7 +282,7 @@ issue_acceptance_run() {
     declare -F acceptance_terms_v >/dev/null 2>&1 && acceptance_terms_v terms "$ir_f"
     # #2679 R1: every open requirement and limit, as intake's records, with the
     # stage's own open findings and every answer to them.
-    local rec="$art/issue-acceptance-records.json" reqs="" lims="" msg="" shown=""
+    local rec="$art/issue-acceptance-output.json" reqs="" lims="" msg="" shown=""
     if [[ -n "$req_f" && -s "$req_f" ]]; then
         reqs="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_listed) | .id] | join(" ")' "$req_f" 2>/dev/null)"
         lims="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_open and .fields.limit == true) | .id] | join(" ")' "$req_f" 2>/dev/null)"

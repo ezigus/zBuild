@@ -34,7 +34,7 @@ rsc_row_word_v() {
         return 0
     fi
     _rww="**finished**"; [[ "$_w_v" == failed ]] && _rww="**failed**"
-    _w_rf=("$_w_sd"/artifacts/*-records.json); [[ -e "${_w_rf[0]}" ]] || return 0   # none: no load, no process
+    _w_rf=("$_w_sd"/artifacts/*-output.json); [[ -e "${_w_rf[0]}" ]] || return 0   # none: no load, no process
     declare -F _zb_lw_done >/dev/null 2>&1 || source "$_RSC_ROOT/core/pipeline/loop-waits.sh" 2>/dev/null || return 0
     local _w_root="${ZBUILD_PLUGINS_ROOT:-$_RSC_ROOT/plugins}"
     zb_run_records_files_v _w_rf "$_w_root" "$_w_sd"; (( ${#_w_rf[@]} )) || return 0
@@ -79,7 +79,7 @@ rsc_records_warm() {
 # the run's records (audit C4: a running row counts records, never failing
 # stages); empty when it keeps none or they cannot be read.
 rsc_records_count_v() {
-    local -n _rcv="$1"; local -a rf=("$2"/artifacts/*-records.json)
+    local -n _rcv="$1"; local -a rf=("$2"/artifacts/*-output.json)
     _rcv=""; [[ -e "${rf[0]}" ]] || return 0
     declare -F zb_run_records_count_v >/dev/null 2>&1 || source "$_RSC_ROOT/core/pipeline/loop-waits.sh" 2>/dev/null || return 0
     zb_run_records_count_v _rcv "${ZBUILD_PLUGINS_ROOT:-$_RSC_ROOT/plugins}" "$2" 2>/dev/null || _rcv=""

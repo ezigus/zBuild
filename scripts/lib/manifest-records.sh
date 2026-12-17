@@ -99,8 +99,8 @@ zb_manifest_readers_v() {
 # kinds in <root>/config/records (ADR-077): each kind one of them; a stage that
 # creates records has an id_prefix and its primary output is its one output file,
 # of type stage-output.json@1, named <name>-output.json (its saved copy is found
-# by that name; #2754); no output is of the old types records.json@2 or
-# result.json@2; no key but creates and sees, each
+# by that name; #2754); no output is of a type the one file replaced; no key
+# but creates and sees, each
 # written [kind, kind], and stops_run (true or false; true only on a stage that
 # creates records: findings about them stop the run, #2677 step 4). Prints each problem, naming the manifest; rc 1 when
 # there is one.
@@ -117,7 +117,7 @@ zb_manifest_records_check() {
         _rel="${_m#"$_root"/}"; _in=0; _pre=0; _rout=0; _oid=""; _opath=""; _stop=""; _otype=""; _oprim=""
         while IFS= read -r _l || [[ -n "$_l" ]]; do
             [[ "$_l" =~ ^id_prefix:[[:space:]]*[A-Z] ]] && _pre=1
-            [[ "$_l" =~ ^[[:space:]]+-[[:space:]]+id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _oid="${BASH_REMATCH[1]}"; _opath=""; _otype=""; }
+            [[ "$_l" =~ ^[[:space:]]+-[[:space:]]+id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _oid="${BASH_REMATCH[1]}"; _opath=""; }
             [[ "$_l" =~ ^[[:space:]]+path:[[:space:]]*\"?([^\"[:space:]]*) ]] && _opath="${BASH_REMATCH[1]}"
             # #2754 (ADR-054 §5, ADR-078): a stage's verdict and its records are
             # its one output file, its primary; the two old files are refused.

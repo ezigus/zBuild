@@ -57,7 +57,7 @@ _test_run_inner() {
     # parent-level export would be wiped before the suite runs. Mirrors how
     # ZBUILD_TEST_RED_SET/CHANGED_FILES are re-supplied to the targeted-files
     # helper. The raw log is left as an
-    # artifact; a `timing` summary is folded into test-results.json after the run.
+    # artifact; a `timing` summary is folded into test-output.json after the run.
     local _zbt_timing_log
     _zbt_timing_log="$(dirname "$output_json")/test-timing.log"
     # #2167: the log ACCUMULATES across runs — never rm'd. Each run's rows
@@ -185,7 +185,7 @@ _test_run_inner() {
     # ── Run test command ───────────────────────────────────────────────────────
     # #600 + codex P2 on #604: DO NOT export ZBUILD_TEST_QUIET=1 here. Doing
     # so would quiet the captured raw_output that downstream consumers depend
-    # on (test-results.json::.test_output, _test_emit_failures_summary, and
+    # on (test-output.json::.test_output, _test_emit_failures_summary, and
     # test_assessment's prompt all need per-assertion detail to diagnose
     # failures). ZBUILD_TEST_QUIET stays as a local-dev convenience env var.
     # Banner verbosity is instead controlled by stage_io's tail_lines knob

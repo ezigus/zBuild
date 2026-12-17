@@ -13,7 +13,7 @@ requires:
     - router
 
 provides:
-  result_contract: 3
+  output: 1
   events:
     - issue_acceptance.judged
     # #2304 (ADR-069 §7): the judge could not tell whether a requirement is met.

@@ -19,7 +19,7 @@
 #   --event-prefix <name>   defaults to "numstat" — used as the first dotted
 #                           segment of the truncation event name, e.g.
 #                           "build.numstat.truncated", "review.numstat.truncated".
-#   --full-at <path>        defaults to "build-summary.json" — interpolated
+#   --full-at <path>        defaults to "build-output.json" — interpolated
 #                           into the truncation hint:
 #                             ↪ [<N> more files · full at <path>]
 #
@@ -78,11 +78,11 @@ format_numstat() {
     shift 2
 
     local event_prefix="numstat"
-    local full_at="build-summary.json"
+    local full_at="build-output.json"
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --event-prefix) event_prefix="${2:-numstat}"; shift 2 ;;
-            --full-at)      full_at="${2:-build-summary.json}"; shift 2 ;;
+            --full-at)      full_at="${2:-build-output.json}"; shift 2 ;;
             *) shift ;;
         esac
     done

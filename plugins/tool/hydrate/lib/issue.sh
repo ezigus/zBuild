@@ -15,7 +15,7 @@ source "${BASH_SOURCE[0]%/*}/issue-state.sh"
 source "${BASH_SOURCE[0]%/*}/texts.sh"
 
 # _hydrate_issue <artifacts_dir> <issue> — the issue read and its texts kept in
-# <artifacts_dir>/hydrate-records.json. Sets _HYDRATE_ISSUE_JSON ({title, body})
+# <artifacts_dir>/hydrate-output.json. Sets _HYDRATE_ISSUE_JSON ({title, body})
 # on rc 0, and _HYDRATE_PLACEHOLDER, the stand-in's title, for an offline smoke
 # run's stand-in. Rc 1 with _HYDRATE_ISSUE_OUTCOME and _HYDRATE_ISSUE_WHY set when the
 # issue is closed (misconfigured: the operator's choice), cannot be read
@@ -53,10 +53,10 @@ _hydrate_issue() {
         fi
     fi
     mkdir -p "$art" 2>/dev/null || true
-    rc=0; msg="$(_hydrate_texts_write "$art/hydrate-records.json" "$_HYDRATE_ISSUE_JSON" 2>&1)" || rc=$?
+    rc=0; msg="$(_hydrate_texts_write "$art/hydrate-output.json" "$_HYDRATE_ISSUE_JSON" 2>&1)" || rc=$?
     if (( rc != 0 )); then
         _HYDRATE_ISSUE_OUTCOME=broken
-        _HYDRATE_ISSUE_WHY="the issue's text could not be kept in hydrate-records.json (rc $rc)${msg:+: ${msg%%$'\n'*}}"
+        _HYDRATE_ISSUE_WHY="the issue's text could not be kept in hydrate-output.json (rc $rc)${msg:+: ${msg%%$'\n'*}}"
         return 1
     fi
     return 0

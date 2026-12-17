@@ -48,23 +48,17 @@ open_items_json() {
     # results with their saved times, so one older than this run's start is not
     # this run's — its stage did not run this time.
     local start="$sd/runtime/run-start" _oij_s
-    for f in "$sd"/artifacts/*.json; do
+    for f in "$sd"/artifacts/*-output.json; do
         [[ -s "$f" ]] || continue
         [[ -e "$start" && "$start" -nt "$f" ]] && continue
-        # #2586 (ADR-068 §8): every stage's result, whatever its name — build's
-        # is build-summary.json, the test stage's test-results.json. Read by the
-        # shell: the status comment renders on every tick.
-        if [[ "$f" != *-result.json ]]; then
-            _oij_s=""; IFS= read -r -d '' _oij_s < "$f" || true
-            [[ "$_oij_s" == *'"result_contract"'* ]] || continue
-        fi
         files+=("$f")
     done
     [[ ${#files[@]} -gt 0 ]] || { printf '%s' "$_oij_rec"; return 0; }
     # A result is a check's when it carries a verdict; it is open when that
-    # verdict is not a pass. input_filename names the check: <check>-result.json.
+    # verdict is not a pass. input_filename names the check: <check>-output.json,
+    # every stage's one output file (#2754).
     jq -n -c --argjson rec "$_oij_rec" --arg rst "$_oij_rst" "$_OPEN_ITEMS_JQ_PASSED"'
-        [ inputs as $r | (input_filename | split("/") | last | sub("\\.json$"; "") | sub("-(result|results|summary|verdict)$"; "")) as $c
+        [ inputs as $r | (input_filename | split("/") | last | sub("\\.json$"; "") | sub("-output$"; "")) as $c
           | $r | select(type == "object" and ((.outcome) | type) == "string")
           # #2591 (ADR-054 §6a): a test already failing before this change is
           # open whether or not its result passed.

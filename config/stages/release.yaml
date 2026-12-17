@@ -17,9 +17,12 @@ description: |
   operator who asks for it.
 
 outputs:
-  - id: teardown_result
-    path: "${artifact_dir}/teardown-result.json"
-    type: teardown-result.json@1
+  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # its verdict first, then its records. Its primary output.
+  - id: release_output
+    description: "the stage's verdict"
+    path: "${artifact_dir}/release-output.json"
+    type: stage-output.json@1
     format: json
     required: true
     primary: true

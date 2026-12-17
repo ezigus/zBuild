@@ -18,14 +18,14 @@ zb_ci_handed_v() {
     _zch=""
     _st="$(jq -r '.stage_statuses.pr // empty' "$_s/pipeline-state.json" 2>/dev/null || true)"
     [[ "$_st" == complete ]] || return 1
-    _zch="$(jq -r '.data.handoff // empty' "$_s/artifacts/pr-result.json" 2>/dev/null || true)"
+    _zch="$(jq -r '.data.handoff // empty' "$_s/artifacts/pr-output.json" 2>/dev/null || true)"
     [[ "$_zch" == merge || "$_zch" == open ]] && return 0
     _zch=""; return 1
 }
 # zb_ci_handoff <state_dir> <work_branch> <issue> <output_file> <bundle>
 # — appends handed=, ready= and route= to <output_file>.
 #   handed: THIS run's pr stage completed and handed off (pipeline-state.json is
-#     the run's own; hydrate puts back an earlier run's pr-result.json, never it).
+#     the run's own; hydrate puts back an earlier run's pr-output.json, never it).
 #   ready: handed, the run's state is on origin (the deliver run hydrates it:
 #     origin's state tip is this run's local one), and the work since main is
 #     bundled into <bundle>.

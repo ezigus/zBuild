@@ -32,7 +32,7 @@ _build_trace_read() {
         | "H\t" + (.text | split(" traces to no design step")[0] | gsub("[\t\n]"; " "))' "$1" 2>/dev/null
 }
 _build_trace_check() {
-    local files="$1" repo="${2:-}" f n q msg rec="${artifact_dir:-}/build-records.json"
+    local files="$1" repo="${2:-}" f n q msg rec="${artifact_dir:-}/build-output.json"
     (( ${#_BUILD_STEP_DESC[@]} > 0 )) || return 0
     local -A handed=()
     if [[ -s "$rec" ]]; then

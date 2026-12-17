@@ -63,7 +63,7 @@ _ta_write_result() {
     _data="$(jq -nc --argjson n "${n:-0}" --argjson o "${_owned:-[]}" --argjson t "$_tfh" --arg e "$ends" \
         '{specs_covered: $n, owned_files: $o, testfiles: $t}
          + (if $e == "ends_round" then {ends_round: true} else {} end)')"
-    if ! stage_result_write "$dir/test-author-result.json" "$o" "$r" "$_data"; then
+    if ! stage_result_write "$dir/test-author-output.json" "$o" "$r" "$_data"; then
         _ta_emit "test_author.result.write_failed" "dir=$dir"
     fi
     # The test files and what each covers, for the stages after this one: build

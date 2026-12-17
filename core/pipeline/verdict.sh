@@ -227,7 +227,7 @@ _verdict_parse_result_v() {
 #
 # NB: the version key is `output` (#2754; `result_contract` before), NOT `schema_version`. `schema_version`
 # is already taken and means the ARTIFACT's own schema, independently per artifact
-# type — build-summary.json is at 4 (#602, pinned by build-test.sh). Reusing it
+# type — build-output.json is at 4 (#602, pinned by build-test.sh). Reusing it
 # would read every build summary as a v2 result and fail it for a missing
 # `disposition`; that false positive was caught by the local-vs-CI parity golden.
 #   <prefix>_verdict  raw verdict string ("" when the artifact carries none)
@@ -544,8 +544,8 @@ _verdict_report_from_file() {
     [[ -s "$_p_path" ]] || { printf '{}'; return 0; }
     jq -c '
         def num($x): if ($x|type) == "number" then $x else 0 end;
-        ( .data.changes // (if (.files_changed // null) != null
-              then {files: .files_changed, added: num(.lines_added), removed: num(.lines_removed)}
+        ( .data.changes // (if (.data.files_changed // null) != null
+              then {files: .data.files_changed, added: num(.data.lines_added), removed: num(.data.lines_removed)}
               else null end) ) as $ch
         | ( .data.failed // .failed // null ) as $fl
         | {} + (if ($fl|type) == "number" then {tests: {failed: $fl}} else {} end)

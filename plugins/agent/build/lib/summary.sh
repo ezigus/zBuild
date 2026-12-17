@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# plugins/agent/build/lib/summary.sh — diff stats, numstat, and build-summary.json helpers.
+# plugins/agent/build/lib/summary.sh — diff stats, numstat, and build-output.json helpers.
 # Sourced by plugin.sh after shared libs (numstat-format.sh, etc.) are loaded.
 
 
@@ -55,7 +55,7 @@ _build_format_numstat() {
     local allowed_name="$2"
     format_numstat "$raw" "$allowed_name" \
         --event-prefix "build" \
-        --full-at "build-summary.json"
+        --full-at "build-output.json"
     _BUILD_NUMSTAT_FILES_COUNT="$_NUMSTAT_FILES_COUNT"
     return 0
 }
@@ -158,14 +158,10 @@ _build_write_rate_limited_summary() {
     warn "_build_stage_run_inner: route_to_model_loop rate-limited — writing unavailable summary"
     emit_event "build.aborted" "plugin=build" \
         "reason=router_rate_limited" "iterations=$iters" >/dev/null 2>&1 || true
-    jq -n \
-        --argjson schema_version 4 \
-        --argjson iterations "$iters" \
-        --arg msg "${_ROUTE_LOOP_RATE_LIMIT_MESSAGE:-LLM rate-limited}" \
-        '{"schema_version":$schema_version,"iterations":$iterations,
-          "data":{"rate_limit":{"message":$msg}}}' \
-        | atomic_write "$out" 2>/dev/null \
-        && stage_result_add "$out" rate_limited "router_rate_limited" 2>/dev/null || true
+    # #2754: its detail under data, in its one output file, its records kept.
+    stage_result_write "$out" rate_limited "router_rate_limited" \
+        "$(jq -nc --argjson iterations "$iters" --arg msg "${_ROUTE_LOOP_RATE_LIMIT_MESSAGE:-LLM rate-limited}" \
+            '{schema_version: 4, iterations: $iterations, rate_limit: {message: $msg}}')" 2>/dev/null || true
     git -C "$root" reset -q 2>/dev/null || true
     if declare -F _route_loop_close_final_banner >/dev/null 2>&1; then
         _route_loop_close_final_banner || true
@@ -344,8 +340,10 @@ _build_write_build_summary() {
             || { build_verdict="broken"; _sum_build_reason="$_BUILD_REC_FAIL"; }
     fi
     # shellcheck disable=SC2154  # output_summary_json from the caller's scope
-    [[ "$_sum_out" == "{"* ]] && atomic_write "$output_summary_json" <<< "$_sum_out" \
-        && stage_result_add "$output_summary_json" "$build_verdict" "${_sum_build_reason:-${build_reason:-unknown}}"
+    # #2754 (ADR-054 §6): the summary is build's data, in its one output file,
+    # after its verdict and before its records.
+    [[ "$_sum_out" == "{"* ]] && stage_result_write "$output_summary_json" "$build_verdict" \
+        "${_sum_build_reason:-${build_reason:-unknown}}" "$(jq -c 'del(.data) + (.data // {})' <<< "$_sum_out")"
 }
 
 # ─── _build_restore_authored_testfiles <artifact_dir> <repo_root> ────────────

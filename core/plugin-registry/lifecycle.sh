@@ -74,7 +74,7 @@ scan_plugin_outputs() {
     # ADR-047 §4 capability flag: build legitimately writes a zero-byte diff.patch
     # when a turn changed no code. The exemption is deliberately narrow — it never
     # covers a `primary: true` output, so a stage cannot mask an empty verdict
-    # artifact (e.g. build-summary.json) by declaring the flag in its own manifest.
+    # artifact (e.g. build-output.json) by declaring the flag in its own manifest.
     local empty_diff_ok; yaml_get_v empty_diff_ok "$code" "capabilities.empty_diff_legitimate" 2>/dev/null || true
 
     # Compute substitution roots from state_file.

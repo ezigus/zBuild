@@ -148,18 +148,18 @@ persist_run() {
     local _snap_mode=""
     [[ "$_snapshot" == "saved" ]] && _snap_mode="amend"
     # Loud, for the same reason step 1 is. A silent failure here means
-    # persist-result.json never reaches the branch — which is the exact defect
+    # persist-output.json never reaches the branch — which is the exact defect
     # this ordering was written to fix, just relocated. The verdict is NOT
     # demoted: the push can still succeed and the local copy still carries the
     # truth, so this degrades the record, not the run.
     if ! _artifact_persist_snapshot "$_state_dir" "$_issue" "" "$_snap_mode" >/dev/null 2>&1; then
         emit_event "persist.snapshot.failed" "stage=$_stage_id" "issue=$_issue" \
             "reason=${_ARTIFACT_PERSIST_LAST_REASON:-second snapshot failed}" 2>/dev/null || true
-        warn "persist: result snapshot failed — persist-result.json will not reach the state branch"
+        warn "persist: result snapshot failed — persist-output.json will not reach the state branch"
     fi
 
     # ── 3. Secret gate, before anything leaves the machine ───────────────────
-    # After the write above, so the gate scans persist-result.json too: nothing
+    # After the write above, so the gate scans persist-output.json too: nothing
     # reaches origin unscanned.
     local _finding
     if _finding="$(_persist_scan_artifacts "$_artifacts_dir")"; then
@@ -216,7 +216,7 @@ persist_run() {
 _persist_write_result() {
     local _dir="$1" _verdict="$2" _reason="$3" _snap="$4" _pushed="$5" _ip="${6:-false}"
     mkdir -p "$_dir" 2>/dev/null || true
-    local _file="$_dir/persist-result.json"
+    local _file="$_dir/persist-output.json"
     if ! stage_result_write "$_file" "$_verdict" "${_reason:-no detail}" \
             "$(jq -nc --arg s "$_snap" --argjson p "$_pushed" --argjson ip "$_ip" \
                 '{snapshot: $s, pushed: $p, identity_present: $ip}')"; then

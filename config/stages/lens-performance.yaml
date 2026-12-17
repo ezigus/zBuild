@@ -82,21 +82,15 @@ records:
         fields: [about, fix, quote, unchecked?]
 
 outputs:
-  # #2679 (ADR-077): the result names no topic: the lens's findings are its
-  # records, and go to the stage that creates the kind each names.
-  - id: lens_performance_result
-    description: "one review lens's verdict on the change; its findings are its records"
-    path: "${artifact_dir}/lens-performance.json"
-    type: result.json@2
+  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # its verdict first, then its records. Its primary output.
+  - id: lens_performance_output
+    description: "one review lens's verdict on the change; its findings are its records; then the lens's findings, suspicions and questions, under its own prefix"
+    path: "${artifact_dir}/lens-performance-output.json"
+    type: stage-output.json@1
     format: json
     required: true
     primary: true
-  - id: lens_performance_records
-    description: "the lens's findings, suspicions and questions, under its own prefix"
-    path: "${artifact_dir}/lens-performance-records.json"
-    type: records.json@2
-    format: json
-    required: false
   # ADR-055 §9: this stage's statement of what it DID. required:true —
   # written on every terminal verdict, so absence means something went wrong.
   - id: lens_performance_summary

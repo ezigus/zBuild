@@ -44,7 +44,7 @@ _build_steps_load() {
 # _build_steps_changed_v <var> <art> — the steps (" <n> ") whose version is not
 # the one build's change record was last judged against (#2579 R3).
 _build_steps_changed_v() {
-    local -n _bsc="$1"; local rec="${2%/}/build-records.json" sid v n
+    local -n _bsc="$1"; local rec="${2%/}/build-output.json" sid v n
     _bsc=" "
     [[ -s "$rec" ]] || return 0
     while IFS=$'\x1f' read -r sid v; do

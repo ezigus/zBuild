@@ -85,7 +85,7 @@ ${_rf}"
 # parts and tests it sees. rc 1 when they cannot be read.
 _build_msg_v() {
     local -a _bmf=()
-    zb_stage_msg_v "$1" _bmf "" "" "${2%/}/build-records.json"
+    zb_stage_msg_v "$1" _bmf "" "" "${2%/}/build-output.json"
 }
 
 # _build_hold <ops> — build's rules on its reply (the take's hook). A change
@@ -130,15 +130,15 @@ _build_hold() {
 }
 
 # _build_take <repo> <art> <prompt_file> <tier> — build's reply, held to its
-# rules and written to build-records.json. rc 0; rc 1 with _BUILD_TAKE_FAIL its
+# rules and written to build-output.json. rc 0; rc 1 with _BUILD_TAKE_FAIL its
 # outcome (unusable, broken, or the failed call's) and _BUILD_TAKE_WHY.
 _build_take() {
     local repo="$1" art="${2%/}" msg
     _BUILD_TAKE_FAIL="" _BUILD_TAKE_WHY="" _BUILD_TAKE_NOTES=""
     _ZB_ABOUT_WHY=""
-    _build_msg_v msg "$art" || { _BUILD_TAKE_FAIL=broken; _BUILD_TAKE_WHY="build could not read the records it is shown: ${_ZB_ABOUT_WHY:-$art/build-records.json}"; return 1; }
-    local -x _BUILD_RECF="$art/build-records.json"
-    zb_rec_loop_take "$art/build-records.json" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"change\",\"finding\"],\"edits\":true}" \
+    _build_msg_v msg "$art" || { _BUILD_TAKE_FAIL=broken; _BUILD_TAKE_WHY="build could not read the records it is shown: ${_ZB_ABOUT_WHY:-$art/build-output.json}"; return 1; }
+    local -x _BUILD_RECF="$art/build-output.json"
+    zb_rec_loop_take "$art/build-output.json" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"change\",\"finding\"],\"edits\":true}" \
         _build_hold "$repo" "$art" "$3" "$4" "$_BUILD_REPLY_FILE" && { _BUILD_TAKE_NOTES="${_ZB_REC_TAKE_NOTES%$'\n'}"; return 0; }
     _BUILD_TAKE_FAIL="$_ZB_LOOP_TAKE_FAIL" _BUILD_TAKE_WHY="$_ZB_LOOP_TAKE_WHY"
     return 1

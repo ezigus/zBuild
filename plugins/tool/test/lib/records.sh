@@ -25,7 +25,7 @@ zb_reader_load change; zb_reader_load test; zb_reader_load issue-text
 # _test_records_write <stage> <artifact_dir> <result_json> — the try's failures
 # (the result's data.failures, and _TEST_FP_FINDINGS / _TEST_SLOW_FINDINGS
 # with the file each is about in _TEST_FP_FILES / _TEST_SLOW_FILES) set against
-# <artifact_dir>/test-records.json in one write. Each failure is one record,
+# <artifact_dir>/test-output.json in one write. Each failure is one record,
 # matched by its file (or id), its check and, for a check text a file prints more than
 # once, which of them it is: one no record holds is new; one held keeps its id
 # and its why (quote) is the current one; a closed one is raised anew. A record
@@ -44,7 +44,7 @@ zb_reader_load change; zb_reader_load test; zb_reader_load issue-text
 # closed only on a try the check ran on (_TEST_AG_RAN=1). Rc of the write; a
 # try with nothing to change writes nothing.
 _test_records_write() {
-    local stage="$1" art="$2" out="$3" rec="$2/test-records.json" ops _i
+    local stage="$1" art="$2" out="$3" rec="$2/test-output.json" ops _i
     local own="" fpchk="" slowtimed="" _f; local -a cur=(--arg cur '{}')
     # Its ids start with the prefix of the stage it writes for (ADR-078).
     local _tsf="" _tpx=""; zb_stage_file_of_v _tsf "$stage"; zb_id_prefix_v _tpx "$_tsf"

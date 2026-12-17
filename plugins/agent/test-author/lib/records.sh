@@ -29,7 +29,7 @@ source "${BASH_SOURCE[0]%/*}/reply.sh"
 # _ta_records_write <artifact_dir> <all|add|none> — the try's own findings
 # (_TA_REC_LINES, each `<who fixes> US <text>`; a before-run one names its file
 # in _TA_REC_FILE[<text>])
-# set against <artifact_dir>/test-author-records.json in one write. Its records
+# set against <artifact_dir>/test-author-output.json in one write. Its records
 # take their own code (<prefix>REC), never the one its routed outputs number
 # from. A finding no record holds is new (matched by its text, a before-run
 # one without the log tail it ends with); one held keeps
@@ -43,7 +43,7 @@ source "${BASH_SOURCE[0]%/*}/reply.sh"
 # naming test-author itself names no one. Rc of the write; a try with nothing
 # to change writes nothing.
 _ta_records_write() {
-    local art="${1%/}" scope="${2:-none}" rec="${1%/}/test-author-records.json" a k l lines="" ran=""
+    local art="${1%/}" scope="${2:-none}" rec="${1%/}/test-author-output.json" a k l lines="" ran=""
     local -a cur=(--arg cur '')
     local code="${_TA_FCODE:-TAFND}"; code="${code:0:2}REC"
     if [[ -e "$rec" && ( ! -f "$rec" || ! -r "$rec" || ! -s "$rec" ) ]]; then
@@ -171,9 +171,9 @@ _ta_test_items_v() {
 # it was (an open finding is not closed by silence). Read by one jq.
 _ta_records_open_files_v() {
     local -n _tof="$1"; _tof=""
-    [[ -s "${2%/}/test-author-records.json" ]] || return 0
+    [[ -s "${2%/}/test-author-output.json" ]] || return 0
     _tof="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and .state == rec_initial and .fields.check == "before-run") | .fields.files[0] // empty] | unique | .[]' \
-        "${2%/}/test-author-records.json" 2>/dev/null)"$'\n'
+        "${2%/}/test-author-output.json" 2>/dev/null)"$'\n'
 }
 
 # _ta_records_set <artifact_dir> <all|add|none> [who-fixes] [findings] — the
@@ -199,6 +199,6 @@ _ta_records_set() {
         # shellcheck source=../../../../scripts/lib/record-render.sh
         source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
     }
-    _TA_REC_FAIL="$(zb_rec_status_line "$_rc" "${1%/}/test-author-records.json" test-author "$_msg")"
+    _TA_REC_FAIL="$(zb_rec_status_line "$_rc" "${1%/}/test-author-output.json" test-author "$_msg")"
     return 1
 }

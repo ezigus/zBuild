@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # scripts/lib/lint-output-types.sh — the engine's standard output types
 # (config/output-types.json, ADR-077) as manifests and stage files declare
-# them: every output names a type, and only a stage's primary output is its
-# result (result.json@2). An output of any other type is not the engine's
+# them: every output names a type, and only a stage's primary output is its one
+# output file (stage-output.json@1: its verdict, then its records; #2754). An output of any other type is not the engine's
 # concern (audit F24/D8): it is kept as an artifact, unchecked. The check
 # names types, never a stage.
 #
 # Usage: bash scripts/lib/lint-output-types.sh [repo_root]
-# Exit:  0 clean; 1 an output with no type, or a result.json@2 not primary.
+# Exit:  0 clean; 1 an output with no type, or a stage-output.json@1 not primary.
 set -euo pipefail
 
 ROOT="${1:-$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)}"
@@ -31,8 +31,8 @@ for m in "$ROOT"/config/stages/*.yaml "$ROOT"/plugins/*/*/manifest.yaml; do
             _fail "$rel: ${oid:-an output} declares no type: give it a standard type (config/output-types.json)"
             continue
         fi
-        if [[ "$t" == result.json@2 && "$_pr" != true ]]; then
-            _fail "$rel: ${oid:-an output} is of type result.json@2 but is not the stage's primary output: a stage has one result"
+        if [[ "$t" == stage-output.json@1 && "$_pr" != true ]]; then
+            _fail "$rel: ${oid:-an output} is of type stage-output.json@1 but is not the stage's primary output: a stage has one output file"
         fi
     done <<< "$rows"
 done

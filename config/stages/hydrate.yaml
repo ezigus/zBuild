@@ -61,13 +61,6 @@ records:
         fields: [form, parts]
 
 outputs:
-  # Audit D2/D3: the issue's texts, as hydrate's records.
-  - id: hydrate_records
-    description: "the issue's title and body, each version an issue-text record split into parts"
-    path: "${artifact_dir}/hydrate-records.json"
-    type: records.json@2
-    format: json
-    required: false
   # #2183: this stage's error channel — whatever its subprocesses said when
   # they failed. Published to the other stages' prompts (bounded) when this
   # stage's verdict is a failure; git/network failures while restoring prior artifacts.
@@ -77,15 +70,18 @@ outputs:
     format: text
     required: false
     errors: true
-  - id: hydrate_result
-    path: "${artifact_dir}/hydrate-result.json"
-    type: hydrate-result.json@1
+  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # its verdict first, then its records. Its primary output.
+  - id: hydrate_output
+    description: "the issue's title and body, each version an issue-text record split into parts"
+    path: "${artifact_dir}/hydrate-output.json"
+    type: stage-output.json@1
     format: json
     required: true
     primary: true
     # ADR-020: this stage IS in the flow, so its declared output is checked for
     # a consumer — unlike release/persist, which are always-run and never in
-    # `flow:`. hydrate-result.json is a REPORT: what was restored and from
+    # `flow:`. hydrate-output.json is a REPORT: what was restored and from
     # where. Nothing downstream reads it, and nothing should — the restored
     # ARTIFACTS are the real product, and stages reach those in their live
     # places, under Previous work, not through this file.

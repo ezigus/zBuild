@@ -162,7 +162,7 @@ earlier_design_records() {
     _eo_candidates_v _edr_all "$@"
     for f in ${_edr_all[@]+"${_edr_all[@]}"}; do [[ "$f" == *.json && -f "$f" && -s "$f" ]] && _edr_js+=("$f"); done
     [[ ${#_edr_js[@]} -gt 0 ]] || return 1
-    out="$(grep -lE '^\{"schema":2,.*\{"id":"[A-Z][A-Z0-9]*-[0-9]+","kind":"design-part"' "${_edr_js[@]}" 2>/dev/null)" || true
+    out="$(grep -lE '^\{"output":1,.*\{"id":"[A-Z][A-Z0-9]*-[0-9]+","kind":"design-part"' "${_edr_js[@]}" 2>/dev/null)" || true
     [[ -n "$out" ]] || return 1
     printf '%s\n' "${out%%$'\n'*}"
 }

@@ -64,3 +64,22 @@ stage_result_write() {
         printf '%s\n' "$json" > "$path"
     fi
 }
+
+# stage_result_add <path> <outcome> <reason>
+# Sets the verdict of the stage's one output file already at <path>, keeping its
+# data and its records (#2754): for a stage that writes its data before it
+# knows its verdict. rc 1 when there is no file there or it is not one JSON
+# object.
+stage_result_add() {
+    local path="${1-}" head merged
+    [[ -s "$path" ]] || { printf 'stage_result_add: nothing at %s\n' "$path" >&2; return 1; }
+    head="$(_stage_result_json "${2-}" "${3-}")" || return 1
+    merged="$(jq -c --argjson h "$head" \
+        'if type != "object" then error("not an object") else $h + (if has("data") then {data} else {} end) + del(.output, .outcome, .reason, .data) end' "$path" 2>/dev/null)" \
+        || { printf 'stage_result_add: %s is not one JSON object\n' "$path" >&2; return 1; }
+    if declare -F atomic_write >/dev/null 2>&1; then
+        atomic_write "$path" <<< "$merged"
+    else
+        printf '%s\n' "$merged" > "$path"
+    fi
+}

@@ -4,7 +4,7 @@
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 #
 # Stage: pr (ADR-013 T2, ADR-018 Pattern 1 — one-shot)
-# Produces: pr-result.json (the v2 result; primary, ADR-054 §5), pr-url.txt
+# Produces: pr-output.json (the v2 result; primary, ADR-054 §5), pr-url.txt
 #
 # Lifecycle:
 #   pr_stage_run        — derive paths, delegate to _pr_stage_run_inner
@@ -47,7 +47,7 @@ _pr_delivery_write_result() {
     local _draft="${_TPL_PR_DRAFT:-false}"
     [[ "$_draft" == "true" ]] || _draft="false"
     [[ -z "$_out_dir" ]] && return 1
-    stage_result_write "${_out_dir}/pr-result.json" "$_outcome" "$_reason" \
+    stage_result_write "${_out_dir}/pr-output.json" "$_outcome" "$_reason" \
         "$(jq -nc --arg pr_url "$_pr_url" --argjson draft "$_draft" \
             --arg branch "${ZBUILD_BRANCH:-unknown}" --arg handoff "$_handoff" \
             '{branch:$branch, pr_url:$pr_url, draft:$draft} + (if $handoff != "" then {handoff:$handoff} else {} end)')"
@@ -145,7 +145,7 @@ _pr_stage_run_inner() {
     mkdir -p "$artifacts_dir"
     _PR_DELIVERY_ARTIFACTS_DIR="$artifacts_dir"
     local pr_url_out="$artifacts_dir/pr-url.txt"
-    local pr_result_out="$artifacts_dir/pr-result.json"
+    local pr_result_out="$artifacts_dir/pr-output.json"
 
     local _policy="${_TPL_MERGE_POLICY:-auto_unless_flagged}"
 

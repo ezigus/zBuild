@@ -192,7 +192,7 @@ _cycle_apply_feedback() {
 
     # ADR-034 / #846: wire targeted-test artifacts for the next iter's test stage.
     # ZBUILD_TEST_RED_SET  → path to test-red-set.json from the just-completed run.
-    # ZBUILD_TEST_CHANGED_FILES → comma-separated files_changed[] from build-summary.json.
+    # ZBUILD_TEST_CHANGED_FILES → comma-separated files_changed[] from build-output.json.
     # Both are exported (or unset when absent) so _test_run_inner on iter N+1 can
     # build the targeted set without querying the state dir itself.
     local _tr_red_set="$state_dir/artifacts/test-red-set.json"

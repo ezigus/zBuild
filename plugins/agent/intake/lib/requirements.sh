@@ -158,12 +158,12 @@ _intake_requirements_take() {
 }
 
 # _intake_write_requirements <artifact_dir> <issue_json> <texts_file> — the requirements,
-# kept as intake's records (<artifact_dir>/intake-records.json, #2678). rc 1
+# kept as intake's records (<artifact_dir>/intake-output.json, #2678). rc 1
 # when they cannot be written; _INTAKE_REQ_OUTCOME then says why (broken: a
 # records write, in the library's words).
 _intake_write_requirements() {
     local art="${1:-}"
     [[ -n "$art" ]] || return 1
     _IREQ_ERR="${art%/*}/runtime/intake-take.err"; [[ -d "${_IREQ_ERR%/*}" ]] || _IREQ_ERR=/dev/null
-    _intake_requirements_take "${2:-}" "$art/intake-records.json" "${3:-}"
+    _intake_requirements_take "${2:-}" "$art/intake-output.json" "${3:-}"
 }

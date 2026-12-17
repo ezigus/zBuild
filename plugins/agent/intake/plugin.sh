@@ -64,7 +64,7 @@ _intake_pass_summary_write() {
 _intake_write_result() {
     local art_dir="$1" outcome="$2" reason="$3" data_json="${4:-}"
     if [[ -z "$art_dir" ]]; then
-        error "intake: ZBUILD_ARTIFACT_DIR is not set — the engine gave intake nowhere to write intake-result.json"
+        error "intake: ZBUILD_ARTIFACT_DIR is not set — the engine gave intake nowhere to write intake-output.json"
         return 1
     fi
     # #2678: a try that ends before its check judged the list keeps what the
@@ -81,9 +81,9 @@ _intake_write_result() {
             '. + (($p // {}) | {input_fp, terms, issue_ids} | with_entries(select(.value != null)))' \
             <<< "$data_json" 2>/dev/null || printf '%s' "$data_json")"
     fi
-    stage_result_write "$art_dir/intake-result.json" "$outcome" "$reason" "$data_json" \
+    stage_result_write "$art_dir/intake-output.json" "$outcome" "$reason" "$data_json" \
         && _INTAKE_RESULT_VERDICT="$outcome" && return 0
-    error "intake: could not write $art_dir/intake-result.json"
+    error "intake: could not write $art_dir/intake-output.json"
     return 1
 }
 
@@ -119,7 +119,7 @@ _intake_result_data_v() {
 # Reads: ZBUILD_GOAL (env), ZBUILD_ISSUE (env, optional)
 # Writes: $(dirname $state_file)/scope-manifest.md
 #         $(dirname $state_file)/intake.md
-#         $ZBUILD_ARTIFACT_DIR/intake-result.json (every exit path)
+#         $ZBUILD_ARTIFACT_DIR/intake-output.json (every exit path)
 intake_run() {
     # The signal guard spans the whole stage and is ended on every return, so
     # the caller's own TERM/INT handlers come back (#2225 stage-signal).
@@ -151,8 +151,8 @@ _intake_run_inner() {
     # #2678: the list is intake's records, its input_fp, terms and issue ids
     # its last result's.
     _INTAKE_PREV_META="{}" _INTAKE_PREV_FP=""
-    if [[ -n "$_art" && -s "$_art/intake-records.json" && -s "$_art/intake-result.json" ]]; then
-        _INTAKE_PREV_META="$(jq -c '.data // {} | {input_fp, terms, issue_ids} | with_entries(select(.value != null))' "$_art/intake-result.json" 2>/dev/null)" || _INTAKE_PREV_META="{}"
+    if [[ -n "$_art" && -s "$_art/intake-output.json" && -s "$_art/intake-output.json" ]]; then
+        _INTAKE_PREV_META="$(jq -c '.data // {} | {input_fp, terms, issue_ids} | with_entries(select(.value != null))' "$_art/intake-output.json" 2>/dev/null)" || _INTAKE_PREV_META="{}"
         [[ -n "$_INTAKE_PREV_META" ]] || _INTAKE_PREV_META="{}"
         [[ "$_INTAKE_PREV_META" =~ \"input_fp\":\"([^\"]*)\" ]] && _INTAKE_PREV_FP="${BASH_REMATCH[1]}"
     fi
@@ -269,14 +269,14 @@ _intake_run_inner() {
                 "the issue's requirements could not be written ($_INTAKE_REQ_OUTCOME)" ""
             return 1
         fi
-        warn "intake_run: could not write $_art/intake-records.json — later stages judge the issue text alone"
+        warn "intake_run: could not write $_art/intake-output.json — later stages judge the issue text alone"
     elif [[ -n "$fetched_ok" && -n "$_art" ]]; then
         _req_written=1
     elif [[ -z "$issue" || "$issue" == 0 ]] && [[ -n "$_art" ]]; then
         # A --goal run: hydrate keeps the goal as the run's text; intake states
         # holds on it, so the loop does not wait on intake again (audit D2/D3).
         _intake_texts="$(earlier_issue_texts_file 2>/dev/null)" || _intake_texts=""
-        if ! _ireq_texts_hold "$_art/intake-records.json" "$_intake_texts"; then
+        if ! _ireq_texts_hold "$_art/intake-output.json" "$_intake_texts"; then
             _intake_write_result "$_art" "${_INTAKE_REQ_OUTCOME:-broken}" "the run's goal could not be taken in: ${_INTAKE_REQ_WHY:-its holds were not written}" "{}" || true
             return 1
         fi
@@ -286,7 +286,7 @@ _intake_run_inner() {
     # issue's list, or a goal run's text whole. Its findings stop the run by
     # the standard rule (intake's records stop it).
     if [[ -n "$_art" && ( -n "$_req_written" || -z "$issue" || "$issue" == 0 ) ]]; then
-        if ! _intake_repo_check "$_art/intake-records.json" "$_intake_texts"; then
+        if ! _intake_repo_check "$_art/intake-output.json" "$_intake_texts"; then
             _intake_write_result "$_art" "$_INTAKE_REPO_OUTCOME" "the issue was not checked against the repository: $_INTAKE_REPO_REASON" "{}" || true
             stage_summary_write "${_intake_art:+$_intake_art/intake-summary.md}" "intake" "error" \
                 "the issue was not checked against the repository ($_INTAKE_REPO_OUTCOME)" ""
@@ -333,7 +333,7 @@ _intake_run_inner() {
         "took in the goal for issue #$issue: ${_title_line:0:60}" \
         "$_ir_data" || return 1
     _intake_pass_summary_write "${_intake_art:+$_intake_art/intake-summary.md}" "$issue" \
-        "${_req_written:+$_art/intake-records.json}" "$_chg_md" "${_title_line:0:60}"
+        "${_req_written:+$_art/intake-output.json}" "$_chg_md" "${_title_line:0:60}"
     emit_event "plugin.result" "plugin=intake" \
         "goal_len=${#sanitized}" \
         "platform_count=${#platforms[@]}"
