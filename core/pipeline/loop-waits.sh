@@ -31,8 +31,11 @@ zb_run_records_files_v() {
         ZBUILD_INPUTS_FLOW="$(jq -r '.stage_statuses // {} | keys | join(" ")' "$3/pipeline-state.json" 2>/dev/null)" || ZBUILD_INPUTS_FLOW=""
     fi
     _inputs_build_producer_index "$2" "$3"
-    # The flow's order (the index's), never a hash's: the same on every bash.
-    for _zrf_id in ${_IR_ORDER[@]+"${_IR_ORDER[@]}"}; do
+    # The flow's order (the index's, nearest stage first, walked back), never a
+    # hash's: the same on every bash.
+    local _zrf_i
+    for (( _zrf_i = ${#_IR_ORDER[@]} - 1; _zrf_i >= 0; _zrf_i-- )); do
+        _zrf_id="${_IR_ORDER[_zrf_i]}"
         [[ -n "${_IR_RECOUT[$_zrf_id]:-}" ]] || continue
         while IFS= read -r _zrf_p; do [[ -n "$_zrf_p" && -e "$_zrf_p" ]] && ! _inputs_verdict_only "$_zrf_p" && _zrf+=("$_zrf_p"); done <<< "${_IR_PATHS[$_zrf_id]:-}"
     done
