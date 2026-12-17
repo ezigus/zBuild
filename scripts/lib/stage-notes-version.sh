@@ -8,7 +8,8 @@
 # a records file by its records as they stand (_sp_records_version_v).
 # Results, summaries, prose (the issue text, a design's reasoning) and drafts do
 # not count: they change when the ask does not (#2681: no document holds an
-# acceptance block; design's parts are its records). Each is a fingerprint taken by the shell (digest.sh): no program, and a
+# acceptance block; design's parts are its records).
+# Each is a fingerprint taken by the shell (digest.sh): no program, and a
 # restored file's time says nothing.
 #
 # The record sits beside the notes (<notes>.asked, saved and restored with
