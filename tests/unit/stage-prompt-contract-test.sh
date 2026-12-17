@@ -23,7 +23,8 @@
 #   F2 [change]: without them: no intent stated, zBuild's default rules from the
 #                install, no guidance section; a docs/VISION.md is not read
 #   P1 [change]: Previous work lists the latest output of every stage that has
-#                run, including the stage's own, with its summary inline
+#                run, including the stage's own, with its summary inline (a
+#                stage's own summary by its path only, #2681)
 #   P2 [change]: a stage's output from an earlier run is listed like any other
 #   P3 [change]: no engine framing ("its findings, to answer") and no stage is
 #                dropped to fit a total size
@@ -233,7 +234,10 @@ idx="$(_inputs_resolve_stage pc-agent "$PROOT" "$STATE")"
 pw="$(_stage_block_previous_work pc-agent "$STATE" "$PROOT" "$idx" "$TGT")"
 assert_contains "[P1] another stage's summary inline" "$pw" "GATE-SUMMARY: two checks red"
 assert_contains "[P1] another stage's output path" "$pw" "$ART/pc-gate-result.json"
-assert_contains "[P1] the stage's OWN latest summary" "$pw" "AGENT-OWN-SUMMARY"
+# #2681: the stage's own summary is listed by its path, not inline — its body
+# only repeats the stage's own records and result.
+assert_contains "[P1] the stage's OWN latest summary, by its path" "$pw" "$ART/pc-agent-summary.md"
+assert_eq "[P1] … and not inline" "0" "$(grep -cF 'AGENT-OWN-SUMMARY' <<< "$pw" || true)"
 assert_contains "[P1] the stage's own output path" "$pw" "$ART/pc-agent-result.json"
 assert_contains "[P2] an earlier run's output, listed like any other" "$pw" "OLD-RUN-SUMMARY"
 assert_not_contains "[P2] no earlier-run label" "$pw" "earlier run"
