@@ -66,25 +66,37 @@ print_test_section "H8: fixed is for what the stage changed this round (#2627)"
 _forms=""; zb_record_answer_form_v _forms finding
 assert_contains "[H8] fixed is for what the stage changed in this round, in any try" "$_forms" "Answer fixed for what this stage changed for it in this round, in this try or an earlier one"
 assert_contains "[H8] ...and an earlier try's change is said to be one" "$_forms" "when an earlier try made the change, say so"
-assert_contains "[H8] already right is wrong, and why" "$_forms" "If the finding needs no change because your output is already right, answer wrong, and say why."
-assert_contains "[H8] someone else's is not-mine, and who" "$_forms" "If someone else must change something, answer not-mine, and say who."
+# #2681 correctness lens: a wrong answer sends a finding back to its raiser
+# alone (config/records/finding.json repoints only not-mine), so a finding that
+# holds but needs another kind's change is not-mine with that kind on fix:,
+# never wrong because "your output is already right".
+assert_contains "[H8] needs no change anywhere is wrong, and why" "$_forms" "If the finding needs no change anywhere, answer wrong, and say why."
+assert_contains "[H8] another kind's change is not-mine, with that kind on fix:" "$_forms" "If it holds but the change it needs is of another kind than yours, answer not-mine, and name that kind on the fix: line."
+_h8_old=0; [[ "$_forms" == *"already right, answer wrong"* || "$_forms" == *"say who"* ]] && _h8_old=1
+assert_eq "[H8] no answer is told to route by \"already right\" or by naming a stage" "0" "$_h8_old"
 
 print_test_section "A3: a working call is told the forms; a judging call is not"
+# #2681: the forms are each stage's record form, in its working call (here
+# issue-acceptance's, as B5 builds it); the shared prompt a judging call is
+# composed from holds none.
+_a3w="$(export ZBUILD_CURRENT_STAGE=issue-acceptance; source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
+        _ia_prompt "the issue" "<none>" "" "<no diff>" pass "" 2>/dev/null)"
+assert_contains "[A3] a working call is told every finding gets an answer" "$_a3w" "<its id>: not-mine — <why your job cannot fix it>"
+assert_contains "[A3] ...and the other two forms" "$_a3w" "<its id>: wrong — <why it does not hold>"
 _own=$'## What you own\nWrite x.'
-_work="$(stage_prompt_compose_text "$_own" "THE THING" "- do not y" 2>/dev/null)"
-assert_contains "[A3] a working call is told every finding gets an answer" "$_forms" "<its id>: not-mine — <why your job cannot fix it>"
-assert_contains "[A3] ...and the other two forms" "$_forms" "<its id>: wrong — <why it does not hold>"
-_a3_j=1; [[ "$_work" == *"ANSWER <its id>"* ]] && _a3_j=0
-assert_eq "[A3] the shared prompt holds no ANSWER lines: a judging call is not told to answer findings" "1" "$_a3_j"
+_judge="$(stage_prompt_compose_text --fresh "$_own" "THE THING" "- do not y" 2>/dev/null)"
+_a3_j=1; [[ "$_judge" == *"<its id>:"* || "$_judge" == *"ANSWER <"* ]] && _a3_j=0
+assert_eq "[A3] a judging call is not told to answer findings" "1" "$_a3_j"
+assert_contains "[A3] (fixture) the judging prompt was composed" "$_judge" "THE THING"
 
 print_test_section "A5: what each answer means"
 # #1805 run 42488374386: build answered "not mine" for "needs no change",
 # "needs a file outside my scope" and "a function is not sourced" — none of
 # them another stage's work.
 assert_contains "[A5] fixed means the stage changed its output" "$_forms" "fixed — you changed your output for it"
-assert_contains "[A5] wrong covers a finding that needs no change" "$_forms" "wrong — it does not hold, or it needs no change"
-assert_contains "[A5] not-mine is only another stage's output" "$_forms" "not-mine — it holds and needs a change, and that change is to another stage's output, not yours"
-assert_contains "[A5] a finding about your own output is yours" "$_forms" "A finding about your own output is yours, even when its fix is outside this issue's requirements or needs a file you may not touch"
+assert_contains "[A5] wrong covers a finding that needs no change" "$_forms" "wrong — it does not hold: nothing needs to change, in your output or anyone's"
+assert_contains "[A5] not-mine is only another kind's change" "$_forms" "not-mine — it holds, and the change it needs is of another kind than yours"
+assert_contains "[A5] a finding whose change is of your kind is yours" "$_forms" "A finding whose change is of your kind is yours, even when its fix is outside this issue's requirements or needs a file you may not touch"
 assert_contains "[A5] ...and a file you may not touch is asked for" "$_forms" "ask for it the way your instructions say"
 
 print_test_section "B5: issue-acceptance"

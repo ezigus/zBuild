@@ -1,6 +1,6 @@
 # ADR-036 — Acceptance-contract teeth (mechanical SPEC↔assertion gate)
 
-**Status:** Accepted (2026-06-17); amended 2026-11-16 (#2554: a tag names one SPEC, one a line; test-author refuses tag-shaped text for two); amended 2026-07-01 (role/strategy split + preconditions);; amended 2026-11-04 (#2467: build and a test that leaves something behind); amended 2026-11-09 (#2508: every level reads a requirement's tests from its tag in the test folders, never from a list design wrote); amended 2026-12-13 (ADR-078: templates name stages; roles gone); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
+**Status:** Accepted (2026-06-17); amended 2026-12-16 (#2681: a finding is routed by its fix, not a topic); amended 2026-11-16 (#2554: a tag names one SPEC, one a line; test-author refuses tag-shaped text for two); amended 2026-07-01 (role/strategy split + preconditions);; amended 2026-11-04 (#2467: build and a test that leaves something behind); amended 2026-11-09 (#2508: every level reads a requirement's tests from its tag in the test folders, never from a list design wrote); amended 2026-12-13 (ADR-078: templates name stages; roles gone); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
 amended 2026-07-03 (#1218, ADR-046 — Level-1 SPEC-tag-presence shifts LEFT to a PRE-build
 `design-gate`; this post-build acceptance-gate retains Level-2 negative-control/tautology +
 Level-3 reachability, which cannot shift left — they need a built assertion + baseline-vs-HEAD);
@@ -1061,6 +1061,10 @@ On #1764 run 44782866204 a design step that changed `config/shape-change-paths.t
 
 Superseded: a loop member's `terminal` disposition no longer stops its loop, and the no-committed-changes guard (#1265) is gone from the loop. A loop ends by its records (ADR-077, amendment C1): what the acceptance gate finds wrong is a finding, and the run fails while it is open. pr-open still refuses a branch with no commits (#1265, SPEC-21).
 
+## Amendment 2026-12-16 (#2681) — routing by its fix, not a topic
+
+`unasked_change` no longer goes "to the code only (`code-findings`)": the findings topics are gone (ADR-071, amended 2026-12-16). Its finding is a record whose `fix` names the `change` kind, so it reaches the stage that keeps that kind (build), which takes the change out or answers `not-mine` with the kind that must change on its `fix:` line (ADR-068 §6, ADR-077).
+
 ## Enforced by
 
 - Amendment 2026-12-13 (ADR-078) → `tests/unit/stage-files-test.sh` SF6 (a template giving `roles:` is refused), SF7 (a manifest a stage runs giving a role is named)
@@ -1111,3 +1115,4 @@ Superseded: a loop member's `terminal` disposition no longer stops its loop, and
 ## Amendment 2026-12-13 (ADR-078: stage files)
 
 Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.
+- Amendment 2026-12-16 (#2681: routed by its fix) → `tests/unit/old-forms-gone-test.sh` OG5 (no findings topic); `tests/unit/finding-answers-test.sh` H8 (not-mine names the kind on fix:)

@@ -29,7 +29,7 @@ declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%
 # shellcheck source=./digest.sh
 source "${BASH_SOURCE[0]%/*}/digest.sh"
 
-# _sp_ask_version_v <var> <path> [<required>] — the fingerprint of what defines
+# _sp_ask_version_v <var> <path> — the fingerprint of what defines
 # the ask in one output, or empty when nothing in it does.
 _sp_ask_version_v() {
     local -n _sav="$1"; local p="$2"
@@ -71,8 +71,8 @@ _sp_records_version_v() {
 # separated, in the index's order. "" when it is asked nothing.
 _sp_asked_sig_v() {
     local -n _sas="$1" _sas_ins="$6"
-    local stage="$2" state_dir="$3" proot="$4" takes="$5" e id v k m roles r t tid tp p d all rq
-    local -A _sas_roles=() _sas_not=() _sas_req=()
+    local stage="$2" state_dir="$3" proot="$4" takes="$5" e id v k m roles r t tid tp p d all
+    local -A _sas_roles=() _sas_not=()
     _sas=""
     [[ -z "$takes" || "$takes" == *" ask "* ]] || return 0
     for e in ${_sas_ins[@]+"${_sas_ins[@]}"}; do
@@ -86,7 +86,6 @@ _sp_asked_sig_v() {
             _sas_roles[$k]="$roles"
             while IFS=$'\t' read -r r tp; do
                 [[ "$r" == [PS] ]] && _sas_not["$k:$tp"]=1
-                [[ "$r" == R ]] && _sas_req["$k:$tp"]=1
             done <<< "$roles"
         fi
         t=""
@@ -96,10 +95,10 @@ _sp_asked_sig_v() {
             break
         done <<< "${_sas_roles[$k]}"
         [[ "$t" == ask ]] || continue
-        all=""; rq=""; [[ -n "${_sas_req["$k:$p"]+x}" ]] && rq=1
+        all=""
         while IFS= read -r tp; do
             [[ -n "$tp" ]] || continue
-            _sp_ask_version_v d "$tp" "$rq"
+            _sp_ask_version_v d "$tp"
             [[ -n "$d" ]] && all+="${all:+,}$d"
         done <<< "${v//$'\x1f'/$'\n'}"
         [[ -n "$all" ]] && _sas+="${_sas:+ }$id=$all"

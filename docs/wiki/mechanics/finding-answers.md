@@ -1,10 +1,10 @@
 # finding-answers
 
-In plain terms: every check lists the problems it found, and every step after it sees them and says, in its own output, what it did about each one. The pipeline never decides whose problem it is, and it keeps nothing but each step's output.
+In plain terms: every problem a stage finds is a record with an id, and the stage that can fix it answers it on that record — fixed, wrong, or not mine, saying why. The pipeline keeps nothing but each step's records and results.
 
-Every check lists numbered findings, and every later stage sees them. (ADR-068)
+Every finding is a record; the stage whose kind its fix names answers it on that record. (ADR-068, ADR-077)
 
-- **What it does:** each check lists its findings as numbered items (`acceptance-gate finding 2`) in its result. Later stages see each one on its own line and say in their own result what they did about it, or why there was nothing for them to change.
+- **What it does:** a stage raises each finding as a record in its own records file, its `fix` naming the kind that must change. The stage that keeps that kind sees it and answers it under its id in its own records: `fixed`, `wrong` (it does not hold), or `not-mine` (it holds, but needs another kind's change, named on its `fix:` line). Only the stage that raised it closes it.
 - **No record beside the outputs:** the engine passes each stage's output forward and keeps nothing else. A check that runs again lists its findings afresh; a finding it does not list again is closed. A loop goes round until its exit condition passes or its rounds run out (ADR-068 §8, amended 2026-10-11).
 - **What is still open** when a run ends is read from the checks' latest results ([[mechanics/convergence]]).
 - **No backward jumps:** nested loops replace `route_back` and fault classes (ADR-045 and ADR-061, both superseded).

@@ -45,7 +45,7 @@ mechanics:
     adr: ADR-004
 
   - name: finding-answers
-    summary: Every check lists numbered findings; every later stage sees them and says in its own result what it did (ADR-068).
+    summary: Every finding is a record; the stage whose kind its fix names answers it on that record (ADR-068, ADR-077).
     defined_in: core/pipeline/input-resolve.sh
     adr: ADR-068
 
