@@ -53,7 +53,7 @@ mkdir -p "$ARTIFACT_DIR_PROSE"
 PLAN_JSON_PROSE="$ARTIFACT_DIR_PROSE/plan.json"
 cp "$PLAN_JSON_PROMPT" "$PLAN_JSON_PROSE"
 OUT_DIFF_PROSE="$ARTIFACT_DIR_PROSE/diff.patch"
-OUT_SUMMARY_PROSE="$ARTIFACT_DIR_PROSE/build-summary.json"
+OUT_SUMMARY_PROSE="$ARTIFACT_DIR_PROSE/build-output.json"
 
 REPO_PROSE="$(setup_build_repo "repo_prose")"
 export ZBUILD_REPO_ROOT="$REPO_PROSE"
@@ -86,7 +86,7 @@ assert_event_emitted "build.empty_diff event fired" "$ZBUILD_EVENTS_JSONL" "buil
 # #2124: the summary the engine ships downstream is headed by the verdict the
 # stage actually reached — a call that never said it was done is unusable
 # (#2366: the outcome; #2439: one call per try), and a heading that says `pass`
-# tells the next prompt the opposite of build-summary.json.
+# tells the next prompt the opposite of build-output.json.
 assert_eq "[#2124] build-summary.md heading carries the real outcome" \
     "## build — unusable" "$(head -1 "$ARTIFACT_DIR_PROSE/build-summary.md" 2>/dev/null)"
 
@@ -105,7 +105,7 @@ ARTIFACT_DIR_T2="$TEST_TEMP_DIR/artifacts_t2"
 mkdir -p "$ARTIFACT_DIR_T2"
 NONEXISTENT_PLAN="$ARTIFACT_DIR_T2/does-not-exist.json"
 OUT_DIFF_T2="$ARTIFACT_DIR_T2/diff.patch"
-OUT_SUMMARY_T2="$ARTIFACT_DIR_T2/build-summary.json"
+OUT_SUMMARY_T2="$ARTIFACT_DIR_T2/build-output.json"
 
 set +e
 _build_stage_run_inner \
@@ -126,12 +126,12 @@ else
     assert_pass "[SPEC-5] ...and is not stopped for want of a plan"
 fi
 
-# ─── Test 3: produces diff.patch + build-summary.json via mocked loop ────────
-print_test_section "T3: produces diff.patch and build-summary.json with mocked loop"
+# ─── Test 3: produces diff.patch + build-output.json via mocked loop ────────
+print_test_section "T3: produces diff.patch and build-output.json with mocked loop"
 
 
 OUT_DIFF_T3="$ARTIFACT_DIR_T3/diff.patch"
-OUT_SUMMARY_T3="$ARTIFACT_DIR_T3/build-summary.json"
+OUT_SUMMARY_T3="$ARTIFACT_DIR_T3/build-output.json"
 
 REPO_T3="$(setup_build_repo "repo_t3")"
 export ZBUILD_REPO_ROOT="$REPO_T3"
@@ -157,7 +157,7 @@ set -e
 
 assert_exit_code "mocked inner run returns rc=0" "0" "$rc_t3"
 assert_file_exists "diff.patch artifact produced" "$OUT_DIFF_T3"
-assert_file_exists "build-summary.json artifact produced" "$OUT_SUMMARY_T3"
+assert_file_exists "build-output.json artifact produced" "$OUT_SUMMARY_T3"
 
 diff_content_t3="$(cat "$OUT_DIFF_T3")"
 assert_contains "diff.patch contains diff --git header" "$diff_content_t3" "diff --git"
@@ -165,18 +165,18 @@ assert_contains "diff.patch contains target file" "$diff_content_t3" "build-test
 
 summary_json_t3="$(cat "$OUT_SUMMARY_T3")"
 if printf '%s' "$summary_json_t3" | jq empty >/dev/null 2>&1; then
-    assert_pass "build-summary.json is valid JSON"
+    assert_pass "build-output.json is valid JSON"
 else
-    assert_fail "build-summary.json is not valid JSON"
+    assert_fail "build-output.json is not valid JSON"
 fi
 
-# ─── Test 4: build-summary.json schema_version=4 + new fields ────────────────
+# ─── Test 4: build-output.json schema_version=4 + new fields ────────────────
 # #602 bumped schema_version to 4 (apply_check field dropped with the stash dance).
-print_test_section "T4: build-summary.json has schema_version=4 + loop fields + v2 contract (SPEC-23/24/22)"
+print_test_section "T4: build-output.json has schema_version=4 + loop fields + v2 contract (SPEC-23/24/22)"
 
 assert_json_key "[SPEC-22] schema_version remains 4 (independent of result_contract)" "$summary_json_t3" ".schema_version" "4"
 assert_json_key "outcome field present (#507, #2366)" "$summary_json_t3" ".outcome" "pass"
-assert_json_key "[SPEC-23] result_contract:3 on normal-pass branch (done_sentinel + files changed)" "$summary_json_t3" ".result_contract" "3"
+assert_json_key "[SPEC-23] output: 1 on normal-pass branch (done_sentinel + files changed)" "$summary_json_t3" ".output" "3"
 assert_json_key "[SPEC-24] no verdict or disposition field on normal-pass branch (#2366)" "$summary_json_t3" 'has("verdict") or has("disposition")' "false"
 
 files_changed_type="$(printf '%s' "$summary_json_t3" | jq -r '.files_changed | type' 2>/dev/null || echo "missing")"
@@ -210,7 +210,7 @@ mkdir -p "$ARTIFACT_DIR_T6"
 # The design build works from, as design writes it: a put-back edit is about its step (audit D5/F22).
 PLAN_JSON_T6="$(zb_test_design "$ARTIFACT_DIR_T6" $'DSSAFE: proposed — core/safe.sh is changed\ntype: spec\ntag: code\nrequirements: RQSAFE-1\nparts: When: build runs\nparts: Then: core/safe.sh changes\n\nDSSTEP: proposed — change core/safe.sh\ntype: step\nareas: core/safe.sh\nserves: DSSAFE-1')"
 OUT_DIFF_T6="$ARTIFACT_DIR_T6/diff.patch"
-OUT_SUMMARY_T6="$ARTIFACT_DIR_T6/build-summary.json"
+OUT_SUMMARY_T6="$ARTIFACT_DIR_T6/build-output.json"
 
 REPO_T6="$(setup_build_repo "repo_t6")"
 export ZBUILD_REPO_ROOT="$REPO_T6"
@@ -237,7 +237,7 @@ assert_eq "diff.patch is empty on scope violation (0 bytes)" "0" "$t6_size"
 
 summary_t6="$(cat "$OUT_SUMMARY_T6")"
 assert_json_key "scope_violation == true" "$summary_t6" ".scope_violation" "true"
-assert_json_key "[SPEC-3] result_contract:3 on scope_violation branch" "$summary_t6" ".result_contract" "3"
+assert_json_key "[SPEC-3] output: 1 on scope_violation branch" "$summary_t6" ".output" "3"
 assert_json_key "[SPEC-4] outcome:fail on scope_violation branch — scope_violation and its finding carry it (#2187, #2366, #2508)" "$summary_t6" ".outcome" "fail"
 
 t6_violation_count="$(printf '%s' "$summary_t6" | jq '.scope_violations | length' 2>/dev/null || echo 0)"

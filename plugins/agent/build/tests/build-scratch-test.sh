@@ -41,7 +41,7 @@ cat > "$PLAN_JSON_TS" <<'EOF'
 EOF
 
 OUT_DIFF_TS="$ARTIFACT_DIR_TS/diff.patch"
-OUT_SUMMARY_TS="$ARTIFACT_DIR_TS/build-summary.json"
+OUT_SUMMARY_TS="$ARTIFACT_DIR_TS/build-output.json"
 
 REPO_TS="$(setup_build_repo "repo_ts")"
 export ZBUILD_REPO_ROOT="$REPO_TS"
@@ -96,7 +96,7 @@ else
         "summary: $ts_summary"
 fi
 
-# SPEC-15 (CHANGE): build-summary.json must not report the files it just deleted.
+# SPEC-15 (CHANGE): build-output.json must not report the files it just deleted.
 # $_diff_content is captured BEFORE scope validation, so without a refresh the
 # cleaned scratch paths survive into files_changed/lines_added.
 ts_fc="$(jq -c '.files_changed' "$OUT_SUMMARY_TS" 2>/dev/null || echo '[]')"
@@ -146,7 +146,7 @@ cat > "$PLAN_JSON_T2" <<'EOF'
 EOF
 
 OUT_DIFF_T2="$ARTIFACT_DIR_T2/diff.patch"
-OUT_SUMMARY_T2="$ARTIFACT_DIR_T2/build-summary.json"
+OUT_SUMMARY_T2="$ARTIFACT_DIR_T2/build-output.json"
 
 REPO_T2="$(setup_build_repo "repo_ts2")"
 # TRACKED .bak and .orig files — content, not residue.

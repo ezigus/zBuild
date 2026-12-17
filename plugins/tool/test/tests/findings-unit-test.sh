@@ -95,7 +95,7 @@ git -C "$REPO" -c user.name="zbuild-test" -c user.email="test@zbuild" commit -q 
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 
 : > "$ARTIFACT_DIR/diff.patch"
-OUT_JSON="$ARTIFACT_DIR/test-results.json"
+OUT_JSON="$ARTIFACT_DIR/test-output.json"
 set +e
 _test_run_inner "$ARTIFACT_DIR/diff.patch" "$REPO" "$OUT_JSON" "bash bin/fake-suite.sh"
 set -e

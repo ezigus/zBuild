@@ -90,7 +90,7 @@ assert_eq "[SPEC-13] the model's rc=130: the stage exits 1, not 0 (distinct from
     "1" "$_1840_s13a_rc"
 assert_file_exists "[SPEC-13] rc=130 path writes lens file before returning" "$out_1840_s13a"
 assert_eq "[SPEC-13] rc=130 path result_contract == 3 (#2366)" \
-    "3" "$(jq -r '.result_contract // empty' "$out_1840_s13a")"
+    "3" "$(jq -r '.output // empty' "$out_1840_s13a")"
 assert_eq "[SPEC-13] rc=130 path outcome == interrupted" \
     "interrupted" "$(jq -r '.outcome // empty' "$out_1840_s13a")"
 # Direct invocation of _review_lens_interrupt_handler (SIGTERM simulation)
@@ -104,7 +104,7 @@ if declare -F _review_lens_interrupt_handler >/dev/null 2>&1; then
     assert_file_exists "[SPEC-13] interrupt_handler writes lens file (SIGTERM simulation)" \
         "$out_1840_s13b"
     assert_eq "[SPEC-13] interrupt_handler result_contract == 3 (#2366)" \
-        "3" "$(jq -r '.result_contract // empty' "$out_1840_s13b")"
+        "3" "$(jq -r '.output // empty' "$out_1840_s13b")"
     assert_eq "[SPEC-13] interrupt_handler outcome == interrupted" \
         "interrupted" "$(jq -r '.outcome // empty' "$out_1840_s13b")"
 else
@@ -191,7 +191,7 @@ assert_eq "[SPEC-15] the model's rc=10: the stage exits 1 (distinct from advisor
     "1" "$_1840_s15_rc"
 assert_file_exists "[SPEC-15] rc=10 path writes lens file before returning" "$out_1840_s15"
 assert_eq "[SPEC-15] rc=10 result_contract == 3 (#2366)" \
-    "3" "$(jq -r '.result_contract // empty' "$out_1840_s15")"
+    "3" "$(jq -r '.output // empty' "$out_1840_s15")"
 assert_eq "[SPEC-15] rc=10 outcome == out_of_turns (#2187)" \
     "out_of_turns" "$(jq -r '.outcome // empty' "$out_1840_s15")"
 assert_eq "[SPEC-15] rc=10 reason == budget_exhausted" \

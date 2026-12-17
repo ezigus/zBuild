@@ -76,8 +76,8 @@ _run() { : > "$ZBUILD_EVENTS_JSONL"
     ( cd "$R" && export ZBUILD_CURRENT_STAGE="lens-$1" "_TPL_STAGE_FAIL_ON_lens_${1//-/_}=$FAIL_ON" &&
         zb_test_index_dir "$artifact_dir"
         _review_lens_run_inner "$1" "$scope" "$evidence" "$artifact_dir/lens-$1.json" "$artifact_dir" ) >/dev/null 2>&1; }
-_msgs() { jq -r '[.records[] | select(.kind == "finding") | .text | split(" — ")[0]] | join(",")' "$artifact_dir/lens-$1-records.json" 2>/dev/null; }
-_unc() { jq -r "$2" "$artifact_dir/lens-$1-records.json" 2>/dev/null; }
+_msgs() { jq -r '[.records[] | select(.kind == "finding") | .text | split(" — ")[0]] | join(",")' "$artifact_dir/lens-$1-output.json" 2>/dev/null; }
+_unc() { jq -r "$2" "$artifact_dir/lens-$1-output.json" 2>/dev/null; }
 
 print_test_section "U1: one finding still not found"
 _px u1

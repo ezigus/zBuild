@@ -27,7 +27,7 @@ assert_eq "intake manifest validates" "0" "$rc"
 discovered="$(discover_plugins "$REPO_ROOT/plugins")"
 assert_contains "intake discovered in plugin registry" "$discovered" "agent/intake"
 
-# ─── Test 1b: manifest declares outputs[] with intake-result.json first (SPEC-6) ─
+# ─── Test 1b: manifest declares outputs[] with intake-output.json first (SPEC-6) ─
 first_output="$(awk '
     /^outputs:/ { in_outputs=1; next }
     in_outputs && /^[a-zA-Z_]/ { in_outputs=0 }
@@ -38,8 +38,8 @@ first_output="$(awk '
         print; exit
     }
 ' "$REPO_ROOT/config/stages/intake.yaml" 2>/dev/null || true)"
-assert_contains "intake manifest outputs[0].path is intake-result.json" \
-    "$first_output" "intake-result.json"
+assert_contains "intake manifest outputs[0].path is intake-output.json" \
+    "$first_output" "intake-output.json"
 
 # ─── Test 2: ZBUILD_GOAL unset AND no issue → rc=2 ───────────────────────────
 unset ZBUILD_GOAL 2>/dev/null || true
@@ -208,7 +208,7 @@ set -e
 
 assert_eq "[#1804][#1837/SPEC-1] a failed fetch with no supplied goal fails the run rc=1" "1" "$rc"
 assert_eq "[#1804] ...though an earlier run's text is still kept (#2680)" "yes" \
-    "$(jq -r 'if any(.records[]?; .kind == "issue-text" and .state == "current") then "yes" else "no" end' "$ARTIFACT_DIR/hydrate-records.json" 2>/dev/null)"
+    "$(jq -r 'if any(.records[]?; .kind == "issue-text" and .state == "current") then "yes" else "no" end' "$ARTIFACT_DIR/hydrate-output.json" 2>/dev/null)"
 assert_contains "[#1804] and says why, naming the issue" \
     "$intake_stderr" "#$_ZB_ID"
 assert_file_not_exists "[#1804] no fabricated goal is left on disk for the pipeline to use" \

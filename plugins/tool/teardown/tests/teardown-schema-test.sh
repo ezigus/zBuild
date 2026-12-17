@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests: plugins/tool/teardown — v2 result file schema (issue #1830)
 #
-# SPEC-1: teardown_run writes teardown-result.json with all mandatory v2 keys
+# SPEC-1: teardown_run writes release-output.json with all mandatory v2 keys
 # SPEC-2: one target cleanup failure is recorded; remaining targets still run; outcome=fail
 # SPEC-3: no-cleanup-hook targets appear in data.targets with outcome=no_op
 # SPEC-4: a partial failure is outcome=fail (#2366; was verdict=degraded, disposition=complete)
@@ -107,15 +107,15 @@ _make_state_file "$_spec1_state" "spec1-ok"
     teardown_run "teardown" "$_spec1_state" >/dev/null 2>&1
 ) || true
 
-_spec1_result="$_spec1_artifacts/teardown-result.json"
+_spec1_result="$_spec1_artifacts/release-output.json"
 if [[ -f "$_spec1_result" ]]; then
-    assert_pass "[SPEC-1] teardown-result.json written to artifacts dir"
+    assert_pass "[SPEC-1] release-output.json written to artifacts dir"
 else
-    assert_fail "[SPEC-1] teardown-result.json written to artifacts dir" "file missing: $_spec1_result"
+    assert_fail "[SPEC-1] release-output.json written to artifacts dir" "file missing: $_spec1_result"
 fi
 
 if [[ -f "$_spec1_result" ]]; then
-    _rc_val="$(jq -r '.result_contract // empty' "$_spec1_result" 2>/dev/null || true)"
+    _rc_val="$(jq -r '.output // empty' "$_spec1_result" 2>/dev/null || true)"
     assert_eq "[SPEC-1] result_contract is 3 (#2366)" "3" "$_rc_val"
 
     _verdict="$(jq -r '.outcome // empty' "$_spec1_result" 2>/dev/null || true)"
@@ -176,7 +176,7 @@ _spec2_rc=0
 
 assert_eq "[SPEC-2] teardown_run exits 0 despite a failing cleanup hook" "0" "$_spec2_rc"
 
-_spec2_result="$_spec2_artifacts/teardown-result.json"
+_spec2_result="$_spec2_artifacts/release-output.json"
 if [[ -f "$_spec2_result" ]]; then
     _fail_outcome="$(jq -r '.data.targets[] | select(.stage=="spec2-fail") | .outcome' "$_spec2_result" 2>/dev/null || true)"
     assert_eq "[SPEC-2] failed stage recorded as outcome=failed" "failed" "$_fail_outcome"
@@ -187,7 +187,7 @@ if [[ -f "$_spec2_result" ]]; then
     _target_count="$(jq '.data.targets | length' "$_spec2_result" 2>/dev/null || true)"
     assert_eq "[SPEC-2] both targets appear in data.targets" "2" "$_target_count"
 else
-    assert_fail "[SPEC-2] teardown-result.json exists after partial failure" "missing"
+    assert_fail "[SPEC-2] release-output.json exists after partial failure" "missing"
 fi
 
 # ─── SPEC-3: absent cleanup hook → outcome=no_op in data.targets ─────────────
@@ -217,7 +217,7 @@ _make_state_file "$_spec3_state" "spec3-noclean" "spec3-ok"
     teardown_run "teardown" "$_spec3_state" >/dev/null 2>&1
 ) || true
 
-_spec3_result="$_spec3_artifacts/teardown-result.json"
+_spec3_result="$_spec3_artifacts/release-output.json"
 if [[ -f "$_spec3_result" ]]; then
     _noclean_outcome="$(jq -r '.data.targets[] | select(.stage=="spec3-noclean") | .outcome' "$_spec3_result" 2>/dev/null || true)"
     assert_eq "[SPEC-3] no-cleanup-hook target has outcome=no_op" "no_op" "$_noclean_outcome"
@@ -225,7 +225,7 @@ if [[ -f "$_spec3_result" ]]; then
     _ok_outcome="$(jq -r '.data.targets[] | select(.stage=="spec3-ok") | .outcome' "$_spec3_result" 2>/dev/null || true)"
     assert_eq "[SPEC-3] stage with cleanup hook has outcome=ok" "ok" "$_ok_outcome"
 else
-    assert_fail "[SPEC-3] teardown-result.json exists" "missing"
+    assert_fail "[SPEC-3] release-output.json exists" "missing"
 fi
 
 # ─── SPEC-4: a partial failure is outcome=fail (#2366) ──────────────────────────
@@ -235,7 +235,7 @@ print_test_section "SPEC-4: partial failure → outcome=fail (#2366)"
 # Reuses SPEC-2's run deliberately — same partial-failure scenario, different
 # claim. SPEC-2 above already asserted that run's rc, so a missing file here can
 # only mean the write itself failed.
-_spec4_result="$_spec2_artifacts/teardown-result.json"
+_spec4_result="$_spec2_artifacts/release-output.json"
 if [[ -f "$_spec4_result" ]]; then
     _spec4_verdict="$(jq -r '.outcome' "$_spec4_result" 2>/dev/null || true)"
     assert_eq "[SPEC-4] partial failure → outcome=fail (teardown finished; a hook failed)" "fail" "$_spec4_verdict"

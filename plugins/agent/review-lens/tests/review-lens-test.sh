@@ -86,9 +86,9 @@ assert_eq "[#1140-1] run returns 0 (advisory never aborts)" "0" "$_rc"
 assert_eq "[#1140-1] exactly ONE LLM call for the lens" "1" "$(wc -l < "$_RL_CALLS" | tr -d ' ')"
 assert_file_exists "[#1140-1] writes lens-security.json" "$out"
 # #2679: the result is a v2 result naming the lens; its findings are records.
-rec="${out%.json}-records.json"
+rec="${out%.json}-output.json"
 assert_eq "[#1140-1] normalized name == lens id" "security" "$(jq -r '.data.name' "$out")"
-assert_eq "[#1140-1] schema_version present" "3" "$(jq -r '.result_contract' "$out")"
+assert_eq "[#1140-1] schema_version present" "3" "$(jq -r '.output' "$out")"
 assert_eq "[#1140-1] its open findings counted, an integer" "1" "$(jq -r '.data.open_findings' "$out")"
 assert_eq "[#1140-1] findings normalized (1 finding)" "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "$rec")"
 assert_eq "[#1140-1] severity lowercased to enum" "critical" "$(jq -r '.records[0].fields.severity' "$rec")"
@@ -106,7 +106,7 @@ set +e
 _review_lens_run_inner "performance" "$scope_manifest" "$evidence" "$out_perf" "$artifact_dir"
 set -e
 assert_eq "[#1140-3] performance lens name" "performance" "$(jq -r '.data.name' "$out_perf")"
-assert_eq "[#1140-3] performance finding under its own prefix" "LP" "$(jq -r '.records[0].id[0:2]' "${out_perf%.json}-records.json")"
+assert_eq "[#1140-3] performance finding under its own prefix" "LP" "$(jq -r '.records[0].id[0:2]' "${out_perf%.json}-output.json")"
 _pp="$(cat "$_RL_PROMPT")"
 assert_contains "[#1140-3] the prompt names the performance lens" "$_pp" '"performance" lens'
 
@@ -138,7 +138,7 @@ _review_lens_run_inner "edge-case" "$scope_manifest" "$evidence" "$out_bad" "$ar
 _rc_bad=$?
 set -e
 assert_eq "[#1140-5] unparseable output returns 0 (fail-open)" "0" "$_rc_bad"
-assert_eq "[#1140-5] unparseable yields empty findings" "0" "$(jq '[.records[]?] | length' "${out_bad%.json}-records.json" 2>/dev/null || echo 0)"
+assert_eq "[#1140-5] unparseable yields empty findings" "0" "$(jq '[.records[]?] | length' "${out_bad%.json}-output.json" 2>/dev/null || echo 0)"
 if grep -q '"review_lens.unparseable"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; then
     assert_pass "[#1140-5] review_lens.unparseable event emitted"
 else
@@ -154,7 +154,7 @@ _review_lens_run_inner "integration" "$scope_manifest" "$evidence" "$out_fail" "
 _rc_fail=$?
 set -e
 assert_eq "[#1140-6] router failure returns 0 (advisory never blocks)" "0" "$_rc_fail"
-assert_eq "[#1140-6] router failure yields empty findings" "0" "$(jq '[.records[]?] | length' "${out_fail%.json}-records.json" 2>/dev/null || echo 0)"
+assert_eq "[#1140-6] router failure yields empty findings" "0" "$(jq '[.records[]?] | length' "${out_fail%.json}-output.json" 2>/dev/null || echo 0)"
 if grep -q '"review_lens.failed"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null; then
     assert_pass "[#1140-6] review_lens.failed event emitted"
 else

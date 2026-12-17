@@ -20,11 +20,11 @@ setup_test_env "plugin-build-stage-run"
 # shellcheck source=./build-stage-fixture.sh
 source "$SCRIPT_DIR/build-stage-fixture.sh"
 
-# ─── SPEC-8: manifest declares result_contract:3 (#2366) ─────────────────────
-print_test_section "SPEC-8: build manifest declares result_contract:3 under provides"
+# ─── SPEC-8: manifest declares output: 1 (#2366) ─────────────────────
+print_test_section "SPEC-8: build manifest declares output: 1 under provides"
 
 _manifest_rc="$(grep -oE 'result_contract:[[:space:]]*[0-9]+' "$PLUGIN_DIR/manifest.yaml" | grep -oE '[0-9]+')"
-assert_eq "[SPEC-8] manifest provides.result_contract == 3" "3" "$_manifest_rc"
+assert_eq "[SPEC-8] manifest provides.output == 3" "3" "$_manifest_rc"
 if grep -q 'valid_verdicts' "$REPO_ROOT/config/stages/build.yaml"; then
     assert_fail "[SPEC-8] a contract-3 manifest declares no valid_verdicts" "found"
 else
@@ -43,10 +43,10 @@ set -e
 assert_exit_code "[SPEC-27] build_stage_run returns rc=1 (not rc=2) when state_file absent" "1" "$rc_s13"
 # ADR-054 §4b: the result is owed on this path too, not only on the paths that
 # reached a state dir. #2053/#2057 were both this defect class in another plugin.
-_s13_summary="$_S13_ARTIFACT_DIR/build-summary.json"
-assert_file_exists "[SPEC-27] build-summary.json written when state_file absent" "$_s13_summary"
-assert_eq "[SPEC-27] state_file-absent summary has result_contract:3" \
-    "3" "$(jq -r '.result_contract // ""' "$_s13_summary" 2>/dev/null || echo "")"
+_s13_summary="$_S13_ARTIFACT_DIR/build-output.json"
+assert_file_exists "[SPEC-27] build-output.json written when state_file absent" "$_s13_summary"
+assert_eq "[SPEC-27] state_file-absent summary has output: 1" \
+    "3" "$(jq -r '.output // ""' "$_s13_summary" 2>/dev/null || echo "")"
 assert_eq "[SPEC-27] state_file-absent summary has outcome:broken" \
     "broken" "$(jq -r '.outcome // ""' "$_s13_summary" 2>/dev/null || echo "")"
 assert_eq "[SPEC-27] state_file-absent summary has reason:missing_state_file" \
@@ -120,14 +120,14 @@ MOCK_LOOP_REASON="done_sentinel"
 MOCK_LOOP_RC=0
 
 # ─── SPEC-14: SIGINT (router_rc=130) → rc=1 + disposition:interrupted in summary ─
-print_test_section "SPEC-28: SIGINT (router_rc=130) → rc=1 + v2 disposition:interrupted in build-summary.json"
+print_test_section "SPEC-28: SIGINT (router_rc=130) → rc=1 + v2 disposition:interrupted in build-output.json"
 
 ARTIFACT_DIR_S14="$TEST_TEMP_DIR/artifacts_s14"
 mkdir -p "$ARTIFACT_DIR_S14"
 PLAN_JSON_S14="$ARTIFACT_DIR_S14/plan.json"
 cp "$PLAN_JSON_T3" "$PLAN_JSON_S14"
 OUT_DIFF_S14="$ARTIFACT_DIR_S14/diff.patch"
-OUT_SUMMARY_S14="$ARTIFACT_DIR_S14/build-summary.json"
+OUT_SUMMARY_S14="$ARTIFACT_DIR_S14/build-output.json"
 
 REPO_S14="$(setup_build_repo "repo_s14")"
 export ZBUILD_REPO_ROOT="$REPO_S14"
@@ -146,11 +146,11 @@ rc_s14=$?
 set -e
 
 assert_exit_code "[SPEC-28] SIGINT returns rc=1 (not rc=130)" "1" "$rc_s14"
-assert_file_exists "[SPEC-28] build-summary.json written on SIGINT path" "$OUT_SUMMARY_S14"
-_s14_rc="$(jq -r '.result_contract // ""' "$OUT_SUMMARY_S14" 2>/dev/null || echo "")"
+assert_file_exists "[SPEC-28] build-output.json written on SIGINT path" "$OUT_SUMMARY_S14"
+_s14_rc="$(jq -r '.output // ""' "$OUT_SUMMARY_S14" 2>/dev/null || echo "")"
 _s14_disp="$(jq -r '.outcome // ""' "$OUT_SUMMARY_S14" 2>/dev/null || echo "")"
 _s14_rsn="$(jq -r '.reason // ""' "$OUT_SUMMARY_S14" 2>/dev/null || echo "")"
-assert_eq "[SPEC-28] SIGINT summary has result_contract:3" "3" "$_s14_rc"
+assert_eq "[SPEC-28] SIGINT summary has output: 1" "3" "$_s14_rc"
 assert_eq "[SPEC-28] SIGINT summary has outcome:interrupted" "interrupted" "$_s14_disp"
 assert_eq "[SPEC-28] SIGINT summary has reason:sigint" "sigint" "$_s14_rsn"
 
@@ -171,15 +171,15 @@ MOCK_LOOP_ITERATIONS=1
 _ROUTE_LOOP_RATE_LIMIT_MESSAGE="LLM rate-limited — resets 3pm (UTC)"
 set +e
 _build_stage_run_inner "$SCOPE_MANIFEST" "$ARTIFACT_DIR_RL/plan.json" \
-    "$ARTIFACT_DIR_RL/diff.patch" "$ARTIFACT_DIR_RL/build-summary.json" "$ARTIFACT_DIR_RL" >/dev/null 2>&1
+    "$ARTIFACT_DIR_RL/diff.patch" "$ARTIFACT_DIR_RL/build-output.json" "$ARTIFACT_DIR_RL" >/dev/null 2>&1
 rc_rl=$?
 set -e
 assert_eq "[#2111] a rate-limited build declares outcome:rate_limited (#2187; not interrupted)" \
-    "rate_limited" "$(jq -r '.outcome // ""' "$ARTIFACT_DIR_RL/build-summary.json" 2>/dev/null || echo "")"
+    "rate_limited" "$(jq -r '.outcome // ""' "$ARTIFACT_DIR_RL/build-output.json" 2>/dev/null || echo "")"
 assert_eq "[#2111] reason names the rate limit" \
-    "router_rate_limited" "$(jq -r '.reason // ""' "$ARTIFACT_DIR_RL/build-summary.json" 2>/dev/null || echo "")"
+    "router_rate_limited" "$(jq -r '.reason // ""' "$ARTIFACT_DIR_RL/build-output.json" 2>/dev/null || echo "")"
 assert_contains "[#2111] the reset text rides under data.rate_limit.message" \
-    "$(jq -r '.data.rate_limit.message // ""' "$ARTIFACT_DIR_RL/build-summary.json" 2>/dev/null || echo "")" "resets 3pm"
+    "$(jq -r '.data.rate_limit.message // ""' "$ARTIFACT_DIR_RL/build-output.json" 2>/dev/null || echo "")" "resets 3pm"
 assert_eq "[#2111] rc stays in {0,1}" "1" "$rc_rl"
 unset _ROUTE_LOOP_RATE_LIMIT_MESSAGE
 MOCK_LOOP_RC=0
@@ -234,7 +234,7 @@ _build_stage_run_inner \
     "$SCOPE_MANIFEST" \
     "$PLAN_JSON_S16" \
     "$ARTIFACT_DIR_S16/diff.patch" \
-    "$ARTIFACT_DIR_S16/build-summary.json" \
+    "$ARTIFACT_DIR_S16/build-output.json" \
     "$ARTIFACT_DIR_S16" >/dev/null 2>&1
 set -e
 unset ZBUILD_STAGE_INPUTS
@@ -298,10 +298,10 @@ rc_ni=$?
 set -e
 
 assert_exit_code "[SPEC-31] build_stage_run returns rc=1 when ZBUILD_STAGE_INPUTS is absent" "1" "$rc_ni"
-_ni_summary="$STATE_DIR_NI/artifacts/build-summary.json"
-assert_file_exists "[SPEC-31] build-summary.json written when ZBUILD_STAGE_INPUTS is absent" "$_ni_summary"
-assert_eq "[SPEC-31] stage-inputs-absent summary has result_contract:3" \
-    "3" "$(jq -r '.result_contract // ""' "$_ni_summary" 2>/dev/null || echo "")"
+_ni_summary="$STATE_DIR_NI/artifacts/build-output.json"
+assert_file_exists "[SPEC-31] build-output.json written when ZBUILD_STAGE_INPUTS is absent" "$_ni_summary"
+assert_eq "[SPEC-31] stage-inputs-absent summary has output: 1" \
+    "3" "$(jq -r '.output // ""' "$_ni_summary" 2>/dev/null || echo "")"
 assert_eq "[SPEC-31] stage-inputs-absent summary has outcome:broken" \
     "broken" "$(jq -r '.outcome // ""' "$_ni_summary" 2>/dev/null || echo "")"
 assert_eq "[SPEC-31] stage-inputs-absent summary has reason:missing_stage_inputs" \

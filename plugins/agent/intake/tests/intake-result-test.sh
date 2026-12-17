@@ -42,11 +42,11 @@ rm -f "$TEST_TEMP_DIR/bin/gh"
 
 # _disp — the outcome intake last wrote (#2366: contract 3 carries one word);
 # _reason — its reason.
-_disp()   { jq -r '.outcome // empty' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || true; }
-_reason() { jq -r '.reason // empty' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || true; }
+_disp()   { jq -r '.outcome // empty' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null || true; }
+_reason() { jq -r '.reason // empty' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null || true; }
 # _run_intake — runs intake with a clean result file; prints rc.
 _run_intake() {
-    rm -f "$ARTIFACT_DIR/intake-result.json"
+    rm -f "$ARTIFACT_DIR/intake-output.json"
     local rc=0
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1 || rc=$?
     printf '%s' "$rc"
@@ -58,9 +58,9 @@ _run_intake() {
 
 _mf="$PLUGIN_DIR/manifest.yaml"
 
-# ─── SPEC-4 [change]: manifest declares provides.result_contract: 3 (#2366) ─
-_s4_contract="$(yaml_get "$_mf" "provides.result_contract" 2>/dev/null || true)"
-assert_eq "[#1837/SPEC-4] manifest provides.result_contract == 3" "3" "$_s4_contract"
+# ─── SPEC-4 [change]: manifest declares provides.output: 1 (#2366) ─
+_s4_contract="$(yaml_get "$_mf" "provides.output" 2>/dev/null || true)"
+assert_eq "[#1837/SPEC-4] manifest provides.output == 3" "3" "$_s4_contract"
 
 # ─── SPEC-5 [change]: no per-stage verdict list (#2366) ──────────────────────
 if grep -q 'valid_verdicts' "$REPO_ROOT/config/stages/intake.yaml" 2>/dev/null; then
@@ -69,7 +69,7 @@ else
     assert_pass "[#1837/SPEC-5] a contract-3 manifest declares no valid_verdicts"
 fi
 
-# ─── SPEC-6 [change]: intake-result.json primary:true IN outputs; scope_manifest not ─
+# ─── SPEC-6 [change]: intake-output.json primary:true IN outputs; scope_manifest not ─
 # Extract the outputs section first — the stanza must live under outputs, not elsewhere.
 _s6_outputs="$(awk '
     /^outputs:/ { in_s=1; next }
@@ -83,9 +83,9 @@ _s6_ir_stanza="$(awk '
     found { print }
 ' <<< "$_s6_outputs" 2>/dev/null || true)"
 if grep -q 'primary: true' <<< "$_s6_ir_stanza"; then
-    assert_pass "[#1837/SPEC-6] intake-result.json is in outputs section with primary: true"
+    assert_pass "[#1837/SPEC-6] intake-output.json is in outputs section with primary: true"
 else
-    assert_fail "[#1837/SPEC-6] intake-result.json must declare primary: true within the outputs section" \
+    assert_fail "[#1837/SPEC-6] intake-output.json must declare primary: true within the outputs section" \
         "${_s6_outputs:-(outputs section absent)}"
 fi
 
@@ -145,29 +145,29 @@ else
 fi
 rm -f "$STATE_DIR/platforms.json"
 
-# ─── SPEC-2 [change]: intake-result.json written on every exit path ──────────
+# ─── SPEC-2 [change]: intake-output.json written on every exit path ──────────
 # Success path: run with a known goal and no issue
-rm -f "$ARTIFACT_DIR/intake-result.json"
+rm -f "$ARTIFACT_DIR/intake-output.json"
 export ZBUILD_GOAL="spec-2 success verification"
 export ZBUILD_ISSUE="0"
 set +e
 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 set -e
-assert_file_exists "[#1837/SPEC-2] intake-result.json written on success" \
-    "$ARTIFACT_DIR/intake-result.json"
+assert_file_exists "[#1837/SPEC-2] intake-output.json written on success" \
+    "$ARTIFACT_DIR/intake-output.json"
 
 # No-goal failure path
-rm -f "$ARTIFACT_DIR/intake-result.json"
+rm -f "$ARTIFACT_DIR/intake-output.json"
 export ZBUILD_GOAL=""
 export ZBUILD_ISSUE="0"
 set +e
 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 set -e
-assert_file_exists "[#1837/SPEC-2] intake-result.json written on no-goal failure" \
-    "$ARTIFACT_DIR/intake-result.json"
+assert_file_exists "[#1837/SPEC-2] intake-output.json written on no-goal failure" \
+    "$ARTIFACT_DIR/intake-output.json"
 
 # Missing state_file path (SPEC-1 + SPEC-2)
-rm -f "$ARTIFACT_DIR/intake-result.json"
+rm -f "$ARTIFACT_DIR/intake-output.json"
 export ZBUILD_GOAL="spec-1-2 missing-state-file check"
 export ZBUILD_ISSUE="0"
 set +e
@@ -175,12 +175,12 @@ _s1_miss_rc=0
 intake_run "intake" "" >/dev/null 2>&1 || _s1_miss_rc=$?
 set -e
 assert_eq "[#1837/SPEC-1] missing state_file returns rc=1" "1" "$_s1_miss_rc"
-assert_file_exists "[#1837/SPEC-2] intake-result.json written on missing state_file" \
-    "$ARTIFACT_DIR/intake-result.json"
+assert_file_exists "[#1837/SPEC-2] intake-output.json written on missing state_file" \
+    "$ARTIFACT_DIR/intake-output.json"
 
 # Empty-after-sanitization path (SPEC-1 + SPEC-2)
 # A goal consisting only of a stripped sentinel sanitizes to the empty string.
-rm -f "$ARTIFACT_DIR/intake-result.json"
+rm -f "$ARTIFACT_DIR/intake-output.json"
 export ZBUILD_GOAL=$'\n\nHUMAN FEEDBACK\ngoal that sanitizes to nothing'
 export ZBUILD_ISSUE="0"
 set +e
@@ -188,22 +188,22 @@ _s1_empty_rc=0
 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1 || _s1_empty_rc=$?
 set -e
 assert_eq "[#1837/SPEC-1] empty-after-sanitization returns rc=1" "1" "$_s1_empty_rc"
-assert_file_exists "[#1837/SPEC-2] intake-result.json written on empty-after-sanitization failure" \
-    "$ARTIFACT_DIR/intake-result.json"
+assert_file_exists "[#1837/SPEC-2] intake-output.json written on empty-after-sanitization failure" \
+    "$ARTIFACT_DIR/intake-output.json"
 
 # ─── SPEC-3 [change]: result file structure ──────────────────────────────────
 # Use the success-path file written above (if present) to verify v2 structure.
 # Re-run a clean success to get a predictable result.
-rm -f "$ARTIFACT_DIR/intake-result.json"
+rm -f "$ARTIFACT_DIR/intake-output.json"
 export ZBUILD_GOAL="spec-3 result structure check"
 export ZBUILD_ISSUE="0"
 set +e
 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 set -e
-_s3_file="$ARTIFACT_DIR/intake-result.json"
+_s3_file="$ARTIFACT_DIR/intake-output.json"
 if [[ -f "$_s3_file" ]]; then
     assert_eq "[#1837/SPEC-3] result_contract == 3" \
-        "3" "$(jq -r '.result_contract // empty' "$_s3_file" 2>/dev/null || true)"
+        "3" "$(jq -r '.output // empty' "$_s3_file" 2>/dev/null || true)"
     assert_eq "[#1837/SPEC-3] one outcome: no verdict or disposition field" "false" \
         "$(jq 'has("verdict") or has("disposition")' "$_s3_file" 2>/dev/null || true)"
     _s3_disp="$(jq -r '.outcome // empty' "$_s3_file" 2>/dev/null || true)"
@@ -223,13 +223,13 @@ if [[ -f "$_s3_file" ]]; then
         assert_fail "[#1837/SPEC-3] reason must be non-empty" "empty"
     fi
 else
-    assert_fail "[#1837/SPEC-3] intake-result.json must exist for structure check" "absent"
+    assert_fail "[#1837/SPEC-3] intake-output.json must exist for structure check" "absent"
 fi
 
 # ─── SPEC-15 [change]: data.goal_len and data.platform_count on success ──────
 # Use a known goal (no sentinels → sanitized == goal, goal_len == ${#goal}) and a
 # platforms.json with a fixed count so both fields can be verified by exact value.
-rm -f "$ARTIFACT_DIR/intake-result.json"
+rm -f "$ARTIFACT_DIR/intake-output.json"
 _s15_goal="spec-15 exact character count and platform count verification"
 _s15_expected_len="${#_s15_goal}"
 cat > "$STATE_DIR/platforms.json" <<'S15JSON'
@@ -244,7 +244,7 @@ intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 set -e
 rm -f "$STATE_DIR/platforms.json"
 
-_s15_file="$ARTIFACT_DIR/intake-result.json"
+_s15_file="$ARTIFACT_DIR/intake-output.json"
 if [[ -f "$_s15_file" ]]; then
     _s15_gl="$(jq -r '.data.goal_len // empty' "$_s15_file" 2>/dev/null || true)"
     _s15_pc="$(jq -r '.data.platform_count // empty' "$_s15_file" 2>/dev/null || true)"
@@ -253,7 +253,7 @@ if [[ -f "$_s15_file" ]]; then
     assert_eq "[#1837/SPEC-15] data.platform_count equals number of detected platforms" \
         "$_s15_expected_pc" "$_s15_pc"
 else
-    assert_fail "[#1837/SPEC-15] intake-result.json must exist for data field check" "absent"
+    assert_fail "[#1837/SPEC-15] intake-output.json must exist for data field check" "absent"
 fi
 
 # ─── SPEC-10 [guard]: plugin.sh references ZBUILD_ARTIFACT_DIR ───────────────
@@ -365,11 +365,11 @@ print_test_section "D2: a failed issue fetch with no goal"
 mock_binary "gh" 'exit 1'
 unset ZBUILD_GOAL 2>/dev/null || true
 export ZBUILD_ISSUE="$_ZB_ID"
-rm -f "$ARTIFACT_DIR/hydrate-records.json" "$ARTIFACT_DIR/hydrate-result.json"
+rm -f "$ARTIFACT_DIR/hydrate-output.json" "$ARTIFACT_DIR/hydrate-output.json"
 _test_hydrate_run
 assert_eq "[D2] a failed fetch with no goal fails the stage ...as unavailable: GitHub is not responding" "unavailable" \
-    "$(jq -r '.outcome // empty' "$ARTIFACT_DIR/hydrate-result.json" 2>/dev/null)"
-assert_contains "[D2] ...and the reason names GitHub" "$(jq -r '.reason // empty' "$ARTIFACT_DIR/hydrate-result.json" 2>/dev/null)" "GitHub"
+    "$(jq -r '.outcome // empty' "$ARTIFACT_DIR/hydrate-output.json" 2>/dev/null)"
+assert_contains "[D2] ...and the reason names GitHub" "$(jq -r '.reason // empty' "$ARTIFACT_DIR/hydrate-output.json" 2>/dev/null)" "GitHub"
 assert_eq "[D2] intake, with no issue read, fails the stage" "1|misconfigured" "$(_run_intake)|$(_disp)"
 rm -f "$TEST_TEMP_DIR/bin/gh"
 
@@ -395,15 +395,15 @@ _blocker="$TEST_TEMP_DIR/not-a-dir"; : > "$_blocker"
 _err7="$( ZBUILD_ARTIFACT_DIR="$_blocker/artifacts" ZBUILD_GOAL="write failure check" ZBUILD_ISSUE=0 \
     intake_run "intake" "$STATE_FILE" 2>&1 >/dev/null )" && _rc7=0 || _rc7=$?
 assert_eq "[D7] a result that cannot be written fails the stage" "1" "$_rc7"
-assert_contains "[D7] ...and says which file" "$_err7" "intake-result.json"
+assert_contains "[D7] ...and says which file" "$_err7" "intake-output.json"
 
 print_test_section "D8: no fallback path"
 # The fallback dir EXISTS (it is where a state-file-relative write would go), so
 # a write there is seen; removing it would make the check vacuous (review).
-rm -f "$ARTIFACT_DIR/intake-result.json"
+rm -f "$ARTIFACT_DIR/intake-output.json"
 _err8="$( unset ZBUILD_ARTIFACT_DIR; ZBUILD_GOAL="no artifact dir check" ZBUILD_ISSUE=0 \
     intake_run "intake" "$STATE_FILE" 2>&1 >/dev/null )" || true
-assert_file_not_exists "[D8] no result is written beside the state file" "$STATE_DIR/artifacts/intake-result.json"
+assert_file_not_exists "[D8] no result is written beside the state file" "$STATE_DIR/artifacts/intake-output.json"
 assert_contains "[D8] ...and intake says the engine gave it no artifact dir" "$_err8" "ZBUILD_ARTIFACT_DIR"
 
 # D9 retired (#2366): intake writes one outcome through stage_result_write,
@@ -424,15 +424,15 @@ assert_eq "[D10] the pass intake wrote is still the result" "pass" "$(_disp)"
 # with outcome=broken and a reason naming the file, then returns non-zero.
 print_test_section "[#1754/SPEC-3] scope-manifest.md write failure → broken + non-zero"
 
-rm -f "$ARTIFACT_DIR/intake-result.json"
+rm -f "$ARTIFACT_DIR/intake-output.json"
 export ZBUILD_GOAL="spec-3 scope-manifest write failure"
 export ZBUILD_ISSUE="0"
 
-# Save the real atomic_write so the intake-result.json write can still succeed.
+# Save the real atomic_write so the intake-output.json write can still succeed.
 eval "$(declare -f atomic_write | sed 's/atomic_write ()/_aw_real_1754 ()/')"
 
 # Override: fail only for the scope-manifest.md path; let all other writes
-# (including intake-result.json) go through the real implementation.
+# (including intake-output.json) go through the real implementation.
 atomic_write() {
     local _aw_target="$1"
     if [[ "$_aw_target" == *"scope-manifest.md" ]]; then
@@ -452,7 +452,7 @@ eval "$(declare -f _aw_real_1754 | sed 's/_aw_real_1754 ()/atomic_write ()/')"
 
 assert_eq "[#1754/SPEC-3] _intake_run_inner returns non-zero on scope-manifest.md failure" \
     "1" "$_s3_rc"
-assert_eq "[#1754/SPEC-3] intake-result.json carries outcome=broken" "broken" "$(_disp)"
+assert_eq "[#1754/SPEC-3] intake-output.json carries outcome=broken" "broken" "$(_disp)"
 assert_contains "[#1754/SPEC-3] reason names scope-manifest.md" "$(_reason)" "scope-manifest.md"
 
 # ─── [#1754/SPEC-4] atomic_write fails writing intake.md ─────────────────────
@@ -460,7 +460,7 @@ assert_contains "[#1754/SPEC-3] reason names scope-manifest.md" "$(_reason)" "sc
 # The scope-manifest.md write succeeds; only the intake.md write fails.
 print_test_section "[#1754/SPEC-4] intake.md write failure → broken + non-zero"
 
-rm -f "$ARTIFACT_DIR/intake-result.json"
+rm -f "$ARTIFACT_DIR/intake-output.json"
 export ZBUILD_GOAL="spec-4 intake md write failure"
 export ZBUILD_ISSUE="0"
 
@@ -468,7 +468,7 @@ export ZBUILD_ISSUE="0"
 eval "$(declare -f atomic_write | sed 's/atomic_write ()/_aw_real_1754 ()/')"
 
 # Override: fail only for the intake.md path; scope-manifest.md and
-# intake-result.json writes go through the real implementation.
+# intake-output.json writes go through the real implementation.
 # Match only the FILENAME (not the full path) via "${_aw_target##*/}" == "intake.md"
 # so the test temp dir plugin-intake-result.XXXXXX does not suppress the failure.
 atomic_write() {
@@ -490,7 +490,7 @@ eval "$(declare -f _aw_real_1754 | sed 's/_aw_real_1754 ()/atomic_write ()/')"
 
 assert_eq "[#1754/SPEC-4] _intake_run_inner returns non-zero on intake.md failure" \
     "1" "$_s4_rc"
-assert_eq "[#1754/SPEC-4] intake-result.json carries outcome=broken" "broken" "$(_disp)"
+assert_eq "[#1754/SPEC-4] intake-output.json carries outcome=broken" "broken" "$(_disp)"
 assert_contains "[#1754/SPEC-4] reason names intake.md" "$(_reason)" "intake.md"
 
 cleanup_test_env

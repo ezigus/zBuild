@@ -26,7 +26,7 @@ STATE_DIR="$TEST_TEMP_DIR/state"
 ARTIFACTS_DIR="$STATE_DIR/artifacts"
 STATE_FILE="$STATE_DIR/pipeline-state.json"
 REVIEW_JSON="$ARTIFACTS_DIR/review.json"
-PR_RESULT_JSON="$ARTIFACTS_DIR/pr-result.json"
+PR_RESULT_JSON="$ARTIFACTS_DIR/pr-output.json"
 
 mkdir -p "$ARTIFACTS_DIR"
 # The engine's index (lifecycle.sh exports ZBUILD_STAGE_INPUTS for every
@@ -68,16 +68,16 @@ rc=$?
 set -e
 
 assert_exit_code "no review signal returns rc=0 (the refusal is the outcome, not an error)" "0" "$rc"
-assert_file_exists "pr-result.json written when no review signal" "$PR_RESULT_JSON"
+assert_file_exists "pr-output.json written when no review signal" "$PR_RESULT_JSON"
 
 if [[ -f "$PR_RESULT_JSON" ]]; then
     pr_status="$(jq -r '.outcome' "$PR_RESULT_JSON" 2>/dev/null || echo "")"
-    assert_eq "pr-result.json outcome=fail when no review signal (fail-closed)" "fail" "$pr_status"
+    assert_eq "pr-output.json outcome=fail when no review signal (fail-closed)" "fail" "$pr_status"
     pr_reason="$(jq -r '.reason' "$PR_RESULT_JSON" 2>/dev/null || echo "")"
     if [[ "$pr_reason" == *"no review signal"* ]]; then
-        assert_pass "pr-result.json reason names the missing review signal"
+        assert_pass "pr-output.json reason names the missing review signal"
     else
-        assert_fail "pr-result.json reason names the missing review signal" "reason was: $pr_reason"
+        assert_fail "pr-output.json reason names the missing review signal" "reason was: $pr_reason"
     fi
 fi
 
@@ -147,11 +147,11 @@ rc=$?
 set -e
 
 assert_exit_code "main branch returns rc=1 (infrastructure error, not verdict outcome)" "1" "$rc"
-assert_file_exists "pr-result.json written for main branch guard" "$PR_RESULT_JSON"
+assert_file_exists "pr-output.json written for main branch guard" "$PR_RESULT_JSON"
 
 if [[ -f "$PR_RESULT_JSON" ]]; then
     pr_status="$(jq -r '.outcome' "$PR_RESULT_JSON" 2>/dev/null || echo "")"
-    assert_eq "pr-result.json outcome=broken for main branch" "broken" "$pr_status"
+    assert_eq "pr-output.json outcome=broken for main branch" "broken" "$pr_status"
 fi
 
 unset -f git
@@ -191,22 +191,22 @@ rc=$?
 set -e
 
 assert_exit_code "successful PR open returns rc=0" "0" "$rc"
-assert_file_exists "pr-result.json written on success" "$PR_RESULT_JSON"
+assert_file_exists "pr-output.json written on success" "$PR_RESULT_JSON"
 assert_file_exists "pr-url.txt written on success (ADR-013 canonical)" \
     "$(dirname "$PR_RESULT_JSON")/pr-url.txt"
 
 if [[ -f "$PR_RESULT_JSON" ]]; then
     pr_result_json="$(cat "$PR_RESULT_JSON")"
-    assert_json_key "pr-result.json data.status=opened" "$pr_result_json" '.data.status' "opened"
+    assert_json_key "pr-output.json data.status=opened" "$pr_result_json" '.data.status' "opened"
     pr_url="$(jq -r '.data.pr_url' "$PR_RESULT_JSON" 2>/dev/null || echo "")"
     if [[ -n "$pr_url" && "$pr_url" != "null" ]]; then
-        assert_pass "pr-result.json data.pr_url is non-empty"
+        assert_pass "pr-output.json data.pr_url is non-empty"
     else
-        assert_fail "pr-result.json data.pr_url is non-empty" "data.pr_url was empty or null"
+        assert_fail "pr-output.json data.pr_url is non-empty" "data.pr_url was empty or null"
     fi
-    assert_json_key "[SPEC-5] pr-result.json data.draft=false (non-draft default, _TPL_PR_DRAFT unset)" \
+    assert_json_key "[SPEC-5] pr-output.json data.draft=false (non-draft default, _TPL_PR_DRAFT unset)" \
         "$pr_result_json" '.data.draft' "false"
-    assert_json_key "pr-result.json data.branch=zbuild/issue-999" "$pr_result_json" '.data.branch' "zbuild/issue-999"
+    assert_json_key "pr-output.json data.branch=zbuild/issue-999" "$pr_result_json" '.data.branch' "zbuild/issue-999"
 fi
 
 unset -f git
@@ -218,7 +218,7 @@ print_test_section "4b. A lens's notes: a comment on the PR and on the issue (au
 # shellcheck source=../../../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 rm -f "$PR_RESULT_JSON"
-NOTE_REC="$ARTIFACTS_DIR/lens-sre-records.json"
+NOTE_REC="$ARTIFACTS_DIR/lens-sre-output.json"
 ZBUILD_RUN_ID=t4b ZBUILD_STAGE_TRY=1 zb_rec_new_v _i4b "$NOTE_REC" lens-sre finding LENOEV 'no event on failure — ACCEPTED IF: a failure is logged' \
     '{"type": "note", "severity": "high", "category": "ops", "introduced": false, "trigger": "a failure", "about": "DSSTEP-1", "fix": "change", "quote": "core/y.sh | y=2"}' >/dev/null 2>&1
 zb_test_stage_index "$STATE_DIR/stage-inputs-4b.json" "$ARTIFACTS_DIR"
@@ -356,7 +356,7 @@ else
 fi
 
 # ─── Test 8: _TPL_PR_DRAFT=true → gh called with --draft, draft=true in output ─
-print_test_section "8. _TPL_PR_DRAFT=true: --draft passed to gh; pr-result.json draft=true"
+print_test_section "8. _TPL_PR_DRAFT=true: --draft passed to gh; pr-output.json draft=true"
 
 rm -f "$PR_RESULT_JSON"
 cat > "$REVIEW_JSON" <<'JSON'
@@ -406,10 +406,10 @@ fi
 
 if [[ -f "$PR_RESULT_JSON" ]]; then
     pr_result_json8="$(cat "$PR_RESULT_JSON")"
-    assert_json_key "[SPEC-6] _TPL_PR_DRAFT=true: pr-result.json data.draft=true" \
+    assert_json_key "[SPEC-6] _TPL_PR_DRAFT=true: pr-output.json data.draft=true" \
         "$pr_result_json8" '.data.draft' "true"
 else
-    assert_fail "[SPEC-6] _TPL_PR_DRAFT=true: pr-result.json written" "artifact absent"
+    assert_fail "[SPEC-6] _TPL_PR_DRAFT=true: pr-output.json written" "artifact absent"
 fi
 
 unset -f git

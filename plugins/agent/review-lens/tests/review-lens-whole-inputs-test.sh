@@ -71,7 +71,7 @@ _setup() {
     if (( $5 > 0 )); then
         steps="$(jq -nc --argjson n "$5" '[range(1; $n + 1) | "DSSTP\(.)-1: not needed: STEPWHY-\(.) the label already exists in every repository the engine runs on"]')"
     fi
-    stage_result_write "$d/art/build-summary.json" pass "built" "$(jq -nc --argjson s "$steps" '{steps: $s}')" >/dev/null
+    stage_result_write "$d/art/build-output.json" pass "built" "$(jq -nc --argjson s "$steps" '{steps: $s}')" >/dev/null
     printf 'diff --git a/a.sh b/a.sh\n+x=1\n' > "$d/art/diff.patch"
 }
 _run() {

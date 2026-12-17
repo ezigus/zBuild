@@ -68,7 +68,10 @@ export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1 ZBUILD_PLUGINS_ROOT="$REPO_ROOT/
 _TPL_STAGES=(intake design test-author build test issue-acceptance)
 SD="$T/state"; A="$SD/artifacts"; mkdir -p "$A"
 _tr="" _fi="" _rq="" _ch=""
-_waits() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$SD" "$@"; local _rc=$?; printf '%s|%s' "$_rc" "${_w//$'\n'/;}"; }
+# What waits is a set: its lines sorted, so no assertion holds the order the
+# records files happen to be read in (#2754).
+_set() { [[ -n "$1" ]] || return 0; local _s; _s="$(LC_ALL=C sort <<< "$1")"; printf '%s' "${_s//$'\n'/;}"; }
+_waits() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$SD" "$@"; local _rc=$?; printf '%s|%s' "$_rc" "$(_set "$_w")"; }
 _ans() { zb_rec_answer "$1" "$2" "$(zb_rec_message engine "$2" "$3" "$3" "$5")" "$3" "$4" "checked" '{}' "$5" > /dev/null; }
 
 # ── LW1 ──────────────────────────────────────────────────────────────────────
@@ -131,7 +134,7 @@ _w12="$( unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
 # (each lens sees the change and the tests since #2737: those wait on every lens)
 _l12="lens-security lens-performance lens-red-team lens-correctness lens-tests lens-scope lens-sre lens-rules"
 assert_eq "[LW12] build answered a lens's finding: it waits on the lens stage, not on build" \
-    "0|BUWORK-1 $_l12;$_ch9 $_l12;TAFLAG-1 $_l12;RQFLAG-1 lens-scope;$_fi12 lens-correctness" "$_w12"
+    "0|$(_set "BUWORK-1 $_l12"$'\n'"$_ch9 $_l12"$'\n'"TAFLAG-1 $_l12"$'\n'"RQFLAG-1 lens-scope"$'\n'"$_fi12 lens-correctness")" "$_w12"
 zb_rec_move "$_lr12" lens-correctness "$_fi12" closed
 
 # ── LW11 ─────────────────────────────────────────────────────────────────────
@@ -197,7 +200,7 @@ mkdir -p "$T/lw14/artifacts"; _a14="$T/lw14/artifacts"; _f14="" _c14=""
 _c14="$(zb_test_change_record "$_a14" core/x.sh)"
 zb_rec_new_v _f14 "$_a14/test-output.json" test finding TENOTM "the change breaks the flag" \
     "$(jq -cn --arg i "$_c14" '{about: $i, fix: "change"}')" > /dev/null
-_w14() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw14" design build test; printf '%s|%s' "$?" "${_w//$'\n'/;}"; }
+_w14() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw14" design build test; local _rc=$?; printf '%s|%s' "$_rc" "$(_set "$_w")"; }
 assert_eq "[LW14] meant for build (the change's maker): it waits on build" "0|$_c14 test;$_f14 build" "$(_w14)"
 zb_rec_answer "$_a14/build-output.json" build "$(zb_rec_message engine build "$_f14" "$_f14" "$_a14/test-output.json")" \
     "$_f14" not-mine "the design part must change" '{"fix": "design-part"}' "$_a14/test-output.json" > /dev/null
@@ -221,7 +224,7 @@ for _nf in "" change; do
     zb_rec_answer "$_a15/build-output.json" build "$(zb_rec_message engine build "$_f15" "$_f15" "$_a15/test-output.json")" \
         "$_f15" not-mine "not mine" "$(jq -cn --arg f "$_nf" 'if $f == "" then {} else {fix: $f} end')" "$_a15/test-output.json" > /dev/null
     _w15=""; zb_loop_waits_v _w15 "$ZBUILD_PLUGINS_ROOT" "$T/lw15$_nf" design build test
-    assert_eq "[LW15] not-mine naming ${_nf:-no kind}: it still waits on build" "$_c15 test;$_f15 build" "${_w15//$'\n'/;}"
+    assert_eq "[LW15] not-mine naming ${_nf:-no kind}: it still waits on build" "$(_set "$_c15 test"$'\n'"$_f15 build")" "$(_set "$_w15")"
 done
 
 print_test_results

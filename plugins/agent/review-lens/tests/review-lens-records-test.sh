@@ -7,7 +7,7 @@
 #
 #   LR1 [change] its manifest: creates findings; one prefix per lens, each its
 #                own and none another stage's; its records file an output
-#                (records.json@2), its result a v2 result (result.json@2); no
+#                (stage-output.json@1), its result a v2 result (stage-output.json@1); no
 #                routed-findings or reply file
 #   LR2 [change] the prompt asks, in the record form, for findings of type
 #                finding (severity, category, introduced, trigger, fix, quote),
@@ -99,15 +99,15 @@ _route_call_claude() {
 S="$TEST_TEMP_DIR/state"; A="$S/artifacts"
 _lens() {   # _lens <lens> [try] — one lens round
     mkdir -p "$A"; printf '{}' > "$S/pipeline-state.json"; printf '0' > "$_N"
-    [[ -s "$A/build-records.json" ]] || zb_test_change_record "$A" core/x.sh > /dev/null
-    [[ -s "$A/intake-records.json" ]] || zb_test_requirements "$A" '{"requirements":[{"id":"RQCLEN-1","text":"Clean the folder."}]}' > /dev/null
+    [[ -s "$A/build-output.json" ]] || zb_test_change_record "$A" core/x.sh > /dev/null
+    [[ -s "$A/intake-output.json" ]] || zb_test_requirements "$A" '{"requirements":[{"id":"RQCLEN-1","text":"Clean the folder."}]}' > /dev/null
     printf '%s\n' 'diff --git a/core/x.sh b/core/x.sh' '+rm -rf "$dir/$name"' > "$A/diff.patch"
     [[ -n "${_OWN_INDEX:-}" ]] || zb_test_index_dir "$A"   # the folder as the dispatch hands it on, unless the case hands its own
     ZBUILD_CURRENT_STAGE="lens-$1" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_STAGE_TRY="${2:-1}" review_lens_run "lens-$1" "$S/pipeline-state.json" >/dev/null 2>&1
 }
 _dbg() { cat "$A/lens-$1.json"; ls "$A"; }
 _res() { jq -r "$2" "$A/lens-$1.json" 2>/dev/null || echo MISSING; }
-_recs() { jq -r "$2" "$A/lens-$1-records.json" 2>/dev/null || echo MISSING; }
+_recs() { jq -r "$2" "$A/lens-$1-output.json" 2>/dev/null || echo MISSING; }
 F_HIGH=$'LCWIPE: open — an empty name wipes the whole folder — ACCEPTED IF: the name is checked before the rm\ntype: finding\nseverity: high\ncategory: logic\nintroduced: true\ntrigger: a caller passes an empty name on a normal run\nfix: change\nquote: core/x.sh | rm -rf "$dir/$name"'
 CHECK_OK=$'LCWIPE-1: confirmed — the name is not checked anywhere'
 
@@ -127,8 +127,8 @@ for _l in correctness performance red-team rules scope security sre tests; do
     assert_contains_regex "[LR1] the $_l lens has a prefix of its own" "${_p:-none}" "^[A-Z]{2,}$"
     _px+="$_p"$'\n'
     _rows=""; _registry_output_rows_v _rows "$M"
-    assert_contains "[LR1] its records file is an output" "$_rows" "lens-$_l-records.json"$'\x1f'"records.json@2"
-    assert_contains "[LR1] its result is a v2 result" "$_rows" "result.json@2"
+    assert_contains "[LR1] its records file is an output" "$_rows" "lens-$_l-output.json"$'\x1f'"stage-output.json@1"
+    assert_contains "[LR1] its result is a v2 result" "$_rows" "stage-output.json@1"
     assert_eq "[LR1] no routed-findings or reply file" "0" "$(grep -cE 'review-lens-routed|review-lens-reply' "$M" || true)"
 done
 _vals="$(sort <<< "${_px%$'\n'}")"
@@ -297,30 +297,30 @@ assert_eq "[LR12] a question with no ACCEPTED IF, twice, is kept, marked uncheck
 # issue's current text.
 print_test_section "LR13: what a finding naming no record is about"
 rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _A3=""; _lens correctness
-_chg="$(jq -r '[.records[] | select(.kind == "change") | .id] | join(" ")' "$A/build-records.json")"
+_chg="$(jq -r '[.records[] | select(.kind == "change") | .id] | join(" ")' "$A/build-output.json")"
 assert_eq "[LR13] quoting a changed file: that file's first change record" "${_chg%% *}" \
     "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.about')"
 rm -rf "$A"; mkdir -p "$A"; zb_test_issue_output "$A" "Clean the folder when the run ends." >/dev/null
 _A1="${F_HIGH/quote: core\/x.sh | rm -rf \"\$dir\/\$name\"/quote: core/y.sh | rm -rf \"\$dir\/\$name\"}"; _lens correctness
-_itx="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id][0] // ""' "$A/hydrate-records.json" 2>/dev/null)"
+_itx="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id][0] // ""' "$A/hydrate-output.json" 2>/dev/null)"
 assert_eq "[LR13] quoting a file no change touches: the issue's current text" "yes|$_itx" \
     "$([[ -n "$_itx" ]] && echo yes)|$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.about')"
 
 # LR14 (review on #2725): a records file that cannot be read stops the lens,
 # named — never read as "about nothing" and blamed on the reply.
 print_test_section "LR14: a records file that cannot be read"
-rm -rf "$A"; mkdir -p "$A"; printf '{"records": [' > "$A/build-records.json"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness
+rm -rf "$A"; mkdir -p "$A"; printf '{"records": [' > "$A/build-output.json"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness
 assert_eq "[LR14] the lens stops, naming the file, before it is asked (audit B: the router reads it first)" "broken|yes|0" \
-    "$(_res correctness .outcome)|$([[ "$(_res correctness .reason)" == *build-records.json* ]] && echo yes || _res correctness .reason)|$(cat "$_N")"
+    "$(_res correctness .outcome)|$([[ "$(_res correctness .reason)" == *build-output.json* ]] && echo yes || _res correctness .reason)|$(cat "$_N")"
 
 # LR15 (review on #2725, F29): records are found only through the input index:
 # a change record in the folder the index does not name is never read.
 print_test_section "LR15: only through the input index"
 rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _A3=""; _lens correctness   # writes the folder's files
-rm -rf "$S/in15/artifacts"; mkdir -p "$S/in15/artifacts"; cp "$A/intake-records.json" "$A/hydrate-records.json" "$A/diff.patch" "$S/in15/artifacts/"
-zb_test_stage_index "$S/index15.json" "intake_records=$S/in15/artifacts/intake-records.json" "hydrate_records=$S/in15/artifacts/hydrate-records.json" "diff_patch=$S/in15/artifacts/diff.patch"
-rm -f "$A/lens-correctness-records.json"; _OWN_INDEX=1 ZBUILD_STAGE_INPUTS="$S/index15.json" _lens correctness
-_itx15="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id][0]' "$S/in15/artifacts/hydrate-records.json")"
+rm -rf "$S/in15/artifacts"; mkdir -p "$S/in15/artifacts"; cp "$A/intake-output.json" "$A/hydrate-output.json" "$A/diff.patch" "$S/in15/artifacts/"
+zb_test_stage_index "$S/index15.json" "intake_records=$S/in15/artifacts/intake-output.json" "hydrate_records=$S/in15/artifacts/hydrate-output.json" "diff_patch=$S/in15/artifacts/diff.patch"
+rm -f "$A/lens-correctness-output.json"; _OWN_INDEX=1 ZBUILD_STAGE_INPUTS="$S/index15.json" _lens correctness
+_itx15="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id][0]' "$S/in15/artifacts/hydrate-output.json")"
 assert_eq "[LR15] the folder's change record, not named by the index, is not read: the issue's text" "$_itx15" \
     "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.about')"
 

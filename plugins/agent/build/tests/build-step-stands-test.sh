@@ -90,10 +90,10 @@ AD=""
 _run() {   # <case> <build reply> [reuse]
     AD="$TEST_TEMP_DIR/$1"; [[ "${3:-}" == reuse ]] || { rm -rf "$AD"; mkdir -p "$AD"; }
     MOCK_REPLY="$2"; : > "$CALLS"; rm -f "$JPROMPT"
-    _build_stage_run_inner "" "$DESIGN" "$AD/diff.patch" "$AD/build-summary.json" "$AD" >"$AD/log" 2>&1 || true
+    _build_stage_run_inner "" "$DESIGN" "$AD/diff.patch" "$AD/build-output.json" "$AD" >"$AD/log" 2>&1 || true
 }
-_outcome() { jq -r '.outcome // "none"' "$AD/build-summary.json" 2>/dev/null || echo none; }
-_findings() { jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | .text] | join("\n")' "$AD/build-records.json" 2>/dev/null; }
+_outcome() { jq -r '.outcome // "none"' "$AD/build-output.json" 2>/dev/null || echo none; }
+_findings() { jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | .text] | join("\n")' "$AD/build-output.json" 2>/dev/null; }
 _ncalls() { local n=0 l; while IFS= read -r l; do [[ -n "$l" ]] && n=$((n + 1)); done < "$CALLS"; printf '%s' "$n"; }
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
 DONE1=$'BUCODE: done — the label\nstep: DSCODE-1\nquote: lib/claim.sh | claim() { gh issue edit "$1" --add-label zbuild:claimed; }'

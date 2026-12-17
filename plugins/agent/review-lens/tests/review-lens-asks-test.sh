@@ -94,7 +94,7 @@ _lens() {
         _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1
     OUT="$(jq -r '.outcome // "MISSING"' "$ART/lens-red-team.json" 2>/dev/null)"
 }
-_recs() { jq -r "$1" "$ART/lens-red-team-records.json" 2>/dev/null; }
+_recs() { jq -r "$1" "$ART/lens-red-team-output.json" 2>/dev/null; }
 _texts() { _recs '[.records[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed")) | "\(.fields.type) \(.text)"] | join("\n")'; }
 
 P="$(_flat "$(_rl_build_lens_prompt red-team "THE-CHANGE" "")")"
@@ -165,7 +165,7 @@ assert_contains "[S8] ...with what would confirm it" "$_sum" "what would confirm
 source "$REPO_ROOT/scripts/lib/run-open-items.sh"
 # #2680: the run's open questions read the lens's records, found through the
 # run's stages as the runner exports them.
-mkdir -p "$TEST_TEMP_DIR/oq/artifacts"; cp "$ART/lens-red-team.json" "$ART/lens-red-team-records.json" "$TEST_TEMP_DIR/oq/artifacts/"
+mkdir -p "$TEST_TEMP_DIR/oq/artifacts"; cp "$ART/lens-red-team.json" "$ART/lens-red-team-output.json" "$TEST_TEMP_DIR/oq/artifacts/"
 _oq="$(_flat "$(ZBUILD_INPUTS_FLOW=lens-red-team open_items_questions "$TEST_TEMP_DIR/oq")")"
 assert_contains "[S8] ...and in the run's open questions, for a person" "$_oq" \
     "a SIGTERM between the claim and its trap leaves the label behind"

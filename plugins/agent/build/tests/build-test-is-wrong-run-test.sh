@@ -46,9 +46,9 @@ R="$TEST_TEMP_DIR/repo"; AD="$TEST_TEMP_DIR/art/artifacts"; mkdir -p "$R/tests" 
   && echo seed > tests/seed.txt && git add -A && git commit -q -m seed ) >/dev/null 2>&1
 export ZBUILD_REPO_ROOT="$R"
 # test-author raises a finding for build, by its own writer.
-_tf=""; zb_rec_new_v _tf "$AD/test-author-records.json" test-author finding TAFAIL "intake-result-test.sh fails on the new code" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null
-_try() { zb_test_index_dir "$AD"; MOCK_REPLY="$1"; _build_stage_run_inner "" "" "$AD/diff.patch" "$AD/build-summary.json" "$AD" >/dev/null 2>&1 || true; }
-_ans() { jq -r --arg i "$_tf" '[.answers[]? | select(.id == $i)][0] | "\(.state)|\(.fix // "")|\(.text)"' "$AD/build-records.json" 2>/dev/null; }
+_tf=""; zb_rec_new_v _tf "$AD/test-author-output.json" test-author finding TAFAIL "intake-result-test.sh fails on the new code" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null
+_try() { zb_test_index_dir "$AD"; MOCK_REPLY="$1"; _build_stage_run_inner "" "" "$AD/diff.patch" "$AD/build-output.json" "$AD" >/dev/null 2>&1 || true; }
+_ans() { jq -r --arg i "$_tf" '[.answers[]? | select(.id == $i)][0] | "\(.state)|\(.fix // "")|\(.text)"' "$AD/build-output.json" 2>/dev/null; }
 
 # ── TW1 ──────────────────────────────────────────────────────────────────────
 print_test_section "TW1: build answers that a test is wrong"
@@ -59,9 +59,9 @@ assert_contains "[TW1] ...and why" "$(_ans)" "its fake skips every path holding 
 
 # ── TW2 ──────────────────────────────────────────────────────────────────────
 print_test_section "TW2: test-author is shown it"
-_m="$(zb_rec_message engine test-author "$_tf" "" "$AD/test-author-records.json" "$AD/build-records.json")"
+_m="$(zb_rec_message engine test-author "$_tf" "" "$AD/test-author-output.json" "$AD/build-output.json")"
 assert_contains "[TW2] test-author's view of its finding holds build's answer" \
-    "$(zb_rec_render_prompt "$_m" "$AD/test-author-records.json" "$AD/build-records.json")" "its fake skips every path holding intake-result"
+    "$(zb_rec_render_prompt "$_m" "$AD/test-author-output.json" "$AD/build-output.json")" "its fake skips every path holding intake-result"
 
 # ── TW3 ──────────────────────────────────────────────────────────────────────
 print_test_section "TW3: a later try keeps it"

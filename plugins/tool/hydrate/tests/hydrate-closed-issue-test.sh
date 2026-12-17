@@ -67,8 +67,8 @@ assert_gt "T_456_a: hydrate.refused.issue_closed event emitted" "$refused_count"
 state_reason_field="$(grep '"hydrate.refused.issue_closed"' "$ZBUILD_EVENTS_JSONL" \
     | jq -r 'select(.type=="hydrate.refused.issue_closed") | .data.state_reason // empty' | tail -1)"
 assert_eq "T_456_a: event has state_reason=COMPLETED" "COMPLETED" "$state_reason_field"
-assert_file_exists "[#1837/SPEC-2] T_456_a: hydrate-result.json written on closed-issue refusal" \
-    "$ZBUILD_ARTIFACT_DIR/hydrate-result.json"
+assert_file_exists "[#1837/SPEC-2] T_456_a: hydrate-output.json written on closed-issue refusal" \
+    "$ZBUILD_ARTIFACT_DIR/hydrate-output.json"
 
 # ─── T_456_b: CLOSED/NOT_PLANNED ────────────────────────────────────────────
 _set_gh_mock "x" "y" 0 CLOSED NOT_PLANNED
@@ -119,7 +119,7 @@ fi
 # ─── T_456_e: OPEN/REOPENED → pass through, the issue read ─────────────────────
 _set_gh_mock "Reopened title" "Reopened body" 0 OPEN REOPENED
 _reset_events
-rm -f "$ZBUILD_ARTIFACT_DIR/hydrate-result.json"
+rm -f "$ZBUILD_ARTIFACT_DIR/hydrate-output.json"
 
 set +e
 _hydrate >/dev/null 2>&1
@@ -127,7 +127,7 @@ rc=$?
 set -e
 
 assert_eq "T_456_e: OPEN/REOPENED returns rc=0" "0" "$rc"
-assert_file_exists "T_456_e: the result written" "$ZBUILD_ARTIFACT_DIR/hydrate-result.json"
+assert_file_exists "T_456_e: the result written" "$ZBUILD_ARTIFACT_DIR/hydrate-output.json"
 assert_contains "T_456_e: the issue read has its title" \
     "$(_read)" "Reopened title"
 assert_contains "T_456_e: the issue read has its body" \
@@ -136,7 +136,7 @@ assert_contains "T_456_e: the issue read has its body" \
 # ─── T_456_f: OPEN with null/empty stateReason ──────────────────────────────
 _set_gh_mock "Open title" "Open body" 0 OPEN ""
 _reset_events
-rm -f "$ZBUILD_ARTIFACT_DIR/hydrate-result.json"
+rm -f "$ZBUILD_ARTIFACT_DIR/hydrate-output.json"
 
 set +e
 _hydrate >/dev/null 2>&1
@@ -144,12 +144,12 @@ rc=$?
 set -e
 
 assert_eq "T_456_f: OPEN/null-reason returns rc=0" "0" "$rc"
-assert_file_exists "T_456_f: the result written" "$ZBUILD_ARTIFACT_DIR/hydrate-result.json"
+assert_file_exists "T_456_f: the result written" "$ZBUILD_ARTIFACT_DIR/hydrate-output.json"
 
 # ─── T_456_g: override ZBUILD_ALLOW_CLOSED_ISSUE=1 + CLOSED ─────────────────
 _set_gh_mock "Allowed title" "Allowed body" 0 CLOSED COMPLETED
 _reset_events
-rm -f "$ZBUILD_ARTIFACT_DIR/hydrate-result.json"
+rm -f "$ZBUILD_ARTIFACT_DIR/hydrate-output.json"
 export ZBUILD_ALLOW_CLOSED_ISSUE=1
 
 set +e
@@ -161,7 +161,7 @@ unset ZBUILD_ALLOW_CLOSED_ISSUE
 assert_eq "T_456_g: override + CLOSED returns rc=0" "0" "$rc"
 assert_contains "T_456_g: stderr warn mentions ZBUILD_ALLOW_CLOSED_ISSUE" \
     "$t456g_err" "ZBUILD_ALLOW_CLOSED_ISSUE"
-assert_file_exists "T_456_g: the result written" "$ZBUILD_ARTIFACT_DIR/hydrate-result.json"
+assert_file_exists "T_456_g: the result written" "$ZBUILD_ARTIFACT_DIR/hydrate-output.json"
 assert_contains "T_456_g: the issue read has its title" \
     "$(_read)" "Allowed title"
 override_count=$(grep -c '"hydrate.override.closed_issue_allowed"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)
@@ -189,7 +189,7 @@ assert_eq "[#1837/SPEC-1] T_456_h: ZBUILD_ALLOW_CLOSED_ISSUE=true STILL refuses 
 # tell those two apart.
 _set_gh_mock "" "" 1
 _reset_events
-rm -f "$ZBUILD_ARTIFACT_DIR/hydrate-result.json"
+rm -f "$ZBUILD_ARTIFACT_DIR/hydrate-output.json"
 
 set +e
 t456i_err="$(_hydrate 2>&1 >/dev/null)"
@@ -205,7 +205,7 @@ grep -qiE 'closed|not in an actionable state' <<< "$t456i_err" \
 
 # And with the opt-in, the fall-through still yields the placeholder it used to.
 _set_gh_mock "" "" 1
-rm -f "$ZBUILD_ARTIFACT_DIR/hydrate-result.json"
+rm -f "$ZBUILD_ARTIFACT_DIR/hydrate-output.json"
 set +e
 ZBUILD_ISSUE_ALLOW_PLACEHOLDER=1 _hydrate >/dev/null 2>&1
 rc=$?

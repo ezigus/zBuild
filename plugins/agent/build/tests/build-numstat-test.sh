@@ -77,7 +77,7 @@ big_input="${big_input%$'\n'}"
 # Reset events file so we can assert the truncation event.
 : > "$ZBUILD_EVENTS_JSONL"
 out_big="$(_build_format_numstat "$big_input" _allowed_empty)"
-assert_contains "truncation hint emitted (#506 unified format)" "$out_big" "↪ [10 more files · full at build-summary.json]"
+assert_contains "truncation hint emitted (#506 unified format)" "$out_big" "↪ [10 more files · full at build-output.json]"
 assert_contains "truncated footer: 60 files, +60 -0" "$out_big" "total: 60 files, +60 -0"
 shown_count="$(printf '%s\n' "$out_big" | grep -c '^+1 -0  f' || true)"
 assert_eq "exactly 50 numstat lines shown when total=60" "50" "$shown_count"
@@ -98,7 +98,7 @@ cat > "$PLAN_JSON_T13" <<'EOF'
 }
 EOF
 OUT_DIFF_T13="$ARTIFACT_DIR_T13/diff.patch"
-OUT_SUMMARY_T13="$ARTIFACT_DIR_T13/build-summary.json"
+OUT_SUMMARY_T13="$ARTIFACT_DIR_T13/build-output.json"
 
 REPO_T13="$(setup_build_repo "repo_t13")"
 export ZBUILD_REPO_ROOT="$REPO_T13"
@@ -168,7 +168,7 @@ mkdir -p "$ARTIFACT_DIR_T14"
 PLAN_JSON_T14="$ARTIFACT_DIR_T14/plan.json"
 cp "$PLAN_JSON_T13" "$PLAN_JSON_T14"
 OUT_DIFF_T14="$ARTIFACT_DIR_T14/diff.patch"
-OUT_SUMMARY_T14="$ARTIFACT_DIR_T14/build-summary.json"
+OUT_SUMMARY_T14="$ARTIFACT_DIR_T14/build-output.json"
 
 REPO_T14="$(setup_build_repo "repo_t14")"
 export ZBUILD_REPO_ROOT="$REPO_T14"

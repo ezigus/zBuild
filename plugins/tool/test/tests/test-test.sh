@@ -123,7 +123,7 @@ rc3=$?
 set -e
 
 assert_exit_code "plugin exits 0 on passing test" "0" "$rc3"
-assert_file_exists "test-results.json written for passing test" "$OUT_JSON_3"
+assert_file_exists "test-output.json written for passing test" "$OUT_JSON_3"
 
 verdict3="$(_json_key "$OUT_JSON_3" '.outcome')"
 exit_code3="$(_json_key "$OUT_JSON_3" '.data.exit_code')"
@@ -147,7 +147,7 @@ rc4=$?
 set -e
 
 assert_exit_code "plugin exits 0 even when tests fail" "0" "$rc4"
-assert_file_exists "test-results.json written for failing test" "$OUT_JSON_4"
+assert_file_exists "test-output.json written for failing test" "$OUT_JSON_4"
 
 verdict4="$(_json_key "$OUT_JSON_4" '.outcome')"
 exit_code4="$(_json_key "$OUT_JSON_4" '.data.exit_code')"
@@ -172,7 +172,7 @@ rc4b=$?
 set -e
 
 assert_exit_code "plugin still exits 0 on no-op run" "0" "$rc4b"
-assert_file_exists "test-results.json written" "$OUT_JSON_4B"
+assert_file_exists "test-output.json written" "$OUT_JSON_4B"
 verdict4b="$(_json_key "$OUT_JSON_4B" '.outcome')"
 exit_code4b="$(_json_key "$OUT_JSON_4B" '.data.exit_code')"
 passed4b="$(_json_key "$OUT_JSON_4B" '.data.passed')"
@@ -384,7 +384,7 @@ banner11="$(cat "$BANNER_11")"
 assert_contains "[subprocess] input banner on fd 3" "$banner11" "seq=1 input"
 assert_contains "[subprocess] output banner on fd 3" "$banner11" "seq=1 output"
 assert_contains "[subprocess] summary in output banner (jest)" "$banner11" "9 passed, 0 failed"
-assert_file_exists "[subprocess] test-results.json still written" "$OUT_JSON_11"
+assert_file_exists "[subprocess] test-output.json still written" "$OUT_JSON_11"
 verdict11="$(_json_key "$OUT_JSON_11" '.outcome')"
 assert_eq "[subprocess] verdict=pass preserved" "pass" "$verdict11"
 
@@ -448,7 +448,7 @@ export PATH="$OLD_PATH"
 hash -r
 
 assert_exit_code "#548: plugin exits 0 with dirty working tree" "0" "$rc12"
-assert_file_exists "#548: test-results.json written" "$OUT_JSON_12"
+assert_file_exists "#548: test-output.json written" "$OUT_JSON_12"
 verdict12="$(_json_key "$OUT_JSON_12" '.outcome')"
 diff_applied12="$(_json_key "$OUT_JSON_12" '.data.diff_applied')"
 assert_eq "#548: verdict=pass (patch applied against clean HEAD)" "pass" "$verdict12"
