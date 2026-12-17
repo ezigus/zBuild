@@ -12,8 +12,8 @@
 #           id, question and assumption; a line inside a fenced block, and one
 #           missing a part, is not a question
 # Q2 [code] the live run-status comment shows each question while the run is
-#           still running (D-3: design's questions are its records, so its
-#           result carries them — Q2–Q5 and Q8 read them from there)
+#           still running (#2680: read from the stages' question records —
+#           Q2–Q5 and Q8 read them there, never from a copy in a result)
 # Q3 [code] (ADR-068 §8) the report of a failed run shows each question: the end-of-run
 #           banner and the issue's completion comment
 # Q4 [code] the PR description shows each question (ADR-040)
@@ -23,17 +23,16 @@
 # Q6 [change] (#2567) a question design wrapped over lines is read whole: its
 #            assumption on the next line is kept, the prose after a blank line
 #            is not, and a wrapped line inside a block is still no question
-# Q8 [change] (#2571, ADR-069 §12) every stage's open questions are shown, not
-#            only design's: a question in the one form in a stage's result
-#            (data.unclear, written with the shared writer) reaches the
-#            run-status comment, the failed run's report and the PR description,
-#            under the stage's name, with its quote and assumption
-# Q9 [change] (#2571) a result an earlier run left (older than this run's start)
-#            is not this run's; the status comment reads the questions with no
-#            program run (it renders on every tick)
-# Q10 [change] (D-3, decided with the user 2026-12-15; ADR-069 §12) design's
-#            result carries the questions its records hold open (data.unclear,
-#            the one form); none open, none; no design file is read for them
+# Q8 [change] (#2571, ADR-069 §12; #2680) every stage's open questions are
+#            shown, not only design's: a question finding in a stage's records
+#            (written with the record library) reaches the run-status comment,
+#            the failed run's report and the PR description, under the stage's
+#            name, with its quote and assumption
+# Q9 [change] (#2571; #2680) records that hold no question are read with no
+#            program run (the status comment renders on every tick)
+# Q10 [change] (#2680, decided with the user 2026-12-16) design's result
+#            carries no copy of its questions (data.unclear): they are its
+#            records, and every report reads them there
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -94,17 +93,20 @@ kind: finding
 quote: The flag is documented where users look.'
 DQMD='- DSASKQ-1: "The flag is documented where users look." — on the README <b>page</b>, or in --help? — assumed: in --help'
 S="$TEST_TEMP_DIR/s"; mkdir -p "$S/artifacts"
+# The run's stages, as the runner exports them (runner-main-start.sh): the
+# reports find the run's records files through them.
+export ZBUILD_INPUTS_FLOW="hydrate intake design"
 zb_test_design "$S/artifacts" "$DSPEC"$'\n\n'"$DQ" > /dev/null
 _design_write_outcome "$S/artifacts" pass "designed"
 EMPTY="$TEST_TEMP_DIR/e"; mkdir -p "$EMPTY/artifacts"
 zb_test_design "$EMPTY/artifacts" "$DSPEC" > /dev/null
 _design_write_outcome "$EMPTY/artifacts" pass "designed"
 
-print_test_section "Q10: design's result carries its open questions"
-assert_eq "[Q10] design's result: its open question, in the one form" \
-    '["UNCLEAR DSASKQ-1 | \"The flag is documented where users look.\" | on the README <b>page</b>, or in --help? | ASSUMED: in --help"]' \
-    "$(jq -c '.data.unclear // "none"' "$S/artifacts/design-verdict.json")"
-assert_eq "[Q10] none open: no questions in its result" "none" "$(jq -r '.data.unclear // "none"' "$EMPTY/artifacts/design-verdict.json")"
+print_test_section "Q10: design's result carries no copy of its questions"
+assert_eq "[Q10] design's result: no copy of its open question" "none" \
+    "$(jq -r '.data.unclear // .data.unclear_dropped // "none"' "$S/artifacts/design-verdict.json")"
+assert_eq "[Q10] ...the question is in its records" "open" \
+    "$(jq -r '[.records[] | select(.fields.type == "question")][0].state // "none"' "$S/artifacts/design-records.json")"
 
 print_test_section "Q1: the reader"
 if [[ -f "$REPO_ROOT/scripts/lib/unclear.sh" ]]; then
@@ -199,7 +201,7 @@ assert_contains "[Q3] ...escaped for GitHub" "$_c" "DSASKQ\\-1"
 print_test_section "Q4: the PR description"
 # shellcheck source=../../plugins/tool/pr-open/plugin.sh
 source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh" >/dev/null 2>&1
-_qmd="$(zb_unclear_markdown "$S/artifacts/design-verdict.json")"
+_qmd="$(zb_unclear_records_markdown "$S/artifacts/design-records.json")"
 _pb="$(_pr_open_compose_body 2508 "" pass "src/x.sh" "" false "" "$_qmd")"
 assert_contains "[Q4] the PR description shows each question" "$(_shown "$_pb")" "$DQMD"
 assert_contains "[Q4] ...escaped for GitHub" "$_pb" "DSASKQ\\-1"
@@ -212,11 +214,13 @@ assert_contains "[Q4] ...escaped for GitHub, as pr-open fills the description" "
 print_test_section "Q8: every stage's questions"
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
-Q8L='UNCLEAR RQCL-3 | "the label is set early" | before the first stage, or before design | ASSUMED: before the first stage'
-declare -a _q8=("$Q8L"); _q8j="[]"
-declare -F zb_unclear_result_json_v >/dev/null 2>&1 && zb_unclear_result_json_v _q8j _q8
-stage_result_write "$S/artifacts/intake-result.json" pass "took in the issue" "$(jq -nc --argjson u "$_q8j" '{goal_len: 1, unclear: $u}')"
-Q8MD='- RQCL-3: "the label is set early" — before the first stage, or before design — assumed: before the first stage'
+# Intake's question, written by the record library as intake's take writes one.
+cp "$ZB_TEST_INTAKE_RECORDS" "$S/artifacts/intake-records.json"
+ZBUILD_CURRENT_STAGE=intake zb_rec_new_v _q8id "$S/artifacts/intake-records.json" intake finding RQLBL \
+    "before the first stage, or before design; ASSUMED: before the first stage" \
+    '{"type":"question","about":"RQFLAG-1","fix":"issue-text","quote":"the label is set early"}' >/dev/null 2>&1
+assert_eq "[setup] intake's question is written" "RQLBL-1" "${_q8id:-}"
+Q8MD='- RQLBL-1: "the label is set early" — before the first stage, or before design — assumed: before the first stage'
 _b8="$(ZBUILD_STATUS_NOW=2026-11-09T10:30:00Z rsc_render_body "$EV" "$S")"
 assert_contains "[Q8] status comment: intake's questions, under its name" "$_b8" "**Questions intake could not settle**"
 assert_contains "[Q8] ...each with its quote, readings and assumption" "$(_shown "$_b8")" "$Q8MD"
@@ -228,20 +232,18 @@ _pq8="$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/inputs8.json" _pr_open_questions)"
 assert_contains "[Q8] the PR description" "$(_shown "$_pq8")" "$Q8MD"
 assert_contains "[Q8] ...and design's" "$(_shown "$_pq8")" "$DQMD"
 
-print_test_section "Q9: this run's, with no program run"
-mkdir -p "$S/runtime"; touch "$S/runtime/run-start"
-touch -t 202001010000 "$S/artifacts/intake-result.json"
-_q9=""; open_items_questions_v _q9 "$S"
-assert_not_contains "[Q9] a result from before this run is not shown" "$(_shown "$_q9")" "RQCL-3"
-touch "$S/artifacts/intake-result.json"
-_q9=""; PATH=/nonexistent open_items_questions_v _q9 "$S"
-assert_contains "[Q9] read with no program run" "$(_shown "$_q9")" "$Q8MD"
-rm -f "$S/runtime/run-start" "$S/artifacts/intake-result.json"
+print_test_section "Q9: records with no question, no program run"
+_q9=x; PATH=/nonexistent open_items_questions_v _q9 "$EMPTY"; _q9rc=$?
+assert_eq "[Q9] no question in the records: none, and no program was needed" "0|" "$_q9rc|$_q9"
+# ...and it can fail: records that hold a question with no program to read
+# them are an error, never "no questions" (tests lens, #2680).
+_q9=x; PATH=/nonexistent open_items_questions_v _q9 "$S" 2>/dev/null; _q9rc=$?
+assert_eq "[Q9] a question that cannot be read is an error, not none" "1" "$_q9rc"
 
 print_test_section "Q5: no question, no section"
 _b0="$(ZBUILD_STATUS_NOW=2026-11-09T10:30:00Z rsc_render_body "$EV" "$EMPTY")"
 assert_not_contains "[Q5] status comment" "$_b0" "Questions design could not settle"
-assert_eq "[Q5] no markdown" "" "$(zb_unclear_markdown "$EMPTY/artifacts/design-verdict.json")"
+assert_eq "[Q5] no markdown" "" "$(zb_unclear_records_markdown "$EMPTY/artifacts/design-records.json")"
 assert_not_contains "[Q5] PR description" "$(_pr_open_compose_body 2508 "" pass "src/x.sh" "" false "" "")" "Questions design"
 
 cleanup_test_env

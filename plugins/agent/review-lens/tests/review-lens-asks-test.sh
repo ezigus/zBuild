@@ -20,8 +20,8 @@
 #             sends the change round once: the lens does not pass, and the stage
 #             its fix word names — which can run commands — is asked to run what
 #             would confirm it and answer done (it holds, and is fixed) or wrong
-#             (with what it ran and what that showed); it is kept in the result
-#             (suspected)
+#             (with what it ran and what that showed); it is kept in its
+#             records, for the reports, with no copy in its result (#2680)
 # S11 [change] (#2630) a suspicion sent round once in a run blocks nothing
 #             for the rest of the run — a round with none between, and the same
 #             one again: the lens passes, and a person sees it
@@ -122,7 +122,7 @@ assert_eq "[S4] ...naming the code's kind, so it reaches build" "change" "$(_rec
 assert_eq "[S4] ...saying what would confirm it" "how bash runs a TERM trap set after a builtin has started" \
     "$(_recs '[.records[] | select(.fields.type == "suspicion")][0].fields.confirm_by')"
 assert_eq "[S4] ...not proven" "false" "$(_recs '[.records[] | select(.fields.type == "suspicion")][0].fields.proven | tostring')"
-assert_eq "[S4] it is kept in the result, for the reports" "a.sh" "$(jq -r '.data.suspected[0].file // ""' "$ART/lens-red-team.json" 2>/dev/null)"
+assert_eq "[S4] it is kept in its records, with no copy in its result (#2680)" "none" "$(jq -r '.data.suspected // "none"' "$ART/lens-red-team.json" 2>/dev/null)"
 # S11–S17: rounds of one run, each a try of its own; a round keeps the lens's
 # records, as the engine does.
 _TRY=1
@@ -163,8 +163,10 @@ assert_contains "[S8] a round that passes: the suspicion is in the lens's summar
 assert_contains "[S8] ...with what would confirm it" "$_sum" "what would confirm it: how bash runs a TERM trap set after a builtin has started"
 # shellcheck source=../../../../scripts/lib/run-open-items.sh
 source "$REPO_ROOT/scripts/lib/run-open-items.sh"
-mkdir -p "$TEST_TEMP_DIR/oq/artifacts"; cp "$ART/lens-red-team.json" "$TEST_TEMP_DIR/oq/artifacts/"
-_oq="$(_flat "$(open_items_questions "$TEST_TEMP_DIR/oq")")"
+# #2680: the run's open questions read the lens's records, found through the
+# run's stages as the runner exports them.
+mkdir -p "$TEST_TEMP_DIR/oq/artifacts"; cp "$ART/lens-red-team.json" "$ART/lens-red-team-records.json" "$TEST_TEMP_DIR/oq/artifacts/"
+_oq="$(_flat "$(ZBUILD_INPUTS_FLOW=lens-red-team open_items_questions "$TEST_TEMP_DIR/oq")")"
 assert_contains "[S8] ...and in the run's open questions, for a person" "$_oq" \
     "a SIGTERM between the claim and its trap leaves the label behind"
 assert_contains "[S8] ...saying what would confirm it" "$_oq" "what would confirm it: how bash runs a TERM trap set after a builtin has started"

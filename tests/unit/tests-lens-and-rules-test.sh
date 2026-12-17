@@ -71,7 +71,8 @@ assert_contains "[L2] ...and an Enforced by entry that names a test which does n
 print_test_section "L3: the templates run it"
 # shellcheck source=../../core/pipeline/template.sh
 source "$REPO_ROOT/core/pipeline/template.sh"
-for _tpl in simple deployed; do
+# shellcheck disable=SC2043  # one shipped template or stage since #2680
+for _tpl in simple; do   # #2680: the deployed template removed
     ( load_template "$REPO_ROOT/config/templates/$_tpl.yaml" >/dev/null 2>&1
       printf '%s\t%s\t%s\t%s\n' "${_TPL_MAP_ELEMENTS_review_lenses:-}" "${_TPL_MAP_MAX_review_lenses:-}" \
           "$(awk '/^personas:/ { p = 1; next } p && /^[^[:space:]]/ { p = 0 } p && /^  main:/ { print $2; exit }' "$REPO_ROOT/config/stages/lens-tests.yaml")" "$(awk '/^personas:/ { p = 1; next } p && /^[^[:space:]]/ { p = 0 } p && /^  main:/ { print $2; exit }' "$REPO_ROOT/config/stages/lens-correctness.yaml")" ) \

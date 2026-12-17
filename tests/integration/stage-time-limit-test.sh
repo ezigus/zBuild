@@ -18,7 +18,7 @@
 #             test 2700, design 1500, test-author 2700 (#2460: one call per try; #2372: the acceptance
 #             check runs inside test; ADR-068 §10: design is one call and its
 #             coverage call per run)
-#             (simple.yaml; deployed.yaml has no test-author)
+#             (simple.yaml)
 # S5 [change] the stage is told its whole-stage limit in its rules
 set -uo pipefail
 
@@ -120,11 +120,10 @@ assert_eq "[S3] the limit is the stage's timeout_s" "2" "$(template_stage_time_l
 assert_eq "[S3] ...or 900 seconds when unset" "900" "$(template_stage_time_limit quick)"
 
 # ── S4 ───────────────────────────────────────────────────────────────────────
-for _t in simple deployed; do
+# shellcheck disable=SC2043  # one shipped template or stage since #2680
+for _t in simple; do
     load_template "$REPO_ROOT/config/templates/$_t.yaml" >/dev/null 2>&1
-    _pairs="build:3600 test:2700"
-    [[ "$_t" == simple ]] && _pairs+=" test-author:2700 design:2700"
-    [[ "$_t" == deployed ]] && _pairs+=" design:1500"
+    _pairs="build:3600 test:2700 test-author:2700 design:2700"
     for _pair in $_pairs; do
         assert_eq "[S4] $_t.yaml: ${_pair%%:*} has ${_pair#*:}s" "${_pair#*:}" "$(template_stage_time_limit "${_pair%%:*}")"
     done

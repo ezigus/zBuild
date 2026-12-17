@@ -213,7 +213,7 @@ _S6="$TEST_TEMP_DIR/q6"; mkdir -p "$_S6/artifacts" "$_S6/in/artifacts"; printf '
 zb_test_issue_output "$_S6/in/artifacts" "Make the gate fail." >/dev/null
 cp "$_S5D" "$_S6/in/artifacts/design-records.json"
 cp "$_S5R" "$_S6/in/artifacts/intake-records.json"
-zb_test_stage_index "$_S6/stage-inputs.json" "intake_result=$_S6/in/artifacts/intake-result.json" "design_records=$_S6/in/artifacts/design-records.json" "intake_records=$_S6/in/artifacts/intake-records.json"
+zb_test_stage_index "$_S6/stage-inputs.json" "hydrate_records=$_S6/in/artifacts/hydrate-records.json" "design_records=$_S6/in/artifacts/design-records.json" "intake_records=$_S6/in/artifacts/intake-records.json"
 : > "$_PROMPT"
 ZBUILD_STAGE_INPUTS="$_S6/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_S6/artifacts" ZBUILD_REPO_ROOT="$_Q4" \
     issue_acceptance_run issue-acceptance "$_S6/pipeline-state.json" >/dev/null 2>&1

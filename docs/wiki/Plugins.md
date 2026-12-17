@@ -7,22 +7,17 @@ One page per **leaf node** (plugin). Each is generated from its `manifest.yaml` 
 | Plugin | Kind | Role |
 |---|---|---|
 | [[plugins/build]] | agent | builder |
-| [[plugins/deploy]] | agent | deploy_agent |
 | [[plugins/design]] | agent | designer |
 | [[plugins/intake]] | agent | intake |
-| [[plugins/monitor]] | agent | monitor |
 | [[plugins/pr-delivery]] | agent | pr |
 | [[plugins/review-lens]] | agent | review_lens |
 | [[plugins/spec-acceptance]] | agent | acceptance_gate |
-| [[plugins/validate]] | agent | validate_agent |
 | [[plugins/personas]] | persona | — |
 | [[plugins/claim-coordinator-github-labels]] | claim-coordinator | claim-coordinator |
 | [[plugins/cache-gh-actions]] | tool | cache-backend |
 | [[plugins/cache-local]] | tool | cache-backend |
 | [[plugins/coverage-gate]] | tool | coverage_gate |
-| [[plugins/deploy-release]] | tool | deploy_release_executor |
 | [[plugins/design-gate]] | tool | design_gate |
-| [[plugins/health-check]] | tool | health_check_executor |
 | [[plugins/lint-gate]] | tool | lint_gate |
 | [[plugins/memory-ruflo]] | tool | memory-backend |
 | [[plugins/memory-sqlite]] | tool | memory-backend |

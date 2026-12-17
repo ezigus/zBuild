@@ -113,15 +113,14 @@ test-report earlier_test_report
 change-patch earlier_change_patch
 review-findings earlier_review_findings
 scope-manifest earlier_scope_manifest
-issue earlier_issue_file
-issue earlier_issue_text
-issue earlier_issue_text_in
+issue-text earlier_issue_text
+issue-text earlier_issue_text_in
 test-lint earlier_test_lint
 test-coverage earlier_test_coverage
 test-mutation earlier_test_mutation
 EOF
-for t in issue; do printf 'earlier_issue_file() { printf "earlier_issue_file-from-reader"; }\nearlier_issue_text() { printf "earlier_issue_text-from-reader"; }\nearlier_issue_text_in() { printf "earlier_issue_text_in-from-reader"; }\n' > "$TEST_TEMP_DIR/r-$t.sh"; done
-for fn in earlier_test_run earlier_test_timing earlier_test_report earlier_change_patch earlier_review_findings earlier_scope_manifest earlier_issue_file earlier_issue_text earlier_issue_text_in earlier_test_lint earlier_test_coverage earlier_test_mutation; do
+for t in issue-text; do printf 'earlier_issue_text() { printf "earlier_issue_text-from-reader"; }\nearlier_issue_text_in() { printf "earlier_issue_text_in-from-reader"; }\n' > "$TEST_TEMP_DIR/r-$t.sh"; done
+for fn in earlier_test_run earlier_test_timing earlier_test_report earlier_change_patch earlier_review_findings earlier_scope_manifest earlier_issue_text earlier_issue_text_in earlier_test_lint earlier_test_coverage earlier_test_mutation; do
     assert_eq "[RS5] $fn reads with the reader handed on for its topic" "$fn-from-reader" \
         "$(ZBUILD_STAGE_READERS="$_h" bash -c 'source "$1/scripts/lib/earlier-output.sh" 2>/dev/null; '"$fn"' /nowhere' _ "$REPO_ROOT" 2>/dev/null)"
 done

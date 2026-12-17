@@ -119,6 +119,20 @@ _zb_records_run_v() {
     local -n _zrr="$1"; local _env="$2" _fn="$3"
     _zrr=""
     if [[ -n "${!_env+x}" ]]; then _zrr="${!_env}"; return 0; fi
+    # #2680: a delivery run shows the records of the run that built the change,
+    # so they are judged by that run's template (the deliver job is told it),
+    # worked out in a subshell: the template this run runs stays loaded.
+    if [[ -n "${ZBUILD_RECORDS_TEMPLATE:-}" ]]; then
+        local _zrr_f
+        declare -F resolve_template_file >/dev/null 2>&1 \
+            || source "${BASH_SOURCE[0]%/*}/../../core/pipeline/template-resolver.sh" 2>/dev/null || return 1
+        _zrr_f="$(resolve_template_file "$ZBUILD_RECORDS_TEMPLATE" "${ZBUILD_MAIN_REPO_ROOT:-$PWD}" 2>/dev/null)" && [[ -r "$_zrr_f" ]] || {
+            printf 'records-seen: the template that built the change (%s) cannot be found\n' "$ZBUILD_RECORDS_TEMPLATE" >&2; return 1; }
+        _zrr="$(unset ZBUILD_RECORDS_TEMPLATE _TPL_STAGES; _TPL_SOURCE_FILE="$_zrr_f"
+            _zb_records_run_v _ZB_RECORDS_BUILT "$_env" "$_fn" && printf '%s' "$_ZB_RECORDS_BUILT")" || return 1
+        export "$_env=$_zrr"
+        return 0
+    fi
     if [[ -z "${_TPL_STAGES[0]+x}" ]]; then
         [[ -r "${_TPL_SOURCE_FILE:-}" ]] || return 1
         declare -F load_template >/dev/null 2>&1 \

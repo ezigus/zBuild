@@ -19,8 +19,9 @@
 # U5 [change] the answers: answered (quoting the issue) and not needed are
 #             dropped; open is kept; a bad quote, a missing WHY or a missing
 #             line is a problem; an id that was not carried is left alone
-# U6 [change] a stage's questions in its result (data.unclear): the writer and
-#             the reader agree on quotes, backslashes and non-ASCII, with no fork
+# U6 [change] a stage's question records, as every report reads them (#2680:
+#             no copy in a result): quotes, backslashes and non-ASCII kept; a
+#             newline or a tab shown as a space, on one line
 # U7 [change] a reply's `UNCLEAR <id>:` line starts a unit; an ASSUMED: design
 #             wrapped onto the next line is part of its question
 # U8 [change] the finding for the raising stage says the question is dropped,
@@ -115,29 +116,21 @@ K=(); DR=(); _pr=""
 _has zb_unclear_answers_v && zb_unclear_answers_v K DR _pr $'**UNCLEAR RQADR-2**: open\n- UNCLEAR RQOLD-1: `open`' "$CARRIED" "$ISSUE"
 assert_eq "[U5] formatting around the answer is set aside" "RQADR-2 RQOLD-1:" "${K[*]-}:$_pr"
 
-print_test_section "U6: a stage's questions in its result"
-declare -a Q=("$NEW" 'UNCLEAR R-3 | "a \back\slash" and “curly” | a or b | ASSUMED: a')
-_j=""; _has zb_unclear_result_json_v && zb_unclear_result_json_v _j Q
-assert_eq "[U6] the writer's JSON is an array of the lines" "$(printf '%s\n' "${Q[@]}" | jq -Rnc '[inputs]')" "$(jq -c '.' <<< "$_j" 2>/dev/null)"
-R="$TEST_TEMP_DIR/intake-result.json"
-# shellcheck source=../../scripts/lib/stage-result.sh
-source "$REPO_ROOT/scripts/lib/stage-result.sh"
-stage_result_write "$R" pass "took in the issue" "$(jq -nc --argjson u "${_j:-[]}" '{goal_len: 3, unclear: $u}')"
-declare -a BACK=()
-_has zb_unclear_result_lines_v && PATH=/nonexistent zb_unclear_result_lines_v BACK "$R"
-assert_eq "[U6] the reader gives the lines back, with no program run" "2" "${#BACK[@]}"
-assert_eq "[U6] ...quotes kept" "$NEW" "${BACK[0]-}"
-assert_eq "[U6] ...backslashes and non-ASCII kept" "${Q[1]}" "${BACK[1]-}"
-BACK=(); printf '{"outcome":"pass","data":{"findings":["the word \\"unclear\\":[\\"x\\"] in a finding"]}}\n' > "$TEST_TEMP_DIR/other.json"
-_has zb_unclear_result_lines_v && zb_unclear_result_lines_v BACK "$TEST_TEMP_DIR/other.json"
-assert_eq "[U6] the word inside another string is not the key" "0" "${#BACK[@]}"
-# A question is one line, whatever its text held (audit on #2635): a newline
-# and a tab read back as spaces, and the writer writes none.
-BACK=(); jq -nc '{outcome:"pass",data:{unclear:["UNCLEAR RQX-1: two\nlines\tand a tab"]}}' > "$TEST_TEMP_DIR/ml.json"
-_has zb_unclear_result_lines_v && zb_unclear_result_lines_v BACK "$TEST_TEMP_DIR/ml.json"
-assert_eq "[U6] a newline and a tab in a question read back as spaces, on one line" "UNCLEAR RQX-1: two lines and a tab" "${BACK[0]-}"
-_w=""; _zb_unclear_json_str_v _w $'two\nlines\tand a tab'
-assert_eq "[U6] ...and the writer writes them as spaces" '"two lines and a tab"' "$_w"
+print_test_section "U6: a stage's question records, as the reports read them"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+R="$(ZBUILD_CURRENT_STAGE=intake zb_test_requirements "$TEST_TEMP_DIR/u6" '{"requirements":[{"id":"RQHOLD-1","text":"The holder."}]}')"
+_u6() {   # _u6 <code> <text> <quote> — a question in intake's records, by the record library
+    local _id; ZBUILD_RUN_ID=u6 ZBUILD_STAGE_TRY=1 ZBUILD_CURRENT_STAGE=intake zb_rec_new_v _id "$R" intake finding "$1" "$2" \
+        "$(jq -nc --arg q "$3" '{type: "question", about: "RQHOLD-1", fix: "issue-text", quote: $q}')" >/dev/null 2>&1
+}
+_u6 RQBSL 'a or b; ASSUMED: a' 'a \back\slash and “curly”'
+_u6 RQNLT $'two\nlines\tand a tab; ASSUMED: a' 'The holder'
+_t=""; zb_unclear_records_text_v _t "$R"
+assert_contains "[U6] backslashes, quotes and non-ASCII kept" "$_t" '- RQBSL-1: "a \back\slash and “curly”" — a or b — assumed: a'
+assert_contains "[U6] a newline and a tab shown as spaces, on one line" "$_t" '- RQNLT-1: "The holder" — two lines and a tab — assumed: a'
 
 print_test_section "U7: units of a reply and of a design"
 _jn=""; zb_reply_join_v _jn $'Steps: ok\nUNCLEAR RQADR-2: answered | WHY: w\nUNCLEAR RQOLD-1: open'

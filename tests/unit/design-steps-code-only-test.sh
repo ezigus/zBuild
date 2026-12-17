@@ -156,9 +156,8 @@ _lacks "[T5] ...and names no test file" "$_bp" "tests/acc-test.sh"
 # no step of the design is.
 TAD="$(_draft "set the flag in the test|tests/acc-test.sh")"
 cp "$TAD" "$AD/design-records.json"
-printf '%s\n' '{"result_contract":3,"outcome":"pass","data":{"issue_text":"ISSUE-WORDS-1769: the tests go in tests/unit/acc-test.sh"}}' \
-    > "$AD/intake-result.json"
-zb_test_stage_index "$ST/stage-inputs.json" "design_records=$AD/design-records.json" "intake_result=$AD/intake-result.json"
+zb_test_issue_output "$AD" "ISSUE-WORDS-1769: the tests go in tests/unit/acc-test.sh" >/dev/null
+zb_test_stage_index "$ST/stage-inputs.json" "design_records=$AD/design-records.json" "hydrate_records=$AD/hydrate-records.json"
 (
     # shellcheck source=../../plugins/agent/test-author/plugin.sh
     source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"

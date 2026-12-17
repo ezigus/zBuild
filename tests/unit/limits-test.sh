@@ -173,7 +173,7 @@ zb_test_issue_output "$IN" "Add the claimed label. Do not build a check of a CI 
 ZBUILD_RUN_ID=lm8 ZBUILD_STAGE_TRY=1 zb_test_design "$IN" $'DSCLM: proposed — the label is added before the first stage\ntype: spec\ntag: doc\nrequirements: RQCLM-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
 zb_test_test_run_output "$IN" pass 1 0 >/dev/null
 cp "$REQR" "$IN/intake-records.json"   # the run keeps every stage's outputs in one folder
-zb_test_stage_index "$S/stage-inputs.json" "intake_result=$IN/intake-result.json" "intake_records=$IN/intake-records.json" "design_records=$IN/design-records.json" "test_results=$IN/test-results.json"
+zb_test_stage_index "$S/stage-inputs.json" "hydrate_records=$IN/hydrate-records.json" "intake_records=$IN/intake-records.json" "design_records=$IN/design-records.json" "test_results=$IN/test-results.json"
 _ia() {
     ( export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_REPO_ROOT="$G" _IA_REPLY="$1"
       export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)

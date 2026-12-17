@@ -7,7 +7,7 @@
 # JSON escape) made jq refuse the whole object and killed a 24-minute run.
 #
 # _llm_output_contract refuses the shape for stages that build their prompt
-# through the framework — impact, monitor, plan. This lint covers the ones that
+# through the framework (impact, monitor and plan did; all since removed). This lint covers the ones that
 # do not: review-lens and security-lens declare their expected shape through
 # lib/charters.sh and never touch the framework, so a check that lived only in
 # _llm_output_contract would not see them.

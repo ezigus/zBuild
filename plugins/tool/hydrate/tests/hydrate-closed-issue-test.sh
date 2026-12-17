@@ -29,8 +29,10 @@ source "$REPO_ROOT/plugins/tool/hydrate/plugin.sh"
 # A repository with no remote: hydrate's fetch of saved work has nothing to do.
 _HREPO="$(setup_git_temp_repo hydrate-closed-repo)"
 _hydrate() { ( cd "$_HREPO" && hydrate_run hydrate "$STATE_FILE" ); }
-# The issue as hydrate read it: its result's data.issue.
-_read() { jq -r '"\(.data.issue.title // "")\n\(.data.issue.body // "")"' "$ZBUILD_ARTIFACT_DIR/hydrate-result.json" 2>/dev/null; }
+# The issue as hydrate read it: its words, from its records (#2680: no copy in
+# its result), or the stand-in it names for an offline smoke run.
+_read() { ( unset ZBUILD_STAGE_INPUTS; source "$REPO_ROOT/scripts/lib/earlier-output.sh"
+    _i=""; _g=""; _t=""; _p=""; earlier_issue_read_v _i _g _t _p "$ZBUILD_ARTIFACT_DIR" 2>/dev/null; printf '%s\n' "$_g" ); }
 
 # ════════════════════════════════════════════════════════════════════════════
 # Issue #456 — refuse-on-closed tests (T_456_a..j)

@@ -153,7 +153,10 @@ assert_eq "[SPEC-4] outcome=pass" "pass" "$(_res .outcome)"
 assert_eq "[SPEC-4] no open finding on a pass" "0" "$(_recs '[.records[] | select(.kind == "finding" and .state == "open")] | length')"
 
 print_test_section "SPEC-5: a placeholder issue is never a pass"
-_setup s5 "GitHub issue #1849"; _IA_ANSWER="$HOLDS"; _run
+# An offline smoke run's stand-in: hydrate keeps no issue text (#1804), so the
+# run's records hold none (#2680: no stage keeps a copy of the issue).
+_setup s5; rm -f "$_S/inputs/artifacts/hydrate-records.json"; zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]:1}"
+_IA_ANSWER="$HOLDS"; _run
 assert_eq "[SPEC-5] outcome=fail" "fail" "$(_res .outcome)"
 assert_contains "[SPEC-5] ...because the issue was unreadable" "$(_res .reason)" "the issue text is absent or a placeholder"
 

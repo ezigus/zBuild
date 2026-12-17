@@ -597,3 +597,7 @@ Superseded: a cycle's `until.stage` rule (4.) and the `exit_when:` / `abort_when
 ## Amendment 2026-12-13 (ADR-078: stage files)
 
 Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.
+
+## Amendment 2026-12-16 (#2680) — deploy, validate and monitor are removed
+
+The `deployed` template, the only one that ran `deploy`, `validate` and `monitor`, is removed with those three stages and the two tools they called (`deploy-release`, `health-check`). No run used the template unless a person picked it: deploy only pushed a `zbuild-run-<run id>` tag, validate made one health request, and monitor asked a model to judge the tag push, an answer nothing read. Monitor was also the last stage that asked its model for a JSON reply (ADR-028). The table above, and other ADRs that name these stages, describe them as they were. Enforced by `tests/unit/docs-adr-013-test.sh` TC-11 (no template, stage file or plugin is left for them).

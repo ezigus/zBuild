@@ -185,12 +185,9 @@ else
 fi
 
 # ─── SPEC-2: a comment-only mention is not a call ────────────────────────────
-# validate and deploy say "No LLM calls (no route_to_model)" in their headers;
-# the four tool plugins carry "NEVER call route_to_model". A comment-blind grep
-# would demand all six source a router they must never use.
+# The four tool plugins carry "NEVER call route_to_model". A comment-blind grep
+# would demand all four source a router they must never use.
 _COMMENT_ONLY=(
-    plugins/agent/validate/plugin.sh
-    plugins/agent/deploy/plugin.sh
     plugins/tool/test/plugin.sh
     plugins/tool/teardown/plugin.sh
     plugins/tool/hydrate/plugin.sh
@@ -256,7 +253,6 @@ done
 # (#2679: issue-acceptance and the lens call it through record-takes.sh.)
 _KNOWN_CALLERS=(
     plugins/agent/build/plugin.sh
-    plugins/agent/monitor/plugin.sh
     plugins/agent/test-author/plugin.sh
 )
 _undetected=""

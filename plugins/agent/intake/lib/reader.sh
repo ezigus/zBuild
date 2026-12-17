@@ -61,25 +61,15 @@ earlier_requirements_pair_v() {
         [[ -n "$_f" ]] || continue; _c=""; IFS= read -r -d '' _c < "$_f" || true
         if [[ "$_c" == *'"records":'* ]]; then [[ -n "$_rf" ]] || _rf="$_f"
         elif [[ -z "$_erp_i" ]]; then _erp_i="$_f"; [[ "$_c" == *'"no_requirements":true'* ]] && _none=1; fi
-    done <<< "$(earlier_outputs_with_json '((.schema == 2) and ((.records // []) | any(.kind == "requirement"))) or ((.data.issue_text | type) == "string" and (.data.issue_text | length) > 0)' "$@")"
+    done <<< "$(earlier_outputs_with_json '((.schema == 2) and ((.records // []) | any(.kind == "requirement"))) or ((.data.goal_len | type) == "number")' "$@")"
     [[ -n "$_none" ]] || _erp_r="$_rf"
     return 0
 }
 # The issue's requirements: the records file (intake's), unless this run's pass wrote none.
 earlier_requirements() { local _r="" _i=""; earlier_requirements_pair_v _r _i "$@"; [[ -n "$_r" ]] || return 1; printf '%s\n' "$_r"; }
 
-# Intake's results, found for other stages (results: provides [scope-manifest,
-# issue]; decided with the user 2026-12-07).
+# Intake's results, found for other stages (results: provides [scope-manifest];
+# decided with the user 2026-12-07). The issue's words are hydrate's records,
+# read with hydrate's reader (#2680: intake keeps no copy).
 # The scope manifest: lines of "+ <dir>/".
 earlier_scope_manifest() { earlier_output_with_text '^\+ .*/$' "$@"; }
-# The issue text, as written: the result that carries it (data.issue_text). An
-# empty one is no issue text.
-earlier_issue_text() {
-    local f; f="$(earlier_issue_file "$@")" || return 1
-    earlier_issue_text_in "$f"
-}
-# The issue text in a file earlier_issue_file found.
-earlier_issue_text_in() { [[ -n "${1:-}" && -r "$1" ]] || return 1; jq -r '.data.issue_text' "$1" 2>/dev/null; }
-# The file that holds the issue text (.data.issue_text): a lens is pointed at it
-# when the issue is too long to show whole (#2584).
-earlier_issue_file() { earlier_output_with_json '(.data.issue_text | type) == "string" and (.data.issue_text | length) > 0' "$@"; }

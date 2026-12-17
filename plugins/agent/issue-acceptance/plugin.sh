@@ -257,9 +257,8 @@ issue_acceptance_run() {
     mkdir -p "$art" 2>/dev/null || true
     local here="${artifact_dir:-${artifacts_dir:-${art:-}}}"
     # #2364: each piece of earlier work found by what it contains.
-    local issue="" ir_f design_f diff_f tests_f req_f acc="" change="" verdict="" terms=""
-    ir_f="$(earlier_issue_file "$here" "${state_dir:-}" 2>/dev/null || true)"
-    [[ -n "$ir_f" ]] && issue="$(earlier_issue_text_in "$ir_f" || true)"
+    local issue="" design_f diff_f tests_f req_f acc="" change="" verdict="" terms=""
+    issue="$(earlier_issue_text "$here" "${state_dir:-}" 2>/dev/null || true)"
     if _ia_issue_is_placeholder "$issue"; then
         _ia_emit "issue_acceptance.unreadable_issue" "stage=$stage_id"
         _ia_write "$art" fail "the issue text is absent or a placeholder — the change was not judged against anything"
@@ -268,7 +267,9 @@ issue_acceptance_run() {
     design_f="$(earlier_acceptance_contract "$here" "${state_dir:-}" 2>/dev/null || true)"
     diff_f="$(earlier_change_patch "$here" "${state_dir:-}" 2>/dev/null || true)"
     tests_f="$(earlier_test_run "$here" "${state_dir:-}" 2>/dev/null || true)"
-    req_f="$(earlier_requirements "$here" "${state_dir:-}" 2>/dev/null || true)"
+    # Intake's records and its result (the terms), in one look (#2680: the
+    # issue's words are hydrate's records, read above).
+    local ir_f=""; earlier_requirements_pair_v req_f ir_f "$here" "${state_dir:-}" 2>/dev/null
     local root="${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
     # #2304 (ADR-069 §7): design's SPECs in plain words, by status.
     [[ -n "$design_f" && -f "$design_f" ]] && declare -F acceptance_requirements_for_judge >/dev/null 2>&1 \

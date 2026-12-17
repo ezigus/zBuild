@@ -67,18 +67,18 @@ _intake_write_result() {
         error "intake: ZBUILD_ARTIFACT_DIR is not set — the engine gave intake nowhere to write intake-result.json"
         return 1
     fi
-    # #2571 (ADR-070 §1): a try that ends before its check judged them keeps
-    # the questions intake carried, so the next try still has them.
-    # #2678: and what the last list was written from (its input_fp, terms and
-    # issue ids), so an unchanged issue still keeps it next time.
-    if [[ "$outcome" != pass && ( "${_IREQ_UQ_CARRIED_JSON:-[]}" != "[]" || "${_INTAKE_PREV_META:-{\}}" != "{}" ) ]]; then
+    # #2678: a try that ends before its check judged the list keeps what the
+    # last list was written from (its input_fp, terms and issue ids), so an
+    # unchanged issue still keeps it next time. Its questions stay in its
+    # records (#2680: no copy in its result).
+    if [[ "$outcome" != pass && "${_INTAKE_PREV_META:-{\}}" != "{}" ]]; then
         [[ -n "$data_json" ]] || data_json='{}'
         # Not once this try wrote to the records (#2678): they now hold what
         # the last fingerprint never described.
         local _ipf="${_INTAKE_PREV_META:-{\}}"; [[ -n "${_INTAKE_REQ_WROTE:-}" ]] && _ipf=null
         [[ "${_INTAKE_REQ_META:-{\}}" != "{}" ]] && _ipf="$_INTAKE_REQ_META"
-        data_json="$(jq -c --argjson u "${_IREQ_UQ_CARRIED_JSON:-[]}" --argjson p "$_ipf" \
-            '. + (if $u != [] then {unclear: $u} else {} end) + (($p // {}) | {input_fp, terms, issue_ids} | with_entries(select(.value != null)))' \
+        data_json="$(jq -c --argjson p "$_ipf" \
+            '. + (($p // {}) | {input_fp, terms, issue_ids} | with_entries(select(.value != null)))' \
             <<< "$data_json" 2>/dev/null || printf '%s' "$data_json")"
     fi
     stage_result_write "$art_dir/intake-result.json" "$outcome" "$reason" "$data_json" \
@@ -100,16 +100,15 @@ _intake_on_signal() {
 }
 
 # _intake_result_data_v <var> <issue_text> <platform_count> <changed_json>
-# <notes> <unclear_json> <dropped_json> — intake's result data. The issue text
-# reaches jq on stdin, never as one argument (#2592, ADR-054): an issue can be
+# <notes> <meta_json> — intake's result data (its questions are its records,
+# and the issue's words hydrate's, #2680: only the length is kept). The issue
+# text reaches jq on stdin, never as one argument (#2592, ADR-054): an issue can be
 # past Linux's 128 KiB per argument or macOS's ~1 MiB for all of them.
 _intake_result_data_v() {
     local -n _ird="$1"
-    _ird="$(jq -Rsc --argjson n "$3" --argjson c "${4:-null}" --arg notes "$5" --argjson u "${6:-[]}" --argjson ud "${7:-[]}" --argjson m "${8:-{\}}" \
+    _ird="$(jq -Rsc --argjson n "$3" --argjson c "${4:-null}" --arg notes "$5" --argjson m "${6:-{\}}" \
         '.[:-1] as $t
-         | {goal_len: ($t | length), platform_count: $n, issue_text: $t} + $m
-         + (if ($u | length) > 0 then {unclear: $u} else {} end)
-         + (if ($ud | length) > 0 then {unclear_dropped: $ud} else {} end)
+         | {goal_len: ($t | length), platform_count: $n} + $m
          + (if $c != null then {requirements_changed: $c} else {} end)
          + ($notes | split("\n") | map(select(length > 0)) | if length > 0 then {notes: .} else {} end)' <<< "$2")"
     [[ -n "$_ird" ]]
@@ -157,9 +156,6 @@ _intake_run_inner() {
         [[ -n "$_INTAKE_PREV_META" ]] || _INTAKE_PREV_META="{}"
         [[ "$_INTAKE_PREV_META" =~ \"input_fp\":\"([^\"]*)\" ]] && _INTAKE_PREV_FP="${BASH_REMATCH[1]}"
     fi
-    # #2571, #2678 (ADR-070 §1): the questions intake goes on with are its
-    # open question findings, read before this try writes: its check judges them.
-    local _uqd=""; zb_unclear_from_records_v _IREQ_UQ_CARRIED_JSON _uqd "${_art:+$_art/intake-records.json}"
 
     # Support --issue mode: when goal text is absent, derive it from the issue number.
     # Runner exports ZBUILD_GOAL="" in --issue runs, so we fall back rather than hard-fail.
@@ -320,23 +316,19 @@ _intake_run_inner() {
 
     # #2569 review (ADR-070 §1): a requirement the check still did not write in
     # the issue's words after the re-ask is kept, and named here.
-    # #2571: the questions intake goes on with, and what its check dropped. A
-    # pass that wrote no list — its check never judged them — keeps those it carried.
-    local _uq_json="${_IREQ_UQ_CARRIED_JSON:-[]}"; _INTAKE_UQ_DROPPED="[]" _INTAKE_UQ_NOTES=""
-    if [[ -n "$_req_written" ]]; then
-        zb_unclear_from_records_v _uq_json _INTAKE_UQ_DROPPED "$_art/intake-records.json"
-    fi
-    local _notes="${_req_written:+${_INTAKE_REQ_NOTES:-}${_INTAKE_UQ_NOTES:-}}" _n
+    # #2680: the questions intake goes on with, and those its check closed,
+    # are its records; its result carries no copy.
+    local _notes="${_req_written:+${_INTAKE_REQ_NOTES:-}}" _n
     while IFS= read -r _n; do
         if [[ -n "$_n" ]]; then _chg_md+="${_chg_md:+$'\n'}- note: $_n"; fi
     done <<< "$_notes"
-    # #2364: the result carries the issue text, so a later stage finds it by
-    # what it is (data.issue_text), never by intake's file name.
+    # #2680: the issue's words are hydrate's records; intake's result keeps
+    # only its length (goal_len), by which a later stage finds the result.
     local _ir_data=""
     # #2678: a pass that wrote no list says so, so no later stage reads an
     # earlier run's records as this run's list.
     local _irm='{"no_requirements":true}'; [[ -n "$_req_written" ]] && _irm="${_INTAKE_REQ_META:-{\}}"
-    _intake_result_data_v _ir_data "$sanitized" "${#platforms[@]}" "${_chg:-null}" "$_notes" "$_uq_json" "$_INTAKE_UQ_DROPPED" "$_irm" || return 1
+    _intake_result_data_v _ir_data "$sanitized" "${#platforms[@]}" "${_chg:-null}" "$_notes" "$_irm" || return 1
     _intake_write_result "$_art" "pass" \
         "took in the goal for issue #$issue: ${_title_line:0:60}" \
         "$_ir_data" || return 1

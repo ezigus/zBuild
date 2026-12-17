@@ -84,10 +84,10 @@ _rl_context() { local _rlo; _rl_context_v _rlo; printf '%s' "$_rlo"; }
 # _rl_context_v <var> — the same into <var>, in this shell: _RL_ISSUE is set to
 # the issue's words, which a question of the lens quotes (#2679).
 _rl_context_v() {
-    local -n _rlcv="$1"; local f out="" _txt _sec _dir="${artifact_dir:-${artifacts_dir:-${art:-}}}" _if
-    # #2364: the issue text and the acceptance contract, found by what they are.
-    _if="$(earlier_issue_file "$_dir" "${state_dir:-}" 2>/dev/null || true)"
-    _txt=""; [[ -n "$_if" ]] && _txt="$(earlier_issue_text_in "$_if" || true)"
+    local -n _rlcv="$1"; local f out="" _txt _sec _dir="${artifact_dir:-${artifacts_dir:-${art:-}}}"
+    # #2364: the issue text and the acceptance contract, found by what they are
+    # (#2680: the issue's words from hydrate's records).
+    _txt="$(earlier_issue_text "$_dir" "${state_dir:-}" 2>/dev/null || true)"
     _RL_ISSUE="$_txt"
     _rl_context_section_v _sec "THE ISSUE (what was asked for)" "$_txt" issue; out+="$_sec"
     f="$(earlier_acceptance_contract "$_dir" "${state_dir:-}" 2>/dev/null || true)"

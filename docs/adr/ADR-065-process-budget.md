@@ -427,7 +427,7 @@ The written measures move down by what the standalone runs over-counted: 2391 pr
   - `output-github-comment`'s findings table cells, through `zb_md_line_v` (2026-11-29: its own escaper missed `\` and left mentions and issue links live, and started three processes a cell; the five fields come from one `jq`, NUL-separated, a NUL inside a field dropped).
 
   `stage-io`'s width count, which nothing called, is gone. Each had its own rules and started `sed`, `tr` or `grep`.
-- **Escaped where the text enters markdown, at the boundary.** The questions section is built once. The status comment, the completion comment and the PR description show it escaped for GitHub, and the end-of-run banner shows the model's words as they are (`zb_unclear_text_v`, `open_items_questions_text`).
+- **Escaped where the text enters markdown, at the boundary.** The questions section is built once. The status comment, the completion comment and the PR description show it escaped for GitHub, and the end-of-run banner shows the model's words as they are (`zb_unclear_records_text_v`, `open_items_questions_text`; #2680: read from the stages' records).
 
 ## Amendment 2026-11-27 — §5: one JSON string writer and reader for the shell; git's names as it gives them
 

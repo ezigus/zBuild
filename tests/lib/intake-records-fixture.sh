@@ -77,7 +77,7 @@ zb_test_intake_result() {
     ( export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs
       source "$root/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
       _m="{}"; [[ -n "$list" ]] && _m="$(jq -c '{input_fp, terms, issue_ids} | with_entries(select(.value != null))' <<< "$list")"
-      _d=""; _intake_result_data_v _d "$text" 1 null "" "[]" "[]" "$_m" && _intake_write_result "$dir" pass "took in the goal" "$_d" ) >/dev/null 2>&1
+      _d=""; _intake_result_data_v _d "$text" 1 null "" "$_m" && _intake_write_result "$dir" pass "took in the goal" "$_d" ) >/dev/null 2>&1
     printf '%s\n' "$dir/intake-result.json"
 }
 

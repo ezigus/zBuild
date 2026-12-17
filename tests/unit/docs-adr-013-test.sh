@@ -177,6 +177,20 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# TC-11: Amendment 2026-12-16 (#2680) — deploy, validate and monitor are removed,
+# with the deployed template that alone ran them and the tools they called:
+# no template, stage file or plugin is left for any of them, and no template
+# names one.
+# ---------------------------------------------------------------------------
+_tc11=""
+for _p in config/templates/deployed.yaml config/stages/deploy.yaml config/stages/validate.yaml config/stages/monitor.yaml \
+          plugins/agent/deploy plugins/agent/validate plugins/agent/monitor plugins/tool/deploy-release plugins/tool/health-check; do
+    [[ -e "$REPO_ROOT/$_p" ]] && _tc11+=" $_p"
+done
+for _t in "$REPO_ROOT"/config/templates/*.yaml; do
+    grep -Eq '^[[:space:]]*-[[:space:]]*(deploy|validate|monitor)[[:space:]]*$' "$_t" && _tc11+=" ${_t##*/}"
+done
+assert_eq "TC-11: no template, stage file or plugin is left for deploy, validate or monitor (amendment 2026-12-16)" "" "$_tc11"
 
 cleanup_test_env
 print_test_results

@@ -3,7 +3,6 @@
   "types": {
     "records.json@2": "a records file that meets the record standard whole (zb_rec_check)",
     "pr-url.txt@1": "one line: a GitHub pull request address",
-    "deploy-result.json@1": "a JSON object whose data.deployed is true or false",
     "result.json@2": "a stage's v2 result, its primary output: checked by the engine's result reader (result_contract, outcome, reason)"
   }
 }

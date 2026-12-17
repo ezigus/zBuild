@@ -11,8 +11,8 @@
 # OF4 [change] after a stage, an output of a standard type that does not meet
 #             its standard fails the dispatch's output check, named and marked
 #             like a missing output: a records file not in the record standard,
-#             a pull request address that is not one, a deploy result with no
-#             deployed true/false
+#             a pull request address that is not one; deploy-result.json@1
+#             is no standard type since the deploy stage went (#2680)
 # OF6 [change] a stage's v2 result is of the standard type result.json@2, and
 #             only its primary output is
 # OF5 [change] ...and outputs that meet it pass (a records file made with the
@@ -127,12 +127,11 @@ _good; printf 'see https://github.com/o/r/pull/12\n' > "$A/pr-url.txt"; _of_scan
 assert_eq "[OF4] a pull request address that is not one fails" "1" "$_src"
 assert_contains "[OF4] ...named" "$_so" "pr-url.txt is not in the standard format (pr-url.txt@1)"
 _good; printf '{"data":{"deployed":"yes"}}\n' > "$A/deploy-result.json"; _of_scan
-assert_eq "[OF4] a deploy result with no deployed true/false fails" "1" "$_src"
-assert_contains "[OF4] ...named" "$_so" "deploy-result.json is not in the standard format (deploy-result.json@1)"
+assert_eq "[OF1] deploy-result.json@1 is no standard type (#2680): an output of that type is not checked" "0" "$_src"
 
 _good; cp "$A/out-records.json" "$TEST_TEMP_DIR/real-records.json"; rm -f "$A/out-records.json"; ln -s "$TEST_TEMP_DIR/real-records.json" "$A/out-records.json"; _of_guard
 assert_eq "[OF4] a records file that is a link fails (a records file is a plain file)" "1" "$_src"
-_good; : > "$A/deploy-result.json"; sed -i.bak 's/    required: true/    required: false/' "$P/manifest.yaml"; zb_test_stage_of "$P/manifest.yaml"; _of_scan
+_good; : > "$A/pr-url.txt"; sed -i.bak 's/    required: true/    required: false/' "$P/manifest.yaml"; zb_test_stage_of "$P/manifest.yaml"; _of_scan
 assert_eq "[OF4] a present output of a standard type that is empty fails, optional too" "1" "$_src"
 cp "$P/manifest.yaml.bak" "$P/manifest.yaml"
 zb_test_stage_of "$P/manifest.yaml"
@@ -143,7 +142,7 @@ printf '{"records": "not a list"}\n' > "$A/out-records.json"; _of_guard
 assert_eq "[OF4] a single-quoted path is read as the presence check reads it" "1" "$_src"
 cp "$P/manifest.yaml.bak" "$P/manifest.yaml"
 zb_test_stage_of "$P/manifest.yaml"
-_good; _so="$(ZBUILD_RECORD_RULES="$TEST_TEMP_DIR/no-rules" bash -c 'source "$1/core/plugin-registry/registry.sh" >/dev/null 2>&1; ZBUILD_EVENTS_JSONL="$4/ev2.jsonl" scan_plugin_outputs "$2" "$3/pipeline-state.json" out' _ "$REPO_ROOT" "$P" "$S" "$TEST_TEMP_DIR" 2>&1)"; _src=$?
+_good; _so="$(ZBUILD_RECORD_RULES="$TEST_TEMP_DIR/no-rules" bash -c 'source "$1/core/plugin-registry/registry.sh" >/dev/null 2>&1; ZBUILD_EVENTS_JSONL="$4/ev2.jsonl" zb_records_guard "$2" "$3/pipeline-state.json" out' _ "$REPO_ROOT" "$P" "$S" "$TEST_TEMP_DIR" 2>&1)"; _src=$?
 assert_eq "[OF4] the check that cannot run fails closed" "1" "$_src"
 assert_contains "[OF4] ...saying why" "$_so" "the standard-format check could not run"
 assert_eq "[OF4] ...naming only the outputs it could not check" "0" "$(grep -c 'is not in the standard format ()' <<< "$_so" || true)"

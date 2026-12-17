@@ -12,10 +12,10 @@
 # C2 [change] earlier_output_with_json finds the JSON output a jq test is true of
 # C3 [guard]  nothing matches: empty, rc 1
 # C4 [change] with no index, the artifacts and state directories are searched
-# C5 [change] intake's result carries the issue text (data.issue_text) — the real
-#             intake stage run on a mocked issue
+# C5 [change] the issue text is read from hydrate's issue-text records, found by
+#             what they hold — the real hydrate and intake run on a mocked
+#             issue — and intake's result carries no copy of it (#2680)
 # C6 [change] no plugin's code names another stage's output (the lint passes)
-# C7 [change] a deploy result is found by whether it says anything was deployed
 # C8 [change] an empty issue text is not an issue text (rc 1)
 # C10 [change] (#2569, ADR-065) earlier_output_with_json reads the outputs after
 #             the first with one jq, whatever the index order: the first match
@@ -54,16 +54,16 @@ _idx() {
 D="$TEST_TEMP_DIR/out/artifacts"; mkdir -p "$D"
 printf '# notes\nnothing here\n' > "$D/hydrate-summary.md"
 printf '# D\n```acceptance\nSPEC-1[code]: x\n```\n' > "$D/design-summary.md"
-printf '{"steps":[{"id":"s1"}],"goal":"g"}\n' > "$D/monitor-report.json"
+printf '{"steps":[{"id":"s1"}],"goal":"g"}\n' > "$D/merge-result.json"
 printf '{"result_contract":3,"outcome":"pass","reason":"x"}\n' > "$D/test-results.json"
-_idx "$TEST_TEMP_DIR/idx.json" "$D" "hydrate design monitor test"
+_idx "$TEST_TEMP_DIR/idx.json" "$D" "hydrate design merge test"
 assert_eq "[setup] the writer hands on all four" "4" "$(jq '.inputs | length' "$TEST_TEMP_DIR/idx.json")"
 export ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx.json"
 
 # ── C1 / C2 / C3 ─────────────────────────────────────────────────────────────
 assert_eq "[C1] the output holding an acceptance block is found by content" "$D/design-summary.md" \
     "$(earlier_output_with_text '^```acceptance')"
-assert_eq "[C2] the JSON output with work items is found by content" "$D/monitor-report.json" \
+assert_eq "[C2] the JSON output with work items is found by content" "$D/merge-result.json" \
     "$(earlier_output_with_json '(.steps | type) == "array"')"
 earlier_output_with_text '^NOTHING-MATCHES' >/dev/null; _rc=$?
 assert_eq "[C3] nothing matches: rc 1" "1" "$_rc"
@@ -79,18 +79,6 @@ assert_eq "[C4] with no index, the artifacts directory is searched" "$S/artifact
     "$(earlier_output_with_json '(.requirements | type) == "array"')"
 assert_eq "[C4] ...and the state directory" "$S/scope.md" "$(earlier_output_with_text '^\+ .*/$')"
 
-# ── C7 ───────────────────────────────────────────────────────────────────────
-# A deploy result is known by what it says: whether anything was deployed —
-# true or false, a deploy that deployed nothing included.
-R="$TEST_TEMP_DIR/rel"; mkdir -p "$R"
-printf '{"result_contract":3,"outcome":"pass","reason":"x","data":{"pr_url":"u"}}\n' > "$R/a-other.json"
-printf '{"result_contract":3,"outcome":"pass","reason":"gate not pass","data":{"deployed":false}}\n' > "$R/b-deploy.json"
-assert_eq "[C7] a deploy result that deployed nothing is found" "$R/b-deploy.json" \
-    "$(ZBUILD_STAGE_INPUTS="" ZBUILD_STATE_DIR="" ZBUILD_ARTIFACT_DIR="" earlier_deploy_result "$R")"
-rm -f "$R/b-deploy.json"
-assert_eq "[C7] a result that does not say whether anything was deployed is not one" "" \
-    "$(ZBUILD_STAGE_INPUTS="" ZBUILD_STATE_DIR="" ZBUILD_ARTIFACT_DIR="" earlier_deploy_result "$R")"
-
 # ── C5 ───────────────────────────────────────────────────────────────────────
 # Run the real intake stage on a (mocked) issue and read its result.
 _c5="$( unset ZBUILD_STAGE_INPUTS ZBUILD_STATE_DIR
@@ -100,12 +88,15 @@ _c5="$( unset ZBUILD_STAGE_INPUTS ZBUILD_STATE_DIR
     unset ZBUILD_GOAL; export ZBUILD_ISSUE="$_ZB_ID"
     _test_hydrate_run >/dev/null 2>&1   # hydrate reads the issue (audit D2/D3)
     intake_run intake "$STATE_FILE" >/dev/null 2>&1
-    earlier_issue_text "$ARTIFACT_DIR" 2>/dev/null )"
-assert_contains "[C5] intake's result carries the issue text, found by what it is" "$_c5" "C5-ISSUE-BODY-MARKER"
+    earlier_issue_text "$ARTIFACT_DIR" 2>/dev/null
+    printf '\nINTAKE-COPY:%s\n' "$(jq -r '.data.issue_text // "none" | if . == "none" then . else "a copy" end' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)" )"
+assert_contains "[C5] the issue text, read from hydrate's records by what they hold" "$_c5" $'C5 title\n\nC5-ISSUE-BODY-MARKER the body as written'
+assert_contains "[C5] ...and intake's result carries no copy of it" "$_c5" "INTAKE-COPY:none"
 
 # C8: an issue text that is empty is no issue text (rc 1, nothing printed).
 E="$TEST_TEMP_DIR/empty-issue"; mkdir -p "$E"
-printf '{"result_contract":3,"outcome":"pass","reason":"x","data":{"issue_text":""}}\n' > "$E/r.json"
+# Hydrate's records of an empty text, written by its own writer (#2680).
+zb_test_issue_output "$E" "" >/dev/null
 ZBUILD_STAGE_INPUTS="" ZBUILD_STATE_DIR="" ZBUILD_ARTIFACT_DIR="" earlier_issue_text "$E" >/dev/null; _rc8=$?
 # ── C9 (#2472: one grep for all the outputs) ─────────────────────────────────
 # In index order: a JSON output, one emptied and one gone after the index was
@@ -114,19 +105,19 @@ E="$TEST_TEMP_DIR/c9/artifacts"; mkdir -p "$E"
 printf '{"x":"file 9 took 1s"}\n' > "$E/lint-result.json"
 printf 'x\n' > "$E/persist-errors.log"; printf 'x\n' > "$E/hydrate-errors.log"
 printf 'first\nfile 1 took 2s\n' > "$E/test-timing.log"
-printf 'file 3 took 1s\n' > "$E/deploy-summary.md"
-printf 'file 7 took 1s\n' > "$E/validate-summary.md"
-_idx "$TEST_TEMP_DIR/idx9.json" "$E" "validate deploy test hydrate persist lint-gate"
+printf 'file 3 took 1s\n' > "$E/teardown-summary.md"
+printf 'file 7 took 1s\n' > "$E/merge-summary.md"
+_idx "$TEST_TEMP_DIR/idx9.json" "$E" "merge release test hydrate persist lint-gate"
 : > "$E/persist-errors.log"; mv "$E/hydrate-errors.log" "$TEST_TEMP_DIR/c9-gone.log"
 _c9() { ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx9.json" earlier_output_with_text "$@"; }
 assert_eq "[C9] several hold the text: the first in the index, not the first by name" "$E/test-timing.log" "$(_c9 '^file [0-9]+ ')"
-assert_eq "[C9] a JSON output is never a text match, an empty or missing one is skipped" "$E/deploy-summary.md" "$(_c9 '^file 3 ')"
+assert_eq "[C9] a JSON output is never a text match, an empty or missing one is skipped" "$E/teardown-summary.md" "$(_c9 '^file 3 ')"
 assert_eq "[C9] a pattern starting with a dash is a pattern" "" "$(_c9 '-x')"
 E9B="$TEST_TEMP_DIR/c9b/artifacts"; mkdir -p "$E9B"
-printf 'x\n' > "$E9B/test-output.log"; printf 'file 3 took 1s\n' > "$E9B/deploy-summary.md"
-_idx "$TEST_TEMP_DIR/idx9b.json" "$E9B" "deploy test"
+printf 'x\n' > "$E9B/test-output.log"; printf 'file 3 took 1s\n' > "$E9B/teardown-summary.md"
+_idx "$TEST_TEMP_DIR/idx9b.json" "$E9B" "release test"
 head -c 4096 /dev/urandom > "$E9B/test-output.log"   # binary, written after the index
-assert_eq "[C9] a binary output before the match does not stop the search" "$E9B/deploy-summary.md" \
+assert_eq "[C9] a binary output before the match does not stop the search" "$E9B/teardown-summary.md" \
     "$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx9b.json" earlier_output_with_text '^file 3 ')"
 
 assert_eq "[C8] an empty issue text is not found: rc 1" "1" "$_rc8"

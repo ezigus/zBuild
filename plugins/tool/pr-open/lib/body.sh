@@ -70,24 +70,17 @@ _pr_open_person_comment() {
 }
 
 # The questions the run could not settle (#2508, #2571, ADR-040, ADR-069
-# §12): every stage's, design's included, from its result's data.unclear —
-# each found among the earlier outputs by what it contains (#2364), read by
-# the shell (ADR-065). A result
-# is read by the rule the run-status comment reads it (zb_unclear_result_ok):
-# a stage result of this run, of bounded size (#2571 review).
+# §12): every stage's, from its question findings in the records files the
+# dispatch hands on (#2680: no stage copies them into its result).
 # shellcheck source=../../../../scripts/lib/unclear.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../../scripts/lib/unclear.sh"
+# shellcheck source=../../../../scripts/lib/stage-record-answers.sh
+declare -F zb_stage_index_records_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 # _pr_open_questions — the questions section, or nothing.
 _pr_open_questions() {
-    local f start="${state_dir:+$state_dir/runtime/run-start}"
-    local -a all=() res=()
-    declare -F _eo_candidates_v >/dev/null 2>&1 || return 0
-    _eo_candidates_v all "${artifact_dir:-${artifacts_dir:-}}" "${state_dir:-}"
-    for f in ${all[@]+"${all[@]}"}; do
-        [[ -n "$f" && -s "$f" ]] || continue
-        [[ "$f" == *.json ]] && zb_unclear_result_ok "$f" "$start" && res+=("$f")
-    done
-    zb_unclear_markdown ${res[@]+"${res[@]}"}
+    local -a res=()
+    zb_stage_index_records_v res 2>/dev/null || return 0
+    zb_unclear_records_markdown ${res[@]+"${res[@]}"}
 }
 
 # _pr_open_compose_body <issue> <plan_json> <test_outcome> <files_changed>

@@ -24,6 +24,19 @@
 # RS6 [change] a map's stages count each by its own id (#2679 R5; ADR-078: a
 #              map lists stages), and each lens's own prefix names its own lens
 #              stage, where its findings' answers go (#2679 R3)
+# RS7 [change] a delivery run judges the records of the run that built the
+#              change (#2680 item 1): with ZBUILD_RECORDS_TEMPLATE set, the
+#              stages come from that template, not the one the process loaded
+#              (deliver, whose stages see nothing, so every record read done);
+#              one that cannot be found: rc 1, nothing kept. The deliver job is
+#              given the building run's template.
+# RS8 [change] ...and reads that run's records files: with deliver loaded and
+#              the building template given, the done rule lists intake's file,
+#              so its open requirement waits and the text it holds does not,
+#              and the PR stage is handed it (correctness lens, #2680)
+# RS9 [change] ...that template is the main checkout's: a template file of the
+#              same name on the work branch (the run's worktree) is not read
+#              (red-team lens, #2680)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -115,5 +128,57 @@ assert_eq "[RS5] loading the template writes no event into the file the status c
     "$(grep -o '"type":"[a-z_.]*"' "$TEST_TEMP_DIR/sd5/events.jsonl" 2>/dev/null)"
 assert_eq "[RS5] no template to read: nothing kept, and its log says why" "unset|yes" \
     "$(_rsc "$TEST_TEMP_DIR/sd6" "")|$(grep -q 'cannot work out the stages that see each kind' "$TEST_TEMP_DIR/sd6/status-comment.log" 2>/dev/null && echo yes || echo no)"
+
+# ── RS7 ──────────────────────────────────────────────────────────────────────
+_rs7() {   # <records template> — rc|seen|kept, the process having loaded deliver
+    env -u ZBUILD_RECORDS_SEEN _TPL_SOURCE_FILE="$REPO_ROOT/config/templates/deliver.yaml" ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" \
+        ZBUILD_RECORDS_TEMPLATE="$1" bash -c 'cd "$1"; source "$1/scripts/lib/helpers.sh"; source "$1/core/pipeline/template.sh"
+            load_template "$_TPL_SOURCE_FILE" >/dev/null 2>&1; source "$1/scripts/lib/records-seen.sh"
+            _r=x; zb_records_seen_run_v _r; printf "%s|%s|%s|%s" "$?" "$_r" "${ZBUILD_RECORDS_SEEN-unset}" "${_TPL_SOURCE_FILE##*/}"' _ "$REPO_ROOT" 2>/dev/null
+}
+_simple_seen="change:test,issue-acceptance,lens-security,lens-performance,lens-red-team,lens-correctness,lens-tests,lens-scope,lens-sre,lens-rules design-part:test-author,build,lens-scope issue-text:intake requirement:design,test-author,issue-acceptance,lens-scope test:build,test,lens-security,lens-performance,lens-red-team,lens-correctness,lens-tests,lens-scope,lens-sre,lens-rules"
+assert_eq "[RS7] a delivery run: the stages of the template that built the change, the run's own template kept" \
+    "0|$_simple_seen|$_simple_seen|deliver.yaml" "$(_rs7 simple)"
+assert_eq "[RS7] a building template that cannot be found: rc 1, nothing kept" "1||unset|deliver.yaml" "$(_rs7 no-such-template)"
+_dw="$REPO_ROOT/.github/workflows"
+assert_eq "[RS7] the deliver job is given the building run's template" "yes" \
+    "$(grep -q 'ZBUILD_RECORDS_TEMPLATE: \${{ needs.pipeline.outputs.template }}' "$_dw/zbuild-daemon.yml" \
+        && grep -q 'value: \${{ jobs.pipeline.outputs.template }}' "$_dw/zbuild-pipeline.yml" && echo yes || echo no)"
+
+# ── RS8 ──────────────────────────────────────────────────────────────────────
+_S8="$TEST_TEMP_DIR/rs8"; mkdir -p "$_S8/artifacts"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
+zb_test_requirements "$_S8/artifacts" '{"requirements":[{"id":"RQPUSH-1","text":"push the branch"}]}' >/dev/null \
+    || assert_fail "[RS8] (fixture) intake's records written" "zb_test_requirements failed"
+_rs8() {   # <records template or empty> — "<open>/<all>|<waits>", deliver loaded
+    env -u ZBUILD_RECORDS_SEEN -u ZBUILD_RECORDS_MAKERS -u ZBUILD_INPUTS_FLOW _TPL_SOURCE_FILE="$REPO_ROOT/config/templates/deliver.yaml" \
+        ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" ZBUILD_RECORDS_TEMPLATE="$1" bash -c 'cd "$1"; source "$1/scripts/lib/helpers.sh"; source "$1/core/pipeline/template.sh"
+            load_template "$_TPL_SOURCE_FILE" >/dev/null 2>&1; source "$1/core/pipeline/input-resolve.sh"; source "$1/core/pipeline/loop-waits.sh"
+            [[ -n "$ZBUILD_RECORDS_TEMPLATE" ]] || unset ZBUILD_RECORDS_TEMPLATE
+            _zb_lw_done "$1/plugins" "$2" >/dev/null 2>&1; printf "%s/%s|%s" "$_ZB_LW_OPEN_N" "$_ZB_LW_ALL_N" "${_ZB_LW_WAITS//$'"'"'\n'"'"'/;}"' _ "$REPO_ROOT" "$_S8" 2>/dev/null
+}
+_r8="$(_rs8 simple)"
+assert_contains "[RS8] a delivery run reads intake's records: its open requirement waits" "$_r8" "RQPUSH-1"
+assert_eq "[RS8] ...and the issue text intake holds does not" "no" "$([[ "$_r8" == *HYTEXT* ]] && echo yes || echo no)"
+assert_eq "[RS8] ...one of the two records open" "1/2" "${_r8%%|*}"
+_p8="$(env -u ZBUILD_INPUTS_FLOW ZBUILD_RECORDS_TEMPLATE=simple ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" bash -c 'cd "$1"; source "$1/scripts/lib/helpers.sh"; source "$1/core/pipeline/template.sh"
+    load_template "$1/config/templates/deliver.yaml" >/dev/null 2>&1; source "$1/core/pipeline/input-resolve.sh"
+    _inputs_stage_env pr "$1/plugins" "$2" >/dev/null 2>&1; printf "%s" "$ZBUILD_STAGE_RECORDS"' _ "$REPO_ROOT" "$_S8" 2>/dev/null)"
+assert_contains "[RS8] ...and the PR stage is handed intake's records file, for the PR body's questions" "$_p8" "$_S8/artifacts/intake-records.json"
+
+# ── RS9 ──────────────────────────────────────────────────────────────────────
+_W9="$TEST_TEMP_DIR/rs9-worktree"; mkdir -p "$_W9/.zbuild/templates"
+sed 's/^extends: null$/extends: deliver/' "$REPO_ROOT/config/templates/deliver.yaml" > "$_W9/.zbuild/templates/simple.yaml"
+_rs9() {   # done rule and pr's records from inside the worktree, the main checkout named
+    env -u ZBUILD_RECORDS_SEEN -u ZBUILD_RECORDS_MAKERS -u ZBUILD_INPUTS_FLOW ZBUILD_MAIN_REPO_ROOT="$REPO_ROOT" \
+        ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" ZBUILD_RECORDS_TEMPLATE=simple bash -c 'cd "$3"; source "$1/scripts/lib/helpers.sh"; source "$1/core/pipeline/template.sh"
+            load_template "$1/config/templates/deliver.yaml" >/dev/null 2>&1; source "$1/core/pipeline/input-resolve.sh"; source "$1/core/pipeline/loop-waits.sh"
+            _zb_lw_done "$1/plugins" "$2" >/dev/null 2>&1; printf "%s/%s|" "$_ZB_LW_OPEN_N" "$_ZB_LW_ALL_N"
+            _inputs_stage_env pr "$1/plugins" "$2" >/dev/null 2>&1; printf "%s" "$ZBUILD_STAGE_RECORDS"' _ "$REPO_ROOT" "$_S8" "$_W9" 2>/dev/null
+}
+_r9="$(_rs9)"
+assert_eq "[RS9] a template on the work branch does not replace the building run's: one of two open" "1/2" "${_r9%%|*}"
+assert_contains "[RS9] ...and the PR stage is still handed intake's records" "$_r9" "$_S8/artifacts/intake-records.json"
 
 print_test_results

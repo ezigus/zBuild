@@ -145,6 +145,8 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
           ZBUILD_PR_DELIVER: ${{ needs.pipeline.outputs.route }}
+          # #2680: the records it shows are judged by the run that made them.
+          ZBUILD_RECORDS_TEMPLATE: ${{ needs.pipeline.outputs.template }}
           ZBUILD_STATUS_COMMENT: "0"
           ZBUILD_STATE_DIR: ${{ runner.temp }}/zbuild-state
         run: |

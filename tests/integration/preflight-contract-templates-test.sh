@@ -44,7 +44,8 @@ source "$REPO_ROOT/core/pipeline/template-resolver.sh"
 # shellcheck source=../../core/pipeline/contract-validator.sh
 source "$REPO_ROOT/core/pipeline/contract-validator.sh"
 
-for _tpl in simple deployed; do
+# shellcheck disable=SC2043  # one shipped template or stage since #2680
+for _tpl in simple; do   # #2680: the deployed template removed
     load_template "$REPO_ROOT/config/templates/$_tpl.yaml" >/dev/null 2>&1
     _stages_nl="$(printf '%s\n' "${_TPL_STAGES[@]}")"
     _sf="$TEST_TEMP_DIR/$_tpl-state/pipeline-state.json"

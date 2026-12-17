@@ -42,8 +42,6 @@ What each stage does:
 
 The word **cycle** means a stage that can repeat: zBuild runs it, checks whether it passed, and runs it again if needed, up to a maximum number of attempts.
 
-The **`deployed` template** extends `simple` by adding `deploy → validate → monitor` after the `pr` stage.
-
 ## Gates: what can block a run
 
 A **gate** is a mechanical pass/fail check. Gates do not use AI judgement — they check objective criteria (test results, required fields, and so on). The **gate-aggregator** is the only stage that can hold up the pull request; the review lenses are advisory and never block it.

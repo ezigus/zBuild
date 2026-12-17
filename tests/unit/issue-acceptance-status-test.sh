@@ -76,7 +76,7 @@ _setup() {
     ZBUILD_RUN_ID=ia-status ZBUILD_STAGE_TRY=1 zb_test_design "$_in" $'DSFLAG: proposed — the flag is accepted\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: the CLI runs with the flag\nparts: Then: it is accepted\n\nDSFDOC: proposed — the flag is documented\ntype: spec\ntag: no-code\nrequirements: RQFLAG-1\nparts: When: the docs are read\nparts: Then: they document the flag\n\nDSPARS: proposed — the parser already reads flags\ntype: spec\ntag: done\nrequirements: RQFLAG-1\nevidence: scripts/x.sh | parse_flags\nparts: When: the parser runs\nparts: Then: it reads flags\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
     printf 'diff --git a/p.sh b/p.sh\n+flag=1\n' > "$_in/diff.patch"
     zb_test_test_run_output "$_in" pass 1 0 >/dev/null
-    zb_test_stage_index "$_S/stage-inputs.json" "intake_records=$_in/intake-records.json" "intake_result=$_in/intake-result.json" "design_records=$_in/design-records.json" "diff_patch=$_in/diff.patch" "test_results=$_in/test-results.json"
+    zb_test_stage_index "$_S/stage-inputs.json" "intake_records=$_in/intake-records.json" "hydrate_records=$_in/hydrate-records.json" "design_records=$_in/design-records.json" "diff_patch=$_in/diff.patch" "test_results=$_in/test-results.json"
     export ZBUILD_STAGE_INPUTS="$_S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_A"
 }
 _res() { jq -r "$1" "$_A/issue-acceptance-result.json" 2>/dev/null || echo MISSING; }

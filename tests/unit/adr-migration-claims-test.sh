@@ -41,7 +41,8 @@ assert_file_exists "SPEC-0: ADR-028 exists" "$ADR"
 # say, unmissably, that the stage was deleted.
 _ghosts=""
 # security-lens was removed by #2548: it was never run by any template.
-for _s in test_assessment security-lens; do
+# monitor was removed by #2680 with the deployed template.
+for _s in test_assessment security-lens monitor; do
     grep -q "$_s" "$ADR" 2>/dev/null || continue
     [[ -d "$REPO_ROOT/plugins/agent/${_s//_/-}" ]] && continue
     grep -qiE "\`?$_s\`? no longer exists|$_s.*(was )?(deleted|removed) (in|by) #[0-9]+" "$ADR" || _ghosts+="$_s "
@@ -53,67 +54,43 @@ else
         "named with no retirement note: $_ghosts"
 fi
 
-# ── SPEC-2: every stage claimed migrated actually uses the shared parser ───
-# The claim, checked against the code rather than against itself. A stage's
-# parser can live outside plugin.sh (review-report's is in lib/lenses.sh), so
-# every non-test .sh file in the plugin directory counts. Only code lines count:
-# a comment that names the old parser (review-lens explains why it left it) is
-# not a call.
-# #2598: review-lens no longer reads JSON from its model — it answers in
-# plain lines (reply-lines.sh) — so it is no longer a JSON-parsing stage.
-_MIGRATED_STAGES="monitor"
-
-# Prints why <plugin dir> is not migrated; prints nothing when it is.
-_stage_unmigrated_reason() {
-    local dir="$1" f calls=0 bare=""
+# ── SPEC-2: no stage parses JSON from its model ────────────────────────────
+# #2680: monitor, the last stage that asked its model for a JSON reply, was
+# removed. Every stage answers in plain lines, so no plugin's code calls the
+# JSON parsers. Only code lines count: a comment naming one is not a call.
+_stage_json_reason() {   # <plugin dir> — the files that call a JSON parser
+    local dir="$1" f bad=""
     while IFS= read -r -d '' f; do
-        grep -qE '^[^#]*_llm_envelope_(parse|classify)' "$f" && calls=1
-        grep -qE '^[^#]*extract_first_json_object' "$f" && bare+="${f#"$dir"/} "
+        grep -qE '^[^#]*(_llm_envelope_(parse|classify)|extract_first_json_object)' "$f" && bad+="${f#"$dir"/} "
     done < <(find "$dir" -name '*.sh' -not -path '*/tests/*' -print0)
-    [[ -n "$bare" ]] && { printf 'calls extract_first_json_object in %s' "${bare% }"; return 0; }
-    [[ "$calls" -eq 1 ]] || printf 'never calls _llm_envelope_parse'
+    [[ -n "$bad" ]] && printf 'parses JSON in %s' "${bad% }"
+    return 0
 }
-
-_unmigrated=""
-for _s in $_MIGRATED_STAGES; do
-    _d="$REPO_ROOT/plugins/agent/$_s"
-    if [[ ! -d "$_d" ]]; then _unmigrated+="$_s (no plugin directory); "; continue; fi
-    _why="$(_stage_unmigrated_reason "$_d")"
-    [[ -z "$_why" ]] || _unmigrated+="$_s ($_why); "
+_json_stages=""
+for _d in "$REPO_ROOT"/plugins/*/*/; do
+    _why="$(_stage_json_reason "${_d%/}")"
+    [[ -z "$_why" ]] || _json_stages+="${_d#"$REPO_ROOT"/} ($_why); "
 done
-if [[ -z "$_unmigrated" ]]; then
-    assert_pass "SPEC-2: every stage claimed migrated uses the shared parser"
-else
-    assert_fail "SPEC-2: every stage claimed migrated uses the shared parser" \
-        "still on the old path: $_unmigrated"
-fi
-
-# Negative control: SPEC-2's check must see a bare call put back. Copy each of
-# the two newly migrated plugins, add one code-line call, and expect a reason.
-for _s in monitor; do
-    _nc="$TEST_TEMP_DIR/negctl-$_s"
-    cp -R "$REPO_ROOT/plugins/agent/$_s" "$_nc"
-    # shellcheck disable=SC2016  # the $1 is written into the copied plugin, not expanded here
-    printf '\n_negctl() { extract_first_json_object "$1"; }\n' >> "$_nc/plugin.sh"
-    _why="$(_stage_unmigrated_reason "$_nc")"
-    assert_contains "SPEC-2 negative control: a bare extract_first_json_object call in $_s is caught" \
-        "$_why" "extract_first_json_object"
-done
-# ...and a comment naming the old parser is not a call.
+assert_eq "SPEC-2: no plugin parses a JSON reply from its model (#2680)" "" "$_json_stages"
+# Negative control: a call put back in a copy of a real plugin is seen; a
+# comment naming the parser is not.
+_nc="$TEST_TEMP_DIR/negctl-intake"
+cp -R "$REPO_ROOT/plugins/agent/intake" "$_nc"
+# shellcheck disable=SC2016  # the $1 is written into the copied plugin, not expanded here
+printf '\n_negctl() { _llm_envelope_parse --schema-gate "$1"; }\n' >> "$_nc/plugin.sh"
+assert_contains "SPEC-2 negative control: a call put back is caught" "$(_stage_json_reason "$_nc")" "plugin.sh"
 _nc="$TEST_TEMP_DIR/negctl-comment"
-cp -R "$REPO_ROOT/plugins/agent/monitor" "$_nc"
+cp -R "$REPO_ROOT/plugins/agent/intake" "$_nc"
 printf '\n    # extract_first_json_object is the old parser\n' >> "$_nc/plugin.sh"
 assert_eq "SPEC-2 negative control: a comment naming extract_first_json_object is not a call" \
-    "" "$(_stage_unmigrated_reason "$_nc")"
+    "" "$(_stage_json_reason "$_nc")"
 
 # ── SPEC-3: the ADR names review-lens as migrated ──────────────────────────
 # The ADR said both were "**not** migrated" long after the code moved (#1840,
 # #1843). The code is migrated (SPEC-2), so the ADR must say so, name each
 # stage's schema gate, and keep no sentence saying the opposite.
 _mig_line="$(grep -E '^\*\*Migration\.\*\*' "$ADR" || true)"
-for _s in monitor; do
-    assert_contains "SPEC-3: ADR-028's Migration paragraph lists $_s" "$_mig_line" "\`$_s\`"
-done
+assert_contains "SPEC-3: ADR-028's Migration paragraph says no stage parses JSON from its model (#2680)" "$_mig_line" "no stage parses a JSON reply"
 # #2598: review-lens left JSON for plain lines; the ADR says so.
 assert_contains "SPEC-3: ADR-028 says review-lens answers in plain lines" "$(cat "$ADR")" "review-lens answers in plain lines"
 for _g in; do

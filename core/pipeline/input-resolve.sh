@@ -96,6 +96,18 @@ _IR_INPUT_PATHS=""                          # the last index's inputs, a path a 
 # without this the flag doubles that scan on every stage.
 _IR_INDEX_KEY=""
 _IR_READERS="" _IR_READERS_TSV=""      # each flow stage's reader by kind: kind=path lines, and kind<TAB>path lines
+# _inputs_template_flow <template> — its flow's stages, each then a space,
+# found in the main checkout as the run's own template was (never a file on the
+# work branch), loaded in a subshell so the run's own template stays; nothing when it cannot
+# be found (the done rule then says the run's stages cannot be read).
+_IR_BUILT_TPL=""
+_inputs_template_flow() {
+    ( unset _TPL_STAGES
+      declare -F resolve_template_file >/dev/null 2>&1 || source "$_ZBUILD_IR_ROOT/core/pipeline/template-resolver.sh" 2>/dev/null || exit 1
+      _itf="$(resolve_template_file "$1" "${ZBUILD_MAIN_REPO_ROOT:-$PWD}" 2>/dev/null)" && load_template "$_itf" >/dev/null 2>&1 || {
+          printf 'input-resolve: the template that built the change (%s) cannot be found\n' "$1" >&2; exit 1; }
+      _itf_s=(); template_flow_stages_v _itf_s; printf '%s ' "${_itf_s[@]}" )
+}
 _inputs_build_producer_index() {
     local plugins_root="$1" state_dir="$2"
     local flow="" key s
@@ -106,6 +118,15 @@ _inputs_build_producer_index() {
         for s in "${_ibp[@]}"; do flow+="$s "; done
     else
         for s in ${ZBUILD_INPUTS_FLOW:-}; do flow+="$s "; done
+    fi
+    # #2680: a delivery run reads the records of the run that built the change:
+    # that run's template's stages first, then its own (one subshell a template).
+    if [[ -n "${ZBUILD_RECORDS_TEMPLATE:-}" ]]; then
+        [[ "${_IR_BUILT_TPL%%|*}" == "$ZBUILD_RECORDS_TEMPLATE" ]] \
+            || _IR_BUILT_TPL="$ZBUILD_RECORDS_TEMPLATE|$(_inputs_template_flow "$ZBUILD_RECORDS_TEMPLATE")"
+        local _ibf="${_IR_BUILT_TPL#*|}"
+        for s in $flow; do [[ " $_ibf" == *" $s "* ]] || _ibf+="$s "; done
+        flow="$_ibf"
     fi
     # The stage files are read too (ADR-078): another stages folder, another index.
     key="${plugins_root}|${ZBUILD_STAGES_ROOT:-}|${state_dir}|${flow}"
@@ -154,7 +175,7 @@ _inputs_build_producer_index() {
         done <<< "$_orow"
         # Nearest stage first: a reader's first match is the latest word.
         _IR_ORDER=(${_sids[@]+"${_sids[@]}"} ${_IR_ORDER[@]+"${_IR_ORDER[@]}"})
-    done < <(_inputs_flow_stages)
+    done <<< "${flow// /$'\n'}"
 }
 
 # ─── _inputs_resolve_stage <stage> <plugins_root> <state_dir> [manifest] ─────

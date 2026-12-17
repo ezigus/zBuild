@@ -62,8 +62,8 @@
 #                the simplest way, a failing test understood first), issue-
 #                acceptance (a behaviour runs when the program runs; a file
 #                nothing uses), test-author's check (a narrower test does not
-#                do the part), monitor (a failure that says why), design (the
-#                smallest design, the code's own patterns)
+#                do the part), design (the smallest design, the code's own
+#                patterns); M5 (monitor) went with the monitor stage (#2680)
 #   E4 [moved]  : (#2363) "read data the way its writer writes it" (#1799) is a
 #                rule about writing code: it left the engine's rules for build,
 #                test-author and the review lenses — engine-blocks-shared-only B4
@@ -153,11 +153,6 @@ _c_test_author() { ( ad="$(_fixture test-author)"; export ZBUILD_REPO_ROOT="${ad
     route_to_model_loop() { cp "$2" "$RAW/test-author.txt"; _ROUTE_LOOP_TERMINATED_REASON=router_timeout; return 1; }
     resolve_tier() { printf 'T2'; }
     test_author_run test-author "${ad%/artifacts}/pipeline-state.json" ) >/dev/null 2>&1; }
-_c_monitor() { ( ad="$(_fixture monitor)"; export ZBUILD_ARTIFACT_DIR="$ad" ZBUILD_STATE_DIR="${ad%/artifacts}"
-    export ZBUILD_CURRENT_STAGE=monitor; unset ZBUILD_STAGE_FILE   # as monitor runs (ADR-078)
-    source "$REPO_ROOT/plugins/agent/monitor/plugin.sh" >/dev/null 2>&1
-    route_to_model() { printf '%s' "$2" > "$RAW/monitor.txt"; return 1; }
-    monitor_stage_run monitor "${ad%/artifacts}/pipeline-state.json" ) >/dev/null 2>&1; }
 _c_review_lens() { ( ad="$(_fixture review-lens)"; export ZBUILD_CURRENT_STAGE=lens-correctness; unset ZBUILD_STAGE_FILE   # a lens stage (ADR-078)
     source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" >/dev/null 2>&1
     route_to_model() { printf '%s' "$2" > "$RAW/review-lens.txt"; return 1; }
@@ -175,7 +170,7 @@ _c_issue_acceptance() { ( ad="$(_fixture issue-acceptance)"; sd="${ad%/artifacts
     zb_test_issue_output "$ad" "ISSUE-TEXT: make the stage write its result" >/dev/null
     printf 'diff --git a/foo.sh b/foo.sh\n' > "$ad/diff.patch"
     # #2679: it judges intake's requirements, from intake's records.
-    zb_test_stage_index "$sd/idx.json" "intake_result=$ad/intake-result.json" "design_records=$ad/design-records.json" \
+    zb_test_stage_index "$sd/idx.json" "hydrate_records=$ad/hydrate-records.json" "design_records=$ad/design-records.json" \
         "diff_patch=$ad/diff.patch" "intake_records=$ad/intake-records.json"
     export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)
     source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
@@ -232,7 +227,7 @@ for _s in "${STAGES[@]}"; do
     declare -F "_c_${_s//-/_}" >/dev/null 2>&1 || _missing+="$_s "
 done
 assert_eq "[E3] every model-calling stage has a composer here" "" "$_missing"
-assert_eq "[E3] the model-calling stages were found (fixture live; 7 since #2548 removed the unused security-lens)" "1" "$([[ ${#STAGES[@]} -ge 7 ]] && echo 1 || echo 0)"
+assert_eq "[E3] the model-calling stages were found (fixture live; 6 since #2680 removed monitor)" "1" "$([[ ${#STAGES[@]} -ge 6 ]] && echo 1 || echo 0)"
 
 SECTIONS=("## From the repo" "## What you own" "## What you judge against" "## Previous work" "## What you must not do" "## Rules for this stage")
 
@@ -333,8 +328,6 @@ _m "[M3] ...a new file nothing uses" issue-acceptance "a new file nothing uses"
 _m "[M3] ...a test put off is not a test" issue-acceptance "a test the change puts off"
 _m "[M3] ...behaviour made optional does not meet it" issue-acceptance "behaviour the change makes optional"
 _m "[M4] test-author's check: a narrower test does not do the part" test-author-check "narrower than the part"
-_m "[M5] monitor: a failure that says why" monitor "says why"
-_m "[M5] ...and a failed step's way back" monitor "a way back"
 _m "[M7] intake's check: a listed requirement narrower than the issue misses the rest" intake-check "narrower than the issue's words"
 _m "[M6] design: the smallest design" design "the smallest design"
 _m "[M8] design's coverage check: a requirement too loose for any SPEC to settle is said so" design-coverage "the issue must be fixed by its owner"

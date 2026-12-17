@@ -60,7 +60,7 @@ flowchart LR
 ## Set it up your way
 
 - **Which AI model it uses** is a setting you can change — it isn't baked into the code.
-- **Templates** let you choose or design the steps. zBuild ships `simple` (the everyday recipe) and `deployed` (which adds deploy, validate, and monitor steps).
+- **Templates** let you choose or design the steps. zBuild ships `simple`, the everyday recipe.
 - **Per-project tweaks** live in a `.zbuild/` folder inside your repository, so each project can adjust the steps and wording.
 
 The [Configuration](https://github.com/ezigus/zBuild/wiki/Configuration) page walks through each of these.

@@ -80,9 +80,9 @@ _design_write_outcome() {
         _wiring="$(jq -Rnc '[inputs | select(length > 0 and . != "none")] | unique' <<< "$_wl" 2>/dev/null || true)"
         [[ -n "$_wiring" ]] || _wiring="[]"
     fi
-    local _uq="{}"; zb_unclear_records_data_v _uq "$dir/design-records.json"
+    # #2680: its questions are its records; every report reads them there.
     stage_result_write "$dir/design-verdict.json" "$outcome" "$reason" \
-        "$(jq -nc --arg at "$_at" --arg sha "$_sha" --argjson w "${_wiring:-[]}" --argjson uq "$_uq" --arg n "${_DESIGN_VAL_NOTES:-}" '{authored_at: $at, authored_at_commit: $sha, wiring_files: $w} + $uq
+        "$(jq -nc --arg at "$_at" --arg sha "$_sha" --argjson w "${_wiring:-[]}" --arg n "${_DESIGN_VAL_NOTES:-}" '{authored_at: $at, authored_at_commit: $sha, wiring_files: $w}
             + ($n | split("\n") | map(select(length > 0)) | if length > 0 then {notes: .} else {} end)')" 2>/dev/null \
         || warn "_design_write_outcome: failed to write design-verdict.json (outcome=$outcome)"
 }
