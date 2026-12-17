@@ -370,8 +370,8 @@ manifest_graph_collect() {
     return 0
 }
 
-# yaml_get lives in core/plugin-registry/manifest-validation.sh (a leaf lib that
-# sources nothing). The two roster helpers below need it to read provides.role /
+# yaml_get lives in core/plugin-registry/yaml-get.sh, loaded by
+# manifest-validation.sh. The two roster helpers below need it to read provides.role /
 # provides.artifact_type. Source lazily + guarded so existing manifest-graph
 # consumers (lint-contract, contract-validator) keep their current load shape.
 _manifest_graph_ensure_yaml_get() {
