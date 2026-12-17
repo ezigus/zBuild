@@ -26,7 +26,7 @@
 # SF12 [change] what a template sets on a map (fail_on, io, its time limit)
 #     is set on each stage it lists (ADR-078 §5)
 # SF16 [change] (audit C4 of D-2, ADR-078) a plugin another stage's code
-#             calls (deploy-release, pr-open) is no stage: it has no stage
+#             calls (pr-open) is no stage: it has no stage
 #             file and keeps its outputs in its manifest
 # SF8 [change] the lens a lens stage is comes from its stage file (config.lens),
 #     never from the environment (ADR-078 §4: `as:` is gone), nor from the
@@ -282,7 +282,8 @@ for _p in intake:issue-text design:requirement \
 done
 
 print_test_section "SF16: a plugin another stage's code calls is no stage"
-for _p in deploy-release pr-open; do
+# shellcheck disable=SC2043  # one shipped template or stage since #2680
+for _p in pr-open; do
     assert_file_not_exists "[SF16] $_p has no stage file" "$REPO_ROOT/config/stages/$_p.yaml"
     _rows=""; _registry_output_rows_v _rows "$REPO_ROOT/plugins/tool/$_p/manifest.yaml"
     assert_contains "[SF16] $_p, called by another stage's code, keeps its outputs in its manifest" "$_rows" "$_p-summary.md"

@@ -23,8 +23,8 @@ LINT="$REPO_ROOT/scripts/lib/lint-stage-io.sh"
 
 # ── (1) Mutation: inject 2>/dev/null into a synthetic plugin ────────────────
 # Copy a real plugin into TEST_TEMP_DIR, mutate it, point lint at the copy
-# (monitor since #2679: review-lens calls the router through the record take).
-PLAN_REAL="$REPO_ROOT/plugins/agent/monitor/plugin.sh"
+# (the record take since #2680: every stage's model call goes through it).
+PLAN_REAL="$REPO_ROOT/scripts/lib/record-takes.sh"
 PLAN_COPY="$TEST_TEMP_DIR/plan-copy.sh"
 cp "$PLAN_REAL" "$PLAN_COPY"
 
@@ -37,9 +37,9 @@ assert_eq "(1a) unmutated copy passes lint" "0" "$rc_pre"
 
 # Mutate: re-introduce the bug by appending 2>/dev/null on the route_to_model line.
 # Use sed to add ` 2>/dev/null` before the closing `)` of the $() capture.
-sed -i.bak 's|response="$(route_to_model "T1" "$_mon_ask")"|response="$(route_to_model "T1" "$_mon_ask" 2>/dev/null)"|' "$PLAN_COPY"
+sed -i.bak 's|_out="$(route_to_model "${_ZBC_TIER:-T2}" "$1" </dev/null)"|_out="$(route_to_model "${_ZBC_TIER:-T2}" "$1" </dev/null 2>/dev/null)"|' "$PLAN_COPY"
 # The mutation must have happened, or (1b) would pass on an unchanged copy.
-assert_eq "(1b) the copy was mutated" "1" "$(grep -c 'route_to_model "T1" "$_mon_ask" 2>/dev/null)' "$PLAN_COPY")"
+assert_eq "(1b) the copy was mutated" "1" "$(grep -c '</dev/null 2>/dev/null)' "$PLAN_COPY")"
 
 set +e
 bash "$LINT" "$PLAN_COPY" >/dev/null 2>&1

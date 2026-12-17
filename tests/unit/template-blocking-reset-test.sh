@@ -123,13 +123,7 @@ assert_eq "[SPEC-5] blocking: false → template_stage_blocking says false" "fal
 load_template "$TPL_B"
 assert_eq "[SPEC-5] ...and a later load without it clears it" "" "$(template_stage_blocking secret-scan)"
 
-# ── [SPEC-6]: deployed.yaml's monitor is advisory, as ADR-013 lists it ────────
-# ADR-013's stage table gives monitor `blocking: false`: a monitor that cannot
-# reach its target degrades, it does not fail a run whose change already shipped.
-print_test_section "[SPEC-6]: deployed.yaml marks monitor advisory (ADR-013)"
-load_template "$REPO_ROOT/config/templates/deployed.yaml" >/dev/null 2>&1 || true
-assert_eq "[SPEC-6] deployed.yaml: monitor is blocking: false" "false" "$(template_stage_blocking monitor)"
-assert_eq "[SPEC-6] deployed.yaml: deploy is not marked advisory" "" "$(template_stage_blocking deploy)"
+# [SPEC-6] (deployed.yaml's monitor advisory) went with the monitor stage (#2680).
 
 cleanup_test_env
 print_test_results

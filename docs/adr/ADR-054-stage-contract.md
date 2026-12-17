@@ -477,10 +477,10 @@ Verification: `tests/unit/build-round-summary-test.sh` (R1: first pass commits o
 rc says whether a stage *ran*; the verdict says how it *went*. A cycle already acts on its members' verdicts. A leaf stage — one outside any cycle or map: `hydrate`, `intake`, `plan`, `review-aggregator`, `pr`, and `deployed.yaml`'s `deploy`, `validate`, `monitor` — did not: the runner read its verdict, recorded it, picked a glyph from it, and marked the stage `complete`, so a run whose intake, plan or pr reported `fail` with rc 0 ended `success` and opened a pull request. #2231 closed the rejected-result case (a contract violation); this closes the well-formed result that says it failed.
 
 - A leaf whose verdict is fail-class (`fail`, `error`, `block`, `scope_violation`, `corrupt_diff`) ends the run on both paths a leaf finishes on (the dispatch-unit loop and the linear loop): the stage is `failed`, the run ends `failed` with `reason=stage_failed:<the stage's word>`, and no later stage runs.
-- A template marks a leaf advisory with `blocking: false` (ADR-013's attribute, now recorded when false as well as true); its failing verdict is recorded and the run goes on. `deployed.yaml` marks `monitor` so, as ADR-013's table lists it.
+- A template marks a leaf advisory with `blocking: false` (ADR-013's attribute, now recorded when false as well as true); its failing verdict is recorded and the run goes on. `deployed.yaml` marked `monitor` so, as ADR-013's table listed it, until both were removed (#2680).
 - pass- and warn-class verdicts (`pass`, `complete`, `degraded`, …) complete as before.
 
-Verification: `tests/integration/leaf-verdict-halts-test.sh` (SPEC-1–4, both loops), `tests/unit/template-blocking-reset-test.sh` SPEC-5/6, `tests/unit/run-open-items-test.sh` O3 (the end in words).
+Verification: `tests/integration/leaf-verdict-halts-test.sh` (SPEC-1–4, both loops), `tests/unit/template-blocking-reset-test.sh` SPEC-5 (SPEC-6, monitor advisory, went with monitor, #2680), `tests/unit/run-open-items-test.sh` O3 (the end in words).
 
 ### Amendment (2026-10-08, #1850) — §4/§5: one contract, and rc is binary everywhere
 
@@ -504,7 +504,7 @@ Verification: `tests/unit/v1-retired-test.sh` R1–R7 and `tests/unit/dispatched
 On #1754 (run 41208786459) build ran 4 times in a row for about 3 hours. Two retries were stacked: inside one build run, the model loop called the model up to 10 times and gave up only after 3 timeouts in a row; then the engine ran the whole stage again, 3 more times. Retries also lived in three places (code defaults, the template, plan's manifest), and only the stages inside a loop were run again at all — `retry:` on plan, intake, pr, the review lenses, release or persist did nothing.
 
 - **One retry, in the engine, for every stage.** Every stage is run through `plugin_hook_call` — in a loop, on its own, side by side, or from the map arm's generated work unit — and that is where the engine runs it again (`stage_retry_next`, `scripts/lib/stage-retry.sh`). A stage dispatched from inside a stage runs once; the outer stage's retry covers it. Each retry is announced as `stage.retry` (the outcome, which try comes next, of how many).
-- **The count is the template's per-stage `retry:`, else 1** (was 3), capped at 5. A number other than 1 is written in the template (simple.yaml and deployed.yaml: design `retry: 2`, build `retry: 2`). `ZBUILD_DISPOSITION_REDISPATCH` is gone.
+- **The count is the template's per-stage `retry:`, else 1** (was 3), capped at 5. A number other than 1 is written in the template (simple.yaml: design `retry: 2`, build `retry: 2`). `ZBUILD_DISPOSITION_REDISPATCH` is gone.
 - **A stage never repeats a model call itself.** A try is one model call: build and test-author lose their loop of calls (up to 10 and 4), and with it the "3 timeouts in a row" and "2 calls that change nothing" rules. A call that times out ends the try `timed_out`; one that ends without saying it is done ends it `unusable` (reason `no_done_sentinel`). `router.retries`, `router.retry_on_exhaustion` and `router.max_iterations` are refused (template) or unknown (manifest), and their environment overrides are gone.
 - **Progress is one rule for every stage:** a try made progress when the code changed or any declared output other than its narrative summary changed. The engine reads it from the try just made (`_ATTEMPT_LAST_PROGRESS`, `attempt_archive_outputs`), so two members running side by side never read each other's record. A try that changed nothing is not run again, except after `interrupted` or `throttled`.
 
@@ -698,7 +698,6 @@ On #2532 run 45017980554 build made nine tries. Six changed no code (`"__reposit
   - intake's result data (`_intake_result_data_v`, the whole issue);
   - the test results' lint block (`_fr_emit_lint`), for consistency: lint's detail is capped at 4 KB before it gets there;
   - the stage-io comment rendering (`_stage_io_to_gh_comment`, whose input is the whole prompt);
-  - the monitor's result;
   - issue comments posted by `core/output/destinations.sh` and `core/output/stage-io.sh` (`gh … --body-file -`).
 - **What stays an argument, because it is bounded:**
   - small fixed values: ids, numbers, names;
@@ -811,7 +810,7 @@ A flow with no loop runs on the runner's linear path, which ended every stop as 
 - Amendment 2026-11-24 (#2607: §6 a loop member's stop is named and cleaned like a stage's) → `tests/integration/stage-stop-names-cause-test.sh` S6
 - Amendment 2026-11-24 (#2605: §6a the test stage's copies have their own git — they never move the run's HEAD, branch or staged state; they leave out what the run's folder leaves out; the nested run's state folder is hidden from git) → `tests/unit/test-already-failing-test.sh` AF8–AF11, `tests/integration/state-root-isolation-test.sh` SPEC-F
 
-- 2026-11-23 amendment (#2592: large text through stdin or a file) → `tests/unit/large-text-not-argv-test.sh` L1 (the result writer, 1.2 MiB), L2 (intake's data), L3 (a comment's body on stdin), L4 (lint detail), L5 (the monitor's checks), L6 (a stage-io comment for a 1.2 MiB prompt); L1 also refuses data that is two JSON values; `tests/unit/hydrate-issue-texts-test.sh` H8 (hydrate keeps an issue past one argument's limit in its result, audit D-2)
+- 2026-11-23 amendment (#2592: large text through stdin or a file) → `tests/unit/large-text-not-argv-test.sh` L1 (the result writer, 1.2 MiB), L2 (intake's data), L3 (a comment's body on stdin), L4 (lint detail), L6 (L5, the monitor's checks, went with monitor, #2680), (a stage-io comment for a 1.2 MiB prompt); L1 also refuses data that is two JSON values; `tests/unit/hydrate-issue-texts-test.sh` H8 (hydrate keeps an issue past one argument's limit in its result, audit D-2)
 
 - §6a amendment 2026-11-22 (#2586: progress is a change to the tracked files) → `tests/unit/attempt-progress-test.sh` P6 (notes alone: no progress), P8 (a non-repository stage's cut-off steps: progress), P9 (the same steps again: none), P13 (#2532's build: notes, cut-off steps, a report and new findings, the repository unchanged — no progress; a change to its files is); `tests/unit/stage-retry-test.sh` R10 (amended: a code-writing stage's other output alone is no progress)
 

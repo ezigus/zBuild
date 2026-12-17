@@ -222,16 +222,15 @@ ${sup_block}"
 
     # ADR-071 §1 (2026-11-14): which tests, in which files and how is this
     # stage's, not the design's — it is shown the issue, which may name them.
-    local issue_section="" _ta_issue=""
-    _ta_issue="$(earlier_issue_text "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
+    local issue_section="" terms_section="" _ta_terms="" _ta_req="" _ta_ir="" _ta_issue _ta_d="${artifact_dir:-${artifacts_dir:-${art:-}}}"
+    _ta_issue="$(earlier_issue_text "$_ta_d" "${state_dir:-}" 2>/dev/null || true)"
     [[ -n "$_ta_issue" ]] && issue_section="
 THE ISSUE (what was asked for — where it names the files a requirement's tests go in, put them there):
 ${_ta_issue}
 "
-
-    # #2555 (ADR-070): the issue's terms, word for word, as intake copied them.
-    local terms_section="" _ta_terms=""
-    acceptance_terms_v _ta_terms "$(earlier_issue_file "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
+    # #2555 (ADR-070): the issue's terms, word for word, as intake copied them (its result).
+    earlier_requirements_pair_v _ta_req _ta_ir "$_ta_d" "${state_dir:-}" 2>/dev/null
+    acceptance_terms_v _ta_terms "$_ta_ir"
     [[ -n "$_ta_terms" ]] && terms_section="
 TERMS (what the issue says each of these words means, and only this):
 ${_ta_terms}

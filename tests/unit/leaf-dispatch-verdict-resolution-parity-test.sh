@@ -108,7 +108,7 @@ assert_contains "[SPEC-2] runner.sh reads _verdict_manifest from the stage's fil
 # ─── SPEC-3: the same-name leaf stages resolve too ──────────────────────────
 print_test_section "[SPEC-3] same-id leaf stages resolve correctly (regression guard)"
 
-for _stage in intake pr deploy validate monitor; do
+for _stage in intake pr; do   # #2680: deploy, validate and monitor removed
     _resolved_dir="$(ZBUILD_STAGES_ROOT="$REPO_ROOT/config/stages" resolve_stage_plugin "$_stage" "$REAL_PLUGINS_ROOT" 2>/dev/null || true)"
     # Guard the empty case FIRST: an empty resolution would build "/manifest.yaml".
     if [[ -z "$_resolved_dir" ]]; then

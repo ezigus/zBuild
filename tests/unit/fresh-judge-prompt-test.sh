@@ -22,7 +22,7 @@
 # J4 [change] every judging call composes fresh: intake (its three calls; its
 #             repository check, audit E), design's
 #             check, test-author's check, build's step check,
-#             issue-acceptance, review-lens, monitor; the building calls (design,
+#             issue-acceptance, review-lens; the building calls (design,
 #             test-author's writing call, build) do not
 set -uo pipefail
 
@@ -103,7 +103,6 @@ _site_fresh "build's step check" plugins/agent/build/lib/steps.sh fresh
 _site_fresh "intake's repository check" plugins/agent/intake/lib/repo-check.sh fresh
 _site_fresh "issue-acceptance" plugins/agent/issue-acceptance/plugin.sh fresh
 _site_fresh "review-lens" plugins/agent/review-lens/plugin.sh fresh
-_site_fresh "monitor" plugins/agent/monitor/plugin.sh fresh
 _site_fresh "design's writing call" plugins/agent/design/lib/run.sh full
 _site_fresh "test-author's writing call" plugins/agent/test-author/plugin.sh full
 _site_fresh "build" plugins/agent/build/plugin.sh full

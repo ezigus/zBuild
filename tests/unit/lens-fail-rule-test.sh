@@ -56,7 +56,8 @@ assert_eq "[F2] fail_on high: a high problem the change did NOT introduce passes
 assert_eq "[F2] no fail_on: a high problem the change introduced passes" "pass" "$(_lens "" "$_high")"
 
 print_test_section "F3: the shipped templates"
-for _t in simple deployed; do
+# shellcheck disable=SC2043  # one shipped template or stage since #2680
+for _t in simple; do   # #2680: the deployed template removed
     assert_contains "[F3] $_t.yaml: a lens fails on any problem the change introduced, low included (2026-12-14)" \
         "$(awk '/^review_lenses:/{f=1} f&&/^[a-z_-]+:/&&!/^review_lenses:/{exit} f' "$REPO_ROOT/config/templates/$_t.yaml")" "fail_on: [low, medium, high, critical]"
 done

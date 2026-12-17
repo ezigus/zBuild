@@ -174,13 +174,14 @@ print_test_section "MP6: the shipped stage files name each call's persona"
 for _row in intake:main:product-owner intake:check:quality-assurance \
             design:main:architect design:coverage:quality-assurance \
             test-author:main:test-strategist test-author:check:quality-assurance \
-            build:main:developer issue-acceptance:main:product-owner monitor:main:sre; do
+            build:main:developer issue-acceptance:main:product-owner; do   # #2680: monitor removed
     IFS=: read -r _st _call _want <<< "$_row"
     _v=""; manifest_call_persona_v _v "$REPO_ROOT/config/stages/$_st.yaml" "$_call"
     assert_eq "[MP6] $_st's $_call call runs as $_want" "$_want" "$_v"
 done
-for _tpl in simple deployed; do
-    for _st in intake design test-author build issue-acceptance monitor; do
+# shellcheck disable=SC2043  # one shipped template or stage since #2680
+for _tpl in simple; do   # #2680: the deployed template removed
+    for _st in intake design test-author build issue-acceptance; do
         _got="$( _TPL_SOURCE_FILE="$REPO_ROOT/config/templates/$_tpl.yaml" template_stage_router_persona "$_st" 2>/dev/null )"
         assert_eq "[MP6] $_tpl.yaml pins no persona for $_st" "" "$_got"
     done

@@ -239,17 +239,9 @@ _fx_no_model="$(_fixture no-model-agent agent "$_REQ_REDACTION_ONLY" "$_BODY_NO_
 assert_contains "[SPEC-6] a kind:agent that reaches no model is not forced to load a redactor" \
     "$(_validate_err "$_fx_no_model")" "rc=0"
 
-# The three real plugins of that shape, by name — if one of them ever starts
-# calling the router this assertion is the thing that notices.
-for _p in deploy validate; do
-    _m="$REPO_ROOT/plugins/agent/$_p/manifest.yaml"
-    if [[ ! -f "$_m" ]]; then
-        assert_fail "[SPEC-6] fixture plugin missing: plugins/agent/$_p" "the premise moved"
-        continue
-    fi
-    validate_manifest "$_m" >/dev/null 2>&1
-    assert_eq "[SPEC-6] the real no-LLM agent still validates: $_p" "0" "$?"
-done
+# The real plugin of that shape (#2680: deploy, validate gone): calling the router fails this.
+validate_manifest "$REPO_ROOT/plugins/agent/pr-delivery/manifest.yaml" >/dev/null 2>&1
+assert_eq "[SPEC-6] the real no-LLM agent still validates: pr-delivery" "0" "$?"
 
 # ─── SPEC-7: the transitive edge is real ────────────────────────────────────
 _ROUTE_SH="$REPO_ROOT/core/router/route.sh"

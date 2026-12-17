@@ -100,7 +100,6 @@ own-code|tests/unit/design-behaviour-not-tests-test.sh|apply_scope_redaction() {
 own-code|tests/unit/design-behaviour-not-tests-test.sh|route_to_model() {
 own-code|tests/unit/test-plugin-result-write-fallback-test.sh|atomic_write() { cat > /dev/null; return 1; }
 own-code|tests/unit/test-plugin-result-write-fallback-test.sh|atomic_write() {
-own-code|tests/unit/monitor-hardening-test.sh|route_to_model() {
 own-code|tests/unit/cleanup-worktrees-test.sh|_scan() { (cd "$R" && _cleanup_scan_worktrees "${1:-14}"); }
 own-code|tests/unit/hydrate-stage-test.sh|_artifact_persist_put_back() {
 own-code|tests/unit/hydrate-stage-test.sh|_artifact_persist_put_back() {
@@ -382,23 +381,12 @@ own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model_loop() { 
 own-code|tests/unit/prompt-contract-every-stage-test.sh|_route_loop_close_final_banner() { :; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model_loop() { cp "$2" "$RAW/test-author.txt"; _ROUTE_LOOP_TERMINATED_REASON=router_timeout; return 1; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|resolve_tier() { printf 'T2'; }
-own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/monitor.txt"; return 1; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/review-lens.txt"; return 1; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/issue-acceptance.txt"; return 1; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|_check() {
 own-code|tests/unit/dispatch-work-cost-test.sh|_check() {   # <fn> <want> <got> <label>
 own-code|tests/unit/dispatch-work-cost-test.sh|eb_emit_event() { :; }
-own-code|tests/unit/monitor-v2-result-test.sh|route_to_model() {
-own-code|tests/unit/monitor-v2-result-test.sh|route_to_model() {
-own-code|tests/unit/monitor-v2-result-test.sh|route_to_model() {
-own-code|tests/unit/monitor-v2-result-test.sh|_route_resolve_max_turns() { printf '%s' "$_S89_TURNS_SENTINEL"; }
-own-code|tests/unit/monitor-v2-result-test.sh|_route_resolve_timeout()   { printf '%s' "$_S89_TIMEOUT_SENTINEL"; }
-own-code|tests/unit/monitor-v2-result-test.sh|router_reason_disposition() {
-own-code|tests/unit/monitor-v2-result-test.sh|route_to_model() { _router_arm_budget_marker; return 1; }
-own-code|tests/unit/monitor-v2-result-test.sh|router_reason_disposition() {
-own-code|tests/unit/monitor-v2-result-test.sh|template_stage_router_timeout()   { printf '111'; }
-own-code|tests/unit/monitor-v2-result-test.sh|template_stage_router_max_turns() { printf '12'; }
 own-code|tests/unit/issue-scoped-spec-tags-test.sh|_ta_emit() { :; }
 own-code|tests/unit/change-traces-to-ask-test.sh|route_to_model_loop() {
 own-code|tests/unit/change-traces-to-ask-test.sh|route_to_model() {
@@ -603,18 +591,6 @@ own-code|tests/lib/cycle-report-stub.sh|cycle_dispatch_stage() {
 own-code|tests/lib/nested-loop-rounds-fixture.sh|cycle_dispatch_stage() {
 own-code|tests/e2e/parity-local-vs-ci-test.sh|_sha256() {
 own-code|plugins/claim-coordinator/github-labels/tests/claim-coordinator-unit-test.sh|_ccgl_read_holder() { printf 'run "x" \\ tab\there\x01bell'; }
-own-code|plugins/agent/validate/tests/validate-deploy-target-unit-test.sh|emit_event() { return 0; }
-own-code|plugins/agent/validate/tests/validate-deploy-target-unit-test.sh|health_check_run() { printf '%s\n' "${ZBUILD_HEALTH_CHECK_URL:-<none>}" >> "$_PROBES"; printf 'HTTP/1.1 200 OK\n'; return 0; }
-own-code|plugins/agent/validate/tests/validate-test.sh|emit_event() { return 0; }
-own-code|plugins/agent/validate/tests/validate-test.sh|apply_scope_redaction() {
-own-code|plugins/agent/validate/tests/validate-test.sh|health_check_run() {
-own-code|plugins/agent/validate/tests/validate-close-unit-test.sh|emit_event() { return 0; }
-own-code|plugins/agent/validate/tests/validate-close-unit-test.sh|health_check_run() { printf 'x\n' >> "$_HC_CALLS_F"; printf '%s\n' "$_MOCK_HC_OUT"; return "$_MOCK_HC_RC"; }
-own-code|plugins/agent/monitor/tests/monitor-test.sh|route_to_model() {
-own-code|plugins/agent/deploy/tests/deploy-release-interface-test.sh|emit_event() { printf '%s\n' "$*" >> "$_r6ev"; }
-own-code|plugins/agent/deploy/tests/deploy-release-interface-test.sh|emit_event() { printf '%s\n' "$*" >> "$_r7bev"; }
-own-code|plugins/agent/deploy/tests/deploy-test-lib.sh|emit_event() { return 0; }
-own-code|plugins/agent/deploy/tests/deploy-test-lib.sh|apply_scope_redaction() {
 own-code|plugins/agent/intake/tests/intake-test-lib.sh|route_to_model() {
 own-code|plugins/agent/intake/tests/intake-result-test.sh|template_stage_router_timeout() { printf '%s\n' "$_s14_tpl_val"; }
 own-code|plugins/agent/intake/tests/intake-result-test.sh|atomic_write() {
@@ -667,7 +643,6 @@ own-code|plugins/tool/teardown/tests/teardown-schema-test.sh|resolve_stage_plugi
 own-code|plugins/tool/teardown/tests/teardown-schema-test.sh|resolve_stage_plugin() {
 own-code|plugins/tool/teardown/tests/teardown-schema-test.sh|resolve_stage_plugin() {
 own-code|plugins/tool/teardown/tests/teardown-schema-test.sh|resolve_stage_plugin() { echo "$_spec5_plugin"; }
-own-code|plugins/tool/health-check/tests/health-check-test.sh|emit_event() { return 0; }
 own-code|tests/unit/design-prior-gate-feedback-test.sh|route_to_model() { printf '%s' "$2" > "${_AD:-$TEST_TEMP_DIR}/design-prompt.txt"; return 0; }
 own-code|tests/unit/gwt-situation-not-setup-test.sh|route_to_model() { printf '%s' "$2" > "$_P"; printf '%s\n' "$_R"; }
 own-code|tests/unit/limits-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt"; return 1; }

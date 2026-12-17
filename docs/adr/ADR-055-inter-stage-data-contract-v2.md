@@ -553,17 +553,18 @@ no refusal because a named output is missing. `scripts/lib/earlier-output.sh` do
 of content (the acceptance contract, the work plan, the requirements, the issue text, a test run, the
 change as a patch, a deploy result, a PR address). With no index (a stage run by hand) it searches the
 run's artifacts and state directories. intake's result now carries the issue text (`data.issue_text`), so
-it can be found by content. A stage that calls another stage's code within its own dispatch (pr-delivery →
+it can be found by content *(amended 2026-12-16, #2680, ADR-077: no stage keeps a copy; the issue
+text is hydrate's `issue-text` records, read with hydrate's reader, `earlier_issue_text`)*. A stage that calls another stage's code within its own dispatch (pr-delivery →
 merge → pr-open) is handed that stage's result path in a variable (`MERGE_RESULT_FILE`,
 `PR_OPEN_RESULT_FILE`), never by its file name. pr-open and merge no longer read the retired review
 stage's file; "a review ran" is the engine's word (`ZBUILD_RUN_FLAGGED`, yes|no). Every deploy result
 says whether anything was deployed (`data.deployed`, false unless a release was cut) — that is how a
-later stage knows it for a deploy result. test needs nothing from the stage that made the change: it
+later stage knows it for a deploy result *(#2680: the deploy stages and their result type are removed)*. test needs nothing from the stage that made the change: it
 runs the suite with no patch (its old guard on `diff.patch` is gone).
 
-Enforced by: `tests/unit/earlier-output-by-content-test.sh` C1–C8 (C6 runs
-`scripts/lib/lint-stage-output-names.sh`, which is in `npm run lint`); `plugins/agent/deploy/tests/deploy-test.sh`
-[#2364] (every deploy result states `deployed`); `plugins/tool/test/tests/test-test.sh` test 2 (no patch,
+Enforced by: `tests/unit/earlier-output-by-content-test.sh` C1–C6, C8 (C6 runs
+`scripts/lib/lint-stage-output-names.sh`, which is in `npm run lint`; C7 and the deploy stage's own
+test, which held a deploy result to `deployed`, went with the deploy stage, #2680); `plugins/tool/test/tests/test-test.sh` test 2 (no patch,
 the suite runs); `tests/unit/merge-v2-result-test.sh` [#2364] (merge names its result; no review word, no
 auto-merge); `tests/unit/pr-open-v2-result-test.sh` SPEC-11 (no review word, no PR, whatever is on disk).
 
@@ -591,7 +592,7 @@ Enforced by: `tests/unit/results-readers-test.sh` RS5.
 
 ## Amendment 2026-12-14 (audit D2/D3) — hydrate reads the issue; the inputs as a list
 
-Decided with the user 2026-12-14 (ADR-077, the audit D2/D3 amendment). Hydrate reads the issue's title and body and keeps them as its `issue-text` records; its result carries the issue as read (`data.issue`). Intake finds both by what they hold, through hydrate's reader (`earlier_issue_read_v`, `earlier_issue_texts_file`, `plugins/tool/hydrate/lib/reader.sh`; only hydrate's own reader names hydrate's file), and design finds the texts the same way. With the input index the dispatch hands a stage its inputs' paths, a line each (`ZBUILD_STAGE_INPUT_PATHS`, ADR-065), which every search of earlier outputs lists first.
+Decided with the user 2026-12-14 (ADR-077, the audit D2/D3 amendment). Hydrate reads the issue's title and body and keeps them as its `issue-text` records; its result carries the issue as read (`data.issue`) *(amended 2026-12-16, #2680, ADR-077: no copy; it names only a stand-in it made for an offline smoke run, `data.placeholder`)*. Intake finds both by what they hold, through hydrate's reader (`earlier_issue_read_v`, `earlier_issue_texts_file`, `plugins/tool/hydrate/lib/reader.sh`; only hydrate's own reader names hydrate's file), and design finds the texts the same way. With the input index the dispatch hands a stage its inputs' paths, a line each (`ZBUILD_STAGE_INPUT_PATHS`, ADR-065), which every search of earlier outputs lists first.
 
 Enforced by: `tests/unit/intake-reads-hydrate-texts-test.sh` I1, I4; `tests/unit/earlier-output-by-content-test.sh` C5; `tests/unit/stage-records-index-test.sh` RI7.
 

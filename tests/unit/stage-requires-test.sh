@@ -9,7 +9,7 @@
 #   RQ1 [change] a top-level stage's `requires: [<stage>, …]` loads
 #   RQ2 [change] a name that is not an earlier stage in the flow refuses the
 #                template
-#   RQ3 [change] simple.yaml and deployed.yaml give pr `requires: all`: every
+#   RQ3 [change] simple.yaml gives pr `requires: all`: every
 #                stage and loop the flow runs before it, not only the lenses'
 #   RQ7 [change] (review) a unit a later one requires that did not pass ends the
 #                run at once, naming the later unit — not after every stage
@@ -118,7 +118,8 @@ assert_contains "[RQ2] ...and says which" "$out" "requires 'build'"
 print_test_section "RQ3: the shipped templates"
 # #2614: hydrate is not blocking, so it is not required. Audit D2/D3: intake
 # runs in delivery_loop, so pr requires the loop.
-for _t in "simple:delivery_loop" "deployed:delivery_loop"; do
+# shellcheck disable=SC2043  # one shipped template or stage since #2680
+for _t in "simple:delivery_loop"; do
     rc=0; load_template "$REPO_ROOT/config/templates/${_t%%:*}.yaml" >/dev/null 2>&1 || rc=$?
     assert_eq "[RQ3] ${_t%%:*}.yaml loads" "0" "$rc"
     assert_eq "[RQ3] ${_t%%:*}.yaml: pr requires every blocking stage before it" "${_t#*:}" "$(template_stage_requires pr)"

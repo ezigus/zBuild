@@ -114,7 +114,7 @@ limits:
   repo: {timeout_s: 600, max_turns: 0}
 
 results:
-  provides: [scope-manifest, issue]
+  provides: [scope-manifest]
   reader: lib/reader.sh
 outputs:
   # ADR-055 v2: JSON result file — verdict-bearing primary output.

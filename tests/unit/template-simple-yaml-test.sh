@@ -291,29 +291,8 @@ assert_eq "[SPEC-7] template_merge_policy() == auto_unless_flagged" \
 # gate roster (test_assessment absent) and SPEC-15 pins the exit_when source to
 # gate-aggregator. No separate assertion is added here to avoid duplicating those checks.
 
-# SPEC-6 (deployed.yaml's plan max_turns) went with the plan stage (#2445).
-DEPLOYED_TPL="$REPO_ROOT/config/templates/deployed.yaml"
-set +e
-load_template "$DEPLOYED_TPL"
-_dep_load_rc=$?
-set -e
-assert_eq "[SPEC-6] deployed.yaml loads without error" "0" "$_dep_load_rc"
-# #2614 (ADR-074): the issue is checked in simple only — deployed runs the last steps.
-assert_eq "[#2614] deployed.yaml runs no issue-check" "" "$(printf '%s\n' "${_TPL_STAGES[@]}" | grep -x 'issue-check' || true)"
-
-# ─── deployed.yaml has simple.yaml's loop shape (ADR-068 §1) ─────────────────
-assert_eq "[ADR-068 §1] [D2] deployed.yaml: delivery_loop holds intake, the design-build-test loop, then the lenses" \
-    "intake,build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
-assert_eq "[ADR-068 §1] deployed.yaml: design runs every round of the build loop" \
-    "design" "$(cut -d, -f1 <<< "${_TPL_CYCLE_STAGES_build_test_cycle:-}")"
-assert_eq "[ADR-068 §3] deployed.yaml: a design that still fails ends the run" \
-    "design" "${_TPL_CYCLE_STOP_RUN_build_test_cycle:-}"
-assert_eq "[ADR-068 §3] [D2] deployed.yaml: intake or a build loop that does not pass ends the run" \
-    "intake build_test_cycle" "${_TPL_CYCLE_STOP_RUN_delivery_loop:-}"
-assert_eq "[ADR-068 §2] deployed.yaml: the build loop runs at most 3 rounds" \
-    "3" "${_TPL_CYCLE_MAX_build_test_cycle:-}"
-assert_eq "[ADR-068 §2] deployed.yaml: delivery_loop runs at most 4 rounds, as simple.yaml" \
-    "4" "${_TPL_CYCLE_MAX_delivery_loop:-}"
+# The deployed.yaml checks ([SPEC-6] it loads, [#2614], its loop shape) went with the deployed
+# template (#2680).
 
 # ─── Results ─────────────────────────────────────────────────────────────────
 

@@ -74,7 +74,8 @@ _tpl_lens_persona() {
 # ── L1 ───────────────────────────────────────────────────────────────────────
 print_test_section "L1: every lens has its own job"
 _seen=0
-for _t in "$REPO_ROOT"/config/templates/simple.yaml "$REPO_ROOT"/config/templates/deployed.yaml; do
+# shellcheck disable=SC2043  # one shipped template or stage since #2680
+for _t in "$REPO_ROOT"/config/templates/simple.yaml; do
     while IFS= read -r _l; do
         [[ -n "$_l" ]] || continue
         _seen=$((_seen + 1))
@@ -90,7 +91,7 @@ for _t in "$REPO_ROOT"/config/templates/simple.yaml "$REPO_ROOT"/config/template
         assert_eq "[L1] ${_t##*/}: $_l's job says what it looks for, what is not a finding, where its problems come from, and its severity" "" "$_missing"
     done < <(_tpl_lenses "$_t")
 done
-assert_eq "[L1] the templates' lenses were read: six in each (fixture live)" "1" "$(( _seen >= 12 ))"
+assert_eq "[L1] the template's lenses were read: six or more (fixture live)" "1" "$(( _seen >= 6 ))"
 
 # ── L2 ───────────────────────────────────────────────────────────────────────
 print_test_section "L2: a lens's prompt holds its own job"
@@ -152,7 +153,8 @@ assert_eq "[L3] ...and ends misconfigured" "misconfigured" "$(jq -r '.outcome //
 
 # ── L4 ───────────────────────────────────────────────────────────────────────
 print_test_section "L4: the lenses run as roles"
-for _t in "$REPO_ROOT"/config/templates/simple.yaml "$REPO_ROOT"/config/templates/deployed.yaml; do
+# shellcheck disable=SC2043  # one shipped template or stage since #2680
+for _t in "$REPO_ROOT"/config/templates/simple.yaml; do
     assert_eq "[L4] ${_t##*/}: correctness runs as developer" "developer" "$(_tpl_lens_persona "$_t" correctness)"
     assert_eq "[L4] ${_t##*/}: tests runs as test-strategist" "test-strategist" "$(_tpl_lens_persona "$_t" tests)"
     assert_eq "[L4] ${_t##*/}: scope runs as product-owner" "product-owner" "$(_tpl_lens_persona "$_t" scope)"
@@ -162,7 +164,8 @@ done
 print_test_section "L5: the unused security-lens plugin is gone"
 assert_eq "[L5] plugins/agent/security-lens is gone" "gone" \
     "$([[ -e "$REPO_ROOT/plugins/agent/security-lens" ]] && echo there || echo gone)"
-for _t in simple deployed; do
+# shellcheck disable=SC2043  # one shipped template or stage since #2680
+for _t in simple; do
     assert_eq "[L5] $_t.yaml: the security lens is still in the lens map" "1" \
         "$(_tpl_lenses "$REPO_ROOT/config/templates/$_t.yaml" | grep -cx security)"
 done

@@ -74,8 +74,8 @@ printf '+ ./\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 printf 'diff --git a/plugins/agent/validate/plugin.sh b/plugins/agent/validate/plugin.sh\n+ changed\n' > "$ART/diff.patch"
 zb_test_change_record "$ART" plugins/agent/validate/plugin.sh a.sh b.sh > /dev/null
 # #2364: the issue as intake hands it on — found by what it is, not its name.
-_ISSUE_RESULT="$(zb_test_issue_output "$ART" "$(cat "$TEST_TEMP_DIR/intake.md")")"
-zb_test_stage_index "$TEST_TEMP_DIR/stage-inputs/review-lens.json" "intake_result=$_ISSUE_RESULT" "design_records=$DESIGN" \
+_ISSUE_RECORDS="$(zb_test_issue_output "$ART" "$(cat "$TEST_TEMP_DIR/intake.md")")"
+zb_test_stage_index "$TEST_TEMP_DIR/stage-inputs/review-lens.json" "hydrate_records=$_ISSUE_RECORDS" "design_records=$DESIGN" \
     "scope_manifest=$TEST_TEMP_DIR/scope-manifest.md" "diff_patch=$ART/diff.patch" "build_records=$ART/build-records.json"
 export ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/stage-inputs/review-lens.json"
 

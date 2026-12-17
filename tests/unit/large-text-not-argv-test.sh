@@ -7,17 +7,18 @@
 # 1.2 MiB: as an argument it fails on both.
 #
 # L1 [change] stage_result_write takes 1.2 MiB of data and writes it whole
-# L2 [change] intake's result carries a 1.2 MiB issue whole (_intake_result_data_v)
+# L2 [change] intake builds its result data from a 1.2 MiB issue
+#             (_intake_result_data_v), its length recorded and no copy of the
+#             issue in it (#2680: the issue's words are hydrate's records)
 # L3 [change] an issue comment's body reaches gh on stdin, not in its argv
 #             (core/output/destinations.sh). GitHub caps a comment at 65,536
 #             characters, so this one is 60 KB: under the per-argument limit, but
 #             one way of passing large text everywhere.
 # L4 [change] the test results' lint block keeps 1.2 MiB of lint output
 #             (scripts/lib/framework-result.sh _fr_emit_lint)
-# L5 [change] the monitor's result keeps 1.2 MiB of checks
+# L5 went with the monitor stage (#2680)
 # L6 [change] a stage-io comment renders a stage whose prompt is 1.2 MiB
 #             (core/output/stage-io.sh _stage_io_to_gh_comment)
-#             (plugins/agent/monitor _monitor_write_result)
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -47,9 +48,9 @@ assert_eq "[L1] ...and one followed by garbage" "1" "$_rc"
 print_test_section "L2: intake's result data"
 # shellcheck source=../../plugins/agent/intake/plugin.sh
 source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-_j=""; _rc=0; _intake_result_data_v _j "$_big" 1 null "" "[]" "[]" || _rc=$?
+_j=""; _rc=0; _intake_result_data_v _j "$_big" 1 null "" || _rc=$?
 assert_eq "[L2] intake builds its data from a 1.2 MiB issue" "0" "$_rc"
-assert_eq "[L2] ...the issue text whole" "${#_big}" "$(jq -r '.issue_text | length' <<< "$_j" 2>/dev/null)"
+assert_eq "[L2] ...with no copy of the issue (#2680)" "none" "$(jq -r '.issue_text // "none" | if . == "none" then . else "a copy" end' <<< "$_j" 2>/dev/null)"
 assert_eq "[L2] ...its length recorded" "${#_big}" "$(jq -r '.goal_len' <<< "$_j" 2>/dev/null)"
 
 # A gh that records its argv and what it read on stdin.
@@ -78,14 +79,6 @@ print_test_section "L4: the lint block"
 source "$REPO_ROOT/scripts/lib/framework-result.sh" >/dev/null 2>&1
 _l="$(_fr_emit_lint fail 1 "lint failed" "$_big")"
 assert_eq "[L4] 1.2 MiB of lint output is kept whole" "${#_big}" "$(jq -r '.detail | length' <<< "$_l" 2>/dev/null)"
-
-print_test_section "L5: the monitor's result"
-# shellcheck source=../../plugins/agent/monitor/plugin.sh
-source "$REPO_ROOT/plugins/agent/monitor/plugin.sh" >/dev/null 2>&1
-_ck="$(jq -nc --rawfile t <(printf '%s' "$_big") '[{name: "big", detail: $t}]')"
-_rc=0; _monitor_write_result "$TEST_TEMP_DIR/m.json" pass "checked" "fine" "$_ck" "" >/dev/null 2>&1 || _rc=$?
-assert_eq "[L5] a 1.2 MiB monitor result is written" "0" "$_rc"
-assert_eq "[L5] ...its checks whole" "${#_big}" "$(jq -r '.data.checks[0].detail | length' "$TEST_TEMP_DIR/m.json" 2>/dev/null)"
 
 print_test_section "L6: a stage-io comment for a 1.2 MiB prompt"
 # shellcheck source=../../core/output/stage-io.sh

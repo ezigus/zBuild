@@ -19,7 +19,7 @@ _See [[Writing-Plugins]] for the plugin contract. To add a new persona, create i
 | quality-assurance | intake's check, design's coverage check, test-author's check |
 | red-team | the red-team lens |
 | security | the security lens |
-| sre | monitor (watches a run); the sre lens |
+| sre | the sre lens |
 | performance | the performance lens |
 
 ---
@@ -183,7 +183,7 @@ persona:
 Thinks about how failures spread in production, whether they say why, and how the system recovers.
 
 - **Manifest:** `plugins/persona/sre/manifest.yaml`
-- **Used by:** monitor (watches a run); the sre lens
+- **Used by:** the sre lens
 
 ```yaml
 id: sre

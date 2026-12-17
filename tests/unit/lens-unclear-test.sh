@@ -9,14 +9,15 @@
 #
 # Since #2679 a question is a record of the lens's own (type question, the
 # issue's words quoted under it), carried from round to round as its records
-# are; it fails nothing, and its result names the open ones (data.unclear) and
-# those it closed this try (data.unclear_dropped), in the shape intake's has.
+# are; it fails nothing. Since #2680 its result carries no copy of its
+# questions (data.unclear, data.unclear_dropped): every report reads them from
+# its records, read here with the shared reader (zb_unclear_from_records_v).
 #
 # LU1 [change] the lens is told the question's form, that it is no finding,
 #              and that an issue that is wrong is still issue-text
 # LU2 [change] a good question: the lens's verdict stands, and the question is
-#              in its result, data.unclear; its record names the issue's text,
-#              so no stage that fixes code is sent it
+#              open in its records, with no copy in its result (#2680); its
+#              record names the issue's text, so no stage that fixes code is sent it
 # LU3 [change] a question with no ASSUMED, or whose quote is not in the issue,
 #              is asked again, saying what is wrong
 # LU4 [guard]  a finding that the issue is wrong still fails the lens (audit C3:
@@ -25,12 +26,12 @@
 #              nothing about stays open; one it closes is dropped
 #              (the old "no answer: asked again" is retired: a record stays
 #              open until its maker closes it)
-# LU6 [change] a lens whose call fails keeps the carried questions in its result
+# LU6 [change] a lens whose call fails keeps the carried questions in its records
 # LU7 [change] a question never makes the report unusable: still bad after the
 #              one re-ask it is left out with a note, and the rest kept; a
 #              re-ask answered worse leaves the first report
-# LU8 [change] a carried question the lens closes is recorded in its result,
-#              data.unclear_dropped, with why and the issue's words it quoted
+# LU8 [change] a carried question the lens closes is closed in its records,
+#              with why and the issue's words it quoted (#2680: not its result)
 # [#2640/SPEC-3] an answer in the block form the lens is asked for (the
 #              record's line, its quote: under it) counts; one whose quote is
 #              not in the issue leaves the question open and costs the review
@@ -102,7 +103,9 @@ _q() {   # _q [quote] [assumed-part] — the question record, as the model write
         "$PX" "${2-; ASSUMED: exit with an error}" "${1:-Refuse a missing config file}"
 }
 _close() { printf 'RAW:%sCNFG-1: open — answered: the issue says to exit\\nquote: %s' "$PX" "${1:-exit with an error}"; }
-_unc() { _res '(.data.unclear // [])[]'; }
+_unc() { local u="[]" d="[]"; zb_unclear_from_records_v u d "${out%.json}-records.json"; jq -r '.[]' <<< "$u" 2>/dev/null; }
+_dropped() { local u="[]" d="[]"; zb_unclear_from_records_v u d "${out%.json}-records.json"; jq -r "$1" <<< "$d" 2>/dev/null || echo MISSING; }
+_copies() { _res '[.data.unclear // empty, .data.unclear_dropped // empty, .data.suspected // empty] | length'; }
 _notes() { jq -r '(.data.notes // [])[]' "$out" 2>/dev/null; }
 _fresh() { rm -f "$out" "${out%.json}"-*.json; }
 
@@ -115,7 +118,8 @@ assert_contains "[LU1] ...that a question is no finding, and that an issue that 
     "An issue whose words could mean either of two things is not wrong: it is a question, never issue-text."
 assert_eq "[LU2] the lens passes" "pass" "$(_res .outcome)"
 assert_eq "[LU2] ...on the first answer" "1" "$(_calls)"
-assert_eq "[LU2] the question is in the lens's result, data.unclear" "$QL" "$(_unc)"
+assert_eq "[LU2] the question is open in the lens's records" "$QL" "$(_unc)"
+assert_eq "[LU2] ...and its result carries no copy of it" "0" "$(_copies)"
 assert_eq "[LU2] ...its record names the issue's text, so no stage that fixes code is sent it" "issue-text" \
     "$(jq -r '[.records[] | select(.fields.type == "question")][0] | .fields.fix' "${out%.json}-records.json" 2>/dev/null)"
 
@@ -149,7 +153,8 @@ print_test_section "LU6: a failed call keeps the questions"
 _fresh; _reset "$(_q)"; _lens
 _reset "RC=1"; _lens
 assert_eq "[LU6] the call failed: no pass" "no" "$([[ "$(_res .outcome)" == pass ]] && echo yes || echo no)"
-assert_eq "[LU6] ...and the result keeps the carried question" "$QL" "$(_unc)"
+assert_eq "[LU6] ...and its records keep the carried question" "$QL" "$(_unc)"
+assert_eq "[LU6] ...with no copy in its result" "0" "$(_copies)"
 
 print_test_section "LU7: a question never makes the report unusable"
 _fresh; _reset "$(_q "" "")" "$(_q "" "")"; _lens
@@ -164,11 +169,12 @@ assert_eq "[LU7] ...after the one re-ask" "2" "$(_calls)"
 print_test_section "LU8: a closed question is recorded"
 _fresh; _reset "$(_q)"; _lens
 _reset "$(_close)"; _lens
-assert_eq "[LU8] recorded by its id" "${PX}CNFG-1" "$(_res '.data.unclear_dropped[0].id')"
-assert_eq "[LU8] ...answered" "answered" "$(_res '.data.unclear_dropped[0].verdict')"
-assert_contains "[LU8] ...with why" "$(_res '.data.unclear_dropped[0].why')" "the issue says to exit"
-assert_eq "[LU8] ...the issue's words it quoted" "exit with an error" "$(_res '.data.unclear_dropped[0].quote')"
-assert_eq "[LU8] ...and the question it closed" "$QL" "$(_res '.data.unclear_dropped[0].question')"
+assert_eq "[LU8] closed in its records, by its id" "${PX}CNFG-1" "$(_dropped '.[0].id')"
+assert_eq "[LU8] ...answered" "answered" "$(_dropped '.[0].verdict')"
+assert_contains "[LU8] ...with why" "$(_dropped '.[0].why')" "the issue says to exit"
+assert_eq "[LU8] ...the issue's words it quoted" "exit with an error" "$(_dropped '.[0].quote')"
+assert_eq "[LU8] ...and the question it closed" "$QL" "$(_dropped '.[0].question')"
+assert_eq "[LU8] ...and its result carries no copy" "0" "$(_copies)"
 
 print_test_section "#2640: an answer in the block form the lens is asked for"
 _fresh; _reset "$(_q)"; _lens

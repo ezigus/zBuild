@@ -219,7 +219,6 @@
 5	tests/unit/head-on-run-branch-test.sh
 5	tests/unit/judge-change-list-test.sh
 5	tests/unit/merge-v2-result-test.sh
-5	tests/unit/monitor-v2-result-test.sh
 5	tests/unit/persist-stage-test.sh
 5	tests/unit/pr-open-detached-head-test.sh
 5	tests/unit/rules-lens-test.sh
@@ -329,9 +328,7 @@
 3	tests/unit/test-wait-for-exit-test.sh
 3	tests/unit/trace-rule-test.sh
 2	plugins/tool/hydrate/tests/hydrate-closed-issue-test.sh
-2	plugins/agent/monitor/tests/monitor-test.sh
 2	plugins/agent/review-lens/tests/review-lens-v2-budget-test.sh
-2	plugins/agent/validate/tests/validate-test.sh
 2	plugins/claim-coordinator/github-labels/tests/claim-coordinator-unit-test.sh
 2	plugins/tool/memory-ruflo/tests/memory-ruflo-test.sh
 2	plugins/tool/output-github-comment/tests/output-test.sh
@@ -397,7 +394,6 @@
 2	tests/unit/lens-task-test.sh
 2	tests/unit/lint-doc-freshness-test.sh
 2	tests/unit/merge-base-default-branch-test.sh
-2	tests/unit/monitor-hardening-test.sh
 2	tests/unit/nameref-local-clash-test.sh
 2	tests/unit/no-line-numbers-test.sh
 2	tests/unit/pr-delivery-v2-result-test.sh
@@ -423,8 +419,6 @@
 2	tests/unit/timeout-group-run-test.sh
 2	tests/unit/unclear-not-yours-test.sh
 2	tests/unit/unclear-questions-shown-test.sh
-1	plugins/agent/deploy/tests/deploy-release-interface-test.sh
-1	plugins/agent/deploy/tests/deploy-test.sh
 1	plugins/agent/intake/tests/intake-result-test.sh
 1	plugins/agent/review-lens/tests/review-lens-partial-notes-test.sh
 1	plugins/claim-coordinator/github-labels/tests/claim-holder-reader-unit-test.sh
@@ -442,7 +436,6 @@
 1	tests/integration/core-orch-contract-test.sh
 1	tests/integration/core-pipeline-cycle-build-test-wiring-test.sh
 1	tests/integration/cost-ledger-cache-isolation-test.sh
-1	tests/integration/deployed-template-e2e-test.sh
 1	tests/integration/design-build-decisions-flow-test.sh
 1	tests/integration/doctor-test.sh
 1	tests/integration/loop-already-done-emits-complete-test.sh
@@ -571,11 +564,8 @@
 1	tests/unit/write-boundary-git-internals-test.sh
 1	tests/unit/write-boundary-sweep-test.sh
 0	plugins/agent/intake/tests/intake-lib-extraction-test.sh
-0	plugins/agent/validate/tests/validate-close-unit-test.sh
-0	plugins/agent/validate/tests/validate-deploy-target-unit-test.sh
 0	plugins/tool/cache-gh-actions/tests/cache-gh-actions-test.sh
 0	plugins/tool/cache-gh-actions/tests/cache-gh-actions-unit-test.sh
-0	plugins/tool/health-check/tests/health-check-test.sh
 0	plugins/tool/memory-ruflo/tests/memory-ruflo-a-unit-test.sh
 0	plugins/tool/memory-ruflo/tests/memory-ruflo-adversarial-a-unit-test.sh
 0	plugins/tool/memory-ruflo/tests/memory-ruflo-adversarial-b-unit-test.sh
@@ -691,7 +681,6 @@
 0	tests/unit/cycle-orchestrator-capability-flags-test.sh
 0	tests/unit/deliver-template-test.sh
 0	tests/unit/dependabot-excludes-legacy-test.sh
-0	tests/unit/deploy-release-v2-result-test.sh
 0	tests/unit/design-asks-for-test.sh
 0	tests/unit/design-checks-plain-test.sh
 0	tests/unit/design-cycle-on-max-abort-test.sh
@@ -768,7 +757,6 @@
 0	tests/unit/map-group-budget-test.sh
 0	tests/unit/md-text-test.sh
 0	tests/unit/mechanics-yaml-registry-test.sh
-0	tests/unit/monitor-manifest-test.sh
 0	tests/unit/multiline-assertion-tag-test.sh
 0	tests/unit/mutation-relevance-test.sh
 0	tests/unit/negctl-env-isolation-test.sh

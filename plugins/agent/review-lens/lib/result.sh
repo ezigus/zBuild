@@ -33,13 +33,12 @@ _review_lens_saved_notes() {
 # stage_result_write, which writes through atomic_write.
 # #2366 (contract 3): a lens that reviewed nothing, with the outcome saying how
 # it ended; any partial notes under data.
-# Its questions are kept in it too (#2679 LU6).
+# Its questions stay in its records (#2679 LU6; #2680: no copy here).
 _review_lens_write_result() {
-    local out="$1" outcome="$2" reason="$3" notes="${4:-}" name uq
+    local out="$1" outcome="$2" reason="$3" notes="${4:-}" name
     name="${out##*/}"; name="${name%.json}"; name="${name#lens-}"
-    zb_unclear_records_data_v uq "${out%.json}-records.json"
     stage_result_write "$out" "$outcome" "$reason" \
-        "$(jq -nc --arg n "$name" --arg pn "$notes" --argjson uq "$uq" '{name: $n, open_findings: 0} + (if $pn != "" then {partial_notes: $pn} else {} end) + $uq')" >/dev/null 2>&1 || true
+        "$(jq -nc --arg n "$name" --arg pn "$notes" '{name: $n, open_findings: 0} + (if $pn != "" then {partial_notes: $pn} else {} end)')" >/dev/null 2>&1 || true
 }
 
 

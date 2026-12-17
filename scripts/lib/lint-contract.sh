@@ -45,7 +45,7 @@ _STAGES_ROOT=""; zb_stages_root_v _STAGES_ROOT
 # superset-or-equal of this list, so scope can never silently NARROW below what the
 # hand-maintained list validated. Removed once the strangler window closes.
 # shellcheck disable=SC2034  # strangler baseline: read by the scope-derivation test, not here
-_LC_STAGE_IDS_TO_CHECK=(intake plan design build test acceptance-gate pr deploy validate monitor)
+_LC_STAGE_IDS_TO_CHECK=(intake plan design build test acceptance-gate pr)
 
 # _lc_id_in_scope <manifest-key> — in scope iff a data-dependency-graph node (ADR-047 §5).
 _lc_id_in_scope() {

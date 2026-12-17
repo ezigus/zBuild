@@ -54,10 +54,10 @@ _derived_in_scope() {
 
 # #979: mirrors _LC_STAGE_IDS_TO_CHECK in scripts/lib/lint-contract.sh after the
 # compound-quality lattice (test_assessment, cq-*, review) was retired.
-_CURATED=(intake plan design build test acceptance-gate pr deploy validate monitor)
+_CURATED=(intake plan design build test acceptance-gate pr)
 _strangler_ok=1
 for cur in "${_CURATED[@]}"; do
-    # deploy/validate/monitor have no manifest yet — skip (nothing to validate).
+    # A curated id with no stage file now (plan, acceptance-gate) — skip.
     [[ -z "${_MANIFEST_ID[$cur]:-}" && -z "${_ROLE_ID[${cur//-/_}]:-}" ]] && continue
     if ! _derived_in_scope "$cur"; then
         _strangler_ok=0

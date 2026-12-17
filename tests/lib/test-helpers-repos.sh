@@ -299,31 +299,19 @@ zb_expected_run_state_dir() {
     )
 }
 
-# zb_test_issue_output <dir> <issue text> — the issue as intake hands it on: a
-# result carrying data.issue_text (#2364), written with the engine's result
-# writer, so a stage finds it by what it is. Prints the file's path.
+# zb_test_issue_output <dir> <issue text> — the issue as hydrate keeps it: its
+# issue-text records, written by hydrate's own writer (_hydrate_texts_write, a
+# run's text: no title), so a stage finds the issue by what the records hold
+# (#2680: no stage keeps a copy of it). Prints the file's path.
 zb_test_issue_output() {
     local dir="$1" text="$2"
     mkdir -p "$dir"
-    declare -F stage_result_write >/dev/null 2>&1 \
-        || source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/scripts/lib/stage-result.sh"
-    stage_result_write "$dir/intake-result.json" pass "took in the goal" \
-        "$(jq -nc --arg t "$text" '{goal_len: ($t | length), platform_count: 1, issue_text: $t}')" >/dev/null
-    printf '%s\n' "$dir/intake-result.json"
-}
-
-# zb_test_deploy_output <dir> <outcome> <reason> [pr_url] [tag] [deployed] — a
-# deploy result written by deploy's own writer (_deploy_write_result), in a
-# subshell so the plugin's definitions stay out of the caller. Prints its path.
-zb_test_deploy_output() {
-    local dir="$1"
-    mkdir -p "$dir"
-    ( unset ZBUILD_STAGE_FILE; export ZBUILD_CURRENT_STAGE=deploy   # as deploy runs
-        source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/plugins/agent/deploy/plugin.sh" >/dev/null 2>&1
-        _deploy_write_result "$dir" "$2" "$3" "${4:-}" "${5:-}" "" "${6:-}"
-    ) >/dev/null 2>&1 && [[ -s "$dir/deploy-result.json" ]] \
-        || { printf 'zb_test_deploy_output: deploy wrote no result in %s\n' "$dir" >&2; return 1; }
-    printf '%s\n' "$dir/deploy-result.json"
+    ( declare -F _hydrate_texts_write >/dev/null 2>&1 \
+        || source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/plugins/tool/hydrate/lib/texts.sh"
+      ZBUILD_CURRENT_STAGE=hydrate _hydrate_texts_write "$dir/hydrate-records.json" "$(jq -nc --arg t "$text" '{body: $t}')" goal
+    ) >/dev/null 2>&1 && [[ -s "$dir/hydrate-records.json" ]] \
+        || { printf 'zb_test_issue_output: hydrate kept no issue text in %s\n' "$dir" >&2; return 1; }
+    printf '%s\n' "$dir/hydrate-records.json"
 }
 
 # zb_test_test_run_output <dir> <pass|fail> [passed] [failed] — a test run's

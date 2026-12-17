@@ -169,10 +169,10 @@ earlier_requirements() { _eo_reader requirement earlier_requirements "$@"; }
 # name (decided with the user 2026-12-07); a shape several stages write (a
 # deploy's result, a pull request's address) is found here.
 earlier_scope_manifest() { _eo_reader scope-manifest earlier_scope_manifest "$@"; }
-earlier_issue_text() { _eo_reader issue earlier_issue_text "$@"; }
-earlier_issue_file() { _eo_reader issue earlier_issue_file "$@"; }
-earlier_issue_text_in() { _eo_reader issue earlier_issue_text_in "$@"; }
-# The issue as hydrate read it, and its texts (audit D2/D3): hydrate's reader.
+# The issue as hydrate read it, its texts and its words (audit D2/D3; #2680:
+# no stage keeps a copy): hydrate's reader.
+earlier_issue_text() { _eo_reader issue-text earlier_issue_text "$@"; }
+earlier_issue_text_in() { _eo_reader issue-text earlier_issue_text_in "$@"; }
 earlier_issue_read_v() { _eo_reader issue-text earlier_issue_read_v "$@"; }
 earlier_issue_texts_file() { _eo_reader issue-text earlier_issue_texts_file "$@"; }
 earlier_test_timing() { _eo_reader test-timing earlier_test_timing "$@"; }
@@ -183,16 +183,12 @@ earlier_test_coverage() { _eo_reader test-coverage earlier_test_coverage "$@"; }
 earlier_test_mutation() { _eo_reader test-mutation earlier_test_mutation "$@"; }
 earlier_change_patch() { _eo_reader change-patch earlier_change_patch "$@"; }
 earlier_review_findings() { _eo_reader review-findings earlier_review_findings "$@"; }
-# A deploy's result: JSON saying whether anything was deployed (true or false).
-earlier_deploy_result() { earlier_output_with_json '(.data.deployed | type) == "boolean"' "$@"; }
-# A pull request's address: a one-line GitHub pull request URL.
-earlier_pr_url_file() { earlier_output_with_text '^https://[^ ]+/pull/[0-9]+$' "$@"; }
 
 # The readers the finders above stand in for, loaded now in the stage's own
 # shell: a finder called in $( ) then loads nothing, and a reader that does not
 # load is seen by the dispatch (_ZB_READER_ERRORS), never read as no records.
 declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-readers.sh"
-for _eo_k in design-part requirement scope-manifest issue issue-text test-timing test-run test-report test-lint test-coverage test-mutation change-patch review-findings; do
+for _eo_k in design-part requirement scope-manifest issue-text test-timing test-run test-report test-lint test-coverage test-mutation change-patch review-findings; do
     zb_reader_load "$_eo_k" || true
 done
 unset _eo_k

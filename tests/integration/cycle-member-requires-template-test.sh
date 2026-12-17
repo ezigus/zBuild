@@ -159,14 +159,11 @@ assert_eq "[C2] two it requires, one with a finding waiting on it: that one name
 eval "$(declare -f _c2_real_zb_loop_waits_v | sed '1s/^_c2_real_//')"
 
 print_test_section "zBuild's templates"
-# simple.yaml's build loop has test-author; deployed.yaml's has none (design,
-# build, test), so its build requires nothing and the template still loads.
+# simple.yaml's build loop has test-author. (deployed.yaml, whose build loop
+# had none, went with the deployed template, #2680.)
 _TPL_STAGES=(); _TPL_CYCLES=()
 load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1
 assert_eq "[#2640/SPEC-1] simple.yaml: build requires test-author" "test-author" "$(template_stage_requires build)"
-_TPL_STAGES=(); _TPL_CYCLES=()
-load_template "$REPO_ROOT/config/templates/deployed.yaml" >/dev/null 2>&1
-assert_eq "[#2640/SPEC-1] deployed.yaml loads" "0" "$?"
 
 cleanup_test_env
 print_test_results

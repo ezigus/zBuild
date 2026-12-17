@@ -25,7 +25,7 @@
 # C6 [change] the shipped stages declare: build, design, test-author main
 #             calls the building set; every judge (issue-acceptance, the
 #             lenses, design's and test-author's checks) the judging set;
-#             intake and monitor none; no call is given mcp
+#             intake none (#2680: monitor removed); no call is given mcp
 # C8 [change] the call's tools are worked out even when the provider module was
 #             not loaded by the model lookup (a test that stubs the lookup;
 #             #2512 on Ubuntu: rc 2, no_tool_args)
@@ -219,7 +219,6 @@ assert_eq "[C6] design's coverage check: the judging set" "$JUDGING" "$(_words d
 assert_eq "[C6] test-author's assertion check: the judging set" "$JUDGING" "$(_words test-author check)"
 assert_eq "[C6] intake main: none" "" "$(_words intake main)"
 assert_eq "[C6] intake's check: none" "" "$(_words intake check)"
-assert_eq "[C6] monitor main: none" "" "$(_words monitor main)"
 _mcp=""
 for _mf in "$REPO_ROOT"/config/stages/*.yaml; do
     [[ "$(<"$_mf")" =~ (^|$'\n')calls: ]] || continue

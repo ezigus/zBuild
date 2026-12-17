@@ -110,22 +110,22 @@ open_items_render() {
 }
 
 # The questions the run could not settle (#2508, #2571, ADR-064 §4, ADR-069
-# §12): every stage's, design's included, from its result's data.unclear —
-# the results this run wrote, as open_items_json reads them.
+# §12): every stage's, from its question findings in the run's records files
+# (#2680: no stage copies them into its result).
 # shellcheck source=unclear.sh
 source "${BASH_SOURCE[0]%/*}/unclear.sh"
 # open_items_questions <state_dir> — the questions section, or nothing.
 open_items_questions() {
-    local _oiq; open_items_questions_v _oiq "$1"
+    local _oiq; open_items_questions_v _oiq "$1" || true   # a read failure is said in it
     [[ -n "$_oiq" ]] && printf '%s\n' "$_oiq"
     return 0
 }
-# open_items_questions_v <var> <state_dir> — the same, with no fork: the
-# status comment renders it on every tick.
+# open_items_questions_v <var> <state_dir> — the same: no process when no
+# records file holds a question (the status comment renders on every tick).
 open_items_questions_v() {
     local -a _oiq_r=()
-    zb_unclear_results_in_v _oiq_r "$2/artifacts" "$2/runtime/run-start"
-    zb_unclear_markdown_v "$1" ${_oiq_r[@]+"${_oiq_r[@]}"}
+    _rsc_records_files_v _oiq_r "$2"
+    zb_unclear_records_markdown_v "$1" ${_oiq_r[@]+"${_oiq_r[@]}"}
 }
 
 # open_items_questions_text <state_dir> — the questions section for a terminal
@@ -133,8 +133,8 @@ open_items_questions_v() {
 # markdown. Nothing when there is none.
 open_items_questions_text() {
     local -a _oqt_r=(); local _oqt
-    zb_unclear_results_in_v _oqt_r "$1/artifacts" "$1/runtime/run-start"
-    zb_unclear_text_v _oqt ${_oqt_r[@]+"${_oqt_r[@]}"}
+    _rsc_records_files_v _oqt_r "$1"
+    zb_unclear_records_text_v _oqt ${_oqt_r[@]+"${_oqt_r[@]}"} || true   # a read failure is said in it
     [[ -n "$_oqt" ]] && printf '%s\n' "$_oqt"
     return 0
 }

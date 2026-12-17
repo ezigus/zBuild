@@ -259,21 +259,17 @@ _review_lens_run_inner() {
     # fail_on lists the severities of a problem the change introduced that fail it.
     local _rl_stage="${ZBUILD_CURRENT_STAGE:-}"; _rl_stage="${_rl_stage//[^A-Za-z0-9_]/_}"
     local _rl_fail_var="_TPL_STAGE_FAIL_ON_${_rl_stage}" _rl_outcome _rl_reason _rl_oc="pass"$'\x1f' _rl_all
-    # Its open suspicions go in its result too, for the reports a person reads
-    # (data.suspected, #2584); what its take left out, in data.notes.
-    local _rl_data _rl_uq _rl_src=/dev/null; [[ -s "$rec" ]] && _rl_src="$rec"
-    zb_unclear_records_data_v _rl_uq "$rec"
+    # What its take left out goes in data.notes. Its questions and suspicions
+    # are its records, which every report reads (#2680: no copy here).
+    local _rl_data _rl_src=/dev/null; [[ -s "$rec" ]] && _rl_src="$rec"
     # One pass gives the outcome (its first line), the findings whose type
     # changes (its second: rl_notes) and the result's data.
-    _rl_all="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --slurpfile d "$_rl_src" --argjson uq "$_rl_uq" --arg n "$lens" --arg notes "${_ZB_REC_TAKE_NOTES:-}${_RL_CHECK_NOTE:+$_RL_CHECK_NOTE$'\n'}" \
+    _rl_all="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --slurpfile d "$_rl_src" --arg n "$lens" --arg notes "${_ZB_REC_TAKE_NOTES:-}${_RL_CHECK_NOTE:+$_RL_CHECK_NOTE$'\n'}" \
         --arg on " ${!_rl_fail_var:-} " --arg now "${ZBUILD_RUN_ID:-}.${ZBUILD_STAGE_TRY:-0}" "$ZB_REC_JQ$_RL_OUTCOME_JQ$_RL_HELD_JQ$_RL_NOTES_JQ"'
         (($d[0] // {}) | rl_outcome($on; $now)),
         (($d[0] // {}) | rl_notes($on)),
         ([($d[0] // {}).records[]? | select(rec_isfinding and .fields.type != "question" and rec_live)] as $o
-        | {name: $n, open_findings: ($o | length)} + $uq
-        + ([$o[] | select(.fields.type == "suspicion") | (.fields.quote // "") as $q
-            | {file: ($q | split(" | ")[0]), quote: ($q | split(" | ")[1:] | join(" | ")), suspicion: (.text | split(" — ACCEPTED IF:")[0]), confirm_by: (.fields.confirm_by // "")}]
-           | if length > 0 then {suspected: .} else {} end)
+        | {name: $n, open_findings: ($o | length)}
         + ($notes | split("\n") | map(select(length > 0)) | if length > 0 then {notes: .} else {} end))' 2>/dev/null)"
     local _rl_nt=""
     if [[ -n "$_rl_all" ]]; then _rl_oc="${_rl_all%%$'\n'*}"; _rl_data="${_rl_all#*$'\n'}"; _rl_nt="${_rl_data%%$'\n'*}"; _rl_data="${_rl_data#*$'\n'}"

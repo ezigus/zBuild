@@ -9,8 +9,8 @@
 #
 # IU1 [change] intake's writing call is told the question's record form
 #              (#2678: the reply form) and the rule
-# IU2 [change] a good question is a finding in intake's records (#2678), in
-#              its result's data.unclear under the record's id, in the one form
+# IU2 [change] a good question is a finding in intake's records (#2678), open
+#              under its own id; intake's result carries no copy of it (#2680)
 # IU3 [change] a question with no ASSUMED, or whose quote is not in the issue, is
 #              asked again with intake's re-ask, saying what is wrong
 # IU4 [change] a question still bad after the re-ask does not stop the run: it is
@@ -18,8 +18,9 @@
 # IU5 [change] the check is shown each open question as a record, and how to
 #              close it
 # IU6 [change] closed answered (the issue's words that answer it): the question
-#              is dropped from intake's result, and recorded there as its
-#              answer, data.unclear_dropped, as every stage records one it retires
+#              is closed in intake's records, its answer and the issue's words in
+#              its history, as every stage records one it retires; no copy in
+#              intake's result (#2680)
 # IU7 [change] left as it is: the question is kept; closed not needed: it is
 #              dropped, and recorded
 # IU8 [change] a question the check does not close is kept, never lost
@@ -28,7 +29,7 @@
 #              open, the rest kept (audit E, F14: the one rule)
 # IU10 [change] an unchanged issue asks no model, and keeps the questions
 # IU11 [change] a try whose requirement call fails keeps the questions in its
-#              result, for the next try
+#              records, for the next try (#2680: no copy in its result)
 # IU12 [change] a pass that writes no requirement list (the issue could not be
 #              read, and a placeholder goal is allowed) keeps the questions
 set -uo pipefail
@@ -89,7 +90,12 @@ _intake() {
     WRITES="$(cat "$TEST_TEMP_DIR/writes" 2>/dev/null || echo 0)"
     CHECKS="$(cat "$TEST_TEMP_DIR/checks" 2>/dev/null || echo 0)"
 }
-_unclear() { jq -r '(.data.unclear // [])[]' "$_RES" 2>/dev/null; }
+# #2680: intake's questions are its records, read with the shared reader; its
+# result carries no copy (_copies).
+_REC="$ARTIFACT_DIR/intake-records.json"
+_unclear() { local u="[]" d="[]"; zb_unclear_from_records_v u d "$_REC"; jq -r '.[]' <<< "$u" 2>/dev/null; }
+_closed() { local u="[]" d="[]"; zb_unclear_from_records_v u d "$_REC"; jq -r "$1" <<< "$d" 2>/dev/null || echo MISSING; }
+_copies() { jq -r '[.data.unclear // empty, .data.unclear_dropped // empty] | length' "$_RES" 2>/dev/null; }
 _notes() { jq -r '(.data.notes // [])[]' "$_RES" 2>/dev/null; }
 _flat() { tr -s '[:space:]' ' ' < "$1" 2>/dev/null; }
 
@@ -111,7 +117,8 @@ assert_contains "[IU1] the writing call is told the question's record form" "$(_
     "RQASKQ: open — <the readings you see>; ASSUMED: <the reading you act on> kind: finding quote: <the issue's unclear words, copied as they are>"
 assert_contains "[IU1] ...and to act on the reading it picks" "$(_flat "$TEST_TEMP_DIR/write-1")" "Pick one reading and act on it"
 assert_eq "[IU2] intake passes" "pass" "$OUTCOME"
-assert_eq "[IU2] the question is in intake's result, data.unclear, under its record's id" "$QR" "$(_unclear)"
+assert_eq "[IU2] the question is in intake's records, open, under its own id" "$QR" "$(_unclear)"
+assert_eq "[IU2] ...and intake's result carries no copy of it" "0" "$(_copies)"
 assert_eq "[IU2] ...on the first answer" "1" "$WRITES"
 
 # ── IU3 / IU4 ────────────────────────────────────────────────────────────────
@@ -136,7 +143,7 @@ WRITE_REPLY="$REQS"$'\n\nRQASKQ: open — opened, or last updated; ASSUMED: last
 WRITE_REPLY_2=""
 _intake fresh
 assert_eq "[IU4] still bad after the re-ask: the run is not stopped" "pass" "$OUTCOME"
-assert_eq "[IU4] ...the line is left out of data.unclear" "" "$(_unclear)"
+assert_eq "[IU4] ...the line is not kept as a question" "" "$(_unclear)"
 assert_contains "[IU4] ...and intake's result notes it" "$(_notes)" "Stale items vanish"
 
 # ── IU5 / IU6 ────────────────────────────────────────────────────────────────
@@ -155,13 +162,13 @@ assert_contains "[IU5] the check is shown the carried question, as a record" "$(
     'RQASKQ-1: open — a week since opened, or a week since last updated; ASSUMED: a week since last updated'
 assert_contains "[IU5] ...and how to close it" "$(_flat "$TEST_TEMP_DIR/check-1")" "ASKQ-1: closed — answered: <the issue's words that answer it>"
 assert_eq "[IU6] intake passes" "pass" "$OUTCOME"
-assert_eq "[IU6] the answered question is dropped from intake's result" "" "$(_unclear)"
-_dres() { jq -r "$1" "$_RES" 2>/dev/null || echo MISSING; }
-assert_eq "[IU6] recorded by its id" "RQASKQ-1" "$(_dres '.data.unclear_dropped[0].id')"
-assert_eq "[IU6] ...with how it was retired" "answered" "$(_dres '.data.unclear_dropped[0].verdict')"
-assert_eq "[IU6] ...the issue's words that answer it" "an item not updated for a week" "$(_dres '.data.unclear_dropped[0].why')"
-assert_eq "[IU6] ...the question's own words" "Old items are dropped after a week" "$(_dres '.data.unclear_dropped[0].quote')"
-assert_eq "[IU6] ...and the question it retired" "$QR" "$(_dres '.data.unclear_dropped[0].question')"
+assert_eq "[IU6] the answered question is no longer open" "" "$(_unclear)"
+assert_eq "[IU6] closed in intake's records, by its id" "RQASKQ-1" "$(_closed '.[0].id')"
+assert_eq "[IU6] ...with how it was retired" "answered" "$(_closed '.[0].verdict')"
+assert_eq "[IU6] ...the issue's words that answer it" "an item not updated for a week" "$(_closed '.[0].why')"
+assert_eq "[IU6] ...the question's own words" "Old items are dropped after a week" "$(_closed '.[0].quote')"
+assert_eq "[IU6] ...and the question it retired" "$QR" "$(_closed '.[0].question')"
+assert_eq "[IU6] ...and intake's result carries no copy" "0" "$(_copies)"
 assert_eq "[IU6] ...once: not again in its notes" "" "$(_notes | grep -F 'RQASKQ-1' || true)"
 
 # ── IU7 ──────────────────────────────────────────────────────────────────────
@@ -173,15 +180,15 @@ _set_gh_mock "Tidy the report" "$BODY"$'\n- **R3.** The report is sorted.' 0
 WRITE_REPLY=$'RQSRT: open — The report is sorted.\nsource: HYTEXT-2:5'
 CHECK_REPLY='LOOP_COMPLETE'
 _intake
-assert_eq "[IU7] left as it is: the question stays in intake's result" "$QR" "$(_unclear)"
+assert_eq "[IU7] left as it is: the question stays open" "$QR" "$(_unclear)"
 assert_eq "[IU7] ...the check asked once" "1" "$CHECKS"
 _set_gh_mock "Tidy the report" '- **R1.** The report lists every open item.' 0
 WRITE_REPLY=$'RQAGE-1: removed — the issue dropped it\n\nRQSRT-1: removed — the issue dropped it'
 CHECK_REPLY='RQASKQ-1: closed — not needed: the requirement about old items is gone from the issue'
 _intake
-assert_eq "[IU7] not needed: the question is dropped" "" "$(_unclear)"
-assert_eq "[IU7] ...and recorded so" "not needed" "$(_dres '.data.unclear_dropped[0].verdict')"
-assert_eq "[IU7] ...with its why" "the requirement about old items is gone from the issue" "$(_dres '.data.unclear_dropped[0].why')"
+assert_eq "[IU7] not needed: the question is no longer open" "" "$(_unclear)"
+assert_eq "[IU7] ...and recorded so" "not needed" "$(_closed '.[0].verdict')"
+assert_eq "[IU7] ...with its why" "the requirement about old items is gone from the issue" "$(_closed '.[0].why')"
 
 # ── IU8 / IU9 ────────────────────────────────────────────────────────────────
 print_test_section "IU8/IU9: a question is never lost; a bad answer is asked again"
@@ -215,7 +222,8 @@ _set_gh_mock "Tidy the report" "$BODY"$'\n- **R4.** Something new.' 0
 WRITE_RC=1
 _intake
 assert_eq "[IU11] the requirement call fails: intake does not pass" "not pass" "$([[ "$OUTCOME" == pass || "$OUTCOME" == MISSING ]] && echo "$OUTCOME" || echo 'not pass')"
-assert_eq "[IU11] ...and its result keeps the question for the next try" "$QR" "$(_unclear)"
+assert_eq "[IU11] ...and its records keep the question for the next try" "$QR" "$(_unclear)"
+assert_eq "[IU11] ...with no copy in its result" "0" "$(_copies)"
 WRITE_RC=0
 
 _set_gh_mock "Tidy the report" "$BODY" 0

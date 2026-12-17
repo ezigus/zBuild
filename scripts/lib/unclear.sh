@@ -23,20 +23,14 @@
 #   zb_unclear_judge_block_v               the block a stage's check is shown
 #   zb_unclear_answer_v / zb_unclear_answers_v   the check's answers → kept / dropped
 #   zb_unclear_finding_v                   a dropped question → the raising stage's finding
-#   zb_unclear_dropped_json_v              the dropped questions → JSON for data.unclear_dropped
 #   zb_unclear_cap_v, ZB_UNCLEAR_MAX       at most 20 questions carried, the rest noted
-#   zb_unclear_result_json_v               the questions → JSON for the result's data.unclear
-#   zb_unclear_result_lines_v              a result's data.unclear → the lines (no fork)
-#   zb_unclear_dropped_lines_v             a result's data.unclear_dropped → the retired ones (no fork)
-#   zb_unclear_result_ok                   a stage result of this run, small enough, with questions
-#   zb_unclear_results_in_v                the results in a folder that carry questions
-#   zb_unclear_markdown_v / zb_unclear_markdown   the reports' questions section
+#   zb_unclear_from_records_v              a stage's question records → its lines, open and closed this try
+#   zb_unclear_records_markdown_v / _text_v   the reports' questions section, from the records
 # Only the raising stage retires its question: its own check judges what it
-# carried. Where its questions live: in its records, and so in its result
-# (design's too, since D-3), data.unclear, an array of lines in the one form; the
-# ones its check retired in data.unclear_dropped, each with its WHY, QUOTE and
-# the question, so no retirement is silent: the reports show them as retired.
-# The reports' side is in unclear-report.sh.
+# carried. Where its questions live: in its records only (#2680: no stage
+# copies them into its result); a question closed this run is shown as
+# retired, with its WHY and QUOTE, so no retirement is silent. The reports'
+# side is in unclear-report.sh.
 # One question per requirement id: a second one on the same requirement takes
 # its own id, <id>a and <id>b (zb_unclear_check_v refuses a repeat). Lines
 # carried from before that rule which share an id are one question: one answer
@@ -391,17 +385,16 @@ zb_unclear_cap_v() {
     _zcp_n="$(( _zcp_c - ZB_UNCLEAR_MAX )) more questions were not carried: a stage carries at most $ZB_UNCLEAR_MAX"
 }
 
-# The reports' side — a stage's result, read and written, and the questions
-# section every report shows — is in unclear-report.sh.
+# The reports' side — the questions section every report shows, from the
+# stages' records — is in unclear-report.sh.
 # shellcheck source=unclear-report.sh
 source "${BASH_SOURCE[0]%/*}/unclear-report.sh"
 
 # zb_unclear_from_records_v <uq-var> <dropped-var> <records_file> — a stage's
-# questions for its result, from its records (#2678; intake's, and since #2679
-# every stage's that keeps them — one shape): <uq-var> the open ones,
-# each as an UNCLEAR line under its record's id (data.unclear); <dropped-var>
-# those its check closed this try (data.unclear_dropped: id, verdict — answered
-# or not needed —, why, quote, question).
+# questions, from its records (#2678; intake's, and since #2679 every stage's
+# that keeps them — one shape): <uq-var> the open ones, a JSON array of
+# UNCLEAR lines under each record's id; <dropped-var> those its check closed
+# this try (id, verdict — answered or not needed —, why, quote, question).
 zb_unclear_from_records_v() {
     local -n _iqr_u="$1" _iqr_d="$2"; local _o
     _iqr_u="[]"; _iqr_d="[]"
@@ -419,20 +412,4 @@ zb_unclear_from_records_v() {
                why: ($w | sub("^(answered|not needed)\\s*:\\s*"; ""; "i")), quote: ($h.quote // .fields.quote // ""), question: line}])' "$3" 2>/dev/null)" || return 0
     _iqr_u="${_o%%$'\n'*}"; _iqr_d="${_o#*$'\n'}"
     [[ "$_o" == *$'\n'* ]] || _iqr_d="[]"
-}
-
-# zb_unclear_records_data_v <var> <records> — a stage's questions for its
-# result (the lens's, design's: D-3), in the shape every stage's has
-# (zb_unclear_from_records_v): {unclear,
-# unclear_dropped}, each only when it holds one; {} — and no jq (ADR-065) —
-# when its records hold no question.
-zb_unclear_records_data_v() {
-    local -n _rud="$1"; local _c="" _u="[]" _d="[]"
-    _rud="{}"
-    [[ -s "$2" ]] && IFS= read -r -d '' _c < "$2"
-    [[ "$_c" == *'"type":"question"'* ]] || return 0
-    zb_unclear_from_records_v _u _d "$2"
-    [[ "$_u" != "[]" ]] && _rud="{\"unclear\":$_u"
-    [[ "$_d" != "[]" ]] && { [[ "$_rud" == "{}" ]] && _rud="{\"unclear_dropped\":$_d" || _rud+=",\"unclear_dropped\":$_d"; }
-    [[ "$_rud" == "{}" ]] || _rud+="}"
 }

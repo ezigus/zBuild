@@ -213,7 +213,6 @@ assert_eq "[T7] test-author takes the tests' findings (never change)" "ask,tests
 assert_eq "[T7] build takes the code's findings, and the tests and how they ran" "ask,tests,change,code-findings" "$(_takes_of build)"
 assert_eq "[T7] issue-acceptance takes the tests and how they ran, as evidence; no findings" "ask,change,tests" "$(_takes_of issue-acceptance)"
 assert_eq "[T7] a lens takes" "ask,change" "$(_takes_of lens-security)"
-assert_eq "[T7] monitor takes" "ask,change" "$(_takes_of monitor)"
 
 # _topics_of <manifest> — "<id>=<topic>" per output, "<id>=" when none.
 _topics_of() {

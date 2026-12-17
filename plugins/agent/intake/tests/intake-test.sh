@@ -197,6 +197,9 @@ assert_contains "--issue mode writes fetched body to intake.md" \
 _set_gh_mock "" "" 1
 rm -f "$STATE_DIR/intake.md"
 
+# #2680: hydrate keeps no copy of the issue in its result, and an earlier run's
+# text is still kept in its records: intake still fails closed, never reading
+# a text this run's hydrate did not read.
 set +e
 _test_hydrate_run   # hydrate reads the issue (audit D2/D3)
 intake_stderr="$(intake_run "intake" "$STATE_FILE" 2>&1 >/dev/null)"
@@ -204,6 +207,8 @@ rc=$?
 set -e
 
 assert_eq "[#1804][#1837/SPEC-1] a failed fetch with no supplied goal fails the run rc=1" "1" "$rc"
+assert_eq "[#1804] ...though an earlier run's text is still kept (#2680)" "yes" \
+    "$(jq -r 'if any(.records[]?; .kind == "issue-text" and .state == "current") then "yes" else "no" end' "$ARTIFACT_DIR/hydrate-records.json" 2>/dev/null)"
 assert_contains "[#1804] and says why, naming the issue" \
     "$intake_stderr" "#$_ZB_ID"
 assert_file_not_exists "[#1804] no fabricated goal is left on disk for the pipeline to use" \

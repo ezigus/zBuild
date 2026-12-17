@@ -174,13 +174,13 @@ assert_eq "[IAR17] two raised in one reply making the claim of a closed one: the
 
 print_test_section "IAR7: a question"
 _setup s7
-_IAR_ANSWER="$HOLDS_ALL"$'\n\nIAWORD: open — does "the index" mean the stage input index? — ACCEPTED IF: the issue says which index\ntype: question\nquote: it reads its inputs from the index'
+_IAR_ANSWER="$HOLDS_ALL"$'\n\nIAWORD: open — does "the index" mean the stage input index? — ACCEPTED IF: the issue says which index\ntype: question\nquote: plugin reads its inputs from the index'
 _run
 assert_eq "[IAR7] a question fails nothing: every requirement holds, so the stage passes" "pass" "$(_res .outcome)"
 assert_eq "[IAR7] a question finding about the issue's text, which must change (audit A2)" "question|HYTEXT-1|issue-text" \
     "$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\(.fields.about)|\(.fields.fix)"')"
 _setup s7b
-_IAR_ANSWER=$'RQPUSH-1: holds — reported\n\nRQPATH-1: holds — none\n\nIAWORD: open — which index? — ACCEPTED IF: the issue says\ntype: question\nquote: it reads its inputs from the index'
+_IAR_ANSWER=$'RQPUSH-1: holds — reported\n\nRQPATH-1: holds — none\n\nIAWORD: open — which index? — ACCEPTED IF: the issue says\ntype: question\nquote: plugin reads its inputs from the index'
 _IAR_ANSWER_2="$_IAR_ANSWER"; _run
 assert_eq "[IAR7] a question never stands for the requirement's verdict: unusable" "unusable" "$(_res .outcome)"
 _setup s7c
@@ -217,7 +217,10 @@ _IAR_ANSWER="$HOLDS_ALL"; : > "$_IAR_CALLS"; ZBUILD_STAGE_TRY=3 _run
 assert_eq "[IAR9] one now met closes it" "closed|pass" "$(_recs ".records[] | select(.id == \"$_fid\") | .state")|$(_res .outcome)"
 
 print_test_section "IAR10: a placeholder issue"
-_setup s10; zb_test_intake_result "$_S/inputs/artifacts" "GitHub issue #12" >/dev/null; _IAR_ANSWER="$HOLDS_ALL"; _run
+# An offline smoke run's stand-in: hydrate keeps no issue text (#1804), so the
+# run's records hold none (#2680: no stage keeps a copy of the issue).
+_setup s10; rm -f "$_S/inputs/artifacts/hydrate-records.json"; zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]:1}"
+_IAR_ANSWER="$HOLDS_ALL"; _run
 assert_eq "[IAR10] is never a pass" "fail" "$(_res .outcome)"
 
 print_test_section "IAR11: no requirement left"

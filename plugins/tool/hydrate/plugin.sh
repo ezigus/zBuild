@@ -47,7 +47,7 @@ _HYDRATE_SF=""; _HYDRATE_PX=""; zb_stage_file_of_v _HYDRATE_SF hydrate; zb_id_pr
 # kept (lib/issue.sh); a run on no issue (a --goal run) has none. Rc 1 when the
 # run must stop, its result written saying why.
 _hydrate_issue_or_stop() {
-    _HYDRATE_ISSUE_JSON=""
+    _HYDRATE_ISSUE_JSON=""; _HYDRATE_PLACEHOLDER=""; _HYDRATE_READ=""
     if [[ -z "$2" || "$2" == 0 ]]; then
         # A --goal run: its goal is the run's text, kept as the issue's would be.
         [[ -n "${ZBUILD_GOAL:-}" ]] || return 0
@@ -55,11 +55,11 @@ _hydrate_issue_or_stop() {
         local _gm="" _grc=0 _gj
         _gj="$(jq -Rsc '{body: .}' <<< "$ZBUILD_GOAL")" || _grc=3
         (( _grc )) || _gm="$(_hydrate_texts_write "$1/hydrate-records.json" "$_gj" goal 2>&1)" || _grc=$?
-        (( _grc == 0 )) && return 0
+        (( _grc == 0 )) && { _HYDRATE_READ=1; return 0; }
         _hydrate_write_result "$1" broken "the run's goal could not be kept in hydrate-records.json (rc $_grc)${_gm:+: ${_gm%%$'\n'*}}" "issue" 0
         return 1
     fi
-    _hydrate_issue "$1" "$2" && return 0
+    _hydrate_issue "$1" "$2" && { [[ -n "$_HYDRATE_PLACEHOLDER" ]] || _HYDRATE_READ=1; return 0; }
     _hydrate_write_result "$1" "$_HYDRATE_ISSUE_OUTCOME" "$_HYDRATE_ISSUE_WHY" "issue" 0
     return 1
 }
@@ -223,10 +223,16 @@ _hydrate_write_result() {
     local _dir="$1" _verdict="$2" _reason="$3" _status="$4" _count="$5" _src="${6:-}"
     mkdir -p "$_dir" 2>/dev/null || true
     local _file="$_dir/hydrate-result.json"
+    # #2680: the issue's words are hydrate's records, never copied here. The
+    # result says whether this run read them (issue_read), so a run whose read
+    # failed never goes on with an earlier run's text; a stand-in it made for an
+    # offline smoke run is named.
+    local _rd=false; [[ -n "${_HYDRATE_READ:-}" ]] && _rd=true
     if ! stage_result_write "$_file" "$_verdict" "${_reason:-no detail}" \
-            "$(jq -nc --arg s "$_status" --argjson c "${_count:-0}" --arg src "$_src" --slurpfile iss /dev/fd/3 \
-                '{status: $s, restored: $c, source: (if $src == "" then null else $src end)} + (if ($iss[0] // null) != null then {issue: $iss[0]} else {} end)' \
-                3<<< "${_HYDRATE_ISSUE_JSON:-null}")"; then   # the issue on fd 3, never one argument (#2592)
+            "$(jq -nc --arg s "$_status" --argjson c "${_count:-0}" --arg src "$_src" --arg ph "${_HYDRATE_PLACEHOLDER:-}" \
+                --argjson rd "$_rd" \
+                '{status: $s, restored: $c, source: (if $src == "" then null else $src end), issue_read: $rd}
+                 + (if $ph != "" then {placeholder: $ph} else {} end)')"; then
         emit_event "hydrate.result.write_failed" "file=$_file" 2>/dev/null || true
     fi
     # ADR-055 §9: every hydrate terminal funnels through here, and the real

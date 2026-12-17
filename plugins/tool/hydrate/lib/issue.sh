@@ -15,14 +15,15 @@ source "${BASH_SOURCE[0]%/*}/issue-state.sh"
 source "${BASH_SOURCE[0]%/*}/texts.sh"
 
 # _hydrate_issue <artifacts_dir> <issue> — the issue read and its texts kept in
-# <artifacts_dir>/hydrate-records.json. Sets _HYDRATE_ISSUE_JSON ({title, body},
-# and placeholder: true for an offline smoke run's stand-in) on rc 0. Rc 1 with _HYDRATE_ISSUE_OUTCOME and _HYDRATE_ISSUE_WHY set when the
+# <artifacts_dir>/hydrate-records.json. Sets _HYDRATE_ISSUE_JSON ({title, body})
+# on rc 0, and _HYDRATE_PLACEHOLDER, the stand-in's title, for an offline smoke
+# run's stand-in. Rc 1 with _HYDRATE_ISSUE_OUTCOME and _HYDRATE_ISSUE_WHY set when the
 # issue is closed (misconfigured: the operator's choice), cannot be read
 # (unavailable: GitHub is not answering — a run must not go on with a goal
 # that says nothing, #1804), or its texts cannot be written (broken).
 _hydrate_issue() {
     local art="$1" issue="$2" raw="" rc=0 _had_e=0 msg
-    _HYDRATE_ISSUE_JSON=""; _HYDRATE_ISSUE_OUTCOME=""; _HYDRATE_ISSUE_WHY=""
+    _HYDRATE_ISSUE_JSON=""; _HYDRATE_PLACEHOLDER=""; _HYDRATE_ISSUE_OUTCOME=""; _HYDRATE_ISSUE_WHY=""
     if ! _hydrate_check_issue_state "$issue"; then
         _HYDRATE_ISSUE_OUTCOME=misconfigured
         _HYDRATE_ISSUE_WHY="refused issue #$issue — it is not in an actionable state"
@@ -42,6 +43,7 @@ _hydrate_issue() {
             # placeholder is not the issue's words: it is never kept as a text.
             warn "hydrate: gh issue view #${issue} failed (rc=${rc}); using a placeholder (ZBUILD_ISSUE_ALLOW_PLACEHOLDER=1)"
             _HYDRATE_ISSUE_JSON="{\"title\":\"GitHub issue #$issue\",\"body\":\"\",\"placeholder\":true}"
+            _HYDRATE_PLACEHOLDER="GitHub issue #$issue"
             return 0
         else
             error "hydrate: could not read issue #${issue} (gh rc=${rc}) — refusing to run on a goal that says nothing about what to build. Set ZBUILD_ISSUE_ALLOW_PLACEHOLDER=1 for an offline smoke run."
