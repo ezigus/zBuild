@@ -65,9 +65,9 @@ cycle_dispatch_stage() {
             elif [[ "${_BUILD_ANSWERS:-}" == wrong ]]; then zb_test_turn "$_art" build answer wrong
             elif [[ -n "${_BUILD_ANSWERS:-}" ]]; then zb_test_turn "$_art" build; fi
             # ADR-054/#2366: outcome=pass + data.build_kind=empty_diff
-            printf '{"schema_version":1,"data":{"build_kind":"empty_diff"},"iterations":1,"terminated_reason":"done_sentinel","files_changed":[]}' \
-                > "$_art/build-output.json"
-            stage_result_add "$_art/build-output.json" pass "done_sentinel"
+            # #2754: its verdict, ahead of the records its turn wrote.
+            stage_result_write "$_art/build-output.json" pass "done_sentinel" \
+                '{"schema_version":1,"build_kind":"empty_diff","iterations":1,"terminated_reason":"done_sentinel","files_changed":[]}'
             _CYCLE_DISPATCH_VERDICT="pass"
             _CYCLE_DISPATCH_VERDICT_RAW="pass"
             _CYCLE_DISPATCH_DISPOSITION="complete"

@@ -45,7 +45,7 @@ zb_test_design() {
       _DESIGN_TEXTSF="$dir/hydrate-output.json"
       [[ -n "${ZB_TEST_INTAKE_RECORDS:-}" ]] && _DESIGN_TEXTSF="${ZB_TEST_INTAKE_RECORDS%/*}/hydrate-output.json"
       _zt_ids=""
-      [[ -s "$_DESIGN_RECF" ]] && _zt_ids="$(jq -r '[.records[] | select(.state != "removed" and .state != "closed") | .id] | join(" ")' "$_DESIGN_RECF")"
+      [[ -s "$_DESIGN_RECF" ]] && _zt_ids="$(jq -r '[.records[]? | select(.state != "removed" and .state != "closed") | .id] | join(" ")' "$_DESIGN_RECF")"
       _zt_m="$(zb_rec_message engine design "$_zt_ids" "" "$_DESIGN_RECF")" || exit 1
       _ZT_REPLY="$reply"; _zt_ask() { printf '%s\n' "$_ZT_REPLY"; }
       zb_rec_reply_take "$_DESIGN_RECF" "$_zt_m" "$(_design_stage_json)" _zt_ask p _design_hold > /dev/null \

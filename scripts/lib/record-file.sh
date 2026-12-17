@@ -53,7 +53,11 @@ def sound: type == "object" and .output == 1 and (.by | type) == "string" and (.
       and (.of | type) == "string" and (.after | type) == "string" and (.state | type) == "string" and (.seen | type) == "string"))
   and ([.records[].id] | length == (unique | length));
 def parsed($raw): [$raw | try fromjson catch empty];
-def store($raw): parsed($raw) | if length == 1 and (.[0] | sound) then .[0] else null end;
+# #2754: the one output file of a stage, holding only its verdict (a try that
+# wrote no records), holds no records: read as an empty records part.
+def vonly: type == "object" and .output == 1 and has("outcome") and (has("by") or has("next") or has("records") or has("answers") | not);
+def store($raw): parsed($raw) | if length == 1 and (.[0] | vonly) then .[0] + {by: "", next: {}, records: [], answers: []}
+  elif length == 1 and (.[0] | sound) then .[0] else null end;
 # What names the record an answer answered, beyond its id (which a file put
 # back from its saved copy may give again): the stamp it was made with, a short
 # mark of the writing process and a random number, so no other record shares it.

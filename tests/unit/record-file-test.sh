@@ -70,7 +70,7 @@ assert_eq "[F1] it holds its kind, text, raiser, first state and fields" \
 assert_eq "[F1] it is stamped once, when made" "string" "$(_get "$F" TELOCK-1 '.born | type')"
 assert_eq "[F1] its history starts with its first state, by, run and try" \
     '[{"state":"open","by":"test","run":"run-a","try":1}]' "$(_get "$F" TELOCK-1 '.history | map(del(.stamp)) | tojson')"
-assert_eq "[F1] the file names its stage and holds no answers yet" "2|test|[]" "$(jq -r '"\(.schema)|\(.by)|\(.answers | tojson)"' "$F")"
+assert_eq "[F1] the file names its stage and holds no answers yet" "1|test|[]" "$(jq -r '"\(.output)|\(.by)|\(.answers | tojson)"' "$F")"
 ZBUILD_STAGE_TRY=x zb_rec_new_v _id "$F" test finding TELOCK "a try that is not a number"
 assert_eq "[F1] a try that is not a number is kept as 0" "0" "$(_get "$F" TELOCK-2 '.history[0].try')"
 assert_eq "[F1] no two records share a stamp; its making's history entry carries its stamp" "yes|yes" \
@@ -347,7 +347,7 @@ _good="$(cat "$F")"
 _bad empty "" "is empty"
 _bad notjson "{not json" "is not a records file"
 _bad twovalues "$_good$_good" "is not a records file"
-_bad oldschema "$(jq -c '.schema = 1' <<< "$_good")" "schema is not 2"
+_bad oldschema "$(jq -c '.output = 2' <<< "$_good")" "output version is not 1"
 # D-3 (decided with the user 2026-12-15): a finding in the form before audit A2
 # (kinds, no about and fix) is no record of the rules: refused like any fault.
 _bad prea2 "$(jq -c '.records[0].fields = {"kinds": ["change"]}' <<< "$_good")" "has no field kinds"
