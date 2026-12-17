@@ -97,14 +97,15 @@ zb_manifest_readers_v() {
 
 # zb_manifest_records_check <root> — every manifest's records: block against the
 # kinds in <root>/config/records (ADR-077): each kind one of them; a stage that
-# creates records has an id_prefix and an output of type records.json@2 named
-# <name>-records.json (its saved copy is found by that name), and
-# one with such an output creates records; no key but creates and sees, each
+# creates records has an id_prefix and its primary output is its one output file,
+# of type stage-output.json@1, named <name>-output.json (its saved copy is found
+# by that name; #2754); no output is of the old types records.json@2 or
+# result.json@2; no key but creates and sees, each
 # written [kind, kind], and stops_run (true or false; true only on a stage that
 # creates records: findings about them stop the run, #2677 step 4). Prints each problem, naming the manifest; rc 1 when
 # there is one.
 zb_manifest_records_check() {
-    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _stop _kf _words _fields _t _f; local -a _fs=()
+    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _otype _oprim _stop _kf _words _fields _t _f; local -a _fs=()
     local -A _dv=()
     # A stage's records are in its stage file (ADR-078 §1); a plugin no stage
     # runs keeps its own in its manifest.
@@ -113,18 +114,24 @@ zb_manifest_records_check() {
     for _m in "$_root"/config/stages/*.yaml "$_root"/plugins/*/*/manifest.yaml; do
         [[ -f "$_m" ]] || continue
         _cd=""; zb_manifest_code_dir_v _cd "$_m" "$_root/plugins" || _cd=""
-        _rel="${_m#"$_root"/}"; _in=0; _pre=0; _rout=0; _oid=""; _opath=""; _stop=""
+        _rel="${_m#"$_root"/}"; _in=0; _pre=0; _rout=0; _oid=""; _opath=""; _stop=""; _otype=""; _oprim=""
         while IFS= read -r _l || [[ -n "$_l" ]]; do
             [[ "$_l" =~ ^id_prefix:[[:space:]]*[A-Z] ]] && _pre=1
-            [[ "$_l" =~ ^[[:space:]]+-[[:space:]]+id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _oid="${BASH_REMATCH[1]}"; _opath=""; }
+            [[ "$_l" =~ ^[[:space:]]+-[[:space:]]+id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _oid="${BASH_REMATCH[1]}"; _opath=""; _otype=""; }
             [[ "$_l" =~ ^[[:space:]]+path:[[:space:]]*\"?([^\"[:space:]]*) ]] && _opath="${BASH_REMATCH[1]}"
-            if [[ "$_l" =~ ^[[:space:]]+type:[[:space:]]*records\.json@2[[:space:]]*$ ]]; then
-                _rout=1
+            # #2754 (ADR-054 §5, ADR-078): a stage's verdict and its records are
+            # its one output file, its primary; the two old files are refused.
+            if [[ "$_l" =~ ^[[:space:]]+type:[[:space:]]*(records|result)\.json@2[[:space:]]*$ ]]; then
+                printf '%s: %s is of type %s: a stage'"'"'s verdict and records are its one output file (stage-output.json@1)\n' "$_rel" "${_oid:-an output}" "${BASH_REMATCH[1]}.json@2"; _bad=1
+            fi
+            if [[ "$_l" =~ ^[[:space:]]+type:[[:space:]]*stage-output\.json@1[[:space:]]*$ ]]; then
+                _rout=1; _otype="$_oid"
                 # Its saved copy takes the artifact folder's own files by
                 # their name (artifact-persist.sh).
-                [[ "$_opath" =~ ^\$\{artifact_dir\}/[^/]+-records\.json$ ]] \
-                    || { printf '%s: %s is a records file: name it <name>-records.json\n' "$_rel" "${_oid:-an output}"; _bad=1; }
+                [[ "$_opath" =~ ^\$\{artifact_dir\}/[^/]+-output\.json$ ]] \
+                    || { printf '%s: %s is a stage'"'"'s output file: name it <name>-output.json\n' "$_rel" "${_oid:-an output}"; _bad=1; }
             fi
+            [[ "$_l" =~ ^[[:space:]]+primary:[[:space:]]*true ]] && _oprim="$_oid"
             if [[ "$_l" == "records:"* ]]; then _in=1; continue; fi
             [[ "$_in" == 1 ]] || continue
             if [[ -n "$_l" && ! "$_l" =~ ^[[:space:]] ]]; then _in=0; continue; fi
@@ -184,9 +191,8 @@ zb_manifest_records_check() {
         done
         if [[ -n "$_cr" ]]; then
             [[ "$_pre" == 1 ]] || { printf '%s: creates records but has no id_prefix\n' "$_rel"; _bad=1; }
-            [[ "$_rout" == 1 ]] || { printf '%s: creates records but declares no output of type records.json@2\n' "$_rel"; _bad=1; }
-        elif [[ "$_rout" == 1 ]]; then
-            printf '%s: declares a records output but creates no kind\n' "$_rel"; _bad=1
+            [[ "$_rout" == 1 && -n "$_oprim" && "$_oprim" == "$_otype" ]] \
+                || { printf '%s: creates records but its primary output is not of type stage-output.json@1\n' "$_rel"; _bad=1; }
         fi
         [[ "$_stop" == true && -z "$_cr" ]] && { printf '%s: records: stops_run is for a stage that creates records\n' "$_rel"; _bad=1; }
         # #2677 step 5: each kind it creates described, every word of it given
@@ -282,7 +288,8 @@ zb_manifest_records_decl_v() {
 }
 
 # zb_manifest_records_outputs_v <var> <manifest> — the ids of the outputs whose
-# type is records.json@2 (a stage's records file), space-separated; no process.
+# type is stage-output.json@1 (a stage's one output file, its records after its
+# verdict; #2754), space-separated; no process.
 zb_manifest_records_outputs_v() {
     local -n _zmo="$1"; local _l _id="" _in=0
     _zmo=""
@@ -292,7 +299,7 @@ zb_manifest_records_outputs_v() {
         [[ "$_in" == 1 ]] || continue
         [[ -z "$_l" || "$_l" =~ ^[[:space:]] ]] || { _in=0; continue; }
         [[ "$_l" =~ ^[[:space:]]+-[[:space:]]+id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _id="${BASH_REMATCH[1]}"; continue; }
-        [[ -n "$_id" && "$_l" =~ ^[[:space:]]+type:[[:space:]]*records\.json@2[[:space:]]*$ ]] && _zmo+="${_zmo:+ }$_id"
+        [[ -n "$_id" && "$_l" =~ ^[[:space:]]+type:[[:space:]]*stage-output\.json@1[[:space:]]*$ ]] && _zmo+="${_zmo:+ }$_id"
     done < "$2"
     return 0
 }

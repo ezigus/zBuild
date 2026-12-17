@@ -63,7 +63,7 @@ _ZBUILD_YAML_PREWARM_KEYS=(
     id name kind version summary platform
     persona.role persona.perspective
     hooks.run hooks.cleanup
-    provides.role provides.result_contract
+    provides.role provides.output
     id_prefix
 )
 

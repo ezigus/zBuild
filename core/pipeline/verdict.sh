@@ -35,9 +35,8 @@ _ZBUILD_VERDICT_LOADED=1
 _ZBUILD_VERDICT_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
 _ZBUILD_VERDICT_ROOT="$(cd "$_ZBUILD_VERDICT_DIR/../.." && pwd)"
 
-# #1824: the engine's declared contract range. NOT `|| true` — the v2 branch
-# below keys off _ZBUILD_CONTRACT_V2, and a silently-missing bound would read
-# every result as v1 and skip disposition validation entirely.
+# #1824: the engine's declared output range. NOT `|| true` — a silently-missing
+# bound would read every output's version as unsupported.
 # shellcheck source=../contract/version.sh
 source "$_ZBUILD_VERDICT_ROOT/core/contract/version.sh"
 
@@ -201,7 +200,7 @@ _verdict_parse_result_v() {
     if ! _vp_r="$(jq -r '. as $o
         | def ok($f): ($o|has($f)) and ($o[$f]|type == "string") and ($o[$f]|length > 0);
         ["outcome", "reason"] as $need
-        | [ ($o.result_contract // 1 | tostring),
+        | [ ($o.output // 0 | tostring),
           ($o.outcome // "" | tostring | gsub("\n"; " ")),
           ([ $need[] | select(ok(.) | not) ] | first // ""),
           ((try $o.data.build_kind catch null) // "" | if type == "string" then . else tojson end | gsub("\n"; " ")),
@@ -223,10 +222,10 @@ _verdict_parse_result_v() {
 #
 # Publishes:
 #   <prefix>_state    ok | no_manifest | no_primary | absent | malformed | nonjson
-#   <prefix>_contract the result's .result_contract (1 when absent — out of the
-#                     range since #1850, so a violation)
+#   <prefix>_contract the output's .output version (0 when absent — out of the
+#                     range, so a violation; #2754)
 #
-# NB: the version key is `result_contract`, NOT `schema_version`. `schema_version`
+# NB: the version key is `output` (#2754; `result_contract` before), NOT `schema_version`. `schema_version`
 # is already taken and means the ARTIFACT's own schema, independently per artifact
 # type — build-summary.json is at 4 (#602, pinned by build-test.sh). Reusing it
 # would read every build summary as a v2 result and fail it for a missing
@@ -240,7 +239,7 @@ _verdict_parse_result_v() {
 #
 # #1850 (ADR-054 §5): the engine reads result contract v2 only. A result that
 # exists but is not v2 — malformed, missing a mandatory field, no
-# result_contract or one out of range — is a violation published on <prefix>_viol.
+# `output` version or one out of range — is a violation published on <prefix>_viol.
 # A dispatch that left NO readable result (no manifest, no primary declared, a
 # non-JSON primary, an absent primary) keeps its <prefix>_state here, because
 # what that means depends on rc: at rc 0 it is a structural failure
@@ -319,8 +318,8 @@ _verdict_read_result() {
     printf -v "${p}_reason" '%s' "${_rr_rest%$'\001'}"
 
     if ! contract_version_supported "$_sv"; then
-        # #1850/#2366: a result contract the engine does not read (an absent one,
-        # or contract 2). The range is core/contract/version.sh's, never a literal.
+        # #1850/#2366/#2754: an output version the engine does not read (an
+        # absent one, or a result contract). The range is core/contract/version.sh's.
         printf -v "${p}_viol" '%s' "contract_violation:unsupported_contract:${_sv}"
         return 0
     fi
@@ -386,7 +385,7 @@ runner_read_stage_verdict_v() {
     [[ -n "$_r_viol" ]] || _verdict_unreadable_violation_v _r_viol "$_r_state"
     if [[ -n "$_r_viol" ]]; then
         eb_emit_event "stage.verdict.contract_violation" \
-            "stage=$stage" "reason=$_r_viol" "result_contract=$_r_contract" \
+            "stage=$stage" "reason=$_r_viol" "output=$_r_contract" \
             "path=$_r_path" 2>/dev/null || true
         _rsvo="error"; return 0
     fi

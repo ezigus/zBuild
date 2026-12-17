@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# scripts/lib/stage-result.sh — the one writer of a stage's result (#2366,
-# ADR-054 §6, result contract 3).
+# scripts/lib/stage-result.sh — the one writer of a stage's verdict (#2366,
+# ADR-054 §6; #2754: the verdict is the first part of the stage's one output
+# file, its records the second).
 #
 # Every stage gives the engine the same interface: one `outcome` from the
 # engine's closed list (outcome_vocabulary), a `reason` an operator can read,
-# and anything stage-specific under `data`. Stages and tests make results with
-# this writer, so a result is always what the engine reads.
+# and anything stage-specific under `data`. Stages and tests make verdicts with
+# this writer, so a verdict is always what the engine reads.
 #
 # Sourced library: no `set -euo pipefail`.
 
@@ -35,46 +36,31 @@ _stage_result_json() {
     # #2592 (ADR-054): the data reaches jq on stdin, never as one argument — a
     # stage's data can hold a whole issue, past Linux's 128 KiB per argument.
     # Slurped, so the data must be exactly one JSON object, as --argjson made it.
-    jq -sc --argjson c "$_ZBUILD_CONTRACT_V3" --arg o "$outcome" --arg r "$reason" \
+    jq -sc --argjson c "$_ZBUILD_OUTPUT_V1" --arg o "$outcome" --arg r "$reason" \
         'if length != 1 or (.[0] | type) != "object" then error("data must be one object") else .[0] end
          | . as $d
-         | {result_contract: $c, outcome: $o, reason: $r}
+         | {output: $c, outcome: $o, reason: $r}
          + (if $d == {} then {} else {data: $d} end)' 2>/dev/null <<< "$data"
 }
 
 # stage_result_write <path> <outcome> <reason> [data-json]
-# Writes the stage's result to <path>. rc 1 (nothing written) when the outcome
-# is off the list, the reason is empty, or the data is not a JSON object.
+# Writes the stage's verdict to <path>, its one output file: the verdict first,
+# then the records already there, kept as they are (#2754). rc 1 (nothing
+# written) when the outcome is off the list, the reason is empty, the data is
+# not a JSON object, or the file there is not one JSON object.
 stage_result_write() {
     local path="${1-}" json outcome="${2-}" reason="${3-}"
     [[ -n "$path" ]] || { printf 'stage_result_write: no path\n' >&2; return 1; }
     json="$(_stage_result_json "$outcome" "$reason" "${4:-}")" || return 1
     [[ -n "$json" ]] || { printf 'stage_result_write: data is not a JSON object\n' >&2; return 1; }
+    if [[ -s "$path" ]]; then
+        json="$(jq -c --argjson h "$json" \
+            'if type != "object" then error("not an object") else $h + del(.output, .outcome, .reason, .data) end' "$path" 2>/dev/null)" \
+            || { printf 'stage_result_write: %s is not one JSON object; nothing written\n' "$path" >&2; return 1; }
+    fi
     if declare -F atomic_write >/dev/null 2>&1; then
         atomic_write "$path" <<< "$json"
     else
         printf '%s\n' "$json" > "$path"
-    fi
-}
-
-# stage_result_add <path> <outcome> <reason>
-# Adds the result fields to the JSON object already at <path> — for a stage
-# whose output is itself its result (plan.json). Earlier result fields, of any
-# contract, are replaced.
-stage_result_add() {
-    local path="${1-}" head merged
-    [[ -s "$path" ]] || { printf 'stage_result_add: nothing at %s\n' "$path" >&2; return 1; }
-    head="$(_stage_result_json "${2-}" "${3-}")" || return 1
-    if ! jq -e 'type == "object"' "$path" >/dev/null 2>&1; then
-        printf 'stage_result_add: %s is not a JSON object\n' "$path" >&2
-        return 1
-    fi
-    merged="$(jq -c --argjson h "$head" \
-        'del(.verdict, .disposition, .outcome, .result_contract, .reason) + $h' "$path")" \
-        || { printf 'stage_result_add: could not add the result to %s\n' "$path" >&2; return 1; }
-    if declare -F atomic_write >/dev/null 2>&1; then
-        atomic_write "$path" <<< "$merged"
-    else
-        printf '%s\n' "$merged" > "$path"
     fi
 }

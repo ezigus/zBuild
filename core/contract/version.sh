@@ -23,22 +23,20 @@
 _ZBUILD_CONTRACT_VERSION_LOADED=1
 
 # ─── The declared range ─────────────────────────────────────────────────────
-_ZBUILD_CONTRACT_MIN=3
-_ZBUILD_CONTRACT_MAX=3
+# #2754 (ADR-054 §5 amended): a stage's one output file, its verdict first and
+# then its records, says its version under `output`; result contract 3 (the
+# separate result file, `result_contract`) is gone.
+_ZBUILD_CONTRACT_MIN=1
+_ZBUILD_CONTRACT_MAX=1
 
-# The version at which a result carries the ADR-054 shape (disposition, reason,
-# result_contract). Named rather than spelled `2` at each reader: verdict.sh's
-# "is this a v2 result" branch and this range have to move together, and a bare
-# literal at the reader is precisely the second copy #1824 exists to prevent.
-_ZBUILD_CONTRACT_V2=2
-# #2366: contract 3 — one `outcome` field (ADR-054 §6). Every stage moved, and
-# v2 was dropped by raising _ZBUILD_CONTRACT_MIN.
-_ZBUILD_CONTRACT_V3=3
+# The version of the one output file, named rather than spelled `1` at each
+# writer and reader.
+_ZBUILD_OUTPUT_V1=1
 
-# The version assumed when a plugin or result file declares none: v1, which is
-# out of the range since #1850, so contract_version_check refuses an undeclared
-# contract — an absent version is a structural failure, never an implied v1.
-_ZBUILD_CONTRACT_DEFAULT=1
+# The version assumed when a plugin or output file declares none: 0, out of the
+# range, so contract_version_check refuses an undeclared version — an absent
+# version is a structural failure, never an implied one.
+_ZBUILD_CONTRACT_DEFAULT=0
 
 # ─── contract_version_range ─────────────────────────────────────────────────
 # Human-facing "1..2", for refusal messages. Never parsed.
@@ -80,7 +78,7 @@ contract_version_check() {
     local eff; eff="$(contract_version_resolve "$declared")"
     if contract_version_supported "$eff"; then return 0; fi
     local shown="${declared:-<absent>}"
-    printf '%s declares result contract %s; this engine speaks %s' \
+    printf '%s declares output version %s; this engine speaks %s' \
         "$subject" "$shown" "$(contract_version_range)"
     return 1
 }

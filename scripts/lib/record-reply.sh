@@ -78,7 +78,7 @@ def fieldval($kn; $key; $val):
   # The rules changed since the message was made: the setup, named.
   elif any($m.carries[]; $rules[$m.kinds[.]] == null)
   then "SETUP the rules have no kind \([$m.carries[] | $m.kinds[.] | select($rules[.] == null)][0]) (carried by the message): put the kind back in the rules"
-  else (if $absent then {schema: 2, by: $S.by, next: {}, records: [], answers: []} else store($zbraw) end) as $own
+  else (if $absent then {output: 1, by: $S.by, next: {}, records: [], answers: []} else store($zbraw) end) as $own
   | if $own == null then "BROKEN"
     elif $own.by != $S.by then "OTHER \($own.by)'"'"'s records, not \($S.by)'"'"'s"
     elif ($own | fprefix) != null and ($own | fprefix) != $S.prefix then "PREFIX its records start with \($own | fprefix), not \($S.prefix)"

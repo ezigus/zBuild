@@ -45,7 +45,7 @@ outputs:
     primary: true
 EOF
 F="$ART/out-output.json"
-_problems() { local _p=""; output_format_problems_v _p "$M" "$TEST_TEMP_DIR/state" "$ART"; printf '%s' "$_p"; }
+_problems() { local _sop=""; output_format_problems_v _sop "$M" "$TEST_TEMP_DIR/state" "$ART"; printf '%s' "$_sop"; }
 _keys() { jq -r 'keys_unsorted | join(" ")' "$F" 2>/dev/null; }
 
 print_test_section "SO1: the engine's writers make the one file"
@@ -96,7 +96,7 @@ outputs:
     path: "\${artifact_dir}/out-records.json"
     type: $1
   - id: out_result
-    path: "\${artifact_dir}/out-result.json"
+    path: "\${artifact_dir}/out-output.json"
     type: $2
     primary: true
 EOF
