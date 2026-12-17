@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# tests/unit/stage-output-file-test.sh — one output file per stage: the verdict
+# first, then its records (#2754; ADR-054 §5, ADR-077, ADR-078 amended).
+#
+# SO1 [change] the engine's own writers make the one file — the verdict
+#             (stage_result_write) and the records (the record library) at the
+#             same path, in either order — with the verdict's keys first; the
+#             engine's format check passes it as stage-output.json@1
+# SO2 [change] a file whose records come before its verdict is refused, named
+# SO3 [change] a file with records and no verdict is refused, named
+# SO4 [change] a stage that splits its verdict and records into two files is
+#             refused: one that creates records declares its records in its one
+#             output (stage-output.json@1, its primary); a records.json@2 or
+#             result.json@2 output is refused
+# SO5 [change] the standard types: stage-output.json@1 in, records.json@2 and
+#             result.json@2 out
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../core/plugin-registry/registry.sh
+source "$REPO_ROOT/core/plugin-registry/registry.sh" >/dev/null 2>&1
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+# shellcheck source=../../scripts/lib/stage-result.sh
+source "$REPO_ROOT/scripts/lib/stage-result.sh"
+# shellcheck source=../../scripts/lib/manifest-records.sh
+source "$REPO_ROOT/scripts/lib/manifest-records.sh"
+print_test_header "one output file per stage: the verdict, then its records (#2754)"
+setup_test_env "stage-output-file"
+zb_test_record_stages out:OU:finding
+
+ART="$TEST_TEMP_DIR/state/artifacts"; mkdir -p "$ART"
+M="$TEST_TEMP_DIR/out.yaml"
+cat > "$M" <<'EOF'
+id: out
+outputs:
+  - id: out_output
+    path: "${artifact_dir}/out-output.json"
+    type: stage-output.json@1
+    primary: true
+EOF
+F="$ART/out-output.json"
+_problems() { local _p=""; output_format_problems_v _p "$M" "$TEST_TEMP_DIR/state" "$ART"; printf '%s' "$_p"; }
+_keys() { jq -r 'keys_unsorted | join(" ")' "$F" 2>/dev/null; }
+
+print_test_section "SO1: the engine's writers make the one file"
+stage_result_write "$F" pass "it held" '{"n":1}' >/dev/null 2>&1
+_id=""; zb_rec_new_v _id "$F" out finding OUCHK "a finding" >/dev/null 2>&1
+assert_eq "[SO1] verdict, then records: the record is kept" "OUCHK-1" "$_id"
+assert_eq "[SO1] … the verdict's keys come first" "output outcome reason data" "$(_keys | cut -d' ' -f1-4)"
+assert_eq "[SO1] … the records part follows" "by next records answers" "$(_keys | cut -d' ' -f5-)"
+assert_eq "[SO1] … the engine's check passes it" "" "$(_problems)"
+rm -f "$F"
+_id=""; zb_rec_new_v _id "$F" out finding OUCHK "a finding" >/dev/null 2>&1
+stage_result_write "$F" fail "it did not hold" >/dev/null 2>&1
+assert_eq "[SO1] records, then verdict: the record is kept" "1" "$(jq '.records | length' "$F" 2>/dev/null)"
+assert_eq "[SO1] … the verdict's keys still come first" "output outcome reason" "$(_keys | cut -d' ' -f1-3)"
+assert_eq "[SO1] … the engine's check passes it" "" "$(_problems)"
+
+print_test_section "SO2: records before the verdict are refused"
+jq -c '{by, next, records, answers, output, outcome, reason}' "$F" > "$F.x" && mv "$F.x" "$F"
+assert_contains "[SO2] named, as stage-output.json@1" "$(_problems)" "$F"$'\t'"stage-output.json@1"
+
+print_test_section "SO3: records with no verdict are refused"
+jq -c 'del(.outcome, .reason, .data)' "$F" > "$F.x" && mv "$F.x" "$F"
+assert_contains "[SO3] named, as stage-output.json@1" "$(_problems)" "$F"$'\t'"stage-output.json@1"
+
+print_test_section "SO4: a stage that splits them into two files is refused"
+R="$TEST_TEMP_DIR/root"; mkdir -p "$R/config/stages" "$R/config"
+cp -R "$REPO_ROOT/config/records" "$R/config/"
+_stage() {   # <records output type> <result output type> — the second is the primary
+    cat > "$R/config/stages/out.yaml" <<EOF
+id: out
+runs: out
+id_prefix: OU
+records:
+  creates: [finding]
+  kinds:
+    finding:
+      description: "what it found"
+      words:
+        open: "it found it"
+        confirmed: "it found it again"
+        overturned: "it found it was not so"
+        closed: "it no longer finds it"
+        fixed: "the change that settles it was made"
+        wrong: "it is not so"
+        not-mine: "another kind must change"
+outputs:
+  - id: out_records
+    path: "\${artifact_dir}/out-records.json"
+    type: $1
+  - id: out_result
+    path: "\${artifact_dir}/out-result.json"
+    type: $2
+    primary: true
+EOF
+}
+# The control: the one file, its primary, and another output of no standard type.
+_stage notes.txt@1 stage-output.json@1
+_o="$(zb_manifest_records_check "$R" 2>&1)"; _rc=$?
+assert_eq "[SO4] the one file as its primary passes (${_o:-no problems})" "0" "$_rc"
+_stage records.json@2 result.json@2
+_o="$(zb_manifest_records_check "$R" 2>&1)"; _rc=$?
+assert_eq "[SO4] a records file beside a result is refused" "1" "$_rc"
+assert_contains "[SO4] … naming the stage and what is wrong" "$_o" "out.yaml: creates records but its primary output is not of type stage-output.json@1"
+
+print_test_section "SO5: the standard types"
+_types="$(jq -r '.types | keys[]' "$REPO_ROOT/config/output-types.json")"
+assert_contains "[SO5] stage-output.json@1 is a standard type" "$_types" "stage-output.json@1"
+assert_eq "[SO5] records.json@2 and result.json@2 are not" "0" "$(grep -cE '^(records|result)\.json@2$' <<< "$_types" || true)"
+
+cleanup_test_env
+print_test_results
+exit $((FAIL > 0))
