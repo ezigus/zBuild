@@ -141,7 +141,7 @@ _test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$JSON3" "$PASS_CMD" \
 test_cleanup "test" "$_STATE_FILE" "purge" >/dev/null 2>&1 || true
 
 assert_eq "success: artifact written" \
-    "0" "$(jq -r '.exit_code' "$JSON3" 2>/dev/null || echo MISSING)"
+    "0" "$(jq -r '.data.exit_code' "$JSON3" 2>/dev/null || echo MISSING)"
 assert_eq "success: no zbuild-test-stage.* leaked in TMPDIR" \
     "0" "$(_count_leaked)"
 

@@ -137,7 +137,8 @@ _test_records_write() {
       # A file that is not a records file is the library'"'"'s to name: read as
       # none here, the write then refuses it, saying why.
       | ($cur | fromjson? // null) as $doc
-      | ($read == "1" and ($doc == null or ($doc | type) != "object" or ($doc.records | type) != "array")) as $bad
+      # #2754: a file with only its verdict has no records part yet: none.
+      | ($read == "1" and ($doc == null or ($doc | type) != "object" or (($doc.records // []) | type) != "array")) as $bad
       | (if $bad then [] else [($doc // {}).records // [] | .[] | objects] end) as $have
       | def fileof: ((.fields | objects | .files | arrays | .[0]) // (.fields | objects | .about)) // "";
         def checkof: (.fields | objects | .check) // "";
@@ -187,7 +188,9 @@ _test_records_write() {
          else empty end) ]
       # A file that is no records file is still given to the write, which
       # refuses it: never taken as nothing to change.
-      | if $bad then "BAD \(tojson)" else tojson end')" || { _n=$?; (( _n == 7 )) && return 2; return 3; }
+      | if $bad then "BAD \(tojson)" else tojson end')" || { _n=$?; (( _n == 7 )) && return 2
+        # #2754: the result is the records file; one jq cannot read is the library's to refuse.
+        [[ "$out" != "$rec" ]] || zb_rec_apply "$rec" "$stage" "[]" > /dev/null || return; return 3; }
     if [[ "$ops" == "BAD "* ]]; then ops="${ops#BAD }"
     elif [[ "$ops" == "[]" ]]; then return 0; fi
     zb_rec_apply "$rec" "$stage" "$ops" > /dev/null

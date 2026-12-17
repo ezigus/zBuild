@@ -250,7 +250,7 @@ assert_eq "[R9] a records file test cannot use is refused even with nothing to c
 _n9=0
 for _bad in "not json at all" '{"output": 1, "by": "test", "records": [' FOLDER '{}' '{' '[]'; do
     _n9=$((_n9 + 1)); _B="$TEST_TEMP_DIR/r9-$_n9"; mkdir -p "$_B"; cp "$A9/test-output.json" "$_B/"
-    if [[ "$_bad" == FOLDER ]]; then mkdir "$_B/test-output.json"; else printf '%s' "$_bad" > "$_B/test-output.json"; fi
+    if [[ "$_bad" == FOLDER ]]; then rm -f "$_B/test-output.json"; mkdir "$_B/test-output.json"; else printf '%s' "$_bad" > "$_B/test-output.json"; fi
     _trw test "$_B" "$_B/test-output.json" 2>/dev/null; _rc=$?
     assert_eq "[R9] ...refused (rc 2) with nothing to change: ${_bad:0:12}" "2" "$_rc"
 done
@@ -371,13 +371,16 @@ for _b in jq mv mkdir; do
 done
 zb_test_index_dir "$ART"; : > "$_pl"; ( PATH="$_shim"; _test_records_write test "$ART" "$OUT" ) > /dev/null 2>&1; _rc=$?
 assert_eq "[R4] a try's records are one write: two jq (the changes, the write) and one mv, nothing else" "0|jq jq mv" "$_rc|$(tr '\n' ' ' < "$_pl" | sed 's/ $//')"
-_A2="$TEST_TEMP_DIR/pass/artifacts"; mkdir -p "$_A2"; jq -cn '{outcome: "pass", data: {}}' > "$_A2/test-output.json"
+_A2="$TEST_TEMP_DIR/pass/artifacts"; mkdir -p "$_A2"; jq -cn '{output: 1, outcome: "pass", reason: "r", data: {}}' > "$_A2/test-output.json"
 _trw test "$_A2" "$_A2/test-output.json"
-assert_eq "[R4] a passing try with no records yet writes none" "no" "$([[ -e "$_A2/test-output.json" ]] && echo yes || echo no)"
+# #2754: the file holds its verdict; no records part is written after it.
+assert_eq "[R4] a passing try with no records yet writes none" "no" "$(jq -r 'if has("records") or has("by") then "yes" else "no" end' "$_A2/test-output.json" 2>/dev/null)"
 
 # ── R5 ───────────────────────────────────────────────────────────────────────
 _A5="$TEST_TEMP_DIR/r5/artifacts"; mkdir -p "$_A5"; printf '{"output": 1, "by": "test", "records": "x"}' > "$_A5/test-output.json"
-_failures '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": []}]'; cp "$OUT" "$_A5/test-output.json"
+_failures '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": []}]'
+# #2754: the result and its records are one file; its records part is not a list.
+jq -c '. + {by: "test", records: "x"}' "$OUT" > "$_A5/test-output.json"
 _trw test "$_A5" "$_A5/test-output.json" 2> "$_A5/err"; _rc=$?
 assert_eq "[R5] a records file that cannot be used: rc 2, the library naming it" "2|yes" "$_rc|$(grep -q 'is not a records file' "$_A5/err" && echo yes || echo no)"
 # A passing try that must close an open record, in a folder that cannot be written.
@@ -453,24 +456,27 @@ zb_test_stage_index "$A17/index.json" "build_records=$A17/build-output.json" "te
 export ZBUILD_STAGE_TRY=171
 _test_write_result "$A17/test-output.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file": "tests/unit/k-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"], "finished": true, "checks": [{"check": "k1", "detail": "got 2"}]}]' >/dev/null 2>&1
+# #2754: test's verdict is in its one file; nothing written is no records part after it.
+_v17="$(cat "$A17/test-output.json")"
+_norec() { jq -r 'if has("records") or has("by") then "yes" else "no" end' "$1" 2>/dev/null || echo no; }
 _e17="$(ZBUILD_STAGE_INPUTS="$A17/index.json" _test_records_write test "$A17" "$A17/test-output.json" 2>&1)"; _r17=$?
 assert_eq "[R17] a records file of another stage cut short: the write fails as a file it cannot use (rc 2), nothing written" "2|no" \
-    "$_r17|$([[ -s "$A17/test-output.json" ]] && echo yes || echo no)"
+    "$_r17|$(_norec "$A17/test-output.json")"
 assert_contains "[R17] ...naming that file" "$_e17" "$A17/test-author-output.json"
 A17b="$TEST_TEMP_DIR/r17b/artifacts"; mkdir -p "$A17b"; _withchange "$A17b"; cp "$A17/test-output.json" "$A17b/"
 zb_test_stage_index "$A17b/index.json" "build_records=$A17b/build-output.json"; unset ZBUILD_STAGE_RECORDS
 _e17="$(ZBUILD_STAGE_INPUTS="$A17b/index.json" _test_records_write test "$A17b" "$A17b/test-output.json" 2>&1)"; _r17=$?
 assert_eq "[R17] an index without its records files: refused the same way" "2|no" \
-    "$_r17|$([[ -s "$A17b/test-output.json" ]] && echo yes || echo no)"
+    "$_r17|$(_norec "$A17b/test-output.json")"
 assert_contains "[R17] ...saying so" "$_e17" "without its records files"
 # JSON that is no records file — a result, an object with no records — is
 # refused the same way, as every other stage's reader refuses it.
 for _bad in '{"output":1,"verdict":"pass"}' '{}' '{"output":1,"by":"test-author","records":null}'; do
-    rm -f "$A17/test-output.json"; printf '%s' "$_bad" > "$A17/test-author-output.json"
+    printf '%s\n' "$_v17" > "$A17/test-output.json"; printf '%s' "$_bad" > "$A17/test-author-output.json"
     zb_test_stage_index "$A17/index.json" "build_records=$A17/build-output.json" "test_author_records=$A17/test-author-output.json"
     _e17="$(ZBUILD_STAGE_INPUTS="$A17/index.json" _test_records_write test "$A17" "$A17/test-output.json" 2>&1)"; _r17=$?
     assert_eq "[R17] JSON that is no records file ($_bad): refused, nothing written" "2|no" \
-        "$_r17|$([[ -s "$A17/test-output.json" ]] && echo yes || echo no)"
+        "$_r17|$(_norec "$A17/test-output.json")"
     assert_contains "[R17] ...naming that file" "$_e17" "$A17/test-author-output.json"
 done
 unset ZBUILD_STAGE_RECORDS

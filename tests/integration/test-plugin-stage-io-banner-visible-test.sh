@@ -83,7 +83,7 @@ _test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$OUT_JSON" "$BANNER_CMD" \
 
 assert_file_exists "test-output.json written" "$OUT_JSON"
 
-captured="$(jq -r '.test_output' "$OUT_JSON" 2>/dev/null || echo "")"
+captured="$(jq -r '.data.test_output' "$OUT_JSON" 2>/dev/null || echo "")"
 
 # Sanity: test_cmd actually ran.
 case "$captured" in
