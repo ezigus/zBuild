@@ -78,8 +78,8 @@ _s6_outputs="$(awk '
 ' "$REPO_ROOT/config/stages/intake.yaml" 2>/dev/null || true)"
 
 _s6_ir_stanza="$(awk '
-    /intake.result|intake_result|intake-result/ { found=1 }
-    found && /^[[:space:]]*-[[:space:]]*id:/ && !/intake.result|intake_result|intake-result/ { exit }
+    /intake_output|intake-output/ { found=1 }
+    found && /^[[:space:]]*-[[:space:]]*id:/ && !/intake_output|intake-output/ { exit }
     found { print }
 ' <<< "$_s6_outputs" 2>/dev/null || true)"
 if grep -q 'primary: true' <<< "$_s6_ir_stanza"; then

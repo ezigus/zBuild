@@ -69,7 +69,7 @@ GOOD='{"score":6,"findings":[{"accepted_if":"the change no longer does this","tr
 
 # ─── L1 ──────────────────────────────────────────────────────────────────────
 _rl_reset "$BAD" "$GOOD"
-out="$artifact_dir/lens-l1.json"
+out="$artifact_dir/lens-l1-output.json"
 _review_lens_run_inner "l1" "$scope_manifest" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1
 assert_eq "L1: the lens was asked twice" "2" "$(_rl_calls)"
 _p2="$(cat "$_RQ_DIR/prompt-2.txt" 2>/dev/null)"
@@ -81,7 +81,7 @@ assert_eq "L1: the second reply's finding is kept" "1" "$(jq -r '[.records[] | s
 
 # ─── L2 ──────────────────────────────────────────────────────────────────────
 _rl_reset "$BAD" "$BAD"
-out="$artifact_dir/lens-l2.json"
+out="$artifact_dir/lens-l2-output.json"
 _review_lens_run_inner "l2" "$scope_manifest" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1
 assert_eq "L2: the lens was asked twice, no more" "2" "$(_rl_calls)"
 assert_eq "L2: still unusable, the lens is unusable" "unusable" "$(jq -r '.outcome // empty' "$out" 2>/dev/null)"
@@ -90,7 +90,7 @@ assert_contains "L2: its summary says what was wrong" "$(cat "$artifact_dir/lens
 
 # ─── L3 ──────────────────────────────────────────────────────────────────────
 _rl_reset 'The change looks fine to me.' "$GOOD"
-out="$artifact_dir/lens-l3.json"
+out="$artifact_dir/lens-l3-output.json"
 _review_lens_run_inner "l3" "$scope_manifest" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1
 assert_eq "L3: a reply of prose is asked again" "2" "$(_rl_calls)"
 assert_contains "L3: the second ask names the form" "$(cat "$_RQ_DIR/prompt-2.txt" 2>/dev/null)" "a record line is <id or code>: <state> — <text>"
@@ -99,7 +99,7 @@ assert_eq "L3: the result is built from the second reply" "1" "$(jq -r '[.record
 
 # ─── L4 ──────────────────────────────────────────────────────────────────────
 _rl_reset "RC=124" "$GOOD"
-out="$artifact_dir/lens-l4.json"
+out="$artifact_dir/lens-l4-output.json"
 _review_lens_run_inner "l4" "$scope_manifest" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1
 assert_eq "L4: a failed call is not asked again" "1" "$(_rl_calls)"
 assert_eq "L4: the lens did not finish" "timed_out" "$(jq -r '.outcome // empty' "$out" 2>/dev/null)"
@@ -120,13 +120,13 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     kill -TERM $$
     printf '%s' 'not json at all'
 }
-_review_lens_run_inner l6 "$L6_SCOPE" "$L6_EVIDENCE" "$L6_ART/lens-l6.json" "$L6_ART" >/dev/null 2>&1
+_review_lens_run_inner l6 "$L6_SCOPE" "$L6_EVIDENCE" "$L6_ART/lens-l6-output.json" "$L6_ART" >/dev/null 2>&1
 printf '%s' "$?"
 L6
 _l6rc="$(REPO_ROOT="$REPO_ROOT" PLUGIN_DIR="$PLUGIN_DIR" L6N="$_l6n" L6_JOBS="$_RL_LENSES_DIR" L6_SCOPE="$scope_manifest" \
     L6_EVIDENCE="$evidence" L6_ART="$artifact_dir" bash "$_l6" 2>/dev/null)"
 assert_eq "L6: the lens is not asked again after a signal" "1" "$(cat "$_l6n")"
-assert_eq "L6: the lens is interrupted" "interrupted" "$(jq -r '.outcome // empty' "$artifact_dir/lens-l6.json" 2>/dev/null)"
+assert_eq "L6: the lens is interrupted" "interrupted" "$(jq -r '.outcome // empty' "$artifact_dir/lens-l6-output.json" 2>/dev/null)"
 assert_eq "L6: the stage exits 1, its word in the result (audit C1, ADR-054; it was 130)" "1" "$_l6rc"
 
 cleanup_test_env

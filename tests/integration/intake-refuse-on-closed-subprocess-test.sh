@@ -92,7 +92,9 @@ assert_contains "subprocess: stderr mentions CLOSED" "$subprocess_err" "CLOSED"
 assert_contains "subprocess: stderr mentions the issue" "$subprocess_err" "#$_ZB_ID"
 
 # No issue text kept on refusal
-if [[ -e "$ARTIFACT_DIR/hydrate-output.json" ]]; then
+# #2754: the refusal's verdict is kept in hydrate's one output file; its records
+# (the issue's texts) are not.
+if [[ "$(jq -r '(.records // []) | length' "$ARTIFACT_DIR/hydrate-output.json" 2>/dev/null || echo 0)" != 0 ]]; then
     assert_fail "subprocess: no issue text kept on refusal"
 else
     assert_pass "subprocess: no issue text kept on refusal"
