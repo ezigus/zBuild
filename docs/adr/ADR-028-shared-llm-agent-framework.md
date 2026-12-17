@@ -1,6 +1,6 @@
 # ADR-028 — Shared LLM-agent stage framework
 
-**Status:** Proposed (2026-06-11)
+**Status:** Superseded by ADR-077 (2026-12-16, #2681) — no stage replies in JSON: a model replies in plain lines, read into its stage's records. The JSON envelope framework this ADR describes — `_llm_output_contract`, `_llm_envelope_parse`/`_validate`/`_classify`, `_llm_recover_envelope_json`, `_llm_emit_violation`, `_llm_with_json_output` — and `scripts/lib/lint-llm-envelope.sh` are removed. `scripts/lib/llm-agent.sh` keeps the router rc classifier (`_llm_router_classify`) and the CLI fail-fast counter. Proposed (2026-06-11).
 **Supersedes:** N/A (formalizes pattern across ADR-018, ADR-020, ADR-022)
 **Amended:** 2026-10-13 (#2363) — `plan` leaves the shared reply parser: it writes plan.json itself and its reply is one line, so there is no envelope to parse; `_plan_envelope_schema_ok` and `_plan_recover_envelope_json` are retired with `scripts/lib/plan-context.sh`. The FORBIDDEN phrase list is removed from `_llm_output_contract`: the reply parser already pulls the one JSON object out of any surrounding text, so the list guarded nothing. Previously amended 2026-08-28 (ADR-060) — the `--markdown-fields` escaping block is retired along with the markdown-document fields it existed to protect. It cited ADR-022, which has been Retired since #979. Envelopes carry structured data; the engine renders prose.
 

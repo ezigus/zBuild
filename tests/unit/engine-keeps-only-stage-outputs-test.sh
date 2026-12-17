@@ -162,8 +162,12 @@ assert_contains "[K5] each finding is answered only with what goes into that out
     "$_c" "Answer each finding only with what goes into that output"
 assert_contains "[K5] …and what a finding needs beyond it is said, not done" \
     "$_c" "say so in your result and do not do it"
+# #2681: the answer forms are the record form, in each stage's own part.
+# shellcheck source=../../scripts/lib/record-reply.sh
+source "$REPO_ROOT/scripts/lib/record-reply.sh"
+_k5f=""; zb_record_answer_form_v _k5f finding
 assert_contains "[K5] a working call is told to answer every finding in its reply" \
-    "$_c" "ANSWER <its id>: not mine — <why your job cannot fix it>"
+    "$_k5f" "<its id>: not-mine — <why your job cannot fix it>"
 
 cleanup_test_env
 print_test_results

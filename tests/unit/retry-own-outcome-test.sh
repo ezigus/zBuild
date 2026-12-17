@@ -7,6 +7,8 @@
 #              the verdict the engine recorded. Moved here from
 #              no-change-handoff-test.sh when the hand-off went (#2679
 #              follow-up): this is the engine's retry, not the hand-off.
+#              #2681: the stage takes only `ask` and its result names no
+#              topic — a stage is shown its own output whatever it takes.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -55,6 +57,9 @@ id: answerer
 name: Answerer
 kind: agent
 version: 0.0.1
+takes:
+  - topic: ask
+    for: the issue
 hooks:
   run: answerer_run
 provides:
@@ -62,7 +67,6 @@ provides:
   result_contract: 3
 outputs:
   - id: answerer_result
-    topic: test-findings
     path: ${artifact_dir}/answerer-result.json
     type: json
     required: true

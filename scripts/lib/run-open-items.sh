@@ -47,20 +47,16 @@ open_items_json() {
     # #2378: only results this run wrote. Hydrate restores an earlier run's
     # results with their saved times, so one older than this run's start is not
     # this run's — its stage did not run this time.
-    local start="$sd/runtime/run-start" _oij_b _oij_s
-    local -a _oij_sib=()
+    local start="$sd/runtime/run-start" _oij_s
     for f in "$sd"/artifacts/*.json; do
         [[ -s "$f" ]] || continue
         [[ -e "$start" && "$start" -nt "$f" ]] && continue
         # #2586 (ADR-068 §8): every stage's result, whatever its name — build's
-        # is build-summary.json, the test stage's test-results.json. One that
-        # hands its findings on in <name>-*-result.json files is read through
-        # those. Read by the shell: the status comment renders on every tick.
+        # is build-summary.json, the test stage's test-results.json. Read by the
+        # shell: the status comment renders on every tick.
         if [[ "$f" != *-result.json ]]; then
             _oij_s=""; IFS= read -r -d '' _oij_s < "$f" || true
             [[ "$_oij_s" == *'"result_contract"'* ]] || continue
-            _oij_b="${f%.json}"; _oij_sib=("$_oij_b"-*-result.json)
-            [[ -e "${_oij_sib[0]}" ]] && continue
         fi
         files+=("$f")
     done
@@ -79,13 +75,7 @@ open_items_json() {
             else
                 {ref: $c, opener: $c, text: ("the " + $c + " check did not pass: "
                                               + ((.reason // "") | if . == "" then "it gave no reason" else . end))}
-            end) ]
-        # A finding routed to two of a stage'"'"'s files (test-results.json and
-        # test-code-result.json) is one item, named by the stage itself.
-        | reduce .[] as $i ([]; (map(.ref) | index($i.ref)) as $k
-            | if $k == null then . + [$i]
-              elif ($i.opener | length) < (.[$k].opener | length) then .[$k] = $i
-              else . end) + $rec' "${files[@]}" 2>/dev/null || printf '%s' "$_oij_rec"
+            end) ] + $rec' "${files[@]}" 2>/dev/null || printf '%s' "$_oij_rec"
 }
 
 # open_items_count <state_dir>

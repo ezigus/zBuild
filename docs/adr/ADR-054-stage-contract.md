@@ -698,7 +698,7 @@ On #2532 run 45017980554 build made nine tries. Six changed no code (`"__reposit
   - intake's result data (`_intake_result_data_v`, the whole issue);
   - the test results' lint block (`_fr_emit_lint`), for consistency: lint's detail is capped at 4 KB before it gets there;
   - the stage-io comment rendering (`_stage_io_to_gh_comment`, whose input is the whole prompt);
-  - issue comments posted by `core/output/destinations.sh` and `core/output/stage-io-dest.sh` (`gh … --body-file -`).
+  - issue comments posted by `core/output/stage-io-dest.sh` (`gh … --body-file -`; `core/output/destinations.sh` is gone, #2681).
 - **What stays an argument, because it is bounded:**
   - small fixed values: ids, numbers, names;
   - bodies GitHub itself caps at 65,536 characters (pull-request bodies);

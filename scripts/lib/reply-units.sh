@@ -2,7 +2,7 @@
 # scripts/lib/reply-units.sh — a model's reply read in whole units, however many
 # lines each spans (#2460).
 #
-# A model wraps long lines: a REQUIREMENT, an UNMET, a REASON or an ANSWER can
+# A model wraps long lines: a REQUIREMENT, an UNMET or a REASON can
 # carry on to the next line, and a list can sit under its key as bullets. A
 # reader that took one line per item kept half an item, or none. Every reader
 # of a reply joins it first, then reads it line by line as before.
@@ -12,7 +12,7 @@
 _ZBUILD_REPLY_UNITS_LOADED=1
 
 # A line that starts a unit of its own: a `KEY:` marker (capitals, digits, _ or
-# -, then a colon — `SPEC-3:` too), an ANSWER, LOOP_COMPLETE, a list item, a
+# -, then a colon — `SPEC-3:` too), LOOP_COMPLETE, a list item, a
 # heading or a code fence. Markdown emphasis or a quote mark may come first.
 # #2467: a check's line about one part of a SPEC — `FRSH-1 Then:`,
 # `FRSH-1 And:`, `FRSH-1 sections:`, `FRSH-1 cleanup:` (#2543), an old `FRSH-1 Then 2:` — starts a unit too, as do `FRSH-1 Title:` and `Steps:` (#2555),
@@ -22,7 +22,7 @@ _ZBUILD_REPLY_UNITS_LOADED=1
 # a check's answer to one — `UNCLEAR <id> | …`, `UNCLEAR <id>: open` — starts a
 # unit too (#2571). #2648: so does a numbered answer, `2: stands` (a time,
 # `10:30`, does not).
-_ZB_RU_START='^[[:space:]>*_`]*([A-Z][A-Z0-9_-]*:|UNCLEAR[[:space:]]|[A-Z][A-Z0-9_]*-[0-9]+[[:space:]]+(Title|Given|When|Then|And|Cleanup|sections|cleanup)([[:space:]]+[0-9]+)?:|Steps:|Decisions?:[[:space:]]*(ok|not-asked|contradicts|new-owner|unhandled)|[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+([.][0-9]+)?[[:space:]]*:|[Aa][Nn][Ss][Ww][Ee][Rr][[:space:]]|LOOP_COMPLETE|#|```|[-*+][[:space:]]|[0-9]+[.)][[:space:]]|[0-9]+([.][0-9]+)?:([[:space:]]|$))'
+_ZB_RU_START='^[[:space:]>*_`]*([A-Z][A-Z0-9_-]*:|UNCLEAR[[:space:]]|[A-Z][A-Z0-9_]*-[0-9]+[[:space:]]+(Title|Given|When|Then|And|Cleanup|sections|cleanup)([[:space:]]+[0-9]+)?:|Steps:|Decisions?:[[:space:]]*(ok|not-asked|contradicts|new-owner|unhandled)|[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+([.][0-9]+)?[[:space:]]*:|LOOP_COMPLETE|#|```|[-*+][[:space:]]|[0-9]+[.)][[:space:]]|[0-9]+([.][0-9]+)?:([[:space:]]|$))'
 _ZB_RU_DECISION='^[[:space:]>*_`]*Decisions?[*_`]*:'
 # A question's ASSUMED (#2648), read on its text as written: the form's label at
 # a line's start or after a `|` in any case, or after a space in capitals or
@@ -174,7 +174,7 @@ _ZB_RB_QACC='[|][[:space:]*_`]*([Aa][Cc][Cc][Ee][Pp][Tt][Ee][Dd][[:space:]]+[Ii]
 # _zb_reply_blocks_v <var> <reply> — each block in <reply> as the one line the
 # stages read: `<head> | [DOC/BEFORE/WORK] | WHY: … | ACCEPTED IF: … | QUOTE: …`.
 # A block is a head with a why:, accepted if: or quote: line under it; anything
-# else (an ANSWER and its note, a list, a summary) is left exactly as it was.
+# else (a list, a summary) is left exactly as it was.
 # A head that wraps carries on until its first field; a quote is one line, and
 # only the first is read; a note is set aside.
 _zb_reply_blocks_v() {
@@ -224,11 +224,11 @@ _zb_reply_blocks_v() {
             (( _ms )) && _hl="$_mb"
         fi
         zb_reply_plain_v _p "${_hl:0:80}"
-        # A head: a unit's start (not a heading, list item, fence or ANSWER), or
+        # A head: a unit's start (not a heading, list item or fence), or
         # a numbered answer (`2: does not`).
         # #2648: and a design's Decision: after a question that holds its
         # assumption (as zb_reply_join_v reads it), so the question keeps it not.
-        if [[ ( "$_p" =~ $_ZB_RU_START && ! "$_p" =~ ^[[:space:]]*(#|[-*+][[:space:]]|[0-9]+[.\)][[:space:]]|\`\`\`|ANSWER[[:space:]]) ) \
+        if [[ ( "$_p" =~ $_ZB_RU_START && ! "$_p" =~ ^[[:space:]]*(#|[-*+][[:space:]]|[0-9]+[.\)][[:space:]]|\`\`\`) ) \
               || "$_p" =~ ^[[:space:]]*[0-9]+(\.[0-9]+)?[[:space:]]*: ]] \
               || { (( _hu )) && [[ -z "$_f" && "$_p" =~ $_ZB_RU_DECISION ]] \
                    && { (( _hqa )) || [[ "${_h^^}" =~ $ZB_RU_OLD_QUESTION ]]; }; }; then

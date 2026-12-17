@@ -127,15 +127,14 @@ _ag_slow_testfiles() {
     printf '%s' "${out:-its test files}"
 }
 
-# A clause starts with the topics of what must change (#2569, ADR-071 §1): who
-# fixes it, as its record says (#2677, own-checks.sh); one with none is the
-# design's. A problem in the pipeline is no stage's
+# A clause starts with what must change (#2569): who fixes it, as its record
+# says (#2677, own-checks.sh); one with none is the design's. A problem in the pipeline is no stage's
 # to fix: `report`, in the check's own result only. The joined reason drops it.
-_AG_TEST=$'test-findings\t'
-_AG_CODE=$'code-findings\t'
-_AG_CODE_TEST=$'code-findings,test-findings\t'
-_AG_DESIGN_CODE=$'design-findings,code-findings\t'
-_AG_DESIGN_TEST=$'design-findings,test-findings\t'
+_AG_TEST=$'test\t'
+_AG_CODE=$'code\t'
+_AG_CODE_TEST=$'code,test\t'
+_AG_DESIGN_CODE=$'design,code\t'
+_AG_DESIGN_TEST=$'design,test\t'
 _AG_REPORT=$'report\t'
 
 # _ag_build_reason <failure...> — compose the human-readable operator reason
@@ -233,8 +232,8 @@ _ag_build_reason() {
 }
 
 # _ag_problems_json <failure...> — each problem as the check knows it when it
-# ran (#2677): [{failure, fix, why}], fix the words before -findings of the
-# topics its clause names (the design's when it names none), null for a
+# ran (#2677): [{failure, fix, why}], fix the words its clause names (the
+# design's when it names none), null for a
 # problem in the pipeline (no stage's). Built here, where the check's details
 # are known (its test files' times, the step a file stopped after); test makes
 # each one of its records. One subshell for the words, one jq.
@@ -245,7 +244,7 @@ _ag_problems_json() {
     jq -Rsc 'split("\u001e") | map(ltrimstr("\n") | select(. != "") | split("\u001f") | (((.[1] // "") | split("\n")[0]) // "") as $c
         | {failure: .[0],
            fix: (if ($c | contains("\t")) then ($c | split("\t")[0]) as $t
-                   | (if $t == "report" then null else ($t | split(",") | map(sub("-findings$"; ""))) end)
+                   | (if $t == "report" then null else ($t | split(",")) end)
                  elif $c == "" then null else ["design"] end),
            why: (if ($c | contains("\t")) then ($c | split("\t")[1:] | join("\t")) else $c end)})' <<< "$_all"
 }

@@ -1,6 +1,6 @@
 # ADR-060: Stages return structure; the engine renders prose
 
-**Status:** Accepted (2026-08-28); amended 2026-10-30 (§8); amended 2026-11-28 (#2648: a Decision after a question is a unit of its own)
+**Status:** Accepted (2026-08-28); amended 2026-12-16 (#2681, §1 §7: no JSON envelope is parsed — the envelope code and its lint go); amended 2026-10-30 (§8); amended 2026-11-28 (#2648: a Decision after a question is a unit of its own)
 **Date:** 2026-08-28
 **Amends:** ADR-028 (§ output contract — the `--markdown-fields` escaping block and its retired ADR-022 citation)
 **Related:** ADR-001 (plugin contract — event namespacing, `provides.events`), ADR-015 (stage-io capture), ADR-018 (envelope parse, LAST-wins), ADR-020/ADR-055 (inter-stage data contract), ADR-054 (stage contract), ADR-021 (cycle semantics — the re-iterate path this reuses)
@@ -159,3 +159,7 @@ A stage that moves to records (#2677–#2680) reads its model's reply in ADR-077
 ## Amendment 2026-12-02 (#2677) — each stage's own records; the reply changes only them
 
 There is no shared store: each stage keeps its own records in its own file (ADR-077 §1, §5), and a model's reply changes only that file. `zb_rec_reply_take <file> <message> <stage> <ask-fn> <prompt>` takes the stage's name, prefix and the kinds it creates, from its manifest. A line on the stage's own record moves or notes it; a line on another stage's record is an answer kept in the stage's own file. §6–§8 hold as the 2026-12-01 amendment says: a malformed reply is asked again once, naming each wrong line, then unusable (rc 2); what the model cannot fix (the file, the stage given, a message `zb_rec_message` did not make) is rc 3 before it is asked; a failed call is rc 4. Since only the stage writes its file, nothing it answers changes under it during a call, and the 2026-12-01 sentences about records moved during the call no longer apply. Enforced by: `tests/unit/record-reply-test.sh` P4 (problems named by line), P5 (asked again once, then rc 2), P6 (rc 3 before the ask; a failed call rc 4).
+
+## Amendment 2026-12-16 (#2681) — §1, §7: no envelope is parsed
+
+Every stage has moved to records (#2677–#2680): a model replies in the plain-line record form, and no stage parses a JSON envelope. The envelope code goes with ADR-028 (superseded by ADR-077): `_llm_envelope_parse`, `_llm_envelope_classify`, `_llm_envelope_parse_error`, `_llm_envelope_validate`, `_llm_recover_envelope_json` and `_llm_output_contract`. §1's rule, that an envelope field holds no markdown document, has no envelope left to hold, and `scripts/lib/lint-llm-envelope.sh` goes from `npm run lint`. §7 holds for the reply form: a reply line that is not in the form is named in the re-ask (§8, the 2026-12-01 amendment).

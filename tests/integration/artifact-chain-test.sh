@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Tests: 3-plugin sequential chain (intake → the security review lens → output).
+# Tests: 2-plugin sequential chain (intake → the security review lens). #2681:
+# the output stage that read the lens's findings files is removed — findings
+# are records.
 # #2548: the middle stage was the security-lens plugin, which no template ran; it
 # is now the review-lens stage running as its security lens.
 # Verifies artifact handoffs, event emission, and ordering.
@@ -11,7 +13,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "artifact chain — intake → review-lens (security) → output (3-plugin sequential)"
+print_test_header "artifact chain — intake → review-lens (security) (2-plugin sequential)"
 
 setup_test_env "artifact-chain"
 
@@ -111,21 +113,11 @@ fi
 redaction_count="$(grep -c '"redaction.applied"' "$EVENTS_JSONL" 2>/dev/null || true)"
 assert_gt "redaction.applied event in events log" "$redaction_count" "0"
 
-# ─── Stage 3: run output plugin ──────────────────────────────────────────────
-source "$REPO_ROOT/plugins/tool/output-github-comment/plugin.sh"
-set +e
-output_run "output" "$STATE_FILE" 2>/dev/null
-out_rc=$?
-set -e
-assert_eq "output plugin exits 0" "0" "$out_rc"
-
-# ─── Assert plugin.result events appear in intake → review-lens → output order ─
+# ─── Assert plugin.result events appear in intake → review-lens order ─
 intake_pos="$(grep -n '"plugin.result"' "$EVENTS_JSONL" 2>/dev/null \
     | grep '"intake"' | sed -n 1p | cut -d: -f1 || echo 0)"
 sl_pos="$(grep -n '"plugin.result"' "$EVENTS_JSONL" 2>/dev/null \
     | grep '"review-lens"' | sed -n 1p | cut -d: -f1 || echo 0)"
-output_pos="$(grep -n '"plugin.result"' "$EVENTS_JSONL" 2>/dev/null \
-    | grep '"output-github-comment"' | sed -n 1p | cut -d: -f1 || echo 0)"
 
 if [[ -n "$intake_pos" && -n "$sl_pos" && "$intake_pos" -gt 0 && "$sl_pos" -gt 0 ]]; then
     if [[ "$intake_pos" -lt "$sl_pos" ]]; then
@@ -133,16 +125,6 @@ if [[ -n "$intake_pos" && -n "$sl_pos" && "$intake_pos" -gt 0 && "$sl_pos" -gt 0
     else
         assert_fail "event ordering: intake plugin.result before review-lens" \
             "intake line=$intake_pos sl line=$sl_pos"
-    fi
-    # Also assert review-lens completes before output-github-comment when
-    # the output event is present (full intake → sl → output chain).
-    if [[ -n "$output_pos" && "$output_pos" -gt 0 ]]; then
-        if [[ "$sl_pos" -lt "$output_pos" ]]; then
-            assert_pass "event ordering: review-lens plugin.result before output-github-comment"
-        else
-            assert_fail "event ordering: review-lens plugin.result before output-github-comment" \
-                "sl line=$sl_pos output line=$output_pos"
-        fi
     fi
 else
     # plugin.result events emitted — verify via grep count

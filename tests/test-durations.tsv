@@ -331,7 +331,6 @@
 2	plugins/agent/review-lens/tests/review-lens-v2-budget-test.sh
 2	plugins/claim-coordinator/github-labels/tests/claim-coordinator-unit-test.sh
 2	plugins/tool/memory-ruflo/tests/memory-ruflo-test.sh
-2	plugins/tool/output-github-comment/tests/output-test.sh
 2	plugins/tool/teardown/tests/teardown-schema-test.sh
 2	plugins/tool/test/tests/findings-unit-test.sh
 2	plugins/tool/test/tests/parse-unit-test.sh
@@ -571,7 +570,6 @@
 0	plugins/tool/memory-ruflo/tests/memory-ruflo-adversarial-b-unit-test.sh
 0	plugins/tool/memory-ruflo/tests/memory-ruflo-adversarial-test.sh
 0	plugins/tool/memory-ruflo/tests/memory-ruflo-b-unit-test.sh
-0	plugins/tool/output-github-comment/tests/output-stdout-test.sh
 0	plugins/tool/pr-open/tests/pr-open-body-test.sh
 0	tests/e2e/vision-cli-test.sh
 0	tests/golden/golden-contracts-test.sh
@@ -587,7 +585,6 @@
 0	tests/integration/daemon-workflow-test.sh
 0	tests/integration/hard-kill-sweep-e2e-test.sh
 0	tests/integration/intake-refuse-on-closed-subprocess-test.sh
-0	tests/integration/llm-agent-renderer-interop-test.sh
 0	tests/integration/llm-cli-fail-fast-test.sh
 0	tests/integration/release-tarball-test.sh
 0	tests/integration/release-yml-test.sh
@@ -658,7 +655,6 @@
 0	tests/unit/core-helpers-light-blue-test.sh
 0	tests/unit/core-memory-contract-test.sh
 0	tests/unit/core-orch-run-id-isolation-test.sh
-0	tests/unit/core-output-destinations-test.sh
 0	tests/unit/core-output-stage-colors-test.sh
 0	tests/unit/core-output-stage-io-banner-divider-test.sh
 0	tests/unit/core-output-stage-io-banner-goldens-test.sh
@@ -743,7 +739,6 @@
 0	tests/unit/lint-disposition-words-test.sh
 0	tests/unit/lint-doc-style-test.sh
 0	tests/unit/lint-grep-c-test.sh
-0	tests/unit/lint-llm-envelope-test.sh
 0	tests/unit/lint-multiline-test.sh
 0	tests/unit/lint-no-route-stderr-discard-test.sh
 0	tests/unit/lint-plain-prompts-test.sh

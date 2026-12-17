@@ -10,9 +10,6 @@ takes:
     for: "the design's requirements and test files, to write tests for"
   - topic: tests
     for: "the tests written so far, what each covers, and how they ran"
-  # #2569 (ADR-071 §3): the findings a test must fix — the only ones it can.
-  - topic: test-findings
-    for: "what a test must change: an assertion that does not test what its requirement says, a requirement no test checks, a test that never reaches its assertion or passes on the old code, a test build says is wrong, a change to a test no requirement asks for"
 description: |
   Authors the acceptance assertions from the design's SPEC sentences, in the
   target's own language, BEFORE build implements against them.
@@ -83,11 +80,8 @@ personas:
   check: quality-assurance
 
 outputs:
-  # #2569 (ADR-071 §1): its check finds what a test must change: test-findings,
-  # which only test-author takes — build may not edit a test.
   - id: test_author_result
-    topic: test-findings
-    description: "the tests written for each requirement, with each file's fingerprint, and its answers to the findings it was shown (its own findings are its records)"
+    description: "the tests written for each requirement, with each file's fingerprint (its findings and its answers are its records)"
     path: "${artifact_dir}/test-author-result.json"
     type: result.json@2
     format: json

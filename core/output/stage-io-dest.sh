@@ -85,7 +85,6 @@ _stage_io_redact_outbound() {
 _stage_io_to_gh_comment() {
     local record="$1"
 
-    # Silent skips — mirror destinations.sh
     if [[ -z "${ZBUILD_ISSUE:-}" || "${ZBUILD_ISSUE}" == "0" ]]; then
         return 0
     fi

@@ -10,11 +10,11 @@
 # the lens code translated them: `fix: code` went to change-findings.
 # `test-findings` was test-author's private channel to design.
 #
-#   V1 [change]: the topics are ask, tests, change, design-findings,
-#                test-findings, code-findings
+#   V1 [change]: the topics are ask, tests and change (#2681: the findings
+#                topics are gone — a finding is a record naming the kinds that
+#                must change, shown to the stage of each)
 #   V2 [change]: every shipped manifest's topics and takes come from them, and
-#                an output routed by topic is named by its topic's word
-#                (<name>-<word>-result.json for <word>-findings)
+#                no output is routed by a findings topic
 #   (V3 retired, #2679: the lens is written kinds: by the model and stores
 #    them as given — review-lens-records LR3; the fix: → kinds wording was the
 #    test helper's, so V3 checked the helper. Where each kind goes is V4.)
@@ -75,8 +75,8 @@ _texts() { jq -r '[.data.findings[].text] | join(" ")' "$1" 2>/dev/null; }
 
 # ── V1 ───────────────────────────────────────────────────────────────────────
 print_test_section "V1: the topics"
-_VOCAB="ask tests change design-findings test-findings code-findings"
-assert_eq "[V1] ask, tests, change, and one findings topic for each thing that can change" \
+_VOCAB="ask tests change"
+assert_eq "[V1] ask, tests and change: no findings topic (#2681)" \
     "$_VOCAB" "${ZBUILD_STAGE_TOPICS[*]}"
 
 # ── V2 ───────────────────────────────────────────────────────────────────────
