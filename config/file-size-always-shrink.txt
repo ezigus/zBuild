@@ -6,7 +6,7 @@
 # `own-lint`: a list another lint already shrinks; editing it does not have to
 # bring it under 500 (ADR-076 §4).
 924|config/test-determinism-baseline.txt|own-lint
-675|core/pipeline/verdict.sh
+674|core/pipeline/verdict.sh
 1978|core/router/route.sh
 558|scripts/lib/artifact-render.sh
 1592|scripts/lib/cleanup.sh

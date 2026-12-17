@@ -197,8 +197,7 @@ _verdict_parse_result_v() {
     else
         _vp_mark=""
     fi
-    # One JSON value: a file of two (a verdict added to an earlier one) is no
-    # stage's result (#2754).
+    # One JSON value: a file of two is no stage's result (#2754).
     if ! _vp_r="$(jq -rn '[inputs] | if length == 1 then .[0] else error("not one value") end | . as $o
         | def ok($f): ($o|has($f)) and ($o[$f]|type == "string") and ($o[$f]|length > 0);
         ["outcome", "reason"] as $need
@@ -227,9 +226,8 @@ _verdict_parse_result_v() {
 #   <prefix>_contract the output's .output version (0 when absent — out of the
 #                     range, so a violation; #2754)
 #
-# NB: the version key is `output` (#2754; `result_contract` before), NOT `schema_version`. `schema_version`
-# is already taken and means the ARTIFACT's own schema, independently per artifact
-# type — build-output.json is at 4 (#602, pinned by build-test.sh). Reusing it
+# NB: the version key is `output` (#2754), NOT `schema_version`, which is the
+# ARTIFACT's own schema per type — build-output.json is at 4 (#602). Reusing it
 # would read every build summary as a v2 result and fail it for a missing
 # `disposition`; that false positive was caught by the local-vs-CI parity golden.
 #   <prefix>_verdict  raw verdict string ("" when the artifact carries none)
@@ -239,9 +237,8 @@ _verdict_parse_result_v() {
 #   <prefix>_viol     "" | contract_violation:<detail>
 #   <prefix>_path     resolved primary path ("" when unresolvable)
 #
-# #1850 (ADR-054 §5): the engine reads result contract v2 only. A result that
-# exists but is not v2 — malformed, missing a mandatory field, no
-# `output` version or one out of range — is a violation published on <prefix>_viol.
+# ADR-054 §5: a result that exists but is malformed, missing a mandatory field,
+# or with no `output` version in range is a violation published on <prefix>_viol.
 # A dispatch that left NO readable result (no manifest, no primary declared, a
 # non-JSON primary, an absent primary) keeps its <prefix>_state here, because
 # what that means depends on rc: at rc 0 it is a structural failure
