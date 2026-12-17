@@ -142,9 +142,11 @@ assert_eq "[BR6] found again later: a new record; the closed one stays closed" "
 FAKE_EDIT=plugins/seed.sh _run   # a try with nothing else wrong
 mv "$A/build-output.json" "$A/records.was"
 mkdir -p "$A/build-output.json/x"
-FAKE_EDIT=plugins/seed.sh _run
-assert_eq "[BR3] a records file build cannot write ends the try broken" "broken" "$(jq -r '.outcome' "$A/build-output.json" 2>/dev/null)"
-assert_contains "[BR3] ...saying why, in the records library's words" "$(jq -r '.reason' "$A/build-output.json" 2>/dev/null)" "build-output.json"
+# #2754: its one output file is where its verdict goes too: none can be written,
+# so the try exits 1 (broken, ADR-054) and says why on stderr.
+set +e; _br3_err="$(_build_stage_run_inner "" "$A/design-output.json" "$A/diff.patch" "$A/build-output.json" "$A" 2>&1 >/dev/null)"; _br3_rc=$?; set -e
+assert_eq "[BR3] a records file build cannot write ends the try broken" "1" "$_br3_rc"
+assert_contains "[BR3] ...saying why, in the records library's words" "$_br3_err" "build-output.json"
 
 # ── BR20 ─────────────────────────────────────────────────────────────────────
 A10="$TEST_TEMP_DIR/br10/artifacts"; mkdir -p "$A10"; _w10=""

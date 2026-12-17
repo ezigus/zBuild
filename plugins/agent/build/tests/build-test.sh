@@ -174,30 +174,30 @@ fi
 # #602 bumped schema_version to 4 (apply_check field dropped with the stash dance).
 print_test_section "T4: build-output.json has schema_version=4 + loop fields + v2 contract (SPEC-23/24/22)"
 
-assert_json_key "[SPEC-22] schema_version remains 4 (independent of result_contract)" "$summary_json_t3" ".schema_version" "4"
+assert_json_key "[SPEC-22] schema_version remains 4 (independent of result_contract)" "$summary_json_t3" ".data.schema_version" "4"
 assert_json_key "outcome field present (#507, #2366)" "$summary_json_t3" ".outcome" "pass"
 assert_json_key "[SPEC-23] output: 1 on normal-pass branch (done_sentinel + files changed)" "$summary_json_t3" ".output" "1"
 assert_json_key "[SPEC-24] no verdict or disposition field on normal-pass branch (#2366)" "$summary_json_t3" 'has("verdict") or has("disposition")' "false"
 
-files_changed_type="$(printf '%s' "$summary_json_t3" | jq -r '.files_changed | type' 2>/dev/null || echo "missing")"
+files_changed_type="$(printf '%s' "$summary_json_t3" | jq -r '.data.files_changed | type' 2>/dev/null || echo "missing")"
 assert_eq "files_changed is an array" "array" "$files_changed_type"
 
-assert_json_key "issue matches ZBUILD_ISSUE" "$summary_json_t3" ".issue" "$_ZB_ID"
-assert_json_key "iterations == 3"               "$summary_json_t3" ".iterations" "3"
-assert_json_key "terminated_reason == done_sentinel" "$summary_json_t3" ".terminated_reason" "done_sentinel"
-assert_json_key "scope_violation == false"      "$summary_json_t3" ".scope_violation" "false"
-assert_json_key "loop_input_tokens == 100"      "$summary_json_t3" ".loop_input_tokens" "100"
-assert_json_key "loop_output_tokens == 50"      "$summary_json_t3" ".loop_output_tokens" "50"
+assert_json_key "issue matches ZBUILD_ISSUE" "$summary_json_t3" ".data.issue" "$_ZB_ID"
+assert_json_key "iterations == 3"               "$summary_json_t3" ".data.iterations" "3"
+assert_json_key "terminated_reason == done_sentinel" "$summary_json_t3" ".data.terminated_reason" "done_sentinel"
+assert_json_key "scope_violation == false"      "$summary_json_t3" ".data.scope_violation" "false"
+assert_json_key "loop_input_tokens == 100"      "$summary_json_t3" ".data.loop_input_tokens" "100"
+assert_json_key "loop_output_tokens == 50"      "$summary_json_t3" ".data.loop_output_tokens" "50"
 
-diff_patch_path_val="$(printf '%s' "$summary_json_t3" | jq -r '.diff_patch_path // empty' 2>/dev/null || echo "")"
+diff_patch_path_val="$(printf '%s' "$summary_json_t3" | jq -r '.data.diff_patch_path // empty' 2>/dev/null || echo "")"
 [[ -n "$diff_patch_path_val" ]] && assert_pass "diff_patch_path field is present and non-empty" \
     || assert_fail "diff_patch_path field missing or empty"
 
-notes_val="$(printf '%s' "$summary_json_t3" | jq -r '.notes // empty' 2>/dev/null || echo "")"
+notes_val="$(printf '%s' "$summary_json_t3" | jq -r '.data.notes // empty' 2>/dev/null || echo "")"
 [[ -n "$notes_val" ]] && assert_pass "notes field is present and non-empty" \
     || assert_fail "notes field missing or empty"
 
-scope_violations_type="$(printf '%s' "$summary_json_t3" | jq -r '.scope_violations | type' 2>/dev/null || echo "missing")"
+scope_violations_type="$(printf '%s' "$summary_json_t3" | jq -r '.data.scope_violations | type' 2>/dev/null || echo "missing")"
 assert_eq "scope_violations is an array" "array" "$scope_violations_type"
 
 # ─── Test 6: an edit in the test folders → build.scope.violation + empty diff ─
@@ -236,11 +236,11 @@ t6_size=0
 assert_eq "diff.patch is empty on scope violation (0 bytes)" "0" "$t6_size"
 
 summary_t6="$(cat "$OUT_SUMMARY_T6")"
-assert_json_key "scope_violation == true" "$summary_t6" ".scope_violation" "true"
+assert_json_key "scope_violation == true" "$summary_t6" ".data.scope_violation" "true"
 assert_json_key "[SPEC-3] output: 1 on scope_violation branch" "$summary_t6" ".output" "1"
 assert_json_key "[SPEC-4] outcome:fail on scope_violation branch — scope_violation and its finding carry it (#2187, #2366, #2508)" "$summary_t6" ".outcome" "fail"
 
-t6_violation_count="$(printf '%s' "$summary_t6" | jq '.scope_violations | length' 2>/dev/null || echo 0)"
+t6_violation_count="$(printf '%s' "$summary_t6" | jq '.data.scope_violations | length' 2>/dev/null || echo 0)"
 if [[ "$t6_violation_count" -ge 1 ]]; then
     assert_pass "scope_violations array lists offending path"
 else

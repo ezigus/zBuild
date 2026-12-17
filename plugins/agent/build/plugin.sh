@@ -454,7 +454,8 @@ _build_stage_run_inner() {
 
     # #602: no more fail-CLOSED rc-wins path — the apply-check gate that
     # forced rc=1 on `verdict=corrupt_diff` was removed with the stash dance.
-    return 0
+    # #2754: a verdict that could not be written leaves the engine none: rc 1.
+    [[ -z "${_BUILD_OUT_FAIL:-}" ]]
 }
 
 # ─── cleanup ────────────────────────────────────────────────────────────────
