@@ -410,10 +410,10 @@ A try that did not pass shows what it raised and is still open: its stage's reco
 
 ## Amendment 2026-12-17 (#2754) — the open items read every stage's one output file
 
-§4's open items are read from every stage's one output file (ADR-054 §5, amended 2026-12-17): `<stage>-output.json`, the check named by its name with `-output` taken off. The other result names (`-result`, `-results`, `-summary`, `-verdict`) and the `result_contract` test are gone with the files that carried them.
+§4's open items are read from every stage's one output file (ADR-054 §5, amended 2026-12-17): `<stage>-output.json`, the check named by its name with `-output` taken off. The other result names (`-result`, `-results`, `-summary`, `-verdict`) and the `result_contract` test are gone. A report a stage keeps of its own check (the test stage's `acceptance-gate-result.json`, read only by the test stage) is no stage's result: what it found reaches the open items as that stage's records.
 
 ## Enforced by
-- Amendment 2026-12-17 (#2754: open items from the one output file) → `tests/unit/run-open-items-test.sh` O1 (a failing check's findings and its reason, read from `<stage>-output.json`)
+- Amendment 2026-12-17 (#2754: open items from the one output file) → `tests/unit/run-open-items-test.sh` O1 (a failing check's findings and its reason, read from `<stage>-output.json`); `tests/integration/test-checks-own-run-test.sh` R4 (the acceptance check's finding is one of test's records)
 - Row words amended 2026-12-12 (audit C2: a member held back says what it requires "failed") → `tests/integration/cycle-member-requires-test.sh` [#2640/SPEC-1] ("...and why it did not run")
 
 - Amendment 2026-12-14 (audit D-2: a row's findings are its records only) → `tests/unit/status-row-findings-test.sh` W17, W13, W7

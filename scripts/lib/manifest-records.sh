@@ -105,7 +105,7 @@ zb_manifest_readers_v() {
 # creates records: findings about them stop the run, #2677 step 4). Prints each problem, naming the manifest; rc 1 when
 # there is one.
 zb_manifest_records_check() {
-    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _otype _oprim _stop _kf _words _fields _t _f; local -a _fs=()
+    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _otype _oprim _sid _stop _kf _words _fields _t _f; local -a _fs=()
     local -A _dv=()
     # A stage's records are in its stage file (ADR-078 §1); a plugin no stage
     # runs keeps its own in its manifest.
@@ -114,9 +114,11 @@ zb_manifest_records_check() {
     for _m in "$_root"/config/stages/*.yaml "$_root"/plugins/*/*/manifest.yaml; do
         [[ -f "$_m" ]] || continue
         _cd=""; zb_manifest_code_dir_v _cd "$_m" "$_root/plugins" || _cd=""
-        _rel="${_m#"$_root"/}"; _in=0; _pre=0; _rout=0; _oid=""; _opath=""; _stop=""; _otype=""; _oprim=""
+        _rel="${_m#"$_root"/}"; _in=0; _pre=0; _rout=0; _oid=""; _opath=""; _stop=""; _otype=""; _oprim=""; _sid=""
         while IFS= read -r _l || [[ -n "$_l" ]]; do
             [[ "$_l" =~ ^id_prefix:[[:space:]]*[A-Z] ]] && _pre=1
+            # A stage file's own name (ADR-078): it names the stage's one output file.
+            [[ "$_rel" == config/stages/* && "$_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && _sid="${BASH_REMATCH[1]}"
             [[ "$_l" =~ ^[[:space:]]+-[[:space:]]+id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _oid="${BASH_REMATCH[1]}"; _opath=""; }
             [[ "$_l" =~ ^[[:space:]]+path:[[:space:]]*\"?([^\"[:space:]]*) ]] && _opath="${BASH_REMATCH[1]}"
             # #2754 (ADR-054 §5, ADR-078): a stage's verdict and its records are
@@ -130,6 +132,8 @@ zb_manifest_records_check() {
                 # their name (artifact-persist.sh).
                 [[ "$_opath" =~ ^\$\{artifact_dir\}/[^/]+-output\.json$ ]] \
                     || { printf '%s: %s is a stage'"'"'s output file: name it <name>-output.json\n' "$_rel" "${_oid:-an output}"; _bad=1; }
+                [[ -z "$_sid" || "$_opath" == "\${artifact_dir}/$_sid-output.json" ]] \
+                    || { printf '%s: %s is the stage'"'"'s output file: name it %s-output.json\n' "$_rel" "${_oid:-an output}" "$_sid"; _bad=1; }
             fi
             [[ "$_l" =~ ^[[:space:]]+primary:[[:space:]]*true ]] && _oprim="$_oid"
             if [[ "$_l" == "records:"* ]]; then _in=1; continue; fi

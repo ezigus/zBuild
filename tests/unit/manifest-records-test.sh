@@ -103,6 +103,15 @@ _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' "$_o
 assert_eq "[M2] a records output not named <name>-output.json fails, named (its saved copy is found by that name)" "1|yes" "$_rc|$(_has "$_o" "s_records is a stage's output file: name it <name>-output.json")"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' "$_out" '    path: "${artifact_dir}/sub/s-output.json"' "$_typ"
 assert_eq "[M2] a records output in a subfolder fails (the saved copy takes the artifact folder's own files)" "1|yes" "$_rc|$(_has "$_o" "s_records is a stage's output file: name it <name>-output.json")"
+# #2754 (ADR-078): a stage file's one output file is named by the stage itself.
+mkdir -p "$_fx/config/stages"
+printf '%s\n' 'id: t' 'runs: s' 'outputs:' '  - id: t_output' '    path: "${artifact_dir}/other-output.json"' '    type: stage-output.json@1' '    primary: true' > "$_fx/config/stages/t.yaml"
+_lintm 'id: s' 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M2] a stage file whose output file another stage's name names fails (#2754)" "1|yes" "$_rc|$(_has "$_o" "config/stages/t.yaml: t_output is the stage's output file: name it t-output.json")"
+sed -i.bak 's#other-output#t-output#' "$_fx/config/stages/t.yaml"
+_lintm 'id: s' 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M2] (guard) ...named by its own name, it passes" "0|" "$_rc|$_o"
+rm -f "$_fx/config/stages/t.yaml" "$_fx/config/stages/t.yaml.bak"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" 'outputs:' "$_out" '    path: ${artifact_dir}/s-output.json   # its records' "$_typ"
 assert_eq "[M2] an unquoted path with a comment after it passes" "0|" "$_rc|$_o"
 _lintm 'id: s' 'records:' '  makes: [finding]'
