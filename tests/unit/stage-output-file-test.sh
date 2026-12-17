@@ -17,6 +17,8 @@
 # SO7 [change] (ADR-068 §8) a records write in a try after an earlier try's
 #             verdict leaves no verdict in the file: a try that dies before
 #             its verdict is never read as the earlier try's
+# SO8 [change] the verdict writer refuses a link at its path: it reads and
+#             writes no file through one
 # SO5 [change] the standard types: stage-output.json@1 in, records.json@2 and
 #             result.json@2 out
 set -uo pipefail
@@ -109,6 +111,17 @@ _id=""; zb_rec_new_v _id "$F" out finding OUMORE "another of try 2" > /dev/null 
 assert_eq "[SO7] (guard) a verdict this try wrote stays when it writes records after it" "fail|2" \
     "$(jq -r '.outcome // "none"' "$F" 2>/dev/null)|$(jq '.records | length' "$F" 2>/dev/null)"
 assert_eq "[SO7] (guard) ...and the engine reads it as this try's" "0" "$(stage_result_is_current "$TEST_TEMP_DIR/state" out "$F"; echo $?)"
+
+print_test_section "SO8: the verdict writer reads no file through a link"
+# A link at the output path (to a file a stage may not read): refused, nothing
+# written, nothing of the link's target copied.
+rm -f "$F"; printf '{"token":"kept-private"}\n' > "$TEST_TEMP_DIR/private.json"
+ln -s "$TEST_TEMP_DIR/private.json" "$F"
+_e8="$(stage_result_write "$F" pass "ok" 2>&1 >/dev/null)"; _rc8=$?
+assert_eq "[SO8] a link at the path is refused, rc 1" "1|yes" "$_rc8|$([[ -L "$F" ]] && echo yes || echo no)"
+assert_contains "[SO8] ...saying so" "$_e8" "is a link"
+assert_eq "[SO8] ...and its target is untouched" '{"token":"kept-private"}' "$(cat "$TEST_TEMP_DIR/private.json")"
+rm -f "$F"
 
 print_test_section "SO4: a stage that splits them into two files is refused"
 R="$TEST_TEMP_DIR/root"; mkdir -p "$R/config/stages" "$R/config"

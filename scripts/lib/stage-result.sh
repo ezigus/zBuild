@@ -57,6 +57,8 @@ _stage_result_json() {
 stage_result_write() {
     local path="${1-}" json outcome="${2-}" reason="${3-}"
     [[ -n "$path" ]] || { printf 'stage_result_write: no path\n' >&2; return 1; }
+    # #2754: the file there is read (its records are kept): never through a link.
+    [[ -L "$path" ]] && { printf 'stage_result_write: %s is a link: a stage writes its one output file as a plain file; nothing written\n' "$path" >&2; return 1; }
     local _srw_f=""; [[ -s "$path" ]] && _srw_f="$path"
     json="$(_stage_result_json "$outcome" "$reason" "${4:-}" "$_srw_f")"
     if [[ -z "$json" ]]; then
