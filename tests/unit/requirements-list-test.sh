@@ -68,7 +68,7 @@ _test_hydrate_run
 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 assert_eq "[Q1] intake passes on an issue" "pass" \
     "$(jq -r '.outcome' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null || echo MISSING)"
-assert_eq "[Q1] the list is intake's records file" "2|intake" "$(jq -r '"\(.schema)|\(.by)"' "$_REQ" 2>/dev/null || echo MISSING)"
+assert_eq "[Q1] the list is intake's records file" "1|intake" "$(jq -r '"\(.output)|\(.by)"' "$_REQ" 2>/dev/null || echo MISSING)"
 assert_eq "[Q1] each requirement a requirement record under the next number for its code (#2678), in order" "RQLIST-1 RQLBL-1" \
     "$(jq -r '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$_REQ" 2>/dev/null || echo MISSING)"
 assert_eq "[Q1] an identifier in a requirement's words is text, never an id" \
@@ -86,7 +86,7 @@ assert_eq "[Q1] after a goal run, later stages find no requirement list" "" "$(e
 rm -f "$ARTIFACT_DIR/intake-output.json" "$_REQ"   # the next checks hand their own lists
 
 _out="$(awk '/^outputs:/{o=1;next} o&&/^[a-z_]+:/{exit} o' "$REPO_ROOT/config/stages/intake.yaml")"
-assert_contains "[Q1] intake declares its records output" "$_out" '- id: intake_records'
+assert_contains "[Q1] intake declares its records output: its one output file (#2754)" "$_out" '- id: intake_output'
 assert_contains "[Q1] at artifacts/intake-output.json, a records file" "$_out" 'path: "${artifact_dir}/intake-output.json"'
 assert_contains "[Q1] ...of stage-output.json@1" "$_out" 'type: stage-output.json@1'
 if [[ "$_out" == *requirements.json* ]]; then assert_fail "[Q1] intake declares no requirements.json" "still declared"; else assert_pass "[Q1] intake declares no requirements.json"; fi

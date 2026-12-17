@@ -145,7 +145,7 @@ assert_eq "[SPEC-5] empty_diff_legitimate still fails an ABSENT output (rc 1)" "
 BUILD_PLUGIN="$REPO_ROOT/plugins/agent/build"
 if [[ -f "$BUILD_PLUGIN/manifest.yaml" ]]; then
     : > "$STATE_DIR/artifacts/diff.patch"
-    echo '{"verdict":"pass"}' > "$STATE_DIR/artifacts/build-output.json"
+    echo '{"output":1,"outcome":"pass","reason":"built"}' > "$STATE_DIR/artifacts/build-output.json"   # #2754: a verdict
     # ADR-055 §9 (#2000): build now declares a required summary output too.
     printf '## build — pass\n\n- staged by fixture\n' > "$STATE_DIR/artifacts/build-summary.md"
     set +e
@@ -195,7 +195,7 @@ assert_eq "[SPEC-10] 'primary: True' still counts as primary (zero-byte rejected
 # lens-<lens>.json; the scan reads that file, so a missing one fails the stage.
 LENS_PLUGIN="$REPO_ROOT/plugins/agent/review-lens"
 if [[ -f "$LENS_PLUGIN/manifest.yaml" ]]; then
-    echo '{"lens":"security"}' > "$STATE_DIR/artifacts/lens-security-output.json"
+    echo '{"output":1,"outcome":"pass","reason":"nothing found","data":{"lens":"security"}}' > "$STATE_DIR/artifacts/lens-security-output.json"   # #2754
     # ADR-055 §9 (#2000): the lens summary is the stage's too (lens-security,
     # ADR-078: each lens a stage with its own file).
     printf '## lens-security — pass\n\n- staged by fixture\n' \

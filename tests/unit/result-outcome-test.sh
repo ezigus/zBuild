@@ -92,7 +92,7 @@ PJ="$TEST_TEMP_DIR/plan.json"
 printf '%s\n' '{"schema_version":1,"steps":[{"id":"step-1","description":"d"}],"output":1,"verdict":"pass","disposition":"complete","reason":"old"}' > "$PJ"
 stage_result_add "$PJ" pass "1 work item" >/dev/null 2>&1; _rc=$?
 assert_eq "[O2b] adds a pass" "0" "$_rc"
-assert_eq "[O2b] contract 3" "1" "$(jq -r .output "$PJ" 2>/dev/null)"
+assert_eq "[O2b] output version 1 (#2754)" "1" "$(jq -r .output "$PJ" 2>/dev/null)"
 assert_eq "[O2b] the outcome" "pass" "$(jq -r .outcome "$PJ" 2>/dev/null)"
 assert_eq "[O2b] the output's own content is kept" "d" "$(jq -r '.steps[0].description' "$PJ" 2>/dev/null)"
 assert_eq "[O2b] earlier result fields are gone" "false" "$(jq 'has("verdict") or has("disposition")' "$PJ" 2>/dev/null)"
@@ -143,7 +143,7 @@ O="$TEST_TEMP_DIR/open"; mkdir -p "$O/artifacts"
 stage_result_write "$O/artifacts/lint-gate-output.json" fail "lint found 2 errors" >/dev/null 2>&1
 stage_result_write "$O/artifacts/doc-output.json" pass "ok" >/dev/null 2>&1
 _oi="$(open_items_json "$O")"
-assert_eq "[O7] a failed outcome is an open item" "lint" "$(jq -r '.[].opener' <<< "$_oi" 2>/dev/null)"
+assert_eq "[O7] a failed outcome is an open item, by its stage (lint-gate, #2754)" "lint-gate" "$(jq -r '.[].opener' <<< "$_oi" 2>/dev/null)"
 
 # O8 retired: contract 2 is no longer read — contract2-retired-test V2.
 

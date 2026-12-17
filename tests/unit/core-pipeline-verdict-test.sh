@@ -243,10 +243,10 @@ print_test_section "a v1 or v2 fixture fails; a contract-3 fixture resolves"
 jq -nc '{verdict:"pass"}' > "$_c3_result"
 assert_eq "v1 fixture (no result_contract) -> error (#1850)" \
     "error" "$(runner_read_stage_verdict "$STATE_DIR" "$c3_dir/manifest.yaml" "c3stage" 0)"
-assert_eq "v1 fixture -> the reason names the unsupported contract" "contract_violation:unsupported_contract:1" \
+assert_eq "v1 fixture -> the reason names the unsupported version (absent: 0, #2754)" "contract_violation:unsupported_contract:0" \
     "$(runner_read_stage_reason "$STATE_DIR" "$c3_dir/manifest.yaml" "c3stage" 0)"
-jq -nc '{output: 1,verdict:"pass",disposition:"complete",reason:"r"}' > "$_c3_result"
-assert_eq "v2 fixture -> the reason names the unsupported contract (#2366)" "contract_violation:unsupported_contract:2" \
+jq -nc '{output: 2,verdict:"pass",disposition:"complete",reason:"r"}' > "$_c3_result"
+assert_eq "v2 fixture (a version this engine does not speak) -> the reason names it (#2754)" "contract_violation:unsupported_contract:2" \
     "$(runner_read_stage_reason "$STATE_DIR" "$c3_dir/manifest.yaml" "c3stage" 0)"
 _write_c3 pass "both mandatory fields present"
 assert_eq "contract-3 fixture -> pass" \
@@ -301,8 +301,8 @@ print_test_section "the contract key is NOT schema_version (regression guard)"
 # artifact is refused, and the reason proves which key was read: contract 1
 # (absent result_contract), never schema_version's 4.
 jq -nc '{schema_version:4,verdict:"fail",files_changed:[],iterations:1}' > "$_c3_result"
-assert_eq "schema_version:4 artifact with no result_contract -> refused as contract 1" \
-    "contract_violation:unsupported_contract:1" "$(runner_read_stage_reason "$STATE_DIR" "$c3_dir/manifest.yaml" "c3stage" 0)"
+assert_eq "schema_version:4 artifact with no output version -> refused as version 0 (absent, #2754)" \
+    "contract_violation:unsupported_contract:0" "$(runner_read_stage_reason "$STATE_DIR" "$c3_dir/manifest.yaml" "c3stage" 0)"
 # And the two keys are orthogonal: a result may carry its own artifact schema.
 jq -nc '{schema_version:4,output: 1,outcome:"pass",reason:"both keys present"}' > "$_c3_result"
 assert_eq "output: 1 alongside schema_version:4 -> read as contract 3" \

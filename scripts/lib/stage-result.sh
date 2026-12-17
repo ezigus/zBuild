@@ -75,8 +75,8 @@ stage_result_add() {
     [[ -s "$path" ]] || { printf 'stage_result_add: nothing at %s\n' "$path" >&2; return 1; }
     head="$(_stage_result_json "${2-}" "${3-}")" || return 1
     merged="$(jq -c --argjson h "$head" \
-        'if type != "object" then error("not an object") else $h + (if has("data") then {data} else {} end) + del(.output, .outcome, .reason, .data) end' "$path" 2>/dev/null)" \
-        || { printf 'stage_result_add: %s is not one JSON object\n' "$path" >&2; return 1; }
+        'if type != "object" then error("not an object") else $h + (if has("data") then {data} else {} end) + del(.output, .outcome, .reason, .data, .verdict, .disposition) end' "$path" 2>/dev/null)" \
+        || { printf 'stage_result_add: %s is not a JSON object\n' "$path" >&2; return 1; }
     if declare -F atomic_write >/dev/null 2>&1; then
         atomic_write "$path" <<< "$merged"
     else

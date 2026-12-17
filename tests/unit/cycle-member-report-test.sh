@@ -64,10 +64,11 @@ zb_test_stage_of "$PD/manifest.yaml"
 
 # ─── SPEC-1 ──────────────────────────────────────────────────────────────────
 print_test_section "SPEC-1: one report per member, from its primary result"
+# #2754: the member's own fields under data, as build writes them.
 jq -n '{output: 1, outcome:"fail", reason:"r",
-        files_changed:["a.sh","b.sh"], lines_added:7, lines_removed:2,
+        data:{files_changed:["a.sh","b.sh"], lines_added:7, lines_removed:2,
         scope_expansion_request:{files:[{path:"docs/x.md",category:"collateral_docs"}]},
-        data:{not_reproduced:["test"]}}' > "$ART/rp-output.json"
+        not_reproduced:["test"]}}' > "$ART/rp-output.json"
 _rep="$(runner_read_stage_report "$STATE" "$PD/manifest.yaml" rp 0 2>/dev/null)"
 assert_eq "[SPEC-1] changes.files" '["a.sh","b.sh"]' "$(jq -c '.changes.files' <<< "$_rep" 2>/dev/null)"
 assert_eq "[SPEC-1] changes.added" "7" "$(jq -r '.changes.added' <<< "$_rep" 2>/dev/null)"

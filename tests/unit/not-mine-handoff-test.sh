@@ -56,13 +56,13 @@ print_test_section "N1-N2: a lens finding about a test file"
     zb_rec_new_v _nt "$A/test-author-output.json" test-author test TAGARD "the guard test" '{"type":"test-file","file":"tests/unit/guard-test.sh","requirements":[]}' > /dev/null
     zb_test_change_record "$A" > /dev/null
     ( cd "$R" && ZBUILD_CURRENT_STAGE=lens-n1 _TPL_STAGE_FAIL_ON_lens_n1="medium high critical" \
-        _review_lens_run_inner n1 "" "$A/diff.patch" "$A/lens-n1.json" "$A" ) >/dev/null 2>&1
+        _review_lens_run_inner n1 "" "$A/diff.patch" "$A/lens-n1-output.json" "$A" ) >/dev/null 2>&1
     _k() { jq -r --arg k "$1" '[.records[]? | select(.kind == "finding" and .fields.fix == $k) | .text] | join(" ")' "$A/lens-n1-output.json" 2>/dev/null; }
     echo "N1|$(_k test)"
     echo "N2|$(_k change)"
     # The same finding raised on the next try is the same claim, as stored (audit A2).
     ( cd "$R" && ZBUILD_CURRENT_STAGE=lens-n1 ZBUILD_STAGE_TRY=2 _TPL_STAGE_FAIL_ON_lens_n1="medium high critical" \
-        _review_lens_run_inner n1 "" "$A/diff.patch" "$A/lens-n1.json" "$A" ) >/dev/null 2>&1
+        _review_lens_run_inner n1 "" "$A/diff.patch" "$A/lens-n1-output.json" "$A" ) >/dev/null 2>&1
     echo "N16|$(jq '[.records[]? | select(.text | contains("TEST-FILE-FINDING"))] | length' "$A/lens-n1-output.json" 2>/dev/null)"
 ) > "$TEST_TEMP_DIR/n12.out" 2>/dev/null
 _l() { grep "^$1|" "$TEST_TEMP_DIR/$2" | sed -n 1p | cut -d'|' -f2-; }
@@ -102,7 +102,7 @@ assert_eq "[N13] read as bash reads them: ta yes, tc no, spec\\x matches specx" 
     zb_rec_new_v _nt "$A/test-author-output.json" test-author test TAGARD "the guard test" '{"type":"test-file","file":"tests/unit/guard-test.sh","requirements":[]}' > /dev/null
     zb_test_change_record "$A" > /dev/null
     ( cd "$R" && ZBUILD_CURRENT_STAGE=lens-n14 _TPL_STAGE_FAIL_ON_lens_n14="medium high critical" \
-        _review_lens_run_inner n14 "" "$A/diff.patch" "$A/lens-n14.json" "$A" ) >/dev/null 2>&1
+        _review_lens_run_inner n14 "" "$A/diff.patch" "$A/lens-n14-output.json" "$A" ) >/dev/null 2>&1
     echo "N14|$(jq -r '[.records[]? | select(.kind == "finding" and .fields.fix == "test") | .text] | join(" ")' "$A/lens-n14-output.json" 2>/dev/null)"
 ) > "$TEST_TEMP_DIR/n14.out" 2>/dev/null
 assert_contains "[N14] a fix: design finding about a test file goes to test-author" "$(_l N14 n14.out)" "DESIGN-WORD-TEST-FILE"
