@@ -101,7 +101,7 @@ cycle_dispatch_stage() {
             v="pass" ;;
         test)
             test_run "test" "$state_file" >/dev/null 2>&1 || true
-            local rm; rm="$(jq -r '.run_mode // "?"' "$ad/test-output.json" 2>/dev/null || echo "?")"
+            local rm; rm="$(jq -r '.data.run_mode // "?"' "$ad/test-output.json" 2>/dev/null || echo "?")"
             printf 'iter=%s run_mode=%s\n' "$iter" "$rm" >> "$RUN_MODES"
             v="$(jq -r '.outcome // .verdict // "fail"' "$ad/test-output.json" 2>/dev/null || echo fail)" ;;
     esac

@@ -43,8 +43,8 @@ _lens() {  # <fail_on> <findings json> — prints the lens's outcome
     zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":7,\"findings\":$_FINDINGS}" "$2"; return 0; }
     rm -f "$ART"/lens-red-team*.json   # each case its own records
     _FINDINGS="$2" _TPL_STAGE_FAIL_ON_lens_red_team="$1" ZBUILD_CURRENT_STAGE=lens-red-team \
-        _review_lens_run_inner red-team "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1 || true
-    jq -r '.outcome // "none"' "$ART/lens-red-team.json" 2>/dev/null
+        _review_lens_run_inner red-team "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1 || true
+    jq -r '.outcome // "none"' "$ART/lens-red-team-output.json" 2>/dev/null
 }
 _med='[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"x=1","file":"a.sh","category":"x","severity":"medium","line":1,"message":"m","introduced":true}]'
 _high_old='[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"x=1","file":"a.sh","category":"x","severity":"high","line":1,"message":"h","introduced":false}]'

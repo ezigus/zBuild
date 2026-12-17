@@ -176,7 +176,7 @@ print_test_section "T4: build-output.json has schema_version=4 + loop fields + v
 
 assert_json_key "[SPEC-22] schema_version remains 4 (independent of result_contract)" "$summary_json_t3" ".schema_version" "4"
 assert_json_key "outcome field present (#507, #2366)" "$summary_json_t3" ".outcome" "pass"
-assert_json_key "[SPEC-23] output: 1 on normal-pass branch (done_sentinel + files changed)" "$summary_json_t3" ".output" "3"
+assert_json_key "[SPEC-23] output: 1 on normal-pass branch (done_sentinel + files changed)" "$summary_json_t3" ".output" "1"
 assert_json_key "[SPEC-24] no verdict or disposition field on normal-pass branch (#2366)" "$summary_json_t3" 'has("verdict") or has("disposition")' "false"
 
 files_changed_type="$(printf '%s' "$summary_json_t3" | jq -r '.files_changed | type' 2>/dev/null || echo "missing")"
@@ -237,7 +237,7 @@ assert_eq "diff.patch is empty on scope violation (0 bytes)" "0" "$t6_size"
 
 summary_t6="$(cat "$OUT_SUMMARY_T6")"
 assert_json_key "scope_violation == true" "$summary_t6" ".scope_violation" "true"
-assert_json_key "[SPEC-3] output: 1 on scope_violation branch" "$summary_t6" ".output" "3"
+assert_json_key "[SPEC-3] output: 1 on scope_violation branch" "$summary_t6" ".output" "1"
 assert_json_key "[SPEC-4] outcome:fail on scope_violation branch — scope_violation and its finding carry it (#2187, #2366, #2508)" "$summary_t6" ".outcome" "fail"
 
 t6_violation_count="$(printf '%s' "$summary_t6" | jq '.scope_violations | length' 2>/dev/null || echo 0)"

@@ -197,9 +197,9 @@ S19="$TEST_TEMP_DIR/state19"; A19="$S19/artifacts"; mkdir -p "$A19"
 _ch19="$(ZBUILD_RUN_ID=r19 ZBUILD_STAGE_TRY=1 zb_test_change_record "$A19" core/x.sh)"
 ZBUILD_RUN_ID=r19 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$A19/lens-correctness-output.json" lens-correctness finding LCROWS "LENS-ROW-OPEN" \
     "$(jq -cn --arg i "$_ch19" '{type: "finding", severity: "high", introduced: true, about: $i, fix: "change", quote: "core/x.sh | x"}')" > /dev/null
-stage_result_write "$A19/lens-correctness.json" fail "one finding"
+stage_result_write "$A19/lens-correctness-output.json" fail "one finding"
 w19="$( export ZBUILD_INPUTS_FLOW="build lens-correctness"
-    rsc_render_row "$S19" "$(_row 4.2.1 lens-correctness fail "$(jq -cn --arg r "$A19/lens-correctness.json" '{member: true, result_path: $r}')")" )"
+    rsc_render_row "$S19" "$(_row 4.2.1 lens-correctness fail "$(jq -cn --arg r "$A19/lens-correctness-output.json" '{member: true, result_path: $r}')")" )"
 assert_contains "[W19] a lens's row lists the lens's open records" "$w19" "LENS-ROW-OPEN"
 
 print_test_results

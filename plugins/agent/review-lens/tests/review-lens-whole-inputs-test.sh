@@ -76,7 +76,7 @@ _setup() {
 }
 _run() {
     : > "$PROMPT_F"
-    _review_lens_run_inner correctness "" "$1/art/diff.patch" "$1/art/lens-correctness.json" "$1/art" >/dev/null 2>&1 || true
+    _review_lens_run_inner correctness "" "$1/art/diff.patch" "$1/art/lens-correctness-output.json" "$1/art" >/dev/null 2>&1 || true
     P="$(cat "$PROMPT_F")"
 }
 

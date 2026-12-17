@@ -116,7 +116,7 @@ _reset
     printf 'scope: all\n' > "$TEST_TEMP_DIR/v4-scope.md"
     route_to_model() { printf '{"score":9,"findings":[]}'; }
     _l() { ZBUILD_CURRENT_STAGE=lens-red-team \
-        _review_lens_run_inner red-team "$TEST_TEMP_DIR/v4-scope.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART"; }
+        _review_lens_run_inner red-team "$TEST_TEMP_DIR/v4-scope.md" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART"; }
     _l; _l
     printf '%s\n' 'diff --git a/scripts/cfg.sh b/scripts/cfg.sh' '+x=2' > "$ART/diff.patch"
     zb_test_change_record "$ART" > /dev/null

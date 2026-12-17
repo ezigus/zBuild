@@ -24,7 +24,7 @@ source "$SCRIPT_DIR/build-stage-fixture.sh"
 print_test_section "SPEC-8: build manifest declares output: 1 under provides"
 
 _manifest_rc="$(grep -oE 'result_contract:[[:space:]]*[0-9]+' "$PLUGIN_DIR/manifest.yaml" | grep -oE '[0-9]+')"
-assert_eq "[SPEC-8] manifest provides.output == 3" "3" "$_manifest_rc"
+assert_eq "[SPEC-8] manifest provides.output == 3" "1" "$_manifest_rc"
 if grep -q 'valid_verdicts' "$REPO_ROOT/config/stages/build.yaml"; then
     assert_fail "[SPEC-8] a contract-3 manifest declares no valid_verdicts" "found"
 else

@@ -128,10 +128,10 @@ route_to_model() { printf 'x\n' >> "$CALLS"; printf '{"score":10,"findings":[]}\
 resolve_tier() { printf 'T2'; }
 printf 'diff --git a/foo.sh b/foo.sh\n+echo hi\n' > "$AD/bundle.txt"
 ( export ZBUILD_ARTIFACT_DIR="$AD" ZBUILD_STATE_DIR="$TEST_TEMP_DIR"
-  _review_lens_run_inner no-such-lens "" "$AD/bundle.txt" "$AD/lens-no-such-lens.json" "$AD" ) >/dev/null 2>&1
+  _review_lens_run_inner no-such-lens "" "$AD/bundle.txt" "$AD/lens-no-such-lens-output.json" "$AD" ) >/dev/null 2>&1
 assert_eq "[L3] no model was asked" "0" "$(grep -c . "$CALLS")"
 assert_eq "[L3] the lens ended misconfigured" "misconfigured" \
-    "$(jq -r '.disposition // .outcome // empty' "$AD/lens-no-such-lens.json" 2>/dev/null)"
+    "$(jq -r '.disposition // .outcome // empty' "$AD/lens-no-such-lens-output.json" 2>/dev/null)"
 
 # A lens name that is not a plain name is no lens: a path does not reach a file.
 # A job file where ../x would land from the lens folder: only the name check
@@ -139,17 +139,17 @@ assert_eq "[L3] the lens ended misconfigured" "misconfigured" \
 mkdir -p "$TEST_TEMP_DIR/t3/lenses"; printf 'What this lens looks for: TRAVERSAL\n' > "$TEST_TEMP_DIR/t3/x.md"
 : > "$CALLS"
 ( export ZBUILD_ARTIFACT_DIR="$AD" ZBUILD_STATE_DIR="$TEST_TEMP_DIR"; _RL_LENSES_DIR="$TEST_TEMP_DIR/t3/lenses"
-  _review_lens_run_inner "../x" "" "$AD/bundle.txt" "$AD/lens-trav.json" "$AD" ) >/dev/null 2>&1
+  _review_lens_run_inner "../x" "" "$AD/bundle.txt" "$AD/lens-trav-output.json" "$AD" ) >/dev/null 2>&1
 assert_eq "[L3] a lens named ../x asks no model" "0" "$(grep -c . "$CALLS")"
-assert_eq "[L3] ...and ends misconfigured" "misconfigured" "$(jq -r '.outcome // empty' "$AD/lens-trav.json" 2>/dev/null)"
+assert_eq "[L3] ...and ends misconfigured" "misconfigured" "$(jq -r '.outcome // empty' "$AD/lens-trav-output.json" 2>/dev/null)"
 
 # The prompt that cannot be composed: the lens reviews nothing, and says so.
 : > "$CALLS"
 ( export ZBUILD_ARTIFACT_DIR="$AD" ZBUILD_STATE_DIR="$TEST_TEMP_DIR"
   stage_prompt_compose_parts() { return 1; }
-  _review_lens_run_inner security "" "$AD/bundle.txt" "$AD/lens-nocompose.json" "$AD" ) >/dev/null 2>&1
+  _review_lens_run_inner security "" "$AD/bundle.txt" "$AD/lens-nocompose-output.json" "$AD" ) >/dev/null 2>&1
 assert_eq "[L3] a prompt that cannot be composed asks no model" "0" "$(grep -c . "$CALLS")"
-assert_eq "[L3] ...and ends misconfigured" "misconfigured" "$(jq -r '.outcome // empty' "$AD/lens-nocompose.json" 2>/dev/null)"
+assert_eq "[L3] ...and ends misconfigured" "misconfigured" "$(jq -r '.outcome // empty' "$AD/lens-nocompose-output.json" 2>/dev/null)"
 
 # ── L4 ───────────────────────────────────────────────────────────────────────
 print_test_section "L4: the lenses run as roles"

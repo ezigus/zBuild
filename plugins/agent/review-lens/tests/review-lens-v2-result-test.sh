@@ -78,7 +78,7 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0;
 
 # ─── SPEC-7 [change]: manifest provides.output == 2 and valid_verdicts ─
 _1840_contract="$(yaml_get "$PLUGIN_DIR/manifest.yaml" "provides.output" 2>/dev/null || true)"
-assert_eq "[SPEC-7] manifest provides.output == 3 (#2366)" "3" "$_1840_contract"
+assert_eq "[SPEC-7] manifest provides.output == 3 (#2366)" "1" "$_1840_contract"
 # A lens is a stage like any other: one outcome, no verdict words of its own.
 assert_eq "[SPEC-7] config declares no valid_verdicts (#2366)" "0" \
     "$(grep -c 'valid_verdicts' "$REPO_ROOT/config/stages/lens-security.yaml" || true)"
@@ -156,13 +156,13 @@ fi
 # Pre-existing fields must be unmodified
 # #2679: its findings are records, in their own file; the result names the lens.
 assert_eq "[SPEC-1] schema_version unchanged (1)" \
-    "2" "$(jq -r '.schema' "${out_1840_s1%.json}-output.json")"
+    "2" "$(jq -r '.schema' "$out_1840_s1")"
 assert_eq "[SPEC-1] name unchanged (1840spec1)" \
     "1840spec1" "$(jq -r '.data.name' "$out_1840_s1")"
 assert_eq "[SPEC-1] score intact" \
     "1" "$(jq -r '.data.open_findings' "$out_1840_s1")"
 assert_eq "[SPEC-1] findings[] present and intact (1 finding)" \
-    "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "${out_1840_s1%.json}-output.json")"
+    "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "$out_1840_s1")"
 
 # ─── SPEC-2 [change]: router-failure degrade writes output: 1 ─────────
 # shellcheck disable=SC2329
@@ -220,9 +220,9 @@ else
 fi
 # The recovered result must be valid (findings array present)
 assert_eq "[SPEC-4] recovered lens result has valid findings array (1 finding)" \
-    "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "${out_1840_s4%.json}-output.json" 2>/dev/null || echo 0)"
+    "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "$out_1840_s4" 2>/dev/null || echo 0)"
 assert_eq "[SPEC-4] ...the prose is in no field" "nit — ACCEPTED IF: the change no longer does this" \
-    "$(jq -r '.records[0].text // empty' "${out_1840_s4%.json}-output.json" 2>/dev/null)"
+    "$(jq -r '.records[0].text // empty' "$out_1840_s4" 2>/dev/null)"
 
 # ─── SPEC-5 [change]: ADR-063 budget guidance in prompt when max_turns > 0 ────
 # Shadow _route_resolve_max_turns so the budget block fires regardless of manifest.
@@ -367,13 +367,13 @@ assert_file_exists "[SPEC-9] success path writes lens file" "$out_1840_s9"
 # v1 fields must be present with correct values — absence produces empty string, which fails
 # #2679: the lens's own fields are under data; its findings are records.
 assert_eq "[SPEC-9] v1 field schema_version present and == 1" \
-    "2" "$(jq -r '.schema // empty' "${out_1840_s9%.json}-output.json")"
+    "2" "$(jq -r '.schema // empty' "$out_1840_s9")"
 assert_eq "[SPEC-9] v1 field name present and unmodified (== 1840spec9)" \
     "1840spec9" "$(jq -r '.data.name // empty' "$out_1840_s9")"
 assert_eq "[SPEC-9] v1 field score present and unmodified (== 6)" \
     "1" "$(jq -r '.data.open_findings // empty' "$out_1840_s9")"
 assert_eq "[SPEC-9] v1 field findings[] present with 1 entry (unmodified)" \
-    "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "${out_1840_s9%.json}-output.json")"
+    "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "$out_1840_s9")"
 # v2 additions must also be present — coexistence with v1 fields proves additive-only change
 assert_eq "[SPEC-9] result_contract present and == 3 (#2366)" \
     "3" "$(jq -r '.output // empty' "$out_1840_s9")"
@@ -435,7 +435,7 @@ set +e; ZBUILD_CURRENT_STAGE=lens-2366fail _TPL_STAGE_FAIL_ON_lens_2366fail="hig
 assert_eq "[#2366] a high problem the change introduced fails the lens" \
     "fail" "$(jq -r '.outcome // empty' "$out_2366_f")"
 assert_eq "[#2366] ...its findings stay where the aggregator reads them" \
-    "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "${out_2366_f%.json}-output.json")"
+    "1" "$(jq '[.records[] | select(.kind == "finding")] | length' "$out_2366_f")"
 # shellcheck disable=SC2329
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"

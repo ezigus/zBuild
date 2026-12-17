@@ -77,7 +77,7 @@ assert_contains "L1: the second ask says the reply is not in the asked form" "$_
 assert_contains "L1: the second ask names the form" "$_p2" "A record line, a field line (<field>: <value>) and a carried-on line are the only lines"
 assert_contains "L1: the second ask carries the first reply" "$_p2" "$BAD"
 assert_eq "L1: the result is built from the second reply" "pass" "$(jq -r '.outcome // empty' "$out" 2>/dev/null)"
-assert_eq "L1: the second reply's finding is kept" "1" "$(jq -r '[.records[] | select(.kind == "finding")] | length' "${out%.json}-output.json" 2>/dev/null)"
+assert_eq "L1: the second reply's finding is kept" "1" "$(jq -r '[.records[] | select(.kind == "finding")] | length' "$out" 2>/dev/null)"
 
 # ─── L2 ──────────────────────────────────────────────────────────────────────
 _rl_reset "$BAD" "$BAD"
@@ -95,7 +95,7 @@ _review_lens_run_inner "l3" "$scope_manifest" "$evidence" "$out" "$artifact_dir"
 assert_eq "L3: a reply of prose is asked again" "2" "$(_rl_calls)"
 assert_contains "L3: the second ask names the form" "$(cat "$_RQ_DIR/prompt-2.txt" 2>/dev/null)" "a record line is <id or code>: <state> — <text>"
 # Prose never reads as a clean review.
-assert_eq "L3: the result is built from the second reply" "1" "$(jq -r '[.records[] | select(.kind == "finding")] | length' "${out%.json}-output.json" 2>/dev/null)"
+assert_eq "L3: the result is built from the second reply" "1" "$(jq -r '[.records[] | select(.kind == "finding")] | length' "$out" 2>/dev/null)"
 
 # ─── L4 ──────────────────────────────────────────────────────────────────────
 _rl_reset "RC=124" "$GOOD"

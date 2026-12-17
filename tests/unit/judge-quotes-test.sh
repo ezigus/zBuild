@@ -180,11 +180,11 @@ print_test_section "Q5: a review lens quotes each finding"
         if [[ $n -eq 1 ]]; then zb_test_lens_lines "$_R1" "$2"; else zb_test_lens_lines "${_R2:-$_R1}" "$2"; fi
     }
     _lens() {
-        printf 0 > "$_N"; rm -f "$ART/lens-red-team.json" "$ART/lens-red-team-judged.json"
+        printf 0 > "$_N"; rm -f "$ART/lens-red-team-output.json" "$ART/lens-red-team-judged.json"
         zb_test_index_dir "$ART"
         _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical" ZBUILD_CURRENT_STAGE=lens-red-team \
-            _review_lens_run_inner red-team "$TEST_TEMP_DIR/q5-scope.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1 || true
-        jq -r '.outcome // "none"' "$ART/lens-red-team.json" 2>/dev/null
+            _review_lens_run_inner red-team "$TEST_TEMP_DIR/q5-scope.md" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1 || true
+        jq -r '.outcome // "none"' "$ART/lens-red-team-output.json" 2>/dev/null
     }
     _f() { printf '{"score":5,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","file":"scripts/cfg.sh","severity":"high","message":"exit code changed","introduced":true,"quote":%s}]}' "$1"; }
     _R1="$(_f '"[[ -r \"$1\" ]] || return 3"')"; _R2=""

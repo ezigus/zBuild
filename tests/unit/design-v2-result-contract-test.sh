@@ -68,7 +68,7 @@ _sc() { jq -r "$1 // \"MISSING\"" "$_F_SIDECAR" 2>/dev/null || echo MISSING; }
 _setup_fixture t1
 _design_stage_run_inner "$_F_SCOPE" "$_F_ARTIFACTS"; _rc=$?
 assert_eq "[SPEC-1] success → rc=0" "0" "$_rc"
-assert_eq "[SPEC-1] success → design-output.json result_contract=3" "3" "$(_sc .output)"
+assert_eq "[SPEC-1] success → design-output.json output=1" "1" "$(_sc .output)"
 assert_eq "[SPEC-1] success → design-output.json has no verdict field (#2366)" "MISSING" "$(_sc .verdict)"
 assert_eq "[SPEC-1] success → design-output.json outcome=pass" "pass" "$(_sc .outcome)"
 
@@ -76,7 +76,7 @@ assert_eq "[SPEC-1] success → design-output.json outcome=pass" "pass" "$(_sc .
 _assert_error_path() {   # <spec> <label> <reason> [outcome]
     local spec="$1" label="$2" want_reason="$3" want_disp="${4:-unusable}"
     assert_eq "[$spec] $label → rc=1" "1" "$_rc"
-    assert_eq "[$spec] $label → result_contract=3" "3" "$(_sc .output)"
+    assert_eq "[$spec] $label → output=1" "1" "$(_sc .output)"
     assert_eq "[$spec] $label → no verdict field (#2366)" "MISSING" "$(_sc .verdict)"
     assert_eq "[$spec] $label → outcome=$want_disp" "$want_disp" "$(_sc .outcome)"
     assert_contains "[$spec] $label → reason" "$(_sc .reason)" "$want_reason"
@@ -104,12 +104,12 @@ _setup_fixture t3; _MOCK_REPLY=""; _MOCK_ROUTER_RC=124
 _design_stage_run_inner "$_F_SCOPE" "$_F_ARTIFACTS"; _rc=$?
 assert_eq "[SPEC-3] timeout → no verdict field (#2366)" "MISSING" "$(_sc .verdict)"
 assert_eq "[SPEC-3] timeout → outcome=timed_out (#2187)" "timed_out" "$(_sc .outcome)"
-assert_eq "[SPEC-3] timeout → result_contract=3 (guard)" "3" "$(_sc .output)"
+assert_eq "[SPEC-3] timeout → output=1 (guard)" "1" "$(_sc .output)"
 _MOCK_ROUTER_RC=0
 
 # ─── SPEC-4 [change]: manifest ───────────────────────────────────────────────
 _DM="$REPO_ROOT/plugins/agent/design/manifest.yaml"
-assert_eq "[SPEC-4] manifest provides.output=3 (#2366)" "3" "$(grep -m1 'result_contract:' "$_DM" | awk '{print $2}' || true)"
+assert_eq "[SPEC-4] manifest provides.output=1 (#2366)" "1" "$(grep -m1 'result_contract:' "$_DM" | awk '{print $2}' || true)"
 if grep -q 'valid_verdicts' "$_DM" 2>/dev/null; then assert_fail "[SPEC-4] a contract-3 manifest declares no valid_verdicts" "found"
 else assert_pass "[SPEC-4] a contract-3 manifest declares no valid_verdicts"; fi
 

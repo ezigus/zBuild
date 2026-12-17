@@ -92,7 +92,7 @@ _lens() {   # <repo> — run the rules lens once; its first prompt is in $TEST_T
     zb_test_change_record "$a" > /dev/null
     ZBUILD_STAGE_BLOCKS="$b" ZBUILD_REPO_ROOT="$r" ZBUILD_CURRENT_STAGE=lens-rules \
         _TPL_STAGE_FAIL_ON_lens_rules="medium high critical" \
-        _review_lens_run_inner rules "" "$a/diff.patch" "$a/lens-rules.json" "$a" >/dev/null 2>&1
+        _review_lens_run_inner rules "" "$a/diff.patch" "$a/lens-rules-output.json" "$a" >/dev/null 2>&1
 }
 print_test_section "RL4: what the rules lens is given"
 _fixture "$TEST_TEMP_DIR/with" yes; _fixture "$TEST_TEMP_DIR/without" no

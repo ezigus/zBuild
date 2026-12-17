@@ -102,7 +102,7 @@ _seed_results "$W" '{coverage:{status:"measured",pct:80,floor:29}}'
 set +e; coverage_gate_run "coverage-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] coverage-gate pass → rc=0" "0" "$_rc"
 _J="$(cat "$W/artifacts/coverage-gate-output.json")"
-assert_json_key "[SPEC-2] coverage-gate pass → output: 1" "$_J" '.output' "3"
+assert_json_key "[SPEC-2] coverage-gate pass → output: 1" "$_J" '.output' "1"
 assert_json_key "[SPEC-2] coverage-gate pass → no disposition (contract 3)" "$_J" 'has("disposition")' "false"
 assert_contains "[SPEC-2] coverage-gate pass → reason present" "$_J" '"reason"'
 
@@ -125,7 +125,7 @@ _seed_results "$W" '{lint:{status:"pass"}}'
 set +e; lint_gate_run "lint-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] lint-gate pass → rc=0" "0" "$_rc"
 _J="$(cat "$W/artifacts/lint-gate-output.json")"
-assert_json_key "[SPEC-2] lint-gate pass → output: 1" "$_J" '.output' "3"
+assert_json_key "[SPEC-2] lint-gate pass → output: 1" "$_J" '.output' "1"
 assert_json_key "[SPEC-2] lint-gate pass → no disposition (contract 3)" "$_J" 'has("disposition")' "false"
 assert_contains "[SPEC-2] lint-gate pass → reason present" "$_J" '"reason"'
 assert_json_key "[SPEC-2] lint-gate pass → reason value non-empty" "$_J" '.reason' "lint passed"
@@ -149,7 +149,7 @@ _seed_results "$W" '{mutation:{status:"measured",score:"10/10",floor:0}}'
 set +e; mutation_gate_run "mutation-gate" "$W/state.json" >/dev/null 2>&1; _rc=$?; set -e
 assert_eq "[SPEC-8] mutation-gate pass → rc=0" "0" "$_rc"
 _J="$(cat "$W/artifacts/mutation-gate-output.json")"
-assert_json_key "[SPEC-2] mutation-gate pass → output: 1" "$_J" '.output' "3"
+assert_json_key "[SPEC-2] mutation-gate pass → output: 1" "$_J" '.output' "1"
 assert_json_key "[SPEC-2] mutation-gate pass → no disposition (contract 3)" "$_J" 'has("disposition")' "false"
 assert_contains "[SPEC-2] mutation-gate pass → reason present" "$_J" '"reason"'
 

@@ -263,7 +263,7 @@ JUDGE_REPLY="$OK2"
 _run bs5b $'BUAMND: done — not needed\nstep: DSAMND-1\n\n'"$DONE2"
 assert_eq "[BS5] a not needed with no reason: left out, never done, so the try does not pass" "no|no" \
     "$([[ "$(_outcome)" == pass ]] && echo yes || echo no)|$(jq -r '[.records[]? | select(.kind == "change" and .fields.step == "DSAMND-1" and .state == "done")] | if length > 0 then "yes" else "no" end' "$AD/build-output.json" 2>/dev/null || echo no)"
-assert_contains "[BS5] ...with a note saying why" "$(jq -r '.notes // ""' "$AD/build-output.json" 2>/dev/null)" "is done: quote the line that does it"
+assert_contains "[BS5] ...with a note saying why" "$(jq -r '.data.notes // ""' "$AD/build-output.json" 2>/dev/null)" "is done: quote the line that does it"
 assert_contains "[BS5] ...and the rest is kept: the other step's answer is judged" "$(cat "$JPROMPT" 2>/dev/null)" "release.sh"
 
 # ── BS15–BS17: a not-needed is judged ────────────────────────────────────────
@@ -462,7 +462,7 @@ print_test_section "BS26: a change to a file whose name git quotes is counted an
 _bs26() {   # <case> — run build with no steps; print "<count> <names> +<added> -<removed>"
     AD="$TEST_TEMP_DIR/bs26-$1"; mkdir -p "$AD"
     _build_stage_run_inner "" "" "$AD/diff.patch" "$AD/build-output.json" "$AD" >/dev/null 2>&1 || true
-    jq -r '"\(.files_changed | length) \(.files_changed | sort | join("|")) +\(.lines_added) -\(.lines_removed)"' "$AD/build-output.json" 2>/dev/null
+    jq -r '"\(.data.files_changed | length) \(.data.files_changed | sort | join("|")) +\(.data.lines_added) -\(.data.lines_removed)"' "$AD/build-output.json" 2>/dev/null
 }
 _e="caf$(printf '\303\251').sh"
 printf 'x\n' > "$R/$_e"; git -C "$R" add -A >/dev/null 2>&1; git -C "$R" commit -qm "a non-ASCII name" >/dev/null 2>&1

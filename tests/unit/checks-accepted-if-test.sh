@@ -84,8 +84,8 @@ print_test_section "A8: a lens finding carries accepted_if"
         quote: "guard_off() { :; }", trigger: "a template turns the guard on", introduced: true, fix: "code"} + (if $a == "" then {} else {accepted_if: $a} end)'; }
   _lens() { : > "$TEST_TEMP_DIR/lens-prompt"; rm -f "$ART"/lens-red-team*.json "$ART"/*judged*.json
       ( export ZBUILD_CURRENT_STAGE=lens-red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
-        cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" ) >/dev/null 2>&1
-      printf '%s|%s|%s|%s|%s\n' "$1" "$(jq -r .outcome "$ART/lens-red-team.json" 2>/dev/null)" \
+        cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" ) >/dev/null 2>&1
+      printf '%s|%s|%s|%s|%s\n' "$1" "$(jq -r .outcome "$ART/lens-red-team-output.json" 2>/dev/null)" \
           "$(jq -r '[.records[]? | select(.kind == "finding") | .text] | join(" || ")' "$ART/lens-red-team-output.json" 2>/dev/null)" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/lens-prompt")" \
           "$(jq -r '[.records[]? | select(.kind == "finding" and (.fields.unchecked // "") != "") | .text] | join(" || ")' "$ART/lens-red-team-output.json" 2>/dev/null)"; }
   LENS_REPLY="{\"score\":4,\"findings\":[$(_f "nothing a template sets can turn the safety check off" "GOOD-FINDING"),$(_f "" "NO-ACCEPTED-IF-FINDING")]}"; _lens A8a

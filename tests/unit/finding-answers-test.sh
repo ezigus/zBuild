@@ -115,14 +115,15 @@ printf 'diff --git a/a.sh b/a.sh\n+x=1\n' > "$ART/diff.patch"; printf 'scope: al
 zb_test_change_record "$ART" > /dev/null
 _lens() {  # <fail_on> <findings json>
     zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$TEST_TEMP_DIR/lens-prompt"; zb_test_lens_lines "{\"score\":7,\"findings\":$_FINDINGS}" "$2"; return 0; }
-    rm -f "$ART/lens-performance.json" "$ART/lens-performance-judged.json"
+    # #2754: its one output file holds its records too; a new try rewrites its verdict.
+    rm -f "$ART/lens-performance-judged.json"
     zb_test_index_dir "$ART"
     _FINDINGS="$2" _TPL_STAGE_FAIL_ON_lens_performance="$1" ZBUILD_CURRENT_STAGE=lens-performance \
-        _review_lens_run_inner performance "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-performance.json" "$ART" >/dev/null 2>&1 || true
+        _review_lens_run_inner performance "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-performance-output.json" "$ART" >/dev/null 2>&1 || true
 }
 _low='[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"x=1","file":"a.sh","category":"x","severity":"low","line":1,"message":"an extra state write a round","introduced":true,"fix":"code"}]'
 _lens "medium high critical" "$_low"
-assert_eq "[C1] a low finding does not fail the lens" "pass" "$(jq -r '.outcome' "$ART/lens-performance.json" 2>/dev/null)"
+assert_eq "[C1] a low finding does not fail the lens" "pass" "$(jq -r '.outcome' "$ART/lens-performance-output.json" 2>/dev/null)"
 export ZBUILD_CURRENT_STAGE=build   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/build/plugin.sh" 2>/dev/null
 _c1="$(zb_test_stage_shown build "$ART")"
@@ -132,7 +133,7 @@ _med='[{"accepted_if":"the change no longer does this","trigger":"a caller passe
 # A fresh lens: the test's finding codes repeat (F000), so last run's record would match it.
 mv "$ART/lens-performance-output.json" "$TEST_TEMP_DIR/c1-low-output.json"
 _lens "medium high critical" "$_med"
-assert_eq "[C1] a medium finding fails it" "fail" "$(jq -r '.outcome' "$ART/lens-performance.json")"
+assert_eq "[C1] a medium finding fails it" "fail" "$(jq -r '.outcome' "$ART/lens-performance-output.json")"
 # C3: last time's findings, with what was answered, come back to the lens.
 _c3id="$(jq -r '[.records[] | select(.kind == "finding" and .text != null and (.text | contains("two writes")))][0].id' "$ART/lens-performance-output.json")"
 # build's answer, by the records writer (zb_rec_answer, as build's take writes it).

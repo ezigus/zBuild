@@ -79,7 +79,7 @@ RL_PROMPT="$TEST_TEMP_DIR/route-prompt.txt"
 apply_scope_redaction() { cp "$1" "$2"; return 0; }
 # shellcheck disable=SC2329
 zb_test_model _t_model; _t_model() { printf 'call\n' >> "$RL_CALLS"; printf '%s' "$2" > "$RL_PROMPT"; zb_test_lens_lines '{"score":7,"findings":[]}' "$2"; return 0; }
-OUT="$ART/lens-security.json"
+OUT="$ART/lens-security-output.json"
 set +e
 ( cd "$REPO" && ZBUILD_REPO_ROOT="$REPO" _review_lens_run_inner "security" "$SCOPE" "$ART/diff.patch" "$OUT" "$ART" )
 _rc=$?

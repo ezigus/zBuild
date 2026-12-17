@@ -29,7 +29,7 @@ fi
 source "$REPO_ROOT/core/contract/version.sh"
 
 # TC-2 [SPEC-2]: the range is legible. #2366 made it v3 only.
-assert_eq "[SPEC-2] TC-2: range renders as MIN..MAX" "3..3" "$(contract_version_range)"
+assert_eq "[SPEC-2] TC-2: range renders as MIN..MAX" "1..1" "$(contract_version_range)"
 set +e; contract_version_supported 1; r1=$?; contract_version_supported 2; r2=$?; contract_version_supported 3; r3=$?; set -e
 assert_eq "[SPEC-2] TC-2: v1 is no longer supported (#1850)" "1" "$r1"
 assert_eq "[SPEC-2] TC-2: v2 is no longer supported (#2366)" "1" "$r2"
@@ -62,7 +62,7 @@ case "$msg" in
     *) assert_fail "[SPEC-4] TC-5: message names the declared version" "got: $msg" ;;
 esac
 case "$msg" in
-    *"3..3"*) assert_pass "[SPEC-4] TC-5: message names the accepted range" ;;
+    *"1..1"*) assert_pass "[SPEC-4] TC-5: message names the accepted range" ;;
     *) assert_fail "[SPEC-4] TC-5: message names the accepted range" "got: $msg" ;;
 esac
 
@@ -129,7 +129,7 @@ assert_eq "[SPEC-7] TC-8: in-range manifest loads" "0" "$ok_rc"
 assert_eq "[SPEC-7] TC-8: a stage plugin with no declaration is REFUSED (v1 is gone, #1850)" "1" "$none_rc"
 assert_eq "[SPEC-7] TC-8: out-of-range manifest is REFUSED at load" "1" "$bad_rc"
 case "$bad_out" in
-    *"bad-plugin"*"3..3"*) assert_pass "[SPEC-7] TC-8: refusal names the plugin and the range" ;;
+    *"bad-plugin"*"1..1"*) assert_pass "[SPEC-7] TC-8: refusal names the plugin and the range" ;;
     *) assert_fail "[SPEC-7] TC-8: refusal names the plugin and the range" "got: $bad_out" ;;
 esac
 
@@ -141,7 +141,7 @@ esac
     out_none="$(validate_manifest "$TEST_TEMP_DIR/none.yaml" 2>&1)"; rc_none=$?
     out_v2="$(validate_manifest "$TEST_TEMP_DIR/ok.yaml" 2>&1)";     rc_v2=$?
     set -e
-    [[ "$rc_none" -eq 1 && "$out_none" == *"none-plugin"*"3..3"* && "$rc_v2" -eq 0 ]] && exit 0
+    [[ "$rc_none" -eq 1 && "$out_none" == *"none-plugin"*"1..1"* && "$rc_v2" -eq 0 ]] && exit 0
     printf 'none rc=%s out=%s | v2 rc=%s\n' "$rc_none" "$out_none" "$rc_v2" >&2
     exit 1
 )

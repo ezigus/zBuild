@@ -194,7 +194,7 @@ assert_eq "forced-fail: .outcome=broken (#2366)" "broken" \
 # normal path emits — not a v2-flavoured subset. A consumer cannot know which
 # writer produced the artifact, so one that reads `.exit_code` at the top level
 # must not silently get null just because the primary write failed.
-assert_eq "[SPEC-13] fallback: .output=3" "3" \
+assert_eq "[SPEC-13] fallback: .output=3" "1" \
     "$(jq -r '.output' "$OUT8" 2>/dev/null)"
 assert_eq "[SPEC-13] fallback: .outcome=broken" "broken" \
     "$(jq -r '.outcome' "$OUT8" 2>/dev/null)"

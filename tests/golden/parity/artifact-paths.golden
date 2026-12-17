@@ -21,7 +21,7 @@
 ./artifacts/attempts/lens-correctness/iter-0-attempt-1/attempt.json
 ./artifacts/attempts/lens-correctness/iter-0-attempt-1/lens-correctness-output.json
 ./artifacts/attempts/lens-correctness/iter-0-attempt-1/lens-correctness-summary.md
-./artifacts/attempts/lens-correctness/iter-0-attempt-1/lens-correctness.json
+./artifacts/attempts/lens-correctness/iter-0-attempt-1/lens-correctness-output.json
 ./artifacts/attempts/persist/iter-0-attempt-1/attempt.json
 ./artifacts/attempts/persist/iter-0-attempt-1/persist-output.json
 ./artifacts/attempts/persist/iter-0-attempt-1/persist-summary.md
@@ -53,7 +53,7 @@
 ./artifacts/intake-summary.md
 ./artifacts/lens-correctness-output.json
 ./artifacts/lens-correctness-summary.md
-./artifacts/lens-correctness.json
+./artifacts/lens-correctness-output.json
 ./artifacts/notes/build.asked
 ./artifacts/notes/lens-correctness.asked
 ./artifacts/persist-output.json
@@ -84,7 +84,7 @@
 ./stage-inputs/design.json
 ./stage-inputs/hydrate.json
 ./stage-inputs/intake.json
-./stage-inputs/lens-correctness.json
+./stage-inputs/lens-correctness-output.json
 ./stage-inputs/persist.json
 ./stage-inputs/pr.json
 ./stage-inputs/release.json

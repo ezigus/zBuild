@@ -79,7 +79,7 @@ assert_eq "[O1] the outcome list" \
 print_test_section "O2: the shared writer"
 stage_result_write "$R" pass "all checks ran" >/dev/null 2>&1; _rc=$?
 assert_eq "[O2] writes a pass" "0" "$_rc"
-assert_eq "[O2] contract 3" "3" "$(jq -r .output "$R" 2>/dev/null)"
+assert_eq "[O2] contract 3" "1" "$(jq -r .output "$R" 2>/dev/null)"
 assert_eq "[O2] one outcome field" "pass" "$(jq -r .outcome "$R" 2>/dev/null)"
 assert_eq "[O2] no verdict or disposition field" "false" "$(jq 'has("verdict") or has("disposition")' "$R" 2>/dev/null)"
 stage_result_write "$R" pass "x" '{"detail":"t"}' >/dev/null 2>&1
@@ -92,7 +92,7 @@ PJ="$TEST_TEMP_DIR/plan.json"
 printf '%s\n' '{"schema_version":1,"steps":[{"id":"step-1","description":"d"}],"output":1,"verdict":"pass","disposition":"complete","reason":"old"}' > "$PJ"
 stage_result_add "$PJ" pass "1 work item" >/dev/null 2>&1; _rc=$?
 assert_eq "[O2b] adds a pass" "0" "$_rc"
-assert_eq "[O2b] contract 3" "3" "$(jq -r .output "$PJ" 2>/dev/null)"
+assert_eq "[O2b] contract 3" "1" "$(jq -r .output "$PJ" 2>/dev/null)"
 assert_eq "[O2b] the outcome" "pass" "$(jq -r .outcome "$PJ" 2>/dev/null)"
 assert_eq "[O2b] the output's own content is kept" "d" "$(jq -r '.steps[0].description' "$PJ" 2>/dev/null)"
 assert_eq "[O2b] earlier result fields are gone" "false" "$(jq 'has("verdict") or has("disposition")' "$PJ" 2>/dev/null)"

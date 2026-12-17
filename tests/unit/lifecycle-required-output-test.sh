@@ -195,7 +195,7 @@ assert_eq "[SPEC-10] 'primary: True' still counts as primary (zero-byte rejected
 # lens-<lens>.json; the scan reads that file, so a missing one fails the stage.
 LENS_PLUGIN="$REPO_ROOT/plugins/agent/review-lens"
 if [[ -f "$LENS_PLUGIN/manifest.yaml" ]]; then
-    echo '{"lens":"security"}' > "$STATE_DIR/artifacts/lens-security.json"
+    echo '{"lens":"security"}' > "$STATE_DIR/artifacts/lens-security-output.json"
     # ADR-055 §9 (#2000): the lens summary is the stage's too (lens-security,
     # ADR-078: each lens a stage with its own file).
     printf '## lens-security — pass\n\n- staged by fixture\n' \
@@ -207,7 +207,7 @@ if [[ -f "$LENS_PLUGIN/manifest.yaml" ]]; then
     assert_eq "[SPEC-8] the real lens-security stage: its outputs present, it passes" "0" "$rc"
 
     # The same stage, its artifact absent → still fails (enforcement real).
-    rm -f "$STATE_DIR/artifacts/lens-security.json"
+    rm -f "$STATE_DIR/artifacts/lens-security-output.json"
     set +e
     scan_plugin_outputs "$LENS_PLUGIN" "$STATE_FILE" lens-security 2>/dev/null
     rc=$?

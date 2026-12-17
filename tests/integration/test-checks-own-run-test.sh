@@ -171,10 +171,10 @@ assert_eq "[R8] ...and no output by topic holds either" "no|no" "$([[ -e "$A/tes
 
 # ── R9 ───────────────────────────────────────────────────────────────────────
 _run r9 "" ""
-assert_eq "[R9] setup: the run is not terminal before the records file breaks" "none" "$(jq -r '.severity // "none"' "$A/test-output.json")"
+assert_eq "[R9] setup: the run is not terminal before the records file breaks" "none" "$(jq -r '.data.severity // "none"' "$A/test-output.json")"
 printf '{"output": 1, "by": "test", "records": "x"}' > "$A/test-output.json"
 ( cd "$R" && test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
-assert_eq "[R9] a records file test cannot use fails the run as terminal" "fail|terminal" "$(jq -r '"\(.outcome)|\(.severity // "none")"' "$A/test-output.json")"
+assert_eq "[R9] a records file test cannot use fails the run as terminal" "fail|terminal" "$(jq -r '"\(.outcome)|\(.data.severity // "none")"' "$A/test-output.json")"
 assert_contains "[R9] ...saying why" "$(jq -r '.reason' "$A/test-output.json")" "test-output.json"
 _run r10 "" ""
 _test_write_result "$A/x.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" '[{"file": "tests/a-test.sh", "reason": "x", "points_at": [], "checks": [], "finished": false}]' >/dev/null 2>&1
@@ -182,7 +182,7 @@ ZBUILD_RUN_ID=r ZBUILD_STAGE_TRY=1 _test_records_write test "$A" "$A/x.json"
 mkdir -p "$TEST_TEMP_DIR/no-rules"
 ( cd "$R" && ZBUILD_RECORD_RULES="$TEST_TEMP_DIR/no-rules" bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/plugins/tool/test/plugin.sh"; test_run test "$2"' _ "$REPO_ROOT" "$S/pipeline-state.json" ) >/dev/null 2>&1
 assert_eq "[R9] records that cannot be written (rc 3) fail the run, not as terminal, saying why" "fail|none|yes" \
-    "$(jq -r '"\(.outcome)|\(.severity // "none")"' "$A/test-output.json")|$([[ "$(jq -r .reason "$A/test-output.json")" == *"test-output.json"* ]] && echo yes || echo no)"
+    "$(jq -r '"\(.outcome)|\(.data.severity // "none")"' "$A/test-output.json")|$([[ "$(jq -r .reason "$A/test-output.json")" == *"test-output.json"* ]] && echo yes || echo no)"
 
 cleanup_test_env
 print_test_results

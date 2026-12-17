@@ -91,8 +91,8 @@ zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0;
 _lens() {
     rm -f "$ART"/lens-red-team*.json; _TRY=1
     ZBUILD_CURRENT_STAGE=lens-red-team _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical" \
-        _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1
-    OUT="$(jq -r '.outcome // "MISSING"' "$ART/lens-red-team.json" 2>/dev/null)"
+        _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1
+    OUT="$(jq -r '.outcome // "MISSING"' "$ART/lens-red-team-output.json" 2>/dev/null)"
 }
 _recs() { jq -r "$1" "$ART/lens-red-team-output.json" 2>/dev/null; }
 _texts() { _recs '[.records[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed")) | "\(.fields.type) \(.text)"] | join("\n")'; }
@@ -122,7 +122,7 @@ assert_eq "[S4] ...naming the code's kind, so it reaches build" "change" "$(_rec
 assert_eq "[S4] ...saying what would confirm it" "how bash runs a TERM trap set after a builtin has started" \
     "$(_recs '[.records[] | select(.fields.type == "suspicion")][0].fields.confirm_by')"
 assert_eq "[S4] ...not proven" "false" "$(_recs '[.records[] | select(.fields.type == "suspicion")][0].fields.proven | tostring')"
-assert_eq "[S4] it is kept in its records, with no copy in its result (#2680)" "none" "$(jq -r '.data.suspected // "none"' "$ART/lens-red-team.json" 2>/dev/null)"
+assert_eq "[S4] it is kept in its records, with no copy in its result (#2680)" "none" "$(jq -r '.data.suspected // "none"' "$ART/lens-red-team-output.json" 2>/dev/null)"
 # S11–S17: rounds of one run, each a try of its own; a round keeps the lens's
 # records, as the engine does.
 _TRY=1
@@ -130,8 +130,8 @@ _round() {
     _TRY=$((_TRY + 1))
     ZBUILD_STAGE_TRY="$_TRY" ZBUILD_CURRENT_STAGE=lens-red-team \
         _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical" \
-        _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1
-    OUT="$(jq -r '.outcome // "MISSING"' "$ART/lens-red-team.json" 2>/dev/null)"
+        _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1
+    OUT="$(jq -r '.outcome // "MISSING"' "$ART/lens-red-team-output.json" 2>/dev/null)"
 }
 SUS1="$REPLY"
 CLEAN='{"score":10,"findings":[]}'
@@ -165,7 +165,7 @@ assert_contains "[S8] ...with what would confirm it" "$_sum" "what would confirm
 source "$REPO_ROOT/scripts/lib/run-open-items.sh"
 # #2680: the run's open questions read the lens's records, found through the
 # run's stages as the runner exports them.
-mkdir -p "$TEST_TEMP_DIR/oq/artifacts"; cp "$ART/lens-red-team.json" "$ART/lens-red-team-output.json" "$TEST_TEMP_DIR/oq/artifacts/"
+mkdir -p "$TEST_TEMP_DIR/oq/artifacts"; cp "$ART/lens-red-team-output.json" "$ART/lens-red-team-output.json" "$TEST_TEMP_DIR/oq/artifacts/"
 _oq="$(_flat "$(ZBUILD_INPUTS_FLOW=lens-red-team open_items_questions "$TEST_TEMP_DIR/oq")")"
 assert_contains "[S8] ...and in the run's open questions, for a person" "$_oq" \
     "a SIGTERM between the claim and its trap leaves the label behind"
@@ -173,7 +173,7 @@ assert_contains "[S8] ...saying what would confirm it" "$_oq" "what would confir
 REPLY='{"score":9,"findings":[],"unclear":[{"file":"a.sh","quote":"gh label add \"$L\"","suspicion":"the label may be missing","fix":"code"}]}'
 _lens
 assert_eq "[S5] a suspicion with nothing to confirm it is not sent on" "" "$(_texts)"
-assert_contains "[S5] ...a note says why" "$(jq -r '.data.notes // [] | join(" ")' "$ART/lens-red-team.json" 2>/dev/null)" \
+assert_contains "[S5] ...a note says why" "$(jq -r '.data.notes // [] | join(" ")' "$ART/lens-red-team-output.json" 2>/dev/null)" \
     "is a suspicion that says nothing would confirm it"
 
 print_test_section "S6: the job texts"

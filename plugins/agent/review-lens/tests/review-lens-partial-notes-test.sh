@@ -51,7 +51,7 @@ route_to_model() {
     printf 'Read plugin.sh: draft is written twice.\nNext: check the merge path.\n' > "$_np"
     return 124
 }
-out="$artifact_dir/lens-correctness.json"
+out="$artifact_dir/lens-correctness-output.json"
 # shellcheck disable=SC2030,SC2031  # each lens runs in its own subshell on purpose
 ( export ZBUILD_CURRENT_STAGE=lens-correctness
   _review_lens_run_inner "correctness" "$scope_manifest" "$evidence" "$out" "$artifact_dir" ) >/dev/null 2>&1
@@ -61,7 +61,7 @@ assert_contains "[N1] the result carries the saved notes" \
 # A second lens times out with nothing saved.
 # shellcheck disable=SC2329
 route_to_model() { return 124; }
-out2="$artifact_dir/lens-red-team.json"
+out2="$artifact_dir/lens-red-team-output.json"
 # shellcheck disable=SC2030,SC2031
 ( export ZBUILD_CURRENT_STAGE=lens-red-team
   _review_lens_run_inner "red-team" "$scope_manifest" "$evidence" "$out2" "$artifact_dir" ) >/dev/null 2>&1
@@ -78,7 +78,7 @@ assert_contains "[N7] ...and saved nothing" "$sum2" "it saved no notes"
 # N2/N3 retired with review-aggregator (#2368): each lens's own result carries its notes.
 
 # A lens stopped by a signal, with notes saved.
-out4="$artifact_dir/lens-sre.json"
+out4="$artifact_dir/lens-sre-output.json"
 _np4="$(stage_notes_path "$state" lens-sre)"; mkdir -p "${_np4%/*}"
 printf 'Read route.sh: the retry loop never resets.\n' > "$_np4"
 # shellcheck disable=SC2031  # each lens runs in its own subshell on purpose

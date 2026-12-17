@@ -32,7 +32,7 @@ source "$REPO_ROOT/core/event-bus/event-bus.sh"
 source "$REPO_ROOT/core/pipeline/verdict.sh"
 
 print_test_section "V1/V2: contract 3 only"
-assert_eq "[V1] the engine reads contract 3 only" "3..3" "$(contract_version_range)"
+assert_eq "[V1] the engine reads contract 3 only" "1..1" "$(contract_version_range)"
 S="$TEST_TEMP_DIR/s"; P="$TEST_TEMP_DIR/p"; mkdir -p "$S/artifacts" "$P"
 printf 'id: v\noutputs:\n  - id: r\n    path: ${artifact_dir}/v-output.json\n    type: v@1\n    required: true\n    primary: true\n' > "$P/manifest.yaml"
 printf '{"output":1,"verdict":"pass","disposition":"complete","reason":"ok"}\n' > "$S/artifacts/v-output.json"

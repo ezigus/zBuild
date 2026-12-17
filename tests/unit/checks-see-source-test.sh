@@ -157,7 +157,7 @@ rm -f "$P" "$P.check"
     }
     zb_test_index_dir "$ART"
     artifact_dir="$ART" ZBUILD_CURRENT_STAGE=lens-red-team _TPL_STAGE_FAIL_ON_lens_red_team="high critical" \
-        _review_lens_run_inner red-team "$TEST_TEMP_DIR/cs4/scope.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1
+        _review_lens_run_inner red-team "$TEST_TEMP_DIR/cs4/scope.md" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1
 )
 assert_contains "[CS4] the issue the change was for" "$(_against)" "$ISSUE"
 cp "$P.check" "$P" 2>/dev/null || : > "$P"

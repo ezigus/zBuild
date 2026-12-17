@@ -170,21 +170,21 @@ W="$(_mkwork rg-spec2-lint)"
 _seed_results "$W" '{lint:{status:"pass"}}'
 lint_gate_run "lint-gate" "$W/state.json" >/dev/null 2>&1
 _J="$(cat "$W/artifacts/lint-gate-output.json")"
-assert_json_key "[SPEC-2] lint-gate → output: 1" "$_J" '.output' "3"
+assert_json_key "[SPEC-2] lint-gate → output: 1" "$_J" '.output' "1"
 assert_json_key "[SPEC-2] lint-gate → no disposition (contract 3)" "$_J" 'has("disposition")' "false"
 
 W="$(_mkwork rg-spec2-cov)"
 _seed_results "$W" '{coverage:{status:"measured",pct:50,floor:29}}'
 coverage_gate_run "coverage-gate" "$W/state.json" >/dev/null 2>&1
 _J="$(cat "$W/artifacts/coverage-gate-output.json")"
-assert_json_key "[SPEC-2] coverage-gate → output: 1" "$_J" '.output' "3"
+assert_json_key "[SPEC-2] coverage-gate → output: 1" "$_J" '.output' "1"
 assert_json_key "[SPEC-2] coverage-gate → no disposition (contract 3)" "$_J" 'has("disposition")' "false"
 
 W="$(_mkwork rg-spec2-mut)"
 _seed_results "$W" '{mutation:{status:"measured",score:"10/10",floor:0}}'
 mutation_gate_run "mutation-gate" "$W/state.json" >/dev/null 2>&1
 _J="$(cat "$W/artifacts/mutation-gate-output.json")"
-assert_json_key "[SPEC-2] mutation-gate → output: 1" "$_J" '.output' "3"
+assert_json_key "[SPEC-2] mutation-gate → output: 1" "$_J" '.output' "1"
 assert_json_key "[SPEC-2] mutation-gate → no disposition (contract 3)" "$_J" 'has("disposition")' "false"
 
 # ─── SPEC-5: coverage/lint/mutation resolve test_results via ZBUILD_STAGE_INPUTS

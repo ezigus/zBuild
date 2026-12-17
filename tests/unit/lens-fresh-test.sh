@@ -83,10 +83,10 @@ route_to_model() {
 _lens() {
     rm -f "$_N" "$_P".* "$_CK"
     ZBUILD_CURRENT_STAGE=lens-red-team _TPL_STAGE_FAIL_ON_lens_red_team="high critical" \
-        _review_lens_run_inner red-team "$TEST_TEMP_DIR/scope.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1
+        _review_lens_run_inner red-team "$TEST_TEMP_DIR/scope.md" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1
     CALLS="$(cat "$_N" 2>/dev/null || echo 0)"
     CHECKS="$(wc -l < "$_CK" 2>/dev/null | tr -d ' ')"; CHECKS="${CHECKS:-0}"
-    OUT="$(jq -r '.outcome // "MISSING"' "$ART/lens-red-team.json" 2>/dev/null)"
+    OUT="$(jq -r '.outcome // "MISSING"' "$ART/lens-red-team-output.json" 2>/dev/null)"
     MSGS="$(jq -r '[.records[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed")) | .text] | join("|")' "$ART/lens-red-team-output.json" 2>/dev/null)"
     PROMPT="$(cat "$_P.1" 2>/dev/null)"
 }

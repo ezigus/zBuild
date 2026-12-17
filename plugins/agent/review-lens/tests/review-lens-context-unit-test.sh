@@ -81,10 +81,10 @@ export ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/stage-inputs/review-lens.json"
 
 # A restored previous review of this lens, which must NOT be shown to it (C6).
 RESTORED="$TEST_TEMP_DIR/restored"; mkdir -p "$RESTORED"
-printf '{"score":2,"findings":[{"message":"PRIOR-REVIEW-MARKER"}]}\n' > "$RESTORED/lens-correctness.json"
+printf '{"score":2,"findings":[{"message":"PRIOR-REVIEW-MARKER"}]}\n' > "$RESTORED/lens-correctness-output.json"
 export ZBUILD_RESTORED_ARTIFACTS_DIR="$RESTORED"
 
-_review_lens_run_inner correctness "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-correctness.json" "$ART" >/dev/null 2>&1 || true
+_review_lens_run_inner correctness "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-correctness-output.json" "$ART" >/dev/null 2>&1 || true
 P="$(cat "$PROMPT_F" 2>/dev/null || true)"
 
 print_test_section "C1–C4: what the lens is given"
@@ -133,7 +133,7 @@ _rl_planned_section() {
     awk '/^## THE PLANNED SCOPE/{on=1; print; next} on && /^## /{exit} on{print}' <<< "$1"
 }
 : > "$PROMPT_F"
-_review_lens_run_inner scope "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-scope.json" "$ART" >/dev/null 2>&1 || true
+_review_lens_run_inner scope "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-scope-output.json" "$ART" >/dev/null 2>&1 || true
 _P12="$(cat "$PROMPT_F" 2>/dev/null || true)"
 if [[ -z "$_P12" ]]; then
     assert_fail "[C12] the scope lens ran" "no prompt captured"
@@ -173,7 +173,7 @@ done <<< "$_c13_lenses"
 
 print_test_section "C10: introduced survives the lens's own result file"
 zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines '{"score":7,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"changed","file":"a.sh","category":"x","severity":"medium","line":3,"message":"OLD-BEHAVIOUR","introduced":false},{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"changed","file":"b.sh","category":"y","severity":"low","line":5,"message":"NEW-THING","introduced":true}]}' "$2"; return 0; }
-_review_lens_run_inner red-team "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1 || true
+_review_lens_run_inner red-team "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1 || true
 assert_eq "[C10] the lens's result keeps introduced:false" "false" \
     "$(jq -r '[.records[] | select(.text | startswith("OLD-BEHAVIOUR")) | .fields.introduced][0] | tostring' "$ART/lens-red-team-output.json" 2>/dev/null || true)"
 
