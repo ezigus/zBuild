@@ -85,7 +85,7 @@ _clean_env=(env -u ZBUILD_TEST_PARALLEL_JOBS -u ZBUILD_SERIAL_TESTS -u ZBUILD_TE
 
 # A repository shaped like this one: its own scripts/, two unit tests, git.
 R="$T/repo"
-mkdir -p "$R/tests/unit" "$R/plugins" && cp -R "$REPO_ROOT/scripts" "$R/"
+mkdir -p "$R/tests/unit" "$R/plugins" "$R/config" && cp -R "$REPO_ROOT/scripts" "$R/" && cp "$REPO_ROOT/config/required-software.txt" "$R/config/"
 for _n in x y; do printf '#!/usr/bin/env bash\nexit 0\n' > "$R/tests/unit/$_n-test.sh"; done
 git -C "$R" init -q && git -C "$R" add -A && git -C "$R" -c user.email=t@t -c user.name=t commit -qm base
 R="$(cd "$R" && pwd)"

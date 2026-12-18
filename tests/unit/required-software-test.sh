@@ -149,7 +149,11 @@ if [[ -f "$LIST" ]]; then
     # is reached, and bash counts as installed.
     _out="$(env -i HOME="$TEST_TEMP_DIR/home-inst" ZBUILD_HOME="$TEST_TEMP_DIR/zbh" ZBUILD_INSTALL_DIR="$TEST_TEMP_DIR/zbbin" PATH="$_pw" /bin/bash "$REPO_ROOT/install.sh" 2>&1)"
     assert_contains "[R3] install.sh under the system's bash reaches the list" "$_out" "$(_field "$(_line_of flock)" "$_os_col")"
-    assert_not_contains "[R3] ...and a Bash 5 on PATH counts as installed" "$_out" "$(_field "$(_line_of bash)" "$_os_col")"
+    if grep -qF -- "$(_field "$(_line_of bash)" "$_os_col")" <<< "$_out"; then
+        assert_fail "[R3] ...and a Bash 5 on PATH counts as installed" "bash was named missing: $_out"
+    else
+        assert_pass "[R3] ...and a Bash 5 on PATH counts as installed"
+    fi
 fi
 
 # ─── R4 ──────────────────────────────────────────────────────────────────────

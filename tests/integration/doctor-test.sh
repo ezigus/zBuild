@@ -84,6 +84,14 @@ assert_contains "TC-1: output contains 'passed'" "$out" "passed"
 # Build a PATH that includes essential system dirs but NOT any location where real claude lives.
 # $TEST_TEMP_DIR/bin is first (our mocks); /usr/bin and /bin have bash/sed/grep but not claude.
 _SAFE_PATH="$TEST_TEMP_DIR/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+# zbuild stops first when a program of config/required-software.txt is missing
+# (ADR-023 §3): those stay reachable, so it is claude alone that is missing.
+while IFS=$'\t' read -r _p _; do
+    [[ -z "$_p" || "$_p" == \#* ]] && continue
+    for _a in ${_p//|/ }; do
+        [[ -e "$TEST_TEMP_DIR/bin/$_a" ]] || { _w="$(command -v "$_a" 2>/dev/null)" && ln -s "$_w" "$TEST_TEMP_DIR/bin/$_a"; } || true
+    done
+done < "$REPO_ROOT/config/required-software.txt"
 rm -f "$TEST_TEMP_DIR/bin/claude"
 set +e
 out="$(PATH="$_SAFE_PATH" zbuild doctor 2>&1)"

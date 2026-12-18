@@ -8,8 +8,8 @@
 # H4     a gtimeout that rejects `-k` → TERM-only bound
 # H5     `none` asks for a TERM-only bound: no `-k`, and no probe is spent on it
 # H6     the `-k` probe runs once per process
-# H7     no binary at all → empty bound, rc 0 (the caller runs unbounded — never
-#        skips the command)
+# H7     no binary at all → the bound still names timeout: a command is never run
+#        unbounded (ADR-023 §3: timeout is required, checked at start)
 # C1-C2  the contract-lib snapshot carries the helper: the closure lists it, and
 #        acceptance-block.sh loaded from a snapshot defines the helper (the first
 #        dogfood of #1752 graded itself vacuously when it did not)
@@ -99,7 +99,7 @@ assert_eq "[H6] the second call still binds" "gtimeout -k 2 6" "$_twice"
 assert_eq "[H6] the -k probe ran once in the process" "1" \
     "$(/usr/bin/grep -c -- '^-k 1 1 ' "$GT_LOG" || true)"
 
-assert_eq "[H7] neither binary → empty bound, rc 0" "rc=0 argv=" "$(_bound "$FARM" 33)"
+assert_eq "[H7] neither binary → the bound is not dropped" "rc=0 argv=timeout 33" "$(_bound "$FARM" 33)"
 
 print_test_section "C: the contract-lib snapshot carries the helper"
 # shellcheck source=/dev/null
