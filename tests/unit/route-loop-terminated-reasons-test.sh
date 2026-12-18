@@ -33,8 +33,8 @@ _classify_sh="$REPO_ROOT/scripts/lib/router-rc-classify.sh"
 # Step 1: collect all concrete string values assigned to
 # _ROUTE_LOOP_TERMINATED_REASON in route.sh (the loop and its signal handler).
 # Match only double-quoted concrete identifiers (not empty string, not vars).
-_route_reasons="$(grep -oE '_ROUTE_LOOP_TERMINATED_REASON="[a-z_]+"' \
-    "$_route_sh" | \
+_route_reasons="$(grep -hoE '_ROUTE_LOOP_TERMINATED_REASON="[a-z_]+"' \
+    "$_route_sh" "$REPO_ROOT"/core/router/route-*.sh | \
     sed 's/.*="\([^"]*\)"/\1/' | \
     grep -v '^$' | \
     sort -u)"
@@ -88,7 +88,7 @@ _comment_tokens="$(awk '
         next
     }
     in_block { in_block=0; exit }
-' "$_route_sh" | grep -oE '[a-z][a-z_]+' | sort -u)"
+' "$_route_sh" "$REPO_ROOT"/core/router/route-*.sh | grep -oE '[a-z][a-z_]+' | sort -u)"
 
 # Then: the set of concrete reason values equals exactly the set of tokens on
 # the _ROUTE_LOOP_TERMINATED_REASON comment line in route.sh.
