@@ -14,7 +14,7 @@ The pipeline workflow installs the engine from `main`, cloned outside the worksp
 
 ### §3 — Required software, from one list
 
-What zbuild needs installed is one list, `config/required-software.txt`: each line a program (or alternatives, any one of which will do), why zbuild needs it, and how to install it on macOS and on Linux. Changing what zbuild requires means editing that list and nothing else. zbuild checks the list once, at start, before any work, and a missing program stops it, naming every missing one, why it is needed and how to install it on this system; the check starts no process. `install.sh` checks and installs from the same list, and so does CI's macOS setup. No code asks at run time whether a listed program is installed and carries on without it.
+What zbuild needs installed is one list, `config/required-software.txt`: each line a program (or alternatives, any one of which will do), why zbuild needs it, and how to install it on macOS and on Linux. Changing what zbuild requires means editing that list and nothing else. zbuild checks the list once, at start, before any work, and a missing program stops it, naming every missing one, why it is needed and how to install it on this system; zbuild's check starts no process. `install.sh` checks and installs from the same list before anything else (on a clean Mac it runs under Bash 3.2), `scripts/install-remote.sh` checks it once the release is downloaded, the test runner checks it before any test, and CI's macOS setup installs from it. No code asks at run time whether a listed program is installed and carries on without it.
 
 ## Why
 
@@ -24,4 +24,4 @@ An engine that runs from the tree it is changing grades its own work. A lock tha
 
 - §1 → `tests/integration/install-copy-flow-test.sh`; `tests/unit/installer-test.sh`; `tests/integration/zbuild-version-subcommand-test.sh`; `tests/integration/zbuild-upgrade-subcommand-test.sh`
 - §2 → `tests/integration/deliver-job-workflow-test.sh`
-- §3 → `tests/unit/required-software-test.sh` R1–R5; `scripts/lib/lint-required-software.sh`
+- §3 → `tests/unit/required-software-test.sh` R1–R5; `tests/unit/installer-test.sh` TC-10; `scripts/lib/lint-required-software.sh`

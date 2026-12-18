@@ -7,21 +7,24 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=scripts/lib/helpers.sh
-source "$SCRIPT_DIR/scripts/lib/helpers.sh"
-
-info "zBuild installer"
 
 # ─── Prereqs (ADR-023 §3) ───────────────────────────────────────────────────
-# One list, config/required-software.txt. On macOS with Homebrew, what is
-# missing is installed first; then nothing is installed unless all of it is here.
+# One list, config/required-software.txt, checked before anything else: on a
+# clean Mac this runs under Bash 3.2. With Homebrew, what is missing is
+# installed first; then nothing is installed unless all of it is here.
 # shellcheck source=scripts/lib/required-software.sh
 source "$SCRIPT_DIR/scripts/lib/required-software.sh"
 zb_required_software_install || true
 if ! zb_required_software_check; then
-    error "Install the software above and re-run ./install.sh"
+    echo "Install the software above and re-run ./install.sh" >&2
     exit 1
 fi
+# The rest needs Bash 5, which the check found on PATH.
+(( BASH_VERSINFO[0] >= 5 )) || exec bash "$SCRIPT_DIR/install.sh" "$@"
+# shellcheck source=scripts/lib/helpers.sh
+source "$SCRIPT_DIR/scripts/lib/helpers.sh"
+
+info "zBuild installer"
 success "required software: all found (bash $BASH_VERSION)"
 
 # ─── Resolve install locations ──────────────────────────────────────────────

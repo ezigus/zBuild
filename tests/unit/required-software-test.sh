@@ -69,6 +69,11 @@ _path_without() {
         seen[$b]=1; uniq+=("$f")
     done
     ln -s "${uniq[@]}" "$d/" 2>/dev/null
+    # gh and claude reach the network: stand-ins that refuse (ADR-012).
+    for b in gh claude; do
+        [[ "$hide" == *"|$b|"* ]] && continue
+        rm -f "$d/$b"; printf '#!/bin/sh\nexit 1\n' > "$d/$b"; chmod +x "$d/$b"
+    done
     printf '%s' "$d"
 }
 
@@ -87,7 +92,7 @@ if [[ -f "$LIST" ]]; then
         assert_contains "[R2] ...naming $_hide" "$_out" "$_hide"
         assert_contains "[R2] ...why it is needed" "$_out" "$(_field "$_line" 2)"
         assert_contains "[R2] ...and how to install it on this OS" "$_out" "$(_field "$_line" "$_os_col")"
-        assert_file_not_exists "[R2] ...before any work: no run was started" "$_home/.zbuild/state/runs"
+        assert_file_not_exists "[R2] ...before any work: nothing written under ~/.zbuild" "$_home/.zbuild"
     done
     _pw="$(_path_without 'flock|jq')"
     _out="$(cd "$TEST_TEMP_DIR" && env -i HOME="$TEST_TEMP_DIR/home-two" PATH="$_pw" "$_real_bash" "$REPO_ROOT/scripts/zbuild" pipeline start --issue 90000001 2>&1)"
@@ -98,6 +103,31 @@ if [[ -f "$LIST" ]]; then
     assert_contains "[R2] ...naming jq and how to install it" "$_out" "$(_field "$(_line_of jq)" "$_os_col")"
     _out="$(env -i HOME="$TEST_TEMP_DIR" PATH="$(_path_without flock)" "$_real_bash" "$REPO_ROOT/scripts/zbuild" --version 2>&1)"; _rc=$?
     assert_eq "[R2] --version still answers without it" "0" "$_rc"
+    _out="$(cd "$REPO_ROOT" && env -i HOME="$TEST_TEMP_DIR" PATH="$(_path_without 'timeout|gtimeout')" "$_real_bash" scripts/run-tests.sh --unit 2>&1)"; _rc=$?
+    assert_eq "[R2] the test runner without timeout stops too (rc 1)" "1" "$_rc"
+    assert_contains "[R2] ...naming it and how to install it" "$_out" "$(_field "$(_line_of 'timeout|gtimeout')" "$_os_col")"
+    # The list cannot be read: the check fails, never passes on nothing.
+    _fx2="$TEST_TEMP_DIR/nolist/scripts/lib"; mkdir -p "$_fx2"; cp "$REPO_ROOT/scripts/lib/required-software.sh" "$_fx2/"
+    _out="$(cd "$_fx2" && "$_real_bash" required-software.sh 2>&1)"; _rc=$?
+    assert_eq "[R2] a list that cannot be read fails the check (rc 1)" "1" "$_rc"
+    assert_contains "[R2] ...saying so" "$_out" "required-software.txt"
+fi
+
+# ─── R3b: installing from the list ───────────────────────────────────────────
+# brew is an outside program: a fake on PATH notes each call.
+print_test_section "R3b: the installer installs what is missing, from the list"
+if [[ -f "$LIST" ]]; then
+    _mac_flock="$(_field "$(_line_of flock)" 3)"
+    _pw="$(_path_without flock)"; _fb="$TEST_TEMP_DIR/fake-brew"; mkdir -p "$_fb"
+    printf '#!/bin/sh\necho "$*" >> "%s/calls"\n' "$_fb" > "$_fb/brew"; chmod +x "$_fb/brew"
+    if [[ "$OSTYPE" == darwin* ]]; then
+        env -i HOME="$TEST_TEMP_DIR" PATH="$_fb:$_pw" "$_real_bash" "$REPO_ROOT/scripts/lib/required-software.sh" --install >/dev/null 2>&1
+        assert_eq "[R3b] brew is asked for the list's macOS command for flock" "${_mac_flock#brew }" \
+            "$(cat "$_fb/calls" 2>/dev/null)"
+    fi
+    _out="$(env -i HOME="$TEST_TEMP_DIR/home-lx" ZBUILD_HOME="$TEST_TEMP_DIR/zbh2" ZBUILD_INSTALL_DIR="$TEST_TEMP_DIR/zbbin2" PATH="$_pw" "$_real_bash" "$REPO_ROOT/install.sh" 2>&1)"
+    _n="$(grep -c 'needs software that is not installed' <<< "$_out")"
+    assert_eq "[R3b] install.sh names what is missing once" "1" "$_n"
 fi
 
 # ─── R3 ──────────────────────────────────────────────────────────────────────
@@ -108,6 +138,11 @@ if [[ -f "$LIST" ]]; then
     assert_eq "[R3] install.sh without flock refuses (rc 1)" "1" "$_rc"
     assert_contains "[R3] ...naming it and how to install it on this OS" "$_out" "$(_field "$(_line_of flock)" "$_os_col")"
     assert_file_not_exists "[R3] ...and installs nothing" "$TEST_TEMP_DIR/zbbin/zbuild"
+    # Run by the system's bash (3.2 on a clean Mac) with Bash 5 on PATH: the list
+    # is reached, and bash counts as installed.
+    _out="$(env -i HOME="$TEST_TEMP_DIR/home-inst" ZBUILD_HOME="$TEST_TEMP_DIR/zbh" ZBUILD_INSTALL_DIR="$TEST_TEMP_DIR/zbbin" PATH="$_pw" /bin/bash "$REPO_ROOT/install.sh" 2>&1)"
+    assert_contains "[R3] install.sh under the system's bash reaches the list" "$_out" "$(_field "$(_line_of flock)" "$_os_col")"
+    assert_not_contains "[R3] ...and a Bash 5 on PATH counts as installed" "$_out" "$(_field "$(_line_of bash)" "$_os_col")"
 fi
 
 # ─── R4 ──────────────────────────────────────────────────────────────────────

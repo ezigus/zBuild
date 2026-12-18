@@ -5,25 +5,31 @@
 #
 # Runs under Bash 3.2 too: CI's macOS setup and install.sh call it before Bash 5
 # is installed. So no namerefs, no associative arrays, no ${v,,}. It starts no
-# process: `command -v` is a builtin.
+# process under Bash 5: `command -v` is a builtin.
 
 [[ -n "${_ZB_REQSW_LOADED:-}" ]] && return 0
 _ZB_REQSW_LOADED=1
 
-_ZB_REQSW_LIST="$(cd "${BASH_SOURCE[0]%/*}/../.." 2>/dev/null && pwd)/config/required-software.txt"
+_ZB_REQSW_DIR="${BASH_SOURCE[0]%/*}"
+[[ "$_ZB_REQSW_DIR" == "${BASH_SOURCE[0]}" ]] && _ZB_REQSW_DIR=.
+_ZB_REQSW_LIST="$_ZB_REQSW_DIR/../../config/required-software.txt"
 
 # zb_required_software_missing — sets _ZB_REQSW_MISSING to the list's lines
-# for programs not installed, one a line. Bash counts as installed when the shell
-# running this is Bash 5 or later.
+# for programs not installed, one a line; returns 1 when the list cannot be read.
+# Bash counts as installed when the shell running this, or the bash on PATH
+# (asked only when this one is older), is Bash 5 or later.
 zb_required_software_missing() {
     local list="$_ZB_REQSW_LIST" line p alt found
     _ZB_REQSW_MISSING=""
+    [[ -r "$list" ]] || return 1
     while IFS= read -r line || [[ -n "$line" ]]; do
         case "$line" in ''|'#'*) continue ;; esac
         p="${line%%$'\t'*}"
         found=""
         if [[ "$p" == bash ]]; then
-            (( BASH_VERSINFO[0] >= 5 )) && found=1
+            if (( BASH_VERSINFO[0] >= 5 )); then found=1
+            elif [[ "$(bash -c 'echo "${BASH_VERSINFO[0]}"' 2>/dev/null)" -ge 5 ]] 2>/dev/null; then found=1
+            fi
         else
             for alt in ${p//|/ }; do
                 if command -v "$alt" >/dev/null 2>&1; then found=1; break; fi
@@ -37,7 +43,10 @@ zb_required_software_missing() {
 # otherwise names every missing program, why, and how to install it here, and
 # returns 1.
 zb_required_software_check() {
-    zb_required_software_missing
+    if ! zb_required_software_missing; then
+        printf 'zbuild cannot read its list of required software: %s\n' "$_ZB_REQSW_LIST" >&2
+        return 1
+    fi
     [[ -z "$_ZB_REQSW_MISSING" ]] && return 0
     local line p why mac lin how
     printf 'zbuild needs software that is not installed:\n' >&2
@@ -57,13 +66,12 @@ zb_required_software_gate() {
 }
 
 # zb_required_software_install — on macOS with Homebrew, runs the install
-# command of each missing program; elsewhere, says what to install. Returns 1
-# when something could not be installed here.
+# command of each missing program. Returns 1 when something could not be
+# installed here; the check that follows says what.
 zb_required_software_install() {
-    zb_required_software_missing
+    zb_required_software_missing || return 1
     [[ -z "$_ZB_REQSW_MISSING" ]] && return 0
-    case "$OSTYPE" in darwin*) ;; *) zb_required_software_check; return 1 ;; esac
-    command -v brew >/dev/null 2>&1 || { zb_required_software_check; return 1; }
+    [[ "$OSTYPE" == darwin* ]] && command -v brew >/dev/null 2>&1 || return 1
     local p why mac lin rc=0
     while IFS=$'\t' read -r p why mac lin; do
         [[ -z "$p" ]] && continue
@@ -75,7 +83,7 @@ zb_required_software_install() {
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
     case "${1:-}" in
-        --install) zb_required_software_install; exit $? ;;
+        --install) zb_required_software_install; zb_required_software_check; exit $? ;;
         *)         zb_required_software_check; exit $? ;;
     esac
 fi

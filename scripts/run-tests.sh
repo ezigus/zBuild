@@ -29,6 +29,7 @@ _RT_FILE_TIMEOUT="${ZBUILD_TEST_FILE_TIMEOUT:-480}"
 # bound instead of failing the suite.
 # The binary and the -k probe come from the shared helper (#1752).
 _RT_KILL_GRACE="${ZBUILD_TEST_KILL_GRACE:-10}"
+source "$SCRIPT_DIR/lib/required-software.sh"; zb_required_software_check || exit 1  # ADR-023 §3
 # shellcheck source=./lib/timeout-cmd.sh
 source "$SCRIPT_DIR/lib/timeout-cmd.sh"
 _rt_tout=()

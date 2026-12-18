@@ -133,16 +133,21 @@ assert_eq "[SPEC-8] $_b" "1" "$_n"
 
 print_test_section "SPEC-9: a live holder's lock is never broken"
 S9="$TEST_TEMP_DIR/s9"; mkdir -p "$S9/artifacts"
-# A holder takes the record's lock, as _runner_record_report does, and says so.
-flock "$S9/.stage-reports.flock" -c "printf held > '$S9/held'; exec sleep 600" & _live=$!
+# A holder takes the record's lock, as _runner_record_report does, says so, and
+# lets go only when told (no clock: it reads a fifo).
+mkfifo "$S9/release"
+flock "$S9/.stage-reports.flock" -c "printf held > '$S9/held'; read -r _ < '$S9/release'" & _live=$!
 wait_for_event "$S9/held" held 600 0.05 || assert_fail "[SPEC-9] the holder took the lock" "no marker"
-# While it lives, a record waits for it: bounded, it gives up with nothing merged.
-_tc=(timeout); command -v gtimeout >/dev/null 2>&1 && _tc=(gtimeout)
-"${_tc[@]}" 2 bash -c 'source "$1"; source "$2"; _runner_record_report "$3" m0 "{\"owned_files\":[\"z.sh\"]}"' _ \
-    "$REPO_ROOT/scripts/lib/helpers.sh" "$REPO_ROOT/core/pipeline/runner-report.sh" "$S9"; _rc=$?
-assert_eq "[SPEC-9] a lock whose holder is alive is not broken: the record waits" "124" "$_rc"
-assert_eq "[SPEC-9] ...and merges nothing under it" "" \
+# While it holds, a record waits for it: nothing is merged under it.
+( _runner_record_report "$S9" m0 '{"owned_files":["z.sh"]}' ) & _rec=$!
+# A bounded wait for a merge that must not come (a broken lock merges at once).
+assert_eq "[SPEC-9] a lock whose holder is alive is not broken: nothing merged under it" "no" \
+    "$(wait_for_event "$S9/artifacts/stage-reports.json" z.sh 40 0.05 && echo merged || echo no)"
+printf 'go\n' > "$S9/release"; wait "$_live" 2>/dev/null; wait "$_rec"
+assert_eq "[SPEC-9] ...the record waits, and lands once the holder lets go" "z.sh" \
     "$(jq -r '.owned_files.m0[0] // empty' "$S9/artifacts/stage-reports.json" 2>/dev/null)"
+flock "$S9/.stage-reports.flock" -c "printf held > '$S9/held2'; exec sleep 600" & _live=$!
+wait_for_event "$S9/held2" held 600 0.05 || assert_fail "[SPEC-9] the second holder took the lock" "no marker"
 # Its holder dies: the kernel frees the lock, and the record goes through.
 zb_test_kill_tree "$_live"; wait "$_live" 2>/dev/null
 _runner_record_report "$S9" m1 '{"owned_files":["a.sh"]}'

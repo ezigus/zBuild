@@ -38,6 +38,16 @@ for _b in mkdir cp tar ln rm mktemp bash touch gzip gunzip; do
     _bp="$(/usr/bin/which "$_b" 2>/dev/null || true)"
     [[ -n "$_bp" ]] && ln -sf "$_bp" "$_sys_path/$_b"
 done
+# The rest of the required software (ADR-023 §3), as this host has it; git, jq
+# and gh are stand-ins below.
+while IFS=$'\t' read -r _p _; do
+    [[ -z "$_p" || "$_p" == \#* ]] && continue
+    for _b in ${_p//|/ }; do
+        case "$_b" in git|jq|gh|bash) continue ;; esac
+        _bp="$(/usr/bin/which "$_b" 2>/dev/null || true)"
+        [[ -n "$_bp" ]] && ln -sf "$_bp" "$_sys_path/$_b"
+    done
+done < "$REPO_ROOT/config/required-software.txt"
 unset _b _bp
 
 # Installer subprocess PATH: mock tools shadow checked prereqs; sysbin provides
@@ -70,6 +80,10 @@ _make_mock_tarball() {
     mkdir -p "$top/scripts"
     printf '#!/usr/bin/env bash\necho "zbuild 0.1.0"\n' > "$top/scripts/zbuild"
     chmod +x "$top/scripts/zbuild"
+    # A release carries the list and its check (ADR-023 §3).
+    mkdir -p "$top/scripts/lib" "$top/config"
+    cp "$REPO_ROOT/scripts/lib/required-software.sh" "$top/scripts/lib/"
+    cp "$REPO_ROOT/config/required-software.txt" "$top/config/"
     # Archive the top/ dir so paths in tarball are top/scripts/zbuild;
     # --strip-components=1 removes 'top/' leaving scripts/zbuild.
     tar -czf "$dest" -C "$staging" top
@@ -178,6 +192,7 @@ output="$(_run_installer 2>&1)"
 rc=$?
 set -e
 assert_eq "TC-4: missing git exits 1" "1" "$rc"
+assert_contains "TC-4: ...naming git and how to install it, from the list" "$output" "git — "
 # Restore git mock
 cat > "$_mock_path/git" <<'EOF'
 #!/usr/bin/env bash
@@ -267,6 +282,9 @@ fi
 exit 0
 ZBEOF
 chmod +x "$doctor_staging/top/scripts/zbuild"
+mkdir -p "$doctor_staging/top/scripts/lib" "$doctor_staging/top/config"
+cp "$REPO_ROOT/scripts/lib/required-software.sh" "$doctor_staging/top/scripts/lib/"
+cp "$REPO_ROOT/config/required-software.txt" "$doctor_staging/top/config/"
 tar -czf "$TEST_TEMP_DIR/mock-doctor.tar.gz" -C "$doctor_staging" top
 
 _write_curl_mock "$TEST_TEMP_DIR/mock-doctor.tar.gz"
@@ -287,8 +305,8 @@ fi
 # Restore standard curl mock
 _write_curl_mock "$TEST_TEMP_DIR/mock-zbuild.tar.gz"
 
-# ─── TC-10: gh missing → warns but does not exit 1 ──────────────────────────
-print_test_section "TC-10: gh missing → only a warning, not a hard failure"
+# ─── TC-10: gh missing → refused, like the rest of the list (ADR-023 §3) ────
+print_test_section "TC-10: gh missing → refused, naming it"
 rm -f "$_mock_path/gh"
 set +e
 output="$(_run_installer \
@@ -297,12 +315,8 @@ output="$(_run_installer \
     2>&1)"
 rc=$?
 set -e
-assert_eq "TC-10: missing gh still exits 0" "0" "$rc"
-if grep -qi "gh" <<< "$output"; then
-    assert_pass "TC-10: gh warning present in output"
-else
-    assert_fail "TC-10: gh warning present in output" "no mention of gh in output"
-fi
+assert_eq "TC-10: missing gh exits 1" "1" "$rc"
+assert_contains "TC-10: ...naming gh and how to install it, from the list" "$output" "gh — "
 # Restore gh mock
 cat > "$_mock_path/gh" <<'EOF'
 #!/usr/bin/env bash
