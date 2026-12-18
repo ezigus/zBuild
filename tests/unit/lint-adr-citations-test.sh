@@ -70,7 +70,7 @@ assert_eq "[C7] ...outside the tests it is" "1" "$rc"
 _cite scripts/a.sh "# ${A}090 §1"; _lint
 assert_eq "[C7] ...but ${A}090 is" "1" "$rc"
 
-for _form in "§2, §9" "§1–§9" "§1/§9"; do
+for _form in "§2, §9" "§1–§9" "§1/§9" "§1 §9"; do
     _cite scripts/a.sh "# ${A}001 $_form"; _lint
     assert_eq "[C8] a later section that does not exist fails: $_form" "1" "$rc"
     assert_contains "[C8] ...named" "$out" "${A}001 §9"

@@ -186,7 +186,7 @@ assert_eq "[F4] a value that is not JSON is refused, said plainly" "1|yes" "$_rc
 zb_rec_field "$F" test TELOCK-2 files '{"id": "X", "kind": "finding"}' 2> "$T/f4h.err"; _rc=$?
 assert_eq "[F4] a field shaped like a record is refused" "1" "$_rc"
 zb_rec_field "$F" test TELOCK-2 files '["a", NaN]' 2> "$T/f4i.err"; _rc=$?
-assert_eq "[F4] a number JSON cannot keep is refused, never stored as null" "1|null" "$_rc|$(_get "$F" TELOCK-2 '.fields.files')"
+assert_eq "[F4] a number JSON cannot keep, in a list field, is refused — the list never stored as null" "1|null" "$_rc|$(_get "$F" TELOCK-2 '.fields.files')"
 _deep="$(jq -cn 'reduce range(65) as $i ("x"; [.])')"
 zb_rec_field "$F" test TELOCK-2 files "$_deep" 2> "$T/f4j.err"; _rc=$?
 assert_eq "[F4] a value nested past 64 levels is refused" "1|yes" "$_rc|$(_yes grep -q 'nested more than 64 levels' "$T/f4j.err")"

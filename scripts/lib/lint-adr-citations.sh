@@ -28,7 +28,7 @@ done
 
 bad=0 seen=0 rc=0
 # A citation and every section after it in a list or range: §4, §6 · §4–§8 · §4/§6.
-hits="$(git -C "$ROOT" grep -noE 'ADR-[0-9]{3}( §[0-9]+[a-z]?((, | and |/|–|-)§[0-9]+[a-z]?)*)?' -- . \
+hits="$(git -C "$ROOT" grep -noE 'ADR-[0-9]{3}( §[0-9]+[a-z]?((, | and |/|–|-| )§[0-9]+[a-z]?)*)?' -- . \
     ':!legacy-DoNotUse' ':!docs/audits' ':!CHANGELOG.md' 2>/dev/null)" || rc=$?
 # git grep exits 1 when nothing matches; anything else is a failure, never a pass.
 (( rc <= 1 )) || { echo "lint-adr-citations: git grep failed (rc $rc) in $ROOT" >&2; exit 1; }
@@ -43,7 +43,7 @@ wrapped="$(_grep -z -n -A1 -E 'ADR-[0-9]{3}[[:space:]]*$')" || exit 1
 malformed="$(_grep -noE $'ADR-[0-9]{3}(§| § | §§|, §| §[0-9]+[a-z]?[–-][0-9]| section [0-9]|\xc2\xa0)')" || exit 1
 while IFS=$'\001' read -r f n t; do
     [[ -n "$f" && -n "$n" ]] || continue
-    if [[ "$f" == "${pf:-}" && "$n" == "$(( ${pn:-0} + 1 ))" && "$t" =~ ^[[:space:]#/*-]*(§[0-9]+[a-z]?((, | and |/|–|-)§[0-9]+[a-z]?)*) ]]; then
+    if [[ "$f" == "${pf:-}" && "$n" == "$(( ${pn:-0} + 1 ))" && "$t" =~ ^[[:space:]#/*-]*(§[0-9]+[a-z]?((, | and |/|–|-| )§[0-9]+[a-z]?)*) ]]; then
         hits+=$'\n'"$pf:$pn:${pt##*[!A-Z0-9-]} ${BASH_REMATCH[1]}"
     fi
     pf="" pn="" pt=""

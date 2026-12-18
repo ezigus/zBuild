@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/design-writes-as-it-goes-test.sh — design writes its own output as
-# it goes and does not do build's job (#2376, ADR-067 §2 §9, ADR-021).
+# it goes and does not do build's job (#2376, ADR-067 §2, ADR-069 §3, ADR-021).
 #
 # Why: in the #1801 and #1944 reruns (2026-10-13) design ran 61 then 31
 # minutes in both runs and wrote no design.md. On #1801 its notes were a

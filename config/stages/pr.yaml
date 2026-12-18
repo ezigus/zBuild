@@ -23,7 +23,7 @@ outputs:
     type: pr-url.txt@1
     format: text
     required: false   # written only when a PR is open (an address, ADR-077)
-  # #2754 (ADR-054 §5, ADR-077, ADR-054): the stage's one output file —
+  # #2754 (ADR-054 §5, ADR-077): the stage's one output file —
   # its verdict first, then its records. Its primary output.
   - id: pr_output
     description: "the stage's verdict"
