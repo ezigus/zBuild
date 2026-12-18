@@ -3,8 +3,8 @@
 #
 # The runner names no stage (ADR-067 §3): the missing/empty-template fallback,
 # formerly a hardcoded `active_stages=(intake security-lens output)` roster, is
-# FAIL-CLOSED. (The post-intake --scope merge this file also guarded, SPEC-1a and
-# SPEC-2a-c, is gone with --scope: ADR-069 §2.)
+# FAIL-CLOSED, and nothing in it is keyed on a stage name. (The post-intake --scope
+# merge this file also guarded, SPEC-2a-c, is gone with --scope: ADR-069 §2.)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -29,6 +29,11 @@ _ZB_ID="$(zb_test_issue)"
 
 # ─── SPEC-1: the mechanic names no stage for these behaviors ─────────────────
 mapfile -t _rn_parts < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/runner.sh)
+if grep -qE '"\$stage"[[:space:]]*==[[:space:]]*"intake"' "${_rn_parts[@]}"; then
+    assert_fail "SPEC-1a: the runner keys nothing on the stage name 'intake'" "found == \"intake\""
+else
+    assert_pass "SPEC-1a: the runner keys nothing on the stage name 'intake'"
+fi
 if grep -qE 'active_stages=\(intake' "${_rn_parts[@]}"; then
     assert_fail "SPEC-1b: runner.sh has no hardcoded built-in stage roster" "found active_stages=(intake ...)"
 else
