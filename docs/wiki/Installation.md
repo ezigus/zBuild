@@ -1,6 +1,6 @@
 # Installation
 
-This page gets zBuild onto your machine. The process takes about five minutes: install a few standard tools, clone the repo, and run one script.
+zBuild is a command-line tool that takes a GitHub issue and builds the change it asks for. This page gets it onto your machine in about five minutes: install a few standard tools, clone the repository, and run one script.
 
 ## What you need first
 
@@ -13,6 +13,8 @@ brew install bash git jq gh rsync flock coreutils
 # Linux (Debian / Ubuntu)
 sudo apt install bash git jq gh rsync util-linux
 ```
+
+zBuild also needs the [Claude Code](https://claude.com/claude-code) command-line tool, `claude`, signed in, for its model calls, and `gh` signed in to GitHub (`gh auth login`).
 
 **macOS note:** macOS ships with an old version of Bash (3.2) at `/bin/bash`. zBuild requires Bash 5 or later — the `brew install bash` command above installs it at `/usr/local/bin/bash` (Intel) or `/opt/homebrew/bin/bash` (Apple Silicon). The installer will warn you if it finds the wrong version.
 

@@ -1,6 +1,6 @@
 # Release Model
 
-This page explains how zBuild versions its releases — what the version numbers mean, how they're generated automatically, and how you can plug in a different versioning scheme if the default doesn't fit your workflow.
+zBuild is a command-line tool that takes a GitHub issue and builds the change it asks for. This page explains how zBuild's own releases are numbered and cut — what the four numbers in a version mean, how they are worked out, and how a repository can use a different scheme.
 
 ---
 
@@ -10,7 +10,7 @@ zBuild versions look like `1.0.2.13` — four numbers separated by dots. Here's 
 
 | Part | Plain meaning | Technical detail |
 |---|---|---|
-| **`A.B`** (first two) | Which major milestone ("initiative") the release belongs to. Increments when a new initiative ships; resets C and D. | Anchored by the latest `vA.B.0.0` tag. Currently **`1.0`**. |
+| **`A.B`** (first two) | Which major milestone ("initiative") the release belongs to. Increments when a new initiative ships; resets C and D. | Anchored by the latest `vA.B.0.0` tag. Currently **`1.2`**. |
 | **`C`** (third) | How many releases have been cut since the current milestone started. | Count of release tags under this `A.B`. |
 | **`D`** (fourth) | How many GitHub issues have been closed since the current milestone started — a progress indicator. | Issues closed since the anchor tag. |
 
@@ -20,23 +20,17 @@ The version is **never set by hand**. It's computed automatically from git tags 
 
 ---
 
-## The current stable release: 1.0.0
+## Releases so far
 
-The `1.0.0` release covers phases 0, 0.5, and 1 — the core engine, safety primitives, the plugin system, stage-agnostic pipeline mechanics, models-as-data routing, the single install path, and the review/gate model.
-
-See [`CHANGELOG.md`](https://github.com/ezigus/zBuild/blob/main/CHANGELOG.md) and [Releases](https://github.com/ezigus/zBuild/releases) for the full history.
+`v1.0.0`, `v1.1.0.0` and `v1.2.0.0`. See [`CHANGELOG.md`](https://github.com/ezigus/zBuild/blob/main/CHANGELOG.md) and [Releases](https://github.com/ezigus/zBuild/releases) for what each holds.
 
 ---
 
-## What's coming in Initiative 1.1
+## How a release is cut
 
-Release automation is tracked under [#1362](https://github.com/ezigus/zBuild/issues/1362):
+`zbuild release` works out the version, writes the release notes and `CHANGELOG.md`, stamps `VERSION`, tags it and publishes the GitHub release, through one flow: a branch, a pull request, then the release. With no cadence flag it cuts a `--minor` release.
 
-- **Versioning foundation / `compute_version`** (#873) — the model described on this page
-- **`zbuild release` command** (#1355) and the release generator (#874 REL-B)
-- **Signed tarball** (#875 REL-C), CI release workflow (#877 REL-D), docs-as-release (#876 REL-E)
-- **Release cadence** (#1357 REL-F) — **implemented**. Default: **every Monday at 09:00 UTC** via `.github/workflows/zbuild-release-scheduled.yml`. Day-of-week is configurable by editing the cron expression's 5th field (e.g. `1` = Monday, `5` = Friday). The release is **skipped automatically** when no issues have closed since the last release (`--skip-if-no-issues`). A `workflow_dispatch` input enables on-demand dry runs.
-- **Docs automation** (#1356), **vision-document standard** (#1358)
+A scheduled workflow, `.github/workflows/zbuild-release-scheduled.yml`, starts that same flow **every Monday at 09:00 UTC**; edit the cron expression's fifth field to change the day. It skips the release when no issue has closed since the last one.
 
 ---
 

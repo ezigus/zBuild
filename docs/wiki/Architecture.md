@@ -1,90 +1,84 @@
 # Architecture
 
-zBuild is a pipeline engine: you give it a GitHub issue, and it works through a sequence of steps — planning, designing, coding, testing, reviewing — and opens a pull request. The engine itself is intentionally small; every step is handled by a **plugin** (a self-contained module) that the engine loads at startup. This page explains how those pieces fit together.
+zBuild takes a GitHub issue and builds the change it asks for. It has four layers: a **template** says which jobs a run has and in what order; each job is a **stage**; each stage runs the code of a **plugin**; and the **engine** runs the template, following the same rules for every stage. This page shows how those pieces fit together.
 
-The authoritative deep-dive is [`docs/ARCHITECTURE.md`](https://github.com/ezigus/zBuild/blob/main/docs/ARCHITECTURE.md). This page is an orientation.
+The full reference is [`docs/ARCHITECTURE.md`](https://github.com/ezigus/zBuild/blob/main/docs/ARCHITECTURE.md) and the decisions in [`docs/adr/`](https://github.com/ezigus/zBuild/tree/main/docs/adr). This page is an orientation.
 
-## System view
+## The four layers
 
-```
-CLI (scripts/zbuild)
-      │
-      ▼
-core engine ── event bus (JSONL)
-      │        redaction chokepoint
-      │        router (models as data)
-      │        state / resume
-      ▼
-plugins  (agent · tool · recovery · orchestrator · claim-coordinator · daemon)
-```
+| Layer | What it holds | Where |
+|---|---|---|
+| Template | Which stages a run has, in what order, in which loops, and each stage's limits. | `config/templates/` |
+| Stage | One job: what it sees, what it creates, which plugin it runs. | `config/stages/<stage>.yaml` |
+| Plugin | The code a stage runs. | `plugins/` |
+| Engine | The rules every layer follows. | `core/`, `scripts/` |
 
-- **CLI** — the `zbuild` command you type. It parses your request and hands it to the runner.
-- **Core engine** — a small set of shared services every plugin depends on (event bus, redaction, model router, state storage, scope enforcement, and locks). It does not implement any pipeline logic itself.
-- **Plugins** — where all the work happens. Each pipeline stage is a plugin. Templates compose plugins into a run.
+The engine knows no stage by name. It runs what the template says, reads each stage's file to know what to expect from it, and decides what happens next from what the stages wrote down.
 
-## Where things live
+## Records: how stages talk
 
-| Directory | What's in it |
-|---|---|
-| `core/` | Engine primitives (event bus, redaction, router, state, locks). |
-| `plugins/` | One subdirectory per plugin. |
-| `config/` | `models.json`, `event-schema.json`, `templates/`. |
-| `scripts/` | The `zbuild` CLI and shared bash libraries. |
-| `docs/` | VISION, ARCHITECTURE, KEEPERS, ADRs. |
-| `legacy-DoNotUse/` | Frozen upstream reference — do not run, not zBuild code. |
+Every statement a stage makes is a **record**, of one of six kinds: `issue-text`, `requirement`, `design-part`, `test`, `change` and `finding`. Only the stage that made a record changes it. Other stages that see its kind state their status on it: it **holds**, or they raise a **finding** — a problem, meant for the stage that can fix it.
+
+A record is **done** when every stage that sees its kind has stated its status since its latest change, and no finding about it is open. A loop goes round while something open waits on one of its stages. The run succeeds when every record is done.
 
 ## How a run flows
 
 ```
 zbuild pipeline start --issue 42
-  → load template
+  → read the template, and the stage file of every stage in it
+  → bring back this issue's earlier work
   → for each stage:
-      resolve plugin (role-then-id)
-      → assemble prompt (through redaction)
-      → run plugin
-      → emit events + write artifacts
-      → gate verdict: advance / loop / route-back
-  → pr
+      give it every earlier stage's latest output, and the records it sees
+      → run it, under its time limit
+      → check its one output file, its records, and where it wrote
+  → decide from the records: next stage, another round, or the end
+  → at the end, on every exit: release, persist
 ```
+
+## Where things live
+
+| Directory | What's in it |
+|---|---|
+| `core/` | The engine: runner, loops, records, router, redaction, events, state. |
+| `plugins/` | One directory per plugin. |
+| `config/` | Templates, stage files, record kinds (`records/`), `models.json`, `event-schema.json`. |
+| `scripts/` | The `zbuild` command and shared libraries. |
+| `docs/` | ARCHITECTURE, KEEPERS, ADRs, this wiki. |
+| `legacy-DoNotUse/` | A frozen reference copy of the project zBuild came from. Not zBuild code. |
 
 ---
 
-## Advanced — engine internals and ADR references (newcomers can skip)
+## Advanced — engine services and decisions (newcomers can skip)
 
-This section is for contributors and operators who need to understand or modify the engine. It assumes familiarity with the plugin contract and pipeline mechanics.
+### Engine services
 
-### Core services
+- **Router** ([[mechanics/router-models-as-data]]) — every model call goes through it. It picks a model by tier (T0–T4) from `config/models.json`; code never names a model (ADR-003).
+- **Redaction** ([[mechanics/redaction-chokepoint]]) — every prompt sent to a model passes through one redaction step first (ADR-004). What a tool returns to the model during a call is not redacted; private paths are kept from the model by its read and edit permissions.
+- **Events** ([[mechanics/event-bus]]) — every action is an event in the run's `events.jsonl`.
+- **State and resume** ([[mechanics/state-and-resume]]) — state is written atomically; a run that was cut off carries on where it stopped, and an issue's work is saved to its state branch, `zbuild/state/issue-<n>` (ADR-021, ADR-059).
+- **Write boundary** ([[mechanics/write-boundary]]) — after every stage, the engine checks it wrote only where it may (ADR-058 §3).
 
-- **[[mechanics/event-bus]]** — all engine activity is recorded as events in a JSONL file. Plugins emit events; the engine reacts to them. Every `pipeline.*`, `stage.*`, `plugin.*`, `model.*`, `cycle.*`, and `redaction.*` event is here.
-- **[[mechanics/redaction-chokepoint]]** — all text sent to a model passes through a single chokepoint that applies scope redaction (ADR-004). A plugin that calls a model directly is a contract violation.
-- **[[mechanics/router-models-as-data|router]]** — model selection is data, not code. The router reads `config/models.json` and selects a model by tier (T0–T4). Code never references model names. (ADR-003.)
-- **[[mechanics/state-and-resume]]** — run state is written atomically per stage. A `latest` symlink always points at the newest run. Interrupted runs are resumable from the last completed stage. (ADR-021.)
-- **Scope + locks** — scope governance (ADR-069) controls which files a plugin may touch. The locked-state guard (SPEC-G) prevents two live runs from overwriting each other's state.
+### What a stage is given
 
-### Plugin resolution
+The engine gives every stage every earlier stage's latest output, its own included, through an index in `$ZBUILD_STAGE_INPUTS`. A stage finds what it needs by what an output contains, never by another stage's name. A stage that calls a model writes three parts of its prompt; the engine adds three of its own (ADR-067).
 
-Templates name **stages**. Each stage's file (`config/stages/<stage>.yaml`) names the plugin it runs (`runs:`), so you can swap a stage's code by editing its stage file, not the template; two stages may run one plugin (ADR-054).
+### What a stage gives back
 
-### Gates and convergence
+Every stage writes one output file, `<stage>-output.json`, on every exit path: its outcome, a reason a person can read, its data, then its records. It exits 0 or 1. Its outcome is shown to people; the engine decides what runs next from the records (ADR-054, ADR-021).
 
-Mechanical [[mechanics/gates]] produce pass/fail verdicts. Cycles are bounded and converge via [[mechanics/convergence]] (`exit_when`, `on_max`). The [[mechanics/aggregators|gate-aggregator]] is the sole merge-blocker. Review lenses are advisory. Loops nest instead of jumping back: every stage sees every finding and says in its own output what it did about it; a loop goes round until it passes or its rounds run out ([[mechanics/finding-answers]], ADR-068).
-
-### Formal decisions
-
-All architectural decisions are recorded in [`docs/adr/`](https://github.com/ezigus/zBuild/tree/main/docs/adr).
-
-User-relevant ADRs:
+### Decisions
 
 | ADR | Topic |
 |---|---|
-| ADR-054 | Plugin contract |
-| ADR-003 | Models as data |
-| ADR-004 | Redaction chokepoint |
-| ADR-005 | Claim coordinator |
-| ADR-021 | Resume / atomic state |
-| ADR-011 | Platform support |
-| ADR-027, ADR-067 | Per-repo overrides |
-| ADR-023 | Install isolation |
-| ADR-069 | Scope governance |
-| ADR-069, ADR-021 | Gates and route-back |
-| ADR-054 | Stage-agnostic mechanics |
+| ADR-021 | Runs: loops, maps, retries, resume |
+| ADR-027 | Templates |
+| ADR-054 | Stages and plugins |
+| ADR-067 | What a stage is shown |
+| ADR-068 | Findings |
+| ADR-069 | What each stage does |
+| ADR-077 | Records |
+| ADR-003, ADR-004 | Model calls; redaction |
+| ADR-011, ADR-005 | Backends and platforms; claims |
+| ADR-023, ADR-048 | Install and CI; releases |
+| ADR-058, ADR-059 | Write boundary; issue and run state |
+| ADR-064, ADR-065 | Showing people; limits and cost |

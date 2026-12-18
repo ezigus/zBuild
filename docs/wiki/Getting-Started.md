@@ -1,60 +1,68 @@
 # Getting Started
 
-zBuild runs a task (like fixing a bug or adding a feature) through a *pipeline* — a fixed series of steps (plan, build, test, review, open PR) that runs the same way every time. This page walks you through your first two runs: a safe preview with no side effects, then a real run against a GitHub issue.
+zBuild takes a GitHub issue and builds the change it asks for, through the same series of steps every time: list the requirements, design the change, write the tests, write the code, run the tests, review it, then merge it or open a pull request. This page walks you through your first runs.
 
-Before you begin, complete [[Installation]] and make sure you are inside a git repository you want zBuild to work on.
+Before you begin, complete [[Installation]], and work inside a git repository whose issues live on GitHub.
 
-## Step 1: Try a dry run
+## Step 1: Write the vision
 
-A *dry run* exercises the full pipeline without writing any code or opening a pull request. It is the safest way to see what zBuild would do.
+zBuild reads `.zbuild/vision.md` — what the project is for — before it starts any run, a dry run included. Create it once:
+
+```bash
+zbuild vision init
+```
+
+## Step 2: Try a dry run
+
+A *dry run* goes through the pipeline without changing files or branches — a safe way to see what zBuild would do.
 
 ```bash
 zbuild pipeline start --goal "Add an e2e test for the checkout flow" --dry-run
 ```
 
-What happens:
-- zBuild loads a *template* (a file that defines the pipeline steps; the default is `simple`) and walks through each *stage* (one named step in the pipeline).
-- Progress is recorded as a stream of events. To watch them live, run `zbuild --attach <run_id>` in a second terminal, or read the file directly at `~/.zbuild/state/runs/<run_id>/events.jsonl`.
+zBuild loads a *template* (the file that lists the steps; the default is `simple`) and prints each *stage* (one step) and the plugin that runs it. Nothing runs and no run is made.
 
-## Step 2: Run from a GitHub issue
-
-Point zBuild at an issue number and it will plan, build, test, review, and open a pull request automatically:
+## Step 3: Run an issue
 
 ```bash
 zbuild pipeline start --issue 42
 ```
 
+zBuild posts a status comment on the issue and keeps it up to date: which stage is running, what each one found, and what is still open. When it ends, the change is merged or its pull request is open — or the comment says what is left. To watch it live, run `zbuild --attach <run_id>` in a second terminal.
+
 Useful flags:
-- `--scope src/payment --scope tests/` — restrict which files the run may touch (the flag is repeatable).
-- `--platform-override <p>` — override automatic platform detection.
-- `--no-resume` — start a fresh run instead of continuing an interrupted one.
 
-## Step 3: Resume an interrupted run
+- `--scope src/payment --scope tests/` — name the paths the run is about (repeatable). It does not stop the run writing elsewhere.
+- `--no-resume` — start a new run instead of carrying on the last one.
 
-If a run stops partway through, zBuild can pick up where it left off:
+## Step 4: Answer a question
+
+When the issue is unclear, zBuild stops and its status comment says what it needs to know. Answer by **editing the issue's text** — zBuild reads the issue's title and body, never comments — then run it again:
 
 ```bash
-zbuild --resume-latest            # resume the most recent run
-zbuild --resume <run_id>          # resume a specific run
-zbuild pipeline status            # show what would resume and from which stage
+zbuild pipeline start --issue 42
 ```
 
-## Step 4: Inspect a running pipeline
+The new run keeps the earlier run's work and judges again only what your edit changed.
+
+## Step 5: Resume a run that was cut off
 
 ```bash
-zbuild status                     # overall pipeline status
-zbuild --attach <run_id>          # live-tail events for a running pipeline
+zbuild pipeline status            # what would resume, and from which stage
+zbuild --resume-latest            # resume the newest run
+zbuild --resume <run_id>          # resume a given run
 ```
 
 ---
 
 Where to go next:
-- **[[Configuration]]** — choose AI models and templates, set per-repo overrides.
-- **[[Pipeline-and-Stages]]** — understand what happens at each stage.
-- **[[CLI-Reference]]** — every command and flag in one place.
 
-## Advanced: what happens inside each stage
+- **[[Configuration]]** — models, templates, per-repository settings.
+- **[[Pipeline-and-Stages]]** — what each stage does.
+- **[[CLI-Reference]]** — every command and flag.
 
-*Newcomers can skip this section — it covers engine internals you won't need until you're customising pipelines.*
+## Advanced: what happens inside a stage
 
-Each stage's AI calls pass through the [redaction chokepoint](mechanics/redaction-chokepoint) before reaching the model, stripping secrets and sensitive paths. Events are written as newline-delimited JSON to `events.jsonl` and can be replayed or diffed for debugging.
+*Newcomers can skip this section.*
+
+Each stage gets every earlier stage's latest output and writes one output file of its own, with its records. Every prompt it sends to a model passes through the [[mechanics/redaction-chokepoint]] first. Every action is an event in the run folder's `events.jsonl` (see [[Troubleshooting]]).
