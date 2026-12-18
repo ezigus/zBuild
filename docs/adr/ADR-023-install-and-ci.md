@@ -24,4 +24,4 @@ An engine that runs from the tree it is changing grades its own work. A lock tha
 
 - §1 → `tests/integration/install-copy-flow-test.sh`; `tests/unit/installer-test.sh`; `tests/integration/zbuild-version-subcommand-test.sh`; `tests/integration/zbuild-upgrade-subcommand-test.sh`
 - §2 → `tests/integration/deliver-job-workflow-test.sh`
-- §3 → `tests/unit/required-software-test.sh` R1–R5; `tests/unit/installer-test.sh` TC-10; `scripts/lib/lint-required-software.sh`
+- §3 → `tests/unit/required-software-test.sh` R1–R5; `tests/unit/installer-test.sh` TC-10; `scripts/lib/lint-required-software.sh`; `tests/integration/core-router-route-test.sh` (claude_binary_missing)
