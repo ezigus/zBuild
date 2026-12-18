@@ -44,6 +44,8 @@ mkdir -p "$_fake_root/scripts" "$_fake_root/core/pipeline"
 
 # Real scripts/lib (helpers, test-helpers, compat, etc.)
 ln -sf "$REPO_ROOT/scripts/lib" "$_fake_root/scripts/lib"
+# ...and the CLI's command parts beside it (scripts/cli)
+ln -sf "$REPO_ROOT/scripts/cli" "$_fake_root/scripts/cli"
 
 # Stub runner: dump the three MCP env vars, then exit 0.
 cat > "$_fake_root/core/pipeline/runner.sh" <<'RUNNER'
