@@ -36,7 +36,7 @@ The engine owns every retry, bounded by the stage's `retry:` in the template (de
 
 ### §6 — Running an issue again
 
-- **Resume** carries on the same run: by itself for a run that was cut off (interrupted, or in progress and less than a day old); only when asked for one aborted or timed out (`--resume`, `--force`). Its outputs are put back from the issue's state branch before the first stage runs; a stage or loop it finished is not run again (its output must be there, or the run stops); a loop carries on at its round.
+- **Resume** carries on the same run: by itself for a run that was cut off (interrupted, or in progress and less than a day old); only when asked for one aborted or timed out (`--resume`, `--force`). Its outputs are put back from the issue's state branch before the first stage runs; a stage or loop it finished is not run again (its output must be there, or the run stops); a loop carries on at its round. The run it carries on is found through `latest` only in the run's own issue or goal folder of this repository (issue numbers are per repository, and every goal run's issue is 0); a start naming neither issue nor goal carries on this repository's latest run. A run is found by its id among this repository's runs.
 - **`--from-stage <stage>`** starts at that stage; every stage before it must have its output, and every loop it enters starts at round 1.
 - **A new run** (after a run that ended, or `--no-resume`) has its own run id and runs every stage again, each shown every earlier stage's latest output whichever run wrote it, so records, open findings and answers carry on.
 - Either way a record done in an earlier run stays done until it changes.

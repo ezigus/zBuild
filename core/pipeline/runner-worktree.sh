@@ -270,7 +270,7 @@ _runner_latest_run_dir_v() {
         [[ "$_rlr_dir" == "$_rlr_r"/* ]] && { _rlr_ok=1; break; }
     done
     if [[ -z "$_rlr_ok" ]]; then
-        warn "auto-resume: latest points to another issue's, goal's or repository's run — ignored"
+        warn "auto-resume: latest points outside this run's own folder — ignored"
         return 0
     fi
     [[ -f "$_rlr_dir/pipeline-state.json" ]] && _rlr="$_rlr_dir"
