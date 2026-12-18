@@ -384,7 +384,7 @@ _pr_stage_run_inner() {
             _pr_delivery_write_result "$artifacts_dir" pass "PR opened by pr-open: ${_po_url:-url not reported}" "$_po_url" "" pr
             emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=pr-open"
             stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "pass" \
-                "opened the pull request" "- pr: ${_po_url:-none}"
+                "delivered the change: opened the pull request" "- pr: ${_po_url:-none}"
             return 0
         fi
     fi
