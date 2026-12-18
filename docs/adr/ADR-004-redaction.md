@@ -14,11 +14,11 @@ A private path — the engine's list in `config/private-paths.txt` (`.zbuild/sec
 
 ### §3 — Private files cannot be opened either
 
-Every model call is denied reading and editing a private path, by deny rules the router merges into the call's permissions. A call that has a shell (it runs commands, or its git reads files) is given the list in its tool hook, and the hook refuses a command that names a private file, saying which: by its path from the repository root (`./`, `..` and the repository's own prefix aside), or by a wildcard that matches a name of the entry's form or a file in a private folder. The hook sees the command, not the files the command opens: a command that reads a whole folder (`grep -r`, a bare `*`), changes folder first, or builds a name as it runs, is not caught.
+Every model call is denied reading and editing a private path, by deny rules the router merges into the call's permissions. The model's command line obeys the same rules: a shell command that reads a private file (`cat .env`) is refused by them as the Read tool is, on the file's real path (measured, `core/router/permissions.sh` P10).
 
 ### §4 — No secret leaves in a web search
 
-A call's tool hook refuses a web search query or fetched address that holds text that looks like a secret value (`scripts/lib/secret-patterns.sh`, the one definition), and tells the model why. A web search or fetch that names a private file is not refused.
+A call's tool hook refuses a web search query or fetched address that holds text that looks like a secret value (`scripts/lib/secret-patterns.sh`, the one definition), and tells the model why. Naming a private file is not refused.
 
 ### §5 — What it reports
 
@@ -32,6 +32,6 @@ A secret sent to a model is published. Making redaction part of the call means n
 
 - §1 → `tests/unit/redaction-chokepoint-test.sh`; `tests/integration/router-precondition-test.sh`
 - §2 → `tests/unit/private-paths-test.sh` P1, P2, P3, P5; `tests/e2e/redaction-edge-cases-test.sh`; `tests/unit/route-cli-redaction-test.sh` T1
-- §3 → `tests/unit/private-paths-test.sh` P4; `tests/unit/router-permissions-deny-test.sh`; `tests/unit/call-hook-test.sh` G10
+- §3 → `tests/unit/private-paths-test.sh` P4; `tests/unit/router-permissions-deny-test.sh`
 - §4 → `tests/unit/call-hook-test.sh` G1, G4
 - §5 → `tests/unit/core-redaction-test.sh`

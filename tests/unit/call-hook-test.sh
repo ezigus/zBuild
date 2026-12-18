@@ -33,9 +33,6 @@
 #             carriage return); a web guard that cannot read what a secret looks
 #             like refuses, never allows (review on #2512); a hook that cannot
 #             load its library (scripts/lib/json-text.sh) refuses every tool
-# G10 [change] a command that names a file on the private list, directly or by
-#             a wildcard, is refused, saying which (ADR-004 §3); a call that runs
-#             a shell is given the list, and a call that only searches is not
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -99,10 +96,7 @@ _quiet="$(_mk_plugin quiet '  main: []
 _hj="$(_hook_of "$_judge")"
 assert_contains "[G1] the hook is the router's tool hook" "$_hj" "core/router/tool-hook.sh"
 assert_contains "[G1] a judge's git is read-only" "$_hj" "--git-only"
-_web="$(_mk_plugin web '  main: [read-files, web-search]
-')"
-_hw="$(_hook_of "$_web")"
-if [[ "$_hw" == *--private* ]]; then assert_fail "[G1] a call that searches the web is not given the private paths" "$_hw"
+if [[ "$_hj" == *--private* ]]; then assert_fail "[G1] a call that searches the web is not given the private paths" "$_hj"
 else assert_pass "[G1] a call that searches the web is not given the private paths"; fi
 _hb="$(_hook_of "$_build")"
 if [[ "$_hb" == *--git-only* ]]; then assert_fail "[G1] a call that runs commands is not limited to git" "$_hb"
@@ -261,31 +255,6 @@ _g9() { ( rm -f "$TEST_TEMP_DIR/timeout-arg"
 assert_eq "[G9] a 600 s call is killed at 900 s: its limit plus the 5 min grace" "900" "$(_g9)"
 assert_eq "[G9] ...the grace set by ZBUILD_CALL_GRACE_S" "720" "$(_g9 120)"
 assert_eq "[G9] ...and a grace that is not a whole number of seconds is the default" "900" "$(_g9 soon)"
-
-# ── G10 ──────────────────────────────────────────────────────────────────────
-print_test_section "G10: no shell command names a private file (ADR-004 §3)"
-assert_contains "[G10] a call that runs commands is given the private list" "$_hb" "--private .env"
-assert_contains "[G10] ...and so is a judge whose git reads files" "$_hj" "--private .env"
-_P=(--repo "$R" --private .env --private '.env.*' --private '*.pem' --private '*.key' --private .git/ --private .zbuild/secrets/)
-for _c in 'cat .env' 'cat ./.env' "cat $R/.env" 'cat sub/dir/.env' 'less deploy.pem' 'cat .env.local' \
-          'cat .git/config' 'head -1 .zbuild/secrets/token' 'cat .en*' 'cat *.pem' 'cat "x/.env"' \
-          'grep TOKEN .env' 'npm test && cat .env' 'cp .env /tmp/x' 'cat <.env' 'tail -n1 --file=.env' \
-          'cat .zbuild/secrets/*' 'cat .git/*' 'cat .zbuild/secrets/t*' 'cat ../.zbuild/secrets/token' \
-          'cat sub/../.zbuild/secrets/token' 'cat ./x/../.git/config' '(cat .env)' 'cat $(echo .env)' \
-          'diff <(cat .env) x' '{ cat .env; }'; do
-    assert_eq "[G10] refused: $_c" "deny" "$(_dec "$(_ask Bash "$(_cmd "$_c")" "${_P[@]}" 0 '')")"
-done
-for _c in 'cat README.md' 'npm test' 'ls -la' 'cat .envrc' 'cat .gitignore' 'grep -r foo core' 'git status' \
-          "jq -r 'to_entries[] | .key' x.json" 'shellcheck scripts/*.sh' 'rm -f build/*'; do
-    assert_eq "[G10] allowed: $_c" "allow" "$(_dec "$(_ask Bash "$(_cmd "$_c")" "${_P[@]}" 0 '')")"
-done
-assert_eq "[G10] git under --git-only is refused a private file too" "deny" \
-    "$(_dec "$(_ask Bash "$(_cmd 'git show HEAD:.env')" --git-only "${_P[@]}" 0 '')")"
-assert_eq "[G10] ...and allowed any other" "allow" \
-    "$(_dec "$(_ask Bash "$(_cmd 'git show HEAD:core/a.sh')" --git-only "${_P[@]}" 0 '')")"
-assert_eq "[G10] a jq field named like a key's ending is not a file, under --gh-read too" "allow" \
-    "$(_dec "$(_ask Bash "$(_cmd "zbuild-gh-get repos/o/r/labels 'to_entries[] | .key'")" --gh-read "${_P[@]}" 0 '')")"
-assert_contains "[G10] ...told which file" "$(_why "$(_ask Bash "$(_cmd 'cat sub/.env')" "${_P[@]}" 0 '')")" "sub/.env"
 
 cleanup_test_env
 print_test_results

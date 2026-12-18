@@ -32,12 +32,6 @@
 #                        file in the copy of the code from before the change
 #                        (ADR-067 §7); files in the test folders and the copy
 #                        stay readable
-#   --private <pattern>  (ADR-004 §3) a shell command that names a file on the
-#                        private list, directly or by a wildcard, is refused;
-#                        with --repo, a path in the repository is read from its
-#                        root. The hook sees the command, not the files it
-#                        opens: a whole folder read (grep -r, a bare *) or a
-#                        name built at run time is not caught
 # And always: a subagent asked for by its own model is refused — it runs on the
 # call's model (ADR-003); a web search or fetch holding text that looks like a
 # secret is refused (ADR-004).
@@ -52,7 +46,7 @@
 # guard reads.
 
 git_only=0 gh_read=0 secret_dir="" code_copy="" repo="" done_word="" time_limit="" turn_limit=""
-globs=() privs=()
+globs=()
 while [[ $# -gt 2 ]]; do
     case "$1" in
         --git-only)   git_only=1; shift ;;
@@ -61,7 +55,6 @@ while [[ $# -gt 2 ]]; do
         --repo)       repo="${2%/}"; shift 2 ;;
         --code-copy)  code_copy="${2%/}"; shift 2 ;;
         --test-glob)  globs+=("$2"); shift 2 ;;
-        --private)    privs+=("$2"); shift 2 ;;
         --done-word)  done_word="$2"; shift 2 ;;
         --time-limit) time_limit="$2"; shift 2 ;;
         --turn-limit) turn_limit="$2"; shift 2 ;;
@@ -151,61 +144,6 @@ _near_secret() {
     return 1
 }
 
-# _names_private <command> — rc 0, with the word in priv_hit, when a word of the
-# command names a private path (ADR-004 §3). Quotes and $ go; the command is
-# split at what joins or redirects (; | & < > ( ) { }) and at = : , (so
-# --file=.env and HEAD:.env count). A word is read from the repository root: its
-# repository prefix, ./ and a/.. go, and so do leading ../ (the shell may have
-# moved). With no wildcard it is matched as a path; with one, as a wildcard over
-# each private entry, folders and their contents included. A word that is only *
-# reads a whole folder, which this check cannot see, and a word that is just a
-# pattern's ending (.key, .pem) is a jq field, not a file.
-priv_hit=""
-_names_private() {
-    local s="$1" w r g smp pre
-    # shellcheck source=../../scripts/lib/private-paths.sh
-    source "${BASH_SOURCE[0]%/*}/../../scripts/lib/private-paths.sh" 2>/dev/null \
-        || _deny "Refused: the private-file list could not be loaded, so no command may run."
-    s="${s//[\"\'\\\$\`]/}"
-    s="${s//[;|&<>\(\)\{\}=:,]/ }"
-    local -a ws=()
-    local IFS=$' \t\n\r'
-    read -ra ws -d '' <<< "$s"
-    for w in "${ws[@]}"; do
-        r="$w"
-        [[ -n "$repo" && "$r" == "$repo"/* ]] && r="${r#"$repo"/}"
-        while [[ "$r" == */../* || "$r" == ../* || "$r" == ./* || "$r" == */./* ]]; do
-            pre="$r"
-            r="${r#./}"; r="${r#../}"; r="${r//\/.\//\/}"
-            [[ "$r" =~ ^(.*/)?[^/]+/\.\./(.*)$ && "${BASH_REMATCH[1]}" != */.. ]] && r="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
-            [[ "$r" == "$pre" ]] && break
-        done
-        [[ -n "$r" && "$r" != '*' ]] || continue
-        for g in "${privs[@]}"; do
-            [[ "$g" == '*'* && "$r" == "${g#\*}" ]] && continue 2
-        done
-        if [[ "$r" != *[\*\?\[]* ]]; then
-            private_path_match "$r" "${privs[@]}" || private_path_match "$r/" "${privs[@]}" || continue
-            priv_hit="$w"; return 0
-        fi
-        # A wildcard inside a private folder (.git/*) is the folder's: refused.
-        private_path_match "$r" "${privs[@]}" && { priv_hit="$w"; return 0; }
-        for g in "${privs[@]}"; do
-            smp="${g//\*/x}"; smp="${smp//\?/x}"
-            case "$g" in
-                */) smp="${smp}x" ;;
-                */*) ;;
-                *) [[ "${r##*/}" == '*' ]] && continue
-                   [[ "$smp" == .* && "${r##*/}" != .* ]] && continue
-                   smp="${r%/*}/$smp"; [[ "$r" == */* ]] || smp="${smp##*/}" ;;
-            esac
-            # shellcheck disable=SC2053  # the word is a wildcard, matched as one
-            [[ "$smp" == $r || "${smp%/x}" == $r ]] && { priv_hit="$w"; return 0; }
-        done
-    done
-    return 1
-}
-
 # _git_spares_secret <command> — rc 0 when no word of the git command (quotes
 # aside, and each --opt=value's value) could name the secret folder: no ~ or $,
 # no path into it, above it or through .., no glob in a full path.
@@ -249,7 +187,7 @@ if [[ "$deadline" =~ ^[0-9]+$ ]] && (( deadline > 0 && now >= deadline )); then
 fi
 
 case "$tool" in
-    Bash)                          (( git_only || gh_read || ${#privs[@]} )) || exit 0 ;;
+    Bash)                          (( git_only || gh_read )) || exit 0 ;;
     Agent|Task)                    ;;
     WebSearch|WebFetch)            ;;
     Read|Grep|Glob)                [[ -n "$code_copy" || -n "$secret_dir" ]] || exit 0 ;;
@@ -269,9 +207,6 @@ case "$tool" in
         (( git_only )) && ok="git diff, git log, git show and git status"
         (( gh_read )) && ok+="${ok:+, and }zbuild-gh-get <endpoint> [jq-filter] (a GET of GitHub's REST API; put an endpoint with a query, and a filter, in single quotes)"
         ok="Only $ok may run here, one at a time, with nothing before or after them."
-        (( ${#privs[@]} )) && _names_private "$c" \
-            && _deny "Refused: this command names $priv_hit, a private file that no tool reads (ADR-004). Do the work without it."
-        (( git_only || gh_read )) || exit 0
         if (( gh_read )) && _gh_get_form "$c"; then
             source "${BASH_SOURCE[0]%/*}/../../scripts/lib/secret-patterns.sh" 2>/dev/null \
                 || _deny "Refused: the check for secrets could not be loaded, so nothing may leave this machine."
