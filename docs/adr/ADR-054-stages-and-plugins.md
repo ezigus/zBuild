@@ -63,7 +63,7 @@ Never through a command-line argument.
 
 - At dispatch the engine records the stage's process group; freeing a stage reads that record, not a status map, and stops the whole group. A spawn whose whole tree must die owns its own group.
 - A signal stops the running stage: the engine sends TERM, waits a grace, then KILL. A stop does not `wait` on a child it has just stopped; a signal that arrives while a handler runs is ignored, not handled inside it.
-- `release` (the teardown plugin) frees every live resource the run's stages hold, on every exit path. `zbuild clean` runs the same code; `zbuild clean --purge` also deletes the saved outputs, and is the only path that does.
+- `release` (the teardown plugin) frees every live resource the run's stages hold, on every exit path. `zbuild clean` runs the same code; `zbuild clean --purge` also deletes the saved outputs, and is the only path that does. `zbuild clean --dry-run` deletes nothing, `--purge` included, and `zbuild cleanup` given a category cleans only the categories named.
 - A plugin declares a `cleanup` hook only when it holds something the engine cannot free by the process group.
 
 ### §8 — Personas
@@ -82,5 +82,5 @@ A job told apart from its code lets one plugin serve several stages, lets the en
 - §4 → `tests/unit/dispatch-rc-guard-test.sh`
 - §5 → `tests/unit/result-outcome-test.sh`; `tests/unit/core-contract-version-test.sh`; `tests/unit/test-plugin-result-write-fallback-test.sh`
 - §6 → `tests/unit/large-text-not-argv-test.sh`
-- §7 → `tests/unit/pgid-sweep-test.sh`; `tests/integration/teardown-pgroup-kill-test.sh`; `tests/integration/cleanup-release-test.sh`; `tests/integration/zbuild-clean-purge-not-in-run-test.sh`; `tests/integration/teardown-repeat-signal-test.sh`; `tests/unit/stage-signal-test.sh`
+- §7 → `tests/unit/pgid-sweep-test.sh`; `tests/integration/teardown-pgroup-kill-test.sh`; `tests/integration/cleanup-release-test.sh`; `tests/integration/zbuild-clean-purge-not-in-run-test.sh`; `tests/integration/teardown-repeat-signal-test.sh`; `tests/unit/stage-signal-test.sh`; `tests/unit/teardown-purge-scratch-test.sh` [ADR-054 §7]; `tests/integration/cleanup-cli-e2e-test.sh` [PG1]
 - §8 → `tests/unit/manifest-call-persona-test.sh`; `tests/unit/persona-agent-delivery-test.sh`; `tests/unit/persona-kind-validation-test.sh`

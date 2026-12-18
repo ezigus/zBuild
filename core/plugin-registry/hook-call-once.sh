@@ -412,6 +412,18 @@ _plugin_hook_call_once() {
     fi
 
     [[ "$hook_name" != run ]] || zb_records_guard "$plugin_dir" "${2:-}" "${1:-}" || rc=1   # audit C3: every try
+    # ADR-058 §3: where a run wrote is checked after every dispatch, a failed one
+    # too; a finding fails a try that exited 0 (its event closes the start/end
+    # pair), and a failed try's own error stands. Unloaded module: no check.
+    if [[ "$hook_name" == run ]] && declare -F write_boundary_check >/dev/null 2>&1; then
+        _ZBUILD_WB_ACTION=""
+        if ! write_boundary_check "$plugin_dir" "${2:-}" "${1:-}" "$rc" && (( rc == 0 )); then
+            local _wb_reason="write-boundary-violation"
+            [[ "${_ZBUILD_WB_ACTION:-}" == "reverted" ]] && _wb_reason="write-boundary-reverted"
+            emit_event "plugin.$hook_name.error" "plugin=$plugin_id" "kind=$kind" "rc=1" "reason=$_wb_reason"
+            return 1
+        fi
+    fi
     if [[ $rc -eq 0 ]]; then
         # #288: after a successful `run`, verify the plugin actually produced
         # the artifacts it declared. Absent evidence IS blocking evidence —
@@ -445,9 +457,9 @@ _plugin_hook_call_once() {
             elif (( _lc_missing )) && ! scan_plugin_outputs "$plugin_dir" "$state_file_arg" "$stage_arg"; then
                 emit_event "plugin.$hook_name.artifact_check_failed" \
                     "plugin=$plugin_id" "kind=$kind"
-                # A dispatch that STARTED must also END. This arm and the
-                # write-boundary arm below both `return 1` from inside the rc=0
-                # branch, so neither reaches the `complete` emit nor the `else`
+                # A dispatch that STARTED must also END. This arm (like the
+                # write-boundary check above) `return 1`s from inside the rc=0
+                # branch, so it reaches neither the `complete` emit nor the `else`
                 # arm's `error` emit — the start was left without a partner and
                 # the run's own log could not say which stage died (run
                 # 33899683569: 54 start, 48 complete, 5 error). `reason=` is a
@@ -456,23 +468,6 @@ _plugin_hook_call_once() {
                 emit_event "plugin.$hook_name.error" "plugin=$plugin_id" \
                     "kind=$kind" "rc=1" "reason=artifact-check-failed"
                 return 1
-            fi
-            # #1809 (ADR-058 C9): sweep for writes outside declared outputs and
-            # engine-owned areas. Fail-open: unloaded module = write_boundary_check
-            # undefined = this arm is unreachable.
-            if declare -F write_boundary_check >/dev/null 2>&1; then
-                _ZBUILD_WB_ACTION=""
-                if ! write_boundary_check "$plugin_dir" "$state_file_arg" "$stage_arg"; then
-                    # See the artifact-check arm above: same missing-terminal
-                    # defect. write_boundary_violation_recorded has already named
-                    # the offending path on its own three channels; this event
-                    # is what closes the start/end pair.
-                    local _wb_reason="write-boundary-violation"
-                    [[ "${_ZBUILD_WB_ACTION:-}" == "reverted" ]] && _wb_reason="write-boundary-reverted"
-                    emit_event "plugin.$hook_name.error" "plugin=$plugin_id" \
-                        "kind=$kind" "rc=1" "reason=$_wb_reason"
-                    return 1
-                fi
             fi
         fi
         emit_event "plugin.$hook_name.complete" "plugin=$plugin_id" "kind=$kind"

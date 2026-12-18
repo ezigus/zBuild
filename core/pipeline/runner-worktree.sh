@@ -246,20 +246,31 @@ _runner_rearm_traps() {
     trap '_runner_signal_trap TERM' TERM
 }
 
-# _runner_latest_run_dir_v <var> <state_root> — the per-run folder that
-# <state_root>/latest points to, when it is inside <state_root> and holds a
-# pipeline-state.json; else empty (#1805 DSENTR-2, ADR-059 §1). Both sides are
-# real paths (pwd -P): a root reached through a symlink (/var on macOS, a
-# linked home) is still the same root. A link out of the root is refused, as
-# its state could run the work under another issue.
+# _runner_latest_run_dir_v <var> <state_root> [own_root] — the per-run folder
+# that <state_root>/latest points to, when it holds a pipeline-state.json and
+# lies in [own_root] (the run's own issue or goal folder, ADR-059 §1), or, with
+# none named, in <state_root> or this repository's folder; else empty (#1805
+# DSENTR-2). Issue numbers are per repository and every goal run's issue is 0,
+# so only the folder says whose run it is: any other link is refused, as its
+# state would run the work under another issue, goal or repository. Both sides
+# are real paths (pwd -P): a root reached through a symlink is the same root.
 _runner_latest_run_dir_v() {
     local -n _rlr="$1"; _rlr=""
-    local _rlr_root _rlr_dir
+    local _rlr_dir _rlr_r _rlr_ok="" _rlr_roots=()
     [[ -L "$2/latest" ]] || return 0
-    _rlr_root="$(cd "$2" 2>/dev/null && pwd -P)" || return 0
     _rlr_dir="$(cd "$2/latest" 2>/dev/null && pwd -P)" || return 0
-    if [[ "$_rlr_dir" != "$_rlr_root"/* ]]; then
-        warn "auto-resume: latest points outside the state root — ignored"
+    if [[ -n "${3:-}" ]]; then
+        _rlr_roots=("$3")
+    else
+        _rlr_roots=("$2")
+        declare -F zbuild_layout_repo_root >/dev/null 2>&1 && _rlr_roots+=("$(zbuild_layout_repo_root)")
+    fi
+    for _rlr_r in "${_rlr_roots[@]}"; do
+        _rlr_r="$(cd "$_rlr_r" 2>/dev/null && pwd -P)" || continue
+        [[ "$_rlr_dir" == "$_rlr_r"/* ]] && { _rlr_ok=1; break; }
+    done
+    if [[ -z "$_rlr_ok" ]]; then
+        warn "auto-resume: latest points outside this run's own folder — ignored"
         return 0
     fi
     [[ -f "$_rlr_dir/pipeline-state.json" ]] && _rlr="$_rlr_dir"

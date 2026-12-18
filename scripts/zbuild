@@ -46,8 +46,12 @@ source "$SCRIPT_DIR/cli/cli-usage.sh"
 _find_state_file() {
     local state_dir="$1" run_id="$2"
     if [[ -n "$run_id" ]]; then
-        local f
-        # #887: scan per-run dirs (runs/<id>/) AND the legacy flat path (back-compat).
+        local f d
+        # An issue's or a goal's run lives in its own folder (ADR-059 §1): ask the layout.
+        source "$SCRIPT_DIR/lib/identity.sh"; source "$SCRIPT_DIR/../core/state/layout.sh"
+        while IFS= read -r d; do
+            [[ "${d##*/}" == "$run_id" && -f "$d/pipeline-state.json" ]] && { echo "$d/pipeline-state.json"; return 0; }
+        done < <(zbuild_layout_run_dirs 2>/dev/null)
         for f in "$state_dir"/runs/*/pipeline-state*.json "$state_dir"/pipeline-state*.json; do
             [[ -f "$f" ]] || continue
             if jq -e --arg id "$run_id" '.run_id == $id' "$f" >/dev/null 2>&1; then

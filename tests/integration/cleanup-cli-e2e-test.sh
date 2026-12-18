@@ -320,4 +320,14 @@ else
         "output: $out"
 fi
 
+# ── --pgroups names one category: it cleans process groups and nothing else ──
+out="$(cd "$REPO" && "$ZBUILD" cleanup --pgroups --dry-run 2>&1)"; rc=$?
+assert_exit_code "[PG1] cleanup --pgroups --dry-run exit 0" 0 "$rc"
+assert_contains "[PG1] it reports process groups" "$out" "process groups:"
+if grep -qE '(^|[^a-z])(branches|stashes|state dirs|cache):' <<< "$out"; then
+    assert_fail "[PG1] --pgroups touches no other category" "output: $out"
+else
+    assert_pass "[PG1] --pgroups touches no other category"
+fi
+
 print_test_results

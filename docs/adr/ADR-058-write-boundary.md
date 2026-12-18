@@ -32,5 +32,5 @@ A stage that writes where nothing expects it leaves work no one can attribute, c
 
 - §1 → `tests/integration/write-boundary-dispatch-test.sh`
 - §2 → `tests/unit/stage-scratch-test.sh`; `tests/integration/stage-scratch-dispatch-test.sh`
-- §3 → `tests/integration/write-boundary-ownership-test.sh`; `tests/integration/write-boundary-revert-test.sh`; `tests/unit/write-boundary-sweep-test.sh`; `tests/integration/artifacts-write-ownership-test.sh`
+- §3 → `tests/integration/write-boundary-ownership-test.sh`; `tests/integration/write-boundary-revert-test.sh` (D8: a failed dispatch is checked too); `tests/unit/write-boundary-sweep-test.sh`; `tests/integration/artifacts-write-ownership-test.sh`
 - §4 → `tests/unit/env-scrub-test.sh`; `tests/integration/retry-mark-boundary-test.sh` B1; `tests/unit/plugins-root-hermeticity-test.sh` SPEC-2, SPEC-3

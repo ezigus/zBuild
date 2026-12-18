@@ -14,13 +14,15 @@
 #             already sits inside an engine-owned area and needs no plugin to
 #             find it.
 #
-# ADR-054 §7 is the line that must not move: purge deletes the SCRATCH tree and
-# nothing else. A failed run keeps its complete evidence.
+# ADR-054 §7: `zbuild clean --purge` deletes the run's saved outputs and its
+# scratch tree, and is the only path that does; release deletes nothing, so a
+# failed run keeps its evidence until a person asks for the purge. A dry run
+# deletes nothing.
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "purge deletes the scratch tree, and only that (#2024)"
+print_test_header "purge deletes the scratch tree and the saved outputs (#2024, ADR-054 §7)"
 setup_test_env "teardown-purge-scratch"
 
 _mk_run() {
@@ -34,8 +36,8 @@ _mk_run() {
 }
 
 _run_teardown() {
-    local sd="$1" scope="$2"
-    ( export ZBUILD_TEARDOWN_SCOPE="$scope" ZBUILD_STATE_DIR="$sd"
+    local sd="$1" scope="$2" dry="${3:-0}"
+    ( export ZBUILD_TEARDOWN_SCOPE="$scope" ZBUILD_STATE_DIR="$sd" ZBUILD_CLEAN_DRY_RUN="$dry"
       source "$REPO_ROOT/scripts/lib/proc-group.sh"
       emit_event() { :; }
       source "$REPO_ROOT/plugins/tool/teardown/plugin.sh"
@@ -53,14 +55,23 @@ else
         "staging survived — the hook was doing this, and nothing replaced it"
 fi
 
-# ── SPEC-2: purge keeps the evidence (ADR-054 §7) ──────────────────────────
-# The rule that makes purge safe to run at all. A purge that eats artifacts
-# turns every failed run into an unexplainable one.
-if [[ -f "$SD1/artifacts/test.md" && -f "$SD1/pipeline-state.json" ]]; then
-    assert_pass "SPEC-2: artifacts and pipeline state survive purge"
+# ── SPEC-2 (kept: the state survives) and ADR-054 §7 (purge deletes outputs) ─
+# ADR-054 §7: the purge a person asks for deletes the saved outputs (for one
+# that holds what it should not). The state stays, so the run is still known.
+if [[ ! -e "$SD1/artifacts/test.md" ]]; then
+    assert_pass "[ADR-054 §7] purge deletes the saved outputs"
 else
-    assert_fail "SPEC-2: artifacts and pipeline state survive purge" \
-        "purge deleted evidence — ADR-054 §7 violated"
+    assert_fail "[ADR-054 §7] purge deletes the saved outputs" "artifacts/test.md survived the purge"
+fi
+assert_file_exists "SPEC-2: pipeline state survives purge" "$SD1/pipeline-state.json"
+
+# ── [ADR-054 §7] a dry run deletes nothing, purge included ─────────────────
+SD5="$TEST_TEMP_DIR/run5"; _mk_run "$SD5"
+_run_teardown "$SD5" purge 1
+if [[ -d "$SD5/scratch/test/zbuild-test-stage.ABC123" && -f "$SD5/artifacts/test.md" ]]; then
+    assert_pass "[ADR-054 §7] clean --dry-run --purge deletes nothing"
+else
+    assert_fail "[ADR-054 §7] clean --dry-run --purge deletes nothing" "the dry run deleted scratch or outputs"
 fi
 
 # ── SPEC-3: RELEASE still deletes nothing ──────────────────────────────────
