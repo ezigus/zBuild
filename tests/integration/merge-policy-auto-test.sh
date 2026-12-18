@@ -155,6 +155,12 @@ assert_eq "[SPEC-19] pr-output.json: pass, data.mode==pr_fallback on gate-fail f
 assert_eq "[SPEC-19] ...its reason never says merged" "no" \
     "$(_r="$(jq -r '.reason' "$_art2/pr-output.json" 2>/dev/null)"; [[ "${_r,,}" == *merged* ]] && echo yes || echo no)"
 assert_eq "[SPEC-19] the fallback writes only declared outputs" "" "$(_undeclared "$_art2")"
+# The merge code's own result cannot be read (its scratch cannot be written):
+# what it did is unknown, so the stage never calls it merged.
+_sf2u="$(_setup_run s2u fail)"; _art2u="$(dirname "$_sf2u")/artifacts"
+( ZBUILD_STAGE_SCRATCH=/dev/null/x ZBUILD_STAGE_REQUIRES_MET=yes ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_sf2u")" ZBUILD_STAGE_INPUTS="$(dirname "$_sf2u")/stage-inputs.json" pr_stage_run "pr" "$_sf2u" ) >/dev/null 2>&1 || true
+assert_eq "[SPEC-19] an unreadable merge result is never reported merged" "no" \
+    "$(jq -r 'if .outcome == null then "no output" elif .data.mode == "merge" or ((.reason // "") | ascii_downcase | test("merged")) then "yes" else "no" end' "$_art2u/pr-output.json" 2>/dev/null || echo "no output")"
 _merge_calls2="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge2=0
 [[ "$_merge_calls2" == *"merged"* ]] && _gh_merge2=1
@@ -310,8 +316,9 @@ export _TPL_MERGE_POLICY="auto"
 ( unset ZBUILD_STAGE_REQUIRES_MET; ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_sf_r4")" ZBUILD_STAGE_INPUTS="$(dirname "$_sf_r4")/stage-inputs.json" pr_stage_run "pr" "$_sf_r4" ) >/dev/null 2>&1 && _rc_r4=0 || _rc_r4=$?
 _r4_out="$(jq -r '"\(.outcome)|\(.reason)"' "$_art_r4/pr-output.json" 2>/dev/null || true)"
 assert_eq "[R4] the stage exits 1" "1" "$_rc_r4"
-assert_eq "[R4] pr-output.json is not a pass" "no" "$([[ "${_r4_out%%|*}" == pass ]] && echo yes || echo no)"
-assert_eq "[R4] ...and never says it merged" "no" "$([[ "$_r4_out" == *"merged by the merge stage"* ]] && echo yes || echo no)"
+assert_eq "[R4] pr-output.json says the refusal: fail" "fail" "${_r4_out%%|*}"
+_r4_low="${_r4_out#*|}"
+assert_eq "[R4] ...and never says it merged" "no" "$([[ "${_r4_low,,}" == *merged* ]] && echo yes || echo no)"
 assert_eq "[R4] no PR link is written" "no" "$([[ -s "$_art_r4/pr-url.txt" ]] && echo yes || echo no)"
 
 # ─── Results ──────────────────────────────────────────────────────────────────

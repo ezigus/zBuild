@@ -143,7 +143,7 @@ export _TPL_MERGE_POLICY="auto_unless_flagged"
 assert_eq "[SPEC-2] pr_stage_run exits 0 on PR-open path (needs_attention)" "0" "$_rc2"
 assert_file_exists "[SPEC-2] pr-url.txt written (PR opened, not merged)" "$_art2/pr-url.txt"
 assert_eq "[SPEC-2] not merged when needs_attention (pr-open path) (pr-output.json data.mode is not merge)" "no" \
-    "$([[ "$(jq -r '.data.mode // empty' "$_art2/pr-output.json" 2>/dev/null)" == merge ]] && echo yes || echo no)"
+    "$(jq -r 'if .outcome == null then "no output" elif .data.mode == "merge" then "yes" else "no" end' "$_art2/pr-output.json" 2>/dev/null || echo "no output")"
 _merge_calls2="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge2=0
 [[ "$_merge_calls2" == *"merged"* ]] && _gh_merge2=1
@@ -162,7 +162,7 @@ export _TPL_MERGE_POLICY="auto_unless_flagged"
 assert_eq "[SPEC-3] pr_stage_run exits 0 when gate absent" "0" "$_rc3"
 assert_file_exists "[SPEC-3] pr-url.txt written (PR opened, gate absent)" "$_art3/pr-url.txt"
 assert_eq "[SPEC-3] not merged when gate absent (pr-output.json data.mode is not merge)" "no" \
-    "$([[ "$(jq -r '.data.mode // empty' "$_art3/pr-output.json" 2>/dev/null)" == merge ]] && echo yes || echo no)"
+    "$(jq -r 'if .outcome == null then "no output" elif .data.mode == "merge" then "yes" else "no" end' "$_art3/pr-output.json" 2>/dev/null || echo "no output")"
 _merge_calls3="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge3=0
 [[ "$_merge_calls3" == *"merged"* ]] && _gh_merge3=1
@@ -186,7 +186,7 @@ assert_file_not_exists "[SPEC-4] no PR opened when no review ran" "$_art4/pr-url
 assert_eq "[SPEC-4] the PR result says it was refused" "fail" \
     "$(jq -r '.outcome // empty' "$_art4/pr-output.json" 2>/dev/null || true)"
 assert_eq "[SPEC-4] not merged when no review ran (pr-output.json data.mode is not merge)" "no" \
-    "$([[ "$(jq -r '.data.mode // empty' "$_art4/pr-output.json" 2>/dev/null)" == merge ]] && echo yes || echo no)"
+    "$(jq -r 'if .outcome == null then "no output" elif .data.mode == "merge" then "yes" else "no" end' "$_art4/pr-output.json" 2>/dev/null || echo "no output")"
 _merge_calls4="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge4=0
 [[ "$_merge_calls4" == *"merged"* ]] && _gh_merge4=1
@@ -223,7 +223,7 @@ export _TPL_MERGE_POLICY="auto_unless_flagged"
 assert_eq "[SPEC-6] pr_stage_run exits 0 when gate fails (PR open)" "0" "$_rc6"
 assert_file_exists "[SPEC-6] pr-url.txt written when gate fails" "$_art6/pr-url.txt"
 assert_eq "[SPEC-6] not merged when gate fails (pr-output.json data.mode is not merge)" "no" \
-    "$([[ "$(jq -r '.data.mode // empty' "$_art6/pr-output.json" 2>/dev/null)" == merge ]] && echo yes || echo no)"
+    "$(jq -r 'if .outcome == null then "no output" elif .data.mode == "merge" then "yes" else "no" end' "$_art6/pr-output.json" 2>/dev/null || echo "no output")"
 _merge_calls6="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge6=0
 [[ "$_merge_calls6" == *"merged"* ]] && _gh_merge6=1
@@ -249,7 +249,7 @@ export _TPL_MERGE_POLICY="auto_unless_flagged"
 assert_eq "[SPEC-7] pr_stage_run exits 0 on PR-open path (high+advisory)" "0" "$_rc7"
 assert_file_exists "[SPEC-7] pr-url.txt written (escalated despite advisory)" "$_art7/pr-url.txt"
 assert_eq "[SPEC-7] not merged for high finding + advisory (pr-output.json data.mode is not merge)" "no" \
-    "$([[ "$(jq -r '.data.mode // empty' "$_art7/pr-output.json" 2>/dev/null)" == merge ]] && echo yes || echo no)"
+    "$(jq -r 'if .outcome == null then "no output" elif .data.mode == "merge" then "yes" else "no" end' "$_art7/pr-output.json" 2>/dev/null || echo "no output")"
 _merge_calls7="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge7=0
 [[ "$_merge_calls7" == *"merged"* ]] && _gh_merge7=1

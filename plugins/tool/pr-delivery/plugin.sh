@@ -62,10 +62,19 @@ _pr_delivery_merged() {
             "$(printf -- '- pr: %s' "${url:-none}")"
         return 0
     fi
-    _pr_delivery_write_result "$ad" pass "merged" "$url" "" merge
-    emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=merge"
-    stage_summary_write "$ad/pr-delivery-summary.md" "pr-delivery" "pass" \
-        "merged the change (policy: $policy)" "$(printf -- '- pr: %s' "${url:-none}")"
+    if [[ "$mode" == merge ]]; then
+        _pr_delivery_write_result "$ad" pass "merged" "$url" "" merge
+        emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=merge"
+        stage_summary_write "$ad/pr-delivery-summary.md" "pr-delivery" "pass" \
+            "merged the change (policy: $policy)" "$(printf -- '- pr: %s' "${url:-none}")"
+        return 0
+    fi
+    # ADR-069 §9: what the merge code did is unknown, so it is never called merged.
+    _pr_delivery_write_result "$ad" unavailable "the merge code's result could not be read; what it delivered is unknown" "$url"
+    stage_summary_write "$ad/pr-delivery-summary.md" "pr-delivery" "unavailable" \
+        "the merge code's result could not be read (policy: $policy); what it delivered is unknown" \
+        "$(printf -- '- pr: %s' "${url:-none}")"
+    return 1
 }
 
 # _pr_delivery_delegate_ending <result.json> — how a delegate (merge, pr-open)
@@ -296,7 +305,7 @@ _pr_stage_run_inner() {
                 fi
                 stage_signal_end
                 _pr_delivery_merged "$artifacts_dir" auto
-                return 0
+                return $?
             fi
         fi
     # Auto-unless-flagged path (ADR-069 §9 / I9-C #1051)
@@ -319,7 +328,7 @@ _pr_stage_run_inner() {
                     fi
                     stage_signal_end
                     _pr_delivery_merged "$artifacts_dir" auto_unless_flagged
-                    return 0
+                    return $?
                 fi
             fi
         fi
@@ -338,10 +347,13 @@ _pr_stage_run_inner() {
                 local _po_disp
                 _po_disp="$(_pr_delivery_delegate_ending "$pr_result_out")"
                 stage_signal_end
-                _pr_delivery_write_result "$artifacts_dir" "$_po_disp" "the pr-open stage did not complete"
-                stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" \
-                    "delegated to the pr-open stage, which did not complete (rc=$_rc)" \
-                    "No PR was delivered. See the pr-open stage-summary.md for why."
+                # The open code's own reason is kept: it says why (a push, a refusal, gh).
+                local _po_why=""
+                [[ -s "$pr_result_out" ]] && _po_why="$(jq -r '.reason // empty' "$pr_result_out" 2>/dev/null || true)"
+                _pr_delivery_write_result "$artifacts_dir" "$_po_disp" "the pull request was not opened: ${_po_why:-the open code did not complete (rc=$_rc)}"
+                stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "$_po_disp" \
+                    "the pull request was not opened: ${_po_why:-the open code did not complete (rc=$_rc)}" \
+                    "No PR was delivered."
                 return 1
             fi
             # #2250: pr-open REFUSES with rc=0 and outcome fail (no review signal
@@ -358,7 +370,7 @@ _pr_stage_run_inner() {
                 emit_event "pr.delivery.blocked" "plugin=pr-delivery" "detail=${_po_reason:-blocked}"
                 stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" \
                     "pr-open refused to open a PR: ${_po_reason:-blocked}" \
-                    "No PR was opened. See the pr-open stage-summary.md for why."
+                    "No PR was opened."
                 emit_event "plugin.result" "verdict=fail" "plugin=pr-delivery" \
                     "reason=pr_open_blocked" "detail=${_po_reason:-blocked}"
                 return 1
@@ -370,8 +382,7 @@ _pr_stage_run_inner() {
             _pr_delivery_write_result "$artifacts_dir" pass "PR opened by pr-open: ${_po_url:-url not reported}" "$_po_url"
             emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=pr-open"
             stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "pass" \
-                "delivered the change by delegating to the pr-open stage" \
-                "See the pr-open stage-summary.md for the result."
+                "opened the pull request" "$(printf -- '- pr: %s' "${_po_url:-none}")"
             return 0
         fi
     fi

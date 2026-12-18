@@ -201,6 +201,18 @@ if [[ -f "$_art6/pr-output.json" ]]; then
 else
     assert_fail "[SPEC-6] pr-output.json written on push failure" "file missing"
 fi
+# The same failure through the whole pr stage: its output and summary keep
+# the open code's own reason, not a word that it "did not complete".
+_sf6s="$TEST_TEMP_DIR/run-s6s/pipeline-state.json"; _art6s="$TEST_TEMP_DIR/run-s6s/artifacts"
+mkdir -p "$_art6s"; printf '{"issue":756,"branch":"zbuild/issue-756"}\n' > "$_sf6s"
+zb_test_stage_index "$TEST_TEMP_DIR/run-s6s/stage-inputs.json" "$_art6s"
+( PATH="$_mockbin6:$PATH" _TPL_MERGE_POLICY=manual ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/run-s6s/stage-inputs.json" \
+    pr_stage_run "pr" "$_sf6s" ) >/dev/null 2>&1; _rc6s=$?
+assert_eq "[SPEC-6] the pr stage fails on the push failure" "1" "$_rc6s"
+assert_contains "[SPEC-6] ...its pr-output.json keeps the push's own reason" \
+    "$(jq -r '.reason // ""' "$_art6s/pr-output.json" 2>/dev/null)" "non-fast-forward-XYZ"
+assert_contains "[SPEC-6] ...and so does its summary" \
+    "$(cat "$_art6s/pr-delivery-summary.md" 2>/dev/null)" "non-fast-forward-XYZ"
 
 # ─── #1844/SPEC-8: pr-open returns verdict=blocked → rc=1, error/complete/review_signal_missing
 # Uses the real pr-delivery plugin with a fake pr-open that writes verdict=blocked.

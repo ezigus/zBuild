@@ -182,8 +182,8 @@ cat > "$_s5_fake/plugins/tool/pr-delivery/lib/merge.sh" <<'MERGEMOCK'
 merge_run() {
     local d; d="$(dirname "$2")/artifacts"
     mkdir -p "$d"
-    stage_result_write "$d/merge-output.json" pass "squash-merged"
-    MERGE_RESULT_FILE="$d/merge-output.json"   # where merge says its result is (#2364)
+    # As merge writes it: its mode, and where it says its result is (#2364).
+    stage_result_write "$d/merge-output.json" pass "squash-merged" '{"mode":"merge"}'; MERGE_RESULT_FILE="$d/merge-output.json"
     return 0
 }
 MERGEMOCK
@@ -516,8 +516,7 @@ _d4_fake="$TEST_TEMP_DIR/fake-d4"; mkdir -p "$_d4_fake/plugins/tool/pr-delivery/
 cat > "$_d4_fake/plugins/tool/pr-delivery/lib/merge.sh" <<'MERGEMOCK'
 merge_run() {
     local d; d="$(dirname "$2")/artifacts"; mkdir -p "$d"
-    stage_result_write "$d/merge-output.json" pass "squash-merged" '{"pr_url":"https://github.com/owner/repo/pull/44"}'
-    MERGE_RESULT_FILE="$d/merge-output.json"   # where merge says its result is (#2364)
+    stage_result_write "$d/merge-output.json" pass "squash-merged" '{"mode":"merge","pr_url":"https://github.com/owner/repo/pull/44"}'; MERGE_RESULT_FILE="$d/merge-output.json"
     return 0
 }
 MERGEMOCK

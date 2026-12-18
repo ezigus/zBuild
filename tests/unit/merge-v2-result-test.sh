@@ -329,6 +329,10 @@ _r0_named="$( PATH="$TEST_TEMP_DIR/binr0:$PATH" ZBUILD_RUN_LOOPS_PASSED=yes
     merge_run "pr" "$_r0_sf" >/dev/null 2>&1; printf '%s' "${MERGE_RESULT_FILE:-}" )"
 assert_eq "[#2364] MERGE_RESULT_FILE names the result merge wrote" "$_r0_dir/merge-result.json" "$_r0_named"
 assert_file_exists "[#2364] ...and that file is there" "$_r0_named"
+_r0s="$TEST_TEMP_DIR/rev-file-scratch"; mkdir -p "$_r0s"
+_r0s_named="$( PATH="$TEST_TEMP_DIR/binr0:$PATH" ZBUILD_RUN_LOOPS_PASSED=yes ZBUILD_STAGE_SCRATCH="$_r0s"
+    merge_run "pr" "$_r0_sf" >/dev/null 2>&1; printf '%s' "${MERGE_RESULT_FILE:-}" )"
+assert_eq "[#2364] with the stage's scratch set, the result is a working file there (ADR-069 §9)" "$_r0s/merge-result.json" "$_r0s_named"
 
 # ─── #2364: the review signal is the engine's word, never a file ────────────
 print_test_section "#2364: merge auto-merges only when the engine says a review ran"
