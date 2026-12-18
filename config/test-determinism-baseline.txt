@@ -146,7 +146,6 @@ own-code|tests/unit/cleanup-new-reclaimers-test.sh|_cleanup_is_active_run() { [[
 own-code|tests/unit/cleanup-new-reclaimers-test.sh|_cleanup_issue_state() { case "$1" in 100) printf 'open';; 200) printf 'closed';; \
 own-code|tests/unit/cleanup-new-reclaimers-test.sh|_cleanup_issue_closed_age_days() { [[ "$1" == "200" ]] && printf '30'; }
 own-code|tests/unit/engine-stage-reports-test.sh|_runner_contract_lib_closure() { printf 'x.sh\n'; }
-own-code|tests/unit/engine-stage-reports-test.sh|( zbuild_has_flock() { return 1; }; _ZB_REPORT_LOCK_TRIES=1 _runner_record_report "$S9" m1 '{"owned_files":["a.sh"]}' )
 own-code|tests/unit/core-output-stage-io-visual-test.sh|template_stage_io_dests()      { printf '%s\n' "$_MOCK_DESTS"; }
 own-code|tests/unit/core-output-stage-io-visual-test.sh|template_stage_io_tail_lines() { printf ''; }
 own-code|tests/unit/core-output-stage-io-visual-test.sh|template_stage_io_redact()     { printf ''; }
@@ -512,8 +511,6 @@ own-code|tests/integration/design-build-decisions-flow-test.sh|_route_loop_close
 own-code|tests/integration/design-build-decisions-flow-test.sh|apply_scope_redaction() { local in="$1" out="$2"; [[ -f "$in" ]] && cp "$in" "$out"; return 0; }
 own-code|tests/integration/from-stage-in-cycle-test.sh|resolve_template_file() { echo "$_FIXTURE_TPL"; }
 own-code|tests/integration/template-constructs-test.sh|cycle_dispatch_stage() {
-own-code|tests/integration/state-corruption-failclosed-b-test.sh|zbuild_has_flock() { return 1; }
-own-code|tests/integration/state-corruption-failclosed-b-test.sh|zbuild_has_flock() { command -v flock >/dev/null 2>&1; }
 own-code|tests/integration/artifacts-write-ownership-test.sh|emit_event() { :; }
 own-code|tests/integration/artifacts-write-ownership-test.sh|verify_plugin_for_source() { return 0; }
 own-code|tests/integration/artifacts-write-ownership-test.sh|scan_plugin_outputs() { return 0; }

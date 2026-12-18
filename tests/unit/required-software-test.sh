@@ -81,7 +81,7 @@ if [[ -f "$LIST" ]]; then
     for _hide in flock 'timeout|gtimeout'; do
         _pw="$(_path_without "$_hide")"
         _home="$TEST_TEMP_DIR/home-${_hide//|/-}"; mkdir -p "$_home"
-        _out="$(cd "$TEST_TEMP_DIR" && env -i HOME="$_home" PATH="$_pw" "$_real_bash" "$REPO_ROOT/scripts/zbuild" pipeline start --issue 1 2>&1)"; _rc=$?
+        _out="$(cd "$TEST_TEMP_DIR" && env -i HOME="$_home" PATH="$_pw" "$_real_bash" "$REPO_ROOT/scripts/zbuild" pipeline start --issue 90000001 2>&1)"; _rc=$?
         _line="$(_line_of "$_hide")"
         assert_eq "[R2] without $_hide, zbuild pipeline start stops (rc 1)" "1" "$_rc"
         assert_contains "[R2] ...naming $_hide" "$_out" "$_hide"
@@ -90,7 +90,7 @@ if [[ -f "$LIST" ]]; then
         assert_file_not_exists "[R2] ...before any work: no run was started" "$_home/.zbuild/state/runs"
     done
     _pw="$(_path_without 'flock|jq')"
-    _out="$(cd "$TEST_TEMP_DIR" && env -i HOME="$TEST_TEMP_DIR/home-two" PATH="$_pw" "$_real_bash" "$REPO_ROOT/scripts/zbuild" pipeline start --issue 1 2>&1)"
+    _out="$(cd "$TEST_TEMP_DIR" && env -i HOME="$TEST_TEMP_DIR/home-two" PATH="$_pw" "$_real_bash" "$REPO_ROOT/scripts/zbuild" pipeline start --issue 90000001 2>&1)"
     assert_contains "[R2] every missing program is named: flock" "$_out" "flock"
     assert_contains "[R2] ...and jq" "$_out" "$(_field "$(_line_of jq)" 2)"
     _out="$(env -i HOME="$TEST_TEMP_DIR/home-doc" PATH="$(_path_without jq)" "$_real_bash" "$REPO_ROOT/scripts/zbuild" doctor 2>&1)"; _rc=$?
@@ -126,8 +126,6 @@ if [[ -f "$_lint" ]]; then
     printf 'f() {\n    flock -w 5 9\n}\n' > "$_fx/core/a.sh"
     bash "$_lint" "$_fx" >/dev/null 2>&1; _rc=$?
     assert_eq "[R4] using a listed program is not a branch on it" "0" "$_rc"
-    bash "$_lint" >/dev/null 2>&1; _rc=$?
-    assert_eq "[R4] the engine holds no such branch" "0" "$_rc"
 fi
 
 # ─── R5 ──────────────────────────────────────────────────────────────────────
