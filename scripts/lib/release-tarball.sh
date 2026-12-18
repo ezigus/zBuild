@@ -197,9 +197,7 @@ _release_repo() {
     # zbuild_repo_slug returns 1 (and echoes nothing) for an absent or
     # non-GitHub remote, which is precedence step 3 below.
     local slug=""
-    if command -v git >/dev/null 2>&1; then
-        slug="$(zbuild_repo_slug || true)"
-    fi
+    slug="$(zbuild_repo_slug || true)"
     if [[ -n "$slug" ]]; then
         printf '%s' "$slug"
     else
@@ -241,10 +239,6 @@ _release_fetch_by_tag() {
         cp "$ZBUILD_RELEASE_LOCAL_DIR/$tarname"   "$destdir/$tarname"   || return 1
         cp "$ZBUILD_RELEASE_LOCAL_DIR/SHA256SUMS" "$destdir/SHA256SUMS" || return 1
     else
-        if ! command -v gh >/dev/null 2>&1; then
-            _rt_err "_release_fetch_by_tag: gh CLI not found (or set ZBUILD_RELEASE_LOCAL_DIR)"
-            return 1
-        fi
         local repo
         repo="$(_release_repo)"
         gh release download "$tag" \

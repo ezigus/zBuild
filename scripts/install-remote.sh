@@ -27,7 +27,7 @@ for bin in git jq curl; do
     fi
 done
 # gh is optional but warn
-if ! command -v gh >/dev/null 2>&1; then
+if ! command -v gh >/dev/null 2>&1; then  # required-software-ok: runs before zbuild is installed
     warn "gh not found — some zbuild features require it"
     warn "  macOS: brew install gh  |  Linux: sudo apt install gh"
 fi

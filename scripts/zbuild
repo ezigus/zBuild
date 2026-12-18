@@ -33,6 +33,9 @@ unset _vf _cand
 
 # shellcheck source=lib/helpers.sh
 source "$SCRIPT_DIR/lib/helpers.sh"
+# ADR-023 §3: the software zbuild needs is checked once, here, before any work.
+source "$SCRIPT_DIR/lib/required-software.sh"
+zb_required_software_gate "${1:-}" || exit 1
 
 # shellcheck source=cli/cli-usage.sh
 source "$SCRIPT_DIR/cli/cli-usage.sh"

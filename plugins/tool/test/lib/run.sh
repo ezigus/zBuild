@@ -135,12 +135,8 @@ _test_run_inner() {
     # or staged state; reset builds its staged state and leaves out what the
     # run's folder leaves out. A cp fallback copies the run's .git;
     # _test_own_git removes it first.
-    if command -v rsync >/dev/null 2>&1; then
-        rsync -a --exclude=/.git "$repo_root/" "$tmp/" 2>/dev/null || \
-            cp -R "$repo_root/." "$tmp/"
-    else
+    rsync -a --exclude=/.git "$repo_root/" "$tmp/" 2>/dev/null || \
         cp -R "$repo_root/." "$tmp/"
-    fi
     _test_own_git "$repo_root" "$tmp" || warn "test: the tested copy has no git of its own; it is tested without git (#2605)"
     git -C "$tmp" reset -q --hard HEAD >/dev/null 2>&1 || true
     git -C "$tmp" clean -fdq >/dev/null 2>&1 || true

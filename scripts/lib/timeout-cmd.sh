@@ -16,9 +16,7 @@ _ZBUILD_TIMEOUT_CMD_LOADED=1
 
 # _acceptance_timeout_prefix <timeout_s> [kill_grace|none]  (#1660, shared #1752)
 # Fills the global array _ACCEPTANCE_TOUT with the prefix tokens that bound one
-# command: `<bin> [-k <grace>] <timeout_s>`. Empty when neither gtimeout nor
-# timeout exists — the caller then runs its command UNBOUNDED, never skips it.
-# Always returns 0. rc of the bounded command is untouched: 124 = timed out,
+# command: `<bin> [-k <grace>] <timeout_s>`. Always returns 0. rc of the bounded command is untouched: 124 = timed out,
 # 137 = killed (ADR-021 R2, ADR-069 "a signal is not a timeout").
 #
 # kill_grace: the `-k` grace in seconds; omitted → ZBUILD_NEGCTL_KILL_GRACE
@@ -40,13 +38,11 @@ _acceptance_timeout_prefix() {
     local kill_grace="${ZBUILD_NEGCTL_KILL_GRACE:-10}"
     [[ $# -ge 2 ]] && kill_grace="$2"
     _ACCEPTANCE_TOUT=()
-    local bin=""
+    # One of timeout|gtimeout is installed: zbuild checks at start (ADR-023 §3).
     # gtimeout first: where both exist gtimeout is unambiguously GNU, while
     # `timeout` may be a thinner platform build.
-    if   command -v gtimeout >/dev/null 2>&1; then bin="gtimeout"
-    elif command -v timeout  >/dev/null 2>&1; then bin="timeout"
-    else return 0
-    fi
+    local bin="timeout"
+    command -v gtimeout >/dev/null 2>&1 && bin="gtimeout"  # required-software-ok: picks which of timeout|gtimeout is here (ADR-011 §4)
     _ACCEPTANCE_TOUT=("$bin")
     if [[ "$kill_grace" != "none" ]]; then
         if [[ -z "${_ACCEPTANCE_TIMEOUT_KILL_OK:-}" ]]; then

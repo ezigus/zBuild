@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ╔═══════════════════════════════════════════════════════════════════════════╗
-# ║  zBuild compat — Bash 5+ floor; flock and sed probes                     ║
+# ║  zBuild compat — Bash 5+ floor; sed probe                                ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 #
 # zBuild requires Bash 5+. No Bash 3.2 polyfills (cleared from legacy per
@@ -25,11 +25,6 @@ _zbuild_check_bash() {
     return 0
 }
 _zbuild_check_bash || return 1
-
-# ─── flock availability (Linux native, macOS via brew) ──────────────────────
-zbuild_has_flock() {
-    command -v flock >/dev/null 2>&1
-}
 
 # ─── sed -i probe (GNU vs BSD), run once at load time ───────────────────────
 # GNU sed accepts --version; BSD sed does not. Storing the flag array avoids

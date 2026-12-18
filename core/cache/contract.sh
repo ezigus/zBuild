@@ -57,12 +57,7 @@ cache_has_capability() {
     local cap="$1"
     local caps_json
     caps_json="$(cache_capabilities 2>/dev/null)" || return 1
-    if command -v jq >/dev/null 2>&1; then
-        echo "$caps_json" | jq -e --arg c "$cap" '.capabilities | index($c) != null' >/dev/null 2>&1
-    else
-        # grep for the capability quoted inside the array, not just anywhere in JSON
-        grep -qE '"capabilities"\s*:\s*\[([^]]*"'"$cap"'"[^]]*)\]' <<< "$caps_json"
-    fi
+    jq -e --arg c "$cap" '.capabilities | index($c) != null' <<< "$caps_json" >/dev/null 2>&1
 }
 
 # ─── Backend loading ─────────────────────────────────────────────────────────

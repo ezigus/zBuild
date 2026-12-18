@@ -78,14 +78,10 @@ _route_update_ledger() {
     local _ledger_file="${ZBUILD_COST_LEDGER:-${HOME}/.zbuild/cost-ledger.jsonl}"
     local _ledger_dir="."; [[ "$_ledger_file" == */* ]] && _ledger_dir="${_ledger_file%/*}"
     mkdir -p "$_ledger_dir" 2>/dev/null || true
-    if zbuild_has_flock; then
-        (
-            flock -w 5 9 || exit 1
-            printf '%s\n' "$_call_cost_usd" >> "$_ledger_file"
-        ) 9>"${_ledger_file}.lock" 2>/dev/null || true
-    else
-        printf '%s\n' "$_call_cost_usd" >> "$_ledger_file" 2>/dev/null || true
-    fi
+    (
+        flock -w 5 9 || exit 1
+        printf '%s\n' "$_call_cost_usd" >> "$_ledger_file"
+    ) 9>"${_ledger_file}.lock" 2>/dev/null || true
 }
 
 # ─── route_to_model_loop — ADR-027 Pattern 2 (Issue #467) ────────────────────

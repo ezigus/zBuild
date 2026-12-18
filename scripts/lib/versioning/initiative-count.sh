@@ -89,11 +89,11 @@ _versioning_latest_anchor() {
 _versioning_release_count() {
     local anchor_xy="$1" a b count
     a="${anchor_xy%%.*}"; b="${anchor_xy##*.}"
-    # Robust outside a git worktree / when git is absent (e.g. an installed tree
-    # without .git): a missing tag history just means zero prior releases. Never
-    # abort the caller's errexit/pipefail — guard git, and shield the pipeline
-    # (grep no-match returns 1 under pipefail) behind `|| true`.
-    if ! command -v git >/dev/null 2>&1 || ! git rev-parse --git-dir >/dev/null 2>&1; then
+    # Robust outside a git worktree (e.g. an installed tree without .git): a
+    # missing tag history just means zero prior releases. Never abort the
+    # caller's errexit/pipefail — shield the pipeline (grep no-match returns 1
+    # under pipefail) behind `|| true`.
+    if ! git rev-parse --git-dir >/dev/null 2>&1; then
         printf '0'; return 0
     fi
     count="$( { git tag 2>/dev/null \

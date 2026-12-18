@@ -12,52 +12,17 @@ source "$SCRIPT_DIR/scripts/lib/helpers.sh"
 
 info "zBuild installer"
 
-# ─── Prereqs ────────────────────────────────────────────────────────────────
-check_bin() {
-    local bin="$1"
-    if command -v "$bin" >/dev/null 2>&1; then
-        success "found: $bin"
-    else
-        error "missing: $bin"
-        return 1
-    fi
-}
-
-prereqs_ok=true
-
-# macOS: ensure the formulae zbuild cannot run well without and that the base
-# system lacks — Bash 5 (system /bin/bash is frozen at 3.2), flock (the local-fs
-# claim backend requires it for atomicity), and coreutils for `gtimeout` (macOS
-# has no `timeout`; every timeout bound — model calls, hung test files, the
-# acceptance gates — is built by scripts/lib/timeout-cmd.sh, gtimeout first, and
-# without either binary those bounds silently no-op). Idempotent;
-# only attempts when Homebrew is present.
-if [[ "$(uname -s)" == "Darwin" ]] && command -v brew >/dev/null 2>&1; then
-    command -v flock    >/dev/null 2>&1 || brew install flock
-    command -v gtimeout >/dev/null 2>&1 || brew install coreutils
-    bash -c '(( BASH_VERSINFO[0] >= 5 ))' >/dev/null 2>&1 || brew install bash
-fi
-
-# flock is required: the local-fs claim-coordinator backend uses it for atomic
-# label leases (ADR-005). On Linux it ships with util-linux; on macOS via brew.
-for bin in bash git jq gh rsync flock; do
-    check_bin "$bin" || prereqs_ok=false
-done
-
-if [[ "$prereqs_ok" != "true" ]]; then
-    error "Install missing prerequisites and re-run ./install.sh"
-    echo
-    echo "  macOS:   brew install bash git jq gh rsync flock coreutils"
-    echo "  Linux:   sudo apt install bash git jq gh rsync util-linux"
+# ─── Prereqs (ADR-023 §3) ───────────────────────────────────────────────────
+# One list, config/required-software.txt. On macOS with Homebrew, what is
+# missing is installed first; then nothing is installed unless all of it is here.
+# shellcheck source=scripts/lib/required-software.sh
+source "$SCRIPT_DIR/scripts/lib/required-software.sh"
+zb_required_software_install || true
+if ! zb_required_software_check; then
+    error "Install the software above and re-run ./install.sh"
     exit 1
 fi
-
-if (( BASH_VERSINFO[0] < 5 )); then
-    error "zBuild requires Bash 5+. You have Bash $BASH_VERSION."
-    echo "  macOS: brew install bash; then add /opt/homebrew/bin/bash to /etc/shells."
-    exit 1
-fi
-success "bash version: $BASH_VERSION"
+success "required software: all found (bash $BASH_VERSION)"
 
 # ─── Resolve install locations ──────────────────────────────────────────────
 ZBUILD_HOME="${ZBUILD_HOME:-$HOME/.local/share/zbuild}"

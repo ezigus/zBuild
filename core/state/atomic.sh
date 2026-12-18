@@ -136,22 +136,13 @@ locked_state_update() {
         return 3
     }
 
-    if zbuild_has_flock; then
-        (
-            flock -w 30 9 || { error "locked_state_update: failed to acquire lock on $lock_file"; exit 1; }
-            _zbuild_lsu_validate_and_copy "$state_file" "$current" || exit 2
-            _zbuild_lsu_collision_guard "$current" || exit $?
-            "$update_fn" < "$current" > "$next"
-            atomic_write --bak "$state_file" < "$next"
-        ) 9>"$lock_file"
-    else
-        # Fallback for systems without flock (macOS without brew flock).
-        warn "locked_state_update: flock unavailable; using best-effort (race risk)"
-        _zbuild_lsu_validate_and_copy "$state_file" "$current" || return 2
-        _zbuild_lsu_collision_guard "$current" || return $?
+    (
+        flock -w 30 9 || { error "locked_state_update: failed to acquire lock on $lock_file"; exit 1; }
+        _zbuild_lsu_validate_and_copy "$state_file" "$current" || exit 2
+        _zbuild_lsu_collision_guard "$current" || exit $?
         "$update_fn" < "$current" > "$next"
         atomic_write --bak "$state_file" < "$next"
-    fi
+    ) 9>"$lock_file"
 }
 
 # ─── read_state ─────────────────────────────────────────────────────────────

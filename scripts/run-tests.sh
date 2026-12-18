@@ -14,8 +14,7 @@ PLUGINS_DIR="${ZBUILD_PLUGINS_DIR:-$REPO_ROOT/plugins}"
 # #911 dogfood). Bounds EACH individual test-file invocation in both the
 # --files and tier loops — NOT the mutation orchestrator, which is a separate
 # long-running invocation. Override the bound via ZBUILD_TEST_FILE_TIMEOUT
-# (seconds; 0 disables). Degrades to no-timeout when neither gtimeout nor
-# timeout is installed (best-effort, same convention as core/router/route.sh).
+# (seconds; 0 disables).
 # #1157: default 300→480. The spawn-heavy core-pipeline-runner suite (un-gated
 # onto macOS) legitimately needs ~300s on the slow shared macOS runner, leaving
 # no headroom for runner-speed variance. 480 gives margin without masking a real
