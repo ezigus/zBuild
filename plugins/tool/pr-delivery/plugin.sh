@@ -53,27 +53,27 @@ _pr_delivery_write_result() {
 _pr_delivery_merged() {
     local ad="$1" policy="$2" mode="" url="" why="" mf="${MERGE_RESULT_FILE:-}"
     [[ -s "$mf" ]] && IFS=$'\x1f' read -r mode url why < <(jq -r '[.data.mode // "", .data.pr_url // "", .reason // ""] | map(tostring | gsub("[\u001f\r\n]"; " ")) | join("\u001f")' "$mf" 2>/dev/null) || true
-    [[ -n "$url" ]] || url="$(cat "$ad/pr-url.txt" 2>/dev/null || true)"
+    [[ -n "$url" || ! -s "$ad/pr-url.txt" ]] || IFS= read -r url < "$ad/pr-url.txt" || true
     if [[ "$mode" == pr_fallback ]]; then
         _pr_delivery_write_result "$ad" pass "opened a pull request instead of merging: ${why:-the run did not pass}" "$url" "" pr_fallback
         emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=pr_fallback"
         stage_summary_write "$ad/pr-delivery-summary.md" "pr-delivery" "pass" \
             "opened a pull request instead of merging (policy: $policy): ${why:-the run did not pass}" \
-            "$(printf -- '- pr: %s' "${url:-none}")"
+            "- pr: ${url:-none}"
         return 0
     fi
     if [[ "$mode" == merge ]]; then
         _pr_delivery_write_result "$ad" pass "merged" "$url" "" merge
         emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=merge"
         stage_summary_write "$ad/pr-delivery-summary.md" "pr-delivery" "pass" \
-            "merged the change (policy: $policy)" "$(printf -- '- pr: %s' "${url:-none}")"
+            "merged the change (policy: $policy)" "- pr: ${url:-none}"
         return 0
     fi
     # ADR-069 §9: what the merge code did is unknown, so it is never called merged.
     _pr_delivery_write_result "$ad" unavailable "the merge code's result could not be read; what it delivered is unknown" "$url"
     stage_summary_write "$ad/pr-delivery-summary.md" "pr-delivery" "unavailable" \
         "the merge code's result could not be read (policy: $policy); what it delivered is unknown" \
-        "$(printf -- '- pr: %s' "${url:-none}")"
+        "- pr: ${url:-none}"
     return 1
 }
 
@@ -384,7 +384,7 @@ _pr_stage_run_inner() {
             _pr_delivery_write_result "$artifacts_dir" pass "PR opened by pr-open: ${_po_url:-url not reported}" "$_po_url" "" pr
             emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=pr-open"
             stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "pass" \
-                "opened the pull request" "$(printf -- '- pr: %s' "${_po_url:-none}")"
+                "opened the pull request" "- pr: ${_po_url:-none}"
             return 0
         fi
     fi
