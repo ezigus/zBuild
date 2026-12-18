@@ -15,15 +15,17 @@ _ZB_REQSW_DIR="${BASH_SOURCE[0]%/*}"
 _ZB_REQSW_LIST="$_ZB_REQSW_DIR/../../config/required-software.txt"
 
 # zb_required_software_missing — sets _ZB_REQSW_MISSING to the list's lines
-# for programs not installed, one a line; returns 1 when the list cannot be read.
+# for programs not installed, one a line; returns 1 when the list, or a line of
+# it (_ZB_REQSW_BAD: no tab), cannot be read.
 # Bash counts as installed when the shell running this, or the bash on PATH
 # (asked only when this one is older), is Bash 5 or later.
 zb_required_software_missing() {
     local list="$_ZB_REQSW_LIST" line p alt found
-    _ZB_REQSW_MISSING=""
+    _ZB_REQSW_MISSING="" _ZB_REQSW_BAD=""
     [[ -r "$list" ]] || return 1
     while IFS= read -r line || [[ -n "$line" ]]; do
         case "$line" in ''|'#'*) continue ;; esac
+        [[ "$line" == *$'\t'* ]] || { _ZB_REQSW_BAD="$line"; return 1; }
         p="${line%%$'\t'*}"
         found=""
         if [[ "$p" == bash ]]; then
@@ -45,6 +47,7 @@ zb_required_software_missing() {
 zb_required_software_check() {
     if ! zb_required_software_missing; then
         printf 'zbuild cannot read its list of required software: %s\n' "$_ZB_REQSW_LIST" >&2
+        [[ -n "$_ZB_REQSW_BAD" ]] && printf '  this line has no tabs: %s\n' "$_ZB_REQSW_BAD" >&2
         return 1
     fi
     [[ -z "$_ZB_REQSW_MISSING" ]] && return 0

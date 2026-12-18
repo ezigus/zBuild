@@ -13,6 +13,8 @@ list="$root/config/required-software.txt"
 names=""
 while IFS=$'\t' read -r p _; do
     [[ -z "$p" || "$p" == \#* ]] && continue
+    # A name goes into a regex below: only one that matches itself exactly is taken.
+    [[ "$p" =~ ^[A-Za-z0-9_|-]+$ ]] || { printf 'lint-required-software: cannot match list name %s\n' "$p" >&2; exit 1; }
     names+="${names:+|}$p"
 done < "$list"
 

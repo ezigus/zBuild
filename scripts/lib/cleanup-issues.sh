@@ -42,6 +42,8 @@ _cleanup_issue_state() {
     local out rc=0
     out="$(gh issue view "$n" --json state --jq '.state' 2>&1)" || rc=$?
     if [[ "$rc" -ne 0 ]]; then
+        # 127: gh did not run at all, so nothing was looked up.
+        [[ "$rc" -eq 127 ]] && { printf 'unknown'; return 0; }
         case "$out" in
             *"not found"*|*"Not Found"*|*"Could not resolve"*) printf 'missing' ;;
             *) printf 'unknown' ;;

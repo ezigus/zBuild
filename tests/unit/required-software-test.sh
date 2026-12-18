@@ -111,6 +111,13 @@ if [[ -f "$LIST" ]]; then
     _out="$(cd "$_fx2" && "$_real_bash" required-software.sh 2>&1)"; _rc=$?
     assert_eq "[R2] a list that cannot be read fails the check (rc 1)" "1" "$_rc"
     assert_contains "[R2] ...saying so" "$_out" "required-software.txt"
+    # A line written with spaces, not tabs, is one the check cannot read: it fails.
+    _fx3="$TEST_TEMP_DIR/spaces"; mkdir -p "$_fx3/scripts/lib" "$_fx3/config"
+    cp "$REPO_ROOT/scripts/lib/required-software.sh" "$_fx3/scripts/lib/"
+    printf 'flock serialises writes brew install flock sudo apt-get install -y util-linux\n' > "$_fx3/config/required-software.txt"
+    _out="$(PATH="$(_path_without flock)" "$_real_bash" "$_fx3/scripts/lib/required-software.sh" 2>&1)"; _rc=$?
+    assert_eq "[R2] a list line without tabs fails the check (rc 1)" "1" "$_rc"
+    assert_contains "[R2] ...naming the line" "$_out" "flock serialises writes"
 fi
 
 # ─── R3b: installing from the list ───────────────────────────────────────────
@@ -161,7 +168,16 @@ if [[ -f "$_lint" ]]; then
     printf 'f() {\n    flock -w 5 9\n}\n' > "$_fx/core/a.sh"
     bash "$_lint" "$_fx" >/dev/null 2>&1; _rc=$?
     assert_eq "[R4] using a listed program is not a branch on it" "0" "$_rc"
+    printf 'python(3\tx\ty\tz\n' >> "$_fx/config/required-software.txt"
+    bash "$_lint" "$_fx" >/dev/null 2>&1; _rc=$?
+    assert_eq "[R4] a list name the lint cannot match exactly fails the lint" "1" "$_rc"
 fi
+# A removed fallback fails closed: with gh not installed, an issue's state is
+# unknown (cleanup skips it), never missing (cleanup would prune by age).
+_empty="$TEST_TEMP_DIR/emptybin"; mkdir -p "$_empty"
+# shellcheck disable=SC2016  # $1 expands in the child bash
+_st="$(PATH="$_empty" "$_real_bash" -c 'source "$1"; _cleanup_issue_state 90000001' _ "$REPO_ROOT/scripts/lib/cleanup-issues.sh" 2>/dev/null)"
+assert_eq "[R4] without gh, an issue's state is unknown, not missing" "unknown" "$_st"
 
 # ─── R5 ──────────────────────────────────────────────────────────────────────
 print_test_section "R5: CI's macOS setup installs from the list"
