@@ -91,7 +91,7 @@ assert_eq "[O3] ...and returns 0" "0" "$_RC"
 : > "$CALLS"
 MOCK_MODE=done route_to_model_loop T2 "$PROMPT" "$REPO" --done-sentinel LOOP_COMPLETE >/dev/null 2>&1; _rc=$?
 assert_eq "[O4] flags follow the three arguments directly" "0" "$_rc"
-if grep -qE '_route_resolve_max_iterations|max_iterations' "$REPO_ROOT/core/router/route.sh" "$REPO_ROOT/scripts/lib/stage-limits.sh"; then
+if grep -qE '_route_resolve_max_iterations|max_iterations' "$REPO_ROOT/core/router/route.sh" "$REPO_ROOT"/core/router/route-*.sh "$REPO_ROOT/scripts/lib/stage-limits.sh"; then
     assert_fail "[O4] no call limit is resolved anywhere" "route.sh or stage-limits.sh still names max_iterations"
 else
     assert_pass "[O4] no call limit is resolved anywhere"

@@ -207,6 +207,7 @@ _FAKE="$TEST_TEMP_DIR/fakeroot"
 mkdir -p "$_FAKE/scripts" "$_FAKE/plugins/tool/persist" "$_FAKE/core"
 cp "$REPO_ROOT/scripts/zbuild" "$_FAKE/scripts/zbuild"
 ln -s "$REPO_ROOT/scripts/lib" "$_FAKE/scripts/lib"
+ln -s "$REPO_ROOT/scripts/cli" "$_FAKE/scripts/cli"
 ln -s "$REPO_ROOT/core/state" "$_FAKE/core/state"
 # A plugin that loads cleanly and defines nothing — the partial-load shape.
 printf '#!/usr/bin/env bash\n# defines no persist_run\n' > "$_FAKE/plugins/tool/persist/plugin.sh"
@@ -217,6 +218,10 @@ _out="$( cd "$REPO" && ZBUILD_STATE_DIR="$TEST_TEMP_DIR/s8" ZBUILD_ISSUE_NUMBER=
 if [[ "$_rc" -eq 0 ]]; then
     assert_fail "[SPEC-8] a plugin that defines no persist_run exited 0" \
         "the backstop silently pushed nothing. output: $(zb_test_clip 160 "$(printf '%s' "$_out" | tr '\n' '|')")"
+elif ! grep -q "defines no persist_run" <<< "$_out"; then
+    # A nonzero exit for any other reason (a file the fake tree lacks) is not the guard.
+    assert_fail "[SPEC-8] the refusal names the missing persist_run" \
+        "exited $_rc for another reason: $(zb_test_clip 160 "$(printf '%s' "$_out" | tr '\n' '|')")"
 else
     assert_pass "[SPEC-8] an unusable persist plugin is refused, not silently skipped"
 fi

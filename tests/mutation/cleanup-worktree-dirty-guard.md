@@ -1,5 +1,5 @@
 ## File
-`scripts/lib/cleanup.sh` — `_cleanup_scan_worktrees` refuses to report a worktree with uncommitted work (`git status --porcelain` non-empty). This is the guard that makes worktree reclamation safe: #1621 lost two unpushed commits and an uncommitted file to a hand-run `git worktree remove --force`, and this check is why the automated reclaimer cannot repeat that.
+`scripts/lib/cleanup-worktrees.sh` — `_cleanup_scan_worktrees` refuses to report a worktree with uncommitted work (`git status --porcelain` non-empty). This is the guard that makes worktree reclamation safe: #1621 lost two unpushed commits and an uncommitted file to a hand-run `git worktree remove --force`, and this check is why the automated reclaimer cannot repeat that.
 
 Issue #1635 reported this guard's test (`[SPEC-3]`) as inert — that removing the guard reddened nothing. That report was mistaken; this spec pins the correction mechanically so the question cannot be re-opened by assertion.
 
@@ -10,7 +10,7 @@ In `_cleanup_scan_worktrees`, make the uncommitted-work check unreachable so a d
 ```bash
 python3 - <<'PY'
 import pathlib
-p = pathlib.Path("scripts/lib/cleanup.sh")
+p = pathlib.Path("scripts/lib/cleanup-worktrees.sh")
 src = p.read_text()
 marker = "_cleanup_scan_worktrees()"
 i = src.index(marker)

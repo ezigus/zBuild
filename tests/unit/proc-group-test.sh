@@ -223,7 +223,7 @@ fi
 # NAMING setsid, so a guard that greps raw source reports the defect forever —
 # the same trap this repo has now hit three times (T8 in the impact-prompt guard,
 # SPEC-5 in the reap-window guard, and this one).
-_u8_live="$(grep -hvE '^[[:space:]]*#' "$REPO_ROOT/scripts/lib/proc-group.sh" "$REPO_ROOT/core/router/route.sh" 2>/dev/null || true)"
+_u8_live="$(grep -hvE '^[[:space:]]*#' "$REPO_ROOT/scripts/lib/proc-group.sh" "$REPO_ROOT/core/router/route.sh" "$REPO_ROOT"/core/router/route-*.sh 2>/dev/null || true)"
 if grep -qE 'command -v setsid|setsid -w' <<< "$_u8_live"; then
     assert_fail "U8: no setsid probe remains in the spawn path" "still probing for setsid in live code"
 else

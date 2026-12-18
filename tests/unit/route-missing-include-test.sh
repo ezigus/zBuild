@@ -72,6 +72,9 @@ _INCLUDES=(
     scripts/lib/stage-prompt.sh
     # #1752: the shared timeout helper both model-call paths bound through.
     scripts/lib/timeout-cmd.sh
+    # ADR-065 §6: the parts route.sh was split into are guarded like every other include.
+    core/router/route-prepare.sh
+    core/router/route-loop-parts.sh
 )
 
 # _stub_tree — a minimal install tree: route.sh verbatim, every include a stub.

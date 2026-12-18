@@ -1,12 +1,12 @@
 ## File
-`core/router/route.sh`
+`core/router/route-prepare.sh` (the model lookup, sourced by `core/router/route.sh`)
 
 ## Mutation
 Swap the candidate picker from `candidates[0]` to `candidates[1]` (intentional off-by-one). The default `config/models.json` has a single candidate per tier, so this causes every route to read `null` and either select an empty model_id or fail outright.
 
 ## Patch
 ```bash
-sed -i.mutbak 's|candidates\[0\]|candidates[1]|g' core/router/route.sh
+sed -i.mutbak 's|candidates\[0\]|candidates[1]|g' core/router/route-prepare.sh
 ```
 
 ## Expected failing test

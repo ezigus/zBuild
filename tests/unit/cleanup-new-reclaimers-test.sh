@@ -192,7 +192,7 @@ assert_eq "[SPEC-4] a fresh cache key is kept" \
 # GUARD: no scanner anywhere may target the memory store. Deleting it would
 # discard knowledge deliberately kept agnostic to the issues it supports.
 _mem_refs="$(/usr/bin/grep -nE 'memory\.db|_scan_memory|memory_namespace_clear' \
-    "$REPO_ROOT/scripts/lib/cleanup.sh" || true)"
+    "$REPO_ROOT"/scripts/lib/cleanup*.sh || true)"
 if [[ -z "$_mem_refs" ]]; then
     assert_pass "[SPEC-4] cleanup.sh never targets the memory store"
 else
