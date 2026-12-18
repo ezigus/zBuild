@@ -56,7 +56,7 @@ Judges the finished change against every requirement and limit in the issue's ow
 
 ### §9 — pr: delivering the change
 
-No model call. It merges the change when every loop of the run passed and the template's `merge_policy` allows it — `auto` always, `auto_unless_flagged` only when the stages pr requires did not fail, `manual` never — and otherwise opens the pull request. A building run in CI records what it would do, and the deliver template's job carries it out, refusing when the branch on origin is ahead of the commit the run tested.
+No model call. It merges the change when every loop of the run passed and the template's `merge_policy` allows it — `auto` always, `auto_unless_flagged` only when the stages pr requires did not fail, `manual` never — and otherwise opens the pull request. A building run in CI records what it would do, and the deliver template's job carries it out, refusing when the branch on origin is ahead of the commit the run tested. A pull request the stage refused to open is never a pass: the stage fails, and says it did not deliver.
 
 ## Why
 
@@ -72,4 +72,4 @@ Each stage's job written once, on top of the shared rules, so a change to one jo
 - §6 → `tests/unit/acceptance-negctl-test.sh`; `tests/unit/acceptance-unclaimed-code-test.sh`; `tests/unit/test-already-failing-test.sh`; `plugins/tool/test/tests/findings-unit-test.sh`; `plugins/tool/test/tests/test-targeted-test.sh`; `plugins/tool/test/tests/test-targets-loader-test.sh`; `plugins/tool/test/tests/parse-unit-test.sh`
 - §7 → `tests/unit/issue-acceptance-records-test.sh`; `tests/unit/issue-acceptance-test.sh`
 - §8 → `plugins/agent/review-lens/tests/review-lens-records-test.sh`; `tests/unit/lens-fail-rule-test.sh`; `tests/unit/lens-check-test.sh`
-- §9 → `tests/integration/merge-policy-auto-test.sh`; `tests/integration/merge-policy-auto-unless-flagged-test.sh`; `tests/unit/pr-handoff-test.sh`; `tests/integration/pr-pipeline-test.sh`
+- §9 → `tests/integration/merge-policy-auto-test.sh` R4; `tests/integration/merge-policy-auto-unless-flagged-test.sh`; `tests/unit/pr-handoff-test.sh`; `tests/integration/pr-pipeline-test.sh`

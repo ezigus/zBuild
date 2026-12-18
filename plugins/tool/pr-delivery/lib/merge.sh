@@ -110,6 +110,15 @@ _merge_pr_fallback() {
             "gate not pass — fallback to PR failed: $reason" '{"mode":"pr_fallback"}'
         return 1
     fi
+    # The open code can refuse and still exit 0 (no review's word): its own
+    # outcome is the answer, so a refusal is never a delivered PR.
+    local _po; _po="$(jq -r '.outcome // empty' "${PR_OPEN_RESULT_FILE:-}" 2>/dev/null || true)"
+    if [[ "$_po" != pass ]]; then
+        outcome_is_valid "${_po:-}" || _po=broken
+        stage_result_write "$merge_result_out" "$_po" \
+            "gate not pass — the PR was not opened: $reason" '{"mode":"pr_fallback"}'
+        return 1
+    fi
     stage_result_write "$merge_result_out" pass \
         "gate not pass — fallback to PR: $reason" '{"mode":"pr_fallback"}'
     return 0

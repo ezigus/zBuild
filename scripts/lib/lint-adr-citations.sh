@@ -33,6 +33,14 @@ hits="$(git -C "$ROOT" grep -noE 'ADR-[0-9]{3}( §[0-9]+[a-z]?((, | and |/|–|-
 # git grep exits 1 when nothing matches; anything else is a failure, never a pass.
 (( rc <= 1 )) || { echo "lint-adr-citations: git grep failed (rc $rc) in $ROOT" >&2; exit 1; }
 # A citation wrapped onto the next line (`… ADR-067` / `# §5 …`) is read as one.
+# Each grep's failure (not its "no match", rc 1) fails the lint.
+# Output NULs become \001 inside the capture: a bash string cannot hold a NUL.
+_grep() { local _o _r; _o="$(git -C "$ROOT" grep "$@" -- . ':!legacy-DoNotUse' ':!docs/audits' ':!CHANGELOG.md' 2>/dev/null | tr '\0' '\001'; exit "${PIPESTATUS[0]}")" && _r=0 || _r=$?
+    (( _r <= 1 )) || { echo "lint-adr-citations: git grep failed (rc $_r) in $ROOT" >&2; exit 1; }
+    printf '%s' "$_o"
+}
+wrapped="$(_grep -z -n -A1 -E 'ADR-[0-9]{3}[[:space:]]*$')" || exit 1
+malformed="$(_grep -noE $'ADR-[0-9]{3}(§| § | §§|, §| §[0-9]+[a-z]?[–-][0-9]| section [0-9]|\xc2\xa0)')" || exit 1
 while IFS=$'\001' read -r f n t; do
     [[ -n "$f" && -n "$n" ]] || continue
     if [[ "$f" == "${pf:-}" && "$n" == "$(( ${pn:-0} + 1 ))" && "$t" =~ ^[[:space:]#/*-]*(§[0-9]+[a-z]?((, | and |/|–|-)§[0-9]+[a-z]?)*) ]]; then
@@ -40,15 +48,13 @@ while IFS=$'\001' read -r f n t; do
     fi
     pf="" pn="" pt=""
     [[ "$t" =~ ADR-[0-9]{3}[[:space:]]*$ ]] && { pf="$f" pn="$n" pt="${t%"${t##*[![:space:]]}"}"; }
-done < <(git -C "$ROOT" grep -z -n -A1 -E 'ADR-[0-9]{3}[[:space:]]*$' -- . \
-    ':!legacy-DoNotUse' ':!docs/audits' ':!CHANGELOG.md' 2>/dev/null | tr '\0' '\001')
+done <<< "$wrapped"
 # A citation not in the one form: its section would go unchecked.
 while IFS= read -r hit; do
     [[ -n "$hit" ]] || continue
     echo "lint-adr-citations: ${hit%%:ADR-*} — write it as ADR-nnn §n (a list: §n, §m; a range: §n–§m)" >&2
     bad=$((bad + 1))
-done < <(git -C "$ROOT" grep -noE $'ADR-[0-9]{3}(§| § | §§|, §| §[0-9]+[a-z]?[–-][0-9]| section [0-9]|\xc2\xa0)' -- . \
-    ':!legacy-DoNotUse' ':!docs/audits' ':!CHANGELOG.md' 2>/dev/null)
+done <<< "$malformed"
 while IFS= read -r hit; do
     [[ -n "$hit" ]] || continue
     seen=$((seen + 1))
