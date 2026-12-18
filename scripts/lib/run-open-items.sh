@@ -93,8 +93,8 @@ open_items_render() {
           + "\n   - What would settle it: " + $settle' <<< "$items" 2>/dev/null || true
 }
 
-# The questions the run could not settle (#2508, #2571, ADR-064 §3, ADR-069
-# §12): every stage's, from its question findings in the run's records files
+# The questions the run could not settle (#2508, #2571, ADR-064 §3, ADR-068
+# §1): every stage's, from its question findings in the run's records files
 # (#2680: no stage copies them into its result).
 # shellcheck source=unclear.sh
 source "${BASH_SOURCE[0]%/*}/unclear.sh"

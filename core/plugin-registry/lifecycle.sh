@@ -158,7 +158,7 @@ scan_plugin_outputs() {
 }
 
 # zb_records_guard <plugin_dir> <state_file> <stage> — audit C3 (F32, ADR-077
-# §9): after every try of a stage, whatever it exited or said, a records file
+# §8): after every try of a stage, whatever it exited or said, a records file
 # not in the standard never reaches the saved copy. Each is replaced by its
 # saved copy (none yet: moved aside, <path>.unusable) and the try's marker makes
 # it unusable — run again. As write-boundary's (ADR-058 C12), the first offence

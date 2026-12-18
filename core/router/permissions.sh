@@ -81,7 +81,7 @@ _zbuild_permissions_artifact_dir() {
 
 # _zbuild_tool_hook_cmd_v <var> <secs> — the command of the call's PreToolUse
 # hook (core/router/tool-hook.sh): the guards its tools need (#2507, ADR-003
-# §12: _ROUTE_HOOK_FLAGS, from core/router/call-tools.sh), then its deadline —
+# §4: _ROUTE_HOOK_FLAGS, from core/router/call-tools.sh), then its deadline —
 # its time limit itself (#2517, ADR-021: the kill comes a grace later) — and the
 # stage's notes file. Empty when a call has no limit and no tools. Everything rides in the command: the spawn scrubs
 # ZBUILD_*. #2543: a loop call's done word (_ROUTE_DONE_WORD) rides too.

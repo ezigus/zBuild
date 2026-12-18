@@ -1,139 +1,60 @@
 # build
 
-The build plugin is the implementation stage of a zBuild pipeline: it reads the structured plan produced by the plan stage, invokes the LLM agent, and writes a `diff.patch` capturing all file changes. The patch is never applied inside this plugin — the downstream test stage applies and validates it, so a failed test cycle routes back to build with fresh feedback rather than leaving the working tree in a broken state.
+The build plugin is the zBuild stage that writes the code: on each try it makes one model call that carries out the design's steps and answers any findings meant for build, then commits the change.
 
 ## How to use
 
-Add `build` to your template's `flow:` after `plan` (and optionally `design`):
+Build is a pipeline stage; the engine dispatches it, you do not call it directly. Add it to a template's `flow:` after design (and test authoring, where the template has one):
 
 ```yaml
 flow:
-  - plan
+  - design
   - build
-  - test
 ```
 
-For iterative refinement, wrap it in a `build_test_cycle` so test failures are automatically fed back into the next build iteration:
+The engine sets `ZBUILD_STAGE_INPUTS` (the index of earlier stages' outputs) and runs `build_stage_run <ctx> <state_file>`. Build finds the design's work steps by what they contain, not by naming the design stage.
 
-```yaml
-flow:
-  - plan
-  - build_test_cycle:
-      stages: [build, test]
-      max_iterations: 5
-```
+Each try produces:
 
-On iterations 2 and beyond, build reads the latest output of each stage it depends on, where that stage wrote it; the engine keeps no copy between iterations (ADR-067 §1). The other stages' findings reach it as engine-collected summaries.
+- a commit holding the change,
+- `diff.patch`, the working tree's diff, for people to read (nothing applies it),
+- `build-output.json`, a contract-3 result with one outcome from the engine's list,
+- `build-summary.md`, a plain-words summary of what changed, or that no file did.
 
 ## Reference
 
-**Manifest:** `plugins/agent/build/manifest.yaml`
+| Field | Value |
+|---|---|
+| kind | agent |
+| version | 0.1.0 |
+| tier_default | not set in the manifest; the tier is resolved by `resolve_tier build` through the router (`config/models.json`) |
+| summary | not set in the manifest |
+| usage | not set in the manifest |
 
-```yaml
-id: build
-name: Build Stage
-kind: agent
-version: 0.1.0
-description: |
-  Build stage agent. Reads the plan.json artifact produced by the plan stage
-  and invokes the LLM (T2) to produce a diff.patch and build-summary.json.
-  The diff.patch is NEVER applied inside this plugin — it is written as an
-  artifact for the downstream test stage to validate and apply.
+Inputs and outputs:
 
-hooks:
-  run: build_stage_run
-  cleanup: build_stage_cleanup
+- **Inputs:** the engine's input index (`ZBUILD_STAGE_INPUTS`), the design's step records (optional), the repository's guidance for build, and the `ZBUILD_*` variables set at dispatch (`ZBUILD_ARTIFACT_DIR`, `ZBUILD_REPO_ROOT`, `ZBUILD_CYCLE_ITER`, `ZBUILD_STAGE_SCRATCH`).
+- **Outputs:** `build-output.json`, `build-summary.md`, `build-prompt.txt`, `diff.patch`, and the model's records (`build-reply.txt`).
 
-requires:
-  core:
-    - redaction
-    - event-bus
-    - state
-    - router
-  plugins: []
+Failure paths (all write a result, exit 1):
 
-provides:
-  artifact_type: build-summary.json
-  role: builder
-  schema_version: 1
+- No state file given: outcome `broken`, reason `missing_state_file`.
+- `ZBUILD_STAGE_INPUTS` unset or empty: outcome `broken`, reason `missing_stage_inputs`.
 
-config:
-  tier_default: T2
-
-inputs:
-  - id: scope_manifest
-    type: file
-    source: stage:intake
-    required: true
-  - id: intake_baseline_ref
-    type: text
-    path: "${state_dir}/intake-baseline-ref.txt"
-    source: stage:intake
-    required: false
-  - id: plan
-    type: file
-    path: "${artifact_dir}/plan.json"
-    source: stage:plan
-    required: true
-  - id: design
-    type: file
-    path: "${artifact_dir}/design.md"
-    source: stage:design
-    required: false
-
-outputs:
-  - id: diff_patch
-    path: "${artifact_dir}/diff.patch"
-    type: patch
-    required: true
-  - id: build_summary
-    path: "${artifact_dir}/build-summary.json"
-    type: build-summary.json
-    required: true
-    primary: true
-
-state:
-  persisted: [last_files_changed, last_lines_added]
-  reconstructed: [plan_json]
-
-capabilities:
-  produces_commits: true
-  empty_diff_legitimate: true
-```
-
-### Inputs at a glance
-
-Optional inputs that are absent or empty leave their prompt section out entirely.
-
-| ID | Required | Purpose |
-|----|----------|---------|
-| `scope_manifest` | yes | In-scope file list from intake |
-| `plan` | yes | Structured implementation plan |
-| `design` | no | the decisions and requirements build works to; build has no file list — it may change any file outside the test folders (#2508) |
-| `prior_test_assessment` | no | Test-failure detail from the previous cycle iteration |
-| `prior_review_feedback` | no | Review findings from `build_review_cycle` outer loop |
-| `prior_acceptance_feedback` | no | Untagged SPEC ids from the prior acceptance-gate run |
-| `prior_gate_feedback` | no | Consolidated gate-aggregator summary (replaces per-gate edges after ADR-069) |
-| `intake_baseline_ref` | no | Baseline ref for diff-constraint when intake branch capture is active |
+A try cut off at its time limit says so in its summary ("ran out of time; changed … so far").
 
 ## Advanced
 
 _Newcomers can skip this section._
 
-**Agent-loop shape (ADR-027, ADR-027 Pattern 2):** Build is classified as a T2 agent stage. The LLM sees a three-section framed prompt on every iteration: (1) ORIGINAL TASK — immutable issue goal and rendered `plan.json`; (2) INSTRUCTIONS — scope rules, loop contract, sentinel; (3) CURRENT ITERATION FEEDBACK — empty on iteration 1, populated by any non-empty feedback inputs on subsequent iterations. The working-tree diff is captured via `git diff HEAD` after the loop exits; the plugin never applies the patch itself.
+- **Prompt:** built from the design's steps (numbered as design numbers them, e.g. 1, 2.1, 2.2), the loop instructions, and build's record instructions, then composed with the engine's blocks by `stage_prompt_compose_parts` (ADR-067 §2). Earlier stages' output reaches it under Previous work.
+- **One call per try:** a single model call per try (#2439); the engine owns retries.
+- **Inputs by content:** the work plan is found by `earlier_work_plan` in `scripts/lib/earlier-output.sh`; a stage never names another stage's output (ADR-067 §1). Build has no file list (#2508).
+- **Result contract:** every exit path writes a contract-3 result through `stage_result_write` (ADR-054 §4).
+- **Records:** build writes one change record per design step and one answer per finding meant for build (#2565, #2678).
+- **Secrets:** build scans its own change for secrets using `scripts/lib/secret-patterns.sh` (#2371).
+- **Model selection:** through `resolve_tier` and `config/models.json`; no model is named in code (ADR-003).
+- **Structure:** the plugin is split into `lib/` modules (context, diff, prompt, scope, commit, summary, round, steps, steps-trace, secrets) per #1533.
+- **Redaction:** LLM-bound text passes through `core/redaction/apply_scope_redaction`.
 
-**Feedback sanitization (issue #721):** All feedback bodies — `prior_test_assessment`, `prior_review_feedback`, and `prior_gate_feedback` — pass through `_zbuild_sanitize_for_llm` before being spliced into the prompt. These files are captured pipeline output and carry stage-io banners and ANSI codes that degrade LLM signal.
-
-**Feedback channel history:**
-- `prior_test_assessment` — original test→build wire (ADR-077/021/022, issue #571)
-- `prior_review_feedback` — outer review→build wire (ADR-068, Wave 18-B, issue #707)
-- `prior_acceptance_feedback` — acceptance-gate SPEC gap ids (ADR-069, issue #951)
-- `prior_gate_feedback` — single gate-aggregator channel replacing per-gate edges after the ADR-069 roster cutover (B2)
-
-**Cross-run seeding (ADR-021, issue #1581):** When a prior run of the same issue left a `build-summary.json` that is restored onto the runner, a sanitized summary is appended to the prompt after the composed body — mirroring design's prior-work injection — so the new run continues rather than restarts.
-
-**Per-repo prompt overrides (ADR-067, issue #855):** A per-repo override block is appended after the shipped charter, so operator overlays can never precede or weaken the core contract. Redaction is delegated to `route_to_model_loop` (ADR-004), which applies `core/redaction` to every iteration including the override text.
-
-**Capability flags (ADR-054 §2):** `produces_commits: true` and `empty_diff_legitimate: true` replace hardcoded `[[ "$_cm" == "build" ]]` guards in the orchestrator with manifest-driven checks.
-
-_See [[Pipeline-and-Stages]] for how this plugin is dispatched, and [[Writing-Plugins]] for the contract._
+_See docs/DOC-STYLE.md for the full prose standard._

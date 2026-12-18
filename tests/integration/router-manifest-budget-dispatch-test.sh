@@ -10,7 +10,7 @@
 # plugin_hook_call and asserts that the budget the PLUGIN declared is what the
 # ROUTER resolved, inside the plugin's own process. Everything between —
 # engine-exported identity (ADR-054 §3), route.sh's manifest layer (ADR-003
-# §11), the manifest reader — is exercised, not stubbed.
+# §5), the manifest reader — is exercised, not stubbed.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

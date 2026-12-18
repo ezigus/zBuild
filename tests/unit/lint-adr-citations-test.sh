@@ -13,6 +13,8 @@
 # C5 a bare ADR number with no section passes when the ADR exists
 # C6 npm run lint runs the lint
 # C8 every section in a list or range is checked (`§2, §9`, `§1–§9`, `§1/§9`)
+# C10 a citation wrapped onto the next line has its section checked
+# C11 a citation not in the one form (ADR-nnn §n, §m) fails, naming the form
 # C9 a git grep that fails fails the lint; it never reads as no citations
 # C7 ADR-900 to ADR-999 are kept for test fixtures and are not checked
 set -uo pipefail
@@ -61,8 +63,10 @@ assert_eq "[C4] the legacy tree, the audits and the changelog are not read" "0" 
 _cite scripts/a.sh "# ${A}001 decided it"; _lint
 assert_eq "[C5] a bare ADR number passes when the ADR exists" "0" "$rc"
 
-_cite scripts/a.sh "# a fixture: ADR-950 §4"; _lint
-assert_eq "[C7] a fixture number (ADR-9xx) is not checked" "0" "$rc"
+mkdir -p "$R/tests"; _cite tests/a-test.sh "# a fixture: ADR-950 §4"; _lint
+assert_eq "[C7] a fixture number (ADR-9xx) in a test is not checked" "0" "$rc"
+_cite scripts/a.sh "# ADR-950 §4"; _lint
+assert_eq "[C7] ...outside the tests it is" "1" "$rc"
 _cite scripts/a.sh "# ${A}090 §1"; _lint
 assert_eq "[C7] ...but ${A}090 is" "1" "$rc"
 
@@ -73,6 +77,17 @@ for _form in "§2, §9" "§1–§9" "§1/§9"; do
 done
 _cite scripts/a.sh "# ${A}001 §1, §2"; _lint
 assert_eq "[C8] every section of a list that exists passes" "0" "$rc"
+
+_cite scripts/a.sh "$(printf '# see %s001\n# §9 for why' "$A")"; _lint
+assert_eq "[C10] a section on the next line is checked" "1" "$rc"
+assert_contains "[C10] ...named" "$out" "${A}001 §9"
+_cite scripts/a.sh "$(printf '# see %s001\n# §1 for why' "$A")"; _lint
+assert_eq "[C10] ...and passes when it exists" "0" "$rc"
+for _form in "${A}001§9" "${A}001 § 9" "${A}001, §9" "${A}001 §§9" "${A}001 §1–9" "${A}001 section 9" "${A}001"$'\xc2\xa0'"§9"; do
+    _cite scripts/a.sh "# $_form"; _lint
+    assert_eq "[C11] not the one form fails: ${_form@Q}" "1" "$rc"
+    assert_contains "[C11] ...saying how to write it" "$out" "write it as"
+done
 
 N="$TEST_TEMP_DIR/not-git"; mkdir -p "$N/docs/adr"; cp "$R/docs/adr/${A}001-x.md" "$N/docs/adr/"
 out="$(GIT_DIR=/nonexistent bash "$LINT" "$N" 2>&1)"; rc=$?

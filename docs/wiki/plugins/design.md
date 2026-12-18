@@ -1,92 +1,59 @@
 # design
 
-The design plugin is the pipeline's design-stage agent, turning the issue into an ADR-style design document: its decisions, work steps and acceptance contract. It names no files (#2508): no scope block and no test file per requirement.
+The design plugin is the zBuild stage that turns an issue into a design: its decisions, its acceptance contract, its steps, and the files its contract wires, so later stages know what to build and how to check it.
 
-**Design Stage**
+## How to use
 
-- **Kind:** `agent`
-- **Manifest:** `plugins/agent/design/manifest.yaml`
-
-## Manifest
+Design runs as a stage in a template's `flow:`; you do not call it by hand. The engine dispatches it with a state file, and it writes its result into the run's artifact directory.
 
 ```yaml
-id: design
-name: Design Stage
-kind: agent
-version: 0.1.0
-description: |
-  Design stage agent. Reads plan.json produced by the plan stage and invokes
-  the LLM (T2) to produce an ADR-style design.md containing a fenced ```scope
-  block whose entries are a superset of plan.json's files[]. The scope block
-  becomes the authoritative scope source consumed by the build stage.
-  # legacy-citation: pipeline-stages-intake.sh:1004 (stage_design)
-  # legacy-citation: pipeline-stages.sh:38-71 (_extract_scope_from_design)
-
-hooks:
-  run: design_stage_run
-  cleanup: design_stage_cleanup
-
-requires:
-  core:
-    - redaction
-    - event-bus
-    - state
-    - router
-  plugins: []
-
-provides:
-  artifact_type: design.md
-  role: designer
-  schema_version: 1
-
-config:
-  tier_default: T2
-
-inputs:
-  - id: scope_manifest
-    type: file
-    source: stage:intake
-    required: true
-  - id: plan
-    type: file
-    path: "${artifact_dir}/plan.json"
-    source: stage:plan
-    required: true
-  # design_impact_cycle feedback (iter ≥ 2): impact's gap report wired back
-  # so design can expand its scope block to cover missed consequences.
-  - id: prior_impact_feedback
-    type: file
-    source: cycle_feedback
-    required: false
-  # Self-feedback edge (mirrors #773 lesson from plan_impact_cycle): design's
-  # own prior design.md becomes the next iter's prior_design input so design
-  # iter N+1 refines rather than re-creates.
-  - id: prior_design
-    type: file
-    source: cycle_feedback
-    required: false
-  # #1219 (ADR-021/ADR-068): design-rooted gate feedback carried BACK from the
-  # build_test_cycle by the route_back rewind. Written by the gate-aggregator to
-  # the shared artifacts dir on a route_design verdict (a tautological [change]
-  # SPEC that build cannot fix). source: artifacts (NOT cycle_feedback — that
-  # channel is intra-design_verify_cycle; this arrives from the OTHER cycle across
-  # the rewind). required:false — absent on the FIRST design pass (no-op).
-  - id: prior_gate_feedback
-    type: file
-    source: artifacts
-    path: "${artifact_dir}/design-feedback.md"
-    required: false
-
-outputs:
-  - id: design
-    path: "${artifact_dir}/design.md"
-    type: text/markdown
-    required: true
-    primary: true
-
-state:
-  persisted: []
-  reconstructed: []
+flow:
+  - design
 ```
 
-_See [[Pipeline-and-Stages]] for how this plugin is dispatched, and [[Writing-Plugins]] for the contract._
+When it finishes, read the result at `state/artifacts/design-output.json` and the plain-words report at `state/artifacts/design-summary.md`.
+
+## Reference
+
+| Field | Value |
+|---|---|
+| kind | agent |
+| version | 0.1.0 |
+| tier_default | not set in the source given |
+| hooks | `design_stage_run`, `design_stage_cleanup` (a no-op; the engine brackets the hook) |
+| requires | none stated in the source given |
+| inputs | the state file the engine passes; the scope manifest, found among earlier outputs by what it contains |
+| outputs | `design-output.json`, `design-summary.md` |
+
+What `design-output.json` holds:
+
+- The stage's records: its decisions, acceptance contract, steps and wiring. It names no test files.
+- One outcome from the engine's closed list, plus a reason.
+- `authored_at` and `authored_at_commit`, so a later run that inherits the design can say what moved since.
+- `wiring_files`: the files the acceptance contract wires. Only a passing design reports them.
+- `notes`: the questions the design holds open, when there are any.
+
+Outcomes when the writing call leaves no reply:
+
+| Cause | Outcome |
+|---|---|
+| Ran out of time | `timed_out` |
+| Ran out of turns | `out_of_turns` |
+| Rate-limited | `rate_limited` |
+| Any other router failure | `unavailable`, or `unusable` when no reply and no router code |
+
+In each case the earlier records stay as they were, a summary is written, and a `plugin.result` event is emitted.
+
+## Advanced
+
+_Newcomers can skip this section._
+
+- One writing call per try (ADR-067 §1): the engine re-runs the stage, never the stage itself. Model selection goes through the router (ADR-027, tier T2).
+- Design checks its own records twice: by script (`lib/checks.sh`), then by its validator (`lib/run.sh`).
+- Earlier work is found by what it contains, never by which stage made it (#2364, ADR-067 §1). There is no plan stage; design writes the steps (#2445).
+- Design's records are the record form of #2678 (ADR-077). It names no test files (#2508, ADR-069 §3). Its open questions travel in its result as every stage's do.
+- The result is written through the one writer, `stage_result_write`, on every terminal exit path (#2366).
+- If the engine dispatches the stage without a state file, it returns 1 and writes a summary; this is an engine contract violation, not a fault in the change.
+- Legacy origin: `pipeline-stages-intake.sh:1004` (`stage_design`).
+
+_See docs/DOC-STYLE.md for the full prose standard._

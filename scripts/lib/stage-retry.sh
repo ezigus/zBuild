@@ -66,8 +66,8 @@ _stage_retry_load() {
 
 # stage_retry_next <plugin_dir> <stage> <state_file> <rc> <tries_so_far> <budget>
 # rc 0 when the stage is to run again: its outcome is a retry word, a retry is
-# left, no abort is recorded, and the try just made changed something (ADR-054
-# §6a; `interrupted` and `throttled` say nothing about the work, so they need
+# left, no abort is recorded, and the try just made changed something (ADR-021
+# §4; `interrupted` and `throttled` say nothing about the work, so they need
 # no change, and a try the write boundary undid changed what was undone). Announces the retry (stage.retry) and waits when the word says to.
 # _ATTEMPT_LAST_PROGRESS is the record of the try just made (attempt-archive.sh);
 # a try that left no record counts as having changed something.

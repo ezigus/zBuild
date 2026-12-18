@@ -22,7 +22,7 @@ An issue cites the ADR and section it implements; if none covers the change, the
 
 ### §5 — Every citation resolves
 
-A citation `ADR-nnn` or `ADR-nnn §n` anywhere in the repository — code, tests, config, docs — names an ADR that exists and sections it has, each one in a list or range. The frozen legacy tree, the dated audits and the changelog record history as written and are not checked, nor ADR-900 to ADR-999, which are kept for test fixtures.
+A citation `ADR-nnn` or `ADR-nnn §n` anywhere in the repository — code, tests, config, docs — names an ADR that exists and sections it has, each one in a list or range. The frozen legacy tree, the dated audits and the changelog record history as written and are not checked, nor an ADR-9xx number in a test, kept for its fixtures. A citation not in that one form (`ADR-nnn §n`; a list `§n, §m`; a range `§n–§m`), or wrapped onto the next line, is read the same way: the first fails, the second is checked whole.
 
 ## Why
 
@@ -34,4 +34,4 @@ Rules scattered across amendments are rules nobody can find; a rule no test hold
 - §2 → `tests/unit/lint-adr-enforced-by-test.sh` A1, A2, A12
 - §3 → applied in review
 - §4 → `tests/unit/lint-adr-enforced-by-test.sh` A8
-- §5 → `tests/unit/lint-adr-citations-test.sh` C1, C2, C3, C4, C5, C6, C7, C8, C9
+- §5 → `tests/unit/lint-adr-citations-test.sh` C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11

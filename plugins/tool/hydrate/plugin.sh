@@ -5,8 +5,8 @@
 #
 # Puts this issue's earlier outputs, saved on `zbuild/state/issue-<N>`, back in
 # their LIVE places in the run's artifacts folder. First stage in the flow,
-# before intake. A rerun of an issue continues it (ADR-021, amended; ADR-068
-# §8): an earlier run's output is that stage's latest output until the stage
+# before intake. A rerun of an issue continues it (ADR-021
+# §6): an earlier run's output is that stage's latest output until the stage
 # writes a newer one, so there is one place to read and no "restored" area.
 # A file the run already has live is newer and is kept.
 #

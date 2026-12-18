@@ -18,7 +18,7 @@ A work unit runs as its own process group; one stopped at its limit is stopped w
 
 ### §4 — Host differences are probed, not guessed
 
-A tool whose form differs between GNU and BSD (`sed -i`, `stat`) is chosen by probing once, at load, for the form that answers; the GNU form is tried first.
+A tool whose form differs between GNU and BSD (`sed -i`, `stat`) is chosen by probing once, at load, for the form that answers; the GNU form is tried first. Every time limit on a command goes through one helper, which uses `timeout` or `gtimeout`, whichever the host has; a bare `timeout` call in code is a lint failure.
 
 ## Why
 
@@ -29,4 +29,4 @@ Swapping a store or a tracker should not mean changing the engine, and a value t
 - §1 → `tests/unit/core-memory-contract-test.sh`; `tests/unit/core-orch-contract-test.sh`; `tests/unit/core-cache-contract-test.sh`; `tests/integration/orch-backend-misconfigured-test.sh` [#1801/SPEC-2]; `tests/unit/orch-sequential-absent-guard-test.sh` [#1801/SPEC-3]
 - §2 → `tests/unit/orch-kill-uses-pg-kill-guard-test.sh` [#1801/SPEC-6]; `plugins/tool/cache-gh-actions/tests/cache-gh-actions-test.sh` [#2497]
 - §3 → `tests/integration/strategy-platform-env-test.sh`; `tests/unit/map-strategy-test.sh` SPEC-5; `tests/unit/zbuild-platform-host-guard-test.sh`; `tests/unit/detect-platforms-signals-test.sh`
-- §4 → `tests/unit/platform-probe-test.sh` DSPRB-1, DSPRB-3
+- §4 → `tests/unit/platform-probe-test.sh` DSPRB-1, DSPRB-3; `tests/unit/lint-bare-timeout-test.sh` L1; `tests/unit/timeout-cmd-test.sh`

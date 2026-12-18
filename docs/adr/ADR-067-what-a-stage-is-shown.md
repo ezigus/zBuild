@@ -11,6 +11,8 @@ What goes into a stage's prompt, how much of it, and how a model's reply is read
 
 Every stage is handed every earlier stage's latest output, its own included, from any earlier try or run, through the input index (`ZBUILD_STAGE_INPUTS`), nearest stage first. A stage finds what it needs by what an output contains, never by a stage's or a file's name.
 
+A stage's guidance is read only from a regular file under the repository's own `.zbuild/prompts/`, named `<stage>-overrides.md` for a stage name with no path in it; a path that leaves the repository (absolute, `../`, a link or hard link out, a linked folder) or lands on the security floor (`legacy-DoNotUse/`, secrets) is refused, and guidance over the size cap is cut with a mark saying so.
+
 ### §2 — Six sections, in one order
 
 | Section | Written by | Holds |
@@ -63,7 +65,7 @@ One prompt shape and one reply form let every stage be held to the same rules, a
 
 ## Enforced by
 
-- §1 → `tests/unit/earlier-output-by-content-test.sh`; `tests/unit/stage-readers-test.sh`
+- §1 → `tests/unit/earlier-output-by-content-test.sh`; `tests/unit/stage-readers-test.sh`; `tests/unit/prompt-overrides-load-test.sh` L4, L5, L6, L8, L11, L12, L13, L14; `tests/unit/scope-governance-test.sh`
 - §2 → `tests/unit/stage-prompt-contract-test.sh`; `tests/unit/prompt-contract-every-stage-test.sh`; `tests/unit/engine-blocks-shared-only-test.sh`; `tests/unit/prompt-overrides-load-test.sh`
 - §3 → `tests/unit/lint-plain-prompts-test.sh`; `tests/unit/prompts-name-no-stage-test.sh`
 - §4 → `tests/unit/record-view-test.sh`; `tests/unit/own-record-lists-test.sh`; `tests/unit/records-previous-work-test.sh`

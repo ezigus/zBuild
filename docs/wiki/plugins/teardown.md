@@ -1,81 +1,57 @@
 # teardown
 
-The teardown plugin iterates over all stages that executed in the current pipeline run and dispatches `cleanup` with `scope=release` to each stage's plugin. It always returns 0 — cleanup failures are recorded as `stage.cleanup.failed` events, never propagated as verdict changes.
+Teardown frees everything a pipeline run left behind: it stops leftover stage processes and runs each stage's cleanup hook, so a finished or failed run doesn't leave processes or scratch files lying around.
 
-**Teardown Plugin**
+## How to use
 
-- **Kind:** `tool`
-- **Role:** `teardown`
-- **Manifest:** `plugins/tool/teardown/manifest.yaml`
+Teardown is not run by hand. The engine dispatches it at every pipeline exit path, with the scope set through the environment:
 
-## Manifest
+```bash
+# Default: stop leftover stage processes, run cleanup hooks, delete nothing
+ZBUILD_TEARDOWN_SCOPE=release
 
-```yaml
-id: teardown
-name: Teardown Stage
-kind: tool
-version: 0.1.0
-hooks:
-  run: teardown_run
+# Also delete the run's scratch/ directory
+ZBUILD_TEARDOWN_SCOPE=purge
+
+# Report what would be cleaned, change nothing (set by `zbuild clean --dry-run`)
+ZBUILD_CLEAN_DRY_RUN=1
 ```
 
-## Behavior
+An unrecognised scope falls back to `release`, the scope that deletes nothing.
 
-`teardown_run` reads the `stage_statuses` map in `pipeline-state.json`, collects every stage recorded as `complete` or `failed`, resolves each stage's plugin directory, and calls `plugin_hook_call cleanup <stage> <state_file> <scope>` for each.
+## Reference
 
-- rc=0 plus a `plugin.cleanup.absent` event — plugin has no `cleanup` hook; treated as a supported no-op, no error emitted. The absence is recorded on the event, not in the exit code, because rc carries only "succeeded" and "failed" (ADR-054 §4).
-- Any other non-zero rc — emits `stage.cleanup.failed` event and continues; teardown still returns 0.
-- The teardown stage itself is skipped to prevent circular dispatch.
+| Field | Value |
+|---|---|
+| kind | tool |
+| version | 0.1.0 |
+| tier_default | none: teardown makes no model calls |
+| entry point | `teardown_run <stage_id> <state_file>` |
+| scope | `ZBUILD_TEARDOWN_SCOPE`: `release` (default) or `purge` |
+| output | `release-output.json` in the artifacts directory, with one entry per stage: `ok`, `failed` or `no_op` |
+| exit code | always 0 |
 
-## Scope contract (ADR-054 §7)
+What it does, in order:
 
-| Scope | Trigger | Effect |
-|-------|---------|--------|
-| `release` | Automatic — the runner, on every exit path from a run | Kill spawned process groups, release locks and handles. **Deletes nothing.** |
-| `purge` | Operator-invoked only, via `clean.yaml` (#E5) | Delete staging directories and persisted artifacts |
+1. Lists the stages that ran: those marked `complete` or `failed` in `pipeline-state.json`, plus every stage with a `.started` or `.pgid` marker under `runtime/stages/`.
+2. On `purge`, deletes `scratch/` under the run directory and emits `teardown.scratch.purged`.
+3. On `release`, kills the process groups recorded at dispatch, except its own, and emits `teardown.pgroups.killed`.
+4. Calls each stage plugin's `cleanup` hook with the scope. A plugin with no cleanup hook is recorded as `no_op` and emits `plugin.cleanup.absent`.
+5. Emits `stage.cleanup.failed` for a hook that returns non-zero.
 
-The discriminator is *can this be done tomorrow?* No → `release`. Yes → `purge`.
+With `ZBUILD_CLEAN_DRY_RUN=1` it emits `teardown.dry_run.would_clean` for each stage and runs no hooks.
 
-**No run path can select `purge`.** The runner exports `ZBUILD_TEARDOWN_SCOPE=release` for its own dispatch, which overrides any ambient value, so a `purge` in the environment cannot turn a run destructive. `teardown_run` additionally degrades an unrecognised scope to `release` — the scope that deletes nothing is always the fallback.
+Events: `teardown.start`, `teardown.complete`, `teardown.scope.invalid`, `teardown.dry_run.would_clean`, `teardown.scratch.purged`, `teardown.pgroups.killed`, `plugin.cleanup.absent`, `stage.cleanup.failed`.
 
-Consequence, by construction: **a failed run leaves all of its evidence on disk.**
+## Advanced
 
-## Result file (v2 contract)
+_Newcomers can skip this section._
 
-After every run, `teardown_run` writes `teardown-result.json` to the run's artifacts directory. The file speaks `result_contract: 2` (ADR-054 §5, ADR-067) and always carries the mandatory keys:
+- **Never fails the run.** Teardown failures are events, not verdict changes (ADR-054 §7). It always exits 0.
+- **Evidence is kept.** `purge` removes `scratch/` only, never `artifacts/`, `pipeline-state.json` or `runtime/`. The target is re-checked to sit under the run directory at delete time.
+- **Stages killed mid-flight are still freed.** `stage_statuses` is written only after a stage returns, so teardown also reads the dispatch markers (ADR-059 §7). It reads the record with `zbuild_pg_record_pgid`, because the record carries a start-time field.
+- **No model calls.** Tier T0; it never calls `route_to_model`.
+- **Skips itself.** The `teardown` stage is excluded from cleanup dispatch to avoid circular calls.
+- **Judges' pre-change copy.** The copy of the code from before the change is freed on every exit path (ADR-067 §7, #2464). The source shown to me was truncated here, so the exact behaviour is not documented.
 
-| Key | Values | Meaning |
-|-----|--------|---------|
-| `result_contract` | `2` | ADR-054 contract version |
-| `verdict` | `complete`, `degraded` | `complete` — all cleanups succeeded; `degraded` — at least one cleanup returned non-zero |
-| `disposition` | `complete` | Teardown always completes its own work; failures are recorded, not propagated |
-| `reason` | free text | Human-readable summary |
-| `data.targets` | array | Per-stage outcome record |
-
-Each entry in `data.targets`:
-
-| Field | Values | Meaning |
-|-------|--------|---------|
-| `stage` | stage id string | The stage that was cleaned up |
-| `outcome` | `ok`, `failed`, `no_op` | `ok` — cleanup returned 0; `failed` — cleanup returned non-zero; `no_op` — plugin has no cleanup hook or no plugin was found |
-
-A failed cleanup does not abort remaining targets — every stage in the executed list is processed, and the aggregate `verdict` reflects the worst outcome.
-
-## Events emitted
-
-| Event | When |
-|-------|------|
-| `teardown.start` | At the start of `teardown_run` |
-| `teardown.complete` | After all stages have been processed |
-| `teardown.scope.invalid` | An unrecognised scope was requested; `release` used instead |
-| `teardown.result.write_failed` | The result file could not be written; teardown still returns 0 |
-| `stage.cleanup.failed` | When a plugin's `cleanup` hook returns non-zero |
-
-## Wiring
-
-Two entry points, one code path:
-
-- **Automatic (`release`)** — `core/pipeline/runner.sh` dispatches this plugin from its `EXIT` trap, which is the single funnel for success, non-zero rc, `SIGINT`, `SIGTERM` and timeout. It does **not** go through `clean.yaml`. Depends on #1759 for the re-armed signal traps.
-- **Operator (`release` or `purge`)** — `config/templates/clean.yaml` runs this plugin as its sole stage.
-
-A cleanup failure never changes a stage's verdict or the run's exit status; it is recorded as an event.
+_See docs/DOC-STYLE.md for the full prose standard._

@@ -69,8 +69,8 @@ _pr_open_person_comment() {
     return 0
 }
 
-# The questions the run could not settle (#2508, #2571, ADR-069
-# §12): every stage's, from its question findings in the records files the
+# The questions the run could not settle (#2508, #2571, ADR-068
+# §1): every stage's, from its question findings in the records files the
 # dispatch hands on (#2680: no stage copies them into its result).
 # shellcheck source=../../../../scripts/lib/unclear.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../../scripts/lib/unclear.sh"

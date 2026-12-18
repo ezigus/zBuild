@@ -25,9 +25,9 @@ _ZB_RECORD_JQ_LOADED=1
 #                     claim; one the check overturned never is (F19: raised
 #                     again, it is a new record)
 #   rec_raise($have)  (a new finding op) the changes raising it makes, by its
-#                     claim among $have: none when one stands, a move back to
-#                     open when one is closed, else the op itself (F19: one
-#                     overturned is never raised again under its id)
+#                     claim among $have: none when one stands, else the op
+#                     itself — a closed or overturned finding is never
+#                     raised again under its id (F19, D-3)
 #   rec_answer_unseen($d)  (a finding) the stage answered it, and its check
 #                     has not yet judged with that answer before it
 #   rec_unseen_about($d; $cp)  the records the open findings of a check ($cp)

@@ -1,85 +1,62 @@
 # pr-delivery
 
-The pr-delivery plugin is the pipeline's PR delivery agent, reading the review verdict and delegating the actual pull-request creation to the pr-open tool plugin.
+pr-delivery is the final stage of a zBuild run: it takes the finished change and delivers it as a pull request, merging it when the merge policy allows or opening it for a human to review otherwise.
 
-**PR Stage**
+## How to use
 
-- **Kind:** `agent`
-- **Role:** `pr`
-- **Manifest:** `plugins/agent/pr-delivery/manifest.yaml`
-
-## Manifest
+The engine runs this stage as the `pr` stage; add it to a template's `flow:` after the stages that build and test the change. It makes no model call. Set the merge policy with `_TPL_MERGE_POLICY` in the template:
 
 ```yaml
-id: pr-delivery
-name: PR Stage
-kind: agent
-version: 0.1.0
-description: |
-  PR delivery agent (kind:agent, T2). Reads review.json and refuses if verdict==block.
-  Delegates to the pr-open tool plugin (T0) for the actual gh pr create call, passing
-  the run's state file through. ZBUILD_DRY_RUN=1 writes mock artifacts instead.
-  ADR-027 Pattern 1 (one-shot): verdict guard → pr-open, done — no iteration loop.
-  plan.json/design.md are accepted as optional inputs (reserved for future PR-body
-  composition; not yet consumed by the one-shot implementation).
-  # legacy-citation: pipeline-stages-delivery.sh:81 (stage_pr)
-
-hooks:
-  run: pr_stage_run
-  cleanup: pr_stage_cleanup
-
-requires:
-  core:
-    - redaction
-    - event-bus
-    - state
-  plugins: []
-
-provides:
-  artifact_type: pr-url.txt
-  role: pr
-  schema_version: 1
-
-config:
-  tier_default: T2
-
-inputs:
-  # #979 (EPIC #1277): the standard.yaml `review` stage (review.json) was retired,
-  # so its stage:review input is dropped — it dangled and tripped the lint-contract
-  # data-dependency graph check. The advisory review-aggregator (review-report.json,
-  # below) is the only remaining review source. pr-delivery's verdict guard still
-  # no-ops when review.json is absent (plugin.sh `[[ -f "$review_json" ]]`) and the
-  # auto_unless_flagged path reads review-report.json — behavior unchanged.
-  - id: review_report
-    type: file
-    path: "${artifact_dir}/review-report.json"
-    source: stage:review-aggregator
-    required: false
-  - id: plan
-    type: file
-    path: "${artifact_dir}/plan.json"
-    source: stage:plan
-    required: false
-  - id: design
-    type: file
-    path: "${artifact_dir}/design.md"
-    source: stage:design
-    required: false
-
-outputs:
-  - id: pr_url
-    path: ${artifact_dir}/pr-url.txt
-    type: pr-url.txt
-    required: true
-    primary: true
-  - id: pr_result
-    path: ${artifact_dir}/pr-result.json
-    type: pr-result.json
-    required: true
-
-state:
-  persisted: []
-  reconstructed: []
+flow:
+  - pr-delivery
 ```
 
-_See [[Pipeline-and-Stages]] for how this plugin is dispatched, and [[Writing-Plugins]] for the contract._
+To see what it would do without touching GitHub, run with `ZBUILD_DRY_RUN=1`. It writes a placeholder PR address and calls no `gh` command.
+
+## Reference
+
+| Field | Value |
+|---|---|
+| kind | tool |
+| version | 0.1.0 |
+| stage | `pr` |
+| model call | none (no `tier_default`) |
+| cleanup hook | none; it holds nothing open |
+
+**Merge policy** (`_TPL_MERGE_POLICY`, default `auto_unless_flagged`):
+
+- `auto`: merge when every loop passed.
+- `auto_unless_flagged`: merge when every loop passed and every stage this stage requires passed too.
+- Any other policy, or any failed loop: open the pull request and leave the merge to a human.
+
+The review is advisory and never blocks delivery. A report that needs attention only stops an automatic merge.
+
+**Engine inputs** (set at dispatch, trusted):
+
+- `ZBUILD_RUN_LOOPS_PASSED`: `yes` when every loop that ran passed. Anything else is not a pass.
+- `ZBUILD_STAGE_REQUIRES_MET`: `yes` when the stages this one requires passed.
+- `ZBUILD_DRY_RUN`: `1` for a dry run.
+- `ZBUILD_PR_DELIVER`: in CI, the run's hand-off, `merge` or `open`.
+
+**Outputs** (in the run's `artifacts/` directory):
+
+- `pr-output.json`: a contract-3 result with one `outcome` and a `reason`. Under `data`: `branch`, `pr_url`, `draft`, and `handoff` when one was given.
+- `pr-url.txt`: the pull request address, in its standard form.
+- `pr-delivery-summary.md`: a short stage summary.
+
+**Exit codes:** 0 on success, 1 otherwise. A result is written on every exit path.
+
+**Events:** `pr.delivery.dry_run`.
+
+## Advanced
+
+_Newcomers can skip this section._
+
+- **Delegates.** The stage delegates to `lib/merge.sh` or `lib/open.sh`. When a delegate fails, the stage reports the delegate's own outcome, or `unavailable` if that is not a way of failing to finish (#2582, ADR-064). If the merge code opened the PR before refusing the merge, the link is kept and the reason says so.
+- **Delivery job in CI (#2652, ADR-057).** A separate job delivers, with a token minted for it, because the run's token starts no checks and an earlier token would have expired. The run records its hand-off in `ZBUILD_PR_DELIVER`. A value other than `merge` or `open` fails the stage and pushes nothing.
+- **Tested-commit guard.** Before delivering, the stage compares origin's work branch with the commit the run tested. If origin is ahead, absent or cannot be read, it refuses. After opening a PR it checks the PR's head against the tested commit and fails if they differ. The merge route needs no such check, because GitHub checks the named commit when it turns on auto-merge.
+- **Signals.** `stage_signal_begin` guards everything that writes a result, the dry run included. On a signal the stage writes an `interrupted` result and exits 1 (ADR-021 §4, #2225).
+- **Contract.** The result follows ADR-054 §5 (#2366) and is written by `scripts/lib/stage-result.sh`. The address form is ADR-077.
+- **Legacy.** Derived from `stage_pr` (`pipeline-stages-delivery.sh:81`).
+
+_See docs/DOC-STYLE.md for the full prose standard._

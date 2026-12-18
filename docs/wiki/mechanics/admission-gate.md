@@ -1,48 +1,36 @@
 # admission-gate
 
-The admission gate is a set of fail-closed preconditions that zBuild evaluates before a pipeline run begins. If any required input, tool, or configuration is missing or malformed, the run is refused immediately with a clear error rather than proceeding into a half-started state.
+The admission gate is the set of fail-closed checks zBuild makes before a pipeline run starts, so a run that cannot succeed is refused up front instead of failing partway through.
 
 ## How to use
 
-The admission gate runs automatically every time you invoke `runner.sh`. There is no separate command. When the gate rejects a run, the output names the failing precondition so you can fix it and retry.
+The gate runs automatically at the start of every run; there is nothing to configure or call. Starting a run is enough:
 
 ```bash
-# Standard invocation — the gate runs before the first stage:
-zbuild run --issue 42
-
-# Dry-run still triggers the gate:
-zbuild run --issue 42 --dry-run
+zbuild pipeline start --issue 123
 ```
 
-If the gate passes, the pipeline proceeds to stage dispatch. If it fails, the run exits with a non-zero code and no stages are touched.
+If any precondition fails, the run stops before the first stage dispatches. The runner prints the reason to stderr and exits non-zero.
 
 ## Reference
 
-**Defined in:** `core/pipeline/runner.sh`
+- **Defined in:** `core/pipeline/runner.sh`. `main()` sources the admission step from `runner-main-admit.sh`.
+- **Behavior:** fail-closed. A check that cannot confirm its precondition counts as a failure, so the run does not start.
+- **Checks visible in the runner source:**
+  - The orchestrator backend must load. If it is misconfigured, the runner prints `runner: orchestrator backend misconfigured: <alias>` and exits 1 before any strategy module is sourced or any stage is dispatched.
+  - The memory backend must initialize. Otherwise the runner prints `runner: memory backend failed to initialize` and exits 1.
+- **Related startup helpers sourced by the runner:** the issue lock (`core/state/issue-lock.sh`), the claim (`core/claim/claim.sh`), the run cap (`core/state/run-cap.sh`), and the startup preflight (`runner-preflight.sh`).
 
-**Key behaviors:**
-
-| Behavior | Detail |
-|---|---|
-| Fail-closed | A failed precondition exits immediately; no stage is started, no state is written. |
-| Required tooling | Validates that platform-detected dependencies are present before dispatch. |
-| Run inputs | Confirms `--issue` or `--goal` is supplied and well-formed. |
-| Template resolution | Verifies the requested template resolves and all leaf stages map to known plugins (see `_runner_validate_leaf_resolvability`). |
-| Memory backend | `memory_init` must succeed; failure exits with rc=2 before any gate logic runs. |
-| Clear messaging | Failures emit a human-readable explanation to stderr — no silent degrades. |
-
-The gate does not write pipeline state. If it rejects the run, no `runs/<run_id>/` directory is created.
+The source excerpt was truncated before `main()`'s body, so this page lists only the checks that are visible. The full set lives in `runner-main-admit.sh` and `runner-preflight.sh`.
 
 ## Advanced
 
 _Newcomers can skip this section._
 
-**Plugin membership enforcement (ADR-027 §1):** `_runner_validate_leaf_resolvability` is the sole load-time membership fence. Every leaf stage in the resolved template flow must resolve to a plugin via `resolve_stage_plugin` (role-then-id, ADR-054). An unresolved leaf refuses the run (rc 1). The check is always on: there is no switch, in tests or in production (audit F25, ADR-054).
+- ADR-011: a misconfigured orchestrator backend is a hard error, raised before any stage runs.
+- ADR-021: the resume contract and the run-level wall-clock limit (#1944) are set up around the same startup path.
+- ADR-054: the plugin contract the stages dispatched after admission must follow.
+- ADR-065: the runner is split into `runner-*.sh` files, moved whole, to stay under the 500-line limit. The admission logic sits in `runner-main-admit.sh`, not in `runner.sh` itself.
+- Environment variables named `ZBUILD_*` are set by the engine and are trusted engine inputs, not user input.
 
-**Scope allowlist initialization (ADR-004):** `_runner_export_scope_allowlist` is called per-stage after the gate passes, not during the gate itself. Before `plan.json` exists the allowlist is empty — this is safe because the scope manifest is the base allowlist and per-stage values are strictly additive.
-
-**Vision document gate (Phase 1.1, issues #1358/#1360):** a future gate precondition will require a conforming vision document — fail-closed if missing, malformed, or over the ~300-word cap. `zbuild vision init` will scaffold one. Not yet enforced.
-
-**ADR references:** ADR-054 (plugin contract), ADR-011 (platform-aware modularity), ADR-054 (role-then-id resolution), ADR-004 (scope allowlist), ADR-054 (manifest membership fence).
-
-_See also: [[mechanics/scope-governance]], [[mechanics/state-and-resume]], [[Troubleshooting]]._
+_See docs/DOC-STYLE.md for the full prose standard._

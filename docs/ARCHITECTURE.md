@@ -131,7 +131,7 @@ config:
     max_turns: 20       # 0..200    (constant: 25)
 
 # Every model call it makes, by name, with its tools in zbuild's words (ADR-003
-# §12): read-files, edit-files, run-commands, read-git, web-search, subagents,
+# §3): read-files, edit-files, run-commands, read-git, web-search, subagents,
 # todo-list, mcp. The provider module turns them into its own; [] is no tools;
 # a call not listed here is refused. The stage's own call is main.
 calls:
