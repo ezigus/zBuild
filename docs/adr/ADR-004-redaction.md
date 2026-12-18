@@ -14,11 +14,11 @@ A private path — the engine's list in `config/private-paths.txt` (`.zbuild/sec
 
 ### §3 — Private files cannot be opened either
 
-Every model call is denied reading and editing a private path, by deny rules the router merges into the call's permissions. A call that has a shell (it runs commands, or its git reads files) is given the list in its tool hook, and the hook refuses a command that names a private file, directly or by a wildcard, saying which. The hook sees the command, not the files the command opens: a command that reads a whole folder (`grep -r`, a bare `*`), or builds a name as it runs, is not caught.
+Every model call is denied reading and editing a private path, by deny rules the router merges into the call's permissions. A call that has a shell (it runs commands, or its git reads files) is given the list in its tool hook, and the hook refuses a command that names a private file, saying which: by its path from the repository root (`./`, `..` and the repository's own prefix aside), or by a wildcard that matches a name of the entry's form or a file in a private folder. The hook sees the command, not the files the command opens: a command that reads a whole folder (`grep -r`, a bare `*`), changes folder first, or builds a name as it runs, is not caught.
 
 ### §4 — No secret leaves in a web search
 
-A call's tool hook refuses a web search query or fetched address that holds text that looks like a secret value (`scripts/lib/secret-patterns.sh`, the one definition), and tells the model why. Naming a private file is not refused.
+A call's tool hook refuses a web search query or fetched address that holds text that looks like a secret value (`scripts/lib/secret-patterns.sh`, the one definition), and tells the model why. A web search or fetch that names a private file is not refused.
 
 ### §5 — What it reports
 

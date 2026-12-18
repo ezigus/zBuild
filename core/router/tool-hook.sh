@@ -152,36 +152,56 @@ _near_secret() {
 }
 
 # _names_private <command> — rc 0, with the word in priv_hit, when a word of the
-# command (quotes and $ aside, split also at = and :, so --file=.env and
-# HEAD:.env count) is a private path, or a wildcard that matches one. A word
-# that is only * reads a whole folder, which this check cannot see (ADR-004 §3).
+# command names a private path (ADR-004 §3). Quotes and $ go; the command is
+# split at what joins or redirects (; | & < > ( ) { }) and at = : , (so
+# --file=.env and HEAD:.env count). A word is read from the repository root: its
+# repository prefix, ./ and a/.. go, and so do leading ../ (the shell may have
+# moved). With no wildcard it is matched as a path; with one, as a wildcard over
+# each private entry, folders and their contents included. A word that is only *
+# reads a whole folder, which this check cannot see, and a word that is just a
+# pattern's ending (.key, .pem) is a jq field, not a file.
 priv_hit=""
 _names_private() {
-    local s="$1" w r g smp
+    local s="$1" w r g smp pre
     # shellcheck source=../../scripts/lib/private-paths.sh
     source "${BASH_SOURCE[0]%/*}/../../scripts/lib/private-paths.sh" 2>/dev/null \
         || _deny "Refused: the private-file list could not be loaded, so no command may run."
     s="${s//[\"\'\\\$\`]/}"
-    s="${s//[;|&<>()=:,]/ }"
+    s="${s//[;|&<>\(\)\{\}=:,]/ }"
     local -a ws=()
     local IFS=$' \t\n\r'
     read -ra ws -d '' <<< "$s"
     for w in "${ws[@]}"; do
         r="$w"
         [[ -n "$repo" && "$r" == "$repo"/* ]] && r="${r#"$repo"/}"
-        while [[ "$r" == ./* ]]; do r="${r#./}"; done
-        [[ -n "$r" ]] || continue
-        if [[ "$r" == *[\*\?\[]* ]]; then
-            [[ "${r##*/}" == '*' ]] && continue
-            for g in "${privs[@]}"; do
-                smp="${g%/}"; smp="${smp//\*/x}"; smp="${smp//\?/x}"; smp="${smp##*/}"
-                [[ "$smp" == .* && "${r##*/}" != .* ]] && continue
-                # shellcheck disable=SC2053  # the word is a wildcard, matched as one
-                [[ "$smp" == ${r##*/} ]] && { priv_hit="$w"; return 0; }
-            done
-        elif private_path_match "$r" "${privs[@]}" || private_path_match "$r/" "${privs[@]}"; then
+        while [[ "$r" == */../* || "$r" == ../* || "$r" == ./* || "$r" == */./* ]]; do
+            pre="$r"
+            r="${r#./}"; r="${r#../}"; r="${r//\/.\//\/}"
+            [[ "$r" =~ ^(.*/)?[^/]+/\.\./(.*)$ && "${BASH_REMATCH[1]}" != */.. ]] && r="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+            [[ "$r" == "$pre" ]] && break
+        done
+        [[ -n "$r" && "$r" != '*' ]] || continue
+        for g in "${privs[@]}"; do
+            [[ "$g" == '*'* && "$r" == "${g#\*}" ]] && continue 2
+        done
+        if [[ "$r" != *[\*\?\[]* ]]; then
+            private_path_match "$r" "${privs[@]}" || private_path_match "$r/" "${privs[@]}" || continue
             priv_hit="$w"; return 0
         fi
+        # A wildcard inside a private folder (.git/*) is the folder's: refused.
+        private_path_match "$r" "${privs[@]}" && { priv_hit="$w"; return 0; }
+        for g in "${privs[@]}"; do
+            smp="${g//\*/x}"; smp="${smp//\?/x}"
+            case "$g" in
+                */) smp="${smp}x" ;;
+                */*) ;;
+                *) [[ "${r##*/}" == '*' ]] && continue
+                   [[ "$smp" == .* && "${r##*/}" != .* ]] && continue
+                   smp="${r%/*}/$smp"; [[ "$r" == */* ]] || smp="${smp##*/}" ;;
+            esac
+            # shellcheck disable=SC2053  # the word is a wildcard, matched as one
+            [[ "$smp" == $r || "${smp%/x}" == $r ]] && { priv_hit="$w"; return 0; }
+        done
     done
     return 1
 }

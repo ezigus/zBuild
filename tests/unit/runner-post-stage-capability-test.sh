@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/runner-post-stage-capability-test.sh — EPIC #1277 / issue #1283.
 #
-# The runner names no stage (ADR-067 §3): the missing/empty-template fallback,
+# The runner names no stage (ADR-054): the missing/empty-template fallback,
 # formerly a hardcoded `active_stages=(intake security-lens output)` roster, is
 # FAIL-CLOSED, and nothing in it is keyed on a stage name. (The post-intake --scope
 # merge this file also guarded, SPEC-2a-c, is gone with --scope: ADR-069 §2.)

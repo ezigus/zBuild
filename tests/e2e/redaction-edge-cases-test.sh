@@ -6,7 +6,6 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-ZBUILD_CLI="$REPO_ROOT/scripts/zbuild"
 REDACTION_LIB="$REPO_ROOT/core/redaction/scope-redaction.sh"
 
 source "$REPO_ROOT/scripts/lib/helpers.sh"
