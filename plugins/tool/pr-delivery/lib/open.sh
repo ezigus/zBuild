@@ -60,7 +60,7 @@ pr_open_run() {
 
     if [[ -z "$state_file" ]]; then
         error "pr_open_run: state_file argument required"
-        stage_summary_write "${ZBUILD_ARTIFACT_DIR:+$ZBUILD_ARTIFACT_DIR/pr-open-summary.md}" "pr-open" "error" \
+        stage_summary_write "${ZBUILD_ARTIFACT_DIR:+$ZBUILD_ARTIFACT_DIR/pr-delivery-summary.md}" "pr-delivery" "error" \
             "the engine dispatched this stage with no state file, so it could not run" \
             "No work was attempted. This is an engine contract violation, not a fault in the change."
         return 1
@@ -170,7 +170,7 @@ _pr_open_run_inner() {
     current_branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "unknown")"
     if [[ "$current_branch" == "main" || "$current_branch" == "master" ]]; then
         error "pr_open: refusing to open PR from branch '${current_branch}' — use a feature branch"
-        stage_summary_write "$artifacts_dir/pr-open-summary.md" "pr-open" "error" \
+        stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "error" \
             "refused to open a PR from ${current_branch}" \
             "No PR was opened; a PR from the trunk into itself is never correct."
         emit_event "plugin.result" "verdict=error" "plugin=pr-delivery" \
@@ -187,7 +187,7 @@ _pr_open_run_inner() {
     # stage's judgement: outcome fail, rc 0.
     if [[ "${ZBUILD_STAGE_REQUIRES_MET:-}" != yes ]]; then
         error "pr_open: refusing to open PR — the stages it requires were not shown to pass (fail-closed per ADR-054)"
-        stage_summary_write "$artifacts_dir/pr-open-summary.md" "pr-open" "fail" \
+        stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" \
             "the stages it requires were not shown to pass (the template's pr: requires:), so no PR was opened" \
             "No PR was opened. Fail-closed: a run the engine did not say passed what pr requires is not approval."
         emit_event "plugin.result" "verdict=fail" "plugin=pr-delivery" \
@@ -218,7 +218,7 @@ _pr_open_run_inner() {
             current_branch="$target_branch"
         elif [[ "$ZBUILD_HEAD_OUTCOME" == "diverged" ]]; then
             error "pr_open: HEAD and '${target_branch}' diverged — refusing to pick one and drop the other"
-            stage_summary_write "$artifacts_dir/pr-open-summary.md" "pr-open" "error" \
+            stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "error" \
                 "HEAD and the run branch diverged, so it is unclear which commits to ship" \
                 "No PR was opened. Neither line of commits was moved or pushed."
             emit_event "plugin.result" "verdict=error" "plugin=pr-delivery" \
@@ -227,7 +227,7 @@ _pr_open_run_inner() {
             return 1
         else
             error "pr_open: could not check whether HEAD is on '${target_branch}' (git error) — refusing"
-            stage_summary_write "$artifacts_dir/pr-open-summary.md" "pr-open" "error" \
+            stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "error" \
                 "could not check whether HEAD is on the run branch" \
                 "No PR was opened."
             emit_event "plugin.result" "verdict=error" "plugin=pr-delivery" \
@@ -240,7 +240,7 @@ _pr_open_run_inner() {
     if [[ "$current_branch" != "$target_branch" ]]; then
         git checkout -b "$target_branch" 2>/dev/null || git checkout "$target_branch" 2>/dev/null || {
             error "pr_open: failed to create or switch to branch '${target_branch}'"
-            stage_summary_write "$artifacts_dir/pr-open-summary.md" "pr-open" "error" \
+            stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "error" \
                 "could not check out the branch to open a PR from" \
                 "No PR was opened."
             emit_event "plugin.result" "verdict=error" "plugin=pr-delivery" \
@@ -288,7 +288,7 @@ _pr_open_run_inner() {
                 # fall through to push (no-op on strictly-ahead remote) + PR reuse
             else
                 error "pr_open: refusing to open PR — no commits between merge-base and '${current_branch}', and origin/${target_branch} has no prior work either (nothing to ship anywhere)"
-                stage_summary_write "$artifacts_dir/pr-open-summary.md" "pr-open" "error" \
+                stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "error" \
                     "there are no committed changes to open a PR for" \
                     "No PR was opened. The build stage produced no commit."
                 emit_event "plugin.result" "verdict=error" "plugin=pr-delivery" \
@@ -306,7 +306,7 @@ _pr_open_run_inner() {
     # default branch — that plus the main/master refusal above is defense-in-depth.
     if ! zbuild_push_reconcile "$target_branch"; then
         error "pr_open: push reconcile failed for '${target_branch}': ${ZBUILD_PUSH_RECONCILE_ERR}"
-        stage_summary_write "$artifacts_dir/pr-open-summary.md" "pr-open" "error" \
+        stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "error" \
             "could not push the branch to the remote" \
             "No PR was opened."
         emit_event "plugin.result" "verdict=error" "plugin=pr-delivery" \
@@ -360,7 +360,7 @@ _pr_open_run_inner() {
         _draft_note="$(_pr_open_sync_draft "$existing_pr_number" "$_draft_bool")"
         if ! gh_output="$(gh pr edit "$existing_pr_number" --title "$pr_title" --body "$pr_body" 2>&1)"; then
             error "pr_open: gh pr edit failed: $gh_output"
-            stage_summary_write "$artifacts_dir/pr-open-summary.md" "pr-open" "error" \
+            stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "error" \
                 "could not update the existing PR" \
                 "The PR exists but its body or title is not current."
             emit_event "plugin.result" "verdict=error" "plugin=pr-delivery" \
@@ -384,7 +384,7 @@ _pr_open_run_inner() {
                     _draft_note="$(_pr_open_sync_draft "$existing_pr_number" "$_draft_bool")"
                     if ! gh_output="$(gh pr edit "$existing_pr_number" --title "$pr_title" --body "$pr_body" 2>&1)"; then
                         error "pr_open: gh pr edit (race recovery) failed: $gh_output"
-                        stage_summary_write "$artifacts_dir/pr-open-summary.md" "pr-open" "error" \
+                        stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "error" \
                             "could not update the existing PR" \
                             "The PR exists but its body or title is not current."
                         emit_event "plugin.result" "verdict=error" "plugin=pr-delivery" \
@@ -397,7 +397,7 @@ _pr_open_run_inner() {
                     pr_number="$existing_pr_number"
                 else
                     error "pr_open: gh pr create failed and race recovery found no PR: $gh_output"
-                    stage_summary_write "$artifacts_dir/pr-open-summary.md" "pr-open" "error" \
+                    stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "error" \
                         "could not create the PR" \
                         "No PR was opened."
                     emit_event "plugin.result" "verdict=error" "plugin=pr-delivery" \
@@ -408,7 +408,7 @@ _pr_open_run_inner() {
                 fi
             else
                 error "pr_open: gh pr create failed: $gh_output"
-                stage_summary_write "$artifacts_dir/pr-open-summary.md" "pr-open" "error" \
+                stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "error" \
                     "could not create the PR" \
                     "No PR was opened."
                 emit_event "plugin.result" "verdict=error" "plugin=pr-delivery" \
@@ -459,7 +459,7 @@ _pr_open_run_inner() {
              + (if $draft_reason != "" then {draft_reason:$draft_reason} else {} end)
              + (if $refused != "" then {comments_refused:$refused} else {} end)')"
 
-    stage_summary_write "$artifacts_dir/pr-open-summary.md" "pr-open" "pass" \
+    stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "pass" \
         "opened PR ${pr_number}${_draft_reason:+ as a draft: the run did not settle}" \
         "$(printf -- '- pr: %s' "${pr_url}")${_draft_reason:+$'\n'"- draft because: ${_draft_reason}"}${_draft_note:+$'\n'"- note: ${_draft_note}"}${_PR_OPEN_COMMENTS_REFUSED:+$'\n'"- the comment for a person was refused on: ${_PR_OPEN_COMMENTS_REFUSED}"}"
     emit_event "plugin.result" "plugin=pr-delivery" \

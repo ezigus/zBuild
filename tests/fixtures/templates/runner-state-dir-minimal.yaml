@@ -13,6 +13,4 @@ defaults:
 # the child env (#1097: stub-roster reduction for ~21s → faster runtime).
 stages:
   - id: intake
-    gate: auto
   - id: build
-    gate: auto

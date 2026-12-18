@@ -11,7 +11,6 @@ defaults:
 # run's output is produced — never persisted anything.
 stages:
   - id: intake
-    gate: auto
   - id: cyc
     type: cycle
     stages: [cycled]

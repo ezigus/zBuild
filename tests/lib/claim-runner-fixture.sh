@@ -38,7 +38,6 @@ flow:
   - outcome
 always_run: []
 outcome:
-  gate: auto
 EOF
     (cd "$CLAIM_REPO" && git add .zbuild && git commit -qm "claim-test template") >/dev/null 2>&1
     mock_plugin_factory outcome agent 0 >/dev/null

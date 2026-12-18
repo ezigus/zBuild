@@ -96,10 +96,8 @@ id: t
 stages:
   - build
 build:
-  gate: auto
   retry: 2
 design:
-  gate: auto
 huge:
   retry: 99
 none:

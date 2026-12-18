@@ -58,7 +58,6 @@ name: Standard Pipeline
 extends: null
 stages:
   - id: build
-    gate: auto
     io:
       destinations: [file]
 YAML

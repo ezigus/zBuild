@@ -176,26 +176,18 @@ fi
 # ─── SPEC-5: merge delegation success → rc=0, output: 1, verdict=pass ─
 print_test_section "SPEC-5: merge delegation success → rc=0, pr-output.json output: 1/pass/complete"
 
-_s5_fake="$TEST_TEMP_DIR/fake-s5"
-mkdir -p "$_s5_fake/plugins/tool/pr-delivery/lib"
-cat > "$_s5_fake/plugins/tool/pr-delivery/lib/merge.sh" <<'MERGEMOCK'
-merge_run() {
-    local d; d="$(dirname "$2")/artifacts"
-    mkdir -p "$d"
-    stage_result_write "$d/merge-output.json" pass "squash-merged"
-    MERGE_RESULT_FILE="$d/merge-output.json"   # where merge says its result is (#2364)
-    return 0
-}
-MERGEMOCK
+# The real merge code, with gh and git replaced at PATH (ADR-012): it writes its own result.
+_s5_bin="$TEST_TEMP_DIR/bin-s5"; mkdir -p "$_s5_bin"
+printf '#!/usr/bin/env bash\n[[ "${1:-} ${2:-}" == "pr create" ]] && echo "https://github.com/owner/repo/pull/44"\nexit 0\n' > "$_s5_bin/gh"
+printf '#!/usr/bin/env bash\n[[ "${1:-}" == rev-parse ]] && echo "zbuild/issue-1844-test"\nexit 0\n' > "$_s5_bin/git"
+chmod +x "$_s5_bin/gh" "$_s5_bin/git"
 _s5_sf="$(_mk_state s5)"
 _s5_art="$(dirname "$_s5_sf")/artifacts"
 _s5_si="$TEST_TEMP_DIR/spec5-si.json"
 _mk_si "$_s5_si"
 (
-    _PR_ROOT="$_s5_fake"
-    _TPL_MERGE_POLICY=auto
-    ZBUILD_DRY_RUN=0
-    ZBUILD_STAGE_INPUTS="$_s5_si"
+    _TPL_MERGE_POLICY=auto; ZBUILD_RUN_LOOPS_PASSED=yes; ZBUILD_STAGE_REQUIRES_MET=yes
+    ZBUILD_DRY_RUN=0; ZBUILD_STAGE_INPUTS="$_s5_si"; PATH="$_s5_bin:$PATH"
     _pr_stage_run_inner "$_s5_sf"
 ) >/dev/null 2>&1; _s5_rc=$?
 assert_eq "[#1844/SPEC-5] merge delegation success → rc=0" "0" "$_s5_rc"
@@ -511,22 +503,11 @@ assert_eq "[#1844/SPEC-15] manifest inputs has no stage: fields" "0" "$_s15_stag
 # ─── Teardown ─────────────────────────────────────────────────────────────────
 # ─── D: the defects found in review (2026-10-03) ───────────────────────────────
 print_test_section "D: merge keeps pr_url, reasons, draft, events, signal on dry-run"
-# D4: the merge path keeps the PR URL merge reported.
-_d4_fake="$TEST_TEMP_DIR/fake-d4"; mkdir -p "$_d4_fake/plugins/tool/pr-delivery/lib"
-cat > "$_d4_fake/plugins/tool/pr-delivery/lib/merge.sh" <<'MERGEMOCK'
-merge_run() {
-    local d; d="$(dirname "$2")/artifacts"; mkdir -p "$d"
-    stage_result_write "$d/merge-output.json" pass "squash-merged" '{"pr_url":"https://github.com/owner/repo/pull/44"}'
-    MERGE_RESULT_FILE="$d/merge-output.json"   # where merge says its result is (#2364)
-    return 0
-}
-MERGEMOCK
-_d4_sf="$(_mk_state d4)"; _d4_art="$(dirname "$_d4_sf")/artifacts"; _d4_si="$TEST_TEMP_DIR/d4-si.json"; _mk_si "$_d4_si"
-( _PR_ROOT="$_d4_fake"; _TPL_MERGE_POLICY=auto; ZBUILD_DRY_RUN=0; ZBUILD_STAGE_INPUTS="$_d4_si"; _pr_stage_run_inner "$_d4_sf" ) >/dev/null 2>&1
+# D4: the merge path keeps the PR URL merge reported (the SPEC-5 run).
 assert_eq "[D4] the merge path keeps merge's pr_url" "https://github.com/owner/repo/pull/44" \
-    "$(jq -r '.data.pr_url // empty' "$_d4_art/pr-output.json" 2>/dev/null)"
+    "$(jq -r '.data.pr_url // empty' "$_s5_art/pr-output.json" 2>/dev/null)"
 # D5: every pass result explains itself (ADR-054 §5: reason is mandatory and non-empty).
-for _d5 in "$_s4_art" "$_s5_art" "$_s7_art" "$_s3_art" "$_d4_art"; do
+for _d5 in "$_s4_art" "$_s5_art" "$_s7_art" "$_s3_art"; do
     _r="$(jq -r '.reason // ""' "$_d5/pr-output.json" 2>/dev/null)"
     assert_eq "[D5] a pass result has a non-empty reason (${_d5##*/state-})" "1" "$([[ -n "$_r" ]] && echo 1 || echo 0)"
 done

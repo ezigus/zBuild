@@ -47,7 +47,6 @@ defaults:
   strategy: fanout
 stages:
   - id: monitor
-    gate: auto
 YAML
 
 # The fake model answers according to $FAKE_MODE: max_turns (a budget hit),

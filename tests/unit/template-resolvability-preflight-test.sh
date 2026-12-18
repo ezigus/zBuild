@@ -88,7 +88,6 @@ defaults:
 
 stages:
   - id: frobnicate
-    gate: auto
 EOF
 
 # ─── SPEC-1: the fictitious-stage template LOADS at the template layer (no fence).
@@ -200,9 +199,7 @@ defaults:
   strategy: fanout
 stages:
   - id: intake
-    gate: auto
   - id: zzz_bogus_stage
-    gate: auto
 EOF
 _MEMBER_BAD_2="$TEST_TEMP_DIR/member-bad-2.yaml"
 cat > "$_MEMBER_BAD_2" <<'EOF'
@@ -212,7 +209,6 @@ defaults:
   strategy: fanout
 stages:
   - id: qqq_not_a_stage
-    gate: auto
 EOF
 _rejected=0
 for _t in "$_MEMBER_BAD_1" "$_MEMBER_BAD_2"; do
@@ -256,9 +252,7 @@ defaults:
   strategy: fanout
 stages:
   - id: pr
-    gate: auto
   - id: intake
-    gate: auto
 EOF
 set +e
 load_template "$_ORDER_RESIDUAL" >/dev/null 2>&1

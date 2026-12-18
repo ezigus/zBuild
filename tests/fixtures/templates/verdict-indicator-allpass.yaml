@@ -12,8 +12,5 @@ defaults:
 # verdict indicator + persistence behavior without booting a shipped roster.
 stages:
   - id: intake
-    gate: auto
   - id: build
-    gate: auto
   - id: test
-    gate: auto

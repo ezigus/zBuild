@@ -85,7 +85,6 @@ defaults:
 stages:
   - id: design
   - id: build
-    gate: auto
     io:
       destinations: [file, stdout]
       tail_lines: 5

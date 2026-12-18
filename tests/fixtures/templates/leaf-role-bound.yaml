@@ -13,4 +13,3 @@ defaults:
 # own, not "unknown".
 stages:
   - id: role-bound-leaf
-    gate: auto

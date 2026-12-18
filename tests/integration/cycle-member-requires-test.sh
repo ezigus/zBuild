@@ -168,12 +168,9 @@ req_loop:
   max_iterations: 3
   on_max: halt
 design:
-  gate: auto
 test-author:
-  gate: auto
   retry: 1
 build:
-  gate: auto
   requires: [test-author]
 TPL
 ( cd "$_ZB_REPO" && git add .zbuild && git commit -qm "req-loop template" ) >/dev/null 2>&1
@@ -279,11 +276,8 @@ inner_loop:
   max_iterations: 1
   on_max: halt
 design:
-  gate: auto
 test-author:
-  gate: auto
 build:
-  gate: auto
   requires: [design]
 TPL
 ( cd "$_ZB_REPO" && git add .zbuild && git commit -qm "req-nested template" ) >/dev/null 2>&1
@@ -378,13 +372,9 @@ reuse_loop:
   max_iterations: 2
   on_max: halt
 design:
-  gate: auto
 build:
-  gate: auto
 lint:
-  gate: auto
 check:
-  gate: auto
   requires: [lint]
 TPL
 ( cd "$_ZB_REPO" && git add .zbuild && git commit -qm "req-reuse template" ) >/dev/null 2>&1
@@ -400,7 +390,7 @@ print_test_section "[MS1] the members after one held back are not weighed (#2743
 # The same loop with a member after build: an unmet requirement ends the round
 # there, so test is not dispatched, skipped or held back in round 1.
 { sed 's/^    - build$/    - build\n    - test/; s/^id: req-loop$/id: req-after/' \
-    "$_ZB_REPO/.zbuild/templates/req-loop.yaml"; printf 'test:\n  gate: auto\n'; } > "$_ZB_REPO/.zbuild/templates/req-after.yaml"
+    "$_ZB_REPO/.zbuild/templates/req-loop.yaml"; printf 'test:\n'; } > "$_ZB_REPO/.zbuild/templates/req-after.yaml"
 ( cd "$_ZB_REPO" && git add .zbuild && git commit -qm "req-after template" ) >/dev/null 2>&1
 _ZB_TEMPLATE=req-after TA_FAILS="1" _go
 assert_eq "[MS1] build is held back in round 1" "1" \

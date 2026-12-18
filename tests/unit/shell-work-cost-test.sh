@@ -116,7 +116,7 @@ unset _TPL_STAGES
 
 print_test_section "W4/W5: stage time limits"
 TP="$TEST_TEMP_DIR/tpl.yaml"
-printf 'stages:\n  - build\n  - plan\nbuild:\n  timeout_s: 3600 # an hour\nplan:\n  gate: auto\nstage_definitions:\n  review:\n    timeout_s: 120\n' > "$TP"
+printf 'stages:\n  - build\n  - plan\nbuild:\n  timeout_s: 3600 # an hour\nplan:\n  retry: 1\nstage_definitions:\n  review:\n    timeout_s: 120\n' > "$TP"
 unset _TPL_SOURCE_FILE; _TPL_SOURCE_FILE="$TP"
 _ZB_STAGE_TL_MEMO=()
 _a=""; template_stage_time_limit_v _a build
@@ -156,7 +156,7 @@ _old_tl() {
     printf '%s' "$v"
 }
 E="$TEST_TEMP_DIR/tpl-edge"; mkdir -p "$E"
-printf 'stages:\n  - build\nbuild:\n  timeout_s: 3600 # an hour\n  other:\n    timeout_s: 5\nplan:\n  gate: auto\n    timeout_s: 77\nstage_definitions:\n  review:\n    timeout_s:  1 2\n  design:\n    nested:\n      timeout_s: 9\n    timeout_s: 0042\n  build:\n    timeout_s: 11\n' > "$E/a.yaml"
+printf 'stages:\n  - build\nbuild:\n  timeout_s: 3600 # an hour\n  other:\n    timeout_s: 5\nplan:\n  retry: 1\n    timeout_s: 77\nstage_definitions:\n  review:\n    timeout_s:  1 2\n  design:\n    nested:\n      timeout_s: 9\n    timeout_s: 0042\n  build:\n    timeout_s: 11\n' > "$E/a.yaml"
 printf 'stage_definitions:\r\n  build:\r\n    timeout_s: 300\r\n' > "$E/crlf.yaml"
 printf 'build:\nstage_definitions:\n  plan:\n    timeout_s: 60\nbuild:\n  timeout_s: 70\nreview:\n  x: 1\nstage_definitions:\n  review:\n    timeout_s: 80\n  plan:\n    timeout_s: 61\n' > "$E/reopen.yaml"
 printf 'stage_definitions:\n  build:\n  timeout_s: 5\n    timeout_s: 6\n  plan:\n\n    timeout_s: 7\n' > "$E/blank.yaml"

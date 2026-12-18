@@ -16,8 +16,5 @@ defaults:
 # leaf, after intake had written state.)
 stages:
   - id: intake
-    gate: auto
   - id: security-lens
-    gate: auto
   - id: output
-    gate: auto

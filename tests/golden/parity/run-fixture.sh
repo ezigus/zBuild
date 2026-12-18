@@ -260,14 +260,11 @@ always_run:
   - persist
 
 hydrate:
-  gate: auto
 
 pr:
-  gate: auto
   requires: all
 
 release:
-  gate: auto
   router:
     timeout_s: 30
   io:
@@ -275,7 +272,6 @@ release:
     tail_lines: 50
 
 persist:
-  gate: auto
   router:
     timeout_s: 120
   io:

@@ -20,10 +20,7 @@ cv_cycle:
   on_max: continue
 
 cv-leaf:
-  gate: auto
 
 cv-noop:
-  gate: auto
 
 cv-after:
-  gate: auto

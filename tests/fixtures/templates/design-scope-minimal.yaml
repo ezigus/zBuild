@@ -12,8 +12,5 @@ defaults:
 # ENGINE's design-stage handling without pinning to a shipped roster.
 stages:
   - id: intake
-    gate: auto
   - id: plan
-    gate: auto
   - id: design
-    gate: auto

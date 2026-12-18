@@ -4,9 +4,9 @@
 # SPEC coverage:
 #   [SPEC-1]  manifest provides declares output: 1; the merge stage runs the merge plugin (was role:merge_executor; ADR-054)
 #   [SPEC-2]  merge/config valid_verdicts updated to [pass, error]
-#   [SPEC-3]  merge-output.json carries output: 1, verdict=pass, disposition:complete, reason
-#   [SPEC-4]  merge-output.json carries output: 1, verdict=pass, data.mode=pr_fallback on fallback paths
-#   [SPEC-5]  merge-output.json carries output: 1, verdict=error, disposition, reason on error paths
+#   [SPEC-3]  the merge result carries output: 1, verdict=pass, disposition:complete, reason
+#   [SPEC-4]  the merge result carries output: 1, verdict=pass, data.mode=pr_fallback on fallback paths
+#   [SPEC-5]  the merge result carries output: 1, verdict=error, disposition, reason on error paths
 #   [SPEC-6]  all exit paths return rc ∈ {0,1} — no rc=2
 #   [SPEC-7]  merges only when the engine says every loop passed
 #             (ZBUILD_RUN_LOOPS_PASSED=yes, #2368); constructs no
@@ -163,15 +163,15 @@ _mk_mocks "$TEST_TEMP_DIR/bin3" "zbuild/issue-1849-test"
 
 ( PATH="$TEST_TEMP_DIR/bin3:$PATH" ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_s3_sf")" ZBUILD_STAGE_INPUTS="$(dirname "$_s3_sf")/stage-inputs.json" merge_run "pr" "$_s3_sf" ) >/dev/null 2>&1; _s3_rc=$?
 
-assert_file_exists "[SPEC-3] merge-output.json written on success" "$_s3_art/merge-output.json"
-if [[ -f "$_s3_art/merge-output.json" ]]; then
+assert_file_exists "[SPEC-3] the merge result written on success" "$_s3_art/../merge-result.json"
+if [[ -f "$_s3_art/../merge-result.json" ]]; then
     assert_eq "[SPEC-3] output version is 1 (#2754)" "1" \
-        "$(jq -r '.output // empty' "$_s3_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq -r '.output // empty' "$_s3_art/../merge-result.json" 2>/dev/null || true)"
     assert_eq "[SPEC-3] outcome is pass" "pass" \
-        "$(jq -r '.outcome // empty' "$_s3_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq -r '.outcome // empty' "$_s3_art/../merge-result.json" 2>/dev/null || true)"
     assert_eq "[SPEC-3] no verdict or disposition field" "false" \
-        "$(jq 'has("verdict") or has("disposition")' "$_s3_art/merge-output.json" 2>/dev/null || true)"
-    _s3_reason="$(jq -r '.reason // empty' "$_s3_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq 'has("verdict") or has("disposition")' "$_s3_art/../merge-result.json" 2>/dev/null || true)"
+    _s3_reason="$(jq -r '.reason // empty' "$_s3_art/../merge-result.json" 2>/dev/null || true)"
     [[ -n "$_s3_reason" ]] \
         && assert_pass "[SPEC-3] reason field is present" \
         || assert_fail "[SPEC-3] reason field is present" "absent"
@@ -188,14 +188,14 @@ _mk_mocks "$TEST_TEMP_DIR/bin4a" "zbuild/issue-1849-test"
 
 ( PATH="$TEST_TEMP_DIR/bin4a:$PATH" ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_s4a_sf")" ZBUILD_STAGE_INPUTS="$(dirname "$_s4a_sf")/stage-inputs.json" merge_run "pr" "$_s4a_sf" ) >/dev/null 2>&1; _s4a_rc=$?
 
-assert_file_exists "[SPEC-4] gate-absent: merge-output.json written" "$_s4a_art/merge-output.json"
-if [[ -f "$_s4a_art/merge-output.json" ]]; then
+assert_file_exists "[SPEC-4] gate-absent: the merge result written" "$_s4a_art/../merge-result.json"
+if [[ -f "$_s4a_art/../merge-result.json" ]]; then
     assert_eq "[SPEC-4] gate-absent: output version is 1 (#2754)" "1" \
-        "$(jq -r '.output // empty' "$_s4a_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq -r '.output // empty' "$_s4a_art/../merge-result.json" 2>/dev/null || true)"
     assert_eq "[SPEC-4] gate-absent: outcome is pass" "pass" \
-        "$(jq -r '.outcome // empty' "$_s4a_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq -r '.outcome // empty' "$_s4a_art/../merge-result.json" 2>/dev/null || true)"
     assert_eq "[SPEC-4] gate-absent: data.mode is pr_fallback" "pr_fallback" \
-        "$(jq -r '.data.mode // empty' "$_s4a_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq -r '.data.mode // empty' "$_s4a_art/../merge-result.json" 2>/dev/null || true)"
 fi
 
 # gate verdict=fail
@@ -206,14 +206,14 @@ _mk_mocks "$TEST_TEMP_DIR/bin4b" "zbuild/issue-1849-test"
 
 ( PATH="$TEST_TEMP_DIR/bin4b:$PATH" ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_s4b_sf")" ZBUILD_STAGE_INPUTS="$(dirname "$_s4b_sf")/stage-inputs.json" merge_run "pr" "$_s4b_sf" ) >/dev/null 2>&1; _s4b_rc=$?
 
-assert_file_exists "[SPEC-4] gate-fail: merge-output.json written" "$_s4b_art/merge-output.json"
-if [[ -f "$_s4b_art/merge-output.json" ]]; then
+assert_file_exists "[SPEC-4] gate-fail: the merge result written" "$_s4b_art/../merge-result.json"
+if [[ -f "$_s4b_art/../merge-result.json" ]]; then
     assert_eq "[SPEC-4] gate-fail: output version is 1 (#2754)" "1" \
-        "$(jq -r '.output // empty' "$_s4b_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq -r '.output // empty' "$_s4b_art/../merge-result.json" 2>/dev/null || true)"
     assert_eq "[SPEC-4] gate-fail: outcome is pass" "pass" \
-        "$(jq -r '.outcome // empty' "$_s4b_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq -r '.outcome // empty' "$_s4b_art/../merge-result.json" 2>/dev/null || true)"
     assert_eq "[SPEC-4] gate-fail: data.mode is pr_fallback" "pr_fallback" \
-        "$(jq -r '.data.mode // empty' "$_s4b_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq -r '.data.mode // empty' "$_s4b_art/../merge-result.json" 2>/dev/null || true)"
 fi
 
 # ─── SPEC-5: error paths — output: 1, verdict=error, disposition, reason
@@ -227,15 +227,15 @@ _mk_mocks "$TEST_TEMP_DIR/bin5a" "main"
 
 ( PATH="$TEST_TEMP_DIR/bin5a:$PATH" ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_s5a_sf")" ZBUILD_STAGE_INPUTS="$(dirname "$_s5a_sf")/stage-inputs.json" merge_run "pr" "$_s5a_sf" ) >/dev/null 2>&1; _s5a_rc=$?
 
-assert_file_exists "[SPEC-5] branch-is-main: merge-output.json written" "$_s5a_art/merge-output.json"
-if [[ -f "$_s5a_art/merge-output.json" ]]; then
+assert_file_exists "[SPEC-5] branch-is-main: the merge result written" "$_s5a_art/../merge-result.json"
+if [[ -f "$_s5a_art/../merge-result.json" ]]; then
     assert_eq "[SPEC-5] branch-is-main: output version is 1 (#2754)" "1" \
-        "$(jq -r '.output // empty' "$_s5a_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq -r '.output // empty' "$_s5a_art/../merge-result.json" 2>/dev/null || true)"
     assert_eq "[SPEC-5] branch-is-main: not finished: neither pass nor fail" "true" \
-        "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s5a_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s5a_art/../merge-result.json" 2>/dev/null || true)"
     assert_eq "[SPEC-5] branch-is-main: no verdict or disposition field" "false" \
-        "$(jq 'has("verdict") or has("disposition")' "$_s5a_art/merge-output.json" 2>/dev/null || true)"
-    _s5a_rsn="$(jq -r '.reason // empty' "$_s5a_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq 'has("verdict") or has("disposition")' "$_s5a_art/../merge-result.json" 2>/dev/null || true)"
+    _s5a_rsn="$(jq -r '.reason // empty' "$_s5a_art/../merge-result.json" 2>/dev/null || true)"
     [[ -n "$_s5a_rsn" ]] \
         && assert_pass "[SPEC-5] branch-is-main: reason present" \
         || assert_fail "[SPEC-5] branch-is-main: reason present" "absent"
@@ -249,15 +249,15 @@ _mk_mocks "$TEST_TEMP_DIR/bin5b" "zbuild/issue-1849-test" 1
 
 ( PATH="$TEST_TEMP_DIR/bin5b:$PATH" ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_s5b_sf")" ZBUILD_STAGE_INPUTS="$(dirname "$_s5b_sf")/stage-inputs.json" merge_run "pr" "$_s5b_sf" ) >/dev/null 2>&1; _s5b_rc=$?
 
-assert_file_exists "[SPEC-5] push-failure: merge-output.json written" "$_s5b_art/merge-output.json"
-if [[ -f "$_s5b_art/merge-output.json" ]]; then
+assert_file_exists "[SPEC-5] push-failure: the merge result written" "$_s5b_art/../merge-result.json"
+if [[ -f "$_s5b_art/../merge-result.json" ]]; then
     assert_eq "[SPEC-5] push-failure: output version is 1 (#2754)" "1" \
-        "$(jq -r '.output // empty' "$_s5b_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq -r '.output // empty' "$_s5b_art/../merge-result.json" 2>/dev/null || true)"
     assert_eq "[SPEC-5] push-failure: not finished: neither pass nor fail" "true" \
-        "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s5b_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s5b_art/../merge-result.json" 2>/dev/null || true)"
     assert_eq "[SPEC-5] push-failure: no verdict or disposition field" "false" \
-        "$(jq 'has("verdict") or has("disposition")' "$_s5b_art/merge-output.json" 2>/dev/null || true)"
-    _s5b_rsn="$(jq -r '.reason // empty' "$_s5b_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq 'has("verdict") or has("disposition")' "$_s5b_art/../merge-result.json" 2>/dev/null || true)"
+    _s5b_rsn="$(jq -r '.reason // empty' "$_s5b_art/../merge-result.json" 2>/dev/null || true)"
     [[ -n "$_s5b_rsn" ]] \
         && assert_pass "[SPEC-5] push-failure: reason present" \
         || assert_fail "[SPEC-5] push-failure: reason present" "absent"
@@ -271,15 +271,15 @@ _mk_mocks "$TEST_TEMP_DIR/bin5c" "zbuild/issue-1849-test" 0 1
 
 ( PATH="$TEST_TEMP_DIR/bin5c:$PATH" ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_s5c_sf")" ZBUILD_STAGE_INPUTS="$(dirname "$_s5c_sf")/stage-inputs.json" merge_run "pr" "$_s5c_sf" ) >/dev/null 2>&1; _s5c_rc=$?
 
-assert_file_exists "[SPEC-5] gh-failure: merge-output.json written" "$_s5c_art/merge-output.json"
-if [[ -f "$_s5c_art/merge-output.json" ]]; then
+assert_file_exists "[SPEC-5] gh-failure: the merge result written" "$_s5c_art/../merge-result.json"
+if [[ -f "$_s5c_art/../merge-result.json" ]]; then
     assert_eq "[SPEC-5] gh-failure: output version is 1 (#2754)" "1" \
-        "$(jq -r '.output // empty' "$_s5c_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq -r '.output // empty' "$_s5c_art/../merge-result.json" 2>/dev/null || true)"
     assert_eq "[SPEC-5] gh-failure: not finished: neither pass nor fail" "true" \
-        "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s5c_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq -r '(.outcome != null) and .outcome != "pass" and .outcome != "fail"' "$_s5c_art/../merge-result.json" 2>/dev/null || true)"
     assert_eq "[SPEC-5] gh-failure: no verdict or disposition field" "false" \
-        "$(jq 'has("verdict") or has("disposition")' "$_s5c_art/merge-output.json" 2>/dev/null || true)"
-    _s5c_rsn="$(jq -r '.reason // empty' "$_s5c_art/merge-output.json" 2>/dev/null || true)"
+        "$(jq 'has("verdict") or has("disposition")' "$_s5c_art/../merge-result.json" 2>/dev/null || true)"
+    _s5c_rsn="$(jq -r '.reason // empty' "$_s5c_art/../merge-result.json" 2>/dev/null || true)"
     [[ -n "$_s5c_rsn" ]] \
         && assert_pass "[SPEC-5] gh-failure: reason present" \
         || assert_fail "[SPEC-5] gh-failure: reason present" "absent"
@@ -306,7 +306,7 @@ _mk_mocks "$TEST_TEMP_DIR/bin7a" "zbuild/issue-1849-test"
 ( PATH="$TEST_TEMP_DIR/bin7a:$PATH" ZBUILD_RUN_LOOPS_PASSED=yes \
   merge_run "pr" "$_s7a_sf" ) >/dev/null 2>&1; _s7a_rc=$?
 assert_eq "[SPEC-7] loops passed → merge path taken (not pr_fallback)" "pass merge" \
-    "$(jq -r '"\(.outcome // "") \(if .data.mode == "pr_fallback" then "pr_fallback" else "merge" end)"' "$_s7a_art/merge-output.json" 2>/dev/null)"
+    "$(jq -r '"\(.outcome // "") \(if .data.mode == "pr_fallback" then "pr_fallback" else "merge" end)"' "$_s7a_art/../merge-result.json" 2>/dev/null)"
 
 # SPEC-7b: the word is not set → the PR fallback, fail-closed.
 _s7b_dir="$TEST_TEMP_DIR/spec7b"
@@ -316,7 +316,7 @@ _mk_mocks "$TEST_TEMP_DIR/bin7b" "zbuild/issue-1849-test"
 ( unset ZBUILD_RUN_LOOPS_PASSED; PATH="$TEST_TEMP_DIR/bin7b:$PATH" \
   merge_run "pr" "$_s7b_sf" ) >/dev/null 2>&1; _s7b_rc=$?
 assert_eq "[SPEC-7] word not set → PR fallback" \
-    "pr_fallback" "$(jq -r '.data.mode // empty' "$_s7b_art/merge-output.json" 2>/dev/null || true)"
+    "pr_fallback" "$(jq -r '.data.mode // empty' "$_s7b_art/../merge-result.json" 2>/dev/null || true)"
 assert_eq "[SPEC-7] plugin.sh constructs no gate-aggregator-output.json path" "0" \
     "$(grep -v '^[[:space:]]*#' "$REPO_ROOT/plugins/tool/pr-delivery/lib/merge.sh" | grep -cF 'gate-aggregator-output.json' || true)"
 
@@ -327,8 +327,12 @@ _r0_sf="$(_make_state "$_r0_dir")"
 _mk_mocks "$TEST_TEMP_DIR/binr0" "zbuild/issue-1849-test"
 _r0_named="$( PATH="$TEST_TEMP_DIR/binr0:$PATH" ZBUILD_RUN_LOOPS_PASSED=yes
     merge_run "pr" "$_r0_sf" >/dev/null 2>&1; printf '%s' "${MERGE_RESULT_FILE:-}" )"
-assert_eq "[#2364] MERGE_RESULT_FILE names the result merge wrote" "$_r0_dir/artifacts/merge-output.json" "$_r0_named"
+assert_eq "[#2364] MERGE_RESULT_FILE names the result merge wrote" "$_r0_dir/merge-result.json" "$_r0_named"
 assert_file_exists "[#2364] ...and that file is there" "$_r0_named"
+_r0s="$TEST_TEMP_DIR/rev-file-scratch"; mkdir -p "$_r0s"
+_r0s_named="$( PATH="$TEST_TEMP_DIR/binr0:$PATH" ZBUILD_RUN_LOOPS_PASSED=yes ZBUILD_STAGE_SCRATCH="$_r0s"
+    merge_run "pr" "$_r0_sf" >/dev/null 2>&1; printf '%s' "${MERGE_RESULT_FILE:-}" )"
+assert_eq "[#2364] with the stage's scratch set, the result is a working file there (ADR-069 §9)" "$_r0s/merge-result.json" "$_r0s_named"
 
 # ─── #2364: the review signal is the engine's word, never a file ────────────
 print_test_section "#2364: merge auto-merges only when the engine says a review ran"
@@ -339,7 +343,7 @@ _mk_mocks "$TEST_TEMP_DIR/binr1" "zbuild/issue-1849-test"
 ( unset ZBUILD_STAGE_REQUIRES_MET; PATH="$TEST_TEMP_DIR/binr1:$PATH" ZBUILD_RUN_LOOPS_PASSED=yes \
   merge_run "pr" "$_r1_sf" ) >/dev/null 2>&1
 assert_eq "[#2364] no word that a review ran → PR fallback, whatever review.json says" "pr_fallback" \
-    "$(jq -r '.data.mode // empty' "$_r1_dir/artifacts/merge-output.json" 2>/dev/null || true)"
+    "$(jq -r '.data.mode // empty' "$_r1_dir/merge-result.json" 2>/dev/null || true)"
 
 # ─── SPEC-29: PR fallback whose pr_open_run fails ─────────────────────────────
 print_test_section "SPEC-29: a PR fallback that fails is reported as a failure"
@@ -349,18 +353,18 @@ _mk_mocks "$TEST_TEMP_DIR/bin29" "zbuild/issue-1849-test" 0 1   # gh pr create f
 ( PATH="$TEST_TEMP_DIR/bin29:$PATH" ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_s29_dir/x")" ZBUILD_STAGE_INPUTS="$_s29_dir/stage-inputs.json" \
   merge_run "pr" "$_s29_sf" ) >/dev/null 2>&1; _s29_rc=$?
 assert_eq "[SPEC-29] rc=1" "1" "$_s29_rc"
-assert_eq "[SPEC-29] merge-output.json is not a pass" "true" \
-    "$(jq -r '.outcome != "pass"' "$_s29_dir/artifacts/merge-output.json" 2>/dev/null || true)"
+assert_eq "[SPEC-29] the merge result is not a pass" "true" \
+    "$(jq -r '.outcome != "pass"' "$_s29_dir/merge-result.json" 2>/dev/null || true)"
 assert_eq "[SPEC-29] …carrying pr-open's own outcome" \
     "$(jq -r '.outcome // empty' "$_s29_dir/artifacts/pr-output.json" 2>/dev/null || echo none)" \
-    "$(jq -r '.outcome // empty' "$_s29_dir/artifacts/merge-output.json" 2>/dev/null || true)"
+    "$(jq -r '.outcome // empty' "$_s29_dir/merge-result.json" 2>/dev/null || true)"
 
 # ─── SPEC-30: outward failures are `unavailable` ──────────────────────────────
 print_test_section "SPEC-30: a failed outward action reports unavailable"
 assert_eq "[SPEC-30] push failure → unavailable" "unavailable" \
-    "$(jq -r '.outcome // empty' "$_s5b_art/merge-output.json" 2>/dev/null || true)"
+    "$(jq -r '.outcome // empty' "$_s5b_art/../merge-result.json" 2>/dev/null || true)"
 assert_eq "[SPEC-30] gh pr create failure → unavailable" "unavailable" \
-    "$(jq -r '.outcome // empty' "$_s5c_art/merge-output.json" 2>/dev/null || true)"
+    "$(jq -r '.outcome // empty' "$_s5c_art/../merge-result.json" 2>/dev/null || true)"
 _s30_dir="$TEST_TEMP_DIR/spec30"
 _s30_sf="$(_make_state "$_s30_dir" "pass")"
 _mk_mocks "$TEST_TEMP_DIR/bin30" "zbuild/issue-1849-test"
@@ -369,7 +373,7 @@ sed -i.bak 's#"pr merge")  exit 0 ;;#"pr merge")  echo "error connecting to api.
 ( PATH="$TEST_TEMP_DIR/bin30:$PATH" ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_s30_dir/x")" ZBUILD_STAGE_INPUTS="$_s30_dir/stage-inputs.json" \
   merge_run "pr" "$_s30_sf" ) >/dev/null 2>&1
 assert_eq "[SPEC-30] gh pr merge that cannot reach GitHub → unavailable" "unavailable" \
-    "$(jq -r '.outcome // empty' "$_s30_dir/artifacts/merge-output.json" 2>/dev/null || true)"
+    "$(jq -r '.outcome // empty' "$_s30_dir/merge-result.json" 2>/dev/null || true)"
 
 # ─── R1 (#2582, ADR-054 §5): a merge GitHub refuses is the setup's ───────────
 # #1764 run 44910536811: the repository has auto-merge off, so GitHub refused
@@ -382,7 +386,7 @@ _mk_mocks "$TEST_TEMP_DIR/binr1m" "zbuild/issue-1849-test"
 _R1_GH_ERR='GraphQL: Auto merge is not allowed for this repository (enablePullRequestAutoMerge)'
 sed -i.bak "s#\"pr merge\")  exit 0 ;;#\"pr merge\")  echo '$_R1_GH_ERR' >\\&2; exit 1 ;;#" "$TEST_TEMP_DIR/binr1m/gh"
 ( PATH="$TEST_TEMP_DIR/binr1m:$PATH" ZBUILD_RUN_LOOPS_PASSED=yes merge_run "pr" "$_r1m_sf" ) >/dev/null 2>&1; _r1m_rc=$?
-_r1m_res="$_r1m_dir/artifacts/merge-output.json"
+_r1m_res="$_r1m_dir/merge-result.json"
 assert_eq "[R1] rc=1" "1" "$_r1m_rc"
 assert_eq "[R1] a refused merge ends misconfigured" "misconfigured" \
     "$(jq -r '.outcome // empty' "$_r1m_res" 2>/dev/null || true)"
@@ -408,7 +412,7 @@ _mk_mocks "$TEST_TEMP_DIR/binr1e" "zbuild/issue-1849-test"
 sed -i.bak 's#"pr merge")  exit 0 ;;#"pr merge")  exit 1 ;;#' "$TEST_TEMP_DIR/binr1e/gh"
 ( PATH="$TEST_TEMP_DIR/binr1e:$PATH" ZBUILD_RUN_LOOPS_PASSED=yes merge_run "pr" "$_r1e_sf" ) >/dev/null 2>&1
 assert_eq "[R1b] gh pr merge failing with no output → unavailable" "unavailable" \
-    "$(jq -r '.outcome // empty' "$_r1e_dir/artifacts/merge-output.json" 2>/dev/null || true)"
+    "$(jq -r '.outcome // empty' "$_r1e_dir/merge-result.json" 2>/dev/null || true)"
 
 # merge_run itself, on a short-lived refusal: the call site reads the rule.
 _r1r_dir="$TEST_TEMP_DIR/r1-ratelimit"; _r1r_sf="$(_make_state "$_r1r_dir" "pass")"
@@ -416,9 +420,9 @@ _mk_mocks "$TEST_TEMP_DIR/binr1r" "zbuild/issue-1849-test"
 sed -i.bak 's#"pr merge")  exit 0 ;;#"pr merge")  echo "API rate limit exceeded for installation ID 1" >\&2; exit 1 ;;#' "$TEST_TEMP_DIR/binr1r/gh"
 ( PATH="$TEST_TEMP_DIR/binr1r:$PATH" ZBUILD_RUN_LOOPS_PASSED=yes merge_run "pr" "$_r1r_sf" ) >/dev/null 2>&1
 assert_eq "[R1b] merge_run on a rate limit → unavailable" "unavailable" \
-    "$(jq -r '.outcome // empty' "$_r1r_dir/artifacts/merge-output.json" 2>/dev/null || true)"
+    "$(jq -r '.outcome // empty' "$_r1r_dir/merge-result.json" 2>/dev/null || true)"
 assert_contains "[R1b] ...its reason is gh's own words" \
-    "$(jq -r '.reason // empty' "$_r1r_dir/artifacts/merge-output.json" 2>/dev/null || true)" "API rate limit exceeded"
+    "$(jq -r '.reason // empty' "$_r1r_dir/merge-result.json" 2>/dev/null || true)" "API rate limit exceeded"
 
 # ─── Teardown ─────────────────────────────────────────────────────────────────
 cleanup_test_env

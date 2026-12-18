@@ -8,26 +8,35 @@
 
 # _tpl_load_refuse_retired <file> — refuse a template that uses a retired form.
 _tpl_load_refuse_retired() {
-    local template_file="$1"
-    # ADR-021 v2 (#585): legacy top-level `cycles:` block is a hard-break.
-    # Detect and refuse with a pointer to the migration helper.
-    if awk 'BEGIN{rc=1} /^cycles:[[:space:]]*$/ {rc=0; exit} END{exit rc}' "$template_file"; then
-        error "load_template: legacy 'cycles:' block detected in $template_file"
-        error "  v2 template syntax inlines cycles as stage entries (type: cycle)"
-        error "  with per-stage attributes hoisted into a top-level"
-        error "  'stage_definitions:' map (see ADR-021 v2 / issue #585)."
-        error "  Run: scripts/migrate-template-v2.sh '$template_file' --in-place"
-        return 1
-    fi
-    # ADR-067 §1 (amended 2026-10-12): cycle `feedback:` wires are retired —
-    # every stage gets every stage's latest output under Previous work
-    # (ADR-067 §1), so a wire would promise a delivery nothing makes.
-    if awk 'BEGIN{rc=1} /^[[:space:]]+feedback:([[:space:]]|$)/ {rc=0; exit} END{exit rc}' "$template_file"; then
-        error "load_template: 'feedback:' is retired (ADR-067 §1) in $template_file"
-        error "  every stage already gets every stage's latest output under Previous work"
-        error "  (ADR-067 §1); remove the feedback: block from the cycle."
-        return 1
-    fi
+    local template_file="$1" _line _found=""
+    # One read in bash, no process: a key that is retired or read by nothing.
+    while IFS= read -r _line || [[ -n "$_line" ]]; do
+        if [[ "$_line" =~ ^cycles:[[:space:]]*$ ]]; then _found=cycles; break
+        elif [[ "$_line" =~ ^[[:space:]]+feedback:([[:space:]]|$) ]]; then _found=feedback; break
+        elif [[ "$_line" =~ ^[[:space:]]+gate:([[:space:]]|$) ]]; then _found=gate; break
+        fi
+    done < "$template_file"
+    case "$_found" in
+        # ADR-021 v2 (#585): legacy top-level `cycles:` block is a hard-break.
+        cycles)
+            error "load_template: legacy 'cycles:' block detected in $template_file"
+            error "  v2 template syntax inlines cycles as stage entries (type: cycle)"
+            error "  with per-stage attributes hoisted into a top-level"
+            error "  'stage_definitions:' map (see ADR-021 v2 / issue #585)."
+            error "  Run: scripts/migrate-template-v2.sh '$template_file' --in-place"
+            return 1 ;;
+        # ADR-067 §1 (amended 2026-10-12): cycle `feedback:` wires are retired —
+        # every stage gets every stage's latest output under Previous work.
+        feedback)
+            error "load_template: 'feedback:' is retired (ADR-067 §1) in $template_file"
+            error "  every stage already gets every stage's latest output under Previous work"
+            error "  (ADR-067 §1); remove the feedback: block from the cycle."
+            return 1 ;;
+        # ADR-027 §1: a stage's `gate:` is read by nothing.
+        gate)
+            error "load_template: 'gate:' is read by nothing (ADR-027 §1) in $template_file; remove it"
+            return 1 ;;
+    esac
     return 0
 }
 

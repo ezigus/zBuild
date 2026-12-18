@@ -23,7 +23,6 @@ always_run:
   - release
 
 hydrate:
-  gate: auto
   blocking: false
   router:
     timeout_s: 60
@@ -34,14 +33,12 @@ hydrate:
 # T0 tool stage (ADR-027): no LLM call. requires names hydrate: `all` would hold
 # no stage, since hydrate is not blocking, and pr refuses without its word.
 pr:
-  gate: auto
   requires: [hydrate]
   io:
     destinations: [file, stdout]
     tail_lines: 200
 
 release:
-  gate: auto
   timeout_s: 30
   router:
     timeout_s: 30

@@ -12,9 +12,7 @@ flow:
   - vl-after
 
 vl-leaf:
-  gate: auto
   # The template marks this stage advisory: its failure does not end the run.
   blocking: false
 
 vl-after:
-  gate: auto

@@ -20,10 +20,7 @@ vl_cycle:
   on_max: continue
 
 vl-leaf:
-  gate: auto
 
 vl-noop:
-  gate: auto
 
 vl-after:
-  gate: auto

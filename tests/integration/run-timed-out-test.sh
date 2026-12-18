@@ -67,7 +67,6 @@ id: timeout-single
 extends: simple
 stages:
   - id: slow-stage
-    gate: auto
     io:
       destinations: [file]
       tail_lines: 50
@@ -82,12 +81,10 @@ id: timeout-two-stage
 extends: simple
 stages:
   - id: fast-one
-    gate: auto
     io:
       destinations: [file]
       tail_lines: 50
   - id: fast-two
-    gate: auto
     io:
       destinations: [file]
       tail_lines: 50
@@ -105,13 +102,11 @@ always_run:
   - persist-stage
 
 outcome:
-  gate: auto
   io:
     destinations: [file]
     tail_lines: 50
 
 release:
-  gate: auto
   router:
     timeout_s: 30
   io:
@@ -119,7 +114,6 @@ release:
     tail_lines: 50
 
 persist-stage:
-  gate: auto
   router:
     timeout_s: 30
   io:

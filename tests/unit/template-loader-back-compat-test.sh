@@ -32,16 +32,13 @@ defaults:
 
 stages:
   - id: intake
-    gate: auto
   - id: plan
-    gate: auto
   - id: build_test_cycle
     type: cycle
     stages: [build, test]
     max_iterations: 3
     on_max: continue
   - id: review
-    gate: auto
 
 stage_definitions:
   build:

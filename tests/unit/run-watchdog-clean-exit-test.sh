@@ -64,7 +64,6 @@ id: watchdog-single
 extends: simple
 stages:
   - id: intake
-    gate: auto
     io:
       destinations: [file]
       tail_lines: 50

@@ -59,7 +59,7 @@ _write_fixture() {
     local tpl_tier="$1" fixture="$2"
     {
         printf 'id: tt\nname: TT\ndefaults:\n  strategy: fanout\nstages:\n  - id: plan\n'
-        printf 'plan:\n  gate: auto\n  router:\n    timeout_s: 300\n'
+        printf 'plan:\n  router:\n    timeout_s: 300\n'
         [[ -n "$tpl_tier" ]] && printf '    tier: %s\n' "$tpl_tier"
         true
     } > "$fixture"

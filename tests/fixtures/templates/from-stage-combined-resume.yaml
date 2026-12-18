@@ -11,14 +11,12 @@ defaults:
 # still dispatched after the skip_until_stage guard clears at <cyc>.
 stages:
   - id: intake
-    gate: auto
   - id: cyc
     type: cycle
     stages: [cycled]
     max_iterations: 1
     on_max: continue
   - id: verify
-    gate: auto
 
 stage_definitions:
   cycled:

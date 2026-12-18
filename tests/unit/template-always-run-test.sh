@@ -75,7 +75,6 @@ _write_tpl "$_tpl_none" 'flow:
   - alpha
 
 alpha:
-  gate: auto
   io:
     destinations: [file]
 '
@@ -98,7 +97,6 @@ always_run:
   - typo_not_a_stage
 
 alpha:
-  gate: auto
   io:
     destinations: [file]
 '
@@ -124,10 +122,8 @@ always_run:
   - ar-ghost
 
 alpha:
-  gate: auto
 
 ar-ghost:
-  gate: auto
 '
 load_template "$_tpl_nofile" >/dev/null 2>&1 || true
 _flow=(alpha); _rc=0
@@ -148,17 +144,14 @@ _mk_two() {
 $2
 
 alpha:
-  gate: auto
   io:
     destinations: [file]
 
 first:
-  gate: auto
   io:
     destinations: [file]
 
 second:
-  gate: auto
   io:
     destinations: [file]
 "
@@ -200,7 +193,6 @@ name: Old Shape With Inherited always_run
 extends: simple
 stages:
   - id: intake
-    gate: auto
 EOF
 _ovl_file="$(resolve_template_file oldar "$_ovl_repo")"
 load_template "$_ovl_file" >/dev/null 2>&1
@@ -224,12 +216,10 @@ always_run:
   - withroles
 
 alpha:
-  gate: auto
   io:
     destinations: [file]
 
 withroles:
-  gate: auto
 $_rl
   io:
     destinations: [file]

@@ -63,7 +63,7 @@ assert_eq "[L3] the \$( ) form agrees" "$R/.git" "$(_artifact_persist_git_dir "$
 
 print_test_section "L4/L5: the stage time limit"
 T1="$TEST_TEMP_DIR/t1.yaml"; T2="$TEST_TEMP_DIR/t2.yaml"
-printf 'stages:\n  - build\nbuild:\n  timeout_s: 3600\nplan:\n  gate: auto\n' > "$T1"
+printf 'stages:\n  - build\nbuild:\n  timeout_s: 3600\nplan:\n  retry: 1\n' > "$T1"
 printf 'stage_definitions:\n  build:\n    timeout_s: 120\n' > "$T2"
 : > "$CALLS"
 _TPL_SOURCE_FILE="$T1"

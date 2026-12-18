@@ -12,4 +12,3 @@ defaults:
 # one intake leaf isolates it — no downstream stages to satisfy or interfere.
 stages:
   - id: intake
-    gate: auto

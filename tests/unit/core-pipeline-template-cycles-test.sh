@@ -63,6 +63,16 @@ set -e
 assert_eq "cycle-feedback: a template wiring feedback: is refused" "1" "$fb_rc"
 assert_contains "cycle-feedback: the refusal says feedback: is retired" "$fb_err" "'feedback:' is retired"
 
+# T3b: a stage's `gate:` is read by nothing (ADR-027 §1), so a template that
+# sets one is refused rather than seeming to configure something.
+GATE_TPL="$TEST_TEMP_DIR/gate.yaml"
+printf 'id: gate\nflow:\n  - build\nbuild:\n  gate: auto\n  timeout_s: 60\n' > "$GATE_TPL"
+set +e
+gate_err="$(load_template "$GATE_TPL" 2>&1)"; gate_rc=$?
+set -e
+assert_eq "[T3b] a template setting gate: is refused" "1" "$gate_rc"
+assert_contains "[T3b] the refusal says gate: is read by nothing" "$gate_err" "'gate:' is read by nothing"
+
 # T4: max_iterations out of range (11) → rc=1  (#585: v2 inline cycle syntax)
 BAD_MAX_TPL="$TEST_TEMP_DIR/bad-max.yaml"
 cat > "$BAD_MAX_TPL" <<'EOF'

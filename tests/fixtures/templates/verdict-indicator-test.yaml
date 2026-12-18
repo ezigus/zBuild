@@ -10,4 +10,3 @@ defaults:
 # ends the run.
 stages:
   - id: test
-    gate: auto

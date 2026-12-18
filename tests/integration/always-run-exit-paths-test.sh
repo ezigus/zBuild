@@ -299,7 +299,6 @@ awk '/^id: always-run-minimal$/ { print "id: always-run-spec5p"; next }
 cat >> "$_spec5p_repo/.zbuild/templates/always-run-spec5p.yaml" <<'YAML'
 
 persist:
-  gate: auto
   timeout_s: 4
   router:
     timeout_s: 120

@@ -53,7 +53,6 @@
 ./artifacts/persist-output.json
 ./artifacts/persist-summary.md
 ./artifacts/pr-delivery-summary.md
-./artifacts/pr-open-summary.md
 ./artifacts/pr-output.json
 ./artifacts/pr-url.txt
 ./artifacts/release-output.json
