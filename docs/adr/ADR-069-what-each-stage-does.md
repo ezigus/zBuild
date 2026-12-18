@@ -17,6 +17,7 @@ First in every run, with no model call. It puts the issue's earlier outputs back
 - A second call with no tools checks the list against the issue's words: `missing`, `misread`, `not-asked`. A third call reads the repository and checks each requirement against it: `already-true`, `contradicts-adr`, `gone`. A part of the issue that reads two ways is a `question`, with the reading taken.
 - A requirement stays `open` while its words stand, moves to `rejudge` when they change, and is `removed` when the issue no longer asks for it.
 - Findings about intake's records stop the run: what is wrong with them is the issue's words, which only a person can change.
+- What a change may touch comes from the issue and intake's list alone. A run takes no list of paths on the command line: `pipeline start` has no `--scope`.
 
 ### §3 — design: the design as records
 
@@ -65,7 +66,7 @@ Each stage's job written once, on top of the shared rules, so a change to one jo
 ## Enforced by
 
 - §1 → `tests/unit/hydrate-issue-texts-test.sh`; `tests/unit/hydrate-stage-test.sh`
-- §2 → `tests/unit/intake-records-test.sh`; `tests/unit/intake-no-tools-test.sh`; `plugins/agent/intake/tests/intake-repo-check-test.sh`; `tests/unit/intake-unclear-test.sh`; `tests/integration/intake-stops-run-test.sh`
+- §2 → `tests/unit/intake-records-test.sh`; `tests/unit/intake-no-tools-test.sh`; `plugins/agent/intake/tests/intake-repo-check-test.sh`; `tests/unit/intake-unclear-test.sh`; `tests/integration/intake-stops-run-test.sh`; `tests/integration/cli-platform-scope-flags-test.sh` [S1]
 - §3 → `tests/unit/design-records-test.sh`; `tests/unit/requirement-status-test.sh`; `tests/unit/gwt-format-test.sh`; `tests/unit/no-line-numbers-test.sh`; `tests/unit/design-check-every-part-test.sh`; `tests/unit/trace-rule-test.sh`
 - §4 → `tests/unit/test-author-records-test.sh`; `tests/unit/test-author-owns-test-folders-test.sh`; `tests/unit/test-author-before-run-test.sh`; `tests/unit/test-author-correspondence-test.sh`
 - §5 → `plugins/agent/build/tests/build-step-answers-test.sh`; `tests/integration/build-never-touches-tests-test.sh`; `tests/unit/change-traces-to-ask-test.sh`

@@ -32,7 +32,6 @@ zBuild posts a status comment on the issue and keeps it up to date: which stage 
 
 Useful flags:
 
-- `--scope src/payment --scope tests/` — name the paths the run is about (repeatable). It does not stop the run writing elsewhere.
 - `--no-resume` — start a new run instead of carrying on the last one.
 
 ## Step 4: Answer a question

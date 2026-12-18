@@ -212,22 +212,6 @@ _runner_stage_run() {
         _cc_ts="$(_runner_now_short)"
         _cc_dur="$(_runner_duration_token "$stage")"
         echo -e "${_vc}${BOLD}${_vg}${RESET} Stage ${_sc2}${BOLD}${stage}${RESET} complete  ${DIM}(finished ${_cc_ts} · ${_cc_dur})${RESET}" >&2
-        # ADR-067 §3: the runner names no stage. A stage that declares
-        # `capabilities.merges_scope_override: true` merges the operator's
-        # --scope paths (scope-override.md) into its scope-manifest.md output
-        # after it completes, so the operator's paths ride alongside the
-        # stage's own detection output. `intake` declares this capability; the
-        # runner keys on the flag, not the stage name.
-        _manifest_graph_ensure_yaml_get 2>/dev/null || true
-        # A capability is the code's: the plugin the stage ran (ADR-054).
-        if [[ -f "$state_dir/scope-override.md" && -n "$plugin_dir" ]] \
-           && [[ "$(yaml_get "$plugin_dir/manifest.yaml" "capabilities.merges_scope_override" 2>/dev/null)" == "true" ]]; then
-            scope_manifest="$state_dir/scope-manifest.md"
-            # Extract only '+ <path>' lines from the override file and append.
-            # Intentional fail-open: scope-override.md may not exist (no --scope flag used)
-            grep '^+ ' "$state_dir/scope-override.md" >> "$scope_manifest" 2>/dev/null || true
-            info "Appended scope override entries to $scope_manifest"
-        fi
         # #1878/#1807: this is the LEGACY linear loop — the path of a template
         # with only plain stages (deliver.yaml, #2652), and the original home of this call, which is
         # why nothing was ever persisted. Kept and routed through the same

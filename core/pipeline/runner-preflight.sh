@@ -23,7 +23,6 @@ Usage: runner.sh --issue <N>|--goal "<text>" [--dry-run] [--template <id>]
 
 Environment:
   ZBUILD_PLATFORM_OVERRIDE  Force a single platform; detection short-circuits.
-  ZBUILD_SCOPE_PATHS        Newline-delimited scope paths; written as '+ <path>' entries.
   ZBUILD_SELF_HOST          Set to 1 to enable self-host mode (same as --self-host).
   ZBUILD_CONTRACT_LIB_DIR   Override dir contract-reader stages source grammar libs from.
 EOF

@@ -23,7 +23,7 @@ Commands:
   plugin list            List discovered plugins
   doctor                 Validate install and configuration (bash>=5, claude, gh, sqlite3, etc.)
   pipeline start         Start a pipeline (--issue <N>|--goal "<text>") [--dry-run]
-                         [--platform-override <p>] [--scope <path>]...
+                         [--platform-override <p>]
                          [--no-resume]     Recreate instead of reusing the prior
                                            run's work (default: resume, #2225).
                          [--dev-engine]    Permit running the engine from inside

@@ -21,28 +21,6 @@ if ! declare -F atomic_write >/dev/null 2>&1; then
     source "$_ZBUILD_STATE_HELPERS_ROOT/scripts/lib/helpers.sh"
 fi
 
-# write_scope_override — writes ZBUILD_SCOPE_PATHS (newline-delimited) to
-# <state_dir>/scope-override.md as '+ <path>' fenced entries.
-# Exported so tests can source this file and call it directly.
-# Usage: write_scope_override <state_dir> <run_id>
-write_scope_override() {
-    local state_dir="$1" run_id="${2:-}"
-    [[ -z "$state_dir" ]] && return 1
-    [[ -z "${ZBUILD_SCOPE_PATHS:-}" ]] && return 0
-    local scope_override="$state_dir/scope-override.md" _now
-    TZ=UTC0 printf -v _now '%(%Y-%m-%dT%H:%M:%SZ)T' -1
-    {
-        echo "# Scope Override"
-        echo "# Generated: $_now"
-        echo "# run_id: $run_id"
-        echo ""
-        while IFS= read -r scope_path; do
-            [[ -z "$scope_path" ]] && continue
-            printf '+ %s\n' "$scope_path"
-        done <<< "$ZBUILD_SCOPE_PATHS"
-    } | atomic_write "$scope_override" || return 1
-}
-
 # _update_stage_status <state_file> <stage_id> <status>
 # Atomically sets .stage_statuses[<stage_id>] = <status> and bumps .updated_at.
 _zbuild_runner_set_stage_status() {

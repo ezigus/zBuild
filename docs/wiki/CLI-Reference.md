@@ -61,7 +61,6 @@ Start a new pipeline run. You must provide either `--issue` or `--goal`.
 zbuild pipeline start --issue <N> | --goal "<text>"
                       [--dry-run]
                       [--platform-override <p>]
-                      [--scope <path>]...        (repeatable; validated: no absolute, no ..)
                       [--no-resume]
                       [--dev-engine]
                       [--mcp-server <url>]...     (repeatable)
@@ -74,7 +73,6 @@ zbuild pipeline start --issue <N> | --goal "<text>"
 - `--dry-run` — plan and evaluate without making any changes to files or branches.
 - `--no-resume` — start a new run instead of carrying on the last one. A new run still keeps the issue's earlier work: its records, open findings and answers.
 - `--dev-engine` — allow running the engine from inside the repository it works on. For local debugging only: an edit to the engine mid-run changes the run's later stages.
-- `--scope <path>` — name a path the run is about (see [[mechanics/scope-governance]]); it does not stop writes elsewhere. Repeatable.
 - `--mcp-server`, `--mcp-transport`, `--mcp-timeout` — configure MCP (Model Context Protocol) connections. These export `ZBUILD_MCP_SERVERS`, `ZBUILD_MCP_TRANSPORT`, and `ZBUILD_MCP_TIMEOUT` respectively.
 
 ### `pipeline resume`
