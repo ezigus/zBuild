@@ -56,7 +56,7 @@ zbuild pipeline start --issue 42
 - **Redaction** ([[mechanics/redaction-chokepoint]]) — every prompt sent to a model passes through one redaction step first (ADR-004). What a tool returns to the model during a call is not redacted; private paths are kept from the model by its read and edit permissions.
 - **Events** ([[mechanics/event-bus]]) — every action is an event in the run's `events.jsonl`.
 - **State and resume** ([[mechanics/state-and-resume]]) — state is written atomically; a run that was cut off carries on where it stopped, and an issue's work is saved to its state branch, `zbuild/state/issue-<n>` (ADR-021, ADR-059).
-- **Write boundary** ([[mechanics/write-boundary]]) — after each stage that exits cleanly, the engine checks it wrote only where it may (ADR-058). A stage that exits 1 is not checked.
+- **Write boundary** ([[mechanics/write-boundary]]) — after every stage, the engine checks it wrote only where it may (ADR-058 §3).
 
 ### What a stage is given
 

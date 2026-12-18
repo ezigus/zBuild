@@ -153,7 +153,7 @@ zbuild clean --run-id <id> [--dry-run] [--purge]
 ```
 
 - `--dry-run` — say what would be freed; change nothing.
-- `--purge` — also delete the run's `scratch/` working folder (never its outputs). Only a person can ask for this; no run ever does it.
+- `--purge` — also delete the run's saved outputs (ADR-054 §7). Only a person can ask for this; no run ever does it.
 
 ### `release`
 
