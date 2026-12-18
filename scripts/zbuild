@@ -34,8 +34,8 @@ unset _vf _cand
 # shellcheck source=lib/helpers.sh
 source "$SCRIPT_DIR/lib/helpers.sh"
 
-# shellcheck source=lib/cli-usage.sh
-source "$SCRIPT_DIR/lib/cli-usage.sh"
+# shellcheck source=cli/cli-usage.sh
+source "$SCRIPT_DIR/cli/cli-usage.sh"
 
 # _find_state_file <state_dir> <run_id>
 # Locates a state file: by run_id scan when <run_id> is non-empty, else default path.
@@ -178,8 +178,8 @@ case "$cmd" in
         fi
         ;;
     upgrade)
-        # shellcheck source=lib/cli-upgrade.sh
-        source "$SCRIPT_DIR/lib/cli-upgrade.sh"
+        # shellcheck source=cli/cli-upgrade.sh
+        source "$SCRIPT_DIR/cli/cli-upgrade.sh"
         ;;
     --help|help|-h)
         usage
@@ -253,8 +253,8 @@ case "$cmd" in
         esac
         ;;
     pipeline)
-        # shellcheck source=lib/cli-pipeline.sh
-        source "$SCRIPT_DIR/lib/cli-pipeline.sh"
+        # shellcheck source=cli/cli-pipeline.sh
+        source "$SCRIPT_DIR/cli/cli-pipeline.sh"
         ;;
     persist)
         shift
@@ -319,12 +319,12 @@ case "$cmd" in
         exit 0
         ;;
     cleanup)
-        # shellcheck source=lib/cli-cleanup.sh
-        source "$SCRIPT_DIR/lib/cli-cleanup.sh"
+        # shellcheck source=cli/cli-cleanup.sh
+        source "$SCRIPT_DIR/cli/cli-cleanup.sh"
         ;;
     clean)
-        # shellcheck source=lib/cli-clean.sh
-        source "$SCRIPT_DIR/lib/cli-clean.sh"
+        # shellcheck source=cli/cli-clean.sh
+        source "$SCRIPT_DIR/cli/cli-clean.sh"
         ;;
     release)
         # #1466: default cadence is --minor when no explicit cadence flag is given.

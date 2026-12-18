@@ -1,5 +1,5 @@
 ## File
-`scripts/lib/cleanup.sh` — `_cleanup_scan_worktrees` refuses to report a worktree whose directory mtime is newer than the `--age-days` cutoff. Dropping that guard makes the reclaimer eligible to delete a worktree a run is plausibly still using, which is the "a pruner that can eat work is worse than none" failure the whole SPEC set exists to prevent.
+`scripts/lib/cleanup-worktrees.sh` — `_cleanup_scan_worktrees` refuses to report a worktree whose directory mtime is newer than the `--age-days` cutoff. Dropping that guard makes the reclaimer eligible to delete a worktree a run is plausibly still using, which is the "a pruner that can eat work is worse than none" failure the whole SPEC set exists to prevent.
 
 Issue #1635 reported this guard's test (`[SPEC-2]`) as inert — that removing the guard reddened nothing. That report was mistaken; this spec pins the correction mechanically so the question cannot be re-opened by assertion.
 
@@ -10,7 +10,7 @@ In `_cleanup_scan_worktrees`, delete the age cutoff check so every worktree pass
 ```bash
 python3 - <<'PY'
 import pathlib
-p = pathlib.Path("scripts/lib/cleanup.sh")
+p = pathlib.Path("scripts/lib/cleanup-worktrees.sh")
 src = p.read_text()
 marker = "_cleanup_scan_worktrees()"
 i = src.index(marker)
