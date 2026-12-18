@@ -159,7 +159,7 @@ fi
 #
 # The behaviour that replaced it is covered where it now lives, and is NOT
 # duplicated here: tests/unit/teardown-purge-scratch-test.sh (release deletes
-# nothing, purge deletes scratch and spares the evidence) and
+# nothing, purge deletes scratch and the saved outputs) and
 # tests/integration/hard-kill-sweep-e2e-test.sh (a SIGKILLed runner's suite is
 # actually freed). What remains worth asserting at this seam is that the
 # retirement is real, since a hook left declared would mean a stage still owns

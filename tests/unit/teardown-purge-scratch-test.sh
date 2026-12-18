@@ -55,23 +55,23 @@ else
         "staging survived — the hook was doing this, and nothing replaced it"
 fi
 
-# ── SPEC-2: purge deletes the saved outputs, and keeps the run's state ─────
+# ── SPEC-2 (kept: the state survives) and ADR-054 §7 (purge deletes outputs) ─
 # ADR-054 §7: the purge a person asks for deletes the saved outputs (for one
 # that holds what it should not). The state stays, so the run is still known.
 if [[ ! -e "$SD1/artifacts/test.md" ]]; then
-    assert_pass "SPEC-2: purge deletes the saved outputs"
+    assert_pass "[ADR-054 §7] purge deletes the saved outputs"
 else
-    assert_fail "SPEC-2: purge deletes the saved outputs" "artifacts/test.md survived the purge"
+    assert_fail "[ADR-054 §7] purge deletes the saved outputs" "artifacts/test.md survived the purge"
 fi
-assert_file_exists "SPEC-2: ...and keeps pipeline-state.json" "$SD1/pipeline-state.json"
+assert_file_exists "SPEC-2: pipeline state survives purge" "$SD1/pipeline-state.json"
 
-# ── SPEC-5: a dry run deletes nothing, purge included ──────────────────────
+# ── [ADR-054 §7] a dry run deletes nothing, purge included ─────────────────
 SD5="$TEST_TEMP_DIR/run5"; _mk_run "$SD5"
 _run_teardown "$SD5" purge 1
 if [[ -d "$SD5/scratch/test/zbuild-test-stage.ABC123" && -f "$SD5/artifacts/test.md" ]]; then
-    assert_pass "SPEC-5: clean --dry-run --purge deletes nothing"
+    assert_pass "[ADR-054 §7] clean --dry-run --purge deletes nothing"
 else
-    assert_fail "SPEC-5: clean --dry-run --purge deletes nothing" "the dry run deleted scratch or outputs"
+    assert_fail "[ADR-054 §7] clean --dry-run --purge deletes nothing" "the dry run deleted scratch or outputs"
 fi
 
 # ── SPEC-3: RELEASE still deletes nothing ──────────────────────────────────
