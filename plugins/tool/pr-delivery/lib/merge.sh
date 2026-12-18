@@ -40,7 +40,7 @@ merge_run() {
 
     if [[ -z "$state_file" ]]; then
         error "merge_run: state_file argument required"
-        stage_summary_write "${ZBUILD_ARTIFACT_DIR:+$ZBUILD_ARTIFACT_DIR/merge-summary.md}" "merge" "error" \
+        stage_summary_write "${ZBUILD_ARTIFACT_DIR:+$ZBUILD_ARTIFACT_DIR/pr-delivery-summary.md}" "pr-delivery" "error" \
             "the engine dispatched this stage with no state file, so it could not run" \
             "No work was attempted. This is an engine contract violation, not a fault in the change."
         return 1
@@ -50,7 +50,9 @@ merge_run() {
     local artifacts_dir="$state_dir/artifacts"
     mkdir -p "$artifacts_dir"
 
-    local merge_result_out="$artifacts_dir/merge-output.json"
+    # ADR-054 §5: the merge code's own result is the pr stage's working file,
+    # kept in its scratch, never beside the stage's declared outputs.
+    local merge_result_out="${ZBUILD_STAGE_SCRATCH:-$state_dir}/merge-result.json"
     # #2364: a caller reads this stage's result from here, never by its name.
     # shellcheck disable=SC2034  # read by the stage that called this one
     MERGE_RESULT_FILE="$merge_result_out"
@@ -85,7 +87,7 @@ merge_run() {
 }
 
 # ─── _merge_pr_fallback ───────────────────────────────────────────────────────
-# Gate not pass → delegate to pr_open_run and write merge-output.json=pr_fallback.
+# Gate not pass → delegate to pr_open_run; the result says mode pr_fallback.
 _merge_pr_fallback() {
     local stage_id="$1" state_file="$2" merge_result_out="$3" reason="$4"
     local pr_open_plugin="$_MERGE_DIR/lib/open.sh"
@@ -147,7 +149,7 @@ _merge_run_inner() {
     current_branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "unknown")"
     if [[ "$current_branch" == "main" || "$current_branch" == "master" ]]; then
         error "merge_run: refusing to merge from branch '${current_branch}' — use a feature branch"
-        stage_summary_write "$artifacts_dir/merge-summary.md" "merge" "error" \
+        stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "error" \
             "refused to merge: already on ${current_branch}" \
             "No merge was attempted; merging from the trunk into itself is never correct."
         emit_event "plugin.result" "verdict=error" "plugin=merge" \
@@ -267,9 +269,9 @@ _merge_run_inner() {
     stage_result_write "$merge_result_out" pass "squash-merged via gh pr merge" \
         "$(jq -nc --arg pr_url "$pr_url" --argjson pr_number "${pr_number:-0}" \
             --arg branch "$target_branch" --argjson issue "${issue_num:-0}" \
-            '{pr_url:$pr_url, pr_number:$pr_number, branch:$branch, issue:$issue}')"
+            '{mode:"merge", pr_url:$pr_url, pr_number:$pr_number, branch:$branch, issue:$issue}')"
 
-    stage_summary_write "$artifacts_dir/merge-summary.md" "merge" "pass" \
+    stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "pass" \
         "merged PR ${pr_number}" \
         "$(printf -- '- pr: %s' "${pr_url}")"
     emit_event "plugin.result" "plugin=merge" \

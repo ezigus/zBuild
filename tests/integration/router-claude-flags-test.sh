@@ -51,7 +51,6 @@ defaults:
 
 stages:
   - id: build
-    gate: auto
     router:
       max_turns: 42
 EOF

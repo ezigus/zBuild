@@ -1,25 +1,18 @@
 #!/usr/bin/env bash
-# #2372: test runs this check over its own run (was the acceptance-gate stage,
-# plugin spec-acceptance); sourced by plugins/tool/test/plugin.sh after its bootstrap.
-# plugins/agent/spec-acceptance — SPEC acceptance-contract gate (ADR-069, #922/#956)
-#
-# Method-named plugin (id: spec-acceptance) bound to the GENERIC `acceptance_gate`
-# role: it implements ONE strategy — SPEC-block negative-control + wiring
-# reachability — for verifying a design's acceptance contract. A different repo
-# may bind a different plugin to the same role without adopting SPEC.
+# The test stage's acceptance check (ADR-069 §6): the design's SPECs against
+# their tests. Sourced by plugins/tool/test/plugin.sh after its bootstrap.
 #
 # Level 0: a change that edits production code needs ≥1 [code] requirement
 #          (ADR-069 §6, #2304) — otherwise it fails as unclaimed_code.
-# Level 1: every SPEC-n id in the design ```acceptance block must have ≥1
+# Level 1: every SPEC in the design's records must have ≥1
 #          [SPEC-n]-tagged assertion in the test folders (#2508).
 # Level 2: each code SPEC-n's tagged test must fail at the merge-base baseline
 #          and pass at HEAD (negative control — rejects tautological "green but
 #          inert" tests, the #844 defect class). Done and no-code SPECs are not
 #          run (ADR-069 §6).
-# Level 3: if the design declares a WIRING: section, revert each declared file
-#          to merge-base (keeping all other changes at HEAD) and require ≥1
-#          TESTFILE to flip pass→fail — proving the wiring is load-bearing.
-#          WIRING: none exempts the check. (ADR-069 Level-3, #956)
+# Level 3: each changed code file is put back to merge-base on its own
+#          (all other changes kept at HEAD), and ≥1 test file must flip
+#          pass→fail — proving the change is load-bearing.
 # Preconditions (manifest `preconditions`): when any is unmet the gate NO-OPS
 # (verdict=pass, reason=precondition_unmet) so it is safe to compose into repos
 # that do not use the SPEC methodology. No model call.
@@ -326,8 +319,7 @@ acceptance_gate_run() {
 
     # ── Level 3: reachability — each file put back on its own ────────────────
     # #1220: runs REGARDLESS of Level 1/2 outcome so its violations surface in
-    # the SAME pass as any Level-1/2 violation. ADR-069 (2026-10-11): it runs
-    # with or without a WIRING: section — every changed code file is checked.
+    # the SAME pass as any Level-1/2 violation; every changed code file is checked.
         {
             while IFS= read -r line; do
                 [[ -z "$line" ]] && continue

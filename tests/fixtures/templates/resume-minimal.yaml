@@ -27,12 +27,10 @@ defaults:
 # template gets via cycle_dispatch_stage for its cycle-member build).
 stages:
   - id: intake
-    gate: auto
     io:
       destinations: [file, stdout]
       tail_lines: 200
   - id: build
-    gate: auto
     io:
       destinations: [file, stdout]
       tail_lines: 200
@@ -40,7 +38,6 @@ stages:
       timeout_s: 900
       max_turns: 0
   - id: test
-    gate: auto
     io:
       destinations: [file, stdout]
       tail_lines: 200

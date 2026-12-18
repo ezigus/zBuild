@@ -15,9 +15,9 @@
 1271|scripts/zbuild
 706|tests/integration/core-pipeline-runner-test.sh
 580|tests/integration/core-plugin-registry-test.sh
-521|tests/integration/core-router-route-test.sh
+520|tests/integration/core-router-route-test.sh
 767|tests/unit/core-output-stage-io-test.sh
-587|tests/unit/core-pipeline-template-test.sh
+559|tests/unit/core-pipeline-template-test.sh
 528|tests/unit/doc-generate-test.sh
 771|tests/unit/map-strategy-test.sh
 522|tests/unit/persona-resolver-test.sh

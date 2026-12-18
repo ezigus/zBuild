@@ -61,9 +61,7 @@ defaults:
   strategy: fanout
 stages:
   - id: design
-    gate: auto
   - id: test-author
-    gate: auto
 YAML
 
 # shellcheck source=../lib/design-records-fixture.sh

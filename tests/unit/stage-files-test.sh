@@ -140,11 +140,11 @@ _sf11 ok $'  - lens-sre\n  - lenses\nlenses:\n  type: map\n  elements:\n    - le
 assert_eq "[SF11] each stage once loads" "0" "$_rc"
 
 print_test_section "SF13: stages at once are a map; type: parallel is gone"
-_sf11 par $'  - grp\ngrp:\n  type: parallel\n  flow:\n    - lens-scope\n    - lens-sre\nlens-scope:\n  gate: auto\nlens-sre:\n  gate: auto'
+_sf11 par $'  - grp\ngrp:\n  type: parallel\n  flow:\n    - lens-scope\n    - lens-sre\nlens-scope:\nlens-sre:'
 assert_eq "[SF13] a group of type: parallel is refused" "1" "$_rc"
 assert_contains "[SF13] ...saying a map runs stages at once" "$_err" \
     "group 'grp' gives type: parallel, which is gone: a map runs stages at once (type: map, elements:)"
-_sf11 cyc $'  - lp\nlp:\n  type: cycle\n  max_iterations: 2\n  flow:\n    - lens-sre\n    - grp\ngrp:\n  type: parallel\n  flow:\n    - lens-scope\nlens-scope:\n  gate: auto\nlens-sre:\n  gate: auto'
+_sf11 cyc $'  - lp\nlp:\n  type: cycle\n  max_iterations: 2\n  flow:\n    - lens-sre\n    - grp\ngrp:\n  type: parallel\n  flow:\n    - lens-scope\nlens-scope:\nlens-sre:'
 assert_eq "[SF13] ...inside a loop too" "1" "$_rc"
 assert_contains "[SF13] ...named" "$_err" "group 'grp' gives type: parallel, which is gone"
 
@@ -182,11 +182,8 @@ m:
 always_run:
   - d
 a:
-  gate: auto
 b:
-  gate: auto
 d:
-  gate: auto
 EOF
 printf 'id: p1\nkind: agent\ntakes: [requirement]\n' > "$L/plugins/agent/p1/manifest.yaml"
 printf 'id: p2\nkind: agent\n' > "$L/plugins/agent/p2/manifest.yaml"

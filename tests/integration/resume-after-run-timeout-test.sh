@@ -112,7 +112,6 @@ id: resume-timeout
 extends: simple
 stages:
   - id: resume-stage
-    gate: auto
     io:
       destinations: [file]
       tail_lines: 50
@@ -133,7 +132,6 @@ id: resume-timeout-slow
 extends: simple
 stages:
   - id: slow-resume-stage
-    gate: auto
     io:
       destinations: [file]
       tail_lines: 50

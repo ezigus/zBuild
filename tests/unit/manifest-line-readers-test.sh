@@ -255,7 +255,7 @@ printf 'id: two\nrouter:\n  timeout_s: 5\nconfig:\n  router:\n    retry_on_exhau
 # A key under a LATER block must not be read as the earlier block's, and a
 # quoted id is still the id.
 printf 'id: later\nhooks:\n  run: r\ncapabilities:\n  network: false\nother:\n  init: wrong\n  writes_repository: true\noutputs:\n  - id: "qid"\n    path: ${artifact_dir}/q.json\n    format: json\n' > "$E/later.yaml"
-printf 'stages:\n  - build\n  - plan\nbuild:\n  timeout_s: 3600 # an hour\n  other:\n    timeout_s: 5\nplan:\n  gate: auto\n    timeout_s: 77\nstage_definitions:\n  review:\n    timeout_s:  1 2\n  design:\n    nested:\n      timeout_s: 9\n    timeout_s: 0042\n' > "$E/tpl.yaml"
+printf 'stages:\n  - build\n  - plan\nbuild:\n  timeout_s: 3600 # an hour\n  other:\n    timeout_s: 5\nplan:\n  retry: 1\n    timeout_s: 77\nstage_definitions:\n  review:\n    timeout_s:  1 2\n  design:\n    nested:\n      timeout_s: 9\n    timeout_s: 0042\n' > "$E/tpl.yaml"
 printf 'stage_definitions:\r\n  build:\r\n    timeout_s: 300\r\n' > "$E/tpl-crlf.yaml"
 MANIFESTS=()
 while IFS= read -r _m; do MANIFESTS+=("$_m"); done < <(find "$REPO_ROOT/plugins" "$REPO_ROOT/tests" -name 'manifest*.yaml' -type f 2>/dev/null | sort)

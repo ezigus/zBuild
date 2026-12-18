@@ -44,15 +44,12 @@ defaults:
 
 stages:
   - id: hydrate
-    gate: auto
     io:
       destinations: [file]
   - id: intake
-    gate: auto
     io:
       destinations: [file]
   - id: build
-    gate: auto
     io:
       destinations: [file]
 EOF

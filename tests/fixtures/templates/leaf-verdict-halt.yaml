@@ -12,7 +12,5 @@ flow:
   - vl-after
 
 vl-leaf:
-  gate: auto
 
 vl-after:
-  gate: auto

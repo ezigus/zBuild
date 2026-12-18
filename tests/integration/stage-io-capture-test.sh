@@ -51,7 +51,6 @@ defaults:
 
 stages:
   - id: plan
-    gate: auto
     io:
       destinations: [file]
 EOF
@@ -117,7 +116,6 @@ defaults:
 
 stages:
   - id: plan
-    gate: auto
     io:
       destinations: [file, gh_comment]
 EOF

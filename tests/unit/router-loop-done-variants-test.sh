@@ -52,7 +52,6 @@ defaults:
   strategy: fanout
 stages:
   - id: build
-    gate: auto
 YAML
 
 # Every call answers with $LAST_LINE as its final line and edits a file, so a

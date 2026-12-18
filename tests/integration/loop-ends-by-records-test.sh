@@ -73,11 +73,8 @@ build_loop:
   max_iterations: 3
   on_max: continue
 build:
-  gate: auto
 test:
-  gate: auto
 ask:
-  gate: auto
 EOF
 
 # _lr_plugin <id> <PX> <kinds> <body> [records line] — a plugin the runner dispatches.
@@ -201,7 +198,7 @@ print_test_section "LR7: open at the run's end, waiting on a stops_run stage"
 _lr_plugin pre PR requirement '    printf "pre|\n" >> "$LOG"
     stage_result_write "$A/pre-output.json" pass "the stub pre"' "stops_run: true"
 awk '{ print } /^flow:$/ { print "  - pre" }' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
-printf 'pre:\n  gate: auto\n' >> "$REPO/.zbuild/templates/loop-records.yaml"
+printf 'pre:\n' >> "$REPO/.zbuild/templates/loop-records.yaml"
 TEST_FAILS=9 TEST_FIX=requirement _run
 assert_eq "[LR7] pre ran once, before the loop" "1" "$(grep -c '^pre|' "$LOG" || true)"
 assert_eq "[LR7] the run fails, naming the finding and the stage it waits on" "failed|open: TEFAIL-1 waits on pre" "$_END"

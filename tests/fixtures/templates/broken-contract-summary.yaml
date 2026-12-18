@@ -20,10 +20,7 @@ build_loop:
   on_max: halt
 
 intake:
-  gate: auto
 
 build:
-  gate: auto
 
 no-summary:
-  gate: auto

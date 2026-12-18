@@ -34,12 +34,10 @@ stages:
   - id: plan
   - id: build
 plan:
-  gate: auto
   router:
     timeout_s: 300
     tier: T3
 build:
-  gate: auto
   router:
     timeout_s: 900
 EOF
@@ -58,7 +56,6 @@ defaults:
   strategy: fanout
 stages:
   - id: impact
-    gate: auto
     router:
       timeout_s: 180
       tier: T1
@@ -75,7 +72,6 @@ name: RT bad
 defaults:
   strategy: fanout
 plan:
-  gate: auto
   router:
     tier: T9
 EOF
@@ -91,7 +87,6 @@ name: RT name
 defaults:
   strategy: fanout
 plan:
-  gate: auto
   router:
     tier: sonnet
 EOF
@@ -149,10 +144,8 @@ stages:
   - id: plan
   - id: build
 plan:
-  gate: auto
   negctl_timeout_s: 180
 build:
-  gate: auto
 EOF
 load_template "$FIX_NEGCTL_NEW"
 assert_eq "[SPEC-3] new-shape: negctl_timeout_s reads from top-level stage section" \

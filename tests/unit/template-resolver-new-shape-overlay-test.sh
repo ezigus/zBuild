@@ -39,7 +39,6 @@ flow:
   - solo
 
 solo:
-  gate: auto
   io:
     destinations: [file]
 EOF
@@ -68,7 +67,6 @@ flow:
   - solo
 
 solo:
-  gate: auto
   io:
     destinations: [file]
 EOF
@@ -85,7 +83,6 @@ flow:
   - solo
 
 solo:
-  gate: auto
   io:
     destinations: [file]
 EOF
@@ -104,11 +101,9 @@ name: Old Shape
 extends: simple
 stages:
   - id: intake
-    gate: auto
     io:
       destinations: [file]
   - id: build
-    gate: auto
     io:
       destinations: [file]
 EOF

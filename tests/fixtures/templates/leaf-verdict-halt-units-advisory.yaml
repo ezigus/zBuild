@@ -20,12 +20,9 @@ vl_cycle:
   on_max: continue
 
 vl-leaf:
-  gate: auto
   # The template marks this stage advisory: its failure does not end the run.
   blocking: false
 
 vl-noop:
-  gate: auto
 
 vl-after:
-  gate: auto

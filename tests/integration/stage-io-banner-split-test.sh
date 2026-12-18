@@ -54,7 +54,6 @@ defaults:
   strategy: fanout
 stages:
   - id: plan
-    gate: auto
     io:
       destinations: [file, stdout]
       tail_lines: 5

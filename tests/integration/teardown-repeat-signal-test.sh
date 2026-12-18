@@ -63,12 +63,9 @@ always_run:
   - release
   - persist
 outcome:
-  gate: auto
 release:
-  gate: auto
   timeout_s: 30
 persist:
-  gate: auto
   timeout_s: 30
 EOF
 (cd "$REPO" && git add .zbuild && git commit -qm "teardown-two template") >/dev/null 2>&1

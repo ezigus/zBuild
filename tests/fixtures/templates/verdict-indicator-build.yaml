@@ -8,4 +8,3 @@ defaults:
 # mapping without booting the full ~14-stage standard roster.
 stages:
   - id: build
-    gate: auto

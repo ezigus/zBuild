@@ -453,7 +453,6 @@ defaults:
 
 stages:
   - id: build
-    gate: auto
     router:
       timeout_s: 900
 EOF

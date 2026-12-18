@@ -13,7 +13,5 @@ flow:
   - cv-after
 
 cv-leaf:
-  gate: auto
 
 cv-after:
-  gate: auto

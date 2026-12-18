@@ -14,6 +14,7 @@ A template is data, in `config/templates/`. The engine runs what the template sa
 - Per stage, its limits: `timeout_s` (the whole stage), `retry` (tries are `retry` plus one), `router:` (per-call `timeout_s`, `max_turns`), `requires`, `blocking`, and how its output is shown (`io:`).
 - Per loop: `max_iterations`, `on_max` (`halt` or `continue`) and `stop_run_on_fail`. Per map: `max_parallel`, and what it sets for each stage it lists (a lens map's `fail_on`, the severities held against the change).
 - For the run: `merge_policy` (`auto`, `auto_unless_flagged` or `manual`) and `branch`, the work branch's name.
+- A stage's `gate:` is read by nothing: a template that sets one is refused at load.
 
 ### §2 — A template names stages, never plugins
 
@@ -34,7 +35,7 @@ The order of the work is a decision about the work, not about the engine: kept a
 
 ## Enforced by
 
-- §1 → `tests/unit/template-loader-recursive-flow-test.sh`; `tests/unit/template-always-run-test.sh`; `tests/integration/cycle-orchestrator-nested-cycle-test.sh`
+- §1 → `tests/unit/template-loader-recursive-flow-test.sh`; `tests/unit/core-pipeline-template-cycles-test.sh` T3b; `tests/unit/template-always-run-test.sh`; `tests/integration/cycle-orchestrator-nested-cycle-test.sh`
 - §2 → `tests/unit/stage-files-test.sh`; `tests/unit/template-resolvability-preflight-test.sh`
 - §3 → `tests/unit/template-resolver-search-path-test.sh`; `tests/unit/template-resolver-new-shape-overlay-test.sh`; `tests/integration/template-resolver-extends-test.sh`
 - §4 → `tests/unit/template-simple-yaml-test.sh`; `tests/unit/deliver-template-test.sh`

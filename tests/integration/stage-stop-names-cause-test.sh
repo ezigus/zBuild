@@ -76,9 +76,7 @@ check_loop:
   max_iterations: 1
   on_max: halt
 test:
-  gate: auto
 pr:
-  gate: auto
   requires: all
 TPL
 # #2616: a flow with no loop takes the runner's linear path; it names a stop too.
@@ -89,7 +87,6 @@ flow:
   - pr
 always_run: []
 pr:
-  gate: auto
 TPL
 ( cd "$_ZB_REPO" && git add .zbuild && git commit -qm "stop templates" ) >/dev/null 2>&1
 export _ZB_TEMPLATE=stop-loop

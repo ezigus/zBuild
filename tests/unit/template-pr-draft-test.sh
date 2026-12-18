@@ -33,7 +33,6 @@ ${extra}defaults:
 flow:
   - intake
 intake:
-  gate: auto
   io:
     destinations: [file]
     tail_lines: 50

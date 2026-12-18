@@ -28,6 +28,11 @@ _tpl_load_refuse_retired() {
         error "  (ADR-067 §1); remove the feedback: block from the cycle."
         return 1
     fi
+    # ADR-027 §1: a stage's `gate:` is read by nothing.
+    if awk 'BEGIN{rc=1} /^[[:space:]]+gate:([[:space:]]|$)/ {rc=0; exit} END{exit rc}' "$template_file"; then
+        error "load_template: 'gate:' is read by nothing (ADR-027 §1) in $template_file; remove it"
+        return 1
+    fi
     return 0
 }
 

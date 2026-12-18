@@ -39,13 +39,11 @@ flow:
   - review
 
 intake:
-  gate: auto
   io:
     destinations: [file, stdout]
     tail_lines: 200
 
 plan:
-  gate: auto
   io:
     destinations: [file, stdout]
     tail_lines: 200
@@ -63,7 +61,6 @@ build_test_cycle:
   on_max: continue
 
 build:
-  gate: auto
   io:
     destinations: [file, stdout]
     tail_lines: 200
@@ -71,13 +68,11 @@ build:
     timeout_s: 900
 
 test:
-  gate: auto
   io:
     destinations: [file, stdout]
     tail_lines: 200
 
 test_assessment:
-  gate: auto
   io:
     destinations: [file, stdout]
     tail_lines: 200
@@ -86,7 +81,6 @@ test_assessment:
     max_turns: 25
 
 review:
-  gate: auto
   io:
     destinations: [file, stdout]
     tail_lines: 200

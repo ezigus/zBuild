@@ -103,7 +103,7 @@ _tpl() {   # _tpl <file> <first member> <second member> [stage before the loop]
         printf 'defaults:\n  strategy: fanout\nflow:\n'
         [[ -z "${4:-}" ]] || printf '  - %s\n' "$4"
         printf '  - work_loop\nwork_loop:\n  type: cycle\n  flow:\n    - %s\n    - %s\n  max_iterations: 3\n  on_max: halt\n' "$2" "$3"
-        printf '%s:\n  gate: auto\n' "$2" "$3" ${4:+"$4"}
+        printf '%s:\n' "$2" "$3" ${4:+"$4"}
     } > "$1"
 }
 _ZB_ID="$(zb_test_issue)"

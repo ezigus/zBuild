@@ -14,5 +14,4 @@ defaults:
 # behavior under test is engine strategy selection, not stage count.
 stages:
   - id: intake
-    gate: auto
     strategy: fanout

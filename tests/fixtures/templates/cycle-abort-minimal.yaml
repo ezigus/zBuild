@@ -12,7 +12,6 @@ stages:
     max_iterations: 3
     on_max: abort
   - id: review
-    gate: auto
 
 # The cycle's members must be defined even though cycle_orchestrator_run is
 # stubbed: load_template validates the reference before anything is dispatched.

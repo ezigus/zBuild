@@ -32,27 +32,49 @@ source "$_PR_ROOT/scripts/lib/stage-result.sh"
 # ─── result helpers ──────────────────────────────────────────────────────────
 _PR_DELIVERY_ARTIFACTS_DIR=""
 
-# _pr_delivery_write_result <artifacts_dir> <outcome> <reason> [pr_url]
-# Contract 3 (#2366, ADR-054 §5): one outcome; branch, PR URL and draft ride
-# under data.
+# _pr_delivery_write_result <artifacts_dir> <outcome> <reason> [pr_url] [handoff] [mode]
+# Contract 3 (#2366, ADR-054 §5): one outcome; branch, PR URL, draft and how it
+# was delivered (mode: merge or pr_fallback) ride under data.
 _pr_delivery_write_result() {
-    local _out_dir="$1" _outcome="$2" _reason="${3:-}" _pr_url="${4:-}" _handoff="${5:-}"
+    local _out_dir="$1" _outcome="$2" _reason="${3:-}" _pr_url="${4:-}" _handoff="${5:-}" _mode="${6:-}"
     local _draft="${_TPL_PR_DRAFT:-false}"
     [[ "$_draft" == "true" ]] || _draft="false"
     [[ -z "$_out_dir" ]] && return 1
     stage_result_write "${_out_dir}/pr-output.json" "$_outcome" "$_reason" \
         "$(jq -nc --arg pr_url "$_pr_url" --argjson draft "$_draft" \
-            --arg branch "${ZBUILD_BRANCH:-unknown}" --arg handoff "$_handoff" \
-            '{branch:$branch, pr_url:$pr_url, draft:$draft} + (if $handoff != "" then {handoff:$handoff} else {} end)')"
+            --arg branch "${ZBUILD_BRANCH:-unknown}" --arg handoff "$_handoff" --arg mode "$_mode" \
+            '{branch:$branch, pr_url:$pr_url, draft:$draft} + (if $handoff != "" then {handoff:$handoff} else {} end)
+             + (if $mode != "" then {mode:$mode} else {} end)')"
+}
+
+# _pr_delivery_merged <artifacts_dir> <policy> — the merge code returned 0: say
+# what it did, from its own result. A run that did not pass opened a PR instead
+# of merging (mode pr_fallback); never call that merged.
+_pr_delivery_merged() {
+    local ad="$1" policy="$2" mode="" url="" why="" mf="${MERGE_RESULT_FILE:-}"
+    [[ -s "$mf" ]] && IFS=$'\x1f' read -r mode url why < <(jq -r '[.data.mode // "", .data.pr_url // "", .reason // ""] | map(tostring | gsub("[\u001f\r\n]"; " ")) | join("\u001f")' "$mf" 2>/dev/null) || true
+    [[ -n "$url" ]] || url="$(cat "$ad/pr-url.txt" 2>/dev/null || true)"
+    if [[ "$mode" == pr_fallback ]]; then
+        _pr_delivery_write_result "$ad" pass "opened a pull request instead of merging: ${why:-the run did not pass}" "$url" "" pr_fallback
+        emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=pr_fallback"
+        stage_summary_write "$ad/pr-delivery-summary.md" "pr-delivery" "pass" \
+            "opened a pull request instead of merging (policy: $policy): ${why:-the run did not pass}" \
+            "$(printf -- '- pr: %s' "${url:-none}")"
+        return 0
+    fi
+    _pr_delivery_write_result "$ad" pass "merged" "$url" "" merge
+    emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=merge"
+    stage_summary_write "$ad/pr-delivery-summary.md" "pr-delivery" "pass" \
+        "merged the change (policy: $policy)" "$(printf -- '- pr: %s' "${url:-none}")"
 }
 
 # _pr_delivery_delegate_ending <result.json> — how a delegate (merge, pr-open)
-# that returned non-zero ended: its outcome. Anything that is not a way of
-# failing to finish is `unavailable`.
+# that returned non-zero ended: its outcome. A refusal (fail) stays fail
+# (ADR-069 §9); a pass or an unreadable word is `unavailable`.
 _pr_delivery_delegate_ending() {
     local w=""
     [[ -f "${1:-}" ]] && w="$(jq -r '.outcome // empty' "$1" 2>/dev/null || true)"
-    if outcome_is_valid "$w" && [[ "$w" != pass && "$w" != fail ]]; then
+    if outcome_is_valid "$w" && [[ "$w" != pass ]]; then
         printf '%s' "$w"
     else
         printf 'unavailable'
@@ -63,26 +85,26 @@ _pr_delivery_delegate_ending() {
 # non-zero: say what it did, from its own result (#2582, ADR-064). It may have
 # opened the PR before the merge was refused; then pr keeps the link and says so.
 _pr_delivery_merge_failed() {
-    local ad="$1" rc="$2" disp url="" why="" mf="${MERGE_RESULT_FILE:-}"
+    local ad="$1" rc="$2" disp url="" why="" mode="" mf="${MERGE_RESULT_FILE:-}"
     disp="$(_pr_delivery_delegate_ending "$mf")"
     if [[ -s "$mf" ]]; then
         # A unit separator, not a tab: tabs run together, so an empty link would take the reason.
-        IFS=$'\x1f' read -r url why < <(jq -r '[.data.pr_url // "", .reason // ""] | map(tostring | gsub("[\u001f\r\n]"; " ")) | join("\u001f")' "$mf" 2>/dev/null) || true
+        IFS=$'\x1f' read -r mode url why < <(jq -r '[.data.mode // "", .data.pr_url // "", .reason // ""] | map(tostring | gsub("[\u001f\r\n]"; " ")) | join("\u001f")' "$mf" 2>/dev/null) || true
     fi
     if [[ -n "$url" ]]; then
         # Refused is the setup's answer (misconfigured); anything else did not finish.
         local how="did not finish"; [[ "$disp" == misconfigured ]] && how="refused"
         zb_pr_url_write "$url" "$ad/pr-url.txt" || true
-        _pr_delivery_write_result "$ad" "$disp" "PR opened $url; merge $how: ${why:-no reason given}" "$url"
+        _pr_delivery_write_result "$ad" "$disp" "PR opened $url; merge $how: ${why:-no reason given}" "$url" "" "$mode"
         stage_summary_write "$ad/pr-delivery-summary.md" "pr-delivery" "fail" \
             "opened PR $url; the merge $how: ${why:-no reason given}" \
             "$(printf -- '- pr: %s\n- merge: %s (%s)' "$url" "$how" "${why:-no reason given}")"
         return 0
     fi
-    _pr_delivery_write_result "$ad" "$disp" "the merge stage did not complete: ${why:-no reason given}"
+    _pr_delivery_write_result "$ad" "$disp" "the merge did not complete: ${why:-no reason given}" "" "" "$mode"
     stage_summary_write "$ad/pr-delivery-summary.md" "pr-delivery" "fail" \
-        "delegated to the merge stage, which did not complete (rc=$rc): ${why:-no reason given}" \
-        "No PR was delivered. See the merge stage-summary.md for why."
+        "the merge did not complete (rc=$rc): ${why:-no reason given}" \
+        "No PR was delivered."
 }
 
 # _pr_delivery_head_moved <artifacts_dir> <pr_url> — #2652 (ADR-057): in a
@@ -273,12 +295,7 @@ _pr_stage_run_inner() {
                     return 1
                 fi
                 stage_signal_end
-                _pr_delivery_write_result "$artifacts_dir" pass "merged by the merge stage" \
-                    "$(jq -r '.data.pr_url // empty' "${MERGE_RESULT_FILE:-}" 2>/dev/null || true)"
-                emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=merge"
-                stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "pass" \
-                    "delivered the change by delegating to the merge stage (policy: auto)" \
-                    "See the merge stage-summary.md for the result."
+                _pr_delivery_merged "$artifacts_dir" auto
                 return 0
             fi
         fi
@@ -301,12 +318,7 @@ _pr_stage_run_inner() {
                         return 1
                     fi
                     stage_signal_end
-                    _pr_delivery_write_result "$artifacts_dir" pass "merged by the merge stage" \
-                        "$(jq -r '.data.pr_url // empty' "${MERGE_RESULT_FILE:-}" 2>/dev/null || true)"
-                    emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=merge"
-                    stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "pass" \
-                        "delivered the change by delegating to the merge stage (policy: auto_unless_flagged)" \
-                        "See the merge stage-summary.md for the result."
+                    _pr_delivery_merged "$artifacts_dir" auto_unless_flagged
                     return 0
                 fi
             fi

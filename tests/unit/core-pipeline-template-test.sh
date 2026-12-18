@@ -32,10 +32,8 @@ defaults:
 
 stages:
   - id: intake
-    gate: auto
     strategy: fanout
   - id: review
-    gate: manual
 EOF
 
 # A one-stage template
@@ -48,7 +46,6 @@ defaults:
 
 stages:
   - id: build
-    gate: auto
 EOF
 
 # A template with a fictitiously-named stage id (the template layer no longer
@@ -62,9 +59,7 @@ defaults:
 
 stages:
   - id: intake
-    gate: auto
   - id: frobulate
-    gate: auto
 EOF
 
 # A template with an empty stages list (valid — subtractive composition)
@@ -88,11 +83,8 @@ defaults:
 
 stages:
   - id: plan
-    gate: auto
   - id: build
-    gate: auto
   - id: test
-    gate: auto
 EOF
 
 # ─── Source template module ───────────────────────────────────────────────────
@@ -203,7 +195,6 @@ defaults:
 
 stages:
   - id: plan
-    gate: auto
     io:
       destinations: [file]
 EOF
@@ -221,7 +212,6 @@ defaults:
 
 stages:
   - id: plan
-    gate: auto
     io:
       destinations:
         - file
@@ -244,7 +234,6 @@ defaults:
 
 stages:
   - id: plan
-    gate: auto
     io:
       destinations: [pigeon]
 EOF
@@ -273,12 +262,10 @@ defaults:
 
 stages:
   - id: plan
-    gate: auto
     strategy: sequential
     io:
       destinations: [file]
   - id: build
-    gate: auto
 EOF
 load_template "$IO_MIXED_TPL"
 assert_eq "Tnew5 regression: 2 stages" "2" "${#_TPL_STAGES[@]}"
@@ -301,7 +288,6 @@ defaults:
 
 stages:
   - id: plan
-    gate: auto
     io:
       destinations: [file]
       tail_lines: 60
@@ -323,7 +309,6 @@ defaults:
 
 stages:
   - id: plan
-    gate: auto
     io:
       destinations: [file]
       tail_lines: forty
@@ -345,7 +330,6 @@ defaults:
 
 stages:
   - id: plan
-    gate: auto
     io:
       destinations: [file]
       tail_lines: 99999
@@ -366,7 +350,6 @@ defaults:
 
 stages:
   - id: plan
-    gate: auto
     io:
       destinations: [file]
       tail_lines: 0
@@ -387,12 +370,10 @@ defaults:
 
 stages:
   - id: plan
-    gate: auto
     io:
       destinations: [file]
       redact: true
   - id: build
-    gate: auto
     io:
       destinations: [file]
       redact: false
@@ -411,7 +392,6 @@ defaults:
 
 stages:
   - id: plan
-    gate: auto
     io:
       destinations: [file]
       redact: maybe
@@ -446,13 +426,11 @@ defaults:
 
 stages:
   - id: plan
-    gate: auto
     io:
       destinations: [file]
     router:
       timeout_s: 300
   - id: build
-    gate: auto
     io:
       destinations: [file]
     router:
@@ -476,7 +454,6 @@ defaults:
 
 stages:
   - id: build
-    gate: auto
     router:
       timeout_s: foo
 EOF
@@ -498,7 +475,6 @@ defaults:
 
 stages:
   - id: build
-    gate: auto
     router:
       timeout_s: 3601
 EOF
@@ -518,7 +494,6 @@ defaults:
 
 stages:
   - id: build
-    gate: auto
     router:
       timeout_s: 0
 EOF
@@ -538,11 +513,9 @@ defaults:
 
 stages:
   - id: plan
-    gate: auto
     router:
       timeout_s: 1
   - id: build
-    gate: auto
     router:
       timeout_s: 3600
 EOF
@@ -570,7 +543,6 @@ defaults:
 
 stages:
   - id: build
-    gate: auto
     router:
       timeout_s: 600
       tier_default: T3

@@ -101,7 +101,6 @@ delivery_loop:
 # ADR-021 §3: it makes a model call, so it may not sit on the convergence path.
 # Its work is checked downstream: the test stage runs the tests it wrote.
 test-author:
-  gate: auto
   # Each try: one 15-minute model call, then its own checks; the engine stops it
   # here. The default for a stage is 900 (15 minutes).
   timeout_s: 2700
@@ -131,7 +130,6 @@ test-author:
 # path is allowed for the same reason as design's coverage check (ADR-021 §3 as amended by
 # #2040): its standard is the issue, which the judged stages cannot re-author.
 issue-acceptance:
-  gate: auto
   # Same question design's coverage check asks of the design — "was what was asked for
   # delivered?" — now asked of the code.
   # ADR-015: every stage declares its capture; without it the stage records
@@ -180,7 +178,6 @@ build_test_cycle:
 
 # ─── intake (leaf, delivery_loop member) ─────────────────────────────────────
 intake:
-  gate: auto
   # Its writing call and words check (120s each), a second turn of each when
   # the check finds the list wrong, and its repository check (600s), each asked
   # again once: 2 x (4 x 120 + 600); a try that cannot be used is run once more
@@ -193,7 +190,6 @@ intake:
 
 # ─── design (leaf, build_test_cycle member) ─────────────────────────────
 design:
-  gate: auto
   # The whole stage, every call and check inside it (one 20-minute design call
   # and a 20-minute coverage call, plus a few minutes); the engine stops it
   # here. Each run is a new stage, with its own limit. The default is 900.
@@ -211,7 +207,6 @@ design:
 
 # ─── build (leaf, cycle member) ──────────────────────────────────────────────
 build:
-  gate: auto
   # #2640 (ADR-021 §2): build runs only once test-author did not fail this round (C2), so
   # there are tests to build against. One that did not ends the round, and the
   # next starts from design; a loop that never gets there ends saying so. On
@@ -234,7 +229,6 @@ build:
 
 # ─── test (leaf, cycle member) ───────────────────────────────────────────────
 test:
-  gate: auto
   # #2372: test runs the acceptance check over its own run (#2556: the shape floor is gone),
   # and checks the assertion files against their fingerprints. ADR-069 #1188:
   # negctl_timeout_s bounds each requirement's negative-control / reachability
@@ -290,7 +284,6 @@ review_lenses:
 # ─── pr (leaf) ───────────────────────────────────────────────────────────────
 # T0 tool stage (ADR-027): opens the pull request; no LLM call.
 pr:
-  gate: auto
   # #2611 (ADR-021 §2): no PR unless every stage and loop before it passed.
   requires: all
   io:
@@ -307,7 +300,6 @@ pr:
 # the EXIT trap, so a cleanup hook that blocks would turn Ctrl-C into a hang —
 # the exact class of bug the mechanism exists to prevent.
 release:
-  gate: auto
   timeout_s: 30
   router:
     timeout_s: 30
@@ -325,7 +317,6 @@ release:
 # timeout_s is 120, four times release's 30. A push crosses the network; a
 # process-group kill does not.
 persist:
-  gate: auto
   timeout_s: 120
   router:
     timeout_s: 120
@@ -342,7 +333,6 @@ persist:
 # restore at all; a LOCAL snapshot still wins on read, because it may carry work
 # an earlier push never delivered.
 hydrate:
-  gate: auto
   # #2366: restoring less than all earlier work is reported as fail; the run
   # carries on without it rather than stopping.
   blocking: false

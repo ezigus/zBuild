@@ -24,7 +24,6 @@ always_run:
   - release
 
 outcome:
-  gate: auto
   io:
     destinations: [file]
     tail_lines: 50
@@ -32,7 +31,6 @@ outcome:
 # timeout_s is deliberately small so the watchdog case does not stretch the
 # suite's wall clock. The bound itself is what SPEC-5 asserts.
 release:
-  gate: auto
   timeout_s: 2
   router:
     timeout_s: 2

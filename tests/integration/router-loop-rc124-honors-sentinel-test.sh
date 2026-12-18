@@ -85,7 +85,6 @@ defaults:
   strategy: fanout
 stages:
   - id: build
-    gate: auto
     io:
       destinations: [file]
       tail_lines: 5
