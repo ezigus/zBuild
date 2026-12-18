@@ -49,8 +49,12 @@ _runner_main_resume() {
     elif ! $no_resume && [[ -z "${ZBUILD_STATE_FILE:-}" && -L "$state_dir/latest" ]]; then
         # Auto-resume via latest symlink (per-run layout, ADR-059 §1 / #1805 DSENTR-2):
         # flat state file absent; follow latest to find the interrupted per-run state.
-        # The link is resolved, and checked to stay in the root, before any read.
-        _runner_latest_run_dir_v _lr_resolved_dir "$state_dir" "${issue:-0}"
+        # The link is resolved, and must lead into this run's own issue or goal
+        # folder (or, with neither, the flat runs/), before any read.
+        local _lr_own=""
+        _lr_own="$(zbuild_layout_key_root "$(zbuild_run_key "${issue:-}" "${goal:-}" 2>/dev/null)" 2>/dev/null)" \
+            || _lr_own="$state_dir/runs"
+        _runner_latest_run_dir_v _lr_resolved_dir "$state_dir" "$_lr_own"
         if [[ -n "$_lr_resolved_dir" ]]; then
             # Resolved path validated; read recommendation from resolved path (not symlink).
             _lr_recommendation="$(get_resume_recommendation "$_lr_resolved_dir/pipeline-state.json")"

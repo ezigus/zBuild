@@ -70,7 +70,7 @@ _setup_path_state() {
 # ── PATH 4 (DSENTR-2): auto-resume via `latest` symlink, no ZBUILD_STATE_FILE ───
 print_test_section "[#1805/DSENTR-2] auto-resume via latest symlink (no ZBUILD_STATE_FILE set)"
 
-# Given — a previous run stored state at $ZBUILD_STATE_ROOT/runs/<run_id>/pipeline-state.json
+# Given — a previous run stored state in its issue's run folder (the layout writer's path)
 #   with status=interrupted; $ZBUILD_STATE_ROOT/latest symlinks to that per-run dir;
 #   ZBUILD_STATE_FILE and ZBUILD_STATE_DIR are unset.
 P4_ID="$(zb_test_issue)"
@@ -83,7 +83,13 @@ install_template_overlay "$P4_WORK_REPO" artifact-snapshot-coverage
 mkdir -p "$TEST_TEMP_DIR/p4-state-root-real"
 ln -sfn "$TEST_TEMP_DIR/p4-state-root-real" "$TEST_TEMP_DIR/p4-state-root"
 P4_STATE_ROOT="$TEST_TEMP_DIR/p4-state-root"
-P4_RUN_DIR="$P4_STATE_ROOT/runs/$P4_RUN_ID"
+# The issue's run folder, from the engine's own layout writer (ADR-059 §1).
+# shellcheck source=../../scripts/lib/identity.sh
+source "$REPO_ROOT/scripts/lib/identity.sh"
+# shellcheck source=../../core/state/layout.sh
+source "$REPO_ROOT/core/state/layout.sh"
+P4_RUN_DIR="$(cd "$P4_WORK_REPO" && ZBUILD_STATE_ROOT="$P4_STATE_ROOT" \
+    zbuild_layout_run_state_dir "$(zbuild_run_key "$P4_ID" "")" "$P4_RUN_ID")"
 P4_EVENTS_DIR="$TEST_TEMP_DIR/p4-events"
 P4_EVENTS_JSONL="$P4_EVENTS_DIR/events.jsonl"
 mkdir -p "$P4_RUN_DIR/artifacts" "$P4_EVENTS_DIR"
@@ -196,6 +202,36 @@ if [[ -f "$P4_EVENTS_JSONL" ]]; then
 fi
 assert_eq "[#1805/DSENTR-2] auto-resume via latest symlink: no stage.start for intake (complete stage skipped)" \
     "0" "$_p4_intake_starts"
+
+# ── PATH 5: starting another issue never resumes this one's run ─────────────
+print_test_section "[ADR-021 §6] --issue B does not auto-resume issue A's run through latest"
+# shellcheck source=../../core/state/atomic.sh
+source "$REPO_ROOT/core/state/atomic.sh"
+# shellcheck source=../../core/state/resume.sh
+source "$REPO_ROOT/core/state/resume.sh"
+P5_A="$(zb_test_issue)"; P5_B=$((P5_A + 1)); P5_RUN_ID="p5-issue-a-run"
+P5_WORK_REPO="$(setup_git_temp_repo "ep-p5")"
+install_template_overlay "$P5_WORK_REPO" artifact-snapshot-coverage
+P5_STATE_ROOT="$TEST_TEMP_DIR/p5-state-root"
+P5_RUN_DIR="$(cd "$P5_WORK_REPO" && ZBUILD_STATE_ROOT="$P5_STATE_ROOT" \
+    zbuild_layout_run_state_dir "$(zbuild_run_key "$P5_A" "")" "$P5_RUN_ID")"
+P5_EVENTS_JSONL="$TEST_TEMP_DIR/p5-events/events.jsonl"; mkdir -p "${P5_EVENTS_JSONL%/*}"
+init_state "$P5_RUN_DIR/pipeline-state.json" "$P5_RUN_ID" "$P5_A" >/dev/null 2>&1
+set_state_field "$P5_RUN_DIR/pipeline-state.json" '.status' '"interrupted"' >/dev/null 2>&1
+ln -sfn "$P5_RUN_DIR" "$P5_STATE_ROOT/latest"
+set +e
+( cd "$P5_WORK_REPO" && env -u ZBUILD_STATE_FILE -u ZBUILD_STATE_DIR \
+    ZBUILD_CYCLES_ENABLED=1 ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" ZBUILD_STATE_ROOT="$P5_STATE_ROOT" \
+    ZBUILD_EVENTS_DIR="${P5_EVENTS_JSONL%/*}" ZBUILD_EVENTS_JSONL="$P5_EVENTS_JSONL" \
+    ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" ZBUILD_VISION_GATE=off \
+    PATH="$PATH" HOME="$HOME" \
+    bash "$RUNNER" --issue "$P5_B" --template artifact-snapshot-coverage ) \
+    >"$TEST_TEMP_DIR/p5-stdout.txt" 2>"$TEST_TEMP_DIR/p5-stderr.txt"
+set -e
+_p5_resumed="$(grep -c '"pipeline.resume"' "$P5_EVENTS_JSONL" 2>/dev/null || true)"
+assert_eq "[ADR-021 §6] issue B's start emits no pipeline.resume" "0" "${_p5_resumed:-0}"
+assert_eq "[ADR-021 §6] ...and issue A's run is left as it was" "interrupted" \
+    "$(jq -r '.status' "$P5_RUN_DIR/pipeline-state.json" 2>/dev/null)"
 
 print_test_results
 cleanup_test_env
