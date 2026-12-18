@@ -21,5 +21,5 @@
 528|tests/unit/doc-generate-test.sh
 771|tests/unit/map-strategy-test.sh
 522|tests/unit/persona-resolver-test.sh
-561|tests/unit/pr-delivery-v2-result-test.sh
+543|tests/unit/pr-delivery-v2-result-test.sh
 521|tests/unit/requires-core-resolution-test.sh

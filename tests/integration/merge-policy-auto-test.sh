@@ -62,7 +62,7 @@ _setup_run() {
     printf '%s/pipeline-state.json' "$d"
 }
 
-# ADR-054 §5: the stage writes only the outputs its stage file declares. Lists
+# ADR-069 §9: the stage writes only the outputs its stage file declares. Lists
 # what a scenario wrote to artifacts (beyond what _setup_run put there) that
 # config/stages/pr.yaml does not declare; empty when it wrote only those.
 _DECLARED="$(sed -n 's|^[[:space:]]*path: *"*\${artifact_dir}/\([^"]*\)"*$|\1|p' "$REPO_ROOT/config/stages/pr.yaml" | tr '\n' ' ')"
@@ -161,6 +161,14 @@ _sf2u="$(_setup_run s2u fail)"; _art2u="$(dirname "$_sf2u")/artifacts"
 ( ZBUILD_STAGE_SCRATCH=/dev/null/x ZBUILD_STAGE_REQUIRES_MET=yes ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_sf2u")" ZBUILD_STAGE_INPUTS="$(dirname "$_sf2u")/stage-inputs.json" pr_stage_run "pr" "$_sf2u" ) >/dev/null 2>&1 || true
 assert_eq "[SPEC-19] an unreadable merge result is never reported merged" "no" \
     "$(jq -r 'if .outcome == null then "no output" elif .data.mode == "merge" or ((.reason // "") | ascii_downcase | test("merged")) then "yes" else "no" end' "$_art2u/pr-output.json" 2>/dev/null || echo "no output")"
+# An earlier try merged; this one falls back and cannot write its result: the
+# earlier try's word is never read back as this one's.
+_sf2s="$(_setup_run s2s fail)"; _art2s="$(dirname "$_sf2s")/artifacts"; _scr2s="$TEST_TEMP_DIR/scratch-s2s"
+mkdir -p "$_scr2s"; stage_result_write "$_scr2s/merge-result.json" pass "merged" '{"mode":"merge"}'; chmod 555 "$_scr2s"
+( ZBUILD_STAGE_SCRATCH="$_scr2s" ZBUILD_STAGE_REQUIRES_MET=yes ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_sf2s")" ZBUILD_STAGE_INPUTS="$(dirname "$_sf2s")/stage-inputs.json" pr_stage_run "pr" "$_sf2s" ) >/dev/null 2>&1 || true
+chmod 755 "$_scr2s"
+assert_eq "[SPEC-19] an earlier try's merge result is never this try's" "no" \
+    "$(jq -r 'if .outcome == null then "no output" elif .data.mode == "merge" then "yes" else "no" end' "$_art2s/pr-output.json" 2>/dev/null || echo "no output")"
 _merge_calls2="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge2=0
 [[ "$_merge_calls2" == *"merged"* ]] && _gh_merge2=1

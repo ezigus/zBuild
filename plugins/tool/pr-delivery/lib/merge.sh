@@ -50,12 +50,15 @@ merge_run() {
     local artifacts_dir="$state_dir/artifacts"
     mkdir -p "$artifacts_dir"
 
-    # ADR-054 §5: the merge code's own result is the pr stage's working file,
+    # ADR-069 §9: the merge code's own result is the pr stage's working file,
     # kept in its scratch, never beside the stage's declared outputs.
     local merge_result_out="${ZBUILD_STAGE_SCRATCH:-$state_dir}/merge-result.json"
     # #2364: a caller reads this stage's result from here, never by its name.
     # shellcheck disable=SC2034  # read by the stage that called this one
     MERGE_RESULT_FILE="$merge_result_out"
+    # Scratch is kept across tries: this try's result starts empty, so an
+    # earlier try's word is never read back as this one's.
+    [[ -e "$merge_result_out" ]] && : > "$merge_result_out"
 
     # #2368: the engine says whether every loop that ran passed. Anything but
     # "yes" (unset included) is not a pass.

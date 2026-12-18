@@ -342,6 +342,8 @@ _pr_stage_run_inner() {
         source "$_PR_ROOT/plugins/tool/pr-delivery/lib/open.sh"
         if type pr_open_run >/dev/null 2>&1; then
             local _rc=0
+            # An earlier try's output is never read back as this try's.
+            [[ -e "$pr_result_out" ]] && : > "$pr_result_out"
             pr_open_run "pr" "$state_file" || _rc=$?
             if [[ $_rc -ne 0 ]]; then
                 local _po_disp
@@ -379,7 +381,7 @@ _pr_stage_run_inner() {
             [[ -f "$pr_url_out" ]] && _po_url="$(head -1 "$pr_url_out" 2>/dev/null || true)"
             stage_signal_end
             _pr_delivery_head_moved "$artifacts_dir" "$_po_url" && return 1
-            _pr_delivery_write_result "$artifacts_dir" pass "PR opened by pr-open: ${_po_url:-url not reported}" "$_po_url"
+            _pr_delivery_write_result "$artifacts_dir" pass "PR opened by pr-open: ${_po_url:-url not reported}" "$_po_url" "" pr
             emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=pr-open"
             stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "pass" \
                 "opened the pull request" "$(printf -- '- pr: %s' "${_po_url:-none}")"
@@ -400,7 +402,7 @@ _pr_stage_run_inner() {
         rm -f "$_fb_err"
         zb_pr_url_write "$pr_url" "$pr_url_out" || true
         stage_signal_end
-        _pr_delivery_write_result "$artifacts_dir" pass "PR opened directly with gh: $pr_url" "$pr_url"
+        _pr_delivery_write_result "$artifacts_dir" pass "PR opened directly with gh: $pr_url" "$pr_url" "" pr
         emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=gh"
         stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "pass" \
             "opened a PR directly via gh (fallback path)" \

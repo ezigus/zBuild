@@ -213,6 +213,12 @@ assert_contains "[SPEC-6] ...its pr-output.json keeps the push's own reason" \
     "$(jq -r '.reason // ""' "$_art6s/pr-output.json" 2>/dev/null)" "non-fast-forward-XYZ"
 assert_contains "[SPEC-6] ...and so does its summary" \
     "$(cat "$_art6s/pr-delivery-summary.md" 2>/dev/null)" "non-fast-forward-XYZ"
+# The open code stops before writing anything: an earlier try's reason is never reported.
+stage_result_write "$_art6s/pr-output.json" fail "STALE-REASON-XYZ"
+( PATH="$_mockbin6:$PATH" ZBUILD_REPO_ROOT="$TEST_TEMP_DIR/no-such-dir" _TPL_MERGE_POLICY=manual \
+    ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/run-s6s/stage-inputs.json" pr_stage_run "pr" "$_sf6s" ) >/dev/null 2>&1
+assert_eq "[SPEC-6] an earlier try's reason is never this try's" "no" \
+    "$([[ "$(jq -r '.reason // ""' "$_art6s/pr-output.json" 2>/dev/null)" == *STALE-REASON-XYZ* ]] && echo yes || echo no)"
 
 # ─── #1844/SPEC-8: pr-open returns verdict=blocked → rc=1, error/complete/review_signal_missing
 # Uses the real pr-delivery plugin with a fake pr-open that writes verdict=blocked.

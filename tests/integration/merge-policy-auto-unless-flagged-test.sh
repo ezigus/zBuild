@@ -148,6 +148,8 @@ _merge_calls2="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
 _gh_merge2=0
 [[ "$_merge_calls2" == *"merged"* ]] && _gh_merge2=1
 assert_eq "[SPEC-2] gh pr merge NOT called when needs_attention" "0" "$_gh_merge2"
+assert_eq "[SPEC-2] pr-output.json says it opened a PR (data.mode pr, ADR-069 §9)" "pr" \
+    "$(jq -r '.data.mode // "none"' "$_art2/pr-output.json" 2>/dev/null)"
 
 # ─── SPEC-3: gate artifact absent → PR open ──────────────────────────────────
 print_test_section "SPEC-3: auto_unless_flagged + gate artifact absent → PR open"
