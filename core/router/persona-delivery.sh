@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # core/router/persona-delivery.sh — every model call a dispatched stage makes
-# runs as that stage's persona (ADR-051, amended 2026-10-12).
+# runs as that stage's persona (ADR-054, amended 2026-10-12).
 #
-# The persona is found the way ADR-051 §4/§5 says (resolve_persona: the
+# The persona is found the way ADR-054 §8/§5 says (resolve_persona: the
 # ZBUILD_<STAGE>_PERSONA override, the stage's template pin, the manifest's
 # persona for the call, the template's default — none of them naming one, the
 # call runs with no persona (#2548); the target repository's .zbuild/plugins/persona/<id> before
@@ -13,7 +13,7 @@
 # defines provider_<name>_persona_args gives the call's arguments (Anthropic:
 # --agents <json> --agent <id>). One that cannot gets the persona as the
 # prompt's first section, "## Who you are", added before redaction. Either way
-# the persona's text passes through the scope redaction (ADR-051 §6).
+# the persona's text passes through the scope redaction (ADR-054 §8).
 #
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 

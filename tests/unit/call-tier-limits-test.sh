@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/call-tier-limits-test.sh — each model call of a stage runs at the
 # tier and within the limits its stage file names for it (audit E, decided with
-# the user 2026-12-15; ADR-017 §12, ADR-018).
+# the user 2026-12-15; ADR-003 §3, ADR-027).
 #
 # Why: intake's repository check reads the code at T2 for up to 600s and many
 # turns, while its writing call and words check answer from the issue at T1 in

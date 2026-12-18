@@ -33,7 +33,7 @@ export _MOCK_ROUTE_CAPTURE="$TEST_TEMP_DIR/route-prompt.txt"
 
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 
 # shellcheck disable=SC2317
@@ -96,7 +96,7 @@ grep -qiE 'guard|not contorted' <<< "$p" \
 # ─── L2a/L2b (#2124): the acceptance-gap reader is retired ─────────────────────
 # It told build to add [SPEC-n] tags to testfiles — the edit #2022 forbids —
 # and no template wired its input. Untagged SPECs reach the next prompts as
-# the gate's `summary: true` output (ADR-055 §9).
+# the gate's `summary: true` output (ADR-067 §8).
 FB="$TEST_TEMP_DIR/fb"; mkdir -p "$FB"
 if declare -f _build_read_prior_acceptance >/dev/null 2>&1; then
     assert_fail "L2a: the acceptance-gap reader is retired from build" "still defined"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/record-view-test.sh — every stage's records seen together, with
-# every answer to each, and the messages made from them (#2677, ADR-077 §3,
+# every answer to each, and the messages made from them (#2677, ADR-077 §5,
 # §5, §6).
 #
 # Why: each stage keeps its own file and answers others' records in it, so
@@ -33,7 +33,7 @@
 #             record (rec_held) stands while the record is as it was judged:
 #             its words said again keep it; new words, a move or a field
 #             change do not
-# V10 [change] (ADR-072 §5, decided with the user 2026-12-07) a record its
+# V10 [change] (ADR-067 §7, decided with the user 2026-12-07) a record its
 #             check refused counts as judged while it is unchanged — unless the
 #             stage answered that finding and the check has not seen the answer
 #             yet; once the check judged it again with the answer before it

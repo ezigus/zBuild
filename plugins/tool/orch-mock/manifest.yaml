@@ -1,7 +1,7 @@
 id: orch-mock
 name: Orchestrator — Mock (test-only synchronous backend)
 kind: tool
-# #2482 (ADR-001): the ids this stage writes start with it.
+# #2482 (ADR-054): the ids this stage writes start with it.
 id_prefix: OM
 version: 0.1.0
 description: |

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/trace.sh — everything a stage produces traces to the work it was
-# handed (#2629, ADR-075). One rule, written once, for every stage that makes a
+# handed (#2629, ADR-069). One rule, written once, for every stage that makes a
 # model call:
 #   - by name, read by script (§2): a changed file lies in a design step's
 #     areas; a SPEC's covers: names a requirement intake listed;

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/stage-requires-test.sh — a stage runs only when the stages it
-# requires passed (#2611 R4, ADR-068 §3): the template says so, the engine
+# requires passed (#2611 R4, ADR-021 §2): the template says so, the engine
 # checks it, and no lens-only flag stands in for it.
 #
 # On #2533 run 45644128060 the only thing between a failed review and a PR was
@@ -21,7 +21,7 @@
 #   RQ6 [change] `requires: all` means every earlier top-level unit; a stage
 #                that failed without ending the run is not met — failed by the
 #                one rule (audit C2): it broke, or something open waits on it
-#   RQ10 [change] (#2614, ADR-068 §3) a stage marked as not blocking
+#   RQ10 [change] (#2614, ADR-021 §2) a stage marked as not blocking
 #                (`blocking: false`, as hydrate is) is not part of `requires:
 #                all`: its failure never holds back a later stage
 #   RQ4 [change] the gate: every required stage that did not fail → met (audit
@@ -35,7 +35,7 @@
 #   RQ11 [change] (audit C2, ADR-077) `requires: all` is met only when nothing
 #                is open in the run — a finding no stage of the run can take
 #                holds it too, though it waits on no stage
-#   RQ14 [change] (audit D4, ADR-006) on resume a unit is passed over only when
+#   RQ14 [change] (audit D4, ADR-021) on resume a unit is passed over only when
 #                it did not fail by the same one rule, never by its saved status
 #                alone: complete with nothing waiting → passed over (its word
 #                "fail" is not read); something waits on it, its output could
@@ -293,7 +293,7 @@ build:
   requires: [intake]
 YAML
 rc=0; out="$(load_template "$T8b" 2>&1)" || rc=$?
-# #2640 (ADR-068 §3): a loop member may require members its loop runs before
+# #2640 (ADR-021 §2): a loop member may require members its loop runs before
 # it; one that names a stage outside its loop is still refused.
 assert_eq "[RQ8] refused: a loop member requiring a stage outside its loop" "1" "$(( rc != 0 ))"
 assert_contains "[RQ8] ...and says so" "$out" "stage 'build' requires 'intake', which is not a member its loop runs before it"

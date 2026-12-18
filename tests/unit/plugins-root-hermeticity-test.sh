@@ -7,7 +7,7 @@
 # ZBUILD_TEST_RESULTS_JSON). ZBUILD_PLUGINS_ROOT is intentionally absent:
 # leaking a test-run's mock plugins root into the nested runner would resolve
 # plugins from the mock tree, not the real installed tree — the same env-leak
-# bug class that motivated ADR-024.
+# bug class that motivated ADR-058.
 #
 # SPEC-1 [guard]: scanner precondition — /usr/bin/grep must be executable;
 #   a broken scanner returns a false GREEN and is itself a test failure.
@@ -45,7 +45,7 @@ _target="$REPO_ROOT/plugins/tool/test/plugin.sh"
 # is missing or unreadable the scan cannot run — fail loud instead of GREEN.
 if [[ ! -r "$_target" ]]; then
     assert_fail "[SPEC-2] scan target is readable: ${_target#"$REPO_ROOT/"}" \
-        "cannot scan the test-stage fence file — refusing to pass vacuously (ADR-024, #1274)"
+        "cannot scan the test-stage fence file — refusing to pass vacuously (ADR-058, #1274)"
     print_test_results
 fi
 
@@ -59,7 +59,7 @@ if [[ $_scan_rc -eq 0 ]]; then
     printf '  offending lines in %s:\n' "${_target#"$REPO_ROOT/"}" >&2
     printf '    %s\n' "$_offending_lines" >&2
     assert_fail "[SPEC-2] ZBUILD_PLUGINS_ROOT does not appear in plugins/tool/test/plugin.sh" \
-        "found ZBUILD_PLUGINS_ROOT reference(s) — this var must not enter the test-stage fence (ADR-024, #1274)"
+        "found ZBUILD_PLUGINS_ROOT reference(s) — this var must not enter the test-stage fence (ADR-058, #1274)"
 elif [[ $_scan_rc -eq 1 ]]; then
     assert_pass "[SPEC-2] ZBUILD_PLUGINS_ROOT does not appear in plugins/tool/test/plugin.sh"
 else
@@ -82,20 +82,18 @@ else
         "injected offender not detected (rc=$_red_rc) — the guard would miss a real fence violation"
 fi
 
-# SPEC-3 [change]: ADR-024 must carry the Amendment (#1274) section that
-# documents why ZBUILD_PLUGINS_ROOT is intentionally absent from the fence set.
-# Match the section heading by its stable issue tag rather than an exact date
-# string, so a later reformat/date-correction does not silently break the test.
-# Still fails at merge-base (the section is new) and passes at HEAD.
-_adr="$REPO_ROOT/docs/adr/ADR-024-subprocess-env-isolation.md"
-if "$GREP" -qE '^#+[[:space:]]+Amendment.*#1274' "$_adr" 2>/dev/null; then
-    assert_pass "[SPEC-3] ADR-024 contains the Amendment (#1274) section"
+# SPEC-3 [change]: ADR-058 says why ZBUILD_PLUGINS_ROOT is never re-exported
+# through the test runner's fresh shell (#1274; ADR-058 §4, which states it as a
+# rule rather than as an amendment).
+_adr="$REPO_ROOT/docs/adr/ADR-058-write-boundary.md"
+if "$GREP" -qF '`ZBUILD_PLUGINS_ROOT` is never among them' "$_adr" 2>/dev/null; then
+    assert_pass "[SPEC-3] ADR-058 §4 says ZBUILD_PLUGINS_ROOT is never re-exported"
 else
-    assert_fail "[SPEC-3] ADR-024 contains the Amendment (#1274) section" \
-        "amendment heading not found in ${_adr#"$REPO_ROOT/"} — add it per #1274"
+    assert_fail "[SPEC-3] ADR-058 §4 says ZBUILD_PLUGINS_ROOT is never re-exported" \
+        "the rule is not in ${_adr#"$REPO_ROOT/"}"
 fi
 
-# SPEC-7 [change]: ADR-024 hermeticity — resolve_persona must not mutate
+# SPEC-7 [change]: ADR-058 hermeticity — resolve_persona must not mutate
 # ZBUILD_PLUGINS_ROOT when scanning the repo overlay. The overlay root is
 # derived from ZBUILD_REPO_ROOT/.zbuild/plugins via a LOCAL variable; the
 # installed-root var (ZBUILD_PLUGINS_ROOT) must remain unchanged throughout.
@@ -150,9 +148,9 @@ MEOF
     unset ZBUILD_PLUGINS_ROOT 2>/dev/null || true
 
     if [[ "$_spec7_after" == "$_spec7_before" ]]; then
-        assert_pass "[SPEC-7] ZBUILD_PLUGINS_ROOT is unchanged after resolve_persona scans the overlay (ADR-024 hermeticity)"
+        assert_pass "[SPEC-7] ZBUILD_PLUGINS_ROOT is unchanged after resolve_persona scans the overlay (ADR-058 hermeticity)"
     else
-        assert_fail "[SPEC-7] ZBUILD_PLUGINS_ROOT is unchanged after resolve_persona scans the overlay (ADR-024 hermeticity)" \
+        assert_fail "[SPEC-7] ZBUILD_PLUGINS_ROOT is unchanged after resolve_persona scans the overlay (ADR-058 hermeticity)" \
             "ZBUILD_PLUGINS_ROOT mutated: before='$_spec7_before' after='$_spec7_after' — overlay scan must use a local var, never touch ZBUILD_PLUGINS_ROOT"
     fi
 else

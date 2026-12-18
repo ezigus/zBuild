@@ -133,7 +133,7 @@ _runner_clear_stale_global_event_artifacts() {
 }
 
 # ─── _runner_worktree_record <state_dir> ─────────────────────────────────────
-# Where a run records the tree it works in. ADR-052 renamed this from
+# Where a run records the tree it works in. ADR-059 renamed this from
 # intake-worktree.txt — the engine writes it now, not intake — but a run started
 # by an older engine may still be mid-flight, so the legacy name is read back.
 _runner_worktree_record() {
@@ -149,7 +149,7 @@ _runner_worktree_record() {
 }
 
 # ─── _runner_enter_worktree <state_dir> <run_id> [wt_key] ────────────────────
-# ADR-052 (#1640): put the runner in the run's own worktree BEFORE the first
+# ADR-059 (#1640): put the runner in the run's own worktree BEFORE the first
 # stage dispatches, so every stage inherits it and no stage has to know it exists.
 #
 # The predecessor design (#888) had intake create the worktree and cd into it.
@@ -170,7 +170,7 @@ _runner_worktree_record() {
 # restore, self-host snapshot — all of which belong in the main checkout) and
 # BEFORE any stage dispatch.
 #
-# Fail-CLOSED throughout (ADR-001). A recorded worktree that has vanished, or an
+# Fail-CLOSED throughout (ADR-054). A recorded worktree that has vanished, or an
 # acquire that fails, both abort: continuing in the main checkout is precisely the
 # damage this exists to prevent, and it is silent damage.
 _runner_enter_worktree() {
@@ -266,7 +266,7 @@ _runner_latest_run_dir_v() {
     return 0
 }
 
-# ─── _runner_resume_rehydrate <issue> <state_dir> (#1805, ADR-006 §3.6) ─────
+# ─── _runner_resume_rehydrate <issue> <state_dir> (#1805, ADR-021 §6.6) ─────
 # Restore completed-stage artifacts from the git state branch into the
 # artifact area before the dispatch loop runs. Non-fatal on restore failure;
 # a still-absent artifact is caught by the dispatch loop's stale-artifact
@@ -292,7 +292,7 @@ _runner_resume_rehydrate() {
 # ─── _runner_from_stage_preflight <issue> <stages_arr> <from_stage> <state_dir> <plugins_root> ─
 # For --from-stage <s>: verify every stage before <s> has its primary artifact
 # in ZBUILD_ARTIFACT_DIR (already restored by _runner_resume_rehydrate before
-# this call). Exits 1 naming the missing stage in stderr. (SPEC-3, SPEC-4, ADR-006 §3.6)
+# this call). Exits 1 naming the missing stage in stderr. (SPEC-3, SPEC-4, ADR-021 §6.6)
 _runner_from_stage_preflight() {
     local _fsp_issue="$1"
     local -n _fsp_stages="$2"

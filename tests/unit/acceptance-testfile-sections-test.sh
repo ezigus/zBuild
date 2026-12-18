@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/acceptance-testfile-sections-test.sh — the test file shown to
 # test-author's check keeps its Given/When/Then headings and no other comment
-# (#2474, ADR-073 §6).
+# (#2474, ADR-069 §4).
 #
 # Why: the check is asked whether each test is laid out in sections marked by
 # comments, but it was shown the file with every comment removed. On #1805 run

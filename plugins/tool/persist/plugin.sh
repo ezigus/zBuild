@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# plugins/tool/persist/plugin.sh — Persist stage (#1071, ADR-050 §7, ADR-059 §3)
+# plugins/tool/persist/plugin.sh — Persist stage (#1071, ADR-021 §7, ADR-059 §3)
 #
 # Kind: tool  Tier: T0  (NO LLM calls — NEVER call route_to_model)
 #
@@ -8,7 +8,7 @@
 # AFTER release.
 #
 # WHY A STAGE AND NOT ENGINE CODE: `_runner_snapshot_artifacts` is called from
-# six stage-boundary sites, which is ADR-050 §4's incremental design and stays.
+# six stage-boundary sites, which is ADR-021 §7's incremental design and stays.
 # What never existed is the RUN-END half: a final snapshot and a push that
 # happen however the run ends. Wiring that at a seventh call site would repeat
 # the failure #1878 already found — "the snapshot was never called" — so it is
@@ -26,7 +26,7 @@ source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/l
 zbuild_plugin_bootstrap "${BASH_SOURCE[0]}"
 # shellcheck source=../../../scripts/lib/stage-summary.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/lib/stage-summary.sh"
-# #2366 (ADR-054 §6): the one result writer — contract 3, one outcome.
+# #2366 (ADR-054 §5): the one result writer — contract 3, one outcome.
 # shellcheck source=../../../scripts/lib/stage-result.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/lib/stage-result.sh"
 _ZBUILD_PERSIST_DIR="$_ZBUILD_PLUGIN_DIR"
@@ -111,7 +111,7 @@ persist_run() {
     fi
 
     # ── 1. Final snapshot ────────────────────────────────────────────────────
-    # The per-stage snapshots (ADR-050 §4) have already run at each boundary.
+    # The per-stage snapshots (ADR-021 §7) have already run at each boundary.
     # This one catches whatever the LAST stage produced, which no boundary call
     # covers — including the stage that failed and ended the run.
     if _artifact_persist_snapshot "$_state_dir" "$_issue"; then
@@ -120,7 +120,7 @@ persist_run() {
         _snapshot="failed"
         _verdict="fail"
         # Path-free: the library reason carries absolute paths, which differ
-        # between runs and can be quoted into a GitHub comment (ADR-016).
+        # between runs and can be quoted into a GitHub comment (ADR-027).
         _reason="snapshot failed (see persist.snapshot.failed)"
         emit_event "persist.snapshot.failed" "stage=$_stage_id" "issue=$_issue" \
             "reason=${_ARTIFACT_PERSIST_LAST_REASON:-unknown}" 2>/dev/null || true
@@ -129,7 +129,7 @@ persist_run() {
     # ── 2. Record the outcome, then snapshot AGAIN so it reaches the branch ──
     # Every other stage's result file is on the state branch; persist's was on
     # neither branch, because it was written after the only snapshot. The stage
-    # whose job is durability had no durable record of itself (ADR-050 §3
+    # whose job is durability had no durable record of itself (ADR-021 §7
     # amendment). The first snapshot cannot contain the file that describes it,
     # so a second one carries it.
     #
@@ -175,7 +175,7 @@ persist_run() {
         return 0
     fi
 
-    # ── 4. Push (once, ADR-050 §4) ───────────────────────────────────────────
+    # ── 4. Push (once, ADR-021 §7) ───────────────────────────────────────────
     if _artifact_persist_push "$_issue"; then
         case "${_ARTIFACT_PERSIST_LAST_STATUS:-}" in
             saved) _pushed="true" ;;
@@ -222,7 +222,7 @@ _persist_write_result() {
                 '{snapshot: $s, pushed: $p, identity_present: $ip}')"; then
         emit_event "persist.result.write_failed" "file=$_file" 2>/dev/null || true
     fi
-    # ADR-055 §9: pushed=false is the fact #1921 hid for the life of the
+    # ADR-067 §8: pushed=false is the fact #1921 hid for the life of the
     # feature, so the summary states it rather than implying success.
     local _p_did="did NOT push"; [[ "$_pushed" == "true" ]] && _p_did="pushed"
     stage_summary_write "$_dir/persist-summary.md" "persist" "$_verdict" \

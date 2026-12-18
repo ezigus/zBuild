@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/test-already-failing-test.sh — a test that already fails on the
-# starting code does not send the round back (#2591, ADR-054 §6a).
+# starting code does not send the round back (#2591, ADR-021 §4).
 #
 # #2532 runs 45017980554 (C7) and 45102665787 (RG9): a test outside the change
 # failed every round, no stage could fix it, and the cycle ran out of rounds.

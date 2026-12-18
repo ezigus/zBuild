@@ -116,7 +116,7 @@ fi
 
 print_test_section "C8/C9: rules and the scope lens"
 # C8: the repository's rules reach every stage under From the repo
-# (ADR-067 §8), so a lens no longer declares them.
+# (ADR-067 §2), so a lens no longer declares them.
 assert_eq "[C8] review-lens no longer declares prompt.repo_rules" "" \
     "$(yaml_get "$PLUGIN_DIR/manifest.yaml" "prompt.repo_rules" 2>/dev/null || true)"
 # #2548: the scope lens's job is its own text, no longer its persona's.
@@ -150,7 +150,7 @@ fi
 
 print_test_section "C13: every default lens compares the change with the issue (#2307)"
 # The lens list is the default template's, read from the file the engine runs.
-# ADR-078: the map lists lens stages; each stage file says which lens it is.
+# ADR-054: the map lists lens stages; each stage file says which lens it is.
 _c13_lenses=""
 while IFS= read -r _c13s; do
     _c13_lenses+="$(awk '/^config:/ { c = 1; next } c && /^[^[:space:]]/ { c = 0 } c && /^  lens:/ { print $2; exit }' "$REPO_ROOT/config/stages/$_c13s.yaml")"$'\n'

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/build-prompt-spec-text-test.sh — the prompt states what each SPEC
-# REQUIRES, not just its id (#1978, ADR-036).
+# REQUIRES, not just its id (#1978, ADR-069).
 #
 # Every section that demanded SPEC compliance named SPECs by id only:
 #
@@ -23,8 +23,8 @@
 #                    rather than dropping the id or crashing the stage
 #   SPEC-6 [change]: context.sh actually BUILDS the id+text list — a formatter
 #                    that can render text nothing feeds it is inert
-#   B1 (#2304, ADR-069 §6): an already-done requirement is not in build's list
-#   B2 (#2525, ADR-069 §6): a [doc] requirement is in build's list, told to make
+#   B1 (#2304, ADR-069 §4): an already-done requirement is not in build's list
+#   B2 (#2525, ADR-069 §4): a [doc] requirement is in build's list, told to make
 #      the doc say it — no test checks it
 #   SPEC-5 [change]: build does not author or modify assertions at all (#2022).
 #                    The branching rule this SPEC once described still let build
@@ -164,10 +164,10 @@ fi
 # This SPEC used to assert a BRANCHING rule: correct the assertion when it does
 # not test its SPEC, else fix the code. Build was still the one judging which
 # branch applied, and still the one rewriting — self-certified correspondence,
-# and the defect two runs shipped (ADR-036:512, #1978). Assertion authorship now
+# and the defect two runs shipped (ADR-069:512, #1978). Assertion authorship now
 # belongs to test-author, so the branch is gone: build fixes its code, and when a
 # test fails the same way with its change set aside, it answers that the test is
-# wrong instead of editing it (ADR-068 §6, #2506).
+# wrong instead of editing it (ADR-068 §4, #2506).
 print_test_section "5. build does not author or modify assertions"
 
 assert_contains "[SPEC-5] build is told it does not author assertions" \
@@ -201,7 +201,7 @@ if declare -F _build_gather_acceptance_specs >/dev/null 2>&1; then
     assert_contains "[SPEC-6] the gathered list pairs DSDATA-1 with its text" \
         "$_gathered" "$(printf 'DSDATA-1\tplugin-specific fields live under data:{} not at the top level')"
     assert_contains "[SPEC-6] every requirement that needs work is present" "$_gathered" "DSPATH-1"
-    # #2304 (ADR-069 §6): build is not asked for what is already done.
+    # #2304 (ADR-069 §4): build is not asked for what is already done.
     assert_eq "[B1] an already-done requirement is left out of build's list" "0" \
         "$(grep -c 'DSATOM-1\|written atomically' <<< "$_gathered" || true)"
     _doc_design="$(zb_test_design "$TEST_TEMP_DIR/doc" "DSWRIT: proposed — the stage writes its result
@@ -233,7 +233,7 @@ fi
 # same prompt, to make sure each test carries its tag and fails on the old code
 # — work only the test author can do, in the check's own vocabulary.
 print_test_section "P. the build prompt speaks plainly and asks only for code"
-for _w in baseline merge-base contorted "ADR-036" tautolog "self-verify" "MUST contain an assert" "acceptance-gate"; do
+for _w in baseline merge-base contorted "ADR-069" tautolog "self-verify" "MUST contain an assert" "acceptance-gate"; do
     if grep -qiF -- "$_w" <<< "$PROMPT"; then
         assert_fail "[P1] the build prompt does not say '$_w'" "found in the composed prompt"
     else

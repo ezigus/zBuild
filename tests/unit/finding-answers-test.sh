@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # tests/unit/finding-answers-test.sh — every finding a stage is given gets an
 # answer the engine can read, a "not mine" is not a dispute, and a finding that
-# does not block still reaches the stages that fix it (ADR-068 §6, ADR-071 §5,
-# ADR-072 §5).
+# does not block still reaches the stages that fix it (ADR-068 §4, ADR-068 §4,
+# ADR-067 §7).
 #
 # Why: on #1805 run 42374066107
 # - test-author answered the lenses' code findings "nothing to do — fix: code,
@@ -51,7 +51,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "every finding a stage is given gets an answer (ADR-068 §6)"
+print_test_header "every finding a stage is given gets an answer (ADR-068 §4)"
 setup_test_env "finding-answers"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"
@@ -124,7 +124,7 @@ _lens() {  # <fail_on> <findings json>
 _low='[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"x=1","file":"a.sh","category":"x","severity":"low","line":1,"message":"an extra state write a round","introduced":true,"fix":"code"}]'
 _lens "medium high critical" "$_low"
 assert_eq "[C1] a low finding does not fail the lens" "pass" "$(jq -r '.outcome' "$ART/lens-performance-output.json" 2>/dev/null)"
-export ZBUILD_CURRENT_STAGE=build   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=build   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/agent/build/plugin.sh" 2>/dev/null
 _c1="$(zb_test_stage_shown build "$ART")"
 assert_contains "[C1] ...but reaches the stage that fixes code" "$_c1" "an extra state write a round"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/design/lib/judged-rules.sh — the rules design's check judges a
-# design by, written once (#2668, ADR-073 §5). The check's prompt
+# design by, written once (#2668, ADR-069 §3). The check's prompt
 # (coverage-prompt.sh) prints them where it always did; design's own prompt
 # (run.sh) is given the same words, so the writer knows what it is judged by.
 # Each is read from a heredoc, which the plain-prompts lint reads. No fork.

@@ -5,7 +5,7 @@
 
 [[ -n "${_ZBUILD_DISPATCH_LOADED:-}" ]] && return 0
 _ZBUILD_DISPATCH_LOADED=1
-# A stage's file and the plugin it runs (ADR-078).
+# A stage's file and the plugin it runs (ADR-054).
 # shellcheck source=/dev/null
 declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../plugin-registry/manifest-index.sh"
 
@@ -21,7 +21,7 @@ if ! declare -F yaml_get >/dev/null 2>&1 || ! declare -F discover_plugins >/dev/
 fi
 
 # resolve_stage_plugin <stage> [plugins_root] — the folder of the plugin the
-# stage's file names (runs:, ADR-078); rc 1, saying why, when it has no stage
+# stage's file names (runs:, ADR-054); rc 1, saying why, when it has no stage
 # file or names no plugin. Echoes the folder.
 resolve_stage_plugin() {
     local _rsp

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/review-lens/lib/check.sh — a lens's findings, checked by a
-# second call that tries to knock each one down (#2552, ADR-038, ADR-072 §3).
+# second call that tries to knock each one down (#2552, ADR-069, ADR-067 §6).
 #
 # The lens judges its own findings no further than its quote: on #1700 run
 # 43663836927, 10 of 15 quoted a real line but described a case that cannot
@@ -55,8 +55,8 @@ EOF
 
 # _rl_check_v <lens> <records> <change> <prefix> <tier> — the check of the
 # lens's open findings and suspicions, unchecked ones too (audit D7) (#2552,
-# ADR-038), every round (it keeps
-# no answer, ADR-072 §4), through the call take: each confirmed, overturned or
+# ADR-069), every round (it keeps
+# no answer, ADR-067 §7), through the call take: each confirmed, overturned or
 # closed on its record. _RL_CHECK_RC is 130 or 10 when the call was cut short;
 # _RL_CHECK_NOTE says when the check could not be used (its findings then
 # stand as they are). It is shown the files in _RL_FILES (the lens's, with
@@ -78,7 +78,7 @@ _rl_check_v() {
         return 0
     fi
     stage_signal_begin _review_lens_interrupt_handler
-    # ADR-051 §5: the call the manifest names `check`, as its persona.
+    # ADR-054 §8: the call the manifest names `check`, as its persona.
     _RL_REC="$rec" _RL_OPEN="$open"
     ZBUILD_ROUTE_CALL=check zb_rec_call_take "$rec" "$msg" "{\"by\":\"$by\",\"prefix\":\"$px\",\"creates\":[\"finding\"],\"closes\":true}" \
         _rl_check_hold "$prompt" "${_RL_CHECK_TIER:-$tier}" > /dev/null 2>&1 || rc=$?

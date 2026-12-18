@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # plugins/agent/review-lens/lib/charters.sh — the review-lens prompt builder.
 #
-# ADR-040 §3: one prompt per lens (ADR-038 §2), each lens a map element of the
+# ADR-069 §8: one prompt per lens (ADR-069 §8), each lens a map element of the
 # review-lens stage. Each lens's job is its own text, lenses/<lens>.md (#2548,
-# ADR-038 amended 2026-11-15): what it looks for, what is not a finding, where
+# ADR-069 amended 2026-11-15): what it looks for, what is not a finding, where
 # its problems come from, and its severity examples. The persona the template
 # names for the element is who does the job, and reaches the model through the
 # provider. No lens is special-cased in code.
@@ -29,7 +29,7 @@ _rl_lens_job_v() {
     [[ -s "$_f" ]] || return 1
     IFS= read -r -d '' _rlj < "$_f" || true
     _rlj="${_rlj%$'\n'}"
-    # #2629 (ADR-075 §3): a lens that judges what was asked for names the rule
+    # #2629 (ADR-069 §3): a lens that judges what was asked for names the rule
     # by its mark, and is given it in the words every stage is given.
     if [[ "$_rlj" == *@TRACE_RULE@* ]]; then
         local _rlt=""; zb_trace_rule_v _rlt "a requirement of the issue" "the issue's text"

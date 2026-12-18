@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/unclear.sh — what a stage finds unclear in the issue (#2508,
-# #2571, ADR-069 §12, ADR-064 §4). A question is a record (#2678–#2680): a
+# #2571, ADR-069 §3, ADR-064 §3). A question is a record (#2678–#2680): a
 # finding of type question, with the issue's words quoted under it; no reply is
 # read for UNCLEAR lines (#2681).
 #
@@ -18,7 +18,7 @@
 # comment renders the questions on every tick.
 [[ -n "${_ZBUILD_UNCLEAR_LOADED:-}" ]] && return 0
 _ZBUILD_UNCLEAR_LOADED=1
-# #2567 (ADR-060, ADR-069 §12): text a model wrote is read in whole units.
+# #2567 (ADR-077, ADR-069 §3): text a model wrote is read in whole units.
 declare -F zb_reply_join_v >/dev/null 2>&1 \
     || source "${BASH_SOURCE[0]%/*}/reply-units.sh"
 # shellcheck source=judge-quotes.sh

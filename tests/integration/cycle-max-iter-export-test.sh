@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/integration/cycle-max-iter-export-test.sh — a loop's member knows its
-# loop's last round (#2574 review; ADR-072 §5, amended 2026-11-20).
+# loop's last round (#2574 review; ADR-067 §7, amended 2026-11-20).
 #
 # Why: a part a stage handed to another stage does not wait on the loop's last
 # round, so a member must know that round. The cycle exports, beside

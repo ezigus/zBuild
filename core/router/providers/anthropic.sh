@@ -17,7 +17,7 @@
 #                                               then puts the persona in the prompt
 #   provider_<name>_tool_args <word>...       → the call's arguments that give it
 #                                               exactly the tools zbuild's words
-#                                               name (ADR-017 §12), MCP servers
+#                                               name (ADR-003 §3), MCP servers
 #                                               off; rc 1, saying why on stderr,
 #                                               for a word it cannot supply
 #
@@ -53,7 +53,7 @@ provider_anthropic_model_used() {
 }
 
 # provider_anthropic_persona_args <name> <description> <perspective> — how this
-# provider runs a call as a persona (ADR-051, amended 2026-10-12): the claude
+# provider runs a call as a persona (ADR-054, amended 2026-10-12): the claude
 # CLI takes an agent definition and the agent to run as. One argument per line.
 # rc 1 (and nothing printed) when the name is not one the CLI accepts.
 provider_anthropic_persona_args() {
@@ -66,7 +66,7 @@ provider_anthropic_persona_args() {
 }
 
 # provider_anthropic_tool_args <word>... — zbuild's tool words as the claude
-# CLI's flags (#2507, ADR-017 §12, ADR-003), one argument per line. --tools
+# CLI's flags (#2507, ADR-003 §3, ADR-003), one argument per line. --tools
 # lists the built-in tools the call has (none at all when given no word);
 # --strict-mcp-config loads no MCP server from the machine or the repository.
 # read-git without run-commands is the shell, allowed only git's reading

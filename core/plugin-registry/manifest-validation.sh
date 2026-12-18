@@ -16,7 +16,7 @@ _ZBUILD_REGISTRY_MANIFEST_LOADED=1
 _ZBUILD_MANIFEST_VALIDATION_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
 # shellcheck source=../contract/version.sh
 source "$_ZBUILD_MANIFEST_VALIDATION_DIR/../contract/version.sh"
-# ADR-017 §11 (#1816): the config.router.* reader + its ranges. Sourced here so
+# ADR-003 §5 (#1816): the config.router.* reader + its ranges. Sourced here so
 # every existing reader of this file — validate_manifest below, and route.sh,
 # which loads this file to reach the reader — gets it unchanged.
 # shellcheck source=./manifest-router-budget.sh
@@ -25,13 +25,13 @@ source "$_ZBUILD_MANIFEST_VALIDATION_DIR/manifest-router-budget.sh"
 source "$_ZBUILD_MANIFEST_VALIDATION_DIR/manifest-topics.sh"
 # shellcheck source=./manifest-calls.sh
 source "$_ZBUILD_MANIFEST_VALIDATION_DIR/manifest-calls.sh"
-# ADR-001 §"Declared events" (#1717): the ONE reader for `provides.events` + its
+# ADR-054 §"Declared events" (#1717): the ONE reader for `provides.events` + its
 # shape rule. The event-bus owns them (it composes the known set on a path that
 # cannot call back into this registry); borrowing them here keeps a manifest from
 # being validated by one parser and read by another.
 # shellcheck source=../event-bus/known-types.sh
 source "$_ZBUILD_MANIFEST_VALIDATION_DIR/../event-bus/known-types.sh"
-# #2152 (ADR-065 §4): the one-pass reader the prewarm fills from.
+# #2152 (ADR-065 §5): the one-pass reader the prewarm fills from.
 # shellcheck source=./manifest-index.sh
 source "$_ZBUILD_MANIFEST_VALIDATION_DIR/manifest-index.sh"
 # #2065: the requires.core vocabulary and its resolution rules. Sourced here
@@ -45,18 +45,18 @@ source "$_ZBUILD_MANIFEST_VALIDATION_DIR/requires-core.sh"
 # `persona` (#1304) is a DATA-only kind: identity metadata (role + perspective),
 # no plugin.sh and no hooks. See _required_hooks_for_kind (returns "" for it) and
 # the persona.role requirement in validate_manifest.
-# `recovery` was RETIRED (#1900) — superseded by `disposition` (ADR-054 §6);
-# reasoning in ADR-001's 2026-08-20 amendment. Do not re-add.
+# `recovery` was RETIRED (#1900) — superseded by `disposition` (ADR-054 §5);
+# reasoning in ADR-054's 2026-08-20 amendment. Do not re-add.
 ZBUILD_PLUGIN_KINDS=(agent tool orchestrator claim-coordinator daemon persona)
 
-# ─── What an output is about, and what a stage takes (ADR-071) ──────────────
+# ─── What an output is about, and what a stage takes (ADR-068) ──────────────
 # Each output names one topic; a stage's `takes:` names the topics its prompt's
 # Previous work holds. #2681: no topic carries findings; they are records.
 # shellcheck disable=SC2034  # read by manifest-topics.sh and its callers
 ZBUILD_STAGE_TOPICS=(ask tests change)
 
 # The YAML readers (yaml_get, yaml_get_v, yaml_get_list and their cache); a
-# part that does not load fails the load (ADR-076 split).
+# part that does not load fails the load (ADR-065 split).
 # shellcheck source=./yaml-get.sh
 source "$_ZBUILD_MANIFEST_VALIDATION_DIR/yaml-get.sh" || return 1
 
@@ -152,7 +152,7 @@ _yaml_get_requires_core_list_v() {
     return 0
 }
 
-# ─── _required_hooks_for_kind — ADR-001 §"Required hooks per kind" ──────────
+# ─── _required_hooks_for_kind — ADR-054 §"Required hooks per kind" ──────────
 # Returns space-separated required hook names for the given plugin kind.
 # Empty output = "no specifically required hooks" (still allow cleanup).
 _required_hooks_for_kind() { local _rhk; _required_hooks_for_kind_v _rhk "$1"; echo "$_rhk"; }
@@ -224,7 +224,7 @@ validate_manifest() {
     # noun phrase that slots into the stage/lens framing ("You are {role} …").
     # kind:persona is intentionally exempt from the kind:agent redaction check
     # above — persona text is redaction-covered at injection by the router
-    # (ADR-043), not by the plugin declaring requires.core.redaction.
+    # (ADR-004), not by the plugin declaring requires.core.redaction.
     if [[ "$kind" == "persona" ]]; then
         local _block_scalar_re='^[>|][-+]?$'
         local persona_role; yaml_get_v persona_role "$manifest" "persona.role"
@@ -363,7 +363,7 @@ validate_manifest() {
         fi
     done
 
-    # ─── Optional provides.events — ADR-001 §"Declared events" (#1717) ──────
+    # ─── Optional provides.events — ADR-054 §"Declared events" (#1717) ──────
     # A declared event stops the event-bus warning on every firing, so a malformed entry is a load-time failure, not a name that never matches an emit.
     local _ev _evs
     eb_manifest_events_invalid_v _evs "$manifest"
@@ -373,7 +373,7 @@ validate_manifest() {
         errors=$((errors + 1))
     done <<< "$_evs"
 
-    # ─── Optional config.router budget block — ADR-017 §11 (#1816) ──────────
+    # ─── Optional config.router budget block — ADR-003 §5 (#1816) ──────────
     # A declared budget is load-bearing at dispatch, so it is checked here
     # rather than at read time: the resolver ignores anything it cannot use,
     # and an ignored budget is a stage silently running on the wrong one.
@@ -401,16 +401,16 @@ validate_manifest() {
         fi
     done <<< "$_rblock"
 
-    # ─── ADR-017 §12 (#2507): each model call, by name, with its tool words ─
+    # ─── ADR-003 §3 (#2507): each model call, by name, with its tool words ─
     local _cerr=0
     _manifest_validate_calls "$manifest" || _cerr=$?
     errors=$((errors + _cerr))
-    # ADR-051 §2: the persona each call runs as.
+    # ADR-054 §8: the persona each call runs as.
     local _perr=0
     _manifest_validate_personas "$manifest" || _perr=$?
     errors=$((errors + _perr))
 
-    # ─── ADR-071: topics, takes: and finding_topics (manifest-topics.sh) ────
+    # ─── ADR-068: topics, takes: and finding_topics (manifest-topics.sh) ────
     local _terr=0
     _manifest_validate_topics "$manifest" || _terr=$?
     errors=$((errors + _terr))

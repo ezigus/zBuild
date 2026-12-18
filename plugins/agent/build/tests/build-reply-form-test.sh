@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # build-reply-form-test.sh — build answers each design step and each finding
 # for it in the one record reply form, through the one take (#2677, #2678,
-# ADR-077 §8; decided with the user 2026-12-06: every rebuilt stage in the new
+# ADR-067 §5; decided with the user 2026-12-06: every rebuilt stage in the new
 # shape).
 #
 # BR1 [change] design's steps are design's step records: build's prompt lists
@@ -25,7 +25,7 @@
 #              — or raises a finding about it, which keeps the try from passing
 # BR5 [change] a file no step's areas hold and no quote of build's names is a
 #              finding of build's (the trace check)
-# BR8 [change] (#2472, ADR-072 §3) a bad line of its check call costs only its
+# BR8 [change] (#2472, ADR-067 §6) a bad line of its check call costs only its
 #              own item: the good verdicts are kept though the check ends
 #              unusable, and the next check asks only for what is missing
 # BR7 [change] (#2679) issue-acceptance's finding, in its records, is answered
@@ -56,7 +56,7 @@ export ZBUILD_RUN_ID="build-reply-form" ZBUILD_STAGE_TRY=1 ZBUILD_EVENT_SCHEMA="
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 # shellcheck source=../plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 set +e
 

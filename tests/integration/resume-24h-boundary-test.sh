@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: core/state/resume.sh — 24h auto/manual boundary (issues #299, #300)
-# ADR-006: `status=in_progress` ∧ last update <24h → auto_resume; ≥24h → manual_resume_only.
+# ADR-021: `status=in_progress` ∧ last update <24h → auto_resume; ≥24h → manual_resume_only.
 #
 # Closes the coverage gap surfaced by #298 — the 24h boundary logic IS
 # implemented at resume.sh:195 but no test exercised the path. This file

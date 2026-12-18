@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plugins/agent/design/lib/validate.sh — design's validator: its second call,
-# which judges design's records against the issue (#2369, ADR-040 §5, ADR-070
-# §4, ADR-072; #2678: in the one record reply form, through the one take).
+# which judges design's records against the issue (#2369, ADR-021 §3, ADR-069
+# §4, ADR-067; #2678: in the one record reply form, through the one take).
 #
 # It states holds on each requirement the SPECs cover, or raises a finding
 # about it (uncovered; none: no test could observe it, the issue's owner's to
@@ -156,7 +156,7 @@ _dval_hold() {
         # fields and parts; or a requirement of intake), for its quote checks.
         def wordsof($i): ([(($f[0] // {}).records[]?, ($rqf[0] // {}).records[]?) | select(.id == $i)
             | rec_words, (.fields | [.. | strings] | .[])] | join(" "));
-        # ADR-072 (#2543): the status three facts give.
+        # ADR-067 (#2543): the status three facts give.
         def status($f): if $f.doc == "yes" then "doc" elif $f.before == "no" then "code" elif $f.work == "yes" then "no-code" else "done" end;
         def tagof($i): ([($f[0] // {}).records[]? | select(.id == $i) | .fields.tag][0] // "");
         ($reqs | split(" ") | map(select(. != ""))) as $rq
@@ -177,7 +177,7 @@ _dval_hold() {
               | if ($ck | index($c)) == null then .soft += ["line \($o.line): \($o.code) names no problem the check knows: check: one of \($ck | join(", "))"]
                 elif ($ab | length) == 1 and ($qq | index($ab[0])) != null then .soft += ["line \($o.line): \($o.code) is about a question: a question holds, or you retire it: <its id>: \(rec_closeto) — <the words of the issue that answer it>"]
                 elif ($ab | length) != 1 or (($rq + $sh) | index($ab[0])) == null then .soft += ["line \($o.line): \($o.code) is about \($ab | join(", ") | if . == "" then "nothing" else . end): a finding is about one requirement or part you were shown: about: <its id>"]
-                # #2467 (ADR-073 §5): untestable is for a Then or an And, duplicate for a When.
+                # #2467 (ADR-069 §3): untestable is for a Then or an And, duplicate for a When.
                 elif $c == "untestable" and ($o.text | test("^\\s*(Then|And)\\b"; "i") | not) then .soft += ["line \($o.line): \($o.code): untestable is only for a Then or an And: start the finding with the line, Then: or And:"]
                 elif $c == "duplicate" and ($o.text | test("^\\s*When\\b"; "i") | not) then .soft += ["line \($o.line): \($o.code): duplicate is only for the When: start the finding with When:"]
                 elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for it to be accepted"]
@@ -194,8 +194,8 @@ _dval_hold() {
             else .hard += ["line \($o.line): the check states holds on a requirement or a part it finds right, or raises a finding about one; nothing else"] end)
         | . as $s
         | .hard += [($rq + $pt)[] | select(($s.said[.] // false) and ($s.about[.] // false)) | "\(.) is answered and has a finding about it: give it one"]
-        # ADR-072 §3: an item with no answer costs only itself (asked again once,
-        # then left to the next try); a question left unjudged stays open (ADR-073 §5).
+        # ADR-067 §6: an item with no answer costs only itself (asked again once,
+        # then left to the next try); a question left unjudged stays open (ADR-069 §3).
         | .soft += [($rq + $pt)[] | select(($s.said[.] | not) and ($s.about[.] | not)) | "\(.) has no answer: holds, or a finding about it"]
         | def one: tostring | gsub("[\n\u001f]"; " ");
         (.ops + .qclose) as $all | ([.raised[] | del(.line)]) as $rn
@@ -207,7 +207,7 @@ _dval_hold() {
             ([($reqs + " " + $parts) | split(" ")[] | select(. != "") | select(. as $i | $done | index($i) | not)] | join(" "))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     local _qc="${_ZB_REC_HOLD_X[0]:-[]}" _rw="${_ZB_REC_HOLD_X[3]:-[]}" _qall=1
-    # #2571 (ADR-073 §5): the check retires a question the issue answers,
+    # #2571 (ADR-069 §3): the check retires a question the issue answers,
     # quoting the issue (checked); one that does not quote it stays open.
     local _qok="" _qi=0 _qt
     while IFS=$'\x1f' read -r k _qt; do
@@ -219,7 +219,7 @@ _dval_hold() {
     if (( _qall )); then _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_X[4]:-[]}"
     else _ZB_REC_HOLD_OPS="$(jq -nc --argjson o "$_ZB_REC_HOLD_OPS" --argjson q "$_qc" "\$o + (if \"$_qok\" == \"\" then [] else [\$q[$_qok]] end)" 2>/dev/null)"; fi
     # Every quote is checked; a finding whose quote is not there is left out
-    # (ADR-072 §3: it costs only its own item).
+    # (ADR-067 §6: it costs only its own item).
     local _badl=""
     while IFS=$'\x1f' read -r k t a ln q wds; do
         [[ -n "$k" ]] || continue
@@ -236,7 +236,7 @@ _dval_hold() {
                 _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k quotes \"${q:0:40}\": quote at least three words of $a"; _badl+=" $ln"; continue
             fi
             _judge_holds "$wds" "$q" && continue
-            # #2527 (ADR-070 §4): a requirement's quote may be the issue's own words.
+            # #2527 (ADR-069 §2): a requirement's quote may be the issue's own words.
             [[ "$a" != "${_DCK_ID_PREFIX:-DS}"* && -n "${_DVAL_ISSUE:-}" ]] && _judge_holds "$_DVAL_ISSUE" "$q" && continue
             _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k quotes words that are not in $a: \"${q:0:100}\" — copy them from it"; _badl+=" $ln"
         fi
@@ -270,12 +270,12 @@ _design_validate() {
     local rec="$1" rf="$2" issue="$3" lims="$4" terms="$5" tier="$6" msg="" reqv="" desv="" ids="" rids="" pids="" rc=0
     local -a files=("$rec")
     _DESIGN_VAL_OUTCOME="" _DESIGN_VAL_NOTES="" _DVAL_RAISED="[]" _DVAL_LEFT=""
-    # ADR-072 §4 (#2678: as build's and test-author's validators): a part or
+    # ADR-067 §7 (#2678: as build's and test-author's validators): a part or
     # question is judged when it has no holds since its latest change; the
     # requirements whenever anything is judged, or one has no holds of
     # design's since its own latest change. Nothing to judge: no call.
     local sel shown="" qs="" itx=""
-    # ADR-073 §5 (#2571 review): a question is judged again when the issue's
+    # ADR-069 §3 (#2571 review): a question is judged again when the issue's
     # text changes — its issue field names the texts it was judged against, and
     # a change to it voids its kept verdict. The texts are hydrate's (audit
     # D2/D3), found by run.sh (_DESIGN_TEXTSF).
@@ -291,7 +291,7 @@ _design_validate() {
         | [($q[0].records // [])[] | select(rq_listed)] as $rq
         | rec_unseen_about($d; "validator:") as $ua
         | [$rq[] | . as $r | ([$d.answers[]? | select(.id == $r.id)] | last) as $a
-            # An answer to the validator'"'"'s finding about it brings it back (ADR-072 §5).
+            # An answer to the validator'"'"'s finding about it brings it back (ADR-067 §7).
             | select((($ua | index($r.id)) != null) or ((($a != null and $a.state == "holds" and $a.after == ($r | rec_lastmove)) or ($r | rec_held($d; "validator:"))) | not))] as $rv
         # The requirements are judged again when a SPEC changed (what covers
         # them), or one has no verdict since its own change.
@@ -319,7 +319,7 @@ _design_validate() {
     zb_rec_call_take "$rec" "$msg" "$(_design_stage_json validator)" _dval_hold "$framed" "${_DVAL_TIER:-T2}" > /dev/null 2>&1 || rc=$?
     case "$rc" in
         0) _dval_close "$rec" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
-           # ADR-072 §3: its good verdicts are kept; an item still unjudged after
+           # ADR-067 §6: its good verdicts are kept; an item still unjudged after
            # the one re-ask makes the check unusable, and the next try asks for it.
            local _left="${_DVAL_LEFT:-}"
            [[ -z "$_left" ]] || { _DESIGN_VAL_OUTCOME=unusable; _DESIGN_VAL_WHY="not judged: $_left${_ZB_REC_TAKE_NOTES:+ ($_ZB_REC_TAKE_NOTES)}"; return 1; }

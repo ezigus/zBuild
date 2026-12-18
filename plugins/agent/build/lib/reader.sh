@@ -12,7 +12,7 @@ _ZB_BUILD_READER_LOADED=1
 declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-jq.sh"
 
 # Which of build's records are which, as jq definitions another stage puts in
-# its own program (no process of its own), named by kind (ADR-055 §1): ch a change;
+# its own program (no process of its own), named by kind (ADR-067 §1): ch a change;
 # ch_files the files it changed: those it lists, and the file its quote names
 # (its work on a design step keeps the file it changed in its quote).
 # shellcheck disable=SC2034  # read by other stages, after zb_reader_load

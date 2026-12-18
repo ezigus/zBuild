@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/design-status-check-test.sh — design's check judges every
 # requirement's status from three facts it quotes, and the stage derives the
-# status the facts give (ADR-072, ADR-069, amended 2026-11-14, #2543).
+# status the facts give (ADR-067, ADR-069, amended 2026-11-14, #2543).
 #
 # Why: on #1700 run 43617030653 DSPRB-2 was marked [code] though the old code
 # already met it, and DSBUD-1 [no-code] though it needed no work: test-author

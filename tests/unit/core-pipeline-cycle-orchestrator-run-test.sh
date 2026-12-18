@@ -7,7 +7,7 @@
 #   - state init + atomic write
 #   - state_init / write_iter helpers
 #   - MS4: on resume, a member complete in the resumed round is not run again
-# Lifts coverage on core/pipeline/cycle-orchestrator.sh toward ADR-021 §40% bar.
+# Lifts coverage on core/pipeline/cycle-orchestrator.sh toward ADR-021% bar.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

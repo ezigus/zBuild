@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/hooks-no-event-leak-test.sh — the repository's Claude Code hooks
-# record an event only where a zbuild run keeps them (#2541, ADR-035).
+# record an event only where a zbuild run keeps them (#2541, ADR-059).
 #
 # Why: `.claude/helpers/hook-handler.cjs` emits an event on every tool call. With
 # no events path in its environment, the event bus made a folder per process

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: ADR-047 §4 — cycle-orchestrator capability flags (issue #1281)
+# Tests: ADR-054 §2 — cycle-orchestrator capability flags (issue #1281)
 #
 # Characterization goldens for the coupling sites replaced:
 #   [SPEC-1] Site 1: detailed_failure_count — orchestrator reads the declared
@@ -7,7 +7,7 @@
 #   [SPEC-2] Site 2: produces_commits — orchestrator detects commit-producing
 #            member via manifest capability (not literal "build").
 #   [SPEC-3] (retired) Site 3: feedback_count_field went with the template
-#            feedback wires (ADR-055 §4, amended 2026-10-12).
+#            feedback wires (ADR-067 §1, amended 2026-10-12).
 #   [SPEC-4] Fictitious-stage guard — a stage named "frobnicate" declaring
 #            capabilities.detailed_failure_count is honored byte-identically;
 #            cycle-orchestrator.sh contains no literal "frobnicate" and its
@@ -23,7 +23,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../lib/engine-parts.sh
 source "$REPO_ROOT/tests/lib/engine-parts.sh"
-print_test_header "cycle-orchestrator — capability flags (ADR-047 §4)"
+print_test_header "cycle-orchestrator — capability flags (ADR-054 §2)"
 setup_test_env "cycle-capability-flags"
 
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"

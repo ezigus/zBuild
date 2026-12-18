@@ -65,7 +65,7 @@ inputs:
     type: file
     source: cycle_feedback
     required: false
-  # #1219 (ADR-045/ADR-046): design-rooted gate feedback carried BACK from the
+  # #1219 (ADR-021/ADR-068): design-rooted gate feedback carried BACK from the
   # build_test_cycle by the route_back rewind. Written by the gate-aggregator to
   # the shared artifacts dir on a route_design verdict (a tautological [change]
   # SPEC that build cannot fix). source: artifacts (NOT cycle_feedback — that

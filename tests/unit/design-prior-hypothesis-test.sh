@@ -3,7 +3,7 @@
 # the design stage re-checks against the tree as it is NOW (#2172).
 #
 # #1841 (2026-09-21): the design was refined for weeks from a prior design that
-# cited ADR-056's per-stage cleanup hook. ADR-062 had retired that hook and the
+# cited ADR-054's per-stage cleanup hook. ADR-059 had retired that hook and the
 # repo's guard tests enforce it. The prompt said "refine, do not recreate", no
 # stage told the design its premise had moved, and the failure had no path back
 # to the one stage that could change the contract.
@@ -13,16 +13,16 @@
 # SPEC-2[change]: design's latest design (its records: #2678) is carried as
 #   YOUR DESIGN, with the instruction to re-check every part against the code as
 #   it is NOW. What moved since design last ran — files and the issue text — is
-#   the engine's, under Previous work (ADR-067 §8; stage-prompt-contract-test
+#   the engine's, under Previous work (ADR-067 §2; stage-prompt-contract-test
 #   P4), not design's own block.
 # SPEC-3[change]: the prompt no longer says "refine, do not recreate"
-# SPEC-6[change] (#2525, ADR-069 §2): every part design keeps is checked against
+# SPEC-6[change] (#2525, ADR-069 §3): every part design keeps is checked against
 #   the issue's requirements as they are NOW, and what no longer holds is
 #   changed. On #1805, DSFSTG-1 (2026-11-02) said --from-stage alone works; R4a
 #   (2026-11-10) said it needs --resume; design added DSFSTG-4 and kept
 #   DSFSTG-1, and the two contradicted.
 # SPEC-5[change]: one wording whichever try or run wrote it — a rerun of an issue
-#   continues it (ADR-068 §8): no "earlier in this run", no "previous attempt", no
+#   continues it (ADR-067 §1): no "earlier in this run", no "previous attempt", no
 #   "earlier run" label
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,7 +39,7 @@ source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="design-prior-hypothesis" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=design
 
 # The design call: it answers with a decision, its prompt kept.
@@ -51,11 +51,11 @@ _route_loop_close_final_banner() { return 0; }
 # change to a scope file.
 FIX="$TEST_TEMP_DIR/fix"; mkdir -p "$FIX/docs/adr" "$FIX/state/artifacts"
 git -C "$FIX" init -q; git -C "$FIX" config user.email t@t; git -C "$FIX" config user.name t
-printf '# ADR-001 — cleanup hooks\n\n**Status:** Accepted\n\nStages declare a cleanup hook.\n' > "$FIX/docs/adr/ADR-001-cleanup-hooks.md"
+printf '# ADR-054 — cleanup hooks\n\n**Status:** Accepted\n\nStages declare a cleanup hook.\n' > "$FIX/docs/adr/ADR-054-cleanup-hooks.md"
 printf 'old\n' > "$FIX/foo.sh"
 GIT_AUTHOR_DATE="2026-08-01T10:00:00Z" GIT_COMMITTER_DATE="2026-08-01T10:00:00Z" git -C "$FIX" -c commit.gpgsign=false commit -qam "adr-001 + foo" 2>/dev/null || { git -C "$FIX" add -A; GIT_AUTHOR_DATE="2026-08-01T10:00:00Z" GIT_COMMITTER_DATE="2026-08-01T10:00:00Z" git -C "$FIX" commit -qm "adr-001 + foo"; }
 OLD_SHA="$(git -C "$FIX" rev-parse HEAD)"
-printf '# ADR-002 — the engine reclaims\n\n**Status:** Accepted\n**Supersedes:** ADR-001 per-stage cleanup hooks\n\nNo stage declares a cleanup hook.\n' > "$FIX/docs/adr/ADR-002-engine-reclaims.md"
+printf '# ADR-002 — the engine reclaims\n\n**Status:** Accepted\n**Supersedes:** ADR-054 per-stage cleanup hooks\n\nNo stage declares a cleanup hook.\n' > "$FIX/docs/adr/ADR-002-engine-reclaims.md"
 printf 'new\n' > "$FIX/foo.sh"
 git -C "$FIX" add -A; GIT_AUTHOR_DATE="2026-09-15T10:00:00Z" GIT_COMMITTER_DATE="2026-09-15T10:00:00Z" git -C "$FIX" commit -qm "adr-002 supersedes; foo changed"
 export ZBUILD_REPO_ROOT="$FIX"

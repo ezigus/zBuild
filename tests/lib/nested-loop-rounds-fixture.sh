@@ -100,7 +100,7 @@ cycle_dispatch_stage() {
             zb_test_turn "$ART" build $([[ -s "$ART/build-output.json" ]] || echo make change) ;;
         test)
             if [[ "${TEST:-pass}" == "broken" ]]; then
-                # ADR-068 §3 (amended 2026-10-26): a result that halts the run.
+                # ADR-021 §2 (amended 2026-10-26): a result that halts the run.
                 _CYCLE_DISPATCH_VERDICT="fail"
                 _CYCLE_DISPATCH_DISPOSITION="broken"
                 _CYCLE_DISPATCH_REASON="test changed the repository: /repo/stray"

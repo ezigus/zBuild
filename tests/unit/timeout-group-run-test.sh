@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/timeout-group-run-test.sh — a command run under a timeout leaves
-# nothing behind, whatever the `timeout` binary does (#2563, ADR-062).
+# nothing behind, whatever the `timeout` binary does (#2563, ADR-059).
 #
 # Why: Ubuntu 26.04's Rust coreutils `timeout -k` KILLs only its direct child.
 # The test runner, the acceptance check and build's summary run test files that
@@ -36,7 +36,7 @@ source "$REPO_ROOT/scripts/lib/timeout-cmd.sh"
 print_test_section "G1/G2"
 GC="$TEST_TEMP_DIR/gc.pid"
 _acceptance_timeout_prefix 1 1
-# #2655 (ADR-062): the grandchild holds this read's pipe as its stdout, so the
+# #2655 (ADR-059): the grandchild holds this read's pipe as its stdout, so the
 # read ends only when every process holding it has exited — an event, no clock.
 # A grandchild left alive keeps it open, and the runner's file timeout fails it.
 rc=0

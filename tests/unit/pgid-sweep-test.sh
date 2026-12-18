@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Tests: the ADR-062 .pgid records are READ after a hard kill (#2018).
+# Tests: the ADR-059 .pgid records are READ after a hard kill (#2018).
 #
-# ADR-062 §1 made the engine record, at dispatch, the process group it just
+# ADR-054 §7 made the engine record, at dispatch, the process group it just
 # spawned. On a normal exit teardown frees every recorded group. Nothing read
 # those records on a LATER invocation, so `kill -9` on zbuild itself — a closed
 # lid, a reclaimed CI runner — left the groups running and the records on disk.
@@ -159,7 +159,7 @@ else
 fi
 
 # ── SPEC-11: one reader understands BOTH record formats ────────────────────
-# Adding the start-time field to the dispatch record nearly broke ADR-062 §2 —
+# Adding the start-time field to the dispatch record nearly broke ADR-059 §7 —
 # the path that runs on every normal exit. teardown read the record with `cat`
 # and guarded on `^[0-9]+$`; a TSV record fails that guard, hits `continue`, and
 # teardown then kills nothing while reporting success. Nothing caught it: no

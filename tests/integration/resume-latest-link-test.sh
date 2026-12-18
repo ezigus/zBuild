@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: auto-resume with no ZBUILD_STATE_FILE finds the interrupted run's
-# per-run state through the state root's `latest` link (issue #1805, ADR-006,
+# per-run state through the state root's `latest` link (issue #1805, ADR-021,
 # ADR-059 §1), with the state root reached through a symlink.
 #
 # DSENTR-2 [code]: the runner follows $ZBUILD_STATE_ROOT/latest, auto-resumes

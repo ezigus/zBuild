@@ -24,7 +24,7 @@
 # RR9 [change] (audit A2, ADR-077: names from the kinds' definitions) a line
 #             that names the finding kind (read from config/records: the kind
 #             whose about holds an id) fails, saying rec_isfinding; tests aside
-# RR10 [change] (ADR-078 §1) a stage's reader is declared in its stage file,
+# RR10 [change] (ADR-054 §1) a stage's reader is declared in its stage file,
 #             owned by the plugin the stage runs: a copy outside that plugin fails
 # RR3 [change] npm run lint runs it (over the tree)
 set -uo pipefail

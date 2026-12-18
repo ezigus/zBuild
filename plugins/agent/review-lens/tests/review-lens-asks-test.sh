@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/review-lens/tests/review-lens-asks-test.sh — what a lens is
-# asked for, and where its answers go (#2584 R2 R4 R5 R6; ADR-038, ADR-040,
+# asked for, and where its answers go (#2584 R2 R4 R5 R6; ADR-069,
 # amended 2026-11-22).
 #
 # Why: on #1764 run 44910536811 each fix covered only the instance a lens found
@@ -16,7 +16,7 @@
 #  one quote is checked.)
 # S3 [change] the prompt says a problem it suspects but cannot confirm goes in
 #             unclear, with what would confirm it (confirm_by)
-# S4 [change] (amended by #2630, ADR-040) such a suspicion, the first time,
+# S4 [change] (amended by #2630, ADR-069) such a suspicion, the first time,
 #             sends the change round once: the lens does not pass, and the stage
 #             its fix word names — which can run commands — is asked to run what
 #             would confirm it and answer done (it holds, and is fixed) or wrong
@@ -47,7 +47,7 @@
 #             and a deliberate fail-open is visible that way (sre)
 # S7 [change] the lens is told the rule on outside assumptions, and that it may
 #             look GitHub up, read-only, to check one
-# S10 [change] (#2615, ADR-040) behaviour the issue asks for, which no
+# S10 [change] (#2615, ADR-069) behaviour the issue asks for, which no
 #             requirement covers, is fix: design — so a requirement and its test
 #             come first; fix: code is for wrong code a requirement and its test
 #             already cover, or for how code is written. On #1722 run

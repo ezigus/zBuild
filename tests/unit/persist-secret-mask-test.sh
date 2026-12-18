@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/persist-secret-mask-test.sh — nothing the engine saves carries a
-# secret (#2588, ADR-050).
+# secret (#2588, ADR-021).
 #
 # M1 [change] a GitHub token (ghs_, ghp_, gho_, ghu_, ghr_, github_pat_) is a
 #             credential to the shared scan (#2532 run 45102665787: a ghs_ token

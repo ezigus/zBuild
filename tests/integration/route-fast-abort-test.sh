@@ -207,7 +207,7 @@ fi
 #      window below.
 #
 #      _route_loop_on_signal must not return until the child tree it signalled
-#      has actually been reaped (ADR-025). The stub ignores TERM, so `wait`
+#      has actually been reaped (ADR-021). The stub ignores TERM, so `wait`
 #      cannot return until the handler's own `{ sleep 1 && kill -KILL; }`
 #      watchdog fires — a floor of ~1000ms. The pre-#905 backstop was a
 #      DISOWNED subshell: the handler armed it and returned immediately, ~0ms.
@@ -224,7 +224,7 @@ if [[ $elapsed_ms -ge 800 ]]; then
     assert_pass "abort was SYNCHRONOUS, not a disowned backstop (actual=${elapsed_ms}ms >= 800ms)"
 else
     assert_fail "abort was SYNCHRONOUS, not a disowned backstop" \
-        "actual=${elapsed_ms}ms — handler returned before the child was reaped; the pre-#905 disowned-backstop shape is back (#905, ADR-025)"
+        "actual=${elapsed_ms}ms — handler returned before the child was reaped; the pre-#905 disowned-backstop shape is back (#905, ADR-021)"
 fi
 
 # (2) No stub-claude process from this driver is still running. #905 made the

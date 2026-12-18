@@ -19,7 +19,7 @@
 # R5 [change] design always makes its model call, even for a prior design that
 #             passed design-gate and spec-coverage on the same issue text — it
 #             emits no design.reused, and the prior design reaches the prompt as
-#             its latest design, every claim re-checked (#2299, ADR-050 §6).
+#             its latest design, every claim re-checked (#2299, ADR-021 §7).
 #             #2035 run 37289704344 kept an untested design in 1 second.
 # R6–R11 [guard] design runs in each case the old reuse rule turned on:
 #             ZBUILD_RESUME=0, changed issue text,
@@ -106,7 +106,7 @@ assert_contains "[R4] ...and the result says why" \
 print_test_section "R5–R11: design always runs"
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=design
 MODEL_CALLS="$TEST_TEMP_DIR/design-model-calls"; : > "$MODEL_CALLS"
 DESIGN_EVENTS="$TEST_TEMP_DIR/design-events"; : > "$DESIGN_EVENTS"
@@ -136,7 +136,7 @@ _design_case() {
     local d="$TEST_TEMP_DIR/$1" fault="${2:-}" resume="${3:-1}" goal="${4:-Migrate the thing.}" existing="${5:-}"
     local coverage="${6:-pass}" mismatch="${7:-}"
     # An earlier run's outputs are where hydrate puts them: the live places
-    # (ADR-050, amended).
+    # (ADR-021, amended).
     local ad="$d/state/artifacts" rr="$d/state"
     mkdir -p "$ad"
     printf 'scope: all\n' > "$d/state/scope-manifest.md"
@@ -173,10 +173,10 @@ assert_contains "[R5] ...this run's design is the one the model wrote" \
 _r5_prompt="$(tr '\n' ' ' < "$TEST_TEMP_DIR/r5/prompt-seen.txt" 2>/dev/null | tr -s ' ')"
 assert_contains "[R5] ...the prior design reaches the prompt" "$_r5_prompt" "Design (prior)"
 assert_contains "[R5] ...as design's latest design, every claim re-checked against the tree" "$_r5_prompt" "### YOUR DESIGN, AND FINDINGS FOR YOU"
-# ADR-067 §9: a solution the issue proposes is a starting point for design too.
-assert_contains "[ADR-067 §9] design is told a recorded decision binds" "$_r5_prompt" \
+# ADR-067 §3: a solution the issue proposes is a starting point for design too.
+assert_contains "[ADR-067 §3] design is told a recorded decision binds" "$_r5_prompt" \
     "A section that records a decision (for example \"Decision:\") is binding"
-assert_contains "[ADR-067 §9] design is told any other proposal is a starting point" "$_r5_prompt" \
+assert_contains "[ADR-067 §3] design is told any other proposal is a starting point" "$_r5_prompt" \
     "is a starting point, not the answer"
 assert_eq "[R6] under ZBUILD_RESUME=0 design runs" "1" "$(_design_case r6 "" 0)"
 assert_eq "[R7] when the issue text changed design runs" "1" "$(_design_case r7 "" 1 "Migrate the OTHER thing.")"

@@ -77,8 +77,8 @@ assert_eq "[F1] no two records share a stamp; its making's history entry carries
     "$(_yes test "$(_get "$F" TELOCK-1 .born)" != "$(_get "$F" TELOCK-2 .born)")|$(_yes test "$(_get "$F" TELOCK-1 '.history[0].stamp')" == "$(_get "$F" TELOCK-1 .born)")"
 _BS="$T/records-batch.json"; zb_rec_apply "$_BS" test '[{"op":"new","kind":"finding","code":"TEBATC","text":"a"},{"op":"new","kind":"finding","code":"TEBATC","text":"b"}]' > /dev/null
 assert_eq "[F1] two records made in one batch do not share a stamp" "2" "$(jq '[.records[].born] | unique | length' "$_BS")"
-zb_rec_new_v _id "$F" test finding TEFAST "slow" '{"severity": "high", "score": 3}'
-assert_eq "[F1] fields given with a new record are kept, typed" "high|3" "$(_get "$F" TEFAST-1 '"\(.fields.severity)|\(.fields.score)"')"
+zb_rec_new_v _id "$F" test finding TEFAST "slow" '{"severity": "high", "proven": true}'
+assert_eq "[F1] fields given with a new record are kept, typed" "high|true" "$(_get "$F" TEFAST-1 '"\(.fields.severity)|\(.fields.proven)"')"
 
 # ── F2 ───────────────────────────────────────────────────────────────────────
 zb_rec_new_v _id "$F" test finding TELOCK "third"
@@ -161,7 +161,13 @@ assert_eq "[F4] a state the kind lacks is refused, the file unchanged" "1|yes" "
 assert_contains "[F4] saying so" "$(cat "$T/f4.err")" "a finding has no state superseded"
 zb_rec_move "$F" test TELOCK-1 confirmed 2> "$T/f4b.err"; _rc=$?
 assert_eq "[F4] a move the kind does not have is refused" "1" "$_rc"
-assert_contains "[F4] naming the moves there are from that state" "$(cat "$T/f4b.err")" "no move for TELOCK-1 from closed to confirmed; moves from closed: open"
+assert_contains "[F4] naming the move refused" "$(cat "$T/f4b.err")" "no move for TELOCK-1 from closed to confirmed"
+# D-3 (decided with the user 2026-12-15; ADR-068 §3): a closed finding never
+# comes back. A problem found again is a new finding with a new id.
+_before="$(cat "$F")"
+zb_rec_move "$F" test TELOCK-1 open 2> "$T/f4r.err"; _rc=$?
+assert_eq "[F4] a closed finding is never reopened, the file unchanged" "1|yes" "$_rc|$(_yes test "$(cat "$F")" == "$_before")"
+assert_contains "[F4] ...saying so" "$(cat "$T/f4r.err")" "no move for TELOCK-1 from closed to open"
 zb_rec_move "$F" test TENONE-1 closed 2> "$T/f4c.err"; _rc=$?
 assert_eq "[F4] an unknown record is refused, named" "1|yes" "$_rc|$(_yes grep -q 'no record TENONE-1' "$T/f4c.err")"
 zb_rec_apply "$F" test '[{"op": "reword", "id": "TELOCK-2", "at": "open", "note": {"text": "still open: no trap yet"}}]' > /dev/null
@@ -173,14 +179,14 @@ zb_rec_field "$F" test TELOCK-2 severity '"medium"'
 assert_eq "[F4] the raiser sets a field of its kind" "medium" "$(_get "$F" TELOCK-2 .fields.severity)"
 zb_rec_field "$F" test TELOCK-2 colour '"red"' 2> "$T/f4e.err"; _rc=$?
 assert_eq "[F4] an unknown field is refused, named" "1|yes" "$_rc|$(_yes grep -q 'a finding has no field colour' "$T/f4e.err")"
-zb_rec_field "$F" test TELOCK-2 score '"high"' 2> "$T/f4f.err"; _rc=$?
-assert_eq "[F4] a value of the wrong type is refused, named" "1|yes" "$_rc|$(_yes grep -q 'finding field score takes a number, not a string' "$T/f4f.err")"
-zb_rec_field "$F" test TELOCK-2 score 'not json' 2> "$T/f4g.err"; _rc=$?
-assert_eq "[F4] a value that is not JSON is refused, said plainly" "1|yes" "$_rc|$(_yes grep -q 'the value of score is not JSON' "$T/f4g.err")"
+zb_rec_field "$F" test TELOCK-2 proven '"high"' 2> "$T/f4f.err"; _rc=$?
+assert_eq "[F4] a value of the wrong type is refused, named" "1|yes" "$_rc|$(_yes grep -q 'finding field proven takes a boolean, not a string' "$T/f4f.err")"
+zb_rec_field "$F" test TELOCK-2 proven 'not json' 2> "$T/f4g.err"; _rc=$?
+assert_eq "[F4] a value that is not JSON is refused, said plainly" "1|yes" "$_rc|$(_yes grep -q 'the value of proven is not JSON' "$T/f4g.err")"
 zb_rec_field "$F" test TELOCK-2 files '{"id": "X", "kind": "finding"}' 2> "$T/f4h.err"; _rc=$?
 assert_eq "[F4] a field shaped like a record is refused" "1" "$_rc"
-zb_rec_field "$F" test TELOCK-2 score 'NaN' 2> "$T/f4i.err"; _rc=$?
-assert_eq "[F4] a number JSON cannot keep is refused, never stored as null" "1|null" "$_rc|$(_get "$F" TELOCK-2 '.fields.score')"
+zb_rec_field "$F" test TELOCK-2 files '["a", NaN]' 2> "$T/f4i.err"; _rc=$?
+assert_eq "[F4] a number JSON cannot keep is refused, never stored as null" "1|null" "$_rc|$(_get "$F" TELOCK-2 '.fields.files')"
 _deep="$(jq -cn 'reduce range(65) as $i ("x"; [.])')"
 zb_rec_field "$F" test TELOCK-2 files "$_deep" 2> "$T/f4j.err"; _rc=$?
 assert_eq "[F4] a value nested past 64 levels is refused" "1|yes" "$_rc|$(_yes grep -q 'nested more than 64 levels' "$T/f4j.err")"

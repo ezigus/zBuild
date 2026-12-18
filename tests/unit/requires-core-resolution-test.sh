@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/requires-core-resolution-test.sh
 # `requires.core` entries resolve to something real, or the plugin is refused (#2065).
-#
 # `requires.core` was validated as TEXT and never resolved: the validator checked
 # a kind:agent list contained the literal string `redaction` and that the block
 # was a list. Nothing mapped an entry to a core module — which is how
@@ -16,7 +15,7 @@
 # engine functions. SPEC-8 pins that measurement. Full rationale — the three
 # classes, the `state` decision, and the relationship to #2063 (call-site
 # direction), #1321 (requires.plugins) and #2083 (the parser, fixed in this PR)
-# — is in ADR-001 §"requires.core resolution" and requires-core.sh's header.
+# — is in ADR-054 §"requires.core resolution" and requires-core.sh's header.
 # Do not re-derive it here.
 #
 # The thirteen SPECs are banner-marked below in order; each banner carries its
@@ -185,7 +184,7 @@ assert_contains "[SPEC-2] a bare '# shellcheck source=' directive does not resol
 
 _BODY_TRAILING_COMMENT='#!/usr/bin/env bash
 _P_ROOT=/nonexistent
-source "$_P_ROOT/scripts/lib/helpers.sh"   # not core/router/route.sh — see ADR-043
+source "$_P_ROOT/scripts/lib/helpers.sh"   # not core/router/route.sh — see ADR-004
 response="$(route_to_model "T2" "$prompt")"'
 _fx_trailing="$(_fixture trailing-comment agent "$_REQ_ROUTER" "$_BODY_TRAILING_COMMENT")"
 assert_contains "[SPEC-2] route.sh named only in a trailing comment does not resolve 'router'" \
@@ -222,11 +221,11 @@ else
         "$_out" "requires.core 'redaction'"
 fi
 
-# ─── SPEC-5: redaction satisfied transitively through route.sh (ADR-043) ────
+# ─── SPEC-5: redaction satisfied transitively through route.sh (ADR-004) ────
 # The trap. route.sh sources scope-redaction.sh by construction, so a plugin
 # that names only the router HAS redaction. A rule that demanded a literal
 # core/redaction/ source line would report most of plugins/agent broken.
-assert_contains "[SPEC-5] sourcing route.sh satisfies 'redaction' transitively (ADR-043)" \
+assert_contains "[SPEC-5] sourcing route.sh satisfies 'redaction' transitively (ADR-004)" \
     "$(_validate_err "$_fx_r_loaded")" "rc=0"
 
 # And the direct path still works for a plugin that redacts without routing.
@@ -240,14 +239,14 @@ assert_contains "[SPEC-6] a kind:agent that reaches no model is not forced to lo
     "$(_validate_err "$_fx_no_model")" "rc=0"
 
 # The real plugin of that shape (#2680: deploy, validate gone): calling the router fails this.
-validate_manifest "$REPO_ROOT/plugins/agent/pr-delivery/manifest.yaml" >/dev/null 2>&1
+validate_manifest "$REPO_ROOT/plugins/tool/pr-delivery/manifest.yaml" >/dev/null 2>&1
 assert_eq "[SPEC-6] the real no-LLM agent still validates: pr-delivery" "0" "$?"
 
 # ─── SPEC-7: the transitive edge is real ────────────────────────────────────
 _ROUTE_SH="$REPO_ROOT/core/router/route.sh"
 _REDACT_SH="core/redaction/scope-redaction.sh"
 if grep -qE "^[[:space:]]*(source|\.)[[:space:]]+.*${_REDACT_SH//./\\.}" "$_ROUTE_SH"; then
-    assert_pass "[SPEC-7] core/router/route.sh sources $_REDACT_SH (ADR-043 by construction)"
+    assert_pass "[SPEC-7] core/router/route.sh sources $_REDACT_SH (ADR-004 by construction)"
 else
     assert_fail "[SPEC-7] route.sh no longer sources $_REDACT_SH" \
         "SPEC-5 accepts 'redaction' on the strength of this edge; without it the resolver waves through unredacted plugins"

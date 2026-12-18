@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/test-author-before-run-test.sh — test-author's model writes tests
 # and runs nothing; test-author's own script then runs the test files that call
-# created or changed on the code from before this change (#2445, ADR-068 §6).
+# created or changed on the code from before this change (#2445, ADR-068 §4).
 #
 # Why: #2442 had the model run its own tests — a model deciding for itself
 # whether its tests fail, which nothing checked. A script runs them instead, and
@@ -44,12 +44,12 @@
 #             and tags its assertion [DSEMPT-1/2] gets the plain finding, whatever
 #             its exit code, and no "stopped before" (#2554, ADR-069)
 # B13 [change] text shaped like a tag that names more than one SPEC is a finding
-#             naming the file, the line and the rule (#2554, ADR-036)
+#             naming the file, the line and the rule (#2554, ADR-069)
 # B14 [change] two tags side by side in one label are a finding naming the line
-#             (ADR-036); tags in two arguments of one line are not
+#             (ADR-069); tags in two arguments of one line are not
 # B16 [change] a test file the call created (not in git yet) is checked whole
 # B17 [guard]  a line the default branch already has is other work's: two tags
-#             or an odd tag there is no finding (ADR-036)
+#             or an odd tag there is no finding (ADR-069)
 # B18 [guard]  test code that only mentions a tag is no finding: a grep for
 #             '\[DSEMPT-1\]', a [[ … == DSEMPT-1 ]] test, the expected text of an
 #             assertion naming another tag, another issue's [#9/DSEMPT-1]
@@ -62,7 +62,7 @@
 #             ones it fixed
 # B22 [change] (#2677) a records file it cannot write ends the try broken
 # B15 [change] the prompt says each tag names one SPEC, one per line, and an
-#             assertion proving two SPECs is written twice (ADR-036)
+#             assertion proving two SPECs is written twice (ADR-069)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -76,7 +76,7 @@ setup_test_env "test-author-before-run"
 
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=test-author
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
@@ -119,7 +119,7 @@ _run() {
     rm -rf "$TEST_TEMP_DIR/run" "$TEST_TEMP_DIR"/author-*
     local d="$TEST_TEMP_DIR/run"; R="$d/repo"; A="$d/state/artifacts"
     mkdir -p "$A" "$R/tests"
-    # The issue's own test files are its branch's (ADR-069 §11): main has
+    # The issue's own test files are its branch's (ADR-069 §3): main has
     # none, the branch adds them.
     ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
         && : > README && git add -A && git commit -q -m seed && git checkout -q -b work ) >/dev/null 2>&1

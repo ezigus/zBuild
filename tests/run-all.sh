@@ -2,7 +2,7 @@
 # tests/run-all.sh — orchestrate the full test suite.
 #
 # Wave 14-B / #675: source tests/lib/test-harness.sh so the canonical Layer 2
-# env contract (ADR-024 amendment) is visible to the orchestrator shell. We
+# env contract (ADR-058 amendment) is visible to the orchestrator shell. We
 # do NOT call zb_test_init_env here — individual test files invoke it (or
 # the _with_* / _capture_fd3 helpers) for their own scope. Exporting harness
 # env globally would pollute tests that build their own isolated state (e.g.

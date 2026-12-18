@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: the manifest index (#2152, ADR-065 §3/§4) — one find + one awk fill the
+# Tests: the manifest index (#2152, ADR-065 §5/§4) — one find + one awk fill the
 # yaml memo and _inputs_scan_manifests in the parent shell.
 #
 # SPEC-1: equivalence — for every manifest under plugins/ AND an adversarial
@@ -104,7 +104,7 @@ _inputs_scan_manifests "$CORPUS"
 _fill_awks="$(_n "$AWKS")"
 if (( _fill_awks <= 1 )); then assert_pass "[SPEC-3] the fill itself is one pass ($_fill_awks awk)"; else assert_fail "[SPEC-3] the fill is one pass" "$_fill_awks awks"; fi
 : > "$AWKS"
-# ADR-078: a stage's file names the plugin it runs; the plugin is found by its id.
+# ADR-054: a stage's file names the plugin it runs; the plugin is found by its id.
 ST="$TEST_TEMP_DIR/stages"; mkdir -p "$ST"
 printf 'id: build\nruns: a1\n' > "$ST/build.yaml"; printf 'id: test\nruns: t1\n' > "$ST/test.yaml"; printf 'id: a5\nruns: a5\n' > "$ST/a5.yaml"
 export ZBUILD_STAGES_ROOT="$ST"
@@ -114,7 +114,7 @@ assert_eq "[SPEC-3] stage → the plugin its runs: names, by id" "$CORPUS/agent/
 assert_eq "[SPEC-3] a tests/ manifest is never a producer" "$CORPUS/tool/t1" "$_m2"
 assert_eq "[SPEC-3] a stage named as its plugin finds it" "$CORPUS/agent/a5" "$_m3"
 assert_eq "[SPEC-3] a duplicated id keeps its first occurrence" "$CORPUS/agent/a2/manifest.yaml" "${_IR_BY_ID[a2]:-}"
-assert_eq "[SPEC-3] no role map: roles are gone (ADR-078)" "gone" "$(declare -p _IR_BY_ROLE >/dev/null 2>&1 && echo there || echo gone)"
+assert_eq "[SPEC-3] no role map: roles are gone (ADR-054)" "gone" "$(declare -p _IR_BY_ROLE >/dev/null 2>&1 && echo there || echo gone)"
 # shellcheck disable=SC1091
 source "$REPO_ROOT/core/pipeline/input-resolve.sh"
 : > "$AWKS"

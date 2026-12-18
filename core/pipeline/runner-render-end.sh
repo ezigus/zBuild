@@ -31,7 +31,7 @@ _runner_pipeline_duration_token() {
 }
 
 # ─── _pipeline_status_glyph <status> (#525) ──────────────────────────────────
-# Thin shim mapping the ADR-006 pipeline status enum to a verdict class glyph
+# Thin shim mapping the ADR-021 pipeline status enum to a verdict class glyph
 # (delegates to verdict_glyph from core/pipeline/verdict.sh, #507). The
 # pipeline status enum is distinct from plugin verdicts on purpose — this is
 # a render-only mapping for the terminal banner, NOT an extension of the
@@ -185,7 +185,7 @@ _render_pipeline_end() {
     _runner_render_open_items "$status" || true
 }
 
-# _runner_render_open_items <status> — #2330 (ADR-068 §8): a run that did not
+# _runner_render_open_items <status> — #2330 (ADR-067 §1): a run that did not
 # pass ends by saying why in words and naming each open item, with what would
 # settle it. pipeline.end keeps the engine's code; this is what a reader sees.
 _runner_render_open_items() {

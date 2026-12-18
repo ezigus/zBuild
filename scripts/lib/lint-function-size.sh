@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/lib/lint-function-size.sh — a function stays short (#2743, ADR-076 §5).
+# scripts/lib/lint-function-size.sh — a function stays short (#2743, ADR-065 §6).
 #
 # A bash function in the engine's code — core/, scripts/ and plugins/ (their
 # tests/ folders aside) and scripts/zbuild — longer than 250 lines fails, unless
@@ -25,7 +25,7 @@ source "$_LFN_HERE/merge-base.sh"
 
 _LIMIT=250
 _LIST_F="config/function-size-always-shrink.txt"
-_ADR="ADR-076 §5"
+_ADR="ADR-065 §6"
 _bad=0
 _lfn_fail() { printf 'lint-function-size: %s\n' "${1//[[:cntrl:]]/?}" >&2; _bad=1; }
 
@@ -126,11 +126,18 @@ if [[ -z "$_base" ]]; then
     printf '::warning file=%s::lint-function-size: no commit the branch started from was found; additions to the list and raised counts are not checked (%s).\n' "$_LIST_F" "$_ADR" >&2
 elif git -C "$ROOT" cat-file -e "$_base:$_LIST_F" 2>/dev/null; then
     _lfn_read_list "$(git -C "$ROOT" show "$_base:$_LIST_F")" _brec "$_LIST_F (at $_base)"
+    # A file the branch moved keeps its entry: git's rename names its old path.
+    declare -A _from=()
+    while IFS=$'\t' read -r _st _old _new; do
+        [[ "$_st" == R* ]] && _from[$_new]="$_old"
+    done < <(git -C "$ROOT" diff -M --name-status --diff-filter=R "$_base" -- 2>/dev/null || true)
     for _k in "${!_rec[@]}"; do
-        if [[ -z "${_brec[$_k]:-}" ]]; then
+        _bk="$_k"; _p="${_k%|*}"
+        [[ -z "${_brec[$_k]:-}" && -n "${_from[$_p]:-}" ]] && _bk="${_from[$_p]}|${_k##*|}"
+        if [[ -z "${_brec[$_bk]:-}" ]]; then
             _lfn_fail "$_LIST_F: $_k was added. Nothing is added to this list; split the function ($_ADR)."
-        elif (( ${_rec[$_k]} > ${_brec[$_k]} )); then
-            _lfn_fail "$_LIST_F: ${_k##*|}'s count rose from ${_brec[$_k]} to ${_rec[$_k]}. A count only goes down ($_ADR)."
+        elif (( ${_rec[$_k]} > ${_brec[$_bk]} )); then
+            _lfn_fail "$_LIST_F: ${_k##*|}'s count rose from ${_brec[$_bk]} to ${_rec[$_k]}. A count only goes down ($_ADR)."
         fi
     done
 fi

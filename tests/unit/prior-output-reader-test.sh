@@ -3,7 +3,7 @@
 #
 # Covers:
 #   - Intra-cycle source wins when ZBUILD_CYCLE_ITER >= 2
-#   - Never reads a "restored" area (ADR-050, amended)
+#   - Never reads a "restored" area (ADR-021, amended)
 #   - Falls back to ZBUILD_STATE_DIR/artifacts when neither
 #   - Returns empty (rc 0) when nothing exists
 #   - Precedence: cycle wins over restored over state
@@ -42,13 +42,13 @@ mkdir -p "$ZBUILD_STATE_DIR/artifacts"
 printf 'state design' > "$ZBUILD_STATE_DIR/artifacts/design.md"
 
 result=$(_read_prior_output "design.md")
-assert_eq "T1: a planted cycle copy is not read — the latest output wins (ADR-068 §8)" \
+assert_eq "T1: a planted cycle copy is not read — the latest output wins (ADR-067 §1)" \
     "state design" "$result"
 
 # Cleanup cycle-related env vars
 unset ZBUILD_CYCLE_ITER ZBUILD_CYCLE_FEEDBACK_DIR
 
-# ─── T2: a "restored" area is never read (ADR-050, amended) ─────────────────
+# ─── T2: a "restored" area is never read (ADR-021, amended) ─────────────────
 # Hydrate puts an earlier run's outputs in their live places; there is no
 # second area to fall back to.
 printf 'restored plan' > "$ZBUILD_RESTORED_ARTIFACTS_DIR/plan.json"
@@ -92,7 +92,7 @@ printf 'build from restored' > "$ZBUILD_RESTORED_ARTIFACTS_DIR/build.json"
 printf 'build from state' > "$ZBUILD_STATE_DIR/artifacts/build.json"
 
 result=$(_read_prior_output "build.json")
-assert_eq "T5: a planted cycle copy is not read with all three present (ADR-068 §8)" \
+assert_eq "T5: a planted cycle copy is not read with all three present (ADR-067 §1)" \
     "build from state" "$result"
 
 # Test with field stripping (build.json → prior_build.txt)

@@ -10,7 +10,8 @@
 #        `zbuild --help` names neither.
 #   UW3: nothing that runs or that a maintainer reads as current names a
 #        removed file or command (history — ADRs, audits, the changelog — may).
-#   UW4: ADR-020 (the deferred-work tracker) is Deprecated, so it is not live.
+#   UW4: no ADR describes the deferred-work tracker: its ADR was removed, so
+#        nothing reads it as live.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -74,9 +75,9 @@ assert_eq "[UW3] the search itself ran (git grep answered found or not found)" "
 # Any output is a hit or an error (an unreadable file still answers "not found").
 assert_eq "[UW3] no script, test, workflow, config, prompt or current doc names a removed file or command" "" "$_hits"
 
-print_test_section "UW4: ADR-020 is not live"
-_st="$(grep -m1 '^\*\*Status:\*\*' "$REPO_ROOT/docs/adr/ADR-020-deferred-tracker.md" 2>/dev/null || true)"
-assert_contains "[UW4] ADR-020 (deferred tracker) is Deprecated" "$_st" "Deprecated"
+print_test_section "UW4: no ADR describes the deferred tracker"
+_dt="$(grep -liE 'deferred[- ]tracker|deferred-work tracker' "$REPO_ROOT"/docs/adr/*.md 2>/dev/null || true)"
+assert_eq "[UW4] no ADR describes the deferred tracker as live" "" "$_dt"
 
 cleanup_test_env
 print_test_results

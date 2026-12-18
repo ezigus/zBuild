@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/reply-shared-forms-test.sh — the shared reader of model-written text
-# reads every form the prompts ask for, and keeps a quote whole (#2648, ADR-072 §3).
+# reads every form the prompts ask for, and keeps a quote whole (#2648, ADR-067 §6).
 #
 # Why: the lens check's `1: stands` / `2: stands` lines were joined into one, so
 # the commonest answer read as "finding 2 has no line"; a block head written as
@@ -172,7 +172,7 @@ assert_eq "[#2648/R2] a bulleted line naming UNCLEAR without the question's bar 
 assert_eq "[#2648/R2] the lookahead stops at the next plain head" \
     $'UNMET: RQX-1 | WHY: it misses these: - SPEC-3: has no Then\nUNMET: RQX-2 | WHY: b | QUOTE: c' \
     "$(_j $'UNMET: RQX-1\nwhy: it misses these:\n- SPEC-3: has no Then\nUNMET: RQX-2\nwhy: b\nquote: c')"
-assert_eq "[#2648/R4] a check's Decision: unhandled is a unit of its own (ADR-060)" \
+assert_eq "[#2648/R4] a check's Decision: unhandled is a unit of its own (ADR-077)" \
     "2" "$(_j $'Steps: ok\nDecision: unhandled' | /usr/bin/grep -c .)"
 
 assert_eq "[#2648/R2] a blank line ends what the lookahead reads" \

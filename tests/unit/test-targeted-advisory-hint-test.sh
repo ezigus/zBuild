@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: plugins/tool/test/plugin.sh — the targeted test re-run is an ADVISORY
-# HINT, not a contract (issue #1239, follow-on to ADR-034 / #846).
+# HINT, not a contract (issue #1239, follow-on to ADR-069 / #846).
 #
 # The build_test_cycle stores the failing-test list (ZBUILD_TEST_RED_SET) so the
 # next iter can re-run only the affected files. The #945 dogfood exposed two

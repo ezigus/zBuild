@@ -211,7 +211,7 @@ assert_contains "[SPEC-7] test declares the acceptance check's result" "$_manife
 
 # ── C13: SPEC-9 — manifest provides.events lists every acceptance.gate.* event ─
 # For each acceptance.gate.* event emitted via eb_emit_event in plugin.sh, assert
-# it appears in the manifest's provides.events list (ADR-001 §Declared events,
+# it appears in the manifest's provides.events list (ADR-054 §Declared events,
 # #1717 — no event is emitted without a corresponding declaration).
 _declared_events_list="$(awk \
     '/^  events:/{f=1; next} f && /^    - /{print $2; next} f{exit}' \
@@ -229,7 +229,7 @@ done < <(grep -oE '"acceptance\.gate\.[^"]*"' \
 
 # ── C14: SPEC-10 — manifest has no hooks.cleanup entry ───────────────────────
 # spec-acceptance holds no live resources; when teardown dispatches the cleanup
-# hook, plugin_hook_call emits plugin.cleanup.absent and returns 0 (ADR-056,
+# hook, plugin_hook_call emits plugin.cleanup.absent and returns 0 (ADR-054,
 # #1829). The absence of hooks.cleanup is intentional — asserting it prevents
 # an accidental addition from silently breaking the teardown contract.
 # #2372: the check runs inside test; test's own hooks are its own business.

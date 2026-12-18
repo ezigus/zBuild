@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Tests: ADR-036 (#922) — Level-2 baseline negative control: the exit codes and
+# Tests: ADR-069 (#922) — Level-2 baseline negative control: the exit codes and
 # signals a TESTFILE can end with (a timer, SIGKILL, SIGTERM ignored), and the
-# log scan's runner gate. Split from acceptance-negctl-test.sh (ADR-076).
+# log scan's runner gate. Split from acceptance-negctl-test.sh (ADR-065).
 #
 set -euo pipefail
 

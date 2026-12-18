@@ -65,7 +65,7 @@ _cycle_abort_reason_word() {
 # run may carry on, what still waits in _CYCLE_LAST_WAITS) | interrupted (it
 # could not go on: config, scope) | failed (it must not go on: a member that
 # stops the run, records that cannot be read) |
-# aborted (an abort word is recorded, ADR-025) — and _CYCLE_LAST_TERMINATED_REASON.
+# aborted (an abort word is recorded, ADR-021) — and _CYCLE_LAST_TERMINATED_REASON.
 # #2325: the outermost loop's round (ZBUILD_OUTER_ROUND) is cleared on EVERY way
 # out, not only the normal end, so no stage after the loop sees a stale round.
 # Called without `||` (bash ignores errexit inside a function called from an
@@ -102,7 +102,7 @@ _cycle_orchestrator_run_body() {
         { [[ $_ORCH_HAD_E -eq 1 ]] && set -e; return 1; }
     fi
 
-    # ADR-029 G2/G3 cross-iteration persistence (#844): capture the outer cycle's
+    # ADR-021 G2/G3 cross-iteration persistence (#844): capture the outer cycle's
     # ID before overwriting so we can detect nested re-entry below.
     local _parent_cid="${_CYCLE_TRAP_CYCLE_ID:-}"
     _CYCLE_TRAP_CYCLE_ID="$cycle_id"
@@ -118,12 +118,12 @@ _cycle_orchestrator_run_body() {
     _CYCLE_ITER_START_MS=()
     # #833: reset per-iter cycle-banner seq counters for this run.
     _CYCLE_IO_SEQ=()
-    # ADR-029 G2 (#810): reset baseline — may be overwritten immediately below
+    # ADR-021 G2 (#810): reset baseline — may be overwritten immediately below
     # if this is a nested re-entry (same cycle_id dispatched by outer iteration).
     _CYCLE_TIMEOUT_RUN=()
-    # ADR-029 G3 (#812): per-member max_turns base. Same lifecycle.
+    # ADR-021 G3 (#812): per-member max_turns base. Same lifecycle.
     _CYCLE_TURNS_BASE=()
-    # ADR-029 G2/G3 cross-iteration persistence (#844): nested re-entry restores
+    # ADR-021 G2/G3 cross-iteration persistence (#844): nested re-entry restores
     # accumulated counters so G2/G3 thresholds carry across outer-cycle iters.
     # Top-level entry clears stale persist state to prevent cross-run bleed.
     if [[ -n "$_parent_cid" && "$_parent_cid" != "$cycle_id" ]]; then
@@ -161,7 +161,7 @@ _cycle_orchestrator_run_body() {
         { _CYCLE_TRAP_CYCLE_ID=''; [[ $_ORCH_HAD_E -eq 1 ]] && set -e; return 1; }
     }
 
-    # ADR-006 §3.6 / #1805 (SPEC-7): on resume (_ZBUILD_RESUME_ACTIVE=true),
+    # ADR-021 §6.6 / #1805 (SPEC-7): on resume (_ZBUILD_RESUME_ACTIVE=true),
     # read the persisted current_iter so the cycle restarts the interrupted
     # iteration. Consume the flag immediately so nested cycles and subsequent
     # re-entries always start at 1. On a fresh run or nested-loop re-entry,
@@ -260,7 +260,7 @@ _cycle_orchestrator_run_body() {
             _CYCLE_IO_SEQ[$iter]="${_STAGE_IO_LAST_SEQ:-}"
         fi
 
-        # ADR-025 (Wave 15-B #684) pre-flight: check the sentinel before
+        # ADR-021 (Wave 15-B #684) pre-flight: check the sentinel before
         # starting each new cycle iteration so a SIGINT between iterations
         # is honored at the iter boundary (not buried until the next stage
         # boundary inside _cycle_iter_dispatch).
@@ -300,9 +300,9 @@ _cycle_orchestrator_run_body() {
         local _iter_rc=$?
         [[ $_ORCH_HAD_E -eq 1 ]] && set -e
         # The round stopped before every member ran (#1850: the word, not an rc).
-        #   failed      — ADR-013 blocking member: the runner
+        #   failed      — ADR-027 blocking member: the runner
         #                 emits pipeline.end status=failed. Reason already set.
-        #   aborted     — ADR-025: an abort word is recorded (a signal, a
+        #   aborted     — ADR-021: an abort word is recorded (a signal, a
         #                 cycle_abort from a nested loop, an unavailable model).
         #                 Never collapsed into config_invalid (#1860, #2111).
         #   interrupted — a nested loop that is blocked (#2271): structural, so
@@ -317,7 +317,7 @@ _cycle_orchestrator_run_body() {
                 interrupted) _CYCLE_LAST_OUTCOME="interrupted"
                              _CYCLE_LAST_TERMINATED_REASON="${_CYCLE_LAST_TERMINATED_REASON:-blocked}" ;;
                 *)           _CYCLE_LAST_OUTCOME="interrupted"
-                             # #1208: the ADR-029 G2 abandon was removed, so this
+                             # #1208: the ADR-021 G2 abandon was removed, so this
                              # path is the only writer of the reason here.
                              _CYCLE_LAST_TERMINATED_REASON="error" ;;
             esac
@@ -355,7 +355,7 @@ _cycle_orchestrator_run_body() {
         local term_outcome=""
         if [[ -n "${_CYCLE_STOP_RUN_MEMBER:-}" ]]; then
             _CYCLE_LAST_TERMINATED_REASON="out_of_tries:$_CYCLE_STOP_RUN_MEMBER"
-            # #2611 (ADR-064 §4): a member that stopped the run with its own
+            # #2611 (ADR-064 §3): a member that stopped the run with its own
             # reason is named with it; only a member out of its tries is that.
             if [[ -n "${_CYCLE_STOP_RUN_REASON:-}" ]]; then
                 _runner_stage_stop_word_v _CYCLE_LAST_TERMINATED_REASON "$_CYCLE_STOP_RUN_MEMBER" "$_CYCLE_STOP_RUN_REASON"

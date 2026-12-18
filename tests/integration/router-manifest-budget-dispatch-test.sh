@@ -9,7 +9,7 @@
 # So this file never sets it. It dispatches a fixture plugin through the real
 # plugin_hook_call and asserts that the budget the PLUGIN declared is what the
 # ROUTER resolved, inside the plugin's own process. Everything between —
-# engine-exported identity (ADR-054 §3), route.sh's manifest layer (ADR-017
+# engine-exported identity (ADR-054 §3), route.sh's manifest layer (ADR-003
 # §11), the manifest reader — is exercised, not stubbed.
 set -euo pipefail
 

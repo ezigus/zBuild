@@ -234,7 +234,7 @@ else
     assert_pass "no [computed] banner pair (preserves #587 removal)"
 fi
 
-# ─── #1769 (ADR-054 §6a): the run says when the call changed nothing, however
+# ─── #1769 (ADR-021 §4): the run says when the call changed nothing, however
 # the call ended — not only on done_sentinel. Each case calls the helper
 # directly, in its own shell, on a fresh repository.
 print_test_section "#1769: zero files changed, by end reason"

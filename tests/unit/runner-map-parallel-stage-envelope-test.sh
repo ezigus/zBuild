@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unit: core/pipeline/runner.sh — the map: stage envelope (ADR-047 §2)
+# Unit: core/pipeline/runner.sh — the map: stage envelope (ADR-054 §3)
 #
 # Verifies that the top-level dispatch loop in runner.sh emits stage.start /
 # stage.complete, exports ZBUILD_CURRENT_STAGE, and writes stage_statuses /
@@ -10,7 +10,7 @@
 # any pre-existing code, so all 10 fail at the merge-base baseline.
 #
 # SPECs (all CHANGE — absent at baseline):
-#   SPEC-1–5        the parallel: arm — gone with the parallel group (ADR-078 §6)
+#   SPEC-1–5        the parallel: arm — gone with the parallel group (ADR-021 §1)
 #   SPEC-6          map: arm emits stage.start
 #   SPEC-7          map: arm emits stage.complete
 #   SPEC-8          map: arm writes stage_statuses[id]=complete
@@ -27,7 +27,7 @@ RUNNER_SH="$REPO_ROOT/core/pipeline/runner.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "runner — map: stage envelope (ADR-047 §2)"
+print_test_header "runner — map: stage envelope (ADR-054 §3)"
 setup_test_env "runner-map-parallel-stage-envelope"
 # shellcheck source=../../tests/lib/engine-parts.sh
 source "$REPO_ROOT/tests/lib/engine-parts.sh"

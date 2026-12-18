@@ -13,7 +13,7 @@
 # would pass standalone while proving nothing. The repo's existing
 # sigint-aborts-pipeline-test.sh drives the same chain the same way: the child
 # returns 130, which is exactly what the kernel produces on Ctrl-C. Since #1850
-# (ADR-054 §4, ADR-025) a signal is a recorded WORD, not an rc, so the stage
+# (ADR-054 §4, ADR-021) a signal is a recorded WORD, not an rc, so the stage
 # also arms the abort sentinel (empty = sigint), as the runner's INT trap in
 # the process group would.
 #
@@ -146,7 +146,7 @@ _prep() {
 # Each case now names the stages whose cleanup must have run. The sets differ
 # by exit path because a stage only reaches release once it has been dispatched.
 #
-# ADR-062 §2: reclamation reads the process group recorded at DISPATCH, not the
+# ADR-059 §7: reclamation reads the process group recorded at DISPATCH, not the
 # completion status map, so a stage killed mid-flight IS reclaimable. SPEC-4 and
 # SPEC-5 therefore expect `build` as well as `intake` — build had demonstrably
 # started (it wrote BUILD_STARTED) before the signal landed. Before #2001 both
@@ -272,7 +272,7 @@ for _ in $(seq 1 50); do grep -q ':release' "$RELEASE_MARKER" 2>/dev/null && bre
 _assert_released "SPEC-4" intake build
 
 # ── SPEC-5: external hard kill (what an overrunning `timeout` produces) ──────
-# ADR-053 §2: assert on an observable event, never a wall-clock budget.
+# ADR-012: assert on an observable event, never a wall-clock budget.
 #
 # This case used to run the whole runner under `timeout 6`. Those 6 seconds had
 # to cover process startup, template resolution AND reaching the build stage —

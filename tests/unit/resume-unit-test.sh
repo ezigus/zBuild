@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: core/state/resume.sh — get_resume_recommendation, should_resume_from_stage
-# ADR-006 resume contract; issue #368.
+# ADR-021 resume contract; issue #368.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"

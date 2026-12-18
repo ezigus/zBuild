@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/design-writes-as-it-goes-test.sh — design writes its own output as
-# it goes and does not do build's job (#2376, ADR-067 §8 §9, ADR-050 §11).
+# it goes and does not do build's job (#2376, ADR-067 §2 §9, ADR-021).
 #
 # Why: in the #1801 and #1944 reruns (2026-10-13) design ran 61 then 31
 # minutes in both runs and wrote no design.md. On #1801 its notes were a
@@ -29,7 +29,7 @@ setup_test_env "design-writes-as-it-goes"
 
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=design
 # The model writes its records to the file its prompt names, then returns
 # MOCK_RC (124: its time ran out).

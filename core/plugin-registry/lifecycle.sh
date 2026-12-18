@@ -6,14 +6,14 @@
 # Split from registry.sh (#364). Owns the runtime dispatch path:
 # `plugin_hook_call` (sources plugin.sh in an isolated subshell, applies
 # pre-source tamper checks, calls the hook function, then verifies declared
-# outputs) and `scan_plugin_outputs` (ADR-001 fail-closed artifact-presence
+# outputs) and `scan_plugin_outputs` (ADR-054 fail-closed artifact-presence
 # scanner). Depends on yaml_get / verify_plugin_for_source from the other two
 # split modules — sourced together via the registry.sh facade.
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail.
 
 [[ -n "${_ZBUILD_REGISTRY_LIFECYCLE_LOADED:-}" ]] && return 0
 _ZBUILD_REGISTRY_LIFECYCLE_LOADED=1
-# A stage's file and the plugin it runs (ADR-078).
+# A stage's file and the plugin it runs (ADR-054).
 # shellcheck source=/dev/null
 declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/manifest-index.sh"
 
@@ -39,7 +39,7 @@ source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/scri
 source "${BASH_SOURCE[0]%/*}/output-format.sh"
 
 # ─── scan_plugin_outputs — fail-closed artifact-presence scanner (#288) ─────
-# ADR-001 §Fail-closed scanner contract:
+# ADR-054 §Fail-closed scanner contract:
 #   "If a plugin declares an output but no artifact exists at outputs[].path
 #    after run completes with exit 0, the engine emits a synthetic blocking
 #    finding."
@@ -66,12 +66,12 @@ scan_plugin_outputs() {
     # #2252: `probe` answers present-or-not with no events, findings or marker.
     local probe="${4:-}"
     local code="$plugin_dir/manifest.yaml" manifest=""
-    # ADR-078: the outputs are the stage's, in its stage file; none, nothing to scan.
+    # ADR-054: the outputs are the stage's, in its stage file; none, nothing to scan.
     _inputs_stage_manifest_v manifest "$stage" || return 0
 
     local plugin_id; yaml_get_v plugin_id "$code" "id" 2>/dev/null || true
     local kind; yaml_get_v kind "$code" "kind" 2>/dev/null || true
-    # ADR-047 §4 capability flag: build legitimately writes a zero-byte diff.patch
+    # ADR-054 §2 capability flag: build legitimately writes a zero-byte diff.patch
     # when a turn changed no code. The exemption is deliberately narrow — it never
     # covers a `primary: true` output, so a stage cannot mask an empty verdict
     # artifact (e.g. build-output.json) by declaring the flag in its own manifest.
@@ -86,14 +86,14 @@ scan_plugin_outputs() {
 
     # Pull outputs[].path entries from the manifest. yaml_get/yaml_get_list
     # don't model lists of objects, so grep the YAML directly. Format we
-    # support (per ADR-001):
+    # support (per ADR-054):
     #   outputs:
     #     - name: foo
     #       path: ${artifact_dir}/foo.json
     #       type: foo.json
     # #511 F2: respect `required: false` on outputs. Without this, the scanner
     # would flag a legitimately optional artifact as a fail-closed contract
-    # violation. (test_failures_summary was the original example; ADR-055 §9
+    # violation. (test_failures_summary was the original example; ADR-067 §8
     # since made it `required: true` — a summary is published on every terminal
     # verdict, so its absence IS a violation now.)
     local paths
@@ -166,7 +166,7 @@ scan_plugin_outputs() {
 zb_records_guard() {
     local _m="" _sd="${2%/*}" _zrg_bad="" _p _t _id="" _last=""
     [[ "${2:-}" == /* ]] && _inputs_stage_manifest_v _m "${3:-}" || return 0
-    # Keyed by stage, as write-boundary's: a map member is a stage of its own (ADR-078).
+    # Keyed by stage, as write-boundary's: a map member is a stage of its own (ADR-054).
     local _mk="$_sd/runtime/records-put-back.${3//[^A-Za-z0-9._-]/_}"
     [[ -e "$_mk" ]] && rm -f "$_mk"   # this try's alone
     output_format_problems_v _zrg_bad "$_m" "$_sd" "$_sd/artifacts" records
@@ -193,7 +193,7 @@ _lc_records_put_back() {
 }
 
 # _lc_contract_violated <stage> <plugin> <path> <absent|empty|not_standard_format> <state_dir>
-# ADR-001 §Fail-closed contract: emit plugin.contract.violated and write the
+# ADR-054 §Fail-closed contract: emit plugin.contract.violated and write the
 # marker runner_read_stage_disposition reads (#1809) to return broken. No
 # findings file (audit F26): the event and the broken try say it.
 _lc_contract_violated() {
@@ -238,7 +238,7 @@ source "$_ZB_LC_DIR/stage-stop.sh"
 # Source the plugin's plugin.sh and call a lifecycle hook by name.
 # Plugin functions are isolated by sub-shell to prevent namespace pollution.
 #
-# #2439 (ADR-054 §6a): a flow stage's run — one with a stage name and a job
+# #2439 (ADR-021 §4): a flow stage's run — one with a stage name and a job
 # folder — is run again while its outcome says retry and the template's
 # `retry:` allows (stage_retry_next). Every dispatch arm ends here, the map
 # arm's generated script included, so every stage gets the same retry. A stage

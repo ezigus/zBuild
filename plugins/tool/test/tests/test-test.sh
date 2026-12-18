@@ -209,7 +209,7 @@ export -f template_stage_io_dests template_stage_io_tail_lines template_stage_io
 # Wave 14-B / #675: delegate fd-3 setup + ZBUILD_STAGE_IO_FD=3 to the canonical
 # test-harness helper. Decouples the helper from inherited parent fd state so
 # the assertion holds whether the test file is invoked directly or under the
-# pipeline test stage (ADR-024 Layer 2).
+# pipeline test stage (ADR-058 Layer 2).
 _run_with_banner() {
     local banner_out="$1"; shift
     _run_with_banner_inner() { _test_run_inner "$@" 2>/dev/null; }
@@ -455,11 +455,11 @@ assert_eq "#548: verdict=pass (patch applied against clean HEAD)" "pass" "$verdi
 assert_eq "W12-C: diff_applied=false (deprecated)" "false" "$diff_applied12"
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# Tests T13-T17: ADR-034 / #846 — targeted test re-run helpers
+# Tests T13-T17: ADR-069 / #846 — targeted test re-run helpers
 # ═══════════════════════════════════════════════════════════════════════════════
 
 # (T13 … #2138 — the targeted runs, the red set, the v2 contract and the summary
-#  lines — are in test-targeted-test.sh, split to keep each file under 500 lines, ADR-076.)
+#  lines — are in test-targeted-test.sh, split to keep each file under 500 lines, ADR-065.)
 
 # ─── Teardown ────────────────────────────────────────────────────────────────
 _test_cleanup_hook() { cleanup_test_env; }

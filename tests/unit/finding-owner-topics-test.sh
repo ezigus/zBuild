@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/finding-owner-topics-test.sh — the test stage sends a failing test
-# to whoever owns it (#2454, ADR-071 §1 §2; #2556: through one output per topic,
+# to whoever owns it (#2454, ADR-067 §1 §2; #2556: through one output per topic,
 # no longer a topic a finding names of its own).
 #
 # Why: on #1805 (run 41452299475) test-author was handed 27 problems — 12

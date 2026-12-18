@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/design-asks-for-test.sh — whether a design names a changed file
-# (#2575, ADR-036). "Named" is generous: a file the design names anywhere is
+# (#2575, ADR-069). "Named" is generous: a file the design names anywhere is
 # asked for. Only a file it names nowhere is taken out, so a wrong "not asked"
 # never deletes real work.
 #

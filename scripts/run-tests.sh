@@ -39,7 +39,7 @@ if [[ "$_RT_FILE_TIMEOUT" != "0" ]]; then
 fi
 
 # Running one file (the time bound, failure reports, the checkout guard,
-# worker counts, serial pins): a companion file for the 500-line cap (ADR-076).
+# worker counts, serial pins): a companion file for the 500-line cap (ADR-065).
 # shellcheck source=./run-tests-files.sh
 source "$SCRIPT_DIR/run-tests-files.sh"
 
@@ -48,7 +48,7 @@ source "$SCRIPT_DIR/run-tests-files.sh"
 # same `unit: N/M passed` + `unit: FAIL <f>` format run_tier uses. This keeps the
 # build_test_cycle targeted re-run's output format identical to the full run, so
 # the test plugin's verdict parser and red-set extractor recognise it.
-# #2103 / ADR-024: no test may push to the checkout's real origin. A fixture
+# #2103 / ADR-058: no test may push to the checkout's real origin. A fixture
 # whose temp clone failed once ran `git push origin HEAD:master` from the real
 # worktree and created a branch on GitHub. git's url.<base>.pushInsteadOf
 # rewrites any push whose URL starts with the real origin URL onto a dead path,
@@ -65,7 +65,7 @@ if [[ -n "$_rt_origin_url" ]]; then
   export GIT_CONFIG_COUNT=$((_rt_gc_n + 1))
 fi
 
-# One plugin-discovery memo for the whole run (ADR-065 §3): every test file
+# One plugin-discovery memo for the whole run (ADR-065 §5): every test file
 # has its own data root, so each paid a full walk of the plugin tree before its
 # own memo existed. The memo is reused only while nothing it read is newer, so
 # sharing it is safe. A nested run (a test that runs this script) keeps its
@@ -192,7 +192,7 @@ fi
 export ZBUILD_RUN_TESTS_ACTIVE=1
 # #2131: no test may reach GitHub through the run-status comment sidecar. Set
 # HERE (not inherited): the dogfood's test stage re-enters through a scrubbed
-# fresh shell (ADR-024), so an outer value would be gone by the time a nested
+# fresh shell (ADR-058), so an outer value would be gone by the time a nested
 # runner read it. The #2107 lesson — a test once reached the real claude CLI.
 export ZBUILD_STATUS_COMMENT=0
 
@@ -237,7 +237,7 @@ if [[ -n "$_RT_COVERAGE_TRACE" ]]; then
 fi
 
 # Running a tier (the pool, its order, summaries, run_tier, the lint tier): a
-# companion file for the 500-line cap (ADR-076).
+# companion file for the 500-line cap (ADR-065).
 # shellcheck source=./run-tests-tiers.sh
 source "$SCRIPT_DIR/run-tests-tiers.sh"
 

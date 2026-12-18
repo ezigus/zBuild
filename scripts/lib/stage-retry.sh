@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/lib/stage-retry.sh — the engine runs a stage again (ADR-054 §6a,
+# scripts/lib/stage-retry.sh — the engine runs a stage again (ADR-021 §4,
 # amended 2026-10-31, #2439). The one retry there is: a stage never repeats a
 # model call itself, and every stage, however it is run, is run through
 # plugin_hook_call, which asks stage_retry_next after each try.
@@ -11,7 +11,7 @@
 
 [[ -n "${_ZBUILD_STAGE_RETRY_LOADED:-}" ]] && return 0
 _ZBUILD_STAGE_RETRY_LOADED=1
-# A stage's file and the plugin it runs (ADR-078).
+# A stage's file and the plugin it runs (ADR-054).
 # shellcheck source=/dev/null
 declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-index.sh"
 
@@ -83,7 +83,7 @@ stage_retry_next() {
     zb_dirname_v state_dir "$state_file"
     dispatch_rc_observation_v obs "$rc" 2>/dev/null || obs=""
     if declare -F _router_throttle_observed >/dev/null 2>&1 && _router_throttle_observed; then limited=1; fi
-    local _sr_sf=""; _inputs_stage_manifest_v _sr_sf "$stage" 2>/dev/null || _sr_sf=""   # ADR-078
+    local _sr_sf=""; _inputs_stage_manifest_v _sr_sf "$stage" 2>/dev/null || _sr_sf=""   # ADR-054
     runner_read_stage_disposition_v outcome "$state_dir" "$_sr_sf" "$stage" "$rc" \
         "$obs" "$limited" 2>/dev/null || outcome=""
     # Audit C2 (the design's retries): a try that finished is run again when a

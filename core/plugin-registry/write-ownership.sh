@@ -10,11 +10,11 @@
 #   2. Only a plugin declaring capabilities.writes_repository: true may edit
 #      the target repository: every tracked top-level entry is denied otherwise.
 # Both results come back in _LC_DENY_OUT (newline-separated paths); callers
-# run them in the PARENT shell — a memo filled in a subshell is lost (ADR-065 §3).
+# run them in the PARENT shell — a memo filled in a subshell is lost (ADR-065 §5).
 
 # _lc_other_outputs_deny <stage_file> <state_dir> — every OTHER stage's
 # declared outputs (in the stage files) and those of plugins no stage runs (in
-# their manifests, ADR-078 §2), resolved into this run's artifact dir, into
+# their manifests, ADR-054 §2), resolved into this run's artifact dir, into
 # _LC_DENY_OUT (newline-separated) (#2174). Read by the shell: it forks nothing.
 _LC_DENY_OUT=""
 _lc_other_outputs_deny() {
@@ -28,7 +28,7 @@ _lc_other_outputs_deny() {
     [[ -n "${ZBUILD_PLUGIN_DIR:-}" ]] && own_p="${ZBUILD_PLUGIN_DIR%/}/manifest.yaml"
     own="${own//\/\//\/}"; own_p="${own_p//\/\//\/}"
     # Every stage file, then every plugin manifest (a plugin no stage runs, such
-    # as pr-open, keeps its outputs there, ADR-078 §2), read by the shell from a
+    # as pr-open, keeps its outputs there, ADR-054 §2), read by the shell from a
     # glob: no index, no find, the same with the YAML cache off (ADR-065 §5).
     for f in "$root"/*.yaml "$proot"/*/*/manifest.yaml; do
         [[ -f "$f" ]] || continue

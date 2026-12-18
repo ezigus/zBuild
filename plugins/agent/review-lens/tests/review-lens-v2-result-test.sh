@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: plugins/agent/review-lens — ONE advisory review lens as an isolated LLM
-# stage (#1140 C1, ADR-040 §3). Each lens is its own first-class kind:agent stage:
+# stage (#1140 C1, ADR-069 §8). Each lens is its own first-class kind:agent stage:
 # one isolated, redacted route_to_model call writes a normalized lens-<name>.json.
 # Advisory only: a failed/unparseable/redaction-refused lens degrades to empty and
 # the stage STILL returns 0 (never blocks merge).
@@ -50,7 +50,7 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     fi
     return 0
 }
-# ADR-043: redaction is owned by route_to_model (fully mocked above), so the
+# ADR-004: redaction is owned by route_to_model (fully mocked above), so the
 # plugin never calls apply_scope_redaction — no redaction stub is needed here.
 
 artifact_dir="$TEST_TEMP_DIR/artifacts"
@@ -191,7 +191,7 @@ assert_eq "[SPEC-3] outcome == unusable on unparseable reply (#2187)" \
     "unusable" "$(jq -r '.outcome // empty' "$out_1840_s3")"
 
 # ─── SPEC-4 [change]: an answer followed by prose is not lost ───────────────
-# #2679: the one record parser (ADR-077 §8) takes record, field and carried-on
+# #2679: the one record parser (ADR-067 §5) takes record, field and carried-on
 # lines only; prose after them (a sign-off, a note) is a problem the lens is
 # asked about again, at once, and its corrected answer is read — the findings
 # are not lost (#1840 was the same, for the JSON it used to give).
@@ -224,7 +224,7 @@ assert_eq "[SPEC-4] recovered lens result has valid findings array (1 finding)" 
 assert_eq "[SPEC-4] ...the prose is in no field" "nit — ACCEPTED IF: the change no longer does this" \
     "$(jq -r '.records[0].text // empty' "$out_1840_s4" 2>/dev/null)"
 
-# ─── SPEC-5 [change]: ADR-063 budget guidance in prompt when max_turns > 0 ────
+# ─── SPEC-5 [change]: ADR-021 budget guidance in prompt when max_turns > 0 ────
 # Shadow _route_resolve_max_turns so the budget block fires regardless of manifest.
 # Save original so it can be restored after this test — unset-f would destroy the
 # plugin.sh definition, causing SPEC-6 Part 2 to fail with "command not found".
@@ -274,7 +274,7 @@ _1840_prev_stage="${ZBUILD_CURRENT_STAGE:-__UNSET__}"
 _1840_prev_rt="${ZBUILD_ROUTER_TIMEOUT:-__UNSET__}"
 _1840_prev_rm="${ZBUILD_ROUTER_MAX_TURNS:-__UNSET__}"
 export ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
-# A lens stage, with no template loaded: its knobs come from its stage file (ADR-078)
+# A lens stage, with no template loaded: its knobs come from its stage file (ADR-054)
 export ZBUILD_CURRENT_STAGE="lens-security"
 unset ZBUILD_ROUTER_TIMEOUT 2>/dev/null || true
 unset ZBUILD_ROUTER_MAX_TURNS 2>/dev/null || true

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/record-writer-checks-test.sh — a stage's writing call cannot make
 # its own records look judged, and an edit is held as a creation is (#2678,
-# ADR-077 §3 §8; review on the consistency PR, red-team and correctness lenses).
+# ADR-077 §5 §8; review on the consistency PR, red-team and correctness lenses).
 #
 # Why: a check counts a record judged when a holds note stands on its latest
 # change (rec_held), and design and test-author count only the findings of the
@@ -23,7 +23,7 @@
 #             the change, the reply's earlier fields too), for the stage's hold
 #             to check as it checks a new record
 # W5 [change] a line holding a control character (a tab aside) is a problem
-# W6 [change] (decided with the user 2026-12-07: as on main, ADR-072 §5) a
+# W6 [change] (decided with the user 2026-12-07: as on main, ADR-067 §7) a
 #             writing call answers a finding its own check raised — fixed, wrong
 #             or not mine, saying why — kept as an answer in its own file; the
 #             answer closes nothing; any finding of its own, whichever check

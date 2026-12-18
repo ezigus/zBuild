@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/design-behaviour-not-tests-test.sh — design writes what the code
-# must do, never "write a test" (#2586 R1; ADR-073, ADR-071 §1).
+# must do, never "write a test" (#2586 R1; ADR-069, ADR-067 §1).
 #
 # Why: on #2532 run 45017980554 the issue asked for a guard test. Design's
 # check refused the SPEC's [no-code] because no guard existed yet, so design
@@ -42,7 +42,7 @@ source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="design-behaviour-not-tests" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
-export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 
 # ── BT1: design's own prompt ─────────────────────────────────────────────────
@@ -55,8 +55,8 @@ printf 'scope: all\n' > "$ST/scope-manifest.md"
 ( export ZBUILD_REPO_ROOT="$D"
   _design_stage_run_inner "$ST/scope-manifest.md" "$AD" ) >/dev/null 2>&1
 _dp="$(_flat "$(cat "$_DP" 2>/dev/null)")"
-# #2629 (ADR-075 §2): build's changed files are traced to the steps' areas by name.
-# #2655 (ADR-073 §5): an area is one file — never a folder, which design refuses.
+# #2629 (ADR-069 §3): build's changed files are traced to the steps' areas by name.
+# #2655 (ADR-069 §3): an area is one file — never a folder, which design refuses.
 assert_contains "[BT1] design's prompt: an area is one file's path, never a folder or a pattern" "$_dp" \
     "An area is one file's path from the repository root: never a folder, a pattern, or anything around it."
 assert_contains "[BT1] design's prompt: a test the issue asks for is the behaviour it proves" "$_dp" \

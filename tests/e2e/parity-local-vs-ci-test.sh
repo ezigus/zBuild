@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: CI/CLI parity — pipeline core produces identical output regardless of GITHUB_ACTIONS env
-# ADR-010: zbuild behavior is environmentally agnostic for the pipeline core
+# ADR-023: zbuild behavior is environmentally agnostic for the pipeline core
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -9,7 +9,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 source "$REPO_ROOT/tests/lib/golden.sh"
 
-print_test_header "CI/CLI parity — engine behavior is environmentally agnostic (ADR-010)"
+print_test_header "CI/CLI parity — engine behavior is environmentally agnostic (ADR-023)"
 setup_test_env "parity-local-vs-ci"
 
 FIXTURE="$REPO_ROOT/tests/golden/parity/run-fixture.sh"
@@ -81,7 +81,7 @@ fi
 # ─── Issue #305 (Δ-5): depth — diff full state.json + artifact tree ───────────
 # Until now, parity only diffed status + stage_statuses + event types. That
 # misses divergence in routing decisions, scope hashes, plugin state, or
-# artifact contents. ADR-010 implies stronger equivalence than event presence.
+# artifact contents. ADR-023 implies stronger equivalence than event presence.
 
 # Normalize state.json: sort keys, redact run-instance fields that legitimately
 # vary across runs (updated_at timestamp; run_id is already fixed by fixture).

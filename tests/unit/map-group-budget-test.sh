@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests: a map group's time budget in the shipped templates (ADR-063 §3
-# amendment, ADR-047 §2).
+# Tests: a map group's time budget in the shipped templates (ADR-021
+# amendment, ADR-054 §3).
 #
 # Why: on #1801 and #1944 (2026-10-28) five of six review lenses were stopped
 # by their 300 s per-call limit before they finished: a lens reads the change,
@@ -21,7 +21,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "a map group's time budget fits its members (ADR-063, ADR-047)"
+print_test_header "a map group's time budget fits its members (ADR-021, ADR-054)"
 setup_test_env "map-group-budget"
 
 # shellcheck source=../../core/pipeline/template.sh

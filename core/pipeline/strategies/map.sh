@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/strategies/map.sh — a map runs the stages it lists at once
-# (ADR-078; was ADR-047's one plugin over a list of values). A map is a
+# (ADR-054; was ADR-054's one plugin over a list of values). A map is a
 # mechanism, not a stage: each stage it lists runs as itself, through the code
 # its stage file names.
 # Sourced library: inherits caller's pipefail; do not add set -euo pipefail here.
@@ -50,7 +50,7 @@ _strategy_map_resolve_max() {
 #                      orch_shutdown at the end.
 #   gid              — the map's name in the template (not a stage)
 #   stages           — newline-delimited stages it lists, each run as itself
-#                      through the plugin its stage file names (ADR-078)
+#                      through the plugin its stage file names (ADR-054)
 #   max_parallel     — concurrency cap (issue #1312): "auto"/empty = CPU-based cap;
 #                      integer = explicit cap, enforced by a FIFO-pool batch loop.
 #   on_member_error  — "collect" (default) or "continue" (issue #1312).
@@ -118,7 +118,7 @@ _strategy_run_map() {
         return 0
     fi
 
-    # #1312: resolve the concurrency cap (mirrors ADR-039 FIFO pool).
+    # #1312: resolve the concurrency cap (mirrors ADR-021 FIFO pool).
     local max_parallel
     max_parallel="$(_strategy_map_resolve_max "$max_raw")"
 
@@ -138,7 +138,7 @@ _strategy_run_map() {
         _unit_seen[$element]=1
     done
 
-    # Each listed stage runs the plugin its own stage file names (ADR-078); one
+    # Each listed stage runs the plugin its own stage file names (ADR-054); one
     # that cannot is named, and the map does not start.
     local -a wu_list=() plugin_list=() elem_list=()
     local plugin_dir wu _u_label
@@ -164,14 +164,14 @@ _strategy_run_map() {
         elem_list+=("$element")
     done
 
-    # #1312: FIFO-pool batch dispatch — respects max_parallel cap (ADR-039 model).
+    # #1312: FIFO-pool batch dispatch — respects max_parallel cap (ADR-021 model).
     # Dispatch up to max_parallel work units per batch; collect before advancing.
     # This enforces the concurrency cap via the orch backend's own pool machinery.
     # Each batch uses a sub-pool so collect drains only the in-flight batch.
     # on_member_error=continue: all batches run regardless of prior batch failures.
     local total_wu="${#wu_list[@]}"
     local batch_start=0 batch_seq=0
-    # #2611 (ADR-063, #2517): the group waits the stage limit, the call grace
+    # #2611 (ADR-021, #2517): the group waits the stage limit, the call grace
     # plugin_hook_call gives it, and a margin for that watchdog's TERM-then-KILL:
     # each member's own limits stop it first, and it records how it ended.
     local _map_wait _map_grace="${ZBUILD_CALL_GRACE_S:-300}"

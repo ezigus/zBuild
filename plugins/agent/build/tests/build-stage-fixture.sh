@@ -3,7 +3,7 @@
 # tests share: the repository, the prompt-capturing loop, design's records.
 # Sourced by build-test.sh, build-numstat-test.sh, build-scratch-test.sh and
 # build-stage-run-test.sh after their setup_test_env (split from one file to
-# keep each under 500 lines, ADR-076). Not a test of its own.
+# keep each under 500 lines, ADR-065). Not a test of its own.
 # shellcheck disable=SC2034,SC2154  # the variables this file and build-stage-fixture.sh share: set in one, read in the other
 
 # #1921 follow-up: reserved test identity (zb_test_issue). These were real
@@ -22,7 +22,7 @@ export ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
 export ZBUILD_ISSUE="$_ZB_ID"
 
 PLUGIN_DIR="$REPO_ROOT/plugins/agent/build"
-export ZBUILD_CURRENT_STAGE=build   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=build   # the stage its code runs as (ADR-054)
 
 # shellcheck source=../../../../plugins/agent/build/plugin.sh
 source "$PLUGIN_DIR/plugin.sh"
@@ -119,7 +119,7 @@ OUT_SUMMARY_PROMPT="$ARTIFACT_DIR_PROMPT/build-output.json"
 # Configure mock to edit fixtures/build-test-dummy.txt inside the repo.
 REPO_PROMPT="$(setup_build_repo "repo_prompt")"
 export ZBUILD_REPO_ROOT="$REPO_PROMPT"
-# #661 / ADR-020 amendment: build's diff.patch is now the cumulative
+# #661 / ADR-077 amendment: build's diff.patch is now the cumulative
 # baseline→HEAD delta. Set ZBUILD_STATE_DIR + write intake-baseline-ref.txt
 # pinned to the seed SHA so post-commit `git diff $baseline..HEAD` returns
 # the dummy file the mock loop adds (rather than empty `git diff HEAD`).

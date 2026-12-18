@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: a lens finding that cannot be checked costs only itself (#2598 R2,
-# ADR-038, ADR-072 §3). #2532 run 45231040380: red-team's 8 findings were all
+# ADR-069, ADR-067 §6). #2532 run 45231040380: red-team's 8 findings were all
 # dropped, and the run stopped, for one finding whose quote was not in its file.
 #
 #   U1 [change]: a finding whose quote is not found is asked about again (#2679:

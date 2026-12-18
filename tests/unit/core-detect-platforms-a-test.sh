@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: core/detect/platforms.sh — Platform detection engine (ADR-009) — Part A
+# Tests: core/detect/platforms.sh — Platform detection engine (ADR-011) — Part A
 # Covers (tests 1-12): basic platform detection, indicator files, platforms.json
 #         written to state dir, idempotency, override file, and detect.signals
 #         from manifest (issues #195).
@@ -13,7 +13,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "core/detect/platforms — platform detection engine Part A (ADR-009, tests 1-12)"
+print_test_header "core/detect/platforms — platform detection engine Part A (ADR-011, tests 1-12)"
 
 setup_test_env "detect-platforms-a"
 

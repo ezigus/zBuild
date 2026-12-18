@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/test-author/plugin.sh — authors acceptance assertions from the
-# SPEC, before build implements against them (#2022, ADR-036, ADR-054).
+# SPEC, before build implements against them (#2022, ADR-069, ADR-054).
 #
 # Kind: agent  Tier: T2 (config.tier_default)
 # Sourced library: no set -euo pipefail.
@@ -56,7 +56,7 @@ source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/lib/before-run.sh"
 # #2575 (ADR-069): an assertion that names no SPEC and tests what none asks for.
 # shellcheck source=./lib/unasked.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/lib/unasked.sh"
-# #2571 (ADR-069 §12): what is unclear to test-author is the design's.
+# #2571 (ADR-069 §3): what is unclear to test-author is the design's.
 # shellcheck source=../../../scripts/lib/unclear.sh
 source "$_TA_ROOT/scripts/lib/unclear.sh"
 # #2571: split from this file to keep it under 500 lines.
@@ -70,7 +70,7 @@ _ta_emit() { declare -f eb_emit_event >/dev/null 2>&1 && eb_emit_event "$@" || t
 
 # _ta_drop_stale_tags <design_records> <repo_root> — strip the tags whose id is not
 # in this contract (#2174), left over from an earlier design of the same issue —
-# only on lines this branch added (#2520, ADR-069 §11). A line the default
+# only on lines this branch added (#2520, ADR-069 §3). A line the default
 # branch already has is another piece of work's, whatever tag it holds: on #1805
 # run 42817975218 the step stripped 13 tags of sample text from five engine
 # tests the issue never wrote. A tag is [<id>], or this issue's old
@@ -121,7 +121,7 @@ _ta_drop_stale_tags() {
     return 0
 }
 
-# #2574 (ADR-068 §5): the code its findings' ids take (TAFND).
+# #2574 (ADR-068 §1): the code its findings' ids take (TAFND).
 _TA_MANIFEST=""; zb_stage_file_v _TA_MANIFEST; _TA_FCODE=""; zb_finding_code_v _TA_FCODE "$_TA_MANIFEST"
 
 # ─── test_author_run <stage_id> <state_file> [resolved_inputs] ───────────────
@@ -165,7 +165,7 @@ test_author_run() {
         [[ -n "$sid" ]] || continue
         local _st="" _txt="" _tfs
         _acceptance_spec_line "$_ta_blk" "$sid" && _st="$_ACC_SPEC_STATUS"
-        # #2525 (ADR-069 §6): a doc has no test; issue-acceptance reads it.
+        # #2525 (ADR-069 §4): a doc has no test; issue-acceptance reads it.
         [[ "$_st" == "doc" ]] && continue
         # #2517 (ADR-069): a done requirement gets a test too — it proves the
         # finished change still does what the old code did.
@@ -220,7 +220,7 @@ EXISTING CHECKS THIS CHANGE MAKES WRONG — these assertions exist already and a
 ${sup_block}"
     fi
 
-    # ADR-071 §1 (2026-11-14): which tests, in which files and how is this
+    # ADR-067 §1 (2026-11-14): which tests, in which files and how is this
     # stage's, not the design's — it is shown the issue, which may name them.
     local issue_section="" terms_section="" _ta_terms="" _ta_req="" _ta_ir="" _ta_issue _ta_d="${artifact_dir:-${artifacts_dir:-${art:-}}}"
     _ta_issue="$(earlier_issue_text "$_ta_d" "${state_dir:-}" 2>/dev/null || true)"
@@ -228,7 +228,7 @@ ${sup_block}"
 THE ISSUE (what was asked for — where it names the files a requirement's tests go in, put them there):
 ${_ta_issue}
 "
-    # #2555 (ADR-070): the issue's terms, word for word, as intake copied them (its result).
+    # #2555 (ADR-069): the issue's terms, word for word, as intake copied them (its result).
     earlier_requirements_pair_v _ta_req _ta_ir "$_ta_d" "${state_dir:-}" 2>/dev/null
     acceptance_terms_v _ta_terms "$_ta_ir"
     [[ -n "$_ta_terms" ]] && terms_section="
@@ -236,12 +236,12 @@ TERMS (what the issue says each of these words means, and only this):
 ${_ta_terms}
 "
 
-    # #2579 (ADR-072 §4): a SPEC that changed since its check last judged it.
+    # #2579 (ADR-067 §7): a SPEC that changed since its check last judged it.
     local _ta_chg=""; [[ -n "$_ta_need" ]] && declare -F _ta_changed_specs_v >/dev/null 2>&1 && _ta_changed_specs_v _ta_chg "$art" "$_ta_blk" $_ta_need
     # #2445: what is already written, found by script, not re-read by the model.
     local written_block; written_block="$(_ta_written_list "$design" "$repo" "$_ta_need")"
 
-    # #2507 (ADR-072 §2): the existing code is read in the copy of the code from
+    # #2507 (ADR-067 §7): the existing code is read in the copy of the code from
     # before this change — on a rerun the working copy already holds the
     # branch's new code, and a test written from it describes that code. The
     # call's hook refuses its reads of code in the working copy.
@@ -257,7 +257,7 @@ The commit this branch started from is a copy at ${_ta_base}. When a test needs 
     local _ta_reply_file="${ZBUILD_STAGE_SCRATCH:-$art}/test-author-reply.txt" _ta_rec_ask=""
     : > "$_ta_reply_file" 2>/dev/null || true
     _ta_records_instructions_v _ta_rec_ask "$_ta_reply_file"
-    # #2308: the stage's own text in three parts (ADR-067 §8).
+    # #2308: the stage's own text in three parts (ADR-067 §2).
     # The example is a SPEC of this contract: its ids are design's (#2678).
     local _spec_tag1; _spec_tag1="$(acceptance_spec_tag "${_ta_need%% *}")"
     local _ta_globs; zb_test_path_globs_v _ta_globs "$repo"
@@ -329,12 +329,12 @@ EOF
             "no router available to author assertions" "$n"
         return 1
     fi
-    # #2439 (ADR-054 §6a): one model call per try. A call that does not finish
+    # #2439 (ADR-021 §4): one model call per try. A call that does not finish
     # ends the try with its reason, and what it wrote is committed for the
     # engine's next try (the template's retry:). #2460: the engine owns every
     # retry — this stage never calls its model again within a try.
     local _ta_sums_before; _ta_testfile_sums_v _ta_sums_before "$design" "$repo"
-    # ADR-067 §8: the stage's three parts and the engine's blocks — its budget
+    # ADR-067 §2: the stage's three parts and the engine's blocks — its budget
     # and notes file among the engine's rules — in the one prompt order.
     local _composed
     if ! _composed="$(stage_prompt_compose_parts "$prompt")"; then
@@ -368,7 +368,7 @@ EOF
     fi
 
     if [[ "$_end" != "done_sentinel" ]]; then
-        # ADR-054 §6: this stage only says HOW it stopped; the one mapping from
+        # ADR-054 §5: this stage only says HOW it stopped; the one mapping from
         # a router reason to its word decides which (#2187). A call that ended
         # without saying it is done is `unusable`.
         local _reason="$_end" _disp="" _v=""
@@ -425,7 +425,7 @@ EOF
     # #2445: the changed test files, run by script on the code from before this
     # change; what it finds is a finding like the check's.
     _ta_before_run "$design" "$repo" "$_ta_sums_before"
-    # #2554 (ADR-036): a tag names one SPEC, one a line.
+    # #2554 (ADR-069): a tag names one SPEC, one a line.
     _ta_tag_shape "$design" "$repo"
     # #2678: its test records first (each file's digest), then its check call —
     # its validator — on those it has not judged since their latest change.
@@ -438,9 +438,9 @@ EOF
             "the check that each assertion tests its SPEC could not be run ($_TA_CHECK_OUTCOME)" "$n"
         return 0
     fi
-    # #2467 (ADR-073 §6): a SPEC no test can prove is design's to rewrite. The
+    # #2467 (ADR-069 §4): a SPEC no test can prove is design's to rewrite. The
     # tries cannot fix it, so the try fails and ends the loop's round: the loop
-    # goes round to design, handed the finding (#2474, ADR-068 §3).
+    # goes round to design, handed the finding (#2474, ADR-021 §2).
     # #2470: each such SPEC is one finding, shown whole, the line no test can
     # prove marked [FIX IN DESIGN: …].
     if [[ -n "${_TA_CHECK_UNTESTABLE:-}" ]]; then
@@ -453,9 +453,9 @@ EOF
     local -a _TA_CORR_FINDINGS=()
     _TA_CORR_FINDINGS+=(${_TA_BEFORE_FINDINGS[@]+"${_TA_BEFORE_FINDINGS[@]}"})
     _TA_CORR_FINDINGS+=(${_TA_TAG_FINDINGS[@]+"${_TA_TAG_FINDINGS[@]}"})
-    # #2460 (ADR-054 §6a): what its own check found ends the try `unusable`,
+    # #2460 (ADR-021 §4): what its own check found ends the try `unusable`,
     # the findings in its result: the engine runs test-author again, and the
-    # next try is shown them under Previous work — as design is (ADR-068 §10).
+    # next try is shown them under Previous work — as design is (ADR-069 §3).
     if [[ ${#_TA_CORR_FINDINGS[@]} -gt 0 || ${_TA_CHECK_OPEN:-0} -gt 0 ]]; then
         _ta_emit "test_author.checks.failed" "findings=$(( ${#_TA_CORR_FINDINGS[@]} + ${_TA_CHECK_OPEN:-0} ))"
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"

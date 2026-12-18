@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Tests (#2189 part C): engine setup reads what stages REPORTED, never plan.json
-# or design.md by path, and never a role name (ADR-055 §1, ADR-050 §1).
+# or design.md by path, and never a role name (ADR-067 §1, ADR-021 §7).
 #
 # SPEC-1 [change]: the member report carries owned_files and wiring_files when
 #   the result declares them. #2508: never scope_files — no stage widens a file
-#   list for build (ADR-030 §8).
+#   list for build (ADR-069 §5).
 # SPEC-2 [change]: each dispatch's report is merged into the run's record
 #   (artifacts/stage-reports.json): wiring files unioned, owned files kept per
 #   reporting stage; a scope_files field is not recorded (#2508).
@@ -22,7 +22,7 @@
 #             alive is never broken, however long it holds; a dead one's is
 # SPEC-8 [change]: the group dispatch boundary records its report — the
 #   cycle's here; a map's in its summary, map-members-reported MR8 (the parallel
-#   group's went with it, ADR-078 §6) — so a stage's
+#   group's went with it, ADR-021 §1) — so a stage's
 #   report is not dropped by the kind of group it ran in. (The linear leaf path runs only for a template with no groups; no
 #   shipped template is one, and reading a report there costs ~30 forks per run
 #   against the ADR-065 budget.)

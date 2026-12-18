@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/problem-list-join-test.sh — a check's list of problems reaches the
-# model as written (#2598 R4, ADR-072 §3).
+# model as written (#2598 R4, ADR-067 §6).
 #
 # #2532 run 45231040380: the red-team lens quoted `… macos ;;\n' > …`. Its
 # check joined the problems with `;` and then put a space after every `;` —

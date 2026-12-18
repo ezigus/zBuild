@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/engine-blocks-shared-only-test.sh — the engine's prompt blocks hold
-# only what every stage shares (#2363, ADR-067 §8).
+# only what every stage shares (#2363, ADR-067 §2).
 #
 # Why: #1801's plan prompt was 52.7 KB. The engine told every stage to "read the
 # files you need", repeated the same 46-file list under each earlier stage, gave
@@ -160,7 +160,7 @@ if grep -qF "open the code that writes it" <<< "$_rules"; then
 else
     assert_pass "[B4] the engine's rules carry no rule about writing code"
 fi
-# test-author reads no implementation (ADR-067 §8, amended 2026-10-26): it makes
+# test-author reads no implementation (ADR-067 §2, amended 2026-10-26): it makes
 # such data the way the existing tests and test helpers already do.
 for _st in build:"open the code that writes it" review-lens:"open the code that writes it" \
            test-author:"Find how the existing tests and test helpers already make it"; do

@@ -254,7 +254,7 @@ jq -n \
     }' > "$INT_STATE_FILE"
 
 # Pre-write intake's primary artifact so the SPEC-2 fail-closed stale-artifact
-# check (ADR-006 §3.6, added in #1805) does not abort the resume when the
+# check (ADR-021 §6.6, added in #1805) does not abort the resume when the
 # state branch has no artifact (this test predates artifact rehydration).
 mkdir -p "$INT_STATE_DIR/artifacts"
 printf '{"output":1,"outcome":"pass","reason":"stub"}' \

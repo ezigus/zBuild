@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/integration/stage-time-limit-test.sh — the engine stops a stage that
-# runs past its time limit (ADR-054, ADR-063).
+# runs past its time limit (ADR-054, ADR-021).
 #
 # Why: the per-call limit (router.timeout_s) bounds one model call, but nothing
 # bounded a stage: a stage that loops, or a script that hangs, ran forever. The
@@ -16,7 +16,7 @@
 # S3 [change] the limit is the stage's `timeout_s:`, or 900 seconds when unset
 # S4 [change] the shipped templates give the long stages room: build 3600,
 #             test 2700, design 1500, test-author 2700 (#2460: one call per try; #2372: the acceptance
-#             check runs inside test; ADR-068 §10: design is one call and its
+#             check runs inside test; ADR-069 §3: design is one call and its
 #             coverage call per run)
 #             (simple.yaml)
 # S5 [change] the stage is told its whole-stage limit in its rules
@@ -38,7 +38,7 @@ source "$REPO_ROOT/core/pipeline/verdict.sh"
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 print_test_header "the engine stops a stage past its time limit"
 setup_test_env "stage-time-limit"
-# The kill under test comes at the limit: no call grace (#2517, ADR-063).
+# The kill under test comes at the limit: no call grace (#2517, ADR-021).
 export ZBUILD_CALL_GRACE_S=0
 
 export ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"

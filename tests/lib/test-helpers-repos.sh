@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/lib/test-helpers-repos.sh — temporary git repositories, template overlays, mock cycle stages and run-state helpers: a part of
 # tests/lib/test-helpers.sh, which sources it (split to keep each file under 500
-# lines, ADR-076). Not sourced on its own.
+# lines, ADR-065). Not sourced on its own.
 
 # ─── setup_git_temp_repo ─────────────────────────────────────────────────────
 # Creates a real, minimal git repo under $TEST_TEMP_DIR/<name> with one
@@ -17,7 +17,7 @@ setup_git_temp_repo() {
     local repo="$TEST_TEMP_DIR/$name"
     mkdir -p "$repo" 2>/dev/null || return 1
     (
-        # #2103 / ADR-024: the cd MUST be fatal. `set -e` is inert inside this
+        # #2103 / ADR-058: the cd MUST be fatal. `set -e` is inert inside this
         # subshell because its status is tested by `|| return 1` below, so a
         # failed cd would otherwise run every git command in the CALLER'S
         # checkout — which is exactly what committed seed.txt into a real
@@ -105,7 +105,7 @@ setup_git_master_origin() {
 
 # ── install_template_overlay (#1270) ─────────────────────────────────────────
 # Copy one or more template fixtures into a repo's per-repo override dir
-# (<repo>/.zbuild/templates/<id>.yaml), the generic ADR-016 overlay seam. A test
+# (<repo>/.zbuild/templates/<id>.yaml), the generic ADR-027 overlay seam. A test
 # that then runs the engine with CWD = <repo> resolves the fixture WITHOUT any
 # env var and WITHOUT writing into the tracked config/templates/ — the overlay
 # lives entirely inside the test's temp repo (reaped by the master EXIT/INT/TERM
@@ -113,7 +113,7 @@ setup_git_master_origin() {
 # no ambient env, no global state; hermeticity comes from CWD isolation.
 #
 # Each fixture is a `.zbuild/templates/` overlay, so it MUST carry `extends: <id>`
-# (ADR-016). The shipped base it extends (usually `simple`) is read from the
+# (ADR-027). The shipped base it extends (usually `simple`) is read from the
 # engine tree unchanged — only the overlay id needs a fixture.
 #
 # Usage: install_template_overlay <repo> <id> [<id> ...]
@@ -331,7 +331,7 @@ zb_test_test_run_output() {
 }
 
 # zb_test_coverage_ok <prompt> — design's coverage check answering that it
-# finds nothing (#2464, ADR-072 §3): every requirement it is asked about
+# finds nothing (#2464, ADR-067 §6): every requirement it is asked about
 # covered, and every SPEC it is shown in full ok — one line each (#2470) —
 # read off the prompt it was asked, as the real judge reads them.
 zb_test_coverage_ok() {
@@ -393,14 +393,14 @@ zb_test_check_ok() {
 # zb_test_prompt_write_path <prompt text> — the file a stage's prompt tells its
 # model to write: the path on the line after "EXACT absolute path:". A fake
 # model writes there, as the real one does, so a test never assumes which file
-# the stage hands its model (ADR-068 §8: design's is its working copy).
+# the stage hands its model (ADR-067 §1: design's is its working copy).
 zb_test_prompt_write_path() {
     awk '/EXACT absolute path:/ { getline; sub(/^[[:space:]]+/, ""); print; exit }' <<< "${1-}"
 }
 
 # zb_test_lens_jobs <lens>... — a job text and a lens stage for each made-up
 # lens a test runs, beside the shipped ones (#2548: a lens with no job reviews
-# nothing; #2679: nor one with no prefix; ADR-078: each lens is a stage,
+# nothing; #2679: nor one with no prefix; ADR-054: each lens is a stage,
 # lens-<lens>, in the test's stages root). Points the review-lens job folder at
 # a copy in the test's temp dir.
 zb_test_lens_jobs() {

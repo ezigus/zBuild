@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/checks-accepted-if-test.sh — every check's refusal says what would
 # be accepted, in the check's own words, and the engine writes no advice of its
-# own (#2569 R2 R3, ADR-072 §3, ADR-073 §5, ADR-038).
+# own (#2569 R2 R3, ADR-067 §6, ADR-069 §3, ADR-069).
 #
 # Why: on #1764 run 44530053809 design's check refused a step with "make the
 # step agree with the issue" — advice the engine adds from a fixed menu, as it

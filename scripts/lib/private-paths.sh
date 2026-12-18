@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/private-paths.sh — the paths no stage sees, reads or writes
-# (#2379, ADR-043, ADR-058).
+# (#2379, ADR-004, ADR-058).
 #
 # The list is the engine's own (config/private-paths.txt), plus what the
 # template (`private_paths:`) and the repository (`.zbuild/private-paths`) add.

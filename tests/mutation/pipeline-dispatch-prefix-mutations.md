@@ -1,5 +1,5 @@
 ## File
-`scripts/lib/stages-root.sh` — a stage file's `runs:` must name a plugin id **exactly** (ADR-078 §3). Prefix matching would hand a stage the wrong plugin's code when ids overlap (e.g. `runs: intak` reaching `intake`).
+`scripts/lib/stages-root.sh` — a stage file's `runs:` must name a plugin id **exactly** (ADR-027 §2). Prefix matching would hand a stage the wrong plugin's code when ids overlap (e.g. `runs: intak` reaching `intake`).
 
 ## Mutation
 Loosen the exact `[[ "$_id" == "$_r" ]]` comparison in `zb_manifest_code_dir_v` to a prefix glob `[[ "$_id" == "$_r"* ]]`. Now any plugin whose id starts with the stage's `runs:` value matches.

@@ -38,7 +38,7 @@ fi
 
 # ─── zbuild_layout_state_root ────────────────────────────────────────────────
 # The root every run's state lives under. Honours ZBUILD_STATE_ROOT, which is
-# ADR-024's nested-run fence (#1127) and must keep working.
+# ADR-058's nested-run fence (#1127) and must keep working.
 zbuild_layout_state_root() {
     printf '%s' "${ZBUILD_STATE_ROOT:-$HOME/.zbuild/state}"
 }
@@ -128,7 +128,7 @@ zbuild_layout_has_any_run_state() {
 # The middle term is not a convenience — it is what keeps #1127's fence intact.
 # That fence works by exporting ZBUILD_STATE_ROOT to a throwaway dir so a nested
 # runner (the in-pipeline `test` stage spawns the suite in a scrubbed shell that
-# PRESERVES HOME, ADR-024) roots its ENTIRE tree inside it and cannot clobber the
+# PRESERVES HOME, ADR-058) roots its ENTIRE tree inside it and cannot clobber the
 # parent's `latest` symlink or global event log.
 #
 # #141 moved run state under the DATA root, which ZBUILD_STATE_ROOT does not

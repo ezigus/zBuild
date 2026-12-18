@@ -13,9 +13,9 @@
 #           no-code one says nothing checked it mechanically; a done one says
 #           design claims the code already does it and names its evidence, which
 #           the judge opens itself: no excerpt of the file is pasted (#2464,
-#           ADR-072 §2). No raw [code]/[no-code]/[done] tag reaches it.
+#           ADR-067 §7). No raw [code]/[no-code]/[done] tag reaches it.
 # I2 [code] a requirement the judge cannot tell is unmet, saying what it cannot
-#           tell and what would settle it (#2571, ADR-072 §3); since #2679 its
+#           tell and what would settle it (#2571, ADR-067 §6); since #2679 its
 #           judgements are records, so a line in the form before (UNSURE: …) is
 #           a form problem, asked again, then the answer is unusable.
 set -uo pipefail
@@ -43,7 +43,7 @@ export ZBUILD_RUN_ID=ia-status ZBUILD_STAGE_TRY=1
 
 PLUGIN_DIR="$REPO_ROOT/plugins/agent/issue-acceptance"
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
-export ZBUILD_CURRENT_STAGE=issue-acceptance   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=issue-acceptance   # the stage its code runs as (ADR-054)
 source "$PLUGIN_DIR/plugin.sh" 2>/dev/null
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"

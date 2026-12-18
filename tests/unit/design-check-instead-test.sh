@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # tests/unit/design-check-instead-test.sh — a refused SPEC part names what a
 # test could observe instead, and a requirement nothing could observe stops
-# the run for the issue's owner (#2565, ADR-073 §5).
+# the run for the issue's owner (#2565, ADR-069 §3).
 #
 # Why: on #1764 runs 43959139598 and 44090911022 design's check refused every
 # wording of DSCLA-10 ("what a file contains", "how a test checks") without
 # saying what would be accepted; design flipped wordings until it ran out of
 # tries, though "the event is emitted with no unknown-event warning" was there.
 #
-# #2569 (ADR-073 §5): INSTEAD became ACCEPTED IF, which every refusal carries;
+# #2569 (ADR-069 §3): INSTEAD became ACCEPTED IF, which every refusal carries;
 # an old INSTEAD is still read as ACCEPTED IF.
 # I1 [change] the check's prompt asks, on an untestable or how finding, what a
 #             test could observe instead (its ACCEPTED IF), and for a
@@ -44,7 +44,7 @@ export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENT
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="design-check-instead" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
-export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 set +e
 _P_FILE="$TEST_TEMP_DIR/prompt.txt"

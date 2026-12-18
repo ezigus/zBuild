@@ -103,7 +103,7 @@ assert_contains "[SPEC-2] stdout contains ABORTED line" "$_MUT_OUT" "ABORTED"
 # Both patterns are read from the REAL sources at run time rather than copied
 # here. A copy asserts only that this file agrees with itself: whoever later
 # widens the aggregator regex gets a green test and a silently miscounted tier —
-# the green-but-inert class ADR-036 exists to catch. Reading the live definitions
+# the green-but-inert class ADR-069 exists to catch. Reading the live definitions
 # means the assertion moves when the contract moves.
 _ABORTED_LINE=""
 while IFS= read -r _ln; do

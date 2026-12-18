@@ -8,7 +8,7 @@
 # a run halted `terminal` on a class nobody had named, then a one-line patch.
 #
 # For every plugin whose plugin.sh writes failures[] (`failures+=(`) it asserts,
-# of each stage file that runs it (config: is a stage's, ADR-078; the plugin's
+# of each stage file that runs it (config: is a stage's, ADR-054; the plugin's
 # manifest when no stage runs it):
 #   1. `config.valid_failure_classes` is declared (absent is a failure); and
 #   2. every declared class maps to a disposition.
@@ -52,7 +52,7 @@ _ldc_classes() {
     ' "$1"
 }
 
-# The stage files: where a stage's config: is (ADR-078).
+# The stage files: where a stage's config: is (ADR-054).
 STAGES_ROOT="${ZBUILD_STAGES_ROOT:-$_LDC_ROOT/config/stages}"
 # _ldc_config_files <plugin id> <manifest> — the stage files that run the
 # plugin, one a line; the manifest itself when none does.

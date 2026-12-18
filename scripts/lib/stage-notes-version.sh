@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/lib/stage-notes-version.sh — whether a stage's own notes and output
 # were written for the version of what it is asked that it is given now
-# (#2575, ADR-068 §8). Sourced by stage-previous-work.sh.
+# (#2575, ADR-067 §1). Sourced by stage-previous-work.sh.
 #
 # What a stage is asked is what defines the ask in the `ask` outputs of the
 # other stages it takes: a JSON file counts whole, less a top-level "title" —
@@ -23,7 +23,7 @@
 
 [[ -n "${_ZBUILD_STAGE_NOTES_VERSION_LOADED:-}" ]] && return 0
 _ZBUILD_STAGE_NOTES_VERSION_LOADED=1
-# A stage's file and the plugin it runs (ADR-078).
+# A stage's file and the plugin it runs (ADR-054).
 # shellcheck source=/dev/null
 declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-index.sh"
 

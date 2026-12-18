@@ -1,6 +1,6 @@
 name: state-branch-reclaim
 
-# Reclaims ADR-050 prior-work state branches (`zbuild/state/issue-*`) from
+# Reclaims ADR-021 prior-work state branches (`zbuild/state/issue-*`) from
 # ORIGIN. Nothing has ever pruned them — `_cleanup_scan_branches` filters
 # strictly on `zbuild/issue-*`, so the state namespace was never considered
 # (#1632).

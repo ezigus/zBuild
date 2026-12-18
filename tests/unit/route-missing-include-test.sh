@@ -58,17 +58,17 @@ _INCLUDES=(
     # in this fixture (tier-resolve.sh is a stub and defines nothing), so the
     # guard is exercised exactly like the unconditional nine.
     core/plugin-registry/manifest-validation.sh
-    # ADR-067 §8: the limits a stage's calls run under, one copy shared with
+    # ADR-067 §2: the limits a stage's calls run under, one copy shared with
     # the engine's rules for the stage.
     scripts/lib/stage-limits.sh
     scripts/lib/persona-resolve.sh
-    # [SPEC-4] ADR-051 (amended 2026-10-12): the persona's delivery to the provider.
+    # [SPEC-4] ADR-054 (amended 2026-10-12): the persona's delivery to the provider.
     core/router/persona-delivery.sh
-    # [SPEC-4] ADR-017 §12 (#2507): each call's tools, from its stage's manifest.
+    # [SPEC-4] ADR-003 §3 (#2507): each call's tools, from its stage's manifest.
     core/router/call-tools.sh
     # [SPEC-4] proc-group.sh is now a guarded include (issue #1748).
     scripts/lib/proc-group.sh
-    # [SPEC-4] ADR-067 §8: the engine/stage prompt contract the router checks.
+    # [SPEC-4] ADR-067 §2: the engine/stage prompt contract the router checks.
     scripts/lib/stage-prompt.sh
     # #1752: the shared timeout helper both model-call paths bound through.
     scripts/lib/timeout-cmd.sh

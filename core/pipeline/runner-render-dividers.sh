@@ -128,7 +128,7 @@ _render_cycle_entry() {
 }
 
 # ─── _render_map_entry <group_id> <max_parallel> <members_csv> ───────────────
-# A map's entry banner (ADR-047 §2, ADR-078 §6), a clone of _render_cycle_entry:
+# A map's entry banner (ADR-054 §3, ADR-021 §1), a clone of _render_cycle_entry:
 # heavy `═` LIGHT_BLUE divider + `▸ Entering map: <id>` line + DIM
 # trailer (max_parallel + members). Emitted by the runner BEFORE
 # the map runs so the operator's eye finds the group boundary first.

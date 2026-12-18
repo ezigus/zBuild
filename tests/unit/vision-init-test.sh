@@ -104,7 +104,7 @@ DRAFT_REPO="$TEST_TEMP_DIR/draft-fixture-repo"
 mkdir -p "$DRAFT_REPO/docs/adr"
 printf '# README\nA minimal fixture repo for vision-init tests.\n' > "$DRAFT_REPO/README.md"
 printf 'module example.com/fixture\n\ngo 1.21\n' > "$DRAFT_REPO/go.mod"
-printf '# ADR-001 Plugin contract\n' > "$DRAFT_REPO/docs/adr/ADR-001.md"
+printf '# ADR-054 Plugin contract\n' > "$DRAFT_REPO/docs/adr/ADR-054.md"
 
 DRAFT_OUT="$TEST_TEMP_DIR/draft-out/vision.md"
 vision_init_draft "$DRAFT_REPO" "$DRAFT_OUT"

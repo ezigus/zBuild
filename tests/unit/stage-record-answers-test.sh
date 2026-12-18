@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/stage-record-answers-test.sh — what a stage reads of other
-# stages' records (#2677, ADR-077, ADR-068 §6).
+# stages' records (#2677, ADR-077, ADR-068 §4).
 #
 # (SA1–SA6 retired, #2678: a stage answers records through its take, a not mine
 #  naming its kinds — test-author-reply-form-test.sh, build-reply-form-test.sh,
@@ -59,7 +59,7 @@ export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
 
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
-MKS="$REPO_ROOT/config/stages"   # the stage files (ADR-078)
+MKS="$REPO_ROOT/config/stages"   # the stage files (ADR-054)
 # The run's makers, as the engine works them out from its template (the
 # writer's own code, records-seen.sh), never written by hand.
 # shellcheck source=../../core/pipeline/template.sh

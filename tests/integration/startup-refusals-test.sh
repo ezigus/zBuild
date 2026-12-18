@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/integration/startup-refusals-test.sh — #2748 (decided with the user
 # 2026-12-16): every start-up refusal says why the same way, and the start-up
-# checks run on a resumed run too (ADR-006, ADR-051, ADR-055 §7).
+# checks run on a resumed run too (ADR-021, ADR-054, ADR-067).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

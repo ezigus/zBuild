@@ -130,7 +130,7 @@ assert_eq "T7: cycle stages csv" "build,test,test_assessment" \
     "${_TPL_CYCLE_STAGES_build_test_cycle:-}"
 
 # T8: (retired) cycle `feedback:` wires — load_template refuses them
-# (ADR-055 §4, amended 2026-10-12; core-pipeline-template-cycles-test.sh T3).
+# (ADR-067 §1, amended 2026-10-12; core-pipeline-template-cycles-test.sh T3).
 
 # T9: per-stage attrs parsed for cycle members (build/test/test_assessment).
 assert_eq "T9: build router.timeout_s=900" "900" \
@@ -167,7 +167,7 @@ assert_eq "T11: stages from inline flow" "intake plan review" "${_TPL_STAGES[*]}
 # them is named instead). The baseline entry is gone.
 # This test does not need to fail before the change (no-code SPEC).
 
-ADR027="$REPO_ROOT/docs/adr/ADR-027-recursive-flow-template-format.md"
+ADR027="$REPO_ROOT/docs/adr/ADR-027-templates.md"
 if grep -q '## Enforced by' "$ADR027" 2>/dev/null; then
     assert_pass "[#1760/SPEC-9] ADR-027 has ## Enforced by section"
 else
@@ -178,9 +178,9 @@ fi
 # Extract the ## Enforced by section content (from its heading to the next
 # level-2 heading). Then verify each test file that enforces it is named.
 _spec9_section=$(awk '/^## Enforced by/{f=1;next} f && /^## /{exit} f{print}' "$ADR027" 2>/dev/null || true)
+# (A loop's end is ADR-021's now, which names loop-ends-by-records-test.sh.)
 for _spec9_file in \
-    "tests/unit/template-loader-recursive-flow-test.sh" \
-    "tests/integration/loop-ends-by-records-test.sh"
+    "tests/unit/template-loader-recursive-flow-test.sh"
 do
     if grep -qF "$_spec9_file" <<< "$_spec9_section" 2>/dev/null; then
         assert_pass "[#1760/SPEC-9] ## Enforced by names $_spec9_file"
@@ -191,7 +191,7 @@ do
 done
 
 BASELINE="$REPO_ROOT/config/adr-enforcement-baseline.txt"
-if grep -qF 'ADR-027-recursive-flow-template-format.md' "$BASELINE" 2>/dev/null; then
+if grep -qF 'ADR-027-templates.md' "$BASELINE" 2>/dev/null; then
     assert_fail "[#1760/SPEC-9] ADR-027 is removed from adr-enforcement-baseline.txt" \
         "entry still present in $BASELINE"
 else

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/unclear-review-test.sh — the shared questions code holds against
-# what a model may write into it (#2571 review, ADR-069 §12, ADR-064 §4).
+# what a model may write into it (#2571 review, ADR-069 §3, ADR-064 §3).
 #
 # Why: review of #2571 found that what a model wrote
 # reached the issue comment and the PR body with `@name` and `#123` live; and
@@ -118,8 +118,8 @@ _m9=""; zb_unclear_records_markdown_v _m9 "$R9B/intake-output.json"
 assert_contains "[UR9] a bare ASSUMED: still shown" "$_m9" "RQODDB"
 
 print_test_section "UR8: the PR description reads the records it is handed"
-# shellcheck source=../../plugins/tool/pr-open/plugin.sh
-source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh" >/dev/null 2>&1
+# shellcheck source=../../plugins/tool/pr-delivery/lib/open.sh
+source "$REPO_ROOT/plugins/tool/pr-delivery/lib/open.sh" >/dev/null 2>&1
 P8="$TEST_TEMP_DIR/p8"; _qrec "$P8/artifacts" RQEGT "a or b; ASSUMED: a" "The holder"
 zb_test_stage_index "$P8/inputs.json" "$P8/artifacts"
 _p8="$(ZBUILD_STAGE_INPUTS="$P8/inputs.json" ZBUILD_STAGE_RECORDS="" _pr_open_questions)"

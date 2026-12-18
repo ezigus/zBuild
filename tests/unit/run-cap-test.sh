@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: host-wide concurrent run cap (issue #1932, ADR-059 §7).
+# Tests: host-wide concurrent run cap (issue #1932, ADR-059 §5).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -329,19 +329,19 @@ _s5_stderr="$(<"$_s5_stderr_file")"
 assert_contains "[#1932/SPEC-5] unreadable slot dir: warns it is admitting" \
     "$_s5_stderr" "admitting (fail-open)"
 
-# ─── [#1932/SPEC-7] ADR-059 §7 and event-schema.json ────────────────────────
-print_test_section "[#1932/SPEC-7] ADR-059 §7 and pipeline.refused.run_cap"
+# ─── [#1932/SPEC-7] ADR-059 §5 and event-schema.json ────────────────────────
+print_test_section "[#1932/SPEC-7] ADR-059 §5 and pipeline.refused.run_cap"
 
-_adr_file="$REPO_ROOT/docs/adr/ADR-059-issue-vs-run-keying.md"
+_adr_file="$REPO_ROOT/docs/adr/ADR-059-issue-and-run-state.md"
 assert_file_exists "[#1932/SPEC-7] ADR-059 file exists" "$_adr_file"
 
-# §7 heading must appear inside the ## Decision section (between ## Decision and the next ##)
+# The run cap's section must appear inside ## Decision (ADR-059 §5)
 _s7_decision_section=""
 _s7_decision_section="$(awk '/^## Decision/{in_sec=1; next} /^## /{if(in_sec) exit} in_sec{print}' "$_adr_file")"
-if grep -Eq '^### 7\. Host-wide run cap, off unless configured \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$' <<< "$_s7_decision_section"; then
-    assert_pass "[#1932/SPEC-7] ADR-059 heading '### 7. Host-wide run cap, off unless configured (<date>)' under Decision"
+if grep -Eq '^### §5 — A host-wide run cap, off unless set$' <<< "$_s7_decision_section"; then
+    assert_pass "[#1932/SPEC-7] ADR-059 heading '### §5 — A host-wide run cap, off unless set' under Decision"
 else
-    assert_fail "[#1932/SPEC-7] ADR-059 heading '### 7. Host-wide run cap, off unless configured (<date>)' under Decision" \
+    assert_fail "[#1932/SPEC-7] ADR-059 heading '### §5 — A host-wide run cap, off unless set' under Decision" \
         "section heading not found inside ## Decision in ADR-059"
 fi
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/status-row-text-test.sh — the run-status comment shows what each
-# stage said, as text, and where each row sits (#2480, ADR-064 §4).
+# stage said, as text, and where each row sits (#2480, ADR-064 §3).
 #
 # Why: on #1805 run 42229975998 design's SPECs said `--from-stage <s>`, and
 # GitHub took `<s>` for the strike-through tag — nothing closed it, so the rest

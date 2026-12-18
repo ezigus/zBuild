@@ -121,7 +121,7 @@ _zbuild_state_set_stage_verdict() {
 # _zbuild_runner_write_llm_abort <state_file> [reason] [detail]
 # Writes the LLM-abort reason to the pipeline state JSON (#1024): default
 # llm_unavailable; #2111 adds llm_rate_limited with the reset text the router
-# surfaced under .rate_limit.message, so ADR-050 resume and the CI comment can
+# surfaced under .rate_limit.message, so ADR-021 resume and the CI comment can
 # say when to come back. Values ride exported env into the jq filter (the
 # locked_state_update contract), same shape as _zbuild_state_set_stage_verdict.
 _zbuild_runner_set_llm_abort_reason() {

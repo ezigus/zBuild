@@ -62,7 +62,7 @@ records:
   creates: [finding]
 YAML
 zb_test_stage_of "$P/agent/grouper/manifest.yaml"
-# A map lists stages (ADR-078): two that run grouper, each with its own prefix.
+# A map lists stages (ADR-054): two that run grouper, each with its own prefix.
 sed 's/^id_prefix: GR/id_prefix: GA/' "$P/agent/grouper/manifest.yaml" > "$TEST_TEMP_DIR/grouper-one.yaml"
 zb_test_stage_of "$TEST_TEMP_DIR/grouper-one.yaml" grouper-one
 sed 's/^id_prefix: GR/id_prefix: GB/' "$P/agent/grouper/manifest.yaml" > "$TEST_TEMP_DIR/grouper-two.yaml"

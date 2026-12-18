@@ -187,7 +187,7 @@ print_test_section "5. build plugin PRODUCES the inert_build signal from a red a
 # build-plugin code that DETECTS the false completion. This section drives that
 # code directly so reverting plugins/agent/build/plugin.sh to baseline breaks a
 # declared TESTFILE — proving the guard wiring is load-bearing, not inert
-# (ADR-036 reachability; the #1532 dogfood failed here on inert_wiring).
+# (ADR-069 reachability; the #1532 dogfood failed here on inert_wiring).
 #
 # Minimal mocks so build/plugin.sh sources without spawning claude.
 # shellcheck disable=SC2317
@@ -201,7 +201,7 @@ apply_scope_redaction() { local in="$1" out="$2"; [[ -f "$in" ]] && cp "$in" "$o
 
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 
 GUARD_REPO="$TEST_TEMP_DIR/guard-repo"

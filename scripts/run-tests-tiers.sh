@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/run-tests-tiers.sh — running a tier: the pool, its order, summaries, run_tier and the lint tier.
 # Sourced by scripts/run-tests.sh only, at the point its code ran there: a
-# companion file for the 500-line cap (ADR-076), not a separate mechanism. It
+# companion file for the 500-line cap (ADR-065), not a separate mechanism. It
 # uses run-tests.sh's variables and runs in its shell.
 
 # _rt_slot_run <job_dir> <slot> [trace] — run one pool slot's file and leave
@@ -296,8 +296,8 @@ run_tier() {
 # Change C / ADR-012). simple.yaml's `lint` read-out gate is removed as a cycle
 # member, so the suite now owns lint enforcement: a lint failure fails `--tier all`
 # (what `npm test` runs), the same way the mutation tier already does. Reuses the
-# shared framework-result helper (ADR-040, #1133) so the ZBUILD_LINT_CMD override
-# (ADR-032/033) keeps working. Emits the same `name: P/T passed` summary line so
+# shared framework-result helper (ADR-069, #1133) so the ZBUILD_LINT_CMD override
+# (ADR-067/033) keeps working. Emits the same `name: P/T passed` summary line so
 # the --tier all aggregator and external parsers treat it like any other tier.
 run_lint_tier() {
   local _t0="$EPOCHREALTIME"
@@ -311,7 +311,7 @@ run_lint_tier() {
     _rt_emit_tier_time "lint" "$_t0"
     return 0
   fi
-  # An explicit skip (ZBUILD_LINT_CMD="" — a target with no linter, ADR-032/033)
+  # An explicit skip (ZBUILD_LINT_CMD="" — a target with no linter, ADR-067/033)
   # ran zero checks: report 0/0 so the --tier all totals don't credit a phantom
   # pass. Still rc=0 — a skip never fails the suite.
   if [[ "$status" == "skipped" ]]; then

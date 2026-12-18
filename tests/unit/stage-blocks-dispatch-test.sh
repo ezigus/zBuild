@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/stage-blocks-dispatch-test.sh — the engine hands every stage its
-# three blocks at dispatch (ADR-067 §8, amended), whether or not it calls a
-# model, and launches it without checking what it "needs" (ADR-055, amended).
+# three blocks at dispatch (ADR-067 §2, amended), whether or not it calls a
+# model, and launches it without checking what it "needs" (ADR-067, amended).
 #
 #   D1 [change]: a dispatched stage sees ZBUILD_STAGE_BLOCKS with the three
 #                blocks written: From the repo, Previous work, Rules
@@ -9,7 +9,7 @@
 #                is gone; Previous work says once what the work has changed
 #   D3 [change]: a stage is launched even when an output it once declared it
 #                required is absent — a missing prerequisite is its own check
-#   D4 [change]: a map member, a stage of its own (ADR-078), gets its own blocks
+#   D4 [change]: a map member, a stage of its own (ADR-054), gets its own blocks
 #                and its own notes file
 set -uo pipefail
 
@@ -118,7 +118,7 @@ assert_contains "[D1] Previous work lists the producer's output" \
     "$(cat "$TEST_TEMP_DIR/previous-work.md" 2>/dev/null)" "$ART/sb-producer-out.json"
 assert_contains "[D1] Rules: the per-call budget, the same for every stage" \
     "$(cat "$TEST_TEMP_DIR/rules.md" 2>/dev/null)" "Your budget: each model call has"
-# #2519 (ADR-063): since #2517 a call at its limit writes its notes and gives
+# #2519 (ADR-021): since #2517 a call at its limit writes its notes and gives
 # its answer; it is not left with nothing.
 assert_contains "[D1] Rules: at the limit, write the notes and give the answer" \
     "$(cat "$TEST_TEMP_DIR/rules.md" 2>/dev/null)" "write your notes and give your answer"

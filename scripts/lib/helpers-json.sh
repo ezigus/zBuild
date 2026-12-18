@@ -2,7 +2,7 @@
 # scripts/lib/helpers-json.sh — helpers.sh's JSON helpers: validate_json, and
 # reading the JSON object out of a model's reply (extract_first_json_object,
 # extract_json_and_surrounding_prose). Moved as they were from helpers.sh,
-# which sources it, to keep that file under 500 lines (ADR-076).
+# which sources it, to keep that file under 500 lines (ADR-065).
 #
 # Sourced library: no set -euo pipefail.
 
@@ -39,7 +39,7 @@ validate_json() {
 }
 
 # ─── extract_first_json_object (#478) ───────────────────────────────────────
-# Durable safety net for ADR-018 Pattern 1: the JSON envelope (#476) separates
+# Durable safety net for ADR-027 Pattern 1: the JSON envelope (#476) separates
 # reasoning *turns* from the final turn, but the model can still emit prose
 # inside the final assistant message before/after its JSON. Slice the LAST
 # top-level balanced JSON object out of stdin.

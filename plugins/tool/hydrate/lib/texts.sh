@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plugins/tool/hydrate/lib/texts.sh — the issue's texts as hydrate keeps them
 # (audit D2/D3, decided with the user 2026-12-14; was intake's, #2678 R1;
-# ADR-077 §2, ADR-070 §1): the body (its title its first part), never a
+# ADR-077 §2, ADR-069 §2): the body (its title its first part), never a
 # comment, split into parts — a heading, a list item with the lines that carry
 # it on, a paragraph, a code block whole. Each version of the body is an
 # issue-text record of hydrate's: one unchanged is kept; a changed one is made

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Tests: per-repo template overlay, NEW shape (#1831, ADR-016 lock 1).
+# Tests: per-repo template overlay, NEW shape (#1831, ADR-027 lock 1).
 #
-# ADR-016: "Full replace: there is no field-level merge with the shipped file."
+# ADR-027: "Full replace: there is no field-level merge with the shipped file."
 # The merge understood only the OLD shape's `stages:` / `stage_definitions:`
 # blocks. A NEW-shape override (ADR-027: top-level `flow:` + per-stage sections)
 # has neither, so the merge copied the base wholesale, appended nothing, and the
@@ -20,7 +20,7 @@ source "$REPO_ROOT/core/pipeline/template-resolver.sh"
 # shellcheck source=../../core/pipeline/template.sh
 source "$REPO_ROOT/core/pipeline/template.sh"
 
-print_test_header "per-repo overlay: new-shape full replace (#1831, ADR-016)"
+print_test_header "per-repo overlay: new-shape full replace (#1831, ADR-027)"
 setup_test_env "zb-tpl-overlay-new-shape"
 
 REPO="$TEST_TEMP_DIR/repo"
@@ -56,7 +56,7 @@ assert_eq "[SPEC-1] the resolved flow is the OVERRIDE's, not the base's" \
 assert_eq "[SPEC-1] the base's 14 stages did not survive the replace" \
     "1" "${#_TPL_STAGES[@]}"
 
-# ─── [SPEC-2][guard] `extends:` is still required (ADR-016 lock 2) ───────────
+# ─── [SPEC-2][guard] `extends:` is still required (ADR-027 lock 2) ───────────
 # Full replace is about FIELDS, not about lineage. An override with no
 # `extends:` must still be refused — this fix must not weaken that lock.
 print_test_section "[SPEC-2][guard] extends: is still required for a new-shape override"

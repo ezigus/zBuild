@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Part of: core/pipeline/template.sh
 # core/pipeline/template-load.sh — load_template's steps, each a function of its
-# own (#2743, ADR-076 §5). They run in load_template's scope and fill its local
+# own (#2743, ADR-065 §6). They run in load_template's scope and fill its local
 # lists (stage_rows, defs_rows, stage_def_row, collected_*, stage_data_rows).
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 # shellcheck disable=SC2034,SC2154  # load_template's lists, set and read across its steps
@@ -19,13 +19,13 @@ _tpl_load_refuse_retired() {
         error "  Run: scripts/migrate-template-v2.sh '$template_file' --in-place"
         return 1
     fi
-    # ADR-055 §4 (amended 2026-10-12): cycle `feedback:` wires are retired —
+    # ADR-067 §1 (amended 2026-10-12): cycle `feedback:` wires are retired —
     # every stage gets every stage's latest output under Previous work
-    # (ADR-068 §8), so a wire would promise a delivery nothing makes.
+    # (ADR-067 §1), so a wire would promise a delivery nothing makes.
     if awk 'BEGIN{rc=1} /^[[:space:]]+feedback:([[:space:]]|$)/ {rc=0; exit} END{exit rc}' "$template_file"; then
-        error "load_template: 'feedback:' is retired (ADR-055 §4) in $template_file"
+        error "load_template: 'feedback:' is retired (ADR-067 §1) in $template_file"
         error "  every stage already gets every stage's latest output under Previous work"
-        error "  (ADR-068 §8); remove the feedback: block from the cycle."
+        error "  (ADR-067 §1); remove the feedback: block from the cycle."
         return 1
     fi
     return 0
@@ -73,7 +73,7 @@ _tpl_load_scrub() {
     # Scrub ALL _TPL_STAGE_BLOCKING_<id> exports at load-entry, unconditionally.
     # A stale export — from a prior load_template, a stage absent from this
     # flow, or the process environment on a cold start — would otherwise
-    # survive and mis-mark a stage (ADR-013, #952): cleared by prefix.
+    # survive and mis-mark a stage (ADR-027, #952): cleared by prefix.
     local _stale_bl
     for _stale_bl in "${!_TPL_STAGE_BLOCKING_@}" "${!_TPL_STAGE_FAIL_ON_@}" "${!_TPL_CYCLE_STOP_RUN_@}" "${!_TPL_STAGE_REQUIRES_@}" "${!_TPL_REQUIRES_ALL_@}" "${!_TPL_MAP_OF_@}"; do
         # Defensive: only unset well-formed identifier names ([A-Za-z0-9_]+),
@@ -245,7 +245,7 @@ _tpl_load_types() {
         printf -v "_TPL_CYCLE_FLOW_${_st_safe}" '%s' "${!_cf_src:-}"
         export "_TPL_CYCLE_FLOW_${_st_safe}"
     done
-    # issue #1295 (ADR-047 §2): map group ids get _TPL_STAGE_TYPE_<gid>=map.
+    # issue #1295 (ADR-054 §3): map group ids get _TPL_STAGE_TYPE_<gid>=map.
     # The group id itself is in _TPL_STAGES (set above to leaf); overwrite here.
     for _st_id in "${_TPL_MAP_GROUPS[@]}"; do
         _st_safe="${_st_id//-/_}"

@@ -37,9 +37,9 @@ requires:
     - event-bus
     - state
 
-# ADR-020 inter-stage data contract: intake has no upstream stage; its only
+# ADR-077 inter-stage data contract: intake has no upstream stage; its only
 # input is the GitHub issue body fetched at runtime. The `gh_issue_body`
-# source id is on the external-sources allowlist (see ADR-020).
+# source id is on the external-sources allowlist (see ADR-077).
 inputs: []
 
 outputs:
@@ -47,14 +47,14 @@ outputs:
     path: ${state_dir}/scope-manifest.md
     type: scope-manifest.md
     required: true
-    # ADR-020 amendment (#507): primary output (non-JSON). Indicator falls
+    # ADR-077 amendment (#507): primary output (non-JSON). Indicator falls
     # back to rc-only — present == pass; absent (rc=0 anyway) == warn.
     primary: true
   - id: intake_goal
     path: ${state_dir}/intake.md
     type: intake.md
     required: true
-  # ADR-020 / #663: side-channel outputs previously documented as
+  # ADR-077 / #663: side-channel outputs previously documented as
   # "intentional side-effects". intake-baseline-ref.txt is written when
   # the intake-baseline capture succeeds; intake-branch.txt is written
   # when branch creation succeeds (opt-out via ZBUILD_INTAKE_SKIP_BRANCH;
@@ -77,7 +77,7 @@ provides:
   artifact_type: [scope-manifest.md, intake.md]
   role: intake
 
-# ADR-047 §6: after this stage completes, the runner merges the operator's
+# ADR-067 §3: after this stage completes, the runner merges the operator's
 # --scope override (scope-override.md) into this stage's scope-manifest.md. The
 # runner keys on this capability flag, not the stage name (mechanics name no stage).
 capabilities:

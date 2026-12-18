@@ -1,27 +1,10 @@
-# config/stages/persist.yaml — the persist stage (ADR-078): what it is, sees and
+# config/stages/persist.yaml — the persist stage (ADR-054): what it is, sees and
 # makes. The code it runs is the persist plugin (runs:).
 id: persist
 runs: persist
-# #2482 (ADR-001): the ids this stage writes start with it.
+# #2482 (ADR-054): the ids this stage writes start with it.
 id_prefix: PE
-description: |
-  Snapshots the run's artifact area to the ADR-050 state branch
-  (zbuild/state/issue-<N>) and PUSHES it to origin, on every pipeline exit path
-  — pass, fail, abort, SIGINT, SIGTERM, timeout.
-
-  Declared always-run in the template, AFTER release. The two are separate
-  stages on purpose: release runs first and must stay fast (a hang in the exit
-  trap turns Ctrl-C into a lockup), while this one does network I/O and can
-  block on auth or a dead remote. Separate timeout_s, persist last, so a bad
-  network can never delay an abort.
-
-  Scans every artifact for credentials before pushing and REFUSES the push if
-  one is found — snapshotting to a local branch and publishing to a remote are
-  different risks, and this is the stage that makes it the second one.
-
-  Always returns 0. A failed push degrades to "state is local only", which is
-  today's behaviour for every local run.
-
+description: "Saves the run's outputs to the issue's state branch and pushes it, at every end of a run, after a secret scan."
 outputs:
   # #2183: this stage's error channel — whatever its subprocesses said when
   # they failed. Published to the other stages' prompts (bounded) when this
@@ -32,7 +15,7 @@ outputs:
     format: text
     required: false
     errors: true
-  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # #2754 (ADR-054 §5, ADR-077, ADR-054): the stage's one output file —
   # its verdict first, then its records. Its primary output.
   - id: persist_output
     description: "the stage's verdict"
@@ -41,7 +24,7 @@ outputs:
     format: json
     required: true
     primary: true
-  # ADR-055 §9: this stage's statement of what it DID. required:true —
+  # ADR-067 §8: this stage's statement of what it DID. required:true —
   # written on every terminal verdict, so absence means something went wrong.
   - id: persist_summary
     path: "${artifact_dir}/persist-summary.md"

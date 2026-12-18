@@ -107,7 +107,7 @@ _install_verdict_fixture() {
 # _run_pipeline_template <template-id> — single-stage fixture run.
 _run_pipeline_template() {
     rm -f "$EVENTS_JSONL" "$STATE_DIR/pipeline-state.json"
-    zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
+    zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
     zb_test_end_stages "$PLUGINS_ROOT"   # the always-run stages run (audit F25)
     ( cd "$VERDICT_OVERLAY_REPO" && bash "$RUNNER" --issue "$_ZB_ID" --template "$1" ) \
         2>"$TEST_TEMP_DIR/runner.err" >/dev/null

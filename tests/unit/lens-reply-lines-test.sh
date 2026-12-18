@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/lens-reply-lines-test.sh — a lens answers in plain lines, like every
-# other judge; nothing in its answer is escaped (#2598 R1, ADR-038, ADR-072 §3).
+# other judge; nothing in its answer is escaped (#2598 R1, ADR-069, ADR-067 §6).
 #
 # #2532 run 45231040380: a lens's JSON quote of `printf '… macos ;;\n' > …` had
 # to be written `\\n`; the lens wrote `\n`, JSON read it as a line break, the

@@ -6,7 +6,7 @@ An **aggregator** merges the outputs of several stages (a [[mechanics/map]]) int
 
 Two kinds:
 - **Mechanical — `gate-aggregator`** ([[plugins/gate-aggregator]]): combines the mechanical gate verdicts into the single pass/fail that gates the `build_test_cycle`. This is the **authoritative merge-blocker**.
-- **Advisory — `review-aggregator`** ([[plugins/review-aggregator]]): merges the review-lens findings into one advisory report. It never blocks a merge; convergence is owned by the build/test cycle (ADR-040 §5).
+- **Advisory — `review-aggregator`** ([[plugins/review-aggregator]]): merges the review-lens findings into one advisory report. It never blocks a merge; convergence is owned by the build/test cycle (ADR-021 §3).
 
 Aggregate modes: `advisory` (report) vs mechanical merge. A future **synthesize** mode (LLM reducer, #1350) condenses N drafts into one artifact — see the roadmap.
 

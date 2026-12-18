@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Integration: _route_call_claude spawn subshell uses _zbuild_make_fresh_shell —
 # all ZBUILD_* vars (not just ZBUILD_STAGE_IO_FD) are scrubbed before claude
-# exec, and fd 3 is closed (ADR-024, #671).
+# exec, and fd 3 is closed (ADR-058, #671).
 #
 # Strictly supersets Wave 11C (#647)'s ZBUILD_STAGE_IO_FD-only test — that
 # one still passes alongside this one.

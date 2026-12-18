@@ -35,7 +35,7 @@ _runner_end_open_reason_v() {
 
 # _runner_unconverged_msg <cycle_id> <rc> <reason> <on_max> → message on stdout:
 # the mid-run line when a loop runs out of rounds and the runner goes on. Names
-# no stage (ADR-047).
+# no stage (ADR-054).
 _runner_unconverged_msg() {
     local _cyc="${1:-}" _rc="${2:-}" _reason="${3:-}" _on_max="${4:-}"
     if [[ "$_on_max" == "continue" ]]; then

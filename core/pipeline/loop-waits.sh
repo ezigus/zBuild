@@ -96,7 +96,7 @@ _zb_lw_done() {
 _zb_lw_ids_v() {
     local -n _zli="$1"; local _zli_root="$2" _zli_st _zli_m _zli_l _zli_e
     shift 2; _zli=" "
-    # A map stands for the stages it lists (ADR-078 §5).
+    # A map stands for the stages it lists (ADR-021 §1).
     local -a _zli_all=() _zli_el=()
     for _zli_st in "$@"; do
         _zli_e="_TPL_MAP_ELEMENTS_${_zli_st//-/_}"

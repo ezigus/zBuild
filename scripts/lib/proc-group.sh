@@ -87,7 +87,7 @@ _zbuild_pg_grace() {
 # tool/test's own `test-stage.pgid` is a bare number; and a record written before
 # #2018 is bare too. A reader that only understands one of those does not error —
 # it fails the numeric guard and `continue`s, so the caller kills NOTHING and
-# reports success. That is how a format change here silently disables ADR-062 §2
+# reports success. That is how a format change here silently disables ADR-059 §7
 # reclamation, which is the path that actually runs on every normal exit.
 #
 # Prints nothing and returns 1 when there is no usable pgid, so a caller can
@@ -102,7 +102,7 @@ zbuild_pg_record_pgid() {
 
 # zbuild_pg_register <pgid> — record a process group the caller just created.
 #
-# ADR-062 §1 had the ENGINE record this at dispatch. It could not, and the reason
+# ADR-054 §7 had the ENGINE record this at dispatch. It could not, and the reason
 # is structural: a stage is a bash function call, not a subprocess, so at the
 # dispatch seam no group exists yet. That code fell back to `$$`'s group — the
 # engine's own — which teardown then skipped, correctly, because signalling your

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/judge-reply-format-test.sh — a judge's reply is read with all its
-# formatting and spacing ignored, by every judge's reader (#2474, ADR-072 §3).
+# formatting and spacing ignored, by every judge's reader (#2474, ADR-067 §6).
 #
 # Why: #1805 run 42090130741's judge wrote `**RHYD-1** sections: missing`, and
 # test-author's reader, which allowed bold in some places only, read 12 of its
@@ -13,7 +13,7 @@
 #            code marks stay
 # (F3–F6: test-author's and design's checks, and issue-acceptance since #2679,
 #  reply in the record form, which is strict by decision — a line in another
-#  form is a problem, asked again once, ADR-077 §8; record-reply-test.sh
+#  form is a problem, asked again once, ADR-067 §5; record-reply-test.sh
 #  covers it.)
 set -uo pipefail
 

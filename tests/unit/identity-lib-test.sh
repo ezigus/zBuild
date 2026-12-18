@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: scripts/lib/identity.sh — the one derivation of repo id, repo slug,
-# goal hash and scope key (#1930, ADR-059 §6).
+# goal hash and scope key (#1930, ADR-059 §1).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -112,7 +112,7 @@ assert_eq "[SPEC-3] ssh:// — empty under the old design/plugin.sh parser" \
     "ezigus/zBuild" "$(cd "$_ID_REPO" && zbuild_repo_slug || true)"
 
 # ─── [SPEC-4][guard] the slug is a path segment, so it is a traversal guard ──
-# ADR-059 §5: a remote URL becomes a directory name here. Anything that is not
+# ADR-059 §1: a remote URL becomes a directory name here. Anything that is not
 # exactly owner/repo must be REFUSED, not sanitised into something plausible —
 # every caller already has a degraded path for "no slug".
 print_test_section "[SPEC-4][guard] non-GitHub and unsafe remotes are refused"
@@ -163,8 +163,8 @@ assert_eq "[SPEC-5] empty issue → fallback"  "manifesthash" "$(zbuild_scope_ke
 assert_eq "[SPEC-5] unset issue → fallback"  "manifesthash" "$(zbuild_scope_key "${_UNSET_ISSUE:-}" "manifesthash")"
 
 # issue=0 is the --goal sentinel and is NOT empty, so it passes through. Pinned
-# here because ADR-059 §5 retires it and this assertion has to change with it.
-assert_eq "[SPEC-5] issue=0 passes through (the --goal sentinel, ADR-059 §5)" \
+# here because ADR-059 §1 retires it and this assertion has to change with it.
+assert_eq "[SPEC-5] issue=0 passes through (the --goal sentinel, ADR-059 §1)" \
     "0" "$(zbuild_scope_key "0" "manifesthash")"
 
 # Both empty is a caller bug. Echoing "" would collapse <repo_id>/<key>/<hash>

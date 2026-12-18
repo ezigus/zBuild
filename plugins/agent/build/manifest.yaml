@@ -15,7 +15,7 @@ requires:
 
 provides:
   output: 1
-  # ADR-001 §"Declared events" (#1717) — this plugin's own events, composed into
+  # ADR-054 §"Declared events" (#1717) — this plugin's own events, composed into
   # the engine's known set at load. Adding one here needs no engine-config edit.
   events:
     - build.aborted
@@ -37,7 +37,7 @@ provides:
     - build.scope.inscope_preserved
     - build.authored_testfiles.restored
     - build.scratch.cleaned
-    # #2565 (ADR-072 §3): the check of build's answers to the design's steps —
+    # #2565 (ADR-067 §6): the check of build's answers to the design's steps —
     # how many it judged and refused, or that its answer could not be used.
     - build.steps.checked
     - build.steps.check_unusable
@@ -45,7 +45,7 @@ state:
   persisted: [last_files_changed, last_lines_added]
   reconstructed: [plan_json]
 
-# ADR-047 §4: capability flags — the orchestrator reads these to replace the
+# ADR-054 §2: capability flags — the orchestrator reads these to replace the
 # hardcoded `[[ "$_cm" == "build" ]]` guard with a manifest-driven check.
 capabilities:
   # #2174: only a plugin declaring this may edit the target repository.

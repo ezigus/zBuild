@@ -26,7 +26,7 @@ setup_test_env "stage-io-llm-input-no-render"
 # _stage_io_to_stdout must NOT contain `render_artifact "$artifact_id" "$input"`.
 STAGE_IO_SH="$REPO_ROOT/core/output/stage-io.sh"
 assert_file_exists "T1: stage-io.sh present" "$STAGE_IO_SH"
-# stage-io is split over core/output/stage-io*.sh (ADR-076): each is read.
+# stage-io is split over core/output/stage-io*.sh (ADR-065): each is read.
 STAGE_IO_FILES=("$REPO_ROOT"/core/output/stage-io*.sh)
 
 # T2: scan for any `render_artifact "$artifact_id" "$input"` or

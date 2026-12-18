@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: two runs claiming one issue on GitHub at once (ADR-005 §5, #2534).
+# Tests: two runs claiming one issue on GitHub at once (ADR-005 §4, #2534).
 # Each run's claim and release go through the engine (core/claim/claim.sh) and
 # the real github-labels coordinator. GitHub is the fake in claim-gh-mock.sh: it
 # keeps the labels and the comments our code posts, and gives them back when
@@ -20,7 +20,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../../../tests/lib/claim-gh-mock.sh
 source "$REPO_ROOT/tests/lib/claim-gh-mock.sh"
 
-print_test_header "plugin: claim-coordinator/github-labels — two runs claiming at once (ADR-005 §5)"
+print_test_header "plugin: claim-coordinator/github-labels — two runs claiming at once (ADR-005 §4)"
 setup_test_env "claim-race-unit"
 unset NO_GITHUB ZBUILD_CLAIM_RACE_WINDOW_S
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/integration/intake-stops-run-test.sh — the real runner over the
-# simple template's stub stages (#2614, ADR-074, ADR-068 §3; audit E: the
+# simple template's stub stages (#2614, ADR-069, ADR-021 §2; audit E: the
 # repository check is intake's, so intake's place is the one that stops).
 #
 #   SR1 [code] intake that found the issue needs rewriting (misconfigured)

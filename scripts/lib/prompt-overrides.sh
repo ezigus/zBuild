@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# scripts/lib/prompt-overrides.sh — per-repo prompt-override loader (ADR-032).
+# scripts/lib/prompt-overrides.sh — per-repo prompt-override loader (ADR-067).
 #
 # zBuild ships 100% target-agnostic stage prompts; an operator tailors a stage
 # for a specific TARGET repo by dropping `.zbuild/prompts/<stage>-overrides.md`
 # into that repo. The engine reads it into the stage's From the repo block
-# (scripts/lib/stage-prompt.sh, ADR-067 §8), as guidance that can AUGMENT the
+# (scripts/lib/stage-prompt.sh, ADR-067 §2), as guidance that can AUGMENT the
 # stage's job without weakening it. The override
 # rides the same redaction chokepoint as the rest of the prompt — that is a
 # PATH-SCOPE gate (out-of-scope file paths get OOS-wrapped), NOT a secret
 # scrubber: an operator who puts secrets in their own override ships them, just
 # as in any source file the model is allowed to read.
 #
-# Mirrors the per-repo template resolution precedent (ADR-016,
+# Mirrors the per-repo template resolution precedent (ADR-027,
 # core/pipeline/template-resolver.sh). Fail-OPEN: an override is additive
 # guidance, never a safety gate, so absent/empty/unresolvable → empty, rc 0.
 
@@ -50,7 +50,7 @@ load_prompt_override() {
 # load_repo_rules [repo_root]
 #   The target repo's rules for every stage that declares `prompt.repo_rules`
 #   (scripts/lib/stage-prompt.sh): <repo_root>/.zbuild/rules.md, beside its
-#   vision.md (#2630, ADR-067 §8), under the same containment and size rules as
+#   vision.md (#2630, ADR-067 §2), under the same containment and size rules as
 #   an override. Empty when absent.
 load_repo_rules() {
     local repo_root="${1:-${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}}"
@@ -77,7 +77,7 @@ _po_load_repo_file() {
     local real_root real_file expected_dir
     real_root="$(realpath "$repo_root" 2>/dev/null)" || return 0
     real_file="$(realpath "$override_file" 2>/dev/null)" || return 0
-    # #2630 (ADR-067 §8): a stage's guidance stays under .zbuild/prompts/; the
+    # #2630 (ADR-067 §2): a stage's guidance stays under .zbuild/prompts/; the
     # rules file is exactly .zbuild/rules.md — no other file of .zbuild/.
     expected_dir="$real_root/.zbuild/prompts"
     if [[ "$rel" == ".zbuild/rules.md" ]]; then

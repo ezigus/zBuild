@@ -3,20 +3,20 @@
 # part of zBuild stays gone.
 #
 #   RT1 [change]: impact is retired — no plugin, no impact-only library, no
-#                 renderer, no template entry (ADR-068 §1, amended 2026-10-12)
+#                 renderer, no template entry (ADR-021 §1, amended 2026-10-12)
 #   RT2 [change]: review-report is retired — review_lenses (#2368: the engine
 #                 sums them up; review-aggregator is retired too)
-#                 replaced it (ADR-040 §3)
+#                 replaced it (ADR-069 §8)
 #   RT3 [change]: a lens is a stage like any other: every lens gets the same
 #                 evidence, no per-lens evidence. Each lens's job is its own
-#                 text, kept by the review-lens stage (#2548, ADR-038 amended
+#                 text, kept by the review-lens stage (#2548, ADR-069 amended
 #                 2026-11-15) — not its persona's, and not a table in the code
 #   RT4 [change]: declared inputs are retired — every stage gets every stage's
-#                 latest output (ADR-068 §8): no manifest declares `inputs:`, no
+#                 latest output (ADR-067 §1): no manifest declares `inputs:`, no
 #                 template wires `feedback:`, and a manifest that still declares
-#                 inputs is refused at startup (ADR-055 §1, amended 2026-10-12)
+#                 inputs is refused at startup (ADR-067 §1, amended 2026-10-12)
 #   RT5 [change]: Previous work does not list other stages' notes files; a
-#                 stage's own notes still come back to it (ADR-067 §8)
+#                 stage's own notes still come back to it (ADR-067 §2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -86,7 +86,7 @@ _unwrap
 assert_eq "[D4] a repeat call with the same inputs starts nothing" "" "$(_calls)"
 _TPL_STAGES=(s1 s2)
 _k1="$_IR_INDEX_KEY"; _inputs_build_producer_index "$PR" "$SD"
-assert_eq "[D4] a changed flow is a new key (the stages root in it, ADR-078; each stage, then a space)" \
+assert_eq "[D4] a changed flow is a new key (the stages root in it, ADR-054; each stage, then a space)" \
     "${PR}|${ZBUILD_STAGES_ROOT:-}|${SD}|s1 s2 " "$_IR_INDEX_KEY"
 [[ "$_k1" != "$_IR_INDEX_KEY" ]] && assert_pass "[D4] …and differs from the old one" || assert_fail "[D4] key changed" "$_k1"
 unset _TPL_STAGES

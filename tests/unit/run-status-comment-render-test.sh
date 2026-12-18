@@ -132,7 +132,7 @@ assert_eq "[SPEC-3] a member not run this round: its own row, saying why" \
     '**9:40 AM ET** · **6.2 build** · skipped — nothing waits on it|**9:40 AM ET** · **6.2 test** · skipped — nothing waits on it' \
     "$(row_of '**6.2 build**')|$(row_of '**6.2 test**')"
 
-# ─── SPEC-4: summary line is whole (ADR-064 §4, 2026-10-28) and `|` is escaped
+# ─── SPEC-4: summary line is whole (ADR-064 §3, 2026-10-28) and `|` is escaped
 long="$(printf 'x%.0s' $(seq 1 260))"
 printf '## pr-open — pass\n\n- a|b %s\n' "$long" > "$STATE/artifacts/pr-open-summary.md"
 body="$(rsc_render_body "$EV" "$STATE")"
@@ -146,7 +146,7 @@ ev 14:12:00 pipeline.aborted 9 deploy run_id=r-2131 issue=90000042 reason=llm_ra
 ev 14:12:00 pipeline.end "" "" status=aborted run_id=r-2131 issue=90000042
 body="$(rsc_render_body "$EV" "$STATE")"
 assert_contains "[SPEC-5] header status from pipeline.end" "$body" '**aborted**'
-# #2330 (ADR-068 §8): the reason in words, never the engine's code.
+# #2330 (ADR-067 §1): the reason in words, never the engine's code.
 assert_contains "[SPEC-5] header carries the abort reason in words, and the detail" "$body" \
     "stopped: the model's usage limit was reached — LLM rate-limited — resets 12pm (UTC)"
 assert_eq "[SPEC-5] ...not the reason code" "0" "$(grep -c 'llm_rate_limited' <<< "$body" || true)"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/strategies/sequential.sh — serialized per-platform dispatch (issue #200/#222)
-# ADR-009: platforms run one at a time; always halts on the first collect failure.
+# ADR-011: platforms run one at a time; always halts on the first collect failure.
 # Depends on core/orch/contract.sh being sourced first by the caller (runner.sh).
 # Sourced library: inherits caller's pipefail; do not add set -euo pipefail here.
 
@@ -15,7 +15,7 @@ source "${_ZBUILD_STRATEGIES_DIR_SEQ}/common.sh"
 #   pool_id    — caller-supplied, already validated
 #   stage      — stage name
 #   plugin_dirs — newline-delimited plugin folders: the one the stage file
-#                names (runs:, ADR-078)
+#                names (runs:, ADR-054)
 #   state_file — path to pipeline state file
 #
 # Dispatches one work unit at a time via orch_dispatch + orch_collect.

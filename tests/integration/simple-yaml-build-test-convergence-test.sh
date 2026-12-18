@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Integration test: simple.yaml build_test_cycle convergence (B6 #1138, ADR-040;
+# Integration test: simple.yaml build_test_cycle convergence (B6 #1138, ADR-069;
 # #2368: gate-aggregator is retired; audit C1: the loop ends by its records).
 #
 # SPEC-1: simple.yaml gives build_test_cycle no exit condition of its own
@@ -52,7 +52,7 @@ assert_eq "[SPEC-1] simple.yaml declares no exit_when, until or abort_when" "0" 
 print_test_section "SPEC-2: cycle roster is the decomposed mechanical gate set"
 
 # #1129 Change C (ADR-012): lint/coverage/mutation dropped as cycle members.
-assert_eq "[SPEC-2] _TPL_CYCLE_STAGES_build_test_cycle (design runs every round, ADR-068 §1)" \
+assert_eq "[SPEC-2] _TPL_CYCLE_STAGES_build_test_cycle (design runs every round, ADR-021 §1)" \
     "design,test-author,build,test,issue-acceptance" \
     "${_TPL_CYCLE_STAGES_build_test_cycle:-}"
 
@@ -110,7 +110,7 @@ assert_eq "[SPEC-3] cycle ran exactly 2 iterations (fail then pass)" \
     "2" "${_CYCLE_LAST_ITERATIONS:-}"
 
 # ─── SPEC-4: convergence is artifact-driven only (no LLM) ─────────────────────
-# The loop's end reads only the members' records, never an LLM call (ADR-037 §3). NB: the flow's gates are
+# The loop's end reads only the members' records, never an LLM call (ADR-068). NB: the flow's gates are
 # LLM-free, but acceptance-gate is kind:agent / T1 (it shells negctl+reachability
 # mechanically, no model call) — so "no model.route" is the precise invariant,
 # not "every gate is a T0 tool".

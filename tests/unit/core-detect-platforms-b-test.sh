@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: core/detect/platforms.sh — Platform detection engine (ADR-009) — Part B
+# Tests: core/detect/platforms.sh — Platform detection engine (ADR-011) — Part B
 # Covers (tests 13-23): platforms.json v2 schema (issue #196) and signal strength
 #         ranking and conflict resolution (issue #197).
 set -euo pipefail
@@ -12,7 +12,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "core/detect/platforms — platform detection engine Part B (ADR-009, tests 13-23)"
+print_test_header "core/detect/platforms — platform detection engine Part B (ADR-011, tests 13-23)"
 
 setup_test_env "detect-platforms-b"
 

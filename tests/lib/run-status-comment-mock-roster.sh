@@ -148,7 +148,7 @@ acceptance_gate_run() {
             > "$state_dir/artifacts/acceptance-gate-result.json"
         return 0
     fi
-    # Mirror the real gate's class→severity mapping (ADR-021 / ADR-036): the
+    # Mirror the real gate's class→severity mapping (ADR-021 / ADR-069): the
     # engine reads ONLY this generic severity field (#2161), not the failure class.
     local disp
     case "$f" in

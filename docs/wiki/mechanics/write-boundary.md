@@ -7,7 +7,7 @@ The **write boundary** is the engine's answer to a plain question: when a stage 
 | Area | How a stage finds it | What belongs there |
 |---|---|---|
 | The job's state dir | `$ZBUILD_STATE_DIR` | state, artifacts, events, stage I/O — the run's records |
-| The run's worktree | `$ZBUILD_REPO_ROOT` (ADR-052) | the code under change |
+| The run's worktree | `$ZBUILD_REPO_ROOT` (ADR-059) | the code under change |
 | The per-stage scratch dir | `$ZBUILD_STAGE_SCRATCH`, and `$TMPDIR` points at it too | throwaway working files |
 | Live run bookkeeping | `<state_dir>/runtime/` | PIDs, process groups, staging paths, engine markers — things a later stage or the engine must read back |
 | The cache and memory stores | ADR-011 backends | the two stores that outlive a run |
@@ -39,7 +39,7 @@ Nothing clears a `runtime/` file mid-run, so a recorded PID or process group can
 
 ## `TMPDIR` is the channel to the model
 
-Before every model spawn, `scripts/lib/env-scrub.sh` unsets every `ZBUILD_*` variable — the subprocess is meant to look like a fresh user shell (ADR-024). `TMPDIR` is deliberately preserved, which makes it the *only* variable that reaches a spawned model at all.
+Before every model spawn, `scripts/lib/env-scrub.sh` unsets every `ZBUILD_*` variable — the subprocess is meant to look like a fresh user shell (ADR-058). `TMPDIR` is deliberately preserved, which makes it the *only* variable that reaches a spawned model at all.
 
 So the engine points `TMPDIR` at the scratch dir. Two things follow with no plugin edits at all: the model's own temporary writes land inside the job folder, and every `${TMPDIR:-/tmp}` call site in the engine and the plugins — about twenty, including the test stage's staging copy of the repository — relocates with it.
 
@@ -88,7 +88,7 @@ A run's scratch survives the run. That is deliberate: automatic cleanup frees li
 ## Related
 
 - ADR-058 — the formal decision defining the boundary
-- ADR-052 — the engine-owned run worktree, the second area
+- ADR-059 — the engine-owned run worktree, the second area
 - [[mechanics/redaction-chokepoint]] — why raw scratch content never leaves the machine
 - [[mechanics/scope-governance]] — the *read/write scope* of the code under change, which is a different question from this one
 - [[mechanics/state-and-resume]] — what lives in the job's state dir

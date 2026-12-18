@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/lib/lint-disposition-words.sh — #2187 (ADR-054 §6a)
+# scripts/lib/lint-disposition-words.sh — #2187 (ADR-021 §4)
 #
 # Every disposition word a stage writes must be a member of the engine's closed
 # set (core/pipeline/disposition.sh). At run time an off-set word is refused as a

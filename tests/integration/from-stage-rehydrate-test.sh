@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: --from-stage <s> rehydrates completed-stage artifacts before dispatching <s>.
-# (issue #1805, ADR-006 §3.5 / _runner_from_stage_preflight)
+# (issue #1805, ADR-021 §6.5 / _runner_from_stage_preflight)
 #
 # DSFSTG-1 [code]: --from-stage <s> rehydrates all stages before <s> via
 #   _artifact_persist_restore and _artifact_persist_put_back, places their

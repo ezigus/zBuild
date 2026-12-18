@@ -89,7 +89,7 @@ merged="$(
 rc=$?
 set +e
 assert_eq "[SPEC-2] extends: base resolves under fences (exit 0)" "0" "$rc"
-# ADR-016 full-replace: the overlay REPLACES the base's stages, so the merged
+# ADR-027 full-replace: the overlay REPLACES the base's stages, so the merged
 # file carries the base's NON-stages content (name: RealBase) + the overlay
 # stages (build). RealBase proves the base was read from the resolver root, NOT
 # the empty bogus dir (which #1268's seam would have used → no RealBase, merge

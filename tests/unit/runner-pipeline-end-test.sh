@@ -9,7 +9,7 @@
 #   - duration token honours ZBUILD_STAGE_IO_NOW_MS_OVERRIDE pin
 #   - width degrade rule matches _render_stage_divider (mid_bar <= 2)
 #
-# ADR-015 §v5 amendment / ADR-006 pipeline status enum.
+# ADR-015 §v5 amendment / ADR-021 pipeline status enum.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

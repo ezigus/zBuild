@@ -18,13 +18,13 @@ export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"
 export ZBUILD_STATE_DIR="$TEST_TEMP_DIR/state"
 mkdir -p "$ZBUILD_EVENTS_DIR" "$ZBUILD_STATE_DIR"
 
-# #467: build now calls route_to_model_loop (ADR-018 Pattern 2). Mock the loop
+# #467: build now calls route_to_model_loop (ADR-027 Pattern 2). Mock the loop
 # entry point and capture the prompt-file contents that the plugin assembled.
 export _MOCK_ROUTE_CAPTURE="$TEST_TEMP_DIR/route-prompt.txt"
 
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 
 route_to_model_loop() {
@@ -82,7 +82,7 @@ assert_eq "IB1 build inner rc=0 with empty diff" "0" "$rc"
 
 # ─── IB2: captured prompt contains markdown heading, not raw JSON ────────────
 captured="$(cat "$_MOCK_ROUTE_CAPTURE" 2>/dev/null || echo '')"
-# #2590 (ADR-073): the steps by their own numbers, with their areas — as the
+# #2590 (ADR-069): the steps by their own numbers, with their areas — as the
 # step check names them — replacing the plan's markdown rendering (#470).
 assert_contains "IB2 prompt lists the step by its number" "$captured" "DSSTEP-1: step one"
 assert_contains "IB2 ...with its areas" "$captured" "areas: a.sh"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/runner-post-stage-capability-test.sh — EPIC #1277 / issue #1283.
 #
-# The runner names no stage (ADR-047 §6). Two former couplings are removed:
+# The runner names no stage (ADR-067 §3). Two former couplings are removed:
 #   1. the post-intake scope-override merge, now keyed on
 #      `capabilities.merges_scope_override` (any stage), not the literal "intake";
 #   2. the missing/empty-template fallback, formerly a hardcoded

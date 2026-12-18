@@ -22,7 +22,7 @@ source "${BASH_SOURCE[0]%/*}/stages-root.sh"
 declare -A owner=() towner=() anyown=()   # kind / result name / either -> its plugin folder
 bad=0
 # A stage's reader is in its stage file, owned by the plugin it runs; a plugin
-# no stage runs keeps its own in its manifest (ADR-078 §1, §2).
+# no stage runs keeps its own in its manifest (ADR-054 §1, §2).
 for m in "$ROOT"/config/stages/*.yaml "$ROOT"/plugins/*/*/manifest.yaml; do
     [[ -f "$m" ]] || continue
     rs=""; zb_manifest_readers_v rs "$m" "$ROOT/plugins"

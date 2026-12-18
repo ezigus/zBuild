@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/judge-quotes.sh — a judge's quote is checked against the file it
-# names (ADR-072 §3). Sourced by judge.sh.
+# names (ADR-067 §6). Sourced by judge.sh.
 #
 # Sourced library: no set -euo pipefail.
 
@@ -38,7 +38,7 @@ _judge_marks_v() {
 # _judge_unescape_v <var> <quote> — the quote with each escape a model writes
 # read as the character it stands for: \\ as one backslash, and a backslash
 # before any other character (\" \` \$ \|) left out (#2487, #2525). The one
-# un-escape step every quote check shares (#2573, ADR-072 §3).
+# un-escape step every quote check shares (#2573, ADR-067 §6).
 _judge_unescape_v() {
     local -n _jue="$1"
     _jue="${2//\\\\/$'\x01'}"; _jue="${_jue//\\/}"; _jue="${_jue//$'\x01'/\\}"
@@ -78,7 +78,7 @@ _judge_bare_path_v() {
 }
 
 # _judge_quote_split <quote> — a `<file> | <text>` quote's file into _jqs_path
-# and text into _jqs_txt (#2519, ADR-072 §3): rc 0 when the quote has that form,
+# and text into _jqs_txt (#2519, ADR-067 §6): rc 0 when the quote has that form,
 # its file a single word. The text runs to the end, so it holds no escapes.
 _judge_quote_split() {
     _jqs_path="" _jqs_txt=""
@@ -89,7 +89,7 @@ _judge_quote_split() {
 }
 
 # _judge_closest_line_v <var> <file> <text> — the line of <file> sharing most of
-# <text>'s words, as the file has it (#2598, ADR-072 §3): a re-ask shows it, so
+# <text>'s words, as the file has it (#2598, ADR-067 §6): a re-ask shows it, so
 # a near miss can be seen. One awk, run only for a quote not found; the text
 # reaches it by the environment, so no escape in it is read.
 _judge_closest_line_v() {

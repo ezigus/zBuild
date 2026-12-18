@@ -11,7 +11,7 @@
 # one name at the same time. The group id stays where template settings are
 # looked up.
 #
-# ADR-078: a map lists stages and each runs as itself, so a map member's name
+# ADR-054: a map lists stages and each runs as itself, so a map member's name
 # is its own stage's; a member over platforms is still <stage>.<platform>.
 #
 # U1 [change] a map member is named by its own stage; a platform member is

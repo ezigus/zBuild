@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/rules-lens-test.sh — a rules lens: a change is reviewed against the
-# repository's own rules and the specs they name (#2650; ADR-038, ADR-040).
+# repository's own rules and the specs they name (#2650; ADR-069).
 #
 # Why: on #2647 two hand-run reviews caught an ADR statement the change broke and
 # ADRs still naming an old parser; no lens in a zbuild run would have.
@@ -77,7 +77,7 @@ _route_call_claude() {   # the model, at our innermost wrapper (ADR-012)
 _fixture() {   # <dir> <with rules: yes|no> — a repository and a branch that pipes into head
     local r="$1"; mkdir -p "$r/docs/adr"
     ( cd "$r" && /usr/bin/git init -q -b main && /usr/bin/git config user.email t@t && /usr/bin/git config user.name t
-      printf '# a\n' > a.sh; printf '# ADR-001\n' > docs/adr/ADR-001-x.md
+      printf '# a\n' > a.sh; printf '# ADR-054\n' > docs/adr/ADR-054-x.md
       if [[ "$2" == yes ]]; then mkdir -p .zbuild
           printf '%s\n' '## Rules' '- Never pipe into a bare `head` in any .sh file.' '- Every ADR statement has a test, named in the ADR'"'"'s Enforced by section (docs/adr/).' > .zbuild/rules.md; fi
       /usr/bin/git add -A && /usr/bin/git commit -qm base && /usr/bin/git checkout -q -b zbuild/issue-1

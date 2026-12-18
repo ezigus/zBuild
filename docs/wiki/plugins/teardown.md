@@ -42,7 +42,7 @@ Consequence, by construction: **a failed run leaves all of its evidence on disk.
 
 ## Result file (v2 contract)
 
-After every run, `teardown_run` writes `teardown-result.json` to the run's artifacts directory. The file speaks `result_contract: 2` (ADR-054 §5, ADR-055) and always carries the mandatory keys:
+After every run, `teardown_run` writes `teardown-result.json` to the run's artifacts directory. The file speaks `result_contract: 2` (ADR-054 §5, ADR-067) and always carries the mandatory keys:
 
 | Key | Values | Meaning |
 |-----|--------|---------|

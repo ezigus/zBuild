@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/stage-summary-says-what-test.sh — a stage's summary line says what
-# it produced or what failed, never only counts or how it works (ADR-064 §4,
+# it produced or what failed, never only counts or how it works (ADR-064 §3,
 # amended 2026-11-06, #2476).
 #
 # Why: a row on the issue is the stage's summary line, and on #1805 run

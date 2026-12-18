@@ -13,7 +13,7 @@
 #   2 [change] the consumer READS the live body through the index (not just a path)
 #   3 [change] live absent → nothing is offered: there is no second "restored"
 #              area to fall back to — hydrate puts an earlier run's outputs in
-#              the live places (ADR-050, amended)
+#              the live places (ADR-021, amended)
 #   4 [change] on a cycle's later try, a stage reads its producer's LATEST output,
 #              never the copy the orchestrator took when the try began (#1932's
 #              run: spec-coverage judged the design design had already replaced)

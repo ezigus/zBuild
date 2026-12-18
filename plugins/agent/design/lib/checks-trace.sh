@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/design/lib/checks-trace.sh — every SPEC traces to a requirement
-# or limit intake listed, by name in its covers: (#2629, ADR-075 §2). C7 asks
+# or limit intake listed, by name in its covers: (#2629, ADR-069 §3). C7 asks
 # the other way round — every requirement has a SPEC. Its own file, to keep
 # checks.sh under 500 lines.
 #

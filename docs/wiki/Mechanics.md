@@ -4,7 +4,7 @@ In plain terms: a **mechanic** (or **operator**) is a rule the engine follows to
 
 zBuild's engine is a small, **closed set of operators** plus cross-cutting mechanics that every run relies on. Each is described on its own page so it can be documented — and, later, auto-regenerated (#1356) — individually.
 
-## Operators (ADR-047)
+## Operators (ADR-054)
 The complete set. A template is a composition of these; there are no others.
 
 | Operator | Purpose |
@@ -27,8 +27,8 @@ The complete set. A template is a composition of these; there are no others.
 |---|---|
 | [[mechanics/redaction-chokepoint]] | The single path all model-bound text passes through (ADR-004). |
 | [[mechanics/admission-gate]] | Fail-closed preconditions before a run starts. |
-| [[mechanics/scope-governance]] | Read scope, security floor, the test folders build may not change (ADR-030). |
-| [[mechanics/state-and-resume]] | Atomic, crash-safe state; resume where a run stopped (ADR-006). |
+| [[mechanics/scope-governance]] | Read scope, security floor, the test folders build may not change (ADR-069). |
+| [[mechanics/state-and-resume]] | Atomic, crash-safe state; resume where a run stopped (ADR-021). |
 | [[mechanics/event-bus]] | Schema-validated events (JSONL). |
 | [[mechanics/router-models-as-data]] | Tiered model routing from config, no model names in code (ADR-003). |
 | [[mechanics/vision-document]] | Required repo vision: location, format, word cap, and validator (ADR-049). |

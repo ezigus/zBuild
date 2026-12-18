@@ -4,7 +4,7 @@
 #
 # Build authoring both the code and the assertion is correlated error: the two
 # agree by construction, so no check comparing them can catch a misreading. Two
-# runs shipped exactly that (ADR-036:512; #1978). This stage takes assertion
+# runs shipped exactly that (ADR-069:512; #1978). This stage takes assertion
 # authorship back, and its ISOLATION is the mechanism — an author that can read
 # the implementation would just describe it, which is the defect wearing a
 # different hat.
@@ -17,7 +17,7 @@
 #   SPEC-3 [change]: a completed authoring pass records the assertion digests,
 #                    so assertion-integrity has a baseline to compare against
 #   SPEC-4 [guard] : result contract — output: 1 on the result, rc binary
-#   SPEC-5 [change]: a router failure maps to a DISPOSITION (ADR-054 §6), not to
+#   SPEC-5 [change]: a router failure maps to a DISPOSITION (ADR-054 §5), not to
 #                    a cheerful verdict — the stage did not do its job
 #   SPEC-7 [change]: same budget as build, and blocking (#2188)
 #   SPEC-10..12 [change]: the author commits its testfiles — also partial work
@@ -27,7 +27,7 @@
 #                    36202825273 (#1849): both attempts spent their whole 15
 #                    minutes planning all 23 SPECs, wrote nothing, and a
 #                    timeout left the next attempt nothing to continue
-#   T1/T2 (#2304, ADR-069 §6; #2517): a [done] requirement gets a test too (and an
+#   T1/T2 (#2304, ADR-069 §4; #2517): a [done] requirement gets a test too (and an
 #                    all-done design still calls the model); a [no-code] one need not
 #                    fail before the change
 #   SPEC-14 [change]: the result reports the testfiles as they stand after the
@@ -60,7 +60,7 @@ _TA_RC=0
 
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=test-author
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
@@ -122,14 +122,14 @@ _P="$(cat "$_TA_PROMPT" 2>/dev/null || true)"
 # it is the stage first asked to fix a wrong one.
 assert_contains "[TA-P1] a [change] requirement says its test must fail before and pass after" \
     "$_P" "must FAIL on the code as it was before this change, and pass after"
-# #2304 (ADR-069 §6): a [no-code] requirement's test need not fail first.
+# #2304 (ADR-069 §4): a [no-code] requirement's test need not fail first.
 # #2517: a [done] requirement gets a test too, which need not fail first.
 assert_contains "[T1] a [no-code] requirement says its test must pass after and need not fail before" \
     "$_P" "its test must pass after this change; it need not fail before"
 assert_contains "[T1] a [done] requirement is in the prompt (#2517)" "$_P" "DSSPEC-3 [done] results already carry a schema_version"
 assert_contains "[T1] ...its test need not fail before" "$_P" \
     "the code from before this change already does this: its test must pass after this change; it need not fail before"
-# #2525 (ADR-069 §6): a [doc] requirement has no test, so it is not asked for.
+# #2525 (ADR-069 §4): a [doc] requirement has no test, so it is not asked for.
 assert_eq "[T1] a [doc] requirement is not in the prompt" "0" "$(grep -c 'SPEC-4' <<< "$_P" || true)"
 assert_eq "[T1] no requirement is told to pass both before and after" "0" \
     "$(grep -c 'pass both before and after' <<< "$_P" || true)"
@@ -180,13 +180,13 @@ assert_eq "[#2640/SPEC-2] ...and does not say anything was kept" "no" "$_ta_kept
 # #1841: test-author ran under the engine default of 25 tool-call turns (plan and
 # impact get 45; design and build are unbounded) with no budget block in its
 # prompt, and hit "Reached max turns (25)" on every call.
-print_test_section "SPEC-6: the prompt carries the ADR-063 TURN BUDGET block from the enforcing value"
+print_test_section "SPEC-6: the prompt carries the ADR-021 TURN BUDGET block from the enforcing value"
 _setup s6
 _TA_RC=0
 _route_resolve_max_turns() { printf '45'; }
 _route_resolve_timeout() { printf '600'; }
 test_author_run "test-author" "$_S/pipeline-state.json" >/dev/null 2>&1 || true
-# ADR-067 §8: the budget is the engine's, stated in Rules for this stage from
+# ADR-067 §2: the budget is the engine's, stated in Rules for this stage from
 # the same resolvers (stage-prompt-contract-test R3); the prompt carries it.
 assert_eq "[SPEC-6][change] the prompt carries the engine's rules, where the budget is stated" "1" \
     "$(grep -cxF '## Rules for this stage' "$_TA_PROMPT" || true)"
@@ -196,12 +196,12 @@ _tpl="$REPO_ROOT/config/templates/simple.yaml"
 _ta_field() { awk -v k="$1" '/^test-author:/{f=1;next} /^[a-z]/{f=0} f && $1==k":"{print $2}' "$_tpl"; }
 _b_field()  { awk -v k="$1" '/^build:/{f=1;next} /^[a-z]/{f=0} f && $1==k":"{print $2}' "$_tpl"; }
 # router.timeout_s only (4-space indent): the stage-level timeout_s is the
-# whole-stage limit, which differs by design (ADR-063, amended 2026-10-15).
+# whole-stage limit, which differs by design (ADR-021, amended 2026-10-15).
 _ta_rt() { awk '/^test-author:/{f=1;next} /^[a-z]/{f=0} f && /^    timeout_s:/{print $2}' "$_tpl"; }
 _b_rt()  { awk '/^build:/{f=1;next} /^[a-z]/{f=0} f && /^    timeout_s:/{print $2}' "$_tpl"; }
 assert_eq "[SPEC-7][change] test-author.router.timeout_s equals build's" "$(_b_rt)" "$(_ta_rt)"
 assert_eq "[SPEC-7][change] test-author.router.max_turns equals build's" "$(_b_field max_turns)" "$(_ta_field max_turns)"
-# #2491 (ADR-013): it no longer stops the run — out of tries, the round goes on
+# #2491 (ADR-027): it no longer stops the run — out of tries, the round goes on
 # with the tests as they are and the next round starts from design.
 assert_eq "[SPEC-7][change] test-author is not blocking" "" "$(_ta_field blocking)"
 assert_eq "[SPEC-7][change] …and the engine loads it as not blocking" "" \

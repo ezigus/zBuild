@@ -2,7 +2,7 @@
 # Tests: the hydrate stage (#1074) — the fetch a fresh clone needs, the
 # promote that cannot leave a partial tree, and the local-wins read rule.
 # A rerun of an issue continues it: hydrate puts an earlier run's outputs back
-# in their LIVE places (ADR-050, amended; ADR-068 §8), so they are simply each
+# in their LIVE places (ADR-021, amended; ADR-067 §1), so they are simply each
 # stage's latest output — there is no second "restored" area to read.
 set -euo pipefail
 
@@ -56,7 +56,7 @@ _A_STATE="$TEST_TEMP_DIR/author-state"
 mkdir -p "$_A_STATE/artifacts"
 printf 'prior plan\n' > "$_A_STATE/artifacts/plan.json"
 printf 'prior design\n' > "$_A_STATE/artifacts/design.md"
-# #2611 (ADR-050 §3): an earlier run's hand-offs and its logs saved before
+# #2611 (ADR-021 §7): an earlier run's hand-offs and its logs saved before
 # their folders existed — none is put back by hydrate (SPEC-1 counts 2).
 mkdir -p "$_A_STATE/artifacts/handoffs"
 printf 'build\n' > "$_A_STATE/artifacts/handoffs/issue-acceptance-judged-handed-RQHBT-1"

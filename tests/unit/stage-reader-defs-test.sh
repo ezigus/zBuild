@@ -11,7 +11,7 @@
 # RD2 [change] the design-part reader (ZB_DESIGN_PART_JQ): dp (a design part)
 # RD3 [change] the change reader (ZB_CHANGE_JQ): ch (a change)
 # RD4 [change] the test reader (ZB_TEST_JQ): ts (a test)
-# Named by kind, never by stage: a stage names no other stage (ADR-055 §1).
+# Named by kind, never by stage: a stage names no other stage (ADR-067 §1).
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

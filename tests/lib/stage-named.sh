@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/lib/stage-named.sh — zb_test_stage_named <text>: the stage names a
-# prompt holds, one list, comma-separated (audit E, F28; ADR-055 §1: a stage
+# prompt holds, one list, comma-separated (audit E, F28; ADR-067 §1: a stage
 # never names another stage). Case and punctuation are set aside: "For design,"
 # names design as much as "for design ".
 zb_test_stage_named() {

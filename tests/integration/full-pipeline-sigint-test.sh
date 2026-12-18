@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Integration test (ADR-025 / Wave 15-B #684): the runner's SIGINT trap
+# Integration test (ADR-021 / Wave 15-B #684): the runner's SIGINT trap
 # composes additively to:
 #   1. arm the cross-subshell abort sentinel (Layer 2);
 #   2. set _RUNNER_SIGINT_RECEIVED=1 (existing #612 behavior);
@@ -26,7 +26,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "full-pipeline SIGINT (ADR-025 sentinel + propagation, #684)"
+print_test_header "full-pipeline SIGINT (ADR-021 sentinel + propagation, #684)"
 setup_test_env "full-pipeline-sigint-w15b"
 _test_cleanup_hook() {
     if [[ "${KEEP_TMP:-0}" == "1" ]]; then

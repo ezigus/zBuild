@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Unit test (#505): route_to_model_loop --persist-input.
 #
-# Locks the contract from ADR-018 §Pattern 2.5:
+# Locks the contract from ADR-027 §Pattern 2.5:
 #   - The prompt the LLM receives (on stdin since #1849) MUST contain the FULL
 #     static prompt.
 #   - The artifact `.input` field MUST contain the FULL static prompt (via

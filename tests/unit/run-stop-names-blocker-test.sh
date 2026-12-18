@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/run-stop-names-blocker-test.sh — the end of every run says why it
 # stopped, naming the blocker, and its open items include every stage's failed
-# checks (#2586 R7; ADR-064 §4, ADR-068 §8).
+# checks (#2586 R7; ADR-064 §3, ADR-067 §1).
 #
 # Why: #2532 run 45017980554 ended `out_of_tries:build_test_cycle`. The status
 # comment's header showed no stop line, the completion comment said only
@@ -56,7 +56,7 @@ S="$TEST_TEMP_DIR/s"; A="$S/artifacts"; mkdir -p "$A"
 # are records, drawn for people with R6), as test's writer writes it.
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=test
 _test_write_result "$A/test-output.json" fail exited 1 950 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file":"tests/integration/claim-release-on-exit-test.sh","reason":"x","points_at":[],"finished":true,"checks":[{"check":"[C7] the claim is released","detail":"expected 0, got 1"}]}]' >/dev/null 2>&1

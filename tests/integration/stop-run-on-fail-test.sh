@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # tests/integration/stop-run-on-fail-test.sh — a loop's template names the
-# members whose failure ends the run (#2369, ADR-068 §3 amended).
+# members whose failure ends the run (#2369, ADR-021 §2 amended).
 #
 # Why: build must not run on a design that failed its checks. And by the time a
 # member fails here the engine has already re-run it as often as the template
-# allows, each run handed the last one's failure (ADR-068 §8): another outer
+# allows, each run handed the last one's failure (ADR-067 §1): another outer
 # round would only repeat those tries. #1944 run 38883031887 spent 12 design
 # calls over two rounds that way.
 #
@@ -38,7 +38,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "a loop's template names the members whose failure ends the run (ADR-068 §3)"
+print_test_header "a loop's template names the members whose failure ends the run (ADR-021 §2)"
 setup_test_env "stop-run-on-fail"
 
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
@@ -252,7 +252,7 @@ assert_contains "[R5] ...the reason names design" "${_CYCLE_LAST_TERMINATED_REAS
 
 TEST=fail _run "$TPL_NESTED"
 assert_eq "[R6] tests fail every round: 3 rounds, not 6" "3" "$(_count test)"
-# D (#2738, ADR-068 §1 amended): design runs when something waits on it, not
+# D (#2738, ADR-021 §1 amended): design runs when something waits on it, not
 # every round — the tests' finding is for build.
 assert_eq "[R6] ...design runs once: nothing after round 1 waits on it" "1" "$(_count design)"
 assert_eq "[R6] ...no review on a change whose tests fail" "0" "$(_count review)"
@@ -286,7 +286,7 @@ assert_eq "[R11] ...and the run converges" "0" "$RUN_RC"
 
 # ── R15 (audit C3) ───────────────────────────────────────────────────────────
 # design's stage file says stops_run (a copy of the real one, so its records
-# rules stand; ADR-078): what still waits on it after its turn stops the run,
+# rules stand; ADR-054): what still waits on it after its turn stops the run,
 # though the template does not name it in stop_run_on_fail.
 zb_test_stages_root
 sed 's|^records:$|&\

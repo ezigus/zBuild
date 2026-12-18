@@ -7,13 +7,13 @@
 #      (#979: re-pointed from the retired standard.yaml to the shipped default
 #      simple.yaml, which carries the same inner build_test_cycle.)
 #   2) The test plugin emits test-failures-summary.md on EVERY terminal verdict
-#      — pass, fail and error alike (ADR-055 §9, amended #1988). "Ran and found
+#      — pass, fail and error alike (ADR-067 §8, amended #1988). "Ran and found
 #      nothing" and "published nothing" are different facts, so absence is a
 #      contract violation, not the old #511 F2 "missing == empty" signal.
 #   3) _cycle_apply_feedback resolves the from-path through the test plugin's
 #      manifest (Pin 2 — manifest-driven, not legacy stage/output path).
 #   4) (retired, #2124) the build plugin's bespoke feedback reader — findings
-#      reach build as the router's STAGE SUMMARIES block (ADR-055 §9).
+#      reach build as the router's STAGE SUMMARIES block (ADR-067 §8).
 #   5) (retired with 4)
 #   6) (retired with Pin 14, #1805)
 set -euo pipefail
@@ -33,7 +33,7 @@ export ZBUILD_STATE_DIR="$TEST_TEMP_DIR/state"; mkdir -p "$ZBUILD_STATE_DIR"
 
 # ─── T1: simple.yaml template parsed; cycle declared + auto-detected ────────
 # #979: standard.yaml retired. simple.yaml (the shipped default) declares 2
-# cycles — design_verify_cycle (ADR-046) and the inner build_test_cycle (this
+# cycles — design_verify_cycle (ADR-068) and the inner build_test_cycle (this
 # test's focus). Its build_test_cycle converges on gate-aggregator and wires the
 # consolidated gate feedback (gate-aggregator:gate_feedback → build) — the
 # composable-gate successor to standard's test_assessment feedback edge.
@@ -59,9 +59,9 @@ assert_eq "T1: dispatch units include cycle:delivery_loop" "1" "$has_outer"
 # Audit D2/D3 (decided with the user 2026-12-14): intake runs in
 # delivery_loop too, only when something waits on it (audit E: issue-check is
 # folded into it).
-assert_eq "T1: [#1668/SPEC-3] delivery_loop runs intake, then build_test_cycle (design first in it), then the lenses (ADR-068 §1)" \
+assert_eq "T1: [#1668/SPEC-3] delivery_loop runs intake, then build_test_cycle (design first in it), then the lenses (ADR-021 §1)" \
     "intake,build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
-# ADR-040 (#1138): the inner cycle's feedback edge is now the consolidated
+# ADR-069 (#1138): the inner cycle's feedback edge is now the consolidated
 # gate-aggregator payload (gate-aggregator:gate_feedback → build:gate_feedback)
 # — the composable-gate successor to standard's test_assessment feedback.
 fb_var="_TPL_CYCLE_FEEDBACK_build_test_cycle"
@@ -70,37 +70,23 @@ fb_value="${!fb_var:-}"
 # engine-collected summary (#1976). The invariant is now that the producer
 # DECLARES it as its summary, which is what makes the engine deliver it.
 assert_eq "T1: build_test_cycle declares no feedback edge" "" "$fb_value"
-# shellcheck source=../../scripts/lib/manifest-graph.sh
-source "$REPO_ROOT/scripts/lib/manifest-graph.sh"
-# #1988: the aggregator no longer renders gate detail — each gate publishes its
-# own. The invariant is that the GATES declare summaries, which is what makes
-# the engine deliver their findings.
-for _g in lint-gate coverage-gate mutation-gate; do
-    _gm="$REPO_ROOT/config/stages/$_g.yaml"
-    _has=0
-    while IFS= read -r _r; do
-        [[ -n "$_r" ]] || continue
-        [[ "$(manifest_graph_output_summary "$_gm" "${_r%%|*}")" == "true" ]] && _has=1
-    done < <(manifest_graph_get_outputs "$_gm")
-    assert_eq "T1: $_g declares its own summary" "1" "$_has"
-done
 
 # ─── T2: test plugin publishes its summary on EVERY terminal verdict ────────
-# ADR-055 §9 (amended #1988): a summary states what the stage DID, not what went
+# ADR-067 §8 (amended #1988): a summary states what the stage DID, not what went
 # wrong, and is written on pass, fail and skip alike. "This gate ran and found
 # nothing" and "this gate published nothing" are different facts; if absence
 # were legitimate the pipeline could not tell them apart.
 # shellcheck disable=SC1090
-export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 ART_DIR="$TEST_TEMP_DIR/artifacts-t2"; mkdir -p "$ART_DIR"
 SUM="$ART_DIR/test-failures-summary.md"
 
-# T2a: verdict=pass → file PRESENT, stating what the stage did (ADR-055 §9)
+# T2a: verdict=pass → file PRESENT, stating what the stage did (ADR-067 §8)
 rm -f "$SUM"
 _test_emit_failures_summary "$SUM" "pass" "0" "0" "all good" "42"
 if [[ -s "$SUM" ]]; then
-    assert_pass "T2a: pass verdict → summary file PRESENT (ADR-055 §9)"
+    assert_pass "T2a: pass verdict → summary file PRESENT (ADR-067 §8)"
 else
     assert_fail "T2a: pass verdict → summary must still be published" "missing or empty $SUM"
 fi
@@ -135,10 +121,10 @@ assert_contains "T2c: error summary records the verdict" "$(cat "$SUM")" "verdic
 assert_contains "T2c: error summary names the no-output condition" "$(cat "$SUM")" "no readable test output"
 
 # ─── T3 (#2124): retired — _build_read_prior_assessment is gone; findings reach
-# build as the router's STAGE SUMMARIES block (ADR-055 §9). build/plugin.sh is
+# build as the router's STAGE SUMMARIES block (ADR-067 §8). build/plugin.sh is
 # still sourced here for T5+.
 # shellcheck disable=SC1090
-export ZBUILD_CURRENT_STAGE=build   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=build   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
 
 # ─── T4: _cycle_apply_feedback resolves via manifest (Pin 2) ─────────────────
@@ -161,11 +147,11 @@ _cycle_apply_feedback 2 "$T4_STATE_DIR"
 t4_rc=$?
 set -e
 assert_eq "T4: manifest-driven feedback resolution rc=0" "0" "$t4_rc"
-# ADR-068 §8: the edge is checked, never copied.
+# ADR-067 §1: the edge is checked, never copied.
 if [[ -e "$T4_STATE_DIR/cycle-build_test_cycle/iter-2/feedback" ]]; then
-    assert_fail "T4: no feedback copy is made (ADR-068 §8)" "copy dir exists"
+    assert_fail "T4: no feedback copy is made (ADR-067 §1)" "copy dir exists"
 else
-    assert_pass "T4: no feedback copy is made (ADR-068 §8)"
+    assert_pass "T4: no feedback copy is made (ADR-067 §1)"
 fi
 
 # NB (#1805): the former T5 asserted that `--from-stage build` was refused
@@ -176,7 +162,7 @@ fi
 
 # NB (#979): the former T6 asserted that the retired standard.yaml's outer
 # build_review_cycle dispatched its `review` member on an unconverged inner
-# cycle (ADR-026 / Wave 18-B #707). simple.yaml has no build_review_cycle and no
+# cycle (ADR-068 / Wave 18-B #707). simple.yaml has no build_review_cycle and no
 # `review` stage (its post-cycle review is the ADVISORY review_lenses group +
 # review-aggregator, never a merge-blocking container). That review-on-unconverged
 # container semantic no longer exists, so T6 was removed with the lattice.

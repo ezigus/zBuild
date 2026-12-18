@@ -79,8 +79,8 @@ _fixture() {
 }
 _sha() { git -C "$1" rev-parse -q --verify "$2" 2>/dev/null; }
 
-# shellcheck source=../../plugins/tool/pr-open/plugin.sh
-source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh"
+# shellcheck source=../../plugins/tool/pr-delivery/lib/open.sh
+source "$REPO_ROOT/plugins/tool/pr-delivery/lib/open.sh"
 
 print_test_section "P1–P4: the #1844 replay"
 _fixture p1; HEAD_SHA="$(_sha "$REPO" HEAD)"
@@ -116,8 +116,8 @@ assert_contains "[P6] the result says the HEAD check failed" \
 assert_eq "[P6] gh was never called" "" "$(cat "$GH_LOG" 2>/dev/null)"
 
 print_test_section "M: merge has the same plumbing"
-# shellcheck source=../../plugins/tool/merge/plugin.sh
-source "$REPO_ROOT/plugins/tool/merge/plugin.sh"
+# shellcheck source=../../plugins/tool/pr-delivery/lib/merge.sh
+source "$REPO_ROOT/plugins/tool/pr-delivery/lib/merge.sh"
 _gate_pass() {   # a passing gate, handed to merge by name
     printf '{"output":1,"outcome":"pass","reason":"ok"}\n' \
         > "$STATE_DIR/artifacts/gate-aggregator-output.json"

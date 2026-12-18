@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/intake-reply-form-test.sh — intake's two calls reply in the one
 # record reply form, through the one take every stage uses, and intake keeps
-# no list of its own (#2678 R1, ADR-077 §8, ADR-070 §1; decided with the user
+# no list of its own (#2678 R1, ADR-067 §5, ADR-069 §2; decided with the user
 # 2026-12-06: every rebuilt stage in the new shape).
 #
 # Why: intake's writing call wrote REQUIREMENT: / LIMIT: / REMOVED: lines that
@@ -28,7 +28,7 @@
 # IR4 [change] a removal moves a record to removed with its why; a limit is
 #              removed only once the issue no longer states its words; new
 #              words for a held requirement are a change that starts it over
-#              (ADR-077 §7; audit A2)
+#              (ADR-077; audit A2)
 # IR5 [change] an edited issue: a changed body is a new text record and the
 #              old one superseded; a requirement whose words are still in the
 #              issue is left as it is (its statuses still count), one whose

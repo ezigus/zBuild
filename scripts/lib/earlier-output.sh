@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/earlier-output.sh — a stage finds earlier work by what it
-# contains, never by which stage made it (#2364, ADR-055 §1, ADR-067 §8).
+# contains, never by which stage made it (#2364, ADR-067 §1, ADR-067 §2).
 #
 # Every stage is handed every earlier stage's latest output: the engine's index
 # ($ZBUILD_STAGE_INPUTS, written at dispatch). A stage that needs one of them

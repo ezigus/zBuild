@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: ADR-040 (#1136) — the secret scan; #2371 moved it from the secret-scan
+# Tests: ADR-069 (#1136) — the secret scan; #2371 moved it from the secret-scan
 # stage into build (plugins/agent/build/lib/secrets.sh), which scans its own change.
 # Verifies the merge-base..HEAD diff scan: a planted fixture secret → fail (with
 # the offending path), a clean diff → pass, an empty diff → skip, and an

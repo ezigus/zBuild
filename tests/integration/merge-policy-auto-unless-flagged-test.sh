@@ -106,8 +106,8 @@ GHMOCK
 chmod +x "$TEST_TEMP_DIR/bin/gh"
 
 # Source the real pr-delivery plugin (which will delegate to merge plugin when needed).
-# shellcheck source=../../plugins/agent/pr-delivery/plugin.sh
-source "$REPO_ROOT/plugins/agent/pr-delivery/plugin.sh"
+# shellcheck source=../../plugins/tool/pr-delivery/plugin.sh
+source "$REPO_ROOT/plugins/tool/pr-delivery/plugin.sh"
 
 # ─── SPEC-1: gate pass + merge_readiness=ready → auto-merge ──────────────────
 print_test_section "SPEC-1: auto_unless_flagged + gate pass + merge_readiness=ready → merged"
@@ -172,7 +172,7 @@ assert_eq "[SPEC-3] gh pr merge NOT called when gate absent" "0" "$_gh_merge3"
 
 # ─── SPEC-4: no review ran → no PR, no merge (fail-closed) ───────────────────
 # #2364: the review report is retired. With no word from the engine that a
-# review ran (ZBUILD_STAGE_REQUIRES_MET unset, #2611), pr-open refuses (ADR-001) and nothing
+# review ran (ZBUILD_STAGE_REQUIRES_MET unset, #2611), pr-open refuses (ADR-054) and nothing
 # is merged.
 print_test_section "SPEC-4: auto_unless_flagged + no review ran → no PR, no merge (fail-closed)"
 

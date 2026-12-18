@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/route-time-up-not-done-test.sh — a call its hook told that its time
-# is up does not end done, whatever its reply says (ADR-063, amended
-# 2026-11-14, #2543; ADR-054 §6).
+# is up does not end done, whatever its reply says (ADR-021, amended
+# 2026-11-14, #2543; ADR-054 §5).
 #
 # Why: on #1700 run 43617030653 test-author's calls in rounds 1 and 2 reached
 # their time limit, were told "give your final reply now", replied

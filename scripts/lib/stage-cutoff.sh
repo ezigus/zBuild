@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/stage-cutoff.sh — what a model call cut off at its time limit did,
-# for the stage's next try (#2443, ADR-063).
+# for the stage's next try (#2443, ADR-021).
 #
 # A cut-off call writes nothing of its own, but its steps were recorded as it
 # made them (#2139). The engine lists them — each file read, command run and

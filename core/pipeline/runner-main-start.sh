@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Part of: core/pipeline/runner.sh
 # core/pipeline/runner-main-start.sh — runner main's steps, each a function of its own (#2743,
-# ADR-076 §5). They run in main's scope and use its locals. Each returns 0
+# ADR-065 §6). They run in main's scope and use its locals. Each returns 0
 # and is called bare, so errexit acts inside it as it did inline; what main
 # does next is in _rn_next. Sourced library: do NOT add set -euo.
 # shellcheck disable=SC2034,SC2154  # main's locals, set and read across its steps
@@ -116,7 +116,7 @@ _runner_main_args() {
 
 # _runner_main_template — the template: found, loaded and checked; the stages it runs.
 _runner_main_template() {
-    # Load template. All three failure modes fail closed (#1283, ADR-047 §6 — the
+    # Load template. All three failure modes fail closed (#1283, ADR-067 §3 — the
     # mechanic no longer carries a hardcoded built-in stage roster):
     #   - template FILE missing (resolve_template_file returns a non-existent
     #     path) → error, abort (rc=2).
@@ -126,7 +126,7 @@ _runner_main_template() {
     #   - loads cleanly but defines no stages → malformed template, abort.
     active_stages=()
     if [[ ! -f "$template_file" ]]; then
-        # ADR-047 §6: fail-closed. The old built-in fallback list hardcoded stage
+        # ADR-067 §3: fail-closed. The old built-in fallback list hardcoded stage
         # names (intake security-lens output — `output` was never a real stage) in
         # the mechanic. A run/preview needs a valid template; a missing one is a
         # config error, not a silent bogus roster. (No --template defaults to the
@@ -142,14 +142,14 @@ _runner_main_template() {
         # #1826: _TPL_STAGES is an ARRAY and so cannot be exported, but the `map:`
         # arm dispatches through a generated standalone script that inherits only
         # the environment. This scalar is the resolved flow that script needs to
-        # build the producer index. A map stands for its stages (ADR-078 §5).
+        # build the producer index. A map stands for its stages (ADR-021 §1).
         _rn_flow=(); template_flow_stages_v _rn_flow
         export ZBUILD_INPUTS_FLOW="${_rn_flow[*]}"
         info "merge_policy: ${_TPL_MERGE_POLICY:-auto_unless_flagged}"
-        # ADR-047 §5: resolvability preflight — the sole membership fence (the old
+        # ADR-027 §1: resolvability preflight — the sole membership fence (the old
         # hardcoded-roster fence is deleted, #1299). Every leaf in the resolved
         # template flow MUST resolve to a plugin via resolve_stage_plugin
-        # (role-then-id, ADR-042). An unresolved leaf ERRORS at load — fail-closed,
+        # (role-then-id, ADR-054). An unresolved leaf ERRORS at load — fail-closed,
         # matching the strictness of the membership check it replaces. Runs HERE
         # (not in template.sh) because template.sh has no plugin resolver when
         # sourced standalone; dispatch.sh (resolve_stage_plugin) + ZBUILD_PLUGINS_ROOT
@@ -163,23 +163,23 @@ _runner_main_template() {
             _runner_preflight_refuse unresolved_stage "Failed to load template '$template' — a stage resolves to no plugin (see above); aborting"
             _rn_next="return:1"; return 0
         fi
-        # #2482 (ADR-001): every stage declares its own id prefix, checked before
+        # #2482 (ADR-054): every stage declares its own id prefix, checked before
         # any stage runs — a resumed run too (its stages write ids), not --dry-run.
         if ! $dry_run && ! zb_id_prefixes_check; then
             _runner_preflight_refuse id_prefix "Failed to load template '$template' — a stage's id prefix is missing or shared (see above); aborting"
             _rn_next="return:1"; return 0
         fi
     else
-        # ADR-047 §6: fail-closed (was a hardcoded built-in roster). A template that
+        # ADR-067 §3: fail-closed (was a hardcoded built-in roster). A template that
         # loads but declares zero stages is malformed — an empty pipeline can't run.
         error "Template '$template' defines no stages; cannot run an empty pipeline (the template is malformed)"
         _rn_next="return:1"; return 0
     fi
 
-    # ADR-020 (#496) pre-flight inter-stage data contract validator, always on
+    # ADR-077 (#496) pre-flight inter-stage data contract validator, always on
     # (audit F25). Runs BEFORE the --dry-run branch so dry-run also surfaces
     # contract violations; a violation writes a state stub with status:
-    # preflight_failed (ADR-006 amendment).
+    # preflight_failed (ADR-021 amendment).
     {
         _cv_stages_nl=""; _runner_preflight_state_file _cv_sf
         printf -v _cv_stages_nl '%s\n' ${_rn_flow[@]+"${_rn_flow[@]}"}
@@ -197,7 +197,7 @@ _runner_main_template() {
         _usage
         _rn_next="return:1"; return 0
     fi
-    # ADR-051 (#1318): startup preflight — persona bindings + requires.plugins; always refuses (audit F25).
+    # ADR-054 (#1318): startup preflight — persona bindings + requires.plugins; always refuses (audit F25).
     # Every run but a --dry-run preview, a resumed one too (#2748).
     if ! _runner_startup_preflight_gate "$dry_run"; then
         _runner_preflight_refuse startup_preflight "Startup preflight validation failed. See above."
@@ -249,7 +249,7 @@ _runner_main_template() {
         _rn_next="return:0"; return 0
     fi
 
-    # ADR-054 §11 (#1944): resolve the per-run wall-clock limit BEFORE creating
+    # ADR-021 §5 (#1944): resolve the per-run wall-clock limit BEFORE creating
     # the state file so a misconfigured value aborts with no state artifact.
     # template_max_run_s() is available because load_template() ran above.
     if ! _runner_resolve_run_limit_s; then

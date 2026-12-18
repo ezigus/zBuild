@@ -61,11 +61,11 @@ The `design_verify_cycle` (design → design-gate) and `build_test_cycle` (build
 | `max_iterations` | int | Hard cap on loop count; clamped to engine ceiling (10) |
 | `on_max` | `continue` \| `halt` | Behavior on hitting `max_iterations`: fall through or fail |
 | `exit_when` | map | Predicate checked after each iteration — `stage`, `field` (`verdict`\|`status`), `op` (`eq`\|`ne`), `value` |
-| `exit_when.combinator` | `all` \| `any` | For multi-condition exit (ADR-047); omit for single-condition mode |
+| `exit_when.combinator` | `all` \| `any` | For multi-condition exit (ADR-054); omit for single-condition mode |
 | `feedback` | list | Wires an output from one member to an input of another across iterations |
 | `feedback[].required` | bool | If `true`, a missing artifact is a cycle config error |
-| `blocking` | bool (per member) | If `true`, a member failure halts the cycle immediately (ADR-013) |
-| `requires` | flow list (per member) | Earlier members of the loop that must have passed in this round; an unmet one ends the round, and the next starts from the top (ADR-068 §3) |
+| `blocking` | bool (per member) | If `true`, a member failure halts the cycle immediately (ADR-027) |
+| `requires` | flow list (per member) | Earlier members of the loop that must have passed in this round; an unmet one ends the round, and the next starts from the top (ADR-021 §2) |
 | `plateau_window` | int | Iterations of unchanged score before plateau exit; default 3 |
 | `divergence_window` | int | Consecutive regressions before divergence exit; default 2 |
 
@@ -81,11 +81,11 @@ _Newcomers can skip this section._
 
 **ADR references:**
 - ADR-021 — outer-cycle orchestrator design (F1 flag-gated stub; F2/#511 wires it into `simple.yaml`)
-- ADR-025 — abort-propagation contract; the cycle installs its own INT/TERM traps and re-installs them after each member dispatch because `route.sh` clobbers them
-- ADR-029 — router-timeout escalation (G2/G3): per-member consecutive timeout counters (`_CYCLE_TIMEOUT_RUN`) and max-turns base anchors (`_CYCLE_TURNS_BASE`) survive re-entry across iterations
-- ADR-078 §6 — a cycle member may be a map (stages at once); `type: parallel` is gone
-- ADR-068 — [[mechanics/finding-answers]]: nested loops and numbered findings (supersedes ADR-045's route_back)
-- ADR-047 — multi-condition `exit_when` with `combinator: all|any`; single-condition mode is byte-identical to the pre-ADR-047 behavior
+- ADR-021 — abort-propagation contract; the cycle installs its own INT/TERM traps and re-installs them after each member dispatch because `route.sh` clobbers them
+- ADR-021 — router-timeout escalation (G2/G3): per-member consecutive timeout counters (`_CYCLE_TIMEOUT_RUN`) and max-turns base anchors (`_CYCLE_TURNS_BASE`) survive re-entry across iterations
+- ADR-021 §1 — a cycle member may be a map (stages at once); `type: parallel` is gone
+- ADR-068 — [[mechanics/finding-answers]]: nested loops and numbered findings (supersedes ADR-021's route_back)
+- ADR-054 — multi-condition `exit_when` with `combinator: all|any`; single-condition mode is byte-identical to the pre-ADR-054 behavior
 
 **Engine ceiling:** `_CYCLE_ABSOLUTE_MAX=10`. Templates that request more than 10 iterations are clamped and a `cycle.config.invalid` event is emitted. This ceiling is checked before the template's own `max_iterations` value.
 

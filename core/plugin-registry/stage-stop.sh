@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/plugin-registry/stage-stop.sh — stopping the running stage and all it started (ADR-054 §7).
-# Moved from lifecycle.sh unchanged (ADR-076: under 500 lines); lifecycle.sh
+# Moved from lifecycle.sh unchanged (ADR-065: under 500 lines); lifecycle.sh
 # sources it where this code stood.
 #
 # Sourced library: no set -euo pipefail.

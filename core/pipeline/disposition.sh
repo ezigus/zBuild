@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/disposition.sh — the disposition vocabulary and the engine's
-# response table (issue #1822, ADR-054 §6).
+# response table (issue #1822, ADR-054 §5).
 #
 # ONE question — "is this failure recoverable?" — answered ONCE, here, from a
 # field the stage declared. Before this file, four stages answered it four ways:
@@ -8,7 +8,7 @@
 # (#1261), plan's hand-rolled `return 1` that killed the whole run, and test's
 # nothing-at-all (#1747). Every new stage added a fifth answer.
 #
-# `disposition` is a CLOSED set owned by the engine. #2187 (ADR-054 §6 amended):
+# `disposition` is a CLOSED set owned by the engine. #2187 (ADR-054 §5 amended):
 # each word names a CAUSE a reader must be able to tell apart; many words share
 # one ACTION. The word never carries a retry count — the template's per-stage
 # `retry:` budget does:
@@ -60,7 +60,7 @@
 [[ -n "${_ZBUILD_DISPOSITION_SH_LOADED:-}" ]] && return 0
 _ZBUILD_DISPOSITION_SH_LOADED=1
 
-# The closed set, in ADR-054 §6 table order.
+# The closed set, in ADR-054 §5 table order.
 _ZBUILD_DISPOSITION_SET="complete unusable timed_out out_of_turns interrupted throttled rate_limited unavailable misconfigured broken"
 
 # How long a `throttled` stage waits before a retry. Overridable because the
@@ -75,7 +75,7 @@ disposition_vocabulary() {
     printf '%s' "$_ZBUILD_DISPOSITION_SET"
 }
 
-# ─── outcome_vocabulary / outcome_is_valid (#2366, ADR-054 §6) ───────────────
+# ─── outcome_vocabulary / outcome_is_valid (#2366, ADR-054 §5) ───────────────
 # Result contract 3 carries ONE word, `outcome`, from this closed list: `pass`
 # or `fail` when the stage finished and judged its work, otherwise how it failed
 # to finish — the disposition words other than `complete`. Every stage uses the
@@ -160,7 +160,7 @@ disposition_halts() {
 
 # ─── disposition_retryable <disposition> ────────────────────────────────────
 # rc 0 when the engine may re-dispatch the stage. Retry is a property of the
-# DISPOSITION, not of the stage — this is the inversion ADR-054 §6 describes.
+# DISPOSITION, not of the stage — this is the inversion ADR-054 §5 describes.
 # Derived from the response table, which is what makes "nothing both halts and
 # retries" structurally true rather than a rule someone has to remember.
 # A non-member is not retryable: it halts (see disposition_halts), and nothing

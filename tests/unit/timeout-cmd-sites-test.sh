@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: every converted timeout site still bounds its command on a host that has
-# only `gtimeout` (#1752, ADR-036 amendment 2026-10-09). macOS has no `timeout`
+# only `gtimeout` (#1752, ADR-069 amendment 2026-10-09). macOS has no `timeout`
 # — Homebrew's coreutils installs it as `gtimeout` — and a site that called
 # `timeout` bare there ran its command unbounded or not at all (#2113).
 #

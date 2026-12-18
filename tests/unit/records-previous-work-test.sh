@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/records-previous-work-test.sh — a stage is shown the records of
-# the kinds its manifest sees (#2677, ADR-077, ADR-067 §8).
+# the kinds its manifest sees (#2677, ADR-077, ADR-067 §2).
 #
 # Why: test's failures are now records in its own records file (#2677 R1),
 # not a findings list by topic. Build and test-author move to records later

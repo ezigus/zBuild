@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tests/unit/router-manifest-budget-test.sh — #1816 (ADR-017 Amendment §11)
+# tests/unit/router-manifest-budget-test.sh — #1816 (ADR-003 Amendment §11)
 #
 # A plugin may declare its own budget. `config.router.{timeout_s,max_turns}`
 # (#2439: `retries` is gone) in the plugin's OWN manifest resolves as the DEFAULT — below the
@@ -249,7 +249,7 @@ assert_eq "non-numeric timeout_s falls to the constant" \
 assert_eq "out-of-range max_turns falls to the constant" \
     "0" "$(ZBUILD_CURRENT_STAGE=malformed _route_resolve_max_turns)"
 
-# ─── SPEC-7 the ADR-029 escalation override still outranks everything ────────
+# ─── SPEC-7 the ADR-021 escalation override still outranks everything ────────
 print_test_section "[SPEC-7] ZBUILD_ROUTER_MAX_TURNS_OVERRIDE still outranks all layers"
 
 assert_eq "cycle-orchestrator escalation beats template, env AND manifest" \
@@ -257,7 +257,7 @@ assert_eq "cycle-orchestrator escalation beats template, env AND manifest" \
         ZBUILD_ROUTER_MAX_TURNS_OVERRIDE=88 _route_resolve_max_turns)"
 
 # ─── SPEC-7b the 0-sentinel names the source that declared it ────────────────
-# ADR-018 Amendment N records WHICH layer set a max_turns of 0. Left
+# ADR-027 Amendment N records WHICH layer set a max_turns of 0. Left
 # unclassified a plugin-declared 0 would be recorded as `default` — the one
 # source it is not, in a record whose entire purpose is naming the source.
 print_test_section "[SPEC-7b] a manifest-declared max_turns: 0 classifies as 'manifest'"

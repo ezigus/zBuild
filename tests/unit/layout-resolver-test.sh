@@ -18,7 +18,7 @@ setup_test_env "zb-layout"
 export ZBUILD_STATE_ROOT="$TEST_TEMP_DIR/state"
 
 # ─── [SPEC-1][change] one definition, honouring the nested-run fence ────────
-# ZBUILD_STATE_ROOT is ADR-024's #1127 fence: the test stage exports it so a
+# ZBUILD_STATE_ROOT is ADR-058's #1127 fence: the test stage exports it so a
 # nested runner cannot mutate its parent's state. If the resolver ignored it,
 # every nested run would escape that fence.
 print_test_section "[SPEC-1][change] the resolver honours ZBUILD_STATE_ROOT"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/lib/judge.sh — how a judging call works (#2464, ADR-072).
+# scripts/lib/judge.sh — how a judging call works (#2464, ADR-067).
 #
 # A judge reads the code itself, read-only, and the code from before the change
 # is a copy it can open (§1 §2). Each complaint quotes the text it is about, and

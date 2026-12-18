@@ -80,7 +80,7 @@ install_template_overlay "$OVERLAY_REPO" runner-state-dir-minimal
 
 rm -f "$EVENTS_JSONL" "$STATE_DIR/pipeline-state.json"
 set +e
-zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
 ( cd "$OVERLAY_REPO" && env \
     ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" \
     ZBUILD_STATE_DIR="$STATE_DIR" \

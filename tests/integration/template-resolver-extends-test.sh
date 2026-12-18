@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: core/pipeline/template-resolver.sh + template.sh — extends + load_template wiring
-# ADR-016 (full-replace overlay), issue #653
+# ADR-027 (full-replace overlay), issue #653
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -9,7 +9,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "template-resolver + load_template — extends wiring (ADR-016)"
+print_test_header "template-resolver + load_template — extends wiring (ADR-027)"
 setup_test_env "template-resolver-extends"
 
 # #1270: this test pins the resolver's returned paths. Defensively scrub any

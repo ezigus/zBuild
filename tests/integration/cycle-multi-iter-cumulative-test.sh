@@ -35,7 +35,7 @@ export ZBUILD_SCOPE_OVERRIDE=1
 
 REPO="$(setup_git_temp_repo build608mi)"
 # #2508: the build mock writes outside the test folders — a build change
-# inside them is put back (ADR-030 §8).
+# inside them is put back (ADR-069 §5).
 mkdir -p "$REPO/fixtures"
 ( cd "$REPO" \
     && echo "seed" > fixtures/seed.txt \

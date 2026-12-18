@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Unit: design's prompt invites Read/Grep tools (#841), so design checks the
 # code before it decides. Pre-#841 design reasoned blind from plan.json.
-# #2508 (ADR-069 §11): design names no files — T2 now checks it is asked for no
+# #2508 (ADR-069 §3): design names no files — T2 now checks it is asked for no
 # file list (it used to be told to search out a scope block, #2376).
 set -uo pipefail
 
@@ -17,7 +17,7 @@ setup_test_env "design-prompt-scope-charter-841"
 
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=design
 
 # The design call: its prompt is kept; it writes nothing.
@@ -93,11 +93,11 @@ fi
 
 # T6: simple.yaml design call limit raised to 1200 (#1944: three 600s calls
 # in a row ran out of time on a resumed run).
-# router.timeout_s (4-space indent), not the whole-stage limit (ADR-063, amended).
+# router.timeout_s (4-space indent), not the whole-stage limit (ADR-021, amended).
 tmo="$(awk '/^design:/{f=1;next} /^[a-z]/{f=0} f && /^    timeout_s:/{print $2; exit}' "$REPO_ROOT/config/templates/simple.yaml")"
 assert_eq "T6: design timeout_s raised to 1200" "1200" "${tmo:-unset}"
 
-# T9 (#2482, ADR-001): design is told its id prefix, from its manifest, and
+# T9 (#2482, ADR-054): design is told its id prefix, from its manifest, and
 # every example id in its prompt has it — an example without it is one the
 # check refuses.
 _px9="$(awk '/^id_prefix:/{print $2}' "$REPO_ROOT/config/stages/design.yaml")"
@@ -106,7 +106,7 @@ assert_contains "[T9] ...and its examples have it" "$(cat "$PROMPT")" "${_px9:-<
 _t9_bare="$(grep -oE '(^|[^A-Z0-9])(LOOP|GARD)-[0-9]+' "$PROMPT" | sed -n 1,3p || true)"
 assert_eq "[T9] ...no example id without it" "" "$_t9_bare"
 
-# T8 (#2482, ADR-069 §2): design is shown the code from before the change —
+# T8 (#2482, ADR-069 §3): design is shown the code from before the change —
 # the copy of the commit the branch started from, the one its check reads a
 # [done] claim in. On #1805 run 42293991602 design had only the working copy,
 # took code this branch added for old code ("Since I can't pull the git history

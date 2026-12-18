@@ -178,7 +178,7 @@ else
 fi
 
 # ─── G4: pr-result-artifact ───────────────────────────────────────────────────
-# plugins/tool/pr-open produces state/artifacts/pr-output.json
+# pr-delivery (its open code) produces state/artifacts/pr-output.json
 # one output file (#2754): output=1, outcome, reason; plugin fields under data.*
 print_test_section "G4: pr-result-artifact.golden"
 assert_golden_exists "pr-result-artifact"

@@ -154,7 +154,7 @@ _test_findings_markdown() {
 }
 
 # _test_summary_head_v <var> <verdict> <passed> <failed> <exit_code> <findings_md>
-# #2476 (ADR-064 §4): the summary's line — how many passed, or which files
+# #2476 (ADR-064 §3): the summary's line — how many passed, or which files
 # failed (the `- <file> — ` lines _test_findings_markdown writes) — read by the shell.
 _test_summary_head_v() {
     local -n _tsh="$1"; local _v="$2" _p="${3:-}" _f="${4:-0}" _e="${5:-}" _md="${6:-}" _l _files=""

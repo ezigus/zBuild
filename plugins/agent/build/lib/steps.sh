@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plugins/agent/build/lib/steps.sh — build answers every design step with a
-# change record, and each done is checked twice (#2565; ADR-071 amendment
-# 2026-11-14, ADR-068 §6, ADR-072 §3; #2678: in the record form).
+# change record, and each done is checked twice (#2565; ADR-068 amendment
+# 2026-11-14, ADR-068 §4, ADR-067 §6; #2678: in the record form).
 #
 # Build's step check reads build's change records (reply.sh writes them):
 #   - a step with no change record of build's, or one still open, is a finding;
@@ -42,7 +42,7 @@ _bstep_find() { _BUILD_STEP_FINDINGS+=("$1"); _BUILD_STEP_ABOUT+=("${2:-}"); }
 
 # _build_steps_check <repo> <art> <tier> — the check above. _BUILD_STEP_LINES:
 # each step's answer, for the summary; _BUILD_STEP_DISP: build's outcome when
-# its check call could not run (ADR-072 §3: it fails closed); _BUILD_STEP_RC 130
+# its check call could not run (ADR-067 §6: it fails closed); _BUILD_STEP_RC 130
 # when that call was interrupted.
 _build_steps_check() {
     local repo="${1%/}" ad="${2%/}" tier="${3:-T2}" rec="${2%/}/build-output.json" n sid cid st txt q cur base="" qf qt _jqs_path _jqs_txt
@@ -50,7 +50,7 @@ _build_steps_check() {
     _BUILD_TRACE_PRE="" _BUILD_TRACE_PRE_FOR=""
     local count=${#_BUILD_STEP_DESC[@]}
     (( count > 0 )) || return 0
-    # #2655 OF6 (ADR-072 §4): a change record carries its step's files' digest,
+    # #2655 OF6 (ADR-067 §7): a change record carries its step's files' digest,
     # so a kept judgement stands only while they are unchanged.
     local chg=" "; _build_steps_changed_v chg "$ad"
     _build_change_digests "$repo" "$rec" || { _BUILD_STEP_DISP=broken; return 0; }
@@ -303,7 +303,7 @@ _build_steps_judge() {
     msg="$(zb_rec_message engine build "$ids${vids:+ $vids}" "" "$rec" 2>/dev/null)" || { _BUILD_STEP_DISP=broken; return 0; }
     # The check owes a status on each record it judges: owed, a done one is shown too.
     # Its own open findings come too, each with build's answer to it: the check
-    # says whether the answer settles it (ADR-072 §5).
+    # says whether the answer settles it (ADR-067 §7).
     view="$(zb_rec_render_prompt "$(zb_rec_message engine build "$ids${vids:+ $vids}" "$ids" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
     # A reason is build's claim: it reaches the check capped (#2567 review).
     while IFS= read -r l; do (( ${#l} > 1000 )) && l="${l:0:1000}…"; capped+="$l"$'\n'; done <<< "$view"
@@ -319,7 +319,7 @@ _build_steps_judge() {
         0) { zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" "$ids" \
                 && zb_stage_validator_judged "$rec" build "validator:step" "$_BSJ_RAISED"; } || _BUILD_STEP_DISP=broken
            # Its good verdicts are kept; an answer still unjudged makes the check
-           # unusable, and the next check asks for it (ADR-072 §3).
+           # unusable, and the next check asks for it (ADR-067 §6).
            [[ -z "${_BSJ_LEFT:-}" || -n "$_BUILD_STEP_DISP" ]] || { _BUILD_STEP_DISP=unusable; _BUILD_STEP_NOTE="not judged: $_BSJ_LEFT"; } ;;
         4) (( _ZB_REC_TAKE_ASK_RC == 130 )) && { _BUILD_STEP_RC=130; return 0; }
            local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
@@ -363,7 +363,7 @@ _bsj_hold() {
                 | .raised += [{about: $a, check: "validator:step", claim: ($n | f_claim)}]
                 | .ops += [$n | rec_raise($mine) | if .op == "move" then . + {line: $o.line} else . end] end
           else .hard += ["line \($o.line): the check states holds on an answer it finds right or raises a finding about it; nothing else"] end)
-        # ADR-072 §3: a bad line, or an answer with no verdict, costs only its own item.
+        # ADR-067 §6: a bad line, or an answer with no verdict, costs only its own item.
         | . as $s | .left = [$ids | split(" ")[] | select(. != "") | select(. as $i | (($s.ops | any(.id == $i or [(.fields.about | strings)][0] == $i)) or ($s.raised | any(.about == $i))) | not)]
         | .soft += [.left[] | "\(.) has no answer: holds, or a finding about it"]
         | holdout([(.raised | tojson), (.left | join(" "))])' <<< "$1" 2>/dev/null)" || return 2

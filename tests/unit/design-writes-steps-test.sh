@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/design-writes-steps-test.sh — the plan stage is gone; design writes
-# the ordered work steps (#2445, ADR-013, ADR-070).
+# the ordered work steps (#2445, ADR-027, ADR-069).
 #
 # Why: plan and design both listed the files to change, and design's scope was
 # the one enforced; what plan added was an ordered list of work items. Design
@@ -32,7 +32,7 @@ setup_test_env "design-writes-steps"
 
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=design
 # shellcheck source=../../scripts/lib/earlier-output.sh
 source "$REPO_ROOT/scripts/lib/earlier-output.sh"

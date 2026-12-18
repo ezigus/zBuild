@@ -4,7 +4,7 @@
 #
 # #2032 run 37289606005: round-2 build's first pass committed one file
 # (build.commit.created 6ee96b06) and ended on router timeouts; the engine
-# re-dispatched it (disposition timed_out, ADR-054 §6a) and the second pass
+# re-dispatched it (disposition timed_out, ADR-021 §4) and the second pass
 # changed nothing. The stage then said "changed 0 file(s) over 1 iteration(s)".
 #
 #   R1 pass 1 commits a file, pass 2 (same round) changes nothing →
@@ -45,7 +45,7 @@ export ZBUILD_SCOPE_OVERRIDE=1
 source "$REPO_ROOT/core/event-bus/event-bus.sh"
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 
 # MOCK_WRITE=1 → the pass writes in_scope.txt; 0 → it changes nothing.
@@ -127,7 +127,7 @@ MOCK_WRITE=0; MOCK_TERMINATED_REASON="done_sentinel"; MOCK_ITERS=1
 _run_pass || true
 
 head_line="$(sed -n 3p "$SUMMARY_MD" 2>/dev/null || true)"
-# #2476 (ADR-064 §4): the line names the file; how many passes it took is below.
+# #2476 (ADR-064 §3): the line names the file; how many passes it took is below.
 assert_contains "R1: build-summary.md names the round's file" "$head_line" "- changed in_scope.txt (+"
 assert_contains "R1: …over 2 passes" "$(cat "$SUMMARY_MD" 2>/dev/null)" "- over 2 pass(es), 4 iteration(s)"
 assert_eq "R1: build-output.json files_changed is the round's file" \

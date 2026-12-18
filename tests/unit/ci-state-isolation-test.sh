@@ -14,7 +14,7 @@
 # SPEC-4[change]: no workflow anywhere pins the state dir under github.workspace
 # SPEC-5[change]: an empty upload is reported (if-no-files-found == warn)
 # SPEC-6[change]: the resolve step still runs after an earlier step fails
-# SPEC-7[change]: the upload EXCLUDES the scratch directory (#1918 / ADR-058 §5)
+# SPEC-7[change]: the upload EXCLUDES the scratch directory (#1918 / ADR-058)
 # SPEC-8[change]: the persist outcome is surfaced in the job log, always (#1921)
 # SPEC-9[change]: the hydrate outcome is surfaced the same way, always (#1921)
 # SPEC-10[change]: both surface steps read the LIVE artifacts/ path, never a
@@ -158,7 +158,7 @@ _NOTFOUND="$(awk '
 assert_eq "[SPEC-5] an empty artifact upload is reported, not silently ignored" \
     "warn" "$_NOTFOUND"
 
-# ── SPEC-7: the upload excludes scratch (#1918, ADR-058 §5) ─────────────────
+# ── SPEC-7: the upload excludes scratch (#1918, ADR-058) ─────────────────
 # The engine now redirects TMPDIR into <state_dir>/scratch/<stage>, so the run's
 # entire throwaway working set — the test stage's staging copy of the repo, every
 # router mktemp, and the model's own temp writes — is inside the uploaded path.
@@ -277,7 +277,7 @@ done
 # disagreed — the backstop parsed a result file ("backstop is a no-op") while
 # Surface printed verdict=? snapshot=? pushed=? reason=?. The uploaded artifact
 # had no persist-output.json under artifacts/ at all, because the upload
-# excludes scratch/ (ADR-058 §3) — which is exactly where the copies they each
+# excludes scratch/ (ADR-058 §2) — which is exactly where the copies they each
 # found were living. The engine redirects TMPDIR into <state_dir>/scratch, so
 # every stage's throwaway writes land there.
 print_test_section "[SPEC-11][change] the find fallback prunes scratch/"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/strategies/fanout.sh — parallel per-platform dispatch (issue #198/#222)
-# ADR-009: all platforms run concurrently; stage succeeds iff all succeed (rc=2 = partial).
+# ADR-011: all platforms run concurrently; stage succeeds iff all succeed (rc=2 = partial).
 # Depends on core/orch/contract.sh being sourced first by the caller (runner.sh).
 # Sourced library: inherits caller's pipefail; do not add set -euo pipefail here.
 
@@ -15,7 +15,7 @@ source "${_ZBUILD_STRATEGIES_DIR_FANOUT}/common.sh"
 #   pool_id    — caller-supplied, already validated (no orch_spawn called here)
 #   stage      — stage name (e.g. "intake")
 #   plugin_dirs — newline-delimited plugin folders: the one the stage file
-#                names (runs:, ADR-078)
+#                names (runs:, ADR-054)
 #   state_file — path to pipeline state file
 #
 # Dispatches one work unit per plugin×platform pair in parallel via orch_dispatch.

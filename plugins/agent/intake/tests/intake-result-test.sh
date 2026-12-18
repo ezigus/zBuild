@@ -285,7 +285,7 @@ else
 fi
 
 # ─── SPEC-12 [guard]: the intake stage runs the intake plugin ───────────────
-# Was provides.role: intake; roles are gone, the stage file names its code (ADR-078).
+# Was provides.role: intake; roles are gone, the stage file names its code (ADR-054).
 assert_eq "[#1837/SPEC-12] the intake stage's file runs the intake plugin" "intake" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/intake.yaml")"
 
 # ─── SPEC-13 [guard]: manifest provides.events lists intake's own events ─────

@@ -203,7 +203,7 @@ w8() {
     work "$@"; p="$(procs)"; [[ "$p" == 0 ]] || _w8_bad+="$l=$p "
 }
 export ZBUILD_PLUGINS_ROOT="$R"
-# The stage files' index is built once a run, as the plugins' is (ADR-065 §4).
+# The stage files' index is built once a run, as the plugins' is (ADR-065 §5).
 manifest_index_load "$ZBUILD_STAGES_ROOT"
 w8 other_outputs_deny _lc_other_outputs_deny "$ZBUILD_STAGES_ROOT/p1.yaml" "$SD"
 _LC_DENY_OUT=""; _lc_other_outputs_deny "$ZBUILD_STAGES_ROOT/p1.yaml" "$SD"

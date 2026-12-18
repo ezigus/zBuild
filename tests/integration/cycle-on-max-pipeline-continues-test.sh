@@ -261,7 +261,7 @@ _make_plugin "build"           "builder"
 # build makes the kind test's finding names (audit C1: the finding waits on it).
 _records_stub build "finding, change" design-part '$([[ -s "$_art/build-output.json" ]] || echo make change)'
 _make_failing_test_plugin   # forces build_test_cycle to exhaust
-# Decomposed mechanical gates (ADR-040) — all pass so build_test_cycle converges.
+# Decomposed mechanical gates (ADR-069) — all pass so build_test_cycle converges.
 _make_plugin "shape-floor"     "shape_floor"
 _make_plugin "acceptance-gate" "acceptance_gate"
 _make_plugin "secret-scan"     "secret_scan"
@@ -346,7 +346,7 @@ build_run_count="$(jq -c 'select(.type=="plugin.run.start" and .data.plugin=="bu
     && assert_pass "T2.1: build plugin ran (build_test_cycle was dispatched)" \
     || assert_fail "T2.1: build plugin did NOT run (runner stopped before build_test_cycle)" "build_run_count=$build_run_count"
 
-# T2.2 (#2611, ADR-068 §3): the runner walks past the exhausted loop to pr, and
+# T2.2 (#2611, ADR-021 §2): the runner walks past the exhausted loop to pr, and
 # pr — `requires: all` in simple.yaml — does not run on a loop that failed;
 # the run ends there, naming it.
 pr_run_count="$(jq -c 'select(.type=="plugin.run.start" and .data.plugin=="pr")' "$EVENTS_JSONL" 2>/dev/null | wc -l | tr -d ' ')"

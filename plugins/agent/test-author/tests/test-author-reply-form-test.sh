@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # test-author-reply-form-test.sh — test-author answers and reports in the one
 # record reply form through the one take, and its check call is its validator
-# over its test records (#2677, #2678, ADR-077 §8; decided with the user
+# over its test records (#2677, #2678, ADR-067 §5; decided with the user
 # 2026-12-06: every rebuilt stage in the new shape).
 #
 # TR1 [change] its reply file in the record form: an answer to a finding raised
@@ -21,7 +21,7 @@
 #              again is closed; a test record is judged again when a SPEC it
 #              proves changes, or a file the design wires changes (#2579 R3,
 #              #2477: the code its test exercises, opened or not)
-# TR5 [change] (#2472, ADR-072 §3) a bad line of its check call costs only its
+# TR5 [change] (#2472, ADR-067 §6) a bad line of its check call costs only its
 #              own item: the good verdicts are kept though the check ends
 #              unusable, and the next check asks only for what is missing
 # TR6 [change] (#2467 T4) its check may raise a test that is not laid out in its
@@ -33,7 +33,7 @@
 # TR9 [change] (#2678 review) a test record's digest covers every file the
 #             design wires, not only the first; a wired path outside the
 #             repository is never read
-# TR10 [change] (ADR-072 §5, decided with the user 2026-12-07: as on main)
+# TR10 [change] (ADR-067 §7, decided with the user 2026-12-07: as on main)
 #             test-author answers its check's finding (wrong, saying why) with
 #             the test unchanged: its check judges the test again, shown the
 #             finding and the answer; accepting it, it closes the finding
@@ -63,7 +63,7 @@ export ZBUILD_RUN_ID="ta-reply-form" ZBUILD_STAGE_TRY=1 ZBUILD_EVENT_SCHEMA="$RE
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 # shellcheck source=../plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=test-author
 set +e
 

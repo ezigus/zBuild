@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/test-author-checks-own-output-test.sh — test-author checks that its
 # assertions test what their requirements say, and goes back to its model with
-# what does not (#2370, ADR-040, ADR-068).
+# what does not (#2370, ADR-069, ADR-068).
 #
 # Why: a check that reads one stage's output belongs to that stage. The check
 # that was the spec-correspondence stage (a model call: does each assertion test
@@ -30,9 +30,9 @@
 #             by test-author's own script on the old code (#2445; was #2441's
 #             "run your own test files", a model judging its own tests) — and
 #             reads the files in the repository's test folders, and the existing code
-#             only in the copy from before the change (#2507, ADR-072 §2)
+#             only in the copy from before the change (#2507, ADR-067 §7)
 # A10 [change] findings from other stages about its tests are its to fix or
-#             answer (ADR-068 §6; #1754 run: the test stage said two tests
+#             answer (ADR-068 §4; #1754 run: the test stage said two tests
 #             already passed on the old code and one failed on the new, and
 #             test-author fixed only its own check's findings)
 # A11 [change] it is not told its assertions are expected to fail on today's
@@ -62,7 +62,7 @@ setup_test_env "test-author-checks-own-output"
 
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=test-author
 TAG="$(acceptance_spec_tag DSEMPT-1)"
 # shellcheck source=../lib/design-records-fixture.sh
@@ -117,8 +117,8 @@ _run() {
     CALLS="$(cat "$TEST_TEMP_DIR/author-calls" 2>/dev/null || echo 0)"
 }
 
-# #2464 (ADR-072 §3): a verdict short of corresponds quotes the requirement.
-# #2467 (ADR-073 §6): a line per part of the SPEC, and one for the test's sections.
+# #2464 (ADR-067 §6): a verdict short of corresponds quotes the requirement.
+# #2467 (ADR-069 §4): a line per part of the SPEC, and one for the test's sections.
 MISMATCH=$'TACHCK: open — DSEMPT-1\'s Then is not tested: it checks the exit code of the wrong command — ACCEPTED IF: it is accepted\ncheck: corresponds\nabout: @TR@\nquote: tests/acc-test.sh | rc=0'
 CORRESP='@TR@: holds — it holds'
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/design/lib/run.sh — one design try (#2678, ADR-077: design
-# keeps its design as records; ADR-068 §8: one writing call a try).
+# keeps its design as records; ADR-067 §1: one writing call a try).
 #
 # 1. The writing call replies in the record reply form, through the one take
 #    (zb_rec_reply_take): it makes and changes design's parts, raises its
@@ -45,7 +45,7 @@ _design_stage_run_inner() {
     _lims="$(acceptance_limits_list "$_req_f")"
     acceptance_terms_v _terms "$_ir_f"
     _issue="$(earlier_issue_text "$artifact_dir" "${state_dir:-}" 2>/dev/null || true)"
-    # #2482 (ADR-069 §2): the code a done claim is checked on (ADR-072 §2).
+    # #2482 (ADR-069 §3): the code a done claim is checked on (ADR-067 §7).
     local _base_dir=""
     judge_base_dir_v _base_dir "$repo_root" 2>/dev/null || _base_dir=""
     local _DESIGN_BASE_DIR="$_base_dir"
@@ -69,7 +69,7 @@ _design_stage_run_inner() {
     else
         _start="There is no design yet. Write a first version early, saving it to the file above as you go, then improve it."
     fi
-    _design_judged_rules_v _judged  # #2668 (ADR-073 §5): the check's rules, in its words
+    _design_judged_rules_v _judged  # #2668 (ADR-069 §3): the check's rules, in its words
     _triage="A finding is yours only if changing the design would fix it. Leave the others — a bug in the code, a test that does not run, a lint failure — and do not investigate them; answer each: not-mine, saying which kind must change."
     local _data="" _p
     [[ -n "$_base_dir" ]] && _data+=$'\n'"### The code from before this change"$'\n'"The commit this branch started from is a copy at $_base_dir. A done SPEC is checked there: to see whether the code from before your change already does something, open the file there, not in the working copy."$'\n'
@@ -170,7 +170,7 @@ $_data
         return 1
     fi
     if [[ -n "$_none" ]]; then
-        # #2565 (ADR-073 §5), audit C3: a requirement no test could observe is the
+        # #2565 (ADR-069 §3), audit C3: a requirement no test could observe is the
         # issue's to fix: design's finding about it waits on intake (stops_run),
         # and the engine stops the run. Design stops nothing itself.
         _design_write_outcome "$artifact_dir" fail "no test could observe the issue's requirement — the issue must change: $_none"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/stage-summaries-test.sh — a producer marks one output
 # `summary: true`; the engine collects completed stages' summaries and injects
-# them into every agent prompt (#1976, ADR-055 amendment).
+# them into every agent prompt (#1976, ADR-067 amendment).
 #
 # The defect: spec-acceptance writes acceptance-summary.txt — each design SPEC
 # line paired against the assertion meant to satisfy it — and never declares it.
@@ -17,8 +17,8 @@
 #   SPEC-4 [change]: an ADVISORY stage contributes too. This asserted the
 #                    opposite until #1986 — the filter existed to hold #1898's
 #                    question open, and #1898 is now decided: advisory output
-#                    does reach downstream prompts (ADR-040 §4)
-#   SPEC-5 [guard] : one entry per stage however many times it ran. ADR-029
+#                    does reach downstream prompts (ADR-069 §8)
+#   SPEC-5 [guard] : one entry per stage however many times it ran. ADR-021
 #                    exists because per-iteration prompt growth caused three
 #                    consecutive 900s max_turns timeouts
 #   SPEC-6 [change]: an oversized summary is truncated with an EXPLICIT marker,
@@ -255,7 +255,7 @@ else
 fi
 
 # ─── SPEC-4: advisory stages contribute ──────────────────────────────────────
-# #1986 (closes #1898). ADR-040 §5 is untouched: it governs whether a stage may
+# #1986 (closes #1898). ADR-021 §3 is untouched: it governs whether a stage may
 # BLOCK, and injecting text into a prompt places nothing on a convergence path.
 print_test_section "4. an advisory stage contributes (#1898 decided)"
 
@@ -317,7 +317,7 @@ EOF
 assert_eq "[SPEC-7] no declaring stage → no summary in the block" "0" \
     "$(zb_test_previous_work "$TEST_TEMP_DIR/empty-state.json" "$PROOT" 2>/dev/null | grep -c '^Summary:' || true)"
 
-# SPEC-8 (retired, ADR-067 §8): the router no longer injects anything; the
+# SPEC-8 (retired, ADR-067 §2): the router no longer injects anything; the
 # engine's Previous work reaches a stage at dispatch (stage-blocks-dispatch-test).
 
 # ─── SPEC-9: at most one summary per manifest ────────────────────────────────
@@ -361,7 +361,7 @@ assert_contains "[SPEC-9] two summary outputs are reported" "$_lint_out" "summar
 assert_contains "[SPEC-9] the offending manifest is named" "$_lint_out" "ss-double"
 
 # ─── SPEC-10: a summary is consumed, just not by a declared input ────────────
-# OUTPUT_UNCONSUMED (ADR-020) rejects an output no `inputs:` names, offering
+# OUTPUT_UNCONSUMED (ADR-077) rejects an output no `inputs:` names, offering
 # `terminal: true` or `advisory: true` as the escapes. Neither fits: the summary
 # is not a pipeline terminus, and `advisory` means "not consumed by stages"
 # (#1750) — which is false, the engine consumes it. Without this, declaring a
@@ -448,7 +448,7 @@ else
     assert_fail "[SPEC-11] _cycle_render_feedback_digest is available" "function not defined"
 fi
 
-# SPEC-12 (retired, ADR-067 §8): what Previous work carried is recorded at
+# SPEC-12 (retired, ADR-067 §2): what Previous work carried is recorded at
 # dispatch as stage.previous_work.written (run-status-comment-render-test).
 
 # ─── SPEC-13: per-summary cap = 8192 (#2124) ─────────────────────────────────

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: ADR-017 (#455) — per-stage router.timeout_s precedence across the
+# Tests: ADR-003 (#455) — per-stage router.timeout_s precedence across the
 # subprocess boundary. Locks the export of _TPL_STAGE_ROUTER_TIMEOUT_* so a
 # #448-class bug (forgotten export, plugin subshells see empty) cannot return.
 #

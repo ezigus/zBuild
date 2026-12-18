@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Integration: the acceptance-gate plugin (ADR-036 #922) end-to-end through its
+# Integration: the acceptance-gate plugin (ADR-069 #922) end-to-end through its
 # run hook — its NEGCTL summary lines, each enriched with its SPEC's words and
-# label (#1684). Split from acceptance-gate-test.sh (ADR-076).
+# label (#1684). Split from acceptance-gate-test.sh (ADR-065).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -20,7 +20,7 @@ GIT="$(command -v git)"
 
 # build a repo whose `main` lacks impl and whose feature HEAD adds impl + tests
 # <impl> (default impl.sh) is the non-test file the branch adds. A done-only
-# design that edits production code fails as unclaimed code (#2304, ADR-069 §5),
+# design that edits production code fails as unclaimed code (#2304, ADR-069 §6),
 # so the cases that pin other behaviour add docs/impl.md: the backstop does not
 # count docs/ as code, and the negative control still sees a change to run against.
 _build_repo() {  # _build_repo <name> <head_test_body> [<impl>]

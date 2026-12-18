@@ -169,7 +169,6 @@ assert_eq "no stdout on claude failure" "" "$out"
 # that immediately exits 127. The router checks "command -v claude" which would
 # find the wrapper; to test the actual missing-binary path, we place a wrapper
 # that mimics the "not found" behavior for the claude CLI subprocess call.
-#
 # For direct missing-binary test, verify the detection logic is correct in code:
 # The router.sh now has: if ! command -v claude >/dev/null 2>&1; then ... return 1
 # We verify this by checking what happens when a fake mock exits 127 (not found).
@@ -266,7 +265,7 @@ a4c_err_evt=$(grep '"router.error"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | \
     jq -r 'select(.type=="router.error") | .data.reason // empty' 2>/dev/null | tail -1 || true)
 assert_eq "A4c: router.error event reason=empty_response" "empty_response" "$a4c_err_evt"
 
-# ─── Test A4d: no prior redaction → router redacts BY CONSTRUCTION (ADR-043) ──
+# ─── Test A4d: no prior redaction → router redacts BY CONSTRUCTION (ADR-004) ──
 # Formerly C6 refused here (rc=2). Redaction is now owned by route_to_model: with
 # no manifest configured in this test the router falls back to the passthrough
 # stub, emits the canonical redaction.applied, and proceeds. A new stage author
@@ -431,7 +430,7 @@ b4_outcome="$(grep '"model.outcome"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | \
     jq -r 'select(.type=="model.outcome") | .data.input_tokens // empty' 2>/dev/null | tail -1 || true)"
 assert_eq "B4: model.outcome emitted with input_tokens=0 (no JSON)" "0" "$b4_outcome"
 
-# ─── ADR-017 (#455): per-stage router.timeout_s precedence ───────────────────
+# ─── ADR-003 (#455): per-stage router.timeout_s precedence ───────────────────
 # Restore a successful claude mock for these tests.
 cat > "$TEST_TEMP_DIR/bin/claude" <<MOCK
 #!/usr/bin/env bash
@@ -495,7 +494,7 @@ unset ZBUILD_CURRENT_STAGE
 # ─── Tr-5: empty-string per-stage var falls through to env ───────────────────
 # Set stage var explicitly to empty (e.g. stage with no router block exported as empty).
 # Wave 14-B / #675: scope stage + router_timeout via harness helpers so caller
-# env stays clean even when invoked under pipeline test stage (ADR-024 Layer 2).
+# env stays clean even when invoked under pipeline test stage (ADR-058 Layer 2).
 load_template "$ROUTER_TIMEOUT_FIXTURE"
 tr5_val="$(zb_test_with_stage plan zb_test_with_router_timeout 450 _route_resolve_timeout)"
 assert_eq "Tr-5 empty per-stage falls through to env=450" "450" "$tr5_val"

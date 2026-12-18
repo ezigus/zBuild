@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tests/unit/lint-file-size-test.sh — files stay under 500 lines (#2673, ADR-076).
+# tests/unit/lint-file-size-test.sh — files stay under 500 lines (#2673, ADR-065).
 #
 # Why: "Keep files under 500 lines" lived in .zbuild/rules.md as prose; nothing
 # checked it, and 57 tracked files had grown past it (core/pipeline/runner.sh to
@@ -34,7 +34,7 @@
 #              counted (review on #2673)
 # F12 [guard]  the list's first appearance is not judged against a base that
 #              has none
-# F13 [change] the real lists hold what ADR-076 says (the human-review line too),
+# F13 [change] the real lists hold what ADR-065 says (the human-review line too),
 #              and npm run lint and the CI lint job (with main's history) run it
 # F14 [change] with no starting commit found, counts are still judged and the
 #              lint says what it did not check (review on #2673)
@@ -80,7 +80,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "files stay under 500 lines (#2673, ADR-076)"
+print_test_header "files stay under 500 lines (#2673, ADR-065)"
 setup_test_env "lint-file-size"
 
 LINT="$REPO_ROOT/scripts/lib/lint-file-size.sh"

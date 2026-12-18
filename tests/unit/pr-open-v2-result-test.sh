@@ -12,8 +12,8 @@
 #   [SPEC-30] an outward action that fails (push, gh pr create) reports unavailable
 #   [SPEC-24] tier_default:T0, no router: block
 #   [SPEC-25] outputs.pr_url retains primary: true after v2 migration
-#   [SPEC-26] provides retains events:[plugin.pr_open.branch_fallback_used,
-#             plugin.pr_open.preflight_remote_has_work] and has no role
+#   [SPEC-26] provides retains events:[pr.delivery.branch_fallback_used,
+#             pr.delivery.preflight_remote_has_work] and has no role
 #   [SPEC-28] hooks section has only run:, no cleanup:
 set -uo pipefail
 
@@ -35,7 +35,10 @@ export ZBUILD_RUN_ID="pr-open-v2-result-test-$$"
 mkdir -p "$ZBUILD_EVENTS_DIR"
 : > "$ZBUILD_EVENTS_JSONL"
 
-PR_MANIFEST="$REPO_ROOT/plugins/tool/pr-open/manifest.yaml"
+# pr-open is code inside pr-delivery: its manifest is pr-delivery's, and the
+# stage that runs it is pr (ADR-054).
+PR_MANIFEST="$REPO_ROOT/plugins/tool/pr-delivery/manifest.yaml"
+PR_STAGE="$REPO_ROOT/config/stages/pr.yaml"
 
 # ─── SPEC-8: manifest provides declares output: 1, no role ───────────
 print_test_section "SPEC-8: manifest provides declares output: 1 (no role — constraint preserved)"
@@ -52,34 +55,34 @@ _s8_role="$(awk '
 assert_eq "[SPEC-8] manifest provides has no role (do-not-add constraint)" "" "$_s8_role"
 
 # existing events must be retained after adding output: 1
-_s8_ev1="$(awk '/^provides:/{f=1} f && /plugin\.pr_open\.branch_fallback_used/{print; exit}' "$PR_MANIFEST" || echo '')"
+_s8_ev1="$(awk '/^provides:/{f=1} f && /pr\.delivery\.branch_fallback_used/{print; exit}' "$PR_MANIFEST" || echo '')"
 [[ -n "$_s8_ev1" ]] \
-    && assert_pass "[SPEC-8] provides retains event plugin.pr_open.branch_fallback_used" \
-    || assert_fail "[SPEC-8] provides retains event plugin.pr_open.branch_fallback_used" "absent from $PR_MANIFEST"
+    && assert_pass "[SPEC-8] provides retains event pr.delivery.branch_fallback_used" \
+    || assert_fail "[SPEC-8] provides retains event pr.delivery.branch_fallback_used" "absent from $PR_MANIFEST"
 
-_s8_ev2="$(awk '/^provides:/{f=1} f && /plugin\.pr_open\.preflight_remote_has_work/{print; exit}' "$PR_MANIFEST" || echo '')"
+_s8_ev2="$(awk '/^provides:/{f=1} f && /pr\.delivery\.preflight_remote_has_work/{print; exit}' "$PR_MANIFEST" || echo '')"
 [[ -n "$_s8_ev2" ]] \
-    && assert_pass "[SPEC-8] provides retains event plugin.pr_open.preflight_remote_has_work" \
-    || assert_fail "[SPEC-8] provides retains event plugin.pr_open.preflight_remote_has_work" "absent from $PR_MANIFEST"
+    && assert_pass "[SPEC-8] provides retains event pr.delivery.preflight_remote_has_work" \
+    || assert_fail "[SPEC-8] provides retains event pr.delivery.preflight_remote_has_work" "absent from $PR_MANIFEST"
 
 # ─── SPEC-9: a contract-3 stage declares no verdict words (#2366) ───────────
 print_test_section "SPEC-9: no valid_verdicts (#2366)"
 assert_eq "[SPEC-9] manifest declares no valid_verdicts" "0" \
-    "$(grep -v '^#' "$PR_MANIFEST" | grep -c 'valid_verdicts' || true)"
+    "$(grep -v '^#' "$PR_STAGE" | grep -c 'valid_verdicts' || true)"
 
 # ─── SPEC-24: tier_default:T0, no router: block ──────────────────────────────
 print_test_section "SPEC-24: tier_default:T0 with no router: block"
 
-_td="$(grep -m1 'tier_default:' "$PR_MANIFEST" | awk '{print $2}' || echo '')"
+_td="$(grep -m1 'tier_default:' "$PR_STAGE" | awk '{print $2}' || echo '')"
 assert_eq "[SPEC-24] manifest tier_default is T0" "T0" "$_td"
 
-_has_router="$(grep -v '^#' "$PR_MANIFEST" | grep -c '^[[:space:]]*router:' || true)"
+_has_router="$(grep -v '^#' "$PR_STAGE" | grep -c '^[[:space:]]*router:' || true)"
 assert_eq "[SPEC-24] manifest has no router: block" "0" "$_has_router"
 
 # ─── SPEC-25: outputs.pr_url retains primary: true ───────────────────────────
 print_test_section "SPEC-25: outputs.pr_url retains primary: true"
 
-_has_primary="$(grep -v '^#' "$PR_MANIFEST" | grep -c 'primary:[[:space:]]*true' || true)"
+_has_primary="$(grep -v '^#' "$PR_STAGE" | grep -c 'primary:[[:space:]]*true' || true)"
 [[ "$_has_primary" -gt 0 ]] \
     && assert_pass "[SPEC-25] manifest has primary: true on pr_url output" \
     || assert_fail "[SPEC-25] manifest has primary: true on pr_url output" "missing"
@@ -87,15 +90,15 @@ _has_primary="$(grep -v '^#' "$PR_MANIFEST" | grep -c 'primary:[[:space:]]*true'
 # ─── SPEC-26: provides retains events, no role ───────────────────────────────
 print_test_section "SPEC-26: provides retains events and has no role after output: 1 added"
 
-_ev1="$(awk '/^provides:/{f=1} f && /plugin\.pr_open\.branch_fallback_used/{print; exit}' "$PR_MANIFEST" || echo '')"
+_ev1="$(awk '/^provides:/{f=1} f && /pr\.delivery\.branch_fallback_used/{print; exit}' "$PR_MANIFEST" || echo '')"
 [[ -n "$_ev1" ]] \
-    && assert_pass "[SPEC-26] provides.events includes plugin.pr_open.branch_fallback_used" \
-    || assert_fail "[SPEC-26] provides.events includes plugin.pr_open.branch_fallback_used" "absent"
+    && assert_pass "[SPEC-26] provides.events includes pr.delivery.branch_fallback_used" \
+    || assert_fail "[SPEC-26] provides.events includes pr.delivery.branch_fallback_used" "absent"
 
-_ev2="$(awk '/^provides:/{f=1} f && /plugin\.pr_open\.preflight_remote_has_work/{print; exit}' "$PR_MANIFEST" || echo '')"
+_ev2="$(awk '/^provides:/{f=1} f && /pr\.delivery\.preflight_remote_has_work/{print; exit}' "$PR_MANIFEST" || echo '')"
 [[ -n "$_ev2" ]] \
-    && assert_pass "[SPEC-26] provides.events includes plugin.pr_open.preflight_remote_has_work" \
-    || assert_fail "[SPEC-26] provides.events includes plugin.pr_open.preflight_remote_has_work" "absent"
+    && assert_pass "[SPEC-26] provides.events includes pr.delivery.preflight_remote_has_work" \
+    || assert_fail "[SPEC-26] provides.events includes pr.delivery.preflight_remote_has_work" "absent"
 
 _s26_role="$(awk '
     /^provides:/{in_prov=1; next}
@@ -110,14 +113,14 @@ print_test_section "SPEC-28: hooks section has only run:, no cleanup:"
 _has_cleanup="$(grep -v '^#' "$PR_MANIFEST" | grep -c '^[[:space:]]*cleanup:' || true)"
 assert_eq "[SPEC-28] manifest hooks has no cleanup:" "0" "$_has_cleanup"
 
-_has_run="$(grep -v '^#' "$PR_MANIFEST" | grep -c '^[[:space:]]*run:[[:space:]]*pr_open_run' || true)"
+_has_run="$(grep -v '^#' "$PR_MANIFEST" | grep -c '^[[:space:]]*run:[[:space:]]*pr_stage_run' || true)"
 [[ "$_has_run" -gt 0 ]] \
-    && assert_pass "[SPEC-28] manifest hooks has run: pr_open_run" \
-    || assert_fail "[SPEC-28] manifest hooks has run: pr_open_run" "missing"
+    && assert_pass "[SPEC-28] manifest hooks has run: pr_stage_run" \
+    || assert_fail "[SPEC-28] manifest hooks has run: pr_stage_run" "missing"
 
 # ─── Plugin behavior setup ────────────────────────────────────────────────────
-# shellcheck source=../../plugins/tool/pr-open/plugin.sh
-source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh"
+# shellcheck source=../../plugins/tool/pr-delivery/lib/open.sh
+source "$REPO_ROOT/plugins/tool/pr-delivery/lib/open.sh"
 
 # _make_pr_state <dir> [review_verdict]
 # Sets up a state dir. With a review_verdict, a review ran (#2364: the engine

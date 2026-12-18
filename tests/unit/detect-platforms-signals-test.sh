@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests: core/detect/platforms.sh — detect.signals edge cases + regression guards
 # Issues: #195 (signal parsing), #196 (config schema), #197 (conflict resolution)
-# ADR-009 §"Auto-detection lives in core/, signals in manifests"
+# ADR-011 §"Auto-detection lives in core/, signals in manifests"
 #
 # Complements core-detect-platforms-test.sh (which covers the happy path and main
 # scenarios).  This file focuses on:
@@ -11,7 +11,7 @@
 #   D  — Regression guards: ZBUILD_PLATFORM_OVERRIDE + cache-with-config-change
 #
 # SPEC STATUS LEGEND (per test):
-#   [SPEC]     Behaviour fully described in ADR-009.
+#   [SPEC]     Behaviour fully described in ADR-011.
 #   [UNDEF]    Behaviour not explicitly specified; test documents the safe default.
 #   [REGRESSION] Must pass today; guards existing behaviour from breakage.
 set -euo pipefail
@@ -108,7 +108,7 @@ EOF
 print_test_section "A: malformed / degenerate detect.signals blocks"
 
 # ─── A-1: detect: block present but completely empty (no sub-keys) [UNDEF] ────
-# ADR-009 says plugins without detect.signals "aren't part of platform
+# ADR-011 says plugins without detect.signals "aren't part of platform
 # detection".  An empty detect: scalar should be treated the same way:
 # no signals → platform not auto-detected (relies on hardcoded indicators
 # or falls through to "generic" floor).
@@ -160,7 +160,7 @@ _reset
 print_test_section "B: .zbuild/platforms.json failure modes"
 
 # ─── B-6: .zbuild/platforms.json is invalid JSON [SPEC] ──────────────────────
-# ADR-009: detection must be robust to a corrupt config file.
+# ADR-011: detection must be robust to a corrupt config file.
 # Expected: engine continues without crashing, does not inject garbage
 # values into the detected platform list.
 mkdir -p "$REPO_DIR/.zbuild"
@@ -186,7 +186,7 @@ fi
 _reset
 
 # ─── B-8: disable_detection path does not exist in repo [SPEC] ───────────────
-# ADR-009: disable_detection lists paths to exclude from signal matching.
+# ADR-011: disable_detection lists paths to exclude from signal matching.
 # Listing a path that is absent from the checkout must be silently ignored.
 mkdir -p "$REPO_DIR/.zbuild"
 printf '{"platforms": [], "disable_detection": ["/nonexistent/path/in/this/repo"]}' \
@@ -212,7 +212,7 @@ _reset
 print_test_section "C: conflict-resolution edge cases"
 
 # ─── C-12: No matching path in v2 overrides → fallback_platform used [SPEC] ───
-# ADR-009: "Fallback for unknown platforms: warn + skip unless
+# ADR-011: "Fallback for unknown platforms: warn + skip unless
 # .zbuild/platforms.json sets fallback_platform".
 # When no override entry matches the working directory, the engine must not
 # crash and must apply fallback_platform as the tiebreaker.
@@ -239,7 +239,7 @@ fi
 _reset
 
 # ─── C-14: zbuild detect platforms --explain flag [SPEC / Phase 1 stub] ───────
-# ADR-009 CLI: `zbuild detect platforms --explain` prints per-folder resolution.
+# ADR-011 CLI: `zbuild detect platforms --explain` prints per-folder resolution.
 # Phase 0.5: the flag is explicitly deferred.  This test verifies the CLI:
 #   a) Does not crash silently (any non-zero exit must produce a legible message).
 #   b) If implemented, produces non-empty output on exit 0.
@@ -283,7 +283,7 @@ _reset
 print_test_section "D: regression guards"
 
 # ─── D-16: ZBUILD_PLATFORM_OVERRIDE still short-circuits all detection [REGRESSION] ──
-# ADR-009 §"Short-circuit": when ZBUILD_PLATFORM_OVERRIDE is set, the engine
+# ADR-011 §"Short-circuit": when ZBUILD_PLATFORM_OVERRIDE is set, the engine
 # must skip all filesystem scanning and return only the overridden platform.
 # This verifies that signal-parsing code added in #195 does not break the
 # existing short-circuit path.
@@ -312,7 +312,7 @@ rm -rf "$PLUGINS_ROOT/agent/reg-ios-plugin"
 _reset
 
 # ─── D-17: .zbuild/platforms.json change takes effect on cache hit [UNDEF] ────
-# ADR-009 §"Detection cache": cache key is repo_head_sha.  The implementation
+# ADR-011 §"Detection cache": cache key is repo_head_sha.  The implementation
 # (platforms.sh lines 91-104) explicitly applies overrides even on cache hit
 # so that config changes take effect without requiring a new commit.
 # This verifies that documented behaviour survives the #195/#196/#197 changes.

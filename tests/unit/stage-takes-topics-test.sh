@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/stage-takes-topics-test.sh — each output says what it is about
 # (its topic); each stage says which topics it takes; Previous work holds only
-# those (ADR-071).
+# those (ADR-068).
 #
 # #1944 run 40393999128: design's second round was handed the test stage's
 # failing files, their logs and every code finding, and spent its whole call
@@ -51,7 +51,7 @@ assert_not_contains() {
     fi
 }
 
-print_test_header "a stage takes only the topics it names (ADR-071)"
+print_test_header "a stage takes only the topics it names (ADR-068)"
 setup_test_env "stage-takes-topics"
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_BLOCKS ZBUILD_INPUTS_FLOW ZBUILD_MAP_ELEMENT 2>/dev/null || true
 
@@ -242,7 +242,7 @@ assert_eq "[T7] test-author: its result no topic (its own, #2681), its records n
     "$(_topics_of "$REPO_ROOT/config/stages/test-author.yaml")"
 assert_eq "[T7] build: change; its answers and its findings are its records, no topic (#2677: shown by kind)" "diff_patch=change build_output=change build_stage_summary=change " \
     "$(_topics_of "$REPO_ROOT/config/stages/build.yaml")"
-# #2556 (ADR-071 §1): each result names no topic; one output per topic holds its findings.
+# #2556 (ADR-067 §1): each result names no topic; one output per topic holds its findings.
 # #2569: the suite's and the check's logs are how the tests ran: tests.
 # #2677 (ADR-077): the suite's findings are test's records, which have no topic.
 assert_eq "[T7] test: its findings, the suite's and the acceptance check's, are its records" \
@@ -257,7 +257,7 @@ assert_eq "[T7] a lens: its findings are its records; no output names a topic" "
 # Every model stage composes its prompt through stage_prompt_compose*; each one
 # declares takes:.
 missing=""
-# A stage's takes: are in its stage file; the plugin it runs: is the code (ADR-078).
+# A stage's takes: are in its stage file; the plugin it runs: is the code (ADR-054).
 for f in "$REPO_ROOT"/config/stages/*.yaml; do
     n="$(basename "$f" .yaml)"; r="$(awk '/^runs:/{print $2; exit}' "$f")"
     p="$REPO_ROOT/plugins/agent/$r"; [[ -d "$p" ]] || continue

@@ -114,7 +114,7 @@ cyc_complete=$(jq -c 'select(.type=="cycle.complete" and .data.cycle_id=="build-
 assert_eq "T2g [cycle] cycle.complete fired once for build-test" "1" "$cyc_complete"
 
 # ─── T4 [combined] — PARSE (all three) + DISPATCH (the cycle) ────────────────
-# ONE template with a leaf, a cycle, AND a map (stages at once, ADR-078 §6).
+# ONE template with a leaf, a cycle, AND a map (stages at once, ADR-021 §1).
 # Prove the parser structures all three in a single load, then dispatch the
 # cycle within it. A map's own dispatch is tested in map-strategy-test.sh.
 _seed

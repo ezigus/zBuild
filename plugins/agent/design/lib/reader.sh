@@ -41,7 +41,7 @@ _ZB_DESIGN_RECORDS_LOADED=1
 # shellcheck source=../../../../scripts/lib/record-jq.sh
 declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-jq.sh"
 # Which of design's records are which, as jq definitions another stage puts in
-# its own program (no process of its own), named by kind (ADR-055 §1): dp a design part.
+# its own program (no process of its own), named by kind (ADR-067 §1): dp a design part.
 # shellcheck disable=SC2034  # read by other stages, after zb_reader_load
 ZB_DESIGN_PART_JQ='def dp: .kind == "design-part";
 '
@@ -114,7 +114,7 @@ _ZBD_JQ='def one: gsub("[\u0000-\u001f\u007f]"; " ");
         def words: rec_words | one;
         def list($s): [(. // [])[] | tostring | one] | join($s);
         # A listed path or id is read with the marks a model writes set aside:
-        # a bullet, backticks, bold (#2647, ADR-072 §3); an id without a full
+        # a bullet, backticks, bold (#2647, ADR-067 §6); an id without a full
         # stop or comma after it.
         def bare: gsub("^\\s*[-*•]\\s+"; "") | gsub("^\\s+|\\s+$"; "")
             | if test("^[`*_]") then gsub("^[`*_]+|[`*_]+$"; "") else . end;   # marks wrap a value; a glob * in it stays
@@ -148,7 +148,7 @@ _ZBD_JQ='def one: gsub("[\u0000-\u001f\u007f]"; " ");
 # zb_design_has_contract <file> — rc 0 when design's records hold a SPEC.
 zb_design_has_contract() { zb_design_load "${1:-}" && [[ ${#_ZBD_SPECS[@]} -gt 0 ]]; }
 
-# zb_design_status_of <tag> — a SPEC's status from its tag (#2304, ADR-069 §1):
+# zb_design_status_of <tag> — a SPEC's status from its tag (#2304, ADR-069 §3):
 # code, no-code, doc, done, unknown:<tag>, or empty with no tag.
 zb_design_status_of() {
     case "${1:-}" in

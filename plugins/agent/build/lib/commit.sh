@@ -77,7 +77,7 @@ _build_parse_commit_summary() {
 # _build_commit_iteration — post-loop commit logic (#608).
 # Args: $1=repo_root $2=unused $3=scope_violation $4=build_verdict
 #   $5=response_text $6=plan_title $7=iter $8=iter_summaries $9=iter_count
-# #2508 (ADR-030 §8): build has no file list. What it commits is every file it
+# #2508 (ADR-069 §5): build has no file list. What it commits is every file it
 # changed — the harvest marked the new ones intent-to-add, and left out the
 # untracked files that were there before the run — except anything in the
 # test folders, which it may not change (those were already put back).

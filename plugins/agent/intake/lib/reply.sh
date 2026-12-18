@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plugins/agent/intake/lib/reply.sh — intake's two calls, each answered in the
 # one record reply form through the one take every stage uses (#2678 R1,
-# ADR-077 §8, ADR-070 §1; decided with the user 2026-12-06).
+# ADR-067 §5, ADR-069 §2; decided with the user 2026-12-06).
 #
 # Each call is shown the issue's parts, labelled by the record and part that
 # hold them, and intake's own open records drawn by the shared renderer. Its
@@ -206,7 +206,7 @@ _ireq_hold() {
               .hard += ["line \($o.line): \($o.id): intake moves a requirement to rejudge itself, when the issue'"'"'s words for it change"]
             elif $call == "write" and $o.op == "move" and $r != null and $r.kind == "requirement" and $o.to == "open" then .ops += [$o]
             # New words for a held requirement: a change, which starts it over
-            # (ADR-077 §7; audit A2: a rewording is a change of its own); the
+            # (ADR-077; audit A2: a rewording is a change of its own); the
             # same words change nothing.
             elif $call == "write" and $o.op == "reword" and $r != null and $r.kind == "requirement" then .ops += [$o]
             elif $call == "check" and $o.op == "move" and $r != null and ($r | rec_isfinding) and $o.to == rec_closeto then

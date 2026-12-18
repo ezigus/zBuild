@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: the new-run side of the ADR-006 / ADR-050 §6 boundary. A fresh run
+# Tests: the new-run side of the ADR-021 / ADR-021 §7 boundary. A fresh run
 # (--no-resume, or no --resume on an in_progress state) dispatches every stage,
 # whatever an earlier run left on the git state branch. (issue #1805)
 #
@@ -12,8 +12,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 RUNNER="$REPO_ROOT/core/pipeline/runner.sh"
 ZBUILD_CLI="$REPO_ROOT/scripts/zbuild"
-ADR_006="$REPO_ROOT/docs/adr/ADR-006-resume-contract.md"
-ADR_050="$REPO_ROOT/docs/adr/ADR-050-prior-work-reuse-contract.md"
+ADR_006="$REPO_ROOT/docs/adr/ADR-021-runs.md"
+ADR_050="$REPO_ROOT/docs/adr/ADR-021-runs.md"
 
 # shellcheck source=../../scripts/lib/helpers.sh
 source "$REPO_ROOT/scripts/lib/helpers.sh"
@@ -39,13 +39,13 @@ install_template_overlay "$WORK_REPO" artifact-snapshot-coverage
 
 # Create mock plugins (intake + cycled for the artifact-snapshot-coverage cyclic fixture;
 # cycled is the member of the cyc cycle stage, declared roles:[builder]).
-# intake declares its role: the fixture stage asks for roles: [intake] (ADR-047 §5).
+# intake declares its role: the fixture stage asks for roles: [intake] (ADR-027 §1).
 mock_plugin_factory "intake" "agent" 0 "" >/dev/null
 mock_plugin_factory "cycled" "agent" 0 "" >/dev/null
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 
 # ── SPEC-12: fresh (non-resume) run dispatches all stages ─────────────────────
-print_test_section "[#1805/DSFRSH-1] fresh --no-resume run dispatches all stages (ADR-050 §6 new-run side)"
+print_test_section "[#1805/DSFRSH-1] fresh --no-resume run dispatches all stages (ADR-021 §7 new-run side)"
 
 # Given — a state dir with status=interrupted and intake=complete exists (simulating a prior
 #   interrupted run), and a prior-run artifact is present ONLY on the state branch (disk copy
@@ -128,14 +128,14 @@ set -e
 #   prior state and no prior-run artifacts in ZBUILD_ARTIFACT_DIR.
 # : intake must emit stage.start on a fresh run (not skipped by
 # rehydration, which only applies on resume). This pins the new-run side of the
-# ADR-050 §6 boundary: the prior-work reuse invariant governs new runs; a resume
-# (governed by ADR-006) is the only path that may skip complete stages.
+# ADR-021 §7 boundary: the prior-work reuse invariant governs new runs; a resume
+# (governed by ADR-021) is the only path that may skip complete stages.
 _s12_intake_starts=0
 if [[ -f "$S12_EVENTS_JSONL" ]]; then
     _s12_intake_starts="$(jq -r 'select(.type=="stage.start" and .data.stage=="intake") | .type' \
         "$S12_EVENTS_JSONL" 2>/dev/null | wc -l | tr -d ' ')"
 fi
-assert_eq "fresh run dispatches intake (not skipped; ADR-050 §6 new-run side)" \
+assert_eq "fresh run dispatches intake (not skipped; ADR-021 §7 new-run side)" \
     "1" "$_s12_intake_starts"
 
 # [#1805/DSFRSH-1]: dispatch started from stage 1; intake must have dispatched exactly once.

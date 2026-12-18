@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/review-lens/lib/result.sh — the result a lens that reviewed
-# nothing writes, the notes it saved, and its signal handler (ADR-055 §3, ADR-063 §3).
+# nothing writes, the notes it saved, and its signal handler (ADR-067 §1, ADR-021).
 # Split from plugin.sh (#2571: under 500 lines); its callers are there.
 #
 # Sourced library: inherits the caller's pipefail/errexit; do not set them here.
@@ -14,14 +14,14 @@ declare -F zb_unclear_from_records_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]
 # Write a v2-compliant lens result file atomically. The output path is derived
 # entirely from the $out parameter (no literal artifact filename strings inside).
 # Called on every terminal exit path (degrade + success) so the file is always
-# on disk — ADR-055 §3. Verdict appears here as a jq field, not a coercion token.
+# on disk — ADR-067 §1. Verdict appears here as a jq field, not a coercion token.
 # _review_lens_saved_notes <artifact_dir> — what this lens saved as it went
 # (#2270), capped; empty when nothing was saved. A call cut off by time, turns
 # or a signal returns nothing; this is all it leaves.
 _review_lens_saved_notes() {
     local cp
     declare -F stage_notes_path >/dev/null 2>&1 || return 0
-    # The lens's notes file (ADR-067 §8), found in the artifacts folder it was
+    # The lens's notes file (ADR-067 §2), found in the artifacts folder it was
     # given, whatever that folder is called.
     cp="$(stage_notes_path "/_rl_sd" "${ZBUILD_CURRENT_STAGE:-review_lenses}")"
     cp="${1%/}/${cp#/_rl_sd/artifacts/}"
@@ -51,7 +51,7 @@ _review_lens_interrupt_handler() {
     _rih_notes="$(_review_lens_saved_notes "${_rl_out_ref%/*}")"
     _review_lens_write_result "${_rl_out_ref:-}" \
         "${1:-$STAGE_SIGNAL_DISPOSITION}" "${2:-$STAGE_SIGNAL_REASON}" "$_rih_notes"
-    # #2611 (ADR-064 §4): its summary is written too, or an earlier run's stands.
+    # #2611 (ADR-064 §3): its summary is written too, or an earlier run's stands.
     _rih_lens="$(_review_lens_id)"
     if [[ -n "${_rl_out_ref:-}" && -n "$_rih_lens" ]] && declare -F stage_summary_write >/dev/null 2>&1; then
         _rih_body="Nothing it found is known: it saved no notes."
@@ -67,7 +67,7 @@ _review_lens_interrupt_handler() {
 
 # Moved from plugin.sh (#2574: under 500 lines).
 # ─── _review_lens_id ─────────────────────────────────────────────────────────
-# The lens identity: the lens the stage's file names (config.lens, ADR-078 §4)
+# The lens identity: the lens the stage's file names (config.lens, ADR-054 §1)
 # — never read from a name or the environment.
 _review_lens_id() {
     local lens="" _rli_f="" _rli_l _rli_in=0

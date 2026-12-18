@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/intake/lib/unclear.sh — what intake finds unclear in the issue
-# (#2571, ADR-070 §1, ADR-069 §12): a question finding in intake's records
+# (#2571, ADR-069 §2, ADR-069 §3): a question finding in intake's records
 # (#2678), which its calls write in the reply form (reply.sh) and its check
 # closes. They stay in its records: every report reads them there (#2680: no
 # copy in its result).

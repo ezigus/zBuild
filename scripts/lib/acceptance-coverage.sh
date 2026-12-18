@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# acceptance-coverage.sh — Level-1 of the acceptance-contract gate (ADR-036, #922).
+# acceptance-coverage.sh — Level-1 of the acceptance-contract gate (ADR-069, #922).
 #
 # Verifies that every SPEC design's records hold (#2678; was a design.md
 # ```acceptance block) has at least one assertion in the test folders whose label contains its
@@ -72,7 +72,7 @@ _acceptance_strip_comment() { local _asc; _acceptance_strip_comment_v _asc "${1-
 # this shell (ADR-065 §5: it runs on every line of a test file). With headings,
 # a comment line that is a section heading — its first word Given, When, Then,
 # And or Cleanup, in any case and formatting — is kept as written (#2474,
-# ADR-073 §6): the check is asked about the sections, so it must see them.
+# ADR-069 §4): the check is asked about the sections, so it must see them.
 _acceptance_strip_comment_v() {
     local -n _ascv="$1"
     local _asc_line="${2-}" _asc_out="" _asc_q="" _asc_c _asc_i=0 _asc_n _asc_t

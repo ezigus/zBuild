@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Tests: design's scripted checks of its own records (plugins/agent/design/
-# lib/checks.sh; #2369 moved them out of the design-gate stage, ADR-046, #1218;
+# lib/checks.sh; #2369 moved them out of the design-gate stage, ADR-068, #1218;
 # #2678: design keeps its design as records, made by design's own take). No
 # model, nothing executed; pure reads of design's records and the files they
-# name. Reports ALL violations in ONE pass. #2508 (ADR-069 §11): design names
+# name. Reports ALL violations in ONE pass. #2508 (ADR-069 §3): design names
 # no files — no scope block and no test file per SPEC are asked for or checked.
 # A SPEC with no status, or one that is not a status, is refused when design
 # writes it (its take's rules), so no record holds one (G1, G2).
-# G8 (ADR-069 §10, #2508): a wiring file in one of the repo's test folders is no
+# G8 (ADR-069 §4, #2508): a wiring file in one of the repo's test folders is no
 # wiring file; the repo's own list decides which folders those are.
 set -uo pipefail
 
@@ -76,7 +76,7 @@ printf 'assert "[DSWORK-1] ok" 1 1\n'  > "$ROOT/tests/a-test.sh"
 _clean="$(_spec WORK code "the thing works")"
 
 # ─── SPEC-1 (C6 removed): a SPEC with no tagged test yet passes the gate ──────
-# C6 tag-presence check is deleted (ADR-046 demotion, issue #1477): design runs
+# C6 tag-presence check is deleted (ADR-068 demotion, issue #1477): design runs
 # before any test exists, so a [change] SPEC no test file holds the tag of yet
 # passes. Its test is checked downstream, where it becomes answerable.
 printf 'assert "unrelated" 1 1\n' > "$ROOT/tests/untagged-test.sh"
@@ -122,7 +122,7 @@ _run_gate "$_clean"
 assert_eq "[DSWORK-8] _design_checks returns rc=0 on a PASS verdict" "0" "$GATE_RC"
 
 # ─── SPEC-9 / SPEC-4 (feedback): feedback markdown written on every verdict ───
-# ADR-055 §9: written on every terminal verdict (pass and fail); absence is never
+# ADR-067 §8: written on every terminal verdict (pass and fail); absence is never
 # legitimate. Required:true in the manifest enforces this at the engine level.
 _run_gate "$_clean"
 assert_eq "[DSWORK-4][DSWORK-9] feedback file written on a passing verdict" "present" \
@@ -131,7 +131,7 @@ NO_WIRE=1 _run_gate "$_clean"
 assert_eq "[DSWORK-9] feedback file written on a failing verdict" "present" \
     "$([[ -f "$FEEDBACK_PATH" ]] && echo present || echo absent)"
 
-# ─── G1–G6: requirement status (#2304, ADR-069 §1–§3) ───────────────────────
+# ─── G1–G6: requirement status (#2304, ADR-069 §3) ───────────────────────
 # Each requirement carries one status: [code], [no-code] or [done]. A [done]
 # one names evidence that exists in the repository. No status names a test
 # file (#2508). Nothing here runs a test (C6 is gone).
@@ -158,13 +158,13 @@ for _ev in /etc/hosts ../outside.sh scripts/missing.sh scripts/three.sh:x; do
 done
 assert_contains "[G4] the feedback says what is wrong with the evidence" "$(cat "$FEEDBACK_PATH")" \
     "the evidence scripts/three.sh:x for DSWORK-2"
-# #2462 (ADR-069 §2): a line number is never evidence — lines move.
+# #2462 (ADR-069 §3): a line number is never evidence — lines move.
 for _ev in scripts/three.sh:3 scripts/three.sh:0; do
     _run_gate "$(_spec WORK code "x")$(_spec WORK done "already there" "$_ev")"
     assert_contains "[G4] evidence '$_ev' names a line number and is rejected" "$(_viol)" "DONE_LINE_EVIDENCE DSWORK-2 $_ev"
 done
 
-# #2527 (ADR-072 §3): evidence is a quote like any other — spacing, quote marks
+# #2527 (ADR-067 §6): evidence is a quote like any other — spacing, quote marks
 # and the markdown marks aside — not an exact match.
 printf '%s\n' 'run_guard "$mode"   # the `guard` runs first' > "$ROOT/scripts/guard.sh"
 _run_gate "$(_spec WORK code "x")$(_spec WORK done "already there" 'scripts/guard.sh | run_guard $mode # the guard runs first')"
@@ -184,7 +184,7 @@ assert_eq "[G6] the gate no longer defines a guard pre-check" "absent" \
     "$(declare -F acceptance_negctl_guard_precheck >/dev/null && echo present || echo absent)"
 
 # ─── G7: a [code] requirement describes behaviour, not file contents ────────
-# (#2305, ADR-069 §9) "plugin.sh contains `_foo`" fails on the old code and
+# (#2305, ADR-069 §3) "plugin.sh contains `_foo`" fails on the old code and
 # passes on the new, so the fail-first rule accepts it while it proves nothing
 # about what the code does. The gate reads the requirement's words: a contents
 # or existence verb about a file, with no behaviour verb, is rejected.
@@ -211,14 +211,14 @@ for _t in 'an empty input returns rc 1' 'build writes a summary when the diff is
     _run_gate "$(_spec WORK code "$_t")"
     assert_eq "[G7] guard: '$_t' passes" "pass" "$VERDICT"
 done
-# #2474 (ADR-069 §9 amended): every SPEC, whatever its tag. #1805 run
+# #2474 (ADR-069 §3 amended): every SPEC, whatever its tag. #1805 run
 # 42090130741's design passed BNDY-1, a [no-code] SPEC about what a test file
 # contains; no test could prove it, and it ended the run.
 _run_gate "$(_spec WORK code "an empty input returns rc 1")$(_spec WORK done "scripts/three.sh contains line two" "scripts/three.sh:\"line two\"")"
 assert_contains "[G7] a [done] requirement that describes what a file contains is rejected" "$(_viol)" "CONTENTS_NOT_BEHAVIOUR DSWORK-2"
 _run_gate "$(_spec WORK code "an empty input returns rc 1")$(_spec WORK no-code "docs/x.md contains the new section")"
 assert_contains "[G7] a [no-code] requirement that describes what a file contains is rejected" "$(_viol)" "CONTENTS_NOT_BEHAVIOUR DSWORK-2"
-_run_gate "$(_spec WORK code "an empty input returns rc 1")$(_spec BNDY no-code "resume-rehydrate-test.sh contains both a resume-side assertion (DSRHYD-1/RHYD-2) and a fresh-run sub-case with --no-resume, pinning both sides of the ADR-006/ADR-050 §6 boundary in one test file")"
+_run_gate "$(_spec WORK code "an empty input returns rc 1")$(_spec BNDY no-code "resume-rehydrate-test.sh contains both a resume-side assertion (DSRHYD-1/RHYD-2) and a fresh-run sub-case with --no-resume, pinning both sides of the ADR-021/ADR-021 §7 boundary in one test file")"
 assert_contains "[G7] ...as is #1805's DSBNDY-1, word for word" "$(_viol)" "CONTENTS_NOT_BEHAVIOUR DSBNDY-1"
 _run_gate "$(_spec WORK code "an empty input returns rc 1")$(_spec WORK no-code "the README tells a user how to resume a run")"
 assert_eq "[G7] guard: a [no-code] requirement about what a reader is told passes" "pass" "$VERDICT"
@@ -227,7 +227,7 @@ assert_eq "[G7] guard: a [no-code] requirement about what a reader is told passe
 _run_gate "$(_spec WORK code "an empty input returns rc 1")$(_spec WORK code "plugin.sh contains `_bar`")"
 assert_contains "[G7] a contents-only requirement beside a sound one is named for describing contents" "$(_viol)" "CONTENTS_NOT_BEHAVIOUR DSWORK-2"
 
-# ─── G8 (ADR-069 §10, #2508): a WIRING file in a test folder is refused ─────
+# ─── G8 (ADR-069 §4, #2508): a WIRING file in a test folder is refused ─────
 # #2429: reachability cannot prove a test load-bearing. With no test-file list
 # (#2508) a test is any file in the repository's test folders.
 mkdir -p "$ROOT/tests/unit" "$ROOT/spec"

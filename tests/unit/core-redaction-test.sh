@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: core/redaction/scope-redaction.sh — the chokepoint contract (ADR-004,
-# ADR-043; #2379). Every prompt passes through it; it takes private paths out
+# ADR-004; #2379). Every prompt passes through it; it takes private paths out
 # and changes nothing else. It needs no scope manifest.
 set -euo pipefail
 
@@ -51,7 +51,7 @@ apply_scope_redaction "$TEST_TEMP_DIR/once.txt" "$TEST_TEMP_DIR/twice.txt" "" ""
 assert_eq "applying it twice changes nothing" "$(cat "$TEST_TEMP_DIR/once.txt")" "$(cat "$TEST_TEMP_DIR/twice.txt")"
 
 print_test_section "what it reports: bytes in and out, and the paths it took out"
-# redaction.applied (ADR-004, ADR-043): the input's and output's sizes in bytes and how
+# redaction.applied (ADR-004): the input's and output's sizes in bytes and how
 # many private paths were taken out — a "<private>" already in the text is not
 # one it took out; one awk reports all three (ADR-065).
 # shellcheck source=../../core/event-bus/event-bus.sh

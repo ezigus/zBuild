@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: all three resume entry paths invoke _runner_resume_rehydrate before
-# the dispatch loop. (issue #1805, ADR-006 §3.5)
+# the dispatch loop. (issue #1805, ADR-021 §6.5)
 #
 # DSENTR-1 [code]: All three resume entry paths (--resume flag to runner.sh,
 #   auto-resume on detecting status=interrupted, zbuild pipeline resume

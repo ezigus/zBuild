@@ -87,7 +87,7 @@ chmod +x "$TEST_TEMP_DIR/bin/gh"
 # ─── Source intake plugin ─────────────────────────────────────────────────────
 # shellcheck source=../../plugins/agent/intake/plugin.sh
 source "$REPO_ROOT/plugins/agent/intake/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=intake
 # #2445: intake writes the issue's requirements with a model call and checks
 # them with a second; this test is about the gh call's capture, so the model
@@ -135,7 +135,7 @@ assert_json_key "hydrate artifact stage == hydrate" "$json_hydrate" ".stage" "hy
 hydrate_input="$(printf '%s' "$json_hydrate" | jq -r .input)"
 assert_contains "hydrate artifact .input starts with gh issue view" "$hydrate_input" "gh issue view"
 
-# ─── Build adoption removed by #467 (ADR-018 Pattern 2) ──────────────────────
+# ─── Build adoption removed by #467 (ADR-027 Pattern 2) ──────────────────────
 # Pre-#467 the build plugin invoked `git -C <repo> apply --check` on an LLM-
 # emitted patch and that call was wrapped by `run_captured_command` to produce
 # a build-*.json command-kind artifact under state/artifacts/stage-io. With

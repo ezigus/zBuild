@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/integration/worktree-run-isolation-test.sh
-# The engine owns the per-run worktree (ADR-052, #1640).
+# The engine owns the per-run worktree (ADR-059, #1640).
 #
 # The regression this exists for: #888 had INTAKE create the worktree and cd into
 # it. That cd and its `export ZBUILD_REPO_ROOT` die with intake's dispatch
@@ -34,7 +34,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "engine-owned per-run worktree (ADR-052, #1640)"
+print_test_header "engine-owned per-run worktree (ADR-059, #1640)"
 setup_test_env "worktree-run-isolation"
 
 # #1921 follow-up: reserved test identity (zb_test_issue). These were real

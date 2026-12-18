@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# scripts/lib/lint-contract.sh — ADR-020 CI lint (issue #496).
+# scripts/lib/lint-contract.sh — ADR-077 CI lint (issue #496).
 #
-# Statically validates every stage file's inputs[]/outputs[] block (ADR-078 §1:
+# Statically validates every stage file's inputs[]/outputs[] block (ADR-054 §1:
 # what a stage writes is in its stage file) against the inter-stage data contract:
 #
 #   - Every input with `source: stage:X` requires:
@@ -33,11 +33,11 @@ source "$_LINT_CONTRACT_DIR/stages-root.sh"
 _PLUGINS_ROOT="${ZBUILD_PLUGINS_ROOT:-$_LINT_CONTRACT_REPO/plugins}"
 _STAGES_ROOT=""; zb_stages_root_v _STAGES_ROOT
 
-# ADR-047 §5: lint scope is DERIVED, not a hardcoded roster. A stage file is in
+# ADR-027 §1: lint scope is DERIVED, not a hardcoded roster. A stage file is in
 # scope iff the plugin it runs writes a stage result (its manifest's
 # provides.output, #2754). A backend service (orchestrator, cache, memory,
 # persona, output destination) writes none. Declared inputs are retired
-# (ADR-055 §1, amended 2026-10-12), so the old graph built from them would leave
+# (ADR-067 §1, amended 2026-10-12), so the old graph built from them would leave
 # nothing in scope.
 #
 # The old CURATED SUBSET is retained ONLY as the strangler baseline: the parity test
@@ -47,7 +47,7 @@ _STAGES_ROOT=""; zb_stages_root_v _STAGES_ROOT
 # shellcheck disable=SC2034  # strangler baseline: read by the scope-derivation test, not here
 _LC_STAGE_IDS_TO_CHECK=(intake plan design build test acceptance-gate pr)
 
-# _lc_id_in_scope <manifest-key> — in scope iff a data-dependency-graph node (ADR-047 §5).
+# _lc_id_in_scope <manifest-key> — in scope iff a data-dependency-graph node (ADR-027 §1).
 _lc_id_in_scope() {
     [[ -n "${_LC_IS_STAGE[$1]:-}" ]]
 }
@@ -76,14 +76,14 @@ for id in "${!_LC_STAGE_MANIFEST[@]}"; do
     m="${_LC_STAGE_MANIFEST[$id]}"
     rel="${m#"$_LINT_CONTRACT_REPO"/}"
 
-    # Only enforce on stages whose plugin writes a stage result (ADR-020 scope).
+    # Only enforce on stages whose plugin writes a stage result (ADR-077 scope).
     _lc_id_in_scope "$id" || continue
 
     if grep -qE '^inputs:' "$m" 2>/dev/null; then
-        _complain "$rel: declares inputs:, which are retired — every stage gets every stage's latest output (ADR-055 §1, ADR-068 §8) [INPUTS_RETIRED]"
+        _complain "$rel: declares inputs:, which are retired — every stage gets every stage's latest output (ADR-067 §1, ADR-067 §1) [INPUTS_RETIRED]"
     fi
 
-    # ── ADR-020 amendment (#507): exactly-one outputs[].primary: true ──────
+    # ── ADR-077 amendment (#507): exactly-one outputs[].primary: true ──────
     primary_count=$(awk '
         BEGIN { in_out=0; n=0 }
         /^outputs:/ { in_out=1; next }
@@ -97,7 +97,7 @@ for id in "${!_LC_STAGE_MANIFEST[@]}"; do
         _complain "$rel: $primary_count outputs[] entries declare 'primary: true' (must be exactly one) [#507]"
     fi
 
-    # ── ADR-055 §9 (#2000): EXACTLY ONE outputs[].summary: true ───────────
+    # ── ADR-067 §8 (#2000): EXACTLY ONE outputs[].summary: true ───────────
     # A stage that publishes nothing is indistinguishable from one that had
     # nothing to say, so zero is no longer legal. This is the tree-wide echo of
     # the pre-flight SUMMARY_MISSING check — the validator is the AUTHORITY,
@@ -111,9 +111,9 @@ for id in "${!_LC_STAGE_MANIFEST[@]}"; do
         END { print n }
     ' "$m" 2>/dev/null)
     if [[ "$summary_count" -eq 0 ]]; then
-        _complain "$rel: declares no outputs[] entry with 'summary: true' — every stage must state what it did [ADR-055 §9 SUMMARY_MISSING]"
+        _complain "$rel: declares no outputs[] entry with 'summary: true' — every stage must state what it did [ADR-067 §8 SUMMARY_MISSING]"
     elif [[ "$summary_count" -gt 1 ]]; then
-        _complain "$rel: $summary_count outputs[] entries declare 'summary: true' (exactly one) [ADR-055 §9 SUMMARY_DUP]"
+        _complain "$rel: $summary_count outputs[] entries declare 'summary: true' (exactly one) [ADR-067 §8 SUMMARY_DUP]"
     fi
 
 done
@@ -123,13 +123,13 @@ done
 # plugin, so the same plugin in a different flow needed a different answer. The
 # 24 `terminal:`/`advisory:` annotations it forced were written to pass a gate,
 # not to describe an artifact. The mirror check (a required input naming no
-# producer) went with declared inputs (ADR-055 §1, amended 2026-10-12).
+# producer) went with declared inputs (ADR-067 §1, amended 2026-10-12).
 
-# #2368: the ADR-040 §5 convergence-path guard is gone with the `convergence:`
+# #2368: the ADR-021 §3 convergence-path guard is gone with the `convergence:`
 # marker it read; a loop ends by its records (audit C1).
 
 if [[ $_offences -gt 0 ]]; then
-    printf '\nlint-contract: %d violation(s). See docs/adr/ADR-020-inter-stage-data-contract.md.\n' "$_offences" >&2
+    printf '\nlint-contract: %d violation(s). See docs/adr/ADR-077-records.md.\n' "$_offences" >&2
     exit 1
 fi
 

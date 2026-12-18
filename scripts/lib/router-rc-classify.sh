@@ -185,9 +185,9 @@ _router_rc_classify() {
 # — which has to classify an rc=1 that left no result — could never see that the
 # failure was a 429.
 #
-# Same problem ADR-025 solved for aborts, so the same answer: a file. The
+# Same problem ADR-021 solved for aborts, so the same answer: a file. The
 # filesystem survives a subshell exit and `_zbuild_make_fresh_shell`'s env scrub
-# (ADR-024); an env var survives neither.
+# (ADR-058); an env var survives neither.
 #
 # The marker records an OBSERVATION ("a rate limit was seen during this
 # dispatch"), never a disposition. `dispatch_rc_failure_disposition` in
@@ -239,7 +239,7 @@ _router_budget_observed() {
     [[ -n "$_m" && -e "$_m" ]]
 }
 
-# ─── failed-call marker (#2582, ADR-054 §6) ──────────────────────────────────
+# ─── failed-call marker (#2582, ADR-054 §5) ──────────────────────────────────
 # The same boundary again: a stage that ends `unavailable` may never have called
 # a model (the merge code inside `pr` ends so when gh fails). The engine says
 # "the model could not be reached" only when this marker says the stage's last
@@ -305,7 +305,7 @@ _router_clear_throttle_marker() {
     return 0
 }
 
-# ─── router_reason_disposition <reason> (#2187, ADR-054 §6a) ─────────────────
+# ─── router_reason_disposition <reason> (#2187, ADR-021 §4) ─────────────────
 # The ONE mapping from a router or router-loop reason to the disposition word
 # that names its cause. Stages call this instead of keeping their own copy.
 # Prints nothing for an empty reason (no failure).

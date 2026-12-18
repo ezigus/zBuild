@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plugins/agent/intake/lib/prompts.sh — the words of intake's two calls: the
 # writing call and its check, each answered in the record reply form (#2678,
-# ADR-077 §8; ADR-076). Their text is part of the list's input fingerprint
+# ADR-067 §5; ADR-065). Their text is part of the list's input fingerprint
 # (declare -f).
 #
 # Sourced library: no set -euo pipefail.
@@ -73,7 +73,7 @@ EOF
 }
 
 _ireq_check_own() {
-    # #2629 (ADR-075 §3): the list traces to the issue, in the rule's words.
+    # #2629 (ADR-069 §3): the list traces to the issue, in the rule's words.
     local _trace="" _rf=""; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue's text"; zb_record_form_v _rf
     cat <<EOF
 Your job: check the list of requirements against the issue it was taken from.

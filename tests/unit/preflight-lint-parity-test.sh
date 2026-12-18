@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tests/unit/preflight-lint-parity-test.sh — ADR-020 (#496) parity meta-test.
+# tests/unit/preflight-lint-parity-test.sh — ADR-077 (#496) parity meta-test.
 #
 # Asserts that the runtime contract validator (core/pipeline/contract-validator.sh)
 # and the CI lint (scripts/lib/lint-contract.sh) see the same view of any
@@ -9,7 +9,7 @@
 #
 #   TC-1: both source the shared parser
 #   TC-2: the shared parser yields a stage's outputs
-#   TC-3: both refuse a manifest that declares inputs: (ADR-055 §1, amended
+#   TC-3: both refuse a manifest that declares inputs: (ADR-067 §1, amended
 #         2026-10-12) — the same decision on the same manifest
 #   TC-4: neither names an input source kind any more
 #   TC-5: neither reads the retired terminal/advisory fields
@@ -25,7 +25,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../scripts/lib/manifest-graph.sh
 source "$REPO_ROOT/scripts/lib/manifest-graph.sh"
 
-print_test_header "preflight-lint parity (shared manifest-graph parser) — ADR-020 (#496)"
+print_test_header "preflight-lint parity (shared manifest-graph parser) — ADR-077 (#496)"
 
 # TC-1: both lint and validator source the same shared parser file.
 if grep -q 'manifest-graph.sh' "$REPO_ROOT/scripts/lib/lint-contract.sh" 2>/dev/null; then

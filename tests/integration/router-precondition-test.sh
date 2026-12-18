@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: core/router/route.sh — redaction by construction (ADR-043).
+# Tests: core/router/route.sh — redaction by construction (ADR-004).
 # The router redacts the prompt itself unless a plugin already did. C6 changes
 # from "refuse if not redacted" to "redact if not already redacted": a prompt
 # with no prior redaction.applied is now REDACTED (emitting redaction.applied
@@ -36,7 +36,7 @@ chmod +x "$TEST_TEMP_DIR/bin/claude"
 source "$REPO_ROOT/core/router/route.sh"
 
 # ─── Test 1: fresh run_id with no events → router redacts BY CONSTRUCTION ─────
-# Formerly (#289) this fail-closed refused. Under ADR-043 the router redacts the
+# Formerly (#289) this fail-closed refused. Under ADR-004 the router redacts the
 # prompt itself (no manifest configured here → passthrough stub) and proceeds,
 # emitting redaction.applied. This is the "zero-effort authoring" guarantee.
 export ZBUILD_RUN_ID="precond-run-fresh-$$"

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # tests/unit/doc-status-test.sh — a doc change is its own status, [doc], and has
-# no test (#2525, ADR-069 §1 §4 §6 §7 §9).
+# no test (#2525, ADR-069 §3 §4 §6 §7 §9).
 #
-# Why: on #1805 run 43093018140 design wrote "ADR-006 … amended with step 3.6"
+# Why: on #1805 run 43093018140 design wrote "ADR-021 … amended with step 3.6"
 # as [no-code]. Every requirement needs a test (#2517), and no requirement may
 # say what a file contains (#2474): a doc change can meet only one of the two.
 # Test-author's check called it "ok" in round 2 and "untestable" in round 3,
@@ -97,13 +97,13 @@ _gate() {   # <the requirement's tag> <its words> [its parts] — sets _V, the v
     _design_checks "$d" "$ROOT" "" >/dev/null 2>&1 || true
     _V="$(printf '%s\n' ${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"})"
 }
-_gate doc 'docs/adr/ADR-006.md says a resume puts back what every finished stage wrote'
+_gate doc 'docs/adr/ADR-021.md says a resume puts back what every finished stage wrote'
 assert_eq "[D4] a [doc] requirement with no parts and no evidence is accepted" "" "$_V"
-_gate doc 'docs/adr/ADR-006.md contains the new resume step'
+_gate doc 'docs/adr/ADR-021.md contains the new resume step'
 assert_eq "[D4] ...and is not read for file contents: a doc is about what a file says" "" "$_V"
 _gate doc 'the ADR says how a resume works' $'\nparts: When: it runs\nparts: Then: it is done'
 assert_contains "[D4] a [doc] requirement with Given/When/Then is refused: no test runs it" "$_V" "DOC_HAS_PARTS DSDOCS-1"
-_gate no-code 'docs/adr/ADR-006.md contains the new resume step' $'\nparts: When: it runs\nparts: Then: it holds'
+_gate no-code 'docs/adr/ADR-021.md contains the new resume step' $'\nparts: When: it runs\nparts: Then: it holds'
 assert_contains "[D4] guard: a [no-code] requirement about what a file contains is still refused" "$_V" \
     "CONTENTS_NOT_BEHAVIOUR DSDOCS-1"
 assert_contains "[D4] a requirement with no status is told about [doc] too" \

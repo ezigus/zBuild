@@ -3,7 +3,7 @@
 # decided with the user 2026-12-15): the engine's start-up checks have no
 # switch. The id-prefix check, the inputs check, the leaf check and the
 # startup preflight refuse a run whatever ZBUILD_CONTRACT_VALIDATOR says
-# (ADR-001, ADR-020, ADR-055).
+# (ADR-054, ADR-077, ADR-067).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

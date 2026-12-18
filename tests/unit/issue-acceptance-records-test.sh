@@ -64,7 +64,7 @@ export ZBUILD_RUN_ID=iar ZBUILD_STAGE_TRY=1
 
 PLUGIN_DIR="$REPO_ROOT/plugins/agent/issue-acceptance"
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
-export ZBUILD_CURRENT_STAGE=issue-acceptance   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=issue-acceptance   # the stage its code runs as (ADR-054)
 source "$PLUGIN_DIR/plugin.sh" 2>/dev/null
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
@@ -107,7 +107,7 @@ _recs() { jq -r "$1" "$_A/issue-acceptance-output.json" 2>/dev/null || echo MISS
 HOLDS_ALL=$'RQINDX-1: holds — the plugin reads .inputs.gate from the index\n\nRQPUSH-1: holds — the push reports unavailable when interrupted\n\nRQPATH-1: holds — no artifact path is named'
 
 print_test_section "IAR1: its stage file"
-M="$REPO_ROOT/config/stages/issue-acceptance.yaml"   # its stage file (ADR-078)
+M="$REPO_ROOT/config/stages/issue-acceptance.yaml"   # its stage file (ADR-054)
 # shellcheck source=../../scripts/lib/manifest-records.sh
 source "$REPO_ROOT/scripts/lib/manifest-records.sh"
 _c=""; zb_manifest_records_v _c "$M" creates; _s=""; zb_manifest_records_v _s "$M" sees

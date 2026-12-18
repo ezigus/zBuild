@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/design-coverage-test.sh — design's second model call (its
 # validator): do the SPECs cover what the ISSUE asked for? (#1683; #2369 moved
-# it from the spec-coverage stage into design, ADR-040 §5; #2678: in the one
+# it from the spec-coverage stage into design, ADR-021 §3; #2678: in the one
 # record reply form, over design's records.)
 #
 # Design is the single reader of the issue, so a design that under-scopes it
@@ -22,7 +22,7 @@
 #   E1/E2  every gap in one answer, not capped (#2245)
 #   #2032  a failed call is classified, even after an answer was printed
 #   #2366  an answer with no record is unusable
-#   RA     an unusable answer is asked again once, told what was wrong (ADR-060
+#   RA     an unusable answer is asked again once, told what was wrong (ADR-077
 #          §6); a failed call is not
 #   X1     the check also looks the other way: what the design commits to that
 #          the issue does not ask for, or gets wrong (#2445)

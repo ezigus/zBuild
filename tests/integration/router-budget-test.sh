@@ -19,7 +19,7 @@ mkdir -p "$HOME/.zbuild"
 echo -n "bootstrap" > "$HOME/.zbuild/scope-override-token"
 # Resolve the ledger the way the router does (${ZBUILD_COST_LEDGER:-$HOME/…})
 # so we read/write the same path whether or not the test-stage fence set it
-# (ADR-024: tests must honor the fence vars, never hardcode $HOME/.zbuild/*).
+# (ADR-058: tests must honor the fence vars, never hardcode $HOME/.zbuild/*).
 LEDGER="${ZBUILD_COST_LEDGER:-$HOME/.zbuild/cost-ledger.jsonl}"
 mkdir -p "$(dirname "$LEDGER")"
 export ZBUILD_SCOPE_OVERRIDE=1

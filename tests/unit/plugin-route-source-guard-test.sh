@@ -48,7 +48,7 @@
 #     direction, and it is why SPEC-1 and SPEC-7 both stay.
 # SPEC-7 and SPEC-8 are deliberately scoped to `router` and NOT generalised to
 # the rest of requires.core. `redaction` is supplied TRANSITIVELY by route.sh
-# (ADR-043, redaction-by-construction), and `state` names a DIRECTORY of five
+# (ADR-004, redaction-by-construction), and `state` names a DIRECTORY of five
 # files with no single marker, so a naive path match reports most of the tree
 # broken. `router` has exactly one file and no transitive provider, which is
 # what makes it checkable statically without a resolver.
@@ -218,7 +218,7 @@ done
 _strip_line() { printf '%s\n' "$1" > "$TEST_TEMP_DIR/line.sh"; _strip_comments "$TEST_TEMP_DIR/line.sh"; }
 
 _S3_CODE=(
-    'raw="$(route_to_model "$tier" "$prompt")"   # ADR-043: the router redacts'
+    'raw="$(route_to_model "$tier" "$prompt")"   # ADR-004: the router redacts'
     '    route_to_model "$tier" "$p" >/dev/null || rc=$?'
     'if [[ ${#specs[@]} -gt 0 ]]; then route_to_model "$t" "$p"; fi'
     'n=$#; route_to_model "T1" "$p"'
@@ -226,7 +226,7 @@ _S3_CODE=(
 _S3_COMMENT=(
     '# No LLM calls (no route_to_model); kind:agent for guard parity'
     '    # #491: do NOT redirect route_to_model'"'"'s stderr — see ADR-015 §v4.'
-    'source "$_ROOT/core/router/route.sh"   # route_to_model redacts (ADR-043)'
+    'source "$_ROOT/core/router/route.sh"   # route_to_model redacts (ADR-004)'
 )
 for _l in "${_S3_CODE[@]}"; do
     if grep -qF 'route_to_model' <<<"$(_strip_line "$_l")"; then

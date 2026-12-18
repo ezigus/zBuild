@@ -52,7 +52,7 @@ System view, plugin contract, data flow, state model, glossary. Complements [KEE
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-The engine is intentionally small. All behavior is plugin-delivered. The seams between engine and plugins are: the **manifest contract** (what a plugin's code declares), the **stage file** (what a stage is, ADR-078), the **lifecycle hooks** (what the engine calls), and the **event bus** (what plugins emit).
+The engine is intentionally small. All behavior is plugin-delivered. The seams between engine and plugins are: the **manifest contract** (what a plugin's code declares), the **stage file** (what a stage is, ADR-054), the **lifecycle hooks** (what the engine calls), and the **event bus** (what plugins emit).
 
 ---
 
@@ -71,7 +71,7 @@ plugins/agent/review-lens/
 
 **Every plugin — except `kind: persona` — requires a wiki page at `docs/wiki/plugins/<id>.md`.** The `lint-doc-freshness` gate (`scripts/lib/lint-doc-freshness.sh`) checks the real repo at test time and fails if the page is absent or lacks a prose opening paragraph. A new plugin ships with its page. `kind: persona` plugins are data-only and share a single index at `docs/wiki/plugins/personas.md`; the gate enforces that the index exists and lists every persona id.
 
-### Manifest schema (`manifest.yaml`) — the code (ADR-078 §2)
+### Manifest schema (`manifest.yaml`) — the code (ADR-054 §2)
 
 ```yaml
 id: review-lens                   # globally unique; lowercase-kebab
@@ -104,7 +104,7 @@ A manifest of a plugin a stage runs holds no stage key; a backend (a cache, a
 memory store, an orchestrator, a claim coordinator) keeps its own settings and
 its `provides.role`.
 
-### Stage file (`config/stages/<stage>.yaml`) — what a stage is (ADR-078 §1)
+### Stage file (`config/stages/<stage>.yaml`) — what a stage is (ADR-054 §1)
 
 A template names stages. Each stage has a stage file that names the plugin it
 runs; two stages may run one plugin (the eight lenses run `review-lens`), each
@@ -113,9 +113,9 @@ its own stage, with its own prefix, records and outputs.
 ```yaml
 id: lens-security                 # the stage's name, as templates name it
 runs: review-lens                 # the plugin whose code it runs
-id_prefix: LY                     # the ids this stage writes start with it (ADR-001, #2482)
+id_prefix: LY                     # the ids this stage writes start with it (ADR-054, #2482)
 
-# The topics of earlier stages' output its prompt's Previous work holds (ADR-071).
+# The topics of earlier stages' output its prompt's Previous work holds (ADR-068).
 takes:
   - topic: ask
     for: "what the change is meant to do"
@@ -126,22 +126,22 @@ takes:
 config:
   lens: security        # which lens this stage is: lenses/<lens>.md
   tier_default: T2      # T0–T4 routing tier; resolved by core router
-  router:               # ADR-017 §11: its own budget defaults (a template still wins)
+  router:               # ADR-003 §5: its own budget defaults (a template still wins)
     timeout_s: 600      # 1..3600   (constant: 300)
     max_turns: 20       # 0..200    (constant: 25)
 
-# Every model call it makes, by name, with its tools in zbuild's words (ADR-017
+# Every model call it makes, by name, with its tools in zbuild's words (ADR-003
 # §12): read-files, edit-files, run-commands, read-git, web-search, subagents,
 # todo-list, mcp. The provider module turns them into its own; [] is no tools;
 # a call not listed here is refused. The stage's own call is main.
 calls:
   main: [read-files, read-git, web-search, subagents]
 
-# The persona each call runs as (ADR-051).
+# The persona each call runs as (ADR-054).
 personas:
   main: security
 
-# I/O contract (ADR-055). A stage declares only what it writes; it declares no
+# I/O contract (ADR-067). A stage declares only what it writes; it declares no
 # inputs — every stage gets every stage's latest output, by id, in its index.
 outputs:
   - id: lens_security_output
@@ -162,7 +162,7 @@ outputs:
 | `claim-coordinator` | `claim`, `release`, `heartbeat`, `list_claims` | issue id | acquired flag + lease id |
 | `daemon` | `tick` | poll interval | events to bus |
 
-### Lifecycle ordering (ADR-056 — two hooks only)
+### Lifecycle ordering (ADR-054 — two hooks only)
 
 For each plugin discovered in a run, the engine calls:
 
@@ -174,14 +174,14 @@ The engine is responsible for: discovery, manifest validation, lifecycle orderin
 ### Error semantics
 
 - Plugins return exit codes `0` or `1` only (ADR-054 §4). Everything a plugin used to
-  express with a third code — timed out, interrupted, rate-limited, misconfigured, broken … (ADR-054 §6a) —
+  express with a third code — timed out, interrupted, rate-limited, misconfigured, broken … (ADR-021 §4) —
   is carried by `disposition` in the result file, and the engine's response table
-  decides recoverability (ADR-054 §6).
+  decides recoverability (ADR-054 §5).
 - Nothing routes a failure to a plugin for classification, and there are no `recovery.*`
   events. `kind: recovery` was retired (#1900): a stage does not get to suggest what
   should happen to it — it declares `disposition` and the engine's response table above
   decides. The four action verbs that kind existed to return are all owned elsewhere now
-  — retry, escalate and halt by `disposition` (ADR-054 §6), backtrack by nested loops (`route_back` was removed, #2271).
+  — retry, escalate and halt by `disposition` (ADR-054 §5), backtrack by nested loops (`route_back` was removed, #2271).
 - The engine MUST emit a synthetic blocking finding if a plugin declares `provides.artifact_type` but no artifact exists at `outputs[].path` after `run` completes. (Fail-closed scanner from Keepers §C.4.)
 
 ### Discovery + lockfile
@@ -214,14 +214,14 @@ zbuild pipeline start --issue 42
 [event-bus.emit("pipeline.start", {issue:42, ...})]
    │
    ▼
-[pre-flight: contract-validator checks inter-stage data contract — see ADR-055]
+[pre-flight: contract-validator checks inter-stage data contract — see ADR-067]
    │
    ▼
-[engine traverses stages from template; per stage — see ADR-013 for canonical stage list]
+[engine traverses stages from template; per stage — see ADR-027 for canonical stage list]
    │
    ├─▶ [redaction.apply(prompt_text, scope_manifest) → wrapped text]
    ├─▶ [router.route(tier, complexity) → model selection]
-   ├─▶ [plugin.run(stage_id, state_file, resolved_inputs) → artifact + result — ADR-054 §2]
+   ├─▶ [plugin.run(stage_id, state_file, resolved_inputs) → artifact + result — ADR-054 §3]
    ├─▶ [event-bus.emit("stage.complete", {stage, plugin, artifact_path})]
    ├─▶ [state.update(stage_status, CURRENT_ITERATION) → atomic_write + .bak]
    │
@@ -318,7 +318,7 @@ Required event types (lifted from legacy; carry forward):
 
 - `pipeline.{start,end,abort}`
 - `stage.{start,complete,fail,skip}`
-- `plugin.{run,cleanup,error}` (ADR-056 removed `init` and `finalize`)
+- `plugin.{run,cleanup,error}` (ADR-054 removed `init` and `finalize`)
 - `redaction.{applied,refused}`
 - `model.{route,outcome}`
 - `claim.{acquire,renew,release,expire}`
@@ -340,10 +340,10 @@ zBuild has two distinct kinds of "memory." They share no storage and have indepe
 | **Lifetime** | Per pipeline run (created on `pipeline.start`, cleared on `pipeline.end:success`) | Spans pipelines and runs; accumulates over months |
 | **Data shape** | Stage statuses, CURRENT_ITERATION, claim lease, scope manifest hash, plugin state blobs | Vector embeddings, success patterns, skill-success scores, error signatures |
 | **Where it lives** | `~/.zbuild/state/pipeline-state.json` + `state/events.jsonl` + `state/artifacts/` | `~/.zbuild/state/memory.db` (default) or ruflo HNSW namespaces (optional) |
-| **Storage backend** | Always-on; baked into `core/state/` | Pluggable via [ADR-011](adr/ADR-011-pluggable-backends.md): sqlite default, ruflo optional |
-| **Cross-CI transport** | Via cache backend ([ADR-010](adr/ADR-010-ci-cli-parity.md)): local, gh-actions-cache, s3 | May share the same cache OR use its own remote (ruflo MCP); independent choice |
+| **Storage backend** | Always-on; baked into `core/state/` | Pluggable via [ADR-011](adr/ADR-011-backends-and-platforms.md): sqlite default, ruflo optional |
+| **Cross-CI transport** | Via cache backend ([ADR-023](adr/ADR-023-install-and-ci.md)): local, gh-actions-cache, s3 | May share the same cache OR use its own remote (ruflo MCP); independent choice |
 | **Failure mode** | If lost → pipeline restarts from scratch (warns, continues) | If lost / unavailable → pipeline still works; loses optimization edge |
-| **Defining ADR** | [ADR-006](adr/ADR-006-resume-contract.md) | [ADR-011](adr/ADR-011-pluggable-backends.md) |
+| **Defining ADR** | [ADR-021](adr/ADR-021-runs.md) | [ADR-011](adr/ADR-011-backends-and-platforms.md) |
 | **In CI** | Bootstrap restores it; teardown snapshots it. **Auto-resume** detects in-progress state and continues. | Bootstrap restores it the same way; backends drive whether it persists across runners. |
 
 ### Why this split matters
@@ -360,13 +360,13 @@ zBuild has two distinct kinds of "memory." They share no storage and have indepe
 - **Plugin kind** — the type discriminator on a manifest: `agent | tool | orchestrator | claim-coordinator | daemon`. Determines required lifecycle hooks.
 - **Chokepoint** — a single function/seam through which all data of a certain kind must pass (e.g., redaction). Enforced by code review + test, not by language-level access control.
 - **Tier (T0–T4)** — model routing ordinal. T0 = no LLM (Agent Booster / WASM); T1 = micro / haiku; T2 = sonnet; T3 = opus; T4 = experimental. Models are data in `config/models.json`; tier numbers are stable, model names are not referenced in code.
-- **Scope manifest** — fenced markdown block in `design.md` (or runtime equivalent) listing allowed paths *(Retired: ADR-030 §8, ADR-069 §11 — design writes no scope block; what build may change is the design steps' areas, ADR-075 §2.)* Artifact-as-contract: humans edit visually, the engine reads it line by line. Design and build each carry a copy of `_extract_scope_from_design` (`plugins/agent/design/plugin.sh`, `plugins/agent/build/lib/scope.sh`) that accepts trailing whitespace on the opening and closing fence lines and drops whitespace-only lines inside the block, because build's guard for the block's presence matches only the start of the fence line, so an exact match there would silently fall back to `plan.json` on a padded fence.
+- **Scope manifest** — fenced markdown block in `design.md` (or runtime equivalent) listing allowed paths *(Retired: ADR-069 §5, ADR-069 §3 — design writes no scope block; what build may change is the design steps' areas, ADR-069 §3.)* Artifact-as-contract: humans edit visually, the engine reads it line by line. Design and build each carry a copy of `_extract_scope_from_design` (`plugins/agent/design/plugin.sh`, `plugins/agent/build/lib/scope.sh`) that accepts trailing whitespace on the opening and closing fence lines and drops whitespace-only lines inside the block, because build's guard for the block's presence matches only the start of the fence line, so an exact match there would silently fall back to `plan.json` on a padded fence.
 - **Atomic write** — `tmp file + mv + fsync + .bak rotation`. Every state write goes through this.
 - **State read** — every read of a state file validates it first (`validate_json`, `scripts/lib/helpers.sh`); a corrupt file is restored from its `.bak` atomically. When both are corrupt, `get_state_field` (`core/state/resume.sh`) returns the caller's default, while `read_state` and `locked_state_update` (`core/state/atomic.sh`) fail closed with rc 2; `locked_state_update` also emits `state.corruption.unrecoverable`.
 - **Legacy citation** — a `legacy-DoNotUse/path/file:line` reference in a KEEPERS section or issue body. Resolves until that file is `git rm`'d when its keeper's replacement lands.
 - **5-test trial** — the keeper acceptance gate: (1) behavior preserved, (2) regression test exists, (3) citation discoverable, (4) mapping matches, (5) removal reproduces symptom.
 - **Admission gate** — sequence of checks before a pipeline starts: reap stale locks → count actives → memory floor → write lock → (eventually) release. Sequentially dependent, not parallel.
-- **Pipeline-resume memory** — operational state that lets an interrupted pipeline continue from the failure point. Defined by ADR-006; transported across CI runs by ADR-010 cache. Always-on, baked into core/state/. Distinct from learning memory.
+- **Pipeline-resume memory** — operational state that lets an interrupted pipeline continue from the failure point. Defined by ADR-021; transported across CI runs by ADR-023 cache. Always-on, baked into core/state/. Distinct from learning memory.
 - **Learning memory** — patterns, embeddings, decisions, and success scores that accumulate across pipelines and runs. Defined by ADR-011; pluggable backends (sqlite default, ruflo HNSW optional). Distinct from pipeline-resume memory.
 
 ---
@@ -383,7 +383,7 @@ zBuild has two distinct kinds of "memory." They share no storage and have indepe
 | `core/github/` | label contract, live-updating comment, claim coordination glue |
 | `plugins/<kind>/<name>/` | one plugin per directory, manifest-driven |
 | `config/models.json` | T0–T4 ordinal + model details (data, not code) |
-| `config/event-schema.json` | ENGINE-emitted event types; a plugin's own events live in its manifest's `provides.events` and are composed in at load (ADR-001 §Declared events, #1717) |
+| `config/event-schema.json` | ENGINE-emitted event types; a plugin's own events live in its manifest's `provides.events` and are composed in at load (ADR-054 §Declared events, #1717) |
 | `scripts/` | CLI entry (`zbuild`, `zb`) + shared lib |
 | `scripts/lib/` | `helpers.sh`, `compat.sh`, `test-helpers.sh` |
 | `tests/` | migrated + new tests; `tests/golden/` for snapshot diffs |

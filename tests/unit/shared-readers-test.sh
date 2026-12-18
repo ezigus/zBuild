@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/shared-readers-test.sh — every stage reads another stage's text, or
-# a model's, with the shared readers, not its own stricter copy (#2649, ADR-072 §3).
+# a model's, with the shared readers, not its own stricter copy (#2649, ADR-067 §6).
 #
 # Why: intake read REQUIREMENT: only at a line's start, so a bulleted or bold
 # list failed intake; build kept backticks in a step's areas; "not mine" was
@@ -12,12 +12,12 @@
 #             or code marks round its code is never lost: the one parser every
 #             stage's take uses names it, with the form to write it in (in the
 #             record form a line with anything before its id is a problem,
-#             decided with the user 2026-12-03, ADR-077 §8; #2649 read such
+#             decided with the user 2026-12-03, ADR-067 §5; #2649 read such
 #             lines as they were)
 # (R2, R3: design's steps and build's answers are records now, read by the one
 #  record reader — record-reply-test.sh, build-reply-form-test.sh. R3's last
 #  part, the reason of a decorated not mine, went with the old answer line,
-#  #2679: a record line with marks around its words is refused, ADR-077 §8.)
+#  #2679: a record line with marks around its words is refused, ADR-067 §5.)
 # R4 [change] (#2678) test-author's already-done report, a record of its own, is
 #             never dropped either: a line it cannot read is named for the model
 # R5 the lens is shown each not-needed step answer build's summary carries

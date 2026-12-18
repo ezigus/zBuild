@@ -2,7 +2,7 @@
 # tests/unit/judge-change-list-test.sh — a judge is pointed at the change, not
 # given it: issue-acceptance and the lenses are told the commit the branch
 # started from and the files it changed, and diff for themselves (#2507,
-# ADR-072 §7).
+# ADR-067 §7).
 #
 # Why: on #1805 run 42556446368 each issue-acceptance prompt was ~250 KB, 214 KB
 # of it the diff (69% test files), and the judges had no git to read it with.
@@ -45,7 +45,7 @@ source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 # shellcheck source=../../core/plugin-registry/registry.sh
 source "$REPO_ROOT/core/plugin-registry/registry.sh"
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
-export ZBUILD_CURRENT_STAGE=issue-acceptance   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=issue-acceptance   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null
 # shellcheck source=../../plugins/agent/review-lens/plugin.sh
 source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" 2>/dev/null

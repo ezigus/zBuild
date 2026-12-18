@@ -12,10 +12,10 @@
 #   GITHUB_ACTIONS, CI, or any platform-specific variable in the new code.
 #
 # SPEC-6 [no-code]:
-#   ADR-025 names timed_out in its word vocabulary with ## Enforced by entries
+#   ADR-021 names timed_out in its word vocabulary with ## Enforced by entries
 #   citing the new tests; ADR-054 gains a §11 for the run-level limit with
 #   ## Enforced by; config/adr-enforcement-baseline.txt no longer lists
-#   ADR-054-stage-contract.md.
+#   ADR-054-stages-and-plugins.md.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -350,85 +350,61 @@ done
 
 # ─── SPEC-6: ADR alignment ──────────────────────────────────────────────────
 
-print_test_section "[#1944/SPEC-6] ADR-025 names timed_out in its word vocabulary"
-ADR025="$REPO_ROOT/docs/adr/ADR-025-abort-propagation.md"
+print_test_section "[#1944/SPEC-6] ADR-021 names timed_out in its word vocabulary"
+ADR025="$REPO_ROOT/docs/adr/ADR-021-runs.md"
 
 if [[ ! -f "$ADR025" ]]; then
-    assert_fail "[#1944/SPEC-6] ADR-025 file exists" "not found: $ADR025"
+    assert_fail "[#1944/SPEC-6] ADR-021 file exists" "not found: $ADR025"
 else
     # The word vocabulary line lists the abort words; timed_out must be among them
     _vocab_line="$(grep -E '(sigint|sigterm|cycle_abort).*timed_out|timed_out.*(sigint|sigterm|cycle_abort)' \
         "$ADR025" 2>/dev/null || true)"
     if [[ -n "$_vocab_line" ]]; then
-        assert_pass "[#1944/SPEC-6] ADR-025 word vocabulary includes timed_out"
+        assert_pass "[#1944/SPEC-6] ADR-021 word vocabulary includes timed_out"
     else
-        assert_fail "[#1944/SPEC-6] ADR-025 word vocabulary includes timed_out" \
-            "timed_out not found alongside sigint/sigterm/cycle_abort in ADR-025"
+        assert_fail "[#1944/SPEC-6] ADR-021 word vocabulary includes timed_out" \
+            "timed_out not found alongside sigint/sigterm/cycle_abort in ADR-021"
     fi
 
     # ## Enforced by section must cite ALL four new test files
     _enf_sec="$(awk '/^## Enforced by/,0' "$ADR025" 2>/dev/null || true)"
     for _tfile in run-timed-out-test run-limit-precedence-test run-watchdog-clean-exit-test resume-after-run-timeout-test; do
         if grep -q "$_tfile" <<< "$_enf_sec" 2>/dev/null; then
-            assert_pass "[#1944/SPEC-6] ADR-025 ## Enforced by cites $_tfile"
+            assert_pass "[#1944/SPEC-6] ADR-021 ## Enforced by cites $_tfile"
         else
-            assert_fail "[#1944/SPEC-6] ADR-025 ## Enforced by cites $_tfile" \
-                "$_tfile not referenced in ADR-025 ## Enforced by"
+            assert_fail "[#1944/SPEC-6] ADR-021 ## Enforced by cites $_tfile" \
+                "$_tfile not referenced in ADR-021 ## Enforced by"
         fi
     done
 fi
 
-print_test_section "[#1944/SPEC-6] ADR-054 has §11 for run-level limit with ## Enforced by"
-ADR054="$REPO_ROOT/docs/adr/ADR-054-stage-contract.md"
-
-if [[ ! -f "$ADR054" ]]; then
-    assert_fail "[#1944/SPEC-6] ADR-054 file exists" "not found: $ADR054"
+print_test_section "[#1944/SPEC-6] ADR-021 §5 states the run-level limit"
+# The run's wall-clock limit was a section of the stage contract; it is ADR-021 §5 now (limits and
+# stopping), whose Enforced by is checked above.
+_s5_body="$(awk '/^### §5 /{f=1;next} f&&/^##/{exit} f{print}' "$ADR025" 2>/dev/null || true)"
+if [[ -n "$_s5_body" ]]; then
+    assert_pass "[#1944/SPEC-6] ADR-021 §5 exists"
 else
-    # §11 must exist (run-level limit section)
-    if grep -qE '§[[:space:]]*11\b|###[[:space:]]+11\.' "$ADR054" 2>/dev/null; then
-        assert_pass "[#1944/SPEC-6] ADR-054 §11 exists"
-    else
-        assert_fail "[#1944/SPEC-6] ADR-054 §11 exists" \
-            "no §11 heading found in ADR-054"
-    fi
-
-    # §11's content must describe the per-run limit specifically.
-    # Extract the §11 body: lines from after its heading up to the next ## heading.
-    # Use [^0-9] instead of \b: POSIX awk treats \b as a backspace character (0x08),
-    # not a word boundary. [^0-9] matches §11 followed by any non-digit (: space — etc.)
-    # and correctly excludes §110, §112, etc.
-    _s11_body="$(awk '/§[[:space:]]*11[^0-9]|###[[:space:]]+11\./{f=1;next} f&&/^##/{exit} f{print}' \
-        "$ADR054" 2>/dev/null || true)"
-    if grep -qiE 'max_run_s|wall.clock|per.run|run.level|run limit' <<< "$_s11_body" 2>/dev/null; then
-        assert_pass "[#1944/SPEC-6] ADR-054 §11 content describes the per-run limit"
-    else
-        assert_fail "[#1944/SPEC-6] ADR-054 §11 content describes the per-run limit" \
-            "§11 body does not contain max_run_s/wall-clock/per-run — may describe an unrelated topic"
-    fi
-
-    # ## Enforced by section must cite ALL four new test files
-    _adr054_enf="$(awk '/## Enforced by/,0' "$ADR054" 2>/dev/null || true)"
-    for _tfile in run-timed-out-test run-limit-precedence-test run-watchdog-clean-exit-test resume-after-run-timeout-test; do
-        if grep -q "$_tfile" <<< "$_adr054_enf" 2>/dev/null; then
-            assert_pass "[#1944/SPEC-6] ADR-054 ## Enforced by cites $_tfile"
-        else
-            assert_fail "[#1944/SPEC-6] ADR-054 ## Enforced by cites $_tfile" \
-                "$_tfile not referenced in ADR-054 ## Enforced by"
-        fi
-    done
+    assert_fail "[#1944/SPEC-6] ADR-021 §5 exists" "no '### §5 ' heading in ADR-021"
+fi
+if grep -qiE 'wall-clock limit' <<< "$_s5_body"; then
+    assert_pass "[#1944/SPEC-6] ADR-021 §5 content describes the per-run limit"
+else
+    assert_fail "[#1944/SPEC-6] ADR-021 §5 content describes the per-run limit" \
+        "§5 does not name the run's wall-clock limit"
 fi
 
-print_test_section "[#1944/SPEC-6] config/adr-enforcement-baseline.txt does not list ADR-054-stage-contract.md"
+print_test_section "[#1944/SPEC-6] config/adr-enforcement-baseline.txt lists no ADR"
 BASELINE="$REPO_ROOT/config/adr-enforcement-baseline.txt"
 
 if [[ ! -f "$BASELINE" ]]; then
     assert_fail "[#1944/SPEC-6] adr-enforcement-baseline.txt exists" "not found: $BASELINE"
 else
-    if grep -q 'ADR-054-stage-contract\.md' "$BASELINE" 2>/dev/null; then
-        assert_fail "[#1944/SPEC-6] ADR-054-stage-contract.md removed from baseline" \
-            "still listed in config/adr-enforcement-baseline.txt"
+    if grep -q '^ADR-' "$BASELINE" 2>/dev/null; then
+        assert_fail "[#1944/SPEC-6] the baseline lists no ADR" \
+            "an ADR is still listed in config/adr-enforcement-baseline.txt"
     else
-        assert_pass "[#1944/SPEC-6] ADR-054-stage-contract.md removed from baseline"
+        assert_pass "[#1944/SPEC-6] the baseline lists no ADR"
     fi
 fi
 
@@ -456,7 +432,7 @@ else
 fi
 
 # ─── SPEC-6: lint-adr-enforced-by passes ────────────────────────────────────
-# Verifies every ## Enforced by citation in all ADRs (including ADR-025 and
+# Verifies every ## Enforced by citation in all ADRs (including ADR-021 and
 # ADR-054) references a real file. Passes after this change (new test files
 # exist); would fail if an ADR cited a test that did not exist yet.
 print_test_section "[#1944/SPEC-6] lint-adr-enforced-by: all Enforced-by citations resolve"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/record-takes.sh — the two takes of a rebuilt stage's model calls
-# (#2678, ADR-077 §8; decided with the user 2026-12-07), one for each kind of
+# (#2678, ADR-067 §5; decided with the user 2026-12-07), one for each kind of
 # call, so no stage keeps its own:
 #   zb_rec_loop_take  a call that works in a loop and writes its records to a
 #                     reply file as it goes (build, test-author): its reply is
@@ -66,7 +66,7 @@ zb_rec_loop_take() {
 # The single call: the reply file, when given, is emptied before each ask and
 # keeps the call's rc beside it (<file>.rc); written, it is the reply, else the
 # final answer is (a call told to give its records as its answer); a call that
-# fails is its own rc, never a reply (ADR-060 §8).
+# fails is its own rc, never a reply (ADR-067 §5).
 _zb_rec_call_ask() {
     local _out="" _rc=0 _copy=""
     # No reply file: the final answer is the reply, as it comes — no capture of

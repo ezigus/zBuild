@@ -93,7 +93,7 @@ e2e: FAIL $T_PHYS/$RACE
 
 e2e: FAIL ${T}//$PAR
 
-  CI/CLI parity — engine behavior is environmentally agnostic (ADR-010)
+  CI/CLI parity — engine behavior is environmentally agnostic (ADR-023)
 
   ✓ artifact filename list matches golden snapshot
 

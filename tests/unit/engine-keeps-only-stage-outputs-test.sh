@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/engine-keeps-only-stage-outputs-test.sh — the engine keeps nothing
-# but each stage's output (ADR-068 §6–§8, amended 2026-10-11).
+# but each stage's output (ADR-067 §1).
 #
 # Why: the engine kept its own record of which stage answered which finding,
 # across rounds, and judged it (`unowned: yield|halt`). Finding numbers restart
@@ -22,7 +22,7 @@
 #           its result the output it names: it answers each finding only with
 #           what goes into that output, says so when a finding needs more, and
 #           does not do the rest (#1801: plan debugged build's failing tests and
-#           never wrote a plan). Since ADR-068 §6's 2026-11-07 amendment a
+#           never wrote a plan). Since ADR-068 §4's 2026-11-07 amendment a
 #           working call is told to answer every finding, in its own reply:
 #           the answers are its result's, and the engine keeps no record of
 #           them beside it (§8)
@@ -34,7 +34,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "the engine keeps only stage outputs (ADR-068 §6–§8)"
+print_test_header "the engine keeps only stage outputs (ADR-067 §1)"
 setup_test_env "engine-keeps-only-stage-outputs"
 _test_cleanup_hook() { cleanup_test_env; }
 

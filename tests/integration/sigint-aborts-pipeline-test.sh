@@ -112,7 +112,7 @@ source "$REPO_ROOT/core/router/route.sh"
 
 intake_run() {
     local pf="${TEST_TEMP_DIR}/route-prompt.txt"
-    # A stage composes its prompt in the contract order (ADR-067 §8).
+    # A stage composes its prompt in the contract order (ADR-067 §2).
     stage_prompt_compose_parts "\$(printf '## What you own\\nsigint propagation test prompt\\n## What you judge against\\nnothing\\n## What you must not do\\nnothing\\n')" > "\$pf"
     route_to_model_loop T2 "\$pf" "${REPO}"
     return \$?
@@ -126,7 +126,7 @@ start_ts=$(date +%s)
 set +e
 # #1270: CWD = overlay repo so the resolver finds the resume-minimal fixture.
 # route_to_model_loop still targets ${REPO} (work-repo) via its explicit arg.
-zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
 ( cd "$OVERLAY_REPO" && bash "$RUNNER" --template resume-minimal --goal "test-sigint-halt" ) \
     >"$TEST_TEMP_DIR/runner.stdout" 2>"$TEST_TEMP_DIR/runner.stderr"
 runner_rc=$?

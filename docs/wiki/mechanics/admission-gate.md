@@ -37,12 +37,12 @@ The gate does not write pipeline state. If it rejects the run, no `runs/<run_id>
 
 _Newcomers can skip this section._
 
-**Plugin membership enforcement (ADR-047 §5):** `_runner_validate_leaf_resolvability` is the sole load-time membership fence. Every leaf stage in the resolved template flow must resolve to a plugin via `resolve_stage_plugin` (role-then-id, ADR-042). An unresolved leaf refuses the run (rc 1). The check is always on: there is no switch, in tests or in production (audit F25, ADR-001).
+**Plugin membership enforcement (ADR-027 §1):** `_runner_validate_leaf_resolvability` is the sole load-time membership fence. Every leaf stage in the resolved template flow must resolve to a plugin via `resolve_stage_plugin` (role-then-id, ADR-054). An unresolved leaf refuses the run (rc 1). The check is always on: there is no switch, in tests or in production (audit F25, ADR-054).
 
-**Scope allowlist initialization (ADR-043):** `_runner_export_scope_allowlist` is called per-stage after the gate passes, not during the gate itself. Before `plan.json` exists the allowlist is empty — this is safe because the scope manifest is the base allowlist and per-stage values are strictly additive.
+**Scope allowlist initialization (ADR-004):** `_runner_export_scope_allowlist` is called per-stage after the gate passes, not during the gate itself. Before `plan.json` exists the allowlist is empty — this is safe because the scope manifest is the base allowlist and per-stage values are strictly additive.
 
 **Vision document gate (Phase 1.1, issues #1358/#1360):** a future gate precondition will require a conforming vision document — fail-closed if missing, malformed, or over the ~300-word cap. `zbuild vision init` will scaffold one. Not yet enforced.
 
-**ADR references:** ADR-001 (plugin contract), ADR-009 (platform-aware modularity), ADR-042 (role-then-id resolution), ADR-043 (scope allowlist), ADR-047 (manifest membership fence).
+**ADR references:** ADR-054 (plugin contract), ADR-011 (platform-aware modularity), ADR-054 (role-then-id resolution), ADR-004 (scope allowlist), ADR-054 (manifest membership fence).
 
 _See also: [[mechanics/scope-governance]], [[mechanics/state-and-resume]], [[Troubleshooting]]._

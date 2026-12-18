@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: plugins/agent/build — build stage agent (issues #341, #467): its stage contract: result_contract, inputs, interrupts, the router budget
-# (split from build-test.sh, ADR-076; the shared fixture is build-stage-fixture.sh).
+# (split from build-test.sh, ADR-065; the shared fixture is build-stage-fixture.sh).
 # shellcheck disable=SC2034,SC2154  # the variables this file and build-stage-fixture.sh share: set in one, read in the other
 set -euo pipefail
 
@@ -41,7 +41,7 @@ ZBUILD_ARTIFACT_DIR="$_S13_ARTIFACT_DIR" build_stage_run "build" "" >/dev/null 2
 rc_s13=$?
 set -e
 assert_exit_code "[SPEC-27] build_stage_run returns rc=1 (not rc=2) when state_file absent" "1" "$rc_s13"
-# ADR-054 §4b: the result is owed on this path too, not only on the paths that
+# ADR-054 §4: the result is owed on this path too, not only on the paths that
 # reached a state dir. #2053/#2057 were both this defect class in another plugin.
 _s13_summary="$_S13_ARTIFACT_DIR/build-output.json"
 assert_file_exists "[SPEC-27] build-output.json written when state_file absent" "$_s13_summary"
@@ -280,7 +280,7 @@ fi
 # ─── SPEC-31: no ZBUILD_STAGE_INPUTS is an engine contract violation, reported as one ─
 # The negative counterpart of SPEC-25/26. Once the fallback path constructions are
 # gone (SPEC-20) this is a REACHABLE production path, not a calling-convention slip,
-# so it owes the same v2 result every other exit path owes (ADR-054 §4b).
+# so it owes the same v2 result every other exit path owes (ADR-054 §4).
 print_test_section "SPEC-31: build_stage_run with no ZBUILD_STAGE_INPUTS reports missing_stage_inputs"
 
 STATE_DIR_NI="$TEST_TEMP_DIR/state_ni"
@@ -308,7 +308,7 @@ assert_eq "[SPEC-31] stage-inputs-absent summary has reason:missing_stage_inputs
     "missing_stage_inputs" "$(jq -r '.reason // ""' "$_ni_summary" 2>/dev/null || echo "")"
 
 # ─── SPEC-21: the router budget is declared in the manifest, not only the template ─
-# ADR-017 §11 (#1816). At the merge-base the manifest declares no `config.router`
+# ADR-003 §5 (#1816). At the merge-base the manifest declares no `config.router`
 # block at all, so manifest_router_knob returns empty for both knobs and these
 # assertions fail; they pass only once the budget is written in the manifest.
 print_test_section "SPEC-21: build declares its own router budget in the manifest"

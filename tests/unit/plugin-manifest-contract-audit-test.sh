@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# tests/unit/plugin-manifest-contract-audit-test.sh — ADR-020 (#496) drift audit.
+# tests/unit/plugin-manifest-contract-audit-test.sh — ADR-077 (#496) drift audit.
 #
 # Asserts that every stage-bound plugin manifest in the repo satisfies the
-# inter-stage data contract: it declares no inputs (ADR-055 §1, amended
+# inter-stage data contract: it declares no inputs (ADR-067 §1, amended
 # 2026-10-12 — every stage gets every stage's latest output), and every output
 # declares required: true|false.
 set -euo pipefail
@@ -17,7 +17,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../scripts/lib/manifest-graph.sh
 source "$REPO_ROOT/scripts/lib/manifest-graph.sh"
 
-print_test_header "plugin manifest contract audit — ADR-020 (#496)"
+print_test_header "plugin manifest contract audit — ADR-077 (#496)"
 
 # The stage-bound plugin manifests migrated in #496. (The review agent
 # manifest was removed with #979 when the review stage was retired.)
@@ -25,7 +25,7 @@ STAGE_MANIFESTS=(
     "plugins/agent/intake/manifest.yaml"
     "plugins/agent/build/manifest.yaml"
     "plugins/tool/test/manifest.yaml"
-    "plugins/tool/pr-open/manifest.yaml"
+    "plugins/tool/pr-delivery/manifest.yaml"
 )
 
 for rel in "${STAGE_MANIFESTS[@]}"; do
@@ -37,7 +37,7 @@ for rel in "${STAGE_MANIFESTS[@]}"; do
 
     # Declared inputs are retired: no inputs: block at all.
     if grep -qE '^inputs:' "$m"; then
-        assert_fail "$rel: declares no inputs: block" "inputs: is retired (ADR-055 §1)"
+        assert_fail "$rel: declares no inputs: block" "inputs: is retired (ADR-067 §1)"
     else
         assert_pass "$rel: declares no inputs: block"
     fi

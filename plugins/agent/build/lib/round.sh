@@ -2,7 +2,7 @@
 # plugins/agent/build/lib/round.sh — the stage's round: every pass the engine
 # dispatches build within one cycle iteration (#2323, ADR-054 §5 amendment).
 #
-# The engine re-dispatches a stage whose disposition is retryable (ADR-054 §6a).
+# The engine re-dispatches a stage whose disposition is retryable (ADR-021 §4).
 # Each dispatch is a fresh plugin run that writes its result to the same fixed
 # path, so without this the result described only the LAST pass: #2032 run
 # 37289606005 committed one file on pass 1 and reported "changed 0 file(s)"

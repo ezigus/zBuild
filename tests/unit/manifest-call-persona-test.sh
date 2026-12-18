@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # tests/unit/manifest-call-persona-test.sh — each model call runs as the persona
-# its stage's manifest names for it (ADR-051 §2, §5, amended 2026-11-14).
+# its stage's manifest names for it (ADR-054 §8, §5, amended 2026-11-14).
 #
 # Why: the persona was resolved per stage, so a judging call inside a stage ran
 # as the stage's own persona — design's coverage check as the architect who
 # wrote the design, test-author's check of its assertions as the test strategist
 # who wrote them. A judge should not see the work as its writer does. The
-# manifest already names every model call (`calls:`, ADR-017 §12); it names
+# manifest already names every model call (`calls:`, ADR-003 §3); it names
 # each call's persona beside it (`personas:`).
 #
 # MP1 [change] manifest_call_persona_v gives the persona the manifest names for
@@ -31,7 +31,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "each model call runs as the persona its manifest names (ADR-051)"
+print_test_header "each model call runs as the persona its manifest names (ADR-054)"
 setup_test_env "manifest-call-persona"
 
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
@@ -156,7 +156,7 @@ sed -e 's/^id: mp-agent/id: mp-typo/' -e 's/^name: mp-agent/name: mp-typo/' \
     -e 's/^  check: quality-assurance/  check: no-such-judge/' "$PD/manifest.yaml" \
     > "$TGT/.zbuild/plugins/agent/mp-typo/manifest.yaml"
 zb_test_stage_of "$TGT/.zbuild/plugins/agent/mp-typo/manifest.yaml"
-# The run's template names the stage (ADR-078: only the run's stages are checked).
+# The run's template names the stage (ADR-054: only the run's stages are checked).
 printf 'id: mp\nflow:\n  - design\n  - mp-typo\n' > "$TEST_TEMP_DIR/tpl2.yaml"
 load_template "$TEST_TEMP_DIR/tpl2.yaml" >/dev/null 2>&1
 _out="$(_pf)"

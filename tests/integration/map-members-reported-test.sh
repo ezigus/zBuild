@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Integration: what each member of a map group did is on the run's status
-# comment, and a group whose members did not all finish says so (ADR-064 §4,
-# ADR-047 §2).
+# comment, and a group whose members did not all finish says so (ADR-064 §3,
+# ADR-054 §3).
 #
 # Why: on #1801 and #1944 (2026-10-28) five of six review lenses ran out of
 # time. The status comment had no row for any lens — a map member's events
@@ -15,7 +15,7 @@
 # MR4 the group has a row saying how many members did not finish, and which
 # MR5 the run's log says so too
 # MR6 a group whose members all finished says that, and the log warns nothing
-# SPEC-9 (was the parallel group's, ADR-039; a map's now, ADR-078 §6) the run's
+# SPEC-9 (was the parallel group's, ADR-021; a map's now, ADR-021 §1) the run's
 #     log has one line per member, and never a member's raw result
 # MR7 a map's events are map.group.* and map.member.dispatch.complete
 # MR9 (audit C5 of D-2) a member that finished with something open waiting on
@@ -63,7 +63,7 @@ EOF
 
 # A lens stand-in: writes its result and its summary, as the review lens does.
 # alpha and beta are stages that run it, each with its own outputs and output
-# ids (ADR-078; ADR-020 §D: one stage claims each id).
+# ids (ADR-054; ADR-077 §D: one stage claims each id).
 # MOCK_BETA_OUTCOME says how beta ends.
 _d="$PLUGINS_ROOT/agent/mock-lens"; mkdir -p "$_d"; fixture_link_personas "$PLUGINS_ROOT"
 cat > "$_d/manifest.yaml" <<'EOF'

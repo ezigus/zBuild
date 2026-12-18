@@ -230,7 +230,7 @@
 5	tests/unit/write-boundary-diagnostic-wired-test.sh
 4	plugins/agent/review-lens/tests/review-lens-loop-test.sh
 4	plugins/agent/review-lens/tests/review-lens-test.sh
-4	plugins/tool/pr-open/tests/pr-open-unsettled-test.sh
+4	plugins/tool/pr-delivery/tests/pr-open-unsettled-test.sh
 4	tests/e2e/zbuild-cli-verbs-test.sh
 4	tests/integration/acceptance-gate-npah-from-reachability-test.sh
 4	tests/integration/build-test-cycle-progress-test.sh
@@ -308,7 +308,6 @@
 3	tests/unit/orch-kill-uses-pg-kill-guard-test.sh
 3	tests/unit/outside-assumptions-test.sh
 3	tests/unit/plugin-route-source-guard-test.sh
-3	tests/unit/readout-gates-test.sh
 3	tests/unit/reply-multiline-test.sh
 3	tests/unit/requirements-list-test.sh
 3	tests/unit/retired-impact-review-report-inputs-test.sh
@@ -387,7 +386,6 @@
 2	tests/unit/design-writes-steps-test.sh
 2	tests/unit/event-schema-emitted-coverage-test.sh
 2	tests/unit/finding-ids-writers-test.sh
-2	tests/unit/gate-v2-contract-test.sh
 2	tests/unit/intake-requirements-model-test.sh
 2	tests/unit/judge-reply-format-test.sh
 2	tests/unit/lens-task-test.sh
@@ -423,7 +421,7 @@
 1	plugins/claim-coordinator/github-labels/tests/claim-holder-reader-unit-test.sh
 1	plugins/tool/memory-sqlite/tests/memory-sqlite-test.sh
 1	plugins/tool/orch-mock/tests/orch-mock-test.sh
-1	plugins/tool/pr-open/tests/pr-open-test.sh
+1	plugins/tool/pr-delivery/tests/pr-open-test.sh
 1	tests/e2e/claim-race-test.sh
 1	tests/e2e/redaction-edge-cases-test.sh
 1	tests/integration/build-banner-llm-prompt-visible-test.sh
@@ -570,7 +568,7 @@
 0	plugins/tool/memory-ruflo/tests/memory-ruflo-adversarial-b-unit-test.sh
 0	plugins/tool/memory-ruflo/tests/memory-ruflo-adversarial-test.sh
 0	plugins/tool/memory-ruflo/tests/memory-ruflo-b-unit-test.sh
-0	plugins/tool/pr-open/tests/pr-open-body-test.sh
+0	plugins/tool/pr-delivery/tests/pr-open-body-test.sh
 0	tests/e2e/vision-cli-test.sh
 0	tests/golden/golden-contracts-test.sh
 0	tests/integration/adr040-isolated-gate-test.sh
@@ -607,7 +605,6 @@
 0	tests/unit/acceptance-feedback-plain-test.sh
 0	tests/unit/acceptance-negctl-plugin-tests-test.sh
 0	tests/unit/acceptance-testfile-sections-test.sh
-0	tests/unit/adr-063-vocabulary-test.sh
 0	tests/unit/adr-migration-claims-test.sh
 0	tests/unit/adr059-no-tmpdir-defaults-test.sh
 0	tests/unit/agent-stages-artifact-metadata-symmetry-test.sh
@@ -690,11 +687,6 @@
 0	tests/unit/doc-gather-test.sh
 0	tests/unit/doc-page-template-test.sh
 0	tests/unit/doc-publish-test.sh
-0	tests/unit/docs-adr-013-test.sh
-0	tests/unit/docs-adr-015-references-invariant-test.sh
-0	tests/unit/docs-adr-020-references-test.sh
-0	tests/unit/docs-adr-054-references-test.sh
-0	tests/unit/docs-adr-055-references-test.sh
 0	tests/unit/doctor-unit-test.sh
 0	tests/unit/engine-event-shape-test.sh
 0	tests/unit/engine-temp-dir-test.sh
@@ -713,8 +705,6 @@
 0	tests/unit/finding-owner-topics-test.sh
 0	tests/unit/fork-census-test.sh
 0	tests/unit/framework-result-test.sh
-0	tests/unit/gate-detail-outputs-test.sh
-0	tests/unit/gates-contract3-test.sh
 0	tests/unit/git-remote-push-reconcile-test.sh
 0	tests/unit/goal-identity-test.sh
 0	tests/unit/harness-term-trap-test.sh

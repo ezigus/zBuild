@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # tests/unit/record-reply-test.sh — one plain-line reply form for every stage,
 # turned into changes to the stage's own records by one parser (#2676, #2677,
-# ADR-077 §8).
+# ADR-067 §5).
 #
 # Why: each stage read its model's reply with a parser of its own; an unknown
 # id or a missing owed answer was dropped by some and re-asked by others. A
-# model never writes JSON (ADR-060): it writes plain lines. Each stage keeps its
+# model never writes JSON (ADR-077): it writes plain lines. Each stage keeps its
 # own records (#2677): a line on its own record moves or notes it, a line on
 # another stage's record is an answer kept in its own file.
 #
@@ -57,7 +57,7 @@ source "$REPO_ROOT/scripts/lib/record-reply.sh"
 # shellcheck source=../../scripts/lib/record-render.sh
 source "$REPO_ROOT/scripts/lib/record-render.sh"
 
-print_test_header "one reply form, one parser (#2676, #2677, ADR-077 §8)"
+print_test_header "one reply form, one parser (#2676, #2677, ADR-067 §5)"
 setup_test_env "record-reply-take"
 
 T="$(cd "$TEST_TEMP_DIR" && pwd)"

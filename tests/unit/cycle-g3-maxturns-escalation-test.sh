@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: ADR-029 G3 — per-stage max_turns escalation (#812)
+# Tests: ADR-021 G3 — per-stage max_turns escalation (#812)
 #
 # When a cycle member returns verdict=error reason=router_timeout, the
 # orchestrator captures that member's base max_turns at the FIRST timeout
@@ -24,7 +24,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "cycle G3 — max_turns escalation (ADR-029)"
+print_test_header "cycle G3 — max_turns escalation (ADR-021)"
 setup_test_env "cycle-g3-maxturns"
 
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"

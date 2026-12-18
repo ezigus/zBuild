@@ -53,7 +53,7 @@ requires:
   core:
     - redaction
 outputs:
-  # ADR-055 §9 (#2000): every stage-bound plugin declares exactly one summary.
+  # ADR-067 §8 (#2000): every stage-bound plugin declares exactly one summary.
   - id: ${id//-/_}_summary
     type: $id-summary.md@1
     format: markdown

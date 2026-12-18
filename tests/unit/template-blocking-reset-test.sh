@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Unit test: load_template clears stale _TPL_STAGE_BLOCKING_<id> between loads.
-# ADR-013 (CQ-3 / issue #863); regression guard for issue #952 follow-up.
+# ADR-027 (CQ-3 / issue #863); regression guard for issue #952 follow-up.
 #
 # [SPEC-1] GUARD: loading a template with blocking:true sets the export.
 # [SPEC-2] CHANGE: loading a second template where the same stage is non-blocking

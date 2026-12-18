@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/intake-missing-quote-test.sh — a requirement the list misses is
-# written in the issue's words, and checked (#2569 R6, ADR-070 §1). Since audit
+# written in the issue's words, and checked (#2569 R6, ADR-069 §2). Since audit
 # E (F15) the check never changes the list: the writing call writes every
 # requirement, and these hold its line to the issue's words.
 #

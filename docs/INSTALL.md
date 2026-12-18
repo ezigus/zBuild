@@ -2,7 +2,7 @@
 
 zBuild's installer copies the pipeline runtime into a stable location so that
 running pipelines are unaffected by edits, branch switches, or upgrades to the
-source clone. See [ADR-023](adr/ADR-023-install-isolation.md) for the design
+source clone. See [ADR-023](adr/ADR-023-install-and-ci.md) for the design
 rationale.
 
 ## Quick start

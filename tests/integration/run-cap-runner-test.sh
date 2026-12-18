@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: the host-wide run cap through the real runner (issue #1932, ADR-059 §7).
+# Tests: the host-wide run cap through the real runner (issue #1932, ADR-059 §5).
 #
 # run-cap-test.sh calls the module directly. This file starts the real
 # core/pipeline/runner.sh, so it fails when the runner stops calling the cap, and

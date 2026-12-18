@@ -16,7 +16,7 @@
 # Why this matters more than a table: before #1823 all three were flatly
 # `broken`, and `broken` halts. A run whose `intake` was killed by a passing
 # SIGTERM, or whose `build` hit a 429, was reported as a defect and stopped —
-# which is precisely the failure ADR-054 §6 says `interrupted` and `throttled`
+# which is precisely the failure ADR-054 §5 says `interrupted` and `throttled`
 # exist to prevent, and the reason #1798 is gated on this issue.
 #
 # #1850 deleted the legacy rc mapping together with the v1 result reader; this
@@ -104,7 +104,7 @@ assert_eq "[SPEC-3] timeout → interrupted" \
     "interrupted" "$(dispatch_rc_failure_disposition timeout)"
 # #2111 (Eric's call): a rate limit ENDS the run. `throttled` waited 30s and
 # retried into the same limit, then the cycle re-verified an unchanged tree
-# five times (#1840/#1841). `unavailable` halts; ADR-050 resume is the retry.
+# five times (#1840/#1841). `unavailable` halts; ADR-021 resume is the retry.
 assert_eq "[SPEC-3] rate limit → unavailable (#2111)" \
     "unavailable" "$(dispatch_rc_failure_disposition "" 1)"
 assert_eq "[SPEC-3] no observation → broken" \
@@ -277,7 +277,7 @@ assert_eq "[SPEC-7] clearing removes it, so the next dispatch starts clean" \
     "1" "$(_rc_of _router_throttle_observed)"
 
 # With no state dir the helpers must degrade to no-ops rather than fabricate a
-# path under cwd (the _zbuild_abort_sentinel_path discipline, ADR-025).
+# path under cwd (the _zbuild_abort_sentinel_path discipline, ADR-021).
 _saved_state_dir="$ZBUILD_STATE_DIR"
 unset ZBUILD_STATE_DIR
 assert_eq "[SPEC-7] no ZBUILD_STATE_DIR → the marker path is empty" \
@@ -310,7 +310,7 @@ assert_eq "[SPEC-8] an observed rate limit → unavailable (#2111)" "unavailable
 
 print_test_section "SPEC-9 (#1850): a stage killed by Ctrl-C or kill names the abort word"
 # The raw status is read here, at the boundary, and nowhere else: a child that
-# died of SIGINT/SIGTERM records the ADR-025 abort word before the rc narrows.
+# died of SIGINT/SIGTERM records the ADR-021 abort word before the rc narrows.
 assert_eq "[SPEC-9] 130 (SIGINT) names sigint" "sigint" "$(dispatch_rc_signal_word 130)"
 assert_eq "[SPEC-9] 143 (SIGTERM) names sigterm" "sigterm" "$(dispatch_rc_signal_word 143)"
 assert_eq "[SPEC-9] 137 (SIGKILL) names no abort word" "" "$(dispatch_rc_signal_word 137)"

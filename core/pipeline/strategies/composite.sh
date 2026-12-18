@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/strategies/composite.sh — single-invocation multi-platform dispatch (issue #199/#222)
-# ADR-009: one plugin call with ZBUILD_PLATFORMS=ios,node covering all platforms at once.
+# ADR-011: one plugin call with ZBUILD_PLATFORMS=ios,node covering all platforms at once.
 # Phase 1 deferred — the DAG-aware queen-collapse synthesis required by ruflo-hive
 # is not yet implemented. This stub ensures a clear deferral message rather than
 # a silent error.

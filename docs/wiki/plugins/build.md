@@ -23,7 +23,7 @@ flow:
       max_iterations: 5
 ```
 
-On iterations 2 and beyond, build reads the latest output of each stage it depends on, where that stage wrote it; the engine keeps no copy between iterations (ADR-068 §8). The other stages' findings reach it as engine-collected summaries.
+On iterations 2 and beyond, build reads the latest output of each stage it depends on, where that stage wrote it; the engine keeps no copy between iterations (ADR-067 §1). The other stages' findings reach it as engine-collected summaries.
 
 ## Reference
 
@@ -113,27 +113,27 @@ Optional inputs that are absent or empty leave their prompt section out entirely
 | `prior_test_assessment` | no | Test-failure detail from the previous cycle iteration |
 | `prior_review_feedback` | no | Review findings from `build_review_cycle` outer loop |
 | `prior_acceptance_feedback` | no | Untagged SPEC ids from the prior acceptance-gate run |
-| `prior_gate_feedback` | no | Consolidated gate-aggregator summary (replaces per-gate edges after ADR-040) |
+| `prior_gate_feedback` | no | Consolidated gate-aggregator summary (replaces per-gate edges after ADR-069) |
 | `intake_baseline_ref` | no | Baseline ref for diff-constraint when intake branch capture is active |
 
 ## Advanced
 
 _Newcomers can skip this section._
 
-**Agent-loop shape (ADR-013, ADR-018 Pattern 2):** Build is classified as a T2 agent stage. The LLM sees a three-section framed prompt on every iteration: (1) ORIGINAL TASK — immutable issue goal and rendered `plan.json`; (2) INSTRUCTIONS — scope rules, loop contract, sentinel; (3) CURRENT ITERATION FEEDBACK — empty on iteration 1, populated by any non-empty feedback inputs on subsequent iterations. The working-tree diff is captured via `git diff HEAD` after the loop exits; the plugin never applies the patch itself.
+**Agent-loop shape (ADR-027, ADR-027 Pattern 2):** Build is classified as a T2 agent stage. The LLM sees a three-section framed prompt on every iteration: (1) ORIGINAL TASK — immutable issue goal and rendered `plan.json`; (2) INSTRUCTIONS — scope rules, loop contract, sentinel; (3) CURRENT ITERATION FEEDBACK — empty on iteration 1, populated by any non-empty feedback inputs on subsequent iterations. The working-tree diff is captured via `git diff HEAD` after the loop exits; the plugin never applies the patch itself.
 
 **Feedback sanitization (issue #721):** All feedback bodies — `prior_test_assessment`, `prior_review_feedback`, and `prior_gate_feedback` — pass through `_zbuild_sanitize_for_llm` before being spliced into the prompt. These files are captured pipeline output and carry stage-io banners and ANSI codes that degrade LLM signal.
 
 **Feedback channel history:**
-- `prior_test_assessment` — original test→build wire (ADR-020/021/022, issue #571)
-- `prior_review_feedback` — outer review→build wire (ADR-026, Wave 18-B, issue #707)
-- `prior_acceptance_feedback` — acceptance-gate SPEC gap ids (ADR-036, issue #951)
-- `prior_gate_feedback` — single gate-aggregator channel replacing per-gate edges after the ADR-040 roster cutover (B2)
+- `prior_test_assessment` — original test→build wire (ADR-077/021/022, issue #571)
+- `prior_review_feedback` — outer review→build wire (ADR-068, Wave 18-B, issue #707)
+- `prior_acceptance_feedback` — acceptance-gate SPEC gap ids (ADR-069, issue #951)
+- `prior_gate_feedback` — single gate-aggregator channel replacing per-gate edges after the ADR-069 roster cutover (B2)
 
-**Cross-run seeding (ADR-050, issue #1581):** When a prior run of the same issue left a `build-summary.json` that is restored onto the runner, a sanitized summary is appended to the prompt after the composed body — mirroring design's prior-work injection — so the new run continues rather than restarts.
+**Cross-run seeding (ADR-021, issue #1581):** When a prior run of the same issue left a `build-summary.json` that is restored onto the runner, a sanitized summary is appended to the prompt after the composed body — mirroring design's prior-work injection — so the new run continues rather than restarts.
 
-**Per-repo prompt overrides (ADR-032, issue #855):** A per-repo override block is appended after the shipped charter, so operator overlays can never precede or weaken the core contract. Redaction is delegated to `route_to_model_loop` (ADR-043), which applies `core/redaction` to every iteration including the override text.
+**Per-repo prompt overrides (ADR-067, issue #855):** A per-repo override block is appended after the shipped charter, so operator overlays can never precede or weaken the core contract. Redaction is delegated to `route_to_model_loop` (ADR-004), which applies `core/redaction` to every iteration including the override text.
 
-**Capability flags (ADR-047 §4):** `produces_commits: true` and `empty_diff_legitimate: true` replace hardcoded `[[ "$_cm" == "build" ]]` guards in the orchestrator with manifest-driven checks.
+**Capability flags (ADR-054 §2):** `produces_commits: true` and `empty_diff_legitimate: true` replace hardcoded `[[ "$_cm" == "build" ]]` guards in the orchestrator with manifest-driven checks.
 
 _See [[Pipeline-and-Stages]] for how this plugin is dispatched, and [[Writing-Plugins]] for the contract._

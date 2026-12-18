@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/plugin-registry/hook-call-once.sh — one dispatch of a plugin hook (plugin_hook_call runs it).
-# Moved from lifecycle.sh unchanged (ADR-076: under 500 lines); lifecycle.sh
+# Moved from lifecycle.sh unchanged (ADR-065: under 500 lines); lifecycle.sh
 # sources it where this code stood.
 #
 # Sourced library: no set -euo pipefail.
@@ -11,10 +11,10 @@ _plugin_hook_call_once() {
     shift 2
     local manifest="$plugin_dir/manifest.yaml"
     local plugin_sh="$plugin_dir/plugin.sh"
-    local stage_file=""   # ADR-078: the stage is its stage file; the manifest, its code
+    local stage_file=""   # ADR-054: the stage is its stage file; the manifest, its code
     [[ "$hook_name" == run || "$hook_name" == cleanup ]] && { _inputs_stage_manifest_v stage_file "${1:-}" || stage_file=""; }
 
-    # ADR-068 §8: mark when this run of the stage started, FIRST — before any
+    # ADR-067 §1: mark when this run of the stage started, FIRST — before any
     # refusal below can return — so a run that writes no result, refused or
     # not, is never credited with the previous run's (stage_result_is_current).
     [[ "$hook_name" == "run" ]] && stage_dispatch_mark "${2:-}" "${1:-}"
@@ -50,12 +50,12 @@ _plugin_hook_call_once() {
     # cannot export into — but plugin_hook_call is its last line.
     #
     # ZBUILD_PLUGINS_ROOT is deliberately NOT set: it is an operator override
-    # every reader spells `${ZBUILD_PLUGINS_ROOT:-<default>}`, and ADR-024 /
+    # every reader spells `${ZBUILD_PLUGINS_ROOT:-<default>}`, and ADR-058 /
     # persona-resolve.sh forbid relying on it as a root. Derive from
     # ZBUILD_PLUGIN_DIR instead.
     #
     # Stage id is $1 post-shift for both hooks — run(stage_id, state_file, ...)
-    # and cleanup(stage_id, state_file, scope), ADR-054 §2. Same assumption
+    # and cleanup(stage_id, state_file, scope), ADR-054 §3. Same assumption
     # scan_plugin_outputs already makes below.
     #
     # `:-` is deliberate and deliberately unlike `stage_arg="${1:-}"` below: an
@@ -93,18 +93,18 @@ _plugin_hook_call_once() {
     # ZBUILD_ARTIFACT_DIR (tests/lib/test-helpers.sh) comes back intact.
     #
     # Guarded on `$2` being an ABSOLUTE path — the state_file, post-shift, per
-    # ADR-054 §2, the same argument scan_plugin_outputs reads below.
+    # ADR-054 §3, the same argument scan_plugin_outputs reads below.
     #
     # Absolute, not merely non-empty, and the difference is load-bearing.
     # `dirname` of a bare relative name is `.`, and by the time a stage
-    # dispatches, the runner has cd'd into the RUN'S WORKTREE (ADR-052) — so a
+    # dispatches, the runner has cd'd into the RUN'S WORKTREE (ADR-059) — so a
     # relative state_file would put `scratch/` and `artifacts/` inside the
     # repository under change. That is the exact leak this block exists to close,
     # reintroduced by the block itself.
     #
     # It cannot happen from the engine: runner.sh absolutizes state_dir "BEFORE
     # anything derives a path from state_dir" precisely so no caller has to think
-    # about this (ADR-052, #1640). A relative or empty `$2` therefore means an
+    # about this (ADR-059, #1640). A relative or empty `$2` therefore means an
     # ad-hoc caller — the `plugin_hook_call … ""` of
     # tests/unit/plugin-lifecycle-event-balance-test.sh, or the positional
     # `… "arg1" "arg2"` of tests/integration/core-plugin-registry-test.sh — which
@@ -216,7 +216,7 @@ _plugin_hook_call_once() {
         fi
     fi
 
-    # ADR-055 / ADR-067 §8 (amended): every stage gets the same three blocks —
+    # ADR-067 / ADR-067 §2 (amended): every stage gets the same three blocks —
     # what comes from the repository, the previous work, and the rules for the
     # stage — and the index of every stage's latest output, its own included.
     # Nothing is checked against what a stage "needs": there is no such list, and
@@ -228,7 +228,7 @@ _plugin_hook_call_once() {
     # blocks cannot bleed into stage N+1.
     #
     # plugins_root is derived from plugin_dir (plugins/<kind>/<id>/), not read
-    # from ZBUILD_PLUGINS_ROOT — ADR-024 / persona-resolve.sh forbid relying on
+    # from ZBUILD_PLUGINS_ROOT — ADR-058 / persona-resolve.sh forbid relying on
     # that override as a root.
     if [[ "$hook_name" == "run" ]]; then
         if ! declare -F _inputs_resolve_stage_v >/dev/null 2>&1; then
@@ -243,7 +243,7 @@ _plugin_hook_call_once() {
         local _ir_state="${ZBUILD_STATE_DIR:-}"
         if [[ -n "$_ir_state" && -n "${ZBUILD_CURRENT_STAGE:-}" ]] && declare -F _inputs_stage_env >/dev/null 2>&1; then
             local -x ZBUILD_STAGE_INPUTS="" ZBUILD_STAGE_BLOCKS="" ZBUILD_STAGE_READERS="" ZBUILD_STAGE_RECORDS="" ZBUILD_STAGE_INPUT_PATHS=""
-            # #2584 (ADR-018): the limits of this dispatch's model calls, resolved
+            # #2584 (ADR-027): the limits of this dispatch's model calls, resolved
             # once — the call, the prompt's budget line and the time-up warning read
             # this one record.
             local -x ZBUILD_CALL_LIMITS=""
@@ -279,8 +279,8 @@ _plugin_hook_call_once() {
             # did it — rc 0. The absence is not lost: it rides
             # `plugin.cleanup.absent`, a declared channel, which is what #1828's
             # own acceptance asked for ("distinguishable in the engine's
-            # RECORDS"). ADR-056 additionally returned rc=3 for this, justified
-            # against ADR-001's "0=ok, 1=recoverable, 2=fatal" — the very table
+            # RECORDS"). ADR-054 additionally returned rc=3 for this, justified
+            # against ADR-054's "0=ok, 1=recoverable, 2=fatal" — the very table
             # ADR-054 §4 supersedes. Nothing in the engine ever read it.
             #
             # Consumers that need to tell "skipped" from "ran cleanly" — #1829's
@@ -304,7 +304,7 @@ _plugin_hook_call_once() {
     # #1809 (ADR-058 C9): mark the dispatch start so write_boundary_check can
     # find files written during this dispatch. Fail-open: missing function = no-op.
     if declare -F write_boundary_mark >/dev/null 2>&1; then
-        # Keyed on the stage (a map member is one, ADR-078): dispatches against
+        # Keyed on the stage (a map member is one, ADR-054): dispatches against
         # one state file never share (and re-stamp) one window.
         write_boundary_mark "${2:-}" "${1:-}" || true
     fi
@@ -328,7 +328,7 @@ _plugin_hook_call_once() {
         # (the abort banner) to the redirect. It prints nothing anyway.
         template_stage_time_limit_v _tl_secs "$ZBUILD_CURRENT_STAGE" || true
         [[ "$_tl_secs" =~ ^[1-9][0-9]*$ ]] || _tl_secs=900
-        # #2517 (ADR-063): a call may finish in its grace past its own limit; the
+        # #2517 (ADR-021): a call may finish in its grace past its own limit; the
         # stage's limit gains the same grace, or it would stop that call first.
         local _tl_grace="${ZBUILD_CALL_GRACE_S:-300}"
         [[ "$_tl_grace" =~ ^[0-9]+$ ]] || _tl_grace=300
@@ -418,7 +418,7 @@ _plugin_hook_call_once() {
         # emit synthetic findings for each missing output and surface the
         # failure as a non-zero hook exit so the caller can react.
         if [[ "$hook_name" == "run" ]]; then
-            # Per ADR-001 hook signature: $@ after shift 2 is (stage_id, state_file, ...).
+            # Per ADR-054 hook signature: $@ after shift 2 is (stage_id, state_file, ...).
             local stage_arg="${1:-}"
             local state_file_arg="${2:-}"
             # #2252: a stage that SAYS it did not finish (timed_out, out_of_turns,

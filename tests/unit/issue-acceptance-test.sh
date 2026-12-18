@@ -10,7 +10,7 @@
 # requirement holds, or is a finding of its own about it by its id.
 #
 #   SPEC-1 [change]: the prompt carries the issue, the SPECs, the change (what
-#                    it is pointed at: #2507, ADR-072 §7) and the test verdict
+#                    it is pointed at: #2507, ADR-067 §7) and the test verdict
 #                    — every piece the judgement needs
 #   SPEC-2 [change]: a requirement the code does not meet → outcome fail, and the
 #                    unmet requirement a finding about it, by its id (#2271)
@@ -28,20 +28,20 @@
 #   SPEC-10 [change]: one finding per record, whole: a semicolon or a backtick in
 #                    its words never splits it
 #   SPEC-11 [change]: an answer that cannot be used is asked again once, at once,
-#                    told what was wrong and shown the answer (ADR-060 §6); a
+#                    told what was wrong and shown the answer (ADR-067 §5); a
 #                    second one is `unusable`; a failed call is not asked again
 #   SPEC-12 [change]: a failing test it cannot quickly trace to the change is
 #                    unmet with the reason, never investigated (#2476: on #1805
 #                    run 42127743259 both round-2 calls spent their 600s on one)
 #   SPEC-13 [change]: the judge sees the whole branch's change, not this round's
 #                    alone (#2482)
-#   SPEC-14 [change]: the findings it is given are answered (ADR-068 §6): a
+#   SPEC-14 [change]: the findings it is given are answered (ADR-068 §4): a
 #                    finding another stage raised about its records is shown to
 #                    it, owed an answer, and its answer is kept in its records
 #   UT1 [change]   (#2523, kept by #2679) a part nothing asks for in a test file
 #                  is the tests' to undo: its finding names the kind test; one
 #                  in any other file names change
-#   UT2 [change]   (ADR-075 §3, kept by #2679; was checks-accepted-if A6) a part
+#   UT2 [change]   (ADR-069 §3, kept by #2679; was checks-accepted-if A6) a part
 #                  nothing asks for has one outcome, the change without it: its
 #                  ACCEPTED IF is the engine's words, never the check's; an unmet
 #                  finding keeps the check's, and one with none is used; an
@@ -72,7 +72,7 @@ export ZBUILD_RUN_ID=ia ZBUILD_STAGE_TRY=1
 
 PLUGIN_DIR="$REPO_ROOT/plugins/agent/issue-acceptance"
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
-export ZBUILD_CURRENT_STAGE=issue-acceptance   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=issue-acceptance   # the stage its code runs as (ADR-054)
 source "$PLUGIN_DIR/plugin.sh" 2>/dev/null
 # #2366: input results are made with the engine's writer.
 # shellcheck source=../../scripts/lib/stage-result.sh
@@ -243,7 +243,7 @@ assert_contains "[SPEC-13] the judged change starts where the branch did, before
     "started at commit $(git -C "$_R13" rev-parse main)"
 assert_contains "[SPEC-13] ...and names the file the rounds changed" "$_p13" "p.sh"
 
-print_test_section "SPEC-14: the findings it is given are answered (ADR-068 §6)"
+print_test_section "SPEC-14: the findings it is given are answered (ADR-068 §4)"
 _setup s14; _IA_ANSWER=$'RQPATH-1: holds — none named\n\n'"$UNMET_PUSH"; _run
 _fid="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
 # Build disputes it, in build's own records file among the run's outputs, by its writer.
@@ -271,7 +271,7 @@ _run
 assert_eq "[UT1] the part in a test file names the kind test; the other, change" "IACODE-1:change IATEST-1:test" \
     "$(_recs '[.records[] | select(.fields.type == "unasked") | "\(.id):\(.fields.fix)"] | sort | join(" ")')"
 
-print_test_section "UT2: an unasked part's ACCEPTED IF is the engine's (ADR-075 §3)"
+print_test_section "UT2: an unasked part's ACCEPTED IF is the engine's (ADR-069 §3)"
 _setup ut2; mkdir -p "$_S/lib"; printf 'resume_required=0 is set here\n' > "$_S/lib/r.sh"
 _IA_ANSWER=$'RQPATH-1: holds — none named\n\nIAPUSH: open — the push failure is reported as broken\ntype: unmet\nabout: RQPUSH-1\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt\n\nIARULE: open — it drops the rule — ACCEPTED IF: the change without dropping the rule that --from-stage needs\ntype: unasked\nquote: lib/r.sh | resume_required=0 is set here'
 _run

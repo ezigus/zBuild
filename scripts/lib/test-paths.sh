@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/test-paths.sh — which paths are tests: the repository's test
-# folders, read as data (ADR-069 §10). The engine's config/test-paths.txt is the
+# folders, read as data (ADR-069 §4). The engine's config/test-paths.txt is the
 # default; a repository's own .zbuild/test-paths.txt replaces it.
 #
 # Sourced library: no set -euo pipefail.
@@ -114,7 +114,7 @@ zb_test_folder_files_v() {
 
 # zb_test_folder_branch_files_v <array_var> [repo_root] — the files in the test
 # folders that this branch added or changed since it left the default branch,
-# committed or not (#2517, ADR-069 §11): an issue's tests are files its branch
+# committed or not (#2517, ADR-069 §3): an issue's tests are files its branch
 # wrote. On the default branch itself, or with no base to compare with, every
 # file in the test folders. `git diff --merge-base` finds the base itself: no
 # separate merge-base lookup.
@@ -152,7 +152,7 @@ zb_test_folder_branch_files_v() {
 # zb_test_folder_branch_lines_v <assoc_var> [repo_root] — for each file in the
 # test folders this branch added or changed since it left the default branch,
 # committed or not, the numbers of the lines the branch added ("all" for a new
-# file no commit holds yet), space separated (#2520, ADR-069 §11). Empty on the
+# file no commit holds yet), space separated (#2520, ADR-069 §3). Empty on the
 # default branch, or with no base to compare with: no line is the branch's own.
 # [removed_assoc]: the lines the branch took out of each such file, joined by a
 # record separator (#2575: an assertion that only lost a tag is not new).

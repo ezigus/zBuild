@@ -9,8 +9,8 @@
 # validator in enforce mode against every SHIPPED template (simple.yaml — the sole
 # shipped template after #979 retired standard.yaml) and asserts the template
 # satisfies it — every stage's manifest is well-formed and declares no inputs
-# (ADR-055 §1, amended 2026-10-12), and the aggregator wiring is right — so a
-# future change that breaks it fails HERE, not in a user's dogfood. ADR-020.
+# (ADR-067 §1, amended 2026-10-12), and the aggregator wiring is right — so a
+# future change that breaks it fails HERE, not in a user's dogfood. ADR-077.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,7 +21,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "preflight inter-stage contract — shipped templates (#1142 regression, ADR-020)"
+print_test_header "preflight inter-stage contract — shipped templates (#1142 regression, ADR-077)"
 setup_test_env "preflight-contract-templates"
 
 # #1921 follow-up: reserved test identity (zb_test_issue). These were real

@@ -8,7 +8,7 @@
 # problem: route_to_model_loop keeps calling until the model says it is done,
 # each call with its own time limit, the work committed as it goes.
 #
-# #2439 (ADR-054 §6a): one model call per try; a try that does not finish is
+# #2439 (ADR-021 §4): one model call per try; a try that does not finish is
 # run again by the engine (the template's retry:), from the work it committed.
 #
 # Drives the REAL route_to_model_loop with a fake model on PATH that writes one
@@ -175,7 +175,7 @@ else
     assert_pass "[A5] no prompt shows the implementation"
 fi
 # A later call sees its own progress in the testfile on disk and in its notes
-# file; the loop adds nothing to the prompt (ADR-067 §8).
+# file; the loop adds nothing to the prompt (ADR-067 §2).
 
 print_test_section "A3: a call that does not say it is done"
 _rc3="$(_run a3 0)"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/lens-check-test.sh — every lens finding names what makes it happen,
 # and a separate call tries to knock each lens's findings down before any
-# reaches a stage that fixes code (#2552, ADR-038, ADR-072 §3, ADR-051 §5).
+# reaches a stage that fixes code (#2552, ADR-069, ADR-067 §6, ADR-054 §8).
 #
 # Why: on #1700 run 43663836927, 10 of 15 lens findings quoted a real line but
 # described a case that cannot happen ("if the load guard is pre-set…"). The
@@ -210,7 +210,7 @@ assert_eq "[K15] a knock-down with no quote is asked again" "2" "$(_n check)"
 # ── K6 ───────────────────────────────────────────────────────────────────────
 print_test_section "K6: the check runs as quality-assurance"
 CHECK_REPLY='@1: confirmed — it can happen'
-# The lens's persona is its stage file's (config/stages/lens-red-team.yaml, ADR-078).
+# The lens's persona is its stage file's (config/stages/lens-red-team.yaml, ADR-054).
 ( : > "$CALLS"; rm -f "$ART"/lens-red-team*.json "$ART"/*judged*.json
   export ZBUILD_CURRENT_STAGE=lens-red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
   zb_test_index_dir "$ART"

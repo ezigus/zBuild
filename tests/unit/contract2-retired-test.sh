@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tests/unit/contract2-retired-test.sh — result contract 2 is gone (#2366, ADR-054 §6).
+# tests/unit/contract2-retired-test.sh — result contract 2 is gone (#2366, ADR-054 §5).
 #
 # Every stage writes one outcome (contract 3). The engine reads nothing else, and
 # the per-stage verdict words, their translation table and their lints go with

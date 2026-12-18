@@ -1,23 +1,12 @@
-# config/stages/release.yaml — the release stage (ADR-078): what it is, sees and
+# config/stages/release.yaml — the release stage (ADR-054): what it is, sees and
 # makes. The code it runs is the teardown plugin (runs:).
 id: release
 runs: teardown
-# #2482 (ADR-001): the ids this stage writes start with it.
+# #2482 (ADR-054): the ids this stage writes start with it.
 id_prefix: TD
-description: |
-  Iterates over all stages that executed in the current pipeline run,
-  resolves each stage's plugin directory, and calls plugin_hook_call cleanup
-  with scope=release for each. Always returns 0 — cleanup failures are
-  recorded via stage.cleanup.failed events, never propagated.
-  Dispatched by the runner from its EXIT trap at every pipeline exit path
-  (success, non-zero rc, SIGINT, SIGTERM, timeout) with scope pinned to
-  release. No run path can select scope=purge: the runner exports
-  release, overriding any ambient value, and an unrecognised scope
-  degrades to release. purge is reachable only via clean.yaml, by an
-  operator who asks for it.
-
+description: "Frees every live resource the run's stages hold, at every end of a run."
 outputs:
-  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # #2754 (ADR-054 §5, ADR-077, ADR-054): the stage's one output file —
   # its verdict first, then its records. Its primary output.
   - id: release_output
     description: "the stage's verdict"
@@ -26,7 +15,7 @@ outputs:
     format: json
     required: true
     primary: true
-  # ADR-055 §9: this stage's statement of what it DID. required:true —
+  # ADR-067 §8: this stage's statement of what it DID. required:true —
   # written on every terminal verdict, so absence means something went wrong.
   - id: teardown_summary
     path: "${artifact_dir}/teardown-summary.md"

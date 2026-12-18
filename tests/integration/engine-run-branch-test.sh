@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/integration/engine-run-branch-test.sh — the engine owns the run's branch
-# and starting commit (#2367, ADR-052, ADR-050 §10).
+# and starting commit (#2367, ADR-059, ADR-021).
 #
 # Why: intake chose the branch and wrote intake-branch.txt and
 # intake-baseline-ref.txt, which build, pr, merge and the engine's own save step

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/stage-prompt-contract-test.sh — the engine/stage prompt contract
-# (ADR-067 §8, amended).
+# (ADR-067 §2, amended).
 #
 # Every stage receives the same three blocks from the engine: what comes from
 # the repository, the previous work, and the rules for the stage. A stage that
@@ -370,7 +370,7 @@ assert_not_contains "[R3] no call count is stated" "$ru" "one model call"
 ruw="$(ZBUILD_CURRENT_STAGE=pc-writer ZBUILD_ROUTER_MAX_TURNS=40 ZBUILD_ROUTER_MAX_ITERATIONS=6 \
        _stage_block_rules pc-writer "$STATE" "$PROOT/agent/pc-writer/manifest.yaml")"
 assert_not_contains "[R2] no read-only rule for a stage that writes the repository" "$ruw" "You may not change the repository"
-# Dispatch hands the block the stage's file (ADR-078); what its code may do is
+# Dispatch hands the block the stage's file (ADR-054); what its code may do is
 # its plugin's (capabilities stay in the manifest, §2).
 ruf="$(ZBUILD_CURRENT_STAGE=pc-writer ZBUILD_PLUGIN_DIR="$PROOT/agent/pc-writer" _stage_block_rules pc-writer "$STATE" "$(zb_test_stages_root)/pc-writer.yaml")"
 assert_not_contains "[R2] ...given its stage file, as dispatch gives it" "$ruf" "You may not change the repository"

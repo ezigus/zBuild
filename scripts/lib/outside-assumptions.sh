@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/outside-assumptions.sh — the one rule on what a change assumes
-# about the world outside its own code (#2584, ADR-038, ADR-040).
+# about the world outside its own code (#2584, ADR-069).
 #
 # On #1764 the engine claimed an issue with the `zbuild:claimed` label, which
 # did not exist in the repository, and no stage could see it. Design, build and

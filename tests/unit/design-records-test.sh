@@ -18,7 +18,7 @@
 # DR10 [change] (#2678) an edit is held as a creation is: a SPEC's tag edited
 #              to no status, or a part's type to none of the six, is asked
 #              again once, naming it, then unusable, the part as it was
-# DR11 [change] (ADR-072 §5, decided with the user 2026-12-07: as on main)
+# DR11 [change] (ADR-067 §7, decided with the user 2026-12-07: as on main)
 #             design answers its validator's finding (wrong, saying why) with
 #             the part unchanged: the validator judges the part again, shown
 #             the finding and the answer; accepting it, it closes the finding

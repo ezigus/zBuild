@@ -14,7 +14,7 @@ requires:
 
 provides:
   output: 1
-  # ADR-001 §"Declared events" (#1717) — this plugin's own events, composed into
+  # ADR-054 §"Declared events" (#1717) — this plugin's own events, composed into
   # the engine's known set at load. Adding one here needs no engine-config edit.
   events:
     - teardown.complete
@@ -24,5 +24,5 @@ provides:
     - teardown.scratch.purged
     - teardown.scope.invalid
     - teardown.start
-    # #2466 (ADR-072 §2): the judges' old-code copy removed.
+    # #2466 (ADR-067 §7): the judges' old-code copy removed.
     - judge.base.released

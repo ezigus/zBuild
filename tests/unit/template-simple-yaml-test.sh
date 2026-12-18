@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests: config/templates/simple.yaml skeleton (issue #968, EPIC #966 I2)
-# ADR-027 (recursive flow shape), ADR-016 (shipped template, extends: null),
-# ADR-037 (merge_policy: auto_unless_flagged skeleton presence)
+# ADR-027 (recursive flow shape), ADR-027 (shipped template, extends: null),
+# ADR-068 (merge_policy: auto_unless_flagged skeleton presence)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -44,20 +44,20 @@ set -e
 assert_eq "[SPEC-1] simple.yaml loads without error (exit 0)" "0" "$_load_rc"
 
 # ─── SPEC-2: _TPL_STAGES has exactly 15 entries in canonical order ────────────
-# CHANGE (B6 #1138, ADR-040): build_test_cycle is recomposed from the retired
+# CHANGE (B6 #1138, ADR-069): build_test_cycle is recomposed from the retired
 # monolithic objective-gate to the decomposed mechanical gates + gate-aggregator
 # (the objective-gate plugin was then removed in B7 #1139).
-# CHANGE (C3 #1142, ADR-040 §3 / ADR-039): the single `review` stage is replaced
+# CHANGE (C3 #1142, ADR-069 §8 / ADR-021): the single `review` stage is replaced
 # by the `review_lenses` advisory group followed by the `review-aggregator` leaf.
 # CHANGE (#1129 Change C, ADR-012): the lint/coverage/mutation read-out gates are
 # DROPPED as cycle members (redundant — mutation runs in the suite; lint+coverage
 # are folded into `--tier all`/`npm test`, run by the `test` member). Their
-# plugins stay canonical (ADR-013) but dormant.
-# CHANGE (#1218, ADR-046): `design` is now wrapped in a `design_verify_cycle`
+# plugins stay canonical (ADR-027) but dormant.
+# CHANGE (#1218, ADR-068): `design` is now wrapped in a `design_verify_cycle`
 # (design → design-gate) that loops back to design PRE-build, and the reused
 # `impact` agent is added as a lone advisory-by-placement stage after the cycle.
 # design-gate + impact expand in flow order.
-# CHANGE (#1295, ADR-047 §2): review_lenses converted from `type: parallel` to
+# CHANGE (#1295, ADR-054 §3): review_lenses converted from `type: parallel` to
 # `type: map over: lenses`. The 5 lens-* member stages are replaced by DATA
 # elements dispatched by _strategy_run_map; the group id itself is now the single
 # flat stage entry (not its member stages). The flat sequence is now:
@@ -88,7 +88,7 @@ assert_eq "[SPEC-1] simple.yaml loads without error (exit 0)" "0" "$_load_rc"
 # 13 -> 10: #2372 — test checks its own run; shape-floor, acceptance-gate and
 # assertion-integrity are retired.
 # 10 -> 9: #2445 — plan is removed; design writes the work steps.
-# 9 -> 10: #2614 (ADR-074) — issue-check judges the issue against the system
+# 9 -> 10: #2614 (ADR-069) — issue-check judges the issue against the system
 # as it is, after intake and before the loop.
 # 10 -> 9: audit E (decided with the user 2026-12-15) — issue-check is folded
 # into intake, as its repository check.
@@ -119,7 +119,7 @@ assert_eq "[SPEC-2] merge_policy is not parsed as a stage" "0" "$_mp_is_stage"
 # CHANGE: at merge-base the file was absent → all stage vars were unset.
 
 # A stage is in the template when _TPL_STAGES lists it; the code it runs is
-# its stage file's runs: (ADR-078).
+# its stage file's runs: (ADR-054).
 _in_tpl() { local _x; for _x in "${_TPL_STAGES[@]}"; do [[ "$_x" == "$1" ]] && { echo "$1"; return; }; done; }
 _runs() { awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/$1.yaml"; }
 
@@ -128,7 +128,7 @@ assert_eq "[SPEC-3] intake runs"    "intake"       "$(_runs intake)"
 assert_eq "[SPEC-3] intake io_dests" "file,stdout"  "$_TPL_STAGE_IO_DESTS_intake"
 
 
-# decomposed mechanical gates (B6 #1138, ADR-040) — bound by role, not stage id.
+# decomposed mechanical gates (B6 #1138, ADR-069) — bound by role, not stage id.
 # shape-floor / secret-scan are T0 tools (no router section);
 # acceptance-gate is the mechanical T1 contract gate.
 # (#1129 Change C: lint/coverage/mutation dropped as cycle members — their roles
@@ -168,7 +168,7 @@ assert_eq "[SPEC-3] build router max_turns" "0"           "$_TPL_STAGE_ROUTER_MA
 assert_eq "[SPEC-3] test runs"    "test"       "$(_runs test)"
 assert_eq "[SPEC-3] test io_dests" "file,stdout"  "$_TPL_STAGE_IO_DESTS_test"
 
-# review_lenses map group (#1295, ADR-047 §2): converted from type:parallel to
+# review_lenses map group (#1295, ADR-054 §3): converted from type:parallel to
 # type:map. The legacy single `review` stage (role review_report) is removed.
 # lens-* individual stage vars are GONE (no stage_def_row for them any more).
 assert_eq "[SPEC-3] review stage removed"        "" "$(_in_tpl review)"
@@ -220,17 +220,17 @@ assert_eq "[SPEC-11] [D2] dispatch[1] cycle:delivery_loop"  "cycle:delivery_loop
 assert_eq "[SPEC-11] [D2] dispatch[2] stage:pr"             "stage:pr"             "${_TPL_DISPATCH_UNITS[2]}"
 
 # ─── SPEC-18 (#2271, ADR-068): the outer loop and its rules ──────────────────
-assert_eq "[SPEC-18] [#2433/R4] [D2] delivery_loop holds intake, the design-build-test loop, then the lenses (ADR-068 §1)" \
+assert_eq "[SPEC-18] [#2433/R4] [D2] delivery_loop holds intake, the design-build-test loop, then the lenses (ADR-021 §1)" \
     "intake,build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
 assert_eq "[#2433/R2] the lenses fail on a problem the change introduced, low included (decided 2026-12-14)" \
     "low medium high critical" "${_TPL_STAGE_FAIL_ON_review_lenses:-}"
-assert_eq "[SPEC-18] [D2] intake or a design-build-test loop that does not pass ends the run: only the lenses send it round (ADR-068 §3)" \
+assert_eq "[SPEC-18] [D2] intake or a design-build-test loop that does not pass ends the run: only the lenses send it round (ADR-021 §2)" \
     "intake build_test_cycle" "${_TPL_CYCLE_STOP_RUN_delivery_loop:-}"
-assert_eq "[SPEC-18] a design that still fails ends the run (#2369, ADR-068 §3)" \
+assert_eq "[SPEC-18] a design that still fails ends the run (#2369, ADR-021 §2)" \
     "design" "${_TPL_CYCLE_STOP_RUN_build_test_cycle:-}"
 assert_eq "[SPEC-18] delivery_loop runs at most 4 rounds (2026-11-29, raised from 2 by the user)" "4" "${_TPL_CYCLE_MAX_delivery_loop:-}"
 assert_eq "[SPEC-18] delivery_loop halts when its rounds are spent" "halt" "${_TPL_CYCLE_ON_MAX_delivery_loop:-}"
-# ADR-068 §8 (amended 2026-10-11): the template declares no `unowned:` — a
+# ADR-067 §1 (amended 2026-10-11): the template declares no `unowned:` — a
 # loader that met one would have refused the template before this point.
 assert_eq "[SPEC-18] simple.yaml declares no unowned: key" "0" \
     "$(grep -cE '^[[:space:]]+unowned:' "$REPO_ROOT/config/templates/simple.yaml" || true)"
@@ -241,7 +241,7 @@ for _cyc in "${_TPL_CYCLES[@]}"; do [[ "$_cyc" == "design_verify_cycle" ]] && _d
 assert_eq "[SPEC-16] _TPL_CYCLES has no design_verify_cycle (#2369)" "0" "$_dvc_in_cycles"
 
 # ─── SPEC-14 / SPEC-5: build_test_cycle registered with correct stages and max ─
-# CHANGE (B6 #1138, ADR-040): _TPL_CYCLES must contain build_test_cycle with its
+# CHANGE (B6 #1138, ADR-069): _TPL_CYCLES must contain build_test_cycle with its
 # decomposed members (build/test + the mechanical gates + gate-aggregator).
 # CHANGE (#1129 Change C, ADR-012): lint/coverage/mutation dropped → 6 members.
 # max_iterations stays 5 (I10-B #1089) — the exit_when predicate (now on
@@ -250,14 +250,14 @@ assert_eq "[SPEC-16] _TPL_CYCLES has no design_verify_cycle (#2369)" "0" "$_dvc_
 _btc_in_cycles=0
 for _cyc in "${_TPL_CYCLES[@]}"; do [[ "$_cyc" == "build_test_cycle" ]] && _btc_in_cycles=1; done
 assert_eq "[SPEC-14] _TPL_CYCLES contains build_test_cycle" "1" "$_btc_in_cycles"
-assert_eq "[SPEC-14] _TPL_CYCLE_STAGES_build_test_cycle: design runs every round (ADR-068 §1)" \
+assert_eq "[SPEC-14] _TPL_CYCLE_STAGES_build_test_cycle: design runs every round (ADR-021 §1)" \
     "design,test-author,build,test,issue-acceptance" \
     "$_TPL_CYCLE_STAGES_build_test_cycle"
 assert_eq "[SPEC-5] [SPEC-14] _TPL_CYCLE_MAX_build_test_cycle is 3 (#2271)" \
     "3" "$_TPL_CYCLE_MAX_build_test_cycle"
 
 # ─── SPEC-12: shape-floor is at index 7 in _TPL_STAGES (after build/test) ─────
-# CHANGE (#1218, ADR-046): design-gate + impact inserted at indices 3,4 shift the
+# CHANGE (#1218, ADR-068): design-gate + impact inserted at indices 3,4 shift the
 # whole build_test_cycle roster by +2 — shape-floor moves from index 5 to 7,
 # gate-aggregator from 8 to 10 (design=2,design-gate=3,impact=4,build=5,test=6,
 # shape-floor=7,acceptance-gate=8,secret-scan=9,gate-aggregator=10).
@@ -273,7 +273,7 @@ assert_eq "[SPEC-13] _TPL_STAGES[3] == test-author (#2369)" "test-author" "${_TP
 
 # ─── SPEC-6 (guard, A3-pr #756): simple.yaml pr role unchanged by standard migration ──
 # GUARD: simple.yaml's pr stage declares roles: [pr]. Since #1704 that role is
-# provided by plugins/agent/pr-delivery (it previously read pr_delivery, so the
+# provided by plugins/tool/pr-delivery (it previously read pr_delivery, so the
 # role missed and id-match handed the stage to the pr-open tool instead). The
 # template side must stay `pr` for that binding to hold.
 assert_eq "[SPEC-6] simple.yaml: the pr stage runs pr-delivery (guard)" \

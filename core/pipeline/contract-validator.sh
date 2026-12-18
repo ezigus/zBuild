@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# core/pipeline/contract-validator.sh — ADR-020 runtime pre-flight contract
+# core/pipeline/contract-validator.sh — ADR-077 runtime pre-flight contract
 # validator (issue #496).
 #
 # Reads the active template's stage list + each stage's manifest and checks
 # what each stage declares it WRITES: unique output ids, a versioned type and a
 # known format, exactly one summary, and the aggregator wiring. Declared inputs
-# are retired (ADR-055 §1, amended 2026-10-12) — a manifest still carrying an
+# are retired (ADR-067 §1, amended 2026-10-12) — a manifest still carrying an
 # `inputs:` block is refused (INPUTS_RETIRED).
 #
 # Integration: called from core/pipeline/runner.sh:~165 after load_template +
@@ -14,7 +14,7 @@
 # Always on (audit F25, decided with the user 2026-12-15): a violation
 # returns 1 and the runner halts before any stage starts; there is no switch.
 #
-# Output-uniqueness rule (ADR-020 amendment §D, Wave 12-A): each output
+# Output-uniqueness rule (ADR-077 amendment §D, Wave 12-A): each output
 # `id` value MUST be claimed by exactly one stage manifest across the
 # template's resolved stage set. Duplicate producers are a hard violation.
 #
@@ -57,7 +57,7 @@ fi
 # Side-effects:
 #   - Emits `pipeline.preflight.fail` event on violation.
 #   - Writes a minimal state.json with `status: preflight_failed` on a violation.
-#   - Prints structured error to stderr per ADR-020 (stable ordering: by
+#   - Prints structured error to stderr per ADR-077 (stable ordering: by
 #     template position, alphabetical by input id within stage).
 _contract_validate_pipeline() {
     local template_stages_csv="$1" plugins_root="$2" state_file="$3"
@@ -72,7 +72,7 @@ _contract_validate_pipeline() {
 
     # Pass 1: collect every stage's outputs.
     # Also track producers-per-output-id for the output-uniqueness check
-    # (ADR-020 amendment §D, Wave 12-E #664): each output id MUST be
+    # (ADR-077 amendment §D, Wave 12-E #664): each output id MUST be
     # claimed by exactly one stage manifest across the resolved stage set.
     local -A _CV_STAGE_MANIFEST=()
     local -A _CV_OUTPUT_PRODUCERS=()   # key=output_id  → space-delimited list of stages
@@ -82,7 +82,7 @@ _contract_validate_pipeline() {
     local fail_count=0
     local stage manifest
     for stage in "${stages[@]}"; do
-        # The stage's own file, as dispatch reads it (ADR-078): never a plugin
+        # The stage's own file, as dispatch reads it (ADR-054): never a plugin
         # found by the stage's name, which may be another stage's code.
         manifest="$(manifest_graph_resolve_member "$plugins_root" "$stage" 2>/dev/null || true)"
         if [[ -z "$manifest" ]]; then
@@ -130,17 +130,17 @@ _contract_validate_pipeline() {
             # entirely, so deleting the line passed while mangling it failed —
             # the check refused the smaller mistake and allowed the larger one.
             if [[ -z "$_otype" ]]; then
-                violations+=("$stage|TYPE_UNVERSIONED|$out_id|output declares no type: (ADR-055 §8, #1827)")
+                violations+=("$stage|TYPE_UNVERSIONED|$out_id|output declares no type: (ADR-067, #1827)")
                 fail_count=$((fail_count + 1))
             elif [[ "$_otype" != *"@"* ]]; then
-                violations+=("$stage|TYPE_UNVERSIONED|$out_id|type: '$_otype' carries no @version (ADR-055 §8, #1827)")
+                violations+=("$stage|TYPE_UNVERSIONED|$out_id|type: '$_otype' carries no @version (ADR-067, #1827)")
                 fail_count=$((fail_count + 1))
             fi
             # #2472 (ADR-065): read in this shell, not in a `$( )` an output.
             local _ofmt
             manifest_graph_output_format_v _ofmt "$manifest" "$out_id"
             if [[ -z "$_ofmt" ]]; then
-                violations+=("$stage|FORMAT_MISSING|$out_id|output declares no format: — the engine cannot decide how to check it (ADR-055 §1, #1895)")
+                violations+=("$stage|FORMAT_MISSING|$out_id|output declares no format: — the engine cannot decide how to check it (ADR-067 §1, #1895)")
                 fail_count=$((fail_count + 1))
             elif [[ " $_ofmts " != *" $_ofmt "* ]]; then
                 violations+=("$stage|FORMAT_UNKNOWN|$out_id|format: '$_ofmt' is not a check the engine implements (allowed: $_ofmts)")
@@ -149,7 +149,7 @@ _contract_validate_pipeline() {
         done < <(manifest_graph_get_outputs "$manifest")
     done
 
-    # Output-uniqueness check (ADR-020 amendment §D, Wave 12-E #664):
+    # Output-uniqueness check (ADR-077 amendment §D, Wave 12-E #664):
     # any output id claimed by >1 stage is a hard contract violation.
     # Iterate keys in sorted order — Bash assoc-array iteration order is
     # implementation-defined; sorting guarantees stable error rendering.
@@ -163,7 +163,7 @@ _contract_validate_pipeline() {
         if [[ ${#_plist[@]} -gt 1 ]]; then
             # Report against the FIRST producer for stable ordering;
             # name all producers in the message.
-            violations+=("${_plist[0]}|OUTPUT_DUP|$_uniq_id|output id '$_uniq_id' is declared by multiple stages: ${_producers// /, } — each output id MUST be claimed by exactly one stage (ADR-020 §D)")
+            violations+=("${_plist[0]}|OUTPUT_DUP|$_uniq_id|output id '$_uniq_id' is declared by multiple stages: ${_producers// /, } — each output id MUST be claimed by exactly one stage (ADR-077 §D)")
             fail_count=$((fail_count + 1))
         fi
     done < <(printf '%s\n' "${!_CV_OUTPUT_PRODUCERS[@]}" | LC_ALL=C sort)
@@ -174,18 +174,18 @@ _contract_validate_pipeline() {
         manifest="${_CV_STAGE_MANIFEST[$stage]:-}"
         [[ -z "$manifest" ]] && continue
 
-        # Declared inputs are retired (ADR-055 §1, amended 2026-10-12): every
-        # stage gets every stage's latest output (ADR-068 §8), so a declaration
+        # Declared inputs are retired (ADR-067 §1, amended 2026-10-12): every
+        # stage gets every stage's latest output (ADR-067 §1), so a declaration
         # would promise something nothing reads. Refused, not ignored, so a
         # stage written for the old contract is told rather than misled.
         local _cv_l _cv_in=0
         while IFS= read -r _cv_l || [[ -n "$_cv_l" ]]; do [[ "$_cv_l" == inputs:* ]] && { _cv_in=1; break; }; done < "$manifest"
         if (( _cv_in )); then
-            violations+=("$stage|INPUTS_RETIRED|-|the manifest declares inputs:, which are retired — every stage gets every stage's latest output under Previous work (ADR-068 §8); remove the block")
+            violations+=("$stage|INPUTS_RETIRED|-|the manifest declares inputs:, which are retired — every stage gets every stage's latest output under Previous work (ADR-067 §1); remove the block")
             fail_count=$(( fail_count + 1 ))
         fi
 
-        # ADR-055 §9 (#2000): every stage-bound plugin declares EXACTLY ONE
+        # ADR-067 §8 (#2000): every stage-bound plugin declares EXACTLY ONE
         # summary output. A stage that publishes nothing is indistinguishable
         # from one that had nothing to say, and the pipeline cannot tell those
         # apart — so the second silently absorbs the first.
@@ -205,10 +205,10 @@ _contract_validate_pipeline() {
             [[ "$_sum_v" == "true" ]] && _sum_n=$(( _sum_n + 1 ))
         done < <(manifest_graph_get_outputs "$manifest")
         if [[ "$_sum_n" -eq 0 ]]; then
-            violations+=("$stage|SUMMARY_MISSING|-|stage declares no summary output — every stage-bound plugin must state what it did (ADR-055 §9)")
+            violations+=("$stage|SUMMARY_MISSING|-|stage declares no summary output — every stage-bound plugin must state what it did (ADR-067 §8)")
             fail_count=$(( fail_count + 1 ))
         elif [[ "$_sum_n" -gt 1 ]]; then
-            violations+=("$stage|SUMMARY_DUP|-|stage declares $_sum_n summary outputs — exactly one (ADR-055 §9)")
+            violations+=("$stage|SUMMARY_DUP|-|stage declares $_sum_n summary outputs — exactly one (ADR-067 §8)")
             fail_count=$(( fail_count + 1 ))
         fi
     done
@@ -243,7 +243,7 @@ _contract_validate_pipeline() {
         done
         printf 'Fix: edit the relevant plugin manifest (plugins/*/manifest.yaml)\n'
         printf '     or the active template (config/templates/<id>.yaml).\n'
-        printf '     See docs/adr/ADR-020-inter-stage-data-contract.md.\n\n'
+        printf '     See docs/adr/ADR-077-records.md.\n\n'
     } >&2
 
     # Emit event (best-effort; do not fail the validator on event-bus errors)
@@ -254,7 +254,7 @@ _contract_validate_pipeline() {
 
 # zb_preflight_record <state_file> <reason> — the record of a start-up refusal
 # (#2748), the one place it is written: pipeline.preflight.fail with its reason
-# and a preflight_failed status stub (ADR-006). A state file that holds a run
+# and a preflight_failed status stub (ADR-021). A state file that holds a run
 # (it has a run_id) is never overwritten: a refused resume keeps its state, so
 # the run can be resumed once what was wrong is fixed.
 zb_preflight_record() {

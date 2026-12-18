@@ -33,7 +33,7 @@ for ev in "${required_events[@]}"; do
 done
 
 # SPEC-3: the cycle.feedback.* events are retired with template feedback wires
-# (ADR-055 §4, amended 2026-10-12) and are no longer registered.
+# (ADR-067 §1, amended 2026-10-12) and are no longer registered.
 for ev in cycle.feedback.missing cycle.feedback.absent; do
     if jq -e --arg t "$ev" '.known_types | index($t)' "$SCHEMA" >/dev/null 2>&1; then
         assert_fail "[SPEC-3] retired $ev is not registered" "still in known_types"

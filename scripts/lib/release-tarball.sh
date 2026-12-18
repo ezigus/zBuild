@@ -19,7 +19,7 @@
 _ZBUILD_RELEASE_TARBALL_LOADED=1
 
 _ZBUILD_RELEASE_TARBALL_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
-# ADR-059 §6 (#1930): one owner/repo derivation, shared with the design stage.
+# ADR-059 §1 (#1930): one owner/repo derivation, shared with the design stage.
 # shellcheck source=./identity.sh
 source "$_ZBUILD_RELEASE_TARBALL_DIR/identity.sh"
 
@@ -193,7 +193,7 @@ _release_repo() {
     if [[ -n "${ZBUILD_RELEASE_REPO:-}" ]]; then
         printf '%s' "$ZBUILD_RELEASE_REPO"; return 0
     fi
-    # ADR-059 §6 (#1930): one slug derivation, shared with the design stage.
+    # ADR-059 §1 (#1930): one slug derivation, shared with the design stage.
     # zbuild_repo_slug returns 1 (and echoes nothing) for an absent or
     # non-GitHub remote, which is precedence step 3 below.
     local slug=""

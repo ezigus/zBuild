@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # tests/unit/lint-contract-test.sh — scripts/lib/lint-contract.sh behaviour.
 #
-# The lint checks what a STAGE declares it writes (ADR-020 §D, ADR-055 §9) and
-# that it declares no inputs (ADR-055 §1, amended 2026-10-12). A stage is a
-# stage file (ADR-078 §1) whose plugin writes a stage result
+# The lint checks what a STAGE declares it writes (ADR-077 §D, ADR-067 §8) and
+# that it declares no inputs (ADR-067 §1, amended 2026-10-12). A stage is a
+# stage file (ADR-054 §1) whose plugin writes a stage result
 # (provides.output); its plugin's manifest is code only (§2).
 #
 #   TC-1: a clean pair of stages passes
@@ -12,7 +12,7 @@
 #   TC-4: a stage with no summary output is refused (SUMMARY_MISSING)
 #   TC-5: a stage whose plugin writes no stage result is not linted
 #   TC-6: npm run lint runs it
-#   TC-7: the stage file is what is checked, and named (ADR-078 §2)
+#   TC-7: the stage file is what is checked, and named (ADR-054 §2)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -119,7 +119,7 @@ rc=0; out="$(_lint)" || rc=$?
 assert_eq "TC-5: a stage whose plugin writes no stage result is not linted (rc=0)" "0" "$rc"
 rm -rf "$PLUGINS_ROOT/tool/backend" "$SR/backend.yaml"
 
-# TC-7: the stage file is checked; a code-only manifest is not (ADR-078 §2).
+# TC-7: the stage file is checked; a code-only manifest is not (ADR-054 §2).
 _plan_stage "" true false
 rc=0; out="$(_lint)" || rc=$?
 assert_contains "TC-7: the diagnostic names the stage file" "$out" "stages/plan.yaml"

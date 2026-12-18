@@ -45,7 +45,7 @@ _ZBUILD_ISSUE_LOCK_HOLDER=""
 
 # ─── zbuild_issue_lock_path <issue_key> ──────────────────────────────────────
 # Where the lock for this issue lives. Keyed by the issue (or, for a --goal run,
-# whatever identity ADR-059 §5 gives it — #1931), never by run_id: a lock keyed
+# whatever identity ADR-059 §1 gives it — #1931), never by run_id: a lock keyed
 # by run could never collide and would be pointless.
 zbuild_issue_lock_path() {
     local key="${1:-}"
@@ -70,7 +70,7 @@ zbuild_issue_lock_holder() {
 #
 # Two independent pieces of evidence, either of which is enough:
 #   * its state file says in_progress with a fresh timestamp (zbuild_run_is_live,
-#     ADR-006's staleness gate);
+#     ADR-021's staleness gate);
 #   * its recorded PID is still alive.
 #
 # The PID check matters because a run that died before writing its first state

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # tests/unit/persona-agent-delivery-test.sh — every stage that calls a model
 # runs as a persona, and the provider decides how the persona reaches the model
-# (ADR-051, amended 2026-10-12).
+# (ADR-054, amended 2026-10-12).
 #
-# The persona is found the way ADR-051 §4/§5 says — the stage's pin, then the
+# The persona is found the way ADR-054 §8/§5 says — the stage's pin, then the
 # template default, else none (#2548); the target repository's
 # .zbuild/plugins/persona/<id> before the install's — and delivered by the
 # provider that calls the model: for Anthropic, `--agents <json> --agent <id>`.
@@ -25,7 +25,7 @@
 #   PA6 [guard] : a model call made outside any stage carries no agent
 #   PA7 [change]: the model loop carries the agent on every call
 #   PA8 [change]: a map's stage runs as the persona its stage file names,
-#                 never one guessed from its name (ADR-078)
+#                 never one guessed from its name (ADR-054)
 #   PA9 [change]: a stage's persona comes from its manifest, not code: the
 #                 real design plugin's call runs as the persona its manifest
 #                 names (tests/unit/manifest-call-persona-test.sh MP6 lists them)
@@ -47,7 +47,7 @@ assert_not_contains() {
     else assert_pass "$1"; fi
 }
 
-print_test_header "personas reach the model through the provider (ADR-051)"
+print_test_header "personas reach the model through the provider (ADR-054)"
 setup_test_env "persona-agent-delivery"
 
 export ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
@@ -201,7 +201,7 @@ persona:
   perspective: "REPO-SECURITY-PERSPECTIVE: look for the hostile input."
 EOF
 zb_test_stage_of "$TGT/.zbuild/plugins/persona/security/manifest.yaml"
-# Two stages that run pa-agent's code (ADR-078): sec names a persona, architect
+# Two stages that run pa-agent's code (ADR-054): sec names a persona, architect
 # none (a name like a persona's is no persona).
 sed 's/^id: pa-agent$/id: sec/' "$ZBUILD_STAGES_ROOT/pa-agent.yaml" > "$ZBUILD_STAGES_ROOT/sec.yaml"
 printf 'personas:\n  main: security\n' >> "$ZBUILD_STAGES_ROOT/sec.yaml"

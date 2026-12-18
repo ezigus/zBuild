@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/manifest-validation-parts-test.sh — manifest-validation.sh's YAML
-# readers live in yaml-get.sh (ADR-076 split); loading it fails when that part
+# readers live in yaml-get.sh (ADR-065 split); loading it fails when that part
 # is missing, as a missing line of one file would have, so a caller's
 # "missing include" stop still fires.
 #
@@ -12,7 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source=../lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "manifest-validation.sh loads only whole (ADR-076)"
+print_test_header "manifest-validation.sh loads only whole (ADR-065)"
 setup_test_env "manifest-validation-parts"
 
 _C="$TEST_TEMP_DIR/copy"; mkdir -p "$_C"

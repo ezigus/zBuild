@@ -55,7 +55,7 @@ assert_eq "cycle-converges-iter2: 1 dispatch unit (cycle:build-test)" "1" "${#_T
 assert_eq "cycle-converges-iter2: dispatch unit is cycle:build-test" "cycle:build-test" "${_TPL_DISPATCH_UNITS[0]}"
 assert_eq "cycle-converges-iter2: max_iterations=5" "5" "${_TPL_CYCLE_MAX_build_test:-}"
 
-# T3: a cycle `feedback:` wire is retired (ADR-055 §4, amended 2026-10-12) —
+# T3: a cycle `feedback:` wire is retired (ADR-067 §1, amended 2026-10-12) —
 # every stage gets every stage's latest output, so load_template refuses one.
 set +e
 fb_err="$(load_template "$FIXT/cycle-feedback.yaml" 2>&1)"; fb_rc=$?

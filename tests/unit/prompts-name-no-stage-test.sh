@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/prompts-name-no-stage-test.sh — a stage's prompt says what kind of
-# record or output it means, never which stage makes it (audit E, F28; ADR-055
+# record or output it means, never which stage makes it (audit E, F28; ADR-067
 # §1: a stage never names another stage).
 #
 # Why: build was told to raise "a finding for design", design that "the tests

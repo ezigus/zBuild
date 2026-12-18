@@ -1,0 +1,26 @@
+id: pr-delivery
+name: PR Stage
+kind: tool
+version: 0.1.0
+
+hooks:
+  run: pr_stage_run
+requires:
+  core:
+    - event-bus
+    - state
+  plugins: []
+
+provides:
+  output: 1
+  events:
+    - pr.delivery.blocked
+    - pr.delivery.opened
+    - pr.delivery.dry_run
+    - pr.delivery.handed_off
+    - pr.delivery.branch_fallback_used
+    - pr.delivery.preflight_remote_has_work
+
+state:
+  persisted: [last_pr_url, last_pr_number]
+  reconstructed: []

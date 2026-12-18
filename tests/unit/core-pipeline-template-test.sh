@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: core/pipeline/template.sh — template loading and stage resolution
-# ADR-009 (platform-aware modularity), ADR-013 (canonical stage sequence)
+# ADR-011 (platform-aware modularity), ADR-027 (canonical stage sequence)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,7 +12,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "core/pipeline/template — template loading and stage resolution (ADR-009)"
+print_test_header "core/pipeline/template — template loading and stage resolution (ADR-011)"
 setup_test_env "pipeline-template"
 
 # ─── Fixtures ────────────────────────────────────────────────────────────────
@@ -126,7 +126,6 @@ assert_eq "_TPL_STAGES[7] is pr"               "pr"               "${_TPL_STAGES
 # ─── Test 4: _TPL_DEFAULT_STRATEGY is set correctly ──────────────────────────
 assert_eq "_TPL_DEFAULT_STRATEGY=fanout" "fanout" "$_TPL_DEFAULT_STRATEGY"
 
-
 # ─── Test 8: template_stage_strategy returns default when no per-stage override
 strat_intake="$(template_stage_strategy "intake")"
 assert_eq "template_stage_strategy intake returns default fanout" "fanout" "$strat_intake"
@@ -156,7 +155,7 @@ reload_count="${#_TPL_STAGES[@]}"
 assert_eq "reloaded multi-cycle template still has 8 stages" "8" "$reload_count"
 assert_eq "reloaded _TPL_DEFAULT_STRATEGY=fanout" "fanout" "$_TPL_DEFAULT_STRATEGY"
 
-# ─── ADR-047 §5 (#1299): stage membership + order are NOT enforced at the template
+# ─── ADR-027 §1 (#1299): stage membership + order are NOT enforced at the template
 # layer. The old _ZBUILD_CANONICAL_STAGES fence + ZBUILD_LEGACY_STAGE_VALIDATION
 # kill-switch are deleted. Membership is enforced by the runner's resolvability
 # preflight and order by the contract-validator DAG (both fail-closed at load; see
@@ -165,7 +164,7 @@ assert_eq "reloaded _TPL_DEFAULT_STRATEGY=fanout" "fanout" "$_TPL_DEFAULT_STRATE
 
 # ─── Test 15b: unknown stage id → template layer does NOT fence ───────────────
 # The leaf-membership check lives in the runner's resolvability preflight
-# (ADR-047 §5); template.sh alone accepts a fictitiously-named leaf.
+# (ADR-027 §1); template.sh alone accepts a fictitiously-named leaf.
 set +e
 load_template "$UNKNOWN_STAGE_TPL" 2>/dev/null
 rc_unknown_default=$?
@@ -435,7 +434,7 @@ load_template "$STANDARD_TPL"
 exported_dests="$(bash -c 'printenv _TPL_STAGE_IO_DESTS_plan')"
 assert_eq "Tv3-9 _TPL_STAGE_IO_DESTS_plan exported across subshells" "file,stdout" "$exported_dests"
 
-# ─── ADR-017 (#455): per-stage router.timeout_s ──────────────────────────────
+# ─── ADR-003 (#455): per-stage router.timeout_s ──────────────────────────────
 
 # Tv3-10: router.timeout_s on build stage → accessor returns "900"
 ROUTER_TIMEOUT_TPL="$TEST_TEMP_DIR/router-timeout.yaml"
@@ -561,7 +560,7 @@ load_template "$ROUTER_TIMEOUT_TPL"
 exported_rtimeout="$(bash -c 'printenv _TPL_STAGE_ROUTER_TIMEOUT_build')"
 assert_eq "Tv3-16 _TPL_STAGE_ROUTER_TIMEOUT_build exported across subshells" "900" "$exported_rtimeout"
 
-# Tv3-17: future router siblings (tier_default, etc.) tolerated silently per ADR-017 §8
+# Tv3-17: future router siblings (tier_default, etc.) tolerated silently per ADR-003 §5
 ROUTER_FUTURE_TPL="$TEST_TEMP_DIR/router-future.yaml"
 cat > "$ROUTER_FUTURE_TPL" <<'EOF'
 id: router-future

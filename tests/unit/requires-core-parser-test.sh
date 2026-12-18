@@ -190,7 +190,7 @@ assert_eq "[SPEC-5] a trailing comment on an entry is still stripped" \
     "$(_parsed trailing 'requires:
   core:
     - redaction   # ADR-004
-    - router      # ADR-043')"
+    - router      # ADR-004')"
 
 # Termination must survive the fix. Skipping comments must not let the block run
 # on and sweep up `- ` items from a LATER list — `provides.events` is two lines

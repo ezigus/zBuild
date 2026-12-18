@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/gwt-situation-not-setup-test.sh — a requirement says what the code
 # must do; how a test sets it up, checks it and cleans up after it is the
-# test's (ADR-073, amended 2026-11-14, #2543).
+# test's (ADR-069, amended 2026-11-14, #2543).
 #
 # Why: on #1700 run 43617030653 design wrote "ZBUILD_PLATFORM=macos is exported
 # before scripts/lib/compat.sh is sourced" and "the stat probe module variable

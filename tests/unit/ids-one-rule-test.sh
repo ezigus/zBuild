@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/ids-one-rule-test.sh — one numbering rule for a stage's ids
-# (#2550, ADR-069 §1, ADR-070 §1; #2678, ADR-077 §4: the records file gives
+# (#2550, ADR-069 §3, ADR-069 §2; #2678, ADR-077: the records file gives
 # every id).
 #
 # Why: on #1764 run 43735596812 design's prompt said a new SPEC's number is one

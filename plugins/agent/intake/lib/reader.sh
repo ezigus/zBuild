@@ -13,7 +13,7 @@ declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../..
 
 # Which records of each kind are which, as jq definitions another stage puts in
 # its own program (no process of its own), named by kind (a stage names no
-# other stage, ADR-055 §1): rq a requirement (a limit too), rq_open one still
+# other stage, ADR-067 §1): rq a requirement (a limit too), rq_open one still
 # to be met (open, or to be judged again), rq_listed one of those that is not a
 # limit. (The issue's texts are hydrate's: plugins/tool/hydrate/lib/reader.sh.)
 # shellcheck disable=SC2034  # read by other stages, after zb_reader_load
@@ -21,7 +21,7 @@ ZB_REQUIREMENT_JQ='def rq: .kind == "requirement";
 def rq_open: rq and (.state == "open" or .state == "rejudge");
 def rq_listed: rq_open and .fields.limit != true;
 '
-# acceptance_requirements_list <intake-output.json>  (#2306, ADR-070 §4; #2678)
+# acceptance_requirements_list <intake-output.json>  (#2306, ADR-069 §2; #2678)
 # The issue's requirements as every stage is shown them: one `- <id>: <text>`
 # line each, in order — intake's requirement records not removed, each in its
 # latest words (a move may carry new ones). Empty when
@@ -29,11 +29,11 @@ def rq_listed: rq_open and .fields.limit != true;
 acceptance_requirements_list() {
     local f="${1:-}"
     [[ -n "$f" && -s "$f" ]] || return 0
-    # #2550 (ADR-070 §1): a limit is not a requirement — acceptance_limits_list.
+    # #2550 (ADR-069 §2): a limit is not a requirement — acceptance_limits_list.
     jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit != true) | "- \(.id): \(rec_words)"' "$f" 2>/dev/null || true
 }
 
-# acceptance_limits_list <intake-output.json>  (#2550, ADR-070 §1; #2678)
+# acceptance_limits_list <intake-output.json>  (#2550, ADR-069 §2; #2678)
 # What the change must not do, as intake listed it: one `- <id>: <Do not …>`
 # line each. Empty when there is none.
 acceptance_limits_list() {
@@ -42,7 +42,7 @@ acceptance_limits_list() {
     jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit == true) | "- \(.id): \(rec_words)"' "$f" 2>/dev/null || true
 }
 
-# acceptance_terms_v <var> <intake result> — the issue's ## Terms, word for word (#2555, ADR-070; #2678: in intake's result, data.terms); no fork without them.
+# acceptance_terms_v <var> <intake result> — the issue's ## Terms, word for word (#2555, ADR-069; #2678: in intake's result, data.terms); no fork without them.
 acceptance_terms_v() {
     local -n _atv="$1"; local _atc=""; _atv=""; [[ -n "${2:-}" && -s "$2" ]] || return 0
     IFS= read -r -d '' _atc < "$2" || true; [[ "$_atc" == *'"terms"'* ]] && _atv="$(jq -r '.data.terms // empty' "$2" 2>/dev/null)"; return 0
@@ -53,7 +53,7 @@ declare -F earlier_outputs_with_json >/dev/null 2>&1 || source "${BASH_SOURCE[0]
 # earlier_requirements_pair_v <records-var> <issue-var> [dir...] — in one look,
 # the requirement records and the result carrying the issue text (#2678). A
 # result that says its pass wrote no list (data.no_requirements, a goal run)
-# leaves no list, though an earlier run's records stay (ADR-077 §5).
+# leaves no list, though an earlier run's records stay (ADR-077 §1).
 earlier_requirements_pair_v() {
     local -n _erp_r="$1" _erp_i="$2"; shift 2; local _f _c _rf="" _none=""
     _erp_r=""; _erp_i=""

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/test-slow-file-check-test.sh — test fails a test file the change
-# made far slower than the rest of the suite (ADR-040, amended 2026-10-31).
+# made far slower than the rest of the suite (ADR-069, amended 2026-10-31).
 #
 # Why: on #1754's run a new test file took 210 s, against 72 s for the slowest
 # file the change did not touch, because the lint it ran forked two greps per
@@ -26,12 +26,12 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "test fails a test file the change made far slower (ADR-040)"
+print_test_header "test fails a test file the change made far slower (ADR-069)"
 setup_test_env "test-slow-file-check"
 
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=test
 
 R="$TEST_TEMP_DIR/repo"

@@ -55,7 +55,7 @@ D
 jq -n '{owned_files: {"author-fixture": ["tests/acc-test.sh"]}}' > "$STATE/artifacts/stage-reports.json"
 DENY_LOG="$TEST_TEMP_DIR/deny.log"; export DENY_LOG
 
-# Three fixture stages, each its own plugin (ADR-078: no roles).
+# Three fixture stages, each its own plugin (ADR-054: no roles).
 _mk() {   # <dir> [writes_repository:true|false]
     mkdir -p "$1"
     cat > "$1/manifest.yaml" <<M
@@ -83,12 +83,12 @@ _mk "$TEST_TEMP_DIR/plugins/agent/author-fixture" true
 _mk "$TEST_TEMP_DIR/plugins/agent/builder-fixture" true
 _mk "$TEST_TEMP_DIR/plugins/agent/reader-fixture" false
 # Each manifest keeps only its code once every stage file is made: the outputs
-# are the stage files' (ADR-078 §2), so only they can put them in the deny list.
+# are the stage files' (ADR-054 §2), so only they can put them in the deny list.
 for _f in author:true builder:true reader:false; do
     printf 'id: %s-fixture\nname: Fixture\nkind: agent\nversion: 0.0.1\ncapabilities:\n  writes_repository: %s\nhooks:\n  run: fixture_run\n' "${_f%%:*}" "${_f#*:}" > "$TEST_TEMP_DIR/plugins/agent/${_f%%:*}-fixture/manifest.yaml"
 done
 # A plugin no stage runs (a hand-off one: pr-open) keeps its outputs in its
-# manifest (ADR-078 §2): they are another's too.
+# manifest (ADR-054 §2): they are another's too.
 mkdir -p "$TEST_TEMP_DIR/plugins/tool/handoff-fixture"
 printf 'id: handoff-fixture\nname: H\nkind: tool\nversion: 0.0.1\noutputs:\n  - id: handoff_log\n    path: ${artifact_dir}/handoff-fixture.log\n    type: handoff.log@1\n' \
     > "$TEST_TEMP_DIR/plugins/tool/handoff-fixture/manifest.yaml"

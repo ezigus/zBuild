@@ -39,7 +39,7 @@ requires:
 provides:
   role: claim-coordinator
   alias: github-labels
-  # ADR-001 §"Declared events" (#1717) — this plugin's own events, composed into
+  # ADR-054 §"Declared events" (#1717) — this plugin's own events, composed into
   # the engine's known set at load. Adding one here needs no engine-config edit.
   events:
     - claim.acquire

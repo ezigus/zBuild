@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# scripts/lib/env-scrub.sh — fresh-user-shell env scrub helper (ADR-024, #671)
+# scripts/lib/env-scrub.sh — fresh-user-shell env scrub helper (ADR-058, #671)
 #
 # Provides _zbuild_make_fresh_shell — the single semantic contract used at
-# every fresh-user-shell spawn site (per ADR-024). Replaces the per-variable
+# every fresh-user-shell spawn site (per ADR-058). Replaces the per-variable
 # `unset ZBUILD_STAGE_IO_FD && exec 3>&-` ritual that Wave 11A (#645) and
 # Wave 11C (#647) shipped as tactical fixes; those tactical fixes did not
 # generalize across new ZBUILD_* variables (Wave 13 dogfood discovered
@@ -18,7 +18,7 @@ _ZBUILD_ENV_SCRUB_LOADED=1
 # _zbuild_make_fresh_shell
 #
 # Preamble call for subshells that should look like a fresh user terminal
-# (per ADR-024 fresh-user-shell class). Scrubs all runner-internal env vars
+# (per ADR-058 fresh-user-shell class). Scrubs all runner-internal env vars
 # in the current shell — both ZBUILD_*-prefixed (session/runner state) and
 # _TPL_*-prefixed (template per-stage state exported by load_template,
 # added Wave 15-I / #683) — and closes the runner's stage-io fd 3 (opened

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tests/integration/artifact-snapshot-runner-test.sh — ADR-050 snapshot, driven
+# tests/integration/artifact-snapshot-runner-test.sh — ADR-021 snapshot, driven
 # through the REAL runner (#1878).
 #
 # This is the test that would have caught the defect. artifact-persist.sh had
@@ -32,7 +32,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "ADR-050 artifact snapshot via the real runner (#1878)"
+print_test_header "ADR-021 artifact snapshot via the real runner (#1878)"
 setup_test_env "artifact-snapshot-runner"
 
 # ADR-049 §Phase-1.1: the vision gate defaults to enforce. This suite tests

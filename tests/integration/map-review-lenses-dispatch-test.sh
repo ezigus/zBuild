@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Integration (#1295; ADR-078): the map lists the lens stages in simple.yaml, and
+# Integration (#1295; ADR-054): the map lists the lens stages in simple.yaml, and
 # each listed stage is dispatched as itself.
 #
 # SPEC-1: review_lenses is a map member of delivery_loop that lists the 8 lens

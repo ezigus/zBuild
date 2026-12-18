@@ -22,7 +22,7 @@ acceptance_list_supersedes() {
     return 0
 }
 
-# acceptance_spec_files_v <map_var> <design_md> [repo_root]  (#2508, ADR-069 §11)
+# acceptance_spec_files_v <map_var> <design_md> [repo_root]  (#2508, ADR-069 §3)
 # Each SPEC's test files, found by its tag: map[<id>] = the files in the
 # repository's test folders (scripts/lib/test-paths.sh) that this branch added
 # or changed (#2517) and that hold the tag

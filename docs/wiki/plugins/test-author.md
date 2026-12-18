@@ -14,7 +14,7 @@ The test-author plugin writes the acceptance assertions from the design contract
 id: test-author
 name: Test Author
 kind: agent
-# ADR-040 §5: advisory — it makes a model call, so it may not sit on the
+# ADR-021 §3: advisory — it makes a model call, so it may not sit on the
 # convergence path. Its work is verified mechanically downstream (the test
 # stage runs the assertions; assertion-integrity guards them).
 convergence: advisory
@@ -26,7 +26,7 @@ description: |
   Build used to own the assertion bodies (#1477, as a side effect of removing a
   bash stub-writer). That made the code and the assertion two artifacts of ONE
   reading of the SPEC: they agree by construction, so nothing comparing them can
-  catch a misreading. Two runs shipped exactly that (ADR-036:512; #1978).
+  catch a misreading. Two runs shipped exactly that (ADR-069:512; #1978).
 
   Its ISOLATION is the mechanism, not a courtesy: this stage never sees the
   diff or the build summary. An author that can read the implementation would
@@ -56,7 +56,7 @@ provides:
 config:
   # The v2 exemplars' vocabulary (hydrate/persist/teardown). `authored` and
   # `unchanged` would both mean "did its job" and neither classifies, which is
-  # ADR-019's table asking whether a new word earns its place. It does not:
+  # ADR-068's table asking whether a new word earns its place. It does not:
   # the reason field already says which happened.
   valid_verdicts:
     - complete
@@ -74,7 +74,7 @@ outputs:
     format: json
     required: true
     primary: true
-  # ADR-055 §9: this stage's statement of what it DID.
+  # ADR-067 §8: this stage's statement of what it DID.
   - id: test_author_summary
     path: "${artifact_dir}/test-author-summary.md"
     type: test-author-summary.md@1

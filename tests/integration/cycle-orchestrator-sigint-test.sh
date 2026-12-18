@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Integration: cycle-orchestrator honors SIGINT propagation
-# (ADR-025 / Wave 15-B #684).
+# (ADR-021 / Wave 15-B #684).
 #
 # Wave 15 dogfood `20260604061056-1003` discovered that
 # _cycle_iter_dispatch swallowed a stage's SIGINT and treated it as a
@@ -15,7 +15,7 @@
 #       next iter boundary — pre-flight check works.
 #   T4. _cycle_on_signal records the word (sigterm) and does not return 130.
 #
-# #1850 (ADR-054 §4, ADR-025): no rc carries the abort any more — it was 130.
+# #1850 (ADR-054 §4, ADR-021): no rc carries the abort any more — it was 130.
 # An abort is a recorded WORD (_zbuild_abort_reason); an empty sentinel file
 # reads as sigint. Every loop end is rc 0/1 plus _CYCLE_LAST_OUTCOME.
 set -euo pipefail
@@ -25,7 +25,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "cycle-orchestrator SIGINT propagation (ADR-025 / #684)"
+print_test_header "cycle-orchestrator SIGINT propagation (ADR-021 / #684)"
 setup_test_env "cycle-orch-sigint"
 
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
@@ -177,7 +177,7 @@ _zbuild_disarm_abort_sentinel
 
 # ─── T4: the cycle's own signal handler records the word ─────────────────
 # #1850: _cycle_on_signal used to `return 130`; the number was the only record
-# that a signal had arrived. Now it records sigint/sigterm (ADR-025) so the
+# that a signal had arrived. Now it records sigint/sigterm (ADR-021) so the
 # next dispatch boundary sees it, and returns no signal code. Run in a subshell
 # so the handler's trap clearing cannot touch this file's shell.
 

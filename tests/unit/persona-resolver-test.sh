@@ -326,7 +326,7 @@ unset _TPL_SOURCE_FILE 2>/dev/null || true
 set +e
 _generic_dir="$(resolve_persona "build" 2>/dev/null)"; _rp4_rc=$?
 set -e
-# #2548 (ADR-051 §5 amended): there is no generic persona; with no binding the
+# #2548 (ADR-054 §8 amended): there is no generic persona; with no binding the
 # call runs with none, even when a persona named generic is installed.
 assert_eq "[SPEC-4] resolve_persona finds nothing when no binding" "1" "$_rp4_rc"
 assert_eq "[SPEC-4] ...and names no persona dir" "" "$_generic_dir"
@@ -476,15 +476,14 @@ unset ZBUILD_REPO_ROOT 2>/dev/null || true
 ZBUILD_PLUGINS_ROOT="$_orig_proot"
 
 # ── SPEC-5 [wiring]: route.sh sources persona-resolve.sh by construction ─────
-# ADR-051 §5: every routing plugin must get resolve_persona/persona_text by
-# construction via route.sh. This static check ensures the source line is present;
-# reverting it breaks two-root discovery on the live model-call path.
+# ADR-054 §8: every routing plugin gets resolve_persona/persona_text via route.sh;
+# reverting its source line breaks two-root discovery on the live model-call path.
 _route_sh="$REPO_ROOT/core/router/route.sh"
 if grep -qF 'persona-resolve.sh' "$_route_sh" 2>/dev/null; then
     assert_pass "[SPEC-5] route.sh sources persona-resolve.sh (resolve_persona wired by construction)"
 else
     assert_fail "[SPEC-5] route.sh sources persona-resolve.sh (resolve_persona wired by construction)" \
-        "persona-resolve.sh not found in route.sh — every routing plugin must get resolve_persona by construction (ADR-051)"
+        "persona-resolve.sh not found in route.sh — every routing plugin must get resolve_persona by construction (ADR-054)"
 fi
 
 # ── SPEC-16: one stage identity across the whole precedence chain (#1305 review) ─

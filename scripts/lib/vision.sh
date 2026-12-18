@@ -10,7 +10,7 @@
 [[ -n "${_VISION_LOADED:-}" ]] && return 0
 _VISION_LOADED=1
 
-# ADR-049 §1 (amended): a repository's vision lives in its zBuild settings area.
+# ADR-049 (amended): a repository's vision lives in its zBuild settings area.
 # zBuild runs from its install on any repository, so it never guesses at the
 # repository's own layout — a docs/VISION.md there was not written for zBuild.
 _VISION_SEARCH_PATHS=(".zbuild/vision.md")

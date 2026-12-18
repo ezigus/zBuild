@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/judge-base-code-test.sh — the code from before the change, for a
-# judge to read (#2464, ADR-072 §2, ADR-069 §2).
+# judge to read (#2464, ADR-067 §7, ADR-069 §3).
 #
 # Why: design's coverage check judged "the code already does this" on the
 # branch's own version of the code (#1805 run 41679237388), and saw ten lines

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/router/gh-get.sh <endpoint> [jq-filter] — zbuild-gh-get, the one way a
-# judging call looks GitHub up (read-github, ADR-017 §12; #2584).
+# judging call looks GitHub up (read-github, ADR-003 §3; #2584).
 #
 # The model never builds a gh command line: a guard that read one let grouped
 # and quoted flags through, and gh built POST and DELETE from them (review of

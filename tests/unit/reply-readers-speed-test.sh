@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/reply-readers-speed-test.sh — the shared readers of a model's reply
-# take time in step with its length (#2655 part 3; ADR-072 §3).
+# take time in step with its length (#2655 part 3; ADR-067 §6).
 #
 # Why: zb_reply_plain_v walked text one character at a time (in a UTF-8 locale
 # each index walks the text from its start), and _judge_reply_trim_v trimmed with

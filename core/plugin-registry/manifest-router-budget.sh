@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/plugin-registry/manifest-router-budget.sh — a plugin's own declared
-# router budget (ADR-017 §11, #1816).
+# router budget (ADR-003 §5, #1816).
 #
 # `timeout_s` and `max_turns` used to resolve only from the template,
 # so a stage's budget was a property of whichever flow ran it rather than of the
@@ -22,10 +22,10 @@ _ZBUILD_MANIFEST_ROUTER_BUDGET_LOADED=1
 # The knob set is closed and mirrors the template's: anything else under
 # `config.router` is a typo, and a typo'd budget is inert rather than merely
 # wrong — so validate_manifest refuses it.
-# #2439 (ADR-054 §6a): `retries` and `retry_on_exhaustion` are gone — a stage
+# #2439 (ADR-021 §4): `retries` and `retry_on_exhaustion` are gone — a stage
 # never repeats a model call; the template's per-stage `retry:` is the one retry.
-# #2454 (ADR-017 §11): `effort` — how hard the model thinks (the CLI's --effort).
-# #2507 (ADR-017 §12): `tools` is gone — each call's tools are listed under the
+# #2454 (ADR-003 §5): `effort` — how hard the model thinks (the CLI's --effort).
+# #2507 (ADR-003 §3): `tools` is gone — each call's tools are listed under the
 # manifest's `calls:` (manifest-calls.sh).
 _ZBUILD_MANIFEST_ROUTER_KNOBS="timeout_s max_turns effort"
 
@@ -36,8 +36,8 @@ _ZBUILD_MANIFEST_ROUTER_KNOBS="timeout_s max_turns effort"
 # every knob of every manifest).
 _manifest_router_range_v() {
     case "$2" in
-        timeout_s) printf -v "$1" '%s' "1 3600" ;;   # ADR-017 (#455)
-        max_turns) printf -v "$1" '%s' "0 200" ;;    # ADR-018 (#466); 0 = omit --max-turns (#762)
+        timeout_s) printf -v "$1" '%s' "1 3600" ;;   # ADR-003 (#455)
+        max_turns) printf -v "$1" '%s' "0 200" ;;    # ADR-027 (#466); 0 = omit --max-turns (#762)
         *)         printf -v "$1" '%s' "" ;;
     esac
 }

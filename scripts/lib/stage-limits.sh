@@ -3,7 +3,7 @@
 #
 # One copy, two readers: the router enforces these numbers on every call
 # (core/router/route.sh) and the engine states them to the stage in its rules
-# (scripts/lib/stage-prompt.sh, ADR-067 §8). A stage told a different budget
+# (scripts/lib/stage-prompt.sh, ADR-067 §2). A stage told a different budget
 # from the one it is killed at works until it is killed.
 #
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
@@ -15,14 +15,14 @@ if ! declare -F manifest_router_knob >/dev/null 2>&1; then
     source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/core/plugin-registry/manifest-router-budget.sh" 2>/dev/null || true
 fi
 
-# _zb_sl_stage_file_v <var> — the stage file of the stage being run (ADR-078).
+# _zb_sl_stage_file_v <var> — the stage file of the stage being run (ADR-054).
 _zb_sl_stage_file_v() {
     declare -F zb_stage_file_v >/dev/null 2>&1 \
         || source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/item-ids.sh"
     zb_stage_file_v "$1"
 }
 
-# ─── _route_manifest_knob <knob> — ADR-017 §11 (#1816) manifest layer ───────
+# ─── _route_manifest_knob <knob> — ADR-003 §5 (#1816) manifest layer ───────
 # The dispatched plugin's OWN declared default, read from its manifest via the
 # dispatch identity the engine exports at plugin_hook_call (ZBUILD_PLUGIN_DIR,
 # ADR-054 §3 / #1862). Empty whenever there is no dispatch, no manifest, no
@@ -50,8 +50,8 @@ _route_manifest_knob() {
 }
 
 # ─── _route_stage_tools_v <kind_var> <judge_words_var> [manifest] — #2507 ───
-# What a stage's calls may do, from its manifest's `calls:` (ADR-017 §12), for
-# the rules it is given (ADR-067 §8): <kind> is `none` when its own call (main)
+# What a stage's calls may do, from its manifest's `calls:` (ADR-003 §3), for
+# the rules it is given (ADR-067 §2): <kind> is `none` when its own call (main)
 # has no tools, `judge` when that call can change no file, else `build`; a
 # manifest that lists no calls is `build`. <judge_words> are the words of its
 # judging call — the first that can change no file — empty when it has none.
@@ -95,7 +95,7 @@ _route_tools_said_v() {
     done
 }
 
-# ─── _route_manifest_effort_v <var> [manifest] — #2454 (ADR-017 §11) ────────
+# ─── _route_manifest_effort_v <var> [manifest] — #2454 (ADR-003 §5) ────────
 # How hard the model thinks on the plugin's calls: its `config.router.effort`,
 # else medium. Every call passes it, so no call runs at a default nobody chose.
 _ZB_ROUTE_EFFORT_DEFAULT="medium"
@@ -112,7 +112,7 @@ _route_manifest_effort_v() {
     return 0
 }
 
-# ─── _route_resolve_knob — ADR-017 (#455) precedence chokepoint ──────────────
+# ─── _route_resolve_knob — ADR-003 (#455) precedence chokepoint ──────────────
 # Generic helper: future knobs (tier_default, budget_usd, model_override) reuse
 # this. Accessor returns per-stage value or empty; env_var supplies session-wide
 # fallback; manifest_knob (#1816) names the plugin's own declared default; the
@@ -175,7 +175,7 @@ _route_template_knob_v() {
 }
 
 # zb_call_limits_v <secs_var> <turns_var> [stage] — the time and turn limits of
-# the stage's model calls (#2584, ADR-018): the one record plugin_hook_call
+# the stage's model calls (#2584, ADR-027): the one record plugin_hook_call
 # resolves for the dispatch (ZBUILD_CALL_LIMITS="<stage> <secs> <turns>"), which
 # the call, the prompt's budget line and the time-up warning all read; outside
 # a dispatch of that stage, resolved here.
@@ -198,8 +198,8 @@ zb_call_limits_v() {
 
 # zb_call_limits_turns_override <turns> — a stage that sets its own calls' turn
 # limit sets it in the one record, before its prompt is composed (review of
-# #2584, ADR-018): the call, the prompt's budget line and the time-up warning
-# then all say it. 1..200 only (ADR-018 Amendment N: 0 comes from config); rc 2
+# #2584, ADR-027): the call, the prompt's budget line and the time-up warning
+# then all say it. 1..200 only (ADR-027 Amendment N: 0 comes from config); rc 2
 # otherwise. Outside a stage the record's stage is "-".
 zb_call_limits_turns_override() {
     local t="${1:-}" s="" o=""
@@ -238,10 +238,10 @@ _route_resolve_timeout() {
         router.timeout.override_ignored timeout_s
 }
 
-# ADR-018 (#466): per-stage router.max_turns > $ZBUILD_ROUTER_MAX_TURNS > the
+# ADR-027 (#466): per-stage router.max_turns > $ZBUILD_ROUTER_MAX_TURNS > the
 # plugin's own > 0. #2458: 0 — no limit — when nothing sets one; the old 25
 # silently capped every stage that named none.
-# ADR-029 G3 (#812): when the cycle orchestrator detects a router timeout for
+# ADR-021 G3 (#812): when the cycle orchestrator detects a router timeout for
 # this stage, it sets ZBUILD_ROUTER_MAX_TURNS_OVERRIDE so the next dispatch
 # of the same stage uses an escalated budget (+50%, capped at 2× base). The
 # override wins over the per-stage template AND the env knob because that's
@@ -256,7 +256,7 @@ _route_resolve_max_turns() {
         router.max_turns.override_ignored max_turns
 }
 
-# ADR-018 Amendment N (#762): when max_turns resolves to the 0 sentinel,
+# ADR-027 Amendment N (#762): when max_turns resolves to the 0 sentinel,
 # classify which source set it (template > env > manifest > default) for
 # telemetry. Emits `template`, `env`, `manifest` (#1816), or `default` (#2458:
 # the default is 0, so a stage that sets nothing is `default`).
@@ -280,7 +280,7 @@ _route_classify_max_turns_source() {
     fi
 }
 
-# ADR-054 §11 (#1944): per-run wall-clock limit.
+# ADR-021 §5 (#1944): per-run wall-clock limit.
 # Priority: template max_run_s > ZBUILD_MAX_RUN_S > 20700 s default.
 # A non-integer or non-positive value in either source is refused (rc=1).
 # Result written to global _RUNNER_MAX_RUN_S.
@@ -317,7 +317,7 @@ _runner_resolve_run_limit_s() {
     return 0
 }
 
-# ─── zb_call_grace_s_v <var> — #2517 (ADR-063) ──────────────────────────────
+# ─── zb_call_grace_s_v <var> — #2517 (ADR-021) ──────────────────────────────
 # How long a model call may run past its time limit to write its notes and give
 # its final reply before it is killed: ZBUILD_CALL_GRACE_S, else 5 minutes. The
 # engine cannot tell a call that is stuck from one still thinking: a call still

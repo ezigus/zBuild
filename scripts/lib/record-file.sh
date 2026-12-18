@@ -280,7 +280,7 @@ _zb_rec_update() {
         [[ -s "$_file" ]] || { _zb_rec_broken "$_file" "it is empty"; return 2; }
         _in="$_file"; _absent=false
     fi
-    # #2754 (ADR-068 §8): a verdict older than the stage's latest dispatch is an
+    # #2754 (ADR-067 §1): a verdict older than the stage's latest dispatch is an
     # earlier try's; this write leaves it out, so a try that dies before its own
     # verdict is never read as that try's. The mark is the engine's
     # (stage_dispatch_mark), beside the artifacts, keyed by the stage.
@@ -446,7 +446,7 @@ zb_rec_keep_kinds() {
 }
 
 # The view and messages, and the checks, live beside this file (each kept under
-# 500 lines, ADR-076); they use the shapes and helpers above.
+# 500 lines, ADR-065); they use the shapes and helpers above.
 # shellcheck source=./record-view.sh
 source "$_ZB_REC_DIR/record-view.sh"
 # shellcheck source=./record-check.sh

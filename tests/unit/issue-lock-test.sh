@@ -118,7 +118,7 @@ else
 fi
 
 # ─── [SPEC-4][guard] the key becomes a filename, so it is sanitised ────────
-# ADR-059 §5 will key --goal runs by a hash, but the path must be safe for any
+# ADR-059 §1 will key --goal runs by a hash, but the path must be safe for any
 # key a caller passes today.
 print_test_section "[SPEC-4][guard] a hostile key cannot traverse"
 

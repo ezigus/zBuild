@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/record-entries-test.sh — what a finding is about (audit D5/F22,
 # A2; ADR-077 amendment 2026-12-11); split from record-file-test.sh to keep each
-# file under 500 lines (ADR-076).
+# file under 500 lines (ADR-065).
 #
 # F10 [change] (audit A2, 2026-12-11) a finding is about one record: about
 #             holds its id, fix the one kind that must change (a kind of the

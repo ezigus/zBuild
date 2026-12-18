@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/unclear-questions-shown-test.sh — a requirement design did not
-# understand is asked, not guessed in silence (#2508, ADR-064 §4, ADR-040).
+# understand is asked, not guessed in silence (#2508, ADR-064 §3, ADR-069).
 #
 # Why: #1805 run 42556446368 — whether `--from-stage` needs `--resume` was not
 # in the issue. Design never said it had to decide, and issue-acceptance read
@@ -11,11 +11,11 @@
 # Q2 [code] the live run-status comment shows each question while the run is
 #           still running (#2680: read from the stages' question records —
 #           Q2–Q5 and Q8 read them there, never from a copy in a result)
-# Q3 [code] (ADR-068 §8) the report of a failed run shows each question: the end-of-run
+# Q3 [code] (ADR-067 §1) the report of a failed run shows each question: the end-of-run
 #           banner and the issue's completion comment
-# Q4 [code] the PR description shows each question (ADR-040)
+# Q4 [code] the PR description shows each question (ADR-069)
 # Q5 [code] with no question, none of them has a questions section
-# Q8 [change] (#2571, ADR-069 §12; #2680) every stage's open questions are
+# Q8 [change] (#2571, ADR-069 §3; #2680) every stage's open questions are
 #            shown, not only design's: a question finding in a stage's records
 #            (written with the record library) reaches the run-status comment,
 #            the failed run's report and the PR description, under the stage's
@@ -128,8 +128,8 @@ assert_contains "[Q3] the completion comment shows each question" "$(_shown "$_c
 assert_contains "[Q3] ...escaped for GitHub" "$_c" "DSASKQ\\-1"
 
 print_test_section "Q4: the PR description"
-# shellcheck source=../../plugins/tool/pr-open/plugin.sh
-source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh" >/dev/null 2>&1
+# shellcheck source=../../plugins/tool/pr-delivery/lib/open.sh
+source "$REPO_ROOT/plugins/tool/pr-delivery/lib/open.sh" >/dev/null 2>&1
 _qmd="$(zb_unclear_records_markdown "$S/artifacts/design-output.json")"
 _pb="$(_pr_open_compose_body 2508 "" pass "src/x.sh" "" false "" "$_qmd")"
 assert_contains "[Q4] the PR description shows each question" "$(_shown "$_pb")" "$DQMD"

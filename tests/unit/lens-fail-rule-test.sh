@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/lens-fail-rule-test.sh — the template defines a lens's fail rule
-# (#2368 part 3, ADR-040).
+# (#2368 part 3, ADR-069).
 #
 # Why: when a lens fails was written into review-lens's code ("a high or
 # critical problem the change introduced"). What makes a stage fail is the
@@ -36,7 +36,7 @@ source "$REPO_ROOT/core/plugin-registry/registry.sh"
 # shellcheck source=../../plugins/agent/review-lens/plugin.sh
 source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
 ART="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ART"
-# #2464 (ADR-072 §3): each finding quotes the change.
+# #2464 (ADR-067 §6): each finding quotes the change.
 printf 'diff --git a/a.sh b/a.sh\n+x=1\n' > "$ART/diff.patch"; printf 'scope: all\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 zb_test_change_record "$ART" > /dev/null
 _lens() {  # <fail_on> <findings json> — prints the lens's outcome
@@ -52,7 +52,7 @@ _high='[{"accepted_if":"the change no longer does this","trigger":"a caller pass
 assert_eq "[F2] fail_on medium: a medium problem the change introduced fails" "fail" "$(_lens "medium" "$_med")"
 assert_eq "[F2] fail_on critical: a high problem passes" "pass" "$(_lens "critical" "$_high")"
 assert_eq "[F2] fail_on high: a high problem the change did NOT introduce passes" "pass" "$(_lens "high critical" "$_high_old")"
-# ADR-040 (#2368 part 3): a lens with no list never fails (review on PR #2392).
+# ADR-069 (#2368 part 3): a lens with no list never fails (review on PR #2392).
 assert_eq "[F2] no fail_on: a high problem the change introduced passes" "pass" "$(_lens "" "$_high")"
 
 print_test_section "F3: the shipped templates"

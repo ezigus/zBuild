@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# tests/integration/adr040-isolated-gate-test.sh — the ADR-040 §5 gate-reference
+# tests/integration/adr040-isolated-gate-test.sh — the ADR-021 §3 gate-reference
 # check is retired (amended 2026-10-12).
 #
 # #2040 let a model-judged stage gate only when it DECLARED an input produced
-# outside its own cycle — its "standard". Declared inputs are retired (ADR-055
+# outside its own cycle — its "standard". Declared inputs are retired (ADR-067
 # §1, amended 2026-10-12): every stage gets every stage's latest output under
-# Previous work (ADR-068 §8), so a stage's standard is no longer declared
+# Previous work (ADR-067 §1), so a stage's standard is no longer declared
 # anywhere for pre-flight to read. Which stages may gate is the template's
-# `gate:` choice (ADR-040 §5 as amended); pre-flight still checks the
+# `gate:` choice (ADR-021 §3 as amended); pre-flight still checks the
 # aggregator wiring.
 #
 #   SPEC-1 [change]: a model-judged convergence:gate member of its cycle is
@@ -31,7 +31,7 @@ source "$REPO_ROOT/core/plugin-registry/registry.sh" 2>/dev/null || true
 # shellcheck source=../../core/pipeline/contract-validator.sh
 source "$REPO_ROOT/core/pipeline/contract-validator.sh"
 
-print_test_header "ADR-040 §5: the gate-reference check is retired; aggregator wiring is still checked"
+print_test_header "ADR-021 §3: the gate-reference check is retired; aggregator wiring is still checked"
 setup_test_env "adr040-isolated-gate"
 _test_cleanup_hook() { cleanup_test_env; }
 
@@ -49,7 +49,7 @@ write_fx() {
         printf 'provides:\n  role: %s\n  output: 1\n' "${id//-/_}"
         printf 'outputs:\n  - id: %s\n    path: ${artifact_dir}/%s.json\n' "$out" "$out"
         printf '    type: %s.json@1\n    format: json\n    required: true\n    primary: true\n' "$out"
-        # ADR-055 §9 (#2000): every stage-bound plugin declares exactly one.
+        # ADR-067 §8 (#2000): every stage-bound plugin declares exactly one.
         printf -- '  - id: %s_summary\n    path: ${artifact_dir}/%s-summary.md\n' "$out" "$out"
         printf '    type: %s-summary.md@1\n    format: markdown\n    required: true\n    summary: true\n' "$out"
     } > "$d/manifest.yaml"

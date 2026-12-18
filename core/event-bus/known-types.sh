@@ -3,7 +3,7 @@
 # ║  event-bus — the known-type set, composed from engine config + manifests  ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 #
-# ADR-001 §"Declared events" (#1717). `config/event-schema.json` used to
+# ADR-054 §"Declared events" (#1717). `config/event-schema.json` used to
 # enumerate every plugin's events, so a plugin could not register an event it
 # emits without editing a file in the engine's config/ directory. It now holds
 # only the engine's own namespaces; a plugin declares its events in its own

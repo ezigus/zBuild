@@ -32,7 +32,7 @@ setup_test_env "design-wiring-guidance"
 # Source the design plugin so real route.sh / redaction get loaded, then override.
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=design
 
 # Override budget resolvers with known sentinel values so the assertions can be

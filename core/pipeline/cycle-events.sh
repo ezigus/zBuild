@@ -34,7 +34,7 @@ _cycle_emit_member_dispatch_start() {
         2>/dev/null || true
 }
 
-# #1822 (ADR-054 §6): the dispatch event carries the resolved `disposition` and the
+# #1822 (ADR-054 §5): the dispatch event carries the resolved `disposition` and the
 # engine's response to it, so an operator can see WHY a stage was treated as
 # recoverable — or why it was not — without inferring it from an rc.
 #
@@ -60,7 +60,7 @@ _cycle_emit_member_dispatch_complete() {
         "disposition=$_disp" "disposition_response=$_disp_resp" \
         2>/dev/null || true
 
-    # ADR-050 (#1878): a cycle member is a stage boundary, and this is the single
+    # ADR-021 (#1878): a cycle member is a stage boundary, and this is the single
     # funnel every member completion passes through. The snapshot used to live
     # only on the LEAF path in runner.sh, so `design`, `build` and `test` — most
     # of a real run's output under simple.yaml — were never persisted at all.
@@ -77,7 +77,7 @@ _cycle_emit_member_dispatch_complete() {
 
 # ─── Trap composition (silent-failure findings #5, #6) ───────────────────────
 # Cycle owns ONLY INT/TERM. Runner owns EXIT. On signal: record the abort word
-# (ADR-025 — the next dispatch boundary sees it), emit cycle.aborted, clear
+# (ADR-021 — the next dispatch boundary sees it), emit cycle.aborted, clear
 # traps. Must be re-installed after each stage dispatch because
 # route.sh::_route_loop_install_traps clobbers without saving.
 _cycle_install_traps() {
@@ -108,7 +108,7 @@ _cycle_on_signal() {
 }
 
 # ─── _cycle_member_is_blocking <stage_id> ────────────────────────────────────
-# ADR-013 blocking table (CQ-3 / issue #863). Reads the template-parsed
+# ADR-027 blocking table (CQ-3 / issue #863). Reads the template-parsed
 # _TPL_STAGE_BLOCKING_<safe_id> export set by template.sh from the `blocking:`
 # YAML attribute. Returns 0 when the member halts the cycle on failure.
 _cycle_member_is_blocking() {

@@ -21,7 +21,7 @@
 # RS4 [change] the status comment's process works it out once, before its loop
 # RS5 [change] ...writing no event into the file it watches; with no template
 #              to read, its log says it cannot work them out
-# RS6 [change] a map's stages count each by its own id (#2679 R5; ADR-078: a
+# RS6 [change] a map's stages count each by its own id (#2679 R5; ADR-054: a
 #              map lists stages), and each lens's own prefix names its own lens
 #              stage, where its findings' answers go (#2679 R3)
 # RS7 [change] a delivery run judges the records of the run that built the
@@ -77,7 +77,7 @@ assert_eq "[RS1] every kind a stage sees, kinds in name order" "finding:judge re
 
 # ── RS6 (#2679 R5) ───────────────────────────────────────────────────────────
 # A map is a mechanism: it lists stages, and each is counted by its own id once
-# it sees a kind (ADR-078).
+# it sees a kind (ADR-054).
 _pm="$TEST_TEMP_DIR/map-plugins"; mkdir -p "$_pm/agent/lensy"
 printf 'id: lensy\nkind: agent\nrecords:\n  sees: [change]\n' > "$_pm/agent/lensy/manifest.yaml"
 zb_test_stage_of "$_pm/agent/lensy/manifest.yaml"
@@ -123,7 +123,9 @@ assert_eq "[RS4] the status comment works it out once, before its loop" "change:
     "$(_rsc "$TEST_TEMP_DIR/sd4" "$REPO_ROOT/config/templates/simple.yaml")"
 
 # ── RS5 ──────────────────────────────────────────────────────────────────────
-_rsc "$TEST_TEMP_DIR/sd5" "$REPO_ROOT/config/templates/clean.yaml" > /dev/null
+# A template naming a stage that has no stage file.
+printf 'id: nofile\nname: No stage file\nstages:\n  - no-such-stage\n' > "$TEST_TEMP_DIR/nofile.yaml"
+_rsc "$TEST_TEMP_DIR/sd5" "$TEST_TEMP_DIR/nofile.yaml" > /dev/null
 assert_eq "[RS5] loading the template writes no event into the file the status comment watches (ADR-064 §2)" "" \
     "$(grep -o '"type":"[a-z_.]*"' "$TEST_TEMP_DIR/sd5/events.jsonl" 2>/dev/null)"
 assert_eq "[RS5] no template to read: nothing kept, and its log says why" "unset|yes" \

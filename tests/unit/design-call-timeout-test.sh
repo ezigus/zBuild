@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Tests: design's one model call runs out of time, or dies (#945, #2186,
-# ADR-068 §8 amended).
+# ADR-067 §1 amended).
 #
-# design makes ONE route_to_model call per run (ADR-068 §8). The call returns
+# design makes ONE route_to_model call per run (ADR-067 §1). The call returns
 # rc=124 when its time runs out (core/router/route.sh, the verbatim-124 path)
 # and rc=137 when it is killed. What design does next depends only on what the
 # call left in its reply file (#2186: never a fabricated design; #2678: design's
@@ -35,7 +35,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "design: its one model call runs out of time or dies (ADR-068 §8)"
+print_test_header "design: its one model call runs out of time or dies (ADR-067 §1)"
 setup_test_env "design-call-timeout"
 
 # ─── Mock setup ──────────────────────────────────────────────────────────────
@@ -49,7 +49,7 @@ export ZBUILD_RUN_ID="design-call-timeout" ZBUILD_STAGE_TRY=1
 # override with mocks.
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=design
 
 # _MOCK_ROUTER_RC: what the call returns (124 = out of time, 137 = killed).

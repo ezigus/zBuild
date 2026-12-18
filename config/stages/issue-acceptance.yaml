@@ -1,42 +1,28 @@
-# config/stages/issue-acceptance.yaml — the issue-acceptance stage (ADR-078): what it is, sees and
+# config/stages/issue-acceptance.yaml — the issue-acceptance stage (ADR-054): what it is, sees and
 # makes. The code it runs is the issue-acceptance plugin (runs:).
 id: issue-acceptance
 runs: issue-acceptance
-# #2482 (ADR-001): the ids this stage writes start with it.
+# #2482 (ADR-054): the ids this stage writes start with it.
 id_prefix: IA
-# ADR-071: the topics of earlier stages' output its prompt's Previous work holds.
+# ADR-068: the topics of earlier stages' output its prompt's Previous work holds.
 takes:
   - topic: ask
     for: "the issue's requirements, to judge the change against"
   - topic: change
     for: "the change to judge"
-  # #2569 (ADR-071 §3): the tests and how they ran; it fixes no finding.
+  # #2569 (ADR-067 §1): the tests and how they ran; it fixes no finding.
   - topic: tests
     for: "the tests and how they ran, as evidence of what the change does"
-description: |
-  Judges the finished change against the ISSUE: every requirement the issue
-  states must be met by the diff, with the tests passing. Runs inside
-  build_test_cycle after the tests, so an unmet
-  requirement keeps the cycle from converging.
-  spec-coverage reads the issue once, before any code exists; every later
-  check judges the SPECs. A plan or design that narrows a requirement therefore
-  produces a run that is green all the way down and still not what was asked —
-  #1849 run 36238164552 shipped exactly that. This stage closes the loop at the
-  end, against the issue itself.
-  Its judgements are records (#2679, ADR-077): each requirement and limit it
-  is shown holds, or is a finding of its own about it by its id; every open
-  one is judged each run. A finding names the kind that must change, and
-  goes to the stage that creates it, who answers it.
-
+description: "Judges the finished change against every requirement and limit of the issue."
 config:
   tier_default: T2
 
-# ADR-017 §12 (#2507): every model call this stage makes, by name, with its
+# ADR-003 §3 (#2507): every model call this stage makes, by name, with its
 # tools in zbuild's words; the provider turns them into its own.
 # It judges: it reads the change, and changes nothing.
 calls:
   main: [read-files, read-git, web-search, subagents, read-github]
-# ADR-051 §2: the persona each call runs as — a call that judges work is
+# ADR-054 §8: the persona each call runs as — a call that judges work is
 # not run as the persona that wrote it.
 personas:
   main: product-owner
@@ -77,7 +63,7 @@ records:
         fields: [about, fix, quote, unchecked?]
 
 outputs:
-  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # #2754 (ADR-054 §5, ADR-077, ADR-054): the stage's one output file —
   # its verdict first, then its records. Its primary output.
   - id: issue_acceptance_output
     description: "whether the change meets each of the issue's requirements and limits; its findings are its records; then issue-acceptance's statuses on the requirements, and its findings: each requirement or limit not met, each part of the change no requirement asks for, each question about the issue's words"

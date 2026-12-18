@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # scripts/lib/stage-previous-work.sh — the Previous work block of the engine's
-# prompt contract (ADR-067 §8).
+# prompt contract (ADR-067 §2).
 #
 # Every stage receives the latest output of every stage that has run, its own
-# included, whichever try or run wrote it (ADR-068 §8, ADR-050 §9). Sourced by
+# included, whichever try or run wrote it (ADR-067 §1, ADR-021). Sourced by
 # scripts/lib/stage-prompt.sh, which defines the helpers used here
 # (_sp_unit, stage_notes_path, the _ZB_SP_* bounds).
 #
@@ -11,7 +11,7 @@
 
 [[ -n "${_ZBUILD_STAGE_PREVIOUS_WORK_LOADED:-}" ]] && return 0
 _ZBUILD_STAGE_PREVIOUS_WORK_LOADED=1
-# A stage's file and the plugin it runs (ADR-078).
+# A stage's file and the plugin it runs (ADR-054).
 # shellcheck source=/dev/null
 declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-index.sh"
 
@@ -67,7 +67,7 @@ _sp_no_output() {
 # (core/plugin-registry/attempt-archive.sh keeps a copy of every dispatch's
 # outputs). Prints its directory; nothing when there is none.
 # Newest is by the time the archive recorded (attempt.json `generated_at`), then
-# by iteration and attempt number (#2569, ADR-068 §8): an earlier run's round 3
+# by iteration and attempt number (#2569, ADR-067 §1): an earlier run's round 3
 # is older than this run's round 2, and a restored file's mtime is when it was
 # restored. #1764 run 44530053809 named iter-3-attempt-1 (11-17) over
 # iter-2-attempt-9 (11-19).
@@ -102,7 +102,7 @@ _sp_last_good_attempt() {
 # _sp_manifest_roles <manifest> <state_dir> — one line per output that plays a
 # role: "S<TAB>path" (summary: true), "E<TAB>path" (errors: true), "P<TAB>path"
 # (primary: true), "R<TAB>path" (required: true), for every output that
-# names a topic (ADR-071) "T<TAB>topic<TAB>id<TAB>path". Read once per manifest per run and kept under the run's
+# names a topic (ADR-068) "T<TAB>topic<TAB>id<TAB>path". Read once per manifest per run and kept under the run's
 # runtime/ folder: the block is written at every dispatch, each dispatch is its
 # own subshell, and the fork budget (ADR-065) counts every read.
 _sp_manifest_roles() { local _smr; _sp_manifest_roles_v _smr "$1" "$2"; printf '%s' "$_smr"; }
@@ -154,7 +154,7 @@ _sp_manifest_roles_v() {
 
 # _sp_takes_v <var> <manifest> — the topics the stage's `takes:` names, as
 # " ask change " (spaces around each), or "" when it declares none: a stage
-# with no takes: is shown every stage's output (ADR-071). Each take is
+# with no takes: is shown every stage's output (ADR-068). Each take is
 # `- topic: <word>` with its `for:` (#2428); only the topic is read here.
 _sp_takes_v() {
     local -n _stv="$1"
@@ -191,7 +191,7 @@ _stage_block_previous_work() {
     declare -F _zbuild_sanitize_for_llm >/dev/null 2>&1 \
         || source "$_ZBUILD_SP_ROOT/scripts/lib/test-output-sanitize.sh" 2>/dev/null || true
     _inputs_build_producer_index "$plugins_root" "$state_dir"
-    # ADR-071: what the stage takes. Each output's topic is checked against it.
+    # ADR-068: what the stage takes. Each output's topic is checked against it.
     local takes=""
     [[ -n "$self_manifest" ]] || _inputs_stage_manifest_v self_manifest "$stage" "$plugins_root" 2>/dev/null || true
     _sp_takes_v takes "$self_manifest"
@@ -238,7 +238,7 @@ _stage_block_previous_work() {
             outs[$k]+="$id "
             if [[ "$v" == *$'\x1f'* ]]; then
                 # #2480: a map group's output, one file a member — each is
-                # read for findings as a single file is (ADR-071 §2).
+                # read for findings as a single file is (ADR-067 §1).
                 outtext[$id]="- $id:"$'\n'; outpath[$id]=""
                 local m; while IFS= read -r m; do
                     [[ -n "$m" ]] || continue
@@ -263,12 +263,12 @@ _stage_block_previous_work() {
     [[ -n "$_pw_rec" ]] && printf 'Records:\nAnswer each record shown in full by its id, with an answer word its group names (each word'"'"'s meaning is under its kind above), giving your evidence for any answer that disputes it.\n\n%s\n\n' "$_pw_rec"
     [[ -n "$_pw_rec" && -n "${_ZB_SP_MARK_OWN:-}" ]] && printf '%s' "$_ZB_SP_OWN_END"
 
-    # #2575 (ADR-068 §8): what the stage is asked now, against what its notes
+    # #2575 (ADR-067 §1): what the stage is asked now, against what its notes
     # and its last output were written for.
     local _pw_sig="" _pw_np=""
     stage_notes_path_v _pw_np "$state_dir" "$stage"
     # A stage that makes no model call has no notes and reads no prompt:
-    # nothing to compare, and no record (its calls: list, ADR-017 §12).
+    # nothing to compare, and no record (its calls: list, ADR-003 §3).
     local _pw_calls=""
     declare -F manifest_calls_v >/dev/null 2>&1 \
         || source "$_ZBUILD_SP_ROOT/core/plugin-registry/manifest-calls.sh" 2>/dev/null || true
@@ -283,7 +283,7 @@ _stage_block_previous_work() {
     local listed t_topic t_id t_path
     local -A topic_of=()
     for s in "${order[@]}"; do
-        # Only a stage's own notes come back to it (ADR-067 §8); another
+        # Only a stage's own notes come back to it (ADR-067 §2); another
         # stage's notes are its working file, not its output.
         notes=""; cutoff=""
         if [[ "$s" == "$stage" ]]; then
@@ -298,7 +298,7 @@ _stage_block_previous_work() {
         summ=""; errp=""; res=""; req=""; roles=""; summs=(); prims=()
         topic_of=()
         [[ -n "$manifest" ]] && _sp_manifest_roles_v roles "$manifest" "$state_dir"
-        # ADR-071: an output is shown when the stage takes its topic (by id
+        # ADR-068: an output is shown when the stage takes its topic (by id
         # for the listed paths, by manifest path for the summary, the errors
         # and the result). With no takes:, everything is; a stage's own
         # output always is (#2681: no findings topic carries it back).
@@ -310,7 +310,7 @@ _stage_block_previous_work() {
         while IFS=$'\t' read -r k raw; do
             [[ "$k" == [SEP] ]] || { [[ "$k" == R ]] && req+="${raw##*/}"$'\n'; continue; }
             # #2480: a map group's primary result is one file a member, each
-            # read. #2556 (ADR-071 §2): its findings go by its own topic.
+            # read. #2556 (ADR-067 §1): its findings go by its own topic.
             if [[ "$k" == P && -z "$res_any" ]]; then
                 _sp_output_paths_v prims "$s" "$raw" "$state_dir"; res_any="${prims[0]:-}"
             fi
@@ -338,7 +338,7 @@ _stage_block_previous_work() {
         any=1
         verdict="${verdicts[$s]:-}"
         content=""; [[ -n "$res_any" && -r "$res_any" ]] && content="$(<"$res_any")"
-        # #2627 (ADR-068 §8): a stage run again reads its own latest try's
+        # #2627 (ADR-067 §1): a stage run again reads its own latest try's
         # outcome — the engine records a stage's verdict only when its last try
         # ends, so until then it is the one from the stage's earlier run.
         if [[ ( -z "$verdict" || ( "$s" == "$stage" && "${ZBUILD_STAGE_TRY:-1}" -gt 1 ) ) \

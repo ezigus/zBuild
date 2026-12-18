@@ -3,7 +3,7 @@
 # Part of: core/pipeline/template.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
-# _tpl_validate_stage_names — ADR-078 §3: a template names each stage once, by
+# _tpl_validate_stage_names — ADR-027 §2: a template names each stage once, by
 # a stage name. A name becomes part of variable names (_TPL_*_<stage>), so it
 # is checked before any is made; a stage listed twice (the flow, a map,
 # always_run) would take one place's settings over the other's.
@@ -118,9 +118,9 @@ _tpl_validate_cycles() {
 }
 
 # ADR-015 v3 (#440): validate tail_lines (integer 1..10000) and redact (true|false)
-# ADR-017 (#455): also validate router.timeout_s (integer 1..3600)
-# ADR-018 (#466): also validate router.max_turns (integer 1..200)
-# #2439 (ADR-054 §6a): router.max_iterations and router.retries are refused —
+# ADR-003 (#455): also validate router.timeout_s (integer 1..3600)
+# ADR-027 (#466): also validate router.max_turns (integer 1..200)
+# #2439 (ADR-021 §4): router.max_iterations and router.retries are refused —
 # a stage makes one model call per try, and `retry:` says how many tries.
 # Uses Bash 5+ namerefs for safer array-by-name passing (no eval indirection).
 _tpl_validate_io_knobs() {
@@ -159,7 +159,7 @@ _tpl_validate_io_knobs() {
             fi
         fi
         if [[ -n "$rmt" ]]; then
-            # ADR-018 Amendment N (#762): max_turns=0 is a sentinel meaning
+            # ADR-027 Amendment N (#762): max_turns=0 is a sentinel meaning
             # "omit --max-turns flag from claude argv". Negatives and >200
             # remain invalid.
             if ! [[ "$rmt" =~ ^[0-9]+$ ]] || [[ "$rmt" -gt 200 ]]; then

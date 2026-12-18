@@ -11,7 +11,7 @@
 # TERM first. Here each one's first step sends its own shell a TERM.
 #
 # H1 the cycle's handler runs once
-# (H2, the parallel group's handler, went with the group: ADR-078 §6)
+# (H2, the parallel group's handler, went with the group: ADR-021 §1)
 # H3 the model loop's handler runs once
 # H4 a stage's signal guard runs its callback once
 set -uo pipefail

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/detect/platforms.sh — Platform detection engine (issues #194, #195, #196, #197)
-# ADR-009 (platform-aware modularity)
+# ADR-011 (platform-aware modularity)
 # v2: manifest-based detect.signals, v2 config schema, conflict resolution.
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail here.
 

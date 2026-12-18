@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/acceptance-negctl-plugin-tests-test.sh — a change that touches only
-# test files is test-only, wherever the tests live (#2300, ADR-036).
+# test files is test-only, wherever the tests live (#2300, ADR-069).
 #
 # Why: the negative control skips with `no_prod_delta` when no production code
 # changed, because there is no old code to run the tests against. It counted a

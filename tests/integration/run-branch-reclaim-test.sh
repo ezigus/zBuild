@@ -15,7 +15,7 @@
 #         diagnostic, rather than pulling the tree out from under it
 #
 # Shape matches production deliberately: intake runs INSIDE the new run's own
-# worktree (ADR-052), not in the main checkout, so the collision and its repair
+# worktree (ADR-059), not in the main checkout, so the collision and its repair
 # are exercised from a linked worktree the way the engine does it.
 set -uo pipefail
 # Deliberately NOT `set -e`: assert_fail returns non-zero, which aborts under -e

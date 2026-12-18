@@ -2,7 +2,7 @@
 # Tests (#2187): the disposition vocabulary names the CAUSE; the engine maps each
 # word to an ACTION; the retry budget comes from the template, not the word.
 #
-# ADR-054 §6 amended: a word exists when a reader needs to tell the cause apart,
+# ADR-054 §5 amended: a word exists when a reader needs to tell the cause apart,
 # and many words may share one action. #1849 run 35949629759: every timeout was
 # reported `interrupted`, `broken` covered both zBuild defects and a model's bad
 # output, and `exhausted` mapped to `escalate`, which nothing implemented.
@@ -75,15 +75,15 @@ for _w in complete unusable throttled broken; do
     if disposition_unfinished "$_w" 2>/dev/null; then assert_fail "[SPEC-2] $_w is not unfinished work"
     else assert_pass "[SPEC-2] $_w is not unfinished work"; fi
 done
-# ADR-063 §4 (review on PR #2262): `unavailable` ends the run instead of being
+# ADR-021 §5 (review on PR #2262): `unavailable` ends the run instead of being
 # retried, so a cycle never gets to converge on that call's verdict. It is
 # therefore not an "unfinished" word — that list is for words the cycle retries.
 if disposition_unfinished unavailable 2>/dev/null; then
-    assert_fail "[ADR-063 §4] unavailable is not unfinished work (it is not retried)"
+    assert_fail "[ADR-021 §5] unavailable is not unfinished work (it is not retried)"
 else
-    assert_pass "[ADR-063 §4] unavailable is not unfinished work (it is not retried)"
+    assert_pass "[ADR-021 §5] unavailable is not unfinished work (it is not retried)"
 fi
-assert_eq "[ADR-063 §4] unavailable ends the run (halt_unavailable), so no cycle converges on it" \
+assert_eq "[ADR-021 §5] unavailable ends the run (halt_unavailable), so no cycle converges on it" \
     "halt_unavailable" "$(disposition_response unavailable 2>/dev/null || echo UNKNOWN)"
 
 # ─── SPEC-3 ──────────────────────────────────────────────────────────────────

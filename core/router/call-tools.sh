@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/router/call-tools.sh — the tools of the model call about to be made
-# (#2507, ADR-017 §12, ADR-003).
+# (#2507, ADR-003 §3, ADR-003).
 #
 # A stage's manifest lists every model call it makes, by name, with its tools in
 # zbuild's words (core/plugin-registry/manifest-calls.sh). The call is the
@@ -38,7 +38,7 @@ _ROUTE_GH_BIN="" _ROUTE_GH_SECRET_DIR=""
 _route_call_tools_prepare() {
     local call="${ZBUILD_ROUTE_CALL:-main}" sf="" p="${_ROUTE_PROVIDER:-anthropic}"
     local base="${ZBUILD_ROUTE_BASE_CODE:-}" repo="${ZBUILD_REPO_ROOT:-$PWD}"
-    # ADR-078: a stage's calls are in its stage file.
+    # ADR-054: a stage's calls are in its stage file.
     declare -F zb_stage_file_v >/dev/null 2>&1 || source "$_CALL_TOOLS_DIR/../../scripts/lib/item-ids.sh"
     zb_stage_file_v sf
     local key="$sf|$call|$p|$base|$repo|${_TPL_SOURCE_FILE:-}|${ZBUILD_STAGE_SCRATCH:-}"
@@ -98,7 +98,7 @@ _route_call_hook_flags() {
     return 0
 }
 
-# _route_call_gh_read — read-github's guard (#2584, ADR-017 §12): the shell
+# _route_call_gh_read — read-github's guard (#2584, ADR-003 §3): the shell
 # runs only zbuild-gh-get, found in _ROUTE_GH_BIN, which the call's PATH leads
 # with. The model's environment holds no GitHub token (_route_call_env): one
 # there is written into a folder of the stage's scratch only its owner opens,
@@ -131,7 +131,7 @@ _route_call_env() {
 
 # _route_call_refused <call> <reason> <why> — the refusal, said and recorded.
 _route_call_refused() {
-    error "router: refusing the model call '$1' of stage ${ZBUILD_CURRENT_STAGE:-<none>}: $3 (ADR-017 §12)"
+    error "router: refusing the model call '$1' of stage ${ZBUILD_CURRENT_STAGE:-<none>}: $3 (ADR-003 §3)"
     eb_emit_event "router.call.refused" "stage=${ZBUILD_CURRENT_STAGE:-}" "call=$1" "reason=$2" 2>/dev/null || true
 }
 
@@ -139,7 +139,7 @@ _route_call_refused() {
 # of each manifest whose provider (the one its tier names in <models_file>)
 # cannot supply one of its words, a "<stage> call <name>: <why>" line. Empty
 # when every word is supplied. Read by the shell: the run checks every stage
-# before it starts (ADR-017 §12), and starts no program for it (ADR-065 §6).
+# before it starts (ADR-003 §3), and starts no program for it (ADR-065 §3).
 route_calls_unsupported_v() {
     local -n _rcu="$1"; local models="$2"; shift 2
     _rcu=""

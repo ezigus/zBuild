@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/intake-requirements-model-test.sh — intake writes the issue's
 # requirement list with a model call, and a second model call checks it caught
-# everything (#2445, ADR-070 §1).
+# everything (#2445, ADR-069 §2).
 #
 # Why: intake took only the issue's checkbox lines. An issue that wrote its
 # requirements as a numbered list or as prose became one requirement — #2443's

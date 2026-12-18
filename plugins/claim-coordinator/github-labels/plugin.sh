@@ -152,7 +152,7 @@ _ccgl_refused() {
         "$issue" "$_CCGL_LABEL" "$issue" "$_CCGL_LABEL" >&2 || true
 }
 
-# ─── Concurrent claims (ADR-005 §5, #2534) ───────────────────────────────────
+# ─── Concurrent claims (ADR-005 §4, #2534) ───────────────────────────────────
 # Two runs that read the issue at once both add the label. So after adding it a
 # claim posts its holder record, a comment "concurrent claim by `<holder>`", and
 # reads every such note back once: the note GitHub timed first (then the lower
@@ -310,7 +310,7 @@ claim_coordinator_claim() {
         printf '{"acquired": true}\n'
         return 0
     fi
-    # gh: the first of two claims made at once wins (ADR-005 §5).
+    # gh: the first of two claims made at once wins (ADR-005 §4).
     _ccgl_slug || { printf '{"acquired": true}\n'; return 0; }
     local holder="" note_id="" note_at="" winner="" first_id="" mine="" window=0 since=0
     _ccgl_self_holder_v holder
@@ -358,7 +358,7 @@ claim_coordinator_release() {
     local rc=0
     _ccgl_remove_label "$issue" "$_CCGL_LABEL" || rc=$?
     # The run's claim note goes too, so a claim made soon after never counts it
-    # (ADR-005 §5). One that stays is said; the release stands.
+    # (ADR-005 §4). One that stays is said; the release stands.
     [[ "${ZBUILD_CLAIM_BACKEND:-gh}" == gh ]] && _ccgl_slug && _ccgl_race_notes_remove "$issue"
     [[ "$rc" -eq 0 ]] && return 0
     printf 'claim-coordinator: could not remove %s from issue #%s — remove the %s label by hand, or the next run of the issue is refused.\n' \

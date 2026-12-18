@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unit (ADR-065 §1): the process census runs on any command, not only the
+# Unit (ADR-065 §3): the process census runs on any command, not only the
 # budget's mocked run.
 #
 # The budget (tests/e2e/fork-budget-test.sh) counts one mocked pipeline run:
@@ -42,7 +42,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "fork census: count the programs any command starts (ADR-065 §1)"
+print_test_header "fork census: count the programs any command starts (ADR-065 §3)"
 setup_test_env "fork-census"
 
 CENSUS="$REPO_ROOT/tests/lib/fork-census.sh"

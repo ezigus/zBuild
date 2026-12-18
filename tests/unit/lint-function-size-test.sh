@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tests/unit/lint-function-size-test.sh — a function stays short (#2743, ADR-076 §5).
+# tests/unit/lint-function-size-test.sh — a function stays short (#2743, ADR-065 §6).
 #
 # A bash function in the engine's code (core/, scripts/, plugins/ outside their
 # tests, and scripts/zbuild) longer than 250 lines fails the lint, unless the
@@ -27,6 +27,8 @@
 # FS11 [change] a brace on the line after the name is read; a function whose
 #              end the lint cannot find fails it, named — never goes unmeasured
 # FS12 [change] code after the opening brace, and any name bash accepts, are read
+# FS13 [change] a listed file the branch moves (git sees a rename) keeps its
+#              entry under its new path; its count still may not rise
 # FS8 [change] npm run lint and the CI lint job run it (and so judge the real
 #              code and list)
 set -uo pipefail
@@ -36,7 +38,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "a function stays short (#2743, ADR-076 §5)"
+print_test_header "a function stays short (#2743, ADR-065 §6)"
 setup_test_env "lint-function-size"
 
 LINT="$REPO_ROOT/scripts/lib/lint-function-size.sh"
@@ -117,6 +119,14 @@ _repo fs5; _fn "$R/core/new.sh" added 260; printf '262|core/new.sh|added\n' >> "
 assert_contains "[FS5] an entry the branch adds fails" "$out" "core/new.sh|added was added"
 _repo fs5b; printf '%s\n' '# shrink only' '310|core/big.sh|big' > "$R/$LIST"; _commit; _lint
 assert_contains "[FS5] a count the branch raises fails" "$out" "big's count rose from 300 to 310"
+
+# ── FS13 ─────────────────────────────────────────────────────────────────────
+_repo fs13; mkdir -p "$R/plugins/tool"; git -C "$R" mv core/big.sh plugins/tool/big.sh
+printf '%s\n' '# shrink only' '300|plugins/tool/big.sh|big' > "$R/$LIST"; _commit; _lint
+assert_eq "[FS13] a moved listed file keeps its entry" "0" "$rc"
+_repo fs13b; mkdir -p "$R/plugins/tool"; git -C "$R" mv core/big.sh plugins/tool/big.sh
+printf '%s\n' '# shrink only' '310|plugins/tool/big.sh|big' > "$R/$LIST"; _commit; _lint
+assert_contains "[FS13] ...but its count still may not rise" "$out" "big's count rose from 300 to 310"
 
 # ── FS6 ──────────────────────────────────────────────────────────────────────
 _repo fs6

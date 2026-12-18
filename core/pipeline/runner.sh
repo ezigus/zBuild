@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/runner.sh — Pipeline orchestrator (issue #83, #208, #222, #225)
-# ADR-001 (plugin contract), ADR-006 (resume contract), ADR-009 (platform-aware modularity),
+# ADR-054 (plugin contract), ADR-021 (resume contract), ADR-011 (platform-aware modularity),
 # ADR-011 (pluggable orch backend)
 set -euo pipefail
 
@@ -16,7 +16,7 @@ source "$_ZBUILD_ROOT/scripts/lib/vision.sh"
 # proc-group.sh supplies zbuild_pg_kill for the always-run watchdog (#1801).
 # shellcheck source=../../scripts/lib/proc-group.sh
 source "$_ZBUILD_ROOT/scripts/lib/proc-group.sh"
-# ADR-025 (Wave 15-B #684) abort-propagation helpers — sourced before any
+# ADR-021 (Wave 15-B #684) abort-propagation helpers — sourced before any
 # dispatch site can call them; idempotent source guard inside.
 source "$_ZBUILD_ROOT/scripts/lib/abort-propagation.sh"
 # #796 / ADR-021 v3 R1: pipeline final status helper honoring on_max=continue.
@@ -78,7 +78,7 @@ if [[ "${_ZBUILD_ORCH_BACKEND_DISPOSITION:-}" == "misconfigured" ]]; then
     echo "runner: orchestrator backend misconfigured: ${_ZBUILD_ORCH_BACKEND_ALIAS:-unknown}" >&2
     exit 1
 fi
-# Strategy modules (ADR-009 §fanout/sequential/composite, issue #222; map ADR-047)
+# Strategy modules (ADR-011 §fanout/sequential/composite, issue #222; map ADR-054)
 source "$_ZBUILD_ROOT/core/pipeline/strategies/fanout.sh"
 source "$_ZBUILD_ROOT/core/pipeline/strategies/sequential.sh"
 source "$_ZBUILD_ROOT/core/pipeline/strategies/composite.sh"
@@ -87,16 +87,16 @@ source "$_ZBUILD_ROOT/core/pipeline/strategies/map.sh"
 # CLAUDE.md 500-line cap.
 source "$_ZBUILD_ROOT/core/pipeline/dispatch.sh"
 source "$_ZBUILD_ROOT/core/pipeline/state_helpers.sh"
-# ADR-020 (#496) pre-flight inter-stage data contract validator.
+# ADR-077 (#496) pre-flight inter-stage data contract validator.
 source "$_ZBUILD_ROOT/core/pipeline/contract-validator.sh"
-# #507 verdict-driven stage-complete indicator (ADR-019 / ADR-020 amendment).
+# #507 verdict-driven stage-complete indicator (ADR-068 / ADR-077 amendment).
 source "$_ZBUILD_ROOT/core/pipeline/verdict.sh"
-# ADR-055 §1 / ADR-054 §2 (#1826): the runtime half of the input contract —
+# ADR-067 §1 / ADR-054 §3 (#1826): the runtime half of the input contract —
 # declared inputs become resolved paths and are handed to `run`. Every behaviour
 # it adds is unconditional as of #1825; sourced unconditionally
 # because _runner_validate_startup_preflight delegates its renderer here.
 source "$_ZBUILD_ROOT/core/pipeline/input-resolve.sh"
-# #2152 (ADR-065 §3): fill the input-resolve maps HERE, in this shell. Every
+# #2152 (ADR-065 §5): fill the input-resolve maps HERE, in this shell. Every
 # reader runs `_inputs_stage_manifest` inside a `$( )`; without this fill each
 # of the ~40 reads per run rescanned every manifest (2,255 awks on a mocked run).
 if declare -F _inputs_scan_manifests >/dev/null 2>&1; then
@@ -111,11 +111,11 @@ source "$_ZBUILD_ROOT/core/pipeline/dispatch-rc.sh"
 source "$_ZBUILD_ROOT/scripts/lib/router-rc-classify.sh"
 # ADR-021 (#512) outer-cycle orchestrator (F1, flag-gated by ZBUILD_CYCLES_ENABLED).
 source "$_ZBUILD_ROOT/core/pipeline/cycle-orchestrator.sh"
-# ADR-050 (#1581) prior-work reuse: generic, stage-agnostic artifact persistence
+# ADR-021 (#1581) prior-work reuse: generic, stage-agnostic artifact persistence
 # to the state branch (zbuild/state/issue-<N>). The runner restores prior artifacts
 # once at startup and snapshots at each stage boundary; it names no stage.
 source "$_ZBUILD_ROOT/core/state/artifact-persist.sh"
-# ADR-052 (#1640): the per-run worktree is engine-owned run infrastructure, so
+# ADR-059 (#1640): the per-run worktree is engine-owned run infrastructure, so
 # the runner — not any plugin — acquires it before the first stage dispatches.
 # shellcheck source=../../scripts/lib/worktree.sh
 source "$_ZBUILD_ROOT/scripts/lib/worktree.sh"
@@ -124,7 +124,7 @@ source "$_ZBUILD_ROOT/scripts/lib/worktree.sh"
 source "$_ZBUILD_ROOT/scripts/lib/run-branch.sh"
 # shellcheck source=../../scripts/lib/run-branch-setup.sh
 source "$_ZBUILD_ROOT/scripts/lib/run-branch-setup.sh"
-# ADR-054 §11 (#1944): run-level wall-clock limit resolver lives in stage-limits.sh
+# ADR-021 §5 (#1944): run-level wall-clock limit resolver lives in stage-limits.sh
 # alongside all other limit-resolution functions.
 # shellcheck source=../../scripts/lib/stage-limits.sh
 source "$_ZBUILD_ROOT/scripts/lib/stage-limits.sh"
@@ -132,7 +132,7 @@ source "$_ZBUILD_ROOT/scripts/lib/stage-limits.sh"
 source "$_ZBUILD_ROOT/scripts/lib/item-ids.sh"   # zb_id_prefixes_check (#2482)
 
 # Groups of this file's functions live in the files below, moved whole (no behaviour
-# change, 2026-12-13) so each file stays under 500 lines (ADR-076).
+# change, 2026-12-13) so each file stays under 500 lines (ADR-065).
 # shellcheck source=./runner-halts.sh
 source "$_RUNNER_DIR/runner-halts.sh"
 # shellcheck source=./runner-report.sh
@@ -155,7 +155,7 @@ source "$_RUNNER_DIR/runner-worktree.sh"
 
 # Globals (not local) so EXIT trap can read them after main() returns.
 _runner_run_id="" _runner_issue="" _runner_ended=false _runner_state_file=""
-# ADR-054 §11 (#1944): run-level watchdog globals — PID of the watchdog background
+# ADR-021 §5 (#1944): run-level watchdog globals — PID of the watchdog background
 # subshell (killed by the EXIT trap on clean exit) and the resolved limit in seconds.
 _RUNNER_WATCHDOG_PID=""
 _RUNNER_MAX_RUN_S=""
@@ -255,7 +255,7 @@ main() {
         # final pipeline_status write below reflects unconverged outcomes as
         # `failed` instead of silently overwriting them with `complete`.
         # rc 1 (max_iterations) → cycle continued to review;
-        # ADR-019 fail-closed coercion (#485) must remain authoritative, but the
+        # ADR-068 fail-closed coercion (#485) must remain authoritative, but the
         # pipeline-level status must also reflect the cycle's non-convergence.
         local _RUNNER_CYCLE_UNCONVERGED=0
         local _RUNNER_CYCLE_UNCONVERGED_REASON=""

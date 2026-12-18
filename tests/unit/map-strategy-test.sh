@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Tests: core/pipeline/strategies/map.sh — unit tests (issue #1285, ADR-047, ADR-078)
-# ADR-078: a map lists stages; each runs as itself, through the plugin its own
-# stage file names. There is no dimension, no element and no role.
+# Tests: core/pipeline/strategies/map.sh — unit tests (issue #1285, ADR-054)
+# ADR-054: a map lists stages, each run as itself by its stage file's plugin; no role.
 # SPEC-1: one work unit per stage listed, each dispatched as that stage
 # SPEC-2: each stage runs the plugin its own stage file names
 # SPEC-3: an empty list → no dispatch, no error (rc 0, outcome `empty`; #1850:
 #         the reason rides _ZB_STRATEGY_OUTCOME, never a private rc)
 # SPEC-4: a listed stage with no stage file, or whose runs: names no plugin,
 #         refuses the map before any stage starts (rc 1, outcome no_plugin)
-# SPEC-5: a map member keeps the generic platform (ADR-009 §C2)
+# SPEC-5: a map member keeps the generic platform (ADR-011 §C2)
 # SPEC-6: a stage name that could break out of the work unit fails closed
 # SPEC-7: the map's own name is no stage: it is never dispatched
 set -euo pipefail
@@ -21,7 +20,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "core/pipeline/strategies/map — unit: a map runs the stages it lists (ADR-078)"
+print_test_header "core/pipeline/strategies/map — unit: a map runs the stages it lists (ADR-054)"
 setup_test_env "map-strategy-unit"
 
 ORCH_SPY_LOG="$TEST_TEMP_DIR/orch-spy.log"
@@ -124,7 +123,7 @@ for _case in nofile noplugin; do
 done
 
 # ─── SPEC-5: a map member keeps the generic platform ─────────────────────────
-print_test_section "SPEC-5: a map member's ZBUILD_PLATFORM is generic (ADR-009 §C2)"
+print_test_section "SPEC-5: a map member's ZBUILD_PLATFORM is generic (ADR-011 §C2)"
 : > "$WU_LOG"
 _strategy_run_map "map-pool-005" "review_lenses" "$(_stages_of lens-a)" "$STATE_FILE" "$PLUGINS_ROOT" >/dev/null 2>&1 || true
 assert_eq "SPEC-5: the member runs on the generic platform" "generic" "$(cut -d: -f3 "$WU_LOG")"

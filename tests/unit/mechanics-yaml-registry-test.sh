@@ -35,7 +35,7 @@ validator_rc=0
 bash "$VALIDATOR" >/dev/null 2>&1 || validator_rc=$?
 assert_eq "[SPEC-1] validator exits 0 on real registry" "0" "$validator_rc"
 
-# ── SPEC-2: all 17 expected mechanic names are present (parallel went: ADR-078 §6) ───────────────────────
+# ── SPEC-2: all 17 expected mechanic names are present (parallel went: ADR-021 §1) ───────────────────────
 EXPECTED_MECHANICS=(
     admission-gate
     aggregators
@@ -158,7 +158,7 @@ assert_eq "[SPEC-8] pure-bash fallback path validates real registry (exits 0)" "
 # The registry is only enforced if package.json's `lint` script actually invokes
 # validate-mechanics-yaml.sh. This asserts the wiring is present — reverting
 # package.json (dropping the validator from lint) flips this to fail, proving the
-# wiring is load-bearing, not inert (ADR-036 reachability).
+# wiring is load-bearing, not inert (ADR-069 reachability).
 PKG_JSON="$REPO_ROOT/package.json"
 lint_wired=0
 grep -q "validate-mechanics-yaml.sh" "$PKG_JSON" 2>/dev/null && lint_wired=1

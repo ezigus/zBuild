@@ -55,7 +55,7 @@ assertion_integrity_record() {
 # _ta_commit_testfiles <design_records> <repo_root> <message>
 # #2188: the author's testfiles are committed — after a pass AND after a call
 # that stopped mid-write — so the next attempt, or a new session restoring the
-# work branch, continues from them instead of from nothing. #2508 (ADR-069 §11):
+# work branch, continues from them instead of from nothing. #2508 (ADR-069 §3):
 # every file it changed inside the test folders is staged — a test, a helper
 # file it needs — and nothing outside them. Best-effort: a commit failure never fails the
 # stage, it only leaves the work uncommitted as before. Sets _TA_CHANGED to how

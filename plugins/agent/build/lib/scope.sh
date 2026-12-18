@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# plugins/agent/build/lib/scope.sh — what build may change (#2508, ADR-030 §8).
+# plugins/agent/build/lib/scope.sh — what build may change (#2508, ADR-069 §5).
 # Build may change any file outside the repository's test folders and none
 # inside them (scripts/lib/test-paths.sh), nor any file the repository defines
 # as off limits (_build_path_off_limits). It has no other file list: no scope
@@ -32,7 +32,7 @@ _build_path_is_scratch() {
 }
 
 # _build_path_off_limits <path> [repo_root] — rc 0 when build may not change the
-# path (#2508, ADR-030 §8): it is outside the repository, inside .git/, or on the
+# path (#2508, ADR-069 §5): it is outside the repository, inside .git/, or on the
 # repository's own list (.zbuild/private-paths). Never the engine's defaults, and
 # never by its name alone. The list is read once a run of build.
 _BUILD_PRIVATE_PATTERNS=()

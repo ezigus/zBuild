@@ -34,7 +34,7 @@ design_decisions_prose() {
 # The SPECs as issue-acceptance reads them: each one's words, its parts and, in
 # plain words, what its status means — never the raw tag. A done one also gets
 # its evidence, a file and a piece of its text: the judge opens the file and
-# reads as much of it as it needs (#2464, ADR-072 §2). The caller cleans the
+# reads as much of it as it needs (#2464, ADR-067 §7). The caller cleans the
 # text before it reaches a model.
 acceptance_requirements_for_judge() {
     local rec="${1:-}" sid ev

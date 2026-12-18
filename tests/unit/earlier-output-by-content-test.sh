@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/earlier-output-by-content-test.sh — a stage finds earlier work by
-# what it contains, never by which stage made it (#2364, ADR-055 §1, ADR-067 §8).
+# what it contains, never by which stage made it (#2364, ADR-067 §1, ADR-067 §2).
 #
 # Why: stages don't know about each other. Every stage is handed every earlier
 # stage's latest output (the engine's index); a stage that needs one of them
@@ -22,7 +22,7 @@
 #             in the index wins, and a broken one before it does not stop it
 # C12 [change] (#2678, ADR-065) design's records are found by the line their
 #             writer writes, with one grep: no jq past the index's
-# C13 [change] (ADR-078 §1) a stage's outputs are read from its stage file: the
+# C13 [change] (ADR-054 §1) a stage's outputs are read from its stage file: the
 #             lint refuses another plugin's code naming one, and lets the code
 #             the stage runs name its own
 # C11 [change] (review) the one jq's output file cannot be written — TMPDIR
@@ -54,16 +54,16 @@ _idx() {
 D="$TEST_TEMP_DIR/out/artifacts"; mkdir -p "$D"
 printf '# notes\nnothing here\n' > "$D/hydrate-summary.md"
 printf '# D\n```acceptance\nSPEC-1[code]: x\n```\n' > "$D/design-summary.md"
-printf '{"steps":[{"id":"s1"}],"goal":"g"}\n' > "$D/merge-output.json"
+printf '{"steps":[{"id":"s1"}],"goal":"g"}\n' > "$D/pr-output.json"
 printf '{"output":1,"outcome":"pass","reason":"x"}\n' > "$D/test-output.json"
-_idx "$TEST_TEMP_DIR/idx.json" "$D" "hydrate design merge test"
+_idx "$TEST_TEMP_DIR/idx.json" "$D" "hydrate design pr test"
 assert_eq "[setup] the writer hands on all four" "4" "$(jq '.inputs | length' "$TEST_TEMP_DIR/idx.json")"
 export ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx.json"
 
 # ── C1 / C2 / C3 ─────────────────────────────────────────────────────────────
 assert_eq "[C1] the output holding an acceptance block is found by content" "$D/design-summary.md" \
     "$(earlier_output_with_text '^```acceptance')"
-assert_eq "[C2] the JSON output with work items is found by content" "$D/merge-output.json" \
+assert_eq "[C2] the JSON output with work items is found by content" "$D/pr-output.json" \
     "$(earlier_output_with_json '(.steps | type) == "array"')"
 earlier_output_with_text '^NOTHING-MATCHES' >/dev/null; _rc=$?
 assert_eq "[C3] nothing matches: rc 1" "1" "$_rc"
@@ -102,12 +102,12 @@ ZBUILD_STAGE_INPUTS="" ZBUILD_STATE_DIR="" ZBUILD_ARTIFACT_DIR="" earlier_issue_
 # In index order: a JSON output, one emptied and one gone after the index was
 # written, then three text outputs — the first by index order last by name.
 E="$TEST_TEMP_DIR/c9/artifacts"; mkdir -p "$E"
-printf '{"x":"file 9 took 1s"}\n' > "$E/lint-gate-output.json"
+printf '{"x":"file 9 took 1s"}\n' > "$E/build-output.json"
 printf 'x\n' > "$E/persist-errors.log"; printf 'x\n' > "$E/hydrate-errors.log"
 printf 'first\nfile 1 took 2s\n' > "$E/test-timing.log"
 printf 'file 3 took 1s\n' > "$E/teardown-summary.md"
-printf 'file 7 took 1s\n' > "$E/merge-summary.md"
-_idx "$TEST_TEMP_DIR/idx9.json" "$E" "merge release test hydrate persist lint-gate"
+printf 'file 7 took 1s\n' > "$E/pr-delivery-summary.md"
+_idx "$TEST_TEMP_DIR/idx9.json" "$E" "pr release test hydrate persist build"
 : > "$E/persist-errors.log"; mv "$E/hydrate-errors.log" "$TEST_TEMP_DIR/c9-gone.log"
 _c9() { ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx9.json" earlier_output_with_text "$@"; }
 assert_eq "[C9] several hold the text: the first in the index, not the first by name" "$E/test-timing.log" "$(_c9 '^file [0-9]+ ')"
@@ -129,8 +129,8 @@ assert_eq "[C8] an empty issue text is not found: rc 1" "1" "$_rc8"
 E="$TEST_TEMP_DIR/c10/artifacts"; mkdir -p "$E"
 # TMPDIR is this test's own folder: what is left in it is this test's.
 _C10_TMP="$TEST_TEMP_DIR/c10-tmp"; mkdir -p "$_C10_TMP"; _OLD_TMPDIR="${TMPDIR-}"; export TMPDIR="$_C10_TMP"
-printf '{"x":1}\n' > "$E/hydrate-output.json"; printf '{"y":2}\n' > "$E/lint-gate-output.json"
-printf '{"z":3}\n' > "$E/mutation-gate-output.json"; printf '{"w":4}\n' > "$E/persist-output.json"
+printf '{"x":1}\n' > "$E/hydrate-output.json"; printf '{"y":2}\n' > "$E/build-output.json"
+printf '{"w":4}\n' > "$E/persist-output.json"
 # The work plan is design's records (#2678), by design's own reply path.
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
@@ -140,9 +140,9 @@ done
 # Design's records, and the same again in a later stage's records file.
 cp "$TEST_TEMP_DIR/c10-d.json" "$E/design-output.json"; cp "$TEST_TEMP_DIR/c10-e.json" "$E/test-author-output.json"
 printf 'text\n' > "$E/persist-summary.md"
-_idx "$TEST_TEMP_DIR/idx10.json" "$E" "test-author design persist mutation-gate lint-gate hydrate"
+_idx "$TEST_TEMP_DIR/idx10.json" "$E" "test-author design persist build hydrate"
 # After the index: one output gone, one broken.
-mv "$E/mutation-gate-output.json" "$TEST_TEMP_DIR/c10-gone.json"; printf 'not json {\n' > "$E/persist-output.json"
+mv "$E/build-output.json" "$TEST_TEMP_DIR/c10-gone.json"; printf 'not json {\n' > "$E/persist-output.json"
 _DR="$E/design-output.json" _DRS="$E/design-output.json $E/test-author-output.json"
 _C10_N="$TEST_TEMP_DIR/c10.jq"; : > "$_C10_N"
 jq() { printf 'x\n' >> "$_C10_N"; command jq "$@"; }

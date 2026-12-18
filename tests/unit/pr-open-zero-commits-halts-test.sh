@@ -65,8 +65,8 @@ exit 0
 MOCK
 chmod +x "$MOCKBIN/gh"
 
-# shellcheck source=../../plugins/tool/pr-open/plugin.sh
-source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh"
+# shellcheck source=../../plugins/tool/pr-delivery/lib/open.sh
+source "$REPO_ROOT/plugins/tool/pr-delivery/lib/open.sh"
 
 ( PATH="$MOCKBIN:$PATH" pr_open_run "pr" "$STATE_FILE" ) >/dev/null 2>&1; RC=$?
 

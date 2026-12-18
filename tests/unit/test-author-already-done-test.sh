@@ -3,7 +3,7 @@
 # requirement the code from before the change already meets, instead of looking
 # for a test that cannot fail there; the report, its quote checked in that
 # code, ends the round with a finding for the requirement (ADR-069, amended
-# 2026-11-14, #2543; ADR-068 §3).
+# 2026-11-14, #2543; ADR-021 §2).
 #
 # Why: on #1700 run 43617030653 DSPRB-2 was marked [code], but the old code
 # already met it (its stat fallback returns a valid mode). test-author spent two
@@ -43,7 +43,7 @@ setup_test_env "test-author-already-done"
 
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=test-author
 T2="$(acceptance_spec_tag DSSTAT-1)"
 # shellcheck source=../lib/design-records-fixture.sh
@@ -152,7 +152,7 @@ REPLY_LINES="$REPORT_NEW" _run
 assert_eq "[D6] ...one whose quote is not in the old code is refused: none is kept" "" "$FIXES"
 
 print_test_section "U1: a SPEC no test can prove ends the round"
-# (#2474, ADR-068 §3, ADR-073 §6; was gwt-judges-test.sh T8.)
+# (#2474, ADR-021 §2, ADR-069 §4; was gwt-judges-test.sh T8.)
 UNTESTABLE=DSSTAT-1 REPLY_LINES="" _run
 assert_eq "[U1] the check finding a SPEC no test can prove: the stage fails" "fail" "$OUTCOME"
 assert_eq "[U1] ...and ends the round, for design" "true|design-part" "$ENDS|$FIXES"

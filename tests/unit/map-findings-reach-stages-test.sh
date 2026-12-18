@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/map-findings-reach-stages-test.sh — every member's output of a map
-# group reaches the stages that take its topic (#2480, ADR-071 §2, ADR-068 §8).
+# group reaches the stages that take its topic (#2480, ADR-067 §1, ADR-067 §1).
 #
 # Why: on #1805 run 42229975998 the six review lenses failed twice, and build's
 # Previous work held none of their findings — only lens-security's
@@ -14,7 +14,7 @@
 # M3 [change] design is shown that design finding, and no code finding: each
 #             finding still goes by its topic
 # M4 [change] no lens summary is shown: it lists the findings again, which
-#             already reach the stages as findings (#2491, ADR-071 §1)
+#             already reach the stages as findings (#2491, ADR-067 §1)
 # M5 [change] the first member's findings are shown too: today none was, only
 #             its summary
 # (#2679: a lens's findings are records, routed by the kinds that must change;

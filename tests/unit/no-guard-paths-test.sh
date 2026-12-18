@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/no-guard-paths-test.sh — no guard path is left in engine code
-# (#2304, ADR-069 §8).
+# (#2304, ADR-069 §3).
 #
 # Why: the [guard] requirement status was retired. Its code paths — the guard
 # half of the negative control, the design-gate's guard pre-check, the

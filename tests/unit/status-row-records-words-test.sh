@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/status-row-records-words-test.sh — a status row says what the
-# records say (audit C4, F33 and F18; ADR-064 §4, ADR-077; decided with the
+# records say (audit C4, F33 and F18; ADR-064 §3, ADR-077; decided with the
 # user 2026-12-13). A finished try's word is the one rule for failed (audit
 # C2): "failed — waiting on it: <ids>" when something open waits on its
 # stage, else "finished"; its own pass or fail is never shown. What it raised

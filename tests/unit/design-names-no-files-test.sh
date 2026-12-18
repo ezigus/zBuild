@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/design-names-no-files-test.sh — design names no files (#2508,
-# ADR-069 §11, ADR-070 §6).
+# ADR-069 §3, ADR-069).
 #
 # #1805 run 42556446368 ended on a file design's lists did not name: design
 # guessed every test file (TESTFILES) and every file of the change (a scope
@@ -116,7 +116,7 @@ assert_eq "[N6] every SPEC's test files, each once, sorted" \
 
 # ── N8 / N9: design's prompt ───────────────────────────────────────────────
 (
-    export ZBUILD_CURRENT_STAGE=design; unset ZBUILD_STAGE_FILE   # as design runs (ADR-078)
+    export ZBUILD_CURRENT_STAGE=design; unset ZBUILD_STAGE_FILE   # as design runs (ADR-054)
     # shellcheck source=../../plugins/agent/design/plugin.sh
     source "$REPO_ROOT/plugins/agent/design/plugin.sh"
     _route_resolve_max_turns() { printf '9'; }
@@ -133,7 +133,7 @@ PROMPT="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/design-prompt.txt" 2>/dev/null
 assert_contains "fixture: design's prompt was written" "$PROMPT" "acceptance contract"
 assert_not_contains "[N8] design is not asked for a scope block" "$PROMPT" '```scope'
 assert_not_contains "[N8] design is not asked for TESTFILES" "$PROMPT" "TESTFILES"
-# #2571 (ADR-069 §12): the one form every stage that reads the issue writes.
+# #2571 (ADR-069 §3): the one form every stage that reads the issue writes.
 assert_contains "[N9] design is told how to mark what the issue leaves unclear" \
     "$PROMPT" "DSASKQ: open — <the readings you see>; ASSUMED: <the reading you act on>"
 assert_contains "[N9] and to act on what it assumed" "$PROMPT" "Pick one reading and act on it"

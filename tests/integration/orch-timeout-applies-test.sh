@@ -53,7 +53,7 @@ source "$REPO_ROOT/core/pipeline/strategies/sequential.sh"
 # shellcheck source=../../core/pipeline/strategies/map.sh
 source "$REPO_ROOT/core/pipeline/strategies/map.sh"
 
-# ── Minimal plugin: the stage testworker runs it (ADR-078) ──────────────────
+# ── Minimal plugin: the stage testworker runs it (ADR-054) ──────────────────
 _SPEC1_PLUGIN_DIR="$TEST_TEMP_DIR/plugins/agent/testworker"
 mkdir -p "$_SPEC1_PLUGIN_DIR"
 cat > "$_SPEC1_PLUGIN_DIR/manifest.yaml" <<'MF'
@@ -200,7 +200,7 @@ done
 # Fails on old code (spy captures 300); passes on new code (spy captures _spec1_expected_timeout).
 print_test_section "[#1801/SPEC-1] map strategy uses template_stage_time_limit for orch_collect (runtime spy)"
 unset ZBUILD_ORCH_TIMEOUT 2>/dev/null || true
-# #2611 (ADR-063): a map group waits its limit plus the call grace plus 30 s,
+# #2611 (ADR-021): a map group waits its limit plus the call grace plus 30 s,
 # so each element's own limits stop it first; a leaf strategy waits the limit.
 _spec1_leaf_timeout="$_spec1_expected_timeout"
 _spec1_expected_timeout=$(( _spec1_leaf_timeout + ${ZBUILD_CALL_GRACE_S:-300} + 30 ))

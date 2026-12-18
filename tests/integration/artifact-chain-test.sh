@@ -43,7 +43,7 @@ mkdir -p "$STATE_DIR" "$ARTIFACTS_DIR" "$EVENTS_DIR"
 
 # ─── Mock claude to return a valid findings JSON ─────────────────────────────
 # #476: envelope-aware via the shared helper.
-# A lens finding quotes a real line of a real file (ADR-072 §3).
+# A lens finding quotes a real line of a real file (ADR-067 §6).
 install_envelope_mock_claude \
     "$(zb_test_lens_lines '{"score":8,"findings":[{"file":"scripts/lib/helpers.sh","category":"injection","severity":"low","message":"m","quote":"_ZBUILD_HELPERS_LOADED=1","accepted_if":"the change no longer does this","trigger":"a caller sources helpers.sh twice","introduced":false,"fix":"code"}]}' "LYCODE: open —")"
 

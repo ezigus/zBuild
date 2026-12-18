@@ -109,7 +109,7 @@ got="$(runner_read_stage_verdict "$STATE_DIR" "$m_dir/manifest.yaml" "test" 0)"
 # predicate can tell it from a generic "fail".
 assert_eq "test outcome=broken -> error (pass-through #550)" "error" "$got"
 
-# ─── Test: build outcome via the pushed result (ADR-047 §3) ───────────────────
+# ─── Test: build outcome via the pushed result (ADR-054 §5) ───────────────────
 # #1280: the reader is stage-agnostic. #2366: a scope violation is outcome=fail
 # with the detail kept beside it.
 print_test_section "build plugin outcome"

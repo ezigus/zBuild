@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/output-check-memo-test.sh — an output is checked for damage once,
-# and again only when it changes (ADR-055 §9 #1894, amended; ADR-065 §5).
+# and again only when it changes (ADR-067 §8 #1894, amended; ADR-065 §5).
 #
 # Every stage's start re-checked every earlier output with a jq: 456 jq in one
 # three-run pipeline test, nearly all of them on files nobody had touched. A
@@ -30,7 +30,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../core/pipeline/input-resolve.sh
 source "$REPO_ROOT/core/pipeline/input-resolve.sh"
 
-print_test_header "output damage check: once per change (ADR-055 §9)"
+print_test_header "output damage check: once per change (ADR-067 §8)"
 setup_test_env "output-check-memo"
 
 CALLS="$TEST_TEMP_DIR/calls"

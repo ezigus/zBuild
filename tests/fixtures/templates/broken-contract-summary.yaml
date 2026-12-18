@@ -3,7 +3,7 @@ name: Broken Contract — a stage that declares no summary (pre-flight keystone 
 extends: simple
 
 # The `no-summary` stage's plugin declares no `summary: true` output, which the
-# pre-flight contract validator refuses (SUMMARY_MISSING, ADR-055 §9) before
+# pre-flight contract validator refuses (SUMMARY_MISSING, ADR-067 §8) before
 # any stage runs. The tests that use this fixture put that plugin in their own
 # plugins root. (#2368: was an advisory aggregator gating a cycle — the
 # typed-aggregator rule it broke is retired.)

@@ -58,7 +58,7 @@ This section covers how the engine resolves stages and manages convergence. You 
 
 ### Template resolution
 
-A template is a composition of stages over the closed operator set in [[Mechanics]]. Each stage is delivered by a **plugin** (see [[Plugins]]); the engine resolves stages by role-then-id (ADR-042/047), so the flow is data-driven, not hardcoded.
+A template is a composition of stages over the closed operator set in [[Mechanics]]. Each stage is delivered by a **plugin** (see [[Plugins]]); the engine resolves stages by role-then-id (ADR-054/047), so the flow is data-driven, not hardcoded.
 
 ### Cycles and convergence
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/unclear-report.sh — the reports' side of scripts/lib/unclear.sh
-# (#2571, ADR-069 §12, ADR-064 §4): the questions section every report shows —
+# (#2571, ADR-069 §3, ADR-064 §3): the questions section every report shows —
 # the run-status comment on every tick, the failed run's report, the PR body —
 # read from the stages' records (#2680: no stage copies them into its result).
 # Sourced by unclear.sh; no set -euo pipefail. One jq, and only when a records

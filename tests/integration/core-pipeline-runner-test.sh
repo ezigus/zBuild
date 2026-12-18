@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: core/pipeline/runner.sh — pipeline orchestrator behaviors
-# ADR-001 (plugin contract), ADR-006 (resume contract)
+# ADR-054 (plugin contract), ADR-021 (resume contract)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,7 +12,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "core/pipeline/runner — orchestrator behaviors (ADR-001, ADR-006)"
+print_test_header "core/pipeline/runner — orchestrator behaviors (ADR-054, ADR-021)"
 setup_test_env "pipeline-runner"
 
 # #1921 follow-up: reserved test identity (zb_test_issue). These were real
@@ -142,16 +142,16 @@ for stage_event in stage.start stage.complete; do
     assert_eq "[SPEC-1] $stage_event emitted for each fixture stage (2x)" "2" "$count"
 done
 
-# ─── Test 7: ADR-006 stage status enum — "complete" not "success" ───────────
+# ─── Test 7: ADR-021 stage status enum — "complete" not "success" ───────────
 STATE_FILE="$STATE_DIR/pipeline-state.json"
 assert_file_exists "state file created" "$STATE_FILE"
 
 # Re-pointed from standard's intake/plan/build/review to the fixture's intake/build.
 intake_status="$(jq -r '.stage_statuses.intake // empty' "$STATE_FILE" 2>/dev/null)"
-assert_eq "intake stage_status=complete (ADR-006 enum)" "complete" "$intake_status"
+assert_eq "intake stage_status=complete (ADR-021 enum)" "complete" "$intake_status"
 
 build_status="$(jq -r '.stage_statuses.build // empty' "$STATE_FILE" 2>/dev/null)"
-assert_eq "build stage_status=complete (ADR-006 enum)" "complete" "$build_status"
+assert_eq "build stage_status=complete (ADR-021 enum)" "complete" "$build_status"
 
 # ─── Test 8: mid-stage failure → exits 1, pipeline.end + stage.fail ──────────
 _make_plugin "build" "agent" 1
@@ -174,7 +174,7 @@ build_fail_status="$(jq -r '.stage_statuses.build // empty' "$STATE_FILE" 2>/dev
 assert_eq "build stage_status=failed in state" "failed" "$build_fail_status"
 
 # ─── Test 9: missing plugin for required stage → refused at load ─────────────
-# The ADR-047 §5 resolvability check (#1282) is always on (audit F25): a stage
+# The ADR-027 §1 resolvability check (#1282) is always on (audit F25): a stage
 # no plugin runs refuses the run before any stage runs, naming the stage.
 rm -rf "$PLUGINS_ROOT/agent/intake"
 rm -f "$EVENTS_JSONL" "$STATE_FILE"
@@ -245,14 +245,14 @@ out="$(bash "$RUNNER" --issue "$_ZB_ID2" --dry-run --template runner-state-dir-m
 assert_contains "--template runner-state-dir-minimal dry-run shows intake"  "$out" "intake"
 assert_contains "--template runner-state-dir-minimal dry-run shows build"   "$out" "build"
 
-# #1283 (ADR-047 §6): a named template whose file is absent now FAILS CLOSED
+# #1283 (ADR-067 §3): a named template whose file is absent now FAILS CLOSED
 # (was a hardcoded built-in `intake security-lens output` roster — `output` was
 # never a real stage). A run/preview needs a valid template.
 set +e; out="$(bash "$RUNNER" --issue "$_ZB_ID2" --dry-run --template nonexistent 2>&1)"; _rc_nt=$?; set -e
 assert_eq "missing template fails closed (rc=1; #1850 — was 2) [#1283]" "1" "$_rc_nt"
 assert_contains "missing template error names the template" "$out" "not found"
 
-# ─── Test 12: a stage runs the plugin its stage file names (ADR-078 §1) ──────
+# ─── Test 12: a stage runs the plugin its stage file names (ADR-054 §1) ──────
 _make_stage_plugin() {   # <plugin id> <stage>: runs: is the only link; the mock writes <stage>-result.json
     local _m; _m="$(mock_plugin_factory "$1" agent 0 "")"; zb_test_stage_of "$_m/manifest.yaml" "$2"; sed -i.bak "s/$1-output.json/$2-output.json/" "$ZBUILD_STAGES_ROOT/$2.yaml"; }
 
@@ -291,7 +291,7 @@ plugin_run_count=$(grep '"plugin.run.start"' "$EVENTS_JSONL" | grep -cvE '"(pers
 assert_eq "fanout 2 platforms: 4 plugin.run.start events (2 stages × 2)" "4" "$plugin_run_count"
 
 # ─── Test 14: partial fanout failure — stage.fail + pipeline.end status=failed ─
-# One plugin (its stage file's runs:, ADR-078), once per platform of test 13's
+# One plugin (its stage file's runs:, ADR-054), once per platform of test 13's
 # ["node","ios"]: passes on node, fails on ios → partial (rc=1, #1850).
 _ba="$(mock_plugin_factory "build-agent" agent 0 "")"
 rm -f "$ZBUILD_STAGES_ROOT"/{intake,build}-agent.yaml   # as in test 12
@@ -367,7 +367,7 @@ review_run() { return 0; }
 EOF
 
 zb_test_summary_output "$A2_PLUGINS"/agent/*/manifest.yaml
-zb_test_stages "$A2_PLUGINS"; zb_test_end_stages "$A2_PLUGINS" >/dev/null   # its plugins are the stages (ADR-078)
+zb_test_stages "$A2_PLUGINS"; zb_test_end_stages "$A2_PLUGINS" >/dev/null   # its plugins are the stages (ADR-054)
 ZBUILD_PLUGINS_ROOT="$A2_PLUGINS" \
 ZBUILD_STATE_DIR="$A2_STATE_DIR" \
 ZBUILD_EVENTS_DIR="$A2_EVENTS_DIR" \
@@ -476,7 +476,7 @@ EOF
 # runner's exit code (which is non-zero on violation). Use `|| true` instead
 # of capturing an unused rc.
 zb_test_summary_output "$A3_PLUGINS"/agent/*/manifest.yaml
-zb_test_stages "$A3_PLUGINS"; zb_test_end_stages "$A3_PLUGINS" >/dev/null   # its plugins are the stages (ADR-078)
+zb_test_stages "$A3_PLUGINS"; zb_test_end_stages "$A3_PLUGINS" >/dev/null   # its plugins are the stages (ADR-054)
 ZBUILD_PLUGINS_ROOT="$A3_PLUGINS" \
 ZBUILD_STATE_DIR="$A3_STATE_DIR" \
 ZBUILD_EVENTS_DIR="$A3_EVENTS_DIR" \
@@ -627,7 +627,6 @@ EOF
 # settle) proves the trap is armed and a live child is killable, closing the
 # pre-trap / not-yet-running kill window the prior anchor left open. The retry
 # loop remains as cheap insurance for genuine kernel signal-delivery races.
-#
 # #1156: two robustness fixes for the load-dependent CI flake on the ubuntu leg:
 #   1. Only kill once plugin.run.start is CONFIRMED — never kill on a (rare)
 #      pre-kill-anchor timeout, which could land the signal before the trap is

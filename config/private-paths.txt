@@ -1,4 +1,4 @@
-# The engine's private paths (#2379, ADR-043): no stage is shown, may read or
+# The engine's private paths (#2379, ADR-004): no stage is shown, may read or
 # may write any of these, in any repository. A template (`private_paths:`) and a
 # repository (`.zbuild/private-paths`) add to this list; neither can remove an
 # entry. One pattern per line:

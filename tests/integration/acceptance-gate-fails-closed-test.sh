@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/integration/acceptance-gate-fails-closed-test.sh — the gates fail closed
-# (ADR-036 amendment 2026-10-09).
+# (ADR-069 amendment 2026-10-09).
 #
 # #1752 run 37920468204: the contract-lib snapshot left out a sibling lib, the
 # negative control died on `_ACCEPTANCE_TOUT: unbound variable`, and the

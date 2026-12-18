@@ -6,7 +6,7 @@
 #
 # SPEC-1: the feedback edge delivers failure detail — _cycle_apply_feedback writes
 #         a non-empty <to_field>.txt in the next-iter feedback dir referencing the
-#         failure (B2/ADR-040: build's gate_feedback input).
+#         failure (B2/ADR-069: build's gate_feedback input).
 # SPEC-2: the simple.yaml edge parses + the producer (gate-aggregator:gate_feedback)
 #         resolves to a path that EXISTS in simple.yaml's flow (no required-edge
 #         cycle.feedback.missing surprise — it is required:false regardless).
@@ -14,7 +14,7 @@
 #         verdict!=pass ⇒ cycle terminates reason=stalled within <=2 iterations
 #         (NOT max_iterations=5), emitting cycle.stalled.
 # SPEC-4: empty_diff + every gate pass ⇒ converged (no false stall).
-# B6 (#1138, ADR-040): build_test_cycle converges when nothing open waits on
+# B6 (#1138, ADR-069): build_test_cycle converges when nothing open waits on
 # its stages (audit C1) — the stub drives the decomposed gate roster.
 # #2191: split from core-pipeline-cycle-stall-break-test.sh (SPEC-5/6/7), which
 # ran past the 480s per-file timeout on loaded CI runners.
@@ -92,7 +92,7 @@ unset _TEST_BREAKS_IN
 unset _TEST_HOLD; _TEST_VERDICT="pass"; _AG_VERDICT="pass"
 
 # SPEC-6 (#2178: a denied scope request ended the loop blocked_on_scope) is
-# retired with the scope request itself (#2508, ADR-030 §8): build has no file
+# retired with the scope request itself (#2508, ADR-069 §5): build has no file
 # list, so there is nothing to deny.
 
 cleanup_test_env

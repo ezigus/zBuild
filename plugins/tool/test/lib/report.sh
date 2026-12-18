@@ -82,7 +82,7 @@ _test_emit_io_end() {
     return 0
 }
 
-# ─── _test_emit_failures_summary (#511 F2, ADR-055 §9) ──────────────────────
+# ─── _test_emit_failures_summary (#511 F2, ADR-067 §8) ──────────────────────
 # This stage's SUMMARY output. Written on EVERY terminal verdict — pass, fail
 # and error alike — because §9 (amended #1988) makes absence illegitimate: "this
 # stage ran and found nothing" and "this stage published nothing" are different

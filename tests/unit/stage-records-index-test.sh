@@ -33,7 +33,7 @@
 #              the latest stage's, then the one before, a stage's own in its
 #              stage file's order — so the first match a reader takes is the
 #              nearest stage's, never the order a hash happens to give (decided
-#              with the user 2026-12-15; ADR-055, ADR-065: no exec more)
+#              with the user 2026-12-15; ADR-067, ADR-065: no exec more)
 # RI9 [change] (#2754) a stage that creates records lists its one output file
 #              only once it holds a records part: a file holding only its
 #              verdict (a try that wrote none) is no records file, so no reader
@@ -64,7 +64,7 @@ unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS ZBUILD_INPUTS_FLOW 2>/dev/null ||
 export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
 
 # A plugin tree: a maker whose records file has a name of its own, a map
-# whose stages (lens-a, lens-b: one plugin, ADR-078) each write one, and a user
+# whose stages (lens-a, lens-b: one plugin, ADR-054) each write one, and a user
 # with a result named like a records file.
 PR="$TEST_TEMP_DIR/plugins"; mkdir -p "$PR/agent/maker" "$PR/agent/lens" "$PR/agent/user"
 cat > "$PR/agent/maker/manifest.yaml" <<'EOF'
@@ -219,7 +219,7 @@ unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS ZBUILD_STAGE
 
 print_test_section "RI8: the index by the flow, nearest stage first"
 _R8="$TEST_TEMP_DIR/r8"; mkdir -p "$_R8/artifacts"
-for _f in test-timing.log test-output.log lint-gate-output.json persist-summary.md hydrate-summary.md; do   # #2680: deploy, validate removed
+for _f in test-timing.log test-output.log persist-summary.md hydrate-summary.md; do   # #2680: deploy, validate removed
     printf '{"x":1}\n' > "$_R8/artifacts/$_f"
 done
 _ri8() {   # <flow> → the index's keys, a space between, as the dispatch writes it
@@ -228,16 +228,16 @@ _ri8() {   # <flow> → the index's keys, a space between, as the dispatch write
       jq -r '.inputs | keys_unsorted | join(" ")' "$ZBUILD_STAGE_INPUTS" )
 }
 assert_eq "[RI8] the nearest stage's outputs first, a stage's in its file's order" \
-    "hydrate_summary persist_summary lint_gate_output test_output_log test_timing" \
-    "$(_ri8 "test lint-gate persist hydrate")"
+    "hydrate_summary persist_summary test_output_log test_timing" \
+    "$(_ri8 "test persist hydrate")"
 assert_eq "[RI8] ...and the other way round when the flow is" \
-    "test_output_log test_timing lint_gate_output persist_summary hydrate_summary" \
-    "$(_ri8 "hydrate persist lint-gate test")"
+    "test_output_log test_timing persist_summary hydrate_summary" \
+    "$(_ri8 "hydrate persist test")"
 _ri8p="$( unset _TPL_STAGES ZBUILD_STAGES_ROOT
-          ZBUILD_INPUTS_FLOW="hydrate persist lint-gate test" _inputs_stage_env zb-test "$REPO_ROOT/plugins" "$_R8" >/dev/null 2>&1
+          ZBUILD_INPUTS_FLOW="hydrate persist test" _inputs_stage_env zb-test "$REPO_ROOT/plugins" "$_R8" >/dev/null 2>&1
           printf '%s' "${ZBUILD_STAGE_INPUT_PATHS//$_R8\/artifacts\//}" | tr '\n' ' ' )"
 assert_eq "[RI8] the paths handed on are in the same order" \
-    "test-output.log test-timing.log lint-gate-output.json persist-summary.md hydrate-summary.md" "$_ri8p"
+    "test-output.log test-timing.log persist-summary.md hydrate-summary.md" "$_ri8p"
 
 cleanup_test_env
 print_test_results

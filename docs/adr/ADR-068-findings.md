@@ -1,0 +1,61 @@
+# ADR-068 — Findings: the one way a stage says something is wrong
+
+**Status:** Live
+**Design:** Engine → Findings
+
+A finding is a record of a problem. The engine defines the finding kind (`config/records/finding.json`): its states, moves, answer words and the fields any finding may carry. Each stage that raises findings declares its own types in its stage file. A type is a variety of the finding kind, never a kind of its own. The engine never decides who owns a finding by judging it; one router decides by the kinds the finding names.
+
+## Decision
+
+### §1 — Types
+
+- The kind file marks two type names as **reported** (`reported: [question, note]`). Whichever stage declares them, a finding of either type waits on no one, keeps no loop going and fails no run; it is reported to a person.
+  - **question** — the issue's words can be read two ways; it carries the reading the stage assumed.
+  - **note** — a problem not held against this change; its `reason` says why (`already there before this change`, `below the bar`, `no bar set`).
+- Every other type is a stage's own, declared with its fields. A lens's **suspicion** is a problem not yet proven (`proven` false, `confirm_by` saying how to settle it), routed like any finding.
+- Why something is wrong is never a type: it is the finding's `check`.
+
+### §2 — Fields
+
+`about` (the one record the problem is in, never empty), `fix` (the kind that must change; several as words when no one can tell which), `check`, `quote` (`<file> | <line>`, or the issue's words), `files`, `log`, `failure`, `trigger`, `severity`, `introduced`, `category`, `confirm_by`, `proven`, `reason`, `issue`, and three the engine sets, never a model: `unchecked`, `judged`, `answered`. Which a type carries, and which it requires, is in the raising stage's declaration.
+
+### §3 — States
+
+**open** (raised, not settled), **confirmed** (its raiser's check judged it and it stands), **overturned** (its raiser's check judged it wrong), **closed** (its raiser found it gone). A closed or overturned finding never comes back: a problem that comes back is a new finding with a new id. A question is judged by its raiser's check on every run: confirmed while the issue still leaves it open, closed when the issue's words now answer it (the check quotes them) or it is no longer needed.
+
+### §4 — Answers
+
+A stage a finding waits on answers it in its own file, saying why: **fixed** (it made the change), **wrong** (the finding is mistaken, quoting its evidence) or **not-mine** (naming under `fix` the kind that must change instead; this re-points the finding). A not-mine that names no other kind is no answer. Another stage's "fixed" is only a claim: the raiser's check decides.
+
+### §5 — Where a finding goes
+
+One router decides who is shown a finding, who may answer it and who owes an answer:
+
+1. For each kind in `fix`: the creator of the record it is about, when that record is of the kind; else every stage that creates the kind.
+2. With no stage in the run creating any of those kinds: the creator of the record it is about.
+3. With none: a person, named on the status comment. Never dropped.
+
+A finding waits on the stages it is meant for until one answers it since its raiser last moved it; it then waits on its raiser. A stage is never shown a finding about a kind it does not make, unless it raised it.
+
+### §6 — Rules
+
+1. Any stage may raise a finding about any record it sees.
+2. Only its raiser confirms, overturns or closes it, by a check, after seeing every answer. Never a maker, never another stage.
+3. One claim, one finding: two findings of one stage are the same when they have the same type (a note counts as the finding it was), the same `about`, the same kinds in `fix` and the same quote, spaces aside. The library keeps the open one instead of adding a second.
+4. Evidence is required. An unchecked finding goes to no other stage until its raiser's check judges it; confirmed without a quote that is a whole line of the code, it is overturned.
+5. A finding holds back only the record it is about.
+6. A finding only a person can fix stops the run. A stage file that says `stops_run: true` (hydrate's, intake's) is shown a finding about its records first; still open after its turn, the engine ends the run `person_needed:<stage>`. A person answers by editing the issue. Only the engine stops a run.
+7. A stage's next try is shown its open findings and every answer to them.
+
+## Why
+
+Every problem in one shape, routed by the kind that must change, lets any stage raise one and the right stage fix it, without the engine judging who is to blame.
+
+## Enforced by
+
+- §1 → `tests/unit/unclear-questions-shown-test.sh`; `tests/unit/lens-fail-rule-test.sh`; `plugins/agent/review-lens/tests/review-lens-records-test.sh`
+- §2 → `tests/unit/record-declared-types-test.sh`; `tests/unit/record-entries-test.sh`
+- §3 → `tests/unit/record-file-test.sh` F4; `tests/unit/design-unclear-judged-test.sh`
+- §4 → `tests/unit/finding-answers-test.sh`; `tests/unit/not-mine-handoff-test.sh`; `tests/unit/check-answer-words-test.sh`
+- §5 → `tests/unit/finding-routing-test.sh`; `tests/unit/finding-goes-to-fixer-test.sh`; `tests/unit/stage-router-test.sh`
+- §6 → `tests/unit/record-same-claim-test.sh`; `tests/unit/quote-left-out-test.sh`; `tests/unit/judge-quotes-test.sh`; `tests/integration/intake-stops-run-test.sh`

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/unclear-one-form-test.sh — one way to say what is unclear in the
-# issue, and one way to judge a carried question (#2571, ADR-069 §12).
+# issue, and one way to judge a carried question (#2571, ADR-069 §3).
 #
 # Why: on #1764 design's `UNCLEAR: RQADR-2 | …` rode along for days, though the
 # issue's Terms answer it. A question is now a record (#2678–#2680): its stage's

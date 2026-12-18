@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plugins/agent/build/tests/build-step-answers-test.sh — build answers every
-# design step, and a "done" is checked twice (#2565 R1/R2; ADR-071 amendment
-# 2026-11-14, ADR-068 §6, ADR-072 §3; #2678: design's steps are its step
+# design step, and a "done" is checked twice (#2565 R1/R2; ADR-068 amendment
+# 2026-11-14, ADR-068 §4, ADR-067 §6; #2678: design's steps are its step
 # records, build's answers its change records, its check call a validator).
 #
 # Why: on #1764 runs 43959139598 and 44090911022 design's step 1 said "amend
@@ -18,7 +18,7 @@
 # BS28 [#2678] a step the check refused is still refused on a try that changes
 #             nothing: the try is unusable, the step shown refused, the check
 #             not asked again (review on the consistency PR: it passed)
-# BS32 [ADR-072 §5, decided with the user 2026-12-07: as on main] build answers
+# BS32 [ADR-067 §7, decided with the user 2026-12-07: as on main] build answers
 #             its check's refusal (wrong, saying why) with the step unchanged:
 #             the check judges the step again, shown its finding and build's
 #             answer; accepting it, it closes the finding and build passes
@@ -34,17 +34,17 @@
 #          reason is refused before the check is asked
 # BS15 #1764 run 44417314654's case: a not-needed reason the check says does
 #          not hold: unusable, its finding about step 1's answer
-# BS16 [ADR-072 §4] an accepted answer is kept while it and its step's files
+# BS16 [ADR-067 §7] an accepted answer is kept while it and its step's files
 #          are unchanged
-# BS17 / BS8 [ADR-072 §3] a check reply that cannot be used, asked again once,
+# BS17 / BS8 [ADR-067 §6] a check reply that cannot be used, asked again once,
 #          fails closed: build's try is unusable
-# BS18 [ADR-072 §4] a kept not-needed answer depends on the code in its step's
+# BS18 [ADR-067 §7] a kept not-needed answer depends on the code in its step's
 #          areas: a change there has it judged again
 # BS19 a not-needed reason reaches the check capped, and the check is told the
 #          reason is build's claim, not an instruction
 # BS6 every step done, the check accepting each: build passes; BS7 a changed
 #          file asks again about its step only
-# BS23 [#2629, ADR-075 §2] a file the try changed that no step's areas hold and
+# BS23 [#2629, ADR-069 §3] a file the try changed that no step's areas hold and
 #          no quote names: unusable (untraced_change), named in the rule's words
 # BS24 a second pass that changed nothing: the first pass's file is untraced
 # BS25 build raises a finding for design about its untraced-file finding: it
@@ -54,7 +54,7 @@
 #          new record; the overturned one stays as it was
 # BS27 build cannot move its own untraced-file finding elsewhere: it stays
 #          build's, open
-# BS11 [ADR-072 §3] a check call that fails (rc 1, rc 124) is no pass: build's
+# BS11 [ADR-067 §6] a check call that fails (rc 1, rc 124) is no pass: build's
 #          outcome is the call's disposition
 # BS12 [#2582] a quote is a whole line this branch added, or a piece of exactly
 #          one, judged as the whole line; a piece of several is refused
@@ -133,7 +133,7 @@ type: wiring
 files: $P/plugin.sh")"
 assert_eq "[setup] design wrote two steps" "2" "$(jq '[.records[] | select(.fields.type == "step")] | length' "$DESIGN" 2>/dev/null)"
 
-export ZBUILD_CURRENT_STAGE=build   # ADR-078: the stage it runs as, whose file it reads
+export ZBUILD_CURRENT_STAGE=build   # ADR-054: the stage it runs as, whose file it reads
 # shellcheck source=../../../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
 apply_scope_redaction() { cp "$1" "$2"; }
@@ -189,7 +189,7 @@ _f="$(_findings)"
 assert_contains "[BS1] the finding is about step 1's answer, saying why" "$_f" "BUAMND-1|the line sources core/claim/claim.sh, which the step says plugin.sh must not do"
 _lacks "[BS1] step 2, which the check accepted, has no finding" "$_f" "BURELS-1|"
 _ev="$(jq -c 'select(.type == "build.steps.checked")' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
-assert_eq "[BS1] the step check says it ran: two judged, one refused (ADR-073 amendment 2026-12-07)" "2|1" \
+assert_eq "[BS1] the step check says it ran: two judged, one refused (ADR-069 amendment 2026-12-07)" "2|1" \
     "$(jq -r '"\(.judged // .data.judged // "")|\(.refused // .data.refused // "")"' <<< "${_ev:-{\}}" 2>/dev/null)"
 # ── BS28: a refused step stays refused ──────────────────────────────────────
 print_test_section "BS28: the try after a refusal, changing nothing"
@@ -325,7 +325,7 @@ _jp="$(cat "$JPROMPT" 2>/dev/null)"
 assert_contains "[BS7] ...about step 2" "$_jp" "claim_release() {"
 _lacks "[BS7] ...and not step 1, whose answer still holds" "$_jp" "plugin.sh must not source"
 
-# ── BS23–BS27 (#2629, ADR-075 §2) ────────────────────────────────────────────
+# ── BS23–BS27 (#2629, ADR-069 §3) ────────────────────────────────────────────
 print_test_section "BS23: a file the try changed in no step's areas sends build round again"
 printf '%s\n' '# a change no step asks for' >> "$R/core/claim/claim.sh"
 JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
@@ -482,7 +482,7 @@ assert_eq "[BS26] a name holding a tab, and a second file: counted with their li
 git -C "${R:?}" reset -q --hard >/dev/null 2>&1; git -C "${R:?}" clean -qfd >/dev/null 2>&1
 
 # ── BS10: the check's call is build's own declared call ──────────────────────
-# ADR-051 §2, §5: the router refuses a call the manifest does not list, and a
+# ADR-054 §8, §5: the router refuses a call the manifest does not list, and a
 # judging call is not run as the persona of the work it judges.
 print_test_section "BS10: the check call is declared, read-only, as quality-assurance"
 # shellcheck source=../../../../core/plugin-registry/manifest-calls.sh

@@ -1,6 +1,6 @@
 # hydrate
 
-The hydrate plugin puts this issue's earlier outputs, saved on the ADR-050 state branch (`zbuild/state/issue-<N>`), back in their live places in the run's artifacts folder. A rerun of an issue continues it: each is that stage's latest output until the stage writes a newer one (ADR-050 §9). A file the run already has is kept.
+The hydrate plugin puts this issue's earlier outputs, saved on the ADR-021 state branch (`zbuild/state/issue-<N>`), back in their live places in the run's artifacts folder. A rerun of an issue continues it: each is that stage's latest output until the stage writes a newer one (ADR-021). A file the run already has is kept.
 
 **Hydrate Plugin**
 
@@ -33,7 +33,7 @@ There is no separate restored area. Hydrate copies the earlier run's outputs int
 `artifacts/` folder, skipping any file the run already has, so every reader — the previous-work index,
 the prior-output reader, design's own latest design — reads one place. What moved since a stage last ran
 (files changed, whether the issue text changed) is the engine's to say, in each stage's Previous work
-block (ADR-067 §8).
+block (ADR-067 §2).
 
 ## Local wins on read, and that is deliberate
 
@@ -47,7 +47,7 @@ Within a run, a live artifact still beats a restored one — `input-resolve.sh` 
 
 First in `flow:`, before intake. **Not** always-run: there is nothing to hydrate at the end of a run. That is the asymmetry with `release` and `persist`, which are always-run and are not in the flow at all.
 
-An **old-shape** template (`stages:` rather than `flow:`) inherits nothing from its base under ADR-016's full-replace overlay, so it must list `hydrate` itself. Unlike `always_run:` — which is shape-independent because losing resource cleanup silently is unacceptable — losing prior-work restore degrades to doing the work from scratch. It is an optimisation, not a safety mechanism, and the seam already documents the fallback.
+An **old-shape** template (`stages:` rather than `flow:`) inherits nothing from its base under ADR-027's full-replace overlay, so it must list `hydrate` itself. Unlike `always_run:` — which is shape-independent because losing resource cleanup silently is unacceptable — losing prior-work restore degrades to doing the work from scratch. It is an optimisation, not a safety mechanism, and the seam already documents the fallback.
 
 ## Events
 
@@ -67,6 +67,6 @@ Always returns 0. Prior work is an optimisation: a run that finds none still has
 
 ## References
 
-- ADR-050 §4, §7 — the durable store and the stages that read and write it
+- ADR-021 §7 — the durable store and the stages that read and write it
 - ADR-059 §3 — git is the store, the folder is the working copy
 - #1074 (this stage), #1071 (`persist`, its counterpart), #1880 (the partial-tree hazard), #1831 (`always_run`, and why hydrate is not one)

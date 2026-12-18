@@ -52,20 +52,20 @@ assert_eq "[SPEC-2] a warm repeat call costs under 100ms (was ~1470ms)" \
 # ─── SPEC-3: GUARD — a different tree gets its own answer ────────────────
 _alt="$TEST_TEMP_DIR/altplugins/tool/solo"
 mkdir -p "$_alt"
-cp "$REPO_ROOT/plugins/tool/lint-gate/manifest.yaml" "$_alt/manifest.yaml"
+cp "$REPO_ROOT/plugins/tool/persist/manifest.yaml" "$_alt/manifest.yaml"
 sed -i.bak 's/^id: .*/id: solo/' "$_alt/manifest.yaml"; rm -f "$_alt/manifest.yaml.bak"
 _altlist="$(discover_plugins "$TEST_TEMP_DIR/altplugins" 2>/dev/null)"
 assert_eq "[SPEC-3] GUARD: a different plugins root resolves to its own tree" \
     "$_alt" "$_altlist"
 
-# ─── SPEC-4..8 (ADR-065 §3): the memo survives a subshell and a new process ──
+# ─── SPEC-4..8 (ADR-065 §5): the memo survives a subshell and a new process ──
 # Callers resolve stages inside `$( )`, where an in-shell memo dies, so a test
 # or a plugin process that never warms it walked and re-validated every
 # manifest on every lookup: 10,009 programs in stage-resolution-parity-test.sh.
 # The walk's answer is kept in a file next to the run's state; it is reused
 # only while nothing under the plugins tree or the validator code is newer.
 _ft="$TEST_TEMP_DIR/ftree"; mkdir -p "$_ft/tool"
-for _p in lint-gate secret-scan-lib teardown; do
+for _p in persist secret-scan-lib teardown; do
     [[ -d "$REPO_ROOT/plugins/tool/$_p" ]] && cp -R "$REPO_ROOT/plugins/tool/$_p" "$_ft/tool/$_p"
 done
 _WALKS="$TEST_TEMP_DIR/walks"; : > "$_WALKS"
@@ -129,7 +129,7 @@ assert_eq "[SPEC-9] …and the first process did walk" "1" "$(( _sw1 > 0 ))"
 # The check was `find | sort | tr` inside a `$( )`: four processes on every
 # lookup, memo hit or not. A different find order only re-walks.
 _ft10="$TEST_TEMP_DIR/ftree10"; mkdir -p "$_ft10/tool"
-cp -R "$REPO_ROOT/plugins/tool/lint-gate" "$REPO_ROOT/plugins/tool/teardown" "$_ft10/tool/"
+cp -R "$REPO_ROOT/plugins/tool/persist" "$REPO_ROOT/plugins/tool/teardown" "$_ft10/tool/"
 cat > "$TEST_TEMP_DIR/warm.sh" <<EOF
 source '$REPO_ROOT/scripts/lib/helpers.sh'; _ZBUILD_ROOT='$REPO_ROOT'
 source '$REPO_ROOT/core/plugin-registry/manifest-validation.sh'

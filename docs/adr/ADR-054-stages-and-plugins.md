@@ -1,0 +1,86 @@
+# ADR-054 — Stages and plugins: what a job is, and the code it runs
+
+**Status:** Live
+**Design:** Stages; Plugins
+
+A stage is one job in a run, declared as data. A plugin is the code a stage runs. The engine reads stage files without running anything, so it knows how to run each stage and what to expect from it, and it names no stage in its own code.
+
+## Decision
+
+### §1 — Every stage has a stage file
+
+A stage is declared in `config/stages/<stage>.yaml`, which holds:
+
+- `id` and `id_prefix` (two letters, unique in the run);
+- `runs:`, the plugin whose code it runs;
+- `description:`, one line saying what the stage does;
+- its model `calls`, each with its tools and its persona, and its tier and limits;
+- its `outputs`;
+- `records:` — the kinds it `creates` and `sees`, the types it declares with their fields, the words it uses, and `stops_run`;
+- its readers.
+
+The engine identifies a stage by its stage file everywhere: records, statuses, routing, outputs. A stage file that does not load, or names a plugin that does not exist, refuses the run before anything starts.
+
+### §2 — A plugin is code only
+
+A plugin lives in `plugins/<kind>/<plugin>/` with a code manifest, `manifest.yaml`, that says:
+
+- `kind`: `agent` (its stages call a model through the router; it requires `router`), `tool` (no model call, tier T0), `persona` (data only, no hooks), `claim-coordinator`, `orchestrator` or `daemon`. A plugin is `agent` exactly when it requires the router;
+- `hooks`: `run`, always; `cleanup`, only when it holds something to free;
+- `requires.core`, from a closed list: `router`, `redaction`, `event-bus`, `state`;
+- `provides.output: 1` (it writes the one output file) and `provides.events` (the events it emits);
+- `capabilities`: what the engine does for it or allows it (for example `writes_repository`).
+
+Events are owned by namespace (an event's first part):
+
+- **Engine** (`config/event-schema.json`): `pipeline.*`, `stage.*`, `stage_io.*`, `plugin.*`, `cycle.*`, `router.*`, `loop.*`, `state.*`, `registry.*`, `map.*`, `redaction.*`, `template.*`, `strategy.*`, `artifact.*`, `model.*`, `cost.*`, and the contract layers' `orch.*`, `memory.*`, `backend.*`, `detection.*`, `llm.*`, `selfhost.*`.
+- **Plugin** (its `provides.events`): every other namespace, each owned by the one plugin that emits it.
+
+A plugin a stage runs keeps no stage information in its manifest; a lint refuses it. Several stages may run one plugin: the eight lens stages run review-lens.
+
+### §3 — Every stage does the same four things each try
+
+1. Reads what it is given: its own open records and the answers to them first.
+2. Does its job, with its model through the router, with tools, or both.
+3. Writes what it found as records, through the record library (ADR-077).
+4. Writes its one output file, `<stage>-output.json`, on every exit path, verdict first and records after, and exits 0 or 1.
+
+A stage has two kinds of step: a **maker** (a model step that creates and changes the stage's own records, and never closes a finding) and a **check** (a model call or a script that finds problems and states its status). Only a check of the raising stage closes a finding.
+
+### §4 — Exit codes are 0 and 1, everywhere
+
+`0` means the output file is written; read it. `1` means the stage failed; read the output file if present, and a stage that left none is `broken`. `0` with a missing or unreadable output is a failure, not a warning. Everything else a stage has to say is in its output file. The engine's own paths use 0 and 1 too; nothing reads meaning from any other number.
+
+### §5 — The output file
+
+`<stage>-output.json` (type `stage-output.json@1`) holds `output: 1`, one `outcome`, a `reason` a person can read, `data`, then the stage's records and answers (ADR-077 §1). `outcome` is one word from the engine's closed list: `pass` or `fail` when the stage finished and judged its work, otherwise how it failed to finish — `unusable`, `timed_out`, `out_of_turns`, `interrupted`, `throttled`, `rate_limited`, `unavailable`, `misconfigured` or `broken`. A word off the list is a failure. A write of the output file that fails leaves no output, never half of one. The engine never reads `outcome` to decide what runs next (ADR-021 §3); it is shown to people and drives retries of a try that did not finish.
+
+### §6 — Text that can be large reaches a program through a file or stdin
+
+Never through a command-line argument.
+
+### §7 — Stopping and freeing
+
+- At dispatch the engine records the stage's process group; freeing a stage reads that record, not a status map, and stops the whole group. A spawn whose whole tree must die owns its own group.
+- A signal stops the running stage: the engine sends TERM, waits a grace, then KILL. A stop does not `wait` on a child it has just stopped; a signal that arrives while a handler runs is ignored, not handled inside it.
+- `release` (the teardown plugin) frees every live resource the run's stages hold, on every exit path. `zbuild clean` runs the same code.
+- A plugin declares a `cleanup` hook only when it holds something the engine cannot free by the process group.
+
+### §8 — Personas
+
+A persona is a `kind: persona` plugin: a role and how it thinks, never a job. A stage file names a persona per model call. The router gives the persona to a provider that runs the call as an agent; for one that cannot, the engine puts `## Who you are` and the persona's perspective before the prompt. No stage frames a persona in its own text.
+
+## Why
+
+A job told apart from its code lets one plugin serve several stages, lets the engine know every stage's shape before it runs, and keeps stage names out of the engine.
+
+## Enforced by
+
+- §1 → `tests/unit/stage-files-test.sh`; `tests/unit/template-resolvability-preflight-test.sh`
+- §2 → `tests/unit/plugin-manifests-test.sh` K1, K2, K3; `tests/unit/plugin-hook-contract-test.sh`; `tests/unit/event-schema-emitted-coverage-test.sh`; `tests/unit/requires-core-resolution-test.sh`
+- §3 → `tests/unit/stage-output-file-test.sh`; `tests/unit/manifest-records-test.sh`
+- §4 → `tests/unit/dispatch-rc-guard-test.sh`
+- §5 → `tests/unit/result-outcome-test.sh`; `tests/unit/core-contract-version-test.sh`; `tests/unit/test-plugin-result-write-fallback-test.sh`
+- §6 → `tests/unit/large-text-not-argv-test.sh`
+- §7 → `tests/unit/pgid-sweep-test.sh`; `tests/integration/teardown-pgroup-kill-test.sh`; `tests/integration/cleanup-release-test.sh`; `tests/integration/teardown-repeat-signal-test.sh`; `tests/unit/stage-signal-test.sh`
+- §8 → `tests/unit/manifest-call-persona-test.sh`; `tests/unit/persona-agent-delivery-test.sh`; `tests/unit/persona-kind-validation-test.sh`

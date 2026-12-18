@@ -45,12 +45,13 @@ _ZB_RECORD_JQ_LOADED=1
 #   rec_findkind      the finding kind's name; rec_isfinding: a record of it
 #   rec_live          a finding in a state its kind does not close
 #   rec_closeto       the state its raiser closes a finding in: the first
-#                     closed state a move takes back to the kind's first state
+#                     closed state no move leaves — a closed finding never
+#                     comes back (D-3, ADR-068 §3)
 # These read the finding kind and its states from the kinds' definitions in
 # config/records (audit F27, A2), the standard the record writer checks every
 # write against (ADR-077 §2): the kind whose about holds a record's id, its
-# first state, its states not closed, and its closed states a move takes back
-# to the first. jq is given each definition as a named input, as the writer is
+# first state, its states not closed, and its closed states no move leaves.
+# jq is given each definition as a named input, as the writer is
 # given them: pass "${ZB_REC_RULES_ARGS[@]}" to every jq that uses them. One
 # not given them stops, saying so. The list is made by globbing the folder:
 # no process (ADR-065).
@@ -58,7 +59,7 @@ ZB_REC_RULES_ARGS=()
 _zb_rec_rules_args() {
     local f k d="${ZBUILD_RECORD_RULES:-${BASH_SOURCE[0]%/*}/../../config/records}"
     [[ "$d" == /* ]] || d="$PWD/$d"   # kept whole, as the writer keeps its folder
-    # The self-grading snapshot (ADR-057 §5) is a whole root: the definitions
+    # The self-grading snapshot (ADR-057 §1) is a whole root: the definitions
     # are copied into it, records/ beside the libraries.
     [[ -n "${ZBUILD_RECORD_RULES:-}" || -d "$d" ]] || d="${d%/../../config/records}/records"
     # shellcheck disable=SC2034  # record-file.sh reads it
@@ -71,16 +72,16 @@ _zb_rec_rules_args() {
 _zb_rec_rules_args
 # shellcheck disable=SC2016,SC2034  # jq, not shell
 # The definitions are read once per jq program, bound to $__zbf (the
-# finding kind: its name, first state, live states, the closed states a move takes back to the first,
+# finding kind: its name, first state, live states, the closed states no move leaves,
 # and the words a check moves it with: the live state past its first — it
-# stands — and the closed state no move takes back — it was knocked down),
+# stands — and the closed state a move still leaves — it was knocked down),
 # never on each call: a reading runs for every record compared.
 ZB_REC_NAMES_JQ='([$ARGS.named | to_entries[] | select(.key | startswith("zbr_")) | {key: (.key | ltrimstr("zbr_")), value: .value[0]}] | from_entries
   | if . == {} then error("record-jq: the kinds'"'"' definitions were not given to jq: pass ZB_REC_RULES_ARGS") else . end
   # No finding kind: nothing is a finding; the writer names the rules.
   | ([to_entries[] | select(.value.fields.about.holds == "id") | .key][0]) as $k | (if $k == null then {} else .[$k] end) as $f
   | {kind: $k, initial: $f.initial, live: (($f.states // []) - ($f.closed // [])),
-     backs: [($f.closed // [])[] as $c | select(any(($f.moves // [])[]; .to == $f.initial and (.from | index($c)) != null)) | $c]}
+     backs: [($f.closed // [])[] as $c | select(any(($f.moves // [])[]; (.from | index($c)) != null) | not) | $c]}
   | .stands = ((.live - [.initial])[0]) | .knocked = ((($f.closed // []) - .backs)[0])) as $__zbf
 | def rec_findkind: $__zbf.kind;
 def rec_isfinding: .kind == $__zbf.kind;
@@ -112,5 +113,5 @@ def rec_held($d; $cp): . as $r | ($r | rec_lastmove) as $lm
   | any($d.answers[]?; .id == $r.id and .by == $d.by and .of == $r.born and .after == $lm and .state == "holds")
     or any($d.records[]?; (.fields.judged // "") == $lm and (f_about[0] // "") == $r.id
       and ((.fields.check // "") | startswith($cp)) and rec_live
-      # ADR-072 §5: the stage answered the refusal and its check has not seen it.
+      # ADR-067 §7: the stage answered the refusal and its check has not seen it.
       and (rec_answer_unseen($d) | not));'

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/stage-input-resolve-test.sh — the engine resolves declared inputs
-# and hands them to `run` (#1826/#1894, ADR-055 §1 / ADR-054 §2).
+# and hands them to `run` (#1826/#1894, ADR-067 §1 / ADR-054 §3).
 #
 # Every input declaration was inert before this: manifest_graph_get_inputs had
 # four call sites, all static validators, so 25 of 37 plugin.sh files hardcoded
@@ -8,13 +8,13 @@
 #
 #   1 [change] a plugin reads a declared input without knowing where it lives
 #   2 [change] a missing output does not stop a stage: it is launched, and its
-#              index simply has no entry for it (ADR-055, amended — a missing
+#              index simply has no entry for it (ADR-067, amended — a missing
 #              prerequisite is the stage's own check)
 #   3 [retired] the refusal that named producer, output id and consumer
-#   4 [change] each stage a map lists is indexed under its own output (ADR-078)
+#   4 [change] each stage a map lists is indexed under its own output (ADR-054)
 #   5 [change] ${stage_io_dir}/${run_id} interpolate; ${cycle_feedback_dir} is retired
 #   6 [guard]  flag off (default) writes nothing and leaves the var unset
-#   7 [guard]  each stage runs the plugin its stage file names (ADR-078)
+#   7 [guard]  each stage runs the plugin its stage file names (ADR-054)
 #   8 [retired] the router's STAGE INPUTS block — the engine's Previous work
 #              carries the paths now (stage-prompt-contract-test)
 #   9 [change] a damaged output is left out of the index and announced, and the
@@ -45,7 +45,7 @@ print_test_header "stage input resolution — declared inputs become paths (#182
 setup_test_env "stage-input-resolve"
 
 unset ZBUILD_INPUTS_RESOLVE ZBUILD_STAGE_INPUTS ZBUILD_INPUTS_FLOW 2>/dev/null || true
-# The consumer declares a REQUIRED external gh_issue_body. Since ADR-055 §3's
+# The consumer declares a REQUIRED external gh_issue_body. Since ADR-067 §1's
 # pre-dispatch check, an unsupplied one refuses the stage — so this run supplies
 # it, as a real --issue run does (input-resolve-external-test.sh owns the refusal).
 ZBUILD_ISSUE="$(zb_test_issue)"; export ZBUILD_ISSUE
@@ -90,7 +90,7 @@ hooks:
   run: irl_run
 inputs: []
 EOF
-# A map lists stages (ADR-078): ir-alpha and ir-beta run ir-lens, each its own
+# A map lists stages (ADR-054): ir-alpha and ir-beta run ir-lens, each its own
 # stage with its own output.
 for _l in alpha beta; do
     printf 'id: ir-%s\nruns: ir-lens\noutputs:\n  - id: ir_%s_result\n    path: ${artifact_dir}/irlens-%s.json\n    type: json\n    required: true\n    primary: true\n' \
@@ -218,7 +218,7 @@ assert_eq "[SPEC-1] the index declares its schema_version" "2" \
     "$(jq -r '.schema_version' "$STATE/stage-inputs/ir-consumer.json")"
 
 # ─── SPEC-4: each stage a map lists is indexed under its own output ─────────
-print_test_section "4. each stage a map lists is indexed under its own output (ADR-078)"
+print_test_section "4. each stage a map lists is indexed under its own output (ADR-054)"
 assert_eq "[SPEC-4] the map's first stage's output is indexed under its id" \
     "$ART/irlens-alpha.json" "$(jq -r '.inputs.ir_alpha_result' "$STATE/stage-inputs/ir-consumer.json")"
 assert_eq "[SPEC-4] ...and the second's under its own" \
@@ -240,12 +240,12 @@ printf '{"marker":"BACK"}\n' > "$ART/producer-out.json"
 
 # ─── SPEC-5: the canonical templating vars ──────────────────────────────────
 print_test_section "5. the canonical templating vars interpolate"
-# ${stage_io_dir} is in manifest_graph_canonical_vars and ADR-055 §2, and had NO
+# ${stage_io_dir} is in manifest_graph_canonical_vars and ADR-067, and had NO
 # resolver anywhere in the tree before this change.
 assert_eq "[SPEC-5] \${stage_io_dir} resolves to state_dir/artifacts/stage-io" \
     "$STATE/artifacts/stage-io/x.json" \
     "$(_verdict_resolve_path '${stage_io_dir}/x.json' "$STATE")"
-# ADR-068 §8: the engine writes no feedback copy, so ${cycle_feedback_dir} names
+# ADR-067 §1: the engine writes no feedback copy, so ${cycle_feedback_dir} names
 # nothing and is no longer a canonical var.
 if grep -qw 'cycle_feedback_dir' <<< "$(manifest_graph_canonical_vars)"; then
     assert_fail "[SPEC-5] \${cycle_feedback_dir} is not a canonical var" "listed"
@@ -292,7 +292,7 @@ else
 fi
 
 # ─── SPEC-7: each stage runs the plugin its stage file names ───────────────
-print_test_section "7. each stage of the live template runs the plugin its file names (ADR-078)"
+print_test_section "7. each stage of the live template runs the plugin its file names (ADR-054)"
 # shellcheck source=../../core/pipeline/template.sh
 source "$REPO_ROOT/core/pipeline/template.sh"
 if ZBUILD_STAGES_ROOT="$REPO_ROOT/config/stages" load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1; then
@@ -309,7 +309,7 @@ fi
 
 # ─── SPEC-8: the prompt literal for agent stages ────────────────────────────
 # ZBUILD_STAGE_INPUTS cannot reach a model (env-scrub.sh unsets ZBUILD_* before
-# every claude spawn, ADR-024/#671), so paths go into the prompt as literal text
+# every claude spawn, ADR-058/#671), so paths go into the prompt as literal text
 # at _route_redact_prompt — before apply_scope_redaction, riding the ADR-004
 # chokepoint rather than bypassing it.
 # ─── SPEC-9: a damaged output is left out, and the stage still runs ──────────
@@ -364,7 +364,7 @@ assert_contains "[SPEC-10] the omission is announced" \
 # ─── SPEC-11: the refusal cannot become a retry storm (#1887) ────────────────
 print_test_section "11. a refused dispatch is not retryable"
 # #1887 wraps plugin_hook_call in a disposition-driven re-dispatch loop. A
-# refusal is rc=1 with no result = ADR-054 §6 `broken`; were that retryable, a
+# refusal is rc=1 with no result = ADR-054 §5 `broken`; were that retryable, a
 # missing input would re-dispatch until the budget ran out.
 # shellcheck source=../../core/pipeline/disposition.sh
 source "$REPO_ROOT/core/pipeline/disposition.sh"

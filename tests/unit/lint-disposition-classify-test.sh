@@ -61,14 +61,14 @@ _mk_plugin "$R1/bad"  yes tautology xyzzy_bogus
 _run_lint "$R1"
 assert_eq "[SPEC-1] lint exits 1 when a declared class is unknown to the table" "1" "$LINT_RC"
 assert_contains "[SPEC-1] the failure names the class" "$LINT_OUT" "xyzzy_bogus"
-assert_contains "[SPEC-1] the failure names the stage file (ADR-078)" "$LINT_OUT" "stages/bad.yaml"
+assert_contains "[SPEC-1] the failure names the stage file (ADR-054)" "$LINT_OUT" "stages/bad.yaml"
 
 print_test_section "2. a failures[] writer must declare the key"
 R2="$TEST_TEMP_DIR/r2"
 _mk_plugin "$R2/undeclared" yes NONE
 _run_lint "$R2"
 assert_eq "[SPEC-2] lint exits 1 when a failures[] writer declares nothing" "1" "$LINT_RC"
-assert_contains "[SPEC-2] the failure names the stage file (ADR-078)" "$LINT_OUT" "stages/undeclared.yaml"
+assert_contains "[SPEC-2] the failure names the stage file (ADR-054)" "$LINT_OUT" "stages/undeclared.yaml"
 
 print_test_section "2b. an explicit empty declaration is valid (review: no phantom 'list' class)"
 R2b="$TEST_TEMP_DIR/r2b"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unit test (#661 / Wave 12-B / ADR-020 amendment):
+# Unit test (#661 / Wave 12-B / ADR-077 amendment):
 # After build commits per-iter work (#608), diff.patch MUST be the cumulative
 # baseline→HEAD delta (`git diff $intake_baseline..HEAD`), NOT the per-iter
 # uncommitted working-tree delta (`git diff HEAD`). With multiple commits
@@ -42,7 +42,7 @@ export ZBUILD_SCOPE_OVERRIDE=1
 source "$REPO_ROOT/core/event-bus/event-bus.sh"
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 
 # ─── Build a throwaway repo with baseline + pre-existing commit on branch ────

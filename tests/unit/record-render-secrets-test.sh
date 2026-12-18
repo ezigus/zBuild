@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/record-render-secrets-test.sh — secrets and ids that a record
 # drawn for a prompt or for people must not let through (#2676, #2677,
-# ADR-077 §9); split from record-render-test.sh, each under 500 lines (ADR-076).
+# ADR-067 §4); split from record-render-test.sh, each under 500 lines (ADR-065).
 #
 # Why: a secret split by a character that draws as nothing, or written where
 # the patterns do not look, reaches people whole; an id hidden in one place
@@ -65,7 +65,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "record secrets and ids not let through (#2676, #2677, ADR-077 §9)"
+print_test_header "record secrets and ids not let through (#2676, #2677, ADR-067 §4)"
 setup_test_env "record-render-secrets"
 zb_test_record_stages lens:RL:finding review_lenses:RL:finding,requirement   # the stages it writes as (audit F6)
 source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"; zb_test_rules_object_source   # a field of every JSON type
@@ -77,7 +77,7 @@ T="$(cd "$TEST_TEMP_DIR" && pwd)"; _ops=""; _probs=""
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
 S="$T/records.json"; _id=""; _svn=0
 zb_rec_new_v _id "$S" review_lenses finding RLLOCK $'the lock is not released\non error' \
-    '{"severity":"high","about":"RLTIME-1","fix":"change","quote":"scripts/a.sh | trap \"flock -u 9\" EXIT","score":3,"proven":true}'
+    '{"severity":"high","about":"RLTIME-1","fix":"change","quote":"scripts/a.sh | trap \"flock -u 9\" EXIT","proven":true}'
 zb_rec_new_v _id "$S" review_lenses finding RLDONE "an old finding"
 zb_rec_move "$S" review_lenses RLDONE-1 closed
 zb_rec_new_v _id "$S" review_lenses requirement RLOPEN "a requirement with a source" '{"source":{"part":"Goal","line":3}}'

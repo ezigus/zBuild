@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/test-author/lib/unasked.sh — the checks in test-author's test
-# files that carry no SPEC's tag, found by script (#2629, ADR-075 §3): its
+# files that carry no SPEC's tag, found by script (#2629, ADR-069 §3): its
 # validator (reply.sh, _ta_check) is shown them, and says whether a SPEC or a
 # design step asks for each (#2678: in the record form).
 #

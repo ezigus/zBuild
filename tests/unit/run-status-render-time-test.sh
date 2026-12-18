@@ -109,7 +109,7 @@ if declare -F rsc_finalize_body >/dev/null 2>&1; then
     fi
 fi
 
-# ─── SPEC-6 (ADR-065 §4): a row costs one program, a clock none ─────────────
+# ─── SPEC-6 (ADR-065 §5): a row costs one program, a clock none ─────────────
 # The render test started 22,701 programs: a jq per field of every row (8+)
 # and a jq + a date for every time shown, on every render.
 print_test_section "6. a row is read with one jq; times are the shell's"

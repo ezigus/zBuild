@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/change-traces-to-ask-test.sh — everything a stage adds traces to
-# something that asks for it (#2575, ADR-068 §8, ADR-069; #2678: test-author's
+# something that asks for it (#2575, ADR-067 §1, ADR-069; #2678: test-author's
 # check judges its test records, the untagged lines of each beside it).
 #
 # Why: #1764 run 44782866204 — a config/shape-change-paths.txt line came from a
@@ -9,7 +9,7 @@
 #
 # A1 [code] build's prompt: every change traces to a design step (a failing
 #           test is fixed in a step's files, or handed to design: amended
-#           2026-12-14, ADR-075 §2); what a step that was removed built is undone
+#           2026-12-14, ADR-069 §3); what a step that was removed built is undone
 # A2 [code] test-author's prompt: every test and assertion traces to a SPEC; a
 #           test for a change no SPEC asks for is not test-author's — it answers
 #           not mine
@@ -66,7 +66,7 @@ assert_contains "[A1] ...unless the current design's steps now name it" "$_bp" \
 
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=test-author
 T1="$(acceptance_spec_tag DSEMPT-1)"
 
@@ -145,7 +145,7 @@ assert_contains "[A2] every test and assertion traces to a SPEC" "$_ap" \
     "Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a design step changes traces to that step."
 # The not-mine word as the definitions have it, naming the one kind that must
 # change — the change no SPEC asks for, taken out (audit B: a
-# not-mine re-points by kind, never names a stage; ADR-075 §1).
+# not-mine re-points by kind, never names a stage; ADR-069 §3).
 _nw="$(jq -r '.answers[] | select(test("not"))' "$REPO_ROOT/config/records/finding.json")"
 assert_contains "[A2] ...a test for a change no SPEC asks for is not yours: not mine, by kind" "$_ap" \
     "What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer $_nw with fix: change"

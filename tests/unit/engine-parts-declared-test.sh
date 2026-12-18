@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests: an engine file's parts — the files it sources from its own folder
 # (tests/lib/engine-parts.sh), and the `# Part of:` line each carries
-# (plugins/tool/test/lib/targets.sh _test_part_of_v; ADR-034 amendment
+# (plugins/tool/test/lib/targets.sh _test_part_of_v; ADR-069 amendment
 # 2026-12-13). A guard test reads a file with its parts, found from the file's
 # own source lines, so a part that drops its header is still read; and every
 # part says what it is part of, read by the one reader the test stage uses, so

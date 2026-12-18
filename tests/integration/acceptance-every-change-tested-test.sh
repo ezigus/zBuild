@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/integration/acceptance-every-change-tested-test.sh — every changed code
-# file, put back on its own, makes some test fail (ADR-036 Amendment 2026-10-11).
+# file, put back on its own, makes some test fail (ADR-069 Amendment 2026-10-11).
 #
 # Why: #1932's run changed core/state/run-cap.sh and runner.sh. Its tests called
 # run-cap.sh directly, so putting back the whole change failed them and the
@@ -21,7 +21,7 @@
 #
 # #1764 run 44782866204: a design step that changed config/shape-change-paths.txt
 # was removed, nothing undid its line, and the check said "add a test" — so
-# test-author pinned a change nothing asks for (#2575, ADR-036).
+# test-author pinned a change nothing asks for (#2575, ADR-069).
 # E6 [code] a changed file no test checks and nothing asks for — no design
 #           step's areas, no WIRING file and no requirement names it — is
 #           reported as unasked_change, not untested_change
@@ -44,7 +44,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "acceptance: every changed code file is put back on its own (ADR-036)"
+print_test_header "acceptance: every changed code file is put back on its own (ADR-069)"
 setup_test_env "acceptance-every-change"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 GIT="$(command -v git)"

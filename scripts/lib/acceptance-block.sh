@@ -21,7 +21,7 @@ _ACCEPTANCE_BLOCK_LOADED=1
 # shellcheck source=record-jq.sh
 source "${BASH_SOURCE[0]%/*}/record-jq.sh"
 
-# A SPEC's id (#2462, ADR-069 §1): its stage's two-letter prefix and a code of
+# A SPEC's id (#2462, ADR-069 §3): its stage's two-letter prefix and a code of
 # 3 or 4 capital letters or digits that describes it, starting with a letter, a
 # dash, and a number — DSFSTG-1 (#2482). The old `SPEC-<n>` and the ids from
 # before the prefix (FSTG-1) are ids of this shape, so earlier issues' ids and

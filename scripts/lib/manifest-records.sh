@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/manifest-records.sh — the record kinds a stage's manifest says it
-# raises and is shown (#2677, ADR-077, ADR-001): its `records:` block,
+# raises and is shown (#2677, ADR-077, ADR-054): its `records:` block,
 #
 #   records:
 #     creates: [finding]
@@ -79,7 +79,7 @@ zb_manifest_results_v() {
 zb_manifest_readers_v() {
     local -n _zmrd="$1"; local _f="$2" _d _rr="" _cr="" _sr="" _tp="" _k
     _zmrd=""
-    # ADR-078: a reader is a file of the plugin the stage runs.
+    # ADR-054: a reader is a file of the plugin the stage runs.
     declare -F zb_manifest_code_dir_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stages-root.sh"
     zb_manifest_code_dir_v _d "$_f" "${3:-}" || _d=""
     zb_manifest_records_reader_v _rr "$_f" || return 1
@@ -107,7 +107,7 @@ zb_manifest_readers_v() {
 zb_manifest_records_check() {
     local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _otype _oprim _sid _stop _kf _words _fields _t _f; local -a _fs=()
     local -A _dv=()
-    # A stage's records are in its stage file (ADR-078 §1); a plugin no stage
+    # A stage's records are in its stage file (ADR-054 §1); a plugin no stage
     # runs keeps its own in its manifest.
     declare -F zb_manifest_code_dir_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stages-root.sh"
     local _cd
@@ -117,11 +117,11 @@ zb_manifest_records_check() {
         _rel="${_m#"$_root"/}"; _in=0; _pre=0; _rout=0; _oid=""; _opath=""; _stop=""; _otype=""; _oprim=""; _sid=""
         while IFS= read -r _l || [[ -n "$_l" ]]; do
             [[ "$_l" =~ ^id_prefix:[[:space:]]*[A-Z] ]] && _pre=1
-            # A stage file's own name (ADR-078): it names the stage's one output file.
+            # A stage file's own name (ADR-054): it names the stage's one output file.
             [[ "$_rel" == config/stages/* && "$_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && _sid="${BASH_REMATCH[1]}"
             [[ "$_l" =~ ^[[:space:]]+-[[:space:]]+id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _oid="${BASH_REMATCH[1]}"; _opath=""; }
             [[ "$_l" =~ ^[[:space:]]+path:[[:space:]]*\"?([^\"[:space:]]*) ]] && _opath="${BASH_REMATCH[1]}"
-            # #2754 (ADR-054 §5, ADR-078): a stage's verdict and its records are
+            # #2754 (ADR-054 §5, ADR-054): a stage's verdict and its records are
             # its one output file, its primary; the two old files are refused.
             if [[ "$_l" =~ ^[[:space:]]+type:[[:space:]]*(records|result)\.json@2[[:space:]]*$ ]]; then
                 printf '%s: %s is of type %s: a stage'"'"'s verdict and records are its one output file (stage-output.json@1)\n' "$_rel" "${_oid:-an output}" "${BASH_REMATCH[1]}.json@2"; _bad=1

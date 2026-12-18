@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/stage-output-file-test.sh — one output file per stage: the verdict
-# first, then its records (#2754; ADR-054 §5, ADR-077, ADR-078 amended).
+# first, then its records (#2754; ADR-054 §5, ADR-077, ADR-054 amended).
 #
 # SO1 [change] the engine's own writers make the one file — the verdict
 #             (stage_result_write) and the records (the record library) at the
@@ -14,7 +14,7 @@
 #             result.json@2 output is refused
 # SO6 [guard] a file holding its verdict alone is judged whole: its data an
 #             object, its records part (when it has one) after its verdict
-# SO7 [change] (ADR-068 §8) a records write in a try after an earlier try's
+# SO7 [change] (ADR-067 §1) a records write in a try after an earlier try's
 #             verdict leaves no verdict in the file: a try that dies before
 #             its verdict is never read as the earlier try's
 # SO9 [change] a file of two values, data not an object however spaced, and
@@ -105,7 +105,7 @@ assert_eq "[SO6] (guard) its records part after the verdict, in any order: passe
 printf '{"answers":[],"output":1,"outcome":"pass","reason":"r","by":"s","next":{},"records":[]}\n' > "$F"
 assert_contains "[SO6] (guard) one records key before the verdict: named" "$(_problems)" "$F"$'\t'"stage-output.json@1"
 
-print_test_section "SO7: an earlier try's verdict is never this try's (ADR-068 §8)"
+print_test_section "SO7: an earlier try's verdict is never this try's (ADR-067 §1)"
 # Try 1 says pass; try 2 is dispatched and writes a record, then dies before
 # its verdict: the file holds no verdict, so the engine reads none.
 rm -f "$F"; stage_result_write "$F" pass "try 1 passed" > /dev/null

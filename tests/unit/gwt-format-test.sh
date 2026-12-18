@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/gwt-format-test.sh — a requirement is written as Given/When/Then
-# under its first line, and every stage reads it so (#2467, ADR-073 §1–§4 §7 §8).
+# under its first line, and every stage reads it so (#2467, ADR-069 §3–§4 §7 §8).
 #
 # Why: on #1805 run 41757933766 design passed BNDY-1 ("the test file contains
 # both a resume-side assertion and a fresh-run sub-case") and DLGT-1 (two
@@ -81,7 +81,7 @@ assert_eq "[P3] a SPEC with no parts has none" "0" "${#_p[@]}"
 assert_eq "[P3] ...and its words read as before" "the README says how to resume" "$(acceptance_spec_text "$D" DSDOCS-1)"
 _r=""; acceptance_spec_render_v _r "$D" DSFRSH-1
 assert_contains "[P5] a SPEC is shown with its words" "$_r" "a new run starts from the first stage"
-# #2470 (ADR-073 §2): by the word design wrote, never a number.
+# #2470 (ADR-069 §3): by the word design wrote, never a number.
 assert_contains "[P5] ...and each part, as written" "$_r" "And: no stage is skipped"
 assert_eq "[P5] ...never numbered" "0" "$(grep -c 'Then [0-9]' <<< "$_r")"
 
@@ -115,7 +115,7 @@ for _w in "Given: " "When: " "Then: " "And: "; do
     assert_contains "[D1] the prompt shows $_w" "$_dp" "$_w"
 done
 assert_contains "[D1] one When per SPEC" "$_dp" "exactly one When"
-# #2543 (ADR-073, amended): how a test sets up, checks and cleans up is the test's.
+# #2543 (ADR-069, amended): how a test sets up, checks and cleans up is the test's.
 assert_contains "[D1] how a test cleans up is the test's, not the requirement's" "$_dp" "How a test sets this up, checks it and cleans up after it is the test's"
 
 print_test_section "R1-R2: the readers"

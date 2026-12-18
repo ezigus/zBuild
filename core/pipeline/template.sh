@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/template.sh — Template loading and stage resolution (issue #208)
-# ADR-009 (platform-aware modularity), ADR-013 (canonical stage sequence)
+# ADR-011 (platform-aware modularity), ADR-027 (canonical stage sequence)
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail here.
 
 [[ -n "${_ZBUILD_TEMPLATE_LOADED:-}" ]] && return 0
@@ -20,7 +20,7 @@ if ! declare -F eb_emit_event >/dev/null 2>&1; then
     source "$_ZBUILD_ROOT/core/event-bus/event-bus.sh" 2>/dev/null || true
 fi
 
-# ADR-047 §5 (#1299): stage membership + order are NOT an engine-owned hardcoded
+# ADR-027 §1 (#1299): stage membership + order are NOT an engine-owned hardcoded
 # roster. Membership is enforced by the manifest-derived resolvability preflight
 # (_runner_validate_leaf_resolvability, runner-preflight.sh — every leaf must resolve to a
 # plugin) and order by the upstream-input data-dependency DAG (contract-validator.sh).
@@ -42,7 +42,7 @@ _TPL_ALWAYS_RUN=()
 _TPL_DISPATCH_UNITS=()
 # ADR-021: list of cycle ids declared in template (in declaration order).
 _TPL_CYCLES=()
-# issue #1295 (ADR-047 §2): list of map group ids declared in template (in
+# issue #1295 (ADR-054 §3): list of map group ids declared in template (in
 # declaration order). A `type: map` group folds to one "map:<gid>" dispatch unit.
 _TPL_MAP_GROUPS=()
 
@@ -57,7 +57,7 @@ load_template() {
         error "load_template: file not found: $template_file"
         return 1
     fi
-    # ADR-036 #1188: remember the source path so lightweight per-stage getters
+    # ADR-069 #1188: remember the source path so lightweight per-stage getters
     # (e.g. template_stage_negctl_timeout) can read additive scalar knobs without
     # threading them through the pipe-delimited row shape.
     _TPL_SOURCE_FILE="$template_file"; export _TPL_SOURCE_FILE
@@ -112,7 +112,7 @@ load_template() {
 }
 
 # Groups of this file's functions live in the files below, moved whole (no behaviour
-# change, 2026-12-13) so each file stays under 500 lines (ADR-076).
+# change, 2026-12-13) so each file stays under 500 lines (ADR-065).
 # shellcheck source=./template-parse.sh
 source "$_ZBUILD_TEMPLATE_DIR/template-parse.sh"
 # shellcheck source=./template-validate.sh

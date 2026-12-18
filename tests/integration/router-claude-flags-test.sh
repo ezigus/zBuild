@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: ADR-018 (#466) — router claude flag-set adoption across the
+# Tests: ADR-027 (#466) — router claude flag-set adoption across the
 # subprocess boundary. Forks a real bash -c child that sources the libs
 # from scratch (no in-memory state from the parent). Mocks claude via PATH
 # shim that records argv NUL-delimited to disk; parent asserts the four
@@ -15,7 +15,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "router-claude-flags e2e — subprocess boundary (#466, ADR-018)"
+print_test_header "router-claude-flags e2e — subprocess boundary (#466, ADR-027)"
 setup_test_env "router-claude-flags-e2e"
 
 export ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
@@ -60,7 +60,7 @@ EOF
 # subprocess can satisfy the C6 precondition WITHOUT --skip-precondition.
 # This exercises the realistic path where redaction.applied gates the call.
 # The event carries the envelope `stage` field that eb_emit_event stamps from
-# ZBUILD_CURRENT_STAGE (ADR-039 §3): the child runs the `build` stage below, and
+# ZBUILD_CURRENT_STAGE (ADR-021 §1): the child runs the `build` stage below, and
 # C6 is now scoped per-stage, so the seeded redaction must be tagged `build` —
 # exactly as a real in-stage redaction.applied would be.
 export ZBUILD_RUN_ID="cf-e2e-run-id"

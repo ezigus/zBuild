@@ -21,7 +21,7 @@
 #     line readers and check-answer readers, nor the reply splitter's question
 #     handling; the questions people read are drawn from the records alone, and
 #     an old-form line (`UNCLEAR: <id> | <question> | <assumed>`) is no question
-# OG7 [change] no output destination code (ADR-010 §3, amended): no
+# OG7 [change] no output destination code (ADR-023, amended): no
 #     destinations dispatcher, no `emit_output`, no output-github-comment plugin
 set -uo pipefail
 

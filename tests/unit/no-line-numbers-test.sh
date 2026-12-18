@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/no-line-numbers-test.sh — no line number is passed on from one
-# stage to the next (#2506, ADR-067 §8, ADR-072 §3, ADR-069 §2).
+# stage to the next (#2506, ADR-067 §2, ADR-067 §6, ADR-069 §3).
 #
 # Why: on #1805 run 42556446368 every stage passed line numbers on, and lines
 # move as the change is made. A lens was asked for a line and a quote, and the

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: a lens's findings send the run back to the stage that can fix them
-# (#2433, ADR-038, ADR-040, ADR-071 §1).
+# (#2433, ADR-069, ADR-067 §1).
 #
 #   R1 [change]: the lens charter defines the four severity levels, once, and
 #                asks each finding what must change (#2679: its fix — change,
@@ -17,7 +17,7 @@
 #                change — the code (change), a test, or the design (design-part)
 #                — so it goes to the stage that creates that kind; one that does
 #                not send the run back is kept too; the lens has no findings
-#                topics (ADR-077 §4, replacing ADR-071 §5's outputs)
+#                topics (ADR-077, replacing ADR-068 §4's outputs)
 #   R7 [change]: a finding that the issue itself is wrong fails the lens and it
 #                says so; the lens stops nothing itself (audit C3: the finding
 #                waits on intake, and the engine stops the run)

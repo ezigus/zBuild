@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # tests/unit/design-checks-own-output-test.sh — design checks its own design
-# (#2369, ADR-040, ADR-068 §8).
+# (#2369, ADR-069, ADR-067 §1).
 #
 # Why: a check that reads one stage's output belongs to that stage. design does
 # its one model call, then checks the design by script (its structure, and that
 # every numbered requirement is covered), then asks a second model call whether
 # the SPECs cover what the issue asks. A design that fails cannot be used: the
 # engine runs design again, handed what failed. Nothing goes back to the model
-# inside the stage (ADR-068 §8 amended: a repeat there learns nothing).
+# inside the stage (ADR-067 §1 amended: a repeat there learns nothing).
 #
 # C1 [change] a structural failure: one design call, outcome unusable, and the
 #             result carries the finding
@@ -34,7 +34,7 @@ setup_test_env "design-checks-own-output"
 
 export ZBUILD_RUN_ID="design-checks-own-output" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
-export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 set +e
 
@@ -91,7 +91,7 @@ assert_eq "[C1] ...about the requirements when it names no part (audit D5/F22, r
     "$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | .fields.about] | unique | join(" ")' "$_F_ART/design-output.json" 2>/dev/null)"
 
 # ── C2 ───────────────────────────────────────────────────────────────────────
-DESIGNS=("$GOOD"); # #2464 (ADR-072 §3): one line per item, the complaint quoted.
+DESIGNS=("$GOOD"); # #2464 (ADR-067 §6): one line per item, the complaint quoted.
 JUDGE=($'DSCOVR: open — RQWANT-1 is only half covered — ACCEPTED IF: it is accepted\ncheck: uncovered\nabout: RQWANT-1\nquote: the docs say so\n\nDSDOCS-1: holds — it holds'); JUDGE_RC=0
 _run
 assert_eq "[C2] an uncovered requirement: unusable" "unusable" "$OUTCOME"

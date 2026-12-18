@@ -14,7 +14,7 @@ The issue-acceptance plugin judges the finished change against the ISSUE itself 
 id: issue-acceptance
 name: Issue Acceptance
 kind: agent
-# ADR-040 §5 (as amended by #2040): a gate whose standard is the ISSUE — which
+# ADR-021 §3 (as amended by #2040): a gate whose standard is the ISSUE — which
 # the judged parties (design, build) cannot re-author. gate-aggregator's roster
 # picks it up from this marker; no aggregator edit is needed to enforce it.
 convergence: gate

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: core/pipeline/dispatch.sh — stage→plugin resolver (issue #365, ADR-078 §1)
+# Tests: core/pipeline/dispatch.sh — stage→plugin resolver (issue #365, ADR-054 §1)
 #
 # dispatch.sh is safety-critical: it routes pipeline stages to plugin
 # directories. A misroute = wrong plugin executes = downstream pipeline
@@ -69,7 +69,7 @@ assert_contains "returned dir is the plugin 'intake'" "$_r" "/intake|"
 _r="$(_rsp test)"
 assert_contains "returned dir is under tool/ for a tool-kind plugin" "$_r" "tool/test|"
 
-# Two stages may run one plugin (ADR-078 §4); the stage's name is not the plugin's.
+# Two stages may run one plugin (ADR-054 §1); the stage's name is not the plugin's.
 _stage lens-one build
 _r="$(_rsp lens-one)"
 assert_eq "rc=0 for a stage whose name is not its plugin's id" "0" "${_r%%|*}"

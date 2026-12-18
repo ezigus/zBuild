@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # scripts/lib/record-render.sh — records drawn for a prompt and for people
-# (#2676, #2677, ADR-077 §9).
+# (#2676, #2677, ADR-067 §4).
 #
-# A record's text and fields are stored as written (ADR-077 §5), so each place
+# A record's text and fields are stored as written (ADR-077 §1), so each place
 # they go masks secrets and escapes them for it:
 #   a prompt   the reply form itself (§8): id, state and text, then one line per
 #              field and per answer; a text that runs on carries on with "| ",
@@ -180,7 +180,7 @@ zb_rec_render_prompt() {
                    then "\nEither \($fk | map("a \(tostring | cleanc)") | join(" or ")) may fix this: the stage that keeps each is shown it too. Look only for a change of the kind you keep, and make it only if it is the right fix; if it is not, change nothing and answer not-mine, saying why."
                    else "" end)
                 # Its latest three answers, each at most 500 characters, the
-                # earlier ones counted (ADR-072 §5'"'"'s caps; review on #2718).
+                # earlier ones counted (ADR-067 §7'"'"'s caps; review on #2718).
                 + (($r.answers | length) as $na | if $na > 3 then "\n(\($na - 3) earlier answers not shown)" else "" end)
                 + ([$r.answers[-3:][] | "\nanswer from \(.by | word | cleanc): \(.state | word | cleanc) (seen \(.seen | word | cleanc)\(if .current then "" else ", before its latest move" end)) — \(.text | if length > 500 then .[:499] + "…" else . end | onprompt)"] | join(""))]
             | join("\n\n") end end;' "${_ZB_REC_PATS[@]}" --rawfile mraw /dev/fd/5 -- "$@" 5<<< "$_msg" || return

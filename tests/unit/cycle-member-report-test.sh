@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests (#2189): the cycle reads what a member REPORTED in this iteration — never
-# a specific stage's artifact by path (ADR-055 §1, ADR-050 §1: the engine never
+# a specific stage's artifact by path (ADR-067 §1, ADR-021 §7: the engine never
 # learns what an artifact means).
 #
 # #1849 run 35949629759: design_verify_cycle (no build member) opened
@@ -9,7 +9,7 @@
 #
 # SPEC-1 [change]: runner_read_stage_report reads a member's primary result into
 #   one report: changes {files, added, removed}. #2508: a scope request in the
-#   result is not read — build asks for no more files (ADR-030 §8). D
+#   result is not read — build asks for no more files (ADR-069 §5). D
 #   (2026-12-14): nor a not_reproduced list — build's answer to the finding
 #   brings its raiser back, and nothing else read it.
 # SPEC-2/3: retired with the scope-expansion resolver (#2508).

@@ -3,11 +3,11 @@
 # ║  plugins/agent/design — Design stage agent (issue #754)                   ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 #
-# Stage: design (ADR-013 T2). One writing call per try (ADR-068 §8): the
+# Stage: design (ADR-027 T2). One writing call per try (ADR-067 §1): the
 # engine re-runs the stage, never the stage itself.
 # Produces: state/artifacts/design-output.json — the design as design's
 # records (#2678, ADR-077): its decisions, its acceptance contract, its steps,
-# its wiring; it names no test files (#2508, ADR-069 §11)
+# its wiring; it names no test files (#2508, ADR-069 §3)
 #
 # Lifecycle:
 #   design_stage_run         — derive paths, delegate to _design_stage_run_inner
@@ -40,7 +40,7 @@ source "$_DESIGN_ROOT/scripts/lib/router-rc-classify.sh"
 # Persona resolver + stage/lens composition seam (#1304, #1324).
 # shellcheck source=../../../core/plugin-registry/registry.sh
 source "$_DESIGN_ROOT/core/plugin-registry/registry.sh"
-# ADR-059 §6 (#1930): one owner/repo derivation, shared with release-tarball.sh.
+# ADR-059 §1 (#1930): one owner/repo derivation, shared with release-tarball.sh.
 # shellcheck source=../../../scripts/lib/identity.sh
 source "$_DESIGN_ROOT/scripts/lib/identity.sh"
 # #963: read-only grammar lib from _ZBUILD_CONTRACT_LIB_DIR (self-host redirect).
@@ -63,7 +63,7 @@ source "$_DESIGN_ROOT/scripts/lib/earlier-output.sh"
 # _design_write_outcome <artifact_dir> <outcome> <reason> — design-output.json
 # (#2366: one outcome from the engine's list), on every terminal exit path so
 # the result is always on disk. Its findings are its records (#2678); the
-# questions they hold open ride in it, as every stage's do (D-3: ADR-069 §12).
+# questions they hold open ride in it, as every stage's do (D-3: ADR-069 §3).
 _design_write_outcome() {
     local dir="$1" outcome="$2" reason="$3"
     mkdir -p "$dir" 2>/dev/null || true
@@ -102,7 +102,7 @@ design_stage_run() {
     mkdir -p "$artifacts_dir"
 
     # #2364: the scope manifest, found by what it contains among every earlier
-    # output (ADR-055 §1). #2445: there is no plan stage; design writes the steps.
+    # output (ADR-067 §1). #2445: there is no plan stage; design writes the steps.
     local scope_manifest
     scope_manifest="$(earlier_scope_manifest "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
 

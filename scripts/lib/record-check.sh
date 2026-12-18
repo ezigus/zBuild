@@ -104,7 +104,7 @@ zb_rec_rules_check() {
     (( _i )) || { printf 'record-file: no record rules in %s\n' "$_dir"; return 1; }
     # One jq for every kind's file.
     _out="$(jq -n -r --argjson n "$_i" "${_args[@]}" "$_ZB_REC_JQ_BASE"'
-      # One form for every word of the rules, the one a reply line carries (ADR-077 §8):
+      # One form for every word of the rules, the one a reply line carries (ADR-067 §5):
       # a state or answer, lower-case letters joined by -; a field name, as a field line
       # gives it (letters and _, a letter at each end).
       def isword: type == "string" and test("^[a-z]+(-[a-z]+)*\\z");

@@ -77,7 +77,7 @@ print_test_header "test keeps its failures as records (#2677)"
 setup_test_env "test-records"
 # shellcheck source=../plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=test
 
 ART="$TEST_TEMP_DIR/state/artifacts"; mkdir -p "$ART"

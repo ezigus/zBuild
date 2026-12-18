@@ -57,7 +57,7 @@ _acceptance_build_run_cmd() {
 # longer exists, so the match is on the repo-relative suffix. Unmeasured file
 # (targeted reruns log only their subset) → stage value. ZBUILD_NEGCTL_TIMEOUT_MEASURED=0
 # disables the raise. The log is the gate's declared `test_timing` input
-# (ZBUILD_NEGCTL_TIMING_LOG, ADR-055 §1); this helper never rebuilds a path.
+# (ZBUILD_NEGCTL_TIMING_LOG, ADR-067 §1); this helper never rebuilds a path.
 _acceptance_file_timeout() {
     local tf="$1" stage_s="$2"
     [[ "$stage_s" =~ ^[0-9]+$ ]] || stage_s=60

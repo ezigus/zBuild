@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/lib/stage-prompt-compose.sh — a stage's prompt composed from its three
 # parts and the engine's three blocks, in the contract order, and the check that
-# a prompt has them (ADR-067 §8). Sourced by stage-prompt.sh, whose constants
+# a prompt has them (ADR-067 §2). Sourced by stage-prompt.sh, whose constants
 # (the part and block headings) it reads.
 #
 # Sourced library: no set -euo pipefail.
@@ -107,7 +107,7 @@ stage_prompt_compose_parts() {
 }
 
 # stage_prompt_reask <prompt> <what-was-wrong> <reply> — the same prompt asked
-# again, with what was wrong with the reply and the reply itself (ADR-060 §6):
+# again, with what was wrong with the reply and the reply itself (ADR-067 §5):
 # the model fixes what is named instead of starting over blind.
 stage_prompt_reask() {
     local reply="$3"

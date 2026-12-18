@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Tests: core/pipeline/dispatch.sh resolve_stage_plugin (ADR-042, ADR-078)
+# Tests: core/pipeline/dispatch.sh resolve_stage_plugin (ADR-054)
 # Uniform stage→plugin resolution across leaf/cycle/map dispatch paths.
 #
 # Invariant under test: a stage resolves to its plugin by the SAME rule
-# everywhere. ADR-078: a stage is its stage file (config/stages/<stage>.yaml),
+# everywhere. ADR-054: a stage is its stage file (config/stages/<stage>.yaml),
 # and its `runs:` names the plugin, by the plugin's id; a stage's name need not
 # equal its plugin's id (every lens-* stage runs review-lens). There are no roles.
 set -euo pipefail
@@ -16,7 +16,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "core/pipeline/dispatch.sh — resolve_stage_plugin by stage file (ADR-042, ADR-078)"
+print_test_header "core/pipeline/dispatch.sh — resolve_stage_plugin by stage file (ADR-054)"
 setup_test_env "stage-resolution-parity"
 
 _test_cleanup_hook() { cleanup_test_env; }
@@ -44,7 +44,7 @@ _resolve() { local _p; _p="$(resolve_stage_plugin "$1" "$PLUGINS_ROOT" 2>/dev/nu
 _resolve_raw() { resolve_stage_plugin "$1" "$PLUGINS_ROOT" 2>/dev/null || true; }
 
 # ─── SPEC-1: a map is no stage — the group name resolves to nothing ─────────
-# ADR-078: a map lists stages, each dispatched as itself; review_lenses has no
+# ADR-054: a map lists stages, each dispatched as itself; review_lenses has no
 # stage file, so it runs no plugin.
 assert_eq "[SPEC-1] the map review_lenses is no stage: it resolves to nothing" "" "$(_resolve review_lenses)"
 
@@ -82,7 +82,7 @@ assert_contains "[SPEC-5] ...and says which plugin is missing" "$_spec5_err" "gh
 
 # ─── SPEC-7: pr stage resolves to pr-delivery, not pr-open ──────────────────
 # pr-open's plugin id is `pr`; the pr stage's file runs pr-delivery, and the
-# stage file is what decides (ADR-078).
+# stage file is what decides (ADR-054).
 assert_eq "[SPEC-7] pr stage resolves to pr-delivery (its runs:, not the plugin with id pr)" \
     "pr-delivery" "$(_resolve pr)"
 

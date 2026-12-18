@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/judge-quotes-test.sh — a judge answers every item, and quotes the
-# text each complaint is about (#2464, ADR-072 §2 §3).
+# text each complaint is about (#2464, ADR-067 §7 §3).
 #
 # Why: on #1805 run 41679237388 design's coverage judge answered "covered" and
 # then wrote `omitted` and `(none)` where its lists were empty; the engine read
@@ -33,7 +33,7 @@
 # Q12 quote marks — straight, curly, and the apostrophe — are left out on both
 #    sides, as `*`, `_` and backticks are (#2527): a line holding "$x" quoted
 #    as $x holds, and words that are not there are still refused
-# Q13 one un-escape step, shared by every quote check (#2573, ADR-072 §3):
+# Q13 one un-escape step, shared by every quote check (#2573, ADR-067 §6):
 #    \` \" \$ \| read as the characters they stand for, \\ as one backslash
 set -uo pipefail
 
@@ -96,7 +96,7 @@ print_test_section "Q4: issue-acceptance"
 _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a test run, each by its writer
     local in="$1"; mkdir -p "$in"
     (
-        export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs (ADR-078)
+        export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs (ADR-054)
         # shellcheck source=../../plugins/agent/intake/plugin.sh
         source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
         route_to_model() { zb_test_lens_check_answer "$2" && return 0;
@@ -111,7 +111,7 @@ _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a tes
     zb_test_test_run_output "$in" pass 1 0 >/dev/null
 }
 (
-    export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)
+    export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-054)
     # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
     source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null
     # shellcheck source=../../scripts/lib/stage-result.sh
@@ -127,7 +127,7 @@ _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a tes
     _mk_inputs "$S/inputs/artifacts"
     zb_test_stage_index "$S/stage-inputs.json" "hydrate_records=$S/inputs/artifacts/hydrate-output.json" "intake_records=$S/inputs/artifacts/intake-output.json" "design_records=$S/inputs/artifacts/design-output.json" "diff_patch=$S/inputs/artifacts/diff.patch" "test_results=$S/inputs/artifacts/test-output.json"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
-    # Each case is a new answer to the same inputs: the kept one is cleared (ADR-072 §4).
+    # Each case is a new answer to the same inputs: the kept one is cleared (ADR-067 §7).
     _ia() { printf 0 > "$_N"; rm -f "$A/issue-acceptance-output.json" "$A/issue-acceptance-judged.json"; issue_acceptance_run issue-acceptance "$S/pipeline-state.json" >/dev/null 2>&1; jq -r '.outcome' "$A/issue-acceptance-output.json" 2>/dev/null; }
 
     _H1=$'RQFLAG-1: holds — the flag is read'; _H2=$'RQCNFG-1: holds — a missing file is refused'

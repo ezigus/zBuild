@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/lib/timeout-child-only-stub.sh — a `timeout` without GNU `timeout`'s
-# group habits, for tests that must not rely on them (#2563, ADR-054 §11,
-# ADR-062).
+# group habits, for tests that must not rely on them (#2563, ADR-021 §5,
+# ADR-059).
 #
 # Modelled on the Rust coreutils `timeout` Ubuntu 26.04 ships (uutils 0.12),
 # and stricter than it where that keeps a test honest:

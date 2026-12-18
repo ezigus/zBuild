@@ -8,7 +8,7 @@
 # REQUIRE 'core: [redaction]' in their manifest; the registry refuses
 # kind: agent plugins without it.
 #
-# Behavior (ADR-004, ADR-043; #2379):
+# Behavior (ADR-004; #2379):
 #   1. Every private path (scripts/lib/private-paths.sh) in the text, code
 #      fences included, is replaced with <private>. Nothing else is changed:
 #      every stage sees every other file.
@@ -58,7 +58,7 @@ apply_scope_redaction() {
         return 2
     fi
 
-    # #2379 (ADR-043): every stage sees every file except private ones. The
+    # #2379 (ADR-004): every stage sees every file except private ones. The
     # scope no longer decides what a stage is shown — wrapping paths outside it
     # only labelled them, and wrapped the files the engine tells a stage to
     # write. What is taken out is a private path (scripts/lib/private-paths.sh:

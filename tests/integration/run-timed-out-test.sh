@@ -35,7 +35,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "run-timed-out: wall-clock limit watchdog fires and ends run correctly (#1944)"
 setup_test_env "run-timed-out"
 
-# #2563 (ADR-054 §11, ADR-062): `timeout` here behaves like Ubuntu 26.04's Rust
+# #2563 (ADR-021 §5, ADR-059): `timeout` here behaves like Ubuntu 26.04's Rust
 # coreutils one — it dies on a TERM sent to it, and on expiry signals only its
 # direct child — so the engine is checked without relying on GNU `timeout`.
 _STUB_BIN="$TEST_TEMP_DIR/stub-timeout-bin"; mkdir -p "$_STUB_BIN"
@@ -150,7 +150,7 @@ print_test_section "P1: slow stage timeout — status=timed_out written to pipel
 # Run with ZBUILD_MAX_RUN_S=2 (2 seconds); wrap in timeout 25s to prevent hanging
 # before implementation (no watchdog → stage sleeps forever → outer timeout kills it)
 p1_rc=0
-zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
 ( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=2 timeout 25 bash "$RUNNER" \
     --template timeout-single --goal "run-timed-out test p1" ) \
     >"$TEST_TEMP_DIR/p1.stdout" 2>"$TEST_TEMP_DIR/p1.stderr" \
@@ -257,7 +257,7 @@ PLUG
 rm -f "${_P2_WD}.one" "${_P2_WD}.two"
 
 p2_rc=0
-zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
 ( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=20 timeout 90 bash "$RUNNER" \
     --template timeout-two-stage --goal "run-timed-out test p2" ) \
     >"$TEST_TEMP_DIR/p2.stdout" 2>"$TEST_TEMP_DIR/p2.stderr" \
@@ -315,7 +315,7 @@ PLUG
 # (90s) ends the runner with 124, and the stage outlives it: the rc and the
 # stage's pid say which, with no elapsed time read (#2510).
 p3_rc=0
-zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
 ( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=2 timeout 90 bash "$RUNNER" \
     --template timeout-single --goal "run-timed-out test p3 term-ignore" ) \
     >"$TEST_TEMP_DIR/p3.stdout" 2>"$TEST_TEMP_DIR/p3.stderr" \
@@ -356,7 +356,7 @@ slow_stage_run() {
 }
 PLUG
 p5_rc=0
-zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
 ( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=2 timeout 90 bash "$RUNNER" \
     --template timeout-single --goal "run-timed-out test p5 grandchild" ) \
     >"$TEST_TEMP_DIR/p5.stdout" 2>"$TEST_TEMP_DIR/p5.stderr" \
@@ -412,7 +412,7 @@ persist_stage_run() {
 PLUG
 
 p4_rc=0
-zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
 ( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=2 timeout 25 bash "$RUNNER" \
     --template timeout-with-release --goal "run-timed-out test p4 release+persist" ) \
     >"$TEST_TEMP_DIR/p4.stdout" 2>"$TEST_TEMP_DIR/p4.stderr" \

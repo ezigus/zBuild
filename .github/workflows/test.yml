@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           # The file-size lint judges what the branch changed since it left
-          # main (ADR-076 §3), so it needs main's history, not one commit.
+          # main (ADR-065 §6), so it needs main's history, not one commit.
           fetch-depth: 0
       - name: Forbidden model names (ADR-003)
         # ONE definition, shared with `npm run lint` (#1682). Do not inline the
@@ -55,7 +55,7 @@ jobs:
         run: bash scripts/lib/lint-disposition-classify.sh
       - name: Disposition words (stages write only words the engine knows)
         if: always()
-        # #2187 (ADR-054 §6a): an off-set word is a run-time structural failure;
+        # #2187 (ADR-021 §4): an off-set word is a run-time structural failure;
         # this finds it before a run. ONE definition, shared with `npm run lint`.
         run: bash scripts/lib/lint-disposition-words.sh
       - name: Stage signals (a plugin records a signal through the shared helper)
@@ -63,11 +63,11 @@ jobs:
         # #2225: one word for "stopped by a signal" (interrupted) and the
         # caller's handlers put back — no raw TERM/INT trap in plugins/.
         run: bash scripts/lib/lint-stage-signals.sh
-      - name: Files stay under 500 lines (ADR-076)
+      - name: Files stay under 500 lines (ADR-065)
         if: always()
         # ONE definition, shared with `npm run lint` (#2673).
         run: bash scripts/lib/lint-file-size.sh
-      - name: Functions stay under 250 lines (ADR-076 §5)
+      - name: Functions stay under 250 lines (ADR-065 §6)
         if: always()
         # ONE definition, shared with `npm run lint` (#2743). Its list only
         # shrinks, judged against the commit the branch started from.
@@ -285,7 +285,7 @@ jobs:
           name: e2e-write-boundary-violations
           path: ${{ runner.temp }}/zbuild-write-boundary-violations.txt
           if-no-files-found: ignore
-      # ADR-065 §2: the Linux fork count sets the budget's ratchet; the tier
+      # ADR-065 §4: the Linux fork count sets the budget's ratchet; the tier
       # runner buffers a passing test's output, so the test writes its census
       # here (tests/e2e/fork-budget-test.sh).
       - name: Upload fork-budget census

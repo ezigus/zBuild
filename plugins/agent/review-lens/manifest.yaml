@@ -13,18 +13,18 @@ requires:
     - router
   plugins: []
 
-# The code every review lens stage runs (ADR-078: config/stages/lens-*.yaml).
+# The code every review lens stage runs (ADR-054: config/stages/lens-*.yaml).
 provides:
   output: 1
-  # ADR-001 §"Declared events" (#1717) — this plugin's own events, composed into
+  # ADR-054 §"Declared events" (#1717) — this plugin's own events, composed into
   # the engine's known set at load. Adding one here needs no engine-config edit.
   events:
     - review_lens.failed
     - review_lens.redaction_failed
     - review_lens.unparseable
-    # #2584 (ADR-072 §4 §5): a lens keeps no verdict, so it emits no
+    # #2584 (ADR-067 §7 §5): a lens keeps no verdict, so it emits no
     # judge.kept.*, judge.handoff.* or judge.held event.
-    # #2552 (ADR-038): the check of a lens's findings — what it knocked down,
+    # #2552 (ADR-069): the check of a lens's findings — what it knocked down,
     # or that its answer could not be used (every finding then stands).
     - review_lens.checked
     - review_lens.check_unusable

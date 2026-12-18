@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: core/event-bus/known-types.sh — the known set composed from the engine
-# config + every manifest's provides.events (#1717, ADR-001 §"Declared events").
+# config + every manifest's provides.events (#1717, ADR-054 §"Declared events").
 #
 # The acceptance this pins:
 #   SPEC-1  an event declared ONLY in a manifest is known — emitting it does not warn

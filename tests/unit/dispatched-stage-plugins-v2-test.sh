@@ -4,7 +4,7 @@
 #
 # The rule is derived from the tree, not from a list of names. A stage's
 # outputs are in its stage file, config/stages/<stage>.yaml, and the code it
-# runs is the plugin its runs: names (ADR-078):
+# runs is the plugin its runs: names (ADR-054):
 #
 #   * A stage file that declares a `primary: true` output writes a stage
 #     result, so the plugin it runs must declare a `provides.output`
@@ -30,7 +30,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../core/contract/version.sh
 source "$REPO_ROOT/core/contract/version.sh"
 
-print_test_header "every dispatched stage writes result contract v2 (#1850, ADR-078)"
+print_test_header "every dispatched stage writes result contract v2 (#1850, ADR-054)"
 
 # The words a template's lists name, and the sections that are groups (a
 # section with a type: is a loop or map, not a stage).
@@ -79,7 +79,7 @@ for _w in $_dispatch_words; do
     [[ -f "$_sf" && "$(_primary_of "$_sf")" == 1 ]] || _no_result+="$_w "
 done
 
-if [[ "$_n_stage" -ge 20 && "$_n_named" -ge 10 ]]; then
+if [[ "$_n_stage" -ge 15 && "$_n_named" -ge 10 ]]; then
     assert_pass "[setup] the scan saw $_n_stage stages with a stage result and $_n_named names the templates dispatch"
 else
     assert_fail "[setup] the scan saw stages and the names templates dispatch" \

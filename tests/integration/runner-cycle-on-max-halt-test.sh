@@ -32,7 +32,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "a cycle marked on_max: halt stops the run (#2241)"
 setup_test_env "cycle-on-max-halt"
-# The fixture's leaf after the loop, review, is a stage of its own (ADR-078).
+# The fixture's leaf after the loop, review, is a stage of its own (ADR-054).
 zb_test_stages_root
 # shellcheck disable=SC2016  # ${artifact_dir} is the stage file's
 printf 'id: review\nruns: build\nid_prefix: RV\noutputs:\n  - id: review_summary\n    path: ${artifact_dir}/review-summary.md\n    type: review-summary.md@1\n    format: markdown\n    required: false\n    summary: true\n' > "$ZBUILD_STAGES_ROOT/review.yaml"

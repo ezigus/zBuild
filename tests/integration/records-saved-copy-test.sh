@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/integration/records-saved-copy-test.sh — a records file that is not in
-# the record standard never reaches the saved copy (audit C3, F32; ADR-077 §9,
+# the record standard never reaches the saved copy (audit C3, F32; ADR-067 §4,
 # decided with the user 2026-12-10): after a stage, the engine's check finds
 # it; the saved copy is put back in the stage's folder (none yet: the file is
 # moved aside) before anything is saved, and the try is unusable — run again,
@@ -19,7 +19,7 @@
 #              too: its bad file never reaches the saved copy (review on C3)
 # SC9 [guard]  the count is the run's, not consecutive tries': bad, sound, bad —
 #              the second bad one broke (write-boundary's rule; review on C3)
-# SC8 [change] two stages that run one plugin (a map's lenses, ADR-078) are
+# SC8 [change] two stages that run one plugin (a map's lenses, ADR-054) are
 #              judged each on its own: one's first offence is no other's second
 #
 # One try each, through the dispatch's own call (_plugin_hook_call_once); the

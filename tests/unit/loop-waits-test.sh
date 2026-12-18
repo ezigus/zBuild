@@ -208,10 +208,11 @@ assert_eq "[LW14] build answered not-mine, fix: design-part: it waits on design,
 zb_rec_answer "$_a14/design-output.json" design "$(zb_rec_message engine design "$_f14" "$_f14" "$_a14/test-output.json")" \
     "$_f14" fixed "the part now says it" '{}' "$_a14/test-output.json" > /dev/null
 assert_eq "[LW14] design answered fixed: it waits on its raiser" "0|$_c14 test;$_f14 test" "$(_w14)"
-# The raiser raises it again (its test still fails): every answer before that
-# move is no longer current, not-mine too (lens review on D-1).
-zb_rec_move "$_a14/test-output.json" test "$_f14" closed > /dev/null; zb_rec_move "$_a14/test-output.json" test "$_f14" open > /dev/null
-assert_eq "[LW14] raised again: an earlier not-mine no longer counts, it waits on build" "0|$_c14 test;$_f14 build" "$(_w14)"
+# The raiser judges it still stands (its test still fails): every answer
+# before that move is no longer current, not-mine too (lens review on D-1). A
+# closed finding is never reopened (D-3), so standing is the raiser's move.
+zb_rec_move "$_a14/test-output.json" test "$_f14" confirmed > /dev/null
+assert_eq "[LW14] still stands: an earlier not-mine no longer counts, it waits on build" "0|$_c14 test;$_f14 build" "$(_w14)"
 
 # ── LW15 ─────────────────────────────────────────────────────────────────────
 # A not-mine that names no kind another stage makes re-points nowhere: the

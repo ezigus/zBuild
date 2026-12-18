@@ -37,9 +37,9 @@
 # SPEC-14 CHANGE  a ZBUILD_SERIAL_TESTS-matched file runs in the SERIAL bucket, not the pool (#991)
 # SPEC-15 retired 2026-11-29 (approved by the user): the pinned test went with the library it tested
 # SPEC-16 GUARD   unit tier routes a ZBUILD_SERIAL_TESTS-pinned file to the serial bucket (#1425)
-# SPEC-17 GUARD   _ZBUILD_SERIAL_PIN entry count is <= 7 (ADR-053 ratchet cap)
+# SPEC-17 GUARD   _ZBUILD_SERIAL_PIN entry count is <= 7 (ADR-012 ratchet cap)
 # SPEC-17b GUARD  the cap is demonstrated to bite at 8 and to miscount nothing (#1664)
-# SPEC-17c GUARD  ZBUILD_TEST_TIMING_FILE is wired in CI for unit+integration (ADR-053 §6)
+# SPEC-17c GUARD  ZBUILD_TEST_TIMING_FILE is wired in CI for unit+integration (ADR-012 §4)
 # SPEC-18 CHANGE  _waitn dead-code fallback removed; wait -n is unconditional (#1693)
 set -uo pipefail
 
@@ -277,9 +277,9 @@ case "$_LAST_STDOUT" in
   *) assert_fail "[SPEC-16c] unit-tier accounting must remain 4/6 with one file pinned" "stdout: $_LAST_STDOUT" ;;
 esac
 
-# ─── [SPEC-17] GUARD: _ZBUILD_SERIAL_PIN entry count is <= 7 (ADR-053 ratchet) ─
+# ─── [SPEC-17] GUARD: _ZBUILD_SERIAL_PIN entry count is <= 7 (ADR-012 ratchet) ─
 # Counts the entries in the _ZBUILD_SERIAL_PIN array of run-tests.sh and fails
-# when an 8th is added without amending ADR-053 §5 and raising the cap here.
+# when an 8th is added without amending ADR-012 §4 and raising the cap here.
 #
 # _count_pins <file> — shared by the live check and the self-test below, so the
 # counter that guards the cap is the same one proven correct by SPEC-17b.
@@ -307,15 +307,15 @@ _count_pins() {
   ' "$1"
 }
 
-# The pin list moved to run-tests-files.sh (ADR-076 split, #2684): read all three files.
+# The pin list moved to run-tests-files.sh (ADR-065 split, #2684): read all three files.
 _pin_entry_count=$(_count_pins <(cat "$RUN_TESTS" "${RUN_TESTS%/*}/run-tests-files.sh" "${RUN_TESTS%/*}/run-tests-tiers.sh"))
 if [[ "$_pin_entry_count" == "NOBLOCK" ]]; then
-  assert_fail "[SPEC-17] _ZBUILD_SERIAL_PIN array not found in run-tests.sh or its companions — the ADR-053 cap is unenforceable" \
+  assert_fail "[SPEC-17] _ZBUILD_SERIAL_PIN array not found in run-tests.sh or its companions — the ADR-012 cap is unenforceable" \
     "the counter found no _ZBUILD_SERIAL_PIN=( block; renamed, removed, or reformatted?"
 elif [[ "$_pin_entry_count" -le 7 ]]; then
-  assert_pass "[SPEC-17] _ZBUILD_SERIAL_PIN count ($_pin_entry_count) is within the ADR-053 cap of 7"
+  assert_pass "[SPEC-17] _ZBUILD_SERIAL_PIN count ($_pin_entry_count) is within the ADR-012 cap of 7"
 else
-  assert_fail "[SPEC-17] _ZBUILD_SERIAL_PIN cap is 7 (ADR-053); found $_pin_entry_count — remove an entry or amend ADR-053" \
+  assert_fail "[SPEC-17] _ZBUILD_SERIAL_PIN cap is 7 (ADR-012); found $_pin_entry_count — remove an entry or amend ADR-012" \
     "count=$_pin_entry_count cap=7"
 fi
 
@@ -345,8 +345,8 @@ _fn=$(_pin_fixture "SOMETHING_ELSE=(" "  'a.sh'" ")")
 assert_eq "[SPEC-17b] a missing array reports NOBLOCK, not 0 (else the cap passes vacuously)" \
   "NOBLOCK" "$(_count_pins "$_fn")"
 
-# ─── [SPEC-17c] GUARD: CI yaml wires ZBUILD_TEST_TIMING_FILE (ADR-053 §6) ──────
-# ADR-053 §6 requires ZBUILD_TEST_TIMING_FILE in both the unit and integration CI
+# ─── [SPEC-17c] GUARD: CI yaml wires ZBUILD_TEST_TIMING_FILE (ADR-012 §4) ──────
+# ADR-012 §4 requires ZBUILD_TEST_TIMING_FILE in both the unit and integration CI
 # jobs so a timing baseline accrues; this catches a silent removal.
 #
 # It lives HERE, not in run-tests-timing-test.sh where it is more topical,
@@ -361,9 +361,9 @@ else
   _unit_tf=$(grep -c 'ZBUILD_TEST_TIMING_FILE.*zbuild-unit-timing' "$_ci_yml" || true)
   _int_tf=$(grep -c 'ZBUILD_TEST_TIMING_FILE.*zbuild-integration-timing' "$_ci_yml" || true)
   if [[ "$_unit_tf" -ge 1 && "$_int_tf" -ge 1 ]]; then
-    assert_pass "[SPEC-17c] ZBUILD_TEST_TIMING_FILE is wired in CI for unit and integration (ADR-053 §6)"
+    assert_pass "[SPEC-17c] ZBUILD_TEST_TIMING_FILE is wired in CI for unit and integration (ADR-012 §4)"
   else
-    assert_fail "[SPEC-17c] ZBUILD_TEST_TIMING_FILE must be set in .github/workflows/test.yml for unit+integration (ADR-053 §6)" \
+    assert_fail "[SPEC-17c] ZBUILD_TEST_TIMING_FILE must be set in .github/workflows/test.yml for unit+integration (ADR-012 §4)" \
       "unit_hits=$_unit_tf integration_hits=$_int_tf in $_ci_yml"
   fi
 fi
@@ -372,7 +372,7 @@ fi
 # Verifies that the bash-4.3 fallback variable _waitn is gone from run-tests.sh.
 # Fails at merge-base (where _waitn exists as a branch guard) and passes once
 # the fallback is removed and wait -n is used unconditionally (Bash 5 floor).
-# The tier pool's `wait -n` moved to run-tests-tiers.sh (ADR-076 split, #2684): read all three.
+# The tier pool's `wait -n` moved to run-tests-tiers.sh (ADR-065 split, #2684): read all three.
 _waitn_count="$(grep -c '_waitn' <(cat "$RUN_TESTS" "${RUN_TESTS%/*}/run-tests-files.sh" "${RUN_TESTS%/*}/run-tests-tiers.sh") || true)"
 assert_eq "[SPEC-18] _waitn dead-code fallback removed from run-tests.sh (wait -n is unconditional)" \
   "0" "$_waitn_count"

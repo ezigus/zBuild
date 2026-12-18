@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # plugins/agent/intake/lib/missing-quote.sh — a requirement the check says the
-# list misses is in the issue's words (#2569, ADR-070 §1): whole sentences of
+# list misses is in the issue's words (#2569, ADR-069 §2): whole sentences of
 # the issue, copied as written, with the marks the judges' quote check sets
-# aside (_judge_marks_v, ADR-072 §3) aside.
+# aside (_judge_marks_v, ADR-067 §6) aside.
 #
 # On #1764 run 44530053809 the check wrote R6 as four paraphrased pieces and
 # lost its main point. A part of a sentence is refused too: "the label calls …

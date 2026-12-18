@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: scripts/lib/lint-bare-timeout.sh (#1752, ADR-036 amendment 2026-10-09).
+# Tests: scripts/lib/lint-bare-timeout.sh (#1752, ADR-069 amendment 2026-10-09).
 #
 # Every timeout bound in core/, scripts/ and plugins/ goes through the shared
 # helper (scripts/lib/timeout-cmd.sh). The lint fails on:

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: plugins/agent/review-lens — ONE advisory review lens as an isolated LLM
-# stage (#1140 C1, ADR-040 §3). Each lens is its own first-class kind:agent stage:
+# stage (#1140 C1, ADR-069 §8). Each lens is its own first-class kind:agent stage:
 # one isolated, redacted route_to_model call writes a normalized lens-<name>.json.
 # Advisory only: a failed/unparseable/redaction-refused lens degrades to empty and
 # the stage STILL returns 0 (never blocks merge).
@@ -13,7 +13,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "plugin: review-lens — v2 exit paths and budgets (#1840): interrupt/exhaustion dispositions, ADR-063 budget block, manifest guards"
+print_test_header "plugin: review-lens — v2 exit paths and budgets (#1840): interrupt/exhaustion dispositions, ADR-021 budget block, manifest guards"
 print_test_header "plugin: review-lens — single isolated advisory lens (#1140)"
 setup_test_env "plugin-review-lens"
 
@@ -49,7 +49,7 @@ route_to_model() {
     fi
     return 0
 }
-# ADR-043: redaction is owned by route_to_model (fully mocked above), so the
+# ADR-004: redaction is owned by route_to_model (fully mocked above), so the
 # plugin never calls apply_scope_redaction — no redaction stub is needed here.
 
 artifact_dir="$TEST_TEMP_DIR/artifacts"
@@ -158,7 +158,7 @@ _1840_s14_prompt="$(cat "$_RL_PROMPT" 2>/dev/null || true)"
 # Budget block must reflect the template sentinel (99), not the manifest default.
 # '99' must appear within the TURN BUDGET block itself — checking both independently
 # would pass if 99 appears elsewhere in the prompt for an unrelated reason.
-# ADR-067 §8: the budget is the engine's, stated in the Rules for this stage
+# ADR-067 §2: the budget is the engine's, stated in the Rules for this stage
 # block from the same resolvers (stage-prompt-contract-test R3); the lens's
 # prompt carries that block.
 if grep -qxF "## Rules for this stage" <<< "$_1840_s14_prompt"; then
@@ -204,7 +204,7 @@ assert_eq "[SPEC-15] no state file: exit 1 (audit C1; it was 2)" "1" "$_c1b"
 assert_eq "[SPEC-15] ...with a result saying so" "misconfigured" "$(jq -r '.outcome // empty' "$artifact_dir/c1/lens-c1.json" 2>/dev/null)"
 
 # ─── SPEC-16 [guard]: manifest outputs declares lens_security_summary with summary: true ─
-# ADR-055 §9: the stage-statement output was present in v1 and must persist through
+# ADR-067 §8: the stage-statement output was present in v1 and must persist through
 # the v2 migration. This guard verifies it has not been accidentally removed.
 # Scoped to the lens_security_summary stanza (between its id: line and the next list
 # item) so a stray summary: true on a different output entry cannot satisfy this check.
@@ -216,12 +216,12 @@ _1840_s16_stanza="$(awk '
 if grep -q 'summary: true' <<< "$_1840_s16_stanza"; then
     assert_pass "[SPEC-16] manifest outputs section declares lens_security_summary with summary: true"
 else
-    assert_fail "[SPEC-16] manifest outputs must declare lens_security_summary with summary: true (ADR-055 §9)" \
+    assert_fail "[SPEC-16] manifest outputs must declare lens_security_summary with summary: true (ADR-067 §8)" \
         "absent"
 fi
 
 # ─── SPEC-17 [guard]: success path writes lens-<name>-summary.md with affirmative language ─
-# ADR-055 §9: the success summary (pass status, "reviewed" language) was present in v1
+# ADR-067 §8: the success summary (pass status, "reviewed" language) was present in v1
 # and must persist through the v2 migration — distinct from the advisory-absence language
 # on degrade paths (SPEC-8). Guard: this behavior existed in v1 and must be preserved.
 # shellcheck disable=SC2329
@@ -249,7 +249,7 @@ else
 fi
 
 # ─── SPEC-18 [change]: wall-clock budget guidance in prompt when timeout > 0 ────
-# ADR-063 §1: the v2 migration adds a WALL CLOCK BUDGET block to the prompt when
+# ADR-021: the v2 migration adds a WALL CLOCK BUDGET block to the prompt when
 # _route_resolve_timeout returns a positive value. New in v2 — the v1 plugin had no
 # _review_lens_wallclock_guidance call. Fails at merge-base; passes after migration.
 _1840_s18_orig_rrt="$(declare -f _route_resolve_timeout 2>/dev/null || true)"
@@ -294,14 +294,14 @@ else
 fi
 
 # ─── SPEC-20 [guard]: every lens stage runs review-lens ────────────────────
-# Was provides.role == review_lens (ADR-040, #1704); roles are gone, each lens
-# stage's file names its code (ADR-078).
+# Was provides.role == review_lens (ADR-069, #1704); roles are gone, each lens
+# stage's file names its code (ADR-054).
 for _s20 in security performance red-team correctness tests scope sre rules; do
     assert_eq "[SPEC-20] the lens-$_s20 stage's file runs review-lens" "review-lens" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/lens-$_s20.yaml")"
 done
 
 # ─── SPEC-21 [guard]: manifest provides.events declares exactly three events ─
-# ADR-001 §"Declared events" (#1717): provides.events was introduced in #1717
+# ADR-054 §"Declared events" (#1717): provides.events was introduced in #1717
 # (before this migration) and must be preserved through v2. Must declare
 # exactly three events — no more, no fewer — so the known-event set stays consistent.
 _1840_s21_events="$(awk '

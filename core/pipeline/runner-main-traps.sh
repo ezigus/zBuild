@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Part of: core/pipeline/runner.sh
 # core/pipeline/runner-main-traps.sh — runner main's steps, each a function of its own (#2743,
-# ADR-076 §5). They run in main's scope and use its locals. Each returns 0
+# ADR-065 §6). They run in main's scope and use its locals. Each returns 0
 # and is called bare, so errexit acts inside it as it did inline; what main
 # does next is in _rn_next. Sourced library: do NOT add set -euo.
 # shellcheck disable=SC2034,SC2154  # main's locals, set and read across its steps
@@ -18,10 +18,10 @@ _runner_main_define_exit() {
     # #1831: WHICH stages run here is the TEMPLATE's decision, not the engine's.
     # This used to name one plugin by directory (`plugins/tool/teardown`) and
     # degrade to a no-op if it was absent — the engine knowing one plugin's path
-    # is the coupling ADR-047 forbids, and a silent no-op is how #1878's sibling
+    # is the coupling ADR-054 forbids, and a silent no-op is how #1878's sibling
     # mechanism went uninvoked without anything noticing. The list now comes
     # from the template's `always_run:`: stages, each run as the plugin its
-    # stage file names (ADR-078).
+    # stage file names (ADR-054).
     #
     # Scope stays pinned to `release` for the teardown plugin: free live resources
     # and delete NOTHING, so a failed run keeps all of its evidence on disk.
@@ -29,7 +29,7 @@ _runner_main_define_exit() {
     _runner_dispatch_always_run() {
         [[ -n "${_runner_state_file:-}" && -f "${_runner_state_file}" ]] || return 0
         [[ "${#_TPL_ALWAYS_RUN[@]}" -gt 0 ]] || return 0
-        # #2607 (ADR-064 §4): an end-of-run step is no stage of the run. With
+        # #2607 (ADR-064 §3): an end-of-run step is no stage of the run. With
         # the last stage's step number still set, the status comment took it
         # for that stage starting again, and the stage's row lost its end.
         unset ZBUILD_STAGE_IO_SEQ_LABEL
@@ -43,7 +43,7 @@ _runner_main_define_exit() {
             [[ "${!_ar_guard:-0}" == "1" ]] && continue
             printf -v "$_ar_guard" '%s' 1
 
-            # ADR-078: the plugin the stage's file names.
+            # ADR-054: the plugin the stage's file names.
             if ! zb_stage_plugin_dir_v _ar_dir "$_ar_stage" "$plugins_root"; then
                 # LOUD, unlike the old `[[ -d ... ]] || return 0`. An always-run
                 # stage that cannot be resolved has not run, and the operator
@@ -116,7 +116,7 @@ _runner_main_define_exit() {
         # ADR-054 §7: a signal ends the run while a stage is still running;
         # stop it, and all it started, before anything else.
         declare -F plugin_stop_running >/dev/null 2>&1 && plugin_stop_running
-        # ADR-054 §11 (#1944): disarm the watchdog before dispatching always-run
+        # ADR-021 §5 (#1944): disarm the watchdog before dispatching always-run
         # stages — it has already done its work (or was never needed on this path).
         # SIGKILL (not TERM): the watchdog has `trap '' TERM` so TERM would be
         # ignored and `wait` would block until the full sleep expires. SIGKILL
@@ -158,14 +158,14 @@ _runner_main_define_exit() {
         if declare -F zbuild_run_cap_release >/dev/null 2>&1; then
             zbuild_run_cap_release || true
         fi
-        # ADR-054 §11 (#1944): capture the abort word BEFORE disarming the
+        # ADR-021 §5 (#1944): capture the abort word BEFORE disarming the
         # sentinel — _zbuild_disarm_abort_sentinel clears both _ZB_ABORT_REASON
         # and the sentinel file. _RUNNER_ABORT_REASON is set by _runner_signal_trap
         # using first-wins semantics: if the watchdog wrote `timed_out` before the
         # signal fired, _runner_signal_trap's _zbuild_arm_abort_sentinel call saw it
         # and set _RUNNER_ABORT_REASON="timed_out". This survives the disarm.
         local _at_abort_word; _at_abort_word="${_RUNNER_ABORT_REASON:-}"
-        # ADR-025 (Wave 15-B #684): the sentinel must be cleared on EVERY
+        # ADR-021 (Wave 15-B #684): the sentinel must be cleared on EVERY
         # exit path — clean end, normal failure, or abort — so a follow-on
         # zbuild invocation in the same state_dir never sees a stale
         # signal. Runs BEFORE the short-circuit because the
@@ -246,7 +246,7 @@ _runner_main_define_signal() {
     # `pipeline.aborted reason=<sigint|sigterm>`; `exit 1` triggers
     # _runner_abort_trap (EXIT) which writes state + events. The signal is in
     # that reason, not in the exit status (#1850, ADR-054 §4 — it was 130/143).
-    # ADR-025 (Wave 15-B #684): record the abort word in the cross-subshell
+    # ADR-021 (Wave 15-B #684): record the abort word in the cross-subshell
     # sentinel FIRST so any in-flight subshell (cycle iter, strategy fanout)
     # sees it via _zbuild_check_abort at its next boundary.
     _runner_signal_trap() {
@@ -339,7 +339,7 @@ _runner_main_define_signal() {
                 disown $! 2>/dev/null || true
             fi
         fi
-        # ADR-054 §11 (#1944): read back the ACTUAL abort reason after arming —
+        # ADR-021 §5 (#1944): read back the ACTUAL abort reason after arming —
         # if the watchdog wrote `timed_out` before this signal fired, first-wins
         # preserves it; _RUNNER_ABORT_REASON must carry that, not the signal word.
         _RUNNER_ABORT_REASON="$(_zbuild_abort_reason)"

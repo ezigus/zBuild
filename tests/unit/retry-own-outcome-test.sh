@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # tests/unit/retry-own-outcome-test.sh — a stage run again by the engine's retry
-# sees its own last try's outcome (ADR-068 §8, #2627).
+# sees its own last try's outcome (ADR-067 §1, #2627).
 #
-# H13 [change] (#2627, ADR-068 §8; review) a stage run again after a try that
+# H13 [change] (#2627, ADR-067 §1; review) a stage run again after a try that
 #              timed out is shown that try's outcome as its own; its first try
 #              the verdict the engine recorded. Moved here from
 #              no-change-handoff-test.sh when the hand-off went (#2679
@@ -76,7 +76,7 @@ outputs:
     type: text
     required: false
 MF
-zb_test_stage_of "$P/manifest.yaml" ans   # the stage the test dispatches (ADR-078)
+zb_test_stage_of "$P/manifest.yaml" ans   # the stage the test dispatches (ADR-054)
 cat > "$P/plugin.sh" <<'PL'
 answerer_run() {
     local art; art="$(dirname "$2")/artifacts"; mkdir -p "$art"

@@ -19,7 +19,7 @@ description: |
   PR delivery agent (kind:agent, T2). Reads review.json and refuses if verdict==block.
   Delegates to the pr-open tool plugin (T0) for the actual gh pr create call, passing
   the run's state file through. ZBUILD_DRY_RUN=1 writes mock artifacts instead.
-  ADR-018 Pattern 1 (one-shot): verdict guard → pr-open, done — no iteration loop.
+  ADR-027 Pattern 1 (one-shot): verdict guard → pr-open, done — no iteration loop.
   plan.json/design.md are accepted as optional inputs (reserved for future PR-body
   composition; not yet consumed by the one-shot implementation).
   # legacy-citation: pipeline-stages-delivery.sh:81 (stage_pr)

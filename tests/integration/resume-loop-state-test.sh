@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: cycle orchestrator reads persisted current_iter and starts the
-# iteration loop from that value (not 1) on resume. (issue #1805, ADR-006 §3.5)
+# iteration loop from that value (not 1) on resume. (issue #1805, ADR-021 §6.5)
 #
 # DSITER-1 [code]: Cycle orchestrator reads cycle_iterations[CYCLE_ID].current_iter
 #   from persisted state at resume and starts the iteration loop from that value
@@ -283,7 +283,7 @@ zb_engine_loop_state "$STATE_FILE" "build-test" 2 5 "in_progress"
 # ensures the skip-guard check (`stage_statuses[$s] == "complete"`) is exercised on
 # the production data shape: build=complete → skipped; test=aborted → dispatched.
 # stage_statuses is what the cycle orchestrator checks to decide whether to skip a
-# member on resume (ADR-006 §3.6 / DSCMBR-1).
+# member on resume (ADR-021 §6.6 / DSCMBR-1).
 # Use jq to merge this into the existing state; the cycle_iterations block
 # written by zb_engine_loop_state is preserved (`.` merge keeps all other fields).
 jq '.stage_statuses.build = "complete" | .stage_statuses.test = "aborted"' "$STATE_FILE" \
@@ -376,7 +376,7 @@ zb_engine_loop_state "$STATE_FILE" "build-test" 1 5 "in_progress"
 
 # Record that "build" completed in iter 1 before the interruption.
 # stage_statuses.build = "complete" is what the cycle orchestrator checks to
-# decide whether to skip a member on resume (ADR-006 §3.6 / DSCMBR-1).
+# decide whether to skip a member on resume (ADR-021 §6.6 / DSCMBR-1).
 jq '.stage_statuses.build = "complete"' "$STATE_FILE" \
     > "${STATE_FILE}.cmbr1i1.tmp" && mv "${STATE_FILE}.cmbr1i1.tmp" "$STATE_FILE"
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: per-assertion attribution on the negctl [change] path (#1969, ADR-036).
+# Tests: per-assertion attribution on the negctl [change] path (#1969, ADR-069).
 #
 # Before #1969 a [change] SPEC was judged ONLY by its test file's exit code.
 # One unrelated red assertion therefore condemned every SPEC bound to the file.

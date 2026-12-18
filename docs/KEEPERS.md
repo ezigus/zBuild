@@ -18,7 +18,7 @@ The spec is organized as the original was, with deltas called out.
 - Stage handlers already live in modular files: `legacy-DoNotUse/scripts/lib/pipeline-stages-{intake,build,review,delivery,monitor}.sh`. Plugin migration wraps these; do not rewrite.
 - Gate semantics (auto / approve / budget / score / scope / smoke) and template subtractive composition (hotfix disables stages, doesn't fork code) — confirmed and carry forward.
 
-**RETIRED (issue #979, EPIC #1277, 2026-07-09):** The four `cq-*` plugins and the `test_assessment` plugin below were deleted along with `standard.yaml` (the only template that used them). The default `simple.yaml` pipeline replaces the compound-quality lattice with the composable mechanical gates + `gate-aggregator` convergence (ADR-040) and the advisory `review_lenses` group. The history below is preserved for provenance; the plugins no longer exist on disk.
+**RETIRED (issue #979, EPIC #1277, 2026-07-09):** The four `cq-*` plugins and the `test_assessment` plugin below were deleted along with `standard.yaml` (the only template that used them). The default `simple.yaml` pipeline replaces the compound-quality lattice with the composable mechanical gates + `gate-aggregator` convergence (ADR-069) and the advisory `review_lenses` group. The history below is preserved for provenance; the plugins no longer exist on disk.
 
 **Re-cleave DONE (issue #755, 2026-06-13):**
 
@@ -33,11 +33,11 @@ The spec is organized as the original was, with deltas called out.
 **A.6 — Design stage migration (issue #754):**
 
 - `stage_design` (`legacy-DoNotUse/scripts/lib/pipeline-stages-intake.sh:1004`) → `plugins/agent/design/`
-- `_extract_scope_from_design` (`legacy-DoNotUse/scripts/lib/pipeline-stages.sh:38-71`) → `plugins/agent/design/plugin.sh` + `plugins/agent/build/plugin.sh` — retired by #2508 (ADR-030 §8, ADR-069 §11): design names no files, and build may change any file outside the test folders.
+- `_extract_scope_from_design` (`legacy-DoNotUse/scripts/lib/pipeline-stages.sh:38-71`) → `plugins/agent/design/plugin.sh` + `plugins/agent/build/plugin.sh` — retired by #2508 (ADR-069 §5, ADR-069 §3): design names no files, and build may change any file outside the test folders.
 
 **New stages (zBuild-only, not carried from legacy):**
 
-- **`test_assessment` — LLM-interpreted test verdict (NEW for zBuild, not in legacy).** Sits between the deterministic `test` tool stage and the `review` agent stage. Reads `test-results.json` + optional `diff.patch`; writes `test-assessment.json` with semantic verdict (`pass|fail|error|inconclusive`), human-readable diagnosis, and a markdown `failure_summary_md` field. Source of truth for (1) the `build_test_cycle`'s `until:` predicate (ADR-021 §"test_assessment as until: source"), (2) review's coercion source (ADR-019 §7), (3) build's inter-iter feedback preamble (ADR-020 LLM-interpreted verdict stages subsection). Pattern 1 stage per ADR-018 with registered renderer `render_test_assessment_md`. Full record in ADR-022.
+- **`test_assessment` — LLM-interpreted test verdict (NEW for zBuild, not in legacy).** Sits between the deterministic `test` tool stage and the `review` agent stage. Reads `test-results.json` + optional `diff.patch`; writes `test-assessment.json` with semantic verdict (`pass|fail|error|inconclusive`), human-readable diagnosis, and a markdown `failure_summary_md` field. Source of truth for (1) the `build_test_cycle`'s `until:` predicate (ADR-021 §"test_assessment as until: source"), (2) review's coercion source (ADR-068), (3) build's inter-iter feedback preamble (ADR-077 LLM-interpreted verdict stages subsection). Pattern 1 stage per ADR-027 with registered renderer `render_test_assessment_md`. Full record in ADR-069.
 
 ---
 
@@ -52,7 +52,7 @@ The original spec listed 11 items here. After re-verification, items split into 
 3. **Skill registry success-rate self-improvement** (`legacy-DoNotUse/scripts/lib/skill-memory.sh:144-176`, `legacy-DoNotUse/scripts/lib/pipeline-state.sh:325/608`) — verified: records successes/failures, sorts by success rate at `legacy-DoNotUse/scripts/lib/skill-memory.sh:173`, recommendations consumed at `legacy-DoNotUse/scripts/sw-pipeline.sh:1703` to steer retries. Real closed loop.
 4. **Two-phase complexity** (initial LLM + post-build reassessment, `legacy-DoNotUse/scripts/sw-intelligence.sh:533`, `legacy-DoNotUse/scripts/lib/pipeline-intelligence.sh:1238`) — carry forward.
 5. **Vitals composite as circuit-breaker input** — `legacy-DoNotUse/scripts/lib/loop-convergence.sh:101-132` (`check_circuit_breaker`) reads `pipeline_compute_vitals()` JSON at `:108`, branches on `verdict == "abort"` at `:111` to trip the breaker. This is real control, not just telemetry. Weights at `legacy-DoNotUse/scripts/lib/sw-pipeline-vitals.sh:56-59` are env-tunable but static defaults. Carry forward as core; treat weights as configuration, not learned parameters.
-6. **Scope manifest as fenced markdown in design.md** (`legacy-DoNotUse/scripts/lib/pipeline-stages.sh:42`) — artifact-as-contract pattern. Retired by #2508: a list design guessed before any code or test existed was wrong often enough to end runs (#1805), so design names no files and build's only limit is the test folders (ADR-030 §8).
+6. **Scope manifest as fenced markdown in design.md** (`legacy-DoNotUse/scripts/lib/pipeline-stages.sh:42`) — artifact-as-contract pattern. Retired by #2508: a list design guessed before any code or test existed was wrong often enough to end runs (#1805), so design names no files and build's only limit is the test folders (ADR-069 §5).
 7. **Three-tier memory recall cascade** (`legacy-DoNotUse/scripts/lib/pipeline-stages-build.sh:209`, `legacy-DoNotUse/scripts/lib/ruflo-adapter.sh:2383/2429/2443`) — goal-scoped → issue-scoped → repo-scoped. Verified plumbed. Legacy native memory has no embeddings (`legacy-DoNotUse/scripts/sw-memory.sh:197-206`, `_has_embeddings` returns false), but `legacy-DoNotUse/scripts/lib/ruflo-adapter.sh:2376-2440` provides HNSW vector recall via the ruflo MCP layer under per-repo / per-issue namespaces (legacy uses `shipwright-repo-{hash}` / `shipwright-{hash}-{ISSUE_NUMBER}`; zBuild will use its own `zbuild-repo-{hash}` / `zbuild-{hash}-{ISSUE_NUMBER}` namespaces to avoid cross-talk). Carry forward as side-service with the existing two-tier (native TF-IDF + ruflo HNSW) backing.
 8. **Adaptive cycle limits with convergence/divergence/plateau detection** (`legacy-DoNotUse/scripts/lib/pipeline-intelligence.sh:351/1604`) — carry forward; plateau predicate is already a pure testable function.
 9. **Cost ledger + baselines feeding routing** (`legacy-DoNotUse/scripts/sw-cost.sh`, `lib/cost/*`) — carry forward as side service; `--render-plain` markdown output is a keeper.
@@ -153,12 +153,12 @@ Still add golden-file diffing as a new capability (confirmed zero golden tests i
 | Original row | Revised landing |
 |---|---|
 | "Stage handlers → `kind: agent\|tool` plugins" | Already centralized at `legacy-DoNotUse/scripts/sw-pipeline.sh:1572`; plugin registry wraps existing function-name dispatch. No refactor. |
-| "Self-healing loops → recovery plugin" | Landed in the engine, not a plugin: error-classification is `disposition` (ADR-054 §6) and the backward edge is `route_back` (ADR-045). `kind: recovery` was retired by #1900 — the shared-core-first warning was right, and the shared core absorbed the whole concern. |
+| "Self-healing loops → recovery plugin" | Landed in the engine, not a plugin: error-classification is `disposition` (ADR-054 §5) and the backward edge is `route_back` (ADR-021). `kind: recovery` was retired by #1900 — the shared-core-first warning was right, and the shared core absorbed the whole concern. |
 | "Compound-audit cascade" | 7 agent plugins + 1 orchestrator plugin + 4 phase modules (pre-flight, audit-plan, cycle, backtrack), not 2. |
 | "Vitals composite" | Core engine subsystem (not "side service"); already wired into circuit breaker at `legacy-DoNotUse/scripts/lib/loop-convergence.sh:111`. |
 | "Memory recall (3-tier)" | Side service with two-backend split: native TF-IDF (`legacy-DoNotUse/scripts/sw-memory.sh`) + ruflo HNSW (`legacy-DoNotUse/scripts/lib/ruflo-adapter.sh:2376-2440`). |
 | "UCB1 + SPRT model router" | UCB1 + Thompson router (SPRT does not exist; see Section L wishlist). |
-| "Scope manifest as fenced markdown in design.md" (`legacy-DoNotUse/scripts/lib/pipeline-stages.sh:42`) | Retired by #2508 (ADR-030 §8, ADR-069 §11): design names no files; build may change any file outside the test folders. Was migrated in issue #754. |
+| "Scope manifest as fenced markdown in design.md" (`legacy-DoNotUse/scripts/lib/pipeline-stages.sh:42`) | Retired by #2508 (ADR-069 §5, ADR-069 §3): design names no files; build may change any file outside the test folders. Was migrated in issue #754. |
 | "JSON corruption recovery (`legacy-DoNotUse/scripts/lib/helpers.sh:179`, `validate_json`)" | `core/state/atomic.sh` (`read_state`, `_zbuild_lsu_validate_and_copy`) + `scripts/lib/helpers.sh` (`validate_json` primitive); wired into every state read as of issue #38. |
 | "Scope redaction" | Single chokepoint helper (`_apply_scope_redaction`) replacing 9 direct call sites; core engine I/O wrapper. |
 | "Multi-tier locking" | Core engine for in-process / per-host; cross-machine claim mechanism is a decision point (Section M). |
@@ -174,12 +174,12 @@ Original NOT-keeping list + new additions:
 - The 1013-line `stage_compound_quality` monolith (split into 4 per Section A).
 - The 2974-line `legacy-DoNotUse/scripts/lib/pipeline-intelligence.sh` junk drawer.
 - The 4309-line `legacy-DoNotUse/scripts/sw-pipeline.sh` god-script (CLI + engine + selfheal + errors).
-- Three separate named self-healing loops — collapse into one engine driven by `disposition` (ADR-054 §6).
+- Three separate named self-healing loops — collapse into one engine driven by `disposition` (ADR-054 §5).
 - Hardcoded `_extract_blocking_items` source list — replaced by `plugins/*/findings.json` glob.
 - `_COMPOUND_AGENT_PROMPTS_*` bash variable indirection.
 - Anthropic-named tier strings (`haiku|sonnet|opus`) in code — replaced by T0-T4 ordinal with models as data.
 - Bash 3.2 polyfills in `compat.sh`.
-- Multiple repo-hash schemes — unify on one. **DONE (#1930, 2026-08-23):** `scripts/lib/identity.sh` owns the one derivation — a hash id for flat keys and an `owner/repo` slug for paths. Struck rather than deleted: it records that this was carried forward from legacy and has since been discharged (ADR-059 §6).
+- Multiple repo-hash schemes — unify on one. **DONE (#1930, 2026-08-23):** `scripts/lib/identity.sh` owns the one derivation — a hash id for flat keys and an `owner/repo` slug for paths. Struck rather than deleted: it records that this was carried forward from legacy and has since been discharged (ADR-059 §1).
 - The `_design_rescue` heuristic for Claude CLI quirks — gate behind a config flag.
 - The "AI fallback in error classifier" — falsely claimed; moved to Section L as new-build.
 - The nudge-file mechanism — written but never read; remove rather than carry forward dead bytes.

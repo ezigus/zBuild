@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/trace-rule-test.sh — everything a stage produces traces to the work
 # it was handed: one rule, in one set of words, for every stage that makes a
-# model call (#2629, ADR-075).
+# model call (#2629, ADR-069).
 #
 # Why: on #1722 run 45872552515 build changed scripts/lib/acceptance-block.sh —
 # in no design step's areas — so a test would pass. issue-acceptance said "no
@@ -110,7 +110,7 @@ _t2() {   # <files> [state] [quote] [text] — build's answer, then its trace ch
 }
 _t2_steps $'\n\nDSEMIT: proposed — emit outcome and reason\ntype: step\nareas: plugins/tool/test/lib/acceptance-check.sh\nserves: DSEVNT-1\n\nDSADRA: proposed — amend the ADR\ntype: step\nareas: docs/adr/\nserves: DSEVNT-1'
 F=scripts/lib/acceptance-block.sh
-_r="$(_t2 $'plugins/tool/test/lib/acceptance-check.sh\nscripts/lib/acceptance-block.sh\ndocs/adr/ADR-040.md')"
+_r="$(_t2 $'plugins/tool/test/lib/acceptance-check.sh\nscripts/lib/acceptance-block.sh\ndocs/adr/ADR-069.md')"
 assert_contains "[T2] a file in no step's areas is a finding naming it" "$_r" "$F traces to no design step"
 assert_contains "[T2] ...saying take it out, or raise a finding about it" "$_r" "take it out, or, when it must stay, raise a finding about this one"
 assert_eq "[T2] ...one finding: the files in a step's areas are none" "1" "$(grep -c 'traces to no' <<< "$_r")"
@@ -220,7 +220,7 @@ assert_contains "[T4] a SPEC that covers nothing is refused when design writes i
 _t4 unknown RQNAME-1
 assert_contains "[T4] a SPEC covering an id intake did not list is refused" "$_VIOL" "SPEC_COVERS_UNKNOWN DSWORK-2 RQNAME-1"
 # Design's words for a SPEC that covers nothing: not-mine names the kind that
-# must change, the definitions' word, never a stage (audit B; ADR-075 §1).
+# must change, the definitions' word, never a stage (audit B; ADR-069 §3).
 assert_contains "[T4] a SPEC that covers nothing: not-mine with fix: requirement" "$(_dck_plain "SPEC_COVERS_NOTHING DSWORK-2")" \
     "answer $_fw with fix: requirement"
 assert_contains "[T4] ...saying so" "$_FB" "DSWORK-2 covers RQNAME-1, which is not a listed requirement or limit"

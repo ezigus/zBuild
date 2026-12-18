@@ -14,7 +14,7 @@
 #       _CYCLE_LAST_ITERATIONS         int
 #       _CYCLE_LAST_HISTORY_FILE       absolute path
 #       _CYCLE_LAST_MEMBER_HALT        "<word>: <reason>" when a member's result
-#                                      halted the run (ADR-068 §3), else empty
+#                                      halted the run (ADR-021 §2), else empty
 #
 # Internal helpers (prefix `_cycle_`):
 #   _cycle_load_template / _cycle_iter_dispatch / _cycle_install_traps /
@@ -32,7 +32,7 @@ _CYCLE_ORCH_ROOT="$(cd "$_CYCLE_ORCH_DIR/../.." && pwd)"
 
 # shellcheck source=../../scripts/lib/helpers.sh
 source "$_CYCLE_ORCH_ROOT/scripts/lib/helpers.sh"
-# ADR-025 (Wave 15-B #684) abort-propagation contract helpers.
+# ADR-021 (Wave 15-B #684) abort-propagation contract helpers.
 # shellcheck source=../../scripts/lib/abort-propagation.sh
 source "$_CYCLE_ORCH_ROOT/scripts/lib/abort-propagation.sh"
 # shellcheck source=../../scripts/lib/stage-stop-word.sh
@@ -83,11 +83,11 @@ _CYCLE_LAST_MEMBER_HALT=""
 _CYCLE_LAST_WAITS=""
 _CYCLE_LAST_WAITS_WHY=""
 
-# #2325 (ADR-063 §5): how many loops this one is nested inside. Only the
+# #2325 (ADR-021): how many loops this one is nested inside. Only the
 # outermost loop (depth 0) publishes ZBUILD_OUTER_ROUND, so a stage knows which
 # outer round it runs in even though an inner loop restarts its own counter at
-# round 1 each outer round (ADR-068 §2). (The notes label that read it was
-# withdrawn, ADR-063 §5 amended 2026-10-12; it stays published for the run's
+# round 1 each outer round (ADR-021 §2). (The notes label that read it was
+# withdrawn, ADR-021 amended 2026-10-12; it stays published for the run's
 # own record.)
 _CYCLE_NEST_DEPTH=0
 
@@ -100,18 +100,18 @@ _CYCLE_TRAP_CYCLE_ID=""
 _CYCLE_TRAP_ITER=0
 _CYCLE_TRAP_HISTORY_FILE=""; _CYCLE_BROKE_LAST=""   # audit D: members whose last dispatch broke, run-wide (cycle-run.sh)
 
-# ADR-029 G2 (#810): per-member consecutive router-timeout counter.
+# ADR-021 G2 (#810): per-member consecutive router-timeout counter.
 # Resets on every cycle_orchestrator_run entry. Incremented when a leaf
 # member returns verdict=error reason=router_timeout|router_oom_kill;
 # zeroed on any non-timeout dispatch.
 declare -gA _CYCLE_TIMEOUT_RUN=()
 
-# ADR-029 G3 (#812): per-member max_turns base captured at the FIRST timeout.
+# ADR-021 G3 (#812): per-member max_turns base captured at the FIRST timeout.
 # Stores the original (pre-bump) budget so escalation math stays anchored
 # even after the override is in effect. Reset on success.
 declare -gA _CYCLE_TURNS_BASE=()
 
-# ADR-029 G2/G3 cross-iteration persistence (#844): keyed by cycle_id:stage_name.
+# ADR-021 G2/G3 cross-iteration persistence (#844): keyed by cycle_id:stage_name.
 # Survive cycle_orchestrator_run re-entry for nested invocations of the same
 # cycle_id so stages that burned timeout budget carry their count forward.
 declare -gA _CYCLE_TIMEOUT_RUN_PERSIST=()
@@ -124,7 +124,7 @@ declare -gA _CYCLE_TURNS_BASE_PERSIST=()
 declare -gA _CYCLE_ITER_START_MS=()
 
 # Groups of this file's functions live in the files below, moved whole (no behaviour
-# change, 2026-12-13) so each file stays under 500 lines (ADR-076).
+# change, 2026-12-13) so each file stays under 500 lines (ADR-065).
 # shellcheck source=./cycle-events.sh
 source "$_CYCLE_ORCH_DIR/cycle-events.sh"
 # shellcheck source=./cycle-progress.sh
@@ -150,7 +150,7 @@ _cycle_iter_dispatch() {
     _CYCLE_LAST_FAILURE_COUNT=0
     _CYCLE_ITER_OUTCOME="error"
     _CYCLE_STOP_RUN_MEMBER=""; _CYCLE_STOP_RUN_REASON=""; _CYCLE_STOP_RUN_END=""
-    # #2543 (ADR-068 §3): set when a member ends this round for an earlier one.
+    # #2543 (ADR-021 §2): set when a member ends this round for an earlier one.
     _CYCLE_ITER_ENDED_FOR_EARLIER=0
     # #2640: members that ran this round unbroken; one held back (`<member>:<names>`).
     _CYCLE_ROUND_PASSED=" "; _CYCLE_ROUND_BROKE=""; _CYCLE_ITER_NOT_RUN=""; _CYCLE_ROUND_SKIPPED=""
@@ -163,7 +163,7 @@ _cycle_iter_dispatch() {
     fi
 
     # A member's output is never deleted before it runs again: a result its run
-    # did not rewrite is read as absent (_verdict_read_result, ADR-068 §6).
+    # did not rewrite is read as absent (_verdict_read_result, ADR-068 §4).
     local _state_dir; zb_dirname_v _state_dir "$state_file"
 
     local s rc verdict status

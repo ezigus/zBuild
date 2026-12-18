@@ -52,7 +52,7 @@ _rl_requirements_readable() {
 }
 
 # The most characters a section of what the change was for is shown inline
-# (#2584, ADR-038): a longer one is written whole to a file of its own, for the
+# (#2584, ADR-069): a longer one is written whole to a file of its own, for the
 # lens to read. No section is ever cut.
 _RL_CONTEXT_INLINE_MAX=24000
 
@@ -102,7 +102,7 @@ _rl_context_v() {
         design_decisions_prose_v _txt "$f" 0
         _rl_context_section_v _sec "THE DESIGN DECISIONS (what the design chose, and why)" "$_txt" decisions; out+="$_sec"
     fi
-    # #2567 (ADR-038): the design steps build answered not needed, its check
+    # #2567 (ADR-069): the design steps build answered not needed, its check
     # accepting the reason — not undone work, unless a lens shows the reason
     # wrong. Read from build's own steps lines (.data.steps, summary.sh: each
     # `<step id>: not needed: <why>`, #2678), its kept mark aside: one jq over
@@ -120,6 +120,6 @@ _rl_context_v() {
             "${_rl_j[@]}" 2>/dev/null | awk '!seen[$0]++')"
         _rl_context_section_v _sec "THE DESIGN STEPS FOUND NOT NEEDED (its check accepted each reason)" "$_txt" not-needed; out+="$_sec"
     fi
-    # #2302's planned scope is gone: design names no files (#2508, ADR-069 §11).
+    # #2302's planned scope is gone: design names no files (#2508, ADR-069 §3).
     _rlcv="$out"
 }

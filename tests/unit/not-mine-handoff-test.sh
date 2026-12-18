@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/not-mine-handoff-test.sh — a finding reaches the stage that can fix
-# it (#2599, ADR-068 §6, ADR-071 §1).
+# it (#2599, ADR-068 §4, ADR-067 §1).
 #
 # #2532 run 45231040380: four lens findings stayed open through both rounds.
 # Three were about test files, marked fix: code, so they went to build, which

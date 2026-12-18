@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/stage-prompt-reask-test.sh — a reply that cannot be used is asked
-# again with what was wrong and the reply itself (ADR-060 §6, amended).
+# again with what was wrong and the reply itself (ADR-067 §5, amended).
 #
 #   Q1 [change]: stage_prompt_reask gives the same prompt, then what was wrong
 #                with the reply, then the reply
@@ -19,7 +19,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../scripts/lib/stage-prompt.sh
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 
-print_test_header "stage prompt — a reply that cannot be used is asked again (ADR-060 §6)"
+print_test_header "stage prompt — a reply that cannot be used is asked again (ADR-067 §5)"
 setup_test_env "stage-prompt-reask"
 
 # ─── Q1 ──────────────────────────────────────────────────────────────────────

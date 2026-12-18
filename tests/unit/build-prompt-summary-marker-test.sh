@@ -14,7 +14,7 @@
 #             stages (Previous work), and a failing stage there by its verdict
 # M3 [change] finishing with no change requires answering each finding
 #             (`wrong` with a reason) or reporting it not reproduced
-# M4 (retired, ADR-067 §8): there is no separate prior-attempt context any
+# M4 (retired, ADR-067 §2): there is no separate prior-attempt context any
 #             more — build's own latest summary is under Previous work
 # M5 [change] the plain-prompt lint refuses RESOLVE in model-facing text
 # M6 [change] the run-status comment and the cycle banner do not label their
@@ -50,7 +50,7 @@ assert_contains "fixture: a failing stage's heading was read" "$_heading" "(verd
 
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh" 2>/dev/null || true
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 # The stop rule lives in the instructions; the body carries the rest.
 _out="$TEST_TEMP_DIR/prompt.txt"

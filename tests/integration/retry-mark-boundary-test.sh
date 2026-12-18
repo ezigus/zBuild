@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/integration/retry-mark-boundary-test.sh — the engine's retry mark stays
-# inside the engine (ADR-024, amended 2026-11-06, #2476).
+# inside the engine (ADR-058, amended 2026-11-06, #2476).
 #
 # Why: plugin_hook_call marked a retried stage with `local -x _ZB_LC_RETRYING=1`.
 # The export reached every program the stage started, the test stage's suite

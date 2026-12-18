@@ -3,7 +3,7 @@
 # Unit tests for the write-boundary SWEEP WINDOW (#1956, from #1953).
 #
 # SPEC-6[change]: the marker is keyed on the stage (a map's members are stages
-#                 of their own, ADR-078), so concurrent
+#                 of their own, ADR-054), so concurrent
 #                 dispatches sharing a state file do not share a window.
 # SPEC-7[change]: a sibling dispatch does not move this dispatch's window.
 # SPEC-8[guard]:  a plain single dispatch is still caught, and an unkeyed marker

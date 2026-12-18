@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/core-pipeline-contract-validator-test.sh
-# ADR-020 (#496) — unit tests for _contract_validate_pipeline.
+# ADR-077 (#496) — unit tests for _contract_validate_pipeline.
 #
 #   TC-1:   a clean stage list passes
 #   TC-3:   a violation is refused and named (always on, audit F25)
@@ -10,7 +10,7 @@
 #   TC-6:   stage order decides nothing — no stage declares inputs
 #   TC-10:  with nothing set, a violation is refused (there is no switch)
 # The violation used throughout is a manifest still declaring inputs: — retired
-# (ADR-055 §1, amended 2026-10-12), refused as INPUTS_RETIRED.
+# (ADR-067 §1, amended 2026-10-12), refused as INPUTS_RETIRED.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,7 +21,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "core/pipeline/contract-validator — ADR-020 (#496)"
+print_test_header "core/pipeline/contract-validator — ADR-077 (#496)"
 setup_test_env "contract-validator"
 
 # Build a tiny plugin tree with minimal manifests
@@ -43,7 +43,7 @@ outputs:
     format: text
     path: \${state_dir}/scope-manifest.md
     required: true
-  # ADR-055 §9 (#2000): every stage-bound plugin declares one summary.
+  # ADR-067 §8 (#2000): every stage-bound plugin declares one summary.
   - id: intake_summary
     path: "\${artifact_dir}/intake-summary.md"
     type: intake-summary.md@1
@@ -68,7 +68,7 @@ outputs:
     format: text
     path: \${artifact_dir}/plan.json
     required: true
-  # ADR-055 §9 (#2000): every stage-bound plugin declares one summary.
+  # ADR-067 §8 (#2000): every stage-bound plugin declares one summary.
   - id: plan_summary
     path: "\${artifact_dir}/plan-summary.md"
     type: plan-summary.md@1
@@ -93,7 +93,7 @@ outputs:
     format: text
     path: \${artifact_dir}/diff.patch
     required: true
-  # ADR-055 §9 (#2000): every stage-bound plugin declares one summary.
+  # ADR-067 §8 (#2000): every stage-bound plugin declares one summary.
   - id: build_summary
     path: "\${artifact_dir}/build-summary.md"
     type: build-summary.md@1
@@ -116,7 +116,7 @@ outputs:
     format: text
     path: \${artifact_dir}/test-output.json
     required: true
-  # ADR-055 §9 (#2000): every stage-bound plugin declares one summary.
+  # ADR-067 §8 (#2000): every stage-bound plugin declares one summary.
   - id: test_summary
     path: "\${artifact_dir}/test-summary.md"
     type: test-summary.md@1
@@ -142,7 +142,7 @@ outputs:
     path: \${artifact_dir}/review.json
     required: true
     terminal: true
-  # ADR-055 §9 (#2000): every stage-bound plugin declares one summary.
+  # ADR-067 §8 (#2000): every stage-bound plugin declares one summary.
   - id: review_summary
     path: "\${artifact_dir}/review-summary.md"
     type: review-summary.md@1

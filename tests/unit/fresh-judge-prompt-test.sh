@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/fresh-judge-prompt-test.sh — a model call that judges, and a stage
 # with no tools, starts from what is true now: no notes, no "confirm it" rule
-# (#2458, ADR-067 §8).
+# (#2458, ADR-067 §2).
 #
 # Why: on #1805 (run 41489923219) issue-acceptance was handed its notes from an
 # earlier run, its earlier findings and "if it is already there and right,

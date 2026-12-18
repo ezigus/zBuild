@@ -1,6 +1,6 @@
 # zBuild design-stage overrides
 
-This repository's own additions to design's job (ADR-032/033): the sets in this
+This repository's own additions to design's job (ADR-067/033): the sets in this
 repository that break by OMISSION, and how a design accounts for them.
 
 ## Rule ABS — a closed set breaks by omission

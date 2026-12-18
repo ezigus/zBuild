@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/design-unclear-review-test.sh — design's side of the questions it
-# carries holds (#2571 review, ADR-069 §12, ADR-073 §5, ADR-072 §4; #2678:
+# carries holds (#2571 review, ADR-069 §3, ADR-069 §3, ADR-067 §7; #2678:
 # design's questions are its records, judged by its validator).
 #
 # Why: review of #2571 found that design's check kept an `open` answer after

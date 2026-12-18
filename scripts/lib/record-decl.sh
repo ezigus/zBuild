@@ -15,7 +15,7 @@ declare -gA _ZB_REC_DECLS=()
 
 # _zb_rec_decl_v <var> <by> <plugins_root> — <var> gets the declaration as
 # JSON, {prefix, creates, types: {<kind>: {<type>: {req, opt}}}}; rc 1, <var>
-# the reason, when no stage file declares <by> (ADR-078: <stages root>/<by>.yaml).
+# the reason, when no stage file declares <by> (ADR-054: <stages root>/<by>.yaml).
 _zb_rec_decl_v() {
     local -n _zrd="$1"; local _by="$2" _root="$3" _m="" _l _px="" _cr _k _t _f _req _opt _tj _kj _w
     local -a _ws=()

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/shape-tests-list-test.sh — a change to a run-shaping file always
 # runs the run's shape tests, and nothing demands a shape test be edited
-# (#2556, ADR-040).
+# (#2556, ADR-069).
 #
 # Why: on #1764 run 43772987273 the shape floor listed 7 files as needing an
 # edit that needed none. It looked for the run's test results in the test

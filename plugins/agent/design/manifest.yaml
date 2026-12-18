@@ -15,11 +15,11 @@ requires:
 
 provides:
   output: 1
-  # ADR-001 §"Declared events" (#1717) — this plugin's own events, composed into
+  # ADR-054 §"Declared events" (#1717) — this plugin's own events, composed into
   # the engine's known set at load. Adding one here needs no engine-config edit.
   events:
     - design.checks.failed
-    # #2466 (ADR-072 §2): the old-code copy made, or not.
+    # #2466 (ADR-067 §7): the old-code copy made, or not.
     - judge.base.created
     - judge.base.failed
     # ...and an older copy removed for a new base commit.

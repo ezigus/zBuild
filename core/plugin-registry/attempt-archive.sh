@@ -21,7 +21,7 @@
 
 [[ -n "${_ZBUILD_ATTEMPT_ARCHIVE_LOADED:-}" ]] && return 0
 _ZBUILD_ATTEMPT_ARCHIVE_LOADED=1
-# A stage's file and the plugin it runs (ADR-078).
+# A stage's file and the plugin it runs (ADR-054).
 # shellcheck source=/dev/null
 declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/manifest-index.sh"
 
@@ -115,7 +115,7 @@ _attempt_manifest_facts_read_v() {
 }
 
 # _attempt_writes_repo_v <var> <plugin_dir> — 1 when the plugin's code writes
-# the repository (capabilities.writes_repository, its manifest: ADR-078 §2),
+# the repository (capabilities.writes_repository, its manifest: ADR-054 §2),
 # else 0; the last plugin's answer kept.
 _ATT_REPO_FOR="" _ATT_REPO=0
 _attempt_writes_repo_v() {
@@ -155,7 +155,7 @@ attempt_outputs_fingerprint_v() {
     local -n _fp_var="$1"; shift
     _fp_var=""
     local _fp_pdir="${1:-}" _fp_sf="${2:-}" _fp_before="${3:-}"
-    # ADR-078: the outputs are the stage's, in its stage file.
+    # ADR-054: the outputs are the stage's, in its stage file.
     local manifest=""; _inputs_stage_manifest_v manifest "${4:-${ZBUILD_CURRENT_STAGE:-}}" 2>/dev/null || return 0
     declare -F _registry_resolve_output_path >/dev/null 2>&1 || return 0
     local _fp_sd _fp_ad
@@ -219,7 +219,7 @@ attempt_outputs_fingerprint_v() {
         fi
     fi
     # #2443: the stage's notes are what its next try reads, so a try that
-    # wrote them left something; the engine names the file (ADR-063).
+    # wrote them left something; the engine names the file (ADR-021).
     if [[ -n "${ZBUILD_CURRENT_STAGE:-}" ]] && declare -F stage_notes_path_v >/dev/null 2>&1; then
         local _fp_notes; stage_notes_path_v _fp_notes "$_fp_sd" "$ZBUILD_CURRENT_STAGE"
         if [[ -e "$_fp_notes" ]]; then _fp_rows+=("__notes__"$'\t'"$_fp_notes"); _fp_sum+=("$_fp_notes")
@@ -263,7 +263,7 @@ attempt_archive_outputs() {
     [[ -n "$plugin_dir" && -n "$stage" ]] || return 0
     declare -F _registry_resolve_output_path >/dev/null 2>&1 || return 0
 
-    local manifest=""; _inputs_stage_manifest_v manifest "$stage" 2>/dev/null || return 0   # ADR-078
+    local manifest=""; _inputs_stage_manifest_v manifest "$stage" 2>/dev/null || return 0   # ADR-054
 
     local state_dir artifact_dir
     if [[ -n "$state_file" ]]; then state_dir="."; [[ "$state_file" == */* ]] && state_dir="${state_file%/*}"
@@ -332,7 +332,7 @@ attempt_archive_outputs() {
     local -a _outputs=()
     local _unchanged="" _name _was _now _state _progress="" _after _bn _bs
     if [[ -n "$before" ]]; then
-        # ADR-054 §6a (#2586): a stage that writes the repository made
+        # ADR-021 §4 (#2586): a stage that writes the repository made
         # progress only when its tracked files (__repository__) or its records
         # changed (audit C2: a finding raised, a record moved, an answer).
         # Any other stage: a declared output other than its summary and its

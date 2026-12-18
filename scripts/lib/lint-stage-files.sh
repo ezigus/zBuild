@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/lint-stage-files.sh — what a stage is lives in its stage file
-# (ADR-078).
+# (ADR-054).
 #
 # Fails, naming each: a stage a template runs (its flow, the stages its maps
 # list, always_run) with no stage file, config/stages/<stage>.yaml; a stage

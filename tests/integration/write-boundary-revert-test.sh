@@ -19,7 +19,7 @@
 # D6 [change] the halt's reason names the stage and the files it changed, not
 #             the stage's own result (ADR-058 C12, amended 2026-10-26; #1801 run
 #             40390919951 halted saying "21 of 818 tests failed")
-# D7 [change] through the engine's retry (#2439, ADR-054 §6a): a stage that
+# D7 [change] through the engine's retry (#2439, ADR-021 §4): a stage that
 #             offends is undone and run again once; when the retry offends too,
 #             that second offence halts
 #

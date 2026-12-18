@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/core-contract-version-test.sh — #1824 result-contract negotiation.
 #
-# ADR-001 deferred "versioning across breaking manifest changes: bump policy TBD"
+# ADR-054 deferred "versioning across breaking manifest changes: bump policy TBD"
 # and never came back to it. Phase 0 forces the issue: v1 and v2 result files
 # coexist while ~25 plugins migrate, so the engine has to be able to say which
 # contracts it can read — once, in one place, and refuse the rest at LOAD.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/descriptive-id-readers-test.sh — every reader of a SPEC id reads a
 # descriptive one (FSTG-1), and still reads the old SPEC-n form (#2462,
-# ADR-069 §1).
+# ADR-069 §3).
 #
 # Why: SPEC ids now describe their item. Twelve places read an id with a
 # pattern written for `SPEC-<n>` alone; each would drop a descriptive id
@@ -140,7 +140,7 @@ assert_contains "[R9] a bracket that is no tag stays" "$_tf" "[UTF-8]"
 G="$(setup_git_temp_repo id-readers)"
 mkdir -p "$G/core"; printf 'a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\nif $resume_mode && x\nfin\n' > "$G/core/run.sh"
 git -C "$G" add -A >/dev/null 2>&1; git -C "$G" -c user.email=t@t -c user.name=t commit -qm r >/dev/null 2>&1
-# #2464 (ADR-072 §2): the judges are pointed at the file and its text, and
+# #2464 (ADR-067 §7): the judges are pointed at the file and its text, and
 # open it themselves — no window of lines. (#2678: design's coverage call reads
 # the records, its evidence a field: design-coverage-test.sh.)
 _jdg="$(acceptance_requirements_for_judge "$D")"

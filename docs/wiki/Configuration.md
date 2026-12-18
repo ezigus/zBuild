@@ -44,10 +44,10 @@ To customize zBuild for a specific repository, create a `.zbuild/` directory at 
 
 | Path | What it overrides |
 |---|---|
-| `.zbuild/templates/` | Repo-specific template files (replaces or extends shipped templates; see ADR-016) |
-| `.zbuild/rules.md` | The repository's rules, given to every stage whole (see below; ADR-067 §8) |
-| `.zbuild/prompts/` | Repo-specific prompt overrides (see ADR-032) |
-| `.zbuild/platforms.json` | Platform identity and role-based plugin selection (see ADR-009) |
+| `.zbuild/templates/` | Repo-specific template files (replaces or extends shipped templates; see ADR-027) |
+| `.zbuild/rules.md` | The repository's rules, given to every stage whole (see below; ADR-067 §2) |
+| `.zbuild/prompts/` | Repo-specific prompt overrides (see ADR-067) |
+| `.zbuild/platforms.json` | Platform identity and role-based plugin selection (see ADR-011) |
 
 ### Repository rules (`.zbuild/rules.md`)
 
@@ -62,9 +62,9 @@ Some of zBuild's stages are AI agents that write files into your repository — 
 
 zbuild reads it from `.zbuild/rules.md`, beside `.zbuild/vision.md`, and every stage's prompt holds its whole text, naming the file it came from. If your repository has no `.zbuild/rules.md`, an empty one, or one that is a link (zbuild does not follow it: keep the file itself there), the run's status comment says so, and every stage gets zBuild's short default rule set instead (follow the repository's existing style and contributor docs, pass its own linters and tests, never write secrets). Your file replaces the defaults rather than adding to them, so copy any default you want to keep.
 
-Every stage gets the rules, from the engine, as part of its From the repo block (ADR-067 §8).
+Every stage gets the rules, from the engine, as part of its From the repo block (ADR-067 §2).
 
-**Advanced (newcomers can skip).** The file is read through the same safety checks as the per-stage overrides (no symlinks or hardlinks out of `.zbuild/prompts/`, a 32 KiB cap), and the whole prompt passes the redaction chokepoint. Per-stage guidance (`.zbuild/prompts/<stage>-overrides.md`) reaches any stage it names the same way. See ADR-032 and its 2026-10-12 amendment.
+**Advanced (newcomers can skip).** The file is read through the same safety checks as the per-stage overrides (no symlinks or hardlinks out of `.zbuild/prompts/`, a 32 KiB cap), and the whole prompt passes the redaction chokepoint. Per-stage guidance (`.zbuild/prompts/<stage>-overrides.md`) reaches any stage it names the same way. See ADR-067 and its 2026-10-12 amendment.
 
 ---
 

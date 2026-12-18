@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/quote-left-out-test.sh — one rule for a quote that is not there,
 # for every stage (audit E, F14; decided with the user 2026-12-15, replacing
-# the 2026-12-10 "hard everywhere"; ADR-072 §3, ADR-077).
+# the 2026-12-10 "hard everywhere"; ADR-067 §6, ADR-077).
 #
 # Why: a bad quote cost a whole reply in the repository check, issue-acceptance's
 # questions and test-author's writing call, and only its own item in design's

@@ -8,7 +8,7 @@
 #      only assert that pre-flight does NOT refuse)
 #
 # Scenario B: broken template (broken-contract-summary fixture) — a stage whose
-# plugin declares no summary output, which ADR-055 §9 refuses at pre-flight.
+# plugin declares no summary output, which ADR-067 §8 refuses at pre-flight.
 #   - default mode (no env override) → runner rc=1 BEFORE any stage runs (#1850: was 2)
 #   - structured error printed on stderr
 #   - pipeline.preflight.fail event emitted

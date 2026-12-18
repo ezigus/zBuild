@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tests/unit/runner-startup-preflight-test.sh — ADR-051 §warn-first, issue #1318
+# tests/unit/runner-startup-preflight-test.sh — ADR-054 §warn-first, issue #1318
 #
 # Unit tests for _runner_validate_startup_preflight:
 #   - render-all-at-once (SPEC-1)

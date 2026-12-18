@@ -3,7 +3,7 @@
 # with: yaml_get, yaml_get_v, yaml_get_list and their memo cache.
 #
 # Split from manifest-validation.sh, which sources it, to keep that file under
-# 500 lines (ADR-076); moved as it was. Sourced library: inherits the caller's
+# 500 lines (ADR-065); moved as it was. Sourced library: inherits the caller's
 # shell options.
 
 [[ -n "${_ZBUILD_YAML_GET_LOADED:-}" ]] && return 0
@@ -81,7 +81,7 @@ yaml_cache_prewarm() {
     [[ "${ZBUILD_YAML_CACHE:-1}" == "1" ]] || return 0
     local root="${1:-${ZBUILD_PLUGINS_ROOT:-${_ZBUILD_ROOT:-.}/plugins}}"
     [[ -d "$root" ]] || return 0
-    # #2152 (ADR-065 §4): one find + one awk for the whole tree, then the memo
+    # #2152 (ADR-065 §5): one find + one awk for the whole tree, then the memo
     # is written from the index — present → value + newline, absent → 0 bytes,
     # both rc 0, exactly the bytes the lazy path would have cached. The same
     # -maxdepth 3 set as before: a path deeper than root/kind/name/manifest.yaml
@@ -146,7 +146,7 @@ yaml_get() {
 # What `var="$(yaml_get <file> <key>)"` gives — the value with its trailing
 # newlines stripped, and the same rc — without the `$( )`. That copy of the
 # whole shell happens even on a cache hit, and a miss inside it cannot fill the
-# cache for anyone (ADR-065 §3): here a miss fills it in the calling shell.
+# cache for anyone (ADR-065 §5): here a miss fills it in the calling shell.
 yaml_get_v() {
     local -n _ygv_out="$1"
     local _ygv_f="$2" _ygv_k="$3" _ygv_rc=0 _ygv_v

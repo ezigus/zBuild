@@ -19,7 +19,7 @@ _ag_failure_class_disposition() {
         # Fixed where they are found, next iteration — the assertion has a
         # model author (test-author, #2022) and the cycle re-verifies.
         # unclaimed_code (#2304): design adds the [code] requirement.
-        # untested_change (ADR-036, 2026-10-11): a test is added for the file.
+        # untested_change (ADR-069, 2026-10-11): a test is added for the file.
         # unasked_change (#2575): build takes it out, or says not mine.
         untagged_spec|tautology|inert_wiring|no_testfile|no_testfiles|\
         not_passing_at_head|wiring_not_on_path|unreached_at_base|\

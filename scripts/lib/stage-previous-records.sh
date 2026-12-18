@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/stage-previous-records.sh — the records a stage is shown in
-# Previous work (#2677, ADR-077, ADR-067 §8): those of the kinds its manifest
+# Previous work (#2677, ADR-077, ADR-067 §2): those of the kinds its manifest
 # sees (records: sees:), from each earlier stage's records file (an output of
 # type stage-output.json@1, #2754), one line each. Split from stage-previous-work.sh, which
 # is near 500 lines.
@@ -9,7 +9,7 @@
 
 [[ -n "${_ZBUILD_SP_RECORDS_LOADED:-}" ]] && return 0
 _ZBUILD_SP_RECORDS_LOADED=1
-# A stage's file and the plugin it runs (ADR-078).
+# A stage's file and the plugin it runs (ADR-054).
 # shellcheck source=/dev/null
 declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-index.sh"
 # shellcheck source=./manifest-records.sh
@@ -36,7 +36,7 @@ _sp_records_v() {
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         [[ "$_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _self="${BASH_REMATCH[1]}"; break; }
     done < "$_man"
-    # A stage's records carry its own id (a map member is a stage, ADR-078).
+    # A stage's records carry its own id (a map member is a stage, ADR-054).
     local _by="$_self"
     zb_records_makers_run_v _mk || zb_records_makers_v _mk "" "$_man"
     zb_records_seen_run_v _seen || _seen=""

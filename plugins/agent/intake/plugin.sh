@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# plugins/agent/intake — Phase 0.5 stub (issue #85)
-# Captures goal, sanitizes sentinels, reads platforms.json, writes
-# state/scope-manifest.md + state/intake.md. No LLM call this phase.
+# plugins/agent/intake — the intake stage's code: reads the issue's text from
+# hydrate's issue-text records and writes the issue's requirement list with a
+# model call, checked by a second; a part that reads two ways is a question.
+# Also writes state/scope-manifest.md and state/intake.md.
 
 [[ -n "${_ZBUILD_INTAKE_LOADED:-}" ]] && return 0
 _ZBUILD_INTAKE_LOADED=1
@@ -41,13 +42,13 @@ source "$_INTAKE_ROOT/scripts/lib/stage-result.sh"
 # written is reported, never skipped — a stage with no result reads as a
 # pass-less run.
 # _intake_pass_summary_write <path> <issue> <records file|""> <changes_md> <title>
-# #2476 (ADR-064 §4): the line says what intake listed — the requirements, by
+# #2476 (ADR-064 §3): the line says what intake listed — the requirements, by
 # id, each with its words under it — not how long the goal was. Drawn from
 # intake's records (#2678).
 _intake_pass_summary_write() {
     local path="$1" issue="$2" rec="$3" chg="$4" title="${5:-}" head="" body=""
     if [[ -n "$rec" && -s "$rec" ]]; then
-        # #2550 (ADR-070 §1): a limit is counted and listed apart.
+        # #2550 (ADR-069 §2): a limit is counted and listed apart.
         local _o
         _o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'def words: rec_words;
             [.records[]? | select(.kind == "requirement" and .state != "removed")] as $r
@@ -132,7 +133,7 @@ intake_run() {
 
 _intake_run_inner() {
     _INTAKE_RESULT_VERDICT=""
-    # ADR-055 §9: resolved up-front, because the closed-issue refusal below
+    # ADR-067 §8: resolved up-front, because the closed-issue refusal below
     # returns long before state_dir is derived and must still say why.
     local _intake_art=""
     [[ -n "${2:-}" ]] && _intake_art="$(dirname "${2:-}")/artifacts"
@@ -140,11 +141,11 @@ _intake_run_inner() {
 
     local goal="${ZBUILD_GOAL:-}"
     local issue="${ZBUILD_ISSUE:-0}"
-    # #2306 (ADR-070 §2): only an issue has a requirement list; a list left by an
+    # #2306 (ADR-069 §2): only an issue has a requirement list; a list left by an
     # earlier run must not be read as this run's.
     local _raw_json="" fetched_ok="" _req_written="" _intake_texts=""
     # #2460, #2462: the last run's list is where the writing call starts. It is
-    # intake's records (#2678), which are never started again (ADR-077 §5): a
+    # intake's records (#2678), which are never started again (ADR-077 §1): a
     # try that fails leaves them for the next; a write that fails ends intake
     # broken. A pass that writes no list says so in its result, so no later
     # stage reads these records as its list (earlier_requirements_pair_v).
@@ -256,7 +257,7 @@ _intake_run_inner() {
     local _title_line
     _title_line="${sanitized%%$'\n'*}"
 
-    # #2306 (ADR-070 §1): the issue's requirements, numbered by the engine.
+    # #2306 (ADR-069 §2): the issue's requirements, numbered by the engine.
     # #2445: a model call writes it and a second checks it; a call that fails
     # ends intake with that call's outcome, so the engine can run it again.
     if [[ -n "$fetched_ok" && -n "$_art" ]] && ! _intake_write_requirements "$_art" "$_raw_json" "$_intake_texts"; then
@@ -282,7 +283,7 @@ _intake_run_inner() {
         fi
     fi
 
-    # Audit E (ADR-074): the repository check, after the words check — on an
+    # Audit E (ADR-069): the repository check, after the words check — on an
     # issue's list, or a goal run's text whole. Its findings stop the run by
     # the standard rule (intake's records stop it).
     if [[ -n "$_art" && ( -n "$_req_written" || -z "$issue" || "$issue" == 0 ) ]]; then
@@ -300,7 +301,7 @@ _intake_run_inner() {
         fi
     fi
 
-    # #2460, #2462 (ADR-070 §2): what changed since the last run's list, by id,
+    # #2460, #2462 (ADR-069 §2): what changed since the last run's list, by id,
     # with why each removed one went.
     local _chg="null" _chg_md=""
     if [[ -n "$_req_written" && -n "${_INTAKE_REQ_CHANGES:-}" ]]; then
@@ -314,7 +315,7 @@ _intake_run_inner() {
                     + ([.removed[] | "\n  - removed: \(.id) \(.text) — \(.reason)"] | join("")) end' <<< "$_chg" 2>/dev/null || true)"; fi
     fi
 
-    # #2569 review (ADR-070 §1): a requirement the check still did not write in
+    # #2569 review (ADR-069 §2): a requirement the check still did not write in
     # the issue's words after the re-ask is kept, and named here.
     # #2680: the questions intake goes on with, and those its check closed,
     # are its records; its result carries no copy.

@@ -3,7 +3,7 @@
 # and the outbound redaction a comment goes through.
 #
 # Split from stage-io.sh, which sources it, to keep each file under 500 lines
-# (ADR-076); moved as it was. Sourced library: inherits the caller's shell
+# (ADR-065); moved as it was. Sourced library: inherits the caller's shell
 # options and stage-io.sh's globals.
 
 [[ -n "${_ZBUILD_STAGE_IO_DEST_LOADED:-}" ]] && return 0

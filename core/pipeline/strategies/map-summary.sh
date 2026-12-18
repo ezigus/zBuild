@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
 # core/pipeline/strategies/map-summary.sh — a map group summed up after it ran
-# (#2368, #1753, #2611, ADR-040): each element's outcome, the elements that did
+# (#2368, #1753, #2611, ADR-069): each element's outcome, the elements that did
 # not pass or halt the run, and the group's verdict. Moved from map.sh (#2611).
 #
 # Sourced library: no set -euo pipefail.
 [[ -n "${_ZBUILD_MAP_SUMMARY_LOADED:-}" ]] && return 0
 _ZBUILD_MAP_SUMMARY_LOADED=1
-# A stage's file and the plugin it runs (ADR-078).
+# A stage's file and the plugin it runs (ADR-054).
 # shellcheck source=/dev/null
 declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../plugin-registry/manifest-index.sh"
 
 # _map_write_summary <gid> <state_file> <n> <stage…>
 # #2368: the engine sums up a map — every stage it lists, its outcome and its
 # one-line reason, read from the stage's own primary result (its stage file's
-# outputs, ADR-078) — into artifacts/<gid>-summary.md, and tells later stages whether any element
+# outputs, ADR-054) — into artifacts/<gid>-summary.md, and tells later stages whether any element
 # did not finish (_ZB_MAP_UNFINISHED; audit C2: one that judged fail finished). Fail-open: a diagnostic never fails the group.
 # Its first line says whether every element finished — a pass or a fail is a
 # finish; anything else (timed_out, an error, no result) is not — and
 # _ZB_MAP_UNFINISHED keeps that line, naming each, for the run's stop message
 # (#1753), and _ZB_MAP_HALTED each whose result halts the run (#2611,
-# ADR-054 §6: rate_limited, unavailable, misconfigured, broken), with its reason.
+# ADR-054 §5: rate_limited, unavailable, misconfigured, broken), with its reason.
 # A member the group's wait stopped (_ZB_MAP_WAIT_TIMED_OUT), or the stage's own
 # limit (its marker), and that recorded only a signal or nothing, is timed_out.
 # Each member's row on the status comment is closed with its own outcome and
@@ -35,7 +35,7 @@ _map_write_summary() {
     declare -F disposition_response_v >/dev/null 2>&1 \
         || source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd ".." && pwd)/disposition.sh" 2>/dev/null || true
     state_dir="$(dirname "$state_file")"; art="${ZBUILD_ARTIFACT_DIR:-$state_dir/artifacts}"
-    # #2611 (ADR-063): stopped by the group's wait, or by the element's own limit.
+    # #2611 (ADR-021): stopped by the group's wait, or by the element's own limit.
     [[ -n "${_ZB_MAP_WAIT_TIMED_OUT:-}" ]] && _tl_hit=1
     declare -F stage_time_limit_marker_path_v >/dev/null 2>&1 \
         || source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../../../scripts/lib" && pwd)/stage-time-limit.sh" 2>/dev/null || true
@@ -78,7 +78,7 @@ _map_write_summary() {
         body+="$line"$'\n'
         # One line per member on the run's log, in the status row's words
         # (audit C4): finished, failed by the one rule when something open waits
-        # on it (audit C5 of D-2), or its own word and why (ADR-078 §6).
+        # on it (audit C5 of D-2), or its own word and why (ADR-021 §1).
         local _ml
         if [[ "$outcome" == pass || "$outcome" == fail ]]; then
             _ml="✓ ${elems[$i]} — finished"

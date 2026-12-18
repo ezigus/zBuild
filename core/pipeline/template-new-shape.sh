@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Part of: core/pipeline/template.sh
 # core/pipeline/template-new-shape.sh — the awk program _tpl_translate_new_shape
-# runs (#2743: split into named steps, ADR-076 §5). Read once, when sourced.
+# runs (#2743: split into named steps, ADR-065 §6). Read once, when sourced.
 #
 # It reads an ADR-027 template and emits the same
 # pipe-delimited row stream that _tpl_parse_stages_v2 + _tpl_parse_stage_definitions
@@ -32,7 +32,7 @@ _ZBUILD_TEMPLATE_NS_AWK='
     }
     function is_reserved(k) {
         # Template-level metadata keys (not stage sections). merge_policy is an
-        # ADR-037 §4 per-template knob; reserving it stops the new-shape
+        # ADR-069 §9 per-template knob; reserving it stops the new-shape
         # translator from emitting it as a phantom stage definition (#968 review).
         return (k == "id" || k == "name" || k == "extends" || k == "defaults" \
                 || k == "flow" || k == "_comment" || k == "merge_policy" \
@@ -54,7 +54,7 @@ _ZBUILD_TEMPLATE_NS_AWK='
         cyc_rb_declared = 0
         cyc_desc = ""
         cyc_unowned = ""; cyc_stop = ""
-        # issue #1295 (ADR-047 §2): map-group accumulators.
+        # issue #1295 (ADR-054 §3): map-group accumulators.
         map_over = ""; map_elements = ""; map_max = ""; map_onerr = "continue"; map_as = ""; in_map_elems = 0
         nfb = 0
         in_roles = 0; in_io_block = 0; in_io_dests = 0; in_router_block = 0
@@ -70,7 +70,7 @@ _ZBUILD_TEMPLATE_NS_AWK='
         cyc_rb_declared = 0
         cyc_desc = ""
         cyc_unowned = ""; cyc_stop = ""
-        # issue #1295 (ADR-047 §2): map-group accumulators.
+        # issue #1295 (ADR-054 §3): map-group accumulators.
         map_over = ""; map_elements = ""; map_max = ""; map_onerr = "continue"; map_as = ""; in_map_elems = 0
         nfb = 0
         in_roles = 0; in_io_block = 0; in_io_dests = 0; in_router_block = 0
@@ -87,7 +87,7 @@ _ZBUILD_TEMPLATE_NS_AWK='
         sec_kind[cur_key] = sec_type
         sec_payload[cur_key] = sec_roles "|" sec_strategy "|" sec_io_dests "|" \
                                sec_io_tail "|" sec_io_redact "|" sec_rt "|" sec_rmt "|" sec_rmi "|" sec_rre
-        # ADR-013 (CQ-3 / issue #863): stash blocking attribute for BL| row emission.
+        # ADR-027 (CQ-3 / issue #863): stash blocking attribute for BL| row emission.
         sec_blocking_val[cur_key] = sec_blocking
         # #2368: the fail rule of a stage — the severities that make it fail.
         sec_fail_on_val[cur_key] = sec_fail_on
@@ -99,7 +99,7 @@ _ZBUILD_TEMPLATE_NS_AWK='
             if (cyc_stop != "") cyc_stop_v[cur_key] = cyc_stop
             if (cyc_rb_declared) cyc_rb_seen[cur_key] = 1
         }
-        # issue #1295 (ADR-047 §2): stash map-group data for IM| emission.
+        # issue #1295 (ADR-054 §3): stash map-group data for IM| emission.
         # map_data carries: over|elements_csv|max|onerr|agg|as — the loader wires
         # these into _TPL_MAP_* vars and the runner dispatches via _strategy_run_map.
         # (The full IM| row prepends <gid> and appends the shared sec_payload —
@@ -161,11 +161,11 @@ _ZBUILD_TEMPLATE_NS_AWK='
         if ($0 ~ /^[[:space:]]+type:[[:space:]]*cycle[[:space:]]*$/) {
             sec_type = "cycle"; return 1
         }
-        # ADR-078 §6: type: parallel is gone; noted, to be refused.
+        # ADR-021 §1: type: parallel is gone; noted, to be refused.
         if ($0 ~ /^[[:space:]]+type:[[:space:]]*parallel[[:space:]]*$/) {
             par_gone[cur_key] = 1; return 1
         }
-        # issue #1295 (ADR-047 §2): map group discriminator.
+        # issue #1295 (ADR-054 §3): map group discriminator.
         if ($0 ~ /^[[:space:]]+type:[[:space:]]*map[[:space:]]*$/) {
             sec_type = "map"; return 1
         }
@@ -233,11 +233,11 @@ _ZBUILD_TEMPLATE_NS_AWK='
         if (in_router_block && $0 ~ /^[[:space:]]+retries:/) {
             v = $0; sub(/^[[:space:]]+retries:[[:space:]]*/, "", v); sec_rre = trim(v); return 1
         }
-        # blocking: (ADR-013 / CQ-3 #863) — leaf stage attribute; ignored for cycles.
+        # blocking: (ADR-027 / CQ-3 #863) — leaf stage attribute; ignored for cycles.
         if ($0 ~ /^[[:space:]]+blocking:/) {
             v = $0; sub(/^[[:space:]]+blocking:[[:space:]]*/, "", v); sec_blocking = trim(v); return 1
         }
-        # requires: (#2611, ADR-068 §3) — earlier stages that must have passed, a flow list.
+        # requires: (#2611, ADR-021 §2) — earlier stages that must have passed, a flow list.
         if ($0 ~ /^[[:space:]]+requires:/) {
             v = $0; sub(/^[[:space:]]+requires:[[:space:]]*/, "", v)
             gsub(/[\[\],]/, " ", v); gsub(/[[:space:]]+/, " ", v); sec_requires = trim(v)
@@ -275,12 +275,12 @@ _ZBUILD_TEMPLATE_NS_AWK='
         if ($0 ~ /^[[:space:]]+on_max:/) {
             v = $0; sub(/^[[:space:]]+on_max:[[:space:]]*/, "", v); cyc_on_max = trim(v); return 1
         }
-        # ADR-068 §3: the members whose failure ends the run, a flow list.
+        # ADR-021 §2: the members whose failure ends the run, a flow list.
         if ($0 ~ /^[[:space:]]+stop_run_on_fail:/) {
             v = $0; sub(/^[[:space:]]+stop_run_on_fail:[[:space:]]*/, "", v)
             gsub(/[\[\],]/, " ", v); gsub(/[[:space:]]+/, " ", v); cyc_stop = trim(v); return 1
         }
-        # ADR-068 §8 (amended 2026-10-11): read only so the loader can
+        # ADR-067 §1 (amended 2026-10-11): read only so the loader can
         # refuse it (UO row) — the key was removed.
         if ($0 ~ /^[[:space:]]+unowned:/) {
             v = $0; sub(/^[[:space:]]+unowned:[[:space:]]*/, "", v); cyc_unowned = trim(v); return 1
@@ -308,11 +308,11 @@ _ZBUILD_TEMPLATE_NS_AWK='
         return 0
     }
 
-    # ── map-only: map_key (issue #1295, ADR-047 §2) ───────────────────────────────
+    # ── map-only: map_key (issue #1295, ADR-054 §3) ───────────────────────────────
         # `type: map` group: elements: [stage, ...], io:, router:, max_parallel:,
         # on_member_error:. The io/router knobs are set on each stage
         # it lists, and live in the standard sec_* fields. over:/as: are noted to
-        # be refused (ADR-078 §5).
+        # be refused (ADR-021 §1).
     function map_key() {
         if ($0 ~ /^[[:space:]]+over:/) {
             v = $0; sub(/^[[:space:]]+over:[[:space:]]*/, "", v); map_over = trim(v); return 1
@@ -324,7 +324,7 @@ _ZBUILD_TEMPLATE_NS_AWK='
             } else { in_map_elems = 1; match($0, /^ */); elems_ind = RLENGTH }
             return 1
         }
-        # ADR-078 §5: an element is the name of a stage (`- lens-security`);
+        # ADR-021 §1: an element is the name of a stage (`- lens-security`);
         # one that carries settings of its own (`- id: x` / `persona: y`) is
         # refused: the settings of a stage are in its stage file.
         if (in_map_elems && $0 ~ /^[[:space:]]+-[[:space:]]/) {
@@ -344,7 +344,7 @@ _ZBUILD_TEMPLATE_NS_AWK='
         if ($0 ~ /^[[:space:]]+on_member_error:/) {
             v = $0; sub(/^[[:space:]]+on_member_error:[[:space:]]*/, "", v); map_onerr = trim(v); return 1
         }
-        # ADR-078 §5: `as:` (an env var given each element) is gone; noted
+        # ADR-021 §1: `as:` (an env var given each element) is gone; noted
         # here so the loader refuses it.
         if ($0 ~ /^[[:space:]]+as:/) { map_as = "as:"; return 1 }
         return 0
@@ -371,7 +371,7 @@ _ZBUILD_TEMPLATE_NS_AWK='
             if (kind == "cycle") {
                 emit_cycle_dfs(k)
             } else if (kind == "map") {
-                # issue #1295 (ADR-047 §2): one IM| row at the group flow position.
+                # issue #1295 (ADR-054 §3): one IM| row at the group flow position.
                 # Format: <gid>|<over>|<elements_csv>|<max>|<onerr>|<agg>|<as>|<roles>|<strategy>|<io_dests>|<io_tail>|<io_redact>|<rt>|<rmt>|<rmi>|<rre>
                 # roles/strategy/io/router come from sec_payload (shared across all elements).
                 # #1312: added strategy, io_redact, router_max_iterations (rmi), router_retries (rre).
@@ -381,7 +381,7 @@ _ZBUILD_TEMPLATE_NS_AWK='
                 print "S|" k "|" p
             }
         }
-        # ADR-013 (CQ-3 / issue #863): BL| rows for blocking leaf stages.
+        # ADR-027 (CQ-3 / issue #863): BL| rows for blocking leaf stages.
         for (k in cyc_stop_v) print "SR|" k "|" cyc_stop_v[k]
         for (k in sec_fail_on_val) {
             if (sec_fail_on_val[k] != "") print "FO|" k "|" sec_fail_on_val[k]

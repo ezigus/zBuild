@@ -86,7 +86,7 @@ set -e
 assert_eq "[SPEC-2] required:true output exists but is zero-bytes returns 1" "1" "$rc"
 
 # ── empty_diff_legitimate exemption: scope and limits ─────────────────────────
-# ADR-047 §4 lets a plugin declare that an empty artifact is legitimate (build's
+# ADR-054 §2 lets a plugin declare that an empty artifact is legitimate (build's
 # diff.patch when a turn changed no code). SPEC-3/4/5 pin how far that reaches.
 _write_exempt_plugin() {   # $1=dir  $2=id  $3=primary value for the output
     mkdir -p "$FIXTURE_ROOT/agent/$1"
@@ -146,7 +146,7 @@ BUILD_PLUGIN="$REPO_ROOT/plugins/agent/build"
 if [[ -f "$BUILD_PLUGIN/manifest.yaml" ]]; then
     : > "$STATE_DIR/artifacts/diff.patch"
     echo '{"output":1,"outcome":"pass","reason":"built"}' > "$STATE_DIR/artifacts/build-output.json"   # #2754: a verdict
-    # ADR-055 §9 (#2000): build now declares a required summary output too.
+    # ADR-067 §8 (#2000): build now declares a required summary output too.
     printf '## build — pass\n\n- staged by fixture\n' > "$STATE_DIR/artifacts/build-summary.md"
     set +e
     scan_plugin_outputs "$BUILD_PLUGIN" "$STATE_FILE" build 2>/dev/null
@@ -161,7 +161,7 @@ if [[ -f "$BUILD_PLUGIN/manifest.yaml" ]]; then
     set -e
     assert_eq "[SPEC-7] real build plugin: zero-byte primary build-output.json fails" "1" "$rc"
 
-    # [SPEC-11] (#1832, ADR-054 §6): lifecycle enforcement accepts verdict=fail (the new
+    # [SPEC-11] (#1832, ADR-054 §5): lifecycle enforcement accepts verdict=fail (the new
     # encoding for inert_build). scan_plugin_outputs checks artifact presence, not verdict
     # vocabulary — the manifest's valid_verdicts update (inert_build→fail) is invisible here,
     # so this is a guard: primary artifact present with any non-empty verdict JSON passes.
@@ -191,13 +191,13 @@ set -e
 assert_eq "[SPEC-10] 'primary: True' still counts as primary (zero-byte rejected)" "1" "$rc"
 
 # ── SPEC-8/9: a lens stage's own outputs ─────────────────────────────────────
-# Each lens is a stage (ADR-078), lens-<lens>, whose file declares its required
+# Each lens is a stage (ADR-054), lens-<lens>, whose file declares its required
 # lens-<lens>.json; the scan reads that file, so a missing one fails the stage.
 LENS_PLUGIN="$REPO_ROOT/plugins/agent/review-lens"
 if [[ -f "$LENS_PLUGIN/manifest.yaml" ]]; then
     echo '{"output":1,"outcome":"pass","reason":"nothing found","data":{"lens":"security"}}' > "$STATE_DIR/artifacts/lens-security-output.json"   # #2754
-    # ADR-055 §9 (#2000): the lens summary is the stage's too (lens-security,
-    # ADR-078: each lens a stage with its own file).
+    # ADR-067 §8 (#2000): the lens summary is the stage's too (lens-security,
+    # ADR-054: each lens a stage with its own file).
     printf '## lens-security — pass\n\n- staged by fixture\n' \
         > "$STATE_DIR/artifacts/lens-security-summary.md"
     set +e

@@ -143,7 +143,7 @@ PLUGIN
 _make_spy_orch_plugin
 
 # _make_stage_plugin <id> [exit_code] [sentinel] — a stand-in for the plugin
-# the stage of that name runs (its stage file's runs:, ADR-078).
+# the stage of that name runs (its stage file's runs:, ADR-054).
 _make_stage_plugin() {
     local id="$1" exit_code="${2:-0}" sentinel_file="${3:-}"
     local dir="$PLUGINS_ROOT/agent/$id"
@@ -160,7 +160,7 @@ requires:
   core:
     - redaction
 outputs:
-  # ADR-055 §9 (#2000): every stage-bound plugin declares exactly one summary.
+  # ADR-067 §8 (#2000): every stage-bound plugin declares exactly one summary.
   - id: ${id//-/_}_summary
     type: $id-summary.md@1
     format: markdown
@@ -176,7 +176,7 @@ EOF
     cat > "$dir/plugin.sh" <<PLUGIN
 #!/usr/bin/env bash
 ${id//-/_}_run() {
-    # ADR-055 §9 (#2000): a declared-but-unwritten output is a contract
+    # ADR-067 §8 (#2000): a declared-but-unwritten output is a contract
     # violation, so the stub writes the summary it declares.
     local _d="\${ZBUILD_ARTIFACT_DIR:-\$(dirname "\${2:-/tmp/x}")/artifacts}"
     mkdir -p "\$_d" 2>/dev/null || true
@@ -225,7 +225,7 @@ _run_pipeline() {
     : > "$ORCH_SPY_LOG"
     rm -f "$STATE_DIR/"*.json
     set +e
-    zb_test_end_stages "$PLUGINS_ROOT"   # each test plugin is a stage; release and persist run (ADR-078)
+    zb_test_end_stages "$PLUGINS_ROOT"   # each test plugin is a stage; release and persist run (ADR-054)
     ( cd "$STRAT_OVERLAY_REPO" && ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" \
     ZBUILD_STATE_DIR="$STATE_DIR" \
     ZBUILD_EVENTS_JSONL="$EVENTS_JSONL" \
@@ -319,7 +319,7 @@ PLUGIN
 : > "$ORCH_SPY_LOG"
 
 set +e
-zb_test_end_stages "$PLUGINS_ROOT"   # each test plugin is a stage; release and persist run (ADR-078)
+zb_test_end_stages "$PLUGINS_ROOT"   # each test plugin is a stage; release and persist run (ADR-054)
 ( cd "$STRAT_OVERLAY_REPO" && ZBUILD_PLUGINS_ROOT="$SEQ_PLUGINS_ROOT" \
 ZBUILD_STATE_DIR="$STATE_DIR" \
 ZBUILD_EVENTS_JSONL="$EVENTS_JSONL" \
@@ -345,7 +345,7 @@ print_test_section "4. composite strategy: emits deferral error (Phase 1 deferre
 
 set +e
 composite_out="$(
-    zb_test_end_stages "$PLUGINS_ROOT"   # each test plugin is a stage; release and persist run (ADR-078)
+    zb_test_end_stages "$PLUGINS_ROOT"   # each test plugin is a stage; release and persist run (ADR-054)
     cd "$STRAT_OVERLAY_REPO" && ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" \
     ZBUILD_STATE_DIR="$STATE_DIR" \
     ZBUILD_EVENTS_JSONL="$EVENTS_JSONL" \
