@@ -14,7 +14,7 @@ A private path — the engine's list in `config/private-paths.txt` (`.zbuild/sec
 
 ### §3 — Private files cannot be opened either
 
-Every model call is denied reading and editing a private path, by deny rules the router merges into the call's permissions.
+Every model call is denied reading and editing a private path, by deny rules the router merges into the call's permissions. A call that has a shell (it runs commands, or its git reads files) is given the list in its tool hook, and the hook refuses a command that names a private file, directly or by a wildcard, saying which. The hook sees the command, not the files the command opens: a command that reads a whole folder (`grep -r`, a bare `*`), or builds a name as it runs, is not caught.
 
 ### §4 — No secret leaves in a web search
 
@@ -32,6 +32,6 @@ A secret sent to a model is published. Making redaction part of the call means n
 
 - §1 → `tests/unit/redaction-chokepoint-test.sh`; `tests/integration/router-precondition-test.sh`
 - §2 → `tests/unit/private-paths-test.sh` P1, P2, P3, P5; `tests/e2e/redaction-edge-cases-test.sh`; `tests/unit/route-cli-redaction-test.sh` T1
-- §3 → `tests/unit/private-paths-test.sh` P4; `tests/unit/router-permissions-deny-test.sh`
+- §3 → `tests/unit/private-paths-test.sh` P4; `tests/unit/router-permissions-deny-test.sh`; `tests/unit/call-hook-test.sh` G10
 - §4 → `tests/unit/call-hook-test.sh` G1, G4
 - §5 → `tests/unit/core-redaction-test.sh`

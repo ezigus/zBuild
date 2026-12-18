@@ -95,6 +95,14 @@ _route_call_hook_flags() {
         read -ra _gl <<< "$globs"
         for g in ${_gl[@]+"${_gl[@]}"}; do _ROUTE_HOOK_FLAGS+=(--test-glob "$g"); done
     fi
+    # ADR-004 §3: a call with a shell that reads files is refused naming a private one.
+    if [[ "$w" == *" run-commands "* || "$w" == *" read-git "* ]]; then
+        declare -F private_paths_list_v >/dev/null 2>&1 || source "$_CALL_TOOLS_DIR/../../scripts/lib/private-paths.sh"
+        local _pl _p
+        private_paths_list_v _pl "$2"
+        [[ " ${_ROUTE_HOOK_FLAGS[*]-} " == *" --repo "* ]] || _ROUTE_HOOK_FLAGS+=(--repo "$2")
+        while IFS= read -r _p; do [[ -n "$_p" ]] && _ROUTE_HOOK_FLAGS+=(--private "$_p"); done <<< "$_pl"
+    fi
     return 0
 }
 
