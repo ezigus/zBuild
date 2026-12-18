@@ -34,7 +34,7 @@ An unrecognised scope falls back to `release`, the scope that deletes nothing.
 What it does, in order:
 
 1. Lists the stages that ran: those marked `complete` or `failed` in `pipeline-state.json`, plus every stage with a `.started` or `.pgid` marker under `runtime/stages/`.
-2. On `purge`, deletes `scratch/` under the run directory and emits `teardown.scratch.purged`.
+2. On `purge` (not a dry run), deletes `scratch/` and `artifacts/` under the run directory and emits `teardown.scratch.purged`.
 3. On `release`, kills the process groups recorded at dispatch, except its own, and emits `teardown.pgroups.killed`.
 4. Calls each stage plugin's `cleanup` hook with the scope. A plugin with no cleanup hook is recorded as `no_op` and emits `plugin.cleanup.absent`.
 5. Emits `stage.cleanup.failed` for a hook that returns non-zero.

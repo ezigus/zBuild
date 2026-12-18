@@ -107,27 +107,6 @@ teardown_run() {
         done
     fi
 
-    # ── purge: the scratch tree, and nothing else (ADR-054 §7, #2024) ────────
-    # This was `tool/test`'s cleanup hook. It is a PATH operation, so it belongs
-    # to whoever owns the paths — and the engine does: the staging tree is made
-    # with zbuild_engine_tmpdir, which under dispatch resolves to
-    # ZBUILD_STAGE_SCRATCH, i.e. `<run>/scratch/<stage>`. No plugin has to be
-    # asked where its files went, which is what let the last per-stage hook go.
-    #
-    # ADR-054 §7 is the boundary and it does not move: `scratch/` only. Never
-    # artifacts/, never pipeline-state.json, never runtime/. A failed run keeps
-    # its complete evidence, and a purge that ate evidence would make every
-    # failure unexplainable — a far worse outcome than a stale directory.
-    if [[ "$_scope" == "purge" && -n "$_state_dir" && -d "$_state_dir/scratch" ]]; then
-        # Re-validate the target sits under the run dir at DELETE time, and
-        # refuse a bare root — same defence-in-depth as the cleanup appliers.
-        local _scratch="${_state_dir%/}/scratch"
-        if [[ "$_scratch" == "${_state_dir%/}"/?* && -d "$_scratch" ]]; then
-            rm -rf -- "$_scratch" 2>/dev/null || true
-            emit_event "teardown.scratch.purged" "scope=purge" 2>/dev/null || true
-        fi
-    fi
-
     # ── dry-run fast path ─────────────────────────────────────────────────────
     # When ZBUILD_CLEAN_DRY_RUN=1 (set by `zbuild clean --dry-run`), emit a
     # teardown.dry_run.would_clean event for each stage that WOULD be cleaned
@@ -142,6 +121,21 @@ teardown_run() {
         emit_event "teardown.complete" \
             "scope=$_scope" "failed=0" "dry_run=1" 2>/dev/null || true
         return 0
+    fi
+
+    # ── purge: the scratch tree and the saved outputs (ADR-054 §7) ──────────
+    # Only `zbuild clean --purge`, asked for by a person, reaches here; release
+    # deletes nothing, so a failed run keeps its evidence until then. The
+    # state file stays, so the run is still known. Each target is checked to sit
+    # under the run folder at delete time, and a bare root is refused.
+    if [[ "$_scope" == "purge" && -n "$_state_dir" ]]; then
+        local _pd
+        for _pd in scratch artifacts; do
+            _pd="${_state_dir%/}/$_pd"
+            [[ "$_pd" == "${_state_dir%/}"/?* && -d "$_pd" ]] || continue
+            rm -rf -- "$_pd" 2>/dev/null || true
+        done
+        emit_event "teardown.scratch.purged" "scope=purge" 2>/dev/null || true
     fi
 
     emit_event "teardown.start" \

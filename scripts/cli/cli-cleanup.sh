@@ -104,7 +104,7 @@
         # categories, so it stays opt-in (design SPEC-5).
         if ! $cl_branches && ! $cl_state_dirs && ! $cl_stashes && ! $cl_tmpdirs \
            && ! $cl_worktrees && ! $cl_scratch && ! $cl_state_branches \
-           && ! $cl_orch_pools && ! $cl_cache; then
+           && ! $cl_orch_pools && ! $cl_cache && ! $cl_pgroups; then
             cl_branches=true
             cl_state_dirs=true
             cl_stashes=true
