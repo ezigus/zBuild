@@ -205,10 +205,8 @@ a4a2_result=$(
     export ZBUILD_EVENT_SCHEMA="$ZBUILD_EVENT_SCHEMA"
     export ZBUILD_EVENTS_DIR="$ZBUILD_EVENTS_DIR"
     export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-}"
-    # Use a PATH with only a safe temp dir that has no claude binary
+    # A PATH holding only what the router needs (the required-software list too), no claude
     safe_dir="$(mktemp -d)"
-    # Copy only jq, bash, date, sed, awk, grep which router needs
-    # ...and what config/required-software.txt lists, which the engine uses unasked (ADR-023 §3)
     for b in jq bash date sed awk grep cat printf mkdir rm cp flock timeout gtimeout; do
         p="$(command -v "$b" 2>/dev/null || true)"
         [[ -n "$p" ]] && ln -sf "$p" "$safe_dir/$b" 2>/dev/null || true
