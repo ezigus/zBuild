@@ -332,7 +332,7 @@ _ROUTE_CACHE_READ=0 _ROUTE_CACHE_CREATION=0
 _ROUTE_TOOL_USES_JSON="[]"
 
 # shellcheck source=route-prepare.sh
-source "$_ROUTER_DIR/route-prepare.sh"
+source "$_ROUTER_DIR/route-prepare.sh" || _zbuild_route_broken "$_ROUTER_DIR/route-prepare.sh"
 
 # ─── _route_call_claude <tier> <prompt> <timeout_secs> ───────────────────────
 # Executes the claude CLI. Sets _ROUTE_RESPONSE (avoids subshell variable leak).
@@ -633,7 +633,7 @@ _route_call_claude() {
 }
 
 # shellcheck source=route-loop-parts.sh
-source "$_ROUTER_DIR/route-loop-parts.sh"
+source "$_ROUTER_DIR/route-loop-parts.sh" || _zbuild_route_broken "$_ROUTER_DIR/route-loop-parts.sh"
 
 _route_to_model_loop_run() {
     # Reset before ANY return: an early exit must not leave the previous loop's

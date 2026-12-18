@@ -110,7 +110,7 @@ fi
 # worse than setsid and exactly the macOS behaviour being fixed. Verified by
 # deleting the `set -m` and watching this go green when it had only the first
 # half.
-_route_live="$(grep -vE '^[[:space:]]*#' "$REPO_ROOT/core/router/route.sh" 2>/dev/null || true)"
+_route_live="$(grep -hvE '^[[:space:]]*#' "$REPO_ROOT/core/router/route.sh" "$REPO_ROOT"/core/router/route-*.sh 2>/dev/null || true)"
 if grep -qE '_ZBUILD_PG_PREFIX' <<< "$_route_live"; then
     assert_fail "SPEC-4: the router spawn does not depend on setsid" \
         "route.sh still uses _ZBUILD_PG_PREFIX — the contract would hold on Linux only"
