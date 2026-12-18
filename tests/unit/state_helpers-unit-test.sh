@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: core/pipeline/state_helpers.sh — _update_stage_status, _set_pipeline_status,
-#        write_scope_override; issue #368.
+#        get_state_field, set_state_field; issue #368.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
@@ -100,34 +100,6 @@ assert_eq "set_state_field sets current_iteration to 7" "7" "$val"
 set_state_field "$STATE_FILE" '.scope_manifest_hash' '"abc123"' >/dev/null
 val="$(get_state_field "$STATE_FILE" '.scope_manifest_hash' '')"
 assert_eq "set_state_field sets scope_manifest_hash string" "abc123" "$val"
-
-# ─── Section 7: write_scope_override ─────────────────────────────────────────
-print_test_section "Section 7: write_scope_override"
-
-STATE_DIR="$TEST_TEMP_DIR/state"
-unset ZBUILD_SCOPE_PATHS
-
-# No ZBUILD_SCOPE_PATHS → function is a no-op, file not created
-write_scope_override "$STATE_DIR" "run-xyz" >/dev/null 2>&1 || true
-assert_file_not_exists "write_scope_override no-ops when ZBUILD_SCOPE_PATHS unset" \
-    "$STATE_DIR/scope-override.md"
-
-# With ZBUILD_SCOPE_PATHS set
-export ZBUILD_SCOPE_PATHS="src/core
-plugins/agent"
-write_scope_override "$STATE_DIR" "run-xyz" >/dev/null
-assert_file_exists "write_scope_override creates scope-override.md" \
-    "$STATE_DIR/scope-override.md"
-
-scope_content="$(cat "$STATE_DIR/scope-override.md")"
-assert_contains "scope-override.md contains first path in '+ <path>' format" \
-    "$scope_content" "+ src/core"
-assert_contains "scope-override.md contains second path in '+ <path>' format" \
-    "$scope_content" "+ plugins/agent"
-assert_contains "scope-override.md contains run_id" \
-    "$scope_content" "run-xyz"
-
-unset ZBUILD_SCOPE_PATHS
 
 # ─── Section 8: get_state_field corruption recovery ──────────────────────────
 print_test_section "Section 8: get_state_field corruption recovery [SPEC-1..5]"

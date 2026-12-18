@@ -400,14 +400,6 @@ _runner_main_claim() {
     # Mark pipeline as in_progress
     _set_pipeline_status "$state_file" "in_progress"
 
-    # Write user-provided scope paths to scope-override.md in '+ <path>' format.
-    # After the intake stage completes, these entries are appended to scope-manifest.md
-    # so intake's platform detection is preserved alongside the operator override.
-    if [[ -n "${ZBUILD_SCOPE_PATHS:-}" ]]; then
-        write_scope_override "$state_dir" "$_runner_run_id"
-        info "Scope override paths written to $state_dir/scope-override.md"
-    fi
-
     # #612: SIGINT marker — set by the INT trap so the EXIT trap can record
     # `pipeline.aborted reason=sigint` durably (the trap itself runs in the
     # signal handler context; we centralize the state/event writes in EXIT).

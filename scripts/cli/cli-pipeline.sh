@@ -5,10 +5,9 @@
         case "${2:-}" in
             start)
                 shift 2
-                # Pre-parse --platform-override, --scope, and --mcp-* before forwarding to runner.
+                # Pre-parse --platform-override and --mcp-* before forwarding to runner.
                 # All other args are forwarded verbatim.
                 platform_override=""
-                scope_paths=()
                 mcp_servers=()
                 mcp_transport=""
                 mcp_timeout=""
@@ -19,9 +18,6 @@
                         --platform-override)
                             [[ -z "${2:-}" ]] && { error "--platform-override requires a value"; usage; exit 2; }
                             platform_override="$2"; shift 2 ;;
-                        --scope)
-                            [[ -z "${2:-}" ]] && { error "--scope requires a value"; usage; exit 2; }
-                            scope_paths+=("$2"); shift 2 ;;
                         --mcp-server)
                             [[ -z "${2:-}" ]] && { error "--mcp-server requires a value"; usage; exit 2; }
                             mcp_servers+=("$2"); shift 2 ;;
@@ -103,23 +99,6 @@
                 fi
                 if [[ -n "$mcp_timeout" ]]; then
                     export ZBUILD_MCP_TIMEOUT="$mcp_timeout"
-                fi
-                if [[ ${#scope_paths[@]} -gt 0 ]]; then
-                    # Validate paths: reject absolute paths and directory traversal.
-                    for _sp in "${scope_paths[@]}"; do
-                        if [[ "$_sp" == /* ]]; then
-                            error "--scope: absolute paths are not allowed: $_sp"
-                            exit 2
-                        fi
-                        if [[ "$_sp" == *..* ]]; then
-                            error "--scope: paths containing '..' are not allowed: $_sp"
-                            exit 2
-                        fi
-                    done
-                    unset _sp
-                    # Export as newline-delimited string to preserve paths with spaces.
-                    export ZBUILD_SCOPE_PATHS
-                    ZBUILD_SCOPE_PATHS="$(printf '%s\n' "${scope_paths[@]}")"
                 fi
                 exec bash "$REPO_ROOT/core/pipeline/runner.sh" "${runner_args[@]+"${runner_args[@]}"}"
                 ;;

@@ -148,7 +148,6 @@ source "$_RUNNER_DIR/runner-worktree.sh"
 
 # Helpers extracted to dispatch.sh / state_helpers.sh in #279:
 #   resolve_stage_plugin       → core/pipeline/dispatch.sh
-#   write_scope_override
 #   _update_stage_status         } → core/pipeline/state_helpers.sh
 #   _set_pipeline_status
 #   (+ their _zbuild_runner_set_* jq filter helpers)
@@ -299,7 +298,7 @@ main() {
     local strategy rc _effective_strategy _lp _lu pool_id _ls_word _verdict_manifest
     local _verdict_class _vcr_state _vcr_contract _vcr_verdict _vcr_disp _vcr_reason
     local _vcr_viol _vcr_path _vcr_present _vcr_kind _vraw _vg _vc _sc2 _cc_ts
-    local _cc_dur scope_manifest _f1_ts _f1_dur _ln_dir _ln_manifest _ln_disp
+    local _cc_dur _f1_ts _f1_dur _ln_dir _ln_manifest _ln_disp
     local _ln_reason _ln_stop _f2_ts _f2_dur
     for stage in "${active_stages[@]}"; do
         _rn_next=""

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Tests: --platform-override and --scope CLI flags (issue #202)
-# Covers: detect_platforms short-circuit, scope-manifest.md generation
+# Tests: --platform-override (issue #202), and that there is no --scope (ADR-069 §2)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,7 +10,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "CLI --platform-override and --scope flags (issue #202)"
+print_test_header "CLI --platform-override, and no --scope"
 
 setup_test_env "cli-platform-scope-flags"
 
@@ -62,59 +61,18 @@ assert_eq "android override produces exactly one platform line" "1" "$line_count
 unset ZBUILD_PLATFORM_OVERRIDE
 rm -f "$STATE_DIR/platforms.json"
 
-# Source the runner module to get access to write_scope_override.
-# atomic_write is already available (platforms.sh sources atomic.sh transitively).
-# runner.sh is guarded with [[ "${BASH_SOURCE[0]}" == "$0" ]] so sourcing it
-# only loads functions without executing main().
-source "$REPO_ROOT/core/pipeline/runner.sh"
-
-# ─── Test 4: write_scope_override writes '+ <path>' format ───────────────────
-rm -f "$STATE_DIR/scope-override.md"
-export ZBUILD_SCOPE_PATHS="src/"
-write_scope_override "$STATE_DIR" "test-run-id"
-assert_file_exists "scope-override.md created by write_scope_override" "$STATE_DIR/scope-override.md"
-override_content="$(cat "$STATE_DIR/scope-override.md")"
-assert_contains "scope-override.md contains '+ src/'" "$override_content" "+ src/"
-# Must NOT appear as a bare path without the '+' prefix (redaction contract)
-if grep -qE '^src/$' "$STATE_DIR/scope-override.md" 2>/dev/null; then
-    assert_fail "scope-override.md must not contain bare path without '+' prefix"
-else
-    assert_pass "scope-override.md has no bare path lines"
-fi
-unset ZBUILD_SCOPE_PATHS
-rm -f "$STATE_DIR/scope-override.md"
-
-# ─── Test 5: Multiple scope paths all get '+ <path>' entries ─────────────────
-rm -f "$STATE_DIR/scope-override.md"
-export ZBUILD_SCOPE_PATHS
-ZBUILD_SCOPE_PATHS="$(printf '%s\n' "src/" "lib/" "tests/")"
-write_scope_override "$STATE_DIR" "test-run-id"
-assert_file_exists "scope-override.md created for multiple paths" "$STATE_DIR/scope-override.md"
-override_content="$(cat "$STATE_DIR/scope-override.md")"
-assert_contains "scope-override.md contains '+ src/'" "$override_content" "+ src/"
-assert_contains "scope-override.md contains '+ lib/'" "$override_content" "+ lib/"
-assert_contains "scope-override.md contains '+ tests/'" "$override_content" "+ tests/"
-unset ZBUILD_SCOPE_PATHS
-rm -f "$STATE_DIR/scope-override.md"
-
-# ─── Test 6: Platform override + scope override both work independently ───────
-rm -f "$STATE_DIR/platforms.json"
-rm -f "$STATE_DIR/scope-override.md"
-
-export ZBUILD_PLATFORM_OVERRIDE="node"
-result="$(detect_platforms "$REPO_DIR" "$STATE_DIR" 2>/dev/null)"
-assert_contains "combined: platform override returns node" "$result" "node"
-unset ZBUILD_PLATFORM_OVERRIDE
-
-export ZBUILD_SCOPE_PATHS="src/"
-write_scope_override "$STATE_DIR" "test-run-id"
-assert_file_exists "combined: scope-override.md exists" "$STATE_DIR/scope-override.md"
-combined_content="$(cat "$STATE_DIR/scope-override.md")"
-assert_contains "combined: scope-override.md contains '+ src/'" "$combined_content" "+ src/"
-unset ZBUILD_SCOPE_PATHS
-
-rm -f "$STATE_DIR/platforms.json"
-rm -f "$STATE_DIR/scope-override.md"
+# ─── S1: there is no --scope (ADR-069 §2) ─────────────────────────────────────
+# What a change may touch comes from the issue and intake, never a list of paths
+# on the command line: the flag that once took one is refused, and not offered.
+set +e
+_s1="$(cd "$REPO_DIR" && bash "$REPO_ROOT/scripts/zbuild" pipeline start --goal "x" --scope src/ --dry-run 2>&1)"; _s1rc=$?
+set -e
+if [[ "$_s1rc" -ne 0 ]]; then assert_pass "[S1] pipeline start --scope is refused"
+else assert_fail "[S1] pipeline start --scope is refused" "rc=0: $_s1"; fi
+assert_contains "[S1] ...as an argument it does not know" "$_s1" "Unknown argument: --scope"
+_help="$(bash "$REPO_ROOT/scripts/zbuild" help 2>&1 || true)"
+if grep -qF -- "--scope" <<< "$_help"; then assert_fail "[S1] zbuild help offers no --scope" "$_help"
+else assert_pass "[S1] zbuild help offers no --scope"; fi
 
 cleanup_test_env
 print_test_results

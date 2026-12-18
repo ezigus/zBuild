@@ -93,53 +93,5 @@ else
     assert_pass "CRLF scope manifest: exits without crash (rc=$redaction_crlf_rc)"
 fi
 
-# ─── Test 4: CLI pipeline start with --scope pointing to empty manifest ────────
-# The zbuild CLI --scope flag passes a path to the runner. With an empty scope
-# manifest the pipeline should fail with a clear error, not crash.
-EMPTY_SCOPE="$TEST_TEMP_DIR/empty-scope-cli.md"
-: > "$EMPTY_SCOPE"
-
-PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
-mkdir -p "$PLUGINS_ROOT/agent/intake" "$PLUGINS_ROOT/agent/security-lens" "$PLUGINS_ROOT/tool/output"
-
-for stage in intake security-lens; do
-    cat > "$PLUGINS_ROOT/agent/$stage/manifest.yaml" <<YAML
-id: $stage
-name: Stub $stage
-kind: agent
-version: 0.0.1
-hooks:
-  run: ${stage//-/_}_run
-requires:
-  core:
-    - redaction
-YAML
-    printf '%s() { return 0; }\n' "${stage//-/_}_run" > "$PLUGINS_ROOT/agent/$stage/plugin.sh"
-done
-cat > "$PLUGINS_ROOT/tool/output/manifest.yaml" <<YAML
-id: output
-name: Stub output
-kind: tool
-version: 0.0.1
-hooks:
-  run: output_run
-YAML
-printf 'output_run() { return 0; }\n' > "$PLUGINS_ROOT/tool/output/plugin.sh"
-
-set +e
-ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" \
-ZBUILD_STATE_DIR="$ZBUILD_STATE_DIR" \
-bash "$ZBUILD_CLI" pipeline start --goal "test scope" --scope "$EMPTY_SCOPE" --dry-run >/dev/null 2>&1
-rc=$?
-set -e
-
-# --scope with empty file: CLI should either pass (dry-run skips redaction) or
-# fail non-zero with a clear message. It must not crash.
-if [[ "$rc" -gt 128 ]]; then
-    assert_fail "CLI --scope with empty manifest does not crash (rc=$rc — signal/crash)"
-else
-    assert_pass "CLI --scope with empty manifest: does not crash (rc=$rc)"
-fi
-
 cleanup_test_env
 print_test_results
