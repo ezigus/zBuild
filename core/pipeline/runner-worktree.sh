@@ -246,23 +246,27 @@ _runner_rearm_traps() {
     trap '_runner_signal_trap TERM' TERM
 }
 
-# _runner_latest_run_dir_v <var> <state_root> — the per-run folder that
-# <state_root>/latest points to, when it is inside <state_root> and holds a
-# pipeline-state.json; else empty (#1805 DSENTR-2, ADR-059 §1). Both sides are
-# real paths (pwd -P): a root reached through a symlink (/var on macOS, a
-# linked home) is still the same root. A link out of the root is refused, as
-# its state could run the work under another issue.
+# _runner_latest_run_dir_v <var> <state_root> [issue] — the per-run folder that
+# <state_root>/latest points to, when it is inside <state_root> or zbuild's data
+# root (an issue's run lives under repos/, ADR-059 §1), holds a
+# pipeline-state.json, and, when [issue] is given, is that issue's run; else
+# empty (#1805 DSENTR-2). Both sides are real paths (pwd -P): a root reached
+# through a symlink (/var on macOS, a linked home) is still the same root. Any
+# other link is refused, as its state could run the work under another issue.
 _runner_latest_run_dir_v() {
     local -n _rlr="$1"; _rlr=""
-    local _rlr_root _rlr_dir
+    local _rlr_root _rlr_data="" _rlr_dir
     [[ -L "$2/latest" ]] || return 0
     _rlr_root="$(cd "$2" 2>/dev/null && pwd -P)" || return 0
+    declare -F zbuild_layout_data_root >/dev/null 2>&1 \
+        && _rlr_data="$(cd "$(zbuild_layout_data_root)" 2>/dev/null && pwd -P)"
     _rlr_dir="$(cd "$2/latest" 2>/dev/null && pwd -P)" || return 0
-    if [[ "$_rlr_dir" != "$_rlr_root"/* ]]; then
-        warn "auto-resume: latest points outside the state root — ignored"
+    if [[ "$_rlr_dir" != "$_rlr_root"/* && ( -z "$_rlr_data" || "$_rlr_dir" != "$_rlr_data"/* ) ]]; then
+        warn "auto-resume: latest points outside zbuild's folders — ignored"
         return 0
     fi
-    [[ -f "$_rlr_dir/pipeline-state.json" ]] && _rlr="$_rlr_dir"
+    [[ -f "$_rlr_dir/pipeline-state.json" ]] || return 0
+    [[ -z "${3:-}" || "$(jq -r '.issue // ""' "$_rlr_dir/pipeline-state.json" 2>/dev/null)" == "$3" ]] && _rlr="$_rlr_dir"
     return 0
 }
 
