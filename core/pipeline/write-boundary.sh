@@ -267,7 +267,7 @@ write_boundary_check() {
     # one per retry makes an operator pay a run per file (review on #2211).
     local _list; _list="$(_wb_repo_changed_list "$_repo" "$_changed")"
 
-    _wb_repo_undo_and_judge "$_snap" "$_repo" "$_sd" "$_stage" "$_changed" "$_list"
+    _wb_repo_undo_and_judge "$_snap" "$_repo" "$_sd" "$_stage" "$_changed" "$_list" "${4:-0}"
 }
 
 # _wb_stage_key <stage> — one path component, the key the verdict reader uses.

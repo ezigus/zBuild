@@ -417,7 +417,7 @@ _plugin_hook_call_once() {
     # pair), and a failed try's own error stands. Unloaded module: no check.
     if [[ "$hook_name" == run ]] && declare -F write_boundary_check >/dev/null 2>&1; then
         _ZBUILD_WB_ACTION=""
-        if ! write_boundary_check "$plugin_dir" "${2:-}" "${1:-}" && (( rc == 0 )); then
+        if ! write_boundary_check "$plugin_dir" "${2:-}" "${1:-}" "$rc" && (( rc == 0 )); then
             local _wb_reason="write-boundary-violation"
             [[ "${_ZBUILD_WB_ACTION:-}" == "reverted" ]] && _wb_reason="write-boundary-reverted"
             emit_event "plugin.$hook_name.error" "plugin=$plugin_id" "kind=$kind" "rc=1" "reason=$_wb_reason"

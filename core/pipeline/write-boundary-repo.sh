@@ -152,7 +152,7 @@ _wb_repo_restore() {
     [[ -z "$(_wb_repo_changed "$_snap" "$_repo")" ]]
 }
 
-# _wb_repo_undo_and_judge <snap> <repo> <state_dir> <stage> <changed> <list>
+# _wb_repo_undo_and_judge <snap> <repo> <state_dir> <stage> <changed> <list> [try_rc]
 # Put the worktree back to what the dispatch started with, then decide: the
 # FIRST offence by this stage in this run is retried (`unusable`, via the
 # per-stage undo marker the verdict reader maps), a second one — or an undo that
@@ -174,7 +174,8 @@ _wb_repo_undo_and_judge() {
 
     if [[ $_restored -eq 1 && $_n -eq 1 ]]; then
         _ZBUILD_WB_ACTION="reverted"
-        printf '%s\n' "$_list" > "${_sd}/runtime/write-boundary-reverted.${_key}" 2>/dev/null || true
+        # A try that failed on its own keeps its own cause (a rate limit, a signal).
+        [[ "${7:-0}" == 0 ]] && { printf '%s\n' "$_list" > "${_sd}/runtime/write-boundary-reverted.${_key}" 2>/dev/null || true; }
         printf 'write-boundary: stage=%s changed the repository without declaring it may — put back, the stage will be retried: %s\n' \
             "$_stage" "$_list" >&2
         if [[ -n "${ZBUILD_WRITE_BOUNDARY_LOG:-}" ]]; then

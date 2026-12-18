@@ -145,11 +145,14 @@ print_test_section "D8: a stage that exits 1 is checked too (ADR-058 §3: after 
 rm -f "$JOB/runtime/write-boundary-violated" "$JOB"/runtime/write-boundary-reverted.* "$JOB"/runtime/write-boundary-offences* 2>/dev/null
 FXF="$TEST_TEMP_DIR/plugins/wb-fails"
 _fixture "$FXF" wb-fails "    printf 'x\\n' > '$WT/edited.txt'
+    rm -f \"\${ZBUILD_ARTIFACT_DIR:-$JOB/artifacts}/wb-fails-output.json\"   # it died before its word
     return 1"
 _run "$FXF" fail-judge
 assert_eq "[D8] the stage's own failure stands" "1" "$RC"
 assert_eq "[D8] what it wrote is put back" "original" "$(cat "$WT/edited.txt")"
 assert_contains "[D8] ...and named" "$(cat "$TEST_TEMP_DIR/stderr.txt")" "edited.txt"
+assert_eq "[D8] ...and a rate limit it met still ends the run: its own cause decides" "unavailable" \
+    "$(runner_read_stage_disposition "$JOB" "$FXF/manifest.yaml" fail-judge "$RC" "" 1 2>/dev/null)"
 
 cleanup_test_env
 print_test_results
