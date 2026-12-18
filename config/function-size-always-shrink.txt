@@ -4,7 +4,7 @@
 #   - one split to 250 lines or fewer, or gone, has its entry removed;
 #   - nothing is ever added, and no count rises.
 377|core/pipeline/cycle-run.sh|_cycle_orchestrator_run_body
-491|core/plugin-registry/hook-call-once.sh|_plugin_hook_call_once
+486|core/plugin-registry/hook-call-once.sh|_plugin_hook_call_once
 294|core/router/route.sh|_route_call_claude
 688|core/router/route.sh|_route_to_model_loop_run
 305|plugins/agent/build/plugin.sh|_build_stage_run_inner
