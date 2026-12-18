@@ -80,31 +80,8 @@ echo '{"schema": "v1"}' > "$_corrupt_repo/config/event-schema.json"
 _ZBUILD_ROOT="$_corrupt_repo" _check_config_files
 assert_eq "TC-7: corrupt models.json → FAIL incremented" "1" "$DOCTOR_FAIL"
 
-# ─── TC-8: _check_jq passes when jq is available ─────────────────────────────
-DOCTOR_PASS=0 DOCTOR_WARN=0 DOCTOR_FAIL=0
-# jq is in PATH (setup_test_env links it)
-_check_jq
-assert_eq "TC-8: jq available → PASS incremented" "1" "$DOCTOR_PASS"
-assert_eq "TC-8: jq available → FAIL stays 0" "0" "$DOCTOR_FAIL"
-
-# ─── TC-9: _check_jq fails when jq is not available ─────────────────────────
-DOCTOR_PASS=0 DOCTOR_WARN=0 DOCTOR_FAIL=0
-_old_path="$PATH"
-# Remove jq from temp bin so it can't be found
-rm -f "$TEST_TEMP_DIR/bin/jq"
-PATH="$TEST_TEMP_DIR/bin:/usr/bin:/bin"  # no real jq
-# Only run this sub-check if jq is truly gone from this PATH
-if ! command -v jq >/dev/null 2>&1; then
-    _check_jq
-    assert_eq "TC-9: jq missing → FAIL incremented" "1" "$DOCTOR_FAIL"
-else
-    assert_pass "TC-9: jq still on PATH (skip jq-removal test on this platform)"
-fi
-PATH="$_old_path"
-# Restore jq symlink for remaining tests
-if command -v jq >/dev/null 2>&1; then
-    ln -sf "$(command -v jq)" "$TEST_TEMP_DIR/bin/jq" 2>/dev/null || true
-fi
+# TC-8/TC-9 (jq present/missing) moved: zbuild checks the required software,
+# jq among it, before doctor runs (ADR-023 §3; tests/unit/required-software-test.sh R2).
 
 # ─── TC-10: _check_sqlite3 warns (not fails) when sqlite3 is absent ──────────
 DOCTOR_PASS=0 DOCTOR_WARN=0 DOCTOR_FAIL=0

@@ -33,7 +33,7 @@ _ZBUILD_ROUTER_RC_CLASSIFY_LOADED=1
 # #2296: a stream is judged by its own records — prints `refused`, its final result line, nothing, or a lone envelope back.
 _router_stream_envelope() {
     local json="${1:-}" got=""
-    if [[ "$json" == *$'\n'* && "$json" == '{"type":'* ]] && command -v jq >/dev/null 2>&1; then
+    if [[ "$json" == *$'\n'* && "$json" == '{"type":'* ]]; then
         got="$(jq -nRrc '[inputs | fromjson? // empty] as $r
             | if ($r | length) == 0 then "single"
               elif any($r[]; .type == "rate_limit_event"
@@ -57,7 +57,6 @@ _router_stream_envelope() {
 _router_is_budget_exhausted() {
     local json="${1:-}"
     [[ -z "$json" ]] && return 1
-    command -v jq >/dev/null 2>&1 || return 1
     json="$(_router_stream_envelope "$json")"
     case "$json" in refused|'') return 1 ;; esac
     local subtype="" terminal=""
@@ -77,12 +76,10 @@ _router_is_rate_limit() {
     json="$(_router_stream_envelope "$json")"
     case "$json" in refused) return 0 ;; '') return 1 ;; esac
     local status="" is_error="" result="" errtext=""
-    if command -v jq >/dev/null 2>&1; then
-        status="$(printf '%s' "$json"  | jq -r '.api_error_status // empty' 2>/dev/null || true)"
-        is_error="$(printf '%s' "$json" | jq -r '.is_error // empty'        2>/dev/null || true)"
-        result="$(printf '%s' "$json"   | jq -r '.result // empty'          2>/dev/null || true)"
-        errtext="$(printf '%s' "$json"  | jq -r '.error // empty'           2>/dev/null || true)"
-    fi
+    status="$(printf '%s' "$json"  | jq -r '.api_error_status // empty' 2>/dev/null || true)"
+    is_error="$(printf '%s' "$json" | jq -r '.is_error // empty'        2>/dev/null || true)"
+    result="$(printf '%s' "$json"   | jq -r '.result // empty'          2>/dev/null || true)"
+    errtext="$(printf '%s' "$json"  | jq -r '.error // empty'           2>/dev/null || true)"
     # Primary signal: HTTP 429 (rate/session limit) or 529 (overloaded).
     case "$status" in 429|529) return 0 ;; esac
     # Secondary: an errored envelope whose message names a limit/overload.
@@ -118,10 +115,8 @@ _router_rate_limit_message() {
     local result="" status="" tail=""
     json="$(_router_stream_envelope "$json")"
     [[ "$json" == refused ]] && json=""
-    if command -v jq >/dev/null 2>&1; then
-        result="$(printf '%s' "$json" | jq -r '.result // empty'          2>/dev/null || true)"
-        status="$(printf '%s' "$json" | jq -r '.api_error_status // empty' 2>/dev/null || true)"
-    fi
+    result="$(printf '%s' "$json" | jq -r '.result // empty'          2>/dev/null || true)"
+    status="$(printf '%s' "$json" | jq -r '.api_error_status // empty' 2>/dev/null || true)"
     if [[ "$result" =~ ([Rr]esets.*) ]]; then
         tail="${BASH_REMATCH[1]}"
     fi

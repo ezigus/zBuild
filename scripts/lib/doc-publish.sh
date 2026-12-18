@@ -115,13 +115,7 @@ doc_publish_wiki() {
         "$git" -C "$work" remote add origin "$remote" 2>/dev/null || true
     fi
 
-    if command -v rsync >/dev/null 2>&1; then
-        rsync -a --delete --exclude '.git' --exclude '*.md.hash' "$repo_root/docs/wiki/" "$work/"
-    else
-        find "$work" -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
-        cp -R "$repo_root/docs/wiki/." "$work/"
-        find "$work" -name '*.md.hash' -delete
-    fi
+    rsync -a --delete --exclude '.git' --exclude '*.md.hash' "$repo_root/docs/wiki/" "$work/"
 
     "$git" -C "$work" add -A
     if "$git" -C "$work" diff --cached --quiet 2>/dev/null; then

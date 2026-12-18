@@ -133,48 +133,26 @@ assert_eq "[SPEC-8] $_b" "1" "$_n"
 
 print_test_section "SPEC-9: a live holder's lock is never broken"
 S9="$TEST_TEMP_DIR/s9"; mkdir -p "$S9/artifacts"
-# A held lock as _runner_record_report writes it: the folder and its holder.
-_holder() { mkdir -p "$S9/.stage-reports.lock"; printf '%s' "$1" > "$S9/.stage-reports.lock/pid"; }
-bash -c 'exec sleep 600' & _live=$!
-_holder "$_live"
-if _runner_report_lock_stale_v _hp "$S9/.stage-reports.lock"; then
-    assert_fail "[SPEC-9] a lock whose holder is alive is not stale" "it was called stale"
-else
-    assert_pass "[SPEC-9] a lock whose holder is alive is not stale"
-fi
-# A pid can be reused: a live pid on a lock older than any merge is stale.
-touch -t 202001010000 "$S9/.stage-reports.lock"
-if _runner_report_lock_stale_v _hp "$S9/.stage-reports.lock"; then
-    assert_pass "[SPEC-9] a live pid on a lock held over 2 minutes is stale (a reused pid)"
-else
-    assert_fail "[SPEC-9] a live pid on a lock held over 2 minutes is stale (a reused pid)" "it was called live"
-fi
-# Two waiters judged the same dead holder; the second finds a new holder's lock
-# and must not break it.
-_holder "$_live"
-_runner_report_lock_break "$S9/.stage-reports.lock" 99999999
-assert_eq "[SPEC-9] a lock another holder took since is not broken" "$_live" \
-    "$(cat "$S9/.stage-reports.lock/pid" 2>/dev/null)"
-kill -KILL "$_live" 2>/dev/null; wait "$_live" 2>/dev/null
-touch "$S9/.stage-reports.lock"
-if _runner_report_lock_stale_v _hp "$S9/.stage-reports.lock"; then
-    assert_pass "[SPEC-9] a lock whose holder is dead is stale"
-else
-    assert_fail "[SPEC-9] a lock whose holder is dead is stale" "it was called live"
-fi
-# A fresh lock with no pid yet is its holder's first instant: not stale.
-mkdir -p "$S9/fresh.lock"
-if _runner_report_lock_stale_v _hp "$S9/fresh.lock"; then
-    assert_fail "[SPEC-9] a fresh lock with no pid yet is not stale" "it was called stale"
-else
-    assert_pass "[SPEC-9] a fresh lock with no pid yet is not stale"
-fi
-# The record goes through once the dead holder's lock is broken.
-# Without flock, the mkdir lock is the one in use.
-( zbuild_has_flock() { return 1; }; _ZB_REPORT_LOCK_TRIES=1 _runner_record_report "$S9" m1 '{"owned_files":["a.sh"]}' )
-assert_eq "[SPEC-9] a dead holder's lock is broken and the record lands" "a.sh" \
+# A holder takes the record's lock, as _runner_record_report does, says so, and
+# lets go only when told (no clock: it reads a fifo).
+mkfifo "$S9/release"
+flock "$S9/.stage-reports.flock" -c "printf held > '$S9/held'; read -r _ < '$S9/release'" & _live=$!
+wait_for_event "$S9/held" held 600 0.05 || assert_fail "[SPEC-9] the holder took the lock" "no marker"
+# While it holds, a record waits for it: nothing is merged under it.
+( _runner_record_report "$S9" m0 '{"owned_files":["z.sh"]}' ) & _rec=$!
+# A bounded wait for a merge that must not come (a broken lock merges at once).
+assert_eq "[SPEC-9] a lock whose holder is alive is not broken: nothing merged under it" "no" \
+    "$(wait_for_event "$S9/artifacts/stage-reports.json" z.sh 40 0.05 && echo merged || echo no)"
+printf 'go\n' > "$S9/release"; wait "$_live" 2>/dev/null; wait "$_rec"
+assert_eq "[SPEC-9] ...the record waits, and lands once the holder lets go" "z.sh" \
+    "$(jq -r '.owned_files.m0[0] // empty' "$S9/artifacts/stage-reports.json" 2>/dev/null)"
+flock "$S9/.stage-reports.flock" -c "printf held > '$S9/held2'; exec sleep 600" & _live=$!
+wait_for_event "$S9/held2" held 600 0.05 || assert_fail "[SPEC-9] the second holder took the lock" "no marker"
+# Its holder dies: the kernel frees the lock, and the record goes through.
+zb_test_kill_tree "$_live"; wait "$_live" 2>/dev/null
+_runner_record_report "$S9" m1 '{"owned_files":["a.sh"]}'
+assert_eq "[SPEC-9] a dead holder's lock does not block: the record lands" "a.sh" \
     "$(jq -r '.owned_files.m1[0] // empty' "$S9/artifacts/stage-reports.json" 2>/dev/null)"
-assert_eq "[SPEC-9] ...and no lock is left" "no" "$([[ -e "$S9/.stage-reports.lock" ]] && echo yes || echo no)"
 
 print_test_results
 exit $((FAIL > 0))

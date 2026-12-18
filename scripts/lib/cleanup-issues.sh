@@ -33,7 +33,6 @@ _cleanup_issue_from_ref() {
 _cleanup_issue_state() {
     local n="${1:-}"
     [[ "$n" =~ ^[0-9]+$ ]] || { printf 'unknown'; return 0; }
-    command -v gh >/dev/null 2>&1 || { printf 'unknown'; return 0; }
     # ONE call, not two. Distinguishing "no such issue" from "could not ask"
     # needs the error text, and gh exits non-zero for both — but asking twice
     # doubles the API load AND can race, since a transient failure followed by a
@@ -43,6 +42,8 @@ _cleanup_issue_state() {
     local out rc=0
     out="$(gh issue view "$n" --json state --jq '.state' 2>&1)" || rc=$?
     if [[ "$rc" -ne 0 ]]; then
+        # 127: gh did not run at all, so nothing was looked up.
+        [[ "$rc" -eq 127 ]] && { printf 'unknown'; return 0; }
         case "$out" in
             *"not found"*|*"Not Found"*|*"Could not resolve"*) printf 'missing' ;;
             *) printf 'unknown' ;;
@@ -61,7 +62,6 @@ _cleanup_issue_state() {
 _cleanup_issue_closed_age_days() {
     local n="${1:-}"
     [[ "$n" =~ ^[0-9]+$ ]] || return 1
-    command -v gh >/dev/null 2>&1 || return 1
     local closed_at
     closed_at="$(gh issue view "$n" --json closedAt --jq '.closedAt // empty' 2>/dev/null)" || return 1
     [[ -n "$closed_at" ]] || return 1

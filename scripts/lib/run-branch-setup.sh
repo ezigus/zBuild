@@ -71,10 +71,6 @@ zbuild_run_branch_valid() {
 zbuild_run_branch_preflight() {
     local root="${1:-$PWD}" git_dir mid=""
     [[ -d "$root" ]] || root="$PWD"
-    if ! command -v git >/dev/null 2>&1; then
-        error "run branch: git not found in PATH"
-        _rb_emit "pipeline.branch.refused" "reason=git_not_found"; return 1
-    fi
     if ! git -C "$root" rev-parse --git-dir >/dev/null 2>&1; then
         error "run branch: $root is not a git repository"
         _rb_emit "pipeline.branch.refused" "reason=not_a_git_repo"; return 1

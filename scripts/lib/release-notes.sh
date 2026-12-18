@@ -22,10 +22,8 @@ _rn_repo_slug() {
         printf '%s' "$ZBUILD_RELEASE_REPO"; return 0
     fi
     local slug=""
-    if command -v gh >/dev/null 2>&1; then
-        slug="$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null || true)"
-        [[ -z "$slug" ]] && slug="$(gh repo view 2>/dev/null | head -1 || true)"  # sigpipe-ok: || true supplies the fallback; slug is optional
-    fi
+    slug="$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null || true)"
+    [[ -z "$slug" ]] && slug="$(gh repo view 2>/dev/null | head -1 || true)"  # sigpipe-ok: || true supplies the fallback; slug is optional
     printf '%s' "${slug:-ezigus/zBuild}"
 }
 
@@ -39,7 +37,6 @@ release_notes_last_tag() {
     if [[ -n "${ZBUILD_RELEASE_LAST_TAG+x}" ]]; then
         printf '%s' "$ZBUILD_RELEASE_LAST_TAG"; return 0
     fi
-    command -v git >/dev/null 2>&1 || { printf ''; return 0; }
     git rev-parse --git-dir >/dev/null 2>&1 || { printf ''; return 0; }
     # Newest tag by version order that looks like a release tag (vA.B.C or vA.B.C.D).
     # sigpipe-ok: || true supplies the fallback; the tag lookup is optional
@@ -83,7 +80,6 @@ _rn_row() {
 # Fully stubbable: the caller mocks `gh`. Never aborts pipefail on gh miss.
 _rn_fetch_issues() {
     local milestone="$1" since="$2"
-    command -v gh >/dev/null 2>&1 || return 0
     local json_fields="number,title,labels,closedAt"
     # gh's `--jq` runs jq internally and has no `--arg`, but exposes the process
     # env via jq's `$ENV`. Read the since-cutoff from ZBUILD_RELNOTES_SINCE so the
@@ -99,7 +95,6 @@ _rn_fetch_issues() {
 # <since_iso> is non-empty, drop PRs merged before it; empty includes all.
 _rn_fetch_prs() {
     local since="$1"
-    command -v gh >/dev/null 2>&1 || return 0
     local json_fields="number,title,labels,mergedAt"
     local jq_row='($ENV.ZBUILD_RELNOTES_SINCE // "") as $since | [.[] | select($since == "" or (.mergedAt != null and .mergedAt >= $since)) | "\(.number)\u0000\(.title)\u0000\([.labels[].name] | join(","))\u0000"] | join("")'
     ZBUILD_RELNOTES_SINCE="$since" gh pr list --state merged --limit 500 \

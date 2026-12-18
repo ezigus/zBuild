@@ -114,36 +114,25 @@ zbuild_issue_lock_acquire() {
     local lock_file; lock_file="$(zbuild_issue_lock_path "$key")" || return 0
     mkdir -p "$(dirname "$lock_file")" 2>/dev/null || return 0
 
-    if zbuild_has_flock; then
-        # A flock is released by the kernel when the holder dies, so a dead
-        # holder never blocks anyone — the record below exists only to NAME a
-        # live blocker in the refusal.
-        eval "exec ${_ZBUILD_ISSUE_LOCK_FD}>>\"\$lock_file\"" 2>/dev/null || return 0
-        if ! flock -n "$_ZBUILD_ISSUE_LOCK_FD" 2>/dev/null; then
-            # Held — but by WHOM? A flock is inherited by every child of the
-            # holder, so a lingering grandchild of a run that finished long ago
-            # can be the one holding it. Refusing on the flock alone would let a
-            # single orphaned descriptor lock an issue out permanently, with no
-            # way back short of a reboot.
-            #
-            # So consult the record: if the run that took it is provably gone,
-            # take it anyway. `flock -n` failing is evidence that SOMETHING holds
-            # the descriptor; it is not evidence that a run is still working.
-            if [[ -f "$lock_file" ]] && ! _zbuild_issue_lock_holder_is_live "$lock_file"; then
-                _ZBUILD_ISSUE_LOCK_HOLDER=""
-            else
-                _ZBUILD_ISSUE_LOCK_HOLDER="$(zbuild_issue_lock_holder "$lock_file" || printf 'unknown')"
-                eval "exec ${_ZBUILD_ISSUE_LOCK_FD}>&-" 2>/dev/null || true
-                return 1
-            fi
-        fi
-    else
-        # No flock (a macOS box without one). Fall back to the record plus
-        # liveness — legacy shipwright's shape, and the only thing available.
-        # Weaker: two runs starting in the same instant can both see a dead
-        # holder. Stated rather than hidden.
-        if [[ -f "$lock_file" ]] && _zbuild_issue_lock_holder_is_live "$lock_file"; then
+    # A flock is released by the kernel when the holder dies, so a dead
+    # holder never blocks anyone — the record below exists only to NAME a
+    # live blocker in the refusal.
+    eval "exec ${_ZBUILD_ISSUE_LOCK_FD}>>\"\$lock_file\"" 2>/dev/null || return 0
+    if ! flock -n "$_ZBUILD_ISSUE_LOCK_FD" 2>/dev/null; then
+        # Held — but by WHOM? A flock is inherited by every child of the
+        # holder, so a lingering grandchild of a run that finished long ago
+        # can be the one holding it. Refusing on the flock alone would let a
+        # single orphaned descriptor lock an issue out permanently, with no
+        # way back short of a reboot.
+        #
+        # So consult the record: if the run that took it is provably gone,
+        # take it anyway. `flock -n` failing is evidence that SOMETHING holds
+        # the descriptor; it is not evidence that a run is still working.
+        if [[ -f "$lock_file" ]] && ! _zbuild_issue_lock_holder_is_live "$lock_file"; then
+            _ZBUILD_ISSUE_LOCK_HOLDER=""
+        else
             _ZBUILD_ISSUE_LOCK_HOLDER="$(zbuild_issue_lock_holder "$lock_file" || printf 'unknown')"
+            eval "exec ${_ZBUILD_ISSUE_LOCK_FD}>&-" 2>/dev/null || true
             return 1
         fi
     fi
@@ -165,9 +154,7 @@ zbuild_issue_lock_acquire() {
 # have to exit to let go.
 zbuild_issue_lock_release() {
     [[ -n "$_ZBUILD_ISSUE_LOCK_FILE" ]] || return 0
-    if zbuild_has_flock; then
-        eval "exec ${_ZBUILD_ISSUE_LOCK_FD}>&-" 2>/dev/null || true
-    fi
+    eval "exec ${_ZBUILD_ISSUE_LOCK_FD}>&-" 2>/dev/null || true
     : > "$_ZBUILD_ISSUE_LOCK_FILE" 2>/dev/null || true
     _ZBUILD_ISSUE_LOCK_FILE=""
     return 0

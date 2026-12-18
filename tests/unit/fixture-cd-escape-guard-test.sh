@@ -193,6 +193,7 @@ fi
 # THAT repo as REPO_ROOT and any damage lands there, not here.
 _R="$TEST_TEMP_DIR/runner-checkout"; mkdir -p "$_R/tests/unit"
 cp -R "$REPO_ROOT/scripts" "$_R/scripts"
+mkdir -p "$_R/config" && cp "$REPO_ROOT/config/required-software.txt" "$_R/config/"
 ( cd "$_R" || exit 1
   git init -q -b work 2>/dev/null || { git init -q && git checkout -q -b work; }
   git config user.email c@c; git config user.name caller; git config commit.gpgsign false

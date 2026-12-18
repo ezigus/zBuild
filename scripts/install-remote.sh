@@ -16,9 +16,10 @@ if [[ "${BASH_VERSINFO[0]:-0}" -lt 5 ]]; then
   Linux: sudo apt install bash"
 fi
 
-# Prerequisite checks
+# What the download needs; the software zbuild needs is checked from its own
+# list once the release is here (ADR-023 §3).
 MISSING=()
-for bin in git jq curl; do
+for bin in jq curl; do
     if command -v "$bin" >/dev/null 2>&1; then
         info "found: $bin"
     else
@@ -26,11 +27,6 @@ for bin in git jq curl; do
         error "missing: $bin"
     fi
 done
-# gh is optional but warn
-if ! command -v gh >/dev/null 2>&1; then
-    warn "gh not found — some zbuild features require it"
-    warn "  macOS: brew install gh  |  Linux: sudo apt install gh"
-fi
 
 if [[ ${#MISSING[@]} -gt 0 ]]; then
     warn "Install missing tools then re-run:"
@@ -68,6 +64,7 @@ curl -sSfL "$TARBALL_URL" -o "$TMP_TARBALL" || die "Download failed"
 mkdir -p "$INSTALL_DIR"
 tar -xzf "$TMP_TARBALL" -C "$INSTALL_DIR" --strip-components=1 || die "Extract failed"
 info "Extracted to $INSTALL_DIR"
+bash "$INSTALL_DIR/scripts/lib/required-software.sh" || die "Install the software above, then re-run"
 
 # Symlink
 mkdir -p "$BIN_DIR"

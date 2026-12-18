@@ -3,12 +3,10 @@
 #
 # Issue #293: Before the fix, locked_state_update warned on corruption and passed
 # corrupt bytes to the update function.  After the fix it must:
-#   6. All of the above hold on the no-flock fallback path (zbuild_has_flock() overridden).
 #
 # Part B covers: Scenarios 6-10
 #   Scenario 6: state.corruption.unrecoverable payload fields are correct
-#   Scenario 7: no-flock fallback — empty primary triggers .bak recovery
-#   Scenario 8: no-flock fallback — both corrupt fail-closed + event emitted
+#   (Scenarios 7-8, the no-flock path, went with it: flock is required, ADR-023 §3.)
 #   Scenario 9: race condition simulation — concurrent writers, one corrupts mid-write
 #   Scenario 10: control — valid state, no corruption, update succeeds
 set -euo pipefail
@@ -152,73 +150,6 @@ if [[ -f "$ZBUILD_EVENTS_JSONL" ]]; then
             "events.jsonl: $(cat "$ZBUILD_EVENTS_JSONL" 2>/dev/null || echo '<empty>')"
     fi
 fi
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Scenario 7 — No-flock fallback: empty primary, valid .bak recovers correctly
-# ─────────────────────────────────────────────────────────────────────────────
-print_test_section "Scenario 7: no-flock fallback — empty primary triggers .bak recovery"
-reset_scenario
-
-# Override zbuild_has_flock to simulate systems without flock
-zbuild_has_flock() { return 1; }
-
-printf '%s' "$VALID_JSON" > "${STATE_FILE}.bak"
-: > "$STATE_FILE"
-
-set +e
-locked_state_update "$STATE_FILE" append_tested_fn
-lsu_rc=$?
-set -e
-
-assert_eq \
-    "no-flock / empty primary: locked_state_update returns 0 after .bak recovery" \
-    "0" "$lsu_rc"
-
-if [[ -f "$STATE_FILE" ]]; then
-    set +e; jq empty "$STATE_FILE" >/dev/null 2>&1; jq_rc=$?; set -e
-    assert_eq \
-        "no-flock / empty primary: output state is valid JSON" \
-        "0" "$jq_rc"
-
-    if [[ $jq_rc -eq 0 ]]; then
-        stage_val="$(jq -r '.current_stage // empty' "$STATE_FILE" 2>/dev/null || true)"
-        assert_eq \
-            "no-flock / empty primary: recovered data passed to update fn" \
-            "build" "$stage_val"
-    fi
-fi
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Scenario 8 — No-flock fallback: both corrupt → fail-closed + event emitted
-# ─────────────────────────────────────────────────────────────────────────────
-print_test_section "Scenario 8: no-flock fallback — both corrupt fail-closed + event"
-reset_scenario
-# zbuild_has_flock is still overridden from scenario 7
-
-printf '{bad primary noflock' > "$STATE_FILE"
-printf '{bad bak noflock' > "${STATE_FILE}.bak"
-: > "$ZBUILD_EVENTS_JSONL"
-
-set +e
-locked_state_update "$STATE_FILE" append_tested_fn
-lsu_rc=$?
-set -e
-
-if [[ $lsu_rc -ne 0 ]]; then
-    assert_pass "no-flock / both corrupt: locked_state_update returns non-zero (fail-closed)"
-else
-    assert_fail \
-        "no-flock / both corrupt: must return non-zero when both are corrupt" \
-        "got exit code: $lsu_rc"
-fi
-
-assert_event_emitted \
-    "no-flock / both corrupt: state.corruption.unrecoverable event emitted" \
-    "state.corruption.unrecoverable"
-
-# Restore flock detection to real implementation for any subsequent tests.
-# (compat.sh has a load-guard so re-sourcing is a no-op; restore directly.)
-zbuild_has_flock() { command -v flock >/dev/null 2>&1; }
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Scenario 9 — Race condition simulation: second writer sees corrupt file

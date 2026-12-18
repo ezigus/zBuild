@@ -14,8 +14,7 @@ PLUGINS_DIR="${ZBUILD_PLUGINS_DIR:-$REPO_ROOT/plugins}"
 # #911 dogfood). Bounds EACH individual test-file invocation in both the
 # --files and tier loops — NOT the mutation orchestrator, which is a separate
 # long-running invocation. Override the bound via ZBUILD_TEST_FILE_TIMEOUT
-# (seconds; 0 disables). Degrades to no-timeout when neither gtimeout nor
-# timeout is installed (best-effort, same convention as core/router/route.sh).
+# (seconds; 0 disables).
 # #1157: default 300→480. The spawn-heavy core-pipeline-runner suite (un-gated
 # onto macOS) legitimately needs ~300s on the slow shared macOS runner, leaving
 # no headroom for runner-speed variance. 480 gives margin without masking a real
@@ -30,6 +29,7 @@ _RT_FILE_TIMEOUT="${ZBUILD_TEST_FILE_TIMEOUT:-480}"
 # bound instead of failing the suite.
 # The binary and the -k probe come from the shared helper (#1752).
 _RT_KILL_GRACE="${ZBUILD_TEST_KILL_GRACE:-10}"
+source "$SCRIPT_DIR/lib/required-software.sh"; zb_required_software_check || exit 1  # ADR-023 §3
 # shellcheck source=./lib/timeout-cmd.sh
 source "$SCRIPT_DIR/lib/timeout-cmd.sh"
 _rt_tout=()

@@ -85,7 +85,7 @@ _clean_env=(env -u ZBUILD_TEST_PARALLEL_JOBS -u ZBUILD_SERIAL_TESTS -u ZBUILD_TE
 
 # A repository shaped like this one: its own scripts/, two unit tests, git.
 R="$T/repo"
-mkdir -p "$R/tests/unit" "$R/plugins" && cp -R "$REPO_ROOT/scripts" "$R/"
+mkdir -p "$R/tests/unit" "$R/plugins" "$R/config" && cp -R "$REPO_ROOT/scripts" "$R/" && cp "$REPO_ROOT/config/required-software.txt" "$R/config/"
 for _n in x y; do printf '#!/usr/bin/env bash\nexit 0\n' > "$R/tests/unit/$_n-test.sh"; done
 git -C "$R" init -q && git -C "$R" add -A && git -C "$R" -c user.email=t@t -c user.name=t commit -qm base
 R="$(cd "$R" && pwd)"
@@ -163,18 +163,16 @@ _replaced=no; [[ "$_ino0" != "$_ino1" ]] && _replaced=yes
 assert_eq "[Q3] the cache is replaced by a new file, never written in place" "yes" "$_replaced"
 _left="$(find "$T" -maxdepth 1 -name 'q3.tsv.*.tmp' | wc -l | tr -d ' ')"
 assert_eq "[Q3] no temporary file is left behind" "0" "$_left"
-if zbuild_has_flock; then
-    : > "$T/q3c1.log"; : > "$T/q3c2.log"
-    _t0="$(_ago 1)"
-    for _i in $(seq 1 400); do
-        zb_test_order_note "$T/q3c1.log" "$_t0" "$R/c1-$_i-test.sh"
-        zb_test_order_note "$T/q3c2.log" "$_t0" "$R/c2-$_i-test.sh"
-    done
-    zb_test_order_merge "$T/q3c1.log" "$T/q3c.tsv" "$R" & _w1=$!
-    zb_test_order_merge "$T/q3c2.log" "$T/q3c.tsv" "$R" & _w2=$!
-    wait "$_w1" "$_w2"
-    assert_eq "[Q3] two merges at once both land" "800" "$(grep -c . "$T/q3c.tsv")"
-fi
+: > "$T/q3c1.log"; : > "$T/q3c2.log"
+_t0="$(_ago 1)"
+for _i in $(seq 1 400); do
+    zb_test_order_note "$T/q3c1.log" "$_t0" "$R/c1-$_i-test.sh"
+    zb_test_order_note "$T/q3c2.log" "$_t0" "$R/c2-$_i-test.sh"
+done
+zb_test_order_merge "$T/q3c1.log" "$T/q3c.tsv" "$R" & _w1=$!
+zb_test_order_merge "$T/q3c2.log" "$T/q3c.tsv" "$R" & _w2=$!
+wait "$_w1" "$_w2"
+assert_eq "[Q3] two merges at once both land" "800" "$(grep -c . "$T/q3c.tsv")"
 
 # ── Q4 ───────────────────────────────────────────────────────────────────────
 mv "$RC" "$T/q4-before.tsv"

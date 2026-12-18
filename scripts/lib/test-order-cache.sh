@@ -20,9 +20,6 @@
 [[ -n "${_ZB_TEST_ORDER_CACHE_LOADED:-}" ]] && return 0
 _ZB_TEST_ORDER_CACHE_LOADED=1
 
-_ZB_TOC_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
-# shellcheck source=./compat.sh
-declare -F zbuild_has_flock >/dev/null 2>&1 || source "$_ZB_TOC_DIR/compat.sh"
 
 # zb_test_order_cache_path_v <var> <repo_root> — the repository's cache file:
 # the end of its git directory made readable, at most 80 characters so the name
@@ -84,14 +81,10 @@ zb_test_order_merge() {
         printf 'test-order-cache: could not write %s; this run'\''s times are not kept\n' "$_cache" >&2
         return 1
     fi
-    if zbuild_has_flock; then
-        {
-            flock -w 30 9 || { printf 'test-order-cache: could not lock %s; this run'\''s times are not kept\n' "$_cache" >&2; return 1; }
-            _zb_test_order_merge_locked "$_log" "$_cache" "$_root" "$_inside"
-        } 9>> "$_cache.lock"
-    else
+    {
+        flock -w 30 9 || { printf 'test-order-cache: could not lock %s; this run'\''s times are not kept\n' "$_cache" >&2; return 1; }
         _zb_test_order_merge_locked "$_log" "$_cache" "$_root" "$_inside"
-    fi
+    } 9>> "$_cache.lock"
 }
 
 _zb_test_order_merge_locked() {

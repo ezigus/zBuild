@@ -59,10 +59,6 @@ memory_backend_init() {
         warn "memory-ruflo: ruflo binary not found in PATH" >&2 || true
         return 1
     fi
-    if ! command -v jq >/dev/null 2>&1; then
-        warn "memory-ruflo: jq not found; required for JSON output parsing" >&2 || true
-        return 1
-    fi
     _MEMORY_RUFLO_REPO_HASH="$(_memory_ruflo_repo_hash)"
     _MEMORY_RUFLO_AVAILABLE=1
     return 0

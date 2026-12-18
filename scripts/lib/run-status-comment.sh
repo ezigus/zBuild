@@ -46,7 +46,6 @@ rsc_enabled() {
     if [[ "${ZBUILD_STATUS_COMMENT:-1}" == "0" ]]; then why="ZBUILD_STATUS_COMMENT=0"
     elif [[ "${NO_GITHUB:-}" == "true" ]]; then why="NO_GITHUB=true"
     elif ! [[ "${ZBUILD_ISSUE:-0}" =~ ^[1-9][0-9]*$ ]]; then why="no issue number (goal run)"
-    elif ! command -v gh >/dev/null 2>&1; then why="gh not on PATH"
     elif ! gh auth status >/dev/null 2>&1; then why="gh auth status failed"
     elif ! zbuild_repo_slug "$repo_root" >/dev/null 2>&1; then why="origin is not a github.com repository"
     fi

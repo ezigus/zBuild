@@ -32,22 +32,6 @@ _check_bash_version() {
     fi
 }
 
-_check_jq() {
-    if command -v jq >/dev/null 2>&1; then
-        _doc_pass "jq $(jq --version 2>/dev/null || echo 'found')"
-    else
-        _doc_fail "jq not found; Fix: brew install jq  /  apt install jq"
-    fi
-}
-
-_check_git() {
-    if command -v git >/dev/null 2>&1; then
-        _doc_pass "git $(git --version 2>/dev/null | head -1 || echo 'found')"  # sigpipe-ok: || echo fallback supplies a value on any failure
-    else
-        _doc_fail "git not found; Fix: brew install git  /  apt install git"
-    fi
-}
-
 _check_claude() {
     if command -v claude >/dev/null 2>&1; then
         _doc_pass "claude CLI found"
@@ -56,11 +40,8 @@ _check_claude() {
     fi
 }
 
+# gh itself is on the required list, checked before doctor runs (ADR-023 §3).
 _check_gh() {
-    if ! command -v gh >/dev/null 2>&1; then
-        _doc_warn "gh CLI not found (optional); Fix: install gh CLI — https://cli.github.com/"
-        return
-    fi
     if gh auth status >/dev/null 2>&1; then
         _doc_pass "gh CLI found and authenticated"
     else
@@ -103,10 +84,6 @@ _check_state_health() {
     local in_progress=0
     local _sh_failed=0
     local f
-    if ! command -v jq >/dev/null 2>&1; then
-        _doc_warn "state health check skipped: jq not available"
-        return
-    fi
     # Scan for corrupt JSON and count in_progress runs
     for f in "$state_dir"/pipeline-state*.json; do
         [[ -f "$f" ]] || continue
@@ -157,8 +134,6 @@ _check_config_files() {
 
     if [[ ! -f "$models_json" ]]; then
         _doc_fail "config/models.json missing (expected at $models_json)"
-    elif ! command -v jq >/dev/null 2>&1; then
-        _doc_warn "config/models.json found but JSON validation skipped: jq not available"
     elif ! jq empty "$models_json" >/dev/null 2>&1; then
         _doc_fail "config/models.json is not valid JSON"
     else
@@ -167,8 +142,6 @@ _check_config_files() {
 
     if [[ ! -f "$event_schema" ]]; then
         _doc_fail "config/event-schema.json missing (expected at $event_schema)"
-    elif ! command -v jq >/dev/null 2>&1; then
-        _doc_warn "config/event-schema.json found but JSON validation skipped: jq not available"
     elif ! jq empty "$event_schema" >/dev/null 2>&1; then
         _doc_fail "config/event-schema.json is not valid JSON"
     else
@@ -188,8 +161,6 @@ run_doctor() {
     echo ""
     info "PREREQUISITES"
     _check_bash_version
-    _check_jq
-    _check_git
     _check_claude
     _check_gh
     _check_sqlite3

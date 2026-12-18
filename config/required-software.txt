@@ -1,0 +1,12 @@
+# config/required-software.txt — the software zbuild needs (ADR-023 §3, #2688).
+# zbuild checks this list at start, install.sh and CI install from it, and no
+# code carries on without a program listed here. One line each, tab-separated:
+# program (or alternatives, any one of which will do: a|b), why zbuild needs it,
+# how to install it on macOS, how to install it on Linux.
+bash	runs zbuild itself (Bash 5 or later)	brew install bash	sudo apt-get install -y bash
+git	reads and writes the repository, its branches and worktrees	brew install git	sudo apt-get install -y git
+jq	reads and writes every JSON file zbuild keeps	brew install jq	sudo apt-get install -y jq
+gh	talks to GitHub: the issue, its status comment, the pull request	brew install gh	sudo apt-get install -y gh
+rsync	copies the engine on install, and a working tree to test	brew install rsync	sudo apt-get install -y rsync
+flock	keeps two runs from writing shared state at once	brew install flock	sudo apt-get install -y util-linux
+timeout|gtimeout	bounds every model call and test file in time	brew install coreutils	sudo apt-get install -y coreutils

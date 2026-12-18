@@ -66,11 +66,10 @@ _cleanup_has_unpushed_commits() {
 
 # _cleanup_has_merged_pr <branch>
 # True if `gh` reports a merged PR with <branch> as head.
-# Fail-CLOSED: gh missing / error / parse failure → return 1 (NOT merged →
-# caller refuses to delete unless --force).
+# Fail-CLOSED: gh error / parse failure → return 1 (NOT merged → caller
+# refuses to delete unless --force).
 _cleanup_has_merged_pr() {
     local b="$1"
-    command -v gh >/dev/null 2>&1 || return 1
     local out
     out="$(gh pr list --head "$b" --state merged --json number --jq 'length' 2>/dev/null || echo "X")"
     if [[ "$out" == "X" || -z "$out" ]]; then

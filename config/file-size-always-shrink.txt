@@ -13,7 +13,7 @@
 601|scripts/run-mutation.sh
 706|tests/integration/core-pipeline-runner-test.sh
 580|tests/integration/core-plugin-registry-test.sh
-520|tests/integration/core-router-route-test.sh
+519|tests/integration/core-router-route-test.sh
 767|tests/unit/core-output-stage-io-test.sh
 559|tests/unit/core-pipeline-template-test.sh
 528|tests/unit/doc-generate-test.sh
