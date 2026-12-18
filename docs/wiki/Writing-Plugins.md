@@ -19,7 +19,7 @@ You may find a plugin that already does what you need, or one close enough to co
 | `agent` | Code that makes model calls, through the engine's router. |
 | `tool` | Code that runs no model: git, GitHub, the test suite. |
 | `persona` | The point of view a model call takes; a stage file names one per call. |
-| `claim-coordinator` | Decides which machine works on an issue (hooks `claim`, `release`, `heartbeat`, `takeover`, `list_claims`). |
+| `claim-coordinator` | Decides which machine works on an issue; when the coordinator fails or none is installed, the run goes ahead without a claim (hooks `claim`, `release`, `heartbeat`, `takeover`, `list_claims`). |
 | `orchestrator` | Runs other work and hands on its artifacts (hook `run`); none ships today. |
 | `daemon` | Polls on an interval and sends events to the bus (hook `tick`); none ships today. |
 

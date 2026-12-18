@@ -74,7 +74,7 @@ zbuild pipeline start --issue <N> | --goal "<text>"
 - `--dry-run` — plan and evaluate without making any changes to files or branches.
 - `--no-resume` — start a new run instead of carrying on the last one. A new run still keeps the issue's earlier work: its records, open findings and answers.
 - `--dev-engine` — allow running the engine from inside the repository it works on. For local debugging only: an edit to the engine mid-run changes the run's later stages.
-- `--scope <path>` — add an allowed path for file access (see [[mechanics/scope-governance]]). Repeatable.
+- `--scope <path>` — name a path the run is about (see [[mechanics/scope-governance]]); it does not stop writes elsewhere. Repeatable.
 - `--mcp-server`, `--mcp-transport`, `--mcp-timeout` — configure MCP (Model Context Protocol) connections. These export `ZBUILD_MCP_SERVERS`, `ZBUILD_MCP_TRANSPORT`, and `ZBUILD_MCP_TIMEOUT` respectively.
 
 ### `pipeline resume`
@@ -153,7 +153,7 @@ zbuild clean --run-id <id> [--dry-run] [--purge]
 ```
 
 - `--dry-run` — say what would be freed; change nothing.
-- `--purge` — also delete the run's saved outputs. Only a person can ask for this; no run ever does it.
+- `--purge` — also delete the run's `scratch/` working folder (never its outputs). Only a person can ask for this; no run ever does it.
 
 ### `release`
 

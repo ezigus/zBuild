@@ -1,6 +1,6 @@
 # Mechanics reference
 
-A **mechanic** is one rule the engine follows when it runs a pipeline — "run these stages in order", "go round again while something is open", "every text sent to a model is redacted first". Look here to see *why* a run behaved as it did, or to pick the right building block for a template.
+A **mechanic** is one rule the engine follows when it runs a pipeline — "run these stages in order", "go round again while something is open", "every prompt sent to a model is redacted first". Look here to see *why* a run behaved as it did, or to pick the right building block for a template.
 
 Each mechanic has its own page.
 
@@ -26,7 +26,7 @@ Each mechanic has its own page.
 
 | Mechanic | What it does |
 |---|---|
-| [[mechanics/redaction-chokepoint]] | The one path all text sent to a model passes through (ADR-004). |
+| [[mechanics/redaction-chokepoint]] | The one path every prompt sent to a model passes through (ADR-004). |
 | [[mechanics/router-models-as-data]] | Picks a model by tier from `config/models.json`; no model is named in code (ADR-003). |
 | [[mechanics/admission-gate]] | Checks a run may start before anything runs. |
 | [[mechanics/scope-governance]] | What a stage may read and change (ADR-069). |

@@ -32,7 +32,7 @@ zBuild posts a status comment on the issue and keeps it up to date: which stage 
 
 Useful flags:
 
-- `--scope src/payment --scope tests/` — limit which files the run may change (repeatable).
+- `--scope src/payment --scope tests/` — name the paths the run is about (repeatable). It does not stop the run writing elsewhere.
 - `--no-resume` — start a new run instead of carrying on the last one.
 
 ## Step 4: Answer a question
@@ -65,4 +65,4 @@ Where to go next:
 
 *Newcomers can skip this section.*
 
-Each stage gets every earlier stage's latest output and writes one output file of its own, with its records. Every text it sends to a model passes through the [[mechanics/redaction-chokepoint]] first. Every action is an event in the run folder's `events.jsonl` (see [[Troubleshooting]]).
+Each stage gets every earlier stage's latest output and writes one output file of its own, with its records. Every prompt it sends to a model passes through the [[mechanics/redaction-chokepoint]] first. Every action is an event in the run folder's `events.jsonl` (see [[Troubleshooting]]).

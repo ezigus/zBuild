@@ -53,10 +53,10 @@ zbuild pipeline start --issue 42
 ### Engine services
 
 - **Router** ([[mechanics/router-models-as-data]]) — every model call goes through it. It picks a model by tier (T0–T4) from `config/models.json`; code never names a model (ADR-003).
-- **Redaction** ([[mechanics/redaction-chokepoint]]) — all text sent to a model passes through one redaction step first (ADR-004).
+- **Redaction** ([[mechanics/redaction-chokepoint]]) — every prompt sent to a model passes through one redaction step first (ADR-004). What a tool returns to the model during a call is not redacted; private paths are kept from the model by its read and edit permissions.
 - **Events** ([[mechanics/event-bus]]) — every action is an event in the run's `events.jsonl`.
 - **State and resume** ([[mechanics/state-and-resume]]) — state is written atomically; a run that was cut off carries on where it stopped, and an issue's work is saved to its state branch, `zbuild/state/issue-<n>` (ADR-021, ADR-059).
-- **Write boundary** ([[mechanics/write-boundary]]) — after each stage the engine checks it wrote only where it may (ADR-058).
+- **Write boundary** ([[mechanics/write-boundary]]) — after each stage that exits cleanly, the engine checks it wrote only where it may (ADR-058). A stage that exits 1 is not checked.
 
 ### What a stage is given
 
