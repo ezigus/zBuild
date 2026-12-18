@@ -12,5 +12,5 @@
 - [[Release-Model]]
 
 **Reference**
-- [[Plugins]] — one page per leaf node
-- [[Mechanics]] — one page per operator/mechanic
+- [[Plugins]] — one page per plugin
+- [[Mechanics]] — one page per engine rule

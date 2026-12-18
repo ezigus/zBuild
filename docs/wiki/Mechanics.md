@@ -1,36 +1,37 @@
 # Mechanics reference
 
-In plain terms: a **mechanic** (or **operator**) is a rule the engine follows to run your pipeline — things like "run these steps in order", "retry until the tests pass", or "block if secrets are found". You'd look here when you want to understand *why* the pipeline behaves a certain way, or when you're writing a template and need to pick the right building block.
+A **mechanic** is one rule the engine follows when it runs a pipeline — "run these stages in order", "go round again while something is open", "every text sent to a model is redacted first". Look here to see *why* a run behaved as it did, or to pick the right building block for a template.
 
-zBuild's engine is a small, **closed set of operators** plus cross-cutting mechanics that every run relies on. Each is described on its own page so it can be documented — and, later, auto-regenerated (#1356) — individually.
+Each mechanic has its own page.
 
-## Operators (ADR-054)
-The complete set. A template is a composition of these; there are no others.
+## Building blocks of a template
 
-| Operator | Purpose |
+| Mechanic | What it does |
 |---|---|
-| [[mechanics/leaf]] | Run a single plugin (one stage). |
-| [[mechanics/sequence]] | Run members in order, each seeing the previous output. |
-| [[mechanics/cycle]] | Repeat members until an exit condition (bounded). |
-| [[mechanics/map]] | Fan a role out over a data-driven list (e.g. review lenses). |
+| [[mechanics/leaf]] | Runs one stage. |
+| [[mechanics/sequence]] | Runs stages in order. |
+| [[mechanics/cycle]] | A loop: runs its stages round after round until nothing open waits on them, up to a number of rounds. |
+| [[mechanics/map]] | Runs the stages it lists at once (the review lenses). |
 
-## Gating & convergence
-| Mechanic | Purpose |
-|---|---|
-| [[mechanics/gates]] | `auto` vs blocking gates; verdicts that pass/fail a stage. |
-| [[mechanics/convergence]] | `exit_when`, all/any conditions, `on_max` behavior for cycles. |
-| [[mechanics/finding-answers]] | Every check lists numbered findings; every later stage sees them and says in its own result what it did (ADR-068). |
-| [[mechanics/aggregators]] | Mechanical (gate-aggregator) vs advisory (review-aggregator) merges. |
+## How a run decides what comes next
 
-## Cross-cutting mechanics
-| Mechanic | Purpose |
+| Mechanic | What it does |
 |---|---|
-| [[mechanics/redaction-chokepoint]] | The single path all model-bound text passes through (ADR-004). |
-| [[mechanics/admission-gate]] | Fail-closed preconditions before a run starts. |
-| [[mechanics/scope-governance]] | Read scope, security floor, the test folders build may not change (ADR-069). |
-| [[mechanics/state-and-resume]] | Atomic, crash-safe state; resume where a run stopped (ADR-021). |
-| [[mechanics/event-bus]] | Schema-validated events (JSONL). |
-| [[mechanics/router-models-as-data]] | Tiered model routing from config, no model names in code (ADR-003). |
-| [[mechanics/vision-document]] | Required repo vision: location, format, word cap, and validator (ADR-049). |
-| [[mechanics/stage-io]] | Per-stage INPUT/OUTPUT banners; persona: field; ZBUILD_STAGE_IO_FD (ADR-015). |
-| [[mechanics/write-boundary]] | The five areas a stage may write into, incl. per-stage scratch and run bookkeeping (ADR-058). |
+| [[mechanics/convergence]] | A loop ends when nothing open waits on a stage in it; `on_max` says what happens when it runs out of rounds. |
+| [[mechanics/finding-answers]] | A problem is a finding, meant for the stage that can fix it; that stage answers it on the record (ADR-068). |
+| [[mechanics/aggregators]] | How the engine sums up a group of stages, naming each one that did not pass. |
+| [[mechanics/gates]] | How a stage's outcome is shown: pass, fail, or how it failed to finish. |
+
+## What every run relies on
+
+| Mechanic | What it does |
+|---|---|
+| [[mechanics/redaction-chokepoint]] | The one path all text sent to a model passes through (ADR-004). |
+| [[mechanics/router-models-as-data]] | Picks a model by tier from `config/models.json`; no model is named in code (ADR-003). |
+| [[mechanics/admission-gate]] | Checks a run may start before anything runs. |
+| [[mechanics/scope-governance]] | What a stage may read and change (ADR-069). |
+| [[mechanics/write-boundary]] | The places a stage may write, checked after it runs (ADR-058). |
+| [[mechanics/state-and-resume]] | Crash-safe state; a run carries on where it stopped (ADR-021). |
+| [[mechanics/event-bus]] | Every action is an event in `events.jsonl`. |
+| [[mechanics/stage-io]] | What each stage printed, captured per stage (ADR-015). |
+| [[mechanics/vision-document]] | The repository's vision, `.zbuild/vision.md` (ADR-049). |

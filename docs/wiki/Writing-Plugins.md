@@ -1,90 +1,81 @@
 # Writing Plugins
 
-In zBuild, a **plugin** is the unit of behavior — every stage in a pipeline (planning, building, reviewing, and so on) is delivered by a plugin. If you want to add a new stage, change how an existing one works, or integrate an external tool, you write a plugin.
+In zBuild, a **plugin** is the code a stage runs. A **stage** is one job in a run — "write the tests", "run the tests" — and its stage file names the plugin it runs. To add a job to the pipeline you write a plugin and a stage file for it; to change how a job is done you change its plugin.
 
-A plugin is a directory under `plugins/<kind>/<name>/` containing two files: a `manifest.yaml` that describes what the plugin does, and a `plugin.sh` that implements it.
+A plugin is a directory, `plugins/<kind>/<name>/`, holding a `manifest.yaml` that says what the code needs and a `plugin.sh` that is the code.
 
 ## Before you write one
-
-Check what already exists:
 
 ```bash
 zbuild plugin list
 ```
 
-You may find a plugin that already does what you need, or one close enough to copy as a starting point. The full per-plugin reference is under [[Plugins]].
+You may find a plugin that already does what you need, or one close enough to copy. Every plugin has a page under [[Plugins]].
 
-## The five kinds of plugin
+## Kinds of plugin
 
-Choose the kind that matches what your plugin does:
-
-| Kind | What it does |
+| Kind | What it is |
 |---|---|
-| `agent` | LLM-driven work (writing code, drafting a plan). |
-| `tool` | Non-LLM integration — git, GitHub, gates, caches. |
-| `orchestrator` | Runs other plugins and aggregates their results. |
-| `claim-coordinator` | Coordinates work across machines (lock / release / list). |
-| `daemon` | Long-running background process. |
+| `agent` | Code that makes model calls, through the engine's router. |
+| `tool` | Code that runs no model: git, GitHub, the test suite. |
+| `persona` | The point of view a model call takes; a stage file names one per call. |
+| `claim-coordinator` | Decides which machine works on an issue (hooks `claim`, `release`, `heartbeat`, `list_claims`). |
 
-All kinds may also implement optional `init`, `finalize`, and `cleanup` hooks.
+## A minimal plugin
 
-## A minimal manifest
+The code manifest says only what the code needs:
 
 ```yaml
-id: my-linter          # globally unique kebab-case id
+# plugins/tool/my-linter/manifest.yaml
+id: my-linter
 name: My Linter
 kind: tool
 version: 0.1.0
-description: |
-  Runs the project linter and emits a pass/fail verdict.
 hooks:
-  run: run_my_linter   # name of the bash function in plugin.sh
+  run: run_my_linter          # the function in plugin.sh
 requires:
   core: [event-bus, state]
 provides:
-  role: lint           # templates bind to role names, not ids
+  output: 1                   # it writes the one output file
+```
+
+What the job is goes in a stage file, which a template names:
+
+```yaml
+# config/stages/lint.yaml
+id: lint
+runs: my-linter
+id_prefix: LN                 # two letters, unique in the run
+description: "Runs the project linter."
 outputs:
-  - id: lint-report
-    path: ${artifact_dir}/lint-report.json
-    type: json
+  - id: lint_output
+    path: "${artifact_dir}/lint-output.json"
+    type: stage-output.json@1
+    format: json
     required: true
     primary: true
 ```
 
-Save this as `plugins/tool/my-linter/manifest.yaml`. Then implement `run_my_linter` in `plugins/tool/my-linter/plugin.sh`.
+`run_my_linter` does its job and writes `lint-output.json` on every exit path — its `outcome`, a `reason` a person can read, and its `data` — then exits 0 or 1.
 
-## Two worked examples
+## Rules every plugin follows
 
-- **[[plugins/review-lens]]** — an `agent` kind plugin: its manifest and `run` hook; its `plugin.sh` reads the model's reply in the plain-line record form (ADR-077).
-- **[[plugins/claim-coordinator-github-labels]]** — a `claim-coordinator` kind plugin: shows all four required hooks (`claim`, `release`, `heartbeat`, `list_claims`).
-
-## Three rules every plugin must follow
-
-1. **Agent plugins never call a model directly.** All text sent to a model must go through the [[mechanics/redaction-chokepoint]]. A plugin that bypasses this is a bug.
-2. **New event names must be registered.** If your plugin emits a new event, add it to `config/event-schema.json` first. See [[mechanics/event-bus]].
-3. **The `id` must be globally unique.** Templates bind to the plugin's `role`, not its `id`, but duplicate ids will cause a startup error.
+1. **Never call a model directly.** Every model call goes through the router, and all text sent to a model through the [[mechanics/redaction-chokepoint]].
+2. **Never name another stage.** A stage is given every earlier stage's latest output and finds what it needs by what an output contains, not by whose it is.
+3. **Register new events.** A plugin lists its own events under `provides.events`. See [[mechanics/event-bus]].
+4. **Write one output file on every exit path**, and only where the stage may write ([[mechanics/write-boundary]]).
 
 ---
 
-## Advanced — full manifest schema and contract (newcomers can skip)
+## Advanced — the contract in full (newcomers can skip)
 
-This section documents every manifest field and the complete plugin contract. You need it only when building a plugin for production use or reviewing ADR compliance.
+### Stage file and code manifest
 
-### Complete manifest shape
+The stage file, `config/stages/<stage>.yaml`, holds what the stage is: `id`, `id_prefix`, `runs:`, its model `calls` with their tools, tier, `personas` and limits, its `outputs`, its `records:` — the kinds it `creates` and `sees`, the types it declares, `stops_run` — and its `config`. The plugin's manifest holds only its code: `id`, `kind`, `hooks`, `requires`, `provides`, `capabilities`. A manifest that holds stage information is refused. Several stages may run one plugin: the eight review lenses are eight stage files running `review-lens` (ADR-054).
 
-```yaml
-id: <kebab-case-unique>
-name: <human-readable>
-kind: agent | tool | orchestrator | claim-coordinator | daemon
-version: <semver>
-description: | <one paragraph>
-hooks:      { init: <fn>, run: <fn>, finalize: <fn>, cleanup: <fn> }
-requires:   { core: [redaction, event-bus, state, ...], plugins: [...] }
-provides:   { role: <role-id>, artifact_type: <type>, schema_version: <int>, alias: <opt> }
-config:     { <key>: <default> }
-outputs:    [ { id, path: ${artifact_dir}/<file>, type, required, primary } ]
-state:      { persisted: [...], reconstructed: [...] }
-```
+### Records
+
+A stage writes what it found as records, through the record library: new records of the kinds it creates, changes to its own, its status on each record it sees that changed — it holds, or a finding — and its answers to findings meant for it. The kinds are defined in `config/records/` (ADR-077); findings in ADR-068.
 
 ### The prompt contract (ADR-067 §2)
 
@@ -99,20 +90,17 @@ manifest to give them. A stage that calls a model writes only its own three part
 router refuses a stage prompt that is not in that order. The index in `$ZBUILD_STAGE_INPUTS` lists every
 stage's latest output by id; a stage checks for itself that what it needs is there.
 
-### Stage files
-
-Templates name stages. Each stage has a stage file, `config/stages/<stage>.yaml`, whose `runs:` names the plugin that is its code, and which holds what the stage is: its `id_prefix`, `takes`, `records`, `calls`, `personas`, `outputs` and `config`. The plugin's manifest holds only its code (`id`, `kind`, `hooks`, `requires`, `provides`, `capabilities`). Two stages may run one plugin: the eight review lenses are eight stage files running `review-lens` (ADR-054).
-
 ### No declared inputs
 
-A stage declares only what it writes (`outputs:`). It declares no `inputs:` — every stage gets every
-stage's latest output by id, and a manifest that still carries an `inputs:` block is refused at
-preflight and by the contract lint (`INPUTS_RETIRED`, ADR-067).
+A stage declares only what it writes. It declares no `inputs:`: the index in `$ZBUILD_STAGE_INPUTS` lists every stage's latest output, and a file the index does not list does not exist for the stage (ADR-067).
 
 ### Discovery
 
-Manifests are globbed at startup from `plugins/`. `zbuild plugin list` shows everything registered and whether it passed manifest validation.
+Manifests are found at startup under `plugins/`. `zbuild plugin list` shows each one and whether it passed validation.
 
-### Authoritative contract
+### Worked examples
 
-The full plugin contract is ADR-054. The redaction requirement is ADR-004.
+- **[[plugins/review-lens]]** — an `agent` plugin run by eight stages.
+- **[[plugins/claim-coordinator-github-labels]]** — a `claim-coordinator` with all four hooks.
+
+The full contract is ADR-054; redaction is ADR-004.

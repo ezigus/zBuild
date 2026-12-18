@@ -1,53 +1,46 @@
 # Configuration
 
-zBuild's behavior is controlled through a combination of JSON config files, YAML templates, per-repo overrides, and environment variables. This page explains what each knob does and how to change it — no prior zBuild experience required.
-
-**What you'll find here:**
-- How zBuild picks an AI model (and why you never hard-code a model name)
-- What a "template" is, and which one runs by default
-- How to customize behavior for a specific repository
-- Common environment variables
+zBuild is set up through a few data files: which AI model to use for each kind of work, which template a run follows, and settings a repository keeps for itself in its own `.zbuild/` folder. This page explains each one, and what changing it does. No prior zBuild experience needed.
 
 ---
 
-## Models and AI tiers
+## Models and tiers
 
-When zBuild calls an AI model, it never asks for a model by name (like "claude-sonnet-3-5" or "gpt-4o"). Instead, it uses a **tier** — a numbered level (T0 through T4) that represents roughly how capable the model should be for a given task. The actual model name for each tier lives in `config/models.json`.
+zBuild never asks for a model by name. Each model call asks for a **tier** — T0 to T4, from "no model at all" to "the most capable" — and `config/models.json` says which model serves each tier. Model names change often; tiers do not, so you change models by editing that one file, never code.
 
-**Why tiers instead of names?** Model names change frequently. By using stable tier ordinals, you can swap or reprice a model, or point at a different provider, by editing one config file — without touching any code.
+Each tier lists its candidates: the provider, the model family, its context window, whether its prompts can be cached, and a weight for choosing between candidates. T0 means no language model.
 
-Each entry in `config/models.json` declares: `id`, `provider`, `context_window`, input/output and cache pricing, `cache_eligible`, and a routing `weight`.
-
-A template (explained below) can pin a specific tier and per-stage settings like `router.timeout_s`, `router.max_turns`, and `retry:` (how many times the engine runs a stage again when it does not finish; 1 when unset) for each stage.
-
-See [[mechanics/router-models-as-data]] for the full routing logic.
+A stage file names the tier for each of its model calls. A template can change a stage's limits: `timeout_s` for the whole stage, `router.timeout_s` and `router.max_turns` for each call, and `retry:` — how many more tries the engine gives a stage that did not finish (1 when unset). See [[mechanics/router-models-as-data]].
 
 ---
 
 ## Templates
 
-A **template** describes the sequence of stages (steps) a pipeline runs through. Think of it as a recipe — it defines what work happens, in what order, using which plugins. Templates are data files, not code, so changing the pipeline shape never requires editing the engine.
-
-Stages are resolved by role first, then by id (see [[Pipeline-and-Stages]]).
+A **template** says which stages a run has, in what order, and in which loops. It is a data file in `config/templates/`, so changing the shape of a run never means changing the engine. A template names stages, never plugins; each stage's own file, `config/stages/<stage>.yaml`, says which plugin it runs.
 
 **Shipped templates:**
 
-- **`simple`** (default) — `intake → plan → delivery_loop (design_verify_cycle → build_test_cycle) → review_lenses → review-aggregator → pr`
+- **`simple`** (the default) — builds the change for one issue: `hydrate → delivery_loop (intake, build_test_cycle (design, test-author, build, test, issue-acceptance), the eight review lenses) → pr`, then `release` and `persist` on every exit. See [[Pipeline-and-Stages]].
+- **`deliver`** — carries out, in CI, what a building run decided at its end: merge the change, or open its pull request.
 
-You can write your own template by composing stages and [[Mechanics]] operators into a YAML file.
+A template also sets the run's `merge_policy`: `auto` merges when every loop passed, `auto_unless_flagged` (the default) merges only when nothing the pr stage requires failed, and `manual` never merges. A template that still sets a retired key — a stage's `gate:`, a loop's `feedback:`, a top-level `cycles:` — is refused when it loads.
 
 ---
 
-## Per-repo overrides (`.zbuild/`)
+## Per-repository settings (`.zbuild/`)
 
-To customize zBuild for a specific repository, create a `.zbuild/` directory at the root of that repo. Overrides placed here affect only that repo and are never shared globally.
+A repository keeps its own settings in a `.zbuild/` folder at its root. They apply to that repository only.
 
-| Path | What it overrides |
+| Path | What it does |
 |---|---|
-| `.zbuild/templates/` | Repo-specific template files (replaces or extends shipped templates; see ADR-027) |
-| `.zbuild/rules.md` | The repository's rules, given to every stage whole (see below; ADR-067 §2) |
-| `.zbuild/prompts/` | Repo-specific prompt overrides (see ADR-067) |
-| `.zbuild/platforms.json` | Platform identity and role-based plugin selection (see ADR-011) |
+| `.zbuild/vision.md` | The repository's vision, given to every stage (ADR-049). `zbuild vision init` writes one. |
+| `.zbuild/rules.md` | The repository's rules, given to every stage whole (see below). |
+| `.zbuild/prompts/<stage>-overrides.md` | Extra guidance for one stage (ADR-067). |
+| `.zbuild/templates/<id>.yaml` | Changes to a shipped template: it names the template it `extends:`, and what it sets replaces the shipped value (ADR-027). |
+| `.zbuild/test-paths.txt` | The folders that hold the repository's tests (ADR-069). |
+| `.zbuild/branch` | The name of the run's branch; `{key}` is the issue (`issue-<n>`). |
+| `.zbuild/config.yaml` | Backend choices, such as `backends.versioning` (ADR-011). |
+| `.zbuild/platforms.json` | Platform and backend selection (ADR-011). |
 
 ### Repository rules (`.zbuild/rules.md`)
 

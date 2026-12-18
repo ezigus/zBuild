@@ -1,69 +1,72 @@
 # Pipeline & Stages
 
-When you ask zBuild to work on an issue, it runs a **pipeline** — an ordered sequence of steps that takes a GitHub issue from raw text to a merged pull request. Each step is called a **stage** (for example, "design the change", "write the code", "run the tests"). Stages are grouped into a **template**, which is just a named list of stages you can choose when starting a run.
+When you give zBuild an issue, it runs a **pipeline**: a fixed series of jobs that turns the issue into a finished change. Each job is a **stage** — "list the requirements", "write the tests", "write the code", "run the tests". A **template** is the file that says which stages a run has and in what order.
 
-You don't need to understand the internals to use zBuild. Start here, and read further down only when you need to customize or debug.
+You do not need the internals to use zBuild. Read from the top; the detail grows as you go down.
 
-## How a run looks from the outside
+## A run from the outside
 
 ```bash
 zbuild pipeline start --issue 42
+zbuild --attach <run_id>      # watch it, in a second terminal
 ```
 
-zBuild works through the stages in order. You can watch progress live:
-
-```bash
-zbuild --attach <run_id>
-```
-
-When it finishes, a pull request is open and ready for review.
+The issue gets a status comment that zBuild keeps up to date while it works. When the run ends, the change is merged, or a pull request is open, or the comment says what is left and why.
 
 ## The `simple` template (the default)
 
-The `simple` template is what most runs use. Here is the flow:
-
-```mermaid
-flowchart LR
-    intake[intake] --> dvc{{design_verify_cycle}}
-    dvc --> btc{{build_test_cycle}}
-    btc --> lenses[review_lenses<br/>map over 5 lenses]
-    lenses --> agg[review-aggregator]
-    agg --> pr[pr]
+```
+hydrate
+delivery_loop  (up to 4 rounds)
+  intake
+  build_test_cycle  (up to 3 rounds)
+    design → test-author → build → test → issue-acceptance
+  review_lenses  (8 lenses at once)
+pr
+always, at the end: release, persist
 ```
 
 What each stage does:
 
-- **intake** — reads the issue and writes its list of requirements.
-- **design_verify_cycle** — drafts a design and checks it against a **gate** (a pass/fail quality check) until the design passes or the attempt limit is reached.
-- **build_test_cycle** — writes the code, runs the tests, and checks the result. Loops until tests pass or the attempt limit is reached.
-- **review_lenses** — five advisory lenses (security, performance, red-team, correctness, scope) each add findings.
-- **review-aggregator** — merges the lens findings into a single advisory report.
-- **pr** — opens the pull request.
+- **hydrate** — brings back this issue's earlier work and reads the issue's text.
+- **intake** — turns the issue into a list of requirements, and asks a question when the issue is unclear.
+- **design** — writes a design: the parts of the change, each tied to the requirements it meets.
+- **test-author** — writes the tests for the design, before any code exists.
+- **build** — writes the code that makes those tests pass.
+- **test** — runs the test suite and checks each test really tests its requirement.
+- **issue-acceptance** — checks the finished change against the issue itself.
+- **the eight lenses** — correctness, performance, red-team, rules, scope, security, sre and tests: each reviews the change from one angle.
+- **pr** — merges the change when the merge policy allows, or opens its pull request.
+- **release** and **persist** — run on every exit: free what the run holds, and save its work for next time.
 
-The word **cycle** means a stage that can repeat: zBuild runs it, checks whether it passed, and runs it again if needed, up to a maximum number of attempts.
+## Records and findings
 
-## Gates: what can block a run
+Every statement a stage makes is a **record**: a requirement, a design part, a test, a change. A problem one stage finds with another's work is a **finding**, meant for the stage that can fix it. A **loop** goes round again while something open waits on one of its stages, and ends when nothing does. A stage with nothing waiting on it is skipped that round.
 
-A **gate** is a mechanical pass/fail check. Gates do not use AI judgement — they check objective criteria (test results, required fields, and so on). The **gate-aggregator** is the only stage that can hold up the pull request; the review lenses are advisory and never block it.
+The run succeeds when every record is done: every stage that should have a say on it has stated it holds, and no finding about it is open.
 
-## Per-run state
+## Where a run keeps its files
 
-Every run writes its events and artifacts to `~/.zbuild/state/runs/<run_id>/`. A `latest` symlink always points to the most recent run. Runs are resumable — if one is interrupted, you can pick it up where it left off (see [[Troubleshooting]]).
+Every run writes its events and outputs under `~/.zbuild/state/runs/<run_id>/`; `latest` points to the newest. A run that was cut off can be resumed (see [[Troubleshooting]]).
 
 ---
 
-## Advanced — internals (newcomers can skip)
+## Advanced — how the engine runs a template (newcomers can skip)
 
-This section covers how the engine resolves stages and manages convergence. You do not need it to use zBuild.
+### Loops and maps
 
-### Template resolution
+A loop (`type: cycle`) runs its stages round after round, up to `max_iterations`. Out of rounds with something still waiting, `on_max` decides: `halt` ends the run, `continue` lets it go on. An inner loop starts again at round 1 on each outer round. A map (`type: map`) runs the stages it lists at once. See [[mechanics/cycle]], [[mechanics/map]] and [[mechanics/convergence]].
 
-A template is a composition of stages over the closed operator set in [[Mechanics]]. Each stage is delivered by a **plugin** (see [[Plugins]]); the engine resolves stages by role-then-id (ADR-054/047), so the flow is data-driven, not hardcoded.
+### When a stage has failed
 
-### Cycles and convergence
+A stage failed when it broke (did not finish, or its output could not be used) or when something open still waits on it after its turn. Its own pass or fail is shown to people but never decides what runs next. `requires:` names stages that must not have failed; `requires: all` also needs nothing open in the run. `stop_run_on_fail` names loop members whose failing ends the run.
 
-Cycles are bounded and converge via [[mechanics/convergence]] (`exit_when`, `on_max`). `delivery_loop` holds `design` and `build_test_cycle`; a design that still fails after its tries ends the run, and when the build loop runs out of rounds, the outer loop goes round from design ([[mechanics/finding-answers]]). The [[mechanics/gates]] reference has the full verdict semantics.
+### Retries
 
-### State internals
+The engine runs a try again — up to the stage's `retry:` (1 when unset) — when it broke for a reason worth retrying (timed out, out of turns, unusable, interrupted, throttled), or when it finished with something still waiting on it, and only when the try made progress. The next try is shown its open findings with every answer to them.
 
-Per-run state lives at `~/.zbuild/state/runs/<run_id>/` with an `events.jsonl` trace. See [[mechanics/state-and-resume]] for the full resume protocol and atomic-state guarantees.
+### Answering a question
+
+A person answers by editing the issue's body. On the next run, hydrate compares the issue's text with what it read before, and intake judges again each requirement whose words changed.
+
+The rules are in ADR-021 (runs), ADR-068 (findings) and ADR-077 (records).

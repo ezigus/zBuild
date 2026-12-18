@@ -1,27 +1,44 @@
 # Plugins reference
 
-In plain terms: a **plugin** is a small, replaceable piece that performs exactly one step — things like "run the tests", "post a review comment", or "scan for secrets". Each plugin has a declared contract (what it reads in, what it writes out), and the engine wires them together. You'd look here to understand what a specific step does, what inputs it needs, and what it produces.
+A **plugin** is the code a stage runs. A stage — one job in a run, such as "write the tests" — names the plugin it runs in its stage file, so the same plugin can serve several stages: the eight review lenses all run `review-lens`. This page lists every plugin, with a page for each that says what it does and what it needs.
 
-One page per **leaf node** (plugin). Each is generated from its `manifest.yaml` — the embedded manifest on each page is the source of truth. See [[Writing-Plugins]] for the contract (ADR-054).
+Each page is generated from the plugin's `manifest.yaml`. See [[Writing-Plugins]] to write your own.
 
-| Plugin | Kind | Role |
+## Plugins that stages run
+
+| Plugin | Kind | Run by |
 |---|---|---|
-| [[plugins/build]] | agent | builder |
-| [[plugins/design]] | agent | designer |
+| [[plugins/hydrate]] | tool | hydrate |
 | [[plugins/intake]] | agent | intake |
+| [[plugins/design]] | agent | design |
+| [[plugins/test-author]] | agent | test-author |
+| [[plugins/build]] | agent | build |
+| [[plugins/test]] | tool | test |
+| [[plugins/issue-acceptance]] | agent | issue-acceptance |
+| [[plugins/review-lens]] | agent | the eight `lens-*` stages |
 | [[plugins/pr-delivery]] | tool | pr |
-| [[plugins/review-lens]] | agent | review_lens |
-| [[plugins/spec-acceptance]] | agent | acceptance_gate |
-| [[plugins/personas]] | persona | — |
-| [[plugins/claim-coordinator-github-labels]] | claim-coordinator | claim-coordinator |
-| [[plugins/cache-gh-actions]] | tool | cache-backend |
-| [[plugins/cache-local]] | tool | cache-backend |
-| [[plugins/design-gate]] | tool | design_gate |
-| [[plugins/memory-ruflo]] | tool | memory-backend |
-| [[plugins/memory-sqlite]] | tool | memory-backend |
-| [[plugins/orch-bash-parallel]] | tool | orchestrator-backend |
-| [[plugins/orch-mock]] | tool | orchestrator-backend |
-| [[plugins/orch-ruflo-hive]] | tool | orchestrator-backend |
-| [[plugins/secret-scan]] | tool | secret_scan |
-| [[plugins/shape-floor]] | tool | shape_floor |
-| [[plugins/test]] | tool | tester |
+| [[plugins/teardown]] | tool | release, and `zbuild clean` |
+| [[plugins/persist]] | tool | persist |
+
+`agent` plugins make model calls, always through the engine's router; `tool` plugins run no model.
+
+## Personas
+
+A **persona** is the point of view a model call takes — an architect, a tester, a security reviewer. Each stage file names the persona for each of its calls. See [[plugins/personas]].
+
+| Persona | | |
+|---|---|---|
+| [[plugins/architect]] | [[plugins/developer]] | [[plugins/performance]] |
+| [[plugins/product-owner]] | [[plugins/quality-assurance]] | [[plugins/red-team]] |
+| [[plugins/security]] | [[plugins/sre]] | [[plugins/test-strategist]] |
+
+## Backends
+
+Plugins the engine itself uses, chosen per machine or repository (ADR-011), not run as stages.
+
+| Plugin | What it backs |
+|---|---|
+| [[plugins/claim-coordinator-github-labels]] | which machine works on an issue (ADR-005) |
+| [[plugins/cache-local]], [[plugins/cache-gh-actions]] | the content cache |
+| [[plugins/memory-sqlite]], [[plugins/memory-ruflo]] | the memory store |
+| [[plugins/orch-bash-parallel]], [[plugins/orch-ruflo-hive]], [[plugins/orch-mock]] | running work in parallel |
