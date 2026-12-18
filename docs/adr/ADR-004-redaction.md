@@ -14,7 +14,7 @@ A private path — the engine's list in `config/private-paths.txt` (`.zbuild/sec
 
 ### §3 — Private files cannot be opened either
 
-Every model call is denied reading and editing a private path, by deny rules the router merges into the call's permissions. The model's command line obeys the same rules: a shell command that reads a private file (`cat .env`) is refused by them as the Read tool is, on the file's real path (measured, `core/router/permissions.sh` P10).
+Every model call is denied reading and editing a private path, by deny rules the router merges into the call's permissions. The same rules reach the model's shell in part: a Bash `cat` of a file under a denied folder is refused (measured on CLI 2.1.296, `core/router/permissions.sh` P10). Other ways a shell can read a file (another program, a link, a name built as it runs) are not measured, and nothing here claims to refuse them.
 
 ### §4 — No secret leaves in a web search
 
