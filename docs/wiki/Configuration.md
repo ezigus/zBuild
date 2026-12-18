@@ -10,7 +10,7 @@ zBuild never asks for a model by name. Each model call asks for a **tier** — T
 
 Each tier lists its candidates: the provider, the model family, its context window, whether its prompts can be cached, and a weight for choosing between candidates. T0 means no language model.
 
-A stage file names the tier for each of its model calls. A template can change a stage's limits: `timeout_s` for the whole stage, `router.timeout_s` and `router.max_turns` for each call, and `retry:` — how many more tries the engine gives a stage that did not finish (1 when unset). See [[mechanics/router-models-as-data]].
+A stage file names the tier for each of its model calls. A template can change a stage's limits: `timeout_s` for the whole stage, `router.timeout_s` and `router.max_turns` for each call, and `retry:` — how many more tries the engine gives a stage that broke, or finished with something still waiting on it (1 when unset). See [[mechanics/router-models-as-data]].
 
 ---
 
@@ -36,11 +36,11 @@ A repository keeps its own settings in a `.zbuild/` folder at its root. They app
 | `.zbuild/vision.md` | The repository's vision, given to every stage (ADR-049). `zbuild vision init` writes one. |
 | `.zbuild/rules.md` | The repository's rules, given to every stage whole (see below). |
 | `.zbuild/prompts/<stage>-overrides.md` | Extra guidance for one stage (ADR-067). |
-| `.zbuild/templates/<id>.yaml` | Changes to a shipped template: it names the template it `extends:`, and what it sets replaces the shipped value (ADR-027). |
+| `.zbuild/templates/<id>.yaml` | A template of your own in place of a shipped one. It names the template it `extends:`, and what it declares replaces the shipped template's whole, with no deep merge: copy the template and change it, rather than writing only the keys you want different (ADR-027). |
 | `.zbuild/test-paths.txt` | The folders that hold the repository's tests (ADR-069). |
 | `.zbuild/branch` | The name of the run's branch; `{key}` is the issue (`issue-<n>`). |
 | `.zbuild/config.yaml` | Backend choices, such as `backends.versioning` (ADR-011). |
-| `.zbuild/platforms.json` | Platform and backend selection (ADR-011). |
+| `.zbuild/platforms.json` | Platform overrides and detection (ADR-011). Backends are chosen by `ZBUILD_<CAPABILITY>_BACKEND` or `.zbuild/config.yaml` `backends:`. |
 
 ### Repository rules (`.zbuild/rules.md`)
 
@@ -67,7 +67,8 @@ These are the most commonly needed environment variables. Set them in your shell
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `ZBUILD_HOME` | `~/.local/share/zbuild` | Runtime location where zBuild stores state |
+| `ZBUILD_HOME` | `~/.local/share/zbuild` | Where `install.sh` installs zBuild |
+| `ZBUILD_STATE_ROOT` | `~/.zbuild/state` | Where zBuild keeps its state; runs for an issue live under `~/.zbuild/repos/<owner>/<repo>/issues/<issue>/runs/` |
 | `ZBUILD_INSTALL_DIR` | `~/.local/bin` | Where CLI shims are installed |
 | `ZBUILD_MCP_SERVERS` | — | MCP server URLs (newline-delimited); set by `--mcp-server` flags |
 | `ZBUILD_MCP_TRANSPORT` | — | MCP transport (`stdio` or `sse`); set by `--mcp-transport` |

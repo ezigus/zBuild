@@ -19,7 +19,9 @@ You may find a plugin that already does what you need, or one close enough to co
 | `agent` | Code that makes model calls, through the engine's router. |
 | `tool` | Code that runs no model: git, GitHub, the test suite. |
 | `persona` | The point of view a model call takes; a stage file names one per call. |
-| `claim-coordinator` | Decides which machine works on an issue (hooks `claim`, `release`, `heartbeat`, `list_claims`). |
+| `claim-coordinator` | Decides which machine works on an issue (hooks `claim`, `release`, `heartbeat`, `takeover`, `list_claims`). |
+| `orchestrator` | Runs other work and hands on its artifacts (hook `run`); none ships today. |
+| `daemon` | Polls on an interval and sends events to the bus (hook `tick`); none ships today. |
 
 ## A minimal plugin
 
@@ -71,7 +73,7 @@ outputs:
 
 ### Stage file and code manifest
 
-The stage file, `config/stages/<stage>.yaml`, holds what the stage is: `id`, `id_prefix`, `runs:`, its model `calls` with their tools, tier, `personas` and limits, its `outputs`, its `records:` — the kinds it `creates` and `sees`, the types it declares, `stops_run` — and its `config`. The plugin's manifest holds only its code: `id`, `kind`, `hooks`, `requires`, `provides`, `capabilities`. A manifest that holds stage information is refused. Several stages may run one plugin: the eight review lenses are eight stage files running `review-lens` (ADR-054).
+The stage file, `config/stages/<stage>.yaml`, holds what the stage is: `id`, `id_prefix`, `runs:`, `takes:` (the topics of earlier stages' output its prompt's Previous work holds, ADR-068), its model `calls` with their tools, tier, `personas` and limits, its `outputs`, its `records:` — the kinds it `creates` and `sees`, the types it declares, `stops_run` — and its `config`. The plugin's manifest holds only its code: `id`, `kind`, `hooks`, `requires`, `provides`, `capabilities`. A manifest that holds stage information is refused. Several stages may run one plugin: the eight review lenses are eight stage files running `review-lens` (ADR-054).
 
 ### Records
 
@@ -96,11 +98,11 @@ A stage declares only what it writes. It declares no `inputs:`: the index in `$Z
 
 ### Discovery
 
-Manifests are found at startup under `plugins/`. `zbuild plugin list` shows each one and whether it passed validation.
+Manifests are found at startup under `plugins/`. `zbuild plugin list` shows each one that passed validation; a manifest that fails it is left out of the list, so check a new plugin appears there.
 
 ### Worked examples
 
 - **[[plugins/review-lens]]** — an `agent` plugin run by eight stages.
-- **[[plugins/claim-coordinator-github-labels]]** — a `claim-coordinator` with all four hooks.
+- **[[plugins/claim-coordinator-github-labels]]** — a `claim-coordinator` with all five hooks.
 
 The full contract is ADR-054; redaction is ADR-004.

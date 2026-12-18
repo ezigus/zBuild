@@ -120,7 +120,7 @@ zbuild cleanup [--branches] [--state-dirs] [--stashes] [--tmpdirs]
 |---|---|
 | `--branches` | `zbuild/issue-*` work branches |
 | `--state-branches` | `zbuild/state/issue-*` prior-work snapshots |
-| `--state-dirs` | whole job folders — `~/.zbuild/state/runs/<run_id>/` and everything in them (artifacts, events, stage I/O, scratch), plus legacy flat state files |
+| `--state-dirs` | whole job folders — each run's folder and everything in them (artifacts, events, stage I/O, scratch), plus legacy flat state files |
 | `--scratch` | per-stage scratch — usually the largest consumer on disk |
 | `--stashes` | `zb-applycheck-*` git stashes |
 | `--tmpdirs` | leaked zbuild temp directories |
@@ -167,15 +167,15 @@ zbuild release [--dry-run] [--major|--minor|--patch] [--force] [--ship] [--yes] 
 
 | Command | Purpose |
 |---|---|
-| `zbuild status` | Pipeline status (JSON) |
+| `zbuild status` | A placeholder that prints a stub JSON status; use `zbuild pipeline status` |
 | `zbuild status-comment --run <run_id>` | Re-attach the live status comment to a run (`--once` to update it once) |
 | `zbuild doctor` | Check the install and the software zBuild needs |
 | `zbuild plugin list` | List all discovered plugins |
 | `zbuild vision init` | Write or update `.zbuild/vision.md` (`--blank`, `--condense`, `--output <path>`) |
 | `zbuild docs generate <plugin:id\|mechanic:name\|--all>` | Regenerate the wiki's plugin and mechanic pages |
 | `zbuild docs publish` | Regenerate the pages and push the wiki |
-| `zbuild upgrade --from <dir>` | Re-run `install.sh` from a source clone (pulls `main` first) |
-| `zbuild upgrade --tag <vX>` | Install a release tarball, checking its checksum and signature first |
+| `zbuild upgrade --from <dir>` | Re-run `install.sh` from a source clone (pulls the clone's checked-out branch first) |
+| `zbuild upgrade --tag <vX>` | Install a release tarball, checking its checksum first (and its signature when the signing backend provides one) |
 | `zbuild --version`, `version` | Print version — semver from `config/VERSION`; sha/branch from install metadata when set |
 | `zbuild --help`, `help`, `-h` | Show help |
 

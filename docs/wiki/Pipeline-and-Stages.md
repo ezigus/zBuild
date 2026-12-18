@@ -41,13 +41,13 @@ What each stage does:
 
 ## Records and findings
 
-Every statement a stage makes is a **record**: a requirement, a design part, a test, a change. A problem one stage finds with another's work is a **finding**, meant for the stage that can fix it. A **loop** goes round again while something open waits on one of its stages, and ends when nothing does. A stage with nothing waiting on it is skipped that round.
+Every statement a stage makes is a **record**: a requirement, a design part, a test, a change. A problem one stage finds with another's work is a **finding**, meant for the stage that can fix it. A **loop** goes round again while something open waits on one of its stages, and ends when nothing does. A stage with nothing waiting on it is skipped that round — except a map's stages, a loop inside a loop, a stage that keeps no records, and a stage whose last try broke, which always run (ADR-021 §2).
 
 The run succeeds when every record is done: every stage that should have a say on it has stated it holds, and no finding about it is open.
 
 ## Where a run keeps its files
 
-Every run writes its events and outputs under `~/.zbuild/state/runs/<run_id>/`; `latest` points to the newest. A run that was cut off can be resumed (see [[Troubleshooting]]).
+Every run writes its events and outputs in its own folder, `~/.zbuild/repos/<owner>/<repo>/issues/<issue>/runs/<run_id>/`; `~/.zbuild/state/latest` points to the newest. A run that was cut off can be resumed (see [[Troubleshooting]]).
 
 ---
 
@@ -63,7 +63,7 @@ A stage failed when it broke (did not finish, or its output could not be used) o
 
 ### Retries
 
-The engine runs a try again — up to the stage's `retry:` (1 when unset) — when it broke for a reason worth retrying (timed out, out of turns, unusable, interrupted, throttled), or when it finished with something still waiting on it, and only when the try made progress. The next try is shown its open findings with every answer to them.
+The engine runs a try again — up to the stage's `retry:` (1 when unset) — when it broke for a reason worth retrying (timed out, out of turns, unusable, interrupted, throttled), or when it finished with something still waiting on it. A try runs again only when it made progress, except an interrupted or throttled try, a first unusable try, and a try whose repository writes the engine put back (ADR-021 §4). The next try is shown its open findings with every answer to them.
 
 ### Answering a question
 

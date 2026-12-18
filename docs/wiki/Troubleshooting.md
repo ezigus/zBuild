@@ -54,17 +54,19 @@ zbuild --attach <run_id>
 
 **Read the event log** — every action zBuild takes is recorded here:
 ```
-~/.zbuild/state/runs/<run_id>/events.jsonl
+~/.zbuild/repos/<owner>/<repo>/issues/<issue>/runs/<run_id>/events.jsonl
 ```
+
+A run started with `--goal` keeps its folder under `~/.zbuild/repos/<owner>/<repo>/goals/`; one with neither, at `~/.zbuild/state/runs/<run_id>/`.
 
 **Read the pipeline state** — which stage the run reached:
 ```
-~/.zbuild/state/runs/<run_id>/pipeline-state.json
+~/.zbuild/repos/<owner>/<repo>/issues/<issue>/runs/<run_id>/pipeline-state.json
 ```
 
-A `latest` symlink always points at the most recent run, so you can also use:
+A `latest` symlink, `~/.zbuild/state/latest`, always points at the most recent run, so you can also use:
 ```
-~/.zbuild/state/runs/latest/events.jsonl
+~/.zbuild/state/latest/events.jsonl
 ```
 
 ## Step 5: resume an interrupted run
@@ -103,16 +105,16 @@ See [[mechanics/convergence]].
 
 ### Reading the event log
 
-The event log at `~/.zbuild/state/runs/<run_id>/events.jsonl` records every event of the run in order. Each line is a JSON object. You can filter it with `jq`:
+The event log, `events.jsonl` in the run's folder (`~/.zbuild/repos/<owner>/<repo>/issues/<issue>/runs/<run_id>/`), records every event of the run in order. Each line is a JSON object. You can filter it with `jq`:
 
 ```bash
 # Show only stage events
 jq 'select(.type | startswith("stage."))' \
-  ~/.zbuild/state/runs/latest/events.jsonl
+  ~/.zbuild/state/latest/events.jsonl
 
 # Show how each stage ended
 jq 'select(.type == "stage.complete") | .data' \
-  ~/.zbuild/state/runs/latest/events.jsonl
+  ~/.zbuild/state/latest/events.jsonl
 ```
 
 See [[mechanics/event-bus]] for the full event schema.
