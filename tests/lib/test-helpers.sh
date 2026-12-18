@@ -361,7 +361,7 @@ _zb_test_stage_blocks() {
 }
 
 # zb_test_previous_work <state_file> <plugins_root> [consumer] — the engine's
-# Previous work block a later stage receives (ADR-067 §8), from the engine's
+# Previous work block a later stage receives (ADR-067 §2), from the engine's
 # own writers. The flow is the caller's _TPL_STAGES.
 zb_test_previous_work() {
     local state_file="$1" proot="$2" consumer="${3:-later}" sd
@@ -417,11 +417,11 @@ setup_test_env() {
     # ADR-005: a run's issue claim never reaches GitHub from a test — NO_GITHUB
     # skips it, and a test that unsets NO_GITHUB still claims on a local store.
     export ZBUILD_CLAIM_BACKEND=local-fs ZBUILD_CLAIM_STORE="$TEST_TEMP_DIR/claim-store"
-    # ADR-078: the test's own stages folder, the repository's stage files linked
+    # ADR-054: the test's own stages folder, the repository's stage files linked
     # in; a test plugin made later adds its own (zb_test_stages), in any shell.
     zb_test_stages_root
 
-    # ADR-067 §8: a stage that calls a model composes its prompt with the
+    # ADR-067 §2: a stage that calls a model composes its prompt with the
     # engine's three blocks, which plugin_hook_call writes at dispatch. A test
     # that calls a stage's run function directly gets a minimal set, written by
     # the engine's own code; a test about the blocks sets its own.
@@ -459,7 +459,7 @@ TIMEOUT_EOF
 }
 
 # ─── The rest, in the order it ran when this was one file ───────────────────
-# Split to keep each file under 500 lines (ADR-076); each part is a piece of
+# Split to keep each file under 500 lines (ADR-065); each part is a piece of
 # this file, sourced here, never on its own.
 # shellcheck source=./test-helpers-mocks.sh
 source "${BASH_SOURCE[0]%/*}/test-helpers-mocks.sh"

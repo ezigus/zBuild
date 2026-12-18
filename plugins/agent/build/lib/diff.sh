@@ -122,7 +122,7 @@ _BUILD_VSCP_DIFF_CONTENT=""
 
 # _build_validate_scope_violations <diff_content> <unused> <repo_root>
 #   <artifact_dir> <output_diff_patch> <preexist_untracked>
-# #2508 (ADR-030 §8): parse git diff --name-status -z; a path in the test
+# #2508 (ADR-069 §5): parse git diff --name-status -z; a path in the test
 # folders is not build's to change, so it is put back and reported, and every
 # change outside them is kept. A scratch file build created is removed. Cleans
 # up the preexist temp file after use. Sets globals:
@@ -238,7 +238,7 @@ _build_validate_scope_violations() {
 
     local _pre_zero_numstat=""
     if [[ "$_scope_violation" == "true" ]]; then
-        # #2508 (ADR-030 §8): put back ONLY the test-folder paths and keep the
+        # #2508 (ADR-069 §5): put back ONLY the test-folder paths and keep the
         # rest, whatever stopped the router (#2185, #1849).
         _pre_zero_numstat="$(git -C "$_repo_root" diff HEAD --numstat 2>/dev/null || true)"
         warn "_build_validate_scope_violations: build changed files in the test folders — putting them back, keeping the rest"
@@ -286,7 +286,7 @@ _build_validate_scope_violations() {
 
 # _build_rewrite_cumulative_diff <scope_violation> <artifact_dir> <repo_root>
 #   <output_diff_patch> <diff_failure>
-# Rewrite diff.patch as the cumulative baseline→HEAD delta (#661 / ADR-020).
+# Rewrite diff.patch as the cumulative baseline→HEAD delta (#661 / ADR-077).
 # Runs on a scope violation too: the in-scope work is committed (#2185).
 # Re-enforces trailing-newline invariant.
 _build_rewrite_cumulative_diff() {

@@ -109,9 +109,9 @@ assert_eq "template router.tier beats manifest tier_default" \
     "T0" "$(ZBUILD_CURRENT_STAGE=review-lens __STUB_STAGE=review-lens __STUB_TIER=T0 resolve_tier review-lens "$TMP/review-lens")"
 
 # no ZBUILD_CURRENT_STAGE → template source is skipped → falls back to manifest.
-# ADR-078: the tier is the stage's; with no stage being run there is none, said loud.
+# ADR-054: the tier is the stage's; with no stage being run there is none, said loud.
 _rc=0; __STUB_STAGE=simple __STUB_TIER=T1 resolve_tier simple "$TMP/simple" >/dev/null 2>&1 || _rc=$?
-assert_exit_code "no ZBUILD_CURRENT_STAGE → no stage file, non-zero (ADR-078)" 1 "$_rc"
+assert_exit_code "no ZBUILD_CURRENT_STAGE → no stage file, non-zero (ADR-054)" 1 "$_rc"
 
 # invalid template tier (T9) → fail loud (the read-time validator rejects it).
 _rc=0; ZBUILD_CURRENT_STAGE=simple __STUB_STAGE=simple __STUB_TIER=T9 \

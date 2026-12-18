@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Integration: ADR-050 (#1581) prior-work reuse — the cross-run chain the runner
+# Integration: ADR-021 (#1581) prior-work reuse — the cross-run chain the runner
 # and CI rely on, exercised end-to-end against a REAL git fixture (no mocks):
 #
 #   persist (snapshot to state branch)
@@ -30,7 +30,7 @@ source "$REPO_ROOT/scripts/lib/prior-output-reader.sh"
 # shellcheck source=../../scripts/lib/git-remote.sh
 source "$REPO_ROOT/scripts/lib/git-remote.sh"
 
-print_test_header "prior-work reuse — cross-run chain (ADR-050 / #1581)"
+print_test_header "prior-work reuse — cross-run chain (ADR-021 / #1581)"
 setup_test_env "prior-work-reuse-integration"
 
 # #1921 follow-up: reserved test identity (see zb_test_issue). The literals
@@ -102,7 +102,7 @@ else
 fi
 
 # ─── T4: hydrate puts them in the live places; the seam reads them there ─────
-# A rerun continues the issue (ADR-050, amended): an earlier run's output is the
+# A rerun continues the issue (ADR-021, amended): an earlier run's output is the
 # stage's latest output until the stage writes a newer one.
 # shellcheck source=../../plugins/tool/hydrate/plugin.sh
 source "$REPO_ROOT/plugins/tool/hydrate/plugin.sh" >/dev/null 2>&1

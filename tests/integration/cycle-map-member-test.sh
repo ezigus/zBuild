@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Integration: a map group (the review lenses) as a loop member (#2433, ADR-040).
+# Integration: a map group (the review lenses) as a loop member (#2433, ADR-069).
 #
 # The lenses run inside the loop, after the build; what they find sends the
 # loop round again, to the stages that can fix it.
@@ -9,7 +9,7 @@
 #                converges on round 2
 #   M2 [change] (R6): a lens fails in both rounds — the loop stops after round 2,
 #                not converged
-#   M3 [change] (#2611 R1, ADR-068 §3): a lens that did not finish only does
+#   M3 [change] (#2611 R1, ADR-021 §2): a lens that did not finish only does
 #                not pass — the loop goes round, as the template says
 #   M5 [guard] (#2611 R2, R3): a lens whose result halts the run (the issue
 #                itself is wrong) stops it at once, and the stop says so in the
@@ -80,7 +80,7 @@ EOF
 # The stages keep records (audit C1: a loop ends by its records): a lens's
 # finding for build holds the loop open until the lens closes it. Each lens is
 # a stage that runs the fixture lens, with its own records file and id prefix
-# (ADR-078).
+# (ADR-054).
 zb_test_hold_stage lens:LN:finding
 for _s in lens-correctness:LC lens-scope:LS; do
     sed -e "s|/lens-output.json|/${_s%:*}-output.json|" -e "s|^id_prefix: LN|id_prefix: ${_s#*:}|" \
@@ -146,7 +146,7 @@ assert_eq "M1: the lenses ran each round" "2" "$(_runs)"
 
 print_test_section "M4: the group's verdict is recorded"
 assert_eq "M4: stage_verdicts.lenses" "pass" "$(jq -r '.stage_verdicts.lenses // "missing"' "$STATE_FILE")"
-# Stages at once in a loop (was a parallel group, ADR-039; a map now, ADR-078 §6):
+# Stages at once in a loop (was a parallel group, ADR-021; a map now, ADR-021 §1):
 # the group is recorded in the run's state like any member.
 assert_eq "[SPEC-11] a group of stages in a loop is recorded in stage_statuses" "complete" "$(jq -r '.stage_statuses.lenses // "missing"' "$STATE_FILE")"
 assert_eq "[SPEC-12] a group of stages in a loop is recorded in stage_verdicts" "pass" "$(jq -r '.stage_verdicts.lenses // "missing"' "$STATE_FILE")"

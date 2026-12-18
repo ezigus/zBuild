@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/engine-combines-loop-test.sh — the engine combines a loop's
-# members by the template's rule; gate-aggregator is retired (#2368, ADR-040).
+# members by the template's rule; gate-aggregator is retired (#2368, ADR-069).
 #
 # Why: gate-aggregator was a stage whose only job was to combine the other
 # members' outcomes into one — the engine's job. The loop now ends by its

@@ -5,14 +5,14 @@
 [[ -n "${_ZBUILD_BUILD_CONTEXT_LOADED:-}" ]] && return 0
 _ZBUILD_BUILD_CONTEXT_LOADED=1
 
-# _build_read_acceptance_testfiles <design_records> (ADR-031 / #866)
+# _build_read_acceptance_testfiles <design_records> (ADR-069 / #866)
 # The acceptance tests, one per line: the files in the test folders holding a
 # SPEC's tag (#2508 — design names none). Empty when there are none yet.
 _build_read_acceptance_testfiles() {
     acceptance_list_testfiles "${1:-}" "${ZBUILD_REPO_ROOT:-}"
 }
 
-# _build_read_design_decisions <design_records> (ISSUE-E / #916, ADR-020)
+# _build_read_design_decisions <design_records> (ISSUE-E / #916, ADR-077)
 # Design's decisions (its decision records, #2678), bounded to
 # _BUILD_DESIGN_DECISIONS_MAX_LINES. Empty stdout when there are none.
 _BUILD_DESIGN_DECISIONS_MAX_LINES="${_BUILD_DESIGN_DECISIONS_MAX_LINES:-120}"
@@ -26,7 +26,7 @@ _build_read_design_decisions() {
 # _build_read_prior_review / _build_read_prior_acceptance — RETIRED (#2124).
 # No shipped template wired the feedback edges they read since #1979; what a
 # reviewer or the acceptance gate found reaches build as the engine-collected
-# STAGE SUMMARIES block (ADR-055 §9). The acceptance reader also told build to
+# STAGE SUMMARIES block (ADR-067 §8). The acceptance reader also told build to
 # tag testfiles #2022 forbids it to edit.
 
 # _build_read_tautology_ids — RETIRED (#2022).
@@ -43,7 +43,7 @@ _build_read_design_decisions() {
 # one (#2525: it has no test; build makes the doc say it). A SPEC whose text cannot be
 # resolved emits the bare id, so the prompt degrades to the id-only form rather
 # than dropping a SPEC the gate will still demand coverage for. A done SPEC is
-# left out: the code already does it, so build has nothing to do (#2304, ADR-069 §6).
+# left out: the code already does it, so build has nothing to do (#2304, ADR-069 §4).
 _build_gather_acceptance_specs() {
     local design_rec="${1:-}" sid text blk _p
     [[ -n "$design_rec" && -f "$design_rec" ]] || return 0
@@ -73,14 +73,14 @@ _build_gather_acceptance_specs() {
 # Uses dynamic scoping: reads artifact_dir from the caller's locals; writes
 # _acceptance_testfiles, _acceptance_spec_ids, _design_decisions back into the
 # caller's scope (no `local` on those names here — bash dynamic scope).
-# #2508 (ADR-030 §8): build has no file list — no scope block, no plan files,
+# #2508 (ADR-069 §5): build has no file list — no scope block, no plan files,
 # no grant. It may change any file outside the test folders.
 _build_load_context() {
     # shellcheck disable=SC2154  # artifact_dir injected via dynamic scope from caller
     # #2364: the acceptance contract, found by what it contains.
     local _ctx_design_rec; _ctx_design_rec="$(earlier_acceptance_contract "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
 
-    # ADR-031 (#866): the acceptance tests, for the prompt.
+    # ADR-069 (#866): the acceptance tests, for the prompt.
     _acceptance_testfiles=""
     if [[ -f "$_ctx_design_rec" ]]; then
         _acceptance_testfiles="$(_build_read_acceptance_testfiles "$_ctx_design_rec" 2>/dev/null || true)"
@@ -95,7 +95,7 @@ _build_load_context() {
         _acceptance_spec_ids="$(_build_gather_acceptance_specs "$_ctx_design_rec" 2>/dev/null || true)"
     fi
 
-    # #916 (ADR-020): design's decisions (its decision records, #2678).
+    # #916 (ADR-077): design's decisions (its decision records, #2678).
     _design_decisions=""
     if [[ -f "$_ctx_design_rec" ]]; then
         _design_decisions="$(_build_read_design_decisions "$_ctx_design_rec" 2>/dev/null || true)"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Integration: a second signal during teardown does not cut it short
-# (ADR-054 §7, §11).
+# (ADR-054 §7, ADR-021 §5).
 #
 # Why: `timeout` sends its TERM twice — to the run, then to the run's whole
 # process group — and an operator presses Ctrl-C twice. The first signal starts

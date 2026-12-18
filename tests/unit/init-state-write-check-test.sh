@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests: #1773 — init_state must check its state-file write.
 #
-# The ADR-006 resume contract's origin point is `init_state`. Before #1773 it
+# The ADR-021 resume contract's origin point is `init_state`. Before #1773 it
 # piped jq into atomic_write and checked nothing, then fell through to
 # emit_event (which always returns 0) — so a refused write produced a run with
 # no persisted state, no diagnostic, and rc=0.

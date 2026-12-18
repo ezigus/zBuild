@@ -12,7 +12,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "platform probe: load-time tool-form decisions (ADR-009)"
+print_test_header "platform probe: load-time tool-form decisions (ADR-011)"
 setup_test_env "platform-probe"
 
 # Capture real tool paths before any mock is installed in TEST_TEMP_DIR/bin.
@@ -210,7 +210,7 @@ assert_eq "[DSDEL-1] declare -f zbuild_stat_size exits non-zero (function absent
     "1" "$_dsdel1_rc"
 
 # ─── DSADR-3: zbuild_sed_inplace keeps its original name ─────────────────────
-print_test_section "DSADR-3: zbuild_sed_inplace name is unchanged (ADR-020 unaffected)"
+print_test_section "DSADR-3: zbuild_sed_inplace name is unchanged (ADR-077 unaffected)"
 
 # When — source compat.sh in a fresh subshell after the probe change.
 _dsadr3_rc=$(

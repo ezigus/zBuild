@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/lib/stage-summary.sh — every stage states what it did (#2000).
 #
-# ADR-055 §9 makes this mandatory for every stage-bound plugin, not just the
+# ADR-067 §8 makes this mandatory for every stage-bound plugin, not just the
 # gates #1988 covered. A stage that publishes nothing is indistinguishable from
 # one that had nothing to say, and the pipeline cannot tell those apart — so the
 # second silently absorbs the first. `acceptance-summary.txt` is the worked
@@ -21,7 +21,7 @@ source "${BASH_SOURCE[0]%/*}/item-ids.sh"
 # ─── stage_summary_write <path> <stage> <verdict> <reason> [body] ────────────
 # Writes the gate's summary on EVERY terminal verdict — pass, fail and skip.
 #
-# ADR-055 §9: a summary states what the stage DID, not what went wrong. A gate
+# ADR-067 §8: a summary states what the stage DID, not what went wrong. A gate
 # that passed still did work, and a later stage that cannot see its conclusion
 # must either assume the work never happened or redo it. Writing
 # unconditionally also collapses the ambiguity between "ran and found nothing"
@@ -58,7 +58,7 @@ stage_summary_write() {
 # start of each dispatch (stage_errors_clear; the attempt archive keeps the
 # earlier copy). Fail-open: a diagnostic write never changes a stage's fate.
 # stage_lens_findings_head_v <var> <findings-array-json> <none-words> [body-var]
-# #2476 (ADR-064 §4): a lens's summary line names what it found, or
+# #2476 (ADR-064 §3): a lens's summary line names what it found, or
 # <none-words>. #2611: each finding is said once — one finding is the line and
 # there is no list; several are counted by severity on the line ("found 2
 # findings: 1 high, 1 medium", as the status row says) and the body (when asked

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Tests: core/router/route.sh — redaction by construction is PARALLEL-SAFE
-# (ADR-043 + ADR-039 §3).
+# (ADR-004 + ADR-021 §1).
 #
 # A map's stages (core/pipeline/strategies/map.sh) run
 # concurrently and emit interleaved events to the SHARED run-level event log.
-# Under ADR-043 the router redacts each member's prompt by construction: the
+# Under ADR-004 the router redacts each member's prompt by construction: the
 # per-stage "already redacted?" check (scoped to ZBUILD_CURRENT_STAGE, stamped
 # onto every event) is now a DEDUP guard, not a refusal gate. A member that
 # already redacted (its own redaction.applied is most-recent FOR ITS STAGE)
@@ -22,7 +22,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "router C6 precondition — parallel-group safety (ADR-039 §3, per-stage scoping)"
+print_test_header "router C6 precondition — parallel-group safety (ADR-021 §1, per-stage scoping)"
 
 setup_test_env "router-precondition-parallel"
 

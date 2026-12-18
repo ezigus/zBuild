@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/record-render-test.sh — records drawn for a prompt and for people
-# (#2676, #2677, ADR-077 §9).
+# (#2676, #2677, ADR-067 §4).
 #
 # Why: each stage drew its prompt and its part of the status comment with code
 # of its own. A record's text and fields are stored as written — newlines,
@@ -55,7 +55,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "records drawn for a prompt and for people (#2676, #2677, ADR-077 §9)"
+print_test_header "records drawn for a prompt and for people (#2676, #2677, ADR-067 §4)"
 setup_test_env "record-render"
 # The test stages it writes as, declared as a manifest declares a stage (audit F6).
 zb_test_record_stages clocker:CL:finding dasher:DA:finding fiver:FV:finding hcer:HC:finding proser:PR:finding review_lenses:RL:finding,requirement
@@ -74,7 +74,7 @@ _has() { [[ "$1" == *"$2"* ]] && echo yes || echo no; }
 SV="$T/saved"; mkdir -p "$SV"
 LN="$T/records-lens.json"; IN="$T/records-intake.json"; BU="$T/records-build.json"
 zb_rec_new_v _id "$LN" review_lenses finding RLLOCK $'the lock is not released\non error' \
-    '{"severity":"high","about":"RQTIME-1","fix":"change","quote":"scripts/a.sh | trap \"flock -u 9\" EXIT","score":3,"proven":true}'
+    '{"severity":"high","about":"RQTIME-1","fix":"change","quote":"scripts/a.sh | trap \"flock -u 9\" EXIT","proven":true}'
 zb_rec_new_v _id "$LN" review_lenses finding RLDONE "an old finding"
 zb_rec_move "$LN" review_lenses RLDONE-1 closed
 zb_rec_new_v _id "$IN" intake requirement RQTIME "the run stops at 345 minutes"
@@ -88,7 +88,7 @@ cp "$LN" "$IN" "$BU" "$SV/"
 # ── D1 ───────────────────────────────────────────────────────────────────────
 _m="$(zb_rec_message engine build "RQOPEN-1 RLLOCK-1 RLDONE-1 RQTIME-1" "RLLOCK-1" "$LN" "$IN" "$BU")"
 _p="$(zb_rec_render_prompt "$_m" "$LN" "$IN" "$BU")"; _rc=$?
-_want=$'RQOPEN-1: open — a requirement with a source\nsource: {"part":"Goal","line":3}\n\nRLLOCK-1: open — the lock is not released\n| on error\nseverity: high\nabout: RQTIME-1\nfix: change\nquote: scripts/a.sh | trap "flock -u 9" EXIT\nscore: 3\nproven: true\nanswer from build: fixed (seen open) — released in the trap\n| see a.sh'
+_want=$'RQOPEN-1: open — a requirement with a source\nsource: {"part":"Goal","line":3}\n\nRLLOCK-1: open — the lock is not released\n| on error\nseverity: high\nabout: RQTIME-1\nfix: change\nquote: scripts/a.sh | trap "flock -u 9" EXIT\nproven: true\nanswer from build: fixed (seen open) — released in the trap\n| see a.sh'
 assert_eq "[D1] the open records it carries, in the reply form, in the message's order, each answer below" "0|$_want" "$_rc|$_p"
 assert_eq "[D1] closed records are not shown (a closed finding, a removed requirement)" "no|no" "$(_has "$_p" RLDONE-1)|$(_has "$_p" "RQTIME-1:")"
 
@@ -357,7 +357,7 @@ cp "$DS2" "$SV/"
 assert_eq "[D17] for people, each stage's status, never merged" "yes" \
     "$(_has "$(zb_rec_render_people "$SV" terminal "$DS2" "$BD3" "$TB3")" "$_dq [proposed; status holds by build, holds by test-author]")"
 
-# D18 (review on #2718; ADR-072 §5's caps): a record's answers in a prompt are
+# D18 (review on #2718; ADR-067 §7's caps): a record's answers in a prompt are
 # its latest three, each at most 500 characters, the earlier ones counted.
 RQ4="$T/records-rq4.json"; QA4="$T/records-qa4.json"; _r4=""
 zb_rec_new_v _r4 "$RQ4" intake requirement RQMANY "a requirement answered many times"

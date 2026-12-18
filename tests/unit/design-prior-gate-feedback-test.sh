@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unit (#1219, ADR-045/ADR-046): design splices the prior_gate_feedback payload
+# Unit (#1219, ADR-021/ADR-068): design splices the prior_gate_feedback payload
 # (design-feedback.md, written by the gate-aggregator on a route_design verdict)
 # into its prompt on a route_back REPLAY, so the re-authoring design pass sees the
 # named tautological [change] SPECs. On the FIRST design pass the file is absent
@@ -13,7 +13,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "unit: design prior_gate_feedback splice (#1219, ADR-046)"
+print_test_header "unit: design prior_gate_feedback splice (#1219, ADR-068)"
 setup_test_env "design-prior-gate-feedback-1219"
 
 # shellcheck source=../lib/design-records-fixture.sh
@@ -21,7 +21,7 @@ source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="design-prior-gate-feedback" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=design
 
 # The design call: its prompt is kept beside the artifacts; it writes nothing.

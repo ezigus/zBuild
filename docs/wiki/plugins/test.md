@@ -1,91 +1,53 @@
 # test
 
-The test plugin rsyncs the committed work into a temporary directory and runs the project's full test suite, capturing the exit code and output as pipeline artifacts.
+The test plugin runs a project's test suite on a clean copy of the committed repository and reports each failing test as a finding. It is for pipeline authors who want a stage that checks a change without calling any model.
 
-**Test Stage**
+## How to use
 
-- **Kind:** `tool`
-- **Role:** `tester`
-- **Manifest:** `plugins/tool/test/manifest.yaml`
+Add the stage to a template `flow:`, and the engine calls `test_run <stage> <state_file>` for you. Set `ZBUILD_TEST_CMD` to choose the command to run; it defaults to `npm test`.
 
-## Manifest
-
-```yaml
-id: test
-name: Test Stage
-kind: tool
-# ADR-040 §5: convergence marker. `gate` = mechanical must-pass gate (in the
-# roster-driven gate-aggregator must-pass set). The test-suite verdict is the
-# primary mechanical gate.
-convergence: gate
-version: 0.1.0
-description: |
-  Rsyncs the repo HEAD (which post-#608 contains the committed iter work)
-  into a temporary directory and runs the project test suite. Captures exit
-  code and output; always exits 0 so the pipeline engine reads the verdict
-  from the artifact rather than the plugin exit code. Never invokes
-  route_to_model (T0 tool — no LLM dependency).
-
-  Wave 12-C (#662) removed the historic `git apply diff.patch` step — see
-  ADR-020 amendment §A. diff.patch is now consumed only by the review stage
-  (LLM context) and operators (audit).
-
-hooks:
-  run: test_run
-  cleanup: test_cleanup
-
-requires:
-  core:
-    - event-bus
-    - state
-  plugins: []
-
-provides:
-  role: tester
-  artifact_type: test-results.json
-  schema_version: 1
-
-config:
-  tier_default: T0
-  test_cmd_default: "npm test"
-  # #846/ADR-034: targeted re-run command template ({files} placeholder, set via
-  # ZBUILD_TEST_CMD_TARGETED). Empty default → the stage auto-uses
-  # `scripts/run-tests.sh --files {files}` when the repo has it, else runs full.
-  test_cmd_targeted_default: ""
-
-# Wave 12-C (#662): no declared inputs.
-# Post-#608 + Wave 12-B (#667), the test stage rsyncs the repo HEAD (which
-# already contains the committed iter work) and runs the test suite directly.
-# diff.patch is consumed by the review stage (LLM context) and operators
-# (audit) — not by test. See ADR-020 amendment §A.
-inputs: []
-
-outputs:
-  - id: test_results
-    path: "${artifact_dir}/test-results.json"
-    type: test-results.json
-    required: true
-    # ADR-020 amendment (#507): primary output drives the runner's
-    # stage-complete indicator via the .verdict field.
-    primary: true
-  # ADR-021 amendment (#511 F2): derived markdown summary consumed by the
-  # build stage as cycle feedback. ABSENT when no failures present
-  # (missing == empty semantics); never an empty-but-present file.
-  - id: test_failures_summary
-    path: "${artifact_dir}/test-failures-summary.md"
-    type: markdown
-    required: false
-
-state:
-  persisted: [last_verdict, last_exit_code]
-  reconstructed: []
-
-# ADR-047 §4: capability flag — the orchestrator reads this to prefer the
-# declared artifact's integer field over the generic rc-based failure count.
-capabilities:
-  detailed_failure_count:
-    artifact: test-results.json
-    field: failed
+```bash
+# Run the suite with a custom command
+ZBUILD_TEST_CMD="bash tests/run-all.sh" zbuild run
 ```
 
-_See [[Pipeline-and-Stages]] for how this plugin is dispatched, and [[Writing-Plugins]] for the contract._
+The stage writes `test-output.json` into the run's artifact directory (`ZBUILD_ARTIFACT_DIR`). If that is unset, it uses `artifacts/` beside the state file.
+
+## Reference
+
+| Field | Value |
+|---|---|
+| kind | tool |
+| version | 0.1.0 |
+| tier | T0 (no model calls) |
+| hook prefix | `test_` |
+| entry point | `test_run <stage> <state_file>` |
+| output | `test-output.json`, one finding per failing test |
+
+Environment variables:
+
+- `ZBUILD_TEST_CMD`: the test command. Default `npm test`.
+- `ZBUILD_REPO_ROOT`: the repository to test. Default is the git top level, or the state directory if there is no repository.
+- `ZBUILD_ARTIFACT_DIR`: where `test-output.json` is written.
+
+Behavior:
+
+- Copies the repository as committed into a temporary folder and runs the suite there.
+- Recognizes known test runners' output, and fails safe when it cannot parse it.
+- Strips stage banners, ANSI codes and redaction tags from captured output before truncating it to 10 KB.
+- Checks the run's acceptance contract, and that the assertion files are the ones their author wrote.
+- Finds earlier work by what it contains, never by naming another stage.
+
+## Advanced
+
+_Newcomers can skip this section._
+
+- **No LLM calls.** The plugin never calls `route_to_model` (ADR-027).
+- **Stage I/O ordering.** `stage_io_begin` and `stage_io_end` wrap the test run to keep input-before-action and output-after-action order (ADR-015, #497).
+- **Environment.** The suite runs in a fresh user shell (ADR-058, #671).
+- **Result contract.** The stage writes one outcome from the engine's list through `stage-result.sh` (#2366, ADR-054).
+- **Contract libraries.** The acceptance grammar is read through the contract-reader seam (#963, #2372), so a run that edits the grammar is checked by its own copy. A library that fails to load is recorded.
+- **Framework results.** Lint, coverage and mutation read-outs are opt-in through `framework-result.sh` (ADR-069, #1133).
+- **Cleanup.** `test_cleanup` was retired in #2024 (ADR-054 §7). `teardown(release)` frees the suite's process group, and `teardown(purge)` deletes `<run>/scratch/`. The in-process `RETURN` trap that kills the staging process group remains, because it runs while the stage is alive.
+
+_See docs/DOC-STYLE.md for the full prose standard._

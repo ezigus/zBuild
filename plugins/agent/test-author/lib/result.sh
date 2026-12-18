@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plugins/agent/test-author/lib/result.sh — test-author's result and summary:
 # the test files it owns, each one's hash, and what it did about its findings
-# (ADR-054 §6, #2189, #2186). Split from plugin.sh (#2571: under 500 lines);
+# (ADR-054 §5, #2189, #2186). Split from plugin.sh (#2571: under 500 lines);
 # its callers are there.
 #
 # Sourced library: no set -euo pipefail.
@@ -10,7 +10,7 @@
 _ZBUILD_TEST_AUTHOR_RESULT_LOADED=1
 
 # _ta_write_result <dir> <outcome> <reason> <n_specs>
-# ADR-054 §6 (#2366): one outcome from the engine's list — `pass` when the
+# ADR-054 §5 (#2366): one outcome from the engine's list — `pass` when the
 # author finished, otherwise how it stopped. A router timeout is not a poor
 # authoring pass, it is no authoring pass at all.
 # _ta_spec_files_v <assoc-var> <design> <repo> — acceptance_spec_files_v's map
@@ -83,7 +83,7 @@ _ta_write_result() {
         done < <(acceptance_list_spec_ids "$_design" 2>/dev/null || true)
         for _f in ${_tf_order[@]+"${_tf_order[@]}"}; do _tf_lines+=$'\n'"- ${_f} — ${_tf_specs[$_f]}"; done
     fi
-    # #2476 (ADR-064 §4): a passing try's line names the SPECs it wrote tests
+    # #2476 (ADR-064 §3): a passing try's line names the SPECs it wrote tests
     # for; one that did not pass says why (its findings reach the row).
     local _sum_body="" _sum_head="$r"
     [[ "$o" == pass && -n "$_tf_ids" ]] && _sum_head="tests for ${_tf_ids}"

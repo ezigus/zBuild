@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/design-stage-ids-test.sh — the design stage holds a new design to
 # the ids of the last one that passed and to the issue's words, and tells its
-# model how ids and [done] evidence are written (#2462, ADR-069 §1, §2).
+# model how ids and [done] evidence are written (#2462, ADR-069 §3, §2).
 #
 # Why: design's checks can only keep an id stable if they are shown the last
 # design that passed, and can only refuse an id the issue writes if they are
@@ -17,7 +17,7 @@
 # E6        a finding another stage raised for design is owed an answer: a
 #           reply that leaves it unanswered is asked again, naming it; one
 #           answered stands, and is not owed again while the finding is the same
-#           (ADR-068 §6; #2678: in the record form, the same for every stage)
+#           (ADR-068 §4; #2678: in the record form, the same for every stage)
 # (E1, dropping an id with no REMOVED line, cannot happen: a part is removed
 #  only by a move with its why, the record library's rule, ADR-077.)
 set -uo pipefail
@@ -36,7 +36,7 @@ setup_test_env "design-stage-ids"
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="design-stage-ids" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
-export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 set +e
 

@@ -78,7 +78,7 @@ kind finding initial=open states=open,confirmed,overturned,closed closed=overtur
 move finding open > confirmed
 move finding open,confirmed > overturned
 move finding open,confirmed,overturned > closed
-move finding closed,confirmed > open
+move finding confirmed > open
 field finding check string
 field finding about string holds=id
 field finding fix string holds=kind
@@ -86,11 +86,9 @@ field finding files array
 field finding quote string
 field finding failure string
 field finding severity string
-field finding score number
 field finding proven boolean
 field finding confirm_by string
 field finding source string
-field finding handed_at number
 field finding log string
 field finding type string
 field finding doc string
@@ -209,7 +207,7 @@ _lintwith requirement '.closed = {"x": "removed"}'
 assert_eq "[RL4] closed states that are not a list of words fail the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"requirement: its closed states must be a list of words"* ]] && echo yes || echo no)"
 _lintwith requirement '.closed = "removed"'
 assert_eq "[RL4] one given as text, too" "1|yes" "$_rc|$([[ "$_o" == *"requirement: its closed states must be a list of words"* ]] && echo yes || echo no)"
-# One form for every word of the rules: the one a reply line carries (ADR-077 §8).
+# One form for every word of the rules: the one a reply line carries (ADR-067 §5).
 _lintwith requirement '.initial = ["open"]'
 assert_eq "[RL4] a first state that is not a word fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *'requirement: first state ["open"] is not one of its states'* ]] && echo yes || echo no)"
 _lintwith test '.states += ["in_review"]'

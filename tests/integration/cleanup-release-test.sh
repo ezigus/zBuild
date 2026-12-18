@@ -152,7 +152,7 @@ fi
 
 # ─── SPEC-3: the last per-stage cleanup hook is retired ─────────────────────
 # This used to drive `test_cleanup` directly: scope=release kills the suite's
-# PGID, staging dir untouched. That function is gone (#2024, ADR-062 §3) and
+# PGID, staging dir untouched. That function is gone (#2024, ADR-054 §7) and
 # both halves are engine-owned now — the suite's process group is registered at
 # spawn and freed by teardown(release), and the staging tree sits under
 # `<run>/scratch/` so teardown(purge) removes it as a path.
@@ -168,9 +168,9 @@ print_test_section "SPEC-3: no plugin declares a cleanup hook"
 
 _spec3_hooks="$(grep -rlE '^[[:space:]]*cleanup:' "$REPO_ROOT"/plugins/*/*/manifest.yaml 2>/dev/null || true)"
 if [[ -z "$_spec3_hooks" ]]; then
-    assert_pass "[SPEC-3] zero per-stage cleanup hooks remain (ADR-062 §3)"
+    assert_pass "[SPEC-3] zero per-stage cleanup hooks remain (ADR-054 §7)"
 else
-    assert_fail "[SPEC-3] zero per-stage cleanup hooks remain (ADR-062 §3)" \
+    assert_fail "[SPEC-3] zero per-stage cleanup hooks remain (ADR-054 §7)" \
         "still declared by: $_spec3_hooks"
 fi
 if grep -qE '^test_cleanup\(\)' "$REPO_ROOT/plugins/tool/test/plugin.sh" "$REPO_ROOT"/plugins/tool/test/lib/*.sh; then
@@ -230,7 +230,7 @@ EOF
     fi
     # #1823: the absence must still be RECORDED. With the rc=3 sentinel removed,
     # this event is the ONLY thing distinguishing "no cleanup hook" from "cleanup
-    # ran and succeeded" — dropping it would restore the pre-ADR-056 ambiguity
+    # ran and succeeded" — dropping it would restore the pre-ADR-054 ambiguity
     # that #1828 existed to fix. Asserted here, at teardown's own dispatch, not
     # only in the registry unit test.
     if [[ -f "$_spec4_events" ]] && grep -q '"plugin.cleanup.absent"' "$_spec4_events" 2>/dev/null; then

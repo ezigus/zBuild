@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/intake-unclear-test.sh — intake says what it finds unclear in the
 # issue in the one form, and its own check judges every question it carried
-# (#2571 R3, ADR-070 §1, ADR-069 §12).
+# (#2571 R3, ADR-069 §2, ADR-069 §3).
 #
 # Why: intake paraphrased an unclear requirement silently, so nobody could see
 # which reading the list went on with, and nothing ever asked again whether the

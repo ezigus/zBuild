@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/build-checks-own-output-test.sh — build checks its own change for
-# secrets and goes back to its model with what it finds (#2371, ADR-040, ADR-068).
+# secrets and goes back to its model with what it finds (#2371, ADR-069, ADR-068).
 #
 # Why: a check that reads one stage's output belongs to that stage. The scan
 # that was the secret-scan stage runs inside build, over the change build made.

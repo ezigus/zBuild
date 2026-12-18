@@ -86,7 +86,7 @@ fi
 # NB: the handler itself (_runner_signal_trap) is still nested inside main(), so
 # it cannot be introspected after sourcing. Only _runner_rearm_traps was promoted
 # to top level. That is why this asserts install-site parity rather than calling
-# the handler and observing the ADR-025 sentinel write.
+# the handler and observing the ADR-021 sentinel write.
 _runner_sh="$_RUNNER_MAIN_SRC"
 # The startup installs are the ones INSIDE main(). Anchor past the `main()`
 # definition: a bare `grep -m1` matches _runner_rearm_traps' OWN body first

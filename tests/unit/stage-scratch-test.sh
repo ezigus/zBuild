@@ -4,7 +4,7 @@
 #
 # SPEC-1[change]: the engine resolves one scratch dir per stage inside the job
 #                 folder, stable across cycle iterations and distinct per stage —
-#                 a map's members are stages of their own (ADR-078).
+#                 a map's members are stages of their own (ADR-054).
 # SPEC-3[guard]:  the resolved scratch dir is never under the system TMPDIR.
 #
 # SPEC-3 is a guard with two halves and they are not redundant. The behavioural
@@ -67,7 +67,7 @@ else
 fi
 
 # ── SPEC-1: distinct per map member ─────────────────────────────────────────
-# A map runs the stages it lists at once, each as itself (ADR-078 §5): keyed on
+# A map runs the stages it lists at once, each as itself (ADR-021 §1): keyed on
 # the stage, concurrent members never share one directory.
 _lens_sec="$(stage_scratch_dir "$JOB_DIR" "lens-security")"
 _lens_perf="$(stage_scratch_dir "$JOB_DIR" "lens-performance")"

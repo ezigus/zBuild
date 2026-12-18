@@ -1,23 +1,11 @@
-# config/stages/intake.yaml — the intake stage (ADR-078): what it is, sees and
+# config/stages/intake.yaml — the intake stage (ADR-054): what it is, sees and
 # makes. The code it runs is the intake plugin (runs:).
 id: intake
 runs: intake
-# #2482 (ADR-001): the ids this stage writes start with it.
+# #2482 (ADR-054): the ids this stage writes start with it.
 id_prefix: RQ
-description: |
-  First stage of the delivery loop (audit D2/D3: it runs when something waits
-  on it — the issue's text hydrate kept changed, a finding meant for it, or a
-  requirement it left in rejudge). Takes the issue from hydrate's issue-text
-  records, never from GitHub. Captures the goal, strips synthesized
-  pipeline context (sentinel-based sanitization), reads state/platforms.json
-  for platform-aware scope defaults, and writes state/scope-manifest.md +
-  state/intake.md. For an issue run it writes the issue's requirement list
-  with a model call and checks it with a second (#2445, ADR-070 §1).
-
-  Note on `requires.core: [redaction]`: its requirement-list calls go
-  through the router, which redacts every prompt (ADR-043).
-
-# ADR-071: intake is the first stage that calls a model; it reads the issue it
+description: "Reads the issue's text and writes its requirement list, checked by a second call; a part that reads two ways is a question."
+# ADR-068: intake is the first stage that calls a model; it reads the issue it
 # fetches itself, and takes only what its own run left (#2445).
 takes:
   - topic: ask
@@ -69,7 +57,7 @@ records:
         description: "a listed item that is not a requirement of the issue"
         raise_when: "never: intake's check raises it itself"
         fields: [about, fix]
-      # Audit E: the repository check's (ADR-074), moved here from issue-check.
+      # Audit E: the repository check's (ADR-069), moved here from issue-check.
       already-true:
         description: "the repository already does what the requirement asks"
         raise_when: "never: intake's repository check raises it itself"
@@ -92,22 +80,22 @@ records:
         raise_when: "when the change breaks it"
         fields: [limit, source, tag]
 
-# ADR-017 §12 (#2507): every model call this stage makes, by name, with its
+# ADR-003 §3 (#2507): every model call this stage makes, by name, with its
 # tools in zbuild's words; the provider turns them into its own.
 # Its writing call and words check answer from the issue they are given: no
 # tools (#2448). Its repository check reads the code, git and the ADRs, and
-# changes nothing (audit E, ADR-074).
+# changes nothing (audit E, ADR-069).
 calls:
   main: []
   check: []
   repo: [read-files, read-git]
-# ADR-051 §2: the persona each call runs as — a call that judges work is
+# ADR-054 §8: the persona each call runs as — a call that judges work is
 # not run as the persona that wrote it; the architect knows the repository.
 personas:
   main: product-owner
   check: quality-assurance
   repo: architect
-# Audit E (ADR-017 §12): a call's own tier and limits; the others the stage's.
+# Audit E (ADR-003 §3): a call's own tier and limits; the others the stage's.
 tiers:
   repo: T2
 limits:
@@ -117,7 +105,7 @@ results:
   provides: [scope-manifest]
   reader: lib/reader.sh
 outputs:
-  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # #2754 (ADR-054 §5, ADR-077, ADR-054): the stage's one output file —
   # its verdict first, then its records. Its primary output.
   - id: intake_output
     topic: ask
@@ -134,7 +122,7 @@ outputs:
     type: scope-manifest.md@1
     format: markdown
     required: true
-    # ADR-020 amendment (#507): non-JSON secondary output. Under v2, primary
+    # ADR-077 amendment (#507): non-JSON secondary output. Under v2, primary
     # is intake-output.json; scope_manifest is the downstream-consumed artifact.
   - id: intake_goal
     topic: ask
@@ -143,7 +131,7 @@ outputs:
     type: intake.md@1
     format: markdown
     required: true
-  # ADR-055 §9: this stage's statement of what it DID. required:true —
+  # ADR-067 §8: this stage's statement of what it DID. required:true —
   # written on every terminal verdict, so absence means something went wrong.
   - id: intake_summary
     topic: ask
@@ -156,7 +144,7 @@ outputs:
 
 config:
   tier_default: T1
-  # ADR-017 §11 (#1816): declared so the template override wins. #2445: each
+  # ADR-003 §5 (#1816): declared so the template override wins. #2445: each
   # of intake's two model calls has one turn — it answers from the issue it is
   # given. #2448: and no tools, so it cannot open the code or spend its turn on
   # a tool call.

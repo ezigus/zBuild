@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/design-one-call-test.sh — design makes one model call per run,
 # and a design that fails its checks is run again by the engine, its findings
-# kept for the next try (ADR-068 §8 amended).
+# kept for the next try (ADR-067 §1 amended).
 #
 # Why: #1944 run 38883031887 made 12 design calls in two rounds and wrote
 # nothing. Each call started from scratch with the same prompt, because a call
@@ -26,14 +26,14 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "design makes one call per run (ADR-068 §8)"
+print_test_header "design makes one call per run (ADR-067 §1)"
 setup_test_env "design-one-call"
 
 # shellcheck source=../lib/intake-records-fixture.sh
 source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 export ZBUILD_RUN_ID="design-one-call" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
-export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 set +e
 
@@ -82,7 +82,7 @@ _run
 assert_eq "[D1] one model call, though its design fails a check" "1" "$CALLS"
 assert_eq "[D2] a design that fails its checks is unusable" "unusable" "$OUTCOME"
 assert_contains "[D2] its finding is design's open record" "$FINDINGS" "which existing file calls the new code"
-# #2470 (ADR-055 §9): the summary says where the findings are, never copies them.
+# #2470 (ADR-067 §8): the summary says where the findings are, never copies them.
 assert_contains "[D2] the summary says where the findings are" "$(cat "$_F_ART/design-summary.md" 2>/dev/null)" "The findings are design's open records"
 
 # ── D8 ───────────────────────────────────────────────────────────────────────

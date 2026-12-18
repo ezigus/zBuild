@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/issue-terms-test.sh — an issue's ## Terms section reaches every
-# stage word for word (#2555, ADR-070).
+# stage word for word (#2555, ADR-069).
 #
 # Why: on #1764 run 43772987273 the issue said "that run's progress comment
 # (ADR-064)". Intake's requirement kept "the run's progress comment" and lost
@@ -55,7 +55,7 @@ REPLY=$'RQCLA: open — The run-status comment (ADR-064) names the holder.\nsour
 # the model stubbed.
 _intake_list() {
     ( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR" _INTAKE_PREV_FP="${3:-}"
-      export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs (ADR-078)
+      export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs (ADR-054)
       # shellcheck source=../../plugins/agent/intake/plugin.sh
       source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
       route_to_model() {
@@ -130,7 +130,7 @@ printf '{"schema_version":1}' > "$TEST_TEMP_DIR/ta/state/pipeline-state.json"
 export ZBUILD_RUN_ID=tm6 ZBUILD_STAGE_TRY=1; zb_test_design "$TA" $'DSCLA: proposed — the run-status comment names the holder\ntype: spec\ntag: code\nrequirements: RQCLA-1\nparts: When: a run claims the issue\nparts: Then: the comment names the holder\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
 cp "$REQR" "$TA/intake-output.json"; cp "$IRF" "$TA/intake-output.json"
 ( export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/ta/events.jsonl"
-  export ZBUILD_CURRENT_STAGE=test-author; unset ZBUILD_STAGE_FILE   # as test-author runs (ADR-078)
+  export ZBUILD_CURRENT_STAGE=test-author; unset ZBUILD_STAGE_FILE   # as test-author runs (ADR-054)
   # shellcheck source=../../plugins/agent/test-author/plugin.sh
   source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
   route_to_model_loop() { cp "$2" "$TEST_TEMP_DIR/ta-prompt"; _ROUTE_LOOP_TERMINATED_REASON=done_sentinel; _ROUTE_LOOP_LAST_RESPONSE=LOOP_COMPLETE; return 0; }
@@ -152,7 +152,7 @@ cp "$REQR" "$IN/intake-output.json"   # the run keeps every stage's outputs in o
 cp "${REQR%/*}/hydrate-output.json" "$IN/hydrate-output.json"   # the issue's words, hydrate's (#2680)
 zb_test_stage_index "$S/stage-inputs.json" "hydrate_records=$IN/hydrate-output.json" "intake_result=$IN/intake-output.json" "intake_records=$IN/intake-output.json" "design_records=$IN/design-output.json" "test_results=$IN/test-output.json"
 ( export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_REPO_ROOT="$G"
-  export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)
+  export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-054)
   # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
   source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
   route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/ia-prompt"; printf 'MET: RQCLA-1\nUNASKED: none\n'; }

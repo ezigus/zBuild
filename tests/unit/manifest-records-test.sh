@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/manifest-records-test.sh — a stage says in its own manifest which
-# record kinds it raises and which it is shown (#2677, ADR-077, ADR-001).
+# record kinds it raises and which it is shown (#2677, ADR-077, ADR-054).
 #
 # Why: the engine's rules name no stage (config/records/<kind>.json), so what a
 # stage does with records is said where the stage is: its manifest's
@@ -30,7 +30,7 @@
 #             description or a word missing, a word the kind lacks, a type of a
 #             kind it does not create, a type with no description, raise_when
 #             or fields, and a field its kind lacks
-# M5 [change] (ADR-078 §1) the lint checks a stage file's records: the same
+# M5 [change] (ADR-054 §1) the lint checks a stage file's records: the same
 #             way, its reader a file of the plugin the stage runs
 set -uo pipefail
 
@@ -103,7 +103,7 @@ _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' "$_o
 assert_eq "[M2] a records output not named <name>-output.json fails, named (its saved copy is found by that name)" "1|yes" "$_rc|$(_has "$_o" "s_records is a stage's output file: name it <name>-output.json")"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' "$_out" '    path: "${artifact_dir}/sub/s-output.json"' "$_typ"
 assert_eq "[M2] a records output in a subfolder fails (the saved copy takes the artifact folder's own files)" "1|yes" "$_rc|$(_has "$_o" "s_records is a stage's output file: name it <name>-output.json")"
-# #2754 (ADR-078): a stage file's one output file is named by the stage itself.
+# #2754 (ADR-054): a stage file's one output file is named by the stage itself.
 mkdir -p "$_fx/config/stages"
 printf '%s\n' 'id: t' 'runs: s' 'outputs:' '  - id: t_output' '    path: "${artifact_dir}/other-output.json"' '    type: stage-output.json@1' '    primary: true' > "$_fx/config/stages/t.yaml"
 _lintm 'id: s' 'outputs:' "$_out" "$_pth" "$_typ"

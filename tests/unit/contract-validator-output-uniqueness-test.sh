@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/contract-validator-output-uniqueness-test.sh
-# Wave 12-E (#664) — output-uniqueness check per ADR-020 amendment §D.
+# Wave 12-E (#664) — output-uniqueness check per ADR-077 amendment §D.
 #
 # Two stage manifests both declare `outputs: { id: diff_patch }`. The
 # pre-flight validator must refuse the template with a structured error
@@ -37,7 +37,7 @@ outputs:
     format: text
     path: ${state_dir}/scope-manifest.md
     required: true
-  # ADR-055 §9 (#2000): every stage-bound plugin declares one summary.
+  # ADR-067 §8 (#2000): every stage-bound plugin declares one summary.
   - id: intake_summary
     path: "${artifact_dir}/intake-summary.md"
     type: intake-summary.md@1
@@ -61,7 +61,7 @@ outputs:
     path: ${artifact_dir}/diff.patch
     required: true
     terminal: true
-  # ADR-055 §9 (#2000): every stage-bound plugin declares one summary.
+  # ADR-067 §8 (#2000): every stage-bound plugin declares one summary.
   - id: build_summary
     path: "${artifact_dir}/build-summary.md"
     type: build-summary.md@1
@@ -86,7 +86,7 @@ outputs:
     path: ${artifact_dir}/diff.patch
     required: true
     terminal: true
-  # ADR-055 §9 (#2000): every stage-bound plugin declares one summary.
+  # ADR-067 §8 (#2000): every stage-bound plugin declares one summary.
   - id: extra_build_summary
     path: "${artifact_dir}/extra_build-summary.md"
     type: extra_build-summary.md@1

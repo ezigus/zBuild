@@ -3,7 +3,7 @@
 # output banners.
 #
 # Split from stage-io.sh, which sources it, to keep each file under 500 lines
-# (ADR-076); moved as it was. Sourced library: inherits the caller's shell
+# (ADR-065); moved as it was. Sourced library: inherits the caller's shell
 # options and stage-io.sh's globals.
 
 [[ -n "${_ZBUILD_STAGE_IO_STDOUT_LOADED:-}" ]] && return 0
@@ -267,7 +267,7 @@ _stage_io_to_stdout() {
             printf '\n── output ──\n'
             local _artifact_id
             _artifact_id="$(printf '%s' "$metadata" | jq -r '.artifact // empty' 2>/dev/null || true)"
-            # ADR-018 (#483): symmetric output-side dispatch. When the producer
+            # ADR-027 (#483): symmetric output-side dispatch. When the producer
             # plugin tagged the capture with metadata.artifact (e.g. plan,
             # review), route the output through the renderer registry so the
             # producer's OWN banner shows markdown instead of raw JSON. The

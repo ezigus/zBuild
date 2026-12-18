@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Integration test (#2508, ADR-030 §8): build never touches a file in the test
+# Integration test (#2508, ADR-069 §5): build never touches a file in the test
 # folders, and has no other file list.
 #
 # #1805 run 42556446368: build removed a guard to answer a lens and rewrote

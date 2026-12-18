@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/requirement-status-test.sh — every requirement has one status, read
-# from its tag (#2304, ADR-069 §1).
+# from its tag (#2304, ADR-069 §3).
 #
 # Why: design will tag each requirement `[code]`, `[no-code]` or `[done]`. The
 # parser matched tags with `[a-z]+`, so `SPEC-2[no-code]:` did not look like a
@@ -23,7 +23,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../scripts/lib/acceptance-block.sh
 source "$REPO_ROOT/scripts/lib/acceptance-block.sh"
 
-print_test_header "requirement status — [code], [no-code], [done] (#2304, ADR-069 §1)"
+print_test_header "requirement status — [code], [no-code], [done] (#2304, ADR-069 §3)"
 setup_test_env "requirement-status"
 
 # Design's records (#2678), by design's own reply path. A SPEC with an old tag,

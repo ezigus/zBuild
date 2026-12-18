@@ -17,7 +17,7 @@ _ZBUILD_BUILD_PROMPT_LOADED=1
 # a caller that sources this file alone.
 [[ -n "${_ACCEPTANCE_ID_ERE:-}" ]] \
     || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/acceptance-block.sh" 2>/dev/null || true
-# #2571 (ADR-069 §12): what is unclear to build is the design's.
+# #2571 (ADR-069 §3): what is unclear to build is the design's.
 # shellcheck source=../../../../scripts/lib/unclear.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/unclear.sh"
 # shellcheck source=../../../../scripts/lib/outside-assumptions.sh
@@ -36,11 +36,11 @@ _build_render_task_header() {
 # Emits the INSTRUCTIONS section of the framed prompt — stable loop/sentinel/
 # rules text, identical across tries.
 _build_compose_instructions() {
-    # The persona (ADR-051) reaches the model through the provider, not this
+    # The persona (ADR-054) reaches the model through the provider, not this
     # text: the stage writes only its own job.
     local _framing="Your job is to edit the working tree to make the code do what the
 design's steps below decide. You have Read, Edit, Write, and Bash tools available."
-    # #2629 (ADR-075): what build was handed, in the rule every stage is given.
+    # #2629 (ADR-069): what build was handed, in the rule every stage is given.
     local _trace=""; zb_trace_rule_v _trace "a design step" "a design part"
     cat <<BUILD_PROMPT
 ${_framing}
@@ -180,7 +180,7 @@ BUILD_PROMPT
 
 # _build_compose_limits [repo_root]
 # What build must not do (#2308): the files it may change and its rules. The
-# body places it after everything build judges against. #2508 (ADR-030 §8):
+# body places it after everything build judges against. #2508 (ADR-069 §5):
 # build has no file list — it may change any file outside the test folders and
 # none inside them.
 _build_compose_limits() {
@@ -214,7 +214,7 @@ BUILD_LIMITS
 # #2308: build's own three parts — what it owns (the instructions), what it
 # judges against (the task, the design, the acceptance tests), and what it must
 # not do — written to <output_file>. Earlier stages' outputs are not composed
-# here: they reach build under the engine's Previous work (ADR-067 §8). The
+# here: they reach build under the engine's Previous work (ADR-067 §2). The
 # task header is not part of the prompt: a banner saying "iter N/M" told the
 # model a different thing from the loop it was in.
 _build_compose_prompt_body() {
@@ -276,7 +276,7 @@ _build_compose_prompt_body() {
                 _stext=""
                 [[ "$_sline" == *$'\t'* ]] && _stext="${_sline#*$'\t'}"
                 if [[ "$_stext" == *$'\t'doc ]]; then
-                    # #2525 (ADR-069 §6): a doc has no test.
+                    # #2525 (ADR-069 §4): a doc has no test.
                     printf -- '- %s %s\n' "$(_bp_spec_tag "$_sid")" "${_stext%$'\t'doc}"
                     printf -- '  → a doc change: make the doc say this; no test checks it\n'
                 elif [[ -n "$_stext" ]]; then
@@ -290,7 +290,7 @@ _build_compose_prompt_body() {
         printf '\n## What you must not do\n'
         if [[ -n "$_acceptance_testfiles" ]]; then
             # #2163: a fact about THIS stage's permissions — never a claim about
-            # who else does what (ADR-061: stages do not name stages).
+            # who else does what (ADR-068: stages do not name stages).
             printf 'The acceptance testfiles listed above are read-only for this stage, as is every file in the test folders: a change to them is put back. They are the contract you implement against, written before your implementation existed. When an assertion fails, fix your code. If it fails the same way with your change set aside, the test is wrong: answer as "When a test is wrong" says, and do not edit it. You MUST NOT weaken, delete, retag or re-author any assertion.\n\n'
         fi
         [[ -n "$_limits" ]] && printf '%s\n' "$_limits"

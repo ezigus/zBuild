@@ -1,10 +1,10 @@
-# config/stages/build.yaml — the build stage (ADR-078): what it is, sees and
+# config/stages/build.yaml — the build stage (ADR-054): what it is, sees and
 # makes. The code it runs is the build plugin (runs:).
 id: build
 runs: build
-# #2482 (ADR-001): the ids this stage writes start with it.
+# #2482 (ADR-054): the ids this stage writes start with it.
 id_prefix: BU
-# ADR-071: the topics of earlier stages' output its prompt's Previous work holds.
+# ADR-068: the topics of earlier stages' output its prompt's Previous work holds.
 takes:
   - topic: ask
     for: "the design to build"
@@ -12,12 +12,7 @@ takes:
     for: "the tests the change must pass, and how they ran"
   - topic: change
     for: "the change made so far"
-description: |
-  Build stage agent. Reads the plan.json artifact produced by the plan stage
-  and invokes the LLM (T2) to produce a diff.patch and build-output.json.
-  The diff.patch is NEVER applied inside this plugin — it is written as an
-  artifact for the downstream test stage to validate and apply.
-
+description: "Changes the code: carries out each design step and answers each finding meant for it."
 # #2677 (ADR-077, decided 2026-12-04): shown the findings other stages keep
 # as records (test's failing checks), each answered by id until this stage
 # moves to records itself.
@@ -64,24 +59,24 @@ records:
 
 config:
   tier_default: T2
-  # ADR-017 §11 (#1816): build's own budget, previously written only in the
+  # ADR-003 §5 (#1816): build's own budget, previously written only in the
   # template. `max_turns: 0` omits --max-turns — the call is bounded by its
   # time, not by turn. Each try is one model call (#2439); a build that times
-  # out is run again by the engine (ADR-054 §6a: `timed_out` → retry, the
+  # out is run again by the engine (ADR-021 §4: `timed_out` → retry, the
   # template's `retry:`, else 1), continuing from its saved work, while each
   # try changes its outputs.
   router:
     timeout_s: 900
     max_turns: 0
 
-# ADR-017 §12 (#2507): every model call this stage makes, by name, with its
+# ADR-003 §3 (#2507): every model call this stage makes, by name, with its
 # tools in zbuild's words; the provider turns them into its own.
 calls:
   main: [read-files, edit-files, run-commands, web-search, subagents, todo-list]
   # #2565: a second call says whether each line build quoted for a design step
   # does what the step says. It reads, and changes nothing.
   check: [read-files, read-git]
-# ADR-051 §2: the persona each call runs as — a call that judges work is
+# ADR-054 §8: the persona each call runs as — a call that judges work is
 # not run as the persona that wrote it.
 personas:
   main: developer
@@ -98,7 +93,7 @@ outputs:
     type: diff.patch@1
     format: patch
     required: true
-  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # #2754 (ADR-054 §5, ADR-077, ADR-054): the stage's one output file —
   # its verdict first, then its records. Its primary output.
   - id: build_output
     topic: change

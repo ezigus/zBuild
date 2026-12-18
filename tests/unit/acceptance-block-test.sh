@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests: scripts/lib/acceptance-block.sh — the readers of design's acceptance
-# contract (ADR-031 / issue #864; #2678: design's records, read by their fields).
-# #2508 (ADR-069 §11): design names no files: a SPEC's test files are the
+# contract (ADR-069 / issue #864; #2678: design's records, read by their fields).
+# #2508 (ADR-069 §3): design names no files: a SPEC's test files are the
 # test-folder files holding its tag (TC-14, TC-17).
 # (TC-2 to TC-5, the markdown block's extraction: design's records are read by
 #  their fields, so there is no block to extract, malform or mix with another.)
@@ -19,7 +19,7 @@ source "$REPO_ROOT/scripts/lib/acceptance-block.sh"
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 
-print_test_header "acceptance contract readers (ADR-031, #2678)"
+print_test_header "acceptance contract readers (ADR-069, #2678)"
 
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT

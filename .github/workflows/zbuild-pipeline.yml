@@ -51,7 +51,7 @@ on:
       claim_left:
         description: "yes when the run took zbuild:claimed and never released it (#2589); no otherwise"
         value: ${{ jobs.pipeline.outputs.claim_left }}
-      # #2330 (ADR-068 §8): what is still open when the run ends, in plain
+      # #2330 (ADR-067 §1): what is still open when the run ends, in plain
       # words, and why it ended — so the completion comment names each item.
       open_items:
         description: "each open item and what would settle it (markdown list); empty when none"
@@ -162,7 +162,7 @@ jobs:
             exit 1
           fi
 
-      - name: Fetch prior work + state branches (ADR-050 #1581)
+      - name: Fetch prior work + state branches (ADR-021 #1581)
         # Prior-work reuse: a fresh runner's shallow checkout has neither the
         # issue's WORK branch (zbuild/issue-N-ci). Fetch it into a remote-tracking
         # ref so intake can ADOPT it (its gate checks refs/remotes/origin/…).
@@ -300,7 +300,7 @@ jobs:
           # pipeline-owned branch (zbuild/issue-N-ci) that each run regenerates.
           # Last-writer-wins is the intended behavior here — the current run's
           # work is always what we want on origin (#947 CI-7 fix).
-          # ADR-050 (#1581): push the STATE branch (durable prior-run artifacts:
+          # ADR-021 (#1581): push the STATE branch (durable prior-run artifacts:
           # design.md/plan.json/etc.) pass OR fail, so completed-stage work
           # survives the torn-down runner and the next run restores it. This
           # branch is never merged into the work branch or main (it's a sibling),
@@ -319,7 +319,7 @@ jobs:
           # This block used to push the state branch itself, which made two
           # implementations of one operation: this one gated on an issue number,
           # and the stage's, which resolves identity through zbuild_run_key and so
-          # also covers `--goal` runs. ADR-050 §7 settled it — the push belongs to
+          # also covers `--goal` runs. ADR-021 §7 settled it — the push belongs to
           # the pipeline — and this copy was simply never deleted.
           #
           # The one case the stage cannot cover is a SIGKILL or job timeout before
@@ -596,7 +596,7 @@ jobs:
           fi
 
       - name: Mask the job's token in the state dir
-        # #2588 (ADR-050): nothing uploaded carries the job's token. A test that
+        # #2588 (ADR-021): nothing uploaded carries the job's token. A test that
         # printed it (#2532 run 45102665787) would otherwise ship it in the
         # artifact below. The same masking runs before every state-branch push.
         if: always()
@@ -620,7 +620,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: "pipeline-artifacts-issue-${{ inputs.issue_number }}-${{ github.run_id }}"
-          # ADR-058 §3 (#1918): everything under the state dir EXCEPT scratch.
+          # ADR-058 §2 (#1918): everything under the state dir EXCEPT scratch.
           # The engine now redirects TMPDIR into <state_dir>/scratch/<stage>, so
           # the whole run's throwaway working set — the test stage's rsync'd
           # staging tree, every router mktemp, and the model's own temp writes —

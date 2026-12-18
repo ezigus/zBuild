@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The one place a timeout bound is resolved (#1752, ADR-036 amendment 2026-10-09).
+# The one place a timeout bound is resolved (#1752, ADR-069 amendment 2026-10-09).
 # Every timeout bound in core/, scripts/ and plugins/ is built here; a bare
 # `timeout` call or a hand-written probe elsewhere fails scripts/lib/lint-bare-timeout.sh.
 #
@@ -19,7 +19,7 @@ _ZBUILD_TIMEOUT_CMD_LOADED=1
 # command: `<bin> [-k <grace>] <timeout_s>`. Empty when neither gtimeout nor
 # timeout exists — the caller then runs its command UNBOUNDED, never skips it.
 # Always returns 0. rc of the bounded command is untouched: 124 = timed out,
-# 137 = killed (ADR-021 R2, ADR-036 "a signal is not a timeout").
+# 137 = killed (ADR-021 R2, ADR-069 "a signal is not a timeout").
 #
 # kill_grace: the `-k` grace in seconds; omitted → ZBUILD_NEGCTL_KILL_GRACE
 # (default 10), the acceptance gates' contract. `none` → TERM-only, no `-k`
@@ -62,7 +62,7 @@ _acceptance_timeout_prefix() {
     return 0
 }
 
-# zb_timeout_run <prefix-array-name> <cmd...> — #2563 (ADR-062): <cmd> under the
+# zb_timeout_run <prefix-array-name> <cmd...> — #2563 (ADR-059): <cmd> under the
 # timeout prefix held in <prefix-array-name> (empty: no timeout), in a process
 # group of its own (set -m, #2056), and that group KILLed once it returns — not
 # every `timeout` signals more than its direct child (Ubuntu 26.04's does not),

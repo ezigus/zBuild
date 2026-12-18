@@ -25,12 +25,12 @@ _ZB_RU_ITEM='^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+(.*)$'
 _ZB_RU_KEY_ONLY='^[[:space:]>*_`]*([A-Z][A-Z0-9_-]*):[[:space:]*_`]*$'
 
 # zb_reply_plain_v <var> <text> — <text> with its formatting and spacing aside
-# (#2474, ADR-072 §3): no `*` or backticks, no underscore that is not inside a
+# (#2474, ADR-067 §6): no `*` or backticks, no underscore that is not inside a
 # word (done_wrong keeps its own), and tabs and runs of spaces as one space.
 zb_reply_plain_v() {
     local -n _rp="$1"
     local _rp_t="${2//[*\`]/}" _rp_o="" _rp_p=" " _rp_n _rp_i
-    # #2655 (ADR-072 §3): split at each _ once, never indexing the text by
+    # #2655 (ADR-067 §6): split at each _ once, never indexing the text by
     # character (in a UTF-8 locale each index walks the text from its start).
     if [[ "$_rp_t" == *_* ]]; then
         local -a _rp_s=(); IFS=_ read -r -d '' -a _rp_s <<< "$_rp_t" || true
@@ -48,13 +48,13 @@ zb_reply_plain_v() {
 }
 
 # judge_reply_line_v <var> <line> — one line of a judge's reply as every reader
-# reads it (#2474, ADR-072 §3). Its structure — the id, the part and the word —
+# reads it (#2474, ADR-067 §6). Its structure — the id, the part and the word —
 # is read with formatting and spacing aside: bold, italics, code marks, a list
 # bullet or number, a quote or heading mark, a table's borders and cells. WHY:,
 # ACCEPTED IF: and QUOTE: are the separators, written back in that order as
 # " | WHY: ", " | ACCEPTED IF: " and " | QUOTE: " whatever order they came in;
 # what follows each is kept as written, without the marks around it. #2569
-# (ADR-072 §3): ACCEPTED IF is every check's word for what would be accepted;
+# (ADR-067 §6): ACCEPTED IF is every check's word for what would be accepted;
 # an old INSTEAD: is read as it. A label in capitals is read anywhere; one in
 # any other case ("Accepted if:") only after a `|`, so a word in a WHY is never
 # taken for one. After the QUOTE, only a label after a `|` ends it: a QUOTE is
@@ -150,7 +150,7 @@ _judge_reply_trim_v() {
     else _jrt="${_jrt_s%"${_jrt_s##*[![:space:]|*]}"}"; fi
 }
 
-# #2609 (ADR-072 §3): the one answer form — a head line (`UNMET: <id>`,
+# #2609 (ADR-067 §6): the one answer form — a head line (`UNMET: <id>`,
 # `step 4: done`), then one field a line: `why:`, `accepted if:`, `quote:`,
 # `note:` (and design's `doc:`, `before:`, `work:`). Each quote is alone on its line, so the model's words cannot reach
 # it. A field line, its label's marks aside; a line after it carries it on.
@@ -295,7 +295,7 @@ zb_reply_join_v() {
     _zb_reply_blocks_v _zbrj_in "${2:-}"
     while IFS= read -r _zbrj_l || [[ -n "$_zbrj_l" ]]; do
         _zbrj_t="${_zbrj_l#"${_zbrj_l%%[![:space:]]*}"}"; _zbrj_t="${_zbrj_t%"${_zbrj_t##*[![:space:]]}"}"
-        # #2567 (ADR-060): a fence line is a line of its own — nothing joins
+        # #2567 (ADR-077): a fence line is a line of its own — nothing joins
         # it, and it joins nothing — so a reader that tracks blocks (design.md's)
         # still sees them; the lines inside a block join as anywhere else.
         if [[ "$_zbrj_t" == '```'* ]]; then
@@ -335,7 +335,7 @@ zb_reply_join_v() {
 
 # zb_commit_summary_v <var> <reply> — the last COMMIT_SUMMARY: of <reply>'s last 50
 # lines, read whole (zb_reply_join_v) with its list mark, bold or code marks set
-# aside; empty when it has none (#2649, ADR-072 §3: the one reader the router and
+# aside; empty when it has none (#2649, ADR-067 §6: the one reader the router and
 # build both use).
 _ZB_RU_COMMIT_SUMMARY='^[[:space:]>]*(([-*+]|[0-9]+[.)])[[:space:]]+)?([*_`]*)COMMIT_SUMMARY([*_`]*):([*_`]*)[[:space:]]*(.*[^[:space:]])'
 zb_commit_summary_v() {

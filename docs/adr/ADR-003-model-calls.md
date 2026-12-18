@@ -1,0 +1,48 @@
+# ADR-003 — Model calls: tiers, providers, tools and limits
+
+**Status:** Live
+
+Every model call goes through the router (`core/router/`), and no code names a model.
+
+## Decision
+
+### §1 — Models are data
+
+Code names a model only by tier, T0–T4 (T0: no model; T1: micro; T2: standard; T3: heavyweight; T4: experimental, opt-in). `config/models.json` maps each tier to `{provider, family}` (an `id` may pin one exact model), and carries no prices. A stage's tier is its stage file's `config.tier_default`, or a call's own `tiers:` entry; the operator's `ZBUILD_<PLUGIN>_TIER` (named for the plugin the stage runs, so the eight lens stages share `ZBUILD_REVIEW_LENS_TIER`) and the template's tier win over it.
+
+### §2 — Providers
+
+Each provider is a module, `core/router/providers/<provider>.sh`, that resolves a family to the model to ask for, reports each call's cost and the model that answered, and turns zBuild's tool words into its own arguments. The router never knows a provider's model names or prices. For Anthropic a family resolves to its alias, so every run uses the newest model of that family, and the CLI is installed at its latest. `model.outcome` records `model_used`, `cost_usd` and `cli_version` for every call, failed ones included. An unknown cost is never 0: under a spending cap (`ZBUILD_BUDGET_USD`) the router then refuses further calls.
+
+### §3 — Every call is listed, with its tools
+
+A stage file lists every model call its stage makes, by name, with its tools in zBuild's words: `read-files`, `edit-files`, `run-commands`, `read-git`, `read-github`, `web-search`, `subagents`, `todo-list`. A call that lists none has none. The router refuses a call its stage does not list, before the model runs; a word a provider cannot supply refuses the run at start. Every call gets no MCP server.
+
+### §4 — The call's hook guards what the words let through
+
+- `read-git` without `run-commands`: the shell runs only `git diff`, `git log`, `git show` and `git status`, nothing chained or redirected.
+- `read-github`: the shell runs only the engine's wrapper `zbuild-gh-get <endpoint> [jq-filter]`, a GET of GitHub's REST API with no field or header; the model's environment holds no GitHub token, and what the wrapper returns is redacted.
+- `subagents`: a subagent runs on its call's model; one asked for a model is refused.
+- `web-search`: see ADR-004 §4.
+- A refusal says what may run, and is valid JSON whatever the refused command holds.
+
+### §5 — Limits per call
+
+A call's seconds come from the template's `router:` for its stage, then `ZBUILD_ROUTER_TIMEOUT`, then the stage file (`config.router`, or a call's own `limits:` entry), then 300 s; its turns the same way with `ZBUILD_ROUTER_MAX_TURNS`, then 0, which is none. After a stage's call timed out in a loop, its next try's turn limit is raised by half (at most double the first), and that raised limit wins over all of them. One call a try: the router does not retry a call. A call is told its budget in its prompt, from the same values the router enforces; it is told its time is up a minute before it is cut off, and is killed a grace after its limit. A call told its time is up ends `router_timeout`, and is not done.
+
+### §6 — Effort
+
+A call's `effort` is medium unless its stage file says otherwise.
+
+## Why
+
+Model names and prices change faster than code; tools named in zBuild's words let any provider run any stage, and a guard on each call keeps what a model can touch to what its job needs.
+
+## Enforced by
+
+- §1 → `tests/unit/tier-resolve-test.sh`; `tests/unit/call-tier-limits-test.sh` CT1, CT3
+- §2 → `tests/unit/router-provider-modules-test.sh`; `tests/integration/router-loop-emits-model-events-test.sh`; `tests/unit/ci-claude-code-latest-test.sh` [#2639/SPEC-1]
+- §3 → `tests/unit/call-tools-test.sh` C1, C2, C4, C5
+- §4 → `tests/unit/call-hook-test.sh` G3; `tests/unit/read-github-tool-test.sh` RG1, RG2, RG4; `tests/unit/judge-tools-test.sh`
+- §5 → `tests/integration/router-timeout-precedence-e2e-test.sh`; `tests/unit/call-tier-limits-test.sh` CT2, CT4; `tests/unit/route-one-call-per-try-test.sh`; `tests/unit/call-time-up-hook-test.sh`; `tests/unit/route-time-up-not-done-test.sh`
+- §6 → `tests/unit/router-effort-test.sh` E1

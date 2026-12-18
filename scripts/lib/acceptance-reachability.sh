@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# acceptance-reachability.sh — Level-3 of the acceptance-contract gate (ADR-036, #956).
+# acceptance-reachability.sh — Level-3 of the acceptance-contract gate (ADR-069, #956).
 #
 # Reachability check: proves the declared WIRING file is load-bearing in the
 # live production call-path. For each WIRING target:
@@ -11,7 +11,7 @@
 #     load-bearing: REACHABILITY PASS <target>.
 #   - If no test flips: REACHABILITY FAIL inert_wiring <target> — gate hard-fails.
 #
-# Then every other changed code file (ADR-036, 2026-10-11), listed by git, is
+# Then every other changed code file (ADR-069, 2026-10-11), listed by git, is
 # put back the same way: some test must fail without it, or
 # REACHABILITY FAIL untested_change <file> (<file>@<step id> when that step
 # names it, #2575). When the design has steps, a file it names nowhere is
@@ -54,7 +54,7 @@ fi
 
 
 # A timeout leaves the run's true pass/fail unknown → INFRASTRUCTURE, never a
-# flip (ADR-036 #1188): `timeout` exits 124 (TERM sent), 143 (child died of it),
+# flip (ADR-069 #1188): `timeout` exits 124 (TERM sent), 143 (child died of it),
 # 137 when a -k kill-after SIGKILL lands or an external OOM kill (128+9).
 _reachability_is_timeout_rc() { [[ "$1" -eq 124 || "$1" -eq 137 || "$1" -eq 143 ]]; }
 # #2109: 126/127 = the runner could not execute the file at all — pass/fail
@@ -75,11 +75,11 @@ _reachability_run() {
     while IFS= read -r -d '' _tok; do runner+=("$_tok"); done \
         < <(_acceptance_build_run_cmd "$template" "$testfile")
     _acceptance_timeout_prefix "$timeout_s"
-    # #2563 (ADR-062): the run gets its own process group, killed after it
+    # #2563 (ADR-059): the run gets its own process group, killed after it
     # (zb_timeout_run in the _run_once below, which reads this prefix). The
     # prefix is read unguarded, as before: a timeout helper that did not load
     # leaves it unset, and under set -u the check stops there — nothing run is
-    # nothing checked (ADR-036, the gate fails closed; a test is never run
+    # nothing checked (ADR-069, the gate fails closed; a test is never run
     # unbounded).
     local -a _acc_run_tout=()
     if [[ ${#_ACCEPTANCE_TOUT[@]} -gt 0 ]]; then _acc_run_tout=("${_ACCEPTANCE_TOUT[@]}"); fi
@@ -119,7 +119,7 @@ _reachability_strip_comments() {
 }
 
 # _reachability_code_changed <repo_root> <base_sha> <path> — rc 0 when the file
-# changed in more than whole-line comments and blank lines (ADR-036, 2026-10-11:
+# changed in more than whole-line comments and blank lines (ADR-069, 2026-10-11:
 # a mechanical rule, so no stage decides it).
 _reachability_code_changed() {
     local repo="$1" base="$2" path="$3" a b
@@ -175,7 +175,7 @@ _reachability_revert_one() {
     local found_flip=0 saw_timeout=0 saw_harness="" red_at_head="" ran_any=0
     local logfile=""
     if [[ -n "${ZBUILD_NEGCTL_ARTIFACT_DIR:-}" ]]; then
-        # #2611 (ADR-050 §3): in their own folder, which the gate empties first.
+        # #2611 (ADR-021 §7): in their own folder, which the gate empties first.
         mkdir -p "$ZBUILD_NEGCTL_ARTIFACT_DIR/reachability" 2>/dev/null || true
         # sanitize the target path into a flat log filename
         local _safe_target="${target//\//_}"
@@ -268,7 +268,7 @@ _reachability_print() {
 # Two parts, each putting one file back to the merge-base at a time:
 #   1. each file the design names under WIRING: — the change must reach the
 #      program through it (#956);
-#   2. every other changed code file, listed by `git diff` (ADR-036,
+#   2. every other changed code file, listed by `git diff` (ADR-069,
 #      2026-10-11): putting it back must make some test fail. Nothing a stage
 #      writes takes a file out of this list; `WIRING: none` only says part 1
 #      names no file.
@@ -325,7 +325,7 @@ acceptance_reachability_check() {
     fi
 
     # The test files: every SPEC's, found by its tag in the test folders
-    # (#2508, ADR-069 §11).
+    # (#2508, ADR-069 §3).
     local -a testfiles=()
     local tf
     while IFS= read -r tf; do

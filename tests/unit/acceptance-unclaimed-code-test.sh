@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/acceptance-unclaimed-code-test.sh — a change that edits code must
-# have a requirement that says what the code must now do (#2304, ADR-069 §5).
+# have a requirement that says what the code must now do (#2304, ADR-069 §6).
 #
 # Why: a requirement marked "no code" or "already done" is not run against the
 # old code. Without this backstop a change could ship code under those labels
@@ -29,7 +29,7 @@ source "$REPO_ROOT/scripts/lib/acceptance-negctl.sh"
 # shellcheck source=../../core/event-bus/known-types.sh
 source "$REPO_ROOT/core/event-bus/known-types.sh"
 
-print_test_header "a change that edits code needs a [code] requirement (#2304, ADR-069 §5)"
+print_test_header "a change that edits code needs a [code] requirement (#2304, ADR-069 §6)"
 setup_test_env "acceptance-unclaimed-code"
 unset ZBUILD_ISSUE 2>/dev/null || true
 

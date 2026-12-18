@@ -65,7 +65,7 @@ outputs:
   - name: findings
     path: artifacts/intake-findings.json
     type: findings.json
-  # ADR-055 §9 (#2000): required of every stage-bound plugin. The
+  # ADR-067 §8 (#2000): required of every stage-bound plugin. The
   # findings output below stays deliberately unwritten — that is what
   # this fixture is testing.
   - id: intake_summary
@@ -99,7 +99,7 @@ requires:
   core:
     - redaction
 outputs:
-  # ADR-055 §9 (#2000): required of every stage-bound plugin. The
+  # ADR-067 §8 (#2000): required of every stage-bound plugin. The
   # findings output below stays deliberately unwritten — that is what
   # this fixture is testing.
   - id: security-lens_summary
@@ -127,7 +127,7 @@ version: 0.0.1
 hooks:
   run: out_run
 outputs:
-  # ADR-055 §9 (#2000): required of every stage-bound plugin. The
+  # ADR-067 §8 (#2000): required of every stage-bound plugin. The
   # findings output below stays deliberately unwritten — that is what
   # this fixture is testing.
   - id: output_summary
@@ -163,7 +163,7 @@ install_template_overlay "$OVERLAY_REPO" artifact-contract-minimal
 # Runner is expected to fail (non-zero) on contract violation, but the
 # behaviour under test is event emission, not the exit code itself. Tolerate
 # non-zero with `|| true` rather than capturing an unused rc.
-zb_test_end_stages "$A3_PLUGINS"   # release and persist run (ADR-078 §3)
+zb_test_end_stages "$A3_PLUGINS"   # release and persist run (ADR-027 §2)
 ( cd "$OVERLAY_REPO" && ZBUILD_PLUGINS_ROOT="$A3_PLUGINS" \
     ZBUILD_STATE_DIR="$A3_STATE_DIR" \
     ZBUILD_EVENTS_DIR="$A3_EVENTS_DIR" \
@@ -238,7 +238,7 @@ requires:
 provides:
   role: intake
 outputs:
-  # ADR-055 §9 (#2000): required of every stage-bound plugin. The
+  # ADR-067 §8 (#2000): required of every stage-bound plugin. The
   # findings output below stays deliberately unwritten — that is what
   # this fixture is testing.
   - id: intake_summary
@@ -263,7 +263,7 @@ cp "$A3_PLUGINS/tool/output/manifest.yaml"        "$B_PLUGINS/tool/output/"
 cp "$A3_PLUGINS/tool/output/plugin.sh"            "$B_PLUGINS/tool/output/"
 
 # Same as A3 above: assertion is event-based, exit code is not under test.
-zb_test_end_stages "$B_PLUGINS"   # release and persist run (ADR-078 §3)
+zb_test_end_stages "$B_PLUGINS"   # release and persist run (ADR-027 §2)
 ( cd "$OVERLAY_REPO" && ZBUILD_PLUGINS_ROOT="$B_PLUGINS" \
     ZBUILD_STATE_DIR="$B_STATE_DIR" \
     ZBUILD_EVENTS_DIR="$B_EVENTS_DIR" \

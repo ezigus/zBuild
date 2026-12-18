@@ -173,7 +173,7 @@ assert_eq "[SPEC-1] no plugin.result event has empty .kind field" "0" "$empty_ki
 
 # ── SPEC-6: the #1918 write-boundary block is guarded on a non-empty $2 ──────
 # GUARD (#1918). Both calls above pass "" as the state_file — the ad-hoc caller
-# shape. ADR-058 §3's exports are guarded on that argument being non-empty,
+# shape. ADR-058 §2's exports are guarded on that argument being non-empty,
 # because `dirname ""` is "." and an unguarded block would silently point every
 # such dispatch at ./artifacts and ./scratch, relative to whatever CWD the
 # process happened to have. Worse, it would redirect TMPDIR there.
@@ -244,7 +244,7 @@ _ebal_terminal_probe() {
             write_boundary_mark() { return 0; }
             write_boundary_check() { return 1; }
         fi
-        # An ABSOLUTE state_file is required — ADR-058 §3 guards the whole
+        # An ABSOLUTE state_file is required — ADR-058 §2 guards the whole
         # write-boundary block on `[[ "${2:-}" == /* ]]`, so a relative or empty
         # one skips the very arm under test.
         plugin_hook_call "$FIXTURE_DIR" "run" "stage-term" "$TEST_TEMP_DIR/state.json" || true

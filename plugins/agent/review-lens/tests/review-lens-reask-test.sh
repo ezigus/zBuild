@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: a lens whose reply cannot be used is asked again at once, told what was
-# wrong and shown its reply (ADR-060 §6, amended). On #1760 the correctness
+# wrong and shown its reply (ADR-067 §5, amended). On #1760 the correctness
 # lens's reply held five findings and broke on one unescaped quote; nothing
 # asked it again, and its findings were lost.
 #
@@ -12,7 +12,7 @@
 #                unusable, and its result and summary say what was wrong
 #   L3 [change]: a reply of prose is asked again, naming the form
 #   L4 [guard] : a failed model call (time limit, turns, provider) is not asked
-#                again — a lens that does not finish stops the run (ADR-040)
+#                again — a lens that does not finish stops the run (ADR-069)
 #   (L5 retired, #2679: the lens keeps its records, not a file of its replies —
 #    the reply output is gone, decided with the user.)
 #   L6 [guard] : a signal that lands after a call ends is not followed by a
@@ -26,7 +26,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "plugin: review-lens — a reply that cannot be used is asked again (ADR-060 §6)"
+print_test_header "plugin: review-lens — a reply that cannot be used is asked again (ADR-067 §5)"
 setup_test_env "plugin-review-lens-reask"
 
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
@@ -64,7 +64,7 @@ zb_test_change_record "$artifact_dir" core/x.sh core/a.sh > /dev/null
 printf 'diff --git a/core/x.sh b/core/x.sh\n+ new line\n' > "$evidence"
 
 # A reply in the lens's old form, not the record form (one line: replies are a line each).
-BAD='SCORE: 6 FINDING the message "until" is wrong'
+BAD='SEVERITY: high FINDING the message "until" is wrong'
 GOOD='{"score":6,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"new line","file":"core/x.sh","severity":"low","message":"the message \"until\" is wrong","introduced":true}]}'
 
 # ─── L1 ──────────────────────────────────────────────────────────────────────

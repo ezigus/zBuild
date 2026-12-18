@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Integration: acceptance-gate Level-3 reachability check (ADR-036 Level-3, #956).
+# Integration: acceptance-gate Level-3 reachability check (ADR-069 Level-3, #956).
 # Exercises the live acceptance-gate plugin for the reachability gate.
 #
 # [SPEC-5] acceptance-gate Level-3 passes when reverting the declared WIRING file

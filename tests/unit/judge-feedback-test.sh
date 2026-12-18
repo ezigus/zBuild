@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/judge-feedback-test.sh — design and test-author are told exactly
 # which part to fix and where, and the judges answer and keep answers per SPEC
-# (#2470, ADR-073, ADR-072 §3 §4, ADR-067 §8).
+# (#2470, ADR-069, ADR-067 §6 §4, ADR-067 §2).
 #
 # Why: on #1805 run 41845438073 design used its three tries and never reached
 # test-author. Try 1 kept nine old one-line SPECs that only the failing check

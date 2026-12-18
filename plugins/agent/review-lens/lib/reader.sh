@@ -12,7 +12,7 @@ _ZB_REVIEW_LENS_RESULTS_READER_LOADED=1
 declare -F earlier_output_with_text >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/earlier-output.sh"
 
 # Every review lens's records: the records files its lenses write, each under
-# the lens's own name (by: its stage, lens-<lens>; ADR-078), one path a line.
+# the lens's own name (by: its stage, lens-<lens>; ADR-054), one path a line.
 earlier_review_findings() {
     earlier_outputs_with_json '(.output == 1) and ((.by // "") | startswith("lens-")) and ((.records // []) | type == "array")' "$@"
 }

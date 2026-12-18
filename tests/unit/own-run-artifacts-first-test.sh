@@ -3,9 +3,9 @@
 # live file, whichever try or run wrote it, and nothing else (#2252 A, amended).
 #
 # A rerun of an issue continues it: hydrate puts an earlier run's outputs back in
-# their live places (ADR-050, amended; ADR-068 §8). So there is one place to
+# their live places (ADR-021, amended; ADR-067 §1). So there is one place to
 # read. The attempt record is the run's record for people, never an input
-# (ADR-068 §6), and there is no second "restored" area to fall back to.
+# (ADR-068 §4), and there is no second "restored" area to fall back to.
 #
 # O1 [guard]  the index never reads the attempt record
 # O2 [guard]  live present → live

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Integration test (#846 / ADR-034): the REAL build_test_cycle + REAL test plugin
+# Integration test (#846 / ADR-069): the REAL build_test_cycle + REAL test plugin
 # engage targeted re-run end to end. The unit tests cover the pieces
 # (_test_run_inner run_mode=targeted+full); this proves they CONNECT — i.e.
 # _cycle_apply_feedback actually exports the red-set to the real test stage, the
@@ -70,7 +70,7 @@ printf '{"schema_version":1,"status":"in_progress"}' > "$ZBUILD_STATE_FILE"
 
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=test
 # shellcheck disable=SC1090
 source "$REPO_ROOT/core/pipeline/template.sh"

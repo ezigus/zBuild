@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/intake-records-test.sh — intake keeps its requirement list as its
-# own records (#2678 R1, ADR-077 §2 §4, ADR-070 §1).
+# own records (#2678 R1, ADR-077 §2 §4, ADR-069 §2).
 #
 # Why: requirements.json was one more form of its own that later stages read
 # beside the records; #2678 moves each stage to records, each kept in the

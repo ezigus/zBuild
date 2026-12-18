@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: core/pipeline/template.sh — merge_policy parse, validate, export (issue #1049)
-# ADR-037 §4: per-template merge_policy knob (auto_unless_flagged | auto | manual)
+# ADR-069 §9: per-template merge_policy knob (auto_unless_flagged | auto | manual)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

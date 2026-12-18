@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/cut-off-hand-off-test.sh — a stage's notes are a hand-off, and a
-# cut-off call's steps come back to the stage's next try (#2443, ADR-063).
+# cut-off call's steps come back to the stage's next try (#2443, ADR-021).
 #
 # Why: on #1754 (run 41249802310) build's 3 tries were each cut off at 15
 # minutes; each started over, read the same files again, and wrote no notes.

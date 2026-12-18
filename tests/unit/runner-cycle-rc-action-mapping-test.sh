@@ -4,7 +4,7 @@
 # Since #1850 (ADR-054 §4) a loop returns 0 (it converged) or 1 (it did not),
 # and says how it ended on declared channels: `_CYCLE_LAST_OUTCOME`, the
 # reason `_CYCLE_LAST_TERMINATED_REASON`, and — for an abort — the recorded
-# abort word (ADR-025). The runner reads those words; it never reads a number.
+# abort word (ADR-021). The runner reads those words; it never reads a number.
 #
 #   outcome       reason                    abort word        → action, status
 #   converged     converged                                   → continue, complete
@@ -129,7 +129,7 @@ for _i in "${!_cases[@]}"; do
         assert_eq "$_outcome/$_reason → pipeline.aborted names the abort word" "$_word " "$_ab"
     fi
     # #979: two-cycles.yaml (owned fixture) wraps plan as a leaf + design_impact_cycle (design+impact)
-    # and review inside the outer build_review_cycle (ADR-026). The only top-level
+    # and review inside the outer build_review_cycle (ADR-068). The only top-level
     # stage:* unit is intake. Use `intake` as a smoke that stage:* dispatch
     # ran when rc∈{0,1,2,3} (continue path).
     _got_intake="$(jq -r '.stage_statuses.intake // "absent"' "$_state" 2>/dev/null)"
@@ -156,7 +156,7 @@ for _i in "${!_cases[@]}"; do
 done
 
 # [SPEC-3]: rc=8 (blocking_member_failure) → state-file status=failed, not interrupted.
-# ADR-013 specifies blocking_member_failure → HALT; status=failed. This assertion
+# ADR-027 specifies blocking_member_failure → HALT; status=failed. This assertion
 # fails at baseline where the rc=8 catch-all writes status=interrupted.
 # Reuse the rc=8 drive rather than running the pipeline a THIRD time for the
 # same scenario (#1946). Looked up by rc, NOT by a literal index: a hardcoded

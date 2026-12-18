@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/lib/stages-root.sh — where the stage files are (ADR-078):
+# scripts/lib/stages-root.sh — where the stage files are (ADR-054):
 # config/stages, or ZBUILD_STAGES_ROOT; and the run's stages in flow order.
 # Needs nothing else, so any library that reads a stage file can source it.
 #
@@ -41,7 +41,7 @@ zb_manifest_code_dir_v() {
 }
 
 # template_flow_stages_v <array-var> — the run's stages in flow order, each
-# once: a map stands for the stages it lists (ADR-078: a map is a mechanism).
+# once: a map stands for the stages it lists (ADR-054: a map is a mechanism).
 template_flow_stages_v() {
     local -n _tfs="$1"; _tfs=()
     local _tfs_s _tfs_v; local -a _tfs_e=()

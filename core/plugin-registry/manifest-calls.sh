@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/plugin-registry/manifest-calls.sh — every model call a stage makes, by
-# name, with its tools in zbuild's words (#2507, ADR-017 §12).
+# name, with its tools in zbuild's words (#2507, ADR-003 §3).
 #
 #   calls:
 #     main: [read-files, edit-files, run-commands, web-search, subagents, todo-list]
@@ -11,7 +11,7 @@
 #     coverage: quality-assurance
 #
 # `main` is the stage's own call; a check inside the stage names its call with
-# ZBUILD_ROUTE_CALL. `personas:` names the persona each call runs as (ADR-051
+# ZBUILD_ROUTE_CALL. `personas:` names the persona each call runs as (ADR-054
 # §2, §5): a judging call is not run as the persona of the work it judges. A call that lists no words (`[]`) has no tools. The words
 # are zbuild's: each provider module turns them into its own
 # (provider_<name>_tool_args, ADR-003).

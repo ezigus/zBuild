@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: --goal runs get an on-disk identity of their own (#1931, ADR-059 §5).
+# Tests: --goal runs get an on-disk identity of their own (#1931, ADR-059 §1).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

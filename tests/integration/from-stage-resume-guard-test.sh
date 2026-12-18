@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: --from-stage with a leaf target, combined --resume --from-stage, and
-# the R4a guard. (issue #1805, ADR-006)
+# the R4a guard. (issue #1805, ADR-021)
 #
 # DSFSTG-1 [code]: a leaf <s> emits stage.start.
 # DSFSTG-3 [code]: in combined --resume --from-stage <s>, the stages after <s>

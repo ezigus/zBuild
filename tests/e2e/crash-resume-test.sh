@@ -14,7 +14,7 @@ print_test_header "crash-resume — SIGKILL mid-run then zbuild pipeline resume 
 setup_test_env "e2e-crash-resume"
 
 export ZBUILD_TEST_TMP="$TEST_TEMP_DIR"
-# ADR-052 (#1640): the engine acquires a per-run worktree before the first stage,
+# ADR-059 (#1640): the engine acquires a per-run worktree before the first stage,
 # and `git worktree add` cannot work against the mock_git shim below — it exits 0
 # without creating anything, which the acquire post-condition correctly refuses.
 # This test is about crash-safety of the state file, not worktrees, so opt out the
@@ -81,10 +81,10 @@ output_run() { return 0; }
 EOF
 
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
-zb_test_end_stages "$PLUGINS_ROOT"   # release and persist run; each test plugin is a stage (ADR-078)
+zb_test_end_stages "$PLUGINS_ROOT"   # release and persist run; each test plugin is a stage (ADR-054)
 STATE_FILE="$ZBUILD_STATE_DIR/pipeline-state.json"
 
-# ADR-047 §5 (#1282): the runner's resolvability preflight rejects at LOAD any
+# ADR-027 §1 (#1282): the runner's resolvability preflight rejects at LOAD any
 # template leaf with no plugin. This harness registers exactly intake +
 # security-lens + output, so it must drive a template whose flow is those three
 # leaves — the shipped `simple` template needs ~14 plugins and would abort at load

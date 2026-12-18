@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Integration test (#1265, SPEC-1; ADR-030 v4): a PRE-EXISTING untracked stray
+# Integration test (#1265, SPEC-1; ADR-069 v4): a PRE-EXISTING untracked stray
 # (present at intake, NOT created/touched by the build this run) does NOT
 # trigger build.scope.violation, is NOT in build-summary.scope_violations, is
 # not put back (removed), and is not committed as build's. #2508: the stray sits
 # in a test folder, the one place a build-created file would count against
-# build (ADR-030 §8); build's own work is outside the test folders.
+# build (ADR-069 §5); build's own work is outside the test folders.
 #
 # RED at baseline: today `git add -N .` intent-adds the stray → status A → OOS →
 # scope_violation. GREEN after: selective `git add -N` + census skip reading

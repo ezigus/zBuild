@@ -1,40 +1,10 @@
-# config/stages/hydrate.yaml — the hydrate stage (ADR-078): what it is, sees and
+# config/stages/hydrate.yaml — the hydrate stage (ADR-054): what it is, sees and
 # makes. The code it runs is the hydrate plugin (runs:).
 id: hydrate
 runs: hydrate
-# #2482 (ADR-001): the ids this stage writes start with it.
+# #2482 (ADR-054): the ids this stage writes start with it.
 id_prefix: HY
-description: |
-  Puts this issue's earlier outputs, saved on the ADR-050 state branch
-  (zbuild/state/issue-<N>), back in their live places in the run's artifacts
-  folder, so a rerun continues the issue: each is that stage's latest output
-  until the stage writes a newer one. A file the run already has is kept.
-
-  Runs FIRST in the flow, before intake. Not always-run: there is nothing to
-  hydrate at the end of a run.
-
-  Fetches origin's copy of the branch first, so a fresh clone (every CI runner)
-  can restore at all. A LOCAL snapshot still wins on read when both exist — it
-  may carry work an earlier push never delivered, and preferring origin there
-  would lose it.
-
-  Extracts to a staging directory and promotes it atomically, so the area a
-  stage reads is either complete or absent — never half a tree.
-
-  Then adopts the fetched tip as the LOCAL `refs/heads/<branch>`, but only when
-  no local ref exists. A fetch alone writes just the remote-tracking ref, so on
-  a CI runner the snapshot stage finds no parent and roots a new history, and
-  the force-push orphans everything already on origin — the state branch could
-  never accumulate in CI (#1921). Absent-only keeps the invariant above intact.
-
-  Records `data.source` (`local` | `remote`) so a warm start is provable from
-  the result rather than inferred from the absence of a local ref.
-
-  Audit D2/D3 (decided with the user 2026-12-14): it also reads the issue the
-  run is on — refusing a closed one — and keeps each version of its title and
-  body as an issue-text record. No model call. Intake sees issue-text, so a
-  changed text is what wakes it.
-
+description: "Puts this issue's outputs from earlier runs back in place, so a rerun carries on, and reads the issue's text into issue-text records."
 # Audit D2/D3: the issue's texts, each version of its title and body.
 records:
   creates: [issue-text]
@@ -70,7 +40,7 @@ outputs:
     format: text
     required: false
     errors: true
-  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # #2754 (ADR-054 §5, ADR-077, ADR-054): the stage's one output file —
   # its verdict first, then its records. Its primary output.
   - id: hydrate_output
     description: "the issue's title and body, each version an issue-text record split into parts"
@@ -79,7 +49,7 @@ outputs:
     format: json
     required: true
     primary: true
-    # ADR-020: this stage IS in the flow, so its declared output is checked for
+    # ADR-077: this stage IS in the flow, so its declared output is checked for
     # a consumer — unlike release/persist, which are always-run and never in
     # `flow:`. hydrate-output.json is a REPORT: what was restored and from
     # where. Nothing downstream reads it, and nothing should — the restored
@@ -87,7 +57,7 @@ outputs:
     # places, under Previous work, not through this file.
     # Marking it advisory says that, rather than inventing a consumer to
     # satisfy the validator.
-  # ADR-055 §9: this stage's statement of what it DID. required:true —
+  # ADR-067 §8: this stage's statement of what it DID. required:true —
   # written on every terminal verdict, so absence means something went wrong.
   - id: hydrate_summary
     path: "${artifact_dir}/hydrate-summary.md"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/design/lib/reader-steps.sh — design's steps, read from its step records, and
-# whether the design names a changed file (#2575, ADR-036; #2678: design keeps
+# whether the design names a changed file (#2575, ADR-069; #2678: design keeps
 # its design as records, design-records.sh loads them).
 #
 # A step is a design-part record of type step: what to do (its words), the code

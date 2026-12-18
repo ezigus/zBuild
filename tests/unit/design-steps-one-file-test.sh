@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/design-steps-one-file-test.sh — a design step names exactly one
-# file in its areas, as build reads them (#2655 part 1; ADR-073 §5, #2586).
+# file in its areas, as build reads them (#2655 part 1; ADR-069 §3, #2586).
 #
 # Why: design's checks never asked that a step has an area, and counted only
 # commas. A step with a missing or misspelled label passed with no areas, and
@@ -94,7 +94,7 @@ print_test_section "OF5: build reads an area with no trailing / as one file"
 # shellcheck source=../../plugins/agent/build/lib/steps.sh
 source "$REPO_ROOT/plugins/agent/build/lib/steps.sh" 2>/dev/null
 # A path design cannot tell from a new file (newdir) is that one file to build;
-# only an area ending in / is a folder (#2655, ADR-073 §5).
+# only an area ending in / is a folder (#2655, ADR-069 §3).
 _in=0; _build_steps_in_area newdir/a.sh newdir && _in=1
 assert_eq "[OF5] build's quote check: newdir covers no newdir/a.sh" "0" "$_in"
 _in=0; zb_trace_covered newdir/a.sh newdir && _in=1

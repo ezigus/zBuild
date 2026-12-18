@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Integration test: the REAL pr-delivery agent plugin (#756).
 #
-# Exercises plugins/agent/pr-delivery/plugin.sh directly (not a stub) across its
+# Exercises plugins/tool/pr-delivery/plugin.sh directly (not a stub) across its
 # lifecycle hooks, including the pr-open delegation path where the run's state
 # file must be threaded through (the bug that made the pr stage fail at runtime).
 #
-# SPEC coverage (A3-pr migration, ADR-013 amendment pr kind:tool→agent):
+# SPEC coverage (A3-pr migration, ADR-027 amendment pr kind:tool→agent):
 #   [SPEC-1] simple.yaml resolves to its leaf roster with pr as the LAST leaf
 #            (#979: repointed from the retired standard.yaml — the assertion is
 #            "pr is the terminal leaf of the shipped roster", template-agnostic)
-#   [SPEC-2] plugins/agent/pr-delivery/{plugin.sh,manifest.yaml} exist; id=pr-delivery
+#   [SPEC-2] plugins/tool/pr-delivery/{plugin.sh,manifest.yaml} exist; id=pr-delivery
 #   [SPEC-3] dry-run: real plugin writes pr-url.txt + pr-output.json, exits 0
-#   [SPEC-4] a needs_attention review does not block: pr-open opens the PR (ADR-040 §4)
+#   [SPEC-4] a needs_attention review does not block: pr-open opens the PR (ADR-069 §8)
 #   [SPEC-5] delegation: non-dry-run threads the state file to pr-open, which
 #            writes pr-url.txt from the (mocked) gh pr create — locks the
 #            state-file-threading fix that the dogfood shipped broken.
@@ -48,17 +48,17 @@ assert_eq "[SPEC-1] simple.yaml last leaf stage id is pr" \
     "pr" "${_TPL_STAGES[$(( _leaf_count - 1 ))]:-}"
 
 # ─── SPEC-2: the real plugin files exist under the pr-delivery id ────────────
-assert_file_exists "[SPEC-2] plugins/agent/pr-delivery/plugin.sh exists" \
-    "$REPO_ROOT/plugins/agent/pr-delivery/plugin.sh"
-assert_file_exists "[SPEC-2] plugins/agent/pr-delivery/manifest.yaml exists" \
-    "$REPO_ROOT/plugins/agent/pr-delivery/manifest.yaml"
-_pr_id="$(yaml_get "$REPO_ROOT/plugins/agent/pr-delivery/manifest.yaml" "id")"
+assert_file_exists "[SPEC-2] plugins/tool/pr-delivery/plugin.sh exists" \
+    "$REPO_ROOT/plugins/tool/pr-delivery/plugin.sh"
+assert_file_exists "[SPEC-2] plugins/tool/pr-delivery/manifest.yaml exists" \
+    "$REPO_ROOT/plugins/tool/pr-delivery/manifest.yaml"
+_pr_id="$(yaml_get "$REPO_ROOT/plugins/tool/pr-delivery/manifest.yaml" "id")"
 assert_eq "[SPEC-2] manifest id is pr-delivery (no collision with tool/pr-open id:pr)" \
     "pr-delivery" "$_pr_id"
 
 # ─── Source the REAL plugin (resolves its repo root via bootstrap) ───────────
-# shellcheck source=../../plugins/agent/pr-delivery/plugin.sh
-source "$REPO_ROOT/plugins/agent/pr-delivery/plugin.sh"
+# shellcheck source=../../plugins/tool/pr-delivery/plugin.sh
+source "$REPO_ROOT/plugins/tool/pr-delivery/plugin.sh"
 
 # Every run here had a review that flagged nothing: the engine's word (#2368);
 # nothing reads the retired review.json (#2364). SPEC-4 says "flagged".
@@ -110,7 +110,7 @@ MOCK
 chmod +x "$_mockbin/gh" "$_mockbin/git"
 
 # ─── SPEC-4: a flagged review never blocks delivery ───────────────────────────
-# ADR-040 §4 (#1844, Eric 2026-10-03): the review is advisory. A lens flagged by
+# ADR-069 §8 (#1844, Eric 2026-10-03): the review is advisory. A lens flagged by
 # the engine (ZBUILD_STAGE_REQUIRES_MET=yes, #2611) does not refuse delivery;
 # pr-delivery hands over to pr-open, which opens the PR.
 # Runs under the gh/git mocks: unmocked, the real pr-open would create a branch
@@ -165,8 +165,8 @@ fi
 # the reconciled (force-with-lease) push genuinely fails, the distinctive git
 # stderr must reach pr-output.json .reason so a human can see WHY it failed.
 print_test_section "SPEC-6: pr-open surfaces push stderr in pr-output.json"
-# shellcheck source=../../plugins/tool/pr-open/plugin.sh
-source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh"
+# shellcheck source=../../plugins/tool/pr-delivery/lib/open.sh
+source "$REPO_ROOT/plugins/tool/pr-delivery/lib/open.sh"
 _sf6="$TEST_TEMP_DIR/run-s6/pipeline-state.json"
 mkdir -p "$TEST_TEMP_DIR/run-s6/artifacts"
 printf '{"issue":756,"branch":"zbuild/issue-756"}\n' > "$_sf6"
@@ -206,8 +206,8 @@ fi
 # Uses the real pr-delivery plugin with a fake pr-open that writes verdict=blocked.
 print_test_section "#1844/SPEC-8: pr-open blocked verdict → pr-delivery rc=1/error/complete/review_signal_missing"
 _fake8="$TEST_TEMP_DIR/fake-pr-open-s8"
-mkdir -p "$_fake8/plugins/tool/pr-open"
-cat > "$_fake8/plugins/tool/pr-open/plugin.sh" <<'PROMOCK'
+mkdir -p "$_fake8/plugins/tool/pr-delivery/lib"
+cat > "$_fake8/plugins/tool/pr-delivery/lib/open.sh" <<'PROMOCK'
 pr_open_run() {
     local d; d="$(dirname "$2")/artifacts"
     mkdir -p "$d"

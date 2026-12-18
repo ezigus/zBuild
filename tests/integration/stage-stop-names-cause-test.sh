@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Integration: a stage that stops the run is named, with its own reason
-# (#2582; ADR-054 §6, ADR-064 §4, ADR-025, amended 2026-11-21).
+# (#2582; ADR-054 §5, ADR-064 §3, ADR-021, amended 2026-11-21).
 #
 # #1764 run 44910536811: the merge code inside `pr` ended `unavailable` with no
 # model call, and the run said "the model could not be reached".
@@ -105,7 +105,7 @@ _make_stopping_pr_plugin() {
     local dir="$PLUGINS_ROOT/agent/pr" call=":" load=""
     # The router is loaded with the plugin: requires-core checks it is there.
     [[ -n "${3:-}" ]] && { load='source "$ZB_STUB_ROOT/core/router/route.sh"'; call='printf %s "$ZBUILD_RUN_ID" > "$HOME/.zbuild/scope-override-token"; route_to_model T2 ping --skip-precondition >/dev/null 2>&1 || true'; }
-    # The manifest is mock_plugin_factory's: its model call is listed (ADR-017 §12).
+    # The manifest is mock_plugin_factory's: its model call is listed (ADR-003 §3).
     rm -rf "$dir"; mock_plugin_factory pr agent 0 "" >/dev/null
     # A stage that reaches the model declares the router (requires-core.sh).
     [[ -z "${3:-}" ]] || { awk '{ print } /^    - redaction$/ { print "    - router" }' "$dir/manifest.yaml" > "$dir/m" && mv "$dir/m" "$dir/manifest.yaml"; }

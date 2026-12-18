@@ -1,20 +1,10 @@
-# config/stages/test.yaml — the test stage (ADR-078): what it is, sees and
+# config/stages/test.yaml — the test stage (ADR-054): what it is, sees and
 # makes. The code it runs is the test plugin (runs:).
 id: test
 runs: test
-# #2482 (ADR-001): the ids this stage writes start with it.
+# #2482 (ADR-054): the ids this stage writes start with it.
 id_prefix: TE
-description: |
-  Rsyncs the repo HEAD (which post-#608 contains the committed iter work)
-  into a temporary directory and runs the project test suite. Captures exit
-  code and output; always exits 0 so the pipeline engine reads the verdict
-  from the artifact rather than the plugin exit code. Never invokes
-  route_to_model (T0 tool — no LLM dependency).
-
-  Wave 12-C (#662) removed the historic `git apply diff.patch` step — see
-  ADR-020 amendment §A; #2364 removed the guard that refused to run without
-  one. The suite runs on the repo as it stands and needs no patch.
-
+description: "Runs the project's test suite on the change and raises a finding for each failing test."
 # #2677 (ADR-077): the record kinds this stage raises and is shown.
 records:
   creates: [finding]
@@ -74,7 +64,7 @@ config:
     - nothing_checked
   tier_default: T0
   test_cmd_default: "npm test"
-  # #846/ADR-034: targeted re-run command template ({files} placeholder, set via
+  # #846/ADR-069: targeted re-run command template ({files} placeholder, set via
   # ZBUILD_TEST_CMD_TARGETED). Empty default → the stage auto-uses
   # `scripts/run-tests.sh --files {files}` when the repo has it, else runs full.
   test_cmd_targeted_default: ""
@@ -95,7 +85,7 @@ outputs:
     format: text
     required: false
     errors: true
-  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # #2754 (ADR-054 §5, ADR-077, ADR-054): the stage's one output file —
   # its verdict first, then its records. Its primary output.
   - id: test_output
     description: "the suite's outcome: each failing test file and why (failures), its reason naming any of test's checks that failed; its findings are its records; then test's records (#2677, ADR-077): one finding per failing check of the suite, and one per finding of its own checks (an assertion file changed after its tests were written, a test file far slower than the rest); a check that passes again is closed"
@@ -104,13 +94,13 @@ outputs:
     format: json
     required: true
     primary: true
-  # ADR-055 §9 (amended #1988): this stage's SUMMARY. Written on EVERY terminal
+  # ADR-067 §8 (amended #1988): this stage's SUMMARY. Written on EVERY terminal
   # verdict — pass, fail and error — because absence is not a legitimate state:
   # "ran and found nothing" and "published nothing" are different facts. That
   # makes `required: true` the contract, and the existing missing-output
   # machinery enforces it with no new engine code. This REPLACES the older
   # #511 F2 "missing == empty" semantics, under which a passing run left no file.
-  # #2556 (ADR-071 §1): it lists every failing file, whoever's it is, so it
+  # #2556 (ADR-067 §1): it lists every failing file, whoever's it is, so it
   # names no topic; #2677: the findings are test's records.
   - id: test_failures_summary
     description: "the suite's failing assertions, and which of test's checks failed"
@@ -118,7 +108,7 @@ outputs:
     type: test-failures-summary.md@1
     format: markdown
     required: true
-    # #1977: `advisory` says no stage CONSUMES it as an input (ADR-020 #1750);
+    # #1977: `advisory` says no stage CONSUMES it as an input (ADR-077 #1750);
     # `summary` says it is offered as prompt context (#1976). Both hold — the
     # extracted failing assertions are exactly what a re-running build needs.
     summary: true
@@ -153,7 +143,7 @@ outputs:
     format: json
     required: false
   # #2569: one output per thing that must change; a finding more than one
-  # stage can fix is in each (ADR-071 §1), a problem in the pipeline in none.
+  # stage can fix is in each (ADR-067 §1), a problem in the pipeline in none.
   - id: acceptance_detail
     topic: tests
     description: "the acceptance check's detail, per requirement and per file put back"

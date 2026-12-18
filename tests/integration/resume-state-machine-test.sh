@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: core/state/resume.sh — state machine transitions (ADR-006).
+# Tests: core/state/resume.sh — state machine transitions (ADR-021).
 # Validates valid transitions, invalid transitions, and status semantics.
 set -euo pipefail
 
@@ -9,7 +9,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "resume state machine — valid/invalid transitions (ADR-006)"
+print_test_header "resume state machine — valid/invalid transitions (ADR-021)"
 
 setup_test_env "resume-state-machine"
 

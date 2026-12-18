@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/private-paths-test.sh — every stage sees every file except private
-# ones (#2379, ADR-004, ADR-043, ADR-058).
+# ones (#2379, ADR-004, ADR-058).
 #
 # Why: the router wrapped every path outside the run's scope in an out-of-scope
 # marker. That only labelled the path (a model could still read the file), it

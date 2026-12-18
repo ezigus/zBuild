@@ -34,7 +34,7 @@ source "$REPO_ROOT/core/event-bus/event-bus.sh"
 source "$REPO_ROOT/core/pipeline/verdict.sh"
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=test
 STATE_DIR="$TEST_TEMP_DIR/state"
 ART_DIR="$STATE_DIR/artifacts"

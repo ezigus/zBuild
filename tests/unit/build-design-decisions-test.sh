@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unit: build consumes design's DECISIONS (#916 / ADR-020; #2678: design's
+# Unit: build consumes design's DECISIONS (#916 / ADR-077; #2678: design's
 # decision records).
 #
 # Design's "build must do X" directives were silently dropped (the design↔build
@@ -23,7 +23,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "build design-decisions injection (#916 / ADR-020)"
+print_test_header "build design-decisions injection (#916 / ADR-077)"
 setup_test_env "build-design-decisions-916"
 
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
@@ -37,7 +37,7 @@ export _MOCK_ROUTE_CAPTURE="$TEST_TEMP_DIR/route-prompt.txt"
 
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 
 # shellcheck disable=SC2317

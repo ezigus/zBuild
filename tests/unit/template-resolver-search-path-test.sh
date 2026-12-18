@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: core/pipeline/template-resolver.sh — per-repo search path and extends validation
-# ADR-016 (full-replace overlay), issue #653
+# ADR-027 (full-replace overlay), issue #653
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,7 +10,7 @@ RESOLVER_SH="$REPO_ROOT/core/pipeline/template-resolver.sh"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "core/pipeline/template-resolver — search path and extends validation (ADR-016)"
+print_test_header "core/pipeline/template-resolver — search path and extends validation (ADR-027)"
 setup_test_env "template-resolver-search-path"
 
 # Source under test (after setup_test_env so TEST_TEMP_DIR is set)

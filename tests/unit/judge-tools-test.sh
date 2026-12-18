@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/judge-tools-test.sh — a judging call reads the code itself and can
-# change nothing (#2464, ADR-072 §1, ADR-017 §11, ADR-067 §8).
+# change nothing (#2464, ADR-067 §7, ADR-003 §5, ADR-067 §2).
 #
 # Why: on #1805 (runs 41643063636 and 41679237388) every judge but intake ran
 # with every tool — editing, writing, running commands — and write access to
@@ -9,7 +9,7 @@
 #
 # T1–T4 (the judges' tools, and the checks asking for them) moved to
 #    tests/unit/call-tools-test.sh C1–C7 when every call came to list its tools
-#    in its manifest (#2507, ADR-017 §12).
+#    in its manifest (#2507, ADR-003 §3).
 # T5 the rules a judging call is given say what it can do — open and search
 #    files, read git, search the web, start a subagent — and that it changes
 #    nothing; a building call's rules do not

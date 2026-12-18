@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # scripts/lib/stage-requires.sh — a stage runs only when the earlier stages it
-# requires passed (#2611, ADR-068 §3). The template names them (`requires:`,
+# requires passed (#2611, ADR-021 §2). The template names them (`requires:`,
 # template_stage_requires); the runner asks stage_requires_gate before each
 # top-level unit. A stage whose requires were met is told so
 # (ZBUILD_STAGE_REQUIRES_MET=yes): pr-open and merge refuse without it, so a PR
-# never opens on a run that did not pass what its template asks (ADR-001).
+# never opens on a run that did not pass what its template asks (ADR-054).
 #
 # Sourced library: no set -euo pipefail.
 [[ -n "${_ZBUILD_STAGE_REQUIRES_LOADED:-}" ]] && return 0

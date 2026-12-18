@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Unit: scripts/lib/abort-propagation.sh — the ADR-025 abort-propagation
+# Unit: scripts/lib/abort-propagation.sh — the ADR-021 abort-propagation
 # contract, on declared channels (#1850, ADR-054 §4).
 #
 # An abort is RECORDED once, as a word — sigint | sigterm | cycle_abort |
 # llm_unavailable | llm_rate_limited | scope_too_large — in the process
 # (`_ZB_ABORT_REASON`) and in the sentinel file ${ZBUILD_STATE_DIR}/.abort.signal
-# (which crosses subshells and env scrubs, ADR-024). Every helper returns 0 or 1;
+# (which crosses subshells and env scrubs, ADR-058). Every helper returns 0 or 1;
 # no rc carries the reason any more (it used to: 130, 143, 6, 9, 10).
 #
 #   A1 _zbuild_abort <word> records it, in-process and in the sentinel; returns 1
@@ -23,7 +23,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "unit: abort-propagation helpers — the abort is a word, rc is 0/1 (ADR-025, #1850)"
+print_test_header "unit: abort-propagation helpers — the abort is a word, rc is 0/1 (ADR-021, #1850)"
 
 export ZBUILD_STATE_DIR
 ZBUILD_STATE_DIR="$(mktemp -d)"

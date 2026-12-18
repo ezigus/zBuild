@@ -46,7 +46,7 @@ zb_reader_load change; zb_reader_load test; zb_reader_load issue-text
 _test_records_write() {
     local stage="$1" art="$2" out="$3" rec="$2/test-output.json" ops _i
     local own="" fpchk="" slowtimed="" _f; local -a cur=(--arg cur '{}')
-    # Its ids start with the prefix of the stage it writes for (ADR-078).
+    # Its ids start with the prefix of the stage it writes for (ADR-054).
     local _tsf="" _tpx=""; zb_stage_file_of_v _tsf "$stage"; zb_id_prefix_v _tpx "$_tsf"
     # A records file test cannot read as one (a folder, unreadable, empty) is
     # the library's to name: given to the write as it is, which refuses it.

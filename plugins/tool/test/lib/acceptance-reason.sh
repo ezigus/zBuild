@@ -3,7 +3,7 @@
 # operator summary and small helpers, sourced by plugin.sh. No set -euo pipefail.
 
 # _ag_resolve_negctl_timeout <stage_id> — per-test negctl/reachability timeout (s).
-# Precedence (ADR-036 #1188): explicit ZBUILD_NEGCTL_TIMEOUT env > per-stage
+# Precedence (ADR-069 #1188): explicit ZBUILD_NEGCTL_TIMEOUT env > per-stage
 # template `negctl_timeout_s:` > 60s default. Env wins so CI/operators (and the
 # timeout test) can force a value regardless of the template default.
 _ag_resolve_negctl_timeout() {
@@ -19,7 +19,7 @@ _ag_resolve_negctl_timeout() {
 }
 
 # _ag_classify_disposition <failure...> — map this gate's failure classes to the
-# GENERIC member-disposition contract (ADR-021 / ADR-036 §-Disposition) the cycle
+# GENERIC member-disposition contract (ADR-021 / ADR-069 §-Disposition) the cycle
 # engine reads. The engine knows NO acceptance-gate failure vocabulary; it only
 # reads the disposition field this function computes. Precedence (highest wins):
 #   terminal    — ≥1 GENUINE, non-build-fixable violation:
@@ -173,7 +173,7 @@ _ag_build_reason() {
     # #2163: state the finding, never a remedy addressed to another stage.
     # #2269: each clause says what was tried, what happened, and what to change,
     # in words the reader was given — never the name of the check.
-    # #2304 (ADR-069 §5): leads — nothing else matters while code ships with
+    # #2304 (ADR-069 §6): leads — nothing else matters while code ships with
     # no requirement saying what it must do. At most three files are named.
     if [[ ${#unclaimed[@]} -gt 0 ]]; then
         local _uc_names="${unclaimed[0]}" _uc_i
@@ -192,7 +192,7 @@ _ag_build_reason() {
     local _ut _uts=""
     for _ut in $untested; do [[ "$_ut" == *@* ]] && _ut="${_ut%@*} (step ${_ut##*@})"; _uts+="${_uts:+/}$_ut"; done
     [[ -n "$untested" ]] && clauses+=("${_AG_CODE_TEST}${_uts} was put back to its old version on its own and every test still passed, so no test checks what this change does to it — add a test that fails without the change to it")
-    # #2575 (ADR-036): untested, and nothing asks for it — the code's to take
+    # #2575 (ADR-069): untested, and nothing asks for it — the code's to take
     # out or the design's to ask for, never a test's to pin.
     [[ -n "$unasked" ]] && clauses+=("${_AG_CODE}$(_ag_join_ids "$unasked") was put back to its old version on its own and every test still passed, and the design names it nowhere — not in a step, a SPEC, WIRING or its text: nothing asks for this change — take it out, or name what asks for it")
     [[ -n "$nofiles"  ]] && clauses+=("${_AG_TEST}$(_ag_join_ids "$nofiles"): no test file carries a requirement's tag, so putting it back could not be checked")
@@ -211,7 +211,7 @@ _ag_build_reason() {
                 reachability_error:*)         _ir="$_ir ${_i#reachability_error:}" ;;
             esac
         done
-        # ADR-040 (amended 2026-10-31): a run of the change's own test file that
+        # ADR-069 (amended 2026-10-31): a run of the change's own test file that
         # goes past its limit is the change's to fix: say which file, how long
         # the test run measured it, and the limit.
         [[ -n "$_tb" ]] && clauses+=("${_AG_CODE_TEST}$(_ag_join_ids "$_tb"): its test file ran past its time limit on the code from before this change — $(_ag_slow_testfiles spec "$_tb"); a test file this slow cannot be checked: make it, or the code it runs, faster")
@@ -275,7 +275,7 @@ _ag_load_problems() {
 }
 
 # _ag_fail_load <result_file> <problems> — the gate could not load its code:
-# write a failing result that says so (ADR-036 amendment 2026-10-09). `broken`:
+# write a failing result that says so (ADR-069 amendment 2026-10-09). `broken`:
 # the gate could not do its work, whatever the change is.
 _ag_fail_load() {
     local result_file="$1" problems="$2"
@@ -322,7 +322,7 @@ _ag_noop_precondition_unmet() {
 # _ag_emit_operator_summary <stage_id> <verdict_line>... — surface the concise
 # per-check verdict lines (NEGCTL/REACHABILITY PASS/FAIL/…, one per SPEC and per
 # WIRING target) to the operator via this stage's own stage-io stdout channel
-# (ADR-039 file-only-child + summary; ADR-036 §Operator-summary, #1211). The
+# (ADR-021 file-only-child + summary; ADR-069 §Operator-summary, #1211). The
 # nested TESTFILE replay is captured to the negctl/reachability diagnostic logs
 # (off the terminal, #1211); the operator sees ONLY this one-line-per-check
 # readout. io-gated on this stage's destinations so a file-only install stays

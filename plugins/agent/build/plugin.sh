@@ -3,17 +3,10 @@
 # ║  plugins/agent/build — Build stage agent (issues #341, #467)              ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 #
-# Stage: build (ADR-013 T2, ADR-018 Pattern 2 — agent-loop with derived diff)
-# Produces: state/artifacts/diff.patch AND state/artifacts/build-output.json
-#
-# Lifecycle:
-#   build_stage_run         — derive paths, delegate to _build_stage_run_inner
-#   _build_stage_run_inner  — redact → route_to_model_loop → git diff → write
-#   build_stage_cleanup     — no-op (the engine brackets the hook, #1705)
-#
-# CRITICAL: diff.patch is NEVER applied here — it is the working-tree diff
-# left by the agent loop, captured via `git diff HEAD` after the loop returns.
-# The downstream test stage applies and validates it.
+# The build stage's code: one model call a try changes the code, carrying out
+# each design step and answering each finding meant for build; the change is
+# committed. The working tree's diff is also saved as diff.patch, for people;
+# nothing applies it.
 
 [[ -n "${_ZBUILD_BUILD_LOADED:-}" ]] && return 0
 _ZBUILD_BUILD_LOADED=1
@@ -34,7 +27,7 @@ source "$_BUILD_ROOT/core/router/route.sh"
 # unit tests that load only the plugin (not the router) still get it.
 # shellcheck source=../../../core/output/stage-io.sh
 source "$_BUILD_ROOT/core/output/stage-io.sh"
-# ADR-018 (#470): artifact renderer registry for inter-stage markdown.
+# ADR-027 (#470): artifact renderer registry for inter-stage markdown.
 # shellcheck source=../../../scripts/lib/artifact-render.sh
 source "$_BUILD_ROOT/scripts/lib/artifact-render.sh"
 # #506: shared numstat banner formatter (also used by review).
@@ -44,13 +37,13 @@ source "$_BUILD_ROOT/scripts/lib/numstat-format.sh"
 source "$_BUILD_ROOT/scripts/lib/judge.sh"
 # shellcheck source=../../../scripts/lib/prompt-overrides.sh
 source "$_BUILD_ROOT/scripts/lib/prompt-overrides.sh"
-# ADR-031 (#866): acceptance-block extractor for charter injection into prompt.
+# ADR-069 (#866): acceptance-block extractor for charter injection into prompt.
 # shellcheck source=../../../scripts/lib/acceptance-block.sh
 source "$_BUILD_ROOT/scripts/lib/acceptance-block.sh"
 # #721: strip stage-io banners and ANSI from feedback text before LLM prompt.
 # shellcheck source=../../../scripts/lib/test-output-sanitize.sh
 source "$_BUILD_ROOT/scripts/lib/test-output-sanitize.sh"
-# ADR-050 (#1581): unified prior-work seam — read a prior run's build-output.json.
+# ADR-021 (#1581): unified prior-work seam — read a prior run's build-output.json.
 # shellcheck source=../../../scripts/lib/prior-output-reader.sh
 source "$_BUILD_ROOT/scripts/lib/prior-output-reader.sh"
 # #2366: one outcome from the engine's list, through the one writer.
@@ -109,7 +102,7 @@ build_stage_run() {
         stage_summary_write "${ZBUILD_ARTIFACT_DIR:+$ZBUILD_ARTIFACT_DIR/build-summary.md}" "build" "error" \
             "the engine dispatched this stage with no state file, so it could not run" \
             "No work was attempted. This is an engine contract violation, not a fault in the change."
-        # ADR-054 §4b: a v2 result on EVERY exit path, this one included. There is
+        # ADR-054 §4: a v2 result on EVERY exit path, this one included. There is
         # no state dir to derive the artifact dir from, so this is the one path
         # that depends on the engine having exported ZBUILD_ARTIFACT_DIR.
         if [[ -n "${ZBUILD_ARTIFACT_DIR:-}" ]]; then
@@ -123,15 +116,15 @@ build_stage_run() {
 
     local plan_json_path=""
 
-    # ADR-055 §1: the engine resolves input paths and hands them over in this
+    # ADR-067 §1: the engine resolves input paths and hands them over in this
     # index. There is no fallback construction any more (#1825), so its absence
     # is an engine contract violation, not a condition this plugin can recover
     # from — say so here rather than letting the inner arg guard report it as a
     # calling-convention error two frames down.
-    # ADR-054 §4b: it owes a v2 result like every other exit path (#2508: the
+    # ADR-054 §4: it owes a v2 result like every other exit path (#2508: the
     # scope manifest it used to stop on is no longer looked for).
     if [[ -z "${ZBUILD_STAGE_INPUTS:-}" || ! -s "${ZBUILD_STAGE_INPUTS}" ]]; then
-        error "build_stage_run: ZBUILD_STAGE_INPUTS is unset or empty — the engine must resolve and export the input index (ADR-055 §1)"
+        error "build_stage_run: ZBUILD_STAGE_INPUTS is unset or empty — the engine must resolve and export the input index (ADR-067 §1)"
         stage_result_write "$artifacts_dir/build-output.json" broken "missing_stage_inputs" 2>/dev/null || true
         return 1
     fi
@@ -165,7 +158,7 @@ _build_stage_run_inner() {
     : "$scope_manifest"   # #2508: build has no file list; the argument is kept for callers
     if [[ -z "$output_diff_patch" || -z "$output_summary_json" ]]; then
         error "_build_stage_run_inner: requires <scope_manifest> <plan_json_path> <output_diff_patch> <output_summary_json> [artifact_dir]"
-        # ADR-054 §4b: an exit path like any other. Direct unit callers passing
+        # ADR-054 §4: an exit path like any other. Direct unit callers passing
         # nothing get no result: there is nowhere to write it, and inventing a
         # path would be worse.
         if [[ -n "$output_summary_json" ]]; then
@@ -184,18 +177,18 @@ _build_stage_run_inner() {
     local _acceptance_testfiles="" _acceptance_spec_ids="" _design_decisions=""
     _build_load_context
 
-    # ─── Write build prompt (ADR-018 Pattern 2, #571 v2 framing) ─────────────
+    # ─── Write build prompt (ADR-027 Pattern 2, #571 v2 framing) ─────────────
     # Three-section framed structure the LLM sees on every iteration:
     #   1. THE DESIGN'S STEPS — the code work, in order (design's step records)
     #   2. INSTRUCTIONS — loop/sentinel rules (stable across iters)
     #   3. STAGE SUMMARIES — appended by the router from every completed
-    #      stage's declared summary (ADR-055 §9); nothing is read here.
+    #      stage's declared summary (ADR-067 §8); nothing is read here.
     local prompt_input_file="$artifact_dir/build-prompt.txt"
 
-    # #2590 (ADR-073): the steps as build's check knows them — each by its own
+    # #2590 (ADR-069): the steps as build's check knows them — each by its own
     # number (1, 2.1, 2.2 …), from the steps already loaded. The old renderer
     # numbered by position, so a step's parts read as 2, 3, 4 (#2532 run
-    # 45102665787). A plan with no steps falls back to the renderer (ADR-018).
+    # 45102665787). A plan with no steps falls back to the renderer (ADR-027).
     local plan_payload="(the design has no steps)"
     (( ${#_BUILD_STEP_DESC[@]} > 0 )) && _build_steps_list_v plan_payload "$artifact_dir"
 
@@ -217,7 +210,7 @@ _build_stage_run_inner() {
         "$_build_instructions" "$_design_decisions" "$_acceptance_testfiles" \
         "$_acceptance_spec_ids" "$_iter_n" "$(_build_compose_limits "${ZBUILD_REPO_ROOT:-}")"
 
-    # ADR-067 §8: build's three parts and the engine's blocks, in the one
+    # ADR-067 §2: build's three parts and the engine's blocks, in the one
     # prompt order. Build's own latest summary — and every earlier stage's
     # output — reaches it under Previous work; the repository's guidance for
     # build under From the repo.
@@ -228,7 +221,7 @@ _build_stage_run_inner() {
     fi
     printf '%s\n' "$_bp_composed" > "$prompt_input_file"
 
-    # ─── One model call (ADR-018 Pattern 2; #2439: one call per try) ─────────
+    # ─── One model call (ADR-027 Pattern 2; #2439: one call per try) ─────────
     local repo_root="${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
     local tier; tier="$(resolve_tier build "$_BUILD_DIR")" || return 1
     # #2323: before this pass writes anything — a re-dispatch continues the round.
@@ -280,8 +273,8 @@ _build_stage_run_inner() {
     fi
 
     # #612: rc=130 from the router is a SIGINT propagation, not a build failure.
-    # ADR-054 §4b: rc∈{0,1}; write disposition:interrupted so the engine retries
-    # rather than treating the abort as broken. The ADR-025 abort sentinel was
+    # ADR-054 §4: rc∈{0,1}; write disposition:interrupted so the engine retries
+    # rather than treating the abort as broken. The ADR-021 abort sentinel was
     # already written by the router before returning 130.
     if [[ $router_rc -eq 130 ]]; then
         warn "_build_stage_run_inner: route_to_model_loop rc=130 (SIGINT) — writing interrupted summary"
@@ -413,13 +406,13 @@ _build_stage_run_inner() {
         "${_ROUTE_LOOP_ITER_SUMMARIES:-}" \
         "${_ROUTE_LOOP_ITERATIONS:-1}" || true
 
-    # ─── #661 / ADR-020 amendment: cumulative baseline→HEAD rewrite ──────────────
+    # ─── #661 / ADR-077 amendment: cumulative baseline→HEAD rewrite ──────────────
     _build_rewrite_cumulative_diff "$scope_violation" "$artifact_dir" "$repo_root" \
         "$output_diff_patch" "$_diff_failure" || true
 
     # #2124: headed by the verdict actually reached — `pass` here on an
     # `incomplete` run told the next prompt the opposite of build-output.json.
-    # #2476 (ADR-064 §4): the line names what changed; how it got there is below.
+    # #2476 (ADR-064 §3): the line names what changed; how it got there is below.
     local _sum_head; _build_summary_head_v _sum_head "$build_verdict" "$terminated_reason" \
         "$lines_added" "$lines_removed" "$files_changed_json"
     local _sum_ans="" _sum_steps=""

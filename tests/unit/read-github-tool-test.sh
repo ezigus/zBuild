@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/read-github-tool-test.sh — read-github: a judge looks GitHub up,
-# read-only, through one fixed wrapper (#2584 R6; ADR-017 §12, amended
+# read-only, through one fixed wrapper (#2584 R6; ADR-003 §3, amended
 # 2026-11-22).
 #
 # Why: on #1764 the engine claimed issues with a `zbuild:claimed` label that did

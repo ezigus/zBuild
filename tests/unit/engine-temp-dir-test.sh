@@ -3,7 +3,7 @@
 # temporary file" (#2010, deduped in #2017).
 #
 # Engine code used to say `${TMPDIR:-/tmp}` and land in the stage scratch dir,
-# but only because ADR-058 §3 sets `local -x TMPDIR="$_ws_scratch"` at the
+# but only because ADR-058 §2 sets `local -x TMPDIR="$_ws_scratch"` at the
 # dispatch chokepoint. That made every such line correct INSIDE a dispatch and
 # a leak OUTSIDE one, with nothing in the line to tell them apart.
 #

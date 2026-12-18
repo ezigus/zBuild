@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Part of: core/pipeline/runner.sh
 # core/pipeline/runner-units.sh — runner main's steps, each a function of its own (#2743,
-# ADR-076 §5). They run in main's scope and use its locals. Each returns 0
+# ADR-065 §6). They run in main's scope and use its locals. Each returns 0
 # and is called bare, so errexit acts inside it as it did inline; what main
 # does next is in _rn_next. Sourced library: do NOT add set -euo.
 # shellcheck disable=SC2034,SC2154  # main's locals, set and read across its steps
@@ -10,7 +10,7 @@
 _runner_unit_requires() {
     _unit="${_TPL_DISPATCH_UNITS[_ui]}"
     _runner_cardinal=$(( _runner_cardinal + 1 ))
-    # #2611 (ADR-068 §3): a unit runs only when no stage it requires failed
+    # #2611 (ADR-021 §2): a unit runs only when no stage it requires failed
     # (C2); one a later unit requires that failed ends the run now.
     _rq_held=""
     if ! stage_requires_ahead "$state_file" "$_ui"; then _rq_held="$_STAGE_REQUIRES_HELD"
@@ -33,7 +33,7 @@ _runner_unit_requires() {
 # _runner_unit_cycle — a loop unit.
 _runner_unit_cycle() {
     _cyc_id="${_unit#cycle:}"
-    # ADR-006 §3.6 / #1805 (SPEC-1/SPEC-3): resume / from-stage
+    # ADR-021 §6.6 / #1805 (SPEC-1/SPEC-3): resume / from-stage
     # guards for the cycle dispatch unit, mirroring the stage:*
     # arm above. A cycle that did not fail (stage_resume_done,
     # audit D4) is skipped on resume; a cycle that is not the
@@ -148,10 +148,10 @@ _runner_unit_cycle() {
     #               waiting: mark _RUNNER_CYCLE_UNCONVERGED=1.
     #               `on_max: halt` stops (#2241).
     # interrupted → HALT; status=interrupted (config invalid).
-    # failed      → HALT; status=failed. ADR-013: a member that
+    # failed      → HALT; status=failed. ADR-027: a member that
     #               stops the run failed, or the records cannot
     #               be read (audit C1).
-    # aborted     → HALT on the recorded abort word (ADR-025):
+    # aborted     → HALT on the recorded abort word (ADR-021):
     #               sigint/sigterm/cycle_abort → interrupted;
     #               llm_unavailable/llm_rate_limited/scope_too_large
     #               → aborted (#1024, #1052, #2111).
@@ -214,7 +214,7 @@ _runner_unit_cycle() {
         esac
         warn "$(_runner_unconverged_msg "$_cyc_id" "$_rc" "$_CYCLE_LAST_TERMINATED_REASON" "$_RUNNER_CYCLE_UNCONVERGED_ON_MAX")"
     fi
-    # ADR-006 §3.6 (#1805): record cycle completion in stage_statuses so
+    # ADR-021 §6.6 (#1805): record cycle completion in stage_statuses so
     # the resume skip guard (cycle:* arm above) can detect a completed
     # cycle and skip it; cycles do not write stage_statuses themselves.
     if [[ "$_cyc_outcome" == "converged" ]]; then
@@ -233,7 +233,7 @@ _runner_unit_cycle() {
 
 # _runner_unit_map — a map group unit.
 _runner_unit_map() {
-    # issue #1295 (ADR-047 §2): a map group occupies ONE cardinal
+    # issue #1295 (ADR-054 §3): a map group occupies ONE cardinal
     # slot; map_group_run dispatches its elements.
     _mg_id="${_unit#map:}"
     _mg_safe="${_mg_id//-/_}"
@@ -247,7 +247,7 @@ _runner_unit_map() {
     export ZBUILD_CURRENT_STAGE="$_mg_id"
     _render_map_entry "$_mg_id" "$_mg_max" "$_mg_elems_csv"
     # The group's row is its cardinal; each member's is
-    # <cardinal>.<n> (ADR-064 §4).
+    # <cardinal>.<n> (ADR-064 §3).
     export ZBUILD_SEQ_PREFIX="$_runner_cardinal"
     ZBUILD_STAGE_IO_SEQ_LABEL="$_runner_cardinal" \
         eb_emit_event "map.group.start" "group=$_mg_id" 2>/dev/null || true
@@ -305,7 +305,7 @@ _runner_unit_map() {
 # _runner_unit_stage — a stage unit.
 _runner_unit_stage() {
     _ust="${_unit#stage:}"
-    # ADR-006 §3.6 / #1805 (SPEC-1): resume mode — skip a stage
+    # ADR-021 §6.6 / #1805 (SPEC-1): resume mode — skip a stage
     # that did not fail (stage_resume_done, audit D4), as the
     # linear loop below does.
     if $resume_mode && [[ -z "$skip_until_stage" ]]; then
@@ -335,14 +335,14 @@ _runner_unit_stage() {
             _rn_next="continue"; return 0
         fi
     fi
-    # ADR-006 §3.6 / #1805 (SPEC-3): --from-stage — skip leaf
+    # ADR-021 §6.6 / #1805 (SPEC-3): --from-stage — skip leaf
     # stages that precede the named target stage. Mirrors the
     # skip_until_stage guard in the linear-loop path below.
     if [[ -n "$skip_until_stage" && "$_ust" != "$skip_until_stage" ]]; then
         info "Skipping stage: $_ust (awaiting $skip_until_stage)"
         _rn_next="continue"; return 0
     fi
-    # ADR-006 / #1805 (DSFSTG-3): clear skip_until_stage AND resume_mode
+    # ADR-021 / #1805 (DSFSTG-3): clear skip_until_stage AND resume_mode
     # so the resume skip guard does not activate for stages after <s> in
     # combined --resume --from-stage mode.
     [[ -n "$skip_until_stage" ]] && { skip_until_stage=""; resume_mode=false; }
@@ -375,10 +375,10 @@ _runner_unit_stage() {
         _set_pipeline_status "$state_file" "interrupted"
         eb_emit_event "stage.fail" "stage=$_ust" "rc=$_rc" \
             || { _r=$?; warn "eb_emit_event stage.fail failed (rc=$_r, continuing — disk/perm/lock?)"; true; }
-        # #2582 (ADR-054 §6): a stage whose outcome halts the
+        # #2582 (ADR-054 §5): a stage whose outcome halts the
         # run (misconfigured, broken) is named, with its reason.
         # Only in the stage's own words: an engine code (router_…)
-        # keeps the words it had (ADR-068 §8).
+        # keeps the words it had (ADR-067 §1).
         _ust_stop=""
         if [[ "${_CYCLE_DISPATCH_DISPOSITION:-}" == misconfigured || "${_CYCLE_DISPATCH_DISPOSITION:-}" == broken ]] \
            && [[ "${_CYCLE_DISPATCH_REASON:-}" != router_* ]]; then

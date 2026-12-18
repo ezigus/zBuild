@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests: process groups are registered by whoever CREATES them (#2024).
 #
-# ADR-062 §1 had the engine record a stage's process group at dispatch. It could
+# ADR-054 §7 had the engine record a stage's process group at dispatch. It could
 # not: a stage is a bash function call, not a subprocess, so at dispatch there is
 # no group to record. The code took the only pid at hand — `$$` — and wrote
 # zbuild's OWN group. teardown then skips it, correctly, because signalling your

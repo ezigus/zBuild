@@ -20,9 +20,9 @@
 #   SPEC-3 [change]: both bespoke readers are gone
 #   SPEC-4 [change]: both retired wires are gone from both templates, and no
 #                    inert declaration is left behind (the #1865/#1898 lesson)
-#   SPEC-5 [change]: design's self-feedback wire is retired too (ADR-055 §4,
+#   SPEC-5 [change]: design's self-feedback wire is retired too (ADR-067 §1,
 #                    amended 2026-10-12) — design gets its own latest output
-#                    under Previous work (ADR-068 §8), so no template wires any
+#                    under Previous work (ADR-067 §1), so no template wires any
 #                    feedback:
 #   SPEC-6 [guard] : no prompt section still cross-references a heading that no
 #                    longer exists
@@ -157,7 +157,7 @@ for _m in "$REPO_ROOT/config/stages/build.yaml" \
 done
 
 # ─── SPEC-5: no template wires feedback ──────────────────────────────────────
-# Design's own prior design.md reaches it under Previous work (ADR-068 §8), so
+# Design's own prior design.md reaches it under Previous work (ADR-067 §1), so
 # the self-feedback wire went with the others.
 print_test_section "5. no template wires feedback:"
 for _t in simple deployed; do

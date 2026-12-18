@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/lib/abort-propagation.sh — ADR-025 abort-propagation contract (Wave 15-B, #684)
+# scripts/lib/abort-propagation.sh — ADR-021 abort-propagation contract (Wave 15-B, #684)
 #
 # An abort is RECORDED once, as a word, and every dispatcher asks for it at the
 # same two points in its loop (#1850, ADR-054 §4 — no rc carries the reason):
@@ -16,7 +16,7 @@
 #
 # Two channels hold the word: `_ZB_ABORT_REASON` in this process, and the
 # sentinel file ${ZBUILD_STATE_DIR}/.abort.signal, which crosses subshells and
-# `_zbuild_make_fresh_shell` env scrubs (ADR-024) where a variable does not.
+# `_zbuild_make_fresh_shell` env scrubs (ADR-058) where a variable does not.
 # An EMPTY sentinel reads as `sigint` — what arming wrote before it took a word.
 #
 # Sourced library: no `set -euo pipefail` (would mutate caller options).

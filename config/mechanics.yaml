@@ -1,5 +1,5 @@
 # config/mechanics.yaml — machine-readable registry of zBuild engine mechanics.
-# Authoritative roster: docs/wiki/Mechanics.md (ADR-047).
+# Authoritative roster: docs/wiki/Mechanics.md (ADR-054).
 # A→B fallback: if a mechanic is absent from this file, the doc generator
 # derives documentation from its source code (defined_in) directly.
 mechanics:
@@ -55,9 +55,9 @@ mechanics:
     adr: ADR-003
 
   - name: scope-governance
-    summary: Read scope, the security floor, and the test folders build may not change (ADR-030).
+    summary: Read scope, the security floor, and the test folders build may not change (ADR-069).
     defined_in: core/pipeline/contract-validator.sh
-    adr: ADR-030
+    adr: ADR-069
 
   - name: sequence
     summary: Run members in order, each seeing the previous output.
@@ -69,9 +69,9 @@ mechanics:
     adr: ADR-015
 
   - name: state-and-resume
-    summary: Atomic crash-safe state; resume where a run stopped (ADR-006).
+    summary: Atomic crash-safe state; resume where a run stopped (ADR-021).
     defined_in: core/state/resume.sh
-    adr: ADR-006
+    adr: ADR-021
 
   - name: write-boundary
     summary: The five write areas, incl. per-stage scratch and run bookkeeping, and the post-dispatch enforcement sweep (ADR-058).

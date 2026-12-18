@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# plugins/tool/test/plugin.sh — Test Stage plugin (ADR-013, issue #342)
+# plugins/tool/test/plugin.sh — Test Stage plugin (ADR-027, issue #342)
 #
 # Kind: tool  Tier: T0  (NO LLM calls — NEVER call route_to_model)
-# Rsyncs the repo HEAD (which post-#608 contains the committed iter work)
-# into a temp dir, runs the project test suite, and writes test-output.json.
-# Always exits 0; verdict is encoded in the artifact.
-# Wave 12-C (#662) removed the historic `git apply diff.patch` step — see
-# ADR-020 amendment §A; diff.patch is now consumed only by review + audit.
+# Copies the repository as committed into a temporary folder, runs the
+# project's test suite there, and writes test-output.json; each failing test
+# is a finding.
 #
 # Hook prefix: test_  (plugin hooks use <plugin>_<verb> convention)
 # Sourced library: no set -euo pipefail.
@@ -38,14 +36,14 @@ source "$_ZBUILD_TEST_STAGE_DIR/lib/parse.sh"
 # shellcheck source=./lib/findings.sh
 source "$_ZBUILD_TEST_STAGE_DIR/lib/findings.sh"
 # shellcheck source=../../../scripts/lib/env-scrub.sh
-# ADR-024 / #671: fresh-user-shell helper for the eval subshell below.
+# ADR-058 / #671: fresh-user-shell helper for the eval subshell below.
 source "$_ZBUILD_TEST_STAGE_ROOT/scripts/lib/env-scrub.sh"
 # shellcheck source=../../../scripts/lib/test-output-sanitize.sh
 # Wave 15-C / #681: strip stage-io banners + ANSI + redaction-tag wrappers
 # before truncation so the 10KB head-c budget carries signal, not decoration.
 source "$_ZBUILD_TEST_STAGE_ROOT/scripts/lib/test-output-sanitize.sh"
 # shellcheck source=../../../scripts/lib/framework-result.sh
-# ADR-040 / #1133: opt-in shared lint/coverage/mutation read-out helpers.
+# ADR-069 / #1133: opt-in shared lint/coverage/mutation read-out helpers.
 source "$_ZBUILD_TEST_STAGE_ROOT/scripts/lib/framework-result.sh"
 # shellcheck source=../../../scripts/lib/proc-group.sh
 # Shared setsid capability probe + process-group kill (extracted from route.sh).
@@ -102,7 +100,7 @@ test_run() {
     return 0
 }
 
-# test_cleanup was retired in #2024 (ADR-062 §3). Both halves are engine-owned:
+# test_cleanup was retired in #2024 (ADR-054 §7). Both halves are engine-owned:
 # teardown(release) frees the suite's process group from the record registered
 # at spawn, and teardown(purge) deletes `<run>/scratch/` as a path.
 #

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/integration/cycle-member-requires-test.sh — a loop member runs only when
-# the earlier members it requires passed in this round (#2640, ADR-068 §3).
+# the earlier members it requires passed in this round (#2640, ADR-021 §2).
 #
 # Why: on #2534 run 45997137687 test-author wrote nothing in rounds 1 and 2; build
 # ran anyway, added 180 lines with no new test, and the suite passed on the tests
@@ -149,7 +149,7 @@ build_run() {
     stage_result_write "$art/build-output.json" pass "built"
 }
 PLUG
-zb_test_stages "$PLUGINS_ROOT"   # their stage files, from the manifests as they now are (ADR-078)
+zb_test_stages "$PLUGINS_ROOT"   # their stage files, from the manifests as they now are (ADR-054)
 mkdir -p "$_ZB_REPO/.zbuild/templates"
 cat > "$_ZB_REPO/.zbuild/templates/req-loop.yaml" <<'TPL'
 id: req-loop

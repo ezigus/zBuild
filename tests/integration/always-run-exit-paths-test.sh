@@ -145,7 +145,7 @@ assert_eq "[SPEC-7] ...and says how it ended: the engine failed it (audit C4: fa
 export ZBUILD_EVENTS_JSONL="$_ev_main"
 
 # ─── [SPEC-3][change] the SIGINT path ─────────────────────────────────────
-# #1850 (ADR-054 §4, ADR-025): the SIGINT path is the recorded abort word, not
+# #1850 (ADR-054 §4, ADR-021): the SIGINT path is the recorded abort word, not
 # rc=130 — a bare 130 from a stage is just a failed stage now. So the stage
 # does what a Ctrl-C does to the process group: the sentinel is armed (empty =
 # sigint) and the child dies with 130. The run must end on the abort path —

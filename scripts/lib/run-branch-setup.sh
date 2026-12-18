@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/run-branch-setup.sh — the engine sets the run's branch and the
-# commit it started from (#2367, ADR-052, ADR-050 §10).
+# commit it started from (#2367, ADR-059, ADR-021).
 #
 # Plumbing every repository needs, and the engine needs both to save the work.
 # Intake used to decide them and write intake-branch.txt / intake-baseline-ref.txt,

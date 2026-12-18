@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/tests-lens-and-rules-test.sh — a tests lens; the correctness lens
-# keeps logic; the repository's rules in .zbuild/rules.md (#2630; ADR-040,
-# ADR-067 §8).
+# keeps logic; the repository's rules in .zbuild/rules.md (#2630; ADR-069,
+# ADR-067 §2).
 #
 # Why: on #1722 run 45872552515 no lens saw that a test replaced the project's
 # own function with a fake: the correctness lens judged logic and tests at once,
@@ -171,7 +171,7 @@ for _src in "$REPO_ROOT/.zbuild/rules.md" "$LENSES/tests.md"; do
 done
 assert_contains "[#2639/SPEC-4] the rules: what our own code writes is written by it, into a fake" "$_zr" \
     "When code reads back, from any outside service (GitHub, the network, a model, any external program), something our own code wrote there, the test uses a fake and lets our code write it, never a mock reply that holds what the test's author assumed our code writes."
-_a12="$(_flat "$(cat "$REPO_ROOT/docs/adr/ADR-012-test-tiering-and-ci-gating.md")")"
+_a12="$(_flat "$(cat "$REPO_ROOT/docs/adr/ADR-012-tests.md")")"
 assert_contains "[#2639/SPEC-4] ADR-012 defines both words" "$_a12" \
     "a *mock*, which answers with replies written by hand, or a *fake*, a working stand-in that keeps what is written to it"
 assert_contains "[#2639/SPEC-4] ADR-012 states the rule" "$_a12" \

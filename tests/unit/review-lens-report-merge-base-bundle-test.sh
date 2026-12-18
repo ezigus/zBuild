@@ -6,7 +6,7 @@
 # `[[ -s "$evidence" ]]` guard skipped redaction, and route_to_model refused
 # every lens on the C6 precondition.
 #
-# #2507 (ADR-072 §7): the lens is pointed at the change — the commit the branch
+# #2507 (ADR-067 §7): the lens is pointed at the change — the commit the branch
 # started from and the files it changed — not given the diff; these hold the
 # same basis for it.
 #

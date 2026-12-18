@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/integration/call-limits-agree-test.sh — one set of limits per call
-# (#2584 R7; ADR-018, ADR-017, amended 2026-11-22).
+# (#2584 R7; ADR-027, ADR-003, amended 2026-11-22).
 #
 # Why: on #1764 run 44910536811 a lens's prompt said "600 seconds and 20 turns"
 # — its manifest's — while the call ran with 900 seconds and no turn limit, the
@@ -75,7 +75,7 @@ export ZBUILD_CURRENT_STAGE="$_stage"
 plugin_hook_call "$_dir" run "$_stage" "$_state" >/dev/null 2>&1
 DRV
 # The probe plugin: the real plugin's code under the stage's own file (its
-# router block and calls, ADR-078), and a run hook that does what every model-calling stage does — its tier,
+# router block and calls, ADR-054), and a run hook that does what every model-calling stage does — its tier,
 # its prompt composed with the engine's blocks, one call.
 _probe() {  # <real plugin dir> → the probe's dir
     local real="$1" id="${1##*/}" d
@@ -102,7 +102,7 @@ _n=0
 # #2640: NUL-separated: a stage with no timeout_s but a max_turns must not
 # read its max_turns as its timeout.
 # Every stage the template dispatches — each stage a map lists, with the map's
-# router block (ADR-078) — whose stage file names model calls.
+# router block (ADR-054) — whose stage file names model calls.
 while IFS= read -r -d '' stage && IFS= read -r -d '' group && IFS= read -r -d '' rt \
       && IFS= read -r -d '' rmt; do
     sf="$ZBUILD_STAGES_ROOT/$stage.yaml"

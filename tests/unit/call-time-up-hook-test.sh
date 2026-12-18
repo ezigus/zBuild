@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/call-time-up-hook-test.sh — a model call that reaches its time limit
 # is told its time is up at its next tool call, and is left only its notes file
-# to write; it is killed only after a grace (ADR-063, amended 2026-11-08, #2503;
+# to write; it is killed only after a grace (ADR-021, amended 2026-11-08, #2503;
 # 2026-11-10, #2517).
 #
 # Why: on #1805 run 42523805245 eight calls were killed at their time limit.

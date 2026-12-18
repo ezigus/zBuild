@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# plugins/tool/test/lib/own-checks.sh — test checks its own run (#2372, ADR-040,
+# plugins/tool/test/lib/own-checks.sh — test checks its own run (#2372, ADR-069,
 # ADR-068).
 #
 # After the suite, test runs the checks that were stages of their own: the

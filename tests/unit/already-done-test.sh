@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/already-done-test.sh — every stage is told, as build is, to finish
-# at once when its work is already done (#2445, ADR-067 §8).
+# at once when its work is already done (#2445, ADR-067 §2).
 #
 # Why: on #1754 (run 41249802310) design and test-author each spent 10–15
 # minutes a round re-proving work that was already done; build, told "if it is
@@ -24,7 +24,7 @@ print_test_header "every stage finishes at once when its work is already done (#
 setup_test_env "already-done"
 
 S="$TEST_TEMP_DIR/state"; mkdir -p "$S/artifacts"
-# #2464 (ADR-072 §1): the stages whose calls build something. issue-acceptance
+# #2464 (ADR-067 §7): the stages whose calls build something. issue-acceptance
 # only judges (tools: read): its calls start fresh, with no such rule.
 for _st in design test-author build; do
     _rules="$(_stage_block_rules "$_st" "$S" "$REPO_ROOT/plugins/agent/$_st/manifest.yaml" 2>/dev/null)"

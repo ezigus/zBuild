@@ -142,7 +142,7 @@ fi
 # claim ownership — the split has rotted. The guard derives the plugin namespaces
 # from the manifests themselves, never from a hand-written list.
 
-# The engine's namespaces and the one exception are read from ADR-001
+# The engine's namespaces and the one exception are read from ADR-054
 # §"Declared events" — the spec — so this test keeps no list of its own.
 # _1951_adr_ownership <adr> — sets _1951_ENGINE_NS (" pipeline plugin … "),
 # _1951_EXC_NS (plugin.pr_open) and _1951_EXC_OWNER (pr-open).
@@ -172,7 +172,7 @@ _1951_adr_ownership() {
 # _1951_spec1_violations <engine_types> <plugins_root> <adr> — every engine-config
 # event outside the engine's namespaces, one per line, with why: a plugin
 # manifest declares its namespace (the namespaces are read from the manifests),
-# or ADR-001 does not give it to the engine. A namespace is an event's first part.
+# or ADR-054 does not give it to the engine. A namespace is an event's first part.
 _1951_spec1_violations() {
     local types="$1" root="$2" m ev ns
     local -a mf=(); local -A pns=()
@@ -190,24 +190,24 @@ _1951_spec1_violations() {
         [[ -n "$ev" ]] || continue
         ns="${ev%%.*}"
         if [[ -n "${pns[$ns]:-}" ]]; then printf '%s (a plugin manifest declares %s)\n' "$ev" "$ns"
-        elif [[ "$_1951_ENGINE_NS" != *" $ns "* ]]; then printf '%s (ADR-001 does not give %s to the engine)\n' "$ev" "$ns"
+        elif [[ "$_1951_ENGINE_NS" != *" $ns "* ]]; then printf '%s (ADR-054 does not give %s to the engine)\n' "$ev" "$ns"
         fi
     done <<< "$types"
     return 0
 }
 
-_1951_spec1_viol="$(_1951_spec1_violations "$_engine_types" "$REPO_ROOT/plugins" "$REPO_ROOT/docs/adr/ADR-001-plugin-contract.md")"
+_1951_spec1_viol="$(_1951_spec1_violations "$_engine_types" "$REPO_ROOT/plugins" "$REPO_ROOT/docs/adr/ADR-054-stages-and-plugins.md")"
 if [[ -z "$_1951_spec1_viol" ]]; then
     assert_pass "[#1951/SPEC-1] event-schema.json carries no event in a plugin-owned namespace"
 else
     while IFS= read -r _1951_t; do
         assert_fail "[#1951/SPEC-1] event-schema.json has ${_1951_t}" \
-            "remove this entry from config/event-schema.json; the plugin that owns it declares it (ADR-001 §\"Declared events\")"
+            "remove this entry from config/event-schema.json; the plugin that owns it declares it (ADR-054 §\"Declared events\")"
     done <<< "$_1951_spec1_viol"
 fi
 
 # ─── 6. [#1951/SPEC-2] plugin manifests must not declare engine-namespace events ─
-# ADR-001 §"Declared events" lists the namespaces owned by the engine, and one
+# ADR-054 §"Declared events" lists the namespaces owned by the engine, and one
 # exception: plugin.pr_open.* belongs to pr-open.
 
 # _1951_spec2_violations <plugins_root> <adr> — "<plugin dir> → <event>" for every
@@ -229,13 +229,13 @@ _1951_spec2_violations() {
     return 0
 }
 
-_1951_spec2_viol="$(_1951_spec2_violations "$REPO_ROOT/plugins" "$REPO_ROOT/docs/adr/ADR-001-plugin-contract.md")"
+_1951_spec2_viol="$(_1951_spec2_violations "$REPO_ROOT/plugins" "$REPO_ROOT/docs/adr/ADR-054-stages-and-plugins.md")"
 if [[ -z "$_1951_spec2_viol" ]]; then
     assert_pass "[#1951/SPEC-2] no plugin manifest declares an event in an engine-owned namespace"
 else
     while IFS= read -r _1951_v2; do
         assert_fail "[#1951/SPEC-2] plugin declares engine-namespace event: $_1951_v2" \
-            "the engine owns this namespace; remove it from the plugin's provides.events (ADR-001 §\"Declared events\")"
+            "the engine owns this namespace; remove it from the plugin's provides.events (ADR-054 §\"Declared events\")"
     done <<< "$_1951_spec2_viol"
 fi
 
@@ -279,15 +279,15 @@ else
 fi
 
 # ─── 8. [#1951/SPEC-4] plugin.result absent from the merge manifest ─────────
-# plugin.* is an engine-owned namespace (ADR-001 §"Declared events"). merge is
+# plugin.* is an engine-owned namespace (ADR-054 §"Declared events"). merge is
 # not entitled to declare plugin.result in its manifest (security-lens, checked
 # here too, was removed by #2548).
-_1951_mg_ev="$(eb_manifest_events "$REPO_ROOT/plugins/tool/merge/manifest.yaml")"
+_1951_mg_ev="$(eb_manifest_events "$REPO_ROOT/plugins/tool/pr-delivery/manifest.yaml")"
 if grep -qxF "plugin.result" <<< "$_1951_mg_ev"; then
-    assert_fail "[#1951/SPEC-4] plugin.result must be absent from plugins/tool/merge/manifest.yaml provides.events" \
+    assert_fail "[#1951/SPEC-4] plugin.result must be absent from plugins/tool/pr-delivery/manifest.yaml provides.events" \
         "plugin.result is an engine-owned event (plugin.* namespace); remove it from provides.events"
 else
-    assert_pass "[#1951/SPEC-4] plugin.result is absent from plugins/tool/merge/manifest.yaml provides.events"
+    assert_pass "[#1951/SPEC-4] plugin.result is absent from plugins/tool/pr-delivery/manifest.yaml provides.events"
 fi
 # Also verify the pre-existing test sub-assertion for plugin.result has been removed.
 # _1951_file_lacks <file> <text> — 0 when <file> does not contain <text>.
@@ -330,7 +330,7 @@ _1951_fx_v2="$(_1951_spec2_violations "$_1951_fx/p1" "$_1951_fx/adr.md")"
 assert_contains "[#1951/R2] plugin.<name>.* is the engine's for every plugin but pr-open" \
     "$_1951_fx_v2" "plugins/tool/foo → plugin.foo.started"
 assert_eq "[#1951/R2] pr-open keeps plugin.pr_open.*" "" "$(grep 'pr_open' <<< "$_1951_fx_v2" || true)"
-assert_contains "[#1951/R3] the engine's namespaces are read from ADR-001, not a list in this test" \
+assert_contains "[#1951/R3] the engine's namespaces are read from ADR-054, not a list in this test" \
     "$_1951_fx_v2" "plugins/tool/bar → newengine.tick"
 assert_contains "[#1951/R3] … including a namespace with a digit" "$_1951_fx_v2" "plugins/tool/baz → e2e.ran"
 
@@ -343,9 +343,9 @@ _1951_fx_plugin "$_1951_fx/p2" tool/widget widget.result.write_failed
 assert_contains "[#1951/R1] a namespace is an event's first part, so a three-part event still claims it" \
     "$(_1951_spec1_violations $'widget.start\npipeline.start' "$_1951_fx/p2" "$_1951_fx/adr.md")" \
     "widget.start (a plugin manifest declares widget)"
-assert_contains "[#1951/R1] engine config carries only the namespaces ADR-001 gives the engine" \
+assert_contains "[#1951/R1] engine config carries only the namespaces ADR-054 gives the engine" \
     "$(_1951_spec1_violations $'persistx.start\npipeline.start' "$_1951_fx/p2" "$_1951_fx/adr.md")" \
-    "persistx.start (ADR-001 does not give persistx to the engine)"
+    "persistx.start (ADR-054 does not give persistx to the engine)"
 assert_eq "[#1951/R1] … and an engine namespace is not flagged" "" \
     "$(_1951_spec1_violations $'pipeline.start\nplugin.result' "$_1951_fx/p2" "$_1951_fx/adr.md")"
 

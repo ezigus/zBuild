@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/stage-stop-word.sh — the word a run ends on when a stage stopped
-# it, cleaned (#2582, ADR-054 §6). Moved from runner.sh (#2611): a loop member
+# it, cleaned (#2582, ADR-054 §5). Moved from runner.sh (#2611): a loop member
 # that stops the run is named with it too, and a word is never left uncleaned.
 #
 # Sourced library: no set -euo pipefail.
@@ -9,7 +9,7 @@ _ZBUILD_STAGE_STOP_WORD_LOADED=1
 _ZB_SSW_DIR="${BASH_SOURCE[0]%/*}"   # no process at load (ADR-065 §5)
 
 # ─── _runner_stage_stop_word_v <var> <stage> <reason> (#2582) ────────────────
-# The word a run ends on when a stage stopped it (ADR-054 §6): the stage and its
+# The word a run ends on when a stage stopped it (ADR-054 §5): the stage and its
 # own reason, `stage_stopped:<stage>:<reason>` — one line, capped, as the abort
 # sentinel and the events hold it. run_end_words says it in words. The reason
 # leaves the machine (the events, the state, the comments), so it is cleaned

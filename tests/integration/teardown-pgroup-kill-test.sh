@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests: teardown(release) actually FREES the groups it reads (#2018).
 #
-# ADR-062 §2 is the path that runs on every normal exit, and it had no
+# ADR-059 §7 is the path that runs on every normal exit, and it had no
 # behavioural coverage at all — no test asserted that teardown killed anything,
 # only that it ran. That gap is not theoretical: adding a start-time field to the
 # dispatch record made `cat` + `[[ =~ ^[0-9]+$ ]]` reject every record, and the

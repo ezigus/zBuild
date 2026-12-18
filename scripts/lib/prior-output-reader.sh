@@ -5,7 +5,7 @@
 #
 # A stage's latest output is the live file, whichever try or run wrote it: a
 # rerun of an issue continues it, and hydrate puts an earlier run's outputs back
-# in their live places (ADR-050, amended; ADR-068 §8). There is one place to
+# in their live places (ADR-021, amended; ADR-067 §1). There is one place to
 # read, and no "earlier run" label — the engine keeps no second copy.
 
 [[ -n "${_ZBUILD_PRIOR_OUTPUT_READER_LOADED:-}" ]] && return 0

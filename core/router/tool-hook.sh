@@ -4,7 +4,7 @@
 # call (or a subagent it starts) uses, and allows it or refuses it with a reason
 # the model reads as the tool's result.
 #
-# Time is up (ADR-063, amended 2026-11-08, #2503; 2026-11-10, #2517): the
+# Time is up (ADR-021, amended 2026-11-08, #2503; 2026-11-10, #2517): the
 # deadline is the call's time limit; --time-limit and --turn-limit (#2584) are
 # the limits it was given, which the warning states. From the first tool call after it, every
 # tool but reading, writing or editing the stage's notes file is refused, and
@@ -14,7 +14,7 @@
 # not read; a loop call is given its done word (--done-word) and told it has
 # not finished, so must not end with it.
 #
-# Guards (#2507, ADR-017 §12), before the deadline:
+# Guards (#2507, ADR-003 §3), before the deadline:
 #   --git-only           the shell runs only git diff, git log, git show and
 #                        git status, with nothing chained and no --output
 #   --gh-read            (#2584, read-github) the shell runs zbuild-gh-get
@@ -30,7 +30,7 @@
 #                        reading or searching a file of the working copy
 #                        outside the test folders is refused, naming the same
 #                        file in the copy of the code from before the change
-#                        (ADR-072 §2); files in the test folders and the copy
+#                        (ADR-067 §7); files in the test folders and the copy
 #                        stay readable
 # And always: a subagent asked for by its own model is refused — it runs on the
 # call's model (ADR-003); a web search or fetch holding text that looks like a
@@ -173,7 +173,7 @@ if [[ "$deadline" =~ ^[0-9]+$ ]] && (( deadline > 0 && now >= deadline )); then
     [[ -n "$notes" && -n "$path" && "$path" == "$notes" ]] && exit 0
     # core/router/route.sh looks for this first sentence (_ROUTE_TIME_UP_WORDS).
     why="Time is up: this call has reached its time limit."
-    # #2584 (ADR-018): the limits the call was given, as its prompt stated them.
+    # #2584 (ADR-027): the limits the call was given, as its prompt stated them.
     if [[ "$time_limit" =~ ^[0-9]+$ ]]; then
         if [[ "$turn_limit" =~ ^[1-9][0-9]*$ ]]; then why+=" It was given $time_limit seconds and $turn_limit turns."
         else why+=" It was given $time_limit seconds, with no limit on turns."; fi

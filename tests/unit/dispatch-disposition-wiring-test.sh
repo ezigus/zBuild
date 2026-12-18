@@ -28,7 +28,7 @@ _RUNNER_MAIN_SRC="$TEST_TEMP_DIR/runner-main.sh"
 zb_test_runner_main_src "$REPO_ROOT" > "$_RUNNER_MAIN_SRC"
 
 RUNNER="$_RUNNER_MAIN_SRC"
-# #2439 (ADR-054 §6a): the retry moved to the one place every dispatch reaches —
+# #2439 (ADR-021 §4): the retry moved to the one place every dispatch reaches —
 # plugin_hook_call asks scripts/lib/stage-retry.sh — so the callers are read
 # from both files.
 RETRY="$REPO_ROOT/scripts/lib/stage-retry.sh"

@@ -217,7 +217,7 @@ assert_eq "[SPEC-6] the marker crossed the subshell boundary" "1" "$_LAST_RATE_L
 # #2111: not `throttled` (wait, retry into the same limit, re-verify an
 # unchanged tree until max_iterations — #1840/#1841) and not `broken` (our own
 # defect): `unavailable`, which halts the run as aborted/llm_rate_limited and
-# leaves it resumable when the limit resets (ADR-050).
+# leaves it resumable when the limit resets (ADR-021).
 assert_eq "[SPEC-6] a rate-limited stage is unavailable, not broken and not throttled" "unavailable" "$_LAST_DISPOSITION"
 assert_eq "[SPEC-6] and the engine's response is to halt" \
     "halt_unavailable" "$(disposition_response "$_LAST_DISPOSITION")"

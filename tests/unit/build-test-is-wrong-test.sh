@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/build-test-is-wrong-test.sh — build can say a test is wrong, and
-# that reaches test-author without build's code (ADR-068 §6, ADR-071 §1,
+# that reaches test-author without build's code (ADR-068 §4, ADR-067 §1,
 # amended 2026-10-31, #2441).
 #
 # Why: #1754's SPEC-4 test could never pass (its fake skipped every path holding

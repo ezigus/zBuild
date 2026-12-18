@@ -70,7 +70,7 @@ rm -rf "$PROOT/tool/mg-b"
 set +e; p5="$(manifest_graph_collect "$PROOT" mg-b)"; rc5=$?; set -e
 assert_eq "[SPEC-4] a memoised path that was deleted is not returned" "" "$p5"
 
-# A walk reads every manifest in ONE awk, however many there are (ADR-065 §4).
+# A walk reads every manifest in ONE awk, however many there are (ADR-065 §5).
 # A miss is a full walk: with one awk per manifest that was 45 awks a call,
 # 13,148 across the ten slowest test files.
 AWKS="$TEST_TEMP_DIR/awks"; : > "$AWKS"
@@ -89,7 +89,7 @@ _pn6="$(manifest_graph_collect "$PROOT" mg-n6)"
 assert_eq "[SPEC-5] a walk still returns the manifest whose id matches" "$PROOT/tool/mg-n6/manifest.yaml" "$_pn6"
 assert_eq "[SPEC-5] …with one awk" "1" "$(wc -l < "$AWKS" | tr -d ' ')"
 
-# A loop or map member is its stage file (ADR-078): found with no walk and no
+# A loop or map member is its stage file (ADR-054): found with no walk and no
 # awk, and a name with no stage file is a miss.
 mkdir -p "$PROOT/agent/mg-r3"
 printf 'id: mg-r3\nkind: agent\n' > "$PROOT/agent/mg-r3/manifest.yaml"
@@ -103,7 +103,7 @@ assert_eq "[SPEC-6] a member with no stage file is a miss" "1|" "$_rcrn|$_prn"
 unset -f awk
 
 # The memo file's name is built by the shell, not by `printf | cksum` in a
-# subshell on every lookup (ADR-065 §3).
+# subshell on every lookup (ADR-065 §5).
 _CK="$TEST_TEMP_DIR/cksums"; : > "$_CK"
 cksum() { printf 'x\n' >> "$_CK"; command cksum "$@"; }
 _pm1="$(manifest_graph_collect "$PROOT" mg-n6)"; _pm2="$(manifest_graph_collect "$PROOT" mg-n6)"

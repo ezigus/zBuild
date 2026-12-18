@@ -5,7 +5,7 @@
 #   which repository?      zbuild_repo_id (flat key) / zbuild_repo_slug (path)
 #   which issue or goal?   zbuild_scope_key, zbuild_goal_hash
 #
-# ADR-059 §6. This module owns identity and NOTHING else — no cache, no GC, no
+# ADR-059 §1. This module owns identity and NOTHING else — no cache, no GC, no
 # LLM, no writes. The only I/O is reading git config, which is what identity is
 # derived from. That constraint is the point: before this existed, reusing a
 # sha256 meant sourcing scripts/lib/plan-context.sh, which sources llm-agent.sh.
@@ -99,7 +99,7 @@ zbuild_repo_slug() {
 
     # Shape check: exactly one slash, and neither half empty or path-unsafe.
     # This is the boundary where a remote URL becomes a directory name
-    # (ADR-059 §5), so it is also the traversal guard.
+    # (ADR-059 §1), so it is also the traversal guard.
     case "$slug" in
         */*/*|/*|*/) return 1 ;;
         */*)         : ;;
@@ -138,7 +138,7 @@ zbuild_goal_hash() {
 #
 # `:-` (not `:+`) deliberately: an unset AND an empty issue both fall back. The
 # `--goal` sentinel is issue=0, which is NOT empty and would pass through — so
-# callers must not pass 0 expecting the fallback. ADR-059 §5 retires that
+# callers must not pass 0 expecting the fallback. ADR-059 §1 retires that
 # sentinel in favour of a goal hash; until then, guard at the call site.
 zbuild_scope_key() {
     local issue="${1:-}" fallback="${2:-}" key

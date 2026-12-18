@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Tests: ADR-018 (#466, #1919 C10) — router adopts shipwright's claude flag set.
+# Tests: ADR-027 (#466, #1919 C10) — router adopts shipwright's claude flag set.
 # Locks the argv shape: --max-turns N --disallowed-tools "..." --permission-mode acceptEdits
 # --settings <file> coexist with --print/--model/--output-format and resolve max_turns
-# via the per-stage > env > plugin precedence rule (mirrors ADR-017's timeout_s);
-# with none of them set there is no limit and no --max-turns (#2458, ADR-018).
+# via the per-stage > env > plugin precedence rule (mirrors ADR-003's timeout_s);
+# with none of them set there is no limit and no --max-turns (#2458, ADR-027).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,7 +14,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "router-claude-flags — ADR-018 flag-set adoption (#466)"
+print_test_header "router-claude-flags — ADR-027 flag-set adoption (#466)"
 setup_test_env "router-claude-flags"
 _test_cleanup_hook() { cleanup_test_env; }
 
@@ -73,7 +73,7 @@ set -e
 assert_eq "T1: route returns rc=0" "0" "$rc"
 
 argv="$(_read_argv)"
-# #2458 (ADR-018): with no limit set anywhere there is none — no --max-turns.
+# #2458 (ADR-027): with no limit set anywhere there is none — no --max-turns.
 if grep -qx -- "--max-turns" <<< "$argv"; then
     assert_fail "T1: no limit set → argv has no --max-turns" "argv: $argv"
 else
@@ -157,7 +157,7 @@ else
 fi
 
 # ─── T4: invalid env values are rejected with rc=2 ───────────────────────────
-# ADR-018 Amendment N (#762): 0 is now a valid sentinel (omit --max-turns flag).
+# ADR-027 Amendment N (#762): 0 is now a valid sentinel (omit --max-turns flag).
 # Only negatives, non-numeric, and >200 remain invalid.
 for bad in "-3" "-1" abc 201; do
     _install_recording_mock
@@ -175,7 +175,7 @@ done
 unset ZBUILD_ROUTER_MAX_TURNS
 
 # ─── T4b: max_turns=0 sentinel — flag must be ABSENT from argv ───────────────
-# ADR-018 Amendment N (#762): router.max_turns=0 means "omit --max-turns".
+# ADR-027 Amendment N (#762): router.max_turns=0 means "omit --max-turns".
 _install_recording_mock
 export ZBUILD_ROUTER_MAX_TURNS=0
 : > "$ZBUILD_EVENTS_JSONL"

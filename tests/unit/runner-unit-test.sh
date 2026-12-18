@@ -142,7 +142,7 @@ rc="$(_run_runner_rc_in_overlay --template runner-state-dir-minimal --issue "$_Z
 assert_eq "--dry-run → exit 0" "0" "$rc"
 assert_contains "--dry-run output mentions 'dry-run'" "$out" "dry-run"
 
-# ─── Section 11b: a map stands for its stages (ADR-078 §5) ──────────────────
+# ─── Section 11b: a map stands for its stages (ADR-021 §1) ──────────────────
 # The plan and the pre-run contract check see the stages a map lists, not the map.
 print_test_section "Section 11b: --dry-run and the contract check see a map's stages"
 printf 'id: map-dry\nname: Map dry\nextends: simple\ndefaults:\n  strategy: fanout\nflow:\n  - intake\n  - lenses\nlenses:\n  type: map\n  elements:\n    - lens-security\n    - lens-sre\n' \

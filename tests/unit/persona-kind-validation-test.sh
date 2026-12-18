@@ -101,7 +101,7 @@ set -e
 assert_eq "[SPEC-5] kind:persona is exempt from the agent redaction-declaration check" "0" "$rc"
 
 # ─── SPEC-5b (#1569): kind:persona with a role but NO perspective fails loudly ─
-# perspective is the persona's prompt (ADR-051: the provider's agent, or the
+# perspective is the persona's prompt (ADR-054: the provider's agent, or the
 # prompt's "Who you are"); a role-only persona has nothing to deliver, so
 # validation must reject it (not silently accept it).
 MANIFEST="$FIXTURE_DIR/persona-no-perspective.yaml"
@@ -318,7 +318,7 @@ rt_role="$(yaml_get "$REAL_MANIFEST" "persona.role" 2>/dev/null || true)"
 assert_eq "[SPEC-17] live red-team manifest has a non-empty persona.role" "1" "$rt_role_present"
 
 # ─── SPEC-8 [change]: there is no generic persona (#2548) ────────────────────
-# A call that names no persona runs with none (ADR-051 §5, amended 2026-11-15).
+# A call that names no persona runs with none (ADR-054 §8, amended 2026-11-15).
 assert_eq "[SPEC-8] no generic persona ships" "absent" \
     "$([[ -e "$REPO_ROOT/plugins/persona/generic" ]] && echo present || echo absent)"
 

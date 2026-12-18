@@ -27,7 +27,7 @@
 #
 # KNOWN BLIND SPOT, verified by running this file against the merge-base: an rc
 # behind a named constant (`return "$ZBUILD_HOOK_ABSENT"`) is invisible to a
-# literal count, so §1's numbers would have read as clean while ADR-056's rc=3
+# literal count, so §1's numbers would have read as clean while ADR-054's rc=3
 # was live. Widening the pattern to `return "$VAR"` is not the answer — it would
 # flag every legitimate `return $rc` passthrough, of which the engine has many.
 # Named sentinels are therefore asserted BY NAME in §2 as they are found. If a
@@ -191,7 +191,7 @@ while IFS='|' read -r _file _pin; do
             "update _PINNED in $(basename "${BASH_SOURCE[0]}")"
     elif [[ "$_actual" -gt "$_pin" ]]; then
         assert_fail "[SPEC-1] $_file GREW a private rc ($_pin → $_actual)" \
-            "A new engine path returns an rc outside {0,1}. rc carries two facts (ADR-054 §4): result on disk (0), failed (1). Put what you were encoding on a declared channel — disposition (core/pipeline/disposition.sh) for recoverability, routing state (ADR-045) for the backward edge."
+            "A new engine path returns an rc outside {0,1}. rc carries two facts (ADR-054 §4): result on disk (0), failed (1). Put what you were encoding on a declared channel — disposition (core/pipeline/disposition.sh) for recoverability, routing state (ADR-021) for the backward edge."
     else
         assert_fail "[SPEC-1] $_file SHRANK ($_pin → $_actual) — lower the pin" \
             "Progress must be locked in: set $_file to $_actual in _PINNED so the next change cannot spend the slack."
@@ -204,7 +204,7 @@ print_test_section "2. The contract boundary itself is clean"
 # The plugin↔engine boundary is where rc is a CONTRACT rather than an engine
 # implementation detail, so it is held to the plain rule with no ratchet. This
 # is what #1823 actually narrows; the ratchet above is the coexistence residue.
-# lifecycle.sh and the files split from it (ADR-076), read as one.
+# lifecycle.sh and the files split from it (ADR-065), read as one.
 _lifecycle=("$REPO_ROOT/core/plugin-registry/lifecycle.sh" "$REPO_ROOT/core/plugin-registry/hook-call-once.sh" "$REPO_ROOT/core/plugin-registry/stage-stop.sh")
 _hook_legacy=0
 for _lf in "${_lifecycle[@]}"; do
@@ -214,9 +214,9 @@ for _lf in "${_lifecycle[@]}"; do
 done
 assert_eq "[SPEC-2] plugin_hook_call returns nothing outside {0,1}" "0" "$_hook_legacy"
 
-# ADR-056's rc=3 sentinel is gone (#1823). It was a SECOND channel for a fact
-# `plugin.cleanup.absent` already carried, justified in ADR-056 §3 against
-# ADR-001's "0=ok, 1=recoverable, 2=fatal" — the very table ADR-054 §4
+# ADR-054's rc=3 sentinel is gone (#1823). It was a SECOND channel for a fact
+# `plugin.cleanup.absent` already carried, justified in ADR-054 against
+# ADR-054's "0=ok, 1=recoverable, 2=fatal" — the very table ADR-054 §4
 # supersedes. Nothing in the engine ever read it.
 if $SYSGREP -q 'ZBUILD_HOOK_ABSENT' "${_lifecycle[@]}" 2>/dev/null; then
     assert_fail "[SPEC-2] the ZBUILD_HOOK_ABSENT sentinel is gone" \
@@ -226,14 +226,14 @@ else
 fi
 
 # The absence must still be RECORDED — removing the rc without the event would
-# be the pre-ADR-056 regression, where an absent hook was indistinguishable
+# be the pre-ADR-054 regression, where an absent hook was indistinguishable
 # from one that ran. #1828's acceptance asked for "distinguishable in the
 # engine's records", and this is that record.
 if $SYSGREP -q 'plugin.\$hook_name.absent\|plugin\.cleanup\.absent' "${_lifecycle[@]}" 2>/dev/null; then
     assert_pass "[SPEC-2] an absent optional hook is still recorded on the event stream"
 else
     assert_fail "[SPEC-2] an absent optional hook is still recorded on the event stream" \
-        "dropping the event with the rc would restore the pre-ADR-056 ambiguity"
+        "dropping the event with the rc would restore the pre-ADR-054 ambiguity"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -282,7 +282,7 @@ else
 fi
 
 # The stage-dispatch boundary narrows (unconditionally since #1850); the parallel
-# group's second boundary is gone (ADR-078 §6).
+# group's second boundary is gone (ADR-021 §1).
 _cyc_narrow="$($SYSGREP -c 'dispatch_rc_narrow_v _cd_rc "$_cd_rc"' "$_runner" 2>/dev/null)" || _cyc_narrow=0
 assert_eq "[SPEC-3] cycle_dispatch_stage narrows the rc" "1" "${_cyc_narrow//[$'\n\r ']/}"
 
@@ -316,7 +316,7 @@ else
 fi
 
 # #1850: there is no version gate any more — every stage speaks v2, so the
-# boundary narrows unconditionally (the parallel group's is gone, ADR-078 §6), and the probe that fed the gate is gone.
+# boundary narrows unconditionally (the parallel group's is gone, ADR-021 §1), and the probe that fed the gate is gone.
 _narrow_uses="$(cat "${_rn_parts[@]}" | $SYSGREP -cE '^[[:space:]]+dispatch_rc_narrow_v _(cd|pd)_rc "\$_(cd|pd)_rc"$' 2>/dev/null)" || _narrow_uses=0
 assert_eq "[SPEC-4] the boundary narrows unconditionally (#1850)" "1" "${_narrow_uses//[$'\n\r ']/}"
 _probe_left="$(cat "${_rn_parts[@]}" "$REPO_ROOT/core/pipeline/verdict.sh" | $SYSGREP -c '_verdict_probe_contract' 2>/dev/null)" || _probe_left=0
@@ -398,7 +398,7 @@ assert_eq "[#1850/SPEC-16] every guarded engine file is pinned at 0" "" "$_s16_b
 _INTERP_RE='(rc|_rc|rc_[a-z0-9_]*)"?[[:space:]]+-(eq|ne)[[:space:]]+(2|3|4|5|6|7|8|9|10|11|124|130|137|143)([^0-9]|$)'
 _CASE_RE='^[[:space:]]*(2|3|4|5|6|7|8|9|10|11|124|130|137|143)(\|[0-9]+)*\)'
 # A child's raw exit status (a timeout's 124, a signal's 130/143) can only be
-# read as a number: ADR-054 §4a turns it into a word in one file, and only there.
+# read as a number: ADR-054 §4 turns it into a word in one file, and only there.
 # That file is held to every other number (it may read only 124, 130 and 143).
 _RAW_STATUS_READER="core/pipeline/dispatch-rc.sh"
 _RAW_INTERP_RE="${_INTERP_RE//|124|130|137|143/|137}"
@@ -416,7 +416,7 @@ assert_eq "[#1850/SPEC-16] no guarded engine file reads an rc as a legacy number
 # ─────────────────────────────────────────────────────────────────────────────
 print_test_section "[#1850/SPEC-17] every dispatch boundary checks for an abort before it dispatches"
 
-# ADR-025's pre-flight belongs at the hook call itself, not only in the caller's
+# ADR-021's pre-flight belongs at the hook call itself, not only in the caller's
 # loop: cycle_dispatch_stage re-dispatches a retryable stage (after a wait) — a
 # Ctrl-C recorded meanwhile must stop the next model call, not be read after it
 # (#1850 review).

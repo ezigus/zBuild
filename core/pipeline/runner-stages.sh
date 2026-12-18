@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Part of: core/pipeline/runner.sh
 # core/pipeline/runner-stages.sh — runner main's steps, each a function of its own (#2743,
-# ADR-076 §5). They run in main's scope and use its locals. Each returns 0
+# ADR-065 §6). They run in main's scope and use its locals. Each returns 0
 # and is called bare, so errexit acts inside it as it did inline; what main
 # does next is in _rn_next. Sourced library: do NOT add set -euo.
 # shellcheck disable=SC2034,SC2154  # main's locals, set and read across its steps
 
 # _runner_stage_gate — before a stage runs: the abort check, what it requires, resume and --from-stage skips.
 _runner_stage_gate() {
-    # ADR-025 (Wave 15-B #684) pre-flight: the sentinel may have been
+    # ADR-021 (Wave 15-B #684) pre-flight: the sentinel may have been
     # armed by SIGINT or SIGTERM between iterations. Bail BEFORE spawning
     # the next stage so the abort observes within one stage boundary.
     # The post-flight check at the end of this loop body stays. The EXIT
@@ -19,7 +19,7 @@ _runner_stage_gate() {
         _rn_next="return:1"; return 0
     fi
     _runner_linear_cardinal=$(( _runner_linear_cardinal + 1 ))
-    # #2611 (ADR-068 §3): a linear template's stage honours requires: too.
+    # #2611 (ADR-021 §2): a linear template's stage honours requires: too.
     if ! stage_requires_gate "$state_file" "$stage"; then
         _set_pipeline_status "$state_file" "failed"
         _update_stage_status "$state_file" "$stage" "failed"
@@ -51,7 +51,7 @@ _runner_stage_gate() {
                         eb_emit_event "stage.verdict.stale_artifact" \
                             "stage=$stage" "path=$_sk_resolved" \
                             "run_id=$_runner_run_id"
-                        # ADR-006 §3.6 (#1805): fail closed — a complete stage
+                        # ADR-021 §6.6 (#1805): fail closed — a complete stage
                         # whose artifact is absent after rehydration means the
                         # git state branch had nothing to restore. Exit 1 before
                         # any stage.start event is emitted (SPEC-2).
@@ -114,7 +114,7 @@ _runner_stage_run() {
     # #1850: a strategy's outcome word belongs to THIS stage's dispatch only.
     _ZB_STRATEGY_OUTCOME=""
 
-    # ADR-078: the stage's file names the plugin it runs; none, the stage
+    # ADR-054: the stage's file names the plugin it runs; none, the stage
     # cannot run and the run stops, saying why.
     if ! zb_stage_plugin_dir_v plugin_dir "$stage" "$plugins_root"; then
         _update_stage_status "$state_file" "$stage" "failed"
@@ -129,7 +129,7 @@ _runner_stage_run() {
     fi
     # Allow _ZBUILD_STRATEGY_OVERRIDE for testing; normal path reads $strategy.
     _effective_strategy="${_ZBUILD_STRATEGY_OVERRIDE:-$strategy}"
-    # ADR-078: a stage that runs once (one platform, no composite or
+    # ADR-054: a stage that runs once (one platform, no composite or
     # sequential strategy) is called here, as a loop's member is: its own
     # status reaches the runner (130 is Ctrl-C), and no worker is started.
     if [[ "$_effective_strategy" != composite && "$_effective_strategy" != sequential \
@@ -170,7 +170,7 @@ _runner_stage_run() {
     fi
     # Either way plugin_hook_call ran, so scan_plugin_outputs has already
     # run for each unit.
-    # #1850 (ADR-054 §4, ADR-025): the boundary reads the raw status once —
+    # #1850 (ADR-054 §4, ADR-021): the boundary reads the raw status once —
     # a stage killed by Ctrl-C or kill records the abort word, even when this
     # shell's own trap never fired (a harness that ignores SIGINT) — and the
     # rc narrows to 0/1 for everything after it.
@@ -182,7 +182,7 @@ _runner_stage_run() {
         # #507: resolve verdict from the plugin's manifest-declared primary
         # output. Glyph + color reflect the actual verdict, not just rc=0.
         _verdict_manifest="" _verdict_class="pass"
-        # ADR-078: the outputs the stage's file declares.
+        # ADR-054: the outputs the stage's file declares.
         _inputs_stage_manifest_v _verdict_manifest "$stage" || _verdict_manifest=""
         # Read the result once in this shell: the readers below, each in its own
         # $( ), inherit the parse instead of each parsing the file again (ADR-065 §5).
@@ -212,14 +212,14 @@ _runner_stage_run() {
         _cc_ts="$(_runner_now_short)"
         _cc_dur="$(_runner_duration_token "$stage")"
         echo -e "${_vc}${BOLD}${_vg}${RESET} Stage ${_sc2}${BOLD}${stage}${RESET} complete  ${DIM}(finished ${_cc_ts} · ${_cc_dur})${RESET}" >&2
-        # ADR-047 §6: the runner names no stage. A stage that declares
+        # ADR-067 §3: the runner names no stage. A stage that declares
         # `capabilities.merges_scope_override: true` merges the operator's
         # --scope paths (scope-override.md) into its scope-manifest.md output
         # after it completes, so the operator's paths ride alongside the
         # stage's own detection output. `intake` declares this capability; the
         # runner keys on the flag, not the stage name.
         _manifest_graph_ensure_yaml_get 2>/dev/null || true
-        # A capability is the code's: the plugin the stage ran (ADR-078).
+        # A capability is the code's: the plugin the stage ran (ADR-054).
         if [[ -f "$state_dir/scope-override.md" && -n "$plugin_dir" ]] \
            && [[ "$(yaml_get "$plugin_dir/manifest.yaml" "capabilities.merges_scope_override" 2>/dev/null)" == "true" ]]; then
             scope_manifest="$state_dir/scope-manifest.md"
@@ -236,7 +236,7 @@ _runner_stage_run() {
         _runner_snapshot_artifacts "$state_dir" "$stage"
     elif [[ "${_ZB_STRATEGY_OUTCOME:-}" == "partial" ]]; then
         # Partial fanout: at least one platform succeeded and at least one failed.
-        # State uses "failed" (ADR-006 enum); partial detail is in the event payload.
+        # State uses "failed" (ADR-021 enum); partial detail is in the event payload.
         _update_stage_status "$state_file" "$stage" "failed"
         _set_pipeline_status "$state_file" "interrupted"
         eb_emit_event "stage.fail" "stage=$stage" "reason=partial"
@@ -252,7 +252,7 @@ _runner_stage_run() {
         _rn_next="return:1"; return 0
     else
         _update_stage_status "$state_file" "$stage" "failed"
-        # #2616 (ADR-054 §6): the linear path reads the stage's own word as a
+        # #2616 (ADR-054 §5): the linear path reads the stage's own word as a
         # loop's dispatch does — `unavailable` aborts, resumable, naming the
         # stage; misconfigured or broken is named with its reason.
         _ln_disp="" _ln_reason="" _ln_stop=""

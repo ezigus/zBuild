@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/build/lib/steps-trace.sh — every file build's round changed
-# traces to the work build was handed (#2629, ADR-075 §2): a design step whose
+# traces to the work build was handed (#2629, ADR-069 §3): a design step whose
 # areas hold it. Build changes no other file: a fix that needs one is a finding
 # for design (decided with the user 2026-12-14). Read by script, by name.
 #
@@ -41,7 +41,7 @@ _build_trace_check() {
         local _tin
         if [[ "${_BUILD_TRACE_PRE_FOR:-}" == "$rec" ]]; then _tin="$_BUILD_TRACE_PRE"; else _tin="$(_build_trace_read "$rec")"; fi
         # A file whose untraced finding build handed to design (a finding of
-        # its own about it, for design) waits on design (#2629, ADR-072 §5).
+        # its own about it, for design) waits on design (#2629, ADR-067 §7).
         local _tk
         while IFS=$'\t' read -r _tk q; do
             [[ "$_tk" == H && -n "$q" ]] && handed["$q"]=1

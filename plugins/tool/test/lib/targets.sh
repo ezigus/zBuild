@@ -16,7 +16,7 @@ _test_list_file_v() {
 }
 
 # _test_part_of_v <var> <file> — the path a file says it is part of, on a
-# `# Part of: <path>` line in its first 6 lines; empty when none (ADR-034
+# `# Part of: <path>` line in its first 6 lines; empty when none (ADR-069
 # amendment 2026-12-13). The one reader: tests/unit/engine-parts-declared-test.sh
 # checks every engine part with it, so a part whose line sits below line 6
 # fails there. Each part puts it on line 2 or 3.
@@ -30,7 +30,7 @@ _test_part_of_v() {
     return 0
 }
 
-# ─── _test_compute_target_files (ADR-034 / #846, #2121) ──────────────────────
+# ─── _test_compute_target_files (ADR-069 / #846, #2121) ──────────────────────
 # Unions: the prior-iter red-set (ZBUILD_TEST_RED_SET JSON array of relative
 # paths, advisory — dead entries dropped); for each ZBUILD_TEST_CHANGED_FILES
 # entry (comma-separated, repo-relative) every test under tests/ or
@@ -144,7 +144,7 @@ _test_compute_target_files() {
         fi
     fi
 
-    # #2556 (ADR-040): a change to a run-shaping file always runs the shape
+    # #2556 (ADR-069): a change to a run-shaping file always runs the shape
     # tests, so a targeted rerun cannot leave out the tests that pin the run.
     if [[ -n "$changed_files_csv" ]]; then
         local _sp_file _sp_tests _sp_l _sp_hit="" _sp_cf
@@ -179,7 +179,7 @@ _test_compute_target_files() {
     fi
 }
 
-# ─── _test_build_targeted_cmd (ADR-034 / #846) ───────────────────────────────
+# ─── _test_build_targeted_cmd (ADR-069 / #846) ───────────────────────────────
 # Renders the repo-configurable targeted-run command. <template> is a command
 # containing the literal `{files}`, which is replaced with the shell-quoted,
 # space-separated list of target test files. Echoes the rendered command, or an

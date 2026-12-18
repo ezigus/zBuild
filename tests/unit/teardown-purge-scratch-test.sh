@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: purge is a PATH operation the engine owns (#2024, ADR-062 §3).
+# Tests: purge is a PATH operation the engine owns (#2024, ADR-054 §7).
 #
 # `plugins/tool/test/manifest.yaml` declared the last `cleanup:` hook in the
 # tree. Its two halves are now both covered by the engine:
@@ -7,7 +7,7 @@
 #   release — kill the suite's process group. The engine does this from the
 #             registered record (#2024); before that registration existed, this
 #             hook was the ONLY thing in the tree that ever killed a stage's
-#             children, which is why ADR-062 §4 forbade removing it first.
+#             children, which is why ADR-059 forbade removing it first.
 #   purge   — delete the staging tree. It is created via zbuild_engine_tmpdir,
 #             which under dispatch resolves to ZBUILD_STAGE_SCRATCH — i.e.
 #             `<run>/scratch/<stage>` (core/pipeline/stage-scratch.sh:86). So it
@@ -76,7 +76,7 @@ else
 fi
 
 # ── SPEC-4: the last per-stage cleanup hook is gone ────────────────────────
-# ADR-062 §3. Asserted on the manifest, because that is the contract surface —
+# ADR-054 §7. Asserted on the manifest, because that is the contract surface —
 # a hook function left in the plugin with no declaration is dead code, but a
 # DECLARED hook is a stage owning its own cleanup, which is the thing retired.
 if grep -qE '^[[:space:]]*cleanup:' "$REPO_ROOT/config/stages/test.yaml"; then

@@ -40,7 +40,7 @@
 #                  Falsifiable directly. Only `router`.
 #   conditional    Required only on a model-reaching path. Only `redaction`:
 #                  ADR-004 makes the DECLARATION mandatory for every kind:agent
-#                  as a policy statement, while ADR-043 §Consequences says a new
+#                  as a policy statement, while ADR-004 §Consequences says a new
 #                  LLM stage sources route.sh and writes "no scope-redaction.sh
 #                  source, no apply_scope_redaction call". ADR-004's own intake
 #                  note records the same for a stage that emits no LLM-bound
@@ -79,7 +79,7 @@ _ZBUILD_REQUIRES_CORE_LOADED=1
 # One row per entry: <entry>|<class>|<marker>|<provider>[,<provider>...]
 # Providers are repo-relative. Sourcing ANY of them satisfies the entry, which
 # is how the transitive case is expressed: route.sh sources scope-redaction.sh
-# by construction (ADR-043), so it PROVIDES `redaction` as well as `router`.
+# by construction (ADR-004), so it PROVIDES `redaction` as well as `router`.
 # That edge is not taken on trust — SPEC-7 asserts route.sh really does source
 # it, because the leniency is only sound while it holds.
 _ZBUILD_REQUIRES_CORE_TABLE=(
@@ -273,7 +273,7 @@ requires_core_unresolved_v() {
 # is unchanged and deliberately unweakened — every kind:agent still MUST name
 # `redaction`, and CLAUDE.md's "no exceptions" stands. What is new is that
 # naming it is no longer sufficient: if the plugin reaches a model, a redactor
-# must be on its source path (directly, or via route.sh per ADR-043).
+# must be on its source path (directly, or via route.sh per ADR-004).
 requires_core_check() { local _rcc _rcc_rc=0; requires_core_check_v _rcc "$@" || _rcc_rc=$?; printf '%s' "$_rcc"; return "$_rcc_rc"; }
 # requires_core_check_v <var> <manifest> — the same lines into <var>, in this
 # shell (validate_manifest, for every manifest at load).

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # scripts/lib/record-reply.sh — one plain-line reply form for every stage, and
 # one parser that turns it into changes to the stage's own records (#2676,
-# #2677, ADR-077 §8).
+# #2677, ADR-067 §5).
 #
-# A model never writes JSON (ADR-060): it writes these lines, and the engine
+# A model never writes JSON (ADR-067 §5): it writes these lines, and the engine
 # writes the records.
 #   <CODE>: <first state> — <text>   a new record of the stage's own (TELOCK:
 #                                    open — …); the file gives the number
@@ -22,7 +22,7 @@
 # the item; the stop word is the engine's (read as the router reads it); an
 # empty reply is a problem. Anything else, an
 # unknown id, a missed owed answer, or a change the rules refuse is a problem,
-# named by its line, and the stage asks again once (ADR-060 §6–§8).
+# named by its line, and the stage asks again once (ADR-067 §5–§8).
 #
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail.
 
@@ -127,7 +127,7 @@ def fieldval($kn; $key; $val):
           # A word its kind answers with, not one of its states, is an answer
           # to its own record (audit A2): holds is the status its check states
           # (rec_held), never its writing call; a finding of its own is
-          # answered by its writing call, as one of another stage is (ADR-072 §5),
+          # answered by its writing call, as one of another stage is (ADR-067 §7),
           # and the check that raised it decides — the answer closes nothing.
           | if (($K.answers // []) | index($hdr.state)) != null and ($K.states | index($hdr.state)) == null then
               (if (isfinding($K) | not) and ($S.closes != true)
@@ -271,7 +271,7 @@ def fieldval($kn; $key; $val):
 _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""
 
 # zb_record_form_v <var> — the record form's rules, in the one wording every
-# call that asks for records is given (ADR-077 §8): the lines it may hold, and
+# call that asks for records is given (ADR-067 §5): the lines it may hold, and
 # a quote that is only the quote (#2609's rule, kept for records).
 zb_record_form_v() {
     local -n _zrf="$1"
@@ -283,7 +283,7 @@ zb_record_form_v() {
 # three answer words, and the fix: line under a not mine naming the kind that
 # must change — those of the stages that fix code, tests and the design, the
 # answering stage's own (space separated) left out — and that a finding its own
-# check raised is answered the same way (ADR-072 §5).
+# check raised is answered the same way (ADR-067 §7).
 zb_record_answer_form_v() {
     local -n _zraf="$1"; local own=" $2 " k ks=""
     for k in "change:change for the code" "test:test for a test" "design-part:design-part for the design"; do
@@ -369,7 +369,7 @@ zb_rec_reply_ops_v() {
 # why, nothing written. A soft problem is asked again once too, then the reply
 # is kept and each soft problem is added to _ZB_REC_TAKE_NOTES. What the model
 # cannot fix (the file, the stage given, the message, the hook) is rc 3; a
-# model call that fails is the call's: rc 4 (ADR-060 §8), not asked again, its
+# model call that fails is the call's: rc 4 (ADR-067 §5), not asked again, its
 # own rc in _ZB_REC_TAKE_ASK_RC — 130 when a signal landed during the call
 # (stage_signal_begin's guard). Prints the changes' ids. After a take,
 # _ZB_REC_TAKE_OPS holds what was written and _ZB_REC_TAKE_REPLY the reply it
@@ -424,7 +424,7 @@ zb_rec_reply_take() {
         (( $? == 2 )) && { _zb_rec_take_fail "$_probs; the model was not asked"; return 3; }
     fi
     for _try in 1 2; do
-        # A failed call is the call's disposition, never the reply's form (ADR-060 §8).
+        # A failed call is the call's disposition, never the reply's form (ADR-067 §5).
         _reply="$("$_ask" "$_p")" || { _ZB_REC_TAKE_ASK_RC=$?; _zb_rec_take_fail "the model call failed (rc $_ZB_REC_TAKE_ASK_RC): the router's disposition, not the reply's form"; return 4; }
         # A signal that landed during the call ends the take: its stage is
         # stopping, so the model is asked no more and nothing is written (#2679).

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/lib/fork-census.sh — count the external programs a command starts
-# (ADR-065 §1).
+# (ADR-065 §3).
 #
 # The suite is slow because it starts programs, not because it computes: one
 # test file can start 20,000. This runs a command under bash xtrace (BASH_ENV

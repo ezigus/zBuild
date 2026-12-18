@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# plugins/tool/hydrate/plugin.sh — Hydrate stage (#1074, ADR-050 §7, ADR-059 §3)
+# plugins/tool/hydrate/plugin.sh — Hydrate stage (#1074, ADR-021 §7, ADR-059 §3)
 #
 # Kind: tool  Tier: T0  (NO LLM calls — NEVER call route_to_model)
 #
 # Puts this issue's earlier outputs, saved on `zbuild/state/issue-<N>`, back in
 # their LIVE places in the run's artifacts folder. First stage in the flow,
-# before intake. A rerun of an issue continues it (ADR-050, amended; ADR-068
-# §8): an earlier run's output is that stage's latest output until the stage
+# before intake. A rerun of an issue continues it (ADR-021
+# §6): an earlier run's output is that stage's latest output until the stage
 # writes a newer one, so there is one place to read and no "restored" area.
 # A file the run already has live is newer and is kept.
 #
@@ -23,7 +23,7 @@ source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/l
 zbuild_plugin_bootstrap "${BASH_SOURCE[0]}"
 # shellcheck source=../../../scripts/lib/stage-summary.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/lib/stage-summary.sh"
-# #2366 (ADR-054 §6): the one result writer — contract 3, one outcome.
+# #2366 (ADR-054 §5): the one result writer — contract 3, one outcome.
 # shellcheck source=../../../scripts/lib/stage-result.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/lib/stage-result.sh"
 _ZBUILD_HYDRATE_ROOT="$_ZBUILD_PLUGIN_ROOT"
@@ -70,7 +70,7 @@ _hydrate_issue_or_stop() {
 # WHY: `_artifact_persist_restore` reads `refs/heads/<branch>` first and
 # `refs/remotes/origin/<branch>` second. On a fresh clone — which every CI
 # runner is — NEITHER exists until something fetches, so restore reports "first
-# run" for an issue that has plenty of prior work. That is the half of ADR-050
+# run" for an issue that has plenty of prior work. That is the half of ADR-021
 # that only ever worked because the CI workflow fetched the branch itself in a
 # `run:` block; doing it here is what makes local and CI one mechanism.
 #
@@ -164,7 +164,7 @@ hydrate_run() {
         _verdict="fail"
         # PATH-FREE on purpose. The library's reason embeds absolute paths
         # (`repo_root=… git_dir=… cwd=…`), which differ between two runs of the
-        # same pipeline — the parity test caught exactly that. ADR-016 also
+        # same pipeline — the parity test caught exactly that. ADR-027 also
         # lists path leakage as mandatory: a result artifact can be quoted into
         # a GitHub comment. The detail still reaches the operator, on the event
         # and the warn below, which stay local.
@@ -178,7 +178,7 @@ hydrate_run() {
     # discarded whole — a half-restored artifact set seeded into a stage is
     # worse than no prior work at all (PR #1880 review). No-clobber: a live
     # file is this run's own, and newer.
-    # #2611 (ADR-050 §3): an earlier run's hand-offs and old per-item logs are
+    # #2611 (ADR-021 §7): an earlier run's hand-offs and old per-item logs are
     # that run's alone — dropped before anything is counted or put back.
     [[ "$_status" != "failed" ]] && _artifact_persist_drop_run_only "$_staging/artifacts"
     # A records file its maker could no longer write to is started over (audit D-2).
@@ -235,7 +235,7 @@ _hydrate_write_result() {
                  + (if $ph != "" then {placeholder: $ph} else {} end)')"; then
         emit_event "hydrate.result.write_failed" "file=$_file" 2>/dev/null || true
     fi
-    # ADR-055 §9: every hydrate terminal funnels through here, and the real
+    # ADR-067 §8: every hydrate terminal funnels through here, and the real
     # counts are already in hand.
     stage_summary_write "$_dir/hydrate-summary.md" "hydrate" "$_verdict" \
         "restored ${_count:-0} artifact(s) from prior runs (${_status:-unknown})" \

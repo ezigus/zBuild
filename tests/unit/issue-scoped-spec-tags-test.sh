@@ -12,7 +12,7 @@
 # [#<issue>/SPEC-<n>]; an old [SPEC-n] keeps its meaning and is never touched.
 # `\[SPEC-[0-9]+\]` cannot match a new tag, and a new tag is matched exactly.
 #
-# #2520 (ADR-069 §11): a SPEC's tests are found only in files the branch wrote
+# #2520 (ADR-069 §3): a SPEC's tests are found only in files the branch wrote
 # (#2517), so the issue number is no longer needed: a tag is the id alone, and
 # this issue's old [#<issue>/<id>] tags are still read.
 #
@@ -100,7 +100,7 @@ else
 fi
 
 print_test_section "T4: the stale-tag step touches only lines the branch added"
-# #2520 (ADR-069 §11): on #1805 run 42817975218 the step stripped 13 tags of
+# #2520 (ADR-069 §3): on #1805 run 42817975218 the step stripped 13 tags of
 # sample text from five engine tests the issue never wrote. A tag on a line
 # the default branch has is never touched, whatever it is.
 SR="$TEST_TEMP_DIR/stale"; mkdir -p "$SR/tests"

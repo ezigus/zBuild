@@ -95,7 +95,7 @@ assert_eq "[SPEC-5] every cycle/gate member still resolves to its own result fil
 # ─── SPEC-6 [guard]: artifact_type is no longer an accepted manifest key ──────
 print_test_section "SPEC-6. the key is out of the allowed-keys list"
 # The list itself, as the manifest layer loads it (it lives in yaml-get.sh since
-# the ADR-076 split): not a grep of one file the list may move out of.
+# the ADR-065 split): not a grep of one file the list may move out of.
 _s6_keys="$( source "$REPO_ROOT/core/plugin-registry/manifest-validation.sh" >/dev/null 2>&1
              printf ' %s ' "${_ZBUILD_YAML_PREWARM_KEYS[@]}" )"
 [[ "$_s6_keys" == *" provides.role "* ]] || assert_fail "[SPEC-6] premise: the allowed-keys list loads" "empty: '$_s6_keys'"

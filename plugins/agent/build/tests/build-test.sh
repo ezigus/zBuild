@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: plugins/agent/build — build stage agent (issues #341, #467): its prompt, its diff, its summary, a test-folder edit
-# (split from build-test.sh, ADR-076; the shared fixture is build-stage-fixture.sh).
+# (split from build-test.sh, ADR-065; the shared fixture is build-stage-fixture.sh).
 # shellcheck disable=SC2034,SC2154  # the variables this file and build-stage-fixture.sh share: set in one, read in the other
 set -euo pipefail
 
@@ -20,13 +20,13 @@ setup_test_env "plugin-build"
 # shellcheck source=./build-stage-fixture.sh
 source "$SCRIPT_DIR/build-stage-fixture.sh"
 
-# ─── T_PROMPT_1: Prompt contents (ADR-018 Pattern 2) ─────────────────────────
+# ─── T_PROMPT_1: Prompt contents (ADR-027 Pattern 2) ─────────────────────────
 print_test_section "T_PROMPT_1: prompt invites tools and declares scope + sentinel"
 
 assert_exit_code "T_PROMPT_1 inner run returns rc=0" "0" "$rc_prompt"
 assert_contains "prompt mentions Read/Edit/Write/Bash tools"  "$_captured_prompt" "Read, Edit, Write, and"
 assert_contains "prompt mentions LOOP_COMPLETE sentinel"      "$_captured_prompt" "LOOP_COMPLETE"
-# #2508 (ADR-030 §8): build has no file list — it may change any file outside
+# #2508 (ADR-069 §5): build has no file list — it may change any file outside
 # the test folders, and none inside them; a test that should change is "not mine".
 assert_contains "prompt says which files build may change"    "$_captured_prompt" "You may change any file outside the test folders"
 assert_contains "prompt lists design's step, with its area"   "$_captured_prompt" "areas: fixtures/build-test-dummy.txt"
@@ -201,7 +201,7 @@ scope_violations_type="$(printf '%s' "$summary_json_t3" | jq -r '.data.scope_vio
 assert_eq "scope_violations is an array" "array" "$scope_violations_type"
 
 # ─── Test 6: an edit in the test folders → build.scope.violation + empty diff ─
-# #2508 (ADR-030 §8): build may change no file in the test folders; the change
+# #2508 (ADR-069 §5): build may change no file in the test folders; the change
 # is put back and reported.
 print_test_section "T6: test-folder edit → scope_violation=true, empty diff.patch, rc=0"
 

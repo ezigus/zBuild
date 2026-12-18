@@ -17,7 +17,7 @@
 #        e.g. review-lens → ZBUILD_REVIEW_LENS_TIER), that value wins.
 #     2. Else, if a template is loaded and ZBUILD_CURRENT_STAGE is set, the
 #        template's per-stage router.tier OVERRIDE for that stage (#1252,
-#        ADR-017 §8) — a per-repo tier ordinal pinned in the template.
+#        ADR-003 §5) — a per-repo tier ordinal pinned in the template.
 #     3. Else read config.tier_default from <plugin_dir>/manifest.yaml.
 #     4. Else fail loud (a routing plugin with no declared tier is a bug).
 #     Precedence: env ZBUILD_<ID>_TIER > template router.tier > manifest default.
@@ -64,7 +64,7 @@ resolve_tier() {
     env_name="ZBUILD_${env_name//-/_}_TIER"
     local tier="${!env_name:-}"
 
-    # 2. Else the TEMPLATE's per-stage router.tier override (#1252, ADR-017 §8).
+    # 2. Else the TEMPLATE's per-stage router.tier override (#1252, ADR-003 §5).
     #    A per-repo template can pin a tier ORDINAL for one stage, keyed by
     #    ZBUILD_CURRENT_STAGE (exported on every dispatch path). This sits BETWEEN
     #    the env override and the manifest default so the manifest stays the
@@ -84,7 +84,7 @@ resolve_tier() {
     fi
 
     # 3. Else the stage file's tier for the call being made (tiers:, audit E),
-    #    else its config.tier_default (ADR-078: the stage being run).
+    #    else its config.tier_default (ADR-054: the stage being run).
     local manifest=""
     if [[ -z "$tier" ]]; then
         declare -F zb_stage_file_v >/dev/null 2>&1 || source "$_TIER_RESOLVE_ROOT/scripts/lib/item-ids.sh"

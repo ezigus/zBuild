@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/integration/cycle-member-ends-round-test.sh — a stage can end its loop's
 # round early, so the stage that can fix its finding runs next (#2474,
-# ADR-068 §3 amended).
+# ADR-021 §2 amended).
 #
 # Why: on #1805 run 42090130741 test-author found a SPEC no test can prove. Only
 # design can fix it, and design is earlier in the same loop, but the finding
@@ -27,7 +27,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 source $REPO_ROOT/scripts/lib/record-file.sh
 export ZBUILD_RUN_ID=r ZBUILD_STAGE_TRY=1 ZBUILD_PLUGINS_ROOT=$REPO_ROOT/plugins
-print_test_header "a stage can end its loop's round early (ADR-068 §3)"
+print_test_header "a stage can end its loop's round early (ADR-021 §2)"
 setup_test_env "cycle-member-ends-round"
 
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"

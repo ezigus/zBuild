@@ -236,7 +236,7 @@ jobs:
             || echo "Label already removed or not present — continuing."
 
       - name: Post run-completion comment
-        # #2330 (ADR-068 §8): the comment says why the run ended and names each
+        # #2330 (ADR-067 §1): the comment says why the run ended and names each
         # open item with what would settle it, in plain words — never a bare
         # result word or the engine's codes. One builder, tested on its own.
         env:

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: plugins/tool/test — test-stage plugin (issue #342): its targeted runs,
-# the red set, its v2 result and its summary lines. Split from test-test.sh (ADR-076).
+# the red set, its v2 result and its summary lines. Split from test-test.sh (ADR-065).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -292,7 +292,7 @@ assert_file_not_exists "T18: stale red-set removed after a no-failure run" "$STA
 # GUARD assertions (SPEC-9..10) stay tagged but must not be contorted to fail at baseline.
 # ═══════════════════════════════════════════════════════════════════════════════
 # ─── The results the v2-contract section reads, made as sections 2–4 of
-# test-test.sh make them (this file was split from it, ADR-076) ───────────────
+# test-test.sh make them (this file was split from it, ADR-065) ───────────────
 OUT_JSON_2B="$ARTIFACT_DIR/test-results-2b.json"
 set +e
 _test_run_inner "" "$TEST_TEMP_DIR/repo" "$OUT_JSON_2B" "true" >/dev/null 2>&1
@@ -388,12 +388,12 @@ _spec8_int="$(_test_disposition_from_rc 130 "error")"
 assert_eq "[SPEC-8] rc=130 (SIGINT) → disposition=interrupted" "interrupted" "$_spec8_int"
 _spec8_broken="$(_test_disposition_from_rc 1 "error")"
 assert_eq "[SPEC-8] rc=1 (non-signal error) → disposition=broken (not interrupted)" "broken" "$_spec8_broken"
-# ADR-054 §6 table row `124 timeout` → interrupted. The router absorbs a timeout
+# ADR-054 §5 table row `124 timeout` → interrupted. The router absorbs a timeout
 # today, so this rc does not reach the plugin through the normal path — but the
 # mapping is part of the declared contract and must not silently classify a
 # timeout as a defect if the router ever hands one down.
 _spec8_timeout="$(_test_disposition_from_rc 124 "error")"
-assert_eq "[SPEC-8] rc=124 (timeout) → disposition=interrupted (ADR-054 §6)" "interrupted" "$_spec8_timeout"
+assert_eq "[SPEC-8] rc=124 (timeout) → disposition=interrupted (ADR-054 §5)" "interrupted" "$_spec8_timeout"
 
 # [SPEC-9] The plugin never invents an artifact location (GUARD).
 # The acceptance criterion is "constructs no artifact paths in code". #1826
@@ -413,7 +413,7 @@ assert_eq "[SPEC-9] artifact_dir is derived in exactly one place" "1" "$_spec9_a
 _spec9_unrooted="$(grep -E '(^|[^_[:alnum:]])artifact_dir=' "$PLUGIN_DIR/plugin.sh" 2>/dev/null | grep -vc 'ZBUILD_ARTIFACT_DIR' || true)"
 assert_eq "[SPEC-9] every artifact_dir derivation is rooted in engine-provided ZBUILD_ARTIFACT_DIR" "0" "$_spec9_unrooted"
 
-# [SPEC-12] ADR-055 §9: the summary is published on EVERY terminal verdict,
+# [SPEC-12] ADR-067 §8: the summary is published on EVERY terminal verdict,
 # an error included. A FRESH artifact dir: $ARTIFACT_DIR already holds a
 # summary from an earlier test, and asserting presence there passes on that
 # stale file no matter what the error path does.

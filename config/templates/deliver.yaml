@@ -18,7 +18,7 @@ flow:
   - pr
 
 # release frees what the run held. No persist stage: the runner pushes the
-# state after each stage, as every run does (ADR-050), recording pr's result.
+# state after each stage, as every run does (ADR-021), recording pr's result.
 always_run:
   - release
 
@@ -31,7 +31,7 @@ hydrate:
     destinations: [file]
     tail_lines: 50
 
-# T0 tool stage (ADR-013): no LLM call. requires names hydrate: `all` would hold
+# T0 tool stage (ADR-027): no LLM call. requires names hydrate: `all` would hold
 # no stage, since hydrate is not blocking, and pr refuses without its word.
 pr:
   gate: auto

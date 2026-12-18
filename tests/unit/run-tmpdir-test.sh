@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Unit tests for the RUN-scoped temp root (ADR-058 C10).
 #
-# ADR-058 §3 redirects TMPDIR per DISPATCH (core/plugin-registry/lifecycle.sh,
+# ADR-058 §2 redirects TMPDIR per DISPATCH (core/plugin-registry/lifecycle.sh,
 # `local -x TMPDIR="$_ws_scratch"`). That is fail-open and dispatch-scoped, so
 # engine code running between dispatches — and any child spawned outside
 # plugin_hook_call — falls back to ${TMPDIR:-/tmp}, which is literally /tmp on

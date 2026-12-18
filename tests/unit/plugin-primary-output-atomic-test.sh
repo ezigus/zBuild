@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests: every manifest-declared `primary: true` output is written through
-# atomic_write in the plugin's plugin.sh. Grep-based static check (#507).
+# Tests: every stage file's `primary: true` output is written through
+# atomic_write in the code of the plugin the stage runs. Grep-based static check (#507).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -25,12 +25,16 @@ _basename_path() {
 shopt -s nullglob
 checked=0
 violations=0
-for manifest in "$REPO_ROOT"/plugins/*/*/manifest.yaml; do
-    plugin_dir="$(dirname "$manifest")"
+# A stage's outputs are in its stage file (ADR-054 §1); its code is the plugin
+# its `runs:` names.
+for stage_file in "$REPO_ROOT"/config/stages/*.yaml; do
+    runs="$(awk '/^runs:/ {print $2; exit}' "$stage_file")"
+    plugin_dir=""
+    for _d in "$REPO_ROOT"/plugins/*/"$runs"; do plugin_dir="$_d"; done
     plugin_sh="$plugin_dir/plugin.sh"
-    [[ -f "$plugin_sh" ]] || continue
+    [[ -n "$runs" && -f "$plugin_sh" ]] || continue
 
-    row="$(manifest_graph_primary_output "$manifest" 2>/dev/null || true)"
+    row="$(manifest_graph_primary_output "$stage_file" 2>/dev/null || true)"
     [[ -z "$row" ]] && continue
     IFS='|' read -r p_id p_type _ p_req p_path <<< "$row"
     [[ -z "$p_path" ]] && continue
@@ -72,6 +76,11 @@ for manifest in "$REPO_ROOT"/plugins/*/*/manifest.yaml; do
         && grep -F "$base" "${plugin_srcs[@]}" >/dev/null 2>&1; then
         # #2366: the one result writer writes through atomic_write.
         assert_pass "$plugin_dir: primary $base (via stage_result_write)"
+    elif [[ "$base" == "$(basename "$stage_file" .yaml)-output.json" ]] \
+        && grep -E '^[^#]*stage_result_(write|add)[[:space:]]' "${plugin_srcs[@]}" >/dev/null 2>&1 \
+        && grep -E '\$\{?stage\}?-output\.json' "${plugin_srcs[@]}" >/dev/null 2>&1; then
+        # A plugin several stages run names the file by the stage it runs as.
+        assert_pass "$plugin_dir: primary $base (named by its stage, via stage_result_write)"
     else
         assert_fail "$plugin_dir: primary $base NOT written via atomic_write" \
             "see ${plugin_sh#$REPO_ROOT/}"
@@ -80,7 +89,7 @@ for manifest in "$REPO_ROOT"/plugins/*/*/manifest.yaml; do
 done
 
 if [[ $checked -eq 0 ]]; then
-    assert_fail "no primary outputs found across plugins" "manifest scan returned 0"
+    assert_fail "no primary outputs found across the stage files" "the scan found none"
 fi
 
 # ─── [#1754/SPEC-5] lint-atomic-write-unchecked detects a bare | atomic_write ─

@@ -99,14 +99,14 @@ zbuild_claim_acquire() {
     if [[ "$reply" =~ \"acquired\"[[:space:]]*:[[:space:]]*false ]]; then
         _ZBUILD_CLAIM_THEIR_HOLDER="$(jq -r '.holder // empty' <<< "$reply" 2>/dev/null || true)"
         _ZBUILD_CLAIM_THEIR_HOLDER="${_ZBUILD_CLAIM_THEIR_HOLDER//[[:cntrl:]]/}"
-        # ADR-005 §5 (#2534): a concurrent claim — another run posted its note first;
+        # ADR-005 §4 (#2534): a concurrent claim — another run posted its note first;
         # skip the stale-takeover path entirely (DSRACE-5).
         if [[ "$reply" =~ \"race_lost\"[[:space:]]*:[[:space:]]*true ]]; then
             printf 'zbuild_claim_acquire: issue #%s: concurrent claim — %s was first\n' \
                 "$issue" "${_ZBUILD_CLAIM_THEIR_HOLDER:-unknown}" >&2
             return 1
         fi
-        # ADR-005 §5 (#2534 R4): whether another run claimed first cannot be
+        # ADR-005 §4 (#2534 R4): whether another run claimed first cannot be
         # told. The claim is taken back, and the run does not start.
         if [[ "$reply" =~ \"cannot_tell\"[[:space:]]*:[[:space:]]*\"([^\"\\]*)\" ]]; then
             _ZBUILD_CLAIM_REFUSED_WHY="${BASH_REMATCH[1]//[[:cntrl:]]/}"

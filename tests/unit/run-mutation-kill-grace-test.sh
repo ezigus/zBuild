@@ -22,7 +22,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "run-mutation.sh — a mutant test that ignores TERM cannot hang the tier"
 setup_test_env "run-mutation-kill-grace"
 
-# #2563 (ADR-054 §11, ADR-062): `timeout` here behaves like Ubuntu 26.04's Rust
+# #2563 (ADR-021 §5, ADR-059): `timeout` here behaves like Ubuntu 26.04's Rust
 # coreutils one — it dies on a TERM sent to it, and on expiry signals only its
 # direct child — so the engine is checked without relying on GNU `timeout`.
 _STUB_BIN="$TEST_TEMP_DIR/stub-timeout-bin"; mkdir -p "$_STUB_BIN"

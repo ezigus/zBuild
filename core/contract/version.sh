@@ -3,7 +3,7 @@
 # ║  contract/version — the result-contract versions this engine speaks        ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 #
-# ADR-054 §5 / #1824. ADR-001 closed with a deferred open question — "versioning
+# ADR-054 §5 / #1824. ADR-054 closed with a deferred open question — "versioning
 # across breaking manifest changes: bump policy TBD" — and it stayed deferred, so
 # an engine could not tell a plugin it understands from one it does not. A
 # breaking change surfaced as a runtime misread instead of a refusal.

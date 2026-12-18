@@ -93,7 +93,7 @@ _ia_hold() {
                   | (if $t == "question" then .said.questions += [$q] elif $t == "unasked" then .said.unasked += [$q]
                      elif $ab == "" then .said.issue = true else .about[$ab] = (.about[$ab] // 0) + 1 end)
                   | .quotes += [{line: $o.line, code: $o.code, type: $t, q: $q}]
-                  # ADR-075 §3: a part nothing asks for has one outcome, in the engine words.
+                  # ADR-069 §3: a part nothing asks for has one outcome, in the engine words.
                   | ($o | .fields += $f | if $t == "unasked" then .text = ((.text | sub("\\s*—\\s*ACCEPTED IF:.*$"; ""; "s")) + " — ACCEPTED IF: the change without it") else . end) as $n
                   # The same claim stands, a closed one is raised anew, one overturned
                   # is never raised again under its id (audit A2).

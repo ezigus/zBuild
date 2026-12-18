@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: core/state/{atomic,resume}.sh
-# Verifies the resume contract (ADR-006) and atomic write primitives.
+# Verifies the resume contract (ADR-021) and atomic write primitives.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -30,10 +30,10 @@ EOF
 }
 
 # ─── _runner_validate_leaf_resolvability <stages_arr_name> <plugins_root> ─────
-# ADR-047 §5: the manifest-derived membership fence — the sole membership
+# ADR-027 §1: the manifest-derived membership fence — the sole membership
 # enforcement (the old hardcoded-roster fence is deleted, #1299). Every leaf in the
 # resolved template flow must resolve to a plugin via resolve_stage_plugin
-# (role-then-id, ADR-042); an unresolved leaf names the id.
+# (role-then-id, ADR-054); an unresolved leaf names the id.
 #
 # Always on (audit F25): a run whose stage no plugin runs is refused at load.
 # Takes the stage array BY NAME to avoid a subshell copy on read.
@@ -85,10 +85,10 @@ _runner_validate_leaf_resolvability() {
     local -n _stages="${_arr_name}"
     local _leaf _ok=1
     # The always-run stages too: one that cannot run would surface only as an
-    # event at the run's end, after nothing was released or saved (ADR-078).
+    # event at the run's end, after nothing was released or saved (ADR-054).
     for _leaf in "${_stages[@]+"${_stages[@]}"}" ${_TPL_ALWAYS_RUN[@]+"${_TPL_ALWAYS_RUN[@]}"}; do
         [[ -z "$_leaf" ]] && continue
-        # A loop or map is a mechanism, not a stage (ADR-078): a loop's members
+        # A loop or map is a mechanism, not a stage (ADR-054): a loop's members
         # are already in the list; a map's stages are checked by their names.
         local _t_var="_TPL_STAGE_TYPE_${_leaf//-/_}" _e_var="_TPL_MAP_ELEMENTS_${_leaf//-/_}" _pf_s
         local -a _pf_list=("$_leaf")
@@ -98,7 +98,7 @@ _runner_validate_leaf_resolvability() {
         esac
         for _pf_s in "${_pf_list[@]+"${_pf_list[@]}"}"; do
             if ! zb_stage_plugin_dir_v _ZB_PF_DIR "$_pf_s" "$plugins_root"; then
-                error "load_template: $_ZB_STAGE_WHY (ADR-078: every stage the template names has a stage file, config/stages/<stage>.yaml, whose runs: names a plugin)"
+                error "load_template: $_ZB_STAGE_WHY (ADR-054: every stage the template names has a stage file, config/stages/<stage>.yaml, whose runs: names a plugin)"
                 _ok=0
             fi
         done
@@ -108,7 +108,7 @@ _runner_validate_leaf_resolvability() {
 
 # _runner_template_personas <template> — every persona the template names, one
 # "<where>|<persona id>" per line: <where> is the section, or section/element
-# for a map element's own persona (ADR-051 §2).
+# for a map element's own persona (ADR-054 §8).
 _runner_template_personas() {
     awk '
         function indent(s,   i) { i = 0; while (substr(s, i+1, 1) == " ") i++; return i }
@@ -128,11 +128,11 @@ _runner_template_personas() {
     ' "$1" 2>/dev/null
 }
 
-# _runner_validate_startup_preflight [violation_fixture] (ADR-051) — every
+# _runner_validate_startup_preflight [violation_fixture] (ADR-054) — every
 # persona the template and the stages' calls name exists, and every call's tools
 # are ones its provider supplies. Any problem refuses the run (no switch, audit
 # F25); --dry-run does not run it, a resumed run does (#2748;
-# _runner_startup_preflight_gate, ADR-051). A non-empty argument adds one made-up problem, for tests.
+# _runner_startup_preflight_gate, ADR-054). A non-empty argument adds one made-up problem, for tests.
 # shellcheck disable=SC2120  # $1 is used by unit tests; runtime call sites pass no arg
 _runner_validate_startup_preflight() {
     local _violation_fixture="${1:-}"
@@ -145,7 +145,7 @@ _runner_validate_startup_preflight() {
         fail_count=$((fail_count + 1))
     fi
 
-    # ADR-051 §2 (amended 2026-10-12): every persona the template names — a
+    # ADR-054 §8 (amended 2026-10-12): every persona the template names — a
     # stage's pin, a map element's, the config default — exists in the target
     # repository's .zbuild/plugins/persona or the install. A misspelt persona
     # must not quietly run as generic.
@@ -167,7 +167,7 @@ _runner_validate_startup_preflight() {
         violations+=("${1}|PERSONA_MISSING|${2}|${3} names persona '${2}', which is in neither the repository's .zbuild/plugins/persona nor the install")
         fail_count=$((fail_count + 1))
     }
-    # The stage files of the stages this run runs (ADR-078), each once.
+    # The stage files of the stages this run runs (ADR-054), each once.
     local -a _pf_sfs=() _pf_st=(); local _pf_s _pf_f
     template_flow_stages_v _pf_st; _pf_st+=(${_TPL_ALWAYS_RUN[@]+"${_TPL_ALWAYS_RUN[@]}"})
     for _pf_s in "${_pf_st[@]+"${_pf_st[@]}"}"; do
@@ -181,7 +181,7 @@ _runner_validate_startup_preflight() {
             done < <(_runner_template_personas "$_TPL_SOURCE_FILE")
         fi
         if declare -F manifest_personas_v >/dev/null 2>&1; then
-            # ADR-078: the personas a stage's calls run as are in its stage file.
+            # ADR-054: the personas a stage's calls run as are in its stage file.
             for _pmf in "${_pf_sfs[@]+"${_pf_sfs[@]}"}"; do
                 [[ -f "$_pmf" ]] || continue
                 manifest_personas_v _plist "$_pmf"
@@ -193,14 +193,14 @@ _runner_validate_startup_preflight() {
     fi
     unset -f _runner_persona_check
 
-    # ADR-017 §12 (#2507): every tool word of every stage's calls — the
+    # ADR-003 §3 (#2507): every tool word of every stage's calls — the
     # install's and the repository's — is one its provider can supply. A call
     # that would run without a tool it needs refuses the run.
     local _tw _tl
     declare -F route_calls_unsupported_v >/dev/null 2>&1 \
         || source "$_ZBUILD_ROOT/core/router/call-tools.sh" 2>/dev/null || true
     if declare -F route_calls_unsupported_v >/dev/null 2>&1; then
-        # ADR-078: a stage's calls are in its stage file.
+        # ADR-054: a stage's calls are in its stage file.
         route_calls_unsupported_v _tw "${ZBUILD_MODELS_FILE:-$_ZBUILD_ROOT/config/models.json}" "${_pf_sfs[@]+"${_pf_sfs[@]}"}"
         while IFS= read -r _tl; do
             [[ -n "$_tl" ]] || continue
@@ -222,7 +222,7 @@ _runner_validate_startup_preflight() {
         "Fix: ensure the declared persona id exists under plugins/persona/<id>/manifest.yaml,
      that each requires.plugins entry names an installable plugin, and that each
      call's tools (calls: in its manifest) are words its provider can supply.
-     See docs/adr/ADR-051-engine-owned-stage-keyed-data-provision.md." \
+     See docs/adr/ADR-054-stages-and-plugins.md." \
         "${violations[@]}"
 
     return 1
@@ -270,7 +270,7 @@ _runner_resume_intent() {
     fi
 }
 
-# _runner_startup_preflight_gate <dry_run> (ADR-051, #1318): runs the startup
+# _runner_startup_preflight_gate <dry_run> (ADR-054, #1318): runs the startup
 # preflight on every run, a resumed one too (#2748), but not a --dry-run preview.
 _runner_startup_preflight_gate() {
     local dry_run="${1:-false}"

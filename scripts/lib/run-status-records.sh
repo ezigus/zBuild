@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/run-status-records.sh — a stage's records as people see them, in
-# the status comment and the log (#2677 R6, ADR-077 §9, ADR-064): drawn by
+# the status comment and the log (#2677 R6, ADR-067 §4, ADR-064): drawn by
 # zb_rec_render_people from the saved copy the run keeps (<state>/saved,
 # artifact-persist.sh), so an id is shown only once saved. A records file
 # restored from an earlier run is read as the run's own (audit C4, F18): the

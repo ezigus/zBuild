@@ -148,7 +148,7 @@ assert_eq "[SPEC-6] unknown --kind=foo returns rc=2" "2" "$rc"
 # ─── [SPEC-3b] _cycle_render_feedback_digest derives per-cycle digest ────────
 # iter1 → no-feedback string; a later iteration → the stage-summaries count the
 # next stage's Previous work carries (template feedback edges are retired,
-# ADR-055 §4 amended 2026-10-12).
+# ADR-067 §1 amended 2026-10-12).
 _CYCLE_TRAP_CYCLE_ID="build_test_cycle"
 dig1="$(_cycle_render_feedback_digest 1 "$ZBUILD_STATE_DIR" 2>/dev/null)"
 assert_contains "[SPEC-3b] digest iter1 → no feedback" "$dig1" "no feedback"

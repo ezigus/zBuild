@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unit: build acceptance charter injection (ADR-031 / #866).
+# Unit: build acceptance charter injection (ADR-069 / #866).
 #
 # AC1: build prompt contains the acceptance-charter section header.
 # AC2: prompt contains each acceptance test file — the test-folder files that
@@ -7,7 +7,7 @@
 # AC3: prompt contains explicit 'MUST NOT weaken' prohibition.
 # AC4: behavioral — when the mocked router modifies an acceptance test file,
 #      build.scope.violation is emitted for it: the file is in the test folders,
-#      which build may not change (#2508, ADR-030 §8).
+#      which build may not change (#2508, ADR-069 §5).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,7 +17,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "build acceptance charter injection (ADR-031 / #866)"
+print_test_header "build acceptance charter injection (ADR-069 / #866)"
 setup_test_env "build-acceptance-charter-866"
 
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
@@ -32,7 +32,7 @@ export _MOCK_ROUTE_CAPTURE="$TEST_TEMP_DIR/route-prompt.txt"
 
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 
 # ─── Shared stubs (AC1/AC2/AC3) ──────────────────────────────────────────────

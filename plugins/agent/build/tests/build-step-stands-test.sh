@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plugins/agent/build/tests/build-step-stands-test.sh — an accepted step answer
 # stands, and a step's quote is read as a model writes it (#2582 R4 R5; ADR-068
-# §6, ADR-072 §3 §4, amended 2026-11-21; #2678: build's answers are its change
+# §6, ADR-067 §6 §4, amended 2026-11-21; #2678: build's answers are its change
 # records).
 #
 # Why: on #1764 run 44910536811 try 1's step check refused only step 7. Try 2
@@ -71,7 +71,7 @@ serves: DSDOCS-1')"
 
 # shellcheck source=../plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 apply_scope_redaction() { cp "$1" "$2"; }
 _route_loop_close_final_banner() { return 0; }

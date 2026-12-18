@@ -155,7 +155,7 @@ eb_emit_event() {
     # Applied before the SQLite insert too, so both stores agree.
     if [[ -z "$plugin" ]]; then plugin="$_data_plugin"; fi
     if [[ -z "$kind" ]]; then kind="$_data_kind"; fi
-    # ADR-004 / ADR-039 §3: stamp the active stage onto the envelope so the
+    # ADR-004 / ADR-021 §1: stamp the active stage onto the envelope so the
     # router's C6 precondition can be scoped PER-STAGE. A map's stages
     # (strategies/map.sh) each export ZBUILD_CURRENT_STAGE inside their
     # own subshell, so a sibling member's `plugin.run.start` can no longer

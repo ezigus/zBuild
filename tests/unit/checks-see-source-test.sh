@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/checks-see-source-test.sh — every check that judges work against
-# a summary is shown what the summary is of (#2579 R2; ADR-072 §3, amended
+# a summary is shown what the summary is of (#2579 R2; ADR-067 §6, amended
 # 2026-11-21).
 #
 # Why: on #1764 run 44863026881 build's step check judged build's answer
@@ -76,7 +76,7 @@ RF="$(zb_test_requirements "$TEST_TEMP_DIR/req/artifacts" "$(jq -nc '{requiremen
 
 print_test_section "CS1: design's check"
 (
-    export ZBUILD_CURRENT_STAGE=design; unset ZBUILD_STAGE_FILE   # as design runs (ADR-078)
+    export ZBUILD_CURRENT_STAGE=design; unset ZBUILD_STAGE_FILE   # as design runs (ADR-054)
     # shellcheck source=../../plugins/agent/design/plugin.sh
     source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
     route_to_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n'; }
@@ -88,7 +88,7 @@ assert_contains "[CS1] the requirements it judges the design against" "$(_agains
 print_test_section "CS2 / CS7: test-author's check"
 rm -f "$P"
 (
-    export ZBUILD_CURRENT_STAGE=test-author; unset ZBUILD_STAGE_FILE   # as test-author runs (ADR-078)
+    export ZBUILD_CURRENT_STAGE=test-author; unset ZBUILD_STAGE_FILE   # as test-author runs (ADR-054)
     # shellcheck source=../../plugins/agent/test-author/plugin.sh
     source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
     R="$TEST_TEMP_DIR/cs2/repo"; _repo "$R"; mkdir -p "$R/tests"
@@ -111,7 +111,7 @@ rm -f "$P"
     S="$TEST_TEMP_DIR/cs3"; A="$S/artifacts"; IN="$S/inputs/artifacts"; mkdir -p "$A" "$IN"; printf '{}' > "$S/pipeline-state.json"
     export ZBUILD_REPO_ROOT="$S/repo"; _repo "$ZBUILD_REPO_ROOT"
     (
-        export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs (ADR-078)
+        export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs (ADR-054)
         # shellcheck source=../../plugins/agent/intake/plugin.sh
         source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
         route_to_model() {
@@ -125,7 +125,7 @@ rm -f "$P"
     zb_test_test_run_output "$IN" pass 1 0 >/dev/null
     zb_test_stage_index "$S/stage-inputs.json" "hydrate_records=$IN/hydrate-output.json" "intake_records=$IN/intake-output.json" "diff_patch=$IN/diff.patch" "test_results=$IN/test-output.json"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
-    export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)
+    export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-054)
     # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
     source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
     zb_test_model _t_model; _t_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — read from the comments\n'; }
@@ -171,7 +171,7 @@ rm -f "$P"
     R="$TEST_TEMP_DIR/cs5/repo"; _repo "$R"
     ( cd "$R" && printf 'body="$(by_actor)"\n' >> h.sh ) >/dev/null 2>&1
     export ZBUILD_REPO_ROOT="$R" ZBUILD_RUN_START_COMMIT="$(git -C "$R" rev-parse main)"
-    export ZBUILD_CURRENT_STAGE=build; unset ZBUILD_STAGE_FILE   # as build runs (ADR-078)
+    export ZBUILD_CURRENT_STAGE=build; unset ZBUILD_STAGE_FILE   # as build runs (ADR-054)
     # shellcheck source=../../plugins/agent/build/plugin.sh
     source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
     _build_steps_load "$D"
@@ -187,7 +187,7 @@ assert_contains "[CS5] ...which the answer must not break" "$(tr -s "[:space:]" 
 print_test_section "CS6: intake's requirements check"
 rm -f "$P"
 (
-    export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs (ADR-078)
+    export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs (ADR-054)
     # shellcheck source=../../plugins/agent/intake/plugin.sh
     source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
     route_to_model() {

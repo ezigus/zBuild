@@ -117,7 +117,7 @@ assert_eq "C: empty_out is empty (no testfiles)" "" "$empty_out"
 
 # ── SPEC-7 [change]: inert_build writes verdict=fail + data.build_kind (#1832) ─
 # Previously wrote verdict="inert_build"; now writes verdict="fail" +
-# data: {build_kind: "inert_build"} + disposition="broken" (ADR-054 §6).
+# data: {build_kind: "inert_build"} + disposition="broken" (ADR-054 §5).
 print_test_section "SPEC-7 [change]: inert_build → verdict=fail + data.build_kind=inert_build (#1832)"
 
 _spec7_summary="$TEST_TEMP_DIR/spec7-build-output.json"
@@ -234,7 +234,7 @@ _el=$(( SECONDS - _t0 ))
 if (( _el <= 6 )); then assert_pass "[#2142] a measured file that hangs is bounded by 3× its measurement, not the ceiling (${_el}s)"; else assert_fail "[#2142] a measured file that hangs is bounded by 3× its measurement, not the ceiling" "took ${_el}s (ceiling 10 s — the declared input was not read)"; fi
 assert_eq "[#2142] …and a kill at the bound is UNKNOWN, not red (rc 0, nothing reported)" "0|" "${h_rc}|${h_out}"
 assert_eq "[#2142] the probe leaves no ZBUILD_NEGCTL_TIMING_LOG behind in the caller's environment" "" "${ZBUILD_NEGCTL_TIMING_LOG:-}"
-# Declared inputs are retired (ADR-055 §1, amended 2026-10-12): build reads
+# Declared inputs are retired (ADR-067 §1, amended 2026-10-12): build reads
 # test_timing from the index of every stage's latest output, undeclared.
 assert_eq "[#2142] build declares no inputs: — test_timing comes from the index of every output" "" \
     "$(grep -E '^inputs:' "$REPO_ROOT/config/stages/build.yaml" || true)"

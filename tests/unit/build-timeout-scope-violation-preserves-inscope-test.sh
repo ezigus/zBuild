@@ -5,7 +5,7 @@
 # #2185: whatever stopped the router, build kept only the in-scope work when it
 # also wrote out of scope — the router returns 0 on a timeout and says so in
 # _ROUTE_LOOP_TERMINATED_REASON=router_timeout, so a branch keyed on rc>=2 never
-# fired (#1849 run 35949629759 lost a whole build attempt). #2508 (ADR-030 §8):
+# fired (#1849 run 35949629759 lost a whole build attempt). #2508 (ADR-069 §5):
 # the only change build may not make is one inside the test folders; it is put
 # back, and everything else is kept and committed. Build asks for nothing.
 # The mocks use the router's REAL shapes: rc=0 + a reason word.
@@ -44,7 +44,7 @@ export ZBUILD_SCOPE_OVERRIDE=1
 source "$REPO_ROOT/core/event-bus/event-bus.sh"
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 
 # Mocks. MOCK_ROUTER_RC drives the simulated router exit code and

@@ -64,7 +64,7 @@ requires:
   core:
     - redaction
 outputs:
-  # ADR-055 §9 (#2000): every stage-bound plugin declares exactly one summary.
+  # ADR-067 §8 (#2000): every stage-bound plugin declares exactly one summary.
   - id: ${id//-/_}_summary
     type: $id-summary.md@1
     format: markdown
@@ -82,7 +82,7 @@ EOF
     zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<EOF
 ${fn}() {
-    # ADR-055 §9 (#2000): the summary is a required output, so the stub writes
+    # ADR-067 §8 (#2000): the summary is a required output, so the stub writes
     # one — a declared-but-unwritten artifact is a contract violation.
     local _d="\${ZBUILD_ARTIFACT_DIR:-\$(dirname "\${2:-/tmp/x}")/artifacts}"
     mkdir -p "\$_d" 2>/dev/null || true
@@ -96,7 +96,7 @@ EOF
 # Roles mirror runner-state-dir-minimal.yaml's roles: declarations.
 _make_plugin "intake" "agent" "intake"
 _make_plugin "build"  "agent" "builder"
-zb_test_end_stages "$PLUGINS_ROOT"   # release and persist run (ADR-078 §3)
+zb_test_end_stages "$PLUGINS_ROOT"   # release and persist run (ADR-027 §2)
 
 OVERLAY_REPO="$(setup_git_temp_repo tpl-overlay-repo)"
 install_template_overlay "$OVERLAY_REPO" runner-state-dir-minimal
@@ -122,7 +122,7 @@ mv() { [[ "${*: -1}" == */refused-state/pipeline-state.json ]] && return 1; comm
 export -f mv
 
 set +e
-zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
 ZBUILD_STATE_DIR="$BAD_STATE_DIR" \
     bash "$RUNNER" --template runner-state-dir-minimal --issue "$_ZB_ID" --no-resume \
     >"$TEST_TEMP_DIR/out-bad" 2>"$TEST_TEMP_DIR/err-bad"
@@ -169,7 +169,7 @@ mkdir -p "$GOOD_STATE_DIR"
 : > "$ZBUILD_EVENTS_JSONL"
 
 set +e
-zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
 ZBUILD_STATE_DIR="$GOOD_STATE_DIR" \
     bash "$RUNNER" --template runner-state-dir-minimal --issue "$_ZB_ID" --no-resume \
     >"$TEST_TEMP_DIR/out-good" 2>"$TEST_TEMP_DIR/err-good"

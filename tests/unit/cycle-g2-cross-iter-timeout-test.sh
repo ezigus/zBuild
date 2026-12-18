@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: ADR-029 G2/G3 cross-iteration timeout counter PERSISTENCE (#844),
+# Tests: ADR-021 G2/G3 cross-iteration timeout counter PERSISTENCE (#844),
 # re-scoped for #1208 (G2 abandon removed).
 #
 # The consecutive-timeout counter (_CYCLE_TIMEOUT_RUN) + G3 max_turns base

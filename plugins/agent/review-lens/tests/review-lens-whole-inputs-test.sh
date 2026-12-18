@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/review-lens/tests/review-lens-whole-inputs-test.sh — a lens is
-# shown its inputs whole (#2584 R3; ADR-038, amended 2026-11-22).
+# shown its inputs whole (#2584 R3; ADR-069, amended 2026-11-22).
 #
 # Why: on #1764 run 44910536811 THE ISSUE and THE REQUIREMENTS were cut at
 # 6,000 characters, so DSCLA-23 never reached any lens. Each section is given

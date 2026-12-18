@@ -40,7 +40,7 @@ export ZBUILD_SCOPE_OVERRIDE=1
 source "$REPO_ROOT/core/event-bus/event-bus.sh"
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 
 # ─── Repo with baseline pinned to seed commit ────────────────────────────────
@@ -113,7 +113,7 @@ else
     assert_fail "[SPEC-3] outer CWD unchanged after iter-1 subshell" "cwd=$_cwd"
 fi
 # [SPEC-4] iteration 1 reaches _build_stage_run_inner and builds a prompt in the
-# contract order (ADR-067 §8: no iteration banner in the prompt).
+# contract order (ADR-067 §2: no iteration banner in the prompt).
 if [[ "$(head -n1 "$ART/build-prompt.txt" 2>/dev/null)" == "## From the repo" ]]; then
     assert_pass "[SPEC-4] iter-1 prompt is built, in the contract order"
 else

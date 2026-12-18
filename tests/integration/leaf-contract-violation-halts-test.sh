@@ -5,7 +5,7 @@
 # (verdict.sh) and a cycle halts on it. A LEAF stage recorded it as `error` and
 # the run carried on — #1835's run shipped a plan whose success result had no
 # `reason`, and only a golden diff noticed. A contract violation is a zBuild
-# defect (ADR-054 §6: `broken` — halt, file a bug), never transient, so ending
+# defect (ADR-054 §5: `broken` — halt, file a bug), never transient, so ending
 # the run on it cannot turn a network hiccup into a dead run (the concern #1798
 # waits on).
 #
@@ -91,7 +91,7 @@ install_template_overlay "$OVERLAY_REPO" leaf-contract-violation leaf-contract-v
 _run() {  # <template> <cycles_enabled>
     rm -rf "$STATE_DIR" "$EVENTS_JSONL"; mkdir -p "$STATE_DIR"; : > "$AFTER_LOG"
     set +e
-    zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
+    zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
     ( cd "$OVERLAY_REPO" && ZBUILD_CYCLES_ENABLED="$2" \
         bash "$RUNNER" --issue "$_ZB_ID" --template "$1" --no-resume ) \
         >"$TEST_TEMP_DIR/runner.out" 2>"$TEST_TEMP_DIR/runner.err"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/lens-fresh-test.sh — a lens reviews the whole change fresh in
-# every round (#2584 R1; ADR-038, ADR-072 §4 §5, amended 2026-11-22).
+# every round (#2584 R1; ADR-069, ADR-067 §7 §5, amended 2026-11-22).
 #
 # Why: on #1764 run 44910536811 each changed file came into the lens round as
 # an earlier "clean" verdict on older code, and a new finding counted only on

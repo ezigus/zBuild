@@ -3,7 +3,7 @@
 # ║  zBuild plugin-registry — facade                                          ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 #
-# ADR-001 implementation. Plugins live in plugins/<kind>/<name>/ with a
+# ADR-054 implementation. Plugins live in plugins/<kind>/<name>/ with a
 # manifest.yaml and plugin.sh. The registry discovers them, validates
 # manifests, applies a lockfile, and dispatches lifecycle hooks.
 #
@@ -42,7 +42,7 @@ source "$_ZBUILD_REGISTRY_DIR/manifest-validation.sh"
 source "$_ZBUILD_REGISTRY_DIR/discovery.sh"
 # shellcheck source=lifecycle.sh
 source "$_ZBUILD_REGISTRY_DIR/lifecycle.sh"
-# A stage's file and the plugin it runs (ADR-078).
+# A stage's file and the plugin it runs (ADR-054).
 # shellcheck source=manifest-index.sh
 source "$_ZBUILD_REGISTRY_DIR/manifest-index.sh"
 # persona.sh calls discover_plugins / yaml_get from the modules above.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/router-prompt-contract-test.sh — the router sends a stage's prompt
-# as the stage composed it (ADR-067 §8, amended).
+# as the stage composed it (ADR-067 §2, amended).
 #
 # The router used to edit every stage prompt in place: a read-only line on top,
 # the vision on line 1, then a notes-file block, repository rules, input paths,

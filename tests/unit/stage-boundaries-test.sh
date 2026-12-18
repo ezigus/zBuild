@@ -112,7 +112,7 @@ fi
 print_test_section "SPEC-4: the tautology finding is a fact, not an instruction to someone"
 # shellcheck disable=SC1091
 source "$REPO_ROOT/plugins/tool/test/plugin.sh" >/dev/null 2>&1 || true
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=test
 if declare -F _ag_build_reason >/dev/null 2>&1; then
     _r="$(_ag_build_reason "tautology:SPEC-21")"

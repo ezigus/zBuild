@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/lib/llm-agent.sh — what a model stage shares around its call (ADR-028,
+# scripts/lib/llm-agent.sh — what a model stage shares around its call (ADR-003,
 # superseded by ADR-077 for the reply): the router rc classifier. A model replies in plain lines, read into its stage's
 # records (record-reply.sh); there is no JSON envelope to render or parse
 # (#2681).

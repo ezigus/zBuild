@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Tests: ADR-029 G2 abandon REMOVED (#1208) — a repeated router timeout is NEVER
+# Tests: ADR-021 G2 abandon REMOVED (#1208) — a repeated router timeout is NEVER
 # fatal and NEVER abandons the cycle.
 #
-# History: ADR-029 G2 used to abandon the cycle (rc=4, reason=timeout_abandoned)
+# History: ADR-021 G2 used to abandon the cycle (rc=4, reason=timeout_abandoned)
 # on the 2nd consecutive router_timeout member dispatch. Issue #1208 reverses
 # that: the ONLY fatal condition is the cycle exhausting max_iterations without a
 # clean, passing convergence. A timed-out attempt simply consumes an iteration

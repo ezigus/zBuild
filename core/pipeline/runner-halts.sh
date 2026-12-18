@@ -7,7 +7,7 @@
 # A leaf stage whose v2 result the engine rejected ends the run; rc 0 when it
 # did. A cycle already halts on this (#550); a leaf recorded `error` and went on,
 # which is how #1835's run shipped a plan result with no `reason`. Safe ahead of
-# #1798: a contract violation is a zBuild defect (ADR-054 §6 `broken`), never a
+# #1798: a contract violation is a zBuild defect (ADR-054 §5 `broken`), never a
 # transient failure, so this cannot turn a network hiccup into a dead run.
 # Reads main()'s _runner_run_id / _runner_issue and sets its _runner_ended.
 _runner_leaf_contract_halt() {
@@ -28,7 +28,7 @@ _runner_leaf_contract_halt() {
 # ─── _runner_leaf_verdict_halt <state_file> <stage> <class> <raw> ────────────
 # #1798 (ADR-054 §4): a leaf stage that failed (zb_stage_failed, C2: it broke, <raw>;
 # or something waits on it, stage_open:, C3 person_needed: when it stops_run) ends
-# the run; rc 0 when it did. `blocking: false` opts a stage out (ADR-013).
+# the run; rc 0 when it did. `blocking: false` opts a stage out (ADR-027).
 _runner_leaf_verdict_halt() {
     local sf="$1" st="$2" v="${3:-}" raw="${4:-}" why
     zb_stage_failed "${ZBUILD_PLUGINS_ROOT:-$_ZBUILD_ROOT/plugins}" "${sf%/*}" complete "$v" "$st" || return 1
@@ -121,7 +121,7 @@ _runner_keep_head_on_branch() {
     return 0
 }
 
-# ─── _runner_snapshot_artifacts <state_dir> <stage> (ADR-050, #1581/#1878) ───
+# ─── _runner_snapshot_artifacts <state_dir> <stage> (ADR-021, #1581/#1878) ───
 # Snapshot the artifact area onto the state branch at a stage boundary, so a
 # completed stage's work survives a mid-run crash/rate-limit and is available to
 # the next run. Stage-agnostic (snapshots whatever files exist) and advisory —
@@ -218,7 +218,7 @@ _runner_run_end() {
     fi
     # A stage that broke (it failed, or its last try's output could not be
     # used) is no pass, whatever the records say (the one failed rule; S19);
-    # an advisory one (blocking: false) never fails the run (ADR-013).
+    # an advisory one (blocking: false) never fails the run (ADR-027).
     local _bst _bwhy _bv _brows
     _brows="$(jq -r '(.stage_statuses // {}) as $s | (.stage_verdicts // {}) as $v
         | [($s | keys[]), ($v | keys[])] | unique[]
@@ -242,7 +242,7 @@ _runner_run_end() {
         return 1
     fi
     _set_pipeline_status "$state_file" "complete"
-    # #525: the banner says "complete" (ADR-006); the event payload stays "success".
+    # #525: the banner says "complete" (ADR-021); the event payload stays "success".
     eb_emit_event "pipeline.end" "status=success" "run_id=$_runner_run_id" "issue=$_runner_issue"
     _render_pipeline_end "complete"
     _runner_ended=true

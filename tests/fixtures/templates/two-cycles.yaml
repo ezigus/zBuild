@@ -6,7 +6,7 @@ extends: null
 # key the mock on the dispatch-unit names — `design_impact_cycle` and a second
 # cycle — so the template only needs to declare these two cycle dispatch units
 # in order, after a leaf (intake; #2445 removed plan). Every member is a real
-# stage with a stage file (ADR-078; the start-up checks always run, audit F25).
+# stage with a stage file (ADR-054; the start-up checks always run, audit F25).
 defaults:
   strategy: fanout
 

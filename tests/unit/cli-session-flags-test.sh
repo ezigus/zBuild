@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: scripts/zbuild — --resume, --resume-latest, --attach flags (issue #99)
-# Verifies session attachment and interrupt-resume CLI support (ADR-006).
+# Verifies session attachment and interrupt-resume CLI support (ADR-021).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

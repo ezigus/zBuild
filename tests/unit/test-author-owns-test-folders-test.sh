@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/test-author-owns-test-folders-test.sh — test-author owns the test
-# folders (#2508, ADR-069 §11, ADR-030 §8).
+# folders (#2508, ADR-069 §3, ADR-069 §5).
 #
 # #1805 run 42556446368: test-author's new test needed a template nobody listed
 # (tests/fixtures/templates/from-stage-combined-resume.yaml). Its commit took

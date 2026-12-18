@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# scripts/lib/lint-stage-output-names.sh — #2364, ADR-055 §1: no stage's code
+# scripts/lib/lint-stage-output-names.sh — #2364, ADR-067 §1: no stage's code
 # names another stage's output.
 #
-# Every later stage is handed every earlier stage's output (ADR-068 §8). A stage
+# Every later stage is handed every earlier stage's output (ADR-067 §1). A stage
 # that needs one finds it by what it contains (scripts/lib/earlier-output.sh) —
 # never by which stage made it or what that stage calls it. This refuses, in a
 # plugin's own code (tests excluded, comments ignored):
@@ -23,7 +23,7 @@ source "$_LSO_REPO/scripts/lib/stages-root.sh"
 
 # One row per declared output: "<plugin dir>\t<id>\t<file name>" — a stage's
 # outputs are in its stage file, under the plugin it runs; a plugin no stage
-# runs keeps its own in its manifest (ADR-078 §1, §2).
+# runs keeps its own in its manifest (ADR-054 §1, §2).
 _lso_outputs() {
     local m sr d
     zb_stages_root_v sr
@@ -89,5 +89,5 @@ if _lso_check "$_lso_table"; then
     printf 'lint-stage-output-names: OK — no stage names another stage'\''s output\n'
     exit 0
 fi
-printf 'lint-stage-output-names: a stage finds earlier work by what it contains (scripts/lib/earlier-output.sh), never by another stage'\''s output name or file (ADR-055 §1)\n' >&2
+printf 'lint-stage-output-names: a stage finds earlier work by what it contains (scripts/lib/earlier-output.sh), never by another stage'\''s output name or file (ADR-067 §1)\n' >&2
 exit 1

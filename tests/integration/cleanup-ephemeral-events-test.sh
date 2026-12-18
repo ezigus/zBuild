@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # tests/integration/cleanup-ephemeral-events-test.sh — `zbuild cleanup
-# --tmpdirs` reclaims the event bus's stale per-process folders (#2541, ADR-035).
+# --tmpdirs` reclaims the event bus's stale per-process folders (#2541, ADR-059).
 #
 # Why: with no events path pinned, core/event-bus/event-bus.sh records into
-# <data root>/ephemeral-events/<pid> (ADR-035: process-scoped, never global).
+# <data root>/ephemeral-events/<pid> (ADR-059: process-scoped, never global).
 # Nothing removed them: 56,505 had piled up on one machine.
 #
 # E1 [change] a dry run lists a stale folder and removes nothing

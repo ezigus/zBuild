@@ -38,7 +38,7 @@ zb_test_record_stages out:OU:finding
 LINT="$REPO_ROOT/scripts/lib/lint-output-types.sh"
 
 # A repository: the engine's standard types, the list, one plugin and the
-# stage that runs it, whose outputs are in its stage file (ADR-078 §1).
+# stage that runs it, whose outputs are in its stage file (ADR-054 §1).
 G="$TEST_TEMP_DIR/repo"; mkdir -p "$G/config/stages" "$G/plugins/tool/maker"
 cp "$REPO_ROOT/config/output-types.json" "$G/config/"
 printf 'id: maker\nkind: tool\n' > "$G/config/stages/maker.yaml"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/stage-result.sh — the one writer of a stage's verdict (#2366,
-# ADR-054 §6; #2754: the verdict is the first part of the stage's one output
+# ADR-054 §5; #2754: the verdict is the first part of the stage's one output
 # file, its records the second).
 #
 # Every stage gives the engine the same interface: one `outcome` from the

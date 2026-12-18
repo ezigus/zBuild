@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Integration: design's decisions (#2678: its decision records) flow to the PERSISTED build prompt
-# artifact, in the right order (#916 / ADR-020).
+# artifact, in the right order (#916 / ADR-077).
 #
 # Unlike the unit test (which inspects the mock-router capture), this drives the
 # build stage through real artifact paths and asserts the on-disk build-prompt.txt
@@ -15,7 +15,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "design→build decision-prose flow (#916 / ADR-020)"
+print_test_header "design→build decision-prose flow (#916 / ADR-077)"
 setup_test_env "design-build-decisions-flow-916"
 
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
@@ -27,7 +27,7 @@ mkdir -p "$ZBUILD_EVENTS_DIR" "$ZBUILD_STATE_DIR/artifacts"
 
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 
 # Mock the router loop so no real model runs; the prompt artifact is written

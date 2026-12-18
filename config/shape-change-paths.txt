@@ -3,7 +3,7 @@
 #
 # A change to one of these can change the run's stage order or its event
 # sequence. When a change touches one, the test stage always runs the shape
-# tests listed in config/shape-tests.txt (ADR-040, amended by #2556).
+# tests listed in config/shape-tests.txt (ADR-069, amended by #2556).
 
 config/templates/*.yaml
 core/pipeline/template.sh

@@ -8,7 +8,7 @@
 # (validated above). On entering a cycle's first stage, emit one "cycle:<id>"
 # unit covering the whole cycle. All other stages become "stage:<id>".
 #
-# ADR-026 / Wave 18-B (#707): when cycles nest (a cycle's `flow:` member is
+# ADR-068 / Wave 18-B (#707): when cycles nest (a cycle's `flow:` member is
 # itself a cycle), the OUTERMOST enclosing cycle owns dispatch — the runner
 # invokes cycle_orchestrator_run on the outermost, which then recurses into
 # inner cycles via _TPL_STAGE_TYPE_<id>=cycle (Wave 17-B). The dispatch
@@ -68,7 +68,7 @@ _tpl_build_dispatch_units() {
         cycle_outermost[$cid]="$cur"
     done
 
-    # issue #1295 (ADR-047 §2): build a set of map group ids for O(1) lookup.
+    # issue #1295 (ADR-054 §3): build a set of map group ids for O(1) lookup.
     # Map groups appear IN _TPL_STAGES (as the group id itself, not as members)
     # and emit a "map:<gid>" dispatch unit rather than "stage:<gid>".
     local -A is_map_group=()
@@ -93,7 +93,7 @@ _tpl_build_dispatch_units() {
             _TPL_DISPATCH_UNITS+=("stage:$s")
         fi
     done
-    # #2611 (ADR-068 §3): a stage requires only units the flow runs before it;
+    # #2611 (ADR-021 §2): a stage requires only units the flow runs before it;
     # `all` is every one of them — #2614: but one marked not blocking
     # (`blocking: false`, as hydrate is) — and nothing open in the run (C2).
     local _rq_u _rq_id _rq_v _rq_n _rq_seen=" " _rq_blk=" " _rq_all _rq_bl
@@ -114,7 +114,7 @@ _tpl_build_dispatch_units() {
         _rq_bl="_TPL_STAGE_BLOCKING_${_rq_id//-/_}"
         [[ "${!_rq_bl:-}" == false ]] || _rq_blk+="$_rq_id "
     done
-    # #2640 (ADR-068 §3): a loop's member requires only members its loop runs
+    # #2640 (ADR-021 §2): a loop's member requires only members its loop runs
     # before it, in the same round (the orchestrator asks, _cycle_requires_unmet_v);
     # `all` is every one of them but one marked not blocking. A member of a
     # map is refused: its siblings run beside it, not before.

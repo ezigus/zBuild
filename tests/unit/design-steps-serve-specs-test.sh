@@ -38,7 +38,7 @@ source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="design-steps-serve-specs" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=design
 
 CR="$TEST_TEMP_DIR/check-repo"; mkdir -p "$CR/core"
@@ -87,7 +87,7 @@ export ZBUILD_REPO_ROOT="$D" ZBUILD_EVENTS_JSONL="$ST/events.jsonl" ZBUILD_EVENT
 _design_stage_run_inner "$ST/scope-manifest.md" "$AD" >/dev/null 2>&1
 _dp="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/design-prompt.txt" 2>/dev/null)"
 assert_contains "[SV5] design's prompt asks for each step's SPECs" "$_dp" "serves: <the ids of the SPECs it does part of>"
-# SV8 (#2582 R6, ADR-068 §6): #1764 run 44910536811's step 7 rewrote DSADR-7's
+# SV8 (#2582 R6, ADR-068 §4): #1764 run 44910536811's step 7 rewrote DSADR-7's
 # four entries in its own words and lost one; build followed the step.
 assert_contains "[SV8] a step says where and how" "$_dp" "A step says where and how"
 assert_contains "[SV8] ...points to its SPECs" "$_dp" "it points to the SPECs it serves"

@@ -1,33 +1,29 @@
-# config/stages/pr.yaml — the pr stage (ADR-078): what it is, sees and
+# config/stages/pr.yaml — the pr stage (ADR-054): what it is, sees and
 # makes. The code it runs is the pr-delivery plugin (runs:).
 id: pr
 runs: pr-delivery
-# #2482 (ADR-001): the ids this stage writes start with it.
+# #2482 (ADR-054): the ids this stage writes start with it.
 id_prefix: PD
-description: |
-  PR delivery agent (kind:agent, T2). Merges under auto_unless_flagged only when
-  the engine says every loop passed and the stages pr requires passed
-  (ZBUILD_RUN_LOOPS_PASSED=yes, ZBUILD_STAGE_REQUIRES_MET=yes, #2368, #2611). Delegates to the merge
-  plugin (policy: auto or auto_unless_flagged) or the pr-open tool plugin (policy:
-  manual or fallback), passing the run's state file through.
-  ZBUILD_DRY_RUN=1 writes mock artifacts instead.
-  ADR-018 Pattern 1 (one-shot): verdict guard → pr-open, done — no iteration loop.
-  # legacy-citation: pipeline-stages-delivery.sh:81 (stage_pr)
-
+description: "Delivers the change: opens the pull request, and merges it when the template's merge policy allows."
 config:
-  # No router: block — pr-delivery makes no direct model calls; it delegates to
-  # merge/pr-open which carry their own router config. Router budgets resolve from
-  # those manifests, not this one. Analogous to plugins/tool/pr-open/manifest.yaml
-  # lines 17-21 and plugins/tool/merge/manifest.yaml lines 15-16 (ADR-037 §3).
-  tier_default: T2
+  # No model call: no router block.
+  tier_default: T0
+  draft: false
 
 outputs:
+  # What gh said when the pull request could not be opened.
+  - id: pr_open_errors
+    path: "${artifact_dir}/pr-open-errors.log"
+    type: pr-open-errors.log@1
+    format: text
+    required: false
+    errors: true
   - id: pr_url
     path: ${artifact_dir}/pr-url.txt
     type: pr-url.txt@1
     format: text
     required: false   # written only when a PR is open (an address, ADR-077)
-  # #2754 (ADR-054 §5, ADR-077, ADR-078): the stage's one output file —
+  # #2754 (ADR-054 §5, ADR-077): the stage's one output file —
   # its verdict first, then its records. Its primary output.
   - id: pr_output
     description: "the stage's verdict"
@@ -36,7 +32,7 @@ outputs:
     format: json
     required: true
     primary: true
-  # ADR-055 §9: this stage's statement of what it DID. required:true —
+  # ADR-067 §8: this stage's statement of what it DID. required:true —
   # written on every terminal verdict, so absence means something went wrong.
   - id: pr_delivery_summary
     path: "${artifact_dir}/pr-delivery-summary.md"

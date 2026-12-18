@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # core/state/artifact-persist-mask.sh — the engine's own tokens never leave the
 # machine in a saved, pushed or uploaded file, and a refused push says why
-# (#2588, ADR-050). Sourced by artifact-persist.sh; split out to keep that file
+# (#2588, ADR-021). Sourced by artifact-persist.sh; split out to keep that file
 # from growing.
 #
 # Sourced library: inherits the caller's pipefail/errexit; do not set them here.
@@ -46,7 +46,7 @@ _artifact_persist_push_reason_v() {
     _apr="$out"
 }
 
-# ─── _artifact_persist_mask_secrets <dir> (#2588, ADR-050) ───────────────────
+# ─── _artifact_persist_mask_secrets <dir> (#2588, ADR-021) ───────────────────
 # The engine's own credentials (_artifact_persist_own_tokens_v) are replaced by <secret> in every file
 # under <dir> before anything leaves the machine. A test or a stage that printed
 # the job's token (#2532 run 45102665787) is then saved without it, instead of

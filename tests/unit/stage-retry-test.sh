@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/stage-retry-test.sh — the engine runs a stage again, every stage,
-# from the one place every stage is run (ADR-054 §6a, amended 2026-10-31, #2439).
+# from the one place every stage is run (ADR-021 §4, amended 2026-10-31, #2439).
 #
 # Why: only the stages inside a loop were ever run again. plan, intake, pr, the
 # review lenses, release and persist were not, so `retry:` on them did nothing,
@@ -98,7 +98,7 @@ outputs:
     type: text
     required: false
 MF
-# Each stage the tests dispatch runs flaky (ADR-078).
+# Each stage the tests dispatch runs flaky (ADR-054).
 for _st in plain twice huge word never; do zb_test_stage_of "$P/manifest.yaml" "$_st"; done
 cat > "$P/plugin.sh" <<'PL'
 flaky_run() {

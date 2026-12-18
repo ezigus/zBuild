@@ -1,8 +1,8 @@
 ## File
-`plugins/tool/memory-sqlite/plugin.sh` — `memory_backend_init` returns rc=2 (hard/unrecoverable) when sqlite3 is missing. Weakening this to rc=1 (soft/retryable) violates ADR-001: a missing binary is not transient; retrying would never succeed.
+`plugins/tool/memory-sqlite/plugin.sh` — `memory_backend_init` returns rc=2 (hard/unrecoverable) when sqlite3 is missing. Weakening this to rc=1 (soft/retryable) violates ADR-054: a missing binary is not transient; retrying would never succeed.
 
 ## Mutation
-In `memory_backend_init`, change the `return 2` on the "sqlite3 not found" path back to `return 1`, simulating a developer who forgets the ADR-001 distinction between soft and hard failure.
+In `memory_backend_init`, change the `return 2` on the "sqlite3 not found" path back to `return 1`, simulating a developer who forgets the ADR-054 distinction between soft and hard failure.
 
 ## Patch
 ```bash
@@ -26,4 +26,4 @@ bash tests/unit/plugin-memory-sqlite-rc-test.sh
 ```
 
 ## Result
-The mutation is caught: Test 1 fails because `memory_backend_init` returns rc=1 (soft) instead of rc=2 (hard/unrecoverable) on the "sqlite3 not found" path, violating ADR-001.
+The mutation is caught: Test 1 fails because `memory_backend_init` returns rc=1 (soft) instead of rc=2 (hard/unrecoverable) on the "sqlite3 not found" path, violating ADR-054.

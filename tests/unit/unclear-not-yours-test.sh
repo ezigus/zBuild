@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/unclear-not-yours-test.sh — test-author and build work from the
 # design: what is unclear to them is the design's, sent as a finding, never
-# settled by them (#2571 R5, ADR-069 §12).
+# settled by them (#2571 R5, ADR-069 §3).
 #
 # Why: only a stage that reads the issue directly asks the issue's owner a
 # question, and only the raising stage retires its assumption. A stage that

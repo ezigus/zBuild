@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/finding-goes-to-fixer-test.sh — a finding reaches the stages that
-# can fix it, once (#2491, ADR-071 §1 §3, ADR-068 §3).
+# can fix it, once (#2491, ADR-067 §1 §3, ADR-021 §2).
 #
 # Why: on #1805 run 42439063480
 # - every lens finding about code went to test-author too, under the one topic

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: resume rehydrates completed-stage artifacts from the git state branch
-# before the dispatch loop. (issue #1805, ADR-006 §3.6)
+# before the dispatch loop. (issue #1805, ADR-021 §6.6)
 #
 # DSRHYD-1 [code]: on resume, before the dispatch loop, the runner calls
 #   _artifact_persist_restore and _artifact_persist_put_back and places
@@ -11,10 +11,10 @@
 #   disk and the git state branch causes the resume to exit 1 before any
 #   stage.start event is emitted.
 #
-# DSAMDR-1 / DSAMDR-2 [no-code]: ADR-006 step 3.6 and ADR-050 §6 are amended.
+# DSAMDR-1 / DSAMDR-2 [no-code]: ADR-021 §6 states the resume rules.
 #
 # The other entry paths are in resume-rehydrate-paths-test.sh; the fresh-run
-# side of the ADR-006 / ADR-050 §6 boundary is in resume-fresh-run-test.sh.
+# side of the ADR-021 / ADR-021 §7 boundary is in resume-fresh-run-test.sh.
 #
 # DSCYCL-1 [no-code]: the test fixture contains a pipeline stage of type: cycle.
 set -euo pipefail
@@ -23,8 +23,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 RUNNER="$REPO_ROOT/core/pipeline/runner.sh"
 ZBUILD_CLI="$REPO_ROOT/scripts/zbuild"
-ADR_006="$REPO_ROOT/docs/adr/ADR-006-resume-contract.md"
-ADR_050="$REPO_ROOT/docs/adr/ADR-050-prior-work-reuse-contract.md"
+ADR_006="$REPO_ROOT/docs/adr/ADR-021-runs.md"
 
 # shellcheck source=../../scripts/lib/helpers.sh
 source "$REPO_ROOT/scripts/lib/helpers.sh"
@@ -50,7 +49,7 @@ install_template_overlay "$WORK_REPO" artifact-snapshot-coverage
 
 # Create mock plugins (intake + cycled for the artifact-snapshot-coverage cyclic fixture;
 # cycled is the member of the cyc cycle stage, declared roles:[builder]).
-# intake declares its role: the fixture stage asks for roles: [intake] (ADR-047 §5).
+# intake declares its role: the fixture stage asks for roles: [intake] (ADR-027 §1).
 mock_plugin_factory "intake" "agent" 0 "" >/dev/null
 mock_plugin_factory "cycled" "agent" 0 "" >/dev/null
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
@@ -318,78 +317,28 @@ fi
 assert_eq "[#1805/DSRHYD-2] no stage.start emitted before exit 1" \
     "0" "$_s2_any_starts"
 
-# ── SPEC-5: ADR-006 amended with artifact-restore step 3.5 ───────────────────
-print_test_section "[#1805/DSAMDR-1] ADR-006 amended: step 3.6 restores artifacts before dispatch loop"
+# ── [#1805/DSAMDR-1] / [#1805/DSAMDR-2]: ADR-021 §6 states the resume rules ──
+# These were a step 3.6 of a resume sequence and a boundary note in another
+# ADR; both are ADR-021 §6 now ("Running an issue again"), with its tests named.
+print_test_section "[#1805/DSAMDR-1] ADR-021 §6: a resume puts its outputs back before the first stage"
+_s6="$(awk '/^### §6 /{p=1;next} p && /^##/{exit} p{print}' "$ADR_006" 2>/dev/null || true)"
+_s6_enf="$(grep -E '^- §6 ' "$ADR_006" 2>/dev/null || true)"
+assert_contains "[#1805/DSAMDR-1] ADR-021 §6: outputs restored from the state branch before the first stage runs" \
+    "$_s6" "put back from the issue's state branch before the first stage runs"
+assert_contains "[#1805/DSAMDR-1] ADR-021 §6: an output still missing stops the run" \
+    "$_s6" "its output must be there, or the run stops"
+assert_contains "[#1805/DSAMDR-1] ADR-021 §6 Enforced by names resume-rehydrate-test.sh" \
+    "$_s6_enf" "resume-rehydrate-test.sh"
 
-# Then — ADR-006-resume-contract.md contains step 3.6 describing artifact
-# restoration before the dispatch loop; enforcing test names and exit 1 clause present.
-# [#1805/DSAMDR-1]: ADR-006 must contain the amendment text describing artifact
-# restoration in the resume sequence and exit 1 for an absent artifact.
-# This passes after the doc change; it need not fail before.
-_adr006="$(cat "$ADR_006" 2>/dev/null || true)"
-
-assert_contains "[#1805/DSAMDR-1] ADR-006 step 3.6 added (step number present)" \
-    "$_adr006" "3.6"
-
-assert_contains "[#1805/DSAMDR-1] ADR-006 step 3.6 names _runner_resume_rehydrate" \
-    "$_adr006" "_runner_resume_rehydrate"
-
-assert_contains "[#1805/DSAMDR-1] ADR-006 step 3.6 names resume-rehydrate-test.sh as enforcing test" \
-    "$_adr006" "resume-rehydrate-test.sh"
-
-assert_contains "[#1805/DSAMDR-1] ADR-006 step 3.6 names resume-entry-points-test.sh as enforcing test" \
-    "$_adr006" "resume-entry-points-test.sh"
-
-# [#1805/DSAMDR-1]: ADR-006 must document that a still-absent artifact causes exit 1.
-# Before the doc change: the clause is absent → FAILS. After change: PASSES.
-assert_contains "[#1805/DSAMDR-1] ADR-006 step 3.6 documents still-absent artifact causes exit 1" \
-    "$_adr006" "exit 1"
-
-# [#1805/DSAMDR-1]: ADR-006 step 3.6 must say restoration happens "before the dispatch loop".
-# Before the doc change: phrase absent → FAILS. After change: PASSES.
-assert_contains "[#1805/DSAMDR-1] ADR-006 step 3.6 documents restore happens before the dispatch loop" \
-    "$_adr006" "before the dispatch loop"
-
-# [#1805/DSAMDR-1]: ADR-006 step 3.6 must say artifacts are restored "from the git state branch".
-# Before the doc change: phrase absent → FAILS. After change: PASSES.
-assert_contains "[#1805/DSAMDR-1] ADR-006 step 3.6 documents artifacts restored from the git state branch" \
-    "$_adr006" "git state branch"
-
-# ── SPEC-6: ADR-050 §6 amended with resume boundary note ─────────────────────
-print_test_section "[#1805/DSAMDR-2] ADR-050 §6 amended: resume governed by ADR-006; new-run invariant governs new runs"
-
-# Then — ADR-050 §6 contains the boundary note distinguishing new runs from resumes;
-# the note names ADR-006 as governing resumes and says a resume continues the same run.
-# Extract §6 from ADR-050: content from the "### 6." heading up to (not including) "### 7."
-_adr050_s6="$(awk \
-    '/^### 6\./{p=1} p && /^### [0-9]+\./ && !/^### 6\./{exit} p{print}' \
-    "$ADR_050" 2>/dev/null || true)"
-
-# [#1805/DSAMDR-2]: §6 boundary note must say the invariant applies to new runs
-# and that a resume is governed by ADR-006.
-assert_contains "[#1805/DSAMDR-2] ADR-050 §6 boundary note says invariant applies to new runs" \
-    "$_adr050_s6" "new run"
-
-assert_contains "[#1805/DSAMDR-2] ADR-050 §6 boundary note names ADR-006 as governing resume" \
-    "$_adr050_s6" "ADR-006"
-
-# [#1805/DSAMDR-2]: §6 must say "a resume continues the same run" (not just reference ADR-006).
-# Before the doc change: clause absent → FAILS. After change: PASSES.
-assert_contains "[#1805/DSAMDR-2] ADR-050 §6 boundary note says a resume continues the same run" \
-    "$_adr050_s6" "continues the same run"
-
-# [#1805/DSAMDR-2]: §6's Enforced-by section must cite resume-fresh-run-test.sh and
-# resume-entry-points-test.sh by name. The requirement says "§6's Enforced by section
-# updated to cite resume-fresh-run-test.sh (DSFRSH-2 for the new-run side) and
-# resume-entry-points-test.sh (DSENTR-1 for the resume side)". A §6 that only adds the
-# boundary prose but omits the Enforced-by update would still pass the three assertions
-# above but fail these two, ensuring the Enforced-by section was actually updated.
-# This requirement need not fail before this change (no-code property); it must pass after.
-assert_contains "[#1805/DSAMDR-2] ADR-050 §6 Enforced-by section cites resume-fresh-run-test.sh (DSFRSH-2 for new-run side)" \
-    "$_adr050_s6" "resume-fresh-run-test.sh"
-
-assert_contains "[#1805/DSAMDR-2] ADR-050 §6 Enforced-by section cites resume-entry-points-test.sh (DSENTR-1 for resume side)" \
-    "$_adr050_s6" "resume-entry-points-test.sh"
+print_test_section "[#1805/DSAMDR-2] ADR-021 §6: a resume carries on the same run; a new run is its own"
+assert_contains "[#1805/DSAMDR-2] ADR-021 §6: a resume carries on the same run" \
+    "$_s6" "carries on the same run"
+assert_contains "[#1805/DSAMDR-2] ADR-021 §6: a new run has its own run id" \
+    "$_s6" "has its own run id"
+assert_contains "[#1805/DSAMDR-2] ADR-021 §6 Enforced by cites resume-fresh-run-test.sh (DSFRSH-2 for new-run side)" \
+    "$_s6_enf" "resume-fresh-run-test.sh"
+assert_contains "[#1805/DSAMDR-2] ADR-021 §6 Enforced by cites resume-entry-points-test.sh (DSENTR-1 for resume side)" \
+    "$_s6_enf" "resume-entry-points-test.sh"
 
 print_test_results
 cleanup_test_env

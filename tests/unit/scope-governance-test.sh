@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Unit: scripts/lib/scope-governance.sh — the security floor (#840, ADR-030
-# Layer 1): hard, non-bypassable. #2508 (ADR-030 §8): the collateral classes,
+# Unit: scripts/lib/scope-governance.sh — the security floor (#840, ADR-069
+# Layer 1): hard, non-bypassable. #2508 (ADR-069 §5): the collateral classes,
 # the evidence check and the request resolver are gone with build's file list.
 set -uo pipefail
 

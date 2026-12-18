@@ -112,7 +112,7 @@ F_HIGH=$'LCWIPE: open — an empty name wipes the whole folder — ACCEPTED IF: 
 CHECK_OK=$'LCWIPE-1: confirmed — the name is not checked anywhere'
 
 print_test_section "LR1: its stage files"
-# Each lens is a stage of its own (ADR-078): config/stages/lens-<lens>.yaml.
+# Each lens is a stage of its own (ADR-054): config/stages/lens-<lens>.yaml.
 # shellcheck source=../../../../scripts/lib/manifest-records.sh
 source "$REPO_ROOT/scripts/lib/manifest-records.sh"
 source "$REPO_ROOT/core/plugin-registry/output-paths.sh"

@@ -6,13 +6,13 @@
 #
 # SPEC-1: the feedback edge delivers failure detail — _cycle_apply_feedback writes
 #         a non-empty <to_field>.txt in the next-iter feedback dir referencing the
-#         failure (B2/ADR-040: build's gate_feedback input).
-# SPEC-2: simple.yaml wires no feedback edge (retired, ADR-055 §4).
+#         failure (B2/ADR-069: build's gate_feedback input).
+# SPEC-2: simple.yaml wires no feedback edge (retired, ADR-067 §1).
 # SPEC-3: the stall-break fires — build verdict=empty_diff + a failing gate
 #         verdict!=pass ⇒ cycle terminates reason=stalled within <=2 iterations
 #         (NOT max_iterations=5), emitting cycle.stalled.
 # SPEC-4: empty_diff + every gate pass ⇒ converged (no false stall).
-# B6 (#1138, ADR-040): build_test_cycle converges when every gate named by exit_when passes (#2368)
+# B6 (#1138, ADR-069): build_test_cycle converges when every gate named by exit_when passes (#2368)
 # — the stub drives the decomposed gate roster.
 # #2191: SPEC-5/6/7 moved to core-pipeline-cycle-reuse-and-route-back-test.sh.
 # SPEC-3b/3c/3d [change] (D, decided with the user 2026-12-14) on a tree build
@@ -43,7 +43,7 @@ source "$REPO_ROOT/tests/lib/cycle-stall-break-fixture.sh"
 print_test_section "SPEC-2: no feedback edge"
 
 # #1979: the gate-aggregator→build edge is retired, and with it every template
-# feedback wire (ADR-055 §4, amended 2026-10-12): a failing gate's detail
+# feedback wire (ADR-067 §1, amended 2026-10-12): a failing gate's detail
 # reaches build under Previous work. SPEC-1 below asserts it arrives.
 assert_eq "[SPEC-2] simple.yaml declares no feedback edge" "" \
     "$(/usr/bin/grep -nE '^[[:space:]]+feedback:[[:space:]]*$' "$REPO_ROOT/config/templates/simple.yaml" || true)"
@@ -140,7 +140,7 @@ assert_eq "[SPEC-4] cycle rc=0 (converged)" "0" "$_RUN_RC"
 assert_eq "[SPEC-4] terminated reason is converged" "converged" "${_CYCLE_LAST_TERMINATED_REASON:-}"
 assert_eq "[SPEC-4] converges at iter 1 (single-pass empty_diff NOT misclassified)" \
     "1" "${_CYCLE_LAST_ITERATIONS:-}"
-# [SPEC-10] (#1832, ADR-054 §6): no_committed_changes exemption reads _build_kind (not _build_verdict).
+# [SPEC-10] (#1832, ADR-054 §5): no_committed_changes exemption reads _build_kind (not _build_verdict).
 # build stub writes verdict=pass + data.build_kind=empty_diff; old code checked _build_verdict!="empty_diff"
 # → "pass" != "empty_diff" → would fire no_committed_changes; new code checks _build_kind → EXEMPT.
 # (Guard: this cycle has no intake-baseline-ref.txt, so _cycle_no_commits_ahead fails-soft; the guard

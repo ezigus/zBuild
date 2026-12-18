@@ -53,7 +53,7 @@ for _id in SPEC-1 SPEC-2 SPEC-3 SPEC-4 lib/a.sh config/x.json lib/b.sh scripts/x
     assert_contains "[F4] the feedback names $_id" "$_all" "$_id"
 done
 
-# F5–F7 (ADR-040, amended 2026-10-31): a run of the change's own test file that
+# F5–F7 (ADR-069, amended 2026-10-31): a run of the change's own test file that
 # goes past its limit is the change's to fix, not the pipeline's. On #1754's run
 # a new test file took 210 s; every re-run went past its 480 s limit and was
 # reported as "a problem in the pipeline, not in your change".

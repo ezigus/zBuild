@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/intake/lib/requirements.sh — the issue's requirements as
-# intake's records (#2306, ADR-070 §1, §2; #2445; #2678, ADR-077).
+# intake's records (#2306, ADR-069 §2, §2; #2445; #2678, ADR-077).
 #
 # Every later stage reads intake's records instead of re-reading the issue's
 # prose for itself. The issue's texts are hydrate's records (audit D2/D3); an
@@ -27,10 +27,10 @@ source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge.sh"
 # #2569: a requirement the check adds is held to the issue's words.
 # shellcheck source=missing-quote.sh
 source "${BASH_SOURCE[0]%/*}/missing-quote.sh"
-# #2571 (ADR-070 §1, ADR-069 §12): what intake finds unclear, in the one form.
+# #2571 (ADR-069 §2, ADR-069 §3): what intake finds unclear, in the one form.
 # shellcheck source=unclear.sh
 source "${BASH_SOURCE[0]%/*}/unclear.sh"
-# #2482 (ADR-001): intake's id prefix, from its manifest — every requirement
+# #2482 (ADR-054): intake's id prefix, from its manifest — every requirement
 # id starts with it, so no SPEC's id is ever the same.
 _IREQ_SF=""; zb_stage_file_v _IREQ_SF; zb_id_prefix_v _IREQ_PX "$_IREQ_SF"
 
@@ -44,12 +44,12 @@ _ireq_issue_text() {
 source "${BASH_SOURCE[0]%/*}/records.sh"
 # shellcheck source=reply.sh
 source "${BASH_SOURCE[0]%/*}/reply.sh"
-# The words of the two calls (ADR-076).
+# The words of the two calls (ADR-065).
 # shellcheck source=prompts.sh
 source "${BASH_SOURCE[0]%/*}/prompts.sh"
 
 # _ireq_input_fp_v <var> <issue> — the fingerprint of what the list is written
-# from (#2477, ADR-070 §1): the engine, the issue as the calls are shown it, and
+# from (#2477, ADR-069 §2): the engine, the issue as the calls are shown it, and
 # intake's own instructions as written. Comments are not in it: the list never
 # reads them. `declare -f` prints a body as the running bash formats it, so a
 # new bash makes the calls once more: an extra call, never a missed one.
@@ -61,7 +61,7 @@ _ireq_input_fp_v() {
 }
 
 # _ireq_terms_v <var> <issue_text> — the issue's ## Terms section, word for
-# word, with no model (#2555, ADR-070): the lines under a `## Terms` or
+# word, with no model (#2555, ADR-069): the lines under a `## Terms` or
 # `### Terms` heading (any case, a colon allowed), up to the next heading,
 # without the blank lines around them. A heading inside a code fence is text,
 # and a carriage return (a CRLF body) is dropped.

@@ -28,8 +28,8 @@ export ZBUILD_RUN_ID="pr-open-v2-inputs-test-$$"
 mkdir -p "$ZBUILD_EVENTS_DIR"
 : > "$ZBUILD_EVENTS_JSONL"
 
-# shellcheck source=../../plugins/tool/pr-open/plugin.sh
-source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh"
+# shellcheck source=../../plugins/tool/pr-delivery/lib/open.sh
+source "$REPO_ROOT/plugins/tool/pr-delivery/lib/open.sh"
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 
@@ -97,7 +97,7 @@ mkdir -p "$TEST_TEMP_DIR/repo14b"
 _s14b_body_text="$(cat "$_s14b_body" 2>/dev/null || true)"
 assert_eq "[SPEC-14] no index entry: a plan.json on disk is not read" "0" "$(grep -c "ON-DISK GOAL" <<< "$_s14b_body_text" || true)"
 assert_contains "[SPEC-14] …and the PR was still opened (body captured)" "$_s14b_body_text" "Closes #1849"
-_pr_code="$(grep -v '^[[:space:]]*#' "$REPO_ROOT/plugins/tool/pr-open/plugin.sh")"
+_pr_code="$(grep -v '^[[:space:]]*#' "$REPO_ROOT/plugins/tool/pr-delivery/lib/open.sh")"
 for _f in plan.json test-output.json; do
     assert_eq "[SPEC-14] plugin.sh constructs no $_f path" "0" "$(grep -cF "$_f" <<< "$_pr_code" || true)"
 done

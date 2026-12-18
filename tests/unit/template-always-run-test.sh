@@ -38,7 +38,7 @@ print_test_section "[SPEC-1][change] simple.yaml declares always_run: release"
 load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1
 assert_eq "[SPEC-1] _TPL_ALWAYS_RUN is [release persist], in that order" \
     "release persist" "${_TPL_ALWAYS_RUN[*]}"
-# ADR-078: roles are gone; the stage's file names the plugin it runs.
+# ADR-054: roles are gone; the stage's file names the plugin it runs.
 assert_eq "[SPEC-1] release runs the teardown plugin, by its stage file, not by directory" \
     "teardown" "$(awk '/^runs:/ { print $2; exit }' "$REPO_ROOT/config/stages/release.yaml")"
 assert_eq "[SPEC-1] release carries its own timeout_s" \
@@ -107,7 +107,7 @@ load_template "$_tpl_bad" >/dev/null 2>&1 || _rc=$?
 assert_exit_code "[SPEC-4] undefined always_run member is refused" "1" "$_rc"
 
 # A member the run cannot run (no stage file, so no plugin) is refused before
-# the run starts, as a section with no roles: was (ADR-078: roles are gone). At
+# the run starts, as a section with no roles: was (ADR-054: roles are gone). At
 # the run's end it would only be an event, after nothing was released or saved.
 # shellcheck source=../../core/pipeline/dispatch.sh
 source "$REPO_ROOT/core/pipeline/dispatch.sh"
@@ -210,7 +210,7 @@ assert_eq "[SPEC-6] and its own single stage, not the base's flow" \
     "1" "${#_TPL_STAGES[@]}"
 
 # ─── [SPEC-7][change] roles: is refused on an always-run section too ─────────
-# ADR-078: roles are gone; a template that gives a stage roles: is refused,
+# ADR-054: roles are gone; a template that gives a stage roles: is refused,
 # in block form and inline, on an always-run section as on a flow stage.
 print_test_section "[SPEC-7][change] roles: on an always-run section is refused, in both forms"
 

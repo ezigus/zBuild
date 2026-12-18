@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/deliver-template-test.sh — the deliver template: only the stages a
-# delivery run needs (#2652; ADR-057, ADR-068 §3).
+# delivery run needs (#2652; ADR-057, ADR-021 §2).
 #
 # DT1 [change] its flow is hydrate, then pr
 # DT2 [change] pr requires hydrate by name: `all` would hold no stage, since

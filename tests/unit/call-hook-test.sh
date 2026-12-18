@@ -2,7 +2,7 @@
 # tests/unit/call-hook-test.sh — the guards in a call's PreToolUse hook: git
 # that only reads, subagents on the call's model, no private path or secret in
 # a web search, and test-author reading the existing code in the copy from
-# before the change (#2507, ADR-017 §12, ADR-003, ADR-004, ADR-072 §2).
+# before the change (#2507, ADR-003 §3, ADR-003, ADR-004, ADR-067 §7).
 #
 # Why: on #1805 run 42556446368 a haiku call started a sonnet subagent, going
 # around the models in config/models.json; and test-author, told not to read the

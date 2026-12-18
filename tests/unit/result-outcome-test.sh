@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/result-outcome-test.sh — one outcome field from one closed list the
-# engine enforces (#2366, ADR-054 §6).
+# engine enforces (#2366, ADR-054 §5).
 #
 # Why: every stage should give the engine the same interface. A result carried
 # two words — a verdict from about 30 per-stage words, and a disposition — and
@@ -20,7 +20,7 @@
 #   O7 [change] readers that open results directly see the outcome: open items
 #               and a member's terminal failure
 #   O8 [retired] contract 2 is gone (contract2-retired-test V2)
-#   O11 [change] (#2627, ADR-068 §8) a stage run again sees its own latest
+#   O11 [change] (#2627, ADR-067 §1) a stage run again sees its own latest
 #               try's outcome in its own section's header, not the verdict the
 #               engine recorded when it last finished (#1722 run 45872552515:
 #               "build (verdict: pass) — your own" over a timed-out try);

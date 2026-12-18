@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/tool/test/lib/already-failing.sh — a failing test file that already
-# fails on the starting code is not this change's (#2591, ADR-054 §6a).
+# fails on the starting code is not this change's (#2591, ADR-021 §4).
 #
 # #2532 runs 45017980554 (C7) and 45102665787 (RG9): a test outside the change
 # failed every round, no stage could fix it, and the cycle ran out of rounds.

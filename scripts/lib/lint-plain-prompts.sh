@@ -10,7 +10,7 @@
 # config/model-facing-sources.txt:
 #   - heredoc bodies (prompts);
 #   - `stage_summary_write` calls and their continuation lines (a stage summary
-#     is read by every later stage — ADR-055 §9);
+#     is read by every later stage — ADR-067 §8);
 #   - `clauses+=(` lines (the acceptance gate builds its feedback from them);
 #   - for a file listed with the word `printf` after it, every printf line (the
 #     prompt blocks built that way: checkpoint, budget note, repo rules);
@@ -19,16 +19,16 @@
 # It refuses engine-internal vocabulary and maintainer notes:
 #   - internal check names: NEGCTL, REACHABILITY, inert, tautolog*, WIRING_MISSING, WIRING_IS_TEST,
 #     UNCLASSIFIED, GUARD_REGRESSED, "negative control";
-#   - the retired [guard] tag (#2304, ADR-069 §8): a model offered it writes it
+#   - the retired [guard] tag (#2304, ADR-069 §3): a model offered it writes it
 #     back, and the design-gate refuses it;
 #   - maintainer notes and internals: ADR-<n>, _TPL_*.
-#   - the retired answer "nothing to do — …" (ADR-068 §6): an answer is done,
+#   - the retired answer "nothing to do — …" (ADR-068 §4): an answer is done,
 #     wrong or not mine, and "nothing to do" read as wrong whatever it meant;
-#   - a quote asked for as <file>:"<text>" (#2519, ADR-072 §3): the model escapes
+#   - a quote asked for as <file>:"<text>" (#2519, ADR-067 §6): the model escapes
 #     the quote marks and backticks inside it, and the quote is refused; a
 #     quote is <file> | <one line>;
 # It also refuses text that tells a stage to skip part of its own job (#2308,
-# ADR-067 §8): "is proven by the pipeline itself … never judge it here" told two
+# ADR-067 §2): "is proven by the pipeline itself … never judge it here" told two
 # stages to leave what the issue required unchecked. The phrases are the ones
 # found in the tree; say what the stage owns instead.
 # Parser keys the engine reads back (WIRING:, TESTFILES:, LOOP_COMPLETE, BLOCKED:)

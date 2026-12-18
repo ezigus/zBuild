@@ -25,17 +25,17 @@
 #             the summary call's text
 # P9 [code]   the retired [guard] tag in a heredoc fails: a model reading it
 #             would offer it back, and the design-gate refuses it (#2304,
-#             ADR-069 §8)
+#             ADR-069 §3)
 # P10 [code]  a heredoc telling a stage to skip part of its own job fails —
 #             "is proven by the pipeline itself … never judge it here" told
 #             two stages to leave what the issue required unchecked (#2308,
-#             ADR-067 §8)
+#             ADR-067 §2)
 # P11 [code]  so does an answer form that calls a finding "not yours to"
 #             change, and a "keep every other entry" re-prompt
 # P12 [code]  an answer form offering "nothing to do" fails: an answer is done,
-#             wrong or not mine (ADR-068 §6)
+#             wrong or not mine (ADR-068 §4)
 # P13 [code]  a quote asked for as <file>:"<text>" fails: its text is a file and
-#             one of its lines, with nothing to escape (#2519, ADR-072 §3)
+#             one of its lines, with nothing to escape (#2519, ADR-067 §6)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -60,12 +60,12 @@ assert_eq "[P1] a heredoc naming an internal check fails" "1" "$rc"
 assert_contains "[P1] it names the file and line" "$out" "plugins/x/a.sh:3"
 assert_contains "[P1] it names the word" "$out" "NEGCTL"
 
-printf '%s\n' 'cat <<'"'"'EOF'"'" 'See ADR-036 for the tagging rule.' 'EOF' > "$R/plugins/x/b.sh"
+printf '%s\n' 'cat <<'"'"'EOF'"'" 'See ADR-069 for the tagging rule.' 'EOF' > "$R/plugins/x/b.sh"
 _src plugins/x/b.sh; _lint
 assert_eq "[P2] an ADR number in a prompt fails" "1" "$rc"
 
 # shellcheck disable=SC2016  # literal fixture text
-printf '%s\n' '# NEGCTL and ADR-036 in a comment are for maintainers' 'x="$_TPL_STAGES"' \
+printf '%s\n' '# NEGCTL and ADR-069 in a comment are for maintainers' 'x="$_TPL_STAGES"' \
     'cat <<EOF' 'Name the file that calls the new code.' 'EOF' > "$R/plugins/x/c.sh"
 _src plugins/x/c.sh; _lint
 assert_eq "[P3] code and comments outside heredocs are not prompt text" "0" "$rc"
@@ -113,7 +113,7 @@ printf '%s\n' 'cat <<EOF' 'Judge the behaviour the issue requires; the later che
 _src plugins/x/l.sh; _lint
 assert_eq "[P11] saying what the stage owns is allowed" "0" "$rc"
 
-# P12 (ADR-068 §6): an answer is done, wrong or not mine; "nothing to do" read
+# P12 (ADR-068 §4): an answer is done, wrong or not mine; "nothing to do" read
 # as a dispute whatever it meant, and a stage that meant "not mine" sent the
 # finding back to its judge as wrong (#1805 run 42374066107).
 printf '%s\n' 'cat <<EOF' '    ANSWER <stage> finding <n>: nothing to do — <why>' 'EOF' > "$R/plugins/x/m.sh"
@@ -124,7 +124,7 @@ printf '%s\n' 'cat <<EOF' 'Do not keep going when there is nothing left to do.' 
 _src plugins/x/n.sh; _lint
 assert_eq "[P12] 'nothing left to do' in a sentence is allowed" "0" "$rc"
 
-# P13 (#2519, ADR-072 §3): a quote asked for as <file>:"<text>" is written with
+# P13 (#2519, ADR-067 §6): a quote asked for as <file>:"<text>" is written with
 # its inner quote marks and backticks escaped, and refused (#1805 run
 # 42943504314). A quote is `<file> | <one line>`, with nothing to escape.
 printf '%s\n' 'cat <<EOF' 'UNASKED: <what> | WHY: <why> | QUOTE: <file>:"<its exact text>"' 'EOF' > "$R/plugins/x/o.sh"

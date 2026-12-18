@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # tests/integration/worktree-ownership-test.sh
-# The per-run worktree is ENGINE-owned run infrastructure (ADR-052, #1640).
+# The per-run worktree is ENGINE-owned run infrastructure (ADR-059, #1640).
 #
 # Formerly intake-worktree-isolation-test.sh, which asserted the #888 contract:
-# intake acquires the worktree and cd's into it. ADR-052 reverses that ownership,
+# intake acquires the worktree and cd's into it. ADR-059 reverses that ownership,
 # so the assertions here reverse with it — intake must now be entirely unaware of
 # worktrees, and the seams that place the runner in one belong to the engine.
 #
@@ -30,7 +30,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "engine-owned worktree ownership (ADR-052, #1640)"
+print_test_header "engine-owned worktree ownership (ADR-059, #1640)"
 setup_test_env "worktree-ownership"
 
 # Keep worktrees inside the sandbox rather than the developer's real ~/.zbuild.
@@ -49,7 +49,7 @@ _main_head() { git -C "$TARGET" rev-parse --abbrev-ref HEAD 2>/dev/null; }
 # The engine has already re-rooted by the time intake runs, so this case hands it
 # a pre-made worktree the way the runner would and asserts the checkout lands
 # THERE while the main tree stays on main. Under #888 intake would have created a
-# second worktree of its own; under ADR-052 it must create none.
+# second worktree of its own; under ADR-059 it must create none.
 WT1="$TEST_TEMP_DIR/handed-worktree"
 git -C "$TARGET" worktree add -q --detach "$WT1" >/dev/null 2>&1
 SD1="$TEST_TEMP_DIR/state-handed"; mkdir -p "$SD1"

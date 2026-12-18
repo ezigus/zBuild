@@ -105,7 +105,7 @@ zbuild_worktree_path() {
 # Whether this run should work inside a per-run worktree.
 # Returns 0 (enabled) / 1 (disabled). Disable with ZBUILD_NO_WORKTREE=1.
 #
-# Consumed by the ENGINE, before the first stage dispatches (ADR-052, #1640) —
+# Consumed by the ENGINE, before the first stage dispatches (ADR-059, #1640) —
 # not by any plugin. Worktree acquisition is run infrastructure, like run_id and
 # state_dir, so there is no window in which a stage runs in the wrong tree.
 zbuild_worktree_enabled() {
@@ -138,12 +138,12 @@ zbuild_worktree_assert_outside() {
 # ─── zbuild_worktree_acquire <run_id> [main_repo_root] ───────────────────────
 # Create-or-reuse the per-run worktree and print its path. Takes NO branch.
 #
-# ADR-052 (#1640): the engine calls this before the first stage dispatches, so
+# ADR-059 (#1640): the engine calls this before the first stage dispatches, so
 # every stage — intake included — is already standing in the run's own tree. The
 # predecessor design had intake create the worktree, which meant the tree only
 # became correct partway through the run and only for stages that knew to look;
 # in practice nothing looked, and build committed to whatever branch the shared
-# checkout held (see ADR-052 §Context).
+# checkout held (see ADR-059 §Context).
 #
 # Branch-free by construction. The engine knows run_id but not the work branch —
 # that is intake's decision, made later. A DETACHED worktree needs neither: intake

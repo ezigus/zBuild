@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/finding-topics-test.sh — a stage is shown only what is tagged for
 # it: each output holds one kind of finding, and a finding goes by its output's
-# tag (#2556, ADR-071 §1 §2; was #2452's per-finding topic).
+# tag (#2556, ADR-067 §1 §2; was #2452's per-finding topic).
 #
 # Why: on #1764 run 43772987273 issue-acceptance wrote one result holding
 # requirement-findings, code-findings and change-findings, the file itself
@@ -70,7 +70,7 @@ assert_not_contains() {
     fi
 }
 
-print_test_header "a stage is shown only what is tagged for it (#2556, ADR-071)"
+print_test_header "a stage is shown only what is tagged for it (#2556, ADR-068)"
 setup_test_env "finding-topics"
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_BLOCKS ZBUILD_INPUTS_FLOW ZBUILD_MAP_ELEMENT 2>/dev/null || true
 
@@ -148,7 +148,7 @@ export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 # shellcheck source=../../plugins/agent/build/plugin.sh
-export ZBUILD_CURRENT_STAGE=build   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=build   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/agent/build/plugin.sh" 2>/dev/null
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh" 2>/dev/null
@@ -168,7 +168,7 @@ print_test_section "F8: the acceptance check writes one output per tag"
 source "$REPO_ROOT/plugins/tool/test/lib/acceptance-reason.sh"
 R8="$TEST_TEMP_DIR/ag"; mkdir -p "$R8"
 # shellcheck source=../../plugins/tool/test/plugin.sh
-export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 _TEST_AG=(); _test_acceptance_records "the acceptance check" "" "$(_ag_problems_json not_passing_at_head:SPEC-2 tautology:SPEC-1)" not_passing_at_head:SPEC-2 tautology:SPEC-1
 assert_contains "[F8] a test failing on the new code is the code's (and the test's) to fix" "${_TEST_AG[0]%%$'\x1f'*}" "code"
@@ -196,7 +196,7 @@ print_test_section "F11/F12: test's summary, and a stage with no takes:"
 TS="$TEST_TEMP_DIR/ts"; mkdir -p "$TS/artifacts"
 init_state "$TS/pipeline-state.json" run-3 7 >/dev/null 2>&1
 # shellcheck source=../../plugins/tool/test/plugin.sh
-export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 _test_write_result "$TS/artifacts/test-output.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file":"lib/x.sh","reason":"OTHER-ONLY-CODE fails","points_at":[],"checks":[]}]' >/dev/null 2>&1

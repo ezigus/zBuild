@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/integration/test-checks-own-run-test.sh — test checks its own run
-# (#2372, ADR-040, ADR-068).
+# (#2372, ADR-069, ADR-068).
 #
 # Why: a check that reads one stage's output belongs to that stage. test runs
 # the suite, then the checks that were the shape-floor and acceptance-gate
@@ -37,7 +37,7 @@ print_test_header "test checks its own run (#2372)"
 setup_test_env "test-checks-own-run"
 
 # shellcheck source=../../plugins/tool/test/plugin.sh
-export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 export ZBUILD_TEST_CMD="printf 'unit: 1/1 passed\\n'" ZBUILD_TEST_FRAMEWORK=0
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Guard: no code in core/, plugins/, or scripts/ uses ZBUILD_PLATFORM as a host
-# OS variable (ADR-009 §C4, issue #2532 DSPLAT-2).
+# OS variable (ADR-011 §C4, issue #2532 DSPLAT-2).
 #
 # ZBUILD_PLATFORM is the target platform a work unit builds for. It must never
 # be equated with a host OS name (macos, linux, darwin, unknown, in any case).
@@ -18,7 +18,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "ZBUILD_PLATFORM host-OS guard — core/, plugins/, scripts/ (ADR-009, #2532)"
+print_test_header "ZBUILD_PLATFORM host-OS guard — core/, plugins/, scripts/ (ADR-011, #2532)"
 
 # ─── [DSPLAT-2] detector fixture tests ────────────────────────────────────────
 # Verify the detector catches what it must and ignores what it must not.
@@ -282,7 +282,7 @@ else
     echo "  offending lines (ZBUILD_PLATFORM equated with a host OS name):" >&2
     printf '%s\n' "$_zbp_offenders" >&2
     assert_fail "[DSPLAT-2] no ZBUILD_PLATFORM/host-OS usage in core/, plugins/, scripts/" \
-        "found $_zbp_count occurrence(s); see list above (ADR-009, #2532)"
+        "found $_zbp_count occurrence(s); see list above (ADR-011, #2532)"
 fi
 
 cleanup_test_env

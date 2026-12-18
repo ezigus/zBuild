@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plugins/agent/test-author/lib/reply.sh — test-author's records, written by its
 # calls in the one record reply form through the one take every stage uses
-# (#2677, #2678, ADR-077 §8; decided with the user 2026-12-06: every rebuilt
+# (#2677, #2678, ADR-067 §5; decided with the user 2026-12-06: every rebuilt
 # stage in the new shape).
 #
 # Its call writes, to a reply file as it goes, its answers to the findings
@@ -133,7 +133,7 @@ _ta_check() {
     [[ -s "$rec" ]] || return 0
     # The test records it has not judged since their latest change.
     # An answer to one of its findings it has not seen brings it back too, though
-    # no test changed (an untestable finding is about a SPEC, ADR-072 §5).
+    # no test changed (an untestable finding is about a SPEC, ADR-067 §7).
     local _ua=""
     { IFS= read -r ids; IFS= read -r _ua; } < <(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'. as $d
         | ([.records[]? | select(.kind == "test" and .state == "written" and (rec_held($d; "validator:") | not)) | .id] | join(" ")),
@@ -142,7 +142,7 @@ _ta_check() {
     vids="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith("validator:"))) | .id] | join(" ")' "$rec" 2>/dev/null)"
     # The check owes a status on each record it judges (as build's: owed, shown in any state).
     # Its own open findings come too, each with test-author's answer to it: the
-    # check says whether the answer settles it (ADR-072 §5).
+    # check says whether the answer settles it (ADR-067 §7).
     view="$(zb_rec_render_prompt "$(zb_rec_message engine test-author "$ids${vids:+ $vids}" "$ids" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
     zb_design_load "$design" || true
     local sid; for sid in ${_ZBD_SPECS[@]+"${_ZBD_SPECS[@]}"}; do
@@ -169,7 +169,7 @@ _ta_check() {
         0) { zb_stage_validator_close "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$ids ${_ZBD_SPECS[*]-}" \
                 && zb_stage_validator_judged "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$design"; } || _TA_CHECK_OUTCOME=broken
            # Its good verdicts are kept; a test record still unjudged makes the
-           # check unusable, and the next check asks for it (ADR-072 §3).
+           # check unusable, and the next check asks for it (ADR-067 §6).
            [[ -z "${_TCK_LEFT:-}" || -n "$_TA_CHECK_OUTCOME" ]] || _TA_CHECK_OUTCOME=unusable ;;
         4) local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
            _TA_CHECK_OUTCOME="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_TA_CHECK_OUTCOME" ]] || _TA_CHECK_OUTCOME=unavailable ;;
@@ -228,7 +228,7 @@ _tck_hold() {
         ' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     _TA_CHECK_RAISED="${_ZB_REC_HOLD_X[0]:-[]}" _TCK_LEFT="${_ZB_REC_HOLD_X[2]:-}"
-    # ADR-072 §3: a finding whose quote is not there is left out; it costs only its own item.
+    # ADR-067 §6: a finding whose quote is not there is left out; it costs only its own item.
     local _badl="" ln
     while IFS=$'\x1f' read -r k ln q; do
         [[ -n "$k" ]] || continue
@@ -248,7 +248,7 @@ _tck_hold() {
     return 0
 }
 
-# _ta_check_own — the check call's own part, with the shared trace rule (ADR-075).
+# _ta_check_own — the check call's own part, with the shared trace rule (ADR-069).
 _ta_check_own() {
     local _tr="" _rf=""; zb_record_form_v _rf
     declare -F zb_trace_rule_v >/dev/null 2>&1 \

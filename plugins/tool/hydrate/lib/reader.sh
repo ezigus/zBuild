@@ -28,7 +28,7 @@ def it_about($q): ($q | tostring | gsub("\\s+"; " ")) as $w | [.[]? | objects | 
 '
 
 # The records file that holds the issue's current text: found by what it
-# holds, never by hydrate's file names (ADR-055 §1). Rc 1 when none does.
+# holds, never by hydrate's file names (ADR-067 §1). Rc 1 when none does.
 earlier_issue_texts_file() { earlier_output_with_json '(.output == 1) and ((.records // []) | any(.kind == "issue-text" and .state == "current"))' "$@"; }
 
 # The issue's words, as every stage that reads the issue is shown them (#2680:

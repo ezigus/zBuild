@@ -25,7 +25,7 @@ rsc_rows_json() {
       def open_for($st; $s): [$st.order[] | select($st.rows[.].stage == $s and $st.rows[.].verdict == null)] | last;
       def cur($st; $q): ($st.cur[$q] // $q);
       def close($k; $e; $f): if $k == null then . else .rows[$k] |= (. + {ended_ts: $e.ts} + $f) end;
-      # #2480 (ADR-064 §4): every loop a position is inside — <loop>.<round>.<member>,
+      # #2480 (ADR-064 §3): every loop a position is inside — <loop>.<round>.<member>,
       # nested — each with its name when its start named it, and its round.
       def rounds($st; $q): ($q | split(".")) as $p
         | [range(1; $p | length; 2) as $i
@@ -101,7 +101,7 @@ rsc_rows_json() {
           elif $t == "map.group.complete" and $seq != "" and .rows[$seq] != null then
             close($seq; $e; {verdict: ($d.verdict // "pass")})
           elif $t == "map.member.dispatch.complete" and $seq != "" and .rows[cur(.; $seq)] != null then
-            # A map member: its own name, outcome and summary (ADR-064 §4). It
+            # A map member: its own name, outcome and summary (ADR-064 §3). It
             # ended when its run did, not when the group was summed up.
             cur(.; $seq) as $k
             | .rows[$k] += {stage: ($d.member // .rows[$k].stage), verdict: ($d.verdict // "unknown"),
@@ -120,7 +120,7 @@ rsc_rows_json() {
             cur(.; $seq) as $k
             | if .rows[$k].ended_ts == null then .rows[$k].ended_ts = $e.ts else . end
           elif $t == "cycle.member.not_run" or $t == "cycle.member.skipped" then
-            # #2640 (ADR-068 §3): a member that did not run this round, because
+            # #2640 (ADR-021 §2): a member that did not run this round, because
             # one it requires failed; it ends the round. Audit D: or because
             # nothing waited on it (skipped).
             (if $t == "cycle.member.skipped" then "skipped" else "not_run" end) as $kd

@@ -27,7 +27,7 @@ mkdir -p "$STATE_DIR"
 
 # ─── S1: cycle.config.invalid → JSONL event AND stderr WARN banner ───────────
 # (cycle.feedback.missing was this slot's event until template feedback wires
-# were retired, ADR-055 §4 amended 2026-10-12.)
+# were retired, ADR-067 §1 amended 2026-10-12.)
 : > "$ZBUILD_EVENTS_JSONL"
 err="$(_cycle_load_template "no-such-cycle" 2>&1 >/dev/null || true)"
 jsonl="$(cat "$ZBUILD_EVENTS_JSONL")"

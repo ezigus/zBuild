@@ -55,7 +55,7 @@ _discovery_tree_shape_v() {   # <var> <root>
     while IFS= read -r _dtsv_l; do _dtsv_o+="$_dtsv_l "; done \
         < <(find "$2" -maxdepth 3 -name 'manifest.yaml' -type f 2>/dev/null)
 }
-# ─── The file memo (ADR-065 §3) ──────────────────────────────────────────────
+# ─── The file memo (ADR-065 §5) ──────────────────────────────────────────────
 # The in-shell memo dies with a `$( )`, and callers resolve stages inside one,
 # so a shell that never warmed it — a test sourcing the registry, a plugin
 # process — walked and re-validated every manifest on every lookup (10,009

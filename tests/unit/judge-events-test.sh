@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/judge-events-test.sh — the old-code copy and every kept answer
-# leave events (#2466, ADR-072 §2 §4).
+# leave events (#2466, ADR-067 §7 §4).
 #
 # Why: on #1805 run 41757933766 whether the old-code copy was removed, and which
 # SPECs reused a kept verdict, could only be inferred: nothing recorded the copy
@@ -69,7 +69,7 @@ assert_eq "[V1] no base commit: judge.base.failed, saying so" "1" "$(_ev judge.b
 _reset
 (
     cd "$XR" || exit 1
-    export ZBUILD_CURRENT_STAGE=release; unset ZBUILD_STAGE_FILE   # as release runs (ADR-078)
+    export ZBUILD_CURRENT_STAGE=release; unset ZBUILD_STAGE_FILE   # as release runs (ADR-054)
     # shellcheck source=../../plugins/tool/teardown/plugin.sh
     source "$REPO_ROOT/plugins/tool/teardown/plugin.sh"
     printf '{"stage_statuses":{}}\n' > "$ZBUILD_STATE_DIR/pipeline-state.json"
@@ -83,7 +83,7 @@ assert_eq "[V2] ...and with no copy left, nothing" "1" "$(_ev judge.base.release
 print_test_section "V4: issue-acceptance and a lens"
 _reset
 (
-    export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)
+    export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-054)
     # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
     source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh"
     # shellcheck source=../../scripts/lib/stage-result.sh
@@ -122,7 +122,7 @@ _reset
     zb_test_change_record "$ART" > /dev/null
     _l
 ) >/dev/null 2>&1
-# #2584 (ADR-072 §4): a lens keeps no verdict, so it saves, uses and finds
+# #2584 (ADR-067 §7): a lens keeps no verdict, so it saves, uses and finds
 # stale nothing.
 assert_eq "[V4] a lens: nothing saved, used or stale" "0|0|0" \
     "$(_ev judge.kept.saved '.check == "lens-red-team"')|$(_ev judge.kept.used '.check == "lens-red-team"')|$(_ev judge.kept.stale '.check == "lens-red-team"')"

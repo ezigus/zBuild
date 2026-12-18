@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/requirements-list-test.sh — one fixed, engine-numbered list of
-# requirements per issue (#2306, ADR-070).
+# requirements per issue (#2306, ADR-069).
 #
 # Why: every stage read the issue's prose and decided for itself what it asked
 # for. On #2035 the issue said "SPEC-2" and "SPEC-3", meaning labels inside a
@@ -40,7 +40,7 @@ export ZBUILD_RUN_ID="requirements-list" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../tests/lib/intake-records-fixture.sh
 source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 
-print_test_header "one engine-numbered requirement list per issue (#2306, ADR-070)"
+print_test_header "one engine-numbered requirement list per issue (#2306, ADR-069)"
 setup_test_env "requirements-list"
 _test_cleanup_hook() { cleanup_test_env; }
 
@@ -77,7 +77,7 @@ assert_eq "[Q1] an identifier in a requirement's words is text, never an id" \
 assert_eq "[Q1] no requirements.json is written" "no" "$([[ -e "$ARTIFACT_DIR/requirements.json" ]] && echo yes || echo no)"
 
 # A pass that writes no list (a goal run) leaves later stages no list, though
-# an earlier run's records stay (ADR-077 §5: never started again).
+# an earlier run's records stay (ADR-077 §1: never started again).
 _clear_gh_mock
 ZBUILD_GOAL="A goal with no issue" ZBUILD_ISSUE=0 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 # shellcheck source=../../scripts/lib/earlier-output.sh
@@ -90,7 +90,7 @@ assert_contains "[Q1] intake declares its records output: its one output file (#
 assert_contains "[Q1] at artifacts/intake-output.json, a records file" "$_out" 'path: "${artifact_dir}/intake-output.json"'
 assert_contains "[Q1] ...of stage-output.json@1" "$_out" 'type: stage-output.json@1'
 if [[ "$_out" == *requirements.json* ]]; then assert_fail "[Q1] intake declares no requirements.json" "still declared"; else assert_pass "[Q1] intake declares no requirements.json"; fi
-# Declared inputs are retired (ADR-055 §1, amended 2026-10-12): each consumer
+# Declared inputs are retired (ADR-067 §1, amended 2026-10-12): each consumer
 # finds the list among every stage's latest output by what it is (#2364) — the
 # behaviour is Q3/Q5/Q6 below, which hand it over under no particular name.
 for _m in agent/design agent/issue-acceptance; do
@@ -117,7 +117,7 @@ assert_eq "[Q2] ...and the evidence apart" "scripts/x.sh | two" "$(acceptance_sp
 # ─── Q3: design's checks (#2369; were the design-gate stage) ─────────────────
 print_test_section "Q3: design's checks fail a requirement no SPEC covers"
 # shellcheck source=../../plugins/agent/design/lib/checks.sh
-export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/agent/design/lib/checks.sh"
 _ROOT="$TEST_TEMP_DIR/repo"; mkdir -p "$_ROOT/scripts"
 printf 'one\ntwo\nthree\n' > "$_ROOT/scripts/x.sh"
@@ -205,7 +205,7 @@ assert_contains "[Q5] and says the list is what to judge" "$_P5" "For every requ
 # ─── Q6: issue-acceptance ────────────────────────────────────────────────────
 print_test_section "Q6: issue-acceptance judges the list"
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
-export ZBUILD_CURRENT_STAGE=issue-acceptance   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=issue-acceptance   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh"
 route_to_model() { printf '%s' "$2" > "$_PROMPT"; printf 'VERDICT: pass\nREASON: ok\n'; return 0; }
 resolve_tier() { printf 'T2'; }

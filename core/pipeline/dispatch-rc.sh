@@ -10,7 +10,7 @@
 #
 # Everything anything needs to say beyond those two belongs in the result file
 # (ADR-054 §5), on `disposition` (§6), or on the routing state that already
-# carries it. ADR-001's rc=1 → `kind: recovery` routing is deleted: no recovery
+# carries it. ADR-054's rc=1 → `kind: recovery` routing is deleted: no recovery
 # plugin was ever registered and the path was never implemented. The KIND itself
 # is gone too as of #1900 — `disposition` answers every verb it would have
 # returned, so there is nothing left for such a plugin to decide.
@@ -69,7 +69,7 @@ dispatch_rc_narrow_v() {
 # This is an OBSERVATION, not a conclusion. It says what happened to the
 # process, and `dispatch_rc_failure_disposition` decides what that means. The
 # two are separate because only the first is knowable at the dispatch boundary
-# and only the second belongs to ADR-054 §6's closed set.
+# and only the second belongs to ADR-054 §5's closed set.
 #
 # The signal test is `> 128` rather than a list of the three named codes: any
 # 128+N is a death by signal N, and enumerating three of them would silently
@@ -88,7 +88,7 @@ dispatch_rc_observation_v() {
 }
 
 # ─── dispatch_rc_signal_word <raw_rc> (#1850) ────────────────────────────────
-# The ADR-025 abort word for a stage that died of Ctrl-C or kill: sigint (130),
+# The ADR-021 abort word for a stage that died of Ctrl-C or kill: sigint (130),
 # sigterm (143); nothing otherwise. Read from the raw status, before narrowing,
 # like the observation above — the one place a raw rc is read.
 dispatch_rc_signal_word() {
@@ -128,7 +128,7 @@ dispatch_rc_failure_disposition() {
     # #2111: a rate limit ENDS the run. `throttled` waited 30s and retried into
     # the same limit, then the cycle re-verified an unchanged tree for five
     # iterations (#1840/#1841, 2h+ of runner time each). `unavailable` halts
-    # as aborted/llm_rate_limited; ADR-050 resume is the retry.
+    # as aborted/llm_rate_limited; ADR-021 resume is the retry.
     if [[ "$rate_limited" == "1" ]]; then printf 'unavailable'; return 0; fi
     case "$observation" in
         signal|timeout) printf 'interrupted' ;;

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: scripts/lib/artifact-render.sh — registry mechanics (#470, ADR-018)
+# Tests: scripts/lib/artifact-render.sh — registry mechanics (#470, ADR-027)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -103,10 +103,10 @@ source "$REPO_ROOT/scripts/lib/artifact-render.sh"
 assert_eq "R11 second source preserves runtime bindings" "my_render_x_v2" "$(artifact_renderer_for test-x)"
 
 # ─── R8 (#1990): the test_assessment renderer is retired ────────────────────
-# The stage was deleted in #979 with the compound-quality lattice; ADR-022 is
+# The stage was deleted in #979 with the compound-quality lattice; ADR-069 is
 # Retired. A registered renderer for a stage that cannot exist is unreachable
 # code that reads as live — and it was the last place in the tree modelling a
-# markdown-document field (`failure_summary_md`), the shape ADR-060 bans, so it
+# markdown-document field (`failure_summary_md`), the shape ADR-077 bans, so it
 # was also the worst file to copy as a template.
 set +e
 _r8_fn="$(artifact_renderer_for test_assessment 2>/dev/null)"; _r8_rc=$?

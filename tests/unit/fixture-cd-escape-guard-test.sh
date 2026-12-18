@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/fixture-cd-escape-guard-test.sh
 # A git fixture's `cd` into its temp repo must be fatal, or the fixture runs in
-# the caller's checkout (#2103; ADR-024 test contract).
+# the caller's checkout (#2103; ADR-058 test contract).
 #
 # On 2026-09-15 `tests/integration/intake-branch-ahead-count-test.sh` cloned a
 # temp repo, the clone failed, and its seeding subshell — `( set -e; cd "$tmp";

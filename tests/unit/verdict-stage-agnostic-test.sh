@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/verdict-stage-agnostic-test.sh — EPIC #1277 / issue #1280.
 #
-# Fictitious-stage harness (ADR-047 §3): the verdict reader names NO stage. A
+# Fictitious-stage harness (ADR-054 §5): the verdict reader names NO stage. A
 # stage PUSHES its outcome to the canonical channel — the .outcome of its
 # contract-3 result (#2366), which is its primary artifact. #1850 retired the <stage>-verdict.json
 # sidecar a non-JSON primary once used, and the channel-missing→warn overlay: a

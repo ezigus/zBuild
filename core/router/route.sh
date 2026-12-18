@@ -13,7 +13,7 @@ _ZBUILD_ROOT="$(cd "$_ROUTER_DIR/../.." && pwd)"
 # repository; also its idempotence guard (_route_redact_prompt).
 _ZB_READ_ONLY_SCOPE_MARKER='## YOUR SCOPE (engine-provided)'
 
-# #2543 (ADR-063): the first sentence of the refusal core/router/tool-hook.sh
+# #2543 (ADR-021): the first sentence of the refusal core/router/tool-hook.sh
 # gives every tool once a call's time limit has passed. A call whose step
 # stream holds it was told its time is up: its done word is not taken.
 _ROUTE_TIME_UP_WORDS="Time is up: this call has reached its time limit."
@@ -78,10 +78,10 @@ source "$_ZBUILD_ROOT/core/event-bus/event-bus.sh" || _zbuild_route_broken "$_ZB
 # ADR-015 v1 (#438): stage-io chokepoint — capture LLM prompt/response when
 # the current stage declares io.destinations. Sourced library is idempotent.
 source "$_ZBUILD_ROOT/core/output/stage-io.sh" || _zbuild_route_broken "$_ZBUILD_ROOT/core/output/stage-io.sh"
-# ADR-024 / #671 (Wave 13-B): fresh-user-shell helper for the claude spawn
+# ADR-058 / #671 (Wave 13-B): fresh-user-shell helper for the claude spawn
 # subshells below (the 4 spawn sites in _route_call_claude + the loop).
 source "$_ZBUILD_ROOT/scripts/lib/env-scrub.sh" || _zbuild_route_broken "$_ZBUILD_ROOT/scripts/lib/env-scrub.sh"
-# ADR-043 (redaction by construction): the router owns the redaction step, so
+# ADR-004 (redaction by construction): the router owns the redaction step, so
 # apply_scope_redaction must be available BY CONSTRUCTION in the model-call
 # path (single-shot + loop). Idempotent source; plugins that also source it
 # hit the load guard. See _route_redact_prompt / _route_ensure_redaction.
@@ -97,7 +97,7 @@ source "$_ZBUILD_ROOT/scripts/lib/router-rc-classify.sh" || _zbuild_route_broken
 # Sourced here so every routing plugin (all source route.sh) gets it by
 # construction, replacing the per-plugin hardcoded `${ZBUILD_<ID>_TIER:-Tn}`.
 source "$_ZBUILD_ROOT/scripts/lib/tier-resolve.sh" || _zbuild_route_broken "$_ZBUILD_ROOT/scripts/lib/tier-resolve.sh"
-# #1816 (ADR-017 §11): manifest_router_knob — the plugin's own declared budget.
+# #1816 (ADR-003 §5): manifest_router_knob — the plugin's own declared budget.
 # Sourced BY CONSTRUCTION rather than left to whether some other lib happened to
 # pull manifest-validation.sh in first: _route_manifest_knob degrades to the
 # compile-time constant when the reader is missing, so an unreachable reader
@@ -108,20 +108,20 @@ if ! declare -F manifest_router_knob >/dev/null 2>&1; then
 fi
 # shellcheck source=../../scripts/lib/stage-limits.sh
 source "$_ZBUILD_ROOT/scripts/lib/stage-limits.sh" || _zbuild_route_broken "$_ZBUILD_ROOT/scripts/lib/stage-limits.sh"
-# ADR-051 (#1305): resolve_persona + persona_text — resolve a stage persona from
+# ADR-054 (#1305): resolve_persona + persona_text — resolve a stage persona from
 # the precedence chain (env > map element > template-stage > the manifest's call > template-global;
 # none naming one, no persona — #2548)
 # with two-root discovery (installed tree + per-repo overlay). Sourced here so
 # every routing plugin gets resolve_persona/persona_text by construction.
 source "$_ZBUILD_ROOT/scripts/lib/persona-resolve.sh" || _zbuild_route_broken "$_ZBUILD_ROOT/scripts/lib/persona-resolve.sh"
-# ADR-051 (amended 2026-10-12): every call a dispatched stage makes runs as its
+# ADR-054 (amended 2026-10-12): every call a dispatched stage makes runs as its
 # persona, delivered the way the provider takes it.
 # shellcheck source=persona-delivery.sh
 source "$_ZBUILD_ROOT/core/router/persona-delivery.sh" || _zbuild_route_broken "$_ZBUILD_ROOT/core/router/persona-delivery.sh"
-# ADR-017 §12 (#2507): each call's tools, as its stage's manifest lists them.
+# ADR-003 §3 (#2507): each call's tools, as its stage's manifest lists them.
 # shellcheck source=call-tools.sh
 source "$_ZBUILD_ROOT/core/router/call-tools.sh" || _zbuild_route_broken "$_ZBUILD_ROOT/core/router/call-tools.sh"
-# ADR-067 §8: the engine/stage prompt contract — the router checks a stage
+# ADR-067 §2: the engine/stage prompt contract — the router checks a stage
 # prompt's order with stage_prompt_check before every model call.
 # shellcheck source=../../scripts/lib/stage-prompt.sh
 source "$_ZBUILD_ROOT/scripts/lib/stage-prompt.sh" || _zbuild_route_broken "$_ZBUILD_ROOT/scripts/lib/stage-prompt.sh"
@@ -159,9 +159,9 @@ _route_try_suffix() {
 #
 # C6 precondition: most-recent event for the current (run_id, stage) must be
 # `redaction.applied` — scoped per-stage so concurrent parallel-group members
-# each enforce their own redaction (ADR-039 §3). See ARCHITECTURE.md §3 /
+# each enforce their own redaction (ADR-021 §1). See ARCHITECTURE.md §3 /
 # ADR-004. `--skip-precondition` requires operator override
-# (ZBUILD_SCOPE_OVERRIDE=1 + token file). ADR-001.
+# (ZBUILD_SCOPE_OVERRIDE=1 + token file). ADR-054.
 route_to_model() {
     _ROUTE_LAST_BUDGET_EXHAUSTED=0   # #2187: set by the call path on a turn-budget hit
     declare -F _router_clear_budget_marker >/dev/null 2>&1 && _router_clear_budget_marker
@@ -186,21 +186,21 @@ route_to_model() {
         error "T0 (WASM) not implemented in Phase 0.5"; return 2
     fi
 
-    # ADR-043 (redaction by construction): ensure the prompt is redacted BEFORE
+    # ADR-004 (redaction by construction): ensure the prompt is redacted BEFORE
     # the model call. If a plugin already redacted (its redaction.applied is the
     # most-recent event for this run/stage) we proceed unchanged; otherwise the
     # router redacts now and hands _route_call_claude the redacted text. On a
     # fail-closed refusal (missing/empty manifest, no override) this returns 2.
     # The model is looked up first: the provider it names decides how the
-    # stage's persona reaches the model, which redaction must know (ADR-051).
+    # stage's persona reaches the model, which redaction must know (ADR-054).
     _route_lookup_model "$tier" "$model_override"          || return $?
     _route_call_tools_prepare                              || return $?
     _route_ensure_redaction "$tier" "$skip_precondition" "$prompt" || return $?
     prompt="$_ROUTE_REDACTED_PROMPT"
 
-    # ADR-017 (#455): precedence-aware timeout resolution.
+    # ADR-003 (#455): precedence-aware timeout resolution.
     # per-stage template router.timeout_s > ZBUILD_ROUTER_TIMEOUT env > 300s default.
-    # #2584 (ADR-018): the dispatch's one record of both limits (zb_call_limits_v).
+    # #2584 (ADR-027): the dispatch's one record of both limits (zb_call_limits_v).
     local secs _ROUTE_CALL_TURNS=""; zb_call_limits_v secs _ROUTE_CALL_TURNS
     if [[ ! "$secs" =~ ^[0-9]+$ ]] || [[ "$secs" -eq 0 ]]; then
         error "ZBUILD_ROUTER_TIMEOUT must be a positive integer (>=1), got: $secs"; return 2
@@ -233,7 +233,7 @@ route_to_model() {
     local _call_rc=0
     _route_call_claude "$tier" "$prompt" "$secs" || _call_rc=$?
     if [[ "$_call_rc" -ne 0 ]]; then
-        # #2582 (ADR-054 §6): the model call failed, however it failed (no
+        # #2582 (ADR-054 §5): the model call failed, however it failed (no
         # binary, a failed run, an empty or unreadable reply) — one mark, here.
         _router_arm_call_failed_marker
         # On error, close the begin so it doesn't orphan into the EXIT trap.
@@ -325,16 +325,15 @@ _ROUTE_CACHE_READ=0 _ROUTE_CACHE_CREATION=0
 # POSIX and behaves the same on macOS and Linux. It replaced `setsid -w`, which
 # does not exist on macOS — there the guarantee silently degraded to a per-PID
 # kill and every descendant survived an abort.
-# ADR-018 (#469): captured tool_uses[] envelope when JSON output mode is active.
+# ADR-027 (#469): captured tool_uses[] envelope when JSON output mode is active.
 # Empty when JSON mode off or envelope lacked the field. Consumers (review
 # audit) read this AFTER route_to_model returns. Not exported to subshells —
 # valid only within the parent shell that sourced route.sh.
 _ROUTE_TOOL_USES_JSON="[]"
 
-
 # ─── _route_redact_prompt <input_file> <output_file> [cycle_id] [allowlist] ──
 # Shared redaction step for BOTH single-shot route_to_model and route_to_model_loop
-# (ADR-043). When ZBUILD_SCOPE_MANIFEST names a readable manifest, delegate to
+# (ADR-004). When ZBUILD_SCOPE_MANIFEST names a readable manifest, delegate to
 # apply_scope_redaction (which emits the canonical redaction.applied on success,
 # or redaction.refused fail-closed on a missing/empty manifest). When no manifest
 # is configured (unit-test / bootstrap mode) fall back to a passthrough copy plus
@@ -348,7 +347,7 @@ _route_redact_prompt() {
     local allowlist="${4:-${ZBUILD_SCOPE_ALLOWLIST:-}}"
     local manifest="${ZBUILD_SCOPE_MANIFEST:-}"
 
-    # ADR-067 §8 (amended): a stage composes its whole prompt — its own three
+    # ADR-067 §2 (amended): a stage composes its whole prompt — its own three
     # parts and the engine's three blocks — with stage_prompt_compose. The
     # router adds nothing and edits nothing; for a model call a dispatched stage
     # makes, it only checks the contract order and refuses a prompt that breaks
@@ -363,18 +362,18 @@ _route_redact_prompt() {
             _ROUTE_PROMPT_REFUSED=1
             eb_emit_event "router.prompt.refused" "stage=${ZBUILD_CURRENT_STAGE:-}" \
                 "reason=not_in_contract_order" 2>/dev/null || true
-            printf 'router: refusing the %s prompt — it is not in the contract order (ADR-067 §8): compose it with stage_prompt_compose\n' \
+            printf 'router: refusing the %s prompt — it is not in the contract order (ADR-067 §2): compose it with stage_prompt_compose\n' \
                 "${ZBUILD_CURRENT_STAGE:-stage}" >&2
             return 1
         fi
-        # ADR-051: a provider that cannot take an agent gets the persona as the
+        # ADR-054: a provider that cannot take an agent gets the persona as the
         # prompt's first section — here, so it rides the redaction below.
         _route_persona_prepare
         _route_persona_into_prompt "$input"
         _route_persona_redact "$manifest" "$allowlist" "$cycle_id"
     fi
 
-    # #2379 (ADR-043): every prompt is redacted — private paths are taken out —
+    # #2379 (ADR-004): every prompt is redacted — private paths are taken out —
     # whether or not the run has a scope manifest; the scope no longer decides
     # what a stage sees.
     declare -F apply_scope_redaction >/dev/null 2>&1 \
@@ -386,7 +385,7 @@ _route_redact_prompt() {
 }
 
 # ─── _route_ensure_redaction <tier> <skip:bool> <prompt> ─────────────────────
-# ADR-043 (redaction by construction). Supersedes the former C6 precondition
+# ADR-004 (redaction by construction). Supersedes the former C6 precondition
 # (_route_check_precondition): instead of REFUSING when the prompt was not
 # already redacted, the router REDACTS it now. Backward-compatible with the ~8
 # plugins that still self-redact — when the most-recent event for this
@@ -399,7 +398,7 @@ _route_redact_prompt() {
 # exactly as C6 did. Degenerate environments (no run_id / no events log) also
 # stay fail-closed, since we cannot scope or emit reliably there.
 #
-# ADR-039 §3: the "already redacted" check is scoped per-stage so concurrent
+# ADR-021 §1: the "already redacted" check is scoped per-stage so concurrent
 # parallel-group members each dedup on THEIR OWN redaction.applied rather than a
 # sibling's interleaved event. The static lint (scripts/lib/lint-stage-io.sh) +
 # the fact that route_to_model[_loop] is the ONLY model path remain the real
@@ -447,7 +446,7 @@ _route_ensure_redaction() {
         return 2
     fi
 
-    # Already redacted by the caller? (per-stage dedup — see ADR-039 §3 note above.)
+    # Already redacted by the caller? (per-stage dedup — see ADR-021 §1 note above.)
     local last_event_type
     if [[ -n "$stage" ]]; then
         last_event_type="$(jq -r --arg rid "$run_id" --arg st "$stage" \
@@ -572,7 +571,7 @@ _route_lookup_model() {
 # The limits a stage's model calls run under (_route_manifest_knob,
 # _route_resolve_knob, _route_resolve_timeout, _route_resolve_max_turns) live in
 # scripts/lib/stage-limits.sh, sourced above, so the engine states to every
-# stage the same numbers this router enforces (ADR-067 §8).
+# stage the same numbers this router enforces (ADR-067 §2).
 
 # ─── _route_emit_model_route <tier> <timeout_s> ──────────────────────────────
 _route_emit_model_route() {
@@ -634,12 +633,12 @@ _route_call_claude() {
         return 1
     fi
 
-    # ADR-018 (#466): adopt shipwright's flag set so Pattern 1 (one-shot with tools)
+    # ADR-027 (#466): adopt shipwright's flag set so Pattern 1 (one-shot with tools)
     # works. Tools are available to claude --print unless disallowed; we forbid
     # only EnterPlanMode/ExitPlanMode and skip the permission prompt (headless).
     local max_turns="${_ROUTE_CALL_TURNS:-}"
     [[ -n "$max_turns" ]] || max_turns="$(_route_resolve_max_turns)"
-    # ADR-018 Amendment N (#762): max_turns=0 is a sentinel meaning "omit
+    # ADR-027 Amendment N (#762): max_turns=0 is a sentinel meaning "omit
     # the --max-turns flag from claude argv; defer to claude CLI default".
     # Negatives, non-numeric, and >200 remain invalid.
     if [[ ! "$max_turns" =~ ^[0-9]+$ ]] || [[ "$max_turns" -gt 200 ]]; then
@@ -661,13 +660,13 @@ _route_call_claude() {
             "resolved=0" "source=$(_route_classify_max_turns_source)" 2>/dev/null || true
     fi
     _claude_args+=(--disallowed-tools "EnterPlanMode,ExitPlanMode")
-    # #2507 (ADR-017 §12): the tools the stage's manifest lists for this call,
+    # #2507 (ADR-003 §3): the tools the stage's manifest lists for this call,
     # as the provider gives them; no MCP server.
     _claude_args+=("${_ROUTE_TOOL_ARGS[@]+"${_ROUTE_TOOL_ARGS[@]}"}")
-    # #2454 (ADR-017 §11): how hard the model thinks — the plugin's, else medium.
+    # #2454 (ADR-003 §5): how hard the model thinks — the plugin's, else medium.
     local _rt_effort; _route_manifest_effort_v _rt_effort
     _claude_args+=(--effort "$_rt_effort")
-    # ADR-051: the stage's persona, as the provider takes it.
+    # ADR-054: the stage's persona, as the provider takes it.
     _route_persona_prepare
     _claude_args+=("${_ROUTE_PERSONA_ARGS[@]+"${_ROUTE_PERSONA_ARGS[@]}"}")
     # Ensure scratch dir is set before permissions.sh runs; in test/golden
@@ -691,12 +690,12 @@ _route_call_claude() {
     # wall clock still returns the steps it made, not nothing.
     _claude_args+=(--output-format stream-json --verbose)
 
-    # #2439 (ADR-054 §6a): one call. A timed-out or out-of-turns call is not
+    # #2439 (ADR-021 §4): one call. A timed-out or out-of-turns call is not
     # repeated here; the stage says how it ended and the engine decides.
     local stderr_file rc=0 response
     # TERM-only (`none`), as this bound has always been: a -k here would turn
     # a hang into rc=137, which reads as an out-of-memory kill, not a timeout.
-    # #2517 (ADR-063): the kill comes a grace after the limit; at the limit the
+    # #2517 (ADR-021): the kill comes a grace after the limit; at the limit the
     # call's hook leaves it only its notes to write and its reply to give.
     local _kill_s; zb_call_grace_s_v _kill_s; _kill_s=$(( secs + _kill_s ))
     _acceptance_timeout_prefix "$_kill_s" none
@@ -715,7 +714,7 @@ _route_call_claude() {
         return 2
     fi
 
-    # ADR-024 / #671 (Wave 13-B): claude spawn is a fresh-user-shell class
+    # ADR-058 / #671 (Wave 13-B): claude spawn is a fresh-user-shell class
     # subprocess — it MUST NOT see ZBUILD_* pipeline state. _zbuild_make_fresh_shell
     # scrubs the entire ZBUILD_* namespace and closes fd 3 (the ADR-015
     # stage-io channel). Supersedes Wave 11C (#647)'s narrow
@@ -751,7 +750,7 @@ _route_call_claude() {
     # the envelope, exactly as it did when the CLI printed only that.
     local _sync_stream="$response"
     response="$(_route_stream_envelope_text <<< "$_sync_stream")"
-    # #2464 (ADR-072 §4): the files a judging call opened, for its kept answer.
+    # #2464 (ADR-067 §7): the files a judging call opened, for its kept answer.
     [[ -n "${ZBUILD_ROUTER_OPENED_FILE:-}" && "$_sync_stream" == *'"tool_use"'* ]] \
         && _route_stream_opened <<< "$_sync_stream" >> "$ZBUILD_ROUTER_OPENED_FILE" 2>/dev/null
 
@@ -899,7 +898,7 @@ _route_call_claude() {
             eb_emit_event "router.error" "tier=$tier" "model_id=$_ROUTE_MODEL_ID" "reason=json_result_missing"
             return 1
         fi
-        # ADR-018 (#469): tool_uses[] for opt-in audit consumers; a bad or
+        # ADR-027 (#469): tool_uses[] for opt-in audit consumers; a bad or
         # missing field is an empty array.
         local _env_one
         IFS=$'\x1f' read -r _env_one _ROUTE_INPUT_TOKENS _ROUTE_OUTPUT_TOKENS _ROUTE_CACHE_READ \
@@ -1008,11 +1007,11 @@ _route_update_ledger() {
     fi
 }
 
-# ─── route_to_model_loop — ADR-018 Pattern 2 (Issue #467) ────────────────────
+# ─── route_to_model_loop — ADR-027 Pattern 2 (Issue #467) ────────────────────
 # One agentic model call in $cwd: the model edits the working tree itself, and
 # says `LOOP_COMPLETE` in its .result when the work is done. The LLM never
 # emits a diff string; the caller reads `git diff HEAD` after the call returns.
-# #2439 (ADR-054 §6a): ONE call per try. A call that does not finish ends the
+# #2439 (ADR-021 §4): ONE call per try. A call that does not finish ends the
 # try with its reason; the engine runs the stage again (stage_retry_next).
 #
 # Usage:
@@ -1236,7 +1235,7 @@ _route_stream_progress() {
 }
 
 # route_to_model_loop <tier> <prompt_file> <cwd> ... — the loop below, and
-# #2582 (ADR-054 §6): a loop that decided to call the model and then failed
+# #2582 (ADR-054 §5): a loop that decided to call the model and then failed
 # marks the failed call, however it failed — one mark, here.
 route_to_model_loop() {
     _ROUTE_LOOP_CALLING=0
@@ -1310,7 +1309,7 @@ _route_to_model_loop_run() {
     fi
 
     local mt secs; zb_call_limits_v secs mt
-    # ADR-018 Amendment N (#762): max_turns=0 is a sentinel (omit flag).
+    # ADR-027 Amendment N (#762): max_turns=0 is a sentinel (omit flag).
     if ! [[ "$mt" =~ ^[0-9]+$ ]] || [[ "$mt" -gt 200 ]]; then
         error "route_to_model_loop: max_turns must be integer in 0..200, got: $mt"
         return 2
@@ -1318,7 +1317,7 @@ _route_to_model_loop_run() {
     # Copilot review #764: per-call override must still be validated.
     # The sentinel (0) is allowed only via the resolver chain
     # (template > env > default); explicit --max-turns-per-call always
-    # enforces 1..200 per ADR-018 Amendment N "Loop mode" clause.
+    # enforces 1..200 per ADR-027 Amendment N "Loop mode" clause.
     if [[ -n "$max_turns_per_call" ]]; then
         if ! [[ "$max_turns_per_call" =~ ^[0-9]+$ ]] \
             || [[ "$max_turns_per_call" -lt 1 ]] \
@@ -1326,7 +1325,7 @@ _route_to_model_loop_run() {
             error "route_to_model_loop: --max-turns-per-call must be integer in 1..200, got: $max_turns_per_call"
             return 2
         fi
-        # #2584 (ADR-018): the record is the one limit — its prompt states it.
+        # #2584 (ADR-027): the record is the one limit — its prompt states it.
         if [[ "$max_turns_per_call" != "$mt" ]]; then
             error "route_to_model_loop: --max-turns-per-call $max_turns_per_call is not the call's turn limit ($mt); set it with zb_call_limits_turns_override before the prompt is composed"
             return 2
@@ -1365,7 +1364,7 @@ _route_to_model_loop_run() {
 
     local static_prompt
     static_prompt="$(cat "$prompt_file")"
-    # #2439 (ADR-054 §6a, ADR-018 amended 2026-10-31): ONE model call per try.
+    # #2439 (ADR-021 §4, ADR-027 amended 2026-10-31): ONE model call per try.
     # A call that does not finish ends the try with its reason, and the engine
     # runs the stage again when the outcome says so and the template's retry:
     # allows (stage_retry_next). Nothing here repeats the call.
@@ -1384,7 +1383,7 @@ _route_to_model_loop_run() {
     # earlier tries did.
     local iter_prompt="$static_prompt"
 
-    # Redaction by construction (ADR-043). Shared with single-shot
+    # Redaction by construction (ADR-004). Shared with single-shot
     # route_to_model via _route_redact_prompt: emits the canonical
     # redaction.applied (or fail-closed refused). The call stays fail-OPEN
     # on a redaction error (|| cp) — it does not gate on C6.
@@ -1451,7 +1450,7 @@ _route_to_model_loop_run() {
     # #2443: the list of a cut-off call is only ever about the call just before.
     declare -F stage_cutoff_clear >/dev/null 2>&1 && stage_cutoff_clear
     local -a _claude_args=(--print --model "$_ROUTE_MODEL_ID")
-    # ADR-018 Amendment N (#762): omit --max-turns when sentinel mt=0.
+    # ADR-027 Amendment N (#762): omit --max-turns when sentinel mt=0.
     if [[ "$mt" -gt 0 ]]; then
         _claude_args+=(--max-turns "$mt")
     else
@@ -1460,17 +1459,17 @@ _route_to_model_loop_run() {
             "resolved=0" "source=$(_route_classify_max_turns_source)" 2>/dev/null || true
     fi
     _claude_args+=(--disallowed-tools "EnterPlanMode,ExitPlanMode")
-    # #2507 (ADR-017 §12): the tools the manifest lists for this call.
+    # #2507 (ADR-003 §3): the tools the manifest lists for this call.
     _claude_args+=("${_ROUTE_TOOL_ARGS[@]+"${_ROUTE_TOOL_ARGS[@]}"}")
-    # #2454 (ADR-017 §11): how hard the model thinks — the plugin's, else medium.
+    # #2454 (ADR-003 §5): how hard the model thinks — the plugin's, else medium.
     local _rtl_effort; _route_manifest_effort_v _rtl_effort
     _claude_args+=(--effort "$_rtl_effort")
-    # ADR-051: the stage's persona, as the provider takes it.
+    # ADR-054: the stage's persona, as the provider takes it.
     _route_persona_prepare
     _claude_args+=("${_ROUTE_PERSONA_ARGS[@]+"${_ROUTE_PERSONA_ARGS[@]}"}")
     : "${ZBUILD_STAGE_SCRATCH:="$_rt_tmp"}"
     # #1919 (C10): abort iteration on settings build failure (SPEC-3).
-    # #2543 (ADR-063): the call's hook is given its done word, to tell it at
+    # #2543 (ADR-021): the call's hook is given its done word, to tell it at
     # the limit that it has not finished.
     local _ROUTE_DONE_WORD="$done_sentinel"
     _zbuild_build_permissions_settings "$secs" || {
@@ -1493,7 +1492,7 @@ _route_to_model_loop_run() {
     local -a _tout_cmd=(${_ACCEPTANCE_TOUT[@]+"${_ACCEPTANCE_TOUT[@]}"})
 
     # Run claude in $cwd as background child so signal trap can kill it.
-    # ADR-024 / #671 (Wave 13-B): claude spawn is a fresh-user-shell class
+    # ADR-058 / #671 (Wave 13-B): claude spawn is a fresh-user-shell class
     # subprocess. _zbuild_make_fresh_shell scrubs ZBUILD_* + closes fd 3.
     # Supersedes Wave 11C (#647)'s narrow per-var unset; the build
     # plugin (the loop's primary caller) inherits this protection.
@@ -1615,7 +1614,7 @@ _route_to_model_loop_run() {
         # done_sentinel rather than discarding the work-done signal. Dogfood 20260607181657-82646
         # iter 4 exhibited this: 900s wall time + LOOP_COMPLETE in
         # output + rc=124 → loop wasted iter 5 on already-complete code.
-        # #2543 (ADR-063): not when the call was told its time is up — its
+        # #2543 (ADR-021): not when the call was told its time is up — its
         # done word then answers that, not that the work is done.
         if [[ $rc -eq 124 && -s "$json_file" ]] && ! _route_stream_told_time_up "$_stream_file"; then
             local _rc124_result
@@ -1793,7 +1792,7 @@ _route_to_model_loop_run() {
         fi
         rm -f "$stderr_file" "$json_file"
         if [[ $rc -eq 124 ]]; then
-            # Issue #1208 / ADR-013: a timeout is never fatal. It ends THIS
+            # Issue #1208 / ADR-027: a timeout is never fatal. It ends THIS
             # try (non-fatal return 0) as router_timeout → timed_out, and the
             # engine decides whether there is another try (#2439). The
             # committed partial work is preserved (#602). warn, not error.
@@ -1857,7 +1856,7 @@ _route_to_model_loop_run() {
     # leave the banner open for post-loop output. Line-anchored grep
     # against the result text; matches whitespace + sentinel + whitespace.
     local _iter_done_sentinel="false" _iter_told_time_up="false"
-    # #2543 (ADR-063, ADR-054 §6): a call told its time is up has not finished,
+    # #2543 (ADR-021, ADR-054 §5): a call told its time is up has not finished,
     # whatever its reply says — it ends router_timeout, as a killed call does.
     if _route_stream_told_time_up "$_stream_file"; then
         _iter_told_time_up="true"

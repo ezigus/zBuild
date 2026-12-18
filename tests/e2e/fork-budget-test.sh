@@ -20,7 +20,7 @@
 #         early must not pass as "under budget").
 # SPEC-4: total external execs ≤ FORK_BUDGET.
 # SPEC-7: total processes (programs + subshells) ≤ PROCESS_BUDGET.
-# SPEC-8: the run's cost in two parts (#2472, ADR-065 §6), each within its
+# SPEC-8: the run's cost in two parts (#2472, ADR-065 §3), each within its
 #         budget, which ratchets down toward a floor below it:
 #         - start-up: processes and execs before the first plugin.run.start,
 #           per plugin manifest discovery reads;
@@ -52,7 +52,7 @@ print_test_header "fork budget: external execs of a mocked full run (#2151, ADR-
 export TMPDIR="${TMPDIR:-/tmp}"; TMPDIR="${TMPDIR%/}"
 setup_test_env "fork-budget"
 
-# #2573 (ADR-065 §2 amendment 2026-11-20): each budget is its last measure plus
+# #2573 (ADR-065 §4 amendment 2026-11-20): each budget is its last measure plus
 # a small margin. Run to run, every figure but the start-up moves by one either
 # way (464–466 / 297–299 a dispatch, 1850–1852 execs in all — the same tree), and the
 # budgets had been set to the exact measure, so the test failed now and then
@@ -64,12 +64,12 @@ BUDGET_MARGIN_TOTAL=5
 BUDGET_MARGIN_DISPATCH=2
 BUDGET_MARGIN_STARTUP=1
 
-# ADR-065 §2. Ratchets down only. History: 8000 (#2151, measured 7,128 macOS);
+# ADR-065 §4. Ratchets down only. History: 8000 (#2151, measured 7,128 macOS);
 # 4800 (#2152 manifest index, measured 4,335 macOS); 4600 (#1849 follow-up:
 # _eb_strip_ansi skips sed when no ESC byte is present — measured 4,187 macOS
 # with the issue-acceptance stage added); 4550 (#2236: the pool's poll wait is
 # exempt and its clock read a builtin — measured 4,499 macOS, the same under load).
-# 6340 (#1842, ADR-065 §2 amendment): the fixture now runs what production runs —
+# 6340 (#1842, ADR-065 §4 amendment): the fixture now runs what production runs —
 # a real mock repo (hydrate, build's diff, persist's snapshot used to fail fast),
 # and review_lenses -> review-aggregator -> pr. Measured 6,280 macOS; the same
 # counter on main's fixture reads 4,367 (132 phantom execs in quoted values are
@@ -125,10 +125,10 @@ BUDGET_MARGIN_STARTUP=1
 # the shell, not with a grep a provider a plugin; issue-acceptance and design
 # now read the commit the branch started from, the lenses' bundle with no
 # subshell) — measured 1,885 macOS; main measured 1,903.
-# 1888 (ADR-070 amendment 2026-11-07: intake reads the issue's labels in its
+# 1888 (ADR-069 amendment 2026-11-07: intake reads the issue's labels in its
 # shell; design's check reads the issue only when it judges the requirements)
 # — measured 1,885 macOS; main measured 1,885.
-# 1886 (ADR-068 §6 amendment 2026-11-07: a lens's routed output is written with
+# 1886 (ADR-068 §4 amendment 2026-11-07: a lens's routed output is written with
 # one jq, not two) — measured 1,883 macOS; main measured 1,885.
 # 1877 (#2487: the template's retry: is read by the shell, not an awk a
 # dispatch) — measured 1,874 macOS; main measured 1,883.
@@ -200,8 +200,8 @@ BUDGET_MARGIN_STARTUP=1
 # the records library finds its folder with no subshell: 2234, 1797.
 # #2677 steps 4–8: atomic_write with no cat, saved copies not rewritten, one manifest
 # index, core requires read with no subshell: 2195, 1750. #2678 consistency: 2194, 1749; PR C (redaction counts in its awk, a format check added): 2160, 1715.
-FORK_BUDGET=$(( 1592 + BUDGET_MARGIN_TOTAL ))   # #2679: 1710 (a lens reads no other lens's findings; its outcome and result in one pass); audit C1: 1712 — new work the user asked for: pr-open comments for a person on the PR and the issue when it opens one (two gh), less one the rest of C1 saves (pr-open finds its folder by the shell); main measures 1712–1713 here, C1 1714; audit C2: 1710 (two execs fewer: 1714 → 1712); ADR-078: 1651 (the contract check, the producer index and the edit deny list read stage files in the shell); #2737: unchanged — a lens and issue-acceptance now see the change (decided with the user), so a lens's message is made by its one jq where it had none to make: one exec, new work the user asked for; the parallel group's code going saves two start-up processes; audit D2/D3: 1641 — hydrate reads the issue and keeps its texts (new work, decided with the user); the dispatch hands a stage its inputs' paths, so a search of its earlier outputs lists them with no jq; audit D-2: 1635 (measured 1640; main 1651; S19 reads the state once at the run's end); audit E: 1633 (measured 1638, main 1640: intake's repository check is one more call, new work decided with the user; resolve_tier names its env var in the shell); #2743: 1609 (measured 1614, main 1638: a RETURN trap that cleans up clears itself, so it no longer fires again on each later return in its caller); #2754: 1592 (measured 1597, main 1608: the one output file — a check or a read skips a file holding its verdict alone with no process, a verdict written over records is one jq, not two)
-# PROCESS_BUDGET (ADR-065 §1, amended 2026-10-24): every process bash ran in —
+FORK_BUDGET=$(( 1592 + BUDGET_MARGIN_TOTAL ))   # #2679: 1710 (a lens reads no other lens's findings; its outcome and result in one pass); audit C1: 1712 — new work the user asked for: pr-open comments for a person on the PR and the issue when it opens one (two gh), less one the rest of C1 saves (pr-open finds its folder by the shell); main measures 1712–1713 here, C1 1714; audit C2: 1710 (two execs fewer: 1714 → 1712); ADR-054: 1651 (the contract check, the producer index and the edit deny list read stage files in the shell); #2737: unchanged — a lens and issue-acceptance now see the change (decided with the user), so a lens's message is made by its one jq where it had none to make: one exec, new work the user asked for; the parallel group's code going saves two start-up processes; audit D2/D3: 1641 — hydrate reads the issue and keeps its texts (new work, decided with the user); the dispatch hands a stage its inputs' paths, so a search of its earlier outputs lists them with no jq; audit D-2: 1635 (measured 1640; main 1651; S19 reads the state once at the run's end); audit E: 1633 (measured 1638, main 1640: intake's repository check is one more call, new work decided with the user; resolve_tier names its env var in the shell); #2743: 1609 (measured 1614, main 1638: a RETURN trap that cleans up clears itself, so it no longer fires again on each later return in its caller); #2754: 1592 (measured 1597, main 1608: the one output file — a check or a read skips a file holding its verdict alone with no process, a verdict written over records is one jq, not two)
+# PROCESS_BUDGET (ADR-065 §3, amended 2026-10-24): every process bash ran in —
 # the programs above plus each `$( )` subshell, a copy of the whole engine shell
 # that FORK_BUDGET cannot see. Ratchets down only, like FORK_BUDGET. History:
 # 7050 (round 3: manifest reads through yaml_get_v — measured 6,967 macOS;
@@ -263,8 +263,8 @@ FORK_BUDGET=$(( 1592 + BUDGET_MARGIN_TOTAL ))   # #2679: 1710 (a lens reads no o
 # #2573, #2575, #2574, #1764, #2584: see FORK_BUDGET — 2394, 2391, 2387, 2381, 2325 processes, plus the margin.
 # #2629: see FORK_BUDGET — 2265 processes, plus the margin.
 # json-text: 2258; #2649: 2242; #2677 (test's findings are records): 2237, then 2236, then 2234 — see FORK_BUDGET, plus the margin.
-PROCESS_BUDGET=$(( 1935 + BUDGET_MARGIN_TOTAL ))   # #2678 PR C: see FORK_BUDGET; audit B follow-up: 2146 (a manifest's formats and types in one read); audit C1: 2149 — the two comments for a person (see FORK_BUDGET); main measures 2145 here, C1 2148; audit C2: 2147 (two processes fewer: 2148 → 2146; a dispatch one more each, 402/265 within its 403/266: the retry asks the records whether a finding waits on a finished try — new work the design asks for, which the user had this PR build); ADR-078: 1981 (see FORK_BUDGET); audit D-1: 1979 (no tree fingerprint, no not-reproduced read); audit D2/D3: 1967 — hydrate reads the issue and keeps its texts (new work, decided with the user); the dispatch hands a stage its inputs' paths, so a search of its earlier outputs lists them with no jq; audit D-2: 1970 (measured 1975, main 1979: below main; C5/S19 read the run's end and a map member by the one failed rule, the rest of D-2 saves more); data.findings retired: 1960 (measured 1965; the status row reads records only); audit E: 1954 (measured 1959, main 1965; see FORK_BUDGET); #2680: 1943 (measured 1948; the producer index walks its flow with no subshell, no copies in results); #2754: 1935 (measured 1940, main 1947; see FORK_BUDGET)
-# The run's cost in two parts (ADR-065 §6, #2472). Each budget ratchets down
+PROCESS_BUDGET=$(( 1935 + BUDGET_MARGIN_TOTAL ))   # #2678 PR C: see FORK_BUDGET; audit B follow-up: 2146 (a manifest's formats and types in one read); audit C1: 2149 — the two comments for a person (see FORK_BUDGET); main measures 2145 here, C1 2148; audit C2: 2147 (two processes fewer: 2148 → 2146; a dispatch one more each, 402/265 within its 403/266: the retry asks the records whether a finding waits on a finished try — new work the design asks for, which the user had this PR build); ADR-054: 1981 (see FORK_BUDGET); audit D-1: 1979 (no tree fingerprint, no not-reproduced read); audit D2/D3: 1967 — hydrate reads the issue and keeps its texts (new work, decided with the user); the dispatch hands a stage its inputs' paths, so a search of its earlier outputs lists them with no jq; audit D-2: 1970 (measured 1975, main 1979: below main; C5/S19 read the run's end and a map member by the one failed rule, the rest of D-2 saves more); data.findings retired: 1960 (measured 1965; the status row reads records only); audit E: 1954 (measured 1959, main 1965; see FORK_BUDGET); #2680: 1943 (measured 1948; the producer index walks its flow with no subshell, no copies in results); #2754: 1935 (measured 1940, main 1947; see FORK_BUDGET)
+# The run's cost in two parts (ADR-065 §3, #2472). Each budget ratchets down
 # like the totals; each floor is the goal, an estimate, measured again when
 # reached. History: 505 / 298 a dispatch, 12 / 7 a plugin at start-up (#2472 —
 # first measured on macOS: one more lens dispatch costs 500 processes and 294
@@ -326,16 +326,16 @@ PROCESS_BUDGET=$(( 1935 + BUDGET_MARGIN_TOTAL ))   # #2678 PR C: see FORK_BUDGET
 # #2584: see FORK_BUDGET — 437 and 289 a dispatch.
 # #2611: a map group reads each element's primary output path in the shell,
 # not through awk. Measured on macOS: 427 processes a dispatch.
-DISPATCH_PROCS_BUDGET=$(( 398 + BUDGET_MARGIN_DISPATCH ))  # audit B follow-up: 401 (formats and types in one read); #2677: 426 (the records library loads with no subshell); steps 4–8: 425; #2678 consistency: 421 (no subshell for a prefix, a status or a SPEC's status); PR C: 409 (redaction); ADR-078: 407 (execs 272). Most is no new work: a lens runs as its persona, as each lens always did in the shipped templates (their map elements named it), but the fixture's elements named none; its stage file now names it, so the fixture counts the persona redaction (two temp files, one redaction pass, its event). The rest is each lens being a stage: its retry check reads its result and its records, and its stage file's outputs are read once a run. Teardown quotes a stage name in the shell; the producer index, the contract check and the edit deny list read stage files in the shell, with no index. #2737: 408 — main measures 408 here; a lens now sees the change (decided with the user), so when the run holds a change record its message is made by its jq and its records drawn: new work the user asked for; measured 408–409 a dispatch, 273 execs; audit D2/D3: 404 — hydrate reads the issue and keeps its texts (new work, decided with the user); the dispatch hands a stage its inputs' paths, so a search of its earlier outputs lists them with no jq; audit E: 402 (measured; resolve_tier names its env var in the shell); #2680: 398 (measured; no copy of the issue or the questions in a result, the deploy stages gone)
+DISPATCH_PROCS_BUDGET=$(( 398 + BUDGET_MARGIN_DISPATCH ))  # audit B follow-up: 401 (formats and types in one read); #2677: 426 (the records library loads with no subshell); steps 4–8: 425; #2678 consistency: 421 (no subshell for a prefix, a status or a SPEC's status); PR C: 409 (redaction); ADR-054: 407 (execs 272). Most is no new work: a lens runs as its persona, as each lens always did in the shipped templates (their map elements named it), but the fixture's elements named none; its stage file now names it, so the fixture counts the persona redaction (two temp files, one redaction pass, its event). The rest is each lens being a stage: its retry check reads its result and its records, and its stage file's outputs are read once a run. Teardown quotes a stage name in the shell; the producer index, the contract check and the edit deny list read stage files in the shell, with no index. #2737: 408 — main measures 408 here; a lens now sees the change (decided with the user), so when the run holds a change record its message is made by its jq and its records drawn: new work the user asked for; measured 408–409 a dispatch, 273 execs; audit D2/D3: 404 — hydrate reads the issue and keeps its texts (new work, decided with the user); the dispatch hands a stage its inputs' paths, so a search of its earlier outputs lists them with no jq; audit E: 402 (measured; resolve_tier names its env var in the shell); #2680: 398 (measured; no copy of the issue or the questions in a result, the deploy stages gone)
 DISPATCH_PROCS_FLOOR=20
-DISPATCH_EXECS_BUDGET=$(( 263 + BUDGET_MARGIN_DISPATCH ))   # #2677 steps 4–8: 281; #2678 PR C: 269; #2679: 264; ADR-078: 272 (see DISPATCH_PROCS_BUDGET); audit D2/D3: 268 — hydrate reads the issue and keeps its texts (new work, decided with the user); the dispatch hands a stage its inputs' paths, so a search of its earlier outputs lists them with no jq; audit D-2: 267 (measured); audit E: 266 (measured; resolve_tier, see FORK_BUDGET); #2680: 263 (measured, see DISPATCH_PROCS_BUDGET)
+DISPATCH_EXECS_BUDGET=$(( 263 + BUDGET_MARGIN_DISPATCH ))   # #2677 steps 4–8: 281; #2678 PR C: 269; #2679: 264; ADR-054: 272 (see DISPATCH_PROCS_BUDGET); audit D2/D3: 268 — hydrate reads the issue and keeps its texts (new work, decided with the user); the dispatch hands a stage its inputs' paths, so a search of its earlier outputs lists them with no jq; audit D-2: 267 (measured); audit E: 266 (measured; resolve_tier, see FORK_BUDGET); #2680: 263 (measured, see DISPATCH_PROCS_BUDGET)
 DISPATCH_EXECS_FLOOR=50
 STARTUP_PROCS_PER_PLUGIN_BUDGET=10   # #2677 steps 4–8: core requires read with no subshell
 STARTUP_PROCS_PER_PLUGIN_FLOOR=1
 STARTUP_EXECS_PER_PLUGIN_BUDGET=6
 # #1764: see FORK_BUDGET — 421 and 226 at start-up.
-STARTUP_PROCS_BUDGET=$(( 302 + BUDGET_MARGIN_STARTUP ))   # #2677 steps 4–8: 381 and 221; audit B follow-up: 374; ADR-078: 304 (no template roles to resolve; the contract check reads in the shell); #2737: 302 (the parallel group's code is gone)
-STARTUP_EXECS_BUDGET=$(( 174 + BUDGET_MARGIN_STARTUP ))   # ADR-078: 177; #2743: 174 (see FORK_BUDGET)
+STARTUP_PROCS_BUDGET=$(( 302 + BUDGET_MARGIN_STARTUP ))   # #2677 steps 4–8: 381 and 221; audit B follow-up: 374; ADR-054: 304 (no template roles to resolve; the contract check reads in the shell); #2737: 302 (the parallel group's code is gone)
+STARTUP_EXECS_BUDGET=$(( 174 + BUDGET_MARGIN_STARTUP ))   # ADR-054: 177; #2743: 174 (see FORK_BUDGET)
 STARTUP_EXECS_PER_PLUGIN_FLOOR=1
 
 # ─── the harness and the counter (tests/lib/fork-census.sh) ────────────────
@@ -418,12 +418,12 @@ assert_eq "[SPEC-6] …and no counted pool line runs more than once per work uni
 if (( _procs <= PROCESS_BUDGET )); then
     assert_pass "[SPEC-7] ${_procs} processes ≤ PROCESS_BUDGET ${PROCESS_BUDGET}"
 else
-    assert_fail "[SPEC-7] processes ≤ PROCESS_BUDGET" "${_procs} > ${PROCESS_BUDGET} — a \$( ) around an engine function copies the whole shell; ADR-065 §2: the budget only ratchets down"
+    assert_fail "[SPEC-7] processes ≤ PROCESS_BUDGET" "${_procs} > ${PROCESS_BUDGET} — a \$( ) around an engine function copies the whole shell; ADR-065 §4: the budget only ratchets down"
 fi
 if (( _total <= FORK_BUDGET )); then
     assert_pass "[SPEC-4] ${_total} external execs ≤ FORK_BUDGET ${FORK_BUDGET}"
 else
-    assert_fail "[SPEC-4] external execs ≤ FORK_BUDGET" "${_total} > ${FORK_BUDGET} — see the call sites above; ADR-065 §2: the budget only ratchets down"
+    assert_fail "[SPEC-4] external execs ≤ FORK_BUDGET" "${_total} > ${FORK_BUDGET} — see the call sites above; ADR-065 §4: the budget only ratchets down"
 fi
 
 # SPEC-8 (#2472): the cost in two parts.

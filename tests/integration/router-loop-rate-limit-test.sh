@@ -182,7 +182,7 @@ else
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# R2 (#2582, ADR-054 §6): the engine says "the model could not be reached" only
+# R2 (#2582, ADR-054 §5): the engine says "the model could not be reached" only
 # when a model call failed. The router marks a failed call for its stage, on
 # both call paths; the engine's pre-dispatch clear and a call that succeeds
 # take the mark off.

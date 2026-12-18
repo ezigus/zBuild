@@ -2,7 +2,7 @@
 # Integration: acceptance-gate must stay QUIET on the operator terminal (#1211).
 #
 # The runner dups fd 3 to the operator terminal and exports ZBUILD_STAGE_IO_FD=3
-# so stage-io banners survive `2>/dev/null`. The acceptance-gate's ADR-036 negctl
+# so stage-io banners survive `2>/dev/null`. The acceptance-gate's ADR-069 negctl
 # and reachability checks shell out `bash <testfile>`; those nested TESTFILES drive
 # real plugins whose stage-io banners would otherwise escape to the terminal via
 # the inherited fd 3, bypassing the sandbox's stdout/stderr capture — and repeat
@@ -235,7 +235,7 @@ assert_contains "[SPEC-2] summary: WIRING target → REACHABILITY PASS on termin
     "$(cat "$CAP_D")" "REACHABILITY PASS wiring.sh"
 
 # ─── #2124: the summary is rewritten on every run ────────────────────────────
-# ADR-055 §9 says every terminal path writes acceptance-summary.txt; the main
+# ADR-067 §8 says every terminal path writes acceptance-summary.txt; the main
 # path wrote it only when it had per-check lines. A block with TESTFILES and no
 # SPEC ids (with a real prod delta, so negctl emits no run-wide SKIP) produced none, and the previous iteration's file — a `summary: true`
 # output the per-iter cleanup does not clear — shipped as this iteration's.
@@ -246,7 +246,7 @@ REPO_S="$(setup_git_temp_repo "quiet-summary-always")"
     cd "$REPO_S"
     "$GIT" checkout -q -b feature
     mkdir -p tests
-    # The test needs impl.sh, so putting impl.sh back fails it (ADR-036: every
+    # The test needs impl.sh, so putting impl.sh back fails it (ADR-069: every
     # changed code file must be noticed by some test).
     printf '#!/usr/bin/env bash\n# [DSSPEC-1] impl.sh is there\n[[ -f "$(dirname "$0")/../impl.sh" ]]\n' > tests/feature-test.sh
     printf '#!/usr/bin/env bash\nmy_feature() { return 0; }\n' > impl.sh
@@ -263,7 +263,7 @@ if [[ "$_s_sum" == *STALE-PRIOR-ITERATION* ]]; then
 else
     assert_pass "[#2124] the prior iteration's summary is replaced"
 fi
-# ADR-036 (2026-10-11): a changed code file is always put back on its own, so
+# ADR-069 (2026-10-11): a changed code file is always put back on its own, so
 # this run has a line of its own to write — the rewrite carries it.
 assert_contains "[#2124] the rewritten summary is this run's" "$_s_sum" "REACHABILITY PASS change impl.sh"
 

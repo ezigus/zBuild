@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/notes-earlier-version-test.sh — a stage's own notes and output,
 # written for an earlier version of what it was asked (the design, the
-# requirements), are marked so in its Previous work (#2575, ADR-068 §8).
+# requirements), are marked so in its Previous work (#2575, ADR-067 §1).
 #
 # Why: #1764 run 44782866204 — build was given its own notes from an earlier
 # run, headed "Status: COMPLETE" and "State of key files (all correct)". They

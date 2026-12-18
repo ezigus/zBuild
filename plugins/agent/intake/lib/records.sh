@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/intake/lib/records.sh — what an edit of the issue does to
-# intake's requirements (#2678 R1, ADR-077 §2 §4 §7, ADR-070 §1; decided with
+# intake's requirements (#2678 R1, ADR-077 §2 §4 §7, ADR-069 §2; decided with
 # the user 2026-12-06), and intake's status on the issue's texts.
 #
 # The issue's texts are hydrate's issue-text records (audit D2/D3, decided with

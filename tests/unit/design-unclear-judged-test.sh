@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/design-unclear-judged-test.sh — design's check judges every
 # question the design carries; design's form check holds each to the one form
-# (#2571, ADR-069 §12, ADR-073 §5).
+# (#2571, ADR-069 §3, ADR-069 §3).
 #
 # Why: on #1764 design's `UNCLEAR: RQADR-2 | "the holder is in the run-status
 # comment" — which comment is this? | …` rode along for days through every

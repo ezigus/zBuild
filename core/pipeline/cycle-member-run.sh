@@ -2,7 +2,7 @@
 # Part of: core/pipeline/cycle-orchestrator.sh
 # core/pipeline/cycle-member-run.sh — _cycle_iter_dispatch's run steps (a nested
 # loop, a map group, a plain member), each a function of its own (#2743,
-# ADR-076 §5). They run in _cycle_iter_dispatch's scope and use its locals
+# ADR-065 §6). They run in _cycle_iter_dispatch's scope and use its locals
 # (s, iter, state_file, rc, verdict, status, blob, fail, ...).
 # Each returns 0 and is called bare, so the caller's errexit acts inside it as
 # it did inline; what the member loop does next is in _ci_next: continue,
@@ -174,12 +174,12 @@ _cycle_member_nested() {
     # mapped from how the nested cycle ended.
     _cycle_emit_member_dispatch_complete "$_cyc_pos" "$s" "$rc" "$verdict" "$status"
     _cycle_state_write_member_atomic "$state_file" "$s" "$_CYCLE_DISPATCH_STATUS" "$_CYCLE_DISPATCH_VERDICT" || true
-    # ADR-068 §3: a member the template names ends the run when it does
+    # ADR-021 §2: a member the template names ends the run when it does
     # not pass — an inner loop as much as a stage. An inner loop that
     # itself stopped on a member it names keeps that member's name.
     local _sr_nvar="_TPL_CYCLE_STOP_RUN_${_CYCLE_TRAP_CYCLE_ID//-/_}"
     if [[ " ${!_sr_nvar:-} " == *" $s "* ]] && _cycle_failed "$status" "$verdict" "$s"; then   # C2; the inner loop's own end reason kept
-        # #2543 (ADR-068 §3): an inner loop out of rounds on a round a
+        # #2543 (ADR-021 §2): an inner loop out of rounds on a round a
         # member ended for an earlier member has a finding only a stage
         # before it can fix, and its rounds could not reach it. While
         # this loop has rounds, it goes round instead of ending the run.
@@ -269,7 +269,7 @@ _cycle_member_map() {
 # _cycle_member_leaf — a plain member: dispatch it, record its verdict, and stop
 # the round or the run when it says so.
 _cycle_member_leaf() {
-    # ─── ADR-029 G3: per-stage max_turns escalation (#812) ───────────
+    # ─── ADR-021 G3: per-stage max_turns escalation (#812) ───────────
     # If a previous iter recorded a router timeout for this stage,
     # capture the original (pre-bump) budget so escalation math stays
     # anchored. Then export ZBUILD_ROUTER_MAX_TURNS_OVERRIDE = round
@@ -311,7 +311,7 @@ _cycle_member_leaf() {
     else
         unset ZBUILD_ROUTER_MAX_TURNS_OVERRIDE
     fi
-    # ADR-025 (Wave 15-B #684) post-flight: a failed child with an abort
+    # ADR-021 (Wave 15-B #684) post-flight: a failed child with an abort
     # recorded (a signal, an unavailable model — the word, #1850) ends this
     # iteration; the runner reads the word and ends the run.
     # Copilot P1 on #693: called in an `if`, never as a bare command after
@@ -365,7 +365,7 @@ _cycle_member_leaf() {
     _cycle_state_write_member_atomic "$state_file" "$s" \
         "${_CYCLE_DISPATCH_STATUS:-missing}" "${_CYCLE_DISPATCH_VERDICT:-missing}" || true
 
-    # ADR-068 §3 (#2474): a member that failed on a finding only an earlier
+    # ADR-021 §2 (#2474): a member that failed on a finding only an earlier
     # member can fix ends this round; the later members do not run and the
     # loop goes round from the top. Nothing jumps backwards.
     # The report is JSON, read however it is spaced (review #2475).
@@ -376,14 +376,14 @@ _cycle_member_leaf() {
         _ci_next="break"; return 0
     fi
 
-    # CQ-3 / ADR-013 (#863): blocking member enforcement. If the member
-    # is in the ADR-013 blocking table and returned non-zero, halt the
+    # CQ-3 / ADR-027 (#863): blocking member enforcement. If the member
+    # is in the ADR-027 blocking table and returned non-zero, halt the
     # cycle immediately (`failed`) so the pipeline can emit status=failed.
     # #2187: a member whose disposition halts the run stops the cycle here,
     # through the same terminal path, naming the word and the reason.
     local _halt_why=""
     _halt_why="$(_cycle_member_halt_reason 2>/dev/null)" || _halt_why=""
-    # #2607 (ADR-054 §6): a member's stop leaves the runner as a leaf
+    # #2607 (ADR-054 §5): a member's stop leaves the runner as a leaf
     # stage's does — named and cleaned, never its raw reason.
     if [[ -n "$_halt_why" ]] && declare -F _runner_stage_stop_word_v >/dev/null 2>&1; then
         _runner_stage_stop_word_v _halt_why "$s" "${_CYCLE_DISPATCH_REASON:-}"
@@ -392,7 +392,7 @@ _cycle_member_leaf() {
         _cycle_emit "cycle.member.blocking_failure" \
             "iter=$iter" "stage=$s" "rc=$rc" "reason=${_halt_why:-blocking_member}"
         _CYCLE_LAST_TERMINATED_REASON="${_halt_why:-blocking_member_failure}"
-        # ADR-068 §3 (amended 2026-10-26): a member whose result halts the
+        # ADR-021 §2 (amended 2026-10-26): a member whose result halts the
         # run stops the loops around this one too; they read it here.
         _CYCLE_LAST_MEMBER_HALT="$_halt_why"
         _CYCLE_LAST_VERDICTS_BLOB="$blob"
@@ -402,8 +402,8 @@ _cycle_member_leaf() {
         _ci_next="return:1"; return 0
     fi
 
-    # ─── ADR-029 G2 abandon REMOVED (#1208); G3 escalation retained ──
-    # ADR-029 G2 used to ABANDON the cycle (return 4) on the 2nd consecutive
+    # ─── ADR-021 G2 abandon REMOVED (#1208); G3 escalation retained ──
+    # ADR-021 G2 used to ABANDON the cycle (return 4) on the 2nd consecutive
     # router_timeout/oom member dispatch. Issue #1208 reverses that: a timeout
     # is NEVER fatal — the ONLY fatal condition is the cycle exhausting
     # max_iterations without a clean, passing convergence. So the fast-abandon
@@ -425,7 +425,7 @@ _cycle_member_leaf() {
         _CYCLE_TIMEOUT_RUN["$s"]=$(( ${_CYCLE_TIMEOUT_RUN["$s"]:-0} + 1 ))
         # Sync to persist map so the incremented count survives re-entry.
         _CYCLE_TIMEOUT_RUN_PERSIST["${_CYCLE_TRAP_CYCLE_ID}:$s"]="${_CYCLE_TIMEOUT_RUN[$s]}"
-        # ADR-029 G3: capture max_turns base on FIRST timeout so the
+        # ADR-021 G3: capture max_turns base on FIRST timeout so the
         # next iter dispatches with an escalated budget. If a per-stage
         # template override exists, use it; otherwise fall back to env;
         # otherwise the compile-time default (25). Calling the template
@@ -453,11 +453,11 @@ _cycle_member_leaf() {
         # Only consecutive timeouts count: any other dispatch resets them.
         _CYCLE_TIMEOUT_RUN["$s"]=0
         _CYCLE_TIMEOUT_RUN_PERSIST["${_CYCLE_TRAP_CYCLE_ID}:$s"]=0
-        # ADR-029 G3: a later timeout re-anchors from the current budget.
+        # ADR-021 G3: a later timeout re-anchors from the current budget.
         unset "_CYCLE_TURNS_BASE[$s]"
         unset "_CYCLE_TURNS_BASE_PERSIST[${_CYCLE_TRAP_CYCLE_ID}:$s]"
     fi
-    # ADR-068 §3, §8: a named member that failed (C2) ends the run, as does (C3) one
+    # ADR-021 §2, §8: a named member that failed (C2) ends the run, as does (C3) one
     # whose manifest says stops_run when something waits on it; it has had its re-runs.
     local _sr_var="_TPL_CYCLE_STOP_RUN_${_CYCLE_TRAP_CYCLE_ID//-/_}" _sr_st="${_CYCLE_DISPATCH_STATUS:-}" _sr_n="" _sr_p=""; (( rc == 0 )) || _sr_st=failed
     [[ " ${!_sr_var:-} " == *" $s "* ]] && _sr_n=1

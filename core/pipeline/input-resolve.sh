@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# core/pipeline/input-resolve.sh — the previous-work index (ADR-055, amended).
+# core/pipeline/input-resolve.sh — the previous-work index (ADR-067, amended).
 #
 # Every stage gets the latest output of every stage that has run, its own
-# included; stages declare no inputs (ADR-055, amended 2026-10-12). The index,
+# included; stages declare no inputs (ADR-067, amended 2026-10-12). The index,
 # ${state_dir}/stage-inputs/<stage>.json, lists every output id in the flow whose
 # file exists — {"schema_version": 2, "stage": "build", "inputs": {"design":
 # "/abs/design.md", "lens_result": ["/a.json", "/b.json"]}} — a `map` producer's
-# id listing its members' paths (ADR-055 §1.4).
+# id listing its members' paths (ADR-067 §1.4).
 #
 # Sourced library: inherits the caller's pipefail settings; do NOT add set -euo.
 
@@ -35,7 +35,7 @@ declare -F _registry_output_rows_v >/dev/null 2>&1 || \
 declare -F manifest_index_rows >/dev/null 2>&1 || \
     source "$_ZBUILD_IR_ROOT/core/plugin-registry/manifest-index.sh"
 
-# Bounds (ADR-029). Per-iteration prompt growth caused three consecutive 900s
+# Bounds (ADR-021). Per-iteration prompt growth caused three consecutive 900s
 # max_turns timeouts; the block is capped and LATEST-WINS per stage so it stays
 # flat in the number of stages, never in the number of iterations.
 # #2124: 8192, matching the largest producer (the test stage caps its own summary
@@ -43,7 +43,7 @@ declare -F manifest_index_rows >/dev/null 2>&1 || \
 # one part the builder needed.
 _ZB_SUMMARY_MAX_BYTES="${ZBUILD_SUMMARY_MAX_BYTES:-8192}"
 # #2183: the bound on a stage's declared error output. Smaller than a summary —
-# it rides ALONGSIDE one, and ADR-029 records what unbounded prompt growth costs.
+# it rides ALONGSIDE one, and ADR-021 records what unbounded prompt growth costs.
 _ZB_ERRORS_MAX_BYTES="${ZBUILD_ERRORS_MAX_BYTES:-4096}"
 
 # ─── _inputs_flow_stages ─────────────────────────────────────────────────────
@@ -81,12 +81,12 @@ _inputs_output_paths_v() {
 }
 
 # ─── _inputs_build_producer_index <plugins_root> <state_dir> ─────────────────
-# Populates the three globals below, keyed by OUTPUT ID. Legal because ADR-055
+# Populates the three globals below, keyed by OUTPUT ID. Legal because ADR-067
 # §5 requires each output id to be claimed by exactly one stage per resolved
 # flow (OUTPUT_DUP), which is the whole reason a consumer need not name a stage.
 declare -gA _IR_PRODUCER=()   # output_id → producing stage
 declare -gA _IR_PATHS=()      # output_id → newline-joined resolved paths
-declare -ga _IR_ORDER=()      # the output ids, nearest stage first: the index's order (ADR-055)
+declare -ga _IR_ORDER=()      # the output ids, nearest stage first: the index's order (ADR-067)
 declare -gA _IR_FORMAT=()                   # output_id → the producer's declared format (#1895)
 declare -gA _IR_TYPE=()                     # output_id → the producer's declared type (stage-output.json@1 …)
 declare -gA _IR_RECOUT=()                  # output_id → 1: a records file (the one output file of a stage that creates records, #2754)
@@ -129,7 +129,7 @@ _inputs_build_producer_index() {
         for s in $flow; do [[ " $_ibf" == *" $s "* ]] || _ibf+="$s "; done
         flow="$_ibf"
     fi
-    # The stage files are read too (ADR-078): another stages folder, another index.
+    # The stage files are read too (ADR-054): another stages folder, another index.
     key="${plugins_root}|${ZBUILD_STAGES_ROOT:-}|${state_dir}|${flow}"
     [[ "$key" == "$_IR_INDEX_KEY" ]] && return 0
     _IR_INDEX_KEY="$key"
@@ -189,7 +189,7 @@ _inputs_build_producer_index() {
 # A map producer's id lists the members that are there.
 #
 # Only the latest output is listed: the live file, whichever try or run wrote
-# it (ADR-068 §8). A file that is there but unusable (#1894: empty, or JSON
+# it (ADR-067 §1). A file that is there but unusable (#1894: empty, or JSON
 # that does not parse) is left out and the omission is announced, so a reader
 # sees it exactly as it sees an absent one.
 _inputs_resolve_stage() { local _irs; _inputs_resolve_stage_v _irs "$@" || return 1; printf '%s\n' "$_irs"; }
@@ -379,7 +379,7 @@ _summaries_stage_summary_path() {
 # One `stage|verdict|path` line per completed stage whose declared summary is
 # present and non-empty, in completion order (the key order of .stage_statuses).
 # Every stage is listed, the asking stage and aggregated members included: each
-# stage's latest output reaches every later stage (ADR-068 §8).
+# stage's latest output reaches every later stage (ADR-067 §1).
 _summaries_collect() {
     local state_file="$1" plugins_root="$2"
     local state_dir; zb_dirname_v state_dir "$state_file"
@@ -388,7 +388,7 @@ _summaries_collect() {
         [[ -z "$stage" ]] && continue
         # #2480: a map group's summary is one file a member; it counts when
         # any member wrote one, not only the first. Its members are the stages
-        # it lists, each with its own stage file (ADR-078 §5).
+        # it lists, each with its own stage file (ADR-021 §1).
         path=""; _sc_all=""
         local _sc_e="_TPL_MAP_ELEMENTS_${stage//-/_}" _sc_s; local -a _sc_el=("$stage")
         [[ -n "${!_sc_e:-}" ]] && IFS=, read -r -a _sc_el <<< "${!_sc_e}"

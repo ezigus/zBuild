@@ -2,7 +2,7 @@ id: simple
 name: Simple Pipeline
 extends: null
 
-# ADR-037 §4: per-template merge policy. Wired to runtime behavior in #975.
+# ADR-069 §9: per-template merge policy. Wired to runtime behavior in #975.
 merge_policy: auto_unless_flagged
 
 # #2367: the run's branch; {key} is the run's identity (issue-<n>). A repository
@@ -13,24 +13,24 @@ defaults:
   strategy: map
 
 # ─── Flow ────────────────────────────────────────────────────────────────────
-# Simplified pipeline (ADR-037 EPIC #966 / ADR-040 EPIC #1129): the top-level flow
+# Simplified pipeline (ADR-068 EPIC #966 / ADR-069 EPIC #1129): the top-level flow
 # units — hydrate, delivery_loop (intake, build_test_cycle, review_lenses),
 # pr — where build_test_cycle groups the build/test leaves plus the decomposed
 # mechanical gate stages, and review_lenses is the advisory lens group.
 #
 # I10-A..C historically wrapped build/test/objective-gate in build_test_cycle.
-# B6 (#1138, ADR-040 — amends ADR-013/ADR-021/ADR-019; executes ADR-037 §6) CUT
+# B6 (#1138, ADR-069 — amends ADR-027/ADR-021/ADR-068; executes ADR-068) CUT
 # OVER convergence from the retired monolithic objective-gate to the composable
 # mechanical gates; the objective-gate plugin was then removed in B7 (#1139).
 # Audit C1 (ADR-077): a loop ends when nothing open waits on a stage in it —
 # no open finding meant for one, no record waiting for its status; a loop has
 # no exit condition of its own. gate-aggregator is retired.
 #
-# C3 (#1142, ADR-040 §3 — supersedes ADR-038's single-stage fan-out; ADR-039
-# parallel group; follows ADR-030 scope governance) CUTS OVER the lens side: the
-# monolithic `review` stage (ADR-038's hand-rolled review-report fan-out, now
+# C3 (#1142, ADR-069 §8 — supersedes ADR-069's single-stage fan-out; ADR-021
+# parallel group; follows ADR-069 scope governance) CUTS OVER the lens side: the
+# monolithic `review` stage (ADR-069's hand-rolled review-report fan-out, now
 # UNREFERENCED here) is replaced by `review_lenses` — a `type: map` of the lens stages
-# (issue #1295, ADR-047 §2; was `type: parallel`) —
+# (issue #1295, ADR-054 §3; was `type: parallel`) —
 # one work unit per lens element. #2368: the engine sums the lenses up
 # (review_lenses-summary.md), naming each lens that did not pass (audit C1: an
 # open finding of a lens sends the loop round; `pr` requires delivery_loop to
@@ -62,7 +62,7 @@ flow:
 # convergence, verdicts, or the run's exit status.
 #
 # Each entry is an ordinary top-level stage section — a stage with its own
-# stage file (ADR-078), bounded by its own `timeout_s:` (#1801). A name here
+# stage file (ADR-054), bounded by its own `timeout_s:` (#1801). A name here
 # with no section REFUSES the template rather than quietly running nothing.
 always_run:
   - release
@@ -79,14 +79,14 @@ always_run:
 delivery_loop:
   type: cycle
   description: Intake when something waits on it, the design-build-test loop, then the review lenses, until nothing open waits on them, up to four rounds
-  # #2433 (ADR-040): the lenses run after the build, so what they find goes back
-  # to the stages that can fix it. #2611 (ADR-068 §3): one whose result halts
+  # #2433 (ADR-069): the lenses run after the build, so what they find goes back
+  # to the stages that can fix it. #2611 (ADR-021 §2): one whose result halts
   # the run (the issue itself wrong) stops it at once. Audit C2: a lens that
   # did not finish leaves the round not done, so the loop goes round.
   # Audit D2/D3 (decided with the user 2026-12-14): intake runs first in it,
   # only when something waits on it: when the issue's text changed (all of it
   # is new on a first run), a finding is meant for it, or requirements it left
-  # wait to be judged again. Its repository check (ADR-074; audit E: the
+  # wait to be judged again. Its repository check (ADR-069; audit E: the
   # check of #2614 folded into intake) judges each requirement against the
   # repository. A stage that does not pass ends the run.
   flow:
@@ -98,19 +98,18 @@ delivery_loop:
   on_max: halt
 
 # ─── test-author (leaf, build_test_cycle member; the loop requires it) ───────
-# ADR-040 §5: it makes a model call, so it may not sit on the convergence path.
-# Its work is verified mechanically downstream — the test stage runs the
-# assertions and acceptance-gate proves they discriminate.
+# ADR-021 §3: it makes a model call, so it may not sit on the convergence path.
+# Its work is checked downstream: the test stage runs the tests it wrote.
 test-author:
   gate: auto
   # Each try: one 15-minute model call, then its own checks; the engine stops it
   # here. The default for a stage is 900 (15 minutes).
   timeout_s: 2700
-  # #2460 (ADR-054 §6a): the engine owns every retry. A try whose own check
+  # #2460 (ADR-021 §4): the engine owns every retry. A try whose own check
   # finds problems ends `unusable` with them, and the engine runs test-author
   # again — up to 2 more tries a round, each shown the last one's findings.
   retry: 2
-  # #2491 (ADR-013): not blocking. Out of tries, the round goes on with the tests
+  # #2491 (ADR-027): not blocking. Out of tries, the round goes on with the tests
   # as they are, and the next round starts from design, which is shown what its
   # check found: on #1805 run 42439063480 a Given no test could meet ended the
   # run before design could rewrite it.
@@ -129,7 +128,7 @@ test-author:
 
 # ─── issue-acceptance (leaf, gate) ───────────────────────────────────────────
 # #1849: the finished change against the ISSUE. A model call on the convergence
-# path is allowed for the same reason as design's coverage check (ADR-040 §5 as amended by
+# path is allowed for the same reason as design's coverage check (ADR-021 §3 as amended by
 # #2040): its standard is the issue, which the judged stages cannot re-author.
 issue-acceptance:
   gate: auto
@@ -145,11 +144,11 @@ issue-acceptance:
 
 # ─── build_test_cycle (cycle) — design, build, test ─────────────────────────
 # Each round runs design, then the stages that write and check the change, so a
-# finding only design can fix reaches design in the next round (ADR-068 §1).
+# finding only design can fix reaches design in the next round (ADR-021 §1).
 #   - design makes one model call per run and checks the design it wrote. One
 #     that fails is `unusable`: the engine runs design again (its retry:), and
 #     each run starts from the last good design and the last try's failures
-#     (ADR-068 §8). A design that still fails ends the run — stop_run_on_fail:
+#     (ADR-067 §1). A design that still fails ends the run — stop_run_on_fail:
 #     build never runs on it.
 # Audit C1 (ADR-077): the loop ends when nothing open waits on one of its
 # stages — each stage that finds something wrong raises a finding (a failing
@@ -199,7 +198,7 @@ design:
   # and a 20-minute coverage call, plus a few minutes); the engine stops it
   # here. Each run is a new stage, with its own limit. The default is 900.
   timeout_s: 2700
-  # ADR-068 §8: a run whose design cannot be used is run again, handed its
+  # ADR-067 §1: a run whose design cannot be used is run again, handed its
   # failures and the last good design — 3 runs in all.
   retry: 2
   io:
@@ -213,7 +212,7 @@ design:
 # ─── build (leaf, cycle member) ──────────────────────────────────────────────
 build:
   gate: auto
-  # #2640 (ADR-068 §3): build runs only once test-author did not fail this round (C2), so
+  # #2640 (ADR-021 §2): build runs only once test-author did not fail this round (C2), so
   # there are tests to build against. One that did not ends the round, and the
   # next starts from design; a loop that never gets there ends saying so. On
   # #2534 test-author wrote nothing in two rounds and build ran anyway.
@@ -222,7 +221,7 @@ build:
   # try, and build's own scans for secrets); the engine stops it here. The
   # default for a stage is 900 (15 minutes).
   timeout_s: 3600
-  # #2439 (ADR-054 §6a): a build that does not finish its one call (timed out,
+  # #2439 (ADR-021 §4): a build that does not finish its one call (timed out,
   # or ended without saying it is done) is run again, continuing from its saved
   # work — 3 tries in all. The default for a stage is 1.
   retry: 2
@@ -237,7 +236,7 @@ build:
 test:
   gate: auto
   # #2372: test runs the acceptance check over its own run (#2556: the shape floor is gone),
-  # and checks the assertion files against their fingerprints. ADR-036 #1188:
+  # and checks the assertion files against their fingerprints. ADR-069 #1188:
   # negctl_timeout_s bounds each requirement's negative-control / reachability
   # run (seconds).
   negctl_timeout_s: 60
@@ -249,8 +248,8 @@ test:
     tail_lines: 200
 
 # ─── review_lenses (map, inside delivery_loop, #2433) ────────────────────────
-# ADR-078: a map runs the stages it lists at once — here the eight lens stages,
-# each its own isolated model call (ADR-038 §2). What the template sets on the
+# ADR-054: a map runs the stages it lists at once — here the eight lens stages,
+# each its own isolated model call (ADR-069 §8). What the template sets on the
 # map (fail_on, router, io, timeout_s) it sets on each of them.
 #
 # What a lens finds is a finding; the loop that holds it goes round until
@@ -261,7 +260,7 @@ review_lenses:
   # (every severity, low included: decided with the user 2026-12-14 — the scale
   # is defined in the lens charter).
   fail_on: [low, medium, high, critical]
-  # ADR-078: a map runs the stages it lists at once. Each lens is a stage
+  # ADR-054: a map runs the stages it lists at once. Each lens is a stage
   # of its own (config/stages/lens-<lens>.yaml): its persona, prefix and what
   # it sees are in its stage file; it runs the review-lens plugin.
   elements:
@@ -269,11 +268,11 @@ review_lenses:
     - lens-performance
     - lens-red-team
     - lens-correctness
-    # #2630 (ADR-040): what the change's tests prove has a lens of its own.
+    # #2630 (ADR-069): what the change's tests prove has a lens of its own.
     - lens-tests
     - lens-scope
     - lens-sre
-    # #2650 (ADR-038): the change kept to the repository's own rules and specs.
+    # #2650 (ADR-069): the change kept to the repository's own rules and specs.
     - lens-rules
   # Every lens at once (eight, #2650), each call bounded like build's: on #1801 and #1944
   # (2026-10-28) five of six lenses were stopped by a 300 s call limit while
@@ -289,10 +288,10 @@ review_lenses:
     max_turns: 0
 
 # ─── pr (leaf) ───────────────────────────────────────────────────────────────
-# T0 tool stage (ADR-013): opens the pull request; no LLM call.
+# T0 tool stage (ADR-027): opens the pull request; no LLM call.
 pr:
   gate: auto
-  # #2611 (ADR-068 §3): no PR unless every stage and loop before it passed.
+  # #2611 (ADR-021 §2): no PR unless every stage and loop before it passed.
   requires: all
   io:
     destinations: [file, stdout]
@@ -316,7 +315,7 @@ release:
     destinations: [file]
     tail_lines: 50
 
-# ─── persist (always-run, ADR-050 §7 / ADR-059 §3) ───────────────────────────
+# ─── persist (always-run, ADR-021 §7 / ADR-059 §3) ───────────────────────────
 # Snapshots the artifact area to zbuild/state/issue-<N> and PUSHES it, on every
 # exit path. Runs AFTER release, and that order is load-bearing: release frees
 # live resources and must stay fast, while this does network I/O and can block
@@ -334,7 +333,7 @@ persist:
     destinations: [file]
     tail_lines: 50
 
-# ─── hydrate (first in flow, ADR-050 §7 / ADR-059 §3) ────────────────────────
+# ─── hydrate (first in flow, ADR-021 §7 / ADR-059 §3) ────────────────────────
 # Pulls prior artifacts for this issue out of zbuild/state/issue-<N> so each
 # stage's prior-output seam can seed from earlier work. Runs BEFORE intake, and
 # is NOT always-run — there is nothing to hydrate at the end of a run.

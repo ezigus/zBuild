@@ -21,8 +21,8 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "pr-open treats only a number as an existing PR (#2250)"
 setup_test_env "pr-open-existing-number"
-# shellcheck source=../../plugins/tool/pr-open/plugin.sh
-source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh"
+# shellcheck source=../../plugins/tool/pr-delivery/lib/open.sh
+source "$REPO_ROOT/plugins/tool/pr-delivery/lib/open.sh"
 
 _gh_says() { printf '#!/usr/bin/env bash\nprintf "%%s\\n" "%s"\n' "$1" > "$TEST_TEMP_DIR/bin/gh"; chmod +x "$TEST_TEMP_DIR/bin/gh"; }
 _gh_says "https://github.com/o/r/pull/7"

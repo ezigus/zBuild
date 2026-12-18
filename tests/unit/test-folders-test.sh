@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/test-folders-test.sh — every test and test helper of this
-# repository lives under its test folders (ADR-069 §10, amendment #2510).
+# repository lives under its test folders (ADR-069 §4, amendment #2510).
 #
 # The test folders decide who may do what: test-author owns them, build may not
 # change them, a SPEC's tests are found by searching them. A test or a helper
@@ -32,7 +32,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../scripts/lib/test-paths.sh
 source "$REPO_ROOT/scripts/lib/test-paths.sh"
 
-print_test_header "every test and test helper lives under the test folders (ADR-069 §10, #2510)"
+print_test_header "every test and test helper lives under the test folders (ADR-069 §4, #2510)"
 setup_test_env "test-folders"
 
 LINT="$REPO_ROOT/scripts/lib/lint-test-helper-place.sh"

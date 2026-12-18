@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/topic-vocabulary-test.sh — findings go by one set of topics, named
-# by what must change: the design, a test, or the code (#2569 R5, ADR-071 §1
-# amended 2026-11-20, ADR-038 amended 2026-11-20).
+# by what must change: the design, a test, or the code (#2569 R5, ADR-067 §1
+# amended 2026-11-20, ADR-069 amended 2026-11-20).
 #
 # Why: on #1764 run 44530053809 the topic names mixed two ideas.
 # `requirement-findings` named what a finding is about; `change-findings` was
@@ -144,7 +144,7 @@ assert_not_contains "[V4] ...nor fix: test" "$D" "FIX-TEST"
 # ── V6 ───────────────────────────────────────────────────────────────────────
 print_test_section "V6: each acceptance problem names who fixes it"
 # shellcheck source=../../plugins/tool/test/plugin.sh
-export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 # The check writes its problems, each with who fixes it and its words, in its
 # own result (_ag_problems_json, run where its details are known); test makes

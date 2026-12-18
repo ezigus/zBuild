@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # tests/unit/lint-contract-scope-derivation-test.sh — EPIC #1277 / issue #1279.
 #
-# lint-contract's check-scope is DERIVED from the manifests (ADR-047 §5), not a
+# lint-contract's check-scope is DERIVED from the manifests (ADR-027 §1), not a
 # hardcoded roster: a manifest is in scope iff it is a stage — it writes a stage
 # result (provides.output). (Declared inputs, which the old graph was
-# built from, are retired — ADR-055 §1, amended 2026-10-12.) This test guards
+# built from, are retired — ADR-067 §1, amended 2026-10-12.) This test guards
 # two properties:
 #
 #   STRANGLER (SPEC-1): the derived scope is a SUPERSET-OR-EQUAL of the old curated
@@ -95,7 +95,7 @@ zb_test_stage_of "$FIXROOT/agent/producer/manifest.yaml"
 
 # frobnicate — a fictitiously-named STAGE (writes a stage result) that declares
 # no summary output. If the derivation onboards it, lint MUST flag the missing
-# summary (ADR-055 §9).
+# summary (ADR-067 §8).
 cat > "$FIXROOT/agent/frobnicate/manifest.yaml" <<'EOF'
 id: frobnicate
 name: Frobnicate

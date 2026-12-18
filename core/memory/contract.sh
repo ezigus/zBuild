@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# core/memory/contract.sh — Memory backend contract layer (issue #215, ADR-011, ADR-014)
+# core/memory/contract.sh — Memory backend contract layer (issue #215, ADR-011)
 # Sourced library: no set -euo pipefail.
 # Guard: safe even when caller has set -u.
-# Init timing: eager auto-load at source time (ADR-014), matching cache + orch.
+# Init timing: eager auto-load at source time (ADR-011), matching cache + orch.
 
 [[ -n "${_ZBUILD_MEMORY_CONTRACT_LOADED:-}" ]] && return 0
 _ZBUILD_MEMORY_CONTRACT_LOADED=1
@@ -33,7 +33,7 @@ memory_has_capability() {
 }
 
 # ─── _memory_load_backend ────────────────────────────────────────────────────
-# Internal: called at file-end for eager auto-load (ADR-014).
+# Internal: called at file-end for eager auto-load (ADR-011).
 # Non-fatal on failure: warns + leaves stubs in place so callers can detect
 # the uninitialized state via declare -F checks.
 _memory_load_backend() {
@@ -120,11 +120,11 @@ _memory_load_backend() {
 
 # ─── memory_init ─────────────────────────────────────────────────────────────
 # Public idempotent wrapper — kept for callers that call it explicitly
-# (e.g., runner.sh:20). After ADR-014, the actual init happens at file-end
+# (e.g., runner.sh:20). After ADR-011, the actual init happens at file-end
 # via _memory_load_backend, so this is usually a no-op.
 memory_init() {
     _memory_load_backend
 }
 
-# ─── Eager auto-load (ADR-014) ───────────────────────────────────────────────
+# ─── Eager auto-load (ADR-011) ───────────────────────────────────────────────
 _memory_load_backend

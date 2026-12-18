@@ -8,7 +8,7 @@
 [[ -n "${_ZBUILD_TEST_RUN_LOADED:-}" ]] && return 0
 _ZBUILD_TEST_RUN_LOADED=1
 
-# <copy> gets its own HEAD and staged state over <repo>'s history (#2605, ADR-054 §6a); rc 1: no git.
+# <copy> gets its own HEAD and staged state over <repo>'s history (#2605, ADR-021 §4); rc 1: no git.
 _test_own_git() {
     local repo="$1" copy="$2" out f c
     local -a l=()
@@ -44,7 +44,7 @@ _test_run_inner() {
     local output_json="$3"
     local test_cmd="$4"
 
-    # ADR-034 / #846: read targeted-run control vars BEFORE mktemp / fresh-shell
+    # ADR-069 / #846: read targeted-run control vars BEFORE mktemp / fresh-shell
     # so they're captured in the parent shell (not scrubbed by _zbuild_make_fresh_shell).
     local _zbtr_red_set="${ZBUILD_TEST_RED_SET:-}"
     local _zbtr_changed="${ZBUILD_TEST_CHANGED_FILES:-}"
@@ -119,7 +119,7 @@ _test_run_inner() {
     fi
 
     # ── Copy repo to tmpdir; tests run against committed HEAD ────────────────
-    # Wave 12-C (#662) + ADR-020 amendment §A: after Wave 1 #608 the build
+    # Wave 12-C (#662) + ADR-077 amendment §A: after Wave 1 #608 the build
     # commits each iter to HEAD, so the actual work is already in the source
     # repo HEAD. rsync brings it to the tmpdir; `git checkout HEAD -- .` +
     # `clean -fdq` resets any stray working-tree state so tests run against
@@ -150,7 +150,7 @@ _test_run_inner() {
     # it; review's redaction/prompt path is tolerant either way).
     diff_applied=false
 
-    # ── ADR-034 / #846: choose targeted or full-suite command ─────────────────
+    # ── ADR-069 / #846: choose targeted or full-suite command ─────────────────
     # On iter 2+, if ZBUILD_TEST_RED_SET or ZBUILD_TEST_CHANGED_FILES is set,
     # attempt a targeted run first. A targeted PASS is confirmed by the full
     # suite below, in this same invocation (#2144).
@@ -199,7 +199,7 @@ _test_run_inner() {
     _test_timing_mark_run "$_zbt_timing_log" "$run_mode" "$_zbt_tl_before"
 
     # ── #2144: a targeted PASS is confirmed here, not by the orchestrator ────
-    # ADR-034's full-suite gate used to live in the cycle: it read run_mode out
+    # ADR-069's full-suite gate used to live in the cycle: it read run_mode out
     # of this artifact, held convergence for a whole extra iteration (test-author
     # + spec-correspondence + build ≈ 30–40 min of model calls) and, on run
     # 35412141973, held a cycle that has no test member at all. The stage now
@@ -282,7 +282,7 @@ _test_run_inner() {
         reason="summary_unavailable"
     fi
 
-    # ── #2591 (ADR-054 §6a): a failure that is not this change's ────────────
+    # ── #2591 (ADR-021 §4): a failure that is not this change's ────────────
     # A failing file the branch did not change, that fails on the starting
     # code too, does not send the round back: it is listed as already failing,
     # and the stage passes when nothing else failed.
@@ -311,7 +311,7 @@ _test_run_inner() {
     _test_emit_io_end "$_test_seq" "$_test_t0_us" "$verdict" "$exit_code" \
         "$passed" "$failed" "$_test_summary"
 
-    # ── ADR-055 §9: publish this stage's summary ────────────────────────────
+    # ── ADR-067 §8: publish this stage's summary ────────────────────────────
     # Pre-verdict-write, post-verdict-derivation. Written unconditionally — a
     # summary states what the stage DID, so a passing run reports its counts
     # rather than leaving the reader to guess whether the stage ran at all.
@@ -354,7 +354,7 @@ _test_run_inner() {
         [[ -n "$_te_block" ]] && stage_errors_append "${ZBUILD_CURRENT_STAGE:-test}" "$_te_block"
     fi
 
-    # ── ADR-034 / #846: write test-red-set.json from this run's failures ──────
+    # ── ADR-069 / #846: write test-red-set.json from this run's failures ──────
     # Stores the repo-relative paths of files that failed so the next iter can
     # target them without re-running the full suite. Paths are made relative to
     # $tmp (the rsync'd repo copy) by stripping the leading "$tmp/" prefix.
@@ -397,7 +397,7 @@ _test_run_inner() {
         _tree_sha="$(git -C "$repo_root" rev-parse 'HEAD^{tree}' 2>/dev/null || echo)"
     fi
 
-    # ── ADR-040 / #1133: opt-in shared framework result ───────────────────────
+    # ── ADR-069 / #1133: opt-in shared framework result ───────────────────────
     # When opted in, record lint + coverage + mutation alongside the suite
     # result so later read-out gates consume ONE result. lint/coverage run in
     # $tmp (the committed work-tree copy the suite ran against); mutation is

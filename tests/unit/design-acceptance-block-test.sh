@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: design's acceptance contract (issue #865 / ADR-031; #2678: design keeps
+# Tests: design's acceptance contract (issue #865 / ADR-069; #2678: design keeps
 # its contract as records, its SPECs records of type spec).
 #
 # Verifies that _design_stage_run_inner:
@@ -17,11 +17,11 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../lib/intake-records-fixture.sh
 source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
-print_test_header "design's acceptance contract (#865, ADR-031)"
+print_test_header "design's acceptance contract (#865, ADR-069)"
 setup_test_env "design-acceptance-block"
 export ZBUILD_RUN_ID="design-acceptance-block" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
-export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 set +e
 
@@ -69,17 +69,17 @@ _design_stage_run_inner "$FIX/state/scope-manifest.md" "$AD" >/dev/null 2>&1; rc
 assert_eq "T3: existing file scenario returns rc=0" "0" "$rc"
 assert_contains "T3: existing test file content preserved (not overwritten)" "$(cat "$FIX/tests/a-test.sh")" "SENTINEL — pre-existing test"
 
-# ─── T6 (#2304, ADR-069 §1/§2): the prompt explains the statuses ────────────
+# ─── T6 (#2304, ADR-069 §3/§2): the prompt explains the statuses ────────────
 _t6="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/design-prompt.txt" 2>/dev/null)"
 assert_contains "T6: code is work that needs code" "$_t6" "code — it needs code."
 assert_contains "T6: code keeps the fail-before, pass-after rule" "$_t6" "Its test must fail on the code as it is before your change, and pass after it"
 assert_contains "T6: no-code is work that changes no behaviour" "$_t6" "no-code — work that changes no behaviour"
 assert_contains "T6: no-code need not fail before" "$_t6" "it need not fail before"
-# #2525 (ADR-069 §1): a doc change is doc, with no test; no-code no longer names docs.
+# #2525 (ADR-069 §3): a doc change is doc, with no test; no-code no longer names docs.
 assert_contains "T6: doc is a change to a doc, with no test and no parts" "$_t6" "doc — it changes a doc. It has no test and no parts"
 assert_contains "T6: done is what the code from before the change already does" "$_t6" "done — the code from before your change already does it"
 assert_contains "T6: the evidence form is shown" "$_t6" "evidence: <a file by its path from the repository root> | <one line of it, copied as it is>"
-# #2305 (ADR-069 §9): a SPEC describes behaviour, not file contents.
+# #2305 (ADR-069 §3): a SPEC describes behaviour, not file contents.
 assert_contains "T6: a SPEC describes behaviour, not file contents (#2305)" "$_t6" "describes what someone could see happen, not what a file contains"
 # J1 (#1801 run 40351795413): one claim per SPEC; several SPECs may cover one requirement.
 assert_contains "J1: a requirement that asks for several things gets one SPEC per thing" "$_t6" \

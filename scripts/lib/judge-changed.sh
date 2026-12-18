@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/judge-changed.sh — a changed item is judged as a change (#2579,
-# ADR-072 §4). When an item's text has changed since it was last answered, the
+# ADR-067 §7). When an item's text has changed since it was last answered, the
 # check is shown the text then and now, and told the new part must be shown done. On #1764 run
 # 44863026881 a step gained a clause, build answered "done before", and the
 # check — shown only the new text — accepted it. Sourced by judge.sh.

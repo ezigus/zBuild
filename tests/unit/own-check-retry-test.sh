@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/own-check-retry-test.sh — when a stage's own check fails, the
 # engine runs it again and the next try is told what the check found (#2460,
-# ADR-054 §6a).
+# ADR-021 §4).
 #
 # Why: test-author and build each re-asked their own model inside one try
 # (config.check_rounds), then reported `fail`, which the engine never retries —

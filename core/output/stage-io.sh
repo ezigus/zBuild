@@ -233,7 +233,7 @@ stage_io_begin() {
             # #505: optional override — banner uses --input (operator-facing,
             # possibly deduped), but artifact .input reads from this file
             # (full LLM payload, postmortem fidelity). Default off; plan/
-            # review/security-lens callers untouched. See ADR-018 §Pattern 2.5.
+            # review/security-lens callers untouched. See ADR-027 §Pattern 2.5.
             --persist-input) persist_input_path="${2:-}"; shift 2 ;;
             --metadata)
                 local kv="${2:-}"
@@ -336,7 +336,7 @@ stage_io_begin() {
     return 0
 }
 
-# The rest of stage-io, split by what it does (ADR-076). A part that does not
+# The rest of stage-io, split by what it does (ADR-065). A part that does not
 # load fails the load, as a missing line of one file would have.
 # shellcheck source=./stage-io-end.sh
 source "$_STAGE_IO_DIR/stage-io-end.sh" || return 1

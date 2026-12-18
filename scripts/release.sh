@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # scripts/release.sh — the single release entry point (REL-B, #874).
-#
 # Computes the next version via the pluggable versioning backend
 # (resolve_repo_version, ADR-011 / ADR-048), generates per-issue release notes,
 # prepends them to CHANGELOG.md, and stamps VERSION.
@@ -94,7 +93,7 @@ Flags:
 
 Versioning is plug-and-play: the shipped A.B.C.D (initiative-count) scheme is one
 example — swap in a versioning-backend plugin to version this repo any way you like
-(ADR-011 / ADR-048). See `docs/adr/ADR-048-release-versioning-signing.md`.
+(ADR-011 / ADR-048). See `docs/adr/ADR-048-releases.md`.
 EOF
 }
 

@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # scripts/lib/run-status-text.sh — what a row of the run-status comment says
-# (#2131, ADR-064 §4): a stage's findings and its summary's first line, as
+# (#2131, ADR-064 §3): a stage's findings and its summary's first line, as
 # text. Sourced by run-status-render.sh; split from it (#2480) to keep each
 # under 500 lines. Pure: reads files, writes nothing.
 
 [[ -n "${_ZBUILD_RUN_STATUS_TEXT_LOADED:-}" ]] && return 0 2>/dev/null
 _ZBUILD_RUN_STATUS_TEXT_LOADED=1
-# A stage's file and the plugin it runs (ADR-078), when the engine is here:
+# A stage's file and the plugin it runs (ADR-054), when the engine is here:
 # post-run's checkout holds scripts/lib alone.
 _RST_INDEX="${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-index.sh"
 # shellcheck source=/dev/null
 declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || { [[ -r "$_RST_INDEX" ]] && source "$_RST_INDEX"; }
 
 # rsc_row_word_v <var> <state_dir> <stage> <verdict> <rc> <summary> — a closed
-# try's word, bold (audit C4, ADR-064 §4; decided with the user 2026-12-13). A
+# try's word, bold (audit C4, ADR-064 §3; decided with the user 2026-12-13). A
 # try that broke keeps its own word and exit code. One that finished — judged
 # pass or fail, ran again for what it found (`unusable` with records or
 # findings shown), or ran again for a finding waiting on it (`complete`) — is
@@ -87,7 +87,7 @@ rsc_records_count_v() {
 }
 
 # rsc_row_findings_v <var> <state_dir> <stage> — what a try raised and is
-# still open, whatever its own verdict (ADR-064 §4; audit C4, D-3): its stage's
+# still open, whatever its own verdict (ADR-064 §3; audit C4, D-3): its stage's
 # records, a map member's under its own name, drawn from the saved copy (an id
 # only once saved, #2677 R6); empty when it keeps none. A result holds no
 # findings list (audit D-2): only records are read.
@@ -135,7 +135,7 @@ _rsc_first_line_v() {
     printf -v "$1" '%s' "$_rsv_l"
 }
 
-# _rsc_text_v <var> <text> — what a stage wrote, as text (#2480, ADR-064 §4):
+# _rsc_text_v <var> <text> — what a stage wrote, as text (#2480, ADR-064 §3):
 # `<` and `>` outside a code span become &lt; and &gt;, so GitHub never takes
 # `<s>` for a tag; inside one they stay. Read by the shell, appended piece by
 # piece: a pattern replacement's `&` means the match in bash 5.2.

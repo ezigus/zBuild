@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/run-status-pages.sh — the run-status comment, in as many parts as
-# the run needs (ADR-064 §6, amended 2026-10-28). Sourced by
+# the run needs (ADR-064 §2, amended 2026-10-28). Sourced by
 # run-status-render.sh; pure like it: events + state dir → part files.
 #
 # A run that outgrew one comment used to drop its oldest rows ("… N earlier

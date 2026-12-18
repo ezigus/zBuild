@@ -149,7 +149,7 @@ assert_eq "success: no zbuild-test-stage.* leaked in TMPDIR" \
 print_test_section "4. [SPEC-5] purge removes the staging tree, and the engine does it"
 # ───────────────────────────────────────────────────────────────────────────
 # History: pre-#1829 the RETURN trap did the rm -rf; #1829 moved purge into
-# `test_cleanup`; #2024 (ADR-062 §3) retired that hook and moved purge to the
+# `test_cleanup`; #2024 (ADR-054 §7) retired that hook and moved purge to the
 # engine. The plugin no longer has a cleanup hook at all.
 #
 # It needed no plugin knowledge in the end. The staging tree is created through
@@ -183,9 +183,9 @@ fi
 
 # The retirement itself, so an accidental re-declaration is caught here too.
 if grep -qE '^[[:space:]]*cleanup:' "$REPO_ROOT/config/stages/test.yaml"; then
-    assert_fail "[SPEC-5] tool/test declares no cleanup hook (ADR-062 §3)" "still declared"
+    assert_fail "[SPEC-5] tool/test declares no cleanup hook (ADR-054 §7)" "still declared"
 else
-    assert_pass "[SPEC-5] tool/test declares no cleanup hook (ADR-062 §3)"
+    assert_pass "[SPEC-5] tool/test declares no cleanup hook (ADR-054 §7)"
 fi
 
 cleanup_test_env

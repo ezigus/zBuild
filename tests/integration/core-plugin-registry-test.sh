@@ -12,7 +12,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../core/plugin-registry/registry.sh
 source "$REPO_ROOT/core/plugin-registry/registry.sh"
 
-print_test_header "core/plugin-registry — discovery + lifecycle (ADR-001)"
+print_test_header "core/plugin-registry — discovery + lifecycle (ADR-054)"
 
 setup_test_env "core-registry"
 FIXTURE_ROOT="$TEST_TEMP_DIR/plugins"
@@ -194,8 +194,7 @@ rc=$?
 set -e
 assert_eq "lockfile_validate flags legacy single-hash records (#290 migration)" "1" "$rc"
 
-# Hook dispatch: an undeclared required hook is refused, not silently no-op'd
-# (ADR-056: init/finalize are gone, so "init" is now just an undeclared hook).
+# An undeclared hook is refused, not no-op'd (init/finalize are gone, ADR-054).
 set +e
 plugin_hook_call "$FIXTURE_ROOT/agent/test-lens" "init" >/dev/null 2>&1
 rc=$?
@@ -534,7 +533,7 @@ else
 fi
 
 # ─── SPEC-9: absent optional cleanup hook returns rc=0 (ADR-054 §4) ──────────
-# HISTORY: ADR-056 made this return 3 to distinguish "never ran" from "ran ok".
+# HISTORY: ADR-054 made this return 3 to distinguish "never ran" from "ran ok".
 # #1823 narrows rc to {0,1} everywhere and drops the sentinel — the distinction
 # lives on `plugin.cleanup.absent`, asserted in
 # tests/unit/plugin-hook-contract-test.sh SPEC-4. Nothing in the engine ever

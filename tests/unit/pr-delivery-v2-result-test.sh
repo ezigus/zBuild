@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/pr-delivery-v2-result-test.sh — contract v2 result assertions for
 # the pr-delivery plugin (issue #1844).
-#
 # SPEC coverage:
 #   [#1844/SPEC-1]  manifest: result_contract, no valid_verdicts, events, primary, hooks; the pr stage runs pr-delivery
 #   [#1844/SPEC-2]  missing state_file → rc=1, pr-output.json verdict=error/misconfigured
@@ -39,14 +38,14 @@ mkdir -p "$ZBUILD_EVENTS_DIR"
 : > "$ZBUILD_EVENTS_JSONL"
 
 PR_MANIFEST="$REPO_ROOT/config/stages/pr.yaml"
-PR_MANIFEST_CODE="$REPO_ROOT/plugins/agent/pr-delivery/manifest.yaml"   # its code (ADR-078 §2)
-PR_PLUGIN="$REPO_ROOT/plugins/agent/pr-delivery/plugin.sh"
+PR_MANIFEST_CODE="$REPO_ROOT/plugins/tool/pr-delivery/manifest.yaml"   # its code (ADR-054 §2)
+PR_PLUGIN="$REPO_ROOT/plugins/tool/pr-delivery/plugin.sh"
 
 print_test_section "SPEC-1: manifest provides declares result_contract, no valid_verdicts, events, primary, hooks; the pr stage runs pr-delivery"
 
 _prov_rc="$(awk '/^provides:/{f=1} f && /^[[:space:]]+output:[[:space:]]*[0-9]/{print $2; exit}' "$PR_MANIFEST_CODE" || echo '')"
 assert_eq "[#1844/SPEC-1] manifest provides.output is 1 (#2754)" "1" "$_prov_rc"
-assert_eq "[#1844/SPEC-1] the pr stage's file runs pr-delivery (was role: pr; ADR-078)" "pr-delivery" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/pr.yaml")"
+assert_eq "[#1844/SPEC-1] the pr stage's file runs pr-delivery (was role: pr; ADR-054)" "pr-delivery" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/pr.yaml")"
 
 # #2366: a contract-3 stage declares no verdict words.
 assert_eq "[#1844/SPEC-1] manifest declares no valid_verdicts (#2366)" "0" \
@@ -79,7 +78,7 @@ _has_run="$(grep -v '^#' "$PR_MANIFEST_CODE" | grep -c '^[[:space:]]*run:' || tr
     || assert_fail "[#1844/SPEC-1] hooks has run:" "missing"
 
 # ─── Source plugin for behavioral tests ───────────────────────────────────────
-# shellcheck source=../../plugins/agent/pr-delivery/plugin.sh
+# shellcheck source=../../plugins/tool/pr-delivery/plugin.sh
 source "$PR_PLUGIN"
 
 # _mk_state <label> — creates a temp dir with pipeline-state.json, returns path
@@ -115,7 +114,7 @@ else
 fi
 
 # ─── SPEC-3: a review that needs attention never blocks delivery ──────────────
-# ADR-040 §4: the review is advisory. A `needs_attention` report (even with a
+# ADR-069 §8: the review is advisory. A `needs_attention` report (even with a
 # critical finding) does not refuse delivery; pr-delivery hands over to pr-open,
 # which opens the PR without merging — exactly what main did before #1844. The
 # run's code refused delivery outright here (review_blocked); Eric 2026-10-03:
@@ -127,8 +126,8 @@ _s3_art="$(dirname "$_s3_sf")/artifacts"
 _s3_si="$TEST_TEMP_DIR/spec3-si.json"
 _mk_si "$_s3_si"
 _s3_fake="$TEST_TEMP_DIR/fake-s3"; _s3_called="$TEST_TEMP_DIR/s3-pr-open-called"
-mkdir -p "$_s3_fake/plugins/tool/merge" "$_s3_fake/plugins/tool/pr-open"
-cat > "$_s3_fake/plugins/tool/pr-open/plugin.sh" <<PROMOCK
+mkdir -p "$_s3_fake/plugins/tool/pr-delivery/lib" "$_s3_fake/plugins/tool/pr-delivery/lib"
+cat > "$_s3_fake/plugins/tool/pr-delivery/lib/open.sh" <<PROMOCK
 pr_open_run() {
     local d; d="\$(dirname "\$2")/artifacts"; mkdir -p "\$d"
     : > "$_s3_called"
@@ -178,8 +177,8 @@ fi
 print_test_section "SPEC-5: merge delegation success → rc=0, pr-output.json output: 1/pass/complete"
 
 _s5_fake="$TEST_TEMP_DIR/fake-s5"
-mkdir -p "$_s5_fake/plugins/tool/merge"
-cat > "$_s5_fake/plugins/tool/merge/plugin.sh" <<'MERGEMOCK'
+mkdir -p "$_s5_fake/plugins/tool/pr-delivery/lib"
+cat > "$_s5_fake/plugins/tool/pr-delivery/lib/merge.sh" <<'MERGEMOCK'
 merge_run() {
     local d; d="$(dirname "$2")/artifacts"
     mkdir -p "$d"
@@ -216,8 +215,8 @@ fi
 print_test_section "SPEC-6: merge delegation failure → rc=1, pr-output.json output: 1/error/unavailable"
 
 _s6_fake="$TEST_TEMP_DIR/fake-s6"
-mkdir -p "$_s6_fake/plugins/tool/merge"
-cat > "$_s6_fake/plugins/tool/merge/plugin.sh" <<'MERGEMOCK'
+mkdir -p "$_s6_fake/plugins/tool/pr-delivery/lib"
+cat > "$_s6_fake/plugins/tool/pr-delivery/lib/merge.sh" <<'MERGEMOCK'
 merge_run() {
     return 1
 }
@@ -250,8 +249,8 @@ fi
 print_test_section "SPEC-7: pr-open delegation success → rc=0, pr-output.json output: 1/pass/complete"
 
 _s7_fake="$TEST_TEMP_DIR/fake-s7"
-mkdir -p "$_s7_fake/plugins/tool/pr-open"
-cat > "$_s7_fake/plugins/tool/pr-open/plugin.sh" <<'PROMOCK'
+mkdir -p "$_s7_fake/plugins/tool/pr-delivery/lib"
+cat > "$_s7_fake/plugins/tool/pr-delivery/lib/open.sh" <<'PROMOCK'
 pr_open_run() {
     local d; d="$(dirname "$2")/artifacts"
     mkdir -p "$d"
@@ -294,12 +293,12 @@ assert_eq "[#1844/SPEC-7] pr-open delegation success → rc=0" "0" "$_s7_rc"
 print_test_section "SPEC-8: pr-open verdict=blocked → rc=1, pr-output.json output: 1/error/complete/review_signal_missing"
 
 _s8_fake="$TEST_TEMP_DIR/fake-s8"
-mkdir -p "$_s8_fake/plugins/tool/pr-open"
-cat > "$_s8_fake/plugins/tool/pr-open/plugin.sh" <<'PROMOCK'
+mkdir -p "$_s8_fake/plugins/tool/pr-delivery/lib"
+cat > "$_s8_fake/plugins/tool/pr-delivery/lib/open.sh" <<'PROMOCK'
 pr_open_run() {
     local d; d="$(dirname "$2")/artifacts"
     mkdir -p "$d"
-    stage_result_write "$d/pr-output.json" fail "no review signal — fail-closed per ADR-001"
+    stage_result_write "$d/pr-output.json" fail "no review signal — fail-closed per ADR-054"
     return 0
 }
 PROMOCK
@@ -441,7 +440,7 @@ assert_eq "[#1844/SPEC-12] plugin.sh has no hardcoded review.json" "0" "$_s12_rv
 print_test_section "SPEC-13: manifest config: section has comment recording intentional router: absence"
 
 # The comment must appear in the config: section, recording no-model-call rationale
-# (analogous to plugins/tool/pr-open/manifest.yaml lines 17-21).
+# (analogous to the pr stage file).
 _s13_router_comment="$(awk '/^config:/{f=1} /^[^c]/{if(f && !/^config:|^[[:space:]]/)f=0} f && /router/{print; exit}' "$PR_MANIFEST" || echo '')"
 [[ -n "$_s13_router_comment" ]] \
     && assert_pass "[#1844/SPEC-13] manifest config: section has a comment about router: absence" \
@@ -465,7 +464,7 @@ _s14_art="$(dirname "$_s14_sf")/artifacts"
 _s14_si="$TEST_TEMP_DIR/spec14-si.json"
 _mk_si "$_s14_si"
 _s14_fake="$TEST_TEMP_DIR/fake-s14"
-mkdir -p "$_s14_fake/plugins/tool/merge" "$_s14_fake/plugins/tool/pr-open"
+mkdir -p "$_s14_fake/plugins/tool/pr-delivery/lib" "$_s14_fake/plugins/tool/pr-delivery/lib"
 (
     _PR_ROOT="$_s14_fake"
     _TPL_MERGE_POLICY=manual
@@ -497,7 +496,7 @@ else
 fi
 
 # ─── SPEC-15: manifest inputs: every entry has only id: and required: fields ──
-print_test_section "SPEC-15: manifest inputs entries contain only id: and required: fields (ADR-055 §1)"
+print_test_section "SPEC-15: manifest inputs entries contain only id: and required: fields (ADR-067 §1)"
 
 # Forbidden fields: path:, type:, source:, stage:
 _s15_path="$(awk '/^inputs:/{f=1} /^[^i[:space:]]/{if(f && !/^inputs:/)f=0} f && /^[[:space:]]*path:/' "$PR_MANIFEST" | grep -cv '^[[:space:]]*#' || true)"
@@ -513,8 +512,8 @@ assert_eq "[#1844/SPEC-15] manifest inputs has no stage: fields" "0" "$_s15_stag
 # ─── D: the defects found in review (2026-10-03) ───────────────────────────────
 print_test_section "D: merge keeps pr_url, reasons, draft, events, signal on dry-run"
 # D4: the merge path keeps the PR URL merge reported.
-_d4_fake="$TEST_TEMP_DIR/fake-d4"; mkdir -p "$_d4_fake/plugins/tool/merge"
-cat > "$_d4_fake/plugins/tool/merge/plugin.sh" <<'MERGEMOCK'
+_d4_fake="$TEST_TEMP_DIR/fake-d4"; mkdir -p "$_d4_fake/plugins/tool/pr-delivery/lib"
+cat > "$_d4_fake/plugins/tool/pr-delivery/lib/merge.sh" <<'MERGEMOCK'
 merge_run() {
     local d; d="$(dirname "$2")/artifacts"; mkdir -p "$d"
     stage_result_write "$d/merge-output.json" pass "squash-merged" '{"pr_url":"https://github.com/owner/repo/pull/44"}'

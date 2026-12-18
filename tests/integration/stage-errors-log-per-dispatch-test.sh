@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/integration/stage-errors-log-per-dispatch-test.sh — a stage's error log
-# holds only its latest dispatch's errors (ADR-068 §8).
+# holds only its latest dispatch's errors (ADR-067 §1).
 #
 # Why: stage_errors_append adds lines to <stage>-errors.log, and nothing ever
 # emptied it. #1801's rerun showed design's errors from earlier attempts and

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Part of: core/pipeline/runner.sh
 # core/pipeline/runner-main-hooks.sh — runner main's steps, each a function of its own (#2743,
-# ADR-076 §5). They run in main's scope and use its locals. Each returns 0
+# ADR-065 §6). They run in main's scope and use its locals. Each returns 0
 # and is called bare, so errexit acts inside it as it did inline; what main
 # does next is in _rn_next. Sourced library: do NOT add set -euo.
 # shellcheck disable=SC2034,SC2154  # main's locals, set and read across its steps
@@ -26,13 +26,13 @@ _runner_main_define_hooks() {
         # gate reads the lib copy build just wrote rather than the previous
         # iteration's. No-op unless this run edits one of those libs.
         _runner_refresh_contract_snapshot "$state_dir" || true
-        # ADR-078: the plugin the member's stage file names.
+        # ADR-054: the plugin the member's stage file names.
         _cd_plugin_dir="$(resolve_stage_plugin "$_cd_stage" "$plugins_root" 2>/dev/null || true)"
         if [[ -z "$_cd_plugin_dir" ]]; then
             _CYCLE_DISPATCH_VERDICT="error"
             _CYCLE_DISPATCH_VERDICT_RAW="error"
             _CYCLE_DISPATCH_STATUS="failed"
-            # #2187 (ADR-054 §6a): the template names a stage no installed
+            # #2187 (ADR-021 §4): the template names a stage no installed
             # plugin provides — the setup is wrong, which is `misconfigured`
             # (was `broken`, #1822). It halts the run either way.
             _CYCLE_DISPATCH_DISPOSITION="misconfigured"
@@ -44,7 +44,7 @@ _runner_main_define_hooks() {
         # earlier stage would classify this member's unexplained failure as
         # `throttled`, and `throttled` retries — one rate limit would become a
         # retry loop on an unrelated defect.
-        # #2439 (ADR-054 §6a): a stage whose outcome says retry is run again
+        # #2439 (ADR-021 §4): a stage whose outcome says retry is run again
         # inside plugin_hook_call, the one place every dispatch arm reaches;
         # what is read below is its last try.
         local _cd_manifest _cd_observation _cd_rate_limited
@@ -55,7 +55,7 @@ _runner_main_define_hooks() {
         # that failed died with no stage.fail and no pipeline.end (#1844 run
         # 37066147994's pr stage).
         local _cd_had_e=0; case $- in *e*) _cd_had_e=1 ;; esac
-        # ADR-025 pre-flight at the hook call itself: a member that starts
+        # ADR-021 pre-flight at the hook call itself: a member that starts
         # after an abort is recorded does not make its model call (#1850 review).
         if ! _zbuild_check_abort; then
             _CYCLE_DISPATCH_STATUS="failed"
@@ -67,7 +67,7 @@ _runner_main_define_hooks() {
         # mock cycle_dispatch_stage.
         set +e; plugin_hook_call "$_cd_plugin_dir" run "$_cd_stage" "$_cd_state"; _cd_rc=$?
         [[ $_cd_had_e -eq 1 ]] && set -e
-        _cd_manifest=""; _inputs_stage_manifest_v _cd_manifest "$_cd_stage" || _cd_manifest=""   # ADR-078
+        _cd_manifest=""; _inputs_stage_manifest_v _cd_manifest "$_cd_stage" || _cd_manifest=""   # ADR-054
         # #1823: read the RAW wait status once, here. The observation is the one
         # fact worth keeping across the narrowing — it separates a stage that was
         # killed from one that is defective, and it is knowable only here.
@@ -98,13 +98,13 @@ _runner_main_define_hooks() {
         runner_read_stage_verdict_raw_v _CYCLE_DISPATCH_VERDICT_RAW "$state_dir" "$_cd_manifest" "$_cd_stage" "$_cd_rc" 2>/dev/null \
             || _CYCLE_DISPATCH_VERDICT_RAW="missing"
         [[ -z "$_CYCLE_DISPATCH_VERDICT_RAW" ]] && _CYCLE_DISPATCH_VERDICT_RAW="missing"
-        # ADR-029 G2 (#810): expose the .reason channel when verdict=error so
+        # ADR-021 G2 (#810): expose the .reason channel when verdict=error so
         # the cycle orchestrator can distinguish router_timeout / router_oom_kill
         # (infra-failure → counts toward fast-abandon threshold) from other
         # error reasons (don't burn the abandon budget).
         runner_read_stage_reason_v _CYCLE_DISPATCH_REASON "$state_dir" "$_cd_manifest" "$_cd_stage" "$_cd_rc" 2>/dev/null \
             || _CYCLE_DISPATCH_REASON=""
-        # #1822 (ADR-054 §6): the recoverability channel. Empty for a v1 stage
+        # #1822 (ADR-054 §5): the recoverability channel. Empty for a v1 stage
         # (which declares no disposition), the declared word for a v2 one, and
         # `broken` when this dispatch died leaving nothing to read. Consumed by
         # the dispatch event; the response table that interprets it lives in
@@ -144,7 +144,7 @@ _runner_main_define_hooks() {
         # #2111: `unavailable` HALTS — the table's halt_unavailable response
         # was announced but never enforced (#1887 closed that gap for the
         # retry words only). Something outside us is down: record the abort
-        # word so the run ends aborted, resumable (ADR-050), instead of
+        # word so the run ends aborted, resumable (ADR-021), instead of
         # re-verifying an unchanged tree until max_iterations. The reset text
         # rides a global the abort ending reads (#1850: the word, not rc 9).
         if [[ -n "$_CYCLE_DISPATCH_DISPOSITION" ]] \

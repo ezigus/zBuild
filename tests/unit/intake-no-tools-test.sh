@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/intake-no-tools-test.sh — a stage whose calls have no tools is
-# given none, and is not told to use one (#2448, ADR-017 §11, ADR-063, ADR-070 §1).
+# given none, and is not told to use one (#2448, ADR-003 §5, ADR-021, ADR-069 §2).
 #
 # Why: on #1805 (run 41352202870) intake's first call wrote its requirement
 # list into its notes file — the engine's rules tell every stage to — and that
@@ -8,7 +8,7 @@
 # out_of_turns, and the retry cost another call.
 #
 # T1 [change] a call its manifest lists with no tools (`main: []`, #2507,
-#             ADR-017 §12 — it replaced config.router.tools: none) is valid
+#             ADR-003 §3 — it replaced config.router.tools: none) is valid
 # T2 [change] such a call passes --strict-mcp-config --tools "" to claude; a
 #             call with tools gets them, and no MCP server either
 # T3 [change] the rules block of such a stage names no notes file; another

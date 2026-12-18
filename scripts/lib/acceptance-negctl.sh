@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# acceptance-negctl.sh — Level-2 of the acceptance-contract gate (ADR-036, #922).
+# acceptance-negctl.sh — Level-2 of the acceptance-contract gate (ADR-069, #922).
 #
 # Negative control: a SPEC-n's tagged test must FAIL when the implementation is
 # reverted to the merge-base with the default branch, and PASS at HEAD. A test
@@ -14,7 +14,7 @@
 # A SPEC-n is load-bearing iff ≥1 of its tagged TESTFILEs is a valid control.
 #
 # Only a code requirement (`[code]`, the old `[change]`, or no tag) is checked
-# this way (#2304, ADR-069 §3). A done requirement (`[done]`, the old `[guard]`)
+# this way (#2304, ADR-069 §6). A done requirement (`[done]`, the old `[guard]`)
 # and a no-code one (`[no-code]`) have nothing on the old code to fail, so they
 # are not run (§4): NEGCTL SKIP <id> already_done | no_code.
 #
@@ -23,7 +23,7 @@
 #
 # Size: over 500 lines, deliberately. A sibling loaded as `source "$DIR/x.sh"`
 # would join _runner_contract_lib_closure — the set that decides whether a run
-# grades itself (ADR-057 §5) — and widen it for a cosmetic gain. It would
+# grades itself (ADR-057 §1) — and widen it for a cosmetic gain. It would
 # not change what a self-grading run reads: that snapshot copies every
 # top-level lib (#1752).
 #
@@ -55,7 +55,7 @@ source "$_ACCEPTANCE_NEGCTL_DIR/merge-base.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=
 source "$_ACCEPTANCE_NEGCTL_DIR/env-scrub.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" env-scrub.sh"
 
 # The paths it judges and the exit codes it reads: acceptance-negctl-paths.sh,
-# split out to keep this file under 500 lines (ADR-076).
+# split out to keep this file under 500 lines (ADR-065).
 # shellcheck source=./acceptance-negctl-paths.sh
 source "$_ACCEPTANCE_NEGCTL_DIR/acceptance-negctl-paths.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-negctl-paths.sh"
 
@@ -133,11 +133,11 @@ _negctl_run() {
     while IFS= read -r -d '' _tok; do runner+=("$_tok"); done \
         < <(_acceptance_build_run_cmd "$template" "$testfile")
     _acceptance_timeout_prefix "$timeout_s"
-    # #2563 (ADR-062): the run gets its own process group, killed after it
+    # #2563 (ADR-059): the run gets its own process group, killed after it
     # (zb_timeout_run in the _run_once below, which reads this prefix). The
     # prefix is read unguarded, as before: a timeout helper that did not load
     # leaves it unset, and under set -u the check stops there — nothing run is
-    # nothing checked (ADR-036, the gate fails closed; a test is never run
+    # nothing checked (ADR-069, the gate fails closed; a test is never run
     # unbounded).
     local -a _acc_run_tout=()
     if [[ ${#_ACCEPTANCE_TOUT[@]} -gt 0 ]]; then _acc_run_tout=("${_ACCEPTANCE_TOUT[@]}"); fi
@@ -208,9 +208,9 @@ _negctl_emit_whole_run_skip() {
 #                                reason is run-wide but the roster is not, so
 #                                these emit once per declared SPEC.
 #   NEGCTL SKIP <detail>       — same, when the SPEC roster is unavailable
-#   NEGCTL SKIP <spec_id> already_done — a done requirement: not run (ADR-069 §4)
+#   NEGCTL SKIP <spec_id> already_done — a done requirement: not run (ADR-069 §6)
 #   NEGCTL SKIP <spec_id> doc          — a doc requirement: no test (#2525)
-#   NEGCTL SKIP <spec_id> no_code      — a no-code requirement: not run (ADR-069 §4)
+#   NEGCTL SKIP <spec_id> no_code      — a no-code requirement: not run (ADR-069 §6)
 #
 # Returns 0 when every SPEC-n passes (or is legitimately skipped), 1 otherwise.
 acceptance_negctl_check() {
@@ -253,7 +253,7 @@ acceptance_negctl_check() {
         fi
     fi
 
-    # Each SPEC's status, read once (ADR-069 §1). With no code requirement
+    # Each SPEC's status, read once (ADR-069 §3). With no code requirement
     # there is nothing to run, and no worktree is made.
     local -A _statuses=()
     local -a _sid_order=()
@@ -277,7 +277,7 @@ acceptance_negctl_check() {
         return 0
     fi
 
-    # #2508 (ADR-069 §11): each SPEC's test files, found once by its tag in the
+    # #2508 (ADR-069 §3): each SPEC's test files, found once by its tag in the
     # test folders at HEAD — design names none.
     local -A _spec_files=()
     acceptance_spec_files_v _spec_files "$design_md" "$repo_root"
@@ -312,19 +312,19 @@ acceptance_negctl_check() {
     local spec_id rc=0
     while IFS= read -r spec_id; do
         [[ -z "$spec_id" ]] && continue
-        # #2304 (ADR-069 §4): only a code requirement has something on the old
+        # #2304 (ADR-069 §6): only a code requirement has something on the old
         # code to fail. A done or no-code one is not run.
         case "${_statuses[$spec_id]:-}" in
             done)    printf 'NEGCTL SKIP %s already_done\n' "$spec_id"; continue ;;
             no-code) printf 'NEGCTL SKIP %s no_code\n' "$spec_id"; continue ;;
-            # #2525 (ADR-069 §6): a doc has no test; issue-acceptance reads it.
+            # #2525 (ADR-069 §4): a doc has no test; issue-acceptance reads it.
             doc)     printf 'NEGCTL SKIP %s doc\n' "$spec_id"; continue ;;
         esac
         local found_control=0 saw_tautology=0 saw_tagged=0 only_head_fail=0 saw_timeout=0 saw_harness=0 saw_signal=0 saw_sigkill=0
         local ub_after="" uh_after=""
         # Per-SPEC diagnostic log (opt-in via ZBUILD_NEGCTL_ARTIFACT_DIR, set by
         # the plugin from the pipeline state dir). Empty → output discarded.
-        # #2611 (ADR-050 §3): in their own folder, which the gate empties first.
+        # #2611 (ADR-021 §7): in their own folder, which the gate empties first.
         local logfile=""
         if [[ -n "${ZBUILD_NEGCTL_ARTIFACT_DIR:-}" ]]; then
             mkdir -p "$ZBUILD_NEGCTL_ARTIFACT_DIR/negctl" 2>/dev/null || true

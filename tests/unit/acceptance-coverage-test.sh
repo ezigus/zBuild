@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests: ADR-036 (#922) — Level-1 SPEC→assertion tag-presence coverage gate.
-# #2508 (ADR-069 §11): design names no test files — a SPEC is covered when a
+# Tests: ADR-069 (#922) — Level-1 SPEC→assertion tag-presence coverage gate.
+# #2508 (ADR-069 §3): design names no test files — a SPEC is covered when a
 # file in the repository's test folders holds its tag. The designs below name
 # none; the root is a git repository, as the finder lists its files with git.
 set -euo pipefail

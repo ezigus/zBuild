@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plugins/agent/intake/lib/repo-check.sh — intake's repository check: its
 # third call judges each requirement against the repository as it is, at the
-# commit the run's branch began from (#2614, ADR-074; audit E: moved here from
+# commit the run's branch began from (#2614, ADR-069; audit E: moved here from
 # the issue-check stage, decided with the user 2026-12-15).
 #
 # Its call is shown intake's requirements (on a goal run, the run's text, whole)
@@ -214,7 +214,7 @@ _intake_repo_check() {
         framed="$(stage_prompt_compose_parts --fresh "$(_irc_prompt "$issue" "$view" "$base" "$goal")")" \
             || { _INTAKE_REPO_OUTCOME=misconfigured _INTAKE_REPO_REASON="the prompt could not be composed — the engine's blocks are missing"; return 1; }
         _ireq_tier_v tier
-        # ADR-074 §2: a quote is checked in the commit the branch began from, the
+        # ADR-069: a quote is checked in the commit the branch began from, the
         # repository judged, not in the branch's own earlier work.
         local bdir=""; [[ -n "$base" ]] && { judge_base_dir_v bdir "$root" 2>/dev/null || bdir=""; }
         _IRC_REC="$file" _IRC_SHOWN="$owed" _IRC_REPO="${bdir:-$root}"; _ZB_REC_HOLD_X=()

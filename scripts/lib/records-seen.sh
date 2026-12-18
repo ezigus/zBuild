@@ -17,7 +17,7 @@ source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
 # with <prefixes> 1, then each such stage's id prefix, "@PX:id", in that order,
 # and each such stage whose manifest says stops_run: true, "!id" (#2677 step 4).
 # A name with no stage file (a loop's or a map's) adds nothing; a stage file's
-# own path (….yaml) stands for its stage (ADR-078). In this shell.
+# own path (….yaml) stands for its stage (ADR-054). In this shell.
 _zb_records_map_v() {
     local -n _zrs="$1"; local _key="$2" _wpx="$3" _proot="$4" _st _m _id _px _k _l _zrs_kinds _zrs_px="" _zrs_stop="" _sr; shift 4
     local -A _by=() _done=()
@@ -143,7 +143,7 @@ _zb_records_run_v() {
         || source "${BASH_SOURCE[0]%/*}/../../core/pipeline/input-resolve.sh" 2>/dev/null || return 1
     # The engine's own spelling of the plugins folder: the manifest index is
     # kept by that name, so another spelling of the same folder builds it again.
-    # A map's stages are the run's stages too (ADR-078): it is a mechanism.
+    # A map's stages are the run's stages too (ADR-054): it is a mechanism.
     local -a _zrr_st=(); template_flow_stages_v _zrr_st
     _zrr_st+=(${_TPL_ALWAYS_RUN[@]+"${_TPL_ALWAYS_RUN[@]}"})
     "$_fn" _zrr "${ZBUILD_PLUGINS_ROOT:-${_ZBUILD_ROOT:-${BASH_SOURCE[0]%/*}/../..}/plugins}" \

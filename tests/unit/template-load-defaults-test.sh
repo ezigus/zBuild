@@ -55,7 +55,7 @@ printf '%s\n' 'stages:' '  - id: build-test' '    type: cycle' '    stages: [bui
 load_template "$OLD" 2>/dev/null; rc=$?
 assert_eq "[LD4] an old-shape loop with no on_max: loads" "0" "$rc"
 assert_eq "[LD4] ...and gets on_max continue" "continue" "${_TPL_CYCLE_ON_MAX_build_test:-}"
-assert_eq "[LD7] a loop keeps no unowned setting (retired, ADR-068 §8)" "" "${!_TPL_CYCLE_UNOWNED_*}"
+assert_eq "[LD7] a loop keeps no unowned setting (retired, ADR-067 §1)" "" "${!_TPL_CYCLE_UNOWNED_*}"
 
 # ── LD5 / LD6: a step's last command does not decide the load ─────────────────
 ODD="$TEST_TEMP_DIR/odd-section.yaml"

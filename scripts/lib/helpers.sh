@@ -19,7 +19,7 @@ _ZBUILD_SCRIPT_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
 # shellcheck source=./compat.sh
 source "$_ZBUILD_SCRIPT_DIR/compat.sh"
 
-# The stat form for a file's mode, probed once at load (ADR-009, #1700): GNU
+# The stat form for a file's mode, probed once at load (ADR-011, #1700): GNU
 # `-c '%a'` first, else BSD `-f '%Lp'`. A form is taken only when it answers a
 # mode, so _zb_target_mode_v runs one stat a call, whatever ZBUILD_PLATFORM says.
 if [[ "$(stat -c '%a' /dev/null 2>/dev/null)" =~ ^[0-7]{3,4}$ ]]; then
@@ -59,7 +59,7 @@ error()   { echo -e "${RED}${BOLD}✗${RESET} $*" >&2; }
 # rename on a POSIX filesystem; the temp shares dst's dir → same filesystem).
 # Returns 1 (cleaning up the temp) on copy failure. Does NOT validate JSON or
 # check disk space — callers own that. The copy keeps src's mode (`cp -p`), so a
-# state file's .bak stays 0600 as the state is. (#909 / ADR-006)
+# state file's .bak stays 0600 as the state is. (#909 / ADR-021)
 atomic_replace() {
     local src="$1" dst="$2"
     local tmp="" _n _nc=0
@@ -118,7 +118,7 @@ atomic_replace() {
 # Print a run-owned directory for throwaway files, or nothing when there is no
 # job folder to put one in.
 #
-# ADR-058 §3's TMPDIR redirect is per DISPATCH and fail-open, so engine code
+# ADR-058 §2's TMPDIR redirect is per DISPATCH and fail-open, so engine code
 # running BETWEEN dispatches, and any child spawned outside plugin_hook_call,
 # falls back to ${TMPDIR:-/tmp} — literally /tmp on every Linux CI runner,
 # which is a watched root. C9 records the measured result: intake, build and
@@ -288,7 +288,7 @@ zb_dirname_v() {
 # _zb_target_mode_v <var> <target> — <target>'s permission bits, or 600 for a
 # file that is not there yet (what mktemp gave the temp file before).
 # Uses the load-time stat probe (_ZB_STAT_MODE_CMD) to call stat exactly once
-# per invocation, regardless of $ZBUILD_PLATFORM (ADR-009 probe clause, #1700).
+# per invocation, regardless of $ZBUILD_PLATFORM (ADR-011 probe clause, #1700).
 _zb_target_mode_v() {
     local -n _tm_var="$1"
     local _tm_t="$2" _tm=""
@@ -304,7 +304,7 @@ _zb_target_mode_v() {
 }
 
 # ─── JSON helpers: validate_json, extract_first_json_object, ───────────────
-# extract_json_and_surrounding_prose (moved to helpers-json.sh, ADR-076)
+# extract_json_and_surrounding_prose (moved to helpers-json.sh, ADR-065)
 # shellcheck source=./helpers-json.sh
 source "$_ZBUILD_SCRIPT_DIR/helpers-json.sh"
 

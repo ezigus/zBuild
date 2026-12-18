@@ -45,7 +45,7 @@ git -C "$REPO_FIXTURE" init -q; git -C "$REPO_FIXTURE" config user.email t@t; gi
 
 PLUGIN_DIR="$REPO_ROOT/plugins/tool/test"
 # shellcheck source=../../plugins/tool/test/plugin.sh
-export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-054)
 source "$PLUGIN_DIR/plugin.sh"
 OUT="$ARTIFACT_DIR/test-output.json"
 LOG="$ARTIFACT_DIR/test-timing.log"

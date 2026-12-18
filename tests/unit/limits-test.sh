@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/limits-test.sh — an item the issue says not to do or build stays
-# a limit, with its "Do not", from intake to issue-acceptance (#2550, ADR-070
-# §1, ADR-069, ADR-072 §3).
+# a limit, with its "Do not", from intake to issue-acceptance (#2550, ADR-069
+# §1, ADR-069, ADR-067 §6).
 #
 # Why: on #1764 run 43735596812 the issue said "Do not build: a check of a CI
 # job's status …; a 'do I still hold the claim' check before each stage".
@@ -64,7 +64,7 @@ ISSUE_JSON='{"title":"Claim an issue","body":"1. Add the claimed label before th
 # $TEST_TEMP_DIR/ip-<n>.
 _intake_list() {
     ( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
-      export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs (ADR-078)
+      export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs (ADR-054)
       # shellcheck source=../../plugins/agent/intake/plugin.sh
       source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
       export _LW="$2" _LC="$3" _LR="${4:-}"
@@ -176,7 +176,7 @@ cp "$REQR" "$IN/intake-output.json"   # the run keeps every stage's outputs in o
 zb_test_stage_index "$S/stage-inputs.json" "hydrate_records=$IN/hydrate-output.json" "intake_records=$IN/intake-output.json" "design_records=$IN/design-output.json" "test_results=$IN/test-output.json"
 _ia() {
     ( export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_REPO_ROOT="$G" _IA_REPLY="$1"
-      export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)
+      export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-054)
       # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
       source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
       route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/ia-prompt"; printf '%s\n' "$_IA_REPLY"; }
@@ -207,7 +207,7 @@ assert_eq "[LM9] ...and the limit stays" "open" "$(_lim "$REQ9" RQNCI-1 .state)"
 print_test_section "LM10: an id keeps its kind"
 # A record's limit field, once set, is never set again: a reply that tries is asked again.
 ( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
-  export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs (ADR-078)
+  export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs (ADR-054)
   source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
   : > "$TEST_TEMP_DIR/ic10"
   route_to_model() {

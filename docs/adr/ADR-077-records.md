@@ -1,0 +1,70 @@
+# ADR-077 — Records: every statement a stage makes is a record
+
+**Status:** Live
+**Design:** Engine → Records and kinds
+
+Every statement a stage makes — a requirement, a design part, a test, a change, a finding, a version of the issue's text — is a record, kept by the stage that made it. The engine knows no stage and nothing about what a record means; it holds every record to the same rules, mechanically.
+
+## Decision
+
+### §1 — A record and where it lives
+
+A record is `{id, kind, text, by, state, fields, history, born}`: its id, one of the kinds, its latest words, the stage that made it (its **raiser**), its state, its typed fields, every change to it (who, which run, which try; no notes), and a stamp no other record shares. A record lives across tries and runs.
+
+A stage's records live in its one output file, `<stage>-output.json` (type `stage-output.json@1`), after its verdict: `{output: 1, outcome, reason, data, by, next, records, answers}`. `next` holds each code's next number; `answers` holds the stage's answers to other stages' records. No other stage writes that file.
+
+### §2 — Six kinds, one file each
+
+The kinds are issue-text, requirement, design-part, test, change and finding. Each is defined by one file in `config/records/`, named for the kind, that names no stage: its first state, its states, which are closed, which are gone (never to come back), the moves between states, the words another stage may answer with, and its fields with their JSON types. Adding a kind is adding a file.
+
+### §3 — Types
+
+A type is a variety of a kind with its own fields; a limit is a type of requirement. The stage that creates a type declares it in its stage file: its fields (each required or optional), what it is, and when another stage should raise a finding about it. Types are scoped to their stage and kind. The record library refuses a type the stage did not declare, a missing required field and a field the type does not list. A kind file may name fields any type may carry because the engine sets them (`every_type`).
+
+### §4 — Ids
+
+An id is the raiser's two-letter prefix, a code of 3–4 capitals or digits, a dash and a number (`TELOCK-1`).
+
+- A number is never given twice: a new record's number is one more than the highest its code has had in the stage's file, open, closed or removed.
+- Each stage numbers only from its own file. Nothing else sets a number.
+- Prefixes are unique: the engine refuses to start a run in which two stages share one.
+- A test tag names the issue: `[#<issue>/DS-3]`.
+
+### §5 — Only its raiser changes a record
+
+1. Only the raiser creates, moves (along its kind's moves), rewords and sets fields, in its own file.
+2. Any other stage answers it, in its own file, with one of the kind's answer words and why. An answer never changes the record; the raiser reads every answer and decides.
+3. A stage never answers its own record, except a finding one of its own checks raised; its check then decides.
+4. A change starts it over: a move, a new wording or a field change voids every status given before it.
+5. A stage run again sees what it said before: its own records and every answer to them.
+
+### §6 — Stating a status
+
+A stage sees the kinds its stage file lists under `sees:`, and owes a status on each record of them: **holds** (it checked it and finds it right), or a **finding** about it. There are no verdicts. A reply that leaves a status owed is asked again once, naming each. A record of the stage's own that names another record's id whole in a field (build's change naming its step) is also its status on it; an id inside a sentence never counts.
+
+### §7 — When a record is done
+
+A record is done when every stage in the run that sees its kind has stated its status on it since its latest change, in this run or an earlier one, and no open finding is about it. A stage that has not run since the change leaves it not done. Silence is never approval. Anything not done is open.
+
+### §8 — How the engine holds records to the rules
+
+- One library writes records, `scripts/lib/record-file.sh`. Every write is checked against the kind file and the writing stage's stage file, and refused with nothing written if it breaks them. Every write is one jq and one move.
+- A lint checks the kind files, and every stage file's `records:` against them.
+- After every try the engine checks the stage's output file. One that fails is replaced by its saved copy and the try is `unusable`.
+- A records file is never started again: one that cannot be used is put back from its saved copy, so no id is given twice.
+- A stage's records file takes no lock: only its own stage writes it.
+
+## Why
+
+One shape for every statement lets the engine route, count and show work without knowing any stage, and lets a later run carry on exactly where an earlier one stopped.
+
+## Enforced by
+
+- §1 → `tests/unit/stage-output-file-test.sh`; `tests/unit/record-file-test.sh`; `tests/unit/record-history-test.sh`
+- §2 → `tests/unit/record-rules-test.sh`; `tests/unit/record-kind-names-test.sh`
+- §3 → `tests/unit/record-declared-types-test.sh`; `tests/unit/manifest-records-test.sh`
+- §4 → `tests/unit/ids-one-rule-test.sh`; `tests/unit/finding-ids-writers-test.sh`; `tests/unit/stage-files-test.sh`
+- §5 → `tests/unit/record-writer-checks-test.sh`; `tests/unit/stage-record-answers-test.sh`; `tests/unit/records-previous-work-test.sh`
+- §6 → `tests/unit/owed-status-test.sh`; `tests/unit/records-seen-test.sh`
+- §7 → `tests/unit/run-open-items-test.sh`; `tests/integration/loop-ends-by-records-test.sh`
+- §8 → `tests/unit/record-file-test.sh`; `tests/unit/records-saved-copy-test.sh`; `tests/integration/records-saved-copy-test.sh`; `tests/unit/restore-outdated-records-test.sh`

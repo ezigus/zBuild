@@ -34,7 +34,7 @@ unset ZBUILD_PLUGINS_ROOT 2>/dev/null || true
 # ─── Fixture ─────────────────────────────────────────────────────────────────
 # id ≠ stage name, deliberately: that divergence is the whole point. In the tree
 # `lens-security` (a stage) runs `review-lens` (plugin id) by its stage file's
-# runs: (ADR-078) — two namespaces, and a plugin introspecting itself can only
+# runs: (ADR-054) — two namespaces, and a plugin introspecting itself can only
 # ever produce the second.
 _FIX_DIR="$TEST_TEMP_DIR/identity-fixture"
 _FIX_STAGE="lens_fixtures"
@@ -72,7 +72,7 @@ idf_run() {
         fi
         printf 'self_resolved_id=%s\n' "${_self_id:-<none>}"
 
-        # ADR-024: identity is pipeline state, so the claude-spawn subshell must
+        # ADR-058: identity is pipeline state, so the claude-spawn subshell must
         # NOT see it. Capture what survives the scrub.
         source "$_IDF_ROOT/scripts/lib/env-scrub.sh"
         _scrubbed="$(
@@ -196,7 +196,7 @@ assert_eq "[SPEC-4] a second dispatch sees its own plugin id" "identity-fixture-
 assert_eq "[SPEC-4] a second dispatch sees its own kind" "tool" "$(_seen2 kind)"
 
 # ─── SPEC-5: identity does NOT survive the fresh-shell scrub ────────────────
-# ADR-024 / route.sh:700 — the claude spawn "MUST NOT see ZBUILD_* pipeline
+# ADR-058 / route.sh:700 — the claude spawn "MUST NOT see ZBUILD_* pipeline
 # state", and identity is pipeline state. Every consumer (the router's knob
 # resolver, stage_io_begin, envelope stamping) runs in the parent scope BEFORE
 # the spawn. Asserted as a PAIR for the same reason as SPEC-4: "absent after the
@@ -209,7 +209,7 @@ assert_eq "[SPEC-5] identity reaches the plugin and is fully scrubbed inside _zb
 # ─── SPEC-6: the engine does not export ZBUILD_PLUGINS_ROOT ─────────────────
 # It is an operator override, not identity: ~20 readers spell it
 # `${ZBUILD_PLUGINS_ROOT:-<repo default>}`, and persona-resolve.sh forbids
-# relying on it as a root (ADR-024). Engine-setting it would turn an override
+# relying on it as a root (ADR-058). Engine-setting it would turn an override
 # into a permanent pin. Guards against a later change quietly adding it.
 # Paired against a variable the engine DOES set, so the assertion distinguishes
 # "the engine declined to set this one" from "the engine set nothing at all".
@@ -229,7 +229,7 @@ assert_eq "[SPEC-6] the engine sets identity but does NOT set ZBUILD_PLUGINS_ROO
 # shellcheck source=../../core/pipeline/strategies/common.sh
 source "$REPO_ROOT/core/pipeline/strategies/common.sh"
 
-# A map lists stages (ADR-078): the member is a stage of its own, run as itself.
+# A map lists stages (ADR-054): the member is a stage of its own, run as itself.
 _MAP_STAGE="lens-idf"
 zb_test_stage_of "$_FIX_DIR/manifest.yaml" "$_MAP_STAGE"
 {
@@ -266,7 +266,7 @@ assert_eq "[SPEC-7] generated map work unit ran" "0" "$_wu_rc"
 assert_eq "[SPEC-7] a map member receives its own stage name" "$_MAP_STAGE" "$(_seen3 stage)"
 assert_eq "[SPEC-7] a map member receives the plugin id" "$_FIX_ID" "$(_seen3 plugin)"
 assert_eq "[SPEC-7] a map member receives the plugin dir" "$_FIX_DIR" "$(_seen3 dir)"
-# Its stage is what distinguishes the members (ADR-078 §5): no element is set.
+# Its stage is what distinguishes the members (ADR-021 §1): no element is set.
 assert_eq "[SPEC-7] no map element is set" "<unset>" "$(_seen3 element)"
 _map_env_plugin="$(jq -r 'select(.type=="plugin.run.start") | .plugin' "$_MAP_EVENTS" 2>/dev/null | sed -n 1p)"
 assert_eq "[SPEC-7] a map member's event envelope is stamped" "$_FIX_ID" "$_map_env_plugin"

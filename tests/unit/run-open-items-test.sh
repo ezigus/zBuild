@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/run-open-items-test.sh — every report a run writes names each open
 # item in plain words: what is unresolved and what would settle it (#2330,
-# ADR-068 §8).
+# ADR-067 §1).
 #
 # Why: #2035 run 37450960900 ended with one requirement the judge was not sure
 # of, which no stage could act on. The issue comment said only "finished with
@@ -111,10 +111,10 @@ assert_eq "[C2] a stage something open still waits on is named, in words" \
     "stopped: plan left work open that still waits on it" "$(run_end_words stage_open:plan 0)"
 # C3 (audit C3, decided with the user 2026-12-12): what waits on a stage whose
 # manifest says stops_run is the issue's words; the line says what must change
-# (ADR-068 §8), blames no stage, and the open items under it name each finding.
+# (ADR-067 §1), blames no stage, and the open items under it name each finding.
 assert_eq "[C3] what only the issue's author can fix: what must change, no stage named" \
     "stopped: the issue's words must change (no stage can change them) with 1 open item" "$(run_end_words person_needed:intake 1)"
-# R2 (#2582, ADR-054 §6, ADR-064): a stage that stopped the run is named, with
+# R2 (#2582, ADR-054 §5, ADR-064): a stage that stopped the run is named, with
 # its own reason; never "the model could not be reached".
 _w4="$(run_end_words 'stage_stopped:pr:PR opened https://github.com/o/r/pull/7; merge refused: gh pr merge: Auto merge is not allowed' 0)"
 _guard "$_w4"
@@ -124,7 +124,7 @@ if [[ "$_w4" == *"model"* ]]; then assert_fail "[R2] a stage's stop is not the m
 else assert_pass "[R2] a stage's stop is not the model's"; fi
 _c4="$(run_completion_body failure 'stage_stopped:pr:gh pr merge: refused' "" "" "" "" "")"
 assert_contains "[R2] the completion comment names the stage and its reason" "$_c4" "pr stopped the run — gh pr merge: refused"
-# R3 (#2607, ADR-064 §4): a reason the stop line has no words for is shown as
+# R3 (#2607, ADR-064 §3): a reason the stop line has no words for is shown as
 # the engine wrote it. On #2533 run 45403848593 the engine stopped the run for a
 # stage that changed files it may not change, and both comments said only
 # "stopped before finishing".

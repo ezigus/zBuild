@@ -51,7 +51,7 @@ ZBUILD_ISSUE="$(zb_test_issue)"; export ZBUILD_ISSUE
 
 # shellcheck source=../../../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 # shellcheck source=../../../../scripts/lib/record-render.sh
 source "$REPO_ROOT/scripts/lib/record-render.sh"

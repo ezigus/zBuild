@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/test-helpers-assert-shows-line-breaks-test.sh — a failing assert_eq
-# shows a value's line breaks, on one line (#2454, ADR-007).
+# shows a value's line breaks, on one line (#2454, ADR-012).
 #
 # Why: on #1805 (run 41452299475) six assertions compared "0" with "0⏎0". The
 # message printed the second 0 on a line of its own, and the test stage keeps

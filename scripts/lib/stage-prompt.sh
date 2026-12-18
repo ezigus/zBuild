@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/lib/stage-prompt.sh — the engine/stage prompt contract (ADR-067 §8).
+# scripts/lib/stage-prompt.sh — the engine/stage prompt contract (ADR-067 §2).
 #
 # The engine gives every stage the same three blocks, whether or not it calls a
 # model:
@@ -58,7 +58,7 @@ _ZB_SP_OWN_END=$'\x1e\x03'
 _ZB_SP_SECT_BEGIN=$'\x1e\x04'
 _ZB_SP_SECT_END=$'\x1e\x05'
 
-# Per-output bounds on what is put in the prompt (ADR-029). There is no total
+# Per-output bounds on what is put in the prompt (ADR-021). There is no total
 # cap: dropping a whole stage to fit a total hid the findings it carried.
 _ZB_SP_SUMMARY_MAX_BYTES="${ZBUILD_SUMMARY_MAX_BYTES:-8192}"
 _ZB_SP_ERRORS_MAX_BYTES="${ZBUILD_ERRORS_MAX_BYTES:-4096}"
@@ -73,7 +73,7 @@ _sp_safe() {
 }
 
 # _sp_unit <stage> — the stage's name made safe for a file name (a map member
-# is a stage of its own, ADR-078, so parallel members never share a file).
+# is a stage of its own, ADR-054, so parallel members never share a file).
 _sp_unit() { local _spu; _sp_unit_v _spu "$1"; printf '%s' "$_spu"; }
 # _sp_unit_v <var> <stage> — the same, into <var>, with no subshell (ADR-065 §5).
 _sp_unit_v() {
@@ -114,7 +114,7 @@ _sp_manifest_scalar() {
 }
 
 # _sp_writes_repository <manifest or stage file> — what its code may do is
-# its plugin's manifest's to say (capabilities, ADR-078 §2): the plugin being
+# its plugin's manifest's to say (capabilities, ADR-054 §2): the plugin being
 # dispatched (ZBUILD_PLUGIN_DIR), else the one the stage file runs.
 _sp_writes_repository() {
     local _swr="${ZBUILD_PLUGIN_DIR:-}"
@@ -229,7 +229,7 @@ _stage_block_rules_pair_v() {
   is not an answer to repeat: check it against what this prompt shows now, and
   say what is true now.
 "
-    # #2464 (ADR-072 §1), #2507 (ADR-017 §12): a fresh call judges, and a
+    # #2464 (ADR-067 §7), #2507 (ADR-003 §3): a fresh call judges, and a
     # judging call has only its manifest's judging tools, which change nothing.
     local _sbr_kind _sbr_jw _sbr_said
     _route_stage_tools_v _sbr_kind _sbr_jw "$manifest"
@@ -285,7 +285,7 @@ _stage_block_rules_pair_v() {
     else
         tv="_TPL_STAGE_TIMEOUT_S_${stage//-/_}"; stage_secs="${!tv:-}"
     fi
-    # #2584 (ADR-018): the dispatch's one record, which the call itself runs under.
+    # #2584 (ADR-027): the dispatch's one record, which the call itself runs under.
     zb_call_limits_v secs turns "$stage" 2>/dev/null
     local per_call; zb_call_limits_said_v per_call "${secs:-?}" "$turns"
     _budget="- Your budget: each model call has $per_call. Finish well before the
@@ -314,8 +314,8 @@ These rules are the same for every stage.
 - In what you write, never name a line number: lines move as the code
   changes. Name the file and the function, or quote the text.
 EOF
-    # ADR-068 §6: a call that does the stage's work answers every finding it
-    # is given, in its own record form, shown in its own part (ADR-077 §8,
+    # ADR-068 §4: a call that does the stage's work answers every finding it
+    # is given, in its own record form, shown in its own part (ADR-067 §5,
     # #2678; #2681: no stage answers in ANSWER lines).
     declare -F zb_manifest_records_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/manifest-records.sh" 2>/dev/null
     # A stage that sees kinds owes its status on each record of them it is

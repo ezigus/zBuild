@@ -15,13 +15,13 @@ _ZBUILD_REGISTRY_OUTPUT_PATHS_LOADED=1
 
 # ─── _registry_output_path_rows <manifest> ───────────────────────────────────
 # Emits one `path<TAB>primary` row per declared output. yaml_get/yaml_get_list
-# don't model lists of objects, so the YAML is parsed directly. Shape (ADR-001):
+# don't model lists of objects, so the YAML is parsed directly. Shape (ADR-054):
 #   outputs:
 #     - name: foo
 #       path: ${artifact_dir}/foo.json
 # #511 F2: `required: false` outputs are omitted, so a genuinely optional
 # artifact is not flagged as a fail-closed contract violation when absent.
-# (The test plugin's test_failures_summary was the original example; ADR-055 §9
+# (The test plugin's test_failures_summary was the original example; ADR-067 §8
 # since made it `required: true`, so it is now enforced like any other output.)
 _registry_output_path_rows() {
     local manifest="$1"
@@ -104,7 +104,7 @@ _registry_resolve_output_path() {
 
 # _registry_resolve_output_path_v <var> <raw> [state_dir] [artifact_dir] — the
 # same into <var>, without the `$( )` every caller wrapped it in: one copy of
-# the engine shell per output of every other plugin on each dispatch (ADR-065 §3).
+# the engine shell per output of every other plugin on each dispatch (ADR-065 §5).
 _registry_resolve_output_path_v() {
     local _rrop_res="$2" _rrop_sd="${3:-}" _rrop_ad="${4:-}"
     local _rrop_var _rrop_n=0

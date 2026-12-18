@@ -141,7 +141,7 @@ else
         "granted: ${_granted[*]}"
 fi
 
-# SPEC-6 (retired, ADR-067 §8): there is no manifest checkpoint field left to
+# SPEC-6 (retired, ADR-067 §2): there is no manifest checkpoint field left to
 # parse — the engine names every stage's notes file itself (SPEC-2).
 
 cleanup_test_env

@@ -65,9 +65,9 @@ zb_reply_join_v _j $'```\nREASON: the timeout is not applied\n  to the retry pat
 assert_eq "[J5] ...and a fence never closed does not stop the joining" "REASON: the timeout is not applied to the retry path" \
     "$(/usr/bin/grep -x 'REASON.*' <<< "$_j")"
 # Only a check's Decision answer starts a unit; prose that says "Decision:" joins.
-zb_reply_join_v _j $'step 2: not needed — the code does it and\nDecision: in ADR-073 says so' 2>/dev/null
+zb_reply_join_v _j $'step 2: not needed — the code does it and\nDecision: in ADR-069 says so' 2>/dev/null
 assert_eq "[J6] wrapped prose starting with Decision: joins the line it continues" \
-    "step 2: not needed — the code does it and Decision: in ADR-073 says so" "$_j"
+    "step 2: not needed — the code does it and Decision: in ADR-069 says so" "$_j"
 zb_reply_join_v _j $'Steps: ok\nDecision: ok' 2>/dev/null
 assert_eq "[J6] ...a check's Decision answer is a unit of its own" "2" "$(/usr/bin/grep -c . <<< "$_j")"
 

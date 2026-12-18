@@ -241,7 +241,7 @@ assert_eq "[SPEC-3] credential-refused persist writes data.identity_present=true
 #
 # A push cannot record its own outcome, so the branch copy carries
 # data.pushed = null. The authoritative pushed value stays in the LOCAL file
-# and the CI log. ADR-050 §3 amendment.
+# and the CI log. ADR-021 §7 amendment.
 print_test_section "[SPEC-7][change] persist-output.json reaches the state branch"
 
 _P7="$(_mk_repo p7)"
@@ -255,7 +255,7 @@ _p7_branch="zbuild/state/issue-$_ZB_ID5"
 # ONE commit, not two. The result file cannot be in the snapshot that describes
 # it, so persist snapshots twice — but the second AMENDS the first rather than
 # stacking on it. A second commit whose only delta is a status file is exactly
-# the commit spam ADR-050 §4 rules out ("identical snapshots are no-ops").
+# the commit spam ADR-021 §7 rules out ("identical snapshots are no-ops").
 _p7_commits="$( cd "$_P7" && git rev-list --count "$_p7_branch" 2>/dev/null || printf '0' )"
 assert_eq "[SPEC-7] a persist run adds exactly ONE commit to the state branch" \
     "1" "$_p7_commits"

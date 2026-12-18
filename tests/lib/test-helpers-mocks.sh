@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/lib/test-helpers-mocks.sh — the reserved test identity and the mock helpers: a part of
 # tests/lib/test-helpers.sh, which sources it (split to keep each file under 500
-# lines, ADR-076). Not sourced on its own.
+# lines, ADR-065). Not sourced on its own.
 
 # ─── Reserved test identity (#1921 follow-up) ───────────────────────────────
 # Tests used real issue numbers as identity fixtures — 25 of the 29 in use were
@@ -222,7 +222,7 @@ exit 0'
 }
 
 # Install an envelope-aware mock claude binary on PATH ($TEST_TEMP_DIR/bin).
-# Branches on argv: when invoked with `--output-format json` (ADR-018 Pattern 1
+# Branches on argv: when invoked with `--output-format json` (ADR-027 Pattern 1
 # decision #8, #476), wraps the payload in a {type:result,result:...} envelope
 # so the router's `.result` extraction finds it. Otherwise emits the payload
 # as raw text (legacy text-mode callers).

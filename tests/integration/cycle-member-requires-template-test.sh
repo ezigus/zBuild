@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # tests/integration/cycle-member-requires-template-test.sh — what a loop member
 # may require, as the template says it, and what a member taken from the saved
-# state meets (#2640, ADR-068 §3; split from cycle-member-requires-test.sh to
-# keep each file under 500 lines, ADR-076). The run through the real runner is
+# state meets (#2640, ADR-021 §2; split from cycle-member-requires-test.sh to
+# keep each file under 500 lines, ADR-065). The run through the real runner is
 # cycle-member-requires-test.sh.
 #
 # [#2640/SPEC-1] a loop member's requires: names earlier members of its loop;
 #                `all` is every one before it; any other name refuses the template
-# [#2640/SPEC-1] a member of a map may not require anything (was a parallel group; ADR-078 §6)
+# [#2640/SPEC-1] a member of a map may not require anything (was a parallel group; ADR-021 §1)
 # [#2640/SPEC-1] a member taken from the saved state counts as passed this round
 #                when it passed
 # [#2640/SPEC-1] simple.yaml gives build requires: [test-author]
@@ -131,7 +131,7 @@ _cycle_state_write_member_atomic "$SF" writer complete pass
 blob="{}"; _CYCLE_ROUND_PASSED=" "; _cycle_member_from_state writer "$SF"
 # shellcheck source=../../scripts/lib/record-file.sh
 declare -F zb_rec_new_v > /dev/null || source "$REPO_ROOT/scripts/lib/record-file.sh"
-# The member writer is a stage of its own (ADR-078): its file runs the
+# The member writer is a stage of its own (ADR-054): its file runs the
 # test-author plugin, so it is what makes tests in this run.
 _c2s="$TEST_TEMP_DIR/c2-stages"; mkdir -p "$_c2s"; cp "$REPO_ROOT"/config/stages/*.yaml "$_c2s/"
 sed 's/^id: test-author/id: writer/' "$_c2s/test-author.yaml" > "$_c2s/writer.yaml"

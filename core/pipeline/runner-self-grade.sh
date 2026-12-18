@@ -2,8 +2,8 @@
 # Part of: core/pipeline/runner.sh — sourced by it.
 # core/pipeline/runner-self-grade.sh — the contract-reader seam: when a run
 # grades itself with its own contract readers, and the snapshot it reads them
-# from (#963, #1783, #1752; ADR-057 §5). Moved out of runner.sh, which sources
-# it, so runner.sh shrinks (ADR-076 §3).
+# from (#963, #1783, #1752; ADR-057 §1). Moved out of runner.sh, which sources
+# it, so runner.sh shrinks (ADR-065 §6).
 #
 # Sourced library: inherits the runner's shell options.
 
@@ -56,7 +56,7 @@ _runner_contract_lib_closure() {
 }
 
 # _runner_snapshot_contract_libs <src_lib> <snapshot_dir>
-# Copy every top-level <src_lib>/*.sh into the run's state dir (ADR-057 §5). A
+# Copy every top-level <src_lib>/*.sh into the run's state dir (ADR-057 §1). A
 # lib sourced by a lib resolves against the SNAPSHOT dir, so the snapshot must
 # be a self-contained root whatever form the `source` line takes. #1752 run
 # 37920468204 copied only the closure: a new sibling loaded via `$(cd …)` was

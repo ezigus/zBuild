@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# scripts/lib/lint-file-size.sh — files stay under 500 lines (#2673, ADR-076).
+# scripts/lib/lint-file-size.sh — files stay under 500 lines (#2673, ADR-065).
 #
 # A file over 500 lines fails unless one of two lists holds it:
 #   config/file-size-never-shrink.txt   patterns (bash globs: `*` crosses `/`)
 #       for files that never need to be smaller — docs, workflows, the
-#       test-durations data. Adding one needs a human's review (ADR-076 §2).
+#       test-durations data. Adding one needs a human's review (ADR-065 §6).
 #   config/file-size-always-shrink.txt  `<lines>|<path>[|own-lint]`, one per
 #       file that was over 500 when the rule came in, with its count then.
 # A listed file never grows past its count. A change that edits one makes it
@@ -36,7 +36,7 @@ source "$_LFS_HERE/merge-base.sh"
 _LIMIT=500
 _NEVER_F="config/file-size-never-shrink.txt"
 _ALWAYS_F="config/file-size-always-shrink.txt"
-_ADR="ADR-076"
+_ADR="ADR-065 §6"
 _G=(git -c core.quotePath=false -c color.ui=never -c color.grep=never -C "$ROOT")
 _bad=0
 
@@ -99,7 +99,7 @@ _lfs_read_list() {
             # shellcheck disable=SC2004  # an associative key needs its $
             _rlm[$_p]="$_m"
         else
-            _lfs_fail "$4: \"$_l\" is not \`<lines>|<path>\` or \`<lines>|<path>|own-lint\` ($_ADR §3)."
+            _lfs_fail "$4: \"$_l\" is not \`<lines>|<path>\` or \`<lines>|<path>|own-lint\` ($_ADR)."
         fi
     done <<< "$1"
 }
@@ -163,7 +163,7 @@ if [[ -n "$_lsf" ]]; then
         if [[ "$_l" =~ ^(.*):\ (filter|working-tree-encoding):\ (.*)$ ]]; then
             _v="${BASH_REMATCH[3]}"
             [[ "$_v" == unspecified || "$_v" == unset ]] && continue
-            _lfs_fail "${BASH_REMATCH[1]}: has the git attribute ${BASH_REMATCH[2]}=$_v, so a checkout holds something other than the file; the repository uses neither filters nor working-tree encodings — look in .gitattributes, .git/info/attributes and your core.attributesFile ($_ADR §1)."
+            _lfs_fail "${BASH_REMATCH[1]}: has the git attribute ${BASH_REMATCH[2]}=$_v, so a checkout holds something other than the file; the repository uses neither filters nor working-tree encodings — look in .gitattributes, .git/info/attributes and your core.attributesFile ($_ADR)."
         fi
     done <<< "$_ca"
 fi
@@ -191,11 +191,11 @@ if [[ -n "$_base" ]]; then
             (( _had )) && continue
             _added=$(( _added + 1 )); _alist+="${_alist:+, }\"$_q\""
         done
-        (( _added )) && _lfs_warn "$_NEVER_F" "$_NEVER_F: $_added pattern(s) added: $_alist. A file one matches may stay over $_LIMIT lines forever: this needs a human's review before it merges ($_ADR §2)."
+        (( _added )) && _lfs_warn "$_NEVER_F" "$_NEVER_F: $_added pattern(s) added: $_alist. A file one matches may stay over $_LIMIT lines forever: this needs a human's review before it merges ($_ADR)."
 
     fi
 else
-    _lfs_warn "$_ALWAYS_F" "no commit the branch started from was found; edits to listed files and additions to the lists are not checked ($_ADR §3)."
+    _lfs_warn "$_ALWAYS_F" "no commit the branch started from was found; edits to listed files and additions to the lists are not checked ($_ADR)."
 fi
 
 for _p in "${!_n[@]}"; do
@@ -204,43 +204,43 @@ for _p in "${!_n[@]}"; do
         # Copied out first: a key read inside (( )) is expanded twice by bash 5.1.
         _r="${_rec[$_p]}"
         if (( _c > _r )); then
-            _lfs_fail "$_p: $_c lines, more than the $_ALWAYS_F count of $_r. A listed file never grows ($_ADR §3)."
+            _lfs_fail "$_p: $_c lines, more than the $_ALWAYS_F count of $_r. A listed file never grows ($_ADR)."
         elif (( _c <= _LIMIT )); then
-            _lfs_fail "$_p: $_c lines, under $_LIMIT now — remove its entry from $_ALWAYS_F ($_ADR §3)."
+            _lfs_fail "$_p: $_c lines, under $_LIMIT now — remove its entry from $_ALWAYS_F ($_ADR)."
         elif [[ -n "${_edited[$_p]:-}" && "${_mark[$_p]}" != own-lint ]]; then
             # Decided with the user 2026-12-07: a listed file shrinks over time.
             _br="${_brec[$_p]:-$_r}"
             if (( _c >= _br )); then
-                _lfs_fail "$_p: this change edits it, so it must be shorter than its $_br lines ($_c now): move some of it out in this change ($_ADR §3)."
+                _lfs_fail "$_p: this change edits it, so it must be shorter than its $_br lines ($_c now): move some of it out in this change ($_ADR)."
             elif (( _r != _c )); then
-                _lfs_fail "$_p: shorter now, $_c lines: lower its count in $_ALWAYS_F to $_c ($_ADR §3)."
+                _lfs_fail "$_p: shorter now, $_c lines: lower its count in $_ALWAYS_F to $_c ($_ADR)."
             fi
         fi
     elif (( _c > _LIMIT )) && ! _lfs_is_never "$_p"; then
-        _lfs_fail "$_p: $_c lines, over $_LIMIT. Split it; only $_NEVER_F (with a human's review) can hold a file over $_LIMIT that is new to the rule ($_ADR §1)."
+        _lfs_fail "$_p: $_c lines, over $_LIMIT. Split it; only $_NEVER_F (with a human's review) can hold a file over $_LIMIT that is new to the rule ($_ADR)."
     fi
 done
 
 for _p in "${!_rec[@]}"; do
     [[ -n "${_n[$_p]:-}" ]] && continue
     if [[ -e "$ROOT/$_p" ]]; then
-        _lfs_fail "$_p: no lines are counted (empty) — remove its entry from $_ALWAYS_F ($_ADR §3)."
+        _lfs_fail "$_p: no lines are counted (empty) — remove its entry from $_ALWAYS_F ($_ADR)."
     else
-        _lfs_fail "$_p: no longer exists — remove its entry from $_ALWAYS_F ($_ADR §3)."
+        _lfs_fail "$_p: no longer exists — remove its entry from $_ALWAYS_F ($_ADR)."
     fi
 done
 
 if (( _base_list )); then
     for _p in "${!_rec[@]}"; do
         if [[ -z "${_brec[$_p]:-}" ]]; then
-            _lfs_fail "$_ALWAYS_F: $_p was added. Nothing is added to this list; split the file ($_ADR §3)."
+            _lfs_fail "$_ALWAYS_F: $_p was added. Nothing is added to this list; split the file ($_ADR)."
             continue
         fi
         _r="${_rec[$_p]}" _br="${_brec[$_p]}"
         if (( _r > _br )); then
-            _lfs_fail "$_ALWAYS_F: $_p's count rose from $_br to $_r. A count only goes down ($_ADR §3)."
+            _lfs_fail "$_ALWAYS_F: $_p's count rose from $_br to $_r. A count only goes down ($_ADR)."
         elif [[ "${_mark[$_p]}" == own-lint && "${_bmark[$_p]}" != own-lint ]]; then
-            _lfs_fail "$_ALWAYS_F: $_p was marked own-lint. The mark is never added ($_ADR §4)."
+            _lfs_fail "$_ALWAYS_F: $_p was marked own-lint. The mark is never added ($_ADR)."
         fi
     done
 fi

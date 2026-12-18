@@ -39,10 +39,11 @@ zb_test_hold_loop() {
     mkdir -p "${1%/}"
     [[ -s "$_f" ]] && _id="$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open" and .text == "a test holds the loop open") | .id][0] // ""' "$_f")"
     if [[ "$4" == open ]]; then
-        # Raised again when it is already open: it waits on the stages that fix
-        # it once more, not on its raiser (an answer was given since).
-        if [[ -n "$_id" ]]; then zb_rec_move "$_f" "$2" "$_id" closed > /dev/null; zb_rec_move "$_f" "$2" "$_id" open > /dev/null
-        else zb_rec_new_v _id "$_f" "$2" finding "${_px}HOLD" "a test holds the loop open" "$(jq -cn --arg k "$3" '{fix: $k}')" > /dev/null; fi
+        # Raised again when it is already open: it is closed and a new finding
+        # raised (a closed finding never comes back, D-3), which waits on the
+        # stages that fix it once more, not on its raiser.
+        [[ -n "$_id" ]] && zb_rec_move "$_f" "$2" "$_id" closed > /dev/null
+        zb_rec_new_v _id "$_f" "$2" finding "${_px}HOLD" "a test holds the loop open" "$(jq -cn --arg k "$3" '{fix: $k}')" > /dev/null
     elif [[ -n "$_id" ]]; then
         zb_rec_move "$_f" "$2" "$_id" closed > /dev/null
     fi
@@ -69,7 +70,7 @@ zb_test_answer_hold() {
 # record of <kind> under its prefix; [answer wrong] answers another's finding
 # wrong — not reproduced, where it is fixed. All by the records library's writers.
 zb_test_turn() {
-    local _a="${1%/}" _s="$2" _w="" _l _id _f _rf _k _by _hold="" _make="" _new="" _px="" _fw=fixed _ft=checked
+    local _a="${1%/}" _s="$2" _w="" _l _id _f _rf _k _by _hold="" _make="" _px="" _fw=fixed _ft=checked
     shift 2
     while (( $# )); do case "$1" in open) _hold="$2"; shift 2 ;; make) _make="$2"; shift 2 ;; answer) _fw="$2" _ft="not reproduced: tests/unit/x-test.sh"; shift 2 ;; *) return 2 ;; esac; done
     declare -F zb_loop_waits_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../core/pipeline/loop-waits.sh"
@@ -81,14 +82,15 @@ zb_test_turn() {
         [[ -n "$_rf" ]] || continue
         _k="$(jq -r --arg i "$_id" '.records[] | select(.id == $i) | .kind' "$_rf")"; _by="$(jq -r .by "$_rf")"
         if [[ "$_by" == "$_s" ]]; then
+            # A closed finding never comes back (D-3): one still held is raised
+            # again below as a new finding.
             zb_rec_move "$_rf" "$_s" "$_id" closed > /dev/null
-            [[ -n "$_hold" ]] && { zb_rec_move "$_rf" "$_s" "$_id" open > /dev/null; _new=1; }
         else
             zb_rec_answer "$_a/$_s-output.json" "$_s" "$(zb_rec_message engine "$_s" "$_id" "$_id" "$_rf")" "$_id" \
                 "$([[ "$_k" == finding ]] && echo "$_fw" || echo holds)" "$([[ "$_k" == finding ]] && echo "$_ft" || echo checked)" '{}' "$_rf" > /dev/null
         fi
     done <<< "$_w"
-    [[ -n "$_hold" && -z "$_new" ]] && zb_test_hold_loop "$_a" "$_s" "$_hold" open
+    [[ -n "$_hold" ]] && zb_test_hold_loop "$_a" "$_s" "$_hold" open
     if [[ -n "$_make" ]]; then
         for _f in "${BASH_SOURCE[0]%/*}/../../config/stages/$_s.yaml" ${ZBUILD_STAGES_ROOT:+"$ZBUILD_STAGES_ROOT/$_s.yaml"}; do
             [[ -f "$_f" ]] && _px="$(awk '/^id_prefix:/{print $2; exit}' "$_f")"
@@ -148,7 +150,7 @@ zb_test_record_stages() {
 }
 
 # zb_test_stage_file <stage> <file> — <file> read as <stage>'s stage file (a
-# test's copy that declares more), in the test's stages root (ADR-078).
+# test's copy that declares more), in the test's stages root (ADR-054).
 # Exports ZBUILD_STAGES_ROOT.
 zb_test_stage_file() {
     zb_test_stages "${ZBUILD_PLUGINS_ROOT:-${TEST_TEMP_DIR:?}/plugins}"

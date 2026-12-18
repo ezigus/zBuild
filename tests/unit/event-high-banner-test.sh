@@ -61,7 +61,7 @@ for ev in cycle.config.invalid \
     assert_contains "HIGH event $ev produces banner" "$bout" "$ev"
 done
 
-# ─── T6: the retired cycle.feedback.* events (ADR-055 §4) are not HIGH ───────
+# ─── T6: the retired cycle.feedback.* events (ADR-067 §1) are not HIGH ───────
 out_absent="$(_emit_high_event_banner "cycle.feedback.missing" "src=/tmp/x" 2>&1 >/dev/null)"
 assert_eq "retired cycle.feedback.missing → no banner emitted" "" "$out_absent"
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # tests/unit/turn-limit-default-test.sh — when nothing sets a stage's turn
-# limit, it has none (#2458, ADR-018).
+# limit, it has none (#2458, ADR-027).
 #
 # Why: the fallback was 25 turns, which silently capped every stage that names
-# no limit (test-author, issue-acceptance), and which the ADR-029 G3 step read
+# no limit (test-author, issue-acceptance), and which the ADR-021 G3 step read
 # as build's limit when build had said "no limit" (#1805 run 41489923219).
 #
 # M1 [change] with no template, environment or manifest limit, the resolved

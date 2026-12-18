@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/record-view.sh — every stage's records seen together, and the
-# messages made from them (#2677, ADR-077 §3, §5, §6). Loaded by
+# messages made from them (#2677, ADR-077 §5, §5, §6). Loaded by
 # record-file.sh, whose shapes and helpers it uses.
 #
 # A record is changed only in its raiser's file; other stages answer it in

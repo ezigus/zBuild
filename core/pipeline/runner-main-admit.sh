@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Part of: core/pipeline/runner.sh
 # core/pipeline/runner-main-admit.sh — runner main's steps, each a function of its own (#2743,
-# ADR-076 §5). They run in main's scope and use its locals. Each returns 0
+# ADR-065 §6). They run in main's scope and use its locals. Each returns 0
 # and is called bare, so errexit acts inside it as it did inline; what main
 # does next is in _rn_next. Sourced library: do NOT add set -euo.
 # shellcheck disable=SC2034,SC2154  # main's locals, set and read across its steps
@@ -154,7 +154,7 @@ _runner_main_resume() {
         if [[ -f "$state_file" ]]; then
             rm -f "$state_file" "${state_file}.bak" "${state_file}.lock"
         fi
-        # A refused state write means the ADR-006 resume contract has no origin
+        # A refused state write means the ADR-021 resume contract has no origin
         # point — abort rather than run the whole pipeline in memory (#1773).
         # #1791: stamp the engine that will grade this run. ADR-023 froze it at
         # install time, so it cannot be recovered from the artifacts afterwards.
@@ -185,7 +185,7 @@ _runner_main_admit() {
     export ZBUILD_RUN_ID="$_runner_run_id"
     export ZBUILD_ISSUE="$_runner_issue"
     export ZBUILD_GOAL="${goal:-}"
-    # ADR-052 (#1640): absolutize BEFORE anything derives a path from state_dir.
+    # ADR-059 (#1640): absolutize BEFORE anything derives a path from state_dir.
     # The runner cd's into the run's worktree further down, and a state_dir given
     # relative (an operator's `ZBUILD_STATE_DIR=state`) would silently resolve
     # against the new CWD from that point on — half the run's artifacts in one
@@ -208,7 +208,7 @@ _runner_main_admit() {
     rm -f "$state_dir/runtime/github-login-rejected" "$state_dir/runtime/github-login-401-seen" 2>/dev/null || true
     export ZBUILD_RUN_START_MARKER="$state_dir/runtime/run-start"
     # ADR-058 C10: one run-scoped temp root, resolved here because this is the
-    # first point where state_dir is absolutized (ADR-052, just above) and the
+    # first point where state_dir is absolutized (ADR-059, just above) and the
     # same "expose to EVERY stage, one place" seam as the exports around it.
     #
     # §3's TMPDIR redirect at the dispatch seam is finer-grained and still wins
@@ -226,7 +226,7 @@ _runner_main_admit() {
     if [[ -n "$_runner_run_tmp" && -d "$_runner_run_tmp" ]]; then
         export TMPDIR="$_runner_run_tmp"
     fi
-    # ADR-043 (redaction by construction): the router self-redacts when a stage
+    # ADR-004 (redaction by construction): the router self-redacts when a stage
     # did not redact itself. Expose the fixed scope-manifest path to EVERY stage
     # (one place) so route_to_model can resolve the manifest without any plugin
     # passing it. #2508: there is no per-run file list beside it — build has
@@ -266,9 +266,9 @@ _runner_main_admit() {
         ln -sfn "$state_dir" "$(zbuild_layout_state_root)/latest" 2>/dev/null || true
     fi
 
-    # ADR-050 (amended): an earlier run's outputs are put back in their live
+    # ADR-021 (amended): an earlier run's outputs are put back in their live
     # places by the hydrate stage, so there is no restored area to export — a
-    # rerun of an issue continues it (ADR-068 §8).
+    # rerun of an issue continues it (ADR-067 §1).
 
     # #963: self-host — redirect the read-only acceptance-grammar libs that the
     # contract-reader stages (acceptance-gate, test_assessment, design) source to
@@ -311,7 +311,7 @@ _runner_main_admit() {
                 "run_id=$_runner_run_id" "blockers=${_ZBUILD_RUN_CAP_BLOCKERS:-unknown}" \
                 2>/dev/null || true
             error "run cap reached — blockers: ${_ZBUILD_RUN_CAP_BLOCKERS:-unknown}"
-            error "wait for a run to finish, or set ZBUILD_NO_RUN_CAP=1 to override (see ADR-059 §7)"
+            error "wait for a run to finish, or set ZBUILD_NO_RUN_CAP=1 to override (see ADR-059 §5)"
             _rn_next="return:1"; return 0
         fi
     fi
@@ -342,7 +342,7 @@ _runner_main_claim() {
     trap '_RUNNER_EARLY_SIGNAL=1' INT TERM
     if ! zbuild_claim_acquire "${_runner_issue:-}" "$state_dir"; then
         if [[ -n "${_ZBUILD_CLAIM_REFUSED_WHY:-}" ]]; then
-            # ADR-005 §5 (#2534 R4): no run holds it, but this one cannot tell.
+            # ADR-005 §4 (#2534 R4): no run holds it, but this one cannot tell.
             eb_emit_event "pipeline.refused.claimed" \
                 "issue=${_runner_issue:-}" "holder=" "why=$_ZBUILD_CLAIM_REFUSED_WHY" 2>/dev/null || true
             printf 'zbuild: issue #%s: %s, so whether another run claimed it first cannot be told — the run does not start; run it again\n' \
@@ -363,7 +363,7 @@ _runner_main_claim() {
     trap 'exit 1' INT TERM
     [[ -z "$_RUNNER_EARLY_SIGNAL" ]] || exit 1
 
-    # ADR-052 (#1640): LAST thing before any stage runs. Everything above is
+    # ADR-059 (#1640): LAST thing before any stage runs. Everything above is
     # engine bookkeeping that belongs in the main checkout (state, events,
     # artifact restore, the self-host snapshot of the operator's working tree);
     # everything below is stage work, which belongs in the run's own tree.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plugins/agent/design/lib/checks-lib.sh — the helpers of design's scripted checks
 # (_dck_*), moved as they were from checks.sh, which sources it, to keep that
-# file under 500 lines (ADR-076).
+# file under 500 lines (ADR-065).
 #
 # Sourced library (by checks.sh): no set -euo pipefail.
 
@@ -9,7 +9,7 @@
 _ZBUILD_DESIGN_CHECKS_LIB_LOADED=1
 
 # _dck_evidence_v <var> <repo_root> <item> <base> — what is wrong with one
-# evidence item of a [done] requirement (ADR-069 §2), or empty. #2462: [done]
+# evidence item of a [done] requirement (ADR-069 §3), or empty. #2462: [done]
 # means the code from before the change already does it, so the item is
 # `<file> | <one line>` whose line is in the file on the base commit and still in
 # it outside what this branch changed — or a test file named alone that the
@@ -29,7 +29,7 @@ _dck_evidence_v() {
         [[ -z "$base" ]] || git -C "$root" cat-file -e "$base:$path" 2>/dev/null || _dev=NOT_BEFORE
         return 0
     fi
-    # #2527 (ADR-072 §3): the text is a quote, read as every quote is — one
+    # #2527 (ADR-067 §6): the text is a quote, read as every quote is — one
     # line, spacing and marks aside.
     src="$(<"$root/$path")"
     _judge_holds "${src//$'\n'/ $'\x1e' }" "$txt" || { _dev=MISSING; return 0; }
@@ -42,7 +42,7 @@ _dck_evidence_v() {
 }
 
 # _dck_describes_contents <text> — rc 0 when a requirement's words only
-# say what a file contains or that it exists (#2305, ADR-069 §9). Such a
+# say what a file contains or that it exists (#2305, ADR-069 §3). Such a
 # requirement fails before the change and passes after it, so it satisfies the
 # fail-first rule while proving nothing about behaviour. All three must hold:
 #   - it names a file: a path with / or a source extension, or the word file,
@@ -71,7 +71,7 @@ _dck_describes_contents() {
     return 0
 }
 
-# _dck_parts <id> <status> <parts> — C10 (#2467, ADR-073 §3): what is wrong
+# _dck_parts <id> <status> <parts> — C10 (#2467, ADR-069 §3): what is wrong
 # with a SPEC's Given/When/Then, added to the caller's violations. A [code] or
 # [done] SPEC needs them; a [no-code] one may have them, and they are then held
 # to the same rules.
@@ -94,7 +94,7 @@ _dck_parts() {
             "EMPTY "*)      violations+=("GWT_EMPTY_PART $_dp_id ${_dp_q#EMPTY } (no words)") ;;
         esac
     done
-    # #2543 (ADR-073 §1, amended): putting things back is the test's concern.
+    # #2543 (ADR-069 §3, amended): putting things back is the test's concern.
     local _dp_p
     for _dp_p in ${_dp_parts[@]+"${_dp_parts[@]}"}; do
         [[ "$_dp_p" == Cleanup* ]] && { violations+=("GWT_CLEANUP $_dp_id (a Cleanup: part)"); break; }
@@ -132,7 +132,7 @@ _dck_plain() {
             # #2550: a limit is what the change must not do; it gets no SPEC.
             printf '%s covers %s, which is a limit — something the change must not do: %s. Write no SPEC for a limit; take %s out of its requirements:, and remove the SPEC if it builds what the limit forbids' "$id" "$third" "$_lt" "$third" ;;
         WIRING_MISSING*)     printf 'the wiring file %s does not exist — name a file that exists in the repository, or files: none' "$id" ;;
-        # #2467 (ADR-073 §1 §3): a SPEC's parts.
+        # #2467 (ADR-069 §3 §3): a SPEC's parts.
         GWT_MISSING*)        printf '%s has no parts — give it its parts, one line each: parts: Given: <the setup> (optional), parts: When: <the one action>, parts: Then: <what a test can observe> (one or more; And: adds another)' "$id" ;;
         GWT_NO_WHEN*)        printf '%s has no When: line — add the one action that the test performs' "$id" ;;
         GWT_MANY_WHEN*)      printf '%s has more than one When: — one SPEC has one When, one action; split it into one SPEC per action' "$id" ;;

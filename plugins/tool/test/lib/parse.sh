@@ -218,7 +218,7 @@ _test_pattern_cargo() {
 }
 
 # ─── _test_extract_failing_files ─────────────────────────────────────────────
-# The red set that drives targeted rerun (ADR-034 / #846): every file a FAIL or
+# The red set that drives targeted rerun (ADR-069 / #846): every file a FAIL or
 # TIMEOUT marker names, sorted and unique, read by the shared reader (#2573).
 # With <staging_dir>, repo-relative whether the suite printed the path absolute
 # (any spelling of the staging folder) or relative (a targeted rerun); without,

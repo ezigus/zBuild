@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/gh-get-wrapper-test.sh — zbuild-gh-get, the one way a judge looks
-# GitHub up (#2584 R6 review; ADR-017 §12, amended 2026-11-22).
+# GitHub up (#2584 R6 review; ADR-003 §3, amended 2026-11-22).
 #
 # Why: the first read-github guard read gh's command line word by word, and let
 # grouped and quoted flags through (`gh api -iXPOST …`, `"-f" title=x`, `\-f`):

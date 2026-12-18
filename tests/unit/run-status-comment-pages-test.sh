@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: the run-status comment shows what each stage reported in full, and a
-# run that outgrows one comment continues in the next (ADR-064 §4, §6, amended
+# run that outgrows one comment continues in the next (ADR-064 §2, §3, amended
 # 2026-10-28).
 #
 # Why: on #1944 (2026-10-28) every stage line was cut at 200 characters

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Part of: core/pipeline/cycle-orchestrator.sh
 # core/pipeline/cycle-member.sh — _cycle_iter_dispatch's steps, each a function
-# of its own (#2743, ADR-076 §5). They run in _cycle_iter_dispatch's scope and
+# of its own (#2743, ADR-065 §6). They run in _cycle_iter_dispatch's scope and
 # use its locals (s, iter, state_file, rc, verdict, status, blob, fail, ...).
 # Each returns 0 and is called bare, so the caller's errexit acts inside it as
 # it did inline; what the member loop does next is in _ci_next: continue,
@@ -59,7 +59,7 @@ _cycle_member_start() {
     _CYCLE_DISPATCH_DISPOSITION=""
     _CYCLE_DISPATCH_REPORT="{}"
     _CYCLE_DISPATCH_DATA_KIND=""
-    # ADR-025 (Wave 15-B #684) pre-flight: the sentinel may have been
+    # ADR-021 (Wave 15-B #684) pre-flight: the sentinel may have been
     # armed by the runner's SIGINT trap between this stage and the last.
     # Bail before spawning the next child so the abort observes at the
     # earliest possible dispatch boundary. THIS is the dogfood-bug fix:
@@ -72,7 +72,7 @@ _cycle_member_start() {
         _ci_next="return:1"; return 0
     fi
     _cyc_pos=$(( _cyc_pos + 1 ))
-    # #2640 (ADR-068 §3): a member runs only when no member it requires
+    # #2640 (ADR-021 §2): a member runs only when no member it requires
     # failed this round (C2); else the round ends, as ends_round does.
     local _rq_unmet
     _cycle_requires_unmet_v _rq_unmet "$s"
@@ -117,7 +117,7 @@ _cycle_member_start() {
             || { local _fss_r=$?; warn "eb_emit_event stage.start failed for from-stage member '$s' (rc=$_fss_r, continuing — disk/perm/lock?)"; true; }
         _from_stage_start=false
     fi
-    # ADR-006 §3.6 / #1805 (DSCMBR-1): on the first resumed iteration, skip members
+    # ADR-021 §6.6 / #1805 (DSCMBR-1): on the first resumed iteration, skip members
     # already complete in persisted state so dispatch begins at the interrupted member.
     if [[ "$_resume_first_iter" == "true" ]]; then
         local _cmbr_status
@@ -144,7 +144,7 @@ _cycle_member_start() {
     fi
     _cycle_emit_member_dispatch_start "$_cyc_pos" "$s" "$_member_kind_pre"
     export ZBUILD_CYCLE_ITER="$iter"
-    # #2574 (ADR-072 §5): a member knows its loop's last round — a part
+    # #2574 (ADR-067 §7): a member knows its loop's last round — a part
     # handed to another stage does not wait then.
     export ZBUILD_CYCLE_MAX_ITER="${_CYCLE_MAX_ITER:-}"
     export ZBUILD_CYCLE_ID="${_CYCLE_TRAP_CYCLE_ID}"
@@ -187,13 +187,13 @@ _cycle_member_start() {
 # _cycle_iter_failure_count — the round's failure count, from a member whose code
 # reports a detailed one.
 _cycle_iter_failure_count() {
-    # #511 Pin 10 / ADR-047 §4: failure_count fidelity. The orchestrator's
+    # #511 Pin 10 / ADR-054 §2: failure_count fidelity. The orchestrator's
     # default is the count of stages with rc!=0 (always 0..|stages|). For a
     # build/test cycle that under-reports actual progress — a test run that
     # drops from 17 failing tests to 3 looks identical (fc=1 either way),
     # masking convergence. Scan members
     # whose plugin declares capabilities.detailed_failure_count (the code's,
-    # ADR-078 §2); read the artifact + field it specifies (no literal names).
+    # ADR-054 §2); read the artifact + field it specifies (no literal names).
     local _dfc_plugins_root="${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" _dfc_ts _dfc_manifest _dfc_artifact _dfc_field
     for _dfc_ts in "${_CYCLE_STAGES[@]}"; do
         zb_stage_plugin_dir_v _dfc_manifest "$_dfc_ts" "$_dfc_plugins_root" 2>/dev/null || continue

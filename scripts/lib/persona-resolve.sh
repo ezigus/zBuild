@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/persona-resolve.sh — resolve a stage's persona directory from the
-# ADR-051 §5 precedence chain and a two-root discovery scan.
+# ADR-054 §8 precedence chain and a two-root discovery scan.
 #
 # Public functions:
 #   resolve_persona <stage_id>
@@ -9,15 +9,15 @@
 #       2. template_stage_router_persona (per-stage template binding) — for
 #          the stage's `main` call only
 #       2b. the persona the stage's manifest names for the call
-#           (ZBUILD_ROUTE_CALL, `main` when unset; `personas:`, ADR-051 §5)
+#           (ZBUILD_ROUTE_CALL, `main` when unset; `personas:`, ADR-054 §8)
 #       3. template_config_persona (global template default)
 #     None of them naming one: no persona — the call runs with none (#2548,
-#     ADR-051 §5 amended; there is no generic persona).
+#     ADR-054 §8 amended; there is no generic persona).
 #     For the resolved id, scans two roots:
 #       - installed: ${ZBUILD_PLUGINS_ROOT:-<repo>/plugins}
 #       - repo overlay: ${ZBUILD_REPO_ROOT:-git rev-parse --show-toplevel}/.zbuild/plugins
 #     Overlay wins on id collision; absent overlay dir is silent (no error).
-#     The overlay scan uses a LOCAL variable — never ZBUILD_PLUGINS_ROOT (ADR-024).
+#     The overlay scan uses a LOCAL variable — never ZBUILD_PLUGINS_ROOT (ADR-058).
 #     Prints the persona directory path; returns 0 on success, 1 when no
 #     persona is named or the named one exists in neither root (the startup
 #     preflight refuses a named one that exists nowhere).
@@ -76,7 +76,7 @@ resolve_persona() {
     _env_name="ZBUILD_$(printf '%s' "$_stage" | tr '[:lower:]-' '[:upper:]_')_PERSONA"
     local persona_id="${!_env_name:-}"
 
-    # 2. Template per-stage binding (template_stage_router_persona, ADR-051 §5):
+    # 2. Template per-stage binding (template_stage_router_persona, ADR-054 §8):
     # the stage's own call's. A judging call inside the stage is not run as it.
     local _call="${ZBUILD_ROUTE_CALL:-main}"
     if [[ -z "$persona_id" && "$_call" == main ]] && declare -F template_stage_router_persona >/dev/null 2>&1; then
@@ -85,14 +85,14 @@ resolve_persona() {
         fi
     fi
 
-    # 2b. The persona the stage's file names for this call (ADR-051 §5, ADR-078).
+    # 2b. The persona the stage's file names for this call (ADR-054 §8, ADR-054).
     if [[ -z "$persona_id" ]] && declare -F manifest_call_persona_v >/dev/null 2>&1; then
         declare -F zb_stage_file_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/item-ids.sh"
         local _prs_sf=""; zb_stage_file_v _prs_sf
         [[ -n "$_prs_sf" ]] && manifest_call_persona_v persona_id "$_prs_sf" "$_call"
     fi
 
-    # 3. Template global default (template_config_persona, ADR-051 §5).
+    # 3. Template global default (template_config_persona, ADR-054 §8).
     if [[ -z "$persona_id" ]] && declare -F template_config_persona >/dev/null 2>&1; then
         persona_id="$(template_config_persona 2>/dev/null || true)"
     fi
@@ -108,7 +108,7 @@ resolve_persona() {
 }
 
 # ── persona_find_dir <persona_id> ────────────────────────────────────────────
-# Two-root discovery (ADR-051 §4, ADR-024 hermeticity): the installed root
+# Two-root discovery (ADR-054 §8, ADR-058 hermeticity): the installed root
 # (ZBUILD_PLUGINS_ROOT or this install) and the target repository's overlay —
 # a LOCAL variable, never ZBUILD_PLUGINS_ROOT. The overlay wins on the same id.
 persona_find_dir() {
@@ -124,7 +124,7 @@ persona_find_dir() {
 }
 
 # ── persona_find_dir_v <var> <persona_id> [repo_root] ─────────────────────────
-# persona_find_dir into <var>, in this shell: no $( ) per lookup (ADR-065 §2),
+# persona_find_dir into <var>, in this shell: no $( ) per lookup (ADR-065 §4),
 # for a caller that checks many ids, such as the startup preflight. rc 1 when
 # the id exists in neither root.
 persona_find_dir_v() {

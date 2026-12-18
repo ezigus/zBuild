@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # tests/integration/pipeline-preflight-missing-stage-test.sh
-# ADR-020 (#496) keystone test.
+# ADR-077 (#496) keystone test.
 #
 # Invokes a real subprocess against a template that breaks the contract: its
-# `no-summary` stage's plugin declares no summary output (ADR-055 §9). The
+# `no-summary` stage's plugin declares no summary output (ADR-067 §8). The
 # pre-flight validator MUST refuse it (SUMMARY_MISSING) before any stage runs. (A stage
 # missing from the flow — this test's original case — is no longer a violation:
-# stages declare no inputs, ADR-055 §1, amended 2026-10-12. The filename is
+# stages declare no inputs, ADR-067 §1, amended 2026-10-12. The filename is
 # kept for history.)
 #
 # Assertions:
@@ -29,7 +29,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "pipeline pre-flight keystone — the runner halts on a contract violation (#496, ADR-020)"
+print_test_header "pipeline pre-flight keystone — the runner halts on a contract violation (#496, ADR-077)"
 setup_test_env "preflight-keystone"
 
 # #1921 follow-up: reserved goal text, so the zbuild/state/goal-<hash> ref this

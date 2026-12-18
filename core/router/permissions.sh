@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# core/router/permissions.sh — ADR-018 (#1919 C10): acceptEdits + scoped grants.
+# core/router/permissions.sh — ADR-027 (#1919 C10): acceptEdits + scoped grants.
 # Replaces --dangerously-skip-permissions at both spawn sites.
 #
-# MEASURED on CLI 2.1.241 (#1919 P0-P5), not assumed — the ADR-018 claim this
+# MEASURED on CLI 2.1.241 (#1919 P0-P5), not assumed — the ADR-027 claim this
 # supersedes went stale precisely because nobody re-measured:
 #   P0  --permission-mode acceptEdits ALONE writes fine. The blanket bypass was
 #       never needed for headless Pattern 1.
@@ -80,9 +80,9 @@ _zbuild_permissions_artifact_dir() {
 }
 
 # _zbuild_tool_hook_cmd_v <var> <secs> — the command of the call's PreToolUse
-# hook (core/router/tool-hook.sh): the guards its tools need (#2507, ADR-017
-# §12: _ROUTE_HOOK_FLAGS, from core/router/call-tools.sh), then its deadline —
-# its time limit itself (#2517, ADR-063: the kill comes a grace later) — and the
+# hook (core/router/tool-hook.sh): the guards its tools need (#2507, ADR-003
+# §4: _ROUTE_HOOK_FLAGS, from core/router/call-tools.sh), then its deadline —
+# its time limit itself (#2517, ADR-021: the kill comes a grace later) — and the
 # stage's notes file. Empty when a call has no limit and no tools. Everything rides in the command: the spawn scrubs
 # ZBUILD_*. #2543: a loop call's done word (_ROUTE_DONE_WORD) rides too.
 _zbuild_tool_hook_cmd_v() {
@@ -98,7 +98,7 @@ _zbuild_tool_hook_cmd_v() {
     printf -v _tuh 'bash %q' "${_ROUTER_DIR:-${BASH_SOURCE[0]%/*}}/tool-hook.sh"
     for f in ${_ROUTE_HOOK_FLAGS[@]+"${_ROUTE_HOOK_FLAGS[@]}"}; do printf -v _tuh '%s %q' "$_tuh" "$f"; done
     [[ -n "${_ROUTE_DONE_WORD:-}" ]] && printf -v _tuh '%s --done-word %q' "$_tuh" "$_ROUTE_DONE_WORD"
-    # #2584 (ADR-018): the limits the call runs under, for the time-up warning to state.
+    # #2584 (ADR-027): the limits the call runs under, for the time-up warning to state.
     [[ "$secs" =~ ^[0-9]+$ ]] && printf -v _tuh '%s --time-limit %q --turn-limit %q' "$_tuh" "$secs" "${_ROUTE_CALL_TURNS:-0}"
     printf -v _tuh '%s %q %q' "$_tuh" "$deadline" "$notes"
 }
@@ -111,7 +111,7 @@ _zbuild_build_permissions_settings() {
         _scratch_dir="$(zbuild_engine_tmpdir)"
         warn "router: permissions: ZBUILD_STAGE_SCRATCH unset, using engine tmpdir: $_scratch_dir"
         # Use a variable so the literal is invisible to the event-schema
-        # string-literal coverage grep (ADR-036 §3 note on dynamic calls).
+        # string-literal coverage grep (ADR-069 note on dynamic calls).
         local _fb_evt="router.permissions.scratch_fallback"
         eb_emit_event "$_fb_evt" "scratch_dir=$_scratch_dir" 2>/dev/null || true
     fi

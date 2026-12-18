@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/template-resolvability-preflight-test.sh — EPIC #1277 / issue #1282.
 #
-# ADR-047 §5: the engine-owned _ZBUILD_CANONICAL_STAGES closed-vocabulary fence is
+# ADR-027 §1: the engine-owned _ZBUILD_CANONICAL_STAGES closed-vocabulary fence is
 # retired (fully deleted in #1299); its membership role is the FAIL-CLOSED, manifest-
 # derived resolvability preflight (_runner_validate_leaf_resolvability, core/pipeline/
 # runner.sh), and its canonical-order role the upstream-input data-dependency DAG
@@ -14,7 +14,7 @@
 #     stage.
 #
 #   FAIL-CLOSED PREFLIGHT (SPEC-4/5): an unresolvable leaf ERRORS (not warns) at load
-#     with the pinned ADR-047 §5 message naming the id.
+#     with the pinned ADR-027 §1 message naming the id.
 #
 #   SOLE-ENFORCEMENT (SPEC-6/6b): the preflight ACCEPTS the shipped production template
 #     corpus (config/templates — every leaf resolves; test fixtures under
@@ -55,7 +55,7 @@ _tpl_sha_before="$(shasum "$TEMPLATE_SH" | awk '{print $1}')"
 # ─── Fictitious-stage fixture plugins tree ───────────────────────────────────
 # `frobnicate` — a fictitiously-named stage. kind: tool keeps the manifest minimal
 # (agent kind would require requires.core: [redaction]). Its stage file runs it
-# (ADR-078), so resolve_stage_plugin finds it through runs:.
+# (ADR-054), so resolve_stage_plugin finds it through runs:.
 FIXROOT="$TEST_TEMP_DIR/plugins"
 mkdir -p "$FIXROOT/tool/frobnicate"
 cat > "$FIXROOT/tool/frobnicate/manifest.yaml" <<'EOF'
@@ -132,7 +132,7 @@ _rc_bad=$?
 set -e
 assert_eq "SPEC-4: unresolvable leaf → preflight returns non-zero (fail-closed)" "1" "$_rc_bad"
 assert_contains "SPEC-4b: error names the unresolvable id" "$_pf_out" "no_such_stage_xyz"
-assert_contains "SPEC-4c: error is the pinned resolvability message (ADR-078)" \
+assert_contains "SPEC-4c: error is the pinned resolvability message (ADR-054)" \
     "$_pf_out" "every stage the template names has a stage file"
 
 # ─── SPEC-5: an EMPTY leaf set is trivially satisfied (nothing to resolve). ─────
@@ -245,7 +245,7 @@ assert_eq "SPEC-6b: preflight rejects both genuinely-unresolvable-leaf templates
 # ─── SPEC-7: ACCEPTED RESIDUAL — an order-only swap of two resolvable, dependency-
 # free stages is NOT a resolvability failure. The new world's order enforcement is
 # the data-dependency DAG (contract-validator, tested separately): no declared
-# dependency = no constraint. This is the documented, accepted ADR-047 §5 residual.
+# dependency = no constraint. This is the documented, accepted ADR-027 §1 residual.
 # We prove the direction directly (no legacy-fence baseline): swapped resolvable
 # leaves still resolve.
 _ORDER_RESIDUAL="$TEST_TEMP_DIR/order-residual.yaml"
@@ -272,7 +272,7 @@ assert_eq "SPEC-7: residual — swapped resolvable leaves still resolve (accepte
 
 # ─── SPEC-8: fail-closed — a stage whose binding names nothing is refused, even
 # when a plugin of the stage's own name exists (no fallback to it). The binding was
-# a role; it is now the stage file's runs: (ADR-078).
+# a role; it is now the stage file's runs: (ADR-054).
 mkdir -p "$FIXROOT/tool/spec8test"
 printf 'id: spec8test\nname: S8\nkind: tool\nversion: 0.0.1\nhooks:\n  run: spec8test_run\n' > "$FIXROOT/tool/spec8test/manifest.yaml"
 printf 'id: spec8test\nruns: ghost_plugin_s8\n' > "$ZBUILD_STAGES_ROOT/spec8test.yaml"
@@ -282,13 +282,13 @@ set +e; _spec8_out="$(_runner_validate_leaf_resolvability _active_s8 "$FIXROOT" 
 assert_eq "[SPEC-8] fail-closed: runs: names no plugin, a plugin of the stage's name exists → rc=1" "1" "$_spec8_rc"
 assert_contains "[SPEC-8] fail-closed error output names the plugin it runs" "$_spec8_out" "ghost_plugin_s8"
 
-# ─── SPEC-9 (#2482, ADR-001): every stage declares its own two-letter id prefix.
+# ─── SPEC-9 (#2482, ADR-054): every stage declares its own two-letter id prefix.
 # On #1805 run 42293991602 a SPEC and a requirement could take the same code,
 # and design's checks told it two things that could not both hold. Each stage's
 # ids now start with its own prefix, so no two stages' ids can be the same — and
 # the engine refuses a stage without one, or two stages with the same one,
 # whether or not the stage makes ids.
-# A stage is its stage file (ADR-078): the check reads the stages root.
+# A stage is its stage file (ADR-054): the check reads the stages root.
 PXS="$TEST_TEMP_DIR/px-stages"; mkdir -p "$PXS"
 _px_stage() {   # <name> [id_prefix line]
     printf 'id: %s\nruns: %s\n%s\n' "$1" "$1" "${2:-}" > "$PXS/$1.yaml"

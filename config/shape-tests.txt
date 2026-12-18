@@ -1,4 +1,4 @@
-# The run's shape tests (#2556, ADR-040). One test file per line, from the
+# The run's shape tests (#2556, ADR-069). One test file per line, from the
 # repository root. Lines starting with `#` are comments.
 #
 # When a change touches a file on config/shape-change-paths.txt, the test stage

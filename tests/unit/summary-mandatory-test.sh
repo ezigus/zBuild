@@ -2,7 +2,7 @@
 # tests/unit/summary-mandatory-test.sh — every stage-bound plugin publishes a
 # summary, and pre-flight refuses a flow where one does not (#2000).
 #
-# ADR-055 §9: a summary states what a stage DID, not what went wrong. A stage
+# ADR-067 §8: a summary states what a stage DID, not what went wrong. A stage
 # that publishes nothing is indistinguishable from one that had nothing to say,
 # and the pipeline cannot tell those apart — so the second silently absorbs the
 # first. `acceptance-summary.txt` is the worked example: written by
@@ -19,7 +19,7 @@
 #   SPEC-2 [change]: pre-flight REFUSES a resolved flow containing a stage-bound
 #                    plugin with no summary — asserted against a plugin OUTSIDE
 #                    the tree, the case a lint structurally cannot cover
-#   SPEC-3 [guard] : backend services are exempt (ADR-047 §5) and unaffected
+#   SPEC-3 [guard] : backend services are exempt (ADR-027 §1) and unaffected
 #   SPEC-4 [change]: the tree lint mirrors the refusal for local plugins
 #   SPEC-5 [guard] : a summary is written on pass, fail AND skip — a passing
 #                    stage states its conclusion rather than being absent
@@ -41,7 +41,7 @@ setup_test_env "summary-mandatory"
 print_test_section "1. every stage declares exactly one summary"
 
 _missing="" _doubled=""
-# Every stage has a stage file, and its outputs are there (ADR-078).
+# Every stage has a stage file, and its outputs are there (ADR-054).
 for _m in "$REPO_ROOT"/config/stages/*.yaml; do
     _id="$(manifest_graph_get_stage_id "$_m")"; [[ -n "$_id" ]] || continue
     _n="$(grep -cE '^[[:space:]]+summary:[[:space:]]*true' "$_m" || true)"
@@ -102,7 +102,7 @@ assert_contains "[SPEC-2] npm run lint runs it over the tree (#2615: never a tes
     "$(jq -r '.scripts.lint' "$REPO_ROOT/package.json")" "bash scripts/lib/lint-contract.sh"
 
 # ─── SPEC-3: backend services are exempt ─────────────────────────────────────
-print_test_section "3. backend services are unaffected (ADR-047 §5)"
+print_test_section "3. backend services are unaffected (ADR-027 §1)"
 
 _svc_flagged=""
 for _svc in cache-local memory-sqlite; do

@@ -2,7 +2,7 @@
 # merge-base.sh — resolve the merge-base of HEAD against the default branch.
 #
 # Extracted from review/plugin.sh (_review_resolve_merge_base, #506/#896) so the
-# acceptance-gate negative-control (ADR-036 #922) and review judge the SAME
+# acceptance-gate negative-control (ADR-069 #922) and review judge the SAME
 # basis (full branch-vs-default-branch change set, not the per-run intake diff)
 # without sourcing the review plugin (which pulls in model-route machinery).
 #
@@ -59,7 +59,7 @@ zbuild_resolve_merge_base_v() {
 }
 
 # zbuild_change_files_v <text_var> <fp_var> <patch_file> [<repo_root>] — what
-# a judge is told of the change (#2507, ADR-072 §7): the commit the branch
+# a judge is told of the change (#2507, ADR-067 §7): the commit the branch
 # started from (the merge-base) and each file it changed since, one
 # "<status>\t<path>" line, and how to read each change with git. The judge
 # diffs for itself; no diff is pasted in. <fp_var> gets what the change is: the

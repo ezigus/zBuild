@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/acceptance-one-reader-test.sh — design's acceptance contract is read
-# by the one reader of model-written text (#2647, ADR-072 §3, ADR-069; #2678:
+# by the one reader of model-written text (#2647, ADR-067 §6, ADR-069; #2678:
 # design's records, each value read with the marks a model writes set aside).
 #
 # #1608 run 46149344347 and #2534 run 46122034172: design's prompt asks for a

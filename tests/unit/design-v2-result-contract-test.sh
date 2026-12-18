@@ -32,7 +32,7 @@ setup_test_env "design-v2-result-contract"
 export ZBUILD_RUN_ID="design-v2-result" ZBUILD_STAGE_TRY=1
 # Source the design plugin so real dependencies load, then override mocks.
 # shellcheck source=../../plugins/agent/design/plugin.sh
-export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 set +e
 

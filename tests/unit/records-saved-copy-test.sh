@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/records-saved-copy-test.sh — each time the run saves its state,
-# the records files are kept as a saved copy (#2677 R6, ADR-077 §9, decided
+# the records files are kept as a saved copy (#2677 R6, ADR-067 §4, decided
 # with the user 2026-12-04).
 #
 # Why: an id reaches people only once saved output holds it, so a run killed

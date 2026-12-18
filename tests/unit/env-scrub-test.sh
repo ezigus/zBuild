@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unit: scripts/lib/env-scrub.sh — _zbuild_make_fresh_shell helper (ADR-024, #671)
+# Unit: scripts/lib/env-scrub.sh — _zbuild_make_fresh_shell helper (ADR-058, #671)
 #
 # Asserts:
 #   1. ZBUILD_* env vars are scrubbed in the calling shell

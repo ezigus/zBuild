@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/lens-unclear-test.sh — a lens says what it finds unclear in the
 # issue in the one form, and its own next call judges every question it
-# carried (#2571 R3, ADR-038, ADR-069 §12).
+# carried (#2571 R3, ADR-069, ADR-069 §3).
 #
 # Why: a lens could only say the issue is wrong (`fix: issue`, which stops the
 # run). An issue whose words could mean either of two things is not wrong: the
@@ -135,7 +135,7 @@ assert_contains "[LU3] ...saying so" "$(_flat "$_RQ/prompt-2.txt")" "quotes word
 print_test_section "LU4: an issue that is wrong still fails the lens"
 _fresh
 _TPL_STAGE_FAIL_ON_lens_lu="high critical"; export ZBUILD_CURRENT_STAGE=lens_lu
-_reset '{"score":2,"findings":[{"file":"core/x.sh","severity":"high","message":"the issue contradicts ADR-040","quote":"new line","trigger":"every run","accepted_if":"the issue agrees with ADR-040","introduced":true,"fix":"issue"}]}'
+_reset '{"score":2,"findings":[{"file":"core/x.sh","severity":"high","message":"the issue contradicts ADR-069","quote":"new line","trigger":"every run","accepted_if":"the issue agrees with ADR-069","introduced":true,"fix":"issue"}]}'
 _lens
 assert_eq "[LU4] an issue-text finding at a fail_on severity: fail, saying the issue is wrong" "fail|yes" \
     "$(_res .outcome)|$(grep -q "the issue itself is wrong" <<< "$(_res .reason)" && echo yes)"

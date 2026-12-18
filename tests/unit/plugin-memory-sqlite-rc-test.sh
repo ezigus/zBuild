@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: plugins/tool/memory-sqlite/plugin.sh — rc=2 on unrecoverable init paths (issue #382)
-# ADR-001 contract: rc=0 success, rc=1 soft/retryable, rc=2 hard/unrecoverable.
+# ADR-054 contract: rc=0 success, rc=1 soft/retryable, rc=2 hard/unrecoverable.
 # memory_backend_init must return rc=2 when the backend cannot possibly succeed:
 #   - sqlite3 binary missing (no amount of retrying helps)
 #   - schema init fails (DB corruption, disk full, permission error)
@@ -14,7 +14,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "plugins/tool/memory-sqlite — rc=2 on unrecoverable init paths (ADR-001, issue #382)"
+print_test_header "plugins/tool/memory-sqlite — rc=2 on unrecoverable init paths (ADR-054, issue #382)"
 
 setup_test_env "plugin-memory-sqlite-rc"
 

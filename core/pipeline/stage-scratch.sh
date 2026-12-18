@@ -6,7 +6,7 @@
 # ADR-058 §1 names five areas a stage may write into (four as accepted; the
 # `runtime/` bookkeeping area was added by the #1809 amendment, §2b). Three
 # already existed —
-# the job's state dir, the run's worktree (ADR-052), and the two stores that
+# the job's state dir, the run's worktree (ADR-059), and the two stores that
 # outlive a run (ADR-011). This file owns the fourth, which did not: a stage
 # that needs a throwaway working file took one from the system temp directory,
 # because nobody had ever given it anywhere better.
@@ -28,7 +28,7 @@ _ZBUILD_STAGE_SCRATCH_LOADED=1
 # ─── _stage_scratch_key <stage> ──────────────────────────────────────────────
 # The single path component naming one stage's scratch.
 #
-# Keyed on the stage: a map member is a stage of its own (ADR-078), so two
+# Keyed on the stage: a map member is a stage of its own (ADR-054), so two
 # members never share a name, or a directory.
 #
 # Carries no iteration counter by design — one dir per stage, reused across

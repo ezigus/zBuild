@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests: plugins/tool/test/lib/targets.sh — a file that says it is part of
 # another (`# Part of: <path>` in its header) selects that file's tests too
-# (ADR-034; the split of runner.sh, cycle-orchestrator.sh and template.sh,
+# (ADR-069; the split of runner.sh, cycle-orchestrator.sh and template.sh,
 # 2026-12-13). A function moved out of runner.sh into runner-preflight.sh is
 # still tested by the tests that name runner.sh: when build changes
 # runner-preflight.sh, the next try's targeted run picks them.
@@ -22,7 +22,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "test stage: a part selects its parent's tests (ADR-034)"
+print_test_header "test stage: a part selects its parent's tests (ADR-069)"
 setup_test_env "test-targets-loader"
 
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"

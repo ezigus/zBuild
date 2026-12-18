@@ -2,7 +2,6 @@
 # ╔═══════════════════════════════════════════════════════════════════════════╗
 # ║  zBuild cleanup library — safety predicates + scanners (#570)             ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
-#
 # Public mini-library: four reusable safety predicates plus scanners/applier
 # used by `zbuild cleanup` and any future caller (e.g. `zbuild worktree
 # remove`, daemon idle-detection). Predicates are fail-CLOSED: when uncertain,
@@ -143,7 +142,7 @@ _cleanup_scan_state_files() {
         status="$(jq -r '.status // ""' "$f" 2>/dev/null || echo "")"
         # in_progress NEVER pruned (even with --force) — running pipelines.
         [[ "$status" == "in_progress" ]] && continue
-        # interrupted only with --force (preserves resume per ADR-018).
+        # interrupted only with --force (preserves resume per ADR-027).
         if [[ "$status" == "interrupted" && "$force" != "true" ]]; then
             continue
         fi
@@ -503,9 +502,9 @@ _cleanup_apply_tmpdir_plan() {
     done <<<"$data"
 }
 
-# ─── Event-bus per-process folders (#2541, ADR-035) ─────────────────────────
+# ─── Event-bus per-process folders (#2541, ADR-059) ─────────────────────────
 # With no events path pinned, the event bus records into
-# <data root>/ephemeral-events/<pid> — process-scoped by design (ADR-035), and
+# <data root>/ephemeral-events/<pid> — process-scoped by design (ADR-059), and
 # nothing else removes it. A folder older than the age limit is stale: the
 # processes that make it live seconds. One find, not a stat per folder.
 _cleanup_ephemeral_events_root() {
@@ -936,7 +935,7 @@ _cleanup_apply_worktree_plan() {
 # One retention number, two clocks. Most targets age from their own last touch:
 # they are garbage or regenerable. Two do not — `zbuild/issue-*` branches and
 # `zbuild/state/issue-*` branches are LIVE WORK for an open issue. A work branch
-# holds unmerged code; the state branch is the prior work ADR-050 feeds into the
+# holds unmerged code; the state branch is the prior work ADR-021 feeds into the
 # next run of that same issue. Ageing those from last touch destroys work
 # mid-flight, so they age from the issue's CLOSE instead.
 
@@ -1133,7 +1132,7 @@ _cleanup_scan_scratch() {
 #
 # LAST-TOUCH CLOCK, deliberately, not the issue clock. The issue clock (#1632,
 # generalised by #1927) is for targets the NEXT run of an issue reads back: a
-# work branch's unmerged code, ADR-050's state branch.
+# work branch's unmerged code, ADR-021's state branch.
 # A terminal job folder is read by a human diagnosing one failure, and by
 # `zbuild resume` for a run that stopped mid-flight — the first is what retention
 # serves, the second is what the `interrupted` guard below preserves. Nothing
@@ -1191,7 +1190,7 @@ _cleanup_scan_state_dirs() {
             continue
         fi
         if [[ "$status" == "interrupted" && "$force" != "true" ]]; then
-            printf '%s\tskip\tinterrupted — resume preserved (ADR-018); --force to prune\n' "$d"
+            printf '%s\tskip\tinterrupted — resume preserved (ADR-027); --force to prune\n' "$d"
             continue
         fi
         # An ABSENT state file is not an unknown state — on a real store it is
@@ -1266,7 +1265,7 @@ _cleanup_scan_state_dirs() {
 # one (core/state/artifact-persist.sh writes a LOCAL ref; the only push lives in
 # a workflow `run:` block). The always-run persist stage (#1071) changes that on
 # the day it lands, which is why this must be in place before or with it.
-# zbuild/state/issue-* — ADR-050 prior-work snapshots. Nothing has ever pruned
+# zbuild/state/issue-* — ADR-021 prior-work snapshots. Nothing has ever pruned
 # these: _cleanup_scan_branches filters strictly on `zbuild/issue-*`, so the
 # state namespace was never even considered (#1632).
 #
@@ -1374,10 +1373,10 @@ _cleanup_apply_remote_branch_plan() {
 # ─── _cleanup_scan_orch_pools <age_hours> ───────────────────────────────────
 # ${TMPDIR}/zbuild-runs/<run_id>/ — orchestrator slot pools (#898).
 #
-# ADR-035:44-45 deliberately EXCLUDED these from ZBUILD_TMPDIR_PATTERNS, on the
+# ADR-059:44-45 deliberately EXCLUDED these from ZBUILD_TMPDIR_PATTERNS, on the
 # reasoning that orch_shutdown reaps them. That holds for a run that exits
 # normally and fails for every run that does not — a killed run leaves its pool
-# behind and nothing has ever collected it. ADR-035 is amended alongside this.
+# behind and nothing has ever collected it. ADR-059 is amended alongside this.
 #
 # Nested one level deeper than the flat patterns, which is why the single-level
 # glob could never have reached them even if they were listed.
@@ -1447,7 +1446,7 @@ if ! declare -F zbuild_pg_kill >/dev/null 2>&1; then
 fi
 
 # ─── _cleanup_scan_pgids <data_root> ────────────────────────────────────────
-# ADR-062 §1 records, at dispatch, the process group the engine just spawned:
+# ADR-054 §7 records, at dispatch, the process group the engine just spawned:
 # `runs/<run_id>/runtime/stages/<stage>.pgid`. Teardown reads those on a normal
 # exit. Nothing read them on a LATER invocation, so `kill -9` on zbuild itself —
 # a closed lid, a reclaimed CI runner — left the groups running and the records

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Part of: scripts/lib/record-reply.sh
 # The one rule for an item a stage cannot keep — a quote that is not there —
-# for every stage (audit E, F14; decided with the user 2026-12-15; ADR-072 §3,
+# for every stage (audit E, F14; decided with the user 2026-12-15; ADR-067 §6,
 # ADR-077): a stage's hook leaves that one item out, saying why, and keeps the
 # rest. The why is a soft problem: the take asks again once, naming it; still
 # wrong, the rest is written and the why becomes a note (_ZB_REC_TAKE_NOTES).

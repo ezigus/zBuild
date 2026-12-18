@@ -17,7 +17,7 @@ _ZBUILD_TEST_SUITE_LOADED=1
 _test_spawn_suite() {
     local tmp="$1" cmd="$2" _zbt_timing_log="$3" _zbt_results_json="$4"
     local _pid_file="$5" _pgid_file="$6"
-    # ADR-024 / #671 (Wave 13-B): the test subprocess is a fresh-user-shell
+    # ADR-058 / #671 (Wave 13-B): the test subprocess is a fresh-user-shell
     # class spawn — it must look exactly like the user running `npm test`
     # from their own login shell with no zBuild runner in the process tree.
     # _zbuild_make_fresh_shell scrubs the entire ZBUILD_* namespace and
@@ -47,7 +47,7 @@ _test_spawn_suite() {
         export ZBUILD_TIER_CONCURRENCY=0
         # #1127: fence the whole zBuild state tree for the suite. The suite is a
         # fresh-user shell (scrub above clears ZBUILD_* / preserves HOME per
-        # ADR-024), so any nested `runner.sh` it spawns would otherwise re-root
+        # ADR-058), so any nested `runner.sh` it spawns would otherwise re-root
         # to the REAL $HOME/.zbuild/state and clobber the parent run's shared
         # artifacts (latest symlink + --no-resume global event clear). Rooting
         # the nested tree under the RETURN-trap-cleaned $tmp fences state,

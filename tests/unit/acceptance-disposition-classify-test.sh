@@ -19,7 +19,7 @@ setup_test_env "acceptance-disposition-classify"
 unset _ZBUILD_ACCEPTANCE_GATE_LOADED
 # shellcheck disable=SC1090
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=test
 
 if ! declare -F _ag_classify_disposition >/dev/null; then
@@ -90,7 +90,7 @@ assert_eq "[#2109] no_testfiles only → recoverable (test-author/build can crea
 assert_eq "[#2109] reachability harness error → advisory (infra, never a violation)" "advisory" \
     "$(_ag_classify_disposition "reachability_error:harness:impl.sh tests/t-test.sh")"
 
-# ── #2304 (ADR-069 §5): code nobody claims is fixed by design, next round ────
+# ── #2304 (ADR-069 §6): code nobody claims is fixed by design, next round ────
 assert_eq "[#2304] unclaimed_code only → recoverable (design adds the [code] requirement)" "recoverable" \
     "$(_ag_classify_disposition "unclaimed_code:scripts/x.sh")"
 assert_eq "[#2304] unclaimed_code is named in the table, not caught by the fallback" "recoverable" \

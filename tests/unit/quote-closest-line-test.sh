@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/quote-closest-line-test.sh — a quote not found is answered with the
-# file's closest line beside it (#2598 R3, ADR-072 §3).
+# file's closest line beside it (#2598 R3, ADR-067 §6).
 #
 # #2532 run 45231040380: red-team's quote held a line break where the file has
 # the two characters `\n`; asked again with only "is not in <file>, on one

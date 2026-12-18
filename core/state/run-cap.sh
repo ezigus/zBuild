@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# core/state/run-cap.sh — host-wide concurrent run cap (issue #1932, ADR-059 §7).
+# core/state/run-cap.sh — host-wide concurrent run cap (issue #1932, ADR-059 §5).
 #
 # Off by default. Set ZBUILD_MAX_CONCURRENT_RUNS=N to enable. Fail-open: any
 # infrastructure error (unreadable slot dir) admits the run with a warning rather

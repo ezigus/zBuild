@@ -22,7 +22,7 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 RUN_TESTS="$REPO_ROOT/scripts/run-tests.sh"
-# run-tests.sh and its two companions (ADR-076 split, #2684), read as one script.
+# run-tests.sh and its two companions (ADR-065 split, #2684), read as one script.
 _RT_SRC="$(cat "$RUN_TESTS" "$REPO_ROOT/scripts/run-tests-files.sh" "$REPO_ROOT/scripts/run-tests-tiers.sh")"
 
 # shellcheck source=../../scripts/lib/helpers.sh

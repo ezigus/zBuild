@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/lib/plain-report-terms.sh — the words a report a run writes must not
-# contain (#2330, ADR-068 §8): the engine's own codes and numbers, and wording
+# contain (#2330, ADR-067 §1): the engine's own codes and numbers, and wording
 # that says WHO must act instead of WHAT must be checked. Shared by every test
 # that guards a report.
 

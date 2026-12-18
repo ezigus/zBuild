@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: scripts/lib/framework-result.sh + plugins/tool/test/plugin.sh
-# ADR-040 / #1133 — shared test-framework result (lint + coverage + mutation).
+# ADR-069 / #1133 — shared test-framework result (lint + coverage + mutation).
 #
 # Covers the lib functions (lint pass/fail/skipped; coverage measured/skipped/
 # error/below-floor; mutation parse) and the ADDITIVE, opt-in integration into

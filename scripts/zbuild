@@ -181,7 +181,6 @@ _find_state_file() {
 # ─── Top-level session/interrupt-resume flags ──────────────────────────────
 # These are shortcuts; they resolve to the pipeline subcommand machinery below
 # but are exposed as first-class flags for convenience and scriptability.
-#
 # --resume <run_id>
 #   Locate the state file for <run_id>, export ZBUILD_RESUME_RUN_ID, then
 #   hand off to `pipeline resume --run-id <run_id>`.
@@ -697,7 +696,7 @@ UPHELP
         # It existed twice — the always-run `persist` stage, and an inline
         # `git push` in .github/workflows/zbuild-pipeline.yml — and the copies
         # disagreed: CI's was gated on an issue number, so `--goal` runs
-        # snapshotted to a branch that never left the runner. ADR-050 §7 already
+        # snapshotted to a branch that never left the runner. ADR-021 §7 already
         # said the push belongs to the pipeline; the CI block was simply never
         # deleted.
         #
@@ -748,7 +747,7 @@ UPHELP
         # `|| true` here is deliberate and narrow: it absorbs a FAILED PUSH,
         # which is advisory. It no longer hides a missing implementation.
         persist_run persist "${ZBUILD_STATE_FILE:-}" || true
-        # ALWAYS 0. Persistence is advisory (ADR-050 §4): a run that produced
+        # ALWAYS 0. Persistence is advisory (ADR-021 §7): a run that produced
         # good work and could not reach the network still produced good work.
         exit 0
         ;;
@@ -932,7 +931,7 @@ UPHELP
             # read ZBUILD_TMPDIR_PATTERNS — an inline whitelist here drifted
             # from the scanner twice (#628, #749).
             _cleanup_apply_tmpdir_plan "$cl_tmp_plan" "$cl_dry_run"
-            # #2541 (ADR-035): the event bus's stale per-process folders.
+            # #2541 (ADR-059): the event bus's stale per-process folders.
             cl_eph_plan="$(_cleanup_scan_ephemeral_events "$cl_age_hours" || true)"
             _cleanup_render_plan "event-bus folders" "$cl_eph_plan" "$cl_dry_run" "$cl_quiet"
             _cleanup_apply_ephemeral_events_plan "$cl_eph_plan" "$cl_dry_run"
@@ -973,7 +972,7 @@ UPHELP
         fi
 
         if $cl_pgroups; then
-            # #2018: the leaked-process-group sweep. Reads the ADR-062 §1
+            # #2018: the leaked-process-group sweep. Reads the ADR-054 §7
             # dispatch records that nothing read after a hard kill. In the
             # default set, not opt-in, for the reason above: a leak nobody is
             # told about is a leak nobody fixes, and this one holds real CPU.

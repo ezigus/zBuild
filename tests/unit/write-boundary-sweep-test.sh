@@ -60,7 +60,7 @@ outputs:
     path: ${artifact_dir}/wb-output.json
     required: true
 MANIFEST_EOF
-zb_test_stage_of "$FIXTURE_DIR/manifest.yaml" my-stage   # the stage the checks name (ADR-078)
+zb_test_stage_of "$FIXTURE_DIR/manifest.yaml" my-stage   # the stage the checks name (ADR-054)
 
 # ── A custom watch directory controlled by the test ───────────────────────────
 WATCH_DIR="$TEST_TEMP_DIR/watch-canary"
@@ -230,7 +230,7 @@ assert_eq "[SPEC-4b] symlinked candidate matches a canonical allow root" \
 # below; it stays because write_boundary_classify is a public entry point and
 # must classify a directory candidate correctly on its own terms.
 # (Caught by CI: all three ubuntu jobs red, all macOS green, because on macOS the
-# test temp sits under $TMPDIR, which ADR-058 §3 redirects to scratch mid-dispatch
+# test temp sits under $TMPDIR, which ADR-058 §2 redirects to scratch mid-dispatch
 # and so is never swept.)
 # CHANGE: fails at baseline (the classifier tested only "candidate under root").
 

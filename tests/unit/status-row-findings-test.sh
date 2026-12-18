@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/status-row-findings-test.sh — a row for a try that did not pass
-# says what failed (ADR-064 §4, amended 2026-11-06, #2476).
+# says what failed (ADR-064 §3, amended 2026-11-06, #2476).
 #
 # Why: on #1805 run 42127743259 a failing design try's row read "the design fails
 # 2 check(s)" and, folded, "The findings are in design's result. This try is
@@ -20,7 +20,7 @@
 # W13-W16 [change] (#2677 R6, audit C2) test's row shows its open records
 # W17 [change] (audit D-2) a row's findings are its records only: a findings
 #             list in a result is never read
-# W18 [change] (D-3, ADR-064 §4: its own pass or fail is never shown) a try
+# W18 [change] (D-3, ADR-064 §3: its own pass or fail is never shown) a try
 #             whose verdict is pass lists what it raised and is still open
 # W19 [change] (D-3) a lens's row (a map member, given its result) lists the
 #             lens's open records
@@ -83,7 +83,7 @@ source "$REPO_ROOT/core/pipeline/input-resolve.sh"
 export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=test
 _suite() {   # <artifacts> <text> — the suite's failing result, by test's writer (#2677: its failures, no findings list)
     _test_write_result "$1/test-output.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \

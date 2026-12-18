@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # #2372: test runs this check over its own run (was the acceptance-gate stage,
 # plugin spec-acceptance); sourced by plugins/tool/test/plugin.sh after its bootstrap.
-# plugins/agent/spec-acceptance — SPEC acceptance-contract gate (ADR-036, #922/#956)
+# plugins/agent/spec-acceptance — SPEC acceptance-contract gate (ADR-069, #922/#956)
 #
 # Method-named plugin (id: spec-acceptance) bound to the GENERIC `acceptance_gate`
 # role: it implements ONE strategy — SPEC-block negative-control + wiring
@@ -9,17 +9,17 @@
 # may bind a different plugin to the same role without adopting SPEC.
 #
 # Level 0: a change that edits production code needs ≥1 [code] requirement
-#          (ADR-069 §5, #2304) — otherwise it fails as unclaimed_code.
+#          (ADR-069 §6, #2304) — otherwise it fails as unclaimed_code.
 # Level 1: every SPEC-n id in the design ```acceptance block must have ≥1
 #          [SPEC-n]-tagged assertion in the test folders (#2508).
 # Level 2: each code SPEC-n's tagged test must fail at the merge-base baseline
 #          and pass at HEAD (negative control — rejects tautological "green but
 #          inert" tests, the #844 defect class). Done and no-code SPECs are not
-#          run (ADR-069 §4).
+#          run (ADR-069 §6).
 # Level 3: if the design declares a WIRING: section, revert each declared file
 #          to merge-base (keeping all other changes at HEAD) and require ≥1
 #          TESTFILE to flip pass→fail — proving the wiring is load-bearing.
-#          WIRING: none exempts the check. (ADR-036 Level-3, #956)
+#          WIRING: none exempts the check. (ADR-069 Level-3, #956)
 # Preconditions (manifest `preconditions`): when any is unmet the gate NO-OPS
 # (verdict=pass, reason=precondition_unmet) so it is safe to compose into repos
 # that do not use the SPEC methodology. No model call.
@@ -51,7 +51,7 @@ source "$_AG_ROOT/core/output/stage-io.sh"
 # #963: source the read-only grammar libs from _ZBUILD_CONTRACT_LIB_DIR (set by
 # zbuild_plugin_bootstrap above) so a self-host run reads the working-tree grammar.
 # A lib that fails to load is recorded, never swallowed: the gate fails on it
-# (ADR-036 amendment 2026-10-09, #1752). The libs record their own dependencies
+# (ADR-069 amendment 2026-10-09, #1752). The libs record their own dependencies
 # in the same list.
 # shellcheck source=../../../../scripts/lib/acceptance-block.sh
 source "$_ZBUILD_CONTRACT_LIB_DIR/acceptance-block.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-block.sh"
@@ -92,16 +92,16 @@ acceptance_gate_run() {
     # #2364: the acceptance contract, found by what it contains.
     local design_md; design_md="$(earlier_acceptance_contract "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
 
-    # ADR-036 #1188: plumb the per-test timeout knob and a diagnostic-log dir to
+    # ADR-069 #1188: plumb the per-test timeout knob and a diagnostic-log dir to
     # the negctl/reachability libs (they read these two env vars).
     export ZBUILD_NEGCTL_TIMEOUT; ZBUILD_NEGCTL_TIMEOUT="$(_ag_resolve_negctl_timeout "${_stage_id:-acceptance-gate}")"
     export ZBUILD_NEGCTL_ARTIFACT_DIR="$artifact_dir"
-    # #2611 (ADR-050 §3): each per-item log type is in its own folder, emptied
+    # #2611 (ADR-021 §7): each per-item log type is in its own folder, emptied
     # here: a log for a SPEC or file this run does not check is not this run's.
     [[ -d "$artifact_dir/negctl" || -d "$artifact_dir/reachability" ]] \
         && { rm -rf "${artifact_dir:?}/negctl" "${artifact_dir:?}/reachability" 2>/dev/null || true; }
     # #2110: the measured per-file bound reads the declared `test_timing` input
-    # (name-matched, ADR-055 §1); the libs never construct the path.
+    # (name-matched, ADR-067 §1); the libs never construct the path.
     local _timing_log=""
     if [[ -n "${ZBUILD_STAGE_INPUTS:-}" && -s "${ZBUILD_STAGE_INPUTS:-}" ]]; then
         _timing_log="$(jq -r '.inputs.test_timing // empty' "$ZBUILD_STAGE_INPUTS" 2>/dev/null || true)"
@@ -195,7 +195,7 @@ acceptance_gate_run() {
     # pattern `*" $sid "*`; simpler than declare -A for a small id set.
     local untagged_ids=" "
 
-    # ── Level 0: code nobody claims (#2304, ADR-069 §5) ──────────────────────
+    # ── Level 0: code nobody claims (#2304, ADR-069 §6) ──────────────────────
     # A [no-code] or [done] requirement is never run against the old code, so
     # a change that edits production code needs at least one [code]
     # requirement — or nothing shows its tests fail without it. Reported with
@@ -293,7 +293,7 @@ acceptance_gate_run() {
                         worktree_failed*)
                             eb_emit_event "acceptance.gate.worktree_failed" "stage=acceptance-gate" "detail=$detail" ;;
                         timeout:*)
-                            # INFRA (ADR-036 #1188): non-terminal, distinct from a violation.
+                            # INFRA (ADR-069 #1188): non-terminal, distinct from a violation.
                             eb_emit_event "acceptance.gate.negctl_timeout" "stage=acceptance-gate" \
                                 "spec_id=${detail#timeout:}" "timeout_s=${ZBUILD_NEGCTL_TIMEOUT:-60}" ;;
                         sigkill:*)
@@ -326,7 +326,7 @@ acceptance_gate_run() {
 
     # ── Level 3: reachability — each file put back on its own ────────────────
     # #1220: runs REGARDLESS of Level 1/2 outcome so its violations surface in
-    # the SAME pass as any Level-1/2 violation. ADR-036 (2026-10-11): it runs
+    # the SAME pass as any Level-1/2 violation. ADR-069 (2026-10-11): it runs
     # with or without a WIRING: section — every changed code file is checked.
         {
             while IFS= read -r line; do
@@ -382,7 +382,7 @@ acceptance_gate_run() {
                         verdict="fail"
                         case "$detail" in
                             timeout:*)
-                                # INFRA (ADR-036 #1188): non-terminal.
+                                # INFRA (ADR-069 #1188): non-terminal.
                                 eb_emit_event "acceptance.gate.reachability_timeout" "stage=acceptance-gate" \
                                     "target=${detail#timeout:}" "timeout_s=${ZBUILD_NEGCTL_TIMEOUT:-60}" ;;
                             harness:*)
@@ -404,7 +404,7 @@ acceptance_gate_run() {
     # offending SPEC ids + class.
     local failures_json="[]" disposition reason_msg=""
     # The diagnosis reaches the next prompts as this stage's numbered findings
-    # and `summary: true` output (ADR-055 §9, #2271).
+    # and `summary: true` output (ADR-067 §8, #2271).
     # SPEC-vocabulary → generic-field mapping stays HERE (ADR-021). verdict /
     # disposition / rc UNCHANGED.
     # #2161: two words, two fields. `disposition` is ADR-054's closed set —
@@ -450,7 +450,7 @@ acceptance_gate_run() {
             summary_lines=("$reason_msg")
         fi
     fi
-    # #2124: ADR-055 §9 — written on EVERY path. A block with no
+    # #2124: ADR-067 §8 — written on EVERY path. A block with no
     # SPEC ids yields no per-check line, and a `summary: true` output is not
     # cleared per iteration, so the previous iteration's file shipped as
     # this one's.

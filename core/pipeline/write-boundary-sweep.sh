@@ -2,7 +2,7 @@
 # core/pipeline/write-boundary-sweep.sh — the shared places a dispatch may have
 # written to: the watch list, the allow list, the sweep and the classifier
 # (ADR-058 C9, C12). Sourced by core/pipeline/write-boundary.sh only; a
-# companion file for the 500-line cap (ADR-076), not a separate mechanism.
+# companion file for the 500-line cap (ADR-065), not a separate mechanism.
 #
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail.
 
@@ -214,7 +214,7 @@ write_boundary_classify_v() {
     _wb_canon_v _cdc "$_cdir"
     local _cd="$_cand"; [[ -n "$_cdc" ]] && _cd="$_cdc/${_cand##*/}"
 
-    # 1. Check the outputs the stage's file declares (ADR-078).
+    # 1. Check the outputs the stage's file declares (ADR-054).
     if [[ -n "$_stf" && -f "$_stf" ]]; then
         local _art="${_sd}/artifacts"
         local _rp _res

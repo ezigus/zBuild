@@ -1,25 +1,25 @@
-# Files that were over 500 lines when ADR-076 came in, with their line count
-# then (`git grep -c ''`). This list only shrinks (ADR-076 §3):
+# Files that were over 500 lines when ADR-065 came in, with their line count
+# then (`git grep -c ''`). This list only shrinks (ADR-065 §6):
 #   - a listed file never grows past its count;
 #   - a change that edits one brings it under 500 and removes its entry;
 #   - nothing is ever added, and no count rises.
 # `own-lint`: a list another lint already shrinks; editing it does not have to
-# bring it under 500 (ADR-076 §4).
+# bring it under 500 (ADR-065 §6).
 924|config/test-determinism-baseline.txt|own-lint
-674|core/pipeline/verdict.sh
-1978|core/router/route.sh
-558|scripts/lib/artifact-render.sh
-1592|scripts/lib/cleanup.sh
-793|scripts/release.sh
-602|scripts/run-mutation.sh
-1272|scripts/zbuild
-707|tests/integration/core-pipeline-runner-test.sh
-581|tests/integration/core-plugin-registry-test.sh
-522|tests/integration/core-router-route-test.sh
+673|core/pipeline/verdict.sh
+1977|core/router/route.sh
+557|scripts/lib/artifact-render.sh
+1591|scripts/lib/cleanup.sh
+792|scripts/release.sh
+601|scripts/run-mutation.sh
+1271|scripts/zbuild
+706|tests/integration/core-pipeline-runner-test.sh
+580|tests/integration/core-plugin-registry-test.sh
+521|tests/integration/core-router-route-test.sh
 767|tests/unit/core-output-stage-io-test.sh
-588|tests/unit/core-pipeline-template-test.sh
+587|tests/unit/core-pipeline-template-test.sh
 528|tests/unit/doc-generate-test.sh
-772|tests/unit/map-strategy-test.sh
-523|tests/unit/persona-resolver-test.sh
-563|tests/unit/pr-delivery-v2-result-test.sh
-522|tests/unit/requires-core-resolution-test.sh
+771|tests/unit/map-strategy-test.sh
+522|tests/unit/persona-resolver-test.sh
+562|tests/unit/pr-delivery-v2-result-test.sh
+521|tests/unit/requires-core-resolution-test.sh

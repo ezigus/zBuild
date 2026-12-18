@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ╔═══════════════════════════════════════════════════════════════════════════╗
-# ║  zBuild artifact-render — registry-pattern markdown renderer (ADR-018)   ║
+# ║  zBuild artifact-render — registry-pattern markdown renderer (ADR-027)   ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 #
 # Provides a registry of artifact renderers so plugins/stages can declare a
@@ -496,7 +496,6 @@ render_review_md() {
     # _prose is empty so the pure-JSON happy path is byte-identical).
     _artifact_emit_llm_comment "$_prose"
 }
-
 
 # ═══════════════════════════════════════════════════════════════════════════
 # Built-in renderer: render_lens_md (Issue OUT / ADR-015)

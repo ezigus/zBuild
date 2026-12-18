@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # tests/integration/test-author-out-of-tries-goes-on-test.sh — a test-author
 # that runs out of tries does not stop the run: the round goes on with the
-# tests as they are, and the next round starts from design (#2491, ADR-013,
-# ADR-068 §3).
+# tests as they are, and the next round starts from design (#2491, ADR-027,
+# ADR-021 §2).
 #
 # Why: on #1805 run 42439063480 test-author spent its three tries on DSCMBR-1,
 # whose Given says the saved state records "in-progress" while the engine
@@ -11,7 +11,7 @@
 # never got the round that would let it.
 #
 # T1 [change] the shipped template: test-author out of tries does not end the
-#             run — #2640 (ADR-068 §3): build requires test-author, so that
+#             run — #2640 (ADR-021 §2): build requires test-author, so that
 #             round ends before build (and test), not after them
 # T2 [change] ...and round 2 starts from design: its finding names the design
 #             part (only design can rewrite the Given), and a member runs when

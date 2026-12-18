@@ -39,7 +39,7 @@ done
 [[ -n "$prompt" ]] || prompt="$(cat)"
 
 # #476: plan, review, security-lens now ALL run in JSON envelope mode
-# (ADR-018 Pattern 1 decision #8). Wrap every Pattern 1 response in the
+# (ADR-027 Pattern 1 decision #8). Wrap every Pattern 1 response in the
 # result envelope so the router's .result extraction finds the payload.
 # Build (Pattern 2) already wraps, since route_to_model_loop drives it.
 if grep -q "whether a finished CHANGE does what an ISSUE asked" <<< "$prompt"; then
@@ -218,7 +218,7 @@ chmod +x "$FIXTURE_BIN_DIR/rsync"
 
 # ── Write fixture template (Wave B full pipeline) ────────────────────────────
 # The runner resolves per-repo template overrides from $PWD/.zbuild/templates/<id>.yaml
-# (ADR-016; runner.sh passes $PWD). #1270: stage this fixture-specific template as
+# (ADR-027; runner.sh passes $PWD). #1270: stage this fixture-specific template as
 # a per-repo overlay in a private throwaway temp repo and run the runner with CWD
 # there — instead of writing into the tracked config/templates/ (which leaked the
 # fixture into the repo on an interrupted parity run). The repo is OUTSIDE
@@ -251,10 +251,10 @@ flow:
   - review_lenses
   - pr
 
-# A `flow:` override is a FULL replace (ADR-016 lock 1, template-resolver.sh):
+# A `flow:` override is a FULL replace (ADR-027 lock 1, template-resolver.sh):
 # nothing is inherited from simple.yaml, so every section this run needs is here
 # — simple.yaml's always-run stages. Each stage runs by its stage file
-# (ADR-078).
+# (ADR-054).
 always_run:
   - release
   - persist
@@ -361,7 +361,7 @@ export ZBUILD_REPO_ROOT="$MOCK_REPO"
 # reported `error` (summary_unavailable) and the run carried on regardless,
 # which is the defect #1798 fixes. One passing suite line, run-tests.sh's shape.
 export ZBUILD_TEST_CMD="printf 'unit: 1/1 passed\n'"
-# ADR-052 (#1640): same reasoning one step earlier. The engine acquires a per-run
+# ADR-059 (#1640): same reasoning one step earlier. The engine acquires a per-run
 # worktree before the first stage, and `git worktree add` cannot work against the
 # PATH shim above — it exits 0 without creating anything. This fixture asserts the
 # engine is environmentally agnostic, not that worktrees work, so opt out the way

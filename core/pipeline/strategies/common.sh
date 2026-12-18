@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/strategies/common.sh — shared helpers for strategy modules (issue #222)
-# ADR-009 (platform-aware modularity), ADR-011 (pluggable orch backend)
+# ADR-011 (platform-aware modularity), ADR-011 (pluggable orch backend)
 # Sourced library: inherits caller's pipefail; do not add set -euo pipefail here.
 
 [[ -n "${_ZBUILD_STRATEGY_COMMON_LOADED:-}" ]] && return 0
@@ -61,7 +61,7 @@ _strategy_orch_scratch_dir() {
 # Usage: _strategy_make_work_unit <plugin_dir> <stage> <state_file> [platform] [seq_label]
 #   platform   — the platform a fanout member builds for; its unit is
 #                <stage>.<platform> (#1706). A map member is a stage of its own
-#                (ADR-078) and runs as "generic", named by its stage.
+#                (ADR-054) and runs as "generic", named by its stage.
 #   seq_label  — the member's place in the run (<group cardinal>.<n>).
 _strategy_make_work_unit() {
     local plugin_dir="$1" stage="$2" state_file="$3" platform="${4:-generic}" seq_label="${5:-}"
@@ -94,7 +94,7 @@ _strategy_make_work_unit() {
     # ZBUILD_EVENTS_JSONL (inherited env var from runner).
     #
     # Issue #307: ZBUILD_PLATFORM carries the target project platform this work
-    # unit builds for — not the host OS. ADR-001's hook-context table lists the
+    # unit builds for — not the host OS. ADR-054's hook-context table lists the
     # older name ZBUILD_TARGET_PLATFORM for the same value. We export both so
     # plugins can rely on either; the canonical name is ZBUILD_PLATFORM.
     # #1706 (ADR-054 §3.1): a member over platforms is named <stage>.<platform>;
@@ -102,7 +102,7 @@ _strategy_make_work_unit() {
     local _map_env_lines=""
     [[ "$platform" != "generic" ]] && _map_env_lines="export ZBUILD_UNIT_ELEMENT='${platform}'"
     # The member's own place in the run (<group cardinal>.<n>), so its events
-    # open its own row on the status comment (ADR-064 §4).
+    # open its own row on the status comment (ADR-064 §3).
     [[ -n "$seq_label" ]] && _map_env_lines="${_map_env_lines:+${_map_env_lines}
 }export ZBUILD_STAGE_IO_SEQ_LABEL='${seq_label}'"
 

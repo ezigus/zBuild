@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/lib/stage-time-limit.sh — the whole-stage time limit (ADR-063, amended
+# scripts/lib/stage-time-limit.sh — the whole-stage time limit (ADR-021, amended
 # 2026-10-15). Read from the loaded template (_TPL_SOURCE_FILE, exported by
 # load_template), so every dispatch arm — the map arm's generated script
 # included — sees the same value.
@@ -26,7 +26,7 @@ template_stage_time_limit_v() {
     local -n _tstv="$1"
     template_stage_time_limits_load
     _tstv="${_ZB_STAGE_TL_MEMO["${_TPL_SOURCE_FILE:-}"$'\034'"$2"]:-}"
-    # A stage a map lists, with no limit of its own, has the map's (ADR-078).
+    # A stage a map lists, with no limit of its own, has the map's (ADR-054).
     local _tst_m="_TPL_MAP_OF_${2//-/_}"
     [[ -n "$_tstv" || -z "${!_tst_m:-}" ]] || _tstv="${_ZB_STAGE_TL_MEMO["${_TPL_SOURCE_FILE:-}"$'\034'"${!_tst_m}"]:-}"
     [[ "$_tstv" =~ ^[1-9][0-9]*$ ]] || _tstv=900
@@ -83,7 +83,7 @@ template_stage_time_limits_reload() {
 # stage_time_limit_marker_path <state_file> <stage> — the file the stage's
 # watchdog writes when it stops the stage at its limit (plugin_hook_call), and
 # beside it the stage's pid file. #2611: a map member's is its own, as it is a
-# stage of its own (ADR-078). _v <var> <state_file> <stage>: the same into <var>, no process.
+# stage of its own (ADR-054). _v <var> <state_file> <stage>: the same into <var>, no process.
 stage_time_limit_marker_path() {
     local _stlm; stage_time_limit_marker_path_v _stlm "$1" "$2"; printf '%s' "$_stlm"
 }

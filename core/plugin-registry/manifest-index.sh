@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # manifest-index.sh — one pass over every manifest under a plugins root (#2152,
-# ADR-065 §3/§4).
+# ADR-065 §5/§4).
 #
 # Before this file, every reader of manifest scalars forked once per manifest
 # per key: yaml_cache_prewarm ran 55 × 12 = 660 awks at every `source runner.sh`,
@@ -108,7 +108,7 @@ _ZBUILD_MIDX_AWK='
 # marker per manifest so a file with no matching key (an empty file never fires
 # FNR == 1) is still listed. Exactly one find and one awk. No memo — see
 # manifest_index_load.
-# A stages root (ADR-078) holds one <stage>.yaml per stage: every .yaml in it.
+# A stages root (ADR-054) holds one <stage>.yaml per stage: every .yaml in it.
 manifest_index_build() {
     local root="$1" f _mib_sr
     local -a files=()
@@ -209,13 +209,13 @@ manifest_index_flush() {
 
 # ─── _inputs_scan_manifests <plugins_root> ───────────────────────────────────
 # ONE pass over the plugin tree, building the id→manifest map a stage's runs:
-# is resolved against (ADR-078: there are no roles).
+# is resolved against (ADR-054: there are no roles).
 #
 # Why not just call resolve_stage_plugin per stage: it goes through
 # discover_plugins, which costs ~8s per call on this tree. The index needs a
 # manifest for EVERY stage in the flow, so a per-stage call would add ~2 minutes
 # to every dispatch. One find + one awk for the whole tree (#2152) is ~40ms.
-# #2152 (ADR-065 §3): every reader of these maps is a `$( )` — the fill has to
+# #2152 (ADR-065 §5): every reader of these maps is a `$( )` — the fill has to
 # happen in the PARENT shell, at the runner's prewarm seam, or it happens on
 # every call. Bare `declare -gA` (no `=()`): route.sh re-sources this file
 # lazily inside a function, and an initialiser there would wipe the fill.
@@ -260,7 +260,7 @@ _inputs_scan_manifests() {
     done
 }
 
-# ─── a stage's file, and the plugin it runs (ADR-078) ────────────────────────
+# ─── a stage's file, and the plugin it runs (ADR-054) ────────────────────────
 # A stage is its stage file, <stages root>/<stage>.yaml (config/stages/, or
 # ZBUILD_STAGES_ROOT): its id, prefix, records, outputs, results, persona, tier,
 # calls — and runs:, the plugin whose code it runs. A plugin is code: its

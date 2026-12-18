@@ -1,90 +1,65 @@
 # intake
 
-The intake plugin is the first stage of every pipeline run, capturing the goal, stripping synthesized context, and recording the starting pipeline state.
+Intake is the first planning stage of a zBuild run: it takes the goal or GitHub issue a person wrote and turns it into a numbered list of requirements, so every later stage works from the same plain statement of what is wanted.
 
-**Intake Stage**
+## How to use
 
-- **Kind:** `agent`
-- **Role:** `intake`
-- **Manifest:** `plugins/agent/intake/manifest.yaml`
+Intake runs as a stage in a template's `flow:`; you do not call it directly. Give the run a goal or an issue number:
 
-## Manifest
-
-```yaml
-id: intake
-name: Intake Stage
-kind: agent
-version: 0.1.0
-description: |
-  First stage of every pipeline run. Captures the goal, strips synthesized
-  pipeline context (sentinel-based sanitization), reads state/platforms.json
-  for platform-aware scope defaults, and writes state/scope-manifest.md +
-  state/intake.md. Phase 0.5 stub: no LLM call. Real planning prompt deferred.
-
-  Note on `requires.core: [redaction]`: declared because intake is a
-  `kind: agent` plugin and the deferred planning prompt will emit through
-  the chokepoint. Registry enforces this declaration on every `kind: agent`
-  plugin per ADR-004; do not remove it without also reclassifying the
-  plugin. Today intake produces the scope manifest that drives redaction
-  downstream but does not call `apply_scope_redaction` itself.
-
-hooks:
-  run: intake_run
-
-requires:
-  core:
-    - redaction
-    - event-bus
-    - state
-
-# ADR-020 inter-stage data contract: intake has no upstream stage; its only
-# input is the GitHub issue body fetched at runtime. The `gh_issue_body`
-# source id is on the external-sources allowlist (see ADR-020).
-inputs: []
-
-outputs:
-  - id: scope_manifest
-    path: ${state_dir}/scope-manifest.md
-    type: scope-manifest.md
-    required: true
-    # ADR-020 amendment (#507): primary output (non-JSON). Indicator falls
-    # back to rc-only — present == pass; absent (rc=0 anyway) == warn.
-    primary: true
-  - id: intake_goal
-    path: ${state_dir}/intake.md
-    type: intake.md
-    required: true
-  # ADR-020 / #663: side-channel outputs previously documented as
-  # "intentional side-effects". intake-baseline-ref.txt is written when
-  # the intake-baseline capture succeeds; intake-branch.txt is written
-  # when branch creation succeeds (opt-out via ZBUILD_INTAKE_SKIP_BRANCH;
-  # tests that aren't git repos disable it). Both are required:false
-  # so downstream consumers must fall back gracefully when absent
-  # (pr-open does this; see #484). primary:false — scope_manifest is the
-  # canonical primary artifact per #507.
-  - id: intake_baseline_ref
-    path: ${state_dir}/intake-baseline-ref.txt
-    type: text
-    primary: false
-    required: false
-  - id: intake_branch
-    path: ${state_dir}/intake-branch.txt
-    type: text
-    primary: false
-    required: false
-
-provides:
-  artifact_type: [scope-manifest.md, intake.md]
-  role: intake
-
-# ADR-047 §6: after this stage completes, the runner merges the operator's
-# --scope override (scope-override.md) into this stage's scope-manifest.md. The
-# runner keys on this capability flag, not the stage name (mechanics name no stage).
-capabilities:
-  merges_scope_override: true
-
-config:
-  tier_default: T1
+```bash
+zbuild run --issue 123
 ```
 
-_See [[Pipeline-and-Stages]] for how this plugin is dispatched, and [[Writing-Plugins]] for the contract._
+For an issue run, intake reads the issue text that the `hydrate` stage has already fetched, so `hydrate` must come earlier in the flow. For a goal run, set `ZBUILD_GOAL`:
+
+```bash
+ZBUILD_GOAL="add a --json flag to the status command" zbuild run
+```
+
+A model call writes the requirement list and a second call checks it. Where a part of the issue can be read two ways, intake records a question instead of guessing.
+
+## Reference
+
+| Field | Value |
+|---|---|
+| kind | agent |
+| version | 0.1.0 |
+| tier_default | not set in the manifest |
+
+**Inputs**
+
+- `ZBUILD_GOAL`: the goal text (optional when running an issue).
+- `ZBUILD_ISSUE`: the issue number (optional).
+- Hydrate's issue-text records, found by content among the earlier stages' outputs.
+- `platforms.json` in the state directory, written by platform detection before intake runs.
+
+**Outputs**
+
+- `intake-output.json` in the artifact directory: the stage result, written on every exit path.
+- `scope-manifest.md` and `intake.md` in the state directory.
+- The requirement list, kept as intake's records. Limits are counted and listed apart from requirements.
+- `intake-summary.md`: a pass summary listing each requirement by id with its words.
+
+**Outcomes**
+
+| Outcome | When |
+|---|---|
+| `pass` | The list was written and checked. |
+| `misconfigured` | No goal, an empty goal after sanitization, or no earlier stage read the issue. |
+| `broken` | The engine gave no state file, or a write failed. |
+
+A signal received before the result is written is recorded under its own outcome and the stage exits 1. A late signal after a pass leaves the result alone.
+
+## Advanced
+
+_Newcomers can skip this section._
+
+- Intake never asks GitHub for the issue. Hydrate reads it at the start of every run, refuses a closed issue, and fails closed when GitHub does not answer. If no stage read the issue, intake stops as `misconfigured`.
+- When a try ends before its check judged the list, intake keeps the last list's `input_fp`, `terms` and `issue_ids` in its result, so an unchanged issue still keeps its list next time. If the try already wrote to the records, the fingerprint is dropped, since it no longer describes them.
+- Intake's records are never started again (ADR-077 §1). A failed try leaves them for the next try; a failed write ends intake as `broken`.
+- Issue text reaches `jq` on stdin, not as an argument, so very large issues do not hit argument-size limits (#2592, ADR-054).
+- The result follows contract 3 (ADR-054): one `outcome` from the engine's closed list, a `reason`, and detail under `data`.
+- Limits versus requirements are counted apart (#2550, ADR-069 §2). The pass summary follows ADR-064 §3.
+- The prompt is composed and redacted by the engine's router, like every stage's, and the model is chosen from `config/models.json`; intake never names a model.
+
+_See docs/DOC-STYLE.md for the full prose standard._

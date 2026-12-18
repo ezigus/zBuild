@@ -101,12 +101,12 @@ _cycle_read_progress() {
 
 # ─── _cycle_commit_member (#2189) ────────────────────────────────────────────
 # The cycle member whose manifest declares capabilities.produces_commits — found
-# by declaration (ADR-047 §4), never by the stage name `build`. Empty if none.
+# by declaration (ADR-054 §2), never by the stage name `build`. Empty if none.
 _cycle_commit_member() {
     local _root="${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" _m _mf
     _manifest_graph_ensure_yaml_get 2>/dev/null || true
     for _m in "${_CYCLE_STAGES[@]}"; do
-        # A capability is the code's: the plugin the member's stage file names (ADR-078).
+        # A capability is the code's: the plugin the member's stage file names (ADR-054).
         zb_stage_plugin_dir_v _mf "$_m" "$_root" 2>/dev/null || continue
         if [[ "$(yaml_get "$_mf/manifest.yaml" "capabilities.produces_commits" 2>/dev/null || true)" == "true" ]]; then
             printf '%s' "$_m"; return 0
@@ -185,12 +185,12 @@ _cycle_stage_max_turns_v() {
 
 # ─── _cycle_apply_feedback <iter_next> <state_dir> ──────────────────────────
 # Before the next iteration: the targeted-test hand-offs for the test stage.
-# (Template feedback wires are retired, ADR-055 §4: every stage reads every
+# (Template feedback wires are retired, ADR-067 §1: every stage reads every
 # stage's latest output under Previous work.)
 _cycle_apply_feedback() {
     local state_dir="$2"   # $1 (the next iteration) is kept in the call shape
 
-    # ADR-034 / #846: wire targeted-test artifacts for the next iter's test stage.
+    # ADR-069 / #846: wire targeted-test artifacts for the next iter's test stage.
     # ZBUILD_TEST_RED_SET  → path to test-red-set.json from the just-completed run.
     # ZBUILD_TEST_CHANGED_FILES → comma-separated files_changed[] from build-output.json.
     # Both are exported (or unset when absent) so _test_run_inner on iter N+1 can

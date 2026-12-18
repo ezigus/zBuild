@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/design-check-every-part-test.sh — design's check judges every part
-# of the design against everything intake gave (#2567, ADR-073 §5).
+# of the design against everything intake gave (#2567, ADR-069 §3).
 #
 # Why: on #1764 run 44417314654 the check was shown the issue's TERMS ("The
 # engine calls its claim and release hooks through the plugin registry. The
@@ -30,7 +30,7 @@
 #             requirements are not asked again, though they and the issue's
 #             words are shown
 # E11 [change] a quote of a part is at least three of its words
-# P1 [change] (#2472, ADR-072 §3) a bad line costs only its own item: the good
+# P1 [change] (#2472, ADR-067 §6) a bad line costs only its own item: the good
 #             verdicts are kept though the check ends unusable, and the next try
 #             asks only for what is missing
 set -uo pipefail

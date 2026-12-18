@@ -57,7 +57,7 @@ Both checks run before any file is mutated (CHANGELOG, VERSION, tarball). `--for
 
 The `A.B.C.D` scheme above is the **default**, not the only option. zBuild's versioning is fully pluggable — you can replace it with any scheme (plain SemVer, calendar versioning, build numbers, `git describe`, etc.) without touching engine code.
 
-Versioning is an [ADR-011](https://github.com/ezigus/zBuild/blob/main/docs/adr/ADR-011-pluggable-backends.md) backend capability, selectable the same way as the `memory`, `orchestrator`, and `cache` backends:
+Versioning is an [ADR-011](https://github.com/ezigus/zBuild/blob/main/docs/adr/ADR-011-backends-and-platforms.md) backend capability, selectable the same way as the `memory`, `orchestrator`, and `cache` backends:
 
 - **Default backend:** `initiative-count` (the `A.B.C.D` scheme above)
 - **Custom backend:** ship a `versioning-backend` plugin and select it via:
@@ -65,7 +65,7 @@ Versioning is an [ADR-011](https://github.com/ezigus/zBuild/blob/main/docs/adr/A
   - `backends.versioning` in `.zbuild/config.yaml`
   - Precedence: env > config file > compiled-in default
 
-The engine calls `resolve_repo_version`, which dispatches to whichever strategy is selected. No scheme is hardcoded in core. See [ADR-048](https://github.com/ezigus/zBuild/blob/main/docs/adr/ADR-048-release-versioning-signing.md) for the full specification.
+The engine calls `resolve_repo_version`, which dispatches to whichever strategy is selected. No scheme is hardcoded in core. See [ADR-048](https://github.com/ezigus/zBuild/blob/main/docs/adr/ADR-048-releases.md) for the full specification.
 
 ## Advanced: version file details (newcomers can skip)
 

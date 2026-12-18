@@ -119,7 +119,7 @@ while IFS= read -r _ln; do
     grep -q '\$(runner_read_stage_' <<< "$_after" || _inshell=$((_inshell + 1))
 done < <(grep -n '^[[:space:]]*runner_read_stage_verdict_v ' "$RUNNER" | cut -d: -f1)
 done
-# (two blocks: the parallel group's third went with it, ADR-078 §6)
+# (two blocks: the parallel group's third went with it, ADR-021 §1)
 assert_eq "[R6] each of the two blocks reads the result once (blocks, primed, in its shell)" \
     "2 $(( _sites - _inshell )) $_inshell" "$_sites $_primed $_inshell"
 (( _inshell >= 1 )) && assert_pass "[R6] …and the dispatch blocks read in their shell ($_inshell)" \

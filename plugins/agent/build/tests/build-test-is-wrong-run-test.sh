@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plugins/agent/build/tests/build-test-is-wrong-run-test.sh — build's answer
-# that a test is wrong reaches the stage that owns the test (ADR-068 §6,
-# ADR-071 §1, amended 2026-10-31, #2441; #2677: build's answer to test-author's
+# that a test is wrong reaches the stage that owns the test (ADR-068 §4,
+# ADR-067 §1, amended 2026-10-31, #2441; #2677: build's answer to test-author's
 # finding, kept in build's records, re-pointed to the test).
 #
 # TW1 [change] in a build try, build answers test-author's finding not-mine,
@@ -29,7 +29,7 @@ ZBUILD_ISSUE="$(zb_test_issue)"; export ZBUILD_ISSUE
 
 # shellcheck source=../../../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 # shellcheck source=../../../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"

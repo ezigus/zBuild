@@ -7,7 +7,7 @@
 [[ -n "${_ZBUILD_TEST_RESULT_LOADED:-}" ]] && return 0
 _ZBUILD_TEST_RESULT_LOADED=1
 
-# ─── _test_framework_enabled (ADR-040 / #1133) ───────────────────────────────
+# ─── _test_framework_enabled (ADR-069 / #1133) ───────────────────────────────
 # The shared framework result (lint/coverage/mutation blocks) is OPT-IN so the
 # default test behavior stays byte-unchanged. It activates when
 # ZBUILD_FRAMEWORK_RESULT is truthy OR when any framework command is explicitly
@@ -47,7 +47,7 @@ _test_sanitize_bool() {
 # Maps (rc, verdict) → ADR-054 disposition token:
 #   pass|fail (test ran to completion)   → complete
 #   rc=130/137/143 (signal death)        → interrupted  (recoverable retry)
-#   rc=124 (timeout, ADR-054 §6 table)   → interrupted  (recoverable retry)
+#   rc=124 (timeout, ADR-054 §5 table)   → interrupted  (recoverable retry)
 #   everything else                      → broken
 # #1747: only a signalled death or a true timeout is recoverable. An rc=0 exit
 # with unrecognised output is a real config bug and stays `broken` — it falls
@@ -60,7 +60,7 @@ _test_disposition_from_rc() {
         pass|fail) printf 'complete'; return 0 ;;
     esac
     # verdict=error — distinguish signal deaths and timeouts (interrupted) from
-    # config bugs (broken). ADR-054 §6: 124 is the timeout row; the router
+    # config bugs (broken). ADR-054 §5: 124 is the timeout row; the router
     # absorbs it today, so this arm is contract conformance, not a live path.
     case "$rc" in
         124|130|137|143) printf 'interrupted'; return 0 ;;
@@ -123,7 +123,7 @@ _test_write_result() {
     local diff_applied="$8"
     local test_cmd="$9"
     local reason="${10:-}"
-    # ADR-034 / #846: run_mode field (full|targeted|targeted+full). Defaults to "full" so
+    # ADR-069 / #846: run_mode field (full|targeted|targeted+full). Defaults to "full" so
     # callers that do not pass the arg (e.g. the missing-diff guard path) get
     # the safe default that does not suppress cycle convergence.
     local run_mode="${11:-full}"
@@ -137,7 +137,7 @@ _test_write_result() {
     # → field omitted, so a consumer (objective gate) that requires a matching
     # tree_sha fails closed and re-runs. Never written for targeted runs.
     local tree_sha="${13:-}"
-    # ADR-040 / #1133: optional pre-rendered framework-result blocks. Each is a
+    # ADR-069 / #1133: optional pre-rendered framework-result blocks. Each is a
     # JSON object string or "" — empty → field omitted (mirrors timing's
     # omit-when-empty contract) so the default test path stays byte-unchanged.
     # A malformed value is dropped by the jq fromjson guard below — never crashes.
@@ -163,7 +163,7 @@ _test_write_result() {
     # file (lib/records.sh, written once the run's own checks are in); the
     # result keeps the raw failures (data.failures) and no findings list.
 
-    # #2366 (ADR-054 §6): one outcome — pass/fail when the suite ran to the end,
+    # #2366 (ADR-054 §5): one outcome — pass/fail when the suite ran to the end,
     # otherwise how the stage stopped (the disposition word).
     local outcome="$verdict"
     case "$verdict" in pass|fail) ;; *) outcome="$disposition" ;; esac
@@ -187,7 +187,7 @@ _test_write_result() {
                                        "$exit_code_json")"
     fi
 
-    # #2754 (ADR-054 §6): every detail of the run under data, in test's one
+    # #2754 (ADR-054 §5): every detail of the run under data, in test's one
     # output file — its verdict first, its records kept after it. The run's
     # output is already held in a bash variable; jq builds the data once.
     local _tw_data="" _jq_rc=0

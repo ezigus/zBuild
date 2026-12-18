@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: core/router/route.sh::route_to_model_loop — ADR-018 Pattern 2 (#467)
+# Tests: core/router/route.sh::route_to_model_loop — ADR-027 Pattern 2 (#467)
 # Verifies: LOOP_COMPLETE termination, one call per try (#2439: no call cap, no
 #           second call), claude-rc!=0 handling, DONE-sentinel parsing edge cases.
 set -euo pipefail
@@ -12,7 +12,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "core/router/route_to_model_loop — unit (ADR-018 Pattern 2, #467)"
+print_test_header "core/router/route_to_model_loop — unit (ADR-027 Pattern 2, #467)"
 setup_test_env "route-loop-unit"
 
 export ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
@@ -347,7 +347,7 @@ route_to_model_loop "T2" "$PROMPT_FILE" "$REPOMTPC" --max-turns-per-call -1 >/de
 set -e
 assert_exit_code "--max-turns-per-call -1 → rc=2 (negatives)" "2" "$mtpc_neg_rc"
 
-# #2584 (ADR-018): one record of the call's limits. A per-call turn limit is
+# #2584 (ADR-027): one record of the call's limits. A per-call turn limit is
 # set in it before the prompt is composed (zb_call_limits_turns_override); the
 # loop asked for another one than the record's is refused, so the call never
 # runs under a limit its prompt does not state.

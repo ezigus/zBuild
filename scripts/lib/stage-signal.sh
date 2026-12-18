@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/stage-signal.sh — how a stage records being stopped by a signal
-# (#2225 §2, ADR-054 §6a).
+# (#2225 §2, ADR-021 §4).
 #
 # One word for it, chosen here: `interrupted` (reason `signal_interrupt`) — an
 # outside signal stopped the stage, and the engine retries. Plugins used to pick

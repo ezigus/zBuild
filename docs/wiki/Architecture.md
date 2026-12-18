@@ -58,12 +58,12 @@ This section is for contributors and operators who need to understand or modify 
 - **[[mechanics/event-bus]]** — all engine activity is recorded as events in a JSONL file. Plugins emit events; the engine reacts to them. Every `pipeline.*`, `stage.*`, `plugin.*`, `model.*`, `cycle.*`, and `redaction.*` event is here.
 - **[[mechanics/redaction-chokepoint]]** — all text sent to a model passes through a single chokepoint that applies scope redaction (ADR-004). A plugin that calls a model directly is a contract violation.
 - **[[mechanics/router-models-as-data|router]]** — model selection is data, not code. The router reads `config/models.json` and selects a model by tier (T0–T4). Code never references model names. (ADR-003.)
-- **[[mechanics/state-and-resume]]** — run state is written atomically per stage. A `latest` symlink always points at the newest run. Interrupted runs are resumable from the last completed stage. (ADR-006.)
-- **Scope + locks** — scope governance (ADR-030) controls which files a plugin may touch. The locked-state guard (SPEC-G) prevents two live runs from overwriting each other's state.
+- **[[mechanics/state-and-resume]]** — run state is written atomically per stage. A `latest` symlink always points at the newest run. Interrupted runs are resumable from the last completed stage. (ADR-021.)
+- **Scope + locks** — scope governance (ADR-069) controls which files a plugin may touch. The locked-state guard (SPEC-G) prevents two live runs from overwriting each other's state.
 
 ### Plugin resolution
 
-Templates name **stages**. Each stage's file (`config/stages/<stage>.yaml`) names the plugin it runs (`runs:`), so you can swap a stage's code by editing its stage file, not the template; two stages may run one plugin (ADR-078).
+Templates name **stages**. Each stage's file (`config/stages/<stage>.yaml`) names the plugin it runs (`runs:`), so you can swap a stage's code by editing its stage file, not the template; two stages may run one plugin (ADR-054).
 
 ### Gates and convergence
 
@@ -77,14 +77,14 @@ User-relevant ADRs:
 
 | ADR | Topic |
 |---|---|
-| ADR-001 | Plugin contract |
+| ADR-054 | Plugin contract |
 | ADR-003 | Models as data |
 | ADR-004 | Redaction chokepoint |
 | ADR-005 | Claim coordinator |
-| ADR-006 | Resume / atomic state |
-| ADR-009 | Platform support |
-| ADR-016, ADR-032 | Per-repo overrides |
+| ADR-021 | Resume / atomic state |
+| ADR-011 | Platform support |
+| ADR-027, ADR-067 | Per-repo overrides |
 | ADR-023 | Install isolation |
-| ADR-030 | Scope governance |
-| ADR-040, ADR-045 | Gates and route-back |
-| ADR-047 | Stage-agnostic mechanics |
+| ADR-069 | Scope governance |
+| ADR-069, ADR-021 | Gates and route-back |
+| ADR-054 | Stage-agnostic mechanics |

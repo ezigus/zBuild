@@ -20,7 +20,7 @@ declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../
 # shellcheck source=../../../../scripts/lib/record-takes.sh
 declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
 
-# _rl_stage_file_v <var> <lens> — the lens stage's file (ADR-078): the stage
+# _rl_stage_file_v <var> <lens> — the lens stage's file (ADR-054): the stage
 # being run's, else the lens's own, lens-<lens>.yaml (a lens run by hand).
 _rl_stage_file_v() {
     local -n _rlsf="$1"
@@ -41,7 +41,7 @@ _rl_prefix_v() {
 }
 
 # _rl_by_v <var> <lens> — the id of the lens stage being run, which its records
-# are by: its stage file's id; empty with no stage file (ADR-078, audit C9).
+# are by: its stage file's id; empty with no stage file (ADR-054, audit C9).
 _rl_by_v() {
     local -n _rlb="$1"; local _rlb_f _rlb_l
     _rlb=""
@@ -146,7 +146,7 @@ _rl_hold() {
         | holdout([([.quotes[] | "\(.t)\u001f\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' - ${_rf[@]+"${_rf[@]}"} <<< "$1" 2>/dev/null)" || { zb_stage_records_bad ${_rf[@]+"${_rf[@]}"} && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
     _zb_rec_hold_split "$out"
     # Every quote is checked: in the file now, in it before the change (a line
-    # the change removed), or in the change's patch (#2507, ADR-072 §7). One
+    # the change removed), or in the change's patch (#2507, ADR-067 §7). One
     # that is not there is a soft problem (asked again once) and marks its
     # finding unchecked, so a reply still wrong keeps the rest.
     local unc="" tk=""
@@ -273,7 +273,7 @@ _rl_quote_whole() {
 # on intake, and the engine stops the run, not the lens (audit C3); fail when a finding could not be checked (its quote; when the
 # template lists any fail_on, #2598 R2), when a finding the change introduced is
 # at a fail_on severity, or a suspicion is raised this round (it sends the
-# change round once, ADR-038 #2630); pass otherwise. A question fails nothing;
+# change round once, ADR-069 #2630); pass otherwise. A question fails nothing;
 # an unchecked finding, until the check judges it (audit D7).
 # shellcheck disable=SC2016
 _RL_OUTCOME_JQ='def rl_outcome($on; $now):

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/lib/manifest-graph.sh — ADR-020 shared manifest graph parser (issue #496).
+# scripts/lib/manifest-graph.sh — ADR-077 shared manifest graph parser (issue #496).
 #
 # Single parser used by BOTH:
 #   - core/pipeline/contract-validator.sh — runtime pre-flight check
@@ -39,14 +39,14 @@ else
     _ZBUILD_MGRAPH_ROOT="$(cd "$_ZBUILD_MGRAPH_DIR/../.." && pwd)"
 fi
 
-# ─── ADR-020 closed templating var set (decision #5) ──────────────────────────
-# `cycle_feedback_dir` is retired (ADR-068 §8): the engine writes no feedback
+# ─── ADR-077 closed templating var set (decision #5) ──────────────────────────
+# `cycle_feedback_dir` is retired (ADR-067 §1): the engine writes no feedback
 # copy, so there is nothing for it to name.
 manifest_graph_canonical_vars() {
     echo "state_dir artifact_dir stage_io_dir run_id"
 }
 
-# ─── ADR-020 amendment (#511): cycle_feedback as input source ────────────────
+# ─── ADR-077 amendment (#511): cycle_feedback as input source ────────────────
 # Returns 0 if source value is the cycle-feedback discriminator.
 manifest_graph_is_cycle_feedback_source() {
     [[ "${1:-}" == "cycle_feedback" ]]
@@ -220,7 +220,7 @@ manifest_graph_output_format_v() { _mgraph_output_field_v "$1" "${2-}" "${3-}" f
 # ─── manifest_graph_output_summary <manifest> <output_id> ────────────────────
 # Returns 'true' if the output entry is marked `summary: true` (#1976) — the ONE
 # output a stage offers downstream as ambient prompt context. Distinct from
-# `inputs:`, which stay required, resolved and programmatic (ADR-055 amendment).
+# `inputs:`, which stay required, resolved and programmatic (ADR-067 amendment).
 manifest_graph_output_summary() { _mgraph_output_bool "${1-}" "${2-}" summary; }
 manifest_graph_output_summary_v() { _mgraph_output_field_v "$1" "${2-}" "${3-}" summary; }
 
@@ -235,7 +235,7 @@ manifest_graph_formats_v() { local -n _mgfv="$1"; _mgfv="$_MGRAPH_FORMATS"; }
 # Echoes the FIRST outputs[] row marked `primary: true` in the same
 # pipe-delimited shape as manifest_graph_get_outputs:
 #   id|type|source|required|path
-# Empty stdout (rc 1) if no row is marked primary. ADR-020 amendment (#507)
+# Empty stdout (rc 1) if no row is marked primary. ADR-077 amendment (#507)
 # requires exactly-one primary per manifest; the lint asserts the constraint.
 manifest_graph_primary_output() {
     local manifest="$1"
@@ -346,7 +346,7 @@ manifest_graph_collect() {
     fi
     # One awk reads every manifest's first `id:` line, cleaned as
     # manifest_graph_get_stage_id cleans it, and names the first file in find
-    # order whose id matches (ADR-065 §4: one pass, not one per manifest).
+    # order whose id matches (ADR-065 §5: one pass, not one per manifest).
     local -a files=()
     while IFS= read -r -d '' m; do files+=("$m"); done \
         < <(find "$plugins_root" -name manifest.yaml -not -path '*/tests/*' -print0 2>/dev/null)
@@ -382,7 +382,7 @@ _manifest_graph_ensure_yaml_get() {
 }
 
 # ─── manifest_graph_resolve_member <plugins_root> <member> ─────────────────────
-# A loop or map member's stage file (ADR-078) — what the cycle engine's
+# A loop or map member's stage file (ADR-054) — what the cycle engine's
 # member-disposition contract reads (ADR-021). Echoes its path; rc 1 when the
 # member has none (a loop or a map is no stage).
 manifest_graph_resolve_member() {

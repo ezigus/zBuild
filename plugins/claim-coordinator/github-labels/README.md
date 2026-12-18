@@ -2,7 +2,7 @@
 
 **Plugin id:** `claim-coordinator-github-labels`
 **Kind:** `claim-coordinator`
-**ADR:** [ADR-005 — Claim Coordinator](../../../docs/adr/ADR-005-claim-coordinator.md)
+**ADR:** [ADR-005 — Claim Coordinator](../../../docs/adr/ADR-005-claims.md)
 
 ## Purpose
 
@@ -25,7 +25,7 @@ The default cross-machine claim. The engine calls this plugin's `claim` hook bef
 - **Clearing a claim by hand.** Removing the `zbuild:claimed` label clears it. Until #2533, that is the only way to clear the claim of a run that crashed before its exit path — or of a cancelled GitHub Actions job: the cancel sends INT, then TERM, then KILL a few seconds later, and the KILL can land while the exit path is still running the always-run stages and persist, which come before the release.
 - **The holder named on a refusal** is from the newest trusted run-status comment that names one. A finished run's comment names none, so the holder is a run still going, or one that died without finishing; a newer comment that names none (a refused run's) does not hide it. With no such comment (the holder posts none: `ZBUILD_STATUS_COMMENT=0`), the refusal says the holder is unknown.
 
-## Two runs claiming at the same moment (ADR-005 §5)
+## Two runs claiming at the same moment (ADR-005 §4)
 
 GitHub's label add does not check whether the label is already there, so two runs that read "no label" at the same moment both add it. After adding it, a claim posts its holder record, a comment `concurrent claim by \`<holder>\``, and reads every record back once. The record GitHub timed first (then the lower id) wins; only records from the last `ZBUILD_CLAIM_RACE_WINDOW_S` seconds before this run's count. The loser keeps the label, which the winner holds, rewrites its record to `not started — concurrent claim: \`<winner>\` was first` and answers `race_lost: true`. The winner's release removes its record with the label.
 
@@ -40,6 +40,6 @@ GitHub's label add does not check whether the label is already there, so two run
 | `ZBUILD_CLAIM_FLOCK_TIMEOUT_SEC` | `5` | flock wait for the local-fs store |
 | `ZBUILD_CLAIM_MACHINE_ID` | `${HOSTNAME}` | The machine named in a local run's holder (engine side, `core/claim/claim.sh`) |
 | `ZBUILD_STATUS_COMMENT_GH_TIMEOUT` | `30` | Seconds a `gh` call may take |
-| `ZBUILD_CLAIM_RACE_WINDOW_S` | `120` | Seconds before this run's holder record in which another run's record still counts (ADR-005 §5) |
+| `ZBUILD_CLAIM_RACE_WINDOW_S` | `120` | Seconds before this run's holder record in which another run's record still counts (ADR-005 §4) |
 
 The test harness (`setup_test_env`) sets `NO_GITHUB=true` and the local-fs store, so a test never claims on GitHub.

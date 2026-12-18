@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/lens-task-test.sh — each lens has its own job, kept by the
 # review-lens stage; the persona it runs as is only who does it (#2548,
-# ADR-038 amended 2026-11-15, ADR-051 §9).
+# ADR-069 amended 2026-11-15, ADR-054 §8).
 #
 # Why: the job of every lens sat in its persona's perspective ("Examine the
 # change …", severity examples), so a persona could not be used for any other
@@ -18,7 +18,7 @@
 # L4 [change] the correctness lens runs as the developer (#2630: it judges
 #             logic), the tests lens as test-strategist and the scope lens as
 #             product-owner — personas that are roles, not lens jobs
-# L6 [change] (#2567, ADR-038) a lens is told that work the issue or the design
+# L6 [change] (#2567, ADR-069) a lens is told that work the issue or the design
 #             asks this change to do, which it does not do, is the change's:
 #             introduced true, though the old code behaves the same
 # L7 [change] (#2567 review) a lens is shown the design steps build answered
@@ -49,7 +49,7 @@ _lacks() {  # <label> <text> <must-not-hold>
     if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it holds: $3"; else assert_pass "$1"; fi
 }
 # The lenses a template runs: the lens each stage its review_lenses map lists
-# names, in that stage's file (ADR-078: a map lists stages; a stage file says
+# names, in that stage's file (ADR-054: a map lists stages; a stage file says
 # which lens it is).
 _tpl_lens_stages() {
     awk '/^review_lenses:/ { g = 1; next } g && /^[^[:space:]#]/ { g = 0 }
@@ -185,7 +185,7 @@ L7A="$TEST_TEMP_DIR/l7/artifacts"; mkdir -p "$L7A"
 (
     # shellcheck source=../lib/design-records-fixture.sh
     source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
-    export ZBUILD_CURRENT_STAGE=build; unset ZBUILD_STAGE_FILE   # as build runs (ADR-078)
+    export ZBUILD_CURRENT_STAGE=build; unset ZBUILD_STAGE_FILE   # as build runs (ADR-054)
     # shellcheck source=../../plugins/agent/build/plugin.sh
     source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
     export ZBUILD_RUN_ID=l7 ZBUILD_STAGE_TRY=1

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unit: load_prompt_override (ADR-032, #854). Reads a per-repo override file
+# Unit: load_prompt_override (ADR-067, #854). Reads a per-repo override file
 # under <repo>/.zbuild/prompts/<stage>-overrides.md, fail-open, path-contained.
 set -uo pipefail
 

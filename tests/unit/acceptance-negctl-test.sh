@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: ADR-036 (#922) — Level-2 baseline negative-control.
+# Tests: ADR-069 (#922) — Level-2 baseline negative-control.
 # Builds a temp git repo whose default branch (main) is the baseline (no impl)
 # and whose HEAD (feature) adds the implementation + [SPEC-n]-tagged tests, then
 # asserts acceptance_negctl_check distinguishes load-bearing from tautological.
@@ -112,7 +112,7 @@ assert_eq "[SPEC-2] NC-E: skip is not a failure (rc=0)" "0" "$RC2"
 # requirement is not run at all: tests/unit/acceptance-negctl-status-test.sh.
 
 # ── NC-G: a test that outlives ZBUILD_NEGCTL_TIMEOUT → INFRA, not a violation ──
-# (ADR-036 #1188) A timeout on either run must classify as negctl_error:timeout,
+# (ADR-069 #1188) A timeout on either run must classify as negctl_error:timeout,
 # NEVER as not_passing_at_head — and it must not spuriously satisfy the control.
 if command -v timeout >/dev/null 2>&1; then
     REPO4="$(setup_git_temp_repo negctl-repo4)"
@@ -319,7 +319,7 @@ assert_eq "[SPEC-3] mixed diff runs full negctl → NEGCTL PASS DSSPEC-1" \
     "NEGCTL PASS DSSPEC-1" "$(grep 'SPEC-1' <<<"$OUT_L")"
 
 # ── NC-M: [SPEC-1][SPEC-2] a SPEC's candidates are the files holding its tag ─────
-# #2508 (ADR-069 §11): design names no files; negctl runs, for each SPEC, only
+# #2508 (ADR-069 §3): design names no files; negctl runs, for each SPEC, only
 # the test-folder files that hold its tag (#1480: never a sibling's). SPEC-1's
 # tag is in a load-bearing file; SPEC-2's only in a tautological one. SPEC-2
 # must NOT be able to "ride" SPEC-1's passing control.
@@ -386,7 +386,7 @@ assert_eq "NC-N: _negctl_run scrubs inherited ZBUILD_STAGE_IO_* (probe sees none
     "0" "$RC_N"
 
 # (NC-O … NC-V — the exit codes and signals a TESTFILE can end with — are in
-#  acceptance-negctl-signals-test.sh, split to keep each file under 500 lines, ADR-076.)
+#  acceptance-negctl-signals-test.sh, split to keep each file under 500 lines, ADR-065.)
 
 cleanup_test_env
 print_test_results  # exits with $FAIL

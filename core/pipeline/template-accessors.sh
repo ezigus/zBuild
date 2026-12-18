@@ -44,7 +44,7 @@ template_stage_io_redact() {
     echo "${!var:-}"
 }
 
-# ADR-017 (#455): per-stage router.timeout_s (empty when unset → caller default 300).
+# ADR-003 (#455): per-stage router.timeout_s (empty when unset → caller default 300).
 # Consumer chokepoint: _route_resolve_timeout in core/router/route.sh applies
 # the precedence rule (per-stage > env > compile-time default).
 template_stage_router_timeout() {
@@ -54,7 +54,7 @@ template_stage_router_timeout() {
     echo "${!var:-}"
 }
 
-# ADR-018 (#466): per-stage router.max_turns (empty when unset → caller default 25).
+# ADR-027 (#466): per-stage router.max_turns (empty when unset → caller default 25).
 # Consumer chokepoint: _route_resolve_max_turns in core/router/route.sh applies
 # the precedence rule (per-stage > env > compile-time default).
 template_stage_router_max_turns() {
@@ -64,7 +64,7 @@ template_stage_router_max_turns() {
     echo "${!var:-}"
 }
 
-# ADR-013 (CQ-3 / issue #863): per-stage blocking attribute (true/empty).
+# ADR-027 (CQ-3 / issue #863): per-stage blocking attribute (true/empty).
 # Returns "true" when the stage is declared blocking, "false" when it is declared
 # advisory (#1798: a leaf's failing verdict then does not end the run), empty
 # when the template says nothing.
@@ -75,13 +75,13 @@ template_stage_blocking() {
     echo "${!var:-}"
 }
 
-# #2611 (ADR-068 §3): the earlier stages <stage> requires passed, space-separated.
+# #2611 (ADR-021 §2): the earlier stages <stage> requires passed, space-separated.
 template_stage_requires() {
     local var="_TPL_STAGE_REQUIRES_${1//-/_}"
     echo "${!var:-}"
 }
 
-# ADR-037 §4: resolved merge_policy for the loaded template.
+# ADR-069 §9: resolved merge_policy for the loaded template.
 # Returns one of: auto_unless_flagged | auto | manual
 template_merge_policy() {
     echo "${_TPL_MERGE_POLICY:-auto_unless_flagged}"
@@ -93,7 +93,7 @@ template_branch() {
     echo "${_TPL_BRANCH:-$d}"
 }
 
-# ADR-036 #1188: per-stage `negctl_timeout_s:` knob (mechanical acceptance-gate).
+# ADR-069 #1188: per-stage `negctl_timeout_s:` knob (mechanical acceptance-gate).
 # Read lazily from the loaded template source so it needs no row-shape change.
 # Empty when unset → the acceptance-gate plugin applies its 60s default. Matches
 # a scalar `negctl_timeout_s:` line directly under the `<stage_id>:` section of a
@@ -119,7 +119,7 @@ template_stage_negctl_timeout() {
     ' "${_TPL_SOURCE_FILE}" 2>/dev/null
 }
 
-# ADR-017 §8 (#1252): per-stage `router.tier` OVERRIDE — pins a tier ORDINAL
+# ADR-003 §5 (#1252): per-stage `router.tier` OVERRIDE — pins a tier ORDINAL
 # (T0-T4, ADR-003; never a model name) for one stage. Read LAZILY from the loaded
 # template source (like template_stage_negctl_timeout), so it needs NO row-shape /
 # parser-array change. Feeds resolve_tier BETWEEN the env override and the
@@ -175,7 +175,7 @@ template_stage_router_tier() {
     return 0
 }
 
-# ADR-051 §4 (#1305): per-stage `persona:` binding — read LAZILY from
+# ADR-054 §8 (#1305): per-stage `persona:` binding — read LAZILY from
 # _TPL_SOURCE_FILE. Mirrors template_stage_router_tier but reads the `persona:`
 # scalar directly under the stage block (not nested under `router:`). Supports
 # all three template shapes (top-level section, inline list item, stage_definitions
@@ -208,7 +208,7 @@ template_stage_router_persona() {
     ' "${_TPL_SOURCE_FILE}" 2>/dev/null
 }
 
-# ADR-051 §4 (#1305): top-level `config.persona` — global template default
+# ADR-054 §8 (#1305): top-level `config.persona` — global template default
 # persona id. Read LAZILY from _TPL_SOURCE_FILE. Returns empty when unset.
 # ADR-023 / #888: top-level `config.worktree_root` — where per-run worktrees live.
 # Same shape as template_config_persona; env ZBUILD_WORKTREE_ROOT overrides it.
@@ -238,7 +238,7 @@ template_config_persona() {
     ' "${_TPL_SOURCE_FILE}" 2>/dev/null
 }
 
-# ADR-054 §11 (#1944): top-level run wall-clock limit. Reads `max_run_s:` from
+# ADR-021 §5 (#1944): top-level run wall-clock limit. Reads `max_run_s:` from
 # the loaded template source file. Returns empty when the key is absent so the
 # caller can detect no-override. Follows the same pattern as other scalar knobs
 # (template_stage_negctl_timeout) that read lazily from _TPL_SOURCE_FILE.
@@ -253,7 +253,7 @@ template_max_run_s() {
     ' "${_TPL_SOURCE_FILE}" 2>/dev/null
 }
 
-# _tpl_map_stage_settings — ADR-078: a map is a mechanism; what the template sets on it (fail_on, its
+# _tpl_map_stage_settings — ADR-054: a map is a mechanism; what the template sets on it (fail_on, its
 # router, io) is what it sets on each stage it lists. _TPL_MAP_OF_<stage>
 # names the map (its time limit, too).
 _tpl_map_stage_settings() {

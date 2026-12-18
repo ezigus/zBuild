@@ -4,7 +4,7 @@
 #
 # Root cause: the in-pipeline `test` stage spawns the suite in a fresh-user
 # shell (scripts/lib/env-scrub.sh) that scrubs the whole ZBUILD_* / _TPL_*
-# namespace but PRESERVES HOME (ADR-024). A nested `runner.sh` inside that
+# namespace but PRESERVES HOME (ADR-058). A nested `runner.sh` inside that
 # suite therefore re-roots to the DEFAULT $HOME/.zbuild/state under the REAL
 # home and clobbers the parent's shared artifacts — the `latest` symlink
 # repoint and the --no-resume global event clear.
@@ -92,7 +92,7 @@ run_nested() {
     local run_id="$1"; shift
     set +e
     # #1270: CWD = overlay repo so the resolver finds the fixture.
-    zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
+    zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
     ( cd "$OVERLAY_REPO" && env -u ZBUILD_STATE_DIR -u ZBUILD_EVENTS_DIR -u ZBUILD_EVENTS_JSONL \
         -u ZBUILD_STATE_FILE  \
         ZBUILD_STATE_ROOT="$FENCE" \
@@ -185,7 +185,7 @@ E_REPO="$(setup_git_temp_repo tpl-overlay-repo-e)"
 install_template_overlay "$E_REPO" runner-state-dir-minimal
 set +e
 # #1270: CWD = overlay repo so the resolver finds the fixture.
-zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-054)
 ( cd "$E_REPO" && env -u ZBUILD_STATE_DIR -u ZBUILD_EVENTS_DIR -u ZBUILD_EVENTS_JSONL \
     -u ZBUILD_STATE_FILE  -u ZBUILD_STATE_ROOT \
     ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" \
@@ -230,7 +230,7 @@ fi
 # runner must therefore land under that fence — NOT the real parent tree.
 # Assert the parent's latest + state + events are unchanged after the stage.
 # shellcheck source=../../plugins/tool/test/plugin.sh
-export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 
 # Isolate the stage's own event bus / artifacts away from the parent tree.

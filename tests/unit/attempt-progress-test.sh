@@ -8,7 +8,7 @@
 # describes that attempt. #1844 run 36969128968: build attempt 1 committed its
 # work and timed out; attempts 2 and 3 changed nothing (diff.patch "unchanged")
 # but rewrote their reports, so each counted as progress — ~60 more minutes of
-# model calls before the cycle moved on. #2439 (ADR-054 §6a, amended
+# model calls before the cycle moved on. #2439 (ADR-021 §4, amended
 # 2026-10-31): one rule for every stage — the code AND the declared outputs
 # count; only the narrative summary does not. A try is now one model call and
 # the template's retry: bounds the tries.
@@ -32,7 +32,7 @@
 # P13 [change] a repository-writing stage: its tracked files and its records
 #             count — its notes, its diff.patch-like reports and new findings
 #             in its result, with neither changed, are no progress (#2586)
-# P14 [change] (ADR-078 §2) whether a stage writes the repository is its
+# P14 [change] (ADR-054 §2) whether a stage writes the repository is its
 #             plugin's code: read from the plugin's manifest, never its stage file
 # P10 [change] (audit C2, ADR-077) a try whose records changed — a finding
 #             raised, a record moved, an answer to another's record, all in its
@@ -173,7 +173,7 @@ assert_eq "[P13] ...a change to its files → progress" "yes" "$(_progress build
 B2="$TEST_TEMP_DIR/plugins2/build"; mkdir -p "$B2"
 # #2754: its verdict and records are its one output file.
 sed -e 's#build-output.json"#build-output.json"\n    type: stage-output.json@1#' "$B/manifest.yaml" > "$B2/manifest.yaml"
-# As build's stage: its prefix and the kinds it keeps (ADR-078: in its stage file).
+# As build's stage: its prefix and the kinds it keeps (ADR-054: in its stage file).
 printf 'id_prefix: BU\nrecords:\n  creates: [finding, change]\n' >> "$B2/manifest.yaml"
 zb_test_stage_of "$B2/manifest.yaml"
 # The archive keeps the last stage file's reading (stage files do not change
@@ -205,7 +205,7 @@ assert_eq "[P16] no file, then its verdict alone (a try cut off that changed not
 _attempt "$B2" build 'stage_result_write "$ART/build-output.json" timed_out "cut off again" "{\"k\":1,\"by\":\"x\",\"next\":1}" >/dev/null'
 assert_eq "[P16] ...its verdict alone again, its data holding by and next keys → no progress" "no" "$(_progress build)"
 
-print_test_section "P14: writes_repository is the plugin's (ADR-078 §2)"
+print_test_section "P14: writes_repository is the plugin's (ADR-054 §2)"
 W="$TEST_TEMP_DIR/plugins/writer"; mkdir -p "$W"
 printf 'id: writer\nkind: agent\ncapabilities:\n  writes_repository: true\n' > "$W/manifest.yaml"
 mkdir -p "$ZBUILD_STAGES_ROOT"

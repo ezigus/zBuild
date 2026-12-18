@@ -268,7 +268,7 @@ _artifact_persist_snapshot() {
     # #1921: "amend" replaces the branch tip instead of committing on top of it.
     # persist must snapshot twice — the first snapshot cannot contain the result
     # file that describes it — and a second commit whose only delta is a status
-    # file is the commit spam ADR-050 §4 rules out. Callers pass this ONLY when
+    # file is the commit spam ADR-021 §7 rules out. Callers pass this ONLY when
     # they created the current tip themselves this invocation; amending a tip
     # written by someone else would discard a legitimate boundary snapshot.
     local mode="${4:-}"
@@ -442,7 +442,7 @@ _artifact_persist_snapshot() {
     return 0
 }
 
-# _artifact_persist_keep_saved <state_dir> — #2677 (ADR-077 §9, decided with
+# _artifact_persist_keep_saved <state_dir> — #2677 (ADR-067 §4, decided with
 # the user 2026-12-04): once the branch holds the outputs, each records file
 # (<stage>-output.json, #2754) is kept as it was saved in <state_dir>/saved, outside
 # the outputs (so it never changes what the next save holds). The status
@@ -469,6 +469,6 @@ _artifact_persist_keep_saved() {
 
 # Taking in the remote copy, pushing, restoring, putting back and dropping a
 # run's own outputs: artifact-persist-remote.sh (split out to keep this file
-# under 500 lines, ADR-076; moved as is).
+# under 500 lines, ADR-065; moved as is).
 # shellcheck source=artifact-persist-remote.sh
 source "${BASH_SOURCE[0]%/*}/artifact-persist-remote.sh"

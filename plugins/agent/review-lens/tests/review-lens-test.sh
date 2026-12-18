@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: plugins/agent/review-lens — ONE advisory review lens as an isolated LLM
-# stage (#1140 C1, ADR-040 §3). Each lens is its own first-class kind:agent stage:
+# stage (#1140 C1, ADR-069 §8). Each lens is its own first-class kind:agent stage:
 # one isolated, redacted route_to_model call writes a normalized lens-<name>.json
 # (a v2 result since #2679) and its findings as records, lens-<name>-records.json.
 # Advisory only: a failed/unparseable/redaction-refused lens degrades to empty and
@@ -59,7 +59,7 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     fi
     return 0
 }
-# ADR-043: redaction is owned by route_to_model (fully mocked above), so the
+# ADR-004: redaction is owned by route_to_model (fully mocked above), so the
 # plugin never calls apply_scope_redaction — no redaction stub is needed here.
 
 artifact_dir="$TEST_TEMP_DIR/artifacts"
@@ -67,7 +67,7 @@ mkdir -p "$artifact_dir"
 scope_manifest="$TEST_TEMP_DIR/scope-manifest.md"; printf '+ core/\n' > "$scope_manifest"
 evidence="$artifact_dir/diff.patch"
 zb_test_change_record "$artifact_dir" core/x.sh core/a.sh core/b.sh core/c.sh core/y.sh core/z.sh b.sh > /dev/null
-# No repository: the lens is pointed at the round's patch (#2507, ADR-072 §7),
+# No repository: the lens is pointed at the round's patch (#2507, ADR-067 §7),
 # whatever the checkout this test runs in holds.
 export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR/no-repo"; mkdir -p "$ZBUILD_REPO_ROOT"
 cat > "$evidence" <<'EOF'
@@ -110,10 +110,10 @@ assert_eq "[#1140-3] performance finding under its own prefix" "LP" "$(jq -r '.r
 _pp="$(cat "$_RL_PROMPT")"
 assert_contains "[#1140-3] the prompt names the performance lens" "$_pp" '"performance" lens'
 
-# ─── SPEC-4: empty evidence STILL routes (ADR-043 / #952) ────────────────────
+# ─── SPEC-4: empty evidence STILL routes (ADR-004 / #952) ────────────────────
 # The former empty-evidence guard skipped redaction on an empty change bundle,
 # which left redaction.applied off the event stream and tripped the router C6
-# precondition — refusing every lens (the observed #952 failure). ADR-043 moves
+# precondition — refusing every lens (the observed #952 failure). ADR-004 moves
 # redaction into route_to_model (owned by the router, not the plugin), so the
 # guard is gone: an empty bundle must STILL route and produce a lens result.
 out_empty="$artifact_dir/lens-correctness-output.json"
@@ -179,20 +179,20 @@ ZBUILD_CURRENT_STAGE=lens-red-team review_lens_run "lens-red-team" "$STATE_FILE"
 _rc_hook=$?
 set -e
 assert_eq "[#1140-7] review_lens_run(stage, state_file) returns 0" "0" "$_rc_hook"
-assert_file_exists "[#1140-7] hook derives lens-<id>.json from its stage file (ADR-078)" \
+assert_file_exists "[#1140-7] hook derives lens-<id>.json from its stage file (ADR-054)" \
     "$STATE_DIR/artifacts/lens-red-team-output.json"
-# ADR-078: the lens is never read from the stage's name; a stage with no stage file runs no lens.
+# ADR-054: the lens is never read from the stage's name; a stage with no stage file runs no lens.
 set +e
 ZBUILD_CURRENT_STAGE="lens_maintainability" review_lens_run "lens_maintainability" "$STATE_FILE" >/dev/null 2>&1
 set -e
-assert_file_not_exists "[#1140-7] a lens is not read from a stage's name (ADR-078)" \
+assert_file_not_exists "[#1140-7] a lens is not read from a stage's name (ADR-054)" \
     "$STATE_DIR/artifacts/lens-maintainability-output.json"
-# Audit C9 (ADR-078): a lens with no stage file has no stage name either —
+# Audit C9 (ADR-054): a lens with no stage file has no stage name either —
 # none is made up from the lens's name.
 assert_eq "[#1140-7] a lens with no stage file is by no stage (no lens-<lens> made up)" "" \
     "$( unset ZBUILD_STAGE_FILE; _by=""; _rl_by_v _by nosuchlens; printf '%s' "$_by" )"
 
-# ─── SPEC-9: no merge-decision vocabulary in plugin source (advisory, ADR-040) ─
+# ─── SPEC-9: no merge-decision vocabulary in plugin source (advisory, ADR-069) ─
 # [#1840/SPEC-10] 'verdict' is removed from this check: after the v2 migration
 # _review_lens_write_result uses 'verdict' as a jq field, not a coercion token.
 if grep -qiE '\b(approve|request_changes)\b|"block"' \
@@ -202,7 +202,7 @@ else
     assert_pass "[#1140-9] no coercion vocabulary in review-lens source"
 fi
 
-# ─── SPEC-11/12: each lens's job is its own text (#2548, ADR-038) ───────────
+# ─── SPEC-11/12: each lens's job is its own text (#2548, ADR-069) ───────────
 # No longer its persona's: the persona is who does the job.
 _job() { cat "$PLUGIN_DIR/lenses/$1.md" 2>/dev/null; }
 assert_contains "[#1140-11] the correctness lens asks about logic" "$(_job correctness)" "logic the change gets wrong"

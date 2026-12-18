@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # ╔═══════════════════════════════════════════════════════════════════════════╗
-# ║  scripts/lib/scope-governance.sh — the security floor (ADR-030 §3)        ║
+# ║  scripts/lib/scope-governance.sh — the security floor (ADR-067 §1)     ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 #
 # The paths no write may reach: legacy-DoNotUse/, secrets/.env, out-of-repo.
-# A per-repo prompt override is refused on it (ADR-032). #2508 (ADR-030 §8):
+# A per-repo prompt override is refused on it (ADR-067 §1). #2508 (ADR-069 §5):
 # governed scope expansion — the collateral classes, the evidence check and the
 # resolver — is gone with build's file list; build may change any file outside
 # the test folders, and there is nothing to widen.

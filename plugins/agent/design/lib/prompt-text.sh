@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plugins/agent/design/lib/prompt-text.sh — the text of design's writing call:
 # the design written as design's records, in the one record reply form (#2678,
-# ADR-077 §8). It reads the locals of _design_stage_run_inner, its only caller
+# ADR-067 §5). It reads the locals of _design_stage_run_inner, its only caller
 # (bash's dynamic scope).
 #
 # Sourced library (by run.sh): no set -euo pipefail.

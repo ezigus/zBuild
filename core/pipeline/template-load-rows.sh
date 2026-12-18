@@ -2,7 +2,7 @@
 # Part of: core/pipeline/template.sh
 # core/pipeline/template-load-rows.sh — load_template's row step: each row of the
 # template's flow read into load_template's lists, one function per kind of row
-# (#2743, ADR-076 §5). Runs in load_template's scope.
+# (#2743, ADR-065 §6). Runs in load_template's scope.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 # shellcheck disable=SC2034,SC2154  # load_template's lists, set and read across its steps
 
@@ -35,7 +35,7 @@ _tpl_load_collect() {
             IM) _tpl_row_map "$payload" || return 1 ;;
             SR|FO|RQ|BL) _tpl_row_setting "$tag" "$payload" || return 1 ;;
             XP)
-                # ADR-078 §6: stages at once are a map; the parallel group is gone.
+                # ADR-021 §1: stages at once are a map; the parallel group is gone.
                 error "load_template: group '$payload' gives type: parallel, which is gone: a map runs stages at once (type: map, elements:)"
                 return 1
                 ;;
@@ -53,9 +53,9 @@ _tpl_load_collect() {
                 return 1
                 ;;
             UO)
-                # ADR-068 §8 (amended 2026-10-11): the engine keeps no record of
+                # ADR-067 §1 (amended 2026-10-11): the engine keeps no record of
                 # answers, so there is nothing to count. Refused, not ignored.
-                error "load_template: cycle '${payload%%|*}' declares unowned, which was removed (ADR-068 §8): a loop goes round until it passes or its rounds run out — delete the line"
+                error "load_template: cycle '${payload%%|*}' declares unowned, which was removed (ADR-067 §1): a loop goes round until it passes or its rounds run out — delete the line"
                 return 1
                 ;;
         esac
@@ -85,7 +85,7 @@ _tpl_row_cycle() {
     # Inline cycle entry. Format:
     # <cid>|<cstages>|<cmax>|<conmax>|<cdesc>
     # #831: cdesc is the optional operator-facing description.
-    # #2508: a cycle has no scope_policy (ADR-030 §8) — build has no
+    # #2508: a cycle has no scope_policy (ADR-069 §5) — build has no
     # file list to widen.
     local cid cstages cmax conmax cdesc
     IFS='|' read -r cid cstages cmax conmax cdesc <<< "$payload"
@@ -168,14 +168,14 @@ _tpl_row_cycle() {
 # _tpl_row_map <payload> — an IM| row: a map group; its id joins the stage list.
 _tpl_row_map() {
     local payload="$1"
-    # Inline map group (ADR-047 §2, ADR-078 §5). Row: <gid>|<over>|
+    # Inline map group (ADR-054 §3, ADR-021 §1). Row: <gid>|<over>|
     # <elements_csv>|<max>|<onerr>|<as>|<roles>|<strategy>|<io…>|
     # <router…>; over/as/roles refused. The GROUP ID goes to _TPL_STAGES
     # so _tpl_build_dispatch_units emits a "map:<gid>" dispatch unit.
     local im_gid im_over im_elements im_max im_onerr im_as im_roles im_strat im_iod im_iot im_ior im_rt im_rmt im_rmi im_rre
     IFS='|' read -r im_gid im_over im_elements im_max im_onerr im_as im_roles im_strat im_iod im_iot im_ior im_rt im_rmt im_rmi im_rre <<< "$payload"
     [[ -z "$im_gid" ]] && return 0
-    # ADR-078 §5: a map lists the stages it runs; it maps no value
+    # ADR-021 §1: a map lists the stages it runs; it maps no value
     # over its stages.
     if [[ -n "$im_over$im_as" ]]; then
         error "load_template: map '$im_gid' gives ${im_over:+over:}${im_over:+${im_as:+ and }}${im_as}, which are gone: a map lists the stages it runs (elements:), each a stage with its own stage file"
@@ -212,7 +212,7 @@ _tpl_row_setting() {
     local payload="$2"
     case "$1" in
         SR)
-            # ADR-068 §3: the loop members whose failure ends the run.
+            # ADR-021 §2: the loop members whose failure ends the run.
             local sr_id sr_val
             IFS='|' read -r sr_id sr_val <<< "$payload"
             [[ "$sr_val" =~ ^[A-Za-z0-9_\ -]+$ ]] || return 0
@@ -228,7 +228,7 @@ _tpl_row_setting() {
             export "_TPL_STAGE_FAIL_ON_${fo_id//-/_}"
             ;;
         RQ)
-            # #2611 (ADR-068 §3): the earlier stages this one requires passed.
+            # #2611 (ADR-021 §2): the earlier stages this one requires passed.
             local rq_id rq_val
             IFS='|' read -r rq_id rq_val <<< "$payload"
             if [[ ! "$rq_val" =~ ^[A-Za-z0-9_\ -]+$ ]]; then
@@ -239,7 +239,7 @@ _tpl_row_setting() {
             export "_TPL_STAGE_REQUIRES_${rq_id//-/_}"
             ;;
         BL)
-            # ADR-013 blocking attribute (CQ-3 / issue #863).
+            # ADR-027 blocking attribute (CQ-3 / issue #863).
             # Format: <stage_id>|true
             local bl_id bl_val
             IFS='|' read -r bl_id bl_val <<< "$payload"

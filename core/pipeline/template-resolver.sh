@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/template-resolver.sh — Per-repo template override loader (issue #653)
-# ADR-016 (full-replace overlay). Sourced library; no set -euo pipefail.
+# ADR-027 (full-replace overlay). Sourced library; no set -euo pipefail.
 
 
 # #2010: zbuild_engine_tmpdir names where engine code writes temp files.
@@ -22,7 +22,7 @@ _TEMPLATE_RESOLVER_ROOT="$(cd "$_TEMPLATE_RESOLVER_DIR/../.." && pwd)"
 #
 # Returns the path to the effective template file via stdout:
 #   - If <repo_root>/.zbuild/templates/<id>.yaml exists: validate extends:,
-#     merge stages: and stage_definitions: over the base (ADR-016 full-replace),
+#     merge stages: and stage_definitions: over the base (ADR-027 full-replace),
 #     write to a temp file, and print that path.
 #   - Otherwise: print config/templates/<id>.yaml (shipped path, no merge).
 # Exits 1 with a structured error if extends: is missing or the base is absent.
@@ -62,7 +62,7 @@ resolve_template_file() {
         merged_file="$(mktemp "$(zbuild_engine_tmpdir)/zbuild-tpl.XXXXXX")"
     fi
 
-    # ADR-016 lock 1 is "full replace: there is no field-level merge with the
+    # ADR-027 lock 1 is "full replace: there is no field-level merge with the
     # shipped file." A NEW-shape override (ADR-027: top-level `flow:` plus
     # per-stage sections) already IS the whole template, so full replace means
     # using it verbatim.

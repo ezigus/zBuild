@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Integration: test-plugin spawn subshell uses _zbuild_make_fresh_shell —
-# the entire ZBUILD_* namespace is scrubbed (ADR-024, #671).
+# the entire ZBUILD_* namespace is scrubbed (ADR-058, #671).
 #
 # Parent (runner mimicry) exports ZBUILD_RUN_ID, ZBUILD_EVENTS_JSONL, and
 # ZBUILD_STAGE_IO_FD plus opens fd 3 to a sentinel. The plugin's

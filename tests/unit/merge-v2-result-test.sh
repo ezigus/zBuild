@@ -2,7 +2,7 @@
 # tests/unit/merge-v2-result-test.sh
 # Contract v2 result assertions for the merge plugin (issue #1849).
 # SPEC coverage:
-#   [SPEC-1]  manifest provides declares output: 1; the merge stage runs the merge plugin (was role:merge_executor; ADR-078)
+#   [SPEC-1]  manifest provides declares output: 1; the merge stage runs the merge plugin (was role:merge_executor; ADR-054)
 #   [SPEC-2]  merge/config valid_verdicts updated to [pass, error]
 #   [SPEC-3]  merge-output.json carries output: 1, verdict=pass, disposition:complete, reason
 #   [SPEC-4]  merge-output.json carries output: 1, verdict=pass, data.mode=pr_fallback on fallback paths
@@ -37,17 +37,18 @@ export ZBUILD_RUN_ID="merge-v2-result-test-$$"
 mkdir -p "$ZBUILD_EVENTS_DIR"
 : > "$ZBUILD_EVENTS_JSONL"
 
-MERGE_MANIFEST="$REPO_ROOT/config/stages/merge.yaml"
-MERGE_MANIFEST_CODE="$REPO_ROOT/plugins/tool/merge/manifest.yaml"   # its code (ADR-078 §2)
+# merge is code inside pr-delivery: the stage that runs it is pr (ADR-054).
+MERGE_MANIFEST="$REPO_ROOT/config/stages/pr.yaml"
+MERGE_MANIFEST_CODE="$REPO_ROOT/plugins/tool/pr-delivery/manifest.yaml"
 
 # ─── SPEC-1: manifest provides declares output: 1, role ──────────────
-# plugin.result is an engine-owned event (ADR-001 §"Declared events"); the
+# plugin.result is an engine-owned event (ADR-054 §"Declared events"); the
 # manifest no longer declares it under provides.events (#1951/SPEC-4).
 print_test_section "SPEC-1: manifest provides declares output: 1, role:merge_executor"
 
 _prov_rc="$(awk '/^provides:/{f=1} f && /^[[:space:]]+output:[[:space:]]*[0-9]/{print $2; exit}' "$MERGE_MANIFEST_CODE" || echo '')"
 assert_eq "[SPEC-1] manifest provides.output is 1 (#2754)" "1" "$_prov_rc"
-assert_eq "[SPEC-1] the merge stage's file runs the merge plugin" "merge" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/merge.yaml")"
+assert_eq "[SPEC-1] the pr stage's file runs pr-delivery, which holds the merge code" "pr-delivery" "$(awk '/^runs:/{print $2; exit}' "$MERGE_MANIFEST")"
 
 
 # ─── SPEC-2: a contract-3 stage declares no verdict words (#2366) ───────────
@@ -78,16 +79,16 @@ print_test_section "SPEC-28: hooks section has only run:, no cleanup:"
 _has_cleanup="$(grep -v '^#' "$MERGE_MANIFEST_CODE" | grep -c '^[[:space:]]*cleanup:' || true)"
 assert_eq "[SPEC-28] manifest hooks has no cleanup:" "0" "$_has_cleanup"
 
-_has_run="$(grep -v '^#' "$MERGE_MANIFEST_CODE" | grep -c '^[[:space:]]*run:[[:space:]]*merge_run' || true)"
+_has_run="$(grep -v '^#' "$MERGE_MANIFEST_CODE" | grep -c '^[[:space:]]*run:[[:space:]]*pr_stage_run' || true)"
 [[ "$_has_run" -gt 0 ]] \
-    && assert_pass "[SPEC-28] manifest hooks has run: merge_run" \
-    || assert_fail "[SPEC-28] manifest hooks has run: merge_run" "missing"
+    && assert_pass "[SPEC-28] manifest hooks has run: pr_stage_run" \
+    || assert_fail "[SPEC-28] manifest hooks has run: pr_stage_run" "missing"
 
 # ─── Plugin behavior setup ────────────────────────────────────────────────────
-# shellcheck source=../../plugins/tool/merge/plugin.sh
-source "$REPO_ROOT/plugins/tool/merge/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
-export ZBUILD_CURRENT_STAGE=merge
+# shellcheck source=../../plugins/tool/pr-delivery/lib/merge.sh
+source "$REPO_ROOT/plugins/tool/pr-delivery/lib/merge.sh"
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=pr
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 
@@ -317,7 +318,7 @@ _mk_mocks "$TEST_TEMP_DIR/bin7b" "zbuild/issue-1849-test"
 assert_eq "[SPEC-7] word not set → PR fallback" \
     "pr_fallback" "$(jq -r '.data.mode // empty' "$_s7b_art/merge-output.json" 2>/dev/null || true)"
 assert_eq "[SPEC-7] plugin.sh constructs no gate-aggregator-output.json path" "0" \
-    "$(grep -v '^[[:space:]]*#' "$REPO_ROOT/plugins/tool/merge/plugin.sh" | grep -cF 'gate-aggregator-output.json' || true)"
+    "$(grep -v '^[[:space:]]*#' "$REPO_ROOT/plugins/tool/pr-delivery/lib/merge.sh" | grep -cF 'gate-aggregator-output.json' || true)"
 
 # ─── #2364: merge says where its result is, for the stage that called it ────
 print_test_section "#2364: merge names its result file to its caller"
@@ -370,7 +371,7 @@ sed -i.bak 's#"pr merge")  exit 0 ;;#"pr merge")  echo "error connecting to api.
 assert_eq "[SPEC-30] gh pr merge that cannot reach GitHub → unavailable" "unavailable" \
     "$(jq -r '.outcome // empty' "$_s30_dir/artifacts/merge-output.json" 2>/dev/null || true)"
 
-# ─── R1 (#2582, ADR-054 §6): a merge GitHub refuses is the setup's ───────────
+# ─── R1 (#2582, ADR-054 §5): a merge GitHub refuses is the setup's ───────────
 # #1764 run 44910536811: the repository has auto-merge off, so GitHub refused
 # `gh pr merge --auto`. The merge code threw gh's words away and ended
 # `unavailable`, which the engine read as "the model could not be reached".

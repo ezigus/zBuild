@@ -63,7 +63,7 @@ declare -F feature_a >/dev/null && ok "[DSSPEC-5] a and b" || bad "[DSSPEC-5] a 
 exit "$FAIL"
 EOS
     # The done SPEC has its own file, so the test can see it is never run
-    # (#2304, ADR-069 §4).
+    # (#2304, ADR-069 §6).
     printf '#!/usr/bin/env bash\necho "  ✓ [DSSPEC-6] bash still works"\nexit 0\n' > tests/guard-test.sh
     chmod +x tests/one-test.sh tests/guard-test.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl + one tagged test file"

@@ -3,7 +3,7 @@
 # ║  zBuild core/state/resume — persisted vs reconstructed state              ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 #
-# Implements the ADR-006 resume contract.
+# Implements the ADR-021 resume contract.
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail here.
 #
 # Persisted (survives kill -9, host restart):
@@ -78,7 +78,7 @@ init_state() {
             plugin_state: {},
             updated_at: $now
         }' | atomic_write --bak "$state_file"
-    # ADR-006's resume contract starts here: an unchecked write leaves the run
+    # ADR-021's resume contract starts here: an unchecked write leaves the run
     # with no persisted state and nothing to resume from, and `emit_event`
     # always returns 0 — so without this the caller sees success either way
     # (#1773). Read both stages: the producer's rc AND the writer's.
@@ -235,7 +235,7 @@ zbuild_run_is_live() {
 # ─── get_resume_recommendation ──────────────────────────────────────────────
 # Returns one of: auto_resume, manual_resume_only, fresh_start
 #
-# Decision table (ADR-006):
+# Decision table (ADR-021):
 #   status=in_progress  AND last event < 24h → auto_resume
 #   status=in_progress  AND last event ≥ 24h → manual_resume_only
 #   status=interrupted                        → auto_resume

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/pr-handoff-test.sh — in CI the run's pr stage hands delivery to a
 # job of its own, which carries it out with a token minted for it (#2652;
-# ADR-057, ADR-068 §3).
+# ADR-057, ADR-021 §2).
 #
 # Why: a GitHub App token lasts one hour, the run that builds a change lasts up
 # to 345 minutes and opens its PR at the end, and a PR opened with the job's own
@@ -40,8 +40,8 @@ setup_test_env "pr-handoff"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events" ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl" ZBUILD_RUN_ID="pr-handoff-$$"
 mkdir -p "$ZBUILD_EVENTS_DIR"; : > "$ZBUILD_EVENTS_JSONL"
-# shellcheck source=../../plugins/agent/pr-delivery/plugin.sh
-source "$REPO_ROOT/plugins/agent/pr-delivery/plugin.sh"
+# shellcheck source=../../plugins/tool/pr-delivery/plugin.sh
+source "$REPO_ROOT/plugins/tool/pr-delivery/plugin.sh"
 
 BIN="$TEST_TEMP_DIR/bin"; LOG="$TEST_TEMP_DIR/gh.log"; mkdir -p "$BIN"
 cat > "$BIN/gh" <<'MOCK'
@@ -90,7 +90,7 @@ assert_eq "[HO1] ...and nothing pushed" "no" "$(_pushed h-manual)"
 assert_eq "[HO1] ...and writes no pull request address, having none" "no" "$([[ -e "$TEST_TEMP_DIR/run-h-manual/artifacts/pr-url.txt" ]] && echo yes || echo no)"
 source "$REPO_ROOT/core/plugin-registry/registry.sh" >/dev/null 2>&1
 assert_eq "[HO1] ...and its outputs pass the engine's output check" "0" \
-    "$(scan_plugin_outputs "$REPO_ROOT/plugins/agent/pr-delivery" "$TEST_TEMP_DIR/run-h-manual/pipeline-state.json" pr probe >/dev/null 2>&1; echo $?)"
+    "$(scan_plugin_outputs "$REPO_ROOT/plugins/tool/pr-delivery" "$TEST_TEMP_DIR/run-h-manual/pipeline-state.json" pr probe >/dev/null 2>&1; echo $?)"
 _r="$(_run h-clean auto_unless_flagged ZBUILD_PR_HANDOFF=1 "${CLEAN[@]}")"
 assert_eq "[HO1] a clean run under auto_unless_flagged hands off a merge" "pass|merge" "$(cut -d'|' -f1,3 <<< "$_r")"
 _r="$(_run h-flagged auto_unless_flagged ZBUILD_PR_HANDOFF=1 ZBUILD_STAGE_REQUIRES_MET=yes ZBUILD_RUN_LOOPS_PASSED=no)"

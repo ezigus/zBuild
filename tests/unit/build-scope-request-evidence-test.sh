@@ -2,7 +2,7 @@
 # tests/unit/build-scope-request-evidence-test.sh — build reads the paths it
 # reported as not reproducing from its own answer (#2252 B, #2322).
 #
-# #2508 (ADR-030 §8): build has no file list, so it makes no scope request and
+# #2508 (ADR-069 §5): build has no file list, so it makes no scope request and
 # the request evidence rules (E1–E6) are gone with it. What stays is build's
 # own report: the path it ran and found passing, read from its answer.
 #
@@ -25,7 +25,7 @@ print_test_header "build reads the paths it reported not reproducing (#2252 B)"
 setup_test_env "build-scope-request-evidence"
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 
 # shellcheck source=../../scripts/lib/record-file.sh

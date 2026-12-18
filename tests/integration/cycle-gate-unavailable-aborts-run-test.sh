@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Integration: ADR-063 §4 (review on PR #2262) — a gate member that reports
+# Integration: ADR-021 §5 (review on PR #2262) — a gate member that reports
 # `unavailable` ENDS the run, even when its verdict reads as a pass.
 # The issue-acceptance stub (a convergence gate in build_test_cycle) writes a v2
 # result with verdict pass, disposition unavailable, and returns 0 — the shape a
 # failed model call takes when part of a reply still parses. Every other member
 # passes, so if the engine read the verdict and ignored the disposition the
 # cycle would go on to gate-aggregator and converge. Instead the engine must
-# halt on halt_unavailable (ADR-054 §6, #2111): gate-aggregator never runs, the
+# halt on halt_unavailable (ADR-054 §5, #2111): gate-aggregator never runs, the
 # cycle does not converge, the run ends pipeline.end status=aborted with
 # pipeline.aborted reason=llm_unavailable, and the runner exits 9.
 # This is why `unavailable` is not one of disposition_unfinished's words: it is
@@ -25,7 +25,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "ADR-063 §4: a gate that reports unavailable ends the run — it does not converge"
+print_test_header "ADR-021 §5: a gate that reports unavailable ends the run — it does not converge"
 setup_test_env "cycle-gate-unavailable-aborts"
 
 # #1921 follow-up: the runner resolves repo_root from CWD, so a --goal run
@@ -103,25 +103,25 @@ _make_unavailable_issue_acceptance_plugin
 
 export ZBUILD_TEST_DISPATCH_LOG="$TEST_TEMP_DIR/dispatch.log"; : > "$ZBUILD_TEST_DISPATCH_LOG"
 
-print_test_section "[ADR-063 §4] a gate reporting unavailable with a passing verdict ends the run; the cycle does not converge"
+print_test_section "[ADR-021 §5] a gate reporting unavailable with a passing verdict ends the run; the cycle does not converge"
 _run_pipeline
-assert_eq "[ADR-063 §4] the unavailable gate ran exactly once — it is not retried" \
+assert_eq "[ADR-021 §5] the unavailable gate ran exactly once — it is not retried" \
     "1" "$(grep -c 'issue-acceptance ran' "$ZBUILD_TEST_DISPATCH_LOG" || true)"
-assert_eq "[ADR-063 §4] gate-aggregator never ran — the cycle did not reach its convergence check" \
+assert_eq "[ADR-021 §5] gate-aggregator never ran — the cycle did not reach its convergence check" \
     "0" "$(grep -c 'gate-aggregator ran' "$ZBUILD_TEST_DISPATCH_LOG" || true)"
-assert_eq "[ADR-063 §4] the engine announced the halt on unavailable for issue-acceptance" "1" \
+assert_eq "[ADR-021 §5] the engine announced the halt on unavailable for issue-acceptance" "1" \
     "$(jq -c 'select(.type=="cycle.member.disposition.halt" and .data.member=="issue-acceptance" and .data.disposition=="unavailable")' "$EVENTS_JSONL" 2>/dev/null | wc -l | tr -d ' ')"
 end_status="$(jq -r 'select(.type=="pipeline.end") | .data.status' "$EVENTS_JSONL" 2>/dev/null | sed -n 1p)"
-assert_eq "[ADR-063 §4] pipeline.end status=aborted (not success: the cycle did not converge)" "aborted" "$end_status"
+assert_eq "[ADR-021 §5] pipeline.end status=aborted (not success: the cycle did not converge)" "aborted" "$end_status"
 abort_reason="$(jq -r 'select(.type=="pipeline.aborted") | .data.reason' "$EVENTS_JSONL" 2>/dev/null | sed -n 1p)"
-assert_eq "[ADR-063 §4] pipeline.aborted reason=llm_unavailable" "llm_unavailable" "$abort_reason"
-assert_eq "[ADR-063 §4] pipeline-state.json status=aborted (resumable, ADR-050)" "aborted" \
+assert_eq "[ADR-021 §5] pipeline.aborted reason=llm_unavailable" "llm_unavailable" "$abort_reason"
+assert_eq "[ADR-021 §5] pipeline-state.json status=aborted (resumable, ADR-021)" "aborted" \
     "$(jq -r '.status // empty' "$STATE_DIR/pipeline-state.json" 2>/dev/null || true)"
 # #1850 (ADR-054 §4): was 9 (the llm-abort rc). Every halt exits 1; the
 # llm_unavailable word above (event + state) is what says why.
-assert_eq "[ADR-063 §4] the runner exits 1 — not 0, not the old llm-abort rc 9" "1" "${_RUNNER_RC:-}"
+assert_eq "[ADR-021 §5] the runner exits 1 — not 0, not the old llm-abort rc 9" "1" "${_RUNNER_RC:-}"
 
-assert_contains "[ADR-063 §4] the stop line says the model could not be reached (a model call failed)" \
+assert_contains "[ADR-021 §5] the stop line says the model could not be reached (a model call failed)" \
     "$(cat "$TEST_TEMP_DIR/runner.stderr")" "the model could not be reached"
 
 cleanup_test_env

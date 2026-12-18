@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Unit drive for tests/lib/test-harness.sh (Wave 14-B / #675).
 #
-# Verifies the Layer 2 canonical test-mode env contract per ADR-024:
+# Verifies the Layer 2 canonical test-mode env contract per ADR-058:
 #   - zb_test_init_env populates the 5 canonical vars to valid paths
 #   - cleanup runs via EXIT trap and is additive (doesn't clobber existing traps)
 #   - idempotent on second call

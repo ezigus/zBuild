@@ -22,7 +22,7 @@ _zb_reader_map_build() {
     _ZB_READER_MAP_BUILT=1
     local root m rs k p
     declare -F zb_manifest_readers_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
-    # ADR-078: the stages declare their readers, in their stage files.
+    # ADR-054: the stages declare their readers, in their stage files.
     declare -F zb_stages_root_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stages-root.sh"
     zb_stages_root_v root
     for m in "$root"/*.yaml; do

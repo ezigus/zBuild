@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Guard: an ADR that claims a migration is COMPLETE must be checkable.
 #
-# ADR-028 §Migration says:
+# ADR-003 §Migration says:
 #
 #   "All four Pattern-1 stages — plan, review, test_assessment, and
 #    security-lens — are migrated to call _llm_envelope_parse --schema-gate in
@@ -27,8 +27,8 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "ADR migration claims are checkable (#2034)"
 setup_test_env "adr-migration-claims"
 
-ADR="$REPO_ROOT/docs/adr/ADR-028-shared-llm-agent-framework.md"
-assert_file_exists "SPEC-0: ADR-028 exists" "$ADR"
+ADR="$REPO_ROOT/docs/adr/ADR-003-model-calls.md"
+assert_file_exists "SPEC-0: ADR-003 exists" "$ADR"
 
 # ── SPEC-1: a deleted stage is never named without saying it is deleted ────
 # The ADR legitimately describes history in which `test_assessment` existed, so
@@ -85,32 +85,22 @@ printf '\n    # extract_first_json_object is the old parser\n' >> "$_nc/plugin.s
 assert_eq "SPEC-2 negative control: a comment naming extract_first_json_object is not a call" \
     "" "$(_stage_json_reason "$_nc")"
 
-# ── SPEC-3: the ADR names review-lens as migrated ──────────────────────────
-# The ADR said both were "**not** migrated" long after the code moved (#1840,
-# #1843). The code is migrated (SPEC-2), so the ADR must say so, name each
-# stage's schema gate, and keep no sentence saying the opposite.
-_mig_line="$(grep -E '^\*\*Migration\.\*\*' "$ADR" || true)"
-assert_contains "SPEC-3: ADR-028's Migration paragraph says no stage parses JSON from its model (#2680)" "$_mig_line" "no stage parses a JSON reply"
-# #2598: review-lens left JSON for plain lines; the ADR says so.
-assert_contains "SPEC-3: ADR-028 says review-lens answers in plain lines" "$(cat "$ADR")" "review-lens answers in plain lines"
-for _g in; do
-    _fn="${_g%%:*}"
-    grep -rqE "^${_fn}\(\)" "$REPO_ROOT/plugins/agent/${_g#*:}" \
-        || assert_fail "SPEC-3 setup: $_fn is defined in ${_g#*:}" "not found — update this test"
-    if grep -qF "\`$_fn\`" "$ADR"; then
-        assert_pass "SPEC-3: ADR-028 names the schema gate $_fn"
-    else
-        assert_fail "SPEC-3: ADR-028 names the schema gate $_fn" "not named"
-    fi
-done
+# ── SPEC-3: the ADRs say no stage parses JSON from its model ────────────────
+# The ADR said review-lens and review-report were "**not** migrated" long after
+# the code moved (#1840, #1843); since #2598 and #2680 no model writes JSON at
+# all. The reply form is one rule for every stage (ADR-067 §5), and no ADR keeps
+# a sentence saying the opposite.
+_reply_adr="$REPO_ROOT/docs/adr/ADR-067-what-a-stage-is-shown.md"
+assert_contains "SPEC-3: ADR-067 says no model writes JSON (#2680)" "$(cat "$_reply_adr")" "A model never writes JSON"
+assert_contains "SPEC-3: ...and that every stage replies in one plain-line form" "$(cat "$_reply_adr")" "It replies in plain lines, in one form for every stage"
 # shellcheck disable=SC2016  # backticks are literal markdown in the pattern
-_stale_claim="$(grep -nE '(review-lens|review-report).*\*\*not\*\* migrated|\*\*not\*\* migrated.*(review-lens|review-report)|`review-lens` was \*\*not\*\*' "$ADR" || true)"
-assert_eq "SPEC-3: no sentence in ADR-028 says review-lens or review-report is not migrated" \
+_stale_claim="$(grep -nE '(review-lens|review-report).*\*\*not\*\* migrated|\*\*not\*\* migrated.*(review-lens|review-report)|`review-lens` was \*\*not\*\*' "$REPO_ROOT"/docs/adr/*.md || true)"
+assert_eq "SPEC-3: no sentence in an ADR says review-lens or review-report is not migrated" \
     "" "$_stale_claim"
 
 # ── SPEC-4: no live code cites a RETIRED ADR as its authority ──────────────
-# llm-agent.sh cited "ADR-022 v2" for envelope validation. ADR-022 is Retired
-# (#979) and is about the test_assessment STAGE — a different subject entirely.
+# llm-agent.sh cited an ADR retired in #979, about the test_assessment STAGE —
+# a different subject entirely — for envelope validation.
 # A retired ADR as a citation sends the next reader to a document whose own
 # header tells them it no longer applies.
 _stale=""

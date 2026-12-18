@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Integration test (ADR-006 + ADR-025, Wave 15-E #685): a pipeline aborted
+# Integration test (ADR-021 + ADR-021, Wave 15-E #685): a pipeline aborted
 # by SIGINT must be resumable end-to-end. Verifies the two contract points
 # Wave 15-E owns:
 #
-#   1. The runner's SIGINT path leaves state in the shape ADR-006 expects:
+#   1. The runner's SIGINT path leaves state in the shape ADR-021 expects:
 #      pipeline-state.json status=interrupted (per the status enum amendment
-#      in ADR-006), with `stage_statuses[intake]=complete` so the resume
-#      dispatch loop knows to skip intake and start at build. ADR-006's
+#      in ADR-021), with `stage_statuses[intake]=complete` so the resume
+#      dispatch loop knows to skip intake and start at build. ADR-021's
 #      status enum maps SIGINT/mid-flight cancellation → `interrupted`;
 #      `aborted` is explicit-operator-cancel.
 #
@@ -141,7 +141,7 @@ assert_eq "phase1 rc=1 (not 130)" "1" "$phase1_rc"
 assert_eq "phase1 pipeline.aborted carries reason=sigint" "sigint" \
     "$(jq -r 'select(.type=="pipeline.aborted") | .data.reason // empty' "$EVENTS_JSONL" 2>/dev/null | sort -u | tr -d '\n')"
 
-print_test_section "P1.T2: pipeline-state.json exists and status=interrupted (ADR-006)"
+print_test_section "P1.T2: pipeline-state.json exists and status=interrupted (ADR-021)"
 if [[ ! -f "$state_file" ]]; then
     assert_fail "state file written" "missing: $state_file"
 else

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/router-effort-test.sh — how hard the model thinks is a router
-# setting, medium unless a stage says otherwise (#2454, ADR-017 §11).
+# setting, medium unless a stage says otherwise (#2454, ADR-003 §5).
 #
 # Why: on #1805 (run 41452299475) one test-author thinking turn ran for seven
 # minutes and stopped at the 32,000-token output limit, cut off mid-thought.
@@ -45,7 +45,7 @@ _mk_plugin() {  # <name> <router-block-body> → plugin dir
         printf 'id: %s\nname: Fixture\nkind: agent\nversion: 0.0.1\nsummary: fixture\n' "$1"
         printf 'hooks:\n  run: f_run\n'
         printf 'requires:\n  core:\n    - redaction\n'
-        # #2507 (ADR-017 §12): a stage's model call is listed, or refused.
+        # #2507 (ADR-003 §3): a stage's model call is listed, or refused.
         printf 'calls:\n  main: [read-files, edit-files]\n'
         printf 'config:\n  router:\n%s' "$2"
     } > "$dir/manifest.yaml"
@@ -88,7 +88,7 @@ print_test_section "E3: a loop call"
 REPO="$TEST_TEMP_DIR/repo"; mkdir -p "$REPO"
 ( cd "$REPO" && git init -q && git config user.email t@t && git config user.name t \
     && echo seed > seed.txt && git add seed.txt && git commit -q -m seed ) >/dev/null
-# A stage's loop prompt is held to the contract order (ADR-067 §8), so compose one.
+# A stage's loop prompt is held to the contract order (ADR-067 §2), so compose one.
 # shellcheck source=../../scripts/lib/stage-prompt.sh
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 PROMPT_FILE="$TEST_TEMP_DIR/prompt.txt"

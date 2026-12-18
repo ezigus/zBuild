@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Part of: core/pipeline/runner.sh
 # core/pipeline/runner-main-arm.sh — runner main's steps, each a function of its own (#2743,
-# ADR-076 §5). They run in main's scope and use its locals. Each returns 0
+# ADR-065 §6). They run in main's scope and use its locals. Each returns 0
 # and is called bare, so errexit acts inside it as it did inline; what main
 # does next is in _rn_next. Sourced library: do NOT add set -euo.
 # shellcheck disable=SC2034,SC2154  # main's locals, set and read across its steps
@@ -27,7 +27,7 @@ _runner_main_arm() {
     [[ ${#_DETECTED_PLATFORMS[@]} -eq 0 ]] && _DETECTED_PLATFORMS=("generic")
 
     if $resume_mode; then
-        # ADR-025 (Wave 15-E #685): defensive sentinel cleanup at resume entry.
+        # ADR-021 (Wave 15-E #685): defensive sentinel cleanup at resume entry.
         # The normal SIGINT path's EXIT trap already disarms the sentinel
         # in `_runner_abort_trap`, but a hard kill (-9), host crash, or any
         # path that skipped the EXIT trap can leave a stale .abort.signal.
@@ -36,12 +36,12 @@ _runner_main_arm() {
         # resumed run immediately. Resume must always start from a clean
         # signal channel.
         _zbuild_disarm_abort_sentinel
-        # ADR-006 §3.6 (#1805): restore completed-stage artifacts from the git
+        # ADR-021 §6.6 (#1805): restore completed-stage artifacts from the git
         # state branch before the dispatch loop, so complete stages have their
         # primary artifacts available. A still-absent artifact causes exit 1 at
         # the dispatch loop's stale-artifact check.
         _runner_resume_rehydrate "$_runner_issue" "$state_dir"
-        # ADR-006 §3.6 (#1805): signal to cycle orchestrators that this is a
+        # ADR-021 §6.6 (#1805): signal to cycle orchestrators that this is a
         # resume so they restore iteration count from state (SPEC-7).
         export _ZBUILD_RESUME_ACTIVE=true
         eb_emit_event "pipeline.resume" "run_id=$_runner_run_id" "issue=$_runner_issue"
@@ -63,18 +63,18 @@ _runner_main_arm() {
         info "Pipeline started — run_id=$_runner_run_id issue=${issue:-} goal=${goal:-} template=$template engine=${_eng_sha:0:7}(${_eng_br})"
     fi
 
-    # ── ADR-054 §11 (#1944): arm the run-level watchdog ─────────────────────
+    # ── ADR-021 §5 (#1944): arm the run-level watchdog ─────────────────────
     # The watchdog is a background subshell that sleeps for the resolved limit,
     # then writes `timed_out` to the abort sentinel and sends SIGTERM to the
     # runner and every process the runner started. The EXIT trap kills the
     # watchdog on clean exit.
     #
-    # #2563 (ADR-054 §11): never the runner's process group. When the runner is
+    # #2563 (ADR-021 §5): never the runner's process group. When the runner is
     # not a group leader, that group holds whatever started it — a `timeout`
     # wrapper, a CI step's shell — and a TERM to it ended the caller (Ubuntu
     # 26.04's `timeout` dies on it, 143) or the caller's whole test.
     # First-wins: the sentinel write happens BEFORE the signal, so if the
-    # runner's SIGTERM trap calls _zbuild_arm_abort_sentinel "sigterm", ADR-025
+    # runner's SIGTERM trap calls _zbuild_arm_abort_sentinel "sigterm", ADR-021
     # first-wins preserves `timed_out` over that later write.
     _RUNNER_SELF_PID="$$"
     (
@@ -146,7 +146,7 @@ _runner_main_arm() {
     skip_until_stage=""
     [[ -n "$from_stage" ]] && skip_until_stage="$from_stage"
 
-    # ADR-006 §3.6 (#1805): when --from-stage is active, verify every stage
+    # ADR-021 §6.6 (#1805): when --from-stage is active, verify every stage
     # before the target has a restorable artifact before the dispatch loop runs.
     if [[ -n "$from_stage" ]]; then
         if ! _runner_from_stage_preflight "$_runner_issue" "active_stages" "$from_stage" "$state_dir" "$plugins_root"; then
@@ -192,7 +192,7 @@ _runner_main_arm() {
             ;;
     esac
 
-    # A map group (ADR-047 §2, ADR-078) is a dispatch unit of its own.
+    # A map group (ADR-054 §3, ADR-054) is a dispatch unit of its own.
     _template_has_map=0
     if [[ ${#_TPL_DISPATCH_UNITS[@]} -gt 0 ]]; then
         for _pu in "${_TPL_DISPATCH_UNITS[@]}"; do
@@ -217,7 +217,7 @@ _runner_main_define_abort() {
     # Records WHY the run is about to abort on `unavailable` so the abort can
     # name it (#2111): llm_rate_limited when the router saw a 429 (marker) or the
     # stage said so, else llm_unavailable; the detail is the reset text the
-    # router surfaced. #2582 (ADR-054 §6): those words only when a model call
+    # router surfaced. #2582 (ADR-054 §5): those words only when a model call
     # failed — the router's marks, or a router reason the stage carried; any
     # other stop is the stage's own, in its own words (stage_stopped).
     _RUNNER_LLM_ABORT_REASON=""
@@ -254,12 +254,12 @@ _runner_main_define_abort() {
     _runner_unavailable_abort_reason() { printf '%s' "${_RUNNER_LLM_ABORT_REASON:-llm_unavailable}"; }
 
     # ─── _runner_end_on_abort <state_file> <unit> (#1850) ───────────────────
-    # The run ends on a recorded abort (ADR-025); the word says how — it used to
+    # The run ends on a recorded abort (ADR-021); the word says how — it used to
     # be rc 6, 9, 10, 130 or 143, each read by its own copy of this block.
     # <unit> names where, as the event key: cycle=<id> | stage=<id>.
     #   llm_unavailable | llm_rate_limited | scope_too_large | stage_stopped:*
     #     → status aborted: something outside the work stopped it; resumable
-    #     (ADR-050). stage_stopped (#2582): a stage, no model, said so.
+    #     (ADR-021). stage_stopped (#2582): a stage, no model, said so.
     #   sigint | sigterm | cycle_abort → status interrupted.
     _runner_end_on_abort() {
         local _ea_state="$1" _ea_unit="$2" _ea_word _ea_detail="${_RUNNER_LLM_ABORT_DETAIL:-}"
@@ -281,7 +281,7 @@ _runner_main_define_abort() {
                 error "${_ea_unit%%=*} ${_ea_unit#*=}: the run $(run_end_words "$_ea_word" 0)${_ea_detail:+ — $_ea_detail}"
                 ;;
             timed_out)
-                # ADR-054 §11 (#1944): run-level wall-clock limit exceeded.
+                # ADR-021 §5 (#1944): run-level wall-clock limit exceeded.
                 _set_pipeline_status "$_ea_state" "timed_out"
                 eb_emit_event "pipeline.end" "status=timed_out" "$_ea_unit" \
                     "stage=${ZBUILD_CURRENT_STAGE:-}" \

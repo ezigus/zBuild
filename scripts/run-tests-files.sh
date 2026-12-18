@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/run-tests-files.sh — running one test file: the time bound, failure reports, the checkout guard, worker counts and serial pins.
 # Sourced by scripts/run-tests.sh only, at the point its code ran there: a
-# companion file for the 500-line cap (ADR-076), not a separate mechanism. It
+# companion file for the 500-line cap (ADR-065), not a separate mechanism. It
 # uses run-tests.sh's variables and runs in its shell.
 
 # #2684 (ADR-065 §5): the order cache the harness learns from its own runs.
@@ -149,7 +149,7 @@ _rt_checkout_guard() {
   local _b0 _b1 _h0 _h1 _t0 _t1
   read -r _h0 _b0 _t0 <<< "$1"; read -r _h1 _b1 _t1 <<< "$2"
   {
-    echo "run-tests: $3 mutated the checkout at $REPO_ROOT (#2103, ADR-024) —"
+    echo "run-tests: $3 mutated the checkout at $REPO_ROOT (#2103, ADR-058) —"
     [[ "$_h0" != "$_h1" ]] && echo "  HEAD ${_h0:0:8} -> ${_h1:0:8}"
     [[ "$_b0" != "$_b1" ]] && echo "  branch $_b0 -> $_b1"
     [[ "$_t0" != "$_t1" ]] && echo "  tracked working tree changed"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/unconsumed-check-retired-test.sh — an output no stage names is not
-# an error (#1980, ADR-020 / ADR-055 §4).
+# an error (#1980, ADR-077 / ADR-067 §1).
 #
 # OUTPUT_UNCONSUMED refused any output no `inputs:` block named, and the
 # annotation that silenced it (`terminal:` / `advisory:`) lived in the
@@ -10,7 +10,7 @@
 # 24 annotations across 16 plugins were the evidence.
 #
 # The mirror check (an input naming no producer) went with declared inputs
-# (ADR-055 §1, amended 2026-10-12): every stage gets every stage's latest
+# (ADR-067 §1, amended 2026-10-12): every stage gets every stage's latest
 # output, so a stage declares no inputs at all.
 #
 #   SPEC-1 [change]: an unconsumed output is accepted, with no annotation
@@ -56,7 +56,7 @@ outputs:
     type: json
     required: true
     primary: true
-  # ADR-055 §9 (#2000): every stage-bound plugin declares one summary.
+  # ADR-067 §8 (#2000): every stage-bound plugin declares one summary.
   - id: uc_producer_summary
     path: "${artifact_dir}/uc-producer-summary.md"
     type: uc-producer-summary.md@1
@@ -82,7 +82,7 @@ outputs:
     type: json
     required: true
     primary: true
-  # ADR-055 §9 (#2000): every stage-bound plugin declares one summary.
+  # ADR-067 §8 (#2000): every stage-bound plugin declares one summary.
   - id: uc_consumer_summary
     path: "${artifact_dir}/uc-consumer-summary.md"
     type: uc-consumer-summary.md@1
@@ -139,7 +139,7 @@ outputs:
     type: json
     required: true
     primary: true
-  # ADR-055 §9 (#2000): every stage-bound plugin declares one summary.
+  # ADR-067 §8 (#2000): every stage-bound plugin declares one summary.
   - id: uc_consumer_summary
     path: "${artifact_dir}/uc-consumer-summary.md"
     type: uc-consumer-summary.md@1

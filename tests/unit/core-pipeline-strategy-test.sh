@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: core/pipeline/strategies/ — unit tests (issue #222, ADR-009, ADR-011)
+# Tests: core/pipeline/strategies/ — unit tests (issue #222, ADR-011)
 # Verifies strategy dispatch delegates to orch contract (orch_spawn/dispatch/collect/shutdown)
 # rather than executing bash directly.  Uses a spy orch backend that records every call.
 set -euo pipefail

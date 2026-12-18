@@ -5,7 +5,7 @@
 # dispatch, mimicking the subprocess boundary the runner crosses in production:
 #   - cycle returns rc=1 with outcome unconverged (max_iter, plateau, divergence)
 #     — non-zero but continue
-#   - review stage runs and writes review.json (the ADR-019 fail-closed coercion path)
+#   - review stage runs and writes review.json (the ADR-068 fail-closed coercion path)
 #   - the loop leaves its finding open (audit C1), so the runner MUST set
 #     pipeline_status="failed" (NOT "complete") at the end of dispatch
 #   - new event `cycle.unconverged` MUST fire with reason matching the loop's reason
@@ -17,7 +17,7 @@
 # aborted (abort word sigint) → status=interrupted, review SKIPPED, main returns 1.
 #
 # #1850 (ADR-054 §4): a loop returns 0 or 1 and says how it ended on
-# _CYCLE_LAST_OUTCOME (+ the abort word, ADR-025); the stub writes them as the
+# _CYCLE_LAST_OUTCOME (+ the abort word, ADR-021); the stub writes them as the
 # real orchestrator does. The cases used to be keyed rc 1/2/3/4/5/130.
 set -uo pipefail
 
@@ -30,7 +30,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "cycle fall-through → review → pipeline=failed (#527)"
 setup_test_env "cycle-fallthrough-527"
-# The fixture's leaf after the loop, review, is a stage of its own (ADR-078).
+# The fixture's leaf after the loop, review, is a stage of its own (ADR-054).
 zb_test_stages_root
 # shellcheck disable=SC2016  # ${artifact_dir} is the stage file's
 printf 'id: review\nruns: build\nid_prefix: RV\noutputs:\n  - id: review_summary\n    path: ${artifact_dir}/review-summary.md\n    type: review-summary.md@1\n    format: markdown\n    required: false\n    summary: true\n' > "$ZBUILD_STAGES_ROOT/review.yaml"

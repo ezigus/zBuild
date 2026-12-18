@@ -19,7 +19,7 @@
 #             though nothing waits on it: the build loop starting again does
 #             not forget it; the run does not succeed
 # L7 [change] a member that halts the run (broken) inside the build loop stops
-#             the run there, naming what it said (ADR-068 §3, amended 2026-10-26)
+#             the run there, naming what it said (ADR-021 §2, amended 2026-10-26)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # scripts/lib/acceptance-negctl-paths.sh — what the negative control judges a
 # path to be (a test, production code), the check for code no requirement
-# claims (ADR-069 §5), and the exit codes that are a timer's, a signal's or the
-# harness's rather than a test's (ADR-036). Split from acceptance-negctl.sh,
-# which sources it, to keep each file under 500 lines (ADR-076).
+# claims (ADR-069 §6), and the exit codes that are a timer's, a signal's or the
+# harness's rather than a test's (ADR-069). Split from acceptance-negctl.sh,
+# which sources it, to keep each file under 500 lines (ADR-065).
 #
 # Sourced library: no set -euo pipefail.
 
@@ -13,14 +13,14 @@ _ACCEPTANCE_NEGCTL_PATHS_DIR="${BASH_SOURCE[0]%/*}"
 [[ "$_ACCEPTANCE_NEGCTL_PATHS_DIR" == "${BASH_SOURCE[0]}" ]] && _ACCEPTANCE_NEGCTL_PATHS_DIR="."
 
 # _acceptance_is_test_path <path> — a test file: in one of the repository's
-# test folders (ADR-069 §10, scripts/lib/test-paths.sh; was hard-coded, #2300).
+# test folders (ADR-069 §4, scripts/lib/test-paths.sh; was hard-coded, #2300).
 # shellcheck source=test-paths.sh
 source "$_ACCEPTANCE_NEGCTL_PATHS_DIR/test-paths.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" test-paths.sh"
 _acceptance_is_test_path() {
     zb_is_test_path "${1:-}"
 }
 
-# _acceptance_is_production_path <path> — production code (ADR-069 §5): any
+# _acceptance_is_production_path <path> — production code (ADR-069 §6): any
 # path except tests (above), docs/ and Markdown files.
 _acceptance_is_production_path() {
     local p="${1:-}"
@@ -30,7 +30,7 @@ _acceptance_is_production_path() {
     return 0
 }
 
-# acceptance_unclaimed_code_check <design_md> <repo_root>  (#2304, ADR-069 §5)
+# acceptance_unclaimed_code_check <design_md> <repo_root>  (#2304, ADR-069 §6)
 # A requirement marked no-code or done is never run against the old code, so
 # a change could ship code under those labels with nothing showing its tests
 # fail without it. When the branch (merge-base..HEAD) changes production code
@@ -63,7 +63,7 @@ acceptance_unclaimed_code_check() {
 }
 
 # A timeout leaves the run's true pass/fail unknown, so it is an INFRASTRUCTURE
-# signal, never a control/violation (ADR-036 #1188). Only the TIMER's own exit
+# signal, never a control/violation (ADR-069 #1188). Only the TIMER's own exit
 # codes mean that: GNU `timeout` exits 124 when its timer fires (whatever signal
 # then ended the child — it does not pass 143 through without --preserve-status),
 # and 137 when its -k kill-after SIGKILL lands. These are OS conventions, the

@@ -128,7 +128,7 @@ _build_emit_changed_files_summary() {
             "files_changed=0" >/dev/null 2>&1 || true
         warn "build: LLM signaled success but numstat shows 0 files changed" >&2 || true
     elif [[ "$files_count" -eq 0 && "$scope_violation_mode" != "true" ]]; then
-        # #1769 (ADR-054 §6a): a call that changed nothing is said, however it
+        # #1769 (ADR-021 §4): a call that changed nothing is said, however it
         # ended — the event for the record, the warning for a reader of the log
         # when the event bus cannot take it.
         emit_event "build.discrepancy.detected" "plugin=build" \
@@ -172,13 +172,13 @@ _build_write_rate_limited_summary() {
 _build_write_build_summary() {
     local _sum_violations_json="[]"
 
-    # #2366 (ADR-054 §6): one outcome. `pass` / `fail` when the loop finished;
+    # #2366 (ADR-054 §5): one outcome. `pass` / `fail` when the loop finished;
     # otherwise how it stopped, from the one shared mapping (#2187). build_verdict
     # carries the outcome word to the caller (summary, events, commit).
     build_verdict="pass"
     local build_reason="" build_data_kind=""
     if [[ "${scope_violation:-false}" == "true" ]]; then
-        # #2508 (ADR-030 §8): build changed the test folders; that was put back,
+        # #2508 (ADR-069 §5): build changed the test folders; that was put back,
         # and the next try is told so (a finding below).
         build_verdict="fail"
         build_reason="scope_violation"
@@ -205,7 +205,7 @@ _build_write_build_summary() {
         _inert_failing_testfile="$(_build_guard_false_completion \
             "$_acceptance_testfiles" "${repo_root:-}" 2>/dev/null || true)"
         if [[ -n "$_inert_failing_testfile" ]]; then
-            # #2460 (ADR-054 §6a): build's own work is unfinished — it said done,
+            # #2460 (ADR-021 §4): build's own work is unfinished — it said done,
             # changed nothing, and its test is still red. The try is `unusable`,
             # with that as its finding, and the engine runs build again.
             build_verdict="unusable"
@@ -217,7 +217,7 @@ _build_write_build_summary() {
         fi
     fi
 
-    # #2565 (ADR-071, ADR-072 §3): a finished try answers every design step; a
+    # #2565 (ADR-068, ADR-067 §6): a finished try answers every design step; a
     # step refused or unanswered makes it unusable, and build goes round again.
     _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_DISP="" _BUILD_STEP_RAN=0 _BUILD_STEP_VAL=0
     # #2677: its findings close only when its checks ran to the end (all).
@@ -230,7 +230,7 @@ _build_write_build_summary() {
     if [[ "$build_verdict" == pass ]]; then
         # shellcheck disable=SC2154  # repo_root, artifact_dir, tier from caller scope
         _build_steps_check "${repo_root:-}" "${artifact_dir:-}" "${tier:-T2}"
-        # #2629 (ADR-075 §2): every file the round changed traces to a step or
+        # #2629 (ADR-069 §3): every file the round changed traces to a step or
         # to a finding answered done.
         local _sum_n_steps=${#_BUILD_STEP_FINDINGS[@]} _sum_files=""
         if [[ "$_BUILD_STEP_RC" -ne 130 && -z "$_BUILD_STEP_DISP" ]]; then
@@ -239,11 +239,11 @@ _build_write_build_summary() {
             _sum_scope=all
         fi
         if [[ "$_BUILD_STEP_RC" -eq 130 ]]; then build_verdict="interrupted"; build_reason="sigint"
-        # ADR-072 §3: a judging call that could not run is no pass.
+        # ADR-067 §6: a judging call that could not run is no pass.
         elif [[ -n "$_BUILD_STEP_DISP" ]]; then build_verdict="$_BUILD_STEP_DISP"; build_reason="design_steps_check_failed"
         elif [[ $_sum_n_steps -gt 0 || $_BUILD_STEP_VAL -gt 0 ]]; then build_verdict="unusable"; build_reason="design_steps_not_done"
         elif [[ ${#_BUILD_STEP_FINDINGS[@]} -gt 0 ]]; then build_verdict="unusable"; build_reason="untraced_change"
-        # #2574 (ADR-072 §5): a step handed to design is open — no pass — and
+        # #2574 (ADR-067 §7): a step handed to design is open — no pass — and
         # nothing more build can do this round: the round ends, so design runs.
         elif [[ " ${_BUILD_STEP_LINES[*]:-} " == *"(waits on the design)"* ]]; then build_verdict="fail"; build_reason="design_steps_handed_on"; fi
     fi
@@ -264,7 +264,7 @@ _build_write_build_summary() {
     [[ "$_sum_issue" =~ ^[0-9]+$ ]] || _sum_issue=0
 
     # Each value handed to jq is one JSON text, whatever its reader met: the
-    # summary is written on every exit path (ADR-054 §4b).
+    # summary is written on every exit path (ADR-054 §4).
     # shellcheck disable=SC2154  # all remaining vars injected via dynamic scope from caller
     # -c: the summary is one line, and its findings after it, one line (#2677).
     _sum_out="$(jq -nc \
@@ -289,7 +289,7 @@ _build_write_build_summary() {
         --arg step_answers "$_sum_step_a" \
         --argjson round "$(_build_round_json "${iterations:-0}" 2>/dev/null || printf 'null')" \
         '
-        # #2508 (ADR-030 §8): its change to the test folders, or to a file that
+        # #2508 (ADR-069 §5): its change to the test folders, or to a file that
         # is off limits, was put back. #2565: each step refused, a still-failing
         # test (#2460), and the changes put back are findings of build (#2678:
         # "<about><US><text>", kept by the shared writer).
@@ -324,7 +324,7 @@ _build_write_build_summary() {
         # `.data` is composed ONCE (review #2184): two `+` terms would each read
         # `.data` from the expression INPUT — null under `jq -n`.
         + ( ( (if $build_data_kind != "" then {build_kind: $build_data_kind} else {} end)
-            # #2464 (ADR-068 §6, ADR-072 §5): what build did about each finding it
+            # #2464 (ADR-068 §4, ADR-067 §7): what build did about each finding it
             # received — a `wrong` sends that finding back to its judge.
             # #2565: the answer to each design step (its change records).
             + ($step_answers | split("\n") | map(select(length > 0)) | if length > 0 then {steps: .} else {} end)
@@ -340,7 +340,7 @@ _build_write_build_summary() {
         _build_findings_set "${artifact_dir:-}" "$_sum_scope" "$_sum_items" \
             || { build_verdict="broken"; _sum_build_reason="$_BUILD_REC_FAIL"; }
     fi
-    # #2754 (ADR-054 §6): the summary is build's data, in its one output file,
+    # #2754 (ADR-054 §5): the summary is build's data, in its one output file,
     # after its verdict and before its records. A verdict that cannot be
     # written is a broken try: the stage exits 1.
     _BUILD_OUT_FAIL=""
@@ -398,7 +398,7 @@ _build_guard_false_completion() {
         _seen+=("$_tfp"); _probe+=("$_tfp")
     done <<< "$testfiles"
     # #2142: the measurement reaches this probe the way it reaches the gate —
-    # through the DECLARED test_timing input (ADR-055 §1), not an ambient var.
+    # through the DECLARED test_timing input (ADR-067 §1), not an ambient var.
     # A local, so _acceptance_file_timeout (same shell, dynamic scope) sees it
     # and nothing after this function does.
     local ZBUILD_NEGCTL_TIMING_LOG="${ZBUILD_NEGCTL_TIMING_LOG:-}"

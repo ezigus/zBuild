@@ -29,7 +29,7 @@
 #              waited are shown and owed next
 # SR7 [change] a stage's own records are never capped: each stays in its
 #              message, so its reply can move any of them
-# SR8 [change] SR1 for a lens, a stage a map lists (ADR-078): its records, written
+# SR8 [change] SR1 for a lens, a stage a map lists (ADR-054): its records, written
 #              under its stage id (lens-correctness), are its own
 #              in Previous work as in its message
 # SR9 [guard] the one-line cap: a group shows 40 of the records a stage has

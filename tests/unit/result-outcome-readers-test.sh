@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/result-outcome-readers-test.sh — every reader of a result sees a
-# contract-3 outcome (#2366, ADR-054 §6).
+# contract-3 outcome (#2366, ADR-054 §5).
 #
 # Until #2364 and #2368 remove them, a few stages read other results' verdicts.
 # A stage that moves to contract 3 writes `outcome`, not `verdict`, so each of

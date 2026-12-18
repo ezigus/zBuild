@@ -9,14 +9,14 @@
 # go file (`role: checkpoint`, scripts/lib/stage-checkpoint.sh). Eric
 # (2026-10-03): every stage gets it.
 #
-# C1 [change] every stage's notes file and budget are the engine's (ADR-067 §8);
+# C1 [change] every stage's notes file and budget are the engine's (ADR-067 §2);
 #             no stage declares whether it calls a model
 # C2 [change] map members running in parallel never share a file: each is a
-#             stage of its own (ADR-078), and no two of the shipped map's stages
+#             stage of its own (ADR-054), and no two of the shipped map's stages
 #             declare one path
 # C3 [change] a stage's notes come back to the stage itself in full; a later
 #             stage's Previous work does not list them (another stage's notes
-#             are its working file, not its output — ADR-067 §8)
+#             are its working file, not its output — ADR-067 §2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -30,7 +30,7 @@ setup_test_env "save-as-you-go"
 
 print_test_section "C1: the engine needs no declaration from a stage"
 # Every stage gets a notes file and the same per-call budget from the engine
-# (ADR-067 §8); no stage says whether or how it calls a model.
+# (ADR-067 §2); no stage says whether or how it calls a model.
 # shellcheck source=../../scripts/lib/stage-prompt.sh
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 assert_eq "[C1] no manifest declares model_calls" "" \

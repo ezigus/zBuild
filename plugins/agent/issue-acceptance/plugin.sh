@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
 # plugins/agent/issue-acceptance/plugin.sh — does the finished change do what
-# the ISSUE asked? (#1849, ADR-040 §5, ADR-054, ADR-055)
+# the issue asked?
 #
-# Kind: agent  Tier: T2  convergence: gate (its standard is the issue, which the
-# judged parties cannot re-author). Its judgements are records (#2679 R1,
-# ADR-077): one call judges every open requirement and limit each run, in the
-# record reply form, through the call take every stage uses; each holds, or is
-# a finding of its own about it. Its findings name the kind that must change
-# and go to the stages that create them, who answer them.
+# Kind: agent  Tier: T2. One call judges every open requirement and limit each
+# run, in the record reply form; each holds, or is a finding about it that
+# names the kind that must change.
 # Sourced library: no set -euo pipefail.
 
 [[ -n "${_ZBUILD_ISSUE_ACCEPTANCE_LOADED:-}" ]] && return 0
@@ -276,7 +273,7 @@ issue_acceptance_run() {
         && acc="$(acceptance_requirements_for_judge "$design_f" "$root" 2>/dev/null || true)"
     declare -F _zbuild_sanitize_for_llm >/dev/null 2>&1 && [[ -n "$acc" ]] \
         && acc="$(printf '%s\n' "$acc" | _zbuild_sanitize_for_llm)"
-    # #2482, #2507 (ADR-072 §7): the whole branch's change, as the judge reads it with git.
+    # #2482, #2507 (ADR-067 §7): the whole branch's change, as the judge reads it with git.
     local _fp=""; zbuild_change_files_v change _fp "$diff_f" "$root"
     [[ -n "$tests_f" && -f "$tests_f" ]] && verdict="$(jq -r '.outcome // empty' "$tests_f" 2>/dev/null || true)"
     declare -F acceptance_terms_v >/dev/null 2>&1 && acceptance_terms_v terms "$ir_f"
@@ -306,7 +303,7 @@ issue_acceptance_run() {
         _ia_write "$art" misconfigured "the prompt could not be composed — the engine's blocks are missing; the change was not judged"
         return 1
     fi
-    # ADR-060 §6, ADR-077 §8: the reply in the record form, through the one
+    # ADR-067 §5, ADR-067 §5: the reply in the record form, through the one
     # take: an answer that cannot be used is asked again once; a failed call is not.
     local rc=0
     # What a finding the reply names no record for is about (audit D5/F22,
@@ -323,7 +320,7 @@ issue_acceptance_run() {
                 && _disp="$(router_reason_disposition "${_reason:-router_rc_nonzero}")"
             _ia_write "$art" "$_disp" "the model call failed (${_reason:-rc=$_ZB_REC_TAKE_ASK_RC}) — the change was not judged"
             return 1 ;;
-        # ADR-054 §6a: the stage ran but its answer cannot be used — retry.
+        # ADR-021 §4: the stage ran but its answer cannot be used — retry.
         2)  _ia_write "$art" unusable "the answer could not be used, even when asked again: ${_ZB_REC_TAKE_WHY#unusable: } — the change was not judged"
             return 0 ;;
         *)  _ia_write "$art" broken "issue-acceptance could not write its records: ${_ZB_REC_TAKE_WHY:-the records write failed}"

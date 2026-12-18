@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests: a resume rehydrates completed-stage artifacts on the auto-resume and
 # `zbuild pipeline resume --run-id` paths, and dispatches the interrupted leaf
-# stage with stage.start. (issue #1805, ADR-006 §3.6)
+# stage with stage.start. (issue #1805, ADR-021 §6.6)
 #
 # DSRHYD-1 [code] paths 2 and 3; DSDSPK-1 [code]: the interrupted leaf stage k
 #   emits stage.start on resume.
@@ -12,8 +12,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 RUNNER="$REPO_ROOT/core/pipeline/runner.sh"
 ZBUILD_CLI="$REPO_ROOT/scripts/zbuild"
-ADR_006="$REPO_ROOT/docs/adr/ADR-006-resume-contract.md"
-ADR_050="$REPO_ROOT/docs/adr/ADR-050-prior-work-reuse-contract.md"
+ADR_006="$REPO_ROOT/docs/adr/ADR-021-runs.md"
+ADR_050="$REPO_ROOT/docs/adr/ADR-021-runs.md"
 
 # shellcheck source=../../scripts/lib/helpers.sh
 source "$REPO_ROOT/scripts/lib/helpers.sh"
@@ -39,7 +39,7 @@ install_template_overlay "$WORK_REPO" artifact-snapshot-coverage
 
 # Create mock plugins (intake + cycled for the artifact-snapshot-coverage cyclic fixture;
 # cycled is the member of the cyc cycle stage, declared roles:[builder]).
-# intake declares its role: the fixture stage asks for roles: [intake] (ADR-047 §5).
+# intake declares its role: the fixture stage asks for roles: [intake] (ADR-027 §1).
 mock_plugin_factory "intake" "agent" 0 "" >/dev/null
 mock_plugin_factory "cycled" "agent" 0 "" >/dev/null
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"

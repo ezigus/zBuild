@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # [SPEC-14] Change-behavior: the four forbidden verdict strings must not appear in
-# .verdict positions in any plugin primary output (ADR-054 §6 / issue #1832).
+# .verdict positions in any plugin primary output (ADR-054 §5 / issue #1832).
 #
 # This test greps core/, plugins/, and config/ for the pattern
 #   "verdict"[[:space:]]*:[[:space:]]*"(did_not_finish|empty_diff|scope_too_large|inert_build)"
@@ -55,7 +55,7 @@ done
 # positions in any production source after the migration. Fails at merge-base on
 # ONE line — design/plugin.sh's did_not_finish sidecar — and passes after it; see
 # the header for why the other three are invisible to a JSON-literal regex.
-assert_eq "[SPEC-14] no forbidden verdict strings in core/plugins/config (ADR-054 §6)" \
+assert_eq "[SPEC-14] no forbidden verdict strings in core/plugins/config (ADR-054 §5)" \
     "" "$MATCHES"
 
 print_test_results

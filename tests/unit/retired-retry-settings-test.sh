@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/retired-retry-settings-test.sh — the retry settings that lived
 # inside a stage are gone; the template's per-stage `retry:` is the only one
-# (ADR-054 §6a, ADR-017, amended 2026-10-31, #2439).
+# (ADR-021 §4, ADR-003, amended 2026-10-31, #2439).
 #
 # T1 [change] a template stage with router.max_iterations is refused, and the
 #             message says why

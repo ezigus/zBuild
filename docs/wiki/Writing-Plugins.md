@@ -86,7 +86,7 @@ outputs:    [ { id, path: ${artifact_dir}/<file>, type, required, primary } ]
 state:      { persisted: [...], reconstructed: [...] }
 ```
 
-### The prompt contract (ADR-067 §8)
+### The prompt contract (ADR-067 §2)
 
 Every stage receives three blocks from the engine at dispatch, in `$ZBUILD_STAGE_BLOCKS`: **From the
 repo** (the target repository's `.zbuild/vision.md`, its `.zbuild/rules.md` or zBuild's default
@@ -101,13 +101,13 @@ stage's latest output by id; a stage checks for itself that what it needs is the
 
 ### Stage files
 
-Templates name stages. Each stage has a stage file, `config/stages/<stage>.yaml`, whose `runs:` names the plugin that is its code, and which holds what the stage is: its `id_prefix`, `takes`, `records`, `calls`, `personas`, `outputs` and `config`. The plugin's manifest holds only its code (`id`, `kind`, `hooks`, `requires`, `provides`, `capabilities`). Two stages may run one plugin: the eight review lenses are eight stage files running `review-lens` (ADR-078).
+Templates name stages. Each stage has a stage file, `config/stages/<stage>.yaml`, whose `runs:` names the plugin that is its code, and which holds what the stage is: its `id_prefix`, `takes`, `records`, `calls`, `personas`, `outputs` and `config`. The plugin's manifest holds only its code (`id`, `kind`, `hooks`, `requires`, `provides`, `capabilities`). Two stages may run one plugin: the eight review lenses are eight stage files running `review-lens` (ADR-054).
 
 ### No declared inputs
 
 A stage declares only what it writes (`outputs:`). It declares no `inputs:` — every stage gets every
 stage's latest output by id, and a manifest that still carries an `inputs:` block is refused at
-preflight and by the contract lint (`INPUTS_RETIRED`, ADR-055).
+preflight and by the contract lint (`INPUTS_RETIRED`, ADR-067).
 
 ### Discovery
 
@@ -115,4 +115,4 @@ Manifests are globbed at startup from `plugins/`. `zbuild plugin list` shows eve
 
 ### Authoritative contract
 
-The full plugin contract is ADR-001. The redaction requirement is ADR-004.
+The full plugin contract is ADR-054. The redaction requirement is ADR-004.

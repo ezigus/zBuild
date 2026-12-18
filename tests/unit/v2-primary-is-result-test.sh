@@ -7,7 +7,7 @@
 # enforced it. Three v2 stages (design, pr-open, pr-delivery) declared a
 # non-JSON primary (design.md, pr-url.txt), so the engine read them as v1:
 # their disposition and reason were never seen. #1844 run 37066147994 passed
-# every gate that way. Eric (2026-10-03): ADR-054 wins over ADR-047 §3's
+# every gate that way. Eric (2026-10-03): ADR-054 wins over ADR-054 §5's
 # sidecar, which now serves v1 stages only.
 #
 # V1 [change] a manifest declaring output: 1 with a non-JSON primary
@@ -78,7 +78,7 @@ assert_eq "[V6] a multi-line reason is read in full" $'line one\nline two' "${_v
 
 # V4: the shipped tree.
 _bad=""
-# Every stage's outputs are in its stage file (ADR-078).
+# Every stage's outputs are in its stage file (ADR-054).
 for m in "$REPO_ROOT"/config/stages/*.yaml; do
     # The primary entry's path: track path per `- id:` entry under outputs:.
     p="$(awk '/^outputs:/{o=1;next} o&&/^[a-zA-Z_]/{o=0} o&&/^[[:space:]]*-[[:space:]]*id:/{if(pr=="true"&&pa!=""){print pa;done=1;exit} pa="";pr=""} o&&/^[[:space:]]+path:/{sub(/^[[:space:]]+path:[[:space:]]*/,"");sub(/[[:space:]]+#.*$/,"");gsub(/["\047]/,"");pa=$0} o&&/^[[:space:]]+primary:[[:space:]]*true/{pr="true"} END{if(!done&&pr=="true"&&pa!="")print pa}' "$m")"

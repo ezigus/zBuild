@@ -1,121 +1,74 @@
-# vision document
+# vision-document
 
-Every zBuild-managed repository carries a **vision document** — a short Markdown file that
-states the project's intent and guiding principles. The pipeline resolves it at run time
-and (from Phase 1.1 onward) injects it into stage prompts so every AI-assisted step is
-steered by the repository's stated purpose.
+Every repository zBuild runs on needs a short vision document that says what the project is for, so zBuild's stages know what they are building toward.
 
-## Why it exists
+## How to use
 
-Stage prompts that lack repository context produce generic, context-free output. A
-~300-word vision document provides just enough signal — what the project does, for whom,
-and by what values — to anchor model output without crowding the working context. It also
-gives the admission gate something concrete to validate (Phase 1.1, #1358/#1360).
+Put your vision in `.zbuild/vision.md` at the root of your repository. It is the only location zBuild looks at, because zBuild never guesses at a repository's own layout.
 
-## Resolution order
+Keep the body under 300 words. YAML frontmatter, headings, and blank lines do not count toward the cap.
 
-The vision document lives in the repository's zBuild settings area, `.zbuild/vision.md`,
-and nowhere else. zBuild runs from its install on any repository, so it does not guess at
-a repository's own layout: a `docs/VISION.md` or root `VISION.md` was not written for zBuild
-and is not read.
+```markdown
+# Vision
 
-## Document format
+We are building a CLI that turns GitHub issues into reviewed pull requests.
+It is for small teams who want automated delivery without giving up review.
+```
 
-A vision document is a **Markdown file** with:
-
-- **Optional YAML frontmatter** (`---` block): `version` and `updated` are recognized; other keys are ignored.
-- **Conventional sections** (H2 headings; encouraged but not required by the validator):
-  - `## Intent` — one paragraph: what the project does and for whom.
-  - `## Principles` — a list or paragraph of guiding values.
-- **Optional sections**: `## Consistency anchors`, `## Constraints / guardrails`, or any repo-specific H2.
-- **Word cap**: body text (excluding frontmatter, headings, and blank lines) must not exceed 300 words.
-
-## Validation
-
-`scripts/lib/vision.sh` provides two functions:
+To check a document from a shell:
 
 ```bash
-# Resolve: prints path and returns 0, or returns 1 if absent
 source scripts/lib/vision.sh
-load_vision_doc [repo_root]
-
-# Validate: returns 0 if valid; prints diagnostics to stderr per violation
-validate_vision_doc <path>
+path="$(load_vision_doc)" && validate_vision_doc "$path"
 ```
 
-## Worked example
+If the document is over the cap, run `zbuild vision init --condense` to reduce it.
 
-The following is a self-contained, fully conformant vision document demonstrating every section:
+To control whether a missing or invalid vision document blocks a run, set the gate mode for one invocation:
 
-```markdown
----
-version: '1.0'
-updated: '2026-07-12'
----
-
-# Acme Widget — Vision
-
-> The North Star for Acme Widget.
-
-## Intent
-
-Acme Widget gives small engineering teams a **reliable way to ship browser
-extensions consistently**. You describe your release checklist once as a
-template, and every build runs through the same steps in the same order — so
-the tenth release is as predictable as the first.
-
-## Principles
-
-- **Consistency over cleverness** — the same template, run the same way, every time.
-- **Fail closed** — a missing config or failed gate stops the run with a clear message.
-- **Automation serves humans** — every automated step is auditable and resumable.
-- **Simple by default** — the base template covers 80% of use cases without customization.
-
-## Consistency anchors
-
-- One template per workflow; changes flow through it run-to-run unchanged.
-- Gate semantics (pass/fail/block) stay stable unless deliberately revised.
-
-## Constraints / guardrails
-
-- No direct model calls from plugins; all prompts pass through the redaction chokepoint.
-- Word cap: this document must stay under 300 words to remain injectable as a prompt prefix.
+```bash
+ZBUILD_VISION_GATE=warn zbuild run
 ```
 
-## zBuild's own vision (live example)
-
-zBuild dogfoods this standard. [`.zbuild/vision.md`](https://github.com/ezigus/zBuild/blob/main/.zbuild/vision.md) is the repository's own conforming vision — it steers every pipeline run, and the `lint-vision` CI check keeps it valid. It is deliberately **build-directional**: it guides *how zBuild is built*, not how it is used.
-
-```markdown
-# zBuild — Vision
-
-## Intent
-zBuild turns a delivery process into data — templates and plugins — so software is built the same disciplined way every time. We build zBuild the way zBuild builds: a minimal core, with all behavior plugin-delivered and template-composed. A good change is small, aligned to the spec, proven by a test, and wired into the live path — never scaffolding that looks finished but does nothing.
-
-## Principles
-- **Spec wins over drift** — KEEPERS, ARCHITECTURE, and the ADRs are the source of truth; when code disagrees, the code changes, not the spec.
-- **Small engine, behavior at the edges** — keep the core tiny; add capability as plugins composed in templates, never by growing the engine.
-- **Safety is structural** — all model-bound text passes one redaction chokepoint; state is atomic and resumable; scope is governed at every boundary.
-- **Models are data, not code** — selection flows through the router and config tiers; never hardcode a model name.
-- **Prove behavior, then wire it** — every change ships a test that fails without it and connects to the live path; green-but-inert is a defect.
-- **Fail closed, never silent** — gates block on real problems and say why; bounded cycles and recovery drive work to done.
-- **Dogfood every change** — build zBuild with zBuild; if the pipeline can't ship it, fix the pipeline.
-```
-
-> The canonical source is `.zbuild/vision.md`; the copy above is illustrative.
-
-## Bypassing the gate ("just run")
-
-The admission gate mode resolves with precedence **`ZBUILD_VISION_GATE` env → `.zbuild/config.yaml` `vision.gate` → default `enforce`**. To run without requiring a vision document, set either to `off`:
+Or set it persistently in `.zbuild/config.yaml`:
 
 ```yaml
-# .zbuild/config.yaml
 vision:
-  gate: off        # off = skip the gate | warn = advise but proceed | enforce = fail-closed (default)
+  gate: warn
 ```
 
-## Related
+## Reference
 
-- ADR-049 — the formal decision ratifying this standard
-- [[mechanics/admission-gate]] — Phase 1.1 will require a conforming vision document before a run starts
-- [[mechanics/redaction-chokepoint]] — vision content is injected into prompts through this chokepoint
+Defined in `scripts/lib/vision.sh`, a source-only library with no side effects on load.
+
+| Function | Behavior |
+|---|---|
+| `load_vision_doc [repo_root]` | Looks for `.zbuild/vision.md` under `repo_root` (default: current directory). Prints the absolute path and returns 0; prints nothing and returns 1 if absent. |
+| `validate_vision_doc <path>` | Checks the document and prints each problem on stderr. Returns 0 if valid, 1 on any violation or a missing file. |
+| `vision_gate_mode` | Prints the admission-gate mode: `off`, `warn`, or `enforce`. |
+
+Validation checks:
+
+- **Word cap:** body text may not exceed 300 words. Blank lines, heading lines (starting with `#`), and YAML frontmatter are not counted.
+- **Frontmatter:** an optional block delimited by `---` fences, recognized only when the very first line of the file is `---`. A `---` anywhere else is a horizontal rule and does not hide body text.
+- **Unterminated frontmatter:** an opening `---` with no closing fence is an error, so a truncated document cannot pass with a word count of 0.
+
+Gate mode precedence, highest first:
+
+1. `ZBUILD_VISION_GATE` environment variable.
+2. `vision.gate` in `.zbuild/config.yaml`.
+3. Built-in default: `enforce`.
+
+`off` means a vision document is not required. Any unrecognized value resolves to `enforce`.
+
+## Advanced
+
+_Newcomers can skip this section._
+
+- **ADR-049 (amended):** the vision lives in the repository's zBuild settings area (`.zbuild/vision.md`). zBuild runs from its install on any repository, so it does not search the repository's own layout; a `docs/VISION.md` there was not written for zBuild.
+- **Fail-closed:** the default gate mode is `enforce`, and a misconfigured mode also resolves to `enforce`.
+- **Stable return contract:** `validate_vision_doc` returns exactly 1 for any violation, never a raw error count, which could exceed the 0–255 return range and break callers that test for `rc=1`.
+- **Config lookup:** `vision_gate_mode` reads config through `zbuild_config_get` only when that function is already loaded; otherwise it falls back to the default.
+- **No forks in counting:** words are counted with `read -ra` rather than a subshell, avoiding a per-line fork and format-specifier misreads of file content.
+
+_See docs/DOC-STYLE.md for the full prose standard._

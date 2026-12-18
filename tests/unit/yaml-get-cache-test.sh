@@ -14,7 +14,7 @@
 # SPEC-7: identical relative paths under two roots do not collide
 # SPEC-8: NEGATIVE CONTROL — the cache is actually used (fails if it is inert)
 # SPEC-9: yaml_cache_prewarm fills the CALLING shell and a subshell inherits it
-# SPEC-12 (ADR-065 §3): yaml_get_v <var> <file> <key> gives exactly what
+# SPEC-12 (ADR-065 §5): yaml_get_v <var> <file> <key> gives exactly what
 #         `var="$(yaml_get <file> <key>)"` gives — value and rc — cache on or off
 # SPEC-13: …without a subshell: a miss through yaml_get_v fills the cache in the
 #         calling shell, so the next caller anywhere below it hits
@@ -191,7 +191,7 @@ assert_eq "[SPEC-8] control: with the cache off, 3 lookups cost 3 parses" \
     "3" "$_uncached_parses"
 
 # ── SPEC-9: prewarm fills the calling shell in ONE pass; a subshell inherits it ─
-# #2152 (ADR-065 §4): the prewarm used to fork one awk per manifest per key —
+# #2152 (ADR-065 §5): the prewarm used to fork one awk per manifest per key —
 # 55 × 12 = 660 at every `source runner.sh`. It is one awk over every manifest
 # now. The tally is a FILE because the pass may run in a subshell.
 yaml_cache_flush

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests (#2187): lint-disposition-words fails when a stage writes a disposition
-# word the engine's closed set does not contain (ADR-054 §6a). The engine refuses
+# word the engine's closed set does not contain (ADR-021 §4). The engine refuses
 # an off-set word at run time as a structural failure; this catches it in CI.
 #
 # SPEC-1 [change]: an off-set word in a JSON literal is reported with file:line.

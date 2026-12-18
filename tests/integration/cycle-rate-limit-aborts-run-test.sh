@@ -7,7 +7,7 @@
 # never runs), no second iteration; the run ends pipeline.end status=aborted
 # with pipeline.aborted reason=llm_rate_limited carrying the reset text, the
 # runner exits 9, and pipeline-state.json records status=aborted +
-# reason=llm_rate_limited so an ADR-050 resume can pick it up after the reset.
+# reason=llm_rate_limited so an ADR-021 resume can pick it up after the reset.
 # Real runner (core/pipeline/runner.sh --template simple) over stub plugins.
 set -euo pipefail
 
@@ -186,7 +186,7 @@ acceptance_gate_run() {
         stage_result_add "$state_dir/artifacts/acceptance-gate-result.json" pass "no failures"
         return 0
     fi
-    # Mirror the real gate's class→severity mapping (ADR-021 / ADR-036): the
+    # Mirror the real gate's class→severity mapping (ADR-021 / ADR-069): the
     # engine reads ONLY this generic severity field (#2161), not the failure class.
     local disp
     case "$f" in
@@ -442,7 +442,7 @@ assert_eq "[#2111] build ran exactly once — no immediate re-dispatch" "1" "$(g
 assert_eq "[#2111] the test member was never dispatched after the rate-limited build" "0" "$(grep -c 'test ran' "$ZBUILD_TEST_DISPATCH_LOG" || true)"
 assert_eq "[#2111] no second cycle iteration" "0" "$(jq -c 'select(.type=="cycle.iteration.complete" and .data.cycle_id=="build_test_cycle" and .data.iter=="2")' "$EVENTS_JSONL" 2>/dev/null | wc -l | tr -d ' ')"
 state_reason="$(jq -r '.reason // empty' "$STATE_DIR/pipeline-state.json" 2>/dev/null || true)"
-assert_eq "[#2111] pipeline-state.json records reason=llm_rate_limited (ADR-050 resume reads status=aborted)" "llm_rate_limited" "$state_reason"
+assert_eq "[#2111] pipeline-state.json records reason=llm_rate_limited (ADR-021 resume reads status=aborted)" "llm_rate_limited" "$state_reason"
 assert_eq "[#2111] pipeline-state.json status=aborted" "aborted" "$(jq -r '.status // empty' "$STATE_DIR/pipeline-state.json" 2>/dev/null || true)"
 # #1850 (ADR-054 §4): was 9 (the llm-abort rc, #1024). Every halt exits 1; the
 # llm_rate_limited word above (event + state) is what says why.

@@ -117,10 +117,10 @@ rsc_row_inputs_line_v() {   # <var> <state_dir> <stage>
 }
 
 # ─── rsc_row_summary_line <state_dir> <stage> — what the stage reported ─────
-# ADR-055 §9: the stage's ONE declared summary. Resolved through the manifest
+# ADR-067 §8: the stage's ONE declared summary. Resolved through the manifest
 # when the engine libs are reachable, else `artifacts/<stage>-summary.md`.
 # Its first non-empty non-heading line, `- ` stripped, `|` escaped, whole; and
-# the rest of the summary folded under it in a <details> block (ADR-064 §4,
+# the rest of the summary folded under it in a <details> block (ADR-064 §3,
 # amended 2026-10-28: nothing a stage reported is cut).
 rsc_row_summary_line() { local _rs; rsc_row_summary_line_v _rs "$@"; printf '%s' "$_rs"; }
 rsc_row_summary_line_v() {   # <var> <state_dir> <stage>
@@ -200,7 +200,7 @@ _rsc_snapshot_save() {   # <state_dir> — atomic; only when something new was f
 rsc_render_row() {
     local state_dir="$1" row="$2"
     local kind seq stage started ended verdict rc summaries iter line
-    # One jq for every field (ADR-065 §4), joined by the unit separator so an
+    # One jq for every field (ADR-065 §5), joined by the unit separator so an
     # empty field stays a field; a value may carry a newline, so `read -d ''`.
     local reason _f
     _f="$(jq -r '[.kind, .seq, .started_ts, .stage, .ended_ts, .verdict, .rc, .summaries,
@@ -254,7 +254,7 @@ rsc_render_row() {
             summary="${_RSC_SNAP[$key]}"
         else
             # What a try raised and is still open, in place of its summary, whatever
-            # its own verdict (ADR-064 §4, D-3); a map member's under its own name.
+            # its own verdict (ADR-064 §3, D-3); a map member's under its own name.
             summary=""; _RSC_RECORDS_UNSAVED=0
             rsc_row_findings_v summary "$state_dir" "$stage"
             # A map member names its own summary file; any other row's is its stage's.
@@ -283,7 +283,7 @@ rsc_render_row() {
 rsc_render_header() {
     local model="$1" state_dir="$2" override="${3:-}"
     local run_id issue sha branch started status reason detail pr current updated end_reason holder delivering
-    # One jq for the whole header (ADR-065 §4); see rsc_render_row for the join.
+    # One jq for the whole header (ADR-065 §5); see rsc_render_row for the join.
     local _f
     _f="$(jq -r '. as $m | [.header.run_id, .header.issue, .header.engine_sha, .header.engine_branch,
                   .header.started, .terminal.status, .terminal.reason, .terminal.detail,
@@ -368,13 +368,13 @@ rsc_render_header() {
     [[ -n "${GITHUB_SERVER_URL:-}" && -n "${GITHUB_REPOSITORY:-}" && -n "${GITHUB_RUN_ID:-}" ]] \
         && meta+=" · [run log](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
     [[ -n "$pr" ]] && meta+=" · PR ${pr}"
-    # #2330 (ADR-068 §8): once the run has ended without passing, each open
+    # #2330 (ADR-067 §1): once the run has ended without passing, each open
     # item, with what would settle it.
     local items="" _ended=0
     case "$status" in running|delivering|complete|success) ;; *) _ended=1 ;; esac
     (( _ended )) && items="$(open_items_markdown "$state_dir")"
     # #2330: the reason in words; the events keep the engine's code. #2586
-    # (ADR-064 §4): a run that ended always says why — the end's reason when
+    # (ADR-064 §3): a run that ended always says why — the end's reason when
     # nothing aborted it — and names each blocker by its id.
     (( _ended )) && [[ -z "$reason" ]] && reason="$end_reason"
     if [[ -n "$reason" ]]; then
@@ -390,7 +390,7 @@ rsc_render_header() {
         [[ -n "$_bl" ]] && meta+=" — blocked by ${_bl}"
     fi
     printf '%s\n' "$meta"
-    # #2630 (ADR-067 §8): a repository with no rules of its own (no file, an
+    # #2630 (ADR-067 §2): a repository with no rules of its own (no file, an
     # empty one, or a link, which load_repo_rules does not follow) is told so —
     # every stage was given zBuild's defaults. Read by the shell, no process.
     local _rsc_rr="${ZBUILD_RSC_REPO_ROOT:-${ZBUILD_REPO_ROOT:-}}"
@@ -410,7 +410,7 @@ rsc_render_header() {
             fi
             ;;
     esac
-    # #2508 (ADR-064 §4): the questions design could not settle, from the
+    # #2508 (ADR-064 §3): the questions design could not settle, from the
     # moment it writes them, whatever the run's state.
     local _qs; open_items_questions_v _qs "$state_dir" || true   # a read failure is said in it
     [[ -n "$_qs" ]] && printf '\n%s\n' "$_qs"

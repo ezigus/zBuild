@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plugins/agent/build/lib/steps-specs.sh — design's steps as build and its step
 # check read them: design's step records, each with the SPECs it serves (#2579,
-# ADR-072 §3; #2678: read from design's records by their fields). steps.sh
+# ADR-067 §6; #2678: read from design's records by their fields). steps.sh
 # sources it.
 #
 # Sourced library: inherits the caller's pipefail/errexit; do not set them here.

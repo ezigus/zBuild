@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/integration/cut-off-steps-test.sh — a model call cut off at its time
-# limit leaves its next try the list of what it did (#2443, ADR-063).
+# limit leaves its next try the list of what it did (#2443, ADR-021).
 #
 # Why: on #1754 (run 41249802310) build's 3 tries were each cut off at 15
 # minutes. Each read the same files again from scratch and wrote no notes, so
@@ -23,7 +23,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "a cut-off call's steps reach its next try (#2443)"
 setup_test_env "cut-off-steps"
-# The kill under test comes at the limit: no call grace (#2517, ADR-063).
+# The kill under test comes at the limit: no call grace (#2517, ADR-021).
 export ZBUILD_CALL_GRACE_S=0
 command -v gtimeout >/dev/null 2>&1 || command -v timeout >/dev/null 2>&1 \
     || { echo "SKIP: no timeout binary"; cleanup_test_env; exit 0; }

@@ -2,7 +2,7 @@ id: developer
 name: Developer
 kind: persona
 version: 0.1.0
-summary: Cares first about correctness: code that does what was decided, in the simplest way, with a failure understood before it is acted on.
+summary: "Cares first about correctness: code that does what was decided, in the simplest way, with a failure understood before it is acted on."
 persona:
   role: a software engineer
   # Single-line scalar: the minimal yaml_get reader (core/plugin-registry) does

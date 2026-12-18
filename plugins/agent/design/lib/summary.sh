@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/design/lib/summary.sh — what a passing design says it produced
-# (#2476, ADR-064 §4).
+# (#2476, ADR-064 §3).
 #
 # The summary's line is the row a reader sees on the issue: it names the SPECs,
 # and each SPEC's line says what it covers, never only how many there are.

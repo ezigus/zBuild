@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Integration: the acceptance-gate plugin (ADR-036 #922) end-to-end through its
+# Integration: the acceptance-gate plugin (ADR-069 #922) end-to-end through its
 # run hook — load-bearing → pass, tautological → fail, no block → skipped no-op.
 set -euo pipefail
 
@@ -19,7 +19,7 @@ GIT="$(command -v git)"
 
 # build a repo whose `main` lacks impl and whose feature HEAD adds impl + tests
 # <impl> (default impl.sh) is the non-test file the branch adds. A done-only
-# design that edits production code fails as unclaimed code (#2304, ADR-069 §5),
+# design that edits production code fails as unclaimed code (#2304, ADR-069 §6),
 # so the cases that pin other behaviour add docs/impl.md: the backstop does not
 # count docs/ as code, and the negative control still sees a change to run against.
 _build_repo() {  # _build_repo <name> <head_test_body> [<impl>]
@@ -146,7 +146,7 @@ set +e; _run_gate "$REPO5"; set -e
 assert_eq "S5: malformed block → rc=1 (fail closed, not skipped)" "1" "$RC"
 assert_eq "S5: outcome=fail" "fail" "$(jq -r .outcome <<<"$RESULT")"
 
-# ── S6 (#2304, ADR-069 §4): an already-done SPEC is not run → outcome=pass ─────
+# ── S6 (#2304, ADR-069 §6): an already-done SPEC is not run → outcome=pass ─────
 # Its test would fail everywhere; a done requirement has nothing on the old code
 # to fail, so it is skipped (NEGCTL SKIP already_done), never judged.
 REPO6="$(_build_repo gate-done '#!/usr/bin/env bash
@@ -158,7 +158,7 @@ assert_eq "S6: outcome=pass" "pass" "$(jq -r .outcome <<<"$RESULT")"
 assert_contains "S6: the pass reason counts it as already done" \
     "$(jq -r .reason <<<"$RESULT")" "1 already done"
 
-# ── S6b (#2304, ADR-069 §5): a done-only design cannot carry code ──────────────
+# ── S6b (#2304, ADR-069 §6): a done-only design cannot carry code ──────────────
 # The change edits impl.sh but its only requirement is [done]: the gate fails on
 # the code nobody claims, and no guard class appears.
 REPO6b="$(_build_repo gate-done-with-code '#!/usr/bin/env bash
@@ -216,7 +216,7 @@ if command -v timeout >/dev/null 2>&1; then
 # [DSSPEC-1] slow feature
 sleep 30')"
     _design "$REPO8" $'DSSPEC: proposed — slow feature\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: slow feature\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
-    # #2611 R11 (ADR-050 §3): each per-item log type has its own folder, emptied
+    # #2611 R11 (ADR-021 §7): each per-item log type has its own folder, emptied
     # when the gate starts — on #2533 run 45644128060 a log for a SPEC design
     # had since merged away came back in every run.
     mkdir -p "$REPO8/.zbuild-state/artifacts/negctl" "$REPO8/.zbuild-state/artifacts/reachability"
@@ -335,7 +335,7 @@ _design "$REPO10B" $'DSSPEC: proposed — promised in design, never created by b
 set +e; _run_gate "$REPO10B"; set -e
 FAILURES_10B="$(jq -rc .failures <<<"$RESULT")"
 assert_eq "S10b: an unfulfilled testfile promise → outcome=fail" "fail" "$(jq -r .outcome <<<"$RESULT")"
-# Reported by the ADR-036 tagging check, which fires ahead of negctl's
+# Reported by the ADR-069 tagging check, which fires ahead of negctl's
 # no_testfile arm: with the file absent there is no [SPEC-1] assertion to find.
 # Either class is a correct refusal; this pins the one that actually happens.
 assert_contains "S10b: names the offending SPEC" "$FAILURES_10B" "SPEC-1"
@@ -379,7 +379,7 @@ assert_event_emitted "[SPEC-3] S15: wiring_not_on_path event emitted" \
     "$EVENTS15" "acceptance.gate.wiring_not_on_path"
 
 # (S16–S19 — the NEGCTL summary lines, enriched with each SPEC's words and label —
-#  are in acceptance-gate-summary-test.sh, split to keep each file under 500 lines, ADR-076.)
+#  are in acceptance-gate-summary-test.sh, split to keep each file under 500 lines, ADR-065.)
 
 cleanup_test_env
 print_test_results

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/run-open-items.sh — what is still open when a run ends, in plain
-# words (#2330, ADR-068 §8).
+# words (#2330, ADR-067 §1).
 #
 # Every place a run reports how it ended — the report of items no stage could
 # act on, the live status comment, the issue completion comment, the end-of-run
@@ -9,13 +9,13 @@
 # say WHAT must be checked, never who must check it, and never the engine's own
 # codes (events keep those).
 #
-# An item comes from the checks' latest results (ADR-068 §8): every check whose
+# An item comes from the checks' latest results (ADR-067 §1): every check whose
 # result did not pass — each of its numbered findings, or its reason when it has
 # none. Nothing is kept beside those results.
-# A finding is named by its record's id (#2579, ADR-064 §4); by its check and
+# A finding is named by its record's id (#2579, ADR-064 §3); by its check and
 # place only when it has none.
 # A finding may say what would settle it itself, after "What would settle it:"
-# or, as every check's refusal says it (#2569, ADR-072 §3), "ACCEPTED IF:".
+# or, as every check's refusal says it (#2569, ADR-067 §6), "ACCEPTED IF:".
 #
 # Source-only; no `set -e` at top level. Needs jq.
 [[ -n "${_ZBUILD_RUN_OPEN_ITEMS_LOADED:-}" ]] && return 0
@@ -27,7 +27,7 @@ _OPEN_ITEMS_SETTLE_RE='[[:space:]]*(What would settle it|ACCEPTED IF):[[:space:]
 _OPEN_ITEMS_JQ_PASSED='def passed: (.outcome // "" | ascii_downcase)
     | IN("pass", "passed", "approve", "approved", "complete", "success", "skip", "skipped", "");'
 
-# What a stage wrote, as text (#2480, ADR-064 §4): `<` and `>` outside a code
+# What a stage wrote, as text (#2480, ADR-064 §3): `<` and `>` outside a code
 # span escaped, so GitHub never takes `<s>` for a tag. Every jq that puts a
 # stage's words into the comment or the PR body uses it.
 # The last piece after an unpaired backtick is text too (review on #2481).
@@ -60,7 +60,7 @@ open_items_json() {
     jq -n -c --argjson rec "$_oij_rec" --arg rst "$_oij_rst" "$_OPEN_ITEMS_JQ_PASSED"'
         [ inputs as $r | (input_filename | split("/") | last | sub("\\.json$"; "") | sub("-output$"; "")) as $c
           | $r | select(type == "object" and ((.outcome) | type) == "string")
-          # #2591 (ADR-054 §6a): a test already failing before this change is
+          # #2591 (ADR-021 §4): a test already failing before this change is
           # open whether or not its result passed.
           | ((.data.already_failing // [])[] | {ref: "\($c): \(.)", opener: $c,
                 text: "\(.) already fails before this change. What would settle it: it passes on the default branch"}),
@@ -93,8 +93,8 @@ open_items_render() {
           + "\n   - What would settle it: " + $settle' <<< "$items" 2>/dev/null || true
 }
 
-# The questions the run could not settle (#2508, #2571, ADR-064 §4, ADR-069
-# §12): every stage's, from its question findings in the run's records files
+# The questions the run could not settle (#2508, #2571, ADR-064 §3, ADR-068
+# §1): every stage's, from its question findings in the run's records files
 # (#2680: no stage copies them into its result).
 # shellcheck source=unclear.sh
 source "${BASH_SOURCE[0]%/*}/unclear.sh"
@@ -166,13 +166,13 @@ run_end_words() {
         scope_too_large)
             printf 'stopped: the issue is too large to plan in one run — split it%s' "$with" ;;
         not_run:*)
-            # #2640 (ADR-068 §3): `not_run:<member>:<what it requires>`.
+            # #2640 (ADR-021 §2): `not_run:<member>:<what it requires>`.
             local nr="${reason#not_run:}"
             printf 'ran out of rounds: %s never ran — %s failed%s' "${nr%%:*}" "${nr#*:}" "$with" ;;
         out_of_tries:*)
             printf 'stopped: %s found no way forward in its tries%s' "${reason#out_of_tries:}" "$with" ;;
         stage_stopped:*)
-            # #2582 (ADR-054 §6): `stage_stopped:<stage>:<the stage's reason>`.
+            # #2582 (ADR-054 §5): `stage_stopped:<stage>:<the stage's reason>`.
             local s="${reason#stage_stopped:}"
             printf 'stopped: %s stopped the run — %s%s' "${s%%:*}" "${s#*:}" "$with" ;;
         stage_open:*)
@@ -210,7 +210,7 @@ run_end_words() {
             esac
             printf 'stopped: a stage'"'"'s result could not be used — %s%s' "$why" "$with" ;;
         *)
-            # #2607 (ADR-064 §4): a reason with no words is shown as written —
+            # #2607 (ADR-064 §3): a reason with no words is shown as written —
             # one line, credentials masked, capped like a stage's stop — never
             # dropped. A blank one is no reason.
             local r="${reason//[$'\n\r\t']/ }"

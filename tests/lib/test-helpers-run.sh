@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/lib/test-helpers-run.sh — skip guards, output helpers, plugin and event fixtures, waits and process helpers: a part of
 # tests/lib/test-helpers.sh, which sources it (split to keep each file under 500
-# lines, ADR-076). Not sourced on its own.
+# lines, ADR-065). Not sourced on its own.
 
 # ─── Platform Skip Guards ─────────────────────────────────────────────────────
 
@@ -141,7 +141,7 @@ MOCKEOF
 
 # fixture_link_personas [plugins_root] — a fixture install that runs a template
 # naming personas carries them, as a real install does: the runner refuses a run
-# whose template names a persona that exists nowhere (ADR-051 §2).
+# whose template names a persona that exists nowhere (ADR-054 §8).
 fixture_link_personas() {
     local root="${1:-$TEST_TEMP_DIR/plugins}" src
     src="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/plugins/persona"
@@ -150,7 +150,7 @@ fixture_link_personas() {
 }
 
 # zb_test_id_prefix [plugins_root] — a two-letter id prefix no stage under
-# <plugins_root> declares yet (#2482, ADR-001: every stage declares its own, and
+# <plugins_root> declares yet (#2482, ADR-054: every stage declares its own, and
 # the engine refuses a root where one has none or two share one). Fixture
 # prefixes start with X, Y or Z, which no shipped stage uses.
 zb_test_id_prefix() {
@@ -202,7 +202,7 @@ requires:
 EOF
     [[ -n "$platform" ]] && printf 'platform: %s\n' "$platform" >> "$dir/manifest.yaml"
     printf 'provides:\n  output: 1\n' >> "$dir/manifest.yaml"
-    # #2507 (ADR-017 §12): an agent's model call is listed, or the router refuses it.
+    # #2507 (ADR-003 §3): an agent's model call is listed, or the router refuses it.
     [[ "$kind" == agent ]] && printf 'calls:\n  main: [read-files, edit-files, run-commands]\n' >> "$dir/manifest.yaml"
     cat >> "$dir/manifest.yaml" <<EOF
 outputs:
@@ -434,7 +434,7 @@ assert_event_emitted() {
 # caller sources the stage's plugin first.
 zb_test_stage_shown() {
     local m="" v="" art="${2%/}"; local -a fs=("$art"/*-output.json)
-    # As the engine runs it: that stage is the one being run (ADR-078).
+    # As the engine runs it: that stage is the one being run (ADR-054).
     local -x ZBUILD_CURRENT_STAGE="$1" ZBUILD_STAGE_FILE=""
     # The folder's records files handed on as the dispatch hands them (D-3).
     declare -F zb_test_index_dir >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-fixtures.sh"

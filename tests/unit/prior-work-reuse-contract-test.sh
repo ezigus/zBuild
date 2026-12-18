@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tests/unit/prior-work-reuse-contract-test.sh — the ADR-050 statements that
+# tests/unit/prior-work-reuse-contract-test.sh — the ADR-021 statements that
 # lived only in prose until #2324 (CLAUDE.md: a rule only in an ADR is a
 # missing test).
 #
@@ -31,7 +31,7 @@ source "$REPO_ROOT/core/state/artifact-persist.sh"
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 
-print_test_header "ADR-050 prior-work reuse contract (#2324)"
+print_test_header "ADR-021 prior-work reuse contract (#2324)"
 setup_test_env "prior-work-reuse-contract"
 unset ZBUILD_RESTORED_ARTIFACTS_DIR ZBUILD_CYCLE_FEEDBACK_DIR ZBUILD_CYCLE_ITER ZBUILD_STAGE_INPUTS 2>/dev/null || true
 
@@ -137,8 +137,8 @@ printf '{"issue":1849,"branch":"zbuild/issue-1849-test"}\n' > "$_C5/pipeline-sta
     export ZBUILD_STAGE_REQUIRES_MET=yes   # the stages pr requires passed (#2611)
     export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events" ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/events/events.jsonl"
     mkdir -p "$ZBUILD_EVENTS_DIR"
-    # shellcheck source=../../plugins/tool/pr-open/plugin.sh
-    source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh"
+    # shellcheck source=../../plugins/tool/pr-delivery/lib/open.sh
+    source "$REPO_ROOT/plugins/tool/pr-delivery/lib/open.sh"
     git() { [[ "${1:-} ${2:-}" == "rev-parse --abbrev-ref" ]] && echo "zbuild/issue-1849-test"; return 0; }
     gh() {
         printf '%s\n' "$*" >> "$_GH_LOG"

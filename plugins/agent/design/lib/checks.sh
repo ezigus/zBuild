@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # plugins/agent/design/lib/checks.sh — design's scripted checks of its own
-# records (#2369, ADR-040, ADR-046; #2678: design keeps its design as records).
+# records (#2369, ADR-069, ADR-068; #2678: design keeps its design as records).
 #
 # No model, nothing executed: every check reads design's records (their fields,
 # design-records.sh) and the files they name. _design_checks reports ALL
 # violations in one pass; each is a finding of design's (records.sh), and a
-# design with any cannot be used: the engine runs design again (ADR-068 §10).
+# design with any cannot be used: the engine runs design again (ADR-069 §3).
 #
 # Sourced library: no set -euo pipefail.
 
@@ -27,10 +27,10 @@ source "${BASH_SOURCE[0]%/*}/checks-trace.sh"
 # shellcheck source=./reader.sh
 source "${BASH_SOURCE[0]%/*}/reader.sh"
 _DCK_LIB_DIR="${BASH_SOURCE[0]%/*}/../../../../scripts/lib"
-# #2482 (ADR-001): design's id prefix, from its manifest — every id it makes starts with it.
+# #2482 (ADR-054): design's id prefix, from its manifest — every id it makes starts with it.
 _DCK_SF=""; zb_stage_file_v _DCK_SF; zb_id_prefix_v _DCK_ID_PREFIX "$_DCK_SF"
 
-# The checks' helpers (_dck_*), moved to checks-lib.sh (ADR-076).
+# The checks' helpers (_dck_*), moved to checks-lib.sh (ADR-065).
 # shellcheck source=checks-lib.sh
 source "${BASH_SOURCE[0]%/*}/checks-lib.sh"
 
@@ -61,7 +61,7 @@ _design_checks() {
     if zb_design_has_contract "$rec"; then _accept_ok=1
     else _dck_add "ACCEPTANCE_MISSING (the design has no SPEC)"; fi
 
-    # ── C3 STATUS, C10 PARTS (#2304, #2467; ADR-069 §1–§3, ADR-073 §3) ─────
+    # ── C3 STATUS, C10 PARTS (#2304, #2467; ADR-069 §3) ─────
     if (( _accept_ok )); then
         local _spec _ev _ev_n
         for _spec in "${_ZBD_SPECS[@]}"; do
@@ -108,7 +108,7 @@ _design_checks() {
         done
     fi
 
-    # ── C11 LINE NUMBERS (#2506, ADR-069 §2): none anywhere in the design ──
+    # ── C11 LINE NUMBERS (#2506, ADR-069 §3): none anywhere in the design ──
     if [[ -n "$_ZBD_CONTENT" ]]; then
         local _ln_all="$_ZBD_CONTENT" _ln_tok _ln_seen=" " _ln_v
         local _ln_re='(^|[^A-Za-z0-9_./-])([A-Za-z0-9_./-]*[A-Za-z0-9_][.][A-Za-z0-9]+):([0-9]+)'
@@ -124,7 +124,7 @@ _design_checks() {
         done
     fi
 
-    # ── C7 REQUIREMENTS (#2306, ADR-070 §3): every requirement is covered ──
+    # ── C7 REQUIREMENTS (#2306, ADR-069 §2): every requirement is covered ──
     if (( _accept_ok )) && [[ -s "$req_json" ]]; then
         local _rid _rtext _rk _ls
         while IFS=$'\x1f' read -r _rk _rid _rtext; do
@@ -136,7 +136,7 @@ _design_checks() {
             [[ "$_rk" == A ]] || continue
             [[ "$_covered" == *" $_rid "* ]] || _dck_add "REQUIREMENT_NOT_COVERED $_rid ($_rtext)" "$_rid"
         done <<< "$_req_rows"
-        # #2629 (ADR-075 §2): and every SPEC traces to what intake listed.
+        # #2629 (ADR-069 §3): and every SPEC traces to what intake listed.
         local _n1=${#violations[@]} _tv
         _dck_specs_trace "$_req_rows" "$_spec_covers"
         for (( _i = _n1; _i < ${#violations[@]}; _i++ )); do _tv="${violations[_i]#* }"; about+=("${_tv%% *}"); done
@@ -156,7 +156,7 @@ _design_checks() {
         fi
     fi
 
-    # ── C13 STEPS (ADR-071 §1, ADR-073 §5, #2579): each names one file of the
+    # ── C13 STEPS (ADR-067 §1, ADR-069 §3, #2579): each names one file of the
     # code, never the test folders, and the SPECs it serves, each a SPEC ──
     local _sn _sid _sd _a1 _sv
     for _sn in "${!_ZBD_STEP_ID[@]}"; do

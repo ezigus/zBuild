@@ -331,7 +331,7 @@ assert_contains "[MB-9] actions/checkout in zbuild-pipeline.yml sets fetch-depth
 # ─── [MB-10] the change a judge is pointed at falls back to diff.patch, and only then
 print_test_section "[MB-10] the change falls back to diff.patch with no baseline"
 
-# zbuild_change_files_v (#2507, ADR-072 §7; it replaced the change bundle) is
+# zbuild_change_files_v (#2507, ADR-067 §7; it replaced the change bundle) is
 # the OTHER caller of the resolver, and #1655 changed what it sees: an
 # unresolvable baseline yields empty, and the documented fallback to the
 # per-run diff.patch takes over. Both directions are asserted so neither can

@@ -29,7 +29,7 @@ acceptance_spec_tags_v() {
     if [[ "${ZBUILD_ISSUE:-}" =~ ^[1-9][0-9]*$ ]]; then _ast=("[#$ZBUILD_ISSUE/${2:-}]"); else _ast=("[${2:-}]"); fi
 }
 
-# acceptance_list_spec_ids <design_records>  (ADR-036 / #922; #2678)
+# acceptance_list_spec_ids <design_records>  (ADR-069 / #922; #2678)
 # Each SPEC's id, one per line, in the order design made them. Returns 0 when
 # there is one, else 1.
 acceptance_list_spec_ids() {
@@ -37,7 +37,7 @@ acceptance_list_spec_ids() {
     printf '%s\n' "${_ZBD_SPECS[@]}"
 }
 
-# _acceptance_spec_line <design_records> <spec_id>  (#2304, ADR-069 §1; #2678)
+# _acceptance_spec_line <design_records> <spec_id>  (#2304, ADR-069 §3; #2678)
 # The SPEC's fields, set with no subshell once the records are loaded:
 #   _ACC_SPEC_TAG    its tag, or empty
 #   _ACC_SPEC_STATUS code | no-code | doc | done | unknown:<tag> | "" (no tag)
@@ -64,7 +64,7 @@ _acceptance_spec_line() {
 }
 
 # acceptance_parts_v <array_var> <parts> [problems_var] [written_var] — a SPEC's
-# parts (_ACC_SPEC_PARTS) as "<label><TAB><words>", in order (#2467, ADR-073
+# parts (_ACC_SPEC_PARTS) as "<label><TAB><words>", in order (#2467, ADR-069
 # §1). The labels tell the parts apart inside the engine: "Given 1", "When",
 # "Then 2", "Cleanup 1". And continues the Given, Then or Cleanup above it and
 # takes its next number. With [problems_var], each thing wrong with them:
@@ -128,7 +128,7 @@ acceptance_spec_parts_v() {
 
 # acceptance_parts_shown_v <array_var> <parts> — a SPEC's parts as a model is
 # shown them, "<word><TAB><words>", the word as design wrote it: Given, When,
-# Then, And, Cleanup — never a number (#2470, ADR-073 §2).
+# Then, And, Cleanup — never a number (#2470, ADR-069 §3).
 acceptance_parts_shown_v() {
     local -n _aps="$1"; local -a _aps_p=() _aps_w=(); local _aps_i
     _aps=()
@@ -138,7 +138,7 @@ acceptance_parts_shown_v() {
 
 # acceptance_spec_render_v <var> <design_records> <spec_id> [indent] — the
 # SPEC's words and, under them, each of its parts by the word design wrote: how
-# a SPEC is shown to a model (#2467, #2470, ADR-073 §2).
+# a SPEC is shown to a model (#2467, #2470, ADR-069 §3).
 acceptance_spec_render_v() {
     local -n _asr="$1"; local _asr_i="${4-  }" _asr_x
     _asr=""
@@ -150,7 +150,7 @@ acceptance_spec_render_v() {
     return 0
 }
 
-# acceptance_spec_status <design_records> <spec_id>  (#2304, ADR-069 §1)
+# acceptance_spec_status <design_records> <spec_id>  (#2304, ADR-069 §3)
 # Echoes the SPEC's status: code, no-code, doc, done, unknown:<tag>, or an empty
 # line when it carries no tag or design holds no such SPEC.
 acceptance_spec_status() {
@@ -158,7 +158,7 @@ acceptance_spec_status() {
     printf '%s\n' "$_ACC_SPEC_STATUS"
 }
 
-# acceptance_spec_evidence <design_records> <spec_id>  (#2304, ADR-069 §1)
+# acceptance_spec_evidence <design_records> <spec_id>  (#2304, ADR-069 §3)
 # Echoes the evidence a done SPEC names — `<file> | <one line>` (#2519) — one
 # per line. Empty for any other status, and when none is named.
 acceptance_spec_evidence() { acceptance_spec_evidence_in_block "$@"; }
@@ -200,7 +200,7 @@ acceptance_evidence_split() {
     return 0
 }
 
-# acceptance_list_removed_ids <design_records>  (#2462, ADR-069 §1)
+# acceptance_list_removed_ids <design_records>  (#2462, ADR-069 §3)
 # Each SPEC design removed, as "<id><TAB><why>".
 acceptance_list_removed_ids() {
     zb_design_load "${1:-}" || return 0
@@ -208,7 +208,7 @@ acceptance_list_removed_ids() {
     return 0
 }
 
-# acceptance_spec_covers <design_records> <spec_id>  (#2306, ADR-070 §3)
+# acceptance_spec_covers <design_records> <spec_id>  (#2306, ADR-069 §2)
 # Echoes the issue requirement ids the SPEC covers, one per line.
 acceptance_spec_covers() {
     _acceptance_spec_line "${1:-}" "${2:-}" || return 0
@@ -226,7 +226,7 @@ acceptance_spec_text() {
     printf '%s\n' "$_ACC_SPEC_TEXT"
 }
 
-# acceptance_list_wiring <design_records>  (ADR-036 Level-3 / #956)
+# acceptance_list_wiring <design_records>  (ADR-069 Level-3 / #956)
 # The files where the new code joins the system, one per line; "none" as design
 # wrote it for a change that joins nothing (a pure utility). Returns 0 when
 # design stated its wiring (even "none"), 1 when it did not.

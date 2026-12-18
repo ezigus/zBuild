@@ -10,7 +10,7 @@
 #   merge_policy==auto_unless_flagged + a review lens flagged → PR, not merged:
 #            pr-url.txt written, no merge-output.json
 #   merge_policy==auto + gate pass but no word that a review ran → fail-closed:
-#            PR fallback (data.mode==pr_fallback), gh pr merge NOT called (ADR-001/#358)
+#            PR fallback (data.mode==pr_fallback), gh pr merge NOT called (ADR-054/#358)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -94,8 +94,8 @@ GHMOCK
 chmod +x "$TEST_TEMP_DIR/bin/gh"
 
 # Source the real pr-delivery plugin (which will delegate to merge plugin).
-# shellcheck source=../../plugins/agent/pr-delivery/plugin.sh
-source "$REPO_ROOT/plugins/agent/pr-delivery/plugin.sh"
+# shellcheck source=../../plugins/tool/pr-delivery/plugin.sh
+source "$REPO_ROOT/plugins/tool/pr-delivery/plugin.sh"
 
 # ─── SPEC-1: auto + gate pass → merge path ────────────────────────────────────
 print_test_section "SPEC-1: merge_policy==auto + gate verdict==pass → merged"
@@ -173,7 +173,7 @@ _gh_merge3=0
 assert_eq "gh pr merge NOT called when gate artifact absent" "0" "$_gh_merge3"
 
 # ─── SPEC-8 (#1219): auto + gate verdict==specification → PR fallback ──────────
-# ADR-045: a design-rooted acceptance failure surfaces as gate-aggregator
+# ADR-021: a design-rooted acceptance failure surfaces as gate-aggregator
 # verdict==specification (≠pass). The merge guard (verdict != pass → PR path) must
 # treat it exactly like any non-pass verdict: NEVER auto-merge, fall back to a PR.
 # This guards the invariant that a specification in-flight (the bounded rewind is
@@ -222,7 +222,7 @@ _gh_merge4=0
 assert_eq "gh pr merge NOT called for auto_unless_flagged" "0" "$_gh_merge4"
 
 # ─── SPEC-5: auto + gate pass but no review ran → fail-closed PR fallback ─────
-# ADR-001/#358: pr-open refuses to publish unless a review ran;
+# ADR-054/#358: pr-open refuses to publish unless a review ran;
 # merge_run must mirror that and NEVER auto-merge an unreviewed branch even on a
 # clean objective gate (#1064 review).
 print_test_section "SPEC-5: merge_policy==auto + gate pass + no review ran → fail-closed (no merge)"
@@ -239,8 +239,10 @@ _rc5=0
 
 _merge_verdict5="$(jq -r '.outcome // empty' "$_art5/merge-output.json" 2>/dev/null || true)"
 _merge_mode5="$(jq -r '.data.mode // empty' "$_art5/merge-output.json" 2>/dev/null || true)"
-assert_eq "gate pass but review absent → verdict==pass (not a v=error)" \
-    "pass" "$_merge_verdict5"
+# The open code refuses an unreviewed branch: a refusal (fail), never a pass
+# that reads as delivered, and never broken (R4).
+assert_eq "gate pass but review absent → the refusal is fail (not broken, not a pass)" \
+    "fail" "$_merge_verdict5"
 assert_eq "gate pass but review absent → data.mode==pr_fallback (not merged)" \
     "pr_fallback" "$_merge_mode5"
 _merge_calls5="$(cat "$_MERGE_RECORD" 2>/dev/null || true)"
@@ -289,6 +291,20 @@ for _r3_policy in auto auto_unless_flagged; do
     fi
     assert_contains "[R3 $_r3_policy] the summary names the PR" "$_r3_sum" "https://github.com/mock/repo/pull/2581"
 done
+
+# ─── R4: a PR fallback the open code refuses is never a merged pass ─────────
+# No review's word (ZBUILD_STAGE_REQUIRES_MET unset): the open code refuses to
+# deliver. The stage fails, saying so — never "merged by the merge stage".
+print_test_section "R4: auto + the fallback refused (no review's word) → the stage fails"
+_sf_r4="$(_setup_run r4 fail)"; _art_r4="$(dirname "$_sf_r4")/artifacts"
+> "$_MERGE_RECORD"
+export _TPL_MERGE_POLICY="auto"
+( unset ZBUILD_STAGE_REQUIRES_MET; ZBUILD_RUN_LOOPS_PASSED="$(_loops "$_sf_r4")" ZBUILD_STAGE_INPUTS="$(dirname "$_sf_r4")/stage-inputs.json" pr_stage_run "pr" "$_sf_r4" ) >/dev/null 2>&1 && _rc_r4=0 || _rc_r4=$?
+_r4_out="$(jq -r '"\(.outcome)|\(.reason)"' "$_art_r4/pr-output.json" 2>/dev/null || true)"
+assert_eq "[R4] the stage exits 1" "1" "$_rc_r4"
+assert_eq "[R4] pr-output.json is not a pass" "no" "$([[ "${_r4_out%%|*}" == pass ]] && echo yes || echo no)"
+assert_eq "[R4] ...and never says it merged" "no" "$([[ "$_r4_out" == *"merged by the merge stage"* ]] && echo yes || echo no)"
+assert_eq "[R4] no PR link is written" "no" "$([[ -s "$_art_r4/pr-url.txt" ]] && echo yes || echo no)"
 
 # ─── Results ──────────────────────────────────────────────────────────────────
 print_test_results

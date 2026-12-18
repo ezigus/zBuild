@@ -7,7 +7,7 @@ defaults:
 # Minimal three-leaf roster used ONLY by tests/e2e/crash-resume-test.sh. The
 # behavior under test — SIGKILL mid-run, then resume from the persisted state —
 # is not stage-count dependent; it only needs a first stage that writes state
-# before a slow body, plus a couple of trivial followers. ADR-047 §5 (#1282): the
+# before a slow body, plus a couple of trivial followers. ADR-027 §1 (#1282): the
 # runner's resolvability preflight rejects at LOAD any leaf with no plugin, so
 # this fixture's leaves (intake, security-lens, output) match exactly the three
 # plugins the E2E harness registers. (Previously the test ran the shipped `simple`

@@ -10,7 +10,7 @@
 
 [[ -n "${_ZBUILD_WRITE_BOUNDARY_LOADED:-}" ]] && return 0
 _ZBUILD_WRITE_BOUNDARY_LOADED=1
-# A stage's file and the plugin it runs (ADR-078).
+# A stage's file and the plugin it runs (ADR-054).
 # shellcheck source=/dev/null
 declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../plugin-registry/manifest-index.sh"
 
@@ -26,7 +26,7 @@ source "$_ZBUILD_WB_ROOT/core/plugin-registry/output-paths.sh"
 # shellcheck source=./write-boundary-repo.sh
 source "$_ZBUILD_WB_DIR/write-boundary-repo.sh"
 # The watch list, allow list, sweep and classifier: a companion file for the
-# 500-line cap (ADR-076), not a separate mechanism.
+# 500-line cap (ADR-065), not a separate mechanism.
 # shellcheck source=./write-boundary-sweep.sh
 source "$_ZBUILD_WB_DIR/write-boundary-sweep.sh"
 
@@ -235,7 +235,7 @@ _wb_unattributable_recorded() {
 # First line guards on empty state_file.
 write_boundary_check() {
     local _pd="$1" _sf="${2:-}" _stage="${3:-}" _wb_stf=""
-    _inputs_stage_manifest_v _wb_stf "$_stage" 2>/dev/null || _wb_stf=""   # ADR-078
+    _inputs_stage_manifest_v _wb_stf "$_stage" 2>/dev/null || _wb_stf=""   # ADR-054
     [[ -z "$_sf" ]] && return 0
     [[ "$_sf" == /* ]] || return 0
     local _sd="${_sf%/*}"; [[ -n "$_sd" ]] || _sd="/"

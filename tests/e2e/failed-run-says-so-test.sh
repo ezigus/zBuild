@@ -23,7 +23,7 @@
 #             `gh pr create` `unavailable`; since #1844 the engine reads that)
 # E3 [change] the run-status comment shows that recorded outcome, not "interrupted"
 # E4 [guard]  the run exits non-zero
-# E5 [guard]  the state file keeps a resumable word (ADR-006: `interrupted` for
+# E5 [guard]  the state file keeps a resumable word (ADR-021: `interrupted` for
 #             a mid-stage failure, `aborted` for an outside outage), never in_progress
 set -uo pipefail
 

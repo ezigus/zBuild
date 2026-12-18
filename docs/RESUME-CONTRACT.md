@@ -1,10 +1,10 @@
 # Resume Contract — Plugin Author Cheat-Sheet
 
-Operational reference for what state survives `kill -9` and what doesn't. Full rationale in [ADR-006](adr/ADR-006-resume-contract.md). This doc tells you what to do.
+Operational reference for what state survives `kill -9` and what doesn't. Full rationale in [ADR-021](adr/ADR-021-runs.md). This doc tells you what to do.
 
 ## TL;DR
 
-zBuild persists **only** what plugins declare in their manifest's `state.persisted`. Everything else is reconstructed on resume by the plugin's `run` hook preamble (ADR-056 removed `init`; `run` is now responsible for detecting `ZBUILD_RESUMING=1` and reconstructing state before proceeding).
+zBuild persists **only** what plugins declare in their manifest's `state.persisted`. Everything else is reconstructed on resume by the plugin's `run` hook preamble (ADR-054 removed `init`; `run` is now responsible for detecting `ZBUILD_RESUMING=1` and reconstructing state before proceeding).
 
 ## Persisted state (engine guarantees survival)
 

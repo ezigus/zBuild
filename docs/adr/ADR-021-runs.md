@@ -1,0 +1,65 @@
+# ADR-021 — Runs: loops, maps, retries, stopping and running again
+
+**Status:** Live
+**Design:** Engine → Runs: loops, maps, retries, resume
+
+How the engine runs a template. It decides what happens next from the records alone, never from a stage's verdict or its own words.
+
+## Decision
+
+### §1 — Loops and maps
+
+- A **loop** (`type: cycle`) runs its stages round after round, up to `max_iterations`. It ends when nothing open waits on a stage in it: no open finding meant for one of its stages, and no record waiting for one of its stages to state its status. A record that waits only on stages outside the loop does not keep it going; the run's end lists it. A loop has no exit condition of its own.
+- Out of rounds with something still waiting, the loop is `unconverged`, naming what waits; `on_max` says what happens next (`halt` ends the run, `continue` goes on).
+- Each outer round runs an inner loop again from round 1.
+- A **map** (`type: map`) runs the stages it lists at once, each as itself, up to `max_parallel`. What the template sets on a map it sets on each stage it lists.
+- Neither a loop nor a map owns records. Stages at once are always a map; there is no other parallel construct.
+
+### §2 — When a stage inside a loop runs
+
+A plain stage inside a loop runs only when something waits on it: an open finding meant for it or its own finding answered; a record of a kind it sees waiting for its status; a record of its own left waiting on itself. Otherwise it is skipped, with no model call, and the engine says so (`cycle.member.skipped`, a status row, a line in the round's summary). Never skipped: a map's stages, a loop inside a loop, a stage that keeps no records, a stage whose records cannot be read, the stage `--from-stage` names in the round it enters, a stage whose last try broke. A skipped stage counts as not failed.
+
+### §3 — The one rule for failed
+
+A stage failed when it broke (it did not finish, or its output could not be used), or when something open still waits on it after its turn. Its own pass or fail is never read. The rule decides `requires:` (met when the stage did not fail; `requires: all` also needs nothing open), a stage outside any loop (the run ends `stage_failed:<word>` or `stage_open:<stage>`; `blocking: false` opts out), `stop_run_on_fail` (a member it names that failed ends the run), a map (failed only when a stage in it did not finish), a loop's round (a member that broke waits on itself), and `stops_run` (`person_needed:<stage>`). `ends_round` ends the round whatever the member judged. The run succeeds when every record is done; otherwise it fails, listing what is open and which stage each waits on.
+
+### §4 — Retries
+
+The engine owns every retry, bounded by the stage's `retry:` in the template (default 1). A try runs again when it broke with a retry word (timed out, out of turns, unusable, interrupted, throttled), or when it finished and something still waits on it — either way only when the try made progress: for a stage that writes the repository, its tracked files or its records changed; for any other, a declared output other than its summary and result changed. A try `interrupted` or `throttled`, a first try that was `unusable`, and a try whose repository writes the engine put back are run again without it. The next try is shown its open findings with every answer to them.
+
+### §5 — Limits and stopping
+
+- Each stage runs under the time limit the template gives it; the engine stops it cleanly when the limit passes. A model call is told its time is up a minute before it is cut off.
+- A run has a wall-clock limit; when it is reached the watchdog stops what the runner started, the run ends `timed_out`, and the always-run stages still run.
+- A signal ends the running stage, and every stage still writes its result. An abort is recorded once, as a word (`sigint`, `sigterm`, `cycle_abort`, `llm_unavailable`, `llm_rate_limited`, `scope_too_large`, `timed_out`, `github_login_rejected`, and `stage_stopped:<stage>:<reason>` when a stage stopped the run); the first recorded wins, and the run's status follows from it. No exit code carries an abort.
+- Always-run stages (`release`, then `persist`) run on every exit path, after the flow ends.
+
+### §6 — Running an issue again
+
+- **Resume** carries on the same run: by itself for a run that was cut off (interrupted, or in progress and less than a day old); only when asked for one aborted or timed out (`--resume`, `--force`). Its outputs are put back from the issue's state branch before the first stage runs; a stage or loop it finished is not run again (its output must be there, or the run stops); a loop carries on at its round.
+- **`--from-stage <stage>`** starts at that stage; every stage before it must have its output, and every loop it enters starts at round 1.
+- **A new run** (after a run that ended, or `--no-resume`) has its own run id and runs every stage again, each shown every earlier stage's latest output whichever run wrote it, so records, open findings and answers carry on.
+- Either way a record done in an earlier run stays done until it changes.
+
+### §7 — Earlier work is kept in git
+
+An issue's outputs are kept on its state branch, `zbuild/state/issue-<N>`, never merged to main. hydrate puts them back at the start of a run (git wins over the folder); persist snapshots and pushes them on every exit path, after a secret scan that refuses the push when a credential is found. A run with a named work branch also pushes its state after each stage. A records file restored loses only records of kinds its stage no longer creates; its counters stay.
+
+### §8 — How a person answers
+
+By editing the issue's body; only the title and body are read, never a comment. At the start of every run hydrate sets the issue's text against its issue-text records (a changed part is a new record, the old one superseded), intake moves each requirement whose words are gone to rejudge, and that wakes intake. With no edit, a finding that stopped the last run stops this one the same way.
+
+## Why
+
+Deciding from records alone makes a run's next step the same whoever judged what, and lets a run carry on exactly from where any earlier run stopped.
+
+## Enforced by
+
+- §1 → `tests/integration/loop-ends-by-records-test.sh`; `tests/integration/nested-loop-rounds-test.sh`; `tests/integration/runner-cycle-on-max-halt-test.sh`; `tests/integration/cycle-map-member-test.sh`
+- §2 → `tests/unit/loop-waits-test.sh`; `tests/integration/loop-member-waits-test.sh`
+- §3 → `tests/unit/stage-failed-test.sh`; `tests/unit/stage-requires-test.sh`; `tests/integration/stop-run-on-fail-test.sh`; `tests/integration/cycle-member-ends-round-test.sh`; `tests/unit/run-outcome-by-records-test.sh`
+- §4 → `tests/unit/stage-retry-test.sh`; `tests/unit/attempt-progress-test.sh`; `tests/unit/retry-own-outcome-test.sh`
+- §5 → `tests/integration/run-timed-out-test.sh`; `tests/unit/run-limit-precedence-test.sh`; `tests/unit/run-watchdog-clean-exit-test.sh`; `tests/integration/resume-after-run-timeout-test.sh`; `tests/unit/abort-propagation-test.sh`; `tests/integration/sigterm-aborts-pipeline-test.sh`; `tests/integration/full-pipeline-sigint-test.sh`
+- §6 → `tests/integration/resume-loop-state-test.sh`; `tests/integration/resume-rehydrate-test.sh`; `tests/integration/resume-entry-points-test.sh` DSENTR-1; `tests/integration/resume-fresh-run-test.sh` DSFRSH-2; `tests/integration/from-stage-in-cycle-test.sh`; `tests/unit/resume-default-test.sh`
+- §7 → `tests/unit/prior-work-reuse-contract-test.sh`; `tests/unit/hydrate-stage-test.sh`; `tests/unit/persist-secret-mask-test.sh`; `tests/unit/restore-outdated-records-test.sh`
+- §8 → `tests/unit/hydrate-issue-texts-test.sh`; `tests/unit/intake-reads-hydrate-texts-test.sh`

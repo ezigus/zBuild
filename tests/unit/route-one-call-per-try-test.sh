@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/route-one-call-per-try-test.sh — a stage makes one model call per
-# try; the engine decides whether there is another try (ADR-054 §6a, ADR-018,
+# try; the engine decides whether there is another try (ADR-021 §4, ADR-027,
 # amended 2026-10-31, #2439).
 #
 # Why: build called the model up to 10 times inside one try, and gave up only

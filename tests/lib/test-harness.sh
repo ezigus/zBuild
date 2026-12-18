@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/lib/test-harness.sh — canonical test-mode env-init (Wave 14-B / #675)
 #
-# Implements the Layer 2 contract per ADR-024 amendment (Wave 14-A): tests
+# Implements the Layer 2 contract per ADR-058 amendment (Wave 14-A): tests
 # source this file and call zb_test_init_env once to construct the canonical
 # ZBUILD_* env they need, inside a fresh user shell or otherwise. The Tr-5
 # (core-router-route-test) and banner-capture (test-test.sh sections 6+7)

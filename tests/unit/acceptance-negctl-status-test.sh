@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/acceptance-negctl-status-test.sh — the acceptance check reads each
-# requirement's status (#2304, ADR-069 §3, §4).
+# requirement's status (#2304, ADR-069 §6, §4).
 #
 # Why: a requirement that is already done, or that needs no code, has nothing
 # on the old code to fail. Running its test there only ever produced the
@@ -40,7 +40,7 @@ _design_at() { rm -f "$1"; zb_test_design "${1%/*}" "$2" > /dev/null || echo "fi
 # shellcheck source=../../scripts/lib/acceptance-negctl.sh
 source "$REPO_ROOT/scripts/lib/acceptance-negctl.sh"
 
-print_test_header "the acceptance check reads requirement status (#2304, ADR-069 §3, §4)"
+print_test_header "the acceptance check reads requirement status (#2304, ADR-069 §6, §4)"
 setup_test_env "acceptance-negctl-status"
 unset ZBUILD_ISSUE 2>/dev/null || true
 

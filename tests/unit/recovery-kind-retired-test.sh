@@ -4,8 +4,8 @@
 #
 # It was never a plugin kind in practice (no manifest ever declared it), and every
 # action verb it existed to return is owned by the engine now: retry/escalate/halt
-# by the `disposition` response table (ADR-054 §6, core/pipeline/disposition.sh) and
-# backtrack by `route_back` (ADR-045). ADR-054 also inverted its premise — retry
+# by the `disposition` response table (ADR-054 §5, core/pipeline/disposition.sh) and
+# backtrack by `route_back` (ADR-021). ADR-054 also inverted its premise — retry
 # policy moved OUT of plugins — so the kind has nothing left to own.
 #
 # The [change] assertions all fail at merge-base (where `recovery` is a valid kind
@@ -105,7 +105,7 @@ done
 
 # ─── SPEC-7 [change]: the three recovery.* events are deregistered ───────────
 # They never had an emitter — their one documented producer (`cq-backtrack`,
-# ADR-013) was never built either — so nothing regresses by removing them.
+# ADR-027) was never built either — so nothing regresses by removing them.
 for ev in recovery.suggestion recovery.action recovery.exhausted; do
     if jq -e --arg t "$ev" '.known_types | index($t)' "$SCHEMA" >/dev/null 2>&1; then
         assert_fail "[SPEC-7][change] '$ev' is absent from event-schema.json" \

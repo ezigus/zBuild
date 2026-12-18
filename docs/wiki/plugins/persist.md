@@ -1,75 +1,55 @@
 # persist
 
-The persist plugin snapshots a run's artifact area to the ADR-050 state branch (`zbuild/state/issue-<N>`) and **pushes it to origin**, on every pipeline exit path — pass, fail, abort, SIGINT, SIGTERM, timeout. It always returns 0: persistence is advisory, and a run that produced good work but could not reach the network still produced good work.
+Persist is the last stage of a zBuild run: it saves the run's artifacts to a state branch and pushes it to the remote, so the work survives however the run ended.
 
-**Persist Plugin**
+## How to use
 
-- **Kind:** `tool`
-- **Role:** `persist`
-- **Manifest:** `plugins/tool/persist/manifest.yaml`
-
-## Manifest
+Persist runs by itself. The template declares it as an always-run stage after release, so you add nothing to run it. It makes no model calls.
 
 ```yaml
-id: persist
-name: Persist Stage
-kind: tool
-version: 0.1.0
-hooks:
-  run: persist_run
+flow:
+  - persist   # always-run, after release
 ```
 
-## Why this exists
+It needs an issue number or a goal to name the branch. Without either, it has nothing to save under and ends with a passing result and no push.
 
-`core/state/artifact-persist.sh` has never contained a `git push`. It writes a *local* ref with git plumbing and reads `refs/remotes/origin/<branch>` only as a restore fallback. The only state-branch push anywhere in the repository was a shell block inside `.github/workflows/zbuild-pipeline.yml` — which no local run executes.
+To see what happened, read `persist-output.json` in the run's artifact directory. It reports the verdict, the reason, the snapshot status and whether the push happened.
 
-So ADR-050 §4's *"push the state branch once at the end, pass or fail"* was true of CI and of nothing else. Issue #1921 measured the result: hundreds of commits on local state branches, effectively nothing on origin. A dead laptop lost all of it.
+## Reference
 
-This stage closes that gap through **one** mechanism for local and CI alike, which is what ADR-050 asked for and did not get.
+| Field | Value |
+|---|---|
+| kind | tool |
+| version | 0.1.0 |
+| tier | T0 (no LLM calls) |
+| branch | `zbuild/state/issue-<N>` |
+| exit code | always 0 |
 
-## Behavior
+Steps, in order:
 
-1. **Final snapshot.** The per-stage snapshots (ADR-050 §4) already ran at each stage boundary. This one catches whatever the *last* stage produced — including the stage that failed and ended the run, which no boundary call covers.
-2. **Secret gate.** Every text artifact is scanned for credentials using the shared patterns in `scripts/lib/secret-patterns.sh`. A finding **refuses the push** and emits `persist.push.refused`. Publishing a credential is not recoverable the way a missing snapshot is.
-3. **Push.** `git push --force` to `zbuild/state/issue-<N>`. Force matches the existing CI push: the state branch is a snapshot, not a history.
+1. **Identity.** The issue and goal are read from `pipeline-state.json` first, then from `ZBUILD_ISSUE_NUMBER` or `ZBUILD_ISSUE`. With neither, the stage stops with a passing result.
+2. **Snapshot.** The artifact area is committed to the state branch.
+3. **Result write.** `persist-output.json` is written, then a second snapshot carries it onto the branch. It amends the first commit when that one was newly saved.
+4. **Secret scan.** Every artifact is checked for credential patterns. A hit refuses the push and records a failing result.
+5. **Push.** The branch is pushed once.
+6. **Final local result.** The local `persist-output.json` gets the real push outcome.
 
-A `--goal` run has no issue number and therefore no branch to push to. That is a genuine no-op today; ADR-059 §5 gives goal runs an identity of their own (#1931).
+Events: `persist.start`, `persist.complete`, `persist.snapshot.failed`, `persist.push.failed`, `persist.push.refused`.
 
-## Always-run, and why it is a separate stage from `release`
+Environment read: `ZBUILD_STATE_DIR`, `ZBUILD_ARTIFACT_DIR`, `ZBUILD_ISSUE_NUMBER`, `ZBUILD_ISSUE`, `ZBUILD_GOAL`.
 
-Both are declared in the template's `always_run:` list (#1831), in this order:
+Result fields: a verdict (`pass` or `fail`), a reason, `snapshot` status, `pushed` and whether an identity was present.
 
-```yaml
-always_run:
-  - release
-  - persist
-```
+## Advanced
 
-The order is load-bearing. `release` frees live resources — process groups, locks, handles — and must stay fast, because it runs inside the exit trap and a hang there turns Ctrl-C into a lockup. `persist` does network I/O and can block on auth or a dead remote. Persist last, with its own `timeout_s` (120 vs release's 30), means a bad network can never delay an abort.
+_Newcomers can skip this section._
 
-Declaring it in the template rather than wiring a call site is the point. `_runner_snapshot_artifacts` is invoked from six stage-boundary sites and was gated on `issue > 0`; a snapshot that happens only where someone remembered to wire it is the failure #1878 already found once — *"the snapshot was never called."*
+- **Why a stage.** The engine snapshots at six stage boundaries (ADR-021 §7). Nothing covered the end of the run, and a seventh call site could be dropped by an edit. Declaring the stage in the template makes "on every exit path" a property of the flow. See also ADR-059 §3.
+- **Advisory by design.** The stage always returns 0 and never changes a run's verdict. A failed push leaves state local only, which is how local runs already behave. It still records `fail` in its own result and emits a loud event (ADR-054 §4).
+- **`pushed` is null on the branch.** The push cannot record its own outcome. The branch copy of `persist-output.json` holds `pushed: null`, which does not mean the push failed. The local copy and the CI log hold the real value.
+- **Secret gate.** The scan runs after the result is written, so `persist-output.json` is scanned too. Publishing a credential cannot be undone by a later run, so a finding refuses the push instead of degrading it. The patterns come from `scripts/lib/secret-patterns.sh`, shared with the secret-scan plugin. Binary files are skipped.
+- **Path-free reasons.** Reasons omit absolute paths because they can be quoted into GitHub comments (ADR-027).
+- **Result contract.** The result is written through `scripts/lib/stage-result.sh`, contract 3 (ADR-054 §5).
+- **CI backstop.** Identity comes from the state file because a fresh CI step after a cancel, timeout or kill does not inherit the runner's exports (#2178). `identity_present` lets the backstop tell "nothing to push" from "did not push" (#1966).
 
-## Events
-
-| Event | Meaning |
-|-------|---------|
-| `persist.start` | Stage entered |
-| `persist.complete` | Stage finished; carries `pushed` and `snapshot` |
-| `persist.snapshot.failed` | The final snapshot failed; the run is unaffected |
-| `persist.push.refused` | An artifact looks like it carries a credential; nothing was pushed |
-| `persist.push.failed` | The push failed; state is local only |
-| `persist.result.write_failed` | The result file could not be written |
-
-A failed push is **loud**. A silent one is how #1921 went unnoticed for the life of the feature.
-
-## Result contract
-
-Writes `persist-result.json` (v2, ADR-054 §5) with `verdict: complete` or `degraded`, and `data.snapshot` / `data.pushed`.
-
-`degraded` means the work was done but not fully published — a failed snapshot, a failed push, or a refused push. It never blocks a merge and never changes the run's verdict.
-
-## References
-
-- ADR-050 §4, §7 — the durable store and the push that moved out of CI
-- ADR-059 §3 — git is the store, the folder is the working copy
-- #1071 (this stage), #1921 (zero on origin), #1878 (the snapshot was never called), #1632 (the pruner this makes necessary), #1831 (`always_run`)
+_See docs/DOC-STYLE.md for the full prose standard._

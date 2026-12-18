@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/block-answers-test.sh — every stage answers in one block form, each
-# quote on its own line (#2609, ADR-072 §3).
+# quote on its own line (#2609, ADR-067 §6).
 #
 # 29 quote fixes in November each taught the checker one more way a model
 # mis-copies a line. On #2533 run 45403848593 build wrote its own words into

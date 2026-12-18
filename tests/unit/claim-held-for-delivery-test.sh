@@ -58,8 +58,8 @@ source "$REPO_ROOT/core/plugin-registry/registry.sh"
 source "$REPO_ROOT/core/claim/claim.sh"
 # shellcheck source=../../core/pipeline/state_helpers.sh
 source "$REPO_ROOT/core/pipeline/state_helpers.sh"
-# shellcheck source=../../plugins/agent/pr-delivery/plugin.sh
-source "$REPO_ROOT/plugins/agent/pr-delivery/plugin.sh"
+# shellcheck source=../../plugins/tool/pr-delivery/plugin.sh
+source "$REPO_ROOT/plugins/tool/pr-delivery/plugin.sh"
 # shellcheck source=../../scripts/lib/run-status-comment.sh
 source "$REPO_ROOT/scripts/lib/run-status-comment.sh"
 # shellcheck source=../../scripts/lib/run-status-render.sh

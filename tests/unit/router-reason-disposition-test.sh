@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests (#2187): one place turns a model-call failure into the disposition word
-# that names its cause (ADR-054 §6a), so no stage keeps its own copy.
+# that names its cause (ADR-021 §4), so no stage keeps its own copy.
 #
 # SPEC-1 [change]: router_reason_disposition maps each router/loop reason to its
 #   cause word — timeout → timed_out, turn/iteration budget → out_of_turns, rate

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Tests: core/pipeline/strategies/ — ZBUILD_PLATFORM env export (issue #307)
-# ADR-009 §"ZBUILD_PLATFORM env contract" promises plugins receive
+# ADR-011 §"ZBUILD_PLATFORM env contract" promises plugins receive
 # ZBUILD_PLATFORM=<single-platform> per per-platform invocation. Verifies the
 # work-unit baked by _strategy_make_work_unit exports both ZBUILD_PLATFORM
-# (canonical, ADR-009) and ZBUILD_TARGET_PLATFORM (legacy alias, ADR-001).
+# (canonical, ADR-011) and ZBUILD_TARGET_PLATFORM (legacy alias, ADR-054).
 # DSPLAT-1: sourcing helpers.sh must not overwrite a pre-set ZBUILD_PLATFORM.
 set -euo pipefail
 
@@ -15,7 +15,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "strategy work-unit ZBUILD_PLATFORM contract (#307, ADR-009)"
+print_test_header "strategy work-unit ZBUILD_PLATFORM contract (#307, ADR-011)"
 
 setup_test_env "strategy-platform-env"
 
@@ -62,13 +62,13 @@ WU="$(_strategy_make_work_unit "$PLUGIN_DIR" "intake" "$STATE_FILE" "ios")"
 assert_file_exists "work unit created" "$WU"
 
 if grep -q "^export ZBUILD_PLATFORM='ios'$" "$WU"; then
-    assert_pass "work unit exports ZBUILD_PLATFORM='ios' (ADR-009 §C1)"
+    assert_pass "work unit exports ZBUILD_PLATFORM='ios' (ADR-011 §C1)"
 else
-    assert_fail "work unit exports ZBUILD_PLATFORM='ios' (ADR-009 §C1)" "missing from $WU"
+    assert_fail "work unit exports ZBUILD_PLATFORM='ios' (ADR-011 §C1)" "missing from $WU"
 fi
 
 if grep -q "^export ZBUILD_TARGET_PLATFORM='ios'$" "$WU"; then
-    assert_pass "work unit exports ZBUILD_TARGET_PLATFORM='ios' (ADR-001 legacy alias)"
+    assert_pass "work unit exports ZBUILD_TARGET_PLATFORM='ios' (ADR-054 legacy alias)"
 else
     assert_fail "work unit exports ZBUILD_TARGET_PLATFORM='ios'" "missing from $WU"
 fi

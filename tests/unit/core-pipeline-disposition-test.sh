@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: core/pipeline/disposition.sh — the disposition vocabulary and the
-# engine's response table (#1822, ADR-054 §6).
+# engine's response table (#1822, ADR-054 §5).
 #
 # The question "is this failure recoverable?" is answered ONCE, at the dispatch
 # boundary, from a field the stage declared — not re-derived per plugin from an
@@ -80,10 +80,10 @@ EOF
 }
 
 # ═══ 1. The vocabulary is a closed set ═══════════════════════════════════════
-# #2187 (ADR-054 §6a): one word per CAUSE.
+# #2187 (ADR-021 §4): one word per CAUSE.
 print_test_section "the vocabulary is a closed set"
 
-assert_eq "the closed set is exactly the ADR-054 §6 vocabulary" \
+assert_eq "the closed set is exactly the ADR-054 §5 vocabulary" \
     "complete unusable timed_out out_of_turns interrupted throttled rate_limited unavailable misconfigured broken" \
     "$(disposition_vocabulary)"
 
@@ -326,7 +326,7 @@ assert_eq "...with no response invented for it" "" \
 
 # ─── SPEC-12: build plugin disposition values are in the engine's vocabulary ──
 # GUARD: the vocabulary is the engine's closed set; the build plugin's dispositions
-# (complete, interrupted, broken) must be members. Tagged here per ADR-036 for the
+# (complete, interrupted, broken) must be members. Tagged here per ADR-069 for the
 # acceptance gate. The vocabulary pre-dates this migration; the test guards against
 # future drift (e.g. a new disposition added to the plugin without updating the set).
 print_test_section "SPEC-12: build plugin dispositions are members of the engine's closed vocabulary"

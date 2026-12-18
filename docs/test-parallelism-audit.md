@@ -46,7 +46,7 @@ the suite: it writes to the live working tree regardless of HOME isolation.
 ### State / RUN_ID  → A3b (#989)
 | Sev | File(s) | Issue | Fix |
 |-----|---------|-------|-----|
-| HIGH* | `runner-exports-state-dir-test.sh:90` | Invokes the runner with fixed `ZBUILD_RUN_ID="run-618"` → writes `$HOME/.zbuild/state/runs/run-618/`. Hermetic today (the test's own HOME) but collides if a parallel runner ever shares HOME. (Its former twin, the BRANCH STATE end-to-end test, was retired with that block, ADR-067 §8.) | `ZBUILD_RUN_ID="run-618-$$"`; recompute `EXPECTED_STATE_DIR`. |
+| HIGH* | `runner-exports-state-dir-test.sh:90` | Invokes the runner with fixed `ZBUILD_RUN_ID="run-618"` → writes `$HOME/.zbuild/state/runs/run-618/`. Hermetic today (the test's own HOME) but collides if a parallel runner ever shares HOME. (Its former twin, the BRANCH STATE end-to-end test, was retired with that block, ADR-067 §2.) | `ZBUILD_RUN_ID="run-618-$$"`; recompute `EXPECTED_STATE_DIR`. |
 | LOW (defensive) | `stage-io-banner-split-test.sh`, `stage-io-channel-split-test.sh`, `route-fresh-shell-test.sh`, `core-router-route-test.sh` (C6), `stage-io-capture-test.sh`, `stage-io-command-capture-test.sh`, `stage-io-gh-comment-ansi-strip-test.sh` | Fixed `ZBUILD_RUN_ID` values; cosmetic today (writes land under per-test HOME/`TEST_TEMP_DIR`). | Append `$$` to RUN_IDs as defense-in-depth before A3d. |
 
 \* "HIGH" = highest *in the RUN_ID class*, but conditional on a shared-HOME runner; not an active
@@ -126,11 +126,11 @@ the bounded FIFO pool. Two pool/stability changes accompanied the flip:
   compound-quality pipeline test that **does not exist** — it is a stale pin matching nothing.
   It is omitted here deliberately: the audit-integrity guard (#988) requires every test file
   this doc names to be real, so writing it down would trip that guard. The exact entry is
-  recorded in the ADR-053 §5 table and is the first candidate for removal under §4.
+  recorded in the ADR-012 §4 table and is the first candidate for removal under §4.
 
-  The list is capped at **7 entries** by policy (ADR-053 §5) and the cap is enforced
+  The list is capped at **7 entries** by policy (ADR-012 §4) and the cap is enforced
   mechanically by `[SPEC-17]` in `tests/unit/run-tests-parallel-test.sh` — an 8th entry
-  fails CI until ADR-053 is amended. Per ADR-053 §4 every entry carries a reason and an
+  fails CI until ADR-012 is amended. Per ADR-012 every entry carries a reason and an
   open follow-up issue; a serial pin is a stopgap, not a destination.
 
   These are **not** hermeticity bugs (each is isolated via `setup_test_env`); they are

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/stage-dispatch-mark.sh — when a stage's latest run started, and
-# whether a result was written by it (ADR-068 §8).
+# whether a result was written by it (ADR-067 §1).
 #
 # The engine never deletes a stage's output. So a stage that runs again and
 # writes nothing leaves its previous result in place, and every reader must not
@@ -30,7 +30,7 @@ stage_dispatch_mark() {
 # stage_result_is_current <state_dir> <stage> <result_file> — rc 1 when the
 # result is older than <stage>'s latest run, i.e. that run wrote none. No mark
 # means the stage has not run in this state dir: its result is its latest
-# output, whichever run wrote it (ADR-068 §8).
+# output, whichever run wrote it (ADR-067 §1).
 stage_result_is_current() {
     local m
     [[ -n "${2:-}" ]] || return 0

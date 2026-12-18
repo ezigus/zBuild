@@ -17,7 +17,7 @@ source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/l
 zbuild_plugin_bootstrap "${BASH_SOURCE[0]}"
 # shellcheck source=../../../scripts/lib/stage-summary.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/lib/stage-summary.sh"
-# #2366 (ADR-054 §6): the one result writer — contract 3, one outcome.
+# #2366 (ADR-054 §5): the one result writer — contract 3, one outcome.
 # shellcheck source=../../../scripts/lib/stage-result.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/lib/stage-result.sh"
 _ZBUILD_TEARDOWN_DIR="$_ZBUILD_PLUGIN_DIR"
@@ -79,7 +79,7 @@ teardown_run() {
         ' "$_state_file" 2>/dev/null || true)
     fi
 
-    # ADR-062 §2: union in every stage recorded at DISPATCH.
+    # ADR-059 §7: union in every stage recorded at DISPATCH.
     #
     # stage_statuses is written by _update_stage_status only on complete/failed
     # — after a stage RETURNS. A stage killed mid-flight never returns, so it
@@ -107,7 +107,7 @@ teardown_run() {
         done
     fi
 
-    # ── purge: the scratch tree, and nothing else (ADR-062 §3, #2024) ────────
+    # ── purge: the scratch tree, and nothing else (ADR-054 §7, #2024) ────────
     # This was `tool/test`'s cleanup hook. It is a PATH operation, so it belongs
     # to whoever owns the paths — and the engine does: the staging tree is made
     # with zbuild_engine_tmpdir, which under dispatch resolves to
@@ -147,7 +147,7 @@ teardown_run() {
     emit_event "teardown.start" \
         "scope=$_scope" "stage_count=${#_executed[@]}" 2>/dev/null || true
 
-    # ADR-062 §2: on `release`, the ENGINE kills the process groups recorded at
+    # ADR-059 §7: on `release`, the ENGINE kills the process groups recorded at
     # dispatch. This is what a per-stage hook was for, and it is strictly better
     # here: the record is on disk, so a stage that was killed before it could
     # run any hook is still freed. `release` deletes nothing — ADR-054 §7's rule
@@ -181,7 +181,7 @@ teardown_run() {
             "scope=$_scope" "count=$_killed" 2>/dev/null || true
     fi
 
-    # Derive artifacts dir from state_file (ADR-054 §2: plugins derive artifacts_dir
+    # Derive artifacts dir from state_file (ADR-054 §3: plugins derive artifacts_dir
     # from dirname($state_file)/artifacts). Fall back to ZBUILD_ARTIFACT_DIR or tmp.
     local _artifacts_dir
     if [[ -n "$_state_file" ]]; then
@@ -234,7 +234,7 @@ teardown_run() {
         fi
     done
 
-    # #2464 (ADR-072 §2): the judges' copy of the code from before the change is
+    # #2464 (ADR-067 §7): the judges' copy of the code from before the change is
     # run infrastructure like a stage's live resources — freed on every exit path.
     [[ -n "$_state_dir" ]] && judge_base_release "$_state_dir"
 
@@ -256,7 +256,7 @@ teardown_run() {
         _reason="one or more cleanup hooks returned non-zero; see stage.cleanup.failed events"
     fi
 
-    # Write the contract-3 result (ADR-054 §6, #2366). Guarded: the loop above
+    # Write the contract-3 result (ADR-054 §5, #2366). Guarded: the loop above
     # re-enables errexit, so an unguarded write would abort teardown_run here on
     # a failure — before teardown.complete and before the `return 0` that
     # ADR-054 §4 requires. Failure rides an event, like every other teardown
@@ -267,7 +267,7 @@ teardown_run() {
             "file=$_result_file" "scope=$_scope" 2>/dev/null || true
     fi
 
-    # ADR-055 §9: teardown always returns 0, so its summary is the only place a
+    # ADR-067 §8: teardown always returns 0, so its summary is the only place a
     # failed cleanup is stated as such rather than inferred from an event.
     stage_summary_write "$(dirname "$_result_file")/teardown-summary.md" "teardown" "$_verdict" \
         "cleaned up scope $_scope" \

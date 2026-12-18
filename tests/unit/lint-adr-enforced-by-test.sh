@@ -87,12 +87,12 @@ FORM="$REPO_ROOT/.github/ISSUE_TEMPLATE/change.yml"
 _a8="$(awk '/^[[:space:]]*- type:/{inb=0} /^[[:space:]]*id:[[:space:]]*adr[[:space:]]*$/{inb=1} inb&&/^[[:space:]]*required:[[:space:]]*true/{print "yes"; exit}' "$FORM" 2>/dev/null)"
 assert_eq "[A8] the issue form requires the ADR § field" "yes" "$_a8"
 
-# ── SPEC-7 (#1801): ADR-011 and ADR-017 have Enforced by sections, not in baseline
+# ── SPEC-7 (#1801): ADR-011 and ADR-003 have Enforced by sections, not in baseline
 # Verifies: (a) each ADR file carries an `## Enforced by` section, and
 #           (b) neither file appears in config/adr-enforcement-baseline.txt.
 # "must pass after this change; it need not fail before."
-ADR_011="$REPO_ROOT/docs/adr/ADR-011-pluggable-backends.md"
-ADR_017="$REPO_ROOT/docs/adr/ADR-017-per-stage-router-config.md"
+ADR_011="$REPO_ROOT/docs/adr/ADR-011-backends-and-platforms.md"
+ADR_017="$REPO_ROOT/docs/adr/ADR-003-model-calls.md"
 BASELINE="$REPO_ROOT/config/adr-enforcement-baseline.txt"
 if grep -q '## Enforced by' "$ADR_011" 2>/dev/null; then
     assert_pass "[#1801/SPEC-7] ADR-011 carries an ## Enforced by section"
@@ -101,9 +101,9 @@ else
         "no '## Enforced by' found in $ADR_011"
 fi
 if grep -q '## Enforced by' "$ADR_017" 2>/dev/null; then
-    assert_pass "[#1801/SPEC-7] ADR-017 carries an ## Enforced by section"
+    assert_pass "[#1801/SPEC-7] ADR-003 carries an ## Enforced by section"
 else
-    assert_fail "[#1801/SPEC-7] ADR-017 must carry an ## Enforced by section" \
+    assert_fail "[#1801/SPEC-7] ADR-003 must carry an ## Enforced by section" \
         "no '## Enforced by' found in $ADR_017"
 fi
 if ! grep -q 'ADR-011' "$BASELINE" 2>/dev/null; then
@@ -112,11 +112,11 @@ else
     assert_fail "[#1801/SPEC-7] ADR-011.md must be removed from config/adr-enforcement-baseline.txt" \
         "ADR-011 still listed in $BASELINE; remove the entry once the ## Enforced by section is added"
 fi
-if ! grep -q 'ADR-017' "$BASELINE" 2>/dev/null; then
-    assert_pass "[#1801/SPEC-7] ADR-017.md is not in the enforcement baseline (it has its section)"
+if ! grep -q 'ADR-003' "$BASELINE" 2>/dev/null; then
+    assert_pass "[#1801/SPEC-7] ADR-003.md is not in the enforcement baseline (it has its section)"
 else
-    assert_fail "[#1801/SPEC-7] ADR-017.md must be removed from config/adr-enforcement-baseline.txt" \
-        "ADR-017 still listed in $BASELINE; remove the entry once the ## Enforced by section is added"
+    assert_fail "[#1801/SPEC-7] ADR-003.md must be removed from config/adr-enforcement-baseline.txt" \
+        "ADR-003 still listed in $BASELINE; remove the entry once the ## Enforced by section is added"
 fi
 
 # Verify each ADR's ## Enforced by section maps every individual § statement to
@@ -135,9 +135,9 @@ fi
 _adr017_unmapped="$(awk '/^## Enforced by/{p=1; next} /^## /{p=0} p && /^- §/ && !/tests\//{print}' "$ADR_017" 2>/dev/null || true)"
 _adr017_stmt_count="$(awk '/^## Enforced by/{p=1; next} /^## /{p=0} p && /^- §/{c++} END{print c+0}' "$ADR_017" 2>/dev/null || printf '0')"
 if [[ "${_adr017_stmt_count}" -gt 0 ]] && [[ -z "$_adr017_unmapped" ]]; then
-    assert_pass "[#1801/SPEC-7] ADR-017 ## Enforced by: every § statement maps to a test file (${_adr017_stmt_count} statement(s))"
+    assert_pass "[#1801/SPEC-7] ADR-003 ## Enforced by: every § statement maps to a test file (${_adr017_stmt_count} statement(s))"
 else
-    assert_fail "[#1801/SPEC-7] ADR-017 ## Enforced by: every § statement must name a test file" \
+    assert_fail "[#1801/SPEC-7] ADR-003 ## Enforced by: every § statement must name a test file" \
         "§ count: ${_adr017_stmt_count}; unmapped lines: '${_adr017_unmapped:-none found}'"
 fi
 
@@ -170,47 +170,47 @@ _reset; _adr ADR-909-x "Superseded by ADR-903"; printf 'ADR-909-x.md\n' > "$R/co
 assert_eq "[A10] a superseded ADR left in the baseline fails" "1" "$rc"
 assert_contains "[A10] it says to remove the entry" "$out" "ADR-909-x.md"
 
-# ── [#1951/SPEC-5] ADR-001 carries an ## Enforced by section naming the coverage test,
+# ── [#1951/SPEC-5] ADR-054 carries an ## Enforced by section naming the coverage test,
 # and is removed from the enforcement baseline.
 # Must pass after the change; it is expected to fail before.
-ADR_001_PC="$REPO_ROOT/docs/adr/ADR-001-plugin-contract.md"
+ADR_001_PC="$REPO_ROOT/docs/adr/ADR-054-stages-and-plugins.md"
 if grep -q '## Enforced by' "$ADR_001_PC" 2>/dev/null; then
-    assert_pass "[#1951/SPEC-5] ADR-001-plugin-contract.md carries an ## Enforced by section"
+    assert_pass "[#1951/SPEC-5] ADR-054-stages-and-plugins.md carries an ## Enforced by section"
 else
-    assert_fail "[#1951/SPEC-5] ADR-001-plugin-contract.md must carry an ## Enforced by section" \
+    assert_fail "[#1951/SPEC-5] ADR-054-stages-and-plugins.md must carry an ## Enforced by section" \
         "no '## Enforced by' found in $ADR_001_PC"
 fi
 # Extract only the ## Enforced by section body; search within it so a mention
 # elsewhere in the document does not produce a false pass.
 _1951_adr001_enforced_body="$(awk '/^## Enforced by/{p=1; next} /^## /{p=0} p{print}' "$ADR_001_PC" 2>/dev/null || true)"
 if grep -q 'event-schema-emitted-coverage-test.sh' <<< "$_1951_adr001_enforced_body"; then
-    assert_pass "[#1951/SPEC-5] ADR-001 ## Enforced by names tests/unit/event-schema-emitted-coverage-test.sh"
+    assert_pass "[#1951/SPEC-5] ADR-054 ## Enforced by names tests/unit/event-schema-emitted-coverage-test.sh"
 else
-    assert_fail "[#1951/SPEC-5] ADR-001 ## Enforced by must name tests/unit/event-schema-emitted-coverage-test.sh" \
+    assert_fail "[#1951/SPEC-5] ADR-054 ## Enforced by must name tests/unit/event-schema-emitted-coverage-test.sh" \
         "the coverage test is not referenced within the ## Enforced by section of $ADR_001_PC"
 fi
-if ! grep -q 'ADR-001' "$BASELINE" 2>/dev/null; then
-    assert_pass "[#1951/SPEC-5] ADR-001-plugin-contract.md is not in config/adr-enforcement-baseline.txt"
+if ! grep -q 'ADR-054' "$BASELINE" 2>/dev/null; then
+    assert_pass "[#1951/SPEC-5] ADR-054-stages-and-plugins.md is not in config/adr-enforcement-baseline.txt"
 else
-    assert_fail "[#1951/SPEC-5] ADR-001-plugin-contract.md must be removed from config/adr-enforcement-baseline.txt" \
-        "ADR-001 still listed in $BASELINE; remove the entry once the ## Enforced by section is added"
+    assert_fail "[#1951/SPEC-5] ADR-054-stages-and-plugins.md must be removed from config/adr-enforcement-baseline.txt" \
+        "ADR-054 still listed in $BASELINE; remove the entry once the ## Enforced by section is added"
 fi
 
 # ── [#1764/DSADR-7] ADR-005 carries an ## Enforced by section and is removed
 # from the enforcement baseline.
 # Must fail on base code (ADR-005 is in baseline, lacks ## Enforced by section);
 # must pass after this change (section added, baseline entry removed).
-ADR_005_CC="$REPO_ROOT/docs/adr/ADR-005-claim-coordinator.md"
+ADR_005_CC="$REPO_ROOT/docs/adr/ADR-005-claims.md"
 if grep -q '## Enforced by' "$ADR_005_CC" 2>/dev/null; then
-    assert_pass "[#1764/DSADR-7] ADR-005-claim-coordinator.md carries an ## Enforced by section"
+    assert_pass "[#1764/DSADR-7] ADR-005-claims.md carries an ## Enforced by section"
 else
-    assert_fail "[#1764/DSADR-7] ADR-005-claim-coordinator.md must carry an ## Enforced by section" \
+    assert_fail "[#1764/DSADR-7] ADR-005-claims.md must carry an ## Enforced by section" \
         "no '## Enforced by' found in $ADR_005_CC"
 fi
 if ! grep -q 'ADR-005' "$BASELINE" 2>/dev/null; then
-    assert_pass "[#1764/DSADR-7] ADR-005-claim-coordinator.md is not in config/adr-enforcement-baseline.txt"
+    assert_pass "[#1764/DSADR-7] ADR-005-claims.md is not in config/adr-enforcement-baseline.txt"
 else
-    assert_fail "[#1764/DSADR-7] ADR-005-claim-coordinator.md must be removed from config/adr-enforcement-baseline.txt" \
+    assert_fail "[#1764/DSADR-7] ADR-005-claims.md must be removed from config/adr-enforcement-baseline.txt" \
         "ADR-005 still listed in $BASELINE; remove the entry once the ## Enforced by section is added"
 fi
 

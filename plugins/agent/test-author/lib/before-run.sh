@@ -2,7 +2,7 @@
 # plugins/agent/test-author/lib/before-run.sh — test-author's own script runs
 # the test files its model call created or changed on the code from before this
 # change, and lists which requirements each test file already covers (#2445,
-# ADR-068 §6).
+# ADR-068 §4).
 #
 # The model writes tests and runs nothing but a test file of its own it is told
 # fails (#2506); whether a test fails where it must is measured here, never
@@ -131,8 +131,8 @@ _ta_log_tail() {
     printf '%s' "${t:0:300}"
 }
 
-# _ta_tag_shape <design_md> <repo> — sets _TA_TAG_FINDINGS (#2554, ADR-036): on
-# the lines this branch added to its test files (ADR-069 §11, the same lines
+# _ta_tag_shape <design_md> <repo> — sets _TA_TAG_FINDINGS (#2554, ADR-069): on
+# the lines this branch added to its test files (ADR-069 §3, the same lines
 # the stale-tag step reads), text shaped like a tag for more than one SPEC —
 # `[DSCLA-1/5]`, `[DSCLA-1, DSCLA-5]` — and two tags side by side in one label.
 # Text that only mentions an id (`[[ $id == X-1 ]]`, `'\[X-1\]'`, JSON) is not

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests: scripts/lib/helpers.sh::extract_first_json_object (issue #478)
 #
-# Helper is the durable safety net for ADR-018 Pattern 1 (#476). Envelope mode
+# Helper is the durable safety net for ADR-027 Pattern 1 (#476). Envelope mode
 # separates reasoning *turns* from the final turn, but the model can still
 # preface its JSON with prose inside the final assistant message. The helper
 # slices the LAST top-level balanced JSON object out of prose-prefixed text.

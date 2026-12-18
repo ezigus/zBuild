@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/output-paths-resolve-test.sh — a declared output path resolved into
-# a variable, without a subshell (ADR-065 §3).
+# a variable, without a subshell (ADR-065 §5).
 #
 # _registry_resolve_output_path was called inside `$( )` for every output of
 # every other plugin on each dispatch (write-ownership, lifecycle, the attempt
@@ -22,7 +22,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../core/plugin-registry/output-paths.sh
 source "$REPO_ROOT/core/plugin-registry/output-paths.sh"
 
-print_test_header "output paths resolve into a variable (ADR-065 §3)"
+print_test_header "output paths resolve into a variable (ADR-065 §5)"
 setup_test_env "output-paths-resolve"
 
 export ZB_OPR_STAGE="build" ZB_OPR_NEST='${ZB_OPR_STAGE}-x'

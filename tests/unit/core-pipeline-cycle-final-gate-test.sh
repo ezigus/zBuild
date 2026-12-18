@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: cycle-orchestrator ADR-034 wiring — the red-set/changed-files feedback
+# Tests: cycle-orchestrator ADR-069 wiring — the red-set/changed-files feedback
 # export (#846) and, since #2144, the ABSENCE of the full-suite gate: the test
 # stage confirms its own targeted pass, so the orchestrator reads no run mode
 # and suppresses no convergence.
@@ -14,7 +14,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../lib/engine-parts.sh
 source "$REPO_ROOT/tests/lib/engine-parts.sh"
-print_test_header "cycle-orchestrator — final-gate logic (ADR-034)"
+print_test_header "cycle-orchestrator — final-gate logic (ADR-069)"
 setup_test_env "cycle-final-gate"
 
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"

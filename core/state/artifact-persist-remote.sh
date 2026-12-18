@@ -2,7 +2,7 @@
 # core/state/artifact-persist-remote.sh — the state branch's remote side and
 # its way back: taking in the remote copy (#1921), pushing it (#1071),
 # restoring a snapshot, putting it back (#1805) and dropping a run's own
-# outputs (#2611). Split from artifact-persist.sh (ADR-076: under 500 lines),
+# outputs (#2611). Split from artifact-persist.sh (ADR-065: under 500 lines),
 # which sources it; the functions are moved as they were.
 #
 # Sourced library: no set -euo pipefail.
@@ -88,7 +88,7 @@ _artifact_persist_adopt_remote() {
 # a LOCAL ref with plumbing and reads `refs/remotes/origin/<branch>` only as a
 # restore fallback. The only state-branch push in the repository is a shell
 # block inside `.github/workflows/zbuild-pipeline.yml`, which no local run
-# executes — so ADR-050 §4's "push the state branch once at the end, pass or
+# executes — so ADR-021 §7's "push the state branch once at the end, pass or
 # fail" was true of CI and of nothing else. #1921 measured the consequence.
 #
 # BEST-EFFORT BY CONTRACT. A failed push degrades to "state is local only",
@@ -214,7 +214,7 @@ _artifact_persist_restore() {
     return 0
 }
 
-# ─── _artifact_persist_put_back <from> <to> (#1805, ADR-006 §3.6) ───────────
+# ─── _artifact_persist_put_back <from> <to> (#1805, ADR-021 §6.6) ───────────
 # Copy every file under <from> to the same place under <to>, skipping any file
 # <to> already has (no-clobber) and skipping stage-io/ records (model call logs,
 # not stage output). Extracted from _hydrate_put_back so the runner's resume
@@ -232,7 +232,7 @@ _artifact_persist_put_back() {
     return 0
 }
 
-# ─── _artifact_persist_drop_run_only <artifacts_dir> (#2611, ADR-050 §3) ────
+# ─── _artifact_persist_drop_run_only <artifacts_dir> (#2611, ADR-021 §7) ────
 # Remove what lives only within the run that wrote it from an earlier run's
 # restored tree, before hydrate puts it back: its hand-offs (handoffs/, and the
 # <kept>-handed-/-handoffs-<item> files saved before that folder), and the

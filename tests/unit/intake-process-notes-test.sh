@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/intake-process-notes-test.sh — a note about how or when to run the
-# work is not a requirement (ADR-070 §1, amended 2026-11-06, #2476).
+# work is not a requirement (ADR-069 §2, amended 2026-11-06, #2476).
 #
 # Why: #1805's "Order: do not run this in parallel with #1714" became ORDE-1.
 # No code or test can show it, so it stayed UNSURE through every round of run

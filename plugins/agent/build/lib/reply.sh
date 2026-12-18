@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plugins/agent/build/lib/reply.sh — build's records, written by its call in the
 # one record reply form through the one take every stage uses (#2677, #2678,
-# ADR-077 §8; decided with the user 2026-12-06: every rebuilt stage in the new
+# ADR-067 §5; decided with the user 2026-12-06: every rebuilt stage in the new
 # shape).
 #
 # Build answers each design step with a change record of its own (step: the

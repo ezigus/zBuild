@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/integration/stage-scratch-dispatch-test.sh
-# The dispatch seam states where a stage may write (#1918, ADR-058 §3).
+# The dispatch seam states where a stage may write (#1918, ADR-058 §2).
 #
 # SPEC-2[change]: plugin_hook_call exports ZBUILD_STAGE_SCRATCH,
 #                 ZBUILD_ARTIFACT_DIR and TMPDIR for the span of one dispatch
@@ -145,7 +145,7 @@ assert_eq "[SPEC-2] the next stage's dispatch names ITS OWN scratch dir" \
     "$JOB_DIR/scratch/test" "$(_seen SCRATCH)"
 
 # ── SPEC-2: concurrent map members get their own ────────────────────────────
-# A map runs the stages it lists, each dispatched as itself (ADR-078 §5).
+# A map runs the stages it lists, each dispatched as itself (ADR-021 §1).
 : > "$REPORT"
 plugin_hook_call "$FIXTURE_DIR" "run" "lens-security" "$STATE_FILE" || true
 _sec="$(_seen SCRATCH)"
@@ -193,7 +193,7 @@ fi
 # ── SPEC-2: a RELATIVE state_file is refused too ────────────────────────────
 # The guard is on $2 being ABSOLUTE, not merely non-empty, and this is the case
 # that makes the difference. `dirname arg2` is ".", and by the time a stage
-# dispatches the runner has cd'd into the run's worktree (ADR-052) — so a
+# dispatches the runner has cd'd into the run's worktree (ADR-059) — so a
 # relative state_file would put scratch/ and artifacts/ INSIDE the repository
 # under change. That is the exact leak ADR-058 exists to close, reintroduced by
 # ADR-058's own block.

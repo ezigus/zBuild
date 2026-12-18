@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/lens-check-escapes-test.sh — a lens tries a check the change adds
-# against the other ways its problem could be written (#2603, ADR-038).
+# against the other ways its problem could be written (#2603, ADR-069).
 #
 # #2532: its new guard passed its own examples, and the lenses asked nothing
 # more; it missed a multi-line case, files with no .sh name, "Darwin" and an

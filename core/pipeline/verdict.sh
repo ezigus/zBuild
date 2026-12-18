@@ -1,18 +1,17 @@
 #!/usr/bin/env bash
 # core/pipeline/verdict.sh — verdict-driven stage indicator resolver (issue #507).
-#
 # Resolves a stage's verdict by reading the plugin's manifest-declared
 # primary output artifact. Used by runner.sh to choose the glyph + color
 # of the per-stage indicator line (was: hardcoded green ✓ for every rc=0
 # stage; now reflects the plugin's actual verdict).
 #
-# Verdict table (PINNED — see ADR-019 / ADR-020 amendment):
+# Verdict table (PINNED — see ADR-068 / ADR-077 amendment):
 #   pass                                          → ✓ GREEN
 #   fail, error (a stage that did not finish)     → ✗ RED
 #   missing/malformed on declared-primary         → ✗ RED (`error`) + stage.verdict.contract_violation
 #   rc != 0 (any cause)                           → ✗ RED  (rc always wins)
 #
-# #2366 (ADR-054 §6): every stage writes one outcome from the engine's closed
+# #2366 (ADR-054 §5): every stage writes one outcome from the engine's closed
 # list (result contract 3); no stage has its own verdict words.
 #
 # Public API:
@@ -59,7 +58,7 @@ if ! declare -F dispatch_rc_failure_disposition >/dev/null 2>&1; then
     # shellcheck source=./dispatch-rc.sh
     source "$_ZBUILD_VERDICT_ROOT/core/pipeline/dispatch-rc.sh"
 fi
-# ADR-068 §8: whether a result was written by its stage's latest run.
+# ADR-067 §1: whether a result was written by its stage's latest run.
 # shellcheck source=../../scripts/lib/stage-dispatch-mark.sh
 declare -F stage_result_is_current >/dev/null 2>&1 || \
     source "$_ZBUILD_VERDICT_ROOT/scripts/lib/stage-dispatch-mark.sh"
@@ -72,7 +71,7 @@ fi
 # Maps a raw verdict string (from a plugin's primary-output JSON) into one of
 # four indicator classes per the verdict table above.
 verdict_classify() {
-    # #2366 (ADR-054 §6): every stage writes one outcome; the reader turns it
+    # #2366 (ADR-054 §5): every stage writes one outcome; the reader turns it
     # into pass, fail, or `error` for a stage that did not finish. Those are
     # the only words the engine knows — no stage's own word is classified.
     case "${1:-}" in
@@ -141,7 +140,7 @@ _verdict_primary_output_path_v() {
 }
 
 # ─── _verdict_resolve_path <raw_path> <state_dir> ─────────────────────────────
-# Expands the canonical templating vars (manifest_graph_canonical_vars, ADR-055
+# Expands the canonical templating vars (manifest_graph_canonical_vars, ADR-067
 # §2) and anchors relative paths under state_dir. THE engine's single
 # interpolation helper — stage-prompt.sh and input-resolve.sh (#1826)
 # both delegate here rather than adding a sixth copy.
@@ -285,7 +284,7 @@ _verdict_read_result() {
         printf -v "${p}_state" '%s' "absent"; return 0
     fi
     # A result older than the stage's latest run is the previous run's: that
-    # run wrote none (ADR-068 §8).
+    # run wrote none (ADR-067 §1).
     if ! stage_result_is_current "$state_dir" "$stage" "$resolved"; then
         printf -v "${p}_state" '%s' "absent"; return 0
     fi
@@ -322,7 +321,7 @@ _verdict_read_result() {
         printf -v "${p}_viol" '%s' "contract_violation:unsupported_contract:${_sv}"
         return 0
     fi
-    # #2366 (ADR-054 §6): a result carries ONE word. pass and fail mean the stage
+    # #2366 (ADR-054 §5): a result carries ONE word. pass and fail mean the stage
     # finished and judged its work; any other word on the list is how it failed
     # to finish, and the engine's disposition response applies. Mapped here onto
     # the verdict/disposition pair the rest of the engine reads.
@@ -410,7 +409,7 @@ runner_read_stage_verdict_v() {
 }
 
 # ─── runner_read_stage_reason <state_dir> <manifest> <stage> <rc> ───────────
-# ADR-029 G2 (#810): when a stage produced verdict=error, return the .reason
+# ADR-021 G2 (#810): when a stage produced verdict=error, return the .reason
 # string from its primary output JSON. Used by the cycle orchestrator's
 # G2 fast-abandon: a reason of `router_timeout` / `router_oom_kill` from
 # `_router_rc_classify` is the signal that this dispatch was infra-failed
@@ -500,7 +499,7 @@ runner_read_stage_verdict_raw_v() {
 # ─── runner_read_stage_report <state_dir> <manifest> <stage> <rc> (#2189) ────
 # The contract fields the CYCLE acts on, read from the dispatched member's own
 # primary result — whichever stage it is. The engine never opens a stage's
-# artifact by name (ADR-055 §1): it reads this report off the member it just
+# artifact by name (ADR-067 §1): it reads this report off the member it just
 # dispatched, so a cycle only ever sees what ITS members reported THIS iteration.
 # Prints compact JSON:
 #   {changes:{files:[…],added:N,removed:N}?,
@@ -515,7 +514,7 @@ runner_read_stage_report_v() {
     local state_dir="$1" manifest="$2" stage="$3" rc="$4"
     local _p_state _p_contract _p_verdict _p_disp _p_reason _p_viol _p_path _p_present _p_kind
     _verdict_read_result "$state_dir" "$manifest" "$stage" "$rc" _p
-    # Only a result this run wrote has a report (ADR-068 §8).
+    # Only a result this run wrote has a report (ADR-067 §1).
     [[ "$_p_state" == ok ]] || { _rspo='{}'; return 0; }
     _rspo="$(_verdict_report_from_file "$_p_path")"
 }
@@ -530,7 +529,7 @@ runner_read_stage_data_kind_v() {
     local _k_state _k_contract _k_verdict _k_disp _k_reason _k_viol _k_path _k_present _k_kind
     _rsko=""
     _verdict_read_result "$state_dir" "$manifest" "$stage" 0 _k
-    # Only a result this run wrote says what kind of build it was (ADR-068 §8).
+    # Only a result this run wrote says what kind of build it was (ADR-067 §1).
     [[ "$_k_state" == ok ]] || return 0
     _rsko="$_k_kind"
 }
@@ -558,7 +557,7 @@ _verdict_report_from_file() {
 }
 
 # ─── runner_read_stage_disposition <state_dir> <manifest> <stage> <rc> ───────
-# ADR-054 §6 (#1821 exposed the field; #1822 gave it a vocabulary). Resolves the
+# ADR-054 §5 (#1821 exposed the field; #1822 gave it a vocabulary). Resolves the
 # disposition for one dispatch. Four outcomes, in precedence order:
 #
 #   0. The result VIOLATED the contract — a word off the closed set, or any
@@ -579,7 +578,7 @@ _verdict_report_from_file() {
 #      anything else → `broken`. This is the only place the engine is permitted
 #      to infer, and it infers a disposition, not a verdict. Before #1823 every
 #      one of these was flatly `broken`, which halted a run that had merely been
-#      interrupted — the exact failure ADR-054 §6 says `interrupted`/`throttled`
+#      interrupted — the exact failure ADR-054 §5 says `interrupted`/`throttled`
 #      exist to prevent. Absent any observation it is still `broken`: a stage
 #      that explained nothing cannot be distinguished from a defective one, and
 #      guessing "probably transient" is how a real defect retries forever.

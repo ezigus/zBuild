@@ -27,7 +27,7 @@ export ZBUILD_SCOPE_OVERRIDE=1
 unset ZBUILD_RUN_ID 2>/dev/null || true
 
 # Mock claude: records --model arg, echoes "ok".
-# ADR-024 / #671 (Wave 13-B): the claude spawn is a fresh-user-shell —
+# ADR-058 / #671 (Wave 13-B): the claude spawn is a fresh-user-shell —
 # _zbuild_make_fresh_shell scrubs the ZBUILD_* namespace before exec, so
 # the mock CANNOT read a ZBUILD_*-prefixed sidechannel env var. The
 # sidechannel uses a non-ZBUILD_* path written into the mock at creation
@@ -58,7 +58,7 @@ route_to_model 2>/dev/null; _rc=$?
 set -e
 assert_eq "no args → rc=2" "2" "$_rc"
 
-# ── Redaction by construction (ADR-043): run_id set, no prior redaction, no
+# ── Redaction by construction (ADR-004): run_id set, no prior redaction, no
 #    manifest configured → the router redacts (passthrough stub) and proceeds. ─
 : > "$ZBUILD_EVENTS_JSONL"
 export ZBUILD_RUN_ID="some-run"

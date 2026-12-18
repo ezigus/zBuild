@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tests/lib/stage-fixtures.sh — stage files for a test's own plugins (ADR-078).
+# tests/lib/stage-fixtures.sh — stage files for a test's own plugins (ADR-054).
 #
 # The engine reads what a stage is from its stage file, <stages root>/<stage>.yaml
 # with `runs: <plugin>`, never from a plugin manifest. A test that makes its own
@@ -21,7 +21,7 @@ _zb_test_stage_write() {
     [[ -L "$_out" ]] && unlink "$_out"
     {
         printf 'id: %s\nruns: %s\n' "$2" "$3"
-        # Only the stage's keys (ADR-078 §1): a code key (ADR-078 §2) copied
+        # Only the stage's keys (ADR-054 §1): a code key (ADR-054 §2) copied
         # here would let the engine read the code from the stage file unseen.
         local _skip=0
         _ZB_TSF_PX=0
@@ -35,7 +35,7 @@ _zb_test_stage_write() {
         done < "$1"
     } > "$_out"
     # Every stage declares its own prefix and the engine refuses a run without
-    # one (ADR-001, always on since audit F25): a test's stage that declares
+    # one (ADR-054, always on since audit F25): a test's stage that declares
     # none gets one no other stage file here holds, the same for the same name.
     (( _ZB_TSF_PX )) || _zb_test_stage_prefix "$_out" "$2" "$4"
 }
@@ -128,7 +128,7 @@ zb_test_stage_of() {
 }
 
 # zb_test_summary_output <manifest>... — add the summary output every stage
-# declares (ADR-055 §9) to each hand-written manifest; its outputs: list is last.
+# declares (ADR-067 §8) to each hand-written manifest; its outputs: list is last.
 zb_test_summary_output() {
     local _m _id
     for _m in "$@"; do
@@ -141,7 +141,7 @@ zb_test_summary_output() {
 
 # zb_test_end_stages [plugins_root] — stand-ins for the plugins the
 # always-run stages run (release, persist), so a test whose template extends
-# simple can run: a stage that cannot run refuses the run (ADR-078 §3). Each
+# simple can run: a stage that cannot run refuses the run (ADR-027 §2). Each
 # writes what its shipped stage file declares, read at dispatch (ZBUILD_STAGE_FILE).
 zb_test_end_stages() {
     local _root="${1:-${ZBUILD_PLUGINS_ROOT:-${TEST_TEMP_DIR:?}/plugins}}" _s _r _fn _srl

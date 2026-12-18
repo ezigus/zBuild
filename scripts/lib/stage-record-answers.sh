@@ -5,7 +5,7 @@
 # helper for every stage that answers records.
 #
 # A stage answers another stage's record through its take, in the record form
-# (ADR-077 §8, #2678): fixed, wrong, or not-mine with a fix: line naming the
+# (ADR-067 §5, #2678): fixed, wrong, or not-mine with a fix: line naming the
 # kind that must change, kept in the answering stage's own records file. Here:
 # what a stage is shown, may answer and owes (zb_stage_msg_v, the one router),
 # its check's findings
@@ -40,7 +40,7 @@ zb_stage_msg_v() {
     local -n _zsm_m="$1" _zsm_f="$2"; local _by="$3" _man="$4" _own="$5" _self="" _sees="" _mk="" _seen="" _l
     _zsm_m=""; _zsm_f=()
     declare -F zb_records_makers_run_v >/dev/null 2>&1 || source "$_SRA_DIR/records-seen.sh"
-    # ADR-078: no stage file given, the one of the stage being run; no <by>,
+    # ADR-054: no stage file given, the one of the stage being run; no <by>,
     # that stage's id.
     if [[ -z "$_man" ]]; then
         declare -F zb_stage_file_v >/dev/null 2>&1 || source "$_SRA_DIR/item-ids.sh"
@@ -181,7 +181,7 @@ zb_stage_validator_judged() {
         | [.[0].records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith($cp)))
           | . as $f | ($f | f_about[0] // "") as $ab | ($f | f_claim) as $cl | select(any($raised[]; .claim == $cl))
           | ([$all[] | select(.id == $ab) | rec_lastmove][0] // "") as $lm
-          # The stage'"'"'s latest answer to it, which this check was shown (ADR-072 §5).
+          # The stage'"'"'s latest answer to it, which this check was shown (ADR-067 §7).
           | (([$d0.answers[]? | select(.id == $f.id and .by == $d0.by)] | last) | if . == null then "" else "\(.state)|\(.text)" end) as $ak
           | (if $lm != "" and ($f.fields.judged // "") != $lm then {op: "field", id: .id, field: "judged", value: $lm} else empty end),
             (if $ak != "" and ($f.fields.answered // "") != $ak then {op: "field", id: .id, field: "answered", value: $ak} else empty end)]' "$rec" "$@" 2>/dev/null)" || return 3

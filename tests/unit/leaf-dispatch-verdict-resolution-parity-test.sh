@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Tests: runner.sh leaf dispatch reads a stage's verdict by its stage file (#1770, ADR-078).
+# Tests: runner.sh leaf dispatch reads a stage's verdict by its stage file (#1770, ADR-054).
 #
 # The leaf dispatch rc==0 verdict-resolution block once called
 # _find_plugin_for_stage (id-only), which silently missed stages whose plugin id
-# ≠ stage name. ADR-078: a stage's outputs are in its stage file, so the verdict
+# ≠ stage name. ADR-054: a stage's outputs are in its stage file, so the verdict
 # is read through the stage file, whatever plugin it runs.
 #
 # SPEC-1 (change): a stage whose name is not its plugin's id gets a real verdict.

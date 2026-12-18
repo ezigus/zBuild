@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # scripts/run-mutation.sh — mutation testing harness (issue #298, parallel #992)
-#
 # For each tests/mutation/*.md spec:
 #   1. Lint required structural sections (## File / ## Mutation /
 #      ## Expected failing test / ## Result / ## Patch / ## Test).
@@ -342,7 +341,7 @@ _run_one_mutant_in_worktree() {
 
     # Run targeted test; expect NON-ZERO (caught). stdin from /dev/null so a
     # `read`-blocked test gets EOF; fd3→/dev/null mirrors the #586 stage-io guard.
-    # #2563 (ADR-062): the test runs in a process group of its own (set -m,
+    # #2563 (ADR-059): the test runs in a process group of its own (set -m,
     # #2056), and whatever the timeout left in it is killed once it returns —
     # a `timeout` that signals only its direct child (Ubuntu 26.04's) would
     # otherwise leave a grandchild that ignores TERM running.

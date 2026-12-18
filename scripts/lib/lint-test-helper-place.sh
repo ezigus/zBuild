@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/lint-test-helper-place.sh — a test helper lives in the test
-# folders (ADR-069 §10, amendment #2510).
+# folders (ADR-069 §4, amendment #2510).
 #
 # The test folders decide who may do what: test-author owns them, build may not
 # change them, a SPEC's tests are found by searching them. A helper beside
@@ -101,7 +101,7 @@ done < <(git -C "$ROOT" ls-files --cached --others --exclude-standard -- \
     'core/*.sh' 'scripts/*.sh' 'plugins/*.sh')
 
 if (( _bad )); then
-    echo "lint-test-helper-place: move each into a test folder (ADR-069 §10)" >&2
+    echo "lint-test-helper-place: move each into a test folder (ADR-069 §4)" >&2
     exit 1
 fi
 exit 0

@@ -118,7 +118,7 @@ assert_contains "[SPEC-4] a WIRING target inside the contract-reader set is dete
     "$_out" "acceptance-negctl.sh"
 
 D_MISS="$TEST_TEMP_DIR/state-miss"
-mk_design "$D_MISS" "plugins/tool/pr-open/plugin.sh"
+mk_design "$D_MISS" "plugins/tool/pr-delivery/lib/open.sh"
 _out2="$(_runner_design_targets_contract_lib "$D_MISS" "$LIB" 2>/dev/null || true)"
 assert_eq "[SPEC-5] an ordinary WIRING target does not trigger self-grading" "" "$_out2"
 
@@ -139,7 +139,7 @@ mk_design "$D_DECOY" "vendor/other/merge-base.sh"
 _out3="$(_runner_design_targets_contract_lib "$D_DECOY" "$LIB" 2>/dev/null || true)"
 assert_eq "[SPEC-5] a same-named file outside scripts/lib does not trigger it" "" "$_out3"
 
-# ─── SPEC-6 / SPEC-7: the snapshot copies all of scripts/lib (ADR-057 §5) ────
+# ─── SPEC-6 / SPEC-7: the snapshot copies all of scripts/lib (ADR-057 §1) ────
 # #1752 run 37920468204: build moved a helper into a new sibling and loaded it
 # with `source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/<file>.sh"`. The
 # closure does not follow that form, so the sibling was left out of the snapshot,
@@ -170,7 +170,7 @@ for _f in "$LIB"/*.sh; do
     [[ -f "$SNAP7/${_f##*/}" ]] || _absent="$_absent ${_f##*/}"
 done
 assert_eq "[SPEC-7] every top-level scripts/lib/*.sh of the real tree is in the snapshot" "" "$_absent"
-# CS8 (audit A2, ADR-057 §5): the snapshot is a whole root, the kinds'
+# CS8 (audit A2, ADR-057 §1): the snapshot is a whole root, the kinds'
 # definitions with it: a reader loaded from it reads its records, with no
 # engine tree or run's tree beside it.
 _cs8="$(cd "$TEST_TEMP_DIR" && env -u ZBUILD_RECORD_RULES -u ZBUILD_REPO_ROOT bash -c 'source "$1/record-jq.sh" && jq "${ZB_REC_RULES_ARGS[@]}" -nr "$ZB_REC_JQ"'"'"'rec_findkind'"'"'' _ "$SNAP7" 2>&1 || true)"

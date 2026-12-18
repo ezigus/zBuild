@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/finding-ids-writers-test.sh — every writer keeps the id record, a
 # finding sent to several topics has one id, and an answer is read only by the
-# finding it names (review of #2574; ADR-068 §5 §6, ADR-072 §4).
+# finding it names (review of #2574; ADR-068 §1 §6, ADR-067 §7).
 #
 # W1 [change] build's own findings are its records: two tries with different
 #             findings give different ids, never one given again

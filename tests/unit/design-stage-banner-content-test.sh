@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests: the run log shows the design design's call wrote — its records, as a
-# person reads them — not claude's stdout summary (#825; ADR-018 Pattern 2
+# person reads them — not claude's stdout summary (#825; ADR-027 Pattern 2
 # amended in #820: the canonical artifact is the file; #2678: the file is
 # design's records). The model call's own block shows its reply; design then
 # shows its records, in a block of its own, once a try.
@@ -33,7 +33,7 @@ source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 export ZBUILD_RUN_ID="design-stage-banner" ZBUILD_STAGE_TRY=1
 # Source plugin FIRST so its source statements load; then override.
 # shellcheck disable=SC1091
-export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 
 # Captures the blocks design shows in the run log (kind computed): the output

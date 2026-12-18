@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests: a stage's latest output is what every reader gets, and the engine
-# neither copies nor deletes a stage's output to make that so (ADR-068 §6,
-# ADR-021 §3 as amended).
+# neither copies nor deletes a stage's output to make that so (ADR-068 §4,
+# ADR-021 as amended).
 #
 #   L1 [change] a stage that runs again and does not rewrite its result has no
 #               result for that run — the previous run's verdict is not read as
@@ -100,7 +100,7 @@ s=re.sub(r"\n  run: [^\n]*", "", s, count=1)
 open(p,'w').write(s)
 PY
 # An in-place manifest edit needs a flush: the manifest cache keeps what this
-# shell has read (#1614; ADR-065 §3 — manifests are read with yaml_get_v, so the
+# shell has read (#1614; ADR-065 §5 — manifests are read with yaml_get_v, so the
 # hook lookup above is now cached here rather than lost in a subshell).
 yaml_cache_flush "$NDIR/manifest.yaml"
 plugin_hook_call "$NDIR" run "needy" "$STATE/pipeline-state.json" >/dev/null 2>&1

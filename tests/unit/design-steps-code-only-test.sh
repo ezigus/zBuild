@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/design-steps-code-only-test.sh — design's work steps are the code
-# work; the tests are test-author's (ADR-071 §1 amendment 2026-11-14, which
-# retires #2458's step topics; ADR-069 §11).
+# work; the tests are test-author's (ADR-067 §1 amendment 2026-11-14, which
+# retires #2458's step topics; ADR-069 §3).
 #
 # Why: on #1769 run 43517034037 design's steps named the folder the tests went
 # in (`plugins/agent/build/tests/`), test-author put them there, and the scope
@@ -44,7 +44,7 @@ source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="design-steps-code-only" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=design
 
 # ── S1 / S2: design's check reads each step's areas ──────────────────────────

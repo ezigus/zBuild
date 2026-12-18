@@ -53,7 +53,7 @@ mkdir -p "$STATE_DIR" "$TEST_TEMP_DIR/events"
 # ─── The divergence under test ──────────────────────────────────────────────
 # Stage name in the flow: `role-bound-leaf`. Plugin id: `rbl-provider`. They do
 # not match, so an id-only lookup finds nothing; only the stage file's runs:
-# (ADR-078) binds them.
+# (ADR-054) binds them.
 STAGE_NAME="role-bound-leaf"
 PLUGIN_ID="rbl-provider"
 

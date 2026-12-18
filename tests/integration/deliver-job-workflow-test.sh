@@ -53,8 +53,8 @@ source "$REPO_ROOT/core/state/atomic.sh"
 source "$REPO_ROOT/core/pipeline/state_helpers.sh"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events" ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" ZBUILD_RUN_ID="deliver-wf-$$"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; mkdir -p "$ZBUILD_EVENTS_DIR"; : > "$ZBUILD_EVENTS_JSONL"
-# shellcheck source=../../plugins/agent/pr-delivery/plugin.sh
-source "$REPO_ROOT/plugins/agent/pr-delivery/plugin.sh"
+# shellcheck source=../../plugins/tool/pr-delivery/plugin.sh
+source "$REPO_ROOT/plugins/tool/pr-delivery/plugin.sh"
 W="$TEST_TEMP_DIR/w"; O="$TEST_TEMP_DIR/w-origin.git"; mkdir -p "$W"
 ( git init -q --bare "$O" && cd "$W" && git init -q -b main && git config user.email t@t && git config user.name t \
   && git remote add origin "$O" && echo a > a && git add a && git commit -qm a && git push -q origin main \

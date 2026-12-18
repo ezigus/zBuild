@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/intake-kept-list-test.sh — intake keeps its list, with no model
 # call, while the issue and intake's instructions are unchanged (#2477,
-# ADR-070 §1 §2).
+# ADR-069 §2 §2).
 #
 # Why: intake asked its model to read the issue on every run. On #1805 run
 # 42127743259 it added a requirement to an issue nobody had changed, and design

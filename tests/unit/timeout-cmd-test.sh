@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: scripts/lib/timeout-cmd.sh — the one shared timeout helper (#1752, ADR-036
+# Tests: scripts/lib/timeout-cmd.sh — the one shared timeout helper (#1752, ADR-069
 # amendment 2026-10-09).
 #
 # H1-H3  on a host with only `gtimeout`, the helper builds a gtimeout bound with

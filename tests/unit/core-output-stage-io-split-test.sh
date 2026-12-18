@@ -9,7 +9,7 @@
 #   - capture_stage_io shim continues to work identically
 #   - timing via begin's stash, ZBUILD_STAGE_IO_NOW_MS_OVERRIDE deterministic
 #   - --duration-ms override beats computed
-#   - S11: stage-io is split over five files (ADR-076); loading it fails when any
+#   - S11: stage-io is split over five files (ADR-065); loading it fails when any
 #     part is missing, so a caller's "missing include" stop still fires
 set -euo pipefail
 

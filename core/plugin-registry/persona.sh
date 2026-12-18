@@ -77,7 +77,7 @@ _find_persona_in_root() {
 # ─── find_persona <id> [plugins_root] [overlay_root] ────────────────────────
 # Prints the manifest path of the kind:persona plugin with the given id.
 # When overlay_root is provided, it is scanned after plugins_root; if the same
-# id is found in the overlay, the overlay manifest wins (ADR-051 §4, #1305).
+# id is found in the overlay, the overlay manifest wins (ADR-054 §8, #1305).
 # Returns 1 if no such persona is discoverable in either root.
 find_persona() {
     local want_id="$1"

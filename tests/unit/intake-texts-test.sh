@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/intake-texts-test.sh — the issue's texts are records, split into
 # numbered parts, and each requirement names the parts it came from (#2678 R1,
-# ADR-077 §2, ADR-070 §1; decided with the user 2026-12-06). Hydrate keeps the
+# ADR-077 §2, ADR-069 §2; decided with the user 2026-12-06). Hydrate keeps the
 # texts; intake writes the requirements (audit D2/D3, decided 2026-12-14).
 #
 # Why: no requirement ever said where in the issue it came from, so an edit to

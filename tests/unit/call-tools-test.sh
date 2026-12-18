@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/call-tools-test.sh — every model call a stage makes is listed in
 # its manifest by name, with its tools in zbuild's words; the provider module
-# turns the words into its own (#2507, ADR-017 §12, ADR-003).
+# turns the words into its own (#2507, ADR-003 §3, ADR-003).
 #
 # Why: on #1805 run 42556446368 tools were chosen in two places — a stage's
 # main call from its manifest, a check inside it in code (ZBUILD_ROUTE_TOOLS) —
@@ -195,7 +195,7 @@ _C5="$(
     printf 'CLEAN:%s\n' "$(_pf)"
     _mk_plugin mcpuser '  main: [read-files, mcp]
 ' "$ZBUILD_REPO_ROOT/.zbuild/plugins" >/dev/null
-    _TPL_STAGES+=(mcpuser)   # a stage the run's template names (ADR-078)
+    _TPL_STAGES+=(mcpuser)   # a stage the run's template names (ADR-054)
     printf 'MCP:%s\n' "$(_pf)"
 )"
 assert_contains "[C5] with every word supplied the run starts" "$(grep '^CLEAN:' <<< "$_C5")" "rc=0"
@@ -210,7 +210,7 @@ _words() { local _cw=""; manifest_call_words_v _cw "$REPO_ROOT/config/stages/$1.
 for _p in build design test-author; do
     assert_eq "[C6] $_p main: the building set" "$BUILDING" "$(_words "$_p" main)"
 done
-# #2584 (ADR-017 §12): the judging stages also look GitHub up, read-only.
+# #2584 (ADR-003 §3): the judging stages also look GitHub up, read-only.
 for _p in issue-acceptance lens-security; do
     assert_eq "[C6] $_p main: the judging set and read-github" "$JUDGING read-github" "$(_words "$_p" main)"
 done

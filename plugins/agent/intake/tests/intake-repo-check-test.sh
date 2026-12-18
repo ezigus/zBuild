@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Tests: intake's repository check — before any design work, each of the
 # issue's requirements is judged against the repository as it is (#2614,
-# ADR-074; audit E: moved into intake as its third call, decided with the user
+# ADR-069; audit E: moved into intake as its third call, decided with the user
 # 2026-12-15 — the issue-check stage is gone, its tags kept here).
 #
 # On #1722 run 45739271221 the issue asked for events from a check #2556 had
-# removed, which ADR-040 says stay removed. Intake answered from the issue
+# removed, which ADR-069 says stay removed. Intake answered from the issue
 # alone; design took the conflict for an unclear word and reversed the ADR.
 #
 #   IC22 [audit A2]: a finding is the same claim — its requirement, type and
@@ -117,7 +117,7 @@ _setup() {
         [[ "${2:-}" == no-reqs ]] || _intake_write_requirements "$_A" "$ISSUE_JSON" "$_T" >/dev/null 2>&1 \
             || echo "fixture: intake could not write the requirements: ${_INTAKE_REQ_OUTCOME:-} ${_INTAKE_REQ_WHY:-}" >&2
     fi
-    printf '%s\n' '# ADR-040' '- **The shape floor is removed**, with its check and its `shape_floor.*` events.' > "$_S/docs/adr/ADR-040.md"
+    printf '%s\n' '# ADR-069' '- **The shape floor is removed**, with its check and its `shape_floor.*` events.' > "$_S/docs/adr/ADR-069.md"
     printf '%s\n' 'skip_reason="precondition_unmet" written with the skip' > "$_S/lib/check.sh"
     export ZBUILD_ARTIFACT_DIR="$_A" ZBUILD_REPO_ROOT="$_S"
     : > "$_IC_PROMPT"; : > "$_IC_CALLS"; _IC_ANSWER=""; _IC_ANSWER_2=""
@@ -140,7 +140,7 @@ _intake_reply() {
 
 H_E='RQEVNT-1: holds — still needed' H_S='RQSKIP-1: holds — still needed'
 DONE_S=$'RQDONE: open — the skip already says it was a skip, with its reason — ACCEPTED IF: the requirement is dropped\ntype: already-true\nabout: RQSKIP-1\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip'
-ADR_E=$'RQADR: open — ADR-040 removed the shape floor and its events — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: contradicts-adr\nabout: RQEVNT-1\nquote: docs/adr/ADR-040.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.'
+ADR_E=$'RQADR: open — ADR-069 removed the shape floor and its events — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: contradicts-adr\nabout: RQEVNT-1\nquote: docs/adr/ADR-069.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.'
 
 print_test_section "IC1: the prompt"
 _setup ic1
@@ -195,11 +195,11 @@ _IC_ANSWER="$ADR_E"$'\n\n'"$H_S"
 _run
 assert_eq "[IC4] fail" "fail" "$(_out)"
 assert_contains "[IC4] the report says it contradicts an ADR" "$(_sum)" "RQEVNT-1 (every shape_floor event has a reason.) contradicts an ADR"
-assert_contains "[IC4] ...quoting the ADR" "$(_open '.[0].fields.quote')" "docs/adr/ADR-040.md | - **The shape floor is removed**"
+assert_contains "[IC4] ...quoting the ADR" "$(_open '.[0].fields.quote')" "docs/adr/ADR-069.md | - **The shape floor is removed**"
 
 print_test_section "IC5: one about something that no longer exists"
 _setup ic5
-_IC_ANSWER=$'RQGONE: open — the shape-floor check was removed — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: gone\nabout: RQEVNT-1\nquote: docs/adr/ADR-040.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.\n\n'"$H_S"
+_IC_ANSWER=$'RQGONE: open — the shape-floor check was removed — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: gone\nabout: RQEVNT-1\nquote: docs/adr/ADR-069.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.\n\n'"$H_S"
 _run
 assert_eq "[IC5] fail" "fail" "$(_out)"
 assert_contains "[IC5] the report says it no longer exists" "$(_sum)" "no longer exists"
@@ -271,7 +271,7 @@ _p="$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")"
 assert_eq "[IC11] a goal run's text is judged whole: one call, pass" "1|pass" "$(_calls)|$(_out)"
 assert_contains "[IC11] ...the goal shown as its record" "$_p" "HYTEXT-1: current"
 _setup ic11g goal
-_IC_ANSWER=$'RQADR: open — ADR-040 removed them — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: contradicts-adr\nabout: HYTEXT-1\nquote: docs/adr/ADR-040.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.'
+_IC_ANSWER=$'RQADR: open — ADR-069 removed them — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: contradicts-adr\nabout: HYTEXT-1\nquote: docs/adr/ADR-069.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.'
 _run
 assert_eq "[IC11] ...a goal against an ADR: fail" "fail" "$(_out)"
 _setup ic11b no-reqs
@@ -296,8 +296,8 @@ _ic13f() {   # _ic13f <label> <block for RQEVNT-1> — not the reply's form: not
     _setup "ic13-$RANDOM"; _IC_ANSWER="$2"$'\n\n'"$H_S"; _run
     assert_eq "[IC13] $1 → asked again, then unusable, nothing written" "2 unusable 0" "$(_calls) $(_out) $(_holds length)"
 }
-_ic13 "contradicts-adr with no quote" $'RQADR: open — ADR-040 removed them\ntype: contradicts-adr\nabout: RQEVNT-1'
-_ic13 "gone with a quote not in its file" $'RQGONE: open — removed\ntype: gone\nabout: RQEVNT-1\nquote: docs/adr/ADR-040.md | the shape floor stays forever'
+_ic13 "contradicts-adr with no quote" $'RQADR: open — ADR-069 removed them\ntype: contradicts-adr\nabout: RQEVNT-1'
+_ic13 "gone with a quote not in its file" $'RQGONE: open — removed\ntype: gone\nabout: RQEVNT-1\nquote: docs/adr/ADR-069.md | the shape floor stays forever'
 _ic13 "already-true quoting a line from another file" $'RQDONE: open — done\ntype: already-true\nabout: RQEVNT-1\nquote: lib/check.sh | - **The shape floor is removed**, with its check and its `shape_floor.*` events.'
 _ic13 "a quote under three words" $'RQDONE: open — done\ntype: already-true\nabout: RQEVNT-1\nquote: lib/check.sh | written'
 _ic13 "contradicts-adr quoting a file that is not an ADR" $'RQADR: open — no\ntype: contradicts-adr\nabout: RQEVNT-1\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip'
@@ -430,7 +430,7 @@ _whole() {   # _whole <repo answer> — a whole intake run on the issue
 }
 _whole 'RQEVNT-1: holds — still needed'
 assert_eq "[IC25] the words check, then the repository check: pass" "1|pass" "$(_calls)|$(jq -r .outcome "$ARTIFACT_DIR/intake-output.json")"
-_whole $'RQADR: open — ADR-040 removed them — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: contradicts-adr\nabout: RQEVNT-1\nquote: docs/adr/ADR-040.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.'
+_whole $'RQADR: open — ADR-069 removed them — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: contradicts-adr\nabout: RQEVNT-1\nquote: docs/adr/ADR-069.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.'
 assert_eq "[IC25] a finding: intake fails, saying the issue needs rewriting" "fail|yes" \
     "$(jq -r .outcome "$ARTIFACT_DIR/intake-output.json")|$([[ "$(jq -r .reason "$ARTIFACT_DIR/intake-output.json")" == *"the issue needs rewriting"* ]] && echo yes || echo no)"
 assert_contains "[IC25] ...its summary lists it" "$(cat "$ARTIFACT_DIR/intake-summary.md")" "RQEVNT-1"

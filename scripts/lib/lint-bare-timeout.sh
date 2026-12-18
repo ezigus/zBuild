@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/lib/lint-bare-timeout.sh — every timeout bound goes through one helper
-# (#1752, ADR-036 amendment 2026-10-09).
+# (#1752, ADR-011 §4).
 #
 # macOS has no `timeout` (Homebrew's coreutils installs `gtimeout` only), so a
 # bare `timeout` call runs its command unbounded or not at all there — how the

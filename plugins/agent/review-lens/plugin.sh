@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # plugins/agent/review-lens — ONE advisory review lens as an isolated LLM stage.
 #
-# ADR-040 §3 (EPIC #1129 C1). Each advisory lens becomes its own first-class
+# ADR-069 §8 (EPIC #1129 C1). Each advisory lens becomes its own first-class
 # `kind: agent` stage so lenses are add/subtract-able and run as members of the
-# ADR-039 `aggregate: advisory` parallel group. This evolves ADR-038's hand-rolled
+# ADR-021 `aggregate: advisory` parallel group. This evolves ADR-069's hand-rolled
 # single-stage fan-out into composable lens stages while preserving its core
-# discipline: ONE isolated LLM call per lens (ADR-038 §2 — not one prompt with N
+# discipline: ONE isolated LLM call per lens (ADR-069 §8 — not one prompt with N
 # sections), fed redacted evidence through the ADR-004 chokepoint.
 #
 # Its findings are records (#2679 R2 R3, ADR-077): under the lens's own id
 # prefix, in its own records file; its check call is the validator that closes
 # them. When it fails is the template's to say (fail_on, #2368).
 #
-# ADR refs: ADR-001 (plugin contract), ADR-003/017 (models-as-data, per-stage
-#           tier), ADR-004 (redaction chokepoint), ADR-018 (JSON envelope),
-#           ADR-038 (lens content + isolated-call), ADR-040 (lens taxonomy).
+# ADR refs: ADR-054 (plugin contract), ADR-003/017 (models-as-data, per-stage
+#           tier), ADR-004 (redaction chokepoint), ADR-027 (JSON envelope),
+#           ADR-069 (lens content + isolated-call), ADR-069 (lens taxonomy).
 
 [[ -n "${_ZBUILD_REVIEW_LENS_LOADED:-}" ]] && return 0
 _ZBUILD_REVIEW_LENS_LOADED=1
@@ -49,7 +49,7 @@ source "$_RL_ROOT/scripts/lib/judge.sh"
 # #721: strip stage-io banners and ANSI from input before the LLM prompt.
 # shellcheck source=../../../scripts/lib/test-output-sanitize.sh
 source "$_RL_ROOT/scripts/lib/test-output-sanitize.sh"
-# ADR-050 (#1581): unified prior-work seam — seed from this lens's prior finding.
+# ADR-021 (#1581): unified prior-work seam — seed from this lens's prior finding.
 # shellcheck source=../../../scripts/lib/prior-output-reader.sh
 source "$_RL_ROOT/scripts/lib/prior-output-reader.sh"
 # #2364: earlier work is found by what it contains, never by which stage made it.
@@ -94,7 +94,7 @@ review_lens_run() {
     local artifact_dir="$state_dir/artifacts"
     mkdir -p "$artifact_dir"
 
-    # Its files are its stage's (ADR-078 §4); config.lens picks only its charter.
+    # Its files are its stage's (ADR-054 §1); config.lens picks only its charter.
     local stage="${1:-${ZBUILD_CURRENT_STAGE:-review-lens}}" lens; lens="$(_review_lens_id)"
     if [[ -z "$lens" ]]; then
         _review_lens_write_result "$artifact_dir/$stage-output.json" misconfigured "the stage $1 names no lens (config.lens in its stage file), so it reviewed nothing"
@@ -119,7 +119,7 @@ review_lens_run() {
 _review_lens_run_inner() {
     local IFS=$' \t\n'   # item lists split on blanks, whatever the caller's IFS
     # $2 (the scope manifest) is the redaction allow-list, not the plan.
-    # Redaction of the assembled prompt is the router's, by construction (ADR-043).
+    # Redaction of the assembled prompt is the router's, by construction (ADR-004).
     local lens="$1" evidence="$3" out="$4"
     local artifact_dir="${5:-$(dirname "$out")}"
     if [[ -z "$lens" || -z "$out" ]]; then
@@ -138,14 +138,14 @@ _review_lens_run_inner() {
         return 0
     fi
 
-    # #2507 (ADR-072 §7): the lens is pointed at the change — the commit the
+    # #2507 (ADR-067 §7): the lens is pointed at the change — the commit the
     # branch started from and the files it changed — and reads it with git.
     local _rl_change="" _rl_cfp="" _rl_patch=""
     zbuild_change_files_v _rl_change _rl_cfp "$evidence" "${ZBUILD_REPO_ROOT:-$PWD}"
     local _rl_base="$_ZB_CHANGE_BASE"
     [[ -n "$evidence" && -s "$evidence" ]] && { IFS= read -r -d '' _rl_patch < "$evidence" || true; }
 
-    # #2548 (ADR-038): a lens with no job of its own reviews nothing.
+    # #2548 (ADR-069): a lens with no job of its own reviews nothing.
     local _rl_job=""
     if ! _rl_lens_job_v _rl_job "$lens"; then
         _review_lens_write_result "$out" misconfigured "the ${lens} lens has no job text, so it reviewed nothing"
@@ -156,7 +156,7 @@ _review_lens_run_inner() {
     fi
     # What it is shown of records, may answer and owes: the one router's
     # (zb_stage_msg_v): its own findings and those meant for it, each owed an
-    # answer (ADR-068 §6).
+    # answer (ADR-068 §4).
     local msg="" shown=""
     local -a files=()
     if ! zb_stage_msg_v msg files "$by" "$sf" "$rec"; then
@@ -181,7 +181,7 @@ _review_lens_run_inner() {
         return 0
     fi
 
-    # ─── Its call, in the record form, through the one take (ADR-077 §8) ────
+    # ─── Its call, in the record form, through the one take (ADR-067 §5) ────
     local tier
     if ! tier="$(resolve_tier review-lens "$_RL_DIR")"; then
         # A result on every path (ADR-054, audit C1 of D-2; D-3).
@@ -194,7 +194,7 @@ _review_lens_run_inner() {
     # It fills in what each entry is about from the quote (audit D5/F22).
     local rc=0 st="{\"by\":\"$by\",\"prefix\":\"$px\",\"creates\":[\"finding\"]}"
     _RL_REC="$rec" _RL_BASE="$_rl_base" _RL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _RL_PATCH="$_rl_patch"
-    # ADR-018 Pattern 1: the call is tagged as the lens's; an outer caller's tag is kept.
+    # ADR-027 Pattern 1: the call is tagged as the lens's; an outer caller's tag is kept.
     local _prev_artifact_env="${ZBUILD_ROUTER_ARTIFACT_ID-__UNSET__}"
     export ZBUILD_ROUTER_ARTIFACT_ID="review-lens"
     _RL_MSG="$msg"   # its hold writes a note as its status, by the message (2026-12-14)
@@ -244,7 +244,7 @@ _review_lens_run_inner() {
             return 0 ;;
     esac
 
-    # ─── Its check: the validator of its findings (#2552, ADR-038) ──────────
+    # ─── Its check: the validator of its findings (#2552, ADR-069) ──────────
     _rl_check_v "$lens" "$rec" "$_rl_change" "$px" "$tier"
     if [[ "$_RL_CHECK_RC" -eq 130 ]]; then
         [[ "${_rl_interrupted:-0}" == "1" ]] || _review_lens_write_result "$out" interrupted "the lens was interrupted by a signal"

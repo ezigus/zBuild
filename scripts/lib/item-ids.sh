@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # scripts/lib/item-ids.sh — the rules every id read from an issue or written by
-# design keeps (#2462, ADR-070 §1, ADR-069 §1).
+# design keeps (#2462, ADR-069 §2, ADR-069 §3).
 #
-# An id is its stage's two-letter prefix (#2482, ADR-001: every stage declares
+# An id is its stage's two-letter prefix (#2482, ADR-054: every stage declares
 # its own), then a code of 3 or 4 capital letters or digits that describes its
 # item, starting with a letter, a dash, and a number: RQFSTG-1 is a requirement
 # about --from-stage, DSFSTG-1 a SPEC about it. Ids were positions (R-1, R-2,
@@ -25,7 +25,7 @@ _ZBUILD_ITEM_IDS_LOADED=1
 _ZB_ID_ANY_RE='^[A-Z][A-Z0-9]{2,5}-[0-9]+$'
 
 # zb_id_prefixes_check — every stage file under the stages root declares
-# `id_prefix:`, two capital letters, its own (#2482, ADR-001; ADR-078: a stage
+# `id_prefix:`, two capital letters, its own (#2482, ADR-054; ADR-054: a stage
 # is its stage file): the ids a stage writes start with it, so no two stages'
 # ids are the same. Each stage without one, with one of another form, or sharing one, is an
 # `error` line; rc 1 when there is any. Read by the shell: no process.
@@ -38,11 +38,11 @@ zb_id_prefixes_check() {
         [[ -f "$m" ]] || continue
         zb_id_prefix_v px "$m"
         if [[ -z "$px" ]]; then
-            error "$m declares no id_prefix: — every stage declares its own, two capital letters (ADR-001)"; rc=1
+            error "$m declares no id_prefix: — every stage declares its own, two capital letters (ADR-054)"; rc=1
         elif [[ ! "$px" =~ ^[A-Z][A-Z]$ ]]; then
-            error "$m: id_prefix '$px' is not two capital letters (ADR-001)"; rc=1
+            error "$m: id_prefix '$px' is not two capital letters (ADR-054)"; rc=1
         elif [[ -n "${owner[$px]:-}" ]]; then
-            error "id_prefix '$px' is declared by both ${owner[$px]} and $m — each stage has its own (ADR-001)"; rc=1
+            error "id_prefix '$px' is declared by both ${owner[$px]} and $m — each stage has its own (ADR-054)"; rc=1
         else
             owner[$px]="$m"
         fi
@@ -50,7 +50,7 @@ zb_id_prefixes_check() {
     return "$rc"
 }
 
-# zb_stage_file_v <var> — the stage file of the stage being run (ADR-078):
+# zb_stage_file_v <var> — the stage file of the stage being run (ADR-054):
 # the one the engine names (ZBUILD_STAGE_FILE), else the current stage's
 # (ZBUILD_CURRENT_STAGE) under the stages root; empty when there is neither.
 zb_stage_file_v() {
@@ -69,7 +69,7 @@ zb_stage_file_of_v() {
     return 0
 }
 
-# zb_id_prefix_v <var> <manifest> — the stage's id_prefix (ADR-001, #2482),
+# zb_id_prefix_v <var> <manifest> — the stage's id_prefix (ADR-054, #2482),
 # read by the shell; empty when the manifest declares none.
 zb_id_prefix_v() {
     local -n _zip="$1"; local _l _zipk="${3:-id_prefix}"

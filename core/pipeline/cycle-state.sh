@@ -145,7 +145,7 @@ _cycle_member_unwaited_v() {
     [[ -n "$_cmu_w" ]] || _cmu="nothing waits on it"
 }
 
-# _cycle_round_note <member> <verdict> [status] — #2640 (ADR-068 §3): one that ran
+# _cycle_round_note <member> <verdict> [status] — #2640 (ADR-021 §2): one that ran
 # unbroken (C2: its pass/fail not read); one that broke and blocks: round not done.
 _cycle_round_note() {
     _CYCLE_BROKE_LAST=" ${_CYCLE_BROKE_LAST:-}"; _CYCLE_BROKE_LAST="${_CYCLE_BROKE_LAST// $1 / }"; _CYCLE_BROKE_LAST="${_CYCLE_BROKE_LAST# }"

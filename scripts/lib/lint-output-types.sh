@@ -21,7 +21,7 @@ _fail() { printf 'lint-output-types: %s\n' "$1" >&2; bad=$((bad + 1)); }
 # shellcheck source=../../core/plugin-registry/output-paths.sh
 source "$(cd "${BASH_SOURCE[0]%/*}/../../core/plugin-registry" && pwd)/output-paths.sh"
 # A stage's outputs are in its stage file; a plugin no stage runs keeps its own
-# in its manifest (ADR-078 §1, §2).
+# in its manifest (ADR-054 §1, §2).
 for m in "$ROOT"/config/stages/*.yaml "$ROOT"/plugins/*/*/manifest.yaml; do
     [[ -f "$m" ]] || continue
     rel="${m#"$ROOT"/}"; rows=""; _registry_output_rows_v rows "$m" || continue

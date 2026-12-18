@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/integration/route-loop-prompt-unchanged-test.sh — every call of a
 # stage's model loop gets the stage's prompt as the stage composed it
-# (ADR-067 §8, amended).
+# (ADR-067 §2, amended).
 #
 # The loop used to add, on every call, an "## Iteration N/M" header, the diff so
 # far, a "previous round ran out of time" warning and a "## BRANCH STATE since

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/engine-combines-map-test.sh — the engine sums up a map group and
-# tells later stages whether any member failed (#2368 part 2, ADR-040).
+# tells later stages whether any member failed (#2368 part 2, ADR-069).
 #
 # Why: review-aggregator was a stage whose job was to combine the lenses'
 # results into one report — the engine's job. Every later stage already sees
@@ -58,7 +58,7 @@ orch_collect()  { printf '%s\n' "$*" > "$COLLECT_ARGS"; return 0; }
 orch_shutdown() { return 0; }
 _check_artifact_contract() { return 0; }
 
-# ADR-078: a map lists stages; each member here is a stage of its own (a, b,
+# ADR-054: a map lists stages; each member here is a stage of its own (a, b,
 # c), running review-lens, whose result is lens-<stage>.json.
 _run_map() {
     local _st _list=""

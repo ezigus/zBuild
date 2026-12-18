@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/build/lib/secrets.sh — build's scan of its own change for secrets
-# (#2371; was the secret-scan stage, ADR-040, #1136).
+# (#2371; was the secret-scan stage, ADR-069, #1136).
 #
 # No model: a local scan of the merge-base..HEAD diff for hardcoded
 # secrets/credentials and .env files (CLAUDE.md security rules). Where a secret
@@ -141,7 +141,7 @@ _build_secret_check() {
 
 # _build_stage_run_checked <same args as _build_stage_run_inner>  (#2371)
 # Build checks its own change: after a pass that finished, it scans the change
-# for secrets. #2460 (ADR-054 §6a): the engine owns every retry — a secret ends
+# for secrets. #2460 (ADR-021 §4): the engine owns every retry — a secret ends
 # the try `unusable`, with where it is (never the value) as its findings —
 # build's records (#2677) — and the engine runs build again, the next try
 # shown them under Previous work.

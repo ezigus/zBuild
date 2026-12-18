@@ -30,7 +30,7 @@ export _MOCK_ROUTE_CAPTURE="$TEST_TEMP_DIR/route-prompt.txt"
 
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
-# ADR-078: the stage this plugin runs as, whose stage file it reads.
+# ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 
 route_to_model_loop() {
@@ -95,7 +95,7 @@ assert_eq "F1: iter 1 build inner rc=0" "0" "$rc1"
 iter1_prompt="$(cat "$_MOCK_ROUTE_CAPTURE" 2>/dev/null || echo '')"
 
 # F2: no iteration banner — it told the model a different number from the
-# loop it was in; the engine's rules state the budget (ADR-067 §8).
+# loop it was in; the engine's rules state the budget (ADR-067 §2).
 assert_eq "F2: iter 1 prompt carries no iteration banner" "0" \
     "$(grep -c 'ZBUILD BUILD' <<< "$iter1_prompt" || true)"
 assert_eq "F2: iter 1 prompt opens with From the repo" "## From the repo" "${iter1_prompt%%$'\n'*}"
@@ -175,7 +175,7 @@ fi
 print_test_section "#2124: retired feedback readers"
 # #2508: _build_read_prior_assessment is retired too — it fed only the
 # mechanical out-of-scope detection (scope expansion), and build has no file
-# list left to widen (ADR-030 §8).
+# list left to widen (ADR-069 §5).
 for _fn in _build_read_prior_review _build_read_prior_acceptance _build_read_prior_assessment; do
     if declare -F "$_fn" >/dev/null 2>&1; then
         assert_fail "[#2124] $_fn is retired" "still defined"
@@ -183,7 +183,7 @@ for _fn in _build_read_prior_review _build_read_prior_acceptance _build_read_pri
         assert_pass "[#2124] $_fn is retired"
     fi
 done
-# Declared inputs are retired (ADR-055 §1, amended 2026-10-12): build reads
+# Declared inputs are retired (ADR-067 §1, amended 2026-10-12): build reads
 # test_failures_summary from the index of every stage's latest output.
 assert_eq "[#2124] build declares no inputs: — test_failures_summary comes from the index" "" \
     "$(grep -E '^inputs:' "$REPO_ROOT/config/stages/build.yaml" || true)"
@@ -198,7 +198,7 @@ done
 # ─── #2138: a prior build that changed nothing is not "done" ──────────────────
 # "verdict=pass and touched 0 file(s) … emit LOOP_COMPLETE immediately" was
 # obeyed verbatim by iteration 1 of run 35355623656 on a red suite.
-print_test_section "PRIOR BUILD is retired (ADR-067 §8)"
+print_test_section "PRIOR BUILD is retired (ADR-067 §2)"
 # Build's own latest summary reaches it under the engine's Previous work, like
 # every stage's latest output; the build plugin no longer reads and words it.
 if declare -F _build_read_prior_build_summary >/dev/null 2>&1; then

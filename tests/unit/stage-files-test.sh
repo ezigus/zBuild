@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/stage-files-test.sh — a stage is its stage file; a plugin is code
-# (decided with the user 2026-12-13, ADR-078).
+# (decided with the user 2026-12-13, ADR-054).
 #
 # Why: the eight review lenses shared one manifest, so the engine took them for
 # one stage: one lens's status counted for all, and a lens could see nothing of
@@ -24,12 +24,11 @@
 #     that is not one, or a stage listed twice (in the flow, a map, a loop or
 #     always_run), refuses the template, naming it
 # SF12 [change] what a template sets on a map (fail_on, io, its time limit)
-#     is set on each stage it lists (ADR-078 §5)
-# SF16 [change] (audit C4 of D-2, ADR-078) a plugin another stage's code
-#             calls (pr-open) is no stage: it has no stage
-#             file and keeps its outputs in its manifest
+#     is set on each stage it lists (ADR-021 §1)
+# (SF16, a plugin another stage's code calls, went with pr-open: its code is
+#  pr-delivery's own lib now, and no plugin calls another.)
 # SF8 [change] the lens a lens stage is comes from its stage file (config.lens),
-#     never from the environment (ADR-078 §4: `as:` is gone), nor from the
+#     never from the environment (ADR-054 §1: `as:` is gone), nor from the
 #     stage's name; the files it writes are its stage's, named by the stage
 set -uo pipefail
 
@@ -48,7 +47,7 @@ source "$REPO_ROOT/core/pipeline/dispatch.sh"
 # shellcheck source=../../scripts/lib/records-seen.sh
 source "$REPO_ROOT/scripts/lib/records-seen.sh"
 
-print_test_header "a stage is its stage file; a plugin is code (ADR-078)"
+print_test_header "a stage is its stage file; a plugin is code (ADR-054)"
 setup_test_env "stage-files"
 
 T="$(cd "$TEST_TEMP_DIR" && pwd)"
@@ -149,7 +148,7 @@ _sf11 cyc $'  - lp\nlp:\n  type: cycle\n  max_iterations: 2\n  flow:\n    - lens
 assert_eq "[SF13] ...inside a loop too" "1" "$_rc"
 assert_contains "[SF13] ...named" "$_err" "group 'grp' gives type: parallel, which is gone"
 
-# SF15 (ADR-078 §6): nothing in the engine reads or runs a parallel group —
+# SF15 (ADR-021 §1): nothing in the engine reads or runs a parallel group —
 # no branch on the type, no dispatch, no group settings, no member hook or event.
 print_test_section "SF15: no engine code has a parallel-group path"
 _sf15="$(cd "$REPO_ROOT" && grep -rnE '_TPL_PARALLEL|parallel_dispatch|parallel-orchestrator|parallel_member|[|(]parallel[)|]|parallel\.(group|member)' core scripts plugins config 2>/dev/null || true)"
@@ -218,7 +217,7 @@ _out="$(bash "$REPO_ROOT/scripts/lib/lint-stage-files.sh" "$L" 2>&1)"; _rc=$?
 assert_eq "[SF7] a stage file a manifest's checks refuse fails" "1" "$_rc"
 assert_contains "[SF7] ...named, with the check's words" "$_out" "config/stages/b.yaml: config.router.max_turns must be an integer in 0..200"
 printf 'id: b\nruns: p2\n' > "$L/config/stages/b.yaml"
-# A role is gone for a stage (ADR-001, ADR-078 §3): a manifest a stage runs giving one fails.
+# A role is gone for a stage (ADR-054, ADR-027 §2): a manifest a stage runs giving one fails.
 printf 'id: p2\nname: p2\nkind: tool\nversion: 0.0.1\nprovides:\n  role: builder\n' > "$L/plugins/agent/p2/manifest.yaml"
 _out="$(bash "$REPO_ROOT/scripts/lib/lint-stage-files.sh" "$L" 2>&1)"
 assert_contains "[SF7] a manifest a stage runs giving a role is named" "$_out" "plugins/agent/p2/manifest.yaml: gives provides.role, which is gone for a stage"
@@ -279,14 +278,6 @@ for _p in intake:issue-text design:requirement \
           lens-rules:change,test lens-security:change,test lens-sre:change,test lens-tests:change,test; do
     _se=""; zb_manifest_records_v _se "$REPO_ROOT/config/stages/${_p%%:*}.yaml" sees
     assert_eq "[SF14] ${_p%%:*}'s sees list is as decided" "${_p#*:}" "${_se// /,}"
-done
-
-print_test_section "SF16: a plugin another stage's code calls is no stage"
-# shellcheck disable=SC2043  # one shipped template or stage since #2680
-for _p in pr-open; do
-    assert_file_not_exists "[SF16] $_p has no stage file" "$REPO_ROOT/config/stages/$_p.yaml"
-    _rows=""; _registry_output_rows_v _rows "$REPO_ROOT/plugins/tool/$_p/manifest.yaml"
-    assert_contains "[SF16] $_p, called by another stage's code, keeps its outputs in its manifest" "$_rows" "$_p-summary.md"
 done
 
 cleanup_test_env
