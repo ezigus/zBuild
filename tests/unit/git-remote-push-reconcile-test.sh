@@ -195,6 +195,103 @@ else
     assert_pass "[T6b] no force-push on resolved default branch"
 fi
 
+# ─── Real git: decoy refs whose name ends in refs/heads/<branch> ─────────────
+# `git ls-remote origin <branch>` matches by the END of a ref name, so decoys
+# like refs/heads/a/refs/heads/<branch> also match (ADR-057 amendment 2026-11-29).
+# These cases use a real bare origin; a logging wrapper (delegating to real git)
+# records every invocation so "runs no push" is observable.
+_cleanpath=":${PATH//:/::}:"; _cleanpath="${_cleanpath//:$_mockbin:/}"; _cleanpath="${_cleanpath//::/:}"; _cleanpath="${_cleanpath#:}"; _cleanpath="${_cleanpath%:}"
+_realgit="$(PATH="$_cleanpath" command -v git)"
+_wrapbin="$TEST_TEMP_DIR/wrapbin"; mkdir -p "$_wrapbin"
+export REAL_GIT="$_realgit" REAL_GIT_LOG="$TEST_TEMP_DIR/real-git.log"
+cat > "$_wrapbin/git" <<'WRAP'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$REAL_GIT_LOG"
+exec "$REAL_GIT" "$@"
+WRAP
+chmod +x "$_wrapbin/git"
+
+# _real_setup <name> — fresh bare origin + clone on branch "feat" with commits
+# base → mid → tip (HEAD), plus an unrelated-history side commit. Sets _O _L and
+# _BASE _MID _TIP _SIDE. Runs with real git (setup is not under test).
+_real_setup() {
+    local d="$TEST_TEMP_DIR/real-$1"
+    _O="$d/origin.git"; _L="$d/local"
+    mkdir -p "$d"
+    "$_realgit" init -q --bare "$_O"
+    "$_realgit" init -q -b feat "$_L"
+    "$_realgit" -C "$_L" config user.email t@t
+    "$_realgit" -C "$_L" config user.name t
+    "$_realgit" -C "$_L" commit -q --allow-empty -m base
+    _BASE="$("$_realgit" -C "$_L" rev-parse HEAD)"
+    "$_realgit" -C "$_L" commit -q --allow-empty -m mid
+    _MID="$("$_realgit" -C "$_L" rev-parse HEAD)"
+    "$_realgit" -C "$_L" commit -q --allow-empty -m tip
+    _TIP="$("$_realgit" -C "$_L" rev-parse HEAD)"
+    "$_realgit" -C "$_L" checkout -q -b side "$_BASE"
+    "$_realgit" -C "$_L" commit -q --allow-empty -m side
+    _SIDE="$("$_realgit" -C "$_L" rev-parse HEAD)"
+    "$_realgit" -C "$_L" checkout -q feat
+    "$_realgit" -C "$_L" remote add origin "$_O"
+    "$_realgit" -C "$_L" push -q origin "$_BASE:refs/heads/seed-base" "$_MID:refs/heads/seed-mid" \
+        "$_SIDE:refs/heads/seed-side" "$_TIP:refs/heads/seed-tip"
+    : > "$REAL_GIT_LOG"
+}
+
+# _real_reconcile — run zbuild_push_reconcile feat in the clone with the logging
+# wrapper first on PATH; sets _rc and restores PATH.
+_real_reconcile() {
+    local _savepath="$PATH"
+    PATH="$_wrapbin:$_cleanpath"
+    ( cd "$_L" && zbuild_push_reconcile "feat" ); _rc=$?
+    PATH="$_savepath"
+}
+
+# ─── DSREAD-1: exact ref wins over decoys before and after it ────────────────
+print_test_section "DSREAD-1: decoys sorting before and after the branch ref"
+# Given
+_real_setup read
+"$_realgit" -C "$_L" push -q "$_O" "$_TIP:refs/heads/feat" \
+    "$_MID:refs/heads/a/refs/heads/feat" "$_SIDE:refs/heads/z/refs/heads/feat"
+# When
+_real_reconcile
+# Then
+assert_eq "[#2662/DSREAD-1] rc == 0" "0" "$_rc"
+_pushes="$(grep -E '^push' "$REAL_GIT_LOG" || true)"
+assert_eq "[#2662/DSREAD-1] no push run" "" "$_pushes"
+assert_eq "[#2662/DSREAD-1] origin's own ref untouched" "$_TIP" \
+    "$("$_realgit" -C "$_O" rev-parse refs/heads/feat)"
+
+# ─── DSABSN-1: only a decoy exists → branch absent, first push ───────────────
+print_test_section "DSABSN-1: decoy only, no own ref"
+# Given
+_real_setup absent
+"$_realgit" -C "$_L" push -q "$_O" "$_TIP:refs/heads/a/refs/heads/feat"
+# When
+_real_reconcile
+# Then
+assert_eq "[#2662/DSABSN-1] rc == 0" "0" "$_rc"
+assert_contains "[#2662/DSABSN-1] pushed as first push (push -u)" \
+    "$(cat "$REAL_GIT_LOG")" "push -u origin feat"
+assert_eq "[#2662/DSABSN-1] origin's own ref now at HEAD" "$_TIP" \
+    "$("$_realgit" -C "$_O" rev-parse --verify -q refs/heads/feat || true)"
+
+# ─── DSPUSH-1: decoy at HEAD, own ref behind → own ref advanced ──────────────
+print_test_section "DSPUSH-1: decoy at local HEAD, own ref behind"
+# Given
+_real_setup push
+"$_realgit" -C "$_L" push -q "$_O" "$_MID:refs/heads/feat" \
+    "$_TIP:refs/heads/a/refs/heads/feat"
+# When
+_real_reconcile
+# Then
+assert_eq "[#2662/DSPUSH-1] origin's own ref advanced to local HEAD" "$_TIP" \
+    "$("$_realgit" -C "$_O" rev-parse refs/heads/feat)"
+assert_eq "[#2662/DSPUSH-1] rc == 0" "0" "$_rc"
+
+# Cleanup — only TEST_TEMP_DIR and exported REAL_GIT* vars were touched
+unset REAL_GIT REAL_GIT_LOG
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
