@@ -29,7 +29,8 @@
 #                ("You are a/the …") or a list of its tools ("You have …"): the engine's rules point at this section as
 #                the whole of the stage's job, so it must say what that job is
 #                first (#1801: plan's job sentence sat 40 lines down)
-#   E7 [change]: every call that asks for records states the record form in one
+#   E7 [change]: every call that asks for records (the lenses, issue-acceptance
+#                and intake's check too, #2778) states the record form in one
 #                shared wording (zb_record_form_v): text that carries on, the
 #                only lines, and a quote: line that holds only the quote — the
 #                rule the block-form prompts state (#2609), kept for records
@@ -346,7 +347,7 @@ source "$REPO_ROOT/scripts/lib/record-reply.sh"
 _form=""; zb_record_form_v _form 2>/dev/null || true
 assert_contains "[E7] the shared wording says a quote: line holds only the quote" "$_form" "A quote: line holds only the quote, copied as it is"
 _bad7=""
-for _s in intake design build test-author intake-repo test-author-check build-check design-coverage; do
+for _s in intake intake-check design build test-author intake-repo test-author-check build-check design-coverage issue-acceptance review-lens; do
     _t7="$(tr '\n' ' ' < "$RAW/$_s.txt" 2>/dev/null | tr -s ' ')"
     [[ -n "$_form" && "$_t7" == *"$(tr '\n' ' ' <<< "$_form" | tr -s ' ' | sed 's/ $//')"* ]] || _bad7+="$_s "
 done
