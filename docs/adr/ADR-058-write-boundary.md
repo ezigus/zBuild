@@ -14,8 +14,8 @@ Each stage has a scratch folder, `<state dir>/scratch/<stage>` (mode 700, reused
 
 ### §3 — The engine checks after every dispatch
 
-- The worktree is judged by git: a stage that does not declare `writes_repository` and changed any content in it during its dispatch has every change put back and every changed path named; a try that otherwise finished is `unusable` and runs again, and a second offence in the run is `broken`. A path already changed before the dispatch and left alone is not blamed on it.
-- A model call is granted (`--add-dir`) the repository, its scratch folder and the artifacts folder, and nothing else: never the run's state folder.
+- The worktree is judged by git: a stage that does not declare `writes_repository` and changed any content in it during its dispatch has every change put back and every changed path named; a try that otherwise finished is `unusable` and runs again, and the same stage's second offence in the run is `broken`. A path already changed before the dispatch and left alone is not blamed on it.
+- A model call is given (`--add-dir`) the repository, its scratch folder and the artifacts folder, never the run's state folder. The call runs with permission prompts bypassed, so that list does not stop a shell write elsewhere: only deny rules refuse a write, and none covers the state folder.
 - Places outside the five areas are observed, never judged: a write found there is recorded, and attributed by ownership, never by time.
 - In the artifacts folder a stage writes only its own declared outputs and its own notes; every model call is denied editing any other file there.
 
