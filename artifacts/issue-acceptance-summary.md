@@ -1,5 +1,5 @@
-## issue-acceptance — fail
+## issue-acceptance — unusable
 
-- judged the change against the issue: 1 finding(s) — RQADR-1 unmet
+- the answer could not be used, even when asked again: line 1: IAADRF-1 is a finding: only your stage's validator closes it, once it sees the problem gone; line 9: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar — the change was not judged
 
-- IAADRF-1 unmet about RQADR-1: The ADR edit breaks `tests/unit/docs-adr-structure-test.sh` [F6], and the test verdict is fail. The change adds a `## Amendment 2026-11-29 — origin's tip is the branch's own ref` section to `ADR-057-build-mode.md`. ADR-066 §1 allows only one form, and the check reports "an unexpected section: ## Amendment 2026-11-29". The amendment has to be written in the form the ADR structure allows. The Enforced by entry for the test must still pass `lint-adr-enforced-by.sh`. I did not check how other ADRs record amendments. — ACCEPTED IF: ADR-057's amendment names `zbuild_push_reconcile`, its Enforced by section names `tests/unit/git-remote-push-reconcile-test.sh`, and the ADR passes `docs-adr-structure-test.sh` [F6].
+- the answer could not be used, even when asked again: line 1: IAADRF-1 is a finding: only your stage's validator closes it, once it sees the problem gone; line 9: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar — the change was not judged
