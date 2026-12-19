@@ -22,7 +22,7 @@ A blank field means not yet triaged.
 
 In CI the building run records what it would do (merge or open) and keeps its claim; a deliver job, with a token minted for it, carries it out with the deliver template (ADR-069 §9), and refuses when the branch on origin is ahead of the commit the run tested.
 
-### §4 — Origin's tip is the branch's own ref (amended 2026-11-29)
+### §4 — Origin's tip is the branch's own ref
 
 Origin's tip is the branch's own ref (`refs/heads/<branch>`) only, never another ref whose name ends the same (`git ls-remote` matches by the end of a name). `zbuild_push_reconcile` is bound by this: it reads the tip from the line whose ref is exactly `refs/heads/<branch>`, and no such line means the branch is absent.
 

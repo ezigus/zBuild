@@ -59,6 +59,12 @@
 #               "the repository:" is not the repository check's: it is still asked
 #   IC25 [change]: (audit E) intake runs it after its words check and writes
 #               its outcome; no issue-check stage is left in any template
+#   IC28 [change]: (#2780) it is told to verify each ADR and § the issue cites
+#               against the ADR as it stands; a citation that does not match is
+#               a question for the person (the issue's words quoted, ASSUMED:),
+#               about the issue text, never a stop; one quoting words not in the
+#               issue, or with no ASSUMED:, is asked again, then left out; the
+#               same question raised again is not written twice
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -436,6 +442,45 @@ assert_eq "[IC25] a finding: intake fails, saying the issue needs rewriting" "fa
 assert_contains "[IC25] ...its summary lists it" "$(cat "$ARTIFACT_DIR/intake-summary.md")" "RQEVNT-1"
 assert_file_not_exists "[IC25] no issue-check stage file" "$REPO_ROOT/config/stages/issue-check.yaml"
 assert_eq "[IC25] no template runs issue-check" "" "$(grep -l 'issue-check' "$REPO_ROOT"/config/templates/*.yaml 2>/dev/null)"
+
+print_test_section "IC28: a citation that does not match the ADR is a question for the person"
+_IC28_SAVE="$ISSUE_JSON"
+# IC25 left its own writing reply: the first one, the issue's R1 and R2, is put back.
+_WRITE_REPLY=$'RQEVNT: open — every shape_floor event has a reason.\nsource: HYTEXT-1:2\n\nRQSKIP: open — a skip says it was a skip.\nsource: HYTEXT-1:2'
+ISSUE_JSON="$(jq -nc --arg b "$ISSUE_TEXT See ADR-069 §9 for the rule." '{title: "Shape-floor events", body: $b}')"
+Q_CITE=$'RQCITE: open — the issue cites ADR-069 §9; ADR-069 as it stands has no §9; ASSUMED: the issue\'s own words say what it needs\ntype: question\nquote: See ADR-069 §9 for the rule.'
+# Its questions: the open findings of type question.
+_qs() { jq -r '[.records[]? | select(.kind == "finding" and .state == "open" and .fields.type == "question")] | '"${1:-length}" "$_R" 2>/dev/null || echo 0; }
+_setup ic28
+_IC_ANSWER="$H_E"$'\n\n'"$H_S"$'\n\n'"$Q_CITE"
+_run
+_p="$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")"
+assert_contains "[IC28] it is told to verify each ADR and § the issue cites, as it stands" "$_p" "Verify each ADR, and each § of one, that the issue cites against that ADR as it stands"
+assert_contains "[IC28] ...and a citation that does not match is a question for the person reviewing" "$_p" "write a question for the person reviewing"
+assert_contains_lines "[IC28] ...in the question's form" "$(cat "$_IC_PROMPT")" \
+    $'RQCODE: open — <what the issue cites>; <what the ADR holds instead>; ASSUMED: <the reading you act on>\ntype: question\nquote: <the issue\'s words that cite it, copied as they are>'
+assert_eq "[IC28] the question never stops the run: pass, no finding of the check's types, one call" "pass|0|1" "$(_out)|$(_open)|$(_calls)"
+assert_eq "[IC28] it is intake's question, about the issue text it quotes, for the issue's owner" "1|issue-text|yes" \
+    "$(_qs)|$(_qs '.[0].fields.fix')|$([[ "$(_qs '.[0].fields.about')" == HY* ]] && echo yes || echo no)"
+assert_contains "[IC28] it shows with the questions for a person, its reading as the assumption" "$(zb_unclear_records_markdown "$_R")" "as it stands has no §9 — assumed: the issue"
+_intake_reply 'RQEVNT-1: open — every shape_floor event carries a reason'
+: > "$_IC_CALLS"; _IC_ANSWER="$H_E"$'\n\n'"$Q_CITE"
+_run
+assert_eq "[IC28] raised again on a later call, the same question stands: not written twice" "1|1" "$(_calls)|$(_qs)"
+
+_setup ic28b
+_IC_ANSWER="$H_E"$'\n\n'"$H_S"$'\n\n'"${Q_CITE/quote: See ADR-069 §9 for the rule./quote: See ADR-057 §4 for the rule.}"
+_IC_ANSWER_2="$H_E"$'\n\n'"$H_S"
+_run
+assert_eq "[IC28] a question quoting words not in the issue is asked again, then left out; the run goes on" "2|pass|0" "$(_calls)|$(_out)|$(_qs)"
+assert_contains "[IC28] ...the second ask says its quote is not the issue's words" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "quotes words that are not in the issue"
+_setup ic28c
+_IC_ANSWER="$H_E"$'\n\n'"$H_S"$'\n\n'"${Q_CITE/; ASSUMED: the issue\'s own words say what it needs/}"
+_IC_ANSWER_2="$H_E"$'\n\n'"$H_S"
+_run
+assert_eq "[IC28] ...and one with no ASSUMED: too" "2|pass|0" "$(_calls)|$(_out)|$(_qs)"
+assert_contains "[IC28] ...the second ask says what is wrong" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "has no ASSUMED"
+ISSUE_JSON="$_IC28_SAVE"
 
 cleanup_test_env
 print_test_results
