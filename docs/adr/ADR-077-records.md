@@ -25,7 +25,7 @@ A type is a variety of a kind with its own fields; a limit is a type of requirem
 
 An id is the raiser's two-letter prefix, a code of 3–4 capitals or digits, a dash and a number (`TELOCK-1`).
 
-A design part whose type names it takes the code its type gives, the same for each of its type: the title `TITL`, a decision `DECI`, a step `STEP`, the wiring `WIRE`, a check it supersedes `SUPR` (`DSSTEP-1`, `DSSTEP-2`). Only a SPEC, a requirement and a finding name their own code. (Amended 2026-12-18, #2773: design invented a code for each part and wrote codes the reader refused.)
+Design is told the code each part's type gives, the same for each part of that type: the title `TITL`, a decision `DECI`, a step `STEP`, the wiring `WIRE`, a check it supersedes `SUPR` (`DSSTEP-1`, `DSSTEP-2`). It names its own code only for a SPEC and a question. (Amended 2026-12-18, #2773: design invented a code for each part and wrote codes the reader refused.)
 
 - A number is never given twice: a new record's number is one more than the highest its code has had in the stage's file, open, closed or removed.
 - Each stage numbers only from its own file. Nothing else sets a number.

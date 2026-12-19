@@ -15,11 +15,10 @@
 #              asked again
 # DR3 [change] design's rules hold on a new part: a SPEC with no tag or no
 #              requirement, a step with no areas or serves, are asked again
-# DR14 [change] (#2773, ADR-077 §4) a part whose type names it takes the code
-#              its type gives (title DSTITL, decision DSDECI, step DSSTEP,
-#              wiring DSWIRE, supersedes DSSUPR): the writing call is told so,
-#              and a new one with a code of its own is asked again, naming the
-#              code its type gives
+# DR14 [change] (#2773, ADR-077 §4) the writing call is told the code each
+#              part's type gives (title DSTITL, decision DSDECI, step DSSTEP,
+#              wiring DSWIRE, supersedes DSSUPR), the same for each of its
+#              type; two steps written so are numbered DSSTEP-1 and DSSTEP-2
 # DR10 [change] (#2678) an edit is held as a creation is: a SPEC's tag edited
 #              to no status, or a part's type to none of the six, is asked
 #              again once, naming it, then unusable, the part as it was
@@ -322,13 +321,10 @@ _design > /dev/null
 assert_eq "[DR13] raised again after it was overturned: a new record, the overturned one as it was" "3|overturned|open" \
     "$(_rec "[.records[] | $_q13] | length")|$(_rec '.records[] | select(.id == "'"$_u0"'") | .state')|$(_rec "[.records[] | $_q13 | select(.state == \"open\")][0].state")"
 
-# ── DR14 (last: a reply it lets through would change the records) ─────────
-export ZBUILD_STAGE_TRY=3
-W=($'DSEXAC: proposed — read once, in the loop\ntype: decision\n\nDSSTP1: proposed — a step\ntype: step\nareas: scripts/zbuild\nserves: DSFLAG-1')
-_o="$(_design)"
+# ── DR14 ─────────────────────────────────────────────────────────────────────
 assert_contains "[DR14] the writing call is told the code each type gives" "$(_prompt 1)" "The title's code is DSTITL, every decision's DSDECI, every step's DSSTEP, the wiring's DSWIRE and every check it supersedes DSSUPR"
-assert_contains "[DR14] a decision with a code of its own is asked again, naming its type's code" "$(_prompt 2)" "DSEXAC is a decision: every decision's code is DSDECI; the number is added for you"
-assert_contains "[DR14] ...a step too" "$(_prompt 2)" "DSSTP1 is a step: every step's code is DSSTEP"
+_r14="$(zb_test_design "$TEST_TEMP_DIR/dr14" "$SPECS"$'\n\n'"$STEPS"$'\n\nDSSTEP: proposed — print the kept value\ntype: step\nareas: scripts/zbuild\nserves: DSFLAG-1')"
+assert_eq "[DR14] two steps written with their type's code are numbered in order" "DSSTEP-1 DSSTEP-2" "$(jq -r '[.records[] | select(.fields.type == "step") | .id] | join(" ")' "$_r14" 2>/dev/null)"
 
 print_test_results
 exit $((FAIL > 0))
