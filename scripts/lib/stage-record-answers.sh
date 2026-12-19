@@ -145,6 +145,11 @@ zb_stage_findings_set() {
     zb_rec_apply "$rec" "$st" "$ops" > /dev/null
 }
 
+# What a check is told of a removed record one of its findings is about: it
+# judges that finding, the engine never closes it (#2775, ADR-068 §6).
+# shellcheck disable=SC2034  # read by the checks' prompts
+ZB_CHECK_GONE_RULE='A record shown as removed is to be judged because a finding of yours is about it. The finding stands only if removing the record left the problem in place: then raise it again. Otherwise answer <its id>: holds, and the finding is closed.'
+
 # zb_stage_validator_close <records> <stage> <check-prefix> <raised-json> [judged] —
 # after a validator's take (#2678; the same for every stage): each open finding
 # of the stage whose check starts with <check-prefix>, about a record it judged
