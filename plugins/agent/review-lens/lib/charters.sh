@@ -95,7 +95,7 @@ GitHub's REST API, e.g. zbuild-gh-get 'repos/{owner}/{repo}/labels' '.[].name')
 rather than guess it.
 
 YOUR ANSWER — records only, one block each, a blank line after each. A problem
-is a finding of yours, its code ${P}, then 3 or 4 capital letters or digits
+is a finding of yours, its code ${P}, then 3 or 4 capital letters or digits, a letter first,
 that say what it is about, with no number:
 ${P}CODE: open — <what is wrong, and every other place with the same problem> — ACCEPTED IF: <what must be true for it to be resolved, in the issue's words>
 type: finding

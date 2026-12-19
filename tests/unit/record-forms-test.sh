@@ -117,7 +117,16 @@ assert_contains "[RF6] the record form says a \"| \" line carries on the line ju
     'A line starting with "| " carries on the line just above it, so a record'"'"'s "| " lines come right after its record line, before its fields.'
 
 # ── RF7 ──────────────────────────────────────────────────────────────────────
-_rf7="$(grep -rhoE 'then [^,.]{0,20} capital letters' "$REPO_ROOT/plugins/agent" | sort -u)"
-assert_eq "[RF7] every prompt's code rule is the reader's: 3 or 4 capital letters" "then 3 or 4 capital letters" "$_rf7"
+# Each file read whole, its lines joined: a rule may wrap onto the next line.
+_rf7=""
+while IFS= read -r _f; do
+    _t="$(tr -s '[:space:]' ' ' < "$_f")"
+    while [[ "$_t" =~ (then [^.]{0,60}capital letters[^.:]{0,60}) ]]; do
+        _rf7+="${BASH_REMATCH[1]}"$'\n'; _t="${_t#*"${BASH_REMATCH[1]}"}"
+    done
+done < <(grep -rlE 'capital$|capital letters' "$REPO_ROOT/plugins/agent" --include='*.sh')
+assert_eq "[RF7] every prompt's code rule is found (design, intake's two, its repository check, issue-acceptance, the lenses)" "6" "$(grep -c . <<< "$_rf7")"
+assert_eq "[RF7] ...each is the reader's: 3 or 4 capital letters or digits, a letter first" "" \
+    "$(grep -vE '3 or 4 capital letters or digits, (starting with a letter|a letter first)' <<< "$_rf7")"
 
 print_test_results

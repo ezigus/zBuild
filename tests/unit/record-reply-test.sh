@@ -130,6 +130,9 @@ assert_eq "[P14] a carried-on line under type: says where a record's words go" "
     "$_rc|$(_yes grep -qF 'line 6: a "| " line carries on the line just above it, here type:, which takes one word. A record'"'"'s words go on its record line, with its "| " lines right after it' <<< "$_probs")"
 _parse "$_f1: fixed — x"$'\n\n'"BUQUES: open — a question"$'\n'"kind: finding"$'\n'"| the words of it"; _rc=$?
 assert_eq "[P14] and under kind:" "1|yes" "$_rc|$(_yes grep -qF 'line 5: a "| " line carries on the line just above it, here kind:, which takes one word.' <<< "$_probs")"
+_ED="$(jq -c '. + {edits: true}' <<< "$ST")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_msg" "$_ED" "$_f1: fixed — x"$'\n\n'"$_c1: open — new words"$'\n'"type: unmet"$'\n'"| the words of it"; _rc=$?
+assert_eq "[P14] and under type: given again on the stage's own record" "1|yes" "$_rc|$(_yes grep -qF 'line 5: a "| " line carries on the line just above it, here type:, which takes one word.' <<< "$_probs")"
 
 # ── P1 ───────────────────────────────────────────────────────────────────────
 _parse "$_f1: fixed — released in the trap

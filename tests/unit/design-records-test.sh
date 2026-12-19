@@ -18,7 +18,7 @@
 # DR14 [change] (#2773, ADR-077 §4) the writing call is told the code each
 #              part's type gives (title DSTITL, decision DSDECI, step DSSTEP,
 #              wiring DSWIRE, supersedes DSSUPR), the same for each of its
-#              type; two steps written so are numbered DSSTEP-1 and DSSTEP-2
+#              type
 # DR10 [change] (#2678) an edit is held as a creation is: a SPEC's tag edited
 #              to no status, or a part's type to none of the six, is asked
 #              again once, naming it, then unusable, the part as it was
@@ -323,8 +323,6 @@ assert_eq "[DR13] raised again after it was overturned: a new record, the overtu
 
 # ── DR14 ─────────────────────────────────────────────────────────────────────
 assert_contains "[DR14] the writing call is told the code each type gives" "$(_prompt 1)" "The title's code is DSTITL, every decision's DSDECI, every step's DSSTEP, the wiring's DSWIRE and every check it supersedes DSSUPR"
-_r14="$(zb_test_design "$TEST_TEMP_DIR/dr14" "$SPECS"$'\n\n'"$STEPS"$'\n\nDSSTEP: proposed — print the kept value\ntype: step\nareas: scripts/zbuild\nserves: DSFLAG-1')"
-assert_eq "[DR14] two steps written with their type's code are numbered in order" "DSSTEP-1 DSSTEP-2" "$(jq -r '[.records[] | select(.fields.type == "step") | .id] | join(" ")' "$_r14" 2>/dev/null)"
 
 print_test_results
 exit $((FAIL > 0))

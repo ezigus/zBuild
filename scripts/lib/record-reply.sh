@@ -204,7 +204,8 @@ def fieldval($kn; $key; $val):
             | .lf["\(.cur)|\($fkey)"] = (.ops | length - 1)
             | .last = {at: "op", i: (.ops | length - 1)} end end
     elif ($cont | not) then .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar"]
-    elif .last == null or .last.at == "word" or (.last.at == "rawf" and .ops[.cur].rawf[.last.j].key == "type") then
+    elif .last == null or .last.at == "word" or (.last.at == "rawf" and .ops[.cur].rawf[.last.j].key == "type")
+      or (.last.at == "op" and .ops[.last.i].field == "type") then
       .probs += ["line \($k): a \"| \" line carries on the line just above it, \(if .last == null then "and there is none" else "here \(.last.key // "type"):, which takes one word" end). A record'"'"'s words go on its record line, with its \"| \" lines right after it"]
     else ($l[2:] | ws) as $t
       | if $t == "" then .
