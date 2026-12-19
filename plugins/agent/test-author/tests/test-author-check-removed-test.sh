@@ -13,6 +13,8 @@
 #              shown removed and judged, with the rule; not raised again, the
 #              finding closes
 # TR2 [guard]  ...raised again, it stays open
+# TR4 [change] a reply that says nothing of the removed SPEC does not close
+#              its finding
 # TR3 [change] a removed test that one of its findings is about is shown
 #              removed and judged, with the rule; not raised again, the
 #              finding closes
@@ -83,6 +85,13 @@ _judge "$TR: holds — the test is gone"
 assert_contains "[TR3] the test is shown removed" "$(cat "$P")" "$TR: removed"
 assert_contains "[TR3] ...with the rule" "$(tr -s '[:space:]' ' ' < "$P")" "The finding stands only if removing the record left the problem in place"
 assert_eq "[TR3] not raised again: the finding closes" "closed|0" "$(_state validator:cleanup)|$_TA_CHECK_OPEN"
+
+print_test_section "TR4: a reply silent on the removed SPEC"
+_fresh tr4
+_judge "$TR: holds — it holds"$'\n\n'"$UNTEST"
+ZBUILD_STAGE_TRY=2 zb_test_design "$A" "DSFAST-1: removed — no test can see it" > /dev/null
+_judge "LOOP_COMPLETE"
+assert_eq "[TR4] a reply that says nothing of the removed SPEC does not close its finding" "open" "$(_state validator:untestable)"
 
 cleanup_test_env
 print_test_results

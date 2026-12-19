@@ -14,6 +14,7 @@
 # BR2 [change] ...not raised again, the finding closes and build passes
 # BR3 [guard]  ...raised again, it stays open
 # BR4 [guard]  design removes every step: the check is still asked
+# BR5 [change] a reply that says nothing of the change does not close its finding
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -147,6 +148,12 @@ DESIGN="$(zb_test_design "$TEST_TEMP_DIR/br4/artifacts" "DSRELS-1: removed — t
 JUDGE_REPLY=$'BUAMND-1: holds — its step was removed from the design'
 _run br4 "$_rid: fixed — step DSAMND-1 was removed from the design"
 assert_eq "[BR4] no step left: the check is still asked, and the finding closes" "1|closed" "$(_ncalls)|$(_state)"
+
+print_test_section "BR5: a reply silent on the removed step"
+_removed br5
+JUDGE_REPLY="LOOP_COMPLETE"
+_run br5 "$_rid: fixed — step DSAMND-1 was removed from the design"
+assert_eq "[BR5] a reply that says nothing of the change does not close its finding" "open" "$(_state)"
 
 cleanup_test_env
 print_test_results
