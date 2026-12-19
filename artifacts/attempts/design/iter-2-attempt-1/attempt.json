@@ -1,0 +1,15 @@
+{
+  "stage": "design",
+  "cycle_iter": 2,
+  "attempt": 1,
+  "rc": "0",
+  "generated_at": "2026-12-19T15:12:11Z",
+  "files": 2,
+  "outputs": {
+    "design-output.json": "changed",
+    "design-summary.md": "unchanged",
+    "__notes__": "unchanged",
+    "__cutoff__": "absent"
+  },
+  "progress": true
+}
