@@ -418,7 +418,7 @@ _stage_blocks_write_pw_rules() {
 # a quote that is only the quote (#2609's rule, kept for records).
 zb_record_form_v() {
     local -n _zrf="$1"
-    _zrf='A record'"'"'s words go on its record line. A line starting with "| " carries on the line just above it, so a record'"'"'s "| " lines come right after its record line, before its fields. A record line, a field line (<field>: <value>) and a "| " line are the only lines; write nothing else. A quote: line holds only the quote, copied as it is; your own words go on the record'"'"'s own line.'
+    _zrf='A record'"'"'s words go on its record line. A line starting with "| " carries on the line just above it, so a record'"'"'s "| " lines come right after its record line, before its fields. A record line, a field line (<field>: <value>) and a "| " line are the only lines; write nothing else. A quote: line holds only the quote, copied as it is; your own words go on the record'"'"'s own line. Write no sentence of your own before, between or after the records, not even to say you found nothing: with nothing to raise or answer, write LOOP_COMPLETE alone.'
 }
 
 # zb_record_answer_form_v <var> <own kinds> [line under fixed] — the answer

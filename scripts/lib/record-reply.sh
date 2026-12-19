@@ -168,7 +168,7 @@ def fieldval($kn; $key; $val):
          (if .skipans and (notekeys + ["fix"] | index($fkey)) == null then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if, quote and fix"]
           elif (notekeys + allfields + ["kind"] | index($fkey)) == null then .probs += ["line \($k): no kind has a field \($fkey)"]
           else . end)
-       else .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar"] end)
+       else .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a \"| \" line carries on the one above; leave out any sentence of your own"] end)
     elif $isfield then
       .ops[.cur // 0] as $op
       | if .cur == null then .probs += ["line \($k): a field line under no record"] | .last = null
@@ -204,7 +204,7 @@ def fieldval($kn; $key; $val):
                         + (if ($mine[$op.id].set | index($fkey)) != null then {} else {fresh: true} end)]
             | .lf["\(.cur)|\($fkey)"] = (.ops | length - 1)
             | .last = {at: "op", i: (.ops | length - 1)} end end
-    elif ($cont | not) then .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar"]
+    elif ($cont | not) then .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a \"| \" line carries on the one above; leave out any sentence of your own"]
     elif .last == null or .last.at == "word" or (.last.at == "rawf" and .ops[.cur].rawf[.last.j].key == "type")
       or (.last.at == "op" and .ops[.last.i].field == "type") then
       .probs += ["line \($k): a \"| \" line carries on the line just above it, \(if .last == null then "and there is none" else "here \(.last.key // "type"):, which takes one word" end). A record'"'"'s words go on its record line, with its \"| \" lines right after it"]
