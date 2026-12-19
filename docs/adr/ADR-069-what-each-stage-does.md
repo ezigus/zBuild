@@ -14,7 +14,7 @@ First in every run, with no model call. It puts the issue's earlier outputs back
 ### §2 — intake: one fixed list of requirements per issue
 
 - A model call with no tools writes the list from the issue's text: requirements (each tied to the part of the issue it came from) and limits (what the change must not break). Every later stage works from this list, never the issue again.
-- A second call with no tools checks the list against the issue's words: `missing`, `misread`, `not-asked`. A third call reads the repository and checks each requirement against it: `already-true`, `contradicts-adr`, `gone`. A part of the issue that reads two ways is a `question`, with the reading taken.
+- A second call with no tools checks the list against the issue's words: `missing`, `misread`, `not-asked`. A third call reads the repository and checks each requirement against it: `already-true`, `contradicts-adr`, `gone`. It also checks each ADR, and each § of one, that the issue cites against that ADR as it stands: a citation that does not match is a `question` for the person reviewing, quoting the issue's words, with the reading it acts on; it never stops the run. The third call judges each requirement once a run, as well as when its words change, since an ADR may have changed; a question it no longer raises is closed. (Amended 2026-12-19, #2780.) A part of the issue that reads two ways is a `question`, with the reading taken.
 - A requirement stays `open` while its words stand, moves to `rejudge` when they change, and is `removed` when the issue no longer asks for it.
 - Findings about intake's records stop the run: what is wrong with them is the issue's words, which only a person can change.
 - What a change may touch comes from the issue and intake's list alone. A run takes no list of paths on the command line: `pipeline start` has no `--scope`.
@@ -66,7 +66,7 @@ Each stage's job written once, on top of the shared rules, so a change to one jo
 ## Enforced by
 
 - §1 → `tests/unit/hydrate-issue-texts-test.sh`; `tests/unit/hydrate-stage-test.sh`
-- §2 → `tests/unit/intake-records-test.sh`; `tests/unit/intake-no-tools-test.sh`; `plugins/agent/intake/tests/intake-repo-check-test.sh`; `tests/unit/intake-unclear-test.sh`; `tests/integration/intake-stops-run-test.sh`; `tests/integration/cli-platform-scope-flags-test.sh` [S1]
+- §2 → `tests/unit/intake-records-test.sh`; `tests/unit/intake-no-tools-test.sh`; `plugins/agent/intake/tests/intake-repo-check-test.sh`; `plugins/agent/intake/tests/intake-repo-check-cites-test.sh`; `tests/unit/intake-unclear-test.sh`; `tests/integration/intake-stops-run-test.sh`; `tests/integration/cli-platform-scope-flags-test.sh` [S1]
 - §3 → `tests/unit/design-records-test.sh`; `tests/unit/requirement-status-test.sh`; `tests/unit/gwt-format-test.sh`; `tests/unit/no-line-numbers-test.sh`; `tests/unit/design-check-every-part-test.sh`; `tests/unit/trace-rule-test.sh`
 - §4 → `tests/unit/test-author-records-test.sh`; `tests/unit/test-author-owns-test-folders-test.sh`; `tests/unit/test-author-before-run-test.sh`; `tests/unit/test-author-correspondence-test.sh`
 - §5 → `plugins/agent/build/tests/build-step-answers-test.sh`; `tests/integration/build-never-touches-tests-test.sh`; `tests/unit/change-traces-to-ask-test.sh`
