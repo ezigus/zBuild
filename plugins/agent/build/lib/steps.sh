@@ -48,8 +48,14 @@ _build_steps_check() {
     local repo="${1%/}" ad="${2%/}" tier="${3:-T2}" rec="${2%/}/build-output.json" n sid cid st txt q cur base="" qf qt _jqs_path _jqs_txt
     _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_RC=0 _BUILD_STEP_DISP="" _BUILD_STEP_RAN=1 _BUILD_STEP_VAL=0
     _BUILD_TRACE_PRE="" _BUILD_TRACE_PRE_FOR=""
-    local count=${#_BUILD_STEP_DESC[@]}
-    (( count > 0 )) || return 0
+    local count=${#_BUILD_STEP_DESC[@]} _bsc=""
+    # No steps, and no finding of its check about a step design removed: nothing
+    # to judge (the writer's compact line names its check; no jq, ADR-065). The
+    # file is read only when there are no steps.
+    if (( count == 0 )); then
+        [[ -s "$rec" ]] && { IFS= read -r -d '' _bsc < "$rec" || true; }
+        [[ "$_bsc" == *'"check":"validator:step"'* ]] || return 0
+    fi
     # #2655 OF6 (ADR-067 §7): a change record carries its step's files' digest,
     # so a kept judgement stands only while they are unchanged.
     local chg=" "; _build_steps_changed_v chg "$ad"
@@ -133,9 +139,16 @@ _build_steps_check() {
         fi
         judge+=("$n")
     done
+    # The change of a step design removed, that an open finding of the check is
+    # about, is judged too: the check closes that finding or raises it again (#2775).
+    local gone=""
+    for sid in "${!rid[@]}"; do
+        [[ -z "${_BSI[$sid]+x}" && -n "${refused[${rid[$sid]}]+x}" && -z "${rcur[$sid]:-}" ]] && gone+=" $sid"
+    done
     local _bsw=""; for n in "${!whole[@]}"; do _bsw+="$n"$'\x1f'"${whole[$n]}"$'\n'; done   # no subshell (ADR-065)
-    (( ${#judge[@]} )) && _BSJ_CHG="$chg" _BSJ_WHOLE="${_bsw%$'\n'}" \
-        _build_steps_judge "$repo" "$ad" "$tier" "${judge[@]}"
+    (( ${#judge[@]} )) || [[ -n "$gone" ]] || return 0
+    _BSJ_CHG="$chg" _BSJ_WHOLE="${_bsw%$'\n'}" _BSJ_GONE="$gone" \
+        _build_steps_judge "$repo" "$ad" "$tier" ${judge[@]+"${judge[@]}"}
     return 0
 }
 
@@ -212,7 +225,12 @@ _build_change_digests() {
     [[ -s "$rec" ]] || return 0
     local -a recs=() allp=() ar=() files=() ex=() hs=()
     while IFS=$'\x1f' read -r cid sid cur; do
-        n="${_BSI[$sid]:-}"; [[ -n "$n" ]] || continue
+        n="${_BSI[$sid]:-}"
+        # A step design removed: its change moves once, so its check judges it again (#2775).
+        if [[ -z "$n" ]]; then
+            [[ "$cur" == "step:removed" ]] || ops+="${ops:+,}{\"op\":\"field\",\"id\":\"$cid\",\"field\":\"digest\",\"value\":\"step:removed\"}"
+            continue
+        fi
         pl="" w=0
         read -ra ar <<< "${_BUILD_STEP_AREAS[n-1]:-}"   # read as written: never a glob
         for a in ${ar[@]+"${ar[@]}"}; do
@@ -223,7 +241,7 @@ _build_change_digests() {
         (( w )) && pl=$'\x1c'
         recs+=("$cid"$'\x1e'"$n"$'\x1e'"$cur"$'\x1e'"$pl")
     done < <(jq -r '.records[]? | select(.kind == "change" and (.fields.step // "") != "") | "\(.id)\u001f\(.fields.step)\u001f\(.fields.digest // "")"' "$rec" 2>/dev/null)
-    (( ${#recs[@]} )) || return 0
+    (( ${#recs[@]} )) || { [[ -z "$ops" ]] || zb_rec_apply "$rec" build "[$ops]" > /dev/null; return; }
     # Each path's files now — a file, or every file under a folder, listed by
     # the shell (no process) — and their content, hashed by one git call.
     local -A fh=() fseen=()
@@ -299,6 +317,10 @@ _build_steps_judge() {
         fi
         [[ -n "${_BUILD_STEP_SPECS[n-1]:-}" ]] && list+="  It serves:"$'\n'"${_BUILD_STEP_SPECS[n-1]//$'\n'/$'\n'  }"$'\n'
     done
+    for sid in ${_BSJ_GONE:-}; do
+        ids+=" ${_bsj_cid[$sid]:-}"; list+="STEP $sid: removed from the design"$'\n'
+    done
+    [[ -n "${_BSJ_GONE// }" ]] && list+=$'\n'"$ZB_CHECK_GONE_RULE"$'\n'
     ids="${ids# }"
     msg="$(zb_rec_message engine build "$ids${vids:+ $vids}" "" "$rec" 2>/dev/null)" || { _BUILD_STEP_DISP=broken; return 0; }
     # The check owes a status on each record it judges: owed, a done one is shown too.
@@ -315,8 +337,10 @@ _build_steps_judge() {
     local -x ZBUILD_ROUTE_CALL=check
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"finding\",\"change\"],\"closes\":true}" \
         _bsj_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
+    # What the kept reply raised and left unanswered (#2775).
+    _BSJ_RAISED="$_ZB_REC_HOLD_RAISED" _BSJ_LEFT="$_ZB_REC_HOLD_UNSAID"
     case "$rc" in
-        0) { zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" "$ids" \
+        0) { zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" "$ids" "${_BSJ_LEFT:-}" \
                 && zb_stage_validator_judged "$rec" build "validator:step" "$_BSJ_RAISED"; } || _BUILD_STEP_DISP=broken
            # Its good verdicts are kept; an answer still unjudged makes the check
            # unusable, and the next check asks for it (ADR-067 §6).
@@ -368,7 +392,7 @@ _bsj_hold() {
         | .soft += [.left[] | "\(.) has no answer: holds, or a finding about it"]
         | holdout([(.raised | tojson), (.left | join(" "))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
-    _BSJ_RAISED="${_ZB_REC_HOLD_X[0]:-[]}" _BSJ_LEFT="${_ZB_REC_HOLD_X[1]:-}"
+    _ZB_REC_HOLD_RAISED="${_ZB_REC_HOLD_X[0]:-[]}" _ZB_REC_HOLD_UNSAID="${_ZB_REC_HOLD_X[1]:-}"
     return 0
 }
 

@@ -32,6 +32,9 @@ _ZB_RECORD_JQ_LOADED=1
 #                     has not yet judged with that answer before it
 #   rec_unseen_about($d; $cp)  the records the open findings of a check ($cp)
 #                     with an unseen answer are about: each brings its check back
+#   rec_found_by($d; $cp) an open finding of $d whose check starts with $cp
+#                     is about it: that check judges it, removed or not
+#                     (#2775, ADR-068 §6)
 #   rec_held($d; $cp) judged since its latest change: its stage's own status
 #                     on it (a holds answer in $d, a records file, that judged
 #                     that change), or an open finding of $d whose check starts
@@ -109,6 +112,8 @@ def rec_answer_unseen($d): . as $f | ([$d.answers[]? | select(.id == $f.id and .
   | $a != null and ("\($a.state)|\($a.text)" != ($f.fields.answered // ""));
 def rec_unseen_about($d; $cp): [$d.records[]? | select(rec_live
   and ((.fields.check // "") | startswith($cp)) and rec_answer_unseen($d)) | f_about[0] // empty];
+def rec_found_by($d; $cp): . as $r | any($d.records[]?; rec_isfinding and rec_live
+  and ((.fields.check // "") | startswith($cp)) and (f_about[0] // "") == $r.id);
 def rec_held($d; $cp): . as $r | ($r | rec_lastmove) as $lm
   | any($d.answers[]?; .id == $r.id and .by == $d.by and .of == $r.born and .after == $lm and .state == "holds")
     or any($d.records[]?; (.fields.judged // "") == $lm and (f_about[0] // "") == $r.id

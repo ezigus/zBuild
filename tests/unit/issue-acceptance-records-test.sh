@@ -33,6 +33,8 @@
 #                 met closes its earlier unmet finding; one still unmet keeps its
 #                 finding (one id, not a new one)
 #   IAR10 [guard] a placeholder issue is never a pass
+#   IAR20 [guard] a finding about a requirement intake no longer lists is
+#            closed by its own step after its take (#2775, ADR-068 §6.2)
 #   IAR11 [change] with no requirement or limit left (a prose-only issue, every
 #                 one removed), the change is still judged against the issue's
 #                 own words: an unmet finding about the issue fails the stage, and
@@ -269,6 +271,19 @@ _IAR_ANSWER_2=""; _run
 _it14="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id][0]' "$_S/inputs/artifacts/hydrate-output.json")"   # hydrate's texts (audit D2/D3)
 assert_eq "[IAR14] about the issue's current text, its one kind to fix" "$_it14|test" \
     "$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.about)|\(.fields.fix)"')"
+
+# IAR20 (#2775, ADR-068 §6.2): a finding about a requirement intake no
+# longer lists is closed by issue-acceptance's own step after its take.
+print_test_section "IAR20: a requirement intake removed"
+_setup s20
+_IAR_ANSWER=$'RQINDX-1: holds — read from the index\n\nIAPUSH: open — an interrupted push is not reported — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nabout: RQPUSH-1\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log\n\nRQPATH-1: holds — none named'
+_run
+assert_eq "[IAR20] the finding about RQPUSH-1 is open" "open" "$(_recs '[.records[] | select(.kind == "finding")][0].state')"
+# Intake's list now, written anew by its writer: RQPUSH-1 removed.
+mkdir -p "$_S/before"; mv "$_S/inputs/artifacts/intake-output.json" "$_S/inputs/artifacts/hydrate-output.json" "$_S/before/"
+zb_test_requirements "$_S/inputs/artifacts" '{"requirements":[{"id":"RQINDX-1","text":"the plugin reads its inputs from the index"},{"id":"RQPATH-1","text":"Do not name an artifact path in code","limit":true}],"removed":[{"id":"RQPUSH-1","text":"an interrupted push reports unavailable"}]}' >/dev/null
+_IAR_ANSWER=$'RQINDX-1: holds — read from the index\n\nRQPATH-1: holds — none named'; ZBUILD_STAGE_TRY=2 _run
+assert_eq "[IAR20] intake no longer lists RQPUSH-1: the finding is closed" "closed" "$(_recs '[.records[] | select(.kind == "finding")][0].state')"
 
 # IAR15 (audit A2, F19/F20): the same claim — its type, record, kind and
 # quote — stands; one quoting another line is a new finding, the old closed;

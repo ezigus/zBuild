@@ -116,6 +116,7 @@ $2
 EOF2
     printf '\nTHE DESIGN — design'"'"'s records, each with its fields:\n%s\n' "${3:-(none)}"
     printf '\nTO JUDGE — the parts, questions and requirements you answer; the others are unchanged since you judged them:\n%s\n' "$(printf '%s %s' "${_DVAL_PARTS:-}" "${_DVAL_REQS:-}" | xargs)"
+    [[ -n "${_DVAL_GONE:-}" ]] && printf '%s\n' "$ZB_CHECK_GONE_RULE"
     [[ -n "${5:-}" ]] && printf '\nTERMS — what the issue says each of these words means, and only this. Any part of the design that uses a term differently contradicts it.\n%s\n' "$5"
     [[ -n "${4:-}" ]] && printf '\nLIMITS — what the change must not do. They are not requirements: give them no answer. Any part of the design that does what a limit forbids contradicts it.\n%s\n' "$4"
     [[ -n "${6:-}" ]] && printf '\nThe code from before this change is a copy at %s — check each SPEC'"'"'s\ntag there. The repository as it is now is the current directory.\n' "$6"
@@ -243,13 +244,13 @@ _dval_hold() {
     done <<< "${_ZB_REC_HOLD_X[2]:-}"
     if [[ -z "$_badl" && "$_qall" == 1 ]]; then
         # Every question and quote holds: the one jq's answer stands.
-        _DVAL_RAISED="${_ZB_REC_HOLD_X[5]:-[]}" _DVAL_LEFT="${_ZB_REC_HOLD_X[6]:-}"
+        _ZB_REC_HOLD_RAISED="${_ZB_REC_HOLD_X[5]:-[]}" _ZB_REC_HOLD_UNSAID="${_ZB_REC_HOLD_X[6]:-}"
         return 0
     fi
     [[ -z "$_badl" ]] || _ZB_REC_HOLD_OPS="$(jq -c --arg b " $_badl " '[.[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)]' <<< "$_ZB_REC_HOLD_OPS")"
-    _DVAL_RAISED="$(jq -c --arg b " $_badl " '[.[] | (" \(.line) ") as $l | select($b | contains($l) | not) | del(.line)]' <<< "$_rw")"
+    _ZB_REC_HOLD_RAISED="$(jq -c --arg b " $_badl " '[.[] | (" \(.line) ") as $l | select($b | contains($l) | not) | del(.line)]' <<< "$_rw")"
     # What this answer leaves without a verdict (a question aside: it stays open).
-    _DVAL_LEFT="$(jq -rn --arg ids "$_DVAL_PARTS $_DVAL_REQS" --arg qs " ${_DVAL_QS:-} " --argjson ops "$_ZB_REC_HOLD_OPS" --argjson r "$_DVAL_RAISED" \
+    _ZB_REC_HOLD_UNSAID="$(jq -rn --arg ids "$_DVAL_PARTS $_DVAL_REQS" --arg qs " ${_DVAL_QS:-} " --argjson ops "$_ZB_REC_HOLD_OPS" --argjson r "$_ZB_REC_HOLD_RAISED" \
         '([$ops[] | select(.op == "answer") | .id] + [$r[] | .about] + ($qs | split(" "))) as $done
          | [$ids | split(" ")[] | select(. != "") | select(. as $i | $done | index($i) | not)] | join(" ")' 2>/dev/null)"
     return 0
@@ -259,7 +260,7 @@ _dval_hold() {
 # it did not raise again this try (_DVAL_RAISED), about a record it judged, is
 # closed, as every stage's validator closes its own (zb_stage_validator_close).
 _dval_close() {
-    zb_stage_validator_close "$1" design "validator:" "${_DVAL_RAISED:-[]}" "$_DVAL_PARTS $_DVAL_REQS" || return
+    zb_stage_validator_close "$1" design "validator:" "${_DVAL_RAISED:-[]}" "$_DVAL_PARTS $_DVAL_REQS" "${_DVAL_LEFT:-}" || return
     zb_stage_validator_judged "$1" design "validator:" "${_DVAL_RAISED:-[]}" ${_DVAL_RF:+"$_DVAL_RF"}
 }
 
@@ -274,7 +275,7 @@ _design_validate() {
     # question is judged when it has no holds since its latest change; the
     # requirements whenever anything is judged, or one has no holds of
     # design's since its own latest change. Nothing to judge: no call.
-    local sel shown="" qs="" itx=""
+    local sel shown="" qs="" itx="" gone=""
     # ADR-069 §3 (#2571 review): a question is judged again when the issue's
     # text changes — its issue field names the texts it was judged against, and
     # a change to it voids its kept verdict. The texts are hydrate's (audit
@@ -284,9 +285,10 @@ _design_validate() {
         _dval_questions_rejudge "$rec" "$itx" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
     fi
     sel="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile q <(if [[ -n "$rf" && -s "$rf" ]]; then cat "$rf"; else printf '{}'; fi) "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
-        def part: (.kind == "design-part" and .state == "proposed" and (.fields.type | IN("spec", "step", "decision"))) or (rec_isfinding and .state == rec_initial and .fields.type == "question");
         . as $d
-        | [.records[]? | select(part)] as $ps
+        # A removed part an open finding of the check is about is judged too (#2775).
+        | def part: (.kind == "design-part" and (.state == "proposed" or rec_found_by($d; "validator:")) and (.fields.type | IN("spec", "step", "decision"))) or (rec_isfinding and .state == rec_initial and .fields.type == "question");
+        [.records[]? | select(part)] as $ps
         | [$ps[] | select(rec_held($d; "validator:") | not) | .id] as $pj
         | [($q[0].records // [])[] | select(rq_listed)] as $rq
         | rec_unseen_about($d; "validator:") as $ua
@@ -302,14 +304,18 @@ _design_validate() {
     if [[ -z "$pids" && -z "$rids" ]]; then
         return 0
     fi
-    ids="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select((.kind == "design-part" and .state == "proposed") or (rec_isfinding and .state == rec_initial and .fields.type == "question") or (rec_isfinding and rec_live and ((.fields.check // "") | startswith("validator:")))) | .id] | join(" ")' "$rec" 2>/dev/null)"
+    # A removed part one of its findings is about is shown, as removed (#2775).
+    IFS=$'\x1f' read -r ids gone < <(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'. as $d | [.records[]? | select(.kind == "design-part" and .state != "proposed" and rec_found_by($d; "validator:")) | .id] as $g
+        | [([.records[]? | select((.kind == "design-part" and (.state == "proposed" or (.id | IN($g[])))) or (rec_isfinding and .state == rec_initial and .fields.type == "question") or (rec_isfinding and rec_live and ((.fields.check // "") | startswith("validator:")))) | .id] | join(" ")), ($g | join(" "))] | join("\u001f")' "$rec" 2>/dev/null)
+    # Only one it judges now is shown: one judged since it changed waits on design (#2775).
+    local _g _gj=""; for _g in $gone; do [[ " $pids " == *" $_g "* ]] && _gj+=" $_g"; done; gone="${_gj# }"
     msg="$(zb_rec_message engine design "$ids${rids:+ $rids}" "" "${files[@]}" 2>/dev/null)" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
     # The requirements are always shown: a part is judged against them.
     local _allr=""; [[ -n "$rf" && -s "$rf" ]] && _allr="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_listed) | .id] | join(" ")' "$rf" 2>/dev/null)"
     if [[ -n "$_allr" ]]; then reqv="$(zb_rec_render_prompt "$(zb_rec_message engine design "$_allr" "" "$rf" 2>/dev/null)" "$rf" 2>/dev/null)"; fi
-    desv="$(zb_rec_render_prompt "$(zb_rec_message engine design "$ids" "" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
+    desv="$(zb_rec_render_prompt "$(zb_rec_message engine design "$ids" "$gone" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
     local _DESIGN_RECF="$rec"
-    _DVAL_REQS="$rids" _DVAL_PARTS="$pids" _DVAL_QS="$qs" _DVAL_SHOWN="$shown" _DVAL_ISSUE="$issue" _DVAL_RF="$rf" _DVAL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _DVAL_BASE="${_DESIGN_BASE_DIR:-}" _DVAL_TIER="$tier"
+    _DVAL_REQS="$rids" _DVAL_PARTS="$pids" _DVAL_GONE="$gone" _DVAL_QS="$qs" _DVAL_SHOWN="$shown" _DVAL_ISSUE="$issue" _DVAL_RF="$rf" _DVAL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _DVAL_BASE="${_DESIGN_BASE_DIR:-}" _DVAL_TIER="$tier"
     local framed
     framed="$(stage_prompt_compose_text --fresh "$(_dval_prompt_own)" \
         "$(_dval_prompt_judge "$issue" "$reqv" "$desv" "$lims" "$terms" "${_DESIGN_BASE_DIR:-}")" \
@@ -317,6 +323,8 @@ _design_validate() {
         || { _DESIGN_VAL_OUTCOME=misconfigured; return 1; }
     local -x ZBUILD_ROUTE_CALL=coverage
     zb_rec_call_take "$rec" "$msg" "$(_design_stage_json validator)" _dval_hold "$framed" "${_DVAL_TIER:-T2}" > /dev/null 2>&1 || rc=$?
+    # What the kept reply raised and left unanswered (#2775).
+    _DVAL_RAISED="$_ZB_REC_HOLD_RAISED" _DVAL_LEFT="$_ZB_REC_HOLD_UNSAID"
     case "$rc" in
         0) _dval_close "$rec" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
            # ADR-067 §6: its good verdicts are kept; an item still unjudged after
