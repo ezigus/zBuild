@@ -27,6 +27,9 @@
 #              fields, since a "| " line carries on the line just above it
 # RF7 [change] every stage's prompt that asks for a code of its own states the
 #              rule the reader checks: 3 or 4 capital letters or digits (#2773)
+# RF8 [change] the record form says to write no sentence of one's own, not
+#              even to say nothing was found: with nothing to write, no record
+#              (#2778)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -128,5 +131,10 @@ done < <(grep -rlE 'capital$|capital letters' "$REPO_ROOT/plugins/agent" --inclu
 assert_eq "[RF7] every prompt's code rule is found (design, intake's two, its repository check, issue-acceptance, the lenses)" "6" "$(grep -c . <<< "$_rf7")"
 assert_eq "[RF7] ...each is the reader's: 3 or 4 capital letters or digits, a letter first" "" \
     "$(grep -vE '3 or 4 capital letters or digits, (starting with a letter|a letter first)' <<< "$_rf7")"
+
+# ── RF8 ──────────────────────────────────────────────────────────────────────
+_rf8=""; zb_record_form_v _rf8
+assert_contains "[RF8] the record form says no sentence of your own, not even that you found nothing" "$_rf8" \
+    'Write no sentence of your own before, between or after the records, not even to say you found nothing: with nothing to write, write no record.'
 
 print_test_results

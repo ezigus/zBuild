@@ -144,7 +144,7 @@ route_to_model() {
 _REPLY2="$OK"
 _cov
 assert_eq "[RA] asked twice" "2" "$(cat "$_N")"
-assert_contains "[RA] the second ask says what was wrong" "$(cat "$_P_FILE.2" 2>/dev/null)" "line 1: not in the form"
+assert_contains "[RA] the second ask says what was wrong: a sentence of its own (#2778)" "$(cat "$_P_FILE.2" 2>/dev/null)" "line 1: a sentence of your own: leave it out"
 assert_contains "[RA] ...and carries the first answer" "$(cat "$_P_FILE.2" 2>/dev/null)" "I think it is mostly fine."
 assert_eq "[RA] the second answer is the judgement" "" "$_DESIGN_VAL_OUTCOME"
 _REPLY2='still not sure'

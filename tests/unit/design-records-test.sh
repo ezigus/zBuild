@@ -145,7 +145,7 @@ assert_eq "[DR5] ...and on each part it finds right, its status on design's own 
 export ZBUILD_STAGE_TRY=3
 W=($'```acceptance\nDSNEW-1[code]: a thing\n```')
 _o="$(_design)"
-assert_contains "[DR2] a reply in the old form is a form problem, asked again" "$(_prompt 2)" "line 1: not in the form"
+assert_contains "[DR2] a reply in the old form is a form problem, asked again: its record line in the old form" "$(_prompt 2)" "line 2: not in the form"
 W=($'DSNEWS: proposed — a thing\ntype: spec\n\nDSNSTP: proposed — a step\ntype: step')
 _o="$(_design)"
 assert_contains "[DR3] a SPEC with no status is asked again, naming it" "$(_prompt 2)" "DSNEWS is a SPEC with no status"
