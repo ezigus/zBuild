@@ -58,7 +58,8 @@
 #   IC27 [guard]: (audit E, red-team) a words-check holds whose text starts
 #               "the repository:" is not the repository check's: it is still asked
 #   IC25 [change]: (audit E) intake runs it after its words check and writes
-#               its outcome; no issue-check stage is left in any template
+#               its outcome; no issue-check stage is left in any template; a
+#               question it left out is noted in intake's result (#2780)
 #   (IC28, the ADRs the issue cites, is in intake-repo-check-cites-test.sh.)
 set -uo pipefail
 
@@ -371,6 +372,9 @@ _whole $'RQADR: open — ADR-069 removed them — ACCEPTED IF: the acceptance ch
 assert_eq "[IC25] a finding: intake fails, saying the issue needs rewriting" "fail|yes" \
     "$(jq -r .outcome "$ARTIFACT_DIR/intake-output.json")|$([[ "$(jq -r .reason "$ARTIFACT_DIR/intake-output.json")" == *"the issue needs rewriting"* ]] && echo yes || echo no)"
 assert_contains "[IC25] ...its summary lists it" "$(cat "$ARTIFACT_DIR/intake-summary.md")" "RQEVNT-1"
+_whole $'RQEVNT-1: holds — still needed\n\nRQCITE: open — the issue cites ADR-057 §4; ADR-057 has no §4; ASSUMED: the issue\'s words\ntype: question\nquote: See ADR-057 §4 for the rule.'
+assert_eq "[IC25] a question the repository check left out: intake passes and its result notes it (#2780)" "pass|yes" \
+    "$(jq -r .outcome "$ARTIFACT_DIR/intake-output.json")|$(grep -qF 'quotes words that are not in the issue' "$ARTIFACT_DIR/intake-output.json" && echo yes || echo no)"
 assert_file_not_exists "[IC25] no issue-check stage file" "$REPO_ROOT/config/stages/issue-check.yaml"
 assert_eq "[IC25] no template runs issue-check" "" "$(grep -l 'issue-check' "$REPO_ROOT"/config/templates/*.yaml 2>/dev/null)"
 

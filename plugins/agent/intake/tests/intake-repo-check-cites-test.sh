@@ -61,6 +61,9 @@ assert_eq "[IC28] not raised again on a later call: closed, saying it is no long
 : > "$_IC_CALLS"; _IC_ANSWER="$H_E"$'\n\n'"$H_S"$'\n\n'"$Q_CITE"
 ZBUILD_RUN_ID=intake-repo-check-2 _run
 assert_eq "[IC28] a new run checks again, though no requirement changed (an ADR may have)" "1|1|pass" "$(_calls)|$(_qs)|$(_out)"
+: > "$_IC_CALLS"; _IC_ANSWER="$H_E"$'\n\n'"$H_S"$'\n\n'"${Q_CITE/; ASSUMED: the issue\'s own words say what it needs/}"; _IC_ANSWER_2="$_IC_ANSWER"
+ZBUILD_RUN_ID=intake-repo-check-3 _run
+assert_eq "[IC28] raised again but refused on both asks: the earlier question is not closed (no false reason)" "2|1" "$(_calls)|$(_qs)"
 
 _setup ic28d
 _intake_reply $'RQAMBG: open — the rule could be the event\'s or the skip\'s; ASSUMED: the event\'s\nkind: finding\nquote: See ADR-069 §9 for the rule.'
@@ -81,6 +84,7 @@ _IC_ANSWER_2="$_IC_ANSWER"
 _run
 assert_eq "[IC28] a question quoting words not in the issue is asked again, then left out; the run goes on" "2|pass|0" "$(_calls)|$(_out)|$(_qs)"
 assert_contains "[IC28] ...the second ask says its quote is not the issue's words" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "quotes words that are not in the issue"
+assert_contains "[IC28] ...and the question left out is noted, never dropped in silence" "${_INTAKE_REPO_NOTES:-}" "quotes words that are not in the issue"
 _setup ic28c
 _IC_ANSWER="$H_E"$'\n\n'"$H_S"$'\n\n'"${Q_CITE/; ASSUMED: the issue\'s own words say what it needs/}"
 _IC_ANSWER_2="$_IC_ANSWER"

@@ -150,7 +150,7 @@ _irc_hold() {
         | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: holds, or a finding about it"]
         | .hard += [$shown[] | select(($st.about[.] // 0) > 1) | "\(.) has more than one finding about it"]
         | .soft = .qsoft
-        | holdout([({held: (.held | keys), claims, qclaims} | tojson),
+        | holdout([({held: (.held | keys), claims, qclaims, qbad: ((.qsoft | length) > 0)} | tojson),
             ([.quotes[] | "\(.line)\u001f\(.code)\u001f\(.type)\u001f\(.about)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n")),
             (.qs | tojson), ([.qs[] | "\(.code)\u001f\(.fields.quote | gsub("[\n\u001f]"; " "))"] | join("\n")),
             ([$tx[] | .fields.parts[]? | tostring] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
@@ -185,7 +185,8 @@ _irc_hold() {
 # _irc_close <file> <said> <listed> — after its take: each live finding of its
 # about a requirement it said holds, or one no longer listed, or a claim about
 # a requirement it raised again otherwise, is closed; so is each live question
-# of its own (#2780) it did not raise again. Rc of the write.
+# of its own (#2780) it did not raise again, unless it refused one this call
+# (one it could not read may be that one). Rc of the write.
 _irc_close() {
     local ops
     ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --argjson said "$2" --arg listed " $3 " "$ZB_REC_JQ"'
@@ -194,7 +195,7 @@ _irc_close() {
             | select(($said.held | index($a)) != null or ($listed | contains(" \($a) ") | not)
                 or (any($said.claims[]; .[1] == $a) and ($said.claims | index([$k]) | not)))
             | {op: "move", id, to: rec_closeto, at: .state}]
-        + [.records[]? | select(rec_isfinding and rec_live and (.fields.type // "") == "question" and (rec_words | startswith("the repository: ")))
+        + [.records[]? | select(($said.qbad // false | not) and rec_isfinding and rec_live and (.fields.type // "") == "question" and (rec_words | startswith("the repository: ")))
             | select(f_claim as $k | ($said.qclaims // []) | index([$k]) | not)
             | {op: "move", id, to: rec_closeto, at: .state, note: {text: "not needed: the repository check no longer finds this citation wrong"}}]' "$1" 2>/dev/null)" || return 3
     [[ "$ops" == "[]" ]] || zb_rec_apply "$1" intake "$ops" > /dev/null
@@ -202,11 +203,12 @@ _irc_close() {
 
 # _intake_repo_check <file> <texts> — the repository check on intake's records
 # <file> (on a goal run, the run's text in <texts>, hydrate's records). Sets
-# _INTAKE_REPO_OUTCOME (pass, fail, or why it could not judge), _INTAKE_REPO_REASON
-# and _INTAKE_REPO_BODY (the report). Rc 0 when it judged; 1 when it could not.
+# _INTAKE_REPO_OUTCOME (pass, fail, or why it could not judge), _INTAKE_REPO_REASON,
+# _INTAKE_REPO_BODY (the report) and _INTAKE_REPO_NOTES (what its take left
+# out, one a line: a question it refused, never dropped in silence, #2780). Rc 0 when it judged; 1 when it could not.
 _intake_repo_check() {
     local file="$1" texts="${2:-}" o ids="" owed="" closes="[]" live=0 goal="" msg view base="" head root issue
-    _INTAKE_REPO_OUTCOME="" _INTAKE_REPO_REASON="" _INTAKE_REPO_BODY=""
+    _INTAKE_REPO_OUTCOME="" _INTAKE_REPO_REASON="" _INTAKE_REPO_BODY="" _INTAKE_REPO_NOTES=""
     local -a tf=(--argjson tf '[{}]') mf=(--argjson mf '[{}]')
     [[ -n "$texts" && -s "$texts" ]] && tf=(--slurpfile tf "$texts")
     [[ -s "$file" ]] && mf=(--slurpfile mf "$file")
@@ -268,6 +270,7 @@ _intake_repo_check() {
             *)  _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="intake could not write its records: ${_ZB_REC_TAKE_WHY:-the records write failed}"; return 1 ;;
         esac
         local said="${_ZB_REC_HOLD_X[0]:-}" left="${_ZB_REC_HOLD_X[2]:-}"
+        _INTAKE_REPO_NOTES="${_ZB_REC_TAKE_NOTES%$'\n'}"
         [[ -n "$said" ]] || said='{"held":[],"claims":[]}'
         _irc_close "$file" "$said" "$ids" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="intake could not close its findings ($file)"; return 1; }
         # A finding left out (F14): its requirement is not judged, so this try

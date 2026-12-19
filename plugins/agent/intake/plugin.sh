@@ -320,6 +320,10 @@ _intake_run_inner() {
     # #2680: the questions intake goes on with, and those its check closed,
     # are its records; its result carries no copy.
     local _notes="${_req_written:+${_INTAKE_REQ_NOTES:-}}" _n
+    # #2780: what the repository check left out, a question it refused, too.
+    while IFS= read -r _n; do
+        [[ -n "$_n" ]] && _notes+="${_notes:+$'\n'}the repository check left out: $_n"
+    done <<< "${_INTAKE_REPO_NOTES:-}"
     while IFS= read -r _n; do
         if [[ -n "$_n" ]]; then _chg_md+="${_chg_md:+$'\n'}- note: $_n"; fi
     done <<< "$_notes"
