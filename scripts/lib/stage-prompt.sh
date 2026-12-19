@@ -324,8 +324,7 @@ EOF
     local _sbr_sv="" _sbr_seen=""
     declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_sv "$manifest" sees 2>/dev/null
     if [[ -n "$_sbr_sv" ]]; then
-        declare -F zb_record_seen_form_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-reply.sh" 2>/dev/null
-        declare -F zb_record_seen_form_v >/dev/null 2>&1 && zb_record_seen_form_v _sbr_seen "$_sbr_sv"
+        zb_record_seen_form_v _sbr_seen "$_sbr_sv"
         [[ -n "$_sbr_seen" ]] && _rules+="- ${_sbr_seen//$'\n'/$'\n'  }"$'\n'
     fi
     _sbr_fo="${_head_full}${_confirm}${_budget}${_rules}"
@@ -410,6 +409,49 @@ _stage_blocks_write_pw_rules() {
     printf '%s' "$_pw_fresh" > "$dir/previous-work-fresh.md" 2>/dev/null || return 1
     printf '%s' "$_r_full"   > "$dir/rules.md" 2>/dev/null || return 1
     printf '%s' "$_r_fresh"  > "$dir/rules-fresh.md" 2>/dev/null || return 1
+}
+
+# The record form's wordings every call that asks for records is given (moved
+# from record-reply.sh to keep it under 500 lines, #2773).
+# zb_record_form_v <var> — the record form's rules, in the one wording every
+# call that asks for records is given (ADR-067 §5): the lines it may hold, and
+# a quote that is only the quote (#2609's rule, kept for records).
+zb_record_form_v() {
+    local -n _zrf="$1"
+    _zrf='A record'"'"'s words go on its record line. A line starting with "| " carries on the line just above it, so a record'"'"'s "| " lines come right after its record line, before its fields. A record line, a field line (<field>: <value>) and a "| " line are the only lines; write nothing else. A quote: line holds only the quote, copied as it is; your own words go on the record'"'"'s own line.'
+}
+
+# zb_record_answer_form_v <var> <own kinds> [line under fixed] — the answer
+# lines every stage that answers findings is shown, in one wording (#2678): the
+# three answer words, and the fix: line under a not mine naming the kind that
+# must change — those of the stages that fix code, tests and the design, the
+# answering stage's own (space separated) left out — and that a finding its own
+# check raised is answered the same way (ADR-067 §7).
+zb_record_answer_form_v() {
+    local -n _zraf="$1"; local own=" $2 " k ks=""
+    for k in "change:change for the code" "test:test for a test" "design-part:design-part for the design"; do
+        [[ "$own" == *" ${k%%:*} "* ]] || ks+="${ks:+, }${k#*:}"
+    done
+    _zraf="<its id>: fixed — <what you changed>${3:+$'\n'$3}
+<its id>: wrong — <why it does not hold>
+<its id>: not-mine — <why your job cannot fix it>
+fix: <the kind that must change: $ks>
+What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's; not-mine — it holds, and the change it needs is of another kind than yours.
+Answer fixed for what this stage changed for it in this round, in this try or an earlier one; when an earlier try made the change, say so. If the finding needs no change anywhere, answer wrong, and say why. If it holds but the change it needs is of another kind than yours, answer not-mine, and name that kind on the fix: line. A finding whose change is of your kind is yours, even when its fix is outside this issue's requirements or needs a file you may not touch: fix it, or answer wrong and say why it needs no change. A file you may not touch, ask for it the way your instructions say.
+A finding your own check raised: change what it is about, or answer it by its id as above, saying why; your check is shown your answer and decides, and only it closes the finding."
+}
+
+# zb_record_seen_form_v <var> <kinds> — what a stage that sees records is
+# told, in one wording (#2737, ADR-077 amended): each record of the kinds it sees
+# (space separated) gets its status by its id, or a finding of its own about
+# it. Empty when it sees none.
+zb_record_seen_form_v() {
+    local -n _zrsf="$1"; local -a _k=(); read -r -a _k <<< "$2"
+    _zrsf=""; (( ${#_k[@]} )) || return 0
+    local _l="${_k[*]}"
+    _zrsf="The records of the kinds you see (${_l// /, }) each get your status, by its id:
+<its id>: holds — <why it holds>
+One that does not hold is given no status: raise a finding of yours instead, in the form above."
 }
 
 # Composing a stage's prompt from its parts and the engine's blocks, and checking

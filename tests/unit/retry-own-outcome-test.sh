@@ -9,6 +9,9 @@
 #              follow-up): this is the engine's retry, not the hand-off.
 #              #2681: the stage takes only `ask` and its result names no
 #              topic — a stage is shown its own output whatever it takes.
+# H14 [change] (#2773, ADR-067 §1) a stage run again after a try that was
+#              unusable is shown why that try could not be used, so it does not
+#              make the same mistake again
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -109,6 +112,16 @@ PW_OUT="$TEST_TEMP_DIR/pw" PW_ROOT="$TEST_TEMP_DIR/plugins" OUTCOMES="timed_out 
 assert_eq "[H13] try 1 timed out and was run again" "2" "$(cat "$A/runs.ans" 2>/dev/null || echo 0)"
 assert_contains "[H13] try 2's own header gives try 1's outcome" "$(cat "$TEST_TEMP_DIR/pw.2" 2>/dev/null)" "(verdict: timed_out) — your own"
 assert_contains "[H13] try 1's gives the verdict the engine recorded" "$(cat "$TEST_TEMP_DIR/pw.1" 2>/dev/null)" "(verdict: pass) — your own"
+
+# ── H14 ──────────────────────────────────────────────────────────────────────
+print_test_section "H14: a try after an unusable one is shown why it could not be used"
+rm -f "$A/runs.ans" "$TEST_TEMP_DIR"/pw.*
+PW_OUT="$TEST_TEMP_DIR/pw" PW_ROOT="$TEST_TEMP_DIR/plugins" OUTCOMES="unusable pass" \
+    plugin_hook_call "$P" run ans "$S/pipeline-state.json" >/dev/null 2>&1
+assert_eq "[H14] try 1 was unusable and was run again" "2" "$(cat "$A/runs.ans" 2>/dev/null || echo 0)"
+assert_contains "[H14] try 2 is shown why try 1 could not be used" "$(cat "$TEST_TEMP_DIR/pw.2" 2>/dev/null)" \
+    "Why your last try could not be used:
+try 1"
 
 cleanup_test_env
 print_test_results

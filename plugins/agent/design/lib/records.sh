@@ -96,9 +96,13 @@ _design_hold() {
             elif $t == "supersedes" and ((($f.path // "") == "") or (($f.tag // "") == "")) then
               "\($c) is a check it supersedes: path: <the test file> and tag: <its tag>"
             else null end;
+        # A part whose type names it takes the code its type gives (#2773,
+        # ADR-077 §4): only a SPEC and a question name their own.
+        def partcode($c; $t): ({title: "TITL", decision: "DECI", step: "STEP", wiring: "WIRE", supersedes: "SUPR"}[$t // ""]) as $x
+          | if $x != null and $c[2:] != $x then "\($c) is a \($t): every \($t)'"'"'s code is \($c[0:2])\($x); the number is added for you" else null end;
         reduce .[] as $o ({ops: [], hard: [], qs: [], qsoft: []};
           if $o.op == "new" and $o.kind == "design-part" then
-            partbad($o.code; $o.fields) as $b
+            (partbad($o.code; $o.fields) // partcode($o.code; $o.fields.type)) as $b
             | if $b != null then .hard += ["line \($o.line): \($b)"] else .ops += [$o] end
           elif $o.op == "field" and $o.after.kind == "design-part" then
             partbad($o.id; $o.after.fields) as $b
