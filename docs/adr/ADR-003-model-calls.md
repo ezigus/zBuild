@@ -44,5 +44,5 @@ Model names and prices change faster than code; tools named in zBuild's words le
 - §2 → `tests/unit/router-provider-modules-test.sh`; `tests/integration/router-loop-emits-model-events-test.sh`; `tests/unit/ci-claude-code-latest-test.sh` [#2639/SPEC-1]
 - §3 → `tests/unit/call-tools-test.sh` C1, C2, C4, C5
 - §4 → `tests/unit/call-hook-test.sh` G3; `tests/unit/read-github-tool-test.sh` RG1, RG2, RG4; `tests/unit/judge-tools-test.sh`
-- §5 → `tests/integration/router-timeout-precedence-e2e-test.sh`; `tests/unit/call-tier-limits-test.sh` CT2, CT4; `tests/unit/route-one-call-per-try-test.sh`; `tests/unit/call-time-up-hook-test.sh`; `tests/unit/route-time-up-not-done-test.sh`
+- §5 → `tests/integration/router-timeout-precedence-e2e-test.sh`; `tests/unit/call-tier-limits-test.sh` CT2, CT4; `tests/unit/route-one-call-per-try-test.sh`; `tests/unit/call-time-up-hook-test.sh`; `tests/unit/call-hook-test.sh` G9; `tests/unit/route-time-up-not-done-test.sh`
 - §6 → `tests/unit/router-effort-test.sh` E1

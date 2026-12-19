@@ -232,6 +232,46 @@ test:
 EOF
 set +e; err="$(load_template "$SELF_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "[T10] a loop that includes itself through a loop inside it is refused" "1" "$rc"
-assert_contains "[T10] ...naming the loop that includes itself" "$err" "includes itself"
+assert_eq "[T10] ...naming the loop that includes itself" "yes" \
+    "$(grep -qE "cycle '(outer|inner)' transitively includes itself" <<< "$err" && echo yes || echo no)"
+
+# T11 (#2782 review): the check reads this template's loops only. A template
+# loaded earlier in the same shell, whose loop shares a name with a stage here,
+# must not make a valid template look like it includes itself.
+STALE_TPL="$TEST_TEMP_DIR/stale-first.yaml"
+cat > "$STALE_TPL" <<'EOF'
+id: stale-first
+defaults: {strategy: fanout}
+flow:
+  - xloop
+xloop:
+  type: cycle
+  flow:
+    - build
+    - wloop
+  max_iterations: 2
+build:
+wloop:
+EOF
+VALID_TPL="$TEST_TEMP_DIR/valid-second.yaml"
+cat > "$VALID_TPL" <<'EOF'
+id: valid-second
+defaults: {strategy: fanout}
+flow:
+  - wloop
+wloop:
+  type: cycle
+  flow:
+    - xloop
+  max_iterations: 2
+xloop:
+  type: cycle
+  flow:
+    - build
+  max_iterations: 2
+build:
+EOF
+set +e; err="$( load_template "$STALE_TPL" >/dev/null 2>&1; load_template "$VALID_TPL" 2>&1)"; rc=$?; set -e
+assert_eq "[T11] a valid template loads after another in the same shell" "0" "$rc"
 
 print_test_results

@@ -39,7 +39,7 @@ A critical section or a concurrent write to a shared resource is serialised with
 
 ### §7 — Reclaiming
 
-`zbuild cleanup` reclaims worktrees, job folders and temp folders. It never touches a run in progress, the current run, a resumable interrupted run, a run inside its seven-day window, or a tree whose issue lock is held. It examines every issue and goal tree folder, whether git still lists it or not. A job folder whose status it does not know, or whose age it cannot read, is kept; age comes from its `events.jsonl`, not the folder's time. A process's own events folder, used when none is pinned (`<data root>/ephemeral-events/<pid>`), is reclaimed by `--tmpdirs` once stale. The cache is reclaimed by `--cache`; the memory store never is.
+`zbuild cleanup` reclaims worktrees, job folders and temp folders. It never touches a run in progress, the current run, a resumable interrupted run, a run inside its seven-day window, or a tree whose issue lock is held. It examines every issue and goal tree folder, whether git still lists it or not. A job folder whose status it does not know, or whose age it cannot read, is kept; its age comes from its state file, else its `events.jsonl`, else the folder's own time. A process's own events folder, used when none is pinned (`<data root>/ephemeral-events/<pid>`), is reclaimed by `--tmpdirs` once stale. The cache is reclaimed by `--cache`; the memory store never is.
 
 ## Why
 

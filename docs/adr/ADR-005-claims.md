@@ -18,7 +18,7 @@ A claim says, across machines, that a run is working on an issue. Claiming is a 
 - The claim is one label, `zbuild:claimed`, the same for every machine.
 - The holder is written in the holder's run-status comment (ADR-064) while it runs: the CI run's URL in CI, else `run_id=<id> machine=<host> pid=<pid>`. A refused run reads it from the newest trusted comment (the CI bot's, an owner's, a member's or a collaborator's) that names one.
 - A reply that says `"acquired": true` holds the claim, whatever the hook's exit status.
-- A holder that is this very run (a resume after a crash keeps its run id) is this run's own claim, not a refusal.
+- A local holder that is this very run, on this machine (a resume after a crash keeps its run id), is this run's own claim, not a refusal; in CI only the deliver job takes its run's claim as its own (§1).
 
 ### §3 — Degrading, staleness and takeover
 

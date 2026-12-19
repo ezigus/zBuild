@@ -102,13 +102,11 @@ _tpl_validate_flow_acyclic() {
 _tpl_flow_reaches() {
     local start="$1" target="$2"
     local safe="${start//-/_}"
-    local flow_var="_TPL_CYCLE_FLOW_${safe}"
+    # _TPL_CYCLE_STAGES_<id>, which the load sets fresh for each loop it reads:
+    # _TPL_CYCLE_FLOW_<id> is set later and may still hold an earlier
+    # template's flow (#2782 review).
+    local flow_var="_TPL_CYCLE_STAGES_${safe}"
     local flow="${!flow_var:-}"
-    if [[ -z "$flow" ]]; then
-        # Fall back to _TPL_CYCLE_STAGES_<id> (the legacy alias).
-        flow_var="_TPL_CYCLE_STAGES_${safe}"
-        flow="${!flow_var:-}"
-    fi
     [[ -z "$flow" ]] && return 1
     local IFS_save="$IFS"; IFS=','
     # shellcheck disable=SC2206
