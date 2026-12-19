@@ -135,6 +135,6 @@ assert_eq "[RF7] ...each is the reader's: 3 or 4 capital letters or digits, a le
 # ── RF8 ──────────────────────────────────────────────────────────────────────
 _rf8=""; zb_record_form_v _rf8
 assert_contains "[RF8] the record form says no sentence of your own, not even that you found nothing" "$_rf8" \
-    'Write no sentence of your own before, between or after the records, not even to say you found nothing: with nothing to raise, write LOOP_COMPLETE alone.'
+    'Write no sentence of your own before, between or after the records, not even to say you found nothing: with nothing to raise or answer, write LOOP_COMPLETE alone.'
 
 print_test_results

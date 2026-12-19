@@ -470,7 +470,7 @@ for _ln in "I found nothing else in this change." "No findings; LGTM." "I checke
         "$_rc|$(_yes grep -qF 'line 3: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a "| " line carries on the one above; leave out any sentence of your own' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
 done
 _parse "$_f1: fixed — released in the trap"$'\n\n'"LOOP_COMPLETE"; _rc=$?
-assert_eq "[P15] ...and LOOP_COMPLETE alone, which the form says to write with nothing to raise, is taken" "0|" "$_rc|$_probs"
+assert_eq "[P15] ...and LOOP_COMPLETE after the records is taken (alone: line 120 above)" "0|" "$_rc|$_probs"
 
 # (P9–P13 — the one take every stage uses: its hook, a field a line, edits, the
 #  kinds a not-mine names, a record made in a later state — are in
