@@ -1,6 +1,6 @@
 ## hydrate — pass
 
-- restored 0 artifact(s) from prior runs (empty)
+- restored 48 artifact(s) from prior runs (restored)
 
-- source: none
-- detail: no prior work for issue 2662 (first run)
+- source: remote
+- detail: restored 48 artifact(s) from zbuild/state/issue-2662
