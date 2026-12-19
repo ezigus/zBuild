@@ -2,5 +2,10 @@
   "wiring_files": [
     "plugins/tool/pr-delivery/lib/merge.sh",
     "plugins/tool/pr-delivery/lib/open.sh"
-  ]
+  ],
+  "owned_files": {
+    "test-author": [
+      "tests/unit/git-remote-push-reconcile-test.sh"
+    ]
+  }
 }
