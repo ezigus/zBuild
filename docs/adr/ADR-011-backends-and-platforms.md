@@ -14,7 +14,7 @@ A work unit runs as its own process group; one stopped at its limit is stopped w
 
 ### §3 — Platforms
 
-`ZBUILD_PLATFORM` is the target platform a work unit builds for (`ios`, `node`, `generic`), never the host OS. A strategy that runs a unit per platform sets it; every other unit gets `generic`; sourcing the shared libraries never changes it; nothing reads it to decide something about the host. Platforms are detected in `core/` from signals manifests declare, ranked by strength, with the repository's `.zbuild/platforms.json` adding overrides, disabled folders and a fallback platform; `ZBUILD_PLATFORM_OVERRIDE` sets it outright.
+`ZBUILD_PLATFORM` is the target platform a work unit builds for (`ios`, `node`, `generic`), never the host OS. A strategy that runs a unit per platform sets it; every other unit gets `generic`; sourcing the shared libraries never changes it; nothing reads it to decide something about the host. Platforms are detected in `core/` from signals manifests declare, with the repository's `.zbuild/platforms.json` adding overrides, disabled folders and a fallback platform for when none is found; `ZBUILD_PLATFORM_OVERRIDE` sets it outright.
 
 ### §4 — Host differences are probed, not guessed
 

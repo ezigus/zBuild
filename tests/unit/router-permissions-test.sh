@@ -77,6 +77,12 @@ if grep -qxF "$ZBUILD_STAGE_SCRATCH" <<< "$(grep -A1 -xF -- '--add-dir' <<< "$_a
 else
     assert_fail "[SPEC-2] P1: spawn grants ZBUILD_STAGE_SCRATCH via --add-dir" "args: $_args"
 fi
+# PW1 (ADR-058 §3): those three and nothing else, the run's state folder above all.
+ZBUILD_STATE_DIR="$TEST_TEMP_DIR/run-p1/state" _zbuild_build_permissions_settings
+_granted="$(_zbuild_permission_args)"
+_granted="$(grep -A1 -xF -- '--add-dir' <<< "$_granted" | grep -vxF -e '--add-dir' -e '--' | sort)"
+assert_eq "[PW1] a call may write only to the repository, its scratch and the artifacts" \
+    "$(printf '%s\n' "$ZBUILD_ARTIFACT_DIR" "$ZBUILD_REPO_ROOT" "$ZBUILD_STAGE_SCRATCH" | sort)" "$_granted"
 # #1961: measured on CLI 2.1.241 — with repo+scratch alone the design stage's
 # write to <artifacts>/design.md is REFUSED; with this root it lands.
 if grep -qxF "$ZBUILD_ARTIFACT_DIR" <<< "$(grep -A1 -xF -- '--add-dir' <<< "$_args" | grep -vxF -- '--add-dir')"; then

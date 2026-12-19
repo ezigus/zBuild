@@ -18,7 +18,7 @@ A record reaches its file through files, never command-line arguments, so it is 
 
 ### §4 — The terminal shows the run's shape
 
-Banners mark each stage, each loop round and the run's end; a loop's banner names what waits on its stages. An event of high severity also prints one `⚠` line to stderr.
+Banners mark each stage, each loop round and the run's end; a loop's banner names what waits on its stages. The loop events the engine marks as high also print one `⚠` line to stderr.
 
 ## Why
 
@@ -29,4 +29,4 @@ A run that leaves no trace of what a stage was given and said cannot be diagnose
 - §1 → `tests/integration/stage-io-capture-test.sh`; `tests/integration/stage-io-command-capture-test.sh`; `tests/unit/core-output-stage-io-test.sh`
 - §2 → `tests/unit/template-every-stage-io-test.sh` S1, S2; `tests/unit/core-output-stage-io-test.sh`; `tests/unit/core-pipeline-template-test.sh`
 - §3 → `tests/unit/stage-io-large-capture-test.sh`; `tests/integration/stage-io-ordering-invariant-test.sh`
-- §4 → `tests/unit/event-high-banner-test.sh`; `tests/unit/stage-io-cycle-kind-test.sh`; `tests/unit/core-output-stage-io-banner-goldens-test.sh`
+- §4 → `tests/unit/event-high-banner-test.sh`; `tests/unit/core-pipeline-cycle-high-banner-integration-test.sh`; `tests/unit/stage-io-cycle-kind-test.sh`; `tests/unit/core-output-stage-io-banner-goldens-test.sh`

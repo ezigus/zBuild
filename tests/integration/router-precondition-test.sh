@@ -184,8 +184,9 @@ jq -cn \
       plugin:"", kind:"", data:{}, schema_version:1}' \
     >> "$ZBUILD_EVENTS_JSONL"
 
+mkdir -p "$TEST_TEMP_DIR/nohome"
 set +e
-out="$(route_to_model "T2" "ping" --skip-precondition 2>/dev/null)"
+out="$(HOME="$TEST_TEMP_DIR/nohome" route_to_model "T2" "ping" --skip-precondition 2>/dev/null)"
 rc=$?
 set -e
 assert_eq "--skip-precondition without ZBUILD_SCOPE_OVERRIDE → refused (rc=2)" "2" "$rc"
@@ -216,6 +217,19 @@ assert_eq "--skip-precondition with override token → rc=0" "0" "$rc"
 
 skipped_count="$(grep -c '"router.precondition.skipped"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)"
 assert_gt "router.precondition.skipped event emitted on authorised bypass" "$skipped_count" "0"
+
+# ─── Test 4c: the bypass needs BOTH the variable and this run's token (ADR-004 §1)
+set +e
+HOME="$TEST_HOME" route_to_model "T2" "ping" --skip-precondition >/dev/null 2>&1
+rc=$?
+set -e
+assert_eq "[OV1] this run's token but no ZBUILD_SCOPE_OVERRIDE → refused (rc=2)" "2" "$rc"
+echo -n "another-run" > "$TEST_HOME/.zbuild/scope-override-token"
+set +e
+HOME="$TEST_HOME" ZBUILD_SCOPE_OVERRIDE=1 route_to_model "T2" "ping" --skip-precondition >/dev/null 2>&1
+rc=$?
+set -e
+assert_eq "[OV2] ZBUILD_SCOPE_OVERRIDE=1 with another run's token → refused (rc=2)" "2" "$rc"
 
 # ─── Test 5: --skip-precondition with ZBUILD_RUN_ID unset still needs token ──
 # Bootstrapping path: operator must use the literal "bootstrap" as token contents.

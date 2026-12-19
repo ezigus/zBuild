@@ -8,7 +8,7 @@ Every model call goes through the router (`core/router/`), and no code names a m
 
 ### §1 — Models are data
 
-Code names a model only by tier, T0–T4 (T0: no model; T1: micro; T2: standard; T3: heavyweight; T4: experimental, opt-in). `config/models.json` maps each tier to `{provider, family}` (an `id` may pin one exact model), and carries no prices. A stage's tier is its stage file's `config.tier_default`, or a call's own `tiers:` entry; the operator's `ZBUILD_<PLUGIN>_TIER` (named for the plugin the stage runs, so the eight lens stages share `ZBUILD_REVIEW_LENS_TIER`) and the template's tier win over it. A stage with no tier fails loudly, naming its stage file; a tier must be `T0`–`T4`.
+Code names a model only by tier, T0–T4 (T0: no model; T1: micro; T2: standard; T3: heavyweight; T4: experimental, opt-in). `config/models.json` maps each tier to `{provider, family}` (an `id` may pin one exact model), and carries no prices. A stage's tier is its stage file's `config.tier_default`, or a call's own `tiers:` entry; the operator's `ZBUILD_<PLUGIN>_TIER` (named for the plugin the stage runs, so the eight lens stages share `ZBUILD_REVIEW_LENS_TIER`) and the template's tier win over it. A stage with no tier fails loudly; a tier must be `T0`–`T4`.
 
 ### §2 — Providers
 
@@ -29,7 +29,7 @@ A stage file lists every model call its stage makes, by name, with its tools in 
 
 ### §5 — Limits per call
 
-A call's seconds come from the template's `router:` for its stage, then `ZBUILD_ROUTER_TIMEOUT`, then the stage file (`config.router`, or a call's own `limits:` entry), then 300 s; its turns the same way with `ZBUILD_ROUTER_MAX_TURNS`, then 0, which is none. After a stage's call timed out in a loop, its next try's turn limit is raised by half (at most double the first), and that raised limit wins over all of them. One call a try: the router does not retry a call. A call is told its budget in its prompt, from the same values the router enforces; it is told its time is up when its limit passes, and is killed a grace later (`ZBUILD_CALL_GRACE_S`, 300 s). A call told its time is up ends `router_timeout`, and is not done. A call that ends without its done word (`LOOP_COMPLETE`) ends the try `unusable` (`no_done_sentinel`).
+A call's seconds come from the template's `router:` for its stage, then `ZBUILD_ROUTER_TIMEOUT`, then the stage file (`config.router`, or a call's own `limits:` entry), then 300 s; its turns the same way with `ZBUILD_ROUTER_MAX_TURNS`, then 0, which is none. After a stage's call timed out in a loop, its next try's turn limit is raised by half (at most double the first), and that raised limit wins over all of them. One call a try: the router does not retry a call. A call is told its budget in its prompt, from the same values the router enforces; it is told its time is up when its limit passes, and is killed a grace later (`ZBUILD_CALL_GRACE_S`, 300 s). A call told its time is up ends `router_timeout`, and is not done. A call that ends without its done word (`LOOP_COMPLETE`), and not for a limit, a signal or a failure, ends the try `unusable` (`no_done_sentinel`).
 
 ### §6 — Effort
 

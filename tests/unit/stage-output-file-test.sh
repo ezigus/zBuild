@@ -118,6 +118,9 @@ _id=""; zb_rec_new_v _id "$F" out finding OUMORE "another of try 2" > /dev/null 
 assert_eq "[SO7] (guard) a verdict this try wrote stays when it writes records after it" "fail|2" \
     "$(jq -r '.outcome // "none"' "$F" 2>/dev/null)|$(jq '.records | length' "$F" 2>/dev/null)"
 assert_eq "[SO7] (guard) ...and the engine reads it as this try's" "0" "$(stage_result_is_current "$TEST_TEMP_DIR/state" out "$F"; echo $?)"
+touch -t 202001010000 "$F"; stage_dispatch_mark "$TEST_TEMP_DIR/state/pipeline-state.json" out
+assert_eq "[SO7b] a result older than the stage's latest dispatch is read as absent (ADR-054 §4)" "1" \
+    "$(stage_result_is_current "$TEST_TEMP_DIR/state" out "$F"; echo $?)"
 
 print_test_section "SO9: a file that is not the writer's one object is refused"
 printf '%s\n' '{"output":1,"outcome":"pass","reason":"try 1 held"}' '{"output":1,"outcome":"fail","reason":"try 2: tests fail"}' > "$F"
