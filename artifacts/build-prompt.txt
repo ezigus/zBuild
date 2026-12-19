@@ -389,20 +389,31 @@ Answer each record shown in full by its id, with an answer word its group names 
 
 ### design — design-part: how the change will be built, in design's words: each decision, each SPEC (a behaviour a test must show), each step build follows, the wiring, the checks it supersedes, and its title
 Answer each by its id: holds, or raise a finding about it
-- DSTITL-1 (opened by design): zbuild_push_reconcile reads origin's tip from the exact ref refs/heads/<branch> only; type: title; test-author answered holds: the title states the exact-ref read the tests assert.
-- DSDECI-1 (opened by design): Goal: origin's tip is the branch's own ref only (ADR-057 amendment 2026-11-29, #2652). Context: zbuild_push_reconcile in scripts/lib/git-remote.sh runs git ls-remote --heads origin "$branch" and takes the first word of the whole output; ls-remote matches by the end of a name, so a decoy like refs/heads/a/refs/heads/<branch> can be read as the tip. The sibling zbuild_push_branch_no_rewind in the same file already queries refs/heads/$branch, which is the existing pattern, so no new helper or file is added. Decided: query with refs/heads/<branch>, then select in bash the line whose ref field is exactly refs/heads/<branch>; the query alone is not enough because the pattern still matches decoys ending in it. No match means the branch is absent (first push); a match gives the remote sha. Outside assumptions: git ls-remote prints "<sha><TAB><ref>" per line, a stable documented format; a failing ls-remote is already checked and returns 3; no sort order is assumed, because the line is chosen by name, not position.; type: decision; design answered holds: It reads the exact ref by name, which is what RQREAD-1 asks. It names its outside assumptions: the `ls-remote` line format, and the exit-3 path when `ls-remote` fails. It also says no sort order is assumed.; test-author answered holds: exact-ref selection by name is what DSREAD-1, DSABSN-1 and DSPUSH-1 test.
-- DSDECI-2 (opened by design): Goal: the spec names this reader. Context: ADR-057 (docs/adr/ADR-057-build-mode.md) has no mention of push_reconcile and its Enforced by section does not name the test. Decided: add to the dated amendment that origin's tip is the branch's own ref only, never another whose name ends the same (ls-remote matches by the end of a name), naming zbuild_push_reconcile, and add an Enforced by line pointing to tests/unit/git-remote-push-reconcile-test.sh; the enforced-by lint needs that file and any label named to exist in it. The file stays under 500 lines or does not grow if listed.; type: decision; design answered holds: It names `zbuild_push_reconcile` in the ADR amendment and adds the Enforced by line for the test. This is what RQADR-1 asks.; test-author answered holds: an ADR amendment and Enforced by line; no test of mine is needed beyond the named test file.
-- DSREAD-1 (opened by design): Origin's tip is read from the exact ref, whatever decoys surround it; type: spec; design answered holds: In the base code, `zbuild_push_reconcile` takes `remote_sha` from the first word of the whole `ls-remote` output. A decoy that sorts first is therefore read as origin's tip, and it points at a different commit. Reconcile then pushes where it should not, so [code] is right. A last-line read would take the second decoy, so the Given also demands both decoys. The Then (returns 0, no push) is observable.; test-author answered holds: tests/unit/git-remote-push-reconcile-test.sh builds a real bare origin with decoys before and after the branch ref, each at a different commit. It asserts rc 0 and no push, and fails on a first-line or last-line read.
-- DSABSN-1 (opened by design): A decoy that matches by name suffix is not taken for the branch when the branch is absent; type: spec; design answered holds: In the code from before this change, a decoy-only origin gives a non-empty `remote_ls`. That skips the first-push branch, so [code] is the right tag. Its Then, "pushes the branch as a first push (push -u) and returns 0", is observable. The case follows from RQREAD-1, because no exact line means the branch is absent.; test-author answered holds: the same file builds an origin holding only a decoy. It asserts push -u as a first push and rc 0. The old code skips the first-push branch, so it fails there.
-- DSDOC-1 (opened by design): ADR-057 carries a dated amendment saying origin's tip is the branch's own ref only, never another whose name ends the same, names zbuild_push_reconcile as bound by it, and its Enforced by section names tests/unit/git-remote-push-reconcile-test.sh; type: spec; design answered holds: Only a document changes, so [doc] is the right tag. It covers all of RQADR-1: the amendment, the naming of the reader, and the Enforced by entry.; test-author answered holds: a doc SPEC, checked by the ADR enforced-by lint, not by a test of mine.
-- DSSTEP-1 (opened by design): In zbuild_push_reconcile query refs/heads/<branch> and take remote_sha from the line whose ref is exactly refs/heads/<branch>, treating no such line as absent; type: step; design answered holds: it changes only `scripts/lib/git-remote.sh`, where `zbuild_push_reconcile` runs `git ls-remote --heads origin "$branch"`. The step switches that to an exact-ref read, which RQREAD-1 asks for. It serves DSREAD-1, DSPUSH-1 and DSABSN-1, and each of them needs that read.; test-author answered holds: the step serves DSREAD-1, DSPUSH-1 and DSABSN-1, and the tests demand that exact-ref read.
-- DSSTEP-2 (opened by design): Add the amendment text naming zbuild_push_reconcile and the Enforced by line for the test; type: step; design answered holds: it changes only `docs/adr/ADR-057-build-mode.md`, which exists in the repository. It covers the amendment text and the Enforced by line, which is all RQADR-1 asks for, and serves DSDOC-1. The issue's scope line gives the file name as `ADR-057-build-mode-criteria.md`. The file actually on disk is `ADR-057-build-mode.md`, so the step is right to name that one.; test-author answered holds: a doc step serving DSDOC-1.
-- DSWIRE-1 (opened by design): zbuild_push_reconcile is already called by the PR stages; the changed read is on that path; type: wiring; test-author answered holds: the tests call zbuild_push_reconcile itself, the function the PR stages call.
-- DSPUSH-1 (opened by design): A decoy at local HEAD is not taken for origin's tip when the branch's own ref differs; type: spec; design answered holds: In the base code, a decoy at local HEAD that sorts first gives `remote_sha == local_sha`. Reconcile then returns "up to date" without pushing, so [code] is right. The Then, that origin's own ref is advanced to local HEAD with return 0, can be seen on origin.; test-author answered holds: the same file builds an origin with the own ref behind HEAD and a decoy at HEAD. It asserts the own ref is advanced to HEAD and rc 0. The old code reads the decoy and sees up to date, so it fails there.
+- DSWIRE-1 (opened by design): the callers of zbuild_push_reconcile already exist and are not edited; the changed read is inside the function they call, so no existing file is changed to reach it; type: wiring; build answered holds: the function is the one the PR stages call.; test-author answered holds: my tests call zbuild_push_reconcile itself, the function the PR stages call.
+  · DSTITL-1 (design-part, title): zbuild_push_reconcile reads origin's tip from the exact ref refs/heads/<branch> only
+  · DSDECI-1 (design-part, decision): Goal: origin's tip is the branch's own ref only (ADR-057 amendment 2026-11-29, #2652). Context: zbui…
+  · DSDECI-2 (design-part, decision): Goal: the spec names this reader. Context: ADR-057 (docs/adr/ADR-057-build-mode.md) has no mention o…
+  · DSREAD-1 (design-part, spec): Origin's tip is read from the exact ref, whatever decoys surround it
+  · DSABSN-1 (design-part, spec): A decoy that matches by name suffix is not taken for the branch when the branch is absent
+  · DSDOC-1 (design-part, spec): ADR-057 carries a dated amendment saying origin's tip is the branch's own ref only, never another wh…
+  · DSSTEP-1 (design-part, step): In zbuild_push_reconcile query refs/heads/<branch> and take remote_sha from the line whose ref is ex…
+  · DSSTEP-2 (design-part, step): Add the amendment text naming zbuild_push_reconcile and the Enforced by line for the test
+  · DSPUSH-1 (design-part, spec): A decoy at local HEAD is not taken for origin's tip when the branch's own ref differs
 
 ### test-author — test: a test file test-author wrote, and the requirements it proves
 Answer each by its id: holds, or raise a finding about it
-- TATEST-1 (opened by test-author): the test file tests/unit/git-remote-push-reconcile-test.sh; type: test-file; test-author answered holds: The three tagged cases use a real bare origin and a real clone, and call zbuild_push_reconcile through a git wrapper that logs each call and then runs real git. DSREAD-1: origin holds the branch's own ref at TIP, a decoy that sorts before it at MID and a decoy that sorts after it at SIDE. Each decoy differs from TIP and local HEAD is TIP. The test asserts a return of 0 and no push line in the git log, and checks that origin's own ref is untouched. A first-line or last-line read would take a decoy's SHA, which differs from HEAD, and the function would then push or force, so the test fails for the intended reason. DSABSN-1: origin holds only the decoy ref a/refs/heads/feat. The test asserts a return of 0 and a logged push -u origin feat, and checks origin's own ref ends at TIP. A suffix-matching read would take the decoy's SHA, which equals HEAD here, and skip the push, so both assertions would fail. DSPUSH-1: origin's own ref is at MID, behind HEAD, and the decoy is at TIP, equal to HEAD. The test asserts origin's refs/heads/feat is advanced to TIP and the return is 0, so a decoy-first read, which would see "up to date" and skip the push, fails it. The untagged checks are the earlier mock-based cases T1 to T6b. They cover the other behaviours of this function, and the mock's ls-remote output keeps the same shape under an exact-ref read. The new cases keep to Given, When and Then sections, write only under the test's own temp directory, restore PATH and unset the exported REAL_GIT variables.
+- TATEST-1 (opened by test-author): the test file tests/unit/git-remote-push-reconcile-test.sh; type: test-file; build answered holds: the test file passes against the change.; test answered holds: the suite ran to its end and no check about it failed; test-author answered holds: The three tagged cases use a real bare origin and a real clone. They call zbuild_push_reconcile behind a git wrapper that logs every call and then runs real git, so "runs no push" can be observed. DSREAD-1 has the branch's own ref at TIP, a decoy that sorts before it at MID and a decoy that sorts after it at SIDE. Each decoy differs from TIP, and local HEAD is TIP. The test asserts rc 0 and no push line in the log, so a first-line read or a last-line read would push and fail. DSABSN-1 has only a decoy ref ending in refs/heads/feat. The test asserts rc 0 and a "push -u origin feat" line, and that origin's own ref now equals TIP. Reading the decoy as the branch would give a plain push or no push, never push -u. DSPUSH-1 has origin's own ref at MID behind HEAD and a decoy at TIP. The test asserts that origin's own ref is advanced to TIP and that rc is 0. Taking the decoy as the tip would skip the push and leave the ref at MID. The tests keep Given, When and Then sections. The only state changed outside the sandbox is the exported REAL_GIT variable, which is unset at the end, and PATH, which is restored after each call. The older mocked cases T1–T6b carry no SPEC tag. They test existing reconcile behaviour that this change does not touch.
+
+### build — change: the work build did for one design step: the step and the files it changed
+Done, leave as is: BUSTEP-1, BUSTEP-2
+
+### test — finding: what the test stage found wrong when it ran the suite, its own checks and the acceptance check
+Answer each by its id: fixed, wrong or not-mine
+- TEDOCS-1 (opened by test): tests/unit/docs-adr-structure-test.sh fails: [F6] every ADR in docs/adr has the form — tests/unit/docs-adr-structure-test.sh | [F6] every ADR in docs/adr has the form — expected: , got: "ADR-057-build-mode.md: an unexpected section: ## Amendment 2026-11-29 — origin's tip is the branch's own ref⏎"; type: failing-check; about HYTEXT-1; test must change; change must change; test-author answered not-mine: docs-adr-structure-test.sh enforces ADR-066 §1 (its own case F2 asserts an amendment section fails), so that test is right. ADR-057 must carry the 2026-11-29 text inside its existing sections, not under a "## Amendment" heading.
+
+### issue-acceptance — finding: a requirement or limit of the issue the change does not meet, a part of the change no requirement asks for, or a question about the issue's words
+Answer each by its id: fixed, wrong or not-mine
+- IAADRF-1 (opened by issue-acceptance): The ADR edit breaks `tests/unit/docs-adr-structure-test.sh` [F6], and the test verdict is fail. The change adds a `## Amendment 2026-11-29 — origin's tip is the branch's own ref` section to `ADR-057-build-mode.md`. ADR-066 §1 allows only one form, and the check reports "an unexpected section: ## Amendment 2026-11-29". The amendment has to be written in the form the ADR structure allows. The Enforced by entry for the test must still pass `lint-adr-enforced-by.sh`. I did not check how other ADRs record amendments. — ACCEPTED IF: ADR-057's amendment names `zbuild_push_reconcile`, its Enforced by section names `tests/unit/git-remote-push-reconcile-test.sh`, and the ADR passes `docs-adr-structure-test.sh` [F6]. — docs/adr/ADR-057-build-mode.md | ## Amendment 2026-11-29 — origin's tip is the branch's own ref; type: unmet; about RQADR-1; change must change
 
 
 ### design (verdict: pass)
@@ -422,6 +433,43 @@ Summary:
 - tests/unit/git-remote-push-reconcile-test.sh — DSREAD-1, DSABSN-1, DSPUSH-1
 - Each [code] requirement's test must fail on the code from before this change, and pass once the code is written.
 
+### build (verdict: pass) — your own
+Your output below was written for an earlier version of design_output — check it against the current one.
+Outputs:
+- build_output: /home/runner/work/_temp/zbuild-state/artifacts/build-output.json
+- build_stage_summary: /home/runner/work/_temp/zbuild-state/artifacts/build-summary.md
+- diff_patch: /home/runner/work/_temp/zbuild-state/artifacts/diff.patch
+
+Your notes so far, written for an earlier version of design_output — check them against the current one (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):
+Build done: git-remote.sh exact-ref read, ADR-057 amendment. Test passes (27/27).
+
+### test (verdict: fail)
+Outputs:
+- acceptance_detail: /home/runner/work/_temp/zbuild-state/artifacts/acceptance-summary.txt
+- test_errors: /home/runner/work/_temp/zbuild-state/artifacts/test-errors.log
+- test_output_log: /home/runner/work/_temp/zbuild-state/artifacts/test-output.log
+- test_timing: /home/runner/work/_temp/zbuild-state/artifacts/test-timing.log
+
+Errors it hit (last 4096B of /home/runner/work/_temp/zbuild-state/artifacts/test-errors.log):
+unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.gZ24Pt/tests/unit/docs-adr-structure-test.sh
+
+  every ADR has one form (ADR-066 §1)
+  ══════════════════════════════════════════
+
+  ✓ [F1] a well-formed ADR passes
+  ✓ [F2] an amendment section fails, named
+  ✓ [F3] a skipped section number fails
+  ✓ [F4] no Why fails
+  ✓ [F5] a Status other than Live or Retired fails
+  ✗ [F6] every ADR in docs/adr has the form
+    expected: , got: "ADR-057-build-mode.md: an unexpected section: ## Amendment 2026-11-29 — origin's tip is the branch's own ref⏎"
+
+  ──────────────────────────────────────────
+
+  1 of 6 tests failed
+
+  ✗ [F6] every ADR in docs/adr has the form
+
 ### intake (verdict: pass)
 Outputs:
 - intake_output: /home/runner/work/_temp/zbuild-state/artifacts/intake-output.json
@@ -439,18 +487,6 @@ Summary:
   - added: RQREAD-1 `zbuild_push_reconcile` reads origin's tip only from the line whose ref is exactly `refs/heads/<branch>`, with no decoy before or after it.
   - added: RQTEST-1 the test (`tests/unit/git-remote-push-reconcile-test.sh`) uses real git with a bare origin holding two decoy refs, one sorting before the branch's ref and one after. It fails on the current first-line read and on a last-line read.
   - added: RQADR-1 ADR-057's amendment names this reader too, and its Enforced by section names the test.
-
-### build (verdict: unusable) — your own
-Outputs:
-- build_output: /home/runner/work/_temp/zbuild-state/artifacts/build-output.json
-- build_stage_summary: /home/runner/work/_temp/zbuild-state/artifacts/build-summary.md
-- diff_patch: /home/runner/work/_temp/zbuild-state/artifacts/diff.patch
-
-Why your last try could not be used:
-reply_unusable: TATEST-1 is owed your status: TATEST-1: holds — <why it holds>, or a finding of yours about it; DSTITL-1 is owed your status: DSTITL-1: holds — <why it holds>, or a finding of yours about it; DSDECI-1 is owed your status: DSDECI-1: holds — <why it holds>, or a finding of yours about it; DSDECI-2 is owed your status: DSDECI-2: holds — <why it holds>, or a finding of yours about it; DSREAD-1 is owed your status: DSREAD-1: holds — <why it holds>, or a finding of yours about it; DSABSN-1 is owed your status: DSABSN-1: holds — <why it holds>, or a finding of yours about it; DSDOC-1 is owed your status: DSDOC-1: holds — <why it holds>, or a finding of yours about it; DSWIRE-1 is owed your status: DSWIRE-1: holds — <why it holds>, or a finding of yours about it; DSPUSH-1 is owed your status: DSPUSH-1: holds — <why it holds>, or a finding of yours about it
-
-Your notes so far (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):
-Build done: git-remote.sh exact-ref read, ADR-057 amendment. Test passes (27/27).
 
 ## What you must not do
 
@@ -514,38 +550,24 @@ These rules are the same for every stage.
 ## Your last reply could not be used
 
 Your reply could not be used: 
-line 1: BUSTEP-1 is not in this message
-line 5: BUSTEP-2 is not in this message
-DSSTEP-1 is owed your status: DSSTEP-1: holds — <why it holds>, or a finding of yours about it
-DSSTEP-2 is owed your status: DSSTEP-2: holds — <why it holds>, or a finding of yours about it
+TATEST-1 is owed your status: TATEST-1: holds — <why it holds>, or a finding of yours about it
+DSWIRE-1 is owed your status: DSWIRE-1: holds — <why it holds>, or a finding of yours about it
 
 Answer again, in the form asked for above, and fix what is named. Do not do the work again: what your reply says stands, only its form was wrong.
 
 Your reply was:
 <<<
-BUSTEP-1: done — push_reconcile queries refs/heads/<branch> and picks the line whose ref is exactly that; none means absent
+BUSTEP-1: done — zbuild_push_reconcile queries refs/heads/<branch> and picks the line whose ref is exactly that (done in an earlier try)
 step: DSSTEP-1
-quote: scripts/lib/git-remote.sh | if [[ "$_ls_ref" == "refs/heads/$branch" ]]; then
+quote: scripts/lib/git-remote.sh | refs/heads/$branch
 
-BUSTEP-2: done — ADR-057 amendment names zbuild_push_reconcile and Enforced by lists the test
+BUSTEP-2: done — moved the amendment into ADR-057 as §4 (no Amendment heading), naming zbuild_push_reconcile, with a §4 Enforced by line for the test
 step: DSSTEP-2
-quote: docs/adr/ADR-057-build-mode.md | - Amendment 2026-11-29 → `tests/unit/git-remote-push-reconcile-test.sh`
+quote: docs/adr/ADR-057-build-mode.md | - §4 → `tests/unit/git-remote-push-reconcile-test.sh`
 
-TATEST-1: holds — the test file passes (27/27) against the change.
+TEDOCS-1: fixed — ADR-057 text is now §4 inside the Decision section; docs-adr-structure-test passes
+quote: docs/adr/ADR-057-build-mode.md | - §4 → `tests/unit/git-remote-push-reconcile-test.sh`
 
-DSTITL-1: holds — title matches the exact-ref read.
-
-DSDECI-1: holds — implemented as decided.
-
-DSDECI-2: holds — ADR amendment and Enforced by line added.
-
-DSREAD-1: holds — exact-ref selection ignores decoys either side.
-
-DSABSN-1: holds — decoy-only origin gives no match, so first push.
-
-DSDOC-1: holds — amendment and Enforced by line present.
-
-DSWIRE-1: holds — the function is the one the PR stages call.
-
-DSPUSH-1: holds — a decoy at HEAD is not taken for the tip.
+IAADRF-1: fixed — same change; docs-adr-structure-test (6/6) and lint-adr-enforced-by pass
+quote: docs/adr/ADR-057-build-mode.md | - §4 → `tests/unit/git-remote-push-reconcile-test.sh`
 >>>
