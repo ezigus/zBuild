@@ -1,6 +1,6 @@
 ## hydrate — pass
 
-- restored 48 artifact(s) from prior runs (restored)
+- restored 65 artifact(s) from prior runs (restored)
 
 - source: remote
-- detail: restored 48 artifact(s) from zbuild/state/issue-2662
+- detail: restored 65 artifact(s) from zbuild/state/issue-2662
