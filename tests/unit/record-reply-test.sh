@@ -130,6 +130,8 @@ assert_eq "[P14] a carried-on line under type: says where a record's words go" "
     "$_rc|$(_yes grep -qF 'line 6: a "| " line carries on the line just above it, here type:, which takes one word. A record'"'"'s words go on its record line, with its "| " lines right after it' <<< "$_probs")"
 _parse "$_f1: fixed — x"$'\n\n'"BUQUES: open — a question"$'\n'"kind: finding"$'\n'"| the words of it"; _rc=$?
 assert_eq "[P14] and under kind:" "1|yes" "$_rc|$(_yes grep -qF 'line 5: a "| " line carries on the line just above it, here kind:, which takes one word.' <<< "$_probs")"
+_parse "$_f1: wrong — no"$'\n'"WHY: because - the trap runs"; _rc=$?
+assert_eq "[P14] a field in capitals whose value has a dash is still a field, never called a code" "0|because - the trap runs" "$_rc|$(jq -r '.[0].note.why // empty' <<< "$_ops")"
 _ED="$(jq -c '. + {edits: true}' <<< "$ST")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_msg" "$_ED" "$_f1: fixed — x"$'\n\n'"$_c1: open — new words"$'\n'"type: unmet"$'\n'"| the words of it"; _rc=$?
 assert_eq "[P14] and under type: given again on the stage's own record" "1|yes" "$_rc|$(_yes grep -qF 'line 5: a "| " line carries on the line just above it, here type:, which takes one word.' <<< "$_probs")"
@@ -302,7 +304,7 @@ assert_eq "[P4] a word another stage's record is not answered with, on a record 
 _parse "$_f2: fixed — carried, not owed"; _rc=$?
 assert_eq "[P4] a record shown but not owed may be answered (decided with the user); the owed one missing is a problem" "1|answer|yes" \
     "$_rc|$(jq -r '.[0].op' <<< "$_ops")|$(_w 'TELOCK-1 is owed an answer and has none')"
-assert_eq "[P4] a code of another stage's prefix is not a record line" "yes" "$(_w4 "line 24: TELOCK is not your code: a new record's code starts with BU; an answer names its record's id, with its number (TELOCK-1)")"
+assert_eq "[P4] a code of another stage's prefix is not a record line" "yes" "$(_w4 "line 24: TELOCK is not your code: a new record's code starts with BU; an answer names its record's id, with its number (TELOCK-<its number>)")"
 _parse "$_f1: fixed — x
 severity: high"; _rc=$?
 assert_eq "[P4] a field other than why, accepted if or quote under another stage's record" "1|yes" "$_rc|$(_w "line 2: under an answer to another stage's record, only why, accepted if, quote and fix")"

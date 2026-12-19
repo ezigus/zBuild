@@ -118,8 +118,9 @@ def fieldval($kn; $key; $val):
     elif ($l | ascii_upcase | explode | map(select((. >= 65 and . <= 90) or (. >= 48 and . <= 57))) | implode) == "LOOPCOMPLETE" then .cur = null | .last = null | .skip = false
     elif $hdr == null and $reclike then .skipans = false | bad("a record line is <id or code>: <state> — <text>")
     # A record line whose code is no code (#2773): said so, and what a code is.
-    elif $hdr == null and ($l | test("^[A-Z][A-Z0-9]*(-[0-9]+)?:\\s*[a-z]+(-[a-z]+)*\\s*(—|–|--?)")) then .skipans = false
-      | ($l | split(":")[0] | .[:20]) as $c | bad(if $c | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$") then "\($c) is not your code: a new record'"'"'s code starts with \($S.prefix); an answer names its record'"'"'s id, with its number (\($c)-1)"
+    elif $hdr == null and (notekeys + allfields + ["kind"] | index($fkey)) == null
+      and ($l | test("^[A-Z][A-Z0-9]*(-[0-9]+)?:\\s*[a-z]+(-[a-z]+)*\\s*(—|–|--?)")) then .skipans = false
+      | ($l | split(":")[0] | .[:20]) as $c | bad(if $c | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$") then "\($c) is not your code: a new record'"'"'s code starts with \($S.prefix); an answer names its record'"'"'s id, with its number (\($c)-<its number>)"
         else "\($c) is not a code: a code is \($S.prefix) and 3 or 4 more capital letters or digits, a letter first (\($S.prefix)LOCK). Leave the number off: it is added for you" end)
     elif $hdr != null and $hdr.n != null then
       ("\($hdr.code)-\($hdr.n)") as $id | .skip = false | .skipans = ($mine[$id] == null and $hdr.code[0:2] != $S.prefix)
