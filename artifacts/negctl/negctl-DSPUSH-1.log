@@ -1,0 +1,127 @@
+### DSPUSH-1 baseline tests/unit/git-remote-push-reconcile-test.sh
+
+[38;2;0;212;255m[1m  git-remote.sh: zbuild_push_reconcile (Issue PR)[0m
+[2m  ══════════════════════════════════════════[0m
+
+
+  [38;2;0;212;255mT1: absent remote branch → push -u[0m
+  [38;2;74;222;128m✓[0m [T1] rc == 0
+  [38;2;74;222;128m✓[0m [T1] recorded 'push -u origin featB'
+
+  [38;2;0;212;255mT2: remote == local → skip push[0m
+  [38;2;74;222;128m✓[0m [T2] rc == 0
+  [38;2;74;222;128m✓[0m [T2] no push recorded
+
+  [38;2;0;212;255mT3: remote is ancestor → fast-forward push[0m
+  [38;2;74;222;128m✓[0m [T3] rc == 0
+  [38;2;74;222;128m✓[0m [T3] recorded 'push origin featB'
+  [38;2;74;222;128m✓[0m [T3] no --force on fast-forward
+
+  [38;2;0;212;255mT4: diverged → --force-with-lease on feature branch[0m
+  [38;2;74;222;128m✓[0m [T4] rc == 0
+  [38;2;74;222;128m✓[0m [T4] recorded force-with-lease with expected remote sha
+
+  [38;2;0;212;255mT4b: remote strictly ahead → skip, never force[0m
+  [38;2;74;222;128m✓[0m [T4b] rc == 0 (no-op skip when remote is ahead)
+  [38;2;74;222;128m✓[0m [T4b] no push when remote strictly ahead (preserves remote commits)
+  [38;2;74;222;128m✓[0m [T4b] no force-with-lease when remote strictly ahead
+
+  [38;2;0;212;255mT5: push fails → rc 3 with real stderr[0m
+  [38;2;74;222;128m✓[0m [T5] rc == 3 on genuine failure
+  [38;2;74;222;128m✓[0m [T5] stderr surfaced in ZBUILD_PUSH_RECONCILE_ERR
+
+  [38;2;0;212;255mT6: refuse to force-push default branch[0m
+  [38;2;74;222;128m✓[0m [T6] rc == 4 (refused)
+  [38;2;74;222;128m✓[0m [T6] no force-push on default branch
+  [38;2;74;222;128m✓[0m [T6] err mentions default branch
+
+  [38;2;0;212;255mT6b: refuse when branch == resolved origin/HEAD default[0m
+  [38;2;74;222;128m✓[0m [T6b] rc == 4 (refused via resolved default)
+  [38;2;74;222;128m✓[0m [T6b] no force-push on resolved default branch
+
+  [38;2;0;212;255mDSREAD-1: decoys sorting before and after the branch ref[0m
+  [38;2;74;222;128m✓[0m [#2662/DSREAD-1] rc == 0
+  [38;2;248;113;113m✗[0m [#2662/DSREAD-1] no push run
+    [2mexpected: , got: push origin feat[0m
+  [38;2;74;222;128m✓[0m [#2662/DSREAD-1] origin's own ref untouched
+
+  [38;2;0;212;255mDSABSN-1: decoy only, no own ref[0m
+  [38;2;74;222;128m✓[0m [#2662/DSABSN-1] rc == 0
+  [38;2;248;113;113m✗[0m [#2662/DSABSN-1] pushed as first push (push -u)
+    [2moutput missing: push -u origin feat[0m
+  [38;2;248;113;113m✗[0m [#2662/DSABSN-1] origin's own ref now at HEAD
+    [2mexpected: 80ad31d552e4a0e2a13727e875ede6886c10213f, got: [0m
+
+  [38;2;0;212;255mDSPUSH-1: decoy at local HEAD, own ref behind[0m
+  [38;2;248;113;113m✗[0m [#2662/DSPUSH-1] origin's own ref advanced to local HEAD
+    [2mexpected: 80ad31d552e4a0e2a13727e875ede6886c10213f, got: 877dbd1ee98b4db72b970868463f277a24da1135[0m
+  [38;2;74;222;128m✓[0m [#2662/DSPUSH-1] rc == 0
+
+[2m  ──────────────────────────────────────────[0m
+
+  [38;2;248;113;113m[1m4 of 27 tests failed[0m
+
+  [38;2;248;113;113m✗[0m [#2662/DSREAD-1] no push run
+  [38;2;248;113;113m✗[0m [#2662/DSABSN-1] pushed as first push (push -u)
+  [38;2;248;113;113m✗[0m [#2662/DSABSN-1] origin's own ref now at HEAD
+  [38;2;248;113;113m✗[0m [#2662/DSPUSH-1] origin's own ref advanced to local HEAD
+
+### DSPUSH-1 head tests/unit/git-remote-push-reconcile-test.sh
+
+[38;2;0;212;255m[1m  git-remote.sh: zbuild_push_reconcile (Issue PR)[0m
+[2m  ══════════════════════════════════════════[0m
+
+
+  [38;2;0;212;255mT1: absent remote branch → push -u[0m
+  [38;2;74;222;128m✓[0m [T1] rc == 0
+  [38;2;74;222;128m✓[0m [T1] recorded 'push -u origin featB'
+
+  [38;2;0;212;255mT2: remote == local → skip push[0m
+  [38;2;74;222;128m✓[0m [T2] rc == 0
+  [38;2;74;222;128m✓[0m [T2] no push recorded
+
+  [38;2;0;212;255mT3: remote is ancestor → fast-forward push[0m
+  [38;2;74;222;128m✓[0m [T3] rc == 0
+  [38;2;74;222;128m✓[0m [T3] recorded 'push origin featB'
+  [38;2;74;222;128m✓[0m [T3] no --force on fast-forward
+
+  [38;2;0;212;255mT4: diverged → --force-with-lease on feature branch[0m
+  [38;2;74;222;128m✓[0m [T4] rc == 0
+  [38;2;74;222;128m✓[0m [T4] recorded force-with-lease with expected remote sha
+
+  [38;2;0;212;255mT4b: remote strictly ahead → skip, never force[0m
+  [38;2;74;222;128m✓[0m [T4b] rc == 0 (no-op skip when remote is ahead)
+  [38;2;74;222;128m✓[0m [T4b] no push when remote strictly ahead (preserves remote commits)
+  [38;2;74;222;128m✓[0m [T4b] no force-with-lease when remote strictly ahead
+
+  [38;2;0;212;255mT5: push fails → rc 3 with real stderr[0m
+  [38;2;74;222;128m✓[0m [T5] rc == 3 on genuine failure
+  [38;2;74;222;128m✓[0m [T5] stderr surfaced in ZBUILD_PUSH_RECONCILE_ERR
+
+  [38;2;0;212;255mT6: refuse to force-push default branch[0m
+  [38;2;74;222;128m✓[0m [T6] rc == 4 (refused)
+  [38;2;74;222;128m✓[0m [T6] no force-push on default branch
+  [38;2;74;222;128m✓[0m [T6] err mentions default branch
+
+  [38;2;0;212;255mT6b: refuse when branch == resolved origin/HEAD default[0m
+  [38;2;74;222;128m✓[0m [T6b] rc == 4 (refused via resolved default)
+  [38;2;74;222;128m✓[0m [T6b] no force-push on resolved default branch
+
+  [38;2;0;212;255mDSREAD-1: decoys sorting before and after the branch ref[0m
+  [38;2;74;222;128m✓[0m [#2662/DSREAD-1] rc == 0
+  [38;2;74;222;128m✓[0m [#2662/DSREAD-1] no push run
+  [38;2;74;222;128m✓[0m [#2662/DSREAD-1] origin's own ref untouched
+
+  [38;2;0;212;255mDSABSN-1: decoy only, no own ref[0m
+  [38;2;74;222;128m✓[0m [#2662/DSABSN-1] rc == 0
+  [38;2;74;222;128m✓[0m [#2662/DSABSN-1] pushed as first push (push -u)
+  [38;2;74;222;128m✓[0m [#2662/DSABSN-1] origin's own ref now at HEAD
+
+  [38;2;0;212;255mDSPUSH-1: decoy at local HEAD, own ref behind[0m
+  [38;2;74;222;128m✓[0m [#2662/DSPUSH-1] origin's own ref advanced to local HEAD
+  [38;2;74;222;128m✓[0m [#2662/DSPUSH-1] rc == 0
+
+[2m  ──────────────────────────────────────────[0m
+
+  [38;2;74;222;128m[1mAll 27 tests passed[0m
+

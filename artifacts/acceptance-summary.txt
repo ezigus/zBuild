@@ -1,0 +1,16 @@
+the acceptance check failed — plugins/tool/pr-delivery/lib/merge.sh/plugins/tool/pr-delivery/lib/open.sh is not changed by this change — name a file the change touches, or write WIRING: none
+NEGCTL PASS DSREAD-1
+      design : Origin's tip is read from the exact ref, whatever decoys surround it
+      asserts: assert_eq "[#2662/DSREAD-1] rc == 0" "0" "$_rc"
+NEGCTL PASS DSABSN-1
+      design : A decoy that matches by name suffix is not taken for the branch when the branch is absent
+      asserts: assert_eq "[#2662/DSABSN-1] rc == 0" "0" "$_rc"
+NEGCTL SKIP DSDOC-1 doc
+      design : ADR-057 carries a dated amendment saying origin's tip is the branch's own ref only, never another wh…
+      asserts: <none found>
+NEGCTL PASS DSPUSH-1
+      design : A decoy at local HEAD is not taken for origin's tip when the branch's own ref differs
+      asserts: assert_eq "[#2662/DSPUSH-1] origin's own ref advanced to local HEAD" "$_TIP"      "$("$_realgit" -C …
+REACHABILITY FAIL wiring_not_on_path plugins/tool/pr-delivery/lib/merge.sh
+REACHABILITY FAIL wiring_not_on_path plugins/tool/pr-delivery/lib/open.sh
+REACHABILITY PASS change scripts/lib/git-remote.sh
