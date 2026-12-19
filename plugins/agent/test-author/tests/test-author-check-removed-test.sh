@@ -15,6 +15,12 @@
 # TR2 [guard]  ...raised again, it stays open
 # TR4 [change] a reply that says nothing of the removed SPEC does not close
 #              its finding
+# TR5 [change] a removed SPEC whose finding the check raised again is not
+#              asked about again until design answers it
+# TR6 [change] a check asked about a changed test closes no finding about a
+#              SPEC it was not asked about
+# TR7 [change] when the reply asked again is refused and the first kept, what
+#              the first said decides what closes
 # TR3 [change] a removed test that one of its findings is about is shown
 #              removed and judged, with the rule; not raised again, the
 #              finding closes
@@ -52,8 +58,14 @@ _fresh() {
 }
 REPLY=""; P="$TEST_TEMP_DIR/prompt.txt"
 # Faked at the model's wrapper, under the router and redaction (ADR-012).
-_route_call_claude() { printf '%s' "$2" > "$P"; _ROUTE_RESPONSE="$REPLY"; return 0; }
-_judge() { REPLY="$1"; : > "$P"; _ta_check "$D" "$R" T2 "$A" > /dev/null 2>&1; }
+# REPLY2, when set, answers the second call of a check (it is asked again).
+_route_call_claude() {
+    printf '%s' "$2" > "$P"; printf 'x\n' >> "$P.n"
+    local _n; _n="$(wc -l < "$P.n" | tr -d ' ')"
+    if [[ -n "${REPLY2:-}" && "$_n" == 2 ]]; then _ROUTE_RESPONSE="$REPLY2"; else _ROUTE_RESPONSE="$REPLY"; fi
+    return 0
+}
+_judge() { REPLY="$1"; : > "$P"; : > "$P.n"; _ta_check "$D" "$R" T2 "$A" > /dev/null 2>&1; }
 _state() { jq -r --arg c "$1" '[.records[] | select(.kind == "finding" and .fields.check == $c) | .state] | join(" ")' "$A/test-author-output.json" 2>/dev/null; }
 UNTEST=$'TACHCK: open — DSFAST-1 cannot be proven by a test: no time is given to measure against — ACCEPTED IF: the SPEC names what a test sees\ncheck: untestable\nabout: DSFAST-1'
 
@@ -92,6 +104,33 @@ _judge "$TR: holds — it holds"$'\n\n'"$UNTEST"
 ZBUILD_STAGE_TRY=2 zb_test_design "$A" "DSFAST-1: removed — no test can see it" > /dev/null
 _judge "LOOP_COMPLETE"
 assert_eq "[TR4] a reply that says nothing of the removed SPEC does not close its finding" "open" "$(_state validator:untestable)"
+
+print_test_section "TR5: a removed SPEC its check has judged since"
+_fresh tr5
+_judge "$TR: holds — it holds"$'\n\n'"$UNTEST"
+ZBUILD_STAGE_TRY=2 zb_test_design "$A" "DSFAST-1: removed — no test can see it" > /dev/null
+_judge "$UNTEST"
+_judge "LOOP_COMPLETE"
+assert_eq "[TR5] raised again, nothing new since: the check is not asked again" "0|open" "$(wc -c < "$P" | tr -d ' ')|$(_state validator:untestable)"
+
+print_test_section "TR6: a SPEC the check is not asked about"
+_fresh tr6
+_judge "$TR: holds — it holds"$'\n\n'"$UNTEST"
+printf '%s\n' '# the same test, its comment changed' >> "$R/tests/acc-test.sh"
+_TA_CONTRACT_DIR="" _TA_SPEC_KEY=""; _ta_records_set "$A" all > /dev/null 2>&1
+_judge "$TR: holds — it holds"
+assert_contains "[TR6] a test changed: the check is asked about it" "$(cat "$P")" "$TR"
+assert_eq "[TR6] ...its finding about a SPEC it was not asked about stays open" "open" "$(_state validator:untestable)"
+
+print_test_section "TR7: the reply asked again is refused; the first is kept"
+_fresh tr7
+_judge "$TR: holds — it holds"$'\n\n'"$UNTEST"
+ZBUILD_STAGE_TRY=2 zb_test_design "$A" "DSFAST-1: removed — no test can see it" > /dev/null
+# The first reply's finding names no ACCEPTED IF (asked again); the second
+# holds the SPEC but adds a record the check may not make (refused).
+REPLY2=$'DSFAST-1: holds — removed\n\nTANEWW: written — a new test\nkind: test\nfile: tests/x-test.sh' \
+    _judge $'TACHCK: open — still no time to measure\ncheck: untestable\nabout: DSFAST-1'
+assert_eq "[TR7] the kept reply gave no verdict on the SPEC: its finding stays open" "2|open" "$(wc -l < "$P.n" | tr -d ' ')|$(_state validator:untestable)"
 
 cleanup_test_env
 print_test_results

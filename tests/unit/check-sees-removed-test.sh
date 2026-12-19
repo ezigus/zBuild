@@ -15,6 +15,8 @@
 # G5 [guard]  ...and only when it judges such a record
 # G6 [change] a removed part whose finding was raised again is not asked about
 #             again, nor the rule shown, until design answers the finding again
+# G8 [change] when the reply asked again is refused and the first kept, what
+#             the first said decides what closes
 # G7 [change] a reply that says nothing of the removed part does not close its
 #             finding: the part is asked about again
 set -uo pipefail
@@ -42,7 +44,13 @@ set +e
 
 _P_FILE="$TEST_TEMP_DIR/prompt.txt"
 # Faked at the model's wrapper, under the router and redaction (ADR-012).
-_route_call_claude() { printf '%s' "$2" >> "$_P_FILE"; _ROUTE_RESPONSE="$_REPLY"; return 0; }
+# _REPLY2, when set, answers the second call of a check (it is asked again).
+_route_call_claude() {
+    printf '%s' "$2" >> "$_P_FILE"; printf 'x\n' >> "$_P_FILE.n"
+    local _n; _n="$(wc -l < "$_P_FILE.n" | tr -d ' ')"
+    if [[ -n "${_REPLY2:-}" && "$_n" == 2 ]]; then _ROUTE_RESPONSE="$_REPLY2"; else _ROUTE_RESPONSE="$_REPLY"; fi
+    return 0
+}
 
 DESIGN='DSCLAI: proposed — the run adds the claimed label before the first stage
 type: spec
@@ -67,7 +75,7 @@ files: core/pipeline/runner.sh'
 RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQCLAM-1","text":"the run adds the claimed label before the first stage"}]}')"
 OK=$'RQCLAM-1: holds — covered by DSCLAI-1\n\nDSCLAI-1: holds — it holds\n\nDSBRDG-1: holds — it holds'
 DUP=$'\n\nDSCHCK: open — the step: the issue asks for no test of its own — ACCEPTED IF: no step adds only a test\ncheck: not-asked\nabout: DSTEST-1\nquote: Add a test that the claimed label is added'
-_run() { : > "$_P_FILE"; _REPLY="$1"; _design_validate "$REC" "$RF" "ISSUE-WORDS-2775: claim" "" "" T2
+_run() { : > "$_P_FILE"; : > "$_P_FILE.n"; _REPLY="$1"; _design_validate "$REC" "$RF" "ISSUE-WORDS-2775: claim" "" "" T2
     FX="$(jq -r '[.records[] | select(.kind == "finding" and (.fields.check // "" | startswith("validator:"))) | "\(.fields.about)|\(.state)"] | join(" ")' "$REC" 2>/dev/null)"; }
 
 # Try 1: the check finds DSTEST-1 a duplicate. Try 2: design removes it and answers.
@@ -111,6 +119,14 @@ assert_contains "[G7] ...it is asked about again" "$(tr -s '[:space:]' ' ' < "$_
 print_test_section "G4: the check is told when it stands"
 assert_contains "[G4] the rule is in the check's prompt" "$_P" \
     "A record shown as removed is to be judged because a finding of yours is about it. The finding stands only if removing the record left the problem in place: then raise it again. Otherwise answer <its id>: holds, and the finding is closed."
+
+print_test_section "G8: the reply asked again is refused; the first is kept"
+_try2
+# The first reply's finding names no ACCEPTED IF (asked again); the second
+# holds DSTEST-1 and raises another finding about it too (refused).
+_REPLY2=$'DSTEST-1: holds — removed\n\nDSCHCK: open — another claim — ACCEPTED IF: none\ncheck: not-asked\nabout: DSTEST-1\nquote: the claimed label is added by the claim plugin' ZBUILD_STAGE_TRY=2 \
+    _run $'DSCHCK: open — still a test of its own\ncheck: not-asked\nabout: DSTEST-1\nquote: Add a test that the claimed label is added'
+assert_eq "[G8] the kept reply gave no verdict on the removed part: its finding stays open" "2|DSTEST-1|open" "$(wc -l < "$_P_FILE.n" | tr -d ' ')|$FX"
 
 cleanup_test_env
 print_test_results

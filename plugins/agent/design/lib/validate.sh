@@ -244,13 +244,13 @@ _dval_hold() {
     done <<< "${_ZB_REC_HOLD_X[2]:-}"
     if [[ -z "$_badl" && "$_qall" == 1 ]]; then
         # Every question and quote holds: the one jq's answer stands.
-        _DVAL_RAISED="${_ZB_REC_HOLD_X[5]:-[]}" _DVAL_LEFT="${_ZB_REC_HOLD_X[6]:-}"
+        _ZB_REC_HOLD_RAISED="${_ZB_REC_HOLD_X[5]:-[]}" _ZB_REC_HOLD_UNSAID="${_ZB_REC_HOLD_X[6]:-}"
         return 0
     fi
     [[ -z "$_badl" ]] || _ZB_REC_HOLD_OPS="$(jq -c --arg b " $_badl " '[.[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)]' <<< "$_ZB_REC_HOLD_OPS")"
-    _DVAL_RAISED="$(jq -c --arg b " $_badl " '[.[] | (" \(.line) ") as $l | select($b | contains($l) | not) | del(.line)]' <<< "$_rw")"
+    _ZB_REC_HOLD_RAISED="$(jq -c --arg b " $_badl " '[.[] | (" \(.line) ") as $l | select($b | contains($l) | not) | del(.line)]' <<< "$_rw")"
     # What this answer leaves without a verdict (a question aside: it stays open).
-    _DVAL_LEFT="$(jq -rn --arg ids "$_DVAL_PARTS $_DVAL_REQS" --arg qs " ${_DVAL_QS:-} " --argjson ops "$_ZB_REC_HOLD_OPS" --argjson r "$_DVAL_RAISED" \
+    _ZB_REC_HOLD_UNSAID="$(jq -rn --arg ids "$_DVAL_PARTS $_DVAL_REQS" --arg qs " ${_DVAL_QS:-} " --argjson ops "$_ZB_REC_HOLD_OPS" --argjson r "$_ZB_REC_HOLD_RAISED" \
         '([$ops[] | select(.op == "answer") | .id] + [$r[] | .about] + ($qs | split(" "))) as $done
          | [$ids | split(" ")[] | select(. != "") | select(. as $i | $done | index($i) | not)] | join(" ")' 2>/dev/null)"
     return 0
@@ -323,6 +323,8 @@ _design_validate() {
         || { _DESIGN_VAL_OUTCOME=misconfigured; return 1; }
     local -x ZBUILD_ROUTE_CALL=coverage
     zb_rec_call_take "$rec" "$msg" "$(_design_stage_json validator)" _dval_hold "$framed" "${_DVAL_TIER:-T2}" > /dev/null 2>&1 || rc=$?
+    # What the kept reply raised and left unanswered (#2775).
+    _DVAL_RAISED="$_ZB_REC_HOLD_RAISED" _DVAL_LEFT="$_ZB_REC_HOLD_UNSAID"
     case "$rc" in
         0) _dval_close "$rec" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
            # ADR-067 §6: its good verdicts are kept; an item still unjudged after

@@ -42,7 +42,8 @@
 #             record; the overturned one stays as it was
 # TR11 [change] (review on #2718) an answer to its check's untestable finding
 #             (about a SPEC, not a test record) brings the check back though no
-#             test changed: it is shown the finding and the answer
+#             test changed: it is shown the finding and the answer; silent on
+#             the SPEC, the finding stands; holds on it, it closes (#2775)
 # TR12 [change] (review on #2718) its check, shown test-author's answer, raises
 #             the same finding again: the one finding stays open, never a second
 # TR14 [change] (audit B) another stage's records file test-author cannot
@@ -217,11 +218,14 @@ _f11="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and 
 _r="$(_take "$_f11: wrong — the flag test reads the kept value back")"
 : > "$TEST_TEMP_DIR/judged"; : > "$TEST_TEMP_DIR/tp10"; _JUDGE="LOOP_COMPLETE"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
 _ta_check "$D" "$R" T2 "$A"
-assert_eq "[TR11] no test changed, the answer unseen: the check is called" "0||1" "$_r|$(grep -c x "$TEST_TEMP_DIR/judged")"
+# Silent on the SPEC it is asked about, it is asked again once (#2775).
+assert_eq "[TR11] no test changed, the answer unseen: the check is called" "0||2" "$_r|$(grep -c x "$TEST_TEMP_DIR/judged")"
 _tp11="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/tp10")"
 assert_contains "[TR11] ...shown its finding" "$_tp11" "TR11: DSFLAG-1 cannot be proven by any test"
 assert_contains "[TR11] ...and test-author's answer" "$_tp11" "the flag test reads the kept value back"
-assert_eq "[TR11] not raised again, the finding is closed" "closed" "$(jq -r --arg i "$_f11" '.records[] | select(.id == $i) | .state' "$REC")"
+assert_eq "[TR11] a reply that says nothing of the SPEC leaves the finding open" "open" "$(jq -r --arg i "$_f11" '.records[] | select(.id == $i) | .state' "$REC")"
+_JUDGE="DSFLAG-1: holds — the flag test reads the kept value back"; _ta_check "$D" "$R" T2 "$A"
+assert_eq "[TR11] holds on the SPEC: the finding is closed" "closed" "$(jq -r --arg i "$_f11" '.records[] | select(.id == $i) | .state' "$REC")"
 
 # ── TR12 ─────────────────────────────────────────────────────────────────────
 printf '# TR12\n' >> "$R/tests/unit/flag-test.sh"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1

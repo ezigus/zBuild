@@ -337,6 +337,8 @@ _build_steps_judge() {
     local -x ZBUILD_ROUTE_CALL=check
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"finding\",\"change\"],\"closes\":true}" \
         _bsj_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
+    # What the kept reply raised and left unanswered (#2775).
+    _BSJ_RAISED="$_ZB_REC_HOLD_RAISED" _BSJ_LEFT="$_ZB_REC_HOLD_UNSAID"
     case "$rc" in
         0) { zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" "$ids" "${_BSJ_LEFT:-}" \
                 && zb_stage_validator_judged "$rec" build "validator:step" "$_BSJ_RAISED"; } || _BUILD_STEP_DISP=broken
@@ -390,7 +392,7 @@ _bsj_hold() {
         | .soft += [.left[] | "\(.) has no answer: holds, or a finding about it"]
         | holdout([(.raised | tojson), (.left | join(" "))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
-    _BSJ_RAISED="${_ZB_REC_HOLD_X[0]:-[]}" _BSJ_LEFT="${_ZB_REC_HOLD_X[1]:-}"
+    _ZB_REC_HOLD_RAISED="${_ZB_REC_HOLD_X[0]:-[]}" _ZB_REC_HOLD_UNSAID="${_ZB_REC_HOLD_X[1]:-}"
     return 0
 }
 

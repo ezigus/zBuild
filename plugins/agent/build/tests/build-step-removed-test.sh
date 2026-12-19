@@ -15,6 +15,8 @@
 # BR3 [guard]  ...raised again, it stays open
 # BR4 [guard]  design removes every step: the check is still asked
 # BR5 [change] a reply that says nothing of the change does not close its finding
+# BR6 [change] when the reply asked again is refused and the first kept, what
+#              the first said decides what closes
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -88,7 +90,9 @@ CALLS="$TEST_TEMP_DIR/calls"; JPROMPT="$TEST_TEMP_DIR/judge-prompt"; JUDGE_REPLY
 _route_call_claude() {
     printf '%s\n' "${ZBUILD_ROUTE_CALL:-main}" >> "$CALLS"
     printf '%s' "$2" > "$JPROMPT"
-    _ROUTE_RESPONSE="$JUDGE_REPLY"
+    # JR_<n>, when set, answers the check's n-th call of this run.
+    local _n; _n="$(_ncalls)"; local _v="JR_$_n"
+    _ROUTE_RESPONSE="${!_v:-$JUDGE_REPLY}"
     return "${JUDGE_RC:-0}"
 }
 # One build try in the case's run folder (<case>/artifacts, design's output
@@ -154,6 +158,15 @@ _removed br5
 JUDGE_REPLY="LOOP_COMPLETE"
 _run br5 "$_rid: fixed — step DSAMND-1 was removed from the design"
 assert_eq "[BR5] a reply that says nothing of the change does not close its finding" "open" "$(_state)"
+
+print_test_section "BR6: the reply asked again is refused; the first is kept"
+_removed br6
+# The first reply's finding names no ACCEPTED IF (asked again); the second
+# holds the change but adds a record the check may not make (refused).
+JR_1=$'BUCHCK: open — something else\nabout: BUAMND-1' \
+JR_2=$'BUAMND-1: holds — its step was removed\n\nBUNEWW: open — a new change\nkind: change\nstep: DSRELS-1' \
+    _run br6 "$_rid: fixed — step DSAMND-1 was removed from the design"
+assert_eq "[BR6] the kept reply gave no verdict on the change: its finding stays open" "2|open" "$(_ncalls)|$(_state)"
 
 cleanup_test_env
 print_test_results

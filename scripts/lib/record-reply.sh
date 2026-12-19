@@ -340,12 +340,16 @@ zb_rec_reply_ops_v() {
 # (stage_signal_begin's guard). Prints the changes' ids. After a take,
 # _ZB_REC_TAKE_OPS holds what was written and _ZB_REC_TAKE_REPLY the reply it
 # came from, _ZB_REC_HOLD_X its hook's own fields for that reply, and
-# _ZB_REC_TAKE_WHY why one failed (what it says on stderr).
+# _ZB_REC_TAKE_WHY why one failed (what it says on stderr). A check's hook sets
+# _ZB_REC_HOLD_RAISED (the findings it raised, JSON) and _ZB_REC_HOLD_UNSAID
+# (the ids it gave no verdict on); after the take they are the kept reply's, so
+# a refused reply asked again decides nothing (#2775).
 # _ZB_REC_LIB_RC holds the records library's own rc for a refusal no
 # line of the reply caused (2 a file that cannot be used, 3 the disk or the
 # setup, else 0), which is what zb_rec_status_line takes; the take's rc is not.
 _ZB_REC_LIB_RC=0 _ZB_REC_TAKE_NOTES="" _ZB_REC_TAKE_OPS="[]" _ZB_REC_TAKE_REPLY="" _ZB_REC_TAKE_ASK_RC=0 _ZB_REC_TAKE_WHY=""
 _ZB_REC_HOLD_OPS="[]" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_LEFT=""
+_ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""
 # shellcheck source=record-leave-out.sh
 source "${BASH_SOURCE[0]%/*}/record-leave-out.sh"
 _ZB_REC_HOLD_X=()
@@ -379,8 +383,8 @@ _zb_rec_hold_split() {
     _ZB_REC_HOLD_X=("${_f[@]:3}")
 }
 zb_rec_reply_take() {
-    local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _out _try _n _by _keep="" _keep_soft="" _keep_by="" _keep_x=()
-    _p="$_prompt"; _ZB_REC_LIB_RC=0; _ZB_REC_TAKE_NOTES=""; _ZB_REC_TAKE_OPS="[]"; _ZB_REC_TAKE_REPLY=""; _ZB_REC_TAKE_ASK_RC=0; _ZB_REC_TAKE_WHY=""
+    local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _out _try _n _by _keep="" _keep_soft="" _keep_by="" _keep_x=() _keep_r="[]" _keep_u=""
+    _p="$_prompt"; _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""; _ZB_REC_LIB_RC=0; _ZB_REC_TAKE_NOTES=""; _ZB_REC_TAKE_OPS="[]"; _ZB_REC_TAKE_REPLY=""; _ZB_REC_TAKE_ASK_RC=0; _ZB_REC_TAKE_WHY=""
     # What the model cannot fix is said before it is asked: rc 3. A file that
     # cannot be used keeps the library's rc 2 for the status line. With no
     # file yet and a message that carries nothing, there is nothing to find
@@ -401,6 +405,7 @@ zb_rec_reply_take() {
         (( _n == 2 )) && { _zb_rec_take_fail "$_probs; the model is not asked again"; return 3; }
         if (( _n == 0 )) && [[ -n "$_hold" ]]; then
             _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_STALE="" _ZB_REC_HOLD_LEFT=""
+            _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""
             ZB_REC_DUE="$_ZB_REC_REPLY_DUE" "$_hold" "$_ops" || { _zb_rec_take_fail "the stage could not hold the reply to its rules: ${_ZB_REC_HOLD_WHY:-it cannot read its own records}"; return 3; }
             _ops="$_ZB_REC_HOLD_OPS"; _probs="$_ZB_REC_HOLD_HARD"; _soft="$_ZB_REC_HOLD_SOFT"
             [[ -n "$_probs" ]] && _n=1
@@ -418,7 +423,7 @@ zb_rec_reply_take() {
         fi
         if (( _n == 0 )) && [[ -n "$_soft" && $_try -eq 1 ]]; then
             # Kept, should the reply asked again be worse (#2679 C7).
-            _keep="$_ops" _keep_soft="$_soft" _keep_by="$_by" _keep_x=("${_ZB_REC_HOLD_X[@]}")
+            _keep="$_ops" _keep_soft="$_soft" _keep_by="$_by" _keep_x=("${_ZB_REC_HOLD_X[@]}") _keep_r="$_ZB_REC_HOLD_RAISED" _keep_u="$_ZB_REC_HOLD_UNSAID"
             _n=1; _probs="$_soft"
         elif (( _n == 0 )); then
             [[ -n "$_soft" ]] && _ZB_REC_TAKE_NOTES+="$_soft"$'\n'
@@ -450,7 +455,7 @@ zb_rec_reply_take() {
     if [[ -n "$_keep" ]]; then
         _ZB_REC_TAKE_NOTES+="$_keep_soft"$'\n'"the reply asked again could not be used (${_probs//$'\n'/; }), so the first was kept"$'\n'
         # What the hook read off the kept reply is what the stage reads after.
-        _ZB_REC_TAKE_OPS="$_keep" _ZB_REC_HOLD_X=("${_keep_x[@]}")
+        _ZB_REC_TAKE_OPS="$_keep" _ZB_REC_HOLD_X=("${_keep_x[@]}") _ZB_REC_HOLD_RAISED="$_keep_r" _ZB_REC_HOLD_UNSAID="$_keep_u"
         [[ "$_keep" == "[]" ]] && return 0
         _ZB_REC_ERR=""
         zb_rec_apply "$_file" "$_keep_by" "$_keep" 2>/dev/null && return 0
