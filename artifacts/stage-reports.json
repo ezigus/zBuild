@@ -1,3 +1,6 @@
 {
-  "wiring_files": []
+  "wiring_files": [
+    "plugins/tool/pr-delivery/lib/merge.sh",
+    "plugins/tool/pr-delivery/lib/open.sh"
+  ]
 }

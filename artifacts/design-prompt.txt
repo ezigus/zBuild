@@ -419,15 +419,17 @@ answer from design: holds (seen proposed) — Only a document changes, so [doc] 
 DSSTEP-1: proposed — In zbuild_push_reconcile query refs/heads/<branch> and take remote_sha from the line whose ref is exactly refs/heads/<branch>, treating no such line as absent
 type: step
 areas: scripts/lib/git-remote.sh
-serves: DSREAD, DSPUSH, DSABSN
+serves: DSREAD-1, DSPUSH-1, DSABSN-1
 answer from design: holds (seen proposed, before its latest move) — It changes the one file where the read happens. It serves the SPECs that need the exact-ref read.
-answer from design: holds (seen proposed) — It names the one file where the read happens, `scripts/lib/git-remote.sh`. It serves the SPECs that need the exact-ref read: DSREAD-1, DSPUSH-1 and DSABSN-1.
+answer from design: holds (seen proposed, before its latest move) — It names the one file where the read happens, `scripts/lib/git-remote.sh`. It serves the SPECs that need the exact-ref read: DSREAD-1, DSPUSH-1 and DSABSN-1.
+answer from design: holds (seen proposed) — it changes only `scripts/lib/git-remote.sh`, where `zbuild_push_reconcile` runs `git ls-remote --heads origin "$branch"`. The step switches that to an exact-ref read, which RQREAD-1 asks for. It serves DSREAD-1, DSPUSH-1 and DSABSN-1, and each of them needs that read.
 
 DSSTEP-2: proposed — Add the amendment text naming zbuild_push_reconcile and the Enforced by line for the test
 type: step
 areas: docs/adr/ADR-057-build-mode.md
-serves: DSDOC
-answer from design: holds (seen proposed) — It changes only the ADR file and serves the doc SPEC.
+serves: DSDOC-1
+answer from design: holds (seen proposed, before its latest move) — It changes only the ADR file and serves the doc SPEC.
+answer from design: holds (seen proposed) — it changes only `docs/adr/ADR-057-build-mode.md`, which exists in the repository. It covers the amendment text and the Enforced by line, which is all RQADR-1 asks for, and serves DSDOC-1. The issue's scope line gives the file name as `ADR-057-build-mode-criteria.md`. The file actually on disk is `ADR-057-build-mode.md`, so the step is right to name that one.
 
 DSPUSH-1: proposed — A decoy at local HEAD is not taken for origin's tip when the branch's own ref differs
 type: spec
@@ -439,22 +441,6 @@ parts: Then: origin's own ref of the branch is advanced to local HEAD
 parts: And: it returns 0
 answer from design: holds (seen proposed) — In the base code, a decoy at local HEAD that sorts first gives `remote_sha == local_sha`. Reconcile then returns "up to date" without pushing, so [code] is right. The Then, that origin's own ref is advanced to local HEAD with return 0, can be seen on origin.
 
-DSCHCK-1: open — step DSSTEP-1 names no SPEC it serves (In zbuild_push_reconcile query refs/heads/<branch> and take remote_sha from the line whose ref is exactly refs/heads/<branch>, treating no such line as absent) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them
-type: own-check
-check: design-check
-quote: step DSSTEP-1 names no SPEC it serves (In zbuild_push_reconcile query refs/heads/<branch> and take remote_sha from the line whose ref is exactly refs/heads/<branch>, treating no such line as absent) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them
-about: DSSTEP-1
-fix: design-part
-answer from design: fixed (seen open) — DSSTEP-1 now has serves
-
-DSCHCK-2: open — step DSSTEP-2 names no SPEC it serves (Add the amendment text naming zbuild_push_reconcile and the Enforced by line for the test) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them
-type: own-check
-check: design-check
-quote: step DSSTEP-2 names no SPEC it serves (Add the amendment text naming zbuild_push_reconcile and the Enforced by line for the test) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them
-about: DSSTEP-2
-fix: design-part
-answer from design: fixed (seen open) — DSSTEP-2 now has serves
-
 DSCHCK-3: open — When (zbuild_push_reconcile is called with local HEAD at the branch's own tip): the same action and outcome as DSREAD-1, which is already called with local HEAD at the branch's own tip and has the same Then — ACCEPTED IF: it covers something DSREAD-1 does not, such as an origin where a decoy is at local HEAD and the branch's own tip differs, so that reconcile must push.
 check: validator:duplicate
 about: DSTEST-1
@@ -463,6 +449,7 @@ type: own-check
 fix: design-part
 judged: 2224.5093.2029498872954.5
 answer from design: fixed (seen open) — DSTEST-1 removed as duplicate; DSPUSH covers the distinct case of a decoy at local HEAD
+answer from design: fixed (seen open) — DSTEST-1 was removed earlier; DSPUSH-1 covers the distinct decoy-at-HEAD case
 
 DSCHCK-4: open — Then (it makes no push, so a first-line read or a last-line read of the output would fail it): it says how the test is shaped and what a wrong reader would do, not what the code does after the When — ACCEPTED IF: the Then states only what a test observes after the When, for example that no push is made and the result is 0 while both decoys point at commits different from the branch's own tip.
 check: validator:how
@@ -472,6 +459,7 @@ type: own-check
 fix: design-part
 judged: 2224.5093.2029498872954.5
 answer from design: fixed (seen open) — DSTEST-1 removed; DSREAD-1 Then states only observable results
+answer from design: fixed (seen open) — DSTEST-1 was removed earlier; DSREAD-1 Then states only observable results
 
 RQREAD-1: open — `zbuild_push_reconcile` reads origin's tip only from the line whose ref is exactly `refs/heads/<branch>`, with no decoy before or after it.
 source: HYTEXT-1:9, HYTEXT-1:1, HYTEXT-1:2
@@ -619,16 +607,14 @@ Answer each by its id: holds, or raise a finding about it
 - DSREAD-1 (opened by design): Origin's tip is read from the exact ref, whatever decoys surround it; type: spec; design answered holds: In the base code, `zbuild_push_reconcile` takes `remote_sha` from the first word of the whole `ls-remote` output. A decoy that sorts first is therefore read as origin's tip, and it points at a different commit. Reconcile then pushes where it should not, so [code] is right. A last-line read would take the second decoy, so the Given also demands both decoys. The Then (returns 0, no push) is observable.
 - DSABSN-1 (opened by design): A decoy that matches by name suffix is not taken for the branch when the branch is absent; type: spec; design answered holds: In the code from before this change, a decoy-only origin gives a non-empty `remote_ls`. That skips the first-push branch, so [code] is the right tag. Its Then, "pushes the branch as a first push (push -u) and returns 0", is observable. The case follows from RQREAD-1, because no exact line means the branch is absent.
 - DSDOC-1 (opened by design): ADR-057 carries a dated amendment saying origin's tip is the branch's own ref only, never another whose name ends the same, names zbuild_push_reconcile as bound by it, and its Enforced by section names tests/unit/git-remote-push-reconcile-test.sh; type: spec; design answered holds: Only a document changes, so [doc] is the right tag. It covers all of RQADR-1: the amendment, the naming of the reader, and the Enforced by entry.
-- DSSTEP-1 (opened by design): In zbuild_push_reconcile query refs/heads/<branch> and take remote_sha from the line whose ref is exactly refs/heads/<branch>, treating no such line as absent; type: step; design answered holds: It names the one file where the read happens, `scripts/lib/git-remote.sh`. It serves the SPECs that need the exact-ref read: DSREAD-1, DSPUSH-1 and DSABSN-1.
-- DSSTEP-2 (opened by design): Add the amendment text naming zbuild_push_reconcile and the Enforced by line for the test; type: step; design answered holds: It changes only the ADR file and serves the doc SPEC.
+- DSSTEP-1 (opened by design): In zbuild_push_reconcile query refs/heads/<branch> and take remote_sha from the line whose ref is exactly refs/heads/<branch>, treating no such line as absent; type: step; design answered holds: it changes only `scripts/lib/git-remote.sh`, where `zbuild_push_reconcile` runs `git ls-remote --heads origin "$branch"`. The step switches that to an exact-ref read, which RQREAD-1 asks for. It serves DSREAD-1, DSPUSH-1 and DSABSN-1, and each of them needs that read.
+- DSSTEP-2 (opened by design): Add the amendment text naming zbuild_push_reconcile and the Enforced by line for the test; type: step; design answered holds: it changes only `docs/adr/ADR-057-build-mode.md`, which exists in the repository. It covers the amendment text and the Enforced by line, which is all RQADR-1 asks for, and serves DSDOC-1. The issue's scope line gives the file name as `ADR-057-build-mode-criteria.md`. The file actually on disk is `ADR-057-build-mode.md`, so the step is right to name that one.
 - DSPUSH-1 (opened by design): A decoy at local HEAD is not taken for origin's tip when the branch's own ref differs; type: spec; design answered holds: In the base code, a decoy at local HEAD that sorts first gives `remote_sha == local_sha`. Reconcile then returns "up to date" without pushing, so [code] is right. The Then, that origin's own ref is advanced to local HEAD with return 0, can be seen on origin.
 Removed, never bring back: DSTEST-1
 
 ### design — finding: what design's own checks find wrong in its design, and its questions about the issue
-- DSCHCK-1 (opened by design): step DSSTEP-1 names no SPEC it serves (In zbuild_push_reconcile query refs/heads/<branch> and take remote_sha from the line whose ref is exactly refs/heads/<branch>, treating no such line as absent) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them — step DSSTEP-1 names no SPEC it serves (In zbuild_push_reconcile query refs/heads/<branch> and take remote_sha from the line whose ref is exactly refs/heads/<branch>, treating no such line as absent) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them; type: own-check; about DSSTEP-1; design-part must change; design answered fixed: DSSTEP-1 now has serves
-- DSCHCK-2 (opened by design): step DSSTEP-2 names no SPEC it serves (Add the amendment text naming zbuild_push_reconcile and the Enforced by line for the test) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them — step DSSTEP-2 names no SPEC it serves (Add the amendment text naming zbuild_push_reconcile and the Enforced by line for the test) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them; type: own-check; about DSSTEP-2; design-part must change; design answered fixed: DSSTEP-2 now has serves
-- DSCHCK-3 (opened by design): When (zbuild_push_reconcile is called with local HEAD at the branch's own tip): the same action and outcome as DSREAD-1, which is already called with local HEAD at the branch's own tip and has the same Then — ACCEPTED IF: it covers something DSREAD-1 does not, such as an origin where a decoy is at local HEAD and the branch's own tip differs, so that reconcile must push. — zbuild_push_reconcile is called with local HEAD at the branch's own tip; type: own-check; about DSTEST-1; design-part must change; design answered fixed: DSTEST-1 removed as duplicate; DSPUSH covers the distinct case of a decoy at local HEAD
-- DSCHCK-4 (opened by design): Then (it makes no push, so a first-line read or a last-line read of the output would fail it): it says how the test is shaped and what a wrong reader would do, not what the code does after the When — ACCEPTED IF: the Then states only what a test observes after the When, for example that no push is made and the result is 0 while both decoys point at commits different from the branch's own tip. — so a first-line read or a last-line read of the output would fail it; type: own-check; about DSTEST-1; design-part must change; design answered fixed: DSTEST-1 removed; DSREAD-1 Then states only observable results
+- DSCHCK-3 (opened by design): When (zbuild_push_reconcile is called with local HEAD at the branch's own tip): the same action and outcome as DSREAD-1, which is already called with local HEAD at the branch's own tip and has the same Then — ACCEPTED IF: it covers something DSREAD-1 does not, such as an origin where a decoy is at local HEAD and the branch's own tip differs, so that reconcile must push. — zbuild_push_reconcile is called with local HEAD at the branch's own tip; type: own-check; about DSTEST-1; design-part must change; design answered fixed: DSTEST-1 was removed earlier; DSPUSH-1 covers the distinct decoy-at-HEAD case
+- DSCHCK-4 (opened by design): Then (it makes no push, so a first-line read or a last-line read of the output would fail it): it says how the test is shaped and what a wrong reader would do, not what the code does after the When — ACCEPTED IF: the Then states only what a test observes after the When, for example that no push is made and the result is 0 while both decoys point at commits different from the branch's own tip. — so a first-line read or a last-line read of the output would fail it; type: own-check; about DSTEST-1; design-part must change; design answered fixed: DSTEST-1 was removed earlier; DSREAD-1 Then states only observable results
 
 
 ### intake (verdict: pass)
@@ -655,7 +641,7 @@ Outputs:
 - design_summary: /home/runner/work/_temp/zbuild-state/artifacts/design-summary.md
 
 Why your last try could not be used:
-the design fails 4 of its checks
+the design fails 2 of its checks
 
 ## What you must not do
 
