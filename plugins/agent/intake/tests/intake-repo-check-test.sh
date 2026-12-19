@@ -59,12 +59,7 @@
 #               "the repository:" is not the repository check's: it is still asked
 #   IC25 [change]: (audit E) intake runs it after its words check and writes
 #               its outcome; no issue-check stage is left in any template
-#   IC28 [change]: (#2780) it is told to verify each ADR and § the issue cites
-#               against the ADR as it stands; a citation that does not match is
-#               a question for the person (the issue's words quoted, ASSUMED:),
-#               about the issue text, never a stop; one quoting words not in the
-#               issue, or with no ASSUMED:, is asked again, then left out; the
-#               same question raised again is not written twice
+#   (IC28, the ADRs the issue cites, is in intake-repo-check-cites-test.sh.)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -81,72 +76,8 @@ setup_test_env "intake-repo-check"
 source "$SCRIPT_DIR/intake-test-lib.sh"
 set +e
 
-# The model is faked at the router's innermost wrapper (ADR-012); everything
-# else, the router and redaction included, is our own code: the shared test
-# environment's stand-in router is put back. The repository check's calls each
-# leave a line; its answer for call N is _IC_ANSWER_N (else _IC_ANSWER). The
-# other two calls answer as a model that finds nothing wrong.
-export ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json" ZBUILD_RUN_ID="intake-repo-check"
-: > "$ZBUILD_EVENTS_JSONL"   # the router emits its redaction event here
-unset _ZBUILD_ROUTER_LOADED
-# shellcheck source=../../../../core/router/route.sh
-source "$REPO_ROOT/core/router/route.sh"
-_IC_PROMPT="$TEST_TEMP_DIR/prompt.txt"; _IC_CALLS="$TEST_TEMP_DIR/repo-calls"
-_IC_ANSWER="" _IC_ANSWER_2=""
-_WRITE_REPLY=$'RQEVNT: open — every shape_floor event has a reason.\nsource: HYTEXT-1:2\n\nRQSKIP: open — a skip says it was a skip.\nsource: HYTEXT-1:2'
-_model() {
-    if [[ "$1" == *"THE REPOSITORY —"* ]]; then
-        printf 'x\n' >> "$_IC_CALLS"; printf '%s' "$1" > "$_IC_PROMPT"
-        local n; n="$(grep -c x "$_IC_CALLS")"
-        if [[ "$n" -ge 2 && -n "$_IC_ANSWER_2" ]]; then printf '%s\n' "$_IC_ANSWER_2"; else printf '%s\n' "$_IC_ANSWER"; fi
-    elif [[ "$1" == *"check the list of requirements"* ]]; then
-        if [[ -n "${_CK_SAY:-}" ]]; then zb_test_intake_holds "$1" | sed "s/: holds — .*/: holds — $_CK_SAY/"; else zb_test_intake_holds "$1"; fi
-    else printf '%s\n' "${_IR:-$_WRITE_REPLY}"; fi
-}
-_route_call_claude() { _ROUTE_RESPONSE="$(_model "$2")"; return 0; }
-
-ISSUE_TEXT="Shape-floor events carry the result's reason. R1: every shape_floor event has a reason. R2: a skip says it was a skip."
-ISSUE_JSON="$(jq -nc --arg b "$ISSUE_TEXT" '{title: "Shape-floor events", body: $b}')"
-
-# _setup <name> [goal|no-reqs] — the issue's texts made by hydrate's writer and
-# the requirements by intake's own (its writing call and words check); the
-# repository holds the lines a quote may name.
-_setup() {
-    _S="$TEST_TEMP_DIR/$1"; _A="$_S/artifacts"; _R="$_A/intake-output.json"
-    mkdir -p "$_A" "$_S/docs/adr" "$_S/lib"
-    if [[ "${2:-}" == goal ]]; then
-        _T="$_A/hydrate-output.json"
-        ( export ZBUILD_CURRENT_STAGE=hydrate; source "$REPO_ROOT/plugins/tool/hydrate/lib/texts.sh" >/dev/null 2>&1
-          _HYDRATE_PX=HY _hydrate_texts_write "$_T" "$(jq -nc --arg b "$ISSUE_TEXT" '{body: $b}')" goal ) >/dev/null 2>&1
-    else
-        _T="$(zb_test_issue_texts "$_A" "$ISSUE_JSON")"
-        [[ "${2:-}" == no-reqs ]] || _intake_write_requirements "$_A" "$ISSUE_JSON" "$_T" >/dev/null 2>&1 \
-            || echo "fixture: intake could not write the requirements: ${_INTAKE_REQ_OUTCOME:-} ${_INTAKE_REQ_WHY:-}" >&2
-    fi
-    printf '%s\n' '# ADR-069' '- **The shape floor is removed**, with its check and its `shape_floor.*` events.' > "$_S/docs/adr/ADR-069.md"
-    printf '%s\n' 'skip_reason="precondition_unmet" written with the skip' > "$_S/lib/check.sh"
-    export ZBUILD_ARTIFACT_DIR="$_A" ZBUILD_REPO_ROOT="$_S"
-    : > "$_IC_PROMPT"; : > "$_IC_CALLS"; _IC_ANSWER=""; _IC_ANSWER_2=""
-}
-_run() { _RC=0; _intake_repo_check "$_R" "$_T" >/dev/null 2>&1 || _RC=$?; }
-_out() { printf '%s' "${_INTAKE_REPO_OUTCOME:-MISSING}"; }
-_why() { printf '%s' "${_INTAKE_REPO_REASON:-}"; }
-_sum() { printf '%s' "${_INTAKE_REPO_BODY:-}"; }
-_calls() { grep -c x "$_IC_CALLS"; }
-# Its records: the open findings of the repository check's types.
-_open() { jq -r '[.records[]? | select(.kind == "finding" and .state == "open" and ((.fields.type // "") | IN("already-true", "contradicts-adr", "gone")))] | '"${1:-length}" "$_R" 2>/dev/null || echo 0; }
-# Its statuses: the holds the repository check stated.
-_holds() { jq -r '[.answers[]? | select(.state == "holds" and (.text | startswith("the repository: "))) | .id] | '"${1:-join(\" \")}" "$_R" 2>/dev/null; }
-# _intake_reply <reply> — a later intake writing reply on its records,
-# through intake's own take (the model stubbed), as a later run's intake makes it.
-_intake_reply() {
-    ( _IR="$1"
-      _IREQ_TEXTS="$_T"; _ireq_take write "$_R" "$(_ireq_issue_text "$ISSUE_JSON")" ) >/dev/null 2>&1
-}
-
-H_E='RQEVNT-1: holds — still needed' H_S='RQSKIP-1: holds — still needed'
-DONE_S=$'RQDONE: open — the skip already says it was a skip, with its reason — ACCEPTED IF: the requirement is dropped\ntype: already-true\nabout: RQSKIP-1\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip'
-ADR_E=$'RQADR: open — ADR-069 removed the shape floor and its events — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: contradicts-adr\nabout: RQEVNT-1\nquote: docs/adr/ADR-069.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.'
+# shellcheck source=./repo-check-fixture.sh
+source "$SCRIPT_DIR/repo-check-fixture.sh"
 
 print_test_section "IC1: the prompt"
 _setup ic1
@@ -442,45 +373,6 @@ assert_eq "[IC25] a finding: intake fails, saying the issue needs rewriting" "fa
 assert_contains "[IC25] ...its summary lists it" "$(cat "$ARTIFACT_DIR/intake-summary.md")" "RQEVNT-1"
 assert_file_not_exists "[IC25] no issue-check stage file" "$REPO_ROOT/config/stages/issue-check.yaml"
 assert_eq "[IC25] no template runs issue-check" "" "$(grep -l 'issue-check' "$REPO_ROOT"/config/templates/*.yaml 2>/dev/null)"
-
-print_test_section "IC28: a citation that does not match the ADR is a question for the person"
-_IC28_SAVE="$ISSUE_JSON"
-# IC25 left its own writing reply: the first one, the issue's R1 and R2, is put back.
-_WRITE_REPLY=$'RQEVNT: open — every shape_floor event has a reason.\nsource: HYTEXT-1:2\n\nRQSKIP: open — a skip says it was a skip.\nsource: HYTEXT-1:2'
-ISSUE_JSON="$(jq -nc --arg b "$ISSUE_TEXT See ADR-069 §9 for the rule." '{title: "Shape-floor events", body: $b}')"
-Q_CITE=$'RQCITE: open — the issue cites ADR-069 §9; ADR-069 as it stands has no §9; ASSUMED: the issue\'s own words say what it needs\ntype: question\nquote: See ADR-069 §9 for the rule.'
-# Its questions: the open findings of type question.
-_qs() { jq -r '[.records[]? | select(.kind == "finding" and .state == "open" and .fields.type == "question")] | '"${1:-length}" "$_R" 2>/dev/null || echo 0; }
-_setup ic28
-_IC_ANSWER="$H_E"$'\n\n'"$H_S"$'\n\n'"$Q_CITE"
-_run
-_p="$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")"
-assert_contains "[IC28] it is told to verify each ADR and § the issue cites, as it stands" "$_p" "Verify each ADR, and each § of one, that the issue cites against that ADR as it stands"
-assert_contains "[IC28] ...and a citation that does not match is a question for the person reviewing" "$_p" "write a question for the person reviewing"
-assert_contains_lines "[IC28] ...in the question's form" "$(cat "$_IC_PROMPT")" \
-    $'RQCODE: open — <what the issue cites>; <what the ADR holds instead>; ASSUMED: <the reading you act on>\ntype: question\nquote: <the issue\'s words that cite it, copied as they are>'
-assert_eq "[IC28] the question never stops the run: pass, no finding of the check's types, one call" "pass|0|1" "$(_out)|$(_open)|$(_calls)"
-assert_eq "[IC28] it is intake's question, about the issue text it quotes, for the issue's owner" "1|issue-text|yes" \
-    "$(_qs)|$(_qs '.[0].fields.fix')|$([[ "$(_qs '.[0].fields.about')" == HY* ]] && echo yes || echo no)"
-assert_contains "[IC28] it shows with the questions for a person, its reading as the assumption" "$(zb_unclear_records_markdown "$_R")" "as it stands has no §9 — assumed: the issue"
-_intake_reply 'RQEVNT-1: open — every shape_floor event carries a reason'
-: > "$_IC_CALLS"; _IC_ANSWER="$H_E"$'\n\n'"$Q_CITE"
-_run
-assert_eq "[IC28] raised again on a later call, the same question stands: not written twice" "1|1" "$(_calls)|$(_qs)"
-
-_setup ic28b
-_IC_ANSWER="$H_E"$'\n\n'"$H_S"$'\n\n'"${Q_CITE/quote: See ADR-069 §9 for the rule./quote: See ADR-057 §4 for the rule.}"
-_IC_ANSWER_2="$H_E"$'\n\n'"$H_S"
-_run
-assert_eq "[IC28] a question quoting words not in the issue is asked again, then left out; the run goes on" "2|pass|0" "$(_calls)|$(_out)|$(_qs)"
-assert_contains "[IC28] ...the second ask says its quote is not the issue's words" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "quotes words that are not in the issue"
-_setup ic28c
-_IC_ANSWER="$H_E"$'\n\n'"$H_S"$'\n\n'"${Q_CITE/; ASSUMED: the issue\'s own words say what it needs/}"
-_IC_ANSWER_2="$H_E"$'\n\n'"$H_S"
-_run
-assert_eq "[IC28] ...and one with no ASSUMED: too" "2|pass|0" "$(_calls)|$(_out)|$(_qs)"
-assert_contains "[IC28] ...the second ask says what is wrong" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "has no ASSUMED"
-ISSUE_JSON="$_IC28_SAVE"
 
 cleanup_test_env
 print_test_results

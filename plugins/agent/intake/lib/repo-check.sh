@@ -9,7 +9,8 @@
 # contradicts-adr or gone, its why and ACCEPTED IF in its text, a quote
 # `<file> | <line>`, fix: requirement (it waits on intake, which stops the
 # run). It is asked only about a requirement new
-# or changed since its last status (its holds say "the repository: "). A
+# or changed since its last status (its holds say "the repository: "), or not
+# yet judged in this run: an ADR may have changed since (#2780). A
 # finding whose quote is not in its file is left out with a note (F14), its
 # requirement not judged. Its findings stop the run by the standard rule:
 # intake's records stop it.
@@ -105,10 +106,11 @@ EOF
 
 # _irc_hold <ops> — the repository check's rules on its reply (the take's
 # hook). Reads _IRC_REC (intake's records), _IRC_SHOWN (the ids shown),
-# _IRC_REPO, _IRC_TEXTS (the issue's texts) and _IRC_ISSUE (its text). A
-# question about an ADR the issue cites (#2780) is held as intake's questions
-# are: the issue's words quoted, an ASSUMED:, about the text it quotes; else
-# asked again (soft), then left out; the same one raised again stands. Each shown is answered holds or is the one record a finding is
+# _IRC_REPO and _IRC_TEXTS (the issue's texts). A question about an ADR the
+# issue cites (#2780) is held as intake's questions are: the issue's own words
+# quoted (its text, not the labelled view), an ASSUMED:; else asked again
+# (soft), then left out. Its words start "the repository: ", as its holds do:
+# only its own questions are the same claim, or closed when not raised again. Each shown is answered holds or is the one record a finding is
 # about, never both; a finding is of its types, about one shown, quoting a line
 # that is in its file (an ADR's for contradicts-adr), else left out with a note
 # and its requirement not judged (F14; [2] names them). [0]: what it said.
@@ -120,17 +122,16 @@ _irc_hold() {
         ($reqs | split(" ") | map(select(. != ""))) as $shown
         | '"$_IRC_SAY"' as $say
         | ([$f[0].records[]? | select(rec_isfinding and ((.fields.type // "") | IN('"$_IRC_TYPES"')))]) as $mine
-        | ([$f[0].records[]? | select(rec_isfinding and (.fields.type // "") == "question")]) as $mq
+        | ([$f[0].records[]? | select(rec_isfinding and (.fields.type // "") == "question" and (rec_words | startswith("the repository: ")))]) as $mq
         | ([$tf[0].records[]? | objects | select(it_current)]) as $tx
-        | reduce .[] as $o ({ops: [], hard: [], held: {}, about: {}, quotes: [], claims: [], qs: [], qsoft: []};
+        | reduce .[] as $o ({ops: [], hard: [], held: {}, about: {}, quotes: [], claims: [], qs: [], qsoft: [], qclaims: []};
             if $o.op == "answer" and $o.state == "holds" and ($shown | index($o.id)) != null then
               .held[$o.id] = true | .ops += [$o | .text = "the repository: \(.text)"]
             elif $o.op == "new" and ($o.fields.type // "") == "question" then
               if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote the issue'"'"'s words that cite the ADR under it, quote: <the words>"]
               elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: say what the ADR holds instead and the reading you act on, ASSUMED: <the reading>"]
-              else ($tx | it_about($o.fields.quote)) as $qa
-                | if $qa == null then .qsoft += ["line \($o.line): \($o.code) is a question, and there is no issue text for it to be about: leave it out"]
-                  else .qs += [$o | .fields = (.fields + {type: "question", fix: "issue-text", about: $qa}) | rec_raise($mq)] end end
+              else ($o | .text = "the repository: \(.text)" | .fields = (.fields + {type: "question", fix: "issue-text", about: ($tx | it_about($o.fields.quote))})) as $n
+                | .qclaims += [$n | f_claim] | .qs += [$n | rec_raise($mq)] end
             elif $o.op == "new" then
               ($o.fields.type // "") as $t | ($o | f_about) as $ab
               | if ($t | IN('"$_IRC_TYPES"') | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): a requirement that does not hold is already-true, contradicts-adr or gone"]
@@ -149,15 +150,16 @@ _irc_hold() {
         | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: holds, or a finding about it"]
         | .hard += [$shown[] | select(($st.about[.] // 0) > 1) | "\(.) has more than one finding about it"]
         | .soft = .qsoft
-        | holdout([({held: (.held | keys), claims} | tojson),
+        | holdout([({held: (.held | keys), claims, qclaims} | tojson),
             ([.quotes[] | "\(.line)\u001f\(.code)\u001f\(.type)\u001f\(.about)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n")),
-            (.qs | tojson), ([.qs[] | "\(.code)\u001f\(.fields.quote | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+            (.qs | tojson), ([.qs[] | "\(.code)\u001f\(.fields.quote | gsub("[\n\u001f]"; " "))"] | join("\n")),
+            ([$tx[] | .fields.parts[]? | tostring] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     local said="${_ZB_REC_HOLD_X[0]:-}" qs="${_ZB_REC_HOLD_X[2]:-[]}" qok="" qi=0
     # A question's words are the issue's (#2571, #2780): one that quotes others is asked again, then left out.
     while IFS=$'\x1f' read -r k q; do
         [[ -n "$k" ]] || continue
-        if _zb_unclear_words_hold "${_IRC_ISSUE:-}" "$q"; then qok+="${qok:+,}$qi"
+        if _zb_unclear_words_hold "${_ZB_REC_HOLD_X[4]:-}" "$q"; then qok+="${qok:+,}$qi"
         else _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"; fi
         qi=$((qi + 1))
     done <<< "${_ZB_REC_HOLD_X[3]:-}"
@@ -182,7 +184,8 @@ _irc_hold() {
 
 # _irc_close <file> <said> <listed> — after its take: each live finding of its
 # about a requirement it said holds, or one no longer listed, or a claim about
-# a requirement it raised again otherwise, is closed. Rc of the write.
+# a requirement it raised again otherwise, is closed; so is each live question
+# of its own (#2780) it did not raise again. Rc of the write.
 _irc_close() {
     local ops
     ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --argjson said "$2" --arg listed " $3 " "$ZB_REC_JQ"'
@@ -190,7 +193,10 @@ _irc_close() {
             | (.fields.about // "") as $a | f_claim as $k
             | select(($said.held | index($a)) != null or ($listed | contains(" \($a) ") | not)
                 or (any($said.claims[]; .[1] == $a) and ($said.claims | index([$k]) | not)))
-            | {op: "move", id, to: rec_closeto, at: .state}]' "$1" 2>/dev/null)" || return 3
+            | {op: "move", id, to: rec_closeto, at: .state}]
+        + [.records[]? | select(rec_isfinding and rec_live and (.fields.type // "") == "question" and (rec_words | startswith("the repository: ")))
+            | select(f_claim as $k | ($said.qclaims // []) | index([$k]) | not)
+            | {op: "move", id, to: rec_closeto, at: .state, note: {text: "not needed: the repository check no longer finds this citation wrong"}}]' "$1" 2>/dev/null)" || return 3
     [[ "$ops" == "[]" ]] || zb_rec_apply "$1" intake "$ops" > /dev/null
 }
 
@@ -206,12 +212,12 @@ _intake_repo_check() {
     [[ -s "$file" ]] && mf=(--slurpfile mf "$file")
     # One jq (ADR-065): what it judges, those owed a status, the closes of
     # findings about one no longer listed, and how many stay live.
-    o="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn "${tf[@]}" "${mf[@]}" "$ZB_REC_JQ$ZB_REQUIREMENT_JQ$ZB_ISSUE_TEXT_JQ"'
+    o="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg run "${ZBUILD_RUN_ID:-}" "${tf[@]}" "${mf[@]}" "$ZB_REC_JQ$ZB_REQUIREMENT_JQ$ZB_ISSUE_TEXT_JQ"'
         ([$tf[0].records[]? | select(it_current)]) as $tx
         | (any($tx[]; .fields.form == "goal")) as $goal
         | (if $goal then $tx else [$mf[0].records[]? | select(rq_open)] end) as $on
         | [$on[].id] as $ids
-        | [$mf[0].answers[]? | select(.state == "holds" and (.text | startswith("the repository: ")))] as $h
+        | [$mf[0].answers[]? | select(.state == "holds" and (.text | startswith("the repository: ")) and (.run // "") == $run)] as $h
         | [$on[] | . as $r | select(any($h[]; .id == $r.id and .after == ($r | rec_lastmove)) | not) | .id] as $owed
         | [$mf[0].records[]? | select(rec_isfinding and rec_live and ((.fields.type // "") | IN('"$_IRC_TYPES"')))] as $fs
         | [$fs[] | select((.fields.about // "") as $a | $ids | index($a) | not) | {op: "move", id, to: rec_closeto, at: .state}] as $cl
@@ -248,7 +254,7 @@ _intake_repo_check() {
         # ADR-069: a quote is checked in the commit the branch began from, the
         # repository judged, not in the branch's own earlier work.
         local bdir=""; [[ -n "$base" ]] && { judge_base_dir_v bdir "$root" 2>/dev/null || bdir=""; }
-        _IRC_REC="$file" _IRC_SHOWN="$owed" _IRC_REPO="${bdir:-$root}" _IRC_TEXTS="$texts" _IRC_ISSUE="$issue"; _ZB_REC_HOLD_X=()
+        _IRC_REC="$file" _IRC_SHOWN="$owed" _IRC_REPO="${bdir:-$root}" _IRC_TEXTS="$texts"; _ZB_REC_HOLD_X=()
         zb_rec_call_take "$file" "$msg" "{\"by\":\"intake\",\"prefix\":\"${_IREQ_PX:-RQ}\",\"creates\":[\"finding\"],\"closes\":true}" \
             _irc_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
         case "$rc" in
