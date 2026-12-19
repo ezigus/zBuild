@@ -26,8 +26,13 @@ In CI the building run records what it would do (merge or open) and keeps its cl
 
 A decision a run would have to invent should be made by a person first; a token that cannot push a file should not be asked to.
 
+## Amendment 2026-11-29 — origin's tip is the branch's own ref
+
+Origin's tip is the branch's own ref (`refs/heads/<branch>`) only, never another ref whose name ends the same (`git ls-remote` matches by the end of a name). `zbuild_push_reconcile` is bound by this: it reads the tip from the line whose ref is exactly `refs/heads/<branch>`, and no such line means the branch is absent.
+
 ## Enforced by
 
 - §1 → `tests/unit/runner-contract-lib-seam-test.sh` SPEC-1, SPEC-3; `tests/integration/self-host-snapshot-tracks-tree-test.sh`
 - §2 → applied in triage; no code reads the field. `tests/unit/runner-contract-lib-seam-test.sh` SPEC-6
 - §3 → `tests/unit/claim-held-for-delivery-test.sh` HD1, HD2; `tests/unit/deliver-template-test.sh` DT1; `tests/integration/deliver-job-workflow-test.sh`; `tests/unit/pr-handoff-test.sh`
+- Amendment 2026-11-29 → `tests/unit/git-remote-push-reconcile-test.sh`

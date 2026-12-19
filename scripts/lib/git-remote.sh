@@ -77,21 +77,29 @@ zbuild_push_reconcile() {
     fi
 
     local remote_ls ls_rc
-    remote_ls="$(git ls-remote --heads origin "$branch" 2>&1)"; ls_rc=$?
+    remote_ls="$(git ls-remote --heads origin "refs/heads/$branch" 2>&1)"; ls_rc=$?
     if [[ $ls_rc -ne 0 ]]; then
         ZBUILD_PUSH_RECONCILE_ERR="ls-remote failed: $remote_ls"
         return 3
     fi
 
+    # ls-remote matches by the end of a name: keep only the branch's own ref.
+    local remote_sha="" _ls_sha _ls_ref
+    while read -r _ls_sha _ls_ref; do
+        if [[ "$_ls_ref" == "refs/heads/$branch" ]]; then
+            remote_sha="$_ls_sha"
+            break
+        fi
+    done <<< "$remote_ls"
+
     # ── ABSENT: remote has no such branch → first push ───────────────────────
-    if [[ -z "$remote_ls" ]]; then
+    if [[ -z "$remote_sha" ]]; then
         _grm_push -u origin "$branch" && return 0
         return 3
     fi
 
     # ── PRESENT: reconcile against the remote tip ────────────────────────────
-    local remote_sha local_sha
-    remote_sha="${remote_ls%%[[:space:]]*}"
+    local local_sha
     local_sha="$(git rev-parse HEAD 2>/dev/null)"
 
     # Bring the origin tip object local so ancestry / lease checks are accurate.
