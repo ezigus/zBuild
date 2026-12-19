@@ -97,7 +97,8 @@ _tpl_validate_flow_acyclic() {
 
 # _tpl_flow_reaches <start_cycle> <target_id>
 # DFS through nested cycle flows. Returns 0 if target reachable from start,
-# 1 otherwise. Uses module-level _TPL_FLOW_VISITED for the visited set.
+# 1 otherwise. Uses module-level _TPL_FLOW_VISITED for the visited set. A member
+# is a loop when _TPL_CYCLES holds it: it runs before the stage types are set.
 _tpl_flow_reaches() {
     local start="$1" target="$2"
     local safe="${start//-/_}"
@@ -118,12 +119,12 @@ _tpl_flow_reaches() {
         [[ "$m" == "$target" ]] && return 0
         [[ -n "${_TPL_FLOW_VISITED[$m]:-}" ]] && continue
         _TPL_FLOW_VISITED[$m]=1
-        local type_var="_TPL_STAGE_TYPE_${m//-/_}"
-        if [[ "${!type_var:-}" == "cycle" ]]; then
-            if _tpl_flow_reaches "$m" "$target"; then
-                return 0
-            fi
-        fi
+        local c2
+        for c2 in "${_TPL_CYCLES[@]}"; do
+            [[ "$c2" == "$m" ]] || continue
+            _tpl_flow_reaches "$m" "$target" && return 0
+            break
+        done
     done
     return 1
 }

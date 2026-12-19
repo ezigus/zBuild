@@ -11,10 +11,10 @@ A template is data, in `config/templates/`. The engine runs what the template sa
 
 - `flow:` — the stages and groups a run has, in order. A group is a loop (`type: cycle`) or a map (`type: map`), declared by name at the top level, with its own `flow:` or `elements:`; groups nest.
 - `always_run:` — the stages run on every exit path, after the flow ends.
-- Per stage, its limits: `timeout_s` (the whole stage), `retry` (tries are `retry` plus one), `router:` (per-call `timeout_s`, `max_turns`), `requires`, `blocking`, and how its output is shown (`io:`).
-- Per loop: `max_iterations`, `on_max` (`halt` or `continue`) and `stop_run_on_fail`. Per map: `max_parallel`, and what it sets for each stage it lists (a lens map's `fail_on`, the severities held against the change).
-- For the run: `merge_policy` (`auto`, `auto_unless_flagged` or `manual`) and `branch`, the work branch's name.
-- A stage's `gate:` is read by nothing: a template that sets one is refused at load.
+- Per stage, its limits: `timeout_s` (the whole stage), `retry` (tries are `retry` plus one), `router:` (per-call `timeout_s`, 1 to 3600, and `max_turns`, 0 to 200), `requires`, `blocking`, and how its output is shown (`io:`).
+- Per loop: `max_iterations`, required, 1 to 10; `on_max` (`halt` or `continue`) and `stop_run_on_fail`. A loop that includes itself, through a loop inside it, is refused at load. Per map: `max_parallel`, and what it sets for each stage it lists (a lens map's `fail_on`, the severities held against the change); its stages' time must fit its own: `ceil(stages / max_parallel) × per-call limit ≤ timeout_s`.
+- For the run: `merge_policy` (`auto`, `auto_unless_flagged` or `manual`; `auto_unless_flagged` when unset, and any other value is refused) and `branch`, the work branch's name.
+- Keys that are gone are refused at load, naming the key: a stage's `gate:`, `roles:` and `router.retries`/`router.max_iterations`; a loop's `route_back`, `unowned:`, `feedback:` and its own exit conditions (`exit_when`, `until`, `abort_when`, `plateau`, `divergence`, `velocity_plateau`); a group's `type: parallel`, and a map's `over:`/`as:`.
 
 ### §2 — A template names stages, never plugins
 
@@ -35,7 +35,7 @@ The order of the work is a decision about the work, not about the engine: kept a
 
 ## Enforced by
 
-- §1 → `tests/unit/template-loader-recursive-flow-test.sh`; `tests/unit/core-pipeline-template-cycles-test.sh` T3b; `tests/unit/template-always-run-test.sh`; `tests/integration/cycle-orchestrator-nested-cycle-test.sh`
+- §1 → `tests/unit/template-loader-recursive-flow-test.sh`; `tests/unit/core-pipeline-template-cycles-test.sh` (T3b; T4 and bad-max, `max_iterations`; T10, a loop that includes itself); `tests/unit/core-pipeline-template-test.sh`; `tests/unit/template-merge-policy-test.sh`; `tests/unit/map-group-budget-test.sh`; `tests/unit/retired-retry-settings-test.sh`; `tests/unit/no-fault-routing-test.sh`; `tests/unit/engine-keeps-only-stage-outputs-test.sh`; `tests/integration/loop-ends-by-records-test.sh`; `tests/unit/template-always-run-test.sh`; `tests/integration/cycle-orchestrator-nested-cycle-test.sh`
 - §2 → `tests/unit/stage-files-test.sh`; `tests/unit/template-resolvability-preflight-test.sh`
 - §3 → `tests/unit/template-resolver-search-path-test.sh`; `tests/unit/template-resolver-new-shape-overlay-test.sh`; `tests/integration/template-resolver-extends-test.sh`
 - §4 → `tests/unit/template-simple-yaml-test.sh`; `tests/unit/deliver-template-test.sh`

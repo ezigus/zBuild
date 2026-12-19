@@ -84,6 +84,9 @@ load_template() {
     local -a stage_data_rows=()
 
     _tpl_load_collect || return 1
+    # ADR-027 §1: a loop that includes itself is refused before anything walks
+    # the loops (#2782: every walk below recursed without end and crashed bash).
+    _tpl_validate_flow_acyclic || return 1
 
     # Validate io/router before mutating per-stage state. Stage membership + order
     # are enforced downstream: the manifest-derived resolvability preflight
@@ -106,9 +109,6 @@ load_template() {
     _tpl_build_dispatch_units || return 1
 
     _tpl_load_types
-    # ADR-027 contract validator (Wave 17-B #703): reference-graph acyclicity.
-    # If any cycle's flow transitively includes itself, refuse to load.
-    _tpl_validate_flow_acyclic || return 1
 }
 
 # Groups of this file's functions live in the files below, moved whole (no behaviour

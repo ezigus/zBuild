@@ -207,4 +207,31 @@ set +e; err="$(load_template "$MISSING_DEF_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "v2/missing-def: load_template rc != 0" "1" "$rc"
 assert_contains "v2/missing-def: error names the missing stage" "$err" "stage_definitions.test"
 
+# T10 (#2782, ADR-027 §1): a loop that includes itself through a loop inside
+# it is refused at load, naming the loop.
+SELF_TPL="$TEST_TEMP_DIR/self-ref.yaml"
+cat > "$SELF_TPL" <<'EOF'
+id: self-ref
+defaults: {strategy: fanout}
+flow:
+  - outer
+outer:
+  type: cycle
+  flow:
+    - build
+    - inner
+  max_iterations: 2
+inner:
+  type: cycle
+  flow:
+    - test
+    - outer
+  max_iterations: 2
+build:
+test:
+EOF
+set +e; err="$(load_template "$SELF_TPL" 2>&1)"; rc=$?; set -e
+assert_eq "[T10] a loop that includes itself through a loop inside it is refused" "1" "$rc"
+assert_contains "[T10] ...naming the loop that includes itself" "$err" "includes itself"
+
 print_test_results

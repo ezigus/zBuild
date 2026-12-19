@@ -28,7 +28,7 @@ A stage file lists every model call its stage makes, by name, with its tools in 
 
 ### §5 — Limits per call
 
-A call's seconds come from the template's `router:` for its stage, then `ZBUILD_ROUTER_TIMEOUT`, then the stage file (`config.router`, or a call's own `limits:` entry), then 300 s; its turns the same way with `ZBUILD_ROUTER_MAX_TURNS`, then 0, which is none. After a stage's call timed out in a loop, its next try's turn limit is raised by half (at most double the first), and that raised limit wins over all of them. One call a try: the router does not retry a call. A call is told its budget in its prompt, from the same values the router enforces; it is told its time is up a minute before it is cut off, and is killed a grace after its limit. A call told its time is up ends `router_timeout`, and is not done.
+A call's seconds come from the template's `router:` for its stage, then `ZBUILD_ROUTER_TIMEOUT`, then the stage file (`config.router`, or a call's own `limits:` entry), then 300 s; its turns the same way with `ZBUILD_ROUTER_MAX_TURNS`, then 0, which is none. After a stage's call timed out in a loop, its next try's turn limit is raised by half (at most double the first), and that raised limit wins over all of them. One call a try: the router does not retry a call. A call is told its budget in its prompt, from the same values the router enforces; it is told its time is up when its limit passes, and is killed a grace later (`ZBUILD_CALL_GRACE_S`, 300 s). A call told its time is up ends `router_timeout`, and is not done.
 
 ### §6 — Effort
 
