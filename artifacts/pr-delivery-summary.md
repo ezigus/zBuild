@@ -1,5 +1,5 @@
 ## pr-delivery — pass
 
-- handed delivery off to the delivery job, which will open the PR and merge it when its checks pass
+- merged the change (policy: auto)
 
-Nothing was pushed and no PR was opened here.
+- pr: https://github.com/ezigus/zBuild/pull/2777

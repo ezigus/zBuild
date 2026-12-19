@@ -1,1 +1,1 @@
-{"output":1,"outcome":"pass","reason":"handed off to the delivery job, which will open the PR and merge it when its checks pass","data":{"branch":"unknown","pr_url":"","draft":false,"handoff":"merge"}}
+{"output":1,"outcome":"pass","reason":"merged","data":{"branch":"unknown","pr_url":"https://github.com/ezigus/zBuild/pull/2777","draft":false,"mode":"merge"}}

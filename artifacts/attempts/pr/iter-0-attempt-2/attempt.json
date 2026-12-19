@@ -1,0 +1,17 @@
+{
+  "stage": "pr",
+  "cycle_iter": 0,
+  "attempt": 2,
+  "rc": "0",
+  "generated_at": "2026-12-19T15:46:59Z",
+  "files": 3,
+  "outputs": {
+    "pr-open-errors.log": "absent",
+    "pr-url.txt": "changed",
+    "pr-output.json": "changed",
+    "pr-delivery-summary.md": "changed",
+    "__notes__": "absent",
+    "__cutoff__": "absent"
+  },
+  "progress": true
+}
