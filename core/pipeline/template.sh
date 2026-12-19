@@ -140,7 +140,7 @@ _tpl_translate_new_shape() {
 
 # _tpl_validate_flow_acyclic (template-flow.sh) — ADR-027 reference-graph acyclicity.
 # Detects when a cycle id appears in any of its descendants flows. For each
-# cycle, walks the transitive _TPL_CYCLE_FLOW_* graph and refuses to load if
+# cycle, walks the transitive _TPL_CYCLE_STAGES_* graph and refuses to load if
 # the cycle's own id is reachable from itself. Uses a module-level visited
 # map (_TPL_FLOW_VISITED) so the recursive helper does not need a nameref
 # (avoids Bash circular-nameref warnings on common names like `_vis`).

@@ -274,4 +274,44 @@ EOF
 set +e; err="$( load_template "$STALE_TPL" >/dev/null 2>&1; load_template "$VALID_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "[T11] a valid template loads after another in the same shell" "0" "$rc"
 
+# T12 (#2782 review): a loop whose name the engine cannot hold, or two whose
+# names it would hold as one, are refused with that reason, never a crash.
+DOT_TPL="$TEST_TEMP_DIR/dot-name.yaml"
+cat > "$DOT_TPL" <<'EOF'
+id: dot-name
+defaults: {strategy: fanout}
+flow:
+  - my.loop
+my.loop:
+  type: cycle
+  flow:
+    - build
+  max_iterations: 2
+build:
+EOF
+set +e; err="$(load_template "$DOT_TPL" 2>&1; echo "rc=$?")"; set -e
+assert_contains "[T12] a loop name with a dot is refused, not a crash" "$err" "rc=1"
+assert_contains "[T12] ...saying the name is not allowed" "$err" "loop name 'my.loop'"
+CLASH_TPL="$TEST_TEMP_DIR/clash-name.yaml"
+cat > "$CLASH_TPL" <<'EOF'
+id: clash-name
+defaults: {strategy: fanout}
+flow:
+  - c-1
+c-1:
+  type: cycle
+  flow:
+    - c_1
+  max_iterations: 2
+c_1:
+  type: cycle
+  flow:
+    - build
+  max_iterations: 2
+build:
+EOF
+set +e; err="$(load_template "$CLASH_TPL" 2>&1; echo "rc=$?")"; set -e
+assert_contains "[T12] two loops named alike but for - and _ are refused" "$err" "rc=1"
+assert_contains "[T12] ...saying the names clash, not that a loop includes itself" "$err" "differ only by"
+
 print_test_results

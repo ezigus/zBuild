@@ -85,6 +85,21 @@ _tpl_order_by_flow() {
 _tpl_validate_flow_acyclic() {
     [[ ${#_TPL_CYCLES[@]} -eq 0 ]] && return 0
     local cid
+    # #2782 review: a loop's name is held in variable names, as letters,
+    # digits and "_" ("-" read as "_"): any other is refused, and so are two
+    # that would be held as one — before anything reads those variables.
+    local -A _held=()
+    for cid in "${_TPL_CYCLES[@]}"; do
+        if [[ ! "$cid" =~ ^[A-Za-z0-9_-]+$ ]]; then
+            error "load_template: loop name '$cid' is not allowed: use letters, digits, '-' and '_'"
+            return 1
+        fi
+        if [[ -n "${_held[${cid//-/_}]:-}" && "${_held[${cid//-/_}]}" != "$cid" ]]; then
+            error "load_template: loops '${_held[${cid//-/_}]}' and '$cid' differ only by '-' and '_': name them apart"
+            return 1
+        fi
+        _held[${cid//-/_}]="$cid"
+    done
     for cid in "${_TPL_CYCLES[@]}"; do
         _TPL_FLOW_VISITED=()
         if _tpl_flow_reaches "$cid" "$cid"; then
