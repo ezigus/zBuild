@@ -93,7 +93,7 @@ _rl_reset 'The change looks fine to me.' "$GOOD"
 out="$artifact_dir/lens-l3-output.json"
 _review_lens_run_inner "l3" "$scope_manifest" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1
 assert_eq "L3: a reply of prose is asked again" "2" "$(_rl_calls)"
-assert_contains "L3: the second ask says a sentence of its own is left out, and where a record's words go (#2778)" "$(cat "$_RQ_DIR/prompt-2.txt" 2>/dev/null)" "a sentence of your own: leave it out. A record's words go on its line"
+assert_contains "L3: the second ask names the form" "$(cat "$_RQ_DIR/prompt-2.txt" 2>/dev/null)" "a record line is <id or code>: <state> — <text>"
 # Prose never reads as a clean review.
 assert_eq "L3: the result is built from the second reply" "1" "$(jq -r '[.records[] | select(.kind == "finding")] | length' "$out" 2>/dev/null)"
 

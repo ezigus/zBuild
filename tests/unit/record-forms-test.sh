@@ -28,8 +28,8 @@
 # RF7 [change] every stage's prompt that asks for a code of its own states the
 #              rule the reader checks: 3 or 4 capital letters or digits (#2773)
 # RF8 [change] the record form says to write no sentence of one's own, not
-#              even to say nothing was found: with nothing to write, no record
-#              (#2778)
+#              even to say nothing was found: with nothing to raise,
+#              LOOP_COMPLETE alone, which the reader takes (#2778)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -135,6 +135,6 @@ assert_eq "[RF7] ...each is the reader's: 3 or 4 capital letters or digits, a le
 # ── RF8 ──────────────────────────────────────────────────────────────────────
 _rf8=""; zb_record_form_v _rf8
 assert_contains "[RF8] the record form says no sentence of your own, not even that you found nothing" "$_rf8" \
-    'Write no sentence of your own before, between or after the records, not even to say you found nothing: with nothing to write, write no record.'
+    'Write no sentence of your own before, between or after the records, not even to say you found nothing: with nothing to raise, write LOOP_COMPLETE alone.'
 
 print_test_results

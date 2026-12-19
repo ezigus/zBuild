@@ -109,11 +109,7 @@ def fieldval($kn; $key; $val):
     | (if $fc == null or $reclike then false
        elif (notekeys + allfields + ["kind"] | index($fkey)) != null then true
        else ($fc.key | test("^[a-z][a-z_]*$")) end) as $isfield
-    # A line of plain words, with no code in it, is a sentence of the model'"'"'s
-    # own (#2778): said so, and what to do with it, not only the form.
-    | def notform($x): if $x | test("[A-Z]{2}[A-Z0-9]{2,}") then "not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar"
-        else "a sentence of your own: leave it out. A record'"'"'s words go on its line or on a \"| \" line under it; with nothing to write, write no record" end;
-    def bad($why): .probs += ["line \($k): \($why)"] | .cur = null | .last = null | .skip = true;
+    | def bad($why): .probs += ["line \($k): \($why)"] | .cur = null | .last = null | .skip = true;
     if $l == "" then .cur = null | .last = null | .skip = false
     # A reader splits on control characters: none reaches a record (a tab aside).
     elif $l | explode | any(.[]; (. < 32 and . != 9) or . == 127) then .skipans = false | bad("a control character: write the line without it")
@@ -172,7 +168,7 @@ def fieldval($kn; $key; $val):
          (if .skipans and (notekeys + ["fix"] | index($fkey)) == null then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if, quote and fix"]
           elif (notekeys + allfields + ["kind"] | index($fkey)) == null then .probs += ["line \($k): no kind has a field \($fkey)"]
           else . end)
-       else .probs += ["line \($k): \(notform($l))"] end)
+       else .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a \"| \" line carries on the one above; leave out any sentence of your own"] end)
     elif $isfield then
       .ops[.cur // 0] as $op
       | if .cur == null then .probs += ["line \($k): a field line under no record"] | .last = null
@@ -208,7 +204,7 @@ def fieldval($kn; $key; $val):
                         + (if ($mine[$op.id].set | index($fkey)) != null then {} else {fresh: true} end)]
             | .lf["\(.cur)|\($fkey)"] = (.ops | length - 1)
             | .last = {at: "op", i: (.ops | length - 1)} end end
-    elif ($cont | not) then .probs += ["line \($k): \(notform($l))"]
+    elif ($cont | not) then .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a \"| \" line carries on the one above; leave out any sentence of your own"]
     elif .last == null or .last.at == "word" or (.last.at == "rawf" and .ops[.cur].rawf[.last.j].key == "type")
       or (.last.at == "op" and .ops[.last.i].field == "type") then
       .probs += ["line \($k): a \"| \" line carries on the line just above it, \(if .last == null then "and there is none" else "here \(.last.key // "type"):, which takes one word" end). A record'"'"'s words go on its record line, with its \"| \" lines right after it"]

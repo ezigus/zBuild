@@ -85,7 +85,7 @@ for _sw in "LOOP_COMPLETE." "**LOOP_COMPLETE**" "Loop complete!"; do
 done
 _parse "$_f1: repaired — released"$'\n'"The trap runs on every exit."$'\n'"files: a.sh"; _rc=$?
 assert_eq "[P4] under a record line that is wrong, every other wrong line is named on the first try" "1|yes|yes|yes" \
-    "$_rc|$(_yes grep -qF 'line 1:' <<< "$_probs")|$(_yes grep -qF 'line 2: a sentence of your own: leave it out' <<< "$_probs")|$(_yes grep -qF "line 3: under an answer to another stage's record, only why, accepted if, quote and fix" <<< "$_probs")"
+    "$_rc|$(_yes grep -qF 'line 1:' <<< "$_probs")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")|$(_yes grep -qF "line 3: under an answer to another stage's record, only why, accepted if, quote and fix" <<< "$_probs")"
 _mt="$(zb_rec_message engine test "$_c1" "" "$TE" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$TE" "$_mt" '{"by": "test", "prefix": "TE", "creates": ["finding"]}' "$_c1: wrong — the trap is set after the lock"; _rc=$?
 assert_eq "[P4] a change is answered holds only: wrong is a problem sending the stage to a finding (no verdicts, decided 2026-12-05)" "1|yes" \
@@ -216,12 +216,12 @@ _parse "$_f1: fixed — still ok
 2. BUSTEP: open — a numbered new record
 > $_c1: done — a quoted move"; _rc=$?
 assert_eq "[P4] a record line behind a bullet, a number or > is a problem, never folded into the item above" "1|yes|yes|yes|still ok" \
-    "$_rc|$(_yes grep -qF 'line 2: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar' <<< "$_probs")|$(_yes grep -qF 'line 3: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar' <<< "$_probs")|$(_yes grep -qF 'line 4: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
+    "$_rc|$(_yes grep -qF 'line 2: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a "| " line carries on the one above; leave out any sentence of your own' <<< "$_probs")|$(_yes grep -qF 'line 3: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a "| " line carries on the one above; leave out any sentence of your own' <<< "$_probs")|$(_yes grep -qF 'line 4: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a "| " line carries on the one above; leave out any sentence of your own' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
 _nb=$'\u00a0'
 for _mk in "$_f2 not-met — x" "$_f2 passing | x" "${_f2:0:2}$(printf '\u200b')${_f2:2}: answered — x" "${_f2%-*}$(printf '\u2212')${_f2##*-}: answered — x" "$_f2 answered | x |" "$(printf '\u3164')$_f2: fixed — x" "$(printf '\u115f')$_f2: fixed — x" "A) $_f2: fixed — x" "B. $_f2: fixed — x" "IV. $_f2: fixed — x" "1.1. $_f2: fixed — x" "1a. $_f2: fixed — x" "1) [x] $_f2: fixed — x" "|$_f2: fixed — x" "$_f2 — answered — x" "$_f2 answered — x" "● $_f2: fixed — x" "→ $_f2: fixed — x" "(1) $_f2: fixed — x" "a) $_f2: fixed — x" "i. $_f2: fixed — x" "$(printf '\u200b')$_f2: fixed — x" "$_f2$(printf '\u200b'): answered — x" "${_f2%-*}$(printf '\uff0d')${_f2##*-}: answered — x" "${_f2%-*}$(printf '\u2011')${_f2##*-}: answered — x" "◦ $_f2: fixed — x" "* $_f2: fixed — x" "+ $_f2: fixed — x" "• $_f2: fixed — x" "**$_f2**: answered — x" "\`$_f2\`: answered — x" "### $_f2: fixed — x" ">$_f2: fixed — x" "-$_f2: fixed — x" "1)$_f2: fixed — x" "- [ ] $_f2: fixed — x" "${_nb}$_f2: fixed — x" "$_f2 : answered — x" "$_f2：answered — x" "**BUNEWW**: open — a new one" "– BUNEWW: open — a new one"; do
     _parse "$_f1: fixed — first"$'\n'"$_mk"; _rc=$?
     assert_eq "[P4] a record line in markup is a problem, never folded into the item above (${_mk:0:16})" "1|yes|first" \
-        "$_rc|$(_yes grep -qF 'line 2: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
+        "$_rc|$(_yes grep -qF 'line 2: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a "| " line carries on the one above; leave out any sentence of your own' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
 done
 _parse "$_f1: fixed — released"$'\r\n'"why: the trap runs"$'\r\n'"BUSTEP: open — guard"$'\r\n'"step: S2"$'\r\n'; _rc=$?
 assert_eq "[P3] CRLF line endings: one line break each, fields stay under their item" '0|the trap runs|{"step":"S2"}' \
@@ -292,7 +292,7 @@ assert_eq "[P4] one's own record moved twice" "yes" "$(_w 'line 5: BUTRAP-1 is m
 assert_eq "[P4] a word another stage's record is not answered with" "yes" "$(_w "line 22: a finding is answered fixed, wrong or not-mine, not shut")"
 assert_eq "[P4] a new record not in its first state" "yes" "$(_w 'line 9: a new change starts open, not shut')"
 assert_eq "[P4] a new record with no text" "yes" "$(_w 'line 11: a new record needs its text')"
-assert_eq "[P4] a line of no form, plain words: named a sentence of one's own (#2778)" "yes" "$(_w 'line 13: a sentence of your own: leave it out')"
+assert_eq "[P4] a line of no form" "yes" "$(_w 'line 13: not in the form')"
 assert_eq "[P4] a lower-case word naming no field of the kind" "yes" "$(_w 'line 16: a change has no field colour')"
 assert_eq "[P4] a field given twice" "yes" "$(_w 'line 18: step of BUSTEP is given twice')"
 assert_eq "[P4] a malformed record line" "yes" "$(_w 'line 20: a record line is <id or code>: <state> — <text>')"
@@ -461,12 +461,16 @@ _V8="$(jq -c '. + {closes: true}' <<< "$ST")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m8" "$_V8" "$_bf: closed — the check passes now"; _rc=$?
 assert_eq "[P8] the validator closes it" "0|closed" "$_rc|$(jq -r '.[0].to' <<< "$_ops")"
 
-# P15 [change] a line of plain words, with no record in it, is named as a
-#             sentence of one's own, to be left out (#2778): the re-ask says
-#             what to do with it, not only the form
-_parse "$_f1: fixed — released in the trap"$'\n\n'"I found nothing else in this change."; _rc=$?
-assert_eq "[P15] a closing sentence of one's own is named as such, and left out" "1|yes|released in the trap" \
-    "$_rc|$(_yes grep -qF "line 3: a sentence of your own: leave it out. A record's words go on its line or on a \"| \" line under it; with nothing to write, write no record" <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
+# P15 [change] a line not in the form is told so with the form, and that a
+#             sentence of one's own is left out (#2778): whatever the line holds
+#             (plain words, an acronym, a fence, a record in markup), one message
+for _ln in "I found nothing else in this change." "No findings; LGTM." "I checked the JSON and SPEC-3." '```' "- $_f2: fixed — in markup"; do
+    _parse "$_f1: fixed — released in the trap"$'\n\n'"$_ln"; _rc=$?
+    assert_eq "[P15] a line not in the form names the form and says to leave out a sentence of one's own (${_ln:0:16})" "1|yes|released in the trap" \
+        "$_rc|$(_yes grep -qF 'line 3: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a "| " line carries on the one above; leave out any sentence of your own' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
+done
+_parse "$_f1: fixed — released in the trap"$'\n\n'"LOOP_COMPLETE"; _rc=$?
+assert_eq "[P15] ...and LOOP_COMPLETE alone, which the form says to write with nothing to raise, is taken" "0|" "$_rc|$_probs"
 
 # (P9–P13 — the one take every stage uses: its hook, a field a line, edits, the
 #  kinds a not-mine names, a record made in a later state — are in
