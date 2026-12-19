@@ -159,6 +159,28 @@ _zbuild_build_permissions_settings() {
         [[ -n "$_r" ]] || continue
         zb_json_str_v _j "$_r"; _rules+="${_rules:+,}$_j"
     done <<< "$_priv"
+    # ADR-058 §3 (#2788): under bypassPermissions --add-dir limits nothing, so
+    # the run's state is denied by rule (P9: a Bash write is refused too) —
+    # every entry but those that are or hold a granted folder (the artifacts and
+    # this call's scratch live there). A deny rule beats a grant, so no rule may
+    # cover one; a folder holding one is opened up a level (scratch/<others>).
+    local _sd="${ZBUILD_STATE_DIR:-}" _e _g _held
+    local -a _granted=("${_repo_root%/}" "${_scratch_dir%/}" \
+        "${ZBUILD_ARTIFACT_DIR:-${ZBUILD_STATE_DIR:-${ZBUILD_STATE_ROOT:-$HOME/.zbuild/state}}/artifacts}")   # _zbuild_permissions_artifact_dir, without a subshell
+    if [[ "$_sd" == /* && -d "$_sd" ]]; then
+        _sd="${_sd%/}"
+        for _e in "$_sd/pipeline-state.json" "$_sd/events.jsonl" "$_sd/runtime" "$_sd"/* "$_sd"/.[!.]* "$_sd"/scratch/*; do
+            [[ "$_e" == *'*' ]] && continue
+            _held=0
+            for _g in "${_granted[@]}"; do
+                [[ "${_g%/}" == "$_e" || "${_g%/}" == "$_e"/* ]] && { _held=1; break; }
+            done
+            (( _held )) && continue
+            [[ "$_e" == "$_sd/runtime" || -d "$_e" ]] && _r="Edit(/$_e/**)" || _r="Edit(/$_e)"
+            [[ ",$_rules," == *",\"$_r\","* ]] && continue
+            zb_json_str_v _j "$_r"; _rules+="${_rules:+,}$_j"
+        done
+    fi
     local _hook_cmd; _zbuild_tool_hook_cmd_v _hook_cmd "$_secs"
     _json="{\"permissions\":{\"deny\":[$_rules]}"
     if [[ -n "$_hook_cmd" ]]; then

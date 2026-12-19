@@ -73,7 +73,7 @@ Never through a command-line argument.
 
 ### §8 — Personas
 
-A persona is a `kind: persona` plugin: a role and how it thinks, never a job. A stage file names a persona per model call. The router gives the persona to a provider that runs the call as an agent; for one that cannot, the engine puts `## Who you are` and the persona's perspective before the prompt. No stage frames a persona in its own text. A persona is resolved from `ZBUILD_<STAGE>_PERSONA`, then the template's persona for the stage (its main call only), then the stage file's call, then the template's default. The repository's `.zbuild/plugins/persona/` overrides the installed one, and the start-up check refuses a persona the template or a stage file names that is found in neither.
+A persona is a `kind: persona` plugin: a role and how it thinks, never a job. A stage file names a persona per model call. The router gives the persona to a provider that runs the call as an agent; for one that cannot, the engine puts `## Who you are` and the persona's perspective before the prompt. No stage frames a persona in its own text. A persona is resolved from `ZBUILD_<STAGE>_PERSONA`, then the template's persona for the stage (its main call only), then the stage file's call, then the template's default. The repository's `.zbuild/plugins/persona/` overrides the installed one, and the start-up check refuses a persona the template, a stage file or a stage's `ZBUILD_<STAGE>_PERSONA` names that is found in neither.
 
 ## Why
 
@@ -88,4 +88,4 @@ A job told apart from its code lets one plugin serve several stages, lets the en
 - §5 → `tests/unit/result-outcome-test.sh`; `tests/unit/core-contract-version-test.sh`; `tests/unit/test-plugin-result-write-fallback-test.sh`; `tests/unit/lifecycle-required-output-test.sh`; `tests/integration/artifact-contract-test.sh`; `tests/unit/unfinished-stage-output-check-test.sh`; `tests/unit/output-format-test.sh`; `tests/unit/lint-multiline-test.sh`
 - §6 → `tests/unit/large-text-not-argv-test.sh`
 - §7 → `tests/unit/pgid-sweep-test.sh`; `tests/integration/route-fast-abort-test.sh`; `tests/integration/teardown-pgroup-kill-test.sh`; `tests/integration/cleanup-release-test.sh`; `tests/integration/zbuild-clean-purge-not-in-run-test.sh`; `tests/integration/teardown-repeat-signal-test.sh`; `tests/unit/stage-signal-test.sh`; `tests/unit/teardown-purge-scratch-test.sh` [ADR-054 §7]; `tests/integration/cleanup-cli-e2e-test.sh` [PG1]
-- §8 → `tests/unit/persona-resolver-test.sh`; `tests/unit/manifest-call-persona-test.sh`; `tests/unit/persona-agent-delivery-test.sh`; `tests/unit/persona-kind-validation-test.sh`
+- §8 → `tests/unit/persona-resolver-test.sh`; `tests/unit/manifest-call-persona-test.sh` MP5, MP5b; `tests/unit/persona-agent-delivery-test.sh`; `tests/unit/persona-kind-validation-test.sh`

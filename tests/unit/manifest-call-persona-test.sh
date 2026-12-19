@@ -168,6 +168,13 @@ rm -f "$TGT/.zbuild/plugins/agent/mp-typo/manifest.yaml.bak"
 zb_test_stage_of "$TGT/.zbuild/plugins/agent/mp-typo/manifest.yaml"
 assert_contains "[MP5] ...and so does one that is no persona id at all" "$(_pf)" "Quality-Assurance"
 rm -rf "$TGT/.zbuild/plugins/agent/mp-typo"
+# MP5b: a stage's ZBUILD_<STAGE>_PERSONA is a persona the run names too.
+load_template "$TEST_TEMP_DIR/tpl.yaml" >/dev/null 2>&1
+_out="$(ZBUILD_DESIGN_PERSONA=no-such-persona _pf)"
+assert_contains "[MP5b] ZBUILD_DESIGN_PERSONA naming no persona refuses the run" "$_out" "no-such-persona"
+_lacks_rc0=1; [[ "$_out" == *"rc=0" ]] && _lacks_rc0=0
+assert_eq "[MP5b] ...with a non-zero rc" "1" "$_lacks_rc0"
+assert_contains "[MP5b] (guard) one naming a real persona is clean" "$(ZBUILD_DESIGN_PERSONA=architect _pf)" "rc=0"
 
 # ─── MP6 ─────────────────────────────────────────────────────────────────────
 print_test_section "MP6: the shipped stage files name each call's persona"

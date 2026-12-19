@@ -179,6 +179,13 @@ _runner_validate_startup_preflight() {
                 _runner_persona_check "$_pw" "$_pid" "the template"
             done < <(_runner_template_personas "$_TPL_SOURCE_FILE")
         fi
+        # ADR-054 §8: a stage's ZBUILD_<STAGE>_PERSONA wins over both; a misspelt
+        # one would otherwise send no persona at all (resolve_persona's name).
+        local _pf_v
+        for _pf_s in "${_pf_st[@]+"${_pf_st[@]}"}"; do
+            _pf_v="${_pf_s//-/_}"; _pf_v="ZBUILD_${_pf_v^^}_PERSONA"
+            _runner_persona_check "$_pf_v" "${!_pf_v:-}" "$_pf_v"
+        done
         if declare -F manifest_personas_v >/dev/null 2>&1; then
             # ADR-054: the personas a stage's calls run as are in its stage file.
             for _pmf in "${_pf_sfs[@]+"${_pf_sfs[@]}"}"; do

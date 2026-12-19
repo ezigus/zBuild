@@ -239,6 +239,29 @@ unset ZBUILD_PERMISSION_DENY_EDIT
 
 unset ZBUILD_STAGE_SCRATCH ZBUILD_REPO_ROOT
 
+# ─── PW2 (ADR-058 §3): the call may not write the run's state ─────────────────
+# Under bypassPermissions --add-dir limits nothing: only deny rules refuse a
+# write (P8/P9). Everything in the state folder but the artifacts and the call's
+# own scratch is denied; those two are not.
+_S="$TEST_TEMP_DIR/pw2-state"
+mkdir -p "$_S/runtime/dispatched" "$_S/artifacts" "$_S/scratch/me" "$_S/scratch/other" "$_S/stage-inputs"
+: > "$_S/pipeline-state.json"; : > "$_S/events.jsonl"
+_pw2_deny="$(ZBUILD_STATE_DIR="$_S" ZBUILD_STAGE_SCRATCH="$_S/scratch/me" ZBUILD_ARTIFACT_DIR="$_S/artifacts" \
+    bash -c 'source "$1"; source "$2"; _zbuild_build_permissions_settings >/dev/null 2>&1 \
+        && jq -r ".permissions.deny[]" "$_ZBUILD_PERMISSIONS_SETTINGS_FILE"' _ \
+    "$REPO_ROOT/scripts/lib/helpers.sh" "$REPO_ROOT/core/router/permissions.sh")"
+assert_contains "[PW2] (guard) the deny list was built" "$_pw2_deny" "Read("
+for _want in "Edit(/$_S/pipeline-state.json)" "Edit(/$_S/events.jsonl)" "Edit(/$_S/runtime/**)" \
+             "Edit(/$_S/stage-inputs/**)" "Edit(/$_S/scratch/other/**)"; do
+    if grep -qxF -- "$_want" <<< "$_pw2_deny"; then assert_pass "[PW2] denied: ${_want#"Edit(/$_S/"}"
+    else assert_fail "[PW2] denied: ${_want#"Edit(/$_S/"}" "deny: $_pw2_deny"; fi
+done
+_pw2_open=""
+while IFS= read -r _r; do
+    case "$_r" in "Edit(/$_S)"|"Edit(/$_S/**)"|"Edit(/$_S/*)"|"Edit(/$_S/artifacts"*|"Edit(/$_S/scratch)"|"Edit(/$_S/scratch/**)"|"Edit(/$_S/scratch/*)"|"Edit(/$_S/scratch/me"*) _pw2_open+="$_r " ;; esac
+done <<< "$_pw2_deny"
+assert_eq "[PW2] no rule covers the artifacts or the call's own scratch" "" "$_pw2_open"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
