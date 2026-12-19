@@ -260,7 +260,7 @@ _dval_hold() {
 # it did not raise again this try (_DVAL_RAISED), about a record it judged, is
 # closed, as every stage's validator closes its own (zb_stage_validator_close).
 _dval_close() {
-    zb_stage_validator_close "$1" design "validator:" "${_DVAL_RAISED:-[]}" "$_DVAL_PARTS $_DVAL_REQS" || return
+    zb_stage_validator_close "$1" design "validator:" "${_DVAL_RAISED:-[]}" "$_DVAL_PARTS $_DVAL_REQS" "${_DVAL_LEFT:-}" || return
     zb_stage_validator_judged "$1" design "validator:" "${_DVAL_RAISED:-[]}" ${_DVAL_RF:+"$_DVAL_RF"}
 }
 
@@ -307,6 +307,8 @@ _design_validate() {
     # A removed part one of its findings is about is shown, as removed (#2775).
     IFS=$'\x1f' read -r ids gone < <(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'. as $d | [.records[]? | select(.kind == "design-part" and .state != "proposed" and rec_found_by($d; "validator:")) | .id] as $g
         | [([.records[]? | select((.kind == "design-part" and (.state == "proposed" or (.id | IN($g[])))) or (rec_isfinding and .state == rec_initial and .fields.type == "question") or (rec_isfinding and rec_live and ((.fields.check // "") | startswith("validator:")))) | .id] | join(" ")), ($g | join(" "))] | join("\u001f")' "$rec" 2>/dev/null)
+    # Only one it judges now is shown: one judged since it changed waits on design (#2775).
+    local _g _gj=""; for _g in $gone; do [[ " $pids " == *" $_g "* ]] && _gj+=" $_g"; done; gone="${_gj# }"
     msg="$(zb_rec_message engine design "$ids${rids:+ $rids}" "" "${files[@]}" 2>/dev/null)" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
     # The requirements are always shown: a part is judged against them.
     local _allr=""; [[ -n "$rf" && -s "$rf" ]] && _allr="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_listed) | .id] | join(" ")' "$rf" 2>/dev/null)"

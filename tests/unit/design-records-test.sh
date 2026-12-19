@@ -189,7 +189,9 @@ export ZBUILD_STAGE_TRY=8
 _tf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$ART/test-author-output.json" test-author finding TAFLAG "DSFLAG-1 cannot be tested as written" '{ "about": "DSFLAG-1", "fix": "design-part"}' > /dev/null )
 # Records reach a stage only through the input index (audit B: F29).
 _IX+=("test_author_records=$ART/test-author-output.json"); zb_test_stage_index "$FIX/state/stage-inputs.json" "${_IX[@]}"
-W=('TAFLAG-1: fixed — DSFLAG-1 now says what a test sees')
+# The check could not judge RQPRNT-1 at try 7: its finding stands until design
+# answers it and the check judges it again (#2775).
+W=($'TAFLAG-1: fixed — DSFLAG-1 now says what a test sees\n\nDSVNON-1: wrong — DSPRNT-1 says what is printed: flag: 7 is printed')
 V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
 _o="$(_design)"
 assert_contains "[DR6] the finding another stage raised about design's part is shown to it" "$(_prompt 1)" "TAFLAG-1: open — DSFLAG-1 cannot be tested as written"

@@ -50,9 +50,12 @@ _build_steps_check() {
     _BUILD_TRACE_PRE="" _BUILD_TRACE_PRE_FOR=""
     local count=${#_BUILD_STEP_DESC[@]} _bsc=""
     # No steps, and no finding of its check about a step design removed: nothing
-    # to judge (the writer's compact line names its check; no jq, ADR-065).
-    [[ -s "$rec" ]] && { IFS= read -r -d '' _bsc < "$rec" || true; }
-    (( count > 0 )) || [[ "$_bsc" == *'"check":"validator:step"'* ]] || return 0
+    # to judge (the writer's compact line names its check; no jq, ADR-065). The
+    # file is read only when there are no steps.
+    if (( count == 0 )); then
+        [[ -s "$rec" ]] && { IFS= read -r -d '' _bsc < "$rec" || true; }
+        [[ "$_bsc" == *'"check":"validator:step"'* ]] || return 0
+    fi
     # #2655 OF6 (ADR-067 §7): a change record carries its step's files' digest,
     # so a kept judgement stands only while they are unchanged.
     local chg=" "; _build_steps_changed_v chg "$ad"
@@ -238,7 +241,7 @@ _build_change_digests() {
         (( w )) && pl=$'\x1c'
         recs+=("$cid"$'\x1e'"$n"$'\x1e'"$cur"$'\x1e'"$pl")
     done < <(jq -r '.records[]? | select(.kind == "change" and (.fields.step // "") != "") | "\(.id)\u001f\(.fields.step)\u001f\(.fields.digest // "")"' "$rec" 2>/dev/null)
-    (( ${#recs[@]} )) || { [[ -z "$ops" ]] || zb_rec_apply "$rec" build "[$ops]" > /dev/null; return 0; }
+    (( ${#recs[@]} )) || { [[ -z "$ops" ]] || zb_rec_apply "$rec" build "[$ops]" > /dev/null; return; }
     # Each path's files now — a file, or every file under a folder, listed by
     # the shell (no process) — and their content, hashed by one git call.
     local -A fh=() fseen=()
@@ -335,7 +338,7 @@ _build_steps_judge() {
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"finding\",\"change\"],\"closes\":true}" \
         _bsj_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     case "$rc" in
-        0) { zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" "$ids" \
+        0) { zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" "$ids" "${_BSJ_LEFT:-}" \
                 && zb_stage_validator_judged "$rec" build "validator:step" "$_BSJ_RAISED"; } || _BUILD_STEP_DISP=broken
            # Its good verdicts are kept; an answer still unjudged makes the check
            # unusable, and the next check asks for it (ADR-067 §6).

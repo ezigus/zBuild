@@ -137,12 +137,14 @@ _ta_check() {
     # A removed test, and a SPEC design removed, that one of its open findings
     # is about are judged too: it closes the finding or raises it again (#2775).
     # A removed SPEC is judged while a finding of its check about it is open.
-    local _ua="" gspecs="" _rm=""
+    local _ua="" gspecs="" _rm="" gtests=""
     zb_design_load "$design" && _rm="${_ZBD_REMOVED[*]%%$'\t'*}"
-    { IFS= read -r ids; IFS= read -r _ua; IFS= read -r gspecs; } < <(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg rm "$_rm" "$ZB_REC_JQ"'. as $d
-        | ([.records[]? | select(.kind == "test" and (.state == "written" or rec_found_by($d; "validator:")) and (rec_held($d; "validator:") | not)) | .id] | join(" ")),
-          (rec_unseen_about($d; "validator:") | join(" ")),
-          ([$rm | split(" ")[] | select(. != "") | select({id: .} | rec_found_by($d; "validator:"))] | join(" "))' "$rec" 2>/dev/null)
+    { IFS= read -r ids; IFS= read -r _ua; IFS= read -r gspecs; IFS= read -r gtests; } < <(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg rm "$_rm" "$ZB_REC_JQ"'. as $d
+        | [.records[]? | select(.kind == "test" and (.state == "written" or rec_found_by($d; "validator:")) and (rec_held($d; "validator:") | not))] as $t
+        | rec_unseen_about($d; "validator:") as $ua
+        | ($t | map(.id) | join(" ")), ($ua | join(" ")),
+          ([$rm | split(" ")[] | select(. != "") | select({id: .} | rec_found_by($d; "validator:"))] | join(" ")),
+          ([$t[] | select(.state != "written") | .id] | join(" "))' "$rec" 2>/dev/null)
     [[ -n "$ids" || -n "$_ua" || -n "$gspecs" ]] || { _ta_check_count "$rec"; return 0; }
     vids="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith("validator:"))) | .id] | join(" ")' "$rec" 2>/dev/null)"
     # The check owes a status on each record it judges (as build's: owed, shown in any state).
@@ -155,7 +157,7 @@ _ta_check() {
         specs+="- $sid [${_ZBD_TAG[$sid]}]: $t"$'\n'
     done
     for sid in $gspecs; do specs+="- $sid: removed from the design"$'\n'; done
-    [[ -n "$gspecs" ]] && specs+=$'\n'"$ZB_CHECK_GONE_RULE"$'\n'
+    [[ -n "$gspecs$gtests" ]] && specs+=$'\n'"$ZB_CHECK_GONE_RULE"$'\n'
     # Each file's lines: its tagged assertions and its checks with no tag.
     local -a _ul=()
     _ta_unasked_lines_v _ul "$design" "$repo" 2>/dev/null || _ul=()
@@ -173,7 +175,7 @@ _ta_check() {
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"],\"closes\":true}" \
         _tck_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     case "$rc" in
-        0) { zb_stage_validator_close "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$ids ${_ZBD_SPECS[*]-} $gspecs" \
+        0) { zb_stage_validator_close "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$ids ${_ZBD_SPECS[*]-} $gspecs" "${_TCK_LEFT:-}" \
                 && zb_stage_validator_judged "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$design"; } || _TA_CHECK_OUTCOME=broken
            # Its good verdicts are kept; a test record still unjudged makes the
            # check unusable, and the next check asks for it (ADR-067 §6).

@@ -39,3 +39,4 @@ core/router/route.sh
 scripts/lib/merge-base.sh printf
 core/router/tool-hook.sh printf
 plugins/agent/design/lib/judged-rules.sh
+scripts/lib/stage-record-answers.sh

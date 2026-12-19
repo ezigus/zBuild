@@ -14,7 +14,8 @@
 #              finding closes
 # TR2 [guard]  ...raised again, it stays open
 # TR3 [change] a removed test that one of its findings is about is shown
-#              removed and judged; not raised again, the finding closes
+#              removed and judged, with the rule; not raised again, the
+#              finding closes
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -80,6 +81,7 @@ _TA_CONTRACT_DIR="" _TA_SPEC_KEY=""; _ta_records_set "$A" all > /dev/null 2>&1
 assert_eq "[TR3] the test record is removed" "removed" "$(jq -r --arg i "$TR" '.records[] | select(.id == $i) | .state' "$A/test-author-output.json")"
 _judge "$TR: holds — the test is gone"
 assert_contains "[TR3] the test is shown removed" "$(cat "$P")" "$TR: removed"
+assert_contains "[TR3] ...with the rule" "$(tr -s '[:space:]' ' ' < "$P")" "The finding stands only if removing the record left the problem in place"
 assert_eq "[TR3] not raised again: the finding closes" "closed|0" "$(_state validator:cleanup)|$_TA_CHECK_OPEN"
 
 cleanup_test_env

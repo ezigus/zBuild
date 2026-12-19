@@ -13,6 +13,10 @@
 # G3 [guard]  ...raised again, it stays open
 # G4 [change] the check is told when such a finding stands
 # G5 [guard]  ...and only when it judges such a record
+# G6 [change] a removed part whose finding was raised again is not asked about
+#             again, nor the rule shown, until design answers the finding again
+# G7 [change] a reply that says nothing of the removed part does not close its
+#             finding: the part is asked about again
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -84,10 +88,25 @@ assert_contains "[G1] the removed part is to be judged" "$_P" "you answer; the o
 assert_contains "[G1] ...shown removed" "$(cat "$_P_FILE")" "DSTEST-1: removed — Add a test that the claimed label is added by the claim plugin"
 assert_contains "[G1] ...with design's answer" "$(cat "$_P_FILE")" "DSTEST-1 removed: DSBRDG-1 adds the label"
 assert_eq "[G2] not raised again: the finding closes" "DSTEST-1|closed" "$FX"
-assert_eq "[G2] ...and the check passes" "" "$_DESIGN_VAL_OUTCOME"
 _try2
-ZBUILD_STAGE_TRY=2 _run $'DSTEST-1: holds — removed'"$DUP"
-assert_eq "[G3] raised again: it stays open" "DSTEST-1|open" "$FX"
+ZBUILD_STAGE_TRY=2 _run "${DUP#$'\n\n'}"
+assert_eq "[G3] raised again: it stays open, the reply used" "DSTEST-1|open|" "$FX|$_DESIGN_VAL_OUTCOME"
+# A later try changes another part: the held removed part is not asked about.
+ZBUILD_STAGE_TRY=3 zb_test_design "$(dirname "$REC")" $'DSDECI: proposed — The claim plugin adds the label itself.\ntype: decision' > /dev/null
+ZBUILD_STAGE_TRY=3 _run $'DSDECI-1: holds — it holds'
+_P6="$(tr -s '[:space:]' ' ' < "$_P_FILE")"
+assert_contains "[G6] a removed part judged since: not under TO JUDGE" "$_P6" "unchanged since you judged them: DSDECI-1 "
+_lacks "[G6] ...nor the rule" "$_P6" "A record shown as removed"
+ZBUILD_STAGE_TRY=4 zb_test_design "$(dirname "$REC")" $'DSCHCK-1: fixed — DSTEST-1 is removed; DSBRDG-1 alone adds the label' > /dev/null
+ZBUILD_STAGE_TRY=4 _run $'DSTEST-1: holds — removed: DSBRDG-1 alone adds the label'
+assert_eq "[G6] design answers again: judged, and the finding closes" "DSTEST-1|closed" "$FX"
+
+print_test_section "G7: a reply silent on the removed part"
+_try2
+ZBUILD_STAGE_TRY=2 _run $'DSCLAI-1: holds — it holds'
+assert_eq "[G7] a reply that says nothing of the removed part does not close its finding" "DSTEST-1|open" "$FX"
+ZBUILD_STAGE_TRY=2 _run $'DSTEST-1: holds — removed'
+assert_contains "[G7] ...it is asked about again" "$(tr -s '[:space:]' ' ' < "$_P_FILE")" "unchanged since you judged them: DSTEST-1 "
 
 print_test_section "G4: the check is told when it stands"
 assert_contains "[G4] the rule is in the check's prompt" "$_P" \

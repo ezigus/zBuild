@@ -13,6 +13,7 @@
 #              open findings is about, the step named removed, and the rule
 # BR2 [change] ...not raised again, the finding closes and build passes
 # BR3 [guard]  ...raised again, it stays open
+# BR4 [guard]  design removes every step: the check is still asked
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -139,6 +140,13 @@ _removed br3
 JUDGE_REPLY="$(_chk x BUAMND-1 "the source line is still in plugin.sh, though its step is gone")"
 _run br3 "$_rid: fixed — step DSAMND-1 was removed from the design"
 assert_eq "[BR3] raised again: it stays open, build unusable" "open|unusable" "$(_state)|$(_outcome)"
+
+print_test_section "BR4: design removes every step"
+_removed br4
+DESIGN="$(zb_test_design "$TEST_TEMP_DIR/br4/artifacts" "DSRELS-1: removed — the plugin keeps its own release call")"
+JUDGE_REPLY=$'BUAMND-1: holds — its step was removed from the design'
+_run br4 "$_rid: fixed — step DSAMND-1 was removed from the design"
+assert_eq "[BR4] no step left: the check is still asked, and the finding closes" "1|closed" "$(_ncalls)|$(_state)"
 
 cleanup_test_env
 print_test_results
