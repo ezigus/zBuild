@@ -1,0 +1,15 @@
+{
+  "stage": "lens-correctness",
+  "cycle_iter": 1,
+  "attempt": 1,
+  "rc": "0",
+  "generated_at": "2026-12-19T15:45:26Z",
+  "files": 2,
+  "outputs": {
+    "lens-correctness-output.json": "changed",
+    "lens-correctness-summary.md": "changed",
+    "__notes__": "absent",
+    "__cutoff__": "absent"
+  },
+  "progress": true
+}

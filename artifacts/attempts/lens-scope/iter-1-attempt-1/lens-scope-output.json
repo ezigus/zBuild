@@ -1,0 +1,1 @@
+{"output":1,"outcome":"unusable","reason":"the reply could not be used, even when asked again: line 29: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar","data":{"name":"scope","open_findings":0}}
