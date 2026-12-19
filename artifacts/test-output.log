@@ -2,31 +2,14 @@
 > zbuild@0.1.0 test
 > bash tests/run-all.sh
 
-order (unit): 0 from cache, 625 from seed, 65 new
-unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.gZ24Pt/tests/unit/docs-adr-structure-test.sh
-
-  every ADR has one form (ADR-066 §1)
-
-  ✓ [F1] a well-formed ADR passes
-  ✓ [F2] an amendment section fails, named
-  ✓ [F3] a skipped section number fails
-  ✓ [F4] no Why fails
-  ✓ [F5] a Status other than Live or Retired fails
-  ✗ [F6] every ADR in docs/adr has the form
-    expected: , got: "ADR-057-build-mode.md: an unexpected section: ## Amendment 2026-11-29 — origin's tip is the branch's own ref⏎"
-
-
-  1 of 6 tests failed
-
-  ✗ [F6] every ADR in docs/adr has the form
-
-unit: 689/690 passed (5 skipped)
-order (integration): 0 from cache, 248 from seed, 19 new
+order (unit): 690 from cache, 0 from seed, 0 new
+unit: 690/690 passed (5 skipped)
+order (integration): 267 from cache, 0 from seed, 0 new
 integration: 271/271 passed
-order (e2e): 0 from cache, 10 from seed, 0 new
+order (e2e): 10 from cache, 0 from seed, 0 new
 e2e: 10/10 passed
 golden: 1/1 passed
 mutation: 20/20 passed
 lint: 1/1 passed
 
-total: 992/993 passed (5 skipped)
+total: 993/993 passed (5 skipped)

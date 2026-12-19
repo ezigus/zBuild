@@ -50,11 +50,11 @@
   [38;2;248;113;113m✗[0m [#2662/DSABSN-1] pushed as first push (push -u)
     [2moutput missing: push -u origin feat[0m
   [38;2;248;113;113m✗[0m [#2662/DSABSN-1] origin's own ref now at HEAD
-    [2mexpected: 8e909e8fc7eefe7f9aeb1f825d8815d38d5d735c, got: [0m
+    [2mexpected: 84042d2bb651b363b43385fe1b1f8c7285a60404, got: [0m
 
   [38;2;0;212;255mDSPUSH-1: decoy at local HEAD, own ref behind[0m
   [38;2;248;113;113m✗[0m [#2662/DSPUSH-1] origin's own ref advanced to local HEAD
-    [2mexpected: 8e909e8fc7eefe7f9aeb1f825d8815d38d5d735c, got: 8c1ef845f6fcea2407a1b80db84de95d25e2c939[0m
+    [2mexpected: 84042d2bb651b363b43385fe1b1f8c7285a60404, got: e902bf7fa9005d524441acb58bd1e739f938c4e4[0m
   [38;2;74;222;128m✓[0m [#2662/DSPUSH-1] rc == 0
 
 [2m  ──────────────────────────────────────────[0m

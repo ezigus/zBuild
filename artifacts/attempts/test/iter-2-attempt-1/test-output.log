@@ -1,0 +1,15 @@
+
+> zbuild@0.1.0 test
+> bash tests/run-all.sh
+
+order (unit): 690 from cache, 0 from seed, 0 new
+unit: 690/690 passed (5 skipped)
+order (integration): 267 from cache, 0 from seed, 0 new
+integration: 271/271 passed
+order (e2e): 10 from cache, 0 from seed, 0 new
+e2e: 10/10 passed
+golden: 1/1 passed
+mutation: 20/20 passed
+lint: 1/1 passed
+
+total: 993/993 passed (5 skipped)
