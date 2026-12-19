@@ -92,7 +92,7 @@ A requirement the change meets, or a limit it keeps, gets its status:
 <the requirement's id>: holds — <why the change meets it>
 
 One it does not meet is a finding of yours about it, its code $P, then 3 or 4
-capital letters or digits that say what it is about, with no number:
+capital letters or digits, a letter first, that say what it is about, with no number:
 ${P}CODE: open — <what the change does not do> — ACCEPTED IF: <the requirement or limit, in its own words>
 type: unmet
 about: <the requirement's id>

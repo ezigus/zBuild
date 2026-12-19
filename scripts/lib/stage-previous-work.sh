@@ -353,6 +353,12 @@ _stage_block_previous_work() {
         [[ -n "$own" && -n "$_SP_OUTPUT_OLD" ]] \
             && printf 'Your output below was written for an earlier version of %s — check it against the current one.\n' "$_SP_OUTPUT_OLD"
         [[ -n "$listed" ]] && printf 'Outputs:\n%s' "$listed"
+        # #2773 (ADR-067 §1): a stage run again after an unusable try is told
+        # why, so it does not repeat the mistake; one jq, on this path only.
+        if [[ -n "$own" && "$verdict" == unusable && -n "$content" ]]; then
+            body="$(jq -r '.reason // empty' <<< "$content" 2>/dev/null)"
+            [[ -n "$body" ]] && printf '\nWhy your last try could not be used:\n%s\n' "${body:0:$_ZB_SP_ERRORS_MAX_BYTES}"
+        fi
         # #2480: every member's summary, each as a stage's is.
         local _sf
         for _sf in ${summs[@]+"${summs[@]}"}; do

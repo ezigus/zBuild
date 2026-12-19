@@ -39,9 +39,12 @@ ${_px}CODE: proposed — <its words>
 type: <spec, step, wiring, supersedes, decision or title>
 <its fields, one a line: field: value>
 
-A new record has a code and no number: ${_px}, then 3 or 4 capital letters or
-digits, starting with a letter, that say what it is about — it is given the
-next number for its code. Records about the same thing share the code.
+A new record has a code and no number: the number is added for you.
+The title's code is ${_px}TITL, every decision's ${_px}DECI, every step's ${_px}STEP, the wiring's ${_px}WIRE and every check it supersedes ${_px}SUPR:
+write that code, the same for each of its type.
+A SPEC or a question names its own code: ${_px}, then 3 or 4 capital letters or
+digits, starting with a letter, that say what it is about. Records about the
+same thing share the code.
 ${_rf}
 
 A record you already have (shown under YOUR DESIGN) you change with its id: new

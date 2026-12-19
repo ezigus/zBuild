@@ -101,7 +101,7 @@ assert_eq "T6: design timeout_s raised to 1200" "1200" "${tmo:-unset}"
 # every example id in its prompt has it — an example without it is one the
 # check refuses.
 _px9="$(awk '/^id_prefix:/{print $2}' "$REPO_ROOT/config/stages/design.yaml")"
-assert_contains "[T9] the prompt says every record's code starts with design's prefix" "$(tr -s '[:space:]' ' ' < "$PROMPT")" "A new record has a code and no number: ${_px9:-<none>}, then"
+assert_contains "[T9] the prompt says every record's code starts with design's prefix" "$(tr -s '[:space:]' ' ' < "$PROMPT")" "names its own code: ${_px9:-<none>}, then"
 assert_contains "[T9] ...and its examples have it" "$(cat "$PROMPT")" "${_px9:-<none>}LOOP: proposed —"
 _t9_bare="$(grep -oE '(^|[^A-Z0-9])(LOOP|GARD)-[0-9]+' "$PROMPT" | sed -n 1,3p || true)"
 assert_eq "[T9] ...no example id without it" "" "$_t9_bare"

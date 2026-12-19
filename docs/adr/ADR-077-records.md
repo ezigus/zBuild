@@ -25,6 +25,8 @@ A type is a variety of a kind with its own fields; a limit is a type of requirem
 
 An id is the raiser's two-letter prefix, a code of 3–4 capitals or digits, a dash and a number (`TELOCK-1`).
 
+Design is told the code each part's type gives, the same for each part of that type: the title `TITL`, a decision `DECI`, a step `STEP`, the wiring `WIRE`, a check it supersedes `SUPR` (`DSSTEP-1`, `DSSTEP-2`). It names its own code only for a SPEC and a question. (Amended 2026-12-18, #2773: design invented a code for each part and wrote codes the reader refused.)
+
 - A number is never given twice: a new record's number is one more than the highest its code has had in the stage's file, open, closed or removed.
 - Each stage numbers only from its own file. Nothing else sets a number.
 - Prefixes are unique: the engine refuses to start a run in which two stages share one.
@@ -63,7 +65,7 @@ One shape for every statement lets the engine route, count and show work without
 - §1 → `tests/unit/stage-output-file-test.sh`; `tests/unit/record-file-test.sh`; `tests/unit/record-history-test.sh`
 - §2 → `tests/unit/record-rules-test.sh`; `tests/unit/record-kind-names-test.sh`
 - §3 → `tests/unit/record-declared-types-test.sh`; `tests/unit/manifest-records-test.sh`
-- §4 → `tests/unit/ids-one-rule-test.sh`; `tests/unit/finding-ids-writers-test.sh`; `tests/unit/stage-files-test.sh`
+- §4 → `tests/unit/ids-one-rule-test.sh`; `tests/unit/finding-ids-writers-test.sh`; `tests/unit/stage-files-test.sh`; `tests/unit/design-records-test.sh` DR14
 - §5 → `tests/unit/record-writer-checks-test.sh`; `tests/unit/stage-record-answers-test.sh`; `tests/unit/records-previous-work-test.sh`
 - §6 → `tests/unit/owed-status-test.sh`; `tests/unit/records-seen-test.sh`
 - §7 → `tests/unit/run-open-items-test.sh`; `tests/integration/loop-ends-by-records-test.sh`

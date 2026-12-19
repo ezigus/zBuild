@@ -22,6 +22,11 @@
 #              against the definitions
 # RF5 [change] a kind with no answer words draws no group heading of its
 #              own: drawing it fails, named, never "Answer each by its id: " and no word
+# RF6 [change] the record form says where a record's words go (#2773): on its
+#              record line, its "| " lines right after it and before its
+#              fields, since a "| " line carries on the line just above it
+# RF7 [change] every stage's prompt that asks for a code of its own states the
+#              rule the reader checks: 3 or 4 capital letters or digits (#2773)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -105,5 +110,23 @@ _r5="$(ZBUILD_RECORD_RULES="$RULES" bash -c 'source "$1/scripts/lib/record-file.
 assert_eq "[RF5] a kind with no answer words: drawing fails, never a heading with no word" "no|yes" \
     "$([[ "$_r5" =~ by\ its\ id:\ ([^a-z]|$) ]] && echo yes || echo no)|$([[ "$_r5" == *"|0|"* ]] && echo no || echo yes)"
 assert_contains "[RF5] ...naming the kind" "$_r5" "the kind finding has no answer words"
+
+# ── RF6 ──────────────────────────────────────────────────────────────────────
+_rf6=""; zb_record_form_v _rf6
+assert_contains "[RF6] the record form says a \"| \" line carries on the line just above it, so it comes before the fields" "$_rf6" \
+    'A line starting with "| " carries on the line just above it, so a record'"'"'s "| " lines come right after its record line, before its fields.'
+
+# ── RF7 ──────────────────────────────────────────────────────────────────────
+# Each file read whole, its lines joined: a rule may wrap onto the next line.
+_rf7=""
+while IFS= read -r _f; do
+    _t="$(tr -s '[:space:]' ' ' < "$_f")"
+    while [[ "$_t" =~ (then [^.]{0,60}capital letters[^.:]{0,60}) ]]; do
+        _rf7+="${BASH_REMATCH[1]}"$'\n'; _t="${_t#*"${BASH_REMATCH[1]}"}"
+    done
+done < <(grep -rlE 'capital$|capital letters' "$REPO_ROOT/plugins/agent" --include='*.sh')
+assert_eq "[RF7] every prompt's code rule is found (design, intake's two, its repository check, issue-acceptance, the lenses)" "6" "$(grep -c . <<< "$_rf7")"
+assert_eq "[RF7] ...each is the reader's: 3 or 4 capital letters or digits, a letter first" "" \
+    "$(grep -vE '3 or 4 capital letters or digits, (starting with a letter|a letter first)' <<< "$_rf7")"
 
 print_test_results

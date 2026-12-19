@@ -89,8 +89,8 @@ writing call's answers: raise one again only while it still holds.
 
 Answer only with records, one block each, a blank line after each. ${_rf}
 
-A finding is one record, its code ${_IREQ_PX}, then 4 capital letters or
-digits that say what it is about, with no number:
+A finding is one record, its code ${_IREQ_PX}, then 3 or 4 capital letters or
+digits, a letter first, that say what it is about, with no number:
 ${_IREQ_PX}CODE: open — <what is wrong> — ACCEPTED IF: <what would settle it>
 kind: finding
 type: <missing, misread or not-asked>

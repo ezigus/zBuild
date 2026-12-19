@@ -35,6 +35,10 @@
 #             (each a kind of the rules), kept with the answer: it re-points it
 # P13 [change] a new record may name a state its kind's first state moves to:
 #             made in its first state and moved, in one write
+# P14 [change] a refusal says what is wrong (#2773): a record line whose code
+#             is no code says what a code is, and the lines under it are not
+#             refused one by one; a carried-on line under a one-word field
+#             (type:, kind:) or under nothing says where a record's words go
 # P7 [change] a reply's field fills only an empty one (quote too, when the
 #             kind has it); a take is at most
 #             four programs and the ids alone reach stdout
@@ -102,10 +106,10 @@ _parse "BUTRAP-9: open — x"$'\n'"files: a.sh"; _rc=$?
 assert_eq "[P4] an unknown id of one's own prefix is not called another stage's record" "1|no" "$_rc|$(_yes grep -qF "another stage's record" <<< "$_probs")"
 _parse "$_f1: fixed — released"$'\n'"LOOP_COMPLETE"$'\n'"| tail"; _rc=$?
 assert_eq "[P4] the stop word ends the item: text after it joins nothing" "1|released|yes" \
-    "$_rc|$(jq -r '.[0].text' <<< "$_ops")|$(_yes grep -qF 'line 3: text that carries on (| ) has nothing above it to join' <<< "$_probs")"
+    "$_rc|$(jq -r '.[0].text' <<< "$_ops")|$(_yes grep -qF 'line 3: a "| " line carries on the line just above it, and there is none. A record'"'"'s words go on its record line, with its "| " lines right after it' <<< "$_probs")"
 _parse "| orphan"$'\n'"$_f1: fixed — released"$'\n'"|"$'\n'"| more"; _rc=$?
 assert_eq "[P4] a | line under no item is a problem; a lone bar inside text is a blank line of it" "1|yes|released more" \
-    "$_rc|$(_yes grep -qF 'line 1: text that carries on (| ) has nothing above it to join' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
+    "$_rc|$(_yes grep -qF 'line 1: a "| " line carries on the line just above it, and there is none.' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
 for _ls in $'\u2028' $'\u2029' $'\u0085' $'\f' $'\v'; do
     _parse "$_f1: fixed — a${_ls}$_f2: fixed — b"; _rc=$?
     assert_eq "[P3] every line break ends a line ($(printf '%s' "$_ls" | od -An -tx1 | tr -d ' '))" "0|2" "$_rc|$(jq 'length' <<< "$_ops")"
@@ -115,6 +119,22 @@ zb_rec_reply_ops_v _ops _probs "$BU" "$_m0" "$ST" $'  \n'; _rc=$?
 assert_eq "[P4] an empty reply is a problem, said what to write" "1|yes" "$_rc|$(_yes grep -qF 'the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise' <<< "$_probs")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m0" "$ST" "LOOP_COMPLETE"; _rc=$?
 assert_eq "[P4] the stop word alone is nothing to raise" "0|0" "$_rc|$(jq 'length' <<< "$_ops")"
+
+# ── P14: a refusal says what is wrong (#2773) ──────────────────────────────
+_parse "$_f1: fixed — x"$'\n\n'"BUTRAPS1: open — release the lock"$'\n'"step: S1"$'\n'"files: a.sh"; _rc=$?
+assert_eq "[P14] a code that is no code is named, with what a code is and that the number is added" "1|yes" \
+    "$_rc|$(_yes grep -qF 'line 3: BUTRAPS1 is not a code: a code is BU and 3 or 4 more capital letters or digits, a letter first (BULOCK). Leave the number off: it is added for you' <<< "$_probs")"
+assert_eq "[P14] the lines under it are not refused one by one" "no|no" "$(_yes grep -qF 'line 4:' <<< "$_probs")|$(_yes grep -qF 'line 5:' <<< "$_probs")"
+_parse "$_f1: fixed — x"$'\n\n'"BUQUES: open — a question"$'\n'"kind: finding"$'\n'"type: unmet"$'\n'"| the words of it"; _rc=$?
+assert_eq "[P14] a carried-on line under type: says where a record's words go" "1|yes" \
+    "$_rc|$(_yes grep -qF 'line 6: a "| " line carries on the line just above it, here type:, which takes one word. A record'"'"'s words go on its record line, with its "| " lines right after it' <<< "$_probs")"
+_parse "$_f1: fixed — x"$'\n\n'"BUQUES: open — a question"$'\n'"kind: finding"$'\n'"| the words of it"; _rc=$?
+assert_eq "[P14] and under kind:" "1|yes" "$_rc|$(_yes grep -qF 'line 5: a "| " line carries on the line just above it, here kind:, which takes one word.' <<< "$_probs")"
+_parse "$_f1: wrong — no"$'\n'"WHY: because - the trap runs"; _rc=$?
+assert_eq "[P14] a field in capitals whose value has a dash is still a field, never called a code" "0|because - the trap runs" "$_rc|$(jq -r '.[0].note.why // empty' <<< "$_ops")"
+_ED="$(jq -c '. + {edits: true}' <<< "$ST")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_msg" "$_ED" "$_f1: fixed — x"$'\n\n'"$_c1: open — new words"$'\n'"type: unmet"$'\n'"| the words of it"; _rc=$?
+assert_eq "[P14] and under type: given again on the stage's own record" "1|yes" "$_rc|$(_yes grep -qF 'line 5: a "| " line carries on the line just above it, here type:, which takes one word.' <<< "$_probs")"
 
 # ── P1 ───────────────────────────────────────────────────────────────────────
 _parse "$_f1: fixed — released in the trap
@@ -284,7 +304,7 @@ assert_eq "[P4] a word another stage's record is not answered with, on a record 
 _parse "$_f2: fixed — carried, not owed"; _rc=$?
 assert_eq "[P4] a record shown but not owed may be answered (decided with the user); the owed one missing is a problem" "1|answer|yes" \
     "$_rc|$(jq -r '.[0].op' <<< "$_ops")|$(_w 'TELOCK-1 is owed an answer and has none')"
-assert_eq "[P4] a code of another stage's prefix is not a record line" "yes" "$(_w4 'line 24: not in the form')"
+assert_eq "[P4] a code of another stage's prefix is not a record line" "yes" "$(_w4 "line 24: TELOCK is not your code: a new record's code starts with BU; an answer names its record's id, with its number (TELOCK-<its number>)")"
 _parse "$_f1: fixed — x
 severity: high"; _rc=$?
 assert_eq "[P4] a field other than why, accepted if or quote under another stage's record" "1|yes" "$_rc|$(_w "line 2: under an answer to another stage's record, only why, accepted if, quote and fix")"

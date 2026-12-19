@@ -117,6 +117,11 @@ def fieldval($kn; $key; $val):
     # One pass over the line: jq'"'"'s gsub costs the square of its matches.
     elif ($l | ascii_upcase | explode | map(select((. >= 65 and . <= 90) or (. >= 48 and . <= 57))) | implode) == "LOOPCOMPLETE" then .cur = null | .last = null | .skip = false
     elif $hdr == null and $reclike then .skipans = false | bad("a record line is <id or code>: <state> — <text>")
+    # A record line whose code is no code (#2773): said so, and what a code is.
+    elif $hdr == null and (notekeys + allfields + ["kind"] | index($fkey)) == null
+      and ($l | test("^[A-Z][A-Z0-9]*(-[0-9]+)?:\\s*[a-z]+(-[a-z]+)*\\s*(—|–|--?)")) then .skipans = false
+      | ($l | split(":")[0] | .[:20]) as $c | bad(if $c | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$") then "\($c) is not your code: a new record'"'"'s code starts with \($S.prefix); an answer names its record'"'"'s id, with its number (\($c)-<its number>)"
+        else "\($c) is not a code: a code is \($S.prefix) and 3 or 4 more capital letters or digits, a letter first (\($S.prefix)LOCK). Leave the number off: it is added for you" end)
     elif $hdr != null and $hdr.n != null then
       ("\($hdr.code)-\($hdr.n)") as $id | .skip = false | .skipans = ($mine[$id] == null and $hdr.code[0:2] != $S.prefix)
       | if ($ctab[$id] | not) then bad("\($id) is not in this message")
@@ -170,7 +175,7 @@ def fieldval($kn; $key; $val):
         elif .given["\(.cur)|\($fkey)"] and (linesfields | index($fkey) | not) then .probs += ["line \($k): \($fkey) of \($op.id // $op.code) is given twice"] | .last = null
         else .given["\(.cur)|\($fkey)"] = true
         | if $op.op == "new" then
-            if $fkey == "kind" then .ops[.cur].kindline = {kind: ($fc.val | ws), line: $k} | .last = null
+            if $fkey == "kind" then .ops[.cur].kindline = {kind: ($fc.val | ws), line: $k} | .last = {at: "word", key: "kind"}
             else .ops[.cur].rawf += [{key: $fkey, val: $fc.val, line: $k}] | .last = {at: "rawf", j: (.ops[.cur].rawf | length - 1)} end
           # Under an answer, fix: names the one kind that must change (a not-mine
           # re-points its finding, #2677 step 4; audit A2): a kind of the rules.
@@ -200,7 +205,9 @@ def fieldval($kn; $key; $val):
             | .lf["\(.cur)|\($fkey)"] = (.ops | length - 1)
             | .last = {at: "op", i: (.ops | length - 1)} end end
     elif ($cont | not) then .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar"]
-    elif .last == null then .probs += ["line \($k): text that carries on (| ) has nothing above it to join"]
+    elif .last == null or .last.at == "word" or (.last.at == "rawf" and .ops[.cur].rawf[.last.j].key == "type")
+      or (.last.at == "op" and .ops[.last.i].field == "type") then
+      .probs += ["line \($k): a \"| \" line carries on the line just above it, \(if .last == null then "and there is none" else "here \(.last.key // "type"):, which takes one word" end). A record'"'"'s words go on its record line, with its \"| \" lines right after it"]
     else ($l[2:] | ws) as $t
       | if $t == "" then .
         elif .last.at == "text" then (if .ops[.cur].op == "new" or .ops[.cur].op == "answer" then .ops[.cur].text += " " + $t else .ops[.cur].note.text += " " + $t end)
@@ -269,47 +276,6 @@ def fieldval($kn; $key; $val):
 # jq, 0 the caller's stage or message). Writes nothing. _ZB_REC_REPLY_LINES holds each change's line, in order, and
 # _ZB_REC_REPLY_BY the stage writing.
 _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""
-
-# zb_record_form_v <var> — the record form's rules, in the one wording every
-# call that asks for records is given (ADR-067 §5): the lines it may hold, and
-# a quote that is only the quote (#2609's rule, kept for records).
-zb_record_form_v() {
-    local -n _zrf="$1"
-    _zrf='Text that carries on starts with "| ". A record line, a field line (<field>: <value>) and a carried-on line are the only lines; write nothing else. A quote: line holds only the quote, copied as it is; your own words go on the record'"'"'s own line.'
-}
-
-# zb_record_answer_form_v <var> <own kinds> [line under fixed] — the answer
-# lines every stage that answers findings is shown, in one wording (#2678): the
-# three answer words, and the fix: line under a not mine naming the kind that
-# must change — those of the stages that fix code, tests and the design, the
-# answering stage's own (space separated) left out — and that a finding its own
-# check raised is answered the same way (ADR-067 §7).
-zb_record_answer_form_v() {
-    local -n _zraf="$1"; local own=" $2 " k ks=""
-    for k in "change:change for the code" "test:test for a test" "design-part:design-part for the design"; do
-        [[ "$own" == *" ${k%%:*} "* ]] || ks+="${ks:+, }${k#*:}"
-    done
-    _zraf="<its id>: fixed — <what you changed>${3:+$'\n'$3}
-<its id>: wrong — <why it does not hold>
-<its id>: not-mine — <why your job cannot fix it>
-fix: <the kind that must change: $ks>
-What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's; not-mine — it holds, and the change it needs is of another kind than yours.
-Answer fixed for what this stage changed for it in this round, in this try or an earlier one; when an earlier try made the change, say so. If the finding needs no change anywhere, answer wrong, and say why. If it holds but the change it needs is of another kind than yours, answer not-mine, and name that kind on the fix: line. A finding whose change is of your kind is yours, even when its fix is outside this issue's requirements or needs a file you may not touch: fix it, or answer wrong and say why it needs no change. A file you may not touch, ask for it the way your instructions say.
-A finding your own check raised: change what it is about, or answer it by its id as above, saying why; your check is shown your answer and decides, and only it closes the finding."
-}
-
-# zb_record_seen_form_v <var> <kinds> — what a stage that sees records is
-# told, in one wording (#2737, ADR-077 amended): each record of the kinds it sees
-# (space separated) gets its status by its id, or a finding of its own about
-# it. Empty when it sees none.
-zb_record_seen_form_v() {
-    local -n _zrsf="$1"; local -a _k=(); read -r -a _k <<< "$2"
-    _zrsf=""; (( ${#_k[@]} )) || return 0
-    local _l="${_k[*]}"
-    _zrsf="The records of the kinds you see (${_l// /, }) each get your status, by its id:
-<its id>: holds — <why it holds>
-One that does not hold is given no status: raise a finding of yours instead, in the form above."
-}
 
 zb_rec_reply_ops_v() {
     local -n _zro_ops="$1" _zro_probs="$2"

@@ -46,7 +46,7 @@ forbids it — gets its status:
 <the requirement's id>: holds — <why it is still needed>
 
 A requirement that does not hold is a finding about it, its code RQ, then 3 or
-4 capital letters or digits that say what it is about, with no number:
+4 capital letters or digits, a letter first, that say what it is about, with no number:
 RQCODE: open — <what is wrong> — ACCEPTED IF: <what the issue could ask instead, or: the requirement is dropped>
 type: <already-true, contradicts-adr or gone>
 about: <the requirement's id>

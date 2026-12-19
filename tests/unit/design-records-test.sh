@@ -15,6 +15,10 @@
 #              asked again
 # DR3 [change] design's rules hold on a new part: a SPEC with no tag or no
 #              requirement, a step with no areas or serves, are asked again
+# DR14 [change] (#2773, ADR-077 §4) the writing call is told the code each
+#              part's type gives (title DSTITL, decision DSDECI, step DSSTEP,
+#              wiring DSWIRE, supersedes DSSUPR), the same for each of its
+#              type
 # DR10 [change] (#2678) an edit is held as a creation is: a SPEC's tag edited
 #              to no status, or a part's type to none of the six, is asked
 #              again once, naming it, then unusable, the part as it was
@@ -316,6 +320,9 @@ W=($'DSPRNT-1: proposed — the kept value is printed\nparts: When: the run star
 _design > /dev/null
 assert_eq "[DR13] raised again after it was overturned: a new record, the overturned one as it was" "3|overturned|open" \
     "$(_rec "[.records[] | $_q13] | length")|$(_rec '.records[] | select(.id == "'"$_u0"'") | .state')|$(_rec "[.records[] | $_q13 | select(.state == \"open\")][0].state")"
+
+# ── DR14 ─────────────────────────────────────────────────────────────────────
+assert_contains "[DR14] the writing call is told the code each type gives" "$(_prompt 1)" "The title's code is DSTITL, every decision's DSDECI, every step's DSSTEP, the wiring's DSWIRE and every check it supersedes DSSUPR"
 
 print_test_results
 exit $((FAIL > 0))
