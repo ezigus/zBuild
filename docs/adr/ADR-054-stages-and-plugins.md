@@ -19,15 +19,17 @@ A stage is declared in `config/stages/<stage>.yaml`, which holds:
 - `records:` — the kinds it `creates` and `sees`, the types it declares with their fields, the words it uses, and `stops_run`;
 - its readers.
 
-The engine identifies a stage by its stage file everywhere: records, statuses, routing, outputs. A stage file that does not load, or names a plugin that does not exist, refuses the run before anything starts.
+The engine identifies a stage by its stage file everywhere: records, statuses, routing, outputs. A stage file that does not load, or names a plugin that does not exist, refuses the run before anything starts. So does the contract check, on every run but a dry run, resumed ones too: each output id is claimed by one stage, each output has a versioned type and a known format, each stage declares exactly one summary output, and no stage declares `inputs:`.
+
+At dispatch the engine exports the stage's identity to its plugin as `local -x`: `ZBUILD_CURRENT_STAGE`, `ZBUILD_PLUGIN`, `ZBUILD_PLUGIN_KIND`, `ZBUILD_PLUGIN_DIR` and `ZBUILD_UNIT` (the stage, with a map element's name). Two units with one name never start together (`strategy.unit_name_conflict`).
 
 ### §2 — A plugin is code only
 
 A plugin lives in `plugins/<kind>/<plugin>/` with a code manifest, `manifest.yaml`, that says:
 
 - `kind`: `agent` (its stages call a model through the router; it requires `router`), `tool` (no model call, tier T0), `persona` (data only, no hooks), `claim-coordinator`, `orchestrator` or `daemon`. A plugin is `agent` exactly when it requires the router;
-- `hooks`: `run`, always; `cleanup`, only when it holds something to free;
-- `requires.core`, from a closed list: `router`, `redaction`, `event-bus`, `state`;
+- `hooks`: `run`, always; `cleanup`, only when it holds something to free. A missing `cleanup` hook is no error (`plugin.cleanup.absent`, 0); any other missing hook is refused (`plugin.<hook>.refused`, 1);
+- `requires.core`, from a closed list: `router`, `redaction`, `event-bus`, `state`; a `kind: agent` plugin without `redaction` is refused;
 - `provides.output: 1` (it writes the one output file) and `provides.events` (the events it emits);
 - `capabilities`: what the engine does for it or allows it (for example `writes_repository`).
 
@@ -37,6 +39,8 @@ Events are owned by namespace (an event's first part):
 - **Plugin** (its `provides.events`): every other namespace, each owned by the one plugin that emits it.
 
 A plugin a stage runs keeps no stage information in its manifest; a lint refuses it. Several stages may run one plugin: the eight lens stages run review-lens.
+
+The discovered plugins are checked against `plugins.lock` before any is sourced: a mismatch emits `plugin.tamper.detected` and warns, and `ZBUILD_STRICT_PLUGIN_LOCK=1` refuses. `config/plugins.disabled` leaves plugins out of a run. An event of a type the schema does not know is logged and never blocks.
 
 ### §3 — Every stage does the same four things each try
 
@@ -49,11 +53,11 @@ A stage has two kinds of step: a **maker** (a model step that creates and change
 
 ### §4 — Exit codes are 0 and 1, everywhere
 
-`0` means the output file is written; read it. `1` means the stage failed; read the output file if present, and a stage that left none is `broken`. `0` with a missing or unreadable output is a failure, not a warning. Everything else a stage has to say is in its output file. The engine's own paths use 0 and 1 too; nothing reads meaning from any other number.
+`0` means the output file is written; read it. `1` means the stage failed; read the output file if present, and a stage that left none is `broken`. `0` with a missing or unreadable output is a failure, not a warning. Everything else a stage has to say is in its output file. The engine's own paths use 0 and 1 too; nothing reads meaning from any other number, except the record library's own codes (ADR-077 §8). A result older than the stage's latest dispatch is read as absent.
 
 ### §5 — The output file
 
-`<stage>-output.json` (type `stage-output.json@1`) holds `output: 1`, one `outcome`, a `reason` a person can read, `data`, then the stage's records and answers (ADR-077 §1). `outcome` is one word from the engine's closed list: `pass` or `fail` when the stage finished and judged its work, otherwise how it failed to finish — `unusable`, `timed_out`, `out_of_turns`, `interrupted`, `throttled`, `rate_limited`, `unavailable`, `misconfigured` or `broken`. A word off the list is a failure. A write of the output file that fails leaves no output, never half of one. The engine never reads `outcome` to decide what runs next (ADR-021 §3); it is shown to people and drives retries of a try that did not finish.
+`<stage>-output.json` (type `stage-output.json@1`) holds `output: 1`, one `outcome`, a `reason` a person can read, `data`, then the stage's records and answers (ADR-077 §1). `outcome` is one word from the engine's closed list: `pass` or `fail` when the stage finished and judged its work, otherwise how it failed to finish — `unusable`, `timed_out`, `out_of_turns`, `interrupted`, `throttled`, `rate_limited`, `unavailable`, `misconfigured` or `broken`. A word off the list is a failure. A write of the output file that fails leaves no output, never half of one; every write through `atomic_write` checks it, and a lint refuses one that does not. After a 0 exit every declared required output exists, is not empty and meets its standard (the standards are data, `config/output-types.json`), or the engine emits `plugin.artifact.*` and `plugin.contract.violated` and the try is `broken`; an output that is not the stage's own may be empty under `capabilities.empty_diff_legitimate`. The engine never reads `outcome` to decide what runs next (ADR-021 §3); it is shown to people and drives retries of a try that did not finish.
 
 ### §6 — Text that can be large reaches a program through a file or stdin
 
@@ -62,13 +66,14 @@ Never through a command-line argument.
 ### §7 — Stopping and freeing
 
 - At dispatch the engine records the stage's process group; freeing a stage reads that record, not a status map, and stops the whole group. A spawn whose whole tree must die owns its own group.
-- A signal stops the running stage: the engine sends TERM, waits a grace, then KILL. A stop does not `wait` on a child it has just stopped; a signal that arrives while a handler runs is ignored, not handled inside it.
+- A signal stops the running stage: the engine sends TERM, waits a grace, then KILL. A stop does not `wait` on a child it has just stopped, except the model call's own handler, which returns only once the call's process group is gone; a signal that arrives while a handler runs is ignored, not handled inside it. A stage records being stopped only through `scripts/lib/stage-signal.sh`; a lint refuses a raw TERM or INT trap in `plugins/`.
 - `release` (the teardown plugin) frees every live resource the run's stages hold, on every exit path. `zbuild clean` runs the same code; `zbuild clean --purge` also deletes the saved outputs, and is the only path that does. `zbuild clean --dry-run` deletes nothing, `--purge` included, and `zbuild cleanup` given a category cleans only the categories named.
 - A plugin declares a `cleanup` hook only when it holds something the engine cannot free by the process group.
+- `zbuild cleanup --pgroups` kills a recorded group only when its leader's start time matches the record; otherwise it skips it and names it.
 
 ### §8 — Personas
 
-A persona is a `kind: persona` plugin: a role and how it thinks, never a job. A stage file names a persona per model call. The router gives the persona to a provider that runs the call as an agent; for one that cannot, the engine puts `## Who you are` and the persona's perspective before the prompt. No stage frames a persona in its own text.
+A persona is a `kind: persona` plugin: a role and how it thinks, never a job. A stage file names a persona per model call. The router gives the persona to a provider that runs the call as an agent; for one that cannot, the engine puts `## Who you are` and the persona's perspective before the prompt. No stage frames a persona in its own text. A persona is resolved from `ZBUILD_<STAGE>_PERSONA`, then the template, then the stage file; the repository's `.zbuild/plugins/persona/` overrides the installed one, and the start-up check refuses a persona found in neither. A persona given as an agent is redacted on its own first, and one that cannot be is not sent.
 
 ## Why
 
@@ -76,11 +81,11 @@ A job told apart from its code lets one plugin serve several stages, lets the en
 
 ## Enforced by
 
-- §1 → `tests/unit/stage-files-test.sh`; `tests/unit/template-resolvability-preflight-test.sh`
-- §2 → `tests/unit/plugin-manifests-test.sh` K1, K2, K3; `tests/unit/plugin-hook-contract-test.sh`; `tests/unit/event-schema-emitted-coverage-test.sh`; `tests/unit/requires-core-resolution-test.sh`
+- §1 → `tests/unit/stage-files-test.sh`; `tests/unit/template-resolvability-preflight-test.sh`; `tests/integration/contract-checks-always-on-test.sh`; `tests/unit/summary-mandatory-test.sh`; `tests/unit/contract-validator-output-uniqueness-test.sh`; `tests/unit/core-pipeline-contract-validator-test.sh`; `tests/unit/dispatch-identity-test.sh`; `tests/unit/unit-name-test.sh`
+- §2 → `tests/unit/plugin-manifests-test.sh` K1, K2, K3; `tests/unit/plugin-hook-contract-test.sh`; `tests/unit/event-schema-emitted-coverage-test.sh`; `tests/unit/requires-core-resolution-test.sh`; `tests/integration/core-plugin-registry-test.sh`; `tests/unit/core-event-bus-test.sh`
 - §3 → `tests/unit/stage-output-file-test.sh`; `tests/unit/manifest-records-test.sh`
-- §4 → `tests/unit/dispatch-rc-guard-test.sh`
-- §5 → `tests/unit/result-outcome-test.sh`; `tests/unit/core-contract-version-test.sh`; `tests/unit/test-plugin-result-write-fallback-test.sh`
+- §4 → `tests/unit/dispatch-rc-guard-test.sh`; `tests/unit/stage-output-file-test.sh`; `tests/unit/record-file-test.sh`
+- §5 → `tests/unit/result-outcome-test.sh`; `tests/unit/core-contract-version-test.sh`; `tests/unit/test-plugin-result-write-fallback-test.sh`; `tests/unit/lifecycle-required-output-test.sh`; `tests/integration/artifact-contract-test.sh`; `tests/unit/output-format-test.sh`; `tests/unit/lint-multiline-test.sh`
 - §6 → `tests/unit/large-text-not-argv-test.sh`
-- §7 → `tests/unit/pgid-sweep-test.sh`; `tests/integration/teardown-pgroup-kill-test.sh`; `tests/integration/cleanup-release-test.sh`; `tests/integration/zbuild-clean-purge-not-in-run-test.sh`; `tests/integration/teardown-repeat-signal-test.sh`; `tests/unit/stage-signal-test.sh`; `tests/unit/teardown-purge-scratch-test.sh` [ADR-054 §7]; `tests/integration/cleanup-cli-e2e-test.sh` [PG1]
-- §8 → `tests/unit/manifest-call-persona-test.sh`; `tests/unit/persona-agent-delivery-test.sh`; `tests/unit/persona-kind-validation-test.sh`
+- §7 → `tests/unit/pgid-sweep-test.sh`; `tests/integration/route-fast-abort-test.sh`; `tests/integration/teardown-pgroup-kill-test.sh`; `tests/integration/cleanup-release-test.sh`; `tests/integration/zbuild-clean-purge-not-in-run-test.sh`; `tests/integration/teardown-repeat-signal-test.sh`; `tests/unit/stage-signal-test.sh`; `tests/unit/teardown-purge-scratch-test.sh` [ADR-054 §7]; `tests/integration/cleanup-cli-e2e-test.sh` [PG1]
+- §8 → `tests/unit/persona-resolver-test.sh`; `tests/unit/manifest-call-persona-test.sh`; `tests/unit/persona-agent-delivery-test.sh`; `tests/unit/persona-kind-validation-test.sh`

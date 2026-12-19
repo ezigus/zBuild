@@ -10,7 +10,7 @@ Every stage's input and output is recorded through one helper, `capture_stage_io
 
 ### §2 — Every stage declares its capture
 
-Every stage, map and always-run stage in a shipped template declares `io:` — its `destinations` (`file`, `stdout`) and `tail_lines`. A stage with no `io:` has its capture off.
+Every stage, map and always-run stage in a shipped template declares `io:` — its `destinations` (`file`, `stdout`, or `gh_comment`, a comment on the issue, skipped when the run has none) and `tail_lines`. A stage with no `io:` has its capture off. A destination off that list refuses the template at load.
 
 ### §3 — Records are whole and in order
 
@@ -18,7 +18,7 @@ A record reaches its file through files, never command-line arguments, so it is 
 
 ### §4 — The terminal shows the run's shape
 
-Banners mark each stage, each loop round and the run's end; a loop's banner names what waits on its stages.
+Banners mark each stage, each loop round and the run's end; a loop's banner names what waits on its stages. An event of high severity also prints one `⚠` line to stderr.
 
 ## Why
 
@@ -27,6 +27,6 @@ A run that leaves no trace of what a stage was given and said cannot be diagnose
 ## Enforced by
 
 - §1 → `tests/integration/stage-io-capture-test.sh`; `tests/integration/stage-io-command-capture-test.sh`; `tests/unit/core-output-stage-io-test.sh`
-- §2 → `tests/unit/template-every-stage-io-test.sh` S1, S2
+- §2 → `tests/unit/template-every-stage-io-test.sh` S1, S2; `tests/unit/core-output-stage-io-test.sh`; `tests/unit/core-pipeline-template-test.sh`
 - §3 → `tests/unit/stage-io-large-capture-test.sh`; `tests/integration/stage-io-ordering-invariant-test.sh`
-- §4 → `tests/unit/stage-io-cycle-kind-test.sh`; `tests/unit/core-output-stage-io-banner-goldens-test.sh`
+- §4 → `tests/unit/event-high-banner-test.sh`; `tests/unit/stage-io-cycle-kind-test.sh`; `tests/unit/core-output-stage-io-banner-goldens-test.sh`

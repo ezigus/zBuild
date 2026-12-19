@@ -55,6 +55,7 @@ A record is done when every stage in the run that sees its kind has stated its s
 - After every try the engine checks the stage's output file. One that fails is replaced by its saved copy and the try is `unusable`.
 - A records file is never started again: one that cannot be used is put back from its saved copy, so no id is given twice.
 - A stage's records file takes no lock: only its own stage writes it.
+- The library's calls return 0 when done, 2 when the file cannot be used (a folder, a link, unreadable, empty, not JSON) and 3 when the write itself is refused (the disk or the setup); callers read these codes.
 
 ## Why
 

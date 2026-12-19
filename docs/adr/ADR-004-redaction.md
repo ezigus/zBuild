@@ -6,7 +6,7 @@
 
 ### §1 — One chokepoint, owned by the router
 
-`core/redaction/apply_scope_redaction` is the one function that prepares model-bound text. The router calls it on every prompt as part of the model call (`route_to_model`, `route_to_model_loop`), unless the stage already redacted it, so text cannot reach a model without it. No code outside `core/redaction/` and `core/router/` calls a model; a plugin that does is a bug.
+`core/redaction/apply_scope_redaction` is the one function that prepares model-bound text. The router calls it on every prompt as part of the model call (`route_to_model`, `route_to_model_loop`), unless the stage already redacted it, so text cannot reach a model without it. No code outside `core/redaction/` and `core/router/` calls a model; a plugin that does is a bug. With no run id the router refuses: redaction cannot be scoped or reported. An operator may skip the scope check only with both `ZBUILD_SCOPE_OVERRIDE=1` and `~/.zbuild/scope-override-token` holding this run's id.
 
 ### §2 — Only private paths are taken out
 
