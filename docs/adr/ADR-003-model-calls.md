@@ -28,7 +28,7 @@ A stage file lists every model call its stage makes, by name, with its tools in 
 
 ### §5 — Limits per call
 
-A call's seconds come from the template's `router:` for its stage, then `ZBUILD_ROUTER_TIMEOUT`, then the stage file (`config.router`, or a call's own `limits:` entry), then 300 s; its turns the same way with `ZBUILD_ROUTER_MAX_TURNS`, then 0, which is none. After a stage's call timed out in a loop, its next try's turn limit is raised by half (at most double the first), and that raised limit wins over all of them. One call a try: the router does not retry a call. A call is told its budget in its prompt, from the same values the router enforces; it is told its time is up a minute before it is cut off, and is killed a grace after its limit. A call told its time is up ends `router_timeout`, and is not done.
+A call's seconds come from the template's `router:` for its stage, then `ZBUILD_ROUTER_TIMEOUT`, then the stage file (`config.router`, or a call's own `limits:` entry), then 300 s; its turns the same way with `ZBUILD_ROUTER_MAX_TURNS`, then 0, which is none. After a stage's call timed out in a loop, its next try's turn limit is raised by half (at most double the first), and that raised limit wins over all of them. One call a try: the router does not retry a call. A call is told its budget in its prompt, from the same values the router enforces; it is told its time is up when its limit passes, and is killed a grace later (`ZBUILD_CALL_GRACE_S`, 300 s). A call told its time is up ends `router_timeout`, and is not done.
 
 ### §6 — Effort
 
@@ -44,5 +44,5 @@ Model names and prices change faster than code; tools named in zBuild's words le
 - §2 → `tests/unit/router-provider-modules-test.sh`; `tests/integration/router-loop-emits-model-events-test.sh`; `tests/unit/ci-claude-code-latest-test.sh` [#2639/SPEC-1]
 - §3 → `tests/unit/call-tools-test.sh` C1, C2, C4, C5
 - §4 → `tests/unit/call-hook-test.sh` G3; `tests/unit/read-github-tool-test.sh` RG1, RG2, RG4; `tests/unit/judge-tools-test.sh`
-- §5 → `tests/integration/router-timeout-precedence-e2e-test.sh`; `tests/unit/call-tier-limits-test.sh` CT2, CT4; `tests/unit/route-one-call-per-try-test.sh`; `tests/unit/call-time-up-hook-test.sh`; `tests/unit/route-time-up-not-done-test.sh`
+- §5 → `tests/integration/router-timeout-precedence-e2e-test.sh`; `tests/unit/call-tier-limits-test.sh` CT2, CT4; `tests/unit/route-one-call-per-try-test.sh`; `tests/unit/call-time-up-hook-test.sh`; `tests/unit/call-hook-test.sh` G9; `tests/unit/route-time-up-not-done-test.sh`
 - §6 → `tests/unit/router-effort-test.sh` E1

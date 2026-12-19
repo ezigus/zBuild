@@ -207,4 +207,111 @@ set +e; err="$(load_template "$MISSING_DEF_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "v2/missing-def: load_template rc != 0" "1" "$rc"
 assert_contains "v2/missing-def: error names the missing stage" "$err" "stage_definitions.test"
 
+# T10 (#2782, ADR-027 §1): a loop that includes itself through a loop inside
+# it is refused at load, naming the loop.
+SELF_TPL="$TEST_TEMP_DIR/self-ref.yaml"
+cat > "$SELF_TPL" <<'EOF'
+id: self-ref
+defaults: {strategy: fanout}
+flow:
+  - outer
+outer:
+  type: cycle
+  flow:
+    - build
+    - inner
+  max_iterations: 2
+inner:
+  type: cycle
+  flow:
+    - test
+    - outer
+  max_iterations: 2
+build:
+test:
+EOF
+set +e; err="$(load_template "$SELF_TPL" 2>&1)"; rc=$?; set -e
+assert_eq "[T10] a loop that includes itself through a loop inside it is refused" "1" "$rc"
+assert_eq "[T10] ...naming the loop that includes itself" "yes" \
+    "$(grep -qE "cycle '(outer|inner)' transitively includes itself" <<< "$err" && echo yes || echo no)"
+
+# T11 (#2782 review): the check reads this template's loops only. A template
+# loaded earlier in the same shell, whose loop shares a name with a stage here,
+# must not make a valid template look like it includes itself.
+STALE_TPL="$TEST_TEMP_DIR/stale-first.yaml"
+cat > "$STALE_TPL" <<'EOF'
+id: stale-first
+defaults: {strategy: fanout}
+flow:
+  - xloop
+xloop:
+  type: cycle
+  flow:
+    - build
+    - wloop
+  max_iterations: 2
+build:
+wloop:
+EOF
+VALID_TPL="$TEST_TEMP_DIR/valid-second.yaml"
+cat > "$VALID_TPL" <<'EOF'
+id: valid-second
+defaults: {strategy: fanout}
+flow:
+  - wloop
+wloop:
+  type: cycle
+  flow:
+    - xloop
+  max_iterations: 2
+xloop:
+  type: cycle
+  flow:
+    - build
+  max_iterations: 2
+build:
+EOF
+set +e; err="$( load_template "$STALE_TPL" >/dev/null 2>&1; load_template "$VALID_TPL" 2>&1)"; rc=$?; set -e
+assert_eq "[T11] a valid template loads after another in the same shell" "0" "$rc"
+
+# T12 (#2782 review): a loop whose name the engine cannot hold, or two whose
+# names it would hold as one, are refused with that reason, never a crash.
+DOT_TPL="$TEST_TEMP_DIR/dot-name.yaml"
+cat > "$DOT_TPL" <<'EOF'
+id: dot-name
+defaults: {strategy: fanout}
+flow:
+  - my.loop
+my.loop:
+  type: cycle
+  flow:
+    - build
+  max_iterations: 2
+build:
+EOF
+set +e; err="$(load_template "$DOT_TPL" 2>&1; echo "rc=$?")"; set -e
+assert_contains "[T12] a loop name with a dot is refused, not a crash" "$err" "rc=1"
+assert_contains "[T12] ...saying the name is not allowed" "$err" "loop name 'my.loop'"
+CLASH_TPL="$TEST_TEMP_DIR/clash-name.yaml"
+cat > "$CLASH_TPL" <<'EOF'
+id: clash-name
+defaults: {strategy: fanout}
+flow:
+  - c-1
+c-1:
+  type: cycle
+  flow:
+    - c_1
+  max_iterations: 2
+c_1:
+  type: cycle
+  flow:
+    - build
+  max_iterations: 2
+build:
+EOF
+set +e; err="$(load_template "$CLASH_TPL" 2>&1; echo "rc=$?")"; set -e
+assert_contains "[T12] two loops named alike but for - and _ are refused" "$err" "rc=1"
+assert_contains "[T12] ...saying the names clash, not that a loop includes itself" "$err" "differ only by"
+
 print_test_results

@@ -85,6 +85,21 @@ _tpl_order_by_flow() {
 _tpl_validate_flow_acyclic() {
     [[ ${#_TPL_CYCLES[@]} -eq 0 ]] && return 0
     local cid
+    # #2782 review: a loop's name is held in variable names, as letters,
+    # digits and "_" ("-" read as "_"): any other is refused, and so are two
+    # that would be held as one — before anything reads those variables.
+    local -A _held=()
+    for cid in "${_TPL_CYCLES[@]}"; do
+        if [[ ! "$cid" =~ ^[A-Za-z0-9_-]+$ ]]; then
+            error "load_template: loop name '$cid' is not allowed: use letters, digits, '-' and '_'"
+            return 1
+        fi
+        if [[ -n "${_held[${cid//-/_}]:-}" && "${_held[${cid//-/_}]}" != "$cid" ]]; then
+            error "load_template: loops '${_held[${cid//-/_}]}' and '$cid' differ only by '-' and '_': name them apart"
+            return 1
+        fi
+        _held[${cid//-/_}]="$cid"
+    done
     for cid in "${_TPL_CYCLES[@]}"; do
         _TPL_FLOW_VISITED=()
         if _tpl_flow_reaches "$cid" "$cid"; then
@@ -97,17 +112,16 @@ _tpl_validate_flow_acyclic() {
 
 # _tpl_flow_reaches <start_cycle> <target_id>
 # DFS through nested cycle flows. Returns 0 if target reachable from start,
-# 1 otherwise. Uses module-level _TPL_FLOW_VISITED for the visited set.
+# 1 otherwise. Uses module-level _TPL_FLOW_VISITED for the visited set. A member
+# is a loop when _TPL_CYCLES holds it: it runs before the stage types are set.
 _tpl_flow_reaches() {
     local start="$1" target="$2"
     local safe="${start//-/_}"
-    local flow_var="_TPL_CYCLE_FLOW_${safe}"
+    # _TPL_CYCLE_STAGES_<id>, which the load sets fresh for each loop it reads:
+    # _TPL_CYCLE_FLOW_<id> is set later and may still hold an earlier
+    # template's flow (#2782 review).
+    local flow_var="_TPL_CYCLE_STAGES_${safe}"
     local flow="${!flow_var:-}"
-    if [[ -z "$flow" ]]; then
-        # Fall back to _TPL_CYCLE_STAGES_<id> (the legacy alias).
-        flow_var="_TPL_CYCLE_STAGES_${safe}"
-        flow="${!flow_var:-}"
-    fi
     [[ -z "$flow" ]] && return 1
     local IFS_save="$IFS"; IFS=','
     # shellcheck disable=SC2206
@@ -118,12 +132,12 @@ _tpl_flow_reaches() {
         [[ "$m" == "$target" ]] && return 0
         [[ -n "${_TPL_FLOW_VISITED[$m]:-}" ]] && continue
         _TPL_FLOW_VISITED[$m]=1
-        local type_var="_TPL_STAGE_TYPE_${m//-/_}"
-        if [[ "${!type_var:-}" == "cycle" ]]; then
-            if _tpl_flow_reaches "$m" "$target"; then
-                return 0
-            fi
-        fi
+        local c2
+        for c2 in "${_TPL_CYCLES[@]}"; do
+            [[ "$c2" == "$m" ]] || continue
+            _tpl_flow_reaches "$m" "$target" && return 0
+            break
+        done
     done
     return 1
 }

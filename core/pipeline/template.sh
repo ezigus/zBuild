@@ -84,6 +84,9 @@ load_template() {
     local -a stage_data_rows=()
 
     _tpl_load_collect || return 1
+    # ADR-027 §1: a loop that includes itself is refused before anything walks
+    # the loops (#2782: every walk below recursed without end and crashed bash).
+    _tpl_validate_flow_acyclic || return 1
 
     # Validate io/router before mutating per-stage state. Stage membership + order
     # are enforced downstream: the manifest-derived resolvability preflight
@@ -106,9 +109,6 @@ load_template() {
     _tpl_build_dispatch_units || return 1
 
     _tpl_load_types
-    # ADR-027 contract validator (Wave 17-B #703): reference-graph acyclicity.
-    # If any cycle's flow transitively includes itself, refuse to load.
-    _tpl_validate_flow_acyclic || return 1
 }
 
 # Groups of this file's functions live in the files below, moved whole (no behaviour
@@ -140,7 +140,7 @@ _tpl_translate_new_shape() {
 
 # _tpl_validate_flow_acyclic (template-flow.sh) — ADR-027 reference-graph acyclicity.
 # Detects when a cycle id appears in any of its descendants flows. For each
-# cycle, walks the transitive _TPL_CYCLE_FLOW_* graph and refuses to load if
+# cycle, walks the transitive _TPL_CYCLE_STAGES_* graph and refuses to load if
 # the cycle's own id is reachable from itself. Uses a module-level visited
 # map (_TPL_FLOW_VISITED) so the recursive helper does not need a nameref
 # (avoids Bash circular-nameref warnings on common names like `_vis`).
