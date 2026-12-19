@@ -1,7 +1,7 @@
-## build_test_cycle — round 1
+## build_test_cycle — round 2
 
 - design: pass — design_produced
 - test-author: pass — changed 0 test file(s); acceptance assertions for 3 SPEC(s) from the design contract
 - build: pass — build_complete
-- test: fail — 1 of 993 tests failed; the acceptance check failed: the acceptance check failed — plugins/tool/pr-delivery/lib/merge.sh/plugins/tool/pr-delivery/lib/open.sh is not changed by this change — name a file the change touches, or write WIRING: none
-- issue-acceptance: fail — judged the change against the issue: 1 finding(s) — RQADR-1 unmet
+- test: pass — 993 of 993 tests passed
+- issue-acceptance: error — the answer could not be used, even when asked again: line 1: IAADRF-1 is a finding: only your stage's validator closes it, once it sees the problem gone; line 9: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar — the change was not judged
