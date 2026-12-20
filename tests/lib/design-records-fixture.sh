@@ -49,7 +49,9 @@ zb_test_design() {
       _zt_m="$(zb_rec_message engine design "$_zt_ids" "" "$_DESIGN_RECF")" || exit 1
       _ZT_REPLY="$reply"; _zt_ask() { printf '%s\n' "$_ZT_REPLY"; }
       zb_rec_reply_take "$_DESIGN_RECF" "$_zt_m" "$(_design_stage_json)" _zt_ask p _design_hold > /dev/null \
-          || { printf 'zb_test_design: design refused the reply: %s\n' "${_ZB_REC_TAKE_WHY:-}" >&2; exit 1; } ) || return 1
+          || { printf 'zb_test_design: design refused the reply: %s\n' "${_ZB_REC_TAKE_WHY:-}" >&2; exit 1; }
+      # A record left out (#2798) is said, as design refused that part.
+      [[ -z "${_ZB_REC_TAKE_NOTES:-}" ]] || printf 'zb_test_design: design refused part of the reply: %s\n' "${_ZB_REC_TAKE_NOTES//$'\n'/; }" >&2 ) || return 1
     [[ -s "$dir/design-output.json" ]] || return 1
     printf '%s\n' "$dir/design-output.json"
 }

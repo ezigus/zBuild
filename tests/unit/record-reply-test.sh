@@ -363,7 +363,8 @@ _BF="$T/records-full.json"; zb_rec_new_v _id "$_BF" build change BUFULL "first"
 jq -c '.next.BUFULL = 1000000000000000' "$_BF" > "$_BF.x" && mv "$_BF.x" "$_BF"
 _ask_full() { printf '%s\n' "$_f1: fixed — x" "BUFULL: open — one too many"; }
 zb_rec_reply_take "$_BF" "$_msg" "$ST" _ask_full "p" > /dev/null 2> "$T/p5f.err"; _rc=$?
-assert_eq "[P5] a write the file refuses is the reply's line's problem, the library's rc 0" "2|0|yes" "$_rc|$_ZB_REC_LIB_RC|$(_yes grep -qF 'line 2: BUFULL ids are used up (15 digits)' "$T/p5f.err")"
+assert_eq "[P5] a write the file refuses is the reply's line's problem, the library's rc 0: that record is left out with a note, the rest written (#2798)" "0|0|yes|fixed" \
+    "$_rc|$_ZB_REC_LIB_RC|$(_yes grep -qF 'line 2: BUFULL ids are used up (15 digits)' <<< "$_ZB_REC_TAKE_NOTES")|$(jq -r '.answers[-1].state' "$_BF")"
 
 # ── P6 ───────────────────────────────────────────────────────────────────────
 : > "$T/asks"
