@@ -20,7 +20,7 @@ A blank field means not yet triaged.
 
 ### §3 — zBuild's own PR is delivered by a job of its own
 
-In CI the building run records what it would do (merge or open) and keeps its claim; a deliver job, with a token minted for it, carries it out with the deliver template (ADR-069 §9), and refuses when the branch on origin is ahead of the commit the run tested. The deliver job has its own 15-minute limit. Its App token is minted for Contents and Pull requests only, and it checks out `main` with it; the branch is fetched into a ref and never checked out, so no template the branch holds is read. The App key reaches only the step that mints the token. Post-run waits for the deliver job and reports a hand-off it did not finish as a failure.
+In CI the building run records what it would do (merge or open) and keeps its claim; a deliver job, with a token minted for it, carries it out with the deliver template (ADR-069 §9), and refuses when the branch on origin is ahead of the commit the run tested. The deliver job has its own time limit. Its App token is minted for Contents and Pull requests only, and the job checks out `main` with it, so the run's template is read from `main`, never from the branch; the branch is fetched into a ref, which the run puts in its own worktree. The App key reaches only the step that mints the token. Post-run waits for the deliver job and reports a hand-off it did not finish as a failure.
 
 ### §4 — Origin's tip is the branch's own ref
 

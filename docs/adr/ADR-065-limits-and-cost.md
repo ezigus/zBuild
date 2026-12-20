@@ -29,11 +29,11 @@ A change to work zBuild already does never raises what it costs, and a change th
 - Path and file idioms use the shell's own forms (`${p%/*}`, `${p##*/}`, `$(<f)`), never a process.
 - A record is read NUL-separated, never tab-separated. One writer puts text into markdown, escaped where it enters it; one writer and reader handle JSON strings in the shell.
 - An emit from a signal trap does not wait on its own lock. A cleanup RETURN trap clears itself.
-- The test runner starts the longest test files first, by `tests/test-durations.tsv`, which lists every test file the suite runs and no other; the harness merges what each run measures into a cache outside git.
+- The test runner orders test files by their measured time: first by what this machine measured, kept in a cache outside git, then by the committed seed `tests/test-durations.tsv`. The seed lists only test files the suite runs, each once; a file in neither starts first.
 
 ### §6 — Files and functions stay short
 
-A file over 500 lines fails the lint (`scripts/lib/lint-file-size.sh`) unless a list holds it: `config/file-size-never-shrink.txt` (docs, workflows; adding to it needs a person's review) or `config/file-size-always-shrink.txt` (files over 500 when the rule came in). A listed file never grows; a change that edits one makes it shorter and lowers its count; under 500 its entry goes, except a list another lint already shrinks (`own-lint`). A function over 250 lines fails the lint the same way. A listed file the change moves keeps its entry under its new path. A longer file is split, move only, before it is changed. The lint judges tracked files and untracked ones git does not ignore; a tracked file with a `filter` or `working-tree-encoding` attribute fails; a pattern a branch adds to the never-shrink list is named for a person's review; a branch adds no entry to the always-shrink list and raises no count.
+A file over 500 lines fails the lint (`scripts/lib/lint-file-size.sh`) unless a list holds it: `config/file-size-never-shrink.txt` (docs, workflows; adding to it needs a person's review) or `config/file-size-always-shrink.txt` (files over 500 when the rule came in). A listed file never grows; a change that edits one makes it shorter and lowers its count; under 500 its entry goes, except a list another lint already shrinks (`own-lint`). A function over 250 lines fails the lint the same way. A longer file is split, move only, before it is changed. The lint judges tracked files and untracked ones git does not ignore; a tracked file with a `filter` or `working-tree-encoding` attribute fails; a pattern a branch adds to the never-shrink list is named for a person's review; a branch adds no entry to the always-shrink list and raises no count.
 
 ## Why
 
@@ -45,5 +45,5 @@ What is held by a test stays small; what is only intended grows.
 - §2 → `tests/unit/lint-record-readers-test.sh`; `tests/unit/plugin-route-source-guard-test.sh`
 - §3 → `tests/e2e/fork-budget-test.sh`; `tests/unit/fork-census-test.sh`
 - §4 → `tests/e2e/fork-budget-test.sh`
-- §5 → `tests/unit/event-bus-emit-cost-test.sh`; `tests/unit/manifest-index-test.sh`; `tests/unit/yaml-get-cache-test.sh`; `tests/unit/md-text-test.sh`; `tests/unit/lint-json-text-test.sh`; `tests/unit/return-trap-test.sh`; `tests/unit/lint-test-durations-test.sh`; `tests/unit/test-order-cache-test.sh`
+- §5 → `tests/unit/event-bus-emit-cost-test.sh`; `tests/unit/manifest-index-test.sh`; `tests/unit/yaml-get-cache-test.sh`; `tests/unit/md-text-test.sh`; `tests/unit/lint-json-text-test.sh`; `tests/unit/return-trap-test.sh`; `tests/unit/lint-test-durations-test.sh` D2, D6; `tests/unit/test-order-cache-test.sh`
 - §6 → `tests/unit/lint-file-size-test.sh` F10, F11, F15, F28; `tests/unit/lint-function-size-test.sh` FS1, FS3, FS5, FS13
