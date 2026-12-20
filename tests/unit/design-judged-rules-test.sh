@@ -25,6 +25,11 @@
 #              reads, heading and instruction included
 # JR10 [guard] the check's whole prompt, every item asked and none, is byte
 #              for byte what it was before this change (a golden)
+# JR11 [change] what each status carries (its parts, or none for [doc]) and the
+#              form of a removal are one text, in design's section and the
+#              check's prompt alike; the writer's prompt has no second copy
+#              (#2802: the check asked for [doc], the parts stayed, the script
+#              refused them)
 # JR5 [change] every problem the check can name a refused line by is in
 #              design's section too, so a rule added to the check alone is caught
 #              (status aside: design has its three facts, the check its form)
@@ -113,6 +118,26 @@ _RULES=(
 # The check says every rule whatever it judges.
 _RULES_ALWAYS=( "${_RULES[@]}" )
 _RECHECK="Before you answer, check every part of the design against these rules — the parts you kept as well as the parts you changed, not only the parts a finding names."
+
+# ── JR11: what each status carries, and a removal's form (#2802) ─────────
+_CARRIES=(
+    "What each status carries:"
+    "- Every SPEC but a [doc] one says, in its words and in its parts, what someone could see happen, never what a file contains."
+    "- [code] and [done]: Given/When/Then."
+    "- [no-code]: Given/When/Then only if it has them."
+    "- [doc]: no Given/When/Then and no test: in its own words, what the doc must tell a reader. A SPEC that becomes [doc] drops its parts."
+    "A SPEC that removes something says, in its words and in its parts, what happens when someone uses the removed thing, never that a file no longer exists. Its words: running scripts/old.sh finds no such script. Its parts: When: someone runs scripts/old.sh; Then: there is no such script to run."
+)
+for _r in "${_CARRIES[@]}"; do
+    assert_eq "[JR11] design's prompt, its first try and a later one, and the check's: ${_r:0:50}" "yes|yes|yes" \
+        "$([[ "$_dp" == *"$_r"* ]] && echo yes || echo no)|$([[ "$_dpr" == *"$_r"* ]] && echo yes || echo no)|$([[ "$_cp" == *"$_r"* ]] && echo yes || echo no)"
+done
+# The writer's prompt keeps no copy of its own of what a status carries.
+for _r in "It has no test and no parts" "what the doc must tell a reader." "not what a file contains" \
+          "code and done SPECs need them" "no-code ones may have them"; do
+    _n=0; _t="$_dp"; while [[ "$_t" == *"$_r"* ]]; do _n=$((_n + 1)); _t="${_t#*"$_r"}"; done
+    assert_eq "[JR11] the writer's prompt says '$_r' only in the shared rules" "$([[ "$_r" == "what the doc must tell a reader." ]] && echo 1 || echo 0)" "$_n"
+done
 
 # ── JR1: the section and the rules in design's prompt ───────────────────────
 assert_contains "[JR1] design's prompt has a HOW YOUR DESIGN IS JUDGED section" "$_dp_raw" "HOW YOUR DESIGN IS JUDGED"
@@ -246,7 +271,7 @@ done <<< "$_dp_raw"
 assert_eq "[JR9] every line of the section is a line of a heredoc in judged-rules.sh" "" "$_stray"
 
 # ── JR10: the check's whole prompt says what it said before ────────────────
-# The golden is the check's prompt as #2678 made it (design's validator, in the
+# The golden is the check's prompt as #2678 made it, with what each status carries (#2802) (design's validator, in the
 # record form), with every section and with the fewest: byte for byte.
 _jr10="$TEST_TEMP_DIR/check-prompt.txt"
 {

@@ -80,8 +80,7 @@ A requirement that asks for several things gets one SPEC per thing, each naming
 the same requirement — never one SPEC that joins them with "and" or ";". Each
 SPEC is checked against one assertion.
 
-Its parts, one parts: line each, in order (code and done SPECs need them;
-no-code ones may have them):
+Its parts, one parts: line each, in order:
 - Given: the situation the code is in before the When — never the steps a test
   takes to get there. Optional; any number.
 - When: the one action — exactly one When per SPEC: a second action is a second SPEC.
@@ -93,13 +92,11 @@ How a test sets this up, checks it and cleans up after it is the test's.
 
 Its tag says what work it needs. Look at the code before you choose:
 - code — it needs code. Its test must fail on the code as it is before your
-  change, and pass after it. If the code already does it, it is not code. Every
-  SPEC except a doc one describes what someone could see happen, not what a
-  file contains: no test can prove "x.sh contains foo".
+  change, and pass after it. If the code already does it, it is not code. No
+  test can prove "x.sh contains foo".
 - no-code — work that changes no behaviour: a test, config, or a refactor. Its
   test must pass after the change; it need not fail before.
-- doc — it changes a doc. It has no test and no parts: say in its words what
-  the doc must tell a reader.
+- doc — it changes a doc.
 - done — the code from before your change already does it. Name the evidence:
   evidence: <a file by its path from the repository root> | <one line of it, copied as it is>
   or an existing test file named alone. The text must be in the file on the

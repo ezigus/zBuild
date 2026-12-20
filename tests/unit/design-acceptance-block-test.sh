@@ -76,11 +76,13 @@ assert_contains "T6: code keeps the fail-before, pass-after rule" "$_t6" "Its te
 assert_contains "T6: no-code is work that changes no behaviour" "$_t6" "no-code — work that changes no behaviour"
 assert_contains "T6: no-code need not fail before" "$_t6" "it need not fail before"
 # #2525 (ADR-069 §3): a doc change is doc, with no test; no-code no longer names docs.
-assert_contains "T6: doc is a change to a doc, with no test and no parts" "$_t6" "doc — it changes a doc. It has no test and no parts"
+assert_contains "T6: doc is a change to a doc" "$_t6" "doc — it changes a doc."
+# #2802: with no test and no parts, in the rules the writer and the check share.
+assert_contains "T6: ...with no test and no parts" "$_t6" "[doc]: no Given/When/Then and no test: in its own words, what the doc must tell a reader."
 assert_contains "T6: done is what the code from before the change already does" "$_t6" "done — the code from before your change already does it"
 assert_contains "T6: the evidence form is shown" "$_t6" "evidence: <a file by its path from the repository root> | <one line of it, copied as it is>"
 # #2305 (ADR-069 §3): a SPEC describes behaviour, not file contents.
-assert_contains "T6: a SPEC describes behaviour, not file contents (#2305)" "$_t6" "describes what someone could see happen, not what a file contains"
+assert_contains "T6: a SPEC describes behaviour, not file contents (#2305; #2802: in the shared rules)" "$_t6" "Every SPEC but a [doc] one says, in its words and in its parts, what someone could see happen, never what a file contains."
 # J1 (#1801 run 40351795413): one claim per SPEC; several SPECs may cover one requirement.
 assert_contains "J1: a requirement that asks for several things gets one SPEC per thing" "$_t6" \
     "A requirement that asks for several things gets one SPEC per thing"

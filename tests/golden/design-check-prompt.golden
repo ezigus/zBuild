@@ -15,6 +15,13 @@ issue. Its status follows from three facts:
 - If it does, is work still needed that changes no behaviour — a test, a config, a refactor? Then it is [no-code]; if none, it is [done].
 When a SPEC is a test the issue asks for, judge the behaviour that test proves: when the code already behaves so, no test of it existing yet does not make it [code].
 
+What each status carries:
+- Every SPEC but a [doc] one says, in its words and in its parts, what someone could see happen, never what a file contains.
+- [code] and [done]: Given/When/Then.
+- [no-code]: Given/When/Then only if it has them.
+- [doc]: no Given/When/Then and no test: in its own words, what the doc must tell a reader. A SPEC that becomes [doc] drops its parts.
+A SPEC that removes something says, in its words and in its parts, what happens when someone uses the removed thing, never that a file no longer exists. Its words: running scripts/old.sh finds no such script. Its parts: When: someone runs scripts/old.sh; Then: there is no such script to run.
+
 Several SPECs may cover one requirement together, one thing each: judge every
 SPEC that names it, together.
 
