@@ -30,10 +30,13 @@ setup_test_env "docs-adr-structure"
 _form() {
     local f="$1" line want=1 status="" dec=0 why=0 enf=0
     [[ "$(head -n 1 "$f")" =~ ^'# ADR-'[0-9]{3}' — ' ]] || echo "no '# ADR-nnn — Title' first line"
-    local re_issue='(^|[^&A-Za-z0-9])#[0-9]+'
+    # An issue: #123 (also owner/repo#123, [#123/SPEC-1]), an issue or pull
+    # address, "issue 123", "PR 123". Not ${#1} nor a colour such as #1e90ff.
+    local re_issue='(^|[^&{0-9])#[0-9]+([^0-9A-Za-z]|$)|/(issues|pull)/[0-9]|(^|[^A-Za-z])([Ii]ssues?|PRs?|[Pp]ull requests?) #?[0-9]'
+    local re_note='[Aa]mended[^.)]*[0-9]{4}-[0-9]{2}'
     while IFS= read -r line || [[ -n "$line" ]]; do
-        [[ "$line" =~ $re_issue ]] && echo "names an issue (${BASH_REMATCH[0]#?}): $line"
-        [[ "$line" == *"(Amended "* ]] && echo "a dated amendment note: $line"
+        [[ "$line" =~ $re_issue ]] && echo "names an issue (${BASH_REMATCH[0]}): $line"
+        [[ "$line" =~ $re_note ]] && echo "a dated amendment note: $line"
         case "$line" in
             '**Status:** '*) status="${line#'**Status:** '}" ;;
             '## Decision') dec=1 ;;
@@ -81,8 +84,21 @@ assert_contains "[F7] an ADR naming an issue fails" "$out" "names an issue"
 _good; sed -i.bak 's/^- §1 → t$/- §1 → t [#2534\/SPEC-1]/' "$D/a.md"; out="$(_form "$D/a.md")"
 assert_contains "[F7] ...a tag on a test's label too" "$out" "names an issue"
 
-_good; sed -i.bak 's/^B\.$/B. (Amended 2026-12-18.)/' "$D/a.md"; out="$(_form "$D/a.md")"
-assert_contains "[F8] a dated amendment note fails" "$out" "a dated amendment note"
+for _t in "as owner/repo#2780 asked" "see https://github.com/o/r/issues/12" "see https://github.com/o/r/pull/12" \
+          "fixed in issue 123" "PR 2780 did it" "(#123)"; do
+    _good; printf '%s\n' "$_t" >> "$D/a.md"; out="$(_form "$D/a.md")"
+    assert_contains "[F7] ...and in the form: $_t" "$out" "names an issue"
+done
+# shellcheck disable=SC2016  # the text is literal: an ADR line, not shell
+for _t in '`${#1}` is the first length' "a colour #1e90ff" "#### A heading" "an entity &#123;"; do
+    _good; printf '%s\n' "$_t" >> "$D/a.md"; out="$(_form "$D/a.md")"
+    assert_eq "[F7] (guard) not an issue: $_t" "" "$out"
+done
+
+for _t in "B. (Amended 2026-12-18.)" "B. (amended 2026-12-18, see the PR)" "B. Amended: 2026-12-18." "B. Amended on 2026-12-18 for X."; do
+    _good; sed -i.bak "s/^B\.\$/$_t/" "$D/a.md"; out="$(_form "$D/a.md")"
+    assert_contains "[F8] a dated amendment note fails: $_t" "$out" "a dated amendment note"
+done
 
 bad=""
 for f in "$REPO_ROOT"/docs/adr/*.md; do
