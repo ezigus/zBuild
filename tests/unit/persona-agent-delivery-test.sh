@@ -304,6 +304,22 @@ _p12a="$(jq -r '."pa-leaky".prompt // empty' <<< "$(awk 'p { print; exit } $0 ==
 assert_contains "[PA12] (guard) the persona was sent" "$_p12a" "Always read"
 assert_not_contains "[PA12] ...redacted, with no scope manifest" "$_p12a" "server.pem"
 
+# PA13: when the redaction itself fails, the loop sends nothing (ADR-004 §1).
+# The failure is the redaction's own awk failing (an I/O error); every other
+# awk runs for real.
+_REAL_AWK="$(command -v awk)"; mkdir -p "$TEST_TEMP_DIR/pa13-bin"
+cat > "$TEST_TEMP_DIR/pa13-bin/awk" <<AWK
+#!/usr/bin/env bash
+[[ "\$*" == *"redacted + 0"* ]] && exit 2
+exec "$_REAL_AWK" "\$@"
+AWK
+chmod +x "$TEST_TEMP_DIR/pa13-bin/awk"
+_reset_cap
+( export ZBUILD_PLUGIN_DIR="$PD" ZBUILD_STATE_DIR="$STATE" ZBUILD_CURRENT_STAGE=pa-agent \
+         PATH="$TEST_TEMP_DIR/pa13-bin:$PATH"
+  route_to_model_loop T2 "$TEST_TEMP_DIR/loop-prompt.txt" "$TGT" >/dev/null 2>&1 )
+assert_eq "[PA13] a prompt the loop could not redact is never sent" "" "$(_last prompt)"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

@@ -189,8 +189,7 @@ _zbuild_build_permissions_settings() {
     fi
     for _e in "${_deny[@]}"; do
         [[ "$_e" == /* ]] || continue
-        zb_json_str_v _j "Edit(/$_e)"
-        [[ ",$_rules," == *",$_j,"* ]] || _rules+="${_rules:+,}$_j"
+        zb_json_str_v _j "Edit(/$_e)"; _rules+="${_rules:+,}$_j"   # a repeat is harmless
     done
     local _hook_cmd; _zbuild_tool_hook_cmd_v _hook_cmd "$_secs"
     _json="{\"permissions\":{\"deny\":[$_rules]}"

@@ -768,20 +768,18 @@ _route_to_model_loop_run() {
 
     # Redaction by construction (ADR-004). Shared with single-shot
     # route_to_model via _route_redact_prompt: emits the canonical
-    # redaction.applied (or fail-closed refused). The call stays fail-OPEN
-    # on a redaction error (|| cp) — it does not gate on C6.
+    # redaction.applied (or fail-closed refused). A prompt it could not redact
+    # is never sent (#2788), as in route_to_model.
     local iter_prompt_file="${_loop_tmp}/iter-${iter}.txt"
     local iter_redacted_file="${_loop_tmp}/iter-${iter}.redacted.txt"
     printf '%s\n' "$iter_prompt" > "$iter_prompt_file"
 
     if ! _route_redact_prompt "$iter_prompt_file" "$iter_redacted_file" "$iter" "$scope_allowlist"; then
-        # A stage prompt out of the contract order is never sent (ADR-067
-        # §8). Misconfigured, not a model failure.
-        if [[ "${_ROUTE_PROMPT_REFUSED:-0}" == "1" ]]; then
-            _ROUTE_LOOP_TERMINATED_REASON="router_config_error"
-            _route_loop_clear_traps; return 1
-        fi
-        cp "$iter_prompt_file" "$iter_redacted_file"
+        # Neither a stage prompt out of the contract order (ADR-067 §8) nor
+        # one the redaction failed on is sent. Misconfigured, not a model failure.
+        error "router: the loop's prompt could not be redacted or is out of the contract order: not sent"
+        _ROUTE_LOOP_TERMINATED_REASON="router_config_error"
+        _route_loop_clear_traps; return 1
     fi
 
     local final_prompt; final_prompt="$(cat "$iter_redacted_file")"

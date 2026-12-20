@@ -7,7 +7,7 @@
 # bring it under 500 (ADR-065 §6).
 924|config/test-determinism-baseline.txt|own-lint
 673|core/pipeline/verdict.sh
-1366|core/router/route.sh
+1358|core/router/route.sh
 557|scripts/lib/artifact-render.sh
 792|scripts/release.sh
 601|scripts/run-mutation.sh

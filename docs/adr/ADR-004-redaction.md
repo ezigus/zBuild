@@ -30,7 +30,7 @@ A secret sent to a model is published. Making redaction part of the call means n
 
 ## Enforced by
 
-- §1 → `tests/unit/redaction-chokepoint-test.sh`; `tests/unit/persona-agent-delivery-test.sh` PA12; `tests/integration/router-precondition-parallel-test.sh`; `tests/integration/router-precondition-test.sh` OV1, OV2
+- §1 → `tests/unit/redaction-chokepoint-test.sh`; `tests/unit/persona-agent-delivery-test.sh` PA12, PA13; `tests/integration/router-precondition-parallel-test.sh`; `tests/integration/router-precondition-test.sh` OV1, OV2
 - §2 → `tests/unit/private-paths-test.sh` P1, P2, P3, P5; `tests/e2e/redaction-edge-cases-test.sh`; `tests/unit/route-cli-redaction-test.sh` T1
 - §3 → `tests/unit/private-paths-test.sh` P4; `tests/unit/router-permissions-deny-test.sh`
 - §4 → `tests/unit/call-hook-test.sh` G1, G4
