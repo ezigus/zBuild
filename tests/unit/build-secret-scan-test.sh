@@ -81,6 +81,74 @@ REPO4="$(setup_git_temp_repo ss-repo4)"
 OUT4="$(run_scan "$REPO4")"
 assert_json_key "C4: empty diff → outcome=pass (nothing to scan, #2366)" "$OUT4" '.outcome' "pass"
 
+# ── Case 18/19: a change the scan could not read is never clean ────────────────
+# scan_outcome <repo> → the scan's own outcome: empty when it ran, else why not.
+scan_outcome() { ZBUILD_RUN_START_COMMIT="${START:-}" _build_secret_check "$1" >/dev/null 2>&1 || true; printf '%s' "${_BUILD_SECRET_OUTCOME:-ran}"; }
+# scan_found <repo> → "<outcome> <rules found>", the scan run as build runs it.
+scan_found() {
+    local loc r=""
+    ZBUILD_RUN_START_COMMIT="${START:-}" _build_secret_check "$1" >/dev/null 2>&1 || true
+    for loc in "${_BUILD_SECRET_LOCATIONS[@]}"; do r+=" ${loc##*$'\t'}"; done
+    printf '%s%s' "${_BUILD_SECRET_OUTCOME:-ran}" "$r"
+}
+REPO7="$(setup_git_temp_repo ss-repo7)"
+(
+    cd "$REPO7"
+    "$GIT" checkout -q --orphan unrelated
+    printf 'aws_access_key_id = "%s"\n' "$AWS_KEY" > leak.sh
+    "$GIT" add -A; "$GIT" commit -q -m "no history in common with main"
+)
+assert_eq "C18: no base commit to diff from → broken, not clean" "broken" "$(scan_outcome "$REPO7")"
+ZBUILD_RUN_START_COMMIT="" _build_secret_check "$REPO7" >/dev/null 2>&1 || true
+assert_contains "C18: ...saying no base commit was found" "${_BUILD_SECRET_WHY:-}" "no base commit"
+
+REPO8="$(setup_git_temp_repo ss-repo8)"
+(
+    cd "$REPO8"
+    "$GIT" checkout -q -b feature
+    printf 'aws_access_key_id = "%s"\n' "$AWS_KEY" > leak.sh
+    "$GIT" add -A; "$GIT" commit -q -m "feat: leak"
+    _blob="$("$GIT" rev-parse HEAD:leak.sh)"
+    mv ".git/objects/${_blob:0:2}/${_blob:2}" "$TEST_TEMP_DIR/lost-blob"
+)
+assert_eq "C19: a diff git cannot produce → broken, not clean" "broken" "$(scan_outcome "$REPO8")"
+ZBUILD_RUN_START_COMMIT="" _build_secret_check "$REPO8" >/dev/null 2>&1 || true
+assert_contains "C19: ...saying git could not produce the diff, with git's words" "${_BUILD_SECRET_WHY:-}" "git diff"
+assert_eq "C19: (guard) an empty diff git produced still ran" "ran" "$(scan_outcome "$REPO4")"
+
+# ── Case 20: no trunk found, the run's start commit is the base ──────────────
+REPO20="$(setup_git_temp_repo ss-repo20)"
+(
+    cd "$REPO20"
+    "$GIT" branch -q -m dev
+    "$GIT" checkout -q -b feature
+    printf 'aws_access_key_id = "%s"\n' "$AWS_KEY" > leak.sh
+    "$GIT" add -A; "$GIT" commit -q -m "feat: leak"
+)
+START="$("$GIT" -C "$REPO20" rev-parse dev)"
+assert_eq "C20: no trunk, but the run's start commit: scanned from it, the key found" "ran aws_access_key_id" "$(scan_found "$REPO20")"
+START=""
+assert_eq "C20: (guard) no trunk and no start commit: broken" "broken" "$(scan_outcome "$REPO20")"
+
+# ── Case 21–24: the diff is read as plain text, whatever git is told ─────────
+_leak_repo() {   # _leak_repo <name> <file> <content> → a feature branch adding it
+    local r; r="$(setup_git_temp_repo "$1")"
+    ( cd "$r" && "$GIT" checkout -q -b feature && printf '%b' "$3" > "$2" && "$GIT" add -A && "$GIT" commit -q -m leak )
+    printf '%s' "$r"
+}
+REPO21="$(_leak_repo ss-repo21 leak.sh "aws_access_key_id = \"$AWS_KEY\"\n")"
+( cd "$REPO21" && printf 'leak.sh -diff\n' > .gitattributes && "$GIT" add -A && "$GIT" commit -q -m attrs )
+assert_eq "C21: a file the change marks -diff is still scanned" "ran aws_access_key_id" "$(scan_found "$REPO21")"
+REPO22="$(_leak_repo ss-repo22 .env 'TOKEN=abc\n\0\n')"
+assert_eq "C22: a .env git takes for binary is still found" "ran env_file" "$(scan_found "$REPO22")"
+REPO23="$(_leak_repo ss-repo23 leak.sh "aws_access_key_id = \"$AWS_KEY\"\n")"
+printf '[color]\n\tui = always\n' > "$TEST_TEMP_DIR/colour.gitconfig"
+assert_eq "C23: a git config that colours every diff changes nothing" "ran aws_access_key_id" \
+    "$(GIT_CONFIG_GLOBAL="$TEST_TEMP_DIR/colour.gitconfig" scan_found "$REPO23")"
+REPO24="$(_leak_repo ss-repo24 leak.sh "aws_access_key_id = \"$AWS_KEY\"\n")"
+"$GIT" -C "$REPO24" config diff.external true
+assert_eq "C24: an external diff tool in the repository's config changes nothing" "ran aws_access_key_id" "$(scan_found "$REPO24")"
+
 # ── Case 5: allowlisted fixture → pass ───────────────────────────────────────
 # Same planted AWS key as C1, but the path is cleared by the allowlist file.
 REPO5="$(setup_git_temp_repo ss-repo5)"
