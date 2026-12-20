@@ -78,6 +78,10 @@ GH_AUTH_RC=1 _runner_status_comment_spawn "$STATE" "$STATE/events.jsonl" "$REPO"
 assert_eq "[SPEC-4] gh auth failure → nothing spawned" "" "$_RUNNER_STATUS_COMMENT_PID"
 
 _RUNNER_STATUS_COMMENT_PID=""
+NO_GITHUB=true _runner_status_comment_spawn "$STATE" "$STATE/events.jsonl" "$REPO"
+assert_eq "[SPEC-4] NO_GITHUB=true → nothing spawned" "" "$_RUNNER_STATUS_COMMENT_PID"
+
+_RUNNER_STATUS_COMMENT_PID=""
 ZBUILD_ISSUE=0 _runner_status_comment_spawn "$STATE" "$STATE/events.jsonl" "$REPO"
 assert_eq "[SPEC-4] goal run (issue 0) → nothing spawned" "" "$_RUNNER_STATUS_COMMENT_PID"
 
