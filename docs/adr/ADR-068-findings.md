@@ -17,7 +17,7 @@ A finding is a record of a problem. The engine defines the finding kind (`config
 
 ### §2 — Fields
 
-`about` (the one record the problem is in, never empty), `fix` (the kind that must change; several as words when no one can tell which), `check`, `quote` (`<file> | <line>`, or the issue's words), `files`, `log`, `failure`, `trigger`, `severity`, `introduced`, `category`, `confirm_by`, `proven`, `reason`, `issue`, and three the engine sets, never a model: `unchecked`, `judged`, `answered`. Which a type carries, and which it requires, is in the raising stage's declaration.
+`about` (the one record the problem is in, never empty), `fix` (the kind that must change; several as words when no one can tell which), `check`, `accepted_if` (what would be accepted), `quote` (`<file> | <line>`, or the issue's words), `files`, `log`, `failure`, `trigger`, `severity`, `introduced`, `category`, `confirm_by`, `proven`, `reason`, `issue`, and three the engine sets, never a model: `unchecked`, `judged`, `answered`. Which a type carries, and which it requires, is in the raising stage's declaration.
 
 ### §3 — States
 

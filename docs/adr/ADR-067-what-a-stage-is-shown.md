@@ -9,9 +9,9 @@ What goes into a stage's prompt, how much of it, and how a model's reply is read
 
 ### §1 — Inputs
 
-Every stage is handed every earlier stage's latest output, its own included, from any earlier try or run, through the input index (`ZBUILD_STAGE_INPUTS`), nearest stage first. A stage finds what it needs by what an output contains, never by a stage's or a file's name. An earlier output that is damaged is left out of the index and announced (`stage.input.degraded`); an empty one is left out silently. After a failed try, Previous work still lists the stage's last good output.
+Every stage is handed every earlier stage's latest output, its own included, from any earlier try or run, through the input index (`ZBUILD_STAGE_INPUTS`), nearest stage first. A stage finds what it needs by what an output contains, never by a stage's or a file's name. An earlier output that is damaged is left out of the index's inputs and announced (`stage.input.degraded`); an empty one is left out silently. A records file is listed whatever its state. After a failed try, Previous work still lists the stage's last good output.
 
-Each output names what it is about, its topic: `ask`, `tests` or `change`, with a `description:`. A stage's `takes:` names the topics its Previous work shows, each with a `for:` saying what it is for; a stage with no `takes:` is shown every output, and a stage always sees its own. A manifest naming another topic, a take with no `for:`, or an output with a topic and no `description:` is refused at load.
+An output may name what it is about, its topic: `ask`, `tests` or `change`, with a `description:`; one with no topic reaches no stage that declares `takes:`. A stage's `takes:` names the topics its Previous work shows, each with a `for:` saying what it is for; a stage with no `takes:` is shown every output, and a stage always sees its own. A manifest naming another topic, a take with no `for:`, or an output with a topic and no `description:` is refused at load.
 
 A stage run again after a try that was unusable is shown why that try could not be used.
 
@@ -51,7 +51,7 @@ A model never writes JSON. It replies in plain lines, in one form for every stag
 - `<ID>: <state> — <text>` moves or rewords one of the stage's own records; on another stage's record it is an answer.
 - `<field>: <value>` sets a field of the item above; `| <text>` carries on its text.
 
-Any other line is a problem, named with what to do. A **hard** problem makes the whole reply unusable; a **soft** one makes one item doubtful. Either is asked again once, saying what was wrong and showing the reply. What was wrong is named, not only the line: a code that is no code says what a code is, and the lines under it are not refused one by one; a `| ` line under a one-word field (`type:`, `kind:`) or under nothing says where a record's words go. The form a stage is shown says it too: a `| ` line carries on the line just above it. Every prompt that asks for a code states the reader's rule. A reply holds only records: the form says to write no sentence of one's own, not even to say nothing was found (with nothing to raise or answer, `LOOP_COMPLETE` alone), and a line not in the form is told so with the form and that a sentence of one's own is left out. Every finding a check raises says what would be accepted (ACCEPTED IF); one without it is a bad line. If the first reply had only soft problems and the second is unusable, the first is kept and its doubtful records are marked `unchecked` for the stage's check to judge. Still wrong, the try is `unusable`.
+Any other line is a problem, named with what to do. A **hard** problem makes the whole reply unusable; a **soft** one makes one item doubtful. Either is asked again once, saying what was wrong and showing the reply. What was wrong is named, not only the line: a code that is no code says what a code is, and the lines under it are not refused one by one; a `| ` line under a one-word field (`type:`, `kind:`) or under nothing says where a record's words go. The form a stage is shown says it too: a `| ` line carries on the line just above it. Every prompt that asks for a code states the reader's rule. A reply holds only records: the form says to write no sentence of one's own, not even to say nothing was found (with nothing to raise or answer, `LOOP_COMPLETE` alone), and a line not in the form is told so with the form and that a sentence of one's own is left out. A finding raised by design's, test-author's or build's check, or by a lens, says what would be accepted (ACCEPTED IF); one without it is a soft problem, asked again. If the first reply had only soft problems and the second is unusable, the first is kept and its doubtful records are marked `unchecked` for the stage's check to judge. Still wrong, the try is `unusable`.
 
 ### §6 — Quotes
 
@@ -59,7 +59,7 @@ Every quote (`<file> | <line>`, or the issue's words) is checked by script the m
 
 ### §7 — A judge reads the code itself
 
-A check call reads the code and git for itself, is pointed at the change, and is never shown its own stage's reasoning or earlier verdict. It quotes what it complains about. A judge of the change reads the code from before it in a read-only copy of the base commit, `<run state>/base-code`, outside the repository and made once per base commit; teardown removes it.
+A check call reads the code and git for itself, is pointed at the change, and is never shown its own stage's reasoning or earlier verdict. It quotes what it complains about. Design's check, test-author's check and intake's repository check read the code from before the change in a read-only copy of the base commit, `<run state>/base-code`, outside the repository and made once per base commit; teardown removes it.
 
 ### §8 — Notes
 
@@ -72,10 +72,10 @@ One prompt shape and one reply form let every stage be held to the same rules, a
 ## Enforced by
 
 - §1 → `tests/unit/earlier-output-by-content-test.sh`; `tests/unit/output-check-memo-test.sh` M6, M8; `tests/unit/result-outcome-test.sh` O9; `tests/unit/stage-takes-topics-test.sh` T1–T8; `tests/unit/topic-vocabulary-test.sh` V1; `tests/unit/stage-contract-card-test.sh` C1, C2; `tests/unit/retry-own-outcome-test.sh` H14; `tests/unit/stage-readers-test.sh`; `tests/unit/prompt-overrides-load-test.sh` L4, L5, L6, L8, L11, L12, L13, L14; `tests/unit/scope-governance-test.sh`
-- §2 → `tests/unit/stage-prompt-contract-test.sh`; `tests/unit/tests-lens-and-rules-test.sh` R2, R5, R6; `tests/unit/already-done-test.sh` A1; `tests/unit/no-line-numbers-test.sh`; `tests/unit/prompt-contract-every-stage-test.sh`; `tests/unit/engine-blocks-shared-only-test.sh`; `tests/unit/prompt-overrides-load-test.sh`
+- §2 → `tests/unit/stage-prompt-contract-test.sh`; `tests/unit/tests-lens-and-rules-test.sh` R2, R5, R6, R7; `tests/unit/already-done-test.sh` A1; `tests/unit/no-line-numbers-test.sh`; `tests/unit/prompt-contract-every-stage-test.sh`; `tests/unit/engine-blocks-shared-only-test.sh`; `tests/unit/prompt-overrides-load-test.sh`
 - §3 → `tests/unit/lint-plain-prompts-test.sh`; `tests/unit/prompts-name-no-stage-test.sh`
 - §4 → `tests/unit/record-view-test.sh`; `tests/unit/own-record-lists-test.sh`; `tests/unit/records-previous-work-test.sh`
-- §5 → `tests/unit/record-reply-test.sh`; `tests/unit/checks-accepted-if-test.sh` A1; `tests/unit/design-check-instead-test.sh` I3; `plugins/agent/build/tests/build-reply-form-test.sh` BR8; `plugins/agent/test-author/tests/test-author-reply-form-test.sh` TR5; `tests/unit/record-forms-test.sh` RF6, RF7, RF8; `tests/unit/record-reply-take-test.sh`; `tests/unit/stage-prompt-reask-test.sh`
+- §5 → `tests/unit/record-reply-test.sh`; `tests/unit/checks-accepted-if-test.sh` A1; `tests/unit/design-check-instead-test.sh` I3; `plugins/agent/build/tests/build-reply-form-test.sh` BR8; `tests/unit/checks-accepted-if-test.sh` A8; `tests/unit/record-forms-test.sh` RF6, RF7, RF8; `tests/unit/record-reply-take-test.sh`; `tests/unit/stage-prompt-reask-test.sh`
 - §6 → `tests/unit/quote-left-out-test.sh`; `tests/unit/judge-quotes-test.sh`; `tests/unit/quote-closest-line-test.sh`
 - §7 → `tests/unit/judge-tools-test.sh`; `tests/unit/judge-base-code-test.sh` B1–B6; `tests/unit/judge-events-test.sh`; `tests/unit/fresh-judge-prompt-test.sh`
 - §8 → `tests/unit/notes-earlier-version-test.sh`; `tests/unit/cut-off-hand-off-test.sh` H2, H3; `tests/integration/cut-off-steps-test.sh`

@@ -115,7 +115,7 @@ id: lens-security                 # the stage's name, as templates name it
 runs: review-lens                 # the plugin whose code it runs
 id_prefix: LY                     # the ids this stage writes start with it (ADR-054, #2482)
 
-# The topics of earlier stages' output its prompt's Previous work holds (ADR-068).
+# The topics of earlier stages' output its prompt's Previous work holds (ADR-067 §1).
 takes:
   - topic: ask
     for: "what the change is meant to do"

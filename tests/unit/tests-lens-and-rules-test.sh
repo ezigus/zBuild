@@ -29,6 +29,7 @@
 # R6 [change] a note for maintainers in <!-- … --> in the rules file, on one
 #             line or across several, is not sent; the rule beside it is,
 #             whole; nor is the note in zBuild's default rules
+# R7 [change] a heading in a repository file is pushed two levels down
 # O1 [change] (#2694) the rules say: fix for the outcome, not the instance,
 #             within the issue's scope; a second finding of the same kind
 #             means restate the fix, not patch one more case into it
@@ -108,6 +109,10 @@ while IFS= read -r _rl; do
     grep -qF -- "$(_flat "$_rl")" <<< "$_pz" || _miss+="$_rl"$'\n'
 done < "$REPO_ROOT/.zbuild/rules.md"
 assert_eq "[R2] every rule of zBuild's own file is in the prompt" "" "$_miss"
+printf -- '## A HEADING-OF-RULES\n- RULE-UNDER: a rule\n' > "$RR/.zbuild/rules.md"
+_ph="$(_sp_repo_intent_and_rules "$RR" 2>/dev/null)"
+assert_contains "[R7] a heading in the rules file is pushed two levels down" "$_ph" "#### A HEADING-OF-RULES"
+assert_eq "[R7] ...so it never reads as a section of the prompt" "no" "$(grep -qx '## A HEADING-OF-RULES' <<< "$_ph" && echo yes || echo no)"
 rm -f "${RR:?}/.zbuild/rules.md"
 _p0="$(_flat "$(_sp_repo_intent_and_rules "$RR" 2>/dev/null)")"
 assert_contains "[R2] with none, it says so" "$_p0" "This repository has no .zbuild/rules.md, so these are zBuild's default rules."
