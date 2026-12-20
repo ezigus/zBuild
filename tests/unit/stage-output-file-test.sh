@@ -118,6 +118,12 @@ _id=""; zb_rec_new_v _id "$F" out finding OUMORE "another of try 2" > /dev/null 
 assert_eq "[SO7] (guard) a verdict this try wrote stays when it writes records after it" "fail|2" \
     "$(jq -r '.outcome // "none"' "$F" 2>/dev/null)|$(jq '.records | length' "$F" 2>/dev/null)"
 assert_eq "[SO7] (guard) ...and the engine reads it as this try's" "0" "$(stage_result_is_current "$TEST_TEMP_DIR/state" out "$F"; echo $?)"
+# SO7b: a stage with no mark yet; only the dispatch below can make its result stale.
+_F7="$TEST_TEMP_DIR/out7-output.json"; stage_result_write "$_F7" pass "try 1" > /dev/null
+assert_eq "[SO7b] (guard) before its dispatch the result is read" "0" "$(stage_result_is_current "$TEST_TEMP_DIR/state" out7 "$_F7"; echo $?)"
+touch -t 202001010000 "$_F7"; stage_dispatch_mark "$TEST_TEMP_DIR/state/pipeline-state.json" out7
+assert_eq "[SO7b] a result older than the stage's latest dispatch is read as absent (ADR-054 §4)" "1" \
+    "$(stage_result_is_current "$TEST_TEMP_DIR/state" out7 "$_F7"; echo $?)"
 
 print_test_section "SO9: a file that is not the writer's one object is refused"
 printf '%s\n' '{"output":1,"outcome":"pass","reason":"try 1 held"}' '{"output":1,"outcome":"fail","reason":"try 2: tests fail"}' > "$F"
