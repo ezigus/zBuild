@@ -139,7 +139,10 @@ assert_contains "[SPEC-2] ...saying why" "$(_recs '[.records[] | select(.kind ==
 
 print_test_section "SPEC-3: no fault class — what must change is named by kind"
 _setup s3; _IA_ANSWER=$'FAULT: specification\n\n'"$HOLDS"; _IA_A2=$'FAULT: specification\n\n'"$HOLDS"; _run
-assert_eq "[SPEC-3] a FAULT line is no answer: unusable" "unusable" "$(_res .outcome)"
+# A FAULT line is no answer: it is left out alone (#2798), and the outcome is
+# what the statuses that read say; nothing records the fault.
+assert_eq "[SPEC-3] a FAULT line is no answer: left out, the outcome is the statuses'" "pass|no" \
+    "$(_res .outcome)|$(grep -qi 'specification' "$_A/issue-acceptance-output.json" && echo yes || echo no)"
 if grep -q 'FAULT' "$PLUGIN_DIR/plugin.sh"; then
     assert_fail "[SPEC-3] the prompt no longer asks for a fault" "FAULT still in plugin.sh"
 else
