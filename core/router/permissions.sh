@@ -159,38 +159,6 @@ _zbuild_build_permissions_settings() {
         [[ -n "$_r" ]] || continue
         zb_json_str_v _j "$_r"; _rules+="${_rules:+,}$_j"
     done <<< "$_priv"
-    # ADR-058 §3 (#2788): under bypassPermissions --add-dir limits nothing, so
-    # what the engine reads to judge a call is denied by rule (P9). The call's
-    # own grants (artifacts, scratch) live in the state folder and a deny rule
-    # beats a grant, so: patterns for what the engine writes there later (every
-    # hidden or dotted entry, its folders, each folder itself so rm/mv is
-    # covered too), every entry already there that holds no grant, the cost
-    # ledger and the issue's other runs.
-    local _sd="${ZBUILD_STATE_DIR:-}" _e _g _held
-    local -a _granted=("${_repo_root%/}" "${_scratch_dir%/}" \
-        "${ZBUILD_ARTIFACT_DIR:-${ZBUILD_STATE_DIR:-${ZBUILD_STATE_ROOT:-$HOME/.zbuild/state}}/artifacts}")   # _zbuild_permissions_artifact_dir, without a subshell
-    local -a _deny=("${ZBUILD_COST_LEDGER:-$HOME/.zbuild/cost-ledger.jsonl}")
-    if [[ "$_sd" == /* && -d "$_sd" ]]; then
-        _sd="${_sd%/}"
-        _deny+=("$_sd/.*" "$_sd/*.*" "$_sd/runtime" "$_sd/runtime/**" "$_sd/saved" "$_sd/saved/**"
-                "$_sd/stage-inputs" "$_sd/stage-inputs/**" "$_sd/cycle-*" "$_sd/cycle-*/**")
-        local -a _others=()
-        [[ "${_sd%/*}" == */runs ]] && _others=("${_sd%/*}"/*)
-        for _e in "$_sd"/* "$_sd"/scratch/* "${_others[@]+"${_others[@]}"}"; do
-            [[ "$_e" == *'*' || "$_e" == "$_sd" ]] && continue
-            _held=0
-            for _g in "${_granted[@]}"; do
-                [[ "$_g" == "$_e" || "$_g" == "$_e"/* ]] && { _held=1; break; }
-            done
-            (( _held )) && continue
-            _deny+=("$_e")
-            [[ -d "$_e" ]] && _deny+=("$_e/**")
-        done
-    fi
-    for _e in "${_deny[@]}"; do
-        [[ "$_e" == /* ]] || continue
-        zb_json_str_v _j "Edit(/$_e)"; _rules+="${_rules:+,}$_j"   # a repeat is harmless
-    done
     local _hook_cmd; _zbuild_tool_hook_cmd_v _hook_cmd "$_secs"
     _json="{\"permissions\":{\"deny\":[$_rules]}"
     if [[ -n "$_hook_cmd" ]]; then

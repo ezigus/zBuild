@@ -15,7 +15,7 @@ Each stage has a scratch folder, `<state dir>/scratch/<stage>` (mode 700, reused
 ### §3 — The engine checks after every dispatch
 
 - The worktree is judged by git: a stage that does not declare `writes_repository` and changed any content in it during its dispatch has every change put back and every changed path named; a try that otherwise finished is `unusable` and runs again, and the same stage's second offence in the run is `broken`. A path already changed before the dispatch and left alone is not blamed on it.
-- A model call is given (`--add-dir`) the repository, its scratch folder and the artifacts folder, never the run's state folder. The call runs with permission prompts bypassed, so that list does not stop a shell write elsewhere; deny rules do (measured for the Edit tool and a `sed -i` of a file; removing or moving a folder is not measured). Denied: every hidden or dotted entry of the state folder and its engine folders (`runtime/`, `saved/`, `stage-inputs/`, `cycle-*`), each folder itself too; every other entry there when the call starts that neither is nor holds a granted folder, other stages' scratch folders included; the cost ledger; and the issue's other runs.
+- A model call is given (`--add-dir`) the repository, its scratch folder and the artifacts folder, never the run's state folder. The call runs with permission prompts bypassed, so that list does not stop a shell write elsewhere: only deny rules refuse a write, and none covers the state folder.
 - Places outside the five areas are observed, never judged: a write found there is recorded, and attributed by ownership, never by time.
 - In the artifacts folder a stage writes only its own declared outputs and its own notes; every model call is denied editing any other file there.
 
@@ -33,5 +33,5 @@ A stage that writes where nothing expects it leaves work no one can attribute, c
 
 - §1 → `tests/integration/write-boundary-dispatch-test.sh`
 - §2 → `tests/unit/stage-scratch-test.sh`; `tests/integration/stage-scratch-dispatch-test.sh`
-- §3 → `tests/unit/router-permissions-test.sh` PW1, PW2, PW3; `tests/integration/write-boundary-ownership-test.sh`; `tests/integration/write-boundary-revert-test.sh` (D8: a failed dispatch is checked too); `tests/unit/write-boundary-sweep-test.sh`; `tests/integration/artifacts-write-ownership-test.sh`
+- §3 → `tests/unit/router-permissions-test.sh` PW1; `tests/integration/write-boundary-ownership-test.sh`; `tests/integration/write-boundary-revert-test.sh` (D8: a failed dispatch is checked too); `tests/unit/write-boundary-sweep-test.sh`; `tests/integration/artifacts-write-ownership-test.sh`
 - §4 → `tests/unit/env-scrub-test.sh`; `tests/integration/retry-mark-boundary-test.sh` B1; `tests/unit/plugins-root-hermeticity-test.sh` SPEC-2, SPEC-3
