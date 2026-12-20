@@ -3,12 +3,10 @@
 # what to write instead, and a finding about an owed record is its answer
 # (#2800, ADR-067 §5, ADR-077 §6).
 #
-# Why: the reader refused `HYTEXT-1:2 holds — …` with the general form alone, and
-# the model wrote the same label again on the re-ask; and a check that raised a
+# Why: the re-ask named a refused line by its number and the general form alone,
+# and the model wrote the same line again; and a check that raised a
 # finding about a requirement it owed a status on was refused for owing it.
 #
-# F1 [change] a line starting with an id and a line label (<id>:<n>) is refused
-#             naming the label as a line of the record and the id to write
 # F2 [change] the re-ask quotes, after each problem on a line, what that line
 #             says; the problem itself never echoes the reply's words (#2678)
 # F3 [change] an owed record that is not a finding is answered by a new finding
@@ -38,14 +36,6 @@ _ops=""; _probs=""
 _msg="$(zb_rec_message engine build "$_rq $_f1 $_c1" "$_rq $_f1" "$IN" "$TE" "$BU")"
 _parse() { zb_rec_reply_ops_v _ops _probs "$BU" "$_msg" "$ST" "$1"; }
 _ans="$_f1: fixed — released"
-
-# ── F1: an id with a line label ─────────────────────────────────────────────
-_parse "$_rq:2 holds — the issue says so"$'\n'"$_ans"; _rc=$?
-assert_eq "[F1] <id>:<n> is named as line n of the record, with the id to write" "1|yes" \
-    "$_rc|$(_yes grep -qxF "line 1: $_rq:2 is line 2 of $_rq, not an id; the id is $_rq" <<< "$_probs")"
-_parse "$_rq:2: holds — the issue says so"$'\n'"$_ans"; _rc=$?
-assert_eq "[F1] ...with a colon after the label too" "1|yes" \
-    "$_rc|$(_yes grep -qxF "line 1: $_rq:2 is line 2 of $_rq, not an id; the id is $_rq" <<< "$_probs")"
 
 # ── F2: the re-ask quotes each refused line ─────────────────────────────────
 _msg2="$(zb_rec_message engine build "$_f1 $_c1" "$_f1" "$TE" "$BU")"

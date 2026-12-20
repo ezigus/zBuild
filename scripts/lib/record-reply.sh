@@ -113,8 +113,7 @@ def fieldval($kn; $key; $val):
     # The stop word, read as the router reads it (_route_has_done_sentinel).
     # One pass over the line: jq'"'"'s gsub costs the square of its matches.
     elif ($l | ascii_upcase | explode | map(select((. >= 65 and . <= 90) or (. >= 48 and . <= 57))) | implode) == "LOOPCOMPLETE" then .cur = null | .last = null | .skip = false
-    elif $hdr == null and $reclike then .skipans = false | [$l | capture("^(?<id>[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+):(?<n>[0-9]+)")?][0] as $lb
-      | bad(if $lb != null then "\($lb.id):\($lb.n) is line \($lb.n) of \($lb.id), not an id; the id is \($lb.id)" else "a record line is <id or code>: <state> — <text>" end)
+    elif $hdr == null and $reclike then .skipans = false | bad("a record line is <id or code>: <state> — <text>")
     # A record line whose code is no code (#2773): said so, and what a code is.
     elif $nocode then .skipans = false
       | ($l | split(":")[0] | .[:20]) as $c | bad(if $c | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$") then "\($c) is not your code: a new record'"'"'s code starts with \($S.prefix); an answer names its record'"'"'s id, with its number (\($c)-<its number>)"

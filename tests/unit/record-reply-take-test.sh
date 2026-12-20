@@ -208,8 +208,8 @@ _ask17() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$1" > "$T/p17-prompt"; 
 _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17 "p17" > /dev/null 2>&1; _rc=$?
 assert_eq "[P17] a bad line twice: rc 0, the records that read written, asked twice" "0|2|1|fixed" \
     "$_rc|$(wc -l < "$T/asks17" | tr -d ' ')|$(jq '[.records[] | select(.id | startswith("BUGOOD"))] | length' "$_B17")|$(jq -r '.answers[-1].state' "$_B17")"
-assert_contains "[P17] ...the bad line is named to the model, the label as a line of its record (#2800)" "$(cat "$T/p17-prompt")" "line 3: $_f1:2 is line 2 of $_f1, not an id; the id is $_f1"
-assert_contains "[P17] ...and left out with a note" "$_ZB_REC_TAKE_NOTES" "line 3: $_f1:2 is line 2 of $_f1, not an id; the id is $_f1"
+assert_contains "[P17] ...the bad line is named to the model" "$(cat "$T/p17-prompt")" "line 3: a record line is <id or code>: <state> — <text>"
+assert_contains "[P17] ...and left out with a note" "$_ZB_REC_TAKE_NOTES" "line 3: a record line is <id or code>: <state> — <text>"
 _ask17f() { printf '%s\n' "BUGOOD: open — a change that reads" "" "BUBAD: open — a change with a bad field" "nokey: x"; }
 _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17f "p17" > /dev/null 2> "$T/p17f.err"; _rc=$?
 assert_eq "[P17] a status still owed: rc 2, named; the record that read is written, the one with a bad field is not" "2|yes|1|0" \
