@@ -90,8 +90,8 @@ def fieldval($kn; $key; $val):
 | ($zbreply | explode as $c | [range(0; $c | length) as $i | $c[$i]
     | if . == 13 then (if ($c[$i + 1] // 0) == 10 then empty else 10 end)
       elif . == 11 or . == 12 or . == 133 or . == 8232 or . == 8233 then 10 else . end] | implode | split("\n") | to_entries) as $lines
-| reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null, ans: {}, skip: false, given: {}, lf: {}};
-    ($e.key + 1) as $k | ($e.value | ws) as $l
+| reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null, ans: {}, skip: false, given: {}, lf: {}, items: [], from: null};
+    ($e.key + 1) as $k | ($e.value | ws) as $l | .from as $from0
     | ($l | zb_rec_h0) as $h0
     # A record line starts with an id, or with a code of the stage'"'"'s own prefix.
     | (if $h0 != null and ($h0.n != null or $h0.code[0:2] == $S.prefix) then $h0 else null end) as $hdr
@@ -105,6 +105,8 @@ def fieldval($kn; $key; $val):
     | (if $fc == null or $reclike then false
        elif (notekeys + allfields + ["kind"] | index($fkey)) != null then true
        else ($fc.key | test("^[a-z][a-z_]*$")) end) as $isfield
+    | ($hdr == null and (notekeys + allfields + ["kind"] | index($fkey)) == null
+      and ($l | test("^[A-Z][A-Z0-9]*(-[0-9]+)?:\\s*[a-z]+(-[a-z]+)*\\s*(—|–|--?)"))) as $nocode
     | def bad($why): .probs += ["line \($k): \($why)"] | .cur = null | .last = null | .skip = true;
     if $l == "" then .cur = null | .last = null | .skip = false
     # A reader splits on control characters: none reaches a record (a tab aside).
@@ -114,8 +116,7 @@ def fieldval($kn; $key; $val):
     elif ($l | ascii_upcase | explode | map(select((. >= 65 and . <= 90) or (. >= 48 and . <= 57))) | implode) == "LOOPCOMPLETE" then .cur = null | .last = null | .skip = false
     elif $hdr == null and $reclike then .skipans = false | bad("a record line is <id or code>: <state> — <text>")
     # A record line whose code is no code (#2773): said so, and what a code is.
-    elif $hdr == null and (notekeys + allfields + ["kind"] | index($fkey)) == null
-      and ($l | test("^[A-Z][A-Z0-9]*(-[0-9]+)?:\\s*[a-z]+(-[a-z]+)*\\s*(—|–|--?)")) then .skipans = false
+    elif $nocode then .skipans = false
       | ($l | split(":")[0] | .[:20]) as $c | bad(if $c | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$") then "\($c) is not your code: a new record'"'"'s code starts with \($S.prefix); an answer names its record'"'"'s id, with its number (\($c)-<its number>)"
         else "\($c) is not a code: a code is \($S.prefix) and 3 or 4 more capital letters or digits, a letter first (\($S.prefix)LOCK). Leave the number off: it is added for you" end)
     elif $hdr != null and $hdr.n != null then
@@ -210,7 +211,12 @@ def fieldval($kn; $key; $val):
         elif .last.at == "note" then .ops[.cur].note[.last.key] += " " + $t
         elif .last.at == "rawf" then .ops[.cur].rawf[.last.j].val += " " + $t
         elif .last.at == "item" then .ops[.last.i].items[-1] += " " + $t
-        else .ops[.last.i].raw += " " + $t | .ops[.last.i].items[-1] += " " + $t end end)
+        else .ops[.last.i].raw += " " + $t | .ops[.last.i].items[-1] += " " + $t end end
+    # The record each line is in, as this reader reads it: a record line its own, a
+    # field or "| " line the record line above it, anything else none (#2798).
+    | ($hdr != null or $reclike or $nocode) as $rl
+    | .items += [if $l == "" then null elif $rl then $k elif $isfield or $cont then $from0 else null end]
+    | .from = (if $l == "" then null elif $rl then $k else $from0 end))
 # A new record: its kind (its kind: line, else the stage'"'"'s first), its first
 # state, and its fields typed by that kind.
 | reduce range(0; .ops | length) as $i (.;
@@ -260,7 +266,7 @@ def fieldval($kn; $key; $val):
 | (if all($lines[]; .value | ws | . == "") then .probs += ["the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise"] else . end)
 | (.probs | map(if length > 200 then .[:199] + "…" else . end)) as $p
 | ($p | length) as $np
-| (.ops | tojson), "BY \($S.by)", ("LINES " + (.ops | map(.line | tostring) | join(" "))), ("DUE " + (if .defer then "* " else "" end) + ((.due // []) | join(" "))), (if $np > 20 then $p[:20] + ["… and \($np - 20) more"] else $p end)[]
+| (.ops | tojson), "BY \($S.by)", ("LINES " + (.ops | map(.line | tostring) | join(" "))), ("ITEMS " + (.items | tojson)), ("DUE " + (if .defer then "* " else "" end) + ((.due // []) | join(" "))), (if $np > 20 then $p[:20] + ["… and \($np - 20) more"] else $p end)[]
     end
   end'
 
@@ -271,7 +277,7 @@ def fieldval($kn; $key; $val):
 # _ZB_REC_LIB_RC then says which (2 a file that cannot be used, 3 the setup or
 # jq, 0 the caller's stage or message). Writes nothing. _ZB_REC_REPLY_LINES holds each change's line, in order, and
 # _ZB_REC_REPLY_BY the stage writing.
-_ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""
+_ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""; _ZB_REC_REPLY_ITEMS="[]"
 
 zb_rec_reply_ops_v() {
     local -n _zro_ops="$1" _zro_probs="$2"
@@ -310,6 +316,9 @@ zb_rec_reply_ops_v() {
     IFS= read -r _ZB_REC_REPLY_LINES <<< "$_rest"
     _rest="${_rest:${#_ZB_REC_REPLY_LINES}+1}"
     _ZB_REC_REPLY_LINES="${_ZB_REC_REPLY_LINES#LINES }"
+    IFS= read -r _ZB_REC_REPLY_ITEMS <<< "$_rest"
+    _rest="${_rest:${#_ZB_REC_REPLY_ITEMS}+1}"
+    _ZB_REC_REPLY_ITEMS="${_ZB_REC_REPLY_ITEMS#ITEMS }"
     IFS= read -r _ZB_REC_REPLY_DUE <<< "$_rest"
     _zro_probs="${_rest:${#_ZB_REC_REPLY_DUE}+1}"
     _ZB_REC_REPLY_DUE="${_ZB_REC_REPLY_DUE#DUE }"; _ZB_REC_REPLY_DEFER=""
@@ -365,10 +374,9 @@ _ZB_REC_OWED_JQ='# One pass, no backtracking: a regex trim tries again from ever
 # the text, which costs the square of a long run of blanks.
 def ws: explode as $c | [$c | to_entries[] | select(.value != 32 and .value != 9 and .value != 13) | .key] as $k
   | if ($k | length) == 0 then "" else $c[$k[0]:$k[-1] + 1] | implode end;
-# What starts a record line, for the reader and for the take that leaves a record out.
+# What starts a record line, as the reader reads it.
 def zb_rec_h0: [capture("^(?<code>[A-Z]{2}[A-Z][A-Z0-9]{2,3})(-(?<n>[0-9]+))?:\\s*(?<state>[a-z]+(-[a-z]+)*)\\s*((—|–|--?)\\s*(?<text>.*))?$")?][0];
 def zb_rec_reclike($p): test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+:") or (startswith($p) and test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?:"));
-def zb_rec_start($p): ws | (zb_rec_h0 as $h | $h != null and ($h.n != null or $h.code[0:2] == $p)) or zb_rec_reclike($p);
 def zb_owed_line: "\(.) is owed your status: \(.): holds — <why it holds>, or a finding of yours about it";
 def zb_owed_ids: [.[] | objects | select(((.type // "finding") | IN("question", "note")) | not) | ((.about | strings | splits(" +")), .[])
     | (strings, (arrays | .[] | strings)) | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$"))] | map({key: ., value: true}) | from_entries;
@@ -415,8 +423,7 @@ zb_rec_reply_take() {
             _by="$_ZB_REC_REPLY_BY"
             (( _n == 2 )) && { _zb_rec_take_fail "$_probs; the model is not asked again"; return 3; }
             if (( _n == 1 )) && [[ "$_probs" == *"line "[0-9]* ]]; then
-                _zb_rec_take_blank "$_txt" "$_probs" "$_st" || { _zb_rec_take_fail "the reply's problems could not be read"; return 3; }
-                [[ "$_ZB_BLANK_TEXT" != "$_txt" ]] && { _zb_rec_lines_union _left "$_ZB_BLANK_LEFT"; _txt="$_ZB_BLANK_TEXT"; continue; }
+                _zb_rec_take_blank_step; case $? in 0) continue ;; 2) return 3 ;; esac
             fi
             _soft="$_left"; _held=""; [[ -z "$_hold" ]] && _held=1
             # The last reply is held even with a status owed: what read is written.
@@ -462,8 +469,7 @@ zb_rec_reply_take() {
                     _probs="line ${_probs:-?}: ${BASH_REMATCH[2]}"
                     (( ${#_probs} > 200 )) && _probs="${_probs:0:199}…"
                     _n=1
-                    _zb_rec_take_blank "$_txt" "$_probs" "$_st" || { _zb_rec_take_fail "the reply's problems could not be read"; return 3; }
-                    [[ "$_ZB_BLANK_TEXT" != "$_txt" ]] && { _zb_rec_lines_union _left "$_ZB_BLANK_LEFT"; _txt="$_ZB_BLANK_TEXT"; continue; }
+                    _zb_rec_take_blank_step; case $? in 0) continue ;; 2) return 3 ;; esac
                 else
                     _zb_rec_take_fail "the records file refused the write for its own reasons: $_out"; return 3
                 fi
@@ -490,7 +496,3 @@ zb_rec_reply_take() {
     _zb_rec_take_unusable "$_file" "$_by" "$_ops" "$_held" "$_probs" "$_soft"
     return 2
 }
-
-# _zb_rec_take_fail <why> — a take's failure, said on stderr and kept in
-# _ZB_REC_TAKE_WHY.
-_zb_rec_take_fail() { _ZB_REC_TAKE_WHY="$1"; _zb_rec_fail "$1"; }

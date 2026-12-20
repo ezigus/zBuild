@@ -22,29 +22,35 @@ zb_rec_hold_leave_apply() {
     _ZB_REC_HOLD_OPS="$(jq -c --arg b "$_ZB_REC_HOLD_LEFT " '[.[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)]' <<< "$_ZB_REC_HOLD_OPS")"
 }
 
-# _zb_rec_take_blank <text> <problems> <stage-json> — the text with each
-# record a problem names on a line blanked: the item from its record line (the
-# reader's own rule, zb_rec_start) to a blank line or the next record line; a
-# line in no record, itself alone. Sets _ZB_BLANK_TEXT and _ZB_BLANK_LEFT (the
-# problems on a line). The take reads the blanked text again, so what is owed
-# is judged on what is kept (#2798). Line numbers do not move. One jq.
+# _zb_rec_take_blank <text> <problems> — the text with each record a problem
+# names on a line blanked: every line the reader read as that record's
+# (_ZB_REC_REPLY_ITEMS, from its last read of <text>); a line in no record,
+# itself alone. Sets _ZB_BLANK_TEXT and _ZB_BLANK_LEFT (the problems on a
+# line). The take reads the blanked text again, so what is owed is judged on
+# what is kept (#2798). Line numbers do not move. One jq.
 _ZB_BLANK_TEXT="" _ZB_BLANK_LEFT=""
 _zb_rec_take_blank() {
     local _r
-    _r="$(jq -n -r --arg t "$1" --arg probs "$2" --arg st "$3" "$_ZB_REC_OWED_JQ"'
-        ($st | fromjson | .prefix) as $p
-        | ($t | gsub("\r\n"; "\n") | gsub("[\r\u000b\u000c\u0085  ]"; "\n") | split("\n")) as $L
-        | def blank($k): ($L[$k - 1] // "") | ws == "";
-          def isrec($k): ($L[$k - 1] // "") | zb_rec_start($p);
-          def itemend($s): first((range($s + 1; ($L | length) + 1) | select(blank(.) or isrec(.)) | . - 1), ($L | length));
-        ($probs | split("\n") | map(select(test("^line [0-9]+: ")))) as $P
+    _r="$(jq -n -r --arg t "$1" --arg probs "$2" --argjson items "${_ZB_REC_REPLY_ITEMS:-[]}" '
+        ($t | gsub("\r\n"; "\n") | gsub("[\r\u000b\u000c\u0085  ]"; "\n") | split("\n")) as $L
+        | ($probs | split("\n") | map(select(test("^line [0-9]+: ")))) as $P
         | [$P[] | capture("^line (?<n>[0-9]+): ") | .n | tonumber | select(. >= 1 and . <= ($L | length))] as $pl
-        | [$pl[] as $n | (first(range($n; 0; -1) as $k | if isrec($k) then $k elif blank($k) then -1 else empty end) // -1) as $s
-            | if $s > 0 then [$s, itemend($s)] else [$n, $n] end] as $spans
-        | [($L | to_entries | map(.key + 1 as $k | if any($spans[]; .[0] <= $k and $k <= .[1]) then "" else .value end) | join("\n")),
+        | ([$pl[] | $items[. - 1] | numbers] | map({key: tostring, value: true}) | from_entries) as $gone
+        | [($L | to_entries | map((.key + 1) as $k
+              | if ($items[$k - 1] | numbers | tostring | $gone[.]) or any($pl[]; . == $k) then "" else .value end) | join("\n")),
            ($P | join("\n"))]
         | map(gsub("\u001e"; " ")) | join("\u001e")')" || return 1
     _ZB_BLANK_TEXT="${_r%%$'\x1e'*}" _ZB_BLANK_LEFT="${_r#*$'\x1e'}"
+}
+
+# _zb_rec_take_blank_step — the take's next pass: blanks the records its
+# _probs name in its _txt, adding their problems to its _left; rc 0 when a
+# line was blanked (read it again), 1 when none was, 2 when jq failed (said).
+# shellcheck disable=SC2154  # _probs, _txt and _left are the calling take's locals
+_zb_rec_take_blank_step() {
+    _zb_rec_take_blank "$_txt" "$_probs" || { _zb_rec_take_fail "the reply's problems could not be read"; return 2; }
+    [[ "$_ZB_BLANK_TEXT" != "$_txt" ]] || return 1
+    _zb_rec_lines_union _left "$_ZB_BLANK_LEFT"; _txt="$_ZB_BLANK_TEXT"
 }
 
 # _zb_rec_lines_union <var> <lines> — adds to <var> each line it lacks, in
@@ -83,3 +89,7 @@ _zb_rec_take_unusable() {
     fi
     _zb_rec_take_fail "unusable: ${_all//$'\n'/; }$_kept"
 }
+
+# _zb_rec_take_fail <why> — a take's failure, said on stderr and kept in
+# _ZB_REC_TAKE_WHY.
+_zb_rec_take_fail() { _ZB_REC_TAKE_WHY="$1"; _zb_rec_fail "$1"; }

@@ -250,6 +250,19 @@ _ask17x() { printf '%s\n' "$_f1: fixed — done"; for _i in $(seq 1 22); do prin
 _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17x "p17" > /dev/null 2>&1; _rc=$?
 assert_eq "[P17] a reply with more than 20 bad records keeps what reads" "0|fixed|0" \
     "$_rc|$(jq -r '.answers[-1].state' "$_B17")|$(jq '[.records[] | select(.id | startswith("BUX"))] | length' "$_B17")"
+# Which record a line is in is the reader's own reading (correctness review):
+# a code of another prefix, or no code, starts its own item; a sentence of
+# one's own under a record is left out alone; the lines under a bad code go with it.
+for _b17 in "SPLOCK: open — wrong prefix" "FOO: open — not a code" "Hope this helps."; do
+    _ask17b() { printf '%s\n' "$_f1: fixed — done" "" "BUGOOD: open — a good change" "$_b17"; }
+    _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17b "p17" > /dev/null 2>&1; _rc=$?
+    assert_eq "[P17] a bad line ($_b17) right under a good record leaves the record in" "0|1|fixed" \
+        "$_rc|$(jq '[.records[] | select(.id | startswith("BUGOOD"))] | length' "$_B17")|$(jq -r '.answers[-1].state' "$_B17")"
+done
+_ask17c() { printf '%s\n' "$1" > "$T/p17c-prompt"; printf '%s\n' "FOO: open — not a code" "why: because" "| more words" "" "$_f1: fixed — done"; }
+_r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17c "p17" > /dev/null 2>&1; _rc=$?
+assert_eq "[P17] the lines under a bad code go with it, never named one by one" "0|no|no" \
+    "$_rc|$(_yes grep -qE '^line 2: ' "$T/p17c-prompt")|$(_yes grep -qE '^line 3: ' "$T/p17c-prompt")"
 _ask17n() { printf '%s\n' "BUNOPE: shut — no such state"; }
 _B17n="$T/records-b17n.json"; cp "$BU" "$_B17n"; _before="$(cat "$_B17n")"
 zb_rec_reply_take "$_B17n" "$_m9" "$ST" _ask17n "p17" > /dev/null 2>&1; _rc=$?
