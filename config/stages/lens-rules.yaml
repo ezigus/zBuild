@@ -4,7 +4,7 @@
 id: lens-rules
 runs: review-lens
 id_prefix: LU
-# ADR-068: the topics of earlier stages' output its prompt's Previous work holds.
+# ADR-067 §1: the topics of earlier stages' output its prompt's Previous work holds.
 takes:
   - topic: ask
     for: "what the change is meant to do"

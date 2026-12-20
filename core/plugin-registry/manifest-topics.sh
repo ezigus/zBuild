@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/plugin-registry/manifest-topics.sh — a manifest's topics: what each
-# output is about and what the stage takes (ADR-068).
+# output is about and what the stage takes (ADR-067 §1).
 #
 # Split from manifest-validation.sh, which sources it, to keep that file from
 # growing. Sourced library: inherits the caller's shell options; uses the
@@ -29,7 +29,7 @@ _manifest_validate_topics() {
         if [[ "$_tl" =~ ^takes:[[:space:]]*$ ]]; then _tkin=1; continue; fi
         _tbad=""
         if [[ "$_tl" =~ ^takes: ]]; then
-            error "validate_manifest($manifest): takes: is a list of { topic, for } entries (ADR-068), e.g.
+            error "validate_manifest($manifest): takes: is a list of { topic, for } entries (ADR-067 §1), e.g.
 takes:
   - topic: ask
     for: the issue and requirements to work from"
@@ -56,14 +56,14 @@ takes:
             errors=$((errors + 1))
         fi
         if [[ -n "$_tbad" ]]; then
-            error "validate_manifest($manifest): ${_tbad% } is not one of: ${ZBUILD_STAGE_TOPICS[*]} (ADR-068)"
+            error "validate_manifest($manifest): ${_tbad% } is not one of: ${ZBUILD_STAGE_TOPICS[*]} (ADR-067 §1)"
             errors=$((errors + 1))
         fi
     done < "$manifest"
     [[ -n "$_tk" && $_tkfor -eq 0 ]] && _tgaps+=("take '$_tk' has no for:")
     _manifest_topics_item_gaps
     for _tw in "${_tgaps[@]}"; do
-        error "validate_manifest($manifest): $_tw — a stage states what it takes and what each output holds (ADR-068)"
+        error "validate_manifest($manifest): $_tw — a stage states what it takes and what each output holds (ADR-067 §1)"
         errors=$((errors + 1))
     done
     return "$errors"
