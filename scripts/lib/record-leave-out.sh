@@ -17,8 +17,10 @@ zb_rec_hold_leave() {
 
 # zb_rec_hold_leave_apply — the changes without those left out (one jq, only
 # when one is); _ZB_REC_HOLD_LEFT keeps their lines for the stage's own lists.
+# What is owed is judged again on what is left (_ZB_REC_HOLD_STALE, #2800).
 zb_rec_hold_leave_apply() {
     [[ -n "${_ZB_REC_HOLD_LEFT:-}" ]] || return 0
+    _ZB_REC_HOLD_STALE=1
     _ZB_REC_HOLD_OPS="$(jq -c --arg b "$_ZB_REC_HOLD_LEFT " '[.[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)]' <<< "$_ZB_REC_HOLD_OPS")"
 }
 

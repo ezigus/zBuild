@@ -251,7 +251,7 @@ def fieldval($kn; $key; $val):
             + {after: {kind: $mine[$o.id].kind, text: (.ptext // $mine[$o.id].words), fields: $nf}}) end end)
 | .ans as $answered
 # An owed record no finding, the about of a new finding (zb_owes_said), is judged
-# again on what the stage keeps, marked @ among the due ones (ADR-077 §6, #2800).
+# again on what the stage keeps (holdout; after a leave-out, the take), marked @ among the due ones (ADR-077 §6, #2800).
 | (.ops | zb_owes_said) as $said
 | [($m.owes // [])[] | select(. as $o | ($answered[$o] | not) and $said[$o] and (isfinding($rules[$m.kinds[$o]]) | not))] as $byf
 | .probs += [($m.owes // [])[] | select(. as $o | $answered[$o] or ($byf | index([$o])) | not) | "\(.) is owed an answer and has none"]

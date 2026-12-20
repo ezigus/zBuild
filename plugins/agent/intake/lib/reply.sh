@@ -63,12 +63,14 @@ _ireq_view_v() {
     _o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg call "${5:-}" "$ZB_REC_JQ"'[.answers[]? | select(.state == "holds" and (.text | startswith("the repository: ") | not))] as $ans
         | [.records[]? | select((.kind == "requirement" and (.state == "open" or .state == "rejudge"))
                     or (rec_isfinding and rec_live))] as $c
+        # A requirement its check'"'"'s live finding is about has its status (#2800).
+        | ([$c[] | select(rec_isfinding and ((.fields.type // "") | IN("missing", "misread", "not-asked"))) | .fields.about | strings | splits(" +")]) as $fa
         | [($c | map(.id) | join(" ")),
            # F15: the check owes a status on each open requirement it has not
            # said holds on since its latest move (the holds of the repository check
            # are its own).
            ([$c[] | select(.state == "rejudge" or ($call == "write" and rec_isfinding and ((.fields.type // "") | IN("missing", "misread", "not-asked")))
-               or ($call == "check" and .kind == "requirement" and .state == "open"
+               or ($call == "check" and .kind == "requirement" and .state == "open" and (.id as $i | $fa | index([$i]) | not)
                    and (. as $r | any($ans[]; .id == $r.id and .after == ($r | rec_lastmove)) | not))) | .id] | join(" ")),
            ([.records[]? | select(.kind == "requirement" and .state == "removed")
              | "- \(.id) — \(rec_words) (removed: \([.history[] | select(.state == "removed")] | last | .why // ""))"] | join("\n"))]

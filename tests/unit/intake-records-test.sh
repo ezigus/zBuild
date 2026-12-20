@@ -11,7 +11,9 @@
 #              that intake's rules turn into a question about the issue's text is
 #              no status on the requirement, so the reply is refused naming it; a
 #              misread finding about it is its status (#2800, ADR-077 §6); a
-#              finding born closed, or another field naming it, is none
+#              finding born closed, or another field naming it, is none; one
+#              the hold leaves out is none; one it keeps from an earlier round
+#              still stands for it
 # IR9 [change] a records write that fails ends intake broken, saying why in
 #              the library's words (zb_rec_status_line); no list is left
 #              behind for later stages as if it were this one's
@@ -63,6 +65,7 @@ _ir11() {   # <name> <the check's reply> — intake run with that check reply
       source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
       _route_call_claude() {   # the model, at our innermost wrapper (ADR-012)
           if [[ "$2" == *"Your job: check the list"* ]]; then _ROUTE_RESPONSE="$_IR11_CHECK"
+          elif [[ "$2" == *"Your job: list"* && "$2" == *"RQMISR-1"* ]]; then _ROUTE_RESPONSE='RQMISR-1: wrong — the list keeps the issue'"'"'s words'
           elif [[ "$2" == *"Your job: list"* ]]; then _ROUTE_RESPONSE=$'RQFLAG: open — Add a flag.\nsource: HYTEXT-1:2\n\nRQCODE: open — Keep the exit code.\nsource: HYTEXT-1:2'
           else _ROUTE_RESPONSE='LOOP_COMPLETE'; fi; return 0; }
       _intake_write_requirements "$A" '{"title":"t","body":"Add a flag. Keep the exit code."}' "$(zb_test_issue_texts "$A" '{"title":"t","body":"Add a flag. Keep the exit code."}')"
@@ -72,8 +75,11 @@ _ir11 q $'RQFLAG-1: holds — the issue says so\n\nRQASK: open — the exit code
 assert_eq "[IR12] a finding intake's rules make a question about the issue's text is no status on the requirement: refused, naming it" "1|unusable|yes" \
     "$(cat "$TEST_TEMP_DIR/ir11q" 2>/dev/null)|$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir11q-why" 2>/dev/null && echo yes || echo no)"
 _ir11 m $'RQFLAG-1: holds — the issue says so\n\nRQMISR: open — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the exit code.'
-assert_eq "[IR12] a misread finding about it is its status: not refused for it" "no" \
+assert_eq "[IR12] a misread finding about it is its status, and still is in the next round, where the check stands by it" "no" \
     "$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir11m-why" 2>/dev/null && echo yes || echo no)"
+_ir11 l $'RQFLAG-1: holds — the issue says so\n\nRQMISR: open — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the process status zero.'
+assert_eq "[IR12] a finding the hold leaves out answers nothing: the take names the requirement" "1|yes" \
+    "$(cut -d'|' -f1 "$TEST_TEMP_DIR/ir11l" 2>/dev/null)|$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir11l-why" 2>/dev/null && echo yes || echo no)"
 _ir11 c $'RQFLAG-1: holds — the issue says so\n\nRQMISR: closed — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the exit code.'
 assert_eq "[IR12] a finding born closed is no status on it: refused, naming it" "1|unusable|yes" \
     "$(cat "$TEST_TEMP_DIR/ir11c" 2>/dev/null)|$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir11c-why" 2>/dev/null && echo yes || echo no)"
