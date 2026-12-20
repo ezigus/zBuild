@@ -157,11 +157,8 @@ _route_try_suffix() {
 # route_to_model <tier> <prompt> [--skip-precondition] [--model <id>]
 # Exit codes: 0=success, 1=recoverable, 2=fatal
 #
-# C6 precondition: most-recent event for the current (run_id, stage) must be
-# `redaction.applied` — scoped per-stage so concurrent parallel-group members
-# each enforce their own redaction (ADR-021 §1). See ARCHITECTURE.md §3 /
-# ADR-004. `--skip-precondition` requires operator override
-# (ZBUILD_SCOPE_OVERRIDE=1 + token file). ADR-054.
+# ADR-004 §1: the router redacts every prompt itself; `--skip-precondition`
+# requires the operator override (ZBUILD_SCOPE_OVERRIDE=1 + token file).
 route_to_model() {
     _ROUTE_LAST_BUDGET_EXHAUSTED=0   # #2187: set by the call path on a turn-budget hit
     declare -F _router_clear_budget_marker >/dev/null 2>&1 && _router_clear_budget_marker
@@ -186,11 +183,8 @@ route_to_model() {
         error "T0 (WASM) not implemented in Phase 0.5"; return 2
     fi
 
-    # ADR-004 (redaction by construction): ensure the prompt is redacted BEFORE
-    # the model call. If a plugin already redacted (its redaction.applied is the
-    # most-recent event for this run/stage) we proceed unchanged; otherwise the
-    # router redacts now and hands _route_call_claude the redacted text. On a
-    # fail-closed refusal (missing/empty manifest, no override) this returns 2.
+    # ADR-004 §1: the router redacts the prompt BEFORE the model call, every
+    # call, and hands _route_call_claude the redacted text; a refusal returns 2.
     # The model is looked up first: the provider it names decides how the
     # stage's persona reaches the model, which redaction must know (ADR-054).
     _route_lookup_model "$tier" "$model_override"          || return $?

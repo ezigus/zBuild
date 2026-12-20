@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # Tests: core/router/route.sh — redaction by construction (ADR-004).
-# The router redacts the prompt itself unless a plugin already did. C6 changes
-# from "refuse if not redacted" to "redact if not already redacted": a prompt
-# with no prior redaction.applied is now REDACTED (emitting redaction.applied
-# immediately before model.route), not refused. Since #2379 redaction takes out
+# The router redacts every prompt itself, every call (emitting redaction.applied
+# immediately before model.route), whatever was redacted before. Since #2379 redaction takes out
 # private paths only and needs no scope manifest: a missing manifest no longer
 # blocks the call.
 set -euo pipefail

@@ -289,9 +289,11 @@ zb_test_stage_of "$TGT/.zbuild/plugins/persona/pa-leaky/manifest.yaml"
 _reset_cap
 # Another part of the engine redacted something for this stage just before
 # (stage-stop-word.sh, a lens's own context pass): its event is the stage's last.
-jq -cn --arg rid "$ZBUILD_RUN_ID" '{ts:"2026-01-01T00:00:00Z", run_id:$rid, issue:0,
-    type:"redaction.applied", stage:"pa-agent", plugin:"", kind:"", data:{}, schema_version:1}' \
-    >> "$ZBUILD_EVENTS_JSONL"
+printf 'stop word\n' > "$TEST_TEMP_DIR/pa12-in"
+( export ZBUILD_CURRENT_STAGE=pa-agent
+  apply_scope_redaction "$TEST_TEMP_DIR/pa12-in" "$TEST_TEMP_DIR/pa12-out" "" "" 0 >/dev/null 2>&1 )
+assert_eq "[PA12] (setup) the stage's last event is a redaction.applied" "redaction.applied" \
+    "$(jq -r 'select(.stage == "pa-agent") | .type' "$ZBUILD_EVENTS_JSONL" | tail -n 1)" # sigpipe-ok: tail reads all
 _p12="$(stage_prompt_compose_parts "$(printf '## What you own\nOpen config/.env first.\n## What you judge against\nJUDGE\n## What you must not do\nLIMITS\n')")"
 ( export ZBUILD_PLUGIN_DIR="$PD" ZBUILD_STATE_DIR="$STATE" ZBUILD_CURRENT_STAGE=pa-agent \
          ZBUILD_PA_AGENT_PERSONA=pa-leaky

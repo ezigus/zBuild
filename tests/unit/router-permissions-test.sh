@@ -261,6 +261,25 @@ while IFS= read -r _r; do
     case "$_r" in "Edit(/$_S)"|"Edit(/$_S/**)"|"Edit(/$_S/*)"|"Edit(/$_S/artifacts"*|"Edit(/$_S/scratch)"|"Edit(/$_S/scratch/**)"|"Edit(/$_S/scratch/*)"|"Edit(/$_S/scratch/me"*) _pw2_open+="$_r " ;; esac
 done <<< "$_pw2_deny"
 assert_eq "[PW2] no rule covers the artifacts or the call's own scratch" "" "$_pw2_open"
+# PW3: what the engine writes later is denied before it exists — a signal file
+# (.abort.signal, .throttled.<stage>.signal), any engine file with a dot, the
+# saved copies, runtime itself (rm/mv of the folder), the cost ledger, and the
+# issue's other runs; runtime stays denied when scratch falls back to it.
+_S3="$TEST_TEMP_DIR/runs/pw3"; mkdir -p "$_S3/artifacts" "$_S3/scratch/me" "$_S3/runtime" "$TEST_TEMP_DIR/runs/older/runtime"
+_pw3() { ZBUILD_STATE_DIR="$_S3" ZBUILD_STAGE_SCRATCH="$1" ZBUILD_ARTIFACT_DIR="$_S3/artifacts" \
+    ZBUILD_COST_LEDGER="$TEST_TEMP_DIR/ledger.jsonl" \
+    bash -c 'source "$1"; source "$2"; _zbuild_build_permissions_settings >/dev/null 2>&1 \
+        && jq -r ".permissions.deny[]" "$_ZBUILD_PERMISSIONS_SETTINGS_FILE"' _ \
+    "$REPO_ROOT/scripts/lib/helpers.sh" "$REPO_ROOT/core/router/permissions.sh"; }
+_pw3_deny="$(_pw3 "$_S3/scratch/me" || true)"
+for _want in "Edit(/$_S3/.*)" "Edit(/$_S3/*.*)" "Edit(/$_S3/saved/**)" "Edit(/$_S3/saved)" \
+             "Edit(/$_S3/runtime)" "Edit(/$_S3/cycle-*/**)" "Edit(/$TEST_TEMP_DIR/ledger.jsonl)" \
+             "Edit(/$TEST_TEMP_DIR/runs/older/**)"; do
+    if grep -qxF -- "$_want" <<< "$_pw3_deny"; then assert_pass "[PW3] denied before it exists: ${_want#Edit(/}"
+    else assert_fail "[PW3] denied before it exists: ${_want#Edit(/}" "deny: $_pw3_deny"; fi
+done
+if grep -qxF -- "Edit(/$_S3/runtime/**)" <<< "$(_pw3 "$_S3/runtime")"; then assert_pass "[PW3] runtime stays denied when scratch falls back to it"
+else assert_fail "[PW3] runtime stays denied when scratch falls back to it"; fi
 
 cleanup_test_env
 print_test_results

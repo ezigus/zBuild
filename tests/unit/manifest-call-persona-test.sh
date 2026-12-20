@@ -175,6 +175,10 @@ assert_contains "[MP5b] ZBUILD_DESIGN_PERSONA naming no persona refuses the run"
 _lacks_rc0=1; [[ "$_out" == *"rc=0" ]] && _lacks_rc0=0
 assert_eq "[MP5b] ...with a non-zero rc" "1" "$_lacks_rc0"
 assert_contains "[MP5b] (guard) one naming a real persona is clean" "$(ZBUILD_DESIGN_PERSONA=architect _pf)" "rc=0"
+printf 'id: mp\nflow:\n  - test-author\n' > "$TEST_TEMP_DIR/tpl3.yaml"
+load_template "$TEST_TEMP_DIR/tpl3.yaml" >/dev/null 2>&1
+assert_contains "[MP5b] a stage with a '-' in its name: ZBUILD_TEST_AUTHOR_PERSONA is checked" \
+    "$(ZBUILD_TEST_AUTHOR_PERSONA=no-such-author _pf)" "no-such-author"
 
 # ─── MP6 ─────────────────────────────────────────────────────────────────────
 print_test_section "MP6: the shipped stage files name each call's persona"

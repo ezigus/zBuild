@@ -270,12 +270,10 @@ Engine validates: every key in `persisted` must be written via `core/state/atomi
 
 ### Redaction chokepoint
 
-`core/redaction/apply_scope_redaction(text, scope_manifest, allowlist, cycle_id)` is the single function any plugin uses to emit LLM-bound text. It:
-1. Refuses to emit if `scope_manifest` is unset (synthetic blocking finding).
-2. Strips paths outside scope (allowlist + path-token regex).
-3. Adds `<out-of-scope-context>` markers around stripped sections.
-4. Records redaction stats to the event bus.
-5. Idempotent — running twice produces identical output.
+`core/redaction/apply_scope_redaction` is the one function that prepares LLM-bound text (ADR-004). The router runs it on every prompt and persona, every call. It:
+1. Replaces each private path with `<private>`; no scope manifest is needed.
+2. Records redaction stats to the event bus (`redaction.applied`).
+3. Is idempotent — running twice produces identical output.
 
 No other entry point may emit LLM-bound text. This is enforced by code review + a test that greps for raw model invocations outside `core/redaction/`.
 

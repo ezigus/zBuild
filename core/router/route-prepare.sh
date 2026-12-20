@@ -55,11 +55,7 @@ _route_redact_prompt() {
 }
 
 # ─── _route_ensure_redaction <tier> <skip:bool> <prompt> ─────────────────────
-# ADR-004 (redaction by construction): the router redacts every prompt itself,
-# every call. Sets _ROUTE_REDACTED_PROMPT to the text the router should send.
-# Returns 0 to proceed, 2 to refuse (fail-closed): a configured-but-missing
-# manifest makes apply_scope_redaction emit redaction.refused, and a degenerate
-# environment (no run_id / no events log) cannot scope or emit reliably.
+# ADR-004 §1: every call is redacted here, whatever was redacted before; rc 2 refuses.
 _ROUTE_REDACTED_PROMPT=""
 _route_ensure_redaction() {
     local tier="$1" skip_precondition="$2" prompt="$3"
