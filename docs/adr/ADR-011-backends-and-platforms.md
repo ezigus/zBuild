@@ -26,7 +26,7 @@ Swapping a store or a tracker should not mean changing the engine, and a value t
 
 ## Enforced by
 
-- §1 → `tests/unit/core-memory-contract-test.sh`; `tests/unit/core-orch-contract-test.sh`; `tests/unit/core-cache-contract-test.sh`; `tests/integration/orch-backend-misconfigured-test.sh` [#1801/SPEC-2]; `tests/unit/orch-sequential-absent-guard-test.sh` [#1801/SPEC-3]
-- §2 → `tests/unit/orch-kill-uses-pg-kill-guard-test.sh` [#1801/SPEC-6]; `plugins/tool/cache-gh-actions/tests/cache-gh-actions-test.sh` [#2497]
+- §1 → `tests/unit/core-memory-contract-test.sh`; `tests/unit/core-orch-contract-test.sh`; `tests/unit/core-cache-contract-test.sh`; `tests/integration/orch-backend-misconfigured-test.sh` SPEC-2; `tests/unit/orch-sequential-absent-guard-test.sh` SPEC-3
+- §2 → `tests/unit/orch-kill-uses-pg-kill-guard-test.sh` SPEC-6; `plugins/tool/cache-gh-actions/tests/cache-gh-actions-test.sh`
 - §3 → `tests/integration/strategy-platform-env-test.sh`; `tests/unit/map-strategy-test.sh` SPEC-5; `tests/unit/zbuild-platform-host-guard-test.sh`; `tests/unit/detect-platforms-signals-test.sh`; `tests/unit/core-detect-platforms-a-test.sh`; `tests/unit/core-detect-platforms-b-test.sh`
 - §4 → `tests/unit/platform-probe-test.sh` DSPRB-1, DSPRB-3; `tests/unit/lint-bare-timeout-test.sh` L1; `tests/unit/timeout-cmd-test.sh`

@@ -51,6 +51,6 @@ Keying a tree by run while its branch is keyed by issue makes two runs fight ove
 - §2 → `tests/unit/worktree-location-test.sh`; `tests/integration/run-branch-reclaim-test.sh`; `tests/integration/engine-run-branch-test.sh`; `tests/unit/run-branch-setup-test.sh`; `tests/integration/write-boundary-ownership-test.sh`; `tests/unit/worktree-sparse-legacy-test.sh`; `tests/unit/worktree-sparse-hardening-test.sh`; `tests/integration/worktree-ownership-test.sh`
 - §3 → `tests/unit/prior-work-reuse-contract-test.sh`
 - §4 → `tests/unit/issue-lock-test.sh`; `tests/integration/claim-refusal-test.sh` [F2]
-- §5 → `tests/unit/run-cap-test.sh` [#1932/SPEC-1], [#1932/SPEC-2], [#1932/SPEC-3], [#1932/SPEC-4], [#1932/SPEC-5], [#1932/SPEC-6]; `tests/integration/run-cap-runner-test.sh`
+- §5 → `tests/unit/run-cap-test.sh` SPEC-1, SPEC-2, SPEC-3, SPEC-4, SPEC-5, SPEC-6; `tests/integration/run-cap-runner-test.sh`
 - §6 → `tests/integration/state-collision-guard-test.sh`; `tests/unit/scripts-lib-atomic-replace-test.sh`; `tests/integration/state-corruption-failclosed-b-test.sh`
 - §7 → `tests/unit/cleanup-state-dirs-reclaim-test.sh`; `tests/integration/cleanup-ephemeral-events-test.sh`; `tests/unit/cleanup-new-reclaimers-test.sh`; `tests/unit/cleanup-worktrees-test.sh`; `tests/unit/cleanup-forgotten-trees-test.sh`

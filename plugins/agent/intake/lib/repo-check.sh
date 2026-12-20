@@ -63,8 +63,8 @@ quote: <file> | <the line that shows it>
   or replaced, so it cannot be built as written.
 
 Verify each ADR, and each § of one, that the issue cites against that ADR as it
-stands. When a citation does not match it — the ADR, the section or the
-amendment is not there, or it says something else — write a question for the
+stands. When a citation does not match it — the ADR or the section is not
+there, or it says something else — write a question for the
 person reviewing, its code made as above:
 RQCODE: open — <what the issue cites>; <what the ADR holds instead>; ASSUMED: <the reading you act on>
 type: question
@@ -78,8 +78,7 @@ ${_rf}
 ISSUE — what was asked for, in the requester's own words.
 $what
 THE REPOSITORY — $start. Read it yourself: its code, its tests, its ADRs
-(docs/adr/, each with its amendments; a later amendment overrides an earlier
-statement), and its history (git log). Read the ADRs the issue cites, and the
+(docs/adr/, each stating what holds today), and its history (git log). Read the ADRs the issue cites, and the
 ones about the code it names. An issue written long ago may name files or
 behaviour that later changes removed: look for them, and when they are gone,
 find out with git log what removed or replaced them.
