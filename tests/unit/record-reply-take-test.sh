@@ -193,8 +193,8 @@ _ask16() { printf 'ask\n' >> "$T/asks16"; printf '%s\n' "$1" > "$T/p16-prompt.$(
     printf '%s\n' "BUDROP: open — dropped by the hook" "" "BUKEEP: open — kept"; }
 _hold16() { _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""
     if [[ ! -s "$T/held16" ]]; then : > "$T/held16"; printf x > "$T/held16"
-        _ZB_REC_HOLD_OPS="$(jq -c '[.[1] | .kind = "nokind"]' <<< "$1")"
-    else _ZB_REC_HOLD_OPS="$(jq -c '[.[1]]' <<< "$1")"; fi; }
+        _ZB_REC_HOLD_OPS="$(jq -c '[.[] | select(.code == "BUKEEP") | .kind = "nokind"]' <<< "$1")"
+    else _ZB_REC_HOLD_OPS="$(jq -c '[.[] | select(.code == "BUKEEP")]' <<< "$1")"; fi; }
 zb_rec_reply_take "$_B16" "$_m9" "$ST" _ask16 "p16" _hold16 > /dev/null 2>&1; _rc=$?
 assert_eq "[P16] asked again naming the refused change's own line" "0|yes|no" \
     "$_rc|$(_yes grep -qE '^line 3: ' "$T/p16-prompt.2")|$(_yes grep -qE '^line 1: ' "$T/p16-prompt.2")"
@@ -244,6 +244,12 @@ _ask17m() { printf '%s\n' "$_f1: fixed — done" "" "$_c1: done — moved" "noke
 _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17m "p17" > /dev/null 2>&1; _rc=$?
 assert_eq "[P17] records with a bad line under them are left out whole, with notes; the rest passes" "0|open|0|yes" \
     "$_rc|$(jq -r --arg c "$_c1" '.records[] | select(.id == $c) | .state' "$_B17")|$(jq '[.records[] | select(.id | startswith("BUBAD"))] | length' "$_B17")|$(_yes grep -qF 'line 7: a change has no field nokey' <<< "$_ZB_REC_TAKE_NOTES")"
+# More than 20 problems: the reader names the first 20; the rest are found
+# when what is kept is read again (red-team review).
+_ask17x() { printf '%s\n' "$_f1: fixed — done"; for _i in $(seq 1 22); do printf '\nBUX%02d: open — x\nnokey: y\n' "$_i"; done; }
+_r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17x "p17" > /dev/null 2>&1; _rc=$?
+assert_eq "[P17] a reply with more than 20 bad records keeps what reads" "0|fixed|0" \
+    "$_rc|$(jq -r '.answers[-1].state' "$_B17")|$(jq '[.records[] | select(.id | startswith("BUX"))] | length' "$_B17")"
 _ask17n() { printf '%s\n' "BUNOPE: shut — no such state"; }
 _B17n="$T/records-b17n.json"; cp "$BU" "$_B17n"; _before="$(cat "$_B17n")"
 zb_rec_reply_take "$_B17n" "$_m9" "$ST" _ask17n "p17" > /dev/null 2>&1; _rc=$?

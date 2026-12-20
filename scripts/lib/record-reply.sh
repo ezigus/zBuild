@@ -35,10 +35,6 @@ source "${BASH_SOURCE[0]%/*}/record-file.sh"
 declare -F stage_prompt_reask >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-prompt.sh"
 
 _ZB_REC_REPLY_JQ='
-# One pass, no backtracking: a regex trim tries again from every blank inside
-# the text, which costs the square of a long run of blanks.
-def ws: explode as $c | [$c | to_entries[] | select(.value != 32 and .value != 9 and .value != 13) | .key] as $k
-  | if ($k | length) == 0 then "" else $c[$k[0]:$k[-1] + 1] | implode end;
 def typed($t; $v):
   if $t == "string" then {v: $v}
   elif $t == "boolean" then (if $v == "true" then {v: true} elif $v == "false" then {v: false} else null end)
@@ -96,10 +92,10 @@ def fieldval($kn; $key; $val):
       elif . == 11 or . == 12 or . == 133 or . == 8232 or . == 8233 then 10 else . end] | implode | split("\n") | to_entries) as $lines
 | reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null, ans: {}, skip: false, given: {}, lf: {}};
     ($e.key + 1) as $k | ($e.value | ws) as $l
-    | ([$l | capture("^(?<code>[A-Z]{2}[A-Z][A-Z0-9]{2,3})(-(?<n>[0-9]+))?:\\s*(?<state>[a-z]+(-[a-z]+)*)\\s*((—|–|--?)\\s*(?<text>.*))?$")?][0]) as $h0
+    | ($l | zb_rec_h0) as $h0
     # A record line starts with an id, or with a code of the stage'"'"'s own prefix.
     | (if $h0 != null and ($h0.n != null or $h0.code[0:2] == $S.prefix) then $h0 else null end) as $hdr
-    | (($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+:")) or (($l | startswith($S.prefix)) and ($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?:")))) as $reclike
+    | ($l | zb_rec_reclike($S.prefix)) as $reclike
     # The outcome: no record line is ever folded into the item above and lost.
     # So a line is a record line, a field line, or text that carries on, which
     # starts with "| " (as the prompt draws it, §9): any other line is a problem.
@@ -365,7 +361,15 @@ _ZB_REC_HOLD_X=()
 # new record of its points at — a field (or list item) that is a record id whole,
 # as a finding's about, a change's step, a SPEC's requirements; never an id
 # inside a text (red-team review on D-1), nor a question's or a note's.
-_ZB_REC_OWED_JQ='def zb_owed_line: "\(.) is owed your status: \(.): holds — <why it holds>, or a finding of yours about it";
+_ZB_REC_OWED_JQ='# One pass, no backtracking: a regex trim tries again from every blank inside
+# the text, which costs the square of a long run of blanks.
+def ws: explode as $c | [$c | to_entries[] | select(.value != 32 and .value != 9 and .value != 13) | .key] as $k
+  | if ($k | length) == 0 then "" else $c[$k[0]:$k[-1] + 1] | implode end;
+# What starts a record line, for the reader and for the take that leaves a record out.
+def zb_rec_h0: [capture("^(?<code>[A-Z]{2}[A-Z][A-Z0-9]{2,3})(-(?<n>[0-9]+))?:\\s*(?<state>[a-z]+(-[a-z]+)*)\\s*((—|–|--?)\\s*(?<text>.*))?$")?][0];
+def zb_rec_reclike($p): test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+:") or (startswith($p) and test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?:"));
+def zb_rec_start($p): ws | (zb_rec_h0 as $h | $h != null and ($h.n != null or $h.code[0:2] == $p)) or zb_rec_reclike($p);
+def zb_owed_line: "\(.) is owed your status: \(.): holds — <why it holds>, or a finding of yours about it";
 def zb_owed_ids: [.[] | objects | select(((.type // "finding") | IN("question", "note")) | not) | ((.about | strings | splits(" +")), .[])
     | (strings, (arrays | .[] | strings)) | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$"))] | map({key: ., value: true}) | from_entries;
 def zb_owed_said: ([.[] | select(.op == "new") | .fields] | zb_owed_ids) + ([.[] | select(.op == "answer") | {key: .id, value: true}] | from_entries);'
@@ -385,7 +389,7 @@ _zb_rec_hold_split() {
     _ZB_REC_HOLD_X=("${_f[@]:3}")
 }
 zb_rec_reply_take() {
-    local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _left _held _out _try _n _by _keep="" _keep_soft="" _keep_by="" _keep_x=() _keep_r="[]" _keep_u=""
+    local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _left _held _txt _pass _out _try _n _by _keep="" _keep_soft="" _keep_by="" _keep_x=() _keep_r="[]" _keep_u=""
     _p="$_prompt"; _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""; _ZB_REC_LIB_RC=0; _ZB_REC_TAKE_NOTES=""; _ZB_REC_TAKE_OPS="[]"; _ZB_REC_TAKE_REPLY=""; _ZB_REC_TAKE_ASK_RC=0; _ZB_REC_TAKE_WHY=""
     # What the model cannot fix is said before it is asked: rc 3. A file that
     # cannot be used keeps the library's rc 2 for the status line. With no
@@ -401,65 +405,71 @@ zb_rec_reply_take() {
         # A signal that landed during the call ends the take: its stage is
         # stopping, so the model is asked no more and nothing is written (#2679).
         [[ "${_ZB_SIGNAL_FIRED:-0}" == 1 ]] && { _ZB_REC_TAKE_ASK_RC=130; _zb_rec_take_fail "a signal stopped the stage during the model call"; return 4; }
-        _ZB_REC_TAKE_REPLY="$_reply"; _soft=""
-        zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" "$_reply"; _n=$?
-        _by="$_ZB_REC_REPLY_BY"
-        (( _n == 2 )) && { _zb_rec_take_fail "$_probs; the model is not asked again"; return 3; }
-        # A problem on a line costs only the record it is on (#2798): that one
-        # is left out, said as a soft problem; a reply with nothing left is unusable.
-        _left=""; _held=""; [[ -z "$_hold" ]] && _held=1
-        if (( _n == 1 )); then
-            _zb_rec_take_leave "$_reply" "$_msg" || { _zb_rec_take_fail "the reply's problems could not be read"; return 3; }
-            [[ -n "$_left" && "$_ops" == "[]" ]] && { _probs="$_left${_probs:+$'\n'$_probs}"; _left=""; }
-            [[ -z "$_probs" ]] && _n=0
-        fi
-        _soft="$_left"
-        # The last reply is held even with a status owed: what read is written.
-        if [[ -n "$_hold" ]] && { (( _n == 0 )) || [[ $_try -eq 2 && "$_ops" != "[]" ]]; }; then
-            _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_STALE="" _ZB_REC_HOLD_LEFT=""
-            _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""
-            ZB_REC_DUE="$_ZB_REC_REPLY_DUE" "$_hold" "$_ops" || { _zb_rec_take_fail "the stage could not hold the reply to its rules: ${_ZB_REC_HOLD_WHY:-it cannot read its own records}"; return 3; }
-            _ops="$_ZB_REC_HOLD_OPS"; _zb_rec_lines_union _probs "$_ZB_REC_HOLD_HARD"; _held=1
-            _soft+="${_soft:+${_ZB_REC_HOLD_SOFT:+$'\n'}}$_ZB_REC_HOLD_SOFT"
-            [[ -n "$_probs" ]] && _n=1
-        fi
-        # The owed statuses, checked here only when no hold checked them on
-        # the ops it kept: a hold that changed its ops after its holdout says
-        # so (_ZB_REC_HOLD_STALE); with no hold, when the reader left them.
-        if (( _n == 0 )) && [[ -n "$_ZB_REC_REPLY_DUE" ]] \
-            && { [[ -n "$_hold" && -n "${_ZB_REC_HOLD_STALE:-}" ]] || [[ -z "$_hold" && -n "$_ZB_REC_REPLY_DEFER" ]]; }; then
-            _probs="$(jq -r --arg due "$_ZB_REC_REPLY_DUE" "$_ZB_REC_OWED_JQ"'
-                zb_owed_said as $f
-                | $due | splits(" +") | select(. != "" and ($f[.] | not)) | zb_owed_line' <<< "$_ops")" \
-                || { _zb_rec_take_fail "the owed statuses could not be read off the reply"; return 3; }
-            [[ -n "$_probs" ]] && _n=1
-        fi
-        if (( _n == 0 )) && [[ -n "$_soft" && $_try -eq 1 ]]; then
-            # Kept, should the reply asked again be worse (#2679 C7).
-            _keep="$_ops" _keep_soft="$_soft" _keep_by="$_by" _keep_x=("${_ZB_REC_HOLD_X[@]}") _keep_r="$_ZB_REC_HOLD_RAISED" _keep_u="$_ZB_REC_HOLD_UNSAID"
-            _n=1; _probs="$_soft"
-        elif (( _n == 0 )); then
-            [[ -n "$_soft" ]] && _ZB_REC_TAKE_NOTES+="$_soft"$'\n'
-            _ZB_REC_TAKE_OPS="$_ops"
-            [[ "$_ops" == "[]" ]] && return 0
-            # The ids go out as they come; the file's message is the library's
-            # own (_ZB_REC_ERR): no subshell to read it (ADR-065).
-            _ZB_REC_ERR=""
-            if zb_rec_apply "$_file" "$_by" "$_ops" 2>/dev/null; then
-                return 0
-            else _ZB_REC_LIB_RC=$?; fi
-            _ZB_REC_TAKE_OPS="[]"
-            _out="$_ZB_REC_ERR"
-            if [[ "$_out" =~ ^change\ ([0-9]+):\ (.*)$ ]]; then
-                _ZB_REC_LIB_RC=0
-                # The change's own line: a hook may have dropped changes before it.
-                _probs="$(jq -r --argjson n "${BASH_REMATCH[1]}" '.[$n - 1].line // "?"' <<< "$_ops" 2>/dev/null)"
-                _probs="line ${_probs:-?}: ${BASH_REMATCH[2]}"
-                (( ${#_probs} > 200 )) && _probs="${_probs:0:199}…"
-            else
-                _zb_rec_take_fail "the records file refused the write for its own reasons: $_out"; return 3
+        _ZB_REC_TAKE_REPLY="$_reply"; _soft=""; _left=""; _txt="$_reply"; _pass=0
+        # A problem on a line costs only the record it is on (#2798): its lines
+        # are blanked and the rest read again, so all that is owed is judged on
+        # what is kept; a refused write does the same. Bounded: each pass blanks
+        # at least one more line.
+        while (( ++_pass <= 25 )); do
+            zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" "$_txt"; _n=$?
+            _by="$_ZB_REC_REPLY_BY"
+            (( _n == 2 )) && { _zb_rec_take_fail "$_probs; the model is not asked again"; return 3; }
+            if (( _n == 1 )) && [[ "$_probs" == *"line "[0-9]* ]]; then
+                _zb_rec_take_blank "$_txt" "$_probs" "$_st" || { _zb_rec_take_fail "the reply's problems could not be read"; return 3; }
+                [[ "$_ZB_BLANK_TEXT" != "$_txt" ]] && { _zb_rec_lines_union _left "$_ZB_BLANK_LEFT"; _txt="$_ZB_BLANK_TEXT"; continue; }
             fi
-        fi
+            _soft="$_left"; _held=""; [[ -z "$_hold" ]] && _held=1
+            # The last reply is held even with a status owed: what read is written.
+            if [[ -n "$_hold" ]] && { (( _n == 0 )) || [[ $_try -eq 2 && "$_ops" != "[]" ]]; }; then
+                _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_STALE="" _ZB_REC_HOLD_LEFT=""
+                _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""
+                ZB_REC_DUE="$_ZB_REC_REPLY_DUE" "$_hold" "$_ops" || { _zb_rec_take_fail "the stage could not hold the reply to its rules: ${_ZB_REC_HOLD_WHY:-it cannot read its own records}"; return 3; }
+                _ops="$_ZB_REC_HOLD_OPS"; _zb_rec_lines_union _probs "$_ZB_REC_HOLD_HARD"; _held=1
+                _soft+="${_soft:+${_ZB_REC_HOLD_SOFT:+$'\n'}}$_ZB_REC_HOLD_SOFT"
+                [[ -n "$_probs" ]] && _n=1
+            fi
+            # The owed statuses, checked here only when no hold checked them on
+            # the ops it kept: a hold that changed its ops after its holdout says
+            # so (_ZB_REC_HOLD_STALE); with no hold, when the reader left them.
+            if (( _n == 0 )) && [[ -n "$_ZB_REC_REPLY_DUE" ]] \
+                && { [[ -n "$_hold" && -n "${_ZB_REC_HOLD_STALE:-}" ]] || [[ -z "$_hold" && -n "$_ZB_REC_REPLY_DEFER" ]]; }; then
+                _probs="$(jq -r --arg due "$_ZB_REC_REPLY_DUE" "$_ZB_REC_OWED_JQ"'
+                    zb_owed_said as $f
+                    | $due | splits(" +") | select(. != "" and ($f[.] | not)) | zb_owed_line' <<< "$_ops")" \
+                    || { _zb_rec_take_fail "the owed statuses could not be read off the reply"; return 3; }
+                [[ -n "$_probs" ]] && _n=1
+            fi
+            if (( _n == 0 )) && [[ -n "$_soft" && $_try -eq 1 ]]; then
+                # Kept, should the reply asked again be worse (#2679 C7).
+                _keep="$_ops" _keep_soft="$_soft" _keep_by="$_by" _keep_x=("${_ZB_REC_HOLD_X[@]}") _keep_r="$_ZB_REC_HOLD_RAISED" _keep_u="$_ZB_REC_HOLD_UNSAID"
+                _n=1; _probs="$_soft"
+            elif (( _n == 0 )); then
+                [[ -n "$_soft" ]] && _ZB_REC_TAKE_NOTES+="$_soft"$'\n'
+                _ZB_REC_TAKE_OPS="$_ops"
+                [[ "$_ops" == "[]" ]] && return 0
+                # The ids go out as they come; the file's message is the library's
+                # own (_ZB_REC_ERR): no subshell to read it (ADR-065).
+                _ZB_REC_ERR=""
+                if zb_rec_apply "$_file" "$_by" "$_ops" 2>/dev/null; then
+                    return 0
+                else _ZB_REC_LIB_RC=$?; fi
+                _ZB_REC_TAKE_OPS="[]"
+                _out="$_ZB_REC_ERR"
+                if [[ "$_out" =~ ^change\ ([0-9]+):\ (.*)$ ]]; then
+                    _ZB_REC_LIB_RC=0
+                    # The change's own line: a hook may have dropped changes before it.
+                    _probs="$(jq -r --argjson n "${BASH_REMATCH[1]}" '.[$n - 1].line // "?"' <<< "$_ops" 2>/dev/null)"
+                    _probs="line ${_probs:-?}: ${BASH_REMATCH[2]}"
+                    (( ${#_probs} > 200 )) && _probs="${_probs:0:199}…"
+                    _n=1
+                    _zb_rec_take_blank "$_txt" "$_probs" "$_st" || { _zb_rec_take_fail "the reply's problems could not be read"; return 3; }
+                    [[ "$_ZB_BLANK_TEXT" != "$_txt" ]] && { _zb_rec_lines_union _left "$_ZB_BLANK_LEFT"; _txt="$_ZB_BLANK_TEXT"; continue; }
+                else
+                    _zb_rec_take_fail "the records file refused the write for its own reasons: $_out"; return 3
+                fi
+            fi
+            break
+        done
         (( _try == 2 )) && break
         # The lines left out are named too, beside a status still owed.
         _zb_rec_lines_union _probs "$_soft"
@@ -477,16 +487,7 @@ zb_rec_reply_take() {
         _ZB_REC_LIB_RC=$?; _ZB_REC_TAKE_OPS="[]"
         _zb_rec_take_fail "the records file refused the write for its own reasons: $_ZB_REC_ERR"; return 3
     fi
-    # Still owed after the one re-ask: what read, held to the stage's rules,
-    # is written first, so the stage's next try starts from it (#2798).
-    local _all="${_soft:+$_soft$'\n'}$_probs" _kept=""
-    if [[ -n "$_held" && "$_ops" != "[]" ]] && _zb_rec_only_owed "$_probs"; then
-        _ZB_REC_ERR=""
-        if zb_rec_apply "$_file" "$_by" "$_ops" 2>/dev/null; then
-            _ZB_REC_TAKE_OPS="$_ops"; _kept="; the records that read were written"
-        else _ZB_REC_LIB_RC=$?; _kept="; what read could not be written either: $_ZB_REC_ERR"; fi
-    fi
-    _zb_rec_take_fail "unusable: ${_all//$'\n'/; }$_kept"
+    _zb_rec_take_unusable "$_file" "$_by" "$_ops" "$_held" "$_probs" "$_soft"
     return 2
 }
 

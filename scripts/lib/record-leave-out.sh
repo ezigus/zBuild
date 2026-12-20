@@ -7,7 +7,7 @@
 # wrong, the rest is written and the why becomes a note (_ZB_REC_TAKE_NOTES).
 # What the item was about stays unjudged, so it is still owed: it never passes.
 # The reader's own problems on a line follow the same rule (#2798): the take
-# leaves that record out (_zb_rec_take_leave) and keeps the rest.
+# blanks that record out (_zb_rec_take_blank), reads the rest again and keeps it.
 
 # zb_rec_hold_leave <line> <why> — leave the change on <line> out; no process.
 zb_rec_hold_leave() {
@@ -22,45 +22,29 @@ zb_rec_hold_leave_apply() {
     _ZB_REC_HOLD_OPS="$(jq -c --arg b "$_ZB_REC_HOLD_LEFT " '[.[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)]' <<< "$_ZB_REC_HOLD_OPS")"
 }
 
-# _zb_rec_take_leave <reply> <message> — splits the take's _probs: a problem
-# on a line goes to _left, and every change of the record it is on (the item
-# from its record line to a blank line or the next record line; a bad record
-# line is its own) leaves _ops. What a left-out item said is owed again: an
-# answer the message owes, or a status it is due, that the kept changes do
-# not give goes back to _probs, and the due ones to _ZB_REC_REPLY_DUE. One jq.
-_zb_rec_take_leave() {
-    local _r _f=()
-    _r="$(jq -n -r --argjson ops "$_ops" --arg probs "$_probs" --arg reply "$1" --arg mraw "$2" --arg defer "${_ZB_REC_REPLY_DEFER:-}" \
-        "$_ZB_REC_OWED_JQ"'
-        ($mraw | fromjson) as $m
-        | ($reply | gsub("\r\n"; "\n") | gsub("[\r\u000b\u000c\u0085  ]"; "\n") | split("\n")) as $L
-        | def blank($k): ($L[$k - 1] // "") | test("^\\s*$");
-          def isrec($k): ($L[$k - 1] // "") | test("^\\s*[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?\\s*:");
+# _zb_rec_take_blank <text> <problems> <stage-json> — the text with each
+# record a problem names on a line blanked: the item from its record line (the
+# reader's own rule, zb_rec_start) to a blank line or the next record line; a
+# line in no record, itself alone. Sets _ZB_BLANK_TEXT and _ZB_BLANK_LEFT (the
+# problems on a line). The take reads the blanked text again, so what is owed
+# is judged on what is kept (#2798). Line numbers do not move. One jq.
+_ZB_BLANK_TEXT="" _ZB_BLANK_LEFT=""
+_zb_rec_take_blank() {
+    local _r
+    _r="$(jq -n -r --arg t "$1" --arg probs "$2" --arg st "$3" "$_ZB_REC_OWED_JQ"'
+        ($st | fromjson | .prefix) as $p
+        | ($t | gsub("\r\n"; "\n") | gsub("[\r\u000b\u000c\u0085  ]"; "\n") | split("\n")) as $L
+        | def blank($k): ($L[$k - 1] // "") | ws == "";
+          def isrec($k): ($L[$k - 1] // "") | zb_rec_start($p);
           def itemend($s): first((range($s + 1; ($L | length) + 1) | select(blank(.) or isrec(.)) | . - 1), ($L | length));
-        ($probs | split("\n") | map(select(. != ""))) as $P
-        | [$P[] | capture("^line (?<n>[0-9]+): ")? | .n | tonumber] as $pl
-        | ([$pl[] as $n | first((range($n; 0; -1) as $k | if isrec($k) then $k elif blank($k) then -1 else empty end), -1)]
-            | map(select(. > 0)) | unique) as $starts
-        | [$starts[] | [., itemend(.)]] as $spans
-        | ($ops | map(.line as $l | select(any($spans[]; .[0] <= $l and $l <= .[1])))) as $gone
-        | ($ops | map(.line as $l | select(any($spans[]; .[0] <= $l and $l <= .[1]) | not))) as $kept
-        | ([$starts[] | $L[. - 1] | capture("^\\s*(?<id>[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15})")? | .id]
-            + [$gone[] | .id | strings] + ($gone | zb_owed_said | keys)) as $lostl
-        | ($lostl | map({key: ., value: true}) | from_entries) as $lost
-        | ([$kept[] | .id | strings] | map({key: ., value: true}) | from_entries) as $ans
-        | ($kept | zb_owed_said) as $said
-        | [($m.owes // [])[] | select($lost[.] and ($ans[.] | not))] as $owes
-        | [($m.due // [])[] | select($lost[.] and (($ans[.] or $said[.]) | not))] as $due
-        | [($kept | tojson),
-           ($P | map(select(test("^line [0-9]+: "))) | join("\n")),
-           (($P | map(select(test("^line [0-9]+: ") | not))) + [$owes[] | "\(.) is owed an answer and has none"]
-             + (if $defer == "" then [$due[] | zb_owed_line] else [] end) | join("\n")),
-           ($due | join(" "))]
+        ($probs | split("\n") | map(select(test("^line [0-9]+: ")))) as $P
+        | [$P[] | capture("^line (?<n>[0-9]+): ") | .n | tonumber | select(. >= 1 and . <= ($L | length))] as $pl
+        | [$pl[] as $n | (first(range($n; 0; -1) as $k | if isrec($k) then $k elif blank($k) then -1 else empty end) // -1) as $s
+            | if $s > 0 then [$s, itemend($s)] else [$n, $n] end] as $spans
+        | [($L | to_entries | map(.key + 1 as $k | if any($spans[]; .[0] <= $k and $k <= .[1]) then "" else .value end) | join("\n")),
+           ($P | join("\n"))]
         | map(gsub("\u001e"; " ")) | join("\u001e")')" || return 1
-    while [[ "$_r" == *$'\x1e'* ]]; do _f+=("${_r%%$'\x1e'*}"); _r="${_r#*$'\x1e'}"; done; _f+=("$_r")
-    _ops="${_f[0]:-[]}" _left="${_f[1]:-}" _probs="${_f[2]:-}"
-    [[ -n "${_f[3]:-}" ]] && _ZB_REC_REPLY_DUE+="${_ZB_REC_REPLY_DUE:+ }${_f[3]}"
-    return 0
+    _ZB_BLANK_TEXT="${_r%%$'\x1e'*}" _ZB_BLANK_LEFT="${_r#*$'\x1e'}"
 }
 
 # _zb_rec_lines_union <var> <lines> — adds to <var> each line it lacks, in
@@ -83,4 +67,19 @@ _zb_rec_only_owed() {
         _any=1
     done <<< "$1"
     [[ -n "$_any" ]]
+}
+
+# _zb_rec_take_unusable <file> <by> <ops> <held> <problems> <left> — the take's
+# end when still wrong after the one re-ask. With only a status still owed,
+# what read, held to the stage's rules (<held> set), is written first, so the
+# stage's next try starts from it (#2798); then the failure, naming all.
+_zb_rec_take_unusable() {
+    local _all="${6:+$6$'\n'}$5" _kept=""
+    if [[ -n "$4" && "$3" != "[]" ]] && _zb_rec_only_owed "$5"; then
+        _ZB_REC_ERR=""
+        if zb_rec_apply "$1" "$2" "$3" 2>/dev/null; then
+            _ZB_REC_TAKE_OPS="$3"; _kept="; the records that read were written"
+        else _ZB_REC_LIB_RC=$?; _kept="; what read could not be written either: $_ZB_REC_ERR"; fi
+    fi
+    _zb_rec_take_fail "unusable: ${_all//$'\n'/; }$_kept"
 }
