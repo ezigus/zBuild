@@ -214,6 +214,10 @@ _ask17f() { printf '%s\n' "BUGOOD: open — a change that reads" "" "BUBAD: open
 _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17f "p17" > /dev/null 2> "$T/p17f.err"; _rc=$?
 assert_eq "[P17] a status still owed: rc 2, named; the record that read is written, the one with a bad field is not" "2|yes|1|0" \
     "$_rc|$(_yes grep -qF "$_f1 is owed an answer and has none" "$T/p17f.err")|$(jq '[.records[] | select(.id | startswith("BUGOOD"))] | length' "$_B17")|$(jq '[.records[] | select(.id | startswith("BUBAD"))] | length' "$_B17")"
+_ask17p() { printf '%s\n' "$1" > "$T/p17p-prompt"; _ask17f; }
+_r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17p "p17" > /dev/null 2>&1
+assert_eq "[P17] ...the second ask names the bad line as well as the status owed" "yes|yes" \
+    "$(_yes grep -qF "line 4: a change has no field nokey" "$T/p17p-prompt")|$(_yes grep -qF "$_f1 is owed an answer and has none" "$T/p17p-prompt")"
 _hold17() { _ZB_REC_HOLD_OPS="$(jq -c 'map(if .op == "new" then .fields = {files: ["held.sh"]} else . end)' <<< "$1")"; _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""; }
 _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17f "p17" _hold17 > /dev/null 2>&1; _rc=$?
 assert_eq "[P17] ...what is written then is held to the stage's rules first" "2|held.sh" \
@@ -221,6 +225,25 @@ assert_eq "[P17] ...what is written then is held to the stage's rules first" "2|
 _ask17h() { printf '%s\n' "$_f1: fixed — done" "" "BUGOOD: open — a change too short"; }
 _r17; _before="$(cat "$_B17")"; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17h "p17" _hold9 > /dev/null 2>&1; _rc=$?
 assert_eq "[P17] a problem the stage's own rules raise still writes nothing" "2|same" "$_rc|$([[ "$(cat "$_B17")" == "$_before" ]] && echo same || echo changed)"
+# A left-out line never pays what it owed (red-team review): an owed answer on
+# a bad line, or with a bad line under it, is still owed.
+_ask17o() { printf '%s\n' "$_f1: bogus — not a state it takes" "" "BUGOOD: open — a change that reads"; }
+_r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17o "p17" > /dev/null 2> "$T/p17o.err"; _rc=$?
+assert_eq "[P17] an owed answer on a bad line is still owed: rc 2, named" "2|yes" "$_rc|$(_yes grep -qF "$_f1 is owed an answer and has none" "$T/p17o.err")"
+_ask17u() { printf '%s\n' "$_f1: fixed — done" "nokey: x" "" "BUGOOD: open — a change that reads"; }
+_r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17u "p17" > /dev/null 2> "$T/p17u.err"; _rc=$?
+assert_eq "[P17] ...and so is one with a bad line under it" "2|yes" "$_rc|$(_yes grep -qF "$_f1 is owed an answer and has none" "$T/p17u.err")"
+# A bad record line starts its own item: the record above it is not blamed.
+_ask17a() { printf '%s\n' "BUGOOD: open — a change that reads" "${_f1}:2 holds — a line, not an id" "" "$_f1: fixed — done"; }
+_r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17a "p17" > /dev/null 2>&1; _rc=$?
+assert_eq "[P17] a bad record line right under a good one leaves out only itself" "0|1" \
+    "$_rc|$(jq '[.records[] | select(.id | startswith("BUGOOD"))] | length' "$_B17")"
+# The whole record goes, not only the bad line's change: a move with a bad
+# field under it is left out, and the take passes with the rest (correctness review).
+_ask17m() { printf '%s\n' "$_f1: fixed — done" "" "$_c1: done — moved" "nokey: x" "" "BUBAD: open — a change with a bad field" "nokey: y"; }
+_r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17m "p17" > /dev/null 2>&1; _rc=$?
+assert_eq "[P17] records with a bad line under them are left out whole, with notes; the rest passes" "0|open|0|yes" \
+    "$_rc|$(jq -r --arg c "$_c1" '.records[] | select(.id == $c) | .state' "$_B17")|$(jq '[.records[] | select(.id | startswith("BUBAD"))] | length' "$_B17")|$(_yes grep -qF 'line 7: a change has no field nokey' <<< "$_ZB_REC_TAKE_NOTES")"
 _ask17n() { printf '%s\n' "BUNOPE: shut — no such state"; }
 _B17n="$T/records-b17n.json"; cp "$BU" "$_B17n"; _before="$(cat "$_B17n")"
 zb_rec_reply_take "$_B17n" "$_m9" "$ST" _ask17n "p17" > /dev/null 2>&1; _rc=$?

@@ -409,8 +409,8 @@ zb_rec_reply_take() {
         # is left out, said as a soft problem; a reply with nothing left is unusable.
         _left=""; _held=""; [[ -z "$_hold" ]] && _held=1
         if (( _n == 1 )); then
-            _zb_rec_take_leave "$_reply" || { _zb_rec_take_fail "the reply's problems could not be read"; return 3; }
-            [[ -n "$_left" && "$_ops" == "[]" ]] && { _probs+="${_probs:+$'\n'}$_left"; _left=""; }
+            _zb_rec_take_leave "$_reply" "$_msg" || { _zb_rec_take_fail "the reply's problems could not be read"; return 3; }
+            [[ -n "$_left" && "$_ops" == "[]" ]] && { _probs="$_left${_probs:+$'\n'$_probs}"; _left=""; }
             [[ -z "$_probs" ]] && _n=0
         fi
         _soft="$_left"
@@ -461,6 +461,8 @@ zb_rec_reply_take() {
             fi
         fi
         (( _try == 2 )) && break
+        # The lines left out are named too, beside a status still owed.
+        _zb_rec_lines_union _probs "$_soft"
         _p="$(stage_prompt_reask "$_prompt" $'\n'"$_probs" "$_reply")"
     done
     # A soft problem never costs the reply: a first reply whose only problems
@@ -477,12 +479,12 @@ zb_rec_reply_take() {
     fi
     # Still owed after the one re-ask: what read, held to the stage's rules,
     # is written first, so the stage's next try starts from it (#2798).
-    local _all="$_probs${_soft:+$'\n'$_soft}" _kept=""
+    local _all="${_soft:+$_soft$'\n'}$_probs" _kept=""
     if [[ -n "$_held" && "$_ops" != "[]" ]] && _zb_rec_only_owed "$_probs"; then
         _ZB_REC_ERR=""
         if zb_rec_apply "$_file" "$_by" "$_ops" 2>/dev/null; then
             _ZB_REC_TAKE_OPS="$_ops"; _kept="; the records that read were written"
-        else _ZB_REC_LIB_RC=0; fi
+        else _ZB_REC_LIB_RC=$?; _kept="; what read could not be written either: $_ZB_REC_ERR"; fi
     fi
     _zb_rec_take_fail "unusable: ${_all//$'\n'/; }$_kept"
     return 2

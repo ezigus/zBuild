@@ -18,6 +18,7 @@
 #     its quote) excuses the record the hold names: the take writes it, asked once
 # OS6 [change] ...and a hold that names another record leaves the part owed:
 #     the take asks again, naming it
+# OS14 [change] a due status on a line left out (#2798) is still due
 # OS7 [change] an open finding of its own, raised before, about a part: that
 #     part is not due again while the finding stands; the other still is
 # OS9 [change] (red-team review on D-1) a finding that names the part excuses it
@@ -109,6 +110,15 @@ for _h9 in _drop _tonote; do
     : > "$T/calls"; zb_rec_reply_take "$T/os9-$_h9.json" "$_msg" "$ST" _ask9 "the prompt" "$_h9" > /dev/null 2>&1
     assert_eq "[OS9] the hold ($_h9) keeps no finding about the part: asked again, then unusable" "2|2" "$?|$(wc -c < "$T/calls" | tr -d ' ')"
     assert_eq "[OS9] ...naming the part" "yes" "$(_owed "$_dp" "$_ZB_REC_TAKE_WHY")"
+done
+
+# A due status on a line left out is still due (#2798, red-team review): the
+# hold, which ends in holdout as every stage's does, is told it is due.
+_hpass() { _hout "$1"; }
+for _r14 in "$_dp: holdz — read once" "$_dp: holds — read once"$'\n'"nokey: x"; do
+    _ask14() { printf x >> "$T/calls"; printf '%s\n\n%s: holds — -h prints it' "$_r14" "$_rq"; }
+    : > "$T/calls"; zb_rec_reply_take "$T/os14-$RANDOM.json" "$_msg" "$ST" _ask14 "the prompt" _hpass > /dev/null 2>&1
+    assert_eq "[OS14] a due status on a line left out (${_r14%%$'\n'*}…) is still due: unusable, naming it" "2|yes" "$?|$(_owed "$_dp" "$_ZB_REC_TAKE_WHY")"
 done
 
 _f7=""; zb_rec_new_v _f7 "$A/build-output.json" build finding BUSEEN "the part reads it twice" \

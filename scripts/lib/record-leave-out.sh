@@ -22,26 +22,45 @@ zb_rec_hold_leave_apply() {
     _ZB_REC_HOLD_OPS="$(jq -c --arg b "$_ZB_REC_HOLD_LEFT " '[.[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)]' <<< "$_ZB_REC_HOLD_OPS")"
 }
 
-# _zb_rec_take_leave <reply> — splits the take's _probs: a problem on a line
-# goes to _left and the record it is on leaves _ops (the item from its record
-# line to a blank line or the next record); the rest stay in _probs. One jq.
+# _zb_rec_take_leave <reply> <message> — splits the take's _probs: a problem
+# on a line goes to _left, and every change of the record it is on (the item
+# from its record line to a blank line or the next record line; a bad record
+# line is its own) leaves _ops. What a left-out item said is owed again: an
+# answer the message owes, or a status it is due, that the kept changes do
+# not give goes back to _probs, and the due ones to _ZB_REC_REPLY_DUE. One jq.
 _zb_rec_take_leave() {
     local _r _f=()
-    _r="$(jq -n -r --argjson ops "$_ops" --arg probs "$_probs" --arg reply "$1" '
-        ($reply | gsub("\r\n"; "\n") | gsub("[\r\u000b\u000c\u0085\u2028\u2029]"; "\n") | split("\n")) as $L
-        | ($probs | split("\n") | map(select(. != ""))) as $P
+    _r="$(jq -n -r --argjson ops "$_ops" --arg probs "$_probs" --arg reply "$1" --arg mraw "$2" --arg defer "${_ZB_REC_REPLY_DEFER:-}" \
+        "$_ZB_REC_OWED_JQ"'
+        ($mraw | fromjson) as $m
+        | ($reply | gsub("\r\n"; "\n") | gsub("[\r\u000b\u000c\u0085  ]"; "\n") | split("\n")) as $L
+        | def blank($k): ($L[$k - 1] // "") | test("^\\s*$");
+          def isrec($k): ($L[$k - 1] // "") | test("^\\s*[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?\\s*:");
+          def itemend($s): first((range($s + 1; ($L | length) + 1) | select(blank(.) or isrec(.)) | . - 1), ($L | length));
+        ($probs | split("\n") | map(select(. != ""))) as $P
         | [$P[] | capture("^line (?<n>[0-9]+): ")? | .n | tonumber] as $pl
-        | [$ops[] | .line] as $ol
-        | [$pl[] as $n | (first(range($n; 0; -1) as $k
-            | if any($ol[]; . == $k) then $k
-              elif (($L[$k - 1] // "") | test("^\\s*$")) or ($k < $n and any($pl[]; . == $k)) then -1
-              else empty end) // -1)] as $t
-        | [($ops | map(select(.line as $l | any($t[]; . == $l) | not)) | tojson),
+        | ([$pl[] as $n | first((range($n; 0; -1) as $k | if isrec($k) then $k elif blank($k) then -1 else empty end), -1)]
+            | map(select(. > 0)) | unique) as $starts
+        | [$starts[] | [., itemend(.)]] as $spans
+        | ($ops | map(.line as $l | select(any($spans[]; .[0] <= $l and $l <= .[1])))) as $gone
+        | ($ops | map(.line as $l | select(any($spans[]; .[0] <= $l and $l <= .[1]) | not))) as $kept
+        | ([$starts[] | $L[. - 1] | capture("^\\s*(?<id>[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15})")? | .id]
+            + [$gone[] | .id | strings] + ($gone | zb_owed_said | keys)) as $lostl
+        | ($lostl | map({key: ., value: true}) | from_entries) as $lost
+        | ([$kept[] | .id | strings] | map({key: ., value: true}) | from_entries) as $ans
+        | ($kept | zb_owed_said) as $said
+        | [($m.owes // [])[] | select($lost[.] and ($ans[.] | not))] as $owes
+        | [($m.due // [])[] | select($lost[.] and (($ans[.] or $said[.]) | not))] as $due
+        | [($kept | tojson),
            ($P | map(select(test("^line [0-9]+: "))) | join("\n")),
-           ($P | map(select(test("^line [0-9]+: ") | not)) | join("\n"))]
+           (($P | map(select(test("^line [0-9]+: ") | not))) + [$owes[] | "\(.) is owed an answer and has none"]
+             + (if $defer == "" then [$due[] | zb_owed_line] else [] end) | join("\n")),
+           ($due | join(" "))]
         | map(gsub("\u001e"; " ")) | join("\u001e")')" || return 1
     while [[ "$_r" == *$'\x1e'* ]]; do _f+=("${_r%%$'\x1e'*}"); _r="${_r#*$'\x1e'}"; done; _f+=("$_r")
     _ops="${_f[0]:-[]}" _left="${_f[1]:-}" _probs="${_f[2]:-}"
+    [[ -n "${_f[3]:-}" ]] && _ZB_REC_REPLY_DUE+="${_ZB_REC_REPLY_DUE:+ }${_f[3]}"
+    return 0
 }
 
 # _zb_rec_lines_union <var> <lines> — adds to <var> each line it lacks, in
