@@ -6,7 +6,7 @@
 
 ### §1 — One ADR per topic, in one form
 
-Each ADR covers one topic and says only what is true today; git keeps the history. It has a `**Status:**` line (Live or Retired), `## Decision` with numbered sections (`### §n — <rule>`, present tense, one rule each), `## Why` in a few lines, and `## Enforced by`. A change to a rule edits the ADR's text in the same PR; there are no amendment sections.
+Each ADR covers one topic and says only what is true today; git keeps the history. It has a `**Status:**` line (Live or Retired), `## Decision` with numbered sections (`### §n — <rule>`, present tense, one rule each), `## Why` in a few lines, and `## Enforced by`. A change to a rule edits the ADR's text in the same PR; there are no amendment sections and no amendment notes. An ADR names no issue: the PR that changes it cites the issue.
 
 ### §2 — Every statement has a test
 
@@ -30,7 +30,7 @@ Rules scattered across amendments are rules nobody can find; a rule no test hold
 
 ## Enforced by
 
-- §1 → `tests/unit/docs-adr-structure-test.sh`
+- §1 → `tests/unit/docs-adr-structure-test.sh` F1–F8
 - §2 → `tests/unit/lint-adr-enforced-by-test.sh` A1, A2, A12
 - §3 → applied in review
 - §4 → `tests/unit/lint-adr-enforced-by-test.sh` A8

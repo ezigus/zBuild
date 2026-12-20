@@ -45,5 +45,5 @@ Two runs on one issue waste work and fight over its branch; a claim that never c
 - §1 → `tests/integration/claim-release-on-exit-test.sh` [C1], [C4], [C5]; `tests/integration/claim-refusal-test.sh` [F1], [F2]; `tests/unit/claim-held-for-delivery-test.sh` HD1, HD2
 - §2 → `plugins/claim-coordinator/github-labels/tests/claim-holder-reader-unit-test.sh`; `tests/integration/claim-holder-status-comment-test.sh` [H1]; `tests/unit/claim-acquire-release-test.sh`
 - §3 → `tests/unit/claim-heartbeat-stale-test.sh`; `tests/unit/claim-takeover-real-test.sh` TR1, TR2, TR3, TR13; `tests/unit/claim-cleanup-test.sh`
-- §4 → `plugins/claim-coordinator/github-labels/tests/claim-race-unit-test.sh` [#2534/SPEC-1], [#2534/SPEC-4]; `tests/e2e/claim-race-test.sh`
+- §4 → `plugins/claim-coordinator/github-labels/tests/claim-race-unit-test.sh` SPEC-1, SPEC-4; `tests/e2e/claim-race-test.sh`
 - §5 → `plugins/claim-coordinator/github-labels/tests/claim-coordinator-unit-test.sh`

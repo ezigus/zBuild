@@ -41,5 +41,5 @@ A test that passes or fails with the machine's load, or that tests a stand-in fo
 
 - §1 → `tests/unit/run-tests-files-guard-test.sh`; `tests/unit/run-tests-total-note-test.sh`; `tests/unit/run-tests-killed-tier-test.sh` [SPEC-3], [SPEC-4]; `tests/unit/run-all-sweep-test.sh`
 - §2 → `tests/unit/coverage-untraced-file-test.sh`
-- §3 → `tests/unit/lint-test-determinism-test.sh`; `tests/unit/test-wait-for-exit-test.sh` [#2639/SPEC-3]; `tests/unit/tests-signal-only-their-own-test.sh`; `tests/unit/test-env-no-credentials-test.sh`; `tests/unit/lint-test-real-tree-test.sh`; `tests/unit/scripts-lib-atomic-replace-test.sh` SPEC-3
+- §3 → `tests/unit/lint-test-determinism-test.sh`; `tests/unit/test-wait-for-exit-test.sh` SPEC-3; `tests/unit/tests-signal-only-their-own-test.sh`; `tests/unit/test-env-no-credentials-test.sh`; `tests/unit/lint-test-real-tree-test.sh`; `tests/unit/scripts-lib-atomic-replace-test.sh` SPEC-3
 - §4 → `tests/unit/run-tests-parallel-test.sh` SPEC-17

@@ -11,7 +11,7 @@ What goes into a stage's prompt, how much of it, and how a model's reply is read
 
 Every stage is handed every earlier stage's latest output, its own included, from any earlier try or run, through the input index (`ZBUILD_STAGE_INPUTS`), nearest stage first. A stage finds what it needs by what an output contains, never by a stage's or a file's name.
 
-A stage run again after a try that was unusable is shown why that try could not be used. (Amended 2026-12-18, #2773.)
+A stage run again after a try that was unusable is shown why that try could not be used.
 
 A stage's guidance is read only from a regular file under the repository's own `.zbuild/prompts/`, named `<stage>-overrides.md` for a stage name with no path in it; a path that leaves the repository (absolute, `../`, a link or hard link out, a linked folder) or lands on the security floor (`legacy-DoNotUse/`, secrets) is refused, and guidance over the size cap is cut with a mark saying so.
 
@@ -47,7 +47,7 @@ A model never writes JSON. It replies in plain lines, in one form for every stag
 - `<ID>: <state> — <text>` moves or rewords one of the stage's own records; on another stage's record it is an answer.
 - `<field>: <value>` sets a field of the item above; `| <text>` carries on its text.
 
-Any other line is a problem, named with what to do. A **hard** problem makes the whole reply unusable; a **soft** one makes one item doubtful. Either is asked again once, saying what was wrong and showing the reply. What was wrong is named, not only the line: a code that is no code says what a code is, and the lines under it are not refused one by one; a `| ` line under a one-word field (`type:`, `kind:`) or under nothing says where a record's words go. The form a stage is shown says it too: a `| ` line carries on the line just above it. Every prompt that asks for a code states the reader's rule. (Amended 2026-12-18, #2773.) A reply holds only records: the form says to write no sentence of one's own, not even to say nothing was found (with nothing to raise or answer, `LOOP_COMPLETE` alone), and a line not in the form is told so with the form and that a sentence of one's own is left out. (Amended 2026-12-19, #2778.) If the first reply had only soft problems and the second is unusable, the first is kept and its doubtful records are marked `unchecked` for the stage's check to judge. Still wrong, the try is `unusable`.
+Any other line is a problem, named with what to do. A **hard** problem makes the whole reply unusable; a **soft** one makes one item doubtful. Either is asked again once, saying what was wrong and showing the reply. What was wrong is named, not only the line: a code that is no code says what a code is, and the lines under it are not refused one by one; a `| ` line under a one-word field (`type:`, `kind:`) or under nothing says where a record's words go. The form a stage is shown says it too: a `| ` line carries on the line just above it. Every prompt that asks for a code states the reader's rule. A reply holds only records: the form says to write no sentence of one's own, not even to say nothing was found (with nothing to raise or answer, `LOOP_COMPLETE` alone), and a line not in the form is told so with the form and that a sentence of one's own is left out. If the first reply had only soft problems and the second is unusable, the first is kept and its doubtful records are marked `unchecked` for the stage's check to judge. Still wrong, the try is `unusable`.
 
 ### §6 — Quotes
 
