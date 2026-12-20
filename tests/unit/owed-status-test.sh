@@ -97,6 +97,9 @@ mv "$A/build-output.json" "$T/os5-output.json"
 _HOLD_ABOUT="$_rq"; _take; _o6="$_tk"
 assert_eq "[OS6] the hold names another record: asked again, then unusable" "2|2" "$_o6"
 assert_eq "[OS6] ...naming the part" "yes" "$(_owed "$_dp" "$_ZB_REC_TAKE_WHY")"
+assert_eq "[OS6] ...what read is written even so (#2798): the status given stands" "holds" \
+    "$(jq -r --arg r "$_rq" '[.answers[] | select(.id == $r)][-1].state' "$A/build-output.json" 2>/dev/null)"
+mv "$A/build-output.json" "$T/os6-output.json"
 
 # The holds below are the stage's hook, passed to the take as a lens passes _rl_hold.
 _drop() { _hout "$(jq -c 'map(select(.op != "new"))' <<< "$1")"; }

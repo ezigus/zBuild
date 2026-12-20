@@ -43,6 +43,9 @@
 # P15 [change] a finding with no about: line is kept as written: the stage's
 #              hook fills it (the lens and issue-acceptance, from the quoted
 #              file) before the write, which refuses a type missing it
+# P17 [change] a problem on a line leaves out only the record it is on, with a
+#              note; a status still owed is unusable, but what read is held
+#              and written first; the hook's own hard problem writes nothing
 # P7 [change] a reply's field fills only an empty one (quote too, when the
 #             kind has it); a take is at most
 #             four programs and the ids alone reach stdout
@@ -195,5 +198,32 @@ _hold16() { _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""
 zb_rec_reply_take "$_B16" "$_m9" "$ST" _ask16 "p16" _hold16 > /dev/null 2>&1; _rc=$?
 assert_eq "[P16] asked again naming the refused change's own line" "0|yes|no" \
     "$_rc|$(_yes grep -qE '^line 3: ' "$T/p16-prompt.2")|$(_yes grep -qE '^line 1: ' "$T/p16-prompt.2")"
+
+# ── P17 (#2798): a bad line costs only its own record ──────────────────────
+# The records that read are kept; the record a problem is on is left out, with
+# a note. A status still owed fails the take, but what read is written first.
+_B17="$T/records-b17.json"; _m17="$(zb_rec_message engine build "$_f1" "$_f1" "$TE" "$BU")"
+_r17() { cp "$BU" "$_B17"; : > "$T/asks17"; }
+_ask17() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$1" > "$T/p17-prompt"; printf '%s\n' "$_f1: fixed — done" "" "${_f1}:2 holds — a line, not an id" "" "BUGOOD: open — a change that reads"; }
+_r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17 "p17" > /dev/null 2>&1; _rc=$?
+assert_eq "[P17] a bad line twice: rc 0, the records that read written, asked twice" "0|2|1|fixed" \
+    "$_rc|$(wc -l < "$T/asks17" | tr -d ' ')|$(jq '[.records[] | select(.id | startswith("BUGOOD"))] | length' "$_B17")|$(jq -r '.answers[-1].state' "$_B17")"
+assert_contains "[P17] ...the bad line is named to the model" "$(cat "$T/p17-prompt")" "line 3: a record line is <id or code>: <state> — <text>"
+assert_contains "[P17] ...and left out with a note" "$_ZB_REC_TAKE_NOTES" "line 3: a record line is <id or code>: <state> — <text>"
+_ask17f() { printf '%s\n' "BUGOOD: open — a change that reads" "" "BUBAD: open — a change with a bad field" "nokey: x"; }
+_r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17f "p17" > /dev/null 2> "$T/p17f.err"; _rc=$?
+assert_eq "[P17] a status still owed: rc 2, named; the record that read is written, the one with a bad field is not" "2|yes|1|0" \
+    "$_rc|$(_yes grep -qF "$_f1 is owed an answer and has none" "$T/p17f.err")|$(jq '[.records[] | select(.id | startswith("BUGOOD"))] | length' "$_B17")|$(jq '[.records[] | select(.id | startswith("BUBAD"))] | length' "$_B17")"
+_hold17() { _ZB_REC_HOLD_OPS="$(jq -c 'map(if .op == "new" then .fields = {files: ["held.sh"]} else . end)' <<< "$1")"; _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""; }
+_r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17f "p17" _hold17 > /dev/null 2>&1; _rc=$?
+assert_eq "[P17] ...what is written then is held to the stage's rules first" "2|held.sh" \
+    "$_rc|$(jq -r '[.records[] | select(.id | startswith("BUGOOD"))][0].fields.files[0]' "$_B17")"
+_ask17h() { printf '%s\n' "$_f1: fixed — done" "" "BUGOOD: open — a change too short"; }
+_r17; _before="$(cat "$_B17")"; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17h "p17" _hold9 > /dev/null 2>&1; _rc=$?
+assert_eq "[P17] a problem the stage's own rules raise still writes nothing" "2|same" "$_rc|$([[ "$(cat "$_B17")" == "$_before" ]] && echo same || echo changed)"
+_ask17n() { printf '%s\n' "BUNOPE: shut — no such state"; }
+_B17n="$T/records-b17n.json"; cp "$BU" "$_B17n"; _before="$(cat "$_B17n")"
+zb_rec_reply_take "$_B17n" "$_m9" "$ST" _ask17n "p17" > /dev/null 2>&1; _rc=$?
+assert_eq "[P17] a reply none of whose lines can be used is unusable, nothing written" "2|same" "$_rc|$([[ "$(cat "$_B17n")" == "$_before" ]] && echo same || echo changed)"
 
 print_test_results

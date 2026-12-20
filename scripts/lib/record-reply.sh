@@ -332,7 +332,9 @@ zb_rec_reply_ops_v() {
 # when it cannot read the records it needs, saying why in _ZB_REC_HOLD_WHY. A reply with problems — the
 # form's, the write's or hard ones of the hook — is asked again once, naming
 # each (stage_prompt_reask); still wrong, the stage is unusable: rc 2, saying
-# why, nothing written. A soft problem is asked again once too, then the reply
+# why. A problem on a line leaves out only the record it is on (#2798); with
+# only a status still owed, what read is held and written before rc 2, else
+# nothing is. A soft problem is asked again once too, then the reply
 # is kept and each soft problem is added to _ZB_REC_TAKE_NOTES. What the model
 # cannot fix (the file, the stage given, the message, the hook) is rc 3; a
 # model call that fails is the call's: rc 4 (ADR-067 §5), not asked again, its
@@ -383,7 +385,7 @@ _zb_rec_hold_split() {
     _ZB_REC_HOLD_X=("${_f[@]:3}")
 }
 zb_rec_reply_take() {
-    local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _out _try _n _by _keep="" _keep_soft="" _keep_by="" _keep_x=() _keep_r="[]" _keep_u=""
+    local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _left _held _out _try _n _by _keep="" _keep_soft="" _keep_by="" _keep_x=() _keep_r="[]" _keep_u=""
     _p="$_prompt"; _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""; _ZB_REC_LIB_RC=0; _ZB_REC_TAKE_NOTES=""; _ZB_REC_TAKE_OPS="[]"; _ZB_REC_TAKE_REPLY=""; _ZB_REC_TAKE_ASK_RC=0; _ZB_REC_TAKE_WHY=""
     # What the model cannot fix is said before it is asked: rc 3. A file that
     # cannot be used keeps the library's rc 2 for the status line. With no
@@ -403,11 +405,22 @@ zb_rec_reply_take() {
         zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" "$_reply"; _n=$?
         _by="$_ZB_REC_REPLY_BY"
         (( _n == 2 )) && { _zb_rec_take_fail "$_probs; the model is not asked again"; return 3; }
-        if (( _n == 0 )) && [[ -n "$_hold" ]]; then
+        # A problem on a line costs only the record it is on (#2798): that one
+        # is left out, said as a soft problem; a reply with nothing left is unusable.
+        _left=""; _held=""; [[ -z "$_hold" ]] && _held=1
+        if (( _n == 1 )); then
+            _zb_rec_take_leave "$_reply" || { _zb_rec_take_fail "the reply's problems could not be read"; return 3; }
+            [[ -n "$_left" && "$_ops" == "[]" ]] && { _probs+="${_probs:+$'\n'}$_left"; _left=""; }
+            [[ -z "$_probs" ]] && _n=0
+        fi
+        _soft="$_left"
+        # The last reply is held even with a status owed: what read is written.
+        if [[ -n "$_hold" ]] && { (( _n == 0 )) || [[ $_try -eq 2 && "$_ops" != "[]" ]]; }; then
             _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_STALE="" _ZB_REC_HOLD_LEFT=""
             _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""
             ZB_REC_DUE="$_ZB_REC_REPLY_DUE" "$_hold" "$_ops" || { _zb_rec_take_fail "the stage could not hold the reply to its rules: ${_ZB_REC_HOLD_WHY:-it cannot read its own records}"; return 3; }
-            _ops="$_ZB_REC_HOLD_OPS"; _probs="$_ZB_REC_HOLD_HARD"; _soft="$_ZB_REC_HOLD_SOFT"
+            _ops="$_ZB_REC_HOLD_OPS"; _zb_rec_lines_union _probs "$_ZB_REC_HOLD_HARD"; _held=1
+            _soft+="${_soft:+${_ZB_REC_HOLD_SOFT:+$'\n'}}$_ZB_REC_HOLD_SOFT"
             [[ -n "$_probs" ]] && _n=1
         fi
         # The owed statuses, checked here only when no hold checked them on
@@ -462,7 +475,16 @@ zb_rec_reply_take() {
         _ZB_REC_LIB_RC=$?; _ZB_REC_TAKE_OPS="[]"
         _zb_rec_take_fail "the records file refused the write for its own reasons: $_ZB_REC_ERR"; return 3
     fi
-    _zb_rec_take_fail "unusable: ${_probs//$'\n'/; }"
+    # Still owed after the one re-ask: what read, held to the stage's rules,
+    # is written first, so the stage's next try starts from it (#2798).
+    local _all="$_probs${_soft:+$'\n'$_soft}" _kept=""
+    if [[ -n "$_held" && "$_ops" != "[]" ]] && _zb_rec_only_owed "$_probs"; then
+        _ZB_REC_ERR=""
+        if zb_rec_apply "$_file" "$_by" "$_ops" 2>/dev/null; then
+            _ZB_REC_TAKE_OPS="$_ops"; _kept="; the records that read were written"
+        else _ZB_REC_LIB_RC=0; fi
+    fi
+    _zb_rec_take_fail "unusable: ${_all//$'\n'/; }$_kept"
     return 2
 }
 
