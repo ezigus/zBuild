@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/stage-takes-topics-test.sh — each output says what it is about
 # (its topic); each stage says which topics it takes; Previous work holds only
-# those (ADR-068).
+# those (ADR-067 §1).
 #
 # #1944 run 40393999128: design's second round was handed the test stage's
 # failing files, their logs and every code finding, and spent its whole call
@@ -51,7 +51,7 @@ assert_not_contains() {
     fi
 }
 
-print_test_header "a stage takes only the topics it names (ADR-068)"
+print_test_header "a stage takes only the topics it names (ADR-067 §1)"
 setup_test_env "stage-takes-topics"
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_BLOCKS ZBUILD_INPUTS_FLOW ZBUILD_MAP_ELEMENT 2>/dev/null || true
 

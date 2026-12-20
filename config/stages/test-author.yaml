@@ -4,7 +4,7 @@ id: test-author
 runs: test-author
 # #2482 (ADR-054): the ids this stage writes start with it.
 id_prefix: TA
-# ADR-068: the topics of earlier stages' output its prompt's Previous work holds.
+# ADR-067 §1: the topics of earlier stages' output its prompt's Previous work holds.
 takes:
   - topic: ask
     for: "the design's requirements and test files, to write tests for"

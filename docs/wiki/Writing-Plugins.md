@@ -73,7 +73,7 @@ outputs:
 
 ### Stage file and code manifest
 
-The stage file, `config/stages/<stage>.yaml`, holds what the stage is: `id`, `id_prefix`, `runs:`, `takes:` (the topics of earlier stages' output its prompt's Previous work holds, ADR-068), its model `calls` with their tools, tier, `personas` and limits, its `outputs`, its `records:` — the kinds it `creates` and `sees`, the types it declares, `stops_run` — and its `config`. The plugin's manifest holds only its code: `id`, `kind`, `hooks`, `requires`, `provides`, `capabilities`. A manifest that holds stage information is refused. Several stages may run one plugin: the eight review lenses are eight stage files running `review-lens` (ADR-054).
+The stage file, `config/stages/<stage>.yaml`, holds what the stage is: `id`, `id_prefix`, `runs:`, `takes:` (the topics of earlier stages' output its prompt's Previous work holds, ADR-067 §1), its model `calls` with their tools, tier, `personas` and limits, its `outputs`, its `records:` — the kinds it `creates` and `sees`, the types it declares, `stops_run` — and its `config`. The plugin's manifest holds only its code: `id`, `kind`, `hooks`, `requires`, `provides`, `capabilities`. A manifest that holds stage information is refused. Several stages may run one plugin: the eight review lenses are eight stage files running `review-lens` (ADR-054).
 
 ### Records
 

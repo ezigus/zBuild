@@ -102,7 +102,7 @@ _sp_last_good_attempt() {
 # _sp_manifest_roles <manifest> <state_dir> — one line per output that plays a
 # role: "S<TAB>path" (summary: true), "E<TAB>path" (errors: true), "P<TAB>path"
 # (primary: true), "R<TAB>path" (required: true), for every output that
-# names a topic (ADR-068) "T<TAB>topic<TAB>id<TAB>path". Read once per manifest per run and kept under the run's
+# names a topic (ADR-067 §1) "T<TAB>topic<TAB>id<TAB>path". Read once per manifest per run and kept under the run's
 # runtime/ folder: the block is written at every dispatch, each dispatch is its
 # own subshell, and the fork budget (ADR-065) counts every read.
 _sp_manifest_roles() { local _smr; _sp_manifest_roles_v _smr "$1" "$2"; printf '%s' "$_smr"; }
@@ -154,7 +154,7 @@ _sp_manifest_roles_v() {
 
 # _sp_takes_v <var> <manifest> — the topics the stage's `takes:` names, as
 # " ask change " (spaces around each), or "" when it declares none: a stage
-# with no takes: is shown every stage's output (ADR-068). Each take is
+# with no takes: is shown every stage's output (ADR-067 §1). Each take is
 # `- topic: <word>` with its `for:` (#2428); only the topic is read here.
 _sp_takes_v() {
     local -n _stv="$1"
@@ -191,7 +191,7 @@ _stage_block_previous_work() {
     declare -F _zbuild_sanitize_for_llm >/dev/null 2>&1 \
         || source "$_ZBUILD_SP_ROOT/scripts/lib/test-output-sanitize.sh" 2>/dev/null || true
     _inputs_build_producer_index "$plugins_root" "$state_dir"
-    # ADR-068: what the stage takes. Each output's topic is checked against it.
+    # ADR-067 §1: what the stage takes. Each output's topic is checked against it.
     local takes=""
     [[ -n "$self_manifest" ]] || _inputs_stage_manifest_v self_manifest "$stage" "$plugins_root" 2>/dev/null || true
     _sp_takes_v takes "$self_manifest"
@@ -298,7 +298,7 @@ _stage_block_previous_work() {
         summ=""; errp=""; res=""; req=""; roles=""; summs=(); prims=()
         topic_of=()
         [[ -n "$manifest" ]] && _sp_manifest_roles_v roles "$manifest" "$state_dir"
-        # ADR-068: an output is shown when the stage takes its topic (by id
+        # ADR-067 §1: an output is shown when the stage takes its topic (by id
         # for the listed paths, by manifest path for the summary, the errors
         # and the result). With no takes:, everything is; a stage's own
         # output always is (#2681: no findings topic carries it back).

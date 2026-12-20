@@ -49,7 +49,7 @@ source "$_ZBUILD_MANIFEST_VALIDATION_DIR/requires-core.sh"
 # reasoning in ADR-054's 2026-08-20 amendment. Do not re-add.
 ZBUILD_PLUGIN_KINDS=(agent tool orchestrator claim-coordinator daemon persona)
 
-# ─── What an output is about, and what a stage takes (ADR-068) ──────────────
+# ─── What an output is about, and what a stage takes (ADR-067 §1) ──────────────
 # Each output names one topic; a stage's `takes:` names the topics its prompt's
 # Previous work holds. #2681: no topic carries findings; they are records.
 # shellcheck disable=SC2034  # read by manifest-topics.sh and its callers
@@ -410,7 +410,7 @@ validate_manifest() {
     _manifest_validate_personas "$manifest" || _perr=$?
     errors=$((errors + _perr))
 
-    # ─── ADR-068: topics, takes: and finding_topics (manifest-topics.sh) ────
+    # ─── ADR-067 §1: topics, takes: and finding_topics (manifest-topics.sh) ────
     local _terr=0
     _manifest_validate_topics "$manifest" || _terr=$?
     errors=$((errors + _terr))

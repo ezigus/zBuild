@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/stage-contract-card-test.sh — each stage states its contract in its
-# own manifest, and every finding a stage takes reaches it (#2428, ADR-068).
+# own manifest, and every finding a stage takes reaches it (#2428, ADR-067 §1).
 #
 # #1951 run 40977129600: the acceptance check's finding ("write WIRING: none")
 # sat in test's acceptance-gate-result.json (requirement-findings), but Previous
