@@ -62,6 +62,7 @@ config:
     - malformed_acceptance_block
     - gate_load_failed
     - nothing_checked
+    - run_command_unusable
   tier_default: T0
   test_cmd_default: "npm test"
   # #846/ADR-069: targeted re-run command template ({files} placeholder, set via

@@ -37,7 +37,9 @@ _ag_failure_class_disposition() {
         # The gate could not do its work (#1752): its code did not load, or
         # its check reported on none of the SPECs. Nothing was checked, so no
         # iteration can be graded — halt and say why, never pass.
-        gate_load_failed|nothing_checked)
+        # run_command_unusable (ADR-069 §6): the repository's run command
+        # cannot run one SPEC's tests; only its owner can change it.
+        gate_load_failed|nothing_checked|run_command_unusable)
             printf 'terminal' ;;
         *)  : ;;
     esac

@@ -61,6 +61,15 @@
 #             run again; a cut-off try closes none; a passing try closes the
 #             ones it fixed
 # B22 [change] (#2677) a records file it cannot write ends the try broken
+# B23 [change] (#2804, ADR-069 §4) a line tagged for its SPEC with no ✓ or ✗ is
+#             a finding saying that, never "no line tagged"
+# B24 [change] (#2804) with a run command holding {tag}, each SPEC's tests run
+#             on their own: the SPEC is judged by its own run's exit code
+# B25 [change] (#2804) a run command without {tag} ends the try broken, saying
+#             what to set, before the model is called
+# B26 [change] (#2804) the prompt says how a SPEC's result is read: ✓/✗ with its
+#             tag by default; with a run command, the id's name form in each
+#             test's name
 # B15 [change] the prompt says each tag names one SPEC, one per line, and an
 #             assertion proving two SPECs is written twice (ADR-069)
 set -uo pipefail
@@ -94,6 +103,9 @@ _body() {
         # #1764 run 43772987273: the SPEC's tag sits in a comment, the assertion
         # is tagged for two SPECs, and the file runs to the end (exit = failures).
         mistag) printf '#!/usr/bin/env bash\n# Then — %s an empty input returns rc 1\nprintf "  ✗ %%s it holds\\n" "[DSEMPT-1/2]"\nexit 12\n' "$2" ;;
+        nomark) printf '#!/usr/bin/env bash\necho "%s it holds"\nexit 1\n' "$2" ;;
+        # #2804: a runner that runs one SPEC's tests, named by its name form.
+        pertag) printf '#!/usr/bin/env bash\n# %s empty input\n# [DSDOCS-1] docs\ncase "${1:-}" in DSEMPT_1_) exit 1 ;; DSDOCS_1_) exit 0 ;; *) exit 5 ;; esac\n' "$2" ;;
         twotags) printf '#!/usr/bin/env bash\nprintf "  ✗ %%s it holds\\n" "%s [DSDOCS-1]"\nexit 1\n' "$2" ;;
     esac
 }
@@ -211,6 +223,36 @@ WRITE=(crash fails); _run
 assert_contains "[B4] a file whose output holds no line tagged for its SPEC is a finding (in the result, #2460)" \
     "$FINDINGS" "DSEMPT-1: no line tagged $T1 appeared in tests/a-test.sh's output on the code from before this change"
 assert_eq "[B4] ...that guesses no cause: no \"stopped before\"" "0" "$(grep -c 'stopped before' <<< "$FINDINGS" || true)"
+
+# ── B23 ──────────────────────────────────────────────────────────────────────
+WRITE=(nomark); _run
+assert_contains "[B23] a tagged line with no ✓ or ✗ is a finding that says so" "$FINDINGS" \
+    "DSEMPT-1: tests/a-test.sh printed $T1 with no ✓ or ✗ on its line, on the code from before this change"
+assert_eq "[B23] ...never \"no line tagged\"" "0" "$(grep -c 'no line tagged' <<< "$FINDINGS" || true)"
+
+# ── B24 / B25 / B26 ──────────────────────────────────────────────────────────
+DESIGN_REPLY=$'DSEMPT: proposed — an empty input returns rc 1\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: the tool runs with no input\nparts: Then: it returns rc 1\n\nDSDOCS: proposed — the docs say so\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: the docs are read\nparts: Then: they say so\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
+export ZBUILD_ACCEPTANCE_RUN_CMD='bash {files} {tag}'
+WRITE=(pertag); _run
+assert_contains "[B24] the SPEC whose own run passes on the old code is a finding" "$FINDINGS" \
+    "DSDOCS-1: tests/a-test.sh passes on the code from before this change"
+assert_eq "[B24] ...its sibling, whose own run fails there, is none" "0" "$(grep -c '^DSEMPT-1' <<< "$FINDINGS" || true)"
+assert_eq "[B24] ...and nothing says no line was tagged" "0" "$(grep -c 'no line tagged' <<< "$FINDINGS" || true)"
+_AP="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"
+assert_contains "[B26] with a run command, each test's name holds the id's name form" "$_AP" \
+    "each test's name holds its SPEC's name, shown as name: below"
+assert_contains "[B26] ...shown for each SPEC" "$_AP" "name: DSEMPT_1_"
+export ZBUILD_ACCEPTANCE_RUN_CMD='bash {files}'
+WRITE=(pertag); _run
+assert_eq "[B25] a run command without {tag} ends the try broken" "broken" "$OUTCOME"
+assert_eq "[B25] ...before the model is called" "0" "$CALLS"
+assert_contains "[B25] ...saying what to set" "$(jq -r '.reason' "$A/test-author-output.json" 2>/dev/null)" \
+    "ZBUILD_ACCEPTANCE_RUN_CMD must hold {files} and {tag}"
+unset ZBUILD_ACCEPTANCE_RUN_CMD DESIGN_REPLY
+WRITE=(fails); _run
+_AP="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"
+assert_contains "[B26] by default, each assertion prints ✓ or ✗ with its tag" "$_AP" \
+    "each assertion prints one line holding ✓ when it holds or ✗ when it does not, and its tag"
 
 # ── B5 ───────────────────────────────────────────────────────────────────────
 # b-test.sh passes on the old code, but it is [no-code] and the call did not

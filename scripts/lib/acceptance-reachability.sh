@@ -61,19 +61,15 @@ _reachability_is_timeout_rc() { [[ "$1" -eq 124 || "$1" -eq 137 || "$1" -eq 143 
 # unknown (negctl has classified this as infrastructure since #1670).
 _reachability_is_harness_rc() { [[ "$1" -eq 126 || "$1" -eq 127 ]]; }
 
-# _reachability_run <testfile_abs> <cwd> [logfile]  → returns the test's rc.
+# _reachability_run <testfile_abs> <cwd> [logfile] [spec_id]  → returns the test's rc.
 # When <logfile> is given the combined output is appended for diagnosability.
 _reachability_run() {
-    local testfile="$1" cwd="$2" logfile="${3:-}"
+    local testfile="$1" cwd="$2" logfile="${3:-}" spec="${4:-}"
     local timeout_s="${ZBUILD_NEGCTL_TIMEOUT:-60}"
     # #2110: raise to the file's measured time; the HEAD run is memoised across
     # WIRING targets (the reverted runs differ per target and are not).
     timeout_s="$(_acceptance_file_timeout "${testfile#"$cwd"/}" "$timeout_s")"
-    local template="${ZBUILD_ACCEPTANCE_RUN_CMD:-}"
-    [[ -z "$template" || "$template" != *'{files}'* ]] && template="bash {files}"
-    local -a runner=()
-    while IFS= read -r -d '' _tok; do runner+=("$_tok"); done \
-        < <(_acceptance_build_run_cmd "$template" "$testfile")
+    local -a runner=(); _acceptance_runner_v runner "$testfile" "$spec"
     _acceptance_timeout_prefix "$timeout_s"
     # #2563 (ADR-059): the run gets its own process group, killed after it
     # (zb_timeout_run in the _run_once below, which reads this prefix). The
@@ -83,7 +79,7 @@ _reachability_run() {
     # unbounded).
     local -a _acc_run_tout=()
     if [[ ${#_ACCEPTANCE_TOUT[@]} -gt 0 ]]; then _acc_run_tout=("${_ACCEPTANCE_TOUT[@]}"); fi
-    _acceptance_run_cached "$testfile" "$logfile" _reachability_run_once "$cwd" "${runner[@]}"
+    _acceptance_run_cached "$(_acceptance_run_key "$testfile" "$spec")" "$logfile" _reachability_run_once "$cwd" "${runner[@]}"
 }
 
 # _reachability_run_once <cwd> <runner...> — the un-memoised execution (#2110).
@@ -126,6 +122,58 @@ _reachability_code_changed() {
     a="$(git -C "$repo" show "$base:$path" 2>/dev/null | _reachability_strip_comments)"
     b="$(git -C "$repo" show "HEAD:$path" 2>/dev/null | _reachability_strip_comments)"
     [[ "$a" != "$b" ]]
+}
+
+# _reachability_judge_run <tf> <spec_id or ""> — run <tf> (only <spec_id>'s tests,
+# with the repository's own command) put back and at HEAD, and fold what it
+# shows into the caller's found_flip, saw_timeout, saw_harness, red_at_head.
+_reachability_judge_run() {
+    local tf="$1" one="$2" _sid
+    local rc_reverted=0 rc_head=0 _cap_rev _cap_head
+    _cap_rev="$(mktemp "$(zbuild_engine_tmpdir)/zb-reach-rev.XXXXXX")" || _cap_rev=""
+    _cap_head="$(mktemp "$(zbuild_engine_tmpdir)/zb-reach-head.XXXXXX")" || _cap_head=""
+    _reachability_run "$wt_dir/$tf" "$wt_dir" "$_cap_rev" "$one" || rc_reverted=$?
+    _reachability_run "$repo_root/$tf" "$repo_root" "$_cap_head" "$one" || rc_head=$?
+    if [[ -n "$logfile" ]]; then
+        printf '### %s reverted %s%s\n' "$target" "$tf" "${one:+ $one}" >> "$logfile"
+        [[ -n "$_cap_rev" ]] && cat "$_cap_rev" >> "$logfile" 2>/dev/null
+        printf '### %s head %s%s\n' "$target" "$tf" "${one:+ $one}" >> "$logfile"
+        [[ -n "$_cap_head" ]] && cat "$_cap_head" >> "$logfile" 2>/dev/null
+    fi
+    # A timeout on EITHER run leaves the flip verdict unknown → INFRA;
+    # do not treat it as a flip or as an untested file.
+    if _reachability_is_timeout_rc "$rc_reverted" || _reachability_is_timeout_rc "$rc_head"; then
+        rm -f "$_cap_rev" "$_cap_head" 2>/dev/null; saw_timeout=1; return 0
+    fi
+    if _reachability_is_harness_rc "$rc_reverted" || _reachability_is_harness_rc "$rc_head"; then
+        rm -f "$_cap_rev" "$_cap_head" 2>/dev/null
+        [[ -z "$saw_harness" ]] && saw_harness="$tf"; return 0
+    fi
+    # Per-SPEC evidence (acceptance_spec_verdict): 0 = failed, 1 = passed, 2 =
+    # none. A side with no verdict for the SPEC falls back to the file's rc —
+    # the rule negctl uses (#1969): a file that dies before printing, because
+    # the file it needs was put back, failed.
+    local _any_verdict=0 _lv_h _lv_r _h_ok _r_bad
+    local -a _sids=("$one")
+    [[ -n "$one" ]] || _sids=(${_spec_ids[@]+"${_spec_ids[@]}"})
+    for _sid in ${_sids[@]+"${_sids[@]}"}; do
+        acceptance_spec_verdict "$_cap_head" "$rc_head" "$_sid" && _lv_h=0 || _lv_h=$?
+        acceptance_spec_verdict "$_cap_rev" "$rc_reverted" "$_sid" && _lv_r=0 || _lv_r=$?
+        [[ "$_lv_h" -ne 2 || "$_lv_r" -ne 2 ]] && _any_verdict=1
+        [[ "$_lv_h" -eq 2 && "$_lv_r" -eq 2 ]] && continue
+        _h_ok=0; { [[ "$_lv_h" -eq 1 ]] || { [[ "$_lv_h" -eq 2 ]] && [[ "$rc_head" -eq 0 ]]; }; } && _h_ok=1
+        _r_bad=0; { [[ "$_lv_r" -eq 0 ]] || { [[ "$_lv_r" -eq 2 ]] && [[ "$rc_reverted" -ne 0 ]]; }; } && _r_bad=1
+        if [[ "$_h_ok" -eq 1 && "$_r_bad" -eq 1 ]]; then found_flip=1; break; fi
+        [[ "$_lv_h" -eq 0 && -z "$red_at_head" ]] && red_at_head="$tf"
+    done
+    rm -f "$_cap_rev" "$_cap_head" 2>/dev/null
+    [[ "$found_flip" -eq 1 ]] && return 0
+    # No tagged evidence at all (untagged file, a run that died): file rc.
+    if [[ "$_any_verdict" -eq 0 ]]; then
+        if [[ "$rc_reverted" -ne 0 && "$rc_head" -eq 0 ]]; then found_flip=1; return 0; fi
+        [[ "$rc_head" -ne 0 && -z "$red_at_head" ]] && red_at_head="$tf"
+    fi
+    return 0
 }
 
 # _reachability_revert_one <target> — put <target> back to the merge-base with
@@ -187,52 +235,26 @@ _reachability_revert_one() {
     while IFS= read -r _sid; do
         [[ -n "$_sid" ]] && _spec_ids+=("$_sid")
     done < <(acceptance_list_spec_ids "$design_md" 2>/dev/null || true)
+    # The repository's own command runs one SPEC's tests at a time (ADR-069 §6):
+    # each run is one SPEC of the file; the default runner runs the file once.
+    local -A _rsf=()
+    [[ -n "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" ]] && acceptance_spec_files_v _rsf "$design_md" "$repo_root"
+    local _run
     for tf in "${testfiles[@]:-}"; do
         [[ -z "$tf" ]] && continue
         [[ ! -f "$wt_dir/$tf" ]] && continue
         ran_any=1
-        local rc_reverted=0 rc_head=0 _cap_rev _cap_head
-        _cap_rev="$(mktemp "$(zbuild_engine_tmpdir)/zb-reach-rev.XXXXXX")" || _cap_rev=""
-        _cap_head="$(mktemp "$(zbuild_engine_tmpdir)/zb-reach-head.XXXXXX")" || _cap_head=""
-        _reachability_run "$wt_dir/$tf" "$wt_dir" "$_cap_rev" || rc_reverted=$?
-        _reachability_run "$repo_root/$tf" "$repo_root" "$_cap_head" || rc_head=$?
-        if [[ -n "$logfile" ]]; then
-            printf '### %s reverted %s\n' "$target" "$tf" >> "$logfile"
-            [[ -n "$_cap_rev" ]] && cat "$_cap_rev" >> "$logfile" 2>/dev/null
-            printf '### %s head %s\n' "$target" "$tf" >> "$logfile"
-            [[ -n "$_cap_head" ]] && cat "$_cap_head" >> "$logfile" 2>/dev/null
+        local -a _runs=("")
+        if [[ -n "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" ]]; then
+            _runs=()
+            for _sid in ${_spec_ids[@]+"${_spec_ids[@]}"}; do
+                [[ " ${_rsf[$_sid]:-} " == *" $tf "* ]] && _runs+=("$_sid")
+            done
         fi
-        # A timeout on EITHER run leaves the flip verdict unknown → INFRA;
-        # do not treat it as a flip or as an untested file.
-        if _reachability_is_timeout_rc "$rc_reverted" || _reachability_is_timeout_rc "$rc_head"; then
-            rm -f "$_cap_rev" "$_cap_head" 2>/dev/null; saw_timeout=1; continue
-        fi
-        if _reachability_is_harness_rc "$rc_reverted" || _reachability_is_harness_rc "$rc_head"; then
-            rm -f "$_cap_rev" "$_cap_head" 2>/dev/null
-            [[ -z "$saw_harness" ]] && saw_harness="$tf"; continue
-        fi
-        # Per-SPEC evidence: 0 = a ✗ line for the id, 1 = ✓ and no ✗, 2 = none.
-        # A side with no line for the SPEC falls back to the file's rc — the
-        # rule negctl uses (#1969): a file that dies before printing, because
-        # the file it needs was put back, failed.
-        local _any_verdict=0 _lv_h _lv_r _h_ok _r_bad
-        for _sid in ${_spec_ids[@]+"${_spec_ids[@]}"}; do
-            _negctl_spec_log_check "$_cap_head" "$_sid" && _lv_h=0 || _lv_h=$?
-            _negctl_spec_log_check "$_cap_rev" "$_sid" && _lv_r=0 || _lv_r=$?
-            [[ "$_lv_h" -ne 2 || "$_lv_r" -ne 2 ]] && _any_verdict=1
-            [[ "$_lv_h" -eq 2 && "$_lv_r" -eq 2 ]] && continue
-            _h_ok=0; { [[ "$_lv_h" -eq 1 ]] || { [[ "$_lv_h" -eq 2 ]] && [[ "$rc_head" -eq 0 ]]; }; } && _h_ok=1
-            _r_bad=0; { [[ "$_lv_r" -eq 0 ]] || { [[ "$_lv_r" -eq 2 ]] && [[ "$rc_reverted" -ne 0 ]]; }; } && _r_bad=1
-            if [[ "$_h_ok" -eq 1 && "$_r_bad" -eq 1 ]]; then found_flip=1; break; fi
-            [[ "$_lv_h" -eq 0 && -z "$red_at_head" ]] && red_at_head="$tf"
+        for _run in ${_runs[@]+"${_runs[@]}"}; do
+            _reachability_judge_run "$tf" "$_run"
+            [[ "$found_flip" -eq 1 ]] && break 2
         done
-        rm -f "$_cap_rev" "$_cap_head" 2>/dev/null
-        [[ "$found_flip" -eq 1 ]] && break
-        # No tagged evidence at all (custom runner, untagged file): file rc.
-        if [[ "$_any_verdict" -eq 0 ]]; then
-            if [[ "$rc_reverted" -ne 0 && "$rc_head" -eq 0 ]]; then found_flip=1; break; fi
-            [[ "$rc_head" -ne 0 && -z "$red_at_head" ]] && red_at_head="$tf"
-        fi
     done
     _reachability_bound_log "$logfile"
 

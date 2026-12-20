@@ -187,6 +187,7 @@ test_author_run() {
             spec_block="${spec_block}    its test must FAIL on the code as it was before this change, and pass after"$'\n'
         fi
         spec_block="${spec_block}    tag: $(acceptance_spec_tag "$sid")"$'\n'
+        [[ -n "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" ]] && spec_block="${spec_block}    name: $(acceptance_spec_name "$sid")"$'\n'
         [[ -n "$_tfs" ]] && spec_block="${spec_block}    already in: ${_tfs}"$'\n'
         _ta_need+="$sid "
         [[ -z "$_st" || "$_st" == code ]] && _ta_code+="$sid "
@@ -254,9 +255,9 @@ The commit this branch started from is a copy at ${_ta_base}. When a test needs 
 
     # #2678: its records — its answers, and a SPEC already met — written to its
     # reply file in the record form.
-    local _ta_reply_file="${ZBUILD_STAGE_SCRATCH:-$art}/test-author-reply.txt" _ta_rec_ask=""
+    local _ta_reply_file="${ZBUILD_STAGE_SCRATCH:-$art}/test-author-reply.txt" _ta_rec_ask="" _ta_how
     : > "$_ta_reply_file" 2>/dev/null || true
-    _ta_records_instructions_v _ta_rec_ask "$_ta_reply_file"
+    _ta_records_instructions_v _ta_rec_ask "$_ta_reply_file"; _ta_how_v _ta_how
     # #2308: the stage's own text in three parts (ADR-067 §2).
     # The example is a SPEC of this contract: its ids are design's (#2678).
     local _spec_tag1; _spec_tag1="$(acceptance_spec_tag "${_ta_need%% *}")"
@@ -286,6 +287,8 @@ A test that needs data another part of the code writes — a file, a record, a f
 Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a design step changes traces to that step. What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer not-mine with fix: change — no SPEC asks for this change, and what nothing asks for is taken out. Your own check refuses an assertion that names no SPEC and tests what no SPEC asks for.
 
 Tag each assertion in its label. Each tag names one SPEC, exactly as shown — e.g. ${_spec_tag1} — and a line holds one tag. An assertion that proves two SPECs is written twice, one line per SPEC, each with its own tag. A tag on a line this branch added is yours: one whose SPEC is not in this contract is stale from an earlier design — remove the tag and keep the assertion.
+
+${_ta_how}
 
 Some test files may already hold assertions from an earlier attempt at this contract: keep what is right, finish what is missing, fix what is wrong.
 
@@ -324,11 +327,7 @@ EOF
     local tier="T2" rc=0
     declare -f resolve_tier >/dev/null 2>&1 && tier="$(resolve_tier test-author "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null || printf 'T2')"
 
-    if ! declare -f route_to_model_loop >/dev/null 2>&1; then
-        _ta_write_result "$art" "broken" \
-            "no router available to author assertions" "$n"
-        return 1
-    fi
+    _ta_cannot_start "$art" "$n" && return 1
     # #2439 (ADR-021 §4): one model call per try. A call that does not finish
     # ends the try with its reason, and what it wrote is committed for the
     # engine's next try (the template's retry:). #2460: the engine owns every

@@ -14,8 +14,32 @@ if ! declare -F zbuild_engine_tmpdir >/dev/null 2>&1; then
     source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/helpers.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" helpers.sh"
 fi
 
-# _acceptance_build_run_cmd <template> <testfile>
-# Expands a {files}-template for a single acceptance testfile.
+# acceptance_spec_name <id> — the name a SPEC's tests carry when the repository
+# runs them with its own command (ADR-069 §6): the id with "-" as "_", then "_"
+# (DSEMPT-1 → DSEMPT_1_). A test name cannot hold "[" or "-" in most languages,
+# and the trailing "_" keeps DSEMPT-1 from picking DSEMPT-10's tests.
+acceptance_spec_name() { local n="${1//-/_}"; printf '%s_' "$n"; }
+
+# acceptance_run_cmd_problem — prints why the repository's run command cannot
+# run one SPEC's tests on its own, rc 0; rc 1 when it can, or none is set (the
+# default runner, which reads each SPEC's ✓/✗ lines). Both {files} and {tag}
+# are words of their own: a SPEC is never judged by a sibling's result.
+acceptance_run_cmd_problem() {
+    local t="${ZBUILD_ACCEPTANCE_RUN_CMD:-}" w f=0 g=0
+    [[ -n "$t" ]] || return 1
+    local -a ws=(); read -ra ws <<< "$t"
+    for w in "${ws[@]}"; do
+        [[ "$w" == '{files}' ]] && f=1
+        [[ "$w" == '{tag}' ]] && g=1
+    done
+    (( f && g )) && return 1
+    printf 'ZBUILD_ACCEPTANCE_RUN_CMD must hold {files} and {tag}, each a word of its own, so each SPEC'"'"'s tests run alone (e.g. pytest {files} -k {tag}); it is: %s' "$t"
+    return 0
+}
+
+# _acceptance_build_run_cmd <template> <testfile> [spec_id]
+# Expands a {files}-template for a single acceptance testfile, and {tag} to the
+# SPEC's name (acceptance_spec_name) when a SPEC is given.
 # Prints each command token NUL-separated for safe array construction by callers.
 # Returns 1 when the template contains no {files} token (misconfiguration guard).
 #
@@ -23,13 +47,13 @@ fi
 # exec'd DIRECTLY by callers — the testfile path never passes through a shell,
 # so a filename cannot inject shell metacharacters. This is deliberate and is
 # why templates are simple whitespace-separated tokens (bash {files},
-# pytest {files}, jest {files}, cargo test {files}); a template embedding a
+# pytest {files} -k {tag}, cargo test {tag}); a template embedding a
 # quoted multi-word argument (e.g. python3 -c 'import sys') is NOT supported —
 # honoring shell quoting would require eval, reintroducing the injection risk
 # this array-exec design avoids. ZBUILD_ACCEPTANCE_RUN_CMD is operator-declared
 # config (same trust model as ZBUILD_TEST_CMD_TARGETED), not untrusted input.
 _acceptance_build_run_cmd() {
-    local template="$1" testfile="$2"
+    local template="$1" testfile="$2" spec="${3:-}"
     [[ "$template" != *'{files}'* ]] && return 1
     local -a parts
     read -ra parts <<< "$template"
@@ -37,11 +61,32 @@ _acceptance_build_run_cmd() {
     for part in "${parts[@]}"; do
         if [[ "$part" == '{files}' ]]; then
             printf '%s\0' "$testfile"
+        elif [[ "$part" == '{tag}' && -n "$spec" ]]; then
+            printf '%s\0' "$(acceptance_spec_name "$spec")"
         else
             printf '%s\0' "$part"
         fi
     done
     return 0
+}
+
+# _acceptance_runner_v <array> <testfile> [spec_id] — the command that runs
+# <testfile>, or only <spec_id>'s tests in it when the repository's own command
+# is set (ADR-069 §6). The default runner runs the whole file once, and each
+# SPEC is read from its own ✓/✗ lines; <spec_id> is then not used.
+_acceptance_runner_v() {
+    local -n _arv="$1"; local tf="$2" spec="${3:-}" tok
+    local template="${ZBUILD_ACCEPTANCE_RUN_CMD:-}"
+    [[ -z "$template" || "$template" != *'{files}'* ]] && { template="bash {files}"; spec=""; }
+    _arv=()
+    while IFS= read -r -d '' tok; do _arv+=("$tok"); done \
+        < <(_acceptance_build_run_cmd "$template" "$tf" "$spec")
+}
+
+# _acceptance_run_key <testfile> [spec_id] — what one run is memoised under: the
+# file, and the SPEC when the repository's command runs one SPEC's tests.
+_acceptance_run_key() {
+    if [[ -n "${2:-}" && "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" == *'{tag}'* ]]; then printf '%s|%s' "$1" "$2"; else printf '%s' "$1"; fi
 }
 
 # _acceptance_timeout_prefix lives in timeout-cmd.sh (#1752), loaded above —

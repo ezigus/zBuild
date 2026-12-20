@@ -120,12 +120,9 @@ acceptance_gate_run() {
     # ── The gate's own code loaded (#1752) ───────────────────────────────────
     # Checked before anything else: a gate missing part of its code cannot even
     # read the preconditions, and whatever it concluded would be a guess.
-    local _ag_load_problem
-    _ag_load_problem="$(_ag_load_problems)"
-    if [[ -n "$_ag_load_problem" ]]; then
-        _ag_fail_load "$result_file" "$_ag_load_problem"
-        return 1
-    fi
+    # So is the repository's run command, which must run one SPEC's tests alone
+    # (ADR-069 §6): neither is any stage's to fix, so the gate stops.
+    _ag_cannot_start "$result_file" && return 1
 
     # ── Precondition 1: design's records hold a contract ────────────────────
     # The methodology-adoption discriminator (generalizes the historical no-block

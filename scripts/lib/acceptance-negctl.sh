@@ -117,21 +117,18 @@ _negctl_last_other_verdict() {
     printf '%s' "$last"
 }
 
-# _negctl_run <testfile_abs> <cwd> [logfile]  → echoes nothing, returns the rc.
+# _negctl_run <testfile_abs> <cwd> [logfile] [spec_id]  → echoes nothing, returns the rc.
+# With the repository's own command, only <spec_id>'s tests run (ADR-069 §6).
 # Runs with ZBUILD_TEST_QUIET unset (so labeled output is produced) under an
 # optional timeout (ZBUILD_NEGCTL_TIMEOUT, default 60s). When <logfile> is given
 # the combined stdout+stderr is appended there (size-bounded by the caller) so a
 # failed control is diagnosable; otherwise output is discarded.
 _negctl_run() {
-    local testfile="$1" cwd="$2" logfile="${3:-}"
+    local testfile="$1" cwd="$2" logfile="${3:-}" spec="${4:-}"
     local timeout_s="${ZBUILD_NEGCTL_TIMEOUT:-60}"
     # #2110: raise to the file's measured time; one execution per file per pass.
     timeout_s="$(_acceptance_file_timeout "${testfile#"$cwd"/}" "$timeout_s")"
-    local template="${ZBUILD_ACCEPTANCE_RUN_CMD:-}"
-    [[ -z "$template" || "$template" != *'{files}'* ]] && template="bash {files}"
-    local -a runner=()
-    while IFS= read -r -d '' _tok; do runner+=("$_tok"); done \
-        < <(_acceptance_build_run_cmd "$template" "$testfile")
+    local -a runner=(); _acceptance_runner_v runner "$testfile" "$spec"
     _acceptance_timeout_prefix "$timeout_s"
     # #2563 (ADR-059): the run gets its own process group, killed after it
     # (zb_timeout_run in the _run_once below, which reads this prefix). The
@@ -141,7 +138,7 @@ _negctl_run() {
     # unbounded).
     local -a _acc_run_tout=()
     if [[ ${#_ACCEPTANCE_TOUT[@]} -gt 0 ]]; then _acc_run_tout=("${_ACCEPTANCE_TOUT[@]}"); fi
-    _acceptance_run_cached "$testfile" "$logfile" _negctl_run_once "$cwd" "${runner[@]}"
+    _acceptance_run_cached "$(_acceptance_run_key "$testfile" "$spec")" "$logfile" _negctl_run_once "$cwd" "${runner[@]}"
 }
 
 # _negctl_run_once <cwd> <runner...> — the un-memoised execution (#2110).
@@ -352,8 +349,8 @@ acceptance_negctl_check() {
             local _cap_base _cap_head
             _cap_base="$(mktemp "$(zbuild_engine_tmpdir)/zb-negctl-base.XXXXXX")" || _cap_base=""
             _cap_head="$(mktemp "$(zbuild_engine_tmpdir)/zb-negctl-head.XXXXXX")" || _cap_head=""
-            _negctl_run "$wt_dir/$tf" "$wt_dir" "$_cap_base" || rc_base=$?
-            _negctl_run "$repo_root/$tf" "$repo_root" "$_cap_head" || rc_head=$?
+            _negctl_run "$wt_dir/$tf" "$wt_dir" "$_cap_base" "$spec_id" || rc_base=$?
+            _negctl_run "$repo_root/$tf" "$repo_root" "$_cap_head" "$spec_id" || rc_head=$?
             if [[ -n "$logfile" ]]; then
                 printf '### %s baseline %s\n' "$spec_id" "$tf" >> "$logfile"
                 [[ -n "$_cap_base" ]] && cat "$_cap_base" >> "$logfile" 2>/dev/null
@@ -375,8 +372,8 @@ acceptance_negctl_check() {
             # a ninth, untagged assertion had a `grep -c … || echo 0` typo.
             # 0 = a ✗ line for this SPEC, 1 = a ✓ line and no ✗, 2 = no verdict.
             local _lv_base=2 _lv_head=2
-            _negctl_spec_log_check "$_cap_base" "$spec_id" && _lv_base=0 || _lv_base=$?
-            _negctl_spec_log_check "$_cap_head" "$spec_id" && _lv_head=0 || _lv_head=$?
+            acceptance_spec_verdict "$_cap_base" "$rc_base" "$spec_id" && _lv_base=0 || _lv_base=$?
+            acceptance_spec_verdict "$_cap_head" "$rc_head" "$spec_id" && _lv_head=0 || _lv_head=$?
             # #1835: this SPEC printed nothing of its own while others did — the
             # file stopped before its assertion ran, on that side.
             local _ub="" _uh=""

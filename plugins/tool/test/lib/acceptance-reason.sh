@@ -292,6 +292,30 @@ _ag_fail_load() {
     eb_emit_event "acceptance.gate.complete" "stage=acceptance-gate" "outcome=broken" "reason=$reason"
 }
 
+# _ag_cannot_start <result_file> — rc 0, the result written, when the gate
+# cannot judge: its own code did not load, or the repository's run command
+# cannot run one SPEC's tests alone, so each SPEC would be judged by a
+# sibling's result (ADR-069 §6).
+_ag_cannot_start() {
+    local p; p="$(_ag_load_problems)"
+    if [[ -n "$p" ]]; then _ag_fail_load "$1" "$p"; return 0; fi
+    if p="$(acceptance_run_cmd_problem)"; then _ag_fail_run_cmd "$1" "$p"; return 0; fi
+    return 1
+}
+
+# _ag_fail_run_cmd <result_file> <problem> — the repository's run command cannot
+# run one SPEC's tests on its own (ADR-069 §6): broken, terminal, the reason
+# saying what to set; no test is run.
+_ag_fail_run_cmd() {
+    local result_file="$1" problem="$2" reason
+    reason="the acceptance check cannot run each SPEC's tests alone: $problem"
+    _ag_write_result "$result_file" broken "$reason" \
+        "$(jq -cn --arg f "run_command_unusable:$problem" '{severity:"terminal",failures:[$f]}')"
+    printf 'verdict=fail\nreason=%s\n' "$reason" \
+        | atomic_write "$(dirname "$result_file")/acceptance-summary.txt" || true
+    eb_emit_event "acceptance.gate.complete" "stage=acceptance-gate" "outcome=broken" "reason=$reason"
+}
+
 # _ag_write_result <result_file> <outcome> <reason> <fields-json> — the gate's
 # result (#2366): the gate's own top-level fields (severity, failures,
 # precondition, data) with its verdict added by the shared writer.

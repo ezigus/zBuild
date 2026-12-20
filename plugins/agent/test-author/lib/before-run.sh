@@ -91,28 +91,33 @@ _ta_before_run() {
     if ! git -C "$repo" worktree add --detach "$wt" "$base" >/dev/null 2>&1; then
         rm -rf "${wt:?}"; return 0
     fi
-    local log sid st v
+    local log sid st v rc
     local _nf
     for tf in "${changed[@]}"; do
         _nf=${#_TA_BEFORE_FINDINGS[@]}
         mkdir -p "$wt/$(dirname "$tf")"
         cp "$repo/$tf" "$wt/$tf" 2>/dev/null || continue
         log="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-run.XXXXXX")" || continue
-        _negctl_run "$wt/$tf" "$wt" "$log" || true
+        # ADR-069 §6: the default runner runs the file once, each SPEC read from
+        # its own ✓/✗ lines; the repository's own command runs each SPEC alone.
+        rc=0; [[ -n "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" ]] || _negctl_run "$wt/$tf" "$wt" "$log" || rc=$?
         # #2677: only a file run this try closes its records (records.sh).
         _TA_BEFORE_RAN+=("$tf")
         while IFS= read -r sid; do
             [[ -n "$sid" ]] || continue
             [[ " ${_brf[$sid]:-} " == *" $tf "* ]] || continue
             st="$(acceptance_spec_status "$design" "$sid" 2>/dev/null || true)"
-            v=0; _negctl_spec_log_check "$log" "$sid" || v=$?
+            if [[ -n "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" ]]; then
+                : > "$log"; rc=0; _negctl_run "$wt/$tf" "$wt" "$log" "$sid" || rc=$?
+            fi
+            v=0; acceptance_spec_verdict "$log" "$rc" "$sid" || v=$?
             if [[ "$v" -eq 0 && "$st" == "done" ]]; then
                 # #2517: the old code is said to do it, so its test passes there.
                 _TA_BEFORE_FINDINGS+=("$sid: $tf fails on the code from before this change, which the design says already does this — the test or the [done] is wrong")
             elif [[ "$v" -eq 1 && "$st" != no-code && "$st" != "done" ]]; then
                 _TA_BEFORE_FINDINGS+=("$sid: $tf passes on the code from before this change — a requirement that needs code must have a test that fails there")
             elif [[ "$v" -eq 2 ]]; then
-                _TA_BEFORE_FINDINGS+=("$sid: no line tagged $(acceptance_spec_tag "$sid") appeared in $tf's output on the code from before this change: $(_ta_log_tail "$log")")
+                _ta_no_verdict "$sid" "$tf" "$log" "$rc"
             fi
         done < <(acceptance_list_spec_ids "$design" 2>/dev/null || true)
         rm -f "$log"
@@ -122,6 +127,19 @@ _ta_before_run() {
     git -C "$repo" worktree remove --force "$wt" >/dev/null 2>&1 || true
     rm -rf "${wt:?}" 2>/dev/null || true
     return 0
+}
+
+# _ta_no_verdict <sid> <tf> <log> <rc> — the finding for a run of <tf> that
+# gave <sid> no result on the old code, saying only what was seen (#2554).
+_ta_no_verdict() {
+    local sid="$1" tf="$2" log="$3" rc="$4" tag; tag="$(acceptance_spec_tag "$1")"
+    if [[ -n "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" ]]; then
+        _TA_BEFORE_FINDINGS+=("$sid: the run of $(acceptance_spec_name "$sid") in $tf did not finish on the code from before this change (exit $rc): $(_ta_log_tail "$log")")
+    elif LC_ALL=C grep -qF -- "$tag" "$log" 2>/dev/null; then
+        _TA_BEFORE_FINDINGS+=("$sid: $tf printed $tag with no ✓ or ✗ on its line, on the code from before this change: $(_ta_log_tail "$log")")
+    else
+        _TA_BEFORE_FINDINGS+=("$sid: no line tagged $tag appeared in $tf's output on the code from before this change: $(_ta_log_tail "$log")")
+    fi
 }
 
 # _ta_log_tail <log> — the last lines of a run, on one line, for a finding.
@@ -192,4 +210,20 @@ _ta_tag_shape() {
     done
     (( extra > 0 )) && _TA_TAG_FINDINGS+=("and $extra more lines like these in the test files — fix each the same way")
     return 0
+}
+
+# _ta_how_v <var> — how a SPEC's result is read, the way the check reads it (ADR-069 §6).
+_ta_how_v() {
+    local -n _thv="$1"
+    _thv="How each SPEC's result is read: each assertion prints one line holding ✓ when it holds or ✗ when it does not, and its tag; the repository's test helpers print it."
+    [[ -z "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" ]] || _thv="How each SPEC's result is read: its tests run alone, picked by name (${ZBUILD_ACCEPTANCE_RUN_CMD}), and their exit code is its result: each test's name holds its SPEC's name, shown as name: below, and its tag stays in the file on the test's own lines."
+}
+
+# _ta_cannot_start <art> <n> — rc 0, the try ended broken, when test-author
+# cannot work: no router, or a run command that cannot run one SPEC's tests alone.
+_ta_cannot_start() {
+    local p
+    if ! declare -f route_to_model_loop >/dev/null 2>&1; then _ta_write_result "$1" broken "no router available to author assertions" "$2"; return 0; fi
+    if p="$(acceptance_run_cmd_problem)"; then _ta_write_result "$1" broken "$p" "$2"; return 0; fi
+    return 1
 }

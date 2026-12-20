@@ -101,3 +101,23 @@ _negctl_is_sigkill_rc() {
 # found). These are POSIX shell conventions, so the discrimination holds for any
 # {files} runner configured via ZBUILD_ACCEPTANCE_RUN_CMD (#1478), not just bash.
 _negctl_is_harness_rc() { [[ "$1" -eq 126 || "$1" -eq 127 ]]; }
+
+# acceptance_spec_verdict <capture> <rc> <spec_id> — one SPEC's result from one
+# run, read the same way by the before-run check, negctl and reachability
+# (ADR-069 §4, §6): rc 0 it failed, 1 it passed, 2 no verdict. The default
+# runner: the SPEC's own ✓/✗ lines. The repository's own command ran only this
+# SPEC's tests: its exit code — unless the run timed out, died on a signal or
+# could not start, which the caller classifies from the exit code.
+acceptance_spec_verdict() {
+    local cap="$1" rc="$2" sid="$3" v=0
+    if [[ -n "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" ]]; then
+        if _negctl_is_timeout_rc "$rc" || _negctl_is_signal_rc "$rc" \
+            || _negctl_is_sigkill_rc "$rc" || _negctl_is_harness_rc "$rc"; then
+            return 2
+        fi
+        [[ "$rc" -eq 0 ]] && return 1
+        return 0
+    fi
+    _negctl_spec_log_check "$cap" "$sid" || v=$?
+    return "$v"
+}

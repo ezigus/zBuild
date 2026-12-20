@@ -226,9 +226,9 @@ TESTEOF
 
     _design "$REPO_R5" $'DSSPEC: proposed — ZBUILD_ACCEPTANCE_RUN_CMD {files} seam flows through Level-3 reachability\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: ZBUILD_ACCEPTANCE_RUN_CMD {files} seam flows through Level-3 reachability\n\nDSWIRE: proposed — wiring.py\ntype: wiring\nfiles: wiring.py'
 
-    set +e; ZBUILD_ACCEPTANCE_RUN_CMD='python3 {files}' _run_gate "$REPO_R5"; set -e
-    assert_eq "[SPEC-7] R5: python3 {files} seam → gate rc=0" "0" "$RC"
-    assert_eq "[SPEC-7] R5: python3 {files} seam → outcome=pass" "pass" "$(jq -r .outcome <<<"$RESULT")"
+    set +e; ZBUILD_ACCEPTANCE_RUN_CMD='python3 {files} {tag}' _run_gate "$REPO_R5"; set -e
+    assert_eq "[SPEC-7] R5: python3 {files} {tag} seam → gate rc=0" "0" "$RC"
+    assert_eq "[SPEC-7] R5: python3 {files} {tag} seam → outcome=pass" "pass" "$(jq -r .outcome <<<"$RESULT")"
 fi
 
 # ── R6: inert_wiring at ZBUILD_CYCLE_ITER≥2 escalates to fault=specification ───
