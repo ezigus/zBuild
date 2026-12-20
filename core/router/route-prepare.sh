@@ -55,24 +55,7 @@ _route_redact_prompt() {
 }
 
 # ─── _route_ensure_redaction <tier> <skip:bool> <prompt> ─────────────────────
-# ADR-004 (redaction by construction). Supersedes the former C6 precondition
-# (_route_check_precondition): instead of REFUSING when the prompt was not
-# already redacted, the router REDACTS it now. Backward-compatible with the ~8
-# plugins that still self-redact — when the most-recent event for this
-# (run_id, stage) is already redaction.applied we proceed unchanged (no double
-# redaction / double emit). Sets _ROUTE_REDACTED_PROMPT to the text the router
-# should send. Returns 0 to proceed, 2 to refuse (fail-closed).
-#
-# Fail-closed is preserved: a configured-but-missing/empty manifest makes
-# apply_scope_redaction emit redaction.refused (rc1) and we refuse the call —
-# exactly as C6 did. Degenerate environments (no run_id / no events log) also
-# stay fail-closed, since we cannot scope or emit reliably there.
-#
-# ADR-021 §1: the "already redacted" check is scoped per-stage so concurrent
-# parallel-group members each dedup on THEIR OWN redaction.applied rather than a
-# sibling's interleaved event. The static lint (scripts/lib/lint-stage-io.sh) +
-# the fact that route_to_model[_loop] is the ONLY model path remain the real
-# anti-bypass guarantee (ADR-004 §Enforcement).
+# ADR-004 §1: every call is redacted here, whatever was redacted before; rc 2 refuses.
 _ROUTE_REDACTED_PROMPT=""
 _route_ensure_redaction() {
     local tier="$1" skip_precondition="$2" prompt="$3"
@@ -116,21 +99,9 @@ _route_ensure_redaction() {
         return 2
     fi
 
-    # Already redacted by the caller? (per-stage dedup — see ADR-021 §1 note above.)
-    local last_event_type
-    if [[ -n "$stage" ]]; then
-        last_event_type="$(jq -r --arg rid "$run_id" --arg st "$stage" \
-            'select(.run_id == $rid and (.stage // "") == $st) | .type' "$events_log" 2>/dev/null | tail -1 || true)"
-    else
-        last_event_type="$(jq -r --arg rid "$run_id" \
-            'select(.run_id == $rid) | .type' "$events_log" 2>/dev/null | tail -1 || true)"
-    fi
-    if [[ "$last_event_type" == "redaction.applied" ]]; then
-        # Caller already redacted — proceed with the caller's (redacted) prompt.
-        return 0
-    fi
-
-    # ── Router redacts by construction now. ──
+    # The router redacts every prompt, every time (#2788): an earlier
+    # redaction.applied for the stage proves nothing about this prompt — other
+    # engine code emits one too — and redacting twice gives the same text.
     local _tmp_in _tmp_out _rc=0
     if ! _tmp_in="$(mktemp "$(zbuild_engine_tmpdir)/zb-route-redact-in.XXXXXX" 2>/dev/null)"; then
         error "router redaction refused: mktemp failed"

@@ -272,6 +272,54 @@ _pa11="$( export ZBUILD_PLUGIN_DIR="$PD" ZBUILD_STATE_DIR="$STATE" ZBUILD_CURREN
     printf '%s' "${ZBUILD_STAGE_IO_PERSONA:-}" )"
 assert_eq "[PA11] the first call shows its persona, the second none" "architect|" "$_pa11"
 
+# ─── PA12: the router redacts every call, whatever came before (ADR-004 §1) ──
+print_test_section "PA12: a stage whose last event is redaction.applied is still redacted"
+mkdir -p "$TGT/.zbuild/plugins/persona/pa-leaky"
+cat > "$TGT/.zbuild/plugins/persona/pa-leaky/manifest.yaml" <<'EOF'
+id: pa-leaky
+name: Leaky
+kind: persona
+version: 0.1.0
+summary: A persona that names a private file.
+persona:
+  role: a reviewer
+  perspective: "Always read server.pem first."
+EOF
+zb_test_stage_of "$TGT/.zbuild/plugins/persona/pa-leaky/manifest.yaml"
+_reset_cap
+# Another part of the engine redacted something for this stage just before
+# (stage-stop-word.sh, a lens's own context pass): its event is the stage's last.
+printf 'stop word\n' > "$TEST_TEMP_DIR/pa12-in"
+( export ZBUILD_CURRENT_STAGE=pa-agent
+  apply_scope_redaction "$TEST_TEMP_DIR/pa12-in" "$TEST_TEMP_DIR/pa12-out" "" "" 0 >/dev/null 2>&1 )
+assert_eq "[PA12] (setup) the stage's last event is a redaction.applied" "redaction.applied" \
+    "$(jq -r 'select(.stage == "pa-agent") | .type' "$ZBUILD_EVENTS_JSONL" | tail -n 1)" # sigpipe-ok: tail reads all
+_p12="$(stage_prompt_compose_parts "$(printf '## What you own\nOpen config/.env first.\n## What you judge against\nJUDGE\n## What you must not do\nLIMITS\n')")"
+( export ZBUILD_PLUGIN_DIR="$PD" ZBUILD_STATE_DIR="$STATE" ZBUILD_CURRENT_STAGE=pa-agent \
+         ZBUILD_PA_AGENT_PERSONA=pa-leaky
+  unset ZBUILD_SCOPE_MANIFEST
+  route_to_model T2 "$_p12" >/dev/null 2>&1 )
+assert_not_contains "[PA12] the prompt reaches the model redacted" "$(_last prompt)" "config/.env"
+_p12a="$(jq -r '."pa-leaky".prompt // empty' <<< "$(awk 'p { print; exit } $0 == "--agents" { p = 1 }' <<< "$(_last args)")" 2>/dev/null)"
+assert_contains "[PA12] (guard) the persona was sent" "$_p12a" "Always read"
+assert_not_contains "[PA12] ...redacted, with no scope manifest" "$_p12a" "server.pem"
+
+# PA13: when the redaction itself fails, the loop sends nothing (ADR-004 §1).
+# The failure is the redaction's own awk failing (an I/O error); every other
+# awk runs for real.
+_REAL_AWK="$(command -v awk)"; mkdir -p "$TEST_TEMP_DIR/pa13-bin"
+cat > "$TEST_TEMP_DIR/pa13-bin/awk" <<AWK
+#!/usr/bin/env bash
+[[ "\$*" == *"redacted + 0"* ]] && exit 2
+exec "$_REAL_AWK" "\$@"
+AWK
+chmod +x "$TEST_TEMP_DIR/pa13-bin/awk"
+_reset_cap
+( export ZBUILD_PLUGIN_DIR="$PD" ZBUILD_STATE_DIR="$STATE" ZBUILD_CURRENT_STAGE=pa-agent \
+         PATH="$TEST_TEMP_DIR/pa13-bin:$PATH"
+  route_to_model_loop T2 "$TEST_TEMP_DIR/loop-prompt.txt" "$TGT" >/dev/null 2>&1 )
+assert_eq "[PA13] a prompt the loop could not redact is never sent" "" "$(_last prompt)"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

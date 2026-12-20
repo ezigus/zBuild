@@ -157,11 +157,8 @@ _route_try_suffix() {
 # route_to_model <tier> <prompt> [--skip-precondition] [--model <id>]
 # Exit codes: 0=success, 1=recoverable, 2=fatal
 #
-# C6 precondition: most-recent event for the current (run_id, stage) must be
-# `redaction.applied` — scoped per-stage so concurrent parallel-group members
-# each enforce their own redaction (ADR-021 §1). See ARCHITECTURE.md §3 /
-# ADR-004. `--skip-precondition` requires operator override
-# (ZBUILD_SCOPE_OVERRIDE=1 + token file). ADR-054.
+# ADR-004 §1: the router redacts every prompt itself; `--skip-precondition`
+# requires the operator override (ZBUILD_SCOPE_OVERRIDE=1 + token file).
 route_to_model() {
     _ROUTE_LAST_BUDGET_EXHAUSTED=0   # #2187: set by the call path on a turn-budget hit
     declare -F _router_clear_budget_marker >/dev/null 2>&1 && _router_clear_budget_marker
@@ -186,11 +183,8 @@ route_to_model() {
         error "T0 (WASM) not implemented in Phase 0.5"; return 2
     fi
 
-    # ADR-004 (redaction by construction): ensure the prompt is redacted BEFORE
-    # the model call. If a plugin already redacted (its redaction.applied is the
-    # most-recent event for this run/stage) we proceed unchanged; otherwise the
-    # router redacts now and hands _route_call_claude the redacted text. On a
-    # fail-closed refusal (missing/empty manifest, no override) this returns 2.
+    # ADR-004 §1: the router redacts the prompt BEFORE the model call, every
+    # call, and hands _route_call_claude the redacted text; a refusal returns 2.
     # The model is looked up first: the provider it names decides how the
     # stage's persona reaches the model, which redaction must know (ADR-054).
     _route_lookup_model "$tier" "$model_override"          || return $?
@@ -774,20 +768,18 @@ _route_to_model_loop_run() {
 
     # Redaction by construction (ADR-004). Shared with single-shot
     # route_to_model via _route_redact_prompt: emits the canonical
-    # redaction.applied (or fail-closed refused). The call stays fail-OPEN
-    # on a redaction error (|| cp) — it does not gate on C6.
+    # redaction.applied (or fail-closed refused). A prompt it could not redact
+    # is never sent (#2788), as in route_to_model.
     local iter_prompt_file="${_loop_tmp}/iter-${iter}.txt"
     local iter_redacted_file="${_loop_tmp}/iter-${iter}.redacted.txt"
     printf '%s\n' "$iter_prompt" > "$iter_prompt_file"
 
     if ! _route_redact_prompt "$iter_prompt_file" "$iter_redacted_file" "$iter" "$scope_allowlist"; then
-        # A stage prompt out of the contract order is never sent (ADR-067
-        # §8). Misconfigured, not a model failure.
-        if [[ "${_ROUTE_PROMPT_REFUSED:-0}" == "1" ]]; then
-            _ROUTE_LOOP_TERMINATED_REASON="router_config_error"
-            _route_loop_clear_traps; return 1
-        fi
-        cp "$iter_prompt_file" "$iter_redacted_file"
+        # Neither a stage prompt out of the contract order (ADR-067 §8) nor
+        # one the redaction failed on is sent. Misconfigured, not a model failure.
+        error "router: the loop's prompt could not be redacted or is out of the contract order: not sent"
+        _ROUTE_LOOP_TERMINATED_REASON="router_config_error"
+        _route_loop_clear_traps; return 1
     fi
 
     local final_prompt; final_prompt="$(cat "$iter_redacted_file")"

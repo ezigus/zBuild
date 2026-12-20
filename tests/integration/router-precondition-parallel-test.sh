@@ -4,12 +4,10 @@
 #
 # A map's stages (core/pipeline/strategies/map.sh) run
 # concurrently and emit interleaved events to the SHARED run-level event log.
-# Under ADR-004 the router redacts each member's prompt by construction: the
-# per-stage "already redacted?" check (scoped to ZBUILD_CURRENT_STAGE, stamped
-# onto every event) is now a DEDUP guard, not a refusal gate. A member that
-# already redacted (its own redaction.applied is most-recent FOR ITS STAGE)
-# proceeds without re-redacting; a member that has NOT redacted gets its OWN
-# router redaction — it never rides a sibling's redaction (ADR-004 preserved),
+# Under ADR-004 the router redacts each member's prompt by construction, every
+# call (#2788): an earlier redaction.applied, its own or a sibling's, proves
+# nothing about this prompt. Each member gets its OWN router redaction, stamped
+# with its stage — it never rides a sibling's redaction (ADR-004 preserved),
 # and it is never blocked by a sibling's interleaved event (the dogfood failure
 # run 20260629214235-33569, now dissolved by redaction-by-construction).
 set -euo pipefail
@@ -63,9 +61,8 @@ _emit "plugin.run.start" "review-lens-a"
 _emit "redaction.applied" "review-lens-a"
 _emit "plugin.run.start" "review-lens-b"   # GLOBAL most-recent (a sibling's)
 
-# ─── Test 1: member A already redacted (own redaction.applied is most-recent
-# FOR-ITS-STAGE) → DEDUP: the router proceeds WITHOUT re-redacting (no double
-# emit) and routes.
+# ─── Test 1: member A's own redaction.applied is its stage's most recent event
+# → the router still redacts this prompt itself, then routes.
 export ZBUILD_CURRENT_STAGE="review-lens-a"
 applied_before_a="$(grep -c '"redaction.applied"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)"
 set +e
@@ -78,11 +75,11 @@ assert_eq "member A: response passthrough" "OK-RESPONSE" "$out"
 route_a_fired="$(jq -r --arg rid "$ZBUILD_RUN_ID" \
     'select(.run_id==$rid and .type=="model.route") | .type' "$ZBUILD_EVENTS_JSONL" 2>/dev/null \
     | grep -c "model.route" || true)"
-assert_gt "member A: model.route emitted after dedup" "$route_a_fired" "0"
+assert_gt "member A: model.route emitted" "$route_a_fired" "0"
 
 applied_after_a="$(grep -c '"redaction.applied"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)"
-assert_eq "member A: NO second redaction.applied (dedup — no double redaction)" \
-    "$applied_before_a" "$applied_after_a"
+assert_eq "member A: the router redacts this prompt too — an earlier redaction proves nothing about it" \
+    "$((applied_before_a + 1))" "$applied_after_a"
 
 # ─── Test 2: member B has NOT redacted (own most-recent is plugin.run.start).
 # The router redacts for B BY CONSTRUCTION — B gets its OWN redaction.applied

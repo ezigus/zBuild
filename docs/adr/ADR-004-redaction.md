@@ -6,7 +6,7 @@
 
 ### §1 — One chokepoint, owned by the router
 
-`core/redaction/apply_scope_redaction` is the one function that prepares model-bound text. The router calls it on every prompt as part of the model call (`route_to_model`, `route_to_model_loop`), unless the stage already redacted it, so text cannot reach a model without it, but for the operator's bypass below. No code outside `core/redaction/` and `core/router/` calls a model; a plugin that does is a bug. With no run id the router refuses: redaction cannot be scoped or reported. The one exception is an operator's audited bypass: `ZBUILD_SCOPE_OVERRIDE=1` together with `~/.zbuild/scope-override-token` holding the run's id (`bootstrap` when there is none) lets a call through unredacted; either alone is refused.
+`core/redaction/apply_scope_redaction` is the one function that prepares model-bound text. The router calls it on every prompt and every persona it sends, every call, as part of the model call (`route_to_model`, `route_to_model_loop`) — whatever was redacted before — so text cannot reach a model without it, but for the operator's bypass below. No code outside `core/redaction/` and `core/router/` calls a model; a plugin that does is a bug. With no run id the router refuses: redaction cannot be scoped or reported. The one exception is an operator's audited bypass: `ZBUILD_SCOPE_OVERRIDE=1` together with `~/.zbuild/scope-override-token` holding the run's id (`bootstrap` when there is none) lets a call through unredacted; either alone is refused.
 
 ### §2 — Only private paths are taken out
 
@@ -30,7 +30,7 @@ A secret sent to a model is published. Making redaction part of the call means n
 
 ## Enforced by
 
-- §1 → `tests/unit/redaction-chokepoint-test.sh`; `tests/integration/router-precondition-test.sh` OV1, OV2
+- §1 → `tests/unit/redaction-chokepoint-test.sh`; `tests/unit/persona-agent-delivery-test.sh` PA12, PA13; `tests/integration/router-precondition-parallel-test.sh`; `tests/integration/router-precondition-test.sh` OV1, OV2
 - §2 → `tests/unit/private-paths-test.sh` P1, P2, P3, P5; `tests/e2e/redaction-edge-cases-test.sh`; `tests/unit/route-cli-redaction-test.sh` T1
 - §3 → `tests/unit/private-paths-test.sh` P4; `tests/unit/router-permissions-deny-test.sh`
 - §4 → `tests/unit/call-hook-test.sh` G1, G4

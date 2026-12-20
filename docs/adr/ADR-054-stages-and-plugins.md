@@ -73,7 +73,7 @@ Never through a command-line argument.
 
 ### §8 — Personas
 
-A persona is a `kind: persona` plugin: a role and how it thinks, never a job. A stage file names a persona per model call. The router gives the persona to a provider that runs the call as an agent; for one that cannot, the engine puts `## Who you are` and the persona's perspective before the prompt. No stage frames a persona in its own text. A persona is resolved from `ZBUILD_<STAGE>_PERSONA`, then the template's persona for the stage (its main call only), then the stage file's call, then the template's default. The repository's `.zbuild/plugins/persona/` overrides the installed one, and the start-up check refuses a persona the template or a stage file names that is found in neither.
+A persona is a `kind: persona` plugin: a role and how it thinks, never a job. A stage file names a persona per model call. The router gives the persona to a provider that runs the call as an agent; for one that cannot, the engine puts `## Who you are` and the persona's perspective before the prompt. No stage frames a persona in its own text. A persona is resolved from `ZBUILD_<STAGE>_PERSONA`, then the template's persona for the stage (its main call only), then the stage file's call, then the template's default. The repository's `.zbuild/plugins/persona/` overrides the installed one, and the start-up check refuses a persona the template, a stage file or a stage's `ZBUILD_<STAGE>_PERSONA` names that is found in neither.
 
 ## Why
 
