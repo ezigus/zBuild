@@ -57,32 +57,32 @@ assert_eq "[IR9] intake ends broken" "1|broken" "$(cat "$TEST_TEMP_DIR/ir9" 2>/d
 assert_contains "[IR9] ...saying the records could not be kept, in the library's words" "$(cat "$TEST_TEMP_DIR/ir9-why" 2>/dev/null)" "intake-output.json"
 
 print_test_section "IR12: a finding the check raises about a requirement"
-_ir11() {   # <name> <the check's reply> — intake run with that check reply
-    local A="$TEST_TEMP_DIR/a11$1"; mkdir -p "$A"
-    ( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR" ZBUILD_RUN_ID="intake-records-ir11$1" ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
-      export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev11$1"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-      export _IR11_CHECK="$2"
+_ir12() {   # <name> <the check's reply> — intake run with that check reply
+    local A="$TEST_TEMP_DIR/a12$1"; mkdir -p "$A"
+    ( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR" ZBUILD_RUN_ID="intake-records-ir12$1" ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
+      export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev12$1"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
+      export _IR12_CHECK="$2"
       source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
       _route_call_claude() {   # the model, at our innermost wrapper (ADR-012)
-          if [[ "$2" == *"Your job: check the list"* ]]; then _ROUTE_RESPONSE="$_IR11_CHECK"
+          if [[ "$2" == *"Your job: check the list"* ]]; then _ROUTE_RESPONSE="$_IR12_CHECK"
           elif [[ "$2" == *"Your job: list"* && "$2" == *"RQMISR-1"* ]]; then _ROUTE_RESPONSE='RQMISR-1: wrong — the list keeps the issue'"'"'s words'
           elif [[ "$2" == *"Your job: list"* ]]; then _ROUTE_RESPONSE=$'RQFLAG: open — Add a flag.\nsource: HYTEXT-1:2\n\nRQCODE: open — Keep the exit code.\nsource: HYTEXT-1:2'
           else _ROUTE_RESPONSE='LOOP_COMPLETE'; fi; return 0; }
       _intake_write_requirements "$A" '{"title":"t","body":"Add a flag. Keep the exit code."}' "$(zb_test_issue_texts "$A" '{"title":"t","body":"Add a flag. Keep the exit code."}')"
-      printf '%s|%s' "$?" "${_INTAKE_REQ_OUTCOME:-}" > "$TEST_TEMP_DIR/ir11$1"; printf '%s' "${_INTAKE_REQ_WHY:-}" > "$TEST_TEMP_DIR/ir11$1-why" ) >/dev/null 2>&1
+      printf '%s|%s' "$?" "${_INTAKE_REQ_OUTCOME:-}" > "$TEST_TEMP_DIR/ir12$1"; printf '%s' "${_INTAKE_REQ_WHY:-}" > "$TEST_TEMP_DIR/ir12$1-why" ) >/dev/null 2>&1
 }
-_ir11 q $'RQFLAG-1: holds — the issue says so\n\nRQASK: open — the exit code reads two ways. ASSUMED: the process exit code\nkind: finding\nabout: RQCODE-1\nquote: Keep the exit code.'
+_ir12 q $'RQFLAG-1: holds — the issue says so\n\nRQASK: open — the exit code reads two ways. ASSUMED: the process exit code\nkind: finding\nabout: RQCODE-1\nquote: Keep the exit code.'
 assert_eq "[IR12] a finding intake's rules make a question about the issue's text is no status on the requirement: refused, naming it" "1|unusable|yes" \
-    "$(cat "$TEST_TEMP_DIR/ir11q" 2>/dev/null)|$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir11q-why" 2>/dev/null && echo yes || echo no)"
-_ir11 m $'RQFLAG-1: holds — the issue says so\n\nRQMISR: open — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the exit code.'
+    "$(cat "$TEST_TEMP_DIR/ir12q" 2>/dev/null)|$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir12q-why" 2>/dev/null && echo yes || echo no)"
+_ir12 m $'RQFLAG-1: holds — the issue says so\n\nRQMISR: open — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the exit code.'
 assert_eq "[IR12] a misread finding about it is its status, and still is in the next round, where the check stands by it" "no" \
-    "$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir11m-why" 2>/dev/null && echo yes || echo no)"
-_ir11 l $'RQFLAG-1: holds — the issue says so\n\nRQMISR: open — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the process status zero.'
+    "$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir12m-why" 2>/dev/null && echo yes || echo no)"
+_ir12 l $'RQFLAG-1: holds — the issue says so\n\nRQMISR: open — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the process status zero.'
 assert_eq "[IR12] a finding the hold leaves out answers nothing: the take names the requirement" "1|yes" \
-    "$(cut -d'|' -f1 "$TEST_TEMP_DIR/ir11l" 2>/dev/null)|$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir11l-why" 2>/dev/null && echo yes || echo no)"
-_ir11 c $'RQFLAG-1: holds — the issue says so\n\nRQMISR: closed — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the exit code.'
+    "$(cut -d'|' -f1 "$TEST_TEMP_DIR/ir12l" 2>/dev/null)|$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir12l-why" 2>/dev/null && echo yes || echo no)"
+_ir12 c $'RQFLAG-1: holds — the issue says so\n\nRQMISR: closed — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the exit code.'
 assert_eq "[IR12] a finding born closed is no status on it: refused, naming it" "1|unusable|yes" \
-    "$(cat "$TEST_TEMP_DIR/ir11c" 2>/dev/null)|$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir11c-why" 2>/dev/null && echo yes || echo no)"
+    "$(cat "$TEST_TEMP_DIR/ir12c" 2>/dev/null)|$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir12c-why" 2>/dev/null && echo yes || echo no)"
 
 print_test_section "IR10: open items"
 SD="$TEST_TEMP_DIR/sd"; mkdir -p "$SD/artifacts" "$SD/saved"
