@@ -10,7 +10,8 @@
 # IR12 [change] a check owes a status on each open requirement: a finding of its
 #              that intake's rules turn into a question about the issue's text is
 #              no status on the requirement, so the reply is refused naming it; a
-#              misread finding about it is its status (#2800, ADR-077 §6)
+#              misread finding about it is its status (#2800, ADR-077 §6); a
+#              finding born closed, or another field naming it, is none
 # IR9 [change] a records write that fails ends intake broken, saying why in
 #              the library's words (zb_rec_status_line); no list is left
 #              behind for later stages as if it were this one's
@@ -73,6 +74,9 @@ assert_eq "[IR12] a finding intake's rules make a question about the issue's tex
 _ir11 m $'RQFLAG-1: holds — the issue says so\n\nRQMISR: open — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the exit code.'
 assert_eq "[IR12] a misread finding about it is its status: not refused for it" "no" \
     "$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir11m-why" 2>/dev/null && echo yes || echo no)"
+_ir11 c $'RQFLAG-1: holds — the issue says so\n\nRQMISR: closed — the list says code, the issue says exit code\nkind: finding\ntype: misread\nabout: RQCODE-1\nquote: Keep the exit code.'
+assert_eq "[IR12] a finding born closed is no status on it: refused, naming it" "1|unusable|yes" \
+    "$(cat "$TEST_TEMP_DIR/ir11c" 2>/dev/null)|$(grep -qF "RQCODE-1 is owed" "$TEST_TEMP_DIR/ir11c-why" 2>/dev/null && echo yes || echo no)"
 
 print_test_section "IR10: open items"
 SD="$TEST_TEMP_DIR/sd"; mkdir -p "$SD/artifacts" "$SD/saved"

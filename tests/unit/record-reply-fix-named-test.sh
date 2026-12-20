@@ -9,10 +9,11 @@
 #
 # F2 [change] the re-ask quotes, after each problem on a line, what that line
 #             says; the problem itself never echoes the reply's words (#2678)
-# F3 [change] an owed record that is not a finding, named by a new finding of
-#             the reply, is judged as a due status is, on what the stage keeps
-#             after its hold (intake-records-test IR12); a question is no answer;
-#             an owed finding still needs an answer
+# F3 [change] an owed record that is not a finding is answered by the about of
+#             a new finding born open, of a type that is no question or note,
+#             judged again on what the stage keeps after its hold
+#             (intake-records-test IR12); nothing else answers it; an owed
+#             finding still needs an answer
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -67,10 +68,22 @@ _parse "$(_fnd "$_rq" "the requirement reads two ways")"$'\n\n'"$_ans"; _rc=$?
 assert_eq "[F3] a new finding about an owed requirement is not refused for it: it is judged with the due ones, on what the stage keeps" "no|yes" \
     "$(_yes grep -qF "$_rq is owed" <<< "$_probs")|$(_yes grep -qw -- "$_rq" <<< "$_ZB_REC_REPLY_DUE")"
 _parse "$(_qst "$_rq" "exit could mean two things; ASSUMED: the tool's")"$'\n\n'"$_ans"; _rc=$?
-assert_eq "[F3] ...so is one whose type is not yet given: the stage's hold may make it a question" "no|yes" \
-    "$(_yes grep -qF "$_rq is owed" <<< "$_probs")|$(_yes grep -qw -- "$_rq" <<< "$_ZB_REC_REPLY_DUE")"
+assert_eq "[F3] one with no type is no answer: the stage's hold may make it a question" "yes" \
+    "$(_yes grep -qF "$_rq is owed an answer and has none" <<< "$_probs")"
 _parse "$(_fnd "$_rq" "exit could mean two things" question)"$'\n\n'"$_ans"; _rc=$?
 assert_eq "[F3] a question about it is no answer" "yes" "$(_yes grep -qF "$_rq is owed an answer and has none" <<< "$_probs")"
+# Intake's own setup: its check owes a status on its own requirement, and closes.
+SI='{"by": "intake", "prefix": "RQ", "creates": ["requirement", "finding"], "closes": true}'
+_rqi=""; zb_rec_new_v _rqi "$IN" intake requirement RQCODE "keep the exit code"
+_msgi="$(zb_rec_message engine intake "$_rqi" "$_rqi" "$IN")"
+_parsei() { zb_rec_reply_ops_v _ops _probs "$IN" "$_msgi" "$SI" "$1"; }
+_parsei "$(printf 'RQMISR: open — the list says code\nkind: finding\ntype: misread\nabout: %s\nquote: Keep the exit code.' "$_rqi")"; _rc=$?
+assert_eq "[F3] (intake) a misread finding about its own requirement is not refused for it" "no|yes" \
+    "$(_yes grep -qF "$_rqi is owed" <<< "$_probs")|$(_yes grep -qF "@$_rqi" <<< "$_ZB_REC_REPLY_DUE")"
+_parsei "$(printf 'RQMISR: closed — the list says code\nkind: finding\ntype: misread\nabout: %s\nquote: Keep the exit code.' "$_rqi")"; _rc=$?
+assert_eq "[F3] (intake) a finding born closed is no answer" "yes" "$(_yes grep -qF "$_rqi is owed an answer and has none" <<< "$_probs")"
+_parsei "$(printf 'RQSTAT: open — keep the exit status\nsource: HYTEXT-2:2\ntag: %s' "$_rqi")"; _rc=$?
+assert_eq "[F3] (intake) a new requirement naming it in a field is no answer" "yes" "$(_yes grep -qF "$_rqi is owed an answer and has none" <<< "$_probs")"
 _parse "$(_fnd "$_f1" "the lock finding is not so")"$'\n\n'"$_rq: holds — checked"; _rc=$?
 assert_eq "[F3] an owed finding is not answered by a finding about it" "yes" \
     "$(_yes grep -qF "$_f1 is owed an answer and has none" <<< "$_probs")"

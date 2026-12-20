@@ -250,9 +250,9 @@ def fieldval($kn; $key; $val):
         | .ops[$i] |= ({op, id, field, value: $fv.v, line} + (if .fresh then {fresh} else {} end)
             + {after: {kind: $mine[$o.id].kind, text: (.ptext // $mine[$o.id].words), fields: $nf}}) end end)
 | .ans as $answered
-# An owed record no finding, named by a new finding, is judged with the due ones
-# on what the stage keeps (ADR-077 §6, #2800).
-| (.ops | zb_owed_said) as $said
+# An owed record no finding, the about of a new finding (zb_owes_said), is judged
+# again on what the stage keeps, marked @ among the due ones (ADR-077 §6, #2800).
+| (.ops | zb_owes_said) as $said
 | [($m.owes // [])[] | select(. as $o | ($answered[$o] | not) and $said[$o] and (isfinding($rules[$m.kinds[$o]]) | not))] as $byf
 | .probs += [($m.owes // [])[] | select(. as $o | $answered[$o] or ($byf | index([$o])) | not) | "\(.) is owed an answer and has none"]
 # A record of a kind the stage sees, due its status (due, in the message; ADR-077):
@@ -264,7 +264,7 @@ def fieldval($kn; $key; $val):
 # A record of its own the reply moves or rewords that names a due one is its word on it.
 | ([.ops[] | select((.id | type) == "string" and $mine[.id] != null) | ((.after | objects | .fields) // $mine[.id].fields)] | zb_owed_ids) as $ownsaid
 | [($m.due // [])[] | select(. as $d | ($answered[$d] or $ownsaid[$d]) | not)] as $owed
-| .due = ($owed + $byf | unique) | .defer = any($fs[]; (.fields.about | type) != "string")
+| .due = ($owed + ($byf | map("@" + .))) | .defer = any($fs[]; (.fields.about | type) != "string")
 | (if .defer then . else .probs += [$owed[] | select(. as $d | $found[$d] | not) | zb_owed_line] end)
 | (if all($lines[]; .value | ws | . == "") then .probs += ["the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise"] else . end)
 | (.probs | map(if length > 200 then .[:199] + "…" else . end)) as $p
@@ -382,15 +382,16 @@ def zb_rec_reclike($p): test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+:") or (startswi
 def zb_owed_line: "\(.) is owed your status: \(.): holds — <why it holds>, or a finding of yours about it";
 def zb_owed_ids: [.[] | objects | select(((.type // "finding") | IN("question", "note")) | not) | ((.about | strings | splits(" +")), .[])
     | (strings, (arrays | .[] | strings)) | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$"))] | map({key: ., value: true}) | from_entries;
-def zb_owed_said: ([.[] | select(.op == "new") | .fields] | zb_owed_ids) + ([.[] | select(.op == "answer") | {key: .id, value: true}] | from_entries);'
+def zb_owed_said: ([.[] | select(.op == "new") | .fields] | zb_owed_ids) + ([.[] | select(.op == "answer") | {key: .id, value: true}] | from_entries);
+# An owed answer: only a new finding born open, of a type (no question or note), by its about (#2800).
+def zb_owes_said: [.[] | select(.op == "new" and .to == null and ((.fields.type // "") | IN("", "question", "note") | not)) | .fields.about | strings | splits(" +")] | map({key: ., value: true}) | from_entries;
+# What of <due> the ops leave owed: a status (zb_owed_said), or an answer marked @ (zb_owes_said).
+def zb_owed_left($due): [$due | splits(" +") | select(. != "")] as $d | if $d == [] then [] else zb_owed_said as $f | zb_owes_said as $o
+    | [$d[] | if startswith("@") then .[1:] | select(. as $i | $o[$i] | not) | "\(.) is owed an answer and has none" else select(. as $i | $f[$i] | not) | zb_owed_line end] end;'
 # holdout also asks again for each status the reply owes (ZB_REC_DUE, from
 # the take) that its ops neither give nor excuse by a finding: in the jq the
 # hook runs already, so no process of its own (ADR-065).
-_ZB_REC_HOLD_JQ="$_ZB_REC_OWED_JQ"'def zb_owed_in($due): ($due | [splits(" +") | select(. != "")]) as $d
-    | if ($d | length) == 0 then [] else
-      ((.ops // []) | zb_owed_said) as $f
-      | [$d[] | select(. as $i | $f[$i] | not) | zb_owed_line] end;
-def holdout($x): [(.ops // [] | tojson), (((.hard // []) + zb_owed_in($ENV.ZB_REC_DUE // "")) | join("\n")), ((.soft // []) | join("\n"))] + $x
+_ZB_REC_HOLD_JQ="$_ZB_REC_OWED_JQ"'def holdout($x): [(.ops // [] | tojson), (((.hard // []) + ((.ops // []) | zb_owed_left($ENV.ZB_REC_DUE // ""))) | join("\n")), ((.soft // []) | join("\n"))] + $x
     | map(tostring | gsub("\u001e"; " ")) | join("\u001e");'
 _zb_rec_hold_split() {
     local _t="${1%$'\n'}"; local -a _f=()
@@ -442,9 +443,7 @@ zb_rec_reply_take() {
             # so (_ZB_REC_HOLD_STALE); with no hold, when the reader left them.
             if (( _n == 0 )) && [[ -n "$_ZB_REC_REPLY_DUE" ]] \
                 && { [[ -n "$_hold" && -n "${_ZB_REC_HOLD_STALE:-}" ]] || [[ -z "$_hold" && -n "$_ZB_REC_REPLY_DEFER" ]]; }; then
-                _probs="$(jq -r --arg due "$_ZB_REC_REPLY_DUE" "$_ZB_REC_OWED_JQ"'
-                    zb_owed_said as $f
-                    | $due | splits(" +") | select(. != "" and ($f[.] | not)) | zb_owed_line' <<< "$_ops")" \
+                _probs="$(jq -r --arg due "$_ZB_REC_REPLY_DUE" "$_ZB_REC_OWED_JQ"'zb_owed_left($due)[]' <<< "$_ops")" \
                     || { _zb_rec_take_fail "the owed statuses could not be read off the reply"; return 3; }
                 [[ -n "$_probs" ]] && _n=1
             fi
