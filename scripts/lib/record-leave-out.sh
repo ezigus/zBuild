@@ -43,6 +43,26 @@ _zb_rec_take_blank() {
     _ZB_BLANK_TEXT="${_r%%$'\x1e'*}" _ZB_BLANK_LEFT="${_r#*$'\x1e'}"
 }
 
+# _zb_rec_quote_lines <var> <problems> <reply> — each problem on a line with
+# what that line of <reply> says after it (#2800), so the re-ask names what to
+# fix. For the model alone: a problem never echoes a reply's words (#2678).
+# Split as the reader splits, control characters taken out; no process.
+_zb_rec_quote_lines() {
+    local -n _zql="$1"; local _zqt="$3" _zqp _zqq; local -a _zqL=()
+    _zqt="${_zqt//$'\r\n'/$'\n'}"
+    for _zqp in $'\r' $'\v' $'\f' $'\xc2\x85' $'\xe2\x80\xa8' $'\xe2\x80\xa9'; do _zqt="${_zqt//"$_zqp"/$'\n'}"; done
+    mapfile -t _zqL <<< "$_zqt"
+    _zql=""
+    while IFS= read -r _zqp; do
+        if [[ "$_zqp" =~ ^line\ ([0-9]+):\  ]] && (( BASH_REMATCH[1] >= 1 && BASH_REMATCH[1] <= ${#_zqL[@]} )); then
+            _zqq="${_zqL[BASH_REMATCH[1] - 1]//[[:cntrl:]]/}"
+            (( ${#_zqq} > 60 )) && _zqq="${_zqq:0:59}…"
+            _zqp+="; you wrote \"$_zqq\""
+        fi
+        _zql+="${_zql:+$'\n'}$_zqp"
+    done <<< "$2"
+}
+
 # _zb_rec_take_blank_step — the take's next pass: blanks the records its
 # _probs name in its _txt, adding their problems to its _left; rc 0 when a
 # line was blanked (read it again), 1 when none was, 2 when jq failed (said).

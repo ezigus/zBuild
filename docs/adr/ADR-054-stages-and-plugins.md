@@ -16,7 +16,7 @@ A stage is declared in `config/stages/<stage>.yaml`, which holds:
 - `description:`, one line saying what the stage does;
 - its model `calls`, each with its tools and its persona, and its tier and limits;
 - its `outputs`;
-- `records:` — the kinds it `creates` and `sees`, the types it declares with their fields, the words it uses, and `stops_run`;
+- `records:` — the kinds it `creates` and `sees` (and of those it sees, the ones whose status its own code states, `states_itself`), the types it declares with their fields, the words it uses, and `stops_run`;
 - its readers.
 
 The engine identifies a stage by its stage file everywhere: records, statuses, routing, outputs. A stage file that does not load, or names a plugin that does not exist, refuses the run before anything starts. So does the contract check, on every run: each output id is claimed by one stage, each output has a versioned type and a known format, each stage declares exactly one summary output, and no stage declares `inputs:`.
@@ -81,7 +81,7 @@ A job told apart from its code lets one plugin serve several stages, lets the en
 
 ## Enforced by
 
-- §1 → `tests/unit/stage-files-test.sh`; `tests/unit/template-resolvability-preflight-test.sh`; `tests/integration/contract-checks-always-on-test.sh`; `tests/unit/summary-mandatory-test.sh`; `tests/unit/contract-validator-output-uniqueness-test.sh`; `tests/unit/core-pipeline-contract-validator-test.sh`; `tests/unit/dispatch-identity-test.sh`; `tests/unit/unit-name-test.sh`
+- §1 → `tests/unit/stage-files-test.sh`; `tests/unit/manifest-records-test.sh` M6; `tests/unit/template-resolvability-preflight-test.sh`; `tests/integration/contract-checks-always-on-test.sh`; `tests/unit/summary-mandatory-test.sh`; `tests/unit/contract-validator-output-uniqueness-test.sh`; `tests/unit/core-pipeline-contract-validator-test.sh`; `tests/unit/dispatch-identity-test.sh`; `tests/unit/unit-name-test.sh`
 - §2 → `tests/unit/plugin-manifests-test.sh` K1, K2, K3; `tests/unit/plugin-hook-contract-test.sh`; `tests/unit/event-schema-emitted-coverage-test.sh`; `tests/unit/requires-core-resolution-test.sh`; `tests/integration/core-plugin-registry-test.sh`; `tests/unit/core-event-bus-test.sh`
 - §3 → `tests/unit/stage-output-file-test.sh`; `tests/unit/manifest-records-test.sh`
 - §4 → `tests/unit/dispatch-rc-guard-test.sh`; `tests/unit/stage-output-file-test.sh` SO7b; `tests/unit/record-file-test.sh`

@@ -42,7 +42,7 @@ Design is told the code each part's type gives, the same for each part of that t
 
 ### §6 — Stating a status
 
-A stage sees the kinds its stage file lists under `sees:`, and owes a status on each record of them: **holds** (it checked it and finds it right), or a **finding** about it. There are no verdicts. A reply that leaves a status owed is asked again once, naming each. A record of the stage's own that names another record's id whole in a field (build's change naming its step) is also its status on it; an id inside a sentence never counts.
+A stage sees the kinds its stage file lists under `sees:`, and owes a status on each record of them: **holds** (it checked it and finds it right), or a **finding** about it. There are no verdicts. A reply that leaves a status owed is asked again once, naming each. A record of the stage's own that names another record's id whole in a field (build's change naming its step) is also its status on it; an id inside a sentence never counts. An answer a reply owes on a record that is not a finding is given by a new finding about it in the same reply, as by holds; one owed on a finding needs an answer word (ADR-067 §7). A stage whose own code states its status on a kind (intake's holds on each issue text it took in) lists that kind under `states_itself:` too, and its calls are not asked for one.
 
 ### §7 — When a record is done
 
@@ -68,6 +68,6 @@ One shape for every statement lets the engine route, count and show work without
 - §3 → `tests/unit/record-declared-types-test.sh`; `tests/unit/manifest-records-test.sh`
 - §4 → `tests/unit/ids-one-rule-test.sh`; `tests/unit/finding-ids-writers-test.sh`; `tests/unit/stage-files-test.sh`; `tests/unit/design-records-test.sh` DR14
 - §5 → `tests/unit/record-writer-checks-test.sh`; `tests/unit/stage-record-answers-test.sh`; `tests/unit/records-previous-work-test.sh`
-- §6 → `tests/unit/owed-status-test.sh`; `tests/unit/records-seen-test.sh`
+- §6 → `tests/unit/owed-status-test.sh`; `tests/unit/records-seen-test.sh`; `tests/unit/record-reply-fix-named-test.sh` F3; `tests/unit/prompt-contract-every-stage-test.sh` E14; `tests/unit/manifest-records-test.sh` M6
 - §7 → `tests/unit/run-open-items-test.sh`; `tests/unit/records-seen-test.sh` RS7; `tests/integration/loop-ends-by-records-test.sh`
 - §8 → `tests/unit/record-file-test.sh`; `tests/unit/records-saved-copy-test.sh`; `tests/integration/records-saved-copy-test.sh`; `tests/unit/restore-outdated-records-test.sh`

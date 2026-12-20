@@ -20,9 +20,9 @@
 #                                    kind that must change) re-points it
 # Every other line is text that carries on, starting "| "; a blank line ends
 # the item; the stop word is the engine's (read as the router reads it); an
-# empty reply is a problem. Anything else, an
-# unknown id, a missed owed answer, or a change the rules refuse is a problem,
-# named by its line, and the stage asks again once (ADR-067 §5–§8).
+# empty reply is a problem. Anything else, an unknown id, a missed owed answer,
+# or a change the rules refuse is a problem, named by its line, and the stage
+# asks again once (ADR-067 §5–§8).
 #
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail.
 
@@ -85,8 +85,7 @@ def fieldval($kn; $key; $val):
 ($own.records | map({key: .id, value: {kind, state, set: (.fields | keys), fields, words: rec_words}}) | from_entries) as $mine
 | ($m.carries | map({key: ., value: true}) | from_entries) as $ctab
 # CRLF is one line break; a bare carriage return, a vertical tab, a form feed
-# and the Unicode line breaks end a line too (one pass,
-# then a plain split).
+# and the Unicode line breaks end a line too (one pass, then a plain split).
 | ($zbreply | explode as $c | [range(0; $c | length) as $i | $c[$i]
     | if . == 13 then (if ($c[$i + 1] // 0) == 10 then empty else 10 end)
       elif . == 11 or . == 12 or . == 133 or . == 8232 or . == 8233 then 10 else . end] | implode | split("\n") | to_entries) as $lines
@@ -114,7 +113,8 @@ def fieldval($kn; $key; $val):
     # The stop word, read as the router reads it (_route_has_done_sentinel).
     # One pass over the line: jq'"'"'s gsub costs the square of its matches.
     elif ($l | ascii_upcase | explode | map(select((. >= 65 and . <= 90) or (. >= 48 and . <= 57))) | implode) == "LOOPCOMPLETE" then .cur = null | .last = null | .skip = false
-    elif $hdr == null and $reclike then .skipans = false | bad("a record line is <id or code>: <state> — <text>")
+    elif $hdr == null and $reclike then .skipans = false | [$l | capture("^(?<id>[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+):(?<n>[0-9]+)")?][0] as $lb
+      | bad(if $lb != null then "\($lb.id):\($lb.n) is line \($lb.n) of \($lb.id), not an id; the id is \($lb.id)" else "a record line is <id or code>: <state> — <text>" end)
     # A record line whose code is no code (#2773): said so, and what a code is.
     elif $nocode then .skipans = false
       | ($l | split(":")[0] | .[:20]) as $c | bad(if $c | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$") then "\($c) is not your code: a new record'"'"'s code starts with \($S.prefix); an answer names its record'"'"'s id, with its number (\($c)-<its number>)"
@@ -251,7 +251,9 @@ def fieldval($kn; $key; $val):
         | .ops[$i] |= ({op, id, field, value: $fv.v, line} + (if .fresh then {fresh} else {} end)
             + {after: {kind: $mine[$o.id].kind, text: (.ptext // $mine[$o.id].words), fields: $nf}}) end end)
 | .ans as $answered
-| .probs += [($m.owes // [])[] | select(. as $o | $answered[$o] | not) | "\(.) is owed an answer and has none"]
+# An owed record no finding is answered by a new finding about it (ADR-077 §6, #2800).
+| ([.ops[] | select(.op == "new" and isfinding($rules[.kind // ""])) | .fields] | zb_owed_ids) as $byf
+| .probs += [($m.owes // [])[] | select(. as $o | $answered[$o] or ($byf[$o] and (isfinding($rules[$m.kinds[$o]]) | not)) | not) | "\(.) is owed an answer and has none"]
 # A record of a kind the stage sees, due its status (due, in the message; ADR-077):
 # owed unless the reply names it (zb_owed_said). Those it does not answer go to the
 # hold (DUE), checked again on what it keeps (holdout); a finding that does not yet
@@ -272,11 +274,11 @@ def fieldval($kn; $key; $val):
 
 # zb_rec_reply_ops_v <ops-var> <problems-var> <file> <message-json> <stage-json>
 # <reply> — the reply's changes to the stage's own file (a JSON list, each with
-# its line) and its problems (one a line); rc 1 when there is one, rc 2 when
-# the file, the stage or the message is not one the model can be blamed for:
-# _ZB_REC_LIB_RC then says which (2 a file that cannot be used, 3 the setup or
-# jq, 0 the caller's stage or message). Writes nothing. _ZB_REC_REPLY_LINES holds each change's line, in order, and
-# _ZB_REC_REPLY_BY the stage writing.
+# its line) and its problems (one a line); rc 1 when there is one, rc 2 when the
+# file, the stage or the message is not one the model can be blamed for:
+# _ZB_REC_LIB_RC then says which (2 a file that cannot be used, 3 the setup or jq,
+# 0 the caller's stage or message). Writes nothing. _ZB_REC_REPLY_LINES holds
+# each change's line, in order, and _ZB_REC_REPLY_BY the stage writing.
 _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""; _ZB_REC_REPLY_ITEMS="[]"
 
 zb_rec_reply_ops_v() {
@@ -364,8 +366,7 @@ _ZB_REC_HOLD_X=()
 # problems and its soft ones (a line each), then its own fields, joined by a
 # record separator; _zb_rec_hold_split sets them in the shell — one jq a hook,
 # never one a field (ADR-065). A separator in model text is made a space.
-# The line that asks a stage for a status it owes (the reader, and the take
-# after a hold).
+# The line that asks a stage for a status it owes (the reader; the take after a hold).
 # What a reply's ops say something about: what it answers, and each record a
 # new record of its points at — a field (or list item) that is a record id whole,
 # as a finding's about, a change's step, a SPEC's requirements; never an id
@@ -478,8 +479,8 @@ zb_rec_reply_take() {
         done
         (( _try == 2 )) && break
         # The lines left out are named too, beside a status still owed.
-        _zb_rec_lines_union _probs "$_soft"
-        _p="$(stage_prompt_reask "$_prompt" $'\n'"$_probs" "$_reply")"
+        _zb_rec_lines_union _probs "$_soft"; _zb_rec_quote_lines _p "$_probs" "$_reply"
+        _p="$(stage_prompt_reask "$_prompt" $'\n'"$_p" "$_reply")"
     done
     # A soft problem never costs the reply: a first reply whose only problems
     # were soft stands when the one asked again cannot be used.

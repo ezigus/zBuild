@@ -20,6 +20,9 @@ records:
   creates: [requirement, finding]
   reader: lib/reader.sh
   sees: [issue-text]
+  # #2800: intake's code states holds on each issue text it took in
+  # (_ireq_texts_hold); its calls are never asked for it.
+  states_itself: [issue-text]
   stops_run: true
   kinds:
     finding:

@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# tests/unit/record-reply-fix-named-test.sh — a refused line is quoted back with
+# what to write instead, and a finding about an owed record is its answer
+# (#2800, ADR-067 §5, ADR-077 §6).
+#
+# Why: the reader refused `HYTEXT-1:2 holds — …` with the general form alone, and
+# the model wrote the same label again on the re-ask; and a check that raised a
+# finding about a requirement it owed a status on was refused for owing it.
+#
+# F1 [change] a line starting with an id and a line label (<id>:<n>) is refused
+#             naming the label as a line of the record and the id to write
+# F2 [change] the re-ask quotes, after each problem on a line, what that line
+#             says; the problem itself never echoes the reply's words (#2678)
+# F3 [change] an owed record that is not a finding is answered by a new finding
+#             about it in the same reply; an owed finding still needs an answer
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../scripts/lib/record-reply.sh
+source "$REPO_ROOT/scripts/lib/record-reply.sh"
+
+print_test_header "a refused line quoted back; a finding answers an owed record (#2800)"
+setup_test_env "record-reply-fix-named"
+
+T="$(cd "$TEST_TEMP_DIR" && pwd)"
+export ZBUILD_RUN_ID="run-f" ZBUILD_STAGE_TRY=1
+_rq="" _f1="" _c1=""
+_yes() { "$@" && echo yes || echo no; }
+IN="$T/records-intake.json"; TE="$T/records-test.json"; BU="$T/records-build.json"
+zb_rec_new_v _rq "$IN" intake requirement RQEXIT "the tool exits 0 on success"
+zb_rec_new_v _f1 "$TE" test finding TELOCK "the lock is not released on error"
+zb_rec_new_v _c1 "$BU" build change BUTRAP "release the lock in the trap"
+ST='{"by": "build", "prefix": "BU", "creates": ["change", "finding"]}'
+_ops=""; _probs=""
+_msg="$(zb_rec_message engine build "$_rq $_f1 $_c1" "$_rq $_f1" "$IN" "$TE" "$BU")"
+_parse() { zb_rec_reply_ops_v _ops _probs "$BU" "$_msg" "$ST" "$1"; }
+_ans="$_f1: fixed — released"
+
+# ── F1: an id with a line label ─────────────────────────────────────────────
+_parse "$_rq:2 holds — the issue says so"$'\n'"$_ans"; _rc=$?
+assert_eq "[F1] <id>:<n> is named as line n of the record, with the id to write" "1|yes" \
+    "$_rc|$(_yes grep -qxF "line 1: $_rq:2 is line 2 of $_rq, not an id; the id is $_rq" <<< "$_probs")"
+_parse "$_rq:2: holds — the issue says so"$'\n'"$_ans"; _rc=$?
+assert_eq "[F1] ...with a colon after the label too" "1|yes" \
+    "$_rc|$(_yes grep -qxF "line 1: $_rq:2 is line 2 of $_rq, not an id; the id is $_rq" <<< "$_probs")"
+
+# ── F2: the re-ask quotes each refused line ─────────────────────────────────
+_msg2="$(zb_rec_message engine build "$_f1 $_c1" "$_f1" "$TE" "$BU")"
+_ask() {   # first reply $_bad, then a good one; each prompt kept
+    _n=$(( $(cat "$T/n" 2>/dev/null || echo 0) + 1 )); echo "$_n" > "$T/n"; printf '%s\n' "$1" > "$T/prompt.$_n"
+    if (( _n == 1 )); then printf '%s\n' "$_bad"; else printf '%s\n' "$_ans"; fi
+}
+_take() { rm -f "$T/n" "$T/prompt."*; cp "$BU" "$T/b.json"; zb_rec_reply_take "$T/b.json" "$_msg2" "$ST" _ask "do the work" > /dev/null 2> "$T/err"; }
+_long="I looked at the whole change and it is fine, nothing to raise at all here"
+_bad="$_ans"$'\n'"$_long"$'\n\n'"$_c1 fixed the lock"$'\n\n'"$_c1: Moved — x"$'\r'"under it, $(printf '\033')[31m"
+_take
+_p2="$(cat "$T/prompt.2" 2>/dev/null)"
+assert_contains "[F2] a sentence of one's own is quoted after its problem, cut at 60 characters" "$_p2" \
+    "leave out any sentence of your own; you wrote \"${_long:0:59}…\""
+assert_contains "[F2] a line with no colon is quoted" "$_p2" "line 4: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a \"| \" line carries on the one above; leave out any sentence of your own; you wrote \"$_c1 fixed the lock\""
+assert_contains "[F2] a record line not in its form is quoted" "$_p2" "line 6: a record line is <id or code>: <state> — <text>; you wrote \"$_c1: Moved — x\""
+assert_contains "[F2] lines are counted as the reader counts them (a carriage return ends one), control characters left out" "$_p2" \
+    "line 7: a control character: write the line without it; you wrote \"under it, [31m\""
+_rq2="$(cat "$T/err")$_ZB_REC_TAKE_NOTES"
+assert_eq "[F2] the problems themselves never echo the reply's words (#2678)" "no|no" \
+    "$(_yes grep -qF "fixed the lock" <<< "$_rq2")|$(_yes grep -qF "I looked" <<< "$_rq2")"
+
+# ── F3: a finding about an owed record answers it ───────────────────────────
+_fnd() { printf 'BUTWO: open — %s\nkind: finding\nabout: %s\nfix: design-part\nquote: core/x.sh | x' "$2" "$1"; }
+_parse "$(_fnd "$_rq" "the requirement reads two ways")"$'\n\n'"$_ans"; _rc=$?
+assert_eq "[F3] a new finding about an owed requirement is its answer" "no" \
+    "$(_yes grep -qF "$_rq is owed an answer" <<< "$_probs")"
+_parse "$(_fnd "$_f1" "the lock finding is not so")"$'\n\n'"$_rq: holds — checked"; _rc=$?
+assert_eq "[F3] an owed finding is not answered by a finding about it" "yes" \
+    "$(_yes grep -qF "$_f1 is owed an answer and has none" <<< "$_probs")"
+_parse "$_ans"; _rc=$?
+assert_eq "[F3] (guard) with neither, the requirement is still owed" "yes" \
+    "$(_yes grep -qF "$_rq is owed an answer and has none" <<< "$_probs")"
+
+print_test_results
