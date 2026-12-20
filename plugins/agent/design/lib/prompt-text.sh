@@ -93,13 +93,11 @@ How a test sets this up, checks it and cleans up after it is the test's.
 
 Its tag says what work it needs. Look at the code before you choose:
 - code — it needs code. Its test must fail on the code as it is before your
-  change, and pass after it. If the code already does it, it is not code. Every
-  SPEC except a doc one describes what someone could see happen, not what a
-  file contains: no test can prove "x.sh contains foo".
+  change, and pass after it. If the code already does it, it is not code. No
+  test can prove "x.sh contains foo".
 - no-code — work that changes no behaviour: a test, config, or a refactor. Its
   test must pass after the change; it need not fail before.
-- doc — it changes a doc. It has no test and no parts: say in its words what
-  the doc must tell a reader.
+- doc — it changes a doc.
 - done — the code from before your change already does it. Name the evidence:
   evidence: <a file by its path from the repository root> | <one line of it, copied as it is>
   or an existing test file named alone. The text must be in the file on the

@@ -207,7 +207,8 @@ for _t in 'an empty input returns rc 1' 'build writes a summary when the diff is
           'scripts/x.sh prints an error and exits 1 when the file does not exist' \
           'the design prompt contains the evidence syntax' \
           'a manifest that declares no key is rejected by the loader' \
-          'design-gate fails a design whose scope block is empty'; do
+          'design-gate fails a design whose scope block is empty' \
+          'when someone runs scripts/install-remote.sh there is no such script to run'; do
     _run_gate "$(_spec WORK code "$_t")"
     assert_eq "[G7] guard: '$_t' passes" "pass" "$VERDICT"
 done

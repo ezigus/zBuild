@@ -26,6 +26,16 @@ issue. Its status follows from three facts:
 When a SPEC is a test the issue asks for, judge the behaviour that test proves: when the code already behaves so, no test of it existing yet does not make it [code].
 EOF
 
+# What each status carries, and a removal's form (#2802): the check that asks for
+# a status says what it carries, so the writer never keeps parts a [doc] has none of.
+IFS= read -r -d '' _DJR_CARRIES <<'EOF' || true
+What each status carries:
+- [code] and [done]: Given/When/Then of what someone could see happen, never what a file contains.
+- [no-code]: Given/When/Then only if it has them, held to the same rules.
+- [doc]: no Given/When/Then and no test: in its own words, what the doc must tell a reader. A SPEC that becomes [doc] drops its parts.
+A SPEC that removes something says what happens when someone uses the removed thing — When: someone runs scripts/old.sh; Then: there is no such script to run — never that a file no longer exists.
+EOF
+
 IFS= read -r -d '' _DJR_SEVERAL <<'EOF' || true
 Several SPECs may cover one requirement together, one thing each: judge every
 SPEC that names it, together.
@@ -71,7 +81,7 @@ Before you answer, check every part of the design against these rules — the pa
 EOF
 
 # Each value without the heredoc's last newline: the prompts place their own.
-_DJR_PARTS="${_DJR_PARTS%$'\n'}" _DJR_STATUS="${_DJR_STATUS%$'\n'}" _DJR_SEVERAL="${_DJR_SEVERAL%$'\n'}"
+_DJR_PARTS="${_DJR_PARTS%$'\n'}" _DJR_STATUS="${_DJR_STATUS%$'\n'}" _DJR_CARRIES="${_DJR_CARRIES%$'\n'}" _DJR_SEVERAL="${_DJR_SEVERAL%$'\n'}"
 _DJR_COVER="${_DJR_COVER%$'\n'}" _DJR_LINES_A="${_DJR_LINES_A%$'\n'}" _DJR_LINES_B="${_DJR_LINES_B%$'\n'}"
 _DJR_RECHECK="${_DJR_RECHECK%$'\n'}" _DJR_HEAD="${_DJR_HEAD%$'\n'}"
 
@@ -85,6 +95,8 @@ _design_judged_rules_v() {
 ${_DJR_PARTS}
 
 ${_DJR_STATUS}
+
+${_DJR_CARRIES}
 
 ${_DJR_SEVERAL}
 
