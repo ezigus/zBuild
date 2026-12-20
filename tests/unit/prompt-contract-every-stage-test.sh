@@ -40,7 +40,9 @@
 #   E14 [change]: (decided with the user 2026-12-14) every stage that sees
 #                kinds is told, in the engine's rules, to give its status on
 #                each record of them, in the one wording (zb_record_seen_form_v),
-#                once; a stage that sees none is not
+#                once; a stage that sees none is not, nor asked of a kind whose
+#                status its own code states (records: states_itself), so
+#                intake's calls are asked nothing of the issue's text (#2800)
 #   E12 [change]: (ADR-067 §7, decided with the user 2026-12-07) every stage
 #                that answers findings is told it may answer a finding its own
 #                check raised, and that its check decides
@@ -401,6 +403,9 @@ _bad14=""
 for _sf in "$REPO_ROOT"/config/stages/*.yaml; do
     _s="$(basename "$_sf" .yaml)"; _sv14="" _r14="" _r14f="" _w14=""
     zb_manifest_records_v _sv14 "$_sf" sees 2>/dev/null
+    _si14=""; zb_manifest_records_v _si14 "$_sf" states_itself 2>/dev/null
+    for _k14 in $_si14; do _sv14=" $_sv14 "; _sv14="${_sv14// $_k14 / }"; done
+    read -r -a _a14 <<< "$_sv14"; _sv14="${_a14[*]}"
     _stage_block_rules_pair_v _r14 _r14f "$_s" "$TEST_TEMP_DIR/state14" "$_sf" 2>/dev/null
     zb_record_seen_form_v _w14 "$_sv14"
     if [[ -z "$_sv14" ]]; then [[ "$_r14" == *"each get your status"* ]] && _bad14+="$_s(sees none, asked) "
@@ -408,6 +413,10 @@ for _sf in "$REPO_ROOT"/config/stages/*.yaml; do
         _n14="${_r14//"$_w14"/}"; (( (${#_r14} - ${#_n14}) == ${#_w14} )) || _bad14+="$_s "; fi
 done
 assert_eq "[E14] every stage that sees kinds is asked its status on them, once, in the one wording" "" "$_bad14"
+_si14=""; zb_manifest_records_v _si14 "$REPO_ROOT/config/stages/intake.yaml" states_itself 2>/dev/null
+_r14="" _r14f=""; _stage_block_rules_pair_v _r14 _r14f intake "$TEST_TEMP_DIR/state14" "$REPO_ROOT/config/stages/intake.yaml" 2>/dev/null
+assert_eq "[E14] intake states the issue's text itself: its calls are not asked a status on it (#2800)" "issue-text|no|no" \
+    "$_si14|$([[ "$_r14$_r14f" == *"each get your status"* ]] && echo yes || echo no)|$([[ "$_r14$_r14f" == *issue-text* ]] && echo yes || echo no)"
 
 # ─── E13: one call take ────────────────────────────────────────────────────
 _bad13=""

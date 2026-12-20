@@ -323,6 +323,11 @@ EOF
     # user 2026-12-14).
     local _sbr_sv="" _sbr_seen=""
     declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_sv "$manifest" sees 2>/dev/null
+    # Not a kind whose status its own code states (states_itself, #2800).
+    local _sbr_si="" _sbr_k; local -a _sbr_a=()
+    declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_si "$manifest" states_itself 2>/dev/null
+    for _sbr_k in $_sbr_si; do _sbr_sv=" $_sbr_sv "; _sbr_sv="${_sbr_sv// $_sbr_k / }"; done
+    read -r -a _sbr_a <<< "$_sbr_sv"; _sbr_sv="${_sbr_a[*]}"
     if [[ -n "$_sbr_sv" ]]; then
         zb_record_seen_form_v _sbr_seen "$_sbr_sv"
         [[ -n "$_sbr_seen" ]] && _rules+="- ${_sbr_seen//$'\n'/$'\n'  }"$'\n'

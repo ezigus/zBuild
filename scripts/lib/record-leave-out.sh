@@ -17,8 +17,10 @@ zb_rec_hold_leave() {
 
 # zb_rec_hold_leave_apply — the changes without those left out (one jq, only
 # when one is); _ZB_REC_HOLD_LEFT keeps their lines for the stage's own lists.
+# What is owed is judged again on what is left (_ZB_REC_HOLD_STALE, #2800).
 zb_rec_hold_leave_apply() {
     [[ -n "${_ZB_REC_HOLD_LEFT:-}" ]] || return 0
+    _ZB_REC_HOLD_STALE=1
     _ZB_REC_HOLD_OPS="$(jq -c --arg b "$_ZB_REC_HOLD_LEFT " '[.[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)]' <<< "$_ZB_REC_HOLD_OPS")"
 }
 
@@ -41,6 +43,26 @@ _zb_rec_take_blank() {
            ($P | join("\n"))]
         | map(gsub("\u001e"; " ")) | join("\u001e")')" || return 1
     _ZB_BLANK_TEXT="${_r%%$'\x1e'*}" _ZB_BLANK_LEFT="${_r#*$'\x1e'}"
+}
+
+# _zb_rec_quote_lines <var> <problems> <reply> — each problem on a line with
+# what that line of <reply> says after it (#2800), so the re-ask names what to
+# fix. For the model alone: a problem never echoes a reply's words (#2678).
+# Split as the reader splits, control characters taken out; no process.
+_zb_rec_quote_lines() {
+    local -n _zql="$1"; local _zqt="$3" _zqp _zqq; local -a _zqL=()
+    _zqt="${_zqt//$'\r\n'/$'\n'}"
+    for _zqp in $'\r' $'\v' $'\f' $'\xc2\x85' $'\xe2\x80\xa8' $'\xe2\x80\xa9'; do _zqt="${_zqt//"$_zqp"/$'\n'}"; done
+    mapfile -t _zqL <<< "$_zqt"
+    _zql=""
+    while IFS= read -r _zqp; do
+        if [[ "$_zqp" =~ ^line\ ([0-9]+):\  ]] && (( BASH_REMATCH[1] >= 1 && BASH_REMATCH[1] <= ${#_zqL[@]} )); then
+            _zqq="${_zqL[BASH_REMATCH[1] - 1]//[[:cntrl:]]/}"
+            (( ${#_zqq} > 60 )) && _zqq="${_zqq:0:59}…"
+            _zqp+="; you wrote \"$_zqq\""
+        fi
+        _zql+="${_zql:+$'\n'}$_zqp"
+    done <<< "$2"
 }
 
 # _zb_rec_take_blank_step — the take's next pass: blanks the records its

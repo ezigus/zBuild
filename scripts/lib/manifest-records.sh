@@ -100,8 +100,8 @@ zb_manifest_readers_v() {
 # creates records has an id_prefix and its primary output is its one output file,
 # of type stage-output.json@1, named <name>-output.json (its saved copy is found
 # by that name; #2754); no output is of a type the one file replaced; no key
-# but creates and sees, each
-# written [kind, kind], and stops_run (true or false; true only on a stage that
+# but creates, sees and states_itself (kinds it sees whose status its own code
+# states, #2800), each written [kind, kind], and stops_run (true or false; true only on a stage that
 # creates records: findings about them stop the run, #2677 step 4). Prints each problem, naming the manifest; rc 1 when
 # there is one.
 zb_manifest_records_check() {
@@ -150,9 +150,9 @@ zb_manifest_records_check() {
                     :   # #2677 step 5: read below (zb_manifest_records_decl_v)
                 elif [[ "$_k" == reader ]]; then
                     :   # read below (zb_manifest_records_reader_v)
-                elif [[ "$_k" != creates && "$_k" != sees ]]; then
-                    printf '%s: records: %s is not creates, sees, stops_run, kinds, types or reader\n' "$_rel" "$_k"; _bad=1
-                elif [[ ! "$_l" =~ ^[[:space:]]{2}[a-z]+:[[:space:]]*\[[^]]*\][[:space:]]*$ ]]; then
+                elif [[ "$_k" != creates && "$_k" != sees && "$_k" != states_itself ]]; then
+                    printf '%s: records: %s is not creates, sees, states_itself, stops_run, kinds, types or reader\n' "$_rel" "$_k"; _bad=1
+                elif [[ ! "$_l" =~ ^[[:space:]]{2}[a-z_]+:[[:space:]]*\[[^]]*\][[:space:]]*$ ]]; then
                     printf '%s: records: %s is written [kind, kind]\n' "$_rel" "$_k"; _bad=1
                 fi
             elif [[ "$_l" =~ ^[[:space:]]{3,} && "$_k" != kinds && "$_k" != types ]]; then
@@ -183,6 +183,11 @@ zb_manifest_records_check() {
             elif [[ ! -f "$_cd/$_rd" ]]; then printf '%s: records: reader %s is not a file of the plugin\n' "$_rel" "$_rd"; _bad=1; fi
         fi
         zb_manifest_records_v _cr "$_m" creates; zb_manifest_records_v _se "$_m" sees
+        # #2800: a kind whose status the stage's own code states is one it sees.
+        local _si=""; zb_manifest_records_v _si "$_m" states_itself
+        for _w in $_si; do
+            [[ " $_se " == *" $_w "* ]] || { printf '%s: records: states_itself %s is not a kind it sees\n' "$_rel" "$_w"; _bad=1; }
+        done
         for _w in $_cr $_se; do
             [[ -f "$_root/config/records/$_w.json" ]] && continue
             printf '%s: records: %s is not a kind of config/records\n' "$_rel" "$_w"; _bad=1
