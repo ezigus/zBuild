@@ -250,9 +250,11 @@ def fieldval($kn; $key; $val):
         | .ops[$i] |= ({op, id, field, value: $fv.v, line} + (if .fresh then {fresh} else {} end)
             + {after: {kind: $mine[$o.id].kind, text: (.ptext // $mine[$o.id].words), fields: $nf}}) end end)
 | .ans as $answered
-# An owed record no finding is answered by a new finding about it (ADR-077 §6, #2800).
-| ([.ops[] | select(.op == "new" and isfinding($rules[.kind // ""])) | .fields] | zb_owed_ids) as $byf
-| .probs += [($m.owes // [])[] | select(. as $o | $answered[$o] or ($byf[$o] and (isfinding($rules[$m.kinds[$o]]) | not)) | not) | "\(.) is owed an answer and has none"]
+# An owed record no finding, named by a new finding, is judged with the due ones
+# on what the stage keeps (ADR-077 §6, #2800).
+| (.ops | zb_owed_said) as $said
+| [($m.owes // [])[] | select(. as $o | ($answered[$o] | not) and $said[$o] and (isfinding($rules[$m.kinds[$o]]) | not))] as $byf
+| .probs += [($m.owes // [])[] | select(. as $o | $answered[$o] or ($byf | index([$o])) | not) | "\(.) is owed an answer and has none"]
 # A record of a kind the stage sees, due its status (due, in the message; ADR-077):
 # owed unless the reply names it (zb_owed_said). Those it does not answer go to the
 # hold (DUE), checked again on what it keeps (holdout); a finding that does not yet
@@ -262,7 +264,7 @@ def fieldval($kn; $key; $val):
 # A record of its own the reply moves or rewords that names a due one is its word on it.
 | ([.ops[] | select((.id | type) == "string" and $mine[.id] != null) | ((.after | objects | .fields) // $mine[.id].fields)] | zb_owed_ids) as $ownsaid
 | [($m.due // [])[] | select(. as $d | ($answered[$d] or $ownsaid[$d]) | not)] as $owed
-| .due = $owed | .defer = any($fs[]; (.fields.about | type) != "string")
+| .due = ($owed + $byf | unique) | .defer = any($fs[]; (.fields.about | type) != "string")
 | (if .defer then . else .probs += [$owed[] | select(. as $d | $found[$d] | not) | zb_owed_line] end)
 | (if all($lines[]; .value | ws | . == "") then .probs += ["the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise"] else . end)
 | (.probs | map(if length > 200 then .[:199] + "…" else . end)) as $p

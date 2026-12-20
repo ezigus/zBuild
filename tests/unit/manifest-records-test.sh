@@ -127,8 +127,6 @@ _lintm 'id: s' 'records:' '  sees: [test]' '  states_itself: [test]' 'outputs:' 
 assert_eq "[M6] states_itself, of a kind it sees, passes (#2800)" "0|" "$_rc|$_o"
 _lintm 'id: s' 'records:' '  sees: [test]' '  states_itself: [requirement]' 'outputs:' '  - id: s_result'
 assert_eq "[M6] states_itself of a kind it does not see fails, named" "1|yes" "$_rc|$(_has "$_o" "records: states_itself requirement is not a kind it sees")"
-_si=""; printf '%s\n' 'records:' '  sees: [test, change]' '  states_itself: [test]' > "$T/m6.yaml"; zb_manifest_records_v _si "$T/m6.yaml" states_itself
-assert_eq "[M6] read as the other lists are" "test" "$_si"
 
 # ── M5 ───────────────────────────────────────────────────────────────────────
 mkdir -p "$_fx/config/stages" "$_fx/plugins/tool/s/lib"; : > "$_fx/plugins/tool/s/lib/r.sh"

@@ -9,8 +9,10 @@
 #
 # F2 [change] the re-ask quotes, after each problem on a line, what that line
 #             says; the problem itself never echoes the reply's words (#2678)
-# F3 [change] an owed record that is not a finding is answered by a new finding
-#             about it in the same reply; an owed finding still needs an answer
+# F3 [change] an owed record that is not a finding, named by a new finding of
+#             the reply, is judged as a due status is, on what the stage keeps
+#             after its hold (intake-records-test IR12); a question is no answer;
+#             an owed finding still needs an answer
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -59,10 +61,16 @@ assert_eq "[F2] the problems themselves never echo the reply's words (#2678)" "n
     "$(_yes grep -qF "fixed the lock" <<< "$_rq2")|$(_yes grep -qF "I looked" <<< "$_rq2")"
 
 # ── F3: a finding about an owed record answers it ───────────────────────────
-_fnd() { printf 'BUTWO: open — %s\nkind: finding\nabout: %s\nfix: design-part\nquote: core/x.sh | x' "$2" "$1"; }
+_fnd() { printf 'BUTWO: open — %s\nkind: finding\ntype: %s\nabout: %s\nfix: design-part\nquote: core/x.sh | x' "$2" "${3:-misread}" "$1"; }
+_qst() { printf 'BUASKQ: open — %s\nkind: finding\nabout: %s\nquote: core/x.sh | x' "$2" "$1"; }
 _parse "$(_fnd "$_rq" "the requirement reads two ways")"$'\n\n'"$_ans"; _rc=$?
-assert_eq "[F3] a new finding about an owed requirement is its answer" "no" \
-    "$(_yes grep -qF "$_rq is owed an answer" <<< "$_probs")"
+assert_eq "[F3] a new finding about an owed requirement is not refused for it: it is judged with the due ones, on what the stage keeps" "no|yes" \
+    "$(_yes grep -qF "$_rq is owed" <<< "$_probs")|$(_yes grep -qw -- "$_rq" <<< "$_ZB_REC_REPLY_DUE")"
+_parse "$(_qst "$_rq" "exit could mean two things; ASSUMED: the tool's")"$'\n\n'"$_ans"; _rc=$?
+assert_eq "[F3] ...so is one whose type is not yet given: the stage's hold may make it a question" "no|yes" \
+    "$(_yes grep -qF "$_rq is owed" <<< "$_probs")|$(_yes grep -qw -- "$_rq" <<< "$_ZB_REC_REPLY_DUE")"
+_parse "$(_fnd "$_rq" "exit could mean two things" question)"$'\n\n'"$_ans"; _rc=$?
+assert_eq "[F3] a question about it is no answer" "yes" "$(_yes grep -qF "$_rq is owed an answer and has none" <<< "$_probs")"
 _parse "$(_fnd "$_f1" "the lock finding is not so")"$'\n\n'"$_rq: holds — checked"; _rc=$?
 assert_eq "[F3] an owed finding is not answered by a finding about it" "yes" \
     "$(_yes grep -qF "$_f1 is owed an answer and has none" <<< "$_probs")"
