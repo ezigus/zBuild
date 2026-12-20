@@ -82,7 +82,7 @@ assert_contains "T6: ...with no test and no parts" "$_t6" "[doc]: no Given/When/
 assert_contains "T6: done is what the code from before the change already does" "$_t6" "done — the code from before your change already does it"
 assert_contains "T6: the evidence form is shown" "$_t6" "evidence: <a file by its path from the repository root> | <one line of it, copied as it is>"
 # #2305 (ADR-069 §3): a SPEC describes behaviour, not file contents.
-assert_contains "T6: a SPEC describes behaviour, not file contents (#2305; #2802: in the shared rules)" "$_t6" "[code] and [done]: Given/When/Then of what someone could see happen, never what a file contains."
+assert_contains "T6: a SPEC describes behaviour, not file contents (#2305; #2802: in the shared rules)" "$_t6" "Every SPEC but a [doc] one says, in its words and in its parts, what someone could see happen, never what a file contains."
 # J1 (#1801 run 40351795413): one claim per SPEC; several SPECs may cover one requirement.
 assert_contains "J1: a requirement that asks for several things gets one SPEC per thing" "$_t6" \
     "A requirement that asks for several things gets one SPEC per thing"

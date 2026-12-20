@@ -30,10 +30,11 @@ EOF
 # a status says what it carries, so the writer never keeps parts a [doc] has none of.
 IFS= read -r -d '' _DJR_CARRIES <<'EOF' || true
 What each status carries:
-- [code] and [done]: Given/When/Then of what someone could see happen, never what a file contains.
-- [no-code]: Given/When/Then only if it has them, held to the same rules.
+- Every SPEC but a [doc] one says, in its words and in its parts, what someone could see happen, never what a file contains.
+- [code] and [done]: Given/When/Then.
+- [no-code]: Given/When/Then only if it has them.
 - [doc]: no Given/When/Then and no test: in its own words, what the doc must tell a reader. A SPEC that becomes [doc] drops its parts.
-A SPEC that removes something says what happens when someone uses the removed thing — When: someone runs scripts/old.sh; Then: there is no such script to run — never that a file no longer exists.
+A SPEC that removes something says, in its words and in its parts, what happens when someone uses the removed thing, never that a file no longer exists. Its words: running scripts/old.sh finds no such script. Its parts: When: someone runs scripts/old.sh; Then: there is no such script to run.
 EOF
 
 IFS= read -r -d '' _DJR_SEVERAL <<'EOF' || true

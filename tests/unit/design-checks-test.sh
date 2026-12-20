@@ -208,10 +208,14 @@ for _t in 'an empty input returns rc 1' 'build writes a summary when the diff is
           'the design prompt contains the evidence syntax' \
           'a manifest that declares no key is rejected by the loader' \
           'design-gate fails a design whose scope block is empty' \
-          'when someone runs scripts/install-remote.sh there is no such script to run'; do
+          'running scripts/old.sh finds no such script'; do
     _run_gate "$(_spec WORK code "$_t")"
     assert_eq "[G7] guard: '$_t' passes" "pass" "$VERDICT"
 done
+# #2802: a removal's words, as the shared rules show them, pass (above); #1762's
+# words, which say a file no longer exists, are still refused.
+_run_gate "$(_spec WORK code "tests/unit/installer-test.sh no longer exists")"
+assert_contains "[G7] a removal said as a file no longer existing is refused" "$(_viol)" "CONTENTS_NOT_BEHAVIOUR DSWORK-1"
 # #2474 (ADR-069 §3 amended): every SPEC, whatever its tag. #1805 run
 # 42090130741's design passed BNDY-1, a [no-code] SPEC about what a test file
 # contains; no test could prove it, and it ended the run.

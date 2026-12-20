@@ -80,8 +80,7 @@ A requirement that asks for several things gets one SPEC per thing, each naming
 the same requirement — never one SPEC that joins them with "and" or ";". Each
 SPEC is checked against one assertion.
 
-Its parts, one parts: line each, in order (code and done SPECs need them;
-no-code ones may have them):
+Its parts, one parts: line each, in order:
 - Given: the situation the code is in before the When — never the steps a test
   takes to get there. Optional; any number.
 - When: the one action — exactly one When per SPEC: a second action is a second SPEC.

@@ -122,17 +122,22 @@ _RECHECK="Before you answer, check every part of the design against these rules 
 # ── JR11: what each status carries, and a removal's form (#2802) ─────────
 _CARRIES=(
     "What each status carries:"
-    "- [code] and [done]: Given/When/Then of what someone could see happen, never what a file contains."
-    "- [no-code]: Given/When/Then only if it has them, held to the same rules."
+    "- Every SPEC but a [doc] one says, in its words and in its parts, what someone could see happen, never what a file contains."
+    "- [code] and [done]: Given/When/Then."
+    "- [no-code]: Given/When/Then only if it has them."
     "- [doc]: no Given/When/Then and no test: in its own words, what the doc must tell a reader. A SPEC that becomes [doc] drops its parts."
-    "A SPEC that removes something says what happens when someone uses the removed thing — When: someone runs scripts/old.sh; Then: there is no such script to run — never that a file no longer exists."
+    "A SPEC that removes something says, in its words and in its parts, what happens when someone uses the removed thing, never that a file no longer exists. Its words: running scripts/old.sh finds no such script. Its parts: When: someone runs scripts/old.sh; Then: there is no such script to run."
 )
 for _r in "${_CARRIES[@]}"; do
     assert_eq "[JR11] design's prompt, its first try and a later one, and the check's: ${_r:0:50}" "yes|yes|yes" \
         "$([[ "$_dp" == *"$_r"* ]] && echo yes || echo no)|$([[ "$_dpr" == *"$_r"* ]] && echo yes || echo no)|$([[ "$_cp" == *"$_r"* ]] && echo yes || echo no)"
 done
-assert_eq "[JR11] the writer's prompt has no second copy of what a doc SPEC carries" "no" \
-    "$([[ "$_dp" == *"It has no test and no parts"* ]] && echo yes || echo no)"
+# The writer's prompt keeps no copy of its own of what a status carries.
+for _r in "It has no test and no parts" "what the doc must tell a reader." "not what a file contains" \
+          "code and done SPECs need them" "no-code ones may have them"; do
+    _n=0; _t="$_dp"; while [[ "$_t" == *"$_r"* ]]; do _n=$((_n + 1)); _t="${_t#*"$_r"}"; done
+    assert_eq "[JR11] the writer's prompt says '$_r' only in the shared rules" "$([[ "$_r" == "what the doc must tell a reader." ]] && echo 1 || echo 0)" "$_n"
+done
 
 # ── JR1: the section and the rules in design's prompt ───────────────────────
 assert_contains "[JR1] design's prompt has a HOW YOUR DESIGN IS JUDGED section" "$_dp_raw" "HOW YOUR DESIGN IS JUDGED"
