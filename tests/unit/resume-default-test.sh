@@ -174,9 +174,9 @@ _r5_prompt="$(tr '\n' ' ' < "$TEST_TEMP_DIR/r5/prompt-seen.txt" 2>/dev/null | tr
 assert_contains "[R5] ...the prior design reaches the prompt" "$_r5_prompt" "Design (prior)"
 assert_contains "[R5] ...as design's latest design, every claim re-checked against the tree" "$_r5_prompt" "### YOUR DESIGN, AND FINDINGS FOR YOU"
 # ADR-067 §3: a solution the issue proposes is a starting point for design too.
-assert_contains "[ADR-067 §3] design is told a recorded decision binds" "$_r5_prompt" \
+assert_contains "[DB1] design is told a recorded decision binds" "$_r5_prompt" \
     "A section that records a decision (for example \"Decision:\") is binding"
-assert_contains "[ADR-067 §3] design is told any other proposal is a starting point" "$_r5_prompt" \
+assert_contains "[DB1] design is told any other proposal is a starting point" "$_r5_prompt" \
     "is a starting point, not the answer"
 assert_eq "[R6] under ZBUILD_RESUME=0 design runs" "1" "$(_design_case r6 "" 0)"
 assert_eq "[R7] when the issue text changed design runs" "1" "$(_design_case r7 "" 1 "Migrate the OTHER thing.")"
