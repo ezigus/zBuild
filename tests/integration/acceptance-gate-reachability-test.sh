@@ -210,8 +210,9 @@ PYEOF
         cat > tests/feature_test.py <<'TESTEOF'
 #!/usr/bin/env python3
 # [DSSPEC-1] my_feature is provided by wiring.py
-# test DSSPEC_1_: its name, which the run command's {tag} picks (ADR-069 §6)
+# test DSSPEC_1_: the run names the test it runs, as a verbose runner does (ADR-069 §6)
 import sys, os
+print("test_" + (sys.argv[1] if len(sys.argv) > 1 else ""))
 repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 wiring = os.path.join(repo_root, "wiring.py")
 if not os.path.isfile(wiring):

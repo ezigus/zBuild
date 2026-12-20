@@ -292,10 +292,7 @@ _ag_fail_load() {
     eb_emit_event "acceptance.gate.complete" "stage=acceptance-gate" "outcome=broken" "reason=$reason"
 }
 
-# _ag_cannot_start <result_file> — rc 0, the result written, when the gate
-# cannot judge: its own code did not load, or the repository's run command
-# cannot run one SPEC's tests alone, so each SPEC would be judged by a
-# sibling's result (ADR-069 §6).
+# rc 0, the result written: the gate's code did not load, or its run command cannot run one SPEC alone.
 _ag_cannot_start() {
     local p; p="$(_ag_load_problems)"
     if [[ -n "$p" ]]; then _ag_fail_load "$1" "$p"; return 0; fi
@@ -303,9 +300,7 @@ _ag_cannot_start() {
     return 1
 }
 
-# _ag_fail_run_cmd <result_file> <problem> — the repository's run command cannot
-# run one SPEC's tests on its own (ADR-069 §6): broken, terminal, the reason
-# saying what to set; no test is run.
+# No stage can fix the repository's run command (ADR-069 §6): broken, terminal.
 _ag_fail_run_cmd() {
     local result_file="$1" problem="$2" reason
     reason="the acceptance check cannot run each SPEC's tests alone: $problem"

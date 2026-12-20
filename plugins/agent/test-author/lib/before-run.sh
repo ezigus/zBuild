@@ -114,6 +114,10 @@ _ta_before_run() {
                     continue
                 fi
                 : > "$log"; rc=0; _negctl_run "$wt/$tf" "$wt" "$log" "$sid" || rc=$?
+                if [[ "$rc" -eq 0 ]] && ! LC_ALL=C grep -qF -- "$(acceptance_spec_name "$sid")" "$log" 2>/dev/null; then
+                    _TA_BEFORE_FINDINGS+=("$sid: the run of $(acceptance_spec_name "$sid") in $tf printed no test named $(acceptance_spec_name "$sid") on the code from before this change: no test of that name ran, or the run command prints no test names: $(_ta_log_tail "$log")")
+                    continue
+                fi
             fi
             v=0; acceptance_spec_verdict "$log" "$rc" "$sid" || v=$?
             if [[ "$v" -eq 0 && "$st" == "done" ]]; then
@@ -134,8 +138,7 @@ _ta_before_run() {
     return 0
 }
 
-# _ta_no_verdict <sid> <tf> <log> <rc> — the finding for a run of <tf> that
-# gave <sid> no result on the old code, saying only what was seen (#2554).
+# The finding for a run that gave a SPEC no result: only what was seen (#2554).
 _ta_no_verdict() {
     local sid="$1" tf="$2" log="$3" rc="$4" tag; tag="$(acceptance_spec_tag "$1")"
     if [[ -n "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" ]]; then
@@ -217,15 +220,14 @@ _ta_tag_shape() {
     return 0
 }
 
-# _ta_how_v <var> — how a SPEC's result is read, the way the check reads it (ADR-069 §6).
+# How a SPEC's result is read, in the check's own terms (ADR-069 §6).
 _ta_how_v() {
     local -n _thv="$1"
     _thv="How each SPEC's result is read: each assertion prints one line holding ✓ when it holds or ✗ when it does not, and its tag; the repository's test helpers print it."
-    [[ -z "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" ]] || _thv="How each SPEC's result is read: its tests run alone, picked by name (${ZBUILD_ACCEPTANCE_RUN_CMD}), and their exit code is its result: each test's name holds its SPEC's name, shown as name: below, and its tag stays in the file on the test's own lines."
+    [[ -z "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" ]] || _thv="How each SPEC's result is read: its tests run alone, picked by name (${ZBUILD_ACCEPTANCE_RUN_CMD}), and their exit code is its result: each test's name holds its SPEC's name, shown as name: below, and its tag stays in the file on the test's own lines; the run must print the name of each test it runs, and a run that names none is no pass."
 }
 
-# _ta_cannot_start <art> <n> — rc 0, the try ended broken, when test-author
-# cannot work: no router, or a run command that cannot run one SPEC's tests alone.
+# rc 0, the try ended broken: no router, or a run command that cannot run one SPEC alone.
 _ta_cannot_start() {
     local p
     if ! declare -f route_to_model_loop >/dev/null 2>&1; then _ta_write_result "$1" broken "no router available to author assertions" "$2"; return 0; fi

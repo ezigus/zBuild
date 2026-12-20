@@ -74,6 +74,8 @@
 #             test of its name is a finding saying so, and is not run for it
 # B28 [change] (#2804) with a run command, a SPEC's run that dies on a signal is a
 #             finding that says it did not finish, with its exit code
+# B29 [change] (#2804) with a run command, a run whose output names no test of
+#             the SPEC's name is a finding, never a pass — a [done] SPEC included
 # B15 [change] the prompt says each tag names one SPEC, one per line, and an
 #             assertion proving two SPECs is written twice (ADR-069)
 set -uo pipefail
@@ -109,9 +111,13 @@ _body() {
         mistag) printf '#!/usr/bin/env bash\n# Then — %s an empty input returns rc 1\nprintf "  ✗ %%s it holds\\n" "[DSEMPT-1/2]"\nexit 12\n' "$2" ;;
         nomark) printf '#!/usr/bin/env bash\necho "%s it holds"\nexit 1\n' "$2" ;;
         # #2804: a runner that runs one SPEC's tests, named by its name form.
-        pertag) printf '#!/usr/bin/env bash\n# %s empty input\n# [DSDOCS-1] docs\ncase "${1:-}" in DSEMPT_1_) exit 1 ;; DSDOCS_1_) exit 0 ;; *) exit 5 ;; esac\n' "$2" ;;
-        killed) printf '#!/usr/bin/env bash\n# %s empty input\n# test DSEMPT_1_\nkill -TERM $$\n' "$2" ;;
-        noname) printf '#!/usr/bin/env bash\n# %s empty input\nexit 0\n' "$2" ;;
+        # #2804: a repository's own runner, run for one SPEC's name ($1): it runs
+        # the tests whose name holds it, prints each one's name, and exits 0
+        # when none does. N1/N2 are the SPECs' names, TA/TB their tags.
+        pertag) printf '#!/usr/bin/env bash\n# %s empty input\n# %s docs\ncase "${1:-}" in %s) echo "test_%s FAILED"; exit 1 ;; %s) echo "test_%s PASSED"; exit 0 ;; *) exit 0 ;; esac\n' "$TA" "$TB" "$N1" "$N1" "$N2" "$N2" ;;
+        killed) printf '#!/usr/bin/env bash\n# %s empty input\n# test %s\nkill -TERM $$\n' "$TA" "$N1" ;;
+        noname) printf '#!/usr/bin/env bash\n# %s empty input\nexit 0\n' "$TA" ;;
+        commentonly) printf '#!/usr/bin/env bash\n# %s empty input\n# test %s: still to be written\nexit 0\n' "$TA" "$N1" ;;
         twotags) printf '#!/usr/bin/env bash\nprintf "  ✗ %%s it holds\\n" "%s [DSDOCS-1]"\nexit 1\n' "$2" ;;
     esac
 }
@@ -236,7 +242,11 @@ assert_contains "[B23] a tagged line with no ✓ or ✗ is a finding that says s
     "DSEMPT-1: tests/a-test.sh printed $T1 with no ✓ or ✗ on its line, on the code from before this change"
 assert_eq "[B23] ...never \"no line tagged\"" "0" "$(grep -c 'no line tagged' <<< "$FINDINGS" || true)"
 
-# ── B24 / B25 / B26 ──────────────────────────────────────────────────────────
+# ── B24 / B25 / B26 / B27 / B28 / B29 ────────────────────────────────────────
+# Under an issue, as every real run is: names are I<issue>_<id>_.
+export ZBUILD_ISSUE="$(zb_test_issue)"
+TA="$(acceptance_spec_tag DSEMPT-1)"; TB="$(acceptance_spec_tag DSDOCS-1)"
+N1="$(acceptance_spec_name DSEMPT-1)"; N2="$(acceptance_spec_name DSDOCS-1)"
 DESIGN_REPLY=$'DSEMPT: proposed — an empty input returns rc 1\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: the tool runs with no input\nparts: Then: it returns rc 1\n\nDSDOCS: proposed — the docs say so\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: the docs are read\nparts: Then: they say so\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 export ZBUILD_ACCEPTANCE_RUN_CMD='bash {files} {tag}'
 WRITE=(pertag); _run
@@ -247,20 +257,28 @@ assert_eq "[B24] ...and nothing says no line was tagged" "0" "$(grep -c 'no line
 _AP="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"
 assert_contains "[B26] with a run command, each test's name holds the id's name form" "$_AP" \
     "each test's name holds its SPEC's name, shown as name: below"
-assert_contains "[B26] ...shown for each SPEC" "$_AP" "name: DSEMPT_1_"
+assert_contains "[B26] ...shown for each SPEC, the issue first" "$_AP" "name: $N1"
+assert_contains "[B26] ...and the run prints each test's name" "$_AP" "the run must print the name of each test it runs"
 WRITE=(noname); _run
 assert_contains "[B27] a file with the tag but no test of the SPEC's name is a finding" "$FINDINGS" \
-    "DSEMPT-1: tests/a-test.sh holds $T1 but no test whose name holds DSEMPT_1_"
+    "DSEMPT-1: tests/a-test.sh holds $TA but no test whose name holds $N1"
 assert_eq "[B27] ...and no result is read for it" "0" "$(grep -c 'DSEMPT-1: tests/a-test.sh passes' <<< "$FINDINGS" || true)"
 WRITE=(killed); _run
 assert_contains "[B28] a SPEC's run that dies on a signal did not finish, with its exit code" "$FINDINGS" \
-    "DSEMPT-1: the run of DSEMPT_1_ in tests/a-test.sh did not finish on the code from before this change (exit 143)"
+    "DSEMPT-1: the run of $N1 in tests/a-test.sh did not finish on the code from before this change (exit 143)"
+# B29: a [done] SPEC whose name is only in a comment: the run picks no test and
+# exits 0, which is no pass.
+DESIGN_REPLY=$'DSEMPT: proposed — an empty input returns rc 1\ntype: spec\ntag: done\nrequirements: RQEMPT-1\nevidence: tests/b-test.sh | rc=1\nparts: When: the tool runs with no input\nparts: Then: it returns rc 1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
+WRITE=(commentonly); _run
+assert_contains "[B29] a run whose output names no test of the SPEC's name is a finding, never a pass" "$FINDINGS" \
+    "DSEMPT-1: the run of $N1 in tests/a-test.sh printed no test named $N1 on the code from before this change"
 export ZBUILD_ACCEPTANCE_RUN_CMD='bash {files}'
 WRITE=(pertag); _run
 assert_eq "[B25] a run command without {tag} ends the try broken" "broken" "$OUTCOME"
 assert_eq "[B25] ...before the model is called" "0" "$CALLS"
 assert_contains "[B25] ...saying what to set" "$(jq -r '.reason' "$A/test-author-output.json" 2>/dev/null)" \
     "ZBUILD_ACCEPTANCE_RUN_CMD must hold {tag}"
+unset ZBUILD_ISSUE
 unset ZBUILD_ACCEPTANCE_RUN_CMD DESIGN_REPLY
 WRITE=(fails); _run
 _AP="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"

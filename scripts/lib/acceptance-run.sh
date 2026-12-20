@@ -14,23 +14,14 @@ if ! declare -F zbuild_engine_tmpdir >/dev/null 2>&1; then
     source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/helpers.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" helpers.sh"
 fi
 
-# acceptance_spec_name <id> — the name a SPEC's tests carry when the repository
-# runs them with its own command (ADR-069 §6): the issue, then the id with "-"
-# as "_", then "_" (issue 7's DSEMPT-1 → I7_DSEMPT_1_; with no issue,
-# DSEMPT_1_). A test name cannot hold "[" or "-" in most languages; the issue
-# keeps another issue's test of the same id out of the run, and the trailing
-# "_" keeps DSEMPT-1 from picking DSEMPT-10's tests.
+# The name a run command picks a SPEC by (ADR-069 §6): issue first, so no other issue's test runs.
 acceptance_spec_name() {
     local n="${1//-/_}" i="${ZBUILD_ISSUE:-}"
     [[ "$i" =~ ^[1-9][0-9]*$ ]] && n="I${i}_$n"
     printf '%s_' "$n"
 }
 
-# acceptance_run_cmd_problem — prints why the repository's run command cannot
-# run one SPEC's tests on its own, rc 0; rc 1 when it can, or none is set (the
-# default runner, which reads each SPEC's ✓/✗ lines). {tag} is a word of its
-# own; {files} may narrow the run to the file. A SPEC is never judged by a
-# sibling's result.
+# Prints why the run command cannot run one SPEC's tests alone, rc 0; rc 1 when it can.
 acceptance_run_cmd_problem() {
     local t="${ZBUILD_ACCEPTANCE_RUN_CMD:-}" w
     [[ -n "$t" ]] || return 1
@@ -40,18 +31,13 @@ acceptance_run_cmd_problem() {
     return 0
 }
 
-# acceptance_spec_run_files_v <map> <design_md> <root> — each SPEC's test files
-# as a run reads them: by its tag, and with a run command, by its name too.
+# Each SPEC's test files as a run reads them: by tag, and with a run command by name too.
 acceptance_spec_run_files_v() {
     acceptance_spec_files_v "$1" "$2" "$3"
     acceptance_spec_named_v "$1" "$3"
 }
 
-# acceptance_spec_named_v <map> <root> — with the repository's own command, a
-# file is a SPEC's test only when it holds the SPEC's name: a run whose filter
-# picks no test exits 0 or non-zero by the runner's habit, never by the SPEC.
-# Each SPEC in <map> (id → its files) keeps only those files; one left with
-# none is dropped. The default runner reads tags, and keeps them all.
+# With a run command, a file is a SPEC's test only when it holds the SPEC's name.
 acceptance_spec_named_v() {
     local -n _asn="$1"; local root="$2" sid f keep
     [[ "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" == *'{tag}'* ]] || return 0
@@ -97,10 +83,7 @@ _acceptance_build_run_cmd() {
     return 0
 }
 
-# _acceptance_runner_v <array> <testfile> [spec_id] — the command that runs
-# <testfile>, or only <spec_id>'s tests in it when the repository's own command
-# is set (ADR-069 §6). The default runner runs the whole file once, and each
-# SPEC is read from its own ✓/✗ lines; <spec_id> is then not used.
+# The command for one file, or for one SPEC's tests in it with the repository's command.
 _acceptance_runner_v() {
     local -n _arv="$1"; local tf="$2" spec="${3:-}" tok
     local template="${ZBUILD_ACCEPTANCE_RUN_CMD:-}"
@@ -110,8 +93,7 @@ _acceptance_runner_v() {
         < <(_acceptance_build_run_cmd "$template" "$tf" "$spec")
 }
 
-# _acceptance_run_key_v <var> <testfile> [spec_id] — what one run is memoised
-# under: the file, and the SPEC when the repository's command runs one SPEC's tests.
+# A run's memo key: the file, and the SPEC when the run command picks one SPEC.
 _acceptance_run_key_v() {
     local -n _ark="$1"; _ark="$2"
     [[ -n "${3:-}" && "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" == *'{tag}'* ]] && _ark="$2|$3"

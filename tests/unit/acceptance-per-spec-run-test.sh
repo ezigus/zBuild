@@ -16,6 +16,8 @@
 #     id in the same file is not run with this one
 # PS6 a file holding a SPEC's tag but no test of its name is not its test: the
 #     SPEC has no test file, never a result from a run that picked nothing
+# PS7 a run whose output names no test of the SPEC's name, exiting 0, is no
+#     pass: at HEAD it is not passing
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -53,6 +55,7 @@ REPO="$(setup_git_temp_repo per-spec)"   # main @ seed (the code before)
 # [DSSPEC-2] bash runs
 # [DSSPEC-3] not written yet
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
+echo "test_${1:-}"
 case "${1:-}" in
     DSSPEC_1_) [[ -f "$impl" ]] ;;
     DSSPEC_2_) true ;;
@@ -93,6 +96,7 @@ REPO3="$(setup_git_temp_repo per-spec-reach)"
 # [DSSPEC-2] bash runs
 # [DSSPEC-3] feature_a exists
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
+echo "test_${1:-}"
 case "${1:-}" in
     DSSPEC_1_) false ;;
     DSSPEC_2_) true ;;
@@ -130,8 +134,10 @@ assert_contains "[PS4] ...saying what to set" "$(jq -r '.reason // ""' <<< "$RES
 assert_eq "[PS4] ...as one failure, no SPEC's" "1" "$(jq -r '.failures | length' <<< "$RESULT")"
 assert_eq "[PS4] ...before any test runs" "0" "$(wc -l < "$RAN" | tr -d ' ')"
 
-assert_eq "[PS4] a command with {tag} and no {files} is accepted" "accepted" \
-    "$(ZBUILD_ACCEPTANCE_RUN_CMD='go test ./... -run {tag}' acceptance_run_cmd_problem >/dev/null && echo refused || echo accepted)"
+_rcp() { local rc=0; ZBUILD_ACCEPTANCE_RUN_CMD="$1" acceptance_run_cmd_problem >/dev/null 2>&1 || rc=$?; printf '%s' "$rc"; }
+assert_eq "[PS4] a command with {tag} and no {files} is accepted (rc 1: no problem)" "1" "$(_rcp 'go test ./... -run {tag}')"
+assert_eq "[PS4] {tag} joined to another word is refused (rc 0: a problem)" "0" "$(_rcp 'pytest {files} -k={tag}')"
+assert_contains "[PS4] the gate's failure is run_command_unusable" "$(jq -r '.failures[0] // ""' <<< "$RESULT")" "run_command_unusable:"
 
 # ── PS5 / PS6 ────────────────────────────────────────────────────────────────
 # A runner like go test -run or jest -t: it runs every test whose name holds
@@ -154,7 +160,7 @@ test_I3_DSSPEC_1_old() { false; }
 rc=0
 for t in $(declare -F | awk '{print $3}'); do
     [[ "$t" == *"${1:-}"* ]] || continue
-    "$t" || rc=1
+    echo "$t"; "$t" || rc=1
 done
 exit "$rc"
 EOS
@@ -170,6 +176,24 @@ assert_eq "[PS5] another issue's red test of the same id is not run with this on
 assert_eq "[PS6] a file with the tag but no test of the SPEC's name: no test file" \
     "NEGCTL FAIL DSSPEC-2 no_testfile" "$(grep 'DSSPEC-2' <<< "$OUT5" || true)"
 unset ZBUILD_ISSUE
+
+# ── PS7 ──────────────────────────────────────────────────────────────────────
+# The name sits only in a comment; the runner picks no test and exits 0.
+REPO7="$(setup_git_temp_repo per-spec-silent)"
+(
+    cd "$REPO7"
+    "$GIT" checkout -q -b feature
+    mkdir -p tests
+    printf '#!/usr/bin/env bash\nfeature_a() { return 0; }\n' > impl.sh
+    printf '#!/usr/bin/env bash\n# [DSSPEC-1] feature_a exists\n# test DSSPEC_1_: still to be written\nexit 0\n' > tests/silent-test.sh
+    chmod +x tests/silent-test.sh impl.sh
+    "$GIT" add -A; "$GIT" commit -q -m "feat: impl + a test file with no test"
+)
+DM7="$TEST_TEMP_DIR/designs/silent/design-output.json"
+_design_at "$DM7" $'DSSPEC: proposed — feature_a exists\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a exists\n\nDSWIRE: proposed — impl.sh\ntype: wiring\nfiles: impl.sh'
+set +e; OUT7="$(acceptance_negctl_check "$DM7" "$REPO7" 2>/dev/null)"; set -e
+assert_eq "[PS7] a run naming no test of the SPEC is no pass on either side" \
+    "NEGCTL FAIL DSSPEC-1 not_passing_at_head" "$(grep 'DSSPEC-1' <<< "$OUT7" || true)"
 
 cleanup_test_env
 print_test_results

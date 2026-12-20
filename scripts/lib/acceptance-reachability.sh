@@ -125,9 +125,7 @@ _reachability_code_changed() {
     [[ "$a" != "$b" ]]
 }
 
-# _reachability_judge_run <tf> <spec_id or ""> — run <tf> (only <spec_id>'s tests,
-# with the repository's own command) put back and at HEAD, and fold what it
-# shows into the caller's found_flip, saw_timeout, saw_harness, red_at_head.
+# Runs one file (or one SPEC of it) put back and at HEAD; sets the caller's found_flip and kin.
 _reachability_judge_run() {
     local tf="$1" one="$2" _sid
     local rc_reverted=0 rc_head=0 _cap_rev _cap_head
