@@ -15,33 +15,60 @@ if ! declare -F zbuild_engine_tmpdir >/dev/null 2>&1; then
 fi
 
 # acceptance_spec_name <id> — the name a SPEC's tests carry when the repository
-# runs them with its own command (ADR-069 §6): the id with "-" as "_", then "_"
-# (DSEMPT-1 → DSEMPT_1_). A test name cannot hold "[" or "-" in most languages,
-# and the trailing "_" keeps DSEMPT-1 from picking DSEMPT-10's tests.
-acceptance_spec_name() { local n="${1//-/_}"; printf '%s_' "$n"; }
+# runs them with its own command (ADR-069 §6): the issue, then the id with "-"
+# as "_", then "_" (issue 7's DSEMPT-1 → I7_DSEMPT_1_; with no issue,
+# DSEMPT_1_). A test name cannot hold "[" or "-" in most languages; the issue
+# keeps another issue's test of the same id out of the run, and the trailing
+# "_" keeps DSEMPT-1 from picking DSEMPT-10's tests.
+acceptance_spec_name() {
+    local n="${1//-/_}" i="${ZBUILD_ISSUE:-}"
+    [[ "$i" =~ ^[1-9][0-9]*$ ]] && n="I${i}_$n"
+    printf '%s_' "$n"
+}
 
 # acceptance_run_cmd_problem — prints why the repository's run command cannot
 # run one SPEC's tests on its own, rc 0; rc 1 when it can, or none is set (the
-# default runner, which reads each SPEC's ✓/✗ lines). Both {files} and {tag}
-# are words of their own: a SPEC is never judged by a sibling's result.
+# default runner, which reads each SPEC's ✓/✗ lines). {tag} is a word of its
+# own; {files} may narrow the run to the file. A SPEC is never judged by a
+# sibling's result.
 acceptance_run_cmd_problem() {
-    local t="${ZBUILD_ACCEPTANCE_RUN_CMD:-}" w f=0 g=0
+    local t="${ZBUILD_ACCEPTANCE_RUN_CMD:-}" w
     [[ -n "$t" ]] || return 1
     local -a ws=(); read -ra ws <<< "$t"
-    for w in "${ws[@]}"; do
-        [[ "$w" == '{files}' ]] && f=1
-        [[ "$w" == '{tag}' ]] && g=1
-    done
-    (( f && g )) && return 1
-    printf 'ZBUILD_ACCEPTANCE_RUN_CMD must hold {files} and {tag}, each a word of its own, so each SPEC'"'"'s tests run alone (e.g. pytest {files} -k {tag}); it is: %s' "$t"
+    for w in "${ws[@]}"; do [[ "$w" == '{tag}' ]] && return 1; done
+    printf 'ZBUILD_ACCEPTANCE_RUN_CMD must hold {tag}, a word of its own, so each SPEC'"'"'s tests run alone (e.g. pytest {files} -k {tag}, go test ./... -run {tag}); it is: %s' "$t"
     return 0
+}
+
+# acceptance_spec_run_files_v <map> <design_md> <root> — each SPEC's test files
+# as a run reads them: by its tag, and with a run command, by its name too.
+acceptance_spec_run_files_v() {
+    acceptance_spec_files_v "$1" "$2" "$3"
+    acceptance_spec_named_v "$1" "$3"
+}
+
+# acceptance_spec_named_v <map> <root> — with the repository's own command, a
+# file is a SPEC's test only when it holds the SPEC's name: a run whose filter
+# picks no test exits 0 or non-zero by the runner's habit, never by the SPEC.
+# Each SPEC in <map> (id → its files) keeps only those files; one left with
+# none is dropped. The default runner reads tags, and keeps them all.
+acceptance_spec_named_v() {
+    local -n _asn="$1"; local root="$2" sid f keep
+    [[ "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" == *'{tag}'* ]] || return 0
+    for sid in "${!_asn[@]}"; do
+        keep=""
+        for f in ${_asn[$sid]}; do
+            LC_ALL=C grep -qF -- "$(acceptance_spec_name "$sid")" "$root/$f" 2>/dev/null && keep+="${keep:+ }$f"
+        done
+        if [[ -n "$keep" ]]; then _asn[$sid]="$keep"; else unset '_asn[$sid]'; fi
+    done
 }
 
 # _acceptance_build_run_cmd <template> <testfile> [spec_id]
 # Expands a {files}-template for a single acceptance testfile, and {tag} to the
 # SPEC's name (acceptance_spec_name) when a SPEC is given.
 # Prints each command token NUL-separated for safe array construction by callers.
-# Returns 1 when the template contains no {files} token (misconfiguration guard).
+# Returns 1 when the template holds neither {files} nor {tag} (misconfiguration guard).
 #
 # The template is whitespace-tokenized (read -ra) and the resulting array is
 # exec'd DIRECTLY by callers — the testfile path never passes through a shell,
@@ -54,7 +81,7 @@ acceptance_run_cmd_problem() {
 # config (same trust model as ZBUILD_TEST_CMD_TARGETED), not untrusted input.
 _acceptance_build_run_cmd() {
     local template="$1" testfile="$2" spec="${3:-}"
-    [[ "$template" != *'{files}'* ]] && return 1
+    [[ "$template" != *'{files}'* && "$template" != *'{tag}'* ]] && return 1
     local -a parts
     read -ra parts <<< "$template"
     local part
@@ -77,16 +104,18 @@ _acceptance_build_run_cmd() {
 _acceptance_runner_v() {
     local -n _arv="$1"; local tf="$2" spec="${3:-}" tok
     local template="${ZBUILD_ACCEPTANCE_RUN_CMD:-}"
-    [[ -z "$template" || "$template" != *'{files}'* ]] && { template="bash {files}"; spec=""; }
+    [[ "$template" == *'{files}'* || "$template" == *'{tag}'* ]] || { template="bash {files}"; spec=""; }
     _arv=()
     while IFS= read -r -d '' tok; do _arv+=("$tok"); done \
         < <(_acceptance_build_run_cmd "$template" "$tf" "$spec")
 }
 
-# _acceptance_run_key <testfile> [spec_id] — what one run is memoised under: the
-# file, and the SPEC when the repository's command runs one SPEC's tests.
-_acceptance_run_key() {
-    if [[ -n "${2:-}" && "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" == *'{tag}'* ]]; then printf '%s|%s' "$1" "$2"; else printf '%s' "$1"; fi
+# _acceptance_run_key_v <var> <testfile> [spec_id] — what one run is memoised
+# under: the file, and the SPEC when the repository's command runs one SPEC's tests.
+_acceptance_run_key_v() {
+    local -n _ark="$1"; _ark="$2"
+    [[ -n "${3:-}" && "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" == *'{tag}'* ]] && _ark="$2|$3"
+    return 0
 }
 
 # _acceptance_timeout_prefix lives in timeout-cmd.sh (#1752), loaded above —

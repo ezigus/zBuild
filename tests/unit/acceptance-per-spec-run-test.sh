@@ -11,7 +11,11 @@
 # PS3 reachability: a file holding a SPEC red at HEAD and a SPEC that flips
 #     when the wiring file is put back — the flip is seen
 # PS4 the gate: a run command without {tag} stops the gate, broken, saying what
-#     to set, before any test runs
+#     to set, before any test runs; one with {tag} and no {files} is accepted
+# PS5 a name holds the issue (I<issue>_DSSPEC_1_): another issue's test of the same
+#     id in the same file is not run with this one
+# PS6 a file holding a SPEC's tag but no test of its name is not its test: the
+#     SPEC has no test file, never a result from a run that picked nothing
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -63,6 +67,8 @@ export ZBUILD_ACCEPTANCE_RUN_CMD='bash {files} {tag}'
 
 # ── PS1 ──────────────────────────────────────────────────────────────────────
 assert_eq "[PS1] {tag} is the id's name form" "DSSPEC_1_" "$(acceptance_spec_name DSSPEC-1 2>/dev/null || true)"
+ISS="$(zb_test_issue)"
+assert_eq "[PS1] ...under an issue, the issue first" "I${ISS}_DSSPEC_1_" "$(ZBUILD_ISSUE="$ISS" acceptance_spec_name DSSPEC-1 2>/dev/null || true)"
 
 # ── PS2 ──────────────────────────────────────────────────────────────────────
 DM="$TEST_TEMP_DIR/designs/negctl/design-output.json"
@@ -74,10 +80,33 @@ assert_eq "[PS2] its sibling in the same file, passing on the old code, is a tau
     "NEGCTL FAIL DSSPEC-2 tautology" "$(grep 'DSSPEC-2' <<< "$OUT" || true)"
 
 # ── PS3 ──────────────────────────────────────────────────────────────────────
+# The SPEC red at HEAD comes first, so the check meets it before the flip.
+REPO3="$(setup_git_temp_repo per-spec-reach)"
+(
+    cd "$REPO3"
+    "$GIT" checkout -q -b feature
+    mkdir -p tests
+    printf '#!/usr/bin/env bash\nfeature_a() { return 0; }\n' > impl.sh
+    cat > tests/three-test.sh <<'EOS'
+#!/usr/bin/env bash
+# [DSSPEC-1] not written yet
+# [DSSPEC-2] bash runs
+# [DSSPEC-3] feature_a exists
+impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
+case "${1:-}" in
+    DSSPEC_1_) false ;;
+    DSSPEC_2_) true ;;
+    DSSPEC_3_) [[ -f "$impl" ]] ;;
+    *) exit 5 ;;
+esac
+EOS
+    chmod +x tests/three-test.sh impl.sh
+    "$GIT" add -A; "$GIT" commit -q -m "feat: impl + one test file"
+)
 DR="$TEST_TEMP_DIR/designs/reach/design-output.json"
-_design_at "$DR" $'DSSPEC: proposed — feature_a exists\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a exists\n\nDSSPEC: proposed — bash runs\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: bash runs\n\nDSSPEC: proposed — not written yet\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: not written yet\n\nDSWIRE: proposed — impl.sh\ntype: wiring\nfiles: impl.sh'
-set +e; ROUT="$(acceptance_reachability_check "$DR" "$REPO" 2>/dev/null)"; set -e
-assert_contains "[PS3] a SPEC red at HEAD does not hide its sibling's flip" "$ROUT" "REACHABILITY PASS impl.sh"
+_design_at "$DR" $'DSSPEC: proposed — not written yet\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: not written yet\n\nDSSPEC: proposed — bash runs\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: bash runs\n\nDSSPEC: proposed — feature_a exists\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a exists\n\nDSWIRE: proposed — impl.sh\ntype: wiring\nfiles: impl.sh'
+set +e; ROUT="$(acceptance_reachability_check "$DR" "$REPO3" 2>/dev/null)"; set -e
+assert_contains "[PS3] a SPEC red at HEAD, met first, does not hide its sibling's flip" "$ROUT" "REACHABILITY PASS impl.sh"
 
 # ── PS4 ──────────────────────────────────────────────────────────────────────
 _run_gate() {
@@ -97,8 +126,50 @@ printf '#!/usr/bin/env bash\necho x >> "%s"\nexec bash "$@"\n' "$RAN" > "$TEST_T
 ZBUILD_ACCEPTANCE_RUN_CMD="$TEST_TEMP_DIR/runner {files}" _run_gate "$REPO"
 assert_eq "[PS4] a run command without {tag}: the gate is broken" "broken" "$(jq -r '.outcome // "MISSING"' <<< "$RESULT")"
 assert_contains "[PS4] ...saying what to set" "$(jq -r '.reason // ""' <<< "$RESULT")" \
-    "ZBUILD_ACCEPTANCE_RUN_CMD must hold {files} and {tag}"
+    "ZBUILD_ACCEPTANCE_RUN_CMD must hold {tag}"
+assert_eq "[PS4] ...as one failure, no SPEC's" "1" "$(jq -r '.failures | length' <<< "$RESULT")"
 assert_eq "[PS4] ...before any test runs" "0" "$(wc -l < "$RAN" | tr -d ' ')"
+
+assert_eq "[PS4] a command with {tag} and no {files} is accepted" "accepted" \
+    "$(ZBUILD_ACCEPTANCE_RUN_CMD='go test ./... -run {tag}' acceptance_run_cmd_problem >/dev/null && echo refused || echo accepted)"
+
+# ── PS5 / PS6 ────────────────────────────────────────────────────────────────
+# A runner like go test -run or jest -t: it runs every test whose name holds
+# the filter, and exits 0 when none does.
+export ZBUILD_ISSUE="$ISS"
+REPO5="$(setup_git_temp_repo per-spec-names)"
+(
+    cd "$REPO5"
+    "$GIT" checkout -q -b feature
+    mkdir -p tests
+    printf '#!/usr/bin/env bash\nfeature_a() { return 0; }\n' > impl.sh
+    cat > tests/names-test.sh <<'EOS'
+#!/usr/bin/env bash
+impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
+# [#ISSUE/DSSPEC-1] feature_a exists
+test_IISSUE_DSSPEC_1_feature() { [[ -f "$impl" ]]; }
+# an earlier issue's test of the same id, red
+test_I3_DSSPEC_1_old() { false; }
+# [#ISSUE/DSSPEC-2] only a comment holds it: no test is named for it
+rc=0
+for t in $(declare -F | awk '{print $3}'); do
+    [[ "$t" == *"${1:-}"* ]] || continue
+    "$t" || rc=1
+done
+exit "$rc"
+EOS
+    sed -i.bak "s/ISSUE/$ISS/g" tests/names-test.sh && mv tests/names-test.sh.bak "$TEST_TEMP_DIR/"
+    chmod +x tests/names-test.sh impl.sh
+    "$GIT" add -A; "$GIT" commit -q -m "feat: impl + named tests"
+)
+DM5="$TEST_TEMP_DIR/designs/names/design-output.json"
+_design_at "$DM5" $'DSSPEC: proposed — feature_a exists\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a exists\n\nDSSPEC: proposed — named nowhere\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: named nowhere\n\nDSWIRE: proposed — impl.sh\ntype: wiring\nfiles: impl.sh'
+set +e; OUT5="$(acceptance_negctl_check "$DM5" "$REPO5" 2>/dev/null)"; set -e
+assert_eq "[PS5] another issue's red test of the same id is not run with this one" \
+    "NEGCTL PASS DSSPEC-1" "$(grep 'DSSPEC-1' <<< "$OUT5" || true)"
+assert_eq "[PS6] a file with the tag but no test of the SPEC's name: no test file" \
+    "NEGCTL FAIL DSSPEC-2 no_testfile" "$(grep 'DSSPEC-2' <<< "$OUT5" || true)"
+unset ZBUILD_ISSUE
 
 cleanup_test_env
 print_test_results

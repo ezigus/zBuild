@@ -138,7 +138,8 @@ _negctl_run() {
     # unbounded).
     local -a _acc_run_tout=()
     if [[ ${#_ACCEPTANCE_TOUT[@]} -gt 0 ]]; then _acc_run_tout=("${_ACCEPTANCE_TOUT[@]}"); fi
-    _acceptance_run_cached "$(_acceptance_run_key "$testfile" "$spec")" "$logfile" _negctl_run_once "$cwd" "${runner[@]}"
+    local key; _acceptance_run_key_v key "$testfile" "$spec"
+    _acceptance_run_cached "$key" "$logfile" _negctl_run_once "$cwd" "${runner[@]}"
 }
 
 # _negctl_run_once <cwd> <runner...> — the un-memoised execution (#2110).
@@ -274,10 +275,8 @@ acceptance_negctl_check() {
         return 0
     fi
 
-    # #2508 (ADR-069 §3): each SPEC's test files, found once by its tag in the
-    # test folders at HEAD — design names none.
-    local -A _spec_files=()
-    acceptance_spec_files_v _spec_files "$design_md" "$repo_root"
+    # #2508 (ADR-069 §3, §6): each SPEC's test files at HEAD; design names none.
+    local -A _spec_files=(); acceptance_spec_run_files_v _spec_files "$design_md" "$repo_root"
     local -a testfiles=()
     local tf _tf_seen=" " _sf_id
     for _sf_id in "${!_spec_files[@]}"; do

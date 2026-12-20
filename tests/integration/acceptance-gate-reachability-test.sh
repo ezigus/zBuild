@@ -210,6 +210,7 @@ PYEOF
         cat > tests/feature_test.py <<'TESTEOF'
 #!/usr/bin/env python3
 # [DSSPEC-1] my_feature is provided by wiring.py
+# test DSSPEC_1_: its name, which the run command's {tag} picks (ADR-069 §6)
 import sys, os
 repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 wiring = os.path.join(repo_root, "wiring.py")

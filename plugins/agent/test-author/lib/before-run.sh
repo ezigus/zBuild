@@ -108,6 +108,11 @@ _ta_before_run() {
             [[ " ${_brf[$sid]:-} " == *" $tf "* ]] || continue
             st="$(acceptance_spec_status "$design" "$sid" 2>/dev/null || true)"
             if [[ -n "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" ]]; then
+                # A run whose filter picks no test says nothing of the SPEC.
+                if ! LC_ALL=C grep -qF -- "$(acceptance_spec_name "$sid")" "$wt/$tf" 2>/dev/null; then
+                    _TA_BEFORE_FINDINGS+=("$sid: $tf holds $(acceptance_spec_tag "$sid") but no test whose name holds $(acceptance_spec_name "$sid"): with the repository's run command a SPEC's tests are picked by name")
+                    continue
+                fi
                 : > "$log"; rc=0; _negctl_run "$wt/$tf" "$wt" "$log" "$sid" || rc=$?
             fi
             v=0; acceptance_spec_verdict "$log" "$rc" "$sid" || v=$?
@@ -224,6 +229,6 @@ _ta_how_v() {
 _ta_cannot_start() {
     local p
     if ! declare -f route_to_model_loop >/dev/null 2>&1; then _ta_write_result "$1" broken "no router available to author assertions" "$2"; return 0; fi
-    if p="$(acceptance_run_cmd_problem)"; then _ta_write_result "$1" broken "$p" "$2"; return 0; fi
+    if [[ -n "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" ]] && p="$(acceptance_run_cmd_problem)"; then _ta_write_result "$1" broken "$p" "$2"; return 0; fi
     return 1
 }

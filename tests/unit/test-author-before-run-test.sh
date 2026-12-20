@@ -70,6 +70,10 @@
 # B26 [change] (#2804) the prompt says how a SPEC's result is read: ✓/✗ with its
 #             tag by default; with a run command, the id's name form in each
 #             test's name
+# B27 [change] (#2804) with a run command, a file holding a SPEC's tag but no
+#             test of its name is a finding saying so, and is not run for it
+# B28 [change] (#2804) with a run command, a SPEC's run that dies on a signal is a
+#             finding that says it did not finish, with its exit code
 # B15 [change] the prompt says each tag names one SPEC, one per line, and an
 #             assertion proving two SPECs is written twice (ADR-069)
 set -uo pipefail
@@ -106,6 +110,8 @@ _body() {
         nomark) printf '#!/usr/bin/env bash\necho "%s it holds"\nexit 1\n' "$2" ;;
         # #2804: a runner that runs one SPEC's tests, named by its name form.
         pertag) printf '#!/usr/bin/env bash\n# %s empty input\n# [DSDOCS-1] docs\ncase "${1:-}" in DSEMPT_1_) exit 1 ;; DSDOCS_1_) exit 0 ;; *) exit 5 ;; esac\n' "$2" ;;
+        killed) printf '#!/usr/bin/env bash\n# %s empty input\n# test DSEMPT_1_\nkill -TERM $$\n' "$2" ;;
+        noname) printf '#!/usr/bin/env bash\n# %s empty input\nexit 0\n' "$2" ;;
         twotags) printf '#!/usr/bin/env bash\nprintf "  ✗ %%s it holds\\n" "%s [DSDOCS-1]"\nexit 1\n' "$2" ;;
     esac
 }
@@ -242,12 +248,19 @@ _AP="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"
 assert_contains "[B26] with a run command, each test's name holds the id's name form" "$_AP" \
     "each test's name holds its SPEC's name, shown as name: below"
 assert_contains "[B26] ...shown for each SPEC" "$_AP" "name: DSEMPT_1_"
+WRITE=(noname); _run
+assert_contains "[B27] a file with the tag but no test of the SPEC's name is a finding" "$FINDINGS" \
+    "DSEMPT-1: tests/a-test.sh holds $T1 but no test whose name holds DSEMPT_1_"
+assert_eq "[B27] ...and no result is read for it" "0" "$(grep -c 'DSEMPT-1: tests/a-test.sh passes' <<< "$FINDINGS" || true)"
+WRITE=(killed); _run
+assert_contains "[B28] a SPEC's run that dies on a signal did not finish, with its exit code" "$FINDINGS" \
+    "DSEMPT-1: the run of DSEMPT_1_ in tests/a-test.sh did not finish on the code from before this change (exit 143)"
 export ZBUILD_ACCEPTANCE_RUN_CMD='bash {files}'
 WRITE=(pertag); _run
 assert_eq "[B25] a run command without {tag} ends the try broken" "broken" "$OUTCOME"
 assert_eq "[B25] ...before the model is called" "0" "$CALLS"
 assert_contains "[B25] ...saying what to set" "$(jq -r '.reason' "$A/test-author-output.json" 2>/dev/null)" \
-    "ZBUILD_ACCEPTANCE_RUN_CMD must hold {files} and {tag}"
+    "ZBUILD_ACCEPTANCE_RUN_CMD must hold {tag}"
 unset ZBUILD_ACCEPTANCE_RUN_CMD DESIGN_REPLY
 WRITE=(fails); _run
 _AP="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"

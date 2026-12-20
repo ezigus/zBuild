@@ -79,7 +79,8 @@ _reachability_run() {
     # unbounded).
     local -a _acc_run_tout=()
     if [[ ${#_ACCEPTANCE_TOUT[@]} -gt 0 ]]; then _acc_run_tout=("${_ACCEPTANCE_TOUT[@]}"); fi
-    _acceptance_run_cached "$(_acceptance_run_key "$testfile" "$spec")" "$logfile" _reachability_run_once "$cwd" "${runner[@]}"
+    local key; _acceptance_run_key_v key "$testfile" "$spec"
+    _acceptance_run_cached "$key" "$logfile" _reachability_run_once "$cwd" "${runner[@]}"
 }
 
 # _reachability_run_once <cwd> <runner...> — the un-memoised execution (#2110).
@@ -238,7 +239,7 @@ _reachability_revert_one() {
     # The repository's own command runs one SPEC's tests at a time (ADR-069 §6):
     # each run is one SPEC of the file; the default runner runs the file once.
     local -A _rsf=()
-    [[ -n "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" ]] && acceptance_spec_files_v _rsf "$design_md" "$repo_root"
+    [[ -n "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" ]] && acceptance_spec_run_files_v _rsf "$design_md" "$repo_root"
     local _run
     for tf in "${testfiles[@]:-}"; do
         [[ -z "$tf" ]] && continue

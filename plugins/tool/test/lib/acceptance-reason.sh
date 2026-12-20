@@ -299,7 +299,7 @@ _ag_fail_load() {
 _ag_cannot_start() {
     local p; p="$(_ag_load_problems)"
     if [[ -n "$p" ]]; then _ag_fail_load "$1" "$p"; return 0; fi
-    if p="$(acceptance_run_cmd_problem)"; then _ag_fail_run_cmd "$1" "$p"; return 0; fi
+    if [[ -n "${ZBUILD_ACCEPTANCE_RUN_CMD:-}" ]] && p="$(acceptance_run_cmd_problem)"; then _ag_fail_run_cmd "$1" "$p"; return 0; fi
     return 1
 }
 
