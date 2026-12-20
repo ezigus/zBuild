@@ -112,19 +112,34 @@ _ss_scan_diff() {
 # Sets _BUILD_SECRET_FINDINGS (one plain sentence per secret: where, which rule,
 # never the value), _BUILD_SECRET_LOCATIONS (file<TAB>line<TAB>rule, the same
 # findings as data) and _BUILD_SECRET_OUTCOME: empty when the scan ran, broken
-# when the merge-base library did not load (a diff nobody scanned is not clean).
-# No baseline or an empty diff is nothing to scan. rc 0.
+# when it could not (its library did not load, no base commit, git diff failed),
+# with _BUILD_SECRET_WHY saying which: a diff nobody scanned is not clean. An
+# empty diff git produced is. The base is the merge-base with the trunk, else the
+# commit the run started from. rc 0.
 _build_secret_check() {
     local repo_root="$1" base diff_text findings f l r
-    _BUILD_SECRET_FINDINGS=(); _BUILD_SECRET_LOCATIONS=(); _BUILD_SECRET_OUTCOME=""
+    _BUILD_SECRET_FINDINGS=(); _BUILD_SECRET_LOCATIONS=(); _BUILD_SECRET_OUTCOME=""; _BUILD_SECRET_WHY=""
     if ! declare -F zbuild_resolve_merge_base >/dev/null 2>&1 || [[ -n "${_ZBUILD_CONTRACT_LOAD_ERRORS:-}" ]]; then
-        _BUILD_SECRET_OUTCOME=broken
+        _BUILD_SECRET_OUTCOME=broken; _BUILD_SECRET_WHY="the secret scan's code did not load"
         return 0
     fi
     [[ -n "$repo_root" ]] || return 0
     base="$(zbuild_resolve_merge_base "$repo_root")"
-    [[ -n "$base" ]] || return 0
-    diff_text="$(git -C "$repo_root" diff "$base..HEAD" 2>/dev/null || true)"
+    : "${base:=${ZBUILD_RUN_START_COMMIT:-}}"
+    if [[ -z "$base" ]]; then
+        _BUILD_SECRET_OUTCOME=broken
+        _BUILD_SECRET_WHY="no base commit to scan the change from: the default branch was not found and the run's start commit is not set"
+        return 0
+    fi
+    # Plain text whatever the repository or the host asks: no colour, no
+    # external or converted diff, and binary files shown as text (a .env with a
+    # NUL byte, a file marked -diff). Bash drops a NUL byte, with a warning.
+    local -a dcmd=(git -C "$repo_root" -c color.ui=never diff --no-color --no-ext-diff --no-textconv -a "$base..HEAD")
+    if ! { diff_text="$("${dcmd[@]}" 2>/dev/null)"; } 2>/dev/null; then
+        _BUILD_SECRET_OUTCOME=broken
+        _BUILD_SECRET_WHY="git diff $base..HEAD failed: $("${dcmd[@]}" 2>&1 >/dev/null | tr '\n' ' ')"
+        return 0
+    fi
     [[ -n "$diff_text" ]] || return 0
     findings="$(printf '%s\n' "$diff_text" | _ss_scan_diff)"
     while IFS=$'\t' read -r f l r; do
@@ -157,7 +172,7 @@ _build_stage_run_checked() {
     [[ -z "${_BUILD_REC_FAIL:-}" ]] || return 0
     _build_secret_check "$repo_root"
     if [[ -n "$_BUILD_SECRET_OUTCOME" ]]; then
-        stage_result_add "$summary_json" "$_BUILD_SECRET_OUTCOME" "the change could not be scanned for secrets" 2>/dev/null || true
+        stage_result_add "$summary_json" "$_BUILD_SECRET_OUTCOME" "the change could not be scanned for secrets: $_BUILD_SECRET_WHY" 2>/dev/null || true
         return 0
     fi
     # #2677: each secret is a record of build's, kept apart as the secret
