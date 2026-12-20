@@ -27,7 +27,8 @@
 #             status comment it posts, started as the runner starts it (with
 #             --repo-root, no ZBUILD_REPO_ROOT); one with the file says nothing
 # R6 [change] a note for maintainers in <!-- … --> in the rules file, on one
-#             line or across several, is not sent; the rule beside it is
+#             line or across several, is not sent; the rule beside it is,
+#             whole; nor is the note in zBuild's default rules
 # O1 [change] (#2694) the rules say: fix for the outcome, not the instance,
 #             within the issue's scope; a second finding of the same kind
 #             means restate the fix, not patch one more case into it
@@ -111,9 +112,10 @@ rm -f "${RR:?}/.zbuild/rules.md"
 _p0="$(_flat "$(_sp_repo_intent_and_rules "$RR" 2>/dev/null)")"
 assert_contains "[R2] with none, it says so" "$_p0" "This repository has no .zbuild/rules.md, so these are zBuild's default rules."
 _lacks "[R2] ...and the old place is not read" "$_p0" "RULE-OLD"
+_lacks "[R6] the default rules' own note is not sent" "$_p0" "target-agnostic"
 printf -- '<!--\nNOTE-MULTI: for maintainers\n-->\n- RULE-KEPT: a rule <!-- NOTE-INLINE --> that stays\n' > "$RR/.zbuild/rules.md"
 _pn="$(_flat "$(_sp_repo_intent_and_rules "$RR" 2>/dev/null)")"
-assert_contains "[R6] the rule beside a note is sent" "$_pn" "RULE-KEPT: a rule"
+assert_contains "[R6] the rule beside a note is sent, whole" "$_pn" "RULE-KEPT: a rule that stays"
 _lacks "[R6] ...a note on one line is not" "$_pn" "NOTE-INLINE"
 _lacks "[R6] ...nor one across several lines" "$_pn" "NOTE-MULTI"
 rm -f "${RR:?}/.zbuild/rules.md"
