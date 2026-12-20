@@ -13,19 +13,21 @@ One helper, `scripts/lib/record-render.sh`, draws records for every place people
 
 ### §2 — One live status comment per run
 
-A sidecar the runner starts and reaps reads the run's events and the stages' outputs and edits one comment on the issue in place; it writes nothing the engine reads. The comment is created once and found again by its marker line after a resume. Its first visible line is a heartbeat with the time, in Eastern time, and the run's ceiling.
+A sidecar the runner starts and reaps reads the run's events and the stages' outputs and edits one comment on the issue in place; it writes nothing the engine reads. The comment is created once and found again by its marker line after a resume. Its first visible line is a heartbeat with the time, in Eastern time, and the run's ceiling. Nothing is posted when `ZBUILD_STATUS_COMMENT=0`, `NO_GITHUB=true`, the run has no issue, `gh auth status` fails, or origin is not a github.com repository. The comment is advisory: every GitHub failure is one line in `status-comment.log`, and the run goes on. A run longer than 60,000 bytes is split into parts, each its own comment, the newest carrying the run's header.
 
 ### §3 — Rows
 
 - One row per stage try, newest first, each its own paragraph. A stage nothing woke reads "skipped — nothing waits on it"; one not run because what it requires failed says so; a map's stages each have a row, followed by the group's.
 - A try's word follows the one rule for failed (ADR-021 §3): a try that broke keeps its own word; otherwise "failed — waiting on it: <ids>" when something open waits on its stage; otherwise "finished". A stage's own pass or fail is never shown.
 - Counts are of records, never of failing stages: "<open> of <all> records open". Each open record is listed with the stage it waits on, by its id. Records restored from an earlier run are shown like the run's own.
+- A row that has closed is kept as it was (`status-comment-rows.json`).
 
 ### §4 — The end of the run
 
 - The end report lists every record not done and which stage each waits on.
 - The stop line says what must change, in plain words, naming no stage, with the open items under it; it never drops the engine's own reason. A run refused for a claim says it did not start.
 - A run stops before GitHub's job limit does: at 345 minutes.
+- A run that handed delivery off shows **delivering**, naming the holder of its claim. Post-run finishes only this run's comment, never another run's, and releases the claim only while the newest comment naming a holder names this run.
 
 ### §5 — The pull request
 
@@ -38,7 +40,7 @@ A person reads what the records say, drawn one way everywhere, so what is shown 
 ## Enforced by
 
 - §1 → `tests/unit/record-render-test.sh`; `tests/unit/record-render-secrets-test.sh`; `tests/unit/records-saved-copy-test.sh`
-- §2 → `tests/unit/run-status-comment-gh-test.sh`; `tests/unit/run-status-comment-heartbeat-test.sh`; `tests/integration/run-status-comment-runner-test.sh`
-- §3 → `tests/unit/run-status-comment-render-test.sh`; `tests/unit/status-row-findings-test.sh`; `tests/unit/status-row-records-words-test.sh`; `tests/unit/run-status-retry-row-test.sh`; `tests/integration/map-members-reported-test.sh`
-- §4 → `tests/unit/run-open-items-test.sh`; `tests/unit/run-stop-names-blocker-test.sh`; `tests/integration/stage-stop-names-cause-test.sh`; `tests/unit/ci-stop-before-github-test.sh`
+- §2 → `tests/unit/run-status-comment-gh-test.sh` SPEC-4; `tests/unit/run-status-comment-pages-test.sh` P4, P5; `tests/unit/run-status-comment-heartbeat-test.sh`; `tests/integration/run-status-comment-runner-test.sh` SPEC-3
+- §3 → `tests/unit/run-status-comment-render-test.sh` SPEC-9; `tests/unit/status-row-findings-test.sh`; `tests/unit/status-row-records-words-test.sh`; `tests/unit/run-status-retry-row-test.sh`; `tests/integration/map-members-reported-test.sh`
+- §4 → `tests/unit/run-open-items-test.sh`; `tests/unit/claim-held-for-delivery-test.sh` HD5, HD7, HD8; `tests/unit/run-stop-names-blocker-test.sh`; `tests/integration/stage-stop-names-cause-test.sh`; `tests/unit/ci-stop-before-github-test.sh`
 - §5 → `plugins/tool/pr-delivery/tests/pr-open-body-test.sh`; `plugins/tool/pr-delivery/tests/pr-open-unsettled-test.sh`

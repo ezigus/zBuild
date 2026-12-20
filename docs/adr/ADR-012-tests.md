@@ -10,6 +10,8 @@ How zBuild's own tests are laid out, run and kept trustworthy.
 
 - Tiers: `tests/unit/` (one module, under a second a test), `tests/integration/` (several modules, outside services replaced), `tests/e2e/` (the whole CLI, in a sandbox, no network), `tests/golden/` (snapshot diffs; `UPDATE_GOLDEN=1` regenerates) and `tests/mutation/`. A plugin keeps its own tests in `plugins/<kind>/<plugin>/tests/`. A test file is named `<area>-test.sh`; only those are run.
 - `scripts/run-tests.sh --tier <tier>` runs a tier and prints `<tier>: N/M passed`; `--tier all` (`npm test`) runs every tier and lint, and ends with a `total:` line. Sent TERM, it ends at once: `total: ABORTED — interrupted`, exit 143.
+- Each test file runs with stdin from `/dev/null` under a time limit (`ZBUILD_TEST_FILE_TIMEOUT`, 480 seconds by default), and one stopped at it is reported `TIMEOUT`.
+- In mutation testing, a mutant that could not be set up (`infra`) is not a failure and is left out of the score; one whose patch no longer applies anywhere (`stale`) is a failure.
 - `npm test` ends by removing the test temp folders older than an hour.
 
 ### §2 — Coverage
@@ -27,11 +29,13 @@ CI enforces a statement coverage floor on `core/` and `scripts/lib/` (`scripts/c
 7. A test never reads the real checkout or runs a lint over the real tree.
 8. A reader samples a file's size once; a test's own writes are whole (temp file, then rename).
 
+Test helpers live in the test folders (`config/test-helper-place-waiting.txt` lists the exceptions). The runner fails a test file that commits into or switches the checkout, and points pushes to the real origin at a dead path. `scripts/lib/lint-grep-c.sh` refuses `$(grep -c … || echo …)`; the SIGPIPE guard scans every `.sh` under `scripts/`, `core/`, `plugins/` and `tests/`.
+
 `scripts/lib/lint-test-determinism.sh` enforces the remote calls, the clock and our own code; findings from before the rule sit in a baseline that only shrinks.
 
 ### §4 — Flakes
 
-A flake is a test that fails at least 1 of 10 full runs on an unloaded host. The fix, in order: make it hermetic; assert on events, not time; skip when a capability is missing; pin it serial as a stopgap, with an open issue named beside the pin. A failing test is never retried automatically. The serial pin list holds at most 7 entries.
+A flake is a test that fails at least 1 of 10 full runs on an unloaded host. The fix, in order: make it hermetic; assert on events, not time; skip when a capability is missing; pin it serial as a stopgap, with an open issue named beside the pin. A failing test is never retried automatically. The serial pin list holds at most 7 entries. The unit and integration CI jobs record each file's time (`ZBUILD_TEST_TIMING_FILE`).
 
 ## Why
 
@@ -39,7 +43,7 @@ A test that passes or fails with the machine's load, or that tests a stand-in fo
 
 ## Enforced by
 
-- §1 → `tests/unit/run-tests-files-guard-test.sh`; `tests/unit/run-tests-total-note-test.sh`; `tests/unit/run-tests-killed-tier-test.sh` [SPEC-3], [SPEC-4]; `tests/unit/run-all-sweep-test.sh`
+- §1 → `tests/unit/run-tests-files-guard-test.sh`; `tests/unit/run-tests-total-note-test.sh`; `tests/unit/run-tests-killed-tier-test.sh` [SPEC-3], [SPEC-4]; `tests/unit/run-all-sweep-test.sh`; `tests/integration/mutation-infra-nonfatal-test.sh`; `tests/unit/run-mutation-stale-anchor-test.sh`
 - §2 → `tests/unit/coverage-untraced-file-test.sh`
-- §3 → `tests/unit/lint-test-determinism-test.sh`; `tests/unit/test-wait-for-exit-test.sh` SPEC-3; `tests/unit/tests-signal-only-their-own-test.sh`; `tests/unit/test-env-no-credentials-test.sh`; `tests/unit/lint-test-real-tree-test.sh`; `tests/unit/scripts-lib-atomic-replace-test.sh` SPEC-3
-- §4 → `tests/unit/run-tests-parallel-test.sh` SPEC-17
+- §3 → `tests/unit/lint-test-determinism-test.sh`; `tests/unit/test-folders-test.sh` F1; `tests/unit/fixture-cd-escape-guard-test.sh` SPEC-5, SPEC-6; `tests/unit/lint-grep-c-test.sh`; `tests/unit/sigpipe-antipattern-guard-test.sh`; `tests/unit/test-wait-for-exit-test.sh` SPEC-3; `tests/unit/tests-signal-only-their-own-test.sh`; `tests/unit/test-env-no-credentials-test.sh`; `tests/unit/lint-test-real-tree-test.sh`; `tests/unit/scripts-lib-atomic-replace-test.sh` SPEC-3
+- §4 → `tests/unit/run-tests-parallel-test.sh` SPEC-17, SPEC-17c

@@ -6,7 +6,7 @@
 
 ### §1 — A run does not execute the code it changes
 
-The pipeline runs the engine installed from `main` (ADR-023 §2). So whether a run can test its own change is never the question; CI does that. The engine reports a run that grades itself (one whose change touches the code that reads stage outputs), and it reads those readers from a snapshot that tracks the tree as build changes it.
+The pipeline runs the engine installed from `main` (ADR-023 §2). So whether a run can test its own change is never the question; CI does that. The engine reports a run that grades itself (one whose change touches the code that reads stage outputs), and it reads those readers from a snapshot that tracks the tree as build changes it. The snapshot holds every top-level `scripts/lib/*.sh` and the kinds' definitions (`config/records`).
 
 ### §2 — The Build Mode field
 
@@ -20,7 +20,7 @@ A blank field means not yet triaged.
 
 ### §3 — zBuild's own PR is delivered by a job of its own
 
-In CI the building run records what it would do (merge or open) and keeps its claim; a deliver job, with a token minted for it, carries it out with the deliver template (ADR-069 §9), and refuses when the branch on origin is ahead of the commit the run tested.
+In CI the building run records what it would do (merge or open) and keeps its claim; a deliver job, with a token minted for it, carries it out with the deliver template (ADR-069 §9), and refuses when the branch on origin is ahead of the commit the run tested. The deliver job has its own 15-minute limit. Its App token is minted for Contents and Pull requests only, and it checks out `main` with it; the branch is fetched into a ref and never checked out, so no template the branch holds is read. The App key reaches only the step that mints the token. Post-run waits for the deliver job and reports a hand-off it did not finish as a failure.
 
 ### §4 — Origin's tip is the branch's own ref
 
@@ -32,7 +32,7 @@ A decision a run would have to invent should be made by a person first; a token 
 
 ## Enforced by
 
-- §1 → `tests/unit/runner-contract-lib-seam-test.sh` SPEC-1, SPEC-3; `tests/integration/self-host-snapshot-tracks-tree-test.sh`
+- §1 → `tests/unit/runner-contract-lib-seam-test.sh` SPEC-1, SPEC-3, SPEC-6, SPEC-7, CS8; `tests/integration/self-host-snapshot-tracks-tree-test.sh`
 - §2 → applied in triage; no code reads the field. `tests/unit/runner-contract-lib-seam-test.sh` SPEC-6
-- §3 → `tests/unit/claim-held-for-delivery-test.sh` HD1, HD2; `tests/unit/deliver-template-test.sh` DT1; `tests/integration/deliver-job-workflow-test.sh`; `tests/unit/pr-handoff-test.sh`
+- §3 → `tests/unit/claim-held-for-delivery-test.sh` HD1, HD2; `tests/unit/deliver-template-test.sh` DT1; `tests/integration/deliver-job-workflow-test.sh` DJ1–DJ5, DP1, DP2; `tests/unit/pr-handoff-test.sh`
 - §4 → `tests/unit/git-remote-push-reconcile-test.sh`

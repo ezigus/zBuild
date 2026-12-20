@@ -46,7 +46,7 @@ A stage sees the kinds its stage file lists under `sees:`, and owes a status on 
 
 ### §7 — When a record is done
 
-A record is done when every stage in the run that sees its kind has stated its status on it since its latest change, in this run or an earlier one, and no open finding is about it. A stage that has not run since the change leaves it not done. Silence is never approval. Anything not done is open.
+A record is done when every stage in the run that sees its kind has stated its status on it since its latest change, in this run or an earlier one, and no open finding is about it. A stage that has not run since the change leaves it not done. Silence is never approval. Anything not done is open. A delivery run judges records by the template of the run that built the change (`ZBUILD_RECORDS_TEMPLATE`); one it cannot find is an error.
 
 ### §8 — How the engine holds records to the rules
 
@@ -69,5 +69,5 @@ One shape for every statement lets the engine route, count and show work without
 - §4 → `tests/unit/ids-one-rule-test.sh`; `tests/unit/finding-ids-writers-test.sh`; `tests/unit/stage-files-test.sh`; `tests/unit/design-records-test.sh` DR14
 - §5 → `tests/unit/record-writer-checks-test.sh`; `tests/unit/stage-record-answers-test.sh`; `tests/unit/records-previous-work-test.sh`
 - §6 → `tests/unit/owed-status-test.sh`; `tests/unit/records-seen-test.sh`
-- §7 → `tests/unit/run-open-items-test.sh`; `tests/integration/loop-ends-by-records-test.sh`
+- §7 → `tests/unit/run-open-items-test.sh`; `tests/unit/records-seen-test.sh` RS7; `tests/integration/loop-ends-by-records-test.sh`
 - §8 → `tests/unit/record-file-test.sh`; `tests/unit/records-saved-copy-test.sh`; `tests/integration/records-saved-copy-test.sh`; `tests/unit/restore-outdated-records-test.sh`
