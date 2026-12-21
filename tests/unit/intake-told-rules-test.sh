@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# tests/unit/intake-told-rules-test.sh — each rule intake's script refuses a
+# reply by is in that call's prompt, in the same words the refusal uses
+# (ADR-069 §2, ADR-077 §6, ADR-068 §4).
+#
+# Each row gives a call a reply its script refuses, then reads two prompts: the
+# call's first, and its ask again. The rule's words are in the first (the call
+# was told) and in the lines the ask again adds (the refusal names that rule).
+#
+# TR1 [change] the check is told, by id, each record it owes a status; it is
+#              offered LOOP_COMPLETE alone only when it owes none
+# TR2 [change] the writing call's rules: a source, a part the issue has, a
+#              limit's "Do not" or "Never", the requirement's id for the issue's
+#              own item name, a check's finding answered by its id, rejudge
+#              intake's own, what the writing call does, a limit kept while the
+#              issue states it, the issue's own words, a question's quote and
+#              ASSUMED
+# TR3 [change] the check's rules: never the list, what a finding is about, a
+#              missing finding with no about line, how a question is closed,
+#              what the check does; a limit's wording is never a misread
+# TR4 [change] the answer form, every stage's: an answer to the stage's own
+#              check's finding carries no fix: line, as the reader refuses one
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../lib/test-helpers.sh
+source "$SCRIPT_DIR/../lib/test-helpers.sh"
+# shellcheck source=../lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
+setup_test_env "intake-told-rules"
+export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR" ZBUILD_RUN_ID="intake-told-rules" ZBUILD_STAGE_TRY=1 ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
+export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
+# The stage its code runs as (ADR-054): its stage file gives the id prefix.
+export ZBUILD_CURRENT_STAGE=intake
+# shellcheck source=../../plugins/agent/intake/plugin.sh
+source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
+set +e
+
+P="$TEST_TEMP_DIR/prompts"
+W=() C=() NOHOLD=""
+# The model, at our innermost wrapper (ADR-012): the writing call answers W[n]
+# on its n-th ask, the check C[n] (the last one again when asked more), and the
+# check states holds on each requirement its reply does not name (unless NOHOLD).
+_route_call_claude() {
+    local n
+    printf '%s\n\x1e\n' "$2" >> "$P"
+    if [[ "$2" == *"Your job: check the list"* ]]; then
+        n="$(grep -c 'Your job: check the list' "$P")"; (( n > ${#C[@]} )) && n=${#C[@]}
+        _ROUTE_RESPONSE="${C[n-1]}"
+        [[ -n "$NOHOLD" ]] || _ROUTE_RESPONSE+=$'\n\n'"$(zb_test_intake_holds "$2" | grep -v -F -f <(grep -o '^RQ[A-Z0-9]*-[0-9]*' <<< "${C[n-1]}"; echo '@none@'))"
+    else
+        n="$(grep -c 'Your job: list every requirement' "$P")"; (( n > ${#W[@]} )) && n=${#W[@]}
+        _ROUTE_RESPONSE="${W[n-1]}"
+    fi
+    return 0
+}
+ISSUE="$(jq -nc '{title: "Add a flag", body: "- R1: Add a --flag option.\n\nPrint its value when set.\n\n- Do not change the exit code\n\nSee R1 above."}')"
+BASE=$'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQPRNT: open — Print its value when set.\nsource: HYTEXT-1:3\n\nRQCODE: open — Do not change the exit code\nsource: HYTEXT-1:4\nlimit: true'
+_go() {   # <dir> — intake's requirements for the issue
+    : > "$P"; mkdir -p "$1"
+    _intake_write_requirements "$1" "$ISSUE" "$(zb_test_issue_texts "$1" "$ISSUE")" > /dev/null 2>&1
+}
+# _nth <job words> <n> — the n-th prompt of the call whose job starts so.
+_nth() { awk -v j="$1" -v n="$2" 'BEGIN{RS="\x1e\n"} index($0, j) { if (++k == n) { print; exit } }' "$P"; }
+_flat() { tr '\n' ' ' <<< "$1" | tr -s ' '; }
+# _told <label> <job words> <rule words> — the rule in the call's first prompt
+# and in what its ask again adds.
+_told() {
+    local first again added
+    first="$(_nth "$2" 1)"; again="$(_nth "$2" 2)"
+    added="$(grep -vxF -f <(printf '%s\n' "$first") <<< "$again")"
+    assert_contains "[$1] the call is told: $3" "$(_flat "$first")" "$3"
+    assert_contains "[$1] ...and its refusal names the same rule" "$(_flat "$added")" "$3"
+}
+WJ="Your job: list every requirement" CJ="Your job: check the list"
+_row_w() {   # <label> <reply> <rule words> [dir] — a writing-call row on a fresh list, or on <dir>'s
+    local d="${4:-$TEST_TEMP_DIR/w$RANDOM$RANDOM}"
+    W=("$2" "$BASE") C=('LOOP_COMPLETE'); _go "$d"; _told "$1" "$WJ" "$3"
+}
+_row_c() {   # <label> <reply> <rule words> — a check row on the list BASE writes
+    W=("$BASE") C=("$2" 'LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/c$RANDOM$RANDOM"; _told "$1" "$CJ" "$3"
+}
+# A list written once, its records then carried into a later run.
+L="$TEST_TEMP_DIR/list"; W=("$BASE") C=('LOOP_COMPLETE'); _go "$L"
+_with_list() { local d="$TEST_TEMP_DIR/l$RANDOM$RANDOM"; cp -R "$L" "$d"; printf '%s' "$d"; }
+
+# ── TR2: the writing call ────────────────────────────────────────────────────
+print_test_section "TR2: the writing call's rules"
+_row_w TR2 $'RQFLAG: open — Add a --flag option.' "which part of the issue it came from"
+_row_w TR2 $'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:9' "a source names only parts the issue has"
+_row_w TR2 $'RQCODE: open — Keep the exit code\nsource: HYTEXT-1:4\nlimit: true' 'a limit starts "Do not" or "Never"'
+_row_w TR2 $'RQSEER: open — See R1 above.\nsource: HYTEXT-1:5' "write the id of the requirement it means instead"
+_row_w TR2 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nquote: Print its value when set.' \
+    "the writing call answers it by its id"
+_row_w TR2 'RQFLAG-1: rejudge — the words changed' "only your stage's code moves a requirement to rejudge, when the issue's words for it change" "$(_with_list)"
+Q=$'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.'
+QL="$TEST_TEMP_DIR/qlist"; W=("$Q") C=('LOOP_COMPLETE'); _go "$QL"
+_row_w TR2 'RQASKQ-1: wrong — it is clear' \
+    "the writing call makes requirements, limits and questions, moves a requirement to open or removed, rewords one, or answers a finding by its id" "$QL"
+_row_w TR2 'RQCODE-1: removed — not wanted' "is removed only once the issue no longer states it" "$(_with_list)"
+_row_w TR2 $'RQFLAG: open — Add a flag that prints\nsource: HYTEXT-1:2' "never a paraphrase or a part of a sentence"
+_row_w TR2 $'RQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding' "the issue's unclear words"
+_row_w TR2 $'RQASKQ: open — a number or a name\nkind: finding\nquote: Add a --flag option.' "ASSUMED: <the reading"
+
+# ── TR3: the check ───────────────────────────────────────────────────────────
+print_test_section "TR3: the check's rules"
+_row_c TR3 'RQFLAG-1: removed — not asked' "say what is wrong as a finding of type missing, misread or not-asked"
+_row_c TR3 $'RQMISR: open — narrower than the issue — ACCEPTED IF: the whole sentence\nkind: finding\ntype: misread\nquote: Add a --flag option.' \
+    "a finding of type misread or not-asked is about one requirement in the list"
+_row_c TR3 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nabout: RQFLAG-1\nquote: Print its value when set.' \
+    "what the list misses is about no requirement: no about: line"
+W=("$Q") C=('RQASKQ-1: closed — because' 'LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/cq"
+_told TR3 "$CJ" "is closed saying answered: <the issue's words that answer it>, or not needed: <why>"
+# The check's last rule: the shared reader refuses every other line first, so
+# only the prompt is read for it.
+assert_contains "[TR3] the check is told what it does, and nothing else" "$(_flat "$(_nth "$CJ" 1)")" \
+    "the check raises a finding about the list, states holds on a requirement, or closes a question; nothing else"
+assert_contains "[TR3] a limit's wording is never a misread" "$(_flat "$(_nth "$CJ" 1)")" "A limit's \"Do not\" or \"Never\" is never a misread"
+
+# ── TR1: the status the check owes ───────────────────────────────────────────
+print_test_section "TR1: the check is told what it owes"
+NOHOLD=1 W=("$BASE") C=('LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/owed"
+_c1="$(_flat "$(_nth "$CJ" 1)")"
+assert_contains "[TR1] the check is told, by id, each requirement owed its status" "$_c1" "is owed an answer: RQFLAG-1, RQPRNT-1, RQCODE-1"
+_told TR1 "$CJ" "is owed an answer"
+assert_not_contains() { if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "found: $3"; else assert_pass "$1"; fi; }
+assert_not_contains "[TR1] ...and is not offered LOOP_COMPLETE alone while it owes one" "$_c1" "answer only: LOOP_COMPLETE"
+NOHOLD=""
+
+# ── TR4: the answer form ─────────────────────────────────────────────────────
+print_test_section "TR4: an answer to the stage's own check's finding"
+F="$TEST_TEMP_DIR/f"
+W=("$BASE") C=($'RQMISS: open — the list misses the hex output — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nquote: Print its value when set.'); _go "$F"
+W=($'RQMISS-1: not-mine — the issue must say it\nfix: test' 'RQMISS-1: wrong — the issue does not ask for hex') C=('LOOP_COMPLETE'); _go "$F"
+_told TR4 "$WJ" "your answer goes to your check alone, with no fix: line"
+_af=""; zb_record_answer_form_v _af "change"
+assert_contains "[TR4] every stage's answer form says it" "$(_flat "$_af")" "your answer goes to your check alone, with no fix: line"
+
+cleanup_test_env
+print_test_results
+exit $((FAIL > 0))

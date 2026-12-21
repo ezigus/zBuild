@@ -29,6 +29,8 @@
 
 [[ -n "${_ZBUILD_INTAKE_REPLY_LOADED:-}" ]] && return 0
 _ZBUILD_INTAKE_REPLY_LOADED=1
+# The repository check's finding types (repo-check.sh), answered as the check's are.
+_IRC_TYPES='"already-true", "contradicts-adr", "gone"'
 # shellcheck source=../../../../scripts/lib/record-reply.sh
 declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-reply.sh"
 # shellcheck source=../../../../scripts/lib/record-takes.sh
@@ -55,7 +57,7 @@ _ireq_shown_v() {
 # intake's own records: the message carrying its open requirements (and those
 # to judge again) and its open questions, drawn by the shared renderer; the
 # removed ones listed apart, never to be used again. <owes-var>: the ids in
-# rejudge, and for the writing call [5] its check's open findings (F15). rc 1
+# rejudge, and for the writing call [5] its checks' open findings (F15). rc 1
 # when intake cannot read its own records.
 _ireq_view_v() {
     local -n _ivm="$1" _ivv="$2" _ivo="$4"; local _o _carry _rm
@@ -69,7 +71,7 @@ _ireq_view_v() {
            # F15: the check owes a status on each open requirement it has not
            # said holds on since its latest move (the holds of the repository check
            # are its own).
-           ([$c[] | select(.state == "rejudge" or ($call == "write" and rec_isfinding and ((.fields.type // "") | IN("missing", "misread", "not-asked")))
+           ([$c[] | select(.state == "rejudge" or ($call == "write" and rec_isfinding and ((.fields.type // "") | IN("missing", "misread", "not-asked", '"$_IRC_TYPES"')))
                or ($call == "check" and .kind == "requirement" and .state == "open" and (.id as $i | $fa | index([$i]) | not)
                    and (. as $r | any($ans[]; .id == $r.id and .after == ($r | rec_lastmove)) | not))) | .id] | join(" ")),
            ([.records[]? | select(.kind == "requirement" and .state == "removed")
@@ -96,15 +98,14 @@ _ireq_tier_v() {
 # fails, its reply cannot be used, or the write is refused (broken, in the
 # library's words).
 _ireq_take() {
-    # shellcheck disable=SC2034  # owes is set by _ireq_view_v; the message carries it
-    local call="$1" file="$2" issue="$3" msg view owes shown prompt own rc=0 st
+        local call="$1" file="$2" issue="$3" msg view owes shown prompt own rc=0 st
     st="{\"by\":\"intake\",\"prefix\":\"${_IREQ_PX:-RQ}\",\"creates\":[\"requirement\",\"finding\"]"
     # The check is intake's validator: it closes intake's questions (ADR-077 step 8).
     [[ "$call" == check ]] && st+=',"closes":true'
     st+='}'
     _ireq_view_v msg view "$file" owes "$call" || { _INTAKE_REQ_OUTCOME=broken; _INTAKE_REQ_WHY="intake could not read its own records ($file)"; return 1; }
     _ireq_shown_v shown "${_IREQ_TEXTS:-/dev/null}"
-    if [[ "$call" == write ]]; then own="$(_ireq_write_own)"; else own="$(_ireq_check_own)"; fi
+    if [[ "$call" == write ]]; then own="$(_ireq_write_own)"; else own="$(_ireq_check_own "$owes")"; fi
     prompt="$(stage_prompt_compose_text --fresh "$own" \
         "ISSUE (each part labelled by the record and part that hold it):"$'\n'"$shown"$'\n\n'"THE RECORDS:"$'\n'"${view:-(none yet)}" "$(_ireq_limits)")" \
         || { _INTAKE_REQ_OUTCOME=misconfigured; return 1; }
@@ -160,13 +161,15 @@ _ireq_hold() {
         | def named($t): [$labs[] as $v | select($t | test("(^|[^A-Za-z0-9])" + $v + "([^A-Za-z0-9]|$)")) | $v];
           def words($r): ($r | rec_words);
           def ctype: (.fields.type // "") | IN("missing", "misread", "not-asked");
+          # The repository check'"'"'s findings are answered as the check'"'"'s are (ADR-068 §4).
+          def answerable: ctype or ((.fields.type // "") | IN('"$_IRC_TYPES"'));
         ([$recs[] | select(rec_isfinding and ctype)]) as $mine
         | "the check never changes the list: say what is wrong as a finding of type missing, misread or not-asked" as $never
         | reduce .[] as $o ({ops: [], hard: [], words: [], qs: [], qsoft: [], answers: [], cq: [], claims: []};
           ($by[$o.id // ""] // null) as $r
           # F15: the writing call answers its check'"'"'s findings; the check may
           # state holds on a requirement. Each is the take'"'"'s answer op.
-          | if $o.op == "answer" and $r != null and ($r | rec_isfinding) and ($r | ctype) and $call == "write" then .ops += [$o]
+          | if $o.op == "answer" and $r != null and ($r | rec_isfinding) and ($r | answerable) and $call == "write" then .ops += [$o]
             # Its holds never read as the repository check'"'"'s (their mark, audit E).
             elif $o.op == "answer" and $r != null and $r.kind == "requirement" and $call == "check" and $o.state == "holds" then .ops += [$o | .text |= ((. // "") | sub("^\\s*the repository:\\s*"; ""; "i"))]
             elif $call == "check" and ($o.op == "new" and $o.kind == "requirement" or ($o.op | IN("field", "reword")) or ($o.op == "move" and ($r.kind // "") == "requirement")) then
@@ -174,7 +177,7 @@ _ireq_hold() {
             elif $call == "check" and $o.op == "new" and ($o | rec_isfinding) and ($o | ctype) then
               ($o.fields.type) as $t | ($o.fields.quote // "") as $q | ($o | f_about[0] // "") as $ab
               | if $t != "missing" and (($by[$ab].kind // "") != "requirement" or (($by[$ab].state // "") | IN("open", "rejudge") | not)) then
-                  .hard += ["line \($o.line): \($o.code) is \($t) and about \($ab | if . == "" then "nothing" else . end): it is about one requirement in the list: about: <its id>"]
+                  .hard += ["line \($o.line): \($o.code) is \($t) and about \($ab | if . == "" then "nothing" else . end): a finding of type misread or not-asked is about one requirement in the list: about: <its id>"]
                 elif $t == "missing" and $ab != "" then .hard += ["line \($o.line): \($o.code) is missing and about \($ab): what the list misses is about no requirement: no about: line"]
                 else ($o | .fields += {type: $t, fix: "requirement", about: (if $t == "missing" then (($tx | it_about($q)) // ($tx[0].id // "")) else $ab end)}) as $n
                   | .claims += [$n | f_claim]
@@ -185,7 +188,7 @@ _ireq_hold() {
             elif $o.op == "new" and $o.kind == "requirement" then
               ($o.fields.source // []) as $src
               | if ($src | length) == 0 then .hard += ["line \($o.line): \($o.code) does not say which part of the issue it came from: give it a line source: <the part, as labelled>"]
-                elif any($src[]; . as $s | $refs | index($s) | not) then .hard += ["line \($o.line): \($o.code) names \([$src[] | select(. as $s | $refs | index($s) | not)] | join(", ")), which the issue does not have"]
+                elif any($src[]; . as $s | $refs | index($s) | not) then .hard += ["line \($o.line): \($o.code) names \([$src[] | select(. as $s | $refs | index($s) | not)] | join(", ")), which the issue does not have: a source names only parts the issue has"]
                 elif $o.fields.limit == true and (($o.text | ascii_downcase | test("^(do not|don.t|never)\\s")) | not) then
                   .hard += ["line \($o.line): \($o.code) is a limit, and a limit starts \"Do not\" or \"Never\": say what the change must not do"]
                 elif (named($o.text) | length) > 0 then .hard += ["line \($o.line): \($o.code) writes \(named($o.text) | join(", ")), the issue'"'"'s own name for one of its items: write the id of the requirement it means instead"]
@@ -205,7 +208,7 @@ _ireq_hold() {
               else .ops += [$o | .note = {why: ($o.note.text // "")}]
                 | if $r.fields.limit == true then .limits += [{id: $o.id, text: words($r)}] else . end end
             elif $o.op == "move" and $r != null and $r.kind == "requirement" and $o.to == "rejudge" then
-              .hard += ["line \($o.line): \($o.id): intake moves a requirement to rejudge itself, when the issue'"'"'s words for it change"]
+              .hard += ["line \($o.line): \($o.id): only your stage'"'"'s code moves a requirement to rejudge, when the issue'"'"'s words for it change"]
             elif $call == "write" and $o.op == "move" and $r != null and $r.kind == "requirement" and $o.to == "open" then .ops += [$o]
             # New words for a held requirement: a change, which starts it over
             # (ADR-077; audit A2: a rewording is a change of its own); the
@@ -222,7 +225,7 @@ _ireq_hold() {
                  and ((($o.after.text // "") | ascii_downcase | test("^(do not|don.t|never)\\s")) | not) then
               .hard += ["line \($o.line): \($o.id) is a limit, and a limit starts \"Do not\" or \"Never\": say what the change must not do"]
             elif $o.op == "field" and $r != null then .ops += [$o]
-            elif $call == "write" then .hard += ["line \($o.line): the writing call makes requirements, limits and questions, moves a requirement to open or removed, or rewords one; nothing else"]
+            elif $call == "write" then .hard += ["line \($o.line): nothing else: the writing call makes requirements, limits and questions, moves a requirement to open or removed, rewords one, or answers a finding by its id"]
             else .hard += ["line \($o.line): the check raises a finding about the list, states holds on a requirement, or closes a question; nothing else"] end)
         | def one: tostring | gsub("[\n\u001f]"; " ");
         .soft = .qsoft
@@ -255,7 +258,7 @@ _ireq_hold() {
         [[ -n "$code" ]] || continue
         [[ -n "$_IREQ_NI" ]] || _ireq_issue_norm_v _IREQ_NI "$_IREQ_ISSUE"
         _ireq_in_norm "$text" "$_IREQ_NI" \
-            && _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$code is a limit, and the issue still states it (\"${text:0:80}\"): keep it"
+            && _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$code is a limit, and the issue still states it (\"${text:0:80}\"): a limit is removed only once the issue no longer states it"
     done <<< "${_ZB_REC_HOLD_X[2]:-}"
     # The words that answer a question are the issue's (#2571); a close whose
     # words are not is left out with a note, the question still open (F14).

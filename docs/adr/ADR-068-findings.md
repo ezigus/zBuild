@@ -25,7 +25,7 @@ A finding is a record of a problem. The engine defines the finding kind (`config
 
 ### §4 — Answers
 
-A stage a finding waits on answers it in its own file, saying why: **fixed** (it made the change), **wrong** (the finding is mistaken, quoting its evidence) or **not-mine** (naming under `fix` the kind that must change instead; this re-points the finding). A not-mine that names no other kind is no answer. Another stage's "fixed" is only a claim: the raiser's check decides.
+A stage a finding waits on answers it in its own file, saying why: **fixed** (it made the change), **wrong** (the finding is mistaken, quoting its evidence) or **not-mine** (naming under `fix` the kind that must change instead; this re-points the finding). A not-mine that names no other kind is no answer. Another stage's "fixed" is only a claim: the raiser's check decides. A finding raised by one of the stage's own checks is answered the same way, by its id, with no `fix`: the answer goes to that check alone, which is shown it, decides, and alone closes the finding. Every check's findings act alike; every stage's answer form says so.
 
 ### §5 — Where a finding goes
 
@@ -56,6 +56,6 @@ Every problem in one shape, routed by the kind that must change, lets any stage 
 - §1 → `tests/unit/unclear-questions-shown-test.sh`; `tests/unit/lens-fail-rule-test.sh`; `plugins/agent/review-lens/tests/review-lens-records-test.sh`
 - §2 → `tests/unit/record-declared-types-test.sh`; `tests/unit/record-entries-test.sh`
 - §3 → `tests/unit/record-file-test.sh` F4; `tests/unit/design-unclear-judged-test.sh`
-- §4 → `tests/unit/finding-answers-test.sh`; `tests/unit/not-mine-handoff-test.sh`; `tests/unit/check-answer-words-test.sh`
+- §4 → `tests/unit/finding-answers-test.sh`; `tests/unit/not-mine-handoff-test.sh`; `tests/unit/check-answer-words-test.sh`; `tests/unit/intake-told-rules-test.sh` TR4; `plugins/agent/intake/tests/intake-repo-check-answers-test.sh` RA1, RA2, RA3
 - §5 → `tests/unit/finding-routing-test.sh`; `tests/unit/finding-goes-to-fixer-test.sh`; `tests/unit/stage-router-test.sh`
 - §6 → `tests/unit/check-sees-removed-test.sh`; `plugins/agent/build/tests/build-step-removed-test.sh`; `plugins/agent/test-author/tests/test-author-check-removed-test.sh`; `plugins/agent/intake/tests/intake-repo-check-test.sh` IC19; `tests/unit/issue-acceptance-records-test.sh` IAR20; `tests/unit/record-same-claim-test.sh`; `tests/unit/quote-left-out-test.sh`; `tests/unit/judge-quotes-test.sh`; `tests/integration/intake-stops-run-test.sh`
