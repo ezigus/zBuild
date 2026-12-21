@@ -18,6 +18,9 @@
 # G5 [change] under a child-only `timeout`, a run whose shell starts its own
 #             command in a group of its own (zb_timeout_run, as a test runner
 #             does) leaves nothing of it running when the run times out
+# G6 [change] a subshell stopped (TERM) while zb_timeout_run waits ends on the
+#             signal, as it would have: the handler of the shell that started
+#             it never runs there, and it goes on to nothing more
 # G3 [change] no engine site runs a command under the timeout prefix itself —
 #             each goes through zb_timeout_run (the model call and the gh call
 #             are listed: they kill their own groups, or start none)
@@ -82,6 +85,34 @@ _acceptance_timeout_prefix 1 1
 _g5="$(zb_timeout_run _ACCEPTANCE_TOUT bash -c "bash '$G4D/m.sh'; true" </dev/null 2>/dev/null; printf 'pipe-closed %s' "$?")"
 assert_eq "[G5] the runner's command wrote its pid" "yes" "$([[ "$(cat "$G4D/c.pid" 2>/dev/null)" =~ ^[0-9]+$ ]] && echo yes || echo no)"
 assert_eq "[G5] it has exited when the timed-out run returns: the pipe it held is closed" "pipe-closed" "${_g5% *}"
+
+print_test_section "G6: a stopped subshell ends on the signal"
+# A runner's tiers are subshells of a shell with a handler of its own; a tier
+# stopped while it waits must not run that handler, nor its next file.
+G6D="$TEST_TEMP_DIR/g6"; mkdir -p "$G6D"; : > "$G6D/log"
+cat > "$G6D/m.sh" <<EOF
+source "$REPO_ROOT/scripts/lib/timeout-cmd.sh"
+_t=()
+trap 'printf "handler %s\\n" "\$BASHPID" >> "$G6D/log"' TERM
+( for _i in 1 2; do
+      zb_timeout_run _t bash -c 'printf "%s" "\$\$" > "$G6D/c.pid"; exec sleep 600'
+      printf 'after %s\n' "\$_i" >> "$G6D/log"
+  done ) &
+printf '%s' "\$!" > "$G6D/s.pid"
+wait
+EOF
+bash "$G6D/m.sh" </dev/null >/dev/null 2>&1 &
+_m=$!
+for (( _i = 0; _i < 400; _i++ )); do [[ -s "$G6D/c.pid" && -s "$G6D/s.pid" ]] && break; sleep 0.05; done
+_s="$(cat "$G6D/s.pid" 2>/dev/null)"
+kill -TERM "$_s" 2>/dev/null
+# The subshell ends: wait for it to be gone, at most 20 s.
+for (( _i = 0; _i < 400; _i++ )); do kill -0 "$_s" 2>/dev/null || break; sleep 0.05; done
+_g6alive=no; kill -0 "$_s" 2>/dev/null && _g6alive=yes
+# Whatever is left is stopped here, so a red run leaves nothing behind.
+kill -KILL "$_s" "$(cat "$G6D/c.pid" 2>/dev/null)" 2>/dev/null; wait "$_m" 2>/dev/null
+assert_eq "[G6] the stopped subshell is gone" "no" "$_g6alive"
+assert_eq "[G6] ...it ran no handler of its parent's, and no next file" "" "$(cat "$G6D/log")"
 
 print_test_section "G3: one way to run under the timeout"
 # A command position that expands the prefix array: "${X[@]}" bash|… or

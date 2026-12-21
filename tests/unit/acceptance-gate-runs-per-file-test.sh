@@ -104,6 +104,7 @@ _acceptance_run_cache_begin
 zb_repo_tests_load "$REPO"
 acceptance_spec_run "$REPO" "$TEST_TEMP_DIR/r1" "" 60 tests/a/b-test.sh || true
 acceptance_spec_run "$REPO" "$TEST_TEMP_DIR/r2" "" 60 tests/a_b-test.sh || true
+v1=""; v2=""
 acceptance_spec_result_v v1 "$TEST_TEMP_DIR/r1" DSSPEC-7; acceptance_spec_result_v v2 "$TEST_TEMP_DIR/r2" DSSPEC-7
 assert_eq "[#2110-4] tests/a/b-test.sh runs and gives its own result" "passed" "$v1"
 assert_eq "[#2110-4] tests/a_b-test.sh gives ITS result, not a replay of the other file's" "failed" "$v2"

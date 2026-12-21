@@ -64,14 +64,18 @@ _acceptance_timeout_prefix() {
 # every `timeout` signals more than its direct child (Ubuntu 26.04's does not),
 # so a grandchild that ignores TERM would outlive it. Its rc is the command's;
 # job control is left as it was found. <cmd> is a program, not a function.
-# A TERM or INT that stops this shell while it waits (one it does not ignore)
-# stops the group (TERM, then KILL) first, then reaches the shell as it would have: a group of
-# its own is out of reach of whatever stops the shell (ADR-078 §5).
+# A TERM/INT while it waits stops the group (TERM, then KILL), then reaches the shell as it would have (ADR-078 §5).
 zb_timeout_run() {
     local -n _ztr_t="$1"; shift
     local _ztr_pg _ztr_rc=0 _ztr_m="" _ztr_sig="" _ztr_term _ztr_int
     [[ $- == *m* ]] && _ztr_m=1
     _ztr_term="$(trap -p TERM)"; _ztr_int="$(trap -p INT)"
+    # In a subshell trap -p shows the parent's handler, which is not set there:
+    # only an ignored signal is the subshell's own.
+    if [[ "$BASHPID" != "$$" ]]; then
+        [[ "$_ztr_term" == "trap -- '' SIGTERM" ]] || _ztr_term=""
+        [[ "$_ztr_int" == "trap -- '' SIGINT" ]] || _ztr_int=""
+    fi
     [[ "$_ztr_term" == "trap -- '' SIGTERM" ]] || trap '_ztr_sig=TERM' TERM
     [[ "$_ztr_int" == "trap -- '' SIGINT" ]] || trap '_ztr_sig=INT' INT
     set -m

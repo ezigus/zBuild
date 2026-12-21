@@ -53,8 +53,7 @@ _acceptance_file_timeout() {
     printf '%s' "$bound"
 }
 
-# _acceptance_files_timeout <stage_bound_s> <file...> — the bound for one run of
-# the files: each file's bound (above), added up.
+# _acceptance_files_timeout <stage_bound_s> <file...> — one run's bound: each file's bound (above), added up.
 _acceptance_files_timeout() {
     local stage_s="$1" f t sum=0; shift
     for f in "$@"; do t="$(_acceptance_file_timeout "$f" "$stage_s")"; sum=$((sum + t)); done
@@ -133,9 +132,9 @@ acceptance_spec_result_v() {
             *) s=1 ;;
         esac
     done < "$2"
-    # In a stopped run a not-built test, or no line at all, is what the stop cut
-    # off: only a test that failed outranks it.
-    if [[ "${5:-0}" == 2 ]] && (( ! x && (nb || ! (p || s)) )); then _asr=interrupted; return 0; fi
+    # In a stopped run only a failed test is final: the stop may have cut any
+    # other SPEC's remaining tests, and no line says which.
+    if [[ "${5:-0}" == 2 ]] && (( ! x )); then _asr=interrupted; return 0; fi
     if (( x || nb )); then _asr=failed; elif (( s )); then _asr=skipped; elif (( p )); then _asr=passed; else _asr=untested; fi
 }
 

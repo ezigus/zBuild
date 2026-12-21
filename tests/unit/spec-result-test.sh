@@ -152,29 +152,49 @@ _lines old failed '[DSSRES-1] it works' new passed '[DSSRES-1] it works' > "$D/t
 DM5="$(zb_test_design_specs "$TEST_TEMP_DIR/d5" "SRES|code|it works")"
 OUT="$(acceptance_negctl_check "$DM5" "$D" 2>/dev/null)"
 assert_contains "[SR5] a run that was stopped is interrupted, never a result" "$OUT" "NEGCTL ERROR interrupted:DSSRES-1"
-# A run stopped after its runner wrote some lines: what they say is judged, and
-# only a SPEC they leave unmeasured (no line, or not-built only) is interrupted.
+# A run stopped after its runner wrote some lines: a failed test is a result,
+# since nothing after it can undo it. Anything else may be cut short — a passed
+# line from a file stopped before its next test, a skipped or not-built one, or
+# no line at all — so the SPEC is interrupted.
 G="$(_repo sr5b "bash .zbuild/run.sh {files}; kill -TERM \$\$" "$RES")"
-_lines old failed '[DSSRES-1] it works' new passed '[DSSRES-1] it works' \
-       old failed '[DSSRES-2] at head' new not-built '[DSSRES-2] at head' > "$G/tests/sr-test.txt"
+_lines old failed '[DSSRES-1] it works' new failed '[DSSRES-1] it works' \
+       old failed '[DSSRES-2] at head' new passed '[DSSRES-2] at head' new not-built '[DSSRES-2] at head' \
+       old failed '[DSSRES-4] half run' new passed '[DSSRES-4] half run' \
+       old skipped '[DSSRES-5] skipped' new skipped '[DSSRES-5] skipped' > "$G/tests/sr-test.txt"
 printf '# [DSSRES-3] the runner prints no line for it\n' >> "$G/tests/sr-test.txt"
 ( cd "$G" && git add -A && git commit -q -m work ) >/dev/null 2>&1
-DM5B="$(zb_test_design_specs "$TEST_TEMP_DIR/d5b" "SRES|code|it works" "SRES|code|at head" "SRES|code|unnamed")"
+DM5B="$(zb_test_design_specs "$TEST_TEMP_DIR/d5b" "SRES|code|it works" "SRES|code|at head" "SRES|code|unnamed" "SRES|code|half run" "SRES|code|skipped")"
 OUT="$(acceptance_negctl_check "$DM5B" "$G" 2>/dev/null)"
-assert_contains "[SR5] a stopped run's lines are judged: a control" "$OUT" "NEGCTL PASS DSSRES-1"
-assert_contains "[SR5] ...a SPEC they show only not-built is interrupted" "$OUT" "NEGCTL ERROR interrupted:DSSRES-2"
-assert_contains "[SR5] ...and so is one no line names" "$OUT" "NEGCTL ERROR interrupted:DSSRES-3"
+assert_contains "[SR5] a stopped run's failed test is a result: failing on the new code" "$OUT" "NEGCTL FAIL DSSRES-1 not_passing_at_head"
+assert_contains "[SR5] ...a SPEC with a passed and a not-built test is interrupted" "$OUT" "NEGCTL ERROR interrupted:DSSRES-2"
+assert_contains "[SR5] ...and one no line names" "$OUT" "NEGCTL ERROR interrupted:DSSRES-3"
+assert_contains "[SR5] ...and one whose tests only passed: the stop may have cut the rest" "$OUT" "NEGCTL ERROR interrupted:DSSRES-4"
+assert_contains "[SR5] ...and one whose tests were skipped" "$OUT" "NEGCTL ERROR interrupted:DSSRES-5"
 OUT="$(acceptance_reachability_check "$DM5B" "$G" 2>/dev/null)"
-assert_contains "[SR5] the put-back check judges a stopped run's lines too" "$OUT" "REACHABILITY PASS change impl.txt"
+assert_contains "[SR5] the put-back check reads a stopped run's failed test too" "$OUT" "REACHABILITY FAIL not_passing_at_head impl.txt"
+# One side stopped and the other finished: what the finished side decides stands.
+G2="$(_repo sr5d "grep -q old impl.txt && kill -TERM \$\$; bash .zbuild/run.sh {files}" "$RES")"
+_lines new failed '[DSSRES-1] it works' > "$G2/tests/sr-test.txt"
+( cd "$G2" && git add -A && git commit -q -m work ) >/dev/null 2>&1
+OUT="$(acceptance_negctl_check "$DM5" "$G2" 2>/dev/null)"
+assert_contains "[SR5] the old code's run stopped, the new code's failed: failing on the new code" "$OUT" "NEGCTL FAIL DSSRES-1 not_passing_at_head"
+G3="$(_repo sr5e "grep -q new impl.txt && kill -TERM \$\$; bash .zbuild/run.sh {files}" "$RES")"
+_lines old passed '[DSSRES-1] it works' > "$G3/tests/sr-test.txt"
+( cd "$G3" && git add -A && git commit -q -m work ) >/dev/null 2>&1
+OUT="$(acceptance_negctl_check "$DM5" "$G3" 2>/dev/null)"
+assert_contains "[SR5] the old code's run passed, the new code's stopped: a tautology" "$OUT" "NEGCTL FAIL DSSRES-1 tautology"
 H="$(_repo sr5c "bash .zbuild/run.sh {files}; kill -TERM \$\$" "$RES")"
 ( cd "$H" && git add -A && git commit -q -m work ) >/dev/null 2>&1
-_lines old failed '[DSSRES-1] it works' > "$H/tests/sr-test.txt"
+_lines old failed '[DSSRES-1] it works' old passed '[DSSRES-4] half run' > "$H/tests/sr-test.txt"
 printf '# [DSSRES-3] the runner prints no line for it\n' >> "$H/tests/sr-test.txt"
 export ZBUILD_REPO_ROOT="$H"; _ta_before_run "$DM5B" "$H" ""; unset ZBUILD_REPO_ROOT
 F="$(printf '%s\n' "${_TA_BEFORE_FINDINGS[@]}")"
-assert_eq "[SR5] test-author judges a stopped run's lines: a test failing there is no finding" "0" "$(grep -c '^DSSRES-1:' <<< "$F")"
-assert_contains "[SR5] ...and one it left unmeasured is a finding saying the run was stopped" "$F" \
+assert_eq "[SR5] test-author reads a stopped run's lines: a test failing there is no finding" "0" "$(grep -c '^DSSRES-1:' <<< "$F")"
+assert_eq "[SR5] ...nor is the run called unusable" "0" "$(grep -c 'gave no usable result' <<< "$F")"
+assert_contains "[SR5] ...one it left unmeasured is a finding saying the run was stopped" "$F" \
     "DSSRES-3: tests/sr-test.txt gave no result for it on the code from before this change — the run was stopped before its end"
+assert_contains "[SR5] ...and so is one whose test only passed before the stop" "$F" \
+    "DSSRES-4: tests/sr-test.txt gave no result for it on the code from before this change — the run was stopped before its end"
 
 # ── SR6: a result the check cannot use, or commands it cannot use ────────────
 E="$(_repo sr6 "$RS" "echo not a result line")"
@@ -193,16 +213,32 @@ assert_contains "[SR6] ...by the put-back check too" "$OUT" "REACHABILITY ERROR 
 export ZBUILD_REPO_ROOT="$C"; _ta_before_run "$DM4" "$C" ""; unset ZBUILD_REPO_ROOT
 F="$(printf '%s\n' "${_TA_BEFORE_FINDINGS[@]}")"
 assert_contains "[SR6] test-author says commands it cannot use of each file" "$F" \
-    "tests/sr-test.txt gave no usable result on the code from before this change: .zbuild/config.yaml: test: needs run, run_some, results"
+    "tests/sr-test.txt was not run: .zbuild/config.yaml: test: needs run, run_some, results"
 assert_contains "[SR6] ...and a result it cannot use" "$(
     cd "$C" && printf 'test:\n  build: ""\n  run: %s\n  run_some: %s\n  results: echo not a result line\n' "$RS" "$RS" > .zbuild/config.yaml \
         && git commit -qam cmds >/dev/null 2>&1
     export ZBUILD_REPO_ROOT="$C"; _ta_before_run "$DM4" "$C" ""; printf '%s\n' "${_TA_BEFORE_FINDINGS[@]}")" \
     "tests/sr-test.txt gave no usable result on the code from before this change: "
+assert_contains "[SR6] ...quoting the line it could not read" "$(
+    export ZBUILD_REPO_ROOT="$C"; _ta_before_run "$DM4" "$C" ""; printf '%s\n' "${_TA_BEFORE_FINDINGS[@]}")" \
+    "not a result line"
 
 # ── SR8: one run's time limit is its files' limits added up ──────────────────
 assert_eq "[SR8] two files with no measured time: twice the stage's limit" "120" \
     "$(ZBUILD_NEGCTL_TIMING_LOG="" _acceptance_files_timeout 60 tests/a-test.sh tests/b-test.sh)"
+# The acceptance check runs its files under that sum: a gtimeout that records
+# its arguments, then runs the command.
+TB="$TEST_TEMP_DIR/tbin"; mkdir -p "$TB"; TLOG="$TEST_TEMP_DIR/tlog"; : > "$TLOG"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "%s"\n[[ "$1" == -k ]] && shift 2\nshift; exec "$@"\n' "$TLOG" > "$TB/gtimeout"
+chmod +x "$TB/gtimeout"
+S8="$(_repo sr8 "$RS" "$RES")"
+_lines old failed '[DSSRES-1] it works' new passed '[DSSRES-1] it works' > "$S8/tests/sr-test.txt"
+_lines old failed '[DSSRES-1] it works' new passed '[DSSRES-1] it works' > "$S8/tests/sr2-test.txt"
+( cd "$S8" && git add -A && git commit -q -m work ) >/dev/null 2>&1
+DM8="$(zb_test_design_specs "$TEST_TEMP_DIR/d8" "SRES|code|it works")"
+( PATH="$TB:$PATH" ZBUILD_NEGCTL_TIMEOUT=7 ZBUILD_NEGCTL_KILL_GRACE=3 ZBUILD_NEGCTL_TIMING_LOG="" _ACCEPTANCE_TIMEOUT_KILL_OK=yes \
+    acceptance_negctl_check "$DM8" "$S8" ) >/dev/null 2>&1
+assert_eq "[SR8] the acceptance check runs its two files under 7 + 7 s, on each side" "2" "$(grep -c '^-k 3 14 bash -c' "$TLOG")"
 
 # ── SR7: the acceptance check, as the test stage runs it ─────────────────────
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"

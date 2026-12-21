@@ -90,7 +90,7 @@ _ta_before_run() {
     # ADR-078 §5: the files run with the repository's own commands; commands it
     # cannot use are said of each file.
     local wt rr=0
-    zb_repo_tests_load "$repo" || { rr=1; ACC_RUN_PROBLEM="$ZB_RT_PROBLEM"; }
+    zb_repo_tests_load "$repo" || rr=3
     wt="$(mktemp -d "$(zbuild_engine_tmpdir)/zb-ta-before.XXXXXX")" || return 0
     if ! git -C "$repo" worktree add --detach "$wt" "$base" >/dev/null 2>&1; then
         rm -rf "${wt:?}"; return 0
@@ -110,7 +110,9 @@ _ta_before_run() {
         _nf=${#_TA_BEFORE_FINDINGS[@]}
         # #2677: only a file run this try closes its records (records.sh).
         _TA_BEFORE_RAN+=("$tf")
-        if [[ "$rr" -eq 1 ]]; then
+        if [[ "$rr" -eq 3 ]]; then
+            _TA_BEFORE_FINDINGS+=("$tf was not run: $ZB_RT_PROBLEM")
+        elif [[ "$rr" -eq 1 ]]; then
             _TA_BEFORE_FINDINGS+=("$tf gave no usable result on the code from before this change: $ACC_RUN_PROBLEM")
         else
             while IFS= read -r sid; do

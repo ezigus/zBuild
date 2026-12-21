@@ -241,11 +241,12 @@ acceptance_negctl_check() {
         # A run stopped before its end measured only what its lines say (ADR-078 §5).
         acceptance_spec_result_v vb "$lx/base" "$spec_id" "" "$rb"
         acceptance_spec_result_v vh "$lx/head" "$spec_id" "" "$rh"
-        if [[ "$vb" == interrupted || "$vh" == interrupted ]]; then printf 'NEGCTL ERROR interrupted:%s\n' "$spec_id"; rc=1; continue; fi
         if [[ "$vb" == failed && "$vh" == passed ]]; then printf 'NEGCTL PASS %s\n' "$spec_id"; continue; fi
         rc=1
+        # What one side decides stands, though the other side was stopped.
         if [[ "$vb" == passed ]]; then printf 'NEGCTL FAIL %s tautology\n' "$spec_id"
         elif [[ "$vh" == failed ]]; then printf 'NEGCTL FAIL %s not_passing_at_head\n' "$spec_id"
+        elif [[ "$vb" == interrupted || "$vh" == interrupted ]]; then printf 'NEGCTL ERROR interrupted:%s\n' "$spec_id"
         # No result is never a pass, on either side.
         elif [[ "$vb" != failed ]]; then printf 'NEGCTL FAIL %s no_result_at_base %s\n' "$spec_id" "$vb"
         else printf 'NEGCTL FAIL %s no_result_at_head %s\n' "$spec_id" "$vh"; fi
