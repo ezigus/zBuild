@@ -79,7 +79,7 @@ if [[ -z "${ZBUILD_DISCOVERY_MEMO_DIR:-}" ]]; then
     unset ZBUILD_DISCOVERY_MEMO_DIR
   fi
 fi
-_rt_memo_cleanup() { [[ -z "$_RT_OWN_MEMO_DIR" ]] || rm -rf "$_RT_OWN_MEMO_DIR"; _rt_order_merge; _rt_run_ended; }
+_rt_memo_cleanup() { [[ -z "$_RT_OWN_MEMO_DIR" ]] || rm -rf "$_RT_OWN_MEMO_DIR"; _rt_order_merge; }
 trap '_rt_memo_cleanup' EXIT
 
 if [[ "${1:-}" == "--files" ]]; then
@@ -176,7 +176,7 @@ if [[ "${1:-}" == "--files" ]]; then
   # skipped file is invisible to it. Rendering still goes through the one helper.
   echo "unit: $_tf_passed/$_tf_total passed$(_rt_build_note 0 "$_tf_timedout")"
   _rt_files_checks "$@" || _tf_failed=$((_tf_failed + 1))
-  [[ $_tf_failed -eq 0 ]] && exit 0 || exit 1
+  _rt_run_ended; [[ $_tf_failed -eq 0 ]] && exit 0 || exit 1
 fi
 
 # #983 re-entrancy guard: refuse a nested REAL-tier run (no fixture override)
@@ -244,13 +244,13 @@ source "$SCRIPT_DIR/run-tests-tiers.sh"
 
 case "$tier" in
   unit|integration|e2e|golden)
-    run_tier "$tier"
+    run_tier "$tier"; _rt_run_ended $?
     ;;
   mutation)
-    _rt_run_mutation
+    _rt_run_mutation; _rt_run_ended $?
     ;;
   lint)
-    run_lint_tier
+    run_lint_tier; _rt_run_ended $?
     ;;
   all)
     overall_rc=0
@@ -491,7 +491,7 @@ case "$tier" in
       exit 1
     fi
     echo "total: $total_passed/$total_count passed$(_rt_build_note "${total_skipped:-0}" "${total_timedout:-0}")"
-    exit $overall_rc
+    _rt_run_ended; exit $overall_rc
     ;;
   *)
     echo "Usage: $0 --tier {unit,integration,e2e,golden,mutation,lint,all}" >&2

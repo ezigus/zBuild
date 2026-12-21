@@ -8,18 +8,27 @@
 # or edited never hides behind an old failure. Runs only when a file failed.
 
 # _test_af_ids_v <failing map> <ran set> <lines> <file> — <file>'s failed and
-# not-built tests in <lines>, each id to how it failed: its status, and for the
-# file's own line its exit code (a message can name a temp path that differs each
-# run); and the ids of every test of it that ran.
+# not-built tests in <lines>, each id to how it failed, and the ids of every test
+# of it that ran. How a named test failed is its status (its message can name a
+# path that differs each run). The file's own line says why the file stopped:
+# beside a failing named test that explains it, its exit code; alone, its whole
+# message, each path under the temp folder taken out.
 _test_af_ids_v() {
-    local -n _tai="$1" _tar="$2"; local st f id _r
-    _tai=(); _tar=()
+    local -n _tai="$1" _tar="$2"; local st f id _r own="" t="${TMPDIR:-/tmp}" m=""
+    _tai=(); _tar=(); t="${t%/}/"
     [[ -f "$3" ]] || return 0
     while IFS=$'\t' read -r st f id _r || [[ -n "$st" ]]; do
         [[ "$f" == "$4" ]] || continue
-        [[ "$st" == failed || "$st" == not-built ]] && { [[ "$id" == "$4" ]] && _tai["$id"]="$st ${_r%%:*}" || _tai["$id"]="$st"; }
         [[ "$st" == passed || "$st" == failed ]] && _tar["$id"]=1
+        [[ "$st" == failed || "$st" == not-built ]] || continue
+        if [[ "$id" == "$4" ]]; then own="$st $_r"; else _tai["$id"]="$st"; fi
     done < "$3"
+    [[ -n "$own" ]] || return 0
+    if (( ${#_tai[@]} > 0 )); then _tai["$4"]="${own%%:*}"; return 0; fi
+    while [[ "$own" == *"$t"* ]]; do
+        m+="${own%%"$t"*}<tmp>"; own="${own#*"$t"}"; own="${own#"${own%%[[:space:]\'\":]*}"}"
+    done
+    _tai["$4"]="$m$own"
 }
 
 # _test_already_failing_v <array> <staging> <repo_root> <pid_file> <pgid_file>

@@ -225,21 +225,27 @@ assert_contains "[RT10] a tier that gave no result is a failed line" "$(cat "$TE
 
 # A run killed outright (no trap runs) is a failed line too: the run is a check
 # of its own, failed when it starts and passed only when it ends.
+# A FIFO nothing writes to: a wait that sleeps, not spins.
+mkfifo "$TEST_TEMP_DIR/wait"; exec 9<>"$TEST_TEMP_DIR/wait"
 R11="$TEST_TEMP_DIR/r11"; mkdir -p "$R11/t" "$R11/.zbuild"; cp "$REPO_ROOT/.zbuild/config.yaml" "$R11/.zbuild/"
 ln -s "$REPO_ROOT/scripts" "$R11/scripts"; ln -s "$REPO_ROOT/tests" "$R11/tests"
 printf '%s\nassert_pass "ok"\nprint_test_results\n' "$_head" > "$R11/t/a-test.sh"
 printf '%s\nprintf "%%s" "$$" > %q\nexec sleep 300\n' "$_head" "$TEST_TEMP_DIR/r11.pid" > "$R11/t/b-test.sh"
 (cd "$R11" && ZBUILD_TESTS_DIR="$R11/t" ZBUILD_TEST_PARALLEL_JOBS=0 exec bash scripts/run-tests.sh --files t/a-test.sh t/b-test.sh > /dev/null 2>&1) &
 _r11=$!
-for _i in $(seq 1 200); do [[ -s "$TEST_TEMP_DIR/r11.pid" ]] && break; read -r -t 0.05 < /dev/zero || true; done
+for _i in $(seq 1 200); do [[ -s "$TEST_TEMP_DIR/r11.pid" ]] && break; read -r -t 0.05 -u 9 || true; done
 kill -9 "$_r11" 2>/dev/null || true; kill -9 "$(cat "$TEST_TEMP_DIR/r11.pid" 2>/dev/null)" 2>/dev/null || true; wait "$_r11" 2>/dev/null || true
 zb_repo_tests_load "$R11"; zb_repo_tests_results "$R11" "$TEST_TEMP_DIR/r11.out" || true
 assert_contains "[RT11] setup: the file that finished is a line" "$(cat "$TEST_TEMP_DIR/r11.out")" $'passed\tt/a-test.sh\tok'
 assert_contains "[RT11] a run killed before it ended is a failed line" "$(cat "$TEST_TEMP_DIR/r11.out")" $'failed\tscripts/run-tests.sh\trun\t'
+assert_contains "[RT11] a file that never finished is a failed line" "$(cat "$TEST_TEMP_DIR/r11.out")" $'failed\tt/b-test.sh\tt/b-test.sh\texited 1: it never finished'
+(cd "$R11" && ZBUILD_TESTS_DIR="$R11/t" bash scripts/run-tests.sh --tier unit --coverage-trace > /dev/null 2>&1) || true
+zb_repo_tests_results "$R11" "$TEST_TEMP_DIR/r11e.out" || true
+assert_contains "[RT11] a run that gave up before its end is a failed line" "$(cat "$TEST_TEMP_DIR/r11e.out")" $'failed\tscripts/run-tests.sh\trun\t'
 : > "$TEST_TEMP_DIR/r11.pid"
 (cd "$R11" && ZBUILD_TESTS_DIR="$R11/t" ZBUILD_TEST_PARALLEL_JOBS=0 exec bash scripts/run-tests.sh --files t/a-test.sh t/b-test.sh > /dev/null 2>&1) &
 _r11=$!
-for _i in $(seq 1 200); do [[ -s "$TEST_TEMP_DIR/r11.pid" ]] && break; read -r -t 0.05 < /dev/zero || true; done
+for _i in $(seq 1 200); do [[ -s "$TEST_TEMP_DIR/r11.pid" ]] && break; read -r -t 0.05 -u 9 || true; done
 kill -TERM "$_r11" 2>/dev/null || true; kill -9 "$(cat "$TEST_TEMP_DIR/r11.pid" 2>/dev/null)" 2>/dev/null || true; wait "$_r11" 2>/dev/null || true
 zb_repo_tests_results "$R11" "$TEST_TEMP_DIR/r11t.out" || true
 assert_contains "[RT11] a run stopped by a signal is a failed line" "$(cat "$TEST_TEMP_DIR/r11t.out")" $'failed\tscripts/run-tests.sh\trun\t'

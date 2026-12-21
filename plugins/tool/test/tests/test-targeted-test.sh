@@ -198,7 +198,8 @@ assert_eq "T16 [#2144]: a confirmed run is authoritative for the tree (tree_sha 
 print_test_section "T17 [#2144]. a red targeted subset stays run_mode=targeted; the full command does not run"
 
 OUT_JSON_T17="$ARTIFACT_DIR/test-results-t17.json"
-FULL_MARK_T17="$FULL_MARK_T16"; rm -f "$FULL_MARK_T17"
+# T16's marker is moved aside (kept), so a marker now is T17's own.
+FULL_MARK_T17="$FULL_MARK_T16"; [[ ! -e "$FULL_MARK_T16" ]] || mv "$FULL_MARK_T16" "$FULL_MARK_T16.t16"
 cat > "$REPO_T16/tests/unit/targeted-test.sh" <<'TARGETED_EOF'
 #!/usr/bin/env bash
 printf 'unit: FAIL tests/unit/targeted-test.sh\nunit: 0/1 passed\n'

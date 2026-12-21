@@ -44,16 +44,14 @@ _rt_record_check() {
   printf '%s\t%s\t%s\n' "$3" "$2" "$1" > "$_RT_RESULTS/_check_${1// /_}.rc"
   [[ "$3" -eq 0 || -z "${4:-}" ]] || _rt_keep_tail "$4" "$_RT_RESULTS/_check_${1// /_}.tail"
 }
+# What starts is recorded failed and passes only when it finishes (ADR-078 §3):
+# the run itself (id `run`) until a success path calls _rt_run_ended, and each
+# file (_rt_run) until its exit code is written. A run or file killed, stopped
+# or ended early never reads as a pass.
 [[ -z "$_RT_RESULTS" ]] || printf '%s\n' "the run ended before it finished" > "$_RT_RESULTS/_check_run.tail"
 [[ -z "$_RT_RESULTS" ]] || printf '1\tscripts/run-tests.sh\trun\n' > "$_RT_RESULTS/_check_run.rc"
-
-# The run is a check of its own (ADR-078 §3): failed from the start, passed only
-# when the run reaches its end (its EXIT trap). A run killed outright runs no
-# trap; one stopped by INT or TERM re-raises it from a handler, and bash runs no
-# EXIT trap for a signal its own handler sends — so both stay failed.
-_rt_stop() { trap - "$1"; kill -"$1" $$; }
-trap '_rt_stop INT' INT; trap '_rt_stop TERM' TERM
-_rt_run_ended() { _rt_record_check run scripts/run-tests.sh 0; }
+# _rt_run_ended [rc] — the run reached its end; returns rc, so a caller keeps its status.
+_rt_run_ended() { _rt_record_check run scripts/run-tests.sh 0; return "${1:-0}"; }
 
 # _rt_order_note <t0> <file> — this run's log line for one file (the lib's writer).
 _rt_order_note() { zb_test_order_note "${_RT_ORDER_LOG:-}" "$1" "$2"; }
@@ -190,7 +188,7 @@ _rt_checkout_guard() {
 _rt_run() {
   local _st0 _st1 _guard_rc=0 _rk="${_RT_RESULTS:+$_RT_RESULTS/${1//\//_}}"
   local -x ZBUILD_RESULT_LINES="${_rk:+$_rk.lines}"
-  [[ -z "$_rk" ]] || : > "$ZBUILD_RESULT_LINES"
+  [[ -z "$_rk" ]] || { : > "$ZBUILD_RESULT_LINES"; printf '1\t%s\n' "$1" > "$_rk.rc"; printf 'it never finished\n' > "$_rk.tail"; }
   _st0="$(_rt_checkout_state)"
   _rt_run_inner "$@" || _guard_rc=$?
   _st1="$(_rt_checkout_state)"
