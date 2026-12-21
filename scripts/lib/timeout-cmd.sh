@@ -58,16 +58,10 @@ _acceptance_timeout_prefix() {
     return 0
 }
 
-# zb_timeout_run <prefix-array-name> <cmd...> — #2563 (ADR-059): <cmd> under the
-# timeout prefix held in <prefix-array-name> (empty: no timeout), in a process
-# group of its own (set -m, #2056), and that group KILLed once it returns — not
-# every `timeout` signals more than its direct child (Ubuntu 26.04's does not),
-# so a grandchild that ignores TERM would outlive it. Its rc is the command's;
-# job control is left as it was found. <cmd> is a program, not a function.
-# A TERM/INT while it waits stops the group (TERM, then KILL), then reaches the shell as it would have (ADR-078 §5).
+# zb_timeout_run <prefix-array-name> <cmd...> — <cmd> (a program) in a group of its own, the group gone on return, a TERM/INT passed on (ADR-059, ADR-078 §5).
 zb_timeout_run() {
     local -n _ztr_t="$1"; shift
-    local _ztr_pg _ztr_rc=0 _ztr_m="" _ztr_sig="" _ztr_term _ztr_int
+    local _ztr_pg="" _ztr_rc=0 _ztr_m="" _ztr_sig="" _ztr_term _ztr_int
     [[ $- == *m* ]] && _ztr_m=1
     # ${ ...; } (Bash 5.3) reads them in this shell: no process.
     _ztr_term=${ trap -p TERM; }; _ztr_int=${ trap -p INT; }
@@ -77,19 +71,27 @@ zb_timeout_run() {
         [[ "$_ztr_term" == "trap -- '' SIGTERM" ]] || _ztr_term=""
         [[ "$_ztr_int" == "trap -- '' SIGINT" ]] || _ztr_int=""
     fi
-    [[ "$_ztr_term" == "trap -- '' SIGTERM" ]] || trap '_ztr_sig=TERM' TERM
-    [[ "$_ztr_int" == "trap -- '' SIGINT" ]] || trap '_ztr_sig=INT' INT
+    # The handler stops the group itself: a signal that lands before the wait
+    # never waits on the command (the loop below checks the flag first).
+    [[ "$_ztr_term" == "trap -- '' SIGTERM" ]] || trap '_ztr_sig=TERM; [[ -z "$_ztr_pg" ]] || kill -TERM -- "-$_ztr_pg" 2>/dev/null' TERM
+    [[ "$_ztr_int" == "trap -- '' SIGINT" ]] || trap '_ztr_sig=INT; [[ -z "$_ztr_pg" ]] || kill -TERM -- "-$_ztr_pg" 2>/dev/null' INT
     set -m
     ( eval "${_ztr_term:-trap - TERM}"; eval "${_ztr_int:-trap - INT}"; exec ${_ztr_t[@]+"${_ztr_t[@]}"} "$@" ) &
     _ztr_pg=$!
     [[ -n "$_ztr_m" ]] || set +m
+    if [[ -n "${_ZB_TEST_HOLD_BEFORE_WAIT:-}" ]]; then   # tests only: hold before the wait
+        : > "$_ZB_TEST_HOLD_BEFORE_WAIT.at"; local _ztr_h=0
+        while [[ ! -e "$_ZB_TEST_HOLD_BEFORE_WAIT" ]] && (( _ztr_h++ < 400 )); do sleep 0.05; done
+    fi
     while :; do
+        [[ -z "$_ztr_sig" ]] || break
         _ztr_rc=0; wait "$_ztr_pg" || _ztr_rc=$?
         [[ -n "$_ztr_sig" ]] || (( _ztr_rc <= 128 )) || ! kill -0 "$_ztr_pg" 2>/dev/null || continue
         break
     done
-    # What is left gets TERM first, so a shell in it can stop what it started
-    # in groups of its own; then, at most 2 s on, KILL.
+    # Not every `timeout` signals more than its child (Ubuntu 26.04's does
+    # not): what is left gets TERM first, so a shell in it can stop what it
+    # started in groups of its own; then, at most 2 s on, KILL.
     if kill -TERM -- "-$_ztr_pg" 2>/dev/null; then
         local _ztr_i
         for (( _ztr_i = 0; _ztr_i < 40; _ztr_i++ )); do

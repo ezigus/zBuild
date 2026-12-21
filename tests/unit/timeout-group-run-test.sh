@@ -21,6 +21,9 @@
 # G6 [change] a subshell stopped (TERM) while zb_timeout_run waits ends on the
 #             signal, as it would have: the handler of the shell that started
 #             it never runs there, and it goes on to nothing more
+# G8 [change] a TERM that lands after zb_timeout_run arms its handler and
+#             before it waits stops the command at once, not when the command
+#             ends (a test runner's tier held 30 s, CI ubuntu)
 # G7 [change] zb_timeout_run starts no process of its own: the processes a run
 #             takes are the ones its command does (ADR-065)
 # G3 [change] no engine site runs a command under the timeout prefix itself —
@@ -115,6 +118,30 @@ _g6alive=no; kill -0 "$_s" 2>/dev/null && _g6alive=yes
 kill -KILL "$_s" "$(cat "$G6D/c.pid" 2>/dev/null)" 2>/dev/null; wait "$_m" 2>/dev/null
 assert_eq "[G6] the stopped subshell is gone" "no" "$_g6alive"
 assert_eq "[G6] ...it ran no handler of its parent's, and no next file" "" "$(cat "$G6D/log")"
+
+print_test_section "G8: a TERM before the wait stops the command at once"
+# _ZB_TEST_HOLD_BEFORE_WAIT=<file> holds zb_timeout_run after it starts the
+# command and before it waits ("<file>.at" marks it held) until <file> exists.
+G8D="$TEST_TEMP_DIR/g8"; mkdir -p "$G8D"
+cat > "$G8D/m.sh" <<EOF
+source "$REPO_ROOT/scripts/lib/timeout-cmd.sh"
+_t=()
+( _ZB_TEST_HOLD_BEFORE_WAIT="$G8D/go" zb_timeout_run _t bash -c 'printf "%s" "\$\$" > "$G8D/c.pid"; exec sleep 600' ) &
+printf '%s' "\$!" > "$G8D/s.pid"
+wait
+EOF
+bash "$G8D/m.sh" </dev/null >/dev/null 2>&1 &
+_m=$!
+for (( _i = 0; _i < 400; _i++ )); do [[ -e "$G8D/go.at" && -s "$G8D/s.pid" && -s "$G8D/c.pid" ]] && break; sleep 0.05; done
+_s="$(cat "$G8D/s.pid" 2>/dev/null)"
+kill -TERM "$_s" 2>/dev/null
+# Released at once: the handler runs as the hold's sleep returns, before it looks for the release.
+: > "$G8D/go"
+for (( _i = 0; _i < 200; _i++ )); do kill -0 "$_s" 2>/dev/null || break; sleep 0.05; done
+_g8alive=no; kill -0 "$_s" 2>/dev/null && _g8alive=yes
+kill -KILL "$_s" "$(cat "$G8D/c.pid" 2>/dev/null)" 2>/dev/null; wait "$_m" 2>/dev/null
+assert_eq "[G8] it was held before its wait when the TERM came" "yes" "$([[ -e "$G8D/go.at" ]] && echo yes || echo no)"
+assert_eq "[G8] the subshell held when the TERM came ends within 10 s of its release, its command stopped" "no" "$_g8alive"
 
 print_test_section "G7: no process of its own"
 # shellcheck source=../lib/fork-census.sh
