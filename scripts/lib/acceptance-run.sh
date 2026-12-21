@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# scripts/lib/acceptance-run.sh — running one acceptance test file: its command, its time
-# bound, and the memo of a file already run (#2110).
+# scripts/lib/acceptance-run.sh — running a SPEC's test files with the
+# repository's own commands, their time bound, the memo of a run already made
+# (#2110), and a SPEC's result read from the result lines (ADR-078 §5).
 # Split from acceptance-block.sh (#2525), which sources it: load that file, not
 # this one.
 #
@@ -13,36 +14,6 @@ if ! declare -F zbuild_engine_tmpdir >/dev/null 2>&1; then
     # shellcheck source=./helpers.sh
     source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/helpers.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" helpers.sh"
 fi
-
-# _acceptance_build_run_cmd <template> <testfile>
-# Expands a {files}-template for a single acceptance testfile.
-# Prints each command token NUL-separated for safe array construction by callers.
-# Returns 1 when the template contains no {files} token (misconfiguration guard).
-#
-# The template is whitespace-tokenized (read -ra) and the resulting array is
-# exec'd DIRECTLY by callers — the testfile path never passes through a shell,
-# so a filename cannot inject shell metacharacters. This is deliberate and is
-# why templates are simple whitespace-separated tokens (bash {files},
-# pytest {files}, jest {files}, cargo test {files}); a template embedding a
-# quoted multi-word argument (e.g. python3 -c 'import sys') is NOT supported —
-# honoring shell quoting would require eval, reintroducing the injection risk
-# this array-exec design avoids. ZBUILD_ACCEPTANCE_RUN_CMD is operator-declared
-# config, not untrusted input.
-_acceptance_build_run_cmd() {
-    local template="$1" testfile="$2"
-    [[ "$template" != *'{files}'* ]] && return 1
-    local -a parts
-    read -ra parts <<< "$template"
-    local part
-    for part in "${parts[@]}"; do
-        if [[ "$part" == '{files}' ]]; then
-            printf '%s\0' "$testfile"
-        else
-            printf '%s\0' "$part"
-        fi
-    done
-    return 0
-}
 
 # _acceptance_timeout_prefix lives in timeout-cmd.sh (#1752), loaded above —
 # the one helper every timeout bound in core/, scripts/ and plugins/ uses.
@@ -82,46 +53,90 @@ _acceptance_file_timeout() {
     printf '%s' "$bound"
 }
 
-# ─── _acceptance_run_cached <key> <logfile> <cmd...>  (#2110) ───────────────
-# Memoises ONE execution of a test file per gate pass. The gate used to run the
-# whole file twice PER SPEC — 19 SPECs bound to one file = 38 runs of the same
-# thing, each answering every question the first pair already had. The verdict
-# for a SPEC is a pure function of (rc, capture) at baseline and at HEAD, so
-# every SPEC bound to the same file reads the same pair. The memo is a
-# directory of files (rc + capture), not a shell array: callers run inside
-# `$( )` and `< <( )`, where an array would die with the subshell.
-#
-# Keyed by the absolute path, which already separates a baseline worktree from
-# HEAD and one reverted-target worktree from another. Scope: the directory in
-# _ACCEPTANCE_RUN_CACHE_DIR — created by the check that runs first (or by the
-# plugin, so negctl and reachability share HEAD runs) and removed with it.
-# When the directory is unset, every call executes (pre-#2110 behaviour).
-_acceptance_run_cached() {
-    local key="$1" logfile="$2"; shift 2
-    local dir="${_ACCEPTANCE_RUN_CACHE_DIR:-}"
-    if [[ -z "$dir" || ! -d "$dir" ]]; then
-        if [[ -n "$logfile" ]]; then "$@" >>"$logfile" 2>&1 3>>"$logfile"; else "$@" >/dev/null 2>&1 3>&-; fi
-        return $?
+# _acceptance_files_timeout <stage_bound_s> <file...> — the bound for one run of
+# the files: each file's bound (above), added up.
+_acceptance_files_timeout() {
+    local stage_s="$1" f t sum=0; shift
+    for f in "$@"; do t="$(_acceptance_file_timeout "$f" "$stage_s")"; sum=$((sum + t)); done
+    (( sum > 0 )) || sum="$stage_s"
+    printf '%s' "$sum"
+}
+
+# acceptance_spec_run <repo> <out> <log> <timeout_s> <file...> — the files run with
+# the repository's run_some in <repo>, then its results into <out> (ADR-078 §5),
+# in a fresh shell bounded by <timeout_s>; what they print goes to <log>. rc 0:
+# <out> holds usable result lines; 1: unusable, 2: the run was stopped before its
+# end (it exited 124, 130, 137 or 143) — each with ACC_RUN_PROBLEM saying why.
+# The commands are the ones zb_repo_tests_load read. One run per <repo> and file
+# list per gate pass when the memo (_acceptance_run_cache_begin) is open (#2110).
+acceptance_spec_run() {
+    local repo="$1" out="$2" log="${3:-/dev/null}" tsec="$4" c r lq rq rc=0 rrc="" id="" dir="${_ACCEPTANCE_RUN_CACHE_DIR:-}"
+    shift 4
+    ACC_RUN_PROBLEM=""
+    if [[ -n "$dir" && -d "$dir" ]]; then
+        local k; printf -v k '%s\x1f' "$repo" "$@"; id="$(printf '%s' "$k" | cksum)"
+        id="${id%% *}-${#repo}-$#"
+        if [[ -f "$dir/$id.rc" ]]; then
+            IFS=$'\t' read -r rc ACC_RUN_PROBLEM < "$dir/$id.rc" || true
+            cat "$dir/$id.out" > "$out" 2>/dev/null
+            return "${rc:-1}"
+        fi
     fi
-    # The key is a digest of the path, not a sanitised path: `tests/a/b.sh`
-    # and `tests/a_b.sh` would otherwise share one entry, and the second file
-    # would replay the first's verdict without ever running (review, #2110).
-    local id; id="$(printf '%s' "$key" | cksum)"; id="${id%% *}-${#key}"
-    local rcf="$dir/$id.rc" capf="$dir/$id.cap"
-    local cached=""
-    if [[ -f "$rcf" ]]; then
-        read -r cached < "$rcf" || cached=""
+    zb_repo_tests_cmd_v c run_some "$@"; zb_repo_tests_cmd_v r results
+    printf -v lq '%q' "$out"; printf -v rq '%q' "$out.rc"
+    : > "$out"; : > "$out.rc"
+    # results runs in the run's own shell, after it, as the test stage runs it.
+    c+="; _zb_rc=\$?; { $r; } > $lq 2>/dev/null; printf '%s' \"\$?\" > $rq; exit \$_zb_rc"
+    _acceptance_timeout_prefix "$tsec"
+    # The prefix is read unguarded: a timeout helper that did not load leaves
+    # it unset, and under set -u the check stops there — a test is never run
+    # unbounded (ADR-069, the gate fails closed).
+    local -a _acc_run_tout=()
+    if [[ ${#_ACCEPTANCE_TOUT[@]} -gt 0 ]]; then _acc_run_tout=("${_ACCEPTANCE_TOUT[@]}"); fi
+    # #1644: every ZBUILD_* variable, fd 3 and stdin scrubbed, as the test stage does.
+    ( cd "$repo" || exit 2; _zbuild_make_fresh_shell; zb_timeout_run _acc_run_tout bash -c "$c" ) \
+        >> "$log" 2>&1 3>&- < /dev/null || rc=$?
+    IFS= read -r rrc < "$out.rc" || true
+    case "$rc" in
+        124|130|137|143)
+            ACC_RUN_PROBLEM="the run_some command (${ZB_RT[run_some]:-}) was stopped before its end: it exited $rc"; rc=2 ;;
+        *)
+            rc=1
+            if [[ -z "$rrc" ]]; then ACC_RUN_PROBLEM="the results command (${ZB_RT[results]:-}) never ran: the run stopped its shell"
+            elif [[ "$rrc" != 0 ]]; then ACC_RUN_PROBLEM="the results command (${ZB_RT[results]:-}) exited $rrc"
+            elif ! zb_repo_tests_check "$out"; then ACC_RUN_PROBLEM="$ZB_RT_PROBLEM"
+            elif (( ZB_RT_COUNT == 0 )); then ACC_RUN_PROBLEM="the results command (${ZB_RT[results]:-}) printed no result line: no test ran"
+            else rc=0; fi ;;
+    esac
+    if [[ -n "$id" ]]; then
+        cat "$out" > "$dir/$id.out" 2>/dev/null
+        printf '%s\t%s\n' "$rc" "${ACC_RUN_PROBLEM//$'\n'/ }" > "$dir/$id.rc"
     fi
-    if [[ "$cached" =~ ^[0-9]+$ ]]; then
-        [[ -n "$logfile" && -f "$capf" ]] && cat "$capf" >> "$logfile" 2>/dev/null
-        return "$cached"
-    fi
-    local rc=0
-    : > "$capf"
-    "$@" >>"$capf" 2>&1 3>>"$capf" || rc=$?
-    printf '%s\n' "$rc" > "$rcf"
-    [[ -n "$logfile" ]] && cat "$capf" >> "$logfile" 2>/dev/null
     return "$rc"
+}
+
+# acceptance_spec_result_v <var> <lines> <spec_id> [file] — a SPEC's result from
+# the result lines whose test id holds its marker (acceptance_spec_tags_v), only
+# <file>'s when one is given (ADR-078 §5): failed — any failed or not-built;
+# passed — it has tests and all passed; skipped — none failed and a test was
+# skipped; untested — no line holds its marker. ACC_SPEC_FAIL_FILE: the file of
+# its first failing line.
+acceptance_spec_result_v() {
+    local -n _asr="$1"; local st f id _m t hit p=0 s=0 x=0
+    local -a mk=(); acceptance_spec_tags_v mk "$3"
+    ACC_SPEC_FAIL_FILE=""
+    while IFS=$'\t' read -r st f id _m || [[ -n "$st" ]]; do
+        [[ -z "${4:-}" || "$f" == "$4" ]] || continue
+        hit=0
+        for t in "${mk[@]}"; do [[ "$id" == *"$t"* ]] && { hit=1; break; }; done
+        (( hit )) || continue
+        case "$st" in
+            failed|not-built) x=1; [[ -n "$ACC_SPEC_FAIL_FILE" ]] || ACC_SPEC_FAIL_FILE="$f" ;;
+            passed) p=1 ;;
+            *) s=1 ;;
+        esac
+    done < "$2"
+    if (( x )); then _asr=failed; elif (( s )); then _asr=skipped; elif (( p )); then _asr=passed; else _asr=untested; fi
 }
 
 # _acceptance_run_cache_begin — ensure a memo dir exists for this check. Sets

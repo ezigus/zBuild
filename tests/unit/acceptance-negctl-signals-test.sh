@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests: ADR-069 (#922) — Level-2 baseline negative control: the exit codes and
-# signals a TESTFILE can end with (a timer, SIGKILL, SIGTERM ignored), and the
-# log scan's runner gate. Split from acceptance-negctl-test.sh (ADR-065).
+# signals a run can end with (a timer, SIGKILL, SIGTERM ignored), and a SPEC's
+# result from its tests' lines (ADR-078 §5). Split from acceptance-negctl-test.sh (ADR-065).
 #
 set -euo pipefail
 
@@ -12,6 +12,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 # _design_at <records-file> <records> — design's records, by design's own reply
 # path (#2678), written afresh at <records-file> (beside the repo, never in it).
 # shellcheck source=../lib/design-records-fixture.sh
@@ -26,38 +28,58 @@ setup_test_env "acceptance-negctl-signals"
 
 GIT="$(command -v git)"
 
-# ── NC-O: [SPEC-1] rc=137 (SIGKILL) is classified as an infra timeout ────────
-# Before this change, _negctl_is_timeout_rc did not recognise rc=137. A process
-# killed by SIGKILL after a -k kill-after sequence (or an OOM kill) would have
-# been misclassified as not_passing_at_head instead of an infrastructure timeout.
-# The probe a negctl run makes before it reads an exit code: whether this
-# host's timeout takes -k (timeout-cmd.sh).
-_acceptance_timeout_prefix 1
-set +e; _negctl_is_timeout_rc 137; _rc_137=$?; set -e
-assert_eq "[SPEC-1] _negctl_is_timeout_rc 137 → true (SIGKILL = infra timeout)" \
-    "0" "$_rc_137"
+# _killrepo <name> <signal> — a repository whose run_some ends on <signal> sent
+# to its own shell, before results; impl.sh is new on the branch.
+_killrepo() {
+    local r; r="$(setup_git_temp_repo "$1")"
+    zb_fixture_repo_tests "$r"   # its test commands (ADR-078 §5)
+    (
+        cd "$r"
+        sed -i.bak "s|^  run_some: .*|  run_some: bash -c 'kill -$2 \\\$\\\$' {files}|" .zbuild/config.yaml && mv .zbuild/config.yaml.bak "$TEST_TEMP_DIR/${1}.bak"
+        "$GIT" commit -qam "a run that is killed"
+        "$GIT" checkout -q -b feature
+        mkdir -p tests
+        printf '#!/usr/bin/env bash\nmy_feature() { return 0; }\n' > impl.sh
+        printf '#!/usr/bin/env bash\n# [DSSPEC-1] killed run\nexit 0\n' > tests/k-test.sh
+        "$GIT" add -A; "$GIT" commit -q -m "feat"
+    ) >/dev/null 2>&1
+    printf '%s' "$r"
+}
 
-# ── NC-P: [SPEC-2] _negctl_run SIGTERM-ignoring TESTFILE is escalated to SIGKILL
-# The loop traps SIGTERM (ignores it) and runs 30 sleep-1 iterations.
-# At HEAD  (-k 1, timeout 1): SIGTERM at 1s ignored; SIGKILL at 2s → rc=137.
-# At baseline (no -k, timeout 1): SIGTERM ignored; bash loops to completion (≈30s)
-# and exits 0 — assertion "137" vs "0" fails at baseline, proves the wiring.
+# ── NC-O: [SPEC-1] a run killed by SIGKILL (137) is not measured ─────────────
+# A run killed by SIGKILL after a -k kill-after sequence (or an OOM kill) is a
+# run stopped before its end: interrupted (ADR-078 §5), never a result.
+REPO_O="$(_killrepo negctl-repo-o KILL)"
+zb_repo_tests_load "$REPO_O"
+_rc_137=0; acceptance_spec_run "$REPO_O" "$TEST_TEMP_DIR/o.lines" "" 60 tests/k-test.sh || _rc_137=$?
+assert_eq "[SPEC-1] a run killed by SIGKILL (137) is interrupted (rc 2), not a result" "2" "$_rc_137"
+assert_contains "[SPEC-1] ...saying how it exited" "$ACC_RUN_PROBLEM" "exited 137"
+
+# ── NC-P: [SPEC-2] a run that ignores SIGTERM is escalated to SIGKILL ─────────
+# The loop traps SIGTERM (ignores it) and runs 30 sleep-1 iterations: with a
+# 1 s bound the run is stopped, and the loop with it.
 # The guard must mirror what _acceptance_timeout_prefix actually resolves —
-# gtimeout OR timeout. Checking only `timeout` would silently drop this coverage
-# on a macOS coreutils host, which is exactly where the bound is exercised.
+# gtimeout OR timeout.
 if command -v gtimeout >/dev/null 2>&1 || command -v timeout >/dev/null 2>&1; then
-    _trap_sh="$TEST_TEMP_DIR/trap-sigterm-loop.sh"
-    cat > "$_trap_sh" <<'TEOF'
+    REPO_P="$(setup_git_temp_repo negctl-repo-p)"
+    zb_fixture_repo_tests "$REPO_P"   # its test commands (ADR-078 §5)
+    mkdir -p "$REPO_P/tests"
+    cat > "$REPO_P/tests/trap-test.sh" <<'TEOF'
 #!/usr/bin/env bash
+# [DSSPEC-1] ignores SIGTERM
+printf '%s' "$$" > .trap-test.pid
 trap "" SIGTERM
 for _i in {1..30}; do sleep 1 || true; done
 TEOF
-    chmod +x "$_trap_sh"
+    zb_repo_tests_load "$REPO_P"
     _rc_spec2=0
-    ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_NEGCTL_KILL_GRACE=1 \
-        _negctl_run "$_trap_sh" "$TEST_TEMP_DIR" 2>/dev/null || _rc_spec2=$?
-    assert_eq "[SPEC-2] _negctl_run SIGTERM-ignoring TESTFILE escalated to SIGKILL (rc=137)" \
-        "137" "$_rc_spec2"
+    ZBUILD_NEGCTL_KILL_GRACE=1 acceptance_spec_run "$REPO_P" "$TEST_TEMP_DIR/p.lines" "" 1 tests/trap-test.sh 2>/dev/null || _rc_spec2=$?
+    assert_eq "[SPEC-2] a run that ignores SIGTERM is stopped: interrupted (rc 2)" "2" "$_rc_spec2"
+    # The run's process group is killed after it (zb_timeout_run): the test
+    # that ignored SIGTERM is not left running.
+    _tp="$(cat "$REPO_P/.trap-test.pid" 2>/dev/null || true)"
+    assert_eq "[SPEC-2] ...and the test that ignored SIGTERM is not left running" "gone" \
+        "$([[ -n "$_tp" ]] && ! kill -0 "$_tp" 2>/dev/null && echo gone || echo "running:${_tp:-no pid}")"
 else
     assert_pass "[SPEC-2] skipped — neither gtimeout nor timeout available"
 fi
@@ -102,27 +124,14 @@ cp "$_FAKE_BIN/gtimeout" "$_FAKE_BIN/timeout"
 assert_eq "NC-P3: timeout without -k support → TERM-only bound, no -k in argv" \
     "33" "$(cat "$TEST_TEMP_DIR/nok.out")"
 
-# ── NC-Q: [SPEC-4] a TESTFILE that exits rc=137 → NEGCTL ERROR timeout, not
+# ── NC-Q: [SPEC-4] a run killed by SIGKILL → NEGCTL ERROR interrupted, not
 # not_passing_at_head (end-to-end through acceptance_negctl_check) ─────────────
-# Simulates a process killed by SIGKILL (-k kill-after or OOM).
-# At baseline (137 unrecognised): rc_base=137 unrecognised → not_passing_at_head.
-# At HEAD   (137 in classifier): both runs classified as timeout → ERROR timeout.
-REPO_Q="$(setup_git_temp_repo negctl-repo-q)"
-(
-    cd "$REPO_Q"
-    "$GIT" checkout -q -b feature
-    mkdir -p tests
-    printf '#!/usr/bin/env bash\nmy_feature() { return 0; }\n' > impl.sh
-    printf '#!/usr/bin/env bash\n# [DSSPEC-1] sigkill-rc fixture\nexit 137\n' > tests/sigkill-test.sh
-    chmod +x tests/sigkill-test.sh impl.sh
-    "$GIT" add -A; "$GIT" commit -q -m "feat: rc=137 fixture"
-)
-DM_Q="$TEST_TEMP_DIR/designs/${REPO_Q##*/}/design-output.json"
-_design_at "$DM_Q" $'DSSPEC: proposed — sigkill-rc fixture\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: sigkill-rc fixture\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
-set +e; OUT_Q="$(acceptance_negctl_check "$DM_Q" "$REPO_Q")"; RC_Q=$?; set -e
-assert_eq "[SPEC-4] rc=137 TESTFILE → NEGCTL ERROR timeout:DSSPEC-1 (not not_passing_at_head)" \
-    "NEGCTL ERROR timeout:DSSPEC-1" "$(grep 'SPEC-1' <<<"$OUT_Q")"
-assert_eq "[SPEC-4] rc=137 TESTFILE does not emit not_passing_at_head" \
+DM_Q="$TEST_TEMP_DIR/designs/negctl-repo-q/design-output.json"
+_design_at "$DM_Q" $'DSSPEC: proposed — killed run\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: killed run\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
+set +e; OUT_Q="$(acceptance_negctl_check "$DM_Q" "$REPO_O")"; set -e
+assert_eq "[SPEC-4] a run killed by SIGKILL → NEGCTL ERROR interrupted:DSSPEC-1 (not not_passing_at_head)" \
+    "NEGCTL ERROR interrupted:DSSPEC-1" "$(grep 'SPEC-1' <<<"$OUT_Q")"
+assert_eq "[SPEC-4] it does not emit not_passing_at_head" \
     "" "$(grep 'not_passing_at_head' <<<"$OUT_Q")"
 
 # ── NC-R: [SPEC-2] run-tests.sh also wires -k for SIGKILL escalation ─────────
@@ -135,34 +144,19 @@ assert_eq "[SPEC-4] rc=137 TESTFILE does not emit not_passing_at_head" \
 assert_eq "[SPEC-2] run-tests.sh _rt_tout wires -k for SIGKILL escalation" "1" \
     "$(grep -cF '_acceptance_timeout_prefix "$_RT_FILE_TIMEOUT" "$_RT_KILL_GRACE"' "$REPO_ROOT/scripts/run-tests.sh")"
 
-# ── NC-S…NC-U retired with [guard] (#2304, ADR-069): they tested how the guard
-# arm attributed a shared file's failure. Per-SPEC attribution for code SPECs is
-# the #1969 scan, exercised through _negctl_spec_log_check below.
+# ── NC-S…NC-U retired with [guard] (#2304, ADR-069).
 
-# ── NC-V: [SPEC-3] the log scan is gated on the default bash runner ──────────────
-# #1691 rejected assertion parsing because ZBUILD_ACCEPTANCE_RUN_CMD (#1478) can
-# point negctl at pytest/jest/cargo, which emit nothing like ✓/✗. #1740 accepted
-# the mechanism only if gated on the default runner. Under a custom runner a
-# SPEC keeps the file-rc verdict.
-LOGDIR_V="$(mktemp -d)"
-printf '  \xe2\x9c\x93 [SPEC-2] held\n' > "$LOGDIR_V/cap.log"
-set +e
-_negctl_spec_log_check "$LOGDIR_V/cap.log" "SPEC-2"; LV_DEFAULT=$?
-ZBUILD_ACCEPTANCE_RUN_CMD="pytest {files}" \
-    _negctl_spec_log_check "$LOGDIR_V/cap.log" "SPEC-2"; LV_CUSTOM=$?
-# A tag that appears only in a comment/header carries no ✓ or ✗ — not evidence
-# that it held, so it must stay inconclusive rather than clear the rc.
-printf '# [DSSPEC-2] this is a comment, not an assertion result\n' > "$LOGDIR_V/bare.log"
-_negctl_spec_log_check "$LOGDIR_V/bare.log" "SPEC-2"; LV_BARE=$?
-# Both markers present for the same SPEC → ✗ wins.
-printf '  \xe2\x9c\x93 [SPEC-2] a held\n  \xe2\x9c\x97 [SPEC-2] b broke\n' > "$LOGDIR_V/both.log"
-_negctl_spec_log_check "$LOGDIR_V/both.log" "SPEC-2"; LV_BOTH=$?
-set -e
-assert_eq "[SPEC-3] NC-V: default bash runner → ✓-marked tag reads as 'held' (1)" "1" "$LV_DEFAULT"
-assert_eq "[SPEC-3] NC-V: custom ZBUILD_ACCEPTANCE_RUN_CMD → inconclusive (2), file rc governs" "2" "$LV_CUSTOM"
-assert_eq "[SPEC-3] NC-V: tag present but unmarked → inconclusive (2), not a pass" "2" "$LV_BARE"
-assert_eq "[SPEC-3] NC-V: ✗ outranks ✓ for the same SPEC → failed (0)" "0" "$LV_BOTH"
-rm -rf "$LOGDIR_V"
+# ── NC-V: [SPEC-3] a SPEC's result is its tests' lines, whatever the runner ──
+# #1691/#1740: a SPEC is judged by its own tests, never by a line that only
+# mentions its tag. No check reads ✓/✗ any more (ADR-078 §5): the result lines
+# are the one form, for every runner.
+LV="$TEST_TEMP_DIR/v.lines"
+printf 'passed\ttests/a\t[SPEC-2] a held\nfailed\ttests/a\t[SPEC-2] b broke\n' > "$LV"
+acceptance_spec_result_v LV_BOTH "$LV" SPEC-2
+printf 'passed\ttests/a\t[SPEC-1] another SPEC\n' > "$LV"
+acceptance_spec_result_v LV_NONE "$LV" SPEC-2
+assert_eq "[SPEC-3] NC-V: a failed test outranks a passed one for the same SPEC → failed" "failed" "$LV_BOTH"
+assert_eq "[SPEC-3] NC-V: no test of its own → untested, not a pass" "untested" "$LV_NONE"
 
 cleanup_test_env
 print_test_results  # exits with $FAIL

@@ -21,6 +21,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 # _design <repo> <records> — design's records for the run on <repo>, by design's
 # own reply path (#2678), kept beside the repo (never in its working tree).
 # shellcheck source=../lib/design-records-fixture.sh
@@ -37,6 +39,7 @@ GIT="$(command -v git)"
 _build_repo() {
     local name="$1" body="$2"
     local repo; repo="$(setup_git_temp_repo "$name")"
+    zb_fixture_repo_tests "$repo"   # its test commands (ADR-078 §5)
     (
         cd "$repo"
         "$GIT" checkout -q -b feature

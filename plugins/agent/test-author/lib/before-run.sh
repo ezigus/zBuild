@@ -7,10 +7,10 @@
 # The model writes tests and runs nothing but a test file of its own it is told
 # fails (#2506); whether a test fails where it must is measured here, never
 # taken from the model. A [code] requirement's test must
-# fail on that code; one that passes there, or a file whose output holds no
-# line tagged for its SPEC, is a finding — and only findings send the model
-# round again. #2554 (ADR-069): it reads only the tag contract, never a file's
-# exit code (a test file exits with its count of failures, not "stopped").
+# fail on that code; one that passes there, or one with no result there, is a
+# finding — and only findings send the model round again. The files run with
+# the repository's run_some, and a SPEC's result is read from the repository's
+# result lines (ADR-078 §5), never from a file's output or exit code.
 #
 # Sourced library: no set -euo pipefail.
 
@@ -87,48 +87,57 @@ _ta_before_run() {
 
     local base; base="$(zbuild_resolve_merge_base "$repo" 2>/dev/null || true)"
     [[ -n "$base" ]] || return 0
+    # ADR-078 §5: the files run with the repository's own commands. Commands it
+    # cannot use run nothing here; the test stage says why (§4).
+    zb_repo_tests_load "$repo" || return 0
     local wt; wt="$(mktemp -d "$(zbuild_engine_tmpdir)/zb-ta-before.XXXXXX")" || return 0
     if ! git -C "$repo" worktree add --detach "$wt" "$base" >/dev/null 2>&1; then
         rm -rf "${wt:?}"; return 0
     fi
-    local log sid st v
-    local _nf
+    local lines log sid st v rr=0 _nf
+    local -a ran=() _mk=()
     for tf in "${changed[@]}"; do
-        _nf=${#_TA_BEFORE_FINDINGS[@]}
         mkdir -p "$wt/$(dirname "$tf")"
-        cp "$repo/$tf" "$wt/$tf" 2>/dev/null || continue
-        log="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-run.XXXXXX")" || continue
-        _negctl_run "$wt/$tf" "$wt" "$log" || true
+        cp "$repo/$tf" "$wt/$tf" 2>/dev/null && ran+=("$tf")
+    done
+    lines="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-lines.XXXXXX")" && log="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-run.XXXXXX")" || ran=()
+    if [[ ${#ran[@]} -gt 0 ]]; then
+        acceptance_spec_run "$wt" "$lines" "$log" \
+            "$(_acceptance_files_timeout "${ZBUILD_NEGCTL_TIMEOUT:-60}" "${ran[@]}")" "${ran[@]}" || rr=$?
+    fi
+    for tf in ${ran[@]+"${ran[@]}"}; do
+        _nf=${#_TA_BEFORE_FINDINGS[@]}
         # #2677: only a file run this try closes its records (records.sh).
         _TA_BEFORE_RAN+=("$tf")
-        while IFS= read -r sid; do
-            [[ -n "$sid" ]] || continue
-            [[ " ${_brf[$sid]:-} " == *" $tf "* ]] || continue
-            st="$(acceptance_spec_status "$design" "$sid" 2>/dev/null || true)"
-            v=0; _negctl_spec_log_check "$log" "$sid" || v=$?
-            if [[ "$v" -eq 0 && "$st" == "done" ]]; then
-                # #2517: the old code is said to do it, so its test passes there.
-                _TA_BEFORE_FINDINGS+=("$sid: $tf fails on the code from before this change, which the design says already does this — the test or the [done] is wrong")
-            elif [[ "$v" -eq 1 && "$st" != no-code && "$st" != "done" ]]; then
-                _TA_BEFORE_FINDINGS+=("$sid: $tf passes on the code from before this change — a requirement that needs code must have a test that fails there")
-            elif [[ "$v" -eq 2 ]]; then
-                _TA_BEFORE_FINDINGS+=("$sid: no line tagged $(acceptance_spec_tag "$sid") appeared in $tf's output on the code from before this change: $(_ta_log_tail "$log")")
-            fi
-        done < <(acceptance_list_spec_ids "$design" 2>/dev/null || true)
-        rm -f "$log"
+        if [[ "$rr" -ne 0 ]]; then
+            _TA_BEFORE_FINDINGS+=("$tf gave no usable result on the code from before this change: $ACC_RUN_PROBLEM")
+        else
+            while IFS= read -r sid; do
+                [[ -n "$sid" ]] || continue
+                [[ " ${_brf[$sid]:-} " == *" $tf "* ]] || continue
+                st="$(acceptance_spec_status "$design" "$sid" 2>/dev/null || true)"
+                acceptance_spec_result_v v "$lines" "$sid" "$tf"
+                if [[ "$v" == failed && "$st" == "done" ]]; then
+                    # #2517: the old code is said to do it, so its test passes there.
+                    _TA_BEFORE_FINDINGS+=("$sid: $tf fails on the code from before this change, which the design says already does this — the test or the [done] is wrong")
+                elif [[ "$v" == passed && "$st" != no-code && "$st" != "done" ]]; then
+                    _TA_BEFORE_FINDINGS+=("$sid: $tf passes on the code from before this change — a requirement that needs code must have a test that fails there")
+                elif [[ "$v" == skipped ]]; then
+                    _TA_BEFORE_FINDINGS+=("$sid: $tf gave no result for it on the code from before this change — its tests were skipped")
+                elif [[ "$v" == untested ]]; then
+                    acceptance_spec_tags_v _mk "$sid"
+                    local _mks="${_mk[*]}"
+                    _TA_BEFORE_FINDINGS+=("$sid: $tf gave no result for it on the code from before this change — no test's id holds ${_mks// / or }")
+                fi
+            done < <(acceptance_list_spec_ids "$design" 2>/dev/null || true)
+        fi
         local _bi; for (( _bi = _nf; _bi < ${#_TA_BEFORE_FINDINGS[@]}; _bi++ )); do _TA_REC_FILE["${_TA_BEFORE_FINDINGS[$_bi]}"]="$tf"; done
         (( ${#_TA_BEFORE_FINDINGS[@]} > _nf )) && _TA_BEFORE_OPEN+="$tf"$'\n'
     done
+    rm -f "${lines:-}" "${log:-}" "${lines:+$lines.rc}"
     git -C "$repo" worktree remove --force "$wt" >/dev/null 2>&1 || true
     rm -rf "${wt:?}" 2>/dev/null || true
     return 0
-}
-
-# _ta_log_tail <log> — the last lines of a run, on one line, for a finding.
-_ta_log_tail() {
-    local t; t="$(LC_ALL=C sed -E $'s/\x1b\\[[0-9;?]*[a-zA-Z~]//g' "$1" 2>/dev/null | tail -n 3)"
-    t="${t//$'\n'/ | }"
-    printf '%s' "${t:0:300}"
 }
 
 # _ta_tag_shape <design_md> <repo> — sets _TA_TAG_FINDINGS (#2554, ADR-069): on

@@ -11,6 +11,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 
 print_test_header "acceptance-gate plugin — the NEGCTL summary lines (#1684)"
 setup_test_env "acceptance-gate-summary"
@@ -26,6 +28,7 @@ GIT="$(command -v git)"
 _build_repo() {  # _build_repo <name> <head_test_body> [<impl>]
     local name="$1" body="$2" impl="${3:-impl.sh}"
     local repo; repo="$(setup_git_temp_repo "$name")"
+    zb_fixture_repo_tests "$repo"   # its test commands (ADR-078 §5)
     (
         cd "$repo"
         "$GIT" checkout -q -b feature
@@ -159,7 +162,7 @@ assert_contains "[SPEC-3] S16d: FAIL line carries the design text" \
 assert_contains "[SPEC-3] S16d: FAIL line carries the asserted label" \
     "$SUMMARY" "asserts: # [DSSPEC-1] always true"
 
-# ── S17 [SPEC-1]: NEGCTL ERROR timeout line is enriched with desc and label ───────
+# ── S17 [SPEC-1]: a timed-out run's NEGCTL ERROR line is enriched with desc and label ─
 # A test that times out previously appeared as a bare ERROR line with no pairing.
 # After this change the operator sees the design description and assertion label
 # below it — the same enrichment PASS/FAIL/SKIP lines already carry.
@@ -173,7 +176,7 @@ sleep 30')"
     unset ZBUILD_NEGCTL_TIMEOUT
     assert_eq "[SPEC-1] S17: timeout → rc=0 (#2368: does not block)" "0" "$RC"
     assert_contains "[SPEC-1] S17: summary contains ERROR timeout line" \
-        "$SUMMARY" "NEGCTL ERROR timeout:DSSPEC-1"
+        "$SUMMARY" "NEGCTL ERROR interrupted:DSSPEC-1"
     assert_contains "[SPEC-1] S17: timeout line carries design enrichment" \
         "$SUMMARY" "design : slow feature that times out"
     assert_contains "[SPEC-1] S17: timeout line carries assertion label" \
@@ -187,6 +190,7 @@ fi
 # Now it emits one NEGCTL SKIP DSSPEC-n no_impl_delta per declared SPEC, which the
 # enrichment regex already matches — giving the operator the design/asserts pair.
 REPO18="$(setup_git_temp_repo gate-no-impl-delta)"
+zb_fixture_repo_tests "$REPO18"   # its test commands (ADR-078 §5)
 (
     cd "$REPO18"
     mkdir -p tests
@@ -208,6 +212,7 @@ assert_contains "[SPEC-2] S18: SKIP line carries design enrichment" \
 # but the acceptance criterion is about what the GATE SUMMARY renders — that the
 # lines survive the plugin's enrichment pass — and only an end-to-end run shows it.
 REPO19="$(setup_git_temp_repo gate-no-prod-delta)"
+zb_fixture_repo_tests "$REPO19"   # its test commands (ADR-078 §5)
 (
     cd "$REPO19"
     "$GIT" checkout -q -b feature

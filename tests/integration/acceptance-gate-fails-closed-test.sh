@@ -24,6 +24,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 # _design <repo> <records> — design's records for the run on <repo>, by design's
 # own reply path (#2678), kept beside the repo (never in its working tree).
 # shellcheck source=../lib/design-records-fixture.sh
@@ -52,6 +54,7 @@ _lib_without() {
 # real negative control (fails on main, passes on feature).
 _build_repo() {
     local repo; repo="$(setup_git_temp_repo "$1")"
+    zb_fixture_repo_tests "$repo"   # its test commands (ADR-078 §5)
     (
         cd "$repo"
         "$GIT" checkout -q -b feature
@@ -147,6 +150,7 @@ assert_contains "[F7] the second file is named" "$_r7" "b-lib.sh"
 # ── F4 (guard): a whole-run skip names each SPEC — still a pass ──────────────
 print_test_section "F4: a test-only change still passes"
 R4="$(setup_git_temp_repo fc-f4)"
+zb_fixture_repo_tests "$R4"   # its test commands (ADR-078 §5)
 (
     cd "$R4"
     "$GIT" checkout -q -b feature

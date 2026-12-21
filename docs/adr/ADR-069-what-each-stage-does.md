@@ -30,11 +30,11 @@ First in every run, with no model call. It puts the issue's earlier outputs back
 ### §4 — test-author: the tests, before the code
 
 - Writes the acceptance tests from the SPECs, in the target repository's own language, before build writes any code, and never sees the change. Each test file is a `test` record naming the requirements it proves and a digest of its content.
-- It owns the repository's test folders (`config/test-paths.txt`, replaced by a repository's `.zbuild/test-paths.txt`). A SPEC's test is found by its tag, `[#<issue>/<id>]`; every test traces to a SPEC or a step's change.
+- It owns the repository's test folders (`config/test-paths.txt`, replaced by a repository's `.zbuild/test-paths.txt`). A SPEC's test is found by its tag, `[#<issue>/<id>]`, or the other marker ADR-078 §5 allows; every test traces to a SPEC or a step's change.
 - Its list of what to test ends `Not written yet: <ids>`. A `code` SPEC the code before the change already meets is reported, quoting that code, and the round ends with a finding for design.
 - Each test is laid out in Given/When/Then sections marked by comments; its check is shown those headings and no other comment, and raises `sections` when they are missing.
 - A stale tag is removed only on a line this branch added.
-- Its model runs only a failing test file of its own; its script runs the files the call wrote on the code before the change, and its check call judges each against its SPEC.
+- Its model runs only a failing test file of its own; its script runs the files the call wrote on the code before the change, reading each SPEC's result from the repository's result lines (ADR-078 §5), and its check call judges each against its SPEC.
 
 ### §5 — build: the change, step by step
 
@@ -48,7 +48,7 @@ First in every run, with no model call. It puts the issue's earlier outputs back
 ### §6 — test: the suite and the acceptance check
 
 - Runs the target repository's test suite on a copy of the change with its own git, then its checks. Each failing test file is a `failing-check` finding; a test already failing before the change does not send the round back.
-- The acceptance check: a `code` SPEC's test must fail on the code before the change and pass after; code the branch changes that no `code` SPEC claims fails the check; a `done` or `no-code` SPEC is not run on the old code. Each problem is an `acceptance` finding. Every SPEC but a `doc` one has at least one tagged test (`untagged_spec`); when the change touches only test paths, the run on the code before and after is skipped (`no_prod_delta`); with nothing checked it is `broken`; code it cannot load is `broken`; every other changed file is put back one at a time (`untested_change`, `unasked_change`).
+- The acceptance check: a `code` SPEC's test must fail on the code before the change and pass after, its result read from the repository's result lines (ADR-078 §5); code the branch changes that no `code` SPEC claims fails the check; a `done` or `no-code` SPEC is not run on the old code. Each problem is an `acceptance` finding. Every SPEC but a `doc` one has at least one tagged test (`untagged_spec`); when the change touches only test paths, the run on the code before and after is skipped (`no_prod_delta`); with nothing checked it is `broken`; code it cannot load is `broken`; every other changed file is put back one at a time (`untested_change`, `unasked_change`).
 - The suite runs through the repository's own test commands, and its result is the repository's result lines (ADR-078). Other test output is read by one reader, `scripts/lib/test-output-read.sh`.
 - A test file whose assertions changed after test-author wrote them, or one far slower than the rest, is an `own-check` finding.
 - Within a loop, after a red round, it runs first the files that failed and the tests that name a changed file (or the file a changed file is part of, `# Part of: <path>`), with the repository's `run_some` command (ADR-078 §1). The tests that name a file are found by its path, by its bare file name only when that name is unique, and for a file in a plugin, by that plugin's own `tests/`. A change to a file listed in `config/shape-change-paths.txt` also runs every test in `config/shape-tests.txt`. When they pass it runs the full suite, whose result is the one it reports.

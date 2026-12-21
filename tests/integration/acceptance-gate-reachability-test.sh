@@ -15,6 +15,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 # _design <repo> <records> — design's records for the run on <repo>, by design's
 # own reply path (#2678), kept beside the repo (never in its working tree).
 # shellcheck source=../lib/design-records-fixture.sh
@@ -57,6 +59,7 @@ _run_gate() {
 # Reachability: wiring.sh declared as WIRING target; reverting it makes test
 # fail (wiring absent) → at least one test flips → REACHABILITY PASS.
 REPO_R1="$(setup_git_temp_repo "reach-r1")"
+zb_fixture_repo_tests "$REPO_R1"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_R1"
     "$GIT" checkout -q -b feature
@@ -90,6 +93,7 @@ assert_eq "[SPEC-5][SPEC-4] R1: load-bearing wiring → outcome=pass" "pass" "$(
 # Reachability: reverting inert-wiring.sh doesn't affect the test (impl.sh at
 # HEAD) → no flip → REACHABILITY FAIL inert_wiring.
 REPO_R2="$(setup_git_temp_repo "reach-r2")"
+zb_fixture_repo_tests "$REPO_R2"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_R2"
     "$GIT" checkout -q -b feature
@@ -125,6 +129,7 @@ assert_event_emitted "[SPEC-6] R2: inert_wiring event emitted" "$EVENTS" "accept
 # Design declares WIRING: none (explicit exemption).
 # Gate must pass and emit wiring_exempt event.
 REPO_R3="$(setup_git_temp_repo "reach-r3")"
+zb_fixture_repo_tests "$REPO_R3"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_R3"
     "$GIT" checkout -q -b feature
@@ -157,6 +162,7 @@ assert_event_emitted "R3: wiring_exempt event emitted" "$EVENTS" "acceptance.gat
 # guard must NOT silently skip Level-3 (that would let an author bypass the gate).
 # Load-bearing setup (L1/L2 pass) so the run reaches Level-3.
 REPO_R4="$(setup_git_temp_repo "reach-r4")"
+zb_fixture_repo_tests "$REPO_R4"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_R4"
     "$GIT" checkout -q -b feature
@@ -188,16 +194,18 @@ assert_eq "[SPEC-6] R4: only-unsafe WIRING → outcome=pass" "pass" "$(jq -r .ou
 r4_failures="$(jq -r '.failures[]' <<<"$RESULT" 2>/dev/null || echo '')"
 assert_contains "[SPEC-6] R4: failures records empty_wiring_targets" "$r4_failures" "reachability_error:empty_wiring_targets"
 
-# ── R5: python3 runner via {files} seam → gate passes ────────────────────────
-# Exercises ZBUILD_ACCEPTANCE_RUN_CMD through _reachability_run.
+# ── R5: a repository whose runner runs python3 → gate passes ─────────────────
+# The repository's own run_some runs its test files (ADR-078 §5): here the
+# fixture runner runs a .py file with python3.
 # Setup: wiring.py absent at merge-base, present at HEAD (feature branch).
 # Test: python3 script that exits 1 when wiring.py is missing.
 # Reachability: reverting wiring.py makes the python3 test fail → PASS.
-# [SPEC-7] ZBUILD_ACCEPTANCE_RUN_CMD {files} seam flows through Level-3 reachability
+# [SPEC-7] a non-bash runner flows through Level-3 reachability
 if ! command -v python3 >/dev/null 2>&1; then
     echo "SKIP R5: python3 not available" >&2
 else
     REPO_R5="$(setup_git_temp_repo "reach-r5")"
+    zb_fixture_repo_tests "$REPO_R5"   # its test commands (ADR-078 §5)
     (
         cd "$REPO_R5"
         "$GIT" checkout -q -b feature
@@ -224,11 +232,11 @@ TESTEOF
         "$GIT" commit -q -m "feat: add wiring.py and python3 test"
     ) >/dev/null 2>&1
 
-    _design "$REPO_R5" $'DSSPEC: proposed — ZBUILD_ACCEPTANCE_RUN_CMD {files} seam flows through Level-3 reachability\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: ZBUILD_ACCEPTANCE_RUN_CMD {files} seam flows through Level-3 reachability\n\nDSWIRE: proposed — wiring.py\ntype: wiring\nfiles: wiring.py'
+    _design "$REPO_R5" $'DSSPEC: proposed — a non-bash runner flows through Level-3 reachability\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: a non-bash runner flows through Level-3 reachability\n\nDSWIRE: proposed — wiring.py\ntype: wiring\nfiles: wiring.py'
 
-    set +e; ZBUILD_ACCEPTANCE_RUN_CMD='python3 {files}' _run_gate "$REPO_R5"; set -e
-    assert_eq "[SPEC-7] R5: python3 {files} seam → gate rc=0" "0" "$RC"
-    assert_eq "[SPEC-7] R5: python3 {files} seam → outcome=pass" "pass" "$(jq -r .outcome <<<"$RESULT")"
+    set +e; _run_gate "$REPO_R5"; set -e
+    assert_eq "[SPEC-7] R5: a python3 runner → gate rc=0" "0" "$RC"
+    assert_eq "[SPEC-7] R5: a python3 runner → outcome=pass" "pass" "$(jq -r .outcome <<<"$RESULT")"
 fi
 
 # ── R6: inert_wiring at ZBUILD_CYCLE_ITER≥2 escalates to fault=specification ───
@@ -239,6 +247,7 @@ fi
 # At ZBUILD_CYCLE_ITER=2, the same still-inert target escalates to
 # fault=specification via the #1711 second-measurement mechanism.
 REPO_R6="$(setup_git_temp_repo "reach-r6")"
+zb_fixture_repo_tests "$REPO_R6"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_R6"
     "$GIT" checkout -q -b feature

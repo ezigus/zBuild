@@ -11,6 +11,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 # _design <repo> <records> — design's records for the run on <repo>, by design's
 # own reply path (#2678), kept beside the repo (never in its working tree).
 # shellcheck source=../lib/design-records-fixture.sh
@@ -29,6 +31,7 @@ GIT="$(command -v git)"
 _build_repo() {
     local name="$1" body="$2" impl="${3:-impl.sh}"
     local repo; repo="$(setup_git_temp_repo "$name")"
+    zb_fixture_repo_tests "$repo"   # its test commands (ADR-078 §5)
     (
         cd "$repo" || exit 1
         "$GIT" checkout -q -b feature
@@ -136,14 +139,15 @@ assert_contains "[DSEVNT-1] E1: the check ran SPEC-1 on the old and new code (no
 _assert_one_closing_event "[DSEVNT-1] E1" "$EVENTS"
 
 # ── E7 [DSEVNT-1]: a pass whose only failures could not be measured ──────────
-# Given: the old code's test run dies with 127 (a harness error): the check
-# cannot measure SPEC-1 on it, an advisory failure, so it writes a pass whose
-# reason names what it could not measure
+# Given: the run of the test files is killed before it ends (interrupted,
+# ADR-078 §5): the check cannot measure SPEC-1, an advisory failure, so it
+# writes a pass whose reason names what it could not measure
 REPO_E7="$(_build_repo evnt-advisory '#!/usr/bin/env bash
 # [DSSPEC-1] feature is implemented
-impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
-[[ -f "$impl" ]] || exit 127
-source "$impl"; my_feature')"
+exit 0')"
+sed -i.bak "s|^  run_some: .*|  run_some: bash -c 'kill -KILL \\$\\$' {files}|" "$REPO_E7/.zbuild/config.yaml" \
+    && mv "$REPO_E7/.zbuild/config.yaml.bak" "$TEST_TEMP_DIR/e7.bak"
+"$GIT" -C "$REPO_E7" commit -qam "a run that is killed"
 mkdir -p "$TEST_TEMP_DIR/designs/${REPO_E7##*/}" && cp "$TEST_TEMP_DIR/designs/${REPO_E1##*/}/design-output.json" "$TEST_TEMP_DIR/designs/${REPO_E7##*/}/"
 # When
 set +e; _run_gate "$REPO_E7"; set -e
@@ -240,6 +244,7 @@ _assert_one_closing_event "[DSEVNT-4] E4" "$EVENTS"
 # ── E5 [DSEVNT-5]: load failure → outcome=broken, reason matches result ───────
 # Given: contract libraries without one part the gate loads itself
 REPO_E5="$(setup_git_temp_repo evnt-loadfail)"
+zb_fixture_repo_tests "$REPO_E5"   # its test commands (ADR-078 §5)
 : # $REPO_E5: no design records at all
 # When
 set +e; _run_gate "$REPO_E5" "$(_lib_without "$REPO_E5" acceptance-coverage.sh)"; set -e

@@ -2,7 +2,8 @@
 # tests/unit/negctl-env-isolation-test.sh
 # The acceptance-gate's negative-control sandbox does not leak runner state (#1644).
 #
-# _negctl_run executes a candidate TESTFILE as a child of the pipeline, so without
+# The run of a SPEC's test files (acceptance_spec_run, ADR-078 §5) is a child
+# of the pipeline, so without
 # scrubbing it inherits the runner's environment. When it does, unrelated
 # assertions in that TESTFILE fail and the gate reports a false
 # `not_passing_at_head` — rejecting a correct change. That has happened four
@@ -30,7 +31,7 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-for _dep in scripts/lib/helpers.sh tests/lib/test-helpers.sh scripts/lib/acceptance-negctl.sh; do
+for _dep in scripts/lib/helpers.sh tests/lib/test-helpers.sh scripts/lib/acceptance-negctl.sh tests/lib/repo-tests-fixture.sh; do
     if [[ ! -f "$REPO_ROOT/$_dep" ]]; then
         printf 'negctl-env-isolation-test: required dependency missing: %s\n' \
             "$REPO_ROOT/$_dep" >&2
@@ -41,6 +42,10 @@ done
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 
 print_test_header "negctl sandbox env isolation (#1644)"
 setup_test_env "negctl-env-isolation"
@@ -49,20 +54,24 @@ setup_test_env "negctl-env-isolation"
 source "$REPO_ROOT/scripts/lib/acceptance-negctl.sh" 2>/dev/null
 set +e   # acceptance-negctl's sibling libs may set -e; this file asserts on rc
 
-if ! declare -F _negctl_run >/dev/null 2>&1; then
-    assert_fail "[SPEC-1] _negctl_run must be defined" "not found after sourcing"
+if ! declare -F acceptance_spec_run >/dev/null 2>&1; then
+    assert_fail "[SPEC-1] acceptance_spec_run must be defined" "not found after sourcing"
     cleanup_test_env; print_test_results; exit 1
 fi
 
-# A probe TESTFILE that records the environment it was handed.
-_PROBE="$TEST_TEMP_DIR/probe-test.sh"
+# A repository whose probe test records the environment it was handed.
+_R="$(setup_git_temp_repo negctl-env-repo)"
+zb_fixture_repo_tests "$_R"   # its test commands (ADR-078 §5)
+mkdir -p "$_R/tests"
+_PROBE="$_R/tests/probe-test.sh"
 _SEEN="$TEST_TEMP_DIR/seen.env"
 cat > "$_PROBE" <<PROBE
 #!/usr/bin/env bash
+# [DSPROB-1] the environment it was handed
 env > "$_SEEN"
 exit 0
 PROBE
-chmod +x "$_PROBE"
+zb_repo_tests_load "$_R"
 
 # Runner state as the pipeline would export it, plus one variable invented for
 # this test — nothing in the implementation can know its name, so passing SPEC-2
@@ -71,7 +80,7 @@ export ZBUILD_RUN_ID="leak-probe-run-id"
 export ZBUILD_A_VARIABLE_INVENTED_BY_THIS_TEST="leak-probe-generic"
 export _TPL_STAGE_INVENTED_BY_THIS_TEST="leak-probe-tpl"
 
-_negctl_run "$_PROBE" "$TEST_TEMP_DIR" >/dev/null 2>&1
+acceptance_spec_run "$_R" "$TEST_TEMP_DIR/probe.lines" "" 60 tests/probe-test.sh >/dev/null 2>&1
 
 if [[ ! -s "$_SEEN" ]]; then
     assert_fail "[SPEC-1] the probe TESTFILE must have run" "no env captured at $_SEEN"
@@ -114,13 +123,25 @@ fi
 # ─── [#2108] the reachability runner takes the same scrub (closes #1782) ─────
 source "$REPO_ROOT/scripts/lib/acceptance-reachability.sh" 2>/dev/null
 set +e
+_RR="$(setup_git_temp_repo negctl-env-reach)"
+zb_fixture_repo_tests "$_RR"   # its test commands (ADR-078 §5)
 _SEEN_R="$TEST_TEMP_DIR/seen-reach.env"
-cat > "$_PROBE" <<PROBE
+(
+    cd "$_RR" || exit 1
+    git checkout -q -b feature; mkdir -p tests
+    printf '#!/usr/bin/env bash\nnew_feature() { return 0; }\n' > impl.sh
+    cat > tests/probe-test.sh <<PROBE
+#!/usr/bin/env bash
+# [DSPROB-1] the environment it was handed
 env > "$_SEEN_R"
-exit 0
+[[ -f impl.sh ]]
 PROBE
+    git add -A; git commit -q -m "feat: impl + probe"
+)
+export ZBUILD_STAGE_TRY=1
+_DR="$(zb_test_design "$TEST_TEMP_DIR/design-reach" $'DSPROB: proposed — the environment it was handed\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: the environment it was handed\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
 export ZBUILD_RUN_ID="leak-probe-run-id"
-_reachability_run "$_PROBE" "$TEST_TEMP_DIR" >/dev/null 2>&1
+acceptance_reachability_check "$_DR" "$_RR" >/dev/null 2>&1
 _leaked_r="$(grep -E '^(ZBUILD_|_TPL_)' "$_SEEN_R" 2>/dev/null | cut -d= -f1 | tr '\n' ' ')"
 if [[ -s "$_SEEN_R" && -z "$_leaked_r" ]]; then
     assert_pass "[#2108] no ZBUILD_*/_TPL_* runner state reaches a reachability TESTFILE"

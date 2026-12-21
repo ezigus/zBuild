@@ -23,6 +23,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 # _design <repo> <records> — design's records for the run on <repo>, by design's
 # own reply path (#2678), kept beside the repo (never in its working tree).
 # shellcheck source=../lib/design-records-fixture.sh
@@ -57,6 +59,7 @@ unset _ACCEPTANCE_NEGCTL_LOADED _ACCEPTANCE_BLOCK_LOADED _ACCEPTANCE_COVERAGE_LO
 source "$REPO_ROOT/scripts/lib/acceptance-negctl.sh"
 
 REPO_A="$(setup_git_temp_repo "quiet-negctl")"
+zb_fixture_repo_tests "$REPO_A"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_A"
     "$GIT" checkout -q -b feature
@@ -85,8 +88,8 @@ assert_eq "[SPEC-1] negctl: stage-io banner does NOT reach fd 3 / terminal" \
     "0" "$(grep -c 'NESTED-STAGE-IO-MARKER' "$TERM_CAP_A")"
 assert_eq "[SPEC-1] negctl: direct fd-3 write does NOT reach the terminal" \
     "0" "$(grep -c 'NESTED-FD3-DIRECT' "$TERM_CAP_A")"
-_a_marker_n="$(grep -c 'NESTED-STAGE-IO-MARKER' "$LOGDIR_A"/negctl/negctl-DSSPEC-1.log 2>/dev/null)" || _a_marker_n=0
-assert_gt "[SPEC-3] negctl: nested banner captured to the per-SPEC logfile" \
+_a_marker_n="$(grep -c 'NESTED-STAGE-IO-MARKER' "$LOGDIR_A"/negctl/negctl-head.log 2>/dev/null)" || _a_marker_n=0
+assert_gt "[SPEC-3] negctl: nested banner captured to the run's logfile" \
     "$_a_marker_n" "0"
 
 # ── Part B: fd-3 isolation at the reachability lib level (SPEC-1 + SPEC-3) ─────
@@ -95,6 +98,7 @@ unset _ACCEPTANCE_REACHABILITY_LOADED
 source "$REPO_ROOT/scripts/lib/acceptance-reachability.sh"
 
 REPO_B="$(setup_git_temp_repo "quiet-reach")"
+zb_fixture_repo_tests "$REPO_B"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_B"
     "$GIT" checkout -q -b feature
@@ -170,6 +174,7 @@ _run_gate_capture() {  # _run_gate_capture <repo> <fd3_capture_file>
 
 # C1: negctl summary — one line per SPEC (SPEC-1 load-bearing, SPEC-2 tautology).
 REPO_C="$(setup_git_temp_repo "quiet-summary-negctl")"
+zb_fixture_repo_tests "$REPO_C"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_C"
     "$GIT" checkout -q -b feature
@@ -206,6 +211,7 @@ assert_contains "[#1241] summary frame is closed (── end stage-io: acceptanc
 
 # C2: reachability summary — one line per WIRING target.
 REPO_D="$(setup_git_temp_repo "quiet-summary-reach")"
+zb_fixture_repo_tests "$REPO_D"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_D"
     "$GIT" checkout -q -b feature
@@ -242,6 +248,7 @@ assert_contains "[SPEC-2] summary: WIRING target → REACHABILITY PASS on termin
 # #2508: a block names no test files, so the run here has one no-code SPEC
 # whose tagged test is found by its tag: negctl runs nothing for it.
 REPO_S="$(setup_git_temp_repo "quiet-summary-always")"
+zb_fixture_repo_tests "$REPO_S"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_S"
     "$GIT" checkout -q -b feature

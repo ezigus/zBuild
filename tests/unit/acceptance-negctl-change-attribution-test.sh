@@ -14,8 +14,9 @@
 #                    file — the #1836 shape.
 #   SPEC-2 [change]: a [change] SPEC whose OWN assertion fails at HEAD is still
 #                    condemned not_passing_at_head (the safety half).
-#   SPEC-3 [change]: a baseline exiting 126/127 with no tagged evidence for the
-#                    SPEC is infrastructure, not a valid negative control.
+#   SPEC-3 [change]: a test the runner reports not-built at the merge-base (a
+#                    call to a function the change adds, rc 127) is a failed
+#                    test (ADR-078 §5): the control holds, never a tautology.
 #   SPEC-4 [change]: per-assertion evidence also detects a tautology — a SPEC
 #                    whose own assertion already passes at the merge-base.
 set -euo pipefail
@@ -27,6 +28,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 # _design_at <records-file> <records> — design's records, by design's own reply
 # path (#2678), written afresh at <records-file> (beside the repo, never in it).
 # shellcheck source=../lib/design-records-fixture.sh
@@ -47,6 +50,7 @@ GIT="$(command -v git)"
 print_test_section "1. a sibling's red assertion does not condemn a green SPEC (#1836)"
 
 REPO_A="$(setup_git_temp_repo negctl-attr-a)"
+zb_fixture_repo_tests "$REPO_A"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_A"
     "$GIT" checkout -q -b feature
@@ -90,6 +94,7 @@ assert_eq "[SPEC-1] overall rc=0" "0" "$RC_A"
 print_test_section "2. a SPEC red at HEAD is still condemned"
 
 REPO_B="$(setup_git_temp_repo negctl-attr-b)"
+zb_fixture_repo_tests "$REPO_B"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_B"
     "$GIT" checkout -q -b feature
@@ -114,15 +119,16 @@ assert_contains "[SPEC-2] a SPEC whose own assertion is red at HEAD fails" \
 assert_eq "[SPEC-2] overall rc=1" "1" "$RC_B"
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# SPEC-3 — a 127 baseline with no tagged evidence is infra, not a control
+# SPEC-3 — a test not built at the merge-base is a failed test
 # ═══════════════════════════════════════════════════════════════════════════════
-# #1836 hit this too: SPEC-8's assertion called a function the change
-# introduces, so under `set -e` the baseline aborted rc=127 BEFORE printing any
-# [SPEC-8] line. The change path checked only _negctl_is_timeout_rc, so "the
-# runner could not execute this" was silently accepted as "the test reddened".
-print_test_section "3. a 126/127 baseline without tagged evidence is infrastructure"
+# #1836: SPEC-8's assertion called a function the change introduces, so under
+# `set -e` the baseline aborted rc=127 before printing any [SPEC-8] line. A
+# SPEC's result is its tests' result lines (ADR-078 §5): the repository's
+# runner reports that test not-built, and not-built is failed.
+print_test_section "3. a test not built at the merge-base is a failed test"
 
 REPO_C="$(setup_git_temp_repo negctl-attr-c)"
+zb_fixture_repo_tests "$REPO_C"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_C"
     "$GIT" checkout -q -b feature
@@ -146,10 +152,8 @@ DM_C="$TEST_TEMP_DIR/designs/${REPO_C##*/}/design-output.json"
 _design_at "$DM_C" $'DSSPEC: proposed — _attr_c_helper exists at HEAD\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: _attr_c_helper exists at HEAD\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_C="$(acceptance_negctl_check "$DM_C" "$REPO_C")"; RC_C=$?; set -e
 
-assert_contains "[SPEC-3] a 127 baseline with no tagged evidence → harness error" \
-    "$OUT_C" "NEGCTL ERROR harness:DSSPEC-1"
-assert_eq "[SPEC-3] it is NOT reported as a passing control" \
-    "" "$(grep 'NEGCTL PASS DSSPEC-1' <<<"$OUT_C" || true)"
+assert_eq "[SPEC-3] a test not built at the merge-base, passing now → the control holds" \
+    "NEGCTL PASS DSSPEC-1" "$(grep 'DSSPEC-1' <<<"$OUT_C" || true)"
 assert_eq "[SPEC-3] it is NOT reported as a tautology" \
     "" "$(grep 'tautology' <<<"$OUT_C" || true)"
 
@@ -159,6 +163,7 @@ assert_eq "[SPEC-3] it is NOT reported as a tautology" \
 print_test_section "4. per-assertion evidence still detects a tautology"
 
 REPO_D="$(setup_git_temp_repo negctl-attr-d)"
+zb_fixture_repo_tests "$REPO_D"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_D"
     printf '# present at baseline too\n' > anchor_d.sh

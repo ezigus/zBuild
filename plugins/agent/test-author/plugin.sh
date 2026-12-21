@@ -48,7 +48,7 @@ source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/lib/record.sh"
 source "$_TA_ROOT/scripts/lib/acceptance-coverage.sh"
 # #2445: the script that runs the changed test files on the old code.
 # shellcheck source=../../../scripts/lib/acceptance-negctl.sh
-declare -F _negctl_run >/dev/null 2>&1 || source "$_TA_ROOT/scripts/lib/acceptance-negctl.sh"
+declare -F acceptance_negctl_check >/dev/null 2>&1 || source "$_TA_ROOT/scripts/lib/acceptance-negctl.sh"
 # shellcheck source=../../../scripts/lib/merge-base.sh
 declare -F zbuild_resolve_merge_base >/dev/null 2>&1 || source "$_TA_ROOT/scripts/lib/merge-base.sh"
 # shellcheck source=./lib/before-run.sh

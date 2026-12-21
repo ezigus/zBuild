@@ -54,7 +54,6 @@ source "$REPO_ROOT/scripts/lib/acceptance-negctl.sh" 2>/dev/null || true
 
 print_test_header "a tag is the id alone; the stale-tag step touches only the branch's lines"
 setup_test_env "issue-scoped-spec-tags"
-unset ZBUILD_ACCEPTANCE_RUN_CMD 2>/dev/null || true
 # A reserved test identity, never a real issue number (lint-test-identity).
 _ID="$(zb_test_issue)"
 
@@ -69,7 +68,7 @@ DESIGN="$(ZBUILD_RUN_ID=scoped ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR
 print_test_section "T1: the tag"
 assert_eq "[T1] under an issue, the issue and the id (audit F5)" "[#${_ID}/SPEC-3]" "$(ZBUILD_ISSUE=${_ID} acceptance_spec_tag SPEC-3 2>/dev/null || true)"
 _t1v=(); ZBUILD_ISSUE=${_ID} acceptance_spec_tags_v _t1v DSEVNT-1
-assert_eq "[T1] under an issue only the issue's tag marks a SPEC's test, never another issue's bare [<id>]" "[#${_ID}/DSEVNT-1]" "${_t1v[*]}"
+assert_eq "[T1] under an issue only the issue's two markers mark a SPEC's test, never another issue's bare [<id>] (ADR-078 §5)" "[#${_ID}/DSEVNT-1] I${_ID}_DSEVNT_1_" "${_t1v[*]}"
 _t1v=(); ZBUILD_ISSUE=0 acceptance_spec_tags_v _t1v DSEVNT-1
 assert_eq "[T1] ...with no issue, the id alone" "[DSEVNT-1]" "${_t1v[*]}"
 assert_eq "[T1] with no issue (0)" "[SPEC-3]" "$(ZBUILD_ISSUE=0 acceptance_spec_tag SPEC-3 2>/dev/null || true)"
@@ -88,16 +87,16 @@ assert_eq "[T2] under an issue the id-alone tag does not cover it: it may be ano
 
 print_test_section "T3: the test-output scan"
 LOG="$TEST_TEMP_DIR/out.log"
-if declare -F _negctl_spec_log_check >/dev/null 2>&1; then
-    printf '  ✗ [#999/DSVALD-1] another issue failing\n  ✓ [DSVALD-1] v2 result\n' > "$LOG"
-    _rc=0; ZBUILD_ISSUE=${_ID} _negctl_spec_log_check "$LOG" DSVALD-1 || _rc=$?
-    assert_eq "[T3] neither another issue's line nor a bare [<id>] line is read under an issue" "2" "$_rc"
-    printf '  ✗ [#%s/DSVALD-1] v2 result failing\n' "$_ID" > "$LOG"
-    _rc=0; ZBUILD_ISSUE=${_ID} _negctl_spec_log_check "$LOG" DSVALD-1 || _rc=$?
-    assert_eq "[T3] ...and this issue's old tag is still read" "0" "$_rc"
-else
-    assert_fail "[T3] _negctl_spec_log_check is available" "not defined"
-fi
+# A SPEC's tests are the result lines whose test id holds its marker (ADR-078 §5).
+printf 'failed\ttests/a\t[#999/DSVALD-1] another issue failing\npassed\ttests/a\t[DSVALD-1] v2 result\n' > "$LOG"
+_r=""; ZBUILD_ISSUE=${_ID} acceptance_spec_result_v _r "$LOG" DSVALD-1
+assert_eq "[T3] neither another issue's line nor a bare [<id>] line is read under an issue" "untested" "$_r"
+printf 'failed\ttests/a\t[#%s/DSVALD-1] v2 result failing\n' "$_ID" > "$LOG"
+_r=""; ZBUILD_ISSUE=${_ID} acceptance_spec_result_v _r "$LOG" DSVALD-1
+assert_eq "[T3] ...and this issue's tag is read" "failed" "$_r"
+printf 'passed\ttests/a\ttest_I%s_DSVALD_1_holds\n' "$_ID" > "$LOG"
+_r=""; ZBUILD_ISSUE=${_ID} acceptance_spec_result_v _r "$LOG" DSVALD-1
+assert_eq "[T3] ...as is its I<issue>_<id>_ marker" "passed" "$_r"
 
 print_test_section "T4: the stale-tag step touches only lines the branch added"
 # #2520 (ADR-069 §3): on #1805 run 42817975218 the step stripped 13 tags of

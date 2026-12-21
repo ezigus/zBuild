@@ -53,15 +53,16 @@ config:
     - no_testfile
     - no_testfiles
     - not_passing_at_head
-    - killed_by_signal
     - wiring_not_on_path
-    - unreached_at_base
-    - unreached_at_head
+    - no_result_at_base
+    - no_result_at_head
     - negctl_error
     - reachability_error
     - malformed_acceptance_block
     - gate_load_failed
     - nothing_checked
+    - results_unusable
+    - test_commands_unusable
   tier_default: T0
 
 results:

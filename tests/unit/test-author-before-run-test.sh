@@ -17,9 +17,9 @@
 #             that goes back to the model, naming the requirement and the file;
 #             still so when the rounds run out: outcome fail, the finding listed
 # B3 [guard]  a test that fails there, as it must, is no finding: outcome pass
-# B4 [change] a test file whose output holds no line tagged for its SPEC is a
-#             finding that says only that: "no line tagged [<id>] appeared in
-#             <file>'s output" — never a guess at why (#2554, ADR-069)
+# B4 [change] a test file whose results name no test of its SPEC is a finding
+#             that says only that: "<file> gave no result for it … no test's id
+#             holds [<id>]" — never a guess at why (#2554, ADR-069, ADR-078 §5)
 # B5 [change] only the files the call created or changed are run: a test file
 #             it left as it was is not
 # B6 [change] the prompt lists, found by script, each test file and the
@@ -71,6 +71,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 print_test_header "test-author's tests are run by script, on the old code (#2445)"
 setup_test_env "test-author-before-run"
 
@@ -84,16 +86,17 @@ export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-before-run}" ZBUILD_STAGE_TRY="${ZBUILD_S
 T1="$(acceptance_spec_tag DSEMPT-1)"; T2="$(acceptance_spec_tag DSDOCS-1)"
 
 # A test file body: passes — prints ✓ for its tag; fails — prints ✗ and exits 1;
-# crash — exits before its tagged assertion runs (#2508: the tag is what makes
-# it the requirement's test).
+# untested — holds the tag (#2508: the tag is what makes it the requirement's
+# test) but gives a result line only for another test (ADR-078 §5).
 _body() {
     case "$1" in
         passes) printf '#!/usr/bin/env bash\nprintf "  ✓ %%s it holds\\n" "%s"\n' "$2" ;;
         fails)  printf '#!/usr/bin/env bash\nprintf "  ✗ %%s it holds\\n" "%s"\nexit 1\n' "$2" ;;
-        crash)  printf '#!/usr/bin/env bash\nsource ./no-such-helper.sh || exit 2\nprintf "  ✓ %%s it holds\\n" "%s"\n' "$2" ;;
+        untested) printf '#!/usr/bin/env bash\n# %s\nprintf "passed\\ttests/a-test.sh\\tanother test\\n"\n' "$2" ;;
         # #1764 run 43772987273: the SPEC's tag sits in a comment, the assertion
-        # is tagged for two SPECs, and the file runs to the end (exit = failures).
-        mistag) printf '#!/usr/bin/env bash\n# Then — %s an empty input returns rc 1\nprintf "  ✗ %%s it holds\\n" "[DSEMPT-1/2]"\nexit 12\n' "$2" ;;
+        # is tagged for two SPECs, and the file runs to the end (exit = failures),
+        # reporting its own result line (ADR-078 §5).
+        mistag) printf '#!/usr/bin/env bash\n# Then — %s an empty input returns rc 1\nprintf "failed\\ttests/a-test.sh\\t[DSEMPT-1/2] it holds\\n"\nexit 12\n' "$2" ;;
         twotags) printf '#!/usr/bin/env bash\nprintf "  ✗ %%s it holds\\n" "%s [DSDOCS-1]"\nexit 1\n' "$2" ;;
     esac
 }
@@ -122,7 +125,9 @@ _run() {
     # The issue's own test files are its branch's (ADR-069 §3): main has
     # none, the branch adds them.
     ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
-        && : > README && git add -A && git commit -q -m seed && git checkout -q -b work ) >/dev/null 2>&1
+        && : > README && git add -A && git commit -q -m seed ) >/dev/null 2>&1
+    zb_fixture_repo_tests "$R"   # its test commands (ADR-078 §5), on main
+    git -C "$R" checkout -q -b work
     _body passes "$T2" > "$R/tests/b-test.sh"
     ( cd "$R" && : > tests/a-test.sh && git add -A && git commit -q -m tests ) >/dev/null 2>&1
     printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
@@ -207,9 +212,9 @@ assert_contains "[B22] ...saying why, in the records library's words" "$(jq -r '
 unset ZBUILD_STAGE_TRY
 
 # ── B4 ───────────────────────────────────────────────────────────────────────
-WRITE=(crash fails); _run
-assert_contains "[B4] a file whose output holds no line tagged for its SPEC is a finding (in the result, #2460)" \
-    "$FINDINGS" "DSEMPT-1: no line tagged $T1 appeared in tests/a-test.sh's output on the code from before this change"
+WRITE=(untested fails); _run
+assert_contains "[B4] a file whose results name no test of its SPEC is a finding (in the result, #2460)" \
+    "$FINDINGS" "DSEMPT-1: tests/a-test.sh gave no result for it on the code from before this change — no test's id holds $T1"
 assert_eq "[B4] ...that guesses no cause: no \"stopped before\"" "0" "$(grep -c 'stopped before' <<< "$FINDINGS" || true)"
 
 # ── B5 ───────────────────────────────────────────────────────────────────────
@@ -286,7 +291,7 @@ unset DESIGN_REPLY
 print_test_section "B12-B15: a tag names one SPEC, and the before-run says only what it saw"
 WRITE=(mistag); _run
 assert_contains "[B12] a file that runs to the end, its assertion tagged [DSEMPT-1/2]: the plain finding" "$FINDINGS" \
-    "DSEMPT-1: no line tagged $T1 appeared in tests/a-test.sh's output on the code from before this change"
+    "DSEMPT-1: tests/a-test.sh gave no result for it on the code from before this change — no test's id holds $T1"
 assert_eq "[B12] ...whatever its exit code: no \"stopped before\"" "0" "$(grep -c 'stopped before' <<< "$FINDINGS" || true)"
 assert_eq "[B12] ...and no exit code read into it" "0" "$(grep -c '(exit ' <<< "$FINDINGS" || true)"
 assert_contains "[B13] text shaped like a tag naming two SPECs is a finding: file, line, rule" "$FINDINGS" \

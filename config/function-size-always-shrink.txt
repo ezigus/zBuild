@@ -13,4 +13,3 @@
 339|plugins/tool/pr-delivery/lib/open.sh|_pr_open_run_inner
 408|plugins/tool/test/lib/acceptance-check.sh|acceptance_gate_run
 277|plugins/tool/test/lib/run.sh|_test_run_inner
-262|scripts/lib/acceptance-negctl.sh|acceptance_negctl_check
