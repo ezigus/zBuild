@@ -56,6 +56,7 @@ config:
     - wiring_not_on_path
     - no_result_at_base
     - no_result_at_head
+    - no_result_put_back
     - negctl_error
     - reachability_error
     - malformed_acceptance_block

@@ -23,7 +23,7 @@ _ag_failure_class_disposition() {
         # unasked_change (#2575): build takes it out, or says not mine.
         untagged_spec|tautology|inert_wiring|no_testfile|no_testfiles|\
         not_passing_at_head|wiring_not_on_path|no_result_at_base|\
-        no_result_at_head|unclaimed_code|untested_change|unasked_change)
+        no_result_at_head|no_result_put_back|unclaimed_code|untested_change|unasked_change)
             printf 'recoverable' ;;
         # Infrastructure: a flaky sandbox must never hard-fail the pipeline.
         negctl_error|reachability_error)

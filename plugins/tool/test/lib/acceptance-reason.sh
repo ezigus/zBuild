@@ -75,9 +75,7 @@ _ag_join_ids() {
     printf '%s' "$out"
 }
 
-# _ag_unusable_failure <detail> — rc 0, adding it to the caller's failures once
-# (dynamic scope), when <detail> says the repository's test commands or results
-# could not be used (ADR-078 §5): the check measured nothing, so it is broken.
+# _ag_unusable_failure <detail> — rc 0, adding it once to the caller's failures, when <detail> says commands or results were unusable (ADR-078 §5).
 _ag_unusable_failure() {
     local d="$1" f x
     case "$d" in test_commands_unusable\ *|results_unusable\ *) ;; *) return 1 ;; esac
@@ -139,7 +137,7 @@ _AG_REPORT=$'report\t'
 # acceptance block. Genuine violations lead; infra classes trail.
 _ag_build_reason() {
     local f untagged="" taut="" nohead="" notf="" inert="" notpath="" infra="" malformed=0 nofiles="" untested="" unasked=""
-    local loadfail="" nothing="" unusable="" nrb_s="" nrb_u="" nrh_s="" nrh_u=""
+    local loadfail="" nothing="" unusable="" nrb_s="" nrb_u="" nrh_s="" nrh_u="" nrpb=""
     local -a unclaimed=()
     for f in "$@"; do
         case "$f" in
@@ -158,6 +156,7 @@ _ag_build_reason() {
             no_result_at_base:*)    nrb_u="$nrb_u ${f##*:}" ;;
             no_result_at_head:skipped:*) nrh_s="$nrh_s ${f##*:}" ;;
             no_result_at_head:*)    nrh_u="$nrh_u ${f##*:}" ;;
+            no_result_put_back:*)   nrpb="$nrpb ${f#no_result_put_back:}" ;;
             test_commands_unusable:*) unusable="${unusable:+$unusable; }the repository's test commands cannot be used: ${f#*:}" ;;
             results_unusable:*)     unusable="${unusable:+$unusable; }the test results could not be read ${f#*:}" ;;
             malformed_acceptance_block) malformed=1 ;;
@@ -202,6 +201,7 @@ _ag_build_reason() {
     [[ -n "$nrb_s" ]] && clauses+=("${_AG_TEST}$(_ag_join_ids "$nrb_s"): its tests were skipped on the code from before this change, so it is not shown to fail there — a skipped test shows nothing")
     [[ -n "$nrb_u" ]] && clauses+=("${_AG_TEST}$(_ag_join_ids "$nrb_u"): no test's result names it on the code from before this change — each of its tests must be a result line whose test id holds its tag")
     [[ -n "$nrh_s" ]] && clauses+=("${_AG_CODE_TEST}$(_ag_join_ids "$nrh_s"): its tests were skipped on the new code, so it is not shown to pass there — a skipped test shows nothing")
+    [[ -n "$nrpb" ]] && clauses+=("${_AG_CODE_TEST}putting $(_ag_join_ids "$nrpb") back could not be checked: no requirement's test passed on the new code")
     [[ -n "$nrh_u" ]] && clauses+=("${_AG_CODE_TEST}$(_ag_join_ids "$nrh_u"): no test's result names it on the new code — each of its tests must be a result line whose test id holds its tag")
     [[ "$malformed" -eq 1 ]] && clauses+=("the acceptance block could not be read")
     if [[ -n "$infra" ]]; then

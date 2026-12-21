@@ -337,6 +337,10 @@ acceptance_gate_run() {
                         eb_emit_event "acceptance.gate.not_passing_at_head" "stage=acceptance-gate" \
                             "target=$_tgt" "testfile=$_tf" "source=reachability"
                         ;;
+                    "REACHABILITY FAIL no_result "*)
+                        failures+=("no_result_put_back:${line#REACHABILITY FAIL no_result }")
+                        verdict="fail"
+                        ;;
                     "REACHABILITY FAIL no_testfiles "*)
                         local _tgt="${line#REACHABILITY FAIL no_testfiles }"
                         failures+=("no_testfiles:$_tgt")

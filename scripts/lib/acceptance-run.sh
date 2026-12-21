@@ -62,13 +62,7 @@ _acceptance_files_timeout() {
     printf '%s' "$sum"
 }
 
-# acceptance_spec_run <repo> <out> <log> <timeout_s> <file...> — the files run with
-# the repository's run_some in <repo>, then its results into <out> (ADR-078 §5),
-# in a fresh shell bounded by <timeout_s>; what they print goes to <log>. rc 0:
-# <out> holds usable result lines; 1: unusable, 2: the run was stopped before its
-# end (it exited 124, 130, 137 or 143) — each with ACC_RUN_PROBLEM saying why.
-# The commands are the ones zb_repo_tests_load read. One run per <repo> and file
-# list per gate pass when the memo (_acceptance_run_cache_begin) is open (#2110).
+# acceptance_spec_run <repo> <out> <log> <timeout_s> <file...> — run_some, then results into <out>; rc 0 usable, 1 unusable, 2 stopped (ACC_RUN_PROBLEM: why).
 acceptance_spec_run() {
     local repo="$1" out="$2" log="${3:-/dev/null}" tsec="$4" c r lq rq rc=0 rrc="" id="" dir="${_ACCEPTANCE_RUN_CACHE_DIR:-}"
     shift 4
@@ -99,7 +93,14 @@ acceptance_spec_run() {
     IFS= read -r rrc < "$out.rc" || true
     case "$rc" in
         124|130|137|143)
-            ACC_RUN_PROBLEM="the run_some command (${ZB_RT[run_some]:-}) was stopped before its end: it exited $rc"; rc=2 ;;
+            ACC_RUN_PROBLEM="the run_some command (${ZB_RT[run_some]:-}) was stopped before its end: it exited $rc"; rc=2
+            # What its runner wrote before it was stopped is still read, in a
+            # shell of its own: only what that leaves unmeasured is lost.
+            : > "$out"; _acceptance_timeout_prefix "${ZBUILD_NEGCTL_TIMEOUT:-60}"
+            _acc_run_tout=(${_ACCEPTANCE_TOUT[@]+"${_ACCEPTANCE_TOUT[@]}"})
+            if ! ( cd "$repo" || exit 2; _zbuild_make_fresh_shell; zb_timeout_run _acc_run_tout bash -c "$r" ) \
+                    > "$out" 2>> "$log" 3>&- < /dev/null \
+                || ! zb_repo_tests_check "$out"; then : > "$out"; fi ;;
         *)
             rc=1
             if [[ -z "$rrc" ]]; then ACC_RUN_PROBLEM="the results command (${ZB_RT[results]:-}) never ran: the run stopped its shell"
@@ -115,14 +116,9 @@ acceptance_spec_run() {
     return "$rc"
 }
 
-# acceptance_spec_result_v <var> <lines> <spec_id> [file] — a SPEC's result from
-# the result lines whose test id holds its marker (acceptance_spec_tags_v), only
-# <file>'s when one is given (ADR-078 §5): failed — any failed or not-built;
-# passed — it has tests and all passed; skipped — none failed and a test was
-# skipped; untested — no line holds its marker. ACC_SPEC_FAIL_FILE: the file of
-# its first failing line.
+# acceptance_spec_result_v <var> <lines> <spec_id> [file] [run_rc] — failed, passed, skipped or untested (ADR-078 §5); interrupted when run_rc 2 left it unmeasured.
 acceptance_spec_result_v() {
-    local -n _asr="$1"; local st f id _m t hit p=0 s=0 x=0
+    local -n _asr="$1"; local st f id _m t hit p=0 s=0 x=0 nb=0
     local -a mk=(); acceptance_spec_tags_v mk "$3"
     ACC_SPEC_FAIL_FILE=""
     while IFS=$'\t' read -r st f id _m || [[ -n "$st" ]]; do
@@ -131,12 +127,16 @@ acceptance_spec_result_v() {
         for t in "${mk[@]}"; do [[ "$id" == *"$t"* ]] && { hit=1; break; }; done
         (( hit )) || continue
         case "$st" in
-            failed|not-built) x=1; [[ -n "$ACC_SPEC_FAIL_FILE" ]] || ACC_SPEC_FAIL_FILE="$f" ;;
+            failed) x=1; [[ -n "$ACC_SPEC_FAIL_FILE" ]] || ACC_SPEC_FAIL_FILE="$f" ;;
+            not-built) nb=1; [[ -n "$ACC_SPEC_FAIL_FILE" ]] || ACC_SPEC_FAIL_FILE="$f" ;;
             passed) p=1 ;;
             *) s=1 ;;
         esac
     done < "$2"
-    if (( x )); then _asr=failed; elif (( s )); then _asr=skipped; elif (( p )); then _asr=passed; else _asr=untested; fi
+    # In a stopped run a not-built test, or no line at all, is what the stop cut
+    # off: only a test that failed outranks it.
+    if [[ "${5:-0}" == 2 ]] && (( ! x && (nb || ! (p || s)) )); then _asr=interrupted; return 0; fi
+    if (( x || nb )); then _asr=failed; elif (( s )); then _asr=skipped; elif (( p )); then _asr=passed; else _asr=untested; fi
 }
 
 # _acceptance_run_cache_begin — ensure a memo dir exists for this check. Sets

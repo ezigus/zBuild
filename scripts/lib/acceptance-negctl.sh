@@ -238,10 +238,10 @@ acceptance_negctl_check() {
             doc)     printf 'NEGCTL SKIP %s doc\n' "$spec_id"; continue ;;
         esac
         if [[ -z "${_spec_files[$spec_id]:-}" ]]; then printf 'NEGCTL FAIL %s no_testfile\n' "$spec_id"; rc=1; continue; fi
-        # A run stopped before its end measured nothing (ADR-078 §5).
-        if [[ "$rb" -eq 2 || "$rh" -eq 2 ]]; then printf 'NEGCTL ERROR interrupted:%s\n' "$spec_id"; rc=1; continue; fi
-        acceptance_spec_result_v vb "$lx/base" "$spec_id"
-        acceptance_spec_result_v vh "$lx/head" "$spec_id"
+        # A run stopped before its end measured only what its lines say (ADR-078 §5).
+        acceptance_spec_result_v vb "$lx/base" "$spec_id" "" "$rb"
+        acceptance_spec_result_v vh "$lx/head" "$spec_id" "" "$rh"
+        if [[ "$vb" == interrupted || "$vh" == interrupted ]]; then printf 'NEGCTL ERROR interrupted:%s\n' "$spec_id"; rc=1; continue; fi
         if [[ "$vb" == failed && "$vh" == passed ]]; then printf 'NEGCTL PASS %s\n' "$spec_id"; continue; fi
         rc=1
         if [[ "$vb" == passed ]]; then printf 'NEGCTL FAIL %s tautology\n' "$spec_id"

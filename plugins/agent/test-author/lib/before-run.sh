@@ -87,21 +87,22 @@ _ta_before_run() {
 
     local base; base="$(zbuild_resolve_merge_base "$repo" 2>/dev/null || true)"
     [[ -n "$base" ]] || return 0
-    # ADR-078 §5: the files run with the repository's own commands. Commands it
-    # cannot use run nothing here; the test stage says why (§4).
-    zb_repo_tests_load "$repo" || return 0
-    local wt; wt="$(mktemp -d "$(zbuild_engine_tmpdir)/zb-ta-before.XXXXXX")" || return 0
+    # ADR-078 §5: the files run with the repository's own commands; commands it
+    # cannot use are said of each file.
+    local wt rr=0
+    zb_repo_tests_load "$repo" || { rr=1; ACC_RUN_PROBLEM="$ZB_RT_PROBLEM"; }
+    wt="$(mktemp -d "$(zbuild_engine_tmpdir)/zb-ta-before.XXXXXX")" || return 0
     if ! git -C "$repo" worktree add --detach "$wt" "$base" >/dev/null 2>&1; then
         rm -rf "${wt:?}"; return 0
     fi
-    local lines log sid st v rr=0 _nf
+    local lines log sid st v _nf
     local -a ran=() _mk=()
     for tf in "${changed[@]}"; do
         mkdir -p "$wt/$(dirname "$tf")"
         cp "$repo/$tf" "$wt/$tf" 2>/dev/null && ran+=("$tf")
     done
     lines="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-lines.XXXXXX")" && log="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-run.XXXXXX")" || ran=()
-    if [[ ${#ran[@]} -gt 0 ]]; then
+    if [[ ${#ran[@]} -gt 0 && "$rr" -eq 0 ]]; then
         acceptance_spec_run "$wt" "$lines" "$log" \
             "$(_acceptance_files_timeout "${ZBUILD_NEGCTL_TIMEOUT:-60}" "${ran[@]}")" "${ran[@]}" || rr=$?
     fi
@@ -109,15 +110,17 @@ _ta_before_run() {
         _nf=${#_TA_BEFORE_FINDINGS[@]}
         # #2677: only a file run this try closes its records (records.sh).
         _TA_BEFORE_RAN+=("$tf")
-        if [[ "$rr" -ne 0 ]]; then
+        if [[ "$rr" -eq 1 ]]; then
             _TA_BEFORE_FINDINGS+=("$tf gave no usable result on the code from before this change: $ACC_RUN_PROBLEM")
         else
             while IFS= read -r sid; do
                 [[ -n "$sid" ]] || continue
                 [[ " ${_brf[$sid]:-} " == *" $tf "* ]] || continue
                 st="$(acceptance_spec_status "$design" "$sid" 2>/dev/null || true)"
-                acceptance_spec_result_v v "$lines" "$sid" "$tf"
-                if [[ "$v" == failed && "$st" == "done" ]]; then
+                acceptance_spec_result_v v "$lines" "$sid" "$tf" "$rr"
+                if [[ "$v" == interrupted ]]; then
+                    _TA_BEFORE_FINDINGS+=("$sid: $tf gave no result for it on the code from before this change — the run was stopped before its end, most often past its time limit")
+                elif [[ "$v" == failed && "$st" == "done" ]]; then
                     # #2517: the old code is said to do it, so its test passes there.
                     _TA_BEFORE_FINDINGS+=("$sid: $tf fails on the code from before this change, which the design says already does this — the test or the [done] is wrong")
                 elif [[ "$v" == passed && "$st" != no-code && "$st" != "done" ]]; then

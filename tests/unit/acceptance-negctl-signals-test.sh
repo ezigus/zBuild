@@ -55,9 +55,10 @@ _rc_137=0; acceptance_spec_run "$REPO_O" "$TEST_TEMP_DIR/o.lines" "" 60 tests/k-
 assert_eq "[SPEC-1] a run killed by SIGKILL (137) is interrupted (rc 2), not a result" "2" "$_rc_137"
 assert_contains "[SPEC-1] ...saying how it exited" "$ACC_RUN_PROBLEM" "exited 137"
 
-# ── NC-P: [SPEC-2] a run that ignores SIGTERM is escalated to SIGKILL ─────────
+# ── NC-P: [SPEC-2] a run whose test ignores SIGTERM is still stopped ──────────
 # The loop traps SIGTERM (ignores it) and runs 30 sleep-1 iterations: with a
-# 1 s bound the run is stopped, and the loop with it.
+# 1 s bound the run is stopped, and the loop with it. (That the bound carries
+# -k <grace> is NC-P2 here and S6 in timeout-cmd-sites-test.sh.)
 # The guard must mirror what _acceptance_timeout_prefix actually resolves —
 # gtimeout OR timeout.
 if command -v gtimeout >/dev/null 2>&1 || command -v timeout >/dev/null 2>&1; then

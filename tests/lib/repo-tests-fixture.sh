@@ -18,6 +18,7 @@
 #     file exited 0, else failed;
 #   - a file that printed some: each tag it holds that no line named is
 #     not-built when the file exited non-zero.
+# It exits 1 when it wrote a failed or not-built line, 0 otherwise.
 #
 # Sourced by tests: no set -euo pipefail.
 
@@ -58,6 +59,8 @@ for f in "$@"; do
         fi
     done < <(grep -oE "$tre" "$f" 2>/dev/null)
 done
+# A test that failed makes the run exit 1, as a runner's does.
+grep -qE $'^(failed|not-built)\t' "$out" && exit 1
 exit 0
 EOF
     local body; body="$(cat "$repo/.zbuild/fixture-run.sh")"

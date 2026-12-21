@@ -123,7 +123,7 @@ _reachability_revert_one() {
     # merge-base? Judged per SPEC from the result lines (ADR-078 §5): a file
     # red at HEAD and a run that gave no usable result are each named for what
     # they are.
-    local logfile="" lx="$wt_dir.lines" rr=0 rh=0 pr="" ph="" tsec _sid vh vr found_flip=0 red_at_head=""
+    local logfile="" lx="$wt_dir.lines" rr=0 rh=0 pr="" ph="" tsec _sid vh vr found_flip=0 red_at_head="" cut=0 passed_at_head=0
     local -a present=()
     if [[ -n "${ZBUILD_NEGCTL_ARTIFACT_DIR:-}" ]]; then
         # #2611 (ADR-021 §7): in their own folder, which the gate empties first.
@@ -139,13 +139,18 @@ _reachability_revert_one() {
         tsec="$(_acceptance_files_timeout "${ZBUILD_NEGCTL_TIMEOUT:-60}" "${present[@]}")"
         acceptance_spec_run "$wt_dir" "$lx/rev" "$logfile" "$tsec" "${present[@]}" || rr=$?; pr="$ACC_RUN_PROBLEM"
         acceptance_spec_run "$repo_root" "$lx/head" "$logfile" "$tsec" "${present[@]}" || rh=$?; ph="$ACC_RUN_PROBLEM"
-        if [[ "$rr" -eq 0 && "$rh" -eq 0 ]]; then
+        # A stopped run is judged by what its lines say; a SPEC they leave
+        # unmeasured counts as cut off (ADR-078 §5).
+        if [[ "$rr" -ne 1 && "$rh" -ne 1 ]]; then
             while IFS= read -r _sid; do
                 [[ -n "$_sid" ]] || continue
-                acceptance_spec_result_v vh "$lx/head" "$_sid"
+                acceptance_spec_result_v vh "$lx/head" "$_sid" "" "$rh"
+                [[ "$vh" == interrupted ]] && { cut=1; continue; }
                 [[ "$vh" == failed && -z "$red_at_head" ]] && red_at_head="$ACC_SPEC_FAIL_FILE"
                 [[ "$vh" == passed ]] || continue
-                acceptance_spec_result_v vr "$lx/rev" "$_sid"
+                passed_at_head=1
+                acceptance_spec_result_v vr "$lx/rev" "$_sid" "" "$rr"
+                [[ "$vr" == interrupted ]] && { cut=1; continue; }
                 [[ "$vr" == failed ]] && { found_flip=1; break; }
             done < <(acceptance_list_spec_ids "$design_md" 2>/dev/null || true)
         fi
@@ -156,11 +161,13 @@ _reachability_revert_one() {
     rm -rf "${wt_dir:?}" "${lx:?}" 2>/dev/null || true
 
     if [[ ${#present[@]} -eq 0 ]]; then printf 'no_testfiles'
-    elif [[ "$rr" -eq 1 || "$rh" -eq 1 ]]; then
-        if [[ "$rr" -eq 1 ]]; then printf 'unusable %s' "$pr"; else printf 'unusable %s' "$ph"; fi
-    elif [[ "$rr" -eq 2 || "$rh" -eq 2 ]]; then printf 'interrupted'
+    elif [[ "$rh" -eq 1 ]]; then printf 'unusable_head %s' "$ph"
+    elif [[ "$rr" -eq 1 ]]; then printf 'unusable %s' "$pr"
     elif [[ "$found_flip" -eq 1 ]]; then printf 'flip'
     elif [[ -n "$red_at_head" ]]; then printf 'red %s' "$red_at_head"
+    elif [[ "$cut" -eq 1 ]]; then printf 'interrupted'
+    # No test passed on the new code: putting the file back shows nothing.
+    elif [[ "$passed_at_head" -eq 0 ]]; then printf 'no_result'
     else printf 'none'
     fi
 }
@@ -174,6 +181,8 @@ _reachability_print() {
         no_testfiles)    printf 'REACHABILITY FAIL no_testfiles %s\n' "$f" ;;
         interrupted)     printf 'REACHABILITY ERROR interrupted:%s\n' "$f" ;;
         unusable\ *)     printf 'REACHABILITY ERROR results_unusable putting %s back: %s\n' "$f" "${outcome#unusable }" ;;
+        unusable_head\ *) printf 'REACHABILITY ERROR results_unusable on the new code: %s\n' "${outcome#unusable_head }" ;;
+        no_result)       printf 'REACHABILITY FAIL no_result %s\n' "$f" ;;
         red\ *)          printf 'REACHABILITY FAIL not_passing_at_head %s %s\n' "$f" "${outcome#red }" ;;
         worktree_failed) printf 'REACHABILITY ERROR worktree_failed %s\n' "$f" ;;
         *)               printf 'REACHABILITY FAIL %s %s%s\n' "$fail_word" "$f" "$fail_more" ;;
@@ -198,6 +207,8 @@ _reachability_print() {
 #                                       <file> put back (the step that names it)
 #   REACHABILITY FAIL unasked_change <file>  — the same, and the design (which
 #                                       has steps) names <file> nowhere (#2575)
+#   REACHABILITY FAIL no_result <file> — no test passed on the new code, so
+#                                       putting <file> back could not be checked
 #   REACHABILITY SKIP no_code <file>  — only comments / blank lines changed
 #   REACHABILITY ERROR <detail>       — worktree_failed, empty_wiring_targets,
 #                                       interrupted:<target> (a run stopped

@@ -12,6 +12,12 @@
 #             held closing, never from a clock (#2655)
 # G2 [guard]  it returns the command's own status, and a timed-out run is
 #             non-zero
+# G4 [change] a shell stopped (TERM) while zb_timeout_run waits leaves nothing
+#             of its command running — known from the pipe its command held
+#             closing; the shell still ends on the signal
+# G5 [change] under a child-only `timeout`, a run whose shell starts its own
+#             command in a group of its own (zb_timeout_run, as a test runner
+#             does) leaves nothing of it running when the run times out
 # G3 [change] no engine site runs a command under the timeout prefix itself —
 #             each goes through zb_timeout_run (the model call and the gh call
 #             are listed: they kill their own groups, or start none)
@@ -48,6 +54,34 @@ assert_eq "[G2] a timed-out run is non-zero" "yes" "$([[ $rc -ne 0 ]] && echo ye
 _acceptance_timeout_prefix 30 1
 rc=0; zb_timeout_run _ACCEPTANCE_TOUT bash -c 'exit 7' || rc=$?
 assert_eq "[G2] the command's own status comes back" "7" "$rc"
+
+print_test_section "G4: a stopped shell takes its command with it"
+# A runner that starts each test file in a group of its own (zBuild's does) is
+# itself stopped by the acceptance check's limit: its files must go with it.
+G4D="$TEST_TEMP_DIR/g4"; mkdir -p "$G4D"
+cat > "$G4D/m.sh" <<EOF
+source "$REPO_ROOT/scripts/lib/timeout-cmd.sh"
+_t=()
+printf '%s' "\$\$" > "$G4D/m.pid"
+zb_timeout_run _t bash -c 'printf "%s" "\$\$" > "$G4D/c.pid"; exec sleep 600'
+EOF
+_g4="$(
+    bash "$G4D/m.sh" </dev/null 2>/dev/null &
+    _m=$!
+    for (( _i = 0; _i < 400; _i++ )); do [[ -s "$G4D/c.pid" ]] && break; sleep 0.05; done
+    kill -TERM "$_m" 2>/dev/null
+    _mrc=0; wait "$_m" || _mrc=$?
+    printf 'shell-ended %s ' "$_mrc"
+)"; printf '%s' "$_g4" > "$G4D/out"
+assert_eq "[G4] its command wrote its pid" "yes" "$([[ "$(cat "$G4D/c.pid" 2>/dev/null)" =~ ^[0-9]+$ ]] && echo yes || echo no)"
+assert_eq "[G4] the shell ends on the signal (143), and the pipe its command held is closed" "shell-ended 143 " "$_g4"
+
+print_test_section "G5: a timed-out run takes its runner's own groups with it"
+: > "$G4D/c.pid"
+_acceptance_timeout_prefix 1 1
+_g5="$(zb_timeout_run _ACCEPTANCE_TOUT bash -c "bash '$G4D/m.sh'; true" </dev/null 2>/dev/null; printf 'pipe-closed %s' "$?")"
+assert_eq "[G5] the runner's command wrote its pid" "yes" "$([[ "$(cat "$G4D/c.pid" 2>/dev/null)" =~ ^[0-9]+$ ]] && echo yes || echo no)"
+assert_eq "[G5] it has exited when the timed-out run returns: the pipe it held is closed" "pipe-closed" "${_g5% *}"
 
 print_test_section "G3: one way to run under the timeout"
 # A command position that expands the prefix array: "${X[@]}" bash|… or

@@ -21,10 +21,7 @@ acceptance_spec_tag() {
     else printf '[%s]' "${1:-}"; fi
 }
 
-# acceptance_spec_tags_v <array> <spec_id> — what marks a SPEC's test (ADR-078
-# §5): under an issue [#<issue>/<id>], or I<issue>_<id>_ with each - of the id
-# as _ for a runner whose test names take no brackets (ids restart in each
-# issue's own file, so a bare [<id>] may be another issue's test); with none, [<id>].
+# acceptance_spec_tags_v <array> <spec_id> — a SPEC's markers (ADR-078 §5); never a bare [<id>] under an issue, whose ids restart per issue.
 acceptance_spec_tags_v() {
     local -n _ast="$1"; local id="${2:-}"
     if [[ "${ZBUILD_ISSUE:-}" =~ ^[1-9][0-9]*$ ]]; then _ast=("[#$ZBUILD_ISSUE/$id]" "I${ZBUILD_ISSUE}_${id//-/_}_"); else _ast=("[$id]"); fi
