@@ -203,6 +203,8 @@ _lines old failed '[DSSRES-1] it works' new passed '[DSSRES-1] it works' > "$E/t
 OUT="$(acceptance_negctl_check "$DM5" "$E" 2>/dev/null)"
 assert_contains "[SR6] an unusable result is said, quoting the line" "$OUT" "NEGCTL ERROR results_unusable"
 assert_contains "[SR6] ...quoting the line" "$OUT" "not a result line"
+assert_contains "[SR6] ...of the old code's run" "$OUT" "NEGCTL ERROR results_unusable on the code from before this change:"
+assert_contains "[SR6] ...and of the new code's, in the same pass" "$OUT" "NEGCTL ERROR results_unusable on the new code:"
 ( cd "$E" && printf 'test:\n  build: ""\n' > .zbuild/config.yaml && git commit -qam nocmds ) >/dev/null 2>&1
 OUT="$(acceptance_negctl_check "$DM5" "$E" 2>/dev/null)"
 assert_contains "[SR6] commands not declared are said, naming the keys" "$OUT" "NEGCTL ERROR test_commands_unusable"

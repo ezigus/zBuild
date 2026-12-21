@@ -121,7 +121,7 @@ _ta_before_run() {
                 st="$(acceptance_spec_status "$design" "$sid" 2>/dev/null || true)"
                 acceptance_spec_result_v v "$lines" "$sid" "$tf" "$rr"
                 if [[ "$v" == interrupted ]]; then
-                    _TA_BEFORE_FINDINGS+=("$sid: $tf gave no result for it on the code from before this change — the run was stopped before its end, most often past its time limit")
+                    _TA_BEFORE_FINDINGS+=("$sid: $tf gave no result for it on the code from before this change — the run was stopped before its end")
                 elif [[ "$v" == failed && "$st" == "done" ]]; then
                     # #2517: the old code is said to do it, so its test passes there.
                     _TA_BEFORE_FINDINGS+=("$sid: $tf fails on the code from before this change, which the design says already does this — the test or the [done] is wrong")

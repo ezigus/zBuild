@@ -219,8 +219,8 @@ acceptance_negctl_check() {
             _negctl_bound_log "$logb"; _negctl_bound_log "$logh"
         fi
         if [[ "$rb" -eq 1 || "$rh" -eq 1 ]]; then
-            if [[ "$rb" -eq 1 ]]; then printf 'NEGCTL ERROR results_unusable on the code from before this change: %s\n' "$pb"
-            else printf 'NEGCTL ERROR results_unusable on the new code: %s\n' "$ph"; fi
+            [[ "$rb" -ne 1 ]] || printf 'NEGCTL ERROR results_unusable on the code from before this change: %s\n' "$pb"
+            [[ "$rh" -ne 1 ]] || printf 'NEGCTL ERROR results_unusable on the new code: %s\n' "$ph"
             return 1
         fi
     fi
