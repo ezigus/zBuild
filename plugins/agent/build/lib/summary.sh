@@ -377,7 +377,7 @@ _build_restore_authored_testfiles() {
     printf '%s' "$n"
 }
 
-# A test file every live finding about which build's current answer hands on (not-mine, fix: test) is the test writer's (ADR-069 §5).
+# _build_handed_tests_v <var> <build records> — test files every live finding on which build handed to their writer (ADR-069 §5).
 _build_handed_tests_v() {
     local -n _bht="$1"; local _m; local -a _fs=()
     _bht=""
