@@ -23,6 +23,9 @@ _ZBUILD_INTAKE_REPO_LOADED=1
 declare -F judge_quote_check_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge-quotes.sh"
 # shellcheck source=../../../../scripts/lib/merge-base.sh
 declare -F zbuild_resolve_merge_base_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/merge-base.sh"
+# Its finding types (_IRC_TYPES) and intake's shared views are reply.sh's.
+# shellcheck source=reply.sh
+source "${BASH_SOURCE[0]%/*}/reply.sh"
 
 _IRC_SAY='{"already-true": "is already true today", "contradicts-adr": "contradicts an ADR", "gone": "is about something that no longer exists"}'
 
