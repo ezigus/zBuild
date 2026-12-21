@@ -91,15 +91,12 @@ zb_timeout_run() {
     done
     # Not every `timeout` signals more than its child (Ubuntu 26.04's does
     # not): what is left gets TERM first, so a shell in it can stop what it
-    # started in groups of its own; then, at most 2 s on, KILL. After a signal
-    # the TERM is sent again each step: one that came while the command was
-    # still being started reached it before its own handlers.
+    # started in groups of its own; then, at most 2 s on, KILL.
     if kill -TERM -- "-$_ztr_pg" 2>/dev/null; then
         local _ztr_i
         for (( _ztr_i = 0; _ztr_i < 40; _ztr_i++ )); do
             kill -0 -- "-$_ztr_pg" 2>/dev/null || break
             sleep 0.05
-            [[ -z "$_ztr_sig" ]] || kill -TERM -- "-$_ztr_pg" 2>/dev/null || true
         done
     fi
     kill -KILL -- "-$_ztr_pg" 2>/dev/null || true
