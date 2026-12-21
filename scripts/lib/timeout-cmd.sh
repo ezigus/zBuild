@@ -67,7 +67,7 @@ _acceptance_timeout_prefix() {
 # A TERM/INT while it waits stops the group (TERM, then KILL), then reaches the shell as it would have (ADR-078 §5).
 zb_timeout_run() {
     local -n _ztr_t="$1"; shift
-    local _ztr_pg _ztr_rc=0 _ztr_m="" _ztr_sig="" _ztr_term _ztr_int
+    local _ztr_pg="" _ztr_rc=0 _ztr_m="" _ztr_sig="" _ztr_term _ztr_int
     [[ $- == *m* ]] && _ztr_m=1
     # ${ ...; } (Bash 5.3) reads them in this shell: no process.
     _ztr_term=${ trap -p TERM; }; _ztr_int=${ trap -p INT; }
@@ -77,13 +77,20 @@ zb_timeout_run() {
         [[ "$_ztr_term" == "trap -- '' SIGTERM" ]] || _ztr_term=""
         [[ "$_ztr_int" == "trap -- '' SIGINT" ]] || _ztr_int=""
     fi
-    [[ "$_ztr_term" == "trap -- '' SIGTERM" ]] || trap '_ztr_sig=TERM' TERM
-    [[ "$_ztr_int" == "trap -- '' SIGINT" ]] || trap '_ztr_sig=INT' INT
+    # The handler stops the group itself: a signal that lands before the wait
+    # never waits on the command (the loop below checks the flag first).
+    [[ "$_ztr_term" == "trap -- '' SIGTERM" ]] || trap '_ztr_sig=TERM; [[ -z "$_ztr_pg" ]] || kill -TERM -- "-$_ztr_pg" 2>/dev/null' TERM
+    [[ "$_ztr_int" == "trap -- '' SIGINT" ]] || trap '_ztr_sig=INT; [[ -z "$_ztr_pg" ]] || kill -TERM -- "-$_ztr_pg" 2>/dev/null' INT
     set -m
     ( eval "${_ztr_term:-trap - TERM}"; eval "${_ztr_int:-trap - INT}"; exec ${_ztr_t[@]+"${_ztr_t[@]}"} "$@" ) &
     _ztr_pg=$!
     [[ -n "$_ztr_m" ]] || set +m
+    if [[ -n "${_ZB_TEST_HOLD_BEFORE_WAIT:-}" ]]; then   # tests only: hold before the wait
+        : > "$_ZB_TEST_HOLD_BEFORE_WAIT.at"; local _ztr_h=0
+        while [[ ! -e "$_ZB_TEST_HOLD_BEFORE_WAIT" ]] && (( _ztr_h++ < 400 )); do sleep 0.05; done
+    fi
     while :; do
+        [[ -z "$_ztr_sig" ]] || break
         _ztr_rc=0; wait "$_ztr_pg" || _ztr_rc=$?
         [[ -n "$_ztr_sig" ]] || (( _ztr_rc <= 128 )) || ! kill -0 "$_ztr_pg" 2>/dev/null || continue
         break
