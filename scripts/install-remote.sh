@@ -14,7 +14,7 @@ die()   { error "$*"; exit 1; }
 if (( ${BASH_VERSINFO[0]:-0} < 5 || ( ${BASH_VERSINFO[0]:-0} == 5 && ${BASH_VERSINFO[1]:-0} < 3 ) )); then
     die "zBuild requires Bash 5.3+. You have ${BASH_VERSION:-unknown}.
   macOS: brew install bash
-  Linux: sudo apt install bash"
+  Linux: sudo apt install bash (5.3 needs Ubuntu 26.04 or later; elsewhere build it from https://ftp.gnu.org/gnu/bash/)"
 fi
 
 # What the download needs; the software zbuild needs is checked from its own

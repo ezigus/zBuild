@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/run-tests-bash-floor-test.sh
-# Tests: Bash 5 floor is enforced at test harness entry points (issue-1693-ci).
+# Tests: the Bash 5.3 floor is enforced at test harness entry points (issue-1693-ci).
 #
 # SPEC-1 CHANGE  tests/run-all.sh sources compat.sh before test-harness.sh
 #                (fails at merge-base: run-all.sh did not source compat.sh)
@@ -16,7 +16,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "Bash 5 floor enforcement in test harness (issue-1693-ci)"
+print_test_header "Bash 5.3 floor enforcement in test harness (issue-1693-ci)"
 setup_test_env "run-tests-bash-floor"
 
 RUN_ALL="$REPO_ROOT/tests/run-all.sh"

@@ -14,7 +14,7 @@ _ZBUILD_HELPERS_LOADED=1
 # it instead of starting one more to read it (ADR-065 §5, round 9).
 _ZB_UMASK="$(umask)"
 
-# Source compat first (Bash 5 check, platform detection)
+# Source compat first (Bash 5.3 check, platform detection)
 _ZBUILD_SCRIPT_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
 # shellcheck source=./compat.sh
 source "$_ZBUILD_SCRIPT_DIR/compat.sh"

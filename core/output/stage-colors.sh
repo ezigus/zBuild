@@ -8,7 +8,7 @@
 # colors via the helpers (info/success/warn/error) which already carry the
 # correct palette; stages don't need direct access to the per-stage registry.
 #
-# Bash 5+ assoc-array (zBuild already enforces Bash 5 via scripts/lib/compat.sh).
+# Bash 5+ assoc-array (zBuild already enforces Bash 5.3 via scripts/lib/compat.sh).
 # Source-once guard prevents re-declaration when this file is included from
 # both stage-io.sh AND runner.sh in the same process.
 #

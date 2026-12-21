@@ -113,7 +113,7 @@ PATH="$_old_path"
 
 # ─── [SPEC-4] CHANGE: doctor.sh bash-4 no longer warns; below-5 is a FAIL ────
 # The old _check_bash_version had `elif (( major == 4 )); then _doc_warn "..."`
-# which was misleading now that the Bash 5 floor is enforced structurally.
+# which was misleading now that the Bash 5.3 floor is enforced structurally.
 # After this change, any sub-5 version maps to _doc_fail; the warn branch is gone.
 # Fails at merge-base (where the "functional but 5 recommended" warn exists).
 _DOCTOR_SRC="$REPO_ROOT/scripts/lib/doctor.sh"
