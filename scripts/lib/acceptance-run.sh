@@ -27,7 +27,7 @@ fi
 # quoted multi-word argument (e.g. python3 -c 'import sys') is NOT supported —
 # honoring shell quoting would require eval, reintroducing the injection risk
 # this array-exec design avoids. ZBUILD_ACCEPTANCE_RUN_CMD is operator-declared
-# config (same trust model as ZBUILD_TEST_CMD_TARGETED), not untrusted input.
+# config, not untrusted input.
 _acceptance_build_run_cmd() {
     local template="$1" testfile="$2"
     [[ "$template" != *'{files}'* ]] && return 1

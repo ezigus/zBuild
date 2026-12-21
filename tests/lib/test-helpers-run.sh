@@ -28,6 +28,7 @@ skip_unless_platform() {
         Linux)  current="linux" ;;
     esac
     [[ "$current" == "$required" ]] && return 0
+    _zb_result_line skipped "requires '$required', running on '$current'"
     SKIP=$((SKIP + 1))
     echo -e "  ${YELLOW}SKIP${RESET}: requires '$required', running on '$current'" >&2
     print_test_results
@@ -43,6 +44,7 @@ skip_on_platform() {
         Linux)  current="linux" ;;
     esac
     [[ "$current" != "$excluded" ]] && return 0
+    _zb_result_line skipped "excluded on '$excluded'"
     SKIP=$((SKIP + 1))
     echo -e "  ${YELLOW}SKIP${RESET}: excluded on '$excluded'" >&2
     print_test_results
@@ -57,6 +59,7 @@ skip_on_platform() {
 skip_unless_capable() {
     local label="$1"; shift
     "$@" >/dev/null 2>&1 && return 0
+    _zb_result_line skipped "$label"
     SKIP=$((SKIP + 1))
     echo -e "  ${YELLOW}SKIP${RESET}: $label" >&2
     print_test_results

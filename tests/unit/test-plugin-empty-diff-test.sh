@@ -51,16 +51,15 @@ STDERR_LOG="$TEST_TEMP_DIR/run.stderr"
 
 # Distinctive marker so we can prove the test command actually executed.
 MARKER="ZBUILD_625_MARKER_$RANDOM"
-TEST_CMD="printf '%s\\n%s\\n' '$MARKER' 'Tests:       0 failed, 3 passed, 3 total'; exit 0"
+zb_test_repo_commands "$REPO_FIXTURE" "printf '%s\\n' '$MARKER'; exit 0"
 
-_test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$OUT_JSON" "$TEST_CMD" \
+_test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$OUT_JSON" \
     >/dev/null 2>"$STDERR_LOG" || true
 
 assert_file_exists "empty-diff: test-output.json written" "$OUT_JSON"
 
-# Verdict must NOT be diff_apply_failed — should be pass (or at minimum a
-# verdict produced by parsing the test command output, not the apply-error
-# path).
+# Verdict must NOT be diff_apply_failed — should be pass (the verdict the
+# result lines give, not the apply-error path).
 APPLY_REASON="$(jq -r '.reason // empty' "$OUT_JSON" 2>/dev/null)"
 if [[ "$APPLY_REASON" == "diff_apply_failed" ]]; then
     assert_fail "empty-diff: skips apply-check (no diff_apply_failed)" \
@@ -78,7 +77,7 @@ else
         "marker '$MARKER' missing from .data.test_output: $TEST_OUT"
 fi
 
-# exit_code numeric + verdict=pass (3 passed, 0 failed → pass per parser).
+# exit_code numeric + verdict=pass (one passed result line, none failed).
 EC="$(jq -r '.data.exit_code' "$OUT_JSON" 2>/dev/null)"
 if [[ "$EC" =~ ^[0-9]+$ ]]; then
     assert_pass "empty-diff: .data.exit_code is numeric ($EC)"
@@ -93,8 +92,8 @@ assert_eq "empty-diff: verdict=pass" "pass" \
 print_test_section "2. zero-byte diff.patch + failing tests → rc captured"
 
 OUT_FAIL_JSON="$ARTIFACT_DIR/results-empty-fail.json"
-FAIL_CMD="printf '%s\\n' 'Tests:       2 failed, 1 passed, 3 total'; exit 1"
-_test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$OUT_FAIL_JSON" "$FAIL_CMD" \
+zb_test_repo_commands "$REPO_FIXTURE" "exit 1" $'passed\tt/a-test.sh\tone\nfailed\tt/a-test.sh\ttwo\nfailed\tt/a-test.sh\tthree'
+_test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$OUT_FAIL_JSON" \
     >/dev/null 2>&1 || true
 
 assert_eq "empty-diff fail: verdict=fail" "fail" \

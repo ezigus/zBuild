@@ -118,6 +118,14 @@ else
     assert_fail "T7: dry-run must not delete" "deleted $dry_fixture"
 fi
 
+# T8: the runner's results store (ADR-078 §3) is one folder per tree it ran in,
+# so an old one is swept like any other temp folder.
+source "$REPO_ROOT/scripts/lib/test-results-store.sh"
+_store="$( (cd "$SYNTH_TMP" && TMPDIR="$SYNTH_TMP" zb_test_results_store_v s && printf '%s' "$s") )"
+mkdir -p "$_store"; local_backdate "$_store"
+TMPDIR="$SYNTH_TMP" _cleanup_apply_tmpdir_plan "$(TMPDIR="$SYNTH_TMP" _cleanup_scan_zbuild_tmpdirs 24 2>/dev/null || true)" "false"
+assert_eq "[T8] an old results store is swept" "no" "$([[ -d "$_store" ]] && echo yes || echo no)"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

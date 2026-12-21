@@ -155,7 +155,8 @@ touch \"\${ZBUILD_CACHE_DIR:-$PARENT_CACHE}/marker\"
 echo suite-ok"
 
 set +e
-_test_run_inner "$F_PATCH" "$F_FIXTURE" "$F_OUT" "$SUITE_CMD" >/dev/null 2>&1
+zb_test_repo_commands "$F_FIXTURE" "$SUITE_CMD"
+_test_run_inner "$F_PATCH" "$F_FIXTURE" "$F_OUT" >/dev/null 2>&1
 set +e  # keep off — grep below may return 1 on no-match
 
 # ─── SPEC-5: ZBUILD_COST_LEDGER exported under fence in suite env ─────────────

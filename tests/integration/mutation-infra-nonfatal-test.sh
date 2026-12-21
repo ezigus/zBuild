@@ -23,8 +23,6 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../scripts/lib/framework-result.sh
 source "$REPO_ROOT/scripts/lib/framework-result.sh"
-# shellcheck source=../../plugins/tool/test/lib/parse.sh
-source "$REPO_ROOT/plugins/tool/test/lib/parse.sh"
 
 print_test_header "scripts/run-mutation.sh — infra outcomes are non-fatal (#1184)"
 
@@ -135,15 +133,8 @@ else
     assert_fail "infra outcome does not emit a FAIL score row" "$raw"
 fi
 
-# ─── Test 2: the shared parse roll-up does NOT yield test verdict=fail ───────
-print_test_section "2. shared parse of the output → verdict pass (not fail)"
-# _test_parse_summary is what the test plugin uses to derive the verdict that
-# lands in test-output.json. rc 0 + a clean `mutation: 1/1 passed` line (infra
-# excluded) must yield verdict=pass.
-summary_line="$(_test_parse_summary "$raw" "$rc")"
-verdict="${summary_line%%|*}"
-assert_eq "infra-inclusive output rolls up to verdict=pass" "pass" "$verdict"
-
+# ─── Test 2: the mutation score excludes infra ──────────────────────────────
+print_test_section "2. the mutation score excludes infra"
 # framework_parse_mutation must record a clean measured score (infra excluded),
 # so the downstream mutation-gate reads 1/1 — never a below-floor infra count.
 mut_block="$(framework_parse_mutation "$raw")"
@@ -168,8 +159,6 @@ all_raw="$(cat "$ALL_OUT")"
 assert_eq "all-infra run exits 0" "0" "$all_rc"
 assert_contains "all-infra score is 0/0 (nothing genuine to score)" \
     "$all_raw" "mutation: 0/0 passed"
-all_summary="$(_test_parse_summary "$all_raw" "$all_rc")"
-assert_eq "all-infra output rolls up to verdict=pass" "pass" "${all_summary%%|*}"
 
 cleanup_test_env
 print_test_results

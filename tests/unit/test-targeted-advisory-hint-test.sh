@@ -16,8 +16,9 @@
 #           that does not resolve is DROPPED (never run -> never a phantom fail).
 #           If every hint is dead the target list is empty -> full regression.
 #   (Fix C) WRITE: paths are stored durable + repo-relative even when the staging
-#           dir is reached through a symlink (both logical + physical prefixes
-#           are stripped), so a VALID hint survives across iterations.
+#           dir is reached through a symlink: the red set holds the result
+#           lines' files, which name each file from the repository root
+#           (ADR-078 §2), so a VALID hint survives across iterations.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -83,9 +84,8 @@ assert_eq "1c: mixed hint list keeps only the tree-resolving path" \
 print_test_section "2. durable relative red-set write under symlinked staging dir (Fix C)"
 
 # Force the exact macOS failure class: mktemp's staging dir is reached through a
-# symlink, so a full run whose FAIL lines carry the PHYSICAL path differs from
-# the logical $tmp string. A write that only strips the logical prefix would
-# store an absolute path (the T5 bug); the fix strips the physical prefix too.
+# symlink. The run prints the PHYSICAL staging path; the red set must hold the
+# result line's repo-relative file, never a path from the run's output (the T5 bug).
 mkdir -p "$TEST_TEMP_DIR/realtmp"
 ln -s "$TEST_TEMP_DIR/realtmp" "$TEST_TEMP_DIR/linktmp"
 
@@ -100,19 +100,14 @@ ART2="$TEST_TEMP_DIR/art2"; mkdir -p "$ART2"
 DIFF2="$ART2/diff.patch"; : > "$DIFF2"
 OUT2="$ART2/test-output.json"
 
-# Runner emits a FAIL line whose path is the PHYSICAL staging path (pwd -P),
-# mirroring how a real runner globs its tests dir off a resolved cwd.
-RUNNER2="$TEST_TEMP_DIR/runner2.sh"
-cat > "$RUNNER2" <<'RUN'
-printf 'unit: FAIL %s/tests/unit/b.sh\n' "$(pwd -P)"
-printf 'unit: 0/1 passed\n'
-exit 1
-RUN
+# The run prints the PHYSICAL staging path (pwd -P), as a runner globbing its
+# tests dir off a resolved cwd would; its result line names the file from the root.
+zb_test_repo_commands "$REPO2" "printf 'unit: FAIL %s/tests/unit/b.sh\\n' \"\$(pwd -P)\"; exit 1" $'failed\ttests/unit/b.sh\tb fails'
 
 (
     export TMPDIR="$TEST_TEMP_DIR/linktmp"
     unset ZBUILD_TEST_RED_SET ZBUILD_TEST_CHANGED_FILES
-    _test_run_inner "$DIFF2" "$REPO2" "$OUT2" "bash $RUNNER2" >/dev/null 2>&1 || true
+    _test_run_inner "$DIFF2" "$REPO2" "$OUT2" >/dev/null 2>&1 || true
 )
 
 RSW="$ART2/test-red-set.json"
@@ -139,18 +134,13 @@ OUT3="$ART3/test-output.json"
 RS3="$TEST_TEMP_DIR/red-dead.json"
 _mk_red_set "$RS3" "/tmp/zbuild-test-stage.DESTROYED/tests/unit/ok-test.sh"
 
-# Runner: no args -> full pass; any args -> also pass but records it ran targeted.
-RUNNER3="$TEST_TEMP_DIR/runner3.sh"
-cat > "$RUNNER3" <<'RUN'
-printf 'unit: 1/1 passed\n'
-exit 0
-RUN
+# The repository's commands: run and run_some both pass (ADR-078 §1).
+zb_test_repo_commands "$REPO3" "exit 0" $'passed\ttests/unit/ok-test.sh\tok'
 
 (
     unset ZBUILD_TEST_CHANGED_FILES
     export ZBUILD_TEST_RED_SET="$RS3"
-    export ZBUILD_TEST_CMD_TARGETED="bash $RUNNER3 {files}"
-    _test_run_inner "$DIFF3" "$REPO3" "$OUT3" "bash $RUNNER3" >/dev/null 2>&1 || true
+    _test_run_inner "$DIFF3" "$REPO3" "$OUT3" >/dev/null 2>&1 || true
 )
 
 run_mode3="$(jq -r '.data.run_mode // "?"' "$OUT3" 2>/dev/null)"

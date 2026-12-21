@@ -1,0 +1,7 @@
+# How zBuild builds, runs and reads its own tests (ADR-078): zBuild is one
+# repository among others.
+test:
+  build: ""
+  run: bash tests/run-all.sh
+  run_some: bash scripts/run-tests.sh --files {files}
+  results: bash scripts/test-results.sh

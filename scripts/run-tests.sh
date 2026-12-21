@@ -89,7 +89,7 @@ if [[ "${1:-}" == "--files" ]]; then
   # 286-file targeted rerun ran one after another for 39 minutes on #1841.
   # Serial-pinned files run first, alone; the rest fan out to JOBS slots.
   # Results are reported in ARGUMENT order after every job returns, so the
-  # `unit: FAIL <f>` / `unit: P/T passed` grammar plugins/tool/test/lib/parse.sh
+  # `unit: FAIL <f>` / `unit: P/T passed` grammar scripts/lib/test-output-read.sh
   # reads is byte-identical to the serial run. ZBUILD_TEST_PARALLEL_JOBS=0 is
   # the serial escape hatch, as in run_tier.
   if [[ -z "${ZBUILD_TEST_PARALLEL_JOBS+x}" ]]; then
@@ -101,8 +101,8 @@ if [[ "${1:-}" == "--files" ]]; then
   _tf_job_dir="$(mktemp -d -t zbuild-files-par.XXXXXX)"
   # shellcheck disable=SC2064  # expand now: the dir is fixed for this run
   trap "rm -rf '$_tf_job_dir'; _rt_memo_cleanup" EXIT
-  # Slots are assigned in ARGUMENT order up front, so the aggregation loop
-  # below reports in that order whatever order the files actually ran in.
+  export ZBUILD_RUN_TESTS_ACTIVE=1 TMPDIR="$_tf_job_dir/tmp"; mkdir -p "$TMPDIR"  # as under a tier (ADR-078 §3)
+  # Slots go in ARGUMENT order up front, so results report in that order.
   _tf_slot=0; _tf_inflight=0
   _tf_serial=(); _tf_parallel=()
   for _tf in "$@"; do
@@ -161,7 +161,7 @@ if [[ "${1:-}" == "--files" ]]; then
     fi
   done
   wait 2>/dev/null || true
-  for _tf_i in $(seq 1 "$_tf_slot"); do
+  for (( _tf_i = 1; _tf_i <= _tf_slot; _tf_i++ )); do
     _tf_rc="$(cat "$_tf_job_dir/$_tf_i.rc" 2>/dev/null || printf '1')"
     _tf="$(cat "$_tf_job_dir/$_tf_i.file" 2>/dev/null || printf 'unknown')"
     if [[ "$_tf_rc" -eq 0 ]]; then
@@ -175,7 +175,8 @@ if [[ "${1:-}" == "--files" ]]; then
   # Skips are 0 here, not counted: this path never arms ZBUILD_TEST_SKIP_LOG, so a
   # skipped file is invisible to it. Rendering still goes through the one helper.
   echo "unit: $_tf_passed/$_tf_total passed$(_rt_build_note 0 "$_tf_timedout")"
-  [[ $_tf_failed -eq 0 ]] && exit 0 || exit 1
+  _rt_files_checks "$@" || _tf_failed=$((_tf_failed + 1))
+  _rt_run_ended; [[ $_tf_failed -eq 0 ]] && exit 0 || exit 1
 fi
 
 # #983 re-entrancy guard: refuse a nested REAL-tier run (no fixture override)
@@ -243,13 +244,13 @@ source "$SCRIPT_DIR/run-tests-tiers.sh"
 
 case "$tier" in
   unit|integration|e2e|golden)
-    run_tier "$tier"
+    _rt_rc=0; run_tier "$tier" || _rt_rc=$?; _rt_run_ended "$_rt_rc"
     ;;
   mutation)
-    bash "$SCRIPT_DIR/run-mutation.sh"
+    _rt_rc=0; _rt_run_mutation || _rt_rc=$?; _rt_run_ended "$_rt_rc"
     ;;
   lint)
-    run_lint_tier
+    _rt_rc=0; run_lint_tier || _rt_rc=$?; _rt_run_ended "$_rt_rc"
     ;;
   all)
     overall_rc=0
@@ -375,7 +376,7 @@ case "$tier" in
         [[ "${_ZBUILD_TEST_ABORT_TIER:-}" == "mutation" ]] && exit 137
         export TMPDIR="$buf_dir/tmp-mutation"; mkdir -p "$TMPDIR"
         export ZBUILD_MUTATION_PARALLEL_JOBS=$_mjobs
-        if bash "$SCRIPT_DIR/run-mutation.sh"; then rc=0; else rc=$?; fi
+        if _rt_run_mutation; then rc=0; else rc=$?; fi
         echo "mutation $rc" >> "$rc_file"
       ) > "$buf_dir/mutation.out" 2> "$buf_dir/mutation.err" &
       # #1129 Change C: lint as a concurrent suite tier (ADR-012). Cheap (shellcheck)
@@ -454,7 +455,7 @@ case "$tier" in
           if run_tier "$t"; then rc=0; else rc=$?; fi
           echo "$t $rc" >> "$rc_file"
         done
-        if bash "$SCRIPT_DIR/run-mutation.sh"; then rc=0; else rc=$?; fi
+        if _rt_run_mutation; then rc=0; else rc=$?; fi
         echo "mutation $rc" >> "$rc_file"
         # #1129 Change C: lint tier (ADR-012), last in canonical order.
         if run_lint_tier; then rc=0; else rc=$?; fi
@@ -486,11 +487,11 @@ case "$tier" in
     # of it (#1662) — a green `total:` anywhere in the stream is exactly what people
     # grep for. One line per aborted tier, naming the tier and why.
     if [[ "${#_rt_abort_lines[@]}" -gt 0 ]]; then
-      printf '%s\n' "${_rt_abort_lines[@]}"
+      _rt_print_aborts
       exit 1
     fi
     echo "total: $total_passed/$total_count passed$(_rt_build_note "${total_skipped:-0}" "${total_timedout:-0}")"
-    exit $overall_rc
+    _rt_run_ended; exit $overall_rc
     ;;
   *)
     echo "Usage: $0 --tier {unit,integration,e2e,golden,mutation,lint,all}" >&2

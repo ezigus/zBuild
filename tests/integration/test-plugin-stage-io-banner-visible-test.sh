@@ -68,17 +68,19 @@ print_test_section "1. capture_stage_io banner from test subshell is visible in 
 OUT_JSON="$ARTIFACT_DIR/test-output.json"
 
 # Build a test_cmd that:
-#   1. Stubs `template_stage_io_dests` so stage-io emits to stdout.
-#   2. Sources stage-io.sh inside the subshell.
+#   1. Sources stage-io.sh in the run's own fresh process (ADR-078: a declared
+#      command, not an eval inheriting the engine's functions).
+#   2. Stubs `template_stage_io_dests` after it, so stage-io emits to stdout.
 #   3. Invokes capture_stage_io so a banner is emitted.
 #   4. Echoes a marker so we can confirm the test_cmd ran.
 # After the fix, the subshell has fd 3 closed → stage-io falls back to fd 2,
 # `2>&1` captures the banner, and `end stage-io:` appears in raw_output.
 # Use a unique stage name to avoid colliding with the plugin's own
 # `--stage test` banner.
-BANNER_CMD='set +e; template_stage_io_dests() { printf "stdout\n"; }; export -f template_stage_io_dests; source "'"$REPO_ROOT"'/core/output/stage-io.sh"; capture_stage_io --stage fdcheck --kind computed --input in --output out >/dev/null || true; echo "MARKER_DONE"; exit 0'
+BANNER_CMD='set +e; source "'"$REPO_ROOT"'/core/output/stage-io.sh"; template_stage_io_dests() { printf "stdout\n"; }; capture_stage_io --stage fdcheck --kind computed --input in --output out >/dev/null || true; echo "MARKER_DONE"; exit 0'
 
-_test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$OUT_JSON" "$BANNER_CMD" \
+zb_test_repo_commands "$REPO_FIXTURE" "$BANNER_CMD"
+_test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$OUT_JSON" \
     >"$TEST_TEMP_DIR/out" 2>"$TEST_TEMP_DIR/err" || true
 
 assert_file_exists "test-output.json written" "$OUT_JSON"

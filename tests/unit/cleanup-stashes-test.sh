@@ -210,6 +210,7 @@ _prod_files="$(find "$REPO_ROOT/core" "$REPO_ROOT/scripts" "$REPO_ROOT/plugins" 
 # below — so an exemption cannot outlive the thing it exempts.
 declare -A _INDIRECT_PRODUCERS=(
     ["zb-test."]="tests/lib/test-helpers.sh:local test_name=\"\${1:-zb-test}\""
+    ["zbuild-test-results"]="scripts/lib/test-results-store.sh:/zbuild-test-results\${PWD//"
 )
 _orphans=""
 _stale_exempt=""

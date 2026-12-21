@@ -28,14 +28,8 @@ print_test_header "an emit from a signal trap does not wait on its own lock (#24
 setup_test_env "eb-trap-reentry"
 
 REAL_FLOCK="$(command -v flock 2>/dev/null || true)"
-if [[ -z "$REAL_FLOCK" ]]; then
-    # No flock: the bus writes without a lock, and there is nothing to wait on.
-    SKIP=$((SKIP + 1))
-    echo "  SKIP: no flock on this host" >&2
-    cleanup_test_env
-    print_test_results
-    exit 0
-fi
+# No flock: the bus writes without a lock, and there is nothing to wait on.
+skip_unless_capable "no flock on this host" test -n "$REAL_FLOCK"
 
 STUB="$TEST_TEMP_DIR/stub"; mkdir -p "$STUB"
 CALLS="$TEST_TEMP_DIR/flock-calls"

@@ -57,38 +57,9 @@ _json_key() {
 # test runs the suite on the repo; it needs nothing from the stage that made
 # the change, so with no patch it runs and reports what the suite said.
 # ═══════════════════════════════════════════════════════════════════════════════
-# ─── T13: _test_extract_failing_files — correct paths from FAIL lines ─────────
-print_test_section "T13. _test_extract_failing_files extracts FAIL paths"
-
-FAIL_OUTPUT_T13="$(cat <<'EOF'
-unit: FAIL /repo/tests/unit/foo-test.sh
-+ some extra context line
-unit: 108/126 passed
-integration: FAIL /repo/tests/integration/bar-test.sh
-integration: 75/77 passed
-e2e: 7/7 passed
-golden: 1/1 passed
-EOF
-)"
-
-_extracted_t13="$(_test_extract_failing_files "$FAIL_OUTPUT_T13")"
-assert_contains "T13: foo-test.sh present" "$_extracted_t13" "foo-test.sh"
-assert_contains "T13: bar-test.sh present" "$_extracted_t13" "bar-test.sh"
-_t13_count="$(printf '%s\n' "$_extracted_t13" | grep -c '.' || true)"
-assert_eq "T13: exactly 2 paths extracted" "2" "$_t13_count"
-
-# ─── T13b: _test_extract_failing_files — empty when no failures ───────────────
-print_test_section "T13b. _test_extract_failing_files returns empty on all-pass"
-
-PASS_OUTPUT_T13B="$(cat <<'EOF'
-unit: 10/10 passed
-integration: 5/5 passed
-e2e: 2/2 passed
-EOF
-)"
-
-_extracted_t13b="$(_test_extract_failing_files "$PASS_OUTPUT_T13B")"
-assert_eq "T13b: empty output when no FAIL lines" "" "$_extracted_t13b"
+# (T13/T13b and T15 read the run's output for failing files and rendered a
+#  {files} template; the red set is now the result lines' files — test-output-
+#  reader-test.sh TR3 — and run_some renders {files}, repo-tests-config-test.sh.)
 
 # ─── T14: _test_compute_target_files — unions red-set + affected ──────────────
 print_test_section "T14. _test_compute_target_files: red-set ∪ path-matched ∪ plugin-local ∪ the design's tagged tests (#2121, #2508)"
@@ -145,18 +116,6 @@ _target_t14b="$(ZBUILD_TEST_RED_SET="$RED_SET_T14B" \
 assert_eq "T14b: unresolvable red-set hint dropped (advisory, not a target)" \
     "" "$_target_t14b"
 
-print_test_section "T15. _test_build_targeted_cmd renders the {files} template"
-
-_files_t15="$(printf '%s\n' "tests/unit/foo-test.sh" "tests/unit/bar-test.sh")"
-_cmd_t15="$(_test_build_targeted_cmd 'bash scripts/run-tests.sh --files {files}' "$_files_t15")"
-assert_contains "T15: {files} replaced with the quoted file list" \
-    "$_cmd_t15" "--files 'tests/unit/foo-test.sh' 'tests/unit/bar-test.sh'"
-assert_contains "T15: cmd references bar-test.sh" "$_cmd_t15" "bar-test.sh"
-
-# Empty template OR empty file list → empty string (caller falls back to full).
-assert_eq "T15: empty template returns empty" "" "$(_test_build_targeted_cmd "" "$_files_t15")"
-assert_eq "T15: empty file list returns empty" "" "$(_test_build_targeted_cmd 'x {files}' "")"
-
 # ─── T16: a targeted PASS is confirmed by the full suite in the same invocation ─
 print_test_section "T16 [#2144]. targeted pass → full command runs → run_mode=targeted+full"
 
@@ -181,6 +140,21 @@ git -C "$REPO_T16" add .
 git -C "$REPO_T16" -c user.name="zbuild-test" -c user.email="test@zbuild" \
     commit -m "add test" -q
 
+# The repository's commands (ADR-078 §1): run_some runs the files given and
+# leaves one result line per file; run marks that it ran, then runs every file.
+FULL_MARK_T16="$TEST_TEMP_DIR/full-ran"
+cat > "$REPO_T16/some.sh" <<'SOME_EOF'
+: > .res
+for f in "$@"; do
+    if bash "$f" >/dev/null 2>&1; then printf 'passed\t%s\t%s\n' "$f" "$f"; else printf 'failed\t%s\t%s\n' "$f" "$f"; fi >> .res
+done
+SOME_EOF
+printf 'touch %q; bash some.sh tests/unit/*.sh\n' "$FULL_MARK_T16" > "$REPO_T16/full.sh"
+mkdir -p "$REPO_T16/.zbuild"
+printf 'test:\n  build: ""\n  run: bash full.sh\n  run_some: bash some.sh {files}\n  results: cat .res\n' > "$REPO_T16/.zbuild/config.yaml"
+git -C "$REPO_T16" add -A
+git -C "$REPO_T16" -c user.name="zbuild-test" -c user.email="test@zbuild" commit -qm "test commands"
+
 RED_SET_T16="$TEST_TEMP_DIR/red-set-t16.json"
 printf '["tests/unit/targeted-test.sh"]\n' > "$RED_SET_T16"
 
@@ -192,13 +166,9 @@ printf '' > "$PATCH_T16"
 # used to hold a targeted pass for a whole extra iteration (test-author +
 # spec-correspondence + build) and read the run mode out of this artifact,
 # which leaked into a cycle that has no test member (run 35412141973).
-FULL_MARK_T16="$TEST_TEMP_DIR/full-ran-t16"
-FULL_CMD_T16="printf 'unit: FAIL tests/unit/other-test.sh\\nunit: 1/2 passed\\n'; touch '$FULL_MARK_T16'; exit 1"
-
 set +e
 ZBUILD_TEST_RED_SET="$RED_SET_T16" \
-    ZBUILD_TEST_CMD_TARGETED='bash {files}' \
-    _test_run_inner "$PATCH_T16" "$REPO_T16" "$OUT_JSON_T16" "$FULL_CMD_T16"
+    _test_run_inner "$PATCH_T16" "$REPO_T16" "$OUT_JSON_T16"
 rc_t16=$?
 set -e
 
@@ -211,11 +181,11 @@ assert_file_exists "T16 [#2144]: the full command ran after the targeted pass" "
 assert_eq "T16 [#2144]: the verdict is the FULL run's (it failed)" \
     "fail" "$(_json_key "$OUT_JSON_T16" '.outcome')"
 assert_eq "T16 [#2144]: test_cmd records the full command" \
-    "$FULL_CMD_T16" "$(_json_key "$OUT_JSON_T16" '.data.test_cmd')"
+    "bash full.sh" "$(_json_key "$OUT_JSON_T16" '.data.test_cmd')"
 assert_eq "T16 [#2144]: the targeted result is kept in data.targeted" \
     "pass" "$(_json_key "$OUT_JSON_T16" '.data.targeted.verdict')"
 assert_eq "T16 [#2144]: data.targeted names the targeted command" \
-    "bash 'tests/unit/targeted-test.sh'" "$(_json_key "$OUT_JSON_T16" '.data.targeted.test_cmd')"
+    "bash some.sh {files}" "$(_json_key "$OUT_JSON_T16" '.data.targeted.test_cmd')"
 assert_eq "T16 [#2144]: the red-set comes from the FULL run" \
     "tests/unit/other-test.sh" "$(jq -r '.[0]' "$(dirname "$OUT_JSON_T16")/test-red-set.json" 2>/dev/null)"
 assert_eq "T16 [#2144]: test.targeted.confirming emitted once" \
@@ -228,7 +198,8 @@ assert_eq "T16 [#2144]: a confirmed run is authoritative for the tree (tree_sha 
 print_test_section "T17 [#2144]. a red targeted subset stays run_mode=targeted; the full command does not run"
 
 OUT_JSON_T17="$ARTIFACT_DIR/test-results-t17.json"
-FULL_MARK_T17="$TEST_TEMP_DIR/full-ran-t17"
+# T16's marker is moved aside (kept), so a marker now is T17's own.
+FULL_MARK_T17="$FULL_MARK_T16"; [[ ! -e "$FULL_MARK_T16" ]] || mv "$FULL_MARK_T16" "$FULL_MARK_T16.t16"
 cat > "$REPO_T16/tests/unit/targeted-test.sh" <<'TARGETED_EOF'
 #!/usr/bin/env bash
 printf 'unit: FAIL tests/unit/targeted-test.sh\nunit: 0/1 passed\n'
@@ -239,9 +210,7 @@ git -C "$REPO_T16" -c user.name="zbuild-test" -c user.email="test@zbuild" \
 
 set +e
 ZBUILD_TEST_RED_SET="$RED_SET_T16" \
-    ZBUILD_TEST_CMD_TARGETED='bash {files}' \
-    _test_run_inner "$PATCH_T16" "$REPO_T16" "$OUT_JSON_T17" \
-        "printf 'unit: 1/1 passed\\n'; touch '$FULL_MARK_T17'"
+    _test_run_inner "$PATCH_T16" "$REPO_T16" "$OUT_JSON_T17"
 rc_t17=$?
 set -e
 
@@ -264,6 +233,7 @@ cat > "$REPO_T16/tests/unit/targeted-test.sh" <<'TARGETED_EOF'
 printf 'unit: 1/1 passed\n'
 exit 0
 TARGETED_EOF
+printf '#!/usr/bin/env bash\nexit 0\n' > "$REPO_T16/tests/unit/other-test.sh"
 git -C "$REPO_T16" -c user.name="zbuild-test" -c user.email="test@zbuild" \
     commit -qam "targeted green again"
 
@@ -276,7 +246,7 @@ OUT_JSON_T18="$ARTIFACT_DIR/test-results-t18.json"
 STALE_RED_T18="$(dirname "$OUT_JSON_T18")/test-red-set.json"
 printf '["tests/unit/already-fixed-test.sh"]\n' > "$STALE_RED_T18"
 set +e
-_test_run_inner "$PATCH_T16" "$REPO_T16" "$OUT_JSON_T18" $'printf \'unit: 1/1 passed\\n\''
+_test_run_inner "$PATCH_T16" "$REPO_T16" "$OUT_JSON_T18"
 set -e
 assert_file_not_exists "T18: stale red-set removed after a no-failure run" "$STALE_RED_T18"
 
@@ -294,8 +264,9 @@ assert_file_not_exists "T18: stale red-set removed after a no-failure run" "$STA
 # ─── The results the v2-contract section reads, made as sections 2–4 of
 # test-test.sh make them (this file was split from it, ADR-065) ───────────────
 OUT_JSON_2B="$ARTIFACT_DIR/test-results-2b.json"
+zb_test_repo_commands "$TEST_TEMP_DIR/repo" true ""   # a run that leaves no result line
 set +e
-_test_run_inner "" "$TEST_TEMP_DIR/repo" "$OUT_JSON_2B" "true" >/dev/null 2>&1
+_test_run_inner "" "$TEST_TEMP_DIR/repo" "$OUT_JSON_2B" >/dev/null 2>&1
 set -e
 # Override git in PATH so `git apply --check` and `git apply` both succeed
 # without needing a real diff.  The mock also handles the repo copy step.
@@ -325,8 +296,10 @@ printf '' > "$GOOD_PATCH"
 OUT_JSON_3="$ARTIFACT_DIR/test-results-3.json"
 OUT_JSON_4="$ARTIFACT_DIR/test-results-4.json"
 set +e
-_test_run_inner "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_3" $'printf \'Tests:       0 failed, 3 passed, 3 total\\n\'' >/dev/null 2>&1
-_test_run_inner "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_4" $'printf \'Tests:       1 failed, 2 passed, 3 total\\n\'; exit 1' >/dev/null 2>&1
+zb_test_repo_commands "$TEST_TEMP_DIR/repo" true
+_test_run_inner "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_3" >/dev/null 2>&1
+zb_test_repo_commands "$TEST_TEMP_DIR/repo" "exit 1" $'passed\tt/a-test.sh\tone\nfailed\tt/a-test.sh\ttwo'
+_test_run_inner "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_4" >/dev/null 2>&1
 set -e
 
 print_test_section "SPEC. v2 result contract (#1836)"
@@ -355,14 +328,14 @@ assert_eq "[SPEC-4] outcome=fail on the fail path (#2366)" "fail" "$_spec4_disp"
 # [SPEC-5] test_output at top level in v2 result on error path AND disposition=broken
 _spec5_has_to="$(jq '(.output == 1) and (.data.test_output != null)' "$OUT_JSON_2B" 2>/dev/null || echo false)"
 _spec5_disp="$(_json_key "$OUT_JSON_2B" '.outcome')"
-assert_eq "[SPEC-5] test_output mirrored at top level on error (unreadable suite output)" "true" "$_spec5_has_to"
-assert_eq "[SPEC-5] outcome=broken on error (unreadable suite output)" "broken" "$_spec5_disp"
+assert_eq "[SPEC-5] test_output mirrored at top level on error (no usable result)" "true" "$_spec5_has_to"
+assert_eq "[SPEC-5] outcome=broken on error (no usable result)" "broken" "$_spec5_disp"
 
 # [SPEC-6] run_mode at top level in v2 result on the error path, and its reason
 _spec6_has_rm="$(jq '(.output == 1) and (.data.run_mode != null)' "$OUT_JSON_2B" 2>/dev/null || echo false)"
 _spec6_reason="$(_json_key "$OUT_JSON_2B" '.reason')"
 assert_eq "[SPEC-6] run_mode mirrored at top level on the error path" "true" "$_spec6_has_rm"
-assert_eq "[SPEC-6] reason names the unreadable suite output" "summary_unavailable" "$_spec6_reason"
+assert_contains "[SPEC-6] reason names the unusable result (ADR-078 §4)" "$_spec6_reason" "results_unusable"
 
 # [SPEC-7] exit_code is carried in BOTH places and the two never diverge. SPEC-3
 # already pins the top-level value, so a bare has() here would add no signal;
@@ -419,9 +392,9 @@ assert_eq "[SPEC-9] every artifact_dir derivation is rooted in engine-provided Z
 # stale file no matter what the error path does.
 _spec12_dir="$TEST_TEMP_DIR/spec12-artifacts"; mkdir -p "$_spec12_dir"
 _spec12_sum="$_spec12_dir/test-failures-summary.md"
+zb_test_repo_commands "$TEST_TEMP_DIR/repo" true ""
 set +e
-_test_run_inner "" "$TEST_TEMP_DIR/repo" \
-    "$_spec12_dir/test-output.json" "true" >/dev/null 2>&1
+_test_run_inner "" "$TEST_TEMP_DIR/repo" "$_spec12_dir/test-output.json" >/dev/null 2>&1
 set -e
 assert_file_exists "[SPEC-12] summary published on the error path" "$_spec12_sum"
 assert_contains "[SPEC-12] the summary records the verdict" "$(cat "$_spec12_sum" 2>/dev/null)" "verdict: error"
@@ -433,38 +406,34 @@ else
     assert_pass "[SPEC-10] a contract-3 manifest declares no valid_verdicts (#2366)"
 fi
 
-# ─── #2124: the ✗ line is never the part that is cut ─────────────────────────
-# The extractor took the first 60 lines matching a broad pattern; a replayed
-# nested run puts dozens of FAIL/Error lines ahead of the one assertion that
-# matters, and the builder read a summary with no ✗ in it. Assertion failures
-# (✗/✘ with their detail line) and the tier's FAIL/TIMEOUT markers come first.
+# ─── #2124: the failing test is never the part that is cut ───────────────────
+# A replayed nested run put dozens of Error/FAIL lines ahead of the one
+# assertion that mattered, and the builder read a summary with no ✗ in it. The
+# summary now holds the failed result lines alone (ADR-078 §4): no output noise.
 _spec13_dir="$TEST_TEMP_DIR/spec13-artifacts"; mkdir -p "$_spec13_dir"
 _spec13_sum="$_spec13_dir/test-failures-summary.md"
-_spec13_raw="$(for i in $(seq 1 70); do printf 'Error: nested replay noise line %s\n' "$i"; done
-printf 'integration: FAIL plugins/agent/security-lens/tests/security-lens-test.sh\n'
-printf '  ✗ [SPEC-3] router-fatal path writes OUTPUT_R7\n    expected: present, got: OUTPUT_R7 missing\n')"
-_test_emit_failures_summary "$_spec13_sum" "fail" "1" "1" "$_spec13_raw" "40"
-assert_contains "[#2124] the ✗ line is in the summary" "$(cat "$_spec13_sum" 2>/dev/null)" "[SPEC-3] router-fatal path writes OUTPUT_R7"
-assert_contains "[#2124] its detail line follows it" "$(cat "$_spec13_sum" 2>/dev/null)" "got: OUTPUT_R7 missing"
-assert_contains "[#2124] the tier's FAIL marker names the file" "$(cat "$_spec13_sum" 2>/dev/null)" "integration: FAIL plugins/agent/security-lens/tests/security-lens-test.sh"
-_spec13_first="$(grep -n 'router-fatal\|nested replay noise' "$_spec13_sum" 2>/dev/null | sed -n 1p)"
-assert_contains "[#2124] the ✗ line precedes the noise" "$_spec13_first" "router-fatal"
+_spec13_lines="$_spec13_dir/lines"
+{ for i in $(seq 1 70); do printf 'passed\ttests/unit/noise-test.sh\tnoise %s\n' "$i"; done
+  printf 'failed\tplugins/agent/security-lens/tests/security-lens-test.sh\t[SPEC-3] router-fatal path writes OUTPUT_R7\texpected: present, got: OUTPUT_R7 missing\n'; } > "$_spec13_lines"
+_test_emit_failures_summary "$_spec13_sum" "fail" "1" "1" "$(_test_lines_failing "$_spec13_lines")" "70"
+assert_contains "[#2124] the failing test is in the summary" "$(cat "$_spec13_sum" 2>/dev/null)" "[SPEC-3] router-fatal path writes OUTPUT_R7"
+assert_contains "[#2124] its message follows it" "$(cat "$_spec13_sum" 2>/dev/null)" "got: OUTPUT_R7 missing"
+assert_contains "[#2124] its file is named" "$(cat "$_spec13_sum" 2>/dev/null)" "plugins/agent/security-lens/tests/security-lens-test.sh"
+assert_eq "[#2124] no passing test crowds it out" "0" "$(grep -c 'noise' "$_spec13_sum" 2>/dev/null || true)"
 
 # ─── #2138: the REASON a file died reaches the summary ────────────────────────
 # Run 35355623656's builder was told "review-lens-test.sh FAIL" and nothing
-# else; the raw output ended "line 557: _route_resolve_max_turns: command not
-# found" after 60 ✓ lines. Bash's reason for a death is the tail of the
-# file's output, not a ✗ line, and the old pattern never matched it.
+# else; the output ended "line 557: _route_resolve_max_turns: command not
+# found". zBuild's results command puts the end of a dead file's output, and
+# what a failing lint said, in its failed line (ADR-078 §3, RT7, RT8); the
+# summary keeps it.
 _s38_dir="$TEST_TEMP_DIR/spec38-artifacts"; mkdir -p "$_s38_dir"
 _s38_sum="$_s38_dir/test-failures-summary.md"
-_s38_raw="$(printf 'unit: FAIL plugins/agent/review-lens/tests/review-lens-test.sh\n'
-for i in $(seq 1 60); do printf '  ✓ [#1140-%s] something fine\n' "$i"; done
-printf 'plugins/agent/review-lens/tests/review-lens-test.sh: line 557: _route_resolve_max_turns: command not found\n'
-printf 'lint: FAIL (npm run lint)\n'
-printf 'In plugins/agent/review-lens/plugin.sh line 331:\n    local json prose\n          ^--^ SC2034 (warning): prose appears unused.\n'
-printf 'unit: 0/1 passed\n')"
-_test_emit_failures_summary "$_s38_sum" "fail" "2" "1" "$_s38_raw" "60"
+printf 'failed\tplugins/agent/review-lens/tests/review-lens-test.sh\tplugins/agent/review-lens/tests/review-lens-test.sh\texited 127: plugins/agent/review-lens/tests/review-lens-test.sh: line 557: _route_resolve_max_turns: command not found\n' > "$_s38_dir/lines"
+_test_emit_failures_summary "$_s38_sum" "fail" "1" "1" "$(_test_lines_failing "$_s38_dir/lines")" "60"
 assert_contains "[#2138] the bash runtime error at the file's tail is in the summary" "$(cat "$_s38_sum" 2>/dev/null)" "_route_resolve_max_turns: command not found"
+printf 'failed\tpackage.json\tlint\texited 1: In plugins/agent/review-lens/plugin.sh line 331: ⏎ ^--^ SC2034 (warning): prose appears unused.\n' > "$_s38_dir/lint-lines"
+_test_emit_failures_summary "$_s38_sum" "fail" "1" "1" "$(_test_lines_failing "$_s38_dir/lint-lines")" "60"
 assert_contains "[#2138] the lint finding is in the summary" "$(cat "$_s38_sum" 2>/dev/null)" "SC2034 (warning): prose appears unused"
 assert_contains "[#2138] the lint finding's location is in the summary" "$(cat "$_s38_sum" 2>/dev/null)" "plugin.sh line 331"
 

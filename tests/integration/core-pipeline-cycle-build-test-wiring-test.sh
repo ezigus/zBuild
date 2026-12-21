@@ -93,19 +93,17 @@ fi
 assert_contains "T2a: pass summary records the verdict" "$(cat "$SUM")" "verdict: pass"
 assert_contains "T2a: pass summary states no failing assertions" "$(cat "$SUM")" "no failing assertions"
 
-# T2b: verdict=fail with FAIL line → file present, non-empty
+# T2b: verdict=fail with a failed result line (ADR-078 §2) → file present, non-empty
 rm -f "$SUM"
-_test_emit_failures_summary "$SUM" "fail" "3" "1" "FAIL: some test
-Expected: foo
-Got: bar"
+_test_emit_failures_summary "$SUM" "fail" "1" "1" $'failed\tt/a-test.sh\tsome test\tExpected: foo, got: bar'
 if [[ -s "$SUM" ]]; then
     assert_pass "T2b: fail verdict → summary file present and non-empty"
 else
     assert_fail "T2b: fail verdict → summary should exist with content" "missing or empty"
 fi
-assert_contains "T2b: contains failing line" "$(cat "$SUM")" "FAIL: some test"
+assert_contains "T2b: names the failing test, its file and its message" "$(cat "$SUM")" "t/a-test.sh | some test | Expected: foo, got: bar"
 
-# T2c: verdict=error with empty raw output → file PRESENT, and says so.
+# T2c: verdict=error with no failing test → file PRESENT, and says so.
 # The old contract made this ABSENT to avoid an empty-but-present file. §9
 # inverts it: absence is what is forbidden now, so the file must exist AND name
 # the condition rather than being empty — otherwise "ran, produced nothing
@@ -118,7 +116,7 @@ else
     assert_fail "T2c: error+empty raw must still publish a summary" "missing or empty $SUM"
 fi
 assert_contains "T2c: error summary records the verdict" "$(cat "$SUM")" "verdict: error"
-assert_contains "T2c: error summary names the no-output condition" "$(cat "$SUM")" "no readable test output"
+assert_contains "T2c: error summary names the no-output condition" "$(cat "$SUM")" "gave no failing test"
 
 # ─── T3 (#2124): retired — _build_read_prior_assessment is gone; findings reach
 # build as the router's STAGE SUMMARIES block (ADR-067 §8). build/plugin.sh is

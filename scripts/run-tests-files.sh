@@ -26,6 +26,34 @@ if [[ -n "$_RT_ORDER_CACHE" ]]; then
   _RT_ORDER_LOG="$(mktemp -t zbuild-order.XXXXXX 2>/dev/null)" || _RT_ORDER_LOG=""
 fi
 
+# ADR-078 §3: each file's result lines and exit code, for scripts/test-results.sh.
+# A run started inside a test file in the same repository keeps none, so it
+# never overwrites this one's.
+# shellcheck source=./lib/test-results-store.sh
+source "$SCRIPT_DIR/lib/test-results-store.sh"
+zb_test_results_store_v _RT_RESULTS
+if [[ "$_RT_RESULTS" == "${ZBUILD_RESULTS_STORE:-}" ]]; then
+  _RT_RESULTS=""
+else
+  rm -rf "$_RT_RESULTS"; mkdir -p "$_RT_RESULTS"
+  export ZBUILD_RESULTS_STORE="$_RT_RESULTS"
+fi
+
+_rt_record_check() {
+  [[ -n "$_RT_RESULTS" ]] || return 0
+  printf '%s\t%s\t%s\n' "$3" "$2" "$1" > "$_RT_RESULTS/_check_${1// /_}.rc"
+  [[ "$3" -eq 0 || -z "${4:-}" ]] || _rt_keep_tail "$4" "$_RT_RESULTS/_check_${1// /_}.tail"
+}
+# What starts is recorded failed and passes only when it finishes (ADR-078 §3):
+# the run itself (id `run`) until a success path calls _rt_run_ended, and each
+# file (_rt_run) until its exit code is written. A run or file killed, stopped
+# or ended early never reads as a pass.
+[[ -z "$_RT_RESULTS" ]] || printf '%s\n' "the run ended before it finished" > "$_RT_RESULTS/_check_run.tail"
+[[ -z "$_RT_RESULTS" ]] || printf '1\tscripts/run-tests.sh\trun\n' > "$_RT_RESULTS/_check_run.rc"
+# _rt_run_ended [rc] — the run reached its end; returns rc, so a caller keeps its
+# status (under set -e, a caller catches a failing tier's rc to get here).
+_rt_run_ended() { _rt_record_check run scripts/run-tests.sh 0; return "${1:-0}"; }
+
 # _rt_order_note <t0> <file> — this run's log line for one file (the lib's writer).
 _rt_order_note() { zb_test_order_note "${_RT_ORDER_LOG:-}" "$1" "$2"; }
 
@@ -71,10 +99,8 @@ _rt_build_note() {
 # were only a timeout, one of them filing a bogus durability bug against
 # core/state/atomic.sh.
 #
-# The marker SHAPE is load-bearing: plugins/tool/test/lib/parse.sh matches
-# `^<tier>: (FAIL|TIMEOUT) <path>` for its failure count, its failing-suite list,
-# and the red set that drives targeted rerun. Changing either side alone breaks
-# the other.
+# The marker SHAPE is load-bearing: scripts/lib/test-output-read.sh matches
+# `^<tier>: (FAIL|TIMEOUT) <path>`. Changing either side alone breaks the other.
 _rt_report_failure() {
   local _name="$1" _file="$2" _rc="$3" _out="$4"
   if _rt_is_timeout_rc "$_rc"; then
@@ -161,7 +187,9 @@ _rt_checkout_guard() {
 }
 
 _rt_run() {
-  local _st0 _st1 _guard_rc=0
+  local _st0 _st1 _guard_rc=0 _rk="${_RT_RESULTS:+$_RT_RESULTS/${1//\//_}}"
+  local -x ZBUILD_RESULT_LINES="${_rk:+$_rk.lines}"
+  [[ -z "$_rk" ]] || { : > "$ZBUILD_RESULT_LINES"; printf '1\t%s\n' "$1" > "$_rk.rc"; printf 'it never finished\n' > "$_rk.tail"; }
   _st0="$(_rt_checkout_state)"
   _rt_run_inner "$@" || _guard_rc=$?
   _st1="$(_rt_checkout_state)"
@@ -170,7 +198,65 @@ _rt_run() {
   if ! _rt_checkout_guard "$_st0" "$_st1" "$1" "$2"; then
     [[ "$_guard_rc" -eq 0 ]] && _guard_rc=1
   fi
+  [[ -z "$_rk" ]] || printf '%s\t%s\n' "$_guard_rc" "$1" > "$_rk.rc"
+  [[ -z "$_rk" || "$_guard_rc" -eq 0 ]] || _rt_keep_tail "$2" "$_rk.tail"
   return "$_guard_rc"
+}
+
+# _rt_record_check <id> <file> <rc> [output] — a check of the suite that is no
+# test file (the lint tier, the mutation run) as a test of its own in the store,
+# named by the file that declares it (ADR-078 §3); a failed one keeps its
+# output's tail as its reason.
+
+
+# _rt_print_aborts — each tier that gave no result (#1662): its line, and a
+# failed check of its own, so the result never reads as a pass without it.
+# Reads run-tests.sh's _rt_abort_lines.
+# shellcheck disable=SC2154
+_rt_print_aborts() {
+  local l
+  for l in "${_rt_abort_lines[@]}"; do
+    printf '%s\n' "$l"
+    [[ -n "$_RT_RESULTS" && "$l" =~ tier\ ([A-Za-z0-9_-]+) ]] || continue
+    printf '%s\n' "$l" > "$_RT_RESULTS/_check_tier_${BASH_REMATCH[1]}.out"
+    _rt_record_check "tier ${BASH_REMATCH[1]}" scripts/run-tests.sh 1 "$_RT_RESULTS/_check_tier_${BASH_REMATCH[1]}.out"
+  done
+}
+
+# _rt_run_mutation — the mutation run, recorded as a check.
+_rt_run_mutation() {
+  local _mrc=0
+  bash "$SCRIPT_DIR/run-mutation.sh" || _mrc=$?
+  _rt_record_check mutation scripts/run-mutation.sh "$_mrc"
+  return "$_mrc"
+}
+
+# _rt_files_checks [file...] — a --files run given a check's file runs the check
+# (ADR-078 §3–§4): package.json the lint tier, scripts/run-mutation.sh the mutation run.
+_rt_files_checks() {
+  local f rc=0
+  for f in "$@"; do
+    case "$f" in
+      package.json) declare -F run_lint_tier >/dev/null || source "$SCRIPT_DIR/run-tests-tiers.sh"; run_lint_tier || rc=1 ;;
+      scripts/run-mutation.sh) _rt_run_mutation || rc=1 ;;
+    esac
+  done
+  return "$rc"
+}
+
+# _rt_keep_tail <output> <tail_file> — a failed file's last 6 non-blank output
+# lines, on one line (⏎ between), colour and tabs taken out: the results
+# command's reason a file stopped (ADR-078 §3). Builtins only: no process.
+_rt_keep_tail() {
+  local -a _l=(); local _x _t="" _i _n=0 _esc=$'\e'
+  mapfile -t _l 2>/dev/null < "$1" || return 0
+  for (( _i = ${#_l[@]} - 1; _i >= 0 && _n < 6; _i-- )); do
+    _x="${_l[_i]//$'\t'/ }"; _x="${_x//$'\r'/}"
+    while [[ "$_x" =~ $_esc\[[0-9\;]*[A-Za-z] ]]; do _x="${_x/"${BASH_REMATCH[0]}"/}"; done
+    [[ "$_x" =~ [^[:space:]] ]] || continue
+    _t="$_x${_t:+ ⏎ $_t}"; _n=$((_n + 1))
+  done
+  printf '%s' "$_t" > "$2" 2>/dev/null || true
 }
 
 _rt_run_inner() {

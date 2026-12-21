@@ -72,7 +72,8 @@ ISO_CMD='if [[ -n "${ZBUILD_STAGE_IO_FD:-}" ]]; then echo "FAIL: ZBUILD_STAGE_IO
 
 # Drive _test_run_inner. Its `eval "$test_cmd"` should run ISO_CMD in a shell
 # that has neither the env var nor fd 3.
-_test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$OUT_JSON" "$ISO_CMD" \
+zb_test_repo_commands "$REPO_FIXTURE" "$ISO_CMD"
+_test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$OUT_JSON" \
     >"$TEST_TEMP_DIR/out" 2>"$TEST_TEMP_DIR/err" || true
 
 # The plugin always exits 0 and stuffs the subshell's exit code into

@@ -185,10 +185,23 @@ trap '_harness_signal_handler TERM' TERM
 
 # ─── Assertions ──────────────────────────────────────────────────────────────
 
+# A file's result lines are what its own shell counts (ADR-078 §3): the path is
+# taken here and hidden from child processes, and only this shell writes to it.
+_ZB_RL="${ZBUILD_RESULT_LINES:-}"; _ZB_RL_PID="$BASHPID"; unset ZBUILD_RESULT_LINES
+
+# _zb_result_line <status> <label> [message] — the assertion as one result line
+# for scripts/test-results.sh, when run by scripts/run-tests.sh.
+_zb_result_line() {
+    [[ -n "$_ZB_RL" && "$BASHPID" == "$_ZB_RL_PID" ]] || return 0
+    local d="${2//$'\n'/ ⏎ }" m="${3:-}"; d="${d//$'\t'/ }"; m="${m//$'\t'/ }"
+    { if [[ -n "$m" ]]; then printf '%s\t%s\t%s\n' "$1" "$d" "${m//$'\n'/ ⏎ }"; else printf '%s\t%s\n' "$1" "$d"; fi; } 2>/dev/null >> "$_ZB_RL" || true
+}
+
 assert_pass() {
     local desc="$1"
     TOTAL=$((TOTAL + 1))
     PASS=$((PASS + 1))
+    _zb_result_line passed "$desc"
     # #600: ZBUILD_TEST_QUIET=1 suppresses per-assertion echoes to keep the
     # pipeline test-stage banner compact. Counters still update; assert_fail
     # is intentionally NOT gated (failures always surface).
@@ -204,6 +217,7 @@ assert_fail() {
     TOTAL=$((TOTAL + 1))
     FAIL=$((FAIL + 1))
     FAILURES[${#FAILURES[@]}]="$desc"
+    _zb_result_line failed "$desc" "$detail"
     echo -e "  ${RED}✗${RESET} ${desc}"
     # An `if`, not `[[ … ]] && …` as the last line: with no detail that returned
     # 1, and under `set -e` the file stopped at its first failure — every later

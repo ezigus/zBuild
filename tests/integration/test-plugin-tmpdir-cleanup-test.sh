@@ -70,12 +70,12 @@ _count_leaked() {
 }
 
 # ───────────────────────────────────────────────────────────────────────────
-print_test_section "1. an error result (suite output unreadable; #2364 retired the no-patch early return)"
+print_test_section "1. an error result (no test commands declared; #2364 retired the no-patch early return)"
 # ───────────────────────────────────────────────────────────────────────────
 
 MISSING_PATCH="$ARTIFACT_DIR/does-not-exist.patch"
 JSON1="$ARTIFACT_DIR/test-results-missing.json"
-_test_run_inner "$MISSING_PATCH" "$REPO_FIXTURE" "$JSON1" "true" \
+_test_run_inner "$MISSING_PATCH" "$REPO_FIXTURE" "$JSON1" \
     >/dev/null 2>&1 || true
 # #1829: explicit purge via lifecycle-correct cleanup hook (RETURN trap no
 # longer rm -rf's; purge is the cleanup hook's responsibility).
@@ -106,14 +106,14 @@ index 0000001..0000002 100644
 PATCH
 
 JSON2="$ARTIFACT_DIR/test-results-apply-fail.json"
-# Use a parseable passing test_cmd so the parsed-verdict path is exercised.
+# A passing run with a passed result line (ADR-078), so the verdict path is exercised.
+zb_test_repo_commands "$REPO_FIXTURE" true
 _test_run_inner "$BAD_PATCH" "$REPO_FIXTURE" "$JSON2" \
-    $'printf \'%s\\n\' "Tests:       0 failed, 1 passed, 1 total"; exit 0' \
     >/dev/null 2>&1 || true
 # #1829: explicit purge to clean staging dir.
 test_cleanup "test" "$_STATE_FILE" "purge" >/dev/null 2>&1 || true
 
-assert_eq "non-empty-diff: verdict=pass (diff ignored, test_cmd parsed)" \
+assert_eq "non-empty-diff: verdict=pass (diff ignored, result lines read)" \
     "pass" "$(jq -r '.outcome' "$JSON2" 2>/dev/null || echo MISSING)"
 NON_EMPTY_REASON="$(jq -r '.reason // empty' "$JSON2" 2>/dev/null)"
 if [[ "$NON_EMPTY_REASON" == "diff_apply_failed" ]]; then
@@ -132,10 +132,8 @@ print_test_section "3. success path (empty diff + trivial passing cmd)"
 EMPTY_PATCH="$ARTIFACT_DIR/diff.patch"
 : > "$EMPTY_PATCH"
 JSON3="$ARTIFACT_DIR/test-results-ok.json"
-# Print a recognizable pattern-bank line so parser flags verdict=pass and
-# we don't get tripped by the #485 silent-failure guard.
-PASS_CMD='printf "%s\n" "Tests: 1 passed, 0 failed, 1 total"; exit 0'
-_test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$JSON3" "$PASS_CMD" \
+# The commands declared above: a passed result line, so the #485 guard stays quiet.
+_test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$JSON3" \
     >/dev/null 2>&1 || true
 # #1829: explicit purge to clean staging dir.
 test_cleanup "test" "$_STATE_FILE" "purge" >/dev/null 2>&1 || true

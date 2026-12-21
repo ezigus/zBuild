@@ -281,6 +281,7 @@ NESTED_LOG="$TEST_TEMP_DIR/f-nested-runner.log"
 NESTED_STATE_COPY="$TEST_TEMP_DIR/f-nested-state.json"
 F_CMD="ZBUILD_PLUGINS_ROOT='$PLUGINS_ROOT' ZBUILD_STAGES_ROOT='$ZBUILD_STAGES_ROOT' ZBUILD_EVENT_SCHEMA='$REPO_ROOT/config/event-schema.json' ZBUILD_CYCLES_ENABLED=0 ZBUILD_VISION_GATE=off ZBUILD_RUN_ID='nested-suite' bash '$RUNNER' --issue "$_ZB_ID" --no-resume --template runner-state-dir-minimal > '$NESTED_LOG' 2>&1 || true; _nsroot=\"\$(dirname \"\$ZBUILD_STATE_ROOT\")\"; _ns=\"\$(find \"\$_nsroot\" -path '*/issues/*/runs/nested-suite/pipeline-state.json' -print 2>/dev/null | sort | sed -n 1p)\"; [ -n \"\$_ns\" ] || _ns=\"\$(find \"\$_nsroot\" -path '*/runs/nested-suite/pipeline-state.json' -print 2>/dev/null | sort | sed -n 1p)\"; cp \"\$_ns\" '$NESTED_STATE_COPY' 2>/dev/null || true; echo suite-ok"
 
+zb_test_repo_commands "$F_FIXTURE" "$F_CMD"
 set +e
 # #1268: _test_run_inner is a shell FUNCTION — invoke it in a subshell with
 # HOME/PATH exported. The prior `env HOME=… PATH=… _test_run_inner …` could
@@ -290,7 +291,7 @@ set +e
 # below now prove the nested run actually executes and reaches state-init.
 (
     export HOME="$HOME_DIR" PATH="$PATH"
-    _test_run_inner "$F_PATCH" "$F_FIXTURE" "$F_OUT" "$F_CMD"
+    _test_run_inner "$F_PATCH" "$F_FIXTURE" "$F_OUT"
 ) >/dev/null 2>&1
 set +e
 

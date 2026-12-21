@@ -225,18 +225,17 @@ if [[ -n "\$_mark" ]]; then
     _us="\${EPOCHREALTIME/./}"
     printf '%s %s end\n' "\$(( 10#\${_us} / 1000 ))" "\$0" >> "\$_mark"
 fi
-echo "1 passed"
 exit 0
 MOCK
     chmod +x "$mock_cmd"
+    # The repository declares the mock as its run command (ADR-078 §1).
+    zb_test_repo_commands "$repo" "$mock_cmd"
 
-    # The plugin reads ZBUILD_TEST_CMD; resolve to the absolute mock path.
     # State file path is the conventional location read inside test_run.
     write_driver "$driver_path" "$stage_id" \
         "source \"$REPO_ROOT/plugins/tool/test/plugin.sh\"
 export ZBUILD_ARTIFACT_DIR=\"$art_dir\"
 export ZBUILD_REPO_ROOT=\"$repo\"
-export ZBUILD_TEST_CMD=\"$mock_cmd\"
 mkdir -p \"$TEST_TEMP_DIR/state-${stage_id}\"
 test_run test \"$TEST_TEMP_DIR/state-${stage_id}/state.json\" || true"
 }

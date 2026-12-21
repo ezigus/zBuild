@@ -486,3 +486,15 @@ zb_test_lens_check_answer() {
     done <<< "$1"
     return 0
 }
+
+# zb_test_repo_commands <repo> <run> [result lines] — the repository's test
+# commands (ADR-078 §1), committed: build empty, run and run_some <run> (several
+# lines run from .zb-run.sh), results printing [result lines] (default: one passed).
+zb_test_repo_commands() {
+    local r="$1" run="$2" lines="${3-$'passed\tt/a-test.sh\tt/a-test.sh'}"
+    mkdir -p "$r/.zbuild"; printf '%s\n' "$lines" > "$r/.zb-results"
+    [[ "$run" != *$'\n'* ]] || { printf '%s\n' "$run" > "$r/.zb-run.sh"; run="bash .zb-run.sh"; }
+    printf 'test:\n  build: ""\n  run: %s\n  run_some: %s\n  results: cat .zb-results\n' "$run" "$run" > "$r/.zbuild/config.yaml"
+    git -C "$r" add -Af .zbuild/config.yaml '.zb-r*' >/dev/null 2>&1   # .zb-results, and .zb-run.sh when written
+    git -C "$r" -c user.name=zbuild-test -c user.email=test@zbuild.local -c commit.gpgsign=false commit -q -m "test commands" >/dev/null 2>&1 || true
+}

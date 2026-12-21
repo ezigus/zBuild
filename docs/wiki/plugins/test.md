@@ -4,11 +4,14 @@ The test plugin runs a project's test suite on a clean copy of the committed rep
 
 ## How to use
 
-Add the stage to a template `flow:`, and the engine calls `test_run <stage> <state_file>` for you. Set `ZBUILD_TEST_CMD` to choose the command to run; it defaults to `npm test`.
+Add the stage to a template `flow:`, and the engine calls `test_run <stage> <state_file>` for you. The repository declares how to build, run and read its tests in `.zbuild/config.yaml` (ADR-078):
 
-```bash
-# Run the suite with a custom command
-ZBUILD_TEST_CMD="bash tests/run-all.sh" zbuild run
+```yaml
+test:
+  build: ""                                       # may be empty, never left out
+  run: bash tests/run-all.sh
+  run_some: bash scripts/run-tests.sh --files {files}
+  results: bash scripts/test-results.sh           # one line per test
 ```
 
 The stage writes `test-output.json` into the run's artifact directory (`ZBUILD_ARTIFACT_DIR`). If that is unset, it uses `artifacts/` beside the state file.
@@ -26,14 +29,13 @@ The stage writes `test-output.json` into the run's artifact directory (`ZBUILD_A
 
 Environment variables:
 
-- `ZBUILD_TEST_CMD`: the test command. Default `npm test`.
 - `ZBUILD_REPO_ROOT`: the repository to test. Default is the git top level, or the state directory if there is no repository.
 - `ZBUILD_ARTIFACT_DIR`: where `test-output.json` is written.
 
 Behavior:
 
 - Copies the repository as committed into a temporary folder and runs the suite there.
-- Recognizes known test runners' output, and fails safe when it cannot parse it.
+- Builds, runs the suite (or `run_some` with the files to re-run), then reads the result lines: `<status> TAB <test file> TAB <test id> [TAB <message>]`. The verdict comes from the lines alone; no lines, or a bad one, is `broken`.
 - Strips stage banners, ANSI codes and redaction tags from captured output before truncating it to 10 KB.
 - Checks the run's acceptance contract, and that the assertion files are the ones their author wrote.
 - Finds earlier work by what it contains, never by naming another stage.

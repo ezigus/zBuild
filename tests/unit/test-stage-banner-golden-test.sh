@@ -87,8 +87,9 @@ _sanitize() {
 
 # Driver: run _test_run_inner with banner stream redirected to a per-case file.
 _run_case() {
-    local label="$1" patch="$2" out_json="$3" test_cmd="$4" banner_out="$5"
+    local label="$1" patch="$2" out_json="$3" test_cmd="$4" banner_out="$5" lines="$6"
     : > "$banner_out"
+    zb_test_repo_commands "$ZBUILD_REPO_ROOT" "$test_cmd" "$lines"   # ADR-078 §1
     # Per-case state dir so the seq reservation (which counts prior on-disk
     # records under stage-io/) always returns 1 — keeps goldens uncluttered.
     local case_state="$TEST_TEMP_DIR/state-${label}"
@@ -121,7 +122,7 @@ template_stage_io_redact() { printf ''; }
 source "$REPO_ROOT/core/output/stage-io.sh"
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 hash -r
-_test_run_inner "$patch" "$ZBUILD_REPO_ROOT" "$out_json" "$test_cmd"
+_test_run_inner "$patch" "$ZBUILD_REPO_ROOT" "$out_json"
 EOF
     bash "$driver" 3>"$banner_out" 2>/dev/null
 }
@@ -130,20 +131,27 @@ EOF
 mkdir -p "$TEST_TEMP_DIR/bin"
 cat > "$TEST_TEMP_DIR/bin/mock-pass.sh" <<'MOCK'
 #!/usr/bin/env bash
-echo "Tests:       0 failed, 47 passed, 47 total"
+echo "the suite ran"
 exit 0
 MOCK
 cat > "$TEST_TEMP_DIR/bin/mock-fail.sh" <<'MOCK'
 #!/usr/bin/env bash
-echo "Tests:       3 failed, 44 passed, 47 total"
+echo "the suite ran"
 exit 1
 MOCK
 chmod +x "$TEST_TEMP_DIR/bin/mock-pass.sh" "$TEST_TEMP_DIR/bin/mock-fail.sh"
 
+# _lines <passed> <failed> — that many passed and failed result lines (ADR-078 §2).
+_lines() {
+    local i
+    for ((i = 1; i <= $1; i++)); do printf 'passed\tt/a-test.sh\tp%s\n' "$i"; done
+    for ((i = 1; i <= $2; i++)); do printf 'failed\tt/b-test.sh\tf%s\n' "$i"; done
+}
+
 # ─── G1: pass golden ──────────────────────────────────────────────────────────
 BANNER_P="$TEST_TEMP_DIR/banner-pass.txt"
 _run_case pass "$GOOD_PATCH" "$ARTIFACT_DIR/r-pass.json" \
-    "$TEST_TEMP_DIR/bin/mock-pass.sh" "$BANNER_P"
+    "$TEST_TEMP_DIR/bin/mock-pass.sh" "$BANNER_P" "$(_lines 47 0)"
 banner_pass="$(_sanitize "$(cat "$BANNER_P")")"
 set +e
 assert_golden "test-stage-banner-pass" "$banner_pass"
@@ -155,7 +163,7 @@ set -e
 # ─── G2: fail golden ──────────────────────────────────────────────────────────
 BANNER_F="$TEST_TEMP_DIR/banner-fail.txt"
 _run_case fail "$GOOD_PATCH" "$ARTIFACT_DIR/r-fail.json" \
-    "$TEST_TEMP_DIR/bin/mock-fail.sh" "$BANNER_F"
+    "$TEST_TEMP_DIR/bin/mock-fail.sh" "$BANNER_F" "$(_lines 44 3)"
 banner_fail="$(_sanitize "$(cat "$BANNER_F")")"
 set +e
 assert_golden "test-stage-banner-fail" "$banner_fail"
