@@ -161,7 +161,7 @@ if [[ "${1:-}" == "--files" ]]; then
     fi
   done
   wait 2>/dev/null || true
-  for _tf_i in $(seq 1 "$_tf_slot"); do
+  for (( _tf_i = 1; _tf_i <= _tf_slot; _tf_i++ )); do
     _tf_rc="$(cat "$_tf_job_dir/$_tf_i.rc" 2>/dev/null || printf '1')"
     _tf="$(cat "$_tf_job_dir/$_tf_i.file" 2>/dev/null || printf 'unknown')"
     if [[ "$_tf_rc" -eq 0 ]]; then
@@ -487,7 +487,7 @@ case "$tier" in
     # of it (#1662) — a green `total:` anywhere in the stream is exactly what people
     # grep for. One line per aborted tier, naming the tier and why.
     if [[ "${#_rt_abort_lines[@]}" -gt 0 ]]; then
-      printf '%s\n' "${_rt_abort_lines[@]}"
+      _rt_print_aborts
       exit 1
     fi
     echo "total: $total_passed/$total_count passed$(_rt_build_note "${total_skipped:-0}" "${total_timedout:-0}")"

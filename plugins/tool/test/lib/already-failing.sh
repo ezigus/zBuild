@@ -7,22 +7,24 @@
 # Only a file the branch did not change is checked, so a test this branch wrote
 # or edited never hides behind an old failure. Runs only when a file failed.
 
-# _test_af_ids_v <failing set> <ran set> <lines> <file> — the ids of <file>'s
-# failed and not-built tests in <lines>, and of every test of it that ran.
+# _test_af_ids_v <failing map> <ran set> <lines> <file> <tree> — <file>'s failed
+# and not-built tests in <lines>, each id to its status and message (<tree>, the
+# copy's own path, taken out), and the ids of every test of it that ran.
 _test_af_ids_v() {
     local -n _tai="$1" _tar="$2"; local st f id _r
     _tai=(); _tar=()
     [[ -f "$3" ]] || return 0
     while IFS=$'\t' read -r st f id _r || [[ -n "$st" ]]; do
         [[ "$f" == "$4" ]] || continue
-        [[ "$st" == failed || "$st" == not-built ]] && _tai["$id"]=1
+        [[ "$st" == failed || "$st" == not-built ]] && _tai["$id"]="$st ${_r//"$5"/}"
         [[ "$st" == passed || "$st" == failed ]] && _tar["$id"]=1
     done < "$3"
 }
 
 # _test_already_failing_v <array> <staging> <repo_root> <pid_file> <pgid_file>
 #   <failing files, one per line> <result lines> — the failing files whose
-# failing tests (ADR-078 §4) all fail on the merge base too, and in which every
+# failing tests (ADR-078 §4) all fail on the merge base too, the same way (status
+# and message), and in which every
 # test that ran on the base ran with the change. The caller's _TS_* are kept. Each file is run
 # alone, with the repository's own commands, on a copy of <staging> set to the
 # base the same way (so the files git ignores are there too). A file whose run
@@ -44,6 +46,8 @@ _test_already_failing_v() {
         < <(git -C "$tmp" diff --name-only "$base" HEAD 2>/dev/null || true)
     while IFS= read -r f; do
         [[ -n "$f" && -z "${changed[$f]:-}" && -z "${seen[$f]:-}" ]] || continue
+        # Only a path as git spells it: ./x or a/../x would slip past the changed set.
+        [[ "$f" != /* && "$f" != ./* && "$f" != ../* && "$f" != */./* && "$f" != */../* && "$f" != *//* ]] || continue
         seen[$f]=1
         git -C "$tmp" cat-file -e "$base:$f" 2>/dev/null && cand+=("$f")
     done <<< "$failing"
@@ -55,9 +59,9 @@ _test_already_failing_v() {
     for f in "${cand[@]}"; do
         _test_suite "$wt" "" "$pidf" "$pgidf" "$wt.lines" "$f"
         [[ -z "$_TS_BUILD" && -z "$_TS_BROKEN" ]] || continue
-        _test_af_ids_v hid hran "$lines" "$f"; _test_af_ids_v bid bran "$wt.lines" "$f"
+        _test_af_ids_v hid hran "$lines" "$f" "$tmp"; _test_af_ids_v bid bran "$wt.lines" "$f" "$wt"
         (( ${#hid[@]} > 0 )) || continue
-        ok=1; for id in "${!hid[@]}"; do [[ -n "${bid[$id]:-}" ]] || { ok=0; break; }; done
+        ok=1; for id in "${!hid[@]}"; do [[ -n "${bid[$id]+x}" && "${bid[$id]}" == "${hid[$id]}" ]] || { ok=0; break; }; done
         for id in "${!bran[@]}"; do [[ -n "${hran[$id]:-}" ]] || { ok=0; break; }; done
         (( ok == 1 )) && _taf+=("$f")
     done

@@ -37,6 +37,9 @@
 #      code also ran with the change: a change that stops its tests is its own
 # AF13 the starting code's own problem (its result unusable) never replaces the
 #      change's failure in what the next stage reads
+# AF14 a failure is already failing only when the same test failed the same
+#      way: one id failing for a new reason is the change's
+# AF15 a path spelled other than git spells it is never excused
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -191,9 +194,8 @@ _g add -A; _g commit -q -m fence
 _run 11
 assert_eq "[AF11] git status in the copy does not show the nested run's state: the suite passes" "pass" "$(_j '.outcome')"
 
-print_test_section "AF12: a change that stops an already-failing file's tests stands"
-_repo r12
 # A runner like zbuild's: a line for every check it ran and one for the file.
+_zrunner() {
 cat > "$R/scripts/run-tests.sh" <<'RUN'
 #!/usr/bin/env bash
 T=$'\t'; files=(); if [[ "${1:-}" == "--files" ]]; then shift; files=("$@"); else files=(tests/unit/*.sh); fi
@@ -204,6 +206,11 @@ res=""; for f in "${files[@]}"; do
 done
 printf '%s' "$res" > .res
 RUN
+}
+
+print_test_section "AF12: a change that stops an already-failing file's tests stands"
+_repo r12
+_zrunner
 printf '#!/usr/bin/env bash
 source lib.sh
 echo "  ✗ A"
@@ -227,6 +234,23 @@ assert_eq "[AF13] setup: the stage fails on the old file" "fail" "$(_j '.outcome
 _s13="$(cat "$A/test-failures-summary.md" 2>/dev/null)"
 assert_contains "[AF13] the summary names the change's failing file" "$_s13" "tests/unit/old-test.sh"
 if [[ "$_s13" == *"results command"* ]]; then assert_fail "[AF13] ...not the starting code's unusable result" "$_s13"; else assert_pass "[AF13] ...not the starting code's unusable result"; fi
+
+print_test_section "AF14: the same id failing for a new reason stands"
+_repo r14; _zrunner
+printf '#!/usr/bin/env bash\nsource lib.sh\n[[ "$ok" == 1 ]] && echo "  ✗ A" || echo "  ✓ A"\nexit "$ok"\n' > "$R/tests/unit/old-test.sh"
+_g add -A; _g commit -q --amend -m base; _g branch -f main HEAD
+printf 'ok=2\n' > "$R/lib.sh"; rm -f "$R/tests/unit/ok-test.sh"; _g add -A; _g commit -q -m change
+_run 14
+assert_eq "[AF14] the stage fails: the file fails, exiting 2 where it exited 1" "fail" "$(_j '.outcome')"
+assert_eq "[AF14] ...nothing is excused" "" "$(_j '.data.already_failing // [] | join(",")')"
+
+print_test_section "AF15: a path spelled ./x is not excused"
+_repo r15
+sed -i.bak 's|res+="failed$T$f$T$f${T}exited $rc"|res+="failed$T./$f$T$f${T}exited $rc"|' "$R/scripts/run-tests.sh"; rm -f "$R/scripts/run-tests.sh.bak"
+_g add -A; _g commit -q --amend -m base; _g branch -f main HEAD
+printf '#!/usr/bin/env bash\n# edited by the branch\nexit 1\n' > "$R/tests/unit/old-test.sh"; _g add -A; _g commit -q -m edit
+(cd "$R" && _run 15)
+assert_eq "[AF15] a test file the branch edited, named ./tests/..., is not excused" "" "$(_j '.data.already_failing // [] | join(",")')"
 
 cleanup_test_env
 print_test_results

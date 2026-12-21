@@ -194,8 +194,22 @@ _rt_run() {
 # output's tail as its reason.
 _rt_record_check() {
   [[ -n "$_RT_RESULTS" ]] || return 0
-  printf '%s\t%s\t%s\n' "$3" "$2" "$1" > "$_RT_RESULTS/_check_$1.rc"
-  [[ "$3" -eq 0 || -z "${4:-}" ]] || _rt_keep_tail "$4" "$_RT_RESULTS/_check_$1.tail"
+  printf '%s\t%s\t%s\n' "$3" "$2" "$1" > "$_RT_RESULTS/_check_${1// /_}.rc"
+  [[ "$3" -eq 0 || -z "${4:-}" ]] || _rt_keep_tail "$4" "$_RT_RESULTS/_check_${1// /_}.tail"
+}
+
+# _rt_print_aborts — each tier that gave no result (#1662): its line, and a
+# failed check of its own, so the result never reads as a pass without it.
+# Reads run-tests.sh's _rt_abort_lines.
+# shellcheck disable=SC2154
+_rt_print_aborts() {
+  local l
+  for l in "${_rt_abort_lines[@]}"; do
+    printf '%s\n' "$l"
+    [[ -n "$_RT_RESULTS" && "$l" =~ tier\ ([A-Za-z0-9_-]+) ]] || continue
+    printf '%s\n' "$l" > "$_RT_RESULTS/_check_tier_${BASH_REMATCH[1]}.out"
+    _rt_record_check "tier ${BASH_REMATCH[1]}" scripts/run-tests.sh 1 "$_RT_RESULTS/_check_tier_${BASH_REMATCH[1]}.out"
+  done
 }
 
 # _rt_run_mutation — the mutation run, recorded as a check.

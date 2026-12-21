@@ -111,7 +111,7 @@ _stage "$R" ts4b
 assert_eq "[TS4] a results command that exits non-zero → broken, whatever it printed" "broken" "$(_out ts4b .outcome)"
 assert_contains "[TS4] the reason says how it exited" "$(_out ts4b .reason)" "exited 4"
 
-# ── TS5: the run's own exit code and output are never read ───────────────────
+# ── TS5: the run's output, and an exit code that is no stop, are never read ──
 R="$(_fx ts5 "$STD" "passed${T}a_test.py${T}adds")"
 RUN_RC=1 _stage "$R" ts5
 assert_eq "[TS5] a run that exits 1 and prints 'Tests: 3 failed' passes on its result lines" "pass" "$(_out ts5 .outcome)"

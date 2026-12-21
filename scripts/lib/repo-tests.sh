@@ -18,7 +18,7 @@ zb_repo_tests_load() {
             line="${line%$'\r'}"
             [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
             if [[ "$line" != [[:space:]]* ]]; then
-                [[ "$line" =~ ^test:[[:space:]]*$ ]] && in=1 || in=0
+                [[ "$line" =~ ^test:[[:space:]]*(#.*)?$ ]] && in=1 || in=0
                 ind=""; continue
             fi
             # The block's keys are at its first line's indent; deeper lines belong to another key.
@@ -26,9 +26,10 @@ zb_repo_tests_load() {
             [[ -n "$ind" ]] || ind="${BASH_REMATCH[1]}"
             [[ "${BASH_REMATCH[1]}" == "$ind" && "${BASH_REMATCH[2]}" =~ ^(build|run|run_some|results):[[:space:]]*(.*)$ ]] || continue
             k="${BASH_REMATCH[1]}"; v="${BASH_REMATCH[2]}"
-            v="${v%"${v##*[![:space:]]}"}"
-            # A quoted scalar loses its quotes; a command that only starts and ends with one does not.
-            if [[ "$v" =~ ^\"([^\"]*)\"$ || "$v" =~ ^\'([^\']*)\'$ ]]; then v="${BASH_REMATCH[1]}"; fi
+            # A quoted scalar loses its quotes and any comment after it; a command
+            # that only starts and ends with a quote does not. A comment is a # after a space.
+            if [[ "$v" =~ ^\"([^\"]*)\"[[:space:]]*(#.*)?$ || "$v" =~ ^\'([^\']*)\'[[:space:]]*(#.*)?$ ]]; then v="${BASH_REMATCH[1]}"
+            else v="${v%%[[:space:]]#*}"; v="${v%"${v##*[![:space:]]}"}"; fi
             ZB_RT[$k]="$v"
         done < "$cfg"
     fi
