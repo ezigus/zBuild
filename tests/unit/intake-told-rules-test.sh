@@ -92,6 +92,8 @@ _row_w TR2 $'RQCODE: open — Keep the exit code\nsource: HYTEXT-1:4\nlimit: tru
 _row_w TR2 $'RQSEER: open — See R1 above.\nsource: HYTEXT-1:5' "write the id of the requirement it means instead"
 _row_w TR2 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nquote: Print its value when set.' \
     "the writing call answers it by its id"
+_row_w TR2 $'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype: gone\nabout: RQFLAG-1\nquote: Add a --flag option.' \
+    "the writing call answers it by its id"
 _row_w TR2 'RQFLAG-1: rejudge — the words changed' "only your stage's code moves a requirement to rejudge, when the issue's words for it change" "$(_with_list)"
 Q=$'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.'
 QL="$TEST_TEMP_DIR/qlist"; W=("$Q") C=('LOOP_COMPLETE'); _go "$QL"
@@ -134,7 +136,10 @@ _c1="$(_flat "$(_nth "$CJ" 1)")"
 assert_contains "[TR1] the check is told, by id, each requirement owed its status" "$_c1" "is owed an answer: RQFLAG-1, RQPRNT-1, RQCODE-1"
 _told TR1 "$CJ" "is owed an answer"
 assert_not_contains() { if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "found: $3"; else assert_pass "$1"; fi; }
-assert_not_contains "[TR1] ...and is not offered LOOP_COMPLETE alone while it owes one" "$_c1" "answer only: LOOP_COMPLETE"
+# The shared record form's "with nothing to raise or answer" is the only stop word left while one is owed.
+assert_eq "[TR1] ...and its own part offers no LOOP_COMPLETE while it owes one" "" \
+    "$(_ireq_check_own "RQFLAG-1" | grep -F LOOP_COMPLETE | grep -vF "with nothing to raise or answer, write LOOP_COMPLETE alone")"
+assert_contains "[TR1] ...which it offers when it owes none" "$(_ireq_check_own "")" "LOOP_COMPLETE"
 NOHOLD=""
 
 # ── TR4: the answer form ─────────────────────────────────────────────────────

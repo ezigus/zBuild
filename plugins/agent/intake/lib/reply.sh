@@ -185,8 +185,8 @@ _ireq_hold() {
                   | .cq += [{line: $o.line, code: $o.code, t: $t, q: $q}] end
             elif $call == "check" and $o.op == "new" and ($o | rec_isfinding) and (($o.fields.type // "question") | IN("question") | not) then
               .hard += ["line \($o.line): \($o.code) is of type \($o.fields.type): say what is wrong as a finding of type missing, misread or not-asked"]
-            elif $o.op == "new" and ($o | rec_isfinding) and ($o | ctype) then
-              .hard += ["line \($o.line): \($o.code): a finding of type \($o.fields.type) is the check'"'"'s; the writing call answers it by its id"]
+            elif $o.op == "new" and ($o | rec_isfinding) and (($o.fields.type // "question") | IN("question") | not) then
+              .hard += ["line \($o.line): \($o.code): a finding of type \($o.fields.type) is a check'"'"'s; the writing call answers it by its id"]
             elif $o.op == "new" and $o.kind == "requirement" then
               ($o.fields.source // []) as $src
               | if ($src | length) == 0 then .hard += ["line \($o.line): \($o.code) does not say which part of the issue it came from: source: <each part it came from, as labelled, comma separated>"]
