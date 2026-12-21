@@ -64,8 +64,7 @@ _go() {   # <dir> — intake's requirements for the issue
 # _nth <job words> <n> — the n-th prompt of the call whose job starts so.
 _nth() { awk -v j="$1" -v n="$2" 'BEGIN{RS="\x1e\n"} index($0, j) { if (++k == n) { print; exit } }' "$P"; }
 _flat() { tr '\n' ' ' <<< "$1" | tr -s ' '; }
-# _told <label> <job words> <rule words> — the rule in the call's first prompt
-# and in what its ask again adds.
+# _told <label> <job words> <rule words> — the rule in the first prompt and in what its ask again adds.
 _told() {
     local first again added
     first="$(_nth "$2" 1)"; again="$(_nth "$2" 2)"
@@ -87,7 +86,7 @@ _with_list() { local d="$TEST_TEMP_DIR/l$RANDOM$RANDOM"; cp -R "$L" "$d"; printf
 
 # ── TR2: the writing call ────────────────────────────────────────────────────
 print_test_section "TR2: the writing call's rules"
-_row_w TR2 $'RQFLAG: open — Add a --flag option.' "which part of the issue it came from"
+_row_w TR2 $'RQFLAG: open — Add a --flag option.' "source: <each part it came from, as labelled, comma separated>"
 _row_w TR2 $'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:9' "a source names only parts the issue has"
 _row_w TR2 $'RQCODE: open — Keep the exit code\nsource: HYTEXT-1:4\nlimit: true' 'a limit starts "Do not" or "Never"'
 _row_w TR2 $'RQSEER: open — See R1 above.\nsource: HYTEXT-1:5' "write the id of the requirement it means instead"
@@ -97,11 +96,13 @@ _row_w TR2 'RQFLAG-1: rejudge — the words changed' "only your stage's code mov
 Q=$'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.'
 QL="$TEST_TEMP_DIR/qlist"; W=("$Q") C=('LOOP_COMPLETE'); _go "$QL"
 _row_w TR2 'RQASKQ-1: wrong — it is clear' \
-    "the writing call makes requirements, limits and questions, moves a requirement to open or removed, rewords one, or answers a finding by its id" "$QL"
+    "the writing call makes requirements, limits and questions, moves a requirement to open or removed, rewords one, or answers a finding of its checks (missing, misread, not-asked, already-true, contradicts-adr, gone) by its id" "$QL"
 _row_w TR2 'RQCODE-1: removed — not wanted' "is removed only once the issue no longer states it" "$(_with_list)"
 _row_w TR2 $'RQFLAG: open — Add a flag that prints\nsource: HYTEXT-1:2' "never a paraphrase or a part of a sentence"
-_row_w TR2 $'RQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding' "the issue's unclear words"
-_row_w TR2 $'RQASKQ: open — a number or a name\nkind: finding\nquote: Add a --flag option.' "ASSUMED: <the reading"
+_row_w TR2 $'RQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding' "quote: <the issue's unclear words, copied as they are>"
+_row_w TR2 $'RQASKQ: open — a number or a name\nkind: finding\nquote: Add a --flag option.' "<the readings you see>; ASSUMED: <the reading you act on>"
+_row_w TR2 $'RQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: words the issue never wrote' "copy the issue's own words"
+assert_contains "[TR2] the call is told a question with no issue text to be about is left out" "$(_flat "$(_nth "$WJ" 1)")" "there is no issue text for it to be about: leave it out"
 
 # ── TR3: the check ───────────────────────────────────────────────────────────
 print_test_section "TR3: the check's rules"
@@ -110,6 +111,14 @@ _row_c TR3 $'RQMISR: open — narrower than the issue — ACCEPTED IF: the whole
     "a finding of type misread or not-asked is about one requirement in the list"
 _row_c TR3 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nabout: RQFLAG-1\nquote: Print its value when set.' \
     "what the list misses is about no requirement: no about: line"
+_row_c TR3 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing' \
+    "quote: <the issue's words it is about, copied as they are>"
+_row_c TR3 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nquote: words the issue never wrote' \
+    "copy the issue's own words"
+_row_c TR3 $'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype: gone\nabout: RQFLAG-1\nquote: Add a --flag option.' \
+    "say what is wrong as a finding of type missing, misread or not-asked"
+W=("$Q") C=('RQASKQ-1: closed — answered: words the issue never wrote' 'LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/cqa"
+_told TR3 "$CJ" "quote the issue's own words that answer it"
 W=("$Q") C=('RQASKQ-1: closed — because' 'LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/cq"
 _told TR3 "$CJ" "is closed saying answered: <the issue's words that answer it>, or not needed: <why>"
 # The check's last rule: the shared reader refuses every other line first, so
@@ -136,6 +145,11 @@ W=($'RQMISS-1: not-mine — the issue must say it\nfix: test' 'RQMISS-1: wrong �
 _told TR4 "$WJ" "your answer goes to your check alone, with no fix: line"
 _af=""; zb_record_answer_form_v _af "change"
 assert_contains "[TR4] every stage's answer form says it" "$(_flat "$_af")" "your answer goes to your check alone, with no fix: line"
+assert_eq "[TR4] ...and shows not-mine and its fix: line only under another stage's finding" "yes" \
+    "$(awk '/^A finding another stage raised/ { o = 1 } /^(<its id>: not-mine|fix:)/ && !o { bad = 1 } END { print (o && !bad) ? "yes" : "no" }' <<< "$_af")"
+_w1="$(_nth "$WJ" 1 | sed '/^THE RECORDS:/,/^## /d')"   # its records shown carry their own fix: field
+assert_eq "[TR4] intake's writing call, whose findings are all its own checks', is shown no fix: line and no not-mine" "0|0" \
+    "$(grep -c '^ *fix:' <<< "$_w1")|$(grep -c 'not-mine' <<< "$_w1")"
 
 cleanup_test_env
 print_test_results

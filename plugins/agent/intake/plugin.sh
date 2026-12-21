@@ -294,7 +294,8 @@ _intake_run_inner() {
             return 1
         fi
         if [[ "$_INTAKE_REPO_OUTCOME" == fail ]]; then
-            _intake_write_result "$_art" fail "$_INTAKE_REPO_REASON" "{}" || return 1
+            # Its findings wait on the writing call: the next try never keeps the list (ADR-068 §4).
+            _INTAKE_REQ_META='{"input_fp":null}' _intake_write_result "$_art" fail "$_INTAKE_REPO_REASON" "{}" || return 1
             stage_summary_write "${_intake_art:+$_intake_art/intake-summary.md}" "intake" "fail" \
                 "$_INTAKE_REPO_REASON" "$_INTAKE_REPO_BODY"
             return 0

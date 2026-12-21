@@ -29,7 +29,7 @@ EOF
 
 _ireq_write_own() {
     local _q="" _a=""; zb_question_record_rules_v _q "$_IREQ_PX"
-    zb_record_answer_form_v _a "requirement"
+    zb_record_answer_form_v _a "requirement" "" own
     cat <<EOF
 Your job: list every requirement this issue states — each thing the change must
 do or deliver, in the issue's own words. A requirement may be written as a
@@ -78,7 +78,13 @@ gone). For each: make the change it asks for, then answer it by its id:
 ${_a}
 
 Nothing else: the writing call makes requirements, limits and questions, moves
-a requirement to open or removed, rewords one, or answers a finding by its id.
+a requirement to open or removed, rewords one, or answers a finding of its
+checks (missing, misread, not-asked, already-true, contradicts-adr, gone) by its
+id.
+
+A question quotes the issue: one whose quote is not the issue's words is left
+out, with a note — copy the issue's own words. A question the issue's texts do
+not hold — there is no issue text for it to be about: leave it out.
 
 ${_q}
 Write the requirement in the issue's own words all the same.
@@ -87,8 +93,7 @@ When nothing needs to change, answer only: LOOP_COMPLETE
 EOF
 }
 
-# _ireq_check_own [owed ids] — the check's own part; the requirements it owes
-# a status are named in it (#2800's owes, ADR-077 §6).
+# _ireq_check_own [owed ids] — the check's own part, naming the requirements it owes a status.
 _ireq_check_own() {
     # #2629 (ADR-069 §3): the list traces to the issue, in the rule's words.
     local _trace="" _rf="" _ow _end; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue's text"; zb_record_form_v _rf
@@ -137,13 +142,14 @@ the list; what the list misses is about no requirement: no about: line.
   when to do the work, which no change to the code can show is met, or an item
   no sentence of the issue asks for. It needs no quote. A limit is never
   not-asked while the issue states it.
-A quote that is not the issue's words is left out, with a note.
+A quote that is not the issue's words is left out, with a note — copy the issue's own words.
 
 You may state that a requirement holds: <its id>: holds — <why>.
 
 Each question asked about the issue is shown too. When the issue now
 answers it, or it is not needed, close it: a question is closed saying
-answered: <the issue's words that answer it>, or not needed: <why>:
+answered: <the issue's words that answer it>, or not needed: <why>; for answered,
+quote the issue's own words that answer it:
   ${_IREQ_PX}ASKQ-1: closed — answered: <the issue's words that answer it>
   ${_IREQ_PX}ASKQ-1: closed — not needed: <why>
 Leave it as it is while it stands.

@@ -8,6 +8,9 @@
 #   RA3 [change]: the repository check is shown its open finding with the
 #                 answer, and judges its requirement again: holds closes the
 #                 finding; the same finding raised again keeps it open
+#   RA5 [change]: on an unchanged issue, intake keeps its list only while no
+#                 repository-check finding is open: one open reaches the writing
+#                 call
 #   RA4 [change]: each rule the repository check's reply is refused by is in its
 #                 prompt, in the refusal's words
 set -uo pipefail
@@ -30,8 +33,10 @@ source "$SCRIPT_DIR/repo-check-fixture.sh"
 
 # Every repository-check prompt, in order.
 _LOG="$TEST_TEMP_DIR/repo-prompts"
+_WCALLS="$TEST_TEMP_DIR/write-calls"
 _route_call_claude() {
     [[ "$2" != *"THE REPOSITORY —"* ]] || printf '%s\n\x1e\n' "$2" >> "$_LOG"
+    [[ "$2" != *"Your job: list every requirement"* ]] || printf 'x\n' >> "$_WCALLS"
     _ROUTE_RESPONSE="$(_model "$2")"; return 0
 }
 _nth() { awk -v n="$1" 'BEGIN{RS="\x1e\n"} NR==n' "$_LOG"; }
@@ -59,14 +64,39 @@ assert_eq "[RA3] the same finding raised again: it stays open, one record" "open
 _intake_reply 'RQDONE-1: wrong — the event must carry the reason, and the check only logs it'
 export ZBUILD_STAGE_TRY=3
 : > "$_LOG"; _IC_ANSWER="$H_S"$'\n\n'"$H_E"; _run
+assert_contains "[RA3] the third repository check is shown the second answer" "$(_flat "$(_nth 1)")" "the event must carry the reason, and the check only logs it"
 assert_eq "[RA3] judged still needed on the answer: the finding closed" "closed" "$(_fstate RQDONE-1)"
 unset ZBUILD_STAGE_TRY
 
+print_test_section "RA5: an open repository-check finding reaches the writing call"
+_body='Shape-floor events carry the reason.
+
+Every shape_floor event has a reason.'
+_set_gh_mock "Shape-floor events" "$_body" 0
+_IR=$'RQEVNT: open — Every shape_floor event has a reason.\nsource: HYTEXT-1:3'
+_S="$TEST_TEMP_DIR/ra5"; mkdir -p "$_S/docs/adr"
+cp "$TEST_TEMP_DIR/ra/docs/adr/ADR-069.md" "$_S/docs/adr/"
+export ZBUILD_ISSUE="$_ZB_ID" ZBUILD_ARTIFACT_DIR="$ARTIFACT_DIR" ZBUILD_REPO_ROOT="$_S"; unset ZBUILD_GOAL
+_intake() {   # _intake <repo answer> — a new run's intake, on the records the last left
+    _RN=$((${_RN:-0} + 1)); local -x ZBUILD_RUN_ID="ra5-$_RN"   # a new run: the repository check judges again
+    : > "$_WCALLS"; _IC_ANSWER="$1"; _test_hydrate_run; intake_run intake "$STATE_FILE" >/dev/null 2>&1
+}
+_intake "$H_E"; _intake "$H_E"
+assert_eq "[RA5] setup: an unchanged issue, nothing open: the list kept, no writing call" "pass|0" \
+    "$(jq -r .outcome "$ARTIFACT_DIR/intake-output.json")|$(grep -c x "$_WCALLS")"
+_intake "$ADR_E"
+assert_eq "[RA5] setup: the repository check raises a finding; intake fails" "fail" "$(jq -r .outcome "$ARTIFACT_DIR/intake-output.json")"
+_R="$ARTIFACT_DIR/intake-output.json"
+_IR='RQADR-1: wrong — the issue amends ADR-069 for these events'
+_intake "$H_E"
+assert_eq "[RA5] the same issue with that finding open: the writing call is asked, and answers it" "1|the issue amends ADR-069 for these events" \
+    "$(grep -c x "$_WCALLS")|$(_answers RQADR-1)"
+unset _IR
+
 print_test_section "RA4: each rule it is held to is in its prompt"
-# _told <label> <reply> <rule words> — the rule in the first prompt and in what
-# the ask again adds.
+# _told <label> <reply> <rule words> — the rule in the first prompt and in what the ask again adds.
 _told() {
-    _setup "ra4$RANDOM"; : > "$_LOG"; _IC_ANSWER="$2"; _IC_ANSWER_2="$H_E"$'\n\n'"$H_S"; _run
+    _setup "ra4$RANDOM$RANDOM"; : > "$_LOG"; _IC_ANSWER="$2"; _IC_ANSWER_2="$H_E"$'\n\n'"$H_S"; _run
     local first again
     first="$(_nth 1)"; again="$(_nth 2)"
     assert_contains "[$1] told: $3" "$(_flat "$first")" "$3"
@@ -79,6 +109,9 @@ _told RA4 $'RQBAD: open — x — ACCEPTED IF: y\ntype: gone\nabout: RQNONE-1\nq
 _told RA4 $'RQSKIP-1: removed — not needed\n\n'"$H_E" \
     "the repository check answers each requirement it is shown, holds or a finding about it, and asks a question about an ADR the issue cites that does not match; nothing else"
 _told RA4 "$H_E" "each requirement shown has one answer: holds, or one finding about it"
+_told RA4 "$H_E"$'\n\n'"$DONE_S"$'\n\n'"${DONE_S/RQDONE/RQDTWO}" "each requirement shown has one answer: holds, or one finding about it"
+_told RA4 $'RQCITE: open — the issue cites ADR-069 §9; ASSUMED: its words\ntype: question\nquote: words the issue never wrote\n\n'"$H_E"$'\n\n'"$H_S" \
+    "copy the issue's own words"
 _told RA4 "$H_E"$'\n\n'"$H_S"$'\n\n'"$DONE_S" "each requirement shown has one answer: holds, or one finding about it"
 _told RA4 "${DONE_S%%quote: *}"$'\n\n'"$H_E" "quote: <file> | <the line that shows it>"
 _told RA4 "${DONE_S%%quote: *}quote: lib/check.sh | skip"$'\n\n'"$H_E" "QUOTE is <file> | <one line from it, at least three words>"

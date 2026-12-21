@@ -71,7 +71,7 @@ assert_contains "[H8] ...and an earlier try's change is said to be one" "$_forms
 # holds but needs another kind's change is not-mine with that kind on fix:,
 # never wrong because "your output is already right".
 assert_contains "[H8] needs no change anywhere is wrong, and why" "$_forms" "If the finding needs no change anywhere, answer wrong, and say why."
-assert_contains "[H8] another kind's change is not-mine, with that kind on fix:" "$_forms" "If it holds but the change it needs is of another kind than yours, answer not-mine, and name that kind on the fix: line."
+assert_contains "[H8] another kind's change is not-mine, with that kind on fix:" "$_forms" "not-mine — it holds, and the change it needs is of another kind than yours: name that kind on the fix: line."
 _h8_old=0; [[ "$_forms" == *"already right, answer wrong"* || "$_forms" == *"say who"* ]] && _h8_old=1
 assert_eq "[H8] no answer is told to route by \"already right\" or by naming a stage" "0" "$_h8_old"
 

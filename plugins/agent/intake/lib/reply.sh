@@ -98,7 +98,7 @@ _ireq_tier_v() {
 # fails, its reply cannot be used, or the write is refused (broken, in the
 # library's words).
 _ireq_take() {
-        local call="$1" file="$2" issue="$3" msg view owes shown prompt own rc=0 st
+    local call="$1" file="$2" issue="$3" msg view owes shown prompt own rc=0 st
     st="{\"by\":\"intake\",\"prefix\":\"${_IREQ_PX:-RQ}\",\"creates\":[\"requirement\",\"finding\"]"
     # The check is intake's validator: it closes intake's questions (ADR-077 step 8).
     [[ "$call" == check ]] && st+=',"closes":true'
@@ -183,11 +183,13 @@ _ireq_hold() {
                   | .claims += [$n | f_claim]
                   | .ops += [$n | rec_raise($mine) | . + {line: $o.line}]
                   | .cq += [{line: $o.line, code: $o.code, t: $t, q: $q}] end
+            elif $call == "check" and $o.op == "new" and ($o | rec_isfinding) and (($o.fields.type // "question") | IN("question") | not) then
+              .hard += ["line \($o.line): \($o.code) is of type \($o.fields.type): say what is wrong as a finding of type missing, misread or not-asked"]
             elif $o.op == "new" and ($o | rec_isfinding) and ($o | ctype) then
               .hard += ["line \($o.line): \($o.code): a finding of type \($o.fields.type) is the check'"'"'s; the writing call answers it by its id"]
             elif $o.op == "new" and $o.kind == "requirement" then
               ($o.fields.source // []) as $src
-              | if ($src | length) == 0 then .hard += ["line \($o.line): \($o.code) does not say which part of the issue it came from: give it a line source: <the part, as labelled>"]
+              | if ($src | length) == 0 then .hard += ["line \($o.line): \($o.code) does not say which part of the issue it came from: source: <each part it came from, as labelled, comma separated>"]
                 elif any($src[]; . as $s | $refs | index($s) | not) then .hard += ["line \($o.line): \($o.code) names \([$src[] | select(. as $s | $refs | index($s) | not)] | join(", ")), which the issue does not have: a source names only parts the issue has"]
                 elif $o.fields.limit == true and (($o.text | ascii_downcase | test("^(do not|don.t|never)\\s")) | not) then
                   .hard += ["line \($o.line): \($o.code) is a limit, and a limit starts \"Do not\" or \"Never\": say what the change must not do"]
@@ -197,8 +199,8 @@ _ireq_hold() {
             # A question in the wrong form is left out, and asked again once
             # (soft): a bad question never stops intake (#2571).
             elif $o.op == "new" and ($o | rec_isfinding) then
-              if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote the issue'"'"'s unclear words under it, quote: <the words>"]
-              elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: give the readings you see and the one you act on, ASSUMED: <the reading>"]
+              if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote: <the issue'"'"'s unclear words, copied as they are>"]
+              elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: <the readings you see>; ASSUMED: <the reading you act on>"]
               else ($tx | it_about($o.fields.quote)) as $ab
                 # A question is about the issue text it quotes (audit D5/F22, A2: one, never none).
                 | if $ab == null then .qsoft += ["line \($o.line): \($o.code) is a question, and there is no issue text for it to be about: leave it out"]
@@ -225,7 +227,7 @@ _ireq_hold() {
                  and ((($o.after.text // "") | ascii_downcase | test("^(do not|don.t|never)\\s")) | not) then
               .hard += ["line \($o.line): \($o.id) is a limit, and a limit starts \"Do not\" or \"Never\": say what the change must not do"]
             elif $o.op == "field" and $r != null then .ops += [$o]
-            elif $call == "write" then .hard += ["line \($o.line): nothing else: the writing call makes requirements, limits and questions, moves a requirement to open or removed, rewords one, or answers a finding by its id"]
+            elif $call == "write" then .hard += ["line \($o.line): nothing else: the writing call makes requirements, limits and questions, moves a requirement to open or removed, rewords one, or answers a finding of its checks (missing, misread, not-asked, already-true, contradicts-adr, gone) by its id"]
             else .hard += ["line \($o.line): the check raises a finding about the list, states holds on a requirement, or closes a question; nothing else"] end)
         | def one: tostring | gsub("[\n\u001f]"; " ");
         .soft = .qsoft
@@ -279,7 +281,7 @@ _ireq_hold() {
     local left=""
     while IFS=$'\x1f' read -r l code text q; do
         [[ -n "$code" ]] || continue
-        if [[ -z "$q" && "$text" != not-asked ]]; then zb_rec_hold_leave "$l" "$code has no quote: quote: <the issue's words>"; left+="${left:+ }$code"
+        if [[ -z "$q" && "$text" != not-asked ]]; then zb_rec_hold_leave "$l" "$code has no quote: quote: <the issue's words it is about, copied as they are>"; left+="${left:+ }$code"
         elif [[ -n "$q" ]] && ! _zb_unclear_words_hold "$_IREQ_ISSUE" "$q"; then
             zb_rec_hold_leave "$l" "$code quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"; left+="${left:+ }$code"
         fi
