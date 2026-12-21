@@ -7,19 +7,23 @@
 # Only a file the branch did not change is checked, so a test this branch wrote
 # or edited never hides behind an old failure. Runs only when a file failed.
 
-# _test_af_ids_v <set> <lines> <file> — the ids of <file>'s failed and not-built tests in <lines>.
+# _test_af_ids_v <failing set> <ran set> <lines> <file> — the ids of <file>'s
+# failed and not-built tests in <lines>, and of every test of it that ran.
 _test_af_ids_v() {
-    local -n _tai="$1"; local st f id _r
-    _tai=()
-    [[ -f "$2" ]] || return 0
+    local -n _tai="$1" _tar="$2"; local st f id _r
+    _tai=(); _tar=()
+    [[ -f "$3" ]] || return 0
     while IFS=$'\t' read -r st f id _r || [[ -n "$st" ]]; do
-        [[ "$f" == "$3" && ( "$st" == failed || "$st" == not-built ) ]] && _tai["$id"]=1
-    done < "$2"
+        [[ "$f" == "$4" ]] || continue
+        [[ "$st" == failed || "$st" == not-built ]] && _tai["$id"]=1
+        [[ "$st" == passed || "$st" == failed ]] && _tar["$id"]=1
+    done < "$3"
 }
 
 # _test_already_failing_v <array> <staging> <repo_root> <pid_file> <pgid_file>
 #   <failing files, one per line> <result lines> — the failing files whose
-# failing tests (ADR-078 §4) all fail on the merge base too. Each file is run
+# failing tests (ADR-078 §4) all fail on the merge base too, and in which every
+# test that ran on the base ran with the change. The caller's _TS_* are kept. Each file is run
 # alone, with the repository's own commands, on a copy of <staging> set to the
 # base the same way (so the files git ignores are there too). A file whose run
 # on the base gives no usable result is not excused. <staging>-base is removed
@@ -27,7 +31,8 @@ _test_af_ids_v() {
 _test_already_failing_v() {
     local -n _taf="$1"; local tmp="$2" repo="$3" pidf="$4" pgidf="$5" failing="$6" lines="$7"
     local base head f id wt="$2-base" ok
-    local -A changed=() seen=() hid=() bid=()
+    local -A changed=() seen=() hid=() bid=() hran=() bran=()
+    local -a _ts_keep=("$_TS_OUT" "$_TS_RC" "$_TS_CMD" "$_TS_BUILD" "$_TS_BROKEN")
     local -a cand=()
     _taf=()
     [[ -n "$failing" ]] || return 0
@@ -50,12 +55,14 @@ _test_already_failing_v() {
     for f in "${cand[@]}"; do
         _test_suite "$wt" "" "$pidf" "$pgidf" "$wt.lines" "$f"
         [[ -z "$_TS_BUILD" && -z "$_TS_BROKEN" ]] || continue
-        _test_af_ids_v hid "$lines" "$f"; _test_af_ids_v bid "$wt.lines" "$f"
+        _test_af_ids_v hid hran "$lines" "$f"; _test_af_ids_v bid bran "$wt.lines" "$f"
         (( ${#hid[@]} > 0 )) || continue
         ok=1; for id in "${!hid[@]}"; do [[ -n "${bid[$id]:-}" ]] || { ok=0; break; }; done
+        for id in "${!bran[@]}"; do [[ -n "${hran[$id]:-}" ]] || { ok=0; break; }; done
         (( ok == 1 )) && _taf+=("$f")
     done
     rm -rf "$wt" "$wt.lines" "$wt.lines.rc"
+    _TS_OUT="${_ts_keep[0]}"; _TS_RC="${_ts_keep[1]}"; _TS_CMD="${_ts_keep[2]}"; _TS_BUILD="${_ts_keep[3]}"; _TS_BROKEN="${_ts_keep[4]}"
     emit_event "test.already_failing" "files=${#_taf[@]}" "checked=${#cand[@]}" 2>/dev/null || true
     return 0
 }

@@ -206,6 +206,19 @@ _rt_run_mutation() {
   return "$_mrc"
 }
 
+# _rt_files_checks [file...] — a --files run given a check's file runs the check
+# (ADR-078 §3–§4): package.json the lint tier, scripts/run-mutation.sh the mutation run.
+_rt_files_checks() {
+  local f rc=0
+  for f in "$@"; do
+    case "$f" in
+      package.json) declare -F run_lint_tier >/dev/null || source "$SCRIPT_DIR/run-tests-tiers.sh"; run_lint_tier || rc=1 ;;
+      scripts/run-mutation.sh) _rt_run_mutation || rc=1 ;;
+    esac
+  done
+  return "$rc"
+}
+
 # _rt_keep_tail <output> <tail_file> — a failed file's last 6 non-blank output
 # lines, on one line (⏎ between), colour and tabs taken out: the results
 # command's reason a file stopped (ADR-078 §3). Builtins only: no process.

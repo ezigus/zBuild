@@ -100,7 +100,12 @@ assert_contains "[F3] and the file it points at" "$_sum" "points at: plugins/x/t
 print_test_section "F4/F5/F7: reasons and what they point at"
 assert_contains "[F4] the message is part of the reason" "$(_of tests/unit/guard-test.sh .reason)" "found 1:"
 assert_contains "[F5] a file that stopped says so" "$(_of tests/unit/state-test.sh .reason)" "exited 127"
-assert_eq "[F7] no self, no missing file, nothing outside the tree" "" "$(_of tests/unit/state-test.sh '.points_at | join(",")')"
+_pts="$(_of tests/unit/guard-test.sh '.points_at | join(",")')"
+if [[ "$_pts" == *missing-test.sh* || "$_pts" == */etc/hosts* ]]; then
+    assert_fail "[F7] no missing file, nothing outside the tree" "$_pts"
+else
+    assert_pass "[F7] no missing file, nothing outside the tree"
+fi
 if [[ "$(_of tests/unit/guard-test.sh '.points_at | join(",")')" == *guard-test.sh* ]]; then
     assert_fail "[F7] points_at never names the failing file itself" "$(_of tests/unit/guard-test.sh '.points_at')"
 else

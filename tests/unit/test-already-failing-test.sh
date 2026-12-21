@@ -33,6 +33,10 @@
 #              folder leaves out legacy-DoNotUse/, ADR-059 §2)
 # AF11 [change] the nested run's state folder is not the repository's work:
 #              git status in the copy does not show it (#2367)
+# AF12 a file is excused only when every test that ran in it on the starting
+#      code also ran with the change: a change that stops its tests is its own
+# AF13 the starting code's own problem (its result unusable) never replaces the
+#      change's failure in what the next stage reads
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -186,6 +190,43 @@ printf '#!/usr/bin/env bash\nmkdir -p "$ZBUILD_STATE_ROOT" && printf x > "$ZBUIL
 _g add -A; _g commit -q -m fence
 _run 11
 assert_eq "[AF11] git status in the copy does not show the nested run's state: the suite passes" "pass" "$(_j '.outcome')"
+
+print_test_section "AF12: a change that stops an already-failing file's tests stands"
+_repo r12
+# A runner like zbuild's: a line for every check it ran and one for the file.
+cat > "$R/scripts/run-tests.sh" <<'RUN'
+#!/usr/bin/env bash
+T=$'\t'; files=(); if [[ "${1:-}" == "--files" ]]; then shift; files=("$@"); else files=(tests/unit/*.sh); fi
+res=""; for f in "${files[@]}"; do
+    out="$(bash "$f" 2>&1)"; rc=$?
+    while IFS= read -r l; do [[ "$l" == *"✗ "* ]] && res+="failed$T$f$T${l#*✗ }"$'\n'; [[ "$l" == *"✓ "* ]] && res+="passed$T$f$T${l#*✓ }"$'\n'; done <<< "$out"
+    if (( rc == 0 )); then res+="passed$T$f$T$f"$'\n'; else res+="failed$T$f$T$f${T}exited $rc"$'\n'; fi
+done
+printf '%s' "$res" > .res
+RUN
+printf '#!/usr/bin/env bash
+source lib.sh
+echo "  ✗ A"
+echo "  ✓ B"
+echo "  ✓ C"
+exit 1
+' > "$R/tests/unit/old-test.sh"
+_g add -A; _g commit -q --amend -m base; _g branch -f main HEAD
+printf 'exit 3\n' > "$R/lib.sh"; rm -f "$R/tests/unit/ok-test.sh"; _g add -A; _g commit -q -m stop
+_run 12
+assert_eq "[AF12] the stage fails" "fail" "$(jq -r '.outcome' "$A/test-output.json" 2>/dev/null)"
+assert_eq "[AF12] ...it is not excused: B and C no longer run" "" "$(_j '.data.already_failing // [] | join(",")')"
+
+print_test_section "AF13: the starting code's problem does not replace the change's failure"
+_repo r13
+git -C "$R" mv scripts/run-tests.sh scripts/run.sh
+printf 'test:\n  build: ""\n  run: bash scripts/run.sh\n  run_some: bash scripts/run.sh --files {files}\n  results: cat .res\n' > "$R/.zbuild/config.yaml"
+_g add -A; _g commit -q -m "move the runner"
+_run 13
+assert_eq "[AF13] setup: the stage fails on the old file" "fail" "$(_j '.outcome')"
+_s13="$(cat "$A/test-failures-summary.md" 2>/dev/null)"
+assert_contains "[AF13] the summary names the change's failing file" "$_s13" "tests/unit/old-test.sh"
+if [[ "$_s13" == *"results command"* ]]; then assert_fail "[AF13] ...not the starting code's unusable result" "$_s13"; else assert_pass "[AF13] ...not the starting code's unusable result"; fi
 
 cleanup_test_env
 print_test_results

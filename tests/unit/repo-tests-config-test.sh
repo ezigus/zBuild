@@ -52,6 +52,14 @@ assert_eq "[RT1] a command that only starts and ends with a quote is kept whole"
 assert_eq "[RT1] so is one in single quotes" "'a' {files} 'b'" "${ZB_RT[run_some]-}"
 assert_eq "[RT1] a quoted value loses its quotes" "./r.sh" "${ZB_RT[results]-}"
 assert_eq "[RT1] a single-quoted value loses its quotes" "make" "${ZB_RT[build]-}"
+R1N="$TEST_TEMP_DIR/r1n"
+_repo "$R1N" 'test:
+  results: ./real.sh
+  extra:
+    results: printf "passed\tx\ty\n"
+  run: make test'
+zb_repo_tests_load "$R1N" || true
+assert_eq "[RT1] a key nested deeper in the test block is not one of its keys" "./real.sh" "${ZB_RT[results]-}"
 
 # ── RT2: a missing key makes the commands unusable, naming each one ──────────
 R2="$TEST_TEMP_DIR/r2"
@@ -73,6 +81,7 @@ _repo "$R2C" 'test:
   # build: make'
 rc=0; zb_repo_tests_load "$R2C" || rc=$?
 assert_eq "[RT2] a commented-out key is not declared" "1" "$rc"
+assert_contains "[RT2] ...and it is named, with the file" "$ZB_RT_PROBLEM" ".zbuild/config.yaml: test: needs build"
 
 # ── RT3: run_some gets each file as its own word, never as shell text ────────
 R3="$TEST_TEMP_DIR/r3"
@@ -112,6 +121,10 @@ printf 'passed\ta_test.py\tsuite/a\nfailed\ta_test.py\tsuite/b\texpected 2, got 
 rc=0; zb_repo_tests_results "$R4" "$TEST_TEMP_DIR/r4.out" || rc=$?
 assert_eq "[RT4] the four statuses, each with its file, with and without a message, are read" "0" "$rc"
 assert_eq "[RT4] every line is kept as written" "$(cat "$R4/lines.txt")" "$(cat "$TEST_TEMP_DIR/r4.out")"
+printf 'passed\ta_test.py\tsuite/a\n\n\nfailed\ta_test.py\tsuite/b\n' > "$R4/lines.txt"
+rc=0; zb_repo_tests_results "$R4" "$TEST_TEMP_DIR/r4e.out" || rc=$?
+assert_eq "[RT4] empty lines are ignored" "0" "$rc"
+assert_eq "[RT4] ...and two tests are read" "2" "$ZB_RT_COUNT"
 for bad in $'passd\ta_test.py\tsuite/a' 'passed a_test.py suite/a' $'passed\ta_test.py' $'passed\t\tsuite/a' $'failed\ta_test.py\t\tno id'; do
     printf 'passed\ta_test.py\tsuite/ok\n%s\n' "$bad" > "$R4/lines.txt"
     rc=0; zb_repo_tests_results "$R4" "$TEST_TEMP_DIR/r4.out" || rc=$?
@@ -158,8 +171,38 @@ assert_contains "[RT7] ...whose message carries the end of what it printed: why 
 assert_contains "[RT7] ...the shell's own reason among it" "$(grep $'^failed\tt/stops-test.sh\tt/stops-test.sh' <<< "$got")" "missing_function_of_the_new_code: command not found"
 assert_contains "[RT7] a tagged assertion the file never reached is not-built" "$got" "not-built${T}t/stops-test.sh${T}[#$ISS/RT-3]"
 assert_contains "[RT7] an assertion before the stop still passed" "$got" $'passed\tt/stops-test.sh\tfirst'
-assert_contains "[RT7] a file that exits 0 is itself a passed line" "$got" $'passed\tt/good-test.sh\tt/good-test.sh\n'
+assert_eq "[RT7] a file that exits 0 is itself a passed line" "1" "$(grep -cx $'passed\tt/good-test.sh\tt/good-test.sh' <<< "$got" || true)"
 _absent "[RT7] a passing file is no failed line" "$got" $'failed\tt/good-test.sh'
+
+# A skipped file, a label repeated, a nested run, a file that times out.
+printf '%s\nskip_unless_capable "no such tool here" false\nassert_pass "never"\n' "$_head" > "$R7/t/skip-test.sh"
+printf '%s\nassert_pass "dup"\nassert_pass "dup"\nprint_test_results\n' "$_head" > "$R7/t/dup-test.sh"
+printf '%s\n(cd %q && ZBUILD_TESTS_DIR=%q bash scripts/run-tests.sh --files t/good-test.sh) >/dev/null 2>&1 || true\nassert_pass "outer"\nprint_test_results\n' "$_head" "$R7" "$R7/t" > "$R7/t/nest-test.sh"
+printf '%s\nassert_pass "before"\nsleep 60\n' "$_head" > "$R7/t/hang-test.sh"
+(export ZBUILD_TESTS_DIR="$R7/t" ZBUILD_TEST_FILE_TIMEOUT=1; zb_repo_tests_cmd run_some "$R7" t/skip-test.sh t/dup-test.sh t/nest-test.sh t/hang-test.sh > /dev/null 2>&1) || true
+zb_repo_tests_results "$R7" "$TEST_TEMP_DIR/r7b.out" || true
+got="$(cat "$TEST_TEMP_DIR/r7b.out")"
+assert_contains "[RT7] a file that skips is a skipped line" "$got" $'skipped\tt/skip-test.sh\tt/skip-test.sh'
+assert_contains "[RT7] ...and its reason is a skipped test of it" "$got" $'skipped\tt/skip-test.sh\tno such tool here'
+assert_contains "[RT7] a label repeated in a file is numbered" "$got" $'passed\tt/dup-test.sh\tdup (2)'
+assert_contains "[RT7] a run inside a test file keeps no results: the outer file's lines stand" "$got" $'passed\tt/nest-test.sh\touter'
+_absent "[RT7] ...and the inner run's file is no line of this run" "$got" "t/good-test.sh"
+assert_contains "[#1613/SPEC-5] a file that times out is a failed line that says it timed out" "$got" $'failed\tt/hang-test.sh\tt/hang-test.sh\texited 124 (timed out'
+
+# A file's lines are what its own shell counted: an assertion made on purpose in
+# a subshell or a child bash (a test of the helpers themselves) counts nowhere,
+# so it is no line of the file's.
+R9="$TEST_TEMP_DIR/r9"; mkdir -p "$R9/t" "$R9/.zbuild"; cp "$REPO_ROOT/.zbuild/config.yaml" "$R9/.zbuild/"
+ln -s "$REPO_ROOT/scripts" "$R9/scripts"; ln -s "$REPO_ROOT/tests" "$R9/tests"
+printf '%s\n( assert_fail "made to fail in a subshell" "x" ) >/dev/null\nbash -c %q >/dev/null 2>&1 || true\nassert_pass "counted"\nprint_test_results\n' \
+    "$_head" "source $REPO_ROOT/tests/lib/test-helpers.sh; assert_fail 'made to fail in a child' x" > "$R9/t/probe-test.sh"
+(export ZBUILD_TESTS_DIR="$R9/t"; zb_repo_tests_cmd run_some "$R9" t/probe-test.sh > /dev/null 2>&1) || true
+zb_repo_tests_load "$R9"; zb_repo_tests_results "$R9" "$TEST_TEMP_DIR/r9.out" || true
+got="$(cat "$TEST_TEMP_DIR/r9.out")"
+assert_contains "[RT9] the file passed" "$got" $'passed\tt/probe-test.sh\tt/probe-test.sh'
+assert_contains "[RT9] what its own shell counted is a line" "$got" $'passed\tt/probe-test.sh\tcounted'
+_absent "[RT9] an assertion failed in a subshell is no line" "$got" "made to fail in a subshell"
+_absent "[RT9] an assertion failed in a child bash is no line" "$got" "made to fail in a child"
 
 # A check of the suite that is no test file — the lint tier (`npm run lint`,
 # declared in package.json) and the mutation run — is a test too: a failing
@@ -169,6 +212,11 @@ rc=0; zb_repo_tests_results "$R7" "$TEST_TEMP_DIR/r8.out" || rc=$?
 got="$(cat "$TEST_TEMP_DIR/r8.out")"
 assert_contains "[RT8] a failing lint tier is a failed line, its file the one that declares it" "$got" $'failed\tpackage.json\tlint\t'
 assert_contains "[RT8] ...its message holds what the linter said" "$(grep $'^failed\tpackage.json' <<< "$got")" "SC2034 x unused"
+# A failing check's file is the one to re-run (ADR-078 §4): run_some given it runs the check.
+(export ZBUILD_TESTS_DIR="$R7/t"; ZBUILD_LINT_CMD='echo "bad.sh:4: SC2154 y unset"; false' zb_repo_tests_cmd run_some "$R7" package.json > /dev/null 2>&1) || true
+rc=0; zb_repo_tests_results "$R7" "$TEST_TEMP_DIR/r8s.out" || rc=$?
+assert_contains "[RT8] run_some given package.json runs the lint check again" "$(cat "$TEST_TEMP_DIR/r8s.out")" "SC2154 y unset"
+_absent "[RT7] results hold the last run only: no line of the run before it" "$(cat "$TEST_TEMP_DIR/r8s.out")" "t/bad-test.sh"
 mkdir -p "$TEST_TEMP_DIR/no-mutants"
 (cd "$R7" && ZBUILD_MUTATION_DIR="$TEST_TEMP_DIR/no-mutants" bash scripts/run-tests.sh --tier mutation > /dev/null 2>&1) || true
 rc=0; zb_repo_tests_results "$R7" "$TEST_TEMP_DIR/r8m.out" || rc=$?

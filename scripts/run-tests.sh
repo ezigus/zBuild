@@ -175,6 +175,7 @@ if [[ "${1:-}" == "--files" ]]; then
   # Skips are 0 here, not counted: this path never arms ZBUILD_TEST_SKIP_LOG, so a
   # skipped file is invisible to it. Rendering still goes through the one helper.
   echo "unit: $_tf_passed/$_tf_total passed$(_rt_build_note 0 "$_tf_timedout")"
+  _rt_files_checks "$@" || _tf_failed=$((_tf_failed + 1))
   [[ $_tf_failed -eq 0 ]] && exit 0 || exit 1
 fi
 

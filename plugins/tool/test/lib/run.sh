@@ -103,15 +103,6 @@ _test_run_inner() {
     # from _STAGE_IO_LAST_SEQ.
     local _test_seq=""
     local _test_t0_us="${EPOCHREALTIME/./}"
-    # ADR-078 §4: the repository's own commands; the banner shows its run.
-    local _cmds_ok=1 _test_input_argv
-    zb_repo_tests_load "$repo_root" || _cmds_ok=0
-    _test_input_argv="$(printf '%q' "${ZB_RT[run]:-}")"
-    if stage_io_begin --stage test --kind command \
-            --input "$_test_input_argv" \
-            --metadata "cwd=$tmp" >/dev/null 2>&1; then
-        _test_seq="$_STAGE_IO_LAST_SEQ"
-    fi
 
     # ── Copy repo to tmpdir; tests run against committed HEAD ────────────────
     # Wave 12-C (#662) + ADR-077 amendment §A: after Wave 1 #608 the build
@@ -135,6 +126,15 @@ _test_run_inner() {
     _test_own_git "$repo_root" "$tmp" || warn "test: the tested copy has no git of its own; it is tested without git (#2605)"
     git -C "$tmp" reset -q --hard HEAD >/dev/null 2>&1 || true
     git -C "$tmp" clean -fdq >/dev/null 2>&1 || true
+    # ADR-078 §4: the committed tree's own commands; the banner shows its run.
+    local _cmds_ok=1 _test_input_argv
+    zb_repo_tests_load "$tmp" || _cmds_ok=0
+    _test_input_argv="$(printf '%q' "${ZB_RT[run]:-}")"
+    if stage_io_begin --stage test --kind command \
+            --input "$_test_input_argv" \
+            --metadata "cwd=$tmp" >/dev/null 2>&1; then
+        _test_seq="$_STAGE_IO_LAST_SEQ"
+    fi
     # Wave 12-C (#662): diff_applied is now deprecated — no apply step runs
     # in any path, so the field stays `false` for the whole run. The JSON slot
     # is preserved for schema_version 1 back-compat (consumers may still read

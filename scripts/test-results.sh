@@ -14,23 +14,28 @@ declare -A seen told
 for rcf in "$store"/*.rc; do
     # A check that is no test file (lint, mutation) carries its own id.
     cid=""; IFS=$'\t' read -r rc file cid < "$rcf"
-    id="${file#"$PWD"/}"
-    if [[ "$rc" == 0 ]]; then printf 'passed\t%s\t%s\n' "$id" "${cid:-$id}"
-    else
-        why=""; [[ -f "${rcf%.rc}.tail" ]] && { IFS= read -r why < "${rcf%.rc}.tail" || true; }
-        printf 'failed\t%s\t%s\texited %s%s\n' "$id" "${cid:-$id}" "$rc" "${why:+: $why}"
-    fi
-    [[ -z "$cid" ]] || continue
+    id="${file#"$PWD"/}"; fst=passed
     seen=(); told=(); reached=""
-    if [[ -f "${rcf%.rc}.lines" ]]; then
+    if [[ -z "$cid" && -f "${rcf%.rc}.lines" ]]; then
         while IFS=$'\t' read -r st label msg; do
             [[ -n "$st" ]] || continue
+            # A file that exits 0 having only skipped is a skipped file.
+            [[ "$st" == skipped && -z "$reached" ]] && fst=skipped
+            [[ "$st" == skipped ]] || fst=passed
             n=$(( ${seen[$label]:-0} + 1 )); seen[$label]=$n
             name="$label"; [[ $n -gt 1 ]] && name+=" ($n)"
             reached+="$label"$'\n'
             if [[ -n "$msg" ]]; then printf '%s\t%s\t%s\t%s\n' "$st" "$id" "$name" "$msg"; else printf '%s\t%s\t%s\n' "$st" "$id" "$name"; fi
         done < "${rcf%.rc}.lines"
     fi
+    if [[ "$rc" == 0 ]]; then printf '%s\t%s\t%s\n' "$fst" "$id" "${cid:-$id}"
+    else
+        why=""; [[ -f "${rcf%.rc}.tail" ]] && { IFS= read -r why < "${rcf%.rc}.tail" || true; }
+        # The runner's timeout exits (#1613): 124 gave up, 137 KILL, 143 TERM.
+        how="$rc"; case "$rc" in 124|137|143) how+=" (timed out)" ;; esac
+        printf 'failed\t%s\t%s\texited %s%s\n' "$id" "${cid:-$id}" "$how" "${why:+: $why}"
+    fi
+    [[ -z "$cid" ]] || continue
     [[ "$rc" == 0 || ! -f "$file" ]] && continue
     # A file that stopped: each SPEC tag it holds but never reached did not run.
     while IFS= read -r l || [[ -n "$l" ]]; do

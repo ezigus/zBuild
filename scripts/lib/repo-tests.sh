@@ -11,7 +11,7 @@ _ZB_RT_KEYS=(build run run_some results)
 # zb_repo_tests_load <repo> — reads the test: block of <repo>/.zbuild/config.yaml
 # into ZB_RT; rc 1 with ZB_RT_PROBLEM naming every key not declared (ADR-078 §1).
 zb_repo_tests_load() {
-    local cfg="$1/.zbuild/config.yaml" line in=0 k v missing=()
+    local cfg="$1/.zbuild/config.yaml" line in=0 ind="" k v missing=()
     ZB_RT=(); ZB_RT_PROBLEM=""
     if [[ -f "$cfg" ]]; then
         while IFS= read -r line || [[ -n "$line" ]]; do
@@ -19,9 +19,12 @@ zb_repo_tests_load() {
             [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
             if [[ "$line" != [[:space:]]* ]]; then
                 [[ "$line" =~ ^test:[[:space:]]*$ ]] && in=1 || in=0
-                continue
+                ind=""; continue
             fi
-            [[ $in -eq 1 && "$line" =~ ^[[:space:]]+(build|run|run_some|results):[[:space:]]*(.*)$ ]] || continue
+            # The block's keys are at its first line's indent; deeper lines belong to another key.
+            [[ $in -eq 1 && "$line" =~ ^([[:space:]]+)([^[:space:]].*)$ ]] || continue
+            [[ -n "$ind" ]] || ind="${BASH_REMATCH[1]}"
+            [[ "${BASH_REMATCH[1]}" == "$ind" && "${BASH_REMATCH[2]}" =~ ^(build|run|run_some|results):[[:space:]]*(.*)$ ]] || continue
             k="${BASH_REMATCH[1]}"; v="${BASH_REMATCH[2]}"
             v="${v%"${v##*[![:space:]]}"}"
             # A quoted scalar loses its quotes; a command that only starts and ends with one does not.
@@ -34,7 +37,7 @@ zb_repo_tests_load() {
         if [[ -z "${ZB_RT[$k]+set}" || ( "$k" != build && -z "${ZB_RT[$k]}" ) ]]; then missing+=("$k"); fi
     done
     [[ ${#missing[@]} -eq 0 ]] && return 0
-    local IFS=,; ZB_RT_PROBLEM="$cfg: test: needs ${missing[*]}"
+    local IFS=,; ZB_RT_PROBLEM=".zbuild/config.yaml: test: needs ${missing[*]}"
     ZB_RT_PROBLEM="${ZB_RT_PROBLEM//,/, }"  # the keys, as a list
     return 1
 }

@@ -46,6 +46,7 @@ printf '%s\n' \
 _files() { jq -r '[.[].file] | sort | join(",")' <<< "$1" 2>/dev/null; }
 _reason() { jq -r --arg f "$2" '.[] | select(.file == $f) | .reason' <<< "$1" 2>/dev/null; }
 
+# shellcheck disable=SC2034  # set and read by _test_read_result
 verdict="" passed="" failed="" reason="" _test_summary="" _findings_json="" _rel_paths=""
 _TS_BUILD="" _TS_BROKEN=""
 _test_read_result "$LINES"

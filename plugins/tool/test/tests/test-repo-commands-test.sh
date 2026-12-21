@@ -83,10 +83,18 @@ assert_contains "[TS3] a finding names the failing test" "$F" "drops"
 assert_contains "[TS3] the finding carries its message" "$F" "expected 1, got 2"
 assert_contains "[TS3] the finding is about the test's file" "$F" "a_test.py"
 assert_contains "[TS3] a not-built test is a finding" "$F" "cannot import x"
+# #1208's outcome under ADR-078: the counts are the repository's own, never made up.
+assert_eq "[#1208/SPEC-7a] passed is what the repository's results declare" "1" "$(_out ts3b .data.passed)"
+assert_eq "[#1208/SPEC-7b] failed is what the repository's results command declares" "fail|2" "$(_out ts3b '.outcome + "|" + (.data.failed | tostring)')"
+# TR4's outcome: what failed reaches the error channel the next stage reads.
+_errs="$(cat "$ART/test-errors.log" 2>/dev/null)"
+assert_contains "[TR4] the failing test's message reaches the error channel" "$_errs" "expected 1, got 2"
+assert_contains "[TR4] ...and so does the not-built test's" "$_errs" "cannot import x"
 assert_eq "[TS3] the files to re-run are the failing tests' files" '["a_test.py","c_test.py"]' "$(jq -c 'sort' "$ART/test-red-set.json" 2>/dev/null)"
 R="$(_fx ts3c "$STD" "")"
 _stage "$R" ts3c
 assert_eq "[TS3] no result line at all → broken" "broken" "$(_out ts3c .outcome)"
+assert_eq "[#1208/SPEC-7c] ...with no count made up" "null|null" "$(_out ts3c '(.data.passed | tostring) + "|" + (.data.failed | tostring)')"
 
 # ── TS4: an unusable result → broken, quoting the line ───────────────────────
 R="$(_fx ts4 "$STD" "passed a_test.py adds")"
@@ -114,6 +122,29 @@ mkdir -p "$R/t"; : > "$R/t/a_test.py"; git -C "$R" add -A; git -C "$R" -c user.n
 printf '["t/a_test.py"]' > "$TEST_TEMP_DIR/red.json"
 ZBUILD_TEST_RED_SET="$TEST_TEMP_DIR/red.json" _stage "$R" ts6
 assert_contains "[TS6] the re-run is run_some with the failing test's file" "$(cat "$TEST_TEMP_DIR/ts6.log" 2>/dev/null)" "some t/a_test.py"
+
+# ── TS7: the commands are the committed tree's ───────────────────────────────
+R="$(_fx ts7 "$STD" "failed${T}t/a_test.py${T}drops")"
+printf 'test:\n  build: ""\n  run: "true"\n  run_some: "true"\n  results: printf "passed\\tt.py\\tx\\n"\n' > "$R/.zbuild/config.yaml"
+_stage "$R" ts7
+assert_eq "[TS7] an uncommitted edit to the config decides nothing: the committed commands ran" "fail" "$(_out ts7 .outcome)"
+assert_contains "[TS7] ...the committed run ran" "$(cat "$TEST_TEMP_DIR/ts7.log" 2>/dev/null)" "run"
+
+# ── TS8: a run stopped by a signal, with no usable result, is interrupted ────
+R="$(_fx ts8 'test:
+  build: ""
+  run: kill -TERM $$
+  run_some: kill -TERM $$
+  results: cat results.out' "")"
+_stage "$R" ts8
+assert_eq "[TS8] a run killed by TERM that left no result is interrupted, not broken" "interrupted" "$(_out ts8 .outcome)"
+R="$(_fx ts8b 'test:
+  build: ""
+  run: exit 1
+  run_some: exit 1
+  results: cat results.out' "")"
+_stage "$R" ts8b
+assert_eq "[TS8] a run that exits 1 and left no result is broken" "broken" "$(_out ts8b .outcome)"
 
 cleanup_test_env
 print_test_results  # exits with $FAIL

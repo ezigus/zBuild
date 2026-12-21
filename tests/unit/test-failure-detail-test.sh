@@ -28,20 +28,18 @@ source "$REPO_ROOT/plugins/tool/test/plugin.sh" 2>/dev/null || true
 print_test_header "a failing check's whole message is kept (#2460)"
 setup_test_env "test-failure-detail"
 
-# The checks as assert_fail writes them (the writer); zBuild's results command
-# puts each file's path in front (scripts/test-results.sh, RT7).
-_lines_of() {
-    local f="$1" l; shift
-    ( FAIL=0; TOTAL=0; FAILURES=(); export ZBUILD_RESULT_LINES="$TEST_TEMP_DIR/${f//\//_}.raw"; : > "$ZBUILD_RESULT_LINES"
-      "$@" >/dev/null 2>&1
-      while IFS= read -r l; do printf '%s\t%s\n' "${l%%$'\t'*}" "$f${l#"${l%%$'\t'*}"}"; done < "$ZBUILD_RESULT_LINES" )
-}
-_a() { assert_pass "T1: fine"; assert_fail "T4: both start at iter=1" $'expected: 1, got: 1\n3'; assert_fail "T5: output names the file" "output missing: tests/x.sh"; }
-_b() { assert_fail "B1: prints the path" "output missing: /tmp/out"; }
+# Two test files run by zBuild's own runner, their lines printed by its own
+# results command (scripts/test-results.sh, ADR-078 §3): the writer's own data.
+W="$TEST_TEMP_DIR/w"; mkdir -p "$W/tests"; ln -s "$REPO_ROOT/scripts" "$W/scripts"; ln -s "$REPO_ROOT/tests/lib" "$W/tests/lib"
+_h="source $(printf '%q' "$REPO_ROOT/tests/lib/test-helpers.sh")"
+printf '%s\nassert_pass "T1: fine"\nassert_fail "T4: both start at iter=1" %q\nassert_fail "T5: output names the file" "output missing: tests/x.sh"\nprint_test_results\n' \
+    "$_h" $'expected: 1, got: 1\n3' > "$W/tests/a-test.sh"
+printf '%s\nassert_fail "B1: prints the path" "output missing: /tmp/out"\nprint_test_results\n' "$_h" > "$W/tests/b-test.sh"
 LINES="$TEST_TEMP_DIR/lines"
-{ _lines_of tests/a-test.sh _a; _lines_of tests/b-test.sh _b; } > "$LINES"
+(cd "$W" && ZBUILD_TESTS_DIR="$W/tests" bash scripts/run-tests.sh --files tests/a-test.sh tests/b-test.sh >/dev/null 2>&1; bash scripts/test-results.sh > "$LINES") || true
 assert_contains "[D1] the result line keeps every line of the message" "$(cat "$LINES")" $'failed\ttests/a-test.sh\tT4: both start at iter=1\texpected: 1, got: 1 ⏎ 3'
 
+# shellcheck disable=SC2034  # set and read by _test_read_result
 verdict="" passed="" failed="" reason="" _test_summary="" _findings_json="" _rel_paths=""
 _TS_BUILD="" _TS_BROKEN=""
 _test_read_result "$LINES"
@@ -50,7 +48,7 @@ _rb="$(jq -r '.[] | select(.file == "tests/b-test.sh") | .reason' <<< "$_finding
 assert_contains "[D1] the finding keeps the message's first line" "$_ra" "expected: 1, got: 1"
 assert_contains "[D1] ...and its continued line" "$_ra" "expected: 1, got: 1 ⏎ 3"
 assert_contains "[D2] any message is kept, not only expected/got" "$_rb" "output missing: /tmp/out"
-assert_contains "[D3] it says how many more tests in the file failed" "$_ra" "1 more failing test"
+assert_contains "[D3] it says how many more tests in the file failed (T5 and the file itself)" "$_ra" "2 more failing tests"
 
 _sum="$TEST_TEMP_DIR/summary.md"
 _test_emit_failures_summary "$_sum" fail 3 1 "$(_test_lines_failing "$LINES")" 1 >/dev/null 2>&1
