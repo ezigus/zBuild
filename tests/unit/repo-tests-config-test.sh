@@ -95,12 +95,12 @@ _repo "$R4" 'test:
   run_some: true
   results: cat lines.txt'
 zb_repo_tests_load "$R4"
-printf 'passed\tsuite/a\nfailed\tsuite/b\texpected 2, got 3\nskipped\tsuite/c\nnot-built\tsuite/d\tcannot import x\n' > "$R4/lines.txt"
+printf 'passed\ta_test.py\tsuite/a\nfailed\ta_test.py\tsuite/b\texpected 2, got 3\nskipped\tb_test.py\tsuite/c\nnot-built\tc_test.py\tsuite/d\tcannot import x\n' > "$R4/lines.txt"
 rc=0; zb_repo_tests_results "$R4" "$TEST_TEMP_DIR/r4.out" || rc=$?
-assert_eq "[RT4] the four statuses, with and without a message, are read" "0" "$rc"
+assert_eq "[RT4] the four statuses, each with its file, with and without a message, are read" "0" "$rc"
 assert_eq "[RT4] every line is kept as written" "$(cat "$R4/lines.txt")" "$(cat "$TEST_TEMP_DIR/r4.out")"
-for bad in $'passd\tsuite/a' 'passed suite/a' $'passed\t' $'failed\t\tno id'; do
-    printf 'passed\tsuite/ok\n%s\n' "$bad" > "$R4/lines.txt"
+for bad in $'passd\ta_test.py\tsuite/a' 'passed a_test.py suite/a' $'passed\ta_test.py' $'passed\t\tsuite/a' $'failed\ta_test.py\t\tno id'; do
+    printf 'passed\ta_test.py\tsuite/ok\n%s\n' "$bad" > "$R4/lines.txt"
     rc=0; zb_repo_tests_results "$R4" "$TEST_TEMP_DIR/r4.out" || rc=$?
     assert_eq "[RT5] a line not in the form makes the result unusable: ${bad//$'\t'/<TAB>}" "1" "$rc"
     assert_contains "[RT5] the problem quotes the line: ${bad//$'\t'/<TAB>}" "$ZB_RT_PROBLEM" "$bad"
@@ -109,7 +109,7 @@ _repo "$R4" 'test:
   build: ""
   run: true
   run_some: true
-  results: printf "passed\tx\n"; exit 3'
+  results: printf "passed\tx_test\tx\n"; exit 3'
 zb_repo_tests_load "$R4"
 rc=0; zb_repo_tests_results "$R4" "$TEST_TEMP_DIR/r4.out" || rc=$?
 assert_eq "[RT5] a results command that exits non-zero makes the result unusable" "1" "$rc"
@@ -137,12 +137,12 @@ zb_repo_tests_load "$R7"
 rc=0; zb_repo_tests_results "$R7" "$TEST_TEMP_DIR/r7.out" || rc=$?
 assert_eq "[RT7] zBuild's results command prints a usable result" "0" "$rc"
 got="$(cat "$TEST_TEMP_DIR/r7.out")"
-assert_contains "[RT7] a passing assertion is a passed line, named by its file" "$got" "passed${T}t/good-test.sh: [#$ISS/RT-1] adds"
-assert_contains "[RT7] a failing assertion is a failed line with its message" "$got" "failed${T}t/bad-test.sh: [#$ISS/RT-2] drops${T}expected 1, got 2"
-assert_contains "[RT7] a file that exits non-zero is itself a failed line" "$got" $'failed\tt/stops-test.sh\texited 127'
-assert_contains "[RT7] a tagged assertion the file never reached is not-built" "$got" "not-built${T}t/stops-test.sh: [#$ISS/RT-3]"
-assert_contains "[RT7] an assertion before the stop still passed" "$got" $'passed\tt/stops-test.sh: first'
-assert_contains "[RT7] a file that exits 0 is itself a passed line" "$got" $'passed\tt/good-test.sh\n'
+assert_contains "[RT7] a passing assertion is a passed line, named by its file" "$got" "passed${T}t/good-test.sh${T}[#$ISS/RT-1] adds"
+assert_contains "[RT7] a failing assertion is a failed line with its message" "$got" "failed${T}t/bad-test.sh${T}[#$ISS/RT-2] drops${T}expected 1, got 2"
+assert_contains "[RT7] a file that exits non-zero is itself a failed line" "$got" $'failed\tt/stops-test.sh\tt/stops-test.sh\texited 127'
+assert_contains "[RT7] a tagged assertion the file never reached is not-built" "$got" "not-built${T}t/stops-test.sh${T}[#$ISS/RT-3]"
+assert_contains "[RT7] an assertion before the stop still passed" "$got" $'passed\tt/stops-test.sh\tfirst'
+assert_contains "[RT7] a file that exits 0 is itself a passed line" "$got" $'passed\tt/good-test.sh\tt/good-test.sh\n'
 _absent "[RT7] a passing file is no failed line" "$got" $'failed\tt/good-test.sh'
 
 cleanup_test_env

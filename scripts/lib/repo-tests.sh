@@ -53,7 +53,7 @@ zb_repo_tests_cmd() {
 }
 
 # zb_repo_tests_results <repo> <out> — runs results into <out> and checks every
-# line is `<status> TAB <test id> [TAB <message>]`; rc 1 with ZB_RT_PROBLEM
+# line is `<status> TAB <test file> TAB <test id> [TAB <message>]`; rc 1 with ZB_RT_PROBLEM
 # quoting the first line that is not, or saying how the command exited (§2).
 zb_repo_tests_results() {
     local repo="$1" out="$2" rc=0 line
@@ -65,8 +65,8 @@ zb_repo_tests_results() {
     fi
     while IFS= read -r line || [[ -n "$line" ]]; do
         [[ -z "$line" ]] && continue
-        [[ "$line" =~ ^(passed|failed|skipped|not-built)$'\t'[^$'\t']+($'\t'.*)?$ ]] && continue
-        ZB_RT_PROBLEM="the results command printed a line not in the form <status> TAB <test id> [TAB <message>]: $line"
+        [[ "$line" =~ ^(passed|failed|skipped|not-built)$'\t'[^$'\t']+$'\t'[^$'\t']+($'\t'.*)?$ ]] && continue
+        ZB_RT_PROBLEM="the results command printed a line not in the form <status> TAB <test file> TAB <test id> [TAB <message>]: $line"
         return 1
     done < "$out"
     return 0
