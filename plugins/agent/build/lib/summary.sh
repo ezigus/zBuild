@@ -377,15 +377,18 @@ _build_restore_authored_testfiles() {
     printf '%s' "$n"
 }
 
-# Handed on: build's current not-mine, fix: test answer to a live record; the files that record, or the one it is about, names (ADR-069 §5).
+# A test file every live finding about which build's current answer hands on (not-mine, fix: test) is the test writer's (ADR-069 §5).
 _build_handed_tests_v() {
     local -n _bht="$1"; local _m; local -a _fs=()
     _bht=""
     zb_stage_msg_v _m _fs "" "" "$2" 2>/dev/null || return 0
     _zb_rec_view_run 'def viewtail: (map({key: .id, value: .}) | from_entries) as $ix
         | def recfiles: ((.fields.files // []) + [.fields.file // empty]) | map(strings);
-        [.[] | select(rec_live) | select([.answers[] | select(.by == "build" and .current)] | last | (.state == "not-mine" and .fix == "test"))
-         | recfiles + ([.fields.about // empty] | map(strings | $ix[.] // empty | recfiles) | add // [])] | add // [] | unique | join("\n");' \
+        def handed: [.answers[] | select(.by == "build" and .current)] | last | (.state == "not-mine" and .fix == "test");
+        def named: recfiles + ([.fields.about // empty] | map(strings | $ix[.] // empty | recfiles) | add // []);
+        [.[] | select(rec_isfinding and rec_live)] as $live
+        | ([$live[] | select(handed) | named] | add // []) - ([$live[] | select(handed | not) | named] | add // [])
+        | unique | join("\n");' \
         -- "${_fs[@]}" 2>/dev/null || return 0
     _bht="$_ZB_REC_VIEW_OUT"
 }

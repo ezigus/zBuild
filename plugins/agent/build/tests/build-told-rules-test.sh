@@ -128,6 +128,11 @@ _old="$TF"; TF=""; zb_rec_new_v TF "$AD/test-author-output.json" test-author fin
 zb_test_index_dir "$AD"
 _try "$STEP_NOT_NEEDED"
 assert_eq "[TB5] an answer to a finding since closed hands nothing on: the test red again is refused" "inert_build|unusable" "$(_kind)|$(jq -r .outcome "$AD/build-output.json")"
+_art twofindings
+_tf1="$TF"; TF=""; zb_rec_new_v TF "$AD/test-author-output.json" test-author finding TAFAIL "tests/name-test.sh fails a second check" "$(jq -cn --arg a "$TT" '{about: $a, fix: "change"}')" > /dev/null
+zb_test_index_dir "$AD"
+_try "$STEP_NOT_NEEDED"$'\n\n'"$_tf1: not-mine — the test is wrong: it exits 1 whatever the code does"$'\nfix: test\n\n'"$TF: fixed — the name is printed"$'\nquote: core/name.sh | name() { :; }'
+assert_eq "[TB5] a test with another finding still build's is refused" "inert_build|unusable" "$(_kind)|$(jq -r .outcome "$AD/build-output.json")"
 _art three
 _try "$STEP_NOT_NEEDED"$'\n\n'"$TF: not-mine — the design must settle it: tests/name-test.sh pins the old name"$'\nfix: design-part'
 assert_eq "[TB5] a not-mine answer for the design, naming the test, is refused" "inert_build|unusable" "$(_kind)|$(jq -r .outcome "$AD/build-output.json")"
