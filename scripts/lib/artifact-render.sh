@@ -27,7 +27,7 @@ source "$_ZBUILD_ARTIFACT_RENDER_DIR/compat.sh"
 # shellcheck source=./md-text.sh
 source "$_ZBUILD_ARTIFACT_RENDER_DIR/md-text.sh"
 
-# Registry — Bash 5 associative array (Bash 5.3 enforced by compat.sh).
+# Registry — Bash 5 associative array (Bash 5 enforced by compat.sh).
 declare -gA _ARTIFACT_RENDERERS=()
 
 # ─── register_artifact_renderer <id> <fn> ────────────────────────────────────
