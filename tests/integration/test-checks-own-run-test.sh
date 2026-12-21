@@ -39,14 +39,18 @@ setup_test_env "test-checks-own-run"
 # shellcheck source=../../plugins/tool/test/plugin.sh
 export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-054)
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
-export ZBUILD_TEST_CMD="printf 'unit: 1/1 passed\\n'" ZBUILD_TEST_FRAMEWORK=0
+export ZBUILD_TEST_FRAMEWORK=0
 
 # _run <name> <design's reply (its records, #2678) or ""> <fingerprint json or "">
 _run() {
     local d="$TEST_TEMP_DIR/$1"; R="$d/repo"; S="$d/state"; A="$S/artifacts"
-    mkdir -p "$A" "$R/tests"
+    mkdir -p "$A" "$R/tests" "$R/.zbuild"
+    # The repository's test commands (ADR-078 §1): the result lines R_LINES,
+    # by default one passed test.
+    printf 'test:\n  build: ""\n  run: "true"\n  run_some: "true"\n  results: cat .res\n' > "$R/.zbuild/config.yaml"
+    printf '%s\n' "${R_LINES:-$'passed\ttests/a-test.sh\tx'}" > "$R/.res"
     ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
-        && git commit -q --allow-empty -m seed \
+        && git add -A && git commit -q -m seed \
         && git checkout -q -b zbuild/issue-1 && printf 'echo hi\n' > app.sh \
         && printf '%s\n' "${A_TEST_BODY:-assert_eq \"x\" 1 1}" > tests/a-test.sh \
         && { [[ -z "${EXTRA_TEST_FILE:-}" ]] || printf 'echo x\n' > "$EXTRA_TEST_FILE"; } \
@@ -156,14 +160,12 @@ assert_eq "[R5] ...and no shape-floor result (#2556)" "0" "$(grep -c 'shape-floo
 
 # ── R8 ───────────────────────────────────────────────────────────────────────
 # The suite fails in the design's test file and in another test file.
-_r8_cmd='printf "unit: FAIL %s/tests/a-test.sh\n  ✗ A-CHECK\n    expected: 1, got: 2\nunit: FAIL %s/tests/other-test.sh\n  ✗ OTHER-CHECK\n    expected: 1, got: 3\nunit: 0/2 passed\n" "$PWD" "$PWD"; exit 1'
-_r8_saved="$ZBUILD_TEST_CMD"; export ZBUILD_TEST_CMD="$_r8_cmd"
+R_LINES=$'failed\ttests/a-test.sh\tA-CHECK\texpected: 1, got: 2\nfailed\ttests/other-test.sh\tOTHER-CHECK\texpected: 1, got: 3'
 # #2508: the design's test file is the test-folder file holding its SPEC's tag.
 A_TEST_BODY="assert_eq \"$(acceptance_spec_tag DSAPPH-1) hi\" 1 1"
-# #2573: a failing file is one the repository holds (the reader checks it).
 EXTRA_TEST_FILE=tests/other-test.sh
 _run r8 "$APP_DESIGN" ""
-export ZBUILD_TEST_CMD="$_r8_saved"; unset A_TEST_BODY EXTRA_TEST_FILE
+unset A_TEST_BODY EXTRA_TEST_FILE R_LINES
 # #2677: each failing check is one of test's records.
 assert_contains "[R8] the design's test file's failing check is a record" "$FINDINGS" "tests/a-test.sh fails: A-CHECK — expected: 1, got: 2"
 assert_contains "[R8] another test file's too" "$FINDINGS" "tests/other-test.sh fails: OTHER-CHECK — expected: 1, got: 3"

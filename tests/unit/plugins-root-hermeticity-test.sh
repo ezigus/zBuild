@@ -3,8 +3,7 @@
 # #1274: static guard — ZBUILD_PLUGINS_ROOT must NEVER be captured or
 # re-exported inside plugins/tool/test/plugin.sh. The three re-exported
 # vars in the test-stage fence set are ZBUILD_STATE_ROOT, ZBUILD_COST_LEDGER,
-# ZBUILD_CACHE_DIR (and ZBUILD_TEST_TIMING_FILE / optionally
-# ZBUILD_TEST_RESULTS_JSON). ZBUILD_PLUGINS_ROOT is intentionally absent:
+# ZBUILD_CACHE_DIR (and ZBUILD_TEST_TIMING_FILE). ZBUILD_PLUGINS_ROOT is intentionally absent:
 # leaking a test-run's mock plugins root into the nested runner would resolve
 # plugins from the mock tree, not the real installed tree — the same env-leak
 # bug class that motivated ADR-058.

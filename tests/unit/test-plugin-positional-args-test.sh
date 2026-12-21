@@ -70,9 +70,9 @@ PATCH
 
 APPLY_FAIL_JSON="$ARTIFACT_DIR/results-apply-fail.json"
 APPLY_FAIL_STDERR="$TEST_TEMP_DIR/apply-fail.stderr"
-# Parseable passing test_cmd so the parsed-verdict path is exercised.
+# A passing run with a passed result line (ADR-078), so the verdict path is exercised.
+zb_test_repo_commands "$REPO_FIXTURE" true
 _test_run_inner "$BAD_PATCH" "$REPO_FIXTURE" "$APPLY_FAIL_JSON" \
-    $'printf \'%s\\n\' "Tests:       0 failed, 2 passed, 2 total"; exit 0' \
     >/dev/null 2>"$APPLY_FAIL_STDERR" || true
 
 assert_file_exists "bad-patch: test-output.json written" "$APPLY_FAIL_JSON"
@@ -94,9 +94,9 @@ else
         "got: $APPLY_FAIL_EC"
 fi
 
-# W12-C contract: diff.patch is NOT consulted; verdict comes from test_cmd
-# output, NOT a synthetic apply-failure path.
-assert_eq "bad-patch: verdict=pass (diff ignored, test_cmd parsed)" "pass" \
+# W12-C contract: diff.patch is NOT consulted; the verdict comes from the
+# result lines, NOT a synthetic apply-failure path.
+assert_eq "bad-patch: verdict=pass (diff ignored, result lines read)" "pass" \
     "$(jq -r '.outcome' "$APPLY_FAIL_JSON" 2>/dev/null)"
 APPLY_FAIL_REASON="$(jq -r '.reason // empty' "$APPLY_FAIL_JSON" 2>/dev/null)"
 if [[ "$APPLY_FAIL_REASON" == "diff_apply_failed" ]]; then
@@ -112,7 +112,7 @@ print_test_section "2. missing-diff path: numeric exit_code, no jq crash"
 MISSING_JSON="$ARTIFACT_DIR/results-missing.json"
 MISSING_STDERR="$TEST_TEMP_DIR/missing.stderr"
 NONEXISTENT_PATCH="$TEST_TEMP_DIR/does-not-exist.patch"
-_test_run_inner "$NONEXISTENT_PATCH" "$REPO_FIXTURE" "$MISSING_JSON" "true" \
+_test_run_inner "$NONEXISTENT_PATCH" "$REPO_FIXTURE" "$MISSING_JSON" \
     >/dev/null 2>"$MISSING_STDERR" || true
 
 assert_file_exists "missing-diff: test-output.json written" "$MISSING_JSON"
@@ -139,8 +139,7 @@ EMPTY_PATCH="$ARTIFACT_DIR/diff-empty.patch"
 
 HAPPY_JSON="$ARTIFACT_DIR/results-happy.json"
 HAPPY_STDERR="$TEST_TEMP_DIR/happy.stderr"
-HAPPY_CMD=$'printf "%s\\n" "Tests:       0 failed, 5 passed, 5 total"; exit 0'
-_test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$HAPPY_JSON" "$HAPPY_CMD" \
+_test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$HAPPY_JSON" \
     >/dev/null 2>"$HAPPY_STDERR" || true
 
 assert_file_exists "happy: test-output.json written" "$HAPPY_JSON"

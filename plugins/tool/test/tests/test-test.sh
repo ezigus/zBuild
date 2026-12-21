@@ -58,11 +58,17 @@ _json_key() {
 # ═══════════════════════════════════════════════════════════════════════════════
 print_test_section "2. no patch → the suite still runs"
 
+# _passed <n> — <n> passed result lines (ADR-078 §2), one test file.
+_passed() { local i; for ((i = 1; i <= $1; i++)); do printf 'passed\tt/a-test.sh\tcheck %s\n' "$i"; done; }
+# _cmds <run> [lines] — the fixture repository's test commands (ADR-078 §1).
+_cmds() { zb_test_repo_commands "$TEST_TEMP_DIR/repo" "$1" "${2-$(_passed 1)}"; }
+
 NONEXISTENT_PATCH="$ARTIFACT_DIR/nonexistent.patch"
 OUT_JSON_2="$ARTIFACT_DIR/test-results-2.json"
 
 set +e
-_test_run_inner "$NONEXISTENT_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_2" "printf 'NO-PATCH-SUITE-RAN\\nunit: 1/1 passed\\n'"
+_cmds "printf 'NO-PATCH-SUITE-RAN\\n'"
+_test_run_inner "$NONEXISTENT_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_2"
 rc2=$?
 set -e
 
@@ -72,18 +78,15 @@ assert_contains "[#2364] no patch: the result carries the suite's own output" \
     "$(_json_key "$OUT_JSON_2" '.data.test_output')" "NO-PATCH-SUITE-RAN"
 assert_eq "[#2364] no patch: no missing_diff_patch reason" "false" \
     "$(jq -r '(.reason // "") | test("missing_diff_patch")' "$OUT_JSON_2" 2>/dev/null)"
+# [SPEC-11] (from test-plugin-summary-format-test.sh, retired with the pattern
+# bank by ADR-078 §4) the run's output is kept in the result.
+assert_eq "[SPEC-11] test_output mirrored at top level in v2 result (summary-format)" "true" \
+    "$(jq '(.output == 1) and (.data.test_output != null)' "$OUT_JSON_2" 2>/dev/null || echo false)"
 
-# An error path for SPEC-5/6/12 below: a command that prints nothing the
-# parser recognises is an error (#584 summary_unavailable).
-OUT_JSON_2B="$ARTIFACT_DIR/test-results-2b.json"
-set +e
-_test_run_inner "" "$TEST_TEMP_DIR/repo" "$OUT_JSON_2B" "true" >/dev/null 2>&1
-set -e
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Test 3: good diff.patch + passing mock test_cmd → verdict=pass
-# #485: test_cmd must produce a parseable "X passed" line — a bare `true`
-# triggers the no-op silent-failure guard (verdict=error).
+# ADR-078 §4: the verdict is the result lines' — three passed lines pass.
 # ═══════════════════════════════════════════════════════════════════════════════
 print_test_section "3. good diff.patch + passing test_cmd → pass"
 
@@ -118,7 +121,8 @@ GOOD_PATCH="$ARTIFACT_DIR/good.patch"
 printf '' > "$GOOD_PATCH"
 
 set +e
-_test_run_inner "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_3" $'printf \'Tests:       0 failed, 3 passed, 3 total\\n\''
+_cmds true "$(_passed 3)"
+_test_run_inner "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_3"
 rc3=$?
 set -e
 
@@ -142,7 +146,8 @@ OUT_JSON_4="$ARTIFACT_DIR/test-results-4.json"
 
 # Reuse the same mock git + good patch from test 3
 set +e
-_test_run_inner "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_4" $'printf \'Tests:       1 failed, 2 passed, 3 total\\n\'; exit 1'
+_cmds "exit 1" "$(_passed 2)"$'\nfailed\tt/a-test.sh\tcheck 3'
+_test_run_inner "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_4"
 rc4=$?
 set -e
 
@@ -152,22 +157,23 @@ assert_file_exists "test-output.json written for failing test" "$OUT_JSON_4"
 verdict4="$(_json_key "$OUT_JSON_4" '.outcome')"
 exit_code4="$(_json_key "$OUT_JSON_4" '.data.exit_code')"
 
-assert_eq "verdict is 'fail' when test_cmd exits 1" "fail" "$verdict4"
-assert_eq "exit_code is 1 in artifact" "1" "$exit_code4"
+assert_eq "verdict is 'fail' when a result line failed" "fail" "$verdict4"
+assert_eq "exit_code is the run's 1, kept in the artifact" "1" "$exit_code4"
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# Test 4b: #485 — no-op test_cmd (exit 0, no pass/fail counts) → verdict=error
-# Silent-failure guard: bare `true` exits 0 but produces no "X passed" output.
+# Test 4b: #485 — a run with no result line (exit 0) → verdict=error
+# Silent-failure guard: `true` exits 0 and the results command prints nothing.
 # Without the guard this would smuggle a "pass" verdict through, letting the
 # review stage approve a build that was never actually tested. The guard maps
 # this to verdict=error so review fail-closes.
 # ═══════════════════════════════════════════════════════════════════════════════
-print_test_section "4b. #485: no-op test_cmd → verdict=error (silent-failure guard)"
+print_test_section "4b. #485: no result line → verdict=error (silent-failure guard)"
 
 OUT_JSON_4B="$ARTIFACT_DIR/test-results-4b.json"
 
 set +e
-_test_run_inner "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_4B" "true"
+_cmds true ""
+_test_run_inner "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_4B"
 rc4b=$?
 set -e
 
@@ -179,8 +185,8 @@ passed4b="$(_json_key "$OUT_JSON_4B" '.data.passed')"
 failed4b="$(_json_key "$OUT_JSON_4B" '.data.failed')"
 assert_eq "#485 no-op: outcome=broken (not pass, #2366)" "broken" "$verdict4b"
 assert_eq "#485 no-op: exit_code=0 still recorded" "0" "$exit_code4b"
-# #584: fail-safe now records null counts (no fabricated numbers) when the
-# parser does not recognize the output. The fail-closed verdict=error remains.
+# #584: no usable result records null counts (no fabricated numbers). The
+# fail-closed verdict=error remains.
 assert_eq "#485/#584 no-op: passed=null (honest)" "null" "$passed4b"
 assert_eq "#485/#584 no-op: failed=null (honest)" "null" "$failed4b"
 
@@ -233,10 +239,10 @@ print_test_section "6. #497 input banner emitted; kind=command; contains test_cm
 
 OUT_JSON_6="$ARTIFACT_DIR/test-results-6.json"
 BANNER_6="$TEST_TEMP_DIR/banner-6.txt"
-_install_mock_test_cmd "Tests:       0 failed, 47 passed, 47 total" 0
+_install_mock_test_cmd "the suite ran" 0
+_cmds "$TEST_TEMP_DIR/bin/mock_test.sh" "$(_passed 47)"
 set +e
-_run_with_banner "$BANNER_6" "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_6" \
-    "$TEST_TEMP_DIR/bin/mock_test.sh"
+_run_with_banner "$BANNER_6" "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_6"
 rc6=$?
 set -e
 
@@ -245,27 +251,27 @@ banner6="$(cat "$BANNER_6")"
 assert_contains "input banner emitted to fd 3" "$banner6" "seq=1 input"
 assert_contains "banner kind is command" "$banner6" "[command]"
 assert_contains "banner references stage=test" "$banner6" "stage-io: test"
-assert_contains "input banner shows test_cmd path" "$banner6" "mock_test.sh"
+assert_contains "input banner shows the run command" "$banner6" "mock_test.sh"
 
 # ─── Test 7: pass verdict → output summary "N passed, M failed" ───────────────
 print_test_section "7. #497 pass verdict → output summary 'N passed, M failed'"
 
-assert_contains "output summary: jest '47 passed, 0 failed'" "$banner6" "47 passed, 0 failed"
+assert_contains "output summary: '47 passed, 0 failed' from the result lines" "$banner6" "47 passed, 0 failed"
 assert_contains "output banner present (seq=1 output)" "$banner6" "seq=1 output"
 assert_contains "end stage-io trailer present" "$banner6" "end stage-io: test"
 
-# ─── Test 8: fail verdict → output summary "(exit N)" suffix ──────────────────
-print_test_section "8. #497 fail verdict → summary has '(exit N)' suffix"
+# ─── Test 8: fail verdict → output summary counts the failed lines ───────────
+print_test_section "8. #497 fail verdict → summary counts the failed result lines"
 
 OUT_JSON_8="$ARTIFACT_DIR/test-results-8.json"
 BANNER_8="$TEST_TEMP_DIR/banner-8.txt"
-_install_mock_test_cmd "Tests:       3 failed, 44 passed, 47 total" 1
+_install_mock_test_cmd "the suite ran" 1
+_cmds "$TEST_TEMP_DIR/bin/mock_test.sh" "$(_passed 44)"$'\nfailed\tt/b-test.sh\tx\nfailed\tt/b-test.sh\ty\nnot-built\tt/c-test.sh\tz'
 set +e
-_run_with_banner "$BANNER_8" "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_8" \
-    "$TEST_TEMP_DIR/bin/mock_test.sh"
+_run_with_banner "$BANNER_8" "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_8"
 set -e
 banner8="$(cat "$BANNER_8")"
-assert_contains "fail summary: jest '44 passed, 3 failed (exit 1)'" "$banner8" "44 passed, 3 failed (exit 1)"
+assert_contains "fail summary: '44 passed, 3 failed'" "$banner8" "44 passed, 3 failed"
 
 # ─── Test 9, 9b removed (#602) ───────────────────────────────────────────────
 # Tests 9 and 9b exercised the `git apply --check failed:` and `diff_apply_failed`
@@ -280,14 +286,12 @@ print_test_section "9a. #497 #485 no-op guard → 'no-op: 0 tests detected'"
 OUT_JSON_9A="$ARTIFACT_DIR/test-results-9a.json"
 BANNER_9A="$TEST_TEMP_DIR/banner-9a.txt"
 set +e
-_run_with_banner "$BANNER_9A" "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_9A" "true"
+_cmds true ""
+_run_with_banner "$BANNER_9A" "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_9A"
 set -e
 banner9a="$(cat "$BANNER_9A")"
-# #584: empty-output (no-op) now falls through fail-safe; the fail-closed
-# verdict is preserved but the banner reports the honest "summary unavailable"
-# token instead of fabricating a parsed-count summary.
-assert_contains "no-op summary: 'summary unavailable'" \
-    "$banner9a" "summary unavailable"
+# The fail-closed verdict is kept and the banner says plainly that no test ran.
+assert_contains "no-op summary: 'no test ran'" "$banner9a" "no test ran"
 
 # ─── Test 9b: error (other) → 'error:' + exit_code metadata ───────────────────
 # A command that exits non-zero AND produces no "X passed/failed" line and is
@@ -314,11 +318,11 @@ print_test_section "10. #497 input banner timestamp < output banner timestamp"
 OUT_JSON_10="$ARTIFACT_DIR/test-results-10.json"
 BANNER_10="$TEST_TEMP_DIR/banner-10.txt"
 # Slow mock: sleeps 1.5s between input and output banner emit points.
-_install_mock_test_cmd "Tests:       0 failed, 1 passed, 1 total" 0 1.5
+_install_mock_test_cmd "the suite ran" 0 1.5
+_cmds "$TEST_TEMP_DIR/bin/mock_test.sh"
 T_START="$(date +%s)"
 set +e
-_run_with_banner "$BANNER_10" "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_10" \
-    "$TEST_TEMP_DIR/bin/mock_test.sh"
+_run_with_banner "$BANNER_10" "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_10"
 set -e
 T_END="$(date +%s)"
 T_DELTA=$(( T_END - T_START ))
@@ -345,7 +349,8 @@ print_test_section "11. #497 subprocess-boundary integration on fd 3"
 
 OUT_JSON_11="$ARTIFACT_DIR/test-results-11.json"
 BANNER_11="$TEST_TEMP_DIR/banner-11.txt"
-_install_mock_test_cmd "Tests:       0 failed, 9 passed, 9 total" 0
+_install_mock_test_cmd "the suite ran" 0
+_cmds "$TEST_TEMP_DIR/bin/mock_test.sh" "$(_passed 9)"
 DRIVER_11="$TEST_TEMP_DIR/driver-11.sh"
 cat > "$DRIVER_11" <<EOF
 set -uo pipefail
@@ -372,8 +377,7 @@ export ZBUILD_STATE_DIR="$TEST_TEMP_DIR/state-11"
 mkdir -p "\$ZBUILD_STATE_DIR/artifacts/stage-io"
 export PATH="$TEST_TEMP_DIR/bin:\$PATH"
 
-_test_run_inner "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_11" \
-    "$TEST_TEMP_DIR/bin/mock_test.sh"
+_test_run_inner "$GOOD_PATCH" "$TEST_TEMP_DIR/repo" "$OUT_JSON_11"
 EOF
 set +e
 ZBUILD_STAGE_IO_FD=3 bash "$DRIVER_11" >/dev/null 2>/dev/null 3>"$BANNER_11"
@@ -383,7 +387,7 @@ assert_exit_code "driver subprocess exits 0" "0" "$rc11"
 banner11="$(cat "$BANNER_11")"
 assert_contains "[subprocess] input banner on fd 3" "$banner11" "seq=1 input"
 assert_contains "[subprocess] output banner on fd 3" "$banner11" "seq=1 output"
-assert_contains "[subprocess] summary in output banner (jest)" "$banner11" "9 passed, 0 failed"
+assert_contains "[subprocess] summary in output banner" "$banner11" "9 passed, 0 failed"
 assert_file_exists "[subprocess] test-output.json still written" "$OUT_JSON_11"
 verdict11="$(_json_key "$OUT_JSON_11" '.outcome')"
 assert_eq "[subprocess] verdict=pass preserved" "pass" "$verdict11"
@@ -413,6 +417,7 @@ git -C "$REPO_12" add tracked.txt
 git -C "$REPO_12" -c user.name="zbuild-test" -c user.email="test@zbuild" \
     commit -m "add tracked.txt" -q
 
+zb_test_repo_commands "$REPO_12" true
 # Dirty the working tree: modify the tracked file WITHOUT committing.
 printf 'line1\nline2-dirty\n' > "$REPO_12/tracked.txt"
 
@@ -440,7 +445,7 @@ export PATH="$_filtered_path"
 hash -r
 
 set +e
-_test_run_inner "$PATCH_12" "$REPO_12" "$OUT_JSON_12" $'printf \'Tests:       0 failed, 1 passed, 1 total\\n\''
+_test_run_inner "$PATCH_12" "$REPO_12" "$OUT_JSON_12"
 rc12=$?
 set -e
 

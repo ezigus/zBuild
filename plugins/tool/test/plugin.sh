@@ -30,9 +30,6 @@ source "$_ZBUILD_TEST_STAGE_ROOT/scripts/lib/stage-result.sh"
 # #497: stage_io_begin/_end wrap the eval below to satisfy ADR-015 §v4
 # input-before-action / output-after-action ordering contract.
 source "$_ZBUILD_TEST_STAGE_ROOT/core/output/stage-io.sh"
-# shellcheck source=./lib/parse.sh
-# #584: pattern bank for known test runners + honest fail-safe.
-source "$_ZBUILD_TEST_STAGE_DIR/lib/parse.sh"
 # shellcheck source=./lib/findings.sh
 source "$_ZBUILD_TEST_STAGE_DIR/lib/findings.sh"
 # shellcheck source=../../../scripts/lib/env-scrub.sh
@@ -71,6 +68,8 @@ source "$_ZBUILD_TEST_STAGE_DIR/lib/targets.sh"
 source "$_ZBUILD_TEST_STAGE_DIR/lib/run.sh"
 # shellcheck source=lib/suite.sh
 source "$_ZBUILD_TEST_STAGE_DIR/lib/suite.sh"
+# shellcheck source=lib/results.sh
+source "$_ZBUILD_TEST_STAGE_DIR/lib/results.sh"
 # shellcheck source=lib/already-failing.sh
 source "$_ZBUILD_TEST_STAGE_DIR/lib/already-failing.sh"
 # shellcheck source=lib/report.sh
@@ -91,11 +90,10 @@ test_run() {
     local artifact_dir="${ZBUILD_ARTIFACT_DIR:-${state_dir}/artifacts}"
     local repo_root="${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || echo "$state_dir")}"
     local output_json="${artifact_dir}/test-output.json"
-    local test_cmd="${ZBUILD_TEST_CMD:-npm test}"
 
     mkdir -p "$artifact_dir"
 
-    _test_run_inner "" "$repo_root" "$output_json" "$test_cmd"
+    _test_run_inner "" "$repo_root" "$output_json"
     _test_own_checks "$_stage" "$state_file" "$output_json" "$repo_root"
     return 0
 }

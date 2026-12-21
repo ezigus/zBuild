@@ -315,14 +315,17 @@ export GIT_AUTHOR_NAME=parity-fixture GIT_AUTHOR_EMAIL=parity@zbuild
 export GIT_COMMITTER_NAME=parity-fixture GIT_COMMITTER_EMAIL=parity@zbuild
 export GIT_AUTHOR_DATE="2026-01-01T00:00:00Z" GIT_COMMITTER_DATE="2026-01-01T00:00:00Z"
 MOCK_REPO="$FIXTURE_STATE_DIR/mock-repo"
-mkdir -p "$MOCK_REPO"
+mkdir -p "$MOCK_REPO/.zbuild"
 (
     cd "$MOCK_REPO"
     "$_FIXTURE_REAL_GIT" init -q
     "$_FIXTURE_REAL_GIT" config user.email parity@zbuild
     "$_FIXTURE_REAL_GIT" config user.name parity-fixture
     echo seed > seed.txt
-    "$_FIXTURE_REAL_GIT" add seed.txt
+    # The repository's test commands (ADR-078 §1): the run prints nothing, its
+    # result is one passed test (#1798: never a run with no result).
+    printf 'test:\n  build: ""\n  run: "true"\n  run_some: "true"\n  results: printf \x27passed\\tt/a-test.sh\\tseed\\n\x27\n' > .zbuild/config.yaml
+    "$_FIXTURE_REAL_GIT" add seed.txt .zbuild/config.yaml
     "$_FIXTURE_REAL_GIT" commit -q -m "parity seed"
     # #2249: the trunk the run branched from, as a real clone has it. With git
     # plumbing real, pr-open's "anything to ship?" check measures commits ahead
@@ -352,11 +355,6 @@ export ZBUILD_GOAL="parity fixture goal"
 # A smoke fixture is the legitimate exception, and now it says so explicitly.
 export ZBUILD_ISSUE_ALLOW_PLACEHOLDER=1
 export ZBUILD_REPO_ROOT="$MOCK_REPO"
-# The test stage runs this in a tmp dir. #1798: it must print a summary the
-# test plugin can read — a bare `true` prints nothing, so the stage honestly
-# reported `error` (summary_unavailable) and the run carried on regardless,
-# which is the defect #1798 fixes. One passing suite line, run-tests.sh's shape.
-export ZBUILD_TEST_CMD="printf 'unit: 1/1 passed\n'"
 # ADR-059 (#1640): same reasoning one step earlier. The engine acquires a per-run
 # worktree before the first stage, and `git worktree add` cannot work against the
 # PATH shim above — it exits 0 without creating anything. This fixture asserts the

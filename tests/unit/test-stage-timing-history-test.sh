@@ -49,6 +49,8 @@ export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-054)
 source "$PLUGIN_DIR/plugin.sh"
 OUT="$ARTIFACT_DIR/test-output.json"
 LOG="$ARTIFACT_DIR/test-timing.log"
+# _run <run command> — the stage, with <run command> declared as the fixture's (ADR-078 §1).
+_run() { zb_test_repo_commands "$REPO_FIXTURE" "$1"; _test_run_inner "$ARTIFACT_DIR/diff.patch" "$REPO_FIXTURE" "$OUT" >/dev/null 2>&1 || true; }
 
 # The "suite": writes the rows run-tests.sh would, then reports like it.
 # Run 1 = the full suite (one slow file that hit the 480 s bound, one quick).
@@ -57,10 +59,10 @@ FULL_CMD='printf "tier 500000 integration\nfile 480000 $PWD/tests/integration/sl
 TARGETED_CMD='printf "tier 200 unit\nfile 120 $PWD/tests/unit/a-test.sh\n" >> "$ZBUILD_TEST_TIMING_FILE"; echo "unit: 1/1 passed"; exit 0'
 
 print_test_section "SPEC-1: a later run does not erase the earlier run's rows"
-_test_run_inner "$ARTIFACT_DIR/diff.patch" "$REPO_FIXTURE" "$OUT" "$FULL_CMD" >/dev/null 2>&1 || true
+_run "$FULL_CMD"
 assert_file_exists "[SPEC-1] run 1 writes test-timing.log" "$LOG"
 assert_contains "[SPEC-1] run 1's slow row is recorded" "$(cat "$LOG")" "file 480000"
-_test_run_inner "$ARTIFACT_DIR/diff.patch" "$REPO_FIXTURE" "$OUT" "$TARGETED_CMD" >/dev/null 2>&1 || true
+_run "$TARGETED_CMD"
 assert_contains "[SPEC-1] after run 2 the slow row from run 1 is STILL there" "$(cat "$LOG")" "file 480000"
 assert_contains "[SPEC-1] …and run 2's row is there too" "$(cat "$LOG")" "file 120 "
 assert_eq "[SPEC-1] each run's rows sit under a run marker" "2" "$(grep -c '^run [0-9]' "$LOG" || true)"
@@ -91,7 +93,7 @@ fi
 
 # A run whose suite writes no timing adds nothing — not even the file.
 rm -f "$LOG"
-_test_run_inner "$ARTIFACT_DIR/diff.patch" "$REPO_FIXTURE" "$OUT" 'echo "unit: 1/1 passed"; exit 0' >/dev/null 2>&1 || true
+_run 'echo "unit: 1/1 passed"; exit 0'
 assert_file_not_exists "[SPEC-4] a run with no measurements adds no timing artifact" "$LOG"
 
 # ─── SPEC-5 (#2180): the suite's own output survives the stage ──────────────
@@ -105,7 +107,7 @@ print_test_section "SPEC-5: the raw suite output is kept, not just the extract"
 RAWLOG="$ARTIFACT_DIR/test-output.log"
 rm -f "$RAWLOG"
 _FAIL_CMD='echo "a line the extractor does not match"; echo "  ✗ T4: explicit-state run exits 0"; echo "    expected: 0, got: 1"; echo "integration: FAIL tests/integration/per-run-state-isolation-test.sh"; echo "  1 of 19 tests failed"; exit 1'
-_test_run_inner "$ARTIFACT_DIR/diff.patch" "$REPO_FIXTURE" "$OUT" "$_FAIL_CMD" >/dev/null 2>&1 || true
+_run "$_FAIL_CMD"
 assert_file_exists "[SPEC-5] a failing suite leaves its raw output on disk" "$RAWLOG"
 _raw="$(cat "$RAWLOG" 2>/dev/null || true)"
 assert_contains "[SPEC-5] the failing assertion is in it" "$_raw" "T4: explicit-state run exits 0"
@@ -115,7 +117,7 @@ assert_contains "[SPEC-5] and the line the extractor never matched" \
 # A passing run keeps its output too: "it passed here and fails there" is the
 # comparison that localises an environment-only failure.
 rm -f "$RAWLOG"
-_test_run_inner "$ARTIFACT_DIR/diff.patch" "$REPO_FIXTURE" "$OUT" 'echo "unit: 1/1 passed"; exit 0' >/dev/null 2>&1 || true
+_run 'echo "unit: 1/1 passed"; exit 0'
 assert_file_exists "[SPEC-5] a passing suite keeps its output as well" "$RAWLOG"
 
 # Each run replaces the last — a stale log read as the current failure would be
@@ -133,9 +135,8 @@ fi
 # Bounded: a runaway suite must not upload gigabytes. The cap keeps the TAIL —
 # a suite that dies mid-way puts the reason at the end — and says it truncated.
 rm -f "$RAWLOG"
-ZBUILD_TEST_OUTPUT_MAX_BYTES=2000 _test_run_inner "$ARTIFACT_DIR/diff.patch" "$REPO_FIXTURE" "$OUT" \
-    'for i in $(seq 1 400); do echo "filler line $i ................................"; done; echo "THE LAST LINE"; exit 1' \
-    >/dev/null 2>&1 || true
+ZBUILD_TEST_OUTPUT_MAX_BYTES=2000 _run \
+    'for i in $(seq 1 400); do echo "filler line $i ................................"; done; echo "THE LAST LINE"; exit 1'
 _sz="$(wc -c < "$RAWLOG" 2>/dev/null | tr -d " ")"
 if [[ "${_sz:-0}" =~ ^[0-9]+$ && "$_sz" -gt 0 && "$_sz" -le 2400 ]]; then
     assert_pass "[SPEC-5] the log is capped (got ${_sz}B for a ~20KB suite)"

@@ -12,9 +12,15 @@ store=""; zb_test_results_store_v store
 shopt -s nullglob
 declare -A seen told
 for rcf in "$store"/*.rc; do
-    IFS=$'\t' read -r rc file < "$rcf"
+    # A check that is no test file (lint, mutation) carries its own id.
+    cid=""; IFS=$'\t' read -r rc file cid < "$rcf"
     id="${file#"$PWD"/}"
-    if [[ "$rc" == 0 ]]; then printf 'passed\t%s\t%s\n' "$id" "$id"; else printf 'failed\t%s\t%s\texited %s\n' "$id" "$id" "$rc"; fi
+    if [[ "$rc" == 0 ]]; then printf 'passed\t%s\t%s\n' "$id" "${cid:-$id}"
+    else
+        why=""; [[ -f "${rcf%.rc}.tail" ]] && { IFS= read -r why < "${rcf%.rc}.tail" || true; }
+        printf 'failed\t%s\t%s\texited %s%s\n' "$id" "${cid:-$id}" "$rc" "${why:+: $why}"
+    fi
+    [[ -z "$cid" ]] || continue
     seen=(); told=(); reached=""
     if [[ -f "${rcf%.rc}.lines" ]]; then
         while IFS=$'\t' read -r st label msg; do

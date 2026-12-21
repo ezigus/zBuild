@@ -178,34 +178,3 @@ _test_compute_target_files() {
         printf '%s\n' "${all_files[@]}" | sort -u | grep -v '^[[:space:]]*$' || true
     fi
 }
-
-# ─── _test_build_targeted_cmd (ADR-069 / #846) ───────────────────────────────
-# Renders the repo-configurable targeted-run command. <template> is a command
-# containing the literal `{files}`, which is replaced with the shell-quoted,
-# space-separated list of target test files. Echoes the rendered command, or an
-# EMPTY string when <template> or <file_list> is empty (the caller then runs the
-# full suite — never a broken targeted command).
-#
-# The targeted runner is responsible for emitting output the verdict parser
-# recognises and for running every file independently (no `&&` short-circuit).
-# zbuild's default — `scripts/run-tests.sh --files {files}` — does both: it loops
-# the files and emits the `unit: N/M passed` tier-summary, identical to the full
-# run. Other repos set ZBUILD_TEST_CMD_TARGETED to their framework's subset
-# command (e.g. `jest {files}`, `pytest {files}`, `cargo test {files}`).
-# Usage: _test_build_targeted_cmd <template> <file_list>
-_test_build_targeted_cmd() {
-    local template="$1" file_list="$2"
-    [[ -z "$template" || -z "$file_list" ]] && return 0
-    # Guard a misconfigured template (no {files}) — silently dropping the file
-    # list would run the WRONG command. Empty return → caller runs the full suite.
-    [[ "$template" != *'{files}'* ]] && return 0
-
-    local _files_q="" _f
-    while IFS= read -r _f; do
-        [[ -z "$_f" ]] && continue
-        _files_q="${_files_q:+$_files_q }'${_f}'"
-    done <<< "$file_list"
-    [[ -z "$_files_q" ]] && return 0
-
-    printf '%s' "${template/\{files\}/$_files_q}"
-}

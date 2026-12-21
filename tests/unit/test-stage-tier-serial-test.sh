@@ -36,8 +36,8 @@ PLUGIN_DIR="$REPO_ROOT/plugins/tool/test"
 source "$PLUGIN_DIR/plugin.sh"
 SEEN="$TEST_TEMP_DIR/seen.txt"
 unset ZBUILD_TIER_CONCURRENCY
-_test_run_inner "$ARTIFACT_DIR/diff.patch" "$REPO_FIXTURE" "$ARTIFACT_DIR/test-output.json" \
-    "printf '%s' \"\${ZBUILD_TIER_CONCURRENCY:-unset}\" > '$SEEN'; echo 'unit: 1/1 passed'; exit 0" >/dev/null 2>&1 || true
+zb_test_repo_commands "$REPO_FIXTURE" "printf '%s' \"\${ZBUILD_TIER_CONCURRENCY:-unset}\" > '$SEEN'"
+_test_run_inner "$ARTIFACT_DIR/diff.patch" "$REPO_FIXTURE" "$ARTIFACT_DIR/test-output.json" >/dev/null 2>&1 || true
 assert_eq "[SPEC-1] the spawned suite sees ZBUILD_TIER_CONCURRENCY=0 (tiers one after another)" "0" "$(cat "$SEEN" 2>/dev/null)"
 cleanup_test_env
 print_test_results

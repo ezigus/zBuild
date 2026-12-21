@@ -39,11 +39,25 @@ Commands run in the repository's worktree. A repository whose config does not de
 
 zBuild's own `.zbuild/config.yaml` declares `build` empty, `run` and `run_some` through its test runner, and `scripts/test-results.sh` for `results`. Its runner leaves, for each test file it ran, the file's exit code and one line per assertion; `scripts/test-results.sh` prints them in §2's form:
 
-- each test file is a test whose id is its path: `passed` when it exited 0, else `failed` with `exited <code>`;
+- each test file is a test whose id is its path: `passed` when it exited 0, else `failed` with `exited <code>` and the last lines it printed, so the line says why it stopped;
 - each assertion is a test of its file whose id is its label, `passed` or `failed` with its message; a label repeated in a file is numbered `(2)`, `(3)`;
-- a file that exited non-zero: each `[#<issue>/<id>]` tag it holds that no assertion reached is `not-built`.
+- a file that exited non-zero: each `[#<issue>/<id>]` tag it holds that no assertion reached is `not-built`;
+- a check of the suite that is no test file is a test named by the file that declares it: the lint tier (`npm run lint`) is `package.json`, id `lint`, its message what the linter said when it failed; the mutation run is `scripts/run-mutation.sh`, id `mutation`.
 
 A run started inside a test file in the same repository keeps no results, so it never overwrites the run it is part of.
+
+### §4 — The test stage
+
+The test stage runs the suite through the repository's commands, read from the committed tree it tests:
+
+- Commands that are not usable (§1) end the stage `broken`, its reason `test_commands_unusable` naming the problem; no command runs.
+- It runs `build` first. A build that fails fails the stage with one finding, about `.zbuild/config.yaml`, quoting the end of the build's output; no test runs.
+- Then `run`, or `run_some` with the files to re-run, then `results`.
+- The verdict is the result lines' alone: any `failed` or `not-built` line fails the stage; no line, or a result that is unusable (§2), is `broken`, its reason `results_unusable` naming why. The run's exit code and output are kept for the log and never read for the result.
+- Its counts are the lines': `passed` lines passed; `failed` and `not-built` lines failed.
+- Each file with a failing line is one failure: each failing test a check with its message, the files its messages name (`path:line`, a file of the tree that is not the failing file itself) what it points at, and it finished when none of its tests is `not-built`.
+- The files to re-run next are the failing lines' files. A narrowed run that passes, or whose every failure already fails on the starting code, is confirmed by `run`, whose result is the verdict.
+- A failing file the branch did not change is already failing when each test failing in it fails, by its id, when `run_some` runs that file on the starting code.
 
 ## Why
 
@@ -53,4 +67,5 @@ zBuild was built and tested only on itself, so the engine read zBuild's own ✓/
 
 - §1 — `tests/unit/repo-tests-config-test.sh` RT1 (the four keys, `build` empty), RT2 (a missing or commented-out key is named, with the file), RT3 (`{files}` as words, never shell text; commands run in the repository; no `{files}` runs as written).
 - §2 — `tests/unit/repo-tests-config-test.sh` RT4 (the four statuses, each with its file, with and without a message), RT5 (a line in another form — no file, no id — or a non-zero exit, is unusable and quoted).
-- §3 — `tests/unit/repo-tests-config-test.sh` RT6 (zBuild's config declares the four keys), RT7 (zBuild's runner and results command: file lines, assertion lines with messages, a stopped file's unreached tags).
+- §3 — `tests/unit/repo-tests-config-test.sh` RT6 (zBuild's config declares the four keys), RT7 (zBuild's runner and results command: file lines, assertion lines with messages, a stopped file's reason and unreached tags), RT8 (the lint tier and the mutation run are lines of their own).
+- §4 — `plugins/tool/test/tests/test-repo-commands-test.sh` TS1 (unusable commands: broken, nothing runs), TS2 (a failed build: one finding quoting it, no test runs), TS3 (verdict, counts and findings from the lines; no line is broken), TS4 (a bad line is broken, quoted), TS5 (the run's exit code and output are never read), TS6 (the re-run is `run_some` with the failing files); `plugins/tool/test/tests/findings-unit-test.sh` F1 (points at), F13 (finished); `tests/unit/test-already-failing-test.sh` AF1, AF5, AF6 (already failing by test id; a narrowed run confirmed); `plugins/tool/test/tests/test-targeted-test.sh` T16 (a narrowed pass confirmed by `run`).

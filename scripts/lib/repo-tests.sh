@@ -24,7 +24,8 @@ zb_repo_tests_load() {
             [[ $in -eq 1 && "$line" =~ ^[[:space:]]+(build|run|run_some|results):[[:space:]]*(.*)$ ]] || continue
             k="${BASH_REMATCH[1]}"; v="${BASH_REMATCH[2]}"
             v="${v%"${v##*[![:space:]]}"}"
-            if [[ "$v" =~ ^\"(.*)\"$ || "$v" =~ ^\'(.*)\'$ ]]; then v="${BASH_REMATCH[1]}"; fi
+            # A quoted scalar loses its quotes; a command that only starts and ends with one does not.
+            if [[ "$v" =~ ^\"([^\"]*)\"$ || "$v" =~ ^\'([^\']*)\'$ ]]; then v="${BASH_REMATCH[1]}"; fi
             ZB_RT[$k]="$v"
         done < "$cfg"
     fi
@@ -38,36 +39,55 @@ zb_repo_tests_load() {
     return 1
 }
 
-# zb_repo_tests_cmd <key> <repo> [file...] — runs a declared command in <repo>.
-# {files} in run_some becomes the files, each its own word, never shell text.
-zb_repo_tests_cmd() {
-    local key="$1" repo="$2"; shift 2
-    local cmd="${ZB_RT[$key]:-}"
+# zb_repo_tests_cmd_v <var> <key> [file...] — the declared command as shell text
+# to run in the repository; empty when it is declared empty. {files} in
+# run_some becomes the files, each its own word, never shell text.
+zb_repo_tests_cmd_v() {
+    local -n _zrcv="$1"; local key="$2"; shift 2
+    local cmd="${ZB_RT[$key]:-}" q f
+    _zrcv=""
     [[ -n "$cmd" ]] || return 0
     if [[ "$key" == run_some && "$cmd" == *'{files}'* ]]; then
-        cmd="${cmd//\{files\}/\"\$@\"}"
-        (cd "$repo" && bash -c "$cmd" zb-run-some "$@")
+        printf -v q '%q' "${cmd//\{files\}/\"\$@\"}"
+        _zrcv="bash -c $q zb-run-some"
+        for f in "$@"; do printf -v q '%q' "$f"; _zrcv+=" $q"; done
     else
-        (cd "$repo" && bash -c "$cmd")
+        printf -v q '%q' "$cmd"; _zrcv="bash -c $q"
     fi
 }
 
-# zb_repo_tests_results <repo> <out> — runs results into <out> and checks every
-# line is `<status> TAB <test file> TAB <test id> [TAB <message>]`; rc 1 with ZB_RT_PROBLEM
-# quoting the first line that is not, or saying how the command exited (§2).
+# zb_repo_tests_cmd <key> <repo> [file...] — runs a declared command in <repo>.
+zb_repo_tests_cmd() {
+    local key="$1" repo="$2" c; shift 2
+    zb_repo_tests_cmd_v c "$key" "$@"
+    [[ -n "$c" ]] || return 0
+    (cd "$repo" && eval "$c")
+}
+
+# zb_repo_tests_check <file> — every line of <file> is `<status> TAB <test file>
+# TAB <test id> [TAB <message>]`; rc 1 with ZB_RT_PROBLEM quoting the first that is not (§2).
+# ZB_RT_COUNT: the result lines read.
+zb_repo_tests_check() {
+    local line
+    ZB_RT_PROBLEM=""; ZB_RT_COUNT=0
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        [[ -z "$line" ]] && continue
+        [[ "$line" =~ ^(passed|failed|skipped|not-built)$'\t'[^$'\t']+$'\t'[^$'\t']+($'\t'.*)?$ ]] && { ZB_RT_COUNT=$((ZB_RT_COUNT + 1)); continue; }
+        ZB_RT_PROBLEM="the results command printed a line not in the form <status> TAB <test file> TAB <test id> [TAB <message>]: $line"
+        return 1
+    done < "$1"
+    return 0
+}
+
+# zb_repo_tests_results <repo> <out> — runs results into <out> and checks it;
+# rc 1 with ZB_RT_PROBLEM saying how the command exited, or quoting a bad line.
 zb_repo_tests_results() {
-    local repo="$1" out="$2" rc=0 line
+    local rc=0
     ZB_RT_PROBLEM=""
-    zb_repo_tests_cmd results "$repo" > "$out" || rc=$?
+    zb_repo_tests_cmd results "$1" > "$2" || rc=$?
     if [[ $rc -ne 0 ]]; then
         ZB_RT_PROBLEM="the results command (${ZB_RT[results]:-}) exited $rc"
         return 1
     fi
-    while IFS= read -r line || [[ -n "$line" ]]; do
-        [[ -z "$line" ]] && continue
-        [[ "$line" =~ ^(passed|failed|skipped|not-built)$'\t'[^$'\t']+$'\t'[^$'\t']+($'\t'.*)?$ ]] && continue
-        ZB_RT_PROBLEM="the results command printed a line not in the form <status> TAB <test file> TAB <test id> [TAB <message>]: $line"
-        return 1
-    done < "$out"
-    return 0
+    zb_repo_tests_check "$2"
 }

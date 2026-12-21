@@ -65,6 +65,7 @@
 ./artifacts/test-output.json
 ./artifacts/test-output.log
 ./intake.md
+./mock-repo/.zbuild/config.yaml
 ./mock-repo/fixtures/parity-fixture.txt
 ./mock-repo/seed.txt
 ./pipeline-state.json

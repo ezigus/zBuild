@@ -307,6 +307,7 @@ run_lint_tier() {
   block="$(cd "$REPO_ROOT" && source "$SCRIPT_DIR/lib/framework-result.sh" && framework_run_lint)"
   status="$(printf '%s' "$block" | jq -r '.status' 2>/dev/null)"
   if [[ "$status" == "pass" ]]; then
+    _rt_record_check lint package.json 0
     echo "lint: 1/1 passed"
     _rt_emit_tier_time "lint" "$_t0"
     return 0
@@ -320,9 +321,15 @@ run_lint_tier() {
     return 0
   fi
   echo "lint: FAIL (npm run lint)" >&2
-  # #2138: the findings under the marker, where the test stage's extractor
-  # reads a failing block; the 200-byte summary stays for the one-line readers.
-  printf '%s\n' "$block" | jq -r '.detail // .summary // empty' >&2 2>/dev/null || true
+  # #2138: the findings under the marker, and as the lint check's reason in its
+  # result line (ADR-078 §3).
+  if [[ -n "$_RT_RESULTS" ]]; then
+    jq -r '.detail // .summary // empty' <<< "$block" > "$_RT_RESULTS/_check_lint.out" 2>/dev/null || true
+    cat "$_RT_RESULTS/_check_lint.out" >&2 2>/dev/null || true
+    _rt_record_check lint package.json 1 "$_RT_RESULTS/_check_lint.out"
+  else
+    jq -r '.detail // .summary // empty' <<< "$block" >&2 2>/dev/null || true
+  fi
   echo "lint: 0/1 passed"
   _rt_emit_tier_time "lint" "$_t0"
   return 1

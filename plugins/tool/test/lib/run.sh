@@ -38,11 +38,10 @@ _test_own_git() {
 # made the change. $1 is kept in the call shape and not read (#2364: the guard
 # that refused to run without a diff.patch is gone — Wave 12-C (#662) had
 # already stopped applying it).
-# Usage: _test_run_inner <unused> <repo_root> <output_json> <test_cmd>
+# Usage: _test_run_inner <unused> <repo_root> <output_json>
 _test_run_inner() {
     local repo_root="$2"
     local output_json="$3"
-    local test_cmd="$4"
 
     # ADR-069 / #846: read targeted-run control vars BEFORE mktemp / fresh-shell
     # so they're captured in the parent shell (not scrubbed by _zbuild_make_fresh_shell).
@@ -66,12 +65,6 @@ _test_run_inner() {
     # numbers survive (the gate's measured bound reads the max per file; the
     # folded summary reads the last block only).
 
-    # #1208: capture the repo-declared count-contract results path (if any) into
-    # a non-ZBUILD_ local BEFORE the fresh-shell scrub clears the ZBUILD_*
-    # namespace, so we can re-export it INSIDE the test subshell for a repo
-    # wrapper to write to. Empty when the repo declares no contract.
-    local _zbt_results_json="${ZBUILD_TEST_RESULTS_JSON:-}"
-
     local tmp
     tmp="$(mktemp -d "$(zbuild_engine_tmpdir)/zbuild-test-stage.XXXXXX")"
     # ADR-054 §7 (#1829): persist staging path + child PID so cleanup can find
@@ -89,7 +82,7 @@ _test_run_inner() {
     # rm -rf the staging dir — that is test_cleanup(purge)'s responsibility.
     # shellcheck disable=SC2064
     # #2591: and the starting-code copy an already-failing check makes.
-    trap "_test_kill_staging_pg '$_pid_file' '$_pgid_file'; rm -rf '$tmp-base'; trap - RETURN" RETURN
+    trap "_test_kill_staging_pg '$_pid_file' '$_pgid_file'; rm -rf '$tmp-base' '$tmp.lines' '$tmp.lines.rc'; trap - RETURN" RETURN
     local verdict="error"
     local exit_code=2
     local diff_applied=false
@@ -110,8 +103,10 @@ _test_run_inner() {
     # from _STAGE_IO_LAST_SEQ.
     local _test_seq=""
     local _test_t0_us="${EPOCHREALTIME/./}"
-    local _test_input_argv
-    _test_input_argv="$(printf '%q' "$test_cmd")"
+    # ADR-078 §4: the repository's own commands; the banner shows its run.
+    local _cmds_ok=1 _test_input_argv
+    zb_repo_tests_load "$repo_root" || _cmds_ok=0
+    _test_input_argv="$(printf '%q' "${ZB_RT[run]:-}")"
     if stage_io_begin --stage test --kind command \
             --input "$_test_input_argv" \
             --metadata "cwd=$tmp" >/dev/null 2>&1; then
@@ -146,147 +141,51 @@ _test_run_inner() {
     # it; review's redaction/prompt path is tolerant either way).
     diff_applied=false
 
-    # ── ADR-069 / #846: choose targeted or full-suite command ─────────────────
-    # On iter 2+, if ZBUILD_TEST_RED_SET or ZBUILD_TEST_CHANGED_FILES is set,
-    # attempt a targeted run first. A targeted PASS is confirmed by the full
-    # suite below, in this same invocation (#2144).
-    # _test_compute_target_files uses $tmp (the rsync'd copy) as repo_root so
-    # relative paths are stable between iters. The targeted-run COMMAND is
-    # repo-configurable (ZBUILD_TEST_CMD_TARGETED, a `{files}` template); it
-    # defaults to the repo's `scripts/run-tests.sh --files {files}` subset mode
-    # when present (it emits the recognised `unit: N/M passed` format). If neither
-    # is available — or no target files were found — we fall back to the full
-    # command and run_mode stays "full" (never a broken targeted run).
-    local run_mode="full"
-    local actual_test_cmd="$test_cmd"
-    if [[ -n "$_zbtr_red_set" || -n "$_zbtr_changed" ]]; then
-        local _target_files
-        _target_files="$(ZBUILD_TEST_RED_SET="$_zbtr_red_set" \
-                         ZBUILD_TEST_CHANGED_FILES="$_zbtr_changed" \
-                         _test_compute_target_files "$tmp")"
-        if [[ -n "$_target_files" ]]; then
-            local _targeted_tmpl="${ZBUILD_TEST_CMD_TARGETED:-}"
-            if [[ -z "$_targeted_tmpl" && -f "$tmp/scripts/run-tests.sh" ]]; then
-                _targeted_tmpl='bash scripts/run-tests.sh --files {files}'
-            fi
-            local _targeted_cmd
-            _targeted_cmd="$(_test_build_targeted_cmd "$_targeted_tmpl" "$_target_files")"
-            if [[ -n "$_targeted_cmd" ]]; then
-                actual_test_cmd="$_targeted_cmd"
-                run_mode="targeted"
-            fi
+    # ── ADR-078 §4: build, run (or run_some), results ───────────────────────
+    # On iter 2+ (ADR-069 / #846) a red set or changed files pick the test files
+    # for run_some; a passing subset is confirmed by the full run (#2144). The
+    # verdict is the result lines', never the run's exit code or output.
+    local run_mode="full" actual_test_cmd="" test_rc=0 raw_output="" _targeted_json=""
+    local passed=0 failed=0 _test_summary="" reason="" _findings_json="[]" _rel_paths=""
+    local _lines="$tmp.lines" _target_files="" _zbt_tl_before=0
+    local -a _tfs=()
+    _TS_OUT=""; _TS_RC=0; _TS_CMD=""; _TS_BUILD=""; _TS_BROKEN=""
+    if (( _cmds_ok == 0 )); then
+        reason="test_commands_unusable: $ZB_RT_PROBLEM"; _test_summary="$ZB_RT_PROBLEM"
+    else
+        if [[ -n "$_zbtr_red_set" || -n "$_zbtr_changed" ]]; then
+            _target_files="$(ZBUILD_TEST_RED_SET="$_zbtr_red_set" ZBUILD_TEST_CHANGED_FILES="$_zbtr_changed" \
+                _test_compute_target_files "$tmp")"
+            [[ -n "$_target_files" ]] && { mapfile -t _tfs <<< "$_target_files"; run_mode="targeted"; }
         fi
-    fi
-
-    # ── Run test command ───────────────────────────────────────────────────────
-    # #600 + codex P2 on #604: DO NOT export ZBUILD_TEST_QUIET=1 here. Doing
-    # so would quiet the captured raw_output that downstream consumers depend
-    # on (test-output.json::.test_output, _test_emit_failures_summary, and
-    # test_assessment's prompt all need per-assertion detail to diagnose
-    # failures). ZBUILD_TEST_QUIET stays as a local-dev convenience env var.
-    # Banner verbosity is instead controlled by stage_io's tail_lines knob
-    # (set per-stage in the template).
-    local test_rc=0
-    local raw_output
-    local _zbt_tl_before=0
-    [[ -f "$_zbt_timing_log" ]] && _zbt_tl_before="$(wc -c < "$_zbt_timing_log" | tr -d ' ')"
-    raw_output="$(_test_spawn_suite "$tmp" "$actual_test_cmd" "$_zbt_timing_log" \
-        "$_zbt_results_json" "$_pid_file" "$_pgid_file")" || test_rc=$?
-    _test_timing_mark_run "$_zbt_timing_log" "$run_mode" "$_zbt_tl_before"
-
-    # ── #2144: a targeted PASS is confirmed here, not by the orchestrator ────
-    # ADR-069's full-suite gate used to live in the cycle: it read run_mode out
-    # of this artifact, held convergence for a whole extra iteration (test-author
-    # + spec-correspondence + build ≈ 30–40 min of model calls) and, on run
-    # 35412141973, held a cycle that has no test member at all. The stage now
-    # runs the full suite itself when the subset passed; the full result is the
-    # verdict and `run_mode: targeted+full` says both ran. A red subset is
-    # reported as-is — fast feedback, nothing to confirm.
-    local _targeted_json=""
-    if [[ "$run_mode" == "targeted" ]]; then
-        local _tv _tp _tf _ts _trec
-        IFS='|' read -r _tv _tp _tf _ts _trec <<< "$(_test_parse_summary "$raw_output" "$test_rc")"
-        # #2591: a subset whose every failure already fails on the starting code
-        # is confirmed by the full suite too — never passed on the subset alone.
-        local _tconfirm="$_tv"
-        if [[ "$_trec" == "1" && "$_tv" == "fail" ]]; then
-            local _tff _tf1 _tleft=""; local -a _tpre=(); local -A _tpre_set=()
-            _tff="$(_test_extract_failing_files "$raw_output" "$tmp")"
-            _test_already_failing_v _tpre "$tmp" "$repo_root" "$_pid_file" "$_pgid_file" "$_tff"
-            for _tf1 in ${_tpre[@]+"${_tpre[@]}"}; do _tpre_set[$_tf1]=1; done
-            while IFS= read -r _tf1; do [[ -n "$_tf1" && -z "${_tpre_set[$_tf1]:-}" ]] && _tleft+="$_tf1"; done <<< "$_tff"
-            [[ -n "$_tff" && -z "$_tleft" ]] && _tconfirm=excused
-        fi
-        if [[ "$_trec" == "1" && ( "$_tconfirm" == "excused" || ( "$_tv" == "pass" && "$_tp" =~ ^[0-9]+$ && "$_tp" -gt 0 ) ) ]]; then
-            _targeted_json="$(jq -cn --arg c "$actual_test_cmd" --arg v "$_tv" \
-                --argjson p "$_tp" --argjson f "$(_test_sanitize_numeric "$_tf")" \
-                '{test_cmd:$c, verdict:$v, passed:$p, failed:$f}' 2>/dev/null || true)"
-            emit_event "test.targeted.confirming" "passed=${_tp}" 2>/dev/null || true
-            # The full run is the authoritative one: its rows get their own
-            # `run` label (#2167) — the subset's rows stay above, nothing is rm'd.
+        [[ -f "$_zbt_timing_log" ]] && _zbt_tl_before="$(wc -c < "$_zbt_timing_log" | tr -d ' ')"
+        _test_suite "$tmp" "$_zbt_timing_log" "$_pid_file" "$_pgid_file" "$_lines" ${_tfs[@]+"${_tfs[@]}"}
+        _test_timing_mark_run "$_zbt_timing_log" "$run_mode" "$_zbt_tl_before"
+        _test_read_result "$_lines" "$tmp"
+        # #2591: a subset whose every failure already fails on the starting
+        # code is confirmed by the full suite too — never passed on it alone.
+        if [[ "$run_mode" == targeted && "$verdict" == pass ]] || _test_subset_excused "$tmp" "$repo_root" "$_pid_file" "$_pgid_file" "$_lines"; then
+            _targeted_json="$(jq -cn --arg c "$_TS_CMD" --arg v "$verdict" --argjson p "$passed" --argjson f "$failed" '{test_cmd:$c, verdict:$v, passed:$p, failed:$f}' 2>/dev/null || true)"
+            emit_event "test.targeted.confirming" "passed=${passed}" 2>/dev/null || true
             _zbt_tl_before="$(wc -c 2>/dev/null < "$_zbt_timing_log" | tr -d ' ')"; [[ "$_zbt_tl_before" =~ ^[0-9]+$ ]] || _zbt_tl_before=0
-            # The parser's pass is authoritative (#584), so the subset's rc no
-            # longer matters; the full run's rc replaces it below.
-            test_rc=0
-            raw_output="$(_test_spawn_suite "$tmp" "$test_cmd" "$_zbt_timing_log" \
-                "$_zbt_results_json" "$_pid_file" "$_pgid_file")" || test_rc=$?
+            _test_suite "$tmp" "$_zbt_timing_log" "$_pid_file" "$_pgid_file" "$_lines"
             _test_timing_mark_run "$_zbt_timing_log" "full" "$_zbt_tl_before"
-            actual_test_cmd="$test_cmd"
+            _test_read_result "$_lines" "$tmp"
             run_mode="targeted+full"
         fi
+        raw_output="$_TS_OUT"; test_rc="$_TS_RC"; actual_test_cmd="$_TS_CMD"
     fi
-
-    # Truncate output to 10 KB to keep artifact manageable. Wave 15-C (#681)
-    # sanitizes first so the head-c budget carries signal, not framework
-    # decoration (banner pairs, ANSI color codes, redaction-tag wrappers).
     test_output="$(_zbuild_sanitize_test_output <<< "$raw_output")"
     test_output="${test_output:0:10240}"
-
     exit_code="$test_rc"
 
-    # ── #584: pattern-bank parse → verdict + counts + summary ────────────────
-    # `passed`/`failed` may be the literal string "null" when no pattern
-    # recognized the output (fail-safe). The JSON writer translates this to
-    # JSON null via --argjson, but downstream callers that expect integers
-    # (e.g. _test_emit_failures_summary) must guard with the
-    # `recognized` flag before doing arithmetic.
-    local passed=0 failed=0 _test_summary="" verdict_p="" recognized=0 reason=""
-    local _parsed
-    _parsed="$(_test_parse_summary "$raw_output" "$test_rc")"
-    IFS='|' read -r verdict_p passed failed _test_summary recognized <<< "$_parsed"
-
-    if [[ "$recognized" == "1" ]]; then
-        verdict="$verdict_p"
-        # ── #485 silent-failure guard ────────────────────────────────────────
-        # A no-op run that was recognized as 0-passed / 0-failed and exited 0
-        # is still a misconfigured test command. Keep the original fail-closed
-        # semantics so the review stage rejects builds that were never tested.
-        if [[ "$verdict" == "pass" && "$passed" -eq 0 && "$failed" -eq 0 ]]; then
-            verdict="error"
-            reason="silent_failure"
-            if [[ -z "$test_output" ]]; then
-                test_output="no-op test run: test_cmd exited 0 but produced no pass/fail counts (passed=0, failed=0)"
-            fi
-            _test_summary="no-op: 0 tests detected"
-        fi
-    else
-        # Fail-safe: parser did not recognize this runner. Do NOT trust the
-        # `pass` verdict implied by rc=0; mark verdict=error with a distinct
-        # reason so consumers can distinguish from #485 silent failures and
-        # from other error reasons.
-        verdict="error"
-        reason="summary_unavailable"
-    fi
-
     # ── #2591 (ADR-021 §4): a failure that is not this change's ────────────
-    # A failing file the branch did not change, that fails on the starting
-    # code too, does not send the round back: it is listed as already failing,
-    # and the stage passes when nothing else failed.
+    # A failing file the branch did not change, whose failing tests fail on
+    # the starting code too, does not send the round back.
     local -a _already=()
-    local _rel_paths="" _already_json="[]"
-    [[ "$verdict" != "pass" ]] && _rel_paths="$(_test_extract_failing_files "$raw_output" "$tmp")"
-    if [[ "$verdict" == "fail" && "$recognized" == "1" && -n "$_rel_paths" ]]; then
-        _test_already_failing_v _already "$tmp" "$repo_root" "$_pid_file" "$_pgid_file" "$_rel_paths"
+    local _already_json="[]"
+    if [[ "$verdict" == "fail" && -n "$_rel_paths" && -z "$_TS_BUILD" ]]; then
+        _test_already_failing_v _already "$tmp" "$repo_root" "$_pid_file" "$_pgid_file" "$_rel_paths" "$_lines"
     fi
     if (( ${#_already[@]} > 0 )); then
         _already_json="$(printf '%s\n' "${_already[@]}" | jq -Rnc '[inputs | select(. != "")]')"
@@ -296,8 +195,8 @@ _test_run_inner() {
             [[ -n "$_af" && -z "${_af_set[$_af]:-}" ]] && _left+="$_af"$'\n'
         done <<< "$_rel_paths"
         _rel_paths="$_left"
-        # The failed count is what still fails (#2591 review): the cycle reads it.
-        [[ "$failed" =~ ^[0-9]+$ ]] && failed=$(( failed > ${#_already[@]} ? failed - ${#_already[@]} : 0 ))
+        _findings_json="$(jq -c --argjson a "$_already_json" '[.[] | select((.file // "") as $f | $a | index($f) | not)]' <<< "$_findings_json" 2>/dev/null || printf '%s' "$_findings_json")"
+        failed="$(jq 'map(.checks | length) | add // 0' <<< "$_findings_json" 2>/dev/null || echo "$failed")"
         if [[ -z "$_left" ]]; then
             verdict="pass"; reason="already_failing"
             _test_summary="${_test_summary:+$_test_summary — }all failing files already fail before this change"
@@ -321,14 +220,11 @@ _test_run_inner() {
     # What to fix, per failing file (lib/findings.sh): the reason, and the repo
     # files its output points at — the latter become `about`, which the engine
     # resolves to an owner (#2180). Computed on a non-pass only.
-    local _findings_json="[]"
-    [[ "$verdict" != "pass" ]] && _findings_json="$(_test_failure_findings "$raw_output" "$tmp")"
-    # #2591: an already-failing file is no finding: it is listed on its own.
-    if [[ "$_already_json" != "[]" && "$_findings_json" != "[]" ]]; then
-        _findings_json="$(jq -c --argjson a "$_already_json" '[.[] | select((.file // "") as $f | $a | index($f) | not)]' <<< "$_findings_json" 2>/dev/null || printf '%s' "$_findings_json")"
-    fi
+    local _failing_text="${_TS_BUILD:-$(_test_lines_failing "$_lines")}"
+    [[ -n "$_TS_BROKEN" ]] && _failing_text="$_TS_BROKEN"
+    (( _cmds_ok == 1 )) || _failing_text="$ZB_RT_PROBLEM"
     _test_emit_failures_summary "$_tfs_path" "$verdict" "$_failed_for_summary" \
-        "$exit_code" "$raw_output" "$passed" "$(_test_findings_markdown "$_findings_json")"
+        "$exit_code" "$_failing_text" "$passed" "$(_test_findings_markdown "$_findings_json")"
 
     # #2180: keep the suite's OWN output. The summary above is an ~80-line
     # extraction; everything else was dropped. When a file fails only inside
@@ -346,7 +242,7 @@ _test_run_inner() {
     # said why — was written and dropped.
     if [[ "$verdict" != "pass" ]] && declare -F stage_errors_append >/dev/null 2>&1; then
         local _te_block
-        _te_block="$(_test_extract_failing_blocks "$raw_output")"
+        _te_block="$_failing_text"
         [[ -n "$_te_block" ]] && stage_errors_append "${ZBUILD_CURRENT_STAGE:-test}" "$_te_block"
     fi
 

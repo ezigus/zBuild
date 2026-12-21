@@ -156,13 +156,13 @@ assert_eq "[SPEC-7] an empty-string reason is classified error too" \
     "error" "$(_classify)"
 
 # ─── [SPEC-4 guard] explicit reasons are untouched ───────────────────────────
-# #485 silent_failure and #584 summary_unavailable are the two reasons callers
-# pass today (#2364 retired missing_diff_patch with the guard that wrote it). A default must not overwrite them.
+# The test stage names two reasons itself (ADR-078 §4): unusable test commands
+# and an unusable result. A default must not overwrite them.
 print_test_section "SPEC-4 (guard) — an explicit reason still wins"
 
-for _case in "silent_failure:error:broken:0:0:0" \
-             "summary_unavailable:error:broken:1:null:null"; do
-    IFS=':' read -r _want _v _d _rc _p _f <<< "$_case"
+for _case in "test_commands_unusable: no test key:error:broken:0:null:null" \
+             "results_unusable: no test ran:error:broken:1:null:null"; do
+    _want="${_case%%:error:*}"; IFS=':' read -r _v _d _rc _p _f <<< "${_case#"$_want":}"
     rm -f "$RESULT"
     _test_write_result "$RESULT" "$_v" "$_d" "$_rc" "$_p" "$_f" \
         "" "false" "npm test" "$_want" "full"

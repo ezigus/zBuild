@@ -81,10 +81,10 @@ OUT_JSON_A="$ARTIFACT_DIR/results-committed-head.json"
 STDERR_LOG_A="$TEST_TEMP_DIR/run-a.stderr"
 
 # test_cmd checks for the iter-1 file (proves rsync brought committed HEAD),
-# emits the marker, and reports a parseable pass count.
-TEST_CMD_A="test -f iter1.txt && printf '%s\\n' '$MARKER' && printf '%s\\n' 'Tests:       0 failed, 1 passed, 1 total'"
+# and emits the marker; the results command reports one passed test.
+zb_test_repo_commands "$REPO_FIXTURE" "test -f iter1.txt && printf '%s\\n' '$MARKER'"
 
-_test_run_inner "$CUMULATIVE_PATCH" "$REPO_FIXTURE" "$OUT_JSON_A" "$TEST_CMD_A" \
+_test_run_inner "$CUMULATIVE_PATCH" "$REPO_FIXTURE" "$OUT_JSON_A" \
     >/dev/null 2>"$STDERR_LOG_A" || true
 
 assert_file_exists "test-output.json written" "$OUT_JSON_A"
@@ -100,7 +100,7 @@ fi
 
 # verdict=pass derived from the test_cmd's parseable output — proves the
 # parser ran on real test runner output, not the apply-error path.
-assert_eq "verdict=pass from parsed test_cmd output" "pass" \
+assert_eq "verdict=pass from the result lines" "pass" \
     "$(jq -r '.outcome' "$OUT_JSON_A" 2>/dev/null)"
 
 # Marker present in test_output proves the test_cmd actually executed

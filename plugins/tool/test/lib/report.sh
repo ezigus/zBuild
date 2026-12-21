@@ -7,11 +7,6 @@
 [[ -n "${_ZBUILD_TEST_REPORT_LOADED:-}" ]] && return 0
 _ZBUILD_TEST_REPORT_LOADED=1
 
-# #2573 (ADR-054): the suite's marker and tally lines are read by the one reader.
-# shellcheck source=../../../../scripts/lib/test-output-read.sh
-declare -F zb_test_output_normalize >/dev/null 2>&1 \
-    || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/test-output-read.sh"
-
 # ─── _test_write_output_log <path> <raw_output> ─────────────────────────────
 # The suite's raw output, sanitized, replaced each run (#2180). Bounded by
 # ZBUILD_TEST_OUTPUT_MAX_BYTES (default 4 MiB): the TAIL is kept, because a
@@ -41,20 +36,6 @@ _test_write_output_log() {
         fi
     } > "$path" 2>/dev/null || true
     return 0
-}
-
-# ─── _test_extract_failing_blocks <raw_output> ──────────────────────────────
-# Everything the suite printed between a file's FAIL marker and the next tier
-# summary — the failing file's own output, verbatim (#2183). The extractor that
-# feeds the SUMMARY is deliberately lossy (80 lines, matched patterns); this is
-# not: a failure nobody has seen before does not match a pattern, which is
-# exactly when it is needed.
-_test_extract_failing_blocks() {
-    zb_test_output_normalize "${1:-}" | awk -v mre="$ZB_TEST_MARKER_ERE" -v sre="$ZB_TEST_TALLY_ERE" '
-        $0 ~ mre { inblk = 1; print; next }
-        $0 ~ sre { inblk = 0; next }
-        inblk { print }
-    ' 2>/dev/null || true
 }
 
 # ─── _test_emit_io_end ───────────────────────────────────────────────────────
@@ -99,75 +80,17 @@ _test_emit_io_end() {
 # partial.
 #
 # Usage: _test_emit_failures_summary <out_path> <verdict> <failed_count>
-#                                    <exit_code> <raw_output> [passed_count]
+#                                    <exit_code> <failing> [passed_count] [findings_md]
+# <failing>: the failed and not-built result lines, the build's output, or why
+# the result is unusable.
 _test_emit_failures_summary() {
-    local out_path="$1" verdict="$2" failed_count="$3" exit_code="$4" raw_output="$5"
+    local out_path="$1" verdict="$2" failed_count="$3" exit_code="$4" failing="$5"
     local passed_count="${6:-}" findings_md="${7:-}"
 
-    # Extract failing test lines (best-effort across common formats).
-    # We keep matched lines verbatim — the build agent reads them as-is.
+    # ADR-078 §4: what failed is the result lines' — the failed and not-built
+    # tests, or the build's output — never a scrape of the run's own output.
     local extracted=""
-    if [[ "$verdict" != "pass" ]]; then
-        # #2124: what the builder needs comes FIRST — the assertion failures
-        # (✗/✘, each with its detail line) and the tier's FAIL/TIMEOUT markers —
-        # then the broad matches. A replayed nested run puts dozens of
-        # Error:/FAIL lines ahead of the one ✗ that matters, and a first-60
-        # window of the broad pattern shipped a summary with no ✗ in it.
-        # #2138: and the REASON a file died. Run 35355623656's builder was
-        # told "review-lens-test.sh FAIL" and nothing else — the raw output
-        # ended "line 557: …: command not found" after 60 ✓ lines, which no
-        # pattern matched. Per tier FAIL/TIMEOUT block: bash's own error
-        # shapes, lint findings (SCnnnn / "In <file> line N:"), and the last
-        # 6 non-blank lines of the block — the tail is where bash puts why.
-        local _ex_first _ex_rest _ex_tail
-        # #2573: marker and tally lines in the shared reader's one form first.
-        raw_output="$(zb_test_output_normalize "$raw_output")"
-        # #2460: each failure with its whole message — every line after the ✗
-        # up to the next check, a blank line or the tally of its file — on one
-        # line, its line breaks shown as ⏎, so no continued line is lost or
-        # merged away as a repeat.
-        _ex_first="$(printf '%s\n' "$raw_output" | awk -v nre="$ZB_TEST_NAMED_LINE_ERE" '
-            function flush() { if (blk != "") print blk; blk = "" }
-            { line = $0; sub(/^[[:space:]]+/, "", line) }
-            line ~ /^(✗|✘)/ { flush(); blk = $0; next }
-            blk != "" && (line == "" || line ~ /^✓/ || line ~ /^[0-9]+ of [0-9]+ tests failed/ || line ~ /^All [0-9]+ tests passed/ || $0 ~ nre) { flush(); next }
-            blk != "" { blk = blk " ⏎ " line }
-            END { flush() }' 2>/dev/null | head -n 40 || true)"  # sigpipe-ok: || true, and an explicit empty-check follows
-        # sigpipe-ok: || true
-        _ex_first="${_ex_first}${_ex_first:+$'\n'}$(printf '%s' "$raw_output" \
-            | grep -E "$ZB_TEST_MARKER_ERE" | head -n 10 || true)"
-        _ex_tail="$(printf '%s\n' "$raw_output" | awk -v mre="$ZB_TEST_MARKER_ERE" -v sre="$ZB_TEST_TALLY_ERE" '
-            function flush(   i, n) {
-                n = cnt < 6 ? cnt : 6
-                for (i = cnt - n + 1; i <= cnt; i++) print tail[i]
-                cnt = 0
-            }
-            $0 ~ mre { if (inblk) flush(); inblk = 1; cnt = 0; next }
-            $0 ~ sre { if (inblk) flush(); inblk = 0; next }
-            inblk && NF {
-                if ($0 ~ /line [0-9]+: |command not found|syntax error|No such file|unbound variable|SC[0-9][0-9][0-9][0-9]|^In .* line [0-9]+:/) print
-                tail[++cnt] = $0
-            }
-            END { if (inblk) flush() }' 2>/dev/null || true)"
-        # sigpipe-ok: || true, and an explicit empty-check follows
-        _ex_rest="$(printf '%s' "$raw_output" \
-            | grep -E '(FAIL|✗|✘|Error:|Failure:|AssertionError|expected|Expected)' \
-            | head -n 60 || true)"
-        extracted="$(printf '%s\n%s\n%s' "$_ex_first" "$_ex_tail" "$_ex_rest" | awk 'NF && !seen[$0]++' | head -n 80 || true)"  # sigpipe-ok: || true
-
-        # If nothing matched but verdict says fail/error, fall back to first ~40
-        # lines of raw output so the build agent at least sees something.
-        if [[ -z "$extracted" ]]; then
-            extracted="$(printf '%s' "$raw_output" | head -n 40 || true)"  # sigpipe-ok: || true, empty-check follows
-        fi
-
-        # Whitespace-only extraction carries no signal — treat as none, and let
-        # the no-output branch below say so explicitly. §9 forbids the file
-        # being absent; it does not permit it to be empty-but-present.
-        local _nows
-        _nows="$(printf '%s' "$extracted" | tr -d '[:space:]')"
-        [[ -z "$_nows" ]] && extracted=""
-    fi
+    [[ "$verdict" != "pass" ]] && extracted="${failing//$'\t'/ | }"
 
     mkdir -p "$(dirname "$out_path")" 2>/dev/null || true
     local tmp; tmp="$(mktemp "${out_path}.XXXXXX" 2>/dev/null || echo "${out_path}.tmp")"
@@ -190,12 +113,11 @@ _test_emit_failures_summary() {
         elif [[ -n "$extracted" ]]; then
             # $( ) strips the section's trailing newlines — restore the gap.
             [[ -n "$findings_md" ]] && printf '%s\n\n' "$findings_md"
-            printf '## Failing lines (extracted)\n\n'
+            printf '## Failing tests\n\n'
             printf '```\n%s\n```\n' "$extracted"
         else
-            printf 'The suite produced no readable test output, so no failing\n'
-            printf 'assertions could be extracted. Treat the verdict above as the\n'
-            printf 'only reliable signal from this run.\n'
+            printf 'The suite gave no failing test, so nothing more can be said\n'
+            printf 'than the verdict above.\n'
         fi
     } > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 0; }
 

@@ -53,7 +53,9 @@ source "$REPO_ROOT/scripts/lib/run-open-items.sh"
 
 _g() { git -C "$R" -c user.name=t -c user.email=t@t "$@"; }
 # A repo on main: lib.sh, a test that already fails (old), one that reads lib
-# (ok), and a runner that, like zbuild's, runs every file or the --files given.
+# (ok), a runner that, like zbuild's, runs every file or the --files given and
+# leaves one result line per check (a `✗ <check>` it prints) or per file, and
+# the commands that declare it (ADR-078 §1).
 _repo() {
     R="$TEST_TEMP_DIR/$1"; rm -rf "$R"; mkdir -p "$R/tests/unit" "$R/scripts"
     printf 'ok=1\n' > "$R/lib.sh"
@@ -61,10 +63,16 @@ _repo() {
     printf '#!/usr/bin/env bash\nsource lib.sh; [[ "$ok" == 1 ]]\n' > "$R/tests/unit/ok-test.sh"
     cat > "$R/scripts/run-tests.sh" <<'RUN'
 #!/usr/bin/env bash
-files=(); if [[ "${1:-}" == "--files" ]]; then shift; files=("$@"); else files=(tests/unit/*.sh); fi
-p=0; for f in "${files[@]}"; do if bash "$f"; then p=$((p + 1)); else printf 'unit: FAIL %s/%s\n' "$PWD" "$f"; fi; done
-printf 'unit: %d/%d passed\n' "$p" "${#files[@]}"; (( p == ${#files[@]} ))
+T=$'\t'; files=(); if [[ "${1:-}" == "--files" ]]; then shift; files=("$@"); else files=(tests/unit/*.sh); fi
+res=""; for f in "${files[@]}"; do
+    out="$(bash "$f" 2>&1)"; rc=$?; n=0
+    while IFS= read -r l; do [[ "$l" == *"✗ "* ]] && { res+="failed$T$f$T${l#*✗ }"$'\n'; n=$((n + 1)); }; done <<< "$out"
+    if (( rc == 0 )); then res+="passed$T$f$T$f"$'\n'; elif (( n == 0 )); then res+="failed$T$f$T$f${T}exited $rc"$'\n'; fi
+done
+printf '%s' "$res" > .res
 RUN
+    mkdir -p "$R/.zbuild"
+    printf 'test:\n  build: ""\n  run: bash scripts/run-tests.sh\n  run_some: bash scripts/run-tests.sh --files {files}\n  results: cat .res\n' > "$R/.zbuild/config.yaml"
     git init -q -b main "$R"; _g add -A; _g commit -q -m base; _g checkout -q -b work
 }
 # The run's folder as CI makes it (#2605): a linked checkout, whose .git is a
@@ -77,9 +85,9 @@ _linked() {
 _state() { printf '%s %s [%s]' "$(git -C "$R" symbolic-ref -q HEAD)" "$(git -C "$R" rev-parse HEAD)" "$(git -C "$R" status --porcelain | tr '\n' ' ')"; }
 _run() {
     A="$TEST_TEMP_DIR/art-$1"; rm -rf "$A"; mkdir -p "$A"; : > "$A/diff.patch"
-    ( unset ZBUILD_TEST_CHANGED_FILES ZBUILD_TEST_CMD_TARGETED
+    ( unset ZBUILD_TEST_CHANGED_FILES
       [[ -n "${RED:-}" ]] && export ZBUILD_TEST_RED_SET="$RED" || unset ZBUILD_TEST_RED_SET
-      _test_run_inner "$A/diff.patch" "$R" "$A/test-output.json" "bash scripts/run-tests.sh" >/dev/null 2>&1 ) || true
+      _test_run_inner "$A/diff.patch" "$R" "$A/test-output.json" >/dev/null 2>&1 ) || true
 }
 _j() { jq -r "$1" "$A/test-output.json" 2>/dev/null; }
 

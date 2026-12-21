@@ -53,6 +53,16 @@ _zbuild_config_file() {
     return 1
 }
 
+# A config with no top-level `backends:` (one that only declares, say, its test
+# commands) names no backend: said with builtins, so no process starts for it.
+_zbuild_config_has_backends() {
+    local _l
+    while IFS= read -r _l || [[ -n "$_l" ]]; do
+        [[ "$_l" =~ ^backends:[[:space:]]*(#.*)?$ ]] && return 0
+    done < "$1"
+    return 1
+}
+
 # zbuild_config_get_backend <capability>: returns configured backend name
 # capability: memory | orchestrator | cache
 zbuild_config_get_backend() {
@@ -66,9 +76,9 @@ zbuild_config_get_backend() {
     # 2. Config file
     local cfg
     cfg="$(_zbuild_config_file)" || true
-    if [[ -n "$cfg" && -f "$cfg" ]]; then
-        local val
-        val="$(yaml_get "$cfg" "backends.$cap" 2>/dev/null)" || true
+    if [[ -n "$cfg" && -f "$cfg" ]] && _zbuild_config_has_backends "$cfg"; then
+        local val=""
+        yaml_get_v val "$cfg" "backends.$cap" 2>/dev/null || true
         if [[ -n "$val" ]]; then
             echo "$val"
             return 0

@@ -15,7 +15,6 @@
 # SPEC-5  CHANGE  note rendering lives in exactly one helper (single-definition)
 # SPEC-6  GUARD   timeout-only tier's PER-TIER line stays bare (N timed out) (#1613)
 # SPEC-6b CHANGE  timeout-only tier reaches the total: line — new accumulator
-# SPEC-7  GUARD   parse.sh still parses the widened total: line unchanged
 # SPEC-8  GUARD   --files renders its note via the helper (defn must precede it)
 set -uo pipefail
 
@@ -177,29 +176,6 @@ _FILES_OUT="$(ZBUILD_TEST_FILE_TIMEOUT=1 ZBUILD_TEST_KILL_GRACE=1 \
 
 assert_eq "[SPEC-8] --files summary carries the timed-out note (helper is in scope)" "1" \
     "$(printf '%s\n' "$_FILES_OUT" | grep -cE '^unit: 0/1 passed \(1 timed out\)$')"
-
-# ─── [SPEC-7] GUARD: parse.sh still consumes the widened total: line ─────────
-# The issue requires the test plugin's parser to be unaffected by the format
-# change. Its fixtures only ever carried the two OLD total: shapes, so feed it
-# the new one directly and assert the contract it actually promises: counts come
-# from per-suite lines (total: is skipped, #1234) and rc stays authoritative.
-# shellcheck source=../../plugins/tool/test/lib/parse.sh
-source "$REPO_ROOT/plugins/tool/test/lib/parse.sh"
-_PARSE_RAW="$(printf '%s\n' \
-    'unit: 2/3 passed (1 skipped, 1 timed out)' \
-    'unit: TIMEOUT tests/unit/c-hang-test.sh (exceeded 2s, rc=124)' \
-    'integration: 2/2 passed (1 skipped)' \
-    '' \
-    'total: 4/5 passed (2 skipped, 1 timed out)')"
-_PARSE_OUT="$(_test_parse_summary "$_PARSE_RAW" 1)"
-
-# passed = 2+2 from the per-suite lines only; the total: line must NOT be summed.
-assert_eq "[SPEC-7] parse.sh sums per-suite lines and skips the total: aggregate" "4" \
-    "$(printf '%s' "$_PARSE_OUT" | cut -d'|' -f2)"
-assert_eq "[SPEC-7b] parse.sh recognises the widened summary (no fail-safe)" "1" \
-    "$(printf '%s' "$_PARSE_OUT" | cut -d'|' -f5)"
-assert_eq "[SPEC-7c] parse.sh honours rc as authoritative on the new shape" "fail" \
-    "$(printf '%s' "$_PARSE_OUT" | cut -d'|' -f1)"
 
 cleanup_test_env
 print_test_results

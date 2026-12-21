@@ -38,26 +38,19 @@ chmod +x "$FIXTURE/tests/unit/"*.sh
 git -C "$FIXTURE" add -A; git -C "$FIXTURE" commit -q -m seed
 export ZBUILD_REPO_ROOT="$FIXTURE"
 
-# Test runner emitting the zbuild runall FAIL format the red-set parser expects.
-RUNNER="$TEST_TEMP_DIR/runner.sh"
-# Runner mirrors scripts/run-tests.sh: no args → full (all tests/unit/*.sh);
-# args → targeted subset. Emits the recognised `unit: N/M passed` + `unit: FAIL
-# <f>` format so the test plugin's verdict parser AND red-set extractor work for
-# both modes (the whole point of #846's fix).
-cat > "$RUNNER" <<'RUN'
+# The fixture's runner mirrors scripts/run-tests.sh: no args → full (all
+# tests/unit/*.sh); args → the subset. It leaves one result line per file
+# (ADR-078 §2), and the repository declares it as run and run_some (§1).
+cat > "$FIXTURE/run.sh" <<'RUN'
 files=("$@"); [[ ${#files[@]} -eq 0 ]] && files=(tests/unit/*.sh)
-p=0; t=0
+: > .res
 for f in "${files[@]}"; do
-  t=$((t+1))
-  if bash "$f" >/dev/null 2>&1; then p=$((p+1)); else printf 'unit: FAIL %s\n' "$f"; fi
+  if bash "$f" >/dev/null 2>&1; then printf 'passed\t%s\t%s\n' "$f" "$f"; else printf 'failed\t%s\t%s\n' "$f" "$f"; fi >> .res
 done
-printf 'unit: %s/%s passed\n' "$p" "$t"
-[[ $p -eq $t ]] && exit 0 || exit 1
 RUN
-export ZBUILD_TEST_CMD="bash $RUNNER"
-# #846: repo-configurable targeted command (the {files} placeholder is rendered
-# by _test_build_targeted_cmd). Mirrors zbuild's `run-tests.sh --files {files}`.
-export ZBUILD_TEST_CMD_TARGETED="bash $RUNNER {files}"
+mkdir -p "$FIXTURE/.zbuild"
+printf 'test:\n  build: ""\n  run: bash run.sh\n  run_some: bash run.sh {files}\n  results: cat .res\n' > "$FIXTURE/.zbuild/config.yaml"
+git -C "$FIXTURE" add -A; git -C "$FIXTURE" commit -q -m "test commands"
 
 # ─── State dir + cycle env ───────────────────────────────────────────────────
 export ZBUILD_STATE_DIR="$TEST_TEMP_DIR/state"

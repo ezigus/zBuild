@@ -84,10 +84,8 @@ _rt_build_note() {
 # were only a timeout, one of them filing a bogus durability bug against
 # core/state/atomic.sh.
 #
-# The marker SHAPE is load-bearing: plugins/tool/test/lib/parse.sh matches
-# `^<tier>: (FAIL|TIMEOUT) <path>` for its failure count, its failing-suite list,
-# and the red set that drives targeted rerun. Changing either side alone breaks
-# the other.
+# The marker SHAPE is load-bearing: scripts/lib/test-output-read.sh matches
+# `^<tier>: (FAIL|TIMEOUT) <path>`. Changing either side alone breaks the other.
 _rt_report_failure() {
   local _name="$1" _file="$2" _rc="$3" _out="$4"
   if _rt_is_timeout_rc "$_rc"; then
@@ -186,7 +184,41 @@ _rt_run() {
     [[ "$_guard_rc" -eq 0 ]] && _guard_rc=1
   fi
   [[ -z "$_rk" ]] || printf '%s\t%s\n' "$_guard_rc" "$1" > "$_rk.rc"
+  [[ -z "$_rk" || "$_guard_rc" -eq 0 ]] || _rt_keep_tail "$2" "$_rk.tail"
   return "$_guard_rc"
+}
+
+# _rt_record_check <id> <file> <rc> [output] — a check of the suite that is no
+# test file (the lint tier, the mutation run) as a test of its own in the store,
+# named by the file that declares it (ADR-078 §3); a failed one keeps its
+# output's tail as its reason.
+_rt_record_check() {
+  [[ -n "$_RT_RESULTS" ]] || return 0
+  printf '%s\t%s\t%s\n' "$3" "$2" "$1" > "$_RT_RESULTS/_check_$1.rc"
+  [[ "$3" -eq 0 || -z "${4:-}" ]] || _rt_keep_tail "$4" "$_RT_RESULTS/_check_$1.tail"
+}
+
+# _rt_run_mutation — the mutation run, recorded as a check.
+_rt_run_mutation() {
+  local _mrc=0
+  bash "$SCRIPT_DIR/run-mutation.sh" || _mrc=$?
+  _rt_record_check mutation scripts/run-mutation.sh "$_mrc"
+  return "$_mrc"
+}
+
+# _rt_keep_tail <output> <tail_file> — a failed file's last 6 non-blank output
+# lines, on one line (⏎ between), colour and tabs taken out: the results
+# command's reason a file stopped (ADR-078 §3). Builtins only: no process.
+_rt_keep_tail() {
+  local -a _l=(); local _x _t="" _i _n=0 _esc=$'\e'
+  mapfile -t _l 2>/dev/null < "$1" || return 0
+  for (( _i = ${#_l[@]} - 1; _i >= 0 && _n < 6; _i-- )); do
+    _x="${_l[_i]//$'\t'/ }"; _x="${_x//$'\r'/}"
+    while [[ "$_x" =~ $_esc\[[0-9\;]*[A-Za-z] ]]; do _x="${_x/"${BASH_REMATCH[0]}"/}"; done
+    [[ "$_x" =~ [^[:space:]] ]] || continue
+    _t="$_x${_t:+ ⏎ $_t}"; _n=$((_n + 1))
+  done
+  printf '%s' "$_t" > "$2" 2>/dev/null || true
 }
 
 _rt_run_inner() {

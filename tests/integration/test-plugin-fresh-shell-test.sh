@@ -78,7 +78,8 @@ echo "OK: fresh shell"
 exit 0
 '
 
-_test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$OUT_JSON" "$ISO_CMD" \
+zb_test_repo_commands "$REPO_FIXTURE" "$ISO_CMD"
+_test_run_inner "$EMPTY_PATCH" "$REPO_FIXTURE" "$OUT_JSON" \
     >"$TEST_TEMP_DIR/out" 2>"$TEST_TEMP_DIR/err" || true
 
 assert_file_exists "test-output.json written" "$OUT_JSON"

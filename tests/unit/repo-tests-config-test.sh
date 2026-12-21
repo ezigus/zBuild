@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: ADR-078 §1, §2, §5 — a repository declares its test commands in
+# Tests: ADR-078 §1, §2, §3 — a repository declares its test commands in
 # .zbuild/config.yaml, its results come as one line per test, and zBuild is one
 # repository among others, with its own results command.
 set -euo pipefail
@@ -39,6 +39,19 @@ assert_eq "[RT1] build declared empty is kept empty" "" "${ZB_RT[build]-unset}"
 assert_eq "[RT1] run is read from the test block" "make test" "${ZB_RT[run]-}"
 assert_eq "[RT1] run_some keeps its {files}" 'make test FILES="{files}"' "${ZB_RT[run_some]-}"
 assert_eq "[RT1] results is read from the test block" "./results.sh" "${ZB_RT[results]-}"
+R1Q="$TEST_TEMP_DIR/r1q"; mkdir -p "$R1Q/.zbuild"
+cat > "$R1Q/.zbuild/config.yaml" <<'YAML'
+test:
+  build: 'make'
+  run: "$X" foo "bar"
+  run_some: 'a' {files} 'b'
+  results: "./r.sh"
+YAML
+zb_repo_tests_load "$R1Q"
+assert_eq "[RT1] a command that only starts and ends with a quote is kept whole" '"$X" foo "bar"' "${ZB_RT[run]-}"
+assert_eq "[RT1] so is one in single quotes" "'a' {files} 'b'" "${ZB_RT[run_some]-}"
+assert_eq "[RT1] a quoted value loses its quotes" "./r.sh" "${ZB_RT[results]-}"
+assert_eq "[RT1] a single-quoted value loses its quotes" "make" "${ZB_RT[build]-}"
 
 # ── RT2: a missing key makes the commands unusable, naming each one ──────────
 R2="$TEST_TEMP_DIR/r2"
@@ -140,10 +153,26 @@ got="$(cat "$TEST_TEMP_DIR/r7.out")"
 assert_contains "[RT7] a passing assertion is a passed line, named by its file" "$got" "passed${T}t/good-test.sh${T}[#$ISS/RT-1] adds"
 assert_contains "[RT7] a failing assertion is a failed line with its message" "$got" "failed${T}t/bad-test.sh${T}[#$ISS/RT-2] drops${T}expected 1, got 2"
 assert_contains "[RT7] a file that exits non-zero is itself a failed line" "$got" $'failed\tt/stops-test.sh\tt/stops-test.sh\texited 127'
+assert_contains "[RT7] ...whose message carries the end of what it printed: why it stopped" "$got" \
+    $'failed\tt/stops-test.sh\tt/stops-test.sh\texited 127: '
+assert_contains "[RT7] ...the shell's own reason among it" "$(grep $'^failed\tt/stops-test.sh\tt/stops-test.sh' <<< "$got")" "missing_function_of_the_new_code: command not found"
 assert_contains "[RT7] a tagged assertion the file never reached is not-built" "$got" "not-built${T}t/stops-test.sh${T}[#$ISS/RT-3]"
 assert_contains "[RT7] an assertion before the stop still passed" "$got" $'passed\tt/stops-test.sh\tfirst'
 assert_contains "[RT7] a file that exits 0 is itself a passed line" "$got" $'passed\tt/good-test.sh\tt/good-test.sh\n'
 _absent "[RT7] a passing file is no failed line" "$got" $'failed\tt/good-test.sh'
+
+# A check of the suite that is no test file — the lint tier (`npm run lint`,
+# declared in package.json) and the mutation run — is a test too: a failing
+# lint is a failed line, never a run with nothing failed.
+(cd "$R7" && ZBUILD_LINT_CMD='echo "bad.sh:3: SC2034 x unused"; false' bash scripts/run-tests.sh --tier lint > /dev/null 2>&1) || true
+rc=0; zb_repo_tests_results "$R7" "$TEST_TEMP_DIR/r8.out" || rc=$?
+got="$(cat "$TEST_TEMP_DIR/r8.out")"
+assert_contains "[RT8] a failing lint tier is a failed line, its file the one that declares it" "$got" $'failed\tpackage.json\tlint\t'
+assert_contains "[RT8] ...its message holds what the linter said" "$(grep $'^failed\tpackage.json' <<< "$got")" "SC2034 x unused"
+mkdir -p "$TEST_TEMP_DIR/no-mutants"
+(cd "$R7" && ZBUILD_MUTATION_DIR="$TEST_TEMP_DIR/no-mutants" bash scripts/run-tests.sh --tier mutation > /dev/null 2>&1) || true
+rc=0; zb_repo_tests_results "$R7" "$TEST_TEMP_DIR/r8m.out" || rc=$?
+assert_contains "[RT8] the mutation run is a line of its own, its file the mutation runner" "$(cat "$TEST_TEMP_DIR/r8m.out")" $'\tscripts/run-mutation.sh\tmutation'
 
 cleanup_test_env
 print_test_results  # exits with $FAIL

@@ -13,10 +13,9 @@ _ZBUILD_TEST_SUITE_LOADED=1
 # the (targeted or full) command, and once more for the full suite when a
 # targeted subset passed (#2144). The body is the fresh-user-shell spawn
 # unchanged from before the split.
-# Usage: _test_spawn_suite <tmp> <cmd> <timing_log> <results_json> <pid_file> <pgid_file>
+# Usage: _test_spawn_suite <tmp> <cmd> <timing_log> <pid_file> <pgid_file>
 _test_spawn_suite() {
-    local tmp="$1" cmd="$2" _zbt_timing_log="$3" _zbt_results_json="$4"
-    local _pid_file="$5" _pgid_file="$6"
+    local tmp="$1" cmd="$2" _zbt_timing_log="$3" _pid_file="$4" _pgid_file="$5"
     # ADR-058 / #671 (Wave 13-B): the test subprocess is a fresh-user-shell
     # class spawn — it must look exactly like the user running `npm test`
     # from their own login shell with no zBuild runner in the process tree.
@@ -61,14 +60,6 @@ _test_spawn_suite() {
         # `*` ignore inside it (#2605): git reads info/exclude from the history
         # the copy shares. The test stage's copy has it already (_test_own_git).
         [[ -f "$tmp/.zbuild-nested-state/.gitignore" ]] || { mkdir -p "$tmp/.zbuild-nested-state" && printf '*\n' > "$tmp/.zbuild-nested-state/.gitignore"; }
-        # #1208: re-supply the repo-declarable count-contract vars AFTER the
-        # fresh-shell scrub so a repo's test wrapper (e.g. an xcodebuild/
-        # xcresulttool shim) can honor them — write its {passed,failed,total}
-        # JSON to $ZBUILD_TEST_RESULTS_JSON (use an absolute path so it resolves
-        # both inside the rsync'd staging dir and at parse time). _COUNT_CMD is
-        # evaluated later at parse time (outside this fresh shell) and needs no
-        # re-export here. Absent when the repo declares no contract.
-        [[ -n "$_zbt_results_json" ]] && export ZBUILD_TEST_RESULTS_JSON="$_zbt_results_json"
         # #1829 (ADR-054 §7): record a PID the RETURN trap can kill on an
         # interrupted return path. This is the setup window only — once the
         # suite is spawned the record moves to the child, below.
@@ -79,12 +70,9 @@ _test_spawn_suite() {
         #
         # Job control rather than the router's `setsid` prefix, for two reasons.
         # setsid is absent on stock macOS (util-linux is keg-only), which is the
-        # platform the orphaned trees in #1748 were observed on; and setsid must
-        # exec, so the command would have to become `bash -c "$cmd"` and lose
-        # the eval's access to functions the caller defined — which is exactly
-        # what test-plugin-stage-io-banner-visible-test.sh (#645) asserts. The
-        # router keeps the prefix because it execs a binary and has no eval to
-        # preserve; both callers still share one resolve and one kill.
+        # platform the orphaned trees in #1748 were observed on. The command is
+        # the repository's own (ADR-078 §1), already a `bash -c` of its text;
+        # both callers share one resolve and one kill.
         #
         # Backgrounded rather than foreground because the PGID must be recorded
         # while the child is alive — the RETURN trap fires on paths that never

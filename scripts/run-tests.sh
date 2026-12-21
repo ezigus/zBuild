@@ -89,7 +89,7 @@ if [[ "${1:-}" == "--files" ]]; then
   # 286-file targeted rerun ran one after another for 39 minutes on #1841.
   # Serial-pinned files run first, alone; the rest fan out to JOBS slots.
   # Results are reported in ARGUMENT order after every job returns, so the
-  # `unit: FAIL <f>` / `unit: P/T passed` grammar plugins/tool/test/lib/parse.sh
+  # `unit: FAIL <f>` / `unit: P/T passed` grammar scripts/lib/test-output-read.sh
   # reads is byte-identical to the serial run. ZBUILD_TEST_PARALLEL_JOBS=0 is
   # the serial escape hatch, as in run_tier.
   if [[ -z "${ZBUILD_TEST_PARALLEL_JOBS+x}" ]]; then
@@ -246,7 +246,7 @@ case "$tier" in
     run_tier "$tier"
     ;;
   mutation)
-    bash "$SCRIPT_DIR/run-mutation.sh"
+    _rt_run_mutation
     ;;
   lint)
     run_lint_tier
@@ -375,7 +375,7 @@ case "$tier" in
         [[ "${_ZBUILD_TEST_ABORT_TIER:-}" == "mutation" ]] && exit 137
         export TMPDIR="$buf_dir/tmp-mutation"; mkdir -p "$TMPDIR"
         export ZBUILD_MUTATION_PARALLEL_JOBS=$_mjobs
-        if bash "$SCRIPT_DIR/run-mutation.sh"; then rc=0; else rc=$?; fi
+        if _rt_run_mutation; then rc=0; else rc=$?; fi
         echo "mutation $rc" >> "$rc_file"
       ) > "$buf_dir/mutation.out" 2> "$buf_dir/mutation.err" &
       # #1129 Change C: lint as a concurrent suite tier (ADR-012). Cheap (shellcheck)
@@ -454,7 +454,7 @@ case "$tier" in
           if run_tier "$t"; then rc=0; else rc=$?; fi
           echo "$t $rc" >> "$rc_file"
         done
-        if bash "$SCRIPT_DIR/run-mutation.sh"; then rc=0; else rc=$?; fi
+        if _rt_run_mutation; then rc=0; else rc=$?; fi
         echo "mutation $rc" >> "$rc_file"
         # #1129 Change C: lint tier (ADR-012), last in canonical order.
         if run_lint_tier; then rc=0; else rc=$?; fi

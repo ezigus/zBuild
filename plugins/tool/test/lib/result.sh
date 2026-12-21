@@ -103,13 +103,11 @@ _test_default_reason() {
 #                            [run_mode] [timing_json] [tree_sha]
 #                            [lint_json] [coverage_json] [mutation_json]
 #                            [targeted_json]
-# #584: passed/failed may be the literal token "null" to record that the
-# parser did not recognize this runner's output (honest fail-safe — never
-# fabricate counts). `reason` and `disposition` are always emitted (mandatory v2
-# top-level fields). A caller may name the reason — `summary_unavailable` (#584
-# fail-safe), `silent_failure` (#485 no-op guard) — and
-# otherwise _test_default_reason derives one from the counts (#2050). Wave 12-C
-# (#662) removed `diff_apply_failed` — no caller writes it anymore.
+# passed/failed may be the literal token "null": the run gave no usable result
+# lines, so there are no counts (never fabricated). `reason` and `disposition`
+# are always emitted (mandatory v2 top-level fields). A caller may name the
+# reason — `test_commands_unusable`, `results_unusable` (ADR-078 §4) — and
+# otherwise _test_default_reason derives one from the counts (#2050).
 # #626: numeric and boolean slots pass through the sanitizers above, so jq
 # --argjson never barfs and the writer stays fail-CLOSED.
 _test_write_result() {
@@ -147,8 +145,8 @@ _test_write_result() {
     # #2144: optional pre-rendered result of the targeted subset that this run
     # confirmed (run_mode=targeted+full). Empty → field omitted.
     local targeted_json="${17:-}"
-    # lib/findings.sh: [{file, reason, points_at}] for a failing run. Non-empty →
-    # data.failures, and the union of points_at → top-level `about` (#2180).
+    # lib/results.sh: [{file, reason, points_at, finished, checks}] for a failing
+    # run. Non-empty → data.failures, and the union of points_at → top-level `about` (#2180).
     local findings_json="${18:-[]}"
     [[ -n "$findings_json" ]] || findings_json="[]"
     # #2591: the failing files that already fail before this change.
@@ -180,8 +178,7 @@ _test_write_result() {
     failed_json="$(_test_sanitize_numeric "$failed")"
     diff_applied_json="$(_test_sanitize_bool "$diff_applied")"
 
-    # #2050: derive only when the caller supplied nothing — silent_failure,
-    # summary_unavailable stay verbatim.
+    # #2050: derive only when the caller supplied nothing — a named reason stays verbatim.
     if [[ -z "$reason" ]]; then
         reason="$(_test_default_reason "$verdict" "$passed_json" "$failed_json" \
                                        "$exit_code_json")"

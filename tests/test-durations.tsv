@@ -279,7 +279,6 @@
 3	tests/integration/router-loop-rate-limit-test.sh
 3	tests/integration/suite-under-teststage-env-test.sh
 3	tests/integration/test-author-router-dispatch-test.sh
-3	tests/integration/test-plugin-summary-format-test.sh
 3	tests/integration/test-stage-proc-group-test.sh
 3	tests/integration/zbuild-upgrade-tag-verify-test.sh
 3	tests/unit/acceptance-negctl-change-attribution-test.sh
@@ -332,7 +331,6 @@
 2	plugins/tool/memory-ruflo/tests/memory-ruflo-test.sh
 2	plugins/tool/teardown/tests/teardown-schema-test.sh
 2	plugins/tool/test/tests/findings-unit-test.sh
-2	plugins/tool/test/tests/parse-unit-test.sh
 2	tests/integration/artifact-chain-test.sh
 2	tests/integration/build-changed-files-summary-test.sh
 2	tests/integration/build-no-stash-flow-test.sh
@@ -847,7 +845,6 @@
 0	tests/unit/template-resolver-new-shape-overlay-test.sh
 0	tests/unit/template-resolver-search-path-test.sh
 0	tests/unit/template-simple-yaml-test.sh
-0	tests/unit/test-declared-count-contract-1208-test.sh
 0	tests/unit/test-env-isolation-test.sh
 0	tests/unit/test-env-no-credentials-test.sh
 0	tests/unit/test-failure-detail-test.sh
