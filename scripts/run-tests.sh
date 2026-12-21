@@ -101,8 +101,8 @@ if [[ "${1:-}" == "--files" ]]; then
   _tf_job_dir="$(mktemp -d -t zbuild-files-par.XXXXXX)"
   # shellcheck disable=SC2064  # expand now: the dir is fixed for this run
   trap "rm -rf '$_tf_job_dir'; _rt_memo_cleanup" EXIT
-  # Slots are assigned in ARGUMENT order up front, so the aggregation loop
-  # below reports in that order whatever order the files actually ran in.
+  export ZBUILD_RUN_TESTS_ACTIVE=1 TMPDIR="$_tf_job_dir/tmp"; mkdir -p "$TMPDIR"  # as under a tier (ADR-078 §3)
+  # Slots go in ARGUMENT order up front, so results report in that order.
   _tf_slot=0; _tf_inflight=0
   _tf_serial=(); _tf_parallel=()
   for _tf in "$@"; do

@@ -257,6 +257,15 @@ rc=0; (cd "$R7" && ZBUILD_TESTS_DIR="$R7/t" bash scripts/run-tests.sh --files t/
 zb_repo_tests_results "$R7" "$TEST_TEMP_DIR/r11b.out" || true
 assert_contains "[RT11] a run that ended is a passed line" "$(cat "$TEST_TEMP_DIR/r11b.out")" $'passed\tscripts/run-tests.sh\trun'
 
+# run_some runs a file as run does: the environment a tier gives it, so a file
+# run alone passes or fails as it does in the whole suite.
+printf '#!/usr/bin/env bash\nprintf "%%s|%%s" "${ZBUILD_RUN_TESTS_ACTIVE:-}" "$TMPDIR" > %q\n' "$TEST_TEMP_DIR/r12.env" > "$R7/t/env-test.sh"
+(cd "$R7" && unset ZBUILD_RUN_TESTS_ACTIVE && ZBUILD_TESTS_DIR="$R7/t" bash scripts/run-tests.sh --files t/env-test.sh > /dev/null 2>&1) || true
+_e="$(cat "$TEST_TEMP_DIR/r12.env" 2>/dev/null)"
+assert_eq "[RT12] a file run through run_some sees ZBUILD_RUN_TESTS_ACTIVE, as under run" "1" "${_e%%|*}"
+assert_eq "[RT12] ...and a TMPDIR of the run's own, not the caller's" "own" \
+    "$([[ -n "${_e#*|}" && "${_e#*|}" != "${TMPDIR:-}" ]] && echo own || echo "caller's: ${_e#*|}")"
+
 # A file's lines are what its own shell counted: an assertion made on purpose in
 # a subshell or a child bash (a test of the helpers themselves) counts nowhere,
 # so it is no line of the file's.
