@@ -275,7 +275,7 @@ _absent "[RT9] an assertion failed in a child bash is no line" "$got" "made to f
 # A check of the suite that is no test file — the lint tier (`npm run lint`,
 # declared in package.json) and the mutation run — is a test too: a failing
 # lint is a failed line, never a run with nothing failed.
-(cd "$R7" && ZBUILD_LINT_CMD='echo "bad.sh:3: SC2034 x unused"; false' bash scripts/run-tests.sh --tier lint > /dev/null 2>&1) || true
+(cd "$R7" && ZBUILD_TESTS_DIR="$R7/t" ZBUILD_LINT_CMD='echo "bad.sh:3: SC2034 x unused"; false' bash scripts/run-tests.sh --tier lint > /dev/null 2>&1) || true
 rc=0; zb_repo_tests_results "$R7" "$TEST_TEMP_DIR/r8.out" || rc=$?
 got="$(cat "$TEST_TEMP_DIR/r8.out")"
 assert_contains "[RT8] a failing lint tier is a failed line, its file the one that declares it" "$got" $'failed\tpackage.json\tlint\t'
@@ -289,7 +289,7 @@ assert_eq "[RT8] a re-run of a passing lint alone exits 0, no test file failing"
 _absent "[RT8] ...and names no failing file" "$(cat "$TEST_TEMP_DIR/r8p.log")" "FAIL unknown"
 _absent "[RT7] results hold the last run only: no line of the run before it" "$(cat "$TEST_TEMP_DIR/r8s.out")" "t/bad-test.sh"
 mkdir -p "$TEST_TEMP_DIR/no-mutants"
-(cd "$R7" && ZBUILD_MUTATION_DIR="$TEST_TEMP_DIR/no-mutants" bash scripts/run-tests.sh --tier mutation > /dev/null 2>&1) || true
+(cd "$R7" && ZBUILD_TESTS_DIR="$R7/t" ZBUILD_MUTATION_DIR="$TEST_TEMP_DIR/no-mutants" bash scripts/run-tests.sh --tier mutation > /dev/null 2>&1) || true
 rc=0; zb_repo_tests_results "$R7" "$TEST_TEMP_DIR/r8m.out" || rc=$?
 (export ZBUILD_TESTS_DIR="$R7/t" ZBUILD_MUTATION_DIR="$TEST_TEMP_DIR/no-mutants"; zb_repo_tests_cmd run_some "$R7" scripts/run-mutation.sh > /dev/null 2>&1) || true
 zb_repo_tests_results "$R7" "$TEST_TEMP_DIR/r8ms.out" || true

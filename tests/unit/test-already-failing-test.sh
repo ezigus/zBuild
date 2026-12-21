@@ -273,7 +273,7 @@ assert_eq "[AF15] a test file the branch edited, named ./tests/..., is not excus
 
 print_test_section "AF16: an old failure whose message names a temp path is excused"
 _repo r16; _zrunner
-printf '#!/usr/bin/env bash\nd="$(mktemp -u)"\necho "  ✗ A: got $d"\nexit 1\n' > "$R/tests/unit/old-test.sh"
+printf '#!/usr/bin/env bash\nd="${TMPDIR:-/tmp}"; d="${d%%/}/zb.$$"\necho "  ✗ A: got $d"\nexit 1\n' > "$R/tests/unit/old-test.sh"
 _g add -A; _g commit -q --amend -m base; _g branch -f main HEAD
 printf '# a change\n' > "$R/README.md"; _g add -A; _g commit -q -m change
 _run 16
@@ -300,7 +300,7 @@ assert_eq "[AF18] ...nothing is excused" "" "$(_j '.data.already_failing // [] |
 
 print_test_section "AF19: a file that stops the same way, naming a temp path, is excused"
 _repo r19; _zrunner
-printf '#!/usr/bin/env bash\nd="$(mktemp -u)"\necho "cannot read $d/fixture"\nexit 1\n' > "$R/tests/unit/old-test.sh"
+printf '#!/usr/bin/env bash\nd="${TMPDIR:-/tmp}"; d="${d%%/}/zb.$$"\necho "cannot read $d/fixture"\nexit 1\n' > "$R/tests/unit/old-test.sh"
 _g add -A; _g commit -q --amend -m base; _g branch -f main HEAD
 printf '# a change\n' > "$R/README.md"; _g add -A; _g commit -q -m change
 _run 19
@@ -318,7 +318,7 @@ assert_eq "[AF20] ...nothing is excused" "" "$(_j '.data.already_failing // [] |
 
 print_test_section "AF21: text after a temp path still counts"
 _repo r21; _zrunner
-printf '#!/usr/bin/env bash\nsource lib.sh\nd="$(mktemp -u)"\necho "wrote $d,rc=$ok"\nexit 1\n' > "$R/tests/unit/old-test.sh"
+printf '#!/usr/bin/env bash\nsource lib.sh\nd="${TMPDIR:-/tmp}"; d="${d%%/}/zb.$$"\necho "wrote $d,rc=$ok"\nexit 1\n' > "$R/tests/unit/old-test.sh"
 _g add -A; _g commit -q --amend -m base; _g branch -f main HEAD
 printf 'ok=0\n' > "$R/lib.sh"; printf '#!/usr/bin/env bash\nexit 0\n' > "$R/tests/unit/ok-test.sh"; _g add -A; _g commit -q -m change
 _run 21
