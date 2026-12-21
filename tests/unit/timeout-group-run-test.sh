@@ -21,6 +21,8 @@
 # G6 [change] a subshell stopped (TERM) while zb_timeout_run waits ends on the
 #             signal, as it would have: the handler of the shell that started
 #             it never runs there, and it goes on to nothing more
+# G7 [change] zb_timeout_run starts no process of its own: the processes a run
+#             takes are the ones its command does (ADR-065)
 # G3 [change] no engine site runs a command under the timeout prefix itself —
 #             each goes through zb_timeout_run (the model call and the gh call
 #             are listed: they kill their own groups, or start none)
@@ -113,6 +115,15 @@ _g6alive=no; kill -0 "$_s" 2>/dev/null && _g6alive=yes
 kill -KILL "$_s" "$(cat "$G6D/c.pid" 2>/dev/null)" 2>/dev/null; wait "$_m" 2>/dev/null
 assert_eq "[G6] the stopped subshell is gone" "no" "$_g6alive"
 assert_eq "[G6] ...it ran no handler of its parent's, and no next file" "" "$(cat "$G6D/log")"
+
+print_test_section "G7: no process of its own"
+# shellcheck source=../lib/fork-census.sh
+source "$REPO_ROOT/tests/lib/fork-census.sh"
+_TCMD="$REPO_ROOT/scripts/lib/timeout-cmd.sh"
+fork_census_traced "$TEST_TEMP_DIR/g7a.trace" bash -c 'source "$1"; ( exec true ) & wait "$!"' _ "$_TCMD" >/dev/null 2>&1
+fork_census_traced "$TEST_TEMP_DIR/g7b.trace" bash -c 'source "$1"; _t=(); zb_timeout_run _t true' _ "$_TCMD" >/dev/null 2>&1
+assert_eq "[G7] a run under zb_timeout_run takes the processes a bare run of its command does" \
+    "$(fork_census_processes "$TEST_TEMP_DIR/g7a.trace")" "$(fork_census_processes "$TEST_TEMP_DIR/g7b.trace")"
 
 print_test_section "G3: one way to run under the timeout"
 # A command position that expands the prefix array: "${X[@]}" bash|… or

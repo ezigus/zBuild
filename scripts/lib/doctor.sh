@@ -22,13 +22,11 @@ _doc_fail() { error "  [FAIL] $*"; DOCTOR_FAIL=$((DOCTOR_FAIL + 1)); }
 # ─── Prerequisites ───────────────────────────────────────────────────────────
 
 _check_bash_version() {
-    # Note: helpers.sh (sourced above) hard-fails on Bash <5 via compat.sh,
-    # so major is always ≥5 in normal use. Anything below is a bug.
-    local major="${BASH_VERSINFO[0]}"
-    if (( major >= 5 )); then
+    # helpers.sh (sourced above) already refuses a Bash below the floor (compat.sh).
+    if zb_bash_floor_ok "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}"; then
         _doc_pass "bash ${BASH_VERSION}"
     else
-        _doc_fail "bash ${BASH_VERSION} is below the Bash 5+ floor; Fix: brew install bash"
+        _doc_fail "bash ${BASH_VERSION} is below the Bash 5.3 floor; Fix: brew install bash"
     fi
 }
 

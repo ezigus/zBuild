@@ -69,7 +69,8 @@ zb_timeout_run() {
     local -n _ztr_t="$1"; shift
     local _ztr_pg _ztr_rc=0 _ztr_m="" _ztr_sig="" _ztr_term _ztr_int
     [[ $- == *m* ]] && _ztr_m=1
-    _ztr_term="$(trap -p TERM)"; _ztr_int="$(trap -p INT)"
+    # ${ ...; } (Bash 5.3) reads them in this shell: no process.
+    _ztr_term=${ trap -p TERM; }; _ztr_int=${ trap -p INT; }
     # In a subshell trap -p shows the parent's handler, which is not set there:
     # only an ignored signal is the subshell's own.
     if [[ "$BASHPID" != "$$" ]]; then

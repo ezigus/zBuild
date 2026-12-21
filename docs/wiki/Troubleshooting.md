@@ -8,7 +8,7 @@ This page is for when zBuild does not install, does not start, or a run stops be
 zbuild doctor
 ```
 
-This checks that the software zBuild needs is installed and set up (Bash 5 or later, `claude`, `gh`, `jq`, `sqlite3`, and others). Fix anything it flags before digging deeper — most setup problems show up here.
+This checks that the software zBuild needs is installed and set up (Bash 5.3 or later, `claude`, `gh`, `jq`, `sqlite3`, and others). Fix anything it flags before digging deeper — most setup problems show up here.
 
 ## Step 2: check the common issues list
 
@@ -19,7 +19,7 @@ export PATH="$HOME/.local/bin:$PATH"
 ```
 
 **Bash version error**
-macOS ships with Bash 3.2, which is too old. Install Bash 5:
+macOS ships with Bash 3.2, which is too old. Install Bash 5.3 or later:
 ```bash
 brew install bash
 ```

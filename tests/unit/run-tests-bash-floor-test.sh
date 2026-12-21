@@ -4,7 +4,7 @@
 #
 # SPEC-1 CHANGE  tests/run-all.sh sources compat.sh before test-harness.sh
 #                (fails at merge-base: run-all.sh did not source compat.sh)
-# SPEC-3 CHANGE  _zbuild_check_bash in compat.sh rejects Bash major < 5
+# SPEC-3 CHANGE  _zbuild_check_bash in compat.sh rejects a Bash below the floor, 5.3
 #                (fails at merge-base: this test file did not exist)
 set -euo pipefail
 
@@ -35,29 +35,25 @@ _floor_fn_count=$(grep -c '_zbuild_check_bash' "$COMPAT" 2>/dev/null) || _floor_
 assert_gt "[SPEC-3] _zbuild_check_bash is defined in compat.sh" \
     "$_floor_fn_count" "0"
 
-# Static: the correct floor comparison must be present.
-_floor_cmp=$(grep -c '(( major < 5 ))' "$COMPAT" 2>/dev/null || true)
-assert_eq "[SPEC-3] compat.sh uses (( major < 5 )) as the floor comparison" \
+# The floor is Bash 5.3 (ADR-023 §3), held in one place: compat.sh's check asks it.
+_floor_cmp=$(grep -c 'zb_bash_floor_ok "\${BASH_VERSINFO\[0\]}" "\${BASH_VERSINFO\[1\]}"' "$COMPAT" 2>/dev/null || true)
+assert_eq "[SPEC-3] compat.sh's check asks the one floor for this shell's version" \
     "1" "$_floor_cmp"
 
-# Dynamic: _zbuild_check_bash must return 0 in the current Bash 5 shell.
+# Dynamic: _zbuild_check_bash must return 0 in the current shell.
 # shellcheck source=../../scripts/lib/compat.sh
 source "$COMPAT" 2>/dev/null
 _check_rc=0
 _zbuild_check_bash 2>/dev/null || _check_rc=$?
-assert_eq "[SPEC-3] _zbuild_check_bash returns 0 in Bash 5 (current shell)" \
+assert_eq "[SPEC-3] _zbuild_check_bash returns 0 in the current shell" \
     "0" "$_check_rc"
 
-# Reject-path: the floor condition must trigger exit 1 for major=4.
-# BASH_VERSINFO is read-only; test the identical arithmetic inline.
-_reject_rc=0
-(
-    major=4
-    if (( major < 5 )); then exit 1; fi
-    exit 0
-) || _reject_rc=$?
-assert_eq "[SPEC-3] floor condition (major < 5) triggers exit 1 for major=4" \
-    "1" "$_reject_rc"
+# The floor refuses an older Bash and takes 5.3 or newer.
+_floor() { local rc=0; zb_bash_floor_ok "$1" "$2" 2>/dev/null || rc=$?; printf '%s' "$rc"; }
+assert_eq "[SPEC-3] Bash 4.4 is below the floor" "1" "$(_floor 4 4)"
+assert_eq "[SPEC-3] Bash 5.2 is below the floor" "1" "$(_floor 5 2)"
+assert_eq "[SPEC-3] Bash 5.3 meets it" "0" "$(_floor 5 3)"
+assert_eq "[SPEC-3] Bash 6.0 meets it" "0" "$(_floor 6 0)"
 
 cleanup_test_env
 print_test_results

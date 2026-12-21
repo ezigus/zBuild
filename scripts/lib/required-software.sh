@@ -3,9 +3,9 @@
 # config/required-software.txt (ADR-023 §3). zbuild checks it at start; install.sh
 # and CI's macOS setup install from it (--install).
 #
-# Runs under Bash 3.2 too: CI's macOS setup and install.sh call it before Bash 5
+# Runs under Bash 3.2 too: CI's macOS setup and install.sh call it before Bash 5.3
 # is installed. So no namerefs, no associative arrays, no ${v,,}. It starts no
-# process under Bash 5: `command -v` is a builtin.
+# process under Bash 5.3: `command -v` is a builtin.
 
 [[ -n "${_ZB_REQSW_LOADED:-}" ]] && return 0
 _ZB_REQSW_LOADED=1
@@ -14,11 +14,14 @@ _ZB_REQSW_DIR="${BASH_SOURCE[0]%/*}"
 [[ "$_ZB_REQSW_DIR" == "${BASH_SOURCE[0]}" ]] && _ZB_REQSW_DIR=.
 _ZB_REQSW_LIST="$_ZB_REQSW_DIR/../../config/required-software.txt"
 
+# zb_bash_floor_ok <major> <minor> — rc 0 when that Bash meets zbuild's floor, 5.3 (ADR-023 §3).
+zb_bash_floor_ok() { (( ${1:-0} > 5 || ( ${1:-0} == 5 && ${2:-0} >= 3 ) )); }
+
 # zb_required_software_missing — sets _ZB_REQSW_MISSING to the list's lines
 # for programs not installed, one a line; returns 1 when the list, or a line of
 # it (_ZB_REQSW_BAD: no tab), cannot be read.
 # Bash counts as installed when the shell running this, or the bash on PATH
-# (asked only when this one is older), is Bash 5 or later.
+# (asked only when this one is older), meets zb_bash_floor_ok.
 zb_required_software_missing() {
     local list="$_ZB_REQSW_LIST" line p alt found
     _ZB_REQSW_MISSING="" _ZB_REQSW_BAD=""
@@ -29,8 +32,10 @@ zb_required_software_missing() {
         p="${line%%$'\t'*}"
         found=""
         if [[ "$p" == bash ]]; then
-            if (( BASH_VERSINFO[0] >= 5 )); then found=1
-            elif [[ "$(bash -c 'echo "${BASH_VERSINFO[0]}"' 2>/dev/null)" -ge 5 ]] 2>/dev/null; then found=1
+            if zb_bash_floor_ok "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}"; then found=1
+            else
+                # shellcheck disable=SC2046  # the two numbers, split
+                zb_bash_floor_ok $(bash -c 'echo "${BASH_VERSINFO[0]} ${BASH_VERSINFO[1]}"' 2>/dev/null) 2>/dev/null && found=1
             fi
         else
             for alt in ${p//|/ }; do
