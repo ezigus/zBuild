@@ -140,6 +140,7 @@ kill -TERM "$_s" 2>/dev/null
 for (( _i = 0; _i < 200; _i++ )); do kill -0 "$_s" 2>/dev/null || break; sleep 0.05; done
 _g8alive=no; kill -0 "$_s" 2>/dev/null && _g8alive=yes
 kill -KILL "$_s" "$(cat "$G8D/c.pid" 2>/dev/null)" 2>/dev/null; wait "$_m" 2>/dev/null
+assert_eq "[G8] it was held before its wait when the TERM came" "yes" "$([[ -e "$G8D/go.at" ]] && echo yes || echo no)"
 assert_eq "[G8] the subshell held when the TERM came ends within 10 s of its release, its command stopped" "no" "$_g8alive"
 
 print_test_section "G7: no process of its own"

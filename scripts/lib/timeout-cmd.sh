@@ -58,13 +58,7 @@ _acceptance_timeout_prefix() {
     return 0
 }
 
-# zb_timeout_run <prefix-array-name> <cmd...> — #2563 (ADR-059): <cmd> under the
-# timeout prefix held in <prefix-array-name> (empty: no timeout), in a process
-# group of its own (set -m, #2056), and that group KILLed once it returns — not
-# every `timeout` signals more than its direct child (Ubuntu 26.04's does not),
-# so a grandchild that ignores TERM would outlive it. Its rc is the command's;
-# job control is left as it was found. <cmd> is a program, not a function.
-# A TERM/INT while it waits stops the group (TERM, then KILL), then reaches the shell as it would have (ADR-078 §5).
+# zb_timeout_run <prefix-array-name> <cmd...> — <cmd> (a program) in a group of its own, the group gone on return, a TERM/INT passed on (ADR-059, ADR-078 §5).
 zb_timeout_run() {
     local -n _ztr_t="$1"; shift
     local _ztr_pg="" _ztr_rc=0 _ztr_m="" _ztr_sig="" _ztr_term _ztr_int
@@ -95,13 +89,17 @@ zb_timeout_run() {
         [[ -n "$_ztr_sig" ]] || (( _ztr_rc <= 128 )) || ! kill -0 "$_ztr_pg" 2>/dev/null || continue
         break
     done
-    # What is left gets TERM first, so a shell in it can stop what it started
-    # in groups of its own; then, at most 2 s on, KILL.
+    # Not every `timeout` signals more than its child (Ubuntu 26.04's does
+    # not): what is left gets TERM first, so a shell in it can stop what it
+    # started in groups of its own; then, at most 2 s on, KILL. After a signal
+    # the TERM is sent again each step: one that came while the command was
+    # still being started reached it before its own handlers.
     if kill -TERM -- "-$_ztr_pg" 2>/dev/null; then
         local _ztr_i
         for (( _ztr_i = 0; _ztr_i < 40; _ztr_i++ )); do
             kill -0 -- "-$_ztr_pg" 2>/dev/null || break
             sleep 0.05
+            [[ -z "$_ztr_sig" ]] || kill -TERM -- "-$_ztr_pg" 2>/dev/null || true
         done
     fi
     kill -KILL -- "-$_ztr_pg" 2>/dev/null || true

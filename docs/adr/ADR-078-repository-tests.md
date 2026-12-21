@@ -67,7 +67,7 @@ The checks that judge a SPEC — test-author's run of its tests on the code befo
 - **failed**: any of its tests failed or is `not-built`. **passed**: it has tests, and all passed. Otherwise it has **no result**: no line holds its marker (`untested`), or its tests were skipped (`skipped`). No result is never a pass; each check makes it a finding saying which.
 - A run stopped before its end (it exited 124, 130, 137 or 143) is read by the lines its `results` still gives, and only a failed test is final there: a SPEC with one failed. Any other SPEC is `interrupted`, never passed, since the stop may have cut its remaining tests. A result one side decides (a pass on the old code, a failure on the new) stands though the other side was stopped. Commands that are not usable (§1), or a result that is not (§2, or no line at all), checked nothing: the acceptance check is `broken`, saying why; test-author says it of each file.
 - The put-back check judges a file only by SPECs that passed on the new code: when none did, putting the file back could not be checked, and it says so.
-- The run gets the environment the test stage gives it, with every `ZBUILD_*` variable taken out, and one time limit: the sum of its files' limits. A run that is stopped leaves nothing it started running, even what its runner started in process groups of their own, and it stops when the signal comes, wherever the signal lands.
+- The run gets the environment the test stage gives it, with every `ZBUILD_*` variable taken out, and one time limit: the sum of its files' limits. A run that is stopped leaves nothing it started running, even what its runner started in process groups of their own, and it stops when the signal comes, before or while it waits on the run.
 
 ## Why
 
