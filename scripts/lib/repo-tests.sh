@@ -27,8 +27,10 @@ zb_repo_tests_load() {
             [[ "${BASH_REMATCH[1]}" == "$ind" && "${BASH_REMATCH[2]}" =~ ^(build|run|run_some|results):[[:space:]]*(.*)$ ]] || continue
             k="${BASH_REMATCH[1]}"; v="${BASH_REMATCH[2]}"
             # A quoted scalar loses its quotes and any comment after it; a command
-            # that only starts and ends with a quote does not. A comment is a # after a space.
+            # that only starts and ends with a quote does not. A comment is a # after a space
+            # (or the whole value).
             if [[ "$v" =~ ^\"([^\"]*)\"[[:space:]]*(#.*)?$ || "$v" =~ ^\'([^\']*)\'[[:space:]]*(#.*)?$ ]]; then v="${BASH_REMATCH[1]}"
+            elif [[ "$v" == \#* ]]; then v=""
             else v="${v%%[[:space:]]#*}"; v="${v%"${v##*[![:space:]]}"}"; fi
             ZB_RT[$k]="$v"
         done < "$cfg"

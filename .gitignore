@@ -32,8 +32,6 @@ pipeline-state.json
 # `git add` never sweeping one up. core/pipeline/stage-scratch.sh is a FILE, not
 # a directory, so it is unaffected.
 /scratch/
-# zBuild's runner leaves the last run's results here (scripts/lib/test-results-store.sh).
-/.zbuild/test-results/
 *.db-wal
 *.db-shm
 

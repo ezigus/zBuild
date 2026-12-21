@@ -7,24 +7,25 @@
 # Only a file the branch did not change is checked, so a test this branch wrote
 # or edited never hides behind an old failure. Runs only when a file failed.
 
-# _test_af_ids_v <failing map> <ran set> <lines> <file> <tree> — <file>'s failed
-# and not-built tests in <lines>, each id to its status and message (<tree>, the
-# copy's own path, taken out), and the ids of every test of it that ran.
+# _test_af_ids_v <failing map> <ran set> <lines> <file> — <file>'s failed and
+# not-built tests in <lines>, each id to how it failed: its status, and for the
+# file's own line its exit code (a message can name a temp path that differs each
+# run); and the ids of every test of it that ran.
 _test_af_ids_v() {
     local -n _tai="$1" _tar="$2"; local st f id _r
     _tai=(); _tar=()
     [[ -f "$3" ]] || return 0
     while IFS=$'\t' read -r st f id _r || [[ -n "$st" ]]; do
         [[ "$f" == "$4" ]] || continue
-        [[ "$st" == failed || "$st" == not-built ]] && _tai["$id"]="$st ${_r//"$5"/}"
+        [[ "$st" == failed || "$st" == not-built ]] && { [[ "$id" == "$4" ]] && _tai["$id"]="$st ${_r%%:*}" || _tai["$id"]="$st"; }
         [[ "$st" == passed || "$st" == failed ]] && _tar["$id"]=1
     done < "$3"
 }
 
 # _test_already_failing_v <array> <staging> <repo_root> <pid_file> <pgid_file>
 #   <failing files, one per line> <result lines> — the failing files whose
-# failing tests (ADR-078 §4) all fail on the merge base too, the same way (status
-# and message), and in which every
+# failing tests (ADR-078 §4) all fail on the merge base too, the same way (status;
+# the file's own line, its exit code), and in which every
 # test that ran on the base ran with the change. The caller's _TS_* are kept. Each file is run
 # alone, with the repository's own commands, on a copy of <staging> set to the
 # base the same way (so the files git ignores are there too). A file whose run
@@ -59,7 +60,7 @@ _test_already_failing_v() {
     for f in "${cand[@]}"; do
         _test_suite "$wt" "" "$pidf" "$pgidf" "$wt.lines" "$f"
         [[ -z "$_TS_BUILD" && -z "$_TS_BROKEN" ]] || continue
-        _test_af_ids_v hid hran "$lines" "$f" "$tmp"; _test_af_ids_v bid bran "$wt.lines" "$f" "$wt"
+        _test_af_ids_v hid hran "$lines" "$f"; _test_af_ids_v bid bran "$wt.lines" "$f"
         (( ${#hid[@]} > 0 )) || continue
         ok=1; for id in "${!hid[@]}"; do [[ -n "${bid[$id]+x}" && "${bid[$id]}" == "${hid[$id]}" ]] || { ok=0; break; }; done
         for id in "${!bran[@]}"; do [[ -n "${hran[$id]:-}" ]] || { ok=0; break; }; done

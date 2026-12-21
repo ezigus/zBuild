@@ -10,7 +10,8 @@
 # zbuild-test-stage.* (plugins/tool/test), zb-loop-iters.* (Pattern-2 loop
 # per-iter dirs, reaped here if something bypasses the RETURN trap),
 # zb-test-auto.* (test-helpers.sh auto-init), zb-test.* (setup_test_env
-# default name), zbuild-ephemeral-events.* (event-bus per-process default for
+# default name), zbuild-test-results* (the runner's results store, one per
+# tree it ran in, ADR-078 §3), zbuild-ephemeral-events.* (event-bus per-process default for
 # UNPINNED ad-hoc invocations — #run-hygiene). #628 dropped pipeline-runner.*
 # — nothing ever creates it.
 # (#898: orch pool dirs now live under ${TMPDIR}/zbuild-runs/<run_id>/ and are
@@ -26,6 +27,7 @@ ZBUILD_TMPDIR_PATTERNS=(
     "zb-loop-iters.*"
     "zb-test-auto.*"
     "zb-test.*"
+    "zbuild-test-results*"
 )
 
 # ─── Tmpdir scanner (#594) ──────────────────────────────────────────────────

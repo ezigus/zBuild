@@ -39,6 +39,22 @@ else
   export ZBUILD_RESULTS_STORE="$_RT_RESULTS"
 fi
 
+_rt_record_check() {
+  [[ -n "$_RT_RESULTS" ]] || return 0
+  printf '%s\t%s\t%s\n' "$3" "$2" "$1" > "$_RT_RESULTS/_check_${1// /_}.rc"
+  [[ "$3" -eq 0 || -z "${4:-}" ]] || _rt_keep_tail "$4" "$_RT_RESULTS/_check_${1// /_}.tail"
+}
+[[ -z "$_RT_RESULTS" ]] || printf '%s\n' "the run ended before it finished" > "$_RT_RESULTS/_check_run.tail"
+[[ -z "$_RT_RESULTS" ]] || printf '1\tscripts/run-tests.sh\trun\n' > "$_RT_RESULTS/_check_run.rc"
+
+# The run is a check of its own (ADR-078 §3): failed from the start, passed only
+# when the run reaches its end (its EXIT trap). A run killed outright runs no
+# trap; one stopped by INT or TERM re-raises it from a handler, and bash runs no
+# EXIT trap for a signal its own handler sends — so both stay failed.
+_rt_stop() { trap - "$1"; kill -"$1" $$; }
+trap '_rt_stop INT' INT; trap '_rt_stop TERM' TERM
+_rt_run_ended() { _rt_record_check run scripts/run-tests.sh 0; }
+
 # _rt_order_note <t0> <file> — this run's log line for one file (the lib's writer).
 _rt_order_note() { zb_test_order_note "${_RT_ORDER_LOG:-}" "$1" "$2"; }
 
@@ -192,11 +208,7 @@ _rt_run() {
 # test file (the lint tier, the mutation run) as a test of its own in the store,
 # named by the file that declares it (ADR-078 §3); a failed one keeps its
 # output's tail as its reason.
-_rt_record_check() {
-  [[ -n "$_RT_RESULTS" ]] || return 0
-  printf '%s\t%s\t%s\n' "$3" "$2" "$1" > "$_RT_RESULTS/_check_${1// /_}.rc"
-  [[ "$3" -eq 0 || -z "${4:-}" ]] || _rt_keep_tail "$4" "$_RT_RESULTS/_check_${1// /_}.tail"
-}
+
 
 # _rt_print_aborts — each tier that gave no result (#1662): its line, and a
 # failed check of its own, so the result never reads as a pass without it.

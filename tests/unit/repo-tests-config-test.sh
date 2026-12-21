@@ -74,6 +74,13 @@ assert_eq "[RT1] a comment after a quoted value is not part of it" "" "${ZB_RT[b
 assert_eq "[RT1] ...nor after a quoted command" "make test" "${ZB_RT[run]-}"
 assert_eq "[RT1] ...nor after an unquoted one" "make test FILES='{files}'" "${ZB_RT[run_some]-}"
 assert_eq "[RT1] ...however little space it has" "./r.sh" "${ZB_RT[results]-}"
+_repo "$R1C" 'test:
+  build: ""
+  run: # filled in later
+  run_some: make
+  results: r'
+rc=0; zb_repo_tests_load "$R1C" || rc=$?
+assert_contains "[RT1] a key whose value is only a comment is not declared" "$ZB_RT_PROBLEM" "needs run"
 
 # ── RT2: a missing key makes the commands unusable, naming each one ──────────
 R2="$TEST_TEMP_DIR/r2"
@@ -176,8 +183,6 @@ zb_repo_tests_load "$R7"
 (export ZBUILD_TESTS_DIR="$R7/t"; zb_repo_tests_cmd run_some "$R7" t/good-test.sh t/bad-test.sh t/stops-test.sh > /dev/null 2>&1) || true
 rc=0; zb_repo_tests_results "$R7" "$TEST_TEMP_DIR/r7.out" || rc=$?
 assert_eq "[RT7] zBuild's results command prints a usable result" "0" "$rc"
-assert_eq "[RT7] the run's results live in its own tree, so they go with it" "yes|no" \
-    "$([[ -d "$R7/.zbuild/test-results" ]] && echo yes || echo no)|$([[ -e "${TMPDIR:-/tmp}/zbuild-test-results${R7//\//_}" ]] && echo yes || echo no)"
 got="$(cat "$TEST_TEMP_DIR/r7.out")"
 assert_contains "[RT7] a passing assertion is a passed line, named by its file" "$got" "passed${T}t/good-test.sh${T}[#$ISS/RT-1] adds"
 assert_contains "[RT7] a failing assertion is a failed line with its message" "$got" "failed${T}t/bad-test.sh${T}[#$ISS/RT-2] drops${T}expected 1, got 2"
@@ -217,6 +222,30 @@ printf '%s\nassert_fail "bad" "x"\nprint_test_results\n' "$_head" > "$R10/tt/int
     bash scripts/run-tests.sh --tier all > /dev/null 2>&1) || true
 zb_repo_tests_load "$R10"; zb_repo_tests_results "$R10" "$TEST_TEMP_DIR/r10.out" || true
 assert_contains "[RT10] a tier that gave no result is a failed line" "$(cat "$TEST_TEMP_DIR/r10.out")" $'failed\tscripts/run-tests.sh\ttier integration\t'
+
+# A run killed outright (no trap runs) is a failed line too: the run is a check
+# of its own, failed when it starts and passed only when it ends.
+R11="$TEST_TEMP_DIR/r11"; mkdir -p "$R11/t" "$R11/.zbuild"; cp "$REPO_ROOT/.zbuild/config.yaml" "$R11/.zbuild/"
+ln -s "$REPO_ROOT/scripts" "$R11/scripts"; ln -s "$REPO_ROOT/tests" "$R11/tests"
+printf '%s\nassert_pass "ok"\nprint_test_results\n' "$_head" > "$R11/t/a-test.sh"
+printf '%s\nprintf "%%s" "$$" > %q\nexec sleep 300\n' "$_head" "$TEST_TEMP_DIR/r11.pid" > "$R11/t/b-test.sh"
+(cd "$R11" && ZBUILD_TESTS_DIR="$R11/t" ZBUILD_TEST_PARALLEL_JOBS=0 exec bash scripts/run-tests.sh --files t/a-test.sh t/b-test.sh > /dev/null 2>&1) &
+_r11=$!
+for _i in $(seq 1 200); do [[ -s "$TEST_TEMP_DIR/r11.pid" ]] && break; read -r -t 0.05 < /dev/zero || true; done
+kill -9 "$_r11" 2>/dev/null || true; kill -9 "$(cat "$TEST_TEMP_DIR/r11.pid" 2>/dev/null)" 2>/dev/null || true; wait "$_r11" 2>/dev/null || true
+zb_repo_tests_load "$R11"; zb_repo_tests_results "$R11" "$TEST_TEMP_DIR/r11.out" || true
+assert_contains "[RT11] setup: the file that finished is a line" "$(cat "$TEST_TEMP_DIR/r11.out")" $'passed\tt/a-test.sh\tok'
+assert_contains "[RT11] a run killed before it ended is a failed line" "$(cat "$TEST_TEMP_DIR/r11.out")" $'failed\tscripts/run-tests.sh\trun\t'
+: > "$TEST_TEMP_DIR/r11.pid"
+(cd "$R11" && ZBUILD_TESTS_DIR="$R11/t" ZBUILD_TEST_PARALLEL_JOBS=0 exec bash scripts/run-tests.sh --files t/a-test.sh t/b-test.sh > /dev/null 2>&1) &
+_r11=$!
+for _i in $(seq 1 200); do [[ -s "$TEST_TEMP_DIR/r11.pid" ]] && break; read -r -t 0.05 < /dev/zero || true; done
+kill -TERM "$_r11" 2>/dev/null || true; kill -9 "$(cat "$TEST_TEMP_DIR/r11.pid" 2>/dev/null)" 2>/dev/null || true; wait "$_r11" 2>/dev/null || true
+zb_repo_tests_results "$R11" "$TEST_TEMP_DIR/r11t.out" || true
+assert_contains "[RT11] a run stopped by a signal is a failed line" "$(cat "$TEST_TEMP_DIR/r11t.out")" $'failed\tscripts/run-tests.sh\trun\t'
+rc=0; (cd "$R7" && ZBUILD_TESTS_DIR="$R7/t" bash scripts/run-tests.sh --files t/good-test.sh > /dev/null 2>&1) || rc=$?
+zb_repo_tests_results "$R7" "$TEST_TEMP_DIR/r11b.out" || true
+assert_contains "[RT11] a run that ended is a passed line" "$(cat "$TEST_TEMP_DIR/r11b.out")" $'passed\tscripts/run-tests.sh\trun'
 
 # A file's lines are what its own shell counted: an assertion made on purpose in
 # a subshell or a child bash (a test of the helpers themselves) counts nowhere,

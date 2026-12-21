@@ -37,9 +37,13 @@
 #      code also ran with the change: a change that stops its tests is its own
 # AF13 the starting code's own problem (its result unusable) never replaces the
 #      change's failure in what the next stage reads
-# AF14 a failure is already failing only when the same test failed the same
-#      way: one id failing for a new reason is the change's
+# AF14 a file's own failure (its id is the file) is already failing only when
+#      a named test in it still fails: a file that now only stops is the change's
 # AF15 a path spelled other than git spells it is never excused
+# AF17 a test not built on the starting code that fails with the change fails
+#      for a new reason: it is the change's
+# AF16 an old failure whose message differs each run (a temp path) is still
+#      the same failure: the test's id says which test it is
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -201,7 +205,12 @@ cat > "$R/scripts/run-tests.sh" <<'RUN'
 T=$'\t'; files=(); if [[ "${1:-}" == "--files" ]]; then shift; files=("$@"); else files=(tests/unit/*.sh); fi
 res=""; for f in "${files[@]}"; do
     out="$(bash "$f" 2>&1)"; rc=$?
-    while IFS= read -r l; do [[ "$l" == *"✗ "* ]] && res+="failed$T$f$T${l#*✗ }"$'\n'; [[ "$l" == *"✓ "* ]] && res+="passed$T$f$T${l#*✓ }"$'\n'; done <<< "$out"
+    # A line is "✗ <label>[: <detail>]": the label is its id, the detail its message.
+    while IFS= read -r l; do
+        [[ "$l" == *"✗ "* ]] && { x="${l#*✗ }"; res+="failed$T$f$T${x%%: *}"; [[ "$x" == *": "* ]] && res+="$T${x#*: }"; res+=$'\n'; }
+        [[ "$l" == *"✓ "* ]] && res+="passed$T$f$T${l#*✓ }"$'\n'
+        [[ "$l" == *"⊘ "* ]] && res+="not-built$T$f$T${l#*⊘ }"$'\n'
+    done <<< "$out"
     if (( rc == 0 )); then res+="passed$T$f$T$f"$'\n'; else res+="failed$T$f$T$f${T}exited $rc"$'\n'; fi
 done
 printf '%s' "$res" > .res
@@ -250,7 +259,26 @@ sed -i.bak 's|res+="failed$T$f$T$f${T}exited $rc"|res+="failed$T./$f$T$f${T}exit
 _g add -A; _g commit -q --amend -m base; _g branch -f main HEAD
 printf '#!/usr/bin/env bash\n# edited by the branch\nexit 1\n' > "$R/tests/unit/old-test.sh"; _g add -A; _g commit -q -m edit
 (cd "$R" && _run 15)
+assert_eq "[AF15] the stage fails" "fail" "$(_j '.outcome')"
 assert_eq "[AF15] a test file the branch edited, named ./tests/..., is not excused" "" "$(_j '.data.already_failing // [] | join(",")')"
+
+print_test_section "AF16: an old failure whose message names a temp path is excused"
+_repo r16; _zrunner
+printf '#!/usr/bin/env bash\necho "  ✗ A: got $(mktemp -d)"\nexit 1\n' > "$R/tests/unit/old-test.sh"
+_g add -A; _g commit -q --amend -m base; _g branch -f main HEAD
+printf '# a change\n' > "$R/README.md"; _g add -A; _g commit -q -m change
+_run 16
+assert_eq "[AF16] the stage passes: the failure is not this change's" "pass" "$(_j '.outcome')"
+assert_eq "[AF16] ...the file is already failing" "tests/unit/old-test.sh" "$(_j '.data.already_failing // [] | join(",")')"
+
+print_test_section "AF17: a test not built before, failing now, is the change's"
+_repo r17; _zrunner
+printf '#!/usr/bin/env bash\nsource lib.sh\n[[ "$ok" == 1 ]] && echo "  ⊘ A" || echo "  ✗ A"\nexit 1\n' > "$R/tests/unit/old-test.sh"
+_g add -A; _g commit -q --amend -m base; _g branch -f main HEAD
+printf 'ok=0\n' > "$R/lib.sh"; rm -f "$R/tests/unit/ok-test.sh"; _g add -A; _g commit -q -m change
+_run 17
+assert_eq "[AF17] the stage fails" "fail" "$(_j '.outcome')"
+assert_eq "[AF17] ...nothing is excused" "" "$(_j '.data.already_failing // [] | join(",")')"
 
 cleanup_test_env
 print_test_results
