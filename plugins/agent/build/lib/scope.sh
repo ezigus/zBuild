@@ -38,10 +38,18 @@ _build_path_is_scratch() {
 _BUILD_PRIVATE_PATTERNS=()
 _BUILD_PRIVATE_LOADED=""
 _build_path_off_limits() {
-    local _p="${1:-}" _root="${2:-${ZBUILD_REPO_ROOT:-}}" _l
+    local _p="${1:-}" _root="${2:-${ZBUILD_REPO_ROOT:-}}"
     [[ -n "$_p" ]] || return 1
     [[ "$_p" == /* || "/$_p/" == *"/../"* ]] && return 0
     [[ "$_p" == .git || "$_p" == .git/* ]] && return 0
+    _build_private_load "$_root"
+    [[ ${#_BUILD_PRIVATE_PATTERNS[@]} -gt 0 ]] && private_path_match "$_p" "${_BUILD_PRIVATE_PATTERNS[@]}"
+}
+
+# _build_private_load [repo_root] — the repository's private-path patterns into
+# _BUILD_PRIVATE_PATTERNS: the check and build's prompt read the one list.
+_build_private_load() {
+    local _root="${1:-${ZBUILD_REPO_ROOT:-}}" _l
     if [[ "$_BUILD_PRIVATE_LOADED" != "$_root" ]]; then
         _BUILD_PRIVATE_PATTERNS=()
         if [[ -n "$_root" && -f "$_root/.zbuild/private-paths" ]]; then
@@ -52,5 +60,4 @@ _build_path_off_limits() {
         fi
         _BUILD_PRIVATE_LOADED="$_root"
     fi
-    [[ ${#_BUILD_PRIVATE_PATTERNS[@]} -gt 0 ]] && private_path_match "$_p" "${_BUILD_PRIVATE_PATTERNS[@]}"
 }

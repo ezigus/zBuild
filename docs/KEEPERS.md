@@ -33,7 +33,7 @@ The spec is organized as the original was, with deltas called out.
 **A.6 — Design stage migration (issue #754):**
 
 - `stage_design` (`legacy-DoNotUse/scripts/lib/pipeline-stages-intake.sh:1004`) → `plugins/agent/design/`
-- `_extract_scope_from_design` (`legacy-DoNotUse/scripts/lib/pipeline-stages.sh:38-71`) → `plugins/agent/design/plugin.sh` + `plugins/agent/build/plugin.sh` — retired by #2508 (ADR-069 §5, ADR-069 §3): design names no files, and build may change any file outside the test folders.
+- `_extract_scope_from_design` (`legacy-DoNotUse/scripts/lib/pipeline-stages.sh:38-71`) → `plugins/agent/design/plugin.sh` + `plugins/agent/build/plugin.sh` — retired by #2508 (ADR-069 §5, ADR-069 §3): design names no files, and build changes only files a design step's areas hold, none in the test folders.
 
 **New stages (zBuild-only, not carried from legacy):**
 
@@ -158,7 +158,7 @@ Still add golden-file diffing as a new capability (confirmed zero golden tests i
 | "Vitals composite" | Core engine subsystem (not "side service"); already wired into circuit breaker at `legacy-DoNotUse/scripts/lib/loop-convergence.sh:111`. |
 | "Memory recall (3-tier)" | Side service with two-backend split: native TF-IDF (`legacy-DoNotUse/scripts/sw-memory.sh`) + ruflo HNSW (`legacy-DoNotUse/scripts/lib/ruflo-adapter.sh:2376-2440`). |
 | "UCB1 + SPRT model router" | UCB1 + Thompson router (SPRT does not exist; see Section L wishlist). |
-| "Scope manifest as fenced markdown in design.md" (`legacy-DoNotUse/scripts/lib/pipeline-stages.sh:42`) | Retired by #2508 (ADR-069 §5, ADR-069 §3): design names no files; build may change any file outside the test folders. Was migrated in issue #754. |
+| "Scope manifest as fenced markdown in design.md" (`legacy-DoNotUse/scripts/lib/pipeline-stages.sh:42`) | Retired by #2508 (ADR-069 §5, ADR-069 §3): design names no files; build changes only files a design step's areas hold, none in the test folders. Was migrated in issue #754. |
 | "JSON corruption recovery (`legacy-DoNotUse/scripts/lib/helpers.sh:179`, `validate_json`)" | `core/state/atomic.sh` (`read_state`, `_zbuild_lsu_validate_and_copy`) + `scripts/lib/helpers.sh` (`validate_json` primitive); wired into every state read as of issue #38. |
 | "Scope redaction" | Single chokepoint helper (`_apply_scope_redaction`) replacing 9 direct call sites; core engine I/O wrapper. |
 | "Multi-tier locking" | Core engine for in-process / per-host; cross-machine claim mechanism is a decision point (Section M). |

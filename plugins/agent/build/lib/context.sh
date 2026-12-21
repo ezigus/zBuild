@@ -74,7 +74,7 @@ _build_gather_acceptance_specs() {
 # _acceptance_testfiles, _acceptance_spec_ids, _design_decisions back into the
 # caller's scope (no `local` on those names here — bash dynamic scope).
 # #2508 (ADR-069 §5): build has no file list — no scope block, no plan files,
-# no grant. It may change any file outside the test folders.
+# no grant. It changes only files a design step's areas hold (steps-trace.sh).
 _build_load_context() {
     # shellcheck disable=SC2154  # artifact_dir injected via dynamic scope from caller
     # #2364: the acceptance contract, found by what it contains.

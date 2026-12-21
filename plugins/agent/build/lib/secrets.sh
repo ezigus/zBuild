@@ -27,14 +27,15 @@ _ss_scan_content() { zbuild_scan_secret_content "$@"; }
 # True (rc=0) when the path is a real .env secrets file. Example/template
 # variants (.env.example/.sample/.template/.dist) are excluded — they are the
 # documented, secret-free counterparts.
+# The names are one list, read by the scan and by build's prompt (ADR-069 §5).
+_SS_ENV_NAMES=(.env '.env.*' '*.env')
+_SS_ENV_OK=(.env.example .env.sample .env.template .env.dist '.env.*.example')
 _ss_path_is_env() {
-    local base="${1##*/}"
-    case "$base" in
-        .env.example | .env.sample | .env.template | .env.dist | .env.*.example) return 1 ;;
-    esac
-    case "$base" in
-        .env | .env.* | *.env) return 0 ;;
-    esac
+    local base="${1##*/}" p
+    # shellcheck disable=SC2053  # each name is a glob
+    for p in "${_SS_ENV_OK[@]}"; do [[ "$base" == $p ]] && return 1; done
+    # shellcheck disable=SC2053
+    for p in "${_SS_ENV_NAMES[@]}"; do [[ "$base" == $p ]] && return 0; done
     return 1
 }
 

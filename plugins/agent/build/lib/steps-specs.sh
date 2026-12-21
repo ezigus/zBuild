@@ -13,10 +13,11 @@ declare -F acceptance_spec_render_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%
 
 # _build_steps_load <design_records> — design's steps, in order, into
 # _BUILD_STEP_DESC, _BUILD_STEP_AREAS and _BUILD_STEP_SPECS (each SPEC the step
-# serves, "- <id>: <its words>", its parts under it, each capped at 1000
-# characters). _BSL[<n>] is entry <n>'s step id, _BSI[<id>] the entry, and
-# _BUILD_STEP_IDS " <id> <id> ". None when design has no step. _BUILD_STEP_VER:
-# each step's version — its latest change and each served SPEC's (#2579 R2);
+# serves, "- <id>: <its words>", "[done] " before a done one's words, its
+# parts under it, each capped at 1000 characters). _BSL[<n>] is entry <n>'s
+# step id, _BSI[<id>] the entry, and _BUILD_STEP_IDS " <id> <id> ". None when
+# design has no step. _BUILD_STEP_VER: each step's version — its latest change
+# and each served SPEC's (#2579 R2);
 # _BUILD_STEP_WAS: its words before its latest change, when that changed them.
 _BUILD_STEP_DESC=() _BUILD_STEP_AREAS=() _BUILD_STEP_SPECS=() _BUILD_STEP_IDS=" " _BUILD_STEP_VER=() _BUILD_STEP_WAS=()
 declare -gA _BSL=() _BSI=()
@@ -31,8 +32,8 @@ _build_steps_load() {
         _BUILD_STEP_DESC+=("${_ZBD_STEP_TEXT[i]}"); _BUILD_STEP_AREAS+=("${_ZBD_STEP_AREAS[i]//,/ }")
         out=""
         for s in ${_ZBD_STEP_SERVES[i]}; do
-            t=""; acceptance_spec_render_v t "$1" "$s" 2>/dev/null || t=""
-            [[ -n "$t" ]] || t="(the design has no such SPEC)"
+            t=""; _ACC_SPEC_STATUS=""; acceptance_spec_render_v t "$1" "$s" 2>/dev/null || t=""
+            if [[ -z "$t" ]]; then t="(the design has no such SPEC)"; elif [[ "$_ACC_SPEC_STATUS" == "done" ]]; then t="[done] $t"; fi
             (( ${#t} > 1000 )) && t="${t:0:1000}…"
             out+="${out:+$'\n'}- $s: $t"
         done
@@ -54,9 +55,10 @@ _build_steps_changed_v() {
 }
 
 # _build_steps_list_v <var> [art] — design's steps as build's prompt shows them:
-# one line per step, `<its id>: <words>`, then its areas (#2590); a step changed
-# since its answer was judged, with its words before (#2579 R3). The id is the
-# one build's change record names (step:) and the check judges by.
+# one line per step, `<its id>: <words>`, then its areas (#2590) and the SPECs
+# it serves; a step changed since its answer was judged, with its words before
+# (#2579 R3). The id is the one build's change record names (step:) and the
+# check judges by.
 _build_steps_list_v() {
     local -n _bsl_out="$1"; local n a chg=" "
     _bsl_out=""
@@ -66,5 +68,6 @@ _build_steps_list_v() {
         [[ "$chg" == *" $n "* ]] && _bsl_out+="   changed since your answer was judged — your answer must do it as it is now; it was: ${_BUILD_STEP_WAS[n-1]:-(the same words; a SPEC it serves changed)}"$'\n'
         a="${_BUILD_STEP_AREAS[n-1]:-}"
         [[ -n "$a" ]] && _bsl_out+="   areas: $a"$'\n'
+        [[ -n "${_BUILD_STEP_SPECS[n-1]:-}" ]] && _bsl_out+="   serves:"$'\n'"     ${_BUILD_STEP_SPECS[n-1]//$'\n'/$'\n'     }"$'\n'
     done
 }

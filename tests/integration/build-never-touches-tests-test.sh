@@ -178,8 +178,8 @@ if grep -qF 'plan.files[]' <<< "$_p"; then
 else
     assert_pass "[B5] build's prompt has no scope list"
 fi
-assert_contains "[B5] build may change any file outside the test folders, and none inside" "$_p" \
-    "You may change any file outside the test folders (tests/*, plugins/*/*/tests/*), and none inside them"
+assert_contains "[B5] build may change none of the files in the test folders" "$_p" \
+    "and none in the test folders (tests/*, plugins/*/*/tests/*)"
 assert_contains "[B5] build is told how to answer a test that should change" "$_p" \
     "answer not-mine, fix: test, saying why"
 
