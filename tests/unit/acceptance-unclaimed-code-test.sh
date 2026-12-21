@@ -24,6 +24,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 # shellcheck source=../../scripts/lib/acceptance-negctl.sh
 source "$REPO_ROOT/scripts/lib/acceptance-negctl.sh"
 # shellcheck source=../../core/event-bus/known-types.sh
@@ -39,6 +41,7 @@ GIT="$(command -v git)"
 _repo() {
     local name="$1"; shift
     local repo; repo="$(setup_git_temp_repo "$name")" || return 1
+    zb_fixture_repo_tests "$repo"   # its test commands (ADR-078 §5)
     (
         cd "$repo" || exit 1
         "$GIT" checkout -q -b feature

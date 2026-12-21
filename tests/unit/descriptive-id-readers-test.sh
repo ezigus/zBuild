@@ -37,6 +37,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 print_test_header "every reader of a SPEC id reads a descriptive one (#2462)"
 setup_test_env "descriptive-id-readers"
 # shellcheck source=../../scripts/lib/acceptance-block.sh
@@ -45,7 +47,6 @@ source "$REPO_ROOT/scripts/lib/acceptance-block.sh"
 source "$REPO_ROOT/scripts/lib/acceptance-negctl.sh"
 set +e
 assert_not_contains() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
-unset ZBUILD_ACCEPTANCE_RUN_CMD 2>/dev/null || true
 _ID="$(zb_test_issue)"
 
 # Design's records (#2678), by design's own reply path; a second try removes one.
@@ -86,10 +87,12 @@ assert_eq "[R4] quoted evidence text with spaces is one item" \
 # ── R5 ───────────────────────────────────────────────────────────────────────
 LOG="$TEST_TEMP_DIR/negctl.log"
 export ZBUILD_ISSUE="$_ID"
-printf '✓ [#%s/DSFSTG-1] runs first\n✗ [#%s/DSGARD-1] never skips\n' "$_ID" "$_ID" > "$LOG"
-assert_eq "[R5] the last other verdict, by a descriptive tag" "DSGARD-1" "$(_negctl_last_other_verdict "$LOG" DSLOOP-9)"
-printf '✓ [#%s/SPEC-2] old\n' "$_ID" > "$LOG"
-assert_eq "[R11] ...and by an old one" "SPEC-2" "$(_negctl_last_other_verdict "$LOG" DSLOOP-9)"
+printf 'passed\ttests/a\t[#%s/DSFSTG-1] runs first\nfailed\ttests/a\t[#%s/DSGARD-1] never skips\n' "$_ID" "$_ID" > "$LOG"
+_r=""; acceptance_spec_result_v _r "$LOG" DSGARD-1
+assert_eq "[R5] a SPEC's result, by a descriptive tag" "failed" "$_r"
+printf 'passed\ttests/a\t[#%s/SPEC-2] old\n' "$_ID" > "$LOG"
+_r=""; acceptance_spec_result_v _r "$LOG" SPEC-2
+assert_eq "[R11] ...and by an old one" "passed" "$_r"
 unset ZBUILD_ISSUE
 
 # ── R6 ───────────────────────────────────────────────────────────────────────
@@ -97,7 +100,7 @@ unset ZBUILD_ISSUE
 source "$REPO_ROOT/plugins/tool/test/plugin.sh" 2>/dev/null
 _id=""; _ag_negctl_line_id_v _id "NEGCTL PASS DSFSTG-1 control_valid"
 assert_eq "[R6] the id on a NEGCTL PASS line" "DSFSTG-1" "$_id"
-_id=""; _ag_negctl_line_id_v _id "NEGCTL ERROR timeout:DSGARD-1"
+_id=""; _ag_negctl_line_id_v _id "NEGCTL ERROR interrupted:DSGARD-1"
 assert_eq "[R6] ...and on a NEGCTL ERROR line" "DSGARD-1" "$_id"
 _id=""; _ag_negctl_line_id_v _id "NEGCTL FAIL SPEC-4 tautology"
 assert_eq "[R11] ...and an old one" "SPEC-4" "$_id"
@@ -138,6 +141,7 @@ assert_contains "[R9] a bracket that is no tag stays" "$_tf" "[UTF-8]"
 
 # ── R10 ──────────────────────────────────────────────────────────────────────
 G="$(setup_git_temp_repo id-readers)"
+zb_fixture_repo_tests "$G"   # its test commands (ADR-078 §5)
 mkdir -p "$G/core"; printf 'a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\nif $resume_mode && x\nfin\n' > "$G/core/run.sh"
 git -C "$G" add -A >/dev/null 2>&1; git -C "$G" -c user.email=t@t -c user.name=t commit -qm r >/dev/null 2>&1
 # #2464 (ADR-067 §7): the judges are pointed at the file and its text, and

@@ -9,7 +9,8 @@
 # S3 core/router/route.sh          _route_call_claude — TERM-only, as before
 # S4 core/router/route.sh          route_to_model_loop — TERM-only, as before
 # S5 (retired 2026-11-29: the GitHub-automation library it bounded was removed)
-# S6 scripts/lib/acceptance-negctl.sh _negctl_run — with -k <ZBUILD_NEGCTL_KILL_GRACE>
+# S6 scripts/lib/acceptance-run.sh acceptance_spec_run — the run of a SPEC's
+#    files (ADR-078 §5), with -k <ZBUILD_NEGCTL_KILL_GRACE>
 # S7 build's false-completion guard: a red acceptance testfile is still reported
 #    (#1532 → inert_build), and it ran under the bound
 #
@@ -159,17 +160,22 @@ assert_eq "[S4] each loop call runs under gtimeout <secs>, TERM-only as before" 
     "$(_logged '^[0-9]+ claude ')"
 
 # ─── S6: the acceptance gate's own runner ────────────────────────────────────
-print_test_section "S6: scripts/lib/acceptance-negctl.sh _negctl_run"
-printf '#!/usr/bin/env bash\nexit 0\n' > "$REPO/ok-test.sh"
+print_test_section "S6: scripts/lib/acceptance-run.sh acceptance_spec_run"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
+REPO6="$(setup_git_temp_repo timeout-sites-repo6)"
+zb_fixture_repo_tests "$REPO6"   # its test commands (ADR-078 §5)
+printf '#!/usr/bin/env bash\n# [DSOK-1] ok\nexit 0\n' > "$REPO6/ok-test.sh"
 : > "$GT_LOG"
 (
-    export PATH="$GT_ONLY" ZBUILD_NEGCTL_TIMEOUT=13 ZBUILD_NEGCTL_KILL_GRACE=5 ZBUILD_NEGCTL_TIMING_LOG=""
+    export PATH="$GT_ONLY" ZBUILD_NEGCTL_KILL_GRACE=5 ZBUILD_NEGCTL_TIMING_LOG=""
     unset _ACCEPTANCE_TIMEOUT_KILL_OK
     source "$REPO_ROOT/scripts/lib/acceptance-negctl.sh"
-    _negctl_run "$REPO/ok-test.sh" "$REPO"
+    zb_repo_tests_load "$REPO6"
+    acceptance_spec_run "$REPO6" "$TEST_TEMP_DIR/s6.lines" "" 13 ok-test.sh
 ) >/dev/null 2>&1 || true
-assert_eq "[S6] the testfile runs under gtimeout -k <grace> <bound>" "1" \
-    "$(_logged '^-k 5 13 bash .*ok-test\.sh$')"
+assert_eq "[S6] the run of the test files is under gtimeout -k <grace> <bound>" "1" \
+    "$(_logged '^-k 5 13 bash -c .*ok-test\.sh')"
 
 # ─── S7: build's false-completion guard (#1532 unregressed) ──────────────────
 print_test_section "S7: a red acceptance testfile still yields inert_build"

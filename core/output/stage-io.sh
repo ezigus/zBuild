@@ -17,7 +17,7 @@
 _ZBUILD_STAGE_IO_LOADED=1
 
 # ── #481: per-process begin/end pairing state ─────────────────────────────────
-# Bash 5+ associative arrays. zBuild already enforces Bash 5 (scripts/lib/compat.sh).
+# Bash 5+ associative arrays. zBuild already enforces Bash 5.3 (scripts/lib/compat.sh).
 # Keyed by "<stage>:<seq>" so multiple in-flight captures (per stage) can coexist.
 declare -gA _STAGE_IO_START_NS
 declare -gA _STAGE_IO_PENDING        # holds the begin-time metadata JSON keyed by stage:seq

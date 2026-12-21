@@ -29,6 +29,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 # shellcheck source=../../scripts/lib/acceptance-negctl.sh
 source "$REPO_ROOT/scripts/lib/acceptance-negctl.sh"
 # shellcheck source=../../plugins/agent/design/lib/checks.sh
@@ -41,6 +43,7 @@ unset ZBUILD_ISSUE 2>/dev/null || true
 
 GIT="$(command -v git)"
 REPO="$(setup_git_temp_repo doc-status)"
+zb_fixture_repo_tests "$REPO"   # its test commands (ADR-078 §5)
 MARK="$TEST_TEMP_DIR/ran"; mkdir -p "$MARK"
 (
     cd "$REPO" || exit 1
@@ -121,8 +124,8 @@ for _f in "$REPO_ROOT"/scripts/lib/acceptance-block.sh "$REPO_ROOT"/scripts/lib/
     assert_eq "[D6] ${_f##*/} is under 500 lines" "yes" "$([[ $_lc -lt 500 ]] && echo yes || echo "no ($_lc)")"
 done
 _missing="$(bash -c 'source "$1/scripts/lib/acceptance-block.sh"
-    for fn in acceptance_spec_status acceptance_list_wiring _acceptance_build_run_cmd \
-        _acceptance_file_timeout _acceptance_run_cached _acceptance_run_cache_begin acceptance_list_supersedes \
+    for fn in acceptance_spec_status acceptance_list_wiring acceptance_spec_run acceptance_spec_result_v \
+        _acceptance_file_timeout _acceptance_files_timeout _acceptance_run_cache_begin acceptance_list_supersedes \
         acceptance_spec_files_v acceptance_list_testfiles acceptance_spec_desc acceptance_list_testfiles_for_spec \
         design_decisions_prose acceptance_requirements_for_judge; do declare -F "$fn" >/dev/null || printf "%s " "$fn"; done' _ "$REPO_ROOT")"
 assert_eq "[D6] sourcing acceptance-block.sh alone still gives every function" "" "$_missing"

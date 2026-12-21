@@ -25,6 +25,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 # _design <repo> <records> — design's records for the run on <repo>, by design's
 # own reply path (#2678), kept beside the repo (never in its working tree).
 # shellcheck source=../lib/design-records-fixture.sh
@@ -46,6 +48,7 @@ unset ZBUILD_ISSUE 2>/dev/null || true
 
 GIT="$(command -v git)"
 REPO="$(setup_git_temp_repo negctl-status)"
+zb_fixture_repo_tests "$REPO"   # its test commands (ADR-078 §5)
 MARK="$TEST_TEMP_DIR/ran"; mkdir -p "$MARK"
 
 # Feature branch: impl.sh is new; each test file records that it ran.
@@ -128,6 +131,7 @@ assert_eq "[N3] every untagged requirement is reported, [done] and [no-code] too
 
 print_test_section "N5: the pass reason states the counts"
 R5="$(setup_git_temp_repo negctl-status-gate)"
+zb_fixture_repo_tests "$R5"   # its test commands (ADR-078 §5)
 (
     cd "$R5" || exit 1
     "$GIT" checkout -q -b feature

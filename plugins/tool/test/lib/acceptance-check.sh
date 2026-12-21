@@ -68,7 +68,7 @@ source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/acceptance-reason.
 _ag_negctl_line_id_v() {
     local -n _anl="$1"; _anl=""
     if [[ "$2" =~ ^NEGCTL\ (PASS|FAIL|SKIP)\ (${_ACCEPTANCE_ID_ERE}) ]]; then _anl="${BASH_REMATCH[2]}"
-    elif [[ "$2" =~ ^NEGCTL\ ERROR\ (timeout|sigkill):(${_ACCEPTANCE_ID_ERE}) ]]; then _anl="${BASH_REMATCH[2]}"; fi
+    elif [[ "$2" =~ ^NEGCTL\ ERROR\ interrupted:(${_ACCEPTANCE_ID_ERE}) ]]; then _anl="${BASH_REMATCH[1]}"; fi
     return 0
 }
 
@@ -109,7 +109,6 @@ acceptance_gate_run() {
         eb_emit_event "acceptance.gate.file_timeout" "stage=acceptance-gate" "testfile=$_ft_tf" \
             "timeout_s=$_ft_s" "source=$([[ "$_ft_s" != "$ZBUILD_NEGCTL_TIMEOUT" ]] && echo measured || echo stage)"
     done < <(acceptance_list_testfiles "$design_md" 2>/dev/null || true)
-    export ZBUILD_ACCEPTANCE_RUN_CMD
 
     # repo_root = git toplevel of the working tree (where build's commits live);
     # fall back to PWD when not in a git tree (degraded; negctl will report).
@@ -175,9 +174,6 @@ acceptance_gate_run() {
     # #1752: SPECs a NEGCTL line named, whatever it said, and whether negctl
     # reported a run-wide error — together they tell "checked nothing" apart.
     local _ag_statused=" " _ag_negctl_error=0
-    # #1835: "<spec>=<last SPEC the file printed>" for each unreached SPEC;
-    # read by _ag_build_reason (dynamic scope) to say where the file stopped.
-    local _ag_unreached_after=""
     # #1211: one concise verdict line per SPEC (negctl) / per WIRING target
     # (reachability), surfaced to the operator after the checks run.
     local -a summary_lines=()
@@ -256,21 +252,16 @@ acceptance_gate_run() {
                 "NEGCTL FAIL "*)
                     # "NEGCTL FAIL <spec_id> <reason>"
                     local rest="${line#NEGCTL FAIL }"
-                    local sid="${rest%% *}" reason="${rest#* }"
-                    # #1835: an unreached line carries where the file stopped
-                    # (`after=SPEC-n`) — detail, not part of the class.
-                    if [[ "$reason" == *" "* ]]; then
-                        [[ "$reason" == *" after="* ]] \
-                            && _ag_unreached_after="$_ag_unreached_after $sid=${reason##* after=}"
-                        reason="${reason%% *}"
-                    fi
+                    local sid="${rest%% *}" reason="${rest#* }" why=""
+                    # A no-result line says which (ADR-078 §5): skipped or untested.
+                    if [[ "$reason" == *" "* ]]; then why="${reason#* }"; reason="${reason%% *}"; fi
                     # #1220: an untagged SPEC necessarily has no tagged testfile;
                     # negctl reports no_testfile for it, but Level 1 already flagged
                     # it as untagged_spec — suppress the duplicate.
                     if [[ "$reason" == "no_testfile" && "$untagged_ids" == *" $sid "* ]]; then
                         continue
                     fi
-                    failures+=("$reason:$sid")
+                    failures+=("$reason${why:+:$why}:$sid")
                     verdict="fail"
                     eb_emit_event "acceptance.gate.tautology" "stage=acceptance-gate" \
                         "spec_id=$sid" "reason=$reason"
@@ -278,27 +269,19 @@ acceptance_gate_run() {
                 "NEGCTL ERROR "*)
                     [[ -z "$_e_eid" ]] && _ag_negctl_error=1
                     local detail="${line#NEGCTL ERROR }"
-                    failures+=("negctl_error:$detail")
                     verdict="fail"
+                    # ADR-078 §5: commands or a result it cannot use checked nothing.
+                    if _ag_unusable_failure "$detail"; then continue; fi
+                    failures+=("negctl_error:$detail")
                     case "$detail" in
                         baseline_resolve_failed)
                             eb_emit_event "acceptance.gate.baseline_resolve_failed" "stage=acceptance-gate" ;;
                         worktree_failed*)
                             eb_emit_event "acceptance.gate.worktree_failed" "stage=acceptance-gate" "detail=$detail" ;;
-                        timeout:*)
-                            # INFRA (ADR-069 #1188): non-terminal, distinct from a violation.
+                        interrupted:*)
+                            # A run stopped before its end (ADR-078 §5): not measured, non-terminal.
                             eb_emit_event "acceptance.gate.negctl_timeout" "stage=acceptance-gate" \
-                                "spec_id=${detail#timeout:}" "timeout_s=${ZBUILD_NEGCTL_TIMEOUT:-60}" ;;
-                        sigkill:*)
-                            # Review #2220: a SIGKILL the timer did not send (OOM,
-                            # operator) — infra, observable like a timeout.
-                            eb_emit_event "acceptance.gate.negctl_sigkill" "stage=acceptance-gate" \
-                                "spec_id=${detail#sigkill:}" ;;
-                        harness:*)
-                            # #1670: the baseline run never reached an assertion,
-                            # so it is evidence of nothing. Advisory, like timeout.
-                            eb_emit_event "acceptance.gate.negctl_harness_error" "stage=acceptance-gate" \
-                                "spec_id=${detail#harness:}" ;;
+                                "spec_id=${detail#interrupted:}" "timeout_s=${ZBUILD_NEGCTL_TIMEOUT:-60}" ;;
                     esac
                     ;;
             esac
@@ -354,6 +337,10 @@ acceptance_gate_run() {
                         eb_emit_event "acceptance.gate.not_passing_at_head" "stage=acceptance-gate" \
                             "target=$_tgt" "testfile=$_tf" "source=reachability"
                         ;;
+                    "REACHABILITY FAIL no_result "*)
+                        failures+=("no_result_put_back:${line#REACHABILITY FAIL no_result }")
+                        verdict="fail"
+                        ;;
                     "REACHABILITY FAIL no_testfiles "*)
                         local _tgt="${line#REACHABILITY FAIL no_testfiles }"
                         failures+=("no_testfiles:$_tgt")
@@ -370,20 +357,12 @@ acceptance_gate_run() {
                         ;;
                     "REACHABILITY ERROR "*)
                         local detail="${line#REACHABILITY ERROR }"
-                        failures+=("reachability_error:$detail")
                         verdict="fail"
-                        case "$detail" in
-                            timeout:*)
-                                # INFRA (ADR-069 #1188): non-terminal.
-                                eb_emit_event "acceptance.gate.reachability_timeout" "stage=acceptance-gate" \
-                                    "target=${detail#timeout:}" "timeout_s=${ZBUILD_NEGCTL_TIMEOUT:-60}" ;;
-                            harness:*)
-                                # #2109: the runner could not execute the file
-                                # (126/127) — evidence of nothing; advisory.
-                                local _h="${detail#harness:}"
-                                eb_emit_event "acceptance.gate.reachability_harness_error" "stage=acceptance-gate" \
-                                    "target=${_h%% *}" "testfile=${_h#* }" ;;
-                        esac
+                        if _ag_unusable_failure "$detail"; then continue; fi
+                        failures+=("reachability_error:$detail")
+                        # A run stopped before its end (ADR-078 §5): not measured, non-terminal.
+                        [[ "$detail" == interrupted:* ]] && eb_emit_event "acceptance.gate.reachability_timeout" \
+                            "stage=acceptance-gate" "target=${detail#interrupted:}" "timeout_s=${ZBUILD_NEGCTL_TIMEOUT:-60}"
                         ;;
                 esac
             done < <(acceptance_reachability_check "$design_md" "$repo_root" || true)
@@ -414,8 +393,9 @@ acceptance_gate_run() {
         failures_json="$(printf '%s\n' "${failures[@]}" | jq -R . | jq -s .)"
         severity="$(_ag_classify_disposition "${failures[@]}")"
         reason_msg="$(_ag_build_reason "${failures[@]}")"
-        # #1752: a check that reported on nothing did not do its work.
-        [[ " ${failures[*]} " == *" nothing_checked:"* ]] && disposition="broken"
+        # #1752: a check that reported on nothing did not do its work; nor
+        # did one whose commands or results it could not use (ADR-078 §5).
+        [[ " ${failures[*]} " =~ \ (nothing_checked|results_unusable|test_commands_unusable): ]] && disposition="broken"
         # #2368: failures this gate could only not MEASURE (advisory) do not
         # block the loop. gate-aggregator used to excuse them; it is retired,
         # so the gate says so itself — pass, with the reason naming them.

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # ╔═══════════════════════════════════════════════════════════════════════════╗
-# ║  zBuild compat — Bash 5+ floor; sed probe                                ║
+# ║  zBuild compat — Bash 5.3+ floor; sed probe                              ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 #
-# zBuild requires Bash 5+. No Bash 3.2 polyfills (cleared from legacy per
+# zBuild requires Bash 5.3+. No Bash 3.2 polyfills (cleared from legacy per
 # the migration plan). This file is small on purpose; if it grows past ~50
 # lines, that's a smell.
 
@@ -16,9 +16,10 @@ _zbuild_check_bash() {
         echo "ERROR: zBuild requires Bash. This shell is not Bash." >&2
         return 1
     fi
-    local major="${BASH_VERSINFO[0]}"
-    if (( major < 5 )); then
-        echo "ERROR: zBuild requires Bash 5+. You have Bash $BASH_VERSION." >&2
+    # shellcheck source=required-software.sh
+    source "${BASH_SOURCE[0]%/*}/required-software.sh" || return 1
+    if ! zb_bash_floor_ok "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}"; then
+        echo "ERROR: zBuild requires Bash 5.3+. You have Bash $BASH_VERSION." >&2
         echo "On macOS: brew install bash; then add /opt/homebrew/bin/bash to /etc/shells." >&2
         return 1
     fi

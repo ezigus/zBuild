@@ -43,6 +43,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 
 print_test_header "test-author works until it is done, like build (#2225 §3)"
 setup_test_env "test-author-loop"
@@ -121,6 +123,7 @@ _run() {
     [[ "${ZB_SEEDED:-0}" == "1" ]] && printf 'assert_eq "[%s] assertion %s" "1" "$v"\n' DSFRST-1 1 DSSCND-1 2 DSTHRD-1 3 >> "$d/repo/tests/acc-test.sh"
     ( cd "$d/repo" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
         && git add -A && git commit -q -m seed ) >/dev/null 2>&1
+    zb_fixture_repo_tests "$d/repo"   # its test commands (ADR-078 §5)
     # An implementation the author must not see: a build commit since intake,
     # and an uncommitted change.
     mkdir -p "$d/repo/src"; printf 'impl_secret() { echo IMPL-SECRET-COMMITTED; }\n' > "$d/repo/src/impl.sh"

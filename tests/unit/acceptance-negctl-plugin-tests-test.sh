@@ -20,6 +20,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 # _design_at <records-file> <records> — design's records, by design's own reply
 # path (#2678), written afresh at <records-file> (beside the repo, never in it).
 # shellcheck source=../lib/design-records-fixture.sh
@@ -36,6 +38,7 @@ GIT="$(command -v git)"
 
 # ── P1: plugin tests + tests/unit only → skip ─────────────────────────────────
 REPO_P1="$(setup_git_temp_repo negctl-plugin-tests-p1)"
+zb_fixture_repo_tests "$REPO_P1"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_P1"
     "$GIT" checkout -q -b feature
@@ -54,6 +57,7 @@ assert_eq "[SPEC-1] P1: the skip is not a failure (rc=0)" "0" "$RC_P1"
 
 # ── P2: the same plus the plugin's own code → no skip ─────────────────────────
 REPO_P2="$(setup_git_temp_repo negctl-plugin-tests-p2)"
+zb_fixture_repo_tests "$REPO_P2"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_P2"
     "$GIT" checkout -q -b feature

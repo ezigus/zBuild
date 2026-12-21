@@ -104,7 +104,7 @@ the bounded FIFO pool. Two pool/stability changes accompanied the flip:
 - **`wait -n` pool reaping.** The pool previously drained the *oldest* slot (a bash-3.2-era
   choice). The integration tier has a long-pole test (`core-pipeline-runner-test.sh` ≈ 193 s),
   and draining-oldest let it head-of-line-block the whole pool — capping the speedup at ~1.85×.
-  The pool now reaps *any* finished slot via `wait -n` (bash 4.3+; this repo floors at bash 5),
+  The pool now reaps *any* finished slot via `wait -n` (bash 4.3+; this repo floors at bash 5.3),
   with a drain-oldest fallback. Aggregation still reads results by submission slot, so output
   ordering is unchanged.
 

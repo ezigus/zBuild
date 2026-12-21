@@ -19,8 +19,8 @@ if ! zb_required_software_check; then
     echo "Install the software above and re-run ./install.sh" >&2
     exit 1
 fi
-# The rest needs Bash 5, which the check found on PATH.
-(( BASH_VERSINFO[0] >= 5 )) || exec bash "$SCRIPT_DIR/install.sh" "$@"
+# The rest needs Bash 5.3, which the check found on PATH.
+zb_bash_floor_ok "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}" || exec bash "$SCRIPT_DIR/install.sh" "$@"
 # shellcheck source=scripts/lib/helpers.sh
 source "$SCRIPT_DIR/scripts/lib/helpers.sh"
 

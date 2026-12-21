@@ -12,6 +12,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 
 print_test_header "self-host contract-lib redirect (#963)"
 setup_test_env "self-host-contract-redirect"
@@ -46,6 +48,7 @@ fi
 # repo whose `main` lacks impl and whose feature HEAD adds impl + load-bearing test
 _build_repo() {
     local repo; repo="$(setup_git_temp_repo "$1")"
+    zb_fixture_repo_tests "$repo"   # its test commands (ADR-078 §5)
     (
         cd "$repo"
         "$GIT" checkout -q -b feature

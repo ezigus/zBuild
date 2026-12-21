@@ -12,21 +12,21 @@
 # 124 when ITS timer fires (137 if its -k kill-after lands); 143 is 128+15 —
 # "a SIGTERM killed it", from anyone. So only the timer's own codes mean timeout.
 #
-# S1 [change] a [change] SPEC whose baseline run dies on SIGTERM (no verdict
-#             printed) is `NEGCTL FAIL <spec> killed_by_signal`, not a timeout
+# A SPEC's result is its tests' result lines (ADR-078 §5): a file that dies on a
+# signal is its runner's to report — failed, or not-built for what it never
+# reached — and only a run of the files stopped before its end is not measured.
+#
+# S1 [change] a SPEC whose file dies on SIGTERM at the merge-base, and passes
+#             on the new code, is a control — never a timeout
 # S2 [change] a SPEC that printed its ✗ before the file died keeps that evidence:
 #             the control holds (NEGCTL PASS)
 # S3 [change] a SPEC whose file dies on a signal on both the old and new code
-#             is killed_by_signal too — not a timeout
-# S4 [guard]  a run the timer really stops is still `NEGCTL ERROR timeout:`
-# S5 [change] the gate classes killed_by_signal as recoverable, and its reason
-#             names the cause and the fix
-# S6 [change] (review #2220) a SIGKILL the timer did not send (rc=137 with no
-#             kill-after in use) is infrastructure — usually the OOM killer — so
-#             it reads `NEGCTL ERROR sigkill:<spec>`, never "signal a child"
+#             does not pass on the new code — never a timeout
+# S4 [guard]  a run the timer really stops is `NEGCTL ERROR interrupted:`
+# (S5, S6 and S8 — the killed_by_signal and sigkill classes — went with reading
+#  a file's exit code: ADR-078 §5. A run killed from outside is interrupted:
+#  acceptance-negctl-signals-test.sh NC-O.)
 # (S7, the design-gate [guard] pre-check's label, went with [guard] — #2304.)
-# S8 [change] the gate emits acceptance.gate.negctl_sigkill for a sigkill line and
-#             enriches it with the SPEC's design text, as it does for a timeout
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -36,6 +36,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 # _design <repo> <records> — design's records for the run on <repo>, by design's
 # own reply path (#2678), kept beside the repo (never in its working tree).
 # shellcheck source=../lib/design-records-fixture.sh
@@ -57,6 +59,7 @@ unset ZBUILD_ISSUE 2>/dev/null || true
 
 GIT="$(command -v git)"
 REPO="$(setup_git_temp_repo negctl-signal-repo)"   # main @ seed = baseline
+zb_fixture_repo_tests "$REPO"   # its test commands (ADR-078 §5)
 
 (
     cd "$REPO" || exit 1
@@ -83,13 +86,13 @@ if [[ -f "$impl" ]]; then echo "  ✓ [DSSPEC-2] handler installed"; else echo "
 kill -TERM "$$"
 [[ -f "$impl" ]]
 EOF
-    # S3: a file that kills itself on both sides.
+    # S3: a file that kills itself on both sides (no handler stops a KILL).
     cat > tests/s3-test.sh <<'EOF'
 #!/usr/bin/env bash
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 # shellcheck disable=SC1090
 [[ -f "$impl" ]] && source "$impl"
-kill -TERM "$$"
+kill -KILL "$$"
 echo "  ✓ [DSSPEC-3] still fine"
 EOF
     chmod +x tests/*.sh impl.sh
@@ -100,13 +103,13 @@ _design_at "$DM" $'DSSPEC: proposed — survives a TERM\ntype: spec\ntag: code\n
 
 print_test_section "S1–S3: a file that dies on a signal"
 OUT="$(ZBUILD_NEGCTL_TIMEOUT=60 acceptance_negctl_check "$DM" "$REPO" 2>/dev/null || true)"
-assert_eq "[S1] no verdict before the signal → killed_by_signal" \
-    "NEGCTL FAIL DSSPEC-1 killed_by_signal" "$(grep 'SPEC-1' <<< "$OUT" || true)"
+assert_eq "[S1] a file that died on a signal at the merge-base, and passes now → a control" \
+    "NEGCTL PASS DSSPEC-1" "$(grep 'SPEC-1' <<< "$OUT" || true)"
 assert_eq "[S2] a ✗ printed before the signal is still evidence → the control holds" \
     "NEGCTL PASS DSSPEC-2" "$(grep 'SPEC-2' <<< "$OUT" || true)"
-assert_eq "[S3] a file that dies on a signal on both sides → killed_by_signal" \
-    "NEGCTL FAIL DSSPEC-3 killed_by_signal" "$(grep 'SPEC-3' <<< "$OUT" || true)"
-if grep -q 'timeout' <<< "$OUT"; then
+assert_eq "[S3] a file that dies on a signal on both sides does not pass on the new code" \
+    "NEGCTL FAIL DSSPEC-3 not_passing_at_head" "$(grep 'SPEC-3' <<< "$OUT" || true)"
+if grep -q 'timeout\|interrupted' <<< "$OUT"; then
     assert_fail "[S1] nothing here is reported as a timeout" "$(grep timeout <<< "$OUT")"
 else
     assert_pass "[S1] nothing here is reported as a timeout"
@@ -115,69 +118,17 @@ fi
 print_test_section "S4: the timer's own stop is still a timeout"
 if command -v gtimeout >/dev/null 2>&1 || command -v timeout >/dev/null 2>&1; then
     REPO4="$(setup_git_temp_repo negctl-signal-repo4)"
+    zb_fixture_repo_tests "$REPO4"   # its test commands (ADR-078 §5)
     ( cd "$REPO4" || exit 1; "$GIT" checkout -q -b feature; mkdir -p tests
       printf '#!/usr/bin/env bash\nmy_feature() { return 0; }\n' > impl.sh
       printf '#!/usr/bin/env bash\n# [DSSPEC-1] slow\nsleep 30\n' > tests/slow-test.sh
       chmod +x tests/slow-test.sh impl.sh; "$GIT" add -A; "$GIT" commit -q -m slow )
     _design "$REPO4" $'DSSPEC: proposed — slow\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: slow\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
     OUT4="$(ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_NEGCTL_KILL_GRACE=1 acceptance_negctl_check "$TEST_TEMP_DIR/designs/${REPO4##*/}/design-output.json" "$REPO4" 2>/dev/null || true)"
-    assert_eq "[S4] a run the timer stops → NEGCTL ERROR timeout:DSSPEC-1" \
-        "NEGCTL ERROR timeout:DSSPEC-1" "$(grep 'SPEC-1' <<< "$OUT4" || true)"
+    assert_eq "[S4] a run the timer stops → NEGCTL ERROR interrupted:DSSPEC-1" \
+        "NEGCTL ERROR interrupted:DSSPEC-1" "$(grep 'SPEC-1' <<< "$OUT4" || true)"
 else
     assert_pass "[S4] skipped — no timeout binary"
-fi
-
-print_test_section "S6: an outside SIGKILL is infrastructure"
-REPO6="$(setup_git_temp_repo negctl-signal-repo6)"
-( cd "$REPO6" || exit 1; "$GIT" checkout -q -b feature; mkdir -p tests
-  printf '#!/usr/bin/env bash\nmy_feature() { return 0; }\n' > impl.sh
-  cat > tests/k-test.sh <<'EOF2'
-#!/usr/bin/env bash
-impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
-[[ -f "$impl" ]] || kill -KILL "$$"
-echo "  ✓ [DSSPEC-1] survives"
-EOF2
-  chmod +x tests/k-test.sh impl.sh; "$GIT" add -A; "$GIT" commit -q -m k )
-_design "$REPO6" $'DSSPEC: proposed — survives\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: survives\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
-OUT6="$(_ACCEPTANCE_TIMEOUT_KILL_OK=no ZBUILD_NEGCTL_TIMEOUT=60 acceptance_negctl_check "$TEST_TEMP_DIR/designs/${REPO6##*/}/design-output.json" "$REPO6" 2>/dev/null || true)"
-assert_eq "[S6] rc=137 with no kill-after → NEGCTL ERROR sigkill:DSSPEC-1 (infra)" \
-    "NEGCTL ERROR sigkill:DSSPEC-1" "$(grep 'SPEC-1' <<< "$OUT6" || true)"
-
-print_test_section "S8: the gate reports a sigkill like a timeout"
-_st8="$REPO6/.zbuild-state"; mkdir -p "$_st8/artifacts" "$_st8/events"
-cp "$TEST_TEMP_DIR/designs/${REPO6##*/}/design-output.json" "$_st8/artifacts/design-output.json"
-zb_test_stage_index "$_st8/stage-inputs.json" "$_st8/artifacts"
-: > "$_st8/events/events.jsonl"
-( cd "$REPO6" || exit 1
-  export ZBUILD_EVENTS_DIR="$_st8/events" ZBUILD_EVENTS_JSONL="$_st8/events/events.jsonl"
-  export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
-  export ZBUILD_STAGE_INPUTS="$_st8/stage-inputs.json" _ACCEPTANCE_TIMEOUT_KILL_OK=no ZBUILD_NEGCTL_TIMEOUT=60
-  unset _ZBUILD_ACCEPTANCE_GATE_LOADED
-  source "$REPO_ROOT/plugins/tool/test/plugin.sh" \
-      && acceptance_gate_run "acceptance-gate" "$_st8/pipeline-state.json" ) >/dev/null 2>&1 || true
-assert_contains "[S8] the negctl_sigkill event is emitted" \
-    "$(cat "$_st8/events/events.jsonl" 2>/dev/null)" "acceptance.gate.negctl_sigkill"
-_sum8="$(cat "$_st8/artifacts/acceptance-summary.txt" 2>/dev/null)"
-assert_contains "[S8] the summary carries the sigkill line" "$_sum8" "NEGCTL ERROR sigkill:DSSPEC-1"
-assert_contains "[S8] ...enriched with the SPEC's design text" "$_sum8" "design : survives"
-
-print_test_section "S5: the gate's class and wording"
-# shellcheck source=../../scripts/lib/acceptance-disposition.sh
-source "$REPO_ROOT/scripts/lib/acceptance-disposition.sh"
-assert_eq "[S5] killed_by_signal is recoverable (the test's author can fix it)" \
-    "recoverable" "$(_ag_failure_class_disposition killed_by_signal)"
-assert_contains "[S5] the gate declares the class" \
-    "$(cat "$REPO_ROOT/config/stages/test.yaml")" "- killed_by_signal"
-# The real plugin, sourced in a subshell — no extraction by line pattern (review #2220).
-_reason="$( source "$REPO_ROOT/plugins/tool/test/plugin.sh" >/dev/null 2>&1
-            _ag_build_reason "killed_by_signal:SPEC-8" "killed_by_signal:SPEC-9" 2>/dev/null )"
-assert_contains "[S5] the reason names the SPECs" "$_reason" "SPEC-8/SPEC-9"
-assert_contains "[S5] ...says the file died on a signal, not a timeout" "$_reason" "died on a signal"
-assert_contains "[S5] ...and names the usual cause" "$_reason" 'its own process'
-if grep -q '^infra' <<< "${_reason#*— }"; then
-    assert_fail "[S5] it is not listed as infra" "$_reason"
-else
-    assert_pass "[S5] it is not listed as infra"
 fi
 
 cleanup_test_env

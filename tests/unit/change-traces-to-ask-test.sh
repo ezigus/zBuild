@@ -45,6 +45,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 print_test_header "everything a stage adds traces to an ask (#2575)"
@@ -120,7 +122,9 @@ _run() {
     ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
         && printf 'scripts/lib/a.sh\n' > config/shape-change-paths.txt \
         && { [[ -z "$SEED_HOOK" ]] || "$SEED_HOOK"; } \
-        && git add -A && git commit -q -m seed && git checkout -q -b work ) >/dev/null 2>&1
+        && git add -A && git commit -q -m seed ) >/dev/null 2>&1
+    zb_fixture_repo_tests "$R"   # its test commands (ADR-078 §5), on main
+    git -C "$R" checkout -q -b work
     printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
     zb_test_design "$A" $'DSEMPT: proposed — an empty input returns rc 1\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: it is given an empty input\nparts: Then: it returns rc 1'"$STEPS"$'\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
     _again

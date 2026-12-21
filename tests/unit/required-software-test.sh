@@ -8,6 +8,7 @@
 #   R3  install.sh checks from the same list
 #   R4  no run-time branch carries on without a listed program
 #   R5  CI's macOS setup installs from the same list
+#   R6  bash counts as installed only at 5.3 or later, in this shell or on PATH
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -193,6 +194,24 @@ while IFS= read -r _l; do
     [[ "$_l" == *"brew install"* ]] && _brew+="$_l"$'\n'
 done <<< "$_steps"
 assert_eq "[R5] ...and names no program of its own to brew install" "" "$_brew"
+
+# ─── R6 ──────────────────────────────────────────────────────────────────────
+print_test_section "R6: bash at 5.3 or later"
+# A shell older than the floor asks the bash on PATH: here one that answers as
+# Bash 5.2 does, for any version it is asked.
+_fb="$TEST_TEMP_DIR/bash52"; mkdir -p "$_fb"
+cat > "$_fb/bash" <<'EOF'
+#!/bin/sh
+s=$(printf '%s' "$2" | sed -e 's/\${BASH_VERSINFO\[0\]}/5/g' -e 's/\${BASH_VERSINFO\[1\]}/2/g')
+exec /bin/sh -c "$s"
+EOF
+chmod +x "$_fb/bash"
+if /bin/bash -c '(( BASH_VERSINFO[0] > 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] >= 3) ))'; then
+    assert_pass "[R6] (this host's /bin/bash meets the floor itself: the PATH case runs on macOS)"
+else
+    _miss="$(env -i PATH="$_fb:/usr/bin:/bin" /bin/bash -c 'source "$1"; zb_required_software_missing; printf "%s" "$_ZB_REQSW_MISSING"' _ "$REPO_ROOT/scripts/lib/required-software.sh")"
+    assert_contains "[R6] a Bash 5.2 on PATH, under an older shell, is named missing" "$_miss" "$(_line_of bash)"
+fi
 
 cleanup_test_env
 print_test_results

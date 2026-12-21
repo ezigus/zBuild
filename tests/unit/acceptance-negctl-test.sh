@@ -12,6 +12,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 # _design_at <records-file> <records> — design's records, by design's own reply
 # path (#2678), written afresh at <records-file> (beside the repo, never in it).
 # shellcheck source=../lib/design-records-fixture.sh
@@ -26,6 +28,7 @@ setup_test_env "acceptance-negctl"
 
 GIT="$(command -v git)"
 REPO="$(setup_git_temp_repo negctl-repo)"   # main @ seed (baseline state)
+zb_fixture_repo_tests "$REPO"   # its test commands (ADR-078 §5)
 
 # ── Build the feature HEAD: impl + 4 tagged tests ─────────────────────────────
 (
@@ -95,6 +98,7 @@ assert_eq "overall rc=1 (≥1 spec failed the control)" "1" "$RC"
 
 # ── NC-E: no_impl_delta when merge-base == HEAD (commit on main, no branch) ────
 REPO2="$(setup_git_temp_repo negctl-repo2)"
+zb_fixture_repo_tests "$REPO2"   # its test commands (ADR-078 §5)
 (
     cd "$REPO2"
     mkdir -p tests
@@ -112,10 +116,12 @@ assert_eq "[SPEC-2] NC-E: skip is not a failure (rc=0)" "0" "$RC2"
 # requirement is not run at all: tests/unit/acceptance-negctl-status-test.sh.
 
 # ── NC-G: a test that outlives ZBUILD_NEGCTL_TIMEOUT → INFRA, not a violation ──
-# (ADR-069 #1188) A timeout on either run must classify as negctl_error:timeout,
-# NEVER as not_passing_at_head — and it must not spuriously satisfy the control.
+# (ADR-069 #1188) A timeout on either run is a run stopped before its end:
+# interrupted (ADR-078 §5), NEVER not_passing_at_head — and it must not
+# spuriously satisfy the control.
 if command -v timeout >/dev/null 2>&1; then
     REPO4="$(setup_git_temp_repo negctl-repo4)"
+    zb_fixture_repo_tests "$REPO4"   # its test commands (ADR-078 §5)
     (
         cd "$REPO4"
         "$GIT" checkout -q -b feature
@@ -131,8 +137,8 @@ if command -v timeout >/dev/null 2>&1; then
     set +e
     OUT4="$(ZBUILD_NEGCTL_TIMEOUT=1 acceptance_negctl_check "$DM4" "$REPO4")"; RC4=$?
     set -e
-    assert_eq "NC-G: timeout → NEGCTL ERROR timeout:DSSPEC-1 (infra, not not_passing_at_head)" \
-        "NEGCTL ERROR timeout:DSSPEC-1" "$(grep 'SPEC-1' <<<"$OUT4")"
+    assert_eq "NC-G: timeout → NEGCTL ERROR interrupted:DSSPEC-1 (infra, not not_passing_at_head)" \
+        "NEGCTL ERROR interrupted:DSSPEC-1" "$(grep 'SPEC-1' <<<"$OUT4")"
     assert_eq "NC-G: timeout is not classified not_passing_at_head" \
         "" "$(grep 'not_passing_at_head' <<<"$OUT4")"
     assert_eq "NC-G: timeout yields overall rc=1 (gate records it)" "1" "$RC4"
@@ -143,18 +149,19 @@ if command -v timeout >/dev/null 2>&1; then
     ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_NEGCTL_ARTIFACT_DIR="$LOGDIR" \
         acceptance_negctl_check "$DM4" "$REPO4" >/dev/null 2>&1
     set -e
-    [[ -f "$LOGDIR/negctl/negctl-DSSPEC-1.log" ]] \
-        && assert_pass "NC-H: negctl-DSSPEC-1.log artifact written for diagnosis" \
-        || assert_fail "NC-H: expected negctl-DSSPEC-1.log artifact" "missing"
+    [[ -f "$LOGDIR/negctl/negctl-base.log" && -f "$LOGDIR/negctl/negctl-head.log" ]] \
+        && assert_pass "NC-H: negctl-base.log and negctl-head.log written for diagnosis" \
+        || assert_fail "NC-H: expected negctl-base.log and negctl-head.log" "missing"
 else
     assert_pass "NC-G: skipped (no 'timeout' binary available)"
 fi
 
-# ── NC-I: ZBUILD_ACCEPTANCE_RUN_CMD seam — non-bash runner (python3) ──────────
+# ── NC-I: a non-bash runner (python3) — the repository's run_some (ADR-078 §5) ─
 # [SPEC-1] load-bearing python3 spec → NEGCTL PASS with python3 runner
 # [SPEC-2] tautological python3 spec → NEGCTL FAIL tautology (not not_passing_at_head)
 if command -v python3 >/dev/null 2>&1; then
     REPO5="$(setup_git_temp_repo negctl-repo5)"
+    zb_fixture_repo_tests "$REPO5"   # its test commands (ADR-078 §5)
     (
         cd "$REPO5"
         "$GIT" checkout -q -b feature
@@ -189,7 +196,7 @@ PYEOF
     _design_at "$DM5" $'DSSPEC: proposed — load-bearing python spec\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: load-bearing python spec\n\nDSSPEC: proposed — tautological python spec\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: tautological python spec\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 
     set +e
-    OUT5="$(ZBUILD_ACCEPTANCE_RUN_CMD='python3 {files}' acceptance_negctl_check "$DM5" "$REPO5")"
+    OUT5="$(acceptance_negctl_check "$DM5" "$REPO5")"
     RC5=$?
     set -e
 
@@ -202,29 +209,16 @@ else
     assert_pass "[SPEC-2] skipped — python3 not available in this environment"
 fi
 
-# ── NC-J: _acceptance_build_run_cmd unit-level tests ──────────────────────────
-# [SPEC-3] no {files} token in template → returns 1 (misconfiguration guard)
-set +e
-_acceptance_build_run_cmd "bash" "/tmp/test.sh" >/dev/null 2>&1
-_rc_nofiles=$?
-set -e
-assert_eq "[SPEC-3] _acceptance_build_run_cmd with no {files} token → returns 1" \
-    "1" "$_rc_nofiles"
-
-# [SPEC-4] bash {files} template → produces correct NUL-separated runner tokens
-_cmd_out=()
-while IFS= read -r -d '' _tok; do _cmd_out+=("$_tok"); done \
-    < <(_acceptance_build_run_cmd "bash {files}" "/tmp/test.sh")
-assert_eq "[SPEC-4] _acceptance_build_run_cmd: first token is interpreter" \
-    "bash" "${_cmd_out[0]:-}"
-assert_eq "[SPEC-4] _acceptance_build_run_cmd: second token is testfile path" \
-    "/tmp/test.sh" "${_cmd_out[1]:-}"
+# (NC-J — a runner template's {files} — went with the template: the
+#  repository's run_some takes its files as words, never shell text, RT3 in
+#  tests/unit/repo-tests-config-test.sh, ADR-078 §1.)
 
 # ── NC-K: [SPEC-1][SPEC-2] test-only diff → NEGCTL SKIP no_prod_delta ────────────
 # The feature branch adds only a file under tests/ (no production code). At
 # baseline (before the fix), negctl would spin up a worktree and emit
 # NEGCTL FAIL tautology; with the fix it emits NEGCTL SKIP no_prod_delta, rc=0.
 REPO_K="$(setup_git_temp_repo negctl-repo-k)"
+zb_fixture_repo_tests "$REPO_K"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_K"
     "$GIT" checkout -q -b feature
@@ -247,6 +241,7 @@ assert_eq "[SPEC-3] test-only diff skip yields rc=0" "0" "$RC_K"
 
 # ── NC-K2: [SPEC-3] multi-SPEC test-only diff → one SKIP line per declared SPEC ──
 REPO_K2="$(setup_git_temp_repo negctl-repo-k2)"
+zb_fixture_repo_tests "$REPO_K2"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_K2"
     "$GIT" checkout -q -b feature
@@ -283,6 +278,7 @@ assert_eq "[SPEC-3] NC-K2: rc=0 (no_prod_delta is not a failure)" "0" "$RC_K2"
 # never having run. With no design.md the roster is unavailable, so the
 # pre-#1715 bare line is the required fallback, not zero lines.
 REPO_K3="$(setup_git_temp_repo negctl-repo-k3)"
+zb_fixture_repo_tests "$REPO_K3"   # its test commands (ADR-078 §5)
 set +e
 OUT_K3="$(acceptance_negctl_check "$REPO_K3/nonexistent-design.md" "$REPO_K3")"; RC_K3=$?
 set -e
@@ -293,6 +289,7 @@ assert_eq "[SPEC-2] NC-K3: fallback is not a failure (rc=0)" "0" "$RC_K3"
 # ── NC-L: [SPEC-3] mixed diff (test + prod file) → full negctl runs, no skip ─────
 # When at least one changed path is outside tests/, no_prod_delta must NOT fire.
 REPO_L="$(setup_git_temp_repo negctl-repo-l)"
+zb_fixture_repo_tests "$REPO_L"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_L"
     "$GIT" checkout -q -b feature
@@ -324,6 +321,7 @@ assert_eq "[SPEC-3] mixed diff runs full negctl → NEGCTL PASS DSSPEC-1" \
 # tag is in a load-bearing file; SPEC-2's only in a tautological one. SPEC-2
 # must NOT be able to "ride" SPEC-1's passing control.
 REPO_M="$(setup_git_temp_repo negctl-repo-m)"
+zb_fixture_repo_tests "$REPO_M"   # its test commands (ADR-078 §5)
 (
     cd "$REPO_M"
     "$GIT" checkout -q -b feature
@@ -365,25 +363,30 @@ assert_eq "[SPEC-2] NC-M: the tautological file holding SPEC-2's tag → NEGCTL 
 assert_eq "[SPEC-2] NC-M: SPEC-2 does not emit PASS via a sibling's file" \
     "0" "$(grep -c 'NEGCTL PASS DSSPEC-2' <<<"$OUT_M" || true)"
 
-# ── NC-N: #1567 — _negctl_run scrubs inherited ZBUILD_STAGE_IO_* render steering ─
+# ── NC-N: #1567 — the run scrubs inherited ZBUILD_STAGE_IO_* render steering ─
 # The pipeline sets ZBUILD_STAGE_IO_SEQ_LABEL ("5.1.1") / ZBUILD_STAGE_IO_PERSONA
 # on the acceptance-gate stage. If they leak into the sandbox, a bound TESTFILE
 # that asserts a fresh banner (seq=1) fails at HEAD for the wrong reason —
 # a false not_passing_at_head. The probe passes (rc 0) only when the sandbox
 # has scrubbed the whole family; if the scrub regressed, rc becomes 1 here.
-probe_n="$TEST_TEMP_DIR/sio-scrub-probe-test.sh"
+REPO_N="$(setup_git_temp_repo negctl-repo-n)"
+zb_fixture_repo_tests "$REPO_N"   # its test commands (ADR-078 §5)
+mkdir -p "$REPO_N/tests"; probe_n="$REPO_N/tests/sio-scrub-probe-test.sh"
 cat > "$probe_n" <<'PROBE'
 #!/usr/bin/env bash
+# [DSSPEC-1] no ZBUILD_STAGE_IO_* reaches the test
 leaked=0
 for _v in "${!ZBUILD_STAGE_IO_@}"; do leaked=1; done
 [[ "$leaked" -eq 0 ]]
 PROBE
 chmod +x "$probe_n"
 export ZBUILD_STAGE_IO_SEQ_LABEL="5.1.1" ZBUILD_STAGE_IO_PERSONA="product-owner" ZBUILD_STAGE_IO_FD=3
-RC_N=0; _negctl_run "$probe_n" "$TEST_TEMP_DIR" || RC_N=$?
+zb_repo_tests_load "$REPO_N"
+acceptance_spec_run "$REPO_N" "$TEST_TEMP_DIR/nc-n.lines" "" 60 tests/sio-scrub-probe-test.sh || true
 unset ZBUILD_STAGE_IO_SEQ_LABEL ZBUILD_STAGE_IO_PERSONA ZBUILD_STAGE_IO_FD
-assert_eq "NC-N: _negctl_run scrubs inherited ZBUILD_STAGE_IO_* (probe sees none → rc 0)" \
-    "0" "$RC_N"
+acceptance_spec_result_v RES_N "$TEST_TEMP_DIR/nc-n.lines" DSSPEC-1
+assert_eq "NC-N: the run scrubs inherited ZBUILD_STAGE_IO_* (probe sees none → passed)" \
+    "passed" "$RES_N"
 
 # (NC-O … NC-V — the exit codes and signals a TESTFILE can end with — are in
 #  acceptance-negctl-signals-test.sh, split to keep each file under 500 lines, ADR-065.)

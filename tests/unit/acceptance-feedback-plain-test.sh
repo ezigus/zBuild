@@ -28,8 +28,8 @@ source "$REPO_ROOT/plugins/tool/test/plugin.sh" >/dev/null 2>&1
 
 _all="$(_ag_build_reason tautology:SPEC-1 not_passing_at_head:SPEC-2 untagged_spec:SPEC-3 \
     no_testfile:SPEC-4 no_testfiles:lib/a.sh inert_wiring:config/x.json wiring_not_on_path:lib/b.sh \
-    unclaimed_code:scripts/x.sh unreached_at_base:SPEC-7 unreached_at_head:SPEC-8 \
-    killed_by_signal:SPEC-11 \
+    unclaimed_code:scripts/x.sh no_result_at_base:untested:SPEC-7 no_result_at_head:skipped:SPEC-8 \
+    negctl_error:interrupted:SPEC-11 \
     malformed_acceptance_block negctl_error:SPEC-12 reachability_error:lib/c.sh 2>/dev/null)"
 
 # TESTFILE as a word is jargon; the key `TESTFILES:` the model writes is not.
@@ -66,8 +66,8 @@ printf 'assert "%s lint"\n' "$(acceptance_spec_tag DSLINT-1)" > "$_f5_repo/tests
 export ZBUILD_REPO_ROOT="$_f5_repo"
 printf 'file 210229 /tmp/zbuild-test-stage.X/tests/unit/x-test.sh\n' > "$TEST_TEMP_DIR/timing.log"
 export ZBUILD_NEGCTL_TIMING_LOG="$TEST_TEMP_DIR/timing.log" ZBUILD_NEGCTL_TIMEOUT=60
-_slow="$(_ag_build_reason negctl_error:timeout:DSLINT-1 reachability_error:timeout:lib/c.sh 2>/dev/null)"
-for _w in "problem in the pipeline" "timeout:"; do
+_slow="$(_ag_build_reason negctl_error:interrupted:DSLINT-1 reachability_error:interrupted:lib/c.sh 2>/dev/null)"
+for _w in "problem in the pipeline" "interrupted:" "timeout:"; do
     if grep -qF -- "$_w" <<< "$_slow"; then
         assert_fail "[F5] a timeout of the change's own test file does not say '$_w'" "in: ${_slow:0:300}"
     else

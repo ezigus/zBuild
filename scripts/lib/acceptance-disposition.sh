@@ -22,9 +22,8 @@ _ag_failure_class_disposition() {
         # untested_change (ADR-069, 2026-10-11): a test is added for the file.
         # unasked_change (#2575): build takes it out, or says not mine.
         untagged_spec|tautology|inert_wiring|no_testfile|no_testfiles|\
-        not_passing_at_head|wiring_not_on_path|unreached_at_base|\
-        unreached_at_head|killed_by_signal|unclaimed_code|untested_change|\
-        unasked_change)
+        not_passing_at_head|wiring_not_on_path|no_result_at_base|\
+        no_result_at_head|no_result_put_back|unclaimed_code|untested_change|unasked_change)
             printf 'recoverable' ;;
         # Infrastructure: a flaky sandbox must never hard-fail the pipeline.
         negctl_error|reachability_error)
@@ -37,7 +36,8 @@ _ag_failure_class_disposition() {
         # The gate could not do its work (#1752): its code did not load, or
         # its check reported on none of the SPECs. Nothing was checked, so no
         # iteration can be graded — halt and say why, never pass.
-        gate_load_failed|nothing_checked)
+        # ADR-078 §5: commands or a result it cannot use checked nothing.
+        gate_load_failed|nothing_checked|results_unusable|test_commands_unusable)
             printf 'terminal' ;;
         *)  : ;;
     esac

@@ -6,9 +6,10 @@
 #   - Create a detached git worktree at the merge-base.
 #   - Overlay ALL files changed between merge-base and HEAD from HEAD, EXCEPT
 #     the WIRING target (which stays at merge-base).
-#   - Run the test files (found by their SPEC tags, #2508).
-#   - If ≥1 test flips pass→fail (rc_reverted!=0, rc_head==0), the wiring is
-#     load-bearing: REACHABILITY PASS <target>.
+#   - Run the test files (found by their SPEC tags, #2508) with the
+#     repository's run_some, then its results (ADR-078 §5).
+#   - If ≥1 SPEC's result flips passed→failed, the wiring is load-bearing:
+#     REACHABILITY PASS <target>.
 #   - If no test flips: REACHABILITY FAIL inert_wiring <target> — gate hard-fails.
 #
 # Then every other changed code file (ADR-069, 2026-10-11), listed by git, is
@@ -31,8 +32,8 @@ _ACCEPTANCE_REACHABILITY_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; p
 source "$_ACCEPTANCE_REACHABILITY_DIR/acceptance-block.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-block.sh"
 # shellcheck source=env-scrub.sh
 source "$_ACCEPTANCE_REACHABILITY_DIR/env-scrub.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" env-scrub.sh"
-# #2109: the per-[SPEC-n] log scan is negctl's (#1969); one rule, two callers.
-if ! declare -F _negctl_spec_log_check >/dev/null 2>&1; then
+# The production-path rule is negctl's (acceptance-negctl-paths.sh).
+if ! declare -F acceptance_negctl_check >/dev/null 2>&1; then
     # shellcheck source=acceptance-negctl.sh
     source "$_ACCEPTANCE_REACHABILITY_DIR/acceptance-negctl.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-negctl.sh"
 fi
@@ -52,55 +53,6 @@ if ! declare -F zbuild_engine_tmpdir >/dev/null 2>&1; then
     source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/helpers.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" helpers.sh"
 fi
 
-
-# A timeout leaves the run's true pass/fail unknown → INFRASTRUCTURE, never a
-# flip (ADR-069 #1188): `timeout` exits 124 (TERM sent), 143 (child died of it),
-# 137 when a -k kill-after SIGKILL lands or an external OOM kill (128+9).
-_reachability_is_timeout_rc() { [[ "$1" -eq 124 || "$1" -eq 137 || "$1" -eq 143 ]]; }
-# #2109: 126/127 = the runner could not execute the file at all — pass/fail
-# unknown (negctl has classified this as infrastructure since #1670).
-_reachability_is_harness_rc() { [[ "$1" -eq 126 || "$1" -eq 127 ]]; }
-
-# _reachability_run <testfile_abs> <cwd> [logfile]  → returns the test's rc.
-# When <logfile> is given the combined output is appended for diagnosability.
-_reachability_run() {
-    local testfile="$1" cwd="$2" logfile="${3:-}"
-    local timeout_s="${ZBUILD_NEGCTL_TIMEOUT:-60}"
-    # #2110: raise to the file's measured time; the HEAD run is memoised across
-    # WIRING targets (the reverted runs differ per target and are not).
-    timeout_s="$(_acceptance_file_timeout "${testfile#"$cwd"/}" "$timeout_s")"
-    local template="${ZBUILD_ACCEPTANCE_RUN_CMD:-}"
-    [[ -z "$template" || "$template" != *'{files}'* ]] && template="bash {files}"
-    local -a runner=()
-    while IFS= read -r -d '' _tok; do runner+=("$_tok"); done \
-        < <(_acceptance_build_run_cmd "$template" "$testfile")
-    _acceptance_timeout_prefix "$timeout_s"
-    # #2563 (ADR-059): the run gets its own process group, killed after it
-    # (zb_timeout_run in the _run_once below, which reads this prefix). The
-    # prefix is read unguarded, as before: a timeout helper that did not load
-    # leaves it unset, and under set -u the check stops there — nothing run is
-    # nothing checked (ADR-069, the gate fails closed; a test is never run
-    # unbounded).
-    local -a _acc_run_tout=()
-    if [[ ${#_ACCEPTANCE_TOUT[@]} -gt 0 ]]; then _acc_run_tout=("${_ACCEPTANCE_TOUT[@]}"); fi
-    _acceptance_run_cached "$testfile" "$logfile" _reachability_run_once "$cwd" "${runner[@]}"
-}
-
-# _reachability_run_once <cwd> <runner...> — the un-memoised execution (#2110).
-_reachability_run_once() {
-    local cwd="$1"; shift
-    local -a runner=("$@")
-    (
-        cd "$cwd" || exit 2
-        # #2108 (closes #1782): the same scrub negctl has taken since #1644 —
-        # every ZBUILD_*/_TPL_* name, fd 3, and stdin. A TESTFILE that fails
-        # only because ZBUILD_RUN_ID leaked into it read as rc_head≠0 →
-        # `inert_wiring`; the two gate runners must execute a file in ONE
-        # environment or their verdicts cannot be compared (and, later, shared).
-        _zbuild_make_fresh_shell
-        zb_timeout_run _acc_run_tout "${runner[@]}"
-    )
-}
 
 # _reachability_bound_log <file> [max_bytes] — keep only the last max_bytes.
 _reachability_bound_log() {
@@ -130,7 +82,7 @@ _reachability_code_changed() {
 
 # _reachability_revert_one <target> — put <target> back to the merge-base with
 # every other changed file at HEAD, run the test files, and print one word:
-#   flip | no_testfiles | timeout | harness <tf> | red <tf> | none | worktree_failed
+#   flip | no_testfiles | interrupted | unusable <problem> | red <tf> | none | worktree_failed
 # Reads the caller's repo_root, base_sha, design_md, changed_files[], testfiles[].
 _reachability_revert_one() {
     local target="$1" cf tf
@@ -167,83 +119,55 @@ _reachability_revert_one() {
         chmod +x "$wt_dir/$tf" 2>/dev/null || true
     done
 
-    # Check if any testfile flips pass→fail when the target is at merge-base.
-    # #2109: judged per [SPEC-n] line (the #1969 rule negctl already has),
-    # file rc only where the captures carry no verdict; a file that is red
-    # at HEAD, a run the harness could not execute, and a roster with no
-    # file on disk are each named for what they are.
-    local found_flip=0 saw_timeout=0 saw_harness="" red_at_head="" ran_any=0
-    local logfile=""
+    # Does any SPEC's result flip passed→failed with the target at the
+    # merge-base? Judged per SPEC from the result lines (ADR-078 §5): a file
+    # red at HEAD and a run that gave no usable result are each named for what
+    # they are.
+    local logfile="" lx="$wt_dir.lines" rr=0 rh=0 pr="" ph="" tsec _sid vh vr found_flip=0 red_at_head="" cut=0 passed_at_head=0
+    local -a present=()
     if [[ -n "${ZBUILD_NEGCTL_ARTIFACT_DIR:-}" ]]; then
         # #2611 (ADR-021 §7): in their own folder, which the gate empties first.
         mkdir -p "$ZBUILD_NEGCTL_ARTIFACT_DIR/reachability" 2>/dev/null || true
-        # sanitize the target path into a flat log filename
-        local _safe_target="${target//\//_}"
-        logfile="$ZBUILD_NEGCTL_ARTIFACT_DIR/reachability/reachability-${_safe_target}.log"
+        logfile="$ZBUILD_NEGCTL_ARTIFACT_DIR/reachability/reachability-${target//\//_}.log"
         : > "$logfile" 2>/dev/null || logfile=""
     fi
-    local -a _spec_ids=()
-    local _sid
-    while IFS= read -r _sid; do
-        [[ -n "$_sid" ]] && _spec_ids+=("$_sid")
-    done < <(acceptance_list_spec_ids "$design_md" 2>/dev/null || true)
     for tf in "${testfiles[@]:-}"; do
-        [[ -z "$tf" ]] && continue
-        [[ ! -f "$wt_dir/$tf" ]] && continue
-        ran_any=1
-        local rc_reverted=0 rc_head=0 _cap_rev _cap_head
-        _cap_rev="$(mktemp "$(zbuild_engine_tmpdir)/zb-reach-rev.XXXXXX")" || _cap_rev=""
-        _cap_head="$(mktemp "$(zbuild_engine_tmpdir)/zb-reach-head.XXXXXX")" || _cap_head=""
-        _reachability_run "$wt_dir/$tf" "$wt_dir" "$_cap_rev" || rc_reverted=$?
-        _reachability_run "$repo_root/$tf" "$repo_root" "$_cap_head" || rc_head=$?
-        if [[ -n "$logfile" ]]; then
-            printf '### %s reverted %s\n' "$target" "$tf" >> "$logfile"
-            [[ -n "$_cap_rev" ]] && cat "$_cap_rev" >> "$logfile" 2>/dev/null
-            printf '### %s head %s\n' "$target" "$tf" >> "$logfile"
-            [[ -n "$_cap_head" ]] && cat "$_cap_head" >> "$logfile" 2>/dev/null
-        fi
-        # A timeout on EITHER run leaves the flip verdict unknown → INFRA;
-        # do not treat it as a flip or as an untested file.
-        if _reachability_is_timeout_rc "$rc_reverted" || _reachability_is_timeout_rc "$rc_head"; then
-            rm -f "$_cap_rev" "$_cap_head" 2>/dev/null; saw_timeout=1; continue
-        fi
-        if _reachability_is_harness_rc "$rc_reverted" || _reachability_is_harness_rc "$rc_head"; then
-            rm -f "$_cap_rev" "$_cap_head" 2>/dev/null
-            [[ -z "$saw_harness" ]] && saw_harness="$tf"; continue
-        fi
-        # Per-SPEC evidence: 0 = a ✗ line for the id, 1 = ✓ and no ✗, 2 = none.
-        # A side with no line for the SPEC falls back to the file's rc — the
-        # rule negctl uses (#1969): a file that dies before printing, because
-        # the file it needs was put back, failed.
-        local _any_verdict=0 _lv_h _lv_r _h_ok _r_bad
-        for _sid in ${_spec_ids[@]+"${_spec_ids[@]}"}; do
-            _negctl_spec_log_check "$_cap_head" "$_sid" && _lv_h=0 || _lv_h=$?
-            _negctl_spec_log_check "$_cap_rev" "$_sid" && _lv_r=0 || _lv_r=$?
-            [[ "$_lv_h" -ne 2 || "$_lv_r" -ne 2 ]] && _any_verdict=1
-            [[ "$_lv_h" -eq 2 && "$_lv_r" -eq 2 ]] && continue
-            _h_ok=0; { [[ "$_lv_h" -eq 1 ]] || { [[ "$_lv_h" -eq 2 ]] && [[ "$rc_head" -eq 0 ]]; }; } && _h_ok=1
-            _r_bad=0; { [[ "$_lv_r" -eq 0 ]] || { [[ "$_lv_r" -eq 2 ]] && [[ "$rc_reverted" -ne 0 ]]; }; } && _r_bad=1
-            if [[ "$_h_ok" -eq 1 && "$_r_bad" -eq 1 ]]; then found_flip=1; break; fi
-            [[ "$_lv_h" -eq 0 && -z "$red_at_head" ]] && red_at_head="$tf"
-        done
-        rm -f "$_cap_rev" "$_cap_head" 2>/dev/null
-        [[ "$found_flip" -eq 1 ]] && break
-        # No tagged evidence at all (custom runner, untagged file): file rc.
-        if [[ "$_any_verdict" -eq 0 ]]; then
-            if [[ "$rc_reverted" -ne 0 && "$rc_head" -eq 0 ]]; then found_flip=1; break; fi
-            [[ "$rc_head" -ne 0 && -z "$red_at_head" ]] && red_at_head="$tf"
-        fi
+        [[ -n "$tf" && -f "$wt_dir/$tf" ]] && present+=("$tf")
     done
-    _reachability_bound_log "$logfile"
+    if [[ ${#present[@]} -gt 0 ]]; then
+        mkdir -p "$lx"
+        tsec="$(_acceptance_files_timeout "${ZBUILD_NEGCTL_TIMEOUT:-60}" "${present[@]}")"
+        acceptance_spec_run "$wt_dir" "$lx/rev" "$logfile" "$tsec" "${present[@]}" || rr=$?; pr="$ACC_RUN_PROBLEM"
+        acceptance_spec_run "$repo_root" "$lx/head" "$logfile" "$tsec" "${present[@]}" || rh=$?; ph="$ACC_RUN_PROBLEM"
+        # A stopped run is judged by what its lines say; a SPEC they leave
+        # unmeasured counts as cut off (ADR-078 §5).
+        if [[ "$rr" -ne 1 && "$rh" -ne 1 ]]; then
+            while IFS= read -r _sid; do
+                [[ -n "$_sid" ]] || continue
+                acceptance_spec_result_v vh "$lx/head" "$_sid" "" "$rh"
+                [[ "$vh" == interrupted ]] && { cut=1; continue; }
+                [[ "$vh" == failed && -z "$red_at_head" ]] && red_at_head="$ACC_SPEC_FAIL_FILE"
+                [[ "$vh" == passed ]] || continue
+                passed_at_head=1
+                acceptance_spec_result_v vr "$lx/rev" "$_sid" "" "$rr"
+                [[ "$vr" == interrupted ]] && { cut=1; continue; }
+                [[ "$vr" == failed ]] && { found_flip=1; break; }
+            done < <(acceptance_list_spec_ids "$design_md" 2>/dev/null || true)
+        fi
+        [[ -n "$logfile" ]] && { cat "$lx/rev" "$lx/head" >> "$logfile" 2>/dev/null; _reachability_bound_log "$logfile"; }
+    fi
 
     git -C "$repo_root" worktree remove --force "$wt_dir" >/dev/null 2>&1 || true
-    rm -rf "${wt_dir:?}" 2>/dev/null || true
+    rm -rf "${wt_dir:?}" "${lx:?}" 2>/dev/null || true
 
-    if [[ "$found_flip" -eq 1 ]]; then printf 'flip'
-    elif [[ "$ran_any" -eq 0 ]]; then printf 'no_testfiles'
-    elif [[ "$saw_timeout" -eq 1 ]]; then printf 'timeout'
-    elif [[ -n "$saw_harness" ]]; then printf 'harness %s' "$saw_harness"
+    if [[ ${#present[@]} -eq 0 ]]; then printf 'no_testfiles'
+    elif [[ "$rh" -eq 1 ]]; then printf 'unusable_head %s' "$ph"
+    elif [[ "$rr" -eq 1 ]]; then printf 'unusable %s' "$pr"
+    elif [[ "$found_flip" -eq 1 ]]; then printf 'flip'
     elif [[ -n "$red_at_head" ]]; then printf 'red %s' "$red_at_head"
+    elif [[ "$cut" -eq 1 ]]; then printf 'interrupted'
+    # No test passed on the new code: putting the file back shows nothing.
+    elif [[ "$passed_at_head" -eq 0 ]]; then printf 'no_result'
     else printf 'none'
     fi
 }
@@ -255,8 +179,10 @@ _reachability_print() {
     case "$outcome" in
         flip)            printf 'REACHABILITY PASS %s%s\n' "$pass_prefix" "$f"; return 0 ;;
         no_testfiles)    printf 'REACHABILITY FAIL no_testfiles %s\n' "$f" ;;
-        timeout)         printf 'REACHABILITY ERROR timeout:%s\n' "$f" ;;
-        harness\ *)      printf 'REACHABILITY ERROR harness:%s %s\n' "$f" "${outcome#harness }" ;;
+        interrupted)     printf 'REACHABILITY ERROR interrupted:%s\n' "$f" ;;
+        unusable\ *)     printf 'REACHABILITY ERROR results_unusable putting %s back: %s\n' "$f" "${outcome#unusable }" ;;
+        unusable_head\ *) printf 'REACHABILITY ERROR results_unusable on the new code: %s\n' "${outcome#unusable_head }" ;;
+        no_result)       printf 'REACHABILITY FAIL no_result %s\n' "$f" ;;
         red\ *)          printf 'REACHABILITY FAIL not_passing_at_head %s %s\n' "$f" "${outcome#red }" ;;
         worktree_failed) printf 'REACHABILITY ERROR worktree_failed %s\n' "$f" ;;
         *)               printf 'REACHABILITY FAIL %s %s%s\n' "$fail_word" "$f" "$fail_more" ;;
@@ -281,9 +207,13 @@ _reachability_print() {
 #                                       <file> put back (the step that names it)
 #   REACHABILITY FAIL unasked_change <file>  — the same, and the design (which
 #                                       has steps) names <file> nowhere (#2575)
+#   REACHABILITY FAIL no_result <file> — no test passed on the new code, so
+#                                       putting <file> back could not be checked
 #   REACHABILITY SKIP no_code <file>  — only comments / blank lines changed
-#   REACHABILITY ERROR <detail>       — infrastructure failure (worktree_failed,
-#                                       empty_wiring_targets, timeout:<target>)
+#   REACHABILITY ERROR <detail>       — worktree_failed, empty_wiring_targets,
+#                                       interrupted:<target> (a run stopped
+#                                       before its end), test_commands_unusable
+#                                       <problem>, results_unusable <detail>
 #   REACHABILITY SKIP no_impl_delta   — HEAD == merge-base; nothing to check
 # Returns 0 when every file passes (or exempt/skip), 1 otherwise.
 acceptance_reachability_check() {
@@ -347,7 +277,13 @@ acceptance_reachability_check() {
         return 1
     fi
 
-    # #2110: memoise the HEAD run across targets (see _acceptance_run_cached).
+    # ADR-078 §5: the files run with the repository's own commands.
+    if ! zb_repo_tests_load "$repo_root"; then
+        printf 'REACHABILITY ERROR test_commands_unusable %s\n' "$ZB_RT_PROBLEM"
+        return 1
+    fi
+
+    # #2110: one run on the new code across targets (acceptance_spec_run).
     _acceptance_run_cache_begin
     local _rc_owner="${_ACCEPTANCE_RUN_CACHE_OWNED:-0}"
 

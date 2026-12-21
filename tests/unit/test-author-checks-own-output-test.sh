@@ -57,6 +57,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 print_test_header "test-author checks its own assertions (#2370)"
 setup_test_env "test-author-checks-own-output"
 
@@ -106,6 +108,7 @@ _run() {
     mkdir -p "$A" "$R/tests"
     ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
         && : > tests/acc-test.sh && git add -A && git commit -q -m seed ) >/dev/null 2>&1
+    zb_fixture_repo_tests "$R"   # its test commands (ADR-078 §5)
     printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
     zb_test_design "$A" $'DSEMPT: proposed — an empty input returns rc 1\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: the tool runs with no input\nparts: Then: it returns rc 1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
     export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$d/events.jsonl"

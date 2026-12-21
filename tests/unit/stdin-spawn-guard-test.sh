@@ -21,8 +21,10 @@ _pin() {  # <label> <file> <grep-pattern-that-must-match>
     fi
 }
 _pin "the fresh shell closes stdin" scripts/lib/env-scrub.sh '^[[:space:]]*exec </dev/null'
-_pin "negctl spawns under the fresh shell" scripts/lib/acceptance-negctl.sh '^[[:space:]]*_zbuild_make_fresh_shell'
-_pin "reachability spawns under the fresh shell" scripts/lib/acceptance-reachability.sh '^[[:space:]]*_zbuild_make_fresh_shell'
+# negctl and reachability run their files through acceptance_spec_run (ADR-078 §5).
+_pin "a SPEC run spawns under the fresh shell" scripts/lib/acceptance-run.sh '_zbuild_make_fresh_shell; zb_timeout_run _acc_run_tout bash -c "\$c"'
+_pin "negctl spawns through it" scripts/lib/acceptance-negctl.sh '^[[:space:]]*acceptance_spec_run '
+_pin "reachability spawns through it" scripts/lib/acceptance-reachability.sh '^[[:space:]]*acceptance_spec_run '
 # #2678: test-author's check, as every single model call, goes through the one
 # call take, which closes stdin on each path.
 _pin "test-author's assertion check closes stdin" scripts/lib/record-takes.sh 'route_to_model "\$\{_ZBC_TIER:-T2\}" "\$1" </dev/null; return; fi'

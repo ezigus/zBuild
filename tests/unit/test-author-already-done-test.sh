@@ -38,6 +38,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 print_test_header "test-author reports a requirement the old code already meets (#2543)"
 setup_test_env "test-author-already-done"
 
@@ -87,8 +89,9 @@ _run() {
     # The code from before the change: the fallback that already meets SPEC-1.
     printf '#!/usr/bin/env bash\nmode_of() { stat -f %%Lp "$1" 2>/dev/null || stat -c %%a "$1"; }\n' > "$R/scripts/x.sh"
     ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
-        && : > tests/b-test.sh && git add -A && git commit -q -m seed \
-        && git checkout -q -b work \
+        && : > tests/b-test.sh && git add -A && git commit -q -m seed ) >/dev/null 2>&1
+    zb_fixture_repo_tests "$R"   # its test commands (ADR-078 §5), on main
+    ( cd "$R" && git checkout -q -b work \
         && printf 'added_by_this_branch=1\n' >> scripts/x.sh && git commit -qam change ) >/dev/null 2>&1
     printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
     zb_test_design "$A" $'DSMODE: proposed — the mode check returns a valid mode when the platform setting is wrong\ntype: spec\ntag: code\nrequirements: RQMODE-1\nparts: When: the mode check runs with the platform setting wrong for the host\nparts: Then: it returns a valid octal mode\n\nDSSTAT: proposed — the mode check runs stat once\ntype: spec\ntag: code\nrequirements: RQMODE-1\nparts: When: the mode check runs on an existing file\nparts: Then: exactly one stat runs\n\nDSDOCS: proposed — the docs list the probe\ntype: spec\ntag: no-code\nrequirements: RQMODE-1\nparts: When: the docs are read\nparts: Then: they list the probe\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null

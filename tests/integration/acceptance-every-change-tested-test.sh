@@ -43,6 +43,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 
 print_test_header "acceptance: every changed code file is put back on its own (ADR-069)"
 setup_test_env "acceptance-every-change"
@@ -50,6 +52,7 @@ export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 GIT="$(command -v git)"
 
 REPO="$(setup_git_temp_repo "every-change")"
+zb_fixture_repo_tests "$REPO"   # its test commands (ADR-078 §5)
 (
     cd "$REPO"
     printf '#!/usr/bin/env bash\nlimit() { echo 1; }\n' > lib.sh
@@ -152,6 +155,7 @@ assert_eq "[E5] the event is emitted for the file" "1" \
 
 print_test_section "E6-E8: a change nothing asks for (#1764, #2575)"
 R2="$(setup_git_temp_repo "unasked-change")"
+zb_fixture_repo_tests "$R2"   # its test commands (ADR-078 §5)
 (
     cd "$R2"
     mkdir -p config tools
@@ -209,6 +213,7 @@ assert_eq "[E8] the event is emitted for the file" "1" \
 
 print_test_section "E9: a step's file is untested, naming the step (#2575 review)"
 R3="$(setup_git_temp_repo "step-no-spec")"
+zb_fixture_repo_tests "$R3"   # its test commands (ADR-078 §5)
 (
     cd "$R3"
     printf '#!/usr/bin/env bash\nlimit() { echo 1; }\n' > a.sh

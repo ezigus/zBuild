@@ -3,7 +3,7 @@
 # code carries on without a program listed here. One line each, tab-separated:
 # program (or alternatives, any one of which will do: a|b), why zbuild needs it,
 # how to install it on macOS, how to install it on Linux.
-bash	runs zbuild itself (Bash 5 or later)	brew install bash	sudo apt-get install -y bash
+bash	runs zbuild itself (Bash 5.3 or later)	brew install bash	sudo apt-get install -y bash  # Bash 5.3 needs Ubuntu 26.04 or later; elsewhere build it from https://ftp.gnu.org/gnu/bash/
 git	reads and writes the repository, its branches and worktrees	brew install git	sudo apt-get install -y git
 jq	reads and writes every JSON file zbuild keeps	brew install jq	sudo apt-get install -y jq
 gh	talks to GitHub: the issue, its status comment, the pull request	brew install gh	sudo apt-get install -y gh

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/acceptance-gate-runs-per-file-test.sh — #2110
 # The acceptance gate judges every SPEC from ONE baseline run and ONE HEAD run
-# of each test file. It used to run the whole file twice PER SPEC: 19 SPECs
+# of its test files (one run_some a side, ADR-078 §5). It used to run the whole file twice PER SPEC: 19 SPECs
 # bound to one 129s file = 38 executions = 68 minutes per gate pass (#1840).
 # It also bounds each run by the file's MEASURED time, not a flat 60s.
 set -euo pipefail
@@ -12,6 +12,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 # _design_at <records-file> <records> — design's records, by design's own reply
 # path (#2678), written afresh at <records-file> (beside the repo, never in it).
 # shellcheck source=../lib/design-records-fixture.sh
@@ -27,18 +29,11 @@ print_test_header "acceptance gate — one baseline + one HEAD run per file (#21
 setup_test_env "negctl-runs-per-file"
 GIT="$(command -v git)"
 
-# A runner that counts every invocation, then runs the file for real.
+# The repository's runner (ADR-078 §5) counts every file it runs, by its
+# absolute path, then runs it for real.
 COUNT="$TEST_TEMP_DIR/runs.count"; : > "$COUNT"
-RUNNER="$TEST_TEMP_DIR/bin/count-runner"; mkdir -p "$(dirname "$RUNNER")"
-cat > "$RUNNER" <<EOS
-#!/usr/bin/env bash
-printf '%s\\n' "\$1" >> "$COUNT"
-exec bash "\$1"
-EOS
-chmod +x "$RUNNER"
-export ZBUILD_ACCEPTANCE_RUN_CMD="$RUNNER {files}"
-
 REPO="$(setup_git_temp_repo runs-per-file)"   # main @ seed (baseline)
+zb_fixture_repo_tests "$REPO" "$COUNT"   # its test commands (ADR-078 §5)
 (
     cd "$REPO"
     "$GIT" checkout -q -b feature
@@ -86,30 +81,33 @@ assert_eq "[#2110-1] one-test.sh was executed exactly twice (baseline + head), n
 assert_eq "[#2110-1] the done SPEC's file was never executed" \
     "0" "$(grep -c '/tests/guard-test.sh$' "$COUNT" || true)"
 assert_eq "[#2110-1] two executions in total for 6 SPECs over 2 files" "2" "$(wc -l < "$COUNT" | tr -d ' ')"
-# Per-SPEC diagnostic logs keep their shape: every SPEC still gets its own log with both sections.
+# The diagnostic logs keep each run's result lines: one log a side (ADR-078 §5).
 for n in 1 5; do
-    assert_contains "[#2110-1] negctl-DSSPEC-$n.log has a baseline section" \
-        "$(cat "$ZBUILD_NEGCTL_ARTIFACT_DIR/negctl/negctl-DSSPEC-$n.log")" "### DSSPEC-$n baseline tests/one-test.sh"
-    assert_contains "[#2110-1] negctl-DSSPEC-$n.log has a head section" \
-        "$(cat "$ZBUILD_NEGCTL_ARTIFACT_DIR/negctl/negctl-DSSPEC-$n.log")" "### DSSPEC-$n head tests/one-test.sh"
+    assert_contains "[#2110-1] the baseline log holds DSSPEC-$n's result there" \
+        "$(cat "$ZBUILD_NEGCTL_ARTIFACT_DIR/negctl/negctl-base.log")" "failed	tests/one-test.sh	[DSSPEC-$n]"
+    assert_contains "[#2110-1] the head log holds DSSPEC-$n's result there" \
+        "$(cat "$ZBUILD_NEGCTL_ARTIFACT_DIR/negctl/negctl-head.log")" "passed	tests/one-test.sh	[DSSPEC-$n]"
 done
-assert_eq "[#2110-1] the done SPEC writes no run log" "absent" \
-    "$([[ -e "$ZBUILD_NEGCTL_ARTIFACT_DIR/negctl/negctl-DSSPEC-6.log" ]] && echo present || echo absent)"
+assert_eq "[#2110-1] the done SPEC's file is in no run log" "0" \
+    "$(cat "$ZBUILD_NEGCTL_ARTIFACT_DIR"/negctl/*.log | grep -c 'guard-test' || true)"
 
 # ─── [#2110-4] two files whose paths differ only by '/' vs '_' never share a memo ─
 (
     cd "$REPO"
     mkdir -p tests/a
-    printf '#!/usr/bin/env bash\nexit 0\n' > tests/a/b-test.sh
-    printf '#!/usr/bin/env bash\nexit 7\n' > tests/a_b-test.sh
+    printf '#!/usr/bin/env bash\n# [DSSPEC-7]\nexit 0\n' > tests/a/b-test.sh
+    printf '#!/usr/bin/env bash\n# [DSSPEC-7]\nexit 7\n' > tests/a_b-test.sh
     chmod +x tests/a/b-test.sh tests/a_b-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "collision fixtures"
 )
 _acceptance_run_cache_begin
-rc1=0; _acceptance_run_cached "$REPO/tests/a/b-test.sh" "" bash "$REPO/tests/a/b-test.sh" || rc1=$?
-rc2=0; _acceptance_run_cached "$REPO/tests/a_b-test.sh" "" bash "$REPO/tests/a_b-test.sh" || rc2=$?
-assert_eq "[#2110-4] tests/a/b-test.sh runs and returns its own rc" "0" "$rc1"
-assert_eq "[#2110-4] tests/a_b-test.sh runs and returns ITS rc, not a replay of the other file's" "7" "$rc2"
+zb_repo_tests_load "$REPO"
+acceptance_spec_run "$REPO" "$TEST_TEMP_DIR/r1" "" 60 tests/a/b-test.sh || true
+acceptance_spec_run "$REPO" "$TEST_TEMP_DIR/r2" "" 60 tests/a_b-test.sh || true
+v1=""; v2=""
+acceptance_spec_result_v v1 "$TEST_TEMP_DIR/r1" DSSPEC-7; acceptance_spec_result_v v2 "$TEST_TEMP_DIR/r2" DSSPEC-7
+assert_eq "[#2110-4] tests/a/b-test.sh runs and gives its own result" "passed" "$v1"
+assert_eq "[#2110-4] tests/a_b-test.sh gives ITS result, not a replay of the other file's" "failed" "$v2"
 rm -rf "${_ACCEPTANCE_RUN_CACHE_DIR:-}"; unset _ACCEPTANCE_RUN_CACHE_DIR
 
 # ─── [#2110-2] reachability: the HEAD run happens once per file, not per target ──
@@ -117,7 +115,7 @@ _design_at "$DM" $'DSSPEC: proposed — feature_a exists\ntype: spec\ntag: code\
 : > "$COUNT"
 set +e; ROUT="$(acceptance_reachability_check "$DM" "$REPO")"; set -e
 assert_contains "[#2110-2] impl.sh is load-bearing" "$ROUT" "REACHABILITY PASS impl.sh"
-head_runs="$(grep -c "^$REPO/" "$COUNT" || true)"
+head_runs="$(grep -c "/${REPO##*/}/tests/" "$COUNT" || true)"
 assert_eq "[#2110-2] the HEAD run of the file happened once across 2 WIRING targets" "1" "$head_runs"
 
 # ─── [#2110-3] per-file bound from the measured test time ──────────────────

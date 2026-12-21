@@ -16,7 +16,7 @@ sudo apt install bash git jq gh rsync util-linux
 
 zBuild also needs the [Claude Code](https://claude.com/claude-code) command-line tool, `claude`, signed in, for its model calls, and `gh` signed in to GitHub (`gh auth login`).
 
-**macOS note:** macOS ships with an old version of Bash (3.2) at `/bin/bash`. zBuild requires Bash 5 or later — the `brew install bash` command above installs it at `/usr/local/bin/bash` (Intel) or `/opt/homebrew/bin/bash` (Apple Silicon). The installer will warn you if it finds the wrong version.
+**macOS note:** macOS ships with an old version of Bash (3.2) at `/bin/bash`. zBuild requires Bash 5.3 or later — the `brew install bash` command above installs it at `/usr/local/bin/bash` (Intel) or `/opt/homebrew/bin/bash` (Apple Silicon). The installer will warn you if it finds the wrong version.
 
 ## Install zBuild
 

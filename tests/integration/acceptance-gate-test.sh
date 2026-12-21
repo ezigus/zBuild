@@ -10,6 +10,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/repo-tests-fixture.sh
+source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 
 print_test_header "acceptance-gate plugin — end-to-end (#922)"
 setup_test_env "acceptance-gate-plugin"
@@ -25,6 +27,7 @@ GIT="$(command -v git)"
 _build_repo() {  # _build_repo <name> <head_test_body> [<impl>]
     local name="$1" body="$2" impl="${3:-impl.sh}"
     local repo; repo="$(setup_git_temp_repo "$name")"
+    zb_fixture_repo_tests "$repo"   # its test commands (ADR-078 §5)
     (
         cd "$repo"
         "$GIT" checkout -q -b feature
@@ -171,22 +174,25 @@ assert_contains "[SPEC-2] S6b: the failure is the unclaimed code" \
 assert_eq "[SPEC-2] S6b: no guard class is reported" "false" \
     "$(jq -r '[.failures[]|test("guard")]|any' <<<"$RESULT")"
 
-# ── S6c: [SPEC-3] a test that cannot RUN → advisory, does not block ───────────
-# #1670's third criterion: a test that cannot RUN (rc 127) proves nothing, so it
-# must warn rather than block. The unit tests
-# pin the emitted token; this pins the consequence that actually matters.
+# ── S6c: [SPEC-3] a run that cannot be measured → advisory, does not block ────
+# #1670's third criterion: a run that proves nothing must warn rather than
+# block. A test the runner reports not-built is a failed test (ADR-078 §5); a
+# run stopped before its end — here, killed — is what cannot be measured. The
+# unit tests pin the emitted token; this pins the consequence that matters.
 # #2368: gate-aggregator, which demoted an advisory fail, is retired — the gate
 # itself reports pass when its only failures are ones it could not measure,
 # and still lists them.
 REPO6c="$(_build_repo gate-harness '#!/usr/bin/env bash
-set -euo pipefail
 # [DSSPEC-1] invariant
-helper_added_by_this_change' docs/impl.md)"
+exit 0' docs/impl.md)"
+sed -i.bak "s|^  run_some: .*|  run_some: bash -c 'kill -KILL \\$\\$' {files}|" "$REPO6c/.zbuild/config.yaml" \
+    && mv "$REPO6c/.zbuild/config.yaml.bak" "$TEST_TEMP_DIR/s6c.bak"
+"$GIT" -C "$REPO6c" commit -qam "a run that is killed"
 _design "$REPO6c" $'DSSPEC: proposed — the helper runs\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: the helper runs\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO6c"; set -e
-assert_contains "[SPEC-3] S6c: an unrunnable test is an infra class, not a violation" \
-    "$(jq -rc .failures <<<"$RESULT")" "negctl_error:harness"
-assert_eq "[SPEC-3] S6c: a harness error does NOT become a test failure" \
+assert_contains "[SPEC-3] S6c: a run that cannot be measured is an infra class, not a violation" \
+    "$(jq -rc .failures <<<"$RESULT")" "negctl_error:interrupted"
+assert_eq "[SPEC-3] S6c: it does NOT become a test failure" \
     "false" "$(jq -r '[.failures[]|test("tautology|not_passing_at_head")]|any' <<<"$RESULT")"
 assert_eq "[SPEC-3] S6c: severity=advisory (warns, does not block the cycle)" \
     "advisory" "$(jq -r .severity <<<"$RESULT")"
@@ -209,8 +215,8 @@ assert_eq "S7: outcome=fail" "fail" "$(jq -r .outcome <<<"$RESULT")"
 
 # ── S8: a test that outlives the timeout → INFRA class, not a violation (#1188) ─
 # The plugin resolves ZBUILD_NEGCTL_TIMEOUT (env wins) and exports the artifact
-# dir; a timeout records negctl_error:timeout:DSSPEC-1, emits the negctl_timeout
-# event, and captures a per-SPEC diagnostic log.
+# dir; a timeout records negctl_error:interrupted:DSSPEC-1 (ADR-078 §5), emits
+# the negctl_timeout event, and captures each side's diagnostic log.
 if command -v timeout >/dev/null 2>&1; then
     REPO8="$(_build_repo gate-timeout '#!/usr/bin/env bash
 # [DSSPEC-1] slow feature
@@ -230,12 +236,12 @@ sleep 30')"
     # the failure still listed.
     assert_eq "S8: timeout → rc=0 (an unmeasured check does not block)" "0" "$RC"
     assert_eq "S8: outcome=pass" "pass" "$(jq -r .outcome <<<"$RESULT")"
-    assert_eq "S8: failure class is negctl_error:timeout:DSSPEC-1 (not a violation)" \
-        "negctl_error:timeout:DSSPEC-1" "$(jq -r '.failures[0]' <<<"$RESULT")"
+    assert_eq "S8: failure class is negctl_error:interrupted:DSSPEC-1 (not a violation)" \
+        "negctl_error:interrupted:DSSPEC-1" "$(jq -r '.failures[0]' <<<"$RESULT")"
     assert_event_emitted "S8: negctl_timeout event" "$EVENTS" "acceptance.gate.negctl_timeout"
-    [[ -f "$REPO8/.zbuild-state/artifacts/negctl/negctl-DSSPEC-1.log" ]] \
-        && assert_pass "S8: negctl-DSSPEC-1.log diagnostic artifact captured, in negctl/" \
-        || assert_fail "S8: expected negctl/negctl-DSSPEC-1.log artifact" "missing"
+    [[ -f "$REPO8/.zbuild-state/artifacts/negctl/negctl-base.log" ]] \
+        && assert_pass "S8: negctl-base.log diagnostic artifact captured, in negctl/" \
+        || assert_fail "S8: expected negctl/negctl-base.log artifact" "missing"
     assert_file_not_exists "S8/#2611: a log for a SPEC no longer in the design is gone" \
         "$REPO8/.zbuild-state/artifacts/negctl/negctl-DSSPEC-14.log"
     assert_file_not_exists "S8/#2611: ...and a reachability log for a file no longer changed" \
@@ -353,6 +359,7 @@ assert_eq "S10b: unfulfilled promise is recoverable (cycle re-iterates)" \
 # NOT the #1664 shape: PR #1680 DID change .github/workflows/test.yml (+9/-2), so
 # that target was in the diff and still lands on inert_wiring. See #1711.
 REPO15="$(setup_git_temp_repo gate-nopath)"
+zb_fixture_repo_tests "$REPO15"   # its test commands (ADR-078 §5)
 (
     cd "$REPO15"
     "$GIT" checkout -q -b feature

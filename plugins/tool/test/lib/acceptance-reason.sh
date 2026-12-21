@@ -75,19 +75,13 @@ _ag_join_ids() {
     printf '%s' "$out"
 }
 
-# _ag_unreached_where <ids> — "SPEC-3 (the file stopped after SPEC-2), …",
-# reading the stop points the NEGCTL lines carried (_ag_unreached_after,
-# dynamic scope from acceptance_gate_run).
-_ag_unreached_where() {
-    local _u _where="" _after
-    for _u in $1; do
-        _after=""
-        if [[ " ${_ag_unreached_after:-} " == *" $_u="* ]]; then
-            _after="${_ag_unreached_after##* $_u=}"; _after="${_after%% *}"
-        fi
-        _where="${_where:+$_where, }$_u${_after:+ (the file stopped after $_after)}"
-    done
-    printf '%s' "$_where"
+# _ag_unusable_failure <detail> — rc 0, adding it once to the caller's failures, when <detail> says commands or results were unusable (ADR-078 §5).
+_ag_unusable_failure() {
+    local d="$1" f x
+    case "$d" in test_commands_unusable\ *|results_unusable\ *) ;; *) return 1 ;; esac
+    f="${d%% *}:${d#* }"
+    for x in ${failures[@]+"${failures[@]}"}; do [[ "$x" == "$f" ]] && return 0; done
+    failures+=("$f")
 }
 
 # _ag_slow_testfiles <spec|all> <spec ids> — the test files a timed-out run
@@ -142,8 +136,8 @@ _AG_REPORT=$'report\t'
 # operator sees the FULL scope in one message. Repo-agnostic: ids come verbatim from the design's
 # acceptance block. Genuine violations lead; infra classes trail.
 _ag_build_reason() {
-    local f untagged="" taut="" nohead="" notf="" inert="" notpath="" infra="" malformed=0 nofiles="" sig="" unb="" unh="" untested="" unasked=""
-    local loadfail="" nothing=""
+    local f untagged="" taut="" nohead="" notf="" inert="" notpath="" infra="" malformed=0 nofiles="" untested="" unasked=""
+    local loadfail="" nothing="" unusable="" nrb_s="" nrb_u="" nrh_s="" nrh_u="" nrpb=""
     local -a unclaimed=()
     for f in "$@"; do
         case "$f" in
@@ -157,9 +151,14 @@ _ag_build_reason() {
             untested_change:*)      untested="$untested ${f#untested_change:}" ;;
             unasked_change:*)       unasked="$unasked ${f#unasked_change:}" ;;
             wiring_not_on_path:*)   notpath="$notpath ${f#wiring_not_on_path:}" ;;
-            unreached_at_base:*)    unb="$unb ${f#unreached_at_base:}" ;;
-            unreached_at_head:*)    unh="$unh ${f#unreached_at_head:}" ;;
-            killed_by_signal:*)     sig="$sig ${f#killed_by_signal:}" ;;
+            # ADR-078 §5: "skipped:<id>" or "untested:<id>".
+            no_result_at_base:skipped:*) nrb_s="$nrb_s ${f##*:}" ;;
+            no_result_at_base:*)    nrb_u="$nrb_u ${f##*:}" ;;
+            no_result_at_head:skipped:*) nrh_s="$nrh_s ${f##*:}" ;;
+            no_result_at_head:*)    nrh_u="$nrh_u ${f##*:}" ;;
+            no_result_put_back:*)   nrpb="$nrpb ${f#no_result_put_back:}" ;;
+            test_commands_unusable:*) unusable="${unusable:+$unusable; }the repository's test commands cannot be used: ${f#*:}" ;;
+            results_unusable:*)     unusable="${unusable:+$unusable; }the test results could not be read ${f#*:}" ;;
             malformed_acceptance_block) malformed=1 ;;
             gate_load_failed:*)     loadfail="${loadfail:+$loadfail, }${f#gate_load_failed:}" ;;
             nothing_checked:*)      nothing="${f#nothing_checked:}" ;;
@@ -169,6 +168,7 @@ _ag_build_reason() {
     local -a clauses=()
     # #1752: nothing below was checked, so these lead.
     [[ -n "$loadfail" ]] && clauses+=("${_AG_REPORT}its own code did not load ($loadfail), so no requirement was checked — this is not a pass")
+    [[ -n "$unusable" ]] && clauses+=("${_AG_REPORT}$unusable — so no requirement was checked, and this is not a pass")
     [[ -n "$nothing" ]] && clauses+=("${_AG_REPORT}the acceptance block lists $nothing requirement(s) and none of them was checked — the check stopped before reporting on any, so this is not a pass")
     # #2163: state the finding, never a remedy addressed to another stage.
     # #2269: each clause says what was tried, what happened, and what to change,
@@ -197,16 +197,19 @@ _ag_build_reason() {
     [[ -n "$unasked" ]] && clauses+=("${_AG_CODE}$(_ag_join_ids "$unasked") was put back to its old version on its own and every test still passed, and the design names it nowhere — not in a step, a SPEC, WIRING or its text: nothing asks for this change — take it out, or name what asks for it")
     [[ -n "$nofiles"  ]] && clauses+=("${_AG_TEST}$(_ag_join_ids "$nofiles"): no test file carries a requirement's tag, so putting it back could not be checked")
     [[ -n "$notpath"  ]] && clauses+=("$(_ag_join_ids "$notpath") is not changed by this change — name a file the change touches, or write WIRING: none")
-    [[ -n "$unb" ]] && clauses+=("${_AG_TEST}$(_ag_unreached_where "$unb"): its test never ran on the code from before this change — an earlier step in its test file stops the file there, so it is not shown to fail on the old code")
-    [[ -n "$unh" ]] && clauses+=("${_AG_CODE_TEST}$(_ag_unreached_where "$unh"): its test never ran on the new code — an earlier step in its test file stops the file before the assertion, so it was not checked")
-    [[ -n "$sig"      ]] && clauses+=("${_AG_TEST}$(_ag_join_ids "$sig"): its test file died on a signal before the assertion ran (not a timeout) — usually a test that signals its own process (\$\$) where no handler exists yet; signal a child process instead")
+    # ADR-078 §5: no result is never a pass, and says which.
+    [[ -n "$nrb_s" ]] && clauses+=("${_AG_TEST}$(_ag_join_ids "$nrb_s"): its tests were skipped on the code from before this change, so it is not shown to fail there — a skipped test shows nothing")
+    [[ -n "$nrb_u" ]] && clauses+=("${_AG_TEST}$(_ag_join_ids "$nrb_u"): no test's result names it on the code from before this change — each of its tests must be a result line whose test id holds its tag")
+    [[ -n "$nrh_s" ]] && clauses+=("${_AG_CODE_TEST}$(_ag_join_ids "$nrh_s"): its tests were skipped on the new code, so it is not shown to pass there — a skipped test shows nothing")
+    [[ -n "$nrpb" ]] && clauses+=("${_AG_CODE_TEST}putting $(_ag_join_ids "$nrpb") back could not be checked: no requirement's test passed on the new code")
+    [[ -n "$nrh_u" ]] && clauses+=("${_AG_CODE_TEST}$(_ag_join_ids "$nrh_u"): no test's result names it on the new code — each of its tests must be a result line whose test id holds its tag")
     [[ "$malformed" -eq 1 ]] && clauses+=("the acceptance block could not be read")
     if [[ -n "$infra" ]]; then
         local _i _ib="" _ir="" _tb="" _tr=""
         for _i in $infra; do
             case "$_i" in
-                negctl_error:timeout:*)       _tb="$_tb ${_i#negctl_error:timeout:}" ;;
-                reachability_error:timeout:*) _tr="$_tr ${_i#reachability_error:timeout:}" ;;
+                negctl_error:interrupted:*)       _tb="$_tb ${_i#negctl_error:interrupted:}" ;;
+                reachability_error:interrupted:*) _tr="$_tr ${_i#reachability_error:interrupted:}" ;;
                 negctl_error:*)               _ib="$_ib ${_i#negctl_error:}" ;;
                 reachability_error:*)         _ir="$_ir ${_i#reachability_error:}" ;;
             esac
@@ -214,8 +217,8 @@ _ag_build_reason() {
         # ADR-069 (amended 2026-10-31): a run of the change's own test file that
         # goes past its limit is the change's to fix: say which file, how long
         # the test run measured it, and the limit.
-        [[ -n "$_tb" ]] && clauses+=("${_AG_CODE_TEST}$(_ag_join_ids "$_tb"): its test file ran past its time limit on the code from before this change — $(_ag_slow_testfiles spec "$_tb"); a test file this slow cannot be checked: make it, or the code it runs, faster")
-        [[ -n "$_tr" ]] && clauses+=("${_AG_CODE_TEST}putting $(_ag_join_ids "$_tr") back to its old version, the tests ran past their time limit — $(_ag_slow_testfiles all ""); a test file this slow cannot be checked: make it, or the code it runs, faster")
+        [[ -n "$_tb" ]] && clauses+=("${_AG_CODE_TEST}$(_ag_join_ids "$_tb"): the run of its test files was stopped before it ended, most often past its time limit — $(_ag_slow_testfiles spec "$_tb"); a test file this slow cannot be checked: make it, or the code it runs, faster")
+        [[ -n "$_tr" ]] && clauses+=("${_AG_CODE_TEST}putting $(_ag_join_ids "$_tr") back to its old version, the run of the tests was stopped before it ended, most often past its time limit — $(_ag_slow_testfiles all ""); a test file this slow cannot be checked: make it, or the code it runs, faster")
         [[ -n "$_ib" ]] && clauses+=("${_AG_REPORT}the run of $(_ag_join_ids "$_ib")'s test on the code from before this change could not be done (a problem in the pipeline, not in your change)")
         [[ -n "$_ir" ]] && clauses+=("${_AG_REPORT}putting $(_ag_join_ids "$_ir") back to its old version could not be done (a problem in the pipeline, not in your change)")
     fi

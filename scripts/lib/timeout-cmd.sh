@@ -64,15 +64,41 @@ _acceptance_timeout_prefix() {
 # every `timeout` signals more than its direct child (Ubuntu 26.04's does not),
 # so a grandchild that ignores TERM would outlive it. Its rc is the command's;
 # job control is left as it was found. <cmd> is a program, not a function.
+# A TERM/INT while it waits stops the group (TERM, then KILL), then reaches the shell as it would have (ADR-078 §5).
 zb_timeout_run() {
     local -n _ztr_t="$1"; shift
-    local _ztr_pg _ztr_rc=0 _ztr_m=""
+    local _ztr_pg _ztr_rc=0 _ztr_m="" _ztr_sig="" _ztr_term _ztr_int
     [[ $- == *m* ]] && _ztr_m=1
+    # ${ ...; } (Bash 5.3) reads them in this shell: no process.
+    _ztr_term=${ trap -p TERM; }; _ztr_int=${ trap -p INT; }
+    # In a subshell trap -p shows the parent's handler, which is not set there:
+    # only an ignored signal is the subshell's own.
+    if [[ "$BASHPID" != "$$" ]]; then
+        [[ "$_ztr_term" == "trap -- '' SIGTERM" ]] || _ztr_term=""
+        [[ "$_ztr_int" == "trap -- '' SIGINT" ]] || _ztr_int=""
+    fi
+    [[ "$_ztr_term" == "trap -- '' SIGTERM" ]] || trap '_ztr_sig=TERM' TERM
+    [[ "$_ztr_int" == "trap -- '' SIGINT" ]] || trap '_ztr_sig=INT' INT
     set -m
-    ( exec ${_ztr_t[@]+"${_ztr_t[@]}"} "$@" ) &
+    ( eval "${_ztr_term:-trap - TERM}"; eval "${_ztr_int:-trap - INT}"; exec ${_ztr_t[@]+"${_ztr_t[@]}"} "$@" ) &
     _ztr_pg=$!
     [[ -n "$_ztr_m" ]] || set +m
-    wait "$_ztr_pg" || _ztr_rc=$?
+    while :; do
+        _ztr_rc=0; wait "$_ztr_pg" || _ztr_rc=$?
+        [[ -n "$_ztr_sig" ]] || (( _ztr_rc <= 128 )) || ! kill -0 "$_ztr_pg" 2>/dev/null || continue
+        break
+    done
+    # What is left gets TERM first, so a shell in it can stop what it started
+    # in groups of its own; then, at most 2 s on, KILL.
+    if kill -TERM -- "-$_ztr_pg" 2>/dev/null; then
+        local _ztr_i
+        for (( _ztr_i = 0; _ztr_i < 40; _ztr_i++ )); do
+            kill -0 -- "-$_ztr_pg" 2>/dev/null || break
+            sleep 0.05
+        done
+    fi
     kill -KILL -- "-$_ztr_pg" 2>/dev/null || true
+    eval "${_ztr_term:-trap - TERM}"; eval "${_ztr_int:-trap - INT}"
+    [[ -z "$_ztr_sig" ]] || kill -s "$_ztr_sig" "$BASHPID"
     return "$_ztr_rc"
 }

@@ -18,7 +18,7 @@ Software gets messy when every change is made a little differently. zBuild remov
 
 ## Try it (about 5 minutes)
 
-You'll need a few common command-line tools first: **Bash 5 or newer**, `git`, `jq`, the GitHub CLI (`gh`), plus `rsync`, `flock`, and (on macOS) `coreutils`. The [Installation](https://github.com/ezigus/zBuild/wiki/Installation) page has the exact one-line install command for macOS and Linux — run it before `./install.sh`.
+You'll need a few common command-line tools first: **Bash 5.3 or newer**, `git`, `jq`, the GitHub CLI (`gh`), plus `rsync`, `flock`, and (on macOS) `coreutils`. The [Installation](https://github.com/ezigus/zBuild/wiki/Installation) page has the exact one-line install command for macOS and Linux — run it before `./install.sh`.
 
 ```bash
 # 1. Get the code

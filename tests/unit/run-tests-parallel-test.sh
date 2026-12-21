@@ -371,7 +371,7 @@ fi
 # ─── [SPEC-18] CHANGE: _waitn dead-code removed; wait -n used unconditionally ─
 # Verifies that the bash-4.3 fallback variable _waitn is gone from run-tests.sh.
 # Fails at merge-base (where _waitn exists as a branch guard) and passes once
-# the fallback is removed and wait -n is used unconditionally (Bash 5 floor).
+# the fallback is removed and wait -n is used unconditionally (Bash 5.3 floor).
 # The tier pool's `wait -n` moved to run-tests-tiers.sh (ADR-065 split, #2684): read all three.
 _waitn_count="$(grep -c '_waitn' <(cat "$RUN_TESTS" "${RUN_TESTS%/*}/run-tests-files.sh" "${RUN_TESTS%/*}/run-tests-tiers.sh") || true)"
 assert_eq "[SPEC-18] _waitn dead-code fallback removed from run-tests.sh (wait -n is unconditional)" \

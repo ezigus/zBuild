@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # scripts/lib/acceptance-negctl-paths.sh — what the negative control judges a
-# path to be (a test, production code), the check for code no requirement
-# claims (ADR-069 §6), and the exit codes that are a timer's, a signal's or the
-# harness's rather than a test's (ADR-069). Split from acceptance-negctl.sh,
+# path to be (a test, production code) and the check for code no requirement
+# claims (ADR-069 §6). Split from acceptance-negctl.sh,
 # which sources it, to keep each file under 500 lines (ADR-065).
 #
 # Sourced library: no set -euo pipefail.
@@ -61,43 +60,3 @@ acceptance_unclaimed_code_check() {
     done < <(git -C "$repo_root" diff --name-only "$base_sha" HEAD 2>/dev/null || true)
     [[ "$found" -eq 0 ]]
 }
-
-# A timeout leaves the run's true pass/fail unknown, so it is an INFRASTRUCTURE
-# signal, never a control/violation (ADR-069 #1188). Only the TIMER's own exit
-# codes mean that: GNU `timeout` exits 124 when its timer fires (whatever signal
-# then ended the child — it does not pass 143 through without --preserve-status),
-# and 137 when its -k kill-after SIGKILL lands. These are OS conventions, the
-# same in every repository and test runner.
-#
-# 143 (128+15) is NOT on the list: it means "a SIGTERM killed it", from anyone.
-# #1847 run 20260928144733-57620: a TESTFILE stubbed the model call as
-# `kill -TERM "$$"`, died at the merge-base after ~1s, and every SPEC after that
-# point was reported `timeout:` — infra, owned by nobody — under a 60s timer
-# that never fired. See _negctl_is_signal_rc.
-_negctl_is_timeout_rc() {
-    [[ "$1" -eq 124 ]] && return 0
-    [[ "$1" -eq 137 && "${_ACCEPTANCE_TIMEOUT_KILL_OK:-}" == "yes" ]]
-}
-
-# rc 0 when the run was ended by a signal (128+N) and the timer did not send it:
-# the test process was killed — often by itself. That is the test file's defect,
-# not infrastructure, and the finding names the class so its author can act.
-_negctl_is_signal_rc() {
-    [[ "$1" =~ ^[0-9]+$ ]] && (( $1 > 128 && $1 <= 192 )) \
-        && ! _negctl_is_timeout_rc "$1" && ! _negctl_is_sigkill_rc "$1"
-}
-
-# rc 0 for a SIGKILL (137) the timer did not send. Nothing inside a test
-# normally sends SIGKILL; the usual sender is the OOM killer or an operator, so
-# it is INFRASTRUCTURE (`NEGCTL ERROR sigkill:`), not the test's defect — and
-# "signal a child instead" would be the wrong advice (review #2220). Before
-# #1847's fix it read `timeout`, which was also infra; only the word changed.
-_negctl_is_sigkill_rc() {
-    [[ "$1" == "137" ]] && ! _negctl_is_timeout_rc "$1"
-}
-
-# #1670: rc classes meaning "the runner could not execute the file" rather than
-# "an assertion failed" — 126 (found, not executable) and 127 (command not
-# found). These are POSIX shell conventions, so the discrimination holds for any
-# {files} runner configured via ZBUILD_ACCEPTANCE_RUN_CMD (#1478), not just bash.
-_negctl_is_harness_rc() { [[ "$1" -eq 126 || "$1" -eq 127 ]]; }
