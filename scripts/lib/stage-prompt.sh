@@ -426,24 +426,25 @@ zb_record_form_v() {
     _zrf='A record'"'"'s words go on its record line. A line starting with "| " carries on the line just above it, so a record'"'"'s "| " lines come right after its record line, before its fields. A record line, a field line (<field>: <value>) and a "| " line are the only lines; write nothing else. A quote: line holds only the quote, copied as it is; your own words go on the record'"'"'s own line. Write no sentence of your own before, between or after the records, not even to say you found nothing: with nothing to raise or answer, write LOOP_COMPLETE alone.'
 }
 
-# zb_record_answer_form_v <var> <own kinds> [line under fixed] — the answer
-# lines every stage that answers findings is shown, in one wording (#2678): the
-# three answer words, and the fix: line under a not mine naming the kind that
-# must change — those of the stages that fix code, tests and the design, the
-# answering stage's own (space separated) left out — and that a finding its own
-# check raised is answered the same way (ADR-067 §7).
+# zb_record_answer_form_v <var> <own kinds> [line under fixed] [own] — the
+# answer lines every stage that answers findings is shown, in one wording (ADR-068 §4);
+# not-mine and its fix: line only for another stage's finding, and not at all
+# for a stage shown only its own checks' findings (own).
 zb_record_answer_form_v() {
-    local -n _zraf="$1"; local own=" $2 " k ks=""
+    local -n _zraf="$1"; local own=" $2 " k ks="" other=""
     for k in "change:change for the code" "test:test for a test" "design-part:design-part for the design"; do
         [[ "$own" == *" ${k%%:*} "* ]] || ks+="${ks:+, }${k#*:}"
     done
-    _zraf="<its id>: fixed — <what you changed>${3:+$'\n'$3}
-<its id>: wrong — <why it does not hold>
+    [[ "${4:-}" == own ]] || other="
+A finding another stage raised may also be answered:
 <its id>: not-mine — <why your job cannot fix it>
 fix: <the kind that must change: $ks>
-What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's; not-mine — it holds, and the change it needs is of another kind than yours.
-Answer fixed for what this stage changed for it in this round, in this try or an earlier one; when an earlier try made the change, say so. If the finding needs no change anywhere, answer wrong, and say why. If it holds but the change it needs is of another kind than yours, answer not-mine, and name that kind on the fix: line. A finding whose change is of your kind is yours, even when its fix is outside this issue's requirements or needs a file you may not touch: fix it, or answer wrong and say why it needs no change. A file you may not touch, ask for it the way your instructions say.
-A finding your own check raised: change what it is about, or answer it by its id as above, saying why; your check is shown your answer and decides, and only it closes the finding."
+not-mine — it holds, and the change it needs is of another kind than yours: name that kind on the fix: line."
+    _zraf="<its id>: fixed — <what you changed>${3:+$'\n'$3}
+<its id>: wrong — <why it does not hold>
+What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's.
+Answer fixed for what this stage changed for it in this round, in this try or an earlier one; when an earlier try made the change, say so. If the finding needs no change anywhere, answer wrong, and say why. A finding whose change is of your kind is yours, even when its fix is outside this issue's requirements or needs a file you may not touch: fix it, or answer wrong and say why it needs no change. A file you may not touch, ask for it the way your instructions say.${other}
+A finding your own check raised: change what it is about, or answer it fixed or wrong by its id, saying why; your answer goes to your check alone, with no fix: line; your check is shown your answer and decides, and only it closes the finding."
 }
 
 # zb_record_seen_form_v <var> <kinds> — what a stage that sees records is

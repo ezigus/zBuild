@@ -177,7 +177,7 @@ def fieldval($kn; $key; $val):
           # re-points its finding, #2677 step 4; audit A2): a kind of the rules.
           # An answer to its own check'"'"'s finding goes to that check alone.
           elif $op.op == "answer" and $fkey == "fix" and $mine[$op.id] != null then
-            .probs += ["line \($k): \($op.id) is your own check'"'"'s finding: your answer goes to your check alone, with no fix"] | .last = null
+            .probs += ["line \($k): \($op.id) is your own check'"'"'s finding: your answer goes to your check alone, with no fix: line"] | .last = null
           elif $op.op == "answer" and $fkey == "fix" then
             ($fc.val | ws) as $fx
             | if $rules[$fx] == null then .probs += ["line \($k): an answer'"'"'s fix is a kind of the rules"] | .last = null

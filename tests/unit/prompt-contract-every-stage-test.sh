@@ -394,7 +394,7 @@ assert_contains "[E11] ...its fix: line names the kinds that are not its own" "$
 _bad12=""
 for _s in design build test-author; do
     _t12="$(tr -s '[:space:]' ' ' < "$RAW/$_s.txt" 2>/dev/null)"
-    [[ "$_t12" == *"A finding your own check raised: change what it is about, or answer it by its id as above, saying why; your check is shown your answer and decides, and only it closes the finding."* ]] || _bad12+="$_s "
+    [[ "$_t12" == *"A finding your own check raised: change what it is about, or answer it fixed or wrong by its id, saying why; your answer goes to your check alone, with no fix: line; your check is shown your answer and decides, and only it closes the finding."* ]] || _bad12+="$_s "
 done
 assert_eq "[E12] every stage that answers findings may answer its own check's, which decides" "" "$_bad12"
 

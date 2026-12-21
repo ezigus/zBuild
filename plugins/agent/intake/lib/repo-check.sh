@@ -23,8 +23,10 @@ _ZBUILD_INTAKE_REPO_LOADED=1
 declare -F judge_quote_check_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge-quotes.sh"
 # shellcheck source=../../../../scripts/lib/merge-base.sh
 declare -F zbuild_resolve_merge_base_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/merge-base.sh"
+# Its finding types (_IRC_TYPES) and intake's shared views are reply.sh's.
+# shellcheck source=reply.sh
+source "${BASH_SOURCE[0]%/*}/reply.sh"
 
-_IRC_TYPES='"already-true", "contradicts-adr", "gone"'
 _IRC_SAY='{"already-true": "is already true today", "contradicts-adr": "contradicts an ADR", "gone": "is about something that no longer exists"}'
 
 # _irc_prompt <issue> <records> <starting commit or empty> [goal] — the call's own part.
@@ -61,6 +63,13 @@ quote: <file> | <the line that shows it>
   needed: its author is the one changing the decision.
 - gone — it is about code, a check, an event or a file that has been removed
   or replaced, so it cannot be built as written.
+Nothing else: a requirement that does not hold is already-true, contradicts-adr
+or gone. Its about: a finding is about one requirement you were shown: about: <its id>.
+One each: each requirement shown has one answer: holds, or one finding about it.
+
+Your findings from earlier are shown with the requirements, with the writing
+call's answers: read the answer and judge the requirement again — holds when
+the answer shows it is still needed, else the same finding again.
 
 Verify each ADR, and each § of one, that the issue cites against that ADR as it
 stands. When a citation does not match it — the ADR or the section is not
@@ -69,8 +78,11 @@ person reviewing, its code made as above:
 RQCODE: open — <what the issue cites>; <what the ADR holds instead>; ASSUMED: <the reading you act on>
 type: question
 quote: <the issue's words that cite it, copied as they are>
+A quote that is not the issue's words is left out, with a note — copy the issue's own words.
 A question goes to the person reviewing and does not stop the run: judge each
-requirement as above all the same.
+requirement as above all the same. In all: the repository check answers each
+requirement it is shown, holds or a finding about it, and asks a question about
+an ADR the issue cites that does not match; nothing else.
 
 ${_rf}
 
@@ -127,8 +139,8 @@ _irc_hold() {
             if $o.op == "answer" and $o.state == "holds" and ($shown | index($o.id)) != null then
               .held[$o.id] = true | .ops += [$o | .text = "the repository: \(.text)"]
             elif $o.op == "new" and ($o.fields.type // "") == "question" then
-              if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote the issue'"'"'s words that cite the ADR under it, quote: <the words>"]
-              elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: say what the ADR holds instead and the reading you act on, ASSUMED: <the reading>"]
+              if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote: <the issue'"'"'s words that cite it, copied as they are>"]
+              elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: say what the ADR holds instead, then ASSUMED: <the reading you act on>"]
               else ($o | .text = "the repository: \(.text)" | .fields = (.fields + {type: "question", fix: "issue-text", about: ($tx | it_about($o.fields.quote))})) as $n
                 | .qclaims += [$n | f_claim] | .qs += [$n | rec_raise($mq)] end
             elif $o.op == "new" then
@@ -145,9 +157,9 @@ _irc_hold() {
                   | .ops += [$n | rec_raise($mine) | . + {line: $o.line}] end
             else .hard += ["line \($o.line): the repository check answers each requirement it is shown, holds or a finding about it, and asks a question about an ADR the issue cites that does not match; nothing else"] end)
         | . as $st
-        | .hard += [$shown[] | select(($st.held[.] // false) and (($st.about[.] // 0) > 0)) | "\(.) is answered holds and has a finding about it: give it one"]
-        | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: holds, or a finding about it"]
-        | .hard += [$shown[] | select(($st.about[.] // 0) > 1) | "\(.) has more than one finding about it"]
+        | .hard += [$shown[] | select(($st.held[.] // false) and (($st.about[.] // 0) > 0)) | "\(.) is answered holds and has a finding about it: each requirement shown has one answer: holds, or one finding about it"]
+        | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: each requirement shown has one answer: holds, or one finding about it"]
+        | .hard += [$shown[] | select(($st.about[.] // 0) > 1) | "\(.) has more than one finding about it: each requirement shown has one answer: holds, or one finding about it"]
         | .soft = .qsoft
         | holdout([({held: (.held | keys), claims, qclaims, qbad: ((.qsoft | length) > 0)} | tojson),
             ([.quotes[] | "\(.line)\u001f\(.code)\u001f\(.type)\u001f\(.about)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n")),
@@ -167,8 +179,8 @@ _irc_hold() {
         [[ -n "$k" ]] || continue
         qf="${q%%|*}"; qf="${qf//[[:space:]]/}"; qt="${q#*|}"; read -ra qw <<< "$qt"
         if [[ -z "$q" ]]; then w="$k has no quote: quote: <file> | <the line that shows it>"
-        elif [[ "$q" != *"|"* || ${#qw[@]} -lt 3 ]]; then w="$k's quote is not <file> | <a line of at least three words>"
-        elif [[ "$id" == contradicts-adr && "$qf" != docs/adr/* ]]; then w="$k is contradicts-adr and quotes $qf, not an ADR in docs/adr/"
+        elif [[ "$q" != *"|"* || ${#qw[@]} -lt 3 ]]; then w="$k's quote is not one: a QUOTE is <file> | <one line from it, at least three words>"
+        elif [[ "$id" == contradicts-adr && "$qf" != docs/adr/* ]]; then w="$k is contradicts-adr and quotes $qf: a contradicts-adr quote is an ADR's line, from docs/adr/"
         elif judge_quote_check_v w "$q" "" "$_IRC_REPO"; then continue
         else w="$k's quote $w"; fi
         zb_rec_hold_leave "$l" "line $l: $w — left out: $ab is not judged"
@@ -206,7 +218,7 @@ _irc_close() {
 # _INTAKE_REPO_BODY (the report) and _INTAKE_REPO_NOTES (what its take left
 # out, one a line: a question it refused, never dropped in silence, #2780). Rc 0 when it judged; 1 when it could not.
 _intake_repo_check() {
-    local file="$1" texts="${2:-}" o ids="" owed="" closes="[]" live=0 goal="" msg view base="" head root issue
+    local file="$1" texts="${2:-}" o ids="" owed="" fo="" closes="[]" live=0 goal="" msg view base="" head root issue
     _INTAKE_REPO_OUTCOME="" _INTAKE_REPO_REASON="" _INTAKE_REPO_BODY="" _INTAKE_REPO_NOTES=""
     local -a tf=(--argjson tf '[{}]') mf=(--argjson mf '[{}]')
     [[ -n "$texts" && -s "$texts" ]] && tf=(--slurpfile tf "$texts")
@@ -222,9 +234,11 @@ _intake_repo_check() {
         | [$on[] | . as $r | select(any($h[]; .id == $r.id and .after == ($r | rec_lastmove)) | not) | .id] as $owed
         | [$mf[0].records[]? | select(rec_isfinding and rec_live and ((.fields.type // "") | IN('"$_IRC_TYPES"')))] as $fs
         | [$fs[] | select((.fields.about // "") as $a | $ids | index($a) | not) | {op: "move", id, to: rec_closeto, at: .state}] as $cl
-        | [($goal | tostring), ($ids | join(" ")), ($owed | join(" ")), ($cl | tojson), (($fs | length) - ($cl | length) | tostring)]
+        # Its open findings about those it judges, shown with their answers (ADR-068 §4).
+        | [$fs[] | select((.fields.about // "") as $a | $owed | index($a)) | .id] as $fo
+        | [($goal | tostring), ($ids | join(" ")), ($owed | join(" ")), ($cl | tojson), (($fs | length) - ($cl | length) | tostring), ($fo | join(" "))]
         | join("\u001e")' 2>/dev/null)" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="intake could not read its own records ($file)"; return 1; }
-    IFS=$'\x1e' read -r goal ids owed closes live <<< "$o"
+    IFS=$'\x1e' read -r goal ids owed closes live fo <<< "$o"
     # An issue's texts with no list written: broken. No texts: nothing to judge.
     if [[ "$goal" != true && ! -s "$file" && -s "$texts" ]]; then
         _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="the issue's requirements were not written — the issue was not checked against the repository"
@@ -240,7 +254,7 @@ _intake_repo_check() {
         [[ "$base" == "$head" ]] && base=""
         local -a files=("$file"); [[ "$goal" == true ]] && files=("$texts")
         [[ -s "$file" && "$goal" == true ]] && files=("$file" "$texts")
-        msg="$(zb_rec_message engine intake "$owed" "" "${files[@]}" 2>/dev/null)" \
+        msg="$(zb_rec_message engine intake "$owed${fo:+ $fo}" "" "${files[@]}" 2>/dev/null)" \
             && view="$(zb_rec_render_prompt "$msg" "${files[@]}" 2>/dev/null)" \
             || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="intake could not read the records it judges"; return 1; }
         _ireq_shown_v issue "$texts"
