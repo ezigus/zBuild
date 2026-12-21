@@ -47,6 +47,7 @@
 # AF20 a file that stops before its tagged tests (not built) stops for a new
 #      reason: its tags explain nothing, so it is the change's
 # AF21 only the temp path is taken out of a message: what follows it still counts
+# AF22 the temp folder's path inside another path (fixtures/<tmp>/x) is not a temp path
 # AF17 a test not built on the starting code that fails with the change fails
 #      for a new reason: it is the change's
 # AF16 an old failure whose message differs each run (a temp path) is still
@@ -323,6 +324,15 @@ printf 'ok=0\n' > "$R/lib.sh"; printf '#!/usr/bin/env bash\nexit 0\n' > "$R/test
 _run 21
 assert_eq "[AF21] the stage fails: the file now says rc=0, not rc=1" "fail" "$(_j '.outcome')"
 assert_eq "[AF21] ...nothing is excused" "" "$(_j '.data.already_failing // [] | join(",")')"
+
+print_test_section "AF22: a path that only holds the temp folder's name still counts"
+_repo r22; _zrunner
+printf '#!/usr/bin/env bash\nsource lib.sh\necho "expected fixtures${TMPDIR%%/}/case-$ok.txt"\nexit 1\n' > "$R/tests/unit/old-test.sh"
+_g add -A; _g commit -q --amend -m base; _g branch -f main HEAD
+printf 'ok=0\n' > "$R/lib.sh"; printf '#!/usr/bin/env bash\nexit 0\n' > "$R/tests/unit/ok-test.sh"; _g add -A; _g commit -q -m change
+_run 22
+assert_eq "[AF22] the stage fails: the file now names case-0, not case-1" "fail" "$(_j '.outcome')"
+assert_eq "[AF22] ...nothing is excused" "" "$(_j '.data.already_failing // [] | join(",")')"
 
 cleanup_test_env
 print_test_results

@@ -28,7 +28,11 @@ _test_af_ids_v() {
     [[ -n "$own" ]] || return 0
     if (( named )); then _tai["$4"]="${own%%:*}"; return 0; fi
     while [[ "$own" == *"$t"* ]]; do
-        m+="${own%%"$t"*}<tmp>"; own="${own#*"$t"}"; own="${own#"${own%%[!A-Za-z0-9._/+-]*}"}"
+        m+="${own%%"$t"*}"; own="${own#*"$t"}"
+        # Only a path that starts there (macOS may spell it /private/var/...):
+        # fixtures/tmp/x merely holds the name.
+        if [[ "$m" == *[A-Za-z0-9._+-] && "$m" != */private ]]; then m+="$t"; continue; fi
+        m+="<tmp>"; own="${own#"${own%%[!A-Za-z0-9._/+-]*}"}"
     done
     _tai["$4"]="$m$own"
 }
