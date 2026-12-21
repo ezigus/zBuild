@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # plugins/agent/build/lib/scope.sh — what build may change (#2508, ADR-069 §5).
-# Build may change any file outside the repository's test folders and none
-# inside them (scripts/lib/test-paths.sh), nor any file the repository defines
-# as off limits (_build_path_off_limits). It has no other file list: no scope
-# block, no plan files, no request for more.
+# Build changes only files a design step's areas hold (steps-trace.sh), none in
+# the repository's test folders (scripts/lib/test-paths.sh), nor any file the
+# repository defines as off limits (_build_path_off_limits). It has no other
+# file list: no scope block, no plan files, no request for more.
 # Sourced by plugin.sh after shared libs are loaded.
 
 [[ -n "${_ZBUILD_BUILD_SCOPE_LOADED:-}" ]] && return 0
@@ -46,8 +46,7 @@ _build_path_off_limits() {
     [[ ${#_BUILD_PRIVATE_PATTERNS[@]} -gt 0 ]] && private_path_match "$_p" "${_BUILD_PRIVATE_PATTERNS[@]}"
 }
 
-# _build_private_load [repo_root] — the repository's private-path patterns into
-# _BUILD_PRIVATE_PATTERNS: the check and build's prompt read the one list.
+# One list of the repository's private paths, read by the check and by build's prompt.
 _build_private_load() {
     local _root="${1:-${ZBUILD_REPO_ROOT:-}}" _l
     if [[ "$_BUILD_PRIVATE_LOADED" != "$_root" ]]; then

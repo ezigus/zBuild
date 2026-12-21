@@ -12,8 +12,9 @@
 #     [done] one marked
 # TB4 [wrong step] a wrong step goes to design: build's prompt says so, and the
 #     step judge does not take "the step is wrong" as not needed
-# TB5 [test wrong] a try that changes nothing, with a red acceptance test it
-#     answered not-mine, fix: test, is not refused for that test
+# TB5 [test wrong] a try that changes nothing, with a red acceptance test whose
+#     finding it answered not-mine, fix: test, is not refused for that test;
+#     a closed finding's answer, a fix: design-part, or another test is refused
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -113,12 +114,31 @@ print_test_section "TB5: a red test answered not-mine, fix: test"
 _kind() { jq -r '.data.build_kind // "" ' "$AD/build-output.json" 2>/dev/null; }
 assert_eq "[TB5] control: a try that changes nothing, its test red and unanswered, is refused" "inert_build|unusable" "$(_kind)|$(jq -r .outcome "$AD/build-output.json")"
 _art two
-_try "$STEP_NOT_NEEDED"$'\n\n'"$TF: not-mine — the test is wrong: tests/name-test.sh: it exits 1 whatever the code does"$'\nfix: test'
+# The answer need not name the file: the finding it answers is about the test.
+_try "$STEP_NOT_NEEDED"$'\n\n'"$TF: not-mine — the test is wrong: it exits 1 whatever the code does"$'\nfix: test'
 assert_eq "[TB5] the answer is kept, not-mine, for the test" "not-mine|test" \
     "$(jq -r --arg i "$TF" '[.answers[]? | select(.id == $i)][-1] | "\(.state)|\(.fix)"' "$AD/build-output.json" 2>/dev/null)"
 assert_eq "[TB5] the try is not refused for that test: it changed nothing, and is used" "empty_diff|pass" "$(_kind)|$(jq -r .outcome "$AD/build-output.json")"
 _absent "[TB5] ...no finding says it still fails" \
     "$(jq -r '.records[]? | select(.state == "open") | .text' "$AD/build-output.json" 2>/dev/null)" "still fails"
+# Only that test, only while that answer is current, and only fix: test.
+_stillred() { jq -r '[.records[]? | select(.state == "open") | .text | select(contains("still fails"))] | join(" ")' "$AD/build-output.json" 2>/dev/null; }
+zb_rec_move "$AD/test-author-output.json" test-author "$TF" closed '{"text": "the test is fixed"}' > /dev/null
+_old="$TF"; TF=""; zb_rec_new_v TF "$AD/test-author-output.json" test-author finding TAFAIL "tests/name-test.sh fails on the new code again" "$(jq -cn --arg a "$TT" '{about: $a, fix: "change"}')" > /dev/null
+zb_test_index_dir "$AD"
+_try "$STEP_NOT_NEEDED"
+assert_eq "[TB5] an answer to a finding since closed hands nothing on: the test red again is refused" "inert_build|unusable" "$(_kind)|$(jq -r .outcome "$AD/build-output.json")"
+_art three
+_try "$STEP_NOT_NEEDED"$'\n\n'"$TF: not-mine — the design must settle it: tests/name-test.sh pins the old name"$'\nfix: design-part'
+assert_eq "[TB5] a not-mine answer for the design, naming the test, is refused" "inert_build|unusable" "$(_kind)|$(jq -r .outcome "$AD/build-output.json")"
+# A second red test, no finding about it answered: it is still build's.
+printf '#!/usr/bin/env bash\n# [#%s/DSPRNT-1] the tool prints its name, again\nexit 1\n' "$ZBUILD_ISSUE" > "$R/tests/again-test.sh"
+git -C "$R" add -A >/dev/null 2>&1; git -C "$R" commit -q -m again >/dev/null 2>&1
+ZBUILD_RUN_START_COMMIT="$(git -C "$R" rev-parse HEAD)"
+_art four
+_try "$STEP_NOT_NEEDED"$'\n\n'"$TF: not-mine — the test is wrong: tests/name-test.sh and tests/again-test.sh exit 1 whatever the code does"$'\nfix: test'
+assert_eq "[TB5] the answer hands on its own test alone: another red test is refused" "inert_build|unusable" "$(_kind)|$(jq -r .outcome "$AD/build-output.json")"
+assert_contains "[TB5] ...named as the one that still fails" "$(_stillred)" "tests/again-test.sh still fails"
 
 # The step judge ran on the try that was not refused.
 print_test_section "TB4: the step judge"

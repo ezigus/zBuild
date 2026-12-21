@@ -13,8 +13,8 @@
 # B3 each one is reported (build.scope.violation, the summary's list)
 # B4 build's changes outside the test folders are kept and committed, with no
 #    file list from design or a plan
-# B5 build's prompt has no scope list; it says it may change any file outside
-#    the test folders and none inside them
+# B5 build's prompt has no scope list; it says it may change none of the files
+#    in the test folders
 # B6 build may answer a test that should change "not mine", and that answer is
 #    re-pointed to the stage that owns the tests (#2677: fix: test)
 # B7 build asks for no more files: its result carries no request to widen a

@@ -178,12 +178,7 @@ omit this line the pipeline falls back to the design's title.
 BUILD_PROMPT
 }
 
-# _build_compose_limits [repo_root]
-# What build must not do (#2308): the files it may change and its rules, each
-# from the list its check reads, whatever the repository's rules file says
-# (ADR-069 §5). Redaction (ADR-004) hides a private path's name, the env file's
-# and .git's among them, so they are said in words it keeps. The body places it
-# after everything build judges against.
+# Each limit from the list its check reads; names the redaction hides (ADR-004) said in words it keeps.
 _build_compose_limits() {
     local _globs _env _ok _priv=""
     zb_test_path_globs_v _globs "${1:-}"
