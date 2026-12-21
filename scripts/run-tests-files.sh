@@ -26,6 +26,19 @@ if [[ -n "$_RT_ORDER_CACHE" ]]; then
   _RT_ORDER_LOG="$(mktemp -t zbuild-order.XXXXXX 2>/dev/null)" || _RT_ORDER_LOG=""
 fi
 
+# ADR-078 §3: each file's result lines and exit code, for scripts/test-results.sh.
+# A run started inside a test file in the same repository keeps none, so it
+# never overwrites this one's.
+# shellcheck source=./lib/test-results-store.sh
+source "$SCRIPT_DIR/lib/test-results-store.sh"
+zb_test_results_store_v _RT_RESULTS
+if [[ "$_RT_RESULTS" == "${ZBUILD_RESULTS_STORE:-}" ]]; then
+  _RT_RESULTS=""
+else
+  rm -rf "$_RT_RESULTS"; mkdir -p "$_RT_RESULTS"
+  export ZBUILD_RESULTS_STORE="$_RT_RESULTS"
+fi
+
 # _rt_order_note <t0> <file> — this run's log line for one file (the lib's writer).
 _rt_order_note() { zb_test_order_note "${_RT_ORDER_LOG:-}" "$1" "$2"; }
 
@@ -161,7 +174,9 @@ _rt_checkout_guard() {
 }
 
 _rt_run() {
-  local _st0 _st1 _guard_rc=0
+  local _st0 _st1 _guard_rc=0 _rk="${_RT_RESULTS:+$_RT_RESULTS/${1//\//_}}"
+  local -x ZBUILD_RESULT_LINES="${_rk:+$_rk.lines}"
+  [[ -z "$_rk" ]] || : > "$ZBUILD_RESULT_LINES"
   _st0="$(_rt_checkout_state)"
   _rt_run_inner "$@" || _guard_rc=$?
   _st1="$(_rt_checkout_state)"
@@ -170,6 +185,7 @@ _rt_run() {
   if ! _rt_checkout_guard "$_st0" "$_st1" "$1" "$2"; then
     [[ "$_guard_rc" -eq 0 ]] && _guard_rc=1
   fi
+  [[ -z "$_rk" ]] || printf '%s\t%s\n' "$_guard_rc" "$1" > "$_rk.rc"
   return "$_guard_rc"
 }
 
