@@ -222,6 +222,10 @@ printf '%s\nassert_fail "bad" "x"\nprint_test_results\n' "$_head" > "$R10/tt/int
     bash scripts/run-tests.sh --tier all > /dev/null 2>&1) || true
 zb_repo_tests_load "$R10"; zb_repo_tests_results "$R10" "$TEST_TEMP_DIR/r10.out" || true
 assert_contains "[RT10] a tier that gave no result is a failed line" "$(cat "$TEST_TEMP_DIR/r10.out")" $'failed\tscripts/run-tests.sh\ttier integration\t'
+(cd "$R10" && ZBUILD_TESTS_DIR="$R10/tt" bash scripts/run-tests.sh --tier integration > /dev/null 2>&1) || true
+zb_repo_tests_results "$R10" "$TEST_TEMP_DIR/r10b.out" || true
+assert_contains "[RT10] a tier run alone that ends with a failing file: the file fails" "$(cat "$TEST_TEMP_DIR/r10b.out")" $'failed\ttt/integration/bad-test.sh'
+assert_contains "[RT10] ...and the run, which reached its end, passes" "$(cat "$TEST_TEMP_DIR/r10b.out")" $'passed\tscripts/run-tests.sh\trun'
 
 # A run killed outright (no trap runs) is a failed line too: the run is a check
 # of its own, failed when it starts and passed only when it ends.

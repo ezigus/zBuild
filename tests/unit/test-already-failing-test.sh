@@ -44,6 +44,9 @@
 #      failing) is never already failing: why it stopped cannot be compared
 # AF19 a file whose only failure is its own line, failing the same way, is
 #      already failing though its message names a temp path
+# AF20 a file that stops before its tagged tests (not built) stops for a new
+#      reason: its tags explain nothing, so it is the change's
+# AF21 only the temp path is taken out of a message: what follows it still counts
 # AF17 a test not built on the starting code that fails with the change fails
 #      for a new reason: it is the change's
 # AF16 an old failure whose message differs each run (a temp path) is still
@@ -302,6 +305,24 @@ printf '# a change\n' > "$R/README.md"; _g add -A; _g commit -q -m change
 _run 19
 assert_eq "[AF19] the stage passes" "pass" "$(_j '.outcome')"
 assert_eq "[AF19] ...the file is already failing" "tests/unit/old-test.sh" "$(_j '.data.already_failing // [] | join(",")')"
+
+print_test_section "AF20: a file that stops before its tags, for a new reason, is not excused"
+_repo r20; _zrunner
+printf '#!/usr/bin/env bash\nsource lib.sh\necho "  ⊘ [#9/SPEC-1]"\nif [[ "$ok" == 1 ]]; then helper_old; else ZB_X_unset_crash; fi\n' > "$R/tests/unit/old-test.sh"
+_g add -A; _g commit -q --amend -m base; _g branch -f main HEAD
+printf 'ok=0\n' > "$R/lib.sh"; printf '#!/usr/bin/env bash\nexit 0\n' > "$R/tests/unit/ok-test.sh"; _g add -A; _g commit -q -m change
+_run 20
+assert_eq "[AF20] the stage fails" "fail" "$(_j '.outcome')"
+assert_eq "[AF20] ...nothing is excused" "" "$(_j '.data.already_failing // [] | join(",")')"
+
+print_test_section "AF21: text after a temp path still counts"
+_repo r21; _zrunner
+printf '#!/usr/bin/env bash\nsource lib.sh\nd="$(mktemp -u)"\necho "wrote $d,rc=$ok"\nexit 1\n' > "$R/tests/unit/old-test.sh"
+_g add -A; _g commit -q --amend -m base; _g branch -f main HEAD
+printf 'ok=0\n' > "$R/lib.sh"; printf '#!/usr/bin/env bash\nexit 0\n' > "$R/tests/unit/ok-test.sh"; _g add -A; _g commit -q -m change
+_run 21
+assert_eq "[AF21] the stage fails: the file now says rc=0, not rc=1" "fail" "$(_j '.outcome')"
+assert_eq "[AF21] ...nothing is excused" "" "$(_j '.data.already_failing // [] | join(",")')"
 
 cleanup_test_env
 print_test_results

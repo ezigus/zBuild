@@ -244,13 +244,13 @@ source "$SCRIPT_DIR/run-tests-tiers.sh"
 
 case "$tier" in
   unit|integration|e2e|golden)
-    run_tier "$tier"; _rt_run_ended $?
+    _rt_rc=0; run_tier "$tier" || _rt_rc=$?; _rt_run_ended "$_rt_rc"
     ;;
   mutation)
-    _rt_run_mutation; _rt_run_ended $?
+    _rt_rc=0; _rt_run_mutation || _rt_rc=$?; _rt_run_ended "$_rt_rc"
     ;;
   lint)
-    run_lint_tier; _rt_run_ended $?
+    _rt_rc=0; run_lint_tier || _rt_rc=$?; _rt_run_ended "$_rt_rc"
     ;;
   all)
     overall_rc=0

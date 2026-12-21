@@ -50,7 +50,8 @@ _rt_record_check() {
 # or ended early never reads as a pass.
 [[ -z "$_RT_RESULTS" ]] || printf '%s\n' "the run ended before it finished" > "$_RT_RESULTS/_check_run.tail"
 [[ -z "$_RT_RESULTS" ]] || printf '1\tscripts/run-tests.sh\trun\n' > "$_RT_RESULTS/_check_run.rc"
-# _rt_run_ended [rc] — the run reached its end; returns rc, so a caller keeps its status.
+# _rt_run_ended [rc] — the run reached its end; returns rc, so a caller keeps its
+# status (under set -e, a caller catches a failing tier's rc to get here).
 _rt_run_ended() { _rt_record_check run scripts/run-tests.sh 0; return "${1:-0}"; }
 
 # _rt_order_note <t0> <file> — this run's log line for one file (the lib's writer).

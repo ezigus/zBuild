@@ -14,7 +14,8 @@ declare -A seen told
 for rcf in "$store"/*.rc; do
     # A check that is no test file (lint, mutation) carries its own id.
     cid=""; IFS=$'\t' read -r rc file cid < "$rcf"
-    id="${file#"$PWD"/}"; fst=passed
+    # A path with // in it (a TMPDIR ending in /) is the same path: compare without.
+    id="${file//\/\//\/}"; id="${id#"${PWD//\/\//\/}"/}"; fst=passed
     seen=(); told=(); reached=""
     if [[ -z "$cid" && -f "${rcf%.rc}.lines" ]]; then
         while IFS=$'\t' read -r st label msg; do

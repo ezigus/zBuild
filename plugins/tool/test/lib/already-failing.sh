@@ -11,22 +11,24 @@
 # not-built tests in <lines>, each id to how it failed, and the ids of every test
 # of it that ran. How a named test failed is its status (its message can name a
 # path that differs each run). The file's own line says why the file stopped:
-# beside a failing named test that explains it, its exit code; alone, its whole
-# message, each path under the temp folder taken out.
+# beside a failed named test that explains it, its exit code; else (a not-built
+# test says only that the file stopped), its whole
+# message, each path under the temp folder taken out (only the path: the
+# characters a path is made of).
 _test_af_ids_v() {
-    local -n _tai="$1" _tar="$2"; local st f id _r own="" t="${TMPDIR:-/tmp}" m=""
+    local -n _tai="$1" _tar="$2"; local st f id _r own="" t="${TMPDIR:-/tmp}" m="" named=0
     _tai=(); _tar=(); t="${t%/}/"
     [[ -f "$3" ]] || return 0
     while IFS=$'\t' read -r st f id _r || [[ -n "$st" ]]; do
         [[ "$f" == "$4" ]] || continue
         [[ "$st" == passed || "$st" == failed ]] && _tar["$id"]=1
         [[ "$st" == failed || "$st" == not-built ]] || continue
-        if [[ "$id" == "$4" ]]; then own="$st $_r"; else _tai["$id"]="$st"; fi
+        if [[ "$id" == "$4" ]]; then own="$st $_r"; else _tai["$id"]="$st"; [[ "$st" == failed ]] && named=1; fi
     done < "$3"
     [[ -n "$own" ]] || return 0
-    if (( ${#_tai[@]} > 0 )); then _tai["$4"]="${own%%:*}"; return 0; fi
+    if (( named )); then _tai["$4"]="${own%%:*}"; return 0; fi
     while [[ "$own" == *"$t"* ]]; do
-        m+="${own%%"$t"*}<tmp>"; own="${own#*"$t"}"; own="${own#"${own%%[[:space:]\'\":]*}"}"
+        m+="${own%%"$t"*}<tmp>"; own="${own#*"$t"}"; own="${own#"${own%%[!A-Za-z0-9._/+-]*}"}"
     done
     _tai["$4"]="$m$own"
 }
