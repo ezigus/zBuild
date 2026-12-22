@@ -36,8 +36,8 @@
 # B9 [guard]  a changed [no-code] test that passes on the old code is no
 #             finding: it need not fail there (review on #2446)
 # B11 [change] a [done] requirement gets a test too (#2517, ADR-069): it is in the
-#             prompt with its tag, its test must pass after the change and need
-#             not fail before; a design whose every requirement is done still
+#             prompt with its tag, its test must pass on the code before the
+#             change and after (ADR-069 §4); a design whose every requirement is done still
 #             calls the model; a [done] test that passes on the old code is no
 #             finding, and one that fails there is (the old code is said to do it)
 # B12 [change] #1764 run 43772987273: a file that runs to the end with failures
@@ -279,8 +279,8 @@ _AP="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"
 assert_eq "[B11] a design whose every requirement is done still calls the model" "1" "$CALLS"
 assert_contains "[B11] the [done] requirement is in the prompt" "$_AP" "DSEMPT-1 [done] an empty input returns rc 1"
 assert_contains "[B11] ...with its tag" "$_AP" "tag: $T1"
-assert_contains "[B11] ...and what its test must do: pass after the change, without having to fail before" "$_AP" \
-    "its test must pass after this change; it need not fail before"
+assert_contains "[B11] ...and what its test must do: pass on the code from before the change, and after" "$_AP" \
+    "its test must pass on that code, and after this change"
 assert_eq "[B11] a [done] test that passes on the old code is no finding" "pass" "$OUTCOME"
 WRITE=(fails); _run
 assert_contains "[B11] a [done] test that fails on the old code is a finding" "$FINDINGS" \

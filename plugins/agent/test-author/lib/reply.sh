@@ -129,7 +129,7 @@ _ta_done_open_v() {
 # _TA_CHECK_OPEN to how many of its findings are open.
 _ta_check() {
     local design="$1" repo="$2" tier="$3" art="${4%/}" rec="${4%/}/test-author-output.json" ids="" vids="" view="" specs="" lines="" msg framed rc=0 t f
-    _TA_CHECK_OUTCOME="" _TA_CHECK_UNTESTABLE="" _TA_CHECK_OPEN=0 _TA_CHECK_RAISED="[]"
+    _TA_CHECK_OUTCOME="" _TA_CHECK_UNTESTABLE="" _TA_CHECK_NOTDOC="" _TA_CHECK_OPEN=0 _TA_CHECK_RAISED="[]"
     [[ -s "$rec" ]] || return 0
     # The test records it has not judged since their latest change.
     # An answer to one of its findings it has not seen brings it back too, though
@@ -159,9 +159,10 @@ _ta_check() {
     # check says whether the answer settles it (ADR-067 §7).
     view="$(zb_rec_render_prompt "$(zb_rec_message engine test-author "$ids${vids:+ $vids}" "$ids" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
     zb_design_load "$design" || true
-    local sid; for sid in ${_ZBD_SPECS[@]+"${_ZBD_SPECS[@]}"}; do
+    local sid docs=" "; for sid in ${_ZBD_SPECS[@]+"${_ZBD_SPECS[@]}"}; do
         t=""; acceptance_spec_render_v t "$design" "$sid"
         specs+="- $sid [${_ZBD_TAG[$sid]}]: $t"$'\n'
+        [[ "${_ZBD_TAG[$sid]}" == doc ]] && docs+="$sid "
     done
     for sid in $gspecs; do specs+="- $sid: removed from the design"$'\n'; done
     [[ -n "$gspecs$gtests" ]] && specs+=$'\n'"$ZB_CHECK_GONE_RULE"$'\n'
@@ -177,7 +178,7 @@ _ta_check() {
     framed="$(stage_prompt_compose_text --fresh "$(_ta_check_own)" \
         "THE SPECS (design's):"$'\n'"${specs:-(none)}"$'\n'"THE DESIGN'S STEPS:"$'\n'"$(_ta_steps_text "$design")"$'\n\n'"YOUR TEST RECORDS:"$'\n'"$view"$'\n\n'"THEIR CHECKS WITH NO TAG:"$'\n'"${lines:-(none)}" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _TA_CHECK_OUTCOME=misconfigured; return 0; }
-    _TCK_IDS=" $ids${aspecs:+ $aspecs} " _TCK_SPECS=" ${_ZBD_SPECS[*]-}${gspecs:+ $gspecs} " _TCK_TIER="$tier" _TCK_REPO="$repo" _TCK_LEFT="" _TCK_REC="$rec"
+    _TCK_IDS=" $ids${aspecs:+ $aspecs} " _TCK_SPECS=" ${_ZBD_SPECS[*]-}${gspecs:+ $gspecs} " _TCK_DOCS="$docs" _TCK_TIER="$tier" _TCK_REPO="$repo" _TCK_LEFT="" _TCK_REC="$rec"
     local -x ZBUILD_ROUTE_CALL=check
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"],\"closes\":true}" \
         _tck_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
@@ -197,12 +198,17 @@ _ta_check() {
     _ta_check_count "$rec"
 }
 
-# _ta_check_count <records> — _TA_CHECK_OPEN and _TA_CHECK_UNTESTABLE from its
-# open validator findings.
+# _ta_check_count <records> — _TA_CHECK_OPEN, _TA_CHECK_UNTESTABLE and
+# _TA_CHECK_NOTDOC (design's to settle) from its open validator findings, and
+# _TA_CHECK_WHY, the reason a round they end gives.
 _ta_check_count() {
     local o; o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith("validator:")))]
-        | "\(length)\u001f\([.[] | select(.fields.check == "validator:untestable") | .fields.about // empty] | join(" "))"' "$1" 2>/dev/null)"
-    _TA_CHECK_OPEN="${o%%$'\x1f'*}"; _TA_CHECK_UNTESTABLE="${o#*$'\x1f'}"
+        | def about($c): [.[] | select(.fields.check == $c) | .fields.about // empty] | join(" ");
+        "\(length)\u001f\(about("validator:untestable"))\u001f\(about("validator:not-doc"))"' "$1" 2>/dev/null)"
+    _TA_CHECK_OPEN="${o%%$'\x1f'*}"; o="${o#*$'\x1f'}"; _TA_CHECK_UNTESTABLE="${o%%$'\x1f'*}"; _TA_CHECK_NOTDOC="${o#*$'\x1f'}"
+    [[ "$o" == *$'\x1f'* ]] || _TA_CHECK_NOTDOC=""
+    _TA_CHECK_WHY="${_TA_CHECK_NOTDOC%% *} is tagged [doc] but asks for behaviour a test can check — design must settle it"
+    [[ -z "$_TA_CHECK_UNTESTABLE" ]] || _TA_CHECK_WHY="${_TA_CHECK_UNTESTABLE%% *} cannot be proven by any test — design must rewrite it"
     [[ "$_TA_CHECK_OPEN" =~ ^[0-9]+$ ]] || _TA_CHECK_OPEN=0
 }
 
@@ -220,7 +226,7 @@ _tck_hold() {
     # One jq (ADR-065): its ops and problems, then what it raised (JSON), each
     # quote and what it leaves unanswered; a second jq only when a quote is bad.
     local _tf=/dev/null; [[ -s "${_TCK_REC:-}" ]] && _tf="$_TCK_REC"
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "$_TCK_IDS" --arg specs "$_TCK_SPECS" --slurpfile f "$_tf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "$_TCK_IDS" --arg specs "$_TCK_SPECS" --arg docs "${_TCK_DOCS:- }" --slurpfile f "$_tf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         # The same claim raised again (audit A2): it stands; a closed
         # or overturned one is never raised again under its id (D-3).
         ([($f[0] // {}).records[]? | select(rec_isfinding and ((.fields.check // "") | startswith("validator:")))]) as $mine
@@ -229,16 +235,19 @@ _tck_hold() {
           if $o.op == "answer" and $o.state == "holds" and ($ids | contains(" \($o.id) ")) then .ops += [$o]
           elif $o.op == "new" and ($o | rec_isfinding) then
             ($o.fields.check // "") as $c | ($o | f_about[0] // "") as $a
-            | if ($c | IN("corresponds", "unasked", "untestable", "sections", "cleanup") | not) then .soft += ["line \($o.line): \($o.code) names no problem the check knows: check: corresponds, unasked, sections, cleanup or untestable"]
+            | ($c | IN("untestable", "not-doc")) as $sp
+            | if ($c | IN("corresponds", "unasked", "untestable", "not-doc", "sections", "cleanup") | not) then .soft += ["line \($o.line): \($o.code) names no problem the check knows: check: corresponds, unasked, sections, cleanup, untestable or not-doc"]
+              elif $c != "not-doc" and ($docs | contains(" \($a) ")) then .soft += ["line \($o.line): \($o.code): \($a) is a doc: it has no test; when it asks for behaviour a test can check, say so: check: not-doc"]
+              elif $c == "not-doc" and ($docs | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is not-doc: about a SPEC tagged [doc]: about: <its id>"]
               elif $c == "untestable" and ($specs | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is untestable: about the SPEC no test can prove: about: <its id>"]
-              elif $c != "untestable" and ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the test records shown: about: <its id>"]
+              elif ($sp | not) and ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the test records shown: about: <its id>"]
               elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for it to be accepted"]
-              elif $c != "untestable" and (($o.fields.quote // "") == "") then .soft += ["line \($o.line): \($o.code) quotes nothing: quote: <file> | <the line>"]
-              # The kind to fix: design for a SPEC no test can prove, else the test.
-              else ($o | .fields = (.fields + {type: "own-check", check: "validator:\($c)", fix: (if $c == "untestable" then "design-part" else "test" end)})) as $n
+              elif ($sp | not) and (($o.fields.quote // "") == "") then .soft += ["line \($o.line): \($o.code) quotes nothing: quote: <file> | <the line>"]
+              # The kind to fix: design for a SPEC no test can prove or no doc, else the test.
+              else ($o | .fields = (.fields + {type: "own-check", check: "validator:\($c)", fix: (if $sp then "design-part" else "test" end)})) as $n
                 | .ops += [$n | rec_raise($mine) | . + {line: $o.line}]
                 | .raised += [{about: $a, check: "validator:\($c)", claim: ($n | f_claim), line: $o.line}]
-                | if $c != "untestable" then .quotes += [{code: $o.code, q: $o.fields.quote, line: $o.line}] else . end end
+                | if ($sp | not) then .quotes += [{code: $o.code, q: $o.fields.quote, line: $o.line}] else . end end
           else .hard += ["line \($o.line): the check states holds on a test record it finds right or raises a finding about one; nothing else"] end)
         | def left($ops; $rz): [$ids | split(" ")[] | select(. != "") | select(. as $i | (($ops | any(.id == $i)) or ($rz | any(.about == $i))) | not)] | join(" ");
         holdout([([.raised[] | del(.line)] | tojson),
@@ -297,6 +306,11 @@ When a SPEC is something no test could prove — no test could observe it — it
 design's to rewrite:
 TACHCK: open — <the SPEC's id> cannot be proven by a test: <why> — ACCEPTED IF: <what the SPEC must say for a test to observe it>
 check: untestable
+about: <the SPEC's id>
+
+A SPEC tagged [doc] is a change to a doc: it has no test, and no finding asks for one. Judge whether it is a doc: one that asks for behaviour a test can check is design's to settle:
+TACHCK: open — <the SPEC's id> is not a doc: <the behaviour a test can check> — ACCEPTED IF: <what the SPEC must say>
+check: not-doc
 about: <the SPEC's id>
 EOF
     printf '\n%s\n\n%s\n' "$_rf" "$_tr"
