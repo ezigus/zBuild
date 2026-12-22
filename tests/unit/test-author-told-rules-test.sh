@@ -116,6 +116,13 @@ assert_eq "[AR2] a doc SPEC that asks for behaviour is a finding for design" "DS
 assert_eq "[AR2] ...the try ends, its round going to design" "fail" "$(jq -r .outcome "$A/test-author-output.json" 2>/dev/null)"
 assert_contains "[AR2] ...saying so" "$(jq -r .reason "$A/test-author-output.json" 2>/dev/null)" "DSDOCS-1 is tagged [doc] but asks for behaviour a test can check"
 assert_eq "[AR2] ...and the round ends" "true" "$(jq -r .data.ends_round "$A/test-author-output.json" 2>/dev/null)"
+# A code SPEC no test can prove still ends the round, saying only so.
+printf 'TACHCK: open — DSEMPT-1 cannot be proven by a test: it is prose — ACCEPTED IF: it names a behaviour\ncheck: untestable\nabout: DSEMPT-1\n' > "$TEST_TEMP_DIR/check-extra"
+: > "$TEST_TEMP_DIR/checks"
+_run untestable
+assert_eq "[AR2] control: a code SPEC no test can prove ends the round, its reason that alone" \
+    "fail|DSEMPT-1 cannot be proven by any test — design must rewrite it" \
+    "$(jq -r '"\(.outcome)|\(.reason)"' "$A/test-author-output.json" 2>/dev/null)"
 # Nor a finding about a [doc] SPEC's test of any other kind.
 printf 'TACHCK: open — DSDOCS-1 has no assertion — ACCEPTED IF: a test checks the README\ncheck: corresponds\nabout: DSDOCS-1\nquote: tests/a-test.sh | exit 1\n' > "$TEST_TEMP_DIR/check-extra"
 : > "$TEST_TEMP_DIR/checks"

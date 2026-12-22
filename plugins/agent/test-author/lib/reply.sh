@@ -199,13 +199,16 @@ _ta_check() {
 }
 
 # _ta_check_count <records> — _TA_CHECK_OPEN, _TA_CHECK_UNTESTABLE and
-# _TA_CHECK_NOTDOC (design's to settle) from its open validator findings.
+# _TA_CHECK_NOTDOC (design's to settle) from its open validator findings, and
+# _TA_CHECK_WHY, the reason a round they end gives.
 _ta_check_count() {
     local o; o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith("validator:")))]
         | def about($c): [.[] | select(.fields.check == $c) | .fields.about // empty] | join(" ");
         "\(length)\u001f\(about("validator:untestable"))\u001f\(about("validator:not-doc"))"' "$1" 2>/dev/null)"
     _TA_CHECK_OPEN="${o%%$'\x1f'*}"; o="${o#*$'\x1f'}"; _TA_CHECK_UNTESTABLE="${o%%$'\x1f'*}"; _TA_CHECK_NOTDOC="${o#*$'\x1f'}"
     [[ "$o" == *$'\x1f'* ]] || _TA_CHECK_NOTDOC=""
+    _TA_CHECK_WHY="${_TA_CHECK_NOTDOC%% *} is tagged [doc] but asks for behaviour a test can check — design must settle it"
+    [[ -z "$_TA_CHECK_UNTESTABLE" ]] || _TA_CHECK_WHY="${_TA_CHECK_UNTESTABLE%% *} cannot be proven by any test — design must rewrite it"
     [[ "$_TA_CHECK_OPEN" =~ ^[0-9]+$ ]] || _TA_CHECK_OPEN=0
 }
 
