@@ -74,7 +74,8 @@ _ta_commit_testfiles() {
     git -C "$repo" rev-parse --git-dir >/dev/null 2>&1 || return 0
     zb_test_folder_changes_v files "$repo" gone
     [[ ${#files[@]} -gt 0 ]] || return 0
-    # One added then deleted is only taken out of the index: git knows no such path.
+    # A path new to the index and since deleted is only taken out of it: git
+    # knows no such path to commit. With none left, there is nothing to commit.
     for p in "${gone[@]}"; do g[$p]=1; done
     for p in "${files[@]}"; do [[ -n "${g[$p]:-}" ]] || commit+=("$p"); done
     # Each path takes the state it has on disk, whatever the call did to it:
@@ -82,8 +83,8 @@ _ta_commit_testfiles() {
     # git's error kept in a file, not a $( ): no process for it (ADR-065).
     local ef="${ZBUILD_STAGE_SCRATCH:-${TMPDIR:-/tmp}}/test-author-commit.err"
     if ! git -C "$repo" update-index --add --remove -- "${files[@]}" 2>"$ef" \
-        || ! git -C "$repo" commit -q --no-verify --author "zbuild-pipeline <pipeline@local>" \
-            -m "$msg" -- "${commit[@]}" >/dev/null 2>"$ef"; then
+        || { (( ${#commit[@]} )) && ! git -C "$repo" commit -q --no-verify --author "zbuild-pipeline <pipeline@local>" \
+            -m "$msg" -- "${commit[@]}" >/dev/null 2>"$ef"; }; then
         IFS= read -r -d '' err < "$ef" || true
         _TA_COMMIT_ERR="could not commit its change to the test folders: ${err//$'\n'/ }"
         return 1

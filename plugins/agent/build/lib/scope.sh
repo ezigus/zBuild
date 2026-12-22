@@ -65,11 +65,8 @@ _build_private_load() {
 _build_tests_committed() {
     local -a _left=() _gl=()
     local -A _was=()
-    local _e _p _globs _skip=0 _mark="${1%/*}/build-pass.txt" _last=""
+    local _e _p _globs _skip=0
     _BUILD_HEAD=""
-    # A pass cut short before its check put its own test edits back: the next one does.
-    [[ -s "$_mark" ]] && IFS= read -r _last < "$_mark"
-    printf 'open\n' > "$_mark" 2>/dev/null || true
     zb_test_path_globs_v _globs "$2"; read -ra _gl <<< "$_globs"
     if [[ -s "${ZBUILD_RUN_UNTRACKED_AT_START:-}" ]]; then
         while IFS= read -r -d '' _p; do _was[$_p]=1; done < "$ZBUILD_RUN_UNTRACKED_AT_START"
@@ -87,7 +84,7 @@ _build_tests_committed() {
         esac
         (( ${#_gl[@]} )) && _zb_test_globs_match "$_p" "${_gl[@]}" && [[ -z "${_was[$_p]:-}" ]] && _left+=("$_p")
     done < <(git -C "$2" status --porcelain=v2 -z --branch --untracked-files=all 2>/dev/null)
-    [[ "$_last" != open && ${#_left[@]} -gt 0 ]] || return 0
-    stage_result_write "$1" broken "the test folders held changes not committed when build started (an earlier stage did not commit its work): ${_left[*]}"
+    (( ${#_left[@]} )) || return 0
+    stage_result_write "$1" broken "the test folders held changes not committed when build started: ${_left[*]}"
     return 1
 }

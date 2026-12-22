@@ -6,7 +6,10 @@
 # CA1 [kinds] a new file, an edited one, one removed with rm, one removed with
 #     git rm, and one renamed: after the stage the tree is clean, and its
 #     commit holds each change
-#     (and a file it added, then deleted, leaves nothing)
+#     (a file it added, or renamed, then deleted leaves nothing more)
+# CA3 [nothing] a call whose only test-folder change is a file added then
+#     deleted: nothing to commit, no failure, and a non-test file it staged is
+#     not committed
 # CA2 [failed] its change cannot be staged, or cannot be committed: the stage
 #     ends broken, with git's error in its reason
 set -uo pipefail
@@ -38,6 +41,11 @@ mock_binary claude 'p="$(cat)"; r="LOOP_COMPLETE"
 source "$ZB_RR/tests/lib/test-helpers-repos.sh" >/dev/null 2>&1
 if [[ "$p" == *"Your job: judge each test record"* || "$p" == *"carry no requirement'"'"'s tag"* || "$p" == *"judge every part of it against its test"* ]]; then
     r="$(zb_test_check_ok "$p")"
+elif [[ ! -e "$ZB_T/wrote-$ZB_RUN" && "$ZB_RUN" == gone ]]; then
+    : > "$ZB_T/wrote-$ZB_RUN"
+    printf "#!/usr/bin/env bash\nprintf \"  ✗ %%s it holds\\\\n\" \"%s\"\nexit 1\n" "$T1" > tests/a-test.sh; git add tests/a-test.sh; git commit -qm own
+    printf "# gone\n" > tests/gone-test.sh; git add tests/gone-test.sh; mv tests/gone-test.sh "$ZB_T/gone.$ZB_RUN"
+    printf "x\n" > README; git add README
 elif [[ ! -e "$ZB_T/wrote-$ZB_RUN" ]]; then
     : > "$ZB_T/wrote-$ZB_RUN"
     printf "#!/usr/bin/env bash\nprintf \"  ✗ %%s it holds\\\\n\" \"%s\"\nexit 1\n" "$T1" > tests/a-test.sh
@@ -46,6 +54,7 @@ elif [[ ! -e "$ZB_T/wrote-$ZB_RUN" ]]; then
     git rm -q tests/gitrm-test.sh
     git mv tests/old-name-test.sh tests/new-name-test.sh
     printf "# gone\n" > tests/gone-test.sh; git add tests/gone-test.sh; mv tests/gone-test.sh "$ZB_T/gone.$ZB_RUN"
+    git mv tests/rd-test.sh tests/rd2-test.sh; mv tests/rd2-test.sh "$ZB_T/rd2.$ZB_RUN"
     [[ -e "$ZB_T/lock" ]] && : > .git/index.lock
     [[ -e "$ZB_T/nocommit" ]] && { git config user.useConfigOnly true; git config --unset user.email; git config --unset user.name; }
 fi
@@ -60,7 +69,7 @@ _run() {
     mkdir -p "$A" "$R/tests"
     ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t
       printf 'seed\n' > README
-      for f in edit rm gitrm old-name; do printf '# %s\n' "$f" > "tests/$f-test.sh"; done
+      for f in edit rm gitrm old-name rd; do printf '# %s\n' "$f" > "tests/$f-test.sh"; done
       git add -A && git commit -q -m seed ) >/dev/null 2>&1
     zb_fixture_repo_tests "$R"
     ( cd "$R" && { git add -A; git commit -q -m tests; git checkout -q -b work; } ) >/dev/null 2>&1
@@ -81,6 +90,7 @@ assert_contains "[CA1] ...the edited one" "$CH" $'M\ttests/edit-test.sh'
 assert_contains "[CA1] ...the one removed with rm" "$CH" $'D\ttests/rm-test.sh'
 assert_contains "[CA1] ...the one removed with git rm" "$CH" $'D\ttests/gitrm-test.sh'
 assert_contains "[CA1] ...and the renamed one" "$CH" $'tests/old-name-test.sh\ttests/new-name-test.sh'
+assert_contains "[CA1] ...and the one renamed then removed, as removed" "$CH" $'D\ttests/rd-test.sh'
 _r="$(jq -r .reason "$A/test-author-output.json" 2>/dev/null)"
 if [[ "$_r" == "changed "[1-9]*" test file(s)"* ]]; then assert_pass "[CA1] ...and the stage says it changed them"
 else assert_fail "[CA1] ...and the stage says it changed them" "$_r"; fi
@@ -96,6 +106,16 @@ mv "$TEST_TEMP_DIR/lock" "$TEST_TEMP_DIR/lock.used"; : > "$TEST_TEMP_DIR/nocommi
 _run nocommit
 assert_eq "[CA2] staged, but the commit cannot be made: the stage ends broken" "broken" "$(jq -r .outcome "$A/test-author-output.json" 2>/dev/null)"
 assert_contains "[CA2] ...with git's error" "$(jq -r .reason "$A/test-author-output.json" 2>/dev/null)" "no email was given"
+
+# ── CA3 ──────────────────────────────────────────────────────────────────────
+print_test_section "CA3: nothing left to commit"
+_run gone
+assert_eq "[CA3] setup: the call made its changes" "yes" "$([[ -e "$TEST_TEMP_DIR/wrote-gone" ]] && echo yes)"
+if [[ "$(jq -r .outcome "$A/test-author-output.json" 2>/dev/null)" == broken ]]; then
+    assert_fail "[CA3] a file added then deleted, the only change: no failure" "$(jq -r .reason "$A/test-author-output.json")"
+else assert_pass "[CA3] a file added then deleted, the only change: no failure"; fi
+assert_eq "[CA3] ...the test folders clean" "" "$(git -C "$R" status --porcelain -- tests)"
+assert_eq "[CA3] ...and the non-test file it staged is not committed by it" "" "$(git -C "$R" log --format=%H -1 main..HEAD -- README 2>/dev/null)"
 
 cleanup_test_env
 print_test_results

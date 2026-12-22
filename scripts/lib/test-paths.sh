@@ -205,7 +205,8 @@ zb_test_folder_branch_lines_v() {
 
 # zb_test_folder_changes_v <array_var> [repo_root] [gone_var] — each file in
 # the test folders that differs from HEAD or the index (#2508); <gone_var> gets
-# those added to the index then deleted, which HEAD never held (one git fork).
+# those new to the index (added, renamed or copied to) and since deleted, which
+# neither HEAD nor the disk holds (one git fork).
 zb_test_folder_changes_v() {
     local -n _ztc_out="$1"; local _root="${2:-${ZBUILD_REPO_ROOT:-$PWD}}" _globs _e _p
     local -a _gl=() _ztc_none=()
@@ -222,7 +223,7 @@ zb_test_folder_changes_v() {
         [[ "$_e" == R* || "$_e" == C* ]] && _skip=1
         _p="${_e:3}"
         _zb_test_globs_match "$_p" "${_gl[@]}" || continue
-        _ztc_out+=("$_p"); [[ "${_e:0:2}" == AD ]] && _ztc_g+=("$_p")
+        _ztc_out+=("$_p"); [[ "${_e:0:1}" == [ARC] && ! -e "$_root/$_p" ]] && _ztc_g+=("$_p")
     done < <(git -C "$_root" status --porcelain -z --untracked-files=all 2>/dev/null)
     return 0
 }

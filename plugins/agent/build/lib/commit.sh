@@ -84,7 +84,7 @@ _build_parse_commit_summary() {
 _build_commit_iteration() {
     local repo_root="$1"
     local scope_violation="$3"
-    local build_verdict="$4"
+    local _verdict_in="$4"   # build_verdict is the caller's: a failed commit sets it
     local response_text="$5"
     local plan_title="$6"
     local iter="${7:-1}"
@@ -93,7 +93,7 @@ _build_commit_iteration() {
 
     # A test-folder change does not skip the commit (#2185): it was already put
     # back, so what lands is the rest of build's work.
-    : "$scope_violation" "$build_verdict"
+    : "$scope_violation" "$_verdict_in"
 
     local -a add_args=() _gl=()
     local f _globs
@@ -118,6 +118,8 @@ _build_commit_iteration() {
     git -C "$repo_root" add -A -- "${add_args[@]}" 2>"$ef" || {
         IFS= read -r -d '' err < "$ef" || true
         stage_result_add "$2" broken "could not commit its change: ${err//$'\n'/ }" || true
+        # shellcheck disable=SC2034  # the caller's verdict, by dynamic scope
+        build_verdict="broken"
         emit_event "build.commit.skipped" "plugin=build" "reason=commit_failed" "iter=$iter"
         return 0
     }
@@ -140,6 +142,8 @@ _build_commit_iteration() {
         -m "$commit_msg" -m "Zbuild-Stage: build" 2>"$ef"; then
         IFS= read -r -d '' err < "$ef" || true
         stage_result_add "$2" broken "could not commit its change: ${err//$'\n'/ }" || true
+        # shellcheck disable=SC2034  # the caller's verdict, by dynamic scope
+        build_verdict="broken"
         warn "_build_commit_iteration: git commit failed in $repo_root"
         emit_event "build.commit.skipped" "plugin=build" \
             "reason=commit_failed" "iter=$iter"
