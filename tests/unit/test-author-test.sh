@@ -123,12 +123,12 @@ _P="$(cat "$_TA_PROMPT" 2>/dev/null || true)"
 assert_contains "[TA-P1] a [change] requirement says its test must fail before and pass after" \
     "$_P" "must FAIL on the code as it was before this change, and pass after"
 # #2304 (ADR-069 §4): a [no-code] requirement's test need not fail first.
-# #2517: a [done] requirement gets a test too, which need not fail first.
+# #2517: a [done] requirement gets a test too, which passes on the old code (ADR-069 §4).
 assert_contains "[T1] a [no-code] requirement says its test must pass after and need not fail before" \
     "$_P" "its test must pass after this change; it need not fail before"
 assert_contains "[T1] a [done] requirement is in the prompt (#2517)" "$_P" "DSSPEC-3 [done] results already carry a schema_version"
-assert_contains "[T1] ...its test need not fail before" "$_P" \
-    "the code from before this change already does this: its test must pass after this change; it need not fail before"
+assert_contains "[T1] ...its test passes on the code from before the change, and after" "$_P" \
+    "the code from before this change already does this: its test must pass on that code, and after this change"
 # #2525 (ADR-069 §4): a [doc] requirement has no test, so it is not asked for.
 assert_eq "[T1] a [doc] requirement is not in the prompt" "0" "$(grep -c 'SPEC-4' <<< "$_P" || true)"
 assert_eq "[T1] no requirement is told to pass both before and after" "0" \

@@ -95,7 +95,7 @@ _ta_drop_stale_tags() {
         # a -v value, and `\[` would become a bracket expression. The count of
         # tags removed is written to a file of its own.
         got=0
-        ZB_TAG_RE="$re" awk -v ids=" $ids " -v heads="$heads" -v lines=" ${_tfl[$tf]} " -v nfile="$repo/$tf.zb-n" '
+        ZB_TAG_RE="$re" ZB_TAG_WAS="${_TA_BRANCH_REMOVED[$tf]:-}" awk -v ids=" $ids " -v heads="$heads" -v lines=" ${_tfl[$tf]} " -v nfile="$repo/$tf.zb-n" '
             BEGIN { all = (lines ~ / all /) }
             { line=$0
               if (!all && index(lines, " " NR " ") == 0) { print; next }
@@ -103,7 +103,9 @@ _ta_drop_stale_tags() {
               while (match(line, re " ?")) {
                   tag=substr(line, RSTART, RLENGTH); id=tag
                   sub(/^\[(#[0-9]+\/)?/, "", id); sub(/\].*$/, "", id)
-                  keep = index(ids, " " id " ") > 0 || index(heads, " " substr(id, 1, 2) " ") == 0
+                  tg = tag; sub(/ $/, "", tg)
+                  # A tag the default branch holds in this file was moved, not added.
+                  keep = index(ids, " " id " ") > 0 || index(heads, " " substr(id, 1, 2) " ") == 0 || index(ENVIRON["ZB_TAG_WAS"], tg) > 0
                   if (!keep) dropped++
                   out = out substr(line, 1, RSTART-1) (keep ? tag : "")
                   line = substr(line, RSTART+RLENGTH)
@@ -182,7 +184,7 @@ test_author_run() {
         if [[ "$_st" == "no-code" ]]; then
             spec_block="${spec_block}    its test must pass after this change; it need not fail before"$'\n'
         elif [[ "$_st" == "done" ]]; then
-            spec_block="${spec_block}    the code from before this change already does this: its test must pass after this change; it need not fail before"$'\n'
+            spec_block="${spec_block}    the code from before this change already does this: its test must pass on that code, and after this change"$'\n'
         else
             spec_block="${spec_block}    its test must FAIL on the code as it was before this change, and pass after"$'\n'
         fi
@@ -443,11 +445,12 @@ EOF
     # goes round to design, handed the finding (#2474, ADR-021 §2).
     # #2470: each such SPEC is one finding, shown whole, the line no test can
     # prove marked [FIX IN DESIGN: …].
-    if [[ -n "${_TA_CHECK_UNTESTABLE:-}" ]]; then
+    if [[ -n "${_TA_CHECK_UNTESTABLE:-}${_TA_CHECK_NOTDOC:-}" ]]; then
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
-        _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a SPEC cannot be tested"
-        _ta_write_result "$art" "fail" \
-            "${_TA_CHECK_UNTESTABLE%% *} cannot be proven by any test — design must rewrite it" "$n" ends_round
+        _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a SPEC is design's to rewrite"
+        local _ta_why="${_TA_CHECK_UNTESTABLE%% *} cannot be proven by any test — design must rewrite it"
+        [[ -n "${_TA_CHECK_UNTESTABLE:-}" ]] || _ta_why="${_TA_CHECK_NOTDOC%% *} is tagged [doc] but asks for behaviour a test can check — design must settle it"
+        _ta_write_result "$art" "fail" "$_ta_why" "$n" ends_round
         return 0   # a judgement, not a breakage: its finding waits on design (audit C3)
     fi
     local -a _TA_CORR_FINDINGS=()
