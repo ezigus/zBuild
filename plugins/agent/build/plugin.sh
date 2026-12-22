@@ -224,12 +224,11 @@ _build_stage_run_inner() {
     # ─── One model call (ADR-027 Pattern 2; #2439: one call per try) ─────────
     local repo_root="${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
     local tier; tier="$(resolve_tier build "$_BUILD_DIR")" || return 1
-    # #2323: before this pass writes anything — a re-dispatch continues the round.
-    _build_round_open "$output_summary_json" "$repo_root"
+    _build_tests_committed "$output_summary_json" "$repo_root" || return 0
+    _build_round_open "$output_summary_json" "$repo_root"   # #2323: a re-dispatch continues the round
 
-    # #2163: read-only testfiles are restored before the model runs.
-    local _restored; _restored="$(_build_restore_authored_testfiles "$artifact_dir" "$repo_root" 2>/dev/null || printf '0')"
-    [[ "${_restored:-0}" -gt 0 ]] && warn "build: restored ${_restored} authored acceptance testfile(s) modified by a previous iteration"
+    _build_restore_authored_testfiles "$artifact_dir" "$repo_root" >/dev/null 2>&1   # #2163: before the model runs
+    [[ "${_BUILD_RESTORED:-0}" -gt 0 ]] && warn "build: restored ${_BUILD_RESTORED} authored acceptance testfile(s) modified by a previous iteration"
 
     local router_rc=0
     # #491: do NOT redirect route_to_model_loop's stderr — the per-iteration

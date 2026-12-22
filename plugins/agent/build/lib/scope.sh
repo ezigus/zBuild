@@ -60,3 +60,35 @@ _build_private_load() {
         _BUILD_PRIVATE_LOADED="$_root"
     fi
 }
+
+# _build_tests_committed <summary_json> <repo_root> — rc 1, build broken, when the
+# test folders hold a change an earlier stage did not commit: build would take it
+# for its own and put it back. An untracked file there since the run started is
+# no such change (ZBUILD_RUN_UNTRACKED_AT_START). One git call also gives the
+# round its base, _BUILD_HEAD (ADR-065: no second call for it).
+_build_tests_committed() {
+    local -a _left=() _gl=()
+    local -A _was=()
+    local _e _p _globs _skip=0
+    _BUILD_HEAD=""
+    zb_test_path_globs_v _globs "$2"; read -ra _gl <<< "$_globs"
+    if [[ -s "${ZBUILD_RUN_UNTRACKED_AT_START:-}" ]]; then
+        while IFS= read -r -d '' _p; do _was[$_p]=1; done < "$ZBUILD_RUN_UNTRACKED_AT_START"
+    fi
+    # porcelain v2: "# branch.oid <sha>"; "1 <7 fields> <path>"; "2 <8 fields>
+    # <path>" then its old path; "u <9 fields> <path>"; "? <path>".
+    while IFS= read -r -d '' _e; do
+        (( _skip )) && { _skip=0; _p="$_e"; } || case "$_e" in
+            "# branch.oid "*) _BUILD_HEAD="${_e#\# branch.oid }"; [[ "$_BUILD_HEAD" == "(initial)" ]] && _BUILD_HEAD=""; continue ;;
+            "1 "*) read -r _ _ _ _ _ _ _ _ _p <<< "$_e" ;;
+            "2 "*) read -r _ _ _ _ _ _ _ _ _ _p <<< "$_e"; _skip=1 ;;
+            "u "*) read -r _ _ _ _ _ _ _ _ _ _ _p <<< "$_e" ;;
+            "? "*) _p="${_e#? }" ;;
+            *) continue ;;
+        esac
+        (( ${#_gl[@]} )) && _zb_test_globs_match "$_p" "${_gl[@]}" && [[ -z "${_was[$_p]:-}" ]] && _left+=("$_p")
+    done < <(git -C "$2" status --porcelain=v2 -z --branch --untracked-files=all 2>/dev/null)
+    (( ${#_left[@]} )) || return 0
+    stage_result_write "$1" broken "the test folders held changes not committed when build started (an earlier stage did not commit its work): ${_left[*]}"
+    return 1
+}

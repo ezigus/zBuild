@@ -67,14 +67,22 @@ _TA_CHANGED=0
 _ta_commit_testfiles() {
     local repo="$2" msg="$3"; : "$1"
     local -a files=()
-    _TA_CHANGED=0
+    local err=""
+    _TA_CHANGED=0 _TA_COMMIT_ERR=""
     git -C "$repo" rev-parse --git-dir >/dev/null 2>&1 || return 0
     zb_test_folder_changes_v files "$repo"
     [[ ${#files[@]} -gt 0 ]] || return 0
-    # -A: a test file it deleted is part of its change too.
-    git -C "$repo" add -A -- "${files[@]}" 2>/dev/null || return 0
+    # Each path takes the state it has on disk, whatever the call did to it:
+    # new, edited, removed (rm or git rm, already staged or not) or renamed.
+    # git's error kept in a file, not a $( ): no process for it (ADR-065).
+    local ef="${ZBUILD_STAGE_SCRATCH:-${TMPDIR:-/tmp}}/test-author-commit.err"
+    if ! git -C "$repo" update-index --add --remove -- "${files[@]}" 2>"$ef" \
+        || ! git -C "$repo" commit -q --no-verify --author "zbuild-pipeline <pipeline@local>" \
+            -m "$msg" -- "${files[@]}" >/dev/null 2>"$ef"; then
+        IFS= read -r -d '' err < "$ef" || true
+        _TA_COMMIT_ERR="could not commit its change to the test folders: ${err//$'\n'/ }"
+        return 1
+    fi
     _TA_CHANGED=${#files[@]}
-    git -C "$repo" commit -q --no-verify --author "zbuild-pipeline <pipeline@local>" \
-        -m "$msg" -- "${files[@]}" >/dev/null 2>&1 || return 0
     _ta_emit "test_author.committed" "files=${#files[@]}"
 }

@@ -29,7 +29,9 @@ _BUILD_ROUND_PRIOR_ITERS=0
 # its base is still behind HEAD; otherwise opens a new round at HEAD.
 _build_round_open() {
     local summary_json="$1" repo_root="$2"
-    _BUILD_ROUND_BASE="$(git -C "$repo_root" rev-parse HEAD 2>/dev/null || true)"
+    # HEAD as this pass's start read it (_build_tests_committed), used once.
+    _BUILD_ROUND_BASE="${_BUILD_HEAD:-}"; _BUILD_HEAD=""
+    [[ -n "$_BUILD_ROUND_BASE" ]] || _BUILD_ROUND_BASE="$(git -C "$repo_root" rev-parse HEAD 2>/dev/null || true)"
     _BUILD_ROUND_PASSES=1
     _BUILD_ROUND_PRIOR_ITERS=0
     [[ -n "${ZBUILD_RUN_ID:-}" && -s "$summary_json" ]] || return 0
