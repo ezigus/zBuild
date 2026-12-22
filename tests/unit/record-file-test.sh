@@ -65,8 +65,8 @@ _yes() { "$@" && echo yes || echo no; }
 # ── F1 ───────────────────────────────────────────────────────────────────────
 _id=""; zb_rec_new_v _id "$F" test finding TELOCK "the lock is not released"
 assert_eq "[F1] a new record's id is the code and its first number" "TELOCK-1" "$_id"
-assert_eq "[F1] it holds its kind, text, raiser, first state and fields" \
-    "finding|the lock is not released|test|open|{}" "$(_get "$F" TELOCK-1 '"\(.kind)|\(.text)|\(.by)|\(.state)|\(.fields | tojson)"')"
+assert_eq "[F1] it holds its kind, text, raiser, first state and fields (a finding: its raiser in raised, ADR-077 §5)" \
+    "finding|the lock is not released|test|open|{\"raised\":\"test\"}" "$(_get "$F" TELOCK-1 '"\(.kind)|\(.text)|\(.by)|\(.state)|\(.fields | tojson)"')"
 assert_eq "[F1] it is stamped once, when made" "string" "$(_get "$F" TELOCK-1 '.born | type')"
 assert_eq "[F1] its history starts with its first state, by, run and try" \
     '[{"state":"open","by":"test","run":"run-a","try":1}]' "$(_get "$F" TELOCK-1 '.history | map(del(.stamp)) | tojson')"

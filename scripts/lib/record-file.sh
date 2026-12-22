@@ -167,6 +167,9 @@ def new($k; $code; $text; $fields; $num):
           else "\($code)-\($n)" as $id
           | {out: $id, store: (.next[$code] = $n + 1
               | "\($stamp).\(.records | length)" as $b
+              # A finding names its raiser (ADR-077 §5), read as rec_raiser reads an old one.
+              | (if ($K.fields.about.holds // null) == "id" and ($fields | has("raised") | not)
+                 then $fields + {raised: ({fields: $fields} | rec_raiser($by))} else $fields end) as $fields
               | .records += [{id: $id, kind: $k, text: $text, by: $by, state: $K.initial, fields: $fields, history: [hist($K.initial; $b)],
                               born: $b}])} end end end;
 def new($k; $code; $text; $fields): new($k; $code; $text; $fields; null);
@@ -206,12 +209,12 @@ def field($id; $f; $v):
 # with its stage, so no answer reads as a record ({"id":…,"kind":…}), and names
 # the record it answered ($of, birth above) besides its id. A stage answers its
 # own record too (audit A2): the status its check states, or its answer to a
-# finding its check raised; never one its writing call raised (raised: reply),
+# finding its check raised; never one it raised itself (rec_handed),
 # which it closes (ADR-077 §5), nor one of its prefix its file no longer holds.
 def answer($id; $k; $w; $seen; $of; $af; $text; $note):
   kind($k) as $K | at($id) as $i
   | if idok($id) | not then {error: "\($id | tojson) is not an id"}
-    elif $i != null and (kind(.records[$i].kind).fields.about.holds // null) == "id" and (.records[$i] | rec_handed)
+    elif $i != null and (kind(.records[$i].kind).fields.about.holds // null) == "id" and (.records[$i] | rec_handed($by))
       then {error: "\($id) is \($by)'"'"'s own finding: \($by) closes it, never answers it"}
     elif $i == null and $id[0:2] == fprefix
       then {error: "\($id) is \($by)'"'"'s own record and its file no longer holds it"}

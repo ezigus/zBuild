@@ -97,7 +97,7 @@ _ta_records_write() {
                  // ([$w.text | scan("[A-Z][A-Z0-9]*-[0-9]+") | select(. as $i | $sl | index($i))][0])) as $ab
               | {op: "new", kind: rec_findkind, code: $code, text: .text,
                  fields: ({type: "own-check", fix: ((([.fix] | fixkinds)[0]) // "test"), quote: quoteof}
-                          + (if $ab then {about: $ab} else {} end) + (if .check then {check: .check, files: .files} else {} end))}
+                          + (if $ab then {about: $ab} else {} end) + (if .check then {check: .check, files: .files} else {raised: "check"} end))}
               | {n: ., r: f_same($mine)}] as $match
           | [$match[] | .r.id // empty] as $kept
           # A closed or overturned one is never matched: a new record (F19, D-3).
