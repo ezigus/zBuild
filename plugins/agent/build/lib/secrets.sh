@@ -135,7 +135,7 @@ _build_secret_check() {
     # Plain text whatever the repository or the host asks: no colour, no
     # external or converted diff, and binary files shown as text (a .env with a
     # NUL byte, a file marked -diff). Bash drops a NUL byte, with a warning.
-    local -a dcmd=(git -C "$repo_root" -c color.ui=never diff --no-color --no-ext-diff --no-textconv -a "$base..HEAD")
+    local -a dcmd=(git -C "$repo_root" -c color.ui=never diff --no-color --no-ext-diff --no-textconv --no-renames -a "$base..HEAD")
     if ! { diff_text="$("${dcmd[@]}" 2>/dev/null)"; } 2>/dev/null; then
         _BUILD_SECRET_OUTCOME=broken
         _BUILD_SECRET_WHY="git diff $base..HEAD failed: $("${dcmd[@]}" 2>&1 >/dev/null | tr '\n' ' ')"
