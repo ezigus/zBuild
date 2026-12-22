@@ -90,8 +90,10 @@ ZB_REC_NAMES_JQ='([$ARGS.named | to_entries[] | select(.key | startswith("zbr_")
 def rec_isfinding: .kind == $__zbf.kind;
 def rec_initial: $__zbf.initial;
 def rec_live: .state as $s | $__zbf.live | index($s) != null;
-# A finding the writing call of its stage raised for others (ADR-077 §5): it closes it, never answers it.
-def rec_handed: ((.fields | objects | .raised) // "") == "reply" and (((.fields | objects | .type) // "") | IN("question", "note") | not);
+# Who raised a finding (ADR-077 §5): a question or note its check, whatever it says; else raised (reply: its stage), check:, its stage.
+def rec_raiser($by): ((.fields // {}) | objects) as $f | (if (($f.type // "") | IN("question", "note")) then "check" elif $f.raised == "reply" then $by else $f.raised // $f.check // $by end);
+# Raised by its stage <by> itself: it closes it, never answers it; any other its check decides.
+def rec_handed($by): rec_raiser($by) == $by;
 def rec_closeto: $__zbf.backs[0];
 def rec_standsto: $__zbf.stands;
 def rec_knockedto: $__zbf.knocked;

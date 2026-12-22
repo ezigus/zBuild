@@ -128,8 +128,8 @@ def fieldval($kn; $key; $val):
         elif $mine[$id] != null then $mine[$id] as $r | $rules[$r.kind] as $K
           # An answer word on its own record (ADR-077 §5): holds is what its check states
           # (rec_held); a finding its check raised is answered by its writing call
-          # and the check decides; one its writing call raised (raised: reply), only closed.
-          | ($r | rec_handed) as $bymodel
+          # and the check decides; one it raised itself (rec_handed), only closed.
+          | ($r | rec_handed($S.by)) as $bymodel
           | if (($K.answers // []) | index($hdr.state)) != null and ($K.states | index($hdr.state)) == null then
               (if (isfinding($K) | not) and ($S.closes != true)
                  then bad("holds is a check'"'"'s status: only your stage'"'"'s check states it, once it judges \($id)") | .ans[$id] = true
@@ -237,7 +237,7 @@ def fieldval($kn; $key; $val):
             | if $fv.p != null then .probs += ["line \($f.line): \($fv.p)"]
               elif $rules[$kn].fields[$f.key].lines == true then .ops[$i].fields[$f.key] = ((.ops[$i].fields[$f.key] // []) + $fv.v)
               else .ops[$i].fields[$f.key] = $fv.v end)
-          | .ops[$i].kind = $kn | if isfinding($rules[$kn]) and $S.closes != true then .ops[$i].fields.raised = "reply" else . end end
+          | .ops[$i].kind = $kn | if isfinding($rules[$kn]) and $S.closes == true then .ops[$i].fields.raised = (.ops[$i].fields.check // "check") else . end end
       | .ops[$i] |= ({op, kind, code, text, fields, line} + (if .state != $rules[$kn].initial then {to: .state} else {} end)) end)
 # A field of the stage'"'"'s own record, typed once its wrapped lines are joined.
 | reduce range(0; .ops | length) as $i (.;

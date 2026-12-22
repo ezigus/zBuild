@@ -16,8 +16,8 @@
 # OF3 [guard]  a finding its check raised (any finding no writing call made:
 #              a check call's, or its check code's) is answered by the writing
 #              call and closed only by the check, as before
-# OF4 [change] the reader marks each finding a writing call raises (raised:
-#              reply); a check call's is not marked, and no reply sets the mark
+# OF4 [change] each finding names its raiser (raised): a writing call's the
+#              stage, a check call's its check; no reply sets it
 # OF5 [change] the records file refuses an answer by a stage to a finding its
 #              writing call raised, whoever writes it
 # OF6 [change] every stage that answers findings is told, in one wording, to
@@ -83,14 +83,14 @@ zb_rec_reply_ops_v _ops _probs "$BU" "$_msg" "$C" "$_cf: closed — the check pa
 assert_eq "[OF3] ...the check closes it" "0|closed" "$_rc|$(jq -r '.[0].to' <<< "$_ops")"
 
 # ── OF4 ──────────────────────────────────────────────────────────────────────
-assert_eq "[OF4] (and fixture) a writing call's new finding is marked raised by its reply; the check's is not" "BUFIND-1|reply|" \
+assert_eq "[OF4] (and fixture) a writing call's new finding names the stage; the check's names the check" "BUFIND-1|build|build-check" \
     "$_mf|$(jq -r --arg i "$_mf" '.records[] | select(.id == $i) | .fields.raised' "$BU")|$(jq -r --arg i "$_cf" '.records[] | select(.id == $i) | .fields.raised // ""' "$BU")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_msg" "$C" "BUNEWF: open — the trap is missing
 kind: finding
 about: DSSTEP-1
 fix: change
 check: build-check"; _rc=$?
-assert_eq "[OF4] ...a check call's new finding is not marked" "0|" "$_rc|$(jq -r '.[0].fields.raised // ""' <<< "$_ops")"
+assert_eq "[OF4] ...a check call's new finding names its check" "0|build-check" "$_rc|$(jq -r '.[0].fields.raised // ""' <<< "$_ops")"
 for _st in "$W" "$C"; do
     zb_rec_reply_ops_v _ops _probs "$BU" "$_msg" "$_st" "BUNEWF: open — the trap is missing
 kind: finding

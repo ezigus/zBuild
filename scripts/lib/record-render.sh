@@ -169,7 +169,8 @@ zb_rec_render_prompt() {
               | select($owed[$r.id] or (($rules[$r.kind].closed // []) | index($st) | not))
               | "\($r.id): \($st | word | cleanc) — \($r.text | onprompt)"
                 # A list its kind marks lines: one field line an item (#2678).
-                + ([$r.fields | to_entries[] | . as $f
+                # Its raiser is shown as "raised by you" alone (ADR-077 §5).
+                + ([$r.fields | objects | del(.raised) | to_entries[] | . as $f
                     | if ($rules[$r.kind].fields[$f.key].lines == true) and ($f.value | type) == "array"
                       then ($f.value[] | "\n\($f.key | cleanc): \(tostring | onprompt)")
                       else "\n\($f.key | cleanc): \($f.value | val | onprompt)" end] | join(""))
@@ -252,8 +253,8 @@ zb_rec_render_sections_v() {
           + (if $q != "" then " — \($q | word | cleanc)" else "" end)
           + ($r | failtail)
           + (if ($r.fields.type // "") != "" then "; type: \($r.fields.type | word | cleanc)" else "" end)
-          # rec_handed, written out (no ZB_REC_JQ here): one its writing call raised it closes, never answers (ADR-077 §5).
-          + (if $r.by == $by and (($r.fields | objects | .raised) // "") == "reply" and ((($r.fields | objects | .type) // "") | IN("question", "note") | not) then "; raised by you" else "" end)
+          # rec_handed, written out (no ZB_REC_JQ here): one it raised itself it closes, never answers (ADR-077 §5).
+          + ((($r.fields // {}) | objects) as $f | if $r.by == $by and (if (($f.type // "") | IN("question", "note")) then "check" elif $f.raised == "reply" then $by else $f.raised // $f.check // $r.by end) == $by then "; raised by you" else "" end)
           # The record it is about and the kind that must change (audit A2).
           + ([$r | f_about[] | "; about \(tostring | word | cleanc)"] | join(""))
           + ([$r | f_kinds[] | "; \(tostring | word | cleanc) must change"] | join(""))
@@ -342,10 +343,10 @@ zb_rec_render_people() {
             | (if (.statuses | length) == 0 then "" else "; status " + ([.statuses[] | "\(.state) by \(.by)"] | join(", ")) end) as $vd
             | if $where == "markdown"
               then "- **\($label | w | onmd)** (\("\(.state)\($vd)" | w | onmd)): \(.text | mask | hideids($kept; $kinds) | onmd)"
-                + ([.fields | to_entries[] | "\n  - \(.key | onmd): \(.value | val | mask | hideids($kept; $kinds) | onmd)"] | join(""))
+                + ([.fields | objects | del(.raised) | to_entries[] | "\n  - \(.key | onmd): \(.value | val | mask | hideids($kept; $kinds) | onmd)"] | join(""))
                 + ([.answers[] | "\n  - answer from \(.by | w | onmd) (\(.state | w | onmd), seen \(.seen | w | onmd)): \(.text | mask | hideids($kept; $kinds) | onmd)"] | join(""))
               else "\($label | w | onterm) [\("\(.state)\($vd)" | w | onterm)] \(.text | mask | hideids($kept; $kinds) | onterm)"
-                + ([.fields | to_entries[] | "\n    \(.key | onterm): \(.value | val | mask | hideids($kept; $kinds) | onterm)"] | join(""))
+                + ([.fields | objects | del(.raised) | to_entries[] | "\n    \(.key | onterm): \(.value | val | mask | hideids($kept; $kinds) | onterm)"] | join(""))
                 + ([.answers[] | "\n    answer from \(.by | w | onterm) [\(.state | w | onterm), seen \(.seen | w | onterm)]: \(.text | mask | hideids($kept; $kinds) | onterm)"] | join("")) end]
           | join("\n"));' "${_ZB_REC_PATS[@]}" --arg where "$_where" --argjson kb "$_kb" --argjson ns "$_i" --arg names "$_names" "${_sargs[@]+"${_sargs[@]}"}" -- "$@" || return
     _res="$_ZB_REC_VIEW_OUT"
