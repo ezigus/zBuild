@@ -396,7 +396,7 @@ _build_stage_run_inner() {
     # still passed for the single-iteration / legacy-stub fallback path.
     _build_commit_iteration \
         "$repo_root" \
-        "" \
+        "$output_summary_json" \
         "$scope_violation" \
         "$build_verdict" \
         "${_ROUTE_LOOP_LAST_RESPONSE:-}" \

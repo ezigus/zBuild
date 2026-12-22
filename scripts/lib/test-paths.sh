@@ -203,13 +203,14 @@ zb_test_folder_branch_lines_v() {
     return 0
 }
 
-# zb_test_folder_changes_v <array_var> [repo_root] — each file in the test
-# folders that differs from HEAD: changed, added, deleted or new (#2508). The
-# test author commits these; build may change none of them. One git fork.
+# zb_test_folder_changes_v <array_var> [repo_root] [gone_var] — each file in
+# the test folders that differs from HEAD or the index (#2508); <gone_var> gets
+# those added to the index then deleted, which HEAD never held (one git fork).
 zb_test_folder_changes_v() {
     local -n _ztc_out="$1"; local _root="${2:-${ZBUILD_REPO_ROOT:-$PWD}}" _globs _e _p
-    local -a _gl=()
-    _ztc_out=()
+    local -a _gl=() _ztc_none=()
+    local -n _ztc_g="${3:-_ztc_none}"
+    _ztc_out=(); _ztc_g=()
     zb_test_path_globs_v _globs "$_root"
     read -ra _gl <<< "$_globs"
     [[ ${#_gl[@]} -gt 0 ]] || return 0
@@ -220,7 +221,8 @@ zb_test_folder_changes_v() {
         if (( _skip )); then _skip=0; _zb_test_globs_match "$_e" "${_gl[@]}" && _ztc_out+=("$_e"); continue; fi
         [[ "$_e" == R* || "$_e" == C* ]] && _skip=1
         _p="${_e:3}"
-        _zb_test_globs_match "$_p" "${_gl[@]}" && _ztc_out+=("$_p")
+        _zb_test_globs_match "$_p" "${_gl[@]}" || continue
+        _ztc_out+=("$_p"); [[ "${_e:0:2}" == AD ]] && _ztc_g+=("$_p")
     done < <(git -C "$_root" status --porcelain -z --untracked-files=all 2>/dev/null)
     return 0
 }

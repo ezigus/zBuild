@@ -282,6 +282,8 @@ _build_validate_scope_violations() {
     fi
     _BUILD_VSCP_PRE_ZERO_NUMSTAT="$_pre_zero_numstat"
     _BUILD_VSCP_DIFF_CONTENT="$_diff_content"
+    # This pass's test-folder changes are put back: the next pass starts clean.
+    [[ -n "$_artifact_dir" ]] && printf 'done\n' > "$_artifact_dir/build-pass.txt" 2>/dev/null || true
 }
 
 # _build_rewrite_cumulative_diff <scope_violation> <artifact_dir> <repo_root>

@@ -61,16 +61,15 @@ _build_private_load() {
     fi
 }
 
-# _build_tests_committed <summary_json> <repo_root> — rc 1, build broken, when the
-# test folders hold a change an earlier stage did not commit: build would take it
-# for its own and put it back. An untracked file there since the run started is
-# no such change (ZBUILD_RUN_UNTRACKED_AT_START). One git call also gives the
-# round its base, _BUILD_HEAD (ADR-065: no second call for it).
+# Uncommitted test-folder work an earlier stage left would be taken for build's own and put back.
 _build_tests_committed() {
     local -a _left=() _gl=()
     local -A _was=()
-    local _e _p _globs _skip=0
+    local _e _p _globs _skip=0 _mark="${1%/*}/build-pass.txt" _last=""
     _BUILD_HEAD=""
+    # A pass cut short before its check put its own test edits back: the next one does.
+    [[ -s "$_mark" ]] && IFS= read -r _last < "$_mark"
+    printf 'open\n' > "$_mark" 2>/dev/null || true
     zb_test_path_globs_v _globs "$2"; read -ra _gl <<< "$_globs"
     if [[ -s "${ZBUILD_RUN_UNTRACKED_AT_START:-}" ]]; then
         while IFS= read -r -d '' _p; do _was[$_p]=1; done < "$ZBUILD_RUN_UNTRACKED_AT_START"
@@ -88,7 +87,7 @@ _build_tests_committed() {
         esac
         (( ${#_gl[@]} )) && _zb_test_globs_match "$_p" "${_gl[@]}" && [[ -z "${_was[$_p]:-}" ]] && _left+=("$_p")
     done < <(git -C "$2" status --porcelain=v2 -z --branch --untracked-files=all 2>/dev/null)
-    (( ${#_left[@]} )) || return 0
+    [[ "$_last" != open && ${#_left[@]} -gt 0 ]] || return 0
     stage_result_write "$1" broken "the test folders held changes not committed when build started (an earlier stage did not commit its work): ${_left[*]}"
     return 1
 }

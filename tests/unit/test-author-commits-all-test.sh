@@ -6,8 +6,9 @@
 # CA1 [kinds] a new file, an edited one, one removed with rm, one removed with
 #     git rm, and one renamed: after the stage the tree is clean, and its
 #     commit holds each change
-# CA2 [failed] the commit cannot be made: the stage ends broken, with git's
-#     error in its reason
+#     (and a file it added, then deleted, leaves nothing)
+# CA2 [failed] its change cannot be staged, or cannot be committed: the stage
+#     ends broken, with git's error in its reason
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -44,7 +45,9 @@ elif [[ ! -e "$ZB_T/wrote-$ZB_RUN" ]]; then
     mv tests/rm-test.sh "$ZB_T/rm-test.sh.$ZB_RUN"
     git rm -q tests/gitrm-test.sh
     git mv tests/old-name-test.sh tests/new-name-test.sh
+    printf "# gone\n" > tests/gone-test.sh; git add tests/gone-test.sh; mv tests/gone-test.sh "$ZB_T/gone.$ZB_RUN"
     [[ -e "$ZB_T/lock" ]] && : > .git/index.lock
+    [[ -e "$ZB_T/nocommit" ]] && { git config user.useConfigOnly true; git config --unset user.email; git config --unset user.name; }
 fi
 jq -n --arg r "$r" "{result: \$r, usage: {input_tokens: 5, output_tokens: 5}}"'
 export PATH="$TEST_TEMP_DIR/bin:$PATH"
@@ -89,6 +92,10 @@ _run locked
 assert_eq "[CA2] the stage ends broken" "broken" "$(jq -r .outcome "$A/test-author-output.json" 2>/dev/null)"
 assert_contains "[CA2] ...its reason that its change could not be committed" "$(jq -r .reason "$A/test-author-output.json" 2>/dev/null)" "could not commit"
 assert_contains "[CA2] ...with git's error" "$(jq -r .reason "$A/test-author-output.json" 2>/dev/null)" "index.lock"
+mv "$TEST_TEMP_DIR/lock" "$TEST_TEMP_DIR/lock.used"; : > "$TEST_TEMP_DIR/nocommit"
+_run nocommit
+assert_eq "[CA2] staged, but the commit cannot be made: the stage ends broken" "broken" "$(jq -r .outcome "$A/test-author-output.json" 2>/dev/null)"
+assert_contains "[CA2] ...with git's error" "$(jq -r .reason "$A/test-author-output.json" 2>/dev/null)" "no email was given"
 
 cleanup_test_env
 print_test_results

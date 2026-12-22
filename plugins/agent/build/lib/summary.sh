@@ -365,8 +365,8 @@ _build_restore_authored_testfiles() {
     local repo_root="$2" copies="$1/authored-testfiles" n=0 f rel a b _gs
     _BUILD_RESTORED=0
     [[ -d "$copies" ]] || { printf '0'; return 0; }
-    # Bash alone walks and compares (text files): no process per file (ADR-065).
-    _gs="$(shopt -p globstar nullglob)"; shopt -s globstar nullglob
+    # Bash alone walks and compares (test files are text): no process per file (ADR-065).
+    _gs="$(shopt -p globstar nullglob dotglob)"; shopt -s globstar nullglob dotglob
     for f in "$copies"/**; do
         [[ -f "$f" ]] || continue
         rel="${f#"$copies"/}"
