@@ -234,7 +234,7 @@ _tck_hold() {
             ($o.fields.check // "") as $c | ($o | f_about[0] // "") as $a
             | ($c | IN("untestable", "not-doc")) as $sp
             | if ($c | IN("corresponds", "unasked", "untestable", "not-doc", "sections", "cleanup") | not) then .soft += ["line \($o.line): \($o.code) names no problem the check knows: check: corresponds, unasked, sections, cleanup, untestable or not-doc"]
-              elif $c == "untestable" and ($docs | contains(" \($a) ")) then .soft += ["line \($o.line): \($o.code): \($a) is a doc: it has no test; when it asks for behaviour a test can check, say so: check: not-doc"]
+              elif $c != "not-doc" and ($docs | contains(" \($a) ")) then .soft += ["line \($o.line): \($o.code): \($a) is a doc: it has no test; when it asks for behaviour a test can check, say so: check: not-doc"]
               elif $c == "not-doc" and ($docs | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is not-doc: about a SPEC tagged [doc]: about: <its id>"]
               elif $c == "untestable" and ($specs | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is untestable: about the SPEC no test can prove: about: <its id>"]
               elif ($sp | not) and ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the test records shown: about: <its id>"]

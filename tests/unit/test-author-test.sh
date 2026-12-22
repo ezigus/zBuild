@@ -131,8 +131,8 @@ assert_contains "[T1] ...its test passes on the code from before the change, and
     "the code from before this change already does this: its test must pass on that code, and after this change"
 # #2525 (ADR-069 §4): a [doc] requirement has no test, so it is not asked for.
 assert_eq "[T1] a [doc] requirement is not in the prompt" "0" "$(grep -c 'SPEC-4' <<< "$_P" || true)"
-assert_eq "[T1] no requirement is told to pass both before and after" "0" \
-    "$(grep -c 'pass both before and after' <<< "$_P" || true)"
+assert_eq "[T1] only the [done] requirement is told its test passes before and after" "1" \
+    "$(grep -c 'its test must pass on that code, and after this change' <<< "$_P" || true)"
 
 assert_contains "[SPEC-1][change] the prompt carries the SPEC's requirement TEXT" \
     "$_P" "fields live under data:{} not at the top level"

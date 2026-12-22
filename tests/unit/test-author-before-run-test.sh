@@ -36,8 +36,8 @@
 # B9 [guard]  a changed [no-code] test that passes on the old code is no
 #             finding: it need not fail there (review on #2446)
 # B11 [change] a [done] requirement gets a test too (#2517, ADR-069): it is in the
-#             prompt with its tag, its test must pass after the change and need
-#             not fail before; a design whose every requirement is done still
+#             prompt with its tag, its test must pass on the code before the
+#             change and after (ADR-069 §4); a design whose every requirement is done still
 #             calls the model; a [done] test that passes on the old code is no
 #             finding, and one that fails there is (the old code is said to do it)
 # B12 [change] #1764 run 43772987273: a file that runs to the end with failures

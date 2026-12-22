@@ -101,8 +101,9 @@ ZB_REC_JQ="$ZB_REC_LASTMOVE_JQ$ZB_REC_NAMES_JQ"'def f_about: [.fields.about | st
 def f_kinds: [.fields.fix | strings | splits(" +") | select(. != "")];
 def rec_qnorm: tostring | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "");
 # A note is a finding its raiser does not hold against the change (audit C1):
-# the same claim as the finding it was or becomes.
-def f_claim: [(.fields.type // "" | if . == "note" then "finding" else . end), (.fields.about // ""), (f_kinds | unique | join(" ")), ((.fields.quote // "") | rec_qnorm)];
+# the same claim as the finding it was or becomes. A claim is one check:
+# findings of two checks are never one raised again.
+def f_claim: [(.fields.type // "" | if . == "note" then "finding" else . end), (.fields.about // ""), (f_kinds | unique | join(" ")), ((.fields.quote // "") | rec_qnorm), (.fields.check // "")];
 # A closed finding is never reopened: a problem that comes back is a new
 # record, under a new id (F19; D-3, decided with the user 2026-12-15).
 def f_same($recs): f_claim as $k | first(($recs[]? | objects | select((.fields.about // "") == $k[1] and rec_isfinding and f_claim == $k and rec_live)), null);

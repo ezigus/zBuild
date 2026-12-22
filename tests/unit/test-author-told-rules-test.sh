@@ -8,7 +8,8 @@
 #     finding that a [doc] SPEC is untestable is refused; one that it is no doc
 #     (it asks for behaviour a test can check) goes to design
 # AR3 [moved] a tag the default branch already holds in a file is kept when the
-#     branch moves its line; a stale tag on a new line still goes
+#     branch moves its line within the file; a stale tag on a new line still
+#     goes, and so does one moved into another file
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -58,11 +59,12 @@ _run() {
     mkdir -p "$A" "$R/tests"
     ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t
       printf 'seed\n' > README
-      printf '# setup\nassert_eq "[DSOTHR-3] the old check" 1 1\n# end\n' > tests/c-test.sh
+      printf '# setup\nassert_eq "[DSOTHR-3] the old check" 1 1\n# end\nassert_eq "[DSOTHR-4] a check moved here from another file" 1 1\n' > tests/c-test.sh
       git add -A && git commit -q -m seed ) >/dev/null 2>&1
     zb_fixture_repo_tests "$R"
     ( cd "$R" && { git add -A; git commit -q -m tests; git checkout -q -b work; }
       printf '# setup\n# end\nassert_eq "[DSOTHR-3] the old check" 1 1\nassert_eq "[DSGONE-1] a check of an earlier design" 1 1\n' > tests/c-test.sh
+      printf 'assert_eq "[DSOTHR-4] a check moved here from another file" 1 1\n' > tests/d-test.sh
       : > tests/a-test.sh; git add -A && git commit -q -m moved ) >/dev/null 2>&1
     printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
     zb_test_design "$A" "$DESIGN" > /dev/null || echo "fixture: design refused" >&2
@@ -90,6 +92,8 @@ C="$(cat "$R/tests/c-test.sh")"
 assert_contains "[AR3] the tag the default branch holds in the file stays on the moved line" "$C" 'assert_eq "[DSOTHR-3] the old check" 1 1'
 if [[ "$C" == *"[DSGONE-1]"* ]]; then assert_fail "[AR3] control: a stale tag on a line the branch added still goes" "$C"
 else assert_pass "[AR3] control: a stale tag on a line the branch added still goes"; fi
+if [[ "$(cat "$R/tests/d-test.sh")" == *"[DSOTHR-4]"* ]]; then assert_fail "[AR3] ...as does a tag on a line moved into another file: the default branch holds it in no such file" "$(cat "$R/tests/d-test.sh")"
+else assert_pass "[AR3] ...as does a tag on a line moved into another file: the default branch holds it in no such file"; fi
 
 # ── AR2 ──────────────────────────────────────────────────────────────────────
 print_test_section "AR2: a [doc] SPEC has no test; the check judges whether it is a doc"
@@ -111,6 +115,20 @@ _run three
 assert_eq "[AR2] a doc SPEC that asks for behaviour is a finding for design" "DSDOCS-1|design-part" "$(_open validator:not-doc)"
 assert_eq "[AR2] ...the try ends, its round going to design" "fail" "$(jq -r .outcome "$A/test-author-output.json" 2>/dev/null)"
 assert_contains "[AR2] ...saying so" "$(jq -r .reason "$A/test-author-output.json" 2>/dev/null)" "DSDOCS-1 is tagged [doc] but asks for behaviour a test can check"
+assert_eq "[AR2] ...and the round ends" "true" "$(jq -r .data.ends_round "$A/test-author-output.json" 2>/dev/null)"
+# Nor a finding about a [doc] SPEC's test of any other kind.
+printf 'TACHCK: open — DSDOCS-1 has no assertion — ACCEPTED IF: a test checks the README\ncheck: corresponds\nabout: DSDOCS-1\nquote: tests/a-test.sh | exit 1\n' > "$TEST_TEMP_DIR/check-extra"
+: > "$TEST_TEMP_DIR/checks"
+_run four
+assert_eq "[AR2] a finding asking for a doc SPEC's test is not kept" "" "$(_open validator:corresponds)"
+assert_contains "[AR2] ...the check is told it has none" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/check-prompt-2" 2>/dev/null)" \
+    "DSDOCS-1 is a doc: it has no test"
+# A check's finding is its own claim: one about a SPEC no test can prove and one
+# that a SPEC is no doc are never taken for the same finding raised again.
+_claim() { jq -nc "${ZB_REC_RULES_ARGS[@]}" --arg c "$1" "$ZB_REC_JQ"'{kind: "finding", fields: {type: "own-check", check: $c, about: "DSDOCS-1", fix: "design-part"}} | f_claim'; }
+if [[ "$(_claim validator:untestable)" == "$(_claim validator:not-doc)" ]]; then
+    assert_fail "[AR2] an untestable and a not-doc finding about one SPEC are two claims" "$(_claim validator:not-doc)"
+else assert_pass "[AR2] an untestable and a not-doc finding about one SPEC are two claims"; fi
 
 cleanup_test_env
 print_test_results

@@ -448,9 +448,7 @@ EOF
     if [[ -n "${_TA_CHECK_UNTESTABLE:-}${_TA_CHECK_NOTDOC:-}" ]]; then
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
         _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a SPEC is design's to rewrite"
-        local _ta_why="${_TA_CHECK_UNTESTABLE%% *} cannot be proven by any test — design must rewrite it"
-        [[ -n "${_TA_CHECK_UNTESTABLE:-}" ]] || _ta_why="${_TA_CHECK_NOTDOC%% *} is tagged [doc] but asks for behaviour a test can check — design must settle it"
-        _ta_write_result "$art" "fail" "$_ta_why" "$n" ends_round
+        _ta_write_result "$art" "fail" "${_TA_CHECK_UNTESTABLE:+${_TA_CHECK_UNTESTABLE%% *} cannot be proven by any test — design must rewrite it}${_TA_CHECK_UNTESTABLE:-${_TA_CHECK_NOTDOC%% *} is tagged [doc] but asks for behaviour a test can check — design must settle it}" "$n" ends_round
         return 0   # a judgement, not a breakage: its finding waits on design (audit C3)
     fi
     local -a _TA_CORR_FINDINGS=()
