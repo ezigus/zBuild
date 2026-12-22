@@ -55,6 +55,7 @@ elif [[ ! -e "$ZB_T/wrote-$ZB_RUN" ]]; then
     git mv tests/old-name-test.sh tests/new-name-test.sh
     printf "# gone\n" > tests/gone-test.sh; git add tests/gone-test.sh; mv tests/gone-test.sh "$ZB_T/gone.$ZB_RUN"
     git mv tests/rd-test.sh tests/rd2-test.sh; mv tests/rd2-test.sh "$ZB_T/rd2.$ZB_RUN"
+    ln -s fixtures/not-yet tests/link; git add tests/link
     [[ -e "$ZB_T/lock" ]] && : > .git/index.lock
     [[ -e "$ZB_T/nocommit" ]] && { git config user.useConfigOnly true; git config --unset user.email; git config --unset user.name; }
 fi
@@ -91,6 +92,7 @@ assert_contains "[CA1] ...the one removed with rm" "$CH" $'D\ttests/rm-test.sh'
 assert_contains "[CA1] ...the one removed with git rm" "$CH" $'D\ttests/gitrm-test.sh'
 assert_contains "[CA1] ...and the renamed one" "$CH" $'tests/old-name-test.sh\ttests/new-name-test.sh'
 assert_contains "[CA1] ...and the one renamed then removed, as removed" "$CH" $'D\ttests/rd-test.sh'
+assert_contains "[CA1] ...and a link it staged to a file not written yet" "$CH" $'A\ttests/link'
 _r="$(jq -r .reason "$A/test-author-output.json" 2>/dev/null)"
 if [[ "$_r" == "changed "[1-9]*" test file(s)"* ]]; then assert_pass "[CA1] ...and the stage says it changed them"
 else assert_fail "[CA1] ...and the stage says it changed them" "$_r"; fi

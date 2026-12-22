@@ -223,7 +223,7 @@ zb_test_folder_changes_v() {
         [[ "$_e" == R* || "$_e" == C* ]] && _skip=1
         _p="${_e:3}"
         _zb_test_globs_match "$_p" "${_gl[@]}" || continue
-        _ztc_out+=("$_p"); [[ "${_e:0:1}" == [ARC] && ! -e "$_root/$_p" ]] && _ztc_g+=("$_p")
+        _ztc_out+=("$_p"); [[ "${_e:0:1}" == [ARC] && ! -e "$_root/$_p" && ! -L "$_root/$_p" ]] && _ztc_g+=("$_p")
     done < <(git -C "$_root" status --porcelain -z --untracked-files=all 2>/dev/null)
     return 0
 }
