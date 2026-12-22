@@ -148,6 +148,10 @@ assert_eq "C23: a git config that colours every diff changes nothing" "ran aws_a
 REPO24="$(_leak_repo ss-repo24 leak.sh "aws_access_key_id = \"$AWS_KEY\"\n")"
 "$GIT" -C "$REPO24" config diff.external true
 assert_eq "C24: an external diff tool in the repository's config changes nothing" "ran aws_access_key_id" "$(scan_found "$REPO24")"
+REPO25="$(setup_git_temp_repo ss-repo25)"
+( cd "$REPO25" && printf 'FOO=\n' > .env.example && "$GIT" add -A && "$GIT" commit -q -m example \
+    && "$GIT" checkout -q -b feature && "$GIT" mv .env.example .env && "$GIT" commit -q -m rename )
+assert_eq "C25: a tracked file renamed to .env is found" "ran env_file" "$(scan_found "$REPO25")"
 
 # ── Case 5: allowlisted fixture → pass ───────────────────────────────────────
 # Same planted AWS key as C1, but the path is cleared by the allowlist file.

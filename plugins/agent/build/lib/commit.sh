@@ -74,13 +74,7 @@ _build_parse_commit_summary() {
     fi
 }
 
-# _build_commit_iteration — post-loop commit logic (#608).
-# Args: $1=repo_root $2=its output file (a failed commit makes it broken) $3=scope_violation $4=build_verdict
-#   $5=response_text $6=plan_title $7=iter $8=iter_summaries $9=iter_count
-# #2508 (ADR-069 §5): build has no file list. What it commits is every file it
-# changed — the harvest marked the new ones intent-to-add, and left out the
-# untracked files that were there before the run — except anything in the
-# test folders, which it may not change (those were already put back).
+# Build has no file list: it commits every file it changed outside the test folders (ADR-069 §5).
 _build_commit_iteration() {
     local repo_root="$1"
     local scope_violation="$3"
@@ -103,7 +97,8 @@ _build_commit_iteration() {
         [[ -n "$f" ]] || continue
         [[ ${#_gl[@]} -gt 0 ]] && _zb_test_globs_match "$f" "${_gl[@]}" && continue
         add_args+=("$f")
-    done < <(git -C "$repo_root" diff --name-only -z HEAD 2>/dev/null)
+    # --no-renames: a rename lists its old path too, so its removal is committed.
+    done < <(git -C "$repo_root" diff --no-renames --name-only -z HEAD 2>/dev/null)
 
     git -C "$repo_root" reset -q 2>/dev/null || true
 

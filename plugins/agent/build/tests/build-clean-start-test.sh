@@ -8,6 +8,8 @@
 # CS2 [baseline] an untracked file there since the run started does not stop it
 # CS3 [control] committed test folders: build calls its model
 # CS5 [commit] build's commit that fails ends it broken, with git's error
+# CS6 [rename] a file build renames is committed whole: the old path removed,
+#     the new one added, nothing left uncommitted
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -32,7 +34,8 @@ source "$REPO_ROOT/plugins/agent/build/plugin.sh"
 export ZBUILD_CURRENT_STAGE=build
 set +e
 # The model, at its binary: build's call is counted. With $ZB_T/mode
-# "nocommit", it edits core/name.sh and leaves the repository no committer.
+# "nocommit", it edits core/name.sh and leaves the repository no committer;
+# with "rename", it moves core/name.sh to core/named.sh.
 export ZB_T="$TEST_TEMP_DIR"
 mkdir -p "$TEST_TEMP_DIR/bin"
 mock_binary claude 'p="$(cat)"; m="$(cat "$ZB_T/mode" 2>/dev/null)"
@@ -42,6 +45,7 @@ if [[ -n "$rf" && "$m" == nocommit ]]; then
     printf "name() { echo name; }\n" > core/name.sh
     git config user.useConfigOnly true; git config --unset user.email; git config --unset user.name
 fi
+[[ -n "$rf" && "$m" == rename ]] && mv core/name.sh core/named.sh
 jq -n "{result: \"done\nLOOP_COMPLETE\", usage: {input_tokens: 5, output_tokens: 5}}"'
 export PATH="$TEST_TEMP_DIR/bin:$PATH"
 
@@ -105,6 +109,16 @@ assert_eq "[CS5] build ends broken" "broken" "$(_out .outcome)"
 assert_contains "[CS5] ...its reason that its change could not be committed" "$(_out .reason)" "could not commit"
 assert_contains "[CS5] ...with git's error" "$(_out .reason)" "no email was given"
 assert_contains "[CS5] ...and its summary says so" "$(head -3 "$AD/build-summary.md" 2>/dev/null)" "broken"
+
+# ── CS6 ──────────────────────────────────────────────────────────────────────
+print_test_section "CS6: a file build renames"
+_rename() { printf rename > "$ZB_T/mode"; }
+_run rename _rename
+assert_eq "[CS6] setup: build made its change" "1" "$(_calls)"
+CH="$(git -C "$R" show --no-renames --name-status --format= HEAD 2>/dev/null)"
+assert_contains "[CS6] build's commit removes the old path" "$CH" $'D\tcore/name.sh'
+assert_contains "[CS6] ...and adds the new one" "$CH" $'A\tcore/named.sh'
+assert_eq "[CS6] ...leaving nothing uncommitted" "" "$(git -C "$R" status --porcelain 2>/dev/null)"
 
 cleanup_test_env
 print_test_results
