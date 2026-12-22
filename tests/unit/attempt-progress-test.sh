@@ -48,6 +48,14 @@
 # P16 [change] (#2754) ...and a file holding its verdict alone counts as none:
 #             a try cut off that only said so made no progress, whatever keys
 #             its data holds
+# P17 [change] (ADR-021 §4) its records count by what they say, not by their
+#             bytes: an answer said again with the same word, in other words or
+#             on a later try, is no progress; an answer word given or changed,
+#             a record made, moved, reworded or given a field is (#1762 run
+#             51106280091: build's tries 2 and 3 only re-worded one answer)
+# P18 [change] (ADR-021 §4) ...nor is what a check notes on its finding after
+#             reading that answer again (its judged and answered fields): the
+#             same word reworded to a check's finding is no progress either
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -174,7 +182,7 @@ B2="$TEST_TEMP_DIR/plugins2/build"; mkdir -p "$B2"
 # #2754: its verdict and records are its one output file.
 sed -e 's#build-output.json"#build-output.json"\n    type: stage-output.json@1#' "$B/manifest.yaml" > "$B2/manifest.yaml"
 # As build's stage: its prefix and the kinds it keeps (ADR-054: in its stage file).
-printf 'id_prefix: BU\nrecords:\n  creates: [finding, change]\n' >> "$B2/manifest.yaml"
+printf 'id_prefix: BU\nrecords:\n  creates: [finding, change]\n  types:\n    finding:\n      own-check:\n        description: "one of its checks found its try wrong"\n        raise_when: "never"\n        fields: [about, fix, check, quote?]\n' >> "$B2/manifest.yaml"
 zb_test_stage_of "$B2/manifest.yaml"
 # The archive keeps the last stage file's reading (stage files do not change
 # during a run); this test rewrote build's.
@@ -204,6 +212,55 @@ _attempt "$B2" build 'stage_result_write "$ART/build-output.json" timed_out "cut
 assert_eq "[P16] no file, then its verdict alone (a try cut off that changed nothing) → no progress" "no" "$(_progress build)"
 _attempt "$B2" build 'stage_result_write "$ART/build-output.json" timed_out "cut off again" "{\"k\":1,\"by\":\"x\",\"next\":1}" >/dev/null'
 assert_eq "[P16] ...its verdict alone again, its data holding by and next keys → no progress" "no" "$(_progress build)"
+
+print_test_section "P17: records count by what they say (ADR-021 §4)"
+zb_test_hold_loop "$ART" test change open
+_ans() {   # <word> <text> — build answers test's open finding, by the records library
+    local _id; _id="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and .text == "a test holds the loop open") | .id][0]' "$ART/test-output.json")"
+    zb_rec_answer "$ART/build-output.json" build "$(zb_rec_message engine build "$_id" "$_id" "$ART/test-output.json")" "$_id" "$1" "$2" '{}' "$ART/test-output.json" > /dev/null
+}
+_p17=""
+_attempt "$B2" build '_ans fixed "the trap releases it now"; zb_rec_new_v _p17 "$ART/build-output.json" build change BUP17 "the change to y" "{\"files\":[\"y\"]}" > /dev/null'
+assert_eq "[P17] (setup) an answer given and a record made → progress" "yes|BUP17-1" "$(_progress build)|$_p17"
+export ZBUILD_STAGE_TRY=2
+_attempt "$B2" build '_ans fixed "the trap releases it, said again in other words"'
+assert_eq "[P17] the same word again, in other words, on a later try → no progress" "no" "$(_progress build)"
+export ZBUILD_STAGE_TRY=3
+_attempt "$B2" build '_ans wrong "it does not hold: the lock is never taken"'
+assert_eq "[P17] ...the answer word changed → progress" "yes" "$(_progress build)"
+_attempt "$B2" build 'zb_rec_apply "$ART/build-output.json" build "$(jq -cn --arg i "$_p17" "[{op: \"reword\", id: \$i, at: \"open\", note: {text: \"the change to y and z\"}}]")" > /dev/null'
+assert_eq "[P17] ...a record reworded → progress" "yes" "$(_progress build)"
+_attempt "$B2" build 'zb_rec_apply "$ART/build-output.json" build "$(jq -cn --arg i "$_p17" "[{op: \"field\", id: \$i, field: \"files\", value: [\"y\", \"z\"]}]")" > /dev/null'
+assert_eq "[P17] ...a field changed → progress" "yes" "$(_progress build)"
+_attempt "$B2" build 'zb_rec_move "$ART/build-output.json" build "$_p17" done > /dev/null'
+assert_eq "[P17] ...a record moved → progress" "yes" "$(_progress build)"
+
+print_test_section "P18: a check's notes on its finding are not progress (ADR-021 §4)"
+# shellcheck source=../../scripts/lib/stage-record-answers.sh
+source "$REPO_ROOT/scripts/lib/stage-record-answers.sh"
+BR="$ART/build-output.json"; TR="$ART/test-author-output.json"; _v18="" _t18=""
+# The check's finding is about a record of another stage's, which that stage moves between tries.
+zb_rec_new_v _t18 "$TR" test-author test TAXTST "the x test" '{"type":"test-file","file":"tests/unit/x-test.sh","requirements":["DSSPEC-1"]}' > /dev/null
+zb_rec_new_v _v18 "$BR" build finding BUSTEP "the step is not done" "{\"type\":\"own-check\",\"check\":\"validator:step\",\"about\":\"$_t18\",\"fix\":\"change\"}" > /dev/null
+_cl18="$(jq -c "${ZB_REC_RULES_ARGS[@]}" --arg i "$_v18" "$ZB_REC_JQ"'[.records[] | select(.id == $i) | {about: .fields.about, check: .fields.check, claim: f_claim}]' "$BR")"
+_ans18() {   # <text> — build answers its check's finding wrong; the check notes it, by their writers
+    zb_rec_answer "$BR" build "$(zb_rec_message engine build "$_v18" "$_v18" "$BR")" "$_v18" wrong "$1" '{}' "$BR" > /dev/null
+    zb_stage_validator_judged "$BR" build "validator:" "$_cl18" "$TR" > /dev/null
+}
+_notes18() { jq -r --arg i "$_v18" '.records[] | select(.id == $i) | "\(.fields.judged)|\(.fields.answered)"' "$BR"; }
+export ZBUILD_STAGE_TRY=4
+_attempt "$B2" build '_ans18 "the quoted line sets the flag"'
+_n4="$(_notes18)"
+assert_eq "[P18] (setup) its answer, and its check's notes on it → progress" "yes|wrong|the quoted line sets the flag" \
+    "$(_progress build)|${_n4#*|}"
+zb_rec_move "$TR" test-author "$_t18" removed > /dev/null
+export ZBUILD_STAGE_TRY=5
+_attempt "$B2" build '_ans18 "the quoted line does set the flag, as the step asks"'
+_n5="$(_notes18)"
+assert_eq "[P18] (setup) the check notes both: the record it is about moved, and the reworded answer" "yes|yes" \
+    "$([[ "${_n5%%|*}" != "${_n4%%|*}" ]] && echo yes || echo no)|$([[ "${_n5#*|}" != "${_n4#*|}" ]] && echo yes || echo no)"
+assert_eq "[P18] the same word reworded, and the check's notes on it → no progress" "no" "$(_progress build)"
+export ZBUILD_STAGE_TRY=1
 
 print_test_section "P14: writes_repository is the plugin's (ADR-054 §2)"
 W="$TEST_TEMP_DIR/plugins/writer"; mkdir -p "$W"

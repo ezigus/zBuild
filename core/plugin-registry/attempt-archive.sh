@@ -195,10 +195,12 @@ attempt_outputs_fingerprint_v() {
             # its verdict, said on every try, is never its work. Copied by the
             # shell into the run's runtime folder (the runner makes it): no
             # process. Without it the whole file is summed, so a new verdict
-            # reads as progress: one try more, never one less.
+            # reads as progress: one try more, never one less. The copy taken
+            # before the try is kept apart: the archive compares what the two say.
             if [[ -n "$_fp_c" && -d "$_fp_sd/runtime" ]]; then
-                printf '%s' "$_fp_c" > "$_fp_sd/runtime/fp-records.$name" 2>/dev/null \
-                    && resolved="$_fp_sd/runtime/fp-records.$name"
+                local _fp_rf="$_fp_sd/runtime/fp-records.$name"
+                [[ -z "$_fp_before" ]] && _fp_rf="$_fp_sd/runtime/fp-records.before.$name"
+                printf '%s' "$_fp_c" > "$_fp_rf" 2>/dev/null && resolved="$_fp_rf"
             fi
             _fp_rows+=("$name"$'\t'"$resolved"); _fp_sum+=("$resolved")
         fi
@@ -330,11 +332,14 @@ attempt_archive_outputs() {
     # #2186: which declared outputs THIS dispatch changed. Without a before
     # fingerprint there is nothing to compare, and the record says nothing.
     local -a _outputs=()
-    local _unchanged="" _name _was _now _state _progress="" _after _bn _bs
+    local _unchanged="" _name _was _now _state _progress="" _after _bn _bs _rb _ra
+    local -a _said=()
     if [[ -n "$before" ]]; then
         # ADR-021 §4 (#2586): a stage that writes the repository made
         # progress only when its tracked files (__repository__) or its records
         # changed (audit C2: a finding raised, a record moved, an answer).
+        # Its records count by what they say, never their bytes: an answer is
+        # stamped with its try, so one said again always changes them.
         # Any other stage: a declared output other than its summary and its
         # result — its records among them — or a cut-off call's saved steps
         # (#2454: it resumes from them). The notes are run state: never, and
@@ -351,7 +356,11 @@ attempt_archive_outputs() {
             if [[ "$_now" == "absent" ]]; then _state="absent"
             elif [[ "$_now" == "$_was" ]]; then _state="unchanged"; _unchanged+="${_unchanged:+,}$_name"
             else _state="changed"; fi
-            if [[ "$_state" == "changed" ]]; then
+            _rb="$state_dir/runtime/fp-records.before.$_name" _ra="$state_dir/runtime/fp-records.$_name"
+            # Its copy from before this try: only when it was summed then.
+            if [[ "$_state" == "changed" && "$_was" == [0-9]* && "$_recs" == *$'\n'"$_name"$'\n'* && -f "$_rb" && -f "$_ra" ]]; then
+                _said+=(--rawfile "b${#_said[@]}" "$_rb" --rawfile "a${#_said[@]}" "$_ra")
+            elif [[ "$_state" == "changed" ]]; then
                 if (( _repo_stage )); then [[ "$_name" == "__repository__" || "$_recs" == *$'\n'"$_name"$'\n'* ]] && _progress=true
                 # #2754: its one output file is its result and its records: work by its records.
                 elif [[ "$_recs" == *$'\n'"$_name"$'\n'* || $'\n'"$_notwork" != *$'\n'"$_name"$'\n'* ]]; then _progress=true; fi
@@ -359,17 +368,30 @@ attempt_archive_outputs() {
             _outputs+=("$_name" "$_state")
         done <<< "$_after"
     fi
-    _ATTEMPT_LAST_PROGRESS="$_progress"
     # One jq for the whole record: the outputs go in as name/state pairs, and
-    # the time is jq's own, in UTC as `date -u` gave it.
-    jq -n --arg s "$stage" --argjson i "$_iter" --argjson a "$(( _n + 1 ))" \
-          --arg rc "${rc:-}" --argjson f "$copied" --arg pg "$_progress" \
-          '($ARGS.positional | [range(0; length; 2) as $j | {(.[$j]): .[$j + 1]}] | add // {}) as $o
-           | {stage:$s, cycle_iter:$i, attempt:$a, rc:$rc, generated_at:(now | strftime("%Y-%m-%dT%H:%M:%SZ")), files:$f}
+    # the time is jq's own, in UTC as `date -u` gave it. Its first line is the
+    # progress, with what each records file says before and after the try:
+    # each record (its kind, state, fields and how often it changed) and the
+    # latest word of each answer (ADR-021 §4) — never an answer's words, run or try.
+    local _pl="" _rest=""
+    jq -n -r --arg s "$stage" --argjson i "$_iter" --argjson a "$(( _n + 1 ))" \
+          --arg rc "${rc:-}" --argjson f "$copied" --arg pg "$_progress" "${_said[@]+"${_said[@]}"}" \
+          'def said: ("{" + .) | (try fromjson catch null) | objects
+             | {r: [(.records // [])[] | objects | {id, kind, state, fields: ((.fields // {}) | objects | del(.judged, .answered)), h: ([(.history // [])[] | select((.field // "") | IN("judged", "answered") | not)] | length)}],
+                a: ([(.answers // [])[] | objects | {k: [.id, .of], w: .state, fix}] | group_by(.k) | map(last))};
+           ($ARGS.named | [range(0; 64) as $j | select(has("b\($j)")) | (.["b\($j)"] | said) != (.["a\($j)"] | said)] | any) as $ch
+           | (if $pg == "" then "" elif $pg == "true" or $ch then "true" else "false" end) as $pg
+           | ($ARGS.positional | [range(0; length; 2) as $j | {(.[$j]): .[$j + 1]}] | add // {}) as $o
+           | $pg, ({stage:$s, cycle_iter:$i, attempt:$a, rc:$rc, generated_at:(now | strftime("%Y-%m-%dT%H:%M:%SZ")), files:$f}
            + (if $o == {} then {} else {outputs:$o} end)
-           + (if $pg == "" then {} else {progress:($pg == "true")} end)' \
-          --args "${_outputs[@]+"${_outputs[@]}"}" \
-        > "$_dest/attempt.json" 2>/dev/null || true
+           + (if $pg == "" then {} else {progress:($pg == "true")} end))' \
+          --args "${_outputs[@]+"${_outputs[@]}"}" > "$_dest/attempt.json" 2>/dev/null || true
+    # Its first line is the progress, read back by builtins (no process, ADR-065); no answer from jq: records that changed count.
+    _ATTEMPT_LAST_PROGRESS="$_progress"; [[ -n "$_progress" && ${#_said[@]} -gt 0 ]] && _ATTEMPT_LAST_PROGRESS=true
+    if [[ -s "$_dest/attempt.json" ]] && { IFS= read -r _pl; IFS= read -r -d '' _rest; } < "$_dest/attempt.json"; [[ -n "$_rest" ]]; then
+        _ATTEMPT_LAST_PROGRESS="$_pl"
+        printf '%s' "$_rest" > "$_dest/attempt.json" 2>/dev/null || true
+    fi
     if [[ -n "$_unchanged" ]] && declare -F emit_event >/dev/null 2>&1; then
         emit_event "stage.outputs.unchanged" "stage=$stage" "iter=$_iter" \
             "attempt=$(( _n + 1 ))" "outputs=$_unchanged" >/dev/null 2>&1 || true

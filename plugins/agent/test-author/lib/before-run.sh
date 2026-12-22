@@ -207,3 +207,24 @@ _ta_tag_shape() {
     (( extra > 0 )) && _TA_TAG_FINDINGS+=("and $extra more lines like these in the test files — fix each the same way")
     return 0
 }
+
+# shellcheck source=../../../../scripts/lib/lint-test-real-tree.sh
+declare -F zb_lint_real_tree_lines_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/lint-test-real-tree.sh"
+# Found now, while the try can fix it, not by the suite's lint later (ADR-012 §3); reuses the stale-tag step's diff.
+_ta_real_tree() {
+    local repo="$1" tf l lines; local -A _tsl=()
+    _TA_TREE_FINDINGS=()
+    if [[ "${_TA_BRANCH_LINES_REPO:-}" == "$repo" ]]; then
+        for tf in "${!_TA_BRANCH_LINES[@]}"; do _tsl[$tf]=1; done
+    else
+        zb_test_folder_branch_lines_v _tsl "$repo"
+    fi
+    for tf in "${!_tsl[@]}"; do
+        [[ "$tf" == *-test.sh && -f "$repo/$tf" ]] || continue
+        zb_lint_real_tree_lines_v lines "$repo/$tf"
+        for l in $lines; do
+            _TA_TREE_FINDINGS+=("$tf line $l runs a lint over the real checkout — a test runs a lint only on fixtures of its own; npm run lint runs each lint over the tree")
+        done
+    done
+    return 0
+}

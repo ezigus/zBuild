@@ -183,7 +183,7 @@ assert_eq "[P14] the kinds: list line is gone" "1|yes" "$_rc|$(_yes grep -qF "li
 
 # ── P15: a finding with no about: line is left for the hook ─────────────────
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUMISS: open — x\nkind: finding\nfix: change'; _rc=$?
-assert_eq "[P15] a finding with no about: line is kept as written, for the hook to fill" '0|{"fix":"change"}' "$_rc|$(jq -c '.[0].fields' <<< "$_ops")"
+assert_eq "[P15] a finding with no about: line is kept as written, for the hook to fill" '0|{"fix":"change"}' "$_rc|$(jq -c '.[0].fields | del(.raised)' <<< "$_ops")"
 
 # ── P16 (review on #2725): a refusal names the line of the change refused ───
 # The hook drops the first change; the library refuses the second, now first:

@@ -10,6 +10,9 @@
 # AR3 [moved] a tag the default branch already holds in a file is kept when the
 #     branch moves its line within the file; a stale tag on a new line still
 #     goes, and so does one moved into another file
+# AR4 [real-tree] (ADR-012 §3) the writer is told a test never runs a lint over
+#     the real checkout, and its own check refuses a test file of its that does,
+#     naming the line: the try fails, as the suite's lint would fail it later
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -47,6 +50,7 @@ elif [[ "$p" == *"carry no requirement'"'"'s tag"* || "$p" == *"judge every part
 else
     [[ -e "$ZB_T/author-prompt" ]] || printf "%s" "$p" > "$ZB_T/author-prompt"
     printf "#!/usr/bin/env bash\nprintf \"  ✗ %%s it holds\\\\n  ✓ %%s it holds\\\\n\" \"%s\" \"%s\"\nexit 1\n" "$T1" "$T2" > "$PWD/tests/a-test.sh"
+    [[ -s "$ZB_T/lint-line" ]] && cat "$ZB_T/lint-line" >> "$PWD/tests/a-test.sh"
 fi
 jq -n --arg r "$r" "{result: \$r, usage: {input_tokens: 5, output_tokens: 5}}"'
 export PATH="$TEST_TEMP_DIR/bin:$PATH"
@@ -136,6 +140,19 @@ _claim() { jq -nc "${ZB_REC_RULES_ARGS[@]}" --arg c "$1" "$ZB_REC_JQ"'{kind: "fi
 if [[ "$(_claim validator:untestable)" == "$(_claim validator:not-doc)" ]]; then
     assert_fail "[AR2] an untestable and a not-doc finding about one SPEC are two claims" "$(_claim validator:not-doc)"
 else assert_pass "[AR2] an untestable and a not-doc finding about one SPEC are two claims"; fi
+
+# ── AR4 ──────────────────────────────────────────────────────────────────────
+print_test_section "AR4: a test never runs a lint over the real checkout"
+assert_contains "[AR4] the writer is told a test never runs a lint over the real checkout" "$AP" \
+    "A test never reads the real checkout, and never runs a lint over it: it runs a lint only on fixtures of its own; npm run lint runs each lint over the tree."
+printf 'bash "$REPO_ROOT/scripts/lib/lint-adr-enforced-by.sh"\n' > "$TEST_TEMP_DIR/lint-line"
+: > "$TEST_TEMP_DIR/check-extra"; : > "$TEST_TEMP_DIR/checks"
+_run realtree
+assert_eq "[AR4] a test file of its that lints the real checkout: the try fails" "unusable" "$(jq -r .outcome "$A/test-author-output.json" 2>/dev/null)"
+assert_contains "[AR4] ...its finding names the line" \
+    "$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | .text] | join(" ")' "$A/test-author-output.json" 2>/dev/null)" \
+    "tests/a-test.sh line 4 runs a lint over the real checkout"
+: > "$TEST_TEMP_DIR/lint-line"
 
 cleanup_test_env
 print_test_results

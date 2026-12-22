@@ -18,11 +18,10 @@
 #                                    under any answer, why / accepted if /
 #                                    quote are kept with it, and fix: (the
 #                                    kind that must change) re-points it
-# Every other line is text that carries on, starting "| "; a blank line ends
-# the item; the stop word is the engine's (read as the router reads it); an
-# empty reply is a problem. Anything else, an unknown id, a missed owed answer,
-# or a change the rules refuse is a problem, named by its line, and the stage
-# asks again once (ADR-067 §5–§8).
+# Every other line is text that carries on, starting "| "; a blank line ends the
+# item; the stop word is the engine's (read as the router reads it); an empty
+# reply is a problem. Anything else, an unknown id, a missed owed answer, or a
+# change the rules refuse is a problem, named by its line; asked again once (ADR-067 §5–§8).
 #
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail.
 
@@ -55,6 +54,8 @@ def isfinding($K): ($K.fields.about.holds // null) == "id";
 def fieldval($kn; $key; $val):
   $rules[$kn].fields[$key] as $spec
   | if $spec == null then {p: "a \($kn) has no field \($key)"}
+    # The reader marks what a writing call raised (ADR-077 §5): never a reply.
+    elif $key == "raised" and isfinding($rules[$kn]) then {p: "raised: is set for you, never by a reply"}
     # A list its kind marks lines is one item a line (#2678): never split.
     else (if $spec.lines == true then {v: [$val | ws]} else typed($spec.type; $val) end) as $tv
     | if $tv != null and deep($tv.v) then {p: "\($key) is nested more than 64 levels"}
@@ -125,14 +126,15 @@ def fieldval($kn; $key; $val):
         elif .ans[$id] then bad(if $mine[$id] != null then "\($id) is moved once a reply" else "\($id) is answered once a reply" end)
         elif ($hdr.text | hastext | not) then bad(if $mine[$id] != null then "a move needs its text" else "an answer needs its text" end)
         elif $mine[$id] != null then $mine[$id] as $r | $rules[$r.kind] as $K
-          # A word its kind answers with, not one of its states, is an answer
-          # to its own record (audit A2): holds is the status its check states
-          # (rec_held), never its writing call; a finding of its own is
-          # answered by its writing call, as one of another stage is (ADR-067 §7),
-          # and the check that raised it decides — the answer closes nothing.
+          # An answer word on its own record (ADR-077 §5): holds is what its check states
+          # (rec_held); a finding its check raised is answered by its writing call
+          # and the check decides; one its writing call raised (raised: reply), only closed.
+          | ($r | rec_handed) as $bymodel
           | if (($K.answers // []) | index($hdr.state)) != null and ($K.states | index($hdr.state)) == null then
               (if (isfinding($K) | not) and ($S.closes != true)
                  then bad("holds is a check'"'"'s status: only your stage'"'"'s check states it, once it judges \($id)") | .ans[$id] = true
+               elif isfinding($K) and $bymodel
+                 then bad("\($id) is your own finding: close it once you no longer find it (\($id): closed — <why>), or leave it open; never answer it") | .ans[$id] = true
                elif isfinding($K) and $S.closes == true
                  then bad("\($id) is a finding of your stage: your check closes it or keeps it, never answers it") | .ans[$id] = true
                else .ops += [{op: "answer", id: $id, kind: $r.kind, state: $hdr.state, seen: $r.state, of: $m.of[$id], after: $m.after[$id], text: $hdr.text, note: {}, line: $k}]
@@ -142,8 +144,8 @@ def fieldval($kn; $key; $val):
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
             elif ([$K.moves[] | select(.to == $hdr.state and (.from | index($r.state)) != null)] | length) == 0
               then bad("no move for \($id) from \($r.state) to \($hdr.state); \(movesfrom($K; $r.state))") | .ans[$id] = true
-            # #2677 step 8: only the stage'"'"'s validator closes its findings.
-            elif isfinding($K) and ($K.closed | index($hdr.state)) != null and ($S.closes != true)
+            # #2677 step 8: only the stage'"'"'s validator closes a finding its check raised.
+            elif isfinding($K) and ($K.closed | index($hdr.state)) != null and ($S.closes != true) and ($bymodel | not)
               then bad("\($id) is a finding: only your stage'"'"'s validator closes it, once it sees the problem gone") | .ans[$id] = true
             else .ops += [{op: "move", id: $id, at: $r.state, to: $hdr.state, note: {text: $hdr.text}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end
@@ -235,7 +237,7 @@ def fieldval($kn; $key; $val):
             | if $fv.p != null then .probs += ["line \($f.line): \($fv.p)"]
               elif $rules[$kn].fields[$f.key].lines == true then .ops[$i].fields[$f.key] = ((.ops[$i].fields[$f.key] // []) + $fv.v)
               else .ops[$i].fields[$f.key] = $fv.v end)
-          | .ops[$i].kind = $kn end
+          | .ops[$i].kind = $kn | if isfinding($rules[$kn]) and $S.closes != true then .ops[$i].fields.raised = "reply" else . end end
       | .ops[$i] |= ({op, kind, code, text, fields, line} + (if .state != $rules[$kn].initial then {to: .state} else {} end)) end)
 # A field of the stage'"'"'s own record, typed once its wrapped lines are joined.
 | reduce range(0; .ops | length) as $i (.;
@@ -308,8 +310,7 @@ zb_rec_reply_ops_v() {
         "OTHER "*) _zro_probs="$_file holds ${_res#OTHER }: a stage writes only its own (the caller passed another stage's file)"; _ZB_REC_LIB_RC=0; return 2 ;;
         "PREFIX "*) _zro_probs="$_file: ${_res#PREFIX }: the stage given is not this file's (the caller's)"; _ZB_REC_LIB_RC=0; return 2 ;;
     esac
-    # The first line by read and the rest by its length: a pattern cut costs the
-    # square of the text, which is long for a long reply.
+    # The first line by read, the rest by its length: a pattern cut costs the square of the text.
     _ZB_REC_LIB_RC=0
     IFS= read -r _zro_ops <<< "$_res"
     _rest="${_res:${#_zro_ops}+1}"
@@ -402,10 +403,9 @@ _zb_rec_hold_split() {
 zb_rec_reply_take() {
     local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _left _held _txt _pass _out _try _n _by _keep="" _keep_soft="" _keep_by="" _keep_x=() _keep_r="[]" _keep_u=""
     _p="$_prompt"; _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""; _ZB_REC_LIB_RC=0; _ZB_REC_TAKE_NOTES=""; _ZB_REC_TAKE_OPS="[]"; _ZB_REC_TAKE_REPLY=""; _ZB_REC_TAKE_ASK_RC=0; _ZB_REC_TAKE_WHY=""
-    # What the model cannot fix is said before it is asked: rc 3. A file that
-    # cannot be used keeps the library's rc 2 for the status line. With no
-    # file yet and a message that carries nothing, there is nothing to find
-    # broken: no jq (ADR-065).
+    # What the model cannot fix is said before it is asked: rc 3. A file that cannot
+    # be used keeps the library's rc 2 for the status line. With no file yet and a
+    # message that carries nothing, there is nothing to find broken: no jq (ADR-065).
     if [[ -e "$_file" || -L "$_file" || "$_msg" != *'"carries":[]'* ]]; then
         zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" ""
         (( $? == 2 )) && { _zb_rec_take_fail "$_probs; the model was not asked"; return 3; }

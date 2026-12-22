@@ -21,9 +21,10 @@
 #             a problem; rec_held reads that status, and it counts only while
 #             the record is unchanged since; the file with it passes the
 #             file check
-# H6 [change] a stage answers any finding of its own (no type marks it): the
-#             answer closes nothing; another of its own records is moved,
-#             never answered with a word its kind lacks
+# H6 [change] a stage answers a finding its check raised (it names its check):
+#             the answer closes nothing; one its model raised it closes, never
+#             answers (ADR-077 §5); another of its own records is moved, never
+#             answered with a word its kind lacks
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -41,16 +42,15 @@ export ZBUILD_RUN_ID="history" ZBUILD_STAGE_TRY=1
 
 DS="$TEST_TEMP_DIR/design-output.json"
 TA="$TEST_TEMP_DIR/test-author-output.json"
-_p="" _f=""
+_p="" _f="" _g=""
 zb_rec_new_v _p "$DS" design design-part DSSTEP "release the lock in the trap" '{"type":"decision"}'
 zb_rec_new_v _f "$DS" design finding DSCHCK "the step names no file" \
-    '{"type":"question","about":"'"$_p"'","fix":"design-part","quote":"the issue | release the lock"}'
-# A finding of any type, never marked as its own check's: the stage that raised it answers it (audit A2).
+    '{"type":"own-check","about":"'"$_p"'","fix":"design-part","quote":"the issue | release the lock","check":"validator:file"}'
 WR='{"by":"design","prefix":"DS","creates":["design-part","finding"],"edits":true}'
 CK='{"by":"design","prefix":"DS","creates":["design-part","finding"],"closes":true}'
 _ops="" _probs=""
 _rd() {   # <stage> <reply> — the parser's changes and problems for design's file
-    local m; m="$(zb_rec_message engine design "$_p $_f" "" "$DS")"
+    local m; m="$(zb_rec_message engine design "$_p $_f${_g:+ $_g}" "" "$DS")"
     zb_rec_reply_ops_v _ops _probs "$DS" "$m" "$1" "$2"
 }
 _lm() {   # <id> — the stages' shared reading of its latest change
@@ -120,14 +120,21 @@ _rd "$WR" "$_p: proposed — release the lock in the trap only"
 zb_rec_apply "$DS" design "$_ops" > /dev/null 2>&1
 assert_eq "[H5] ...and once the record is reworded it no longer counts" "false" "$(_held)"
 
-print_test_section "H6: a stage answers its own findings"
+print_test_section "H6: a stage answers its check's findings, and closes its model's"
+# One its writing call raised, through the reader and the write every reply goes through.
+_rd "$WR" $'DSMODL: open — the step may race the trap\nkind: finding\ntype: question\nabout: '"$_p"$'\nfix: design-part\nquote: the issue | release the lock'
+_g="$(zb_rec_apply "$DS" design "$_ops")"
 _rd "$WR" "$_f: wrong — the step names core/x.sh"
-assert_eq "[H6] its answer to a finding of its own (no type marks it) is an answer, no problem" "|answer|wrong" \
+assert_eq "[H6] its answer to a finding its check raised is an answer, no problem" "|answer|wrong" \
     "$_probs|$(jq -r '.[0].op' <<< "$_ops")|$(jq -r '.[0].state' <<< "$_ops")"
 zb_rec_apply "$DS" design "$_ops" > /dev/null 2>&1; _rc6=$?
 assert_eq "[H6] ...kept in its own file; the finding still open" "0|wrong|open" \
     "$_rc6|$(jq -r --arg i "$_f" '[.answers[] | select(.id == $i)][-1].state' "$DS")|$(jq -r --arg i "$_f" '.records[] | select(.id == $i) | .state' "$DS")"
 assert_eq "[H6] ...and the file passes the file check" "0" "$(zb_rec_check "$DS" > /dev/null 2>&1; echo $?)"
+_rd "$WR" "$_g: wrong — no race"
+assert_contains "[H6] ...one its model raised is never answered" "$_probs" "line 1: $_g is your own finding: close it"
+_rd "$WR" "$_g: closed — the trap holds the lock"
+assert_eq "[H6] ...it closes it, with its reason" "|move|closed" "$_probs|$(jq -r '.[0].op' <<< "$_ops")|$(jq -r '.[0].to' <<< "$_ops")"
 _rd "$WR" "$_p: wrong — not my part"
 assert_contains "[H6] ...another record of its own is moved, never answered with a word its kind lacks" "$_probs" "line 1:"
 

@@ -93,10 +93,10 @@ it was already done before you started. If the branch already contains
 the required changes (check \`git log\` for commits + \`git diff\` for any
 remaining gap) AND no stage under Previous work has failed findings left to
 answer, emit \`LOOP_COMPLETE\` immediately. Do NOT keep iterating when there is
-nothing left to do. Every finding you are given is answered in your records
-file (below): fixed (you changed something for it), wrong (it does not hold,
-and why) or not-mine (your job cannot fix it, and why). A finding with no answer
-stays open, and is shown to you again.
+nothing left to do. Each finding is settled in your records file (below), as
+it says there: another stage's, and your check's, answered; one you raised
+yourself, closed once you no longer find it. One left unsettled stays open,
+and is shown to you again.
 
 ### When a finding does not reproduce
 If a failing stage names a test and that test PASSES when you run it on this

@@ -22,10 +22,10 @@
 #             written in one go; still wrong, rc 2, nothing written
 # P6 [change] what the model cannot fix is rc 3 before it is asked; a failed
 #             call rc 4, not asked again
-# P8 [change] a reply closes none of its stage's own findings unless it is the
-#             stage's validator (its spec's closes: true; #2677 step 8): the
-#             step that raises a finding never closes it; any other move of its
-#             own records stands
+# P8 [change] a reply closes none of the findings its stage's check raised
+#             unless it is the stage's validator (its spec's closes: true;
+#             #2677 step 8); any other move of its own records stands (one its
+#             model raised: own-finding-close-test.sh)
 # P10 [change] a field its kind marks lines is written one item a line, in
 #             order, never split at a comma; drawn back one line an item
 # P11 [change] a stage whose spec says edits: true changes a set field of its
@@ -341,7 +341,7 @@ Kind: finding
 Proven: false
 Confirm By: the lens"; _rc=$?
 assert_eq "[P4] a field's name is read whatever its case, _ or spaces; false is set" '0|finding|{"proven":false,"confirm_by":"the lens"}' \
-    "$_rc|$(jq -r '.[] | select(.op == "new") | .kind' <<< "$_ops")|$(jq -c '.[] | select(.op == "new") | .fields' <<< "$_ops")"
+    "$_rc|$(jq -r '.[] | select(.op == "new") | .kind' <<< "$_ops")|$(jq -c '.[] | select(.op == "new") | .fields | del(.raised)' <<< "$_ops")"
 
 # ── P5 ───────────────────────────────────────────────────────────────────────
 : > "$T/asks"
@@ -453,10 +453,10 @@ assert_eq "[P7] a take is four programs: the check before the ask, the parse, th
 assert_eq "[P7] the ids alone reach stdout" "TELOCK-1" "$_out"
 
 # ── P8 ───────────────────────────────────────────────────────────────────────
-_bf=""; zb_rec_new_v _bf "$BU" build finding BUFIND "build's own finding" '{"about": "DSSTEP-1", "fix": "change"}'
+_bf=""; zb_rec_new_v _bf "$BU" build finding BUFIND "build's own finding" '{"about": "DSSTEP-1", "fix": "change", "check": "build-check"}'
 _m8="$(zb_rec_message engine build "$_bf" "" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m8" "$ST" "$_bf: closed — no longer found"; _rc=$?
-assert_eq "[P8] the step that raised a finding cannot close it: a problem, nothing written" "1|yes" \
+assert_eq "[P8] the step that raised a check's finding cannot close it: a problem, nothing written" "1|yes" \
     "$_rc|$(_yes grep -qF "line 1: $_bf is a finding: only your stage's validator closes it" <<< "$_probs")"
 _V8="$(jq -c '. + {closes: true}' <<< "$ST")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m8" "$_V8" "$_bf: closed — the check passes now"; _rc=$?

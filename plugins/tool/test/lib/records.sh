@@ -100,10 +100,14 @@ _test_records_write() {
       # decided with the user 2026-12-15). It names every
       # kind that may fix it (fix: test change for a failing check; decided
       # with the user 2026-12-11), so each kind'"'"'s creators are shown it.
-      | def aboutx($k; $fs): if $k == "test" then [$oth[] | select(ts and ((.fields.file // "") as $f | $fs | index($f))) | .id]
-            else [$oth[] | select(ch and any((.fields.files // [])[]; . as $x | $fs | index($x))) | .id] end;
+      # A record not in its kind'"'"'s closed states first: a file'"'"'s live record, not one it once had.
+      | def notclosed: . as $r | (($ARGS.named["zbr_\($r.kind)"][0].closed // []) | index($r.state)) == null;
+        def aboutx($k; $fs): (if $k == "test" then [$oth[] | select(ts and ((.fields.file // "") as $f | $fs | index($f)))]
+            else [$oth[] | select(ch and any((.fields.files // [])[]; . as $x | $fs | index($x)))] end)
+            | [(.[] | select(notclosed)), (.[] | select(notclosed | not))] | map(.id);
         def isid: test("^[A-Z][A-Z0-9]{2,7}-[0-9]+$");
-        def aboutof: ([(.ids // [])[] | select(isid)][0]) // aboutx("test"; [.file])[0] // aboutx("change"; .files // [])[0]
+        # Its own file first, then what it points at (ADR-077 §6).
+        def aboutof: ([(.ids // [])[] | select(isid)][0]) // aboutx("test"; [.file // empty])[0] // aboutx("test"; .files // [])[0] // aboutx("change"; .files // [])[0]
           // ([$oth[] | select(it_current) | .id] | last);
       def code: split("/") | last | sub("\\.[^.]*$"; "") | sub("-test$"; "") | ascii_upcase | gsub("[^A-Z0-9]"; "")
         | (if test("^[A-Z]") then . else "T" + . end) | length as $n | (. + "XX")[0:([$n, 3] | max | [., 4] | min)];
@@ -173,11 +177,12 @@ _test_records_write() {
           | select(seenpass or (($requoted | index($h.fields.quote // "")) != null))
           | {op: "move", id: .id, to: rec_closeto, at: .state}),
         # Its status on each open test and change once the suite ran to its
-        # end: holds, unless a failing check of this try is about it (that
-        # finding is its status); once for each move of it.
+        # end: holds, unless a failing check of this try is about it — its
+        # about names it, so that finding is its status (ADR-077 §6); once for
+        # each move of it.
         (if $done and $whole and ($bad | not) then
            ({test: $kt[0].closed, change: $kc[0].closed}) as $closed
-           | [$want[] | (.files // .ids // []) as $fs | (aboutx("test"; $fs) + aboutx("change"; $fs))[]] as $abouted
+           | [$wantx[] | .about | strings] as $abouted
            | (($doc // {}).answers // []) as $ans
            | $oth[] | select(ts or ch) | . as $r
            | select(($closed[.kind] | index($r.state)) == null and ($abouted | index($r.id)) == null)

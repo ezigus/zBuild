@@ -83,7 +83,7 @@ _ta_hold() {
             | if ($ids | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a | if . == "" then "nothing" else . end): a finding of yours is about a SPEC of the contract: about: <its id>"]
               elif ($code | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a), which is no [code] SPEC: only a [code] SPEC'"'"'s test must fail on the code from before this change, so only it can be already met — write its test"]
               elif ($o.fields.quote // "") == "" then .hard += ["line \($o.line): \($o.code) quotes nothing: quote: <file> | <the line of the code from before this change that does it>"]
-              else .ops += [$o | .fields = (.fields + {type: "own-check", check: "already-done", fix: "design-part"}) | .line as $l | rec_raise($mine) | . + {line: $l}]
+              else .ops += [$o | .fields = (.fields + {type: "already-done", fix: "design-part"}) | .line as $l | rec_raise($mine) | . + {line: $l}]
                 | .quotes += [{line: $o.line, code: $o.code, q: $o.fields.quote}] end
           elif $o.op == "new" then .hard += ["line \($o.line): your test records are made from your tests: write answers, and findings about a SPEC already met"]
           else .ops += [$o] end)
@@ -120,7 +120,7 @@ _ta_take() {
 _ta_done_open_v() {
     local -n _tdo="$1"; _tdo=""
     [[ -s "${2%/}/test-author-output.json" ]] || return 0
-    _tdo="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and .fields.check == "already-done") | .fields.about // empty] | unique | join(" ")' "${2%/}/test-author-output.json" 2>/dev/null)"
+    _tdo="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and .fields.type == "already-done") | .fields.about // empty] | unique | join(" ")' "${2%/}/test-author-output.json" 2>/dev/null)"
 }
 
 # _ta_check <design> <repo> <tier> <art> — the validator above. Sets

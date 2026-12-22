@@ -252,6 +252,8 @@ zb_rec_render_sections_v() {
           + (if $q != "" then " — \($q | word | cleanc)" else "" end)
           + ($r | failtail)
           + (if ($r.fields.type // "") != "" then "; type: \($r.fields.type | word | cleanc)" else "" end)
+          # One its own writing call raised it closes, never answers (ADR-077 §5).
+          + (if $r.by == $by and (($r.fields | objects | .raised) // "") == "reply" and ((($r.fields | objects | .type) // "") | IN("question", "note") | not) then "; raised by you" else "" end)
           # The record it is about and the kind that must change (audit A2).
           + ([$r | f_about[] | "; about \(tostring | word | cleanc)"] | join(""))
           + ([$r | f_kinds[] | "; \(tostring | word | cleanc) must change"] | join(""))
