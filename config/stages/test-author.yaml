@@ -39,9 +39,13 @@ records:
   types:
     finding:
       own-check:
-        description: "a check of test-author's own found a test of its wrong, a SPEC no test can prove, or a SPEC the code from before this change already meets"
+        description: "a check of test-author's own found a test of its wrong, or a SPEC no test can prove"
         raise_when: "never: test-author raises it itself"
         fields: [about?, fix, check?, files?, quote?]
+      already-done:
+        description: "a SPEC the code from before this change already meets, quoting that code: test-author closes it once it no longer finds it so"
+        raise_when: "never: test-author raises it itself"
+        fields: [about, fix, quote]
     test:
       test-file:
         description: "one test file, the requirements it proves, and the digest of its content (it moves when the file changes)"

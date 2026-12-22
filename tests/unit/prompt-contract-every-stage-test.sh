@@ -45,7 +45,8 @@
 #                intake's calls are asked nothing of the issue's text (#2800)
 #   E12 [change]: (ADR-067 §7, decided with the user 2026-12-07) every stage
 #                that answers findings is told it may answer a finding its own
-#                check raised, and that its check decides
+#                check raised, and that its check decides; and (ADR-077 §5)
+#                that it closes one it raised itself, never answering it
 #   E13 [change]: (decided with the user 2026-12-07) every single model call of
 #                a rebuilt stage takes its reply through the one call take
 #                (zb_rec_call_take), with no ask of its own
@@ -394,9 +395,12 @@ assert_contains "[E11] ...its fix: line names the kinds that are not its own" "$
 _bad12=""
 for _s in design build test-author; do
     _t12="$(tr -s '[:space:]' ' ' < "$RAW/$_s.txt" 2>/dev/null)"
-    [[ "$_t12" == *"A finding your own check raised: change what it is about, or answer it fixed or wrong by its id, saying why; your answer goes to your check alone, with no fix: line; your check is shown your answer and decides, and only it closes the finding."* ]] || _bad12+="$_s "
+    [[ "$_t12" == *"A finding your own check raised (it does not show raised by you): change what it is about, or answer it fixed or wrong by its id, saying why; your answer goes to your check alone, with no fix: line; your check is shown your answer and decides, and only it closes the finding."* ]] || _bad12+="$_s "
+    [[ "$_t12" == *"A finding you raised yourself (it shows raised by you): close it once you no longer find it, saying why: <its id>: closed — <why you no longer find it> Never answer it fixed or wrong; while you still find it, leave it as it is."* ]] || _bad12+="$_s(close) "
+    # Nothing else in its prompt tells it to answer every finding it is given, its own among them.
+    [[ "$_t12" != *"Every finding you are given is answered"* ]] || _bad12+="$_s(answer-every) "
 done
-assert_eq "[E12] every stage that answers findings may answer its own check's, which decides" "" "$_bad12"
+assert_eq "[E12] every stage that answers findings may answer its own check's, which decides, and closes one it raised itself (ADR-077 §5)" "" "$_bad12"
 
 # ─── E14: every stage that sees kinds is asked their status ────────────────
 _bad14=""

@@ -283,7 +283,7 @@ Write each SPEC's test in sections, marked with comments in the test's own langu
 # Cleanup — putting back anything the test changes outside its own sandbox: an exported variable, a file outside its own folder, global config or git state (when it changes any)
 A test you touch that is not laid out this way — one you update, or one you add an assertion to — rewrite it into these sections, keeping everything it checks.
 
-A test that needs data another part of the code writes — a file, a record, a field, a message — makes it with that code, never by hand: hand-made data holds whatever its author assumed. Find how the existing tests and test helpers already make it, and do the same.
+A test that needs data another part of the code writes — a file, a record, a field, a message — makes it with that code, never by hand: hand-made data holds whatever its author assumed. Find how the existing tests and test helpers already make it, and do the same. A test never reads the real checkout, and never runs a lint over it: it runs a lint only on fixtures of its own; npm run lint runs each lint over the tree.
 
 Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a design step changes traces to that step. What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer not-mine with fix: change — no SPEC asks for this change, and what nothing asks for is taken out. Your own check refuses an assertion that names no SPEC and tests what no SPEC asks for.
 
@@ -405,8 +405,8 @@ EOF
 
     # #2543 (ADR-069): a [code] requirement the old code already meets, its
     # quote checked in that code, ends the round: no test can fix its status.
-    # #2678: its findings for design (check: already-done), quoted and checked
-    # by its take, are its records already.
+    # #2678: its findings for design (type: already-done), quoted and checked
+    # by its take, are its records already; it closes one it no longer finds.
     local _TA_DONE_IDS=""; _ta_done_open_v _TA_DONE_IDS "$art"
     if [[ -n "$_TA_DONE_IDS" ]]; then
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
@@ -424,11 +424,10 @@ EOF
     # keep the assertion. #2370: then test-author checks its own assertions —
     # does each one test what its SPEC says?
     _ta_drop_stale_tags "$design" "$repo"
-    # #2445: the changed test files, run by script on the code from before this
-    # change; what it finds is a finding like the check's.
+    # #2445: the changed test files, run on the code from before this change; its findings are like the check's.
     _ta_before_run "$design" "$repo" "$_ta_sums_before"
-    # #2554 (ADR-069): a tag names one SPEC, one a line.
-    _ta_tag_shape "$design" "$repo"
+    # #2554 (ADR-069): a tag names one SPEC, one a line; ADR-012 §3: no test lints the real checkout.
+    _ta_tag_shape "$design" "$repo"; _ta_real_tree "$repo"
     # #2678: its test records first (each file's digest), then its check call —
     # its validator — on those it has not judged since their latest change.
     _ta_records_set "$art" add || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
@@ -453,7 +452,7 @@ EOF
     fi
     local -a _TA_CORR_FINDINGS=()
     _TA_CORR_FINDINGS+=(${_TA_BEFORE_FINDINGS[@]+"${_TA_BEFORE_FINDINGS[@]}"})
-    _TA_CORR_FINDINGS+=(${_TA_TAG_FINDINGS[@]+"${_TA_TAG_FINDINGS[@]}"})
+    _TA_CORR_FINDINGS+=(${_TA_TAG_FINDINGS[@]+"${_TA_TAG_FINDINGS[@]}"} ${_TA_TREE_FINDINGS[@]+"${_TA_TREE_FINDINGS[@]}"})
     # #2460 (ADR-021 §4): what its own check found ends the try `unusable`,
     # the findings in its result: the engine runs test-author again, and the
     # next try is shown them under Previous work — as design is (ADR-069 §3).

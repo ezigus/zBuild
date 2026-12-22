@@ -10,7 +10,8 @@
 #              a finding raised for it with no current answer is owed one: left
 #              unanswered, it is asked again, naming it
 # TR2 [change] a SPEC the code from before this change already meets is a
-#              finding of its for design (check: already-done), its quote
+#              finding of its for design (type: already-done; no check names
+#              it: its model raised it, ADR-077 §5), its quote
 #              checked in that code; one whose quote is not there is asked
 #              again, then left out with a note, the rest of the reply used
 #              (audit E, F14: the one rule; its SPEC's test is still owed)
@@ -38,6 +39,11 @@
 #             the test unchanged: its check judges the test again, shown the
 #             finding and the answer; accepting it, it closes the finding
 # TR17 [audit A2] an already-done finding raised again is the same record (rec_raise)
+# TR19 [guard] (ADR-077 §5) a finding of its script's checks (a tag, the real
+#             checkout) is its check's: its writing call never closes it
+# TR18 [change] (ADR-077 §5) test-author closes its already-done finding once
+#             it no longer finds it, saying why: no longer open, it ends no
+#             round
 # TR13 [audit A2, F19] a finding its check overturned, raised again, is a new
 #             record; the overturned one stays as it was
 # TR11 [change] (review on #2718) an answer to its check's untestable finding
@@ -98,15 +104,22 @@ assert_contains "[TR1] a finding raised for it and left unanswered is asked for,
 
 # ── TR2 ──────────────────────────────────────────────────────────────────────
 _r="$(_take $'TADONE: open — DSFLAG-1 is already met by the code from before this change: it keeps the flag\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | read_flag() { flag="$1"; }')"
-assert_eq "[TR2] a SPEC already met: a finding of its, fixed in the design, its quote checked in the old code" "0||already-done|design-part|DSFLAG-1" \
-    "$_r|$(_rec '[.records[] | select(.fields.check == "already-done")][0] | "\(.fields.check)|\(.fields.fix)|\(.fields.about)"')"
+assert_eq "[TR2] a SPEC already met: a finding of its, fixed in the design, its quote checked in the old code" "0||already-done||design-part|DSFLAG-1" \
+    "$_r|$(_rec '[.records[] | select(.fields.type == "already-done")][0] | "\(.fields.type)|\(.fields.check // "")|\(.fields.fix)|\(.fields.about)"')"
 _take $'TADONE: open — DSFLAG-1 is met already: it keeps the flag\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild |  read_flag() { flag="$1"; }' > /dev/null
 assert_eq "[TR17] the same claim raised again (its quote spaced otherwise, its words new) is the one record (audit A2)" "1" \
-    "$(_rec '[.records[] | select(.fields.check == "already-done")] | length')"
+    "$(_rec '[.records[] | select(.fields.type == "already-done")] | length')"
 _r="$(_take $'TADONX: open — DSFLAG-1 is already met\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | a line that is not there')"
 assert_eq "[TR2] ...a quote not in the old code: asked again, then that finding left out, the reply used" "0||1|1" \
-    "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")|$(_rec '[.records[] | select(.fields.check == "already-done")] | length')"
+    "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")|$(_rec '[.records[] | select(.fields.type == "already-done")] | length')"
 # Its note reaching the result is shown by a whole run: test-author-already-done D3.
+_tad="$(_rec '[.records[] | select(.fields.type == "already-done")][0].id')"
+_d18=""; _ta_done_open_v _d18 "$A"
+assert_eq "[TR18] (fixture) its open already-done finding ends the round" "DSFLAG-1" "$_d18"
+_r="$(_take "$_tad: closed — design made DSFLAG-1 ask for a new flag the old code lacks")"
+_d18=""; _ta_done_open_v _d18 "$A"
+assert_eq "[TR18] test-author closes it, saying why: closed, and it ends no round" "0||closed|" \
+    "$_r|$(_rec ".records[] | select(.id == \"$_tad\") | .state")|$_d18"
 
 # ── TR3 ──────────────────────────────────────────────────────────────────────
 _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
@@ -253,6 +266,13 @@ _TA_TAKE_WHY=""; _TA_REPLY_FILE="$RF" _TA_BASE="$R" _TA_SPEC_IDS=" DSFLAG-1 " _t
 assert_eq "[TR14] a records file of build's test-author cannot read: its take is broken" "1|broken" "$_r"
 assert_contains "[TR14] ...naming that file" "${_TA_TAKE_WHY:-}" "$A/build-output.json"
 cp "$TEST_TEMP_DIR/bu.keep" "$A/build-output.json"
+
+# ── TR19 ─────────────────────────────────────────────────────────────────────
+_TA_CONTRACT_DIR=""; _ta_records_set "$A" all test "tests/unit/flag-test.sh line 2 runs a lint over the real checkout — a test runs a lint only on fixtures of its own" >/dev/null 2>&1
+_t19="$(_rec '[.records[] | select(.kind == "finding" and .state == "open" and (.text | contains("runs a lint over the real checkout")))][0].id')"
+_TA_TAKE_WHY=""; _take "$_t19: closed — it lints a fixture" > /dev/null 2>&1
+assert_eq "[TR19] its script check's finding: its writing call never closes it" "TAREC-1|open|yes" \
+    "$_t19|$(_rec ".records[] | select(.id == \"$_t19\") | .state")|$([[ "${_TA_TAKE_WHY:-}" == *"only your stage's validator closes it"* ]] && echo yes || echo "no: ${_TA_TAKE_WHY:-}")"
 
 print_test_results
 exit $((FAIL > 0))

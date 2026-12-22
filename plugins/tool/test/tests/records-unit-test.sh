@@ -59,9 +59,10 @@
 # R11 [change] test states its status on the tests and changes of the run
 #             (#2677 R2, ADR-077 step 7): on a try whose suite ran to its end,
 #             holds on each open one no failing check of its is about, once
-#             for each move of it; none on one a failing check is about (the
-#             finding is its status), on a closed one, or when the suite did
-#             not run to its end; its manifest sees both kinds
+#             for each move of it; none on the one a failing check's finding
+#             names in its about (the finding is its status, ADR-077 §6), on a
+#             closed one, or when the suite did not run to its end; its
+#             manifest sees both kinds
 # R5 [change] records that cannot be written fail the run, the reason in
 #             zb_rec_status_line's words; a file that cannot be used is the
 #             library's to name (rc 2), never a jq error
@@ -411,16 +412,16 @@ _holds() { jq -r '[(.answers // [])[] | select(.state == "holds") | .id] | sort 
 _test_write_result "$OUT11" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file": "tests/a-test.sh", "reason": "x", "points_at": ["a.sh"], "finished": true, "checks": [{"check": "no x", "detail": ""}]}]' >/dev/null 2>&1
 _trw test "$A11" "$OUT11"; _rc=$?
-assert_eq "[R11] holds on the open test and change no failing check is about; none on those one is about, nor on a closed one" \
-    "0|$_cb ${_ta[1]}" "$_rc|$(_holds)"
-assert_eq "[R11] ...each a sound answer, with the state it saw" "0|open written" \
+assert_eq "[R11] holds on each open test and change no finding is about; none on the one it is about, nor on a closed one" \
+    "0|$_ca $_cb ${_ta[1]}" "$_rc|$(_holds)"
+assert_eq "[R11] ...each a sound answer, with the state it saw" "0|open open written" \
     "$(zb_rec_check "$REC11" >/dev/null 2>&1; echo $?)|$(jq -r '[(.answers // [])[] | select(.state == "holds") | .seen] | sort | join(" ")' "$REC11")"
 export ZBUILD_STAGE_TRY=12
 _trw test "$A11" "$OUT11"
-assert_eq "[R11] stated once for each move: the next try says nothing again" "$_cb ${_ta[1]}" "$(_holds)"
+assert_eq "[R11] stated once for each move: the next try says nothing again" "$_ca $_cb ${_ta[1]}" "$(_holds)"
 zb_rec_move "$A11/build-output.json" build "$_cb" not-mine
 _trw test "$A11" "$OUT11"
-assert_eq "[R11] ...moved by its creator, it is stated again" "$_cb $_cb ${_ta[1]}" "$(_holds)"
+assert_eq "[R11] ...moved by its creator, it is stated again" "$_ca $_cb $_cb ${_ta[1]}" "$(_holds)"
 A12="$TEST_TEMP_DIR/a12/artifacts"; mkdir -p "$A12"; cp "$A11/test-author-output.json" "$A11/build-output.json" "$A12/"
 _test_write_result "$A12/test-output.json" pass completed 0 1 0 "out" true "cmd" "" full >/dev/null 2>&1
 printf 'x\ntotal: ABORTED\n' > "$A12/test-output.log"

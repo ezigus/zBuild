@@ -16,10 +16,8 @@
 #
 # Usage: bash scripts/lib/lint-test-real-tree.sh [root]   (default: the repo)
 # Exit:  0 = clean; 1 = at least one such line.
-set -euo pipefail
-
-_LRT_ROOT="${1:-$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)}"
-_bad=0
+# Sourced, it runs nothing: zb_lint_real_tree_lines_v <var> <file> gives the
+# lines of one file that do it (test-author's check, ADR-012 §3).
 # The regexes, kept in variables: [[ =~ ]] cannot hold a bare ; | ) & < >.
 _LRT_SET='^[[:space:]]*(local[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)="?[^ ]*scripts/lib/lint-[a-z0-9-]+\.sh"?[[:space:]]*$'
 _LRT_PATH='(bash[[:space:]]+|(^|[;&|({]|\$\(|then|do)[[:space:]]*)"?\$\{?REPO_ROOT\}?/scripts/lib/lint-[a-z0-9-]+\.sh"?'
@@ -27,8 +25,10 @@ _LRT_END='([[:space:]]|$|[;|)&>])'
 _LRT_ROOTW='^[[:space:]]*("[^"]*"|[^][:space:];|)&<>[]+)'
 _LRT_REDIR='^[[:space:]]*[0-9]*[<>]'
 _LRT_ENV='[A-Z_]*ROOT="([^"]*)"([[:space:]]+[A-Za-z_]+=[^[:space:]]*)*[[:space:]]*$'
-_lrt_file() {
-    local f="$1" l n=0 start=0 cur="" v vars=" " lint pre post root re
+# One file's offending line numbers, so test-author's check reads them in its own shell.
+zb_lint_real_tree_lines_v() {
+    local -n _lrtl="$1"; _lrtl=""
+    local f="$2" l n=0 start=0 cur="" v vars=" " lint pre post root re
     # The variables this file sets to a lint's path.
     while IFS= read -r l || [[ -n "$l" ]]; do
         [[ "$l" =~ $_LRT_SET ]] && vars+="${BASH_REMATCH[2]} "
@@ -56,12 +56,21 @@ _lrt_file() {
         # A root set on the command itself (X_ROOT="$FIX" bash …) is the test's own.
         if [[ "$pre" =~ $_LRT_ENV ]] \
            && [[ "${BASH_REMATCH[1]}" != *'REPO_ROOT'* ]]; then continue; fi
-        echo "lint-test-real-tree: ${f#"$_LRT_ROOT"/}:$start runs a lint over the real checkout — run it on the test's own fixtures; npm run lint runs it over the tree" >&2
-        _bad=$((_bad + 1))
+        _lrtl+="${_lrtl:+ }$start"
     done < "$f"
+    return 0
 }
-while IFS= read -r -d '' f; do _lrt_file "$f"; done \
-    < <(find "$_LRT_ROOT/tests" "$_LRT_ROOT/plugins" -name '*-test.sh' -not -path '*/legacy-DoNotUse/*' -print0 2>/dev/null)
+[[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
+set -euo pipefail
+_LRT_ROOT="${1:-$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)}"
+_bad=0 _lines=""
+while IFS= read -r -d '' f; do
+    zb_lint_real_tree_lines_v _lines "$f"
+    for _l in $_lines; do
+        echo "lint-test-real-tree: ${f#"$_LRT_ROOT"/}:$_l runs a lint over the real checkout — run it on the test's own fixtures; npm run lint runs it over the tree" >&2
+        _bad=$((_bad + 1))
+    done
+done < <(find "$_LRT_ROOT/tests" "$_LRT_ROOT/plugins" -name '*-test.sh' -not -path '*/legacy-DoNotUse/*' -print0 2>/dev/null)
 
 if (( _bad > 0 )); then
     echo "lint-test-real-tree: $_bad line(s) run a lint over the real checkout" >&2

@@ -90,6 +90,8 @@ ZB_REC_NAMES_JQ='([$ARGS.named | to_entries[] | select(.key | startswith("zbr_")
 def rec_isfinding: .kind == $__zbf.kind;
 def rec_initial: $__zbf.initial;
 def rec_live: .state as $s | $__zbf.live | index($s) != null;
+# A finding the writing call of its stage raised for others (ADR-077 §5): it closes it, never answers it.
+def rec_handed: ((.fields | objects | .raised) // "") == "reply" and (((.fields | objects | .type) // "") | IN("question", "note") | not);
 def rec_closeto: $__zbf.backs[0];
 def rec_standsto: $__zbf.stands;
 def rec_knockedto: $__zbf.knocked;

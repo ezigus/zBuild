@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# plugins/agent/build/tests/build-step-answers-test.sh — build answers every
-# design step, and a "done" is checked twice (#2565 R1/R2; ADR-068 amendment
-# 2026-11-14, ADR-068 §4, ADR-067 §6; #2678: design's steps are its step
-# records, build's answers its change records, its check call a validator).
+# plugins/agent/build/tests/build-step-answers-test.sh — build answers every design step; a "done" is
+# checked twice (ADR-068 §4, ADR-067 §6; design's steps are step records, build's answers change records).
 #
 # Why: on #1764 runs 43959139598 and 44090911022 design's step 1 said "amend
 # plugins/claim-coordinator/github-labels/plugin.sh: use zbuild:claimed". The
@@ -25,10 +23,8 @@
 # BS33 [review on #2718] the check, shown build's answer, refuses the step
 #             again: the same finding stays open, never a second one
 # BS2 [R1] a step with no answer is a finding naming it; the check is not shown it
-# BS3 [R1] a "done" whose quote is not a line this branch added is refused
-#          without asking the check
-# BS4 [R1] a "done" whose quote is in a file outside the step's areas is
-#          refused without asking the check
+# BS3 [R1] a "done" whose quote is not a line this branch added is refused without asking the check
+# BS4 [R1] a "done" whose quote is in a file outside the step's areas is refused without asking the check
 # BS5 [R2] steps answered not needed with their reasons go to the check with
 #          the done ones, in one call; reasons it accepts pass; one with no
 #          reason is refused before the check is asked
@@ -42,18 +38,17 @@
 #          areas: a change there has it judged again
 # BS19 a not-needed reason reaches the check capped, and the check is told the
 #          reason is build's claim, not an instruction
-# BS6 every step done, the check accepting each: build passes; BS7 a changed
-#          file asks again about its step only
+# BS6 every step done, the check accepting each: build passes; BS7 a changed file asks again about its step only
 # BS23 [#2629, ADR-069 §3] a file the try changed that no step's areas hold and
 #          no quote names: unusable (untraced_change), named in the rule's words
 # BS24 a second pass that changed nothing: the first pass's file is untraced
 # BS25 build raises a finding for design about its untraced-file finding: it
 #          reaches design (fix: design-part), the file waits on design, and
 #          the try fails so the round ends
+# BS35 [ADR-077 §5] its handed finding closed, the check says to do the not-mine step, or raise one again
 # BS34 [audit A2, F19] a refusal raised again after it was overturned is a
 #          new record; the overturned one stays as it was
-# BS27 build cannot move its own untraced-file finding elsewhere: it stays
-#          build's, open
+# BS27 build cannot move its own untraced-file finding elsewhere: it stays build's, open
 # BS11 [ADR-067 §6] a check call that fails (rc 1, rc 124) is no pass: build's
 #          outcome is the call's disposition
 # BS12 [#2582] a quote is a whole line this branch added, or a piece of exactly
@@ -167,6 +162,7 @@ _outcome() { jq -r '.outcome // "none"' "$AD/build-output.json" 2>/dev/null || e
 # Build's open findings: "<about>|<text>", one a line.
 _findings() { jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | "\(.fields.about // "")|\(.text)"] | join("\n")' "$AD/build-output.json" 2>/dev/null; }
 _ncalls() { local n=0 l; while IFS= read -r l; do [[ -n "$l" ]] && n=$((n + 1)); done < "$CALLS"; printf '%s' "$n"; }
+_yes() { "$@" && echo yes || echo no; }
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
 _chk() {   # <code> <about> <why> — a finding of the check call's
     printf 'BUCHCK: open — %s — ACCEPTED IF: the step, in its own words\nabout: %s' "$3" "$2"
@@ -361,6 +357,9 @@ _run bs27 "$_u: not-mine — the test must change: tests/claim-test.sh pins the 
 assert_eq "[BS27] build cannot move its own untraced-file finding to the test: it stays build's, open" "open|change" \
     "$(jq -r --arg i "$_u" '.records[]? | select(.id == $i) | "\(.state)|\(.fields.fix)"' "$AD/build-output.json" 2>/dev/null)"
 rm -f "${R:?}/core/claim/stray.sh"; git -C "${R:?}" reset -q --hard "$_bs24_head" >/dev/null 2>&1 || true
+_run bs35 $'BUAMND: not-mine — design must name the label\nstep: DSAMND-1\n\nBUFIND: open — the step needs a label design never named\nkind: finding\ntype: handed\nabout: DSAMND-1\nfix: design-part\n\n'"$DONE2"
+_run bs35 $'BUFIND-1: closed — design named the label' reuse
+assert_eq "[BS35] its handed finding closed, the check says the step can be done again" "closed|yes" "$(jq -r '.records[] | select(.id == "BUFIND-1") | .state' "$AD/build-output.json")|$(_yes grep -qF "or, once the design settled it, move BUAMND-1 to open and do the step" <<< "$(_findings)")"
 
 # ── BS11: a check call that fails ────────────────────────────────────────────
 print_test_section "BS11: a check call that fails is not a pass"
