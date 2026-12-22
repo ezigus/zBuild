@@ -22,8 +22,9 @@
 #             the record is unchanged since; the file with it passes the
 #             file check
 # H6 [change] a stage answers a finding its check raised (it names its check):
-#             the answer closes nothing; one its model raised it closes, never
-#             answers (ADR-077 §5); another of its own records is moved, never
+#             the answer closes nothing; a question its writing call raised
+#             its check decides: the writing call answers it, never closes it
+#             (ADR-077 §5); another of its own records is moved, never
 #             answered with a word its kind lacks
 set -uo pipefail
 
@@ -120,7 +121,7 @@ _rd "$WR" "$_p: proposed — release the lock in the trap only"
 zb_rec_apply "$DS" design "$_ops" > /dev/null 2>&1
 assert_eq "[H5] ...and once the record is reworded it no longer counts" "false" "$(_held)"
 
-print_test_section "H6: a stage answers its check's findings, and closes its model's"
+print_test_section "H6: a stage answers its check's findings; its questions are its check's"
 # One its writing call raised, through the reader and the write every reply goes through.
 _rd "$WR" $'DSMODL: open — the step may race the trap\nkind: finding\ntype: question\nabout: '"$_p"$'\nfix: design-part\nquote: the issue | release the lock'
 _g="$(zb_rec_apply "$DS" design "$_ops")"
@@ -132,9 +133,9 @@ assert_eq "[H6] ...kept in its own file; the finding still open" "0|wrong|open" 
     "$_rc6|$(jq -r --arg i "$_f" '[.answers[] | select(.id == $i)][-1].state' "$DS")|$(jq -r --arg i "$_f" '.records[] | select(.id == $i) | .state' "$DS")"
 assert_eq "[H6] ...and the file passes the file check" "0" "$(zb_rec_check "$DS" > /dev/null 2>&1; echo $?)"
 _rd "$WR" "$_g: wrong — no race"
-assert_contains "[H6] ...one its model raised is never answered" "$_probs" "line 1: $_g is your own finding: close it"
+assert_eq "[H6] ...a question its writing call raised it answers, as one its check raised" "|answer|wrong" "$_probs|$(jq -r '.[0].op' <<< "$_ops")|$(jq -r '.[0].state' <<< "$_ops")"
 _rd "$WR" "$_g: closed — the trap holds the lock"
-assert_eq "[H6] ...it closes it, with its reason" "|move|closed" "$_probs|$(jq -r '.[0].op' <<< "$_ops")|$(jq -r '.[0].to' <<< "$_ops")"
+assert_contains "[H6] ...nor closed by it: its check decides" "$_probs" "line 1: $_g is a finding: only your stage's validator closes it"
 _rd "$WR" "$_p: wrong — not my part"
 assert_contains "[H6] ...another record of its own is moved, never answered with a word its kind lacks" "$_probs" "line 1:"
 
