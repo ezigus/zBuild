@@ -60,8 +60,10 @@ design_records="$artifact_dir/design-output.json"
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 ZBUILD_RUN_ID=render ZBUILD_STAGE_TRY=1 zb_test_design "$artifact_dir" $'DSONE: proposed — it works\ntype: spec\ntag: code\nrequirements: RQONE-1\nparts: When: it runs\nparts: Then: it works\n\nDSSTEP: proposed — step one\ntype: step\nareas: a.sh\nserves: DSONE-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
 
-# A test this branch wrote for DSONE-1, found by its tag.
+# A test this branch wrote for DSONE-1, found by its tag: committed on a work
+# branch, as test-author leaves it (ADR-069 §4).
 mkdir -p "$_RENDER_REPO/tests"; printf 'assert_eq "[DSONE-1] it works" 1 1\n' > "$_RENDER_REPO/tests/one-test.sh"
+( cd "$_RENDER_REPO" && git checkout -q -b work && git add tests && git commit -q -m tests ) >/dev/null
 
 scope_manifest="$TEST_TEMP_DIR/state/scope-manifest.md"
 touch "$scope_manifest"

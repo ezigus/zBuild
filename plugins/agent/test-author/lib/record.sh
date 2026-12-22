@@ -55,10 +55,10 @@ assertion_integrity_record() {
 # _ta_commit_testfiles <design_records> <repo_root> <message>
 # #2188: the author's testfiles are committed — after a pass AND after a call
 # that stopped mid-write — so the next attempt, or a new session restoring the
-# work branch, continues from them instead of from nothing. #2508 (ADR-069 §3):
-# every file it changed inside the test folders is staged — a test, a helper
-# file it needs — and nothing outside them. Best-effort: a commit failure never fails the
-# stage, it only leaves the work uncommitted as before. Sets _TA_CHANGED to how
+# work branch, continues from them instead of from nothing. #2508 (ADR-069 §4):
+# every file it changed inside the test folders is committed — a test, a helper
+# file it needs — and nothing outside them. A failed commit sets _TA_COMMIT_ERR
+# and the stage ends broken: its work would be lost. Sets _TA_CHANGED to how
 # many testfiles this attempt changed, for a pass's or fail's reason (as build's
 # says). Never in a retryable outcome's: the engine retries only while an attempt
 # changes the stage's outputs, and a count would make a no-op attempt look like
@@ -67,14 +67,28 @@ _TA_CHANGED=0
 _ta_commit_testfiles() {
     local repo="$2" msg="$3"; : "$1"
     local -a files=()
-    _TA_CHANGED=0
+    local err="" p
+    local -a gone=() commit=()
+    local -A g=()
+    _TA_CHANGED=0 _TA_COMMIT_ERR=""
     git -C "$repo" rev-parse --git-dir >/dev/null 2>&1 || return 0
-    zb_test_folder_changes_v files "$repo"
+    zb_test_folder_changes_v files "$repo" gone
     [[ ${#files[@]} -gt 0 ]] || return 0
-    # -A: a test file it deleted is part of its change too.
-    git -C "$repo" add -A -- "${files[@]}" 2>/dev/null || return 0
+    # A path new to the index and since deleted is only taken out of it: git
+    # knows no such path to commit. With none left, there is nothing to commit.
+    for p in "${gone[@]}"; do g[$p]=1; done
+    for p in "${files[@]}"; do [[ -n "${g[$p]:-}" ]] || commit+=("$p"); done
+    # Each path takes the state it has on disk, whatever the call did to it:
+    # new, edited, removed (rm or git rm, already staged or not) or renamed.
+    # git's error kept in a file, not a $( ): no process for it (ADR-065).
+    local ef="${ZBUILD_STAGE_SCRATCH:-${TMPDIR:-/tmp}}/test-author-commit.err"
+    if ! git -C "$repo" update-index --add --remove -- "${files[@]}" 2>"$ef" \
+        || { (( ${#commit[@]} )) && ! git -C "$repo" commit -q --no-verify --author "zbuild-pipeline <pipeline@local>" \
+            -m "$msg" -- "${commit[@]}" >/dev/null 2>"$ef"; }; then
+        IFS= read -r -d '' err < "$ef" || true
+        _TA_COMMIT_ERR="could not commit its change to the test folders: ${err//$'\n'/ }"
+        return 1
+    fi
     _TA_CHANGED=${#files[@]}
-    git -C "$repo" commit -q --no-verify --author "zbuild-pipeline <pipeline@local>" \
-        -m "$msg" -- "${files[@]}" >/dev/null 2>&1 || return 0
     _ta_emit "test_author.committed" "files=${#files[@]}"
 }

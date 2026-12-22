@@ -362,19 +362,24 @@ _build_write_build_summary() {
 # happens here, mechanically, not by asking a model to undo its own edit.
 # Prints the number of files restored. Emits build.authored_testfiles.restored.
 _build_restore_authored_testfiles() {
-    local repo_root="$2" copies="$1/authored-testfiles" n=0 f rel
+    local repo_root="$2" copies="$1/authored-testfiles" n=0 f rel a b _gs
+    _BUILD_RESTORED=0
     [[ -d "$copies" ]] || { printf '0'; return 0; }
-    while IFS= read -r f; do
-        [[ -n "$f" ]] || continue
+    # Bash alone walks and compares (test files are text): no process per file (ADR-065).
+    _gs="$(shopt -p globstar nullglob dotglob)"; shopt -s globstar nullglob dotglob
+    for f in "$copies"/**; do
+        [[ -f "$f" ]] || continue
         rel="${f#"$copies"/}"
         [[ -f "$repo_root/$rel" ]] || continue
-        cmp -s "$f" "$repo_root/$rel" && continue
+        a=""; b=""; IFS= read -r -d '' a < "$f"; IFS= read -r -d '' b < "$repo_root/$rel"
+        [[ "$a" == "$b" ]] && continue
         cp -p "$f" "$repo_root/$rel" 2>/dev/null || continue
         n=$((n + 1))
         declare -F eb_emit_event >/dev/null 2>&1 \
             && eb_emit_event "build.authored_testfiles.restored" "plugin=build" "file=$rel" 2>/dev/null || true
-    done < <(find "$copies" -type f 2>/dev/null)
-    printf '%s' "$n"
+    done
+    eval "$_gs"
+    _BUILD_RESTORED="$n"; printf '%s' "$n"
 }
 
 # _build_handed_tests_v <var> <build records> — test files every live finding on which build handed to their writer (ADR-069 §5).

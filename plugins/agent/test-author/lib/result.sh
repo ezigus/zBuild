@@ -26,6 +26,8 @@ _ta_spec_files_v() {
 
 _ta_write_result() {
     local dir="$1" o="$2" r="$3" n="${4:-0}" ends="${5:-}" note="${6:-}"
+    # Work that could not be committed is lost: no outcome stands over it.
+    [[ -z "${_TA_COMMIT_ERR:-}" ]] || { o=broken; r="$_TA_COMMIT_ERR"; ends=""; _TA_COMMIT_ERR=""; }
     # What its take left out, its quote not there, said with the outcome (F14).
     [[ -z "${_TA_TAKE_NOTES:-}" ]] || r+="; notes: ${_TA_TAKE_NOTES//$'\n'/; }"
     mkdir -p "$dir" 2>/dev/null || true
