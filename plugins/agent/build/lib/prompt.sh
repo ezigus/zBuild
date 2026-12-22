@@ -24,6 +24,11 @@ source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/unclear.sh"
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/outside-assumptions.sh"
 # shellcheck source=../../../../scripts/lib/trace.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
+# The limits are read from the lists the checks read (ADR-069 §5).
+# shellcheck source=./scope.sh
+declare -F _build_private_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/scope.sh"
+# shellcheck source=./secrets.sh
+declare -F _ss_path_is_env >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/secrets.sh"
 
 # _build_render_task_header <round>
 # Emits the stable banner that prefixes every build prompt: the loop's round.
@@ -54,9 +59,9 @@ ${_framing}
 - When a test fails, find out why it fails before you change anything else.
 - ${_trace} A failing test is a finding. Take out a change the branch already
   has that traces to neither.
-- You change only files a design step's areas hold. A finding you were given
-  is fixed in those files; when its fix needs another file, raise a finding
-  (fix: design-part) asking for a step whose areas hold it.
+- A finding you were given is fixed in files a design step's areas hold;
+  when its fix needs another file, raise a finding (fix: design-part) asking
+  for a step whose areas hold it.
 - An answer fixed to a finding names a file you changed for it, under it:
   quote: <file> | <a line you added>.
 - When a step is gone from the design, undo what you built for it, unless the
@@ -178,17 +183,18 @@ omit this line the pipeline falls back to the design's title.
 BUILD_PROMPT
 }
 
-# _build_compose_limits [repo_root]
-# What build must not do (#2308): the files it may change and its rules. The
-# body places it after everything build judges against. #2508 (ADR-069 §5):
-# build has no file list — it may change any file outside the test folders and
-# none inside them.
+# Each limit from the list its check reads; names the redaction hides (ADR-004) said in words it keeps.
 _build_compose_limits() {
-    local _globs
+    local _globs _env _ok _priv=""
     zb_test_path_globs_v _globs "${1:-}"
+    printf -v _env '%s, ' "${_SS_ENV_NAMES[@]}"; printf -v _ok '%s, ' "${_SS_ENV_OK[@]}"
+    _env="${_env//.env/dot-env}" _ok="${_ok//.env/dot-env}"
+    _build_private_load "${1:-}"
+    (( ${#_BUILD_PRIVATE_PATTERNS[@]} > 0 )) && _priv=", or on the repository's private list (each such path is shown to you as <private>),"
     cat <<BUILD_LIMITS
 ### The files you may change
-You may change any file outside the test folders (${_globs// /, }), and none inside them. Every file in the test folders — a test, a fixture, a test helper — is written apart from this change: a change you make there is put back.
+You change only files a design step's areas hold, and none in the test folders (${_globs// /, }). Every file in the test folders — a test, a fixture, a test helper — is written apart from this change: a change you make there is put back.
+A change to a path outside the repository or inside its git folder${_priv} is put back. An environment file (named ${_env%, }; not ${_ok%, }), or a secret, credential, token or private key in any file you change, is refused.
 
 ### Rules
 - Do not run \`git commit\` — the pipeline owns commit semantics.

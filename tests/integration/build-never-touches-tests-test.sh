@@ -13,8 +13,8 @@
 # B3 each one is reported (build.scope.violation, the summary's list)
 # B4 build's changes outside the test folders are kept and committed, with no
 #    file list from design or a plan
-# B5 build's prompt has no scope list; it says it may change any file outside
-#    the test folders and none inside them
+# B5 build's prompt has no scope list; it says it may change none of the files
+#    in the test folders
 # B6 build may answer a test that should change "not mine", and that answer is
 #    re-pointed to the stage that owns the tests (#2677: fix: test)
 # B7 build asks for no more files: its result carries no request to widen a
@@ -178,8 +178,8 @@ if grep -qF 'plan.files[]' <<< "$_p"; then
 else
     assert_pass "[B5] build's prompt has no scope list"
 fi
-assert_contains "[B5] build may change any file outside the test folders, and none inside" "$_p" \
-    "You may change any file outside the test folders (tests/*, plugins/*/*/tests/*), and none inside them"
+assert_contains "[B5] build may change none of the files in the test folders" "$_p" \
+    "and none in the test folders (tests/*, plugins/*/*/tests/*)"
 assert_contains "[B5] build is told how to answer a test that should change" "$_p" \
     "answer not-mine, fix: test, saying why"
 

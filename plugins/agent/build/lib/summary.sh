@@ -202,8 +202,11 @@ _build_write_build_summary() {
     # shellcheck disable=SC2154  # _acceptance_testfiles, repo_root from caller scope
     local _inert_failing_testfile=""
     if [[ "$build_data_kind" == "empty_diff" && -n "${_acceptance_testfiles:-}" ]]; then
+        # A test whose finding build answered not-mine, fix: test, is the test
+        # writer's to fix, not build's unfinished work (ADR-069 §5).
+        local _handed=""; _build_handed_tests_v _handed "${artifact_dir:-}/build-output.json"
         _inert_failing_testfile="$(_build_guard_false_completion \
-            "$_acceptance_testfiles" "${repo_root:-}" 2>/dev/null || true)"
+            "$_acceptance_testfiles" "${repo_root:-}" "$_handed" 2>/dev/null || true)"
         if [[ -n "$_inert_failing_testfile" ]]; then
             # #2460 (ADR-021 §4): build's own work is unfinished — it said done,
             # changed nothing, and its test is still red. The try is `unusable`,
@@ -374,14 +377,30 @@ _build_restore_authored_testfiles() {
     printf '%s' "$n"
 }
 
-# _build_guard_false_completion <acceptance_testfiles_nl> <repo_root> (#1532)
+# _build_handed_tests_v <var> <build records> — test files every live finding on which build handed to their writer (ADR-069 §5).
+_build_handed_tests_v() {
+    local -n _bht="$1"; local _m; local -a _fs=()
+    _bht=""
+    zb_stage_msg_v _m _fs "" "" "$2" 2>/dev/null || return 0
+    _zb_rec_view_run 'def viewtail: (map({key: .id, value: .}) | from_entries) as $ix
+        | def recfiles: ((.fields.files // []) + [.fields.file // empty]) | map(strings);
+        def handed: [.answers[] | select(.by == "build" and .current)] | last | (.state == "not-mine" and .fix == "test");
+        def named: recfiles + ([.fields.about // empty] | map(strings | $ix[.] // empty | recfiles) | add // []);
+        [.[] | select(rec_isfinding and rec_live)] as $live
+        | ([$live[] | select(handed) | named] | add // []) - ([$live[] | select(handed | not) | named] | add // [])
+        | unique | join("\n");' \
+        -- "${_fs[@]}" 2>/dev/null || return 0
+    _bht="$_ZB_REC_VIEW_OUT"
+}
+
+# _build_guard_false_completion <acceptance_testfiles_nl> <repo_root> [handed] (#1532)
 # Probes each declared acceptance TESTFILE at HEAD. Returns the first failing
 # path on stdout (repo-relative) and exits 1 if any testfile fails; exits 0
 # when all pass or the testfile list is empty. Called only when build_verdict
 # is empty_diff — never on pass or other paths. The timeout bound mirrors the
 # negctl gate so a slow testfile cannot stall the stage loop indefinitely.
 _build_guard_false_completion() {
-    local testfiles="$1" repo_root="$2"
+    local testfiles="$1" repo_root="$2" handed="${3:-}"
     local timeout_s="${ZBUILD_NEGCTL_TIMEOUT:-60}"
     local failing=""
     # #2138: probe each file once (#2508: the list is found by tag, one path a
@@ -393,6 +412,7 @@ _build_guard_false_completion() {
         [[ "$_tfp" =~ ^${_ACCEPTANCE_ID_ERE}:[[:space:]]+(.*)$ ]] && _tfp="${BASH_REMATCH[1]}"
         _tfp="${_tfp#"${_tfp%%[![:space:]]*}"}"
         [[ -z "$_tfp" || "$_tfp" == WIRING:* || "$_tfp" == TESTFILES:* ]] && continue
+        [[ -n "$handed" && $'\n'"$handed"$'\n' == *$'\n'"$_tfp"$'\n'* ]] && continue
         _dup=0; for tf in "${_seen[@]+"${_seen[@]}"}"; do [[ "$tf" == "$_tfp" ]] && { _dup=1; break; }; done
         [[ $_dup -eq 1 ]] && continue
         _seen+=("$_tfp"); _probe+=("$_tfp")

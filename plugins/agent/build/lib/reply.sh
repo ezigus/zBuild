@@ -57,8 +57,8 @@ second record for one step. A step accepted before stands until you change it;
 it is judged again when the code in the step's areas changes, its line is gone,
 or the step or a SPEC it serves changes.
 
-When a step cannot be done as written, say so as a finding about it, and move
-its change record to not-mine:
+When a step is wrong, or cannot be done as written, say so as a finding about it,
+and move its change record to not-mine:
 ${px}FIND: open — <what is wrong with the step, and why>
 kind: finding
 about: <the step's id>
