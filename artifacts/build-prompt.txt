@@ -428,45 +428,21 @@ Record kinds and types in this run — what each is, and when to raise a finding
 Records:
 Answer each record shown in full by its id, with an answer word its group names (each word's meaning is under its kind above), giving your evidence for any answer that disputes it.
 
-### design — design-part: how the change will be built, in design's words: each decision, each SPEC (a behaviour a test must show), each step build follows, the wiring, the checks it supersedes, and its title
-Answer each by its id: holds, or raise a finding about it
-- DSSUPR-10 (opened by design): the removed installer's refusal without gh; the same rule is kept against install.sh by SPEC DSLIST; type: supersedes; test-author answered holds: the rule is kept against install.sh by DSLIST-1
-- DSSUPR-11 (opened by design): the removed installer's silence when its bin directory is on PATH; type: supersedes; test-author answered holds: the check is of the removed installer only
-- DSSUPR-12 (opened by design): the removed installer's PATH advisory; type: supersedes; test-author answered holds: the check is of the removed installer only
-- DSSUPR-13 (opened by design): the removed installer's completion message; type: supersedes; test-author answered holds: the check is of the removed installer only
-- DSABSN-1 (opened by design): A search of the repository for install-remote, leaving out the legacy tree and the dated audits, finds no match; type: spec; design answered holds: the code from before this change names install-remote outside the legacy tree and the dated audits, so code is right; the Then is an observable search result that matches the issue's own condition; test-author answered holds: tested by a search that is first shown able to find a match
-  · DSTITL-1 (design-part, title): Retire the second installer: install.sh is zBuild's one install path (ADR-023 §1)
-  · DSDECI-1 (design-part, decision): Delete the curl installer and replace it with nothing. ADR-023 §1 already names install.sh as the on…
-  · DSDECI-2 (design-part, decision): Outside assumption: someone may still run the curl one-liner against the old raw URL on main, or hol…
-  · DSDECI-3 (design-part, decision): ADR-023 §1 stays covered by the install-copy-flow, version and upgrade tests it already names. The r…
-  · DSDECI-4 (design-part, decision): ADR-008 §2 names only the removed test, which asserted nothing about runtimes or dependencies, so no…
-  · DSDECI-5 (design-part, decision): Nothing outside the legacy tree and the dated audits (docs/audits/) may name the removed script, and…
-  · DSONEI-1 (design-part, spec): A clone of zBuild offers one installer, install.sh
-  · DSTEST-1 (design-part, spec): Running the removed installer's unit test finds no such test
-  · DSDOCS-1 (design-part, spec): ADR-023 tells a reader of one installer only: install.sh checks the required-software list, and ther…
-  · DSENFC-1 (design-part, spec): The ADR enforcement lint passes with ADR-023 and ADR-008 naming only tests that remain
-  · DSLIST-1 (design-part, spec): install.sh, where it cannot install gh itself, refuses to install without it, the rule the removed t…
-  · DSKEEP-1 (design-part, spec): install.sh installs as before
-  · DSSTEP-1 (design-part, step): Delete the curl installer script (git rm).
-  · DSSTEP-2 (design-part, step): In §3 remove both clauses about the second installer (that it checks the list after download, and th…
-  · DSSTEP-3 (design-part, step): In Enforced by, replace the §2 entry's removed test with `tests/unit/run-tests-bash-floor-test.sh` S…
-  · DSWIRE-1 (design-part, wiring): Nothing new is called: the change only removes a standalone script that no other file runs.
-  · DSSUPR-1 (design-part, supersedes): the whole file tests only the removed installer, so it is deleted, with its line in tests/test-durat…
-  · DSSUPR-2 (design-part, supersedes): the removed installer's refusal without jq; install.sh's refusal of a missing listed program is held…
-  · DSSUPR-3 (design-part, supersedes): the removed installer's refusal without curl, a download tool only it needed
-  · DSSUPR-4 (design-part, supersedes): the removed installer's refusal without git; the list rule is held by required-software-test
-  · DSSUPR-5 (design-part, supersedes): the removed installer's listing of several missing programs; naming every missing one is held by req…
-  · DSSUPR-6 (design-part, supersedes): the removed installer's handling of a release tag it could not read
-  · DSSUPR-7 (design-part, supersedes): the removed installer's symlink, which ADR-023 §1 forbids
-  · DSSUPR-8 (design-part, supersedes): the removed installer's install-directory override
-  · DSSUPR-9 (design-part, supersedes): the removed installer's closing doctor run
-
 ### test-author — test: a test file test-author wrote, and the requirements it proves
 Answer each by its id: holds, or raise a finding about it
-  · TATEST-1 (test, test-file): the test file tests/integration/one-install-path-test.sh
+- TATEST-1 (opened by test-author): the file passes all its checks on this tree; on the pre-change code the DSONEI-1, DSTEST-1, DSABSN-1 and DSENFC-1 checks fail; type: test-file; build answered holds: tests/integration/one-install-path-test.sh passes all its assertions on this tree; lens-rules answered holds: the test file is under 500 lines, pipes nothing into grep -q or head, stands in for gh and claude with programs on PATH that refuse, waits on no clock, and tags its checks with this issue's number; its narrow installer match is raised separately as LUGRD; lens-scope answered holds: the file tests what the requirements ask; the one narrow spot in its installer detection is raised as LSGRDN; lens-security answered holds: the test file carries a tagged check for each requirement it lists, and those checks test the outcomes this change must meet; the narrow matching in its one-installer guard is hardening only, raised at low as LYGRD; lens-sre answered holds: its tagged checks test their requirements when the clone is made in full; the unchecked setup, where a partial copy could still pass the name search, is the low-severity gap already recorded in LECLN-1, which I still find; lens-tests answered holds: Each tagged assertion can fail for its requirement. DSONEI-1, DSTEST-1, DSABSN-1 and DSENFC-1 would fail on the earlier tree, where the second installer, its test and the ADR entries naming them exist. DSLIST-1 and DSKEEP-1 are marked already done, and they run the real install.sh with stand-ins only for gh and claude. The two low findings above are limits on how much the search checks catch.; test answered holds: the suite ran to its end and no check about it failed; test-author answered holds: every tagged assertion tests its SPEC, and each untagged helper line serves a tagged one. DSONEI-1 searches the clone outside the listed test folders, recognising installers by what they do (first tried on the test's own fixtures), and requires install.sh alone. DSTEST-1 runs the removed path and finds nothing. DSABSN-1 searches file names and text, leaving out only the two named trees. DSENFC-1 runs the real lint on a copy without the removed test and requires exit 0. DSLIST-1 checks exit 1, gh and its install command in the output, and no shim. DSKEEP-1 checks that the four runtime folders are copied and that the zbuild shim is a regular file. Each is laid out in Given, When and Then, and writes only inside the test's own temporary folder. I judged this by reading the file and did not run it.
 
 ### build — change: the work build did for one design step: the step and the files it changed
 Done, leave as is: BUSTEP-1, BUSTEP-2, BUSTEP-3
+
+### lens-tests — finding: a problem a review lens found in the change, as that lens judges it; a suspicion it could not confirm; or a question about the issue's words
+Answer each by its id: fixed, wrong or not-mine
+- LTADRE-1 (opened by lens-tests): The rewritten Enforced by entry for ADR-008 §2 names only tests of the Bash floor and of the required-software list. None of the tests it names checks the rest of the statement: that Node is needed only to install, that CI runs the current Node LTS, that package.json declares the minimum, that a production dependency is pinned to its minor, or that package-lock.json is committed. The entry it replaced named a test that checked none of §2, so the gap is older than this change, and the design leaves it outside this issue. — ACCEPTED IF: each part of ADR-008 §2 is checked by a test its Enforced by entry names — docs/adr/ADR-008-dependencies.md | - §2 → `tests/unit/run-tests-bash-floor-test.sh` SPEC-3; `tests/unit/required-software-test.sh` R1, R6; type: note; about BUSTEP-3; test must change; test-author answered not-mine: no SPEC asks for tests of the rest of ADR-008 §2
+
+### lens-rules — finding: a problem a review lens found in the change, as that lens judges it; a suspicion it could not confirm; or a question about the issue's words
+Answer each by its id: fixed, wrong or not-mine
+- LUONE-1 (opened by lens-rules): ADR-023's Enforced by entry for §1, "One install path", does not name the new test that checks there is only one installer. The three tests it does name check how install.sh installs, its version output and upgrade, so none of them fails if a second installer comes back. This breaks the rule "Every ADR statement has a test, named in the ADR's Enforced by section". The only place is the §1 entry; the §3 entry still names tests for what §3 says. — ACCEPTED IF: the decision record names, for its one-install-path statement, a remaining test that fails when a second installer appears — docs/adr/ADR-023-install-and-ci.md | - §1 → `tests/integration/install-copy-flow-test.sh`; `tests/integration/zbuild-version-subcommand-test.sh`; `tests/integration/zbuild-upgrade-subcommand-test.sh`; type: finding; about BUSTEP-2; change must change
+- LUDEP-1 (opened by lens-rules): ADR-008 §2's repointed Enforced by entry covers only the bash floor, and at a different floor from the one the statement gives. §2 says "bash (5 or later)", while the named tests require 5.3 and reject 5.2. No test is named for the rest of §2: Node needed only to install, CI on the current Node LTS, the minimum declared in the package file, production dependencies avoided or pinned to a minor, and the lock file committed. The rules say "Every ADR statement has a test" and "ADRs must not contradict each other". The removed test checked none of this, so the gap and the floor mismatch were there before this change. — ACCEPTED IF: the dependencies decision states the same bash floor as the install decision, and each part of its runtimes statement has a named test — docs/adr/ADR-008-dependencies.md | - §2 → `tests/unit/run-tests-bash-floor-test.sh` SPEC-3; `tests/unit/required-software-test.sh` R1, R6; type: note; about BUSTEP-3; change must change
 
 
 ### intake (verdict: pass)
@@ -514,6 +490,12 @@ Outputs:
 Your notes so far (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):
 # build notes (#1762)
 Done: script git rm-ed, ADR-023 and ADR-008 edited; one-install-path-test passes 25/25; ADR lint rc 0. Records written to scratch/build/build-reply.txt. Nothing left.
+
+### test (verdict: pass)
+Outputs:
+- acceptance_detail: /home/runner/work/_temp/zbuild-state/artifacts/acceptance-summary.txt
+- test_output_log: /home/runner/work/_temp/zbuild-state/artifacts/test-output.log
+- test_timing: /home/runner/work/_temp/zbuild-state/artifacts/test-timing.log
 
 ## What you must not do
 

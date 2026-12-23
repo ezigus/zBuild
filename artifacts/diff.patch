@@ -9,7 +9,7 @@ index 9795e0e4..9bad9d1e 100644
 -- §2 → `tests/unit/installer-test.sh`
 +- §2 → `tests/unit/run-tests-bash-floor-test.sh` SPEC-3; `tests/unit/required-software-test.sh` R1, R6
 diff --git a/docs/adr/ADR-023-install-and-ci.md b/docs/adr/ADR-023-install-and-ci.md
-index 2adc1de2..90647820 100644
+index 2adc1de2..2c85a3e5 100644
 --- a/docs/adr/ADR-023-install-and-ci.md
 +++ b/docs/adr/ADR-023-install-and-ci.md
 @@ -14,7 +14,7 @@ The pipeline workflow installs the engine from `main`, cloned outside the worksp
@@ -26,7 +26,7 @@ index 2adc1de2..90647820 100644
  ## Enforced by
  
 -- §1 → `tests/integration/install-copy-flow-test.sh`; `tests/unit/installer-test.sh`; `tests/integration/zbuild-version-subcommand-test.sh`; `tests/integration/zbuild-upgrade-subcommand-test.sh`
-+- §1 → `tests/integration/install-copy-flow-test.sh`; `tests/integration/zbuild-version-subcommand-test.sh`; `tests/integration/zbuild-upgrade-subcommand-test.sh`
++- §1 → `tests/integration/install-copy-flow-test.sh`; `tests/integration/zbuild-version-subcommand-test.sh`; `tests/integration/zbuild-upgrade-subcommand-test.sh`; `tests/integration/one-install-path-test.sh` [#1762/DSONEI-1] (one installer)
  - §2 → `tests/integration/deliver-job-workflow-test.sh`
 -- §3 → `tests/unit/required-software-test.sh` R1–R6; `tests/unit/run-tests-bash-floor-test.sh` SPEC-3 (the Bash 5.3 floor); `tests/unit/installer-test.sh` TC-10; `scripts/lib/lint-required-software.sh`; `tests/integration/core-router-route-test.sh` (claude_binary_missing)
 +- §3 → `tests/unit/required-software-test.sh` R1–R6; `tests/unit/run-tests-bash-floor-test.sh` SPEC-3 (the Bash 5.3 floor); `scripts/lib/lint-required-software.sh`; `tests/integration/core-router-route-test.sh` (claude_binary_missing)
@@ -124,10 +124,10 @@ index 687badfa..00000000
 -info "Installation complete. Run: zbuild --help"
 diff --git a/tests/integration/one-install-path-test.sh b/tests/integration/one-install-path-test.sh
 new file mode 100755
-index 00000000..76c7a5dd
+index 00000000..9d7ebec7
 --- /dev/null
 +++ b/tests/integration/one-install-path-test.sh
-@@ -0,0 +1,236 @@
+@@ -0,0 +1,314 @@
 +#!/usr/bin/env bash
 +# Tests: install.sh is zBuild's only installer (ADR-023 §1, §3; #1762).
 +# Everything runs on a clone made in the test's own folder: this repository's
@@ -153,7 +153,15 @@ index 00000000..76c7a5dd
 +    [[ -e "$REPO_ROOT/$_f" || -L "$REPO_ROOT/$_f" ]] && _files+=("$_f")
 +done < <(git -C "$REPO_ROOT" ls-files -z --cached --others --exclude-standard -- . ':!legacy-DoNotUse')
 +printf '%s\0' "${_files[@]}" > "$TEST_TEMP_DIR/clone-files"
-+tar -C "$REPO_ROOT" --null -T "$TEST_TEMP_DIR/clone-files" -cf - | tar -C "$CLONE" -xf -
++_clone_rc=0
++tar -C "$REPO_ROOT" --null -T "$TEST_TEMP_DIR/clone-files" -cf - | tar -C "$CLONE" -xf - || _clone_rc=$?
++_missing=""
++for _f in "${_files[@]}"; do
++    [[ -e "$CLONE/$_f" || -L "$CLONE/$_f" ]] || _missing+="$_f "
++done
++# A partial clone would let every search below pass over files it never saw
++assert_eq "[#1762/DSABSN-1] setup: the clone was made in full (archive status, files missing)" \
++    "0:" "$_clone_rc:$_missing"
 +
 +# ─── DSONEI-1 ────────────────────────────────────────────────────────────────
 +print_test_section "DSONEI-1: a clone offers one installer"
@@ -165,33 +173,89 @@ index 00000000..76c7a5dd
 +    [[ -z "$_g" || "$_g" == \#* ]] || _test_globs+=("$_g")
 +done < "$CLONE/.zbuild/test-paths.txt"
 +
-+# When — someone looks for a shell script that installs zBuild: a script named
-+# for installing, or whose header calls itself an installer
-+_installers=""
-+for _f in "${_files[@]}"; do
-+    _in_tests=""
-+    for _g in "${_test_globs[@]}"; do
-+        # shellcheck disable=SC2053  # a glob, matched as one
-+        [[ "$_f" == $_g ]] && _in_tests=1
++# What makes a shell script an installer of zBuild is what it does, whatever it
++# is called and however its header words it: it places a command in a user's
++# command directory, or it downloads zBuild and unpacks it (the upgrade library
++# only downloads a release for its caller, so it is not one). A shell script is one ending .sh or
++# whose first line runs a shell; comment lines do not count.
++_cmddir='(\.local/bin|/usr/local/bin|(HOME\}?|~)/bin|ZBUILD_(INSTALL|BIN)_DIR)'
++_names_dir='^([[:space:]]*((local|export|readonly|declare( -[a-z]+)?)[[:space:]]+)?[A-Za-z_]+=|[^#]*((^|[[:space:];&|])(ln|cp|mv|install|tee)[[:space:]]|>))[^#;&|]*'"$_cmddir"
++_places='^[^#]*(^|[[:space:];&|])(ln|cp|mv|install|chmod)[[:space:]]'
++_fetches='^[^#]*(^|[[:space:];&|(])(curl|wget|git[[:space:]]+clone|gh[[:space:]]+release)[[:space:]]'
++_names_repo='^[^#]*ezigus/zbuild'
++_unpacks='^[^#]*(^|[[:space:];&|(])(tar([[:space:]]+-[^[:space:]]+)*[[:space:]]+-?[a-z]*x|unzip[[:space:]]|git[[:space:]]+clone[[:space:]])'
++
++# _installers_in <root> <file>... — the installers among the files, those in
++# the test folders left out. Fails if a file cannot be searched.
++_installers_in() {
++    local root="$1" f g first skip rc
++    shift
++    local -a shells=() hit=()
++    for f in "$@"; do
++        skip=""
++        for g in "${_test_globs[@]}"; do
++            # shellcheck disable=SC2053  # a glob, matched as one
++            [[ "$f" == $g ]] && skip=1
++        done
++        [[ -z "$skip" && -f "$root/$f" ]] || continue
++        first=""
++        [[ "$f" == *.sh ]] || IFS= read -r first 2>/dev/null < "$root/$f" || true
++        [[ "$f" == *.sh || ( "$first" == '#!'* && "$first" == *sh* ) ]] && shells+=("$f")
 +    done
-+    [[ -z "$_in_tests" && -f "$CLONE/$_f" ]] || continue
-+    _head=""
-+    _n=0
-+    while (( _n < 12 )) && { IFS= read -r _l || [[ -n "$_l" ]]; }; do
-+        _head+="${_l,,}"$'\n'
-+        _n=$(( _n + 1 ))
-+    done < "$CLONE/$_f"
-+    _first="${_head%%$'\n'*}"
-+    [[ "$_f" == *.sh || ( "$_first" == '#!'* && "$_first" == *sh* ) ]] || continue
-+    _base="${_f##*/}"
-+    if [[ "${_base,,}" == *install* || "$_head" == *installer* || "$_head" == *"installs zbuild"* ]]; then
-+        _installers+="${_installers:+ }$_f"
-+    fi
-+done
++    (( ${#shells[@]} )) || return 0
++    local -A dir=() placed=() fetch=() repo=() unpack=()
++    local set pat
++    for set in dir:"$_names_dir" placed:"$_places" fetch:"$_fetches" repo:"$_names_repo" unpack:"$_unpacks"; do
++        pat="${set#*:}"
++        # shellcheck disable=SC2034  # a name for one of the arrays above
++        local -n into="${set%%:*}"
++        rc=0
++        mapfile -t hit < <(cd "$root" && grep -liE -e "$pat" -- "${shells[@]}"; echo "rc=$?")
++        rc="${hit[-1]#rc=}"
++        unset 'hit[-1]'
++        (( rc < 2 )) || return 1
++        # shellcheck disable=SC2034  # written through the name ref
++        for f in "${hit[@]}"; do into["$f"]=1; done
++        unset -n into
++    done
++    for f in "${shells[@]}"; do
++        if [[ -n "${dir[$f]:-}" && -n "${placed[$f]:-}" ]] ||
++            [[ -n "${fetch[$f]:-}" && -n "${repo[$f]:-}" && -n "${unpack[$f]:-}" ]]; then
++            printf '%s\n' "$f"
++        fi
++    done
++}
++
++# The check is first tried on scripts of the test's own: installers under names
++# and headers that do not say so, and scripts that only look like one
++_ifx="$TEST_TEMP_DIR/installerfx"
++mkdir -p "$_ifx/tests"
++# shellcheck disable=SC2016  # the fixtures hold these expansions as text
++{
++printf '#!/bin/sh\n# Set up zBuild\nln -sf "$PWD/scripts/zbuild" "$HOME/.local/bin/zbuild"\n' > "$_ifx/setup.sh"
++{
++    printf '#!/usr/bin/env bash\n'
++    printf '# filler\n%.0s' {1..40}
++    printf 'BIN="${ZBUILD_BIN_DIR:-$HOME/bin}"\ncp shim "$BIN/zbuild"\n'
++} > "$_ifx/bootstrap"
++printf '#!/bin/sh\nREPO=ezigus/zBuild\ncurl -sSfL "https://github.com/$REPO/archive/main.tar.gz" | tar -xz\n' > "$_ifx/get.sh"
++printf '#!/bin/sh\n# git hooks installer\ncp hook .git/hooks/pre-commit\nchmod +x .git/hooks/pre-commit\n' > "$_ifx/install-hooks.sh"
++printf '#!/bin/sh\necho "export PATH=$HOME/.local/bin:$PATH"\n' > "$_ifx/advice.sh"
++printf '#!/bin/sh\ngh release download "$1" --repo ezigus/zBuild --dir "$2"\n' > "$_ifx/fetch-release.sh"
++}
++cp "$_ifx/setup.sh" "$_ifx/tests/fixture.sh"
++assert_eq "[#1762/DSONEI-1] setup: an installer is known by what it does, and nothing else is counted" \
++    "setup.sh"$'\n'"bootstrap"$'\n'"get.sh" \
++    "$(_installers_in "$_ifx" setup.sh bootstrap get.sh install-hooks.sh advice.sh fetch-release.sh tests/fixture.sh)"
++
++# When — someone looks in the clone for a shell script that installs zBuild
++_rc=0
++_installers="$(_installers_in "$CLONE" "${_files[@]}")" || _rc=$?
 +
 +# Then — the only one there to run is install.sh
++assert_eq "[#1762/DSONEI-1] the search for installers ran" "0" "$_rc"
 +assert_eq "[#1762/DSONEI-1] the only shell script that installs zBuild is install.sh" \
-+    "install.sh" "$_installers"
++    "install.sh" "${_installers//$'\n'/ }"
 +
 +# ─── DSTEST-1 ────────────────────────────────────────────────────────────────
 +print_test_section "DSTEST-1: the removed installer's unit test is gone"
@@ -221,14 +285,14 @@ index 00000000..76c7a5dd
 +    local -a texts=()
 +    for f in "$@"; do
 +        [[ "$f" == legacy-DoNotUse/* || "$f" == docs/audits/* ]] && continue
-+        if [[ "$f" == *"$_name"* ]]; then
++        if [[ "${f,,}" == *"$_name"* ]]; then
 +            printf '%s\n' "$f"
 +        elif [[ -f "$root/$f" ]]; then
 +            texts+=("$f")
 +        fi
 +    done
 +    (( ${#texts[@]} )) || return 0
-+    ( cd "$root" && grep -lF -e "$_name" -- "${texts[@]}" ) || rc=$?
++    ( cd "$root" && grep -liF -e "$_name" -- "${texts[@]}" ) || rc=$?
 +    (( rc < 2 ))
 +}
 +
@@ -239,11 +303,13 @@ index 00000000..76c7a5dd
 +printf 'run %s.sh\n' "$_name" > "$_fx/in-text"
 +printf 'nothing\n' > "$_fx/$_name.sh"
 +printf 'nothing\n' > "$_fx/other"
++printf '# %s\n' "${_name^^}" > "$_fx/in-capitals"
++printf 'nothing\n' > "$_fx/${_name^}.md"
 +printf '%s\n' "$_name" > "$_fx/docs/audits/old.md"
 +printf '%s\n' "$_name" > "$_fx/legacy-DoNotUse/old.sh"
-+assert_eq "[#1762/DSABSN-1] setup: the search finds the name in a file's name and its text, and only outside the two left out" \
-+    "$_name.sh"$'\n'"in-text" \
-+    "$(_naming "$_fx" "$_name.sh" in-text other docs/audits/old.md legacy-DoNotUse/old.sh)"
++assert_eq "[#1762/DSABSN-1] setup: the search finds the name, however capitalised, in a file's name and its text, and only outside the two left out" \
++    "$_name.sh"$'\n'"${_name^}.md"$'\n'"in-text"$'\n'"in-capitals" \
++    "$(_naming "$_fx" "$_name.sh" "${_name^}.md" in-text in-capitals other docs/audits/old.md legacy-DoNotUse/old.sh)"
 +assert_gt "[#1762/DSABSN-1] setup: the clone has files to search" "${#_files[@]}" 0
 +
 +# When — someone searches the names and text of its files for it
@@ -260,7 +326,9 @@ index 00000000..76c7a5dd
 +
 +# Given — the removed installer's test is gone (from a copy of the clone)
 +_lintfx="$TEST_TEMP_DIR/lintfx"
-+cp -R "$CLONE" "$_lintfx"
++_rc=0
++cp -R "$CLONE" "$_lintfx" || _rc=$?
++assert_eq "[#1762/DSENFC-1] setup: the copy of the clone was made in full" "0" "$_rc"
 +rm -f "$_lintfx/tests/unit/installer-test.sh"
 +
 +# When — someone runs the ADR enforcement lint on the repository
@@ -291,10 +359,10 @@ index 00000000..76c7a5dd
 +        [[ "$b" == "$hide" || "$b" == brew || -n "${seen[$b]:-}" ]] && continue
 +        seen[$b]=1; links+=("$f")
 +    done
-+    ln -s "${links[@]}" "$d/"
++    ln -s "${links[@]}" "$d/" || { echo "setup: cannot link the programs into $d" >&2; return 1; }
 +    for b in gh claude; do
 +        [[ "$b" == "$hide" ]] && continue
-+        rm -f "$d/$b"; printf '#!/bin/sh\nexit 1\n' > "$d/$b"; chmod +x "$d/$b"
++        rm -f "$d/$b"; printf '#!/bin/sh\nexit 1\n' > "$d/$b" && chmod +x "$d/$b" || return 1
 +    done
 +    printf '%s' "$d"
 +}
@@ -310,7 +378,9 @@ index 00000000..76c7a5dd
 +print_test_section "DSLIST-1: install.sh refuses to install without gh"
 +
 +# Given — every listed program is present except gh, and no Homebrew
-+_pw="$(_path_without gh)"
++_rc=0
++_pw="$(_path_without gh)" || _rc=$?
++assert_eq "[#1762/DSLIST-1] setup: the PATH without gh was made in full" "0" "$_rc"
 +assert_eq "[#1762/DSLIST-1] setup: gh and brew are not on the PATH" "" \
 +    "$(PATH="$_pw"; command -v gh; command -v brew)"
 +_why="" _how=""
@@ -336,7 +406,9 @@ index 00000000..76c7a5dd
 +print_test_section "DSKEEP-1: install.sh installs as before"
 +
 +# Given — every listed program is present
-+_pw="$(_path_without "")"
++_rc=0
++_pw="$(_path_without "")" || _rc=$?
++assert_eq "[#1762/DSKEEP-1] setup: the PATH of every listed program was made in full" "0" "$_rc"
 +
 +# When — someone runs install.sh
 +_rc=0
@@ -345,13 +417,19 @@ index 00000000..76c7a5dd
 +# Then — the runtime is copied into ZBUILD_HOME, and the zbuild shim is a
 +# regular file in the install directory
 +assert_eq "[#1762/DSKEEP-1] install.sh exits 0: $_out" "0" "$_rc"
++# One diff per directory; what only the installed side holds is not a difference
 +for _d in scripts core plugins config; do
-+    _copied=0 _differs=""
++    _copied=0
 +    for _f in "${_files[@]}"; do
-+        [[ "$_f" == "$_d/"* && -f "$CLONE/$_f" ]] || continue
-+        _copied=$(( _copied + 1 ))
-+        cmp -s "$CLONE/$_f" "$TEST_TEMP_DIR/zhome-all/$_f" || _differs+="$_f "
++        [[ "$_f" == "$_d/"* && -f "$CLONE/$_f" ]] && _copied=$(( _copied + 1 ))
 +    done
++    _rc=0
++    _diff="$(LC_ALL=C diff -rq "$CLONE/$_d" "$TEST_TEMP_DIR/zhome-all/$_d" 2>&1)" || _rc=$?
++    _differs=""
++    while IFS= read -r _l; do
++        [[ -z "$_l" || "$_l" == "Only in $TEST_TEMP_DIR/zhome-all/"* ]] || _differs+="$_l; "
++    done <<< "$_diff"
++    (( _rc < 2 )) || _differs+="diff failed ($_rc)"
 +    assert_gt "[#1762/DSKEEP-1] the clone has files under $_d/ to copy" "$_copied" 0
 +    assert_eq "[#1762/DSKEEP-1] every file under $_d/ is copied into ZBUILD_HOME" "" "$_differs"
 +done
