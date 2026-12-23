@@ -1,6 +1,6 @@
-## test-author — fail
+## test-author — pass
 
-- DSONEI-1 cannot be proven by any test — design must rewrite it
+- tests for DSONEI-1, DSTEST-1, DSDOCS-1, DSENFC-1, DSLIST-1, DSKEEP-1, DSABSN-1
 
 - the test files, and the requirements each covers:
 - tests/integration/one-install-path-test.sh — DSONEI-1, DSTEST-1, DSENFC-1, DSLIST-1, DSKEEP-1, DSABSN-1
