@@ -1,0 +1,15 @@
+{
+  "stage": "issue-acceptance",
+  "cycle_iter": 2,
+  "attempt": 1,
+  "rc": "0",
+  "generated_at": "2026-12-23T11:43:07Z",
+  "files": 2,
+  "outputs": {
+    "issue-acceptance-output.json": "changed",
+    "issue-acceptance-summary.md": "changed",
+    "__notes__": "absent",
+    "__cutoff__": "absent"
+  },
+  "progress": true
+}
