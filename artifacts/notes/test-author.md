@@ -1,7 +1,9 @@
 # test-author notes (#1762)
-All SPECs (DSONEI/DSTEST/DSENFC/DSLIST/DSKEEP/DSABSN-1) are in tests/integration/one-install-path-test.sh.
-tests/unit/installer-test.sh is deleted with its durations line. No test change is needed.
-TEDOCS-1..3 (docs-adr-structure F6) are build's: ADR-023 "Enforced by" §1 holds an issue tag
-[#1762/DSONEI-1]; drop the tag from the ADR (answered not-mine, fix: change).
-The test must never spell the removed script's name (DSDECI-5).
-Answers are in scratch/test-author/test-author-reply.txt. Nothing left to do.
+All SPECs (DSONEI/DSTEST/DSENFC/DSLIST/DSKEEP/DSABSN-1) are in tests/integration/one-install-path-test.sh
+(31 checks pass on this tree; shellcheck clean; 340+ lines, under 500).
+tests/unit/installer-test.sh is deleted with its durations line.
+DSONEI-1 search judges a script as a whole (names zbuild + command dir + placing command, or
+fetch + repo + unpack/run); on base-code it finds only install.sh and the removed installer.
+Lens findings about its gaps are answered in scratch/test-author/test-author-reply.txt.
+The test must never spell the removed script's name.
+Nothing left to do.
