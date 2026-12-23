@@ -9,7 +9,7 @@ index 9795e0e4..9bad9d1e 100644
 -- §2 → `tests/unit/installer-test.sh`
 +- §2 → `tests/unit/run-tests-bash-floor-test.sh` SPEC-3; `tests/unit/required-software-test.sh` R1, R6
 diff --git a/docs/adr/ADR-023-install-and-ci.md b/docs/adr/ADR-023-install-and-ci.md
-index 2adc1de2..2c85a3e5 100644
+index 2adc1de2..7b07556c 100644
 --- a/docs/adr/ADR-023-install-and-ci.md
 +++ b/docs/adr/ADR-023-install-and-ci.md
 @@ -14,7 +14,7 @@ The pipeline workflow installs the engine from `main`, cloned outside the worksp
@@ -26,7 +26,7 @@ index 2adc1de2..2c85a3e5 100644
  ## Enforced by
  
 -- §1 → `tests/integration/install-copy-flow-test.sh`; `tests/unit/installer-test.sh`; `tests/integration/zbuild-version-subcommand-test.sh`; `tests/integration/zbuild-upgrade-subcommand-test.sh`
-+- §1 → `tests/integration/install-copy-flow-test.sh`; `tests/integration/zbuild-version-subcommand-test.sh`; `tests/integration/zbuild-upgrade-subcommand-test.sh`; `tests/integration/one-install-path-test.sh` [#1762/DSONEI-1] (one installer)
++- §1 → `tests/integration/install-copy-flow-test.sh`; `tests/integration/zbuild-version-subcommand-test.sh`; `tests/integration/zbuild-upgrade-subcommand-test.sh`; `tests/integration/one-install-path-test.sh` (one installer)
  - §2 → `tests/integration/deliver-job-workflow-test.sh`
 -- §3 → `tests/unit/required-software-test.sh` R1–R6; `tests/unit/run-tests-bash-floor-test.sh` SPEC-3 (the Bash 5.3 floor); `tests/unit/installer-test.sh` TC-10; `scripts/lib/lint-required-software.sh`; `tests/integration/core-router-route-test.sh` (claude_binary_missing)
 +- §3 → `tests/unit/required-software-test.sh` R1–R6; `tests/unit/run-tests-bash-floor-test.sh` SPEC-3 (the Bash 5.3 floor); `scripts/lib/lint-required-software.sh`; `tests/integration/core-router-route-test.sh` (claude_binary_missing)

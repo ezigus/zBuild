@@ -1,3 +1,4 @@
 # build notes (#1762)
-Done: script git rm-ed; ADR-023 and ADR-008 edited; ADR-023 §1 Enforced by also names one-install-path-test (LUONE-1).
-LUDEP-1 and LTADRE-1 answered not-mine (design-part). Records in scratch/build/build-reply.txt. Nothing left once lint and the test are green.
+All design steps done. TEDOCS-1..3 fixed: issue tag removed from ADR-023 §1 Enforced by (ADRs may not name issues).
+docs-adr-structure, one-install-path and lint-adr-enforced-by pass. repo-tests-config-test RT10 did not reproduce (passes).
+Records in scratch/build/build-reply.txt. Nothing left.
