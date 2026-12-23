@@ -1,0 +1,2 @@
+# authored_by: test-author
+75e434136f65995032e8ac7174501e3c3dda758375d2d1956dd10f742aed2ca5  tests/integration/one-install-path-test.sh
