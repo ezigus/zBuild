@@ -1,0 +1,5 @@
+## lens-security — fail
+
+- the security lens found a low or medium or high or critical problem the change introduced, or raised a suspicion
+
+- LYSCAN-1 finding, low: The check for a second installer still misses some ordinary ways of writing one, judged by reading its patterns. A download script that unpacks with the folder option first (`tar -C "$dir" -xzf file`) or with the long form (`tar --extract`) is not counted as unpacking. A script that links the command into a directory built in two steps (`PREFIX="$HOME/.local"` then `"$PREFIX/bin/zbuild"`), or into `$XDG_BIN_HOME`, is not counted as putting a command in a user's command directory. The same patterns are the whole of the DSONEI-1 search, and its own fixtures try none of these forms. No outside input reaches this; it takes a later change to the repository. — ACCEPTED IF: the check that zBuild has one way to install also fails for a second installing script that writes its unpack step or its command directory in these ordinary ways

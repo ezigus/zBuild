@@ -1,0 +1,15 @@
+{
+  "stage": "lens-scope",
+  "cycle_iter": 2,
+  "attempt": 2,
+  "rc": "0",
+  "generated_at": "2026-12-23T12:39:01Z",
+  "files": 2,
+  "outputs": {
+    "lens-scope-output.json": "unchanged",
+    "lens-scope-summary.md": "unchanged",
+    "__notes__": "absent",
+    "__cutoff__": "absent"
+  },
+  "progress": false
+}
