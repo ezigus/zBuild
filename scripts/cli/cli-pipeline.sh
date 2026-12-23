@@ -2,13 +2,12 @@
 # case arm, so it shares the CLI's arguments, shift and exit.
 
         REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-        # _cli_engine_guard <dev> — a pipeline runs only from an engine install.sh
+        # _cli_engine_guard <dev> <engine-root> — a pipeline runs only from an engine install.sh
         # installed (ADR-023 §1): its root holds install.sh's version record. The
         # record is read, not just found: on a case-insensitive disk a checkout's
         # VERSION file answers to "version".
         _cli_engine_guard() {
-            local root rec=""
-            root="$(cd "$SCRIPT_DIR/.." && pwd -P)"
+            local root="$2" rec=""
             [[ -f "$root/version" ]] && { IFS= read -r -d '' rec < "$root/version" || true; }
             [[ $'\n'"$rec" == *$'\n'installed_at=* ]] && return 0
             if [[ "$1" == true || "${ZBUILD_DEV_ENGINE:-0}" == "1" ]]; then
@@ -101,7 +100,7 @@
                         exit 2
                     fi
                 fi
-                _cli_engine_guard "$dev_engine"
+                _cli_engine_guard "$dev_engine" "$_engine_root"
                 # Record which engine is executing, so a run is reproducible.
                 _zver="${ZBUILD_HOME:-$HOME/.local/share/zbuild}/version"
                 if [[ -f "$_zver" ]]; then
@@ -146,7 +145,7 @@
                             runner_args+=("$1"); shift ;;
                     esac
                 done
-                _cli_engine_guard "$dev_engine"
+                _cli_engine_guard "$dev_engine" "$(cd "$SCRIPT_DIR/.." && pwd -P)"
 
                 state_dir="${ZBUILD_STATE_DIR:-${ZBUILD_STATE_ROOT:-$HOME/.zbuild/state}}"
                 state_file="$(_find_state_file "$state_dir" "$run_id")"
