@@ -1,0 +1,5 @@
+## lens-red-team — fail
+
+- the red-team lens found a low or medium or high or critical problem the change introduced, or raised a suspicion
+
+- LRGRD-1 finding, low: The DSONEI-1 check for a second installer in `tests/integration/one-install-path-test.sh` recognises one only by "install" in its file name, or by "installer" or "installs zbuild" near the top of it. These forms of a second installer pass it: a shell script such as `scripts/get-zbuild.sh` or `scripts/setup.sh` whose header says "curl … pipe to bash setup" and symlinks `~/.local/bin/zbuild`; the same script saying "installer" only below the header lines the check reads (the same test file stops reading each script after a fixed count of lines); a script with neither a `.sh` ending nor a shell first line; and a script placed under a listed test folder. The removed script itself is caught only because its header happens to say "installer". — ACCEPTED IF: a second way to install zBuild, however it is named or described, does not go unnoticed, or what is claimed as checked is limited to what the check can recognise This needs someone to add a file to the repository, so it is hardening only.
