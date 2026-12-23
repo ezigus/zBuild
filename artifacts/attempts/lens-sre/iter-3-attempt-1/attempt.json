@@ -1,0 +1,15 @@
+{
+  "stage": "lens-sre",
+  "cycle_iter": 3,
+  "attempt": 1,
+  "rc": "0",
+  "generated_at": "2026-12-23T13:06:36Z",
+  "files": 2,
+  "outputs": {
+    "lens-sre-output.json": "changed",
+    "lens-sre-summary.md": "changed",
+    "__notes__": "absent",
+    "__cutoff__": "absent"
+  },
+  "progress": true
+}

@@ -1,0 +1,15 @@
+{
+  "stage": "lens-performance",
+  "cycle_iter": 3,
+  "attempt": 1,
+  "rc": "0",
+  "generated_at": "2026-12-23T13:05:19Z",
+  "files": 2,
+  "outputs": {
+    "lens-performance-output.json": "changed",
+    "lens-performance-summary.md": "unchanged",
+    "__notes__": "absent",
+    "__cutoff__": "absent"
+  },
+  "progress": false
+}
