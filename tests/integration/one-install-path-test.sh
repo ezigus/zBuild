@@ -43,27 +43,30 @@ while IFS= read -r _g || [[ -n "$_g" ]]; do
     [[ -z "$_g" || "$_g" == \#* ]] || _test_globs+=("$_g")
 done < "$CLONE/.zbuild/test-paths.txt"
 
-# A script is judged as a whole, never by how one line is laid out. It installs
-# zBuild if its code names zBuild and both names a command directory and places
-# something, or if it fetches from zBuild's repository and unpacks or runs what
-# it got (a library that only downloads a release for its caller does neither).
+# The check does not try to tell how a script places or unpacks: there is no end
+# to the ways. A script could install zBuild if its code names zBuild and names a
+# command directory, or fetches and names zBuild's repository; each one found is
+# install.sh or is on the list below, read by a person and found not to install.
 # A shell script is one ending .sh or whose first line runs a shell. Lines that
-# are comments do not count. Not recognised: a directory or command held wholly
-# in a variable set elsewhere, and installers not written in shell.
+# are comments do not count. Not recognised: a directory or repository held wholly
+# in a variable set elsewhere, installers not written in shell, and a listed
+# script that later starts installing.
+_reviewed=(
+    scripts/cli/cli-pipeline.sh    # tells the user to run install.sh
+    scripts/lib/compat.sh          # advises how to get a newer bash
+    scripts/lib/doctor.sh          # advises how to put zbuild on PATH
+    scripts/lib/release-tarball.sh # downloads a release for its caller
+)
 _code='^[[:space:]]*([^#[:space:]].*)?'
 _w='(^|[^A-Za-z0-9_.-])'
 _zbuild="$_code"'(^|[^A-Za-z_])zbuild([^A-Za-z_]|$)'
-# A bin directory under a variable, a home, or a local prefix; or one of the
-# variables that hold such a directory
-_cmddir="$_code"'((\$[{]?[A-Za-z_][A-Za-z0-9_]*(:-[^}]*)?[}]?|~|/usr/local|/opt/[a-z]+|\.local)["'\'']?/bin([^A-Za-z0-9_.-]|$)|XDG_BIN_HOME|ZBUILD_(INSTALL|BIN)_DIR)'
-# Placing counts only where a command can start, so advice such as
-# "brew install x" inside a message is not a placement
-_places='^[[:space:]]*(([^#[:space:]].*)?([;&|({!)]|[[:space:]](then|do|else|sudo|command))[[:space:]]*)?((then|do|else|sudo|command|if)[[:space:]]+)*(ln|cp|mv|install|chmod|tee)[[:space:]]|'"$_code"'>[[:space:]]*[^[:space:];&|]*bin[^[:space:]]*/zbuild'
-_fetches="$_code$_w"'(curl|wget|git[[:space:]]+clone|gh[[:space:]]+(release|repo[[:space:]]+clone))[[:space:]]'
+# A bin directory under a variable, a home or a local prefix; /usr/bin itself
+# (not a program called by its path there); or a variable that holds one
+_cmddir="$_code"'((\$[{]?[A-Za-z_][A-Za-z0-9_]*(:-[^}]*)?[}]?|~|/usr/local|/opt/[a-z]+|\.local)["'\'']?/bin([^A-Za-z0-9_.-]|$)|/usr/bin/?(["'\''[:space:];)]|$|/zbuild)|XDG_BIN_HOME|ZBUILD_(INSTALL|BIN)_DIR)'
+_fetches="$_code$_w"'((curl|wget)[[:space:]]|git[[:space:]](.*[[:space:]])?clone[[:space:]]|gh[[:space:]]+(release|api|repo[[:space:]]+clone)[[:space:]])'
 _names_repo="$_code"'ezigus/zbuild'
-_unpacks="$_code"'('"$_w"'(tar[[:space:]]+(x[a-z]*[[:space:]]|(.*[[:space:]])?(--extract|-[A-Za-z]*x))|unzip[[:space:]]|git[[:space:]]+clone[[:space:]]|gh[[:space:]]+repo[[:space:]]+clone[[:space:]])|[|][[:space:]]*(sudo[[:space:]]+)?(ba)?sh([[:space:]]|$)|(ba)?sh[[:space:]]+(-c[[:space:]]+)?"?[<$][(])'
 
-# _installers_in <root> <file>... — the installers among the files, those in
+# _installers_in <root> <file>... — the files that could install zBuild, those in
 # the test folders left out. Fails if a file cannot be searched.
 _installers_in() {
     local root="$1" f g first skip rc
@@ -81,9 +84,9 @@ _installers_in() {
         [[ "$f" == *.sh || ( "$first" == '#!'* && "$first" == *sh* ) ]] && shells+=("$f")
     done
     (( ${#shells[@]} )) || return 0
-    local -A named=() dir=() placed=() fetch=() repo=() unpack=()
+    local -A named=() dir=() fetch=() repo=()
     local set pat
-    for set in named:"$_zbuild" dir:"$_cmddir" placed:"$_places" fetch:"$_fetches" repo:"$_names_repo" unpack:"$_unpacks"; do
+    for set in named:"$_zbuild" dir:"$_cmddir" fetch:"$_fetches" repo:"$_names_repo"; do
         pat="${set#*:}"
         # shellcheck disable=SC2034  # a name for one of the arrays above
         local -n into="${set%%:*}"
@@ -97,10 +100,21 @@ _installers_in() {
         unset -n into
     done
     for f in "${shells[@]}"; do
-        if [[ -n "${named[$f]:-}" && -n "${dir[$f]:-}" && -n "${placed[$f]:-}" ]] ||
-            [[ -n "${fetch[$f]:-}" && -n "${repo[$f]:-}" && -n "${unpack[$f]:-}" ]]; then
+        if [[ -n "${named[$f]:-}" && -n "${dir[$f]:-}" ]] ||
+            [[ -n "${fetch[$f]:-}" && -n "${repo[$f]:-}" ]]; then
             printf '%s\n' "$f"
         fi
+    done
+}
+
+# _unreviewed <file>... — the files that are not on the reviewed list
+_unreviewed() {
+    local f r
+    for f in "$@"; do
+        for r in "${_reviewed[@]}"; do
+            [[ "$f" == "$r" ]] && continue 2
+        done
+        printf '%s\n' "$f"
     done
 }
 
@@ -110,7 +124,7 @@ _ifx="$TEST_TEMP_DIR/installerfx"
 mkdir -p "$_ifx/tests"
 _yes=() _no=()
 # _fixture <yes|no> <name> <line>... — a script of those lines, filed by whether
-# it installs zBuild
+# it could install zBuild
 _fixture() {
     local kind="$1" name="$2"
     shift 2
@@ -126,33 +140,41 @@ _fixture yes xdg.sh 'ln -s "$src/zbuild" "$XDG_BIN_HOME/"'
 _fixture yes quoted-home.sh 'ln -s "$src/zbuild" "$HOME"/bin/'
 _fixture yes brewless.sh 'cp zbuild /opt/homebrew/bin/'
 _fixture yes continued.sh "ln -sf \"\$src\" \\" '    "$HOME/.local/bin/zbuild"'
-_fixture yes chdir.sh 'cd "$HOME/.local/bin"' 'ln -s "$src" zbuild'
-_fixture yes hash.sh '[ $# -eq 0 ] && cp zbuild "$HOME/.local/bin/"'
-_fixture yes redirect.sh 'echo "exec $src" > "$HOME/.local/bin/zbuild"'
-_fixture yes get.sh 'REPO=ezigus/zBuild' 'curl -sSfL "https://github.com/$REPO/archive/main.tar.gz" | tar -xz'
-_fixture yes get-dir.sh 'curl -o a.tgz https://github.com/ezigus/zBuild/a.tgz' 'tar -C "$dir" -xzf a.tgz'
-_fixture yes get-long.sh 'wget https://github.com/ezigus/zBuild/a.tgz' 'tar --strip-components 1 --extract -f a.tgz'
+_fixture yes usr-bin.sh 'sudo cp zbuild /usr/bin/'
+_fixture yes usr-bin-file.sh 'sudo -E ln -s "$src" /usr/bin/zbuild'
+_fixture yes by-path.sh '/bin/ln -s "$src/zbuild" /usr/local/bin/'
+_fixture yes rsync.sh 'rsync -a zbuild "$HOME/.local/bin/"'
+_fixture yes xargs.sh 'echo zbuild | xargs -I{} env cp {} "$HOME/.local/bin/"'
+_fixture yes get.sh 'REPO=ezigus/zBuild' 'curl -sSfL "https://github.com/$REPO/archive/main.tar.gz" | tar zx'
+_fixture yes get-file.sh 'curl -o i.sh https://raw.githubusercontent.com/ezigus/zBuild/main/install.sh' 'bash i.sh'
+_fixture yes get-eval.sh 'eval "$(curl -s https://raw.githubusercontent.com/ezigus/zBuild/main/install.sh)"'
+_fixture yes get-source.sh 'source <(wget -qO- https://raw.githubusercontent.com/ezigus/zBuild/main/install.sh)'
+_fixture yes get-git.sh 'git -C "$dir" clone https://github.com/ezigus/zBuild'
 _fixture yes get-gh.sh 'gh repo clone ezigus/zBuild "$dir"'
-_fixture yes get-pipe.sh 'curl -sSfL https://raw.githubusercontent.com/ezigus/zBuild/main/install.sh | bash'
+_fixture yes get-api.sh 'gh api repos/ezigus/zBuild/tarball | bsdtar -xzf -'
 _fixture no install-hooks.sh '# zbuild hooks installer' 'cp hook .git/hooks/zbuild' 'chmod +x .git/hooks/zbuild'
-_fixture no advice.sh 'echo "zbuild: export PATH=$HOME/.local/bin:$PATH"' 'echo "Fix: brew install bash"'
 _fixture no other-tool.sh '# for zBuild developers' 'cp jq /usr/local/bin/jq'
+_fixture no tool-path.sh 'n="$(/usr/bin/grep -c zbuild f)"'
 _fixture no commented.sh '    # ln -s zbuild "$HOME/.local/bin/zbuild"' 'echo zbuild'
-_fixture no fetch-release.sh 'gh release download "$1" --repo ezigus/zBuild --dir "$2"'
-_fixture no pack.sh 'curl https://github.com/ezigus/zBuild' 'tar -czf out.tgz dist'
 }
 cp "$_ifx/setup.sh" "$_ifx/tests/fixture.sh"
-assert_eq "[#1762/DSONEI-1] setup: an installer is known by what it does, however it is laid out, and nothing else is counted" \
+assert_eq "[#1762/DSONEI-1] setup: a script that could install zBuild is found however it places or unpacks, and no other" \
     "$(printf '%s\n' "${_yes[@]}")" \
     "$(_installers_in "$_ifx" "${_yes[@]}" "${_no[@]}" tests/fixture.sh)"
+assert_eq "[#1762/DSONEI-1] setup: only a script on the reviewed list, by its whole path, is set aside" \
+    "install.sh other/doctor.sh" \
+    "$(_unreviewed install.sh "${_reviewed[@]}" other/doctor.sh | paste -sd' ' -)"
 
 # When — someone looks in the clone for a shell script that installs zBuild
 _rc=0
-_installers="$(_installers_in "$CLONE" "${_files[@]}")" || _rc=$?
+_candidates="$(_installers_in "$CLONE" "${_files[@]}")" || _rc=$?
+_found_installers=()
+[[ -z "$_candidates" ]] || mapfile -t _found_installers <<< "$_candidates"
+_installers="$(_unreviewed "${_found_installers[@]}")"
 
 # Then — the only one there to run is install.sh
 assert_eq "[#1762/DSONEI-1] the search for installers ran" "0" "$_rc"
-assert_eq "[#1762/DSONEI-1] the only shell script that installs zBuild is install.sh" \
+assert_eq "[#1762/DSONEI-1] the only script that could install zBuild, past those reviewed, is install.sh (one that does not install goes on the reviewed list, with why)" \
     "install.sh" "${_installers//$'\n'/ }"
 
 # ─── DSTEST-1 ────────────────────────────────────────────────────────────────
