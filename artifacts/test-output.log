@@ -1,5 +1,5 @@
 order (unit): 695 from cache, 0 from seed, 0 new
-unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.nlYz0n/tests/unit/repo-tests-config-test.sh
+unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.PoIA5k/tests/unit/repo-tests-config-test.sh
 
   repository tests — commands and result lines (ADR-078)
 
@@ -103,4 +103,3 @@ mutation: 20/20 passed
 lint: 1/1 passed
 
 total: 1004/1005 passed (7 skipped)
-run-all: removed 7 test temp folder(s) left by earlier runs
