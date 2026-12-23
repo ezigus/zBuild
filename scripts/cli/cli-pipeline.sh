@@ -3,11 +3,12 @@
 
         REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
         # _cli_engine_guards <dev> — the engine a pipeline runs from (sets
-        # _engine_root): never inside the repository it works on, and installed by
+        # _engine_root, and _engine_rec to its install record or nothing): never inside the repository it works on, and installed by
         # install.sh (ADR-023 §1). --dev-engine / ZBUILD_DEV_ENGINE=1 lets either
         # through on purpose, with a warning. pipeline start and resume both ask.
         _cli_engine_guards() {
             local dev="$1" rec=""
+            _engine_rec=""
             # ─── ADR-023 engine isolation (#1629) ────────────────────────
             # The engine must be STABLE for the whole run: a pipeline that
             # executes from the working tree it is editing changes the
@@ -52,7 +53,7 @@
             # read, not just found: on a case-insensitive disk a checkout's VERSION
             # file answers to "version".
             [[ -f "$_engine_root/version" ]] && { IFS= read -r -d '' rec < "$_engine_root/version" || true; }
-            [[ $'\n'"$rec" == *$'\n'installed_at=* ]] && return 0
+            [[ $'\n'"$rec" == *$'\n'installed_at=* ]] && { _engine_rec="$rec"; return 0; }
             if [[ "$dev" == true || "${ZBUILD_DEV_ENGINE:-0}" == "1" ]]; then
                 warn "dev-engine: running an engine install.sh did not install ($_engine_root)."
                 warn "dev-engine: it records no version, and edits to it during this run WILL affect later stages."
@@ -104,12 +105,12 @@
                     esac
                 done
                 _cli_engine_guards "$dev_engine"
-                # Record which engine is executing, so a run is reproducible.
-                _zver="${ZBUILD_HOME:-$HOME/.local/share/zbuild}/version"
-                if [[ -f "$_zver" ]]; then
-                    info "engine: $(tr '\n' ' ' < "$_zver")"
+                # Record which engine is executing, so a run is reproducible: the
+                # one running, from the record the guard read.
+                if [[ -n "$_engine_rec" ]]; then
+                    info "engine: ${_engine_rec//$'\n'/ }"
                 else
-                    info "engine: $_engine_root (no \$ZBUILD_HOME/version — uninstalled tree)"
+                    info "engine: $_engine_root (not installed by install.sh)"
                 fi
                 if [[ -n "$platform_override" ]]; then
                     export ZBUILD_PLATFORM_OVERRIDE="$platform_override"
