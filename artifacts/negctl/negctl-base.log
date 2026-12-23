@@ -5,17 +5,15 @@ unit: FAIL tests/integration/one-install-path-test.sh
 
   [38;2;74;222;128m✓[0m [#1762/DSABSN-1] setup: the clone was made in full (archive status, files missing)
 
-  [38;2;0;212;255mDSONEI-1: a clone offers one installer[0m
-  [38;2;74;222;128m✓[0m [#1762/DSONEI-1] setup: an installer is known by what it does, however it is laid out, and nothing else is counted
-  [38;2;74;222;128m✓[0m [#1762/DSONEI-1] the search for installers ran
-  [38;2;248;113;113m✗[0m [#1762/DSONEI-1] the only shell script that installs zBuild is install.sh
-    [2mexpected: install.sh, got: install.sh scripts/install-remote.sh[0m
+  [38;2;0;212;255mDSONEI-1: the removed curl installer is gone[0m
+  [38;2;248;113;113m✗[0m [#1762/DSONEI-1] running the removed curl installer finds nothing to run (rc 127)
+    [2mexpected: 127, got: not run: the script is there[0m
 
   [38;2;0;212;255mDSTEST-1: the removed installer's unit test is gone[0m
   [38;2;248;113;113m✗[0m [#1762/DSTEST-1] running tests/unit/installer-test.sh finds nothing to run (rc 127)
     [2mexpected: 127, got: 2[0m
   [38;2;248;113;113m✗[0m [#1762/DSTEST-1] the clone holds no tests/unit/installer-test.sh
-    [2mfile should not exist: /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.pRFRVu/tmp/one-install-path.RapM5N/clone/tests/unit/installer-test.sh[0m
+    [2mfile should not exist: /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.XZtg4m/tmp/one-install-path.4NOoP1/clone/tests/unit/installer-test.sh[0m
 
   [38;2;0;212;255mDSABSN-1: nothing names the removed installer[0m
   [38;2;74;222;128m✓[0m [#1762/DSABSN-1] setup: the search finds the name, however capitalised, in a file's name and its text, and only outside the two left out
@@ -42,13 +40,13 @@ unit: FAIL tests/integration/one-install-path-test.sh
   [38;2;74;222;128m✓[0m [#1762/DSKEEP-1] setup: the PATH of every listed program was made in full
   [38;2;74;222;128m✓[0m [#1762/DSKEEP-1] install.sh exits 0: ▸ zBuild installer
 ✓ required software: all found (bash 5.3.9(1)-release)
-▸ copying pipeline runtime to /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.pRFRVu/tmp/one-install-path.RapM5N/zhome-all
+▸ copying pipeline runtime to /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.XZtg4m/tmp/one-install-path.4NOoP1/zhome-all
 ✓ copied scripts/ core/ plugins/ config/
-✓ version: unknown (unknown) installed at 2026-12-23T13:03:58Z
-✓ shim installed: /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.pRFRVu/tmp/one-install-path.RapM5N/bin-all/zbuild and /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.pRFRVu/tmp/one-install-path.RapM5N/bin-all/zb → /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.pRFRVu/tmp/one-install-path.RapM5N/zhome-all
-⚠ /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.pRFRVu/tmp/one-install-path.RapM5N/bin-all is not on your PATH
+✓ version: unknown (unknown) installed at 2026-12-23T13:36:35Z
+✓ shim installed: /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.XZtg4m/tmp/one-install-path.4NOoP1/bin-all/zbuild and /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.XZtg4m/tmp/one-install-path.4NOoP1/bin-all/zb → /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.XZtg4m/tmp/one-install-path.4NOoP1/zhome-all
+⚠ /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.XZtg4m/tmp/one-install-path.4NOoP1/bin-all is not on your PATH
 Add this to your shell rc:
-  export PATH="/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.pRFRVu/tmp/one-install-path.RapM5N/bin-all:$PATH"
+  export PATH="/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.XZtg4m/tmp/one-install-path.4NOoP1/bin-all:$PATH"
 ✓ zbuild --version works
 
 ▸ Installation complete. Try: zbuild --help
@@ -67,9 +65,9 @@ Add this to your shell rc:
 
 [2m  ──────────────────────────────────────────[0m
 
-  [38;2;248;113;113m[1m5 of 31 tests failed[0m
+  [38;2;248;113;113m[1m5 of 29 tests failed[0m
 
-  [38;2;248;113;113m✗[0m [#1762/DSONEI-1] the only shell script that installs zBuild is install.sh
+  [38;2;248;113;113m✗[0m [#1762/DSONEI-1] running the removed curl installer finds nothing to run (rc 127)
   [38;2;248;113;113m✗[0m [#1762/DSTEST-1] running tests/unit/installer-test.sh finds nothing to run (rc 127)
   [38;2;248;113;113m✗[0m [#1762/DSTEST-1] the clone holds no tests/unit/installer-test.sh
   [38;2;248;113;113m✗[0m [#1762/DSABSN-1] no file's name or text holds the removed installer's name
@@ -78,11 +76,9 @@ Add this to your shell rc:
 unit: 0/1 passed
 passed	scripts/run-tests.sh	run
 passed	tests/integration/one-install-path-test.sh	[#1762/DSABSN-1] setup: the clone was made in full (archive status, files missing)
-passed	tests/integration/one-install-path-test.sh	[#1762/DSONEI-1] setup: an installer is known by what it does, however it is laid out, and nothing else is counted
-passed	tests/integration/one-install-path-test.sh	[#1762/DSONEI-1] the search for installers ran
-failed	tests/integration/one-install-path-test.sh	[#1762/DSONEI-1] the only shell script that installs zBuild is install.sh	expected: install.sh, got: install.sh scripts/install-remote.sh
+failed	tests/integration/one-install-path-test.sh	[#1762/DSONEI-1] running the removed curl installer finds nothing to run (rc 127)	expected: 127, got: not run: the script is there
 failed	tests/integration/one-install-path-test.sh	[#1762/DSTEST-1] running tests/unit/installer-test.sh finds nothing to run (rc 127)	expected: 127, got: 2
-failed	tests/integration/one-install-path-test.sh	[#1762/DSTEST-1] the clone holds no tests/unit/installer-test.sh	file should not exist: /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.pRFRVu/tmp/one-install-path.RapM5N/clone/tests/unit/installer-test.sh
+failed	tests/integration/one-install-path-test.sh	[#1762/DSTEST-1] the clone holds no tests/unit/installer-test.sh	file should not exist: /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.XZtg4m/tmp/one-install-path.4NOoP1/clone/tests/unit/installer-test.sh
 passed	tests/integration/one-install-path-test.sh	[#1762/DSABSN-1] setup: the search finds the name, however capitalised, in a file's name and its text, and only outside the two left out
 passed	tests/integration/one-install-path-test.sh	[#1762/DSABSN-1] setup: the clone has files to search
 passed	tests/integration/one-install-path-test.sh	[#1762/DSABSN-1] the search of the clone's files ran
@@ -97,7 +93,7 @@ passed	tests/integration/one-install-path-test.sh	[#1762/DSLIST-1] its output na
 passed	tests/integration/one-install-path-test.sh	[#1762/DSLIST-1] no zbuild shim is written
 passed	tests/integration/one-install-path-test.sh	[#1762/DSLIST-1] no zb shim is written
 passed	tests/integration/one-install-path-test.sh	[#1762/DSKEEP-1] setup: the PATH of every listed program was made in full
-passed	tests/integration/one-install-path-test.sh	[#1762/DSKEEP-1] install.sh exits 0: ▸ zBuild installer ⏎ ✓ required software: all found (bash 5.3.9(1)-release) ⏎ ▸ copying pipeline runtime to /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.pRFRVu/tmp/one-install-path.RapM5N/zhome-all ⏎ ✓ copied scripts/ core/ plugins/ config/ ⏎ ✓ version: unknown (unknown) installed at 2026-12-23T13:03:58Z ⏎ ✓ shim installed: /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.pRFRVu/tmp/one-install-path.RapM5N/bin-all/zbuild and /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.pRFRVu/tmp/one-install-path.RapM5N/bin-all/zb → /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.pRFRVu/tmp/one-install-path.RapM5N/zhome-all ⏎ ⚠ /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.pRFRVu/tmp/one-install-path.RapM5N/bin-all is not on your PATH ⏎ Add this to your shell rc: ⏎   export PATH="/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.pRFRVu/tmp/one-install-path.RapM5N/bin-all:$PATH" ⏎ ✓ zbuild --version works ⏎  ⏎ ▸ Installation complete. Try: zbuild --help ⏎ ▸ Upgrade later with: zbuild upgrade --from <path-to-source-clone> ⏎ ▸   or from a signed release: zbuild upgrade --tag <vA.B.C.D> (verifies before applying)
+passed	tests/integration/one-install-path-test.sh	[#1762/DSKEEP-1] install.sh exits 0: ▸ zBuild installer ⏎ ✓ required software: all found (bash 5.3.9(1)-release) ⏎ ▸ copying pipeline runtime to /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.XZtg4m/tmp/one-install-path.4NOoP1/zhome-all ⏎ ✓ copied scripts/ core/ plugins/ config/ ⏎ ✓ version: unknown (unknown) installed at 2026-12-23T13:36:35Z ⏎ ✓ shim installed: /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.XZtg4m/tmp/one-install-path.4NOoP1/bin-all/zbuild and /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.XZtg4m/tmp/one-install-path.4NOoP1/bin-all/zb → /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.XZtg4m/tmp/one-install-path.4NOoP1/zhome-all ⏎ ⚠ /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.XZtg4m/tmp/one-install-path.4NOoP1/bin-all is not on your PATH ⏎ Add this to your shell rc: ⏎   export PATH="/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.XZtg4m/tmp/one-install-path.4NOoP1/bin-all:$PATH" ⏎ ✓ zbuild --version works ⏎  ⏎ ▸ Installation complete. Try: zbuild --help ⏎ ▸ Upgrade later with: zbuild upgrade --from <path-to-source-clone> ⏎ ▸   or from a signed release: zbuild upgrade --tag <vA.B.C.D> (verifies before applying)
 passed	tests/integration/one-install-path-test.sh	[#1762/DSKEEP-1] the clone has files under scripts/ to copy
 passed	tests/integration/one-install-path-test.sh	[#1762/DSKEEP-1] every file under scripts/ is copied into ZBUILD_HOME
 passed	tests/integration/one-install-path-test.sh	[#1762/DSKEEP-1] the clone has files under core/ to copy
@@ -108,4 +104,4 @@ passed	tests/integration/one-install-path-test.sh	[#1762/DSKEEP-1] the clone has
 passed	tests/integration/one-install-path-test.sh	[#1762/DSKEEP-1] every file under config/ is copied into ZBUILD_HOME
 passed	tests/integration/one-install-path-test.sh	[#1762/DSKEEP-1] a zbuild shim is written to the install directory
 passed	tests/integration/one-install-path-test.sh	[#1762/DSKEEP-1] the zbuild shim is a regular file, not a symlink
-failed	tests/integration/one-install-path-test.sh	tests/integration/one-install-path-test.sh	exited 5:   5 of 31 tests failed ⏎   ✗ [#1762/DSONEI-1] the only shell script that installs zBuild is install.sh ⏎   ✗ [#1762/DSTEST-1] running tests/unit/installer-test.sh finds nothing to run (rc 127) ⏎   ✗ [#1762/DSTEST-1] the clone holds no tests/unit/installer-test.sh ⏎   ✗ [#1762/DSABSN-1] no file's name or text holds the removed installer's name ⏎   ✗ [#1762/DSENFC-1] lint-adr-enforced-by exits 0 with the removed test gone: lint-adr-enforced-by: ADR-008-dependencies.md names tests/unit/installer-test.sh, which does not exist ⏎ lint-adr-enforced-by: ADR-023-install-and-ci.md names tests/unit/installer-test.sh, which does not exist ⏎ lint-adr-enforced-by: ADR-023-install-and-ci.md names tests/unit/installer-test.sh, which does not exist ⏎ lint-adr-enforced-by: 3 problem(s) among 25 live ADR(s)
+failed	tests/integration/one-install-path-test.sh	tests/integration/one-install-path-test.sh	exited 5:   5 of 29 tests failed ⏎   ✗ [#1762/DSONEI-1] running the removed curl installer finds nothing to run (rc 127) ⏎   ✗ [#1762/DSTEST-1] running tests/unit/installer-test.sh finds nothing to run (rc 127) ⏎   ✗ [#1762/DSTEST-1] the clone holds no tests/unit/installer-test.sh ⏎   ✗ [#1762/DSABSN-1] no file's name or text holds the removed installer's name ⏎   ✗ [#1762/DSENFC-1] lint-adr-enforced-by exits 0 with the removed test gone: lint-adr-enforced-by: ADR-008-dependencies.md names tests/unit/installer-test.sh, which does not exist ⏎ lint-adr-enforced-by: ADR-023-install-and-ci.md names tests/unit/installer-test.sh, which does not exist ⏎ lint-adr-enforced-by: ADR-023-install-and-ci.md names tests/unit/installer-test.sh, which does not exist ⏎ lint-adr-enforced-by: 3 problem(s) among 25 live ADR(s)

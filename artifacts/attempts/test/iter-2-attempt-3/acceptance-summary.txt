@@ -1,0 +1,22 @@
+NEGCTL PASS DSONEI-1
+      design : Running the removed curl installer, scripts/install-remote.sh, finds no such script
+      asserts: assert_eq "[#1762/DSONEI-1] running the removed curl installer finds nothing to run (rc 127)" "127" …
+NEGCTL PASS DSTEST-1
+      design : Running the removed installer's unit test finds no such test
+      asserts: assert_eq "[#1762/DSTEST-1] running tests/unit/installer-test.sh finds nothing to run (rc 127)" "127…
+NEGCTL SKIP DSDOCS-1 doc
+      design : ADR-023 tells a reader of one installer only: install.sh checks the required-software list, and ther…
+      asserts: <none found>
+NEGCTL SKIP DSENFC-1 no_code
+      design : The ADR enforcement lint passes with ADR-023 and ADR-008 naming only tests that remain
+      asserts: assert_eq "[#1762/DSENFC-1] setup: the copy of the clone was made in full" "0" "$_rc"
+NEGCTL SKIP DSLIST-1 already_done
+      design : install.sh, where it cannot install gh itself, refuses to install without it, the rule the removed t…
+      asserts: assert_eq "[#1762/DSLIST-1] setup: the PATH without gh was made in full" "0" "$_rc"
+NEGCTL SKIP DSKEEP-1 already_done
+      design : install.sh installs as before
+      asserts: assert_eq "[#1762/DSKEEP-1] setup: the PATH of every listed program was made in full" "0" "$_rc"
+NEGCTL PASS DSABSN-1
+      design : A search of the repository for install-remote, leaving out the legacy tree and the dated audits, fin…
+      asserts: assert_eq "[#1762/DSABSN-1] setup: the clone was made in full (archive status, files missing)"      …
+REACHABILITY EXEMPT none

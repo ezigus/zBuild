@@ -1,8 +1,8 @@
 # Test stage summary
 
-- all 20807 tests passed
+- all 20805 tests passed
 - verdict: pass
-- passed: 20807
+- passed: 20805
 - failed: 0
 - exit_code: 1
 
