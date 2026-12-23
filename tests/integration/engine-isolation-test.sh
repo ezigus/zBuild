@@ -11,13 +11,19 @@
 # SPEC-2: the refusal names both roots and the remedy (actionable, not cryptic)
 # SPEC-3: --dev-engine permits it, and warns that mid-run edits will land
 # SPEC-4: ZBUILD_DEV_ENGINE=1 is an equivalent escape hatch
-# SPEC-5: an engine OUTSIDE the target repo is permitted (the installed shape)
-# SPEC-6: other subcommands are unaffected — the guard is scoped to pipeline start
+# SPEC-5: an engine install.sh installed, outside the target repo, is permitted
+# SPEC-6: other subcommands are unaffected — the guards are scoped to pipeline start and resume
 # SPEC-7: a symlinked path to the engine must not silently disable the guard (#1641)
 # SPEC-8: --dev-engine still works in that spelling (the hole is closed, not the door)
 # SPEC-9: every CLI launch reports its own wall/user/sys time on stdout (#2167) — inside
 #   the pipeline's test stage this file hit the 480 s bound twice with ~7x the CPU of
 #   ordinary CI, and the file total could not say whether one launch or all seven was slow
+# ADR-023 §1: a pipeline runs only from an engine install.sh installed (#1762).
+# SPEC-10: a checkout started outside the target is refused, saying how to install
+# SPEC-11: --dev-engine runs the checkout on purpose, warning what that risks
+# SPEC-12: it is the engine that runs that counts, not where ZBUILD_HOME points,
+#   in the guard and in the run's record of which engine ran
+# SPEC-13: resuming a pipeline is held to the same rules, the isolation one included
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -30,6 +36,8 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "ADR-023 engine isolation (#1629)"
 setup_test_env "engine-isolation"
+# The guards under test: the deliberate override setup_test_env sets is off.
+unset ZBUILD_DEV_ENGINE
 
 # #1921 follow-up: reserved test identity (zb_test_issue). These were real
 # issue numbers; a run keyed to one writes fabricated prior work onto that
@@ -43,6 +51,15 @@ mkdir -p "$TARGET"
 git -C "$TARGET" init -q 2>/dev/null
 git -C "$TARGET" config user.email t@t; git -C "$TARGET" config user.name t
 : > "$TARGET/file.txt"; git -C "$TARGET" add -A; git -C "$TARGET" commit -qm init 2>/dev/null
+
+# An engine install.sh installed, outside the target (#1762): made by install.sh
+# itself, so the test holds whatever install.sh really leaves behind.
+INSTALLED="$TEST_TEMP_DIR/zhome"
+_inst_rc=0
+ZBUILD_HOME="$INSTALLED" ZBUILD_INSTALL_DIR="$TEST_TEMP_DIR/bin" \
+    bash "$REPO_ROOT/install.sh" > "$TEST_TEMP_DIR/install.log" 2>&1 || _inst_rc=$?
+assert_eq "[SPEC-10] setup: install.sh installed the engine ($(tail -n 3 "$TEST_TEMP_DIR/install.log"))" "0" "$_inst_rc"
+export ZBUILD_STATE_DIR="$TEST_TEMP_DIR/state"
 
 # _run_in <dir> [extra args...] — invoke the repo's CLI from <dir>, capture rc+output.
 # --dry-run keeps this cheap: the guard fires before any stage dispatch.
@@ -115,16 +132,64 @@ else
     assert_fail "[SPEC-4] ZBUILD_DEV_ENGINE=1 must permit the run" "rc=$_RC output: $_OUT"
 fi
 
-# ── SPEC-5: an engine outside the target repo is permitted ──────────────────
-# This is the installed shape: engine at $ZBUILD_HOME, target elsewhere. The
-# guard must NOT fire, so the run proceeds past it (whatever it does next).
-_run_in outside-repo "$TARGET"
-if [[ "$_RC" -ne 2 ]] || ! grep -q "engine isolation" <<< "$_OUT"; then
-    assert_pass "[SPEC-5] engine outside the target repo is permitted (installed shape)"
+# ── SPEC-5: an installed engine outside the target repo is permitted ────────
+# This is the installed shape: engine at $ZBUILD_HOME, target elsewhere. No
+# guard may fire, so the run proceeds past them (whatever it does next).
+ZBUILD_HOME="$TEST_TEMP_DIR/elsewhere" _launch installed-outside "$TARGET" "$INSTALLED/scripts/zbuild"
+_installed_out="$_OUT"
+if [[ "$_RC" -ne 2 ]] && ! grep -q "refusing" <<< "$_OUT"; then
+    assert_pass "[SPEC-5] an engine install.sh installed, outside the target repo, is permitted"
 else
-    assert_fail "[SPEC-5] guard must not fire when the engine is outside the target" \
+    assert_fail "[SPEC-5] no guard may fire for an installed engine outside the target" \
         "rc=$_RC output: $_OUT"
 fi
+
+# ── SPEC-12: the run records the engine that ran ────────────────────────
+_inst_sha=""
+while IFS= read -r _l; do [[ "$_l" == sha=* ]] && _inst_sha="${_l#sha=}"; done < "$INSTALLED/version"
+assert_gt "[SPEC-12] setup: install.sh recorded a sha" "${#_inst_sha}" 0
+assert_contains "[SPEC-12] an installed engine run with ZBUILD_HOME elsewhere records its own version" \
+    "$_installed_out" "engine: sha=$_inst_sha"
+
+# ── SPEC-10: a checkout outside the target is refused ─────────────────
+_run_in checkout-outside "$TARGET"
+assert_eq "[SPEC-10] pipeline start from a checkout install.sh did not install is refused (rc=2)" "2" "$_RC"
+assert_contains "[SPEC-10] the refusal says how to install" "$_OUT" "./install.sh"
+assert_contains "[SPEC-10] the refusal names the deliberate override" "$_OUT" "--dev-engine"
+
+# ── SPEC-11: --dev-engine runs the checkout on purpose, with a warning ─
+ZBUILD_HOME="$INSTALLED" _run_in checkout-dev "$TARGET" --dev-engine
+assert_contains "[SPEC-11] the warning says what running a checkout risks" "$_OUT" "WILL affect later stages"
+_sha_line=""
+grep -q "engine: sha=" <<< "$_OUT" && _sha_line="an install's version"
+assert_eq "[SPEC-12] a checkout run with ZBUILD_HOME at an install does not record that install's version" "" "$_sha_line"
+if [[ "$_RC" -ne 2 ]] && ! grep -q "refusing" <<< "$_OUT" && grep -q "dev-engine:" <<< "$_OUT"; then
+    assert_pass "[SPEC-11] --dev-engine runs a checkout outside the target, with a warning"
+else
+    assert_fail "[SPEC-11] --dev-engine must permit the checkout with a warning" "rc=$_RC output: ${_OUT:0:400}"
+fi
+
+# ── SPEC-12: the engine that runs counts, not ZBUILD_HOME ─────────────
+ZBUILD_HOME="$INSTALLED" _run_in checkout-zhome "$TARGET"
+assert_eq "[SPEC-12] a checkout is refused even with ZBUILD_HOME at a real install (rc=2)" "2" "$_RC"
+
+# ── SPEC-13: resume is held to the same rule ──────────────────────────
+# The state directory is empty, so a resume that gets past the guard stops at
+# "nothing to resume" (rc 1); a refused one never looks.
+_resume() { _OUT="$(cd "$TARGET" && bash "$1" pipeline resume "${@:2}" 2>&1)"; _RC=$?; }
+_resume "$REPO_ROOT/scripts/zbuild"
+assert_eq "[SPEC-13] pipeline resume from a checkout is refused (rc=2)" "2" "$_RC"
+_resume "$REPO_ROOT/scripts/zbuild" --dev-engine
+assert_contains "[SPEC-13] resume --dev-engine gets past the guard to the state lookup" "$_OUT" "nothing to resume"
+_resume "$INSTALLED/scripts/zbuild"
+assert_contains "[SPEC-13] resume from the installed engine gets past the guard to the state lookup" "$_OUT" "nothing to resume"
+# An installed engine inside the target repo: install.sh's own output, copied in
+_rc=0
+cp -R "$INSTALLED" "$TARGET/.zb" || _rc=$?
+assert_eq "[SPEC-13] setup: the installed engine was copied into the target" "0" "$_rc"
+_resume "$TARGET/.zb/scripts/zbuild"
+assert_eq "[SPEC-13] resume from an installed engine inside the target repo is refused (rc=2)" "2" "$_RC"
+assert_contains "[SPEC-13] the refusal is the isolation one" "$_OUT" "engine isolation"
 
 # ── SPEC-6: the guard is scoped to `pipeline start` only ────────────────────
 # `--version` must keep working from inside the repo, or every dev invocation
@@ -173,7 +238,8 @@ fi
 # per launch, with numeric real/user/sys — so a future edit cannot silently
 # drop them or leave a "?" where a number should be.
 _timed="$(grep -cE '^launch [a-z-]+ real=[0-9]+\.[0-9]+ user=[0-9]+\.[0-9]+ sys=[0-9]+\.[0-9]+$' <<< "$_LAUNCH_LINES" || true)"
-assert_eq "[SPEC-9] every pipeline-start launch printed a numeric timing line (inside-repo, dev-engine, env-override, outside-repo, symlink, symlink-dev)" "6" "$_timed"
+assert_eq "[SPEC-9] every pipeline-start launch printed a numeric timing line (one per launch)" "$_LAUNCHES" "$_timed"
+assert_eq "[SPEC-9] every launch above ran" "9" "$_LAUNCHES"
 
 cleanup_test_env
 print_test_results

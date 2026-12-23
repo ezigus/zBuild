@@ -709,7 +709,6 @@
 0	tests/unit/helpers-cost-test.sh
 0	tests/unit/identity-lib-test.sh
 0	tests/unit/init-state-write-check-test.sh
-0	tests/unit/installer-test.sh
 0	tests/unit/issue-scoped-spec-tags-test.sh
 0	tests/unit/json-text-test.sh
 0	tests/unit/layout-resolver-test.sh

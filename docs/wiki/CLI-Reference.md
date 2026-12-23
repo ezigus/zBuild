@@ -72,7 +72,7 @@ zbuild pipeline start --issue <N> | --goal "<text>"
 - `--goal "<text>"` — run the pipeline against a free-text goal (use this if you don't have a GitHub issue).
 - `--dry-run` — plan and evaluate without making any changes to files or branches.
 - `--no-resume` — start a new run instead of carrying on the last one. A new run still keeps the issue's earlier work: its records, open findings and answers.
-- `--dev-engine` — allow running the engine from inside the repository it works on. For local debugging only: an edit to the engine mid-run changes the run's later stages.
+- `--dev-engine` — allow running an engine `install.sh` did not install, such as a checkout, including from inside the repository it works on. Without it, `pipeline start` and `pipeline resume` refuse such an engine. For local debugging only: an edit to the engine mid-run changes the run's later stages.
 - `--mcp-server`, `--mcp-transport`, `--mcp-timeout` — configure MCP (Model Context Protocol) connections. These export `ZBUILD_MCP_SERVERS`, `ZBUILD_MCP_TRANSPORT`, and `ZBUILD_MCP_TIMEOUT` respectively.
 
 ### `pipeline resume`
@@ -80,12 +80,13 @@ zbuild pipeline start --issue <N> | --goal "<text>"
 Resume the most recent interrupted or in-progress run, or a specific run by id.
 
 ```
-zbuild pipeline resume [--run-id <id>] [--from-stage <stage>] [--force]
+zbuild pipeline resume [--run-id <id>] [--from-stage <stage>] [--force] [--dev-engine]
 ```
 
 - `--run-id <id>` — target a specific run (omit to resume the most recent).
 - `--from-stage <stage>` — restart from a specific stage instead of where the run left off.
 - `--force` — override an abort status and resume anyway.
+- `--dev-engine` — as for `pipeline start`.
 
 A run that was cut off (interrupted, or in progress and less than a day old) resumes by itself on the next `pipeline start`. Stages it finished are not run again; a loop carries on at the round it reached. `--from-stage` starts at that stage instead: every stage before it must have its output, and every loop it enters starts at round 1.
 

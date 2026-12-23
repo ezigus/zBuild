@@ -68,8 +68,11 @@ After migration:
 
 ## CI / dev mode
 
-CI workflows invoke `bash scripts/zbuild ...` directly from the checkout and
-do not require an install. This path is unchanged by ADR-023.
+CI's pipeline and daemon workflows install the engine with `install.sh` and
+run the installed command, as a laptop does. A pipeline runs only from an installed engine: `zbuild pipeline
+start` and `resume` refuse a checkout. To run one on purpose, for local
+debugging, pass `--dev-engine` (or set `ZBUILD_DEV_ENGINE=1`); the test suite
+runs its checkout that way.
 
 ## What's copied vs. what's not
 
