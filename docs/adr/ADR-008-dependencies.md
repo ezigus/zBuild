@@ -19,4 +19,4 @@ A stale action breaks CI on a deprecation nobody saw coming; a dependency nobody
 ## Enforced by
 
 - §1 → `tests/unit/lint-action-versions-test.sh`; `tests/unit/dependabot-excludes-legacy-test.sh`
-- §2 → `tests/unit/installer-test.sh`
+- §2 → `tests/unit/run-tests-bash-floor-test.sh` SPEC-3; `tests/unit/required-software-test.sh` R1, R6
