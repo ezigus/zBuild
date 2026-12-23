@@ -8,7 +8,7 @@
 
 `install.sh` copies `scripts/`, `core/`, `plugins/` and `config/` into `$ZBUILD_HOME` (default `~/.local/share/zbuild`; tests, docs, the legacy tree and `.git` are left out; a re-install deletes what is gone) and writes a small shim, never a symlink, at `~/.local/bin/zbuild`. A version file records the commit, branch and time it was installed from; `zbuild version` prints it. `zbuild upgrade --from <clone>` pulls the clone and re-installs. Run state lives under `~/.zbuild`, never under `$ZBUILD_HOME`.
 
-A pipeline runs only from an engine `install.sh` installed, whose root holds that version file: `zbuild pipeline start` and `zbuild pipeline resume` refuse any other engine before any work and say how to install. `--dev-engine`, or `ZBUILD_DEV_ENGINE=1`, runs a checkout on purpose, for local debugging, with a warning of what that risks; the test suite runs its checkout that way.
+A pipeline runs only from an engine `install.sh` installed, whose root holds that version file, and never from one inside the repository it works on: `zbuild pipeline start` and `zbuild pipeline resume` refuse any other engine before any work and say how to install. `--dev-engine`, or `ZBUILD_DEV_ENGINE=1`, runs a checkout on purpose, for local debugging, with a warning of what that risks; the test suite runs its checkout that way.
 
 ### §2 — CI runs the installed engine
 
