@@ -68,8 +68,8 @@ After migration:
 
 ## CI / dev mode
 
-CI installs the engine with `install.sh` and runs the installed command, as a
-laptop does. A pipeline runs only from an installed engine: `zbuild pipeline
+CI's pipeline and daemon workflows install the engine with `install.sh` and
+run the installed command, as a laptop does. A pipeline runs only from an installed engine: `zbuild pipeline
 start` and `resume` refuse a checkout. To run one on purpose, for local
 debugging, pass `--dev-engine` (or set `ZBUILD_DEV_ENGINE=1`); the test suite
 runs its checkout that way.
