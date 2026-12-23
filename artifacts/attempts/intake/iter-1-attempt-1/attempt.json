@@ -1,0 +1,17 @@
+{
+  "stage": "intake",
+  "cycle_iter": 1,
+  "attempt": 1,
+  "rc": "1",
+  "generated_at": "2026-12-23T19:07:59Z",
+  "files": 4,
+  "outputs": {
+    "intake-output.json": "changed",
+    "scope-manifest.md": "changed",
+    "intake.md": "changed",
+    "intake-summary.md": "changed",
+    "__notes__": "absent",
+    "__cutoff__": "absent"
+  },
+  "progress": true
+}
