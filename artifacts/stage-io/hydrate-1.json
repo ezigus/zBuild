@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "run_id": "20261223110657-2390",
+  "stage": "hydrate",
+  "kind": "command",
+  "seq": 1,
+  "input": "gh issue view 1762 --json title\\,body",
+  "output": "{\"body\":\"**Outcome**\\nzBuild has one way to install: `install.sh`. The second installer, `scripts/install-remote.sh` (a `curl … | bash` script that symlinks `~/.local/bin/zbuild`), is gone, along with the test that covers only it.\\n\\n**Done when**\\n- `scripts/install-remote.sh` and its test are gone.\\n- Nothing outside the legacy tree and the dated audits names `install-remote`.\\n- Docs and ADRs no longer describe a second installer, and any rule a removed test enforced is still enforced by a test that remains.\\n- `install.sh` behaves as before: its tests pass unchanged.\\n\\n\",\"title\":\"[ADR-023 §1] Retire scripts/install-remote.sh: one install path\"}",
+  "exit_code": 0,
+  "duration_ms": 403,
+  "metadata": {
+    "pwd": "/home/runner/.zbuild/repos/ezigus/zBuild/issues/1762/worktree"
+  },
+  "ts": "2026-12-23T11:07:06Z"
+}
