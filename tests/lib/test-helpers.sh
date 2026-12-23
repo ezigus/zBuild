@@ -411,6 +411,9 @@ setup_test_env() {
     # ORIG_HOME/ORIG_PATH/ORIG_STATE_DIR already saved at source time.
     export HOME="$TEST_TEMP_DIR/home"
     export PATH="$TEST_TEMP_DIR/bin:$PATH"
+    # A test runs this checkout's CLI on purpose, not an install (ADR-023 §1);
+    # the engine guards' own test unsets it.
+    export ZBUILD_DEV_ENGINE=1
     # Unset ZBUILD_STATE_DIR and ZBUILD_ARTIFACT_DIR so any ambient pipeline
     # values do not leak into this test process (#1713). stage-io falls back to
     # ${HOME}/.zbuild/state (sandboxed above) when both are unset, landing all

@@ -2,6 +2,27 @@
 # case arm, so it shares the CLI's arguments, shift and exit.
 
         REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+        # _cli_engine_guard <dev> — a pipeline runs only from an engine install.sh
+        # installed (ADR-023 §1): its root holds install.sh's version record. The
+        # record is read, not just found: on a case-insensitive disk a checkout's
+        # VERSION file answers to "version".
+        _cli_engine_guard() {
+            local root rec=""
+            root="$(cd "$SCRIPT_DIR/.." && pwd -P)"
+            [[ -f "$root/version" ]] && { IFS= read -r -d '' rec < "$root/version" || true; }
+            [[ $'\n'"$rec" == *$'\n'installed_at=* ]] && return 0
+            if [[ "$1" == true || "${ZBUILD_DEV_ENGINE:-0}" == "1" ]]; then
+                warn "dev-engine: running an engine install.sh did not install ($root)."
+                warn "dev-engine: it records no version, and edits to it during this run WILL affect later stages."
+                return 0
+            fi
+            error "engine install (ADR-023 §1): refusing to run a pipeline from an engine install.sh did not install."
+            error "  engine root: $root"
+            error "  Install it, then use the installed command:"
+            error "    ./install.sh && \"\$HOME/.local/bin/zbuild\" pipeline start ..."
+            error "  To run this checkout deliberately (local debugging only): --dev-engine, or ZBUILD_DEV_ENGINE=1."
+            exit 2
+        }
         case "${2:-}" in
             start)
                 shift 2
@@ -80,6 +101,7 @@
                         exit 2
                     fi
                 fi
+                _cli_engine_guard "$dev_engine"
                 # Record which engine is executing, so a run is reproducible.
                 _zver="${ZBUILD_HOME:-$HOME/.local/share/zbuild}/version"
                 if [[ -f "$_zver" ]]; then
@@ -106,9 +128,12 @@
                 shift 2
                 run_id=""
                 force=false
+                dev_engine=false
                 runner_args=(--resume)
                 while [[ $# -gt 0 ]]; do
                     case "$1" in
+                        --dev-engine)
+                            dev_engine=true; shift ;;
                         --run-id)
                             [[ -z "${2:-}" ]] && { error "--run-id requires a value"; usage; exit 2; }
                             run_id="$2"; shift 2 ;;
@@ -121,6 +146,7 @@
                             runner_args+=("$1"); shift ;;
                     esac
                 done
+                _cli_engine_guard "$dev_engine"
 
                 state_dir="${ZBUILD_STATE_DIR:-${ZBUILD_STATE_ROOT:-$HOME/.zbuild/state}}"
                 state_file="$(_find_state_file "$state_dir" "$run_id")"

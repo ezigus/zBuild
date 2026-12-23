@@ -10,7 +10,7 @@ Actions are pinned to their latest stable major (`@v6`), never a SHA or a minor.
 
 ### §2 — Runtimes
 
-zBuild's runtime is bash (5 or later); Node is needed only to install. CI runs the current Node LTS; `package.json` declares the minimum. A direct production dependency is avoided; one that is added is pinned to its minor, and `package-lock.json` is committed.
+zBuild's runtime is bash, 5.3 or later (the floor ADR-023 §3 sets); Node is needed only to install. CI runs the current Node LTS; `package.json` declares the minimum. A direct production dependency is avoided; one that is added is pinned to its minor, and `package-lock.json` is committed.
 
 ## Why
 

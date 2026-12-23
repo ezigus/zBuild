@@ -26,8 +26,9 @@ Commands:
                          [--platform-override <p>]
                          [--no-resume]     Recreate instead of reusing the prior
                                            run's work (default: resume, #2225).
-                         [--dev-engine]    Permit running the engine from inside
-                                           the target repo (ADR-023 / #1629).
+                         [--dev-engine]    Permit running an engine install.sh
+                                           did not install, such as a checkout,
+                                           even inside the target repo (ADR-023).
                                            Local debugging only: edits to core/,
                                            scripts/lib/ or plugins/ mid-run will
                                            affect this run's later stages.
@@ -35,6 +36,7 @@ Commands:
                          [--mcp-timeout <seconds>]
   pipeline resume        Resume most recent interrupted/in_progress run
                          [--run-id <id>] [--from-stage <stage>] [--force]
+                         [--dev-engine]
   pipeline status        Show resume recommendation for the current state file
                          [--run-id <id>]
   cleanup                Prune stale run artifacts: zbuild/issue-* and
