@@ -77,6 +77,54 @@ _rc=0
 assert_eq "[#1762/DSTEST-1] running tests/unit/installer-test.sh finds nothing to run (rc 127)" "127" "$_rc"
 assert_file_not_exists "[#1762/DSTEST-1] the clone holds no tests/unit/installer-test.sh" "$_old_test"
 
+# ─── DSABSN-1 ────────────────────────────────────────────────────────────────
+print_test_section "DSABSN-1: nothing names the removed installer"
+
+# Put together here so this file does not itself hold the name it looks for
+_name="install-""remote"
+
+# _naming <root> <file>... — each file whose name or text holds the name, the
+# legacy tree and the dated audits left out. Fails if a file cannot be searched.
+_naming() {
+    local root="$1" f rc=0
+    shift
+    local -a texts=()
+    for f in "$@"; do
+        [[ "$f" == legacy-DoNotUse/* || "$f" == docs/audits/* ]] && continue
+        if [[ "$f" == *"$_name"* ]]; then
+            printf '%s\n' "$f"
+        elif [[ -f "$root/$f" ]]; then
+            texts+=("$f")
+        fi
+    done
+    (( ${#texts[@]} )) || return 0
+    ( cd "$root" && grep -lF -e "$_name" -- "${texts[@]}" ) || rc=$?
+    (( rc < 2 ))
+}
+
+# Given — a clone of zBuild (above); the search is first tried on files of the
+# test's own, so that finding nothing in the clone means something
+_fx="$TEST_TEMP_DIR/namefx"
+mkdir -p "$_fx/docs/audits" "$_fx/legacy-DoNotUse"
+printf 'run %s.sh\n' "$_name" > "$_fx/in-text"
+printf 'nothing\n' > "$_fx/$_name.sh"
+printf 'nothing\n' > "$_fx/other"
+printf '%s\n' "$_name" > "$_fx/docs/audits/old.md"
+printf '%s\n' "$_name" > "$_fx/legacy-DoNotUse/old.sh"
+assert_eq "[#1762/DSABSN-1] setup: the search finds the name in a file's name and its text, and only outside the two left out" \
+    "$_name.sh"$'\n'"in-text" \
+    "$(_naming "$_fx" "$_name.sh" in-text other docs/audits/old.md legacy-DoNotUse/old.sh)"
+assert_gt "[#1762/DSABSN-1] setup: the clone has files to search" "${#_files[@]}" 0
+
+# When — someone searches the names and text of its files for it
+_rc=0
+_found="$(_naming "$CLONE" "${_files[@]}")" || _rc=$?
+
+# Then — the search finds no match
+assert_eq "[#1762/DSABSN-1] the search of the clone's files ran" "0" "$_rc"
+assert_eq "[#1762/DSABSN-1] no file's name or text holds the removed installer's name" \
+    "" "${_found//$'\n'/ }"
+
 # ─── DSENFC-1 ────────────────────────────────────────────────────────────────
 print_test_section "DSENFC-1: the ADR enforcement lint passes without it"
 
