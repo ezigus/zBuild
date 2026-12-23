@@ -386,107 +386,123 @@ answer from intake: holds (seen open) — the repository: the repository still h
 Every requirement above must be covered by at least one SPEC (its requirements: names it). A requirement the code already meets is covered by a done SPEC with evidence.
 
 ### YOUR DESIGN, AND FINDINGS FOR YOU
+TACHCK-1: open — DSDOCS-1 is not a doc: besides the ADR-023 wording, it demands that nothing outside the legacy tree and the dated audits names `install-remote` (no script, test, config, workflow or other file), and a test can check that by searching the repository's files — ACCEPTED IF: the repository-wide absence of the name is a SPEC that a test proves, and DSDOCS-1 keeps only the change to what ADR-023 says
+check: validator:not-doc
+about: DSDOCS-1
+type: own-check
+fix: design-part
+judged: 2390.10454.306081226614364.8.1
+
 DSTITL-1: proposed — Retire the second installer: install.sh is zBuild's one install path (ADR-023 §1)
 type: title
-
-DSLIST-1: proposed — install.sh refuses to install without gh, a listed program, the rule the removed test held for the other installer
-type: spec
-tag: done
-requirements: RQINST-3
-evidence: tests/unit/required-software-test.sh
-parts: Given: every listed program is present except gh
-parts: When: someone runs install.sh
-parts: Then: it exits 1
-parts: And: its output names gh and how to install it on this system
-parts: And: no zbuild shim is written
+answer from test-author: holds (seen proposed) — it matches the issue and ADR-023 §1
 
 DSWIRE-1: proposed — Nothing new is called: the change only removes a standalone script that no other file runs.
 type: wiring
 files: none
+answer from test-author: holds (seen proposed) — no other code calls the removed script
 
 DSSUPR-1: proposed — the whole file tests only the removed installer, so it is deleted, with its line in tests/test-durations.tsv; a successful run of that installer no longer exists
 type: supersedes
 path: tests/unit/installer-test.sh
 tag: TC-1
+answer from test-author: holds (seen proposed) — the whole file runs only the removed installer
 
 DSSUPR-2: proposed — the removed installer's refusal without jq; install.sh's refusal of a missing listed program is held by required-software-test
 type: supersedes
 path: tests/unit/installer-test.sh
 tag: TC-2
+answer from test-author: holds (seen proposed) — TC-2 is the removed installer's jq refusal
 
 DSSUPR-3: proposed — the removed installer's refusal without curl, a download tool only it needed
 type: supersedes
 path: tests/unit/installer-test.sh
 tag: TC-3
+answer from test-author: holds (seen proposed) — TC-3 is the removed installer's curl refusal
 
 DSSUPR-4: proposed — the removed installer's refusal without git; the list rule is held by required-software-test
 type: supersedes
 path: tests/unit/installer-test.sh
 tag: TC-4
+answer from test-author: holds (seen proposed) — TC-4 is the removed installer's git refusal
 
 DSSUPR-5: proposed — the removed installer's listing of several missing programs; naming every missing one is held by required-software-test R2
 type: supersedes
 path: tests/unit/installer-test.sh
 tag: TC-5
+answer from test-author: holds (seen proposed) — TC-5 is the removed installer's listing of missing programs
 
 DSSUPR-6: proposed — the removed installer's handling of a release tag it could not read
 type: supersedes
 path: tests/unit/installer-test.sh
 tag: TC-6
+answer from test-author: holds (seen proposed) — TC-6 is the removed installer's unreadable release tag
 
 DSSUPR-7: proposed — the removed installer's symlink, which ADR-023 §1 forbids
 type: supersedes
 path: tests/unit/installer-test.sh
 tag: TC-7
+answer from test-author: holds (seen proposed) — TC-7 asserts the symlink that ADR-023 §1 forbids
 
 DSSUPR-8: proposed — the removed installer's install-directory override
 type: supersedes
 path: tests/unit/installer-test.sh
 tag: TC-8
+answer from test-author: holds (seen proposed) — TC-8 is the removed installer's directory override
 
 DSSUPR-9: proposed — the removed installer's closing doctor run
 type: supersedes
 path: tests/unit/installer-test.sh
 tag: TC-9
+answer from test-author: holds (seen proposed) — TC-9 is the removed installer's closing doctor run
 
 DSSUPR-10: proposed — the removed installer's refusal without gh; the same rule is kept against install.sh by SPEC DSLIST
 type: supersedes
 path: tests/unit/installer-test.sh
 tag: TC-10
+answer from test-author: holds (seen proposed) — TC-10 in the pre-change installer-test.sh is the removed installer's refusal without gh, and DSLIST-1 holds the same rule against install.sh
 
 DSSUPR-11: proposed — the removed installer's silence when its bin directory is on PATH
 type: supersedes
 path: tests/unit/installer-test.sh
 tag: TC-11
+answer from test-author: holds (seen proposed) — TC-11 checks only that the removed installer prints no PATH advisory when its bin directory is on PATH
 
 DSSUPR-12: proposed — the removed installer's PATH advisory
 type: supersedes
 path: tests/unit/installer-test.sh
 tag: TC-12
+answer from test-author: holds (seen proposed) — TC-12 checks only the removed installer's PATH advisory
 
 DSSUPR-13: proposed — the removed installer's completion message
 type: supersedes
 path: tests/unit/installer-test.sh
 tag: TC-13
+answer from test-author: holds (seen proposed) — TC-13 checks only the removed installer's completion message
 
 DSDECI-1: proposed — Delete the curl installer and replace it with nothing. ADR-023 §1 already names install.sh as the one install path (a shim, never a symlink), and `zbuild upgrade` already owns upgrades. No shim, stub or redirect is added, and install.sh, its libraries and config/required-software.txt are not edited.
 type: decision
+answer from test-author: holds (seen proposed) — deleting the script with no stub is what is asked, and cli-upgrade.sh already runs install.sh
 answer from design: holds (seen proposed) — deleting the second installer and adding no shim or stub is what the issue asks; `zbuild upgrade` already re-runs install.sh, and leaving install.sh and its list unedited agrees with "behaves as before"
 
 DSDECI-2: proposed — Outside assumption: someone may still run the curl one-liner against the old raw URL on main, or hold an install it made. Safe: no README, wiki or install doc advertises the URL; a `curl -f` of a removed file fails and hands bash nothing to run; and install.sh already replaces an old `zbuild` symlink with its shim. Files an old curl install extracted under ~/.zbuild are left alone, as cleaning them is not asked.
 type: decision
+answer from test-author: holds (seen proposed) — no README, INSTALL or wiki page names the URL, and write_shim in install.sh replaces an old symlink
 answer from design: holds (seen proposed) — the one outside assumption (old one-liners and old installs) is named and handled: the pre-change docs advertise no such URL, `curl -f` of a missing file gives bash nothing to run, and install.sh's write_shim already replaces an old symlink
 
 DSDECI-3: proposed — ADR-023 §1 stays covered by the install-copy-flow, version and upgrade tests it already names. The removed unit test's symlink assertion contradicted §1, and its download, extract, override, PATH-advisory and completion-message assertions were behaviour of the removed script only, so no rule goes with them. Its one ADR-labelled rule (§3, a missing listed program such as gh is refused, naming it and how to install it) is held by tests/unit/required-software-test.sh R1–R3 against zbuild and install.sh.
 type: decision
+answer from test-author: holds (seen proposed) — the remaining tests named for ADR-023 stay, and required-software-test.sh holds the listed-program refusal
 answer from design: holds (seen proposed) — the remaining install-copy-flow, version and upgrade tests stay named for §1, and the listed-program refusal the removed test enforced is enforced by required-software-test.sh against zbuild and install.sh
 
 DSDECI-4: proposed — ADR-008 §2 names only the removed test, which asserted nothing about runtimes or dependencies, so no rule is lost with it. Its Enforced by entry is repointed at what does test the statement's bash runtime: tests/unit/run-tests-bash-floor-test.sh SPEC-3 and tests/unit/required-software-test.sh R1 and R6. The statement itself is unchanged; writing tests for the parts of §2 that never had one is outside this issue.
 type: decision
+answer from test-author: holds (seen proposed) — run-tests-bash-floor-test.sh holds SPEC-3 and required-software-test.sh holds R1 and R6
 answer from design: holds (seen proposed) — the lint needs a remaining file for ADR-008 §2; the removed test asserted nothing about runtimes or dependencies, and the named files hold the labels SPEC-3, R1 and R6
 
 DSDECI-5: proposed — Because nothing outside the legacy tree and the dated audits (docs/audits/) may name the removed script, no test of this change spells its name, in code or comments: the one-installer behaviour is stated and checked as "install.sh is the only installer". Removing tests/unit/installer-test.sh includes removing its line in tests/test-durations.tsv, which lint-test-durations would otherwise fail.
 type: decision
+answer from test-author: holds (seen proposed) — the new test does not spell the removed script's name, and the duration line is removed with the test
 answer from design: holds (seen proposed) — it follows from the rule that nothing outside the legacy tree and the dated audits names the script, and lint-test-durations fails a listed test file that no longer exists
 
 DSONEI-1: proposed — A clone of zBuild offers one installer, install.sh
@@ -496,6 +512,7 @@ requirements: RQINST-1, RQINST-5
 parts: Given: a clone of zBuild, its legacy tree left aside
 parts: When: someone looks in it for a shell script that installs zBuild, outside the test folders
 parts: Then: the only one there to run is install.sh
+answer from test-author: holds (seen proposed) — a test can show it, and it fails while the second installer is present
 answer from design: holds (seen proposed) — the code from before this change has a second installer script, so the status is code, and the Then cannot be met while it remains
 
 DSTEST-1: proposed — Running the removed installer's unit test finds no such test
@@ -505,13 +522,16 @@ requirements: RQINST-1
 parts: Given: a clone of zBuild
 parts: When: someone runs tests/unit/installer-test.sh
 parts: Then: there is no such test to run
+answer from test-author: holds (seen proposed) — a test can show it by running the file and checking that it is absent
 answer from design: holds (seen proposed) — the issue asks for the script's test to be gone, the test exists before the change, and the parts say what happens when someone runs it
 
-DSDOCS-1: proposed — ADR-023 tells a reader of one installer only: install.sh checks the required-software list and there is no second script that checks it or repeats the Bash floor. No doc, ADR or script outside the legacy tree and the dated audits names install-remote.
+DSDOCS-1: proposed — ADR-023 tells a reader of one installer only: install.sh checks the required-software list and there is no second script that checks it or repeats the Bash floor. Nothing at all outside the legacy tree and the dated audits names install-remote: no doc, ADR, script, test, config, workflow or any other file.
 type: spec
 tag: doc
 requirements: RQINST-2, RQINST-3
-answer from design: holds (seen proposed) — ADR-023 §3 is the live text that describes the second installer, and what the SPEC has it tell a reader agrees with the issue; its narrower list of files is raised against RQINST-2
+answer from test-author: holds (seen proposed) — ADR-023 §3 is the live text describing the second installer
+answer from design: holds (seen proposed, before its latest move) — ADR-023 §3 is the live text that describes the second installer, and what the SPEC has it tell a reader agrees with the issue; its narrower list of files is raised against RQINST-2
+answer from design: holds (seen proposed) — ADR-023 §3 is the live text describing the second installer. What the SPEC has it tell a reader, and its ban on the name outside the legacy tree and the dated audits, agree with RQINST-2 and RQINST-3. The removals of the script and its test that the ban also depends on are demanded by DSONEI-1 and DSTEST-1.
 
 DSENFC-1: proposed — The ADR enforcement lint passes with ADR-023 and ADR-008 naming only tests that remain
 type: spec
@@ -520,7 +540,22 @@ requirements: RQINST-3
 parts: Given: the removed installer's test is gone
 parts: When: someone runs scripts/lib/lint-adr-enforced-by.sh on the repository
 parts: Then: it exits 0
+answer from test-author: holds (seen proposed) — the lint run on a copy of the tree without the removed test shows it
 answer from design: holds (seen proposed) — the ADR enforcement lint must keep passing once the removed test is no longer there, which can be seen by running it
+
+DSLIST-1: proposed — install.sh, where it cannot install gh itself, refuses to install without it, the rule the removed test held for the other installer
+type: spec
+tag: done
+requirements: RQINST-3
+evidence: tests/unit/required-software-test.sh
+parts: Given: every listed program is present except gh
+parts: And: the system is not a macOS with Homebrew, where install.sh installs a missing program itself
+parts: When: someone runs install.sh
+parts: Then: it exits 1
+parts: And: its output names gh and how to install it on this system
+parts: And: no zbuild shim is written
+answer from test-author: holds (seen proposed) — the pre-change install.sh refuses a missing gh before writing any shim
+answer from design: holds (seen proposed) — the earlier install.sh and its required-software check already refuse a missing gh outside macOS with Homebrew, naming it and its install command before writing any shim, so done is right. Remaining tests hold that gh is listed and that install.sh refuses a missing listed program. The SPEC keeps the rule the removed test enforced.
 
 DSKEEP-1: proposed — install.sh installs as before
 type: spec
@@ -531,94 +566,64 @@ parts: Given: every listed program is present
 parts: When: someone runs install.sh
 parts: Then: the runtime is copied into ZBUILD_HOME
 parts: And: a zbuild shim that is a regular file is written to the install directory
+answer from test-author: holds (seen proposed) — the pre-change install.sh copies the runtime and writes a regular-file shim
 answer from design: holds (seen proposed) — install.sh before this change copies the runtime into ZBUILD_HOME and writes a regular-file shim, which install-copy-flow-test.sh checks, so done is the right status
 
 DSSTEP-1: proposed — Delete the curl installer script (git rm).
 type: step
 areas: scripts/install-remote.sh
-serves: DSONEI
-answer from design: holds (seen proposed) — removing the script is what the issue asks and what DSONEI-1 needs
+serves: DSONEI-1
+answer from test-author: holds (seen proposed) — it removes the second installer, serving DSONEI-1
+answer from design: holds (seen proposed, before its latest move) — removing the script is what the issue asks and what DSONEI-1 needs
+answer from design: holds (seen proposed) — removing the second installer is what the issue asks, and it serves DSONEI-1
 
 DSSTEP-2: proposed — In §3 remove both clauses about the second installer (that it checks the list after download, and that it repeats the Bash floor), and in Enforced by drop the removed unit test from the §1 and §3 entries.
 type: step
 areas: docs/adr/ADR-023-install-and-ci.md
-serves: DSDOCS, DSENFC
-answer from design: holds (seen proposed) — ADR-023 §3 has the two clauses about the second installer and its Enforced by names the removed test under §1 and §3; other tests remain for both
+serves: DSDOCS-1, DSENFC-1
+answer from test-author: holds (seen proposed) — ADR-023 has the two clauses and names the removed test in its Enforced by
+answer from design: holds (seen proposed, before its latest move) — ADR-023 §3 has the two clauses about the second installer and its Enforced by names the removed test under §1 and §3; other tests remain for both
+answer from design: holds (seen proposed) — ADR-023 §3 has the two clauses about the second installer, and its §1 and §3 entries name the removed test while other tests remain for both
 
 DSSTEP-3: proposed — In Enforced by, replace the §2 entry's removed test with `tests/unit/run-tests-bash-floor-test.sh` SPEC-3 and `tests/unit/required-software-test.sh` R1, R6.
 type: step
 areas: docs/adr/ADR-008-dependencies.md
-serves: DSENFC
-answer from design: holds (seen proposed) — ADR-008's §2 entry names only the removed test, and the replacement files and labels exist
-
-DSCHCK-1: open — step DSSTEP-1 names no SPEC it serves (Delete the curl installer script (git rm).) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them
-type: own-check
-check: design-check
-quote: step DSSTEP-1 names no SPEC it serves (Delete the curl installer script (git rm).) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them
-about: DSSTEP-1
-fix: design-part
-
-DSCHCK-2: open — step DSSTEP-2 names no SPEC it serves (In §3 remove both clauses about the second installer (that it checks the list after download, and that it repeats the Bash floor), and in Enforced by drop the removed unit test from the §1 and §3 entries.) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them
-type: own-check
-check: design-check
-quote: step DSSTEP-2 names no SPEC it serves (In §3 remove both clauses about the second installer (that it checks the list after download, and that it repeats the Bash floor), and in Enforced by drop the removed unit test from the §1 and §3 entries.) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them
-about: DSSTEP-2
-fix: design-part
-
-DSCHCK-3: open — step DSSTEP-3 names no SPEC it serves (In Enforced by, replace the §2 entry's removed test with `tests/unit/run-tests-bash-floor-test.sh` SPEC-3 and `tests/unit/required-software-test.sh` R1, R6.) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them
-type: own-check
-check: design-check
-quote: step DSSTEP-3 names no SPEC it serves (In Enforced by, replace the §2 entry's removed test with `tests/unit/run-tests-bash-floor-test.sh` SPEC-3 and `tests/unit/required-software-test.sh` R1, R6.) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them
-about: DSSTEP-3
-fix: design-part
-
-DSCHCK-4: open — Then "it exits 1": contradicts: on macOS with Homebrew, install.sh does not refuse a missing gh, so this cannot be true together with install.sh behaving as before — ACCEPTED IF: the refusal is demanded only in a situation where install.sh does not itself install the missing program, so that the SPEC agrees with install.sh behaving as before on macOS with Homebrew as well as elsewhere With only gh missing on macOS with Homebrew, zb_required_software_install runs gh's install command before the check, and install.sh carries on when that succeeds. ADR-023 §3 says so too. The Given does not exclude this case, so the refusal, its message and the missing shim do not all hold there.
-check: validator:contradicts
-about: DSLIST-1
-quote: it exits 1
-type: own-check
-fix: design-part
-judged: 2390.7737.64071567828596.10
-
-DSCOVR-1: open — DSDOCS-1, the only SPEC for this requirement, demands that no doc, ADR or script names `install-remote`; it says nothing about test files, config, workflows or any other file outside the legacy tree and the dated audits — ACCEPTED IF: the SPECs demand that nothing at all outside the legacy tree and the dated audits names `install-remote`, not only docs, ADRs and scripts
-check: validator:uncovered
-about: RQINST-2
-quote: Nothing outside the legacy tree and the dated audits names `install-remote`.
-type: own-check
-fix: design-part
-judged: 2390.3916.22496309718687.1
+serves: DSENFC-1
+answer from test-author: holds (seen proposed) — the ADR-008 §2 entry names only the removed test, and the replacement labels exist
+answer from design: holds (seen proposed, before its latest move) — ADR-008's §2 entry names only the removed test, and the replacement files and labels exist
+answer from design: holds (seen proposed) — the ADR-008 §2 entry names only the removed test, so it must be repointed, and the named remaining files hold the labels SPEC-3, R1 and R6
 
 RQINST-1: open — `scripts/install-remote.sh` and its test are gone.
 source: HYTEXT-1:4
-(2 earlier answers not shown)
+(5 earlier answers not shown)
 answer from intake: holds (seen open) — The requirement matches the issue's Done-when item word for word: `scripts/install-remote.sh` and its test are to be gone.
 answer from intake: holds (seen open) — the words match the Done-when item "`scripts/install-remote.sh` and its test are gone" (HYTEXT-1:4).
 answer from intake: holds (seen open) — the repository: `scripts/install-remote.sh` is still in the tree, and `tests/unit/installer-test.sh`, which declares it tests that script, runs only that script.
 
 RQINST-2: open — Nothing outside the legacy tree and the dated audits names `install-remote`.
 source: HYTEXT-1:5
-(1 earlier answers not shown)
+(4 earlier answers not shown)
 answer from intake: holds (seen open) — The requirement matches the issue's Done-when item word for word.
 answer from intake: holds (seen open) — the words match the Done-when item "Nothing outside the legacy tree and the dated audits names `install-remote`" (HYTEXT-1:5).
 answer from intake: holds (seen open) — the repository: `install-remote` is still named outside the legacy tree and the dated audits, in the script itself, in `tests/unit/installer-test.sh` and in ADR-023 §3.
 
 RQINST-3: open — Docs and ADRs no longer describe a second installer, and any rule a removed test enforced is still enforced by a test that remains.
 source: HYTEXT-1:6
-(2 earlier answers not shown)
+(5 earlier answers not shown)
 answer from intake: holds (seen open) — The requirement matches the issue's Done-when item word for word, and covers both the docs-and-ADRs clause and the enforced-rule clause.
 answer from intake: holds (seen open) — the words match the Done-when item covering docs and ADRs and the rule a removed test enforced (HYTEXT-1:6).
 answer from intake: holds (seen open) — the repository: ADR-023 §3 still describes `scripts/install-remote.sh` checking the required-software list and repeating the Bash floor. The Enforced by sections of ADR-023 (§1, and §3 TC-10) and ADR-008 (§2) still name `tests/unit/installer-test.sh`, so removing it needs those entries settled against tests that remain.
 
 RQINST-4: open — `install.sh` behaves as before: its tests pass unchanged.
 source: HYTEXT-1:7
-(2 earlier answers not shown)
+(5 earlier answers not shown)
 answer from intake: holds (seen open) — The requirement matches the issue's Done-when item word for word.
 answer from intake: holds (seen open) — the words match the Done-when item "`install.sh` behaves as before: its tests pass unchanged" (HYTEXT-1:7).
 answer from intake: holds (seen open) — the repository: this is a limit on the change still to be made: `install.sh` and tests that exercise it, such as `tests/integration/install-copy-flow-test.sh`, are present and must keep passing unchanged.
 
 RQINST-5: open — zBuild has one way to install: `install.sh`.
 source: HYTEXT-1:2
-(1 earlier answers not shown)
+(4 earlier answers not shown)
 answer from design: holds (seen open) — covered by DSONEI-1, DSKEEP-1
 answer from intake: holds (seen open) — the words are the Outcome sentence "zBuild has one way to install: `install.sh`" (HYTEXT-1:2), copied as written.
 answer from intake: holds (seen open) — the repository: the repository still has a second installer, `scripts/install-remote.sh`, beside `install.sh`, contrary to the single path ADR-023 §1 describes.
@@ -745,42 +750,41 @@ Answer each by its id: holds, or raise a finding about it
   · RQINST-5 (requirement): zBuild has one way to install: `install.sh`.
 
 ### design — design-part: how the change will be built, in design's words: each decision, each SPEC (a behaviour a test must show), each step build follows, the wiring, the checks it supersedes, and its title
-- DSTITL-1 (opened by design): Retire the second installer: install.sh is zBuild's one install path (ADR-023 §1); type: title; raised by you
-- DSLIST-1 (opened by design): install.sh refuses to install without gh, a listed program, the rule the removed test held for the other installer; type: spec; raised by you
-- DSWIRE-1 (opened by design): Nothing new is called: the change only removes a standalone script that no other file runs.; type: wiring; raised by you
-- DSSUPR-1 (opened by design): the whole file tests only the removed installer, so it is deleted, with its line in tests/test-durations.tsv; a successful run of that installer no longer exists; type: supersedes; raised by you
-- DSSUPR-2 (opened by design): the removed installer's refusal without jq; install.sh's refusal of a missing listed program is held by required-software-test; type: supersedes; raised by you
-- DSSUPR-3 (opened by design): the removed installer's refusal without curl, a download tool only it needed; type: supersedes; raised by you
-- DSSUPR-4 (opened by design): the removed installer's refusal without git; the list rule is held by required-software-test; type: supersedes; raised by you
-- DSSUPR-5 (opened by design): the removed installer's listing of several missing programs; naming every missing one is held by required-software-test R2; type: supersedes; raised by you
-- DSSUPR-6 (opened by design): the removed installer's handling of a release tag it could not read; type: supersedes; raised by you
-- DSSUPR-7 (opened by design): the removed installer's symlink, which ADR-023 §1 forbids; type: supersedes; raised by you
-- DSSUPR-8 (opened by design): the removed installer's install-directory override; type: supersedes; raised by you
-- DSSUPR-9 (opened by design): the removed installer's closing doctor run; type: supersedes; raised by you
-- DSSUPR-10 (opened by design): the removed installer's refusal without gh; the same rule is kept against install.sh by SPEC DSLIST; type: supersedes; raised by you
-- DSSUPR-11 (opened by design): the removed installer's silence when its bin directory is on PATH; type: supersedes; raised by you
-- DSSUPR-12 (opened by design): the removed installer's PATH advisory; type: supersedes; raised by you
-- DSSUPR-13 (opened by design): the removed installer's completion message; type: supersedes; raised by you
-- DSDECI-1 (opened by design): Delete the curl installer and replace it with nothing. ADR-023 §1 already names install.sh as the one install path (a shim, never a symlink), and `zbuild upgrade` already owns upgrades. No shim, stub or redirect is added, and install.sh, its libraries and config/required-software.txt are not edited.; type: decision; raised by you; design answered holds: deleting the second installer and adding no shim or stub is what the issue asks; `zbuild upgrade` already re-runs install.sh, and leaving install.sh and its list unedited agrees with "behaves as before"
-- DSDECI-2 (opened by design): Outside assumption: someone may still run the curl one-liner against the old raw URL on main, or hold an install it made. Safe: no README, wiki or install doc advertises the URL; a `curl -f` of a removed file fails and hands bash nothing to run; and install.sh already replaces an old `zbuild` symlink with its shim. Files an old curl install extracted under ~/.zbuild are left alone, as cleaning them is not asked.; type: decision; raised by you; design answered holds: the one outside assumption (old one-liners and old installs) is named and handled: the pre-change docs advertise no such URL, `curl -f` of a missing file gives bash nothing to run, and install.sh's write_shim already replaces an old symlink
-- DSDECI-3 (opened by design): ADR-023 §1 stays covered by the install-copy-flow, version and upgrade tests it already names. The removed unit test's symlink assertion contradicted §1, and its download, extract, override, PATH-advisory and completion-message assertions were behaviour of the removed script only, so no rule goes with them. Its one ADR-labelled rule (§3, a missing listed program such as gh is refused, naming it and how to install it) is held by tests/unit/required-software-test.sh R1–R3 against zbuild and install.sh.; type: decision; raised by you; design answered holds: the remaining install-copy-flow, version and upgrade tests stay named for §1, and the listed-program refusal the removed test enforced is enforced by required-software-test.sh against zbuild and install.sh
-- DSDECI-4 (opened by design): ADR-008 §2 names only the removed test, which asserted nothing about runtimes or dependencies, so no rule is lost with it. Its Enforced by entry is repointed at what does test the statement's bash runtime: tests/unit/run-tests-bash-floor-test.sh SPEC-3 and tests/unit/required-software-test.sh R1 and R6. The statement itself is unchanged; writing tests for the parts of §2 that never had one is outside this issue.; type: decision; raised by you; design answered holds: the lint needs a remaining file for ADR-008 §2; the removed test asserted nothing about runtimes or dependencies, and the named files hold the labels SPEC-3, R1 and R6
-- DSDECI-5 (opened by design): Because nothing outside the legacy tree and the dated audits (docs/audits/) may name the removed script, no test of this change spells its name, in code or comments: the one-installer behaviour is stated and checked as "install.sh is the only installer". Removing tests/unit/installer-test.sh includes removing its line in tests/test-durations.tsv, which lint-test-durations would otherwise fail.; type: decision; raised by you; design answered holds: it follows from the rule that nothing outside the legacy tree and the dated audits names the script, and lint-test-durations fails a listed test file that no longer exists
-- DSONEI-1 (opened by design): A clone of zBuild offers one installer, install.sh; type: spec; raised by you; design answered holds: the code from before this change has a second installer script, so the status is code, and the Then cannot be met while it remains
-- DSTEST-1 (opened by design): Running the removed installer's unit test finds no such test; type: spec; raised by you; design answered holds: the issue asks for the script's test to be gone, the test exists before the change, and the parts say what happens when someone runs it
-- DSDOCS-1 (opened by design): ADR-023 tells a reader of one installer only: install.sh checks the required-software list and there is no second script that checks it or repeats the Bash floor. No doc, ADR or script outside the legacy tree and the dated audits names install-remote.; type: spec; raised by you; design answered holds: ADR-023 §3 is the live text that describes the second installer, and what the SPEC has it tell a reader agrees with the issue; its narrower list of files is raised against RQINST-2
-- DSENFC-1 (opened by design): The ADR enforcement lint passes with ADR-023 and ADR-008 naming only tests that remain; type: spec; raised by you; design answered holds: the ADR enforcement lint must keep passing once the removed test is no longer there, which can be seen by running it
-- DSKEEP-1 (opened by design): install.sh installs as before; type: spec; raised by you; design answered holds: install.sh before this change copies the runtime into ZBUILD_HOME and writes a regular-file shim, which install-copy-flow-test.sh checks, so done is the right status
-- DSSTEP-1 (opened by design): Delete the curl installer script (git rm).; type: step; raised by you; design answered holds: removing the script is what the issue asks and what DSONEI-1 needs
-- DSSTEP-2 (opened by design): In §3 remove both clauses about the second installer (that it checks the list after download, and that it repeats the Bash floor), and in Enforced by drop the removed unit test from the §1 and §3 entries.; type: step; raised by you; design answered holds: ADR-023 §3 has the two clauses about the second installer and its Enforced by names the removed test under §1 and §3; other tests remain for both
-- DSSTEP-3 (opened by design): In Enforced by, replace the §2 entry's removed test with `tests/unit/run-tests-bash-floor-test.sh` SPEC-3 and `tests/unit/required-software-test.sh` R1, R6.; type: step; raised by you; design answered holds: ADR-008's §2 entry names only the removed test, and the replacement files and labels exist
+- DSTITL-1 (opened by design): Retire the second installer: install.sh is zBuild's one install path (ADR-023 §1); type: title; raised by you; test-author answered holds: it matches the issue and ADR-023 §1
+- DSWIRE-1 (opened by design): Nothing new is called: the change only removes a standalone script that no other file runs.; type: wiring; raised by you; test-author answered holds: no other code calls the removed script
+- DSSUPR-1 (opened by design): the whole file tests only the removed installer, so it is deleted, with its line in tests/test-durations.tsv; a successful run of that installer no longer exists; type: supersedes; raised by you; test-author answered holds: the whole file runs only the removed installer
+- DSSUPR-2 (opened by design): the removed installer's refusal without jq; install.sh's refusal of a missing listed program is held by required-software-test; type: supersedes; raised by you; test-author answered holds: TC-2 is the removed installer's jq refusal
+- DSSUPR-3 (opened by design): the removed installer's refusal without curl, a download tool only it needed; type: supersedes; raised by you; test-author answered holds: TC-3 is the removed installer's curl refusal
+- DSSUPR-4 (opened by design): the removed installer's refusal without git; the list rule is held by required-software-test; type: supersedes; raised by you; test-author answered holds: TC-4 is the removed installer's git refusal
+- DSSUPR-5 (opened by design): the removed installer's listing of several missing programs; naming every missing one is held by required-software-test R2; type: supersedes; raised by you; test-author answered holds: TC-5 is the removed installer's listing of missing programs
+- DSSUPR-6 (opened by design): the removed installer's handling of a release tag it could not read; type: supersedes; raised by you; test-author answered holds: TC-6 is the removed installer's unreadable release tag
+- DSSUPR-7 (opened by design): the removed installer's symlink, which ADR-023 §1 forbids; type: supersedes; raised by you; test-author answered holds: TC-7 asserts the symlink that ADR-023 §1 forbids
+- DSSUPR-8 (opened by design): the removed installer's install-directory override; type: supersedes; raised by you; test-author answered holds: TC-8 is the removed installer's directory override
+- DSSUPR-9 (opened by design): the removed installer's closing doctor run; type: supersedes; raised by you; test-author answered holds: TC-9 is the removed installer's closing doctor run
+- DSSUPR-10 (opened by design): the removed installer's refusal without gh; the same rule is kept against install.sh by SPEC DSLIST; type: supersedes; raised by you; test-author answered holds: TC-10 in the pre-change installer-test.sh is the removed installer's refusal without gh, and DSLIST-1 holds the same rule against install.sh
+- DSSUPR-11 (opened by design): the removed installer's silence when its bin directory is on PATH; type: supersedes; raised by you; test-author answered holds: TC-11 checks only that the removed installer prints no PATH advisory when its bin directory is on PATH
+- DSSUPR-12 (opened by design): the removed installer's PATH advisory; type: supersedes; raised by you; test-author answered holds: TC-12 checks only the removed installer's PATH advisory
+- DSSUPR-13 (opened by design): the removed installer's completion message; type: supersedes; raised by you; test-author answered holds: TC-13 checks only the removed installer's completion message
+- DSDECI-1 (opened by design): Delete the curl installer and replace it with nothing. ADR-023 §1 already names install.sh as the one install path (a shim, never a symlink), and `zbuild upgrade` already owns upgrades. No shim, stub or redirect is added, and install.sh, its libraries and config/required-software.txt are not edited.; type: decision; raised by you; design answered holds: deleting the second installer and adding no shim or stub is what the issue asks; `zbuild upgrade` already re-runs install.sh, and leaving install.sh and its list unedited agrees with "behaves as before"; test-author answered holds: deleting the script with no stub is what is asked, and cli-upgrade.sh already runs install.sh
+- DSDECI-2 (opened by design): Outside assumption: someone may still run the curl one-liner against the old raw URL on main, or hold an install it made. Safe: no README, wiki or install doc advertises the URL; a `curl -f` of a removed file fails and hands bash nothing to run; and install.sh already replaces an old `zbuild` symlink with its shim. Files an old curl install extracted under ~/.zbuild are left alone, as cleaning them is not asked.; type: decision; raised by you; design answered holds: the one outside assumption (old one-liners and old installs) is named and handled: the pre-change docs advertise no such URL, `curl -f` of a missing file gives bash nothing to run, and install.sh's write_shim already replaces an old symlink; test-author answered holds: no README, INSTALL or wiki page names the URL, and write_shim in install.sh replaces an old symlink
+- DSDECI-3 (opened by design): ADR-023 §1 stays covered by the install-copy-flow, version and upgrade tests it already names. The removed unit test's symlink assertion contradicted §1, and its download, extract, override, PATH-advisory and completion-message assertions were behaviour of the removed script only, so no rule goes with them. Its one ADR-labelled rule (§3, a missing listed program such as gh is refused, naming it and how to install it) is held by tests/unit/required-software-test.sh R1–R3 against zbuild and install.sh.; type: decision; raised by you; design answered holds: the remaining install-copy-flow, version and upgrade tests stay named for §1, and the listed-program refusal the removed test enforced is enforced by required-software-test.sh against zbuild and install.sh; test-author answered holds: the remaining tests named for ADR-023 stay, and required-software-test.sh holds the listed-program refusal
+- DSDECI-4 (opened by design): ADR-008 §2 names only the removed test, which asserted nothing about runtimes or dependencies, so no rule is lost with it. Its Enforced by entry is repointed at what does test the statement's bash runtime: tests/unit/run-tests-bash-floor-test.sh SPEC-3 and tests/unit/required-software-test.sh R1 and R6. The statement itself is unchanged; writing tests for the parts of §2 that never had one is outside this issue.; type: decision; raised by you; design answered holds: the lint needs a remaining file for ADR-008 §2; the removed test asserted nothing about runtimes or dependencies, and the named files hold the labels SPEC-3, R1 and R6; test-author answered holds: run-tests-bash-floor-test.sh holds SPEC-3 and required-software-test.sh holds R1 and R6
+- DSDECI-5 (opened by design): Because nothing outside the legacy tree and the dated audits (docs/audits/) may name the removed script, no test of this change spells its name, in code or comments: the one-installer behaviour is stated and checked as "install.sh is the only installer". Removing tests/unit/installer-test.sh includes removing its line in tests/test-durations.tsv, which lint-test-durations would otherwise fail.; type: decision; raised by you; design answered holds: it follows from the rule that nothing outside the legacy tree and the dated audits names the script, and lint-test-durations fails a listed test file that no longer exists; test-author answered holds: the new test does not spell the removed script's name, and the duration line is removed with the test
+- DSONEI-1 (opened by design): A clone of zBuild offers one installer, install.sh; type: spec; raised by you; design answered holds: the code from before this change has a second installer script, so the status is code, and the Then cannot be met while it remains; test-author answered holds: a test can show it, and it fails while the second installer is present
+- DSTEST-1 (opened by design): Running the removed installer's unit test finds no such test; type: spec; raised by you; design answered holds: the issue asks for the script's test to be gone, the test exists before the change, and the parts say what happens when someone runs it; test-author answered holds: a test can show it by running the file and checking that it is absent
+- DSDOCS-1 (opened by design): ADR-023 tells a reader of one installer only: install.sh checks the required-software list and there is no second script that checks it or repeats the Bash floor. Nothing at all outside the legacy tree and the dated audits names install-remote: no doc, ADR, script, test, config, workflow or any other file.; type: spec; raised by you; design answered holds: ADR-023 §3 is the live text describing the second installer. What the SPEC has it tell a reader, and its ban on the name outside the legacy tree and the dated audits, agree with RQINST-2 and RQINST-3. The removals of the script and its test that the ban also depends on are demanded by DSONEI-1 and DSTEST-1.; test-author answered holds: ADR-023 §3 is the live text describing the second installer
+- DSENFC-1 (opened by design): The ADR enforcement lint passes with ADR-023 and ADR-008 naming only tests that remain; type: spec; raised by you; design answered holds: the ADR enforcement lint must keep passing once the removed test is no longer there, which can be seen by running it; test-author answered holds: the lint run on a copy of the tree without the removed test shows it
+- DSLIST-1 (opened by design): install.sh, where it cannot install gh itself, refuses to install without it, the rule the removed test held for the other installer; type: spec; raised by you; design answered holds: the earlier install.sh and its required-software check already refuse a missing gh outside macOS with Homebrew, naming it and its install command before writing any shim, so done is right. Remaining tests hold that gh is listed and that install.sh refuses a missing listed program. The SPEC keeps the rule the removed test enforced.; test-author answered holds: the pre-change install.sh refuses a missing gh before writing any shim
+- DSKEEP-1 (opened by design): install.sh installs as before; type: spec; raised by you; design answered holds: install.sh before this change copies the runtime into ZBUILD_HOME and writes a regular-file shim, which install-copy-flow-test.sh checks, so done is the right status; test-author answered holds: the pre-change install.sh copies the runtime and writes a regular-file shim
+- DSSTEP-1 (opened by design): Delete the curl installer script (git rm).; type: step; raised by you; design answered holds: removing the second installer is what the issue asks, and it serves DSONEI-1; test-author answered holds: it removes the second installer, serving DSONEI-1
+- DSSTEP-2 (opened by design): In §3 remove both clauses about the second installer (that it checks the list after download, and that it repeats the Bash floor), and in Enforced by drop the removed unit test from the §1 and §3 entries.; type: step; raised by you; design answered holds: ADR-023 §3 has the two clauses about the second installer, and its §1 and §3 entries name the removed test while other tests remain for both; test-author answered holds: ADR-023 has the two clauses and names the removed test in its Enforced by
+- DSSTEP-3 (opened by design): In Enforced by, replace the §2 entry's removed test with `tests/unit/run-tests-bash-floor-test.sh` SPEC-3 and `tests/unit/required-software-test.sh` R1, R6.; type: step; raised by you; design answered holds: the ADR-008 §2 entry names only the removed test, so it must be repointed, and the named remaining files hold the labels SPEC-3, R1 and R6; test-author answered holds: the ADR-008 §2 entry names only the removed test, and the replacement labels exist
 
 ### design — finding: what design's own checks find wrong in its design, and its questions about the issue
-- DSCHCK-1 (opened by design): step DSSTEP-1 names no SPEC it serves (Delete the curl installer script (git rm).) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them — step DSSTEP-1 names no SPEC it serves (Delete the curl installer script (git rm).) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them; type: own-check; about DSSTEP-1; design-part must change
-- DSCHCK-2 (opened by design): step DSSTEP-2 names no SPEC it serves (In §3 remove both clauses about the second installer (that it checks the list after download, and that it repeats the Bash floor), and in Enforced by drop the removed unit test from the §1 and §3 entries.) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them — step DSSTEP-2 names no SPEC it serves (In §3 remove both clauses about the second installer (that it checks the list after download, and that it repeats the Bash floor), and in Enforced by drop the removed unit test from the §1 and §3 entries.) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them; type: own-check; about DSSTEP-2; design-part must change
-- DSCHCK-3 (opened by design): step DSSTEP-3 names no SPEC it serves (In Enforced by, replace the §2 entry's removed test with `tests/unit/run-tests-bash-floor-test.sh` SPEC-3 and `tests/unit/required-software-test.sh` R1, R6.) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them — step DSSTEP-3 names no SPEC it serves (In Enforced by, replace the §2 entry's removed test with `tests/unit/run-tests-bash-floor-test.sh` SPEC-3 and `tests/unit/required-software-test.sh` R1, R6.) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them; type: own-check; about DSSTEP-3; design-part must change
-- DSCHCK-4 (opened by design): Then "it exits 1": contradicts: on macOS with Homebrew, install.sh does not refuse a missing gh, so this cannot be true together with install.sh behaving as before — ACCEPTED IF: the refusal is demanded only in a situation where install.sh does not itself install the missing program, so that the SPEC agrees with install.sh behaving as before on macOS with Homebrew as well as elsewhere With only gh missing on macOS with Homebrew, zb_required_software_install runs gh's install command before the check, and install.sh carries on when that succeeds. ADR-023 §3 says so too. The Given does not exclude this case, so the refusal, its message and the missing shim do not all hold there. — it exits 1; type: own-check; about DSLIST-1; design-part must change
-- DSCOVR-1 (opened by design): DSDOCS-1, the only SPEC for this requirement, demands that no doc, ADR or script names `install-remote`; it says nothing about test files, config, workflows or any other file outside the legacy tree and the dated audits — ACCEPTED IF: the SPECs demand that nothing at all outside the legacy tree and the dated audits names `install-remote`, not only docs, ADRs and scripts — Nothing outside the legacy tree and the dated audits names `install-remote`.; type: own-check; about RQINST-2; design-part must change
+
+### test-author — finding: what test-author found wrong in its own tests or in what it was asked to prove
+Answer each by its id: fixed, wrong or not-mine
+- TACHCK-1 (opened by test-author): DSDOCS-1 is not a doc: besides the ADR-023 wording, it demands that nothing outside the legacy tree and the dated audits names `install-remote` (no script, test, config, workflow or other file), and a test can check that by searching the repository's files — ACCEPTED IF: the repository-wide absence of the name is a SPEC that a test proves, and DSDOCS-1 keeps only the change to what ADR-023 says; type: own-check; about DSDOCS-1; design-part must change
 
 
 ### intake (verdict: pass)
@@ -802,24 +806,18 @@ Summary:
 - RQINST-5: zBuild has one way to install: `install.sh`.
 - note: RQINST is not in the issue's words: "zBuild has one way to install: `install.sh`." — kept as the model wrote it
 
-### design (verdict: unusable) — your own
+### design (verdict: pass) — your own
 Outputs:
 - design_output: /home/runner/work/_temp/zbuild-state/artifacts/design-output.json
 - design_summary: /home/runner/work/_temp/zbuild-state/artifacts/design-summary.md
 
-Why your last try could not be used:
-the design fails 5 of its checks
-
 Your notes so far (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):
 # design notes (#1762)
-Design is complete, written to scratch/design/design-reply.txt.
-Read: ADR-023, ADR-008, scripts/install-remote.sh, tests/unit/installer-test.sh,
-lint-adr-enforced-by.sh, lint-test-durations.sh, required-software-test.sh,
-install-copy-flow-test.sh, install.sh (by grep).
-Facts: install-remote is named only by the script, installer-test.sh, ADR-023 §3
-(and docs/audits, excluded). installer-test is named in ADR-023 §1/§3, ADR-008 §2,
-tests/test-durations.tsv; design-checks-test.sh uses its name as a sample string
-(harmless). No README/wiki/INSTALL mention.
+Refinement written to scratch/design/design-reply.txt (only changed records and answers):
+fixed DSCHCK-1..4 and DSCOVR-1 (full SPEC ids in serves; DSLIST-1 excludes macOS+Homebrew;
+DSDOCS-1 covers every file). Other records unchanged.
+Facts checked: install-remote is named only by the script, installer-test.sh and ADR-023 §3
+(plus docs/audits, excluded).
 Left: nothing.
 
 ## What you must not do
