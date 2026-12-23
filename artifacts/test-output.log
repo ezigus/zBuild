@@ -1,0 +1,105 @@
+order (unit): 0 from cache, 622 from seed, 73 new
+unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Gqigyh/tests/unit/repo-tests-config-test.sh
+
+  repository tests — commands and result lines (ADR-078)
+
+  ✓ [RT1] a repository declaring all four keys loads
+  ✓ [RT1] build declared empty is kept empty
+  ✓ [RT1] run is read from the test block
+  ✓ [RT1] run_some keeps its {files}
+  ✓ [RT1] results is read from the test block
+  ✓ [RT1] a command that only starts and ends with a quote is kept whole
+  ✓ [RT1] so is one in single quotes
+  ✓ [RT1] a quoted value loses its quotes
+  ✓ [RT1] a single-quoted value loses its quotes
+  ✓ [RT1] a key nested deeper in the test block is not one of its keys
+  ✓ [RT1] a comment after test: leaves its keys declared
+  ✓ [RT1] a comment after a quoted value is not part of it
+  ✓ [RT1] ...nor after a quoted command
+  ✓ [RT1] ...nor after an unquoted one
+  ✓ [RT1] ...however little space it has
+  ✓ [RT1] a key whose value is only a comment is not declared
+  ✓ [RT2] a repository missing keys does not load
+  ✓ [RT2] the problem names exactly the keys not declared
+  ✓ [RT2] a repository with no config does not load
+  ✓ [RT2] with no config every key is named, with the file
+  ✓ [RT2] a commented-out key is not declared
+  ✓ [RT2] ...and it is named, with the file
+  ✓ [RT3] each file is one word, spaces kept, in the order given
+  ✓ [RT3] a file name is never run as a command
+  ✓ [RT3] commands run in the repository
+  ✓ [RT3] a run_some without {files} runs as written
+  ✓ [RT4] the four statuses, each with its file, with and without a message, are read
+  ✓ [RT4] every line is kept as written
+  ✓ [RT4] empty lines are ignored
+  ✓ [RT4] ...and two tests are read
+  ✓ [RT5] a line not in the form makes the result unusable: passd<TAB>a_test.py<TAB>suite/a
+  ✓ [RT5] the problem quotes the line: passd<TAB>a_test.py<TAB>suite/a
+  ✓ [RT5] a line not in the form makes the result unusable: passed a_test.py suite/a
+  ✓ [RT5] the problem quotes the line: passed a_test.py suite/a
+  ✓ [RT5] a line not in the form makes the result unusable: passed<TAB>a_test.py
+  ✓ [RT5] the problem quotes the line: passed<TAB>a_test.py
+  ✓ [RT5] a line not in the form makes the result unusable: passed<TAB><TAB>suite/a
+  ✓ [RT5] the problem quotes the line: passed<TAB><TAB>suite/a
+  ✓ [RT5] a line not in the form makes the result unusable: failed<TAB>a_test.py<TAB><TAB>no id
+  ✓ [RT5] the problem quotes the line: failed<TAB>a_test.py<TAB><TAB>no id
+  ✓ [RT5] a results command that exits non-zero makes the result unusable
+  ✓ [RT5] the problem says how it exited
+  ✓ [RT6] zBuild's own config declares all four keys
+  ✓ [RT7] zBuild's results command prints a usable result
+  ✓ [RT7] a passing assertion is a passed line, named by its file
+  ✓ [RT7] a failing assertion is a failed line with its message
+  ✓ [RT7] a file that exits non-zero is itself a failed line
+  ✓ [RT7] ...whose message carries the end of what it printed: why it stopped
+  ✓ [RT7] ...the shell's own reason among it
+  ✓ [RT7] a tagged assertion the file never reached is not-built
+  ✓ [RT7] an assertion before the stop still passed
+  ✓ [RT7] a file that exits 0 is itself a passed line
+  ✓ [RT7] a passing file is no failed line
+  ✓ [RT7] a file that skips is a skipped line
+  ✓ [RT7] ...and its reason is a skipped test of it
+  ✓ [RT7] a file that ran a test, then skipped the rest, is a passed line
+  ✓ [RT7] a label repeated in a file is numbered
+  ✓ [RT7] a run inside a test file keeps no results: the outer file's lines stand
+  ✓ [RT7] ...and the inner run's file is no line of this run
+  ✓ [RT7] [#1613/SPEC-5] a file that times out is a failed line that says it timed out
+  ✗ [RT10] a tier that gave no result is a failed line
+    output missing: failed	scripts/run-tests.sh	tier integration	
+  ✓ [RT10] a tier run alone that ends with a failing file: the file fails
+  ✓ [RT10] ...and the run, which reached its end, passes
+  ✓ [RT11] setup: the file that finished is a line
+  ✓ [RT11] a run killed before it ended is a failed line
+  ✓ [RT11] a file that never finished is a failed line
+  ✓ [RT11] a run that gave up before its end is a failed line
+  ✓ [RT11] a run stopped by a signal is a failed line
+  ✓ [RT11] a run that ended is a passed line
+  ✓ [RT12] a file run through run_some sees ZBUILD_RUN_TESTS_ACTIVE, as under run
+  ✓ [RT12] ...and a TMPDIR of the run's own, not the caller's
+  ✓ [RT9] the file passed
+  ✓ [RT9] what its own shell counted is a line
+  ✓ [RT9] an assertion failed in a subshell is no line
+  ✓ [RT9] an assertion failed in a child bash is no line
+  ✓ [RT8] a failing lint tier is a failed line, its file the one that declares it
+  ✓ [RT8] ...its message holds what the linter said
+  ✓ [RT8] run_some given package.json runs the lint check again
+  ✓ [RT8] a re-run of a passing lint alone exits 0, no test file failing
+  ✓ [RT8] ...and names no failing file
+  ✓ [RT7] results hold the last run only: no line of the run before it
+  ✓ [RT8] run_some given the mutation runner runs the mutation check again
+  ✓ [RT8] the mutation run is a line of its own, its file the mutation runner
+
+
+  1 of 83 tests failed
+
+  ✗ [RT10] a tier that gave no result is a failed line
+
+unit: 694/695 passed (7 skipped)
+order (integration): 1 from cache, 247 from seed, 26 new
+integration: 278/278 passed
+order (e2e): 0 from cache, 10 from seed, 0 new
+e2e: 10/10 passed
+golden: 1/1 passed
+mutation: 20/20 passed
+lint: 1/1 passed
+
+total: 1004/1005 passed (7 skipped)
