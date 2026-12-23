@@ -386,63 +386,46 @@ answer from intake: holds (seen open) — the repository: the repository still h
 Every requirement above must be covered by at least one SPEC (its requirements: names it). A requirement the code already meets is covered by a done SPEC with evidence.
 
 ### YOUR DESIGN, AND FINDINGS FOR YOU
-LUDEP-1: confirmed — ADR-008 §2's repointed Enforced by entry covers only the bash floor, and at a different floor from the one the statement gives. §2 says "bash (5 or later)", while the named tests require 5.3 and reject 5.2. No test is named for the rest of §2: Node needed only to install, CI on the current Node LTS, the minimum declared in the package file, production dependencies avoided or pinned to a minor, and the lock file committed. The rules say "Every ADR statement has a test" and "ADRs must not contradict each other". The removed test checked none of this, so the gap and the floor mismatch were there before this change. — ACCEPTED IF: the dependencies decision states the same bash floor as the install decision, and each part of its runtimes statement has a named test
-type: note
-severity: low
-category: adr-enforcement
-introduced: false
-trigger: a change breaks a Node or dependency clause of §2, or someone relies on "5 or later", and no recorded test matches the statement
-fix: change
-quote: docs/adr/ADR-008-dependencies.md | - §2 → `tests/unit/run-tests-bash-floor-test.sh` SPEC-3; `tests/unit/required-software-test.sh` R1, R6
-about: BUSTEP-3
-reason: already there before this change
-answer from build: not-mine (seen confirmed) — it holds: ADR-008 §2 says bash 5 or later while the floor is 5.3, and most of §2 has no named test; the design keeps the statement unchanged and puts those tests outside this issue, so the design must settle whether to amend §2 here
-answer from design: wrong (seen confirmed) — no change is needed in this change. The mismatch with the 5.3 floor of ADR-023 §3 and the untested parts of §2 are real but older than it. The issue is about the second installer, and repointing the §2 entry neither creates nor widens either one. Amending §2 would be a change no requirement asks for; it remains a note for a person.
-
-LTADRE-1: confirmed — The rewritten Enforced by entry for ADR-008 §2 names only tests of the Bash floor and of the required-software list. None of the tests it names checks the rest of the statement: that Node is needed only to install, that CI runs the current Node LTS, that package.json declares the minimum, that a production dependency is pinned to its minor, or that package-lock.json is committed. The entry it replaced named a test that checked none of §2, so the gap is older than this change, and the design leaves it outside this issue. — ACCEPTED IF: each part of ADR-008 §2 is checked by a test its Enforced by entry names
-type: note
-severity: medium
-category: coverage
-introduced: false
-trigger: a change unpins a production dependency, drops package-lock.json or moves CI to an old Node, and no test the ADR names fails
-fix: test
-quote: docs/adr/ADR-008-dependencies.md | - §2 → `tests/unit/run-tests-bash-floor-test.sh` SPEC-3; `tests/unit/required-software-test.sh` R1, R6
-about: BUSTEP-3
-reason: already there before this change
-answer from build: not-mine (seen confirmed) — the rest of ADR-008 §2 has no test, which needs new tests that no SPEC asks for; build may not write test files, and the design puts them outside this issue
-answer from test-author: not-mine (seen confirmed) — no SPEC asks for tests of the rest of ADR-008 §2
-answer from design: wrong (seen confirmed) — no change is needed in this change. The gap is real but older than it: the removed test checked nothing in ADR-008 §2, so no enforcement is lost, and this change neither adds nor alters a statement of §2. The issue asks only that rules a removed test enforced stay enforced. It remains a note for a person.
-
-LCCHLG-1: confirmed — The new repository-wide search for the removed installer's name skips only the legacy tree and `docs/audits/`, so it also reads `CHANGELOG.md`, which the release cutter writes. `release_notes_generate` in `scripts/lib/release-notes.sh` copies the title of every issue closed and every PR merged since the last tag, word for word, into that file. This issue's own title holds the removed script's name. The next release therefore puts the name into `CHANGELOG.md`, and the DSABSN-1 check in `tests/integration/one-install-path-test.sh` then fails on a normal run. The same applies to any later issue or PR whose title mentions the script, such as a follow-up to this one. No other check in the change searches the repository for the name. — ACCEPTED IF: cutting a release after this issue closes leaves the suite passing, and what "Nothing outside the legacy tree and the dated audits names `install-remote`" means for the generated changelog is settled.
+LERELN-1: confirmed — The next release cut will turn the new one-install-path test red. The release notes copy closed issue titles and merged PR titles word for word into CHANGELOG.md. This issue's title, read from GitHub just now, still holds the removed script's name, and the test searches CHANGELOG.md like any other file. The release change then fails, or, if it merges without that check running, every later unrelated change and pipeline test run fails until someone edits CHANGELOG.md. The same happens with this change's PR title and with any later issue or PR title that mentions the name. The only guard is a person remembering to reword titles, and nothing at release time says so. — ACCEPTED IF: cutting a release after this issue closes leaves the test suite passing without anyone having to remember to reword a title, while nothing outside the legacy tree and the dated audits describes a second installer
 type: finding
-severity: high
-category: logic
+severity: medium
+category: release-failure-spread
 introduced: true
-trigger: The next release after #1762 closes runs `scripts/release.sh`, which prepends the closed issue's title to CHANGELOG.md. Every later run of the test suite then fails DSABSN-1.
+trigger: the next release after issue #1762 or its PR, with a title naming the script, is closed or merged
+fix: test
+quote: tests/integration/one-install-path-test.sh | assert_eq "[#1762/DSABSN-1] no file's name or text holds the removed installer's name" \
+about: TATEST-1
+answer from test-author: not-mine (seen confirmed) — the design must settle whether the generated CHANGELOG.md counts as naming the removed script, or how the release notes keep the name out: the issue's and pull request's titles can put it there at the next release, and DSABSN-1 as written makes the test search that file
+
+LRCHLG-2: confirmed — Cutting the next release can put the removed script's name back into `CHANGELOG.md`, and nothing stops the release. The title of issue #1762 still holds the name (checked on GitHub today), and the release notes copy closed issue and merged PR titles word for word. The same applies to this change's PR title and to any later issue or PR title that holds the name. The design relies on a person rewording the titles, and on the repository search failing. That search does not run at the point that matters: `release.yml` opens the release PR with `GITHUB_TOKEN`, which does not start the test workflow normally, and can auto-merge it. The name would then already be on `main`, and the DSABSN-1 check would fail on later, unrelated changes. — ACCEPTED IF: nothing outside the legacy tree and the dated audits names the removed script, including after the next release is cut, without relying on a person remembering to reword a title.
+type: finding
+severity: medium
+category: outside-assumption
+introduced: true
+trigger: a release is cut while the title of issue #1762, or of its PR, still holds the script's name
 fix: test
 quote: tests/integration/one-install-path-test.sh | [[ "$f" == legacy-DoNotUse/* || "$f" == docs/audits/* ]] && continue
 about: TATEST-1
-answer from test-author: not-mine (seen confirmed) — the design must settle whether the generated CHANGELOG.md may name the removed installer: DSABSN-1 leaves out only the legacy tree and docs/audits/, so the test follows that, and release notes copying this issue's title would turn it red
-answer from design: fixed (seen confirmed) — DSABSN-1 now also leaves CHANGELOG.md out of the search, and DSDECI-5 says why: release notes copy issue titles into it, so its release sections are dated history. The DSABSN-1 search in the test must leave it out too.
+answer from test-author: not-mine (seen confirmed) — the design must settle whether the generated CHANGELOG.md counts as naming the removed script, or how the release notes keep the name out: DSABSN-1 leaves out only the legacy tree and the dated audits, so the test may not leave out CHANGELOG.md on its own, and no SPEC asks for a change to the release notes
 
-DSDECI-5: proposed — Nothing may name the removed script outside the legacy tree, the dated audits (docs/audits/) and CHANGELOG.md, and that covers the files of this change too: no file of it, tests included, holds the name written out, so a test that searches for the name must not itself contain it. CHANGELOG.md is left out because the release cutter (scripts/release.sh, with release_notes_generate) copies closed issue and merged PR titles word for word into dated release sections, this issue's title among them: it is a dated record of what was done, like an audit. The generator is not changed to rewrite titles, as that would be a one-off that falsifies the history. Removing tests/unit/installer-test.sh includes removing its line in tests/test-durations.tsv, which lint-test-durations would otherwise fail.
-type: decision
-(5 earlier answers not shown)
-answer from test-author: holds (seen proposed, before its latest move) — it matches RQINST-2, and the test never spells the name whole
-answer from design: holds (seen proposed, before its latest move) — it follows from the rule that nothing outside the legacy tree and the dated audits names the script, and lint-test-durations fails a listed test file that no longer exists
-answer from design: holds (seen proposed, before its latest move) — the ban on the name follows from the issue's rule that nothing outside the legacy tree and the dated audits names it, and lint-test-durations fails a listed test file that no longer exists
+TACHCK-2: open — DSONEI-1 cannot be proven by a test: it says the only shell script in the clone that installs zBuild is install.sh, without saying what observable thing makes a script one that installs zBuild. The test can only match text patterns and set aside a hand-read list. Its own comment says it misses a directory or repository held in a variable set elsewhere, and a listed script that later starts installing, so a second installer of those forms would pass. — ACCEPTED IF: DSONEI-1 states a criterion a test can decide for the whole clone (for example, that scripts/install-remote.sh is gone and install.sh remains, or an exact rule for which files count as installers), so that it claims no more than that criterion shows.
+check: validator:untestable
+about: DSONEI-1
+type: own-check
+fix: design-part
+judged: 2390.7737.64071567828596.6
 
-DSABSN-1: proposed — A search of the repository for install-remote, leaving out the legacy tree, the dated audits and the release history in CHANGELOG.md, finds no match
+DSONEI-1: proposed — A clone of zBuild offers one installer, install.sh
 type: spec
 tag: code
-requirements: RQINST-2
-parts: Given: a clone of zBuild
-parts: When: someone searches the names and text of its files for install-remote, leaving out legacy-DoNotUse/, docs/audits/ and CHANGELOG.md
-parts: Then: the search finds no match
-(2 earlier answers not shown)
-answer from test-author: holds (seen proposed, before its latest move) — the base code names the script in the script itself's usage line, the unit test and ADR-023, so the test can fail first
-answer from test-author: holds (seen proposed, before its latest move) — tested by a search that is first shown able to find a match
-answer from design: holds (seen proposed, before its latest move) — the code from before this change names install-remote outside the legacy tree and the dated audits, so code is right; the Then is an observable search result that matches the issue's own condition
+requirements: RQINST-1, RQINST-5
+parts: Given: a clone of zBuild, its legacy tree left aside
+parts: When: someone looks in it for a shell script that installs zBuild, outside the test folders
+parts: Then: the only one there to run is install.sh
+(4 earlier answers not shown)
+answer from test-author: holds (seen proposed) — observable as which install scripts a clone holds, and tested
+answer from test-author: holds (seen proposed) — a test can show it and it fails while a second installer is present
+answer from design: holds (seen proposed) — the code from before this change has a second installer script, so the status is code, and the Then cannot be met while it remains
 
 DSTITL-1: proposed — Retire the second installer: install.sh is zBuild's one install path (ADR-023 §1)
 type: title
@@ -479,17 +462,12 @@ answer from test-author: holds (seen proposed) — ADR-008 §2 names only the re
 answer from test-author: holds (seen proposed) — removing the old test name leaves ADR-008 to the lint, which DSENFC-1 runs
 answer from design: holds (seen proposed) — the lint needs a remaining file for ADR-008 §2; the removed test asserted nothing about runtimes or dependencies, and the named files hold the labels SPEC-3, R1 and R6
 
-DSONEI-1: proposed — A clone of zBuild offers one installer, install.sh
-type: spec
-tag: code
-requirements: RQINST-1, RQINST-5
-parts: Given: a clone of zBuild, its legacy tree left aside
-parts: When: someone looks in it for a shell script that installs zBuild, outside the test folders
-parts: Then: the only one there to run is install.sh
-(4 earlier answers not shown)
-answer from test-author: holds (seen proposed) — observable as which install scripts a clone holds, and tested
-answer from test-author: holds (seen proposed) — a test can show it and it fails while a second installer is present
-answer from design: holds (seen proposed) — the code from before this change has a second installer script, so the status is code, and the Then cannot be met while it remains
+DSDECI-5: proposed — Nothing may name the removed script outside the legacy tree and the dated audits (docs/audits/). CHANGELOG.md is not excepted, and no file of this change, tests included, holds the name written out, so a test that searches for the name must not itself contain it. Outside assumption: the release cutter (scripts/release.sh, with release_notes_generate) copies closed issue and merged PR titles from GitHub word for word into CHANGELOG.md, and this issue's title holds the name. It is checked and fails clearly: the search of DSABSN-1 covers CHANGELOG.md and fails naming that file. A person avoids the failure by rewording the titles of issue #1762 and its PR, to leave the script's name out, before the next release is cut. No code is added to rewrite titles for this one name. Removing tests/unit/installer-test.sh includes removing its line in tests/test-durations.tsv, which lint-test-durations would otherwise fail.
+type: decision
+(9 earlier answers not shown)
+answer from design: holds (seen proposed, before its latest move) — it follows from the rule that nothing outside the legacy tree and the dated audits names the script, and lint-test-durations fails a listed test file that no longer exists
+answer from design: holds (seen proposed, before its latest move) — the ban on the name follows from the issue's rule that nothing outside the legacy tree and the dated audits names it, and lint-test-durations fails a listed test file that no longer exists
+answer from design: holds (seen proposed) — it excepts only the legacy tree and the dated audits, as the issue does; release_notes_generate does copy issue and PR titles into the text release.sh prepends to CHANGELOG.md, and that outside assumption is named and handled by the DSABSN-1 search, which covers the file
 
 DSTEST-1: proposed — Running the removed installer's unit test finds no such test
 type: spec
@@ -706,44 +684,24 @@ answer from test-author: holds (seen proposed) — TC-13 checks only the removed
 answer from test-author: holds (seen proposed) — it tests only the removed installer
 answer from test-author: holds (seen proposed) — the check is of the removed installer only
 
-DSCOVR-2: open — no SPEC demands that CHANGELOG.md not name `install-remote`; DSABSN-1, the only SPEC for this requirement, leaves that file out of its search, although it is neither the legacy tree nor a dated audit — ACCEPTED IF: the SPECs demand that nothing outside the legacy tree and the dated audits names `install-remote`, CHANGELOG.md included
-check: validator:uncovered
-about: RQINST-2
+DSABSN-1: proposed — A search of the repository for install-remote, leaving out the legacy tree and the dated audits, finds no match
+type: spec
+tag: code
+requirements: RQINST-2
+parts: Given: a clone of zBuild
+parts: When: someone searches the names and text of its files for install-remote, leaving out legacy-DoNotUse/ and docs/audits/
+parts: Then: the search finds no match
+(6 earlier answers not shown)
+answer from test-author: holds (seen proposed) — tested by a search that is first shown able to find a match, over the file names and text of a clone checked to be complete
+answer from design: holds (seen proposed, before its latest move) — the code from before this change names install-remote outside the legacy tree and the dated audits, so code is right; the Then is an observable search result that matches the issue's own condition
+answer from design: holds (seen proposed) — the code from before this change names install-remote in the script, its unit test and ADR-023, so code is right; the search result is observable, and it leaves out only the legacy tree and the audits, which all sit in a dated folder
+
+DSCLOG-2: confirmed — the issue says nothing outside the legacy tree and the dated audits names the script, but not whether that also binds release notes written after this change
 quote: Nothing outside the legacy tree and the dated audits names `install-remote`.
-type: own-check
-fix: design-part
-judged: 2390.3916.22496309718687.1
-
-DSCHCK-5: open — decision: it exempts CHANGELOG.md from the ban on the name, an exemption the issue does not give: the issue excepts only the legacy tree and the dated audits, and a changelog is not an audit; a later release note copying the issue's title does not widen what this change must meet, and the code from before this change already has a CHANGELOG.md that does not name it — ACCEPTED IF: the only places allowed to name `install-remote` are the legacy tree and the dated audits
-check: validator:not-asked
-about: DSDECI-5
-quote: CHANGELOG.md is left out because the release cutter
-type: own-check
-fix: design-part
-judged: 2390.2442146.318161217021791.5.2
-
-DSCHCK-6: open — Title: it commits to a search that skips the release history in CHANGELOG.md, so it demands less than the issue, which excepts only the legacy tree and the dated audits — ACCEPTED IF: the title excepts nothing beyond the legacy tree and the dated audits
-check: validator:not-asked
-about: DSABSN-1
-quote: leaving out the legacy tree, the dated audits and the release history in CHANGELOG.md
-type: own-check
-fix: design-part
-judged: 2390.2442146.318161217021791.34.2
-
-DSCHCK-7: open — When: the search leaves out CHANGELOG.md, so the Then would be met while that file names `install-remote`, against the issue's condition — ACCEPTED IF: the search covers everything outside the legacy tree and the dated audits, CHANGELOG.md included
-check: validator:not-asked
-about: DSABSN-1
-quote: leaving out legacy-DoNotUse/, docs/audits/ and CHANGELOG.md
-type: own-check
-fix: design-part
-judged: 2390.2442146.318161217021791.34.2
-
-RQINST-2: open — Nothing outside the legacy tree and the dated audits names `install-remote`.
-source: HYTEXT-1:5
-(10 earlier answers not shown)
-answer from intake: holds (seen open) — The requirement matches the issue's Done-when item word for word.
-answer from intake: holds (seen open) — the words match the Done-when item "Nothing outside the legacy tree and the dated audits names `install-remote`" (HYTEXT-1:5).
-answer from intake: holds (seen open) — the repository: `install-remote` is still named outside the legacy tree and the dated audits, in the script itself, in `tests/unit/installer-test.sh` and in ADR-023 §3.
+type: question
+fix: issue-text
+about: HYTEXT-1
+issue: HYTEXT-1
 
 
 
@@ -858,32 +816,24 @@ Record kinds and types in this run — what each is, and when to raise a finding
 Records:
 Answer each record shown in full by its id, with an answer word its group names (each word's meaning is under its kind above), giving your evidence for any answer that disputes it.
 
-### intake — requirement: what the issue asks for, in intake's words, each with the part of the issue it came from; a limit is a requirement the change must not break
-Answer each by its id: holds, or raise a finding about it
-  · RQINST-2 (requirement): Nothing outside the legacy tree and the dated audits names `install-remote`.
-
 ### design — design-part: how the change will be built, in design's words: each decision, each SPEC (a behaviour a test must show), each step build follows, the wiring, the checks it supersedes, and its title
-- DSDECI-5 (opened by design): Nothing may name the removed script outside the legacy tree, the dated audits (docs/audits/) and CHANGELOG.md, and that covers the files of this change too: no file of it, tests included, holds the name written out, so a test that searches for the name must not itself contain it. CHANGELOG.md is left out because the release cutter (scripts/release.sh, with release_notes_generate) copies closed issue and merged PR titles word for word into dated release sections, this issue's title among them: it is a dated record of what was done, like an audit. The generator is not changed to rewrite titles, as that would be a one-off that falsifies the history. Removing tests/unit/installer-test.sh includes removing its line in tests/test-durations.tsv, which lint-test-durations would otherwise fail.; type: decision; raised by you; build answered holds: the search finds no match, the acceptance test builds the name from two pieces, and the durations line is gone; design answered holds: the ban on the name follows from the issue's rule that nothing outside the legacy tree and the dated audits names it, and lint-test-durations fails a listed test file that no longer exists; lens-scope answered holds: the changed files that remain do not spell the removed script's name, and its test-duration line is gone; test-author answered holds: it matches RQINST-2, and the test never spells the name whole
-- DSABSN-1 (opened by design): A search of the repository for install-remote, leaving out the legacy tree, the dated audits and the release history in CHANGELOG.md, finds no match; type: spec; raised by you; build answered holds: a search of tracked files outside legacy-DoNotUse/ and docs/audits/ finds no match, and its assertion passes; design answered holds: the code from before this change names install-remote outside the legacy tree and the dated audits, so code is right; the Then is an observable search result that matches the issue's own condition; lens-scope answered holds: it matches the issue's "nothing outside the legacy tree and the dated audits" condition; test-author answered holds: tested by a search that is first shown able to find a match
-Done, leave as is: DSTITL-1, DSDECI-1, DSDECI-2, DSDECI-3, DSDECI-4, DSONEI-1, DSTEST-1, DSDOCS-1, DSENFC-1, DSLIST-1, DSKEEP-1, DSSTEP-1, DSSTEP-2, DSSTEP-3, DSWIRE-1, DSSUPR-1, DSSUPR-2, DSSUPR-3, DSSUPR-4, DSSUPR-5, DSSUPR-6, DSSUPR-7, DSSUPR-8, DSSUPR-9, DSSUPR-10, DSSUPR-11, DSSUPR-12, DSSUPR-13
+- DSONEI-1 (opened by design): A clone of zBuild offers one installer, install.sh; type: spec; raised by you; build answered holds: its assertion passes: install.sh is the only installer script outside the test folders; design answered holds: the code from before this change has a second installer script, so the status is code, and the Then cannot be met while it remains; lens-scope answered holds: the only other installer script is deleted; test-author answered holds: a test can show it and it fails while a second installer is present
+Done, leave as is: DSTITL-1, DSDECI-1, DSDECI-2, DSDECI-3, DSDECI-4, DSDECI-5, DSTEST-1, DSDOCS-1, DSENFC-1, DSLIST-1, DSKEEP-1, DSSTEP-1, DSSTEP-2, DSSTEP-3, DSWIRE-1, DSSUPR-1, DSSUPR-2, DSSUPR-3, DSSUPR-4, DSSUPR-5, DSSUPR-6, DSSUPR-7, DSSUPR-8, DSSUPR-9, DSSUPR-10, DSSUPR-11, DSSUPR-12, DSSUPR-13, DSABSN-1
 
 ### design — finding: what design's own checks find wrong in its design, and its questions about the issue
-- DSCOVR-2 (opened by design): no SPEC demands that CHANGELOG.md not name `install-remote`; DSABSN-1, the only SPEC for this requirement, leaves that file out of its search, although it is neither the legacy tree nor a dated audit — ACCEPTED IF: the SPECs demand that nothing outside the legacy tree and the dated audits names `install-remote`, CHANGELOG.md included — Nothing outside the legacy tree and the dated audits names `install-remote`.; type: own-check; about RQINST-2; design-part must change
-- DSCHCK-5 (opened by design): decision: it exempts CHANGELOG.md from the ban on the name, an exemption the issue does not give: the issue excepts only the legacy tree and the dated audits, and a changelog is not an audit; a later release note copying the issue's title does not widen what this change must meet, and the code from before this change already has a CHANGELOG.md that does not name it — ACCEPTED IF: the only places allowed to name `install-remote` are the legacy tree and the dated audits — CHANGELOG.md is left out because the release cutter; type: own-check; about DSDECI-5; design-part must change
-- DSCHCK-6 (opened by design): Title: it commits to a search that skips the release history in CHANGELOG.md, so it demands less than the issue, which excepts only the legacy tree and the dated audits — ACCEPTED IF: the title excepts nothing beyond the legacy tree and the dated audits — leaving out the legacy tree, the dated audits and the release history in CHANGELOG.md; type: own-check; about DSABSN-1; design-part must change
-- DSCHCK-7 (opened by design): When: the search leaves out CHANGELOG.md, so the Then would be met while that file names `install-remote`, against the issue's condition — ACCEPTED IF: the search covers everything outside the legacy tree and the dated audits, CHANGELOG.md included — leaving out legacy-DoNotUse/, docs/audits/ and CHANGELOG.md; type: own-check; about DSABSN-1; design-part must change
+- DSCLOG-2 (opened by design): the issue says nothing outside the legacy tree and the dated audits names the script, but not whether that also binds release notes written after this change — Nothing outside the legacy tree and the dated audits names `install-remote`.; type: question; about HYTEXT-1; issue-text must change
 
-### lens-correctness — finding: a problem a review lens found in the change, as that lens judges it; a suspicion it could not confirm; or a question about the issue's words
+### test-author — finding: what test-author found wrong in its own tests or in what it was asked to prove
 Answer each by its id: fixed, wrong or not-mine
-- LCCHLG-1 (opened by lens-correctness): The new repository-wide search for the removed installer's name skips only the legacy tree and `docs/audits/`, so it also reads `CHANGELOG.md`, which the release cutter writes. `release_notes_generate` in `scripts/lib/release-notes.sh` copies the title of every issue closed and every PR merged since the last tag, word for word, into that file. This issue's own title holds the removed script's name. The next release therefore puts the name into `CHANGELOG.md`, and the DSABSN-1 check in `tests/integration/one-install-path-test.sh` then fails on a normal run. The same applies to any later issue or PR whose title mentions the script, such as a follow-up to this one. No other check in the change searches the repository for the name. — ACCEPTED IF: cutting a release after this issue closes leaves the suite passing, and what "Nothing outside the legacy tree and the dated audits names `install-remote`" means for the generated changelog is settled. — tests/integration/one-install-path-test.sh | [[ "$f" == legacy-DoNotUse/* || "$f" == docs/audits/* ]] && continue; type: finding; about TATEST-1; test must change; design answered fixed: DSABSN-1 now also leaves CHANGELOG.md out of the search, and DSDECI-5 says why: release notes copy issue titles into it, so its release sections are dated history. The DSABSN-1 search in the test must leave it out too.; test-author answered not-mine: the design must settle whether the generated CHANGELOG.md may name the removed installer: DSABSN-1 leaves out only the legacy tree and docs/audits/, so the test follows that, and release notes copying this issue's title would turn it red
+- TACHCK-2 (opened by test-author): DSONEI-1 cannot be proven by a test: it says the only shell script in the clone that installs zBuild is install.sh, without saying what observable thing makes a script one that installs zBuild. The test can only match text patterns and set aside a hand-read list. Its own comment says it misses a directory or repository held in a variable set elsewhere, and a listed script that later starts installing, so a second installer of those forms would pass. — ACCEPTED IF: DSONEI-1 states a criterion a test can decide for the whole clone (for example, that scripts/install-remote.sh is gone and install.sh remains, or an exact rule for which files count as installers), so that it claims no more than that criterion shows.; type: own-check; about DSONEI-1; design-part must change
 
-### lens-tests — finding: a problem a review lens found in the change, as that lens judges it; a suspicion it could not confirm; or a question about the issue's words
+### lens-red-team — finding: a problem a review lens found in the change, as that lens judges it; a suspicion it could not confirm; or a question about the issue's words
 Answer each by its id: fixed, wrong or not-mine
-- LTADRE-1 (opened by lens-tests): The rewritten Enforced by entry for ADR-008 §2 names only tests of the Bash floor and of the required-software list. None of the tests it names checks the rest of the statement: that Node is needed only to install, that CI runs the current Node LTS, that package.json declares the minimum, that a production dependency is pinned to its minor, or that package-lock.json is committed. The entry it replaced named a test that checked none of §2, so the gap is older than this change, and the design leaves it outside this issue. — ACCEPTED IF: each part of ADR-008 §2 is checked by a test its Enforced by entry names — docs/adr/ADR-008-dependencies.md | - §2 → `tests/unit/run-tests-bash-floor-test.sh` SPEC-3; `tests/unit/required-software-test.sh` R1, R6; type: note; about BUSTEP-3; test must change; build answered not-mine: the rest of ADR-008 §2 has no test, which needs new tests that no SPEC asks for; build may not write test files, and the design puts them outside this issue; design answered wrong: no change is needed in this change. The gap is real but older than it: the removed test checked nothing in ADR-008 §2, so no enforcement is lost, and this change neither adds nor alters a statement of §2. The issue asks only that rules a removed test enforced stay enforced. It remains a note for a person.; test-author answered not-mine: no SPEC asks for tests of the rest of ADR-008 §2
+- LRCHLG-2 (opened by lens-red-team): Cutting the next release can put the removed script's name back into `CHANGELOG.md`, and nothing stops the release. The title of issue #1762 still holds the name (checked on GitHub today), and the release notes copy closed issue and merged PR titles word for word. The same applies to this change's PR title and to any later issue or PR title that holds the name. The design relies on a person rewording the titles, and on the repository search failing. That search does not run at the point that matters: `release.yml` opens the release PR with `GITHUB_TOKEN`, which does not start the test workflow normally, and can auto-merge it. The name would then already be on `main`, and the DSABSN-1 check would fail on later, unrelated changes. — ACCEPTED IF: nothing outside the legacy tree and the dated audits names the removed script, including after the next release is cut, without relying on a person remembering to reword a title. — tests/integration/one-install-path-test.sh | [[ "$f" == legacy-DoNotUse/* || "$f" == docs/audits/* ]] && continue; type: finding; about TATEST-1; test must change; test-author answered not-mine: the design must settle whether the generated CHANGELOG.md counts as naming the removed script, or how the release notes keep the name out: DSABSN-1 leaves out only the legacy tree and the dated audits, so the test may not leave out CHANGELOG.md on its own, and no SPEC asks for a change to the release notes
 
-### lens-rules — finding: a problem a review lens found in the change, as that lens judges it; a suspicion it could not confirm; or a question about the issue's words
+### lens-sre — finding: a problem a review lens found in the change, as that lens judges it; a suspicion it could not confirm; or a question about the issue's words
 Answer each by its id: fixed, wrong or not-mine
-- LUDEP-1 (opened by lens-rules): ADR-008 §2's repointed Enforced by entry covers only the bash floor, and at a different floor from the one the statement gives. §2 says "bash (5 or later)", while the named tests require 5.3 and reject 5.2. No test is named for the rest of §2: Node needed only to install, CI on the current Node LTS, the minimum declared in the package file, production dependencies avoided or pinned to a minor, and the lock file committed. The rules say "Every ADR statement has a test" and "ADRs must not contradict each other". The removed test checked none of this, so the gap and the floor mismatch were there before this change. — ACCEPTED IF: the dependencies decision states the same bash floor as the install decision, and each part of its runtimes statement has a named test — docs/adr/ADR-008-dependencies.md | - §2 → `tests/unit/run-tests-bash-floor-test.sh` SPEC-3; `tests/unit/required-software-test.sh` R1, R6; type: note; about BUSTEP-3; change must change; build answered not-mine: it holds: ADR-008 §2 says bash 5 or later while the floor is 5.3, and most of §2 has no named test; the design keeps the statement unchanged and puts those tests outside this issue, so the design must settle whether to amend §2 here; design answered wrong: no change is needed in this change. The mismatch with the 5.3 floor of ADR-023 §3 and the untested parts of §2 are real but older than it. The issue is about the second installer, and repointing the §2 entry neither creates nor widens either one. Amending §2 would be a change no requirement asks for; it remains a note for a person.
+- LERELN-1 (opened by lens-sre): The next release cut will turn the new one-install-path test red. The release notes copy closed issue titles and merged PR titles word for word into CHANGELOG.md. This issue's title, read from GitHub just now, still holds the removed script's name, and the test searches CHANGELOG.md like any other file. The release change then fails, or, if it merges without that check running, every later unrelated change and pipeline test run fails until someone edits CHANGELOG.md. The same happens with this change's PR title and with any later issue or PR title that mentions the name. The only guard is a person remembering to reword titles, and nothing at release time says so. — ACCEPTED IF: cutting a release after this issue closes leaves the test suite passing without anyone having to remember to reword a title, while nothing outside the legacy tree and the dated audits describes a second installer — tests/integration/one-install-path-test.sh | assert_eq "[#1762/DSABSN-1] no file's name or text holds the removed installer's name" \; type: finding; about TATEST-1; test must change; test-author answered not-mine: the design must settle whether the generated CHANGELOG.md counts as naming the removed script, or how the release notes keep the name out: the issue's and pull request's titles can put it there at the next release, and DSABSN-1 as written makes the test search that file
 
 
 ### intake (verdict: pass)
@@ -905,25 +855,19 @@ Summary:
 - RQINST-5: zBuild has one way to install: `install.sh`.
 - note: RQINST is not in the issue's words: "zBuild has one way to install: `install.sh`." — kept as the model wrote it
 
-### design (verdict: unusable) — your own
+### design (verdict: pass) — your own
 Outputs:
 - design_output: /home/runner/work/_temp/zbuild-state/artifacts/design-output.json
 - design_summary: /home/runner/work/_temp/zbuild-state/artifacts/design-summary.md
 
-Why your last try could not be used:
-the design fails 4 of its checks
-
-Its last good output, from an earlier attempt:
-- /home/runner/work/_temp/zbuild-state/artifacts/attempts/design/iter-2-attempt-1/design-output.json
-- /home/runner/work/_temp/zbuild-state/artifacts/attempts/design/iter-2-attempt-1/design-summary.md
-
 Your notes so far (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):
 # design notes (#1762)
 Reply written to scratch/design/design-reply.txt (changed records and answers only).
-This round: LCCHLG-1 fixed (DSABSN-1 also leaves out CHANGELOG.md, since release notes copy
-issue titles into it; DSDECI-5 says why; question DSCLOG). LTADRE-1, LUDEP-1 answered wrong
-(pre-existing ADR-008 §2 gaps, not this change's).
-Test-author needs: DSABSN-1's search in tests/integration/one-install-path-test.sh must skip CHANGELOG.md.
+State: CHANGELOG.md exemption dropped (own checks DSCOVR-2, DSCHCK-5/6/7 refused it).
+DSDECI-5 handles the release cutter copying issue/PR titles: DSABSN-1 search fails naming
+CHANGELOG.md; a person rewords titles of #1762 and its PR before next release (question DSCLOG).
+The existing test tests/integration/one-install-path-test.sh already skips only the legacy
+tree and docs/audits/, so it matches. LCCHLG-1 fixed; LTADRE-1, LUDEP-1 wrong (pre-existing).
 Left: nothing.
 
 ## What you must not do
