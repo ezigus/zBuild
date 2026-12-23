@@ -1,4 +1,5 @@
 # build notes (#1762)
-All design steps done. TEDOCS-1..3 fixed: issue tag removed from ADR-023 §1 Enforced by (ADRs may not name issues).
-docs-adr-structure, one-install-path and lint-adr-enforced-by pass. repo-tests-config-test RT10 did not reproduce (passes).
+All design steps done. ADR-023 §1 Enforced by names only the three tests the design lists (the earlier
+"(one installer)" entry was removed: the test no longer checks for a second installer, design drops that rule).
+one-install-path, docs-adr-structure and lint-adr-enforced-by pass; no file names the removed script.
 Records in scratch/build/build-reply.txt. Nothing left.
