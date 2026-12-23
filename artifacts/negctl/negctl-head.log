@@ -1,20 +1,26 @@
 unit: 1/1 passed
 passed	scripts/run-tests.sh	run
+passed	tests/integration/one-install-path-test.sh	[#1762/DSABSN-1] setup: the clone was made in full (archive status, files missing)
+passed	tests/integration/one-install-path-test.sh	[#1762/DSONEI-1] setup: an installer is known by what it does, and nothing else is counted
+passed	tests/integration/one-install-path-test.sh	[#1762/DSONEI-1] the search for installers ran
 passed	tests/integration/one-install-path-test.sh	[#1762/DSONEI-1] the only shell script that installs zBuild is install.sh
 passed	tests/integration/one-install-path-test.sh	[#1762/DSTEST-1] running tests/unit/installer-test.sh finds nothing to run (rc 127)
 passed	tests/integration/one-install-path-test.sh	[#1762/DSTEST-1] the clone holds no tests/unit/installer-test.sh
-passed	tests/integration/one-install-path-test.sh	[#1762/DSABSN-1] setup: the search finds the name in a file's name and its text, and only outside the two left out
+passed	tests/integration/one-install-path-test.sh	[#1762/DSABSN-1] setup: the search finds the name, however capitalised, in a file's name and its text, and only outside the two left out
 passed	tests/integration/one-install-path-test.sh	[#1762/DSABSN-1] setup: the clone has files to search
 passed	tests/integration/one-install-path-test.sh	[#1762/DSABSN-1] the search of the clone's files ran
 passed	tests/integration/one-install-path-test.sh	[#1762/DSABSN-1] no file's name or text holds the removed installer's name
+passed	tests/integration/one-install-path-test.sh	[#1762/DSENFC-1] setup: the copy of the clone was made in full
 passed	tests/integration/one-install-path-test.sh	[#1762/DSENFC-1] lint-adr-enforced-by exits 0 with the removed test gone: lint-adr-enforced-by: 25 live ADR(s) checked, every one enforced or baselined
+passed	tests/integration/one-install-path-test.sh	[#1762/DSLIST-1] setup: the PATH without gh was made in full
 passed	tests/integration/one-install-path-test.sh	[#1762/DSLIST-1] setup: gh and brew are not on the PATH
 passed	tests/integration/one-install-path-test.sh	[#1762/DSLIST-1] setup: the list gives gh an install command for this system
 passed	tests/integration/one-install-path-test.sh	[#1762/DSLIST-1] install.sh without gh exits 1
 passed	tests/integration/one-install-path-test.sh	[#1762/DSLIST-1] its output names gh and how to install it on this system
 passed	tests/integration/one-install-path-test.sh	[#1762/DSLIST-1] no zbuild shim is written
 passed	tests/integration/one-install-path-test.sh	[#1762/DSLIST-1] no zb shim is written
-passed	tests/integration/one-install-path-test.sh	[#1762/DSKEEP-1] install.sh exits 0: ▸ zBuild installer ⏎ ✓ required software: all found (bash 5.3.9(1)-release) ⏎ ▸ copying pipeline runtime to /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.GEoej6/tmp/one-install-path.n5Jab2/zhome-all ⏎ ✓ copied scripts/ core/ plugins/ config/ ⏎ ✓ version: unknown (unknown) installed at 2026-12-23T11:42:26Z ⏎ ✓ shim installed: /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.GEoej6/tmp/one-install-path.n5Jab2/bin-all/zbuild and /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.GEoej6/tmp/one-install-path.n5Jab2/bin-all/zb → /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.GEoej6/tmp/one-install-path.n5Jab2/zhome-all ⏎ ⚠ /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.GEoej6/tmp/one-install-path.n5Jab2/bin-all is not on your PATH ⏎ Add this to your shell rc: ⏎   export PATH="/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.GEoej6/tmp/one-install-path.n5Jab2/bin-all:$PATH" ⏎ ✓ zbuild --version works ⏎  ⏎ ▸ Installation complete. Try: zbuild --help ⏎ ▸ Upgrade later with: zbuild upgrade --from <path-to-source-clone> ⏎ ▸   or from a signed release: zbuild upgrade --tag <vA.B.C.D> (verifies before applying)
+passed	tests/integration/one-install-path-test.sh	[#1762/DSKEEP-1] setup: the PATH of every listed program was made in full
+passed	tests/integration/one-install-path-test.sh	[#1762/DSKEEP-1] install.sh exits 0: ▸ zBuild installer ⏎ ✓ required software: all found (bash 5.3.9(1)-release) ⏎ ▸ copying pipeline runtime to /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.VJMN0u/tmp/one-install-path.kdFT7L/zhome-all ⏎ ✓ copied scripts/ core/ plugins/ config/ ⏎ ✓ version: unknown (unknown) installed at 2026-12-23T12:09:41Z ⏎ ✓ shim installed: /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.VJMN0u/tmp/one-install-path.kdFT7L/bin-all/zbuild and /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.VJMN0u/tmp/one-install-path.kdFT7L/bin-all/zb → /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.VJMN0u/tmp/one-install-path.kdFT7L/zhome-all ⏎ ⚠ /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.VJMN0u/tmp/one-install-path.kdFT7L/bin-all is not on your PATH ⏎ Add this to your shell rc: ⏎   export PATH="/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-files-par.VJMN0u/tmp/one-install-path.kdFT7L/bin-all:$PATH" ⏎ ✓ zbuild --version works ⏎  ⏎ ▸ Installation complete. Try: zbuild --help ⏎ ▸ Upgrade later with: zbuild upgrade --from <path-to-source-clone> ⏎ ▸   or from a signed release: zbuild upgrade --tag <vA.B.C.D> (verifies before applying)
 passed	tests/integration/one-install-path-test.sh	[#1762/DSKEEP-1] the clone has files under scripts/ to copy
 passed	tests/integration/one-install-path-test.sh	[#1762/DSKEEP-1] every file under scripts/ is copied into ZBUILD_HOME
 passed	tests/integration/one-install-path-test.sh	[#1762/DSKEEP-1] the clone has files under core/ to copy

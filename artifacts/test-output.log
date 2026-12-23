@@ -1,5 +1,38 @@
-order (unit): 0 from cache, 622 from seed, 73 new
-unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Gqigyh/tests/unit/repo-tests-config-test.sh
+order (unit): 695 from cache, 0 from seed, 0 new
+unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.8Qam79/tests/unit/docs-adr-structure-test.sh
+
+  every ADR has one form (ADR-066 §1)
+
+  ✓ [F1] a well-formed ADR passes
+  ✓ [F2] an amendment section fails, named
+  ✓ [F3] a skipped section number fails
+  ✓ [F4] no Why fails
+  ✓ [F5] a Status other than Live or Retired fails
+  ✓ [F7] an ADR naming an issue fails
+  ✓ [F7] ...a tag on a test's label too
+  ✓ [F7] ...and in the form: as owner/repo#2780 asked
+  ✓ [F7] ...and in the form: see https://github.com/o/r/issues/12
+  ✓ [F7] ...and in the form: see https://github.com/o/r/pull/12
+  ✓ [F7] ...and in the form: fixed in issue 123
+  ✓ [F7] ...and in the form: PR 2780 did it
+  ✓ [F7] ...and in the form: (#123)
+  ✓ [F7] (guard) not an issue: `${#1}` is the first length
+  ✓ [F7] (guard) not an issue: a colour #1e90ff
+  ✓ [F7] (guard) not an issue: #### A heading
+  ✓ [F7] (guard) not an issue: an entity &#123;
+  ✓ [F8] a dated amendment note fails: B. (Amended 2026-12-18.)
+  ✓ [F8] a dated amendment note fails: B. (amended 2026-12-18, see the PR)
+  ✓ [F8] a dated amendment note fails: B. Amended: 2026-12-18.
+  ✓ [F8] a dated amendment note fails: B. Amended on 2026-12-18 for X.
+  ✗ [F6] every ADR in docs/adr has the form
+    expected: , got: "ADR-023-install-and-ci.md: names an issue ([#1762/): - §1 → `tests/integration/install-copy-flow-test.sh`; `tests/integration/zbuild-version-subcommand-test.sh`; `tests/integration/zbuild-upgrade-subcommand-test.sh`; `tests/integration/one-install-path-test.sh` [#1762/DSONEI-1] (one installer)⏎"
+
+
+  1 of 22 tests failed
+
+  ✗ [F6] every ADR in docs/adr has the form
+
+unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.8Qam79/tests/unit/repo-tests-config-test.sh
 
   repository tests — commands and result lines (ADR-078)
 
@@ -93,13 +126,13 @@ unit: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.G
 
   ✗ [RT10] a tier that gave no result is a failed line
 
-unit: 694/695 passed (7 skipped)
-order (integration): 1 from cache, 247 from seed, 26 new
+unit: 693/695 passed (7 skipped)
+order (integration): 274 from cache, 0 from seed, 0 new
 integration: 278/278 passed
-order (e2e): 0 from cache, 10 from seed, 0 new
+order (e2e): 10 from cache, 0 from seed, 0 new
 e2e: 10/10 passed
 golden: 1/1 passed
 mutation: 20/20 passed
 lint: 1/1 passed
 
-total: 1004/1005 passed (7 skipped)
+total: 1003/1005 passed (7 skipped)
