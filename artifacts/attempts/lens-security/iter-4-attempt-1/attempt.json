@@ -1,0 +1,15 @@
+{
+  "stage": "lens-security",
+  "cycle_iter": 4,
+  "attempt": 1,
+  "rc": "0",
+  "generated_at": "2026-12-23T13:38:06Z",
+  "files": 2,
+  "outputs": {
+    "lens-security-output.json": "changed",
+    "lens-security-summary.md": "changed",
+    "__notes__": "absent",
+    "__cutoff__": "absent"
+  },
+  "progress": true
+}

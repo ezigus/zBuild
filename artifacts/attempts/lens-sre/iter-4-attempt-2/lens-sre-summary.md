@@ -1,0 +1,5 @@
+## lens-sre — fail
+
+- the sre lens found a low or medium or high or critical problem the change introduced, or raised a suspicion
+
+- LERELN-1 finding, medium: The next release cut will turn the new one-install-path test red. The release notes copy closed issue titles and merged PR titles word for word into CHANGELOG.md. This issue's title, read from GitHub just now, still holds the removed script's name, and the test searches CHANGELOG.md like any other file. The release change then fails, or, if it merges without that check running, every later unrelated change and pipeline test run fails until someone edits CHANGELOG.md. The same happens with this change's PR title and with any later issue or PR title that mentions the name. The only guard is a person remembering to reword titles, and nothing at release time says so. — ACCEPTED IF: cutting a release after this issue closes leaves the test suite passing without anyone having to remember to reword a title, while nothing outside the legacy tree and the dated audits describes a second installer
