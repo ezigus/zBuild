@@ -102,8 +102,10 @@ assert_contains "[TB2] the repository's own private paths, from its list" "$P" "
 
 # ── TB3 ──────────────────────────────────────────────────────────────────────
 print_test_section "TB3: each step lists the SPECs it serves"
-assert_contains "[TB3] the step lists a SPEC it serves" "$P" "serves: - DSPRNT-1: the tool prints its name When: the tool runs Then: it prints its name"
-assert_contains "[TB3] ...and a [done] one, marked" "$P" "- DSEXIT-1: [done] the tool exits 0"
+assert_contains "[TB3] the step lists a SPEC it serves, by id" "$P" "serves: DSPRNT-1"
+_n3="$(grep -o 'the tool prints its name' <<< "$P" | wc -l | tr -d ' ')"
+assert_eq "[TB3] ...its words once in the prompt, under the requirements" "1" "$_n3"
+assert_contains "[TB3] ...and a [done] one, marked, with its words: no requirement shows them" "$P" "DSEXIT-1: [done] the tool exits 0"
 
 # ── TB4 ──────────────────────────────────────────────────────────────────────
 print_test_section "TB4: a wrong step goes to design"

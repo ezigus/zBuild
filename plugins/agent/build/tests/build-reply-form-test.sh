@@ -89,7 +89,8 @@ _take() {   # <reply> [re-ask reply] — the call already ran and wrote <reply>;
 _build_steps_load "$D"
 _l=""; _build_steps_list_v _l
 assert_contains "[BR1] each design step by its id, with its areas" "$_l" $'DSSTEP-1: read --flag in the argument loop\n   areas: scripts/zbuild\n'
-assert_contains "[BR1] ...and the SPECs it serves" "$_l" $'   serves:\n     - DSFLAG-1: the flag is read'
+assert_contains "[BR1] ...and the SPECs it serves, by id: their words are under the requirements" "$_l" $'   serves: DSFLAG-1\n'
+[[ "$_l" == *"the flag is read"* ]] && assert_fail "[BR1] ...not repeated under the step" "$_l" || assert_pass "[BR1] ...not repeated under the step"
 
 # ── BR2 / BR3 ────────────────────────────────────────────────────────────────
 _r="$(_take 'ANSWER TAFAIL-1: done — fixed it' $'BUSTEP: done — read the flag\nstep: DSSTEP-1\nquote: scripts/zbuild | flag="$1"\n\nTAFAIL-1: fixed — the flag is kept now\nquote: scripts/zbuild | flag="$1"')"
