@@ -1,7 +1,7 @@
-## build_test_cycle — round 1
+## build_test_cycle — round 2
 
-- design: skipped — nothing waits on it
-- test-author: skipped — nothing waits on it
-- build: fail — design_steps_handed_on
+- design: fail — the design fails 3 of its checks
+- test-author: missing
+- build: missing
 - test: missing
 - issue-acceptance: missing
