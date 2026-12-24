@@ -122,17 +122,28 @@ _ZBD_JQ='def one: gsub("[\u0000-\u001f\u007f]"; " ");
         # A part: its label with the marks around it set aside (**When:** is When:).
         def parts: [(. // [])[] | tostring | one | gsub("^\\s*[-*•]\\s+"; "") | sub("^[*_`]*(?<l>[A-Za-z]+)[*_`]*:[*_`]*\\s*"; "\(.l): ")] | join("\u001e");
         def ids: [(. // [])[] | tostring | one | bare | sub("[.,;:]+$"; "") | bare | select(. != "")] | join(" ");
+        # Each SPEC a step serves, wherever it stands in an item: by its id, or
+        # by its code (a DS code) when it was made in the same reply and
+        # had no number yet (#2828). A code is the one SPEC that has it; none or
+        # two are kept as written, for the check to name. A code with a dash
+        # after it is a malformed id, never read as its code.
+        def served($specs): [(. // [])[] | strings
+            | scan("(?<![A-Za-z0-9-])(?:[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+|DS[A-Z][A-Z0-9]{2,3})(?![A-Za-z0-9-])")
+            | if test("-") then . else . as $c | [$specs[] | select(startswith($c + "-"))] as $m
+                | if ($m | length) == 1 then $m[0] else $c end end]
+            | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
         ([.records[]? | objects | {key: .id, value: .}] | from_entries) as $by
         | [.records[]? | objects | select(.kind == "design-part")] as $d
+        | [$d[] | select(.state == "proposed" and .fields.type == "spec") | .id] as $specs
         | ($d[] | select(.state == "proposed") | .fields as $f
             | if $f.type == "spec" then
                 ["S", .id, ($f.tag // "" | one), words, ($f.requirements | ids), ($f.parts | parts)],
                 (if ($f.evidence // "") != "" then ["V", .id, ($f.evidence | one)] else empty end)
               elif $f.type == "wiring" then ["W", ($f.files | bares("\u001e"))]
               # A served id is its id alone (#2579 SV6): a [tag] or words beside it set aside, each once.
-              elif $f.type == "step" then ["P", .id, words, ($f.areas | list(", ")),
-                  ([($f.serves // [])[] | strings | scan("[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+")] | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end) | join(" ")),
-                  ([rec_lastmove] + [($f.serves // [])[] | $by[.] | select(. != null) | rec_lastmove] | join("+")),
+              elif $f.type == "step" then ($f.serves | served($specs)) as $sv | ["P", .id, words, ($f.areas | list(", ")),
+                  ($sv | join(" ")),
+                  ([rec_lastmove] + [$sv[] | $by[.] | select(. != null) | rec_lastmove] | join("+")),
                   # Its words before its latest change, when that change gave new words.
                   (. as $r | ((.history // []) | length - 1) as $i
                     | (([$r.history[0:([$i, 0] | max)][]? | .text // empty] | last) // $r.text) as $before

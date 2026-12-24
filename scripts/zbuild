@@ -161,24 +161,21 @@ fi
 cmd="${1:-help}"
 case "$cmd" in
     --version|version)
-        # ADR-023: prefer $ZBUILD_HOME/version (written by install.sh) so the
-        # printed metadata reflects the *installed* tree, not whatever the
-        # source clone's HEAD is right now.
+        # ADR-023 §1: the record of the engine that runs, in its own root,
+        # whatever ZBUILD_HOME holds (#2828).
         echo "zbuild ${VERSION}"
-        _zhome="${ZBUILD_HOME:-$HOME/.local/share/zbuild}"
-        if [[ -f "$_zhome/version" ]]; then
-            # shellcheck disable=SC1090
+        _repo_root="${SCRIPT_DIR%/*}" _zrec=""
+        if zb_engine_record_v _zrec "$_repo_root"; then
             while IFS='=' read -r k v; do
                 [[ -z "$k" ]] && continue
                 printf '  %s: %s\n' "$k" "$v"
-            done < "$_zhome/version"
+            done <<< "$_zrec"
         else
-            # Fallback: legacy install / source-clone invocation. Try git.
-            _repo_root="$(cd "$SCRIPT_DIR/.." && pwd)"
+            # Not installed by install.sh (a checkout): its commit.
             if _sha=$(git -C "$_repo_root" rev-parse HEAD 2>/dev/null); then
                 _br=$(git -C "$_repo_root" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)
                 printf '  sha: %s\n  branch: %s\n  source: %s\n' "$_sha" "$_br" "$_repo_root"
-                echo "  (no \$ZBUILD_HOME/version — reporting source clone HEAD)"
+                echo "  (not installed by install.sh — reporting its checkout's commit)"
             else
                 echo "  installed version unknown — please re-run install.sh"
             fi

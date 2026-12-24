@@ -111,7 +111,7 @@ One record of type step for each piece of work, in the order the work follows th
 ${_px}STEP: proposed — <what to do, in one sentence>
 type: step
 areas: <the one file it changes, by its path from the repository root>
-serves: <the ids of the SPECs it does part of>
+serves: <the SPECs it does part of: one already in your design by its id (DSLOOP-1); one you make in this reply by its code (DSLOOP), since its number is added after>
 
 A step says where and how; it points to the SPECs it serves and does not
 restate what they require. An area is one file's path from the repository
