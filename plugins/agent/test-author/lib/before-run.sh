@@ -68,6 +68,7 @@ _ta_branch_files_v() {
     local -n _tbf="$1"; local _f
     _tbf=()
     if [[ "${_TA_BRANCH_LINES_REPO:-}" == "$2" ]]; then
+        # shellcheck disable=SC2004  # an associative array: the key keeps its $
         for _f in "${!_TA_BRANCH_LINES[@]}"; do _tbf[$_f]="${_TA_BRANCH_LINES[$_f]}"; done
     else
         zb_test_folder_branch_lines_v _tbf "$2"

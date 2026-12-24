@@ -71,6 +71,8 @@
 #             a finding for test-author, naming the file, line and rule, never
 #             the value; the same line marked secret-scan:allow is none
 # B27 [change] a helper the branch renamed, unchanged, is beside the test too
+# B28 [guard]  a secret-like line main already has, in a test file the branch
+#             edits elsewhere, is other work's: no finding
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -145,7 +147,10 @@ _run() {
     zb_fixture_repo_tests "$R"   # its test commands (ADR-078 §5), on main
     [[ -z "${RENAMED:-}" ]] || { printf 'helper_ok() { return 0; }\n' > "$R/tests/old-helper.sh"
         ( cd "$R" && git add -A && git commit -q -m helper ) >/dev/null 2>&1; }
+    [[ -z "${MAINSECRET:-}" ]] || { _body secret "$T2" > "$R/tests/c-test.sh"
+        ( cd "$R" && git add -A && git commit -q -m old ) >/dev/null 2>&1; }
     git -C "$R" checkout -q -b work
+    [[ -z "${MAINSECRET:-}" ]] || printf '# edited\n' >> "$R/tests/c-test.sh"
     [[ -z "${RENAMED:-}" ]] || git -C "$R" mv tests/old-helper.sh tests/helper.sh
     _body passes "$T2" > "$R/tests/b-test.sh"
     [[ -z "${HELPER:-}" ]] || printf 'helper_ok() { return 0; }\n' > "$R/tests/helper.sh"
@@ -318,6 +323,8 @@ assert_contains "[B25] a secret-like value test-author added is its finding: fil
 assert_contains "[B25] ...saying how a deliberate fake is marked" "$FINDINGS" "secret-scan:allow"
 assert_eq "[B25] ...never the value" "0" "$(grep -c 'fakevalue0001xyz' <<< "$FINDINGS" || true)"
 assert_eq "[B25] ...and the try is unusable, for the next try to fix" "unusable" "$OUTCOME"
+WRITE=(passes); MAINSECRET=1 _run
+assert_eq "[B28] a secret-like line main already has is other work's: no finding" "pass|" "$OUTCOME|$FINDINGS"
 WRITE=(secretok); _run
 assert_eq "[B25] the same line marked secret-scan:allow is no finding" "pass|" "$OUTCOME|$FINDINGS"
 unset DESIGN_REPLY
