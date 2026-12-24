@@ -24,20 +24,8 @@ _ZBUILD_BUILD_SECRETS_LOADED=1
 _ss_scan_content() { zbuild_scan_secret_content "$@"; }
 
 # ─── _ss_path_is_env ──────────────────────────────────────────────────────────
-# True (rc=0) when the path is a real .env secrets file. Example/template
-# variants (.env.example/.sample/.template/.dist) are excluded — they are the
-# documented, secret-free counterparts.
-# The names are one list, read by the scan and by build's prompt (ADR-069 §5).
-_SS_ENV_NAMES=(.env '.env.*' '*.env')
-_SS_ENV_OK=(.env.example .env.sample .env.template .env.dist '.env.*.example')
-_ss_path_is_env() {
-    local base="${1##*/}" p
-    # shellcheck disable=SC2053  # each name is a glob
-    for p in "${_SS_ENV_OK[@]}"; do [[ "$base" == $p ]] && return 1; done
-    # shellcheck disable=SC2053
-    for p in "${_SS_ENV_NAMES[@]}"; do [[ "$base" == $p ]] && return 0; done
-    return 1
-}
+# True (rc=0) when the path is a real .env secrets file (secret-patterns.sh).
+_ss_path_is_env() { zbuild_secret_path_is_env "$@"; }
 
 # ─── _ss_path_allowlisted ─────────────────────────────────────────────────────
 # True when the diff path matches a glob in ZBUILD_SECRET_SCAN_ALLOWLIST_FILE

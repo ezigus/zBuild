@@ -94,6 +94,21 @@ zbuild_secret_candidate_files() {
     return 0
 }
 
+# ─── zbuild_secret_path_is_env <path> ─────────────────────────────────────────
+# True when the path names a real .env secrets file; the example and template
+# variants are the documented, secret-free counterparts. One list, read by the
+# scans and by build's prompt (ADR-069 §4, §5).
+_SS_ENV_NAMES=(.env '.env.*' '*.env')
+_SS_ENV_OK=(.env.example .env.sample .env.template .env.dist '.env.*.example')
+zbuild_secret_path_is_env() {
+    local base="${1##*/}" p
+    # shellcheck disable=SC2053  # each name is a glob
+    for p in "${_SS_ENV_OK[@]}"; do [[ "$base" == $p ]] && return 1; done
+    # shellcheck disable=SC2053
+    for p in "${_SS_ENV_NAMES[@]}"; do [[ "$base" == $p ]] && return 0; done
+    return 1
+}
+
 # ─── zbuild_secret_line_allowlisted <line> ───────────────────────────────────
 # The inline opt-out both the secret-scan gate and persist honour (the common
 # detect-secrets idiom), so a deliberate fixture is allowed in one place.

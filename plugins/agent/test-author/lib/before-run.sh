@@ -128,9 +128,9 @@ _ta_before_run() {
     local -a ran=() _mk=()
     # Every file the branch added or changed in the test folders goes too: a
     # test sources helpers this try left as they were (#2830).
-    local -A _bcp=() _cpd=()
-    _ta_branch_files_v _bcp "$repo"
-    for tf in "${changed[@]}" "${!_bcp[@]}"; do
+    local -a _bcp=(); local -A _cpd=()
+    zb_test_folder_branch_files_v _bcp "$repo"
+    for tf in "${changed[@]}" ${_bcp[@]+"${_bcp[@]}"}; do
         [[ -z "${_cpd[$tf]:-}" && "$tf" != /* && "/$tf/" != *"/../"* && -f "$repo/$tf" ]] || continue
         { [[ "$tf" != */* ]] || mkdir -p "$wt/${tf%/*}"; } && cp "$repo/$tf" "$wt/$tf" 2>/dev/null && _cpd[$tf]=1
     done
@@ -274,6 +274,9 @@ _ta_secrets() {
     [[ ${#_tsl[@]} -gt 0 ]] && mapfile -t order < <(printf '%s\n' "${!_tsl[@]}" | LC_ALL=C sort)
     for tf in ${order[@]+"${order[@]}"}; do
         [[ -f "$repo/$tf" ]] || continue
+        if zbuild_secret_path_is_env "$tf"; then
+            _TA_SECRET_FINDINGS+=("$tf is a .env secrets file — a test writes such a file at run time, in a temp folder of its own"); continue
+        fi
         while IFS=: read -r n line; do
             [[ " ${_tsl[$tf]} " == *" all "* || " ${_tsl[$tf]} " == *" $n "* ]] || continue
             zbuild_secret_line_allowlisted "$line" && continue

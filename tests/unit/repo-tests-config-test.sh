@@ -216,7 +216,7 @@ assert_contains "[RT7] [#1613/SPEC-5] a file that times out is a failed line tha
 # never reads as a pass for want of the tier that died (#1662). It holds in the
 # test stage too, which runs the suite with ZBUILD_TIER_CONCURRENCY=0
 # (plugins/tool/test/lib/suite.sh): #1602 run 51497239104 failed RT10 there.
-export ZBUILD_TIER_CONCURRENCY=0
+_rt10_tc="${ZBUILD_TIER_CONCURRENCY-unset}"; export ZBUILD_TIER_CONCURRENCY=0
 R10="$TEST_TEMP_DIR/r10"; mkdir -p "$R10/tt/unit" "$R10/tt/integration" "$R10/.zbuild" "$TEST_TEMP_DIR/no-mutants10"
 cp "$REPO_ROOT/.zbuild/config.yaml" "$R10/.zbuild/"; ln -s "$REPO_ROOT/scripts" "$R10/scripts"; ln -s "$REPO_ROOT/tests" "$R10/tests"
 printf '%s\nassert_pass "ok"\nprint_test_results\n' "$_head" > "$R10/tt/unit/ok-test.sh"
@@ -227,7 +227,7 @@ printf '%s\nassert_fail "bad" "x"\nprint_test_results\n' "$_head" > "$R10/tt/int
     _ZBUILD_TEST_ABORT_TIER=integration bash scripts/run-tests.sh --tier all > /dev/null 2>&1) || true
 zb_repo_tests_load "$R10"; zb_repo_tests_results "$R10" "$TEST_TEMP_DIR/r10.out" || true
 assert_contains "[RT10] a tier that gave no result is a failed line" "$(cat "$TEST_TEMP_DIR/r10.out")" $'failed\tscripts/run-tests.sh\ttier integration\t'
-unset ZBUILD_TIER_CONCURRENCY
+if [[ "$_rt10_tc" == unset ]]; then unset ZBUILD_TIER_CONCURRENCY; else export ZBUILD_TIER_CONCURRENCY="$_rt10_tc"; fi
 (cd "$R10" && ZBUILD_TESTS_DIR="$R10/tt" bash scripts/run-tests.sh --tier integration > /dev/null 2>&1) || true
 zb_repo_tests_results "$R10" "$TEST_TEMP_DIR/r10b.out" || true
 assert_contains "[RT10] a tier run alone that ends with a failing file: the file fails" "$(cat "$TEST_TEMP_DIR/r10b.out")" $'failed\ttt/integration/bad-test.sh'
