@@ -26,82 +26,12 @@ _ss_scan_content() { local r; zbuild_secret_rule_v r "$1" || return 1; printf '%
 # True (rc=0) when the path is a real .env secrets file (secret-patterns.sh).
 _ss_path_is_env() { zbuild_secret_path_is_env "$@"; }
 
-# ─── _ss_path_allowlisted ─────────────────────────────────────────────────────
-# True when the diff path matches a glob in ZBUILD_SECRET_SCAN_ALLOWLIST_FILE
-# (one pattern per line; '#' comments and blank lines ignored). The allowlist is
-# the documented escape hatch for obvious test fixtures / example creds.
-_ss_path_allowlisted() {
-    local p="$1"
-    local f="${ZBUILD_SECRET_SCAN_ALLOWLIST_FILE:-}"
-    [[ -z "$f" || ! -f "$f" ]] && return 1
-    local pat
-    while IFS= read -r pat || [[ -n "$pat" ]]; do
-        pat="${pat%$'\r'}"
-        [[ -z "$pat" || "$pat" == \#* ]] && continue
-        # Glob match (unquoted RHS) against the diff path.
-        # shellcheck disable=SC2053
-        [[ "$p" == $pat ]] && return 0
-    done < "$f"
-    return 1
-}
-
-# ─── _ss_line_pragma_allowlisted ──────────────────────────────────────────────
-# True when the offending line carries an inline allowlist pragma. One
-# definition, shared with persist's push gate (secret-patterns.sh).
-_ss_line_pragma_allowlisted() {
-    zbuild_secret_line_allowlisted "$1"
-}
-
-# The test-folder globs _ss_scan_diff leaves out, and the files it keeps all the same.
-_SS_SKIP_GLOBS=()
-declare -gA _SS_MINE=()
-
-# ─── _ss_scan_diff ────────────────────────────────────────────────────────────
-# Reads a unified diff on stdin and prints one `file<TAB>line<TAB>rule` record
-# per finding. Tracks the new-file line number from @@ hunk headers; checks each
-# added (+) line against _ss_scan_content and each new file path against
-# _ss_path_is_env. Allowlisted paths / pragma'd lines are skipped.
-_ss_scan_diff() {
-    local line current_file="" new_lineno=0 hunk content rule
-    while IFS= read -r line; do
-        case "$line" in
-            "+++ "*)
-                current_file="${line#+++ }"
-                current_file="${current_file#b/}"
-                [[ "$current_file" == "/dev/null" ]] && { current_file=""; continue; }
-                # A test-folder file left to test-author's check is not read (_SS_SKIP_GLOBS).
-                if (( ${#_SS_SKIP_GLOBS[@]} )) && [[ -z "${_SS_MINE[$current_file]:-}" ]] \
-                    && _zb_test_globs_match "$current_file" "${_SS_SKIP_GLOBS[@]}"; then current_file=""; continue; fi
-                if _ss_path_is_env "$current_file" && ! _ss_path_allowlisted "$current_file"; then
-                    printf '%s\t0\tenv_file\n' "$current_file"
-                fi
-                continue
-                ;;
-            "--- "*) continue ;;
-            "@@ "*)
-                # @@ -a,b +c,d @@ → start counting new-file lines at c.
-                hunk="${line#@@ -}"
-                hunk="${hunk#*+}"
-                new_lineno="${hunk%%,*}"
-                new_lineno="${new_lineno%% *}"
-                [[ "$new_lineno" =~ ^[0-9]+$ ]] || new_lineno=0
-                continue
-                ;;
-            "+"*)
-                content="${line:1}"
-                if [[ -n "$current_file" ]] && ! _ss_path_allowlisted "$current_file" \
-                    && ! _ss_line_pragma_allowlisted "$content"; then
-                    if zbuild_secret_rule_v rule "$content"; then
-                        printf '%s\t%s\t%s\n' "$current_file" "$new_lineno" "$rule"
-                    fi
-                fi
-                new_lineno=$((new_lineno + 1))
-                ;;
-            " "*) new_lineno=$((new_lineno + 1)) ;;
-            *) : ;; # removed (-) lines and metadata advance nothing
-        esac
-    done
-}
+# ─── _ss_path_allowlisted, _ss_line_pragma_allowlisted, _ss_scan_diff ────────
+# The plugin-local names for the shared scan (secret-patterns.sh), which
+# test-author's check runs too.
+_ss_path_allowlisted() { zbuild_secret_path_allowlisted "$@"; }
+_ss_line_pragma_allowlisted() { zbuild_secret_line_allowlisted "$1"; }
+_ss_scan_diff() { zbuild_secret_scan_diff; }
 
 # _build_secret_check <repo_root>
 # Sets _BUILD_SECRET_FINDINGS (one plain sentence per secret: where, which rule,
@@ -112,6 +42,7 @@ _ss_scan_diff() {
 # empty diff git produced is. The base is the merge-base with the trunk, else the
 # commit the run started from; from the merge-base, files in the test folders are
 # left out. rc 0.
+# shellcheck disable=SC2034  # the ZB_SECRET_* settings are read by zbuild_secret_scan_diff
 _build_secret_check() {
     local repo_root="$1" base diff_text findings f l r
     _BUILD_SECRET_FINDINGS=(); _BUILD_SECRET_LOCATIONS=(); _BUILD_SECRET_OUTCOME=""; _BUILD_SECRET_WHY=""
@@ -133,7 +64,7 @@ _build_secret_check() {
     # Plain text whatever the repository or the host asks: no colour, no
     # external or converted diff, and binary files shown as text (a .env with a
     # NUL byte, a file marked -diff). Bash drops a NUL byte, with a warning.
-    local -a dcmd=(git -C "$repo_root" -c color.ui=never diff --no-color --no-ext-diff --no-textconv --no-renames -a "$base..HEAD")
+    local -a dcmd=(git -C "$repo_root" -c color.ui=never -c core.quotePath=false diff --no-color --no-ext-diff --no-textconv --no-renames -a "$base..HEAD")
     if ! { diff_text="$("${dcmd[@]}" 2>/dev/null)"; } 2>/dev/null; then
         _BUILD_SECRET_OUTCOME=broken
         _BUILD_SECRET_WHY="git diff $base..HEAD failed: $("${dcmd[@]}" 2>&1 >/dev/null | tr '\n' ' ')"
@@ -144,16 +75,16 @@ _build_secret_check() {
     # may not change it (its change there is put back) (ADR-069 §4, §5). One
     # build itself committed this round stays its own: the put-back reads only
     # what is not committed.
-    local p g=""; _SS_SKIP_GLOBS=(); _SS_MINE=()
-    if [[ -n "$own" ]] && declare -F _zb_test_globs_match >/dev/null 2>&1; then
-        zb_test_path_globs_v g "$repo_root"; read -ra _SS_SKIP_GLOBS <<< "$g"
+    local p g=""; ZB_SECRET_SKIP_GLOBS=(); ZB_SECRET_KEEP=()
+    if [[ -n "$own" ]] && declare -F zb_test_path_globs_v >/dev/null 2>&1; then
+        zb_test_path_globs_v g "$repo_root"; read -ra ZB_SECRET_SKIP_GLOBS <<< "$g"
         if [[ -n "${_BUILD_ROUND_BASE:-}" ]]; then
-            while IFS= read -r -d '' p; do _SS_MINE[$p]=1; done \
-                < <(git -C "$repo_root" diff --name-only -z --no-renames "$_BUILD_ROUND_BASE" HEAD 2>/dev/null)
+            while IFS= read -r -d '' p; do ZB_SECRET_KEEP[$p]=1; done \
+                < <(git -C "$repo_root" -c core.quotePath=false diff --name-only -z --no-renames "$_BUILD_ROUND_BASE" HEAD 2>/dev/null)
         fi
     fi
     findings="$(printf '%s\n' "$diff_text" | _ss_scan_diff)"
-    _SS_SKIP_GLOBS=(); _SS_MINE=()
+    ZB_SECRET_SKIP_GLOBS=(); ZB_SECRET_KEEP=()
     while IFS=$'\t' read -r f l r; do
         [[ -n "$f" ]] || continue
         _BUILD_SECRET_LOCATIONS+=("$f"$'\t'"$l"$'\t'"$r")

@@ -83,6 +83,18 @@ OUT26="$(run_scan "$REPO26")"
 assert_eq "C26: a secret in a test-folder file is not build's finding; one outside is" \
     "creds.sh" "$(jq -r '[.data.locations[].file] | join(" ")' <<< "$OUT26")"
 
+# A test-folder file whose name git quotes is still in the test folders.
+REPO29="$(setup_git_temp_repo ss-repo29)"
+(
+    cd "$REPO29"
+    "$GIT" checkout -q -b feature
+    mkdir -p tests
+    printf 'api_key = "%s"\n' "$CRED_VAL" > "tests/caf$(printf '\303\251')-test.sh"
+    "$GIT" add -A; "$GIT" commit -q -m "feat: tests"
+)
+OUT29="$(run_scan "$REPO29")"
+assert_json_key "C29: a test-folder file whose name git quotes is left out too" "$OUT29" '.outcome' "pass"
+
 # The file of the scan's first finding, or nothing.
 _first_file() { local l="${_BUILD_SECRET_LOCATIONS[0]:-}"; printf '%s' "${l%%$'\t'*}"; }
 # A test-folder file build itself committed this round (its put-back reads only

@@ -77,6 +77,12 @@
 #             edits elsewhere, is other work's: no finding
 # B29 [change] a test-folder file git calls binary (a NUL byte) is read as text:
 #             its secret-like line is a finding
+# B30 [guard]  a test file the branch only took lines out of keeps main's lines
+#             main's: no finding
+# B31 [change] a test file in UTF-16 is read as build's scan read it: its
+#             secret-like line is a finding
+# B32 [change] a byte that is not UTF-8 on the line hides nothing, whatever the
+#             locale
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -151,13 +157,18 @@ _run() {
     zb_fixture_repo_tests "$R"   # its test commands (ADR-078 §5), on main
     [[ -z "${RENAMED:-}" ]] || { printf 'helper_ok() { return 0; }\n' > "$R/tests/old-helper.sh"
         ( cd "$R" && git add -A && git commit -q -m helper ) >/dev/null 2>&1; }
-    [[ -z "${MAINSECRET:-}" ]] || { _body secret "$T2" > "$R/tests/c-test.sh"
+    [[ -z "${MAINSECRET:-}${MAINDEL:-}" ]] || { { _body secret "$T2"; printf '# old\n'; } > "$R/tests/c-test.sh"
         ( cd "$R" && git add -A && git commit -q -m old ) >/dev/null 2>&1; }
     git -C "$R" checkout -q -b work
     [[ -z "${RENAMED:-}" ]] || git -C "$R" mv tests/old-helper.sh tests/helper.sh
     [[ -z "${MAINSECRET:-}" ]] || printf '# edited\n' >> "$R/tests/c-test.sh"
+    [[ -z "${MAINDEL:-}" ]] || _body secret "$T2" > "$R/tests/c-test.sh"
     [[ -z "${NULFILE:-}" ]] || { local _k="WF_TOK" _v="fakeval"; _k+="EN"; _v+="ue0001xyz"
         printf 'x\0y\n%s="%s"\n' "$_k" "$_v" > "$R/tests/nul.dat"; }
+    [[ -z "${WIDEFILE:-}" ]] || { local _k="WF_TOK" _v="fakeval"; _k+="EN"; _v+="ue0001xyz"
+        printf '%s="%s"\n' "$_k" "$_v" | iconv -f UTF-8 -t UTF-16LE > "$R/tests/wide.dat"; }
+    [[ -z "${LATINFILE:-}" ]] || { local _k="WF_TOK" _v="fakeval"; _k+="EN"; _v+="ue0001xyz"
+        printf 'x\n%s=%s \273\n' "$_k" "$_v" > "$R/tests/latin.dat"; }
     [[ -z "${ENVFILE:-}" ]] || { mkdir -p "$R/tests/fixtures"; printf 'A=1\n' > "$R/tests/fixtures/.env"; }
     _body passes "$T2" > "$R/tests/b-test.sh"
     [[ -z "${HELPER:-}" ]] || printf 'helper_ok() { return 0; }\n' > "$R/tests/helper.sh"
@@ -336,6 +347,14 @@ assert_contains "[B26] a .env file the branch added to the test folders is test-
 WRITE=(passes); NULFILE=1 _run
 assert_contains "[B29] a file with a NUL byte is read as text: its secret-like line is a finding" "$FINDINGS" \
     "tests/nul.dat line 2 holds a secret-like value (credential_assignment)"
+WRITE=(passes); WIDEFILE=1 _run
+assert_contains "[B31] a UTF-16 file is read as build's scan read it: its secret-like line is a finding" "$FINDINGS" \
+    "tests/wide.dat line 1 holds a secret-like value (credential_assignment)"
+WRITE=(passes); LATINFILE=1 LC_ALL=C.UTF-8 _run
+assert_contains "[B32] a byte that is not UTF-8 on the line hides nothing, whatever the locale" "$FINDINGS" \
+    "tests/latin.dat line 2 holds a secret-like value (credential_assignment)"
+WRITE=(passes); MAINDEL=1 _run
+assert_eq "[B30] a file the branch only took a line out of keeps main's lines main's: no finding" "pass|" "$OUTCOME|$FINDINGS"
 WRITE=(passes); MAINSECRET=1 _run
 assert_eq "[B28] a secret-like line main already has is other work's: no finding" "pass|" "$OUTCOME|$FINDINGS"
 WRITE=(sources); RENAMED=1 _run

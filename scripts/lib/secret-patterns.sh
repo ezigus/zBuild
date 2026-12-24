@@ -61,6 +61,9 @@ zbuild_mask_secrets_v() {
 # (ADR-065). The patterns are the scan's; only the credential one ignores case.
 zbuild_secret_rule_v() {
     local -n _zsr="$1"; local _zsr_l="$2" _zsr_nc=0
+    # Bytes, not characters: a byte that is not UTF-8 hides no match (the
+    # patterns are ASCII), as grep reads it.
+    local LC_ALL=C
     _zsr=""
     if [[ "$_zsr_l" =~ $_ZB_SECRET_GH_RE ]]; then _zsr=github_token
     elif [[ "$_zsr_l" =~ $_ZB_SECRET_AWS_RE ]]; then _zsr=aws_access_key_id
@@ -147,4 +150,67 @@ zbuild_secret_matching_lines() {
         zbuild_scan_secret_content "$line" >/dev/null && printf '%s\n' "$line"
     done <<< "${1-}"
     return 0
+}
+
+# ─── zbuild_secret_path_allowlisted <path> ───────────────────────────────────
+# True when the path matches a glob in ZBUILD_SECRET_SCAN_ALLOWLIST_FILE (one
+# a line; '#' comments and blank lines ignored): the escape hatch for fixtures.
+zbuild_secret_path_allowlisted() {
+    local p="$1" f="${ZBUILD_SECRET_SCAN_ALLOWLIST_FILE:-}" pat
+    [[ -n "$f" && -f "$f" ]] || return 1
+    while IFS= read -r pat || [[ -n "$pat" ]]; do
+        [[ -z "$pat" || "$pat" == \#* ]] && continue
+        # shellcheck disable=SC2053  # the glob is meant to match
+        [[ "$p" == $pat ]] && return 0
+    done < "$f"
+    return 1
+}
+
+# ─── zbuild_secret_scan_diff ─────────────────────────────────────────────────
+# Reads a unified diff on stdin (from git diff -a --no-renames, quotePath off)
+# and prints one `file<TAB>line<TAB>rule` record per finding: each added line
+# against the patterns, each new file's name against the .env rule. A "+++" or
+# "---" line is a file's header only between its "diff --git" line and its
+# first hunk. ZB_SECRET_SKIP_GLOBS leaves out the files they match, save those
+# keyed in ZB_SECRET_KEEP; ZB_SECRET_ONLY_GLOBS reads only the files they match.
+ZB_SECRET_SKIP_GLOBS=(); ZB_SECRET_ONLY_GLOBS=()
+declare -gA ZB_SECRET_KEEP=()
+_zb_secret_glob() {
+    local _p="$1" _g; shift
+    # shellcheck disable=SC2053  # each is a glob
+    for _g in "$@"; do [[ "$_p" == $_g ]] && return 0; done
+    return 1
+}
+zbuild_secret_scan_diff() {
+    local line f="" n=0 hunk rule hd=0
+    while IFS= read -r line; do
+        if (( hd )); then
+            case "$line" in
+                "+++ "*)
+                    f="${line#+++ }"; f="${f%$'\t'}"; f="${f#b/}"
+                    [[ "$f" == /dev/null ]] && { f=""; continue; }
+                    if { (( ${#ZB_SECRET_ONLY_GLOBS[@]} )) && ! _zb_secret_glob "$f" "${ZB_SECRET_ONLY_GLOBS[@]}"; } \
+                        || { (( ${#ZB_SECRET_SKIP_GLOBS[@]} )) && [[ -z "${ZB_SECRET_KEEP[$f]:-}" ]] \
+                            && _zb_secret_glob "$f" "${ZB_SECRET_SKIP_GLOBS[@]}"; } \
+                        || zbuild_secret_path_allowlisted "$f"; then f=""; continue; fi
+                    zbuild_secret_path_is_env "$f" && printf '%s\t0\tenv_file\n' "$f"
+                    continue ;;
+                "--- "*) continue ;;
+            esac
+        fi
+        case "$line" in
+            "diff --git "*) hd=1; f="" ;;
+            "@@ "*)
+                hd=0
+                # @@ -a,b +c,d @@ → new-file lines count from c.
+                hunk="${line#@@ -}"; hunk="${hunk#*+}"; n="${hunk%%,*}"; n="${n%% *}"
+                [[ "$n" =~ ^[0-9]+$ ]] || n=0 ;;
+            "+"*)
+                if [[ -n "$f" ]] && ! zbuild_secret_line_allowlisted "${line:1}" && zbuild_secret_rule_v rule "${line:1}"; then
+                    printf '%s\t%s\t%s\n' "$f" "$n" "$rule"
+                fi
+                n=$((n + 1)) ;;
+            " "*) n=$((n + 1)) ;;
+        esac
+    done
 }

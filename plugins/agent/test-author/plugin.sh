@@ -87,7 +87,7 @@ _ta_drop_stale_tags() {
     local -A _tfl=()
     declare -gA _TA_BRANCH_REMOVED=(); zb_test_folder_branch_lines_v _tfl "$repo" _TA_BRANCH_REMOVED
     # #2554: the same lines feed the tag-shape check a moment later: one diff (#2575: and the unasked one).
-    declare -gA _TA_BRANCH_LINES=(); _TA_BRANCH_LINES_REPO="$repo"; _TA_BRANCH_LIST_REPO=""
+    declare -gA _TA_BRANCH_LINES=(); _TA_BRANCH_LINES_REPO="$repo"
     for tf in "${!_tfl[@]}"; do _TA_BRANCH_LINES[$tf]="${_tfl[$tf]}"; done
     for tf in "${!_tfl[@]}"; do
         [[ -f "$repo/$tf" ]] || continue
