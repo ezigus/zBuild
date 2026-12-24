@@ -80,6 +80,13 @@ _ck_sha="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 out7="$(ZBUILD_HOME="$OTHER" bash "$REPO_ROOT/scripts/zbuild" version 2>&1 || true)"
 assert_contains "[VR2] a checkout reports its own commit when ZBUILD_HOME names an install" "$out7" "$_ck_sha" || true
 _absent "[VR2] ...and not the install's record" "$out7" "0ther0000" || true
+assert_contains "[VR2] ...and says it is not installed by install.sh" "$out7" "not installed by install.sh" || true
+# The record as install.sh itself writes it, not a hand-made copy of its form.
+REAL="$TEST_TEMP_DIR/real-install"
+HOME="$TEST_TEMP_DIR/real-home" ZBUILD_HOME="$REAL" ZBUILD_INSTALL_DIR="$TEST_TEMP_DIR/real-bin" bash "$REPO_ROOT/install.sh" >/dev/null 2>&1 || true
+_real_sha=""; [[ -f "$REAL/version" ]] && _real_sha="$(grep '^sha=' "$REAL/version")"
+out8="$(ZBUILD_HOME="$OTHER" bash "$REAL/scripts/zbuild" version 2>&1 || true)"
+assert_contains "[VR1] an engine install.sh installed reports the record install.sh wrote" "$out8" "sha: ${_real_sha#sha=}" || true
 
 cleanup_test_env
 print_test_results

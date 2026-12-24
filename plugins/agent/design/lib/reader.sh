@@ -122,14 +122,13 @@ _ZBD_JQ='def one: gsub("[\u0000-\u001f\u007f]"; " ");
         # A part: its label with the marks around it set aside (**When:** is When:).
         def parts: [(. // [])[] | tostring | one | gsub("^\\s*[-*•]\\s+"; "") | sub("^[*_`]*(?<l>[A-Za-z]+)[*_`]*:[*_`]*\\s*"; "\(.l): ")] | join("\u001e");
         def ids: [(. // [])[] | tostring | one | bare | sub("[.,;:]+$"; "") | bare | select(. != "")] | join(" ");
-        # A served SPEC by its id, or by its code when it was made in the same
-        # reply and had no number yet (#2828): a code is the one SPEC that has
-        # it; none or two are kept as written, for the check to name.
-        def served($specs): [(. // [])[] | strings | . as $e
-            | [scan("[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+")] as $full
-            | if ($full | length) > 0 then $full[]
-              else (one | bare | capture("^(?<c>[A-Z]{2}[A-Z][A-Z0-9]{2,3})(?![A-Za-z0-9-])")?.c) as $c
-                | [$specs[] | select(startswith($c + "-"))] as $m
+        # Each SPEC a step serves, wherever it stands in an item: by its id, or
+        # by its code when it was made in the same reply and had no number yet
+        # (#2828). A code is the one SPEC that has it; none or two are kept as
+        # written, for the check to name.
+        def served($specs): [(. // [])[] | strings
+            | scan("(?<![A-Za-z0-9-])[A-Z]{2}[A-Z][A-Z0-9]{2,3}(?:-[0-9]+)?(?![A-Za-z0-9])")
+            | if test("-") then . else . as $c | [$specs[] | select(startswith($c + "-"))] as $m
                 | if ($m | length) == 1 then $m[0] else $c end end]
             | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
         ([.records[]? | objects | {key: .id, value: .}] | from_entries) as $by

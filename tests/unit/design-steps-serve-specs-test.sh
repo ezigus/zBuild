@@ -95,6 +95,15 @@ source "$REPO_ROOT/plugins/agent/build/lib/steps-specs.sh"
 _build_steps_load "$C1"
 assert_contains "[SV9] ...and build is shown that SPEC under the step" "${_BUILD_STEP_SPECS[0]:-}" "- DSONLY-1: the filter runs once"
 
+C2="$(_draft "$_ONLY$(_step "run the filter once" core/a.sh "DSONLY DSCLAI-1")$(_step "and the helper" core/a.sh "DSONLY DSNOPE")")"
+zb_design_load "$C2"
+assert_eq "[SV9] ...each of several served names apart by spaces is read" "DSONLY-1 DSCLAI-1" "${_ZBD_STEP_SERVES[0]:-}"
+C3="$(_draft "$_ONLY$(_step "run the filter once" core/a.sh "[DSONLY] and DSCLAI-1")")"
+zb_design_load "$C3"
+assert_eq "[SV9] ...a code inside marks or after words is read too" "DSONLY-1 DSCLAI-1" "${_ZBD_STEP_SERVES[0]:-}"
+_design_checks "$C2" "$CR" ""
+assert_contains "[SV10] ...and a code no SPEC has among them is named, not dropped" "$(_viol STEP_UNKNOWN_SPEC)" "STEP_UNKNOWN_SPEC DSNOPE"
+
 _design_checks "$(_draft "$_ONLY$(_step "run the filter once" core/a.sh DSNOPE)")" "$CR" ""
 assert_contains "[SV10] a code no SPEC has fails design's check, naming it" "$(_viol STEP_UNKNOWN_SPEC)" "STEP_UNKNOWN_SPEC DSNOPE"
 assert_eq "[SV10] ...and the step is not said to name no SPEC" "" "$(_viol STEP_NO_SPEC)"
@@ -103,6 +112,7 @@ assert_contains "[SV10] ...in words that say it is not a SPEC of this design" "$
 _design_checks "$(_draft "$(_step "filter by the actor" core/a.sh DSCLAI)")" "$CR" ""
 assert_contains "[SV11] a code two SPECs have fails design's check, naming both" "$(_viol STEP_AMBIGUOUS_SPEC)" "DSCLAI-1 DSCLAI-2"
 assert_eq "[SV11] ...and the step is not said to name no SPEC" "" "$(_viol STEP_NO_SPEC)"
+assert_contains "[SV11] ...three are named in a list" "$(_dck_plain "STEP_AMBIGUOUS_SPEC DSCLAI (step DSSTEP-1; matches: DSCLAI-1 DSCLAI-2 DSCLAI-3)")" "DSCLAI matches DSCLAI-1, DSCLAI-2 and DSCLAI-3: name the one you mean by its full id"
 assert_contains "[SV11] ...in words that ask for the full id of the one meant" "$(_dck_plain "$(_viol STEP_AMBIGUOUS_SPEC)")" "DSCLAI matches both DSCLAI-1 and DSCLAI-2: name the one you mean by its full id"
 
 # ── SV5 / SV8 ────────────────────────────────────────────────────────────────

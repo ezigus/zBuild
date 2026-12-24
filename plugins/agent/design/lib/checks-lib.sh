@@ -152,7 +152,9 @@ _dck_plain() {
         STEP_MANY_FILES*)    printf 'a step names more than one file (%s) — split it into steps, each naming one file' "$rest" ;;
         STEP_UNKNOWN_SPEC*)  printf '%s is not a SPEC in this design — name a SPEC already in your design by its id (DSLOOP-1), or one you make in this reply by its code (DSLOOP)' "$id" ;;
         STEP_AMBIGUOUS_SPEC*) local _am="${rest#*matches: }"; _am="${_am%)}"
-            printf '%s matches both %s: name the one you mean by its full id' "$id" "${_am// / and }" ;;
+            if [[ "$_am" == *" "*" "* ]]; then local _al="${_am##* }"; _am="${_am% *}"; _am="${_am// /, } and $_al"
+            else _am="both ${_am/ / and }"; fi
+            printf '%s matches %s: name the one you mean by its full id' "$id" "$_am" ;;
         WIRING_IS_TEST*)     printf 'the wiring file %s is in a test folder — a test is not what runs the change; name the file whose code calls the new code, or files: none' "$id" ;;
         *) printf '%s' "$v" ;;
     esac
