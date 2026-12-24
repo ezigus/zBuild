@@ -168,12 +168,14 @@ zbuild_secret_path_allowlisted() {
 }
 
 # ─── zbuild_secret_scan_diff ─────────────────────────────────────────────────
-# Reads a unified diff on stdin (git diff -a --no-renames, quotePath off, a/ b/)
-# and prints one `file<TAB>line<TAB>rule` record per finding: each added line
-# against the patterns, each new file's name against the .env rule. A "+++" or
-# "---" line is a file's header only between its "diff --git" line and its
-# first hunk. ZB_SECRET_SKIP_GLOBS leaves out the files they match, save those
-# keyed in ZB_SECRET_KEEP; ZB_SECRET_ONLY_GLOBS reads only the files they match.
+# Reads a unified diff on stdin (git diff -a --no-renames, a/ b/ prefixes) and
+# prints one `file<TAB>line<TAB>rule` record per finding: each added line
+# against the patterns, each file the diff adds or changes against the .env
+# rule. A file's name is read from its "diff --git" line, which holds it twice
+# (with --no-renames, both alike), so an empty file, a header git quotes and a
+# "+++" line inside a hunk all name it right. ZB_SECRET_SKIP_GLOBS leaves out
+# the files they match, save those keyed in ZB_SECRET_KEEP;
+# ZB_SECRET_ONLY_GLOBS reads only the files they match.
 ZB_SECRET_SKIP_GLOBS=(); ZB_SECRET_ONLY_GLOBS=()
 declare -gA ZB_SECRET_KEEP=()
 _zb_secret_glob() {
@@ -182,27 +184,54 @@ _zb_secret_glob() {
     for _g in "$@"; do [[ "$_p" == $_g ]] && return 0; done
     return 1
 }
+# _zb_git_unquote_v <var> <"quoted"> — git's C-style quoted name, as it is.
+_zb_git_unquote_v() {
+    local -n _zgu="$1"; local LC_ALL=C _s="${2:1:${#2}-2}" _c _ch; local -i _i=0
+    _zgu=""
+    while (( _i < ${#_s} )); do
+        _c="${_s:_i:1}"
+        if [[ "$_c" != '\' ]]; then _zgu+="$_c"; _i+=1; continue; fi
+        _c="${_s:_i+1:1}"
+        case "$_c" in
+            [0-7]) printf -v _ch "\\${_s:_i+1:3}"; _zgu+="$_ch"; _i+=4; continue ;;
+            n) _zgu+=$'\n' ;; t) _zgu+=$'\t' ;; a) _zgu+=$'\a' ;; b) _zgu+=$'\b' ;;
+            f) _zgu+=$'\f' ;; r) _zgu+=$'\r' ;; v) _zgu+=$'\v' ;; *) _zgu+="$_c" ;;
+        esac
+        _i+=2
+    done
+}
+# _zb_secret_name_v <var> <"diff --git" line> — the file's name, or "" when the
+# scan leaves it out.
+_zb_secret_name_v() {
+    local -n _zsn="$1"; local LC_ALL=C _r="${2#diff --git }"
+    if [[ "$_r" == \"* ]]; then _zb_git_unquote_v _zsn "${_r:0:(${#_r}-1)/2}"; _zsn="${_zsn#a/}"
+    else _zsn="${_r:2:(${#_r}-1)/2-2}"; fi
+    if { (( ${#ZB_SECRET_ONLY_GLOBS[@]} )) && ! _zb_secret_glob "$_zsn" "${ZB_SECRET_ONLY_GLOBS[@]}"; } \
+        || { (( ${#ZB_SECRET_SKIP_GLOBS[@]} )) && [[ -z "${ZB_SECRET_KEEP[$_zsn]:-}" ]] \
+            && _zb_secret_glob "$_zsn" "${ZB_SECRET_SKIP_GLOBS[@]}"; } \
+        || zbuild_secret_path_allowlisted "$_zsn"; then _zsn=""; fi
+    return 0
+}
 zbuild_secret_scan_diff() {
-    local line f="" n=0 hunk rule hd=0
-    while IFS= read -r line; do
+    local line f="" n=0 hunk rule hd=0 env=0
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        case "$line" in
+            "diff --git "*)
+                (( env )) && printf '%s\t0\tenv_file\n' "$f"
+                _zb_secret_name_v f "$line"; hd=1; env=0
+                [[ -n "$f" ]] && zbuild_secret_path_is_env "$f" && env=1
+                continue ;;
+        esac
         if (( hd )); then
             case "$line" in
-                "+++ "*)
-                    f="${line#+++ }"; f="${f%$'\t'}"; f="${f#b/}"
-                    [[ "$f" == /dev/null ]] && { f=""; continue; }
-                    if { (( ${#ZB_SECRET_ONLY_GLOBS[@]} )) && ! _zb_secret_glob "$f" "${ZB_SECRET_ONLY_GLOBS[@]}"; } \
-                        || { (( ${#ZB_SECRET_SKIP_GLOBS[@]} )) && [[ -z "${ZB_SECRET_KEEP[$f]:-}" ]] \
-                            && _zb_secret_glob "$f" "${ZB_SECRET_SKIP_GLOBS[@]}"; } \
-                        || zbuild_secret_path_allowlisted "$f"; then f=""; continue; fi
-                    zbuild_secret_path_is_env "$f" && printf '%s\t0\tenv_file\n' "$f"
-                    continue ;;
-                "--- "*) continue ;;
+                "deleted file mode"*) env=0 ;;
+                "@@ "*) hd=0 ;;
             esac
+            (( hd )) && continue
         fi
         case "$line" in
-            "diff --git "*) hd=1; f="" ;;
             "@@ "*)
-                hd=0
+                (( env )) && printf '%s\t0\tenv_file\n' "$f"; env=0
                 # @@ -a,b +c,d @@ → new-file lines count from c.
                 hunk="${line#@@ -}"; hunk="${hunk#*+}"; n="${hunk%%,*}"; n="${n%% *}"
                 [[ "$n" =~ ^[0-9]+$ ]] || n=0 ;;
@@ -214,4 +243,6 @@ zbuild_secret_scan_diff() {
             " "*) n=$((n + 1)) ;;
         esac
     done
+    (( env )) && printf '%s\t0\tenv_file\n' "$f"
+    return 0
 }

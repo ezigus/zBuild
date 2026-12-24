@@ -273,8 +273,13 @@ _ta_secrets() {
     [[ -n "$base" ]] || return 0
     zb_test_path_globs_v g "$repo"; read -ra globs <<< "$g"
     (( ${#globs[@]} )) || return 0
-    if ! dt="$(git -C "$repo" "${d[@]}" "$base" 2>&1)"; then
-        _TA_SECRET_ERR="its secret scan could not read the branch's diff: ${dt//$'\n'/ }"
+    # git's messages kept apart from the diff: a warning cannot break a line
+    # of it, and the reason holds git's words, none of the diff.
+    local ef="${ZBUILD_STAGE_SCRATCH:-${TMPDIR:-/tmp}}/test-author-secrets.err" e=""
+    if ! dt="$(git -C "$repo" "${d[@]}" "$base" 2>"$ef")" \
+        || ! dt+=$'\n'"$(_ta_untracked_diff "$repo" "${globs[@]}" 2>"$ef")"; then
+        IFS= read -r -d '' e < "$ef" || true
+        _TA_SECRET_ERR="its secret scan could not read the branch's change: ${e//$'\n'/ }"
         _TA_SECRET_ERR="${_TA_SECRET_ERR:0:400}"; return 1
     fi
     ZB_SECRET_SKIP_GLOBS=(); ZB_SECRET_KEEP=(); ZB_SECRET_ONLY_GLOBS=("${globs[@]}")
@@ -286,17 +291,22 @@ _ta_secrets() {
         else
             _TA_SECRET_FINDINGS+=("$f line $l holds a secret-like value ($r) — a test builds a fake secret at run time from pieces, or its line carries the comment secret-scan:allow")
         fi
-    done < <({ printf '%s\n' "$dt"; _ta_untracked_diff "$repo"; } | zbuild_secret_scan_diff)
+    done < <(zbuild_secret_scan_diff <<< "$dt")
     ZB_SECRET_ONLY_GLOBS=()
     return 0
 }
 
-# _ta_untracked_diff <repo> — each untracked file, as a diff that adds it whole.
+# _ta_untracked_diff <repo> <glob>... — each untracked file in the test
+# folders, as a diff that adds it whole; 1 when one cannot be listed or read.
 _ta_untracked_diff() {
-    local f l
+    local repo="$1" f l; shift
+    local -a ps=(); for f in "$@"; do ps+=(":(glob)$f"); done
+    local lf="${ZBUILD_STAGE_SCRATCH:-${TMPDIR:-/tmp}}/test-author-untracked.lst"
+    git -C "$repo" ls-files -o --exclude-standard -z -- "${ps[@]}" > "$lf" || return 1
     while IFS= read -r -d '' f; do
-        [[ -f "$1/$f" ]] || continue
-        printf 'diff --git a/%s b/%s\n+++ b/%s\n@@ -0,0 +1 @@\n' "$f" "$f" "$f"
-        while IFS= read -r l || [[ -n "$l" ]]; do printf '+%s\n' "$l"; done < "$1/$f"
-    done < <(git -C "$1" ls-files -o --exclude-standard -z 2>/dev/null)
+        [[ -f "$repo/$f" ]] || continue
+        [[ -r "$repo/$f" ]] || { printf '%s cannot be read\n' "$f" >&2; return 1; }
+        printf 'diff --git a/%s b/%s\nnew file mode 100644\n@@ -0,0 +1 @@\n' "$f" "$f"
+        while IFS= read -r l || [[ -n "$l" ]]; do printf '+%s\n' "$l"; done < "$repo/$f"
+    done < "$lf"
 }

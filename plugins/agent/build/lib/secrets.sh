@@ -72,17 +72,17 @@ _build_secret_check() {
     fi
     [[ -n "$diff_text" ]] || return 0
     # A file in the test folders is test-author's, which its check scans: build
-    # may not change it (its change there is put back) (ADR-069 §4, §5). One
-    # build itself committed this round stays its own: the put-back reads only
-    # what is not committed.
-    local p g=""; ZB_SECRET_SKIP_GLOBS=(); ZB_SECRET_KEEP=()
-    if [[ -n "$own" ]] && declare -F zb_test_path_globs_v >/dev/null 2>&1; then
+    # may not change it (its change there is put back) (ADR-069 §4, §5). One a
+    # commit not test-author's touched stays build's; when that cannot be told,
+    # every one does.
+    local p g="" lf="${ZBUILD_STAGE_SCRATCH:-${TMPDIR:-/tmp}}/build-secret-keep.lst"
+    ZB_SECRET_SKIP_GLOBS=(); ZB_SECRET_KEEP=()
+    if [[ -n "$own" ]] && declare -F zb_test_path_globs_v >/dev/null 2>&1 \
+        && git -C "$repo_root" log --invert-grep --grep='^Zbuild-Stage: test-author$' \
+            --format= --name-only -z --no-renames "$base..HEAD" > "$lf" 2>/dev/null; then
         zb_test_path_globs_v g "$repo_root"; read -ra ZB_SECRET_SKIP_GLOBS <<< "$g"
-        if [[ -n "${_BUILD_ROUND_BASE:-}" ]]; then
-            # shellcheck disable=SC2004  # an associative array: the key keeps its $
-            while IFS= read -r -d '' p; do ZB_SECRET_KEEP[$p]=1; done \
-                < <(git -C "$repo_root" -c core.quotePath=false diff --name-only -z --no-renames "$_BUILD_ROUND_BASE" HEAD 2>/dev/null)
-        fi
+        # shellcheck disable=SC2004  # an associative array: the key keeps its $
+        while IFS= read -r -d '' p; do [[ -n "$p" ]] && ZB_SECRET_KEEP[$p]=1; done < "$lf"
     fi
     findings="$(printf '%s\n' "$diff_text" | _ss_scan_diff)"
     ZB_SECRET_SKIP_GLOBS=(); ZB_SECRET_KEEP=()

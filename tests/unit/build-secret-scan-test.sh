@@ -76,8 +76,9 @@ REPO26="$(setup_git_temp_repo ss-repo26)"
     mkdir -p tests plugins/agent/x/tests
     printf 'api_key = "%s"\n' "$CRED_VAL" > tests/a-test.sh
     printf 'api_key = "%s"\n' "$CRED_VAL" > plugins/agent/x/tests/b-test.sh
+    "$GIT" add -A; "$GIT" commit -q -m "test-author: tests" -m "Zbuild-Stage: test-author"
     printf 'api_key = "%s"\n' "$CRED_VAL" > creds.sh
-    "$GIT" add -A; "$GIT" commit -q -m "feat: creds and tests"
+    "$GIT" add -A; "$GIT" commit -q -m "build: creds" -m "Zbuild-Stage: build"
 )
 OUT26="$(run_scan "$REPO26")"
 assert_eq "C26: a secret in a test-folder file is not build's finding; one outside is" \
@@ -90,10 +91,11 @@ REPO29="$(setup_git_temp_repo ss-repo29)"
     "$GIT" checkout -q -b feature
     mkdir -p tests
     printf 'api_key = "%s"\n' "$CRED_VAL" > "tests/caf$(printf '\303\251')-test.sh"
-    "$GIT" add -A; "$GIT" commit -q -m "feat: tests"
+    printf 'api_key = "%s"\n' "$CRED_VAL" > 'tests/a"b-test.sh'
+    "$GIT" add -A; "$GIT" commit -q -m "test-author: tests" -m "Zbuild-Stage: test-author"
 )
 OUT29="$(run_scan "$REPO29")"
-assert_json_key "C29: a test-folder file whose name git quotes is left out too" "$OUT29" '.outcome' "pass"
+assert_json_key "C29: a test-folder file whose name git quotes (non-ASCII, a quote mark) is left out too" "$OUT29" '.outcome' "pass"
 
 # The file of the scan's first finding, or nothing.
 _first_file() { local l="${_BUILD_SECRET_LOCATIONS[0]:-}"; printf '%s' "${l%%$'\t'*}"; }
@@ -105,12 +107,17 @@ REPO28="$(setup_git_temp_repo ss-repo28)"
     "$GIT" checkout -q -b feature
     mkdir -p tests
     printf 'api_key = "%s"\n' "$CRED_VAL" > tests/a-test.sh
-    "$GIT" add -A; "$GIT" commit -q -m "test-author: tests"
+    "$GIT" add -A; "$GIT" commit -q -m "test-author: tests" -m "Zbuild-Stage: test-author"
 )
 _r28="$("$GIT" -C "$REPO28" rev-parse HEAD)"
 ( cd "$REPO28"; printf 'api_key = "%s"\n' "$CRED_VAL" > tests/b-test.sh; "$GIT" add -A; "$GIT" commit -q -m "build: commits a test" )
 _BUILD_ROUND_BASE="$_r28" _build_secret_check "$REPO28" >/dev/null 2>&1 || true
 assert_eq "C28: a test-folder file build committed this round is build's finding; test-author's is not" \
+    "1|tests/b-test.sh" "${#_BUILD_SECRET_LOCATIONS[@]}|$(_first_file)"
+# ... and in every round after: a test-folder file a commit not test-author's
+# touched stays build's, whenever it was committed.
+_BUILD_ROUND_BASE="$("$GIT" -C "$REPO28" rev-parse HEAD)" _build_secret_check "$REPO28" >/dev/null 2>&1 || true
+assert_eq "C32: a test-folder file build committed in an earlier round is still build's finding" \
     "1|tests/b-test.sh" "${#_BUILD_SECRET_LOCATIONS[@]}|$(_first_file)"
 
 # With no merge base (a shallow clone), test-author cannot tell which lines its
