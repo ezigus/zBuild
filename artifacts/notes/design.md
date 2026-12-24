@@ -1,4 +1,6 @@
 # design notes (#1602)
-State: design checked against the code at this branch's start; reply in scratch/design/design-reply.txt is complete (adds SPEC DSSHPL: --ship holds the lock; DSSTEP-12 serves it; DSSTEP-4 names no test files; answers DSCOVR-2/6). Nothing left but to give the file as the answer.
-Checked: existing release tests stay green with the lock (NO_GITHUB without ZBUILD_GH_CMD skips it; ship mocks answer `api`) and with the skip rule (scheduled test mocks git with no output). repo-agnostic is already superseded.
-Design shape: one job prepares, opens PR (App token), auto-merge with workflow token, waits, publishes itself; queue: max; release lock ref refs/zbuild/release-lock; guard against unfinished earlier release; Publish job only for hand merges. Skip only when nothing merged since last tag; release count includes A.B.0.0; non-numeric issue count refused on every path.
+State: reply in scratch/design/design-reply.txt is complete; give the file as the answer. Nothing else left.
+DSSTEP-14 stays (serves DSUNPB-1): release-sim-gh-test.sh's last [#1602/DSUNPB-1] assertion fails without it, and tests cannot change.
+DSDECI-3 / DSSTEP-14 now framed as "a merge publishes the release its PR names" (RQREL-1); own checks DSCHCK-21/23 answered wrong with that evidence.
+Do not re-add a separate hand-merged-cadence SPEC/decision (DSHCAD-1, DSDECI-14 removed after own checks).
+Constraint: tests/integration/release-yml-test.sh counts the literal `release.sh --force` twice in release.yml.

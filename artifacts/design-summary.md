@@ -1,38 +1,5 @@
-## design — pass
+## design — fail
 
-- 34 SPEC(s): DSTOKN-1, DSSEEN-1, DSDOCS-1, DSPDOC-1, DSWAIT-1, DSREQ-1, DSAUTO-1, DSWKRN-1, DSREF-1, DSDRY-1, DSCNT-1, DSPUBW-1, DSQOPN-1, DSQPUB-1, DSSEC-1, DSADR-1, DSPBLS-1, DSADOC-1, DSWIKI-1, DSHAND-1, DSCLSD-1, DSTIMO-1, DSOPNP-1, DSUNPB-1, DSMRGD-1, DSVERS-1, DSPCNT-1, DSHRUN-1, DSHFRC-1, DSWHLD-1, DSPHLD-1, DSGIVE-1, DSWGIV-1, DSSHPL-1
+- the design fails 3 check(s)
 
-- DSTOKN-1 (covers RQREL-1): The Release PR is opened as the zbuild-bot App, so its required checks start
-- DSSEEN-1 (covers RQREL-1): A week with closed issues is not mistaken for an empty week
-- DSDOCS-1 (covers RQREL-1): The Open Release PR job can regenerate stale docs with a model
-- DSPDOC-1 (covers RQREL-1): The Publish job can regenerate stale docs with a model
-- DSWAIT-1 (covers RQREL-1): A Release PR whose required checks take well over half an hour is still waited for
-- DSREQ-1 (covers RQREL-4, RQREL-2): With no required checks on main, the release fails instead of merging unchecked
-- DSAUTO-1 (covers RQREL-4, RQREL-1): With required checks on main, the Release PR is merged only through GitHub's auto-merge, which holds it until they pass
-- DSWKRN-1 (covers RQREL-2): The release's jobs run inside the weekly run, so a failure in them fails that run
-- DSREF-1 (covers RQREL-2): A release that release.sh refuses fails the Open Release PR job
-- DSDRY-1 (covers RQREL-2): A failure in the release's dry-run validation fails the job
-- DSCNT-1 (covers RQREL-2): A failed closed-issue lookup stops the weekly release with an error instead of skipping it as an empty week
-- DSPUBW-1 (covers RQREL-2): A failed publish of an auto-merged release fails the run that opened it
-- DSQOPN-1 (covers RQREL-5): A second release waits for the running one before it prepares anything
-- DSQPUB-1 (covers RQREL-5): A hand-merged release's publishing waits its turn and is never dropped
-- DSSEC-1 (covers RQREL-6): The release's steps print no secret value
-- DSADR-1 (covers RQREL-3): ADR-048 §3 tells a reader the release as it runs: the Monday run calls the Release flow and fails when any part fails; a week is skipped only when nothing has merged since the last release, so merged work is released whether or not an issue closed; the PR is opened by zbuild-bot, runs the required checks and auto-merges when they pass (refused when main requires none); the run that opened an auto-merged PR publishes it, and the Publish job publishes a hand-merged one; workflow releases wait for each other, and every release, hand-run included, holds the release lock so that no two run at once, with how a person clears a lock left behind; none is prepared by the workflow while an earlier one is open or unpublished, which a person clears by merging, closing or publishing it
-- DSPBLS-1 (covers RQREL-1): An auto-merged release is published by the run that opened it
-- DSADOC-1 (covers RQREL-1): Publishing an auto-merged release can regenerate stale docs with a model
-- DSWIKI-1 (covers RQREL-1): Publishing pushes the wiki with the workflow token
-- DSHAND-1 (covers RQREL-5, RQREL-1): A release already published is not published again by the Publish job
-- DSCLSD-1 (covers RQREL-2): A Release PR closed without merging fails the run
-- DSTIMO-1 (covers RQREL-2, RQREL-4): A Release PR that never merges, for example because a required check fails, fails the run
-- DSOPNP-1 (covers RQREL-5, RQREL-2): No release is prepared while an earlier Release PR is still open
-- DSUNPB-1 (covers RQREL-5, RQREL-2): No release is prepared while a merged release is still unpublished
-- DSMRGD-1 (covers RQREL-1, RQREL-7): A week with merged changes and no closed issue still gets a Release PR
-- DSVERS-1 (covers RQREL-1): A patch release with no closed issue takes a version no earlier release has
-- DSPCNT-1 (covers RQREL-2): A failed closed-issue lookup at publishing fails the publish instead of releasing a version counted as zero issues
-- DSHRUN-1 (covers RQREL-5): A hand-run release is refused while the weekly release is running
-- DSHFRC-1 (covers RQREL-5): A hand-run publish is refused while another release is running
-- DSWHLD-1 (covers RQREL-5, RQREL-2): The weekly release prepares nothing while a hand-run release is running, and the run fails
-- DSPHLD-1 (covers RQREL-5, RQREL-2): The Publish job publishes nothing while a hand-run release is running
-- DSGIVE-1 (covers RQREL-5): A hand-run release holds the release lock while it runs and gives it back even when it fails
-- DSWGIV-1 (covers RQREL-5): A release job holds the release lock while it runs and gives it back even when it fails
-- DSSHPL-1 (covers RQREL-5): A hand-run --ship release holds the release lock from before it pushes until it ends
+The findings are design's open records; the next try is shown them.
