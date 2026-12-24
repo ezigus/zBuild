@@ -26,12 +26,12 @@ SELF = os.path.abspath(__file__)
 SLUG = "ezigus/zBuild"
 LOCAL_GIT = "/usr/bin/git"
 SECRETS = {
-    "GITHUB_TOKEN": "ghs_workflowTOKENvalue0001",
+    "GITHUB_TOKEN": "ghs_workflowTOKENvalue0001",  # secret-scan:allow
     "ZBUILD_APP_ID": "424242",
     "ZBUILD_APP_PRIVATE_KEY": "appPRIVATEkeyVALUE0002",
-    "CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat-modelTOKENvalue0003",
+    "CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat-modelTOKENvalue0003",  # secret-scan:allow
 }
-APP_TOKEN = "ghs_appTOKENvalue0004"
+APP_TOKEN = "ghs_appTOKENvalue0004"  # secret-scan:allow
 # GitHub ends a job after six hours; a wait that sleeps past it was never bounded.
 JOB_LIMIT = 6 * 3600
 
@@ -169,7 +169,7 @@ def fire_hook(s, name):
 
 def gh(args):
     s = load()
-    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""  # secret-scan:allow
     log("gh", args=args, token=token, job=os.environ.get("SIM_JOB", ""), locks=len(s["refs"]))
     if not token:
         return fail("gh: To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable.", 4)
@@ -362,7 +362,7 @@ def claude(args):
         return 0
     prompt = sys.stdin.read()
     s = load()
-    log("claude", token=os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", ""), job=os.environ.get("SIM_JOB", ""),
+    log("claude", token=os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", ""), job=os.environ.get("SIM_JOB", ""),  # secret-scan:allow
         merged=any(p["state"] == "MERGED" for p in s["prs"]))
     name = re.search(r"name/id: (\S+)", prompt)
     page = "# %s\n\nThis page explains in plain words what the mechanic does for a reader.\n" % (

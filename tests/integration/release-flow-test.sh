@@ -22,9 +22,9 @@ source "$_FLOW_DIR/release-sim-runner-test.sh"
 
 # shellcheck disable=SC2034  # used by the files that source this one
 {
-    WF_TOKEN="ghs_workflowTOKENvalue0001"
-    APP_TOKEN="ghs_appTOKENvalue0004"
-    MODEL_TOKEN="sk-ant-oat-modelTOKENvalue0003"
+    WF_TOKEN="ghs_workflowTOKENvalue0001"  # secret-scan:allow
+    APP_TOKEN="ghs_appTOKENvalue0004"  # secret-scan:allow
+    MODEL_TOKEN="sk-ant-oat-modelTOKENvalue0003"  # secret-scan:allow
     _wiki='.kind=="push" and (.url|contains(".wiki"))'
 }
 
@@ -93,7 +93,7 @@ sim_new() {
     email = t@x
 [url "file://$SIM_DIR/gh/"]
     insteadOf = https://github.com/ezigus/
-    insteadOf = https://x-access-token:ghs_workflowTOKENvalue0001@github.com/ezigus/
+    insteadOf = https://x-access-token:$WF_TOKEN@github.com/ezigus/
 [protocol "file"]
     allow = always
 EOF
@@ -148,11 +148,11 @@ sim_hand() {
 }
 # sim_person_releases <tag> — a person publishes a GitHub release by hand.
 sim_person_releases() {
-    env SIM_DIR="$SIM_DIR" GH_TOKEN=ghp_person python3 -I "$_SIM_PY" gh release create "$1"
+    env SIM_DIR="$SIM_DIR" GH_TOKEN=ghp_person python3 -I "$_SIM_PY" gh release create "$1"  # secret-scan:allow
 }
 # sim_person_merges <pr-number> — a person merges the PR by hand.
 sim_person_merges() {
-    env SIM_DIR="$SIM_DIR" GH_TOKEN=ghp_person python3 -I "$_SIM_PY" gh pr merge "$1" --squash
+    env SIM_DIR="$SIM_DIR" GH_TOKEN=ghp_person python3 -I "$_SIM_PY" gh pr merge "$1" --squash  # secret-scan:allow
 }
 
 sim_conclusion() { sed -n 's/^conclusion=//p' <<<"$SIM_OUT"; }
@@ -167,6 +167,13 @@ sim_wiki_keeps_changing() {
         "$(/usr/bin/git --git-dir "$w" rev-parse main)" >"$w/hooks/post-receive"
     chmod +x "$w/hooks/post-receive"
 }
+# Every push to the wiki is rejected by the server.
+sim_wiki_rejects_push() {
+    local h="$SIM_DIR/gh/zBuild.wiki.git/hooks/pre-receive"
+    printf '#!/bin/sh\nexit 1\n' >"$h"
+    chmod +x "$h"
+}
+sim_wiki_head() { /usr/bin/git --git-dir "$SIM_DIR/gh/zBuild.wiki.git" rev-parse main; }
 # What the steps that failed printed, without list items: the release notes a
 # step prints list PRs too, and they are no error message.
 sim_refusal() {

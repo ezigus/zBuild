@@ -21,7 +21,7 @@ from release_sim import (APP_TOKEN, LOCAL_GIT, SECRETS, SIM, SLUG, install_claud
 
 
 # ── workflow expressions ────────────────────────────────────────────────────
-TOKEN = re.compile(r"\s*(?:('(?:[^']|'')*')|(==|!=|&&|\|\||[!(),])|([0-9]+)|([A-Za-z_][\w.\-*]*))")
+TOKEN = re.compile(r"\s*(?:('(?:[^']|'')*')|(==|!=|&&|\|\||[!(),])|([0-9]+)|([A-Za-z_][\w.\-*]*))")  # secret-scan:allow
 
 
 def truth(v):
@@ -252,7 +252,7 @@ def run_job(wf, job_id, job, ctx):
         elif uses.startswith("actions/create-github-app-token@"):
             with_ = {k: interpolate(v, sctx) for k, v in (step.get("with") or {}).items()}
             if (with_.get("app-id") or with_.get("client-id")) and with_.get("private-key") == SECRETS["ZBUILD_APP_PRIVATE_KEY"]:
-                new = {"token": APP_TOKEN}
+                new = {"token": APP_TOKEN}  # secret-scan:allow
             else:
                 out = "failure"
             log("step", job=job_id, name=name, outcome=out, output="")
@@ -322,7 +322,7 @@ def run_workflow(name, github, inputs, secrets, results):
                      for k, v in spec.items()}
             inherited = secrets if job.get("secrets") == "inherit" else dict(
                 {k: interpolate(v, ctx) for k, v in (job.get("secrets") or {}).items()},
-                GITHUB_TOKEN=SECRETS["GITHUB_TOKEN"])
+                GITHUB_TOKEN=SECRETS["GITHUB_TOKEN"])  # secret-scan:allow
             sub = run_workflow(called, dict(github), child, inherited, results)
             done[job_id] = {"result": sub, "outputs": {}}
             continue
@@ -390,7 +390,7 @@ def hand(args):
     env = base_env("hand")
     shutil.rmtree(path("npm-bin"), ignore_errors=True)
     install_claude()
-    env.update(GH_TOKEN="ghp_personTOKENvalue0005", CLAUDE_CODE_OAUTH_TOKEN=SECRETS["CLAUDE_CODE_OAUTH_TOKEN"])
+    env.update(GH_TOKEN="ghp_personTOKENvalue0005", CLAUDE_CODE_OAUTH_TOKEN=SECRETS["CLAUDE_CODE_OAUTH_TOKEN"])  # secret-scan:allow
     subprocess.run([LOCAL_GIT, "clone", "-q", "https://github.com/%s" % SLUG, clone], env=env, check=True)
     r = subprocess.run(["/bin/bash", "scripts/release.sh", *args], cwd=clone, env=env, text=True,
                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)

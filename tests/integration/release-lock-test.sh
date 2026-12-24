@@ -60,7 +60,7 @@ sim_hand --force
 # Then
 check "[#1602/DSWHLD-1] the job fails" grep -q '^conclusion=failure' <<<"$(hook_out)"
 check "[#1602/DSWHLD-1] with an error naming the release lock" \
-    grep -qiE 'release[ -]lock' <<<"$(sim_step_output)"
+    grep -qiE 'release[ -]lock' <<<"$(sim_refusal)"
 assert_eq "[#1602/DSWHLD-1] it pushes no branch and opens no PR" "0 0" \
     "$(sim_branch_pushes) $(sim_gh_count pr create)"
 assert_eq "[#1602/DSWHLD-1] the hand-run release's lock is still in place" "1" \
@@ -78,7 +78,7 @@ sim_hand --force
 # Then
 check "[#1602/DSPHLD-1] the Publish job fails" grep -q '^conclusion=failure' <<<"$(hook_out)"
 check "[#1602/DSPHLD-1] with an error naming the release lock" \
-    grep -qiE 'release[ -]lock' <<<"$(sim_step_output)"
+    grep -qiE 'release[ -]lock' <<<"$(sim_refusal)"
 assert_eq "[#1602/DSPHLD-1] the Publish job pushes no tag and creates no release" "0 0" \
     "$(sim_count '.kind=="push" and .job=="publish"') $(sim_count '.kind=="gh" and .job=="publish" and .args[0]=="release" and .args[1]=="create"')"
 
