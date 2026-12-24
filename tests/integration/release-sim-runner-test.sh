@@ -4,7 +4,8 @@
 # release-flow-test.sh sources this file and release-sim-gh-test.sh: a run on
 # the code from before a change needs all three copied there.
 
-# sim_write_runner <dir> — writes release_sim_runner.py there.
+# sim_write_runner <dir> — writes release_sim_runner.py there; it runs the
+# workflows' own steps, so a test reads what those steps did.
 sim_write_runner() {
     cat >"$1/release_sim_runner.py" <<'PY'
 """The release tests' workflow runner: GitHub's expressions, jobs and steps,

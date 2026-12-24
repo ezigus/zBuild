@@ -255,6 +255,8 @@ sim_set '.close_after=60'
 # When
 sim_run dispatch auto_merge=true
 # Then
+assert_eq "[#1602/DSCLSD-1] the one Release PR, with auto-merge asked for, was closed unmerged" "1 true CLOSED null" \
+    "$(sim_get '"\(.prs|length) \(.prs[0].auto) \(.prs[0].state) \(.prs[0].mergedAt)"')"
 assert_eq "[#1602/DSCLSD-1] a PR closed unmerged fails the run" "failure" "$(sim_conclusion)"
 check "[#1602/DSCLSD-1] the run does not wait out its limit" test "$(sim_get '.clock')" -lt 1800
 assert_eq "[#1602/DSCLSD-1] nothing is published" "0 0" "$(sim_gh_count release create) $(sim_new_tags)"
@@ -265,6 +267,10 @@ sim_new
 # When
 sim_run dispatch auto_merge=true
 # Then
+assert_eq "[#1602/DSTIMO-1] the one Release PR, with auto-merge asked for, is still open" "1 true OPEN null" \
+    "$(sim_get '"\(.prs|length) \(.prs[0].auto) \(.prs[0].state) \(.prs[0].mergedAt)"')"
+check "[#1602/DSTIMO-1] the run waited at least two hours for the merge" \
+    test "$(sim_get '.clock - .prs[0].opened')" -ge 7200
 assert_eq "[#1602/DSTIMO-1] the run fails when the wait reaches its limit" "failure" "$(sim_conclusion)"
 assert_eq "[#1602/DSTIMO-1] the limit is the release's own, inside the job's six hours" "false" \
     "$(sim_get '.job_limit_hit // false')"

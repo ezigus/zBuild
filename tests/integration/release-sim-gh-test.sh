@@ -4,7 +4,8 @@
 # release-flow-test.sh sources this file and release-sim-runner-test.sh: a run
 # on the code from before a change needs all three copied there.
 
-# sim_write_gh <dir> — writes release_sim.py there.
+# sim_write_gh <dir> — writes release_sim.py there. A PR it records holds
+# "auto" (auto-merge was asked for), "state" and "mergedAt" for the tests to read.
 sim_write_gh() {
     cat >"$1/release_sim.py" <<'PY'
 """Offline GitHub for the release tests: a workflow runner and stand-ins for gh,
