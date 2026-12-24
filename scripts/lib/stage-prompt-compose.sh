@@ -18,9 +18,11 @@ _ZBUILD_STAGE_PROMPT_COMPOSE_LOADED=1
 _sp_shown() {
     local _nl=$'\n' _blk _alt="" _q
     local _re="(([^${_nl}]|${_nl}[^${_nl}])*)"
-    [[ "$3" =~ "$1"(": "|" "|"] "|" ["[a-z]+"] ")$_re ]] || return 1
+    # One separator each, so no regex library chooses between two; a status
+    # in brackets or a state and " — " are taken off the entry after.
+    [[ "$3" =~ "$1"(": "|" "|"] ")$_re ]] || return 1
     _blk="${BASH_REMATCH[2]//"${_nl}| "/ }"
-    [[ "$_blk" =~ ^[a-z\ ]+" — " ]] && _alt="${_blk#"${BASH_REMATCH[0]}"}"
+    [[ "$_blk" =~ ^("["[a-z]+"] "|[a-z\ ]+" — ") ]] && _alt="${_blk#"${BASH_REMATCH[0]}"}"
     _q="${2%%" — "*}"
     [[ "$_blk" == "$_q"* || ( -n "$_alt" && "$_alt" == "$_q"* ) ]] || return 1
     _q="${2#"$_q"}"
