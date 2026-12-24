@@ -88,7 +88,7 @@
 # B34 [change] a secret-like line committed earlier and taken out: no finding
 # B35 [change] git's diff prefix settings hide no file from the scan
 # B36 [change] a scan that could not read the branch's diff: broken, saying why
-# B37 [guard]  a test file the scan cannot read: the try is broken, saying why
+# B37 [change] a test file the scan cannot read: the try is broken, saying why
 # B38 [change] a diff that fails partway puts none of the diff in the reason
 # B39 [change] an empty .env file committed to the test folders is a finding
 # B40 [change] a test file whose name git quotes is read under its real name
@@ -194,7 +194,7 @@ _run() {
     [[ -z "${LOCKP:-}" ]] || { printf 'y\n' >> "$R/tests/z-test.sh"; chmod 000 "$R/tests/z-test.sh"; }
     [[ -z "${LOCKED:-}" ]] || { _body secret "$T2" > "$R/tests/locked-test.sh"; chmod 000 "$R/tests/locked-test.sh"; }
     [[ -z "${REMOVED:-}" ]] || printf '# fixed\n' > "$R/tests/p-test.sh"
-    [[ -z "${PREFIX:-}" ]] || { git -C "$R" config diff.srcPrefix x/; git -C "$R" config diff.dstPrefix y/
+    [[ -z "${PREFIX:-}" ]] || { git -C "$R" config diff.srcPrefix src/; git -C "$R" config diff.dstPrefix dst/
         _body secret "$T2" > "$R/tests/q-test.sh"; }
     [[ -z "${DIFFFAIL:-}" ]] || { local _t; _t="$(git -C "$R" rev-parse 'main^{tree}')"
         chmod 000 "$R/.git/objects/${_t:0:2}/${_t:2}"; }
@@ -387,7 +387,8 @@ assert_eq "[B36] a scan that could not read the branch's diff is no pass: the tr
 assert_contains "[B36] ... and says why" "$(jq -r '.reason // ""' "$A/test-author-output.json" 2>/dev/null)" "secret scan"
 WRITE=(passes); LOCKED=1 _run
 assert_eq "[B37] a test file the scan cannot read is no pass: the try is broken" "broken" "$OUTCOME"
-assert_contains "[B37] ... and says why" "$(jq -r '.reason // ""' "$A/test-author-output.json" 2>/dev/null)" "tests/locked-test.sh"
+assert_contains "[B37] ... and says why" "$(jq -r '.reason // ""' "$A/test-author-output.json" 2>/dev/null)" \
+    "secret scan could not read the branch's change: tests/locked-test.sh cannot be read"
 WRITE=(passes); LOCKP=1 _run
 _r38="$(jq -r '.reason // ""' "$A/test-author-output.json" 2>/dev/null)"
 assert_eq "[B38] a diff that fails partway is no pass" "broken" "$OUTCOME"

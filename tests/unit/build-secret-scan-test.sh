@@ -354,7 +354,7 @@ OUT30="$(run_scan "$REPO26" "$TEST_TEMP_DIR/allow-crlf.txt")"
 assert_json_key "C30: an allowlist with CRLF line endings still clears its paths" "$OUT30" '.outcome' "pass"
 
 # git's diff prefix settings move no file out of the test folders.
-"$GIT" -C "$REPO26" config diff.srcPrefix x/; "$GIT" -C "$REPO26" config diff.dstPrefix y/
+"$GIT" -C "$REPO26" config diff.srcPrefix src/; "$GIT" -C "$REPO26" config diff.dstPrefix dst/
 run_scan "$REPO26" >/dev/null
 assert_eq "C31: git's diff prefix settings move no file out of the test folders" "creds.sh" "$(_first_file)"
 
