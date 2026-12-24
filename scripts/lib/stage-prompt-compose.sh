@@ -12,15 +12,15 @@ _ZBUILD_STAGE_PROMPT_COMPOSE_LOADED=1
 # _sp_words_once_v <pw-var> <stage-text> — a record Previous work shows in
 # full (`- <ID> (opened by …): <words>…`) whose id and words the stage's own
 # text already holds keeps its id, its opener and what follows its words (type,
-# about, answers); its words are said to be shown above (ADR-067 §2). Words are
-# matched by their first 60 characters (before any quote), however the section
-# sets the id. In this shell.
+# about, answers); its words are said to be shown above (ADR-067 §2). Its words
+# are matched whole and its id as a whole token, however the section sets the
+# id. In this shell.
 _sp_words_once_v() {
     local -n _swo="$1"; local _st="$2" _l _id _head _rest _tail _a _w _out="" _any=0
     [[ -n "$_st" ]] || return 0
     while IFS= read -r _l; do
-        if [[ "$_l" =~ ^(-\ ([A-Z][A-Z0-9]*-[0-9]+(\.[0-9]+)*)\ \(opened\ by\ [^\)]*\):\ ) && "$_st" == *"${BASH_REMATCH[2]}"* ]]; then
-            _head="${BASH_REMATCH[1]}"; _rest="${_l#"$_head"}"; _tail=""; _w=""
+        if [[ "$_l" =~ ^(-\ ([A-Z][A-Z0-9]*-[0-9]+(\.[0-9]+)*)\ \(opened\ by\ [^\)]*\):\ ) ]]; then
+            _head="${BASH_REMATCH[1]}"; _id="${BASH_REMATCH[2]}"; _rest="${_l#"$_head"}"; _tail=""; _w=""
             # What follows its words: the first "; " that opens a field or an answer.
             while [[ "$_rest" == *"; "* ]]; do
                 _a="${_rest#*"; "}"
@@ -31,9 +31,10 @@ _sp_words_once_v() {
                 _w+="; "; _rest="$_a"
             done
             [[ -n "$_tail" ]] || _w+="$_rest"
-            # Its words alone: a quote or a failure follows them after " — ".
-            _w="${_w%%" — "*}"; _w="${_w:0:60}"
-            if [[ -n "${_w// /}" && "$_st" == *"$_w"* ]]; then _l="${_head}its words are shown above$_tail"; _any=1; fi
+            # Its whole words (with any quote or failure after them), and its id
+            # as a whole token: never a part of them, nor of another id.
+            if [[ -n "${_w// /}" && "$_st" == *"$_w"* ]] \
+                && [[ "$_st" == *"$_id:"* || "$_st" == *"$_id "* || "$_st" == *"$_id]"* ]]; then _l="${_head}its words are shown above$_tail"; _any=1; fi
         fi
         _out+="$_l"$'\n'
     done <<< "$_swo"

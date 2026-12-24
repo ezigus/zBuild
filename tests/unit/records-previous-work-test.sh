@@ -35,7 +35,8 @@
 #             listed in Previous work by its id, who opened it and its
 #             answers, its words not repeated; one its section does not show
 #             keeps its words, as does one whose id its section names
-#             without its words; no mark of this reaches the prompt
+#             without its words, or with only part of them, or whose id is
+#             only part of another's; no mark of this reaches the prompt
 # W10 [change] the records are laid out by the stage that made them and their
 #             kind, under that stage's description of the kind (#2677 step 6):
 #             in full, a stage's own open records, the findings meant for it
@@ -289,8 +290,10 @@ assert_contains "[W15] ...under its group's description of the kind, as review-l
 _B16="$TEST_TEMP_DIR/blocks16"; mkdir -p "$_B16"
 printf 'the repo\n' > "$_B16/from-repo.md"; printf 'the rules\n' > "$_B16/rules.md"
 _pw build > "$_B16/previous-work.md"
+# TEGUAR-2's words as Previous work shows them, up to its type.
+_w16="$(grep -F -- "- TEGUAR-2 (opened by test): " "$_B16/previous-work.md")"; _w16="${_w16#*"(opened by test): "}"; _w16="${_w16%%"; type: "*}"
 _P16="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
-    "Steps:"$'\n'"TEGUAR-2: tests/unit/guard-test.sh fails: OPEN-CHECK" "nothing else")"
+    "Steps:"$'\n'"TEGUAR-2: $_w16" "nothing else")"
 _PW16="${_P16#*"$_ZB_SP_PREV"}"; _PW16="${_PW16%%"$_ZB_SP_LIMITS"*}"
 assert_contains "[W16] a record the stage's own section shows: its id, who opened it, its type, what it is about and what must change" "$_PW16" \
     "- TEGUAR-2 (opened by test): its words are shown above; type: failing-check; about TAGUAR-1; test must change"
@@ -301,9 +304,15 @@ _P16b="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
     "Steps found not needed:"$'\n'"TEGUAR-2: not needed: the old code does it" "nothing else")"
 assert_contains "[W16] a line that names the record but not its words: its words are kept" "$_P16b" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails"
 _P16c="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
-    "Requirements:"$'\n'"- TEGUAR-2 [code] tests/unit/guard-test.sh fails: OPEN-CHECK" "nothing else")"
+    "Requirements:"$'\n'"- TEGUAR-2 [code] $_w16" "nothing else")"
 _PW16c="${_P16c#*"$_ZB_SP_PREV"}"; _PW16c="${_PW16c%%"$_ZB_SP_LIMITS"*}"
 assert_contains "[W16] ...however the section sets the id beside them" "$_PW16c" "- TEGUAR-2 (opened by test): its words are shown above"
+_P16d="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
+    "Steps:"$'\n'"TEGUAR-2: tests/unit/guard-test.sh fails: OPEN-CHECK" "nothing else")"
+assert_contains "[W16] a section that shows only part of a record's words: they are kept whole" "$_P16d" "- TEGUAR-2 (opened by test): $_w16"
+_P16e="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
+    "Steps:"$'\n'"TEGUAR-20: $_w16" "nothing else")"
+assert_contains "[W16] ...and a record whose id is only part of another's keeps them" "$_P16e" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails"
 
 # ── W14 ──────────────────────────────────────────────────────────────────────
 assert_contains_lines "[W14] each kind's words, what each means, in its creator's order" "$_BU11" \
