@@ -144,13 +144,15 @@ _dck_plain() {
         GWT_CLEANUP*)        printf '%s has a Cleanup: line — putting things back is the test'"'"'s concern, not the requirement'"'"'s: take the Cleanup: line out' "$id" ;;
         STEP_IS_TEST*)       printf 'a step names %s, in the test folders — the tests are written apart from the design: which cases, in which files, and how. Name only the code a step changes, and drop a step that is only about tests; the SPECs say what the tests must prove' "$id" ;;
         STEP_NO_SPEC*)       local _sd="${rest#* (}"; _sd="${_sd%)}"
-            printf 'step %s names no SPEC it serves (%s) — give it serves: <the ids of the SPECs it does part of>: its checks are shown them' "$id" "$_sd" ;;
+            printf 'step %s names no SPEC it serves (%s) — give it serves: <the SPECs it does part of>: its checks are shown them' "$id" "$_sd" ;;
         STEP_NO_AREA*)       local _na="${rest#(}"; _na="${_na%)}"
             printf 'a step names no file it changes (%s) — give it areas: <the one file of the repository it changes>' "$_na" ;;
         STEP_AREA_OUTSIDE*)  printf 'a step names a path outside the repository (%s) — name the one file it changes by its path from the repository root' "$id" ;;
         STEP_AREA_FOLDER*)   printf 'a step names a folder (%s), not a file — name the one file it changes, or split it into steps, one file each' "${id:-.}" ;;
         STEP_MANY_FILES*)    printf 'a step names more than one file (%s) — split it into steps, each naming one file' "$rest" ;;
-        STEP_UNKNOWN_SPEC*)  printf 'a step serves %s, which is no SPEC of the design — name only the ids of its SPECs' "$id" ;;
+        STEP_UNKNOWN_SPEC*)  printf '%s is not a SPEC in this design — name a SPEC already in your design by its id (DSLOOP-1), or one you make in this reply by its code (DSLOOP)' "$id" ;;
+        STEP_AMBIGUOUS_SPEC*) local _am="${rest#*matches: }"; _am="${_am%)}"
+            printf '%s matches both %s: name the one you mean by its full id' "$id" "${_am// / and }" ;;
         WIRING_IS_TEST*)     printf 'the wiring file %s is in a test folder — a test is not what runs the change; name the file whose code calls the new code, or files: none' "$id" ;;
         *) printf '%s' "$v" ;;
     esac

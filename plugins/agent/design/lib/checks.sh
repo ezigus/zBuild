@@ -174,7 +174,12 @@ _design_checks() {
         # Split on spaces whatever the caller's IFS (#2579 SV6).
         local -a _svs=(); IFS=' ' read -ra _svs <<< "${_ZBD_STEP_SERVES[_sn]}"
         for _sv in "${_svs[@]}"; do
-            [[ -n "${_ZBD_TEXT[$_sv]+x}" ]] || _dck_add "STEP_UNKNOWN_SPEC $_sv (step $_sid serves an id that is no SPEC of the design)" "$_sid"
+            [[ -n "${_ZBD_TEXT[$_sv]+x}" ]] && continue
+            # A code the reader left as written (#2828): two SPECs have it, or none.
+            local _sm="" _sp
+            [[ "$_sv" != *-* ]] && for _sp in "${_ZBD_SPECS[@]}"; do [[ "$_sp" == "$_sv"-* ]] && _sm+=" $_sp"; done
+            if [[ "$_sm" == " "*" "* ]]; then _dck_add "STEP_AMBIGUOUS_SPEC $_sv (step $_sid; matches:$_sm)" "$_sid"
+            else _dck_add "STEP_UNKNOWN_SPEC $_sv (step $_sid serves an id that is no SPEC of the design)" "$_sid"; fi
         done
     done
 

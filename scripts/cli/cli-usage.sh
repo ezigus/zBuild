@@ -12,7 +12,7 @@ Usage:
 
 Commands:
   --version, version     Print version (semver from the VERSION file; sha/branch
-                         from \$ZBUILD_HOME/version install metadata when set)
+                         from the running engine's install record, or its checkout)
   upgrade --from <dir>   Re-run install.sh from a source clone (pulls main first)
   upgrade --tag <vX>     Fetch a release tarball by tag, verify checksum/signature
                          BEFORE applying, then install (refuses on tamper)

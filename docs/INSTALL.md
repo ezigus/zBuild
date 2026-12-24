@@ -41,8 +41,9 @@ zbuild version
 #   source: /Users/you/code/zBuild
 ```
 
-When invoked directly from the source clone (`bash scripts/zbuild version`),
-the SHA is read from `git rev-parse HEAD` instead of `$ZBUILD_HOME/version`.
+`zbuild version` reads the record of the engine that runs, whatever
+`ZBUILD_HOME` holds. Run from the source clone (`bash scripts/zbuild version`),
+it reads the clone's `git rev-parse HEAD` instead.
 
 ## Upgrading
 
