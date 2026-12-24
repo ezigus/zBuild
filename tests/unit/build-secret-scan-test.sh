@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: ADR-069 (#1136) — the secret scan (C26: test folders left out, #2830); #2371 moved it from the secret-scan
+# Tests: ADR-069 (#1136) — the secret scan (C26: its whole change, test folders too, #2830); #2371 moved it from the secret-scan
 # stage into build (plugins/agent/build/lib/secrets.sh), which scans its own change.
 # Verifies the merge-base..HEAD diff scan: a planted fixture secret → fail (with
 # the offending path), a clean diff → pass, an empty diff → skip, and an
@@ -17,10 +17,6 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
-# Test-author's commits are made by test-author's own code: build reads the
-# mark that code writes.
-# shellcheck source=../../plugins/agent/test-author/plugin.sh
-source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
 
 print_test_header "build's secret scan — diff secret detection (#1136, #2371)"
 setup_test_env "secret-scan"
@@ -68,11 +64,10 @@ OUT2="$(run_scan "$REPO2")"
 assert_json_key "C2: credential assignment → outcome=fail" "$OUT2" '.outcome' "fail"
 assert_json_key "C2: rule is credential_assignment" "$OUT2" '.data.locations[0].rule' "credential_assignment"
 
-# ── Case 26: the test folders are test-author's, not build's ────────────────
-# Build may not change a file in the test folders (its change there is put
-# back), so a secret there is not build's to remove: test-author's own check
-# finds it (ADR-069 §4, §5). #1602 run 51497239104: 15 lines in test-author's
-# files ended both of build's tries.
+# ── Case 26: build scans its whole change, the test folders too ─────────────
+# Test-author's check, which runs first, refuses a secret in its own files
+# (ADR-069 §4), so build meets none there; one any later commit brought in —
+# whatever its message says — is build's finding, under its real name (§5).
 REPO26="$(setup_git_temp_repo ss-repo26)"
 (
     cd "$REPO26"
@@ -80,53 +75,23 @@ REPO26="$(setup_git_temp_repo ss-repo26)"
     mkdir -p tests plugins/agent/x/tests
     printf 'api_key = "%s"\n' "$CRED_VAL" > tests/a-test.sh
     printf 'api_key = "%s"\n' "$CRED_VAL" > plugins/agent/x/tests/b-test.sh
-    _ta_commit_testfiles "" "$PWD" "test-author: tests" >/dev/null
-    printf 'api_key = "%s"\n' "$CRED_VAL" > creds.sh
-    "$GIT" add -A; "$GIT" commit -q -m "build: creds" -m "Zbuild-Stage: build"
-)
-OUT26="$(run_scan "$REPO26")"
-assert_eq "C26: a secret in a test-folder file is not build's finding; one outside is" \
-    "creds.sh" "$(jq -r '[.data.locations[].file] | join(" ")' <<< "$OUT26")"
-
-# A test-folder file whose name git quotes is still in the test folders.
-REPO29="$(setup_git_temp_repo ss-repo29)"
-(
-    cd "$REPO29"
-    "$GIT" checkout -q -b feature
-    mkdir -p tests
     printf 'api_key = "%s"\n' "$CRED_VAL" > "tests/caf$(printf '\303\251')-test.sh"
     printf 'api_key = "%s"\n' "$CRED_VAL" > 'tests/a"b-test.sh'
-    _ta_commit_testfiles "" "$PWD" "test-author: tests" >/dev/null
+    "$GIT" add -A; "$GIT" commit -q -m "tests" -m "Zbuild-Stage: test-author"
+    printf 'api_key = "%s"\n' "$CRED_VAL" > creds.sh
+    "$GIT" add -A; "$GIT" commit -q -m "build: creds"
 )
-OUT29="$(run_scan "$REPO29")"
-assert_json_key "C29: a test-folder file whose name git quotes (non-ASCII, a quote mark) is left out too" "$OUT29" '.outcome' "pass"
+OUT26="$(run_scan "$REPO26")"
+assert_eq "C26: build scans its whole change, the test folders too, each file under its real name" \
+    "creds.sh plugins/agent/x/tests/b-test.sh tests/a\"b-test.sh tests/a-test.sh tests/caf$(printf '\303\251')-test.sh" \
+    "$(jq -r '[.data.locations[].file] | sort | join(" ")' <<< "$OUT26")"
 
 # The file of the scan's first finding, or nothing.
 _first_file() { local l="${_BUILD_SECRET_LOCATIONS[0]:-}"; printf '%s' "${l%%$'\t'*}"; }
-# A test-folder file build itself committed this round (its put-back reads only
-# what is not committed) is build's: the scan keeps it.
-REPO28="$(setup_git_temp_repo ss-repo28)"
-(
-    cd "$REPO28"
-    "$GIT" checkout -q -b feature
-    mkdir -p tests
-    printf 'api_key = "%s"\n' "$CRED_VAL" > tests/a-test.sh
-    _ta_commit_testfiles "" "$PWD" "test-author: tests" >/dev/null
-)
-_r28="$("$GIT" -C "$REPO28" rev-parse HEAD)"
-( cd "$REPO28"; printf 'api_key = "%s"\n' "$CRED_VAL" > tests/b-test.sh; "$GIT" add -A; "$GIT" commit -q -m "build: commits a test" )
-_BUILD_ROUND_BASE="$_r28" _build_secret_check "$REPO28" >/dev/null 2>&1 || true
-assert_eq "C28: a test-folder file build committed this round is build's finding; test-author's is not" \
-    "1|tests/b-test.sh" "${#_BUILD_SECRET_LOCATIONS[@]}|$(_first_file)"
-# ... and in every round after: a test-folder file a commit not test-author's
-# touched stays build's, whenever it was committed.
-_BUILD_ROUND_BASE="$("$GIT" -C "$REPO28" rev-parse HEAD)" _build_secret_check "$REPO28" >/dev/null 2>&1 || true
-assert_eq "C32: a test-folder file build committed in an earlier round is still build's finding" \
-    "1|tests/b-test.sh" "${#_BUILD_SECRET_LOCATIONS[@]}|$(_first_file)"
 
 # With no merge base (a shallow clone), test-author cannot tell which lines its
 # branch added, so it scans none: build's scan, from the run's start commit,
-# then keeps the test folders.
+# reads the test folders as ever.
 REPO27="$(setup_git_temp_repo ss-repo27)"
 (
     cd "$REPO27"
@@ -349,14 +314,14 @@ assert_eq "C17: the reason for C16 — an all-alphabetic password is still caugh
     || assert_fail "[SPEC-4] true-neg corpus must sweep >=20 lines" "swept $_corpus_neg"
 
 # An allowlist file with CRLF line endings still clears its paths.
-printf '# fixtures\r\ncreds.sh\r\n' > "$TEST_TEMP_DIR/allow-crlf.txt"
+printf '# fixtures\r\ncreds.sh\r\ntests/*\r\nplugins/*\r\n' > "$TEST_TEMP_DIR/allow-crlf.txt"
 OUT30="$(run_scan "$REPO26" "$TEST_TEMP_DIR/allow-crlf.txt")"
 assert_json_key "C30: an allowlist with CRLF line endings still clears its paths" "$OUT30" '.outcome' "pass"
 
-# git's diff prefix settings move no file out of the test folders.
+# git's diff prefix settings change no file's name.
 "$GIT" -C "$REPO26" config diff.srcPrefix src/; "$GIT" -C "$REPO26" config diff.dstPrefix dst/
 run_scan "$REPO26" >/dev/null
-assert_eq "C31: git's diff prefix settings move no file out of the test folders" "creds.sh" "$(_first_file)"
+assert_eq "C31: git's diff prefix settings change no file's name" "creds.sh" "$(_first_file)"
 
 cleanup_test_env
 print_test_results  # exits with $FAIL

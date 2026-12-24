@@ -173,11 +173,9 @@ zbuild_secret_path_allowlisted() {
 # against the patterns, each file the diff adds or changes against the .env
 # rule. A file's name is read from its "diff --git" line, which holds it twice
 # (with --no-renames, both alike), so an empty file, a header git quotes and a
-# "+++" line inside a hunk all name it right. ZB_SECRET_SKIP_GLOBS leaves out
-# the files they match, save those keyed in ZB_SECRET_KEEP;
-# ZB_SECRET_ONLY_GLOBS reads only the files they match.
-ZB_SECRET_SKIP_GLOBS=(); ZB_SECRET_ONLY_GLOBS=()
-declare -gA ZB_SECRET_KEEP=()
+# "+++" line inside a hunk all name it right. ZB_SECRET_ONLY_GLOBS, when set,
+# reads only the files they match.
+ZB_SECRET_ONLY_GLOBS=()
 _zb_secret_glob() {
     local _p="$1" _g; shift
     # shellcheck disable=SC2053  # each is a glob
@@ -209,8 +207,6 @@ _zb_secret_name_v() {
     if [[ "$_r" == \"* ]]; then _zb_git_unquote_v _zsn "${_r:0:(${#_r}-1)/2}"; _zsn="${_zsn#a/}"
     else _zsn="${_r:2:(${#_r}-1)/2-2}"; fi
     if { (( ${#ZB_SECRET_ONLY_GLOBS[@]} )) && ! _zb_secret_glob "$_zsn" "${ZB_SECRET_ONLY_GLOBS[@]}"; } \
-        || { (( ${#ZB_SECRET_SKIP_GLOBS[@]} )) && [[ -z "${ZB_SECRET_KEEP[$_zsn]:-}" ]] \
-            && _zb_secret_glob "$_zsn" "${ZB_SECRET_SKIP_GLOBS[@]}"; } \
         || zbuild_secret_path_allowlisted "$_zsn"; then _zsn=""; fi
     return 0
 }

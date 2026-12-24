@@ -92,7 +92,6 @@
 # B38 [change] a diff that fails partway puts none of the diff in the reason
 # B39 [change] an empty .env file committed to the test folders is a finding
 # B40 [change] a test file whose name git quotes is read under its real name
-# B41 [change] test-author's commit says it is test-author's
 # B42 [change] a test file the try wrote in a folder under the test folders is read
 set -uo pipefail
 
@@ -402,9 +401,6 @@ assert_contains "[B40] a .env file whose name git quotes is read under its real 
     'tests/a"b.env is a .env secrets file'
 assert_contains "[B40] ... and a test file's secret-like line too" "$FINDINGS" \
     'tests/q"x-test.sh line 2 holds a secret-like value (credential_assignment)'
-WRITE=(passes); _run
-assert_eq "[B41] test-author's commit says it is test-author's" "pass|test-author" \
-    "$OUTCOME|$(git -C "$R" log -1 --format='%(trailers:key=Zbuild-Stage,valueonly)' | tr -d '\n')"
 WRITE=(passes); DEEP=1 _run
 assert_contains "[B42] a test file in a folder under the test folders is read" "$FINDINGS" \
     "tests/unit/deep-test.sh line 2 holds a secret-like value (credential_assignment)"

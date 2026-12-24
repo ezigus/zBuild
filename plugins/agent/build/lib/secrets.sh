@@ -40,9 +40,7 @@ _ss_scan_diff() { zbuild_secret_scan_diff; }
 # when it could not (its library did not load, no base commit, git diff failed),
 # with _BUILD_SECRET_WHY saying which: a diff nobody scanned is not clean. An
 # empty diff git produced is. The base is the merge-base with the trunk, else the
-# commit the run started from; from the merge-base, files in the test folders are
-# left out. rc 0.
-# shellcheck disable=SC2034  # the ZB_SECRET_* settings are read by zbuild_secret_scan_diff
+# commit the run started from. rc 0.
 _build_secret_check() {
     local repo_root="$1" base diff_text findings f l r
     _BUILD_SECRET_FINDINGS=(); _BUILD_SECRET_LOCATIONS=(); _BUILD_SECRET_OUTCOME=""; _BUILD_SECRET_WHY=""
@@ -52,9 +50,6 @@ _build_secret_check() {
     fi
     [[ -n "$repo_root" ]] || return 0
     base="$(zbuild_resolve_merge_base "$repo_root")"
-    # The test folders are test-author's to scan only when it can tell the
-    # branch's lines, from this same base; from the run's start commit they stay.
-    local own="${base:+1}"
     : "${base:=${ZBUILD_RUN_START_COMMIT:-}}"
     if [[ -z "$base" ]]; then
         _BUILD_SECRET_OUTCOME=broken
@@ -71,21 +66,7 @@ _build_secret_check() {
         return 0
     fi
     [[ -n "$diff_text" ]] || return 0
-    # A file in the test folders is test-author's, which its check scans: build
-    # may not change it (its change there is put back) (ADR-069 §4, §5). One a
-    # commit not test-author's touched stays build's; when that cannot be told,
-    # every one does.
-    local p g="" lf="${ZBUILD_STAGE_SCRATCH:-${TMPDIR:-/tmp}}/build-secret-keep.lst"
-    ZB_SECRET_SKIP_GLOBS=(); ZB_SECRET_KEEP=()
-    if [[ -n "$own" ]] && declare -F zb_test_path_globs_v >/dev/null 2>&1 \
-        && git -C "$repo_root" log --invert-grep --grep='^Zbuild-Stage: test-author$' \
-            --format= --name-only -z --no-renames "$base..HEAD" > "$lf" 2>/dev/null; then
-        zb_test_path_globs_v g "$repo_root"; read -ra ZB_SECRET_SKIP_GLOBS <<< "$g"
-        # shellcheck disable=SC2004  # an associative array: the key keeps its $
-        while IFS= read -r -d '' p; do [[ -n "$p" ]] && ZB_SECRET_KEEP[$p]=1; done < "$lf"
-    fi
     findings="$(printf '%s\n' "$diff_text" | _ss_scan_diff)"
-    ZB_SECRET_SKIP_GLOBS=(); ZB_SECRET_KEEP=()
     while IFS=$'\t' read -r f l r; do
         [[ -n "$f" ]] || continue
         _BUILD_SECRET_LOCATIONS+=("$f"$'\t'"$l"$'\t'"$r")

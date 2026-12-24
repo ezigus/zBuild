@@ -258,11 +258,11 @@ _ta_real_tree() {
 declare -F zbuild_scan_secret_content >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/secret-patterns.sh"
 # _ta_secrets <repo> — sets _TA_SECRET_FINDINGS: a secret-like value on a line
 # the branch added to the test folders, or a .env file there, found by the
-# stage that can fix it. It runs build's own scan (secret-patterns.sh) on the
-# test folders as they stand against the merge base — what build's scan read
-# before it left them out — files not committed yet included. With no merge
-# base it scans none: build's scan then keeps the test folders (ADR-069 §4,
-# §5). A diff it could not read returns 1, why in _TA_SECRET_ERR.
+# stage that can fix it, before build's scan of the same lines. It runs build's
+# own scan (secret-patterns.sh) on the test folders as they stand against the
+# merge base, files not committed yet included. With no merge base it scans
+# none (ADR-069 §4). A change it could not read returns 1, why in
+# _TA_SECRET_ERR.
 # shellcheck disable=SC2034  # the ZB_SECRET_* settings are read by zbuild_secret_scan_diff
 _ta_secrets() {
     local repo="$1" base g f l r dt; local -a globs=() d=(-c color.ui=never -c core.quotePath=false diff
@@ -283,7 +283,7 @@ _ta_secrets() {
         _TA_SECRET_ERR="its secret scan could not read the branch's change: ${e//$'\n'/ }"
         _TA_SECRET_ERR="${_TA_SECRET_ERR:0:400}"; return 1
     fi
-    ZB_SECRET_SKIP_GLOBS=(); ZB_SECRET_KEEP=(); ZB_SECRET_ONLY_GLOBS=("${globs[@]}")
+    ZB_SECRET_ONLY_GLOBS=("${globs[@]}")
     while IFS=$'\t' read -r f l r; do
         [[ -n "$f" && -z "${seen["$f"$'\t'"$l"$'\t'"$r"]:-}" ]] || continue
         seen["$f"$'\t'"$l"$'\t'"$r"]=1
