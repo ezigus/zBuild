@@ -26,6 +26,8 @@
 #   B1 (#2304, ADR-069 §4): an already-done requirement is not in build's list
 #   B2 (#2525, ADR-069 §4): a [doc] requirement is in build's list, told to make
 #      the doc say it — no test checks it
+#   B3 (ADR-067 §2): each requirement's words are in build's own section once,
+#      on its line in the must-cover list
 #   SPEC-5 [change]: build does not author or modify assertions at all (#2022).
 #                    The branching rule this SPEC once described still let build
 #                    decide an assertion did not test its SPEC and rewrite it —
@@ -137,6 +139,9 @@ assert_contains "[SPEC-3] the must-cover list names what SPEC-7 requires" \
     "$_ids_section" "live under data:{} not at the top level"
 assert_contains "[SPEC-3] and what SPEC-9 requires" \
     "$_ids_section" "does not construct artifact paths internally"
+
+_n3="$(grep -o 'live under data:{} not at the top level' <<< "$PROMPT" | wc -l | tr -d ' ')"
+assert_eq "[B3] each requirement's words are in the prompt once" "1" "$_n3"
 
 # ─── SPEC-4: unresolvable text degrades, never drops or crashes ──────────────
 print_test_section "4. an unresolvable SPEC degrades to id-only"
