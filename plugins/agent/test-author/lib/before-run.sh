@@ -276,7 +276,8 @@ _ta_secrets() {
     # git's messages kept apart from the diff: a warning cannot break a line
     # of it, and the reason holds git's words, none of the diff.
     local ef="${ZBUILD_STAGE_SCRATCH:-${TMPDIR:-/tmp}}/test-author-secrets.err" e=""
-    if ! dt="$(git -C "$repo" "${d[@]}" "$base" 2>"$ef")" \
+    # Plain pathspecs: their * crosses a /, as the globs' does in bash.
+    if ! dt="$(git -C "$repo" "${d[@]}" "$base" -- "${globs[@]}" 2>"$ef")" \
         || ! dt+=$'\n'"$(_ta_untracked_diff "$repo" "${globs[@]}" 2>"$ef")"; then
         IFS= read -r -d '' e < "$ef" || true
         _TA_SECRET_ERR="its secret scan could not read the branch's change: ${e//$'\n'/ }"
@@ -300,9 +301,8 @@ _ta_secrets() {
 # folders, as a diff that adds it whole; 1 when one cannot be listed or read.
 _ta_untracked_diff() {
     local repo="$1" f l; shift
-    local -a ps=(); for f in "$@"; do ps+=(":(glob)$f"); done
     local lf="${ZBUILD_STAGE_SCRATCH:-${TMPDIR:-/tmp}}/test-author-untracked.lst"
-    git -C "$repo" ls-files -o --exclude-standard -z -- "${ps[@]}" > "$lf" || return 1
+    git -C "$repo" ls-files -o --exclude-standard -z -- "$@" > "$lf" || return 1
     while IFS= read -r -d '' f; do
         [[ -f "$repo/$f" ]] || continue
         [[ -r "$repo/$f" ]] || { printf '%s cannot be read\n' "$f" >&2; return 1; }

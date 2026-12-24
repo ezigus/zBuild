@@ -17,6 +17,10 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
+# Test-author's commits are made by test-author's own code: build reads the
+# mark that code writes.
+# shellcheck source=../../plugins/agent/test-author/plugin.sh
+source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
 
 print_test_header "build's secret scan — diff secret detection (#1136, #2371)"
 setup_test_env "secret-scan"
@@ -76,7 +80,7 @@ REPO26="$(setup_git_temp_repo ss-repo26)"
     mkdir -p tests plugins/agent/x/tests
     printf 'api_key = "%s"\n' "$CRED_VAL" > tests/a-test.sh
     printf 'api_key = "%s"\n' "$CRED_VAL" > plugins/agent/x/tests/b-test.sh
-    "$GIT" add -A; "$GIT" commit -q -m "test-author: tests" -m "Zbuild-Stage: test-author"
+    _ta_commit_testfiles "" "$PWD" "test-author: tests" >/dev/null
     printf 'api_key = "%s"\n' "$CRED_VAL" > creds.sh
     "$GIT" add -A; "$GIT" commit -q -m "build: creds" -m "Zbuild-Stage: build"
 )
@@ -92,7 +96,7 @@ REPO29="$(setup_git_temp_repo ss-repo29)"
     mkdir -p tests
     printf 'api_key = "%s"\n' "$CRED_VAL" > "tests/caf$(printf '\303\251')-test.sh"
     printf 'api_key = "%s"\n' "$CRED_VAL" > 'tests/a"b-test.sh'
-    "$GIT" add -A; "$GIT" commit -q -m "test-author: tests" -m "Zbuild-Stage: test-author"
+    _ta_commit_testfiles "" "$PWD" "test-author: tests" >/dev/null
 )
 OUT29="$(run_scan "$REPO29")"
 assert_json_key "C29: a test-folder file whose name git quotes (non-ASCII, a quote mark) is left out too" "$OUT29" '.outcome' "pass"
@@ -107,7 +111,7 @@ REPO28="$(setup_git_temp_repo ss-repo28)"
     "$GIT" checkout -q -b feature
     mkdir -p tests
     printf 'api_key = "%s"\n' "$CRED_VAL" > tests/a-test.sh
-    "$GIT" add -A; "$GIT" commit -q -m "test-author: tests" -m "Zbuild-Stage: test-author"
+    _ta_commit_testfiles "" "$PWD" "test-author: tests" >/dev/null
 )
 _r28="$("$GIT" -C "$REPO28" rev-parse HEAD)"
 ( cd "$REPO28"; printf 'api_key = "%s"\n' "$CRED_VAL" > tests/b-test.sh; "$GIT" add -A; "$GIT" commit -q -m "build: commits a test" )

@@ -85,17 +85,15 @@
 #             locale
 # B33 [guard]  a test file the try wrote and has not committed is read: its
 #             secret-like line is a finding
-# B34 [change] a secret-like line an earlier try committed and this try took
-#             out is no finding
+# B34 [change] a secret-like line committed earlier and taken out: no finding
 # B35 [change] git's diff prefix settings hide no file from the scan
-# B36 [change] a scan that could not read the branch's diff is no pass: the try
-#             is broken and says why
-# B37 [guard]  a test file the try wrote that the scan cannot read is no pass:
-#             the try is broken and says why
+# B36 [change] a scan that could not read the branch's diff: broken, saying why
+# B37 [guard]  a test file the scan cannot read: the try is broken, saying why
 # B38 [change] a diff that fails partway puts none of the diff in the reason
 # B39 [change] an empty .env file committed to the test folders is a finding
 # B40 [change] a test file whose name git quotes is read under its real name
 # B41 [change] test-author's commit says it is test-author's
+# B42 [change] a test file the try wrote in a folder under the test folders is read
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -192,6 +190,7 @@ _run() {
     [[ -z "${PREFIX:-}" ]] || { _body secret "$T2" > "$R/tests/p-test.sh"; : > "$R/tests/q-test.sh"; }
     ( cd "$R" && : > tests/a-test.sh && git add -A && git commit -q -m tests ) >/dev/null 2>&1
     [[ -z "${UNTRACKED:-}" ]] || _body secret "$T2" > "$R/tests/new-test.sh"
+    [[ -z "${DEEP:-}" ]] || { mkdir -p "$R/tests/unit"; _body secret "$T2" > "$R/tests/unit/deep-test.sh"; }
     [[ -z "${LOCKP:-}" ]] || { printf 'y\n' >> "$R/tests/z-test.sh"; chmod 000 "$R/tests/z-test.sh"; }
     [[ -z "${LOCKED:-}" ]] || { _body secret "$T2" > "$R/tests/locked-test.sh"; chmod 000 "$R/tests/locked-test.sh"; }
     [[ -z "${REMOVED:-}" ]] || printf '# fixed\n' > "$R/tests/p-test.sh"
@@ -389,13 +388,11 @@ assert_contains "[B36] ... and says why" "$(jq -r '.reason // ""' "$A/test-autho
 WRITE=(passes); LOCKED=1 _run
 assert_eq "[B37] a test file the scan cannot read is no pass: the try is broken" "broken" "$OUTCOME"
 assert_contains "[B37] ... and says why" "$(jq -r '.reason // ""' "$A/test-author-output.json" 2>/dev/null)" "tests/locked-test.sh"
-chmod 644 "$R/tests/locked-test.sh" 2>/dev/null || true
 WRITE=(passes); LOCKP=1 _run
 _r38="$(jq -r '.reason // ""' "$A/test-author-output.json" 2>/dev/null)"
 assert_eq "[B38] a diff that fails partway is no pass" "broken" "$OUTCOME"
-[[ -n "$_r38" && "$_r38" != *fakevalue* ]] && assert_pass "[B38] ... and puts none of the diff in the reason" \
-    || assert_fail "[B38] ... and puts none of the diff in the reason" "reason: ${_r38//fakevalue/<VALUE>}"
-chmod 644 "$R/tests/z-test.sh" 2>/dev/null || true
+case "$_r38" in *fakevalue*) _v38=holds ;; "") _v38=empty ;; *) _v38=none ;; esac
+assert_eq "[B38] ... and puts none of the diff in the reason" "none" "$_v38"
 WRITE=(passes); EMPTYENV=1 _run
 assert_contains "[B39] an empty .env file committed to the test folders is a finding" "$FINDINGS" \
     "tests/fixtures/.env is a .env secrets file"
@@ -407,6 +404,9 @@ assert_contains "[B40] ... and a test file's secret-like line too" "$FINDINGS" \
 WRITE=(passes); _run
 assert_eq "[B41] test-author's commit says it is test-author's" "pass|test-author" \
     "$OUTCOME|$(git -C "$R" log -1 --format='%(trailers:key=Zbuild-Stage,valueonly)' | tr -d '\n')"
+WRITE=(passes); DEEP=1 _run
+assert_contains "[B42] a test file in a folder under the test folders is read" "$FINDINGS" \
+    "tests/unit/deep-test.sh line 2 holds a secret-like value (credential_assignment)"
 WRITE=(passes); WIDEFILE=1 _run
 assert_contains "[B31] a UTF-16 file is read as build's scan read it: its secret-like line is a finding" "$FINDINGS" \
     "tests/wide.dat line 1 holds a secret-like value (credential_assignment)"

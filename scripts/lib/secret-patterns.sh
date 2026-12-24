@@ -62,7 +62,7 @@ zbuild_mask_secrets_v() {
 zbuild_secret_rule_v() {
     local -n _zsr="$1"; local _zsr_l="$2" _zsr_nc=0
     # Bytes, not characters: a byte that is not UTF-8 hides no match (the
-    # patterns are ASCII), as grep reads it.
+    # patterns are ASCII), in any locale.
     local LC_ALL=C
     _zsr=""
     if [[ "$_zsr_l" =~ $_ZB_SECRET_GH_RE ]]; then _zsr=github_token
@@ -190,8 +190,10 @@ _zb_git_unquote_v() {
     _zgu=""
     while (( _i < ${#_s} )); do
         _c="${_s:_i:1}"
+        # shellcheck disable=SC1003  # a lone backslash
         if [[ "$_c" != '\' ]]; then _zgu+="$_c"; _i+=1; continue; fi
         _c="${_s:_i+1:1}"
+        # shellcheck disable=SC2059  # the format is the octal escape git wrote
         case "$_c" in
             [0-7]) printf -v _ch "\\${_s:_i+1:3}"; _zgu+="$_ch"; _i+=4; continue ;;
             n) _zgu+=$'\n' ;; t) _zgu+=$'\t' ;; a) _zgu+=$'\a' ;; b) _zgu+=$'\b' ;;
