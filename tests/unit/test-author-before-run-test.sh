@@ -67,24 +67,16 @@
 #             branch added, though this try left them as they were (#1602 run
 #             51497239104: a helper the test sources was missing, the file died)
 # B24 [change] a finding that a test fails on the old code says what it printed
-# B25 [change] a secret-like value on a line the branch added to a test file is
-#             a finding for test-author, naming the file, line and rule, never
-#             the value; the same line marked secret-scan:allow is none
-# B26 [change] a .env file the branch added to the test folders is a finding for
-#             test-author: build's scan leaves those folders out
+# B25 [change] a secret-like line the branch added to a test file is test-author's
+#             finding (file, line, rule, never the value); secret-scan:allow: none
+# B26 [change] a .env file the branch added to the test folders is a finding
 # B27 [change] a helper the branch renamed, unchanged, is beside the test too
-# B28 [guard]  a secret-like line main already has, in a test file the branch
-#             edits elsewhere, is other work's: no finding
-# B29 [change] a test-folder file git calls binary (a NUL byte) is read as text:
-#             its secret-like line is a finding
-# B30 [guard]  a test file the branch only took lines out of keeps main's lines
-#             main's: no finding
-# B31 [change] a test file in UTF-16 is read as build's scan read it: its
-#             secret-like line is a finding
-# B32 [change] a byte that is not UTF-8 on the line hides nothing, whatever the
-#             locale
-# B33 [guard]  a test file the try wrote and has not committed is read: its
-#             secret-like line is a finding
+# B28 [guard]  a secret-like line main already has, the file edited elsewhere: none
+# B29 [change] a test-folder file git calls binary (a NUL byte) is read as text
+# B30 [guard]  a test file the branch only took lines out of: main's lines, none
+# B31 [change] a test file in UTF-16 is read as build's scan reads it
+# B32 [change] a byte that is not UTF-8 on the line hides nothing, in any locale
+# B33 [guard]  a test file the try wrote and has not committed is read
 # B34 [change] a secret-like line committed earlier and taken out: no finding
 # B35 [change] git's diff prefix settings hide no file from the scan
 # B36 [change] a scan that could not read the branch's diff: broken, saying why
@@ -93,6 +85,9 @@
 # B39 [change] an empty .env file committed to the test folders is a finding
 # B40 [change] a test file whose name git quotes is read under its real name
 # B42 [change] a test file the try wrote in a folder under the test folders is read
+# B43 [change] a secret scan whose code did not load is no pass: the try is broken
+# B44 [change] with no merge base it scans from the run's start commit, as build does
+# B45 [change] a symlink the try added is read as git stores it, its target's name
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -182,17 +177,19 @@ _run() {
     [[ -z "${ENVFILE:-}" ]] || { mkdir -p "$R/tests/fixtures"; printf 'A=1\n' > "$R/tests/fixtures/.env"; }
     _body passes "$T2" > "$R/tests/b-test.sh"
     [[ -z "${HELPER:-}" ]] || printf 'helper_ok() { return 0; }\n' > "$R/tests/helper.sh"
-    [[ -z "${REMOVED:-}" ]] || _body secret "$T2" > "$R/tests/p-test.sh"
+    [[ -z "${REMOVED:-}${NOMAIN:-}" ]] || _body secret "$T2" > "$R/tests/p-test.sh"
     [[ -z "${LOCKP:-}" ]] || { _body secret "$T2" > "$R/tests/0-test.sh"; printf 'x\n' > "$R/tests/z-test.sh"; }
     [[ -z "${EMPTYENV:-}" ]] || { mkdir -p "$R/tests/fixtures"; : > "$R/tests/fixtures/.env"; }
     [[ -z "${QUOTED:-}" ]] || { printf 'A=1\n' > "$R/tests/a\"b.env"; _body secret "$T2" > "$R/tests/q\"x-test.sh"; }
     [[ -z "${PREFIX:-}" ]] || { _body secret "$T2" > "$R/tests/p-test.sh"; : > "$R/tests/q-test.sh"; }
     ( cd "$R" && : > tests/a-test.sh && git add -A && git commit -q -m tests ) >/dev/null 2>&1
     [[ -z "${UNTRACKED:-}" ]] || _body secret "$T2" > "$R/tests/new-test.sh"
+    [[ -z "${LINKED:-}" ]] || { local _k="WF_TOK" _v="fakeval"; _k+="EN"; _v+="ue0001xyz"; ln -s "$_k=$_v" "$R/tests/l-test.sh"; }
     [[ -z "${DEEP:-}" ]] || { mkdir -p "$R/tests/unit"; _body secret "$T2" > "$R/tests/unit/deep-test.sh"; }
     [[ -z "${LOCKP:-}" ]] || { printf 'y\n' >> "$R/tests/z-test.sh"; chmod 000 "$R/tests/z-test.sh"; }
     [[ -z "${LOCKED:-}" ]] || { _body secret "$T2" > "$R/tests/locked-test.sh"; chmod 000 "$R/tests/locked-test.sh"; }
     [[ -z "${REMOVED:-}" ]] || printf '# fixed\n' > "$R/tests/p-test.sh"
+    [[ -z "${NOMAIN:-}" ]] || { export ZBUILD_RUN_START_COMMIT; ZBUILD_RUN_START_COMMIT="$(git -C "$R" rev-parse main)"; git -C "$R" branch -q -D main; }
     [[ -z "${PREFIX:-}" ]] || { git -C "$R" config diff.srcPrefix src/; git -C "$R" config diff.dstPrefix dst/
         _body secret "$T2" > "$R/tests/q-test.sh"; }
     [[ -z "${DIFFFAIL:-}" ]] || { local _t; _t="$(git -C "$R" rev-parse 'main^{tree}')"
@@ -387,7 +384,7 @@ assert_contains "[B36] ... and says why" "$(jq -r '.reason // ""' "$A/test-autho
 WRITE=(passes); LOCKED=1 _run
 assert_eq "[B37] a test file the scan cannot read is no pass: the try is broken" "broken" "$OUTCOME"
 assert_contains "[B37] ... and says why" "$(jq -r '.reason // ""' "$A/test-author-output.json" 2>/dev/null)" \
-    "secret scan could not read the branch's change: tests/locked-test.sh cannot be read"
+    "secret scan could not read the branch's change: error: open(\"tests/locked-test.sh\")"
 WRITE=(passes); LOCKP=1 _run
 _r38="$(jq -r '.reason // ""' "$A/test-author-output.json" 2>/dev/null)"
 assert_eq "[B38] a diff that fails partway is no pass" "broken" "$OUTCOME"
@@ -401,6 +398,12 @@ assert_contains "[B40] a .env file whose name git quotes is read under its real 
     'tests/a"b.env is a .env secrets file'
 assert_contains "[B40] ... and a test file's secret-like line too" "$FINDINGS" \
     'tests/q"x-test.sh line 2 holds a secret-like value (credential_assignment)'
+WRITE=(passes); NOMAIN=1 _run
+assert_contains "[B44] with no merge base it scans from the run's start commit" "$FINDINGS" "tests/p-test.sh line 2 holds a secret-like value"; unset ZBUILD_RUN_START_COMMIT
+WRITE=(passes); LINKED=1 _run
+assert_contains "[B45] a symlink is read as git stores it" "$FINDINGS" "tests/l-test.sh line 1 holds a secret-like value (credential_assignment)"
+_o43="$(unset -f zbuild_secret_scan_diff; WRITE=(passes); _run; printf '%s' "$OUTCOME")"
+assert_eq "[B43] a secret scan whose code did not load is no pass: the try is broken" "broken" "$_o43"
 WRITE=(passes); DEEP=1 _run
 assert_contains "[B42] a test file in a folder under the test folders is read" "$FINDINGS" \
     "tests/unit/deep-test.sh line 2 holds a secret-like value (credential_assignment)"

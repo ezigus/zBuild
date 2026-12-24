@@ -260,25 +260,33 @@ declare -F zbuild_scan_secret_content >/dev/null 2>&1 || source "${BASH_SOURCE[0
 # the branch added to the test folders, or a .env file there, found by the
 # stage that can fix it, before build's scan of the same lines. It runs build's
 # own scan (secret-patterns.sh) on the test folders as they stand against the
-# merge base, files not committed yet included. With no merge base it scans
-# none (ADR-069 §4). A change it could not read returns 1, why in
-# _TA_SECRET_ERR.
+# base that scan reads from, files not committed yet included (ADR-069 §4). A
+# change it could not read returns 1, why in _TA_SECRET_ERR.
 # shellcheck disable=SC2034  # the ZB_SECRET_* settings are read by zbuild_secret_scan_diff
 _ta_secrets() {
     local repo="$1" base g f l r dt; local -a globs=() d=(-c color.ui=never -c core.quotePath=false diff
         --no-color --no-ext-diff --no-textconv --no-renames -a --src-prefix=a/ --dst-prefix=b/)
     local -A seen=()
     _TA_SECRET_FINDINGS=() _TA_SECRET_ERR=""
+    declare -F zbuild_secret_scan_diff >/dev/null 2>&1 \
+        || { _TA_SECRET_ERR="its secret scan's code did not load"; return 1; }
+    # The base build's scan reads from: the merge base, else the run's start.
     zbuild_resolve_merge_base_v base "$repo" 2>/dev/null || true
+    : "${base:=${ZBUILD_RUN_START_COMMIT:-}}"
     [[ -n "$base" ]] || return 0
     zb_test_path_globs_v g "$repo"; read -ra globs <<< "$g"
     (( ${#globs[@]} )) || return 0
     # git's messages kept apart from the diff: a warning cannot break a line
-    # of it, and the reason holds git's words, none of the diff.
-    local ef="${ZBUILD_STAGE_SCRATCH:-${TMPDIR:-/tmp}}/test-author-secrets.err" e=""
-    # Plain pathspecs: their * crosses a /, as the globs' does in bash.
-    if ! dt="$(git -C "$repo" "${d[@]}" "$base" -- "${globs[@]}" 2>"$ef")" \
-        || ! dt+=$'\n'"$(_ta_untracked_diff "$repo" "${globs[@]}" 2>"$ef")"; then
+    # of it, and the reason holds git's words, none of the diff. Untracked
+    # files go into a copy of the index as ones to add, so git shows them as
+    # it will commit them (names, links); plain pathspecs: * crosses a /.
+    local sd="${ZBUILD_STAGE_SCRATCH:-${TMPDIR:-/tmp}}" e="" ix
+    local ef="$sd/test-author-secrets.err" lf="$sd/test-author-untracked.lst" tix="$sd/test-author-secrets.idx"
+    if ! ix="$(git -C "$repo" rev-parse --path-format=absolute --git-path index 2>"$ef")" \
+        || ! { [[ ! -f "$ix" ]] || cp "$ix" "$tix" 2>"$ef"; } \
+        || ! git -C "$repo" ls-files -o --exclude-standard -z -- "${globs[@]}" > "$lf" 2>"$ef" \
+        || ! { [[ ! -s "$lf" ]] || GIT_INDEX_FILE="$tix" git -C "$repo" add -N --pathspec-from-file="$lf" --pathspec-file-nul 2>"$ef"; } \
+        || ! dt="$(GIT_INDEX_FILE="$tix" git -C "$repo" "${d[@]}" "$base" -- "${globs[@]}" 2>"$ef")"; then
         IFS= read -r -d '' e < "$ef" || true
         _TA_SECRET_ERR="its secret scan could not read the branch's change: ${e//$'\n'/ }"
         _TA_SECRET_ERR="${_TA_SECRET_ERR:0:400}"; return 1
@@ -297,16 +305,3 @@ _ta_secrets() {
     return 0
 }
 
-# _ta_untracked_diff <repo> <glob>... — each untracked file in the test
-# folders, as a diff that adds it whole; 1 when one cannot be listed or read.
-_ta_untracked_diff() {
-    local repo="$1" f l; shift
-    local lf="${ZBUILD_STAGE_SCRATCH:-${TMPDIR:-/tmp}}/test-author-untracked.lst"
-    git -C "$repo" ls-files -o --exclude-standard -z -- "$@" > "$lf" || return 1
-    while IFS= read -r -d '' f; do
-        [[ -f "$repo/$f" ]] || continue
-        [[ -r "$repo/$f" ]] || { printf '%s cannot be read\n' "$f" >&2; return 1; }
-        printf 'diff --git a/%s b/%s\nnew file mode 100644\n@@ -0,0 +1 @@\n' "$f" "$f"
-        while IFS= read -r l || [[ -n "$l" ]]; do printf '+%s\n' "$l"; done < "$repo/$f"
-    done < "$lf"
-}

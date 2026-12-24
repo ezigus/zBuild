@@ -323,5 +323,9 @@ assert_json_key "C30: an allowlist with CRLF line endings still clears its paths
 run_scan "$REPO26" >/dev/null
 assert_eq "C31: git's diff prefix settings change no file's name" "creds.sh" "$(_first_file)"
 
+# A scan whose code did not load is no clean scan.
+_o33="$(unset -f zbuild_secret_scan_diff; _build_secret_check "$REPO26" >/dev/null 2>&1; printf '%s' "${_BUILD_SECRET_OUTCOME:-}")"
+assert_eq "C33: a scan whose code did not load makes the try broken" "broken" "$_o33"
+
 cleanup_test_env
 print_test_results  # exits with $FAIL

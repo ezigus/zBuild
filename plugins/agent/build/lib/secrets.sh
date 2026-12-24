@@ -15,22 +15,16 @@ _ZBUILD_BUILD_SECRETS_LOADED=1
 
 # ─── _ss_scan_content ─────────────────────────────────────────────────────────
 # Conservative secret matcher for a single added line. Echoes a rule name and
-# returns 0 on a match, returns 1 (silent) otherwise. The PEM header pattern is
-# assembled from fragments so this file's own source never contains the literal
-# header string — that would otherwise let the gate flag its own plugin.sh.
-# #1071: the patterns moved to scripts/lib/secret-patterns.sh when the persist
-# stage became a second consumer. One line, judged by the shell (no process).
+# returns 0 on a match, returns 1 (silent) otherwise: the shared patterns
+# (scripts/lib/secret-patterns.sh), judged by the shell (no process).
 _ss_scan_content() { local r; zbuild_secret_rule_v r "$1" || return 1; printf '%s' "$r"; }
 
 # ─── _ss_path_is_env ──────────────────────────────────────────────────────────
 # True (rc=0) when the path is a real .env secrets file (secret-patterns.sh).
 _ss_path_is_env() { zbuild_secret_path_is_env "$@"; }
 
-# ─── _ss_path_allowlisted, _ss_line_pragma_allowlisted, _ss_scan_diff ────────
-# The plugin-local names for the shared scan (secret-patterns.sh), which
-# test-author's check runs too.
-_ss_path_allowlisted() { zbuild_secret_path_allowlisted "$@"; }
-_ss_line_pragma_allowlisted() { zbuild_secret_line_allowlisted "$1"; }
+# ─── _ss_scan_diff ────────────────────────────────────────────────────────────
+# The shared scan (secret-patterns.sh), which test-author's check runs too.
 _ss_scan_diff() { zbuild_secret_scan_diff; }
 
 # _build_secret_check <repo_root>
@@ -44,7 +38,8 @@ _ss_scan_diff() { zbuild_secret_scan_diff; }
 _build_secret_check() {
     local repo_root="$1" base diff_text findings f l r
     _BUILD_SECRET_FINDINGS=(); _BUILD_SECRET_LOCATIONS=(); _BUILD_SECRET_OUTCOME=""; _BUILD_SECRET_WHY=""
-    if ! declare -F zbuild_resolve_merge_base >/dev/null 2>&1 || [[ -n "${_ZBUILD_CONTRACT_LOAD_ERRORS:-}" ]]; then
+    if ! declare -F zbuild_resolve_merge_base >/dev/null 2>&1 || ! declare -F zbuild_secret_scan_diff >/dev/null 2>&1 \
+        || [[ -n "${_ZBUILD_CONTRACT_LOAD_ERRORS:-}" ]]; then
         _BUILD_SECRET_OUTCOME=broken; _BUILD_SECRET_WHY="the secret scan's code did not load"
         return 0
     fi
