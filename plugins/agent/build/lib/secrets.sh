@@ -64,7 +64,7 @@ _build_secret_check() {
     # Plain text whatever the repository or the host asks: no colour, no
     # external or converted diff, and binary files shown as text (a .env with a
     # NUL byte, a file marked -diff). Bash drops a NUL byte, with a warning.
-    local -a dcmd=(git -C "$repo_root" -c color.ui=never -c core.quotePath=false diff --no-color --no-ext-diff --no-textconv --no-renames -a "$base..HEAD")
+    local -a dcmd=(git -C "$repo_root" -c color.ui=never -c core.quotePath=false diff --src-prefix=a/ --dst-prefix=b/ --no-color --no-ext-diff --no-textconv --no-renames -a "$base..HEAD")
     if ! { diff_text="$("${dcmd[@]}" 2>/dev/null)"; } 2>/dev/null; then
         _BUILD_SECRET_OUTCOME=broken
         _BUILD_SECRET_WHY="git diff $base..HEAD failed: $("${dcmd[@]}" 2>&1 >/dev/null | tr '\n' ' ')"
@@ -79,6 +79,7 @@ _build_secret_check() {
     if [[ -n "$own" ]] && declare -F zb_test_path_globs_v >/dev/null 2>&1; then
         zb_test_path_globs_v g "$repo_root"; read -ra ZB_SECRET_SKIP_GLOBS <<< "$g"
         if [[ -n "${_BUILD_ROUND_BASE:-}" ]]; then
+            # shellcheck disable=SC2004  # an associative array: the key keeps its $
             while IFS= read -r -d '' p; do ZB_SECRET_KEEP[$p]=1; done \
                 < <(git -C "$repo_root" -c core.quotePath=false diff --name-only -z --no-renames "$_BUILD_ROUND_BASE" HEAD 2>/dev/null)
         fi

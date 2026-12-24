@@ -159,6 +159,7 @@ zbuild_secret_path_allowlisted() {
     local p="$1" f="${ZBUILD_SECRET_SCAN_ALLOWLIST_FILE:-}" pat
     [[ -n "$f" && -f "$f" ]] || return 1
     while IFS= read -r pat || [[ -n "$pat" ]]; do
+        pat="${pat%$'\r'}"
         [[ -z "$pat" || "$pat" == \#* ]] && continue
         # shellcheck disable=SC2053  # the glob is meant to match
         [[ "$p" == $pat ]] && return 0
@@ -167,7 +168,7 @@ zbuild_secret_path_allowlisted() {
 }
 
 # ─── zbuild_secret_scan_diff ─────────────────────────────────────────────────
-# Reads a unified diff on stdin (from git diff -a --no-renames, quotePath off)
+# Reads a unified diff on stdin (git diff -a --no-renames, quotePath off, a/ b/)
 # and prints one `file<TAB>line<TAB>rule` record per finding: each added line
 # against the patterns, each new file's name against the .env rule. A "+++" or
 # "---" line is a file's header only between its "diff --git" line and its

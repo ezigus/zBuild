@@ -62,18 +62,6 @@ _ta_written_list() {
     printf 'Not written yet: %s\n' "${missing:-none}"
 }
 
-# _ta_branch_files_v <assoc_var> <repo> — the files in the test folders this
-# branch added or changed, as keys: the stale-tag step's diff when it ran on <repo>.
-_ta_branch_files_v() {
-    local -n _tbf="$1"; local _f
-    _tbf=()
-    if [[ "${_TA_BRANCH_LINES_REPO:-}" == "$2" ]]; then
-        for _f in "${!_TA_BRANCH_LINES[@]}"; do _tbf[$_f]="${_TA_BRANCH_LINES[$_f]}"; done
-    else
-        zb_test_folder_branch_lines_v _tbf "$2"
-    fi
-}
-
 # _ta_fail_said_v <var> <lines> <sid> <file> — what the file's failed lines for
 # the SPEC said, and the file's own failed line: a file that died says why there.
 _ta_fail_said_v() {
@@ -251,7 +239,11 @@ declare -F zb_lint_real_tree_lines_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]
 _ta_real_tree() {
     local repo="$1" tf l lines; local -A _tsl=()
     _TA_TREE_FINDINGS=()
-    _ta_branch_files_v _tsl "$repo"
+    if [[ "${_TA_BRANCH_LINES_REPO:-}" == "$repo" ]]; then
+        for tf in "${!_TA_BRANCH_LINES[@]}"; do _tsl[$tf]=1; done
+    else
+        zb_test_folder_branch_lines_v _tsl "$repo"
+    fi
     for tf in "${!_tsl[@]}"; do
         [[ "$tf" == *-test.sh && -f "$repo/$tf" ]] || continue
         zb_lint_real_tree_lines_v lines "$repo/$tf"
@@ -266,21 +258,25 @@ _ta_real_tree() {
 declare -F zbuild_scan_secret_content >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/secret-patterns.sh"
 # _ta_secrets <repo> — sets _TA_SECRET_FINDINGS: a secret-like value on a line
 # the branch added to the test folders, or a .env file there, found by the
-# stage that can fix it. It runs build's own scan (secret-patterns.sh) on what
-# build's scan read before it left the test folders out — the branch's commits
-# from the merge base — and on what this try has not committed yet, untracked
-# files as new. With no merge base it scans none: build's scan then keeps the
-# test folders (ADR-069 §4, §5).
+# stage that can fix it. It runs build's own scan (secret-patterns.sh) on the
+# test folders as they stand against the merge base — what build's scan read
+# before it left them out — files not committed yet included. With no merge
+# base it scans none: build's scan then keeps the test folders (ADR-069 §4,
+# §5). A diff it could not read returns 1, why in _TA_SECRET_ERR.
 # shellcheck disable=SC2034  # the ZB_SECRET_* settings are read by zbuild_secret_scan_diff
 _ta_secrets() {
-    local repo="$1" base g f l r; local -a globs=()
-    local -a d=(-c color.ui=never -c core.quotePath=false diff --no-color --no-ext-diff --no-textconv --no-renames -a)
+    local repo="$1" base g f l r dt; local -a globs=() d=(-c color.ui=never -c core.quotePath=false diff
+        --no-color --no-ext-diff --no-textconv --no-renames -a --src-prefix=a/ --dst-prefix=b/)
     local -A seen=()
-    _TA_SECRET_FINDINGS=()
+    _TA_SECRET_FINDINGS=() _TA_SECRET_ERR=""
     zbuild_resolve_merge_base_v base "$repo" 2>/dev/null || true
     [[ -n "$base" ]] || return 0
     zb_test_path_globs_v g "$repo"; read -ra globs <<< "$g"
     (( ${#globs[@]} )) || return 0
+    if ! dt="$(git -C "$repo" "${d[@]}" "$base" 2>&1)"; then
+        _TA_SECRET_ERR="its secret scan could not read the branch's diff: ${dt//$'\n'/ }"
+        _TA_SECRET_ERR="${_TA_SECRET_ERR:0:400}"; return 1
+    fi
     ZB_SECRET_SKIP_GLOBS=(); ZB_SECRET_KEEP=(); ZB_SECRET_ONLY_GLOBS=("${globs[@]}")
     while IFS=$'\t' read -r f l r; do
         [[ -n "$f" && -z "${seen["$f"$'\t'"$l"$'\t'"$r"]:-}" ]] || continue
@@ -290,8 +286,7 @@ _ta_secrets() {
         else
             _TA_SECRET_FINDINGS+=("$f line $l holds a secret-like value ($r) — a test builds a fake secret at run time from pieces, or its line carries the comment secret-scan:allow")
         fi
-    done < <({ git -C "$repo" "${d[@]}" "$base" HEAD; git -C "$repo" "${d[@]}" HEAD; _ta_untracked_diff "$repo"; } 2>/dev/null \
-        | zbuild_secret_scan_diff)
+    done < <({ printf '%s\n' "$dt"; _ta_untracked_diff "$repo"; } | zbuild_secret_scan_diff)
     ZB_SECRET_ONLY_GLOBS=()
     return 0
 }

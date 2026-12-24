@@ -427,7 +427,7 @@ EOF
     # #2445: the changed test files, run on the code from before this change; its findings are like the check's.
     _ta_before_run "$design" "$repo" "$_ta_sums_before"
     # #2554 (ADR-069): a tag names one SPEC, one a line; ADR-012 §3: no test lints the real checkout; #2830: no secret in its files.
-    _ta_tag_shape "$design" "$repo"; _ta_real_tree "$repo"; _ta_secrets "$repo"
+    _ta_tag_shape "$design" "$repo"; _ta_real_tree "$repo"; _ta_secrets "$repo" || { _ta_write_result "$art" broken "$_TA_SECRET_ERR" "$n"; return 1; }
     # #2678: its test records first (each file's digest), then its check call —
     # its validator — on those it has not judged since their latest change.
     _ta_records_set "$art" add || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }

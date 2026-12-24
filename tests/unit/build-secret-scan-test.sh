@@ -337,5 +337,15 @@ assert_eq "C17: the reason for C16 — an all-alphabetic password is still caugh
     && assert_pass "[SPEC-4] true-neg corpus was non-empty ($_corpus_neg lines swept)" \
     || assert_fail "[SPEC-4] true-neg corpus must sweep >=20 lines" "swept $_corpus_neg"
 
+# An allowlist file with CRLF line endings still clears its paths.
+printf '# fixtures\r\ncreds.sh\r\n' > "$TEST_TEMP_DIR/allow-crlf.txt"
+OUT30="$(run_scan "$REPO26" "$TEST_TEMP_DIR/allow-crlf.txt")"
+assert_json_key "C30: an allowlist with CRLF line endings still clears its paths" "$OUT30" '.outcome' "pass"
+
+# git's diff prefix settings move no file out of the test folders.
+"$GIT" -C "$REPO26" config diff.srcPrefix x/; "$GIT" -C "$REPO26" config diff.dstPrefix y/
+run_scan "$REPO26" >/dev/null
+assert_eq "C31: git's diff prefix settings move no file out of the test folders" "creds.sh" "$(_first_file)"
+
 cleanup_test_env
 print_test_results  # exits with $FAIL

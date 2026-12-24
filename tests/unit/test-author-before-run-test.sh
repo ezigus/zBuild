@@ -83,6 +83,13 @@
 #             secret-like line is a finding
 # B32 [change] a byte that is not UTF-8 on the line hides nothing, whatever the
 #             locale
+# B33 [guard]  a test file the try wrote and has not committed is read: its
+#             secret-like line is a finding
+# B34 [change] a secret-like line an earlier try committed and this try took
+#             out is no finding
+# B35 [change] git's diff prefix settings hide no file from the scan
+# B36 [change] a scan that could not read the branch's diff is no pass: the try
+#             is broken and says why
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -172,7 +179,15 @@ _run() {
     [[ -z "${ENVFILE:-}" ]] || { mkdir -p "$R/tests/fixtures"; printf 'A=1\n' > "$R/tests/fixtures/.env"; }
     _body passes "$T2" > "$R/tests/b-test.sh"
     [[ -z "${HELPER:-}" ]] || printf 'helper_ok() { return 0; }\n' > "$R/tests/helper.sh"
+    [[ -z "${REMOVED:-}" ]] || _body secret "$T2" > "$R/tests/p-test.sh"
+    [[ -z "${PREFIX:-}" ]] || { _body secret "$T2" > "$R/tests/p-test.sh"; : > "$R/tests/q-test.sh"; }
     ( cd "$R" && : > tests/a-test.sh && git add -A && git commit -q -m tests ) >/dev/null 2>&1
+    [[ -z "${UNTRACKED:-}" ]] || _body secret "$T2" > "$R/tests/new-test.sh"
+    [[ -z "${REMOVED:-}" ]] || printf '# fixed\n' > "$R/tests/p-test.sh"
+    [[ -z "${PREFIX:-}" ]] || { git -C "$R" config diff.srcPrefix x/; git -C "$R" config diff.dstPrefix y/
+        _body secret "$T2" > "$R/tests/q-test.sh"; }
+    [[ -z "${DIFFFAIL:-}" ]] || { local _t; _t="$(git -C "$R" rev-parse 'main^{tree}')"
+        chmod 000 "$R/.git/objects/${_t:0:2}/${_t:2}"; }
     printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
     # Design's records (#2678), by design's own reply path; DESIGN_REPLY replaces the default.
     zb_test_design "$A" "${DESIGN_REPLY:-$'DSEMPT: proposed — an empty input returns rc 1\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: the tool runs with no input\nparts: Then: it returns rc 1\n\nDSDOCS: proposed — the docs say so\ntype: spec\ntag: no-code\nrequirements: RQEMPT-1\nparts: When: the docs are read\nparts: Then: they say so\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'}" > /dev/null
@@ -347,6 +362,19 @@ assert_contains "[B26] a .env file the branch added to the test folders is test-
 WRITE=(passes); NULFILE=1 _run
 assert_contains "[B29] a file with a NUL byte is read as text: its secret-like line is a finding" "$FINDINGS" \
     "tests/nul.dat line 2 holds a secret-like value (credential_assignment)"
+WRITE=(passes); UNTRACKED=1 _run
+assert_contains "[B33] a test file the try has not committed is read: its secret-like line is a finding" "$FINDINGS" \
+    "tests/new-test.sh line 2 holds a secret-like value (credential_assignment)"
+WRITE=(passes); REMOVED=1 _run
+assert_eq "[B34] a secret-like line committed earlier and taken out by this try is no finding" "pass|" "$OUTCOME|$FINDINGS"
+WRITE=(passes); PREFIX=1 _run
+assert_contains "[B35] git's diff prefix settings hide no committed file from the scan" "$FINDINGS" \
+    "tests/p-test.sh line 2 holds a secret-like value (credential_assignment)"
+assert_contains "[B35] ... and no file the try has not committed" "$FINDINGS" \
+    "tests/q-test.sh line 2 holds a secret-like value (credential_assignment)"
+WRITE=(passes); DIFFFAIL=1 _run
+assert_eq "[B36] a scan that could not read the branch's diff is no pass: the try is broken" "broken" "$OUTCOME"
+assert_contains "[B36] ... and says why" "$(jq -r '.reason // ""' "$A/test-author-output.json" 2>/dev/null)" "secret scan"
 WRITE=(passes); WIDEFILE=1 _run
 assert_contains "[B31] a UTF-16 file is read as build's scan read it: its secret-like line is a finding" "$FINDINGS" \
     "tests/wide.dat line 1 holds a secret-like value (credential_assignment)"
