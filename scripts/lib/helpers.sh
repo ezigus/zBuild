@@ -487,10 +487,8 @@ zbuild_project_root() {
     echo "$root"
 }
 
-# zb_engine_record_v <var> <engine-root> — <var> gets the version record
-# install.sh wrote in that root, or nothing (rc 1) when it holds none (ADR-023
-# §1). Read, not just found: on a case-insensitive disk a checkout's VERSION
-# file answers to "version".
+# zb_engine_record_v <var> <root> — install.sh's record in <root>, or rc 1 (ADR-023
+# §1). Read, not just found: on a case-insensitive disk VERSION answers to version.
 zb_engine_record_v() {
     local -n _zer_out="$1"; local _zer=""
     _zer_out=""

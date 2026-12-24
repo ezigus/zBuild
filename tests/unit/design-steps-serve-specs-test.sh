@@ -101,6 +101,10 @@ assert_eq "[SV9] ...each of several served names apart by spaces is read" "DSONL
 C3="$(_draft "$_ONLY$(_step "run the filter once" core/a.sh "[DSONLY] and DSCLAI-1")")"
 zb_design_load "$C3"
 assert_eq "[SV9] ...a code inside marks or after words is read too" "DSONLY-1 DSCLAI-1" "${_ZBD_STEP_SERVES[0]:-}"
+C4="$(_draft "$_ONLY$(_step "run the filter once" core/a.sh "DSONLY (ADDED), the NEEDS of DSCLAI-1")$(_step "and again" core/a.sh "DSONLY-9x, DSCLAI-2")")"
+zb_design_load "$C4"
+assert_eq "[SV9] ...a word in capitals beside them is set aside, never read as a code" "DSONLY-1 DSCLAI-1" "${_ZBD_STEP_SERVES[0]:-}"
+assert_eq "[SV9] ...and a malformed id is never read as its code's SPEC" "DSCLAI-2" "${_ZBD_STEP_SERVES[1]:-}"
 _design_checks "$C2" "$CR" ""
 assert_contains "[SV10] ...and a code no SPEC has among them is named, not dropped" "$(_viol STEP_UNKNOWN_SPEC)" "STEP_UNKNOWN_SPEC DSNOPE"
 

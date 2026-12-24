@@ -71,10 +71,11 @@ assert_contains "semver line still 4-part (not sha=)" "$out4" "zbuild 1.0.3.42"
 OTHER="$TEST_TEMP_DIR/other-install"; mkdir -p "$OTHER"
 _absent() { if grep -qF -- "$3" <<< "$2"; then assert_fail "$1"; else assert_pass "$1"; fi; }
 printf 'sha=0ther0000000000000000000000000000000000\nbranch=other\ninstalled_at=2020-01-01T00:00:00Z\n' > "$OTHER/version"
-out5="$(ZBUILD_HOME="$OTHER" bash "$ZBUILD_HOME/scripts/zbuild" version 2>&1 || true)"
+_eng="$ZBUILD_HOME"
+out5="$(ZBUILD_HOME="$OTHER" bash "$_eng/scripts/zbuild" version 2>&1 || true)"
 assert_contains "[VR1] an installed engine reports its own record when ZBUILD_HOME names another install" "$out5" "$FAKE_SHA" || true
 _absent "[VR1] ...and not the other install's" "$out5" "0ther0000" || true
-out6="$(env -u ZBUILD_HOME HOME="$TEST_TEMP_DIR/no-home" bash "$ZBUILD_HOME/scripts/zbuild" version 2>&1 || true)"
+out6="$(env -u ZBUILD_HOME HOME="$TEST_TEMP_DIR/no-home" bash "$_eng/scripts/zbuild" version 2>&1 || true)"
 assert_contains "[VR1] ...and when ZBUILD_HOME is unset" "$out6" "$FAKE_SHA" || true
 _ck_sha="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 out7="$(ZBUILD_HOME="$OTHER" bash "$REPO_ROOT/scripts/zbuild" version 2>&1 || true)"

@@ -123,11 +123,12 @@ _ZBD_JQ='def one: gsub("[\u0000-\u001f\u007f]"; " ");
         def parts: [(. // [])[] | tostring | one | gsub("^\\s*[-*•]\\s+"; "") | sub("^[*_`]*(?<l>[A-Za-z]+)[*_`]*:[*_`]*\\s*"; "\(.l): ")] | join("\u001e");
         def ids: [(. // [])[] | tostring | one | bare | sub("[.,;:]+$"; "") | bare | select(. != "")] | join(" ");
         # Each SPEC a step serves, wherever it stands in an item: by its id, or
-        # by its code when it was made in the same reply and had no number yet
-        # (#2828). A code is the one SPEC that has it; none or two are kept as
-        # written, for the check to name.
+        # by its code (a DS code) when it was made in the same reply and
+        # had no number yet (#2828). A code is the one SPEC that has it; none or
+        # two are kept as written, for the check to name. A code with a dash
+        # after it is a malformed id, never read as its code.
         def served($specs): [(. // [])[] | strings
-            | scan("(?<![A-Za-z0-9-])[A-Z]{2}[A-Z][A-Z0-9]{2,3}(?:-[0-9]+)?(?![A-Za-z0-9])")
+            | scan("(?<![A-Za-z0-9-])(?:[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+|DS[A-Z][A-Z0-9]{2,3})(?![A-Za-z0-9-])")
             | if test("-") then . else . as $c | [$specs[] | select(startswith($c + "-"))] as $m
                 | if ($m | length) == 1 then $m[0] else $c end end]
             | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
