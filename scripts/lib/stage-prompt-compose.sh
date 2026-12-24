@@ -9,6 +9,60 @@
 [[ -n "${_ZBUILD_STAGE_PROMPT_COMPOSE_LOADED:-}" ]] && return 0
 _ZBUILD_STAGE_PROMPT_COMPOSE_LOADED=1
 
+# _sp_shown <id> <words> <stage-text> — rc 0 when the stage text shows the
+# record whole in its own entry: from its id ("ID: ", "ID ", "ID] ",
+# "ID [status] ") to the next blank line, its text first (after any state and
+# " — ", its lines joined as Previous work joins them) and each piece after its
+# first " — " (its quote, its failure) in that entry too. A regex, its
+# quoted parts literal.
+_sp_shown() {
+    local _nl=$'\n' _blk _alt="" _q
+    local _re="(([^${_nl}]|${_nl}[^${_nl}])*)"
+    # One separator each, so no regex library chooses between two; a status
+    # in brackets or a state and " — " are taken off the entry after.
+    [[ "$3" =~ "$1"(": "|" "|"] ")$_re ]] || return 1
+    _blk="${BASH_REMATCH[2]//"${_nl}| "/ }"
+    [[ "$_blk" =~ ^("["[a-z]+"] "|[a-z\ ]+" — ") ]] && _alt="${_blk#"${BASH_REMATCH[0]}"}"
+    _q="${2%%" — "*}"
+    [[ "$_blk" == "$_q"* || ( -n "$_alt" && "$_alt" == "$_q"* ) ]] || return 1
+    _q="${2#"$_q"}"
+    while [[ -n "$_q" ]]; do
+        _q="${_q#" — "}"
+        [[ "$_blk" == *"${_q%%" — "*}"* ]] || return 1
+        [[ "$_q" == *" — "* ]] && _q=" — ${_q#*" — "}" || _q=""
+    done
+    return 0
+}
+
+# _sp_words_once_v <pw-var> <stage-text> — a record Previous work shows in
+# full (`- <ID> (opened by …): <words>…`) that the stage's own text already
+# shows (_sp_shown) keeps its id, its opener and what follows its words (type,
+# about, answers); its words are said to be shown above (ADR-067 §2). In this
+# shell.
+_sp_words_once_v() {
+    local -n _swo="$1"; local _st="$2" _l _id _head _rest _tail _a _w _out="" _any=0
+    [[ -n "$_st" ]] || return 0
+    while IFS= read -r _l; do
+        if [[ "$_l" =~ ^(-\ ([A-Z][A-Z0-9]*-[0-9]+(\.[0-9]+)*)\ \(opened\ by\ [^\)]*\):\ ) ]]; then
+            _head="${BASH_REMATCH[1]}"; _id="${BASH_REMATCH[2]}"; _rest="${_l#"$_head"}"; _tail=""; _w=""
+            # What follows its words: the first "; " that opens a field or an answer.
+            while [[ "$_rest" == *"; "* ]]; do
+                _a="${_rest#*"; "}"
+                _w+="${_rest%%"; "*}"
+                if [[ "$_a" =~ ^(type:\ |raised\ by\ you|about\ |[a-z0-9_-]+\ (answered|must\ change)) ]]; then
+                    _tail="; $_a"; break
+                fi
+                _w+="; "; _rest="$_a"
+            done
+            [[ -n "$_tail" ]] || _w+="$_rest"
+            if [[ -n "${_w// /}" ]] && _sp_shown "$_id" "$_w" "$_st"; then _l="${_head}its words are shown above$_tail"; _any=1; fi
+        fi
+        _out+="$_l"$'\n'
+    done <<< "$_swo"
+    (( _any )) && _swo="${_out%$'\n'}"
+    return 0
+}
+
 # ─── stage_prompt_compose [--fresh] <out> <own> <judge> <limits> ─────────────
 # The stage's three parts (files) and the engine's three blocks
 # ($ZBUILD_STAGE_BLOCKS), in the contract order. rc 1, and <out> untouched,
@@ -41,6 +95,7 @@ stage_prompt_compose() {
     fi
     IFS= read -r -d '' _sp_r < "$dir/from-repo.md" || true
     IFS= read -r -d '' _sp_p < "$dir/previous-work$_v.md" || true
+    _sp_words_once_v _sp_p "$_sp_o"$'\n'"$_sp_j"
     IFS= read -r -d '' _sp_u < "$dir/rules$_v.md" || true
     # Audit E: the engine's rules say the stage's limits; a call the stage file
     # gives its own (limits:) is told those.

@@ -17,6 +17,8 @@
 #             it holds
 # R4 [change] the design's decisions keep a decision's words, and never a
 #             question's: each is a record of its own (#2678)
+# DP1 [change] the design's decisions name each by its id, as its record is,
+#             so a stage's own section ties each to its record (ADR-067 §2)
 # #2681 retired the [#2648/R4] and [#2648/R2] assertions that read UNCLEAR
 # lines in a reply — where a question ends, its ASSUMED, a Decision after it,
 # answers to questions: no reply is read for UNCLEAR lines (old-forms-gone-test
@@ -119,6 +121,7 @@ _d="$(ZBUILD_RUN_ID=forms ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/dd" 
 _q4=""; ZBUILD_RUN_ID=forms ZBUILD_STAGE_TRY=1 zb_rec_new_v _q4 "$_d" design finding DSASKQ "the old file or the moved one; ASSUMED: the moved one" '{"quote": "the file"}' > /dev/null
 _p=""; design_decisions_prose_v _p "$_d" 0
 assert_contains "[#2648/R4] the design's decisions keep a decision beside a question" "$_p" "read the moved file"
+assert_contains "[DP1] each decision is named by its id, as its record is" "$_p" "DSMOVD-1: read the moved file"
 case "$_p" in *ASSUMED*|*"old file"*) assert_fail "[#2648/R4] ...and still leave the UNCLEAR out" "it has the question: $_p" ;;
               *) assert_pass "[#2648/R4] ...and still leave the UNCLEAR out" ;; esac
 

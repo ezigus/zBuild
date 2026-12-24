@@ -24,11 +24,13 @@ A stage's guidance is read only from a regular file under the repository's own `
 | From the repo | engine | The target repository's intent (`.zbuild/vision.md`) and rules (`.zbuild/rules.md`, else zBuild's defaults), and its guidance for this stage when present (`.zbuild/prompts/<stage>-overrides.md`). |
 | What you own | stage | Its job, first. |
 | What you judge against | stage | Its standard. |
-| Previous work | engine | Earlier outputs; the records of the kinds the stage sees, each with every answer to it; the findings meant for it; the kinds and types in this run, with what each is and when to raise a finding about it. |
+| Previous work | engine | Earlier outputs; the records of the kinds the stage sees, each with every answer to it; the findings meant for it; the kinds and types that are the stage's own (those it creates, sees, or is shown a record of), with what each is and when to raise a finding about it. |
 | What you must not do | stage | Its limits. |
 | Rules for this stage | engine | What is true for every stage: the read-only rule for a stage that may not change the repository, its notes file, its time and turn budget per call, the reply form, and the status it owes on what it sees. |
 
 A repository file's headings are pushed two levels down, so none reads as one of these sections, and a note in `<!-- … -->` in a rules file is not sent. A repository with no rules in `.zbuild/rules.md` is shown zBuild's default rules, and the run's status comment says so. The rules for every stage include: never name a line number, name the file and the function or quote the text; and, for a call that builds, if what it is asked to produce is already there and right, confirm it and finish without redoing it.
+
+A stage's section shows a record's words once, beside its id. A record the stage's own section shows whole, in its own entry from its id (its words, and its quote and failure) is listed in Previous work by its id, who opened it and what follows its words (its type, what it is about, its answers), its words said to be shown above; a record whose words its section does not show keeps them. A prompt is never put in a program's environment: a prompt of any size reaches the model and its reply is taken.
 
 A stage writes only its three sections; the library puts every prompt in this order. Before each call the router checks the order and refuses a prompt that breaks it. The engine never edits a stage's text, and its blocks hold only what is true for every stage.
 
@@ -38,7 +40,7 @@ Model-facing text names no internal check, label, code, ADR or issue number, and
 
 ### §4 — How much is shown
 
-- **In full:** the stage's own open records with every answer (never capped); the findings meant for it; the records it sees and has not stated its status on since their latest change — of another stage's group, 25, those it has not answered first. The rest wait, with a line saying so; they are neither carried nor owed until shown.
+- **In full** (its words cut to its id when the stage's own section shows them, §2): the stage's own open records with every answer (never capped); the findings meant for it; the records it sees and has not stated its status on since their latest change — of another stage's group, 25, those it has not answered first. The rest wait, with a line saying so; they are neither carried nor owed until shown.
 - **As a one-line index** (id, kind, type, short text): every other record it sees, 40 a group, then "N more not shown".
 - **Its own closed records, as three lists** (40 each): removed, never bring back; done, leave as is; judged wrong — raise again only with new evidence, each with its check's reason.
 - **Grouped** by creating stage and kind, each group headed by that stage's description of the kind and by the kind's answer words, open items first.
@@ -72,7 +74,7 @@ One prompt shape and one reply form let every stage be held to the same rules, a
 ## Enforced by
 
 - §1 → `tests/unit/earlier-output-by-content-test.sh`; `tests/unit/output-check-memo-test.sh` M6, M8; `tests/unit/result-outcome-test.sh` O9; `tests/unit/stage-takes-topics-test.sh` T1–T8; `tests/unit/topic-vocabulary-test.sh` V1; `tests/unit/stage-contract-card-test.sh` C1, C2; `tests/unit/retry-own-outcome-test.sh` H14; `tests/unit/stage-readers-test.sh`; `tests/unit/prompt-overrides-load-test.sh` L4, L5, L6, L8, L11, L12, L13, L14; `tests/unit/scope-governance-test.sh`
-- §2 → `tests/unit/stage-prompt-contract-test.sh`; `tests/unit/tests-lens-and-rules-test.sh` R2, R5, R6, R7; `tests/unit/already-done-test.sh` A1; `tests/unit/no-line-numbers-test.sh`; `tests/unit/prompt-contract-every-stage-test.sh`; `tests/unit/engine-blocks-shared-only-test.sh`; `tests/unit/prompt-overrides-load-test.sh`
+- §2 → `tests/unit/stage-prompt-contract-test.sh`; `tests/unit/records-previous-work-test.sh` W9, W16; `plugins/agent/build/tests/build-reply-form-test.sh` BR11; `tests/unit/reply-shared-forms-test.sh` DP1; `tests/unit/build-prompt-spec-text-test.sh` B3; `plugins/agent/build/tests/build-told-rules-test.sh` TB3; `plugins/agent/build/tests/build-reply-form-test.sh` BR1; `tests/unit/tests-lens-and-rules-test.sh` R2, R5, R6, R7; `tests/unit/already-done-test.sh` A1; `tests/unit/no-line-numbers-test.sh`; `tests/unit/prompt-contract-every-stage-test.sh`; `tests/unit/engine-blocks-shared-only-test.sh`; `tests/unit/prompt-overrides-load-test.sh`
 - §3 → `tests/unit/lint-plain-prompts-test.sh`; `tests/unit/prompts-name-no-stage-test.sh`
 - §4 → `tests/unit/record-view-test.sh`; `tests/unit/own-record-lists-test.sh`; `tests/unit/records-previous-work-test.sh`
 - §5 → `tests/unit/record-reply-test.sh`; `tests/unit/checks-accepted-if-test.sh` A1; `tests/unit/design-check-instead-test.sh` I3; `plugins/agent/build/tests/build-reply-form-test.sh` BR8; `tests/unit/checks-accepted-if-test.sh` A8; `tests/unit/record-forms-test.sh` RF6, RF7, RF8; `tests/unit/record-reply-take-test.sh` P9, P16, P17; `tests/unit/owed-status-test.sh` OS6, OS14, OS15; `tests/unit/stage-prompt-reask-test.sh`; `tests/unit/record-reply-fix-named-test.sh` F2

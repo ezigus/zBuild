@@ -258,16 +258,6 @@ _build_compose_prompt_body() {
             done <<< "$_acceptance_testfiles"
         fi
         if [[ -n "$_acceptance_spec_ids" ]]; then
-            printf '\nWhat each SPEC requires:\n'
-            local _rq_sid _rq_text _rq_line
-            while IFS= read -r _rq_line; do
-                [[ -n "$_rq_line" ]] || continue
-                [[ "$_rq_line" == *$'\t'* ]] || continue
-                _rq_sid="${_rq_line%%$'\t'*}"; _rq_text="${_rq_line#*$'\t'}"; _rq_text="${_rq_text%$'\t'doc}"
-                [[ -n "$_rq_text" ]] && printf -- '- %s %s\n' "$(_bp_spec_tag "$_rq_sid")" "$_rq_text"
-            done <<< "$_acceptance_spec_ids"
-        fi
-        if [[ -n "$_acceptance_spec_ids" ]]; then
             printf '\n### REQUIREMENTS YOUR CODE MUST MEET\n'
             printf 'Your change is done when the test for every requirement below passes.\n'
             # #1978: each line is "SPEC-n<TAB>requirement". Naming the id alone

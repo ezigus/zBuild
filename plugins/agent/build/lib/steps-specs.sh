@@ -54,6 +54,28 @@ _build_steps_changed_v() {
         | "\(.fields.step)\u001f\(.fields.digest | split(" step:") | last)"' "$rec" 2>/dev/null)
 }
 
+# _build_step_serves_v <var> <step-specs> — the SPECs a step serves, by id: the
+# requirements show their words (ADR-067 §2). One no requirement shows (done, or
+# not in the design) keeps its words and parts, on lines of its own.
+_build_step_serves_v() {
+    local -n _bss="$1"; local _ln _id _t _ids="" _more="" _keep=0
+    _bss=""
+    while IFS= read -r _ln; do
+        if [[ "$_ln" != "- "* ]]; then
+            # A kept SPEC's parts, under it.
+            (( _keep )) && _more+=$'\n'"     $_ln"
+            continue
+        fi
+        _id="${_ln#- }"; _id="${_id%%: *}"; _t="${_ln#*: }"; _keep=0
+        if [[ "$_t" == "[done] "* || "$_t" == "(the design has no such SPEC)" ]]; then
+            _more+=$'\n'"     - $_id: $_t"; _keep=1
+        else
+            _ids+="${_ids:+,} $_id"
+        fi
+    done <<< "$2"
+    _bss="$_ids$_more"
+}
+
 # _build_steps_list_v <var> [art] — design's steps as build's prompt shows them:
 # one line per step, `<its id>: <words>`, then its areas (#2590) and the SPECs
 # it serves; a step changed since its answer was judged, with its words before
@@ -68,6 +90,7 @@ _build_steps_list_v() {
         [[ "$chg" == *" $n "* ]] && _bsl_out+="   changed since your answer was judged — your answer must do it as it is now; it was: ${_BUILD_STEP_WAS[n-1]:-(the same words; a SPEC it serves changed)}"$'\n'
         a="${_BUILD_STEP_AREAS[n-1]:-}"
         [[ -n "$a" ]] && _bsl_out+="   areas: $a"$'\n'
-        [[ -n "${_BUILD_STEP_SPECS[n-1]:-}" ]] && _bsl_out+="   serves:"$'\n'"     ${_BUILD_STEP_SPECS[n-1]//$'\n'/$'\n'     }"$'\n'
+        _build_step_serves_v a "${_BUILD_STEP_SPECS[n-1]:-}"
+        [[ -n "$a" ]] && _bsl_out+="   serves:$a"$'\n'
     done
 }
