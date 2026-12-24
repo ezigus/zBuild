@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
-  "run_id": "20261224171922-2219",
+  "run_id": "20261224232244-2391",
   "stage": "hydrate",
   "kind": "command",
   "seq": 1,
   "input": "gh issue view 1602 --json title\\,body",
   "output": "{\"body\":\"## Problem\\n\\nNo release has been cut since v1.2.0.0 on July 26. The weekly release fails every week, yet its scheduled run reports success, so nobody sees it.\\n\\n## Why it matters\\n\\nMerged work never reaches users, and a broken release stays hidden.\\n\\n## Outcome\\n\\n- A week with merged changes ends with a published release: the weekly release opens a Release PR, the PR runs the same required checks as any other zBuild PR, and it merges itself once they pass, which publishes the release.\\n- When any part of the release fails, the weekly run shows as failed.\\n- ADR-048 §3 describes the release as it runs.\\n- A week has merged changes when anything merged into main that week, whether or not it closed an issue.\\n\\n## Limits\\n\\n- A Release PR merges only after every required check has passed.\\n- Two releases never run at once.\\n- Secrets are never printed.\\n\\n## Known causes (a starting point, not a design)\\n\\n- The release job has no model command-line tool, so its docs step fails with \\\"claude binary not found in PATH\\\".\\n- The Release PR is opened with the workflow's own token. A PR opened that way starts none of the required checks, so auto-merge waits on checks that never run, and a merge made with that token does not start the publish job.\\n- The weekly job starts the release run and exits without waiting for it, so it shows green whatever the release does.\\n- When the GitHub lookup of closed issues fails (for example, with no token), the count reads as 0: the week is skipped as empty, and at publishing the version's last digit is 0. The last weekly release skipped this way.\\n- When the Release PR never merges (a required check fails, it is closed, or the wait runs out), the PR stays open but the weekly run shows green.\\n\\nPart 1 of 3: #2535 gives each release its own issue and reports failures there; #2536 changes how a release updates docs.\\n\",\"title\":\"[ADR-048 §3] A week with merged changes ends with a published release, and a failed release shows\"}",
   "exit_code": 0,
-  "duration_ms": 287,
+  "duration_ms": 248,
   "metadata": {
     "pwd": "/home/runner/.zbuild/repos/ezigus/zBuild/issues/1602/worktree"
   },
-  "ts": "2026-12-24T17:19:28Z"
+  "ts": "2026-12-24T23:22:52Z"
 }
