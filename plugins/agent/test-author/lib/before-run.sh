@@ -62,6 +62,35 @@ _ta_written_list() {
     printf 'Not written yet: %s\n' "${missing:-none}"
 }
 
+# _ta_branch_files_v <assoc_var> <repo> — the files in the test folders this
+# branch added or changed, as keys: the stale-tag step's diff when it ran on <repo>.
+_ta_branch_files_v() {
+    local -n _tbf="$1"; local _f
+    _tbf=()
+    if [[ "${_TA_BRANCH_LINES_REPO:-}" == "$2" ]]; then
+        for _f in "${!_TA_BRANCH_LINES[@]}"; do _tbf[$_f]="${_TA_BRANCH_LINES[$_f]}"; done
+    else
+        zb_test_folder_branch_lines_v _tbf "$2"
+    fi
+}
+
+# _ta_fail_said_v <var> <lines> <sid> <file> — what the file's failed lines for
+# the SPEC said, and the file's own failed line: a file that died says why there.
+_ta_fail_said_v() {
+    local -n _tfs="$1"; local st f id m t hit
+    local -a mk=(); acceptance_spec_tags_v mk "$3"
+    _tfs=""
+    while IFS=$'\t' read -r st f id m || [[ -n "$st" ]]; do
+        [[ "$f" == "$4" && ( "$st" == failed || "$st" == not-built ) ]] || continue
+        if [[ "$id" != "$4" ]]; then
+            hit=0; for t in "${mk[@]}"; do [[ "$id" == *"$t"* ]] && { hit=1; break; }; done
+            (( hit )) || continue
+        fi
+        _tfs+="${_tfs:+; }$id${m:+: $m}"
+    done < "$2"
+    (( ${#_tfs} <= 600 )) || _tfs="${_tfs:0:600}…"
+}
+
 # _ta_before_run <design_md> <repo> <sums_before> — sets _TA_BEFORE_FINDINGS:
 # what running the changed test files on the code from before this change found.
 # A file the last round found something in is run again even if the call left
@@ -95,12 +124,17 @@ _ta_before_run() {
     if ! git -C "$repo" worktree add --detach "$wt" "$base" >/dev/null 2>&1; then
         rm -rf "${wt:?}"; return 0
     fi
-    local lines log sid st v _nf
+    local lines log sid st v _nf _said
     local -a ran=() _mk=()
-    for tf in "${changed[@]}"; do
-        mkdir -p "$wt/$(dirname "$tf")"
-        cp "$repo/$tf" "$wt/$tf" 2>/dev/null && ran+=("$tf")
+    # Every file the branch added or changed in the test folders goes too: a
+    # test sources helpers this try left as they were (#2830).
+    local -A _bcp=() _cpd=()
+    _ta_branch_files_v _bcp "$repo"
+    for tf in "${changed[@]}" "${!_bcp[@]}"; do
+        [[ -z "${_cpd[$tf]:-}" && "$tf" != /* && "/$tf/" != *"/../"* && -f "$repo/$tf" ]] || continue
+        { [[ "$tf" != */* ]] || mkdir -p "$wt/${tf%/*}"; } && cp "$repo/$tf" "$wt/$tf" 2>/dev/null && _cpd[$tf]=1
     done
+    for tf in "${changed[@]}"; do [[ -n "${_cpd[$tf]:-}" ]] && ran+=("$tf"); done
     lines="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-lines.XXXXXX")" && log="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-run.XXXXXX")" || ran=()
     if [[ ${#ran[@]} -gt 0 && "$rr" -eq 0 ]]; then
         acceptance_spec_run "$wt" "$lines" "$log" \
@@ -124,7 +158,8 @@ _ta_before_run() {
                     _TA_BEFORE_FINDINGS+=("$sid: $tf gave no result for it on the code from before this change — the run was stopped before its end")
                 elif [[ "$v" == failed && "$st" == "done" ]]; then
                     # #2517: the old code is said to do it, so its test passes there.
-                    _TA_BEFORE_FINDINGS+=("$sid: $tf fails on the code from before this change, which the design says already does this — the test or the [done] is wrong")
+                    _ta_fail_said_v _said "$lines" "$sid" "$tf"
+                    _TA_BEFORE_FINDINGS+=("$sid: $tf fails on the code from before this change, which the design says already does this — the test or the [done] is wrong${_said:+. It said: $_said}")
                 elif [[ "$v" == passed && "$st" != no-code && "$st" != "done" ]]; then
                     _TA_BEFORE_FINDINGS+=("$sid: $tf passes on the code from before this change — a requirement that needs code must have a test that fails there")
                 elif [[ "$v" == skipped ]]; then
@@ -214,17 +249,38 @@ declare -F zb_lint_real_tree_lines_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]
 _ta_real_tree() {
     local repo="$1" tf l lines; local -A _tsl=()
     _TA_TREE_FINDINGS=()
-    if [[ "${_TA_BRANCH_LINES_REPO:-}" == "$repo" ]]; then
-        for tf in "${!_TA_BRANCH_LINES[@]}"; do _tsl[$tf]=1; done
-    else
-        zb_test_folder_branch_lines_v _tsl "$repo"
-    fi
+    _ta_branch_files_v _tsl "$repo"
     for tf in "${!_tsl[@]}"; do
         [[ "$tf" == *-test.sh && -f "$repo/$tf" ]] || continue
         zb_lint_real_tree_lines_v lines "$repo/$tf"
         for l in $lines; do
             _TA_TREE_FINDINGS+=("$tf line $l runs a lint over the real checkout — a test runs a lint only on fixtures of its own; npm run lint runs each lint over the tree")
         done
+    done
+    return 0
+}
+
+# shellcheck source=../../../../scripts/lib/secret-patterns.sh
+declare -F zbuild_scan_secret_content >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/secret-patterns.sh"
+# _ta_secrets <repo> — sets _TA_SECRET_FINDINGS: a secret-like value on a line
+# the branch added to the test folders, found by the stage that can fix it;
+# build's scan leaves these files out (ADR-069 §4, §5). Two greps a file find
+# the lines a pattern matches; only those are judged one by one.
+_ta_secrets() {
+    local repo="$1" tf n line rule; local -A _tsl=()
+    _TA_SECRET_FINDINGS=()
+    _ta_branch_files_v _tsl "$repo"
+    local -a order=()
+    [[ ${#_tsl[@]} -gt 0 ]] && mapfile -t order < <(printf '%s\n' "${!_tsl[@]}" | LC_ALL=C sort)
+    for tf in ${order[@]+"${order[@]}"}; do
+        [[ -f "$repo/$tf" ]] || continue
+        while IFS=: read -r n line; do
+            [[ " ${_tsl[$tf]} " == *" all "* || " ${_tsl[$tf]} " == *" $n "* ]] || continue
+            zbuild_secret_line_allowlisted "$line" && continue
+            rule="$(zbuild_scan_secret_content "$line")" || continue
+            _TA_SECRET_FINDINGS+=("$tf line $n holds a secret-like value ($rule) — a test builds a fake secret at run time from pieces, or its line carries the comment secret-scan:allow")
+        done < <({ grep -nIE -e "$_ZB_SECRET_GH_RE" -e "$_ZB_SECRET_AWS_RE" -e "$_ZB_SECRET_PEM_RE" -- "$repo/$tf"
+                   grep -nIiE -e "$_ZB_SECRET_CRED_RE" -- "$repo/$tf"; } 2>/dev/null | LC_ALL=C sort -t: -k1,1n -u)
     done
     return 0
 }

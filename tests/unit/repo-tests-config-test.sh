@@ -213,15 +213,21 @@ _absent "[RT7] ...and the inner run's file is no line of this run" "$got" "t/goo
 assert_contains "[RT7] [#1613/SPEC-5] a file that times out is a failed line that says it timed out" "$got" $'failed\tt/hang-test.sh\tt/hang-test.sh\texited 124 (timed out'
 
 # A run that ends with a tier giving no result is a failed line: the result
-# never reads as a pass for want of the tier that died (#1662).
+# never reads as a pass for want of the tier that died (#1662). It holds in the
+# test stage too, which runs the suite with ZBUILD_TIER_CONCURRENCY=0
+# (plugins/tool/test/lib/suite.sh): #1602 run 51497239104 failed RT10 there.
+export ZBUILD_TIER_CONCURRENCY=0
 R10="$TEST_TEMP_DIR/r10"; mkdir -p "$R10/tt/unit" "$R10/tt/integration" "$R10/.zbuild" "$TEST_TEMP_DIR/no-mutants10"
 cp "$REPO_ROOT/.zbuild/config.yaml" "$R10/.zbuild/"; ln -s "$REPO_ROOT/scripts" "$R10/scripts"; ln -s "$REPO_ROOT/tests" "$R10/tests"
 printf '%s\nassert_pass "ok"\nprint_test_results\n' "$_head" > "$R10/tt/unit/ok-test.sh"
 printf '%s\nassert_fail "bad" "x"\nprint_test_results\n' "$_head" > "$R10/tt/integration/bad-test.sh"
-(cd "$R10" && ZBUILD_TESTS_DIR="$R10/tt" ZBUILD_LINT_CMD="" ZBUILD_MUTATION_DIR="$TEST_TEMP_DIR/no-mutants10" _ZBUILD_TEST_ABORT_TIER=integration \
-    bash scripts/run-tests.sh --tier all > /dev/null 2>&1) || true
+# The tier that dies is one of the tiers run side by side: its own run clears
+# the serial switch it was handed.
+(cd "$R10" && env -u ZBUILD_TIER_CONCURRENCY ZBUILD_TESTS_DIR="$R10/tt" ZBUILD_LINT_CMD="" ZBUILD_MUTATION_DIR="$TEST_TEMP_DIR/no-mutants10" \
+    _ZBUILD_TEST_ABORT_TIER=integration bash scripts/run-tests.sh --tier all > /dev/null 2>&1) || true
 zb_repo_tests_load "$R10"; zb_repo_tests_results "$R10" "$TEST_TEMP_DIR/r10.out" || true
 assert_contains "[RT10] a tier that gave no result is a failed line" "$(cat "$TEST_TEMP_DIR/r10.out")" $'failed\tscripts/run-tests.sh\ttier integration\t'
+unset ZBUILD_TIER_CONCURRENCY
 (cd "$R10" && ZBUILD_TESTS_DIR="$R10/tt" bash scripts/run-tests.sh --tier integration > /dev/null 2>&1) || true
 zb_repo_tests_results "$R10" "$TEST_TEMP_DIR/r10b.out" || true
 assert_contains "[RT10] a tier run alone that ends with a failing file: the file fails" "$(cat "$TEST_TEMP_DIR/r10b.out")" $'failed\ttt/integration/bad-test.sh'

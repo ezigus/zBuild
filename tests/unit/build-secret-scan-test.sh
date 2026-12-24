@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: ADR-069 (#1136) — the secret scan; #2371 moved it from the secret-scan
+# Tests: ADR-069 (#1136) — the secret scan (C26: test folders left out, #2830); #2371 moved it from the secret-scan
 # stage into build (plugins/agent/build/lib/secrets.sh), which scans its own change.
 # Verifies the merge-base..HEAD diff scan: a planted fixture secret → fail (with
 # the offending path), a clean diff → pass, an empty diff → skip, and an
@@ -63,6 +63,25 @@ REPO2="$(setup_git_temp_repo ss-repo2)"
 OUT2="$(run_scan "$REPO2")"
 assert_json_key "C2: credential assignment → outcome=fail" "$OUT2" '.outcome' "fail"
 assert_json_key "C2: rule is credential_assignment" "$OUT2" '.data.locations[0].rule' "credential_assignment"
+
+# ── Case 26: the test folders are test-author's, not build's ────────────────
+# Build may not change a file in the test folders (its change there is put
+# back), so a secret there is not build's to remove: test-author's own check
+# finds it (ADR-069 §4, §5). #1602 run 51497239104: 15 lines in test-author's
+# files ended both of build's tries.
+REPO26="$(setup_git_temp_repo ss-repo26)"
+(
+    cd "$REPO26"
+    "$GIT" checkout -q -b feature
+    mkdir -p tests plugins/agent/x/tests
+    printf 'api_key = "%s"\n' "$CRED_VAL" > tests/a-test.sh
+    printf 'api_key = "%s"\n' "$CRED_VAL" > plugins/agent/x/tests/b-test.sh
+    printf 'api_key = "%s"\n' "$CRED_VAL" > creds.sh
+    "$GIT" add -A; "$GIT" commit -q -m "feat: creds and tests"
+)
+OUT26="$(run_scan "$REPO26")"
+assert_eq "C26: a secret in a test-folder file is not build's finding; one outside is" \
+    "creds.sh" "$(jq -r '[.data.locations[].file] | join(" ")' <<< "$OUT26")"
 
 # ── Case 3: clean diff → pass ────────────────────────────────────────────────
 REPO3="$(setup_git_temp_repo ss-repo3)"
