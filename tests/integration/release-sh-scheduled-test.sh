@@ -11,9 +11,9 @@
 # SPEC-6: --skip-if-no-issues with D>0 does NOT print the skip notice
 # SPEC-7: scheduled workflow yml exists with a schedule cron trigger (Monday default)
 # SPEC-8: scheduled workflow yml contains the fork guard for ezigus/zBuild
-# SPEC-9:  cron converges on the shared flow — dispatches release.yml (#1491)
+# SPEC-9:  cron converges on the shared flow — calls release.yml (#1491, #1602)
 # SPEC-10: cron no longer cuts a release directly (no release.sh call) (#1491)
-# SPEC-11: dispatch passes skip_if_no_issues=true + auto_merge=true (#1491)
+# SPEC-11: the call passes skip_if_no_issues + auto_merge (#1491)
 # SPEC-12: release.yml accepts 'patch' cadence + a skip_if_no_issues input (#1491)
 set -euo pipefail
 
@@ -170,13 +170,15 @@ else
     assert_fail "[SPEC-8] workflow yml missing fork guard (github.repository == 'ezigus/zBuild')"
 fi
 
-# ─── SPEC-9: cron CONVERGES on the shared flow — dispatches release.yml (#1491) ─
-# The weekly cron must trigger the ONE shared branch→PR→publish flow, not a
-# separate direct cut. Assert it dispatches release.yml via `gh workflow run`.
-if /usr/bin/grep -Eq "gh workflow run[[:space:]]+release\.yml" "$WORKFLOW_YML"; then
-    assert_pass "[SPEC-9] scheduled workflow dispatches the shared release.yml flow"
+# ─── SPEC-9: cron CONVERGES on the shared flow — calls release.yml (#1491, #1602) ─
+# Given: the scheduled workflow
+# When: its jobs are read for a reusable-workflow call
+_shared="$(/usr/bin/grep -E "^[[:space:]]+uses:[[:space:]]+\./\.github/workflows/release\.yml[[:space:]]*$" "$WORKFLOW_YML" || true)"
+# Then
+if [[ -n "$_shared" ]]; then
+    assert_pass "[SPEC-9] scheduled workflow uses the one shared release.yml flow"
 else
-    assert_fail "[SPEC-9] scheduled workflow does not dispatch release.yml (gh workflow run release.yml)"
+    assert_fail "[SPEC-9] scheduled workflow does not call ./.github/workflows/release.yml"
 fi
 
 # ─── SPEC-10: cron NO LONGER cuts a release directly (#1491) ──────────────────
@@ -189,23 +191,26 @@ else
     assert_pass "[SPEC-10] scheduled workflow no longer cuts a release directly (no release.sh call)"
 fi
 
-# ─── SPEC-11: cron dispatch preserves the empty-week no-op + auto-merge (#1491) ─
-# skip_if_no_issues=true keeps empty weeks a no-op through the shared flow;
-# auto_merge=true lets the Release PR merge on green so publish runs on merge.
-if /usr/bin/grep -q "skip_if_no_issues=true" "$WORKFLOW_YML"; then
-    assert_pass "[SPEC-11a] dispatch passes skip_if_no_issues=true (empty weeks no-op)"
+# ─── SPEC-11: cron keeps the empty-week no-op + auto-merge (#1491, #1602) ───
+# skip_if_no_issues keeps empty weeks a no-op through the shared flow;
+# auto_merge lets the Release PR merge on green so it gets published.
+# Given: the scheduled workflow
+# When: the inputs it passes to the called workflow are read
+# Then
+if /usr/bin/grep -Eq "^[[:space:]]+skip_if_no_issues:[[:space:]]+true[[:space:]]*$" "$WORKFLOW_YML"; then
+    assert_pass "[SPEC-11a] the call passes skip_if_no_issues: true (empty weeks no-op)"
 else
-    assert_fail "[SPEC-11a] dispatch missing skip_if_no_issues=true (empty weeks would cut a PR)"
+    assert_fail "[SPEC-11a] the call is missing skip_if_no_issues: true (empty weeks would cut a PR)"
 fi
-if /usr/bin/grep -q "auto_merge=true" "$WORKFLOW_YML"; then
-    assert_pass "[SPEC-11b] dispatch passes auto_merge=true (PR merges on green → publish)"
+if /usr/bin/grep -Eq "^[[:space:]]+auto_merge:[[:space:]]+true[[:space:]]*$" "$WORKFLOW_YML"; then
+    assert_pass "[SPEC-11b] the call passes auto_merge: true (PR merges on green → publish)"
 else
-    assert_fail "[SPEC-11b] dispatch missing auto_merge=true (Release PR would stall unmerged)"
+    assert_fail "[SPEC-11b] the call is missing auto_merge: true (Release PR would stall unmerged)"
 fi
 
 # ─── SPEC-12: release.yml accepts 'patch' cadence + a skip_if_no_issues input ──
 # The cron cuts patch releases and needs the skip passthrough, so the shared flow
-# must accept both — otherwise the dispatch above is rejected at the enum.
+# must accept both — otherwise the call above is rejected at the enum.
 RELEASE_YML="$REPO_ROOT/.github/workflows/release.yml"
 if /usr/bin/grep -Eq "^[[:space:]]*-[[:space:]]*patch[[:space:]]*$" "$RELEASE_YML"; then
     assert_pass "[SPEC-12a] release.yml cadence enum includes 'patch'"
