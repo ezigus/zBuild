@@ -2,5 +2,14 @@
   "wiring_files": [
     ".github/workflows/zbuild-release-scheduled.yml",
     "scripts/release.sh"
-  ]
+  ],
+  "owned_files": {
+    "test-author": [
+      "tests/integration/release-flow-test.sh",
+      "tests/integration/release-lock-test.sh",
+      "tests/integration/release-publish-test.sh",
+      "tests/integration/release-sim-gh-test.sh",
+      "tests/integration/release-sim-runner-test.sh"
+    ]
+  }
 }

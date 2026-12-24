@@ -1,0 +1,6 @@
+# authored_by: test-author
+4f28840fa2ff99886c7d477c0b559def15ccc7bc5e1cf2a2371d31a152058f3f  tests/integration/release-flow-test.sh
+6a4d2da2314811b25aeaf16fb22cb4bd9f67e18e2bd36af08a6af439102886e4  tests/integration/release-lock-test.sh
+57228b042b572a11615dc4656878165d41f01d610981ba5def12baa941e973b2  tests/integration/release-publish-test.sh
+ca1074d0599900ea46bf213c5a37b54afb36ceb3c77af05f21677725a27047d4  tests/integration/release-sim-gh-test.sh
+3178fd73a66d4ed0a311ec9f3d3a14a8063d08415dbdeca25eaed54def8c7597  tests/integration/release-sim-runner-test.sh
