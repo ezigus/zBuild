@@ -9,11 +9,38 @@
 [[ -n "${_ZBUILD_STAGE_PROMPT_COMPOSE_LOADED:-}" ]] && return 0
 _ZBUILD_STAGE_PROMPT_COMPOSE_LOADED=1
 
+# _sp_shown <id> <words> <stage-text> — rc 0 when the stage text shows the
+# record whole in its own entry: from its id ("ID: ", "ID ", "ID] ",
+# "ID [status] ") to the next blank line, its text first (after any state and
+# " — ", its lines joined as Previous work joins them) and each piece Previous
+# work adds after " — " (its quote, its failure) in that entry too. A regex, its
+# quoted parts literal.
+_sp_shown() {
+    local _nl=$'\n' _blk _alt="" _h="" _wr="$2" _p _q _ok
+    local _re="(([^${_nl}]|${_nl}[^${_nl}])*)"
+    [[ "$3" =~ "$1"(": "|" "|"] "|" ["[a-z]+"] ")$_re ]] || return 1
+    _blk="${BASH_REMATCH[2]//"${_nl}| "/ }"
+    [[ "$_blk" =~ ^[a-z\ ]+" — " ]] && _alt="${_blk#"${BASH_REMATCH[0]}"}"
+    while :; do
+        _p="${_wr%%" — "*}"; _h+="$_p"
+        [[ "$_wr" == *" — "* ]] && _wr="${_wr#*" — "}" || _wr=""
+        if [[ "$_blk" == "$_h"* || ( -n "$_alt" && "$_alt" == "$_h"* ) ]]; then
+            _ok=0; _q="$_wr"
+            while [[ -n "$_q" ]]; do
+                [[ "$_blk" == *"${_q%%" — "*}"* ]] || { _ok=1; break; }
+                [[ "$_q" == *" — "* ]] && _q="${_q#*" — "}" || _q=""
+            done
+            (( _ok == 0 )) && return 0
+        fi
+        [[ -n "$_wr" ]] || return 1
+        _h+=" — "
+    done
+}
+
 # _sp_words_once_v <pw-var> <stage-text> — a record Previous work shows in
-# full (`- <ID> (opened by …): <words>…`) whose id and words the stage's own
-# text already holds keeps its id, its opener and what follows its words (type,
-# about, answers); its words are said to be shown above (ADR-067 §2). Its whole
-# words must follow its whole id, however the section sets the id. In this
+# full (`- <ID> (opened by …): <words>…`) that the stage's own text already
+# shows (_sp_shown) keeps its id, its opener and what follows its words (type,
+# about, answers); its words are said to be shown above (ADR-067 §2). In this
 # shell.
 _sp_words_once_v() {
     local -n _swo="$1"; local _st="$2" _l _id _head _rest _tail _a _w _out="" _any=0
@@ -31,10 +58,7 @@ _sp_words_once_v() {
                 _w+="; "; _rest="$_a"
             done
             [[ -n "$_tail" ]] || _w+="$_rest"
-            # Its whole words (with any quote or failure after them) right after
-            # its whole id: "ID: ", "ID ", "ID] ", "ID [status] " or
-            # "ID: state — ". A regex, its quoted parts literal.
-            if [[ -n "${_w// /}" && "$_st" =~ "$_id"(": "|" "|"] "|" ["[a-z]+"] "|": "[a-z\ ]+" — ")"$_w" ]]; then _l="${_head}its words are shown above$_tail"; _any=1; fi
+            if [[ -n "${_w// /}" ]] && _sp_shown "$_id" "$_w" "$_st"; then _l="${_head}its words are shown above$_tail"; _any=1; fi
         fi
         _out+="$_l"$'\n'
     done <<< "$_swo"

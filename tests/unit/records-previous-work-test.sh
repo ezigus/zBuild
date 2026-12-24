@@ -312,6 +312,15 @@ _P16g="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "design's job" \
     "Records:"$'\n'"TEGUAR-2: open — $_w16" "nothing else")"
 _PW16g="${_P16g#*"$_ZB_SP_PREV"}"; _PW16g="${_PW16g%%"$_ZB_SP_LIMITS"*}"
 assert_contains "[W16] ...its state between them included" "$_PW16g" "- TEGUAR-2 (opened by test): its words are shown above"
+# A section drawn by the records' own renderer: a quote on its own line, a
+# line break in the words kept.
+_l16=""; zb_rec_new_v _l16 "$ART/lens-security-output.json" lens-security finding LYTWOL "the flag is read twice"$'\n'"and the second read wins" '{"about":"BUSTEP-4","fix":"change"}' > /dev/null
+_pw build > "$_B16/previous-work.md"
+_r16="$(zb_rec_render_prompt "$(zb_rec_message engine build "$_l15 $_l16" "" "$ART/lens-security-output.json")" "$ART/lens-security-output.json")"
+_P16h="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" "Findings:"$'\n'"$_r16" "nothing else")"
+_PW16h="${_P16h#*"$_ZB_SP_PREV"}"; _PW16h="${_PW16h%%"$_ZB_SP_LIMITS"*}"
+assert_contains "[W16] ...a section drawn by the records' renderer: a record with a quote" "$_PW16h" "- $_l15 (opened by lens-security): its words are shown above"
+assert_contains "[W16] ...and one whose words run over two lines" "$_PW16h" "- $_l16 (opened by lens-security): its words are shown above"
 _P16d="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
     "Steps:"$'\n'"TEGUAR-2: tests/unit/guard-test.sh fails: OPEN-CHECK" "nothing else")"
 assert_contains "[W16] a section that shows only part of a record's words: they are kept whole" "$_P16d" "- TEGUAR-2 (opened by test): $_w16"
