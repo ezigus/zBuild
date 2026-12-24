@@ -1,3 +1,10 @@
+#!/usr/bin/env bash
+# tests/integration/release-sim-runner-test.sh — #1602: the workflow runner of the release tests, and
+# that a release release.sh refuses fails its job.
+
+# sim_write_runner <dir> — writes release_sim_runner.py there.
+sim_write_runner() {
+    cat >"$1/release_sim_runner.py" <<'PY'
 """The release tests' workflow runner: GitHub's expressions, jobs and steps,
 run against the stand-ins in release_sim.py."""
 import os
@@ -379,3 +386,41 @@ def hand(args):
                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
     sys.stdout.write(r.stdout)
     return r.returncode
+PY
+}
+
+# Run directly, this file is also a test; sourced, it only defines the above.
+[[ ${#BASH_SOURCE[@]} -eq 1 ]] || return 0
+set -euo pipefail
+# shellcheck source=./release-flow-test.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/release-flow-test.sh"
+
+print_test_header "a refused release fails its job (#1602)"
+setup_test_env "release-sim-runner"
+
+# ── DSREF-1 ──
+# Given: release.sh passes its dry run and refuses while preparing
+sim_new
+echo 2 >"$SIM_DIR/lint_fail"
+# When
+sim_run dispatch
+# Then
+check "[#1602/DSREF-1] release.sh was reached a second time, to prepare" \
+    test "$(cat "$SIM_DIR/lint.count" 2>/dev/null || echo 0)" -ge 2
+assert_eq "[#1602/DSREF-1] a refused release fails the job" "failure" "$(sim_conclusion)"
+assert_eq "[#1602/DSREF-1] no PR is opened" "0" "$(sim_gh_count pr create)"
+
+# ── DSDRY-1 ──
+# Given: release.sh exits nonzero under --dry-run only
+sim_new
+echo 1 >"$SIM_DIR/lint_fail"
+# When
+sim_run dispatch dry_run=true
+# Then
+assert_eq "[#1602/DSDRY-1] a failed dry-run validation fails the job" "failure" "$(sim_conclusion)"
+
+# Cleanup
+unset SIM_DIR
+cleanup_test_env
+print_test_results
+exit $((FAIL > 0))

@@ -6,16 +6,13 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-# shellcheck source=../../scripts/lib/helpers.sh
-source "$REPO_ROOT/scripts/lib/helpers.sh"
-# shellcheck source=../../tests/lib/test-helpers.sh
-source "$REPO_ROOT/tests/lib/test-helpers.sh"
-# shellcheck source=../../tests/lib/release-sim.sh
-source "$REPO_ROOT/tests/lib/release-sim.sh"
+# shellcheck source=./release-flow-test.sh
+source "$SCRIPT_DIR/release-flow-test.sh"
 
 print_test_header "release lock, release queue and issue lookup (#1602)"
-setup_test_env "release-lock"
+# The sandbox path reaches what the steps print, so it must not read as the
+# name the refusals are searched for.
+setup_test_env "rel-mutex"
 
 hook_out() { cat "$SIM_DIR/hook.out" 2>/dev/null || true; }
 hook_rc() { cat "$SIM_DIR/hook.rc" 2>/dev/null || echo "never-ran"; }
@@ -94,6 +91,8 @@ sim_hand --force
 # Then
 assert_eq "[#1602/DSGIVE-1] the lock was held while the publish ran" "1" \
     "$(jq -r 'select(.kind=="gh" and .args[0]=="release" and .args[1]=="create") | .locks' "$SIM_DIR/calls.jsonl")"
+assert_eq "[#1602/DSGIVE-1] the lock was held while the tag was pushed" "1" \
+    "$(jq -rs '[.[] | select(.kind=="push" and ([.args[] | select(test("^(refs/tags/)?v[0-9]"))] | length > 0)) | .locks] | unique | join(" ")' "$SIM_DIR/calls.jsonl")"
 assert_eq "[#1602/DSGIVE-1] the publish failed and the lock is gone after it" "failed 0" \
     "$([[ $SIM_RC -ne 0 ]] && echo failed || echo passed) $(sim_get '.refs | length')"
 
@@ -120,6 +119,8 @@ assert_eq "[#1602/DSSHPL-1] the lock was held while the branch was pushed" "1" \
     "$(jq -r 'select(.kind=="push" and ([.args[] | select(contains("release/"))] | length > 0)) | .locks' "$SIM_DIR/calls.jsonl")"
 assert_eq "[#1602/DSSHPL-1] the lock was held while the PR was opened" "1" \
     "$(jq -r 'select(.kind=="gh" and .args[0]=="pr" and .args[1]=="create") | .locks' "$SIM_DIR/calls.jsonl")"
+assert_eq "[#1602/DSSHPL-1] the lock was still held at the merge that fails" "1" \
+    "$(jq -rs '[.[] | select(.kind=="gh" and .args[0]=="pr" and .args[1]=="merge") | .locks] | unique | join(" ")' "$SIM_DIR/calls.jsonl")"
 assert_eq "[#1602/DSSHPL-1] it failed and the lock is gone after it" "failed 0" \
     "$([[ $SIM_RC -ne 0 ]] && echo failed || echo passed) $(sim_get '.refs | length')"
 
