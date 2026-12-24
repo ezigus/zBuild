@@ -83,6 +83,40 @@ OUT26="$(run_scan "$REPO26")"
 assert_eq "C26: a secret in a test-folder file is not build's finding; one outside is" \
     "creds.sh" "$(jq -r '[.data.locations[].file] | join(" ")' <<< "$OUT26")"
 
+# The file of the scan's first finding, or nothing.
+_first_file() { local l="${_BUILD_SECRET_LOCATIONS[0]:-}"; printf '%s' "${l%%$'\t'*}"; }
+# A test-folder file build itself committed this round (its put-back reads only
+# what is not committed) is build's: the scan keeps it.
+REPO28="$(setup_git_temp_repo ss-repo28)"
+(
+    cd "$REPO28"
+    "$GIT" checkout -q -b feature
+    mkdir -p tests
+    printf 'api_key = "%s"\n' "$CRED_VAL" > tests/a-test.sh
+    "$GIT" add -A; "$GIT" commit -q -m "test-author: tests"
+)
+_r28="$("$GIT" -C "$REPO28" rev-parse HEAD)"
+( cd "$REPO28"; printf 'api_key = "%s"\n' "$CRED_VAL" > tests/b-test.sh; "$GIT" add -A; "$GIT" commit -q -m "build: commits a test" )
+_BUILD_ROUND_BASE="$_r28" _build_secret_check "$REPO28" >/dev/null 2>&1 || true
+assert_eq "C28: a test-folder file build committed this round is build's finding; test-author's is not" \
+    "1|tests/b-test.sh" "${#_BUILD_SECRET_LOCATIONS[@]}|$(_first_file)"
+
+# With no merge base (a shallow clone), test-author cannot tell which lines its
+# branch added, so it scans none: build's scan, from the run's start commit,
+# then keeps the test folders.
+REPO27="$(setup_git_temp_repo ss-repo27)"
+(
+    cd "$REPO27"
+    "$GIT" checkout -q -b feature
+    mkdir -p tests
+    printf 'api_key = "%s"\n' "$CRED_VAL" > tests/a-test.sh
+    "$GIT" add -A; "$GIT" commit -q -m "feat: tests"
+    "$GIT" branch -q -D main
+)
+ZBUILD_RUN_START_COMMIT="$("$GIT" -C "$REPO27" rev-parse HEAD~1)" _build_secret_check "$REPO27" >/dev/null 2>&1 || true
+assert_eq "C27: with no merge base, a secret in a test-folder file is still build's finding" \
+    "1|tests/a-test.sh" "${#_BUILD_SECRET_LOCATIONS[@]}|$(_first_file)"
+
 # ── Case 3: clean diff → pass ────────────────────────────────────────────────
 REPO3="$(setup_git_temp_repo ss-repo3)"
 (

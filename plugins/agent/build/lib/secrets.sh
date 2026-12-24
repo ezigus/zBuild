@@ -104,7 +104,8 @@ _ss_scan_diff() {
 # when it could not (its library did not load, no base commit, git diff failed),
 # with _BUILD_SECRET_WHY saying which: a diff nobody scanned is not clean. An
 # empty diff git produced is. The base is the merge-base with the trunk, else the
-# commit the run started from; files in the test folders are left out. rc 0.
+# commit the run started from; from the merge-base, files in the test folders are
+# left out. rc 0.
 _build_secret_check() {
     local repo_root="$1" base diff_text findings f l r
     _BUILD_SECRET_FINDINGS=(); _BUILD_SECRET_LOCATIONS=(); _BUILD_SECRET_OUTCOME=""; _BUILD_SECRET_WHY=""
@@ -114,6 +115,9 @@ _build_secret_check() {
     fi
     [[ -n "$repo_root" ]] || return 0
     base="$(zbuild_resolve_merge_base "$repo_root")"
+    # The test folders are test-author's to scan only when it can tell the
+    # branch's lines, from this same base; from the run's start commit they stay.
+    local own="${base:+1}"
     : "${base:=${ZBUILD_RUN_START_COMMIT:-}}"
     if [[ -z "$base" ]]; then
         _BUILD_SECRET_OUTCOME=broken
@@ -131,11 +135,18 @@ _build_secret_check() {
     fi
     [[ -n "$diff_text" ]] || return 0
     findings="$(printf '%s\n' "$diff_text" | _ss_scan_diff)"
+    # A test-folder file build itself committed this round stays its own: the
+    # put-back reads only what is not committed.
+    local -A mine=(); local p
+    if [[ -n "$own" && -n "${_BUILD_ROUND_BASE:-}" ]]; then
+        while IFS= read -r -d '' p; do mine[$p]=1; done \
+            < <(git -C "$repo_root" diff --name-only -z --no-renames "$_BUILD_ROUND_BASE" HEAD 2>/dev/null)
+    fi
     while IFS=$'\t' read -r f l r; do
         [[ -n "$f" ]] || continue
-        # A file in the test folders is test-author's: build may not change it
-        # (its change there is put back), and test-author's check scans it (ADR-069 §4, §5).
-        zb_is_test_path "$f" "$repo_root" && continue
+        # A file in the test folders is test-author's, which its check scans:
+        # build may not change it (its change there is put back) (ADR-069 §4, §5).
+        [[ -n "$own" && -z "${mine[$f]:-}" ]] && zb_is_test_path "$f" "$repo_root" && continue
         _BUILD_SECRET_LOCATIONS+=("$f"$'\t'"$l"$'\t'"$r")
         if [[ "$r" == env_file ]]; then
             _BUILD_SECRET_FINDINGS+=("a .env secrets file was added at $f; remove it from the change")
