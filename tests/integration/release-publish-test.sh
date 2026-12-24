@@ -117,9 +117,32 @@ sim_person_merges 100 || true
 sim_run merged 100
 _printed+=$'\n'"$(sim_step_output)"
 _hand_pushes="$(sim_count "$_wiki")"
+# Given: an auto-merged release whose wiki push the server rejects
+sim_new
+sim_wiki_rejects_push
+sim_set '.merge_after=600'
+_head="$(sim_wiki_head)"
+# When
+sim_run dispatch auto_merge=true
+_printed+=$'\n'"$(sim_step_output)"
+_auto_rejected="$(sim_count "$_wiki") $([[ "$(sim_wiki_head)" == "$_head" ]] && echo unchanged || echo moved)"
+# Given: a hand-merged release whose wiki push the server rejects
+sim_new
+sim_wiki_rejects_push
+sim_run dispatch
+sim_person_merges 100 || true
+_head="$(sim_wiki_head)"
+# When
+sim_run merged 100
+_printed+=$'\n'"$(sim_step_output)"
+_hand_rejected="$(sim_count "$_wiki") $([[ "$(sim_wiki_head)" == "$_head" ]] && echo unchanged || echo moved)"
 # Then
 check "[#1602/DSSEC-1] the auto-merged release really pushed the wiki" test "$_auto_pushes" -ge 1
 check "[#1602/DSSEC-1] the hand-merged release really pushed the wiki" test "$_hand_pushes" -ge 1
+check "[#1602/DSSEC-1] the auto-merged release's wiki push was tried and rejected" \
+    test "${_auto_rejected%% *}" -ge 1 -a "${_auto_rejected##* }" = "unchanged"
+check "[#1602/DSSEC-1] the hand-merged release's wiki push was tried and rejected" \
+    test "${_hand_rejected%% *}" -ge 1 -a "${_hand_rejected##* }" = "unchanged"
 for _secret in "$WF_TOKEN" "$APP_TOKEN" "appPRIVATEkeyVALUE0002" "$MODEL_TOKEN"; do
     if [[ "$_printed" == *"$_secret"* ]]; then
         assert_fail "[#1602/DSSEC-1] no step prints the secret ending ${_secret: -4}" "found in step output"
