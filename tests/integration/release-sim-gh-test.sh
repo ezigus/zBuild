@@ -1,3 +1,10 @@
+#!/usr/bin/env bash
+# tests/integration/release-sim-gh-test.sh — #1602: the fake GitHub of the release tests, and
+# the refusal to prepare a release while an earlier one is unfinished.
+
+# sim_write_gh <dir> — writes release_sim.py there.
+sim_write_gh() {
+    cat >"$1/release_sim.py" <<'PY'
 """Offline GitHub for the release tests: a workflow runner and stand-ins for gh,
 git, npm, claude and sleep. Everything lives under $SIM_DIR; state.json is what
 the fake GitHub keeps; release_sim_runner.py runs the workflows. Used through
@@ -397,3 +404,60 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+PY
+}
+
+# Run directly, this file is also a test; sourced, it only defines the above.
+[[ ${#BASH_SOURCE[@]} -eq 1 ]] || return 0
+set -euo pipefail
+# shellcheck source=./release-flow-test.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/release-flow-test.sh"
+
+print_test_header "no release over an unfinished one (#1602)"
+setup_test_env "release-sim-gh"
+
+# ── DSOPNP-1 ──
+# Given: an earlier Release PR, opened by the workflow itself and still open
+sim_new
+sim_run dispatch
+/usr/bin/git --git-dir "$SIM_DIR/gh/zBuild.git" branch -m "$(sim_get '.prs[0].headRefName')" release/auto-20200101 || true
+sim_set '.prs[0].headRefName="release/auto-20200101"'
+: >"$SIM_DIR/calls.jsonl"
+# When
+sim_run dispatch
+# Then
+assert_eq "[#1602/DSOPNP-1] another release fails while a Release PR is open" "failure" "$(sim_conclusion)"
+check "[#1602/DSOPNP-1] the error names that PR" grep -qE '(#|pull/|PR )100([^0-9]|$)' <<<"$(sim_refusal)"
+assert_eq "[#1602/DSOPNP-1] it pushes no branch and opens no PR" "0 0" \
+    "$(sim_branch_pushes) $(sim_gh_count pr create)"
+
+# ── DSUNPB-1 ──
+# Given: that PR merged by a person, never published
+sim_new
+sim_run dispatch
+/usr/bin/git --git-dir "$SIM_DIR/gh/zBuild.git" branch -m "$(sim_get '.prs[0].headRefName')" release/auto-20200101 || true
+sim_set '.prs[0].headRefName="release/auto-20200101"'
+sim_person_merges 100 || true
+: >"$SIM_DIR/calls.jsonl"
+# When
+sim_run dispatch
+# Then
+assert_eq "[#1602/DSUNPB-1] another release fails while a merged one is unpublished" "failure" "$(sim_conclusion)"
+check "[#1602/DSUNPB-1] the error names that PR" grep -qE '(#|pull/|PR )100([^0-9]|$)' <<<"$(sim_refusal)"
+assert_eq "[#1602/DSUNPB-1] it pushes no branch and opens no PR" "0 0" \
+    "$(sim_branch_pushes) $(sim_gh_count pr create)"
+# Given: the same release, now published by the Publish job
+sim_run merged 100
+sim_commit "more work"
+: >"$SIM_DIR/calls.jsonl"
+# When
+sim_run dispatch
+# Then
+assert_eq "[#1602/DSUNPB-1] once it is published another release is prepared" "success 1" \
+    "$(sim_conclusion) $(sim_gh_count pr create)"
+
+# Cleanup
+unset SIM_DIR
+cleanup_test_env
+print_test_results
+exit $((FAIL > 0))
