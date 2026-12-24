@@ -12,9 +12,9 @@ _ZBUILD_STAGE_PROMPT_COMPOSE_LOADED=1
 # _sp_words_once_v <pw-var> <stage-text> — a record Previous work shows in
 # full (`- <ID> (opened by …): <words>…`) whose id and words the stage's own
 # text already holds keeps its id, its opener and what follows its words (type,
-# about, answers); its words are said to be shown above (ADR-067 §2). Its words
-# are matched whole and its id as a whole token, however the section sets the
-# id. In this shell.
+# about, answers); its words are said to be shown above (ADR-067 §2). Its whole
+# words must follow its whole id, however the section sets the id. In this
+# shell.
 _sp_words_once_v() {
     local -n _swo="$1"; local _st="$2" _l _id _head _rest _tail _a _w _out="" _any=0
     [[ -n "$_st" ]] || return 0
@@ -31,10 +31,10 @@ _sp_words_once_v() {
                 _w+="; "; _rest="$_a"
             done
             [[ -n "$_tail" ]] || _w+="$_rest"
-            # Its whole words (with any quote or failure after them), and its id
-            # as a whole token: never a part of them, nor of another id.
-            if [[ -n "${_w// /}" && "$_st" == *"$_w"* ]] \
-                && [[ "$_st" == *"$_id:"* || "$_st" == *"$_id "* || "$_st" == *"$_id]"* ]]; then _l="${_head}its words are shown above$_tail"; _any=1; fi
+            # Its whole words (with any quote or failure after them) right after
+            # its whole id: "ID: ", "ID ", "ID] ", "ID [status] " or
+            # "ID: state — ". A regex, its quoted parts literal.
+            if [[ -n "${_w// /}" && "$_st" =~ "$_id"(": "|" "|"] "|" ["[a-z]+"] "|": "[a-z\ ]+" — ")"$_w" ]]; then _l="${_head}its words are shown above$_tail"; _any=1; fi
         fi
         _out+="$_l"$'\n'
     done <<< "$_swo"

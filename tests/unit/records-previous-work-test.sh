@@ -35,8 +35,9 @@
 #             listed in Previous work by its id, who opened it and its
 #             answers, its words not repeated; one its section does not show
 #             keeps its words, as does one whose id its section names
-#             without its words, or with only part of them, or whose id is
-#             only part of another's; no mark of this reaches the prompt
+#             without its words, or with only part of them, or apart from
+#             them, or whose id is only part of another's; no mark of this
+#             reaches the prompt
 # W10 [change] the records are laid out by the stage that made them and their
 #             kind, under that stage's description of the kind (#2677 step 6):
 #             in full, a stage's own open records, the findings meant for it
@@ -307,12 +308,19 @@ _P16c="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
     "Requirements:"$'\n'"- TEGUAR-2 [code] $_w16" "nothing else")"
 _PW16c="${_P16c#*"$_ZB_SP_PREV"}"; _PW16c="${_PW16c%%"$_ZB_SP_LIMITS"*}"
 assert_contains "[W16] ...however the section sets the id beside them" "$_PW16c" "- TEGUAR-2 (opened by test): its words are shown above"
+_P16g="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "design's job" \
+    "Records:"$'\n'"TEGUAR-2: open — $_w16" "nothing else")"
+_PW16g="${_P16g#*"$_ZB_SP_PREV"}"; _PW16g="${_PW16g%%"$_ZB_SP_LIMITS"*}"
+assert_contains "[W16] ...its state between them included" "$_PW16g" "- TEGUAR-2 (opened by test): its words are shown above"
 _P16d="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
     "Steps:"$'\n'"TEGUAR-2: tests/unit/guard-test.sh fails: OPEN-CHECK" "nothing else")"
 assert_contains "[W16] a section that shows only part of a record's words: they are kept whole" "$_P16d" "- TEGUAR-2 (opened by test): $_w16"
 _P16e="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
     "Steps:"$'\n'"TEGUAR-20: $_w16" "nothing else")"
 assert_contains "[W16] ...and a record whose id is only part of another's keeps them" "$_P16e" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails"
+_P16f="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
+    "Decisions:"$'\n'"DSDECI-1: keep what TEGUAR-2 covers"$'\n'"Steps:"$'\n'"DSSTEP-1: extend this: $_w16 and more" "nothing else")"
+assert_contains "[W16] ...and one whose id and words the section shows apart, not side by side, keeps them" "$_P16f" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails"
 
 # ── W14 ──────────────────────────────────────────────────────────────────────
 assert_contains_lines "[W14] each kind's words, what each means, in its creator's order" "$_BU11" \
