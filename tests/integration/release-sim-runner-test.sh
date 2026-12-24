@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # tests/integration/release-sim-runner-test.sh — #1602: the workflow runner of the release tests, and
 # that a release release.sh refuses fails its job.
+# release-flow-test.sh sources this file and release-sim-gh-test.sh: a run on
+# the code from before a change needs all three copied there.
 
 # sim_write_runner <dir> — writes release_sim_runner.py there.
 sim_write_runner() {
