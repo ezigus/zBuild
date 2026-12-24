@@ -353,6 +353,16 @@ def context(event, pr_number=None):
     return github
 
 
+def dispatched(name, given, results):
+    """A workflow_dispatch run: its own run, whose end its dispatcher never sees."""
+    github, inputs = context("workflow_dispatch"), {}
+    for k, v in read_workflow(name)["on"]["workflow_dispatch"]["inputs"].items():
+        val = given.get(k, v.get("default", ""))
+        inputs[k] = str(val).lower() == "true" if v.get("type") == "boolean" else val
+    github["event"] = {"inputs": {k: text_of(v) for k, v in inputs.items()}}
+    return run_workflow(name, github, inputs, dict(SECRETS), results)
+
+
 def run(args):
     """run dispatch [k=v…] | run weekly [k=v…] | run merged <pr-number>"""
     what, rest = args[0], args[1:]
@@ -361,16 +371,13 @@ def run(args):
         conclusion = run_workflow("release.yml", context("pull_request", rest[0]), {}, dict(SECRETS), results)
     else:
         given = dict(a.split("=", 1) for a in rest)
-        name = "release.yml" if what == "dispatch" else "zbuild-release-scheduled.yml"
-        event = "workflow_dispatch" if what == "dispatch" else "schedule"
-        github, inputs = context(event), {}
         if what == "dispatch":
-            spec = read_workflow(name)["on"]["workflow_dispatch"]["inputs"]
-            for k, v in spec.items():
-                val = given.get(k, v.get("default", ""))
-                inputs[k] = str(val).lower() == "true" if v.get("type") == "boolean" else val
-            github["event"] = {"inputs": {k: text_of(v) for k, v in inputs.items()}}
-        conclusion = run_workflow(name, github, inputs, dict(SECRETS), results)
+            conclusion = dispatched("release.yml", given, results)
+        else:
+            conclusion = run_workflow("zbuild-release-scheduled.yml", context("schedule"), {},
+                                      dict(SECRETS), results)
+            for d in load().get("dispatches", []):
+                dispatched(d["name"], d["inputs"], {})
     print("conclusion=" + conclusion)
     for k, v in results.items():
         print("job %s=%s" % (k, v))

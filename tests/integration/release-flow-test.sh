@@ -201,20 +201,22 @@ assert_eq "[#1602/DSTOKN-1] auto-merge is requested with the workflow token" "$W
 # Given: closed issues and nothing merged since the last tag, so only the
 # closed issues keep the week from being empty
 sim_new
+sim_set '.merge_after=600'
 /usr/bin/git --git-dir "$SIM_DIR/gh/zBuild.git" update-ref refs/heads/main "refs/tags/v1.0.0.0"
 # When
-sim_run dispatch skip_if_no_issues=true
+sim_run weekly
 # Then
 assert_eq "[#1602/DSSEEN-1] a week with closed issues gets a Release PR" "1" "$(sim_gh_count pr create)"
+check "[#1602/DSSEEN-1] the closed issues were looked up" test "$(sim_gh_count issue list)" -ge 1
 assert_eq "[#1602/DSSEEN-1] the closed-issue lookups are all authenticated" "0" \
     "$(sim_count '.kind=="gh" and .args[0]=="issue" and .token==""')"
 
 # ── DSMRGD-1 ──
 # Given: merged commits, no closed issue
 sim_new
-sim_set '.issues=[]'
+sim_set '.issues=[] | .merge_after=600'
 # When
-sim_run dispatch skip_if_no_issues=true
+sim_run weekly
 # Then
 assert_eq "[#1602/DSMRGD-1] merged changes with no closed issue get a Release PR" "1" "$(sim_gh_count pr create)"
 # Given: nothing merged and nothing closed since the tag
@@ -222,7 +224,7 @@ sim_new
 sim_set '.issues=[]'
 /usr/bin/git --git-dir "$SIM_DIR/gh/zBuild.git" update-ref refs/heads/main "refs/tags/v1.0.0.0"
 # When
-sim_run dispatch skip_if_no_issues=true
+sim_run weekly
 # Then
 assert_eq "[#1602/DSMRGD-1] a week with nothing merged opens no PR and does not fail" "0 success" \
     "$(sim_gh_count pr create) $(sim_conclusion)"
