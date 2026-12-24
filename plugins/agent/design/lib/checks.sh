@@ -178,7 +178,7 @@ _design_checks() {
             # A code the reader left as written (#2828): two SPECs have it, or none.
             local _sm="" _sp
             [[ "$_sv" != *-* ]] && for _sp in "${_ZBD_SPECS[@]}"; do [[ "$_sp" == "$_sv"-* ]] && _sm+=" $_sp"; done
-            if [[ "$_sm" == " "*" "* ]]; then _dck_add "STEP_AMBIGUOUS_SPEC $_sv (step $_sid; matches:$_sm)" "$_sid"
+            if [[ "$_sm" == " "*" "* ]]; then _dck_add "STEP_AMBIGUOUS_SPEC $_sv (step $_sid; matches: ${_sm# })" "$_sid"
             else _dck_add "STEP_UNKNOWN_SPEC $_sv (step $_sid serves an id that is no SPEC of the design)" "$_sid"; fi
         done
     done
