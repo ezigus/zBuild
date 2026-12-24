@@ -189,6 +189,10 @@ def gh_cmd(s, args):
             return 0
         return emit({"nameWithOwner": SLUG, "owner": {"login": "ezigus"}, "name": "zBuild",
                      "defaultBranchRef": {"name": "main"}}, args)
+    if cmd == "workflow run":
+        given = dict(args[i + 1].split("=", 1) for i, a in enumerate(args[:-1]) if a in ("-f", "-F"))
+        s.setdefault("dispatches", []).append({"name": args[2], "inputs": given})
+        return 0
     if cmd == "issue list":
         if s.get("issues_fail"):
             return fail("gh: HTTP 502 from api.github.com")
