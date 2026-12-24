@@ -1,3 +1,6 @@
 {
-  "wiring_files": []
+  "wiring_files": [
+    ".github/workflows/zbuild-release-scheduled.yml",
+    "scripts/release.sh"
+  ]
 }

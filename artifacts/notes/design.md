@@ -1,4 +1,4 @@
 # design notes (#1602)
-State: design revision complete in scratch/design/design-reply.txt (answers DSCHCK-10/11/12, DSCOVR-2/3/5). Nothing left but to give it as the answer.
-Shape: one job prepares, opens PR (App token), auto-merge with workflow token, waits, publishes itself; queue: max; guard against unfinished earlier release; Publish job only for hand merges. Skip only when nothing merged since last tag; release count includes A.B.0.0 (else 1.2.0.0 is recomputed).
-Facts: release.sh is on the always-shrink list (792); wiki repo exists; same-job publish never runs today (boolean vs 'true').
+State: design checked against the code at this branch's start; reply in scratch/design/design-reply.txt is complete (adds SPEC DSSHPL: --ship holds the lock; DSSTEP-12 serves it; DSSTEP-4 names no test files; answers DSCOVR-2/6). Nothing left but to give the file as the answer.
+Checked: existing release tests stay green with the lock (NO_GITHUB without ZBUILD_GH_CMD skips it; ship mocks answer `api`) and with the skip rule (scheduled test mocks git with no output). repo-agnostic is already superseded.
+Design shape: one job prepares, opens PR (App token), auto-merge with workflow token, waits, publishes itself; queue: max; release lock ref refs/zbuild/release-lock; guard against unfinished earlier release; Publish job only for hand merges. Skip only when nothing merged since last tag; release count includes A.B.0.0; non-numeric issue count refused on every path.
