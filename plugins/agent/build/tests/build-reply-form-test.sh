@@ -88,8 +88,9 @@ _take() {   # <reply> [re-ask reply] — the call already ran and wrote <reply>;
 # ── BR1 ──────────────────────────────────────────────────────────────────────
 _build_steps_load "$D"
 _l=""; _build_steps_list_v _l
-assert_contains "[BR1] each design step by its id, with its areas" "$_l" $'DSSTEP-1: read --flag in the argument loop\n   areas: scripts/zbuild\n'
-assert_contains "[BR1] ...and the SPECs it serves, by id: their words are under the requirements" "$_l" $'   serves: DSFLAG-1\n'
+_has() { if [[ "$2" == *"$3"* ]]; then assert_pass "$1"; else assert_fail "$1" "missing: $3"; fi; }
+_has "[BR1] each design step by its id, with its areas" "$_l" $'DSSTEP-1: read --flag in the argument loop\n   areas: scripts/zbuild\n'
+_has "[BR1] ...and the SPECs it serves, by id: their words are under the requirements" "$_l" $'\n   serves: DSFLAG-1\n'
 [[ "$_l" == *"the flag is read"* ]] && assert_fail "[BR1] ...not repeated under the step" "$_l" || assert_pass "[BR1] ...not repeated under the step"
 
 # ── BR2 / BR3 ────────────────────────────────────────────────────────────────

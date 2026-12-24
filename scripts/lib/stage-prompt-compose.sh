@@ -12,29 +12,24 @@ _ZBUILD_STAGE_PROMPT_COMPOSE_LOADED=1
 # _sp_shown <id> <words> <stage-text> — rc 0 when the stage text shows the
 # record whole in its own entry: from its id ("ID: ", "ID ", "ID] ",
 # "ID [status] ") to the next blank line, its text first (after any state and
-# " — ", its lines joined as Previous work joins them) and each piece Previous
-# work adds after " — " (its quote, its failure) in that entry too. A regex, its
+# " — ", its lines joined as Previous work joins them) and each piece after its
+# first " — " (its quote, its failure) in that entry too. A regex, its
 # quoted parts literal.
 _sp_shown() {
-    local _nl=$'\n' _blk _alt="" _h="" _wr="$2" _p _q _ok
+    local _nl=$'\n' _blk _alt="" _q
     local _re="(([^${_nl}]|${_nl}[^${_nl}])*)"
     [[ "$3" =~ "$1"(": "|" "|"] "|" ["[a-z]+"] ")$_re ]] || return 1
     _blk="${BASH_REMATCH[2]//"${_nl}| "/ }"
     [[ "$_blk" =~ ^[a-z\ ]+" — " ]] && _alt="${_blk#"${BASH_REMATCH[0]}"}"
-    while :; do
-        _p="${_wr%%" — "*}"; _h+="$_p"
-        [[ "$_wr" == *" — "* ]] && _wr="${_wr#*" — "}" || _wr=""
-        if [[ "$_blk" == "$_h"* || ( -n "$_alt" && "$_alt" == "$_h"* ) ]]; then
-            _ok=0; _q="$_wr"
-            while [[ -n "$_q" ]]; do
-                [[ "$_blk" == *"${_q%%" — "*}"* ]] || { _ok=1; break; }
-                [[ "$_q" == *" — "* ]] && _q="${_q#*" — "}" || _q=""
-            done
-            (( _ok == 0 )) && return 0
-        fi
-        [[ -n "$_wr" ]] || return 1
-        _h+=" — "
+    _q="${2%%" — "*}"
+    [[ "$_blk" == "$_q"* || ( -n "$_alt" && "$_alt" == "$_q"* ) ]] || return 1
+    _q="${2#"$_q"}"
+    while [[ -n "$_q" ]]; do
+        _q="${_q#" — "}"
+        [[ "$_blk" == *"${_q%%" — "*}"* ]] || return 1
+        [[ "$_q" == *" — "* ]] && _q=" — ${_q#*" — "}" || _q=""
     done
+    return 0
 }
 
 # _sp_words_once_v <pw-var> <stage-text> — a record Previous work shows in
