@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # tests/integration/release-sim-gh-test.sh — #1602: the fake GitHub of the release tests, and
 # the refusal to prepare a release while an earlier one is unfinished.
+# release-flow-test.sh sources this file and release-sim-runner-test.sh: a run
+# on the code from before a change needs all three copied there.
 
 # sim_write_gh <dir> — writes release_sim.py there.
 sim_write_gh() {
@@ -8,7 +10,7 @@ sim_write_gh() {
 """Offline GitHub for the release tests: a workflow runner and stand-ins for gh,
 git, npm, claude and sleep. Everything lives under $SIM_DIR; state.json is what
 the fake GitHub keeps; release_sim_runner.py runs the workflows. Used through
-tests/lib/release-sim.sh."""
+release-flow-test.sh."""
 import datetime
 import json
 import os
