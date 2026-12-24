@@ -62,6 +62,18 @@ _ta_written_list() {
     printf 'Not written yet: %s\n' "${missing:-none}"
 }
 
+# _ta_branch_files_v <assoc_var> <repo> — the files in the test folders this
+# branch added or changed, as keys: the stale-tag step's diff when it ran on <repo>.
+_ta_branch_files_v() {
+    local -n _tbf="$1"; local _f
+    _tbf=()
+    if [[ "${_TA_BRANCH_LINES_REPO:-}" == "$2" ]]; then
+        for _f in "${!_TA_BRANCH_LINES[@]}"; do _tbf[$_f]="${_TA_BRANCH_LINES[$_f]}"; done
+    else
+        zb_test_folder_branch_lines_v _tbf "$2"
+    fi
+}
+
 # _ta_fail_said_v <var> <lines> <sid> <file> — what the file's failed lines for
 # the SPEC said, and the file's own failed line: a file that died says why there.
 _ta_fail_said_v() {
@@ -116,15 +128,13 @@ _ta_before_run() {
     local -a ran=() _mk=()
     # Every file the branch added or changed in the test folders goes too: a
     # test sources helpers this try left as they were (#2830).
-    local -a _bcp=() _cp=(); local -A _cpd=()
+    local -a _bcp=(); local -A _cpd=()
     zb_test_folder_branch_files_v _bcp "$repo"
     for tf in "${changed[@]}" ${_bcp[@]+"${_bcp[@]}"}; do
-        [[ -z "${_cpd[$tf]:-}" && "$tf" != /* && "$tf" != -* && "/$tf/" != *"/../"* && -f "$repo/$tf" ]] || continue
-        _cpd[$tf]=1; _cp+=("$tf")
+        [[ -z "${_cpd[$tf]:-}" && "$tf" != /* && "/$tf/" != *"/../"* && -f "$repo/$tf" ]] || continue
+        { [[ "$tf" != */* ]] || mkdir -p "$wt/${tf%/*}"; } && cp "$repo/$tf" "$wt/$tf" 2>/dev/null && _cpd[$tf]=1
     done
-    # One copy for every file (two processes); a file that did not arrive is not run.
-    (( ${#_cp[@]} )) && { tar -C "$repo" -cf - "${_cp[@]}" | tar -C "$wt" -xf -; } 2>/dev/null
-    for tf in "${changed[@]}"; do [[ -f "$wt/$tf" && -n "${_cpd[$tf]:-}" ]] && ran+=("$tf"); done
+    for tf in "${changed[@]}"; do [[ -n "${_cpd[$tf]:-}" ]] && ran+=("$tf"); done
     lines="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-lines.XXXXXX")" && log="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-run.XXXXXX")" || ran=()
     if [[ ${#ran[@]} -gt 0 && "$rr" -eq 0 ]]; then
         acceptance_spec_run "$wt" "$lines" "$log" \
@@ -239,11 +249,7 @@ declare -F zb_lint_real_tree_lines_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]
 _ta_real_tree() {
     local repo="$1" tf l lines; local -A _tsl=()
     _TA_TREE_FINDINGS=()
-    if [[ "${_TA_BRANCH_LINES_REPO:-}" == "$repo" ]]; then
-        for tf in "${!_TA_BRANCH_LINES[@]}"; do _tsl[$tf]=1; done
-    else
-        zb_test_folder_branch_lines_v _tsl "$repo"
-    fi
+    _ta_branch_files_v _tsl "$repo"
     for tf in "${!_tsl[@]}"; do
         [[ "$tf" == *-test.sh && -f "$repo/$tf" ]] || continue
         zb_lint_real_tree_lines_v lines "$repo/$tf"
@@ -257,51 +263,24 @@ _ta_real_tree() {
 # shellcheck source=../../../../scripts/lib/secret-patterns.sh
 declare -F zbuild_scan_secret_content >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/secret-patterns.sh"
 # _ta_secrets <repo> — sets _TA_SECRET_FINDINGS: a secret-like value on a line
-# the branch added to the test folders, or a .env file there, found by the
-# stage that can fix it, before build's scan of the same lines. It runs build's
-# own scan (secret-patterns.sh) on the test folders as they stand against the
-# base that scan reads from, files not committed yet included (ADR-069 §4). A
-# change it could not read returns 1, why in _TA_SECRET_ERR.
-# shellcheck disable=SC2034  # the ZB_SECRET_* settings are read by zbuild_secret_scan_diff
+# the branch added to the test folders, found by the stage that can fix it
+# before build's scan meets it (ADR-069 §4). Two greps a file find the lines a
+# pattern matches; only those are judged one by one.
 _ta_secrets() {
-    local repo="$1" base g f l r dt; local -a globs=() d=(-c color.ui=never -c core.quotePath=false diff
-        --no-color --no-ext-diff --no-textconv --no-renames -a --src-prefix=a/ --dst-prefix=b/)
-    local -A seen=()
-    _TA_SECRET_FINDINGS=() _TA_SECRET_ERR=""
-    declare -F zbuild_secret_scan_diff >/dev/null 2>&1 \
-        || { _TA_SECRET_ERR="its secret scan's code did not load"; return 1; }
-    # The base build's scan reads from: the merge base, else the run's start.
-    zbuild_resolve_merge_base_v base "$repo" 2>/dev/null || true
-    : "${base:=${ZBUILD_RUN_START_COMMIT:-}}"
-    [[ -n "$base" ]] || return 0
-    zb_test_path_globs_v g "$repo"; read -ra globs <<< "$g"
-    (( ${#globs[@]} )) || return 0
-    # git's messages kept apart from the diff: a warning cannot break a line
-    # of it, and the reason holds git's words, none of the diff. Untracked
-    # files go into a copy of the index as ones to add, so git shows them as
-    # it will commit them (names, links); plain pathspecs: * crosses a /.
-    local sd="${ZBUILD_STAGE_SCRATCH:-${TMPDIR:-/tmp}}" e="" ix
-    local ef="$sd/test-author-secrets.err" lf="$sd/test-author-untracked.lst" tix="$sd/test-author-secrets.idx"
-    if ! ix="$(git -C "$repo" rev-parse --path-format=absolute --git-path index 2>"$ef")" \
-        || ! { [[ ! -f "$ix" ]] || cp "$ix" "$tix" 2>"$ef"; } \
-        || ! git -C "$repo" ls-files -o --exclude-standard -z -- "${globs[@]}" > "$lf" 2>"$ef" \
-        || ! { [[ ! -s "$lf" ]] || GIT_INDEX_FILE="$tix" git -C "$repo" add -N --pathspec-from-file="$lf" --pathspec-file-nul 2>"$ef"; } \
-        || ! dt="$(GIT_INDEX_FILE="$tix" git -C "$repo" "${d[@]}" "$base" -- "${globs[@]}" 2>"$ef")"; then
-        IFS= read -r -d '' e < "$ef" || true
-        _TA_SECRET_ERR="its secret scan could not read the branch's change: ${e//$'\n'/ }"
-        _TA_SECRET_ERR="${_TA_SECRET_ERR:0:400}"; return 1
-    fi
-    ZB_SECRET_ONLY_GLOBS=("${globs[@]}")
-    while IFS=$'\t' read -r f l r; do
-        [[ -n "$f" && -z "${seen["$f"$'\t'"$l"$'\t'"$r"]:-}" ]] || continue
-        seen["$f"$'\t'"$l"$'\t'"$r"]=1
-        if [[ "$r" == env_file ]]; then
-            _TA_SECRET_FINDINGS+=("$f is a .env secrets file — a test writes such a file at run time, in a temp folder of its own")
-        else
-            _TA_SECRET_FINDINGS+=("$f line $l holds a secret-like value ($r) — a test builds a fake secret at run time from pieces, or its line carries the comment secret-scan:allow")
-        fi
-    done < <(zbuild_secret_scan_diff <<< "$dt")
-    ZB_SECRET_ONLY_GLOBS=()
+    local repo="$1" tf n line rule; local -A _tsl=()
+    _TA_SECRET_FINDINGS=()
+    _ta_branch_files_v _tsl "$repo"
+    local -a order=()
+    [[ ${#_tsl[@]} -gt 0 ]] && mapfile -t order < <(printf '%s\n' "${!_tsl[@]}" | LC_ALL=C sort)
+    for tf in ${order[@]+"${order[@]}"}; do
+        [[ -f "$repo/$tf" ]] || continue
+        while IFS=: read -r n line; do
+            [[ " ${_tsl[$tf]} " == *" all "* || " ${_tsl[$tf]} " == *" $n "* ]] || continue
+            zbuild_secret_line_allowlisted "$line" && continue
+            rule="$(zbuild_scan_secret_content "$line")" || continue
+            _TA_SECRET_FINDINGS+=("$tf line $n holds a secret-like value ($rule) — a test builds a fake secret at run time from pieces, or its line carries the comment secret-scan:allow")
+        done < <({ grep -nIE -e "$_ZB_SECRET_GH_RE" -e "$_ZB_SECRET_AWS_RE" -e "$_ZB_SECRET_PEM_RE" -- "$repo/$tf"
+                   grep -nIiE -e "$_ZB_SECRET_CRED_RE" -- "$repo/$tf"; } 2>/dev/null | LC_ALL=C sort -t: -k1,1n -u)
+    done
     return 0
 }
-

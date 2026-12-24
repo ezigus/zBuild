@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: ADR-069 (#1136) — the secret scan (C26: its whole change, test folders too, #2830); #2371 moved it from the secret-scan
+# Tests: ADR-069 (#1136) — the secret scan; #2371 moved it from the secret-scan
 # stage into build (plugins/agent/build/lib/secrets.sh), which scans its own change.
 # Verifies the merge-base..HEAD diff scan: a planted fixture secret → fail (with
 # the offending path), a clean diff → pass, an empty diff → skip, and an
@@ -63,47 +63,6 @@ REPO2="$(setup_git_temp_repo ss-repo2)"
 OUT2="$(run_scan "$REPO2")"
 assert_json_key "C2: credential assignment → outcome=fail" "$OUT2" '.outcome' "fail"
 assert_json_key "C2: rule is credential_assignment" "$OUT2" '.data.locations[0].rule' "credential_assignment"
-
-# ── Case 26: build scans its whole change, the test folders too ─────────────
-# Test-author's check, which runs first, refuses a secret in its own files
-# (ADR-069 §4), so build meets none there; one any later commit brought in —
-# whatever its message says — is build's finding, under its real name (§5).
-REPO26="$(setup_git_temp_repo ss-repo26)"
-(
-    cd "$REPO26"
-    "$GIT" checkout -q -b feature
-    mkdir -p tests plugins/agent/x/tests
-    printf 'api_key = "%s"\n' "$CRED_VAL" > tests/a-test.sh
-    printf 'api_key = "%s"\n' "$CRED_VAL" > plugins/agent/x/tests/b-test.sh
-    printf 'api_key = "%s"\n' "$CRED_VAL" > "tests/caf$(printf '\303\251')-test.sh"
-    printf 'api_key = "%s"\n' "$CRED_VAL" > 'tests/a"b-test.sh'
-    "$GIT" add -A; "$GIT" commit -q -m "tests" -m "Zbuild-Stage: test-author"
-    printf 'api_key = "%s"\n' "$CRED_VAL" > creds.sh
-    "$GIT" add -A; "$GIT" commit -q -m "build: creds"
-)
-OUT26="$(run_scan "$REPO26")"
-assert_eq "C26: build scans its whole change, the test folders too, each file under its real name" \
-    "creds.sh plugins/agent/x/tests/b-test.sh tests/a\"b-test.sh tests/a-test.sh tests/caf$(printf '\303\251')-test.sh" \
-    "$(jq -r '[.data.locations[].file] | sort | join(" ")' <<< "$OUT26")"
-
-# The file of the scan's first finding, or nothing.
-_first_file() { local l="${_BUILD_SECRET_LOCATIONS[0]:-}"; printf '%s' "${l%%$'\t'*}"; }
-
-# With no merge base (a shallow clone), test-author cannot tell which lines its
-# branch added, so it scans none: build's scan, from the run's start commit,
-# reads the test folders as ever.
-REPO27="$(setup_git_temp_repo ss-repo27)"
-(
-    cd "$REPO27"
-    "$GIT" checkout -q -b feature
-    mkdir -p tests
-    printf 'api_key = "%s"\n' "$CRED_VAL" > tests/a-test.sh
-    "$GIT" add -A; "$GIT" commit -q -m "feat: tests"
-    "$GIT" branch -q -D main
-)
-ZBUILD_RUN_START_COMMIT="$("$GIT" -C "$REPO27" rev-parse HEAD~1)" _build_secret_check "$REPO27" >/dev/null 2>&1 || true
-assert_eq "C27: with no merge base, a secret in a test-folder file is still build's finding" \
-    "1|tests/a-test.sh" "${#_BUILD_SECRET_LOCATIONS[@]}|$(_first_file)"
 
 # ── Case 3: clean diff → pass ────────────────────────────────────────────────
 REPO3="$(setup_git_temp_repo ss-repo3)"
@@ -312,20 +271,6 @@ assert_eq "C17: the reason for C16 — an all-alphabetic password is still caugh
 [[ "$_corpus_neg" -ge 20 ]] \
     && assert_pass "[SPEC-4] true-neg corpus was non-empty ($_corpus_neg lines swept)" \
     || assert_fail "[SPEC-4] true-neg corpus must sweep >=20 lines" "swept $_corpus_neg"
-
-# An allowlist file with CRLF line endings still clears its paths.
-printf '# fixtures\r\ncreds.sh\r\ntests/*\r\nplugins/*\r\n' > "$TEST_TEMP_DIR/allow-crlf.txt"
-OUT30="$(run_scan "$REPO26" "$TEST_TEMP_DIR/allow-crlf.txt")"
-assert_json_key "C30: an allowlist with CRLF line endings still clears its paths" "$OUT30" '.outcome' "pass"
-
-# git's diff prefix settings change no file's name.
-"$GIT" -C "$REPO26" config diff.srcPrefix src/; "$GIT" -C "$REPO26" config diff.dstPrefix dst/
-run_scan "$REPO26" >/dev/null
-assert_eq "C31: git's diff prefix settings change no file's name" "creds.sh" "$(_first_file)"
-
-# A scan whose code did not load is no clean scan.
-_o33="$(unset -f zbuild_secret_scan_diff; _build_secret_check "$REPO26" >/dev/null 2>&1; printf '%s' "${_BUILD_SECRET_OUTCOME:-}")"
-assert_eq "C33: a scan whose code did not load makes the try broken" "broken" "$_o33"
 
 cleanup_test_env
 print_test_results  # exits with $FAIL

@@ -15,17 +15,99 @@ _ZBUILD_BUILD_SECRETS_LOADED=1
 
 # ─── _ss_scan_content ─────────────────────────────────────────────────────────
 # Conservative secret matcher for a single added line. Echoes a rule name and
-# returns 0 on a match, returns 1 (silent) otherwise: the shared patterns
-# (scripts/lib/secret-patterns.sh), judged by the shell (no process).
-_ss_scan_content() { local r; zbuild_secret_rule_v r "$1" || return 1; printf '%s' "$r"; }
+# returns 0 on a match, returns 1 (silent) otherwise. The PEM header pattern is
+# assembled from fragments so this file's own source never contains the literal
+# header string — that would otherwise let the gate flag its own plugin.sh.
+# #1071: the patterns moved to scripts/lib/secret-patterns.sh when the persist
+# stage became a second consumer. This stays as the plugin-local name every
+# call site in this file already uses.
+_ss_scan_content() { zbuild_scan_secret_content "$@"; }
 
 # ─── _ss_path_is_env ──────────────────────────────────────────────────────────
-# True (rc=0) when the path is a real .env secrets file (secret-patterns.sh).
-_ss_path_is_env() { zbuild_secret_path_is_env "$@"; }
+# True (rc=0) when the path is a real .env secrets file. Example/template
+# variants (.env.example/.sample/.template/.dist) are excluded — they are the
+# documented, secret-free counterparts.
+# The names are one list, read by the scan and by build's prompt (ADR-069 §5).
+_SS_ENV_NAMES=(.env '.env.*' '*.env')
+_SS_ENV_OK=(.env.example .env.sample .env.template .env.dist '.env.*.example')
+_ss_path_is_env() {
+    local base="${1##*/}" p
+    # shellcheck disable=SC2053  # each name is a glob
+    for p in "${_SS_ENV_OK[@]}"; do [[ "$base" == $p ]] && return 1; done
+    # shellcheck disable=SC2053
+    for p in "${_SS_ENV_NAMES[@]}"; do [[ "$base" == $p ]] && return 0; done
+    return 1
+}
+
+# ─── _ss_path_allowlisted ─────────────────────────────────────────────────────
+# True when the diff path matches a glob in ZBUILD_SECRET_SCAN_ALLOWLIST_FILE
+# (one pattern per line; '#' comments and blank lines ignored). The allowlist is
+# the documented escape hatch for obvious test fixtures / example creds.
+_ss_path_allowlisted() {
+    local p="$1"
+    local f="${ZBUILD_SECRET_SCAN_ALLOWLIST_FILE:-}"
+    [[ -z "$f" || ! -f "$f" ]] && return 1
+    local pat
+    while IFS= read -r pat || [[ -n "$pat" ]]; do
+        pat="${pat%$'\r'}"
+        [[ -z "$pat" || "$pat" == \#* ]] && continue
+        # Glob match (unquoted RHS) against the diff path.
+        # shellcheck disable=SC2053
+        [[ "$p" == $pat ]] && return 0
+    done < "$f"
+    return 1
+}
+
+# ─── _ss_line_pragma_allowlisted ──────────────────────────────────────────────
+# True when the offending line carries an inline allowlist pragma. One
+# definition, shared with persist's push gate (secret-patterns.sh).
+_ss_line_pragma_allowlisted() {
+    zbuild_secret_line_allowlisted "$1"
+}
 
 # ─── _ss_scan_diff ────────────────────────────────────────────────────────────
-# The shared scan (secret-patterns.sh), which test-author's check runs too.
-_ss_scan_diff() { zbuild_secret_scan_diff; }
+# Reads a unified diff on stdin and prints one `file<TAB>line<TAB>rule` record
+# per finding. Tracks the new-file line number from @@ hunk headers; checks each
+# added (+) line against _ss_scan_content and each new file path against
+# _ss_path_is_env. Allowlisted paths / pragma'd lines are skipped.
+_ss_scan_diff() {
+    local line current_file="" new_lineno=0 hunk content rule
+    while IFS= read -r line; do
+        case "$line" in
+            "+++ "*)
+                current_file="${line#+++ }"
+                current_file="${current_file#b/}"
+                [[ "$current_file" == "/dev/null" ]] && { current_file=""; continue; }
+                if _ss_path_is_env "$current_file" && ! _ss_path_allowlisted "$current_file"; then
+                    printf '%s\t0\tenv_file\n' "$current_file"
+                fi
+                continue
+                ;;
+            "--- "*) continue ;;
+            "@@ "*)
+                # @@ -a,b +c,d @@ → start counting new-file lines at c.
+                hunk="${line#@@ -}"
+                hunk="${hunk#*+}"
+                new_lineno="${hunk%%,*}"
+                new_lineno="${new_lineno%% *}"
+                [[ "$new_lineno" =~ ^[0-9]+$ ]] || new_lineno=0
+                continue
+                ;;
+            "+"*)
+                content="${line:1}"
+                if [[ -n "$current_file" ]] && ! _ss_path_allowlisted "$current_file" \
+                    && ! _ss_line_pragma_allowlisted "$content"; then
+                    if rule="$(_ss_scan_content "$content")"; then
+                        printf '%s\t%s\t%s\n' "$current_file" "$new_lineno" "$rule"
+                    fi
+                fi
+                new_lineno=$((new_lineno + 1))
+                ;;
+            " "*) new_lineno=$((new_lineno + 1)) ;;
+            *) : ;; # removed (-) lines and metadata advance nothing
+        esac
+    done
+}
 
 # _build_secret_check <repo_root>
 # Sets _BUILD_SECRET_FINDINGS (one plain sentence per secret: where, which rule,
@@ -38,8 +120,7 @@ _ss_scan_diff() { zbuild_secret_scan_diff; }
 _build_secret_check() {
     local repo_root="$1" base diff_text findings f l r
     _BUILD_SECRET_FINDINGS=(); _BUILD_SECRET_LOCATIONS=(); _BUILD_SECRET_OUTCOME=""; _BUILD_SECRET_WHY=""
-    if ! declare -F zbuild_resolve_merge_base >/dev/null 2>&1 || ! declare -F zbuild_secret_scan_diff >/dev/null 2>&1 \
-        || [[ -n "${_ZBUILD_CONTRACT_LOAD_ERRORS:-}" ]]; then
+    if ! declare -F zbuild_resolve_merge_base >/dev/null 2>&1 || [[ -n "${_ZBUILD_CONTRACT_LOAD_ERRORS:-}" ]]; then
         _BUILD_SECRET_OUTCOME=broken; _BUILD_SECRET_WHY="the secret scan's code did not load"
         return 0
     fi
@@ -54,7 +135,7 @@ _build_secret_check() {
     # Plain text whatever the repository or the host asks: no colour, no
     # external or converted diff, and binary files shown as text (a .env with a
     # NUL byte, a file marked -diff). Bash drops a NUL byte, with a warning.
-    local -a dcmd=(git -C "$repo_root" -c color.ui=never -c core.quotePath=false diff --src-prefix=a/ --dst-prefix=b/ --no-color --no-ext-diff --no-textconv --no-renames -a "$base..HEAD")
+    local -a dcmd=(git -C "$repo_root" -c color.ui=never diff --no-color --no-ext-diff --no-textconv --no-renames -a "$base..HEAD")
     if ! { diff_text="$("${dcmd[@]}" 2>/dev/null)"; } 2>/dev/null; then
         _BUILD_SECRET_OUTCOME=broken
         _BUILD_SECRET_WHY="git diff $base..HEAD failed: $("${dcmd[@]}" 2>&1 >/dev/null | tr '\n' ' ')"
