@@ -55,6 +55,25 @@ zbuild_mask_secrets_v() {
     _zms="$_zms_t"
 }
 
+# ─── zbuild_secret_rule_v <var> <line> ───────────────────────────────────────
+# The rule one line breaks (github_token, aws_access_key_id, private_key_header,
+# credential_assignment), or empty with rc 1: by the shell, no process
+# (ADR-065). The patterns are the scan's; only the credential one ignores case.
+zbuild_secret_rule_v() {
+    local -n _zsr="$1"; local _zsr_l="$2" _zsr_nc=0
+    _zsr=""
+    if [[ "$_zsr_l" =~ $_ZB_SECRET_GH_RE ]]; then _zsr=github_token
+    elif [[ "$_zsr_l" =~ $_ZB_SECRET_AWS_RE ]]; then _zsr=aws_access_key_id
+    elif [[ "$_zsr_l" =~ $_ZB_SECRET_PEM_RE ]]; then _zsr=private_key_header
+    else
+        shopt -q nocasematch && _zsr_nc=1
+        shopt -s nocasematch
+        [[ "$_zsr_l" =~ $_ZB_SECRET_CRED_RE ]] && _zsr=credential_assignment
+        (( _zsr_nc )) || shopt -u nocasematch
+    fi
+    [[ -n "$_zsr" ]]
+}
+
 # ─── zbuild_scan_secret_content <content> ────────────────────────────────────
 # Echo a finding KIND and return 0 when the content looks like it carries a
 # credential; return 1 (silent) when it does not.

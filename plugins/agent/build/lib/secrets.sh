@@ -19,9 +19,8 @@ _ZBUILD_BUILD_SECRETS_LOADED=1
 # assembled from fragments so this file's own source never contains the literal
 # header string — that would otherwise let the gate flag its own plugin.sh.
 # #1071: the patterns moved to scripts/lib/secret-patterns.sh when the persist
-# stage became a second consumer. This stays as the plugin-local name every
-# call site in this file already uses.
-_ss_scan_content() { zbuild_scan_secret_content "$@"; }
+# stage became a second consumer. One line, judged by the shell (no process).
+_ss_scan_content() { local r; zbuild_secret_rule_v r "$1" || return 1; printf '%s' "$r"; }
 
 # ─── _ss_path_is_env ──────────────────────────────────────────────────────────
 # True (rc=0) when the path is a real .env secrets file (secret-patterns.sh).
@@ -53,6 +52,10 @@ _ss_line_pragma_allowlisted() {
     zbuild_secret_line_allowlisted "$1"
 }
 
+# The test-folder globs _ss_scan_diff leaves out, and the files it keeps all the same.
+_SS_SKIP_GLOBS=()
+declare -gA _SS_MINE=()
+
 # ─── _ss_scan_diff ────────────────────────────────────────────────────────────
 # Reads a unified diff on stdin and prints one `file<TAB>line<TAB>rule` record
 # per finding. Tracks the new-file line number from @@ hunk headers; checks each
@@ -66,6 +69,9 @@ _ss_scan_diff() {
                 current_file="${line#+++ }"
                 current_file="${current_file#b/}"
                 [[ "$current_file" == "/dev/null" ]] && { current_file=""; continue; }
+                # A test-folder file left to test-author's check is not read (_SS_SKIP_GLOBS).
+                if (( ${#_SS_SKIP_GLOBS[@]} )) && [[ -z "${_SS_MINE[$current_file]:-}" ]] \
+                    && _zb_test_globs_match "$current_file" "${_SS_SKIP_GLOBS[@]}"; then current_file=""; continue; fi
                 if _ss_path_is_env "$current_file" && ! _ss_path_allowlisted "$current_file"; then
                     printf '%s\t0\tenv_file\n' "$current_file"
                 fi
@@ -85,7 +91,7 @@ _ss_scan_diff() {
                 content="${line:1}"
                 if [[ -n "$current_file" ]] && ! _ss_path_allowlisted "$current_file" \
                     && ! _ss_line_pragma_allowlisted "$content"; then
-                    if rule="$(_ss_scan_content "$content")"; then
+                    if zbuild_secret_rule_v rule "$content"; then
                         printf '%s\t%s\t%s\n' "$current_file" "$new_lineno" "$rule"
                     fi
                 fi
@@ -134,19 +140,22 @@ _build_secret_check() {
         return 0
     fi
     [[ -n "$diff_text" ]] || return 0
-    findings="$(printf '%s\n' "$diff_text" | _ss_scan_diff)"
-    # A test-folder file build itself committed this round stays its own: the
-    # put-back reads only what is not committed.
-    local -A mine=(); local p
-    if [[ -n "$own" && -n "${_BUILD_ROUND_BASE:-}" ]]; then
-        while IFS= read -r -d '' p; do mine[$p]=1; done \
-            < <(git -C "$repo_root" diff --name-only -z --no-renames "$_BUILD_ROUND_BASE" HEAD 2>/dev/null)
+    # A file in the test folders is test-author's, which its check scans: build
+    # may not change it (its change there is put back) (ADR-069 §4, §5). One
+    # build itself committed this round stays its own: the put-back reads only
+    # what is not committed.
+    local p g=""; _SS_SKIP_GLOBS=(); _SS_MINE=()
+    if [[ -n "$own" ]] && declare -F _zb_test_globs_match >/dev/null 2>&1; then
+        zb_test_path_globs_v g "$repo_root"; read -ra _SS_SKIP_GLOBS <<< "$g"
+        if [[ -n "${_BUILD_ROUND_BASE:-}" ]]; then
+            while IFS= read -r -d '' p; do _SS_MINE[$p]=1; done \
+                < <(git -C "$repo_root" diff --name-only -z --no-renames "$_BUILD_ROUND_BASE" HEAD 2>/dev/null)
+        fi
     fi
+    findings="$(printf '%s\n' "$diff_text" | _ss_scan_diff)"
+    _SS_SKIP_GLOBS=(); _SS_MINE=()
     while IFS=$'\t' read -r f l r; do
         [[ -n "$f" ]] || continue
-        # A file in the test folders is test-author's, which its check scans:
-        # build may not change it (its change there is put back) (ADR-069 §4, §5).
-        [[ -n "$own" && -z "${mine[$f]:-}" ]] && zb_is_test_path "$f" "$repo_root" && continue
         _BUILD_SECRET_LOCATIONS+=("$f"$'\t'"$l"$'\t'"$r")
         if [[ "$r" == env_file ]]; then
             _BUILD_SECRET_FINDINGS+=("a .env secrets file was added at $f; remove it from the change")

@@ -74,6 +74,17 @@ _ta_branch_files_v() {
     fi
 }
 
+# _ta_branch_list_v <array_var> <repo> — every file in the test folders the
+# branch added or changed (binary, renamed whole and untracked ones included),
+# found once a try for <repo> and kept for the checks after it.
+_ta_branch_list_v() {
+    local -n _tbl="$1"
+    if [[ "${_TA_BRANCH_LIST_REPO:-}" != "$2" ]]; then
+        _TA_BRANCH_LIST=(); zb_test_folder_branch_files_v _TA_BRANCH_LIST "$2"; _TA_BRANCH_LIST_REPO="$2"
+    fi
+    _tbl=(${_TA_BRANCH_LIST[@]+"${_TA_BRANCH_LIST[@]}"})
+}
+
 # _ta_fail_said_v <var> <lines> <sid> <file> — what the file's failed lines for
 # the SPEC said, and the file's own failed line: a file that died says why there.
 _ta_fail_said_v() {
@@ -128,13 +139,15 @@ _ta_before_run() {
     local -a ran=() _mk=()
     # Every file the branch added or changed in the test folders goes too: a
     # test sources helpers this try left as they were (#2830).
-    local -a _bcp=(); local -A _cpd=()
-    zb_test_folder_branch_files_v _bcp "$repo"
+    local -a _bcp=() _cp=(); local -A _cpd=()
+    _ta_branch_list_v _bcp "$repo"
     for tf in "${changed[@]}" ${_bcp[@]+"${_bcp[@]}"}; do
-        [[ -z "${_cpd[$tf]:-}" && "$tf" != /* && "/$tf/" != *"/../"* && -f "$repo/$tf" ]] || continue
-        { [[ "$tf" != */* ]] || mkdir -p "$wt/${tf%/*}"; } && cp "$repo/$tf" "$wt/$tf" 2>/dev/null && _cpd[$tf]=1
+        [[ -z "${_cpd[$tf]:-}" && "$tf" != /* && "$tf" != -* && "/$tf/" != *"/../"* && -f "$repo/$tf" ]] || continue
+        _cpd[$tf]=1; _cp+=("$tf")
     done
-    for tf in "${changed[@]}"; do [[ -n "${_cpd[$tf]:-}" ]] && ran+=("$tf"); done
+    # One copy for every file (two processes); a file that did not arrive is not run.
+    (( ${#_cp[@]} )) && { tar -C "$repo" -cf - "${_cp[@]}" | tar -C "$wt" -xf -; } 2>/dev/null
+    for tf in "${changed[@]}"; do [[ -f "$wt/$tf" && -n "${_cpd[$tf]:-}" ]] && ran+=("$tf"); done
     lines="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-lines.XXXXXX")" && log="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-run.XXXXXX")" || ran=()
     if [[ ${#ran[@]} -gt 0 && "$rr" -eq 0 ]]; then
         acceptance_spec_run "$wt" "$lines" "$log" \
@@ -270,26 +283,37 @@ declare -F zbuild_scan_secret_content >/dev/null 2>&1 || source "${BASH_SOURCE[0
 # test folders (ADR-069 §4, §5). Two greps a file find the lines a pattern
 # matches; only those are judged one by one.
 _ta_secrets() {
-    local repo="$1" tf n line rule base; local -A _tsl=(); local -a bf=() order=()
+    local repo="$1" tf n line rule base; local -A _tsl=() _hit=(); local -a bf=() order=() files=()
     _TA_SECRET_FINDINGS=()
     zbuild_resolve_merge_base_v base "$repo" 2>/dev/null || true
     [[ -n "$base" ]] || return 0
     _ta_branch_files_v _tsl "$repo"
-    zb_test_folder_branch_files_v bf "$repo"
+    _ta_branch_list_v bf "$repo"
     for tf in ${bf[@]+"${bf[@]}"}; do [[ -n "${_tsl[$tf]:-}" ]] || _tsl[$tf]=all; done
-    [[ ${#_tsl[@]} -gt 0 ]] && mapfile -t order < <(printf '%s\n' "${!_tsl[@]}" | LC_ALL=C sort)
-    for tf in ${order[@]+"${order[@]}"}; do
+    [[ ${#_tsl[@]} -gt 0 ]] || return 0
+    mapfile -t order < <(printf '%s\n' "${!_tsl[@]}" | LC_ALL=C sort)
+    for tf in "${order[@]}"; do
         [[ -f "$repo/$tf" ]] || continue
         if zbuild_secret_path_is_env "$tf"; then
-            _TA_SECRET_FINDINGS+=("$tf is a .env secrets file — a test writes such a file at run time, in a temp folder of its own"); continue
+            _TA_SECRET_FINDINGS+=("$tf is a .env secrets file — a test writes such a file at run time, in a temp folder of its own")
+        else
+            files+=("$repo/$tf")
         fi
-        while IFS=: read -r n line; do
-            [[ " ${_tsl[$tf]} " == *" all "* || " ${_tsl[$tf]} " == *" $n "* ]] || continue
-            zbuild_secret_line_allowlisted "$line" && continue
-            rule="$(zbuild_scan_secret_content "$line")" || continue
-            _TA_SECRET_FINDINGS+=("$tf line $n holds a secret-like value ($rule) — a test builds a fake secret at run time from pieces, or its line carries the comment secret-scan:allow")
-        done < <({ grep -naE -e "$_ZB_SECRET_GH_RE" -e "$_ZB_SECRET_AWS_RE" -e "$_ZB_SECRET_PEM_RE" -- "$repo/$tf"
-                   grep -naiE -e "$_ZB_SECRET_CRED_RE" -- "$repo/$tf"; } 2>/dev/null | LC_ALL=C sort -t: -k1,1n -u)
+    done
+    (( ${#files[@]} )) || return 0
+    # One pair of greps over every file: a file name, a NUL, then "<n>:<line>".
+    while IFS= read -r -d '' tf && IFS=: read -r n line; do
+        tf="${tf#"$repo/"}"
+        [[ " ${_tsl[$tf]:-} " == *" all "* || " ${_tsl[$tf]:-} " == *" $n "* ]] || continue
+        zbuild_secret_line_allowlisted "$line" && continue
+        zbuild_secret_rule_v rule "$line" || continue
+        _hit["$tf"$'\t'"$n"]="$rule"
+    done < <({ grep -Hna --null -E -e "$_ZB_SECRET_GH_RE" -e "$_ZB_SECRET_AWS_RE" -e "$_ZB_SECRET_PEM_RE" -- "${files[@]}"
+               grep -Hnai --null -E -e "$_ZB_SECRET_CRED_RE" -- "${files[@]}"; } 2>/dev/null)
+    local k; local -a keys=()
+    (( ${#_hit[@]} )) && mapfile -t keys < <(printf '%s\n' "${!_hit[@]}" | LC_ALL=C sort -t$'\t' -k1,1 -k2,2n)
+    for k in ${keys[@]+"${keys[@]}"}; do
+        _TA_SECRET_FINDINGS+=("${k%%$'\t'*} line ${k#*$'\t'} holds a secret-like value (${_hit[$k]}) — a test builds a fake secret at run time from pieces, or its line carries the comment secret-scan:allow")
     done
     return 0
 }
