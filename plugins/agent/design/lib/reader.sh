@@ -103,7 +103,8 @@ zb_design_load() {
                _ZBD_STEP_VER+=("$g"); _ZBD_STEP_WAS+=("$h") ;;
             U) _ZBD_SUPR+=("$a"$'\t'"$b"$'\t'"$d") ;;
             T) _ZBD_TITLE="$a" ;;
-            D) _ZBD_DECISIONS+=("$a") ;;
+            # Named by its id, as its record is (ADR-067 §2).
+            D) _ZBD_DECISIONS+=("$a: $b") ;;
         esac
     done <<< "$_zbd_lines"
     return 0
@@ -150,7 +151,7 @@ _ZBD_JQ='def one: gsub("[\u0000-\u001f\u007f]"; " ");
                     | if $i > 0 and $before != ($r | rec_words) then $before | one else "" end)]
               elif $f.type == "supersedes" then ["U", ($f.path // "" | one), ($f.tag // "" | one), words]
               elif $f.type == "title" then ["T", words]
-              elif $f.type == "decision" then ["D", words]
+              elif $f.type == "decision" then ["D", .id, words]
               else empty end),
           ($d[] | select(.state == "removed" and .fields.type == "spec")
             | ["R", .id, ([.history[] | select(.state == "removed")] | last | (.why // .text // "") | one)])

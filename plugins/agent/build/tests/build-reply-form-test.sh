@@ -44,6 +44,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 # BR10 [change] (audit B) another stage's records file build cannot read
 #             stops its take, naming that file, not build's own
+# BR11 [change] a prompt larger than a program's environment may hold does not
+#             stop build's take
 # BR9 [change] build's reply is its reply file: a file it left empty is no
 #              answer (LOOP_COMPLETE) — the call's last words, prose, are never
 #              read as records
@@ -211,6 +213,13 @@ _BUILD_TAKE_WHY=""; _BUILD_REPLY_FILE="$RF" _build_take "$R" "$A" "$PF" T2 > /de
 assert_eq "[BR10] a records file of test-author's build cannot read: its take is broken" "1|broken" "$_r"
 assert_contains "[BR10] ...naming that file" "${_BUILD_TAKE_WHY:-}" "$A/test-author-output.json"
 cp "$TEST_TEMP_DIR/ta.keep" "$A/test-author-output.json"
+
+# ── BR11 ─────────────────────────────────────────────────────────────────────
+# Over Linux's one-value limit (128 KiB) and macOS's whole-environment limit (1 MiB).
+_big="$(printf '%01200000d' 0)"; printf '%s\n' "$_big" > "$PF"; unset _big
+printf 'BUSTEP-1: done — read the flag\n' > "$RF"
+_BUILD_TAKE_WHY=""; _BUILD_REPLY_FILE="$RF" _build_take "$R" "$A" "$PF" T2 > /dev/null 2>&1; _r="$?|${_BUILD_TAKE_FAIL:-}"
+assert_eq "[BR11] a prompt over the environment limit: build's reply is taken" "0|" "$_r"
 
 print_test_results
 exit $((FAIL > 0))

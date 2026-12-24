@@ -255,8 +255,10 @@ _stage_block_previous_work() {
     # #2677 steps 5–6, R1: every stage is shown the run's kinds; a stage that
     # keeps or sees records, then its records, grouped by the stage that made them.
     local _pw_rec=""; _sp_records_v _pw_rec "$self_manifest" "$plugins_root" "$state_dir" order outs outpath "$stage"
-    # The run's kinds are no stage's work: every call is shown them.
+    # The run's kinds are no stage's work: every call is shown those that are
+    # the stage's own (ADR-067 §2).
     local _pw_kt=""; zb_records_kinds_text_run_v _pw_kt || _pw_kt=""
+    _sp_kinds_own_v _pw_kt "$_pw_kt" "$self_manifest" "$_pw_rec"
     [[ -n "$_pw_kt" ]] && printf '%s\n\n' "$_pw_kt"
     # The stage's own work: a judging call is shown none of it (#2470).
     [[ -n "$_pw_rec" && -n "${_ZB_SP_MARK_OWN:-}" ]] && printf '%s' "$_ZB_SP_OWN_BEGIN"

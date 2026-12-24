@@ -24,11 +24,13 @@ A stage's guidance is read only from a regular file under the repository's own `
 | From the repo | engine | The target repository's intent (`.zbuild/vision.md`) and rules (`.zbuild/rules.md`, else zBuild's defaults), and its guidance for this stage when present (`.zbuild/prompts/<stage>-overrides.md`). |
 | What you own | stage | Its job, first. |
 | What you judge against | stage | Its standard. |
-| Previous work | engine | Earlier outputs; the records of the kinds the stage sees, each with every answer to it; the findings meant for it; the kinds and types in this run, with what each is and when to raise a finding about it. |
+| Previous work | engine | Earlier outputs; the records of the kinds the stage sees, each with every answer to it; the findings meant for it; the kinds and types that are the stage's own (those it creates, sees, or is shown a record of), with what each is and when to raise a finding about it. |
 | What you must not do | stage | Its limits. |
 | Rules for this stage | engine | What is true for every stage: the read-only rule for a stage that may not change the repository, its notes file, its time and turn budget per call, the reply form, and the status it owes on what it sees. |
 
 A repository file's headings are pushed two levels down, so none reads as one of these sections, and a note in `<!-- … -->` in a rules file is not sent. A repository with no rules in `.zbuild/rules.md` is shown zBuild's default rules, and the run's status comment says so. The rules for every stage include: never name a line number, name the file and the function or quote the text; and, for a call that builds, if what it is asked to produce is already there and right, confirm it and finish without redoing it.
+
+A stage's section names each record it shows by its id, at the start of a line. A record whose words the stage's own section shows is listed in Previous work by its id, who opened it and what follows its words (its type, what it is about, its answers), its words said to be shown above; a record its section does not show keeps its words. A prompt is never put in a program's environment: a prompt of any size reaches the model and its reply is taken.
 
 A stage writes only its three sections; the library puts every prompt in this order. Before each call the router checks the order and refuses a prompt that breaks it. The engine never edits a stage's text, and its blocks hold only what is true for every stage.
 
@@ -72,7 +74,7 @@ One prompt shape and one reply form let every stage be held to the same rules, a
 ## Enforced by
 
 - §1 → `tests/unit/earlier-output-by-content-test.sh`; `tests/unit/output-check-memo-test.sh` M6, M8; `tests/unit/result-outcome-test.sh` O9; `tests/unit/stage-takes-topics-test.sh` T1–T8; `tests/unit/topic-vocabulary-test.sh` V1; `tests/unit/stage-contract-card-test.sh` C1, C2; `tests/unit/retry-own-outcome-test.sh` H14; `tests/unit/stage-readers-test.sh`; `tests/unit/prompt-overrides-load-test.sh` L4, L5, L6, L8, L11, L12, L13, L14; `tests/unit/scope-governance-test.sh`
-- §2 → `tests/unit/stage-prompt-contract-test.sh`; `tests/unit/tests-lens-and-rules-test.sh` R2, R5, R6, R7; `tests/unit/already-done-test.sh` A1; `tests/unit/no-line-numbers-test.sh`; `tests/unit/prompt-contract-every-stage-test.sh`; `tests/unit/engine-blocks-shared-only-test.sh`; `tests/unit/prompt-overrides-load-test.sh`
+- §2 → `tests/unit/stage-prompt-contract-test.sh`; `tests/unit/records-previous-work-test.sh` W9, W16; `plugins/agent/build/tests/build-reply-form-test.sh` BR11; `tests/unit/reply-shared-forms-test.sh` DP1; `tests/unit/tests-lens-and-rules-test.sh` R2, R5, R6, R7; `tests/unit/already-done-test.sh` A1; `tests/unit/no-line-numbers-test.sh`; `tests/unit/prompt-contract-every-stage-test.sh`; `tests/unit/engine-blocks-shared-only-test.sh`; `tests/unit/prompt-overrides-load-test.sh`
 - §3 → `tests/unit/lint-plain-prompts-test.sh`; `tests/unit/prompts-name-no-stage-test.sh`
 - §4 → `tests/unit/record-view-test.sh`; `tests/unit/own-record-lists-test.sh`; `tests/unit/records-previous-work-test.sh`
 - §5 → `tests/unit/record-reply-test.sh`; `tests/unit/checks-accepted-if-test.sh` A1; `tests/unit/design-check-instead-test.sh` I3; `plugins/agent/build/tests/build-reply-form-test.sh` BR8; `tests/unit/checks-accepted-if-test.sh` A8; `tests/unit/record-forms-test.sh` RF6, RF7, RF8; `tests/unit/record-reply-take-test.sh` P9, P16, P17; `tests/unit/owed-status-test.sh` OS6, OS14, OS15; `tests/unit/stage-prompt-reask-test.sh`; `tests/unit/record-reply-fix-named-test.sh` F2

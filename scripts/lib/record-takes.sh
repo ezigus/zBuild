@@ -49,8 +49,10 @@ zb_rec_loop_take() {
     local rec="$1" msg="$2" st="$3" hold="$4" rc=0
     _ZB_LOOP_TAKE_FAIL="" _ZB_LOOP_TAKE_WHY=""
     local -x _ZBL_REPO="$5" _ZBL_PROMPT_FILE="$7" _ZBL_TIER="$8" _ZBL_REPLY_FILE="$9"
-    # Read in place, as $( cat ) would give it: no cat (ADR-065).
-    local -x _ZBL_FIRST_PROMPT=""; IFS= read -r -d '' _ZBL_FIRST_PROMPT < "$7" || true
+    # Read in place, as $( cat ) would give it: no cat (ADR-065). Not exported:
+    # only this shell compares it, and a prompt over the environment's limit
+    # would stop every program the take starts (ADR-067 §2).
+    local _ZBL_FIRST_PROMPT=""; IFS= read -r -d '' _ZBL_FIRST_PROMPT < "$7" || true
     while [[ "$_ZBL_FIRST_PROMPT" == *$'\n' ]]; do _ZBL_FIRST_PROMPT="${_ZBL_FIRST_PROMPT%$'\n'}"; done
     zb_rec_reply_take "$rec" "$msg" "$st" _zb_rec_loop_ask "$_ZBL_FIRST_PROMPT" "$hold" > /dev/null 2>&1 || rc=$?
     case "$rc" in

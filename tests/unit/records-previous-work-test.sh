@@ -26,11 +26,15 @@
 #             to that kind's creators with the answer; a later answer from the
 #             same stage replaces it
 # W8 [change] test-author's own records reach its next try and design
-# W9 [change] every stage is shown the run's record
-#             kinds and types (#2677 step 5): each kind with the stage that
-#             creates it and its description, each type with what it is, when
-#             to raise a finding about it, and its fields; a stage that keeps
-#             and sees none too (#2677 R1)
+# W9 [change] a stage is shown the record kinds that are its own (#2677 step
+#             5): each kind it creates, sees, or is shown a record of, with the
+#             stage that creates it and its description, each type with what
+#             it is, when to raise a finding about it, and its fields; never a
+#             kind it neither creates, sees nor is shown
+# W16 [change] a record whose words the stage's own section already shows is
+#             listed in Previous work by its id, who opened it and its
+#             answers, its words not repeated; one its section does not show
+#             keeps its words; no mark of this reaches the prompt
 # W10 [change] the records are laid out by the stage that made them and their
 #             kind, under that stage's description of the kind (#2677 step 6):
 #             in full, a stage's own open records, the findings meant for it
@@ -184,7 +188,7 @@ _no "[W8] build is shown neither" "$(_pw build)" "(opened by test-author)"
 
 # ── W9 ───────────────────────────────────────────────────────────────────────
 _BU9="$(_pw build)"
-assert_contains "[W9] the run's kinds, each with its creator and its description" "$_BU9" "- requirement, by intake: what the issue asks for"
+assert_contains "[W9] a kind the stage sees, with its creator and its description" "$_BU9" "- test, by test-author: "
 assert_contains "[W9] ...each type with what it is, when to raise a finding about it, and its fields" "$_BU9" \
     "  - type test-file: one test file, the requirements it proves, and the digest of its content (it moves when the file changes). Raise a finding about one when the test does not prove what it claims, or fails for a reason in the test itself. Fields: file, requirements, digest (optional)."
 # (review on #2725) An optional field is named as one, even where a file the
@@ -192,7 +196,10 @@ assert_contains "[W9] ...each type with what it is, when to raise a finding abou
 mkdir -p "$TEST_TEMP_DIR/glob9"; : > "$TEST_TEMP_DIR/glob9/quotes"
 assert_contains "[W9] ...an optional field named as one, wherever it runs" "$(cd "$TEST_TEMP_DIR/glob9" && _pw build)" "quote (optional)"
 assert_contains "[W9] ...the stage's own kinds too" "$_BU9" "- change, by build: the work build did for one design step"
-assert_contains "[W9] ...and every stage, though it keeps and sees none (#2677 R1)" "$(_pw issue-acceptance)" "- requirement, by intake: what the issue asks for"
+assert_contains "[W9] ...and the kind of a record it is shown: test's findings meant for it" "$_BU9" "- finding, by test: "
+_no "[W9] ...never a kind it neither creates, sees nor is shown (intake's requirements)" "$_BU9" "- requirement, by intake: "
+_no "[W9] ...nor another stage's findings it is not shown (intake's)" "$_BU9" "- finding, by intake: "
+assert_contains "[W9] a stage that sees requirements is shown their kind" "$(_pw issue-acceptance)" "- requirement, by intake: what the issue asks for"
 
 # ── W10 ──────────────────────────────────────────────────────────────────────
 # intake's requirements, by intake's own writer; build, by a manifest that sees them.
@@ -276,6 +283,18 @@ _l15=""; zb_rec_new_v _l15 "$ART/lens-security-output.json" lens-security findin
     '{"type":"finding","severity":"high","introduced":true,"category":"path","trigger":"any run","quote":"core/guard.sh | rm -rf \"$dir\"","about":"BUSTEP-4","fix":"change"}' > /dev/null
 assert_contains "[W15] build is shown a lens's finding for the code" "$(_pw build)" "- $_l15 (opened by lens-security): a path from the issue reaches rm unchecked"
 assert_contains "[W15] ...under its group's description of the kind, as review-lens's manifest says it" "$(_pw build)" "### lens-security — finding: a problem a review lens found in the change"
+
+# ── W16 ──────────────────────────────────────────────────────────────────────
+_B16="$TEST_TEMP_DIR/blocks16"; mkdir -p "$_B16"
+printf 'the repo\n' > "$_B16/from-repo.md"; printf 'the rules\n' > "$_B16/rules.md"
+_pw build > "$_B16/previous-work.md"
+_P16="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
+    "Steps:"$'\n'"TEGUAR-2: tests/unit/guard-test.sh fails: OPEN-CHECK" "nothing else")"
+_PW16="${_P16#*"$_ZB_SP_PREV"}"; _PW16="${_PW16%%"$_ZB_SP_LIMITS"*}"
+assert_contains "[W16] a record the stage's own section shows: its id and who opened it" "$_PW16" "- TEGUAR-2 (opened by test): its words are shown above"
+_no "[W16] ...its words not repeated" "$_PW16" "TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails"
+assert_contains "[W16] one its section does not show keeps its words" "$_PW16" "- $_l15 (opened by lens-security): a path from the issue reaches rm unchecked"
+_no "[W16] no mark reaches the prompt" "$_P16" $'\x1d'
 
 # ── W14 ──────────────────────────────────────────────────────────────────────
 assert_contains_lines "[W14] each kind's words, what each means, in its creator's order" "$_BU11" \

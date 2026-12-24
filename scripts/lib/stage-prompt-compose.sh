@@ -9,6 +9,37 @@
 [[ -n "${_ZBUILD_STAGE_PROMPT_COMPOSE_LOADED:-}" ]] && return 0
 _ZBUILD_STAGE_PROMPT_COMPOSE_LOADED=1
 
+# _sp_words_once_v <pw-var> <stage-text> — a record Previous work shows in
+# full (`- <ID> (opened by …): <words>…`) whose id begins a line of the stage's
+# own text (`<ID>: …`, as its section shows it) keeps its id, its opener and
+# what follows its words (type, about, answers); its words are said to be shown
+# above (ADR-067 §2). In this shell.
+_sp_words_once_v() {
+    local -n _swo="$1"; local _st="$2" _l _id _head _rest _tail _a _out=""
+    local -A _shown=()
+    while IFS= read -r _l; do
+        _l="${_l#"${_l%%[![:space:]-]*}"}"
+        [[ "$_l" =~ ^([A-Z][A-Z0-9]*-[0-9]+(\.[0-9]+)*):\  ]] && _shown[${BASH_REMATCH[1]}]=1
+    done <<< "$_st"
+    (( ${#_shown[@]} )) || return 0
+    while IFS= read -r _l; do
+        if [[ "$_l" =~ ^(-\ ([A-Z][A-Z0-9]*-[0-9]+(\.[0-9]+)*)\ \(opened\ by\ [^\)]*\):\ ) && -n "${_shown[${BASH_REMATCH[2]}]:-}" ]]; then
+            _head="${BASH_REMATCH[1]}"; _rest="${_l#"$_head"}"; _tail=""
+            # What follows its words: the first "; " that opens a field or an answer.
+            while [[ "$_rest" == *"; "* ]]; do
+                _a="${_rest#*"; "}"
+                if [[ "$_a" =~ ^(type:\ |raised\ by\ you|about\ |[a-z0-9_-]+\ (answered|must\ change)) ]]; then
+                    _tail="; $_a"; break
+                fi
+                _rest="$_a"
+            done
+            _l="${_head}its words are shown above$_tail"
+        fi
+        _out+="$_l"$'\n'
+    done <<< "$_swo"
+    _swo="${_out%$'\n'}"
+}
+
 # ─── stage_prompt_compose [--fresh] <out> <own> <judge> <limits> ─────────────
 # The stage's three parts (files) and the engine's three blocks
 # ($ZBUILD_STAGE_BLOCKS), in the contract order. rc 1, and <out> untouched,
@@ -41,6 +72,7 @@ stage_prompt_compose() {
     fi
     IFS= read -r -d '' _sp_r < "$dir/from-repo.md" || true
     IFS= read -r -d '' _sp_p < "$dir/previous-work$_v.md" || true
+    _sp_words_once_v _sp_p "$_sp_o"$'\n'"$_sp_j"
     IFS= read -r -d '' _sp_u < "$dir/rules$_v.md" || true
     # Audit E: the engine's rules say the stage's limits; a call the stage file
     # gives its own (limits:) is told those.
