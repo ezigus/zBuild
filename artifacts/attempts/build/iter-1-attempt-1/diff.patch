@@ -1,0 +1,743 @@
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index 119ca52b..6058b217 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -32,6 +32,33 @@ on:
+           - minor
+           - major
+           - patch
++  workflow_call:
++    inputs:
++      major:
++        description: "Override major (A) version component"
++        required: false
++        default: ""
++        type: string
++      dry_run:
++        description: "Dry run — compute version/notes, open no PR"
++        required: false
++        default: false
++        type: boolean
++      auto_merge:
++        description: "Enable auto-merge on the Release PR when CI is green"
++        required: false
++        default: false
++        type: boolean
++      skip_if_no_issues:
++        description: "Skip (open no PR) when no issues have closed since the last release — used by the weekly cron"
++        required: false
++        default: false
++        type: boolean
++      cadence:
++        description: "Release cadence: minor (default), major, or patch"
++        required: false
++        default: "minor"
++        type: string
+   pull_request:
+     types: [closed]
+     branches:
+@@ -40,12 +67,20 @@ on:
+ permissions:
+   contents: write
+   pull-requests: write
++  issues: read
+ 
++# Both jobs share one job-level group so releases run one at a time; a waiting job
++# is never cancelled (ADR-048 §3).
+ jobs:
+   open-release-pr:
+     name: Open Release PR
+-    if: github.event_name == 'workflow_dispatch'
++    # In a called workflow the event name is the caller's (schedule or dispatch).
++    if: github.event_name != 'pull_request'
+     runs-on: ubuntu-latest
++    concurrency:
++      group: zbuild-release
++      cancel-in-progress: false
++      queue: max
+     steps:
+       - name: Checkout with full history
+         uses: actions/checkout@v7
+@@ -78,13 +113,51 @@ jobs:
+             *) echo "::error::Invalid 'cadence' input: must be 'minor', 'major', or 'patch' (got: $CADENCE)"; exit 1 ;;
+           esac
+ 
++      - name: Install the Claude CLI
++        run: npm install -g @anthropic-ai/claude-code
++
++      - name: Take the release lock
++        id: lock
++        if: inputs.dry_run != true
++        env:
++          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++        run: |
++          source scripts/lib/release-lock.sh
++          release_lock_take
++          echo "ZBUILD_RELEASE_LOCK_HELD=1" >> "$GITHUB_ENV"
++
++      # A concurrency group cannot cover a release whose job ended with work left.
++      - name: Refuse while an earlier release is unfinished
++        if: inputs.dry_run != true
++        env:
++          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++        run: |
++          ours='[.[] | select(.headRefName | startswith("release/auto-"))]'
++          open="$(gh pr list --base main --state open --limit 500 --json number,headRefName \
++            --jq "$ours | .[0].number // empty")"
++          if [[ -n "$open" ]]; then
++            echo "::error::Release PR #$open is still open. Merge or close it, then run the release again."
++            exit 1
++          fi
++          last="$(gh pr list --base main --state merged --limit 500 --json number,headRefName,mergedAt \
++            --jq "$ours | sort_by(.mergedAt) | last // empty | \"\(.number) \(.mergedAt)\"")"
++          [[ -n "$last" ]] || exit 0
++          published="$(MERGED_AT="${last#* }" gh release list --limit 100 --json publishedAt \
++            --jq '[.[] | select(.publishedAt >= $ENV.MERGED_AT)] | length')"
++          if [[ "$published" == "0" ]]; then
++            echo "::error::Release PR #${last%% *} is merged but no release was published since. Publish it by hand (scripts/release.sh on main, with --force)."
++            exit 1
++          fi
++
+       - name: Validate — dry-run pass
+         id: validate
+         env:
+           MAJOR: ${{ inputs.major }}
+           CADENCE: ${{ inputs.cadence }}
+           SKIP_IF_NO_ISSUES: ${{ inputs.skip_if_no_issues }}
++          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+         run: |
++          set -o pipefail
+           # Build args as an array — never an unquoted string — so a value can
+           # neither word-split nor glob-expand into extra release.sh flags.
+           args=(--dry-run)
+@@ -131,6 +204,8 @@ jobs:
+           CADENCE: ${{ inputs.cadence }}
+           FALLBACK_VERSION: ${{ steps.validate.outputs.version }}
+           SKIP_IF_NO_ISSUES: ${{ inputs.skip_if_no_issues }}
++          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+         run: |
+           # #1490: the PREPARE pass — NO --force. release.sh bumps VERSION+CHANGELOG,
+           # regenerates docs (idempotent no-op after the step above), then creates
+@@ -147,7 +222,7 @@ jobs:
+           if [[ "$SKIP_IF_NO_ISSUES" == "true" ]]; then
+             args+=(--skip-if-no-issues)
+           fi
+-          # If release.sh exits nonzero (gate refused) we skip PR creation.
++          # A refusal by release.sh fails the job with its status.
+           # `skip` is ALWAYS written so the create-PR step can gate explicitly.
+           # ZBUILD_RELEASE_BRANCH pins the branch release.sh creates + commits on.
+           set +e
+@@ -159,17 +234,15 @@ jobs:
+           # no issues have closed since the last release. This is the empty-week path
+           # for the weekly cron: treat it as a clean skip (open NO PR), NOT an error.
+           # Detected by release.sh's skip marker rather than rc, since rc is 0 here.
+-          if [[ $rc -eq 0 ]] && printf '%s' "$out" | grep -q 'no issues closed since last release'; then
+-            echo "No issues closed since last release — skipping PR (empty-week no-op)."
++          if [[ $rc -eq 0 ]] && grep -q 'no issues closed since last release' <<<"$out"; then
++            echo "Nothing to release — skipping PR (empty-week no-op)."
+             echo "skip=true" >> "$GITHUB_OUTPUT"
+             echo "version=" >> "$GITHUB_OUTPUT"
+             exit 0
+           fi
+           if [[ $rc -ne 0 ]]; then
+-            echo "release.sh exited $rc — gate refused. Skipping PR creation."
+-            echo "skip=true" >> "$GITHUB_OUTPUT"
+-            echo "version=" >> "$GITHUB_OUTPUT"
+-            exit 0
++            echo "::error::release.sh exited $rc — gate refused; no PR is created."
++            exit "$rc"
+           fi
+           # Prefer the validated version from the dry-run validate step; fall back
+           # to parsing the release/<version> branch line release.sh emits.
+@@ -187,11 +260,24 @@ jobs:
+           echo "version=$version" >> "$GITHUB_OUTPUT"
+           echo "skip=false" >> "$GITHUB_OUTPUT"
+ 
++      # Minted late: it expires after an hour. A PR the App opens starts the
++      # required checks, which one opened with the workflow token does not.
++      - name: Mint the zbuild-bot App token
++        id: app
++        if: inputs.dry_run != true && steps.apply.outputs.skip == 'false'
++        uses: actions/create-github-app-token@v3
++        with:
++          app-id: ${{ secrets.ZBUILD_APP_ID }}
++          private-key: ${{ secrets.ZBUILD_APP_PRIVATE_KEY }}
++          permission-contents: write
++          permission-pull-requests: write
++
+       - name: Push release branch and open PR
+         id: push_pr
+         if: inputs.dry_run != true && steps.apply.outputs.skip == 'false'
+         env:
+           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++          APP_TOKEN: ${{ steps.app.outputs.token }}
+           VERSION: ${{ steps.apply.outputs.version }}
+           BRANCH: ${{ steps.apply.outputs.branch }}
+           AUTO_MERGE: ${{ inputs.auto_merge }}
+@@ -199,8 +285,15 @@ jobs:
+           # #1490: release.sh (prepare) already created BRANCH and committed the
+           # bump on it. Push that branch + open the PR here. VERSION + BRANCH both
+           # flow in via env: and are only ever referenced as quoted vars.
++          # With nothing required, auto-merge would merge at once: fail closed.
++          required="$(gh api 'repos/{owner}/{repo}/branches/main' \
++            --jq '.protection.required_status_checks.contexts // [] | length')"
++          if [[ ! "$required" =~ ^[1-9][0-9]*$ ]]; then
++            echo "::error::main has no required status checks; refusing to open a Release PR."
++            exit 1
++          fi
+           git push origin "$BRANCH"
+-          pr_url="$(gh pr create \
++          pr_url="$(GH_TOKEN="$APP_TOKEN" gh pr create \
+             --title "Release ${VERSION}" \
+             --body "Automated Release PR for ${VERSION}. Merge to trigger publish." \
+             --base main \
+@@ -216,24 +309,42 @@ jobs:
+       # We publish here, in the same job, to bypass that suppression. The publish
+       # job (below) is retained for human-merged PRs where the event fires normally.
+       - name: Wait for PR merge and publish (auto_merge same-job path)
+-        if: inputs.dry_run != true && steps.apply.outputs.skip == 'false' && inputs.auto_merge == 'true'
++        if: inputs.dry_run != true && steps.apply.outputs.skip == 'false' && inputs.auto_merge == true
+         env:
+           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
++          ZBUILD_WIKI_REMOTE: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.wiki.git
+           PR_URL: ${{ steps.push_pr.outputs.pr_url }}
+-          VERSION: ${{ steps.apply.outputs.version }}
++          CADENCE: ${{ inputs.cadence }}
+         run: |
+-          # Poll until the PR is merged. Cap at 60 × 30 s = 30 min before failing.
++          # Poll until merged: 240 × 60 s = 4 h, which leaves time to publish
++          # inside GitHub's six-hour job limit.
+           n=0
+-          until [[ "$(gh pr view "$PR_URL" --json state --jq .state)" == "MERGED" ]]; do
+-            sleep 30
+-            (( ++n > 60 )) && { echo "::error::Timed out waiting for PR to merge after 30 min"; exit 1; }
++          while :; do
++            state="$(gh pr view "$PR_URL" --json state --jq .state || true)"
++            [[ "$state" == "MERGED" ]] && break
++            if [[ "$state" == "CLOSED" ]]; then
++              echo "::error::The Release PR was closed without merging"; exit 1
++            fi
++            if (( ++n > 240 )); then
++              echo "::error::Timed out waiting for PR to merge after 4 hours"; exit 1
++            fi
++            sleep 60
+           done
+           git fetch origin main
+           git checkout main
+           git pull --ff-only origin main
+-          bash scripts/release.sh --force
++          bash scripts/release.sh --force "--${CADENCE}"
+           bash scripts/zbuild docs publish --wiki-only --version "v$(cat VERSION 2>/dev/null || echo 0.0.0)"
+ 
++      - name: Give back the release lock
++        if: always() && steps.lock.outcome == 'success'
++        env:
++          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++        run: |
++          source scripts/lib/release-lock.sh
++          release_lock_delete
++
+   publish:
+     name: Publish Release
+     # SECURITY: publish ONLY on the workflow's OWN release branches. The
+@@ -246,6 +357,10 @@ jobs:
+       github.event.pull_request.base.ref == 'main' &&
+       startsWith(github.event.pull_request.head.ref, 'release/auto-')
+     runs-on: ubuntu-latest
++    concurrency:
++      group: zbuild-release
++      cancel-in-progress: false
++      queue: max
+     steps:
+       - name: Checkout with full history
+         uses: actions/checkout@v7
+@@ -260,9 +375,35 @@ jobs:
+       - name: Install zbuild
+         run: ./install.sh
+ 
++      - name: Install the Claude CLI
++        run: npm install -g @anthropic-ai/claude-code
++
++      - name: Take the release lock
++        id: lock
++        env:
++          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++        run: |
++          source scripts/lib/release-lock.sh
++          release_lock_take
++          echo "ZBUILD_RELEASE_LOCK_HELD=1" >> "$GITHUB_ENV"
++
++      # The run that opened an auto-merged PR, or a person, may have published it.
++      - name: Check whether this release is already published
++        id: published
++        env:
++          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++          MERGED_AT: ${{ github.event.pull_request.merged_at }}
++        run: |
++          count="$(gh release list --limit 100 --json publishedAt \
++            --jq '[.[] | select(.publishedAt >= $ENV.MERGED_AT)] | length')"
++          echo "count=$count" >> "$GITHUB_OUTPUT"
++
+       - name: Publish release (tag + tarball + gh release create)
++        if: steps.published.outputs.count == '0'
+         env:
+           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
++          ZBUILD_WIKI_REMOTE: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.wiki.git
+         # Intentional post-merge --force: the PR already passed gates + review;
+         # the security control is the trigger restriction above, not the flag.
+         run: bash scripts/release.sh --force
+@@ -271,6 +412,15 @@ jobs:
+       # merged, already regenerated) docs/wiki/ to the project .wiki.git repo.
+       # Runs over HTTPS with the Actions token; `contents: write` covers the wiki.
+       - name: Publish generated docs to the wiki (DOC-F)
++        if: steps.published.outputs.count == '0'
+         env:
+           ZBUILD_WIKI_REMOTE: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.wiki.git
+         run: bash scripts/zbuild docs publish --wiki-only --version "v$(cat VERSION 2>/dev/null || echo 0.0.0)"
++
++      - name: Give back the release lock
++        if: always() && steps.lock.outcome == 'success'
++        env:
++          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++        run: |
++          source scripts/lib/release-lock.sh
++          release_lock_delete
+diff --git a/.github/workflows/zbuild-release-scheduled.yml b/.github/workflows/zbuild-release-scheduled.yml
+index 56c69b42..4bc5f891 100644
+--- a/.github/workflows/zbuild-release-scheduled.yml
++++ b/.github/workflows/zbuild-release-scheduled.yml
+@@ -1,7 +1,7 @@
+ name: zbuild scheduled release
+ 
+ # Weekly release workflow (REL-F #1357; converged onto the shared flow in #1491).
+-# DRY: this cron does not cut a release itself — it dispatches the shared Release
++# DRY: this cron does not cut a release itself — it calls the shared Release
+ # workflow (branch → PR → publish), the ONE flow behind local/manual/cron triggers.
+ #
+ # Day-of-week configurability seam: edit the 5th field of the cron expression below.
+@@ -31,61 +31,24 @@ on:
+           - major
+         default: patch
+ 
+-# actions:write lets this cron dispatch the shared Release workflow. The
+-# dispatched release.yml carries its own contents/pull-requests permissions; this
+-# thin trigger needs only actions:write (to dispatch) + contents:read (checkout).
++# The called flow's jobs need these; a called workflow cannot raise them.
+ permissions:
+-  actions: write
+-  contents: read
+-
+-# Serialize releases: a manual dispatch must never race a scheduled run on
+-# version computation, git tagging, or publish. Do NOT cancel in progress — a
+-# half-finished release (tag created, publish pending) must run to completion.
+-concurrency:
+-  group: zbuild-release
+-  cancel-in-progress: false
++  contents: write
++  pull-requests: write
++  issues: read
+ 
++# No concurrency group here: the called jobs hold zbuild-release themselves, and a
++# caller holding it would deadlock them.
+ jobs:
+-  trigger-release:
+-    runs-on: ubuntu-latest
+-    # Fork guard: only the canonical repo cuts releases. `if:` is a JOB-level key
+-    # (it is silently ignored at workflow top level), so it lives here.
++  release:
++    # Fork guard: only the canonical repo cuts releases.
+     if: github.repository == 'ezigus/zBuild'
+-    steps:
+-      - name: Checkout
+-        uses: actions/checkout@v7
+-
+-      # #1491 — DRY: the weekly cron does NOT cut a release itself. It dispatches
+-      # the ONE shared Release flow (release.yml): open a Release PR → auto-merge
+-      # on green → publish on merge. skip_if_no_issues=true makes empty weeks
+-      # no-op (release.yml opens no PR). One flow, three triggers: local, manual
+-      # dispatch, and this cron. No direct release-script cut happens here anymore.
+-      - name: Dispatch the shared Release flow (branch → PR → publish)
+-        env:
+-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+-          # Pass workflow_dispatch inputs through the environment — NEVER inline
+-          # ${{ github.event.inputs.* }} into the run: script (that is a shell
+-          # injection vector; type:choice is not enforced on API dispatch).
+-          INPUT_CADENCE: ${{ github.event.inputs.cadence || 'patch' }}
+-          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+-        run: |
+-          set -euo pipefail
+-          # Validate cadence against the known enum before use — a scheduled run
+-          # has an empty input (defaulted to patch above); a dispatched run could
+-          # carry anything. Reject anything unexpected rather than trust it.
+-          case "$INPUT_CADENCE" in
+-            patch|minor|major) cadence="$INPUT_CADENCE" ;;
+-            *) echo "::error::invalid cadence '$INPUT_CADENCE' (want patch|minor|major)"; exit 1 ;;
+-          esac
+-          dry_run="false"
+-          [[ "$INPUT_DRY_RUN" == "true" ]] && dry_run="true"
+-
+-          # Trigger release.yml on the default branch. skip_if_no_issues=true → the
+-          # flow opens no PR on an empty week; auto_merge=true → the Release PR
+-          # merges itself on green, and the publish job tags + publishes on merge.
+-          gh workflow run release.yml \
+-            --ref main \
+-            -f cadence="$cadence" \
+-            -f skip_if_no_issues=true \
+-            -f auto_merge=true \
+-            -f dry_run="$dry_run"
++    # #1491/#1602: the one shared Release flow (branch → PR → publish), called so
++    # that a failure in it fails this run.
++    uses: ./.github/workflows/release.yml
++    secrets: inherit
++    with:
++      cadence: ${{ inputs.cadence || 'patch' }}
++      dry_run: ${{ inputs.dry_run == true }}
++      skip_if_no_issues: true
++      auto_merge: true
+diff --git a/config/file-size-always-shrink.txt b/config/file-size-always-shrink.txt
+index 87d5989a..df32ddfa 100644
+--- a/config/file-size-always-shrink.txt
++++ b/config/file-size-always-shrink.txt
+@@ -9,7 +9,7 @@
+ 673|core/pipeline/verdict.sh
+ 1358|core/router/route.sh
+ 557|scripts/lib/artifact-render.sh
+-792|scripts/release.sh
++783|scripts/release.sh
+ 601|scripts/run-mutation.sh
+ 706|tests/integration/core-pipeline-runner-test.sh
+ 580|tests/integration/core-plugin-registry-test.sh
+diff --git a/docs/adr/ADR-048-releases.md b/docs/adr/ADR-048-releases.md
+index db4d3817..00771554 100644
+--- a/docs/adr/ADR-048-releases.md
++++ b/docs/adr/ADR-048-releases.md
+@@ -14,7 +14,14 @@ Versioning is an ADR-011 backend (`initiative-count` by default); a repository m
+ 
+ ### §3 — Cutting a release
+ 
+-`zbuild --version` prints the stamped `VERSION` file, never a recomputed value. `scripts/release.sh` cuts a release; a major cut (`--major`) needs the milestone "Initiative <A+1>.0" to exist with no open issue, unless `--force`. A scheduled workflow cuts a patch every Monday and skips when no issue has closed. Distribution is the one install path (ADR-023).
++`zbuild --version` prints the stamped `VERSION` file, never a recomputed value. `scripts/release.sh` cuts a release; a major cut (`--major`) needs the milestone "Initiative <A+1>.0" to exist with no open issue, unless `--force`. Distribution is the one install path (ADR-023).
++
++- **Weekly run.** Every Monday a scheduled workflow calls the Release workflow with a patch cadence. The release's jobs are part of that run, so the run fails when any part of the release fails.
++- **Empty week.** A week is skipped only when nothing has merged since the last release tag and no issue has closed, so merged work is released whether or not an issue closed. A failed closed-issue lookup is an unknown count, never zero, and stops the release.
++- **Release PR.** `zbuild-bot` opens it, so the required checks run, and it auto-merges when they pass. The release is refused when `main` requires no checks. A PR closed unmerged, or not merged within four hours, fails the run.
++- **Publishing.** The run that opened an auto-merged PR publishes it. The Publish job publishes a hand-merged one, and skips a release published since its PR merged.
++- **One at a time.** Workflow release jobs wait for each other. Every release that publishes or ships, hand-run included, holds the release lock (the ref `refs/zbuild/release-lock`), so no two run at once. A lock left behind by a killed run is cleared with `gh api -X DELETE 'repos/{owner}/{repo}/git/refs/zbuild/release-lock'`, once no release is running.
++- **Unfinished releases.** The workflow prepares no release while an earlier Release PR is open, or merged and unpublished. A person clears this by merging, closing or publishing it.
+ 
+ ## Why
+ 
+@@ -22,6 +29,12 @@ A version should say how far the work has come, and a major release should mean
+ 
+ ## Enforced by
+ 
+-- §1 → `tests/unit/compute-version-test.sh`
++- §1 → `tests/unit/compute-version-test.sh`; `tests/integration/release-lock-test.sh` (`DSVERS-1`, the count of releases)
+ - §2 → `tests/unit/versioning-backend-test.sh`
+ - §3 → `tests/integration/release-sh-major-guardrails-test.sh`; `tests/integration/release-sh-scheduled-test.sh`; `tests/integration/release-yml-version-test.sh`
++  - Weekly run → `tests/integration/release-flow-test.sh` (`DSWKRN-1`)
++  - Empty week → `tests/integration/release-flow-test.sh` (`DSMRGD-1`, `DSSEEN-1`); `tests/integration/release-lock-test.sh` (`DSCNT-1`, `DSPCNT-1`)
++  - Release PR → `tests/integration/release-flow-test.sh` (`DSTOKN-1`, `DSREQ-1`, `DSAUTO-1`, `DSCLSD-1`, `DSTIMO-1`)
++  - Publishing → `tests/integration/release-publish-test.sh` (`DSPBLS-1`, `DSPUBW-1`, `DSHAND-1`)
++  - One at a time → `tests/integration/release-lock-test.sh` (`DSQOPN-1`, `DSQPUB-1`, `DSHRUN-1`, `DSHFRC-1`, `DSWHLD-1`, `DSPHLD-1`, `DSGIVE-1`, `DSWGIV-1`, `DSSHPL-1`)
++  - Unfinished releases → `tests/integration/release-sim-gh-test.sh` (`DSOPNP-1`, `DSUNPB-1`)
+diff --git a/docs/wiki/Release-Model.md b/docs/wiki/Release-Model.md
+index 4a9cf413..3d1b6b76 100644
+--- a/docs/wiki/Release-Model.md
++++ b/docs/wiki/Release-Model.md
+@@ -30,7 +30,7 @@ The version is **never set by hand**. It's computed automatically from git tags
+ 
+ `zbuild release` works out the version, writes the release notes and `CHANGELOG.md`, stamps `VERSION`, tags it and publishes the GitHub release, through one flow: a branch, a pull request, then the release. With no cadence flag it cuts a `--minor` release.
+ 
+-A scheduled workflow, `.github/workflows/zbuild-release-scheduled.yml`, starts that same flow **every Monday at 09:00 UTC**; edit the cron expression's fifth field to change the day. It skips the release when no issue has closed since the last one.
++A scheduled workflow, `.github/workflows/zbuild-release-scheduled.yml`, starts that same flow **every Monday at 09:00 UTC**; edit the cron expression's fifth field to change the day. It skips the release only when nothing has merged and no issue has closed since the last one.
+ 
+ ---
+ 
+diff --git a/scripts/lib/doc-publish.sh b/scripts/lib/doc-publish.sh
+index 2ab07186..2a5363dc 100644
+--- a/scripts/lib/doc-publish.sh
++++ b/scripts/lib/doc-publish.sh
+@@ -101,10 +101,13 @@ doc_publish_wiki() {
+ 
+     local remote; remote="$(_dp_wiki_remote "$repo_root")" || return 1
+     local git="${ZBUILD_WIKI_GIT_CMD:-git}"
++    # The remote may carry a token; messages show it without credentials.
++    local shown="$remote"
++    [[ "$remote" =~ ^([^:/]+://)[^/]*@(.*)$ ]] && shown="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+ 
+     if [[ "$dry_run" == "true" ]]; then
+         local n; n="$(find "$repo_root/docs/wiki" -name '*.md' 2>/dev/null | wc -l | tr -d ' ')"
+-        printf 'planned wiki: push %s page(s) from docs/wiki/ to %s\n' "$n" "$remote"
++        printf 'planned wiki: push %s page(s) from docs/wiki/ to %s\n' "$n" "$shown"
+         return 0
+     fi
+ 
+@@ -125,8 +128,8 @@ doc_publish_wiki() {
+     "$git" -C "$work" commit -q -m "docs: publish generated wiki${version:+ for $version}" \
+         || { error "doc-publish: wiki commit failed"; rm -rf "$work"; return 1; }
+     "$git" -C "$work" push origin HEAD >/dev/null 2>&1 \
+-        || { error "doc-publish: wiki push to $remote failed"; rm -rf "$work"; return 1; }
+-    success "doc-publish: wiki published to $remote"
++        || { error "doc-publish: wiki push to $shown failed"; rm -rf "$work"; return 1; }
++    success "doc-publish: wiki published to $shown"
+     rm -rf "$work"
+     return 0
+ }
+diff --git a/scripts/lib/release-lock.sh b/scripts/lib/release-lock.sh
+new file mode 100644
+index 00000000..e8b4d8e6
+--- /dev/null
++++ b/scripts/lib/release-lock.sh
+@@ -0,0 +1,35 @@
++#!/usr/bin/env bash
++# scripts/lib/release-lock.sh — one release at a time (#1602, ADR-048 §3).
++# The lock is a ref in the repository: GitHub refuses to create a ref that
++# exists, so two releases cannot both hold it. NO_GITHUB without a gh seam
++# (ZBUILD_GH_CMD) skips it.
++#
++# Sourced library: inherits caller's pipefail; no set -euo pipefail here.
++
++[[ -n "${_ZBUILD_RELEASE_LOCK_LOADED:-}" ]] && return 0
++_ZBUILD_RELEASE_LOCK_LOADED=1
++
++# shellcheck source=./helpers.sh
++source "${BASH_SOURCE[0]%/*}/helpers.sh"
++
++_RL_REFS='repos/{owner}/{repo}/git/refs'
++_RL_REF='zbuild/release-lock'
++_RL_CLEAR="gh api -X DELETE '${_RL_REFS}/${_RL_REF}'"
++
++_rl_skipped() { [[ "${NO_GITHUB:-}" == "true" && -z "${ZBUILD_GH_CMD:-}" ]]; }
++
++release_lock_take() {
++    _rl_skipped && return 0
++    local sha out
++    sha="$(git rev-parse HEAD)" || { error "release: cannot take the release lock — no HEAD commit"; return 1; }
++    out="$("${ZBUILD_GH_CMD:-gh}" api "$_RL_REFS" -f "ref=refs/${_RL_REF}" -f "sha=${sha}" 2>&1)" && return 0
++    error "release: could not take the release lock (refs/${_RL_REF}) — another release may be running: ${out}"
++    error "If no release is running, delete the lock left behind: ${_RL_CLEAR}"
++    return 1
++}
++
++release_lock_delete() {
++    _rl_skipped && return 0
++    "${ZBUILD_GH_CMD:-gh}" api -X DELETE "${_RL_REFS}/${_RL_REF}" >/dev/null \
++        || warn "release: could not delete the release lock; delete it with: ${_RL_CLEAR}"
++}
+diff --git a/scripts/lib/release-notes.sh b/scripts/lib/release-notes.sh
+index 29df439c..ac20a044 100755
+--- a/scripts/lib/release-notes.sh
++++ b/scripts/lib/release-notes.sh
+@@ -87,7 +87,7 @@ _rn_fetch_issues() {
+     local jq_row='($ENV.ZBUILD_RELNOTES_SINCE // "") as $since | [.[] | select($since == "" or (.closedAt != null and .closedAt >= $since)) | "\(.number)\u0000\(.title)\u0000\([.labels[].name] | join(","))\u0000"] | join("")'
+     local args=(issue list --state closed --limit 500 --json "$json_fields" --jq "$jq_row")
+     [[ -n "$milestone" ]] && args+=(--milestone "$milestone")
+-    ZBUILD_RELNOTES_SINCE="$since" gh "${args[@]}" 2>/dev/null || true
++    ZBUILD_RELNOTES_SINCE="$since" gh "${args[@]}" 2>/dev/null
+ }
+ 
+ # ─── _rn_fetch_prs <since_iso> ──────────────────────────────────────────────
+@@ -104,13 +104,19 @@ _rn_fetch_prs() {
+ 
+ # ─── release_notes_issue_count <milestone> <since_iso> ──────────────────────
+ # D for the versioning backend: number of closed issues since the anchor.
+-# Prints an integer (0 when none / gh unavailable).
++# Prints an integer (0 when none); prints nothing when the lookup fails.
+ release_notes_issue_count() {
+     local milestone="$1" since="$2" n
+     local _cn _ct _cl
+     n=0
+     while _rn_row _cn _ct _cl; do [[ -n "$_cn" ]] && n=$(( n + 1 )); done < <(_rn_fetch_issues "$milestone" "$since")
+-    printf '%s' "$n"
++    # $! is the lookup's process substitution: its status is the only sign gh failed.
++    if wait "$!"; then printf '%s' "$n"; fi
++}
++
++# Prints a commit merged since <tag>, or nothing when there is none; fails when git cannot tell.
++release_notes_merged_since() {
++    git log -1 --format=%H "$1..HEAD"
+ }
+ 
+ # ─── release_notes_generate <version> <milestone> <since_iso> [date] ────────
+diff --git a/scripts/lib/versioning/initiative-count.sh b/scripts/lib/versioning/initiative-count.sh
+index bc55e68c..e2510020 100644
+--- a/scripts/lib/versioning/initiative-count.sh
++++ b/scripts/lib/versioning/initiative-count.sh
+@@ -84,8 +84,8 @@ _versioning_latest_anchor() {
+ }
+ 
+ # ─── _versioning_release_count <anchor_xy> ──────────────────────────────────
+-# Gathering helper (NOT pure): count prior release tags under this A.B, i.e.
+-# tags vA.B.C.D with C>0 (or legacy vA.B.Z, Z>0). Prints an integer.
++# Gathering helper (NOT pure): count prior release tags under this A.B, the
++# A.B.0.0 release included (or legacy vA.B.Z). Prints an integer.
+ _versioning_release_count() {
+     local anchor_xy="$1" a b count
+     a="${anchor_xy%%.*}"; b="${anchor_xy##*.}"
+@@ -98,7 +98,6 @@ _versioning_release_count() {
+     fi
+     count="$( { git tag 2>/dev/null \
+         | grep -E "^v${a}\.${b}\.[0-9]+(\.[0-9]+)?$" \
+-        | grep -vE "^v${a}\.${b}\.0(\.0)?$" \
+         | wc -l | tr -d '[:space:]'; } 2>/dev/null || true )"
+     printf '%s' "${count:-0}"
+ }
+diff --git a/scripts/release.sh b/scripts/release.sh
+index 0c0e4b03..8186a4e4 100755
+--- a/scripts/release.sh
++++ b/scripts/release.sh
+@@ -1,10 +1,8 @@
+ #!/usr/bin/env bash
+ # scripts/release.sh — the single release entry point (REL-B, #874).
+-# Computes the next version via the pluggable versioning backend
+-# (resolve_repo_version, ADR-011 / ADR-048), generates per-issue release notes,
+-# prepends them to CHANGELOG.md, and stamps VERSION.
+-# REL-D's weekly workflow and `zbuild release` (#1355) CALL this script —
+-# logic lives here once, never duplicated (DRY).
++# Computes the next version (ADR-011 / ADR-048), writes per-issue release notes
++# to CHANGELOG.md and stamps VERSION. The release workflow and `zbuild release`
++# (#1355) call this script.
+ #
+ # #1490 — the ONE release flow is branch → commit → PR → publish, split into:
+ #   PREPARE (default apply, no --force): bump VERSION+CHANGELOG, regenerate docs,
+@@ -23,9 +21,8 @@
+ #   --dry-run            Print the planned version/tag/notes/version-stamp; mutate NOTHING.
+ #   --force              Bypass release gates (for testing / manual cuts).
+ #   --milestone <m>      Scope notes to a GitHub milestone (else closed-since-tag).
+-#   --skip-if-no-issues  Exit 0 with a skip notice when no issues have closed since the
+-#                        last release tag (D=0). Used by the scheduled workflow to avoid
+-#                        cutting empty releases.
++#   --skip-if-no-issues  Exit 0 with a skip notice when no issue has closed and nothing
++#                        has merged since the last release tag.
+ #   -h, --help           Usage.
+ #
+ # NOTE: tarball build, git tag, and GitHub publish run INLINE here (REL-C #875 /
+@@ -64,6 +61,8 @@ source "$RELEASE_SCRIPT_DIR/lib/release-notes-coverage.sh"
+ source "$RELEASE_SCRIPT_DIR/lib/release-tarball.sh"
+ # shellcheck source=lib/doc-publish.sh
+ source "$RELEASE_SCRIPT_DIR/lib/doc-publish.sh"
++# shellcheck source=lib/release-lock.sh
++source "$RELEASE_SCRIPT_DIR/lib/release-lock.sh"
+ 
+ release_usage() {
+     cat <<'EOF'
+@@ -88,7 +87,7 @@ Flags:
+   --yes                  Skip the merge+publish confirm gate in --ship mode (for automation/CI).
+                          Equivalent to setting ZBUILD_SHIP_YES=1.
+   --milestone <name>     Scope the notes to a GitHub milestone (default: closed-since-tag).
+-  --skip-if-no-issues    Exit 0 (skip) when no issues closed since last release (D=0).
++  --skip-if-no-issues    Exit 0 (skip) when no issue closed and nothing merged since last release.
+   -h, --help             Show this help.
+ 
+ Versioning is plug-and-play: the shipped A.B.C.D (initiative-count) scheme is one
+@@ -140,26 +139,29 @@ main() {
+     cadence="${cadence:-patch}"
+     export ZBUILD_VERSION_CADENCE="$cadence"
+ 
+-    # Operate on the target repo: the git/gh + CWD-relative ops below (tag lookup,
+-    # notes, the version backend's `git tag` scan) must act on the repo being
+-    # released, not wherever the installed script lives (#1487).
++    # The git/gh and CWD-relative ops below must act on the target repo (#1487).
+     cd "$REPO_ROOT" || { error "release: cannot cd to target repo: $REPO_ROOT"; exit 1; }
+ 
+-    # ── SHIP preflight (--ship): validate a clean starting state BEFORE any
+-    #    working-tree mutation. The VERSION/CHANGELOG stamping below dirties the
+-    #    tree by design, so a clean-tree check must run FIRST or --ship could
+-    #    never proceed in a real repo (the stamped bump would trip it).
+-    # --dry-run skips the preflight (auth+clean-tree not required for a plan preview).
++    # The clean-tree preflight must run before the stamping below dirties the tree.
+     if $ship && ! $dry_run; then
+         _release_ship_preflight
+     fi
+ 
+-    # ── Anchor: the tag we generate notes "since". v1.0.0 exists → first release
+-    #    anchors on it; genesis fallback when the repo has no tags at all. ──────
++    if { $ship || $force; } && ! $dry_run && [[ "${ZBUILD_RELEASE_LOCK_HELD:-}" != "1" ]]; then
++        release_lock_take || exit 1
++        trap release_lock_delete EXIT
++    fi
++    # A subshell, so a library's own EXIT trap (the model call sets one) cannot
++    # replace the one that gives the lock back.
++    ( _release_run )
++}
++
++# _release_run — the release itself; reads main()'s locals.
++_release_run() {
++
++    # ── Anchor: the tag notes are generated "since" (empty at genesis). ───────
+     local last_tag; last_tag="$(release_notes_last_tag)"
+-    # The closed-since cutoff (ISO-8601): the anchor tag's commit date. This is a
+-    # real filter — issues/PRs closed/merged before it are excluded from the notes
+-    # AND the D count. Overridable for tests via ZBUILD_RELEASE_SINCE.
++    # Cutoff for notes and D: the anchor tag's commit date (ZBUILD_RELEASE_SINCE for tests).
+     local since=""
+     if [[ -n "${ZBUILD_RELEASE_SINCE+x}" ]]; then
+         since="$ZBUILD_RELEASE_SINCE"
+@@ -170,27 +172,26 @@ main() {
+     # ── D (issues closed since anchor) feeds the versioning backend. ──────────
+     local issues_since; issues_since="$(release_notes_issue_count "$milestone" "$since")"
+ 
+-    # ── Skip gate: --skip-if-no-issues exits 0 when D=0 (no closed issues). ──
+-    # The scheduled workflow always passes this flag so empty weeks produce no
+-    # release instead of a zero-D version stamp. Guard NUMERICALLY: an empty or
+-    # non-numeric count is INDETERMINATE (e.g. a gh/network failure), NOT zero —
+-    # treating it as zero would false-skip a real release, and a bare `-eq` on a
+-    # non-integer would crash. Only a clean integer 0 triggers the skip; anything
+-    # unparseable fails loud so the scheduled run surfaces the problem.
+-    if $skip_if_no_issues; then
+-        if [[ ! "$issues_since" =~ ^[0-9]+$ ]]; then
+-            error "release: --skip-if-no-issues — indeterminate issue count ('${issues_since}'); refusing to skip or cut (check gh/network)"
++    # A count that is not a number means the lookup failed: unknown, never zero.
++    if [[ ! "$issues_since" =~ ^[0-9]+$ ]]; then
++        error "release: indeterminate issue count ('${issues_since}'); refusing to skip or cut (check gh/network)"
++        exit 1
++    fi
++
++    # ── Skip gate: an empty window has no closed issue AND nothing merged. ─────
++    if $skip_if_no_issues && (( issues_since == 0 )) && [[ -n "$last_tag" ]]; then
++        local merged
++        merged="$(release_notes_merged_since "$last_tag")" || {
++            error "release: cannot tell what merged since ${last_tag}"
+             exit 1
+-        fi
+-        if (( issues_since == 0 )); then
+-            info "release: skip — no issues closed since last release (--skip-if-no-issues)"
++        }
++        if [[ -z "$merged" ]]; then
++            info "release: skip — no issues closed since last release and nothing merged (--skip-if-no-issues)"
+             exit 0
+         fi
+     fi
+ 
+-    # ── Compute the next version via the pluggable backend (ADR-011/048). We
+-    #    supply D through the backend's documented env seam and the cadence via
+-    #    ZBUILD_VERSION_CADENCE; the backend handles the bump logic. ───────────
++    # ── Next version via the pluggable backend; D goes in by its env seam. ─────
+     local version
+     version="$(ZBUILD_VERSION_ISSUES_SINCE="$issues_since" resolve_repo_version)" || {
+         error "release: could not resolve version via versioning backend"
+@@ -209,18 +210,8 @@ main() {
+     # ── Generate the per-issue release notes for this version. ────────────────
+     local notes; notes="$(release_notes_generate "$version" "$milestone" "$since")"
+ 
+-    # ── DOC-REGEN + GATE STEP (REL-E #876) ────────────────────────────────────
+-    # Before a release is cut, docs must ship atomically and conform, and the
+-    # notes must cover every closed issue. This runs the doc-style gate (#1406's
+-    # lint-doc-style.sh — a regenerated page without a newcomer opening fails the
+-    # release) AND the per-issue coverage gate (an issue closed in this window
+-    # but absent from the notes fails the release). Both are objective, no-LLM,
+-    # and MUTATE NOTHING — so they run under --dry-run too (gate, don't cut).
+-    #
+-    # The actual per-leaf / per-mechanic user-doc GENERATION is delegated to
+-    # #1356 (docs-automation, Wishlist); REL-E provides the GATE + the wiring so
+-    # REL-D (#877) can regenerate + gate + land docs in the release PR. --force
+-    # bypasses the gate for testing / manual cuts.
++    # ── Doc-style + notes-coverage gate (REL-E #876): no LLM, mutates nothing,
++    #    so it runs under --dry-run too; --force bypasses it.
+     if ! $force; then
+         if ! release_docs_and_coverage_gate "$milestone" "$since" "$notes"; then
+             error "release: doc/coverage gate FAILED — refusing to cut the release (use --force to bypass for testing)."
