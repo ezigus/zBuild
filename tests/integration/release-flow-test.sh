@@ -146,6 +146,10 @@ sim_hand() {
     SIM_RC=0
     SIM_OUT="$(env -i SIM_DIR="$SIM_DIR" PATH=/usr/bin:/bin python3 -I "$_SIM_PY" hand "$@" 2>&1)" || SIM_RC=$?
 }
+# sim_person_releases <tag> — a person publishes a GitHub release by hand.
+sim_person_releases() {
+    env SIM_DIR="$SIM_DIR" GH_TOKEN=ghp_person python3 -I "$_SIM_PY" gh release create "$1"
+}
 # sim_person_merges <pr-number> — a person merges the PR by hand.
 sim_person_merges() {
     env SIM_DIR="$SIM_DIR" GH_TOKEN=ghp_person python3 -I "$_SIM_PY" gh pr merge "$1" --squash

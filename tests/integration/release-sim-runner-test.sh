@@ -420,6 +420,8 @@ echo 1 >"$SIM_DIR/lint_fail"
 sim_run dispatch dry_run=true
 # Then
 assert_eq "[#1602/DSDRY-1] a failed dry-run validation fails the job" "failure" "$(sim_conclusion)"
+check "[#1602/DSDRY-1] the step that failed is the one that ran release.sh and was refused" \
+    grep -qF 'doc/coverage gate FAILED' <<<"$(sim_refusal)"
 
 # Cleanup
 unset SIM_DIR
