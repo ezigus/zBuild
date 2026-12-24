@@ -194,8 +194,10 @@ assert_eq "[#1602/DSTOKN-1] auto-merge is requested with the workflow token" "$W
     "$(jq -r 'select(.kind=="gh" and .args[1]=="merge" and (.args|index("--auto"))) | .token' "$SIM_DIR/calls.jsonl")"
 
 # ── DSSEEN-1 ──
-# Given: closed issues, nothing else that would keep the week from being empty
+# Given: closed issues and nothing merged since the last tag, so only the
+# closed issues keep the week from being empty
 sim_new
+/usr/bin/git --git-dir "$SIM_DIR/gh/zBuild.git" update-ref refs/heads/main "refs/tags/v1.0.0.0"
 # When
 sim_run dispatch skip_if_no_issues=true
 # Then
@@ -273,7 +275,7 @@ sim_run dispatch auto_merge=true
 # Then
 assert_eq "[#1602/DSREQ-1] with no required checks the run fails" "failure" "$(sim_conclusion)"
 check "[#1602/DSREQ-1] the error names the missing required checks" \
-    grep -qiE 'required.*check' <<<"$(sim_step_output)"
+    grep -qiE 'required.*check' <<<"$(sim_refusal)"
 assert_eq "[#1602/DSREQ-1] no auto-merge is requested" "0" "$(sim_gh_count pr merge)"
 
 # ── DSAUTO-1 ──
