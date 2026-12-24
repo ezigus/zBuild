@@ -35,7 +35,7 @@ fi
 declare -A _fc=()
 # _labels_check <adr> <test path> <text after it> — the labels named after a test
 # file, up to the next path, `;` or line end, words in brackets left out: each
-# must be in the file (a label L3, a range L1–L4, SPEC-4, a tag [#99/R1]).
+# must be in the file (a label L3, a range L1–L4, SPEC-4).
 _labels_check() {
     local adr="$1" tp="$2" t="${3%%[\`;$'\n']*}" c lab pre a b i re
     # A path named inside brackets: its labels end at the bracket that closes.

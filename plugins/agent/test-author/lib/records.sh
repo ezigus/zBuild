@@ -80,7 +80,7 @@ _ta_records_write() {
       | ($listed | split("\u001f") | map(select(. != ""))) as $listl
       # A before-run finding is its text without the log tail it may end with
       # (which changes each run): what it found, in its file, for its SPEC.
-      | def key: if ((.fields.check // .check // "") == "before-run") then .text | sub("(?<k>before this change): .*$"; "\(.k)") else .text end;
+      | def key: if ((.fields.check // .check // "") == "before-run") then .text | sub("(?<k>before this change): .*$"; "\(.k)") | sub("\\. It said: .*$"; "") else .text end;
         # Its quote is what it found, in its file: the claim (audit A2, f_same).
         def quoteof: if (.file // "") != "" then "\(.file) | \(key)" else key end;
       (reduce ($lines | split("\u001e")[] | select(. != "") | split("\u001f") | select(length >= 3)

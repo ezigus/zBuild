@@ -121,6 +121,10 @@ assert_eq "[TR9] the same before-run finding with a new log tail keeps its recor
 _pp="SPEC-7: tests/a-test.sh passes on the code from before this change — a requirement that needs code must have a test that fails there"
 _TA_REC_FILE=(["$_pp"]="tests/a-test.sh"); _ta_records_set "$ART" add test "$_pp"
 assert_eq "[TR9] ...another finding for the same file and SPEC is a record of its own" "open" "$(jq -r --arg t "$_pp" '.records[] | select(.text == $t) | .state' "$R")"
+_fo="SPEC-7: tests/a-test.sh fails on the code from before this change, which the design says already does this — the test or the [done] is wrong"
+_TA_REC_FILE=(["$_fo. It said: got /tmp/a"]="tests/a-test.sh"); _ta_records_set "$ART" add test "$_fo. It said: got /tmp/a"
+_TA_REC_FILE=(["$_fo. It said: got /tmp/b"]="tests/a-test.sh"); _ta_records_set "$ART" add test "$_fo. It said: got /tmp/b"
+assert_eq "[TR9] ...as is a failing test's finding with new words from the test" "1" "$(jq --arg t "$_fo" '[.records[] | select(.text | startswith($t))] | length' "$R")"
 
 # ── TR10 ─────────────────────────────────────────────────────────────────────
 # TR10: a before-run finding closes only when its file was run that try, or

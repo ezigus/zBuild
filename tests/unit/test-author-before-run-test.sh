@@ -63,6 +63,16 @@
 # B22 [change] (#2677) a records file it cannot write ends the try broken
 # B15 [change] the prompt says each tag names one SPEC, one per line, and an
 #             assertion proving two SPECs is written twice (ADR-069)
+# B23 [change] a test file runs on the old code with every test-folder file the
+#             branch added, though this try left them as they were (#1602 run
+#             51497239104: a helper the test sources was missing, the file died)
+# B24 [change] a finding that a test fails on the old code says what it printed
+# B25 [change] a secret-like value on a line the branch added to a test file is
+#             a finding for test-author, naming the file, line and rule, never
+#             the value; the same line marked secret-scan:allow is none
+# B27 [change] a helper the branch renamed, unchanged, is beside the test too
+# B28 [guard]  a secret-like line main already has, in a test file the branch
+#             edits elsewhere, is other work's: no finding
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -98,6 +108,14 @@ _body() {
         # reporting its own result line (ADR-078 §5).
         mistag) printf '#!/usr/bin/env bash\n# Then — %s an empty input returns rc 1\nprintf "failed\\ttests/a-test.sh\\t[DSEMPT-1/2] it holds\\n"\nexit 12\n' "$2" ;;
         twotags) printf '#!/usr/bin/env bash\nprintf "  ✗ %%s it holds\\n" "%s [DSDOCS-1]"\nexit 1\n' "$2" ;;
+        # B23: passes only with the helper the branch added earlier.
+        sources) printf '#!/usr/bin/env bash\nsource tests/helper.sh && helper_ok && { printf "  ✓ %%s it holds\\n" "%s"; exit 0; }\nprintf "  ✗ %%s it holds\\n" "%s"\nexit 1\n' "$2" "$2" ;;
+        failsays) printf '#!/usr/bin/env bash\nprintf "  ✗ %%s it holds — expected: 1, got: 2\\n" "%s"\nexit 1\n' "$2" ;;
+        # B25: a fake token, its name and value put together here so no
+        # matchable pattern sits in this file (build-secret-scan-test.sh).
+        secret|secretok) local _k="WF_TOK" _v="fakeval"; _k+="EN"; _v+="ue0001xyz"
+            printf '#!/usr/bin/env bash\n%s="%s"%s\nprintf "  ✓ %%s it holds\\n" "%s"\n' "$_k" "$_v" \
+                "$([[ "$1" == secretok ]] && printf '  # secret-scan:allow')" "$2" ;;
     esac
 }
 # The author's model: round n writes tests/a-test.sh as ${WRITE[n-1]} (the last
@@ -127,8 +145,15 @@ _run() {
     ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
         && : > README && git add -A && git commit -q -m seed ) >/dev/null 2>&1
     zb_fixture_repo_tests "$R"   # its test commands (ADR-078 §5), on main
+    [[ -z "${RENAMED:-}" ]] || { printf 'helper_ok() { return 0; }\n' > "$R/tests/old-helper.sh"
+        ( cd "$R" && git add -A && git commit -q -m helper ) >/dev/null 2>&1; }
+    [[ -z "${MAINSECRET:-}" ]] || { _body secret "$T2" > "$R/tests/c-test.sh"
+        ( cd "$R" && git add -A && git commit -q -m old ) >/dev/null 2>&1; }
     git -C "$R" checkout -q -b work
+    [[ -z "${MAINSECRET:-}" ]] || printf '# edited\n' >> "$R/tests/c-test.sh"
+    [[ -z "${RENAMED:-}" ]] || git -C "$R" mv tests/old-helper.sh tests/helper.sh
     _body passes "$T2" > "$R/tests/b-test.sh"
+    [[ -z "${HELPER:-}" ]] || printf 'helper_ok() { return 0; }\n' > "$R/tests/helper.sh"
     ( cd "$R" && : > tests/a-test.sh && git add -A && git commit -q -m tests ) >/dev/null 2>&1
     printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
     # Design's records (#2678), by design's own reply path; DESIGN_REPLY replaces the default.
@@ -285,6 +310,23 @@ assert_eq "[B11] a [done] test that passes on the old code is no finding" "pass"
 WRITE=(fails); _run
 assert_contains "[B11] a [done] test that fails on the old code is a finding" "$FINDINGS" \
     "DSEMPT-1: tests/a-test.sh fails on the code from before this change, which the design says already does this"
+WRITE=(failsays); _run
+assert_contains "[B24] ...and says what the failing test printed" "$FINDINGS" "expected: 1, got: 2"
+WRITE=(sources); HELPER=1 _run
+assert_eq "[B23] a test that sources a helper the branch added earlier runs with it on the old code: no finding" \
+    "pass|" "$OUTCOME|$FINDINGS"
+WRITE=(sources); RENAMED=1 _run
+assert_eq "[B27] a helper the branch renamed, unchanged, is beside the test too: no finding" "pass|" "$OUTCOME|$FINDINGS"
+WRITE=(secret); _run
+assert_contains "[B25] a secret-like value test-author added is its finding: file, line, rule" "$FINDINGS" \
+    "tests/a-test.sh line 2 holds a secret-like value (credential_assignment)"
+assert_contains "[B25] ...saying how a deliberate fake is marked" "$FINDINGS" "secret-scan:allow"
+assert_eq "[B25] ...never the value" "0" "$(grep -c 'fakevalue0001xyz' <<< "$FINDINGS" || true)"
+assert_eq "[B25] ...and the try is unusable, for the next try to fix" "unusable" "$OUTCOME"
+WRITE=(passes); MAINSECRET=1 _run
+assert_eq "[B28] a secret-like line main already has is other work's: no finding" "pass|" "$OUTCOME|$FINDINGS"
+WRITE=(secretok); _run
+assert_eq "[B25] the same line marked secret-scan:allow is no finding" "pass|" "$OUTCOME|$FINDINGS"
 unset DESIGN_REPLY
 
 # ── B12 / B13 / B14 / B15 ────────────────────────────────────────────────────
