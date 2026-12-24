@@ -59,6 +59,9 @@ assert_eq "[SPEC-2] conforming fixture passes the doc-style gate" "0" "$rc2"
 # INTO the fixture and assert release.sh, run from a NEUTRAL cwd with
 # ZBUILD_REPO_ROOT=fixture, writes there — i.e. it honored the target, not $PWD.
 print_test_section "SPEC-3: release.sh targets ZBUILD_REPO_ROOT"
+# Given: a fixture repository, and a gh that answers the closed-issue lookup
+mock_binary "gh" 'case "${1:-} ${2:-}" in "repo view") echo "ezigus/zBuild" ;; esac
+exit 0'
 printf '1.0.0\n' > "$FIX/VERSION"
 printf '# Changelog\n\n## [1.0.0] - 2026-01-01\n- initial\n' > "$FIX/CHANGELOG.md"
 # Make the fixture a real git repo (tag v1.0.0) so the tarball + version backend work.
@@ -66,6 +69,7 @@ printf '# Changelog\n\n## [1.0.0] - 2026-01-01\n- initial\n' > "$FIX/CHANGELOG.m
   git init -q && git config user.email t@t && git config user.name t \
     && git add -A && git commit -qm init && git tag v1.0.0 ) >/dev/null 2>&1
 _neutral="$TEST_TEMP_DIR/neutral"; mkdir -p "$_neutral"
+# When: release.sh runs from a neutral folder, pointed at the fixture
 set +e
 ( cd "$_neutral"
   ZBUILD_REPO_ROOT="$FIX" \
@@ -79,6 +83,7 @@ set +e
   bash "$REPO_ROOT/scripts/release.sh" --minor --force >/dev/null 2>&1 )
 _rc3=$?
 set -e
+# Then
 _stamped="$(cat "$FIX/VERSION" 2>/dev/null || echo MISSING)"
 assert_eq "[SPEC-3] release.sh exits 0 releasing the fixture repo" "0" "$_rc3"
 assert_eq "[SPEC-3] VERSION stamped in the FIXTURE to the --minor version (1.1.0.0)" "1.1.0.0" "$_stamped"
