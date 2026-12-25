@@ -85,9 +85,10 @@ _rn_fetch_issues() {
     # env via jq's `$ENV`. Read the since-cutoff from ZBUILD_RELNOTES_SINCE so the
     # date is injection-safe. Empty cutoff (genesis) keeps every row.
     local jq_row='($ENV.ZBUILD_RELNOTES_SINCE // "") as $since | [.[] | select($since == "" or (.closedAt != null and .closedAt >= $since)) | "\(.number)\u0000\(.title)\u0000\([.labels[].name] | join(","))\u0000"] | join("")'
-    local args=(issue list --state closed --limit 500 --json "$json_fields" --jq "$jq_row")
+    local args=(issue list --state closed --json "$json_fields" --jq "$jq_row")
     [[ -n "$milestone" ]] && args+=(--milestone "$milestone")
-    ZBUILD_RELNOTES_SINCE="$since" gh "${args[@]}" 2>/dev/null
+    [[ -n "$since" ]] && args+=(--search "closed:>=${since}")
+    ZBUILD_RELNOTES_SINCE="$since" _rn_whole "issues closed" gh "${args[@]}"
 }
 
 # ─── _rn_fetch_prs <since_iso> ──────────────────────────────────────────────
@@ -97,13 +98,36 @@ _rn_fetch_prs() {
     local since="$1"
     local json_fields="number,title,labels,mergedAt"
     local jq_row='($ENV.ZBUILD_RELNOTES_SINCE // "") as $since | [.[] | select($since == "" or (.mergedAt != null and .mergedAt >= $since)) | "\(.number)\u0000\(.title)\u0000\([.labels[].name] | join(","))\u0000"] | join("")'
-    ZBUILD_RELNOTES_SINCE="$since" gh pr list --state merged --limit 500 \
-        --json "$json_fields" --jq "$jq_row" \
-        2>/dev/null || true
+    local args=(pr list --state merged --json "$json_fields" --jq "$jq_row")
+    [[ -n "$since" ]] && args+=(--search "merged:>=${since}")
+    ZBUILD_RELNOTES_SINCE="$since" _rn_whole "pull requests merged" gh "${args[@]}"
+}
+
+# _rn_whole <what> <gh args…>: runs the list with GitHub search's most, 1000, and
+# prints its rows only when the list is whole: a failed lookup, or one that
+# reaches 1000, fails with a line on stderr, never a short list.
+_rn_whole() {
+    local what="$1" list err rows=0 rc=0 _n _t _l; shift
+    # The rows end in NULs, which a bash variable cannot hold: they wait in a file.
+    list="$(mktemp)" err="$(mktemp)"
+    "$@" --limit 1000 > "$list" 2> "$err" || rc=$?
+    if (( rc != 0 )); then
+        echo "release notes: cannot list the ${what}: $(< "$err")" >&2
+    else
+        while _rn_row _n _t _l; do rows=$(( rows + 1 )); done < "$list"
+        if (( rows >= 1000 )); then
+            echo "release notes: 1000 or more ${what} since the last release, more than GitHub's search returns in full" >&2
+            rc=1
+        else
+            cat "$list"
+        fi
+    fi
+    rm -f "$list" "$err"
+    return "$rc"
 }
 
 # ─── release_notes_issue_count <milestone> <since_iso> ──────────────────────
-# Closed issues since <since>, for the empty-week skip; the list stops at 500, so never D.
+# Closed issues since <since>, for the empty-week skip; the list stops at 1000, so never D.
 # Prints an integer (0 when none); prints nothing when the lookup fails.
 release_notes_issue_count() {
     local milestone="$1" since="$2" n
@@ -131,14 +155,17 @@ release_notes_generate() {
     # Buffers are mutated in-place by _rn_append_row (same-shell function call).
     local feat="" fix="" docs="" adr="" safety="" other=""
     local num title labels
+    # $! is each lookup's process substitution: a failed one fails the notes.
     while _rn_row num title labels; do
         [[ -z "$num" ]] && continue
         _rn_append_row "$num" "$title" "$labels" "$slug" "issues"
     done < <(_rn_fetch_issues "$milestone" "$since")
+    wait "$!" || return 1
     while _rn_row num title labels; do
         [[ -z "$num" ]] && continue
         _rn_append_row "$num" "$title" "$labels" "$slug" "pull"
     done < <(_rn_fetch_prs "$since")
+    wait "$!" || return 1
 
     # Header.
     printf '## [%s] — %s\n\n' "$version" "$date"
