@@ -8,7 +8,9 @@
 #
 # The fake gh answers as GitHub does: a list holds the newest-created first and
 # stops at --limit (30 when not given); --search "closed:>=" / "merged:>=" keeps
-# only that window, and search returns at most 1000.
+# only that window, and search returns at most 1000. The release reads the issue
+# list twice, for the empty-week count and then for the notes: MOCK_FROM_CALL
+# picks the call from which MOCK_LIST_FAILS and MOCK_LATE_ISSUES apply.
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -33,7 +35,8 @@ mkdir -p "$ZBUILD_RELEASE_OUTDIR"
 export MOCK_ISSUE_LIST_JSON="$TEST_TEMP_DIR/issues.json"
 export MOCK_PR_LIST_JSON="$TEST_TEMP_DIR/prs.json"
 export GH_RELEASES="$TEST_TEMP_DIR/releases.log"
-export MOCK_LIST_FAILS=""
+export MOCK_LIST_FAILS="" MOCK_LATE_ISSUES="" MOCK_FROM_CALL=1
+export MOCK_CALLS="$TEST_TEMP_DIR/calls"
 
 # shellcheck disable=SC2016  # the fake's body is its own script, expanded when it runs
 mock_binary "gh" '
@@ -47,8 +50,11 @@ done
 case "${1:-} ${2:-}" in
     "repo view")  echo "ezigus/zBuild" ;;
     "issue list"|"pr list")
-        [[ "$MOCK_LIST_FAILS" == "$1" ]] && { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
+        echo "$1" >> "$MOCK_CALLS"
+        late=false; (( $(grep -c "^$1\$" "$MOCK_CALLS") >= MOCK_FROM_CALL )) && late=true
+        $late && [[ "$MOCK_LIST_FAILS" == "$1" ]] && { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
         [[ "$1" == "issue" ]] && { list="$MOCK_ISSUE_LIST_JSON"; field=closedAt; } || { list="$MOCK_PR_LIST_JSON"; field=mergedAt; }
+        $late && [[ "$1" == "issue" && -n "$MOCK_LATE_ISSUES" ]] && list="$MOCK_LATE_ISSUES"
         since=""
         if [[ "$search" =~ (closed|merged):\>=([^[:space:]]+) ]]; then
             since="${BASH_REMATCH[2]}"; (( limit > 1000 )) && limit=1000
@@ -80,7 +86,7 @@ _fixture() {
 }
 _run() {
     cp "$REPO_ROOT/CHANGELOG.md" "$ZBUILD_RELEASE_CHANGELOG"
-    : > "$GH_RELEASES"
+    : > "$GH_RELEASES"; : > "$MOCK_CALLS"
     bash "$REPO_ROOT/scripts/release.sh" --force "$@" 2>&1
 }
 
@@ -99,8 +105,14 @@ assert_eq "[DSLIST-1] nothing from before the window is listed" "0" "$(grep -cE 
 
 # ── DSLIST-2 ──
 for kind in issues prs; do
-    # Given: 1000 of one kind in the window, more than GitHub's search returns in full
-    if [[ "$kind" == issues ]]; then _fixture 1000 3; else _fixture 3 1000; fi
+    # Given: 1000 of one kind in the window, more than GitHub's search returns in
+    # full; issues reach it only when the notes read them, after the count
+    if [[ "$kind" == issues ]]; then
+        _fixture 1000 3; mv "$MOCK_ISSUE_LIST_JSON" "$TEST_TEMP_DIR/late.json"; _fixture 3 3
+        export MOCK_LATE_ISSUES="$TEST_TEMP_DIR/late.json" MOCK_FROM_CALL=2
+    else
+        _fixture 3 1000; export MOCK_LATE_ISSUES="" MOCK_FROM_CALL=1
+    fi
     # When
     out="$(_run)"; rc=$?
     # Then
@@ -108,18 +120,21 @@ for kind in issues prs; do
     assert_contains "[DSLIST-2] the error names the limit ($kind)" "$out" "1000"
     assert_eq "[DSLIST-2] nothing is published ($kind)" "0" "$(grep -c 'release create' "$GH_RELEASES" || true)"
 done
+export MOCK_LATE_ISSUES=""
 
 # ── DSLIST-3 ──
 for kind in issue pr; do
-    # Given: a few of each in the window, and GitHub fails the $kind lookup
+    # Given: a few of each in the window, and GitHub fails the $kind lookup the
+    # notes make (for issues, the one after the empty-week count)
     _fixture 3 3
-    export MOCK_LIST_FAILS="$kind"
+    export MOCK_LIST_FAILS="$kind" MOCK_FROM_CALL=1
+    [[ "$kind" == issue ]] && export MOCK_FROM_CALL=2
     # When
     out="$(_run)"; rc=$?
     # Then
     assert_eq "[DSLIST-3] a failed $kind lookup stops the release" "1" "$(( rc != 0 ))"
     assert_eq "[DSLIST-3] nothing is published ($kind lookup failed)" "0" "$(grep -c 'release create' "$GH_RELEASES" || true)"
 done
-export MOCK_LIST_FAILS=""
+export MOCK_LIST_FAILS="" MOCK_FROM_CALL=1
 
 print_test_results
