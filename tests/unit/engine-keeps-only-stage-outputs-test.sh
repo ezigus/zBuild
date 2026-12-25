@@ -167,7 +167,7 @@ assert_contains "[K5] …and what a finding needs beyond it is said, not done" \
 _k5f="$(export ZBUILD_CURRENT_STAGE=issue-acceptance; source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
         _ia_prompt "the issue" "<none>" "" "<no diff>" pass "" 2>/dev/null)"
 assert_contains "[K5] a working call is told to answer every finding in its reply" \
-    "$_k5f" "<its id>: not-mine — <why your job cannot fix it>"
+    "$_k5f" "<its id>: fixed — <what you changed>"
 
 cleanup_test_env
 print_test_results
