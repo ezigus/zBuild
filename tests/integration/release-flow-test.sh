@@ -320,8 +320,8 @@ sim_set '.check_runs=[{"name": "smoke-check", "bucket": "fail", "state": "FAILUR
 # When
 sim_run dispatch auto_merge=true
 # Then
-assert_eq "[#2847/DSAOFF-1] a PR whose state GitHub did not give still has its auto-merge turned off" "failure false" \
-    "$(sim_conclusion) $(sim_get '.prs[0].auto')"
+assert_eq "[#2847/DSAOFF-1] a PR whose state GitHub did not give fails the run" "failure" "$(sim_conclusion)"
+assert_eq "[#2847/DSAOFF-1] a PR whose state GitHub did not give still has its auto-merge turned off" "false" "$(sim_get '.prs[0].auto')"
 
 # ── DSAOFF-2 ──
 # Given: the job's earlier work took long, so GitHub's six-hour limit cancels the job mid-wait

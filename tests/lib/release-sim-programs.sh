@@ -74,6 +74,7 @@ def elapse(s, seconds):
         settle(s)
         save(s)
         return 0
+    settle(s)
     save(s)
     print("sim: the step ran past its limit", file=sys.stderr)
     os.killpg(os.getpgrp(), signal.SIGKILL)
