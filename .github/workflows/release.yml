@@ -316,12 +316,7 @@ jobs:
             gh pr merge --auto --squash "$pr_url"
           fi
 
-      # SHIP-5 (#1502): when auto_merge=true, GitHub's auto-merge machinery merges
-      # the PR using GITHUB_TOKEN — which suppresses the pull_request:closed trigger.
-      # We publish here, in the same job, to bypass that suppression. The publish
-      # job (below) is retained for human-merged PRs where the event fires normally.
       - name: Wait for the Release PR to merge
-        id: wait
         if: inputs.dry_run != true && steps.apply.outputs.skip == 'false' && inputs.auto_merge == true
         # The wait's limit: four hours leaves time to publish inside GitHub's
         # six-hour job limit, and a GitHub call that never answers ends here too.

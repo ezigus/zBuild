@@ -289,7 +289,7 @@ sim_run dispatch auto_merge=true
 # Then
 assert_eq "[#1602/DSTIMO-1] the one Release PR, with auto-merge asked for, is still open" "1 1 OPEN null" \
     "$(sim_auto_asked) $(sim_get '"\(.prs|length) \(.prs[0].state) \(.prs[0].mergedAt)"')"
-assert_eq "[#2847/DSGIVE-1] the run that gives up at its limit turns the PR's auto-merge off" "false" "$(sim_get '.prs[0].auto')"
+assert_eq "[#2847/DSAOFF-1] the run that gives up at its limit turns the PR's auto-merge off" "false" "$(sim_get '.prs[0].auto')"
 sim_check "[#1602/DSTIMO-1] the run waited four hours for the merge" \
     test "$(sim_get '.clock - .prs[0].opened')" -ge 14400
 assert_eq "[#1602/DSTIMO-1] the run fails when the wait reaches its limit" "failure" "$(sim_conclusion)"
@@ -308,7 +308,7 @@ assert_eq "[#1602/DSFAIL-1] a failed required check fails the run" "failure" "$(
 sim_check "[#1602/DSFAIL-1] the run does not wait out its limit for a check that failed" test "$(sim_get '.clock')" -lt 1800
 sim_check "[#1602/DSFAIL-1] the error names the failed check" grep -q 'smoke-check' <<<"$(sim_refusal)"
 assert_eq "[#1602/DSFAIL-1] nothing is published after a failed check" "0 0" "$(sim_gh_count release create) $(sim_new_tags)"
-assert_eq "[#2847/DSGIVE-1] the run that gives up on a failed check turns the PR's auto-merge off" "false" "$(sim_get '.prs[0].auto')"
+assert_eq "[#2847/DSAOFF-1] the run that gives up on a failed check turns the PR's auto-merge off" "false" "$(sim_get '.prs[0].auto')"
 assert_eq "[#2847/DSCANC-2] a failed check is not rerun" "0" "$(sim_gh_count run rerun)"
 
 # ── DSCANC-1 ──
@@ -338,7 +338,7 @@ assert_eq "[#2847/DSCANC-2] a check cancelled again after its rerun fails the ru
 assert_eq "[#2847/DSCANC-2] the check is rerun only once" "777" "$(sim_get '.reruns // [] | join(" ")')"
 sim_check "[#2847/DSCANC-2] the error names the check" grep -q 'Unit tests (macos-latest)' <<<"$(sim_refusal)"
 sim_check "[#2847/DSCANC-2] the run does not wait out its limit" test "$(sim_get '.clock')" -lt 1800
-assert_eq "[#2847/DSGIVE-1] the run that gives up on a twice-cancelled check turns the PR's auto-merge off" "false" \
+assert_eq "[#2847/DSAOFF-1] the run that gives up on a twice-cancelled check turns the PR's auto-merge off" "false" \
     "$(sim_get '.prs[0].auto')"
 assert_eq "[#2847/DSCANC-2] nothing is published" "0 0" "$(sim_gh_count release create) $(sim_new_tags)"
 
