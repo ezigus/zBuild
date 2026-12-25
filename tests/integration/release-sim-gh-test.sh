@@ -301,7 +301,9 @@ def gh_api(s, args):
     checks = ["CI", "Lint"] if s["required_checks"] else []
     rsc = {"contexts": checks, "checks": [{"context": c} for c in checks], "strict": False,
            "enforcement_level": "everyone" if checks else "off"}
-    if ep == "search/issues" and not s.get("issues_fail"):  # GitHub's total for the window a query names
+    if ep == "search/issues":  # GitHub's total for the window a query names
+        if s.get("issues_fail"):
+            return fail("gh: HTTP 502 from api.github.com")
         since = (re.findall(r"closed:>=(\S+)", fields.get("q", "")) or [""])[0]
         return emit({"total_count": sum(1 for x in s["issues"] if (x.get("closedAt") or "") >= since)}, args)
     if ep == "git/refs" and method == "POST":

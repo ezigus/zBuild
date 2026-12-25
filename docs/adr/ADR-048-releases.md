@@ -29,7 +29,7 @@ A version should say how far the work has come, and a major release should mean 
 
 ## Enforced by
 
-- §1 → `tests/unit/compute-version-test.sh`; `tests/integration/release-lock-test.sh` (`DSVERS-1`, the count of releases); `tests/integration/release-version-count-test.sh` (`DSCOUNT-1`, `DSNOLESS-1`, `DSCFAIL-1`)
+- §1 → `tests/unit/compute-version-test.sh`; `tests/integration/release-lock-test.sh` (`DSVERS-1`, the count of releases); `tests/integration/release-version-count-test.sh` (`DSCOUNT-1`, `DSCOUNT-2`, `DSNOLESS-1`, `DSCFAIL-1`)
 - §2 → `tests/unit/versioning-backend-test.sh`
 - §3 → `tests/integration/release-sh-major-guardrails-test.sh`; `tests/integration/release-sh-scheduled-test.sh`; `tests/integration/release-yml-version-test.sh`
   - Weekly run → `tests/integration/release-flow-test.sh` (`DSWKRN-1`)

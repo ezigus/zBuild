@@ -84,6 +84,7 @@ out="$(planned)"
 # Then
 assert_contains "[#2838/DSNOLESS-1] the last number never gets smaller within 1.2" "$out" "planned version: 1.2.2.30"
 
+# ── DSCOUNT-2 ──
 # Given: a repository with no release yet, and 7 issues closed
 BARE="$TEST_TEMP_DIR/bare"
 mkdir -p "$BARE"
@@ -94,7 +95,7 @@ closes 7 2026-07-10T00:00:00Z
 # When
 out="$(planned "$BARE")"
 # Then
-assert_contains_regex "[#2838/DSCOUNT-1] with no release yet, every closed issue counts" "$out" 'planned version: [0-9]+\.[0-9]+\.[0-9]+\.7$'
+assert_contains_regex "[#2838/DSCOUNT-2] with no release yet, every closed issue counts" "$out" 'planned version: [0-9]+\.[0-9]+\.[0-9]+\.7$'
 
 # ── DSCFAIL-1 ──
 # Given: the count cannot be read
