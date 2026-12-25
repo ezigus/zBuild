@@ -10,6 +10,7 @@ sim_write_runner() {
     cat >"$1/release_sim_runner.py" <<'PY'
 """The release tests' workflow runner: GitHub's expressions, jobs and steps,
 run against the stand-ins in release_sim.py."""
+import json
 import os
 import re
 import shutil
@@ -126,7 +127,7 @@ def evaluate(expr, ctx, status="success"):
         if name == "failure":
             return status == "failure"
         if name == "cancelled":
-            return False
+            return status == "cancelled"
         if name == "startsWith":
             return text(a[0]).lower().startswith(text(a[1]).lower())
         if name == "endsWith":
@@ -217,7 +218,8 @@ def run_job(wf, job_id, job, ctx):
     shutil.rmtree(path("npm-bin"), ignore_errors=True)
     if s["claude_preinstalled"]:
         install_claude()
-    s["job_start"] = s["clock"]
+    # job_time_used: how long the job's earlier work took before the release steps.
+    s["job_start"] = s["clock"] - s.get("job_time_used", 0)
     save(s)
     runner = path("runner", job_id)
     shutil.rmtree(runner, ignore_errors=True)
@@ -226,7 +228,8 @@ def run_job(wf, job_id, job, ctx):
     os.makedirs(work)
     env = base_env(job_id)
     env.update(GITHUB_ACTIONS="true", CI="true", GITHUB_REPOSITORY=SLUG, GITHUB_WORKSPACE=work,
-               GITHUB_EVENT_NAME=ctx["github"]["event_name"], RUNNER_TEMP=path("tmp"))
+               GITHUB_EVENT_NAME=ctx["github"]["event_name"], RUNNER_TEMP=path("tmp"),
+               SIM_PERMS=json.dumps(job.get("permissions", wf.get("permissions")) or {}))
     sticky, extra_path = {}, []
     status, outputs = "success", {}
     ctx = dict(ctx, steps={}, runner={"temp": path("tmp")})
@@ -257,6 +260,9 @@ def run_job(wf, job_id, job, ctx):
                 out = "failure"
             log("step", job=job_id, name=name, outcome=out, output="")
         elif "run" in step:
+            s = load()
+            s.update(step_start=s["clock"], step_name=name, step_limit=int(step.get("timeout-minutes") or 0) * 60)
+            save(s)
             script = text_of(interpolate(step["run"], sctx)).replace("/tmp/", path("tmp") + "/")
             with open(os.path.join(runner, "step.sh"), "w") as f:
                 f.write(script)
@@ -272,7 +278,7 @@ def run_job(wf, job_id, job, ctx):
             try:
                 r = subprocess.run(argv + [os.path.join(runner, "step.sh")], env=senv, cwd=cwd, text=True,
                                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                   timeout=120)
+                                   timeout=120, start_new_session=True)
                 out = "success" if r.returncode == 0 else "failure"
                 text = r.stdout
             except subprocess.TimeoutExpired:
@@ -288,13 +294,29 @@ def run_job(wf, job_id, job, ctx):
                                         "conclusion": "success" if step.get("continue-on-error") else out}
         if out == "failure" and not step.get("continue-on-error"):
             status = "failure"
+        if load().get("job_limit_hit"):
+            status = "cancelled"  # GitHub cancels a job at its limit; only always()/cancelled() steps run
     for k, v in (job.get("outputs") or {}).items():
         outputs[k] = text_of(interpolate(v, ctx))
     return status, outputs
 
 
-def run_workflow(name, github, inputs, secrets, results):
+LEVEL = {"none": 0, "read": 1, "write": 2}
+
+
+def asks_more(wf, cap):
+    """GitHub refuses to start a called workflow whose jobs ask for more than its caller has."""
+    for job in wf["jobs"].values():
+        asked = job.get("permissions", wf.get("permissions")) or {}
+        if any(LEVEL.get(v, 0) > LEVEL.get(cap.get(k, "none"), 0) for k, v in asked.items()):
+            return True
+    return False
+
+
+def run_workflow(name, github, inputs, secrets, results, cap=None):
     wf = read_workflow(name)
+    if cap is not None and asks_more(wf, cap):
+        return "startup_failure"
     jobs, done, pending = wf["jobs"], {}, list(wf["jobs"])
     while pending:
         job_id = next(j for j in pending if all(n in done for n in as_list(jobs[j].get("needs"))))
@@ -323,14 +345,15 @@ def run_workflow(name, github, inputs, secrets, results):
             inherited = secrets if job.get("secrets") == "inherit" else dict(
                 {k: interpolate(v, ctx) for k, v in (job.get("secrets") or {}).items()},
                 GITHUB_TOKEN=SECRETS["GITHUB_TOKEN"])  # secret-scan:allow
-            sub = run_workflow(called, dict(github), child, inherited, results)
+            sub = run_workflow(called, dict(github), child, inherited, results,
+                               job.get("permissions", wf.get("permissions")))
             done[job_id] = {"result": sub, "outputs": {}}
             continue
         status, outputs = run_job(wf, job_id, job, ctx)
         done[job_id] = {"result": status, "outputs": outputs}
         results[job_id] = status
     states = [v["result"] for v in done.values()]
-    for bad in ("startup_failure", "failure"):
+    for bad in ("startup_failure", "failure", "cancelled"):
         if bad in states:
             return bad
     return "success"

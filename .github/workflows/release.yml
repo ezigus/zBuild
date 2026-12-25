@@ -80,6 +80,14 @@ jobs:
     # In a called workflow the event name is the caller's (schedule or dispatch).
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    # The workflow's own, and the merge wait reruns a required check GitHub cancelled.
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: read
+      checks: read
+      statuses: read
+      actions: write
     concurrency:
       group: zbuild-release
       cancel-in-progress: false
@@ -308,43 +316,86 @@ jobs:
             gh pr merge --auto --squash "$pr_url"
           fi
 
-      # SHIP-5 (#1502): when auto_merge=true, GitHub's auto-merge machinery merges
-      # the PR using GITHUB_TOKEN — which suppresses the pull_request:closed trigger.
-      # We publish here, in the same job, to bypass that suppression. The publish
-      # job (below) is retained for human-merged PRs where the event fires normally.
-      - name: Wait for PR merge and publish (auto_merge same-job path)
+      - name: Wait for the Release PR to merge
         if: inputs.dry_run != true && steps.apply.outputs.skip == 'false' && inputs.auto_merge == true
+        # The wait's limit: four hours leaves time to publish inside GitHub's
+        # six-hour job limit, and a GitHub call that never answers ends here too.
+        timeout-minutes: 240
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          ZBUILD_WIKI_REMOTE: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.wiki.git
           PR_URL: ${{ steps.push_pr.outputs.pr_url }}
         run: |
-          # Poll until merged: 240 × 60 s = 4 h, which leaves time to publish
-          # inside GitHub's six-hour job limit.
-          n=0
+          rerun="" told=""
           while :; do
             state="$(gh pr view "$PR_URL" --json state --jq .state || true)"
             [[ "$state" == "MERGED" ]] && break
             if [[ "$state" == "CLOSED" ]]; then
               echo "::error::The Release PR was closed without merging"; exit 1
             fi
-            # A failed required check means the PR will not merge: stop waiting.
-            failed="$(gh pr checks "$PR_URL" --required --json name,bucket \
-              --jq '[.[] | select(.bucket == "fail") | .name] | join(", ")' || true)"
+            # A required check GitHub cancelled (no runner, say) is rerun once; one
+            # that failed, or was cancelled again, means the PR will not merge.
+            checks="$(gh pr checks "$PR_URL" --required --json name,bucket,link \
+              --jq '.[] | select(.bucket == "fail" or .bucket == "cancel") | [.bucket, .name, .link] | @tsv' || true)"
+            failed="" now=""
+            while IFS=$'\t' read -r bucket name link; do
+              [[ -n "$name" ]] || continue
+              run="${link#*/actions/runs/}"; run="${run%%/*}"
+              if [[ "$bucket" == "cancel" && "$run" =~ ^[0-9]+$ && " $rerun " != *" $run "* ]]; then
+                [[ " $now " == *" $run "* ]] || now+=" $run"
+              else
+                failed+="${failed:+, }$name"
+              fi
+            done <<<"$checks"
             if [[ -n "$failed" ]]; then
-              echo "::error::The Release PR's required check failed: $failed"; exit 1
+              echo "::error::The Release PR's required check did not pass: $failed"; exit 1
             fi
-            if (( ++n > 240 )); then
-              echo "::error::Timed out waiting for PR to merge after 4 hours"; exit 1
-            fi
+            # GitHub reruns a workflow run only once all its jobs have ended.
+            for run in $now; do
+              if [[ "$(gh run view "$run" --json status --jq .status || true)" != "completed" ]]; then
+                if [[ " $told " != *" $run "* ]]; then
+                  echo "A required check was cancelled: waiting for workflow run $run to end, to rerun it"
+                  told+=" $run"
+                fi
+                continue
+              fi
+              echo "Rerunning workflow run $run: GitHub cancelled a required check"
+              gh run rerun "$run" --failed
+              rerun+=" $run"
+            done
             sleep 60
           done
+
+      # SHIP-5 (#1502): when auto_merge=true, GitHub's auto-merge machinery merges
+      # the PR using GITHUB_TOKEN — which suppresses the pull_request:closed trigger.
+      # We publish here, in the same job, to bypass that suppression. The publish
+      # job (below) is retained for human-merged PRs where the event fires normally.
+      - name: Publish the merged Release PR (auto_merge same-job path)
+        if: inputs.dry_run != true && steps.apply.outputs.skip == 'false' && inputs.auto_merge == true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ZBUILD_WIKI_REMOTE: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.wiki.git
+        run: |
           git fetch origin main
           git checkout main
           git pull --ff-only origin main
           bash scripts/release.sh --force --merged
           bash scripts/zbuild docs publish --wiki-only --version "v$(cat VERSION 2>/dev/null || echo 0.0.0)"
+
+      # A run that gives up, or is cancelled, leaves no PR that could still merge with no run to publish it.
+      - name: Turn off the Release PR's auto-merge
+        if: (failure() || cancelled()) && steps.push_pr.outputs.pr_url != '' && inputs.auto_merge == true
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ steps.push_pr.outputs.pr_url }}
+        run: |
+          # Only a PR known to be merged or closed is left alone.
+          state="$(gh pr view "$PR_URL" --json state --jq .state || true)"
+          if [[ "$state" != "MERGED" && "$state" != "CLOSED" ]]; then
+            gh pr merge --disable-auto "$PR_URL"
+            echo "::warning::The Release PR's auto-merge is off: merge it by hand to publish it, or close it"
+          fi
 
       - name: Give back the release lock
         if: always() && steps.lock.outcome == 'success'
