@@ -5,6 +5,7 @@
 # DSNOTE-1 notes longer than GitHub takes: the release is still created, its
 #          body is under the limit and points at CHANGELOG.md at the tag
 # DSNOTE-2 notes that fit are published as they are
+# DSNOTE-3 the limit is counted in bytes, so notes of many-byte letters are cut too
 #
 # The fake gh keeps the body our code sends and, as GitHub does, refuses one
 # over 125000 characters.
