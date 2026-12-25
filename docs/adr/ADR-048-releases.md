@@ -35,6 +35,6 @@ A version should say how far the work has come, and a major release should mean 
   - Weekly run → `tests/integration/release-flow-test.sh` (`DSWKRN-1`)
   - Empty week → `tests/integration/release-flow-test.sh` (`DSMRGD-1`, `DSSEEN-1`); `tests/integration/release-lock-test.sh` (`DSCNT-1`, `DSPCNT-1`)
   - Release PR → `tests/integration/release-flow-test.sh` (`DSREVW-1`, `DSTOKN-1`, `DSREQ-1`, `DSAUTO-1`, `DSCLSD-1`, `DSFAIL-1`, `DSTIMO-1`, `DSCANC-1`, `DSCANC-2`, `DSAOFF-1`, `DSAOFF-2`, `DSHANG-1`)
-  - Publishing → `tests/integration/release-publish-test.sh` (`DSPBLS-1`, `DSPUBW-1`, `DSHAND-1`, `DSMVER-1`, `DSMVER-2`, `DSFORK-2`); `tests/integration/release-repo-agnostic-test.sh` (`DSMVER-3`); `tests/integration/release-notes-limit-test.sh` (`DSNOTE-1`, `DSNOTE-2`, `DSNOTE-3`); `tests/integration/release-notes-complete-test.sh` (`DSLIST-1`, `DSLIST-2`, `DSLIST-3`)
+  - Publishing → `tests/integration/release-publish-test.sh` (`DSPBLS-1`, `DSPUBW-1`, `DSHAND-1`, `DSMVER-1`, `DSMVER-2`, `DSFORK-2`); `tests/integration/release-repo-agnostic-test.sh` (`DSMVER-3`); `tests/integration/release-notes-limit-test.sh` (`DSNOTE-1`, `DSNOTE-2`, `DSNOTE-3`); `tests/integration/release-notes-complete-test.sh` (`DSLIST-1`, `DSLIST-2`, `DSLIST-3`, `DSLIST-4`)
   - One at a time → `tests/integration/release-lock-test.sh` (`DSQOPN-1`, `DSQPUB-1`, `DSHRUN-1`, `DSHFRC-1`, `DSWHLD-1`, `DSPHLD-1`, `DSGIVE-1`, `DSGIVE-2`, `DSWGIV-1`, `DSSHPL-1`)
   - Unfinished releases → `tests/integration/release-sim-gh-test.sh` (`DSOPNP-1`, `DSUNPB-1`, `DSFORK-1`)
