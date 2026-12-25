@@ -15,7 +15,7 @@
 #
 # Flags: see release_usage below.
 #
-# NOTE: tarball build, git tag, and GitHub publish run INLINE here (REL-C #875 /
+# NOTE: tarball build, git tag, and GitHub publish run in lib/release-ship.sh (REL-C #875 /
 # REL-D #877 seams: ZBUILD_GIT_TAG_CMD, ZBUILD_GH_RELEASE_CMD, signing files).
 # The per-phase/cadence GATE stays a REL-D hook point, and `_release_on_merge_hook`
 # is a forward stub for REL-D's on-merge automation (#877/#1357).
