@@ -356,14 +356,14 @@ jobs:
 
   publish:
     name: Publish Release
-    # SECURITY: publish ONLY on the workflow's OWN release branches. The
-    # open-release-pr job is the sole creator of `release/auto-*` branches, so
-    # gating on the merged PR's HEAD ref prevents any contributor from
-    # publishing a release by merging a hand-titled "Release v…" PR.
+    # SECURITY: publish ONLY this repository's own release branches, which
+    # only the open-release-pr job creates; a fork may name a branch
+    # `release/auto-*` too, so its PR is never published.
     if: |
       github.event_name == 'pull_request' &&
       github.event.pull_request.merged == true &&
       github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
       startsWith(github.event.pull_request.head.ref, 'release/auto-')
     runs-on: ubuntu-latest
     concurrency:
