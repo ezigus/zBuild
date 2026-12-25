@@ -281,7 +281,7 @@ _RL_OUTCOME_JQ='def rl_outcome($on; $now):
     # An unchecked finding counts until the check judges it (audit D7).
     [.records[]? | select(rec_isfinding and rec_live)] as $open
     | def failing: (.fields.severity // "") as $s | ($on | contains(" \($s) "));
-    ([$open[] | select(.fields.type == "finding" and failing and .fields.fix == "issue-text")] | first // null) as $issue
+    ([$open[] | select(.fields.type == "finding" and failing and any(.fields.fix // "" | splits(" +"); . == "issue-text"))] | first // null) as $issue
     | if $issue != null then "issue\u001f\($issue.text | gsub("\n"; " "))"
       elif $on != "  " and any($open[]; (.fields.unchecked // "") != "") then "unchecked\u001f"
       elif any($open[]; .fields.type == "finding" and .fields.introduced == true and failing) then "fail\u001f"
@@ -294,7 +294,7 @@ _RL_OUTCOME_JQ='def rl_outcome($on; $now):
 # shellcheck disable=SC2016
 # rl_why($on) — why the lens does not hold a finding against the change, the
 # reason its note carries (audit D6); "" when it holds it.
-_RL_HELD_JQ='def rl_why($on): if .introduced != true and .fix != "issue-text" then "already there before this change"
+_RL_HELD_JQ='def rl_why($on): if .introduced != true and (any(.fix // "" | splits(" +"); . == "issue-text") | not) then "already there before this change"
     elif ($on | test("^ *$")) then "no bar set"
     elif ((.severity // "") as $s | $on | contains(" \($s) ")) | not then "below the bar" else "" end;
 def rl_held($on): rl_why($on) == "";'
