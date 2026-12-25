@@ -18,7 +18,7 @@ records:
   reader: lib/reader.sh
   kinds:
     design-part:
-      description: "how the change will be built, in design's words: each decision, each SPEC (a behaviour a test must show), each step build follows, the wiring, the checks it supersedes, and its title"
+      description: "how the change will be built: each decision, each SPEC (a behaviour a test must show), each step of the work, the wiring, the checks it supersedes, and its title"
       rules: design/design-part.json
       words:
         proposed: "design holds it as part of the design"

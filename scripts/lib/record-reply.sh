@@ -50,6 +50,7 @@ def linesfields: [$rules[].fields | to_entries[] | select(.value.lines == true) 
 def strs: type == "array" and all(.[]; type == "string");
 # A kind whose records are about another record (about holds an id): a finding.
 def isfinding($K): ($K.fields.about.holds // null) == "id";
+def fixkinds: [$fixk | splits(" +") | select(. != "")]; # what fix: may name (ADR-068 §4)
 # A field value checked as its kind types it: a problem, or {v}.
 def fieldval($kn; $key; $val):
   $rules[$kn].fields[$key] as $spec
@@ -62,6 +63,7 @@ def fieldval($kn; $key; $val):
       elif $tv == null and $spec.type == "object" and ($val | test("^\\s*\\{")) then {p: "\($key) is not JSON, or is nested more than 64 levels"}
       elif $tv == null then {p: "\($key) takes a \($spec.type)"}
       elif fielderr($rules[$kn]; $kn; $key; $tv.v) != null then {p: fielderr($rules[$kn]; $kn; $key; $tv.v)}
+      elif $key == "fix" and isfinding($rules[$kn]) and any($tv.v | splits(" +") | select(. != ""); . as $w | fixkinds | index($w) | not) then {p: "a finding'"'"'s fix is one of the run'"'"'s kinds: \(fixkinds | sort | join(", "))"}
       else $tv end end;
 ($st | try fromjson catch null) as $S
 | ($mraw | try fromjson catch null) as $m
@@ -175,14 +177,13 @@ def fieldval($kn; $key; $val):
         | if $op.op == "new" then
             if $fkey == "kind" then .ops[.cur].kindline = {kind: ($fc.val | ws), line: $k} | .last = {at: "word", key: "kind"}
             else .ops[.cur].rawf += [{key: $fkey, val: $fc.val, line: $k}] | .last = {at: "rawf", j: (.ops[.cur].rawf | length - 1)} end
-          # Under an answer, fix: names the one kind that must change (a not-mine
-          # re-points its finding, #2677 step 4; audit A2): a kind of the rules.
-          # An answer to its own check'"'"'s finding goes to that check alone.
+          # Under a not-mine, fix: names the one run kind that must change (it re-points
+          # the finding); an answer to its own check'"'"'s finding goes to that check alone.
           elif $op.op == "answer" and $fkey == "fix" and $mine[$op.id] != null then
             .probs += ["line \($k): \($op.id) is your own check'"'"'s finding: your answer goes to your check alone, with no fix: line"] | .last = null
           elif $op.op == "answer" and $fkey == "fix" then
             ($fc.val | ws) as $fx
-            | if $rules[$fx] == null then .probs += ["line \($k): an answer'"'"'s fix is a kind of the rules"] | .last = null
+            | if (fixkinds | index($fx)) == null then .probs += ["line \($k): an answer'"'"'s fix is one of the run'"'"'s kinds: \(fixkinds | sort | join(", "))"] | .last = null
               else .ops[.cur].note.fix = $fx | .last = null end
           # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it.
           elif (notekeys | index($fkey)) != null and ($op.op == "answer" or $rules[$mine[$op.id].kind].fields[$fkey] == null
@@ -296,9 +297,9 @@ zb_rec_reply_ops_v() {
         [[ -s "$_file" ]] || { _zro_probs="$_file is not a records file (it is empty): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }
         _raw="$_file"; _absent=false
     fi
-    local -a _rf=("${ZB_REC_RULES_FILES[@]}")
+    local -a _rf=("${ZB_REC_RULES_FILES[@]}"); local _fk=""; zb_run_fix_kinds_v _fk
     [[ -f "${_rf[0]:-}" ]] || { _zro_probs="no record rules in $_ZB_REC_RULES"; _ZB_REC_LIB_RC=3; return 2; }
-    _res="$(jq "${ZB_REC_RULES_ARGS[@]}" -n -r -c --rawfile zbraw "$_raw" --argjson absent "$_absent" --rawfile mraw /dev/fd/4 --arg st "$5" \
+    _res="$(jq "${ZB_REC_RULES_ARGS[@]}" -n -r -c --rawfile zbraw "$_raw" --argjson absent "$_absent" --rawfile mraw /dev/fd/4 --arg st "$5" --arg fixk "$_fk" \
         --arg by "" --arg run "" --argjson try 0 --arg stamp "" --rawfile zbreply /dev/fd/3 \
         "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_OWED_JQ $_ZB_REC_REPLY_JQ" "${_rf[@]}" 3<<< "$6" 4<<< "$4" 2>&1)" \
         || { _zro_probs="jq: ${_res//$'\n'/ }"; _ZB_REC_LIB_RC=3; return 2; }

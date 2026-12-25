@@ -198,7 +198,7 @@ assert_contains "[W9] ...each type with what it is, when to raise a finding abou
 # name would match is (quotes): a field name is never a file pattern.
 mkdir -p "$TEST_TEMP_DIR/glob9"; : > "$TEST_TEMP_DIR/glob9/quotes"
 assert_contains "[W9] ...an optional field named as one, wherever it runs" "$(cd "$TEST_TEMP_DIR/glob9" && _pw build)" "quote (optional)"
-assert_contains "[W9] ...the stage's own kinds too" "$_BU9" "- change, by build: the work build did for one design step"
+assert_contains "[W9] ...the stage's own kinds too" "$_BU9" "- change, by build: the work done for one step of the design"
 assert_contains "[W9] ...and the kind of a record it is shown: test's findings meant for it" "$_BU9" "- finding, by test: "
 _no "[W9] ...never a kind it neither creates, sees nor is shown (intake's requirements)" "$_BU9" "- requirement, by intake: "
 _no "[W9] ...nor another stage's findings it is not shown (intake's)" "$_BU9" "- finding, by intake: "

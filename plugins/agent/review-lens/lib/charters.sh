@@ -51,7 +51,8 @@ _rl_lens_job_v() {
 # source (#2307).
 _rl_build_lens_prompt() {
     local lens="$1" evidence="$2" context="${3:-}" P="${4:-RL}" shown="${5:-}" job="" rf=""
-    local _rl_ans=""; [[ -n "$shown" ]] && zb_record_answer_form_v _rl_ans finding
+    local _rl_ans="" _fk="" _fl=""; [[ -n "$shown" ]] && zb_record_answer_form_v _rl_ans finding
+    zb_run_fix_kinds_v _fk _fl
     _rl_lens_job_v job "$lens" || job=""
     zb_record_form_v rf
     cat <<PROMPT
@@ -103,7 +104,7 @@ severity: <low, medium, high or critical>
 category: <a short category, e.g. logic, injection, coverage>
 introduced: <true if this change introduced or worsened it, or did not do what the issue or design asked of it; false if the code before the change already did this and nothing asked this change to change it>
 trigger: <what makes it happen on a real run>
-fix: <what must change: change (the code), test, design-part, or issue-text when the issue itself is wrong>
+${_fl}
 quote: <file> | <the exact line that shows it, copied from the file as it is now, or a line the change removed>
 - fix: names the one kind that must change; the record it is about is filled
   in from the quote.
