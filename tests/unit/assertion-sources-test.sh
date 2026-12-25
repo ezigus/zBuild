@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/assertion-sources-test.sh — the whole assertion, not a fragment (#2034).
 #
-# acceptance_find_assertion_label exists for the OPERATOR readout: first match,
+# acceptance_find_assertion_label exists for the OPERATOR readout: each label,
 # trimmed to 100 chars. Judging correspondence from that is garbage-in, and it
 # was measured: fed a bare `assert_pass "[SPEC-n] label"` with its `if grep -q`
 # predicate stripped away, an isolated judge correctly reported "no evaluated

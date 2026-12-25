@@ -222,37 +222,33 @@ acceptance_testfile_source() {
 
 acceptance_find_assertion_label() {
     local repo_root="${1:-}" spec_id="${2:-}"; shift 2
-    local pass tf abs match i line found
-    local -a _ctg=(); acceptance_spec_tags_v _ctg "$spec_id"
-    for pass in assert any; do
-        found=0
-        for tf in "$@"; do
-            [[ -z "$tf" ]] && continue
-            abs="$repo_root/$tf"
-            [[ -f "$abs" ]] || continue
-            match=""
-            if [[ "$pass" == "assert" ]]; then
-                # #2460: the check whose command — over however many lines —
-                # carries the tag, read whole.
-                local -a lines=() ustart=() uend=() ucheck=() utext=()
-                while IFS= read -r line || [[ -n "$line" ]]; do lines+=("$line"); done < "$abs"
-                local n=${#lines[@]}
-                _acceptance_check_units
-                for (( i = 0; i < n; i++ )); do
-                    (( ucheck[i] && ustart[i] == i )) || continue
-                    _acceptance_holds_tag "${utext[i]}" "${_ctg[@]}" || continue
-                    match="${utext[i]//\\$'\n'/ }"; match="${match//$'\n'/ }"
-                    _acceptance_trim_label "$match"; found=1
-                done
-            else
-                match="$(grep -F "${_ctg[@]/#/-e}" "$abs" 2>/dev/null || true)"
-                [[ -n "$match" ]] || continue
-                while IFS= read -r line; do _acceptance_trim_label "$line"; done <<< "$match"
-                found=1
-            fi
+    local tf abs match i line found=0
+    local -a _ctg=() _abs=(); acceptance_spec_tags_v _ctg "$spec_id"
+    for tf in "$@"; do
+        abs="$repo_root/$tf"
+        [[ -n "$tf" && -f "$abs" ]] || continue
+        _abs+=("$abs")
+        # #2460: the check whose command — over however many lines — carries
+        # the tag, read whole. #2856: a check is a unit that calls an assertion
+        # helper anywhere in it — after && or ||, or inside a one-line if.
+        local -a lines=() ustart=() uend=() ucheck=() utext=()
+        while IFS= read -r line || [[ -n "$line" ]]; do lines+=("$line"); done < "$abs"
+        local n=${#lines[@]}
+        _acceptance_check_units
+        for (( i = 0; i < n; i++ )); do
+            (( ustart[i] == i )) || continue
+            [[ "${lines[i]}" =~ ^[[:space:]]*# ]] && continue
+            [[ "${utext[i]}" =~ (^|[[:space:]\;\&\|\(])assert[a-z_]*[[:space:]] ]] || continue
+            _acceptance_holds_tag "${utext[i]}" "${_ctg[@]}" || continue
+            match="${utext[i]//\\$'\n'/ }"; match="${match//$'\n'/ }"
+            _acceptance_trim_label "$match"; found=1
         done
-        (( found )) && return 0
     done
+    (( found || ${#_abs[@]} == 0 )) && return 0
+    # No file has a tagged check: every tagged line, in one read of them all.
+    match="$(grep -h -F "${_ctg[@]/#/-e}" "${_abs[@]}" 2>/dev/null || true)"
+    [[ -n "$match" ]] || return 0
+    while IFS= read -r line; do _acceptance_trim_label "$line"; done <<< "$match"
     return 0
 }
 
