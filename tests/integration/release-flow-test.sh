@@ -192,6 +192,12 @@ sim_why() { printf '%s\n' "$SIM_OUT"; sim_step_output | tail -n 25; }
 
 print_test_header "release PR on an offline GitHub (#1602)"
 setup_test_env "release-flow"
+
+# ── DSREVW-1 ── the App that opens the Release PR is a bot the review allows,
+# so the Release PR is reviewed like any other.
+_rv_bots="$(sed -n "s/^[[:space:]]*allowed_bots:[[:space:]]*'\(.*\)'[[:space:]]*$/\1/p" "$REPO_ROOT/.github/workflows/claude-code-review.yml")"
+assert_contains "[DSREVW-1] claude-review allows the zbuild-bot App that opens the Release PR" ",${_rv_bots// /}," ",zbuild-bot-ezigus[bot],"
+
 # The offline GitHub stands in for an Ubuntu runner: its Python YAML, Bash 5,
 # flock and timeout in /usr/bin.
 skip_unless_platform linux
