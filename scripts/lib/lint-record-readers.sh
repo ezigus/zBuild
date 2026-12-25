@@ -57,7 +57,7 @@ done
 entre='(\.fix[[:space:]]*(==|!=|=)[[:space:]]*\\?"[a-z. -]+\\?")'
 keyre='(^|[{,[:space:]])(fix[[:space:]]*:[[:space:]]*\\?"[a-z. -]+\\?")'
 # A fix compared by its words: any(<fix> | splits(" +"); . == "<kind>").
-wordre='(splits\(" \+"\);[[:space:]]*\.[[:space:]]*(==|!=)[[:space:]]*\\?"[a-z. -]+\\?")'
+wordre='(splits\(" \+"\)[^;]*;[[:space:]]*\.[[:space:]]*(==|!=)[[:space:]]*\\?"[a-z. -]+\\?")'
 # A finding's type: .type compared, or the key type: in an object.
 typre='((\.type[[:space:]]*(==|!=)|(^|[{,[:space:]])type[[:space:]]*:)[[:space:]]*\\?"[a-z-]+\\?")'
 # The finding kind is read with rec_isfinding (ZB_REC_JQ), never by its name:
@@ -153,7 +153,10 @@ done <<< "$hits"
 
 # A fix names kinds as words (ADR-068 §4): one compared whole, as one word,
 # misses a fix that names two. Compare each word.
-fixhits="$(grep -rnE --include='*.sh' '\.fix[[:space:]]*(==|!=)[[:space:]]*\\?"' "$ROOT/plugins" "$ROOT/scripts" "$ROOT/core" 2>/dev/null)" || true
+# Either side, and the null-safe (.fix // ""); a check that a fix is there
+# (!= "") compares no word.
+fx='\.fix([[:space:]]*//[[:space:]]*\\?"\\?"[[:space:]]*\))?'; w='\\?"[a-z][a-z. -]*\\?"'
+fixhits="$(grep -rnE --include='*.sh' -e "${fx}[[:space:]]*(==|!=)[[:space:]]*${w}" -e "${w}[[:space:]]*(==|!=)[[:space:]]*\(?[\$a-z_.]*${fx}" "$ROOT/plugins" "$ROOT/scripts" "$ROOT/core" 2>/dev/null)" || true
 while IFS= read -r h; do
     [[ -n "$h" ]] || continue
     rel="${h%%:*}"; rel="${rel#"$ROOT"/}"
