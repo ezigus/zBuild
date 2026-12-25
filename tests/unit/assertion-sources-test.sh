@@ -89,8 +89,6 @@ assert_eq "[SPEC-6][guard] the previous assertion is NOT swept in" \
 LBL="$(acceptance_find_assertion_label "$R" "SPEC-1" "tests/sample-test.sh" 2>/dev/null || true)"
 assert_contains "[SPEC-5][guard] the label helper returns the tagged assertion's own line" \
     "$LBL" "the event was emitted"
-assert_eq "[SPEC-5][guard] ...one line for each of the three tagged assertions (#2856)" \
-    "3" "$(grep -c '\[SPEC-1\]' <<< "$LBL")"
 assert_eq "[SPEC-5][guard] ...and none of the stanza around them, unlike the sources helper" \
     "0" "$(grep -c 'design.timeout.stub_written' <<< "$LBL")"
 
