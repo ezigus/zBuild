@@ -58,10 +58,12 @@ _zb_test_stage_kinds() {
     done
     [[ -n "$_add" ]] || return 0
     if grep -q '^records:' "$1"; then
-        local _new=""
+        # Under its own kinds: when it has one, else a new one under records:.
+        local _new="" _at="records:" _hd="  kinds:"$'\n'
+        grep -q '^  kinds:' "$1" && { _at="  kinds:"; _hd=""; }
         while IFS= read -r _l || [[ -n "$_l" ]]; do
             _new+="$_l"$'\n'
-            [[ "$_l" == "records:"* ]] && _new+="  kinds:"$'\n'"$_add"
+            [[ "$_l" == "$_at"* ]] && _new+="$_hd$_add"
         done < "$1"
         printf '%s' "$_new" > "$1"
     else
