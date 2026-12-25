@@ -281,7 +281,7 @@ Write each SPEC's test in sections, marked with comments in the test's own langu
 # When — the one action its When names
 # Then — an assertion for each of its Then lines
 # Cleanup — putting back anything the test changes outside its own sandbox: an exported variable, a file outside its own folder, global config or git state (when it changes any)
-Each assertion tests its SPEC's Given, When and Thens, and nothing more: a check of anything else is not that SPEC's. A test you touch that is not laid out this way — one you update, or one you add an assertion to — rewrite it into these sections, keeping everything it checks.
+Each assertion tests its SPEC's Given, When and Thens, and nothing more: the case where its condition is false and the values at its boundaries are part of it; a check of anything else is not that SPEC's. A test you touch that is not laid out this way — one you update, or one you add an assertion to — rewrite it into these sections, keeping everything it checks.
 
 A test that needs data another part of the code writes — a file, a record, a field, a message — makes it with that code, never by hand: hand-made data holds whatever its author assumed. Find how the existing tests and test helpers already make it, and do the same. A test never reads the real checkout, and never runs a lint over it: it runs a lint only on fixtures of its own; npm run lint runs each lint over the tree.
 

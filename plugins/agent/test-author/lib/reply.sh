@@ -293,7 +293,8 @@ A line in a helper that a tagged assertion calls traces to that assertion's SPEC
 A test aimed at the right thing but narrower than the part — fewer of its
 cases, a weaker check — does not do that part: it does not correspond, and the
 finding says what it leaves out. One that checks more than its SPEC's parts
-does not correspond either, and the finding says what it checks beyond them.
+does not correspond either, and the finding says what it checks beyond them;
+the case where its condition is false and the values at its boundaries are part of it.
 
 Answer each test record, by its id, one block each, a blank line after each:
 <its id>: holds — <why it holds>

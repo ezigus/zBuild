@@ -109,7 +109,7 @@ _acceptance_strip_comment_v() {
 # EVERY assertion tagged with the SPEC, in full, with its enclosing stanza.
 #
 # Distinct from acceptance_find_assertion_label above, which is the OPERATOR
-# readout: first match, trimmed to 100 chars. Judging correspondence from that
+# readout: each label, trimmed to 100 chars. Judging correspondence from that
 # fragment is garbage-in — the repo's dominant shape is
 # `if <predicate>; then assert_pass "[SPEC-n] …"`, where all the meaning lives
 # in the predicate. Stripping it leaves a bare label that reads as a vacuous
