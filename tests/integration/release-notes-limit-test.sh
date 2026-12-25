@@ -37,16 +37,19 @@ printf '[]\n' > "$MOCK_PR_LIST_JSON"
 
 # shellcheck disable=SC2016  # the fake's body is its own script, expanded when it runs
 mock_binary "gh" '
-jq_filter="" notes=""
+jq_filter="" notes="" limit=30
 for ((i=1; i<=$#; i++)); do
     j=$((i+1))
     [[ "${!i}" == "--jq" ]] && jq_filter="${!j}"
+    [[ "${!i}" == "--limit" ]] && limit="${!j}"
     [[ "${!i}" == "--notes-file" ]] && notes="${!j}"
 done
 case "${1:-} ${2:-}" in
     "repo view")  echo "ezigus/zBuild" ;;
-    "issue list") if [[ -n "$jq_filter" ]]; then jq -r "$jq_filter" < "$MOCK_ISSUE_LIST_JSON"; else cat "$MOCK_ISSUE_LIST_JSON"; fi ;;
-    "pr list")    if [[ -n "$jq_filter" ]]; then jq -r "$jq_filter" < "$MOCK_PR_LIST_JSON"; else cat "$MOCK_PR_LIST_JSON"; fi ;;
+    "issue list"|"pr list")
+        # GitHub returns at most --limit rows (30 when not given).
+        [[ "$1" == "issue" ]] && list="$MOCK_ISSUE_LIST_JSON" || list="$MOCK_PR_LIST_JSON"
+        jq ".[:$limit]" "$list" | jq -r "${jq_filter:-.}" ;;  # sigpipe-ok: jq reads all its input
     "release view") exit 1 ;;
     "release create")
         if (( $(wc -c < "$notes") > 125000 )); then
@@ -70,8 +73,10 @@ _publish() {
 }
 
 # ── DSNOTE-1 ──
-# Given: 1500 closed issues with long titles, far more than GitHub takes as notes
-jq -n '[range(1; 1501) | {number: (1000 + .), title: ("a closed issue whose title is long enough to fill the notes, number " + tostring), labels: [{name: "bug"}], closedAt: "2026-07-05T10:00:00Z"}]' > "$MOCK_ISSUE_LIST_JSON"
+# Given: 500 closed issues and 500 merged PRs with long titles, as many as the
+# notes list, and more than GitHub takes as notes
+jq -n '[range(1; 501) | {number: (1000 + .), title: ("a closed issue whose title is long enough to fill the notes, number " + tostring), labels: [{name: "bug"}], closedAt: "2026-07-05T10:00:00Z"}]' > "$MOCK_ISSUE_LIST_JSON"
+jq -n '[range(1; 501) | {number: (3000 + .), title: ("a merged pull request whose title is long enough to fill the notes, number " + tostring), labels: [], mergedAt: "2026-07-05T10:00:00Z"}]' > "$MOCK_PR_LIST_JSON"
 # When
 _publish >/dev/null; rc=$?
 # Then
@@ -89,6 +94,7 @@ assert_contains "[DSNOTE-1] the release's body keeps the version's heading" "$(c
 # ── DSNOTE-2 ──
 # Given: a week with a few closed issues
 jq -n '[range(1; 4) | {number: (100 + .), title: ("a short issue " + tostring), labels: [{name: "bug"}], closedAt: "2026-07-05T10:00:00Z"}]' > "$MOCK_ISSUE_LIST_JSON"
+printf '[]\n' > "$MOCK_PR_LIST_JSON"
 # When
 _publish >/dev/null; rc=$?
 # Then
@@ -101,7 +107,8 @@ assert_eq "[DSNOTE-2] notes that fit get no pointer to CHANGELOG.md" "0" "$(grep
 # ── DSNOTE-3 ──
 # Given: titles of two-byte letters, so the notes are under the limit in letters
 # but over it in bytes, under a UTF-8 locale as on GitHub's runners
-jq -n '[range(1; 901) | {number: (5000 + .), title: ("é" * 60 + " " + tostring), labels: [{name: "bug"}], closedAt: "2026-07-05T10:00:00Z"}]' > "$MOCK_ISSUE_LIST_JSON"
+jq -n '[range(1; 501) | {number: (5000 + .), title: ("é" * 58 + " " + tostring), labels: [{name: "bug"}], closedAt: "2026-07-05T10:00:00Z"}]' > "$MOCK_ISSUE_LIST_JSON"
+jq -n '[range(1; 501) | {number: (7000 + .), title: ("é" * 58 + " " + tostring), labels: [], mergedAt: "2026-07-05T10:00:00Z"}]' > "$MOCK_PR_LIST_JSON"
 locales="$(locale -a 2>/dev/null || true)"
 utf8="$(grep -im1 -E '^(c|en_us)\.utf-?8$' <<<"$locales" || true)"
 # When
