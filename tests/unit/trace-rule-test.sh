@@ -174,6 +174,8 @@ assert_contains "[T3] a fixed answer to a finding quotes a line it added" "$(_fl
     "<its id>: fixed — <what you changed> quote: <file> | <a line you added for it>"
 assert_contains "[T3] ...every change traces to a design step, in the rule" "$_bp" \
     "Everything here must trace to a design step."
+assert_contains "[#2855/OK3] ...a test that asks for more than it was given is a change to the test" "$_bp" \
+    "such a test asks for more than it was given: the test must change (fix: test)"
 assert_eq "[T3] ...no fixed answer names a file into the change" "0" "$(grep -c 'no fixed answer names' <<< "$_bp")"
 
 # ── T4 ───────────────────────────────────────────────────────────────────────

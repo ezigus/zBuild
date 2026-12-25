@@ -90,6 +90,8 @@ sed -i.bak "s#design-prompt.txt#design-prompt-retry.txt#g" "$TEST_TEMP_DIR/bin/c
       ZBUILD_RUN_ID=jr-run
   _design_stage_run_inner "$ST/scope-manifest.md" "$AD" ) >/dev/null 2>&1
 _dpr="$(_flat "$(cat "$_DP" 2>/dev/null)")"
+# #2855 (ADR-068 §4): a stage's rule holds no claim about another kind.
+assert_eq "[#2855/OK2] design's prompt on a later try claims nothing about when tests can change" "no" "$([[ "$_dpr" == *"cannot be changed later"* ]] && echo yes || echo no)"
 
 # Every rule the check judges a SPEC line by, whole and word for word as the
 # check has always said it: the four #1608's writer was not told, the three
