@@ -77,7 +77,7 @@ The stage file, `config/stages/<stage>.yaml`, holds what the stage is: `id`, `id
 
 ### Records
 
-A stage writes what it found as records, through the record library: new records of the kinds it creates, changes to its own, its status on each record it sees that changed — it holds, or a finding — and its answers to findings meant for it. The kinds are defined in `config/records/` (ADR-077); findings in ADR-068.
+A stage writes what it found as records, through the record library: new records of the kinds it creates, changes to its own, its status on each record it sees that changed — it holds, or a finding — and its answers to findings meant for it. Each kind is defined by a rules file beside the stage file of the stage that makes it, which names it; `finding` is the engine's, in `config/records/` (ADR-077); findings in ADR-068.
 
 ### The prompt contract (ADR-067 §2)
 

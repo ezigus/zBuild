@@ -2,8 +2,11 @@
 # scripts/lib/record-rules.sh — where each record kind's rules are (ADR-077 §2):
 # the engine's one kind, finding, in config/records; every other kind beside the
 # stage file of the stage that makes it, which names the file, relative to
-# itself (records: kinds: <kind>: rules: <stage>/<kind>.json). Each file is
-# named for its kind. Read by the shell, with no process.
+# itself (records: kinds: <kind>: rules: <stage>/<kind>.json), in its own
+# folder. Each file is named for its kind. Read by the shell, with no process.
+# Where they are read from, first match: a folder a test hands
+# (ZBUILD_RECORD_RULES); a snapshot of the libraries' own records/ beside this
+# file (ADR-057 §1); else config/records and the stages root's stage files.
 #
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
@@ -12,15 +15,9 @@ _ZB_RECORD_RULES_LOADED=1
 _ZB_RR_LIB="${BASH_SOURCE[0]%/*}"
 [[ "$_ZB_RR_LIB" == /* ]] || _ZB_RR_LIB="$PWD/$_ZB_RR_LIB"
 
-# zb_record_rules_files_v <array-var> [<stages dir> <records dir>] — each
-# kind's rules file, one a kind, the engine's first. Given no folders: a folder
-# a test hands (ZBUILD_RECORD_RULES) holds every kind's; a snapshot of the
-# libraries (ADR-057 §1) keeps them in records/ beside this file; else
-# finding from config/records and each kind a stage file of the stages root
-# names. A path outside the stage file's folder, or not a file, is left out:
-# the stage-file check names it (zb_manifest_records_check).
+# A ref the stage-file check refuses is skipped here (zb_manifest_records_check).
 zb_record_rules_files_v() {
-    local -n _zrf="$1"; local _sd="${2:-}" _rd="${3:-}" _f _m _k _p; local -A _seen=() _dv=()
+    local -n _zrf="$1"; local _sd="${2:-}" _rd="${3:-}" _f _m _k _p _id _cr; local -A _seen=() _dv=()
     _zrf=()
     if [[ -z "$_rd" ]]; then
         if [[ -n "${ZBUILD_RECORD_RULES:-}" ]]; then _rd="$ZBUILD_RECORD_RULES"; _sd=""
@@ -40,10 +37,13 @@ zb_record_rules_files_v() {
     for _m in "$_sd"/*.yaml; do
         [[ -f "$_m" ]] || continue
         _dv=(); zb_manifest_records_decl_v _dv "$_m" || continue
+        _id="${_m##*/}"; _id="${_id%.yaml}"; _cr=""; zb_manifest_records_v _cr "$_m" creates
         for _k in "${!_dv[@]}"; do
             [[ "$_k" =~ ^kind\.([a-z-]+)\.rules$ ]] || continue
             _p="${_dv[$_k]}"; _k="${BASH_REMATCH[1]}"
-            [[ -z "${_seen[$_k]:-}" && "$_p" != /* && "/$_p/" != *"/../"* && "${_p##*/}" == "$_k.json" && -f "$_sd/$_p" ]] || continue
+            # Only the stage that creates the kind defines it, in its own folder.
+            [[ -z "${_seen[$_k]:-}" && " $_cr " == *" $_k "* && "$_p" == "$_id/"* && "/$_p/" != *"/../"* \
+                && "${_p##*/}" == "$_k.json" && -f "$_sd/$_p" ]] || continue
             _seen[$_k]=1; _zrf+=("$_sd/$_p")
         done
     done

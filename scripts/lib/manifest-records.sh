@@ -109,7 +109,7 @@ zb_manifest_readers_v() {
 # there is one.
 zb_manifest_records_check() {
     local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _otype _oprim _sid _stop _kf _words _fields _t _f; local -a _fs=()
-    local -A _dv=() _kfs=() _eng=()
+    local -A _dv=() _kfs=() _eng=() _namer=()
     # A stage's records are in its stage file (ADR-054 §1); a plugin no stage
     # runs keeps its own in its manifest.
     declare -F zb_manifest_code_dir_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stages-root.sh"
@@ -196,13 +196,22 @@ zb_manifest_records_check() {
             [[ " $_se " == *" $_w "* ]] || { printf '%s: records: states_itself %s is not a kind it sees\n' "$_rel" "$_w"; _bad=1; }
         done
         _dv=(); zb_manifest_records_decl_v _dv "$_m"
-        # A kind it creates but the engine's is defined beside its stage file.
-        local _rp
+        # A kind it creates but the engine's is defined in its own folder,
+        # beside its stage file; only its maker names its rules.
+        local _rp _stem="${_m##*/}"; _stem="${_stem%.yaml}"
+        for _k in "${!_dv[@]}"; do
+            [[ "$_k" =~ ^kind\.([a-z-]+)\.rules$ ]] || continue
+            _w="${BASH_REMATCH[1]}"
+            [[ " $_cr " == *" $_w "* ]] || { printf '%s: records: rules for %s, which it does not create\n' "$_rel" "$_w"; _bad=1; continue; }
+            if [[ -n "${_namer[$_w]:-}" ]]; then
+                printf "%s: records: %s's rules are named by %s and %s: a kind has one maker\n" "$_rel" "$_w" "${_namer[$_w]}" "${_m##*/}"; _bad=1
+            else _namer[$_w]="${_m##*/}"; fi
+        done
         for _w in $_cr; do
             [[ -n "${_eng[$_w]:-}" ]] && continue
             _rp="${_dv[kind.$_w.rules]:-}"
             if [[ -z "$_rp" ]]; then printf '%s: records: %s has no rules file (kinds: %s: rules:)\n' "$_rel" "$_w" "$_w"; _bad=1
-            elif [[ "$_rp" == /* || "/$_rp/" == *"/../"* ]]; then printf "%s: records: %s's rules %s are outside the stage file's folder\n" "$_rel" "$_w" "$_rp"; _bad=1
+            elif [[ "$_rp" != "$_stem/"* || "/$_rp/" == *"/../"* ]]; then printf "%s: records: %s's rules %s are outside the stage's own folder (%s/)\n" "$_rel" "$_w" "$_rp" "$_stem"; _bad=1
             elif [[ ! -f "${_m%/*}/$_rp" ]]; then printf "%s: records: %s's rules %s are not a file beside the stage file\n" "$_rel" "$_w" "$_rp"; _bad=1
             elif [[ "${_rp##*/}" != "$_w.json" ]]; then printf "%s: records: %s's rules %s are not named %s.json\n" "$_rel" "$_w" "$_rp" "$_w"; _bad=1
             elif ! jq -e 'type == "object"' "${_m%/*}/$_rp" >/dev/null 2>&1; then printf "%s: records: %s's rules %s are not JSON\n" "$_rel" "$_w" "$_rp"; _bad=1

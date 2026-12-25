@@ -6,10 +6,10 @@
 # records in its own file — its one output file, after its verdict (#2754):
 # {output: 1, outcome, reason, data, by, next, records, answers} — which no
 # other stage writes; it answers other stages' records in it. A kind's states,
-# moves, answer words and fields come from config/records/<kind>.json, which
-# name no stage: a record's raiser makes every move and sets every field, and
-# any other stage answers. `next` holds each code's next number, so an id is
-# never given twice. Every write is checked, written to <file>.tmp and moved: a
+# moves, answer words and fields come from its rules file (record-rules.sh
+# lists them), which names no stage: a record's raiser makes every move and
+# sets every field, and any other stage answers. `next` holds each code's next
+# number, so an id is never given twice. Every write is checked, written to <file>.tmp and moved: a
 # refused change leaves the file as it was. History entries and answers carry
 # the run (ZBUILD_RUN_ID) and the try (ZBUILD_STAGE_TRY); no clock.
 #

@@ -15,7 +15,7 @@ A stage's records live in its one output file, `<stage>-output.json` (type `stag
 
 ### §2 — Six kinds, one file each
 
-The kinds are issue-text, requirement, design-part, test, change and finding. Each is defined by one file, named for the kind, that names no stage: its first state, its states, which are closed, which are gone (never to come back), the moves between states, the words another stage may answer with, and its fields with their JSON types. `finding`, which every stage raises, is the engine's: its file is in `config/records/`. Every other kind's file sits beside the stage file of the stage that makes it, and that stage file names it (`records: kinds: <kind>: rules: <stage>/<kind>.json`); the engine learns a kind from nowhere else. Adding a kind is adding its file and naming it in its stage file.
+The kinds are issue-text, requirement, design-part, test, change and finding. Each is defined by one file, named for the kind, that names no stage: its first state, its states, which are closed, which are gone (never to come back), the moves between states, the words another stage may answer with, and its fields with their JSON types. `finding`, which every stage raises, is the engine's: its file is in `config/records/`. Every other kind's file sits in the folder of the stage that makes it, beside its stage file, and only that stage file names it (`records: kinds: <kind>: rules: <stage>/<kind>.json`); the engine learns a kind from nowhere else. Adding a kind is adding its file and naming it in its stage file.
 
 ### §3 — Types
 
@@ -51,7 +51,7 @@ A record is done when every stage in the run that sees its kind has stated its s
 ### §8 — How the engine holds records to the rules
 
 - One library writes records, `scripts/lib/record-file.sh`. Every write is checked against the kind file and the writing stage's stage file, and refused with nothing written if it breaks them. Every write is one jq and one move.
-- A lint checks the kind files, and every stage file's `records:` against them: each kind a stage file creates, but `finding`, names its rules file, beside the stage file, named for the kind, and JSON.
+- A lint checks the kind files, and every stage file's `records:` against them: each kind a stage file creates, but `finding`, names its rules file, in the stage's own folder, named for the kind, and JSON; a stage file names rules only for a kind it creates, and no two name the same kind.
 - After every try the engine checks the stage's output file. One that fails is replaced by its saved copy and the try is `unusable`.
 - A records file is never started again: one that cannot be used is put back from its saved copy, so no id is given twice.
 - A stage's records file takes no lock: only its own stage writes it.
