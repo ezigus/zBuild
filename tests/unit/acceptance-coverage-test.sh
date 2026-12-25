@@ -135,6 +135,20 @@ set -e
 assert_eq "[SPEC-2] C13: every file's match returned, one a line (#2856)" \
     $'# [SPEC-1] first file match\n# [SPEC-1] second file match' "$c13_label"
 
+# ── C14 (#2856): every tagged assertion, whatever form its check takes, once ──
+cat > "$ROOT/tests/forms-test.sh" <<'FORMS'
+assert_eq "[SPEC-1] lint excludes legacy" "0" "$rc"
+grep -qF 'if: failure()' "$wf" \
+    && assert_pass "[SPEC-1] the workflow has the alert step" \
+    || assert_fail "[SPEC-1] the workflow has the alert step" "missing"
+if [[ -f "$out" ]]; then assert_pass "[SPEC-1] the alert file is written"; else assert_fail "[SPEC-1] the alert file is written" "none"; fi
+FORMS
+c14_label="$(acceptance_find_assertion_label "$ROOT" "SPEC-1" "tests/forms-test.sh")"
+assert_contains "[#2856/AS2] C14: a check that starts its line is shown" "$c14_label" "lint excludes legacy"
+assert_contains "[#2856/AS2] C14: ...one whose assertion is on a continued line" "$c14_label" "the workflow has the alert step"
+assert_contains "[#2856/AS2] C14: ...one inside a one-line if" "$c14_label" "the alert file is written"
+assert_eq "[#2856/AS2] C14: ...each check once, one a line" "3" "$(grep -c . <<< "$c14_label")"
+
 # ── C14: [SPEC-2] an asserting line BEATS an earlier fixture line ──────────────
 # The defect this pass ordering exists for. A tests-of-the-gate file carries the
 # tag as fixture text (a sandbox repo body it writes out) BEFORE any real
