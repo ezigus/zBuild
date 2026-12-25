@@ -177,13 +177,13 @@ def fieldval($kn; $key; $val):
         | if $op.op == "new" then
             if $fkey == "kind" then .ops[.cur].kindline = {kind: ($fc.val | ws), line: $k} | .last = {at: "word", key: "kind"}
             else .ops[.cur].rawf += [{key: $fkey, val: $fc.val, line: $k}] | .last = {at: "rawf", j: (.ops[.cur].rawf | length - 1)} end
-          # Under a not-mine, fix: names the one run kind that must change (it re-points
+          # Under a not-mine, fix: names the run kinds that must change (it re-points
           # the finding); an answer to its own check'"'"'s finding goes to that check alone.
           elif $op.op == "answer" and $fkey == "fix" and $mine[$op.id] != null then
             .probs += ["line \($k): \($op.id) is your own check'"'"'s finding: your answer goes to your check alone, with no fix: line"] | .last = null
           elif $op.op == "answer" and $fkey == "fix" then
             ($fc.val | ws) as $fx
-            | if (fixkinds | index($fx)) == null then .probs += ["line \($k): an answer'"'"'s fix is one of the run'"'"'s kinds: \(fixkinds | sort | join(", "))"] | .last = null
+            | if $fx == "" or any($fx | splits(" +"); . as $w | fixkinds | index($w) | not) then .probs += ["line \($k): an answer'"'"'s fix is one of the run'"'"'s kinds: \(fixkinds | sort | join(", "))"] | .last = null
               else .ops[.cur].note.fix = $fx | .last = null end
           # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it.
           elif (notekeys | index($fkey)) != null and ($op.op == "answer" or $rules[$mine[$op.id].kind].fields[$fkey] == null

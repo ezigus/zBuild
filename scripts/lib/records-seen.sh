@@ -188,7 +188,7 @@ zb_run_fix_kinds_v() {
     if [[ -n "${2:-}" ]]; then
         local -n _zfl="$2"; local _l="${_zfk// /, }"
         [[ "$_l" == *", "* ]] && _l="${_l%, *} or ${_l##*, }"
-        _zfl="fix: <the kind that must change: $_l>"
+        _zfl="fix: <the kind that must change: $_l; if you cannot tell which, each it could be, and say so>"
     fi
     [[ -n "${3:-}" ]] || return 0
     local -n _zfd="$3"; local _m; local -A _dv=(); _zfd=""

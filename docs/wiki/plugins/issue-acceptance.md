@@ -31,7 +31,7 @@ flow:
 - A finding with `type: unasked`: a part of the change that no requirement asks for, to be taken out of the change.
 - A finding with `type: question`: issue wording that could be read two ways. It never counts as a verdict, and the requirement still gets a `holds` or a finding.
 
-Unmet and broken-limit findings carry `about:` (the requirement's id), `fix:` (one of the run's kinds, as its prompt lists them; the code must change if absent) and `quote:` (`<file> | <line>`, copied as it is and checked against the file).
+Unmet and broken-limit findings carry `about:` (the requirement's id), `fix:` (one or more of the run's kinds, as its prompt lists them; the code must change if absent) and `quote:` (`<file> | <line>`, copied as it is and checked against the file).
 
 **Outcome.** The stage fails when any requirement or limit is not met, or a part of the change is unasked. A question alone is not a failure. Every exit path writes a contract-3 result.
 

@@ -393,7 +393,7 @@ for _sk in "design:design-part" "build:change" "test-author:test"; do
 done
 assert_eq "[E11] every stage that answers findings shows the answer lines in the one wording" "" "$_bad11"
 _k11=""; zb_record_answer_form_v _k11 design-part 2>/dev/null
-assert_contains "[E11] ...its fix: line names the kinds a finding may name, the same for every stage (ADR-068 §4)" "$_k11" "fix: <the kind that must change: change, design-part, issue-text, requirement or test>"
+assert_contains "[E11] ...its fix: line names the kinds a finding may name, the same for every stage (ADR-068 §4)" "$_k11" "fix: <the kind that must change: change, design-part, issue-text, requirement or test; if you cannot tell which, each it could be, and say so>"
 
 # ─── E12: its own check's findings ─────────────────────────────────────────
 _bad12=""

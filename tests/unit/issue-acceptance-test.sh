@@ -148,7 +148,7 @@ if grep -q 'FAULT' "$PLUGIN_DIR/plugin.sh"; then
 else
     assert_pass "[SPEC-3] the prompt no longer asks for a fault"
 fi
-assert_contains "[SPEC-3] ...it asks which kinds must change" "$(cat "$_IA_PROMPT.1")" "fix names the one kind that must change"
+assert_contains "[SPEC-3] ...it asks which kinds must change" "$(cat "$_IA_PROMPT.1")" "fix names the kind that must change"
 
 print_test_section "SPEC-4: every requirement met → pass"
 _setup s4; _IA_ANSWER="$HOLDS"; _run
