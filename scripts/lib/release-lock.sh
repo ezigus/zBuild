@@ -30,6 +30,7 @@ release_lock_take() {
 
 release_lock_delete() {
     _rl_skipped && return 0
-    "${ZBUILD_GH_CMD:-gh}" api -X DELETE "${_RL_REFS}/${_RL_REF}" >/dev/null \
-        || warn "release: could not delete the release lock; delete it with: ${_RL_CLEAR}"
+    "${ZBUILD_GH_CMD:-gh}" api -X DELETE "${_RL_REFS}/${_RL_REF}" >/dev/null && return 0
+    error "release: could not delete the release lock; delete it with: ${_RL_CLEAR}"
+    return 1
 }

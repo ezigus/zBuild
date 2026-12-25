@@ -13,17 +13,7 @@
 #     tag the merged commit, PUSH the tag to origin BEFORE `gh release create`
 #     (fixes "tag exists locally but not pushed"), publish the Release, push wiki.
 #
-# Flags:
-#   --patch              Cadence: patch release (default). Bumps D (issues-since count).
-#   --minor              Cadence: minor release. Bumps B component, resets C to 0.
-#   --major              Cadence: major release. Bumps A component, resets B.C to 0.
-#                        Exactly one cadence flag allowed; combining two exits rc=2.
-#   --dry-run            Print the planned version/tag/notes/version-stamp; mutate NOTHING.
-#   --force              Bypass release gates (for testing / manual cuts).
-#   --milestone <m>      Scope notes to a GitHub milestone (else closed-since-tag).
-#   --skip-if-no-issues  Exit 0 with a skip notice when no issue has closed and nothing
-#                        has merged since the last release tag.
-#   -h, --help           Usage.
+# Flags: see release_usage below.
 #
 # NOTE: tarball build, git tag, and GitHub publish run INLINE here (REL-C #875 /
 # REL-D #877 seams: ZBUILD_GIT_TAG_CMD, ZBUILD_GH_RELEASE_CMD, signing files).
@@ -79,6 +69,7 @@ Flags:
   --minor                Cadence: minor release. Bumps B component, resets C to 0.
   --major                Cadence: major release. Bumps A component, resets B.C to 0.
   --force                Bypass release gates (testing / manual cuts).
+  --merged               With --force: publish the version VERSION names, as its Release PR merged it.
   --ship                 Full one-shot: prepare → push → PR → checks-wait → confirm → merge → publish.
                          Always gated (incompatible with --force). Requires gh auth + clean tree
                          on main. ZBUILD_SHIP_CHECKS_TIMEOUT controls the checks-wait bound (default 1800s).
@@ -96,10 +87,7 @@ example — swap in a versioning-backend plugin to version this repo any way you
 EOF
 }
 
-# _release_on_merge_hook <tag> — forward stub for REL-D's on-merge automation
-# (#877/#1357). Tarball build, git tag, and publish now run inline in main();
-# this remains a clean hook point for post-release steps (announce, close
-# milestone, bump next cadence) that a future PR-merge workflow will wire in.
+# A hook point for post-release steps (REL-D #877/#1357).
 _release_on_merge_hook() {
     local tag="$1"
     # TODO(REL-D #877/#1357): post-release automation for ${tag}.
@@ -107,11 +95,12 @@ _release_on_merge_hook() {
 }
 
 main() {
-    local dry_run=false force=false ship=false yes=false cadence="" milestone="" skip_if_no_issues=false
+    local dry_run=false force=false ship=false yes=false cadence="" milestone="" skip_if_no_issues=false as_merged=false
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --dry-run)  dry_run=true; shift ;;
             --force)    force=true; shift ;;
+            --merged)   as_merged=true; shift ;;
             --ship)     ship=true; shift ;;
             --yes)      yes=true; shift ;;
             --skip-if-no-issues) skip_if_no_issues=true; shift ;;
@@ -192,11 +181,15 @@ _release_run() {
     fi
 
     # ── Next version via the pluggable backend; D goes in by its env seam. ─────
+    # A merged Release PR is published under the version it names, never a recount.
     local version
-    version="$(ZBUILD_VERSION_ISSUES_SINCE="$issues_since" resolve_repo_version)" || {
-        error "release: could not resolve version via versioning backend"
-        exit 1
-    }
+    if $as_merged; then
+        version="$(<"${ZBUILD_RELEASE_VERSION_FILE:-$REPO_ROOT/VERSION}")" && $force && [[ "$version" =~ ^[0-9]+(\.[0-9]+){3}$ ]] \
+            || { error "release: --merged needs --force and a VERSION file naming A.B.C.D"; exit 1; }
+    else
+        version="$(ZBUILD_VERSION_ISSUES_SINCE="$issues_since" resolve_repo_version)" \
+            || { error "release: could not resolve version via versioning backend"; exit 1; }
+    fi
     local tag="v${version}"
 
     # ── Major release preflight: milestone must exist and be fully closed. ────

@@ -288,16 +288,17 @@ assert_eq "[#1602/DSTIMO-1] the limit is the release's own, inside the job's six
     "$(sim_get '.job_limit_hit // false')"
 assert_eq "[#1602/DSTIMO-1] nothing is published" "0 0" "$(sim_gh_count release create) $(sim_new_tags)"
 
+# ── DSFAIL-1 ──
 # Given: a PR whose required check fails, so it never merges
 sim_new
 sim_set '.check_runs=[{"name": "smoke-check", "bucket": "fail", "state": "FAILURE"}]'
 # When
 sim_run dispatch auto_merge=true
 # Then
-assert_eq "[#1602] a failed required check fails the run" "failure" "$(sim_conclusion)"
-sim_check "[#1602] the run does not wait out its limit for a check that failed" test "$(sim_get '.clock')" -lt 1800
-sim_check "[#1602] the error names the failed check" grep -q 'smoke-check' <<<"$(sim_refusal)"
-assert_eq "[#1602] nothing is published after a failed check" "0 0" "$(sim_gh_count release create) $(sim_new_tags)"
+assert_eq "[#1602/DSFAIL-1] a failed required check fails the run" "failure" "$(sim_conclusion)"
+sim_check "[#1602/DSFAIL-1] the run does not wait out its limit for a check that failed" test "$(sim_get '.clock')" -lt 1800
+sim_check "[#1602/DSFAIL-1] the error names the failed check" grep -q 'smoke-check' <<<"$(sim_refusal)"
+assert_eq "[#1602/DSFAIL-1] nothing is published after a failed check" "0 0" "$(sim_gh_count release create) $(sim_new_tags)"
 
 # ── DSREQ-1 ──
 # Given

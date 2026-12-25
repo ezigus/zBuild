@@ -9,7 +9,7 @@
 673|core/pipeline/verdict.sh
 1358|core/router/route.sh
 557|scripts/lib/artifact-render.sh
-783|scripts/release.sh
+776|scripts/release.sh
 601|scripts/run-mutation.sh
 706|tests/integration/core-pipeline-runner-test.sh
 580|tests/integration/core-plugin-registry-test.sh

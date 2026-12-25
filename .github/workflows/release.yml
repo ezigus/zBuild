@@ -19,7 +19,7 @@ on:
         default: false
         type: boolean
       skip_if_no_issues:
-        description: "Skip (open no PR) when no issues have closed since the last release — used by the weekly cron"
+        description: "Skip (open no PR) when nothing merged and no issue closed since the last release — used by the weekly cron"
         required: false
         default: false
         type: boolean
@@ -50,7 +50,7 @@ on:
         default: false
         type: boolean
       skip_if_no_issues:
-        description: "Skip (open no PR) when no issues have closed since the last release — used by the weekly cron"
+        description: "Skip (open no PR) when nothing merged and no issue closed since the last release — used by the weekly cron"
         required: false
         default: false
         type: boolean
@@ -132,20 +132,21 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ours='[.[] | select(.headRefName | startswith("release/auto-"))]'
-          open="$(gh pr list --base main --state open --limit 500 --json number,headRefName \
+          # A fork's PR may name its branch release/auto-* too: only this repository's count.
+          ours='[.[] | select((.isCrossRepository | not) and (.headRefName | startswith("release/auto-")))]'
+          open="$(gh pr list --base main --state open --limit 500 --json number,headRefName,isCrossRepository \
             --jq "$ours | .[0].number // empty")"
           if [[ -n "$open" ]]; then
             echo "::error::Release PR #$open is still open. Merge or close it, then run the release again."
             exit 1
           fi
-          last="$(gh pr list --base main --state merged --limit 500 --json number,headRefName,mergedAt \
+          last="$(gh pr list --base main --state merged --limit 500 --json number,headRefName,isCrossRepository,mergedAt \
             --jq "$ours | sort_by(.mergedAt) | last // empty | \"\(.number) \(.mergedAt)\"")"
           [[ -n "$last" ]] || exit 0
           published="$(MERGED_AT="${last#* }" gh release list --limit 100 --json publishedAt \
             --jq '[.[] | select(.publishedAt >= $ENV.MERGED_AT)] | length')"
           if [[ "$published" == "0" ]]; then
-            echo "::error::Release PR #${last%% *} is merged but no release was published since. Publish it by hand (scripts/release.sh on main, with --force)."
+            echo "::error::Release PR #${last%% *} is merged but no release was published since. Publish it by hand (on main: scripts/release.sh with --force --merged)."
             exit 1
           fi
 
@@ -315,7 +316,6 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ZBUILD_WIKI_REMOTE: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.wiki.git
           PR_URL: ${{ steps.push_pr.outputs.pr_url }}
-          CADENCE: ${{ inputs.cadence }}
         run: |
           # Poll until merged: 240 × 60 s = 4 h, which leaves time to publish
           # inside GitHub's six-hour job limit.
@@ -326,6 +326,12 @@ jobs:
             if [[ "$state" == "CLOSED" ]]; then
               echo "::error::The Release PR was closed without merging"; exit 1
             fi
+            # A failed required check means the PR will not merge: stop waiting.
+            failed="$(gh pr checks "$PR_URL" --required --json name,bucket \
+              --jq '[.[] | select(.bucket == "fail") | .name] | join(", ")' || true)"
+            if [[ -n "$failed" ]]; then
+              echo "::error::The Release PR's required check failed: $failed"; exit 1
+            fi
             if (( ++n > 240 )); then
               echo "::error::Timed out waiting for PR to merge after 4 hours"; exit 1
             fi
@@ -334,7 +340,7 @@ jobs:
           git fetch origin main
           git checkout main
           git pull --ff-only origin main
-          bash scripts/release.sh --force "--${CADENCE}"
+          bash scripts/release.sh --force --merged
           bash scripts/zbuild docs publish --wiki-only --version "v$(cat VERSION 2>/dev/null || echo 0.0.0)"
 
       - name: Give back the release lock
@@ -406,7 +412,7 @@ jobs:
           ZBUILD_WIKI_REMOTE: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.wiki.git
         # Intentional post-merge --force: the PR already passed gates + review;
         # the security control is the trigger restriction above, not the flag.
-        run: bash scripts/release.sh --force
+        run: bash scripts/release.sh --force --merged
 
       # DOC-F (#1420): the by-hand-equivalent publish step — push the (already
       # merged, already regenerated) docs/wiki/ to the project .wiki.git repo.
