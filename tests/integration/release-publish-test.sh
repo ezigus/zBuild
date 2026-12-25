@@ -52,8 +52,8 @@ assert_eq "[#1602/DSADOC-1] the run that publishes succeeds" "success" "$(sim_co
 # Given: an issue closes while the Release PR waits to merge
 sim_new
 sim_set '.merge_after=600 | .close_issue_on_merge=true'
-# When
-sim_run dispatch auto_merge=true
+# When: a patch, whose last part counts closed issues, so a recount would differ
+sim_run dispatch auto_merge=true cadence=patch
 # Then
 _named="v$(/usr/bin/git --git-dir "$SIM_DIR/gh/zBuild.git" show main:VERSION 2>/dev/null || echo none)"
 assert_eq "[#1602/DSPBLS-1] what is published is the version the merged Release PR names" "$_named" \
