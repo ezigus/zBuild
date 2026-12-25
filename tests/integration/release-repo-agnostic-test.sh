@@ -101,6 +101,16 @@ _out4="$( cd "$_neutral" && ZBUILD_REPO_ROOT="$FIX" ZBUILD_RELEASE_LAST_TAG="v1.
   bash "$REPO_ROOT/scripts/release.sh" --dry-run --force --merged 2>&1 || true )"
 # Then
 assert_contains "[#1602/DSPBLS-1] a three-part merged VERSION is published as it is" "$_out4" "planned version: 2.3.4"
+# Given a two-part VERSION, a shape ADR-048 §1 does not allow, it is refused
+printf '2.3\n' > "$FIX/VERSION"
+_out5="$( cd "$_neutral" && ZBUILD_REPO_ROOT="$FIX" ZBUILD_RELEASE_LAST_TAG="v1.0.0" \
+  ZBUILD_RELEASE_SINCE="2026-01-01T00:00:00Z" ZBUILD_VERSION_ISSUES_SINCE="0" ZBUILD_RELEASE_VERSION_FILE="$FIX/VERSION" NO_GITHUB=true \
+  bash "$REPO_ROOT/scripts/release.sh" --dry-run --force --merged 2>&1 || true )"
+if [[ "$_out5" != *"planned version:"* ]]; then
+    assert_pass "[#1602/DSPBLS-1] a two-part merged VERSION is never published"
+else
+    assert_fail "[#1602/DSPBLS-1] a two-part merged VERSION is never published" "$_out5"
+fi
 
 cleanup_test_env
 print_test_results
