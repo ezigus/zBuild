@@ -106,6 +106,7 @@ if [[ "$out" != *"planned version:"* ]]; then
 else
     assert_fail "[#2838/DSCFAIL-1] a failed count plans no version" "$out"
 fi
+assert_contains "[#2838/DSCFAIL-1] and shows GitHub's reason" "$out" "HTTP 502"
 
 cleanup_test_env
 print_test_results
