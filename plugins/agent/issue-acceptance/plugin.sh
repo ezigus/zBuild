@@ -71,6 +71,7 @@ _ia_issue_is_placeholder() {
 _ia_prompt() {
     local _rf="" _trace="" _ans=""; zb_record_form_v _rf
     zb_record_answer_form_v _ans finding
+    local _fk="" _fl="" _fd=""; zb_run_fix_kinds_v _fk _fl _fd
     zb_trace_rule_v _trace "a requirement of the issue" "the issue's text"
     local P="${_IA_PREFIX:-IA}" _none=""
     [[ -n "${_IA_NONE:-}" ]] && _none="No requirement was drawn from the issue, so ISSUE REQUIREMENTS is empty: judge
@@ -96,16 +97,16 @@ capital letters or digits, a letter first, that say what it is about, with no nu
 ${P}CODE: open — <what the change does not do> — ACCEPTED IF: <the requirement or limit, in its own words>
 type: unmet
 about: <the requirement's id>
-fix: <what must change: change, design-part or test>
+${_fl}
 quote: <file> | <the line that shows it>
 
 - unmet — a requirement the change does not meet in full.
 - broken-limit — a LIMIT, something the change must not do, that code the
   change adds or changes does: its QUOTE is that code. Its block is the same,
   with type: broken-limit and the limit's id on its about: line.
-fix names the one kind that must change — change (the code), test (its tests)
-or design-part (the design misses the requirement or gets it wrong); with no
-fix: line, the code must change.
+With no fix: line, the code must change. Otherwise
+fix names the one kind that must change, by what a record of each holds:
+${_fd}
 
 Then answer the reverse question: each part of the change that no requirement
 asks for — not the ISSUE, not ISSUE REQUIREMENTS, not REQUIREMENTS. $_trace

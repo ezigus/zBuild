@@ -14,7 +14,7 @@ records:
   reader: lib/reader.sh
   kinds:
     issue-text:
-      description: "the issue's own words as hydrate read them, split into numbered parts: each version of its title and body"
+      description: "the issue's own words, split into numbered parts: each version of its title and body"
       rules: hydrate/issue-text.json
       words:
         current: "the issue says this now"

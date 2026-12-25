@@ -114,8 +114,8 @@ _fresh; _reset "$(_q)"; _lens
 _p="$(_flat "$_RQ/prompt-1.txt")"
 assert_contains "[LU1] the lens is told the form" "$_p" "type: question quote: <the issue's unclear words, copied as they are>"
 assert_contains "[LU1] ...and to say the reading it judged by" "$_p" "ASSUMED: <the reading you judged by>"
-assert_contains "[LU1] ...that a question is no finding, and that an issue that is wrong is still issue-text" "$_p" \
-    "An issue whose words could mean either of two things is not wrong: it is a question, never issue-text."
+assert_contains "[LU1] ...that a question is no finding: an issue that could mean two things is not wrong" "$_p" \
+    "An issue whose words could mean either of two things is not wrong: it is a question, not a finding about the issue."
 assert_eq "[LU2] the lens passes" "pass" "$(_res .outcome)"
 assert_eq "[LU2] ...on the first answer" "1" "$(_calls)"
 assert_eq "[LU2] the question is open in the lens's records" "$QL" "$(_unc)"

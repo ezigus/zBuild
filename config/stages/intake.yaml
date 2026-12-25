@@ -36,7 +36,7 @@ records:
         wrong: "the stage answering says it is not so, with its evidence"
         not-mine: "the stage answering says another kind must change, naming it"
     requirement:
-      description: "what the issue asks for, in intake's words, each with the part of the issue it came from; a limit is a requirement the change must not break"
+      description: "what the issue asks for, each with the part of the issue it came from; a limit is a requirement the change must not break"
       rules: intake/requirement.json
       words:
         open: "intake holds it as a requirement of the issue"

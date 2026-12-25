@@ -34,7 +34,7 @@ records:
         wrong: "the stage answering says it is not so, with its evidence"
         not-mine: "the stage answering says another kind must change, naming it"
     change:
-      description: "the work build did for one design step: the step and the files it changed"
+      description: "the work done for one step of the design: the step and the files changed"
       rules: build/change.json
       words:
         open: "build is working on the step"

@@ -51,7 +51,8 @@ _rl_lens_job_v() {
 # source (#2307).
 _rl_build_lens_prompt() {
     local lens="$1" evidence="$2" context="${3:-}" P="${4:-RL}" shown="${5:-}" job="" rf=""
-    local _rl_ans=""; [[ -n "$shown" ]] && zb_record_answer_form_v _rl_ans finding
+    local _rl_ans="" _fk="" _fl="" _fd=""; [[ -n "$shown" ]] && zb_record_answer_form_v _rl_ans finding
+    zb_run_fix_kinds_v _fk _fl _fd
     _rl_lens_job_v job "$lens" || job=""
     zb_record_form_v rf
     cat <<PROMPT
@@ -103,7 +104,7 @@ severity: <low, medium, high or critical>
 category: <a short category, e.g. logic, injection, coverage>
 introduced: <true if this change introduced or worsened it, or did not do what the issue or design asked of it; false if the code before the change already did this and nothing asked this change to change it>
 trigger: <what makes it happen on a real run>
-fix: <what must change: change (the code), test, design-part, or issue-text when the issue itself is wrong>
+${_fl}
 quote: <file> | <the exact line that shows it, copied from the file as it is now, or a line the change removed>
 - fix: names the one kind that must change; the record it is about is filled
   in from the quote.
@@ -124,11 +125,9 @@ SEVERITY — grade each finding on this one scale:
 - \`medium\`: the change works, but a realistic case gets it wrong, a test does not prove what it claims, or the design leaves a gap that will cause the next bug.
 - \`low\`: style, wording, a small inefficiency, or hardening against an unlikely case.
 
-KINDS — say what must change for each finding:
-- \`change\`: the code must change.
-- \`test\`: a test must be added, changed or moved — which cases a test covers and which file holds it are the tests' to fix, never the design's.
-- \`design-part\`: the design must change: a decision, or a requirement in its acceptance contract.
-- \`issue-text\`: the issue itself is wrong: it contradicts an ADR, or asks for something that cannot be built as written. No stage can fix this.
+KINDS — say what must change for each finding, one of these, by what a record
+of each holds:
+${_fd}
 Behaviour the issue asks for that the change does not do, and that no requirement covers, is \`design-part\`: a requirement, and then its test, come before the code.
 \`change\` is for code that is wrong where a requirement and its test already cover the behaviour, or for how the code is written.
 
@@ -145,7 +144,7 @@ type: question
 quote: <the issue's unclear words, copied as they are>
 The quote is the issue's own words: it is checked against the issue. An issue
 whose words could mean either of two things is not wrong: it is a question,
-never issue-text. A question is no finding: it fails nothing. One of yours the
+not a finding about the issue. A question is no finding: it fails nothing. One of yours the
 issue answers is answered by its id, the issue's words that answer it under it:
 <its id>: open — answered: <how the issue answers it>
 quote: <the issue's words that answer it>

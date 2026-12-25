@@ -96,6 +96,9 @@ name: Standard
 defaults:
   strategy: fanout
 stages:
+  # The stages before build make the kinds build may name on fix: (ADR-068 §4).
+  - id: design
+  - id: test-author
   - id: build
     io:
       destinations: [file]
