@@ -6,13 +6,15 @@
 #     rules sit beside the one stage file that creates it, which names them
 #     (records: kinds: <kind>: rules: <stage>/<kind>.json), and are JSON
 # KS2 the record library reads the kinds from the stage files: a kind a stage
-#     file names is read from the file it names; a file beside it that no
-#     stage file names is not read
+#     file names is read from the file it names, in its own folder; a file
+#     beside it that no stage file names is not read, nor rules named by a stage
+#     file that does not create the kind
 # KS3 the record writer obeys the rules the stage file names, and a change to
 #     that file alone
 # KS4 the stage-file check fails a created kind with no rules, rules outside
-#     the stage file's folder, rules that are missing, rules not named for
-#     their kind, and rules not JSON
+#     the stage's own folder, rules that are missing, rules not named for
+#     their kind, rules not JSON, rules for a kind the stage does not create,
+#     and a kind whose rules two stage files name
 # KS5 the self-grading snapshot holds every kind's rules, and its record
 #     library reads them there
 # KS6 a snapshot below another config/records folder still reads its own records/
@@ -50,7 +52,7 @@ done
 # kind of its own: widget, whose first state is drafted.
 SR="$T/stages"; mkdir -p "$SR"
 cp -R "$REPO_ROOT"/config/stages/. "$SR/"
-mkdir -p "$SR/widget-maker"
+mkdir -p "$SR/widget-maker/v2" "$SR/aa-other"
 cat > "$SR/widget-maker.yaml" <<'YAML'
 id: widget-maker
 runs: hydrate
@@ -61,7 +63,7 @@ records:
   kinds:
     widget:
       description: "a test's kind"
-      rules: widget-maker/widget.json
+      rules: widget-maker/v2/widget.json
       words:
         drafted: "first"
         proposed: "first, later"
@@ -78,13 +80,18 @@ _widget() {
     jq -n --arg i "$1" '{initial: $i, states: [$i, "done"], closed: ["done"], gone: [],
         moves: [{from: [$i], to: "done"}], answers: ["holds"], fields: {type: {type: "string"}}}' > "$2"
 }
-_widget drafted "$SR/widget-maker/widget.json"
+_widget drafted "$SR/widget-maker/v2/widget.json"
+# Decoys: the file a guess at <stage>/<kind>.json would read, one no stage file
+# names, and one a stage that does not create widgets names (it sorts first).
+_widget decoy "$SR/widget-maker/widget.json"
 _widget drafted "$SR/widget-maker/ghost.json"
+_widget decoy "$SR/aa-other/widget.json"
+printf 'id: aa-other\nruns: hydrate\nrecords:\n  kinds:\n    widget:\n      rules: aa-other/widget.json\n' > "$SR/aa-other.yaml"
 
 # ── KS2 ──────────────────────────────────────────────────────────────────────
 _args="$(cd "$T" && env -u ZBUILD_RECORD_RULES ZBUILD_STAGES_ROOT="$SR" bash -c 'source "$1/scripts/lib/record-jq.sh"
     for ((i = 0; i < ${#ZB_REC_RULES_ARGS[@]}; i += 3)); do printf "%s=%s\n" "${ZB_REC_RULES_ARGS[i+1]#zbr_}" "${ZB_REC_RULES_ARGS[i+2]}"; done' _ "$REPO_ROOT" | sort)"
-assert_contains "[#2852/KS2] a kind a stage file names is read from the file it names" "$_args" "widget=$SR/widget-maker/widget.json"
+assert_contains "[#2852/KS2] a kind a stage file names is read from the file it names" "$_args" "widget=$SR/widget-maker/v2/widget.json"
 assert_contains "[#2852/KS2] so is each of the tree's kinds, beside its stage file" "$_args" "design-part=$SR/design/design-part.json"
 assert_contains "[#2852/KS2] and the engine's finding, from config/records" "$_args" "finding=$REPO_ROOT/scripts/lib/../../config/records/finding.json"
 assert_eq "[#2852/KS2] a file beside a stage file that no stage file names is not read" "no" "$([[ "$_args" == *ghost* ]] && echo yes || echo no)"
@@ -95,12 +102,12 @@ _write() {
         zb_rec_new_v _id "$2" widget-maker widget WMPART "a widget" && jq -r ".records[-1].state" "$2"' _ "$REPO_ROOT" "$_out" 2>&1 )
 }
 _out="$T/w1.json"
-_ctl="$T/rules-folder"; mkdir -p "$_ctl"; cp "$REPO_ROOT/config/records/finding.json" "$SR/widget-maker/widget.json" "$_ctl/"
+_ctl="$T/rules-folder"; mkdir -p "$_ctl"; cp "$REPO_ROOT/config/records/finding.json" "$SR/widget-maker/v2/widget.json" "$_ctl/"
 _out="$T/w0.json"
 assert_eq "[#2852/KS3] control: the stage writes a widget under rules handed as a folder" "drafted" "$(_write ZBUILD_RECORD_RULES="$_ctl")"
 _out="$T/w1.json"
 assert_eq "[#2852/KS3] the writer takes the widget's rules from the file its stage file names" "drafted" "$(_write)"
-_widget proposed "$SR/widget-maker/widget.json"
+_widget proposed "$SR/widget-maker/v2/widget.json"
 _out="$T/w2.json"
 assert_eq "[#2852/KS3] a change to that file alone is obeyed" "proposed" "$(_write)"
 
@@ -117,16 +124,29 @@ _set_rules() { cp "$T/design.yaml.keep" "$_m"; sed -i.bak "s#^\\(      rules:\\)
 grep -v '^      rules:' "$T/design.yaml.keep" > "$_m"
 assert_eq "[#2852/KS4] a created kind with no rules fails, named" "1|yes" "$(_kcheck)|$(_yes grep -q 'design.yaml: records: design-part has no rules file' "$T/check.out")"
 _set_rules ../records/finding.json
-assert_eq "[#2852/KS4] rules outside the stage file's folder fail" "1|yes" "$(_kcheck)|$(_yes grep -q "design.yaml: records: design-part's rules ../records/finding.json are outside the stage file's folder" "$T/check.out")"
+assert_eq "[#2852/KS4] rules outside the stage's own folder fail" "1|yes" "$(_kcheck)|$(_yes grep -q "design.yaml: records: design-part's rules ../records/finding.json are outside the stage's own folder (design/)" "$T/check.out")"
 _set_rules /etc/hosts
-assert_eq "[#2852/KS4] so do rules given as an absolute path" "1|yes" "$(_kcheck)|$(_yes grep -q "design-part's rules /etc/hosts are outside the stage file's folder" "$T/check.out")"
+assert_eq "[#2852/KS4] so do rules given as an absolute path" "1|yes" "$(_kcheck)|$(_yes grep -q "design-part's rules /etc/hosts are outside the stage's own folder (design/)" "$T/check.out")"
 _set_rules design/missing.json
 assert_eq "[#2852/KS4] rules that are not there fail" "1|yes" "$(_kcheck)|$(_yes grep -q "design-part's rules design/missing.json are not a file beside the stage file" "$T/check.out")"
 cp "$REPO_ROOT/config/stages/design/design-part.json" "$R/config/stages/design/part.json"; _set_rules design/part.json
 assert_eq "[#2852/KS4] rules not named for their kind fail (a reader takes the kind from the name)" "1|yes" "$(_kcheck)|$(_yes grep -q "design-part's rules design/part.json are not named design-part.json" "$T/check.out")"
-mkdir -p "$R/config/stages/broken"; printf '{not json' > "$R/config/stages/broken/design-part.json"; _set_rules broken/design-part.json
-assert_eq "[#2852/KS4] rules that are not JSON fail" "1|yes" "$(_kcheck)|$(_yes grep -q "design-part's rules broken/design-part.json are not JSON" "$T/check.out")"
+mkdir -p "$R/config/stages/design/broken"; printf '{not json' > "$R/config/stages/design/broken/design-part.json"; _set_rules design/broken/design-part.json
+assert_eq "[#2852/KS4] rules that are not JSON fail" "1|yes" "$(_kcheck)|$(_yes grep -q "design-part's rules design/broken/design-part.json are not JSON" "$T/check.out")"
+cp "$R/config/stages/design/design-part.json" "$R/config/stages/build/design-part.json"; _set_rules build/design-part.json
+assert_eq "[#2852/KS4] rules in another stage's folder fail" "1|yes" "$(_kcheck)|$(_yes grep -q "design-part's rules build/design-part.json are outside the stage's own folder (design/)" "$T/check.out")"
 cp "$T/design.yaml.keep" "$_m"
+# A stage file that names rules for a kind it does not create.
+mkdir -p "$R/config/stages/zz"; cp "$R/config/stages/build/change.json" "$R/config/stages/zz/"
+printf 'id: zz\nruns: hydrate\nrecords:\n  kinds:\n    change:\n      rules: zz/change.json\n' > "$R/config/stages/zz.yaml"
+assert_eq "[#2852/KS4] rules for a kind the stage does not create fail" "1|yes" "$(_kcheck)|$(_yes grep -q "zz.yaml: records: rules for change, which it does not create" "$T/check.out")"
+mv "$R/config/stages/zz.yaml" "$T/zz.yaml.aside"
+# A second stage file that creates change and names its own rules for it.
+mkdir -p "$R/config/stages/zz2"; cp "$R/config/stages/build/change.json" "$R/config/stages/zz2/"
+sed -e 's/^id: build$/id: zz2/' -e 's/^id_prefix: .*/id_prefix: ZT/' -e 's#build/change.json#zz2/change.json#' -e 's#build-output.json#zz2-output.json#' \
+    "$R/config/stages/build.yaml" > "$R/config/stages/zz2.yaml"
+assert_eq "[#2852/KS4] a kind whose rules two stage files name fails, naming both" "1|yes" "$(_kcheck)|$(_yes grep -q "records: change's rules are named by build.yaml and zz2.yaml: a kind has one maker" "$T/check.out")"
+mv "$R/config/stages/zz2.yaml" "$T/zz2.yaml.aside"
 
 # ── KS5 ──────────────────────────────────────────────────────────────────────
 _snap="$T/snapshot"
