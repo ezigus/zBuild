@@ -191,18 +191,18 @@ _no "[W8] build is shown neither" "$(_pw build)" "(opened by test-author)"
 
 # ── W9 ───────────────────────────────────────────────────────────────────────
 _BU9="$(_pw build)"
-assert_contains "[W9] a kind the stage sees, with its creator and its description" "$_BU9" "- test, by test-author: "
+assert_contains "[W9] a kind the stage sees, by its description, never its maker (#2860)" "$_BU9" "- test: "
 assert_contains "[W9] ...each type with what it is, when to raise a finding about it, and its fields" "$_BU9" \
     "  - type test-file: one test file, the requirements it proves, and the digest of its content (it moves when the file changes). Raise a finding about one when the test does not prove what it claims, or fails for a reason in the test itself. Fields: file, requirements, digest (optional)."
 # (review on #2725) An optional field is named as one, even where a file the
 # name would match is (quotes): a field name is never a file pattern.
 mkdir -p "$TEST_TEMP_DIR/glob9"; : > "$TEST_TEMP_DIR/glob9/quotes"
 assert_contains "[W9] ...an optional field named as one, wherever it runs" "$(cd "$TEST_TEMP_DIR/glob9" && _pw build)" "quote (optional)"
-assert_contains "[W9] ...the stage's own kinds too" "$_BU9" "- change, by build: the work done for one step of the design"
-assert_contains "[W9] ...and the kind of a record it is shown: test's findings meant for it" "$_BU9" "- finding, by test: "
-_no "[W9] ...never a kind it neither creates, sees nor is shown (intake's requirements)" "$_BU9" "- requirement, by intake: "
-_no "[W9] ...nor another stage's findings it is not shown (intake's)" "$_BU9" "- finding, by intake: "
-assert_contains "[W9] a stage that sees requirements is shown their kind" "$(_pw issue-acceptance)" "- requirement, by intake: what the issue asks for"
+assert_contains "[W9] ...the stage's own kinds too" "$_BU9" "- change: the code written for one step (a design part)"
+assert_contains "[W9] ...and the kind of a record it is shown: the findings meant for it" "$_BU9" "- finding: "
+_no "[W9] ...never a kind it neither creates, sees nor is shown (requirements)" "$_BU9" "- requirement: "
+_no "[W9] ...nor another stage's finding types (#2860: a misread is intake's)" "$_BU9" "type misread:"
+assert_contains "[W9] a stage that sees requirements is shown their kind" "$(_pw issue-acceptance)" "- requirement: what the issue asks for"
 
 # ── W10 ──────────────────────────────────────────────────────────────────────
 # intake's requirements, by intake's own writer; build, by a manifest that sees them.
@@ -223,7 +223,7 @@ _seen10=""; zb_records_seen_v _seen10 "" "$TEST_TEMP_DIR/stg10/build.yaml" "$TES
 assert_eq "[W10] [setup] build and design see requirements" "finding:build,design requirement:build,design" "$_seen10"
 _B10="$(ZBUILD_RECORDS_SEEN="$_seen10"; export ZBUILD_RECORDS_SEEN; _pwm build "$_nt")"
 assert_contains "[W10] intake's requirements under intake's description of them" "$_B10" "### intake — requirement: what the issue asks for"
-assert_contains "[W10] test's findings under test's description of them" "$_B10" "### test — finding: what the test stage found wrong"
+assert_contains "[W10] test's findings under the finding's description (#2860: each kind described once)" "$_B10" "### test — finding: a problem with one record"
 assert_contains "[W10] a requirement it has not stated its status on: in full" "$_B10" "- RQBBBB-1 (opened by intake): Keep the exit code."
 assert_contains "[W10] one it stated its status on since its latest change: one line" "$_B10" "  · RQAAAA-1 (requirement): Add a flag."
 _no "[W10] ...not in full" "$_B10" "- RQAAAA-1 (opened by intake)"
@@ -271,9 +271,9 @@ assert_contains "[W13] a finding in full names the record it is about and the ki
 _t11=""; zb_rec_new_v _t11 "$ART/test-author-output.json" test-author test TAELEV "the flag test" '{"type":"test-file","file":"tests/unit/flag-test.sh","requirements":[]}' > /dev/null
 _BU11="$(_pw build)"
 assert_contains_lines "[W11] a group of another stage's findings is headed by the finding kind's answer words" "$_BU11" \
-    "$(printf '### test — finding: %s\nAnswer each by its id: fixed, wrong or not-mine' "$(sed -n 's/^- finding, by test: //p' <<< "$_BU11")")"
+    "$(printf '### test — finding: %s\nAnswer each by its id: fixed, wrong or not-mine' "$(sed -n 's/^- finding: //p' <<< "$_BU11")")"
 assert_contains_lines "[W11] ...a group of another kind by holds, or a finding about it" "$_BU11" \
-    "$(printf '### test-author — test: %s\nAnswer each by its id: holds, or raise a finding about it' "$(sed -n 's/^- test, by test-author: //p' <<< "$_BU11")")"
+    "$(printf '### test-author — test: %s\nAnswer each by its id: holds, or raise a finding about it' "$(sed -n 's/^- test: //p' <<< "$_BU11")")"
 _no "[W11] no answer word the kinds lack" "$_BU11" "with done, wrong"
 _no "[W11] ...nor not mine" "$_BU11" "or not mine ("
 
@@ -285,7 +285,7 @@ _no "[W11] ...and names none itself: a renamed word cannot go stale there" "$_rl
 _l15=""; zb_rec_new_v _l15 "$ART/lens-security-output.json" lens-security finding LYPATH "a path from the issue reaches rm unchecked" \
     '{"type":"finding","severity":"high","introduced":true,"category":"path","trigger":"any run","quote":"core/guard.sh | rm -rf \"$dir\"","about":"BUSTEP-4","fix":"change"}' > /dev/null
 assert_contains "[W15] build is shown a lens's finding for the code" "$(_pw build)" "- $_l15 (opened by lens-security): a path from the issue reaches rm unchecked"
-assert_contains "[W15] ...under its group's description of the kind, as review-lens's manifest says it" "$(_pw build)" "### lens-security — finding: a problem a review lens found in the change"
+assert_contains "[W15] ...under the description of its kind (#2860: each kind described once)" "$(_pw build)" "### lens-security — finding: a problem with one record"
 
 # ── W16 ──────────────────────────────────────────────────────────────────────
 _B16="$TEST_TEMP_DIR/blocks16"; mkdir -p "$_B16"
@@ -332,8 +332,8 @@ _P16f="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
 assert_contains "[W16] ...and one whose id and words the section shows apart, not side by side, keeps them" "$_P16f" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails"
 
 # ── W14 ──────────────────────────────────────────────────────────────────────
-assert_contains_lines "[W14] each kind's words, what each means, in its creator's order" "$_BU11" \
-    "$(printf -- '- finding, by build: %s\n  - words: open (build found it), confirmed (build found it again), overturned (build found it was not so), closed (build no longer finds it), fixed (the stage answering made the change that settles it), wrong (the stage answering says it is not so, with its evidence), not-mine (the stage answering says another kind must change, naming it)' "$(sed -n 's/^- finding, by build: //p' <<< "$_BU11")")"
+assert_contains_lines "[W14] each kind's words, what each means, in its order (#2860: the finding's from its rules file)" "$_BU11" \
+    "$(printf -- '- finding: %s\n  - words: open (raised), confirmed (found again), overturned (found not to be so), closed (no longer found), fixed (answered: the change that settles it was made), wrong (answered: it is not so, with evidence), not-mine (answered: another kind must change, named on fix:)' "$(sed -n 's/^- finding: //p' <<< "$_BU11")")"
 
 # ── W12 ──────────────────────────────────────────────────────────────────────
 _J12="$(_ZB_SP_MARK_OWN=1; _pw build)"; _jo=""; _jf=""
@@ -342,7 +342,7 @@ _no "[W12] a judging call's text holds no records" "$_jf" "Records:"
 assert_contains "[W12] ...but it is shown the run's kinds: they are no stage's work (#2677 R1)" "$_jf" "Record kinds and types in this run"
 _J12b="$(_ZB_SP_MARK_OWN=1; _pw issue-acceptance)"; _jo=""; _jf=""
 _sp_own_notes_split_v _jo _jf "$_J12b" 2>/dev/null || true
-assert_contains "[W12] ...as is a stage whose every call judges" "$_jf" "- requirement, by intake: what the issue asks for"
+assert_contains "[W12] ...as is a stage whose every call judges" "$_jf" "- requirement: what the issue asks for"
 
 # ── W4 ───────────────────────────────────────────────────────────────────────
 printf '{"output": 1, "by": "test", "records": "not a list"}' > "$ART/test-output.json"

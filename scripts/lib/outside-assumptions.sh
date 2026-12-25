@@ -16,4 +16,4 @@ ZB_OUTSIDE_ASSUMPTIONS_RULE="Every assumption the change makes about something o
 named and handled: a service, a repository setting (a label, a branch rule, a
 secret), an environment value, a data format, another program's output.
 Handled means the code creates it; or checks it and fails clearly, with an
-event or a status line; or the design says why it is safe to assume."
+event or a status line; or a design part says why it is safe to assume."

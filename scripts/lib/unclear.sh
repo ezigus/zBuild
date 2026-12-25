@@ -49,12 +49,12 @@ the issue means, never about how to build it, and it never takes the place of a
 decision you can make yourself. It is shown to the people who can answer it."
 }
 
-# What a stage that works from the design is told instead (#2571 R5): it asks
-# the issue's owner nothing, and works to the assumption a stage stated.
+# What a stage that works from the design parts is told instead (#2571 R5): it asks
+# the issue's owner nothing, and works to the reading a question took.
 # shellcheck disable=SC2034  # read by build's and test-author's prompts
-ZB_UNCLEAR_NOT_YOURS="What is unclear to you about what the issue or the design means is the design's to settle, never yours. Never decide the issue's meaning yourself.
-Work to the design. Work to the reading a stage took in a question under Previous work: one you think wrong is a finding for the stage that raised it, never a silent override. When the design leaves something unclear, or a reading taken looks wrong to you, answer the finding it bears on, in your records:
-    <its id>: not-mine — the design must settle <what is unclear>: <why>
+ZB_UNCLEAR_NOT_YOURS="What is unclear to you about what the issue or the design parts mean is for the design parts to settle, never you. Never decide the issue's meaning yourself.
+Work to the design parts. Work to the reading taken in a question under Previous work: one you think wrong is a finding of yours about that question, never a silent override. When the design parts leave something unclear, or a reading taken looks wrong to you, answer the finding it bears on, in your records:
+    <its id>: not-mine — the design parts must settle <what is unclear>: <why>
     fix: design-part"
 
 # The one form's head: group 1 the id, 2 the rest.

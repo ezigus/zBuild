@@ -151,7 +151,7 @@ _told TR4 "$WJ" "your answer goes to your check alone, with no fix: line"
 _af=""; zb_record_answer_form_v _af "change"
 assert_contains "[TR4] every stage's answer form says it" "$(_flat "$_af")" "your answer goes to your check alone, with no fix: line"
 assert_eq "[TR4] ...and shows not-mine and its fix: line only under another stage's finding" "yes" \
-    "$(awk '/^A finding another stage raised/ { o = 1 } /^(<its id>: not-mine|fix:)/ && !o { bad = 1 } END { print (o && !bad) ? "yes" : "no" }' <<< "$_af")"
+    "$(awk '/^A finding for a kind you make/ { o = 1 } /^(<its id>: not-mine|fix:)/ && !o { bad = 1 } END { print (o && !bad) ? "yes" : "no" }' <<< "$_af")"
 _w1="$(_nth "$WJ" 1 | sed '/^THE RECORDS:/,/^## /d')"   # its records shown carry their own fix: field
 assert_eq "[TR4] intake's writing call, whose findings are all its own checks', is shown no fix: line and no not-mine" "0|0" \
     "$(grep -c '^ *fix:' <<< "$_w1")|$(grep -c 'not-mine' <<< "$_w1")"

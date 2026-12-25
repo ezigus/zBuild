@@ -15,7 +15,7 @@ A stage's records live in its one output file, `<stage>-output.json` (type `stag
 
 ### §2 — Six kinds, one file each
 
-The kinds are issue-text, requirement, design-part, test, change and finding. Each is defined by one file, named for the kind, that names no stage: its first state, its states, which are closed, which are gone (never to come back), the moves between states, the words another stage may answer with, and its fields with their JSON types. `finding`, which every stage raises, is the engine's: its file is in `config/records/`. Every other kind's file sits in the folder of the stage that makes it, beside its stage file, and only that stage file names it (`records: kinds: <kind>: rules: <stage>/<kind>.json`); the engine learns a kind from nowhere else. Adding a kind is adding its file and naming it in its stage file.
+The kinds are issue-text, requirement, design-part, test, change and finding. Each is defined by one file, named for the kind, that names no stage: its first state, its states, which are closed, which are gone (never to come back), the moves between states, the words another stage may answer with, and its fields with their JSON types. `finding`, which every stage raises, is the engine's: its file is in `config/records/`, and it alone describes the finding and each of its words; a stage file declares only its own types of it. Every other kind's file sits in the folder of the stage that makes it, beside its stage file, and only that stage file names it (`records: kinds: <kind>: rules: <stage>/<kind>.json`); the engine learns a kind from nowhere else. Adding a kind is adding its file and naming it in its stage file.
 
 ### §3 — Types
 
@@ -64,7 +64,7 @@ One shape for every statement lets the engine route, count and show work without
 ## Enforced by
 
 - §1 → `tests/unit/stage-output-file-test.sh`; `tests/unit/record-file-test.sh`; `tests/unit/record-history-test.sh`
-- §2 → `tests/unit/record-rules-test.sh`; `tests/unit/record-kind-names-test.sh`; `tests/unit/kinds-by-stage-test.sh` KS1, KS2, KS3, KS5
+- §2 → `tests/unit/record-rules-test.sh`; `tests/unit/record-kind-names-test.sh`; `tests/unit/kinds-by-stage-test.sh` KS1, KS2, KS3, KS5; `tests/unit/prompts-name-no-stage-test.sh` SN2
 - §3 → `tests/unit/record-declared-types-test.sh`; `tests/unit/manifest-records-test.sh`
 - §4 → `tests/unit/ids-one-rule-test.sh`; `tests/unit/finding-ids-writers-test.sh`; `tests/unit/stage-files-test.sh`; `tests/unit/design-records-test.sh` DR14
 - §5 → `tests/unit/record-writer-checks-test.sh`; `tests/unit/stage-record-answers-test.sh`; `tests/unit/records-previous-work-test.sh`; `tests/unit/own-finding-close-test.sh` OF1, OF2, OF3, OF4, OF5, OF6, OF7; `tests/unit/record-history-test.sh` H6; `tests/unit/prompt-contract-every-stage-test.sh` E12; `plugins/agent/test-author/tests/test-author-reply-form-test.sh` TR18, TR19; `plugins/agent/intake/tests/intake-repo-check-answers-test.sh` RA1; `plugins/agent/build/tests/build-step-answers-test.sh` BS35; `tests/unit/design-unclear-review-test.sh` DR4; `tests/unit/intake-reply-form-test.sh` IR6; `tests/unit/raised-standard-test.sh` RS1, RS2, RS3, RS4

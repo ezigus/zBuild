@@ -226,7 +226,7 @@ zb_rec_render_lines_v() {
 # zb_rec_render_sections_v <var> <self> <sees> <makers> <seen> <kinds-text> <by> <file…>
 # — the records a stage (<self>, its manifest id) is shown in Previous work
 # (#2677 step 6), grouped by the stage that made them and their kind, each group
-# headed by that stage's description of the kind (from <kinds-text>,
+# headed by the kind's description (from <kinds-text>,
 # zb_records_kinds_text_run_v) and, for another stage's, its kind's answer
 # words. What is drawn is the one router's (stagesel, record-view.sh), so the
 # stage's message carries the same. In full, `- <id> (opened by <stage>): <text>`
@@ -269,14 +269,12 @@ zb_rec_render_sections_v() {
           + (if $rules[$k].fields.about.holds == "id" then "" else ", or raise a finding about it" end);
       def viewtail: . as $v | makermaps($makers) as $m
         | ($v | stagesel($by; $self; ($sees | split(" ") | map(select(. != ""))); $m; ($v | donemap(seenmap($seen); $m)))) as $items
-        | ([$kt | split("\n")[] | capture("^- (?<k>[a-z-]+), by (?<b>[a-z0-9_-]+): (?<d>.*)$")? | {key: "\(.b)|\(.k)", value: .d}] | from_entries) as $desc
+        | ([$kt | split("\n")[] | capture("^- (?<k>[a-z-]+): (?<d>.*)$")? | {key: .k, value: .d}] | from_entries) as $desc
         | [($items | map(.g) | onceeach)[] as $g | [$items[] | select(.g == $g)] as $gi | ($g | split("|")) as $bk
             | [$gi[] | select(.how == "full") | .r] as $fu | [$gi[] | select(.how == "index") | .r] as $ix
             | ([$gi[] | select(.how == "more")] | length) as $fm | ([$gi[] | select(.how == "ixmore")] | length) as $im
-            # A member of a map group (review-lens-security) is described under
-            # the name of its group (review-lens): the longest it begins with.
-            | ($desc[$g] // ([$desc | to_entries[] | (.key | split("|")) as $dk
-                  | select($dk[1] == $bk[1] and ($bk[0] | startswith($dk[0] + "-")))] | max_by(.key | length) | .value) // "") as $dd
+            # Each kind is described once, by what it is (#2860).
+            | ($desc[$bk[1]] // "") as $dd
             | "### \($bk[0] | word | cleanc) — \($bk[1]): \($dd)"
               + (if $bk[0] != $by and (($fu | length) + ($ix | length)) > 0 then "\n" + answerline($bk[1]) else "" end)
               + ($fu | map("\n" + fullline) | join(""))

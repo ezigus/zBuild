@@ -63,8 +63,8 @@ source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 source "$REPO_ROOT/scripts/lib/record-reply.sh"
 
 print_test_section "H8: fixed is for what the stage changed this round (#2627)"
-_forms=""; zb_record_answer_form_v _forms finding
-assert_contains "[H8] fixed is for what the stage changed in this round, in any try" "$_forms" "Answer fixed for what this stage changed for it in this round, in this try or an earlier one"
+_forms=""; zb_record_answer_form_v _forms "change finding"   # a stage that makes a kind (#2860)
+assert_contains "[H8] fixed is for what the stage changed in this round, in any try" "$_forms" "Answer fixed for what you changed for it in this round, in this try or an earlier one"
 assert_contains "[H8] ...and an earlier try's change is said to be one" "$_forms" "when an earlier try made the change, say so"
 # #2681 correctness lens: a wrong answer sends a finding back to its raiser
 # alone (config/records/finding.json repoints only not-mine), so a finding that
@@ -81,7 +81,7 @@ print_test_section "A3: a working call is told the forms; a judging call is not"
 # composed from holds none.
 _a3w="$(export ZBUILD_CURRENT_STAGE=issue-acceptance; source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
         _ia_prompt "the issue" "<none>" "" "<no diff>" pass "" 2>/dev/null)"
-assert_contains "[A3] a working call is told every finding gets an answer" "$_a3w" "<its id>: not-mine — <why your job cannot fix it>"
+assert_contains "[A3] a working call is told every finding gets an answer" "$_a3w" "<its id>: fixed — <what you changed>"
 assert_contains "[A3] ...and the other two forms" "$_a3w" "<its id>: wrong — <why it does not hold>"
 _own=$'## What you own\nWrite x.'
 _judge="$(stage_prompt_compose_text --fresh "$_own" "THE THING" "- do not y" 2>/dev/null)"
@@ -103,7 +103,7 @@ print_test_section "B5: issue-acceptance"
 (
     export ZBUILD_CURRENT_STAGE=issue-acceptance; source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
     _b5="$(_ia_prompt "the issue" "<none>" "" "<no diff>" pass "")"
-    echo "B5|$([[ "$_b5" == *"<its id>: not-mine — <why your job cannot fix it>"* ]] && echo told)"
+    echo "B5|$([[ "$_b5" == *"<its id>: fixed — <what you changed>"* ]] && echo told)"
 ) > "$TEST_TEMP_DIR/b5.out" 2>/dev/null
 assert_eq "[B5] issue-acceptance is told how to answer the findings it is given" "told" "$(grep '^B5|' "$TEST_TEMP_DIR/b5.out" | cut -d'|' -f2)"
 
@@ -142,7 +142,7 @@ _lens "medium high critical" "$_low"
 _c3="$(cat "$TEST_TEMP_DIR/lens-prompt" 2>/dev/null)"
 assert_contains "[C3] the lens is shown its findings from last time" "$_c3" "$_c3id: "
 assert_contains "[C3] ...with what was answered" "$_c3" "one write a round now"
-assert_contains "[C3] ...told how to answer one raised about them" "$_c3" "<its id>: not-mine — <why your job cannot fix it>"
+assert_contains "[C3] ...told how to answer one raised about them" "$_c3" "<its id>: fixed — <what you changed>"
 assert_contains "[C3] ...and told a finding keeps its grade unless it quotes what changed" "$_c3" "A finding you report again keeps the grade you gave it, unless you quote what changed"
 
 cleanup_test_env

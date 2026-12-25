@@ -27,7 +27,7 @@ zb_test_other_stage_words() {
         ws+=("${id//-/ }")
     done
     t=" $(tr '[:upper:]' '[:lower:]' <<< "$2" | tr -c 'a-z0-9\n' ' ' | tr -s ' \n' ' ') "
-    t="${t// design part / }"; t="${t// issue text / }"
+    t="${t// design parts / }"; t="${t// design part / }"; t="${t// issue texts / }"; t="${t// issue text / }"
     for w in "${ws[@]}"; do
         [[ "$t" == *" $w "* && ", $out, " != *", $w, "* ]] && out+="${out:+, }$w"
     done
