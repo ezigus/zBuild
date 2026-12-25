@@ -78,7 +78,7 @@ assert_contains "R1: high is defined" "$_p" '`high`: the change is wrong on a pa
 assert_contains "R1: medium is defined" "$_p" '`medium`: the change works, but a realistic case gets it wrong, a test does not prove what it claims, or the design leaves a gap that will cause the next bug.'
 assert_contains "R1: low is defined" "$_p" '`low`: style, wording, a small inefficiency, or hardening against an unlikely case.'
 assert_contains "R1: each finding says what must change" "$_p" 'fix: <the kind that must change: change, design-part, issue-text, requirement or test>'
-assert_contains "R1: issue-text means the issue itself is wrong" "$_p" '`issue-text`: the issue itself is wrong'
+assert_contains "R1: issue-text is shown by what its records hold: the issue's own words (ADR-068 §4)" "$_p" "- issue-text: the issue's own words"
 assert_eq "R1: the prompt no longer calls the report advisory" "0" "$(grep -ci 'advisory' <<< "$_p" || true)"
 
 # ─── R1b ─────────────────────────────────────────────────────────────────────

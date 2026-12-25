@@ -164,28 +164,41 @@ zb_records_seen_run_v() { _zb_records_run_v "$1" ZBUILD_RECORDS_SEEN zb_records_
 # ZBUILD_RECORDS_MAKERS.
 zb_records_makers_run_v() { _zb_records_run_v "$1" ZBUILD_RECORDS_MAKERS zb_records_makers_v; }
 
-# zb_run_fix_kinds_v <var> [line-var] — the kinds a finding may name on fix:
-# (ADR-068 §4): each kind a stage of the run creates, but finding, by name;
-# with no run, each kind the rules have. Into [line-var], the fix: line
-# every prompt shows them on. No process.
+# zb_run_fix_kinds_v <var> [line-var] [list-var] — the kinds a finding may name
+# on fix: (ADR-068 §4): each kind a stage of the run creates, but finding, by
+# name; when the run makes none (or there is no run), each kind the rules have.
+# Into [line-var], the fix: line every prompt shows; into [list-var], each kind
+# a line with its description from its maker's stage file. No process.
 zb_run_fix_kinds_v() {
-    local -n _zfk="$1"; local _zfk_mk="" _w _f; local -A _zfk_s=()
+    local -n _zfk="$1"; local _zfk_mk="" _w _f _id; local -A _zfk_s=() _zfk_by=()
     _zfk=""
-    if zb_records_makers_run_v _zfk_mk && [[ -n "$_zfk_mk" ]]; then
+    if zb_records_makers_run_v _zfk_mk; then
         for _w in $_zfk_mk; do
-            [[ "$_w" == [a-z]*:* ]] || continue; _w="${_w%%:*}"
-            [[ "$_w" == finding || -n "${_zfk_s[$_w]:-}" ]] || { _zfk_s[$_w]=1; _zfk+="${_zfk:+ }$_w"; }
-        done
-    else
-        declare -p ZB_REC_RULES_FILES >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-jq.sh"
-        for _f in ${ZB_REC_RULES_FILES[@]+"${ZB_REC_RULES_FILES[@]}"}; do
-            _w="${_f##*/}"; _w="${_w%.json}"; [[ "$_w" == finding ]] || _zfk+="${_zfk:+ }$_w"
+            [[ "$_w" == [a-z]*:* ]] || continue; _id="${_w#*:}"; _w="${_w%%:*}"
+            [[ "$_w" == finding || -n "${_zfk_s[$_w]:-}" ]] || { _zfk_s[$_w]=1; _zfk_by[$_w]="${_id%%,*}"; _zfk+="${_zfk:+ }$_w"; }
         done
     fi
-    [[ -n "${2:-}" ]] || return 0
-    local -n _zfl="$2"; local _l="${_zfk// /, }"
-    [[ "$_l" == *", "* ]] && _l="${_l%, *} or ${_l##*, }"
-    _zfl="fix: <the kind that must change: $_l>"
+    if [[ -z "$_zfk" ]]; then
+        declare -p ZB_REC_RULES_FILES >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-jq.sh"
+        for _f in ${ZB_REC_RULES_FILES[@]+"${ZB_REC_RULES_FILES[@]}"}; do
+            _w="${_f##*/}"; _w="${_w%.json}"; [[ "$_w" == finding ]] && continue
+            _zfk+="${_zfk:+ }$_w"; _id="${_f%/*}"; _zfk_by[$_w]="${_id##*/}"
+        done
+    fi
+    if [[ -n "${2:-}" ]]; then
+        local -n _zfl="$2"; local _l="${_zfk// /, }"
+        [[ "$_l" == *", "* ]] && _l="${_l%, *} or ${_l##*, }"
+        _zfl="fix: <the kind that must change: $_l>"
+    fi
+    [[ -n "${3:-}" ]] || return 0
+    local -n _zfd="$3"; local _m; local -A _dv=(); _zfd=""
+    declare -F _inputs_stage_manifest_v >/dev/null 2>&1 \
+        || source "${BASH_SOURCE[0]%/*}/../../core/pipeline/input-resolve.sh" 2>/dev/null
+    for _w in $_zfk; do
+        _dv=(); _m=""
+        _inputs_stage_manifest_v _m "${_zfk_by[$_w]:-}" 2>/dev/null && zb_manifest_records_decl_v _dv "$_m" 2>/dev/null
+        _zfd+="${_zfd:+$'\n'}- $_w: ${_dv[kind.$_w.description]:-}"
+    done
 }
 
 # zb_records_kinds_text_run_v <var> — the run's kinds and types text, the same

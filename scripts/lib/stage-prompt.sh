@@ -431,13 +431,14 @@ zb_record_form_v() {
 # not-mine and its fix: line only for another stage's finding, and not at all
 # for a stage shown only its own checks' findings (own).
 zb_record_answer_form_v() {
-    local -n _zraf="$1"; local other="" _fk="" _fl=""
-    zb_run_fix_kinds_v _fk _fl
+    local -n _zraf="$1"; local other="" _fk="" _fl="" _fd=""
+    zb_run_fix_kinds_v _fk _fl _fd
     [[ "${4:-}" == own ]] || other="
 A finding another stage raised may also be answered:
 <its id>: not-mine — <why your job cannot fix it>
 $_fl
-not-mine — it holds, and the change it needs is of another kind than yours: name that kind on the fix: line."
+not-mine — it holds, and the change it needs is of another kind than yours: name that kind on the fix: line. The kinds, and what a record of each holds:
+$_fd"
     _zraf="<its id>: fixed — <what you changed>${3:+$'\n'$3}
 <its id>: wrong — <why it does not hold>
 What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's.

@@ -66,6 +66,10 @@ _p="$(source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null; 
 assert_eq "[#2853/RK1] issue-acceptance's prompt offers the run's kinds, on every fix: line" "$WANT |$WANT " "$(_fix_sets "$_p" | paste -sd'|' -)"
 assert_eq "[#2853/RK1] ...each with its description" "" "$(_described "$_p")"
 
+# A run whose stages make only findings offers every kind the rules have, not none.
+_fk=""; ( _m2=""; zb_records_makers_v _m2 "" lens-correctness issue-acceptance; ZBUILD_RECORDS_MAKERS="$_m2" zb_run_fix_kinds_v _fk; printf '%s' "$_fk" ) > "$T/fk"
+assert_eq "[#2853/RK1] a run that makes no kind but finding offers every kind of the rules" "change design-part issue-text requirement test" "$(tr ' ' '\n' < "$T/fk" | sort | paste -sd' ' -)"
+
 # ── RK2 ──────────────────────────────────────────────────────────────────────
 TE="$T/records-test.json"; BU="$T/records-build.json"; _f="" _c=""
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1

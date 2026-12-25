@@ -71,7 +71,7 @@ _ia_issue_is_placeholder() {
 _ia_prompt() {
     local _rf="" _trace="" _ans=""; zb_record_form_v _rf
     zb_record_answer_form_v _ans finding
-    local _fk="" _fl=""; zb_run_fix_kinds_v _fk _fl
+    local _fk="" _fl="" _fd=""; zb_run_fix_kinds_v _fk _fl _fd
     zb_trace_rule_v _trace "a requirement of the issue" "the issue's text"
     local P="${_IA_PREFIX:-IA}" _none=""
     [[ -n "${_IA_NONE:-}" ]] && _none="No requirement was drawn from the issue, so ISSUE REQUIREMENTS is empty: judge
@@ -104,8 +104,9 @@ quote: <file> | <the line that shows it>
 - broken-limit — a LIMIT, something the change must not do, that code the
   change adds or changes does: its QUOTE is that code. Its block is the same,
   with type: broken-limit and the limit's id on its about: line.
-fix names the one kind that must change, as Record kinds and types in this
-run describes each; with no fix: line, the code must change.
+fix names the one kind that must change, by what a record of each holds;
+with no fix: line, the code must change:
+${_fd}
 
 Then answer the reverse question: each part of the change that no requirement
 asks for — not the ISSUE, not ISSUE REQUIREMENTS, not REQUIREMENTS. $_trace
