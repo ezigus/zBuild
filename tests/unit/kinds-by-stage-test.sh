@@ -15,6 +15,7 @@
 #     their kind, and rules not JSON
 # KS5 the self-grading snapshot holds every kind's rules, and its record
 #     library reads them there
+# KS6 a snapshot below another config/records folder still reads its own records/
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -86,7 +87,7 @@ _args="$(cd "$T" && env -u ZBUILD_RECORD_RULES ZBUILD_STAGES_ROOT="$SR" bash -c 
 assert_contains "[#2852/KS2] a kind a stage file names is read from the file it names" "$_args" "widget=$SR/widget-maker/widget.json"
 assert_contains "[#2852/KS2] so is each of the tree's kinds, beside its stage file" "$_args" "design-part=$SR/design/design-part.json"
 assert_contains "[#2852/KS2] and the engine's finding, from config/records" "$_args" "finding=$REPO_ROOT/scripts/lib/../../config/records/finding.json"
-assert_not_contains "[#2852/KS2] a file beside a stage file that no stage file names is not read" "$_args" "ghost"
+assert_eq "[#2852/KS2] a file beside a stage file that no stage file names is not read" "no" "$([[ "$_args" == *ghost* ]] && echo yes || echo no)"
 
 # ── KS3 ──────────────────────────────────────────────────────────────────────
 _write() {
@@ -139,5 +140,14 @@ assert_eq "[#2852/KS5] the snapshot holds each kind's rules, as the tree has the
 _sk="$(cd "$T" && env -u ZBUILD_RECORD_RULES bash -c 'source "$1/record-jq.sh"
     for ((i = 1; i < ${#ZB_REC_RULES_ARGS[@]}; i += 3)); do printf "%s " "${ZB_REC_RULES_ARGS[i]#zbr_}"; done' _ "$_snap")"
 assert_eq "[#2852/KS5] the snapshot's record library reads the six kinds there" "change design-part finding issue-text requirement test " "$_sk"
+# KS6: a snapshot two folders below a config/records of something else (a temp
+# folder another test left) still reads its own records/, never that folder.
+_deep="$T/deep/x/snapshot"
+( source "$REPO_ROOT/core/pipeline/runner-self-grade.sh" 2>/dev/null; _runner_snapshot_contract_libs "$REPO_ROOT/scripts/lib" "$_deep" ) || true
+mkdir -p "$T/deep/config/records"; jq '.initial = "decoy"' "$REPO_ROOT/config/records/finding.json" > "$T/deep/config/records/finding.json"
+_dk="$(cd "$T" && env -u ZBUILD_RECORD_RULES bash -c 'source "$1/record-jq.sh"
+    for ((i = 1; i < ${#ZB_REC_RULES_ARGS[@]}; i += 3)); do printf "%s=%s " "${ZB_REC_RULES_ARGS[i]#zbr_}" "$(jq -r .initial "${ZB_REC_RULES_ARGS[i+1]}")"; done' _ "$_deep")"
+assert_eq "[#2852/KS6] a snapshot below another config/records reads its own six kinds, never that folder" \
+    "change=open design-part=proposed finding=$(jq -r .initial "$REPO_ROOT/config/records/finding.json") issue-text=current requirement=$(jq -r .initial "$(zb_test_rule_file requirement)") test=$(jq -r .initial "$(zb_test_rule_file test)") " "$_dk"
 
 print_test_results
