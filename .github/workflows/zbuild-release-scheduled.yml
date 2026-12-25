@@ -39,6 +39,8 @@ permissions:
   # The merge wait reads the Release PR's required checks.
   checks: read
   statuses: read
+  # The merge wait reruns a required check GitHub cancelled.
+  actions: write
 
 # No concurrency group here: the called jobs hold zbuild-release themselves, and a
 # caller holding it would deadlock them.

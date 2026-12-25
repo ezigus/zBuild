@@ -68,10 +68,9 @@ permissions:
   contents: write
   pull-requests: write
   issues: read
-  # The merge wait reads the Release PR's required checks, and reruns one GitHub cancelled.
+  # The merge wait reads the Release PR's required checks.
   checks: read
   statuses: read
-  actions: write
 
 # Both jobs share one job-level group so releases run one at a time; a waiting job
 # is never cancelled (ADR-048 §3).
@@ -81,6 +80,14 @@ jobs:
     # In a called workflow the event name is the caller's (schedule or dispatch).
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    # The workflow's own, and the merge wait reruns a required check GitHub cancelled.
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: read
+      checks: read
+      statuses: read
+      actions: write
     concurrency:
       group: zbuild-release
       cancel-in-progress: false
@@ -347,11 +354,13 @@ jobs:
             if [[ -n "$failed" ]]; then
               echo "::error::The Release PR's required check did not pass: $failed"; exit 1
             fi
+            # GitHub reruns a workflow run only once all its jobs have ended.
             for run in $now; do
+              [[ "$(gh run view "$run" --json status --jq .status || true)" == "completed" ]] || continue
               echo "Rerunning workflow run $run: GitHub cancelled a required check"
               gh run rerun "$run" --failed
+              rerun+=" $run"
             done
-            rerun+="$now"
             sleep 60
           done
 
