@@ -8,7 +8,7 @@
 # DSNOTE-3 the limit is counted in bytes, so notes of many-byte letters are cut too
 #
 # The fake gh keeps the body our code sends and, as GitHub does, refuses one
-# over 125000 characters.
+# over 125000 bytes.
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
