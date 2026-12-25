@@ -30,7 +30,7 @@ The version is **never set by hand**. It's computed automatically from git tags 
 
 `zbuild release` works out the version, writes the release notes and `CHANGELOG.md`, stamps `VERSION`, tags it and publishes the GitHub release, through one flow: a branch, a pull request, then the release. With no cadence flag it cuts a `--minor` release.
 
-A scheduled workflow, `.github/workflows/zbuild-release-scheduled.yml`, starts that same flow **every Monday at 09:00 UTC**; edit the cron expression's fifth field to change the day. It skips the release when no issue has closed since the last one.
+A scheduled workflow, `.github/workflows/zbuild-release-scheduled.yml`, starts that same flow **every Monday at 09:00 UTC**; edit the cron expression's fifth field to change the day. It skips the release only when nothing has merged and no issue has closed since the last one.
 
 ---
 

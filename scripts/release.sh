@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 # scripts/release.sh — the single release entry point (REL-B, #874).
-# Computes the next version via the pluggable versioning backend
-# (resolve_repo_version, ADR-011 / ADR-048), generates per-issue release notes,
-# prepends them to CHANGELOG.md, and stamps VERSION.
-# REL-D's weekly workflow and `zbuild release` (#1355) CALL this script —
-# logic lives here once, never duplicated (DRY).
+# Computes the next version (ADR-011 / ADR-048), writes per-issue release notes
+# to CHANGELOG.md and stamps VERSION. The release workflow and `zbuild release`
+# (#1355) call this script.
 #
 # #1490 — the ONE release flow is branch → commit → PR → publish, split into:
 #   PREPARE (default apply, no --force): bump VERSION+CHANGELOG, regenerate docs,
@@ -23,9 +21,8 @@
 #   --dry-run            Print the planned version/tag/notes/version-stamp; mutate NOTHING.
 #   --force              Bypass release gates (for testing / manual cuts).
 #   --milestone <m>      Scope notes to a GitHub milestone (else closed-since-tag).
-#   --skip-if-no-issues  Exit 0 with a skip notice when no issues have closed since the
-#                        last release tag (D=0). Used by the scheduled workflow to avoid
-#                        cutting empty releases.
+#   --skip-if-no-issues  Exit 0 with a skip notice when no issue has closed and nothing
+#                        has merged since the last release tag.
 #   -h, --help           Usage.
 #
 # NOTE: tarball build, git tag, and GitHub publish run INLINE here (REL-C #875 /
@@ -64,6 +61,8 @@ source "$RELEASE_SCRIPT_DIR/lib/release-notes-coverage.sh"
 source "$RELEASE_SCRIPT_DIR/lib/release-tarball.sh"
 # shellcheck source=lib/doc-publish.sh
 source "$RELEASE_SCRIPT_DIR/lib/doc-publish.sh"
+# shellcheck source=lib/release-lock.sh
+source "$RELEASE_SCRIPT_DIR/lib/release-lock.sh"
 
 release_usage() {
     cat <<'EOF'
@@ -88,7 +87,7 @@ Flags:
   --yes                  Skip the merge+publish confirm gate in --ship mode (for automation/CI).
                          Equivalent to setting ZBUILD_SHIP_YES=1.
   --milestone <name>     Scope the notes to a GitHub milestone (default: closed-since-tag).
-  --skip-if-no-issues    Exit 0 (skip) when no issues closed since last release (D=0).
+  --skip-if-no-issues    Exit 0 (skip) when no issue closed and nothing merged since last release.
   -h, --help             Show this help.
 
 Versioning is plug-and-play: the shipped A.B.C.D (initiative-count) scheme is one
@@ -140,26 +139,29 @@ main() {
     cadence="${cadence:-patch}"
     export ZBUILD_VERSION_CADENCE="$cadence"
 
-    # Operate on the target repo: the git/gh + CWD-relative ops below (tag lookup,
-    # notes, the version backend's `git tag` scan) must act on the repo being
-    # released, not wherever the installed script lives (#1487).
+    # The git/gh and CWD-relative ops below must act on the target repo (#1487).
     cd "$REPO_ROOT" || { error "release: cannot cd to target repo: $REPO_ROOT"; exit 1; }
 
-    # ── SHIP preflight (--ship): validate a clean starting state BEFORE any
-    #    working-tree mutation. The VERSION/CHANGELOG stamping below dirties the
-    #    tree by design, so a clean-tree check must run FIRST or --ship could
-    #    never proceed in a real repo (the stamped bump would trip it).
-    # --dry-run skips the preflight (auth+clean-tree not required for a plan preview).
+    # The clean-tree preflight must run before the stamping below dirties the tree.
     if $ship && ! $dry_run; then
         _release_ship_preflight
     fi
 
-    # ── Anchor: the tag we generate notes "since". v1.0.0 exists → first release
-    #    anchors on it; genesis fallback when the repo has no tags at all. ──────
+    if { $ship || $force; } && ! $dry_run && [[ "${ZBUILD_RELEASE_LOCK_HELD:-}" != "1" ]]; then
+        release_lock_take || exit 1
+        trap release_lock_delete EXIT
+    fi
+    # A subshell, so a library's own EXIT trap (the model call sets one) cannot
+    # replace the one that gives the lock back.
+    ( _release_run )
+}
+
+# _release_run — the release itself; reads main()'s locals.
+_release_run() {
+
+    # ── Anchor: the tag notes are generated "since" (empty at genesis). ───────
     local last_tag; last_tag="$(release_notes_last_tag)"
-    # The closed-since cutoff (ISO-8601): the anchor tag's commit date. This is a
-    # real filter — issues/PRs closed/merged before it are excluded from the notes
-    # AND the D count. Overridable for tests via ZBUILD_RELEASE_SINCE.
+    # Cutoff for notes and D: the anchor tag's commit date (ZBUILD_RELEASE_SINCE for tests).
     local since=""
     if [[ -n "${ZBUILD_RELEASE_SINCE+x}" ]]; then
         since="$ZBUILD_RELEASE_SINCE"
@@ -170,27 +172,26 @@ main() {
     # ── D (issues closed since anchor) feeds the versioning backend. ──────────
     local issues_since; issues_since="$(release_notes_issue_count "$milestone" "$since")"
 
-    # ── Skip gate: --skip-if-no-issues exits 0 when D=0 (no closed issues). ──
-    # The scheduled workflow always passes this flag so empty weeks produce no
-    # release instead of a zero-D version stamp. Guard NUMERICALLY: an empty or
-    # non-numeric count is INDETERMINATE (e.g. a gh/network failure), NOT zero —
-    # treating it as zero would false-skip a real release, and a bare `-eq` on a
-    # non-integer would crash. Only a clean integer 0 triggers the skip; anything
-    # unparseable fails loud so the scheduled run surfaces the problem.
-    if $skip_if_no_issues; then
-        if [[ ! "$issues_since" =~ ^[0-9]+$ ]]; then
-            error "release: --skip-if-no-issues — indeterminate issue count ('${issues_since}'); refusing to skip or cut (check gh/network)"
+    # A count that is not a number means the lookup failed: unknown, never zero.
+    if [[ ! "$issues_since" =~ ^[0-9]+$ ]]; then
+        error "release: indeterminate issue count ('${issues_since}'); refusing to skip or cut (check gh/network)"
+        exit 1
+    fi
+
+    # ── Skip gate: an empty window has no closed issue AND nothing merged. ─────
+    if $skip_if_no_issues && (( issues_since == 0 )) && [[ -n "$last_tag" ]]; then
+        local merged
+        merged="$(release_notes_merged_since "$last_tag")" || {
+            error "release: cannot tell what merged since ${last_tag}"
             exit 1
-        fi
-        if (( issues_since == 0 )); then
-            info "release: skip — no issues closed since last release (--skip-if-no-issues)"
+        }
+        if [[ -z "$merged" ]]; then
+            info "release: skip — no issues closed since last release and nothing merged (--skip-if-no-issues)"
             exit 0
         fi
     fi
 
-    # ── Compute the next version via the pluggable backend (ADR-011/048). We
-    #    supply D through the backend's documented env seam and the cadence via
-    #    ZBUILD_VERSION_CADENCE; the backend handles the bump logic. ───────────
+    # ── Next version via the pluggable backend; D goes in by its env seam. ─────
     local version
     version="$(ZBUILD_VERSION_ISSUES_SINCE="$issues_since" resolve_repo_version)" || {
         error "release: could not resolve version via versioning backend"
@@ -209,18 +210,8 @@ main() {
     # ── Generate the per-issue release notes for this version. ────────────────
     local notes; notes="$(release_notes_generate "$version" "$milestone" "$since")"
 
-    # ── DOC-REGEN + GATE STEP (REL-E #876) ────────────────────────────────────
-    # Before a release is cut, docs must ship atomically and conform, and the
-    # notes must cover every closed issue. This runs the doc-style gate (#1406's
-    # lint-doc-style.sh — a regenerated page without a newcomer opening fails the
-    # release) AND the per-issue coverage gate (an issue closed in this window
-    # but absent from the notes fails the release). Both are objective, no-LLM,
-    # and MUTATE NOTHING — so they run under --dry-run too (gate, don't cut).
-    #
-    # The actual per-leaf / per-mechanic user-doc GENERATION is delegated to
-    # #1356 (docs-automation, Wishlist); REL-E provides the GATE + the wiring so
-    # REL-D (#877) can regenerate + gate + land docs in the release PR. --force
-    # bypasses the gate for testing / manual cuts.
+    # ── Doc-style + notes-coverage gate (REL-E #876): no LLM, mutates nothing,
+    #    so it runs under --dry-run too; --force bypasses it.
     if ! $force; then
         if ! release_docs_and_coverage_gate "$milestone" "$since" "$notes"; then
             error "release: doc/coverage gate FAILED — refusing to cut the release (use --force to bypass for testing)."

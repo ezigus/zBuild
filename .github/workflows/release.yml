@@ -32,6 +32,33 @@ on:
           - minor
           - major
           - patch
+  workflow_call:
+    inputs:
+      major:
+        description: "Override major (A) version component"
+        required: false
+        default: ""
+        type: string
+      dry_run:
+        description: "Dry run — compute version/notes, open no PR"
+        required: false
+        default: false
+        type: boolean
+      auto_merge:
+        description: "Enable auto-merge on the Release PR when CI is green"
+        required: false
+        default: false
+        type: boolean
+      skip_if_no_issues:
+        description: "Skip (open no PR) when no issues have closed since the last release — used by the weekly cron"
+        required: false
+        default: false
+        type: boolean
+      cadence:
+        description: "Release cadence: minor (default), major, or patch"
+        required: false
+        default: "minor"
+        type: string
   pull_request:
     types: [closed]
     branches:
@@ -40,12 +67,20 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: read
 
+# Both jobs share one job-level group so releases run one at a time; a waiting job
+# is never cancelled (ADR-048 §3).
 jobs:
   open-release-pr:
     name: Open Release PR
-    if: github.event_name == 'workflow_dispatch'
+    # In a called workflow the event name is the caller's (schedule or dispatch).
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    concurrency:
+      group: zbuild-release
+      cancel-in-progress: false
+      queue: max
     steps:
       - name: Checkout with full history
         uses: actions/checkout@v7
@@ -78,13 +113,51 @@ jobs:
             *) echo "::error::Invalid 'cadence' input: must be 'minor', 'major', or 'patch' (got: $CADENCE)"; exit 1 ;;
           esac
 
+      - name: Install the Claude CLI
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Take the release lock
+        id: lock
+        if: inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          source scripts/lib/release-lock.sh
+          release_lock_take
+          echo "ZBUILD_RELEASE_LOCK_HELD=1" >> "$GITHUB_ENV"
+
+      # A concurrency group cannot cover a release whose job ended with work left.
+      - name: Refuse while an earlier release is unfinished
+        if: inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ours='[.[] | select(.headRefName | startswith("release/auto-"))]'
+          open="$(gh pr list --base main --state open --limit 500 --json number,headRefName \
+            --jq "$ours | .[0].number // empty")"
+          if [[ -n "$open" ]]; then
+            echo "::error::Release PR #$open is still open. Merge or close it, then run the release again."
+            exit 1
+          fi
+          last="$(gh pr list --base main --state merged --limit 500 --json number,headRefName,mergedAt \
+            --jq "$ours | sort_by(.mergedAt) | last // empty | \"\(.number) \(.mergedAt)\"")"
+          [[ -n "$last" ]] || exit 0
+          published="$(MERGED_AT="${last#* }" gh release list --limit 100 --json publishedAt \
+            --jq '[.[] | select(.publishedAt >= $ENV.MERGED_AT)] | length')"
+          if [[ "$published" == "0" ]]; then
+            echo "::error::Release PR #${last%% *} is merged but no release was published since. Publish it by hand (scripts/release.sh on main, with --force)."
+            exit 1
+          fi
+
       - name: Validate — dry-run pass
         id: validate
         env:
           MAJOR: ${{ inputs.major }}
           CADENCE: ${{ inputs.cadence }}
           SKIP_IF_NO_ISSUES: ${{ inputs.skip_if_no_issues }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -o pipefail
           # Build args as an array — never an unquoted string — so a value can
           # neither word-split nor glob-expand into extra release.sh flags.
           args=(--dry-run)
@@ -131,6 +204,8 @@ jobs:
           CADENCE: ${{ inputs.cadence }}
           FALLBACK_VERSION: ${{ steps.validate.outputs.version }}
           SKIP_IF_NO_ISSUES: ${{ inputs.skip_if_no_issues }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           # #1490: the PREPARE pass — NO --force. release.sh bumps VERSION+CHANGELOG,
           # regenerates docs (idempotent no-op after the step above), then creates
@@ -147,7 +222,7 @@ jobs:
           if [[ "$SKIP_IF_NO_ISSUES" == "true" ]]; then
             args+=(--skip-if-no-issues)
           fi
-          # If release.sh exits nonzero (gate refused) we skip PR creation.
+          # A refusal by release.sh fails the job with its status.
           # `skip` is ALWAYS written so the create-PR step can gate explicitly.
           # ZBUILD_RELEASE_BRANCH pins the branch release.sh creates + commits on.
           set +e
@@ -159,17 +234,15 @@ jobs:
           # no issues have closed since the last release. This is the empty-week path
           # for the weekly cron: treat it as a clean skip (open NO PR), NOT an error.
           # Detected by release.sh's skip marker rather than rc, since rc is 0 here.
-          if [[ $rc -eq 0 ]] && printf '%s' "$out" | grep -q 'no issues closed since last release'; then
-            echo "No issues closed since last release — skipping PR (empty-week no-op)."
+          if [[ $rc -eq 0 ]] && grep -q 'no issues closed since last release' <<<"$out"; then
+            echo "Nothing to release — skipping PR (empty-week no-op)."
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "version=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [[ $rc -ne 0 ]]; then
-            echo "release.sh exited $rc — gate refused. Skipping PR creation."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "version=" >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "::error::release.sh exited $rc — gate refused; no PR is created."
+            exit "$rc"
           fi
           # Prefer the validated version from the dry-run validate step; fall back
           # to parsing the release/<version> branch line release.sh emits.
@@ -187,11 +260,24 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "skip=false" >> "$GITHUB_OUTPUT"
 
+      # Minted late: it expires after an hour. A PR the App opens starts the
+      # required checks, which one opened with the workflow token does not.
+      - name: Mint the zbuild-bot App token
+        id: app
+        if: inputs.dry_run != true && steps.apply.outputs.skip == 'false'
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.ZBUILD_APP_ID }}
+          private-key: ${{ secrets.ZBUILD_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Push release branch and open PR
         id: push_pr
         if: inputs.dry_run != true && steps.apply.outputs.skip == 'false'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
           VERSION: ${{ steps.apply.outputs.version }}
           BRANCH: ${{ steps.apply.outputs.branch }}
           AUTO_MERGE: ${{ inputs.auto_merge }}
@@ -199,8 +285,15 @@ jobs:
           # #1490: release.sh (prepare) already created BRANCH and committed the
           # bump on it. Push that branch + open the PR here. VERSION + BRANCH both
           # flow in via env: and are only ever referenced as quoted vars.
+          # With nothing required, auto-merge would merge at once: fail closed.
+          required="$(gh api 'repos/{owner}/{repo}/branches/main' \
+            --jq '.protection.required_status_checks.contexts // [] | length')"
+          if [[ ! "$required" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::main has no required status checks; refusing to open a Release PR."
+            exit 1
+          fi
           git push origin "$BRANCH"
-          pr_url="$(gh pr create \
+          pr_url="$(GH_TOKEN="$APP_TOKEN" gh pr create \
             --title "Release ${VERSION}" \
             --body "Automated Release PR for ${VERSION}. Merge to trigger publish." \
             --base main \
@@ -216,23 +309,41 @@ jobs:
       # We publish here, in the same job, to bypass that suppression. The publish
       # job (below) is retained for human-merged PRs where the event fires normally.
       - name: Wait for PR merge and publish (auto_merge same-job path)
-        if: inputs.dry_run != true && steps.apply.outputs.skip == 'false' && inputs.auto_merge == 'true'
+        if: inputs.dry_run != true && steps.apply.outputs.skip == 'false' && inputs.auto_merge == true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ZBUILD_WIKI_REMOTE: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.wiki.git
           PR_URL: ${{ steps.push_pr.outputs.pr_url }}
-          VERSION: ${{ steps.apply.outputs.version }}
+          CADENCE: ${{ inputs.cadence }}
         run: |
-          # Poll until the PR is merged. Cap at 60 × 30 s = 30 min before failing.
+          # Poll until merged: 240 × 60 s = 4 h, which leaves time to publish
+          # inside GitHub's six-hour job limit.
           n=0
-          until [[ "$(gh pr view "$PR_URL" --json state --jq .state)" == "MERGED" ]]; do
-            sleep 30
-            (( ++n > 60 )) && { echo "::error::Timed out waiting for PR to merge after 30 min"; exit 1; }
+          while :; do
+            state="$(gh pr view "$PR_URL" --json state --jq .state || true)"
+            [[ "$state" == "MERGED" ]] && break
+            if [[ "$state" == "CLOSED" ]]; then
+              echo "::error::The Release PR was closed without merging"; exit 1
+            fi
+            if (( ++n > 240 )); then
+              echo "::error::Timed out waiting for PR to merge after 4 hours"; exit 1
+            fi
+            sleep 60
           done
           git fetch origin main
           git checkout main
           git pull --ff-only origin main
-          bash scripts/release.sh --force
+          bash scripts/release.sh --force "--${CADENCE}"
           bash scripts/zbuild docs publish --wiki-only --version "v$(cat VERSION 2>/dev/null || echo 0.0.0)"
+
+      - name: Give back the release lock
+        if: always() && steps.lock.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          source scripts/lib/release-lock.sh
+          release_lock_delete
 
   publish:
     name: Publish Release
@@ -246,6 +357,10 @@ jobs:
       github.event.pull_request.base.ref == 'main' &&
       startsWith(github.event.pull_request.head.ref, 'release/auto-')
     runs-on: ubuntu-latest
+    concurrency:
+      group: zbuild-release
+      cancel-in-progress: false
+      queue: max
     steps:
       - name: Checkout with full history
         uses: actions/checkout@v7
@@ -260,9 +375,35 @@ jobs:
       - name: Install zbuild
         run: ./install.sh
 
-      - name: Publish release (tag + tarball + gh release create)
+      - name: Install the Claude CLI
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Take the release lock
+        id: lock
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          source scripts/lib/release-lock.sh
+          release_lock_take
+          echo "ZBUILD_RELEASE_LOCK_HELD=1" >> "$GITHUB_ENV"
+
+      # The run that opened an auto-merged PR, or a person, may have published it.
+      - name: Check whether this release is already published
+        id: published
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MERGED_AT: ${{ github.event.pull_request.merged_at }}
+        run: |
+          count="$(gh release list --limit 100 --json publishedAt \
+            --jq '[.[] | select(.publishedAt >= $ENV.MERGED_AT)] | length')"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
+      - name: Publish release (tag + tarball + gh release create)
+        if: steps.published.outputs.count == '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ZBUILD_WIKI_REMOTE: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.wiki.git
         # Intentional post-merge --force: the PR already passed gates + review;
         # the security control is the trigger restriction above, not the flag.
         run: bash scripts/release.sh --force
@@ -271,6 +412,15 @@ jobs:
       # merged, already regenerated) docs/wiki/ to the project .wiki.git repo.
       # Runs over HTTPS with the Actions token; `contents: write` covers the wiki.
       - name: Publish generated docs to the wiki (DOC-F)
+        if: steps.published.outputs.count == '0'
         env:
           ZBUILD_WIKI_REMOTE: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.wiki.git
         run: bash scripts/zbuild docs publish --wiki-only --version "v$(cat VERSION 2>/dev/null || echo 0.0.0)"
+
+      - name: Give back the release lock
+        if: always() && steps.lock.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          source scripts/lib/release-lock.sh
+          release_lock_delete

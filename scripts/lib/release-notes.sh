@@ -87,7 +87,7 @@ _rn_fetch_issues() {
     local jq_row='($ENV.ZBUILD_RELNOTES_SINCE // "") as $since | [.[] | select($since == "" or (.closedAt != null and .closedAt >= $since)) | "\(.number)\u0000\(.title)\u0000\([.labels[].name] | join(","))\u0000"] | join("")'
     local args=(issue list --state closed --limit 500 --json "$json_fields" --jq "$jq_row")
     [[ -n "$milestone" ]] && args+=(--milestone "$milestone")
-    ZBUILD_RELNOTES_SINCE="$since" gh "${args[@]}" 2>/dev/null || true
+    ZBUILD_RELNOTES_SINCE="$since" gh "${args[@]}" 2>/dev/null
 }
 
 # ─── _rn_fetch_prs <since_iso> ──────────────────────────────────────────────
@@ -104,13 +104,19 @@ _rn_fetch_prs() {
 
 # ─── release_notes_issue_count <milestone> <since_iso> ──────────────────────
 # D for the versioning backend: number of closed issues since the anchor.
-# Prints an integer (0 when none / gh unavailable).
+# Prints an integer (0 when none); prints nothing when the lookup fails.
 release_notes_issue_count() {
     local milestone="$1" since="$2" n
     local _cn _ct _cl
     n=0
     while _rn_row _cn _ct _cl; do [[ -n "$_cn" ]] && n=$(( n + 1 )); done < <(_rn_fetch_issues "$milestone" "$since")
-    printf '%s' "$n"
+    # $! is the lookup's process substitution: its status is the only sign gh failed.
+    if wait "$!"; then printf '%s' "$n"; fi
+}
+
+# Prints a commit merged since <tag>, or nothing when there is none; fails when git cannot tell.
+release_notes_merged_since() {
+    git log -1 --format=%H "$1..HEAD"
 }
 
 # ─── release_notes_generate <version> <milestone> <since_iso> [date] ────────

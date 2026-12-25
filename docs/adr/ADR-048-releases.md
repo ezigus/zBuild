@@ -14,7 +14,14 @@ Versioning is an ADR-011 backend (`initiative-count` by default); a repository m
 
 ### §3 — Cutting a release
 
-`zbuild --version` prints the stamped `VERSION` file, never a recomputed value. `scripts/release.sh` cuts a release; a major cut (`--major`) needs the milestone "Initiative <A+1>.0" to exist with no open issue, unless `--force`. A scheduled workflow cuts a patch every Monday and skips when no issue has closed. Distribution is the one install path (ADR-023).
+`zbuild --version` prints the stamped `VERSION` file, never a recomputed value. `scripts/release.sh` cuts a release; a major cut (`--major`) needs the milestone "Initiative <A+1>.0" to exist with no open issue, unless `--force`. Distribution is the one install path (ADR-023).
+
+- **Weekly run.** Every Monday a scheduled workflow calls the Release workflow with a patch cadence. The release's jobs are part of that run, so the run fails when any part of the release fails.
+- **Empty week.** A week is skipped only when nothing has merged since the last release tag and no issue has closed, so merged work is released whether or not an issue closed. A failed closed-issue lookup is an unknown count, never zero, and stops the release.
+- **Release PR.** `zbuild-bot` opens it, so the required checks run, and it auto-merges when they pass. The release is refused when `main` requires no checks. A PR closed unmerged, or not merged within four hours, fails the run.
+- **Publishing.** The run that opened an auto-merged PR publishes it. The Publish job publishes a hand-merged one, and skips a release published since its PR merged.
+- **One at a time.** Workflow release jobs wait for each other. Every release that publishes or ships, hand-run included, holds the release lock (the ref `refs/zbuild/release-lock`), so no two run at once. A lock left behind by a killed run is cleared with `gh api -X DELETE 'repos/{owner}/{repo}/git/refs/zbuild/release-lock'`, once no release is running.
+- **Unfinished releases.** The workflow prepares no release while an earlier Release PR is open, or merged and unpublished. A person clears this by merging, closing or publishing it.
 
 ## Why
 
@@ -22,6 +29,12 @@ A version should say how far the work has come, and a major release should mean 
 
 ## Enforced by
 
-- §1 → `tests/unit/compute-version-test.sh`
+- §1 → `tests/unit/compute-version-test.sh`; `tests/integration/release-lock-test.sh` (`DSVERS-1`, the count of releases)
 - §2 → `tests/unit/versioning-backend-test.sh`
 - §3 → `tests/integration/release-sh-major-guardrails-test.sh`; `tests/integration/release-sh-scheduled-test.sh`; `tests/integration/release-yml-version-test.sh`
+  - Weekly run → `tests/integration/release-flow-test.sh` (`DSWKRN-1`)
+  - Empty week → `tests/integration/release-flow-test.sh` (`DSMRGD-1`, `DSSEEN-1`); `tests/integration/release-lock-test.sh` (`DSCNT-1`, `DSPCNT-1`)
+  - Release PR → `tests/integration/release-flow-test.sh` (`DSTOKN-1`, `DSREQ-1`, `DSAUTO-1`, `DSCLSD-1`, `DSTIMO-1`)
+  - Publishing → `tests/integration/release-publish-test.sh` (`DSPBLS-1`, `DSPUBW-1`, `DSHAND-1`)
+  - One at a time → `tests/integration/release-lock-test.sh` (`DSQOPN-1`, `DSQPUB-1`, `DSHRUN-1`, `DSHFRC-1`, `DSWHLD-1`, `DSPHLD-1`, `DSGIVE-1`, `DSWGIV-1`, `DSSHPL-1`)
+  - Unfinished releases → `tests/integration/release-sim-gh-test.sh` (`DSOPNP-1`, `DSUNPB-1`)
