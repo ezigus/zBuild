@@ -29,6 +29,7 @@ setup_test_env "release-sh-ship-idempotent"
 export ZBUILD_RELEASE_REPO="ezigus/zBuild"
 export ZBUILD_VERSION_ANCHOR="1.0"
 export ZBUILD_VERSION_RELEASE_COUNT="1"
+export ZBUILD_VERSION_ISSUES_SINCE="5"  # D too: how it is counted is release-version-count-test.sh
 export ZBUILD_RELEASE_SINCE="2026-07-04T00:00:00Z"
 export ZBUILD_RELEASE_LAST_TAG="v1.0.0"
 

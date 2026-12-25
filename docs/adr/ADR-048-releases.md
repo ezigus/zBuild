@@ -6,7 +6,7 @@
 
 ### §1 — The default scheme is `A.B.C.D`
 
-`A.B` is the last completed initiative (its release is `A.B.0.0`), `C` counts the releases cut since it, and `D` counts the issues closed since it. The `VERSION` file has no leading `v` (tags do) and accepts three or four parts.
+`A.B` is the last completed initiative (its release is `A.B.0.0`), `C` counts the releases cut since it, and `D` counts the issues closed since it, with no limit. `D` never gets smaller within one `A.B`, and a count that cannot be read gives no version. The `VERSION` file has no leading `v` (tags do) and accepts three or four parts.
 
 ### §2 — The scheme is a backend
 
@@ -29,7 +29,7 @@ A version should say how far the work has come, and a major release should mean 
 
 ## Enforced by
 
-- §1 → `tests/unit/compute-version-test.sh`; `tests/integration/release-lock-test.sh` (`DSVERS-1`, the count of releases)
+- §1 → `tests/unit/compute-version-test.sh`; `tests/integration/release-lock-test.sh` (`DSVERS-1`, the count of releases); `tests/integration/release-version-count-test.sh` (`DSCOUNT-1`, `DSCOUNT-2`, `DSNOLESS-1`, `DSCFAIL-1`)
 - §2 → `tests/unit/versioning-backend-test.sh`
 - §3 → `tests/integration/release-sh-major-guardrails-test.sh`; `tests/integration/release-sh-scheduled-test.sh`; `tests/integration/release-yml-version-test.sh`
   - Weekly run → `tests/integration/release-flow-test.sh` (`DSWKRN-1`)

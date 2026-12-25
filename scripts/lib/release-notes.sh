@@ -103,7 +103,7 @@ _rn_fetch_prs() {
 }
 
 # ─── release_notes_issue_count <milestone> <since_iso> ──────────────────────
-# D for the versioning backend: number of closed issues since the anchor.
+# Closed issues since <since>, for the empty-week skip; the list stops at 500, so never D.
 # Prints an integer (0 when none); prints nothing when the lookup fails.
 release_notes_issue_count() {
     local milestone="$1" since="$2" n

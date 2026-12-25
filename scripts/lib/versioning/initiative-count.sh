@@ -102,6 +102,24 @@ _versioning_release_count() {
     printf '%s' "${count:-0}"
 }
 
+# _versioning_issues_since <anchor_xy> — D: the issues closed since vA.B.0.0, from
+# GitHub search's total (a list stops at its limit), never below the D of the
+# latest vA.B.C.D tag, so it never gets smaller within one A.B. Fails, printing
+# nothing, when the count cannot be read.
+_versioning_issues_since() {
+    local a="${1%%.*}" b="${1##*.}" since="" slug n floor=0 tag
+    since="$(git log -1 --format=%cI "v${a}.${b}.0.0" 2>/dev/null || git log -1 --format=%cI "v${a}.${b}.0" 2>/dev/null || true)"
+    slug="${ZBUILD_RELEASE_REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null || true)}"
+    [[ -n "$slug" ]] || { _iv_err "versioning: cannot name the repository to count its closed issues"; return 1; }
+    n="$(gh api -X GET search/issues -f q="repo:${slug} is:issue is:closed${since:+ closed:>=${since}}" \
+        --jq 'if .incomplete_results then "search timed out: incomplete results" else .total_count end' 2>&1 || true)"
+    [[ "$n" =~ ^[0-9]+$ ]] || { _iv_err "versioning: could not count the issues closed since v${a}.${b}.0.0: ${n}"; return 1; }
+    while IFS= read -r tag; do
+        [[ "$tag" =~ ^v${a}\.${b}\.[0-9]+\.([0-9]+)$ ]] && (( BASH_REMATCH[1] > floor )) && floor="${BASH_REMATCH[1]}"
+    done < <(git tag -l "v${a}.${b}.*" 2>/dev/null || true)
+    printf '%s' "$(( n > floor ? n : floor ))"
+}
+
 # ─── initiative-count_version ───────────────────────────────────────────────
 # Strategy entrypoint (NOT pure): gather A.B / C / D from git+gh, then delegate
 # to the pure compute_version. Prints the resolved 4-part version.
@@ -120,9 +138,10 @@ initiative-count_version() {
     [[ -z "$rcount" ]] && rcount="$(_versioning_release_count "$anchor")"
     [[ -z "$rcount" ]] && rcount="0"
 
-    # D (issues closed since anchor) is a gathering concern owned by REL-B's
-    # release cutter (it needs gh + the anchor tag date). REL-A supplies a
-    # deterministic 0 when not provided so the pure assembly stays testable.
+    # D is gathered only for a patch: a minor or major cut resets it to 0 below.
+    if [[ -z "$issues" && "$cadence" == "patch" && "$anchor" =~ ^[0-9]+\.[0-9]+$ ]]; then
+        issues="$(_versioning_issues_since "$anchor")" || return 1
+    fi
     [[ -z "$issues" ]] && issues="0"
 
     # Apply cadence: --minor bumps x (resets y and z); --major bumps w (resets x, y and z).
