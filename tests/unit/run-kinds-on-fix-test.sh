@@ -2,8 +2,9 @@
 # tests/unit/run-kinds-on-fix-test.sh — every stage is offered the run's kinds
 # on fix:, and the reader accepts exactly those (#2853, ADR-068 §4).
 #
-# RK1 every prompt that offers fix: lists the run's kinds but finding: the
-#     shared answer form, the lens prompt, issue-acceptance's prompt
+# RK1 every prompt that offers fix: lists the run's kinds but finding, each
+#     with its description from its stage file, and no other list of kinds:
+#     the shared answer form, the lens prompt, issue-acceptance's prompt
 # RK2 the reader accepts a kind of the run on fix:, and refuses finding and a
 #     kind no stage of the run creates, under an answer and on a new finding
 # RK3 the description of a kind offered on fix: names no stage
@@ -45,12 +46,25 @@ _fix_sets() {
 }
 
 # ── RK1 ──────────────────────────────────────────────────────────────────────
+# Each kind of the run with its description, as its maker's stage file has it.
+_desc() { local -A _dv=(); zb_manifest_records_decl_v _dv "$REPO_ROOT/config/stages/$2.yaml"; printf -- '- %s: %s' "$1" "${_dv[kind.$1.description]}"; }
+_described() {
+    local _k _s _miss=""
+    for _k in requirement:intake design-part:design test:test-author change:build; do
+        _s="$(_desc "${_k%%:*}" "${_k#*:}")"; [[ "$1" == *"$_s"* ]] || _miss+="${_k%%:*} "
+    done
+    printf '%s' "$_miss"
+}
 _a=""; zb_record_answer_form_v _a "change finding"
 assert_eq "[#2853/RK1] the shared answer form offers the run's kinds" "$WANT " "$(_fix_sets "$_a")"
+assert_eq "[#2853/RK1] ...each with its description" "" "$(_described "$_a")"
 _p="$(_rl_build_lens_prompt correctness "diff" "" RL "a shown record")"
 assert_eq "[#2853/RK1] the lens prompt offers the run's kinds, on every fix: line" "$WANT |$WANT " "$(_fix_sets "$_p" | paste -sd'|' -)"
+assert_eq "[#2853/RK1] ...each with its description, and no kind of its own (issue-text is not this run's)" "|no" \
+    "$(_described "$_p")|$([[ "$_p" == *issue-text* ]] && echo yes || echo no)"
 _p="$(source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null; _ia_prompt "the issue" "<none>" "" "<no diff>" pass "" 2>/dev/null)"
 assert_eq "[#2853/RK1] issue-acceptance's prompt offers the run's kinds, on every fix: line" "$WANT |$WANT " "$(_fix_sets "$_p" | paste -sd'|' -)"
+assert_eq "[#2853/RK1] ...each with its description" "" "$(_described "$_p")"
 
 # ── RK2 ──────────────────────────────────────────────────────────────────────
 TE="$T/records-test.json"; BU="$T/records-build.json"; _f="" _c=""
