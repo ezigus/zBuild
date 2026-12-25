@@ -80,9 +80,9 @@ _release_publish() {
             release_exists=true
         fi
         # GitHub refuses a release body over 125000 characters: longer notes give
-        # way to their heading and the full list in CHANGELOG.md at the tag.
+        # way to their heading and a link to their list in CHANGELOG.md at the tag.
         if (( ${#notes} >= 125000 )); then   # the file gets one more newline
-            notes="${notes%%$'\n'*}"$'\n\n'"Every issue closed and pull request merged in this release is listed in [CHANGELOG.md](https://github.com/$(_rn_repo_slug)/blob/${tag}/CHANGELOG.md). The full list is longer than a GitHub release's notes may be."
+            notes="${notes%%$'\n'*}"$'\n\n'"This release's issues and pull requests are listed in [CHANGELOG.md](https://github.com/$(_rn_repo_slug)/blob/${tag}/CHANGELOG.md): the list is longer than a GitHub release's notes may be."
         fi
         # Write notes to a temp file to avoid shell-quoting issues with multi-line content.
         local notes_file; notes_file="$(mktemp)"
