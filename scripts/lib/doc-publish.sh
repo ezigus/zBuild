@@ -101,10 +101,13 @@ doc_publish_wiki() {
 
     local remote; remote="$(_dp_wiki_remote "$repo_root")" || return 1
     local git="${ZBUILD_WIKI_GIT_CMD:-git}"
+    # The remote may carry a token; messages show it without credentials.
+    local shown="$remote"
+    [[ "$remote" =~ ^([^:/]+://)[^/]*@(.*)$ ]] && shown="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
 
     if [[ "$dry_run" == "true" ]]; then
         local n; n="$(find "$repo_root/docs/wiki" -name '*.md' 2>/dev/null | wc -l | tr -d ' ')"
-        printf 'planned wiki: push %s page(s) from docs/wiki/ to %s\n' "$n" "$remote"
+        printf 'planned wiki: push %s page(s) from docs/wiki/ to %s\n' "$n" "$shown"
         return 0
     fi
 
@@ -125,8 +128,8 @@ doc_publish_wiki() {
     "$git" -C "$work" commit -q -m "docs: publish generated wiki${version:+ for $version}" \
         || { error "doc-publish: wiki commit failed"; rm -rf "$work"; return 1; }
     "$git" -C "$work" push origin HEAD >/dev/null 2>&1 \
-        || { error "doc-publish: wiki push to $remote failed"; rm -rf "$work"; return 1; }
-    success "doc-publish: wiki published to $remote"
+        || { error "doc-publish: wiki push to $shown failed"; rm -rf "$work"; return 1; }
+    success "doc-publish: wiki published to $shown"
     rm -rf "$work"
     return 0
 }

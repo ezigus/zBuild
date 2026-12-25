@@ -84,8 +84,8 @@ _versioning_latest_anchor() {
 }
 
 # ─── _versioning_release_count <anchor_xy> ──────────────────────────────────
-# Gathering helper (NOT pure): count prior release tags under this A.B, i.e.
-# tags vA.B.C.D with C>0 (or legacy vA.B.Z, Z>0). Prints an integer.
+# Gathering helper (NOT pure): count prior release tags under this A.B, the
+# A.B.0.0 release included (or legacy vA.B.Z). Prints an integer.
 _versioning_release_count() {
     local anchor_xy="$1" a b count
     a="${anchor_xy%%.*}"; b="${anchor_xy##*.}"
@@ -98,7 +98,6 @@ _versioning_release_count() {
     fi
     count="$( { git tag 2>/dev/null \
         | grep -E "^v${a}\.${b}\.[0-9]+(\.[0-9]+)?$" \
-        | grep -vE "^v${a}\.${b}\.0(\.0)?$" \
         | wc -l | tr -d '[:space:]'; } 2>/dev/null || true )"
     printf '%s' "${count:-0}"
 }
