@@ -83,6 +83,7 @@ else
 fi
 assert_contains "[DSNOTE-1] the release's body points at CHANGELOG.md at its tag" "$(cat "$RELEASE_BODY")" \
     "https://github.com/ezigus/zBuild/blob/v1.0.1.5/CHANGELOG.md"
+assert_contains "[DSNOTE-1] the release's body keeps the version's heading" "$(cat "$RELEASE_BODY")" "## [1.0.1.5]"
 
 # ── DSNOTE-2 ──
 # Given: a week with a few closed issues
@@ -91,6 +92,9 @@ jq -n '[range(1; 4) | {number: (100 + .), title: ("a short issue " + tostring), 
 _publish >/dev/null; rc=$?
 # Then
 assert_eq "[DSNOTE-2] the release is published" "0" "$rc"
-assert_contains "[DSNOTE-2] notes that fit are published as they are" "$(cat "$RELEASE_BODY")" "a short issue 3"
+body="$(cat "$RELEASE_BODY")"
+assert_contains "[DSNOTE-2] notes that fit are published as they are" "$body" "a short issue 1"
+assert_contains "[DSNOTE-2] notes that fit are published as they are" "$body" "a short issue 3"
+assert_eq "[DSNOTE-2] notes that fit get no pointer to CHANGELOG.md" "0" "$(grep -c 'longer than a GitHub release' "$RELEASE_BODY")"
 
 print_test_results
