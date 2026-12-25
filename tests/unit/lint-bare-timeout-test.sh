@@ -12,7 +12,7 @@
 #       reason is itself a failure
 #   L5  tests/ (test-helpers.sh holds a test-only mock) and anything under legacy-DoNotUse/
 #   L6  the real tree — and `npm run lint` runs the lint
-#   L7  scripts/release.sh's `pr checks` call is exempted with a reason
+#   L7  scripts/lib/release-ship.sh's `pr checks` call is exempted with a reason
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -94,9 +94,9 @@ print_test_section "L6: the real tree"
 assert_contains "[L6] npm run lint runs it" \
     "$(jq -r '.scripts.lint' "$REPO_ROOT/package.json")" "bash scripts/lib/lint-bare-timeout.sh"
 
-print_test_section "L7: scripts/release.sh"
+print_test_section "L7: scripts/lib/release-ship.sh"
 assert_contains "[L7] the pr-checks call is exempted with a reason" \
-    "$(/usr/bin/grep -E 'pr checks' "$REPO_ROOT/scripts/release.sh" || true)" "lint-bare-timeout:allow: "
+    "$(/usr/bin/grep -E 'pr checks' "$REPO_ROOT/scripts/lib/release-ship.sh" || true)" "lint-bare-timeout:allow: "
 
 cleanup_test_env
 print_test_results
