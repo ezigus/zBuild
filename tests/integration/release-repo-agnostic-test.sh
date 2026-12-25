@@ -92,6 +92,16 @@ assert_file_exists "[SPEC-3] tarball built for the fixture repo" "$TEST_TEMP_DIR
 # And the source tree's own VERSION was NOT touched.
 assert_eq "[SPEC-3] the source tree's VERSION was not modified" "$_SOURCE_VERSION_BEFORE" "$(cat "$REPO_ROOT/VERSION")"
 
+# ── #1602/DSPBLS-1: a merged VERSION of any shape ADR-048 §1 allows ──
+# Given: the fixture's merged VERSION has three parts
+printf '2.3.4\n' > "$FIX/VERSION"
+# When: it is published as merged
+_out4="$( cd "$_neutral" && ZBUILD_REPO_ROOT="$FIX" ZBUILD_RELEASE_LAST_TAG="v1.0.0" \
+  ZBUILD_RELEASE_SINCE="2026-01-01T00:00:00Z" ZBUILD_VERSION_ISSUES_SINCE="0" ZBUILD_RELEASE_VERSION_FILE="$FIX/VERSION" NO_GITHUB=true \
+  bash "$REPO_ROOT/scripts/release.sh" --dry-run --force --merged 2>&1 || true )"
+# Then
+assert_contains "[#1602/DSPBLS-1] a three-part merged VERSION is published as it is" "$_out4" "planned version: 2.3.4"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
