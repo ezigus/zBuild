@@ -79,14 +79,15 @@ _release_publish() {
         if $gh_cmd release view "$tag" >/dev/null 2>&1; then
             release_exists=true
         fi
-        # GitHub refuses a release body over 125000 characters: longer notes give
-        # way to their heading and a link to their list in CHANGELOG.md at the tag.
-        if (( ${#notes} >= 125000 )); then   # the file gets one more newline
-            notes="${notes%%$'\n'*}"$'\n\n'"This release's issues and pull requests are listed in [CHANGELOG.md](https://github.com/$(_rn_repo_slug)/blob/${tag}/CHANGELOG.md): the list is longer than a GitHub release's notes may be."
-        fi
         # Write notes to a temp file to avoid shell-quoting issues with multi-line content.
         local notes_file; notes_file="$(mktemp)"
         printf '%s\n' "$notes" > "$notes_file"
+        # GitHub refuses a release body over 125000 characters: longer notes give way
+        # to their heading and a link to their list in CHANGELOG.md at the tag. Bytes
+        # are counted, never fewer than characters, whatever the locale.
+        if (( $(wc -c < "$notes_file") > 125000 )); then
+            printf '%s\n\n%s\n' "${notes%%$'\n'*}" "This release's issues and pull requests are listed in [CHANGELOG.md](https://github.com/$(_rn_repo_slug)/blob/${tag}/CHANGELOG.md): the list is longer than a GitHub release's notes may be." > "$notes_file"
+        fi
         local -a gh_args=("$tag" "$tarball" "$sums_file"
             "--title" "zbuild $tag"
             "--notes-file" "$notes_file")
