@@ -32,7 +32,7 @@ A decision a run would have to invent should be made by a person first; a token 
 
 ## Enforced by
 
-- §1 → `tests/unit/runner-contract-lib-seam-test.sh` SPEC-1, SPEC-3, SPEC-6, SPEC-7, CS8; `tests/integration/self-host-snapshot-tracks-tree-test.sh`; `tests/unit/kinds-by-stage-test.sh` KS5
+- §1 → `tests/unit/runner-contract-lib-seam-test.sh` SPEC-1, SPEC-3, SPEC-6, SPEC-7, CS8; `tests/integration/self-host-snapshot-tracks-tree-test.sh`; `tests/unit/kinds-by-stage-test.sh` KS5, KS6
 - §2 → applied in triage; no code reads the field. `tests/unit/runner-contract-lib-seam-test.sh` SPEC-6
 - §3 → `tests/unit/claim-held-for-delivery-test.sh` HD1, HD2; `tests/unit/deliver-template-test.sh` DT1; `tests/integration/deliver-job-workflow-test.sh` DJ1–DJ5, DP1, DP2; `tests/unit/pr-handoff-test.sh`
 - §4 → `tests/unit/git-remote-push-reconcile-test.sh`
