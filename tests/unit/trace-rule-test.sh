@@ -65,7 +65,7 @@ assert_eq "[T1] a file elsewhere does not" "no" "$(_cov scripts/lib/acceptance-b
 assert_eq "[T1] a path that climbs out lies in no area" "no" "$(_cov plugins/p/../../etc/x "plugins/p/")"
 _rule=""; zb_trace_rule_v _rule "a requirement" "the issue's text" 2>/dev/null
 assert_contains "[T1] the rule names what was handed" "$_rule" "Everything here must trace to a requirement."
-assert_contains "[T1] ...a change only a test would pass with is asked for by nothing" "$_rule" "never by a test that would pass with it: such a test asks for more than it was given, and neither is asked for"
+assert_contains "[T1] ...a change only a test would pass with is asked for by nothing" "$_rule" "never by a test that would pass with it: such a test asks for more than it was given: the test must change (fix: test), and the change to the code is asked for by nothing"
 assert_contains "[T1] ...what nothing asks for is taken out, or the kind that asks is changed to ask for it" "$_rule" "What nothing asks for is taken out, or the issue's text is changed to ask for it"
 _lr=""; zb_trace_list_rule_v _lr "a sentence of the issue" "the issue's text" 2>/dev/null
 assert_contains "[T1] ...the list rule too" "$_lr" "What nothing asks for is taken out, or the issue's text is changed to ask for it"
@@ -174,6 +174,8 @@ assert_contains "[T3] a fixed answer to a finding quotes a line it added" "$(_fl
     "<its id>: fixed — <what you changed> quote: <file> | <a line you added for it>"
 assert_contains "[T3] ...every change traces to a design step, in the rule" "$_bp" \
     "Everything here must trace to a design step."
+assert_contains "[#2855/OK3] ...a test that asks for more than it was given is a change to the test" "$_bp" \
+    "such a test asks for more than it was given: the test must change (fix: test)"
 assert_eq "[T3] ...no fixed answer names a file into the change" "0" "$(grep -c 'no fixed answer names' <<< "$_bp")"
 
 # ── T4 ───────────────────────────────────────────────────────────────────────
