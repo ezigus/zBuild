@@ -72,6 +72,18 @@ sim_run dispatch auto_merge=true
 assert_eq "[#1602/DSPUBW-1] a failed publish is attempted and fails the run that opened the PR" "1 failure" \
     "$(sim_gh_count release create) $(sim_conclusion)"
 
+# Given: a Release PR merged by a person, with an issue closing as it lands
+sim_new
+sim_run dispatch
+sim_set '.close_issue_on_merge=true'
+sim_person_merges 100 || true
+# When: the Publish job runs for that merge
+sim_run merged 100
+# Then
+_named="v$(/usr/bin/git --git-dir "$SIM_DIR/gh/zBuild.git" show main:VERSION 2>/dev/null || echo none)"
+assert_eq "[#1602/DSPBLS-1] the Publish job publishes the version the merged Release PR names" "$_named" \
+    "$(sim_tags | grep -v '^v1\.0\.0\.0$' || echo untagged)"
+
 # ── DSHAND-1 ──
 # Given: a merged release already published since its merge
 sim_new
