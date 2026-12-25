@@ -184,8 +184,8 @@ _release_run() {
     # A merged Release PR is published under the version it names, never a recount.
     local version
     if $as_merged; then
-        version="$(<"${ZBUILD_RELEASE_VERSION_FILE:-$REPO_ROOT/VERSION}")" && $force && [[ "$version" =~ ^[0-9]+(\.[0-9]+){3}$ ]] \
-            || { error "release: --merged needs --force and a VERSION file naming A.B.C.D"; exit 1; }
+        version="$(<"${ZBUILD_RELEASE_VERSION_FILE:-$REPO_ROOT/VERSION}")" && $force && [[ "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]] \
+            || { error "release: --merged needs --force and a VERSION file naming a version"; exit 1; }
     else
         version="$(ZBUILD_VERSION_ISSUES_SINCE="$issues_since" resolve_repo_version)" \
             || { error "release: could not resolve version via versioning backend"; exit 1; }
