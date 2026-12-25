@@ -105,9 +105,12 @@ done
 # Filtered to syntax-check: shellcheck/expression findings are style noise on
 # pre-existing scripts and would make this a flaky gate rather than a grammar
 # one. Skips cleanly when actionlint is absent, like every other optional tool
-# in this suite.
+# in this suite. actionlint does not know concurrency's queue key yet, which
+# GitHub added on 2026-05-07 (its changelog: "concurrency groups now allow
+# larger queues"); that one message is ignored.
 if command -v actionlint >/dev/null 2>&1; then
-    _al="$( { actionlint "$REPO_ROOT"/.github/workflows/*.yml 2>&1 || true; } \
+    _al="$( { actionlint -ignore 'unexpected key "queue" for "concurrency" section' \
+        "$REPO_ROOT"/.github/workflows/*.yml 2>&1 || true; } \
         | { grep -F '[syntax-check]' || true; } )"
     if [[ -z "$_al" ]]; then
         assert_pass "[SPEC-7] every workflow passes actionlint syntax-check"

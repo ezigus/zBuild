@@ -38,6 +38,16 @@ sim_check "[#1602/DSADOC-1] publishing after the merge finds claude and has the 
     test "$(sim_count ".kind==\"claude\" and .merged and .token==\"$MODEL_TOKEN\"")" -ge 1
 assert_eq "[#1602/DSADOC-1] the run that publishes succeeds" "success" "$(sim_conclusion)"
 
+# Given: an issue closes while the Release PR waits to merge
+sim_new
+sim_set '.merge_after=600 | .close_issue_on_merge=true'
+# When
+sim_run dispatch auto_merge=true
+# Then
+_named="v$(/usr/bin/git --git-dir "$SIM_DIR/gh/zBuild.git" show main:VERSION 2>/dev/null || echo none)"
+assert_eq "[#1602/DSPBLS-1] what is published is the version the merged Release PR names" "$_named" \
+    "$(sim_tags | grep -v '^v1\.0\.0\.0$' || echo untagged)"
+
 # ── DSPBLS-1 ──
 # Given
 sim_new

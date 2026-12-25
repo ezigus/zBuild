@@ -281,12 +281,23 @@ sim_run dispatch auto_merge=true
 # Then
 assert_eq "[#1602/DSTIMO-1] the one Release PR, with auto-merge asked for, is still open" "1 true OPEN null" \
     "$(sim_get '"\(.prs|length) \(.prs[0].auto) \(.prs[0].state) \(.prs[0].mergedAt)"')"
-sim_check "[#1602/DSTIMO-1] the run waited at least two hours for the merge" \
-    test "$(sim_get '.clock - .prs[0].opened')" -ge 7200
+sim_check "[#1602/DSTIMO-1] the run waited four hours for the merge" \
+    test "$(sim_get '.clock - .prs[0].opened')" -ge 14400
 assert_eq "[#1602/DSTIMO-1] the run fails when the wait reaches its limit" "failure" "$(sim_conclusion)"
 assert_eq "[#1602/DSTIMO-1] the limit is the release's own, inside the job's six hours" "false" \
     "$(sim_get '.job_limit_hit // false')"
 assert_eq "[#1602/DSTIMO-1] nothing is published" "0 0" "$(sim_gh_count release create) $(sim_new_tags)"
+
+# Given: a PR whose required check fails, so it never merges
+sim_new
+sim_set '.check_runs=[{"name": "smoke-check", "bucket": "fail", "state": "FAILURE"}]'
+# When
+sim_run dispatch auto_merge=true
+# Then
+assert_eq "[#1602] a failed required check fails the run" "failure" "$(sim_conclusion)"
+sim_check "[#1602] the run does not wait out its limit for a check that failed" test "$(sim_get '.clock')" -lt 1800
+sim_check "[#1602] the error names the failed check" grep -q 'smoke-check' <<<"$(sim_refusal)"
+assert_eq "[#1602] nothing is published after a failed check" "0 0" "$(sim_gh_count release create) $(sim_new_tags)"
 
 # ── DSREQ-1 ──
 # Given

@@ -71,10 +71,15 @@ def git_o(*args):
 # ── the fake GitHub ─────────────────────────────────────────────────────────
 def merge_pr(s, pr):
     head = git_o("rev-parse", "refs/heads/" + pr["headRefName"])
-    git_o("update-ref", "refs/heads/main", head)
+    squash = git_o("-c", "user.name=GitHub", "-c", "user.email=noreply@github.com",
+                   "commit-tree", head + "^{tree}", "-p", "main", "-m", pr.get("title") or "squash")
+    git_o("update-ref", "refs/heads/main", squash)
     s["clock"] += 1
     pr.update(state="MERGED", mergedAt=iso(s["clock"]), closed=True,
-              mergeCommit={"oid": head}, headRefOid=head)
+              mergeCommit={"oid": squash}, headRefOid=head)
+    if s.get("close_issue_on_merge"):
+        s["issues"].append({"number": 900 + len(s["issues"]), "title": "closed while the PR waited",
+                            "labels": [], "closedAt": iso(s["clock"])})
     s["clock"] += 1
     if s.get("stale_on_merge"):
         save(s)
@@ -135,6 +140,10 @@ def opt(args, *names):
 
 
 def emit(data, args):
+    keep = opt(args, "--json")
+    if keep:
+        pick = lambda d: {k: d.get(k) for k in keep.split(",")} if isinstance(d, dict) else d
+        data = [pick(d) for d in data] if isinstance(data, list) else pick(data)
     q = opt(args, "--jq", "-q")
     if q is None:
         print(json.dumps(data))
@@ -240,6 +249,8 @@ def gh_cmd(s, args):
                 s["clock"] += 30
                 settle(s)
             return 1 if pr["state"] == "CLOSED" else 0
+        if opt(args, "--json") is not None:
+            return emit(s.get("check_runs", [{"name": "CI", "bucket": "pass", "state": "SUCCESS"}]), args)
         print("ci\tpass")
         return 0
     if args[:1] == ["release"]:
@@ -301,6 +312,8 @@ def gh_api(s, args):
         if ref not in s["refs"]:
             return fail("gh: Not Found (HTTP 404)")
         if method == "DELETE":
+            if s.get("fail_ref_delete"):
+                return fail("gh: HTTP 502 deleting the ref")
             del s["refs"][ref]
             return 0
         return emit({"ref": ref, "object": {"sha": s["refs"][ref]}}, args)
@@ -440,6 +453,16 @@ assert_eq "[#1602/DSOPNP-1] another release fails while a Release PR is open" "f
 sim_check "[#1602/DSOPNP-1] the error names that PR" grep -qE '(#|pull/|PR )100([^0-9]|$)' <<<"$(sim_refusal)"
 assert_eq "[#1602/DSOPNP-1] it pushes no branch and opens no PR" "0 0" \
     "$(sim_branch_pushes) $(sim_gh_count pr create)"
+
+# Given: an open PR from a fork, on a branch named like a Release PR
+sim_new
+sim_set '.prs += [{"number": 99, "state": "OPEN", "headRefName": "release/auto-fork", "baseRefName": "main", "isCrossRepository": true, "mergedAt": null, "opened": 0, "labels": []}]'
+: >"$SIM_DIR/calls.jsonl"
+# When
+sim_run dispatch
+# Then
+assert_eq "[#1602/DSOPNP-1] a fork's PR named like a Release PR does not stop a release" "success 1" \
+    "$(sim_conclusion) $(sim_gh_count pr create)"
 
 # ── DSUNPB-1 ──
 # Given: an earlier release published, then that PR merged by a person and never
