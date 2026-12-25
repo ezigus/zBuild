@@ -17,7 +17,7 @@ _ZB_RR_LIB="${BASH_SOURCE[0]%/*}"
 
 # A ref the stage-file check refuses is skipped here (zb_manifest_records_check).
 zb_record_rules_files_v() {
-    local -n _zrf="$1"; local _sd="${2:-}" _rd="${3:-}" _f _m _k _p _id _cr; local -A _seen=() _dv=()
+    local -n _zrf="$1"; local _sd="${2:-}" _rd="${3:-}" _f _m _k _p _id _cr _t; local -A _seen=() _dv=()
     _zrf=()
     if [[ -z "$_rd" ]]; then
         if [[ -n "${ZBUILD_RECORD_RULES:-}" ]]; then _rd="$ZBUILD_RECORD_RULES"; _sd=""
@@ -36,6 +36,9 @@ zb_record_rules_files_v() {
     declare -F zb_manifest_records_decl_v >/dev/null 2>&1 || source "$_ZB_RR_LIB/manifest-records.sh"
     for _m in "$_sd"/*.yaml; do
         [[ -f "$_m" ]] || continue
+        # Parsed only when it names rules at all: most stage files do not.
+        _t=""; IFS= read -r -d '' _t < "$_m" || true
+        [[ "$_t" == *"rules:"* ]] || continue
         _dv=(); zb_manifest_records_decl_v _dv "$_m" || continue
         _id="${_m##*/}"; _id="${_id%.yaml}"; _cr=""; zb_manifest_records_v _cr "$_m" creates
         for _k in "${!_dv[@]}"; do
