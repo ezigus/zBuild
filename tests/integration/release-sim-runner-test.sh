@@ -407,6 +407,9 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/release-flow-test.sh"
 
 print_test_header "a refused release fails its job (#1602)"
 setup_test_env "release-sim-runner"
+# The offline GitHub stands in for an Ubuntu runner: its Python YAML, Bash 5,
+# flock and timeout in /usr/bin.
+skip_unless_platform linux
 
 # ── DSREF-1 ──
 # Given: release.sh passes its dry run and refuses while preparing

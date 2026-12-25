@@ -7,6 +7,9 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/release-flow-test.sh"
 
 print_test_header "publishing a release on an offline GitHub (#1602)"
 setup_test_env "release-publish"
+# The offline GitHub stands in for an Ubuntu runner: its Python YAML, Bash 5,
+# flock and timeout in /usr/bin.
+skip_unless_platform linux
 
 # ── DSPDOC-1 ──
 # Given: a hand-merged Release PR, a page gone stale since, no model CLI

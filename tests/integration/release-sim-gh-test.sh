@@ -422,6 +422,9 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/release-flow-test.sh"
 
 print_test_header "no release over an unfinished one (#1602)"
 setup_test_env "release-sim-gh"
+# The offline GitHub stands in for an Ubuntu runner: its Python YAML, Bash 5,
+# flock and timeout in /usr/bin.
+skip_unless_platform linux
 
 # ── DSOPNP-1 ──
 # Given: an earlier Release PR, opened by the workflow itself and still open
@@ -461,8 +464,8 @@ assert_eq "[#1602/DSUNPB-1] it pushes no branch and opens no PR" "0 0" \
 sim_run merged 100
 sim_commit "more work"
 : >"$SIM_DIR/calls.jsonl"
-# When
-sim_run dispatch
+# When: a patch, so only the refusal is tested, not how a minor release is versioned
+sim_run dispatch cadence=patch
 # Then
 assert_eq "[#1602/DSUNPB-1] once it is published another release is prepared" "success 1" \
     "$(sim_conclusion) $(sim_gh_count pr create)"

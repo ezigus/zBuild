@@ -13,6 +13,9 @@ print_test_header "release lock, release queue and issue lookup (#1602)"
 # The sandbox path reaches what the steps print, so it must not read as the
 # name the refusals are searched for.
 setup_test_env "rel-mutex"
+# The offline GitHub stands in for an Ubuntu runner: its Python YAML, Bash 5,
+# flock and timeout in /usr/bin.
+skip_unless_platform linux
 
 hook_out() { cat "$SIM_DIR/hook.out" 2>/dev/null || true; }
 hook_rc() { cat "$SIM_DIR/hook.rc" 2>/dev/null || echo "never-ran"; }

@@ -192,6 +192,9 @@ sim_why() { printf '%s\n' "$SIM_OUT"; sim_step_output | tail -n 25; }
 
 print_test_header "release PR on an offline GitHub (#1602)"
 setup_test_env "release-flow"
+# The offline GitHub stands in for an Ubuntu runner: its Python YAML, Bash 5,
+# flock and timeout in /usr/bin.
+skip_unless_platform linux
 
 # ── DSTOKN-1 ──
 # Given
