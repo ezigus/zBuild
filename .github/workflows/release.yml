@@ -352,8 +352,11 @@ jobs:
             # GitHub reruns a workflow run only once all its jobs have ended.
             for run in $now; do
               if [[ "$(gh run view "$run" --json status --jq .status || true)" != "completed" ]]; then
-                [[ " $told " == *" $run "* ]] || echo "A required check was cancelled: waiting for workflow run $run to end, to rerun it"
-                told+=" $run"; continue
+                if [[ " $told " != *" $run "* ]]; then
+                  echo "A required check was cancelled: waiting for workflow run $run to end, to rerun it"
+                  told+=" $run"
+                fi
+                continue
               fi
               echo "Rerunning workflow run $run: GitHub cancelled a required check"
               gh run rerun "$run" --failed

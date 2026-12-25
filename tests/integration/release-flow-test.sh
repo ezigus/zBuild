@@ -326,7 +326,7 @@ assert_eq "[#2847/DSAOFF-1] a PR whose state GitHub did not give still has its a
 # ── DSAOFF-2 ──
 # Given: the job's earlier work took long, so GitHub's six-hour limit cancels the job mid-wait
 sim_new
-sim_set '.job_time_used=10000'
+sim_set '.job_time_used=21000'
 # When
 sim_run dispatch auto_merge=true
 # Then
