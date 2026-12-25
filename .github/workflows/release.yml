@@ -325,7 +325,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ steps.push_pr.outputs.pr_url }}
         run: |
-          rerun=""
+          rerun="" told=""
           while :; do
             state="$(gh pr view "$PR_URL" --json state --jq .state || true)"
             [[ "$state" == "MERGED" ]] && break
@@ -351,7 +351,10 @@ jobs:
             fi
             # GitHub reruns a workflow run only once all its jobs have ended.
             for run in $now; do
-              [[ "$(gh run view "$run" --json status --jq .status || true)" == "completed" ]] || continue
+              if [[ "$(gh run view "$run" --json status --jq .status || true)" != "completed" ]]; then
+                [[ " $told " == *" $run "* ]] || echo "A required check was cancelled: waiting for workflow run $run to end, to rerun it"
+                told+=" $run"; continue
+              fi
               echo "Rerunning workflow run $run: GitHub cancelled a required check"
               gh run rerun "$run" --failed
               rerun+=" $run"
@@ -376,9 +379,9 @@ jobs:
           bash scripts/release.sh --force --merged
           bash scripts/zbuild docs publish --wiki-only --version "v$(cat VERSION 2>/dev/null || echo 0.0.0)"
 
-      # A run that gives up leaves no PR that could still merge with no run to publish it.
+      # A run that gives up, or is cancelled, leaves no PR that could still merge with no run to publish it.
       - name: Turn off the Release PR's auto-merge
-        if: failure() && steps.push_pr.outputs.pr_url != '' && inputs.auto_merge == true
+        if: (failure() || cancelled()) && steps.push_pr.outputs.pr_url != '' && inputs.auto_merge == true
         timeout-minutes: 5
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
