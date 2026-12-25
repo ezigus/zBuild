@@ -5,6 +5,7 @@
 # DSLIST-1 a window larger than GitHub's list limit is listed in full
 # DSLIST-2 a window of 1000 or more stops the release; nothing is published
 # DSLIST-3 a lookup that fails stops the release; it never reads as an empty list
+# DSLIST-4 a cutoff in any time zone keeps every item from the window's first hours
 #
 # The fake gh answers as GitHub does: a list holds the newest-created first and
 # stops at --limit (30 when not given); --search "closed:>=" / "merged:>=" keeps
@@ -59,8 +60,9 @@ case "${1:-} ${2:-}" in
         if [[ "$search" =~ (closed|merged):\>=([^[:space:]]+) ]]; then
             since="${BASH_REMATCH[2]}"; (( limit > 1000 )) && limit=1000
         fi
+        # GitHub reads the cutoff with its time-zone offset.
         jq --arg f "$field" --arg s "$since" --argjson n "$limit" \
-            "[.[] | select(\$s == \"\" or ((.[\$f] // \"\") >= \$s))] | .[:\$n]" "$list" \
+            "[.[] | select(\$s == \"\" or ((.[\$f] // \"\" | fromdateiso8601) >= (\$s | sub(\"Z\$\"; \"+00:00\") | (.[0:19] + \"Z\" | fromdateiso8601) - ((.[20:22] | tonumber) * 3600 + (.[23:25] | tonumber) * 60) * (if .[19:20] == \"+\" then 1 else -1 end))))] | .[:\$n]" "$list" \
             | jq -r "${jq_filter:-.}" ;;  # sigpipe-ok: jq reads all its input
     "release view") exit 1 ;;
     "release create") echo "$*" >> "$GH_RELEASES" ;;
@@ -136,5 +138,17 @@ for kind in issue pr; do
     assert_eq "[DSLIST-3] nothing is published ($kind lookup failed)" "0" "$(grep -c 'release create' "$GH_RELEASES" || true)"
 done
 export MOCK_LIST_FAILS="" MOCK_FROM_CALL=1
+
+# ── DSLIST-4 ──
+# Given: the last release's time is 02:00 at +02:00 (00:00 UTC), and an issue and a
+# pull request closed at 01:00 UTC, inside the window
+_items 7000 1 closedAt "2026-07-04T01:00:00Z" > "$MOCK_ISSUE_LIST_JSON"
+_items 8000 1 mergedAt "2026-07-04T01:00:00Z" > "$MOCK_PR_LIST_JSON"
+# When
+out="$(ZBUILD_RELEASE_SINCE="2026-07-04T02:00:00+02:00" _run --dry-run)"; rc=$?
+# Then
+assert_eq "[DSLIST-4] the notes are made" "0" "$rc"
+assert_contains "[DSLIST-4] an issue closed in the window's first hours is listed" "$out" "/issues/7000)"
+assert_contains "[DSLIST-4] a pull request merged in the window's first hours is listed" "$out" "/pull/8000)"
 
 print_test_results
