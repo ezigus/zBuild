@@ -72,6 +72,11 @@ _rn_row() {
     IFS= read -r -d '' _rnr_n && IFS= read -r -d '' _rnr_t && IFS= read -r -d '' _rnr_l
 }
 
+# The cutoff as a moment, $cut, from ZBUILD_RELNOTES_SINCE in any time zone (git's
+# %cI gives the tagger's offset): compared as text, +02:00 would drop two hours.
+# shellcheck disable=SC2016  # jq's own variables
+_RN_CUT='($ENV.ZBUILD_RELNOTES_SINCE // "") as $since | ($since | if . == "" then 0 else sub("Z$"; "+00:00") | (.[0:19] + "Z" | fromdateiso8601) - ((.[20:22] | tonumber) * 3600 + (.[23:25] | tonumber) * 60) * (if .[19:20] == "+" then 1 else -1 end) end) as $cut'
+
 # ─── _rn_fetch_issues <milestone> <since_iso> ───────────────────────────────
 # Emit TSV rows "number<TAB>title<TAB>labels_csv" for CLOSED issues. When a
 # milestone is given, scope to it. When <since_iso> is non-empty, ALSO drop
@@ -84,7 +89,7 @@ _rn_fetch_issues() {
     # gh's `--jq` runs jq internally and has no `--arg`, but exposes the process
     # env via jq's `$ENV`. Read the since-cutoff from ZBUILD_RELNOTES_SINCE so the
     # date is injection-safe. Empty cutoff (genesis) keeps every row.
-    local jq_row='($ENV.ZBUILD_RELNOTES_SINCE // "") as $since | [.[] | select($since == "" or (.closedAt != null and .closedAt >= $since)) | "\(.number)\u0000\(.title)\u0000\([.labels[].name] | join(","))\u0000"] | join("")'
+    local jq_row="${_RN_CUT}"' | [.[] | select($since == "" or (.closedAt != null and (.closedAt | fromdateiso8601) >= $cut)) | "\(.number)\u0000\(.title)\u0000\([.labels[].name] | join(","))\u0000"] | join("")'
     local args=(issue list --state closed --json "$json_fields" --jq "$jq_row")
     [[ -n "$milestone" ]] && args+=(--milestone "$milestone")
     [[ -n "$since" ]] && args+=(--search "closed:>=${since}")
@@ -97,7 +102,7 @@ _rn_fetch_issues() {
 _rn_fetch_prs() {
     local since="$1"
     local json_fields="number,title,labels,mergedAt"
-    local jq_row='($ENV.ZBUILD_RELNOTES_SINCE // "") as $since | [.[] | select($since == "" or (.mergedAt != null and .mergedAt >= $since)) | "\(.number)\u0000\(.title)\u0000\([.labels[].name] | join(","))\u0000"] | join("")'
+    local jq_row="${_RN_CUT}"' | [.[] | select($since == "" or (.mergedAt != null and (.mergedAt | fromdateiso8601) >= $cut)) | "\(.number)\u0000\(.title)\u0000\([.labels[].name] | join(","))\u0000"] | join("")'
     local args=(pr list --state merged --json "$json_fields" --jq "$jq_row")
     [[ -n "$since" ]] && args+=(--search "merged:>=${since}")
     ZBUILD_RELNOTES_SINCE="$since" _rn_whole "pull requests merged" gh "${args[@]}"
