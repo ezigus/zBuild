@@ -165,8 +165,8 @@ zb_records_seen_run_v() { _zb_records_run_v "$1" ZBUILD_RECORDS_SEEN zb_records_
 zb_records_makers_run_v() { _zb_records_run_v "$1" ZBUILD_RECORDS_MAKERS zb_records_makers_v; }
 
 # zb_run_fix_kinds_v <var> [line-var] — the kinds a finding may name on fix:
-# (ADR-068 §4): each kind a stage of the run creates, but finding, in the run's
-# order; with no run, each kind the rules have. Into [line-var], the fix: line
+# (ADR-068 §4): each kind a stage of the run creates, but finding, by name;
+# with no run, each kind the rules have. Into [line-var], the fix: line
 # every prompt shows them on. No process.
 zb_run_fix_kinds_v() {
     local -n _zfk="$1"; local _zfk_mk="" _w _f; local -A _zfk_s=()

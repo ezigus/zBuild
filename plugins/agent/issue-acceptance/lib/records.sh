@@ -29,8 +29,8 @@ declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../.
 # (the issue's words) and _IA_REPO. Another stage's finding it was shown it
 # answers fixed, wrong or not mine. Each requirement and limit shown is answered holds or is the one
 # record an unmet (a requirement) or broken-limit (a limit) finding is about,
-# never both; that finding names the one kind that must change (change, design-
-# part or test; change when it names none). An unasked finding is about the
+# never both; that finding names the one kind that must change (a kind of the
+# run, which the reader holds it to; change when it names none). An unasked finding is about the
 # quoted file's change record and names the change. A question is about the
 # issue text its words are in. Every finding quotes: <file> | <a line of three
 # words or more> in that file, or, for a question, words of the issue. The
@@ -79,7 +79,6 @@ _ia_hold() {
                 elif $t != "unasked" and $t != "question" and ($shown | length) > 0 and ($shown | index($ab)) == null then .hard += ["line \($o.line): \($o.code) is about \(if $ab == "" then "nothing" else $ab end): a finding is about one requirement or limit shown to you: about: <its id>"]
                 elif $t == "unmet" and ($lm | index($ab)) != null then .hard += ["line \($o.line): \($o.code) is unmet and about the limit \($ab): a limit the change breaks is broken-limit"]
                 elif $t == "broken-limit" and ($lm | index($ab)) == null then .hard += ["line \($o.line): \($o.code) is broken-limit and about \($ab), which is not a limit: a requirement not met is unmet"]
-                elif ($t | IN("unmet", "broken-limit")) and ($fx | IN("", "change", "design-part", "test") | not) then .hard += ["line \($o.line): \($o.code) has fix: \($fx): what must change is change, design-part or test"]
                 elif $t == "question" and ($fx | IN("", "issue-text") | not) then .hard += ["line \($o.line): \($o.code) is a question: what must change is the issue'"'"'s text, with no fix: line"]
                 elif ($it | length) == 0 and ($t == "question" or $ab == "") then .hard += ["line \($o.line): \($o.code) is about the issue, and no issue text is shown to be about: leave it out"]
                 else
