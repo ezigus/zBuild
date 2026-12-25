@@ -106,11 +106,7 @@ printf '2.3\n' > "$FIX/VERSION"
 _out5="$( cd "$_neutral" && ZBUILD_REPO_ROOT="$FIX" ZBUILD_RELEASE_LAST_TAG="v1.0.0" \
   ZBUILD_RELEASE_SINCE="2026-01-01T00:00:00Z" ZBUILD_VERSION_ISSUES_SINCE="0" ZBUILD_RELEASE_VERSION_FILE="$FIX/VERSION" NO_GITHUB=true \
   bash "$REPO_ROOT/scripts/release.sh" --dry-run --force --merged 2>&1 || true )"
-if [[ "$_out5" != *"planned version:"* ]]; then
-    assert_pass "[#1602/DSMVER-3] a two-part merged VERSION is never published"
-else
-    assert_fail "[#1602/DSMVER-3] a two-part merged VERSION is never published" "$_out5"
-fi
+assert_contains "[#1602/DSMVER-3] a two-part merged VERSION is refused, never published" "$_out5" "three or four parts"
 
 cleanup_test_env
 print_test_results
