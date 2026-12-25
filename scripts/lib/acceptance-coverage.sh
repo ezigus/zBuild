@@ -47,16 +47,16 @@ _acceptance_trim_label() {
 }
 
 # acceptance_find_assertion_label <repo_root> <spec_id> <testfiles...>  (#1684)
-# Echoes the label of an assertion that actually runs for <spec_id>, trimmed by
-# _acceptance_trim_label. Empty string when the tag appears nowhere.
+# Echoes the label of every assertion that actually runs for <spec_id>, one a
+# line, each trimmed by _acceptance_trim_label. Empty when the tag appears nowhere.
 #
 # Two passes, and the reason is the whole point of this function. These testfiles
 # routinely contain [<spec_id>] as FIXTURE text — tests-of-the-gate write sandbox
 # repos whose bodies carry tags, and a fixture line is not an assertion. Taking
 # the first textual match therefore reports a label that was never asserted,
 # which is worse than reporting nothing: it reads as confirmation. Pass 1 takes
-# the first line that INVOKES an assertion helper; only when no declared file has
-# one does pass 2 fall back to any tagged line.
+# every line that INVOKES an assertion helper; only when no declared file has
+# one does pass 2 fall back to every tagged line.
 #
 # Residual: SPEC ids are file-global, so a file carrying the same id for a
 # DIFFERENT design's SPEC can still win pass 1 — see #1691.
@@ -222,9 +222,10 @@ acceptance_testfile_source() {
 
 acceptance_find_assertion_label() {
     local repo_root="${1:-}" spec_id="${2:-}"; shift 2
-    local pass tf abs match i line
+    local pass tf abs match i line found
     local -a _ctg=(); acceptance_spec_tags_v _ctg "$spec_id"
     for pass in assert any; do
+        found=0
         for tf in "$@"; do
             [[ -z "$tf" ]] && continue
             abs="$repo_root/$tf"
@@ -241,16 +242,16 @@ acceptance_find_assertion_label() {
                     (( ucheck[i] && ustart[i] == i )) || continue
                     _acceptance_holds_tag "${utext[i]}" "${_ctg[@]}" || continue
                     match="${utext[i]//\\$'\n'/ }"; match="${match//$'\n'/ }"
-                    break
+                    _acceptance_trim_label "$match"; found=1
                 done
             else
-                match="$(grep -m1 -F "${_ctg[@]/#/-e}" "$abs" 2>/dev/null || true)"
-            fi
-            if [[ -n "$match" ]]; then
-                _acceptance_trim_label "$match"
-                return 0
+                match="$(grep -F "${_ctg[@]/#/-e}" "$abs" 2>/dev/null || true)"
+                [[ -n "$match" ]] || continue
+                while IFS= read -r line; do _acceptance_trim_label "$line"; done <<< "$match"
+                found=1
             fi
         done
+        (( found )) && return 0
     done
     return 0
 }

@@ -15,8 +15,9 @@
 #                    weak assertion is the one real gaming vector
 #   SPEC-4 [guard] : a '#' inside a quoted string is NOT a comment; severing
 #                    there corrupts the very input being judged
-#   SPEC-5 [guard] : acceptance_find_assertion_label is UNCHANGED — the operator
-#                    readout and the goldens that pin it are not in scope
+#   SPEC-5 [guard] : acceptance_find_assertion_label is a different job — the
+#                    operator readout gives each tagged assertion's own line,
+#                    one a line (#2856), never the stanza around it
 #   SPEC-6 [change]: the test's setup travels too — everything above the tagged
 #                    stanza back to the previous assertion, blank lines or not —
 #                    and the tagged lines are marked ">> " (#1944 run
@@ -84,14 +85,14 @@ assert_contains "[SPEC-6][change] the tagged line is marked" "$OUT6" '>> assert_
 assert_eq "[SPEC-6][guard] the previous assertion is NOT swept in" \
     "0" "$(grep -c 'an earlier test' <<< "$OUT6" || true)"
 
-# The operator readout is a different job and stays exactly as it was.
+# The operator readout is a different job: each tagged assertion's own line.
 LBL="$(acceptance_find_assertion_label "$R" "SPEC-1" "tests/sample-test.sh" 2>/dev/null || true)"
-assert_contains "[SPEC-5][guard] the label helper still returns its single line" \
+assert_contains "[SPEC-5][guard] the label helper returns the tagged assertion's own line" \
     "$LBL" "the event was emitted"
-# One line, no embedded newline. `wc -l` counts terminators, not lines, so a
-# single unterminated line is 0 — asserting "1" here tested the harness.
-assert_eq "[SPEC-5][guard] and still only ONE line, unlike the sources helper" \
-    "0" "$(printf '%s' "$LBL" | grep -c '^' | tr -d ' ' | awk '{print $1-1}')"
+assert_eq "[SPEC-5][guard] ...one line for each of the three tagged assertions (#2856)" \
+    "3" "$(grep -c '\[SPEC-1\]' <<< "$LBL")"
+assert_eq "[SPEC-5][guard] ...and none of the stanza around them, unlike the sources helper" \
+    "0" "$(grep -c 'design.timeout.stub_written' <<< "$LBL")"
 
 print_test_results
 exit $((FAIL > 0))

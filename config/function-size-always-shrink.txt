@@ -9,7 +9,7 @@
 688|core/router/route.sh|_route_to_model_loop_run
 301|plugins/agent/build/plugin.sh|_build_stage_run_inner
 264|plugins/tool/pr-delivery/plugin.sh|_pr_stage_run_inner
-351|plugins/agent/test-author/plugin.sh|test_author_run
+350|plugins/agent/test-author/plugin.sh|test_author_run
 339|plugins/tool/pr-delivery/lib/open.sh|_pr_open_run_inner
 387|plugins/tool/test/lib/acceptance-check.sh|acceptance_gate_run
 277|plugins/tool/test/lib/run.sh|_test_run_inner
