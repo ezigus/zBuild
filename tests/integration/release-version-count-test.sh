@@ -64,10 +64,11 @@ planned() {
 }
 
 # ── DSCOUNT-1 ──
-# Given: 518 issues closed before v1.2.1.30 and 3 after, 521 since v1.2.0.0
+# Given: 518 issues closed before v1.2.1.30 and 3 after, 521 since v1.2.0.0, and 40 before it
 : >"$CLOSED"
 closes 3 2026-08-01T00:00:00Z
 closes 518 2026-07-10T00:00:00Z
+closes 40 2026-06-01T00:00:00Z
 # When
 out="$(planned)"
 # Then
