@@ -68,6 +68,9 @@ permissions:
   contents: write
   pull-requests: write
   issues: read
+  # The merge wait reads the Release PR's required checks.
+  checks: read
+  statuses: read
 
 # Both jobs share one job-level group so releases run one at a time; a waiting job
 # is never cancelled (ADR-048 §3).

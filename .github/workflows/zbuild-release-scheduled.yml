@@ -36,6 +36,9 @@ permissions:
   contents: write
   pull-requests: write
   issues: read
+  # The merge wait reads the Release PR's required checks.
+  checks: read
+  statuses: read
 
 # No concurrency group here: the called jobs hold zbuild-release themselves, and a
 # caller holding it would deadlock them.
