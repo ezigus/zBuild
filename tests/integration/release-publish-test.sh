@@ -27,6 +27,17 @@ sim_check "[#1602/DSPDOC-1] the publish step finds claude and has the model toke
     test "$(sim_count ".kind==\"claude\" and .job==\"publish\" and .token==\"$MODEL_TOKEN\"")" -ge 1
 assert_eq "[#1602/DSPDOC-1] the Publish job succeeds" "success" "$(sim_conclusion)"
 
+# ── DSOPNP-1 ──
+# Given: a fork's PR on a release/auto-* branch, merged by a person
+sim_new
+sim_run dispatch
+sim_set '(.prs[] | select(.number == 100)).isCrossRepository = true'
+sim_person_merges 100 || true
+# When
+sim_run merged 100
+# Then
+assert_eq "[#1602/DSOPNP-1] a fork's merged PR is never published" "0 0" "$(sim_gh_count release create) $(sim_new_tags)"
+
 # ── DSADOC-1 ──
 # Given: auto-merge, a page gone stale by the merge, no model CLI
 sim_new

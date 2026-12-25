@@ -348,7 +348,8 @@ def context(event, pr_number=None):
         github["event"] = {"action": "closed", "number": pr["number"], "pull_request": {
             "number": pr["number"], "merged": pr["state"] == "MERGED", "merged_at": pr["mergedAt"],
             "merge_commit_sha": (pr["mergeCommit"] or {}).get("oid"), "html_url": pr["url"],
-            "title": pr["title"], "head": {"ref": pr["headRefName"], "sha": pr["headRefOid"]},
+            "title": pr["title"], "head": {"ref": pr["headRefName"], "sha": pr["headRefOid"], "repo": {
+                "full_name": "someone/zBuild" if pr.get("isCrossRepository") else SLUG}},
             "base": {"ref": pr["baseRefName"]}}}
     return github
 
