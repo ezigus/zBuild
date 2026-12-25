@@ -6,7 +6,7 @@
 #     shared answer form, the lens prompt, issue-acceptance's prompt
 # RK2 the reader accepts a kind of the run on fix:, and refuses finding and a
 #     kind no stage of the run creates, under an answer and on a new finding
-# RK3 a kind's description names no stage
+# RK3 the description of a kind offered on fix: names no stage
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -79,14 +79,22 @@ fix: $_k" > /dev/null
 done
 
 # ── RK3 ──────────────────────────────────────────────────────────────────────
-# Each kind's description, but finding's, in the tree's stage files.
+# Each description of a kind offered on fix: (every kind but finding, whose
+# description is each stage's of its own findings), in the tree's stage files.
+# A stage is named by its id; design and test are also plain words, so for
+# them only the possessive counts.
+_ids=""
+for _m in "$REPO_ROOT"/config/stages/*.yaml; do
+    _k="${_m##*/}"; _k="${_k%.yaml}"
+    case "$_k" in design|test) _ids+="${_ids:+|}$_k's" ;; *) _ids+="${_ids:+|}$_k" ;; esac
+done
 _bad=""
 for _m in "$REPO_ROOT"/config/stages/*.yaml; do
     declare -A _dv=(); zb_manifest_records_decl_v _dv "$_m"
     for _k in "${!_dv[@]}"; do
         [[ "$_k" =~ ^kind\.([a-z-]+)\.description$ && "${BASH_REMATCH[1]}" != finding ]] || continue
         _d=" ${_dv[$_k]} "
-        [[ "$_d" =~ [^a-z-](hydrate|intake|build|test-author|issue-acceptance|lens|design\'s|test\'s)[^a-z-] ]] \
+        [[ "$_d" =~ [^a-z-]($_ids)[^a-z-] ]] \
             && _bad+="${_m##*/} ${BASH_REMATCH[1]}; "
     done
     unset _dv

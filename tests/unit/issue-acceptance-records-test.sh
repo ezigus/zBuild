@@ -146,6 +146,10 @@ assert_contains "[IAR4] the reason names it" "$(_res .reason)" "RQPUSH-1"
 _setup s4b
 _IAR_ANSWER="${_IAR_ANSWER/fix: change/fix: design-part}"; _run
 assert_eq "[IAR4] ...or the design part, when the design must change" "design-part" "$(_recs '[.records[] | select(.kind == "finding")][0].fields.fix')"
+# #2853: its prompt offers every kind of the run on fix:, and its check keeps any of them.
+_setup s4c
+_IAR_ANSWER="${_IAR_ANSWER/fix: design-part/fix: requirement}"; _run
+assert_eq "[#2853/RK1] ...or the requirement, a kind its prompt offers: kept, and judged" "fail|requirement" "$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].fields.fix')"
 
 print_test_section "IAR5: a broken limit"
 _setup s5
