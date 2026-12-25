@@ -34,6 +34,7 @@ export MOCK_PR_LIST_JSON="$TEST_TEMP_DIR/prs.json"
 export RELEASE_BODY="$TEST_TEMP_DIR/release-body.md"
 printf '[]\n' > "$MOCK_PR_LIST_JSON"
 
+# shellcheck disable=SC2016  # the fake's body is its own script, expanded when it runs
 mock_binary "gh" '
 jq_filter="" notes=""
 for ((i=1; i<=$#; i++)); do
@@ -71,7 +72,7 @@ _publish() {
 # Given: 1500 closed issues with long titles, far more than GitHub takes as notes
 jq -n '[range(1; 1501) | {number: (1000 + .), title: ("a closed issue whose title is long enough to fill the notes, number " + tostring), labels: [{name: "bug"}], closedAt: "2026-07-05T10:00:00Z"}]' > "$MOCK_ISSUE_LIST_JSON"
 # When
-out="$(_publish)"; rc=$?
+_publish >/dev/null; rc=$?
 # Then
 assert_eq "[DSNOTE-1] the release is published when its notes pass GitHub's limit" "0" "$rc"
 body_len="$(wc -c < "$RELEASE_BODY" | tr -d ' ')"
@@ -87,7 +88,7 @@ assert_contains "[DSNOTE-1] the release's body points at CHANGELOG.md at its tag
 # Given: a week with a few closed issues
 jq -n '[range(1; 4) | {number: (100 + .), title: ("a short issue " + tostring), labels: [{name: "bug"}], closedAt: "2026-07-05T10:00:00Z"}]' > "$MOCK_ISSUE_LIST_JSON"
 # When
-out="$(_publish)"; rc=$?
+_publish >/dev/null; rc=$?
 # Then
 assert_eq "[DSNOTE-2] the release is published" "0" "$rc"
 assert_contains "[DSNOTE-2] notes that fit are published as they are" "$(cat "$RELEASE_BODY")" "a short issue 3"
