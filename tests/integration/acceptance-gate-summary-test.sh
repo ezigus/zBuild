@@ -125,6 +125,18 @@ assert_contains "[SPEC-3] S16: persisted artifact carries the design/asserts pai
     "$(cat "$REPO16/.zbuild-state/artifacts/acceptance-summary.txt" 2>/dev/null)" \
     "asserts: # [DSSPEC-1] feature works as expected"
 
+# ── S17 (#2856, ADR-069 §4): a SPEC with two tagged assertions shows both ──────
+REPO17="$(_build_repo gate-enrich-two '#!/usr/bin/env bash
+# [DSSPEC-1] feature works as expected
+# [DSSPEC-1] the alert step is there
+impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
+[[ -f "$impl" ]] || exit 1
+source "$impl"; my_feature')"
+_design "$REPO17" $'DSSPEC: proposed — feature works as expected\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature works as expected\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
+set +e; _run_gate_with_summary "$REPO17"; set -e
+assert_contains "[#2856/AS2] S17: the first tagged assertion is shown" "$SUMMARY" "asserts: # [DSSPEC-1] feature works as expected"
+assert_contains "[#2856/AS2] S17: ...and the second, on its own asserts: line" "$SUMMARY" "asserts: # [DSSPEC-1] the alert step is there"
+
 # (S16c, a SPEC with no description text: design's take refuses a record with
 #  no words, so none reaches the gate.)
 

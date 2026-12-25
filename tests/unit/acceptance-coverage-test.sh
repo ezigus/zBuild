@@ -125,14 +125,15 @@ assert_eq "[SPEC-2] C12: long label truncated (len <= 103 bytes: 100 chars + 3-b
     "1" "$(( c12_len <= 103 ? 1 : 0 ))"
 assert_contains "[SPEC-2] C12: truncated label ends with ellipsis" "$c12_label" "…"
 
-# ── C13: [SPEC-2] acceptance_find_assertion_label — first match wins across files
+# ── C13: [SPEC-2] acceptance_find_assertion_label — every match, across files (#2856)
 printf '#!/usr/bin/env bash\n# [SPEC-1] first file match\n' > "$ROOT/tests/first-test.sh"
 printf '#!/usr/bin/env bash\n# [SPEC-1] second file match\n' > "$ROOT/tests/second-test.sh"
 set +e
 c13_label="$(acceptance_find_assertion_label "$ROOT" "SPEC-1" \
     "tests/first-test.sh" "tests/second-test.sh")"
 set -e
-assert_eq "[SPEC-2] C13: first file match returned" "# [SPEC-1] first file match" "$c13_label"
+assert_eq "[SPEC-2] C13: every file's match returned, one a line (#2856)" \
+    $'# [SPEC-1] first file match\n# [SPEC-1] second file match' "$c13_label"
 
 # ── C14: [SPEC-2] an asserting line BEATS an earlier fixture line ──────────────
 # The defect this pass ordering exists for. A tests-of-the-gate file carries the
