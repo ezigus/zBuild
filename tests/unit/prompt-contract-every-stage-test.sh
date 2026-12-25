@@ -334,6 +334,8 @@ _m "[M3] ...behaviour made optional does not meet it" issue-acceptance "behaviou
 _m "[M4] test-author's check: a narrower test does not do the part" test-author-check "narrower than the part"
 _m "[#2856/AS1] test-author: an assertion tests its SPEC's Given, When and Thens, and nothing more" test-author "its SPEC's Given, When and Thens, and nothing more"
 _m "[#2856/AS1] test-author's check: an assertion that checks more than its SPEC's parts does not correspond" test-author-check "checks more than its SPEC's parts"
+_m "[#2856/AS1] test-author: the false case and the boundaries of its SPEC's own condition are part of that SPEC" test-author "the case where its condition is false and the values at its boundaries are part of it"
+_m "[#2856/AS1] test-author's check: ...and so are not more than it" test-author-check "the case where its condition is false and the values at its boundaries are part of it"
 _m "[M7] intake's check: a listed requirement narrower than the issue misses the rest" intake-check "narrower than the issue's words"
 _m "[M6] design: the smallest design" design "the smallest design"
 _m "[M8] design's coverage check: a requirement too loose for any SPEC to settle is said so" design-coverage "the issue must be fixed by its owner"
