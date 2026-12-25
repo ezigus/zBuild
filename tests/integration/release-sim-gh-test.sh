@@ -437,7 +437,7 @@ sim_set '.prs[0].headRefName="release/auto-20200101"'
 sim_run dispatch
 # Then
 assert_eq "[#1602/DSOPNP-1] another release fails while a Release PR is open" "failure" "$(sim_conclusion)"
-check "[#1602/DSOPNP-1] the error names that PR" grep -qE '(#|pull/|PR )100([^0-9]|$)' <<<"$(sim_refusal)"
+sim_check "[#1602/DSOPNP-1] the error names that PR" grep -qE '(#|pull/|PR )100([^0-9]|$)' <<<"$(sim_refusal)"
 assert_eq "[#1602/DSOPNP-1] it pushes no branch and opens no PR" "0 0" \
     "$(sim_branch_pushes) $(sim_gh_count pr create)"
 
@@ -454,10 +454,10 @@ sim_person_merges 100 || true
 # When
 sim_run dispatch
 # Then
-check "[#1602/DSUNPB-1] the only release there is was published before that PR merged" \
+sim_check "[#1602/DSUNPB-1] the only release there is was published before that PR merged" \
     test "$(sim_get '(.releases|length) == 1 and .releases[0].at < .prs[0].mergedAt')" = true
 assert_eq "[#1602/DSUNPB-1] another release fails while a merged one is unpublished" "failure" "$(sim_conclusion)"
-check "[#1602/DSUNPB-1] the error names that PR" grep -qE '(#|pull/|PR )100([^0-9]|$)' <<<"$(sim_refusal)"
+sim_check "[#1602/DSUNPB-1] the error names that PR" grep -qE '(#|pull/|PR )100([^0-9]|$)' <<<"$(sim_refusal)"
 assert_eq "[#1602/DSUNPB-1] it pushes no branch and opens no PR" "0 0" \
     "$(sim_branch_pushes) $(sim_gh_count pr create)"
 # Given: the same release, now published by the Publish job

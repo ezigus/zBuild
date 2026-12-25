@@ -20,7 +20,7 @@ skip_unless_platform linux
 hook_out() { cat "$SIM_DIR/hook.out" 2>/dev/null || true; }
 hook_rc() { cat "$SIM_DIR/hook.rc" 2>/dev/null || echo "never-ran"; }
 names_lock() { grep -qiE 'release[ -]lock' <<<"$(hook_out)"; }
-check() {
+lock_check() {
     local label="$1"
     shift
     if "$@"; then
@@ -37,8 +37,8 @@ sim_set '.hooks.pr_create=["hand","--ship","--yes"]'
 # When: someone runs release.sh --ship meanwhile
 sim_run dispatch
 # Then
-check "[#1602/DSHRUN-1] the hand-run --ship exits nonzero" test "$(hook_rc)" != "0" -a "$(hook_rc)" != "never-ran"
-check "[#1602/DSHRUN-1] its error names the release lock" names_lock
+lock_check "[#1602/DSHRUN-1] the hand-run --ship exits nonzero" test "$(hook_rc)" != "0" -a "$(hook_rc)" != "never-ran"
+lock_check "[#1602/DSHRUN-1] its error names the release lock" names_lock
 assert_eq "[#1602/DSHRUN-1] only the weekly job pushed a branch and opened a PR" "1 1" \
     "$(sim_branch_pushes) $(sim_gh_count pr create)"
 
@@ -49,8 +49,8 @@ sim_set '.hooks.pr_create=["hand","--force"]'
 # When
 sim_run dispatch
 # Then
-check "[#1602/DSHFRC-1] the hand-run --force exits nonzero" test "$(hook_rc)" != "0" -a "$(hook_rc)" != "never-ran"
-check "[#1602/DSHFRC-1] its error names the release lock" names_lock
+lock_check "[#1602/DSHFRC-1] the hand-run --force exits nonzero" test "$(hook_rc)" != "0" -a "$(hook_rc)" != "never-ran"
+lock_check "[#1602/DSHFRC-1] its error names the release lock" names_lock
 assert_eq "[#1602/DSHFRC-1] no tag is pushed and no release created" "0 0" \
     "$(sim_new_tags) $(sim_gh_count release create)"
 
@@ -61,8 +61,8 @@ sim_set '.hooks.release_create=["run","dispatch"]'
 # When: the Open Release PR job runs meanwhile
 sim_hand --force
 # Then
-check "[#1602/DSWHLD-1] the job fails" grep -q '^conclusion=failure' <<<"$(hook_out)"
-check "[#1602/DSWHLD-1] with an error naming the release lock" \
+lock_check "[#1602/DSWHLD-1] the job fails" grep -q '^conclusion=failure' <<<"$(hook_out)"
+lock_check "[#1602/DSWHLD-1] with an error naming the release lock" \
     grep -qiE 'release[ -]lock' <<<"$(sim_refusal)"
 assert_eq "[#1602/DSWHLD-1] it pushes no branch and opens no PR" "0 0" \
     "$(sim_branch_pushes) $(sim_gh_count pr create)"
@@ -79,8 +79,8 @@ sim_set '.hooks.release_create=["run","merged","100"]'
 # When: the Publish job is reached meanwhile
 sim_hand --force
 # Then
-check "[#1602/DSPHLD-1] the Publish job fails" grep -q '^conclusion=failure' <<<"$(hook_out)"
-check "[#1602/DSPHLD-1] with an error naming the release lock" \
+lock_check "[#1602/DSPHLD-1] the Publish job fails" grep -q '^conclusion=failure' <<<"$(hook_out)"
+lock_check "[#1602/DSPHLD-1] with an error naming the release lock" \
     grep -qiE 'release[ -]lock' <<<"$(sim_refusal)"
 assert_eq "[#1602/DSPHLD-1] the Publish job pushes no tag and creates no release" "0 0" \
     "$(sim_count '.kind=="push" and .job=="publish"') $(sim_count '.kind=="gh" and .job=="publish" and .args[0]=="release" and .args[1]=="create"')"
@@ -134,8 +134,8 @@ sim_set '.issues_fail=true'
 # When
 sim_hand --dry-run --skip-if-no-issues
 # Then
-check "[#1602/DSCNT-1] a failed lookup exits nonzero" test "$SIM_RC" -ne 0
-check "[#1602/DSCNT-1] and reports an indeterminate issue count" grep -qi 'indeterminate issue count' <<<"$SIM_OUT"
+lock_check "[#1602/DSCNT-1] a failed lookup exits nonzero" test "$SIM_RC" -ne 0
+lock_check "[#1602/DSCNT-1] and reports an indeterminate issue count" grep -qi 'indeterminate issue count' <<<"$SIM_OUT"
 
 # ── DSPCNT-1 ──
 # Given
@@ -144,8 +144,8 @@ sim_set '.issues_fail=true'
 # When: release.sh publishes a merged release
 sim_hand --force
 # Then
-check "[#1602/DSPCNT-1] the publish exits nonzero" test "$SIM_RC" -ne 0
-check "[#1602/DSPCNT-1] and reports an indeterminate issue count" grep -qi 'indeterminate issue count' <<<"$SIM_OUT"
+lock_check "[#1602/DSPCNT-1] the publish exits nonzero" test "$SIM_RC" -ne 0
+lock_check "[#1602/DSPCNT-1] and reports an indeterminate issue count" grep -qi 'indeterminate issue count' <<<"$SIM_OUT"
 assert_eq "[#1602/DSPCNT-1] no tag is pushed and no release created" "0 0" \
     "$(sim_new_tags) $(sim_gh_count release create)"
 

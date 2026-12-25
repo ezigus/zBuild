@@ -28,8 +28,8 @@ source "$_FLOW_DIR/release-sim-runner-test.sh"
     _wiki='.kind=="push" and (.url|contains(".wiki"))'
 }
 
-# check <label> <command…> — the command's status is the assertion.
-check() {
+# sim_check <label> <command…> — the command's status is the assertion.
+sim_check() {
     local label="$1"
     shift
     if "$@"; then
@@ -217,7 +217,7 @@ sim_set '.merge_after=600'
 sim_run weekly
 # Then
 assert_eq "[#1602/DSSEEN-1] a week with closed issues gets a Release PR" "1" "$(sim_gh_count pr create)"
-check "[#1602/DSSEEN-1] the closed issues were looked up" test "$(sim_gh_count issue list)" -ge 1
+sim_check "[#1602/DSSEEN-1] the closed issues were looked up" test "$(sim_gh_count issue list)" -ge 1
 assert_eq "[#1602/DSSEEN-1] the closed-issue lookups are all authenticated" "0" \
     "$(sim_count '.kind=="gh" and .args[0]=="issue" and .token==""')"
 
@@ -246,7 +246,7 @@ sim_set '.claude_preinstalled=false'
 # When
 sim_run dispatch
 # Then
-check "[#1602/DSDOCS-1] the docs step finds claude and has the model token" \
+sim_check "[#1602/DSDOCS-1] the docs step finds claude and has the model token" \
     test "$(sim_count ".kind==\"claude\" and .token==\"$MODEL_TOKEN\"")" -ge 1
 assert_eq "[#1602/DSDOCS-1] the Open Release PR job gets through to its PR" "1" "$(sim_gh_count pr create)"
 
@@ -270,7 +270,7 @@ sim_run dispatch auto_merge=true
 assert_eq "[#1602/DSCLSD-1] the one Release PR, with auto-merge asked for, was closed unmerged" "1 true CLOSED null" \
     "$(sim_get '"\(.prs|length) \(.prs[0].auto) \(.prs[0].state) \(.prs[0].mergedAt)"')"
 assert_eq "[#1602/DSCLSD-1] a PR closed unmerged fails the run" "failure" "$(sim_conclusion)"
-check "[#1602/DSCLSD-1] the run does not wait out its limit" test "$(sim_get '.clock')" -lt 1800
+sim_check "[#1602/DSCLSD-1] the run does not wait out its limit" test "$(sim_get '.clock')" -lt 1800
 assert_eq "[#1602/DSCLSD-1] nothing is published" "0 0" "$(sim_gh_count release create) $(sim_new_tags)"
 
 # ── DSTIMO-1 ──
@@ -281,7 +281,7 @@ sim_run dispatch auto_merge=true
 # Then
 assert_eq "[#1602/DSTIMO-1] the one Release PR, with auto-merge asked for, is still open" "1 true OPEN null" \
     "$(sim_get '"\(.prs|length) \(.prs[0].auto) \(.prs[0].state) \(.prs[0].mergedAt)"')"
-check "[#1602/DSTIMO-1] the run waited at least two hours for the merge" \
+sim_check "[#1602/DSTIMO-1] the run waited at least two hours for the merge" \
     test "$(sim_get '.clock - .prs[0].opened')" -ge 7200
 assert_eq "[#1602/DSTIMO-1] the run fails when the wait reaches its limit" "failure" "$(sim_conclusion)"
 assert_eq "[#1602/DSTIMO-1] the limit is the release's own, inside the job's six hours" "false" \
@@ -296,7 +296,7 @@ sim_set '.required_checks=false'
 sim_run dispatch auto_merge=true
 # Then
 assert_eq "[#1602/DSREQ-1] with no required checks the run fails" "failure" "$(sim_conclusion)"
-check "[#1602/DSREQ-1] the error names the missing required checks" \
+sim_check "[#1602/DSREQ-1] the error names the missing required checks" \
     grep -qiE 'required.*check' <<<"$(sim_refusal)"
 assert_eq "[#1602/DSREQ-1] no auto-merge is requested" "0" "$(sim_gh_count pr merge)"
 
@@ -307,7 +307,7 @@ sim_set '.merge_after=60'
 # When
 sim_run dispatch auto_merge=true
 # Then
-check "[#1602/DSAUTO-1] auto-merge is asked for" \
+sim_check "[#1602/DSAUTO-1] auto-merge is asked for" \
     test "$(sim_count '.kind=="gh" and .args[1]=="merge" and (.args|index("--auto"))')" -ge 1
 assert_eq "[#1602/DSAUTO-1] no immediate or admin merge is ever asked for" "0" \
     "$(sim_count '.kind=="gh" and .args[1]=="merge" and ((.args|index("--auto")|not) or (.args|index("--admin")))')"

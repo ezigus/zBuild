@@ -23,7 +23,7 @@ sim_set '.claude_preinstalled=false'
 # When
 sim_run merged 100
 # Then
-check "[#1602/DSPDOC-1] the publish step finds claude and has the model token" \
+sim_check "[#1602/DSPDOC-1] the publish step finds claude and has the model token" \
     test "$(sim_count ".kind==\"claude\" and .job==\"publish\" and .token==\"$MODEL_TOKEN\"")" -ge 1
 assert_eq "[#1602/DSPDOC-1] the Publish job succeeds" "success" "$(sim_conclusion)"
 
@@ -34,7 +34,7 @@ sim_set '.claude_preinstalled=false | .merge_after=600 | .stale_on_merge=true'
 # When
 sim_run dispatch auto_merge=true
 # Then
-check "[#1602/DSADOC-1] publishing after the merge finds claude and has the model token" \
+sim_check "[#1602/DSADOC-1] publishing after the merge finds claude and has the model token" \
     test "$(sim_count ".kind==\"claude\" and .merged and .token==\"$MODEL_TOKEN\"")" -ge 1
 assert_eq "[#1602/DSADOC-1] the run that publishes succeeds" "success" "$(sim_conclusion)"
 
@@ -87,7 +87,7 @@ sim_person_merges 100 || true
 sim_run merged 100
 # Then
 _wiki='.kind=="push" and (.url|contains(".wiki"))'
-check "[#1602/DSWIKI-1] publishing pushes the wiki" test "$(sim_count "$_wiki")" -ge 1
+sim_check "[#1602/DSWIKI-1] publishing pushes the wiki" test "$(sim_count "$_wiki")" -ge 1
 assert_eq "[#1602/DSWIKI-1] every wiki push authenticates with the workflow token" "0" \
     "$(sim_count "$_wiki and (.url|contains(\"x-access-token:$WF_TOKEN@\")|not)")"
 
@@ -97,7 +97,7 @@ sim_set '.merge_after=600'
 # When
 sim_run dispatch auto_merge=true
 # Then
-check "[#1602/DSWIKI-1] the run that opened the PR pushes the wiki" test "$(sim_count "$_wiki")" -ge 1
+sim_check "[#1602/DSWIKI-1] the run that opened the PR pushes the wiki" test "$(sim_count "$_wiki")" -ge 1
 assert_eq "[#1602/DSWIKI-1] each of that run's wiki pushes authenticates with the workflow token" "0" \
     "$(sim_count "$_wiki and (.url|contains(\"x-access-token:$WF_TOKEN@\")|not)")"
 
@@ -140,11 +140,11 @@ sim_run merged 100
 _printed+=$'\n'"$(sim_step_output)"
 _hand_rejected="$(sim_count "$_wiki") $([[ "$(sim_wiki_head)" == "$_head" ]] && echo unchanged || echo moved)"
 # Then
-check "[#1602/DSSEC-1] the auto-merged release really pushed the wiki" test "$_auto_pushes" -ge 1
-check "[#1602/DSSEC-1] the hand-merged release really pushed the wiki" test "$_hand_pushes" -ge 1
-check "[#1602/DSSEC-1] the auto-merged release's wiki push was tried and rejected" \
+sim_check "[#1602/DSSEC-1] the auto-merged release really pushed the wiki" test "$_auto_pushes" -ge 1
+sim_check "[#1602/DSSEC-1] the hand-merged release really pushed the wiki" test "$_hand_pushes" -ge 1
+sim_check "[#1602/DSSEC-1] the auto-merged release's wiki push was tried and rejected" \
     test "${_auto_rejected%% *}" -ge 1 -a "${_auto_rejected##* }" = "unchanged"
-check "[#1602/DSSEC-1] the hand-merged release's wiki push was tried and rejected" \
+sim_check "[#1602/DSSEC-1] the hand-merged release's wiki push was tried and rejected" \
     test "${_hand_rejected%% *}" -ge 1 -a "${_hand_rejected##* }" = "unchanged"
 for _secret in "$WF_TOKEN" "$APP_TOKEN" "appPRIVATEkeyVALUE0002" "$MODEL_TOKEN"; do
     if [[ "$_printed" == *"$_secret"* ]]; then

@@ -359,7 +359,7 @@ def dispatched(name, given, results):
     for k, v in read_workflow(name)["on"]["workflow_dispatch"]["inputs"].items():
         val = given.get(k, v.get("default", ""))
         inputs[k] = str(val).lower() == "true" if v.get("type") == "boolean" else val
-    github["event"] = {"inputs": {k: text_of(v) for k, v in inputs.items()}}
+    github["event"] = dict(inputs={k: text_of(v) for k, v in inputs.items()})  # GitHub's dispatch inputs
     return run_workflow(name, github, inputs, dict(SECRETS), results)
 
 
@@ -418,7 +418,7 @@ echo 2 >"$SIM_DIR/lint_fail"
 # When
 sim_run dispatch
 # Then
-check "[#1602/DSREF-1] release.sh was reached a second time, to prepare" \
+sim_check "[#1602/DSREF-1] release.sh was reached a second time, to prepare" \
     test "$(cat "$SIM_DIR/lint.count" 2>/dev/null || echo 0)" -ge 2
 assert_eq "[#1602/DSREF-1] a refused release fails the job" "failure" "$(sim_conclusion)"
 assert_eq "[#1602/DSREF-1] no PR is opened" "0" "$(sim_gh_count pr create)"
@@ -431,7 +431,7 @@ echo 1 >"$SIM_DIR/lint_fail"
 sim_run dispatch dry_run=true
 # Then
 assert_eq "[#1602/DSDRY-1] a failed dry-run validation fails the job" "failure" "$(sim_conclusion)"
-check "[#1602/DSDRY-1] the step that failed is the one that ran release.sh and was refused" \
+sim_check "[#1602/DSDRY-1] the step that failed is the one that ran release.sh and was refused" \
     grep -qF 'doc/coverage gate FAILED' <<<"$(sim_refusal)"
 
 # Cleanup
