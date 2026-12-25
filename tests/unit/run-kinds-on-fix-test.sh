@@ -8,6 +8,10 @@
 # RK2 the reader accepts a kind of the run on fix:, and refuses finding and a
 #     kind no stage of the run creates, under an answer and on a new finding
 # RK3 the description of a kind offered on fix: names no stage
+# NK1 (#2858) a not-mine answer may name several kinds of the run; a word that
+#     is not one is still refused
+# NK2 (#2858) every prompt that offers fix: says, when it cannot tell which
+#     kind, to name each it could be and say so
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -40,7 +44,7 @@ _fix_sets() {
     local _l
     while IFS= read -r _l; do
         [[ "$_l" == "fix: <"* ]] || continue
-        _l="${_l#*: <}"; _l="${_l#*: }"; _l="${_l%%>*}"; _l="${_l//,/ }"; _l="${_l// or / }"
+        _l="${_l#*: <}"; _l="${_l#*: }"; _l="${_l%%>*}"; _l="${_l%%;*}"; _l="${_l//,/ }"; _l="${_l// or / }"
         printf '%s\n' "$(tr ' ' '\n' <<< "$_l" | grep -v '^$' | sort | tr '\n' ' ')"
     done <<< "$1"
 }
@@ -118,5 +122,19 @@ for _m in "$REPO_ROOT"/config/stages/*.yaml; do
     unset _dv
 done
 assert_eq "[#2853/RK3] no kind's description names a stage" "" "$_bad"
+
+# ── NK1, NK2 (#2858) ─────────────────────────────────────────────────────────
+_nk=""; zb_rec_new_v _nk "$TE" test finding TENKNK "it fails, cause unclear"
+_m="$(zb_rec_message engine build "$_nk" "" "$TE" "$BU")"
+assert_eq "[#2858/NK1] a not-mine naming two kinds of the run is kept" "0" "$(_take "$_nk: not-mine — the test or the code, cannot tell which
+fix: test change")"
+assert_eq "[#2858/NK1] ...one naming a word that is not a run kind is refused" "1" "$(_take "$_nk: not-mine — elsewhere
+fix: test issue-text")"
+_CANT="if you cannot tell which, each it could be, and say so"
+_a=""; zb_record_answer_form_v _a "change finding"
+assert_contains "[#2858/NK2] the shared answer form: when it cannot tell which kind, each it could be" "$_a" "$_CANT"
+assert_contains "[#2858/NK2] ...the lens prompt" "$(_rl_build_lens_prompt correctness "diff" "" RL "a shown record")" "$_CANT"
+assert_contains "[#2858/NK2] ...issue-acceptance's prompt" \
+    "$(source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null; _ia_prompt "the issue" "<none>" "" "<no diff>" pass "" 2>/dev/null)" "$_CANT"
 
 print_test_results
