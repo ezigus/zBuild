@@ -42,7 +42,8 @@ setup_test_env "record-kind-names"
 export ZBUILD_RUN_ID="names" ZBUILD_STAGE_TRY=1
 
 RL="$TEST_TEMP_DIR/rules"; mkdir -p "$RL"
-for _f in "$REPO_ROOT"/config/records/*.json; do
+zb_test_record_rules "$TEST_TEMP_DIR/rules-tree"
+for _f in "$TEST_TEMP_DIR/rules-tree"/*.json; do
     [[ "${_f##*/}" == finding.json ]] || cp "$_f" "$RL/"
 done
 jq '

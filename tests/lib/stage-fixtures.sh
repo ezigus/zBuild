@@ -38,6 +38,35 @@ _zb_test_stage_write() {
     # one (ADR-054, always on since audit F25): a test's stage that declares
     # none gets one no other stage file here holds, the same for the same name.
     (( _ZB_TSF_PX )) || _zb_test_stage_prefix "$_out" "$2" "$4"
+    _zb_test_stage_kinds "$_out" "$2"
+}
+
+# _zb_test_stage_kinds <stage file> <stage> — a test's stage standing for a
+# shipped one keeps the kinds that stage defines (ADR-077 §2: each kind's rules
+# are named by the stage file of the stage that makes it), the rules beside its
+# stage file as shipped (zb_test_stages copies them); a rules line of its own
+# stands.
+_zb_test_stage_kinds() {
+    local _ship="$_ZB_TSF_REPO/config/stages/$2.yaml" _k _add="" _l; local -A _sv=() _tv=()
+    [[ -f "$_ship" ]] || return 0
+    declare -F zb_manifest_records_decl_v >/dev/null 2>&1 || source "$_ZB_TSF_REPO/scripts/lib/manifest-records.sh"
+    zb_manifest_records_decl_v _sv "$_ship" || return 0
+    zb_manifest_records_decl_v _tv "$1" || true
+    for _k in "${!_sv[@]}"; do
+        [[ "$_k" =~ ^kind\.([a-z-]+)\.rules$ && -z "${_tv[$_k]:-}" ]] || continue
+        _add+="    ${BASH_REMATCH[1]}:"$'\n'"      rules: ${_sv[$_k]}"$'\n'
+    done
+    [[ -n "$_add" ]] || return 0
+    if grep -q '^records:' "$1"; then
+        local _new=""
+        while IFS= read -r _l || [[ -n "$_l" ]]; do
+            _new+="$_l"$'\n'
+            [[ "$_l" == "records:"* ]] && _new+="  kinds:"$'\n'"$_add"
+        done < "$1"
+        printf '%s' "$_new" > "$1"
+    else
+        printf 'records:\n  kinds:\n%s' "$_add" >> "$1"
+    fi
 }
 
 # _zb_test_stage_prefix <file> <stage> <root> — add a free id prefix to <file>.
@@ -64,7 +93,7 @@ _zb_test_is_stage_plugin() {
 zb_test_stages_root() {
     local _sr="${TEST_TEMP_DIR:?}/stages"
     mkdir -p "$_sr"
-    [[ -e "$_sr/.copied" ]] || { cp "$_ZB_TSF_REPO"/config/stages/*.yaml "$_sr/" 2>/dev/null; : > "$_sr/.copied"; }
+    [[ -e "$_sr/.copied" ]] || { cp -R "$_ZB_TSF_REPO"/config/stages/. "$_sr/" 2>/dev/null; : > "$_sr/.copied"; }
     export ZBUILD_STAGES_ROOT="$_sr"
 }
 
@@ -77,7 +106,7 @@ zb_test_stages_root() {
 zb_test_stages() {
     local _root="${1:-${ZBUILD_PLUGINS_ROOT:-${TEST_TEMP_DIR:?}/plugins}}" _sr="${TEST_TEMP_DIR:?}/stages" _m _d _id _f
     mkdir -p "$_sr"
-    [[ -e "$_sr/.copied" ]] || { cp "$_ZB_TSF_REPO"/config/stages/*.yaml "$_sr/" 2>/dev/null; : > "$_sr/.copied"; }
+    [[ -e "$_sr/.copied" ]] || { cp -R "$_ZB_TSF_REPO"/config/stages/. "$_sr/" 2>/dev/null; : > "$_sr/.copied"; }
     for _m in "$_root"/*/*/manifest.yaml; do
         [[ -f "$_m" ]] || continue
         _d="${_m%/manifest.yaml}"

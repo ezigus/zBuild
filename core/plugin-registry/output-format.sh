@@ -76,10 +76,10 @@ output_format_problems_v() {
     done <<< "$_rows"
     (( ${#_out[@]} > 0 )) || return 0
     declare -p _ZB_REC_JQ_CHECK >/dev/null 2>&1 || source "$_ZB_OF_DIR/../../scripts/lib/record-file.sh"
-    local _i=0 _f _bad _rules=("$_ZB_REC_RULES"/*.json)
+    local _i=0 _f _bad _rules=("${ZB_REC_RULES_FILES[@]}")
     for _f in ${_out[@]+"${_out[@]}"}; do _args+=(--rawfile "r$_i" "$_f" --arg "rp$_i" "$_f"); _i=$((_i + 1)); done
     # One jq for every file of the dispatch (ADR-065).
-    if [[ -f "${_rules[0]}" ]] && _bad="$(jq -n -r --argjson nr "$_i" --arg only "$_only" "${_args[@]}" "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_BASE $_ZB_REC_JQ_CHECK $_ZB_VRD_JQ_CHECK"'
+    if [[ -f "${_rules[0]:-}" ]] && _bad="$(jq -n -r --argjson nr "$_i" --arg only "$_only" "${_args[@]}" "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_BASE $_ZB_REC_JQ_CHECK $_ZB_VRD_JQ_CHECK"'
         $ARGS.named as $a
         | range(0; $nr) | . as $k | ($a["r\($k)"] | parsed(.)) as $p
             # A file that is not one object has no records part to judge:

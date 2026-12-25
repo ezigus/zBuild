@@ -17,11 +17,13 @@ declare -F zb_json_str_v >/dev/null 2>&1 || source "$_RSC_RECORDS_DIR/json-text.
 source "$_RSC_RECORDS_DIR/records-seen.sh"
 
 # _rsc_closed_words_v <var> — every kind's closed states, space-padded, read
-# from the rules by the shell.
+# from the rules (record-rules.sh lists them) by the shell.
 _rsc_closed_words_v() {
-    local -n _rcw="$1"; local _f _c
+    local -n _rcw="$1"; local _f _c; local -a _rsc_rf=()
     _rcw=" "
-    for _f in "$_RSC_RECORDS_DIR/../../config/records"/*.json; do
+    declare -F zb_record_rules_files_v >/dev/null 2>&1 || source "$_RSC_RECORDS_DIR/record-rules.sh"
+    zb_record_rules_files_v _rsc_rf
+    for _f in ${_rsc_rf[@]+"${_rsc_rf[@]}"}; do
         _c=""; IFS= read -r -d '' _c < "$_f" || true
         [[ "$_c" =~ \"closed\"[[:space:]]*:[[:space:]]*\[([^]]*)\] ]] || continue
         _c="${BASH_REMATCH[1]//[\",]/ }"; _rcw+="$_c "

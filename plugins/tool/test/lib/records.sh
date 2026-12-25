@@ -87,9 +87,9 @@ _test_records_write() {
         oth+=(--rawfile "o$_n" "$_o" --arg "p$_n" "$_o"); _n=$((_n + 1))
     done
     # #2677 R2: the kinds test states its status on (its manifest's sees:), and
-    # their closed states, from the kinds' rules.
+    # their closed states, from the kinds' rules (named inputs, ZB_REC_RULES_ARGS).
     ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --argjson no "$_n" "${oth[@]+"${oth[@]}"}" --slurpfile res "$out" \
-        --slurpfile kt "$_ZB_REC_RULES/test.json" --slurpfile kc "$_ZB_REC_RULES/change.json" --arg pre "$_tpx" --arg log "$art/test-output.log" \
+        --arg pre "$_tpx" --arg log "$art/test-output.log" \
         --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$ZB_REC_JQ$_ZB_REC_JQ_BASE$_ZB_FIX_KINDS_JQ$ZB_CHANGE_JQ$ZB_TEST_JQ$ZB_ISSUE_TEXT_JQ"'
       ([range(0; $no) | . as $i | store($ARGS.named["o\($i)"])
         | if . != null then . else "record-file: the records file \($ARGS.named["p\($i)"]) cannot be read\n" | halt_error(7) end
@@ -181,7 +181,7 @@ _test_records_write() {
         # about names it, so that finding is its status (ADR-077 §6); once for
         # each move of it.
         (if $done and $whole and ($bad | not) then
-           ({test: $kt[0].closed, change: $kc[0].closed}) as $closed
+           ({test: $zbr_test[0].closed, change: $zbr_change[0].closed}) as $closed
            | [$wantx[] | .about | strings] as $abouted
            | (($doc // {}).answers // []) as $ans
            | $oth[] | select(ts or ch) | . as $r

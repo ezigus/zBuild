@@ -32,6 +32,7 @@ records:
         not-mine: "the stage answering says another kind must change, naming it"
     test:
       description: "a test file test-author wrote, and the requirements it proves"
+      rules: test-author/test.json
       words:
         written: "test-author wrote the test"
         removed: "test-author took the test out"

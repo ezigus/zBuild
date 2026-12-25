@@ -35,6 +35,7 @@ records:
         not-mine: "the stage answering says another kind must change, naming it"
     change:
       description: "the work build did for one design step: the step and the files it changed"
+      rules: build/change.json
       words:
         open: "build is working on the step"
         done: "build finished the step"

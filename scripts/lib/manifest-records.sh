@@ -6,8 +6,8 @@
 #     creates: [finding]
 #     sees: [finding, test]
 #
-# The engine's rules name no stage (config/records/<kind>.json); what a stage
-# does with records is said here. Read in bash, with no process: it is read on
+# A kind's rules name no stage (record-rules.sh lists where each is); what a
+# stage does with records is said here. Read in bash, with no process: it is read on
 # every dispatch. lint-records-rules.sh checks what it names.
 #
 # Sourced library: no set -euo pipefail.
@@ -96,7 +96,10 @@ zb_manifest_readers_v() {
 }
 
 # zb_manifest_records_check <root> — every manifest's records: block against the
-# kinds in <root>/config/records (ADR-077): each kind one of them; a stage that
+# kinds (ADR-077 §2): finding in <root>/config/records, each other kind beside the
+# stage file of <root>/config/stages that names it. Each kind it creates or sees
+# is one of them; each kind it creates but the engine's names its rules, a
+# file beside it, named for the kind, that is JSON; a stage that
 # creates records has an id_prefix and its primary output is its one output file,
 # of type stage-output.json@1, named <name>-output.json (its saved copy is found
 # by that name; #2754); no output is of a type the one file replaced; no key
@@ -106,10 +109,14 @@ zb_manifest_readers_v() {
 # there is one.
 zb_manifest_records_check() {
     local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _otype _oprim _sid _stop _kf _words _fields _t _f; local -a _fs=()
-    local -A _dv=()
+    local -A _dv=() _kfs=() _eng=()
     # A stage's records are in its stage file (ADR-054 §1); a plugin no stage
     # runs keeps its own in its manifest.
     declare -F zb_manifest_code_dir_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stages-root.sh"
+    declare -F zb_record_rules_files_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-rules.sh"
+    local -a _rfl=(); zb_record_rules_files_v _rfl "$_root/config/stages" "$_root/config/records"
+    for _kf in ${_rfl[@]+"${_rfl[@]}"}; do _k="${_kf##*/}"; _kfs[${_k%.json}]="$_kf"; done
+    for _kf in "$_root"/config/records/*.json; do [[ -f "$_kf" ]] || continue; _k="${_kf##*/}"; _eng[${_k%.json}]=1; done
     local _cd
     for _m in "$_root"/config/stages/*.yaml "$_root"/plugins/*/*/manifest.yaml; do
         [[ -f "$_m" ]] || continue
@@ -188,14 +195,27 @@ zb_manifest_records_check() {
         for _w in $_si; do
             [[ " $_se " == *" $_w "* ]] || { printf '%s: records: states_itself %s is not a kind it sees\n' "$_rel" "$_w"; _bad=1; }
         done
+        _dv=(); zb_manifest_records_decl_v _dv "$_m"
+        # A kind it creates but the engine's is defined beside its stage file.
+        local _rp
+        for _w in $_cr; do
+            [[ -n "${_eng[$_w]:-}" ]] && continue
+            _rp="${_dv[kind.$_w.rules]:-}"
+            if [[ -z "$_rp" ]]; then printf '%s: records: %s has no rules file (kinds: %s: rules:)\n' "$_rel" "$_w" "$_w"; _bad=1
+            elif [[ "$_rp" == /* || "/$_rp/" == *"/../"* ]]; then printf "%s: records: %s's rules %s are outside the stage file's folder\n" "$_rel" "$_w" "$_rp"; _bad=1
+            elif [[ ! -f "${_m%/*}/$_rp" ]]; then printf "%s: records: %s's rules %s are not a file beside the stage file\n" "$_rel" "$_w" "$_rp"; _bad=1
+            elif [[ "${_rp##*/}" != "$_w.json" ]]; then printf "%s: records: %s's rules %s are not named %s.json\n" "$_rel" "$_w" "$_rp" "$_w"; _bad=1
+            elif ! jq -e 'type == "object"' "${_m%/*}/$_rp" >/dev/null 2>&1; then printf "%s: records: %s's rules %s are not JSON\n" "$_rel" "$_w" "$_rp"; _bad=1
+            fi
+        done
         for _w in $_cr $_se; do
-            [[ -f "$_root/config/records/$_w.json" ]] && continue
-            printf '%s: records: %s is not a kind of config/records\n' "$_rel" "$_w"; _bad=1
+            [[ -n "${_kfs[$_w]:-}" ]] && continue
+            printf '%s: records: %s is not a kind: config/records has no rules for it, and no stage file names any\n' "$_rel" "$_w"; _bad=1
         done
         # A finding is never seen (ADR-077 amended, #2737): it reaches the stages it
         # is meant for, and its raiser; seeing a kind is owing each a status.
         for _w in $_se; do
-            [[ "$(jq -r '.fields.about.holds // ""' "$_root/config/records/$_w.json" 2>/dev/null)" == id ]] || continue
+            [[ -n "${_kfs[$_w]:-}" && "$(jq -r '.fields.about.holds // ""' "${_kfs[$_w]}" 2>/dev/null)" == id ]] || continue
             printf '%s: records: sees %s, whose records are about another record: they reach the stages they are meant for, never by sees\n' "$_rel" "$_w"; _bad=1
         done
         if [[ -n "$_cr" ]]; then
@@ -207,9 +227,8 @@ zb_manifest_records_check() {
         # #2677 step 5: each kind it creates described, every word of it given
         # a meaning; each type of a kind it creates, described, with when to
         # raise a finding about it and fields of its kind.
-        _dv=(); zb_manifest_records_decl_v _dv "$_m"
         for _w in $_cr; do
-            _kf="$_root/config/records/$_w.json"; [[ -f "$_kf" ]] || continue
+            _kf="${_kfs[$_w]:-}"; [[ -n "$_kf" ]] || continue
             [[ -n "${_dv[kind.$_w.description]:-}" ]] || { printf '%s: records: %s has no description\n' "$_rel" "$_w"; _bad=1; }
             _words="$(jq -r '[.states[], .answers[]] | unique | join(" ")' "$_kf" 2>/dev/null)"
             for _t in $_words; do
@@ -218,13 +237,13 @@ zb_manifest_records_check() {
         done
         for _k in "${!_dv[@]}"; do
             if [[ "$_k" =~ ^kind\.([a-z-]+)\.word\.([a-z-]+)$ ]]; then
-                _w="${BASH_REMATCH[1]}"; _t="${BASH_REMATCH[2]}"; _kf="$_root/config/records/$_w.json"
-                [[ " $_cr " == *" $_w "* && -f "$_kf" ]] || { printf '%s: records: words for %s, which it does not create\n' "$_rel" "$_w"; _bad=1; continue; }
+                _w="${BASH_REMATCH[1]}"; _t="${BASH_REMATCH[2]}"; _kf="${_kfs[$_w]:-}"
+                [[ " $_cr " == *" $_w "* && -n "$_kf" ]] || { printf '%s: records: words for %s, which it does not create\n' "$_rel" "$_w"; _bad=1; continue; }
                 jq -e --arg t "$_t" '[.states[], .answers[]] | index($t)' "$_kf" >/dev/null 2>&1 \
                     || { printf '%s: records: %s: %s is not a word of the kind\n' "$_rel" "$_w" "$_t"; _bad=1; }
             elif [[ "$_k" =~ ^type\.([a-z-]+)\.([a-z0-9-]+)\.description$ ]]; then
-                _w="${BASH_REMATCH[1]}"; _t="${BASH_REMATCH[2]}"; _kf="$_root/config/records/$_w.json"
-                [[ " $_cr " == *" $_w "* && -f "$_kf" ]] || { printf '%s: records: type %s is of %s, which it does not create\n' "$_rel" "$_t" "$_w"; _bad=1; continue; }
+                _w="${BASH_REMATCH[1]}"; _t="${BASH_REMATCH[2]}"; _kf="${_kfs[$_w]:-}"
+                [[ " $_cr " == *" $_w "* && -n "$_kf" ]] || { printf '%s: records: type %s is of %s, which it does not create\n' "$_rel" "$_t" "$_w"; _bad=1; continue; }
                 [[ -n "${_dv[type.$_w.$_t.raise_when]:-}" ]] || { printf '%s: records: type %s has no raise_when\n' "$_rel" "$_t"; _bad=1; }
                 [[ -n "${_dv[type.$_w.$_t.fields]+x}" ]] || { printf '%s: records: type %s has no fields\n' "$_rel" "$_t"; _bad=1; }
                 _fields="$(jq -r '.fields | keys | join(" ")' "$_kf" 2>/dev/null)"

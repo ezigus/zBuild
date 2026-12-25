@@ -28,8 +28,9 @@ source "${BASH_SOURCE[0]%/*}/record-decl.sh"
 # (ADR-065; every stage that keeps records loads it).
 _ZB_REC_DIR="${BASH_SOURCE[0]%/*}"; [[ "$_ZB_REC_DIR" == "${BASH_SOURCE[0]}" ]] && _ZB_REC_DIR=.
 [[ "$_ZB_REC_DIR" == /* ]] || _ZB_REC_DIR="$PWD/$_ZB_REC_DIR"
-# The definitions' folder, as record-jq.sh found it (one rule for both).
-_ZB_REC_RULES="${ZBUILD_RECORD_RULES:-$ZB_REC_RULES_DIR}"
+# Where the definitions are, for a message: record-jq.sh lists them
+# (ZB_REC_RULES_FILES, one rule for both).
+_ZB_REC_RULES="${ZBUILD_RECORD_RULES:-config/records and the stage files}"
 
 # The message is kept too (_ZB_REC_ERR), for a caller that would otherwise
 # start a subshell to read it (ADR-065).
@@ -301,8 +302,8 @@ _zb_rec_update() {
     # the name itself is checked.
     local _decl _dwhy=""
     _zb_rec_decl_v _decl "$_by" "${ZBUILD_PLUGINS_ROOT:-$_ZB_REC_DIR/../../plugins}" || { _dwhy="$_decl: nothing written"; _decl=null; }
-    local -a _rf=("$_ZB_REC_RULES"/*.json)
-    [[ -f "${_rf[0]}" ]] || { _zb_rec_fail "no record rules in $_ZB_REC_RULES: nothing written"; return 3; }
+    local -a _rf=("${ZB_REC_RULES_FILES[@]}")
+    [[ -f "${_rf[0]:-}" ]] || { _zb_rec_fail "no record rules in $_ZB_REC_RULES: nothing written"; return 3; }
     [[ -d "$_dir" ]] || { _res="$(mkdir -p "$_dir" 2>&1)" || { _zb_rec_fail "could not make $_dir: ${_res//$'\n'/ }"; return 3; }; }
     # The file is read whole (--rawfile; -R would split a character across its
     # buffers) and parsed once; the rules are read as inputs.

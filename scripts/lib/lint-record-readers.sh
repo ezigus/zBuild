@@ -18,6 +18,11 @@ source "$ROOT/scripts/lib/manifest-records.sh" 2>/dev/null \
     || source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
 # shellcheck source=./stages-root.sh
 source "${BASH_SOURCE[0]%/*}/stages-root.sh"
+# shellcheck source=./record-rules.sh
+source "${BASH_SOURCE[0]%/*}/record-rules.sh"
+# The kinds' definitions: finding in config/records, each other kind beside the
+# stage file that names it.
+rules=(); zb_record_rules_files_v rules "$ROOT/config/stages" "$ROOT/config/records"
 
 declare -A owner=() towner=() anyown=()   # kind / result name / either -> its plugin folder
 bad=0
@@ -57,8 +62,7 @@ typre='((\.type[[:space:]]*(==|!=)|(^|[{,[:space:]])type[[:space:]]*:)[[:space:]
 # its name and states are the kinds' definitions' (audit A2, ADR-077). Its
 # name is the definition whose about holds an id.
 fk=""
-for f in "$ROOT"/config/records/*.json; do
-    [[ -f "$f" ]] || continue
+for f in ${rules[@]+"${rules[@]}"}; do
     [[ "$(jq -r '.fields.about.holds // ""' "$f" 2>/dev/null)" == id ]] && { fk="${f##*/}"; fk="${fk%.json}"; break; }
 done
 if [[ -n "$fk" ]]; then
@@ -89,8 +93,8 @@ fst="$(jq -r -n '[inputs | {key: (input_filename | split("/")[-1] | rtrimstr(".j
     | . as $d | (keys[]) as $k | select($d[$k].fields.about.holds == "id")
     | ($d[$k].states // []) - ([$d | to_entries[] | select(.key != $k) | .value.states // [] | .[]] | unique)
     | map(gsub("(?<c>[][.+*?^$(){}|\\\\])"; "\\\(.c)")) | join("|")' \
-    "$ROOT"/config/records/*.json 2>/dev/null)" || {
-    printf "lint-record-readers: cannot read the kinds' definitions (%s/config/records): every file must be JSON\n" "$ROOT" >&2
+    ${rules[@]+"${rules[@]}"} 2>/dev/null)" || {
+    printf "lint-record-readers: cannot read the kinds' definitions (%s/config): every file must be JSON\n" "$ROOT" >&2
     bad=$((bad + 1)); fst=""; }
 sre=""
 if [[ -n "$fst" ]]; then

@@ -164,7 +164,7 @@ rm -f "$F"
 
 print_test_section "SO4: a stage that splits them into two files is refused"
 R="$TEST_TEMP_DIR/root"; mkdir -p "$R/config/stages" "$R/config"
-cp -R "$REPO_ROOT/config/records" "$R/config/"
+zb_test_record_rules "$R/config/records"
 _stage() {   # <records output type> <result output type> — the second is the primary
     cat > "$R/config/stages/out.yaml" <<EOF
 id: out

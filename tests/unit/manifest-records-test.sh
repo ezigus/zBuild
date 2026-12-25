@@ -68,7 +68,7 @@ assert_eq "[M1] the outputs of type stage-output.json@1, by id" "z_records" "$_o
 # ── M2 ───────────────────────────────────────────────────────────────────────
 _lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
 _fx="$T/fixture"; mkdir -p "$_fx/config" "$_fx/plugins/tool/s"
-cp -R "$REPO_ROOT/config/records" "$_fx/config/records"
+zb_test_record_rules "$_fx/config/records"
 _lintm() {   # <manifest lines…> — the lint over one stage's manifest
     printf '%s\n' "$@" > "$_fx/plugins/tool/s/manifest.yaml"
     _o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
@@ -95,7 +95,7 @@ assert_eq "[M2] a stage creating findings, with a prefix and a records output, p
 _lintm 'id: s' 'records:' '  sees: [test]' 'outputs:' '  - id: s_result'
 assert_eq "[M2] a stage that only sees needs neither" "0|" "$_rc|$_o"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [findng]' 'outputs:' "$_out" "$_typ"
-assert_eq "[M2] a kind no rules file has fails, named" "1|yes" "$_rc|$(_has "$_o" "plugins/tool/s/manifest.yaml: records: findng is not a kind of config/records")"
+assert_eq "[M2] a kind no rules file has fails, named" "1|yes" "$_rc|$(_has "$_o" "plugins/tool/s/manifest.yaml: records: findng is not a kind: config/records has no rules for it, and no stage file names any")"
 _lintm 'id: s' 'records:' '  creates: [finding]' 'outputs:' "$_out" "$_typ"
 assert_eq "[M2] creating with no id_prefix fails, named" "1|yes" "$_rc|$(_has "$_o" "creates records but has no id_prefix")"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' '  - id: s_result'
@@ -136,7 +136,7 @@ _lints() {   # <stage file lines…> — the lint over one stage file running s
     _o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
 }
 _lints 'id_prefix: SS' 'records:' '  creates: [findng]' 'outputs:' "$_out" "$_typ"
-assert_eq "[M5] a stage file's kind no rules file has fails, named" "1|yes" "$_rc|$(_has "$_o" "config/stages/st.yaml: records: findng is not a kind of config/records")"
+assert_eq "[M5] a stage file's kind no rules file has fails, named" "1|yes" "$_rc|$(_has "$_o" "config/stages/st.yaml: records: findng is not a kind: config/records has no rules for it, and no stage file names any")"
 _lints 'records:' '  sees: [test]' '  reader: lib/r.sh' 'outputs:' '  - id: s_result'
 assert_eq "[M5] its reader is a file of the plugin it runs" "0|" "$_rc|$_o"
 _lints 'records:' '  sees: [test]' '  reader: lib/missing.sh' 'outputs:' '  - id: s_result'

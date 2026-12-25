@@ -259,7 +259,7 @@ for _op in '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answ
         "$_rc|$(_yes test "$(cat "$B")" == "$_before")|$(zb_rec_list "$B" > /dev/null 2>&1; echo $?)"
 done
 # Rules naming a field no file may hold (the rules lint refuses them, RL4): the gate on every write still holds.
-_GR="$T/rules-gate"; mkdir -p "$_GR"; cp "$REPO_ROOT"/config/records/*.json "$_GR/"
+_GR="$T/rules-gate"; mkdir -p "$_GR"; zb_test_record_rules "$_GR"
 jq '.fields["Bad-Name"] = {"type": "string"}' "$REPO_ROOT/config/records/finding.json" > "$_GR/finding.json"
 _GW="$T/records-gate.json"; zb_rec_new_v _id "$_GW" test finding TEGATE "first"
 _before="$(cat "$_GW")"
