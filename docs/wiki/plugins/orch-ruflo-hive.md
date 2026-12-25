@@ -9,12 +9,14 @@ Select it as the orchestrator backend; the engine then calls its contract functi
 ```bash
 source plugins/tool/orch-ruflo-hive/plugin.sh
 
-orch_spawn    my-pool 4                 # create pool dirs, init hive-mind (best-effort)
-slot=$(orch_dispatch my-pool "unit-1")  # run locally, notify ruflo, print slot_id
-orch_collect  my-pool --timeout 120     # wait for results (0/1/2 per the orch contract)
-orch_shutdown my-pool                   # stop local work, notify ruflo
-orch_capabilities                       # {"backend":"ruflo-hive",...}
+orch_spawn    my-pool 4             # create pool dirs, init hive-mind (best-effort)
+orch_dispatch my-pool "unit-1"      # run locally, notify ruflo, print slot_id
+orch_collect  my-pool --timeout 120 # wait for results (0/1/2 per the orch contract)
+orch_shutdown my-pool               # stop local work, notify ruflo
+orch_capabilities                   # {"backend":"ruflo-hive",...}
 ```
+
+Call `orch_dispatch` directly rather than inside `$(...)`: the source warns that an exit trap in a command substitution subshell can kill a newly spawned work unit.
 
 A `pool_id` must match `^[a-zA-Z0-9_-]{1,64}$`; anything else is rejected with a warning and return 1.
 
@@ -54,7 +56,7 @@ _Newcomers can skip this section._
 
 - **Hybrid model (ADR-011):** ruflo hive-mind handles coordination and notification only; work runs in local bash subshells. Dispatch, collect, poll and shutdown logic lives in `core/orch/local_engine.sh` and is shared with `orch-bash-parallel`. This plugin keeps only the pool-dir naming, `pool_id` validation, ruflo hooks and capabilities.
 - **Pool placement (ADR-059 §1):** pools live under the run's area (`runs/<run_id>/pool`) so a reclaimer can name them. There is deliberately no `${TMPDIR}` fallback, since such a path would be unreclaimable (#2004).
-- **Slot id handoff:** `orch_dispatch` reads `_ORCH_LOCAL_LAST_SLOT_ID` rather than using command substitution, because a subshell's EXIT trap would kill the wrapper just spawned (#282).
+- **Slot id handoff:** `orch_dispatch` reads `_ORCH_LOCAL_LAST_SLOT_ID` from the local engine rather than using command substitution, because a subshell's EXIT trap would kill the wrapper just spawned (#282).
 - **Sourcing:** a sourced library guarded by `_ZBUILD_ORCH_RUFLO_HIVE_LOADED`; it inherits the caller's `pipefail` and sets no shell options of its own.
 
 _See docs/DOC-STYLE.md for the full prose standard._

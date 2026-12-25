@@ -28,6 +28,8 @@ export ZBUILD_CLAIM_STORE=/tmp/claims
 | tier_default | none (no model is called) |
 | label | `zbuild:claimed` |
 
+The manifest's `hooks`, `requires`, `inputs` and `outputs` fields are not listed here because they were not part of this page's source data.
+
 Environment variables:
 
 | Variable | Default | Meaning |
@@ -40,7 +42,7 @@ Environment variables:
 
 Behavior:
 
-- **Claim:** adds the label and, if the repository lacks it, creates it once. The result is JSON; a refused claim returns `{"acquired": false, "holder": "<who>"}` and prints a message on stderr.
+- **Claim:** adds the label and, if the repository lacks it, creates it once. The result is JSON. A refused claim returns `{"acquired": false, "holder": "<who>"}` and prints a message on stderr.
 - **Holder:** read from the newest run-status comment on the issue.
 - **Holder string:** in CI, the Actions run URL; elsewhere, `run_id=… machine=… pid=…`.
 - **Release:** removes the label and this run's claim notes. If a note cannot be removed, a message on stderr says a run claiming within the race window may be refused.
@@ -50,8 +52,9 @@ Behavior:
 _Newcomers can skip this section._
 
 - **Concurrent claims (ADR-005 §4, #2534):** two runs that read the issue at the same moment both add the label. After adding it, each run posts a comment ``concurrent claim by `<holder>` `` and reads all such notes back once. The note GitHub timed first wins, with the lower comment id breaking ties. Only notes from `github-actions[bot]` or from an `OWNER`, `MEMBER` or `COLLABORATOR` count, and only those from the race window before this run's note onward.
-- **Losing a race:** the losing run edits its note to `not started — concurrent claim: <winner> was first`. If it cannot edit it, it deletes it; if neither works, it warns on stderr. It also takes back the label it added.
-- **Lost replies:** if the label add times out but reached GitHub, the plugin reads the labels back. A label there now is this run's, because the issue was clear when read.
+- **Losing a race:** the losing run edits its note to ``not started — concurrent claim: `<winner>` was first``. If it cannot edit the note, it deletes it. If neither works, it warns on stderr. It also takes back the label it added.
+- **Lost replies:** if adding the label fails but the request reached GitHub, the plugin reads the labels back. A label there now is this run's, because the issue was clear when read.
+- **Repository:** every label call and the holder reader use the same repository: `GITHUB_REPOSITORY` if set, otherwise the one from `origin`.
 - **Watchdog:** every `gh` call runs through `rsc_gh` from `scripts/lib/run-status-comment.sh`, bounded by `ZBUILD_STATUS_COMMENT_GH_TIMEOUT`, so a hung `gh` cannot block the exit path and leave the label behind.
-- **`local-fs` backend:** label reads and writes are serialized with `flock`. It never creates files when `ZBUILD_CLAIM_STORE` is unset (#2663).
+- **`local-fs` backend:** label additions and removals are serialized with `flock`; plain label reads take no lock. It never creates files when `ZBUILD_CLAIM_STORE` is unset (#2663).
 - **Sourced library:** it inherits the caller's `pipefail` and sets no shell options of its own.

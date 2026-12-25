@@ -27,7 +27,7 @@ To see what happened, read `persist-output.json` in the run's artifact directory
 
 Steps, in order:
 
-1. **Identity.** The issue and goal are read from `pipeline-state.json` first, then from `ZBUILD_ISSUE_NUMBER` or `ZBUILD_ISSUE`. With neither, the stage stops with a passing result.
+1. **Identity.** The issue and goal are read from `pipeline-state.json` first. If the file gives no issue, `ZBUILD_ISSUE_NUMBER` or `ZBUILD_ISSUE` is used, and if it gives no goal, `ZBUILD_GOAL` is used. With neither an issue nor a goal, the stage stops with a passing result.
 2. **Snapshot.** The artifact area is committed to the state branch.
 3. **Result write.** `persist-output.json` is written, then a second snapshot carries it onto the branch. It amends the first commit when that one was newly saved.
 4. **Secret scan.** Every artifact is checked for credential patterns. A hit refuses the push and records a failing result.

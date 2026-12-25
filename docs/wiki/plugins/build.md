@@ -27,18 +27,18 @@ Each try produces:
 |---|---|
 | kind | agent |
 | version | 0.1.0 |
-| tier_default | not set in the manifest; the tier is resolved by `resolve_tier build` through the router (`config/models.json`) |
-| summary | not set in the manifest |
-| usage | not set in the manifest |
+| hooks | run entry point: `build_stage_run`; see `plugins/agent/build/manifest.yaml` for the declared hooks |
+| requires | see `plugins/agent/build/manifest.yaml` |
+| tier_default | not given; the tier is resolved by `resolve_tier build` through the router (`config/models.json`) |
 
 Inputs and outputs:
 
 - **Inputs:** the engine's input index (`ZBUILD_STAGE_INPUTS`), the design's step records (optional), the repository's guidance for build, and the `ZBUILD_*` variables set at dispatch (`ZBUILD_ARTIFACT_DIR`, `ZBUILD_REPO_ROOT`, `ZBUILD_CYCLE_ITER`, `ZBUILD_STAGE_SCRATCH`).
 - **Outputs:** `build-output.json`, `build-summary.md`, `build-prompt.txt`, `diff.patch`, and the model's records (`build-reply.txt`).
 
-Failure paths (all write a result, exit 1):
+Failure paths (exit 1):
 
-- No state file given: outcome `broken`, reason `missing_state_file`.
+- No state file given: outcome `broken`, reason `missing_state_file`. The result and summary can be written only if `ZBUILD_ARTIFACT_DIR` is set.
 - `ZBUILD_STAGE_INPUTS` unset or empty: outcome `broken`, reason `missing_stage_inputs`.
 
 A try cut off at its time limit says so in its summary ("ran out of time; changed … so far").
@@ -48,9 +48,9 @@ A try cut off at its time limit says so in its summary ("ran out of time; change
 _Newcomers can skip this section._
 
 - **Prompt:** built from the design's steps (numbered as design numbers them, e.g. 1, 2.1, 2.2), the loop instructions, and build's record instructions, then composed with the engine's blocks by `stage_prompt_compose_parts` (ADR-067 §2). Earlier stages' output reaches it under Previous work.
-- **One call per try:** a single model call per try (#2439); the engine owns retries.
+- **One call per try:** a single model call per try (#2439).
 - **Inputs by content:** the work plan is found by `earlier_work_plan` in `scripts/lib/earlier-output.sh`; a stage never names another stage's output (ADR-067 §1). Build has no file list (#2508).
-- **Result contract:** every exit path writes a contract-3 result through `stage_result_write` (ADR-054 §4).
+- **Result contract:** results are written through `stage_result_write` (ADR-054 §4).
 - **Records:** build writes one change record per design step and one answer per finding meant for build (#2565, #2678).
 - **Secrets:** build scans its own change for secrets using `scripts/lib/secret-patterns.sh` (#2371).
 - **Model selection:** through `resolve_tier` and `config/models.json`; no model is named in code (ADR-003).

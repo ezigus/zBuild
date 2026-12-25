@@ -1,6 +1,6 @@
 # orch-mock
 
-A synchronous, test-only orchestrator backend that runs each dispatched work unit immediately in a subshell, so tests of orchestration code stay deterministic without real workers or background processes.
+orch-mock is a stand-in task runner for developers who test zBuild's orchestration code. It runs each task immediately, one at a time, so tests give predictable results without real workers or background processes.
 
 ## How to use
 
@@ -33,18 +33,18 @@ Set `ORCH_MOCK_DIR` before sourcing to choose where pool state is kept. It defau
 
 | Function | Behavior |
 |---|---|
-| `orch_work_unit <body>` | Returns the body string unchanged. The body must be a single line; join statements with semicolons. |
-| `orch_spawn <pool_id> <count> <role_arg>` | Creates the pool directory. `count` and `role_arg` are accepted and ignored. |
-| `orch_dispatch <pool_id> <task_body>` | Runs the body with `bash -c`, saves its output and exit code, and always returns 0. Creates the pool if `orch_spawn` was not called. |
+| `orch_work_unit <body>` | Returns the body string unchanged. Pass a single line and join statements with semicolons. |
+| `orch_spawn <pool_id> <count> <role_arg>` | Creates the pool directory and resets the dispatch counter. `count` and `role_arg` are accepted and ignored. |
+| `orch_dispatch <pool_id> <task_body>` | Runs the body with `bash -c`, saves its output and exit code, and returns 0 whether or not the body succeeds. Creates the pool if `orch_spawn` was not called. |
 | `orch_collect <pool_id> [--timeout S]` | Prints every unit's output in dispatch order and sets the result. `--timeout` is accepted and ignored. |
 | `orch_shutdown <pool_id>` | Deletes the pool directory. |
 | `orch_capabilities` | Prints the JSON array `["sequential","fanout"]`. |
 | `orch_has_capability <name>` | Returns 0 if the capability is declared, otherwise 1. |
-| `orch_mock_run` | Lifecycle hook; does nothing and returns 0. |
+| `orch_mock_run` | Lifecycle hook. It does nothing and returns 0. |
 
 ### Collect results
 
-`orch_collect` returns 0 when every unit exited 0, and 1 otherwise. The variable `_ORCH_COLLECT_OUTCOME` names the result:
+`orch_collect` returns 0 when no unit failed, and 1 otherwise. The variable `_ORCH_COLLECT_OUTCOME` names the result:
 
 | Outcome | Meaning | Return code |
 |---|---|---|
@@ -62,17 +62,18 @@ ${ORCH_MOCK_DIR}/<pool_id>/
   results/<seq>.rc       # exit code of the unit
 ```
 
-The pool id is sanitized for use as a directory name: characters other than letters, digits, `_` and `-` become `_`.
+The pool id is sanitized for use as a directory name. Each run of characters other than letters, digits, `_` and `-` becomes a single `_`.
 
 ## Advanced
 
 _Newcomers can skip this section._
 
-- **Dispatch means accepted, not succeeded.** `orch_dispatch` returns 0 even when the unit fails, matching the asynchronous orchestrator contract, so callers under `set -e` are not aborted. Failures surface only through `orch_collect`.
-- **No background work.** The mock never spawns background subshells; every operation completes before it returns. Nothing in a test needs a sleep or a clock wait.
-- **Contract layer.** `orch_has_capability` is checked by `core/orch/contract.sh`. The collect return codes follow the orchestrator contract (#269, #1850), where the `partial` outcome was previously return code 2.
-- **Unused directory.** `pending/` is created but dispatch runs units immediately, so nothing is ever queued there.
-- **Test-only.** It is not a production backend. For real parallel execution see `orch-bash-parallel`.
-- **Idempotent load.** A guard variable, `_ZBUILD_ORCH_MOCK_LOADED`, makes repeated sourcing a no-op.
+- **Dispatch means accepted, not succeeded.** `orch_dispatch` returns 0 even when the unit fails, matching the asynchronous orchestrator contract, so callers under `set -e` are not aborted by a failed task. Failures surface through `orch_collect`.
+- **No background work.** The mock never spawns background subshells. Every operation completes before it returns, so tests need no sleep or clock wait.
+- **Similar pool ids can collide.** Because of sanitization, ids such as `pool.a` and `pool:a` share one directory.
+- **Contract layer.** `orch_has_capability` is checked by `core/orch/contract.sh`. The collect return codes follow the orchestrator contract (#269, #1850). A `partial` result once returned 2 and now returns 1.
+- **Unused directory.** `pending/` is created, but dispatch runs units immediately, so nothing is queued there.
+- **Test-only.** This backend comes from issue #219 and is not meant for production use.
+- **Idempotent load.** The guard variable `_ZBUILD_ORCH_MOCK_LOADED` makes repeated sourcing a no-op.
 
 _See docs/DOC-STYLE.md for the full prose standard._

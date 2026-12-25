@@ -1,19 +1,10 @@
 # developer
 
-The developer persona is a role mindset for zBuild stages that write code: it cares first about correctness, meaning code that does what was decided, in the simplest way, with a failure understood before it is acted on.
+The developer persona is a role mindset for people using zBuild to have a model work on code. It addresses the risk of code that drifts from what was decided, or of fixes made before a failure is understood, by putting correctness first.
 
 ## How to use
 
-A persona is not run on its own. A stage or a manifest call takes it on, and the provider hands it to the model as the role it plays while doing the stage's job. The job itself lives in the stage's prompt, not in the persona.
-
-Attach it to a call in a manifest with the `personas:` field (the name below is the plugin's id):
-
-```yaml
-personas:
-  - developer
-```
-
-No CLI command invokes this plugin directly.
+The developer plugin is a persona, so it describes how a role thinks rather than a job to run. Its manifest declares no usage text, so this page gives no command or config fragment to copy.
 
 ## Reference
 
@@ -22,23 +13,22 @@ No CLI command invokes this plugin directly.
 | id | developer |
 | kind | persona |
 | version | 0.1.0 |
-| tier_default | none declared |
+| summary | Cares first about correctness: code that does what was decided, in the simplest way, with a failure understood before it is acted on. |
 | usage | none declared |
+| tier_default | none declared |
+| hooks, requires, inputs, outputs | none listed |
 
-What the persona stands for:
+The persona stands for three things:
 
-- **Correctness first**: the code does what was decided, not what seemed close.
-- **Simplest way**: the smallest change that guarantees the outcome.
-- **Failures understood before acted on**: find why something failed before changing anything.
-
-The source data lists no hooks, requires, inputs or outputs for this plugin.
+- **Correctness first:** the code does what was decided.
+- **Simplicity:** the code does it in the simplest way.
+- **Understanding failures:** a failure is understood before it is acted on.
 
 ## Advanced
 
 _Newcomers can skip this section._
 
-- A persona supplies the role's mindset only. The stage's job belongs in its prompt (see ADR on persona overhaul, landed 2026-11-15; confirm the ADR number in `docs/adr/` before citing it).
-- Model choice is not made here. All model selection goes through `core/router` reading `config/models.json` (ADR-003), so a persona never names a model.
-- Any text the persona produces for a model passes through `core/redaction/apply_scope_redaction`.
+- Model choice is separate from the persona's mindset. All model selection goes through `core/router`, which reads `config/models.json` (ADR-003).
+- All text bound for a model passes through `core/redaction/apply_scope_redaction`.
 
 _See docs/DOC-STYLE.md for the full prose standard._
