@@ -197,7 +197,10 @@ _release_run() {
     fi
 
     # ── Generate the per-issue release notes for this version. ────────────────
-    local notes; notes="$(release_notes_generate "$version" "$milestone" "$since")"
+    local notes; notes="$(release_notes_generate "$version" "$milestone" "$since")" || {
+        error "release: cannot list every issue and pull request since the last release; no release is cut"
+        exit 1
+    }
 
     # ── Doc-style + notes-coverage gate (REL-E #876): no LLM, mutates nothing,
     #    so it runs under --dry-run too; --force bypasses it.
