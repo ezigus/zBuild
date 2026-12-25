@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # tests/integration/release-sim-gh-test.sh — #1602: the fake GitHub of the release tests, and
 # the refusal to prepare a release while an earlier one is unfinished.
-# release-flow-test.sh sources it; a run on older code needs all three files copied.
+# release-flow-test.sh sources it; a run on older code needs it, the runner's
+# other programs (tests/lib/release-sim-programs.sh) and the runner copied.
+
+# shellcheck source=../lib/release-sim-programs.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/release-sim-programs.sh"
 
 # sim_write_gh <dir> — writes release_sim.py there. A PR it records holds
 # "auto" (auto-merge was asked for), "state" and "mergedAt" for the tests to read.
@@ -137,6 +141,7 @@ def opt(args, *names):
                 return a[len(n) + 1:]
     return None
 
+
 def emit(data, args):
     keep = opt(args, "--json")
     if keep:
@@ -148,6 +153,7 @@ def emit(data, args):
         return 0
     r = subprocess.run(["/usr/bin/jq", "-r", q], input=json.dumps(data), text=True)
     return r.returncode
+
 
 def fail(msg, rc=1):
     print(msg, file=sys.stderr)
@@ -274,6 +280,7 @@ def gh_cmd(s, args):
         return gh_api(s, args[1:])
     return 0
 
+
 def gh_api(s, args):
     takes = {"--jq", "-q", "-X", "--method", "-f", "-F", "--field", "--raw-field", "-H", "--header", "-t", "--template"}
     fields, endpoint, i = {}, None, 0
@@ -345,85 +352,8 @@ def gh_api(s, args):
         want = want.group(1) if want else fields.get("state", "open")
         return emit([r for r in rows if want in ("all", r["state"])], args)
     return fail("gh: Not Found (HTTP 404)")
-
-
-# ── other programs a runner has ─────────────────────────────────────────────
-def git(args):
-    if "push" in args:
-        where = args[args.index("-C") + 1] if "-C" in args else os.getcwd()
-        url = subprocess.run([LOCAL_GIT, "-C", where, "config", "--get", "remote.origin.url"],
-                             capture_output=True, text=True).stdout.strip()
-        log("push", args=args, url=url, job=os.environ.get("SIM_JOB", ""), locks=len(load()["refs"]))
-    os.execv(LOCAL_GIT, [LOCAL_GIT, *args])
-
-
-def npm(args):
-    if "install" in args and any("claude-code" in a for a in args):
-        install_claude()
-    return 0
-
-
-def install_claude():
-    os.makedirs(path("npm-bin"), exist_ok=True)
-    wrapper(path("npm-bin", "claude"), "claude")
-
-
-def claude(args):
-    if "--version" in args:
-        print("2.0.0 (Claude Code)")
-        return 0
-    prompt = sys.stdin.read()
-    s = load()
-    log("claude", token=os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", ""), job=os.environ.get("SIM_JOB", ""),  # secret-scan:allow
-        merged=any(p["state"] == "MERGED" for p in s["prs"]))
-    name = re.search(r"name/id: (\S+)", prompt)
-    page = "# %s\n\nThis page explains in plain words what the mechanic does for a reader.\n" % (
-        name.group(1) if name else "page")
-    if "json" in " ".join(args):
-        print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": page,
-                          "usage": {"input_tokens": 0, "output_tokens": 0}, "num_turns": 1}))
-    else:
-        print(page)
-    return 0
-
-
-def sleep(args):
-    s = load()
-    for a in args:
-        m = re.match(r"^([0-9.]+)([smhd]?)$", a)
-        if m:
-            s["clock"] += float(m.group(1)) * {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[m.group(2)]
-    s["clock"] = int(s["clock"])
-    if s["clock"] - s.get("job_start", 0) > JOB_LIMIT:
-        s["job_limit_hit"] = True
-        save(s)
-        return fail("sleep: the job ran past GitHub's six-hour limit")
-    settle(s)
-    save(s)
-    return 0
-
-
-def wrapper(target, name):
-    with open(target, "w") as f:
-        f.write('#!/bin/sh\nexec "%s" -I "%s" %s "$@"\n' % (sys.executable, SELF, name))
-    os.chmod(target, 0o755)
-
-
-def main():
-    cmd, args = sys.argv[1], sys.argv[2:]
-    if cmd == "wrap":
-        wrapper(args[0], args[1])
-        return 0
-    if cmd in ("run", "hand"):
-        sys.path.insert(0, os.path.dirname(SELF))
-        import release_sim_runner as runner
-        return getattr(runner, cmd)(args)
-    return {"gh": gh, "git": git, "npm": npm, "claude": claude, "sleep": sleep}[cmd](args)
-
-
-if __name__ == "__main__":
-    sys.exit(main())
 PY
+    sim_write_programs "$1"
 }
 
 # Run directly, this file is also a test; sourced, it only defines the above.
