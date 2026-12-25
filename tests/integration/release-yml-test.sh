@@ -401,6 +401,20 @@ else
         "dry-run args log: $(cat "$DRY_RUN_ARGS_LOG" 2>/dev/null || echo '<empty>')"
 fi
 
+# ── #1602/DSFAIL-1: the merge wait can read the Release PR's checks ──
+# Given: the release workflow and the weekly one that calls it (a called
+# workflow gets no permission its caller lacks)
+# When: their tokens' permissions are read
+# Then
+for _wf in release.yml zbuild-release-scheduled.yml; do
+    _f="$REPO_ROOT/.github/workflows/$_wf"
+    if grep -qE '^  checks: read$' "$_f" && grep -qE '^  statuses: read$' "$_f"; then
+        assert_pass "[#1602/DSFAIL-1] $_wf lets its token read check results"
+    else
+        assert_fail "[#1602/DSFAIL-1] $_wf lets its token read check results" "no checks: read and statuses: read"
+    fi
+done
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
