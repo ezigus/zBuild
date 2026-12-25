@@ -102,8 +102,7 @@ zb_records_kinds_text_v() {
     # The engine's kinds: their description and words, from their rules file.
     for _k in $_eng; do
         [[ -r "${_zrk_rf[$_k]:-}" ]] || continue
-        _out+="$(jq -r --arg k "$_k" '"- \($k): \(.description // "")", (if (.words // {}) | length > 0
-            then "  - words: " + ([.words | to_entries[] | "\(.key) (\(.value))"] | join(", ")) else empty end)' "${_zrk_rf[$_k]}")"$'\n'
+        _zb_records_rules_text_v _out "$_k" "${_zrk_rf[$_k]}"
     done
     [[ -n "$_out" ]] || return 0
     _zrk="Record kinds and types in this run — what each is, and when to raise a finding about one (a finding names the kinds that must change and the ids of the records it is about):"$'\n'"${_out%$'\n'}"
@@ -140,6 +139,29 @@ _zb_records_types_v() {
         _zrt+="  - type $_t: ${_ztd[type.$_k.$_t.description]:-}.$_rw Fields: $_l."$'\n'
     done
     return 0
+}
+
+# _zb_records_rules_text_v <var> <kind> <rules file> — appends the kind's line
+# and its words from its rules file, read in bash, not jq: the block is built
+# at the start of every run (ADR-065). The rules files are written two spaces
+# a level, one key a line.
+_zb_records_rules_text_v() {
+    local -n _zrx="$1"; local _l _in=0 _d="" _w="" _v
+    declare -F zb_json_unescape_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/json-text.sh"
+    local _rd="^  \"description\": \"${ZB_JSON_STR_RE}\",?\$" _rw="^    \"([a-z-]+)\": \"${ZB_JSON_STR_RE}\",?\$"
+    while IFS= read -r _l || [[ -n "$_l" ]]; do
+        if (( _in )); then
+            [[ "$_l" == "  }"* ]] && { _in=0; continue; }
+            [[ "$_l" =~ $_rw ]] || continue
+            zb_json_unescape_v _v "${BASH_REMATCH[2]}"; _w+="${_w:+, }${BASH_REMATCH[1]} ($_v)"
+        elif [[ "$_l" =~ $_rd ]]; then
+            zb_json_unescape_v _d "${BASH_REMATCH[1]}"
+        elif [[ "$_l" == '  "words": {' ]]; then
+            _in=1
+        fi
+    done < "$3"
+    _zrx+="- $2: $_d"$'\n'
+    [[ -z "$_w" ]] || _zrx+="  - words: $_w"$'\n'
 }
 
 # zb_records_own_types_v <var> <manifest> <kind> — a stage's own types of a

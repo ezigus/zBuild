@@ -94,6 +94,9 @@ done
 _FD="$(jq -r '.description // empty' "$REPO_ROOT/config/records/finding.json")"
 assert_eq "[#2860/SN2] the finding is described by finding.json" "yes" \
     "$([[ -n "$_FD" && "$_KT" == *"- finding: $_FD"* ]] && echo yes || echo no)"
+_FW="$(jq -r '"  - words: " + ([.words | to_entries[] | "\(.key) (\(.value))"] | join(", "))' "$REPO_ROOT/config/records/finding.json")"
+assert_eq "[#2860/SN2] ...with its words, as finding.json gives them" "yes" \
+    "$([[ "$_KT" == *$'\n- finding: '"$_FD"$'\n'"$_FW"* ]] && echo yes || echo no)"
 assert_eq "[#2860/SN2] ...which gives each of its words a meaning" "" \
     "$(jq -r '[(.states + .answers + (.repoints // []))[] | . as $w | select(($w | type) == "string")] | unique - ([(input.words // {}) | keys[]]) | join(",")' \
         "$REPO_ROOT/config/records/finding.json" "$REPO_ROOT/config/records/finding.json" 2>/dev/null)"
