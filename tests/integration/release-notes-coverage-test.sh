@@ -149,6 +149,7 @@ cp "$REPO_ROOT/CHANGELOG.md" "$sandbox_cl"
 before="$(shasum -a 256 "$sandbox_cl" | awk '{print $1}')"
 export ZBUILD_VERSION_ANCHOR="1.0"
 export ZBUILD_VERSION_RELEASE_COUNT="1"
+export ZBUILD_VERSION_ISSUES_SINCE="5"  # D too: how it is counted is release-version-count-test.sh
 export ZBUILD_RELEASE_LAST_TAG="v1.0.0"
 flow_rc=0
 ZBUILD_DOC_STYLE_LINT="$bad_lint" ZBUILD_RELEASE_CHANGELOG="$sandbox_cl" \

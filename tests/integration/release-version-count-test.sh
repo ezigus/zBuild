@@ -39,7 +39,6 @@ case "$*" in
         [[ -n "${GH_SEARCH_FAILS:-}" ]] && { echo "gh: HTTP 502" >&2; exit 1; }
         [[ "$q" == *is:issue* && "$q" == *is:closed* ]] || { echo "gh: not an issue search" >&2; exit 1; }
         d="$(sed -nE "s/.*closed:>=?([^ ]+).*/\1/p" <<<"$q")"
-        [[ -n "$d" ]] || { echo "gh: no closed window" >&2; exit 1; }
         n=0
         while IFS= read -r c; do [[ "$c" > "$d" || "$c" == "$d" ]] && n=$((n + 1)); done <"$closed"
         out="{\"total_count\":$n,\"incomplete_results\":false,\"items\":[]}" ;;
@@ -57,9 +56,10 @@ if [[ -n "$jqx" ]]; then jq -rj "$jqx" <<<"$out"; else printf "%s\n" "$out"; fi'
 
 # closes <count> <date> — that many issues closed at that date, appended (oldest last).
 closes() { local i; for ((i = 0; i < $1; i++)); do printf '%s\n' "$2"; done >>"$CLOSED"; }
-# planned — the version a patch release of the fixture plans.
+# planned [repo] — the version a patch release of the repository (the fixture) plans.
 planned() {
-    ( cd "$FIX" && ZBUILD_REPO_ROOT="$FIX" NO_GITHUB=true \
+    local repo="${1:-$FIX}"
+    ( cd "$repo" && ZBUILD_REPO_ROOT="$repo" NO_GITHUB=true \
         bash "$REPO_ROOT/scripts/release.sh" --dry-run --force --patch 2>&1 ) || true
 }
 
@@ -82,6 +82,18 @@ closes 10 2026-07-10T00:00:00Z
 out="$(planned)"
 # Then
 assert_contains "[#2838/DSNOLESS-1] the last number never gets smaller within 1.2" "$out" "planned version: 1.2.2.30"
+
+# Given: a repository with no release yet, and 7 issues closed
+BARE="$TEST_TEMP_DIR/bare"
+mkdir -p "$BARE"
+( cd "$BARE" && git init -q && git config user.email t@t && git config user.name t \
+    && printf '1.0.0.0\n' >VERSION && printf '# Changelog\n' >CHANGELOG.md && git add -A && git commit -qm first ) >/dev/null
+: >"$CLOSED"
+closes 7 2026-07-10T00:00:00Z
+# When
+out="$(planned "$BARE")"
+# Then
+assert_contains_regex "[#2838/DSCOUNT-1] with no release yet, every closed issue counts" "$out" 'planned version: [0-9]+\.[0-9]+\.[0-9]+\.7$'
 
 # ── DSCFAIL-1 ──
 # Given: the count cannot be read

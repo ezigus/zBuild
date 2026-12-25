@@ -137,7 +137,6 @@ def opt(args, *names):
                 return a[len(n) + 1:]
     return None
 
-
 def emit(data, args):
     keep = opt(args, "--json")
     if keep:
@@ -149,7 +148,6 @@ def emit(data, args):
         return 0
     r = subprocess.run(["/usr/bin/jq", "-r", q], input=json.dumps(data), text=True)
     return r.returncode
-
 
 def fail(msg, rc=1):
     print(msg, file=sys.stderr)
@@ -276,7 +274,6 @@ def gh_cmd(s, args):
         return gh_api(s, args[1:])
     return 0
 
-
 def gh_api(s, args):
     takes = {"--jq", "-q", "-X", "--method", "-f", "-F", "--field", "--raw-field", "-H", "--header", "-t", "--template"}
     fields, endpoint, i = {}, None, 0
@@ -297,6 +294,9 @@ def gh_api(s, args):
     checks = ["CI", "Lint"] if s["required_checks"] else []
     rsc = {"contexts": checks, "checks": [{"context": c} for c in checks], "strict": False,
            "enforcement_level": "everyone" if checks else "off"}
+    if ep == "search/issues" and not s.get("issues_fail"):  # GitHub's total for the window a query names
+        since = (re.findall(r"closed:>=(\S+)", fields.get("q", "")) or [""])[0]
+        return emit({"total_count": sum(1 for x in s["issues"] if (x.get("closedAt") or "") >= since)}, args)
     if ep == "git/refs" and method == "POST":
         ref = fields.get("ref", "")
         if ref in s["refs"]:

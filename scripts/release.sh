@@ -147,10 +147,8 @@ main() {
 
 # _release_run — the release itself; reads main()'s locals.
 _release_run() {
-
-    # ── Anchor: the tag notes are generated "since" (empty at genesis). ───────
+    # The last release tag (empty at genesis); notes and the skip count from its commit date.
     local last_tag; last_tag="$(release_notes_last_tag)"
-    # Cutoff for notes and D: the anchor tag's commit date (ZBUILD_RELEASE_SINCE for tests).
     local since=""
     if [[ -n "${ZBUILD_RELEASE_SINCE+x}" ]]; then
         since="$ZBUILD_RELEASE_SINCE"
@@ -158,7 +156,7 @@ _release_run() {
         since="$(git log -1 --format=%cI "$last_tag" 2>/dev/null || true)"
     fi
 
-    # ── D (issues closed since anchor) feeds the versioning backend. ──────────
+    # ── Issues closed since the last release: the empty-week skip reads it. ───
     local issues_since; issues_since="$(release_notes_issue_count "$milestone" "$since")"
 
     # A count that is not a number means the lookup failed: unknown, never zero.
@@ -180,14 +178,14 @@ _release_run() {
         fi
     fi
 
-    # ── Next version via the pluggable backend; D goes in by its env seam. ─────
+    # ── Next version via the pluggable backend, which gathers its own inputs. ──
     # A merged Release PR is published under the version it names, never a recount.
     local version
     if $as_merged; then
         version="$(<"${ZBUILD_RELEASE_VERSION_FILE:-$REPO_ROOT/VERSION}")" && $force && [[ "$version" =~ ^[0-9]+(\.[0-9]+){2,3}$ ]] \
             || { error "release: --merged needs --force and a VERSION file of three or four parts"; exit 1; }
     else
-        version="$(ZBUILD_VERSION_ISSUES_SINCE="$issues_since" resolve_repo_version)" \
+        version="$(resolve_repo_version)" \
             || { error "release: could not resolve version via versioning backend"; exit 1; }
     fi
     local tag="v${version}"

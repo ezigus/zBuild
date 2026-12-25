@@ -48,10 +48,11 @@ esac
 '
 
 # Deterministic version + repo slug: use the REL-A env seams so no real git/tag
-# history is needed. Anchor 1.0, release-count 1; D comes from the issue count.
+# history is needed. Anchor 1.0, release-count 1, D 5.
 export ZBUILD_RELEASE_REPO="ezigus/zBuild"
 export ZBUILD_VERSION_ANCHOR="1.0"
 export ZBUILD_VERSION_RELEASE_COUNT="1"
+export ZBUILD_VERSION_ISSUES_SINCE="5"  # D too: how it is counted is release-version-count-test.sh
 
 # REL-D seams: mock git tag creation and redirect tarball output so non-dry-run
 # paths in T2/T6 don't touch the real git repo or require gh CLI.
@@ -104,8 +105,8 @@ out="$(bash "$REPO_ROOT/scripts/release.sh" --dry-run --milestone "Initiative 1.
     || { echo "$out"; assert_fail "release --dry-run exits 0"; exit 1; }
 assert_pass "release --dry-run exits 0"
 
-# D = 5 closed issues → version 1.0.1.5, tag v1.0.1.5
-assert_contains "T1: planned version 1.0.1.5 (D=5 closed issues)" "$out" "planned version: 1.0.1.5"
+# D = 5 → version 1.0.1.5, tag v1.0.1.5
+assert_contains "T1: planned version 1.0.1.5 (D=5)" "$out" "planned version: 1.0.1.5"
 assert_contains "T1: planned tag v1.0.1.5" "$out" "planned tag:     v1.0.1.5"
 assert_contains "T1: anchors on first-release tag v1.0.0" "$out" "since tag:       v1.0.0"
 
@@ -178,16 +179,14 @@ out_b="$(bash "$REPO_ROOT/scripts/release.sh" --dry-run --milestone "Initiative 
 assert_eq "T3: dry-run is idempotent" "$out_a" "$out_b"
 
 # ─── T4: genesis fallback — no prior tag, empty since_iso includes ALL ───────
-# Genesis = no tag AND no cutoff → every closed issue/PR is included (D counts
-# the pre-window #100/#200 too). Unset the pinned cutoff to exercise this.
+# Genesis = no tag AND no cutoff → every closed issue/PR is in the notes, the
+# pre-window #100/#200 too. Unset the pinned cutoff to exercise this.
 export ZBUILD_RELEASE_LAST_TAG=""   # simulate a repo with no tags at all
 saved_since="$ZBUILD_RELEASE_SINCE"
 unset ZBUILD_RELEASE_SINCE
 out_gen="$(bash "$REPO_ROOT/scripts/release.sh" --dry-run --milestone "Initiative 1.1" 2>&1)" \
     || { echo "$out_gen"; assert_fail "genesis dry-run exits 0"; exit 1; }
 assert_contains "T4: genesis path notes no prior tag" "$out_gen" "genesis"
-# 6 closed issues (incl. pre-window #100) → D=6 → 1.0.1.6.
-assert_contains "T4: genesis includes all closed issues (D=6 → 1.0.1.6)" "$out_gen" "planned version: 1.0.1.6"
 assert_contains "T4: genesis includes the pre-window issue #100" "$out_gen" "/issues/100)"
 export ZBUILD_RELEASE_SINCE="$saved_since"
 export ZBUILD_RELEASE_LAST_TAG="v1.0.0"
