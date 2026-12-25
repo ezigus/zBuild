@@ -8,6 +8,7 @@
 #                     a keeper's replacement lands with a `git rm` and nothing else is written
 # [ADR-002/NO-REFS]   no tracked file outside the frozen tree names the old path. ADRs and the
 #                     dated audits under docs/audits/ are exempt: they keep history as written.
+# [ADR-002/CHANGELOG] CHANGELOG.md is exempt too: it quotes titles as written.
 #
 # The old path is spelled `legacy[/]` in the patterns below so this file does not match itself.
 set -euo pipefail
@@ -42,24 +43,43 @@ fi
 # (so `.shipwright-legacy/` and `app-legacy/` are not it), followed by a slash.
 _old_path_re='(^|[^A-Za-z0-9_.-])legacy[/]'
 _tomb_re='legacy-DoNotUse[/]migrated'
-_offenders=""
-while IFS= read -r -d '' _f; do
-    case "$_f" in
-        legacy-DoNotUse/*|docs/adr/*|docs/audits/*) continue ;;
-    esac
-    [[ -f "$REPO_ROOT/$_f" ]] || continue   # a sparse worktree lists files it left out
-    _hits="$(/usr/bin/grep -nIE -e "$_old_path_re" -e "$_tomb_re" "$REPO_ROOT/$_f" 2>/dev/null || true)"
-    [[ -n "$_hits" ]] || continue
-    while IFS= read -r _h; do
-        _offenders+="$_f:${_h:0:160}"$'\n'
-    done <<< "$_hits"
-done < <(git -C "$REPO_ROOT" ls-files -z 2>/dev/null)
+# Prints each offending line of the tracked files under $1.
+_old_refs() {
+    local root="$1" f h hits
+    while IFS= read -r -d '' f; do
+        case "$f" in
+            legacy-DoNotUse/*|docs/adr/*|docs/audits/*|CHANGELOG.md) continue ;;
+        esac
+        [[ -f "$root/$f" ]] || continue   # a sparse worktree lists files it left out
+        hits="$(/usr/bin/grep -nIE -e "$_old_path_re" -e "$_tomb_re" "$root/$f" 2>/dev/null || true)"
+        [[ -n "$hits" ]] || continue
+        while IFS= read -r h; do
+            printf '%s\n' "$f:${h:0:160}"
+        done <<< "$hits"
+    done < <(git -C "$root" ls-files -z 2>/dev/null)
+}
 
+_offenders="$(_old_refs "$REPO_ROOT")"
 if [[ -z "$_offenders" ]]; then
     assert_pass "[ADR-002/NO-REFS] no tracked file outside the frozen tree names the old path or a tombstone"
 else
     assert_fail "[ADR-002/NO-REFS] these lines still name the old legacy path or a tombstone" \
         "${_offenders:0:4000}"
+fi
+
+# CHANGELOG.md quotes issue and PR titles as they were written, some before the rename;
+# any other live file naming the old path is still caught.
+_fx="$(mktemp -d "$TEST_TEMP_DIR/legacy-guard.XXXXXX")"
+git -C "$_fx" init -q
+printf -- '- [bug] the frozen %s import is read\n' "legacy""/" > "$_fx/CHANGELOG.md"
+mkdir -p "$_fx/docs"
+printf 'see %s\n' "legacy""/scripts" > "$_fx/docs/guide.md"
+git -C "$_fx" add CHANGELOG.md docs/guide.md
+_fx_hits="$(_old_refs "$_fx")"
+if [[ "$_fx_hits" == docs/guide.md:* && "$_fx_hits" != *CHANGELOG.md* ]]; then
+    assert_pass "[ADR-002/CHANGELOG] CHANGELOG.md keeps titles as written; docs/guide.md is still caught"
+else
+    assert_fail "[ADR-002/CHANGELOG] only docs/guide.md should be caught, not CHANGELOG.md" "${_fx_hits:-<nothing caught>}"
 fi
 
 print_test_results

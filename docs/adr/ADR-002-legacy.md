@@ -16,7 +16,7 @@ When a keeper's replacement lands, its legacy source is `git rm`'d in the same P
 
 ### §3 — The tree is not zBuild code
 
-No test reads it, issue worktrees leave all of it out, build may never write it, and no live file outside the tree and `docs/audits/` names the old path.
+No test reads it, issue worktrees leave all of it out, build may never write it, and no live file outside the tree, `docs/audits/` and `CHANGELOG.md` names the old path. `CHANGELOG.md` quotes issue and PR titles as they were written.
 
 ## Why
 
@@ -26,4 +26,4 @@ A frozen copy that looks alive gets read and run as if it were ours.
 
 - §1 → `.github/workflows/test.yml` (the Smoke job's "Legacy sentinel" step); `tests/unit/legacy-donotuse-guard-test.sh` [ADR-002/PATH]
 - §2 → `tests/unit/legacy-donotuse-guard-test.sh` [ADR-002/NO-TOMB]
-- §3 → `tests/unit/legacy-donotuse-guard-test.sh` [ADR-002/NO-REFS]; `tests/unit/no-test-reads-legacy-test.sh`; `tests/unit/worktree-sparse-legacy-test.sh`; `tests/unit/scope-governance-test.sh`
+- §3 → `tests/unit/legacy-donotuse-guard-test.sh` [ADR-002/NO-REFS] [ADR-002/CHANGELOG]; `tests/unit/no-test-reads-legacy-test.sh`; `tests/unit/worktree-sparse-legacy-test.sh`; `tests/unit/scope-governance-test.sh`
