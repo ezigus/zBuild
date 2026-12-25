@@ -80,7 +80,7 @@ zb_rec_check() {
         *) printf 'record-file: jq: %s\n' "${_out//$'\n'/ }"; return 1 ;;
     esac
     _out="$(jq -n -r --rawfile zbraw "$1" "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_BASE $_ZB_REC_JQ_CHECK"'
-      ($zbraw | fromjson) | rec_problems' "$_ZB_REC_RULES"/*.json 2>&1)" \
+      ($zbraw | fromjson) | rec_problems' "${ZB_REC_RULES_FILES[@]}" 2>&1)" \
         || { printf 'record-file: %s: %s\n' "$1" "${_out//$'\n'/ }"; return 1; }
     [[ -z "$_out" ]] && return 0
     # What it names comes from the file: no control character of it is printed.
@@ -90,18 +90,20 @@ zb_rec_check() {
     return 1
 }
 
-# zb_rec_rules_check [folder] — each kind's rules file is consistent: one JSON
+# zb_rec_rules_check [file…] — each kind's rules file (each named for its kind;
+# default: the files record-jq.sh lists) is consistent: one JSON
 # object holding only the rules' own keys (none names a stage), its first,
 # closed and every move's states its own, its answers a list of words none
 # given twice, each field's type JSON's.
 zb_rec_rules_check() {
-    local _dir="${1:-$_ZB_REC_RULES}" _out _f _k _i=0
-    local -a _args=()
-    for _f in "$_dir"/*.json; do
+    local _out _f _k _i=0
+    local -a _args=() _files=("$@")
+    (( $# )) || _files=("${ZB_REC_RULES_FILES[@]}")
+    for _f in ${_files[@]+"${_files[@]}"}; do
         [[ -f "$_f" ]] || continue
         _k="${_f##*/}"; _args+=(--rawfile "r$_i" "$_f" --arg "k$_i" "${_k%.json}"); _i=$((_i + 1))
     done
-    (( _i )) || { printf 'record-file: no record rules in %s\n' "$_dir"; return 1; }
+    (( _i )) || { printf 'record-file: no record rules in %s\n' "$_ZB_REC_RULES"; return 1; }
     # One jq for every kind's file.
     _out="$(jq -n -r --argjson n "$_i" "${_args[@]}" "$_ZB_REC_JQ_BASE"'
       # One form for every word of the rules, the one a reply line carries (ADR-067 §5):
@@ -156,7 +158,7 @@ zb_rec_rules_check() {
                  (to_entries[] | select(.value | has("lines")) | select(.value.lines != true or .value.type != "array")
                   | "\($k): field \(.key) is marked lines, and only a list (array) field is"),
                  (to_entries[] | select(.value.type | IN("string", "number", "boolean", "array", "object") | not) | "\($k): field \(.key) needs a JSON type") end)
-            end' 2>&1)" || { printf 'record-file: %s: jq could not read the rules\n' "$_dir"; return 1; }
+            end' 2>&1)" || { printf 'record-file: jq could not read the rules (%s)\n' "${_files[*]}"; return 1; }
     [[ -z "$_out" ]] && return 0
     # What it names comes from the file: no control character of it is printed.
     local LC_ALL=C

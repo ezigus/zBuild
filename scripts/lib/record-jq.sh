@@ -50,25 +50,21 @@ _ZB_RECORD_JQ_LOADED=1
 #   rec_closeto       the state its raiser closes a finding in: the first
 #                     closed state no move leaves — a closed finding never
 #                     comes back (D-3, ADR-068 §3)
-# These read the finding kind and its states from the kinds' definitions in
-# config/records (audit F27, A2), the standard the record writer checks every
-# write against (ADR-077 §2): the kind whose about holds a record's id, its
-# first state, its states not closed, and its closed states no move leaves.
+# These read the finding kind and its states from the kinds' definitions
+# (record-rules.sh: finding in config/records, each other kind beside the stage
+# file that names it; audit F27, A2), the standard the record writer checks
+# every write against (ADR-077 §2): the kind whose about holds a record's id,
+# its first state, its states not closed, and its closed states no move leaves.
 # jq is given each definition as a named input, as the writer is
 # given them: pass "${ZB_REC_RULES_ARGS[@]}" to every jq that uses them. One
-# not given them stops, saying so. The list is made by globbing the folder:
-# no process (ADR-065).
-ZB_REC_RULES_ARGS=()
+# not given them stops, saying so. The files, each named for its kind, are
+# ZB_REC_RULES_FILES; listed by the shell, with no process (ADR-065).
+ZB_REC_RULES_ARGS=() ZB_REC_RULES_FILES=()
 _zb_rec_rules_args() {
-    local f k d="${ZBUILD_RECORD_RULES:-${BASH_SOURCE[0]%/*}/../../config/records}"
-    [[ "$d" == /* ]] || d="$PWD/$d"   # kept whole, as the writer keeps its folder
-    # The self-grading snapshot (ADR-057 §1) is a whole root: the definitions
-    # are copied into it, records/ beside the libraries.
-    [[ -n "${ZBUILD_RECORD_RULES:-}" || -d "$d" ]] || d="${d%/../../config/records}/records"
-    # shellcheck disable=SC2034  # record-file.sh reads it
-    ZB_REC_RULES_DIR="$d"
-    for f in "$d"/*.json; do
-        [[ -f "$f" ]] || continue
+    local f k
+    declare -F zb_record_rules_files_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-rules.sh"
+    zb_record_rules_files_v ZB_REC_RULES_FILES
+    for f in "${ZB_REC_RULES_FILES[@]}"; do
         k="${f##*/}"; ZB_REC_RULES_ARGS+=(--slurpfile "zbr_${k%.json}" "$f")
     done
 }

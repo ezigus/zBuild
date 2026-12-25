@@ -15,7 +15,7 @@ A stage's records live in its one output file, `<stage>-output.json` (type `stag
 
 ### §2 — Six kinds, one file each
 
-The kinds are issue-text, requirement, design-part, test, change and finding. Each is defined by one file in `config/records/`, named for the kind, that names no stage: its first state, its states, which are closed, which are gone (never to come back), the moves between states, the words another stage may answer with, and its fields with their JSON types. Adding a kind is adding a file.
+The kinds are issue-text, requirement, design-part, test, change and finding. Each is defined by one file, named for the kind, that names no stage: its first state, its states, which are closed, which are gone (never to come back), the moves between states, the words another stage may answer with, and its fields with their JSON types. `finding`, which every stage raises, is the engine's: its file is in `config/records/`. Every other kind's file sits in the folder of the stage that makes it, beside its stage file, and only that stage file names it (`records: kinds: <kind>: rules: <stage>/<kind>.json`); the engine learns a kind from nowhere else. Adding a kind is adding its file and naming it in its stage file.
 
 ### §3 — Types
 
@@ -51,7 +51,7 @@ A record is done when every stage in the run that sees its kind has stated its s
 ### §8 — How the engine holds records to the rules
 
 - One library writes records, `scripts/lib/record-file.sh`. Every write is checked against the kind file and the writing stage's stage file, and refused with nothing written if it breaks them. Every write is one jq and one move.
-- A lint checks the kind files, and every stage file's `records:` against them.
+- A lint checks the kind files, and every stage file's `records:` against them: each kind a stage file creates, but `finding`, names its rules file, in the stage's own folder, named for the kind, and JSON; a stage file names rules only for a kind it creates, and no two name the same kind.
 - After every try the engine checks the stage's output file. One that fails is replaced by its saved copy and the try is `unusable`.
 - A records file is never started again: one that cannot be used is put back from its saved copy, so no id is given twice.
 - A stage's records file takes no lock: only its own stage writes it.
@@ -64,10 +64,10 @@ One shape for every statement lets the engine route, count and show work without
 ## Enforced by
 
 - §1 → `tests/unit/stage-output-file-test.sh`; `tests/unit/record-file-test.sh`; `tests/unit/record-history-test.sh`
-- §2 → `tests/unit/record-rules-test.sh`; `tests/unit/record-kind-names-test.sh`
+- §2 → `tests/unit/record-rules-test.sh`; `tests/unit/record-kind-names-test.sh`; `tests/unit/kinds-by-stage-test.sh` KS1, KS2, KS3, KS5
 - §3 → `tests/unit/record-declared-types-test.sh`; `tests/unit/manifest-records-test.sh`
 - §4 → `tests/unit/ids-one-rule-test.sh`; `tests/unit/finding-ids-writers-test.sh`; `tests/unit/stage-files-test.sh`; `tests/unit/design-records-test.sh` DR14
 - §5 → `tests/unit/record-writer-checks-test.sh`; `tests/unit/stage-record-answers-test.sh`; `tests/unit/records-previous-work-test.sh`; `tests/unit/own-finding-close-test.sh` OF1, OF2, OF3, OF4, OF5, OF6, OF7; `tests/unit/record-history-test.sh` H6; `tests/unit/prompt-contract-every-stage-test.sh` E12; `plugins/agent/test-author/tests/test-author-reply-form-test.sh` TR18, TR19; `plugins/agent/intake/tests/intake-repo-check-answers-test.sh` RA1; `plugins/agent/build/tests/build-step-answers-test.sh` BS35; `tests/unit/design-unclear-review-test.sh` DR4; `tests/unit/intake-reply-form-test.sh` IR6; `tests/unit/raised-standard-test.sh` RS1, RS2, RS3, RS4
 - §6 → `plugins/tool/test/tests/records-about-test.sh` RA1, RA2, RA3, RA4; `tests/unit/owed-status-test.sh`; `tests/unit/records-seen-test.sh`; `tests/unit/record-reply-fix-named-test.sh` F3; `tests/unit/intake-records-test.sh` IR12; `tests/unit/prompt-contract-every-stage-test.sh` E14; `tests/unit/manifest-records-test.sh` M6; `tests/unit/intake-told-rules-test.sh` TR1
 - §7 → `tests/unit/run-open-items-test.sh`; `tests/unit/records-seen-test.sh` RS7; `tests/integration/loop-ends-by-records-test.sh`
-- §8 → `tests/unit/record-file-test.sh`; `tests/unit/records-saved-copy-test.sh`; `tests/integration/records-saved-copy-test.sh`; `tests/unit/restore-outdated-records-test.sh`
+- §8 → `tests/unit/kinds-by-stage-test.sh` KS4; `tests/unit/record-file-test.sh`; `tests/unit/records-saved-copy-test.sh`; `tests/integration/records-saved-copy-test.sh`; `tests/unit/restore-outdated-records-test.sh`

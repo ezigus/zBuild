@@ -391,7 +391,7 @@ assert_eq "[P6] a stage whose prefix is not its file's: the caller's, rc 3, not 
 zb_rec_reply_take "$BU" '{"carries": ["TELOCK-1"]}' "$ST" _ask_n "p" > /dev/null 2> "$T/p6c.err"; _rc=$?
 assert_eq "[P6] a message zb_rec_message did not make: rc 3, naming it, the library's rc 0" "3|yes|0" "$_rc|$(_yes grep -q 'make it with zb_rec_message' "$T/p6c.err")|$_ZB_REC_LIB_RC"
 # The rules changed after the message was made: the setup's, named, never the message or the model.
-_nr="$T/rules-nofinding"; mkdir -p "$_nr"; cp "$REPO_ROOT"/config/records/*.json "$_nr/"; mv "$_nr/finding.json" "$T/finding.json.aside"
+_nr="$T/rules-nofinding"; mkdir -p "$_nr"; zb_test_record_rules "$_nr"; mv "$_nr/finding.json" "$T/finding.json.aside"
 ZBUILD_RECORD_RULES="$_nr" bash -c 'source "$1"; _ask() { echo asked >> "$5"; printf "%s\n" "x"; }; zb_rec_reply_take "$2" "$3" "$4" _ask p > /dev/null 2> "$6"; echo "$?|$_ZB_REC_LIB_RC"' _ \
     "$REPO_ROOT/scripts/lib/record-reply.sh" "$BU" "$_msg" '{"by": "build", "prefix": "BU", "creates": ["change"]}' "$T/asks-nr" "$T/p6k.err" > "$T/p6k.out"
 assert_eq "[P6] a carried record of a kind the rules no longer have: rc 3, not asked, the library's rc 3, the rules named" "3|3|no|yes" \

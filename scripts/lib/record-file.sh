@@ -6,10 +6,10 @@
 # records in its own file — its one output file, after its verdict (#2754):
 # {output: 1, outcome, reason, data, by, next, records, answers} — which no
 # other stage writes; it answers other stages' records in it. A kind's states,
-# moves, answer words and fields come from config/records/<kind>.json, which
-# name no stage: a record's raiser makes every move and sets every field, and
-# any other stage answers. `next` holds each code's next number, so an id is
-# never given twice. Every write is checked, written to <file>.tmp and moved: a
+# moves, answer words and fields come from its rules file (record-rules.sh
+# lists them), which names no stage: a record's raiser makes every move and
+# sets every field, and any other stage answers. `next` holds each code's next
+# number, so an id is never given twice. Every write is checked, written to <file>.tmp and moved: a
 # refused change leaves the file as it was. History entries and answers carry
 # the run (ZBUILD_RUN_ID) and the try (ZBUILD_STAGE_TRY); no clock.
 #
@@ -28,8 +28,9 @@ source "${BASH_SOURCE[0]%/*}/record-decl.sh"
 # (ADR-065; every stage that keeps records loads it).
 _ZB_REC_DIR="${BASH_SOURCE[0]%/*}"; [[ "$_ZB_REC_DIR" == "${BASH_SOURCE[0]}" ]] && _ZB_REC_DIR=.
 [[ "$_ZB_REC_DIR" == /* ]] || _ZB_REC_DIR="$PWD/$_ZB_REC_DIR"
-# The definitions' folder, as record-jq.sh found it (one rule for both).
-_ZB_REC_RULES="${ZBUILD_RECORD_RULES:-$ZB_REC_RULES_DIR}"
+# Where the definitions are, for a message: record-jq.sh lists them
+# (ZB_REC_RULES_FILES, one rule for both).
+_ZB_REC_RULES="${ZBUILD_RECORD_RULES:-config/records and the stage files}"
 
 # The message is kept too (_ZB_REC_ERR), for a caller that would otherwise
 # start a subshell to read it (ADR-065).
@@ -301,8 +302,8 @@ _zb_rec_update() {
     # the name itself is checked.
     local _decl _dwhy=""
     _zb_rec_decl_v _decl "$_by" "${ZBUILD_PLUGINS_ROOT:-$_ZB_REC_DIR/../../plugins}" || { _dwhy="$_decl: nothing written"; _decl=null; }
-    local -a _rf=("$_ZB_REC_RULES"/*.json)
-    [[ -f "${_rf[0]}" ]] || { _zb_rec_fail "no record rules in $_ZB_REC_RULES: nothing written"; return 3; }
+    local -a _rf=("${ZB_REC_RULES_FILES[@]}")
+    [[ -f "${_rf[0]:-}" ]] || { _zb_rec_fail "no record rules in $_ZB_REC_RULES: nothing written"; return 3; }
     [[ -d "$_dir" ]] || { _res="$(mkdir -p "$_dir" 2>&1)" || { _zb_rec_fail "could not make $_dir: ${_res//$'\n'/ }"; return 3; }; }
     # The file is read whole (--rawfile; -R would split a character across its
     # buffers) and parsed once; the rules are read as inputs.

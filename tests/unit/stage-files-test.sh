@@ -259,7 +259,7 @@ assert_eq "[SF9] no engine or plugin code reads a map element" "" "$_sf9"
 print_test_section "SF14: what each stage sees (ADR-077 amended, #2737)"
 # Seeing a kind is owing a status on each of its records. A finding is never
 # seen: it reaches the stages it is meant for, and its raiser (targets).
-_s14="$T/sees-repo"; mkdir -p "$_s14/config/stages"; cp -R "$REPO_ROOT/config/records" "$_s14/config/"
+_s14="$T/sees-repo"; mkdir -p "$_s14/config/stages"; zb_test_record_rules "$_s14/config/records"
 printf 'id: s\nrecords:\n  sees: [finding, change]\n' > "$_s14/config/stages/s.yaml"
 _out="$(bash "$REPO_ROOT/scripts/lib/lint-records-rules.sh" "$_s14" 2>&1)"; _rc=$?
 assert_eq "[SF14] a stage file that sees findings fails the lint" "1" "$_rc"

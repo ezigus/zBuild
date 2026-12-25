@@ -33,7 +33,7 @@ mkdir -p "$OVERRIDE_LIB" "$OVERRIDE_TREE/scripts/lib" "$OVERRIDE_TREE/plugins/ag
 cp "$REPO_ROOT"/scripts/lib/*.sh "$OVERRIDE_LIB/"
 cp "$REPO_ROOT"/scripts/lib/*.sh "$OVERRIDE_TREE/scripts/lib/"
 mkdir -p "$OVERRIDE_LIB/records" "$OVERRIDE_TREE/config/records"   # the kinds' definitions, as the snapshot and a tree hold them
-cp "$REPO_ROOT"/config/records/*.json "$OVERRIDE_LIB/records/"; cp "$REPO_ROOT"/config/records/*.json "$OVERRIDE_TREE/config/records/"
+zb_test_record_rules "$OVERRIDE_LIB/records"; zb_test_record_rules "$OVERRIDE_TREE/config/records"
 cp "$REPO_ROOT"/plugins/agent/design/lib/reader*.sh "$OVERRIDE_TREE/plugins/agent/design/lib/"
 # Grammar extension: a part of type spec2 is a SPEC too.
 _rd="$OVERRIDE_TREE/plugins/agent/design/lib/reader.sh"

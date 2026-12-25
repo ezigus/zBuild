@@ -155,7 +155,7 @@ assert_eq "[SR8] sourcing earlier-output.sh loads design's and intake's readers"
     "$(env -u ZBUILD_STAGE_READERS -u ZBUILD_PLUGINS_ROOT bash -c 'source "$1/scripts/lib/earlier-output.sh"; printf "%s|%s|%s" "${_ZB_READER_DONE[design-part]:-}" "${_ZB_READER_DONE[requirement]:-}" "$([[ -n "${ZB_REQUIREMENT_JQ:-}" ]] && echo yes)"' _ "$REPO_ROOT")"
 
 print_test_section "SR5: the lint"
-mkdir -p "$TEST_TEMP_DIR/lr/config/records"; cp "$REPO_ROOT"/config/records/*.json "$TEST_TEMP_DIR/lr/config/records/"
+mkdir -p "$TEST_TEMP_DIR/lr/config/records"; zb_test_record_rules "$TEST_TEMP_DIR/lr/config/records"
 printf '{"_doc":"x","initial":"open","states":["open"],"closed":[],"moves":[],"fields":{},"answers":["holds"]}\n' > "$TEST_TEMP_DIR/lr/config/records/thing.json"
 mkdir -p "$TEST_TEMP_DIR/lr/plugins/agent"; cp -R "$PR/agent/maker" "$TEST_TEMP_DIR/lr/plugins/agent/"
 sed -i.bak 's|reader: lib/reader.sh|reader: lib/missing.sh|' "$TEST_TEMP_DIR/lr/plugins/agent/maker/manifest.yaml"

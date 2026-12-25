@@ -6,7 +6,7 @@
 
 ### §1 — A run does not execute the code it changes
 
-The pipeline runs the engine installed from `main` (ADR-023 §2). So whether a run can test its own change is never the question; CI does that. The engine reports a run that grades itself (one whose change touches the code that reads stage outputs), and it reads those readers from a snapshot that tracks the tree as build changes it. The snapshot holds every top-level `scripts/lib/*.sh` and the kinds' definitions (`config/records`).
+The pipeline runs the engine installed from `main` (ADR-023 §2). So whether a run can test its own change is never the question; CI does that. The engine reports a run that grades itself (one whose change touches the code that reads stage outputs), and it reads those readers from a snapshot that tracks the tree as build changes it. The snapshot holds every top-level `scripts/lib/*.sh` and every kind's definition (ADR-077 §2), each named for its kind.
 
 ### §2 — The Build Mode field
 
@@ -32,7 +32,7 @@ A decision a run would have to invent should be made by a person first; a token 
 
 ## Enforced by
 
-- §1 → `tests/unit/runner-contract-lib-seam-test.sh` SPEC-1, SPEC-3, SPEC-6, SPEC-7, CS8; `tests/integration/self-host-snapshot-tracks-tree-test.sh`
+- §1 → `tests/unit/runner-contract-lib-seam-test.sh` SPEC-1, SPEC-3, SPEC-6, SPEC-7, CS8; `tests/integration/self-host-snapshot-tracks-tree-test.sh`; `tests/unit/kinds-by-stage-test.sh` KS5, KS6
 - §2 → applied in triage; no code reads the field. `tests/unit/runner-contract-lib-seam-test.sh` SPEC-6
 - §3 → `tests/unit/claim-held-for-delivery-test.sh` HD1, HD2; `tests/unit/deliver-template-test.sh` DT1; `tests/integration/deliver-job-workflow-test.sh` DJ1–DJ5, DP1, DP2; `tests/unit/pr-handoff-test.sh`
 - §4 → `tests/unit/git-remote-push-reconcile-test.sh`

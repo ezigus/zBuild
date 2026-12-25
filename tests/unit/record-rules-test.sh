@@ -39,7 +39,8 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "each record kind's rules, as decided (#2675, #2677, ADR-077)"
 setup_test_env "record-rules"
 
-_rules="$REPO_ROOT/config/records"
+# The tree's rules, as the record library lists them (record-rules.sh).
+_rules="$TEST_TEMP_DIR/rules"; zb_test_record_rules "$_rules"
 _kinds=""
 for _f in "$_rules"/*.json; do _k="${_f##*/}"; _kinds+="${_kinds:+ }${_k%.json}"; done
 assert_eq "[RL1] one rules file for each of the six kinds" \

@@ -86,8 +86,8 @@ zb_test_intake_result() {
 # the draws on a field of every JSON type: since #2678 no kind's field is one.
 # Called before the record library is sourced.
 zb_test_rules_object_source() {
-    mkdir -p "$TEST_TEMP_DIR/rules" && cp "$REPO_ROOT"/config/records/*.json "$TEST_TEMP_DIR/rules/"
-    jq '.fields.source.type = "object"' "$REPO_ROOT/config/records/requirement.json" > "$TEST_TEMP_DIR/rules/requirement.json"
+    mkdir -p "$TEST_TEMP_DIR/rules" && zb_test_record_rules "$TEST_TEMP_DIR/rules"
+    jq '.fields.source.type = "object"' "$(zb_test_rule_file requirement)" > "$TEST_TEMP_DIR/rules/requirement.json"
     export ZBUILD_RECORD_RULES="$TEST_TEMP_DIR/rules"
 }
 

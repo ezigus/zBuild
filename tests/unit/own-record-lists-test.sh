@@ -72,13 +72,14 @@ assert_contains "[F30] the judged-wrong reason stays the check's" "$_B2" "  · $
 _no "[F30] ...not the stage's own words said again" "$_B2" "the check misread it"
 
 # Every kind file declares its gone states, each a closed state.
-for _k in "$REPO_ROOT"/config/records/*.json; do
+zb_test_record_rules "$TEST_TEMP_DIR/rules-tree"
+for _k in "$TEST_TEMP_DIR/rules-tree"/*.json; do
     assert_eq "[F30] ${_k##*/} declares its gone states, each closed" "yes" \
         "$(jq -r '. as $d | if (.gone | type) == "array" and all(.gone[]; . as $g | ($d.closed | index($g)) != null) then "yes" else "no" end' "$_k")"
 done
-RULES="$TEST_TEMP_DIR/rules"; mkdir -p "$RULES"; cp "$REPO_ROOT"/config/records/*.json "$RULES/"
-jq 'del(.gone)' "$REPO_ROOT/config/records/requirement.json" > "$RULES/requirement.json"
-_rc=0; _out="$(ZBUILD_RECORD_RULES="$RULES" bash -c 'source "$1/scripts/lib/record-file.sh"; source "$1/scripts/lib/record-check.sh"; zb_rec_rules_check "$2"' _ "$REPO_ROOT" "$RULES" 2>&1)" || _rc=$?
+RULES="$TEST_TEMP_DIR/rules"; mkdir -p "$RULES"; zb_test_record_rules "$RULES"
+jq 'del(.gone)' "$(zb_test_rule_file requirement)" > "$RULES/requirement.json"
+_rc=0; _out="$(ZBUILD_RECORD_RULES="$RULES" bash -c 'source "$1/scripts/lib/record-file.sh"; source "$1/scripts/lib/record-check.sh"; zb_rec_rules_check "$2"/*.json' _ "$REPO_ROOT" "$RULES" 2>&1)" || _rc=$?
 assert_eq "[F30] a kind file without its gone states is refused" "no" "$([[ $_rc -eq 0 ]] && echo yes || echo no)"
 assert_contains "[F30] ...naming it" "$_out" "requirement"
 

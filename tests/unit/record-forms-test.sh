@@ -99,7 +99,7 @@ _tf="$(_fill "$(sed -n '/^TADONE: /,/^quote: /p' <<< "$_ti")")"$'\n\n'"$_fixed"
 assert_eq "[RF3] test-author's finding for a SPEC the old code meets is read with no problem" "" "$(_probs test-author "$_tf")"
 
 # ── RF4 ──────────────────────────────────────────────────────────────────────
-RULES="$TEST_TEMP_DIR/rules"; mkdir -p "$RULES"; cp "$REPO_ROOT"/config/records/*.json "$RULES/"
+RULES="$TEST_TEMP_DIR/rules"; mkdir -p "$RULES"; zb_test_record_rules "$RULES"
 jq '.answers |= map(if . == "fixed" then "settled" else . end)' "$REPO_ROOT/config/records/finding.json" > "$RULES/finding.json"
 _r4="$(ZBUILD_RECORD_RULES="$RULES" bash -c 'source "$1/scripts/lib/record-file.sh"; source "$1/scripts/lib/record-reply.sh"
     m="$(zb_rec_message engine build "$2" "" "$3/test-output.json" "$3/build-output.json")"

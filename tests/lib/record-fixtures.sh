@@ -209,3 +209,23 @@ zb_test_index_dir() {
     ZBUILD_INPUTS_FLOW="${ZBUILD_INPUTS_FLOW:-$_flow}" _inputs_stage_env "$_ixs" "${ZBUILD_PLUGINS_ROOT:-$REPO_ROOT/plugins}" "${_d%/*}" || return 1
     export ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS
 }
+
+# zb_test_record_rules <dir> — every kind's rules file the tree has, copied
+# into <dir> under its kind's name, as the record library lists them
+# (record-rules.sh): a folder of rules a test hands the library
+# (ZBUILD_RECORD_RULES) or a snapshot holds.
+zb_test_record_rules() {
+    local -a _ztr=()
+    declare -F zb_record_rules_files_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/record-rules.sh"
+    zb_record_rules_files_v _ztr "${BASH_SOURCE[0]%/*}/../../config/stages" "${BASH_SOURCE[0]%/*}/../../config/records"
+    mkdir -p "$1" && cp "${_ztr[@]}" "$1/"
+}
+
+# zb_test_rule_file <kind> — the tree's rules file for <kind>, as listed.
+zb_test_rule_file() {
+    local -a _ztf=(); local _f
+    declare -F zb_record_rules_files_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/record-rules.sh"
+    zb_record_rules_files_v _ztf "${BASH_SOURCE[0]%/*}/../../config/stages" "${BASH_SOURCE[0]%/*}/../../config/records"
+    for _f in "${_ztf[@]}"; do [[ "${_f##*/}" == "$1.json" ]] && { printf '%s\n' "$_f"; return 0; }; done
+    return 1
+}

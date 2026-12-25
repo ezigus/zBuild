@@ -82,7 +82,7 @@ assert_eq "[RS3] zb_reader_load <topic>, by the manifests" "0|loaded" \
 
 print_test_section "RS4: the lint"
 L="$TEST_TEMP_DIR/lr"; mkdir -p "$L/config/records" "$L/plugins/tool"
-cp "$REPO_ROOT"/config/records/*.json "$L/config/records/"; cp -R "$PR/tool/runner" "$L/plugins/tool/"
+zb_test_record_rules "$L/config/records"; cp -R "$PR/tool/runner" "$L/plugins/tool/"
 sed -i.bak 's|  reader: lib/reader.sh|  reader: lib/gone.sh|' "$L/plugins/tool/runner/manifest.yaml"
 assert_contains "[RS4] a results reader that is missing is refused" "$(zb_manifest_records_check "$L" 2>&1)" "results: reader lib/gone.sh"
 sed -i.bak 's|  reader: lib/gone.sh|  reader: ../../../x.sh|' "$L/plugins/tool/runner/manifest.yaml"; : > "$L/x.sh"

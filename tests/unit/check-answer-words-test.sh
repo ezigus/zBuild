@@ -30,6 +30,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "a check's answer words are the finding kind's (audit B)"
 setup_test_env "check-answer-words"
+TREE_RULES="$TEST_TEMP_DIR/rules-tree"; zb_test_record_rules "$TREE_RULES"   # the tree's rules, as listed
 export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
@@ -58,7 +59,7 @@ _fill() { sed -e "s/<the finding's id>/$2/g" -e "s/<its id>/$2/g" -e 's/<file> |
 # The problems the parser finds in <reply> from <stage-json> answering <file>'s
 # <id>, under the definitions in [rules dir]; empty when none.
 _probs() {
-    ZBUILD_RECORD_RULES="${5:-$REPO_ROOT/config/records}" bash -c 'source "$1/scripts/lib/record-file.sh"; source "$1/scripts/lib/record-reply.sh"
+    ZBUILD_RECORD_RULES="${5:-$TREE_RULES}" bash -c 'source "$1/scripts/lib/record-file.sh"; source "$1/scripts/lib/record-reply.sh"
         m="$(zb_rec_message engine "$(jq -r .by <<< "$3")" "$4" "" "$2")"; o="" p=""
         zb_rec_reply_ops_v o p "$2" "$m" "$3" "$5"
         [[ "$(jq "[.[] | select(.op == \"move\")] | length" <<< "$o" 2>/dev/null)" -gt 0 ]] || p+="no move read from: $5"
@@ -78,7 +79,7 @@ assert_eq "[CW1] design's validator confirms a question with no problem" "" "$(_
 assert_eq "[CW1] ...and closes one" "" "$(_probs "$A/design-output.json" "$DS" "$_q" "$_dx")"
 
 # ── CW2 ──────────────────────────────────────────────────────────────────────
-RULES="$TEST_TEMP_DIR/rules"; mkdir -p "$RULES"; cp "$REPO_ROOT"/config/records/*.json "$RULES/"
+RULES="$TEST_TEMP_DIR/rules"; mkdir -p "$RULES"; zb_test_record_rules "$RULES"
 jq 'def rn: if . == "confirmed" then "stands" elif . == "overturned" then "refuted" else . end;
     .states |= map(rn) | .closed |= map(rn) | .moves |= map(.to |= rn | .from |= map(rn))' \
     "$REPO_ROOT/config/records/finding.json" > "$RULES/finding.json"
@@ -106,7 +107,7 @@ assert_contains "[CW3] ...and the finding left unanswered is named in the rename
 
 # ── CW4 ──────────────────────────────────────────────────────────────────────
 LR="$TEST_TEMP_DIR/lint"; mkdir -p "$LR/config/records" "$LR/plugins/agent/x/lib" "$LR/scripts/lib" "$LR/core"
-cp "$REPO_ROOT"/config/records/*.json "$LR/config/records/"
+zb_test_record_rules "$LR/config/records"
 printf 'x() { jq %s; }\n' "'select(.state == \"overturned\")'" > "$LR/plugins/agent/x/lib/a.sh"
 _l4="$(bash "$REPO_ROOT/scripts/lib/lint-record-readers.sh" "$LR" 2>&1)"; _r4=$?
 assert_eq "[CW4] the lint fails a finding state compared by name" "1" "$(( _r4 != 0 ))"
