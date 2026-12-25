@@ -139,6 +139,23 @@ FAKE_EDIT=tests/fixtures/seed.txt _run
 assert_eq "[BR6] found again later: a new record; the closed one stays closed" "$_own_id|closed|change|open" \
     "$(_o6="$(_own)"; printf '%s' "${_o6%%$'\n'*}")|$(jq -r '[.records[]? | select(.kind == "finding" and (.text | contains("in the test folders")) and .id != "'"$_own_id"'")][0].state' "$A/build-output.json")"
 
+# ── NK1 (#2858) ───────────────────────────────────────────────────────────────
+# #2858 (ADR-068 §4): a stage that cannot tell which kind names each it could be.
+printf '%s\n' "$_t1: not-mine — the test or the code, cannot tell which" "fix: test change" "" \
+    "DSLOCK-1: holds — the lock must be released" "" "DSSTEP-1: holds — the step is the one to do" > "$FAKE_RECORDS"
+_run
+assert_eq "[#2858/NK1] build's not-mine naming two kinds is written, with both" "not-mine|test change" "$(_ans "$_t1")"
+# Build's handed list (the test files its guard skips) reads every kind named.
+_t3="" _t4=""
+zb_rec_new_v _t3 "$A/test-output.json" test finding TEHND1 "tests/one-test.sh fails" '{"about": "DSSTEP-1", "fix": "change", "files": ["tests/one-test.sh"]}'
+zb_rec_new_v _t4 "$A/test-output.json" test finding TEHND2 "tests/two-test.sh fails" '{"about": "DSSTEP-1", "fix": "change", "files": ["tests/two-test.sh"]}'
+set +e; _blocks; set -e
+zb_rec_answer "$A/build-output.json" build "$(zb_rec_message engine build "$_t3" "" "$A/test-output.json")" "$_t3" not-mine "the test is wrong" '{"fix": "test"}' > /dev/null
+zb_rec_answer "$A/build-output.json" build "$(zb_rec_message engine build "$_t4" "" "$A/test-output.json")" "$_t4" not-mine "the test or the code, cannot tell" '{"fix": "test change"}' > /dev/null 2>&1 || :
+_h2=""; _build_handed_tests_v _h2 "$A/build-output.json"
+assert_eq "[#2858/NK1] build's handed list holds a test named under fix: test, and one named with another kind" \
+    $'tests/one-test.sh\ntests/two-test.sh' "$(grep '^tests/' <<< "$_h2" | sort)"
+
 # ── BR3 ──────────────────────────────────────────────────────────────────────
 FAKE_EDIT=plugins/seed.sh _run   # a try with nothing else wrong
 mv "$A/build-output.json" "$A/records.was"

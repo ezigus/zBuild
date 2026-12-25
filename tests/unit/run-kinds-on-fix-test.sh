@@ -91,13 +91,13 @@ fix: $_k")"
     _take "$_f: not-mine — elsewhere
 fix: $_k" > /dev/null
     assert_eq "[#2853/RK2] a not-mine naming $_k is refused, naming the run's kinds" "1|yes" \
-        "$_rc|$(_yes grep -qF "line 2: an answer's fix is one of the run's kinds: change, design-part, requirement, test" <<< "$_probs")"
+        "$_rc|$(_yes grep -qF "line 2: each word of an answer's fix is one of the run's kinds: change, design-part, requirement, test" <<< "$_probs")"
     _take "BUMISS: open — x
 kind: finding
 about: $_c
 fix: $_k" > /dev/null
     assert_eq "[#2853/RK2] a new finding naming $_k is refused, naming the run's kinds" "yes" \
-        "$(_yes grep -qF "line 4: a finding's fix is one of the run's kinds: change, design-part, requirement, test" <<< "$_probs")"
+        "$(_yes grep -qF "line 4: each word of a finding's fix is one of the run's kinds: change, design-part, requirement, test" <<< "$_probs")"
 done
 
 # ── RK3 ──────────────────────────────────────────────────────────────────────
@@ -126,15 +126,17 @@ assert_eq "[#2853/RK3] no kind's description names a stage" "" "$_bad"
 # ── NK1, NK2 (#2858) ─────────────────────────────────────────────────────────
 _nk=""; zb_rec_new_v _nk "$TE" test finding TENKNK "it fails, cause unclear"
 _m="$(zb_rec_message engine build "$_nk" "" "$TE" "$BU")"
-assert_eq "[#2858/NK1] a not-mine naming two kinds of the run is kept" "0" "$(_take "$_nk: not-mine — the test or the code, cannot tell which
-fix: test change")"
+assert_eq "[#2858/NK1] a not-mine naming two kinds of the run is kept, with both" "0|test change" "$(_take "$_nk: not-mine — the test or the code, cannot tell which
+fix: test change" > "$T/nk.rc"; printf '%s|%s' "$(cat "$T/nk.rc")" "$(jq -r '.[0].note.fix // empty' <<< "$_ops")")"
 assert_eq "[#2858/NK1] ...one naming a word that is not a run kind is refused" "1" "$(_take "$_nk: not-mine — elsewhere
 fix: test issue-text")"
-_CANT="if you cannot tell which, each it could be, and say so"
+_CANT="if you cannot tell which, each it could be, as words, and say so"
 _a=""; zb_record_answer_form_v _a "change finding"
 assert_contains "[#2858/NK2] the shared answer form: when it cannot tell which kind, each it could be" "$_a" "$_CANT"
 assert_contains "[#2858/NK2] ...the lens prompt" "$(_rl_build_lens_prompt correctness "diff" "" RL "a shown record")" "$_CANT"
 assert_contains "[#2858/NK2] ...issue-acceptance's prompt" \
     "$(source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null; _ia_prompt "the issue" "<none>" "" "<no diff>" pass "" 2>/dev/null)" "$_CANT"
+_all="$_a$(_rl_build_lens_prompt correctness "diff" "" RL "a shown record")$(source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null; _ia_prompt "the issue" "<none>" "" "<no diff>" pass "" 2>/dev/null)"
+assert_eq "[#2858/NK2] ...and no prompt says fix names one kind" "no" "$([[ "$_all" == *"the one kind"* ]] && echo yes || echo no)"
 
 print_test_results

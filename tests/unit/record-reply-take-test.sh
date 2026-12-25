@@ -31,7 +31,7 @@
 # P11 [change] a stage whose spec says edits: true changes a set field of its
 #             own record under a move or a note (a change); any other only
 #             fills an empty one
-# P12 [change] under a not-mine answer, fix: names the one kind that must
+# P12 [change] under a not-mine answer, fix: names the kinds that must
 #             change (a kind of the rules), kept with the answer: it re-points
 #             it; the kinds: list line is gone (audit A2)
 # P13 [change] a new record may name a state its kind's first state moves to:
@@ -149,10 +149,10 @@ fix: test"; _rc=$?
 assert_eq "[P12] under a not-mine answer, fix: names what must change, kept with the answer" '0|"test"' "$_rc|$(jq -c '.[0].note.fix' <<< "$_ops")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m12" "$ST" "$_f2: not-mine — elsewhere
 fix: nonsense"; _rc=$?
-assert_eq "[P12] ...a kind the rules lack is a problem" "1|yes" "$_rc|$(_yes grep -qF "line 2: an answer's fix is one of the run's kinds" <<< "$_probs")"
+assert_eq "[P12] ...a kind the rules lack is a problem" "1|yes" "$_rc|$(_yes grep -qF "line 2: each word of an answer's fix is one of the run's kinds" <<< "$_probs")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m12" "$ST" "$_f2: not-mine — elsewhere
 fix: test, change"; _rc=$?
-assert_eq "[P12] ...and so are two kinds" "1|yes" "$_rc|$(_yes grep -qF "line 2: an answer's fix is one of the run's kinds" <<< "$_probs")"
+assert_eq "[P12] ...and so are kinds set apart by anything but spaces" "1|yes" "$_rc|$(_yes grep -qF "line 2: each word of an answer's fix is one of the run's kinds" <<< "$_probs")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m12" "$ST" "$_f2: not-mine — elsewhere
 kinds: test"; _rc=$?
 assert_eq "[P12] ...and the kinds: list line is gone" "1|yes" "$_rc|$(_yes grep -qF "line 2: under an answer to another stage's record, only why, accepted if, quote and fix" <<< "$_probs")"
