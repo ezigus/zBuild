@@ -298,8 +298,22 @@ def run_job(wf, job_id, job, ctx):
     return status, outputs
 
 
-def run_workflow(name, github, inputs, secrets, results):
+LEVEL = {"none": 0, "read": 1, "write": 2}
+
+
+def asks_more(wf, cap):
+    """GitHub refuses to start a called workflow whose jobs ask for more than its caller has."""
+    for job in wf["jobs"].values():
+        asked = job.get("permissions", wf.get("permissions")) or {}
+        if any(LEVEL.get(v, 0) > LEVEL.get(cap.get(k, "none"), 0) for k, v in asked.items()):
+            return True
+    return False
+
+
+def run_workflow(name, github, inputs, secrets, results, cap=None):
     wf = read_workflow(name)
+    if cap is not None and asks_more(wf, cap):
+        return "startup_failure"
     jobs, done, pending = wf["jobs"], {}, list(wf["jobs"])
     while pending:
         job_id = next(j for j in pending if all(n in done for n in as_list(jobs[j].get("needs"))))
@@ -328,7 +342,8 @@ def run_workflow(name, github, inputs, secrets, results):
             inherited = secrets if job.get("secrets") == "inherit" else dict(
                 {k: interpolate(v, ctx) for k, v in (job.get("secrets") or {}).items()},
                 GITHUB_TOKEN=SECRETS["GITHUB_TOKEN"])  # secret-scan:allow
-            sub = run_workflow(called, dict(github), child, inherited, results)
+            sub = run_workflow(called, dict(github), child, inherited, results,
+                               job.get("permissions", wf.get("permissions")))
             done[job_id] = {"result": sub, "outputs": {}}
             continue
         status, outputs = run_job(wf, job_id, job, ctx)

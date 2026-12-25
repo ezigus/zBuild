@@ -209,10 +209,16 @@ def gh_cmd(s, args):
         given = dict(args[i + 1].split("=", 1) for i, a in enumerate(args[:-1]) if a in ("-f", "-F"))
         s.setdefault("dispatches", []).append({"name": args[2], "inputs": given})
         return 0
-    if cmd == "run rerun":
+    if cmd in ("run view", "run rerun"):
+        # A workflow run goes on for run_completes_after seconds after the PR opens.
+        done = s["clock"] - s["prs"][-1]["opened"] >= s.get("run_completes_after", 0)
+        if cmd == "run view":
+            return emit({"status": "completed" if done else "in_progress"}, args)
         perms = json.loads(os.environ.get("SIM_PERMS") or "{}")
         if perms.get("actions") != "write":
             return fail("gh: HTTP 403: Resource not accessible by integration")
+        if not done:
+            return fail("gh: run %s cannot be rerun; its workflow file may be broken" % args[2])
         s.setdefault("reruns", []).append(args[2])
         if "rerun_result" in s:
             s["check_runs"] = s.pop("rerun_result")

@@ -312,10 +312,11 @@ assert_eq "[#2847/DSGIVE-1] the run that gives up on a failed check turns the PR
 assert_eq "[#2847/DSCANC-2] a failed check is not rerun" "0" "$(sim_gh_count run rerun)"
 
 # ── DSCANC-1 ──
-# Given: a required check GitHub cancelled, which passes when rerun
+# Given: a required check GitHub cancelled while the rest of its run goes on for
+# five more minutes; the check passes when rerun
 sim_new
 sim_set '.check_runs=[{"name": "Unit tests (macos-latest)", "bucket": "cancel", "state": "CANCELLED",
-    "link": "https://github.com/ezigus/zBuild/actions/runs/777/job/9"}]
+    "link": "https://github.com/ezigus/zBuild/actions/runs/777/job/9"}] | .run_completes_after=300
     | .rerun_result=[{"name": "Unit tests (macos-latest)", "bucket": "pass", "state": "SUCCESS"}] | .merge_after=600'
 # When
 sim_run dispatch auto_merge=true
