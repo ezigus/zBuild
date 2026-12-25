@@ -311,6 +311,16 @@ assert_eq "[#1602/DSFAIL-1] nothing is published after a failed check" "0 0" "$(
 assert_eq "[#2847/DSAOFF-1] the run that gives up on a failed check turns the PR's auto-merge off" "false" "$(sim_get '.prs[0].auto')"
 assert_eq "[#2847/DSCANC-2] a failed check is not rerun" "0" "$(sim_gh_count run rerun)"
 
+# ── DSAOFF-1 ──
+# Given: a failed required check, and GitHub failing to say what state the PR is in
+sim_new
+sim_set '.check_runs=[{"name": "smoke-check", "bucket": "fail", "state": "FAILURE"}] | .pr_view_fails=true'
+# When
+sim_run dispatch auto_merge=true
+# Then
+assert_eq "[#2847/DSAOFF-1] a PR whose state GitHub did not give still has its auto-merge turned off" "failure false" \
+    "$(sim_conclusion) $(sim_get '.prs[0].auto')"
+
 # ── DSCANC-1 ──
 # Given: a required check GitHub cancelled while the rest of its run goes on for
 # five more minutes; the check passes when rerun

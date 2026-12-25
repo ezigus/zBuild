@@ -256,7 +256,7 @@ def gh_cmd(s, args):
         if pr is None:
             return fail("gh: no pull requests found")
         if args[1] == "view":
-            return emit(pr, args)
+            return fail("gh: HTTP 502: Bad Gateway") if s.get("pr_view_fails") else emit(pr, args)
         if args[1] == "merge":
             if s.get("fail_merge"):
                 return fail("gh: pull request is not mergeable")

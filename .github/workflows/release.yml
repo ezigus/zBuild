@@ -384,7 +384,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ steps.push_pr.outputs.pr_url }}
         run: |
-          if [[ "$(gh pr view "$PR_URL" --json state --jq .state)" == "OPEN" ]]; then
+          # Only a PR known to be merged or closed is left alone.
+          state="$(gh pr view "$PR_URL" --json state --jq .state || true)"
+          if [[ "$state" != "MERGED" && "$state" != "CLOSED" ]]; then
             gh pr merge --disable-auto "$PR_URL"
             echo "::warning::The Release PR's auto-merge is off: merge it by hand to publish it, or close it"
           fi
