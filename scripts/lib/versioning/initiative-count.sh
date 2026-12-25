@@ -112,8 +112,8 @@ _versioning_issues_since() {
     slug="${ZBUILD_RELEASE_REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null || true)}"
     [[ -n "$slug" ]] || { _iv_err "versioning: cannot name the repository to count its closed issues"; return 1; }
     n="$(gh api -X GET search/issues -f q="repo:${slug} is:issue is:closed${since:+ closed:>=${since}}" \
-        --jq .total_count 2>/dev/null || true)"
-    [[ "$n" =~ ^[0-9]+$ ]] || { _iv_err "versioning: could not count the issues closed since v${a}.${b}.0.0"; return 1; }
+        --jq .total_count 2>&1 || true)"
+    [[ "$n" =~ ^[0-9]+$ ]] || { _iv_err "versioning: could not count the issues closed since v${a}.${b}.0.0: ${n}"; return 1; }
     while IFS= read -r tag; do
         [[ "$tag" =~ ^v${a}\.${b}\.[0-9]+\.([0-9]+)$ ]] && (( BASH_REMATCH[1] > floor )) && floor="${BASH_REMATCH[1]}"
     done < <(git tag -l "v${a}.${b}.*" 2>/dev/null || true)
