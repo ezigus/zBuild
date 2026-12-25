@@ -442,7 +442,7 @@ $_fd"
     _zraf="<its id>: fixed — <what you changed>${3:+$'\n'$3}
 <its id>: wrong — <why it does not hold>
 What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's.
-Answer fixed for what this stage changed for it in this round, in this try or an earlier one; when an earlier try made the change, say so. If the finding needs no change anywhere, answer wrong, and say why. A finding whose change is of your kind is yours, even when its fix is outside this issue's requirements or needs a file you may not touch: fix it, or answer wrong and say why it needs no change. A file you may not touch, ask for it the way your instructions say.${other}
+Answer fixed for what this stage changed for it in this round, in this try or an earlier one; when an earlier try made the change, say so. If the finding needs no change anywhere, answer wrong, and say why. A finding whose change is of your kind is yours, even when it needs a file you may not touch: fix it, or answer wrong and say why it needs no change. A file you may not touch, ask for it the way your instructions say.${other}
 A finding your own check raised (it does not show raised by you): change what it is about, or answer it fixed or wrong by its id, saying why; your answer goes to your check alone, with no fix: line; your check is shown your answer and decides, and only it closes the finding.
 A finding you raised yourself (it shows raised by you): close it once you no longer find it, saying why:
 <its id>: closed — <why you no longer find it>

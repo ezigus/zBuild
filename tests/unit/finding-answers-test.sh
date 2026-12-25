@@ -96,7 +96,7 @@ print_test_section "A5: what each answer means"
 assert_contains "[A5] fixed means the stage changed its output" "$_forms" "fixed — you changed your output for it"
 assert_contains "[A5] wrong covers a finding that needs no change" "$_forms" "wrong — it does not hold: nothing needs to change, in your output or anyone's"
 assert_contains "[A5] not-mine is only another kind's change" "$_forms" "not-mine — it holds, and the change it needs is of another kind than yours"
-assert_contains "[A5] a finding whose change is of your kind is yours" "$_forms" "A finding whose change is of your kind is yours, even when its fix is outside this issue's requirements or needs a file you may not touch"
+assert_contains "[A5] a finding whose change is of your kind is yours" "$_forms" "A finding whose change is of your kind is yours, even when it needs a file you may not touch"
 assert_contains "[A5] ...and a file you may not touch is asked for" "$_forms" "ask for it the way your instructions say"
 
 print_test_section "B5: issue-acceptance"

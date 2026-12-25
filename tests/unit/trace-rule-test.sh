@@ -65,7 +65,7 @@ assert_eq "[T1] a file elsewhere does not" "no" "$(_cov scripts/lib/acceptance-b
 assert_eq "[T1] a path that climbs out lies in no area" "no" "$(_cov plugins/p/../../etc/x "plugins/p/")"
 _rule=""; zb_trace_rule_v _rule "a requirement" "the issue's text" 2>/dev/null
 assert_contains "[T1] the rule names what was handed" "$_rule" "Everything here must trace to a requirement."
-assert_contains "[T1] ...a change only a test would pass with is asked for by nothing" "$_rule" "never by a test that would pass with it: such a test asks for more than it was given, and neither is asked for"
+assert_contains "[T1] ...a change only a test would pass with is asked for by nothing" "$_rule" "never by a test that would pass with it: such a test asks for more than it was given: the test must change (fix: test), and the change to the code is asked for by nothing"
 assert_contains "[T1] ...what nothing asks for is taken out, or the kind that asks is changed to ask for it" "$_rule" "What nothing asks for is taken out, or the issue's text is changed to ask for it"
 _lr=""; zb_trace_list_rule_v _lr "a sentence of the issue" "the issue's text" 2>/dev/null
 assert_contains "[T1] ...the list rule too" "$_lr" "What nothing asks for is taken out, or the issue's text is changed to ask for it"
