@@ -20,6 +20,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 
@@ -97,7 +98,8 @@ def settle(s):
         age = s["clock"] - pr["opened"]
         if s.get("close_after") is not None and age >= s["close_after"]:
             pr.update(state="CLOSED", closed=True)
-        elif pr.get("auto") and s.get("merge_after") is not None and age >= s["merge_after"]:
+        elif (pr.get("auto") and s.get("merge_after") is not None and age >= s["merge_after"]
+              and all(c.get("bucket") == "pass" for c in s.get("check_runs", []))):
             merge_pr(s, pr)
 
 
@@ -186,6 +188,8 @@ def gh(args):
     if not token:
         return fail("gh: To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable.", 4)
     settle(s)
+    if s.get("gh_hangs") and " ".join(args[:2]) in ("pr view", "pr checks"):
+        return elapse(s, 86400)
     rc = gh_cmd(s, args)
     save(s)
     return rc
@@ -204,6 +208,14 @@ def gh_cmd(s, args):
     if cmd == "workflow run":
         given = dict(args[i + 1].split("=", 1) for i, a in enumerate(args[:-1]) if a in ("-f", "-F"))
         s.setdefault("dispatches", []).append({"name": args[2], "inputs": given})
+        return 0
+    if cmd == "run rerun":
+        perms = json.loads(os.environ.get("SIM_PERMS") or "{}")
+        if perms.get("actions") != "write":
+            return fail("gh: HTTP 403: Resource not accessible by integration")
+        s.setdefault("reruns", []).append(args[2])
+        if "rerun_result" in s:
+            s["check_runs"] = s.pop("rerun_result")
         return 0
     if cmd == "issue list":
         if s.get("issues_fail"):
@@ -242,7 +254,9 @@ def gh_cmd(s, args):
         if args[1] == "merge":
             if s.get("fail_merge"):
                 return fail("gh: pull request is not mergeable")
-            if "--auto" in args:
+            if "--disable-auto" in args:
+                pr["auto"] = False
+            elif "--auto" in args:
                 pr["auto"] = True
             else:
                 merge_pr(s, pr)

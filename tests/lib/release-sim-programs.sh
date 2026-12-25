@@ -50,19 +50,31 @@ def claude(args):
 
 
 def sleep(args):
-    s = load()
+    s, seconds = load(), 0.0
     for a in args:
         m = re.match(r"^([0-9.]+)([smhd]?)$", a)
         if m:
-            s["clock"] += float(m.group(1)) * {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[m.group(2)]
-    s["clock"] = int(s["clock"])
-    if s["clock"] - s.get("job_start", 0) > JOB_LIMIT:
+            seconds += float(m.group(1)) * {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[m.group(2)]
+    return elapse(s, seconds)
+
+
+def elapse(s, seconds):
+    """Time passes. GitHub ends a step past its timeout-minutes, or the job past six
+    hours, by killing what the step runs: so does this, and records which."""
+    s["clock"] = int(s["clock"] + seconds)
+    limit = s.get("step_limit")
+    if limit and s["clock"] - s["step_start"] > limit:
+        s["clock"] = s["step_start"] + limit
+        s["step_timeout_hit"] = s.get("step_name")
+    elif s["clock"] - s.get("job_start", 0) > JOB_LIMIT:
         s["job_limit_hit"] = True
+    else:
+        settle(s)
         save(s)
-        return fail("sleep: the job ran past GitHub's six-hour limit")
-    settle(s)
+        return 0
     save(s)
-    return 0
+    print("sim: the step ran past its limit", file=sys.stderr)
+    os.killpg(os.getpgrp(), signal.SIGKILL)
 
 
 def wrapper(target, name):

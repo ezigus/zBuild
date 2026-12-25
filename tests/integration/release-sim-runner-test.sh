@@ -10,6 +10,7 @@ sim_write_runner() {
     cat >"$1/release_sim_runner.py" <<'PY'
 """The release tests' workflow runner: GitHub's expressions, jobs and steps,
 run against the stand-ins in release_sim.py."""
+import json
 import os
 import re
 import shutil
@@ -226,7 +227,8 @@ def run_job(wf, job_id, job, ctx):
     os.makedirs(work)
     env = base_env(job_id)
     env.update(GITHUB_ACTIONS="true", CI="true", GITHUB_REPOSITORY=SLUG, GITHUB_WORKSPACE=work,
-               GITHUB_EVENT_NAME=ctx["github"]["event_name"], RUNNER_TEMP=path("tmp"))
+               GITHUB_EVENT_NAME=ctx["github"]["event_name"], RUNNER_TEMP=path("tmp"),
+               SIM_PERMS=json.dumps(job.get("permissions", wf.get("permissions")) or {}))
     sticky, extra_path = {}, []
     status, outputs = "success", {}
     ctx = dict(ctx, steps={}, runner={"temp": path("tmp")})
@@ -257,6 +259,9 @@ def run_job(wf, job_id, job, ctx):
                 out = "failure"
             log("step", job=job_id, name=name, outcome=out, output="")
         elif "run" in step:
+            s = load()
+            s.update(step_start=s["clock"], step_name=name, step_limit=int(step.get("timeout-minutes") or 0) * 60)
+            save(s)
             script = text_of(interpolate(step["run"], sctx)).replace("/tmp/", path("tmp") + "/")
             with open(os.path.join(runner, "step.sh"), "w") as f:
                 f.write(script)
@@ -272,7 +277,7 @@ def run_job(wf, job_id, job, ctx):
             try:
                 r = subprocess.run(argv + [os.path.join(runner, "step.sh")], env=senv, cwd=cwd, text=True,
                                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                   timeout=120)
+                                   timeout=120, start_new_session=True)
                 out = "success" if r.returncode == 0 else "failure"
                 text = r.stdout
             except subprocess.TimeoutExpired:
