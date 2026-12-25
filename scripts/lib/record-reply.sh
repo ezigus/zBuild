@@ -165,7 +165,7 @@ def fieldval($kn; $key; $val):
     elif .skip then
       (if $cont then .
        elif $isfield then
-         (if .skipans and (notekeys + ["fix"] | index($fkey)) == null then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if, quote and fix"]
+         (if .skipans and (notekeys + ["fix"] | index($fkey)) == null then .probs += ["line \($k): under an answer to a record you did not make, only why, accepted if, quote and fix"]
           elif (notekeys + allfields + ["kind"] | index($fkey)) == null then .probs += ["line \($k): no kind has a field \($fkey)"]
           else . end)
        else .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a \"| \" line carries on the one above; leave out any sentence of your own"] end)
@@ -189,7 +189,7 @@ def fieldval($kn; $key; $val):
           elif (notekeys | index($fkey)) != null and ($op.op == "answer" or $rules[$mine[$op.id].kind].fields[$fkey] == null
                   or (($mine[$op.id].set | index($fkey)) != null and ($S.edits != true)))
             then .ops[.cur].note[$fkey] = $fc.val | .last = {at: "note", key: $fkey}
-          elif $op.op == "answer" then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if, quote and fix"] | .last = null
+          elif $op.op == "answer" then .probs += ["line \($k): under an answer to a record you did not make, only why, accepted if, quote and fix"] | .last = null
           # Kept raw and typed once the reply is read, as a new record'"'"'s are, so a
           # wrapped list or object joins first.
           # A finding'"'"'s fields are what its check counts on: the check'"'"'s alone.

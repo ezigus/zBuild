@@ -119,16 +119,17 @@ _zb_records_words_v() {
 }
 
 # _zb_records_types_v <var> <decl-assoc> <kind> <any|own> — appends each type of
-# a kind: what it is, its fields, and (any) when any stage raises a finding
-# about one.
+# a kind: what it is, its fields, and when a finding is raised about one (any)
+# or when the stage raises one of its own (own).
 _zb_records_types_v() {
     local -n _zrt="$1" _ztd="$2"; local _k="$3" _t _rw _l _f; local -a _fs=()
     for _t in "${!_ztd[@]}"; do
         [[ "$_t" =~ ^type\.$_k\.([a-z0-9-]+)\.description$ ]] || continue
-        _t="${BASH_REMATCH[1]}"; _rw=""
+        _t="${BASH_REMATCH[1]}"; _rw="${_ztd[type.$_k.$_t.raise_when]:-}"
         if [[ "$4" == any ]]; then
-            _rw="${_ztd[type.$_k.$_t.raise_when]:-}"
             if [[ "$_rw" == never* ]]; then _rw=" No finding is raised about one."; else _rw=" Raise a finding about one $_rw."; fi
+        elif [[ "$_rw" == never* || -z "$_rw" ]]; then _rw=""
+        else _rw=" Raise one $_rw."
         fi
         _l=""
         read -r -a _fs <<< "${_ztd[type.$_k.$_t.fields]:-}"

@@ -64,7 +64,7 @@ One shape for every statement lets the engine route, count and show work without
 ## Enforced by
 
 - §1 → `tests/unit/stage-output-file-test.sh`; `tests/unit/record-file-test.sh`; `tests/unit/record-history-test.sh`
-- §2 → `tests/unit/record-rules-test.sh`; `tests/unit/record-kind-names-test.sh`; `tests/unit/kinds-by-stage-test.sh` KS1, KS2, KS3, KS5; `tests/unit/prompts-name-no-stage-test.sh` SN2
+- §2 → `tests/unit/record-rules-test.sh`; `tests/unit/record-kind-names-test.sh`; `tests/unit/kinds-by-stage-test.sh` KS1, KS2, KS3, KS5; `tests/unit/prompts-name-no-stage-test.sh` SN2; `tests/unit/manifest-records-test.sh` SN2
 - §3 → `tests/unit/record-declared-types-test.sh`; `tests/unit/manifest-records-test.sh`
 - §4 → `tests/unit/ids-one-rule-test.sh`; `tests/unit/finding-ids-writers-test.sh`; `tests/unit/stage-files-test.sh`; `tests/unit/design-records-test.sh` DR14
 - §5 → `tests/unit/record-writer-checks-test.sh`; `tests/unit/stage-record-answers-test.sh`; `tests/unit/records-previous-work-test.sh`; `tests/unit/own-finding-close-test.sh` OF1, OF2, OF3, OF4, OF5, OF6, OF7; `tests/unit/record-history-test.sh` H6; `tests/unit/prompt-contract-every-stage-test.sh` E12; `plugins/agent/test-author/tests/test-author-reply-form-test.sh` TR18, TR19; `plugins/agent/intake/tests/intake-repo-check-answers-test.sh` RA1; `plugins/agent/build/tests/build-step-answers-test.sh` BS35; `tests/unit/design-unclear-review-test.sh` DR4; `tests/unit/intake-reply-form-test.sh` IR6; `tests/unit/raised-standard-test.sh` RS1, RS2, RS3, RS4

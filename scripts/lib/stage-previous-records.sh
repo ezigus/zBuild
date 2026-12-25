@@ -82,7 +82,7 @@ _sp_records_v() {
 # that kind in <records-text>); under a kind the engine describes (finding),
 # the stage's own types of it (#2860), and no other stage's. In this shell.
 _sp_kinds_own_v() {
-    local -n _sko="$1"; local _kt="$2" _man="$3" _recs="$4" _cr="" _se="" _l _keep=0 _k="" _own="" _ot=""
+    local -n _sko="$1"; local _kt="$2" _man="$3" _recs=$'\n'"$4" _cr="" _se="" _l _keep=0 _k="" _own="" _ot="" _gh
     _sko=""; [[ -n "$_kt" ]] || return 0
     zb_manifest_records_v _cr "$_man" creates 2>/dev/null || _cr=""
     zb_manifest_records_v _se "$_man" sees 2>/dev/null || _se=""
@@ -90,7 +90,9 @@ _sp_kinds_own_v() {
         if [[ "$_l" =~ ^-\ ([a-z-]+):\  ]]; then
             [[ -n "$_own" ]] && _sko+="$_own"$'\n'
             _own=""; _k="${BASH_REMATCH[1]}"; _keep=0
-            [[ " $_cr $_se " == *" $_k "* || "$_recs" == *" — $_k: "* ]] && _keep=1
+            # A group it is shown: a heading line, never a record's words.
+            _gh=$'\n'"### [a-z0-9-]+ — $_k: "
+            [[ " $_cr $_se " == *" $_k "* || "$_recs" =~ $_gh ]] && _keep=1
             if (( _keep )) && [[ " $_cr " == *" $_k "* ]]; then
                 _ot=""; zb_records_own_types_v _ot "$_man" "$_k"; _own="$_ot"
             fi
