@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # tests/integration/release-sim-gh-test.sh — #1602: the fake GitHub of the release tests, and
 # the refusal to prepare a release while an earlier one is unfinished.
-# release-flow-test.sh sources this file and release-sim-runner-test.sh: a run
-# on the code from before a change needs all three copied there.
+# release-flow-test.sh sources it; a run on older code needs all three files copied.
 
 # sim_write_gh <dir> — writes release_sim.py there. A PR it records holds
 # "auto" (auto-merge was asked for), "state" and "mergedAt" for the tests to read.
@@ -454,14 +453,14 @@ sim_check "[#1602/DSOPNP-1] the error names that PR" grep -qE '(#|pull/|PR )100(
 assert_eq "[#1602/DSOPNP-1] it pushes no branch and opens no PR" "0 0" \
     "$(sim_branch_pushes) $(sim_gh_count pr create)"
 
-# Given: an open PR from a fork, on a branch named like a Release PR
+# ── DSFORK-1 ── Given: an open PR from a fork, on a branch named like a Release PR
 sim_new
 sim_set '.prs += [{"number": 99, "state": "OPEN", "headRefName": "release/auto-fork", "baseRefName": "main", "isCrossRepository": true, "mergedAt": null, "opened": 0, "labels": []}]'
 : >"$SIM_DIR/calls.jsonl"
 # When
 sim_run dispatch
 # Then
-assert_eq "[#1602/DSOPNP-1] a fork's PR named like a Release PR does not stop a release" "success 1" \
+assert_eq "[#1602/DSFORK-1] a fork's PR named like a Release PR does not stop a release" "success 1" \
     "$(sim_conclusion) $(sim_gh_count pr create)"
 
 # ── DSUNPB-1 ──

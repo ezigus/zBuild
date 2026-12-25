@@ -27,7 +27,7 @@ sim_check "[#1602/DSPDOC-1] the publish step finds claude and has the model toke
     test "$(sim_count ".kind==\"claude\" and .job==\"publish\" and .token==\"$MODEL_TOKEN\"")" -ge 1
 assert_eq "[#1602/DSPDOC-1] the Publish job succeeds" "success" "$(sim_conclusion)"
 
-# ── DSOPNP-1 ──
+# ── DSFORK-2 ──
 # Given: a fork's PR on a release/auto-* branch, merged by a person
 sim_new
 sim_run dispatch
@@ -36,7 +36,7 @@ sim_person_merges 100 || true
 # When
 sim_run merged 100
 # Then
-assert_eq "[#1602/DSOPNP-1] a fork's merged PR is never published" "0 0" "$(sim_gh_count release create) $(sim_new_tags)"
+assert_eq "[#1602/DSFORK-2] a fork's merged PR is never published" "0 0" "$(sim_gh_count release create) $(sim_new_tags)"
 
 # ── DSADOC-1 ──
 # Given: auto-merge, a page gone stale by the merge, no model CLI
@@ -49,6 +49,7 @@ sim_check "[#1602/DSADOC-1] publishing after the merge finds claude and has the 
     test "$(sim_count ".kind==\"claude\" and .merged and .token==\"$MODEL_TOKEN\"")" -ge 1
 assert_eq "[#1602/DSADOC-1] the run that publishes succeeds" "success" "$(sim_conclusion)"
 
+# ── DSMVER-1 ──
 # Given: an issue closes while the Release PR waits to merge
 sim_new
 sim_set '.merge_after=600 | .close_issue_on_merge=true'
@@ -56,7 +57,7 @@ sim_set '.merge_after=600 | .close_issue_on_merge=true'
 sim_run dispatch auto_merge=true cadence=patch
 # Then
 _named="v$(/usr/bin/git --git-dir "$SIM_DIR/gh/zBuild.git" show main:VERSION 2>/dev/null || echo none)"
-assert_eq "[#1602/DSPBLS-1] what is published is the version the merged Release PR names" "$_named" \
+assert_eq "[#1602/DSMVER-1] what is published is the version the merged Release PR names" "$_named" \
     "$(sim_tags | grep -v '^v1\.0\.0\.0$' || echo untagged)"
 
 # ── DSPBLS-1 ──
@@ -83,6 +84,7 @@ sim_run dispatch auto_merge=true
 assert_eq "[#1602/DSPUBW-1] a failed publish is attempted and fails the run that opened the PR" "1 failure" \
     "$(sim_gh_count release create) $(sim_conclusion)"
 
+# ── DSMVER-2 ──
 # Given: a Release PR merged by a person, with an issue closing as it lands
 sim_new
 sim_run dispatch
@@ -92,7 +94,7 @@ sim_person_merges 100 || true
 sim_run merged 100
 # Then
 _named="v$(/usr/bin/git --git-dir "$SIM_DIR/gh/zBuild.git" show main:VERSION 2>/dev/null || echo none)"
-assert_eq "[#1602/DSPBLS-1] the Publish job publishes the version the merged Release PR names" "$_named" \
+assert_eq "[#1602/DSMVER-2] the Publish job publishes the version the merged Release PR names" "$_named" \
     "$(sim_tags | grep -v '^v1\.0\.0\.0$' || echo untagged)"
 
 # ── DSHAND-1 ──

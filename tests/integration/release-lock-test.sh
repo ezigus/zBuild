@@ -192,7 +192,7 @@ assert_eq "[#1602/DSQPUB-1] Publish waits in the same group as the other release
 assert_eq "[#1602/DSQPUB-1] Publish cancels no running job" "False" "$(q publish_cancels)"
 assert_eq "[#1602/DSQPUB-1] a waiting Publish is not dropped by a later release" "True" "$(q waiting_kept)"
 
-# ── DSGIVE-1: giving the lock back ──
+# ── DSGIVE-2: giving the lock back ──
 # Given: GitHub refuses to delete the release lock
 sim_new
 sim_set '.fail_ref_delete=true'
@@ -200,8 +200,8 @@ sim_set '.fail_ref_delete=true'
 # When
 sim_run dispatch
 # Then
-assert_eq "[#1602/DSGIVE-1] a lock that could not be given back fails the run" "failure" "$(sim_conclusion)"
-lock_check "[#1602/DSGIVE-1] its error names the release lock" grep -qiE 'release[ -]lock' <<<"$(sim_refusal)"
+assert_eq "[#1602/DSGIVE-2] a lock that could not be given back fails the run" "failure" "$(sim_conclusion)"
+lock_check "[#1602/DSGIVE-2] its error names the release lock" grep -qiE 'release[ -]lock' <<<"$(sim_refusal)"
 
 # Cleanup
 unset SIM_DIR
