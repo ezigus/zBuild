@@ -224,7 +224,7 @@ zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"fix": "the Design!"}' 2
 assert_eq "[F5] a fix that is no kind of the rules is refused, said so" "1|yes" \
     "$_rc|$(_yes grep -q "an answer's fix is a kind of the rules" "$T/f5f.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"fix": ["test", "change"]}' 2> "$T/f5k.err"; _rc=$?
-assert_eq "[F5] a fix naming two kinds is refused" "1|yes" "$_rc|$(_yes grep -q "an answer's fix is a kind of the rules" "$T/f5k.err")"
+assert_eq "[F5] a fix given as a list, not as words, is refused" "1|yes" "$_rc|$(_yes grep -q "an answer's fix is a kind of the rules" "$T/f5k.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"kinds": ["design-part"]}' 2> "$T/f5x.err"; _rc=$?
 assert_eq "[F5] the kinds list is no longer kept: refused as a note key" "1|yes" \
     "$_rc|$(_yes grep -q "keeps only text, why, accepted_if, quote and fix" "$T/f5x.err")"

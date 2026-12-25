@@ -152,7 +152,7 @@ zb_run_open_v() {
     while IFS= read -r _zro_l; do
         [[ -n "$_zro_l" ]] || continue
         _zro_w="${_zro_l#* }"
-        _zro+="${_zro:+$'\n'}${_zro_l%% *} needs ${_zro_w//,/ or }, which no stage in this run creates"
+        _zro+="${_zro:+$'\n'}${_zro_l%% *} needs ${_zro_w//,/ or }, and no stage in this run will change it"
     done <<< "$_ZB_LW_NOBODY"
     return 0
 }
