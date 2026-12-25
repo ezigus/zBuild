@@ -188,6 +188,14 @@ assert_eq "[LR5] fail, stopping nothing itself, saying why (audit C3)" "fail|yes
 assert_eq "[LR5] ...its finding held, meant for the issue's words" "finding|issue-text|open" \
     "$(_recs correctness '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\(.fields.fix)|\(if .state == "closed" then "closed" else "open" end)"')"
 
+# #2858 (ADR-068 §4): a lens that cannot tell names each kind; issue-text among
+# them is still the issue's words, held even when the change did not bring it.
+rm -rf "$A"; _A1="${F_HIGH/fix: change/fix: change issue-text}"; _A1="${_A1/introduced: true/introduced: false}"; _A2="$CHECK_OK"; _lens correctness
+assert_eq "[#2858/NK5] issue-text among the kinds named: fail, saying the issue itself is wrong" "fail|yes" \
+    "$(_res correctness .outcome)|$(grep -q "the issue itself is wrong" <<< "$(_res correctness .reason)" && echo yes)"
+assert_eq "[#2858/NK5] ...its finding held, never made a note" "finding|change issue-text|open" \
+    "$(_recs correctness '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\(.fields.fix)|\(if .state == "closed" then "closed" else "open" end)"')"
+
 print_test_section "LR6: a question"
 rm -rf "$A"; mkdir -p "$A"; zb_test_issue_output "$A" "Clean the folder when the run ends." >/dev/null
 _A1=$'LCWORD: open — the artifact folder or the repository; ASSUMED: the artifact folder — ACCEPTED IF: the issue says which folder\ntype: question\nquote: Clean the folder'; _A2=""; _lens correctness

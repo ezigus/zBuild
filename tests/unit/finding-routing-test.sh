@@ -126,6 +126,7 @@ zb_rec_answer "$BU" build "$(zb_rec_message engine build "$_f9" "" "$TE")" "$_f9
 _d9="" _w9="" _n9=""; zb_rec_done_v _d9 _w9 _n9 "" "$MK" "$TA" "$BU" "$TE"
 assert_eq "[#2858/NK3] a finding every stage it reaches turns away waits on no stage" "0" "$(grep -c "^$_f9 " <<< "$_w9")"
 assert_eq "[#2858/NK3] ...and is a person's" "1" "$(grep -c "^$_f9 " <<< "$_n9")"
+assert_eq "[#2858/NK3] ...naming every kind it was pointed at: its own, then those the stages named" "$_f9 test,change" "$(grep "^$_f9 " <<< "$_n9")"
 
 # ── FR4 ──────────────────────────────────────────────────────────────────────
 assert_eq "[FR4] a test record has no targets" "" "$(_targets "$_t")"
