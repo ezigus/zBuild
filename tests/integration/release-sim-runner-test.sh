@@ -127,7 +127,7 @@ def evaluate(expr, ctx, status="success"):
         if name == "failure":
             return status == "failure"
         if name == "cancelled":
-            return False
+            return status == "cancelled"
         if name == "startsWith":
             return text(a[0]).lower().startswith(text(a[1]).lower())
         if name == "endsWith":
@@ -218,7 +218,8 @@ def run_job(wf, job_id, job, ctx):
     shutil.rmtree(path("npm-bin"), ignore_errors=True)
     if s["claude_preinstalled"]:
         install_claude()
-    s["job_start"] = s["clock"]
+    # job_time_used: how long the job's earlier work took before the release steps.
+    s["job_start"] = s["clock"] - s.get("job_time_used", 0)
     save(s)
     runner = path("runner", job_id)
     shutil.rmtree(runner, ignore_errors=True)
@@ -293,6 +294,8 @@ def run_job(wf, job_id, job, ctx):
                                         "conclusion": "success" if step.get("continue-on-error") else out}
         if out == "failure" and not step.get("continue-on-error"):
             status = "failure"
+        if load().get("job_limit_hit"):
+            status = "cancelled"  # GitHub cancels a job at its limit; only always()/cancelled() steps run
     for k, v in (job.get("outputs") or {}).items():
         outputs[k] = text_of(interpolate(v, ctx))
     return status, outputs
@@ -350,7 +353,7 @@ def run_workflow(name, github, inputs, secrets, results, cap=None):
         done[job_id] = {"result": status, "outputs": outputs}
         results[job_id] = status
     states = [v["result"] for v in done.values()]
-    for bad in ("startup_failure", "failure"):
+    for bad in ("startup_failure", "failure", "cancelled"):
         if bad in states:
             return bad
     return "success"
