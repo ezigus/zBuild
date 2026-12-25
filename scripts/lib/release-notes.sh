@@ -132,8 +132,9 @@ _rn_whole() {
 }
 
 # ─── release_notes_issue_count <milestone> <since_iso> ──────────────────────
-# Closed issues since <since>, for the empty-week skip; the list stops at 1000, so never D.
-# Prints an integer (0 when none); prints nothing when the lookup fails.
+# Closed issues since <since>, for the empty-week skip only, never the version's D:
+# it is a search, capped at 1000. Prints an integer (0 when none); prints nothing
+# when the lookup fails, as it does at 1000 or more.
 release_notes_issue_count() {
     local milestone="$1" since="$2" n
     local _cn _ct _cl
