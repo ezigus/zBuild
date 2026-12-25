@@ -41,7 +41,7 @@ case "$*" in
         d="$(sed -nE "s/.*closed:>=?([^ ]+).*/\1/p" <<<"$q")"
         n=0
         while IFS= read -r c; do [[ "$c" > "$d" || "$c" == "$d" ]] && n=$((n + 1)); done <"$closed"
-        out="{\"total_count\":$n,\"incomplete_results\":false,\"items\":[]}" ;;
+        out="{\"total_count\":$n,\"incomplete_results\":${GH_SEARCH_INCOMPLETE:-false},\"items\":[]}" ;;
     "issue list"*)
         out="[" i=0
         while IFS= read -r c && (( i < limit )); do
@@ -107,6 +107,13 @@ else
     assert_fail "[#2838/DSCFAIL-1] a failed count plans no version" "$out"
 fi
 assert_contains "[#2838/DSCFAIL-1] and shows GitHub's reason" "$out" "HTTP 502"
+# Given: GitHub's search timed out, so its total may be short
+out="$(GH_SEARCH_INCOMPLETE=true planned)"
+if [[ "$out" != *"planned version:"* ]]; then
+    assert_pass "[#2838/DSCFAIL-1] an incomplete count plans no version"
+else
+    assert_fail "[#2838/DSCFAIL-1] an incomplete count plans no version" "$out"
+fi
 
 cleanup_test_env
 print_test_results
