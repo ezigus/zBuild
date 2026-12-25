@@ -95,6 +95,19 @@ assert_eq "[DSNOTE-2] the release is published" "0" "$rc"
 body="$(cat "$RELEASE_BODY")"
 assert_contains "[DSNOTE-2] notes that fit are published as they are" "$body" "a short issue 1"
 assert_contains "[DSNOTE-2] notes that fit are published as they are" "$body" "a short issue 3"
-assert_eq "[DSNOTE-2] notes that fit get no pointer to CHANGELOG.md" "0" "$(grep -c 'longer than a GitHub release' "$RELEASE_BODY")"
+assert_eq "[DSNOTE-2] notes that fit get no pointer to CHANGELOG.md" "0" "$(grep -c 'CHANGELOG.md' "$RELEASE_BODY")"
+
+# ── DSNOTE-3 ──
+# Given: titles of two-byte letters, so the notes are under the limit in letters
+# but over it in bytes, under a UTF-8 locale as on GitHub's runners
+jq -n '[range(1; 901) | {number: (5000 + .), title: ("é" * 60 + " " + tostring), labels: [{name: "bug"}], closedAt: "2026-07-05T10:00:00Z"}]' > "$MOCK_ISSUE_LIST_JSON"
+locales="$(locale -a 2>/dev/null || true)"
+utf8="$(grep -im1 -E '^(c|en_us)\.utf-?8$' <<<"$locales" || true)"
+# When
+LC_ALL="${utf8:-C.UTF-8}" _publish >/dev/null; rc=$?
+# Then
+assert_eq "[DSNOTE-3] the release is published when its notes pass GitHub's limit in bytes" "0" "$rc"
+assert_contains "[DSNOTE-3] the release's body points at CHANGELOG.md at its tag" "$(cat "$RELEASE_BODY")" \
+    "https://github.com/ezigus/zBuild/blob/v1.0.1.5/CHANGELOG.md"
 
 print_test_results
