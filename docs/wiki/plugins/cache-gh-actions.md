@@ -1,22 +1,22 @@
 # cache-gh-actions
 
-cache-gh-actions is a GitHub Actions cache backend for zBuild that stores pipeline artifacts under the runner's temporary directory so later steps in the same run can reuse them. It is for people running zBuild in CI who want faster repeat steps, and it degrades quietly to "always a miss" on a local machine.
+cache-gh-actions is a GitHub Actions cache backend for zBuild that stores files under the runner's temporary directory so later steps in the same run can reuse them. It is for people running zBuild in CI who want to avoid repeating work, and on a local machine without `RUNNER_TEMP` it skips caching instead of failing.
 
 ## How to use
 
-Select this backend as the cache provider in your zBuild configuration; the engine then calls its functions for you. To keep the cache across workflow runs, add an `actions/cache` step to your workflow that saves and restores `$RUNNER_TEMP/zbuild-cache`.
-
-The functions can also be sourced and called directly:
+The plugin is a Bash library. From the root of the zBuild repository, source it and call its functions:
 
 ```bash
 source plugins/tool/cache-gh-actions/plugin.sh
 
-cache_pull "deps-v1" ./deps     # prints CACHE_HIT or CACHE_MISS
-cache_push "deps-v1" ./deps     # stores ./deps under the key
-cache_capabilities              # prints backend capabilities as JSON
+cache_push "deps-v1" ./deps       # stores the contents of ./deps under the key
+cache_pull "deps-v1" ./restored   # prints CACHE_HIT or CACHE_MISS
+cache_capabilities                # prints backend capabilities as JSON
 ```
 
-Set `ZBUILD_CACHE_MAX_MB` to change the size limit (default 2048).
+To keep the cache across workflow runs, add an `actions/cache` step to your workflow that saves and restores `$RUNNER_TEMP/zbuild-cache`.
+
+Set `ZBUILD_CACHE_MAX_MB` to change the size limit for a push (default 2048).
 
 ## Reference
 
@@ -27,18 +27,18 @@ Set `ZBUILD_CACHE_MAX_MB` to change the size limit (default 2048).
 
 | Function | Arguments | Behavior |
 |---|---|---|
-| `cache_pull` | `<key> <dest_dir>` | Copies the stored content into `dest_dir` and prints `CACHE_HIT`, or prints `CACHE_MISS` (rc 0) when nothing is stored. |
-| `cache_push` | `<key> <src_dir>` | Copies `src_dir` into the store under `key`, replacing any earlier entry. |
+| `cache_pull` | `<key> <dest_dir>` | Copies the stored content into `dest_dir` and prints `CACHE_HIT`, or prints `CACHE_MISS` (return code 0) when nothing is stored. Files already in `dest_dir` are kept unless a cached file overwrites them. |
+| `cache_push` | `<key> <src_dir>` | Copies the contents of `src_dir` into the store under `key`, replacing any earlier entry. |
 | `cache_capabilities` | none | Prints `{"backend":"gh-actions-cache","capabilities":["github_actions","runner_temp","cross_job"]}`. |
 
-**Keys** may contain only letters, digits, `_`, `.` and `-`, and must not contain `..`. An invalid key returns 2.
+**Keys** may contain only letters, digits, `_`, `.` and `-`, and must not be empty or contain `..`. An invalid key returns 2.
 
 **Return codes:**
 
 | Code | Meaning |
 |---|---|
-| 0 | Success, a miss, or a skipped no-op |
-| 1 | Infrastructure error: copy failed, directory could not be created, `dest_dir` is a file, source directory missing, or the atomic move failed |
+| 0 | Success, a miss, or a skipped push |
+| 1 | Error, such as a failed copy or move, a directory that could not be created, a `dest_dir` that is not a directory, or a missing source directory |
 | 2 | Invalid key |
 
 **Environment:**
@@ -50,11 +50,11 @@ Set `ZBUILD_CACHE_MAX_MB` to change the size limit (default 2048).
 
 _Newcomers can skip this section._
 
-- **Backend contract:** this plugin implements the cache backend described in ADR-011 (backends and platforms).
-- **Graceful degradation:** when `RUNNER_TEMP` is unset, relative, `/`, or not a directory, `cache_pull` prints `CACHE_MISS` and `cache_push` does nothing, both returning 0. Local pipelines therefore run unchanged.
-- **Size guard:** if `src_dir` is larger than the limit, `cache_push` warns, removes the existing entry for that key so a stale `CACHE_HIT` cannot occur, skips the push, and returns 0.
-- **Atomic push:** content is copied to `<key>.tmp.<pid>`, then swapped into place under `flock` on `.lock.<key>`, so concurrent pushes cannot nest one directory inside another. The lock file is removed afterwards.
-- **Scope:** the store is only within-run. Cross-run persistence is the workflow's `actions/cache` step, not this plugin.
-- **Sourcing:** the file is a sourced library with a load guard (`_ZBUILD_CACHE_GHA_LOADED`) and does not set `set -euo pipefail`.
+- **Backend contract:** the source file identifies this plugin as the GitHub Actions cache backend under ADR-011.
+- **Graceful degradation:** when `RUNNER_TEMP` is unset, relative, `/`, or not a directory, `cache_pull` prints `CACHE_MISS` and `cache_push` does nothing, both returning 0. Invalid keys still return 2.
+- **Size guard:** if `src_dir` is larger than the limit, `cache_push` warns, removes the existing entry for that key so it cannot produce a stale `CACHE_HIT`, skips the push, and returns 0.
+- **Push sequence:** content is first copied to `<key>.tmp.<pid>`. Then, under `flock` on `.lock.<key>`, the old entry is removed and the temporary directory is moved into place. `cache_pull` does not take this lock. The lock file is deleted after each push, so the lock does not guarantee exclusion when three or more pushes to one key overlap.
+- **Persistence:** the plugin writes only to the runner's temporary directory. Cross-run persistence is the job of the workflow's `actions/cache` step.
+- **Sourcing:** the file has a load guard (`_ZBUILD_CACHE_GHA_LOADED`) and does not set `set -euo pipefail`.
 
 _See docs/DOC-STYLE.md for the full prose standard._

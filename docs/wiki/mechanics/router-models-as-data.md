@@ -16,26 +16,28 @@ To pick a plugin's tier, declare `config.tier_default` in its manifest. An opera
 ## Reference
 
 - **defined_in:** `core/router/route.sh`
-- **Tiers:** `T0`–`T4`. `T0` (WASM) is not implemented; asking for it returns exit code 2. Any other value outside `T0`–`T4` is also rejected with 2.
-- **Model lookup:** the tier is mapped to a model through `config/models.json`. Today the router takes `candidates[0]`; the UCB1 bandit that would choose among candidates is deferred (#29).
 - **Entry point:** `route_to_model <tier> <prompt> [--skip-precondition] [--model <id>]`.
+- **Tiers:** `T0`–`T4`. `T0` (WASM) is not implemented. Asking for it, or for any value outside `T0`–`T4`, returns exit code 2.
+- **Model lookup:** the tier is mapped to a model through `config/models.json`. The router takes `candidates[0]`; the UCB1 bandit that would choose among candidates is deferred (#29).
 - **Exit codes:** `0` success, `1` recoverable failure, `2` fatal.
 - **Tier resolution:** `resolve_tier` (from `scripts/lib/tier-resolve.sh`) takes the manifest's `config.tier_default`; `ZBUILD_<ID>_TIER` overrides it.
-- **Redaction:** the router redacts the prompt before every model call unless the stage already did. `--skip-precondition` needs the operator override (`ZBUILD_SCOPE_OVERRIDE=1` plus a token file).
+- **Timeout:** the stage template's `router.timeout_s` takes precedence over `ZBUILD_ROUTER_TIMEOUT`, which takes precedence over the 300-second default. The value must be a positive integer.
+- **Redaction:** the router redacts every prompt itself, before every model call. `--skip-precondition` needs the operator override (`ZBUILD_SCOPE_OVERRIDE=1` plus a token file).
 - **Rate limits:** a rate or session limit from the model CLI is reported as such, not as a generic failure.
-- **Done word:** a line that matches the done sentinel ignoring case, spacing and punctuation counts (`LOOP_COMPLETE.` and `**LOOP_COMPLETE**` both do). A call that was told its time is up never has its done word taken.
-- **Loading:** a base include that is missing or fails to parse stops the process with a message naming the file and the parse error.
+- **Done word:** a line that matches the done sentinel counts, ignoring case, spacing and punctuation (`LOOP_COMPLETE.` and `**LOOP_COMPLETE**` both do). A call that was told its time is up never has its done word taken.
+- **Loading:** a guarded include that is missing or fails to parse stops the process with a message naming the file and, for a parse failure, the error.
 
 ## Advanced
 
 _Newcomers can skip this section._
 
 - **ADR-003:** model selection goes through `core/router` reading `config/models.json`. Tier ordinals are stable; model names change. A manifest can declare its own router budget, read with `manifest_router_knob`.
-- **ADR-004:** redaction is applied by construction, so `apply_scope_redaction` is loaded in the model-call path. The most recent `redaction.applied` event for the run and stage satisfies the precondition, and it is scoped per stage so parallel members each enforce their own.
-- **ADR-054:** a stage's persona is delivered the way the provider takes it, so the model lookup comes first. Persona resolution follows the chain env, map element, template stage, manifest call, template global.
+- **ADR-003 §3:** each call's tools are those listed in its stage's manifest (`core/router/call-tools.sh`).
+- **ADR-004 §1:** redaction is applied by construction, so `apply_scope_redaction` is always loaded in the model-call path. A refusal to redact returns exit code 2.
+- **ADR-027:** the time and turn limits of a call come from the dispatch's one record of both (`zb_call_limits_v`).
+- **ADR-054:** a stage's persona is delivered the way the provider takes it, so the model lookup comes before redaction. Persona resolution follows the chain env, map element, template stage, manifest call, template global. If none names a persona, the call has none.
 - **ADR-067 §2:** the router checks a stage prompt's order with `stage_prompt_check` before every model call.
-- **ADR-065:** `route.sh` is sourced by every routing plugin, so it avoids extra processes when loading. It has no `set -euo pipefail` at file scope because it would change the caller's options.
-- **Tools:** each call's tools come from its stage's manifest (ADR-003 §3, `core/router/call-tools.sh`).
-- **Permissions:** `core/router/permissions.sh` supplies `acceptEdits` plus a settings file, replacing `--dangerously-skip-permissions` (#1919).
+- **ADR-065:** `route.sh` is sourced by every routing plugin, so it avoids extra processes when loading. It has no `set -euo pipefail` at file scope because that would change the caller's options.
+- **Permissions:** `core/router/permissions.sh` supplies `acceptEdits` plus a settings file, replacing `--dangerously-skip-permissions` (#1919). If the file is absent, the spawn sites fail closed.
 
 _See docs/DOC-STYLE.md for the full prose standard._
