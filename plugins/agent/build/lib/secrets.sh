@@ -12,6 +12,8 @@
 
 [[ -n "${_ZBUILD_BUILD_SECRETS_LOADED:-}" ]] && return 0
 _ZBUILD_BUILD_SECRETS_LOADED=1
+declare -F zb_is_test_path >/dev/null 2>&1 \
+    || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/test-paths.sh" 2>/dev/null || true
 
 # ─── _ss_scan_content ─────────────────────────────────────────────────────────
 # Conservative secret matcher for a single added line. Echoes a rule name and
@@ -116,11 +118,12 @@ _ss_scan_diff() {
 # when it could not (its library did not load, no base commit, git diff failed),
 # with _BUILD_SECRET_WHY saying which: a diff nobody scanned is not clean. An
 # empty diff git produced is. The base is the merge-base with the trunk, else the
-# commit the run started from. rc 0.
+# commit the run started from. A file in the test folders is left out: build may
+# not change it, and test-author's own check scans it. rc 0.
 _build_secret_check() {
     local repo_root="$1" base diff_text findings f l r
     _BUILD_SECRET_FINDINGS=(); _BUILD_SECRET_LOCATIONS=(); _BUILD_SECRET_OUTCOME=""; _BUILD_SECRET_WHY=""
-    if ! declare -F zbuild_resolve_merge_base >/dev/null 2>&1 || [[ -n "${_ZBUILD_CONTRACT_LOAD_ERRORS:-}" ]]; then
+    if ! declare -F zbuild_resolve_merge_base zb_is_test_path >/dev/null 2>&1 || [[ -n "${_ZBUILD_CONTRACT_LOAD_ERRORS:-}" ]]; then
         _BUILD_SECRET_OUTCOME=broken; _BUILD_SECRET_WHY="the secret scan's code did not load"
         return 0
     fi
@@ -145,6 +148,9 @@ _build_secret_check() {
     findings="$(printf '%s\n' "$diff_text" | _ss_scan_diff)"
     while IFS=$'\t' read -r f l r; do
         [[ -n "$f" ]] || continue
+        # A test folder's files are not build's to change: test-author's own
+        # check refuses a secret in them (ADR-069 §4, §5).
+        zb_is_test_path "$f" "$repo_root" && continue
         _BUILD_SECRET_LOCATIONS+=("$f"$'\t'"$l"$'\t'"$r")
         if [[ "$r" == env_file ]]; then
             _BUILD_SECRET_FINDINGS+=("a .env secrets file was added at $f; remove it from the change")
