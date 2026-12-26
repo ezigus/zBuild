@@ -88,8 +88,6 @@ def rec_initial: $__zbf.initial;
 def rec_live: .state as $s | $__zbf.live | index($s) != null;
 # Who raised a finding (ADR-077 §5): a question or note its check, whatever it says; else raised (reply: its stage), check:, its stage.
 def rec_raiser($by): ((.fields // {}) | objects) as $f | (if (($f.type // "") | IN("question", "note")) then "check" elif $f.raised == "reply" then $by else $f.raised // $f.check // $by end);
-# Raised by its stage <by> itself: it closes it, never answers it; any other its check decides.
-def rec_handed($by): rec_raiser($by) == $by;
 def rec_closeto: $__zbf.backs[0];
 def rec_standsto: $__zbf.stands;
 def rec_knockedto: $__zbf.knocked;

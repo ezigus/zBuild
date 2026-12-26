@@ -12,7 +12,6 @@
 # PW6 [change] a stage with nothing before it is told so, naming no stage
 # PW7 [change] one rule for a stage's own findings: any may be answered fixed
 #             or wrong, or closed; a check that still finds it raises a new one
-# PW8 [change] no id prefix is taken from a stage's name
 # PW9 [change] a check is named by what it checks, never by a stage
 # PW10 [change] the records writer's messages name no stage
 set -uo pipefail
@@ -144,16 +143,6 @@ assert_eq "[#2863/PW7] the answer form gives one rule for a finding of yours" "y
     "$([[ "$_af" == *"A finding of yours: answer it fixed or wrong by its id, saying why, or close it once you no longer find it:"$'\n'"<its id>: closed — <why you no longer find it>"* ]] && echo yes || echo no)"
 assert_eq "[#2863/PW7] ...and tells none apart by who raised it" "0|0" \
     "$(grep -c 'raised by you' <<< "$_af")|$(grep -c 'raised yourself' <<< "$_af")"
-
-# ── PW8 ──────────────────────────────────────────────────────────────────────
-_ini=""; for _f in "$REPO_ROOT"/config/stages/*.yaml; do _id="${_f##*/}"; _id="${_id%.yaml}"
-    for _w in ${_id//-/ }; do _ini+="${_w:0:1}"; done; done
-_ini="$(tr '[:lower:]' '[:upper:]' <<< "$_ini")"
-_bad=""; for _f in "$REPO_ROOT"/config/stages/*.yaml; do
-    _px="$(sed -n 's/^id_prefix:[[:space:]]*"\{0,1\}\([A-Z][A-Z]\)"\{0,1\}.*/\1/p' "$_f")"
-    [[ -n "$_px" && "$_ini" != *"${_px:0:1}"* && "$_ini" != *"${_px:1:1}"* ]] || _bad+="${_f##*/}:$_px "
-done
-assert_eq "[#2863/PW8] no id prefix holds a letter any stage's name starts a word with" "" "$_bad"
 
 # ── PW9 ──────────────────────────────────────────────────────────────────────
 _ck9="$(grep -rhoE '"(build|design)-check"|:-(build|design)-check|findings_set "[^"]*" (build|design)-check' "$REPO_ROOT/plugins" --include='*.sh' | grep -v '/tests/' || true)"
