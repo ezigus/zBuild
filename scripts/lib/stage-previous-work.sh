@@ -104,7 +104,8 @@ _sp_last_good_attempt() {
 _sp_last_good_put() {
     local good="$1" summ="$2" res="$3" _gc="" _gv=unknown _gr=""
     if [[ -n "$summ" && -s "$good/${summ##*/}" ]]; then
-        _sp_put '\nSummary of its last good output, from an earlier attempt:\n%s\n' "$(_sp_read "$good/${summ##*/}" "$_ZB_SP_SUMMARY_MAX_BYTES")"
+        _sp_unheaded_v _gc "$(_sp_read "$good/${summ##*/}" "$_ZB_SP_SUMMARY_MAX_BYTES")"
+        _sp_put '\nSummary of its last good output, from an earlier attempt:\n%s\n' "$_gc"
         return 0
     fi
     [[ -s "$good/${res##*/}" ]] || return 0
@@ -198,6 +199,12 @@ _sp_output_paths_v() {
 
 # _sp_read <file> <max> — the first <max> bytes of a file, without a fork.
 _sp_read() { local c; [[ -r "$1" ]] || return 0; c="$(<"$1")"; printf '%s' "${c:0:$2}"; }
+# _sp_unheaded_v <var> <summary text> — a summary without its opening "## …"
+# heading, which names the stage, loop or group that wrote it (ADR-067 §2).
+_sp_unheaded_v() { local -n _zsu="$1"; local c="$2"
+    [[ "$c" == "## "* ]] && { [[ "$c" == *$'\n'* ]] && { c="${c#*$'\n'}"; c="${c#$'\n'}"; } || c=""; }
+    _zsu="$c"
+}
 
 # _stage_block_previous_work <stage> <state_dir> <plugins_root> <index> <repo_root> [<manifest>]
 # <manifest> is the stage's own (its takes:); without it, it is looked up.
@@ -395,7 +402,7 @@ _stage_block_previous_work() {
         local _sf
         for _sf in ${summs[@]+"${summs[@]}"}; do
             [[ -s "$_sf" ]] || continue
-            body="$(<"$_sf")"
+            body="$(<"$_sf")"; _sp_unheaded_v body "$body"
             local full=${#body}
             body="${body:0:$_ZB_SP_SUMMARY_MAX_BYTES}"
             # The sanitizer forks twice; run it only on text it would change.

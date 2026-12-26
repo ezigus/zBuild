@@ -83,6 +83,10 @@ _mf="$(zb_rec_apply "$BU" build "$_ops")"
 _chk() { zb_stage_findings_set "$BU" build "${_mf:0:2}STEP" change-check change "BUWORK-1"$'\x1f'"the change traces to no step"; }
 _chk
 _cf="$(jq -r '[.records[] | select(.fields.check == "change-check")] | last | .id // ""' "$BU")"
+# The tests' summary, by the summary writer every stage uses.
+source "$REPO_ROOT/scripts/lib/stage-summary.sh"
+stage_summary_write "$ART/test-author-summary.md" test-author pass "TA-SUMMARY-LINE" "" > /dev/null 2>&1
+_update_stage_status "$STATE/pipeline-state.json" test-author complete
 _update_stage_status "$STATE/pipeline-state.json" lens-security complete
 BUILD="$(_pw build)"
 _sec() { awk -v h="### $2: " 'index($0, h) == 1 { on = 1; print; next } /^### / { on = 0 } on' <<< "$1"; }
@@ -92,6 +96,7 @@ assert_eq "[#2863/PW7] (fixture) build has a finding its reply raised and one it
 
 # ── PW1 ──────────────────────────────────────────────────────────────────────
 assert_contains "[#2863/PW1] (fixture) build's Previous work holds the records" "$BUILD" "$_lf"
+assert_contains "[#2863/PW1] (fixture) ...and the tests' summary" "$BUILD" "TA-SUMMARY-LINE"
 assert_eq "[#2863/PW1] build's Previous work names no stage, by name, stand-in or word" "" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "$BUILD")"
 
