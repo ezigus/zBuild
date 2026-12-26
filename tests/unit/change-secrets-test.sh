@@ -14,7 +14,8 @@
 # CS6 [change] a name git quotes, and an added line that looks like a header
 # CS7 [change] the base is where the branch left the trunk (the remote's
 #              first), never the trunk's tip
-# CS10 [change] a resumed run keeps the untracked list from its first start
+# CS10 [change] a run's own file left in the test folders is scanned after a resume
+# CS13 [change] scan code that did not load makes the scan broken, never clean
 # CS11 [change] history with two merge-bases is still scanned
 # CS12 [change] a file not yet added that cannot be read makes the scan broken
 # CS9 [change] a change that edits the list of test folders is scanned whole
@@ -206,7 +207,7 @@ R10="$(setup_git_temp_repo cs10)"
     ZBUILD_ALLOW_DIRTY=1 zbuild_run_branch_setup "$TEST_TEMP_DIR/cs10-state" 10 "" "" >/dev/null 2>&1 || exit 1
     printf 'tests: %s' "$(_half "$R10" tests)" > "$TEST_TEMP_DIR/cs10-out"
 )
-assert_eq "[#2875/CS10] a resumed run keeps the list from its first start: the files it left are scanned" \
+assert_eq "[#2875/CS10] a run's own file left in the test folders, on the list after a resume, is scanned: test-author commits it" \
     "tests: tests/own-test.sh:1:credential_assignment," "$(cat "$TEST_TEMP_DIR/cs10-out" 2>/dev/null)"
 
 # ── CS11 ─────────────────────────────────────────────────────────────────────
@@ -233,6 +234,19 @@ R12="$(setup_git_temp_repo cs12)"
 ( cd "$R12" || exit 1; "$GIT" checkout -q -b feature; mkdir -p src; printf '%s\n' "$CRED" > src/locked.sh; chmod 000 src/locked.sh )
 assert_contains "[#2875/CS12] a file not yet added that cannot be read: the scan is broken, not clean" "$(_half "$R12" code)" "[broken]"
 chmod 644 "$R12/src/locked.sh" 2>/dev/null
+
+# CS9: the list added, not yet committed, is an edit to it all the same.
+R9b="$(setup_git_temp_repo cs9b)"
+( cd "$R9b" || exit 1; "$GIT" checkout -q -b feature; mkdir -p .zbuild config
+  printf '%s\n' "$CRED" > config/creds.sh; printf 'tests/*\nconfig/*\n' > .zbuild/test-paths.txt )
+assert_eq "[#2875/CS9] ...a list added and not yet committed too" \
+    "tests: config/creds.sh:1:credential_assignment,|code: config/creds.sh:1:credential_assignment," "$(_halves "$R9b")"
+
+# ── CS13 ─────────────────────────────────────────────────────────────────────
+R13="$(setup_git_temp_repo cs13)"
+( cd "$R13" || exit 1; "$GIT" checkout -q -b feature; mkdir -p tests; printf '%s\n' "$CRED" > tests/a-test.sh )
+assert_eq "[#2875/CS13] the scan's code not loaded (which folders are tests unknown): broken, never clean" "[broken]" \
+    "$(unset -f zb_is_test_path; _half "$R13" tests)"
 
 cleanup_test_env
 print_test_results
