@@ -74,8 +74,20 @@ _ss_line_pragma_allowlisted() {
 # `diff --git` line to its first @@: only there is `+++ ` its name, so an added
 # line that looks like a header is a line. Each added line is matched, each new
 # file's name against _ss_path_is_env; allowlisted paths and lines are skipped.
+# _ss_mine <file>: the file is in the half being scanned (_SS_HALF, of the repo
+# _SS_ROOT) and not allowlisted; asked once a file, never once a line.
+_ss_mine() {
+    _ss_path_allowlisted "$1" && return 1
+    if zb_is_test_path "$1" "$_SS_ROOT"; then [[ "$_SS_HALF" == tests ]]; else [[ "$_SS_HALF" == code ]]; fi
+}
+
+# [file]: the lines on stdin are that file's, each one added (a file not yet
+# added): its name is never read from the text.
 _ss_scan_diff() {
-    local line current_file="" new_lineno=0 hunk content rule hdr=0
+    local line current_file="${1:-}" new_lineno=1 hunk content rule hdr=0
+    if [[ -n "$current_file" ]] && _ss_path_is_env "$current_file"; then
+        _SS_FOUND+=("$current_file"$'\t0\tenv_file')
+    fi
     while IFS= read -r line; do
         if [[ "$line" == "diff --git "* ]]; then hdr=1; current_file=""; continue; fi
         if [[ "$line" == "@@ "* ]]; then
@@ -89,6 +101,7 @@ _ss_scan_diff() {
         if (( hdr )); then
             [[ "$line" == "+++ "* ]] || continue
             current_file="${line#+++ }"
+            current_file="${current_file%$'\t'}"   # git ends a name holding a space with a tab
             # A name git still quotes (a quote, a backslash, a control
             # character) is read back as it is.
             if [[ "$current_file" == \"*\" ]]; then
@@ -96,9 +109,9 @@ _ss_scan_diff() {
                 printf -v current_file '%b' "${current_file//\\\"/\"}"   # json-text-ok: a name git quotes, not JSON
             fi
             current_file="${current_file#b/}"
-            current_file="${current_file%$'\t'}"   # git ends a name holding a space with a tab
-            [[ "$current_file" == "/dev/null" ]] && { current_file=""; continue; }
-            if _ss_path_is_env "$current_file" && ! _ss_path_allowlisted "$current_file"; then
+            # A file of the other half, or allowlisted: its lines are not read.
+            if [[ "$current_file" == "/dev/null" ]] || ! _ss_mine "$current_file"; then current_file=""; continue; fi
+            if _ss_path_is_env "$current_file"; then
                 _SS_FOUND+=("$current_file"$'\t0\tenv_file')
             fi
             continue
@@ -106,8 +119,7 @@ _ss_scan_diff() {
         case "$line" in
             "+"*)
                 content="${line:1}"
-                if [[ -n "$current_file" ]] && ! _ss_path_allowlisted "$current_file" \
-                    && ! _ss_line_pragma_allowlisted "$content"; then
+                if [[ -n "$current_file" ]] && ! _ss_line_pragma_allowlisted "$content"; then
                     if zbuild_secret_rule_v rule "$content"; then
                         _SS_FOUND+=("$current_file"$'\t'"$new_lineno"$'\t'"$rule")
                     fi
@@ -130,10 +142,9 @@ _ss_scan_diff() {
 # The change is the working tree against the base, files not yet committed
 # included: a stage's own check runs before its files are committed.
 zb_change_secrets() {
-    local repo_root="$1" half="$2" db="" start="${ZBUILD_RUN_START_COMMIT:-}" diff_text="" f line loc ok=""
+    local repo_root="$1" half="$2" db="" start="${ZBUILD_RUN_START_COMMIT:-}" diff_text="" f line ok=""
     _ZB_CHANGE_SECRETS=(); _ZB_CHANGE_SECRETS_OUTCOME=""; _ZB_CHANGE_SECRETS_WHY=""
-    if ! declare -F zbuild_resolve_default_branch_v zb_is_test_path zbuild_secret_rule_v >/dev/null 2>&1 \
-        || [[ -n "${_ZBUILD_CONTRACT_LOAD_ERRORS:-}" ]]; then
+    if ! declare -F zbuild_resolve_default_branch_v zb_is_test_path zbuild_secret_rule_v >/dev/null 2>&1; then
         _ZB_CHANGE_SECRETS_OUTCOME=broken; _ZB_CHANGE_SECRETS_WHY="the secret scan's code did not load"
         return 0
     fi
@@ -155,16 +166,25 @@ zb_change_secrets() {
     local -a untracked=() tries=()
     [[ -z "$db" ]] || tries=("--merge-base origin/$db" "--merge-base $db")
     [[ -z "$start" ]] || tries+=("$start")
+    local seen=""
     for f in "${tries[@]}"; do
         # shellcheck disable=SC2206  # the try's words: an option and a commit
         last=("${dcmd[@]}" $f)
-        { diff_text="$("${last[@]}" 2>/dev/null)"; } 2>/dev/null && { ok=1; break; }
+        if { diff_text="$("${last[@]}" 2>/dev/null)"; } 2>/dev/null; then
+            ok=1
+            declare -F info >/dev/null 2>&1 && info "secret scan: the change's ${half} files, from ${f#--merge-base }"
+            break
+        fi
+        # A base that exists but whose diff git could not produce: the change
+        # is never scanned from another base instead.
+        if [[ "$f" != --merge-base* ]] || git -C "$repo_root" merge-base "${f#--merge-base }" HEAD >/dev/null 2>&1; then
+            seen=1; break
+        fi
     done
     if [[ -z "$ok" ]]; then
         # Which: no base to start from, or git could not produce the diff.
         _ZB_CHANGE_SECRETS_OUTCOME=broken
-        if [[ -n "$start" ]] || git -C "$repo_root" merge-base "origin/$db" HEAD >/dev/null 2>&1 \
-            || git -C "$repo_root" merge-base "$db" HEAD >/dev/null 2>&1; then
+        if [[ -n "$seen" ]]; then
             _ZB_CHANGE_SECRETS_WHY="git diff could not produce the change: $("${last[@]}" 2>&1 >/dev/null | tr '\n' ' ')"
         else
             _ZB_CHANGE_SECRETS_WHY="no base commit to scan the change from: the branch shares no commit with the default branch and the run's start commit is not set"
@@ -175,24 +195,26 @@ zb_change_secrets() {
         _ZB_CHANGE_SECRETS_OUTCOME=broken; _ZB_CHANGE_SECRETS_WHY="git could not list the files not yet added"
         return 0
     fi
-    # A file not yet added is read whole, as a diff that adds it; one already
-    # there when the run started is not the change (the engine's list).
+    _SS_FOUND=(); _SS_HALF="$half"; _SS_ROOT="$repo_root"
+    _ss_scan_diff <<< "$diff_text"
+    # A file not yet added is read whole, every line added, its name held as it
+    # is; one already there when the run started is not the change (the
+    # engine's list), and a link is not followed out.
     local -A before=()
+    local text; local -a lines=()
     if [[ -s "${ZBUILD_RUN_UNTRACKED_AT_START:-}" ]]; then
         while IFS= read -r -d '' f; do before[$f]=1; done < "$ZBUILD_RUN_UNTRACKED_AT_START"
     fi
     for f in ${untracked[@]+"${untracked[@]}"}; do
-        [[ -f "$repo_root/$f" && -z "${before[$f]:-}" ]] || continue
-        diff_text+=$'\n'"diff --git a/$f b/$f"$'\n'"+++ b/$f"$'\n@@ -0,0 +1 @@'
-        while IFS= read -r line || [[ -n "$line" ]]; do diff_text+=$'\n'"+$line"; done 2>/dev/null < "$repo_root/$f"
+        [[ -f "$repo_root/$f" && ! -L "$repo_root/$f" && -z "${before[$f]:-}" ]] || continue
+        _ss_mine "$f" || continue
+        # Collected, then joined once: linear in the file's size.
+        lines=()
+        while IFS= read -r line || [[ -n "$line" ]]; do lines+=("+$line"); done 2>/dev/null < "$repo_root/$f"
+        (( ${#lines[@]} )) || continue
+        printf -v text '%s\n' "${lines[@]}"
+        _ss_scan_diff "$f" <<< "${text%$'\n'}"
     done
-    _SS_FOUND=()
-    _ss_scan_diff <<< "$diff_text"
-    for loc in ${_SS_FOUND[@]+"${_SS_FOUND[@]}"}; do
-        f="${loc%%$'\t'*}"
-        if zb_is_test_path "$f" "$repo_root"; then [[ "$half" == tests ]] || continue
-        else [[ "$half" == code ]] || continue; fi
-        _ZB_CHANGE_SECRETS+=("$loc")
-    done
+    _ZB_CHANGE_SECRETS=(${_SS_FOUND[@]+"${_SS_FOUND[@]}"})
     return 0
 }

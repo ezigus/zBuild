@@ -77,6 +77,8 @@ source "$_BUILD_ROOT/scripts/lib/earlier-output.sh"
 source "$_BUILD_ROOT/scripts/lib/secret-patterns.sh"
 # shellcheck source=../../../scripts/lib/merge-base.sh
 source "$_ZBUILD_CONTRACT_LIB_DIR/merge-base.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" merge-base.sh"
+# shellcheck source=../../../scripts/lib/change-secrets.sh
+source "$_ZBUILD_CONTRACT_LIB_DIR/change-secrets.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" change-secrets.sh"
 # shellcheck source=lib/secrets.sh
 source "$_BUILD_DIR/lib/secrets.sh"
 

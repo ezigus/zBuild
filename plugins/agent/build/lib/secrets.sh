@@ -6,8 +6,6 @@
 
 [[ -n "${_ZBUILD_BUILD_SECRETS_LOADED:-}" ]] && return 0
 _ZBUILD_BUILD_SECRETS_LOADED=1
-declare -F zb_change_secrets >/dev/null 2>&1 \
-    || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/change-secrets.sh" 2>/dev/null || true
 
 # _build_secret_check <repo_root>
 # Sets _BUILD_SECRET_FINDINGS (one plain sentence per secret: where, which rule,
@@ -17,7 +15,8 @@ declare -F zb_change_secrets >/dev/null 2>&1 \
 _build_secret_check() {
     local f l r loc
     _BUILD_SECRET_FINDINGS=(); _BUILD_SECRET_LOCATIONS=(); _BUILD_SECRET_OUTCOME=""; _BUILD_SECRET_WHY=""
-    if ! declare -F zb_change_secrets >/dev/null 2>&1; then
+    # Its code is loaded by plugin.sh, which notes a file that did not load.
+    if ! declare -F zb_change_secrets >/dev/null 2>&1 || [[ " ${_ZBUILD_CONTRACT_LOAD_ERRORS:-} " == *" change-secrets.sh "* ]]; then
         _BUILD_SECRET_OUTCOME=broken; _BUILD_SECRET_WHY="the secret scan's code did not load"
         return 0
     fi
