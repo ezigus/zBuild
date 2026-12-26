@@ -27,16 +27,17 @@ if [[ -n "$_RT_ORDER_CACHE" ]]; then
 fi
 
 # ADR-078 §3: each file's result lines and exit code, for scripts/test-results.sh.
-# A run started inside a test file in the same repository keeps none, so it
-# never overwrites this one's.
+# A run started inside a run, in the same working folder, keeps none, whatever its
+# temp folder (a test tier's is not the run's, and its files share it): it never
+# clears a folder another run writes to.
 # shellcheck source=./lib/test-results-store.sh
 source "$SCRIPT_DIR/lib/test-results-store.sh"
 zb_test_results_store_v _RT_RESULTS
-if [[ "$_RT_RESULTS" == "${ZBUILD_RESULTS_STORE:-}" ]]; then
+if [[ "$PWD" == "${ZBUILD_RESULTS_REPO:-}" ]]; then
   _RT_RESULTS=""
 else
   rm -rf "$_RT_RESULTS"; mkdir -p "$_RT_RESULTS"
-  export ZBUILD_RESULTS_STORE="$_RT_RESULTS"
+  export ZBUILD_RESULTS_REPO="$PWD"
 fi
 
 _rt_record_check() {

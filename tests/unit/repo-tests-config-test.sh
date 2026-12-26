@@ -200,8 +200,15 @@ printf '%s\nskip_unless_capable "no such tool here" false\nassert_pass "never"\n
 printf '%s\nassert_pass "dup"\nassert_pass "dup"\nprint_test_results\n' "$_head" > "$R7/t/dup-test.sh"
 printf '%s\nassert_pass "ran"\nskip_unless_capable "the rest needs a tool" false\n' "$_head" > "$R7/t/partskip-test.sh"
 printf '%s\n(cd %q && ZBUILD_TESTS_DIR=%q bash scripts/run-tests.sh --files t/good-test.sh) >/dev/null 2>&1 || true\nassert_pass "outer"\nprint_test_results\n' "$_head" "$R7" "$R7/t" > "$R7/t/nest-test.sh"
+# The same, with a temp folder of its own, as a test tier gives it (#2871): it
+# still keeps none, so it never clears a results folder another run writes to.
+printf '%s\nmkdir -p "$TMPDIR/own"\n(cd %q && TMPDIR="$TMPDIR/own" ZBUILD_TESTS_DIR=%q bash scripts/run-tests.sh --files t/good-test.sh) >/dev/null 2>&1 || true\nassert_eq "inner kept none" "" "$(cd %q && TMPDIR="$TMPDIR/own" bash scripts/test-results.sh)"\nprint_test_results\n' "$_head" "$R7" "$R7/t" "$R7" > "$R7/t/nest2-test.sh"
 printf '%s\nassert_pass "before"\nsleep 60\n' "$_head" > "$R7/t/hang-test.sh"
-(export ZBUILD_TESTS_DIR="$R7/t" ZBUILD_TEST_FILE_TIMEOUT=1; zb_repo_tests_cmd run_some "$R7" t/skip-test.sh t/partskip-test.sh t/dup-test.sh t/nest-test.sh t/hang-test.sh > /dev/null 2>&1) || true
+(export ZBUILD_TESTS_DIR="$R7/t" ZBUILD_TEST_FILE_TIMEOUT=1; # A run inside a run, in another folder, keeps its own results.
+R7o="$TEST_TEMP_DIR/r7o"; mkdir -p "$R7o/t" "$R7o/.zbuild"; cp "$R7/.zbuild/config.yaml" "$R7o/.zbuild/"
+ln -s "$REPO_ROOT/scripts" "$R7o/scripts"; ln -s "$REPO_ROOT/tests" "$R7o/tests"; cp "$R7/t/good-test.sh" "$R7o/t/"
+printf '%s\nmkdir -p "$TMPDIR/own3"\n(cd %q && TMPDIR="$TMPDIR/own3" ZBUILD_TESTS_DIR=%q bash scripts/run-tests.sh --files t/good-test.sh) >/dev/null 2>&1 || true\nassert_contains "inner in another folder kept its own" "$(cd %q && TMPDIR="$TMPDIR/own3" bash scripts/test-results.sh)" "passed\tt/good-test.sh"\nprint_test_results\n' "$_head" "$R7o" "$R7o/t" "$R7o" > "$R7/t/nest3-test.sh"
+zb_repo_tests_cmd run_some "$R7" t/skip-test.sh t/partskip-test.sh t/dup-test.sh t/nest-test.sh t/nest2-test.sh t/nest3-test.sh t/hang-test.sh > /dev/null 2>&1) || true
 zb_repo_tests_results "$R7" "$TEST_TEMP_DIR/r7b.out" || true
 got="$(cat "$TEST_TEMP_DIR/r7b.out")"
 assert_contains "[RT7] a file that skips is a skipped line" "$got" $'skipped\tt/skip-test.sh\tt/skip-test.sh'
@@ -210,6 +217,8 @@ assert_contains "[RT7] a file that ran a test, then skipped the rest, is a passe
 assert_contains "[RT7] a label repeated in a file is numbered" "$got" $'passed\tt/dup-test.sh\tdup (2)'
 assert_contains "[RT7] a run inside a test file keeps no results: the outer file's lines stand" "$got" $'passed\tt/nest-test.sh\touter'
 _absent "[RT7] ...and the inner run's file is no line of this run" "$got" "t/good-test.sh"
+assert_contains "[#2871/RT7] a run inside a run of the same repository keeps no results, whatever its temp folder" "$got" $'passed\tt/nest2-test.sh\tinner kept none'
+assert_contains "[#2871/RT7] a run inside a run, in another folder, keeps its own results" "$got" $'passed\tt/nest3-test.sh\tinner in another folder kept its own'
 assert_contains "[RT7] [#1613/SPEC-5] a file that times out is a failed line that says it timed out" "$got" $'failed\tt/hang-test.sh\tt/hang-test.sh\texited 124 (timed out'
 
 # A run that ends with a tier giving no result is a failed line: the result
