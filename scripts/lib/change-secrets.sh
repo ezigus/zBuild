@@ -75,11 +75,11 @@ _ss_line_pragma_allowlisted() {
 # line that looks like a header is a line. Each added line is matched, each new
 # file's name against _ss_path_is_env; allowlisted paths and lines are skipped.
 # _ss_mine <file>: the file is in the half being scanned (_SS_HALF, of the repo
-# _SS_ROOT) and not allowlisted; asked once a file, never once a line.
+# _SS_GLOBS, its test folders) and not allowlisted; asked once a file, never once a line.
 _ss_mine() {
     _ss_path_allowlisted "$1" && return 1
     [[ "$_SS_HALF" == all ]] && return 0
-    if zb_is_test_path "$1" "$_SS_ROOT"; then [[ "$_SS_HALF" == tests ]]; else [[ "$_SS_HALF" == code ]]; fi
+    if _zb_test_globs_match "$1" ${_SS_GLOBS[@]+"${_SS_GLOBS[@]}"}; then [[ "$_SS_HALF" == tests ]]; else [[ "$_SS_HALF" == code ]]; fi
 }
 
 # [file]: the lines on stdin are that file's, each one added (a file not yet
@@ -148,7 +148,7 @@ _ss_scan_diff() {
 zb_change_secrets() {
     local repo_root="$1" half="$2" db="" start="${ZBUILD_RUN_START_COMMIT:-}" diff_text="" f line ok="" mb=""
     _ZB_CHANGE_SECRETS=(); _ZB_CHANGE_SECRETS_OUTCOME=""; _ZB_CHANGE_SECRETS_WHY=""
-    if ! declare -F zbuild_resolve_default_branch_v zb_is_test_path zbuild_secret_rule_v >/dev/null 2>&1; then
+    if ! declare -F zbuild_resolve_default_branch_v zb_test_path_globs_v _zb_test_globs_match zbuild_secret_rule_v >/dev/null 2>&1; then
         _ZB_CHANGE_SECRETS_OUTCOME=broken; _ZB_CHANGE_SECRETS_WHY="the secret scan's code did not load"
         return 0
     fi
@@ -202,7 +202,9 @@ zb_change_secrets() {
         _ZB_CHANGE_SECRETS_OUTCOME=broken; _ZB_CHANGE_SECRETS_WHY="git could not list the files not yet added"
         return 0
     fi
-    _SS_FOUND=(); _SS_HALF="$half"; _SS_ROOT="$repo_root"
+    _SS_FOUND=(); _SS_HALF="$half"; _SS_GLOBS=()
+    # The list of test folders, read once a scan, never once a file.
+    local globs; zb_test_path_globs_v globs "$repo_root"; read -ra _SS_GLOBS <<< "$globs"
     # A change that edits the list of test folders cannot be split by it:
     # each half scans it whole, so no file falls between them.
     if [[ $'\n'"$diff_text" == *$'\ndiff --git a/.zbuild/test-paths.txt '* || " ${untracked[*]-} " == *" .zbuild/test-paths.txt "* ]]; then
@@ -221,7 +223,7 @@ zb_change_secrets() {
     fi
     for f in ${untracked[@]+"${untracked[@]}"}; do
         [[ -f "$repo_root/$f" || -L "$repo_root/$f" ]] || continue
-        [[ -n "${before[$f]:-}" ]] && ! zb_is_test_path "$f" "$repo_root" && continue
+        [[ -n "${before[$f]:-}" ]] && ! _zb_test_globs_match "$f" ${_SS_GLOBS[@]+"${_SS_GLOBS[@]}"} && continue
         _ss_mine "$f" || continue
         if [[ -L "$repo_root/$f" ]]; then _ss_scan_diff "$f" <<< ""; continue; fi
         if [[ ! -r "$repo_root/$f" ]]; then

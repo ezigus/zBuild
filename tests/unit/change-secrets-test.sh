@@ -251,7 +251,7 @@ assert_eq "[#2875/CS9] ...a list added and not yet committed too" \
 R13="$(setup_git_temp_repo cs13)"
 ( cd "$R13" || exit 1; "$GIT" checkout -q -b feature; mkdir -p tests; printf '%s\n' "$CRED" > tests/a-test.sh )
 assert_eq "[#2875/CS13] the scan's code not loaded (which folders are tests unknown): broken, never clean" "[broken]" \
-    "$(unset -f zb_is_test_path; _half "$R13" tests)"
+    "$(unset -f zb_test_path_globs_v; _half "$R13" tests)"
 
 cleanup_test_env
 print_test_results
