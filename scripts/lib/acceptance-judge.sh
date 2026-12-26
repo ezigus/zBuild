@@ -49,7 +49,7 @@ acceptance_requirements_for_judge() {
             no-code) printf '  Status: needs work (no code) — nothing checked it mechanically; judge it yourself, and say whether its tests would catch it broken\n' ;;
             # #2525 (ADR-069 §7): no test proves a doc; the judge reads it.
             doc)     printf '  Status: a doc change — no test checks it; read the doc on the branch and judge whether it says this\n'; continue ;;
-            done)    printf '  Status: already done — design says the code already does this; check the claim\n' ;;
+            done)    printf '  Status: already done — the plan says the code already does this; check the claim\n' ;;
             *)       printf '  Status: needs work (code) — its test failed on the old code and passes now\n'; continue ;;
         esac
         [[ "$_ACC_SPEC_STATUS" == "done" && -n "$_ACC_SPEC_EVID" ]] || continue

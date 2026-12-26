@@ -146,7 +146,7 @@ assert_eq "[R2] ...no further record" "5" "$(jq '.records | length' "$REC")"
 # ── R3 ───────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=4
 _failures '[]'
-_TEST_FP_FINDINGS=("tests/unit/fp-test.sh was changed after its tests were written; the version its author wrote is restored before the next build")
+_TEST_FP_FINDINGS=("tests/unit/fp-test.sh was changed after its tests were written; the version its author wrote is restored")
 _TEST_SLOW_FINDINGS=("tests/unit/slow-test.sh took 90 s — more than 5 times the slowest test file this change did not touch (a-test.sh, 2 s): make it, or the code it runs, faster")
 _trw test "$ART" "$OUT"
 assert_eq "[R3] test's own checks are records, each naming its file" \

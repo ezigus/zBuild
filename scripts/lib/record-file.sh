@@ -30,7 +30,7 @@ _ZB_REC_DIR="${BASH_SOURCE[0]%/*}"; [[ "$_ZB_REC_DIR" == "${BASH_SOURCE[0]}" ]] 
 [[ "$_ZB_REC_DIR" == /* ]] || _ZB_REC_DIR="$PWD/$_ZB_REC_DIR"
 # Where the definitions are, for a message: record-jq.sh lists them
 # (ZB_REC_RULES_FILES, one rule for both).
-_ZB_REC_RULES="${ZBUILD_RECORD_RULES:-config/records and the stage files}"
+_ZB_REC_RULES="${ZBUILD_RECORD_RULES:-config/records and config/stages}"
 
 # The message is kept too (_ZB_REC_ERR), for a caller that would otherwise
 # start a subshell to read it (ADR-065).
@@ -104,7 +104,7 @@ def at($id): (.records | map(.id == $id) | index(true));
 def hist($s): {state: $s, by: $by, run: $run, try: $try};
 def hist($s; $st): hist($s) + {stamp: $st};
 def notstage($b): if ($b | IN("raiser", "any", "engine")) or ($b | test("^[a-z][a-z0-9_-]*$") | not) or ($b | contains("\n"))
-  then "\($b | tojson) is not a stage name: name the stage writing" else null end;
+  then "\($b | tojson) is not a name in config/stages: give the name of this stage" else null end;
 def codeok($c): ($c | type) == "string" and ($c | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$")) and ($c | contains("\n") | not);
 def fixnext: reduce ([.records[].id | split("-") | select(length == 2)] | group_by(.[0])[]
     | {p: .[0][0], n: ([.[][1] | select(length <= 15) | . as $d | tonumber? | select(tostring == $d and . == floor and . >= 0)] | max // 0)}) as $h (.next |= (. // {}); .next[$h.p] = ([.next[$h.p] // 1, $h.n + 1] | max));

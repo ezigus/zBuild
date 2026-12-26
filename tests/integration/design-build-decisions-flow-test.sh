@@ -104,7 +104,7 @@ fi
 
 # Fenced content (the acceptance block) must NOT be duplicated into the
 # decisions section; assert the in-fence content is excluded from prose.
-# Boundary: slice between the THE PLAN'S DECISIONS and ACCEPTANCE TESTS section lines
+# Boundary: slice between THE PLAN'S DECISIONS and ACCEPTANCE TESTS section lines
 # (computed above) — NOT the next '## ', because the design prose itself carries
 # '## Decision'/'## Context' headings that would truncate the slice early and
 # make this check vacuously pass (Copilot review).

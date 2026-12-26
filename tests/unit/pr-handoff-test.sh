@@ -71,7 +71,7 @@ _run() {   # <case> <policy> [VAR=value...] — one pr stage run on its own bran
       local kv; for kv in "$@"; do export "${kv?}"; done
       export PATH="$BIN:$PATH" ZBUILD_STAGE_INPUTS="$d/si.json" ZBUILD_DRY_RUN=0 ZBUILD_REPO_ROOT="$R" \
           ZBUILD_RUN_BRANCH="$b" ZBUILD_BRANCH="$b"
-      _TPL_MERGE_POLICY="$policy" _pr_stage_run_inner "$d/pipeline-state.json" ) >/dev/null 2>&1
+      _TPL_MERGE_POLICY="$policy" _pr_stage_run_inner "$d/pipeline-state.json" ) >/dev/null 2> "$d/err"
     jq -r '"\(.outcome)|\(.reason)|\(.data.handoff // "")"' "$d/artifacts/pr-output.json" 2>/dev/null
 }
 _gh() { grep -cE "^gh pr $1" "$LOG" || true; }
@@ -100,6 +100,12 @@ assert_eq "[HO1] ...under policy auto too (the merge code would not merge it loc
 _r="$(_run h-unmet auto ZBUILD_PR_HANDOFF=1 ZBUILD_RUN_LOOPS_PASSED=yes)"
 assert_eq "[HO1] requires not met: the hand-off refuses and records nothing" "fail|" "$(cut -d'|' -f1,3 <<< "$_r")"
 assert_eq "[HO1] ...no gh pr call, nothing pushed" "0 no" "$(_gh '(create|merge)') $(_pushed h-unmet)"
+
+# What pr requires not shown to pass: no hand-off; the reason names no stage,
+# and the log names the setting to look at (ADR-067 §3).
+_r="$(_run h-unmet-log manual ZBUILD_PR_HANDOFF=1)"
+assert_eq "[#2873/RQ1] no hand-off when what pr requires was not shown to pass" "fail" "${_r%%|*}"
+assert_contains "[#2873/RQ1] ...and the log names the template's requires: setting" "$(cat "$TEST_TEMP_DIR/run-h-unmet-log/err")" "requires:"
 
 print_test_section "HO2–HO4: the delivery run carries out the hand-off"
 _r="$(_run d-open auto ZBUILD_PR_DELIVER=open ZBUILD_STAGE_REQUIRES_MET=yes)"

@@ -96,9 +96,10 @@ _lits() {
     for f in "$@"; do
         case "$f" in
             *.sh) awk -f "$REPO_ROOT/tests/lib/bash-strings.awk" "$f" | tr '\036' '\n' ;;
+            */config/prompts/default-rules.md) (source "$REPO_ROOT/scripts/lib/stage-prompt.sh" >/dev/null 2>&1; _sp_strip_comments < "$f") ;;   # the engine strips its <!-- notes -->
             *) cat "$f" ;;
         esac
-    done | sed -E 's/\$\{[^}]*\}//g; s/\$[A-Za-z_][A-Za-z0-9_]*//g; s/\\\([^)]*\)//g' \
+    done | sed -E 's/\$\{[A-Za-z_][A-Za-z0-9_]*:?[-=+]([^}]*)\}/ \1 /g; s/\$\(\(?[^)]*(\)|$)/ /g; s/\$\{[^}]*\}//g; s/\$[A-Za-z_][A-Za-z0-9_]*//g; s/\\\([^)]*\)//g' \
         | grep -vE '^[[:space:]]*#( |$)' | grep -E '[A-Za-z]+ +[A-Za-z]+ +[A-Za-z]+' | grep -vE '==|\|\||&&|\]\]|\$\(' || true
 }
 _BTM="$(_lits "$REPO_ROOT"/plugins/agent/build/plugin.sh "$REPO_ROOT"/plugins/agent/build/lib/*.sh "$REPO_ROOT"/plugins/agent/test-author/plugin.sh "$REPO_ROOT"/plugins/agent/test-author/lib/*.sh)"
@@ -120,19 +121,26 @@ assert_eq "[#2866/DN1] (fixture) both tries composed, every part shown" "yes|yes
 assert_eq "[#2866/DN1] design's writing prompt names no stage, first try or later" "|" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "$_DW1")|$(zb_test_other_stage_words "$REPO_ROOT" "$_DW2")"
 # A claim about when other work happens: a time word and the work, or the work and a time word.
-_order_claims() { grep -oiE "\b(before|after|once|until)\b (any|the|a|your) (code|change|tests?|plan|suite|build)( is| are)? (exists?|made|written|built|run|green)\b|\b(is|are) (written|made|built|run|put back|judged) (after|before|once|later)\b|\b(is|are) put back\b" <<< "$1" | sort -u | tr '\n' ';'; }
-assert_eq "[#2866/DN3] (control) the claims removed are found" "are written after;before any code exists;is put back;" \
+_order_claims() { grep -oiE "\b(before|after|once|until)\b (any|the|a|your) (code|change|tests?|plan|suite|build)( is| are)? (exists?|made|written|built|run|green)\b|\b(is|are) (written|made|built|run|put back|judged) (after|before|once|later)\b|\b(is|are) ([a-z]+ed|[a-z]+en) (after|before|by the time) (the|any|a|your|its)\b|\b(is|are) put back\b" <<< "$1" | sort -u | tr '\n' ';'; }
+assert_eq "[#2866/DN3] (control) the claims removed are found" "are written after the;before any code exists;is put back;" \
     "$(_order_claims "would fail: after the build it is put back. the tests are written after the design, before any code exists")"
+assert_eq "[#2873/NS3] (control) a claim in other words is found too" "is restored before the;" \
+    "$(_order_claims "the version its author wrote is restored before the next build")"
+_rd="$(mktemp -d "$TEST_TEMP_DIR/rd.XXXXXX")"
+printf '%s\n' "x=\$(awk '{" "  print \$1 }' f) || { printf 'the build stage failed to read f\\n' >&2; return 1; }" "y=\"the plan says so\"" "z=(\"design test code\")   # not-model-facing" > "$_rd/f.sh"
+assert_eq "[#2873/NS5] the reader leaves out a line that logs, even one that ends a string begun above it, and a line marked not-model-facing" "the plan says so" \
+    "$(awk -f "$REPO_ROOT/tests/lib/bash-strings.awk" "$_rd/f.sh" | tr '\036' '\n' | grep -v '^$')"
+printf '%s\n' 'r="the records: ${why:-the release stage left none}"' 'm="most often past the time limit the persist stage set — $(_slow "$x")"' > "$_rd/g.sh"
+printf '%s\n' 'cat <<EOF   # not-model-facing' 'the intake stage, a program' 'EOF' 'cat <<EOF >&2' 'the hydrate stage, a log' 'EOF' 'cat <<EOF' 'the release stage, a prompt' 'EOF' > "$_rd/h.sh"
+assert_eq "[#2873/NS5] a heredoc opened on a line marked not-model-facing, or on one that logs, is left out" \
+    "stage, release" "$(zb_test_other_stage_words "$REPO_ROOT" "$(_lits "$_rd/h.sh")")"
+assert_eq "[#2873/NS5] the text in a \${...:-default} is read, and a string holding a \$(...) is read around it" \
+    "stage, persist, release" "$(zb_test_other_stage_words "$REPO_ROOT" "$(_lits "$_rd/g.sh")")"
 assert_eq "[#2866/DN3] design's texts make no claim about when other work happens" "|||" \
     "$(_order_claims "$_DW1")|$(_order_claims "$_DW2")|$(_order_claims "$_DJ$_DO")|$(_order_claims "$_DM")"
 assert_eq "[#2868/TB4] test-author's and build's texts make no claim about when other work happens" "||" \
     "$(_order_claims "$_BW")|$(_order_claims "$_TW")|$(_order_claims "$_BTM")"
 
-# A stage refers to itself only as "this stage", "your stage" or "this lens", or
-# by a value the engine fills in from the template and manifests; it never names
-# another stage, and what other stages read of it (a reason, a summary) names
-# none (ADR-067 §3). One rule for every text in every stage's code and the
-# engine's text every prompt shares or a model is shown back.
 # What counts (ADR-067 §3): a stage refers to itself as "this stage" or "this
 # lens", never by name; a stage's name used as a verb is an action, not a stage.
 assert_eq "[#2870/NS4] a stage referring to itself as this stage or this lens names no stage" "" \
@@ -141,8 +149,27 @@ assert_eq "[#2870/NS4] a stage's name used as a verb is an action, not a stage" 
     "$(zb_test_other_stage_words "$REPO_ROOT" "Something the change must not build; never how to build it; a part a later change builds; nothing is to release.")"
 assert_eq "[#2870/NS4] ...but a stage named, or itself by its name, or another lens, still counts" "stage, lens, build, design, release" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "the build stage; the security lens; the plan design wrote; release found it")"
-_ALL="$(_lits "$REPO_ROOT"/plugins/agent/*/plugin.sh "$REPO_ROOT"/plugins/agent/*/lib/*.sh "$REPO_ROOT"/plugins/agent/review-lens/lenses/*.md \
-    "$REPO_ROOT"/scripts/lib/{stage-prompt,records-seen,stage-previous-work,record-render,record-reply,stage-record-answers}.sh)"
+assert_eq "[#2873/NS4] a file name, a path or an event name is a name, not a stage" "" \
+    "$(zb_test_other_stage_words "$REPO_ROOT" "kept in hydrate-output.json; see config/stages/build.yaml and the stage.cleanup.failed events")"
+# Every text a model is shown comes from the files on one list, which the
+# plain-words lint reads too (ADR-067 §3): a stage never names another stage,
+# nor itself by name, and what other stages read names none. One rule for every
+# file on it.
+_ML="$REPO_ROOT/tests/model-facing-sources.txt"
+_LISTED=(); while read -r _f _; do [[ -n "$_f" && "$_f" != \#* ]] && _LISTED+=("$_f"); done < "$_ML"
+_unlisted=""
+for _f in "$REPO_ROOT"/plugins/agent/*/plugin.sh "$REPO_ROOT"/plugins/agent/*/lib/*.sh "$REPO_ROOT"/plugins/agent/*/lenses/*.md; do
+    [[ " ${_LISTED[*]} " == *" ${_f#"$REPO_ROOT"/} "* ]] || _unlisted+="${_f#"$REPO_ROOT"/} "
+done
+assert_eq "[#2873/ML1] every agent stage's file is on the list of files whose text reaches a model" "" "$_unlisted"
+_missing=""
+for _f in scripts/lib/{stage-prompt,records-seen,stage-previous-work,record-render,record-reply,stage-record-answers,acceptance-judge,record-file,record-decl}.sh \
+    plugins/tool/test/lib/{acceptance-reason,own-checks}.sh plugins/tool/pr-delivery/{plugin.sh,lib/open.sh,lib/merge.sh} \
+    plugins/tool/hydrate/{plugin.sh,lib/issue.sh} plugins/tool/teardown/plugin.sh; do
+    [[ " ${_LISTED[*]} " == *" $_f "* ]] || _missing+="$_f "
+done
+assert_eq "[#2873/ML1] ...and so is every engine and tool file whose text a model reads" "" "$_missing"
+_ALL="$(_lits "${_LISTED[@]/#/$REPO_ROOT/}")"
 assert_eq "[#2870/NS2] (fixture) every stage's texts and the shared ones were read: a multi-line string, a Previous work format, each stage's reasons" "yes" \
     "$([[ "$_ALL" == *"the records file"* && "$_ALL" == *"What this lens looks for:"* && "$_ALL" == *"These rules are the same"* && "$_ALL" == *"own words. If it does not do what the issue asks"* && "$_ALL" == *"Why your last try could not be used"* && "$_ALL" == *"No goal was taken in"* && "$_ALL" == *"the records shown could not be read"* && "$_ALL" == *"ran out of time before it finished"* ]] && echo yes || echo no)"
 assert_eq "[#2870/NS2] no text in any stage's code, or the engine's shared text, names a stage but as this stage" "" \

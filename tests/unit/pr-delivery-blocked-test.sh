@@ -48,11 +48,11 @@ S="$TEST_TEMP_DIR/state"; mkdir -p "$S/artifacts"; printf '{}\n' > "$S/pipeline-
 _summary() { cat "$S/artifacts/pr-delivery-summary.md" 2>/dev/null; }
 
 print_test_section "P1-P3: pr-open refused"
-_fake_pr_open fail "no review signal — fail-closed per ADR-054"
+_fake_pr_open fail "what this stage requires was not shown to pass, so no PR was opened"
 _pr_stage_run_inner "$S/pipeline-state.json" >/dev/null 2>&1; rc=$?
 assert_eq "[P1] the pr stage ends rc 1" "1" "$rc"
 assert_contains "[P2] the summary says no PR was opened" "$(_summary)" "No PR was opened"
-assert_contains "[P2] ...and names the reason" "$(_summary)" "no review signal"
+assert_contains "[P2] ...and names the reason" "$(_summary)" "was not shown to pass"
 if grep -qi 'delivered the change' <<< "$(_summary)"; then
     assert_fail "[P3] the summary never says delivered" "$(_summary)"
 else

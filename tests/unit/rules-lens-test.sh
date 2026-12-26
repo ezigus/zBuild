@@ -57,7 +57,7 @@ done
 # ── RL3 ──────────────────────────────────────────────────────────────────────
 print_test_section "RL3: its job is read for engine words"
 assert_eq "[RL3] lenses/rules.md is a model-facing source" "1" \
-    "$(grep -cx 'plugins/agent/review-lens/lenses/rules.md' "$REPO_ROOT/config/model-facing-sources.txt")"
+    "$(grep -cx 'plugins/agent/review-lens/lenses/rules.md' "$REPO_ROOT/tests/model-facing-sources.txt")"
 
 # ── RL4 / RL5: one lens run on a fixture branch ─────────────────────────────
 export ZBUILD_RUN_ID=rules-lens ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events" ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"

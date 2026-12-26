@@ -10,7 +10,7 @@
 # no maintainer notes (ADR/issue numbers, legacy paths) or repo internals.
 #
 # The lint reads the text a model receives: heredoc bodies in the files listed in
-# config/model-facing-sources.txt, and whole prompt .md files listed there.
+# tests/model-facing-sources.txt, and whole prompt .md files listed there.
 #
 # P1 [change] a heredoc naming an internal check (NEGCTL, REACHABILITY, inert,
 #             tautolog…) fails, naming file:line and the word
@@ -49,8 +49,8 @@ print_test_header "model-facing text speaks plainly (#2269)"
 setup_test_env "lint-plain-prompts"
 
 LINT="$REPO_ROOT/scripts/lib/lint-plain-prompts.sh"
-R="$TEST_TEMP_DIR/repo"; mkdir -p "$R/config" "$R/plugins/x"
-_src() { printf '%s\n' "$@" > "$R/config/model-facing-sources.txt"; }
+R="$TEST_TEMP_DIR/repo"; mkdir -p "$R/tests" "$R/plugins/x"
+_src() { printf '%s\n' "$@" > "$R/tests/model-facing-sources.txt"; }
 _lint() { out="$(bash "$LINT" "$R" 2>&1)"; rc=$?; }
 
 # shellcheck disable=SC2016  # literal fixture text
@@ -82,7 +82,7 @@ assert_eq "[P5] a listed file that does not exist fails" "1" "$rc"
 printf '%s\n' '[[ -n "$inert" ]] && clauses+=("$(_ids "$inert") was put back")' > "$R/plugins/x/e.sh"
 # shellcheck disable=SC2016  # literal fixture text
 printf '%s\n' 'printf "%s\n" "${_TPL_STAGES[@]}"' > "$R/plugins/x/f.sh"
-printf '%s\n' 'plugins/x/e.sh' 'plugins/x/f.sh printf' > "$R/config/model-facing-sources.txt"; _lint
+printf '%s\n' 'plugins/x/e.sh' 'plugins/x/f.sh printf' > "$R/tests/model-facing-sources.txt"; _lint
 assert_eq "[P7] variable names are not prompt text" "0" "$rc"
 
 # shellcheck disable=SC2016,SC1003  # literal fixture text

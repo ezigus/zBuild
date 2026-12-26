@@ -186,13 +186,13 @@ _pr_open_run_inner() {
     # template that requires nothing never opens one. The refusal is this
     # stage's judgement: outcome fail, rc 0.
     if [[ "${ZBUILD_STAGE_REQUIRES_MET:-}" != yes ]]; then
-        error "pr_open: refusing to open PR — the stages it requires were not shown to pass (fail-closed per ADR-054)"
+        error "pr_open: refusing to open PR — the template gives pr no requires:, or what it requires was not shown to pass (fail-closed per ADR-054)"
         stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" \
-            "the stages it requires were not shown to pass (the template's pr: requires:), so no PR was opened" \
-            "No PR was opened. Fail-closed: a run the engine did not say passed what pr requires is not approval."
+            "what this stage requires was not shown to pass, so no PR was opened" \
+            "No PR was opened. Fail-closed: a run the engine did not say passed what this stage requires is not approval."
         emit_event "plugin.result" "verdict=fail" "plugin=pr-delivery" \
             "reason=review_signal_missing"
-        stage_result_write "$output_pr_result_json" fail "no review signal — fail-closed per ADR-054"
+        stage_result_write "$output_pr_result_json" fail "what this stage requires was not shown to pass, so no PR was opened"
         return 0
     fi
 
@@ -290,7 +290,7 @@ _pr_open_run_inner() {
                 error "pr_open: refusing to open PR — no commits between merge-base and '${current_branch}', and origin/${target_branch} has no prior work either (nothing to ship anywhere)"
                 stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "error" \
                     "there are no committed changes to open a PR for" \
-                    "No PR was opened. The build stage produced no commit."
+                    "No PR was opened. The change has no commit."
                 emit_event "plugin.result" "verdict=error" "plugin=pr-delivery" \
                     "reason=no_committed_changes" "branch=${current_branch}"
                 stage_result_write "$output_pr_result_json" broken "no committed changes on branch or origin"

@@ -148,7 +148,7 @@ zb_stage_findings_set() {
 
 # What a check is told of a removed record one of its findings is about: it
 # judges that finding, the engine never closes it (#2775, ADR-068 §6). A
-# heredoc, so the plain-words lint reads it (config/model-facing-sources.txt).
+# heredoc, so the plain-words lint reads it (tests/model-facing-sources.txt).
 # shellcheck disable=SC2034  # read by the checks' prompts
 IFS= read -r -d '' ZB_CHECK_GONE_RULE <<'EOF' || true
 A record shown as removed is to be judged because a finding of yours is about it. The finding stands only if removing the record left the problem in place: then raise it again. Otherwise answer <its id>: holds, and the finding is closed.

@@ -23,7 +23,7 @@ _zb_rec_decl_v() {
     [[ -n "$_zrd" ]] && return 0
     declare -F _inputs_stage_manifest_v >/dev/null 2>&1 \
         || source "${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-index.sh"
-    _inputs_stage_manifest_v _m "$_by" || { _zrd="no stage file declares the stage $_by"; return 1; }
+    _inputs_stage_manifest_v _m "$_by" || { _zrd="no file under config/stages declares $_by"; return 1; }
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         [[ "$_l" =~ ^id_prefix:[[:space:]]*\"?([A-Z]{2})\"? ]] && { _px="${BASH_REMATCH[1]}"; break; }
     done < "$_m"

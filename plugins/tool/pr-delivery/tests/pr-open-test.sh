@@ -63,9 +63,11 @@ git() {
 export -f git
 
 set +e
-_pr_open_run_inner "$REVIEW_JSON" "$STATE_FILE" "$PR_RESULT_JSON" "999"
+_pr_open_run_inner "$REVIEW_JSON" "$STATE_FILE" "$PR_RESULT_JSON" "999" 2> "$TEST_TEMP_DIR/2b.err"
 rc=$?
 set -e
+# The reason names no stage; the log names the setting to look at (ADR-067 §3).
+assert_contains "[#2873/RQ1] the log names the template's requires: setting" "$(cat "$TEST_TEMP_DIR/2b.err")" "requires:"
 
 assert_exit_code "no review signal returns rc=0 (the refusal is the outcome, not an error)" "0" "$rc"
 assert_file_exists "pr-output.json written when no review signal" "$PR_RESULT_JSON"
@@ -74,10 +76,10 @@ if [[ -f "$PR_RESULT_JSON" ]]; then
     pr_status="$(jq -r '.outcome' "$PR_RESULT_JSON" 2>/dev/null || echo "")"
     assert_eq "pr-output.json outcome=fail when no review signal (fail-closed)" "fail" "$pr_status"
     pr_reason="$(jq -r '.reason' "$PR_RESULT_JSON" 2>/dev/null || echo "")"
-    if [[ "$pr_reason" == *"no review signal"* ]]; then
-        assert_pass "pr-output.json reason names the missing review signal"
+    if [[ "$pr_reason" == *requires* && "$pr_reason" == *"no PR was opened"* && "$pr_reason" != *stages* ]]; then
+        assert_pass "pr-output.json reason says what this stage requires did not pass and no PR was opened, naming no stage"
     else
-        assert_fail "pr-output.json reason names the missing review signal" "reason was: $pr_reason"
+        assert_fail "pr-output.json reason says what this stage requires did not pass and no PR was opened, naming no stage" "reason was: $pr_reason"
     fi
 fi
 

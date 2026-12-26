@@ -7,7 +7,7 @@
 # inert", and test-author satisfied the measure with a test that greps the file.
 #
 # This lint reads what a model receives, from the files listed in
-# config/model-facing-sources.txt:
+# tests/model-facing-sources.txt (the no-stage test reads the same list):
 #   - heredoc bodies (prompts);
 #   - `stage_summary_write` calls and their continuation lines (a stage summary
 #     is read by every later stage — ADR-067 §8);
@@ -42,7 +42,7 @@
 set -euo pipefail
 
 ROOT="${1:-$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)}"
-LIST="$ROOT/config/model-facing-sources.txt"
+LIST="$ROOT/tests/model-facing-sources.txt"
 [[ -f "$LIST" ]] || { echo "lint-plain-prompts: no $LIST" >&2; exit 1; }
 
 # One extended regex; matched case-sensitively except where noted in the class.
@@ -92,7 +92,7 @@ while IFS= read -r entry || [[ -n "$entry" ]]; do
     mode="${mode:-}"
     f="$ROOT/$rel"
     if [[ ! -f "$f" ]]; then
-        echo "lint-plain-prompts: config/model-facing-sources.txt lists $rel, which does not exist" >&2
+        echo "lint-plain-prompts: tests/model-facing-sources.txt lists $rel, which does not exist" >&2
         bad=$((bad + 1)); continue
     fi
     files=$((files + 1))

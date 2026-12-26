@@ -93,8 +93,8 @@ assert_contains "[I1] a code requirement: its test failed on the old code and pa
     "needs work (code) — its test failed on the old code and passes now"
 assert_contains "[I1] a no-code requirement: nothing checked it, judge it yourself" "$_p1" \
     "needs work (no code) — nothing checked it mechanically; judge it yourself, and say whether its tests would catch it broken"
-assert_contains "[I1] a done requirement: design claims it, check the claim" "$_p1" \
-    "already done — design says the code already does this; check the claim"
+assert_contains "[I1] a done requirement: the plan claims it, check the claim" "$_p1" \
+    "already done — the plan says the code already does this; check the claim"
 assert_contains "[I1] the requirement's own words reach the judge" "$_p1" "the parser already reads flags"
 assert_contains "[I1] the done requirement's evidence is named" "$_p1" "scripts/x.sh | parse_flags"
 assert_contains "[I1] ...with the file to open" "$_p1" "open the file and read the code around that text"

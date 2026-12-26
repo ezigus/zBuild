@@ -245,15 +245,15 @@ assert_eq "[JR7] the rules' unquoted heredocs hold no other \$, backtick or back
 
 # ── JR8: the plain-prompts lint reads every word of design's section ────────
 # A forbidden word put into the section's heading line is reported.
-_LR="$TEST_TEMP_DIR/lintroot"; mkdir -p "$_LR/config" "$_LR/plugins/agent/design/lib"
-printf 'plugins/agent/design/lib/judged-rules.sh\n' > "$_LR/config/model-facing-sources.txt"
+_LR="$TEST_TEMP_DIR/lintroot"; mkdir -p "$_LR/tests" "$_LR/plugins/agent/design/lib"
+printf 'plugins/agent/design/lib/judged-rules.sh\n' > "$_LR/tests/model-facing-sources.txt"
 sed 's/HOW YOUR PLAN IS JUDGED — a check reads/HOW YOUR PLAN IS JUDGED — NEGCTL reads/' \
     "$REPO_ROOT/plugins/agent/design/lib/judged-rules.sh" > "$_LR/plugins/agent/design/lib/judged-rules.sh"
 assert_eq "[JR8] (fixture) the word is in the heading line" "1" "$(grep -c 'JUDGED — NEGCTL reads' "$_LR/plugins/agent/design/lib/judged-rules.sh")"
 _lrc=0; bash "$REPO_ROOT/scripts/lib/lint-plain-prompts.sh" "$_LR" >/dev/null 2>&1 || _lrc=$?
 assert_eq "[JR8] the lint reports a forbidden word in the section's heading" "1" "$_lrc"
 assert_eq "[JR8] npm run lint's own list has the file" "1" \
-    "$(grep -cx 'plugins/agent/design/lib/judged-rules.sh' "$REPO_ROOT/config/model-facing-sources.txt")"
+    "$(grep -cx 'plugins/agent/design/lib/judged-rules.sh' "$REPO_ROOT/tests/model-facing-sources.txt")"
 
 # ── JR9: every line of design's section is a line the lint reads ────────────
 # Each non-blank line, heading and instruction included, is a whole line of a
