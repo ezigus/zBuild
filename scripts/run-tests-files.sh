@@ -28,8 +28,8 @@ fi
 
 # ADR-078 §3: each file's result lines and exit code, for scripts/test-results.sh.
 # A run started inside a run, in the same working folder, keeps none, whatever its
-# temp folder (a test tier gives each its own): it never clears a folder another
-# run writes to.
+# temp folder (a test tier's is not the run's, and its files share it): it never
+# clears a folder another run writes to.
 # shellcheck source=./lib/test-results-store.sh
 source "$SCRIPT_DIR/lib/test-results-store.sh"
 zb_test_results_store_v _RT_RESULTS
