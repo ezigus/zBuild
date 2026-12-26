@@ -127,7 +127,7 @@ def movesfrom($K; $s): "moves from \($s): " + ([$K.moves[] | select(.from | inde
 def noteerr($n; $what): if ($n | type) != "object" then "\($what) must be an object"
   elif any($n | keys[]; IN("text", "why", "accepted_if", "quote", "fix") | not) then "\($what) keeps only text, why, accepted_if, quote and fix"
   elif any($n | to_entries[] | select(.key != "fix") | .value; type != "string") then "\($what) keeps text only"
-  elif $n | has("fix") and (($n.fix | type) != "string" or kind($n.fix) == null) then "an answer'"'"'s fix is a kind of the rules"
+  elif $n | has("fix") and (($n.fix | type) != "string" or ([$n.fix | splits(" +") | select(. != "")] | length == 0 or any(.[]; kind(.) == null))) then "each word of an answer'"'"'s fix is a kind of the rules"
   else null end;
 # $num: the number a raiser that numbers its own ids gives (#2678): exactly the
 # next one; null takes the next. The next comes from this file only (audit F5):

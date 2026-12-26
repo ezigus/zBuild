@@ -116,6 +116,18 @@ assert_eq "[FR3] a later answer from the same stage takes it back" "test-author"
 _ans not-mine "BUCHNG-1 broke it" "$(jq -cn --arg c "$_c" '{about: $c}')" 2>/dev/null; _rc=$?
 assert_eq "[FR3] (audit D1) a not-mine re-points by kind only: one naming a record instead is refused" "1|test-author" "$_rc|$(_targets "$_f6")"
 
+# ── FR7 (#2858) ──────────────────────────────────────────────────────────────
+# Two stages turn it away to each other's kinds: it waits on no stage, and is a
+# person's (the done rule's list of findings no stage can take) — it never goes
+# round between them. A guard: the router does this already.
+_f9=""; zb_rec_new_v _f9 "$TE" test finding TEIIII "a-test fails, cause unclear" "$(jq -cn --arg t "$_t" '{about: $t, fix: "test"}')"
+zb_rec_answer "$TA" test-author "$(zb_rec_message engine test-author "$_f9" "" "$TE")" "$_f9" not-mine "the code is wrong" '{"fix": "change"}' > /dev/null
+zb_rec_answer "$BU" build "$(zb_rec_message engine build "$_f9" "" "$TE")" "$_f9" not-mine "the test is wrong" '{"fix": "test"}' > /dev/null
+_d9="" _w9="" _n9=""; zb_rec_done_v _d9 _w9 _n9 "" "$MK" "$TA" "$BU" "$TE"
+assert_eq "[#2858/NK3] a finding every stage it reaches turns away waits on no stage" "0" "$(grep -c "^$_f9 " <<< "$_w9")"
+assert_eq "[#2858/NK3] ...and is a person's" "1" "$(grep -c "^$_f9 " <<< "$_n9")"
+assert_eq "[#2858/NK3] ...naming every kind it was pointed at: its own, then those the stages named" "$_f9 test,change" "$(grep "^$_f9 " <<< "$_n9")"
+
 # ── FR4 ──────────────────────────────────────────────────────────────────────
 assert_eq "[FR4] a test record has no targets" "" "$(_targets "$_t")"
 

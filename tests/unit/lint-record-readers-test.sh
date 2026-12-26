@@ -19,8 +19,10 @@
 # RR7 [change] a stand-in names a key whose reader defines its function
 # RR8 [change] (audit D5/F22, A2) a finding's fix naming a kind reads no
 #             record: built (fix: "<kind>"), set (.fields.fix = "<kind>") or
-#             compared (.fields.fix == "<kind>") passes; a record selected
-#             by its kind still fails
+#             compared by its words passes; a record selected by its kind
+#             still fails
+# NK4 (#2858, ADR-068 §4) a fix compared whole (.fix == / != "<word>") fails:
+#             a fix names kinds as words
 # RR9 [change] (audit A2, ADR-077: names from the kinds' definitions) a line
 #             that names the finding kind (read from config/records: the kind
 #             whose about holds an id) fails, saying rec_isfinding; tests aside
@@ -73,7 +75,14 @@ _one "plugins/agent/user/lib/deep/a.sh" 'jq '"'"'select(.kind == "thing")'"'"'';
 _one "scripts/lib/a.sh" 'printf "thing done\n"; kind=x'; assert_eq "[RR4] the word alone, unquoted, passes" "0" "$_rc"
 _one "scripts/lib/a.sh" 'jq '"'"'.fields += {about: $id, fix: "thing"} | .kind = rec_findkind'"'"''; assert_eq "[RR8] a finding's fix built naming the kind passes" "0" "$_rc"
 _one "scripts/lib/a.sh" 'jq '"'"'.fields.fix = "thing" | .kind'"'"''; assert_eq "[RR8] ...or set to it passes" "0" "$_rc"
-_one "scripts/lib/a.sh" 'jq '"'"'select(.fields.fix == "thing") | .kind'"'"''; assert_eq "[RR8] ...or compared with it passes" "0" "$_rc"
+_one "scripts/lib/a.sh" 'jq '"'"'select(any(.fields.fix | splits(" +"); . == "thing")) | .kind'"'"''; assert_eq "[RR8] ...or compared with it, by its words, passes" "0" "$_rc"
+_one "scripts/lib/a.sh" 'jq '"'"'select(.fields.fix == "thing")'"'"''; assert_eq "[#2858/NK4] a fix compared whole, as one word, fails" "1" "$_rc"
+assert_contains "[#2858/NK4] ...saying a fix is compared by its words" "$_o" "scripts/lib/a.sh compares a fix as one word: a fix names kinds as words, so compare each"
+_one "plugins/agent/user/lib/a.sh" 'jq '"'"'if .fix != "thing" then 1 else 2 end'"'"''; assert_eq "[#2858/NK4] ...!= too, in any folder" "1" "$_rc"
+_one "scripts/lib/a.sh" 'jq '"'"'select((.fields.fix // "") == "thing")'"'"''; assert_eq "[#2858/NK4] ...its null-safe spelling too" "1" "$_rc"
+_one "scripts/lib/a.sh" 'jq '"'"'select("thing" == .fields.fix)'"'"''; assert_eq "[#2858/NK4] ...the word first too" "1" "$_rc"
+_one "scripts/lib/a.sh" 'jq '"'"'select(.fields.fix != "")'"'"''; assert_eq "[#2858/NK4] a check that a fix is there compares no word: passes" "0" "$_rc"
+_one "scripts/lib/a.sh" 'jq '"'"'select(.kind and any(.fields.fix // "" | splits(" +") | select(. != ""); . == "thing"))'"'"''; assert_eq "[#2858/NK4] a fix compared by its words, empty words dropped, beside kind: passes" "0" "$_rc"
 _one "scripts/lib/a.sh" 'jq '"'"'select(.kind) | {prefix: "thing"}'"'"''; assert_eq "[RR8] a word ending in fix is no fix: a kind quoted in it still fails" "1" "$_rc"
 _one "scripts/lib/a.sh" 'jq '"'"'.fields += {about: $id, fix: "thing thing"} | .kind = rec_findkind'"'"''; assert_eq "[RR8] a fix naming kinds as words passes" "0" "$_rc"
 _one "scripts/lib/a.sh" 'jq '"'"'.kind as $fix | select($fix == "thing")'"'"''; assert_eq "[RR8] a variable named fix is no fix: a kind read through it fails" "1" "$_rc"

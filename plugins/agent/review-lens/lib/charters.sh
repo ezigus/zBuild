@@ -106,7 +106,7 @@ introduced: <true if this change introduced or worsened it, or did not do what t
 trigger: <what makes it happen on a real run>
 ${_fl}
 quote: <file> | <the exact line that shows it, copied from the file as it is now, or a line the change removed>
-- fix: names the one kind that must change; the record it is about is filled
+- fix: names the kind that must change; the record it is about is filled
   in from the quote.
 - The quote is checked against its file and the change: a finding whose quote is
   not there is asked about again. Copy it exactly, on one line; nothing in your

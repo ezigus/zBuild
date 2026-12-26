@@ -29,7 +29,7 @@ declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../.
 # (the issue's words) and _IA_REPO. Another stage's finding it was shown it
 # answers fixed, wrong or not mine. Each requirement and limit shown is answered holds or is the one
 # record an unmet (a requirement) or broken-limit (a limit) finding is about,
-# never both; that finding names the one kind that must change (a kind of the
+# never both; that finding names the kinds that must change (kinds of the
 # run, which the reader holds it to; change when it names none). An unasked finding is about the
 # quoted file's change record and names the change. A question is about the
 # issue text its words are in. Every finding quotes: <file> | <a line of three

@@ -72,7 +72,7 @@ zb_rec_new_v _fn "$A/test-output.json" test finding TENONE "a design part is wro
     '{"about": "DSSTEP-1", "fix": "design-part"}' > /dev/null
 _TPL_STAGES=(intake test-author build test); unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
 assert_eq "[RO3] an open finding no stage of the run can take, with what it needs" \
-    "0|$_fn needs design-part, which no stage in this run creates" "$(_open)"
+    "0|$_fn needs design-part, and no stage in this run will change it" "$(_open)"
 
 # ── RO6 ──────────────────────────────────────────────────────────────────────
 zb_rec_move "$A/test-output.json" test "$_fn" closed

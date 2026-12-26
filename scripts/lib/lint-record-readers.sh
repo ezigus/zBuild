@@ -56,6 +56,8 @@ done
 # never a variable ($fix) or a function (fix ==) of that name.
 entre='(\.fix[[:space:]]*(==|!=|=)[[:space:]]*\\?"[a-z. -]+\\?")'
 keyre='(^|[{,[:space:]])(fix[[:space:]]*:[[:space:]]*\\?"[a-z. -]+\\?")'
+# A fix compared by its words: any(<fix> | splits(" +"); . == "<kind>").
+wordre='(splits\(" \+"\)[^;]*;[[:space:]]*\.[[:space:]]*(==|!=)[[:space:]]*\\?"[a-z. -]+\\?")'
 # A finding's type: .type compared, or the key type: in an object.
 typre='((\.type[[:space:]]*(==|!=)|(^|[{,[:space:]])type[[:space:]]*:)[[:space:]]*\\?"[a-z-]+\\?")'
 # The finding kind is read with rec_isfinding (ZB_REC_JQ), never by its name:
@@ -78,6 +80,7 @@ if [[ -n "$fk" ]]; then
         line="${h#*:}"; line="${line#*:}"
         while [[ "$line" =~ $entre ]]; do line="${line/"${BASH_REMATCH[1]}"/}"; done
         while [[ "$line" =~ $keyre ]]; do line="${line/"${BASH_REMATCH[2]}"/}"; done
+        while [[ "$line" =~ $wordre ]]; do line="${line/"${BASH_REMATCH[1]}"/}"; done
         while [[ "$line" =~ $typre ]]; do line="${line/"${BASH_REMATCH[1]}"/}"; done
         [[ "$line" =~ \\?\"$fk\\?\" ]] || continue
         fseen[$rel]=1
@@ -137,6 +140,7 @@ while IFS= read -r h; do
     # is taken out; a word that only ends in fix (prefix:) is not one.
     while [[ "$line" =~ $entre ]]; do line="${line/"${BASH_REMATCH[1]}"/}"; done
     while [[ "$line" =~ $keyre ]]; do line="${line/"${BASH_REMATCH[2]}"/}"; done
+    while [[ "$line" =~ $wordre ]]; do line="${line/"${BASH_REMATCH[1]}"/}"; done
     for k in "${!owner[@]}"; do
         [[ "$rel" == "${owner[$k]}/"* ]] && continue
         [[ "$line" =~ \\?\"$k\\?\" ]] || continue
@@ -146,6 +150,20 @@ while IFS= read -r h; do
         bad=$((bad + 1))
     done
 done <<< "$hits"
+
+# A fix names kinds as words (ADR-068 §4): one compared whole, as one word,
+# misses a fix that names two. Compare each word.
+# Either side, and the null-safe (.fix // ""); a check that a fix is there
+# (!= "") compares no word.
+fx='\.fix([[:space:]]*//[[:space:]]*\\?"\\?"[[:space:]]*\))?'; w='\\?"[a-z][a-z. -]*\\?"'
+fixhits="$(grep -rnE --include='*.sh' -e "${fx}[[:space:]]*(==|!=)[[:space:]]*${w}" -e "${w}[[:space:]]*(==|!=)[[:space:]]*\(?[\$a-z_.]*${fx}" "$ROOT/plugins" "$ROOT/scripts" "$ROOT/core" 2>/dev/null)" || true
+while IFS= read -r h; do
+    [[ -n "$h" ]] || continue
+    rel="${h%%:*}"; rel="${rel#"$ROOT"/}"
+    [[ "$rel" == */tests/* || "$rel" == scripts/lib/lint-record-readers.sh ]] && continue
+    printf 'lint-record-readers: %s compares a fix as one word: a fix names kinds as words, so compare each\n' "$rel" >&2
+    bad=$((bad + 1))
+done <<< "$fixhits"
 
 # A function a reader defines (its lib/reader*.sh) is defined nowhere outside
 # its plugin, in any spelling, but as its exact stand-in that loads the reader

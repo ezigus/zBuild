@@ -97,7 +97,7 @@ def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entri
             any(($m.mk[.] // [])[]; . != $a.by))) | .by]) as $rp
           | ([($r | targets($m; $kindof))[] | select(. as $s | $rp | index([$s]) | not)]) as $t
           | (if any($r.statuses[]; .by as $b | (.state as $st | ($rules[$r.kind].repoints // []) | index([$st]) | not) and ($t | index([$b]))) then [$m.px[$r.id[0:2]] // $r.by] else $t end) as $w
-          | {key: .id, value: {done: false, waits: $w, nobody: (if ($t | length) == 0 then ($r | f_kinds) else null end)}}
+          | {key: .id, value: {done: false, waits: $w, nobody: (if ($t | length) == 0 then ($r | pointing($kindof) | .kinds) else null end)}}
         # A record in a state its raiser owes a move from (raiser_owes: a
         # requirement in rejudge) waits on its raiser first (audit D2/D3).
         else ((if ($rules[$r.kind].raiser_owes // []) | index([$r.state]) then [$m.px[$r.id[0:2]] // $r.by] else [] end)

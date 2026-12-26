@@ -389,7 +389,7 @@ _build_handed_tests_v() {
     zb_stage_msg_v _m _fs "" "" "$2" 2>/dev/null || return 0
     _zb_rec_view_run 'def viewtail: (map({key: .id, value: .}) | from_entries) as $ix
         | def recfiles: ((.fields.files // []) + [.fields.file // empty]) | map(strings);
-        def handed: [.answers[] | select(.by == "build" and .current)] | last | (.state == "not-mine" and .fix == "test");
+        def handed: [.answers[] | select(.by == "build" and .current)] | last | (.state == "not-mine" and any(.fix // "" | splits(" +"); . == "test"));
         def named: recfiles + ([.fields.about // empty] | map(strings | $ix[.] // empty | recfiles) | add // []);
         [.[] | select(rec_isfinding and rec_live)] as $live
         | ([$live[] | select(handed) | named] | add // []) - ([$live[] | select(handed | not) | named] | add // [])

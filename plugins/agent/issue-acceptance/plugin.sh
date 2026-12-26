@@ -105,7 +105,7 @@ quote: <file> | <the line that shows it>
   change adds or changes does: its QUOTE is that code. Its block is the same,
   with type: broken-limit and the limit's id on its about: line.
 With no fix: line, the code must change. Otherwise
-fix names the one kind that must change, by what a record of each holds:
+fix names the kind that must change, by what a record of each holds:
 ${_fd}
 
 Then answer the reverse question: each part of the change that no requirement
