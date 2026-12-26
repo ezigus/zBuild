@@ -396,13 +396,17 @@ _stage_block_previous_work() {
                     _sp_put '\nErrors it hit (the last %sB):\n%s\n' "$_ZB_SP_ERRORS_MAX_BYTES" "$body"
                 fi ;;
         esac
-        # An attempt that ended in error produced no output: show the summary
-        # of the last output it did produce, from the attempt that wrote it.
-        if [[ -n "$res" && -n "$summ" ]] && _sp_no_output "$content"; then
+        # An attempt that ended in error produced no output: show the last
+        # output it did produce, from the attempt that wrote it — its summary,
+        # or with none its result's words.
+        if [[ -n "$res" ]] && _sp_no_output "$content"; then
             local good
             good="$(_sp_last_good_attempt "$state_dir" "$s" "${res##*/}" "$req")"
-            if [[ -n "$good" && -s "$good/${summ##*/}" ]]; then
+            if [[ -n "$good" && -n "$summ" && -s "$good/${summ##*/}" ]]; then
                 _sp_put '\nSummary of its last good output, from an earlier attempt:\n%s\n' "$(_sp_read "$good/${summ##*/}" "$_ZB_SP_SUMMARY_MAX_BYTES")"
+            elif [[ -n "$good" && -s "$good/${res##*/}" ]]; then
+                body="$(jq -r '"verdict: \(.outcome // .verdict // "unknown") — \(.reason // "")"' "$good/${res##*/}" 2>/dev/null)"
+                [[ -n "$body" ]] && _sp_put '\nIts last good output, from an earlier attempt (%s)\n' "${body:0:$_ZB_SP_SUMMARY_MAX_BYTES}"
             fi
         fi
         # #2458: the stage's own notes and cut-off list, between marks the

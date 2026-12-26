@@ -152,12 +152,14 @@ _consumer() {   # _consumer <name> <topic>...
 _consumer tt-req tests
 _consumer tt-code change
 _consumer tt-both tests change
-_TPL_STAGES=(tt-test tt-req tt-code tt-both)
+_consumer tt-none ask
+_TPL_STAGES=(tt-test tt-req tt-code tt-both tt-none)
 _pw() { local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
         _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "$TEST_TEMP_DIR" "$ZBUILD_STAGES_ROOT/$1.yaml"; }
-pw_req="$(_pw tt-req)"; pw_code="$(_pw tt-code)"; pw_both="$(_pw tt-both)"
+pw_req="$(_pw tt-req)"; pw_code="$(_pw tt-code)"; pw_both="$(_pw tt-both)"; pw_none="$(_pw tt-none)"
 assert_contains "[C4] a non-primary output reaches a stage that takes its topic" "$pw_req" "An earlier output (verdict: fail)"
 assert_contains "[C4] the primary output reaches a stage that takes its topic" "$pw_code" "An earlier output (verdict: fail)"
+assert_not_contains "[C4] an untaken output never reaches a stage (no paths, #2863: one that takes neither topic sees none)" "$pw_none" "(verdict: fail)"
 assert_eq "[C4] a stage that takes both sees the output once" "1" "$(grep -c '^An earlier output (verdict: fail)$' <<< "$pw_both")"
 
 print_test_section "C5: the shipped stages state their contract"

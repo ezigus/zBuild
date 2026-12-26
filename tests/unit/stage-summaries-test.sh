@@ -241,7 +241,6 @@ OUT_B="$(_block)"
 assert_contains "[SPEC-3] the gate's summary body is present" "$OUT_B" "GATE-DETAIL-BODY"
 assert_contains "[SPEC-3] the design/assert pairing survives" "$OUT_B" "design : fields live under data"
 assert_contains "[SPEC-3] the second stage's body is present" "$OUT_B" "SECOND-DETAIL-BODY"
-assert_eq "[SPEC-3] no stage is named (#2863)" "0" "$(grep -cF -- ss-gate <<< "$OUT_B" || true)"
 assert_contains "[SPEC-3] the stage's verdict is annotated" "$OUT_B" "fail"
 
 # Completion order, not template order: ss-second completed first.

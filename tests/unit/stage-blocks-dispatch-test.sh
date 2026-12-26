@@ -116,6 +116,8 @@ assert_eq "[D1] Previous work was written" "present" "$(_seen previous-work)"
 assert_eq "[D1] Rules were written" "present" "$(_seen rules)"
 assert_contains "[D1] Previous work shows the producer's output" \
     "$(cat "$TEST_TEMP_DIR/previous-work.md" 2>/dev/null)" "An earlier output (verdict: "
+assert_contains "[D1] the run's record counts the one earlier output Previous work carried (#2863)" \
+    "$(grep -F stage.previous_work.written "$EVENTS" 2>/dev/null)" '"stages":"1"'
 assert_contains "[D1] Rules: the per-call budget, the same for every stage" \
     "$(cat "$TEST_TEMP_DIR/rules.md" 2>/dev/null)" "Your budget: each model call has"
 # #2519 (ADR-021): since #2517 a call at its limit writes its notes and gives

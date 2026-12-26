@@ -67,7 +67,9 @@ _build_findings_set() {
     [[ -d "${err%/*}" ]] || err=/dev/null
     local items="${3:-}"
     [[ -z "$items" ]] || _build_findings_about_v items "$art" "$items" || return 1
-    zb_stage_findings_set "$art/build-output.json" build "${_BUILD_PX:-BU}CHCK" "${4:-change-check}" change "$items" "$keep" 2> "$err" || rc=$?
+    local ck="${4:-change-check}" was="${4:-change-check}"
+    [[ "$ck" == change-check ]] && was=build-check
+    zb_stage_findings_set "$art/build-output.json" build "${_BUILD_PX:-BU}CHCK" "$ck" change "$items" "$keep" "$was" 2> "$err" || rc=$?
     (( rc == 0 )) && return 0
     [[ -r "$err" ]] && { IFS= read -r -d '' msg < "$err" || true; }
     declare -F zb_rec_status_line >/dev/null 2>&1 || {

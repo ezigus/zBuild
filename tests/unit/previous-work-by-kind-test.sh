@@ -152,6 +152,19 @@ zb_test_change_record "$_FA/artifacts" core/guard.sh > /dev/null
 assert_eq "[#2863/PW9] build's check names what it checks, never a stage" "" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "$(jq -r '[.records[] | .fields.check // empty] | join(" ")' "$_FA/artifacts/build-output.json" 2>/dev/null)")"
 assert_eq "[#2863/PW9] (fixture) build's check raised its finding" "1" "$(jq '[.records[] | select(.fields.check != null)] | length' "$_FA/artifacts/build-output.json" 2>/dev/null)"
+# A check renamed owns what it raised under its old name: a rerun's records,
+# written before, are closed by it once it no longer finds them.
+_FO="$TEST_TEMP_DIR/bu9old"; mkdir -p "$_FO/artifacts" "$_FO/runtime"
+zb_test_change_record "$_FO/artifacts" core/guard.sh > /dev/null
+zb_stage_findings_set "$_FO/artifacts/build-output.json" build BUCHCK build-check change "BUWORK-1"$'\x1f'"an old finding" > /dev/null 2>&1
+( source "$REPO_ROOT/plugins/agent/build/lib/records.sh"; _build_findings_set "$_FO/artifacts" all "" ) > /dev/null 2>&1
+assert_eq "[#2863/PW9] a finding filed under build's old check name is closed by its renamed check" "closed" \
+    "$(jq -r '[.records[] | select(.fields.check == "build-check")][0].state // "none"' "$_FO/artifacts/build-output.json" 2>/dev/null)"
+_DO="$TEST_TEMP_DIR/ds9old.json"; _test_records_write "$_DO" design 'DSPART: open — the plan' 'kind: design-part' > /dev/null 2>&1
+zb_stage_findings_set "$_DO" design DSCHCK design-check design-part "DSPART-1"$'\x1f'"an old finding" > /dev/null 2>&1
+( source "$REPO_ROOT/plugins/agent/design/lib/records.sh"; _design_findings_set "$_DO" design-part-check "" ) > /dev/null 2>&1
+assert_eq "[#2863/PW9] a finding filed under design's old check name is closed by its renamed check" "closed" \
+    "$(jq -r '[.records[] | select(.fields.check == "design-check")][0].state // "none"' "$_DO" 2>/dev/null)"
 # The test tool's finding when the project's own build command fails: its
 # check and its words reach a model, and name no stage.
 _bf9="$( source "$REPO_ROOT/plugins/tool/test/lib/results.sh" 2>/dev/null; declare -A ZB_RT=([build]="make all"); _test_build_findings "error: x.c:1" 2 )"

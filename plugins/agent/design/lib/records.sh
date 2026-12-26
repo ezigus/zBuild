@@ -140,7 +140,7 @@ _design_hold() {
 
 # _design_findings_set <records> <check> <findings> — a check's findings this
 # try, as every stage keeps them (zb_stage_findings_set): kind design-part.
-_design_findings_set() { zb_stage_findings_set "$1" design "${_DCK_ID_PREFIX:-DS}CHCK" "$2" design-part "${3:-}"; }
+_design_findings_set() { zb_stage_findings_set "$1" design "${_DCK_ID_PREFIX:-DS}CHCK" "$2" design-part "${3:-}" "" design-check; }
 
 # _design_open_findings_v <var> <records> — design's open findings of its own
 # checks (not its questions, nor a requirement no test could observe: the

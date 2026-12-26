@@ -159,6 +159,9 @@ printf '{"stage_statuses":{"oc":"failed"},"stage_verdicts":{}}\n' > "$W/pipeline
 _pw="$( _TPL_STAGES=(oc); _stage_block_previous_work later "$W" "$TEST_TEMP_DIR/plugins" \
         "$(_inputs_resolve_stage later "$TEST_TEMP_DIR/plugins" "$W")" "$W" 2>/dev/null )"
 assert_contains "[O9] the stage's outcome is shown" "$_pw" "(verdict: timed_out)"
+assert_eq "[O9] an output of a stage that makes no kind is under other earlier work (#2863)" "yes" \
+    "$([[ "$_pw" == *$'### Other earlier work\n\nAn earlier output (verdict: timed_out)'* ]] && echo yes || echo no)"
+assert_contains "[O9] a timed-out attempt shows the last good output (its words; no path, #2863)" "$_pw" "the good one"
 
 print_test_section "O11: a try run again sees its own latest outcome"
 # shellcheck source=../../core/pipeline/state_helpers.sh
