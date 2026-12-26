@@ -105,7 +105,8 @@ def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entri
         | {key: .id, value: {done: (($w | length) == 0 and ($named[.id] | not)), waits: $w, nobody: null}} end] | from_entries;
 # The one router (audit B: F1, D1, F2, F31): what the stage writing as $by (its
 # manifest id $self) is shown, over the view, each {r, how, g} (g: the group,
-# the record'"'"'s stage and kind, in the view'"'"'s order). how: "full", its own
+# the record'"'"'s kind, in the view'"'"'s order: every stage'"'"'s records of a kind
+# together, ADR-067 §2). how: "full", its own
 # open records, the findings meant for it (targets) and the records of the
 # kinds it sees ($sv) it has not stated its status on since their latest
 # change; "index", those it has; "done", "gone", "wrong" and "fixed", its own
@@ -125,11 +126,11 @@ def stagesel($by; $self; $sv; $m; $dm): . as $v | ($v | map({key: .id, value: .k
          elif ($sv | index([$r.kind])) then (if ($op | not) or ($dm[$r.id].done // false) then null
              elif any($r.statuses[]; .by == $by) then "index" else "full" end)
          else null end) as $how
-      | select($how != null) | {r: $r, how: $how, g: "\($r.by)|\($r.kind)"}] as $items
+      | select($how != null) | {r: $r, how: $how, g: $r.kind}] as $items
   | [($items | map(.g) | onceeach)[] as $g | [$items[] | select(.g == $g)] as $gi
-      | ($gi[0].r.by == $by) as $mine
-      | ([$gi[] | select(.how == "full")] | (map(select(any(.r.statuses[]; .by == $by) | not)) + map(select(any(.r.statuses[]; .by == $by))))
-         | to_entries[] | .value + (if .key >= 25 and ($mine | not) then {how: "more"} else {} end)),
+      | ($gi[] | select(.how == "full" and .r.by == $by)),
+        ([$gi[] | select(.how == "full" and .r.by != $by)] | (map(select(any(.r.statuses[]; .by == $by) | not)) + map(select(any(.r.statuses[]; .by == $by))))
+         | to_entries[] | .value + (if .key >= 25 then {how: "more"} else {} end)),
         ([$gi[] | select(.how == "index")] | to_entries[] | .value + (if .key >= 40 then {how: "ixmore"} else {} end)),
         ($gi[] | select(.how | IN("done", "gone", "wrong", "fixed")))];
 def selowes($by): [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding)) | select(any(.r.statuses[]; .by == $by) | not) | .r.id];

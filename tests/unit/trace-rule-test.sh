@@ -135,7 +135,7 @@ _t2_steps $'\n\nDSEMIT: proposed — emit outcome and reason\ntype: step\nareas:
 A10="$(mktemp -d "$TEST_TEMP_DIR/t10.XXXXXX")"; cp "$TEST_TEMP_DIR/t2-art/test-output.json" "$A10/"
 # Build's finding that $F traces to no step, and its finding handing it to design.
 _u10="" _h10=""
-zb_rec_new_v _u10 "$A10/build-output.json" build finding BUTRCE "$F traces to no design step — take it out" '{"type": "own-check", "check": "build-check", "about": "DSEMIT-1", "fix": "change"}' >/dev/null
+zb_rec_new_v _u10 "$A10/build-output.json" build finding BUTRCE "$F traces to no design step — take it out" '{"type": "own-check", "check": "change-check", "about": "DSEMIT-1", "fix": "change"}' >/dev/null
 zb_rec_new_v _h10 "$A10/build-output.json" build finding BUHAND "design must add a step whose areas hold $F" \
     "$(jq -nc --arg a "$_u10" '{type: "handed", about: $a, fix: "design-part"}')" >/dev/null
 _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=()

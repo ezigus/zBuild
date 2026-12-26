@@ -54,7 +54,7 @@ type: handed
 about: DSSTEP-1
 fix: design-part"
 _mf="$(zb_rec_apply "$BU" build "$_ops")"
-zb_rec_new_v _cf "$BU" build finding BUSTEP "the change traces to no design step" '{"type": "own-check", "check": "build-check", "about": "BUCHG-1", "fix": "change"}'
+zb_rec_new_v _cf "$BU" build finding BUSTEP "the change traces to no design step" '{"type": "own-check", "check": "change-check", "about": "BUCHG-1", "fix": "change"}'
 _msg="$(zb_rec_message engine build "$_mf $_cf" "" "$BU")"
 
 # ── OF1 ──────────────────────────────────────────────────────────────────────
@@ -83,14 +83,14 @@ zb_rec_reply_ops_v _ops _probs "$BU" "$_msg" "$C" "$_cf: closed — the check pa
 assert_eq "[OF3] ...the check closes it" "0|closed" "$_rc|$(jq -r '.[0].to' <<< "$_ops")"
 
 # ── OF4 ──────────────────────────────────────────────────────────────────────
-assert_eq "[OF4] (and fixture) a writing call's new finding names the stage; the check's names the check" "BUFIND-1|build|build-check" \
+assert_eq "[OF4] (and fixture) a writing call's new finding names the stage; the check's names the check" "BUFIND-1|build|change-check" \
     "$_mf|$(jq -r --arg i "$_mf" '.records[] | select(.id == $i) | .fields.raised' "$BU")|$(jq -r --arg i "$_cf" '.records[] | select(.id == $i) | .fields.raised // ""' "$BU")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_msg" "$C" "BUNEWF: open — the trap is missing
 kind: finding
 about: DSSTEP-1
 fix: change
-check: build-check"; _rc=$?
-assert_eq "[OF4] ...a check call's new finding names its check" "0|build-check" "$_rc|$(jq -r '.[0].fields.raised // ""' <<< "$_ops")"
+check: change-check"; _rc=$?
+assert_eq "[OF4] ...a check call's new finding names its check" "0|change-check" "$_rc|$(jq -r '.[0].fields.raised // ""' <<< "$_ops")"
 for _st in "$W" "$C"; do
     zb_rec_reply_ops_v _ops _probs "$BU" "$_msg" "$_st" "BUNEWF: open — the trap is missing
 kind: finding

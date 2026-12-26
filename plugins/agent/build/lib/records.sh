@@ -55,7 +55,7 @@ _build_findings_about_v() {
 
 # _build_findings_set <artifact_dir> <all|add> <findings> [check] — a check's
 # findings this try (<findings>: one a line, "<about><US><text>"; [check]:
-# build-check, or secret) in build-output.json. `add`: none is closed (the
+# change-check, or secret) in build-output.json. `add`: none is closed (the
 # checks did not run to the end). A write that fails sets _BUILD_REC_FAIL to
 # what the status line says (zb_rec_status_line, in the library's words), rc 1.
 _build_findings_set() {
@@ -67,7 +67,7 @@ _build_findings_set() {
     [[ -d "${err%/*}" ]] || err=/dev/null
     local items="${3:-}"
     [[ -z "$items" ]] || _build_findings_about_v items "$art" "$items" || return 1
-    zb_stage_findings_set "$art/build-output.json" build "${_BUILD_PX:-BU}CHCK" "${4:-build-check}" change "$items" "$keep" 2> "$err" || rc=$?
+    zb_stage_findings_set "$art/build-output.json" build "${_BUILD_PX:-BU}CHCK" "${4:-change-check}" change "$items" "$keep" 2> "$err" || rc=$?
     (( rc == 0 )) && return 0
     [[ -r "$err" ]] && { IFS= read -r -d '' msg < "$err" || true; }
     declare -F zb_rec_status_line >/dev/null 2>&1 || {

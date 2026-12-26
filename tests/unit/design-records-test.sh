@@ -36,7 +36,7 @@
 #              record and the old one stays as it was (D-3, decided with the user 2026-12-15: a closed finding is never reopened)
 # DR4 [change] design's script check reads the records: what it finds (a
 #              requirement no SPEC covers) is an open finding of design's
-#              (check: design-check), and the try is unusable; the next try is
+#              (check: design-part-check), and the try is unusable; the next try is
 #              shown its design and that finding, changes a SPEC's fields
 #              (edits), and the finding is closed
 # DR5 [change] the validator states holds on each requirement it covers and
@@ -123,8 +123,8 @@ assert_eq "[DR1] a SPEC: its tag, the requirements it covers, its parts in order
 assert_eq "[DR1] a step, the wiring, the title and a decision, each a record of its type" "DSSTEP-1 step scripts/zbuild DSFLAG-1|DSWIRE-1 wiring|DSTITL-1 title|DSDECI-1 decision" \
     "$(_rec '[.records[] | select(.kind == "design-part" and .fields.type != "spec") | "\(.id) \(.fields.type)\(if .fields.type == "step" then " \(.fields.areas | join(",")) \(.fields.serves | join(","))" else "" end)"] | join("|")')"
 assert_eq "[DR1] no design.md and no design-steps.json" "no|no" "$([[ -e "$ART/design.md" ]] && echo yes || echo no)|$([[ -e "$ART/design-steps.json" ]] && echo yes || echo no)"
-assert_eq "[DR4] a requirement no SPEC covers: an open finding of design's script check; the try unusable" "unusable|open|design-check" \
-    "$_o|$(_rec '[.records[] | select(.kind == "finding" and .fields.check == "design-check")][0] | "\(.state)|\(.fields.check)"')"
+assert_eq "[DR4] a requirement no SPEC covers: an open finding of design's script check; the try unusable" "unusable|open|design-part-check" \
+    "$_o|$(_rec '[.records[] | select(.kind == "finding" and .fields.check == "design-part-check")][0] | "\(.state)|\(.fields.check)"')"
 assert_contains "[DR4] ...naming the requirement" "$(_rec '[.records[] | select(.kind == "finding")][0].text')" "requirement RQPRNT-1 from the issue is not covered by any SPEC"
 
 export ZBUILD_STAGE_TRY=2
@@ -136,7 +136,7 @@ assert_contains "[DR4] the next try is shown its design, in the record form" "$_
 assert_contains "[DR4] ...and the finding of its check" "$_p1" "requirement RQPRNT-1 from the issue is not covered by any SPEC"
 assert_eq "[DR4] a SPEC's fields changed by its reply (design edits its own); the finding closed; the design passes" \
     'pass|["When: the CLI is run with --flag 7","Then: the value 7 is kept"]|closed' \
-    "$_o|$(_rec '.records[] | select(.id == "DSFLAG-1") | .fields.parts | tojson')|$(_rec '[.records[] | select(.kind == "finding" and .fields.check == "design-check")][0].state')"
+    "$_o|$(_rec '.records[] | select(.id == "DSFLAG-1") | .fields.parts | tojson')|$(_rec '[.records[] | select(.kind == "finding" and .fields.check == "design-part-check")][0].state')"
 assert_eq "[DR5] the validator's holds on each requirement, kept in design's records" "RQFLAG-1 RQPRNT-1" "$(_rec '[.answers[] | select(.state == "holds" and (.id | startswith("RQ"))) | .id] | unique | join(" ")')"
 assert_eq "[DR5] ...and on each part it finds right, its status on design's own record (audit A2: no notes)" "DSDECI-1 DSFLAG-1 DSPRNT-1 DSSTEP-1" \
     "$(_rec '[.answers[] | select(.state == "holds" and .by == "design" and (.id | startswith("DS"))) | .id] | unique | join(" ")')"

@@ -72,7 +72,7 @@ BU="$TEST_TEMP_DIR/build-output.json"
 _c="" _f=""
 zb_rec_new_v _c "$BU" build change BUSTEP "adds the flag" '{"step":"DSSTEP-1"}'
 zb_rec_new_v _f "$BU" build flag BUCHCK "the flag is never read" \
-    '{"type":"own-check","check":"build-check","quote":"src/flag.sh | read_flag() {","about":"'"$_c"'","fix":"change"}'
+    '{"type":"own-check","check":"change-check","quote":"src/flag.sh | read_flag() {","about":"'"$_c"'","fix":"change"}'
 assert_eq "[setup] a finding of the renamed kind is made, raised" "BUCHCK-1|flag|raised" \
     "$_f|$(jq -r '.records[1] | "\(.kind)|\(.state)"' "$BU")"
 
@@ -92,20 +92,20 @@ assert_eq "[K1] a void one is never the same claim" "null" "$(_j '$r | f_same($h
 B2="$TEST_TEMP_DIR/b2-output.json"; _c2=""
 zb_rec_new_v _c2 "$B2" build change BUSTEP "adds the flag" '{"step":"DSSTEP-1"}'
 _items="$_c2"$'\037'"src/x.sh | x=1"
-zb_stage_findings_set "$B2" build BUSCRP build-check change "$_items"
+zb_stage_findings_set "$B2" build BUSCRP change-check change "$_items"
 assert_eq "[K2] a check's finding is made of the finding kind, raised" "flag|raised" \
-    "$(jq -r '[.records[] | select(.fields.check == "build-check")][0] | "\(.kind)|\(.state)"' "$B2")"
-zb_stage_findings_set "$B2" build BUSCRP build-check change ""
-assert_eq "[K2] not found again: shut" "shut" "$(jq -r '[.records[] | select(.fields.check == "build-check")][0].state' "$B2")"
-zb_stage_findings_set "$B2" build BUSCRP build-check change "$_items"
+    "$(jq -r '[.records[] | select(.fields.check == "change-check")][0] | "\(.kind)|\(.state)"' "$B2")"
+zb_stage_findings_set "$B2" build BUSCRP change-check change ""
+assert_eq "[K2] not found again: shut" "shut" "$(jq -r '[.records[] | select(.fields.check == "change-check")][0].state' "$B2")"
+zb_stage_findings_set "$B2" build BUSCRP change-check change "$_items"
 assert_eq "[K2] found again: a new finding, raised; the shut one as it was" "2|shut|raised" \
-    "$(jq -r '[.records[] | select(.fields.check == "build-check")] | "\(length)|\(.[0].state)|\(.[1].state)"' "$B2")"
+    "$(jq -r '[.records[] | select(.fields.check == "change-check")] | "\(length)|\(.[0].state)|\(.[1].state)"' "$B2")"
 
 # ── K3 ───────────────────────────────────────────────────────────────────────
 zb_rec_move "$B2" build BUSCRP-2 standing
 zb_stage_validator_close "$B2" build "build-" '[]'
 assert_eq "[K3] a standing finding the take did not raise again is shut" "shut" \
-    "$(jq -r '[.records[] | select(.fields.check == "build-check")][1].state' "$B2")"
+    "$(jq -r '[.records[] | select(.fields.check == "change-check")][1].state' "$B2")"
 
 # ── K4 ───────────────────────────────────────────────────────────────────────
 A4="$TEST_TEMP_DIR/a4"; mkdir -p "$A4"; _g=""

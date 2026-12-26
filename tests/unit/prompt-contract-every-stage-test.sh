@@ -203,7 +203,7 @@ _c_test_author_check() { ( ad="$(_fixture test-author-check)"; R="${ad%/state/ar
     _ta_check "$ad/design-output.json" "$R" T2 "$ad" ) >/dev/null 2>&1; }
 
 # Build's step check: one call over build's change records.
-_c_build_check() { ( ad="$(_fixture build-check)"; R="${ad%/state/artifacts}"
+_c_build_check() { ( ad="$(_fixture change-check)"; R="${ad%/state/artifacts}"
     export ZBUILD_REPO_ROOT="$R" ZBUILD_RUN_START_COMMIT="$(git -C "$R" rev-parse HEAD)"
     zb_test_design "$ad" $'DSRSLT: proposed — the stage writes its result on every exit\ntype: spec\ntag: code\nrequirements: RQRSLT-1\nparts: When: it runs\nparts: Then: its result is written\n\nDSSTEP: proposed — write the result in foo.sh\ntype: step\nareas: foo.sh\nserves: DSRSLT-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
     git -C "$R" checkout -q -b work >/dev/null 2>&1; printf 'write_result\n' > "$R/foo.sh"; git -C "$R" add -A >/dev/null 2>&1; git -C "$R" commit -qm step >/dev/null 2>&1
@@ -212,7 +212,7 @@ _c_build_check() { ( ad="$(_fixture build-check)"; R="${ad%/state/artifacts}"
     _build_steps_load "$ad/design-output.json"
     printf 'BUSTEP: done — writes it\nstep: DSSTEP-1\nquote: foo.sh | write_result\n' > "$ad/r.txt"; printf 'p\n' > "$ad/p.txt"
     _BUILD_REPLY_FILE="$ad/r.txt" _build_take "$R" "$ad" "$ad/p.txt" T2
-    route_to_model() { printf '%s' "$2" > "$RAW/build-check.txt"; return 1; }
+    route_to_model() { printf '%s' "$2" > "$RAW/change-check.txt"; return 1; }
     _build_steps_check "$R" "$ad" T2 ) >/dev/null 2>&1; }
 
 # ─── E3: every model-calling stage has a composer ───────────────────────────
@@ -267,7 +267,7 @@ _check "intake (repository check)" "$RAW/intake-repo.txt"
 _c_test_author_check
 _check "test-author (check)" "$RAW/test-author-check.txt"
 _c_build_check
-_check "build (step check)" "$RAW/build-check.txt"
+_check "build (step check)" "$RAW/change-check.txt"
 _c_design_coverage
 _check "design (coverage call)" "$RAW/design-coverage.txt"
 
@@ -292,7 +292,7 @@ for _pid in $_pinned; do
 done
 assert_eq "[E5] the persona perspectives were read (fixture live)" "1" "$([[ ${#_persp[@]} -ge 4 ]] && echo 1 || echo 0)"
 _framed=""
-for _s in "${STAGES[@]}" test-author-check build-check design-coverage; do
+for _s in "${STAGES[@]}" test-author-check change-check design-coverage; do
     [[ -s "$RAW/$_s.txt" ]] || continue
     for _pp in "${_persp[@]}"; do
         grep -qF -- "$_pp" "$RAW/$_s.txt" && { _framed+="$_s "; break; }
@@ -304,7 +304,7 @@ assert_eq "[E5] no plugin frames a persona itself" "" "$_callers"
 
 # ─── E6: What you own opens with the job ─────────────────────────────────────
 _bad=""
-for _s in "${STAGES[@]}" test-author-check build-check design-coverage; do
+for _s in "${STAGES[@]}" test-author-check change-check design-coverage; do
     f="$RAW/$_s.txt"; [[ -s "$f" ]] || continue
     _first="$(awk '/^## What you own/{p=1;next} p && NF {print; exit}' "$f")"
     if [[ "$_first" =~ ^# || "$_first" == *"OUTPUT CONTRACT"* || "$_first" =~ ^You\ are\ (an?|the)\  \
@@ -354,7 +354,7 @@ source "$REPO_ROOT/scripts/lib/record-reply.sh"
 _form=""; zb_record_form_v _form 2>/dev/null || true
 assert_contains "[E7] the shared wording says a quote: line holds only the quote" "$_form" "A quote: line holds only the quote, copied as it is"
 _bad7=""
-for _s in intake intake-check design build test-author intake-repo test-author-check build-check design-coverage issue-acceptance review-lens; do
+for _s in intake intake-check design build test-author intake-repo test-author-check change-check design-coverage issue-acceptance review-lens; do
     _t7="$(tr '\n' ' ' < "$RAW/$_s.txt" 2>/dev/null | tr -s ' ')"
     [[ -n "$_form" && "$_t7" == *"$(tr '\n' ' ' <<< "$_form" | tr -s ' ' | sed 's/ $//')"* ]] || _bad7+="$_s "
 done

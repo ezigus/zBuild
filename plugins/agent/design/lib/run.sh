@@ -129,7 +129,7 @@ $_data
     for _i in "${!_DESIGN_VIOLATIONS[@]}"; do
         _items+="${_DESIGN_VIOLATION_ABOUT[_i]:-$_rqs}"$'\x1f'"$(_dck_plain "${_DESIGN_VIOLATIONS[_i]}")"$'\n'
     done
-    if ! _design_findings_set "$rec" design-check "$_items"; then
+    if ! _design_findings_set "$rec" design-part-check "$_items"; then
         _design_write_outcome "$artifact_dir" broken "design could not write its records"
         return 1
     fi

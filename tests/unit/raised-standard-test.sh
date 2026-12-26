@@ -40,13 +40,13 @@ _ops="" _probs=""
 # ── RS1 ──────────────────────────────────────────────────────────────────────
 _h="" _c=""
 zb_rec_new_v _h "$BU" build finding BUFIND "the step needs a flag design never named" '{"type": "handed", "about": "DSSTEP-1", "fix": "design-part"}' > /dev/null
-zb_rec_new_v _c "$BU" build finding BUSTEP "the change traces to no design step" '{"type": "own-check", "check": "build-check", "about": "BUCHG-1", "fix": "change"}' > /dev/null
+zb_rec_new_v _c "$BU" build finding BUSTEP "the change traces to no design step" '{"type": "own-check", "check": "change-check", "about": "BUCHG-1", "fix": "change"}' > /dev/null
 DS="$T/design-output.json" _q=""
 zb_rec_new_v _q "$DS" design finding DSASKQ "the issue reads two ways" '{"type": "question", "about": "HYTEXT-1", "fix": "design-part", "quote": "the issue | one path"}' > /dev/null
 LC="$T/lens-correctness-output.json" _n=""
 zb_rec_new_v _n "$LC" lens-correctness finding LCNOTE "the loop was slow before" '{"type": "note", "severity": "low", "introduced": false, "about": "BUCHG-1", "fix": "change", "reason": "already there"}' > /dev/null
 assert_eq "[RS1] code's findings name their raiser: the stage, the check it names, the check for a question or a note" \
-    "build|build-check|check|check" "$(_raised "$_h" "$BU")|$(_raised "$_c" "$BU")|$(_raised "$_q" "$DS")|$(_raised "$_n" "$LC")"
+    "build|change-check|check|check" "$(_raised "$_h" "$BU")|$(_raised "$_c" "$BU")|$(_raised "$_q" "$DS")|$(_raised "$_n" "$LC")"
 
 # ── RS2 ──────────────────────────────────────────────────────────────────────
 _m="$(zb_rec_message engine build "" "" "$BU")"

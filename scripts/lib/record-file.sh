@@ -137,7 +137,7 @@ def noteerr($n; $what): if ($n | type) != "object" then "\($what) must be an obj
 # missing required field, a field its type does not list: {id, msg}, or null.
 def declerr($d):
   first(.records[] as $r
-    | (if $r.id[0:2] != $d.prefix then "\($r.id): \($by)'"'"'s ids start with \($d.prefix)"
+    | (if $r.id[0:2] != $d.prefix then "\($r.id): ids here start with \($d.prefix)"
        elif ($d.creates | index($r.kind)) == null then "\($by) does not create \($r.kind) records: its manifest creates \($d.creates | join(", "))"
        else ($d.types[$r.kind] // {}) as $T | ($r.fields.type // null) as $t
          | if $t == null then null
@@ -209,16 +209,14 @@ def field($id; $f; $v):
 # An answer to a record, kept here: it never changes the record. It starts
 # with its stage, so no answer reads as a record ({"id":…,"kind":…}), and names
 # the record it answered ($of, birth above) besides its id. A stage answers its
-# own record too (audit A2): the status its check states, or its answer to a
-# finding its check raised; never one it raised itself (rec_handed),
-# which it closes (ADR-077 §5), nor one of its prefix its file no longer holds.
+# own record too (audit A2): the status its check states, or its answer to
+# any finding of its own (ADR-077 §5: one rule), never one of its prefix its
+# file no longer holds.
 def answer($id; $k; $w; $seen; $of; $af; $text; $note):
   kind($k) as $K | at($id) as $i
   | if idok($id) | not then {error: "\($id | tojson) is not an id"}
-    elif $i != null and (kind(.records[$i].kind).fields.about.holds // null) == "id" and (.records[$i] | rec_handed($by))
-      then {error: "\($id) is \($by)'"'"'s own finding: \($by) closes it, never answers it"}
     elif $i == null and $id[0:2] == fprefix
-      then {error: "\($id) is \($by)'"'"'s own record and its file no longer holds it"}
+      then {error: "\($id) is a record of this file, and the file no longer holds it"}
     elif $K == null then {error: "no kind \($k)"}
     elif ($seen // "") == "" then {error: "an answer names the state it saw"}
     elif ($K.states | index($seen)) == null then {error: "a \($k) has no state \($seen)"}

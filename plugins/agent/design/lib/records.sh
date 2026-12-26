@@ -10,7 +10,7 @@
 # records or its kind. Its validator states holds on each requirement it covers,
 # notes each part it finds right, and raises a finding about what is not; it
 # alone closes design's findings it raised. Design's script check (checks.sh)
-# keeps its findings beside them (check: design-check), closed when it no
+# keeps its findings beside them (check: design-part-check), closed when it no
 # longer finds them.
 #
 # Sourced library: no set -euo pipefail.

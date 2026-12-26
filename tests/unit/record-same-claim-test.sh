@@ -40,13 +40,13 @@ _c="" _o="" _x=""
 zb_rec_new_v _c "$BU" build change BUSTEP "adds the flag" '{"step":"DSSTEP-1"}'
 zb_rec_new_v _x "$BU" build change BUSTEP "reads the flag" '{"step":"DSSTEP-2"}'
 zb_rec_new_v _o "$BU" build finding BUCHCK "the flag is never read" \
-    '{"type":"own-check","check":"build-check","quote":"src/flag.sh | read_flag() {","about":"'"$_c"'","fix":"change"}'
+    '{"type":"own-check","check":"change-check","quote":"src/flag.sh | read_flag() {","about":"'"$_c"'","fix":"change"}'
 assert_eq "[setup] build's finding is made, with its quote" "BUCHCK-1" "$_o"
 
 # _same <new op JSON> — the id of the record of build's file the op makes the same claim as
 _same() { jq "${ZB_REC_RULES_ARGS[@]}" -r --argjson o "$1" "$ZB_REC_JQ"'. as $d | $o | f_same($d.records) | .id // "none"' "$BU"; }
 _op() {   # <type> <fix> <about> <quote> [text]
-    printf '{"op":"new","kind":"finding","text":"%s","fields":{"type":"%s","check":"build-check","quote":"%s","fix":"%s","about":"%s"}}' \
+    printf '{"op":"new","kind":"finding","text":"%s","fields":{"type":"%s","check":"change-check","quote":"%s","fix":"%s","about":"%s"}}' \
         "${5:-other words}" "$1" "$4" "$2" "$3"
 }
 
@@ -76,7 +76,7 @@ assert_eq "[C3] an overturned one is not: raised again, it is a new record" "non
 # ── C4 ───────────────────────────────────────────────────────────────────────
 print_test_section "C4: a check's findings this try"
 B4="$TEST_TEMP_DIR/b4.json"
-_set() { zb_stage_findings_set "$B4" build BUCHCK build-check change "$1"; }
+_set() { zb_stage_findings_set "$B4" build BUCHCK change-check change "$1"; }
 _f4() { jq -r "$1" "$B4"; }
 _set "$_c"$'\x1f'"the flag is never read"
 _id4="$(_f4 '.records[] | select(.kind == "finding") | .id')"
@@ -94,7 +94,7 @@ assert_eq "[C4] raised after it was overturned: written, a new record; the overt
     "$_rc4|$(_f4 '[.records[] | select(.kind == "finding")] | length')|$(_f4 '.records[] | select(.id == "'"$_id4"'") | .state')|$(_f4 '[.records[] | select(.kind == "finding" and .state == "open")][0].state')"
 
 B5="$TEST_TEMP_DIR/b5.json"
-_set5() { zb_stage_findings_set "$B5" build BUCHCK build-check change "$1"; }
+_set5() { zb_stage_findings_set "$B5" build BUCHCK change-check change "$1"; }
 _ab5() { jq -r '[.records[] | select(.kind == "finding" and .state == "open") | "\(.id)=\(.fields.about)"] | sort | join(" ")' "$B5"; }
 _set5 "$_c $_x"$'\x1f'"the flag is never read"
 _two="$(_ab5)"

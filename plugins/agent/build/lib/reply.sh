@@ -101,7 +101,7 @@ _build_hold() {
         | ([($f[0] // {}).records[]? | {key: .id, value: .}] | from_entries) as $by
         | ([.[] | select(.op == "field" and .field == "quote") | {key: .id, value: .value}] | from_entries) as $qf
         | def isstep($s): ($steps | contains(" \($s) "));
-          def untraced($s): (($by[$s].fields.check // "") == "build-check") and ($by[$s].text // "" | contains(" traces to no design step"));
+          def untraced($s): (($by[$s].fields.check // "") == "change-check") and ($by[$s].text // "" | contains(" traces to no design step"));
           def doneok($t; $q): ($q // "") != "" or ($t | test("^\\s*not needed\\s*:"; "i"));
         reduce .[] as $o ({ops: [], hard: [], seen: {}, left: []};
           if $o.op == "new" and $o.kind == "change" then
