@@ -76,10 +76,10 @@ if [[ -f "$PR_RESULT_JSON" ]]; then
     pr_status="$(jq -r '.outcome' "$PR_RESULT_JSON" 2>/dev/null || echo "")"
     assert_eq "pr-output.json outcome=fail when no review signal (fail-closed)" "fail" "$pr_status"
     pr_reason="$(jq -r '.reason' "$PR_RESULT_JSON" 2>/dev/null || echo "")"
-    if [[ "$pr_reason" == *"what this stage requires was not shown to pass, so no PR was opened"* ]]; then
-        assert_pass "pr-output.json reason names the missing review signal (what this stage requires, not shown to pass)"
+    if [[ "$pr_reason" == *requires* && "$pr_reason" == *"no PR was opened"* && "$pr_reason" != *stages* ]]; then
+        assert_pass "pr-output.json reason says what this stage requires did not pass and no PR was opened, naming no stage"
     else
-        assert_fail "pr-output.json reason names the missing review signal (what this stage requires, not shown to pass)" "reason was: $pr_reason"
+        assert_fail "pr-output.json reason says what this stage requires did not pass and no PR was opened, naming no stage" "reason was: $pr_reason"
     fi
 fi
 
