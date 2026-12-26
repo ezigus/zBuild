@@ -88,14 +88,15 @@ assert_eq "[#2868/TB2] (fixture) each was composed, every part shown" "yes|yes" 
 assert_eq "[#2868/TB2] build's whole prompt and its check's own part name no stage" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_BW")"
 assert_eq "[#2868/TB2] test-author's check's own part names no stage" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_TW")"
 # Every text in test-author's and build's code a model can be shown: each prose
-# string (three words or more, quotes paired in order) and each heredoc line.
-# Logs and commit messages are left out: no model is shown them.
+# string (three words or more, quotes paired in order; a printf format in single
+# quotes too), each heredoc line, and the commit messages a model reads in git
+# log. Logs are left out: no model is shown them.
 _lits() {
     local f
     for f in "$@"; do
-        [[ "$f" == */commit.sh ]] && continue
-        grep -vE '^\s*#|\b(error|warn|info|debug|emit_event|_ta_emit)\s+"|commit' "$f" | sed 's/\\"//g' \
+        grep -vE '^\s*#|\b(error|warn|info|debug|emit_event|_ta_emit)\s+"' "$f" | sed 's/\\"//g; s/\$((\([^)]*\)))//g' \
             | awk -F'"' '{for (i = 2; i <= NF; i += 2) print $i}' | grep -vE '\]\]|\|\||&&|=|\$\(|\)\?' || true
+        grep -E "printf (-- )?'" "$f" | awk -F"'" '{print $2}' || true
         awk 'h && $0 ~ "^[ \t]*" t "$" {h=0; next} h {print} !h && match($0, /<<-?[ ]*\x27?[A-Za-z_]+\x27?/) {t=substr($0, RSTART, RLENGTH); gsub(/[<\x27 -]/, "", t); h=1}' "$f"
     done | sed -E 's/\$\{[^}]*\}//g; s/\$[A-Za-z_][A-Za-z0-9_]*//g; s/\\\([^)]*\)//g' | grep -E '[A-Za-z]+ +[A-Za-z]+ +[A-Za-z]+' || true
 }

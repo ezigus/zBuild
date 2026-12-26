@@ -362,7 +362,7 @@ EOF
     unset ZBUILD_ROUTE_BASE_CODE
     rm -f "$prompt_file"
     if [[ -n "$_TA_TAKE_FAIL" ]]; then
-        _ta_commit_testfiles "$design" "$repo" "test-author: assertions; its reply could not be used"
+        _ta_commit_testfiles "$design" "$repo" "tests: assertions; the reply could not be used"
         _ta_records_set "$art" none || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "$_TA_TAKE_FAIL" "its reply could not be used, even when asked again: ${_TA_TAKE_WHY:-}" "$n"
         return 1
@@ -387,7 +387,7 @@ EOF
         else
             _disp="$(router_reason_disposition "$_reason")"
         fi
-        _ta_commit_testfiles "$design" "$repo" "test-author: partial assertions (${_reason}) — continued by the next attempt"
+        _ta_commit_testfiles "$design" "$repo" "tests: partial assertions (${_reason}) — continued by the next attempt"
         # #2640: say what this try kept — the test files it wrote, which the
         # next attempt continues, or that it wrote nothing (_TA_CHANGED, set by
         # the commit). On #2534 a try that wrote nothing was said to have kept it.
@@ -409,7 +409,7 @@ EOF
     local _TA_DONE_IDS=""; _ta_done_open_v _TA_DONE_IDS "$art"
     if [[ -n "$_TA_DONE_IDS" ]]; then
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
-        _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a requirement the old code already meets"
+        _ta_commit_testfiles "$design" "$repo" "tests: acceptance assertions for $n SPEC(s); a requirement the old code already meets"
         _ta_emit "test_author.already_done" "specs=${_TA_DONE_IDS// /,}"
         _ta_records_set "$art" add || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "fail" \
@@ -433,7 +433,7 @@ EOF
     _ta_check "$design" "$repo" "$tier" "$art"
     if [[ -n "$_TA_CHECK_OUTCOME" ]]; then
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
-        _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s), unchecked"
+        _ta_commit_testfiles "$design" "$repo" "tests: acceptance assertions for $n SPEC(s), unchecked"
         _ta_write_result "$art" "$_TA_CHECK_OUTCOME" \
             "the check that each assertion tests its SPEC could not be run ($_TA_CHECK_OUTCOME)" "$n"
         return 0
@@ -445,7 +445,7 @@ EOF
     # prove marked [FIX IN DESIGN: …].
     if [[ -n "${_TA_CHECK_UNTESTABLE:-}${_TA_CHECK_NOTDOC:-}" ]]; then
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
-        _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a SPEC is design's to rewrite"
+        _ta_commit_testfiles "$design" "$repo" "tests: acceptance assertions for $n SPEC(s); a SPEC must be rewritten"
         _ta_write_result "$art" "fail" "$_TA_CHECK_WHY" "$n" ends_round
         return 0   # a judgement, not a breakage: its finding waits on design (audit C3)
     fi
@@ -457,7 +457,7 @@ EOF
     if [[ ${#_TA_CORR_FINDINGS[@]} -gt 0 || ${_TA_CHECK_OPEN:-0} -gt 0 ]]; then
         _ta_emit "test_author.checks.failed" "findings=$(( ${#_TA_CORR_FINDINGS[@]} + ${_TA_CHECK_OPEN:-0} ))"
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
-        _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s), still failing their check"
+        _ta_commit_testfiles "$design" "$repo" "tests: acceptance assertions for $n SPEC(s), still failing their check"
         _ta_records_set "$art" all test "$(printf '%s\n' "${_TA_CORR_FINDINGS[@]}")" || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "unusable" \
             "changed $_TA_CHANGED test file(s); $(( ${#_TA_CORR_FINDINGS[@]} + ${_TA_CHECK_OPEN:-0} )) finding(s) about its assertions are open — the next try fixes them" "$n"
@@ -472,7 +472,7 @@ EOF
     declare -f assertion_integrity_record >/dev/null 2>&1 \
         && assertion_integrity_record "$art" "$repo"
 
-    _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s)"
+    _ta_commit_testfiles "$design" "$repo" "tests: acceptance assertions for $n SPEC(s)"
     _ta_emit "test_author.authored" "specs=$n"
     _ta_records_set "$art" all || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
     _ta_write_result "$art" "pass" \

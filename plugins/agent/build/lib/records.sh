@@ -31,7 +31,7 @@ _build_findings_about_v() {
     local -a rf=()
     [[ "$3" == *$'\n\x1f'* || "$3" == $'\x1f'* ]] || { _bfa="$3"; return 0; }
     # Its own file it reads itself; others' only through the input index (F29).
-    local -a _bc=(); zb_stage_index_records_v _bc "$art" || { _BUILD_REC_FAIL="build: $_ZB_ABOUT_WHY"; return 1; }
+    local -a _bc=(); zb_stage_index_records_v _bc "$art" || { _BUILD_REC_FAIL="$_ZB_ABOUT_WHY"; return 1; }
     zb_stage_records_only_v rf "$art/build-output.json" ${_bc[@]+"${_bc[@]}"}
     # With none, jq reads /dev/null: never stdin.
     (( ${#rf[@]} )) || rf=(/dev/null)
@@ -48,7 +48,7 @@ _build_findings_about_v() {
              | "\($ab | join(" "))\u001f\($t)" end] | join("\n")' ${rf[@]+"${rf[@]}"} 2>/dev/null)" || {
         # A file it cannot read is named, never read as "about nothing".
         _BUILD_REC_FAIL="what a finding is about could not be read"
-        zb_stage_records_bad ${rf[@]+"${rf[@]}"} && _BUILD_REC_FAIL="build: $_ZB_ABOUT_WHY"
+        zb_stage_records_bad ${rf[@]+"${rf[@]}"} && _BUILD_REC_FAIL="$_ZB_ABOUT_WHY"
         return 1; }
     [[ -z "$_bfa" ]] || _bfa+=$'\n'
 }
