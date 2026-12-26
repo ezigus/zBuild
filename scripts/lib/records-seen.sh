@@ -68,49 +68,113 @@ zb_records_seen_v() { _zb_records_map_v "$1" sees 0 "${@:2}"; }
 zb_records_makers_v() { _zb_records_map_v "$1" creates 1 "${@:2}"; }
 
 # zb_records_kinds_text_v <var> <plugins_root> <stage…> — the run's record
-# kinds and types as a stage's prompt lists them (#2677 step 5): each kind each
-# stage creates, with that stage and its description, its words and what each
-# means, then each of its types
-# with what it is, when to raise a finding about one, and its fields; empty
-# when no stage creates records. In bash, from the manifests' declarations.
+# kinds as a prompt lists them (#2677 step 5; #2860, ADR-067 §3): each kind
+# once, by what it is and never by who makes it, with its words and what each
+# means, then each of its types: what it is, when to raise a finding about one,
+# and its fields. A kind whose rules file describes it (finding, the engine's)
+# is described from there, without types: a stage is shown its own types of it
+# (zb_records_own_types_v). Empty when no stage creates records. In bash.
 zb_records_kinds_text_v() {
-    local -n _zrk="$1"; local _proot="$2" _st _m _id _k _t _l _cr _rw _f _out=""; local -a _fs=(); shift 2
-    local -A _done=() _dv=()
+    local -n _zrk="$1"; local _proot="$2" _st _m _id _k _f _cr _out="" _eng=""; shift 2
+    local -A _done=() _dv=() _zrk_rf=()
+    local -a _zrk_fl=()
     _zrk=""
+    declare -F zb_record_rules_files_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-rules.sh"
+    zb_record_rules_files_v _zrk_fl
+    for _f in ${_zrk_fl[@]+"${_zrk_fl[@]}"}; do _k="${_f##*/}"; _zrk_rf[${_k%.json}]="$_f"; done
     for _st in "$@"; do
         _m=""; _inputs_stage_manifest_v _m "$_st" "$_proot" 2>/dev/null || continue
         [[ -r "$_m" ]] || continue
-        _id=""
-        while IFS= read -r _l || [[ -n "$_l" ]]; do
-            [[ "$_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _id="${BASH_REMATCH[1]}"; break; }
-        done < "$_m"
-        [[ -n "$_id" && -z "${_done[$_id]:-}" ]] || continue
-        _done[$_id]=1
         zb_manifest_records_v _cr "$_m" creates 2>/dev/null || continue
         [[ -n "$_cr" ]] || continue
         _dv=(); zb_manifest_records_decl_v _dv "$_m" || continue
         for _k in $_cr; do
-            _out+="- $_k, by $_id: ${_dv[kind.$_k.description]:-}"$'\n'
-            # Each word and what it means (audit B: F17), in the manifest's order.
-            _l=""
-            for _t in ${_dv[kind.$_k.words]:-}; do _l+="${_l:+, }$_t (${_dv[kind.$_k.word.$_t]})"; done
-            [[ -n "$_l" ]] && _out+="  - words: $_l"$'\n'
-            for _t in "${!_dv[@]}"; do
-                [[ "$_t" =~ ^type\.$_k\.([a-z0-9-]+)\.description$ ]] || continue
-                _t="${BASH_REMATCH[1]}"; _rw="${_dv[type.$_k.$_t.raise_when]:-}"
-                if [[ "$_rw" == never* ]]; then _rw="Only $_id raises one."; else _rw="Raise a finding about one $_rw."; fi
-                _l=""
-                read -r -a _fs <<< "${_dv[type.$_k.$_t.fields]:-}"
-                for _f in ${_fs[@]+"${_fs[@]}"}; do
-                    [[ "$_f" == *\? ]] && _f="${_f%\?} (optional)"
-                    _l+="${_l:+, }$_f"
-                done
-                _out+="  - type $_t: ${_dv[type.$_k.$_t.description]:-}. $_rw Fields: $_l."$'\n'
-            done
+            [[ -z "${_done[$_k]:-}" ]] || continue
+            _done[$_k]=1
+            # A made kind is described in its maker's stage file; one that is
+            # not is the engine's, described by its rules file.
+            [[ -n "${_dv[kind.$_k.description]:-}" ]] || { _eng+="${_eng:+ }$_k"; continue; }
+            _out+="- $_k: ${_dv[kind.$_k.description]:-}"$'\n'
+            _zb_records_words_v _out _dv "$_k"
+            _zb_records_types_v _out _dv "$_k" any
         done
+    done
+    # The engine's kinds: their description and words, from their rules file.
+    for _k in $_eng; do
+        [[ -r "${_zrk_rf[$_k]:-}" ]] || continue
+        _zb_records_rules_text_v _out "$_k" "${_zrk_rf[$_k]}"
     done
     [[ -n "$_out" ]] || return 0
     _zrk="Record kinds and types in this run — what each is, and when to raise a finding about one (a finding names the kinds that must change and the ids of the records it is about):"$'\n'"${_out%$'\n'}"
+}
+
+# _zb_records_words_v <var> <decl-assoc> <kind> — appends a kind's words and
+# what each means, in its stage file's order (audit B: F17).
+_zb_records_words_v() {
+    local -n _zrw="$1" _zwd="$2"; local _t _l=""
+    for _t in ${_zwd[kind.$3.words]:-}; do _l+="${_l:+, }$_t (${_zwd[kind.$3.word.$_t]})"; done
+    [[ -n "$_l" ]] && _zrw+="  - words: $_l"$'\n'
+    return 0
+}
+
+# _zb_records_types_v <var> <decl-assoc> <kind> <any|own> — appends each type of
+# a kind: what it is, its fields, and when a finding is raised about one (any)
+# or when the stage raises one of its own (own).
+_zb_records_types_v() {
+    local -n _zrt="$1" _ztd="$2"; local _k="$3" _t _rw _l _f; local -a _fs=()
+    for _t in "${!_ztd[@]}"; do
+        [[ "$_t" =~ ^type\.$_k\.([a-z0-9-]+)\.description$ ]] || continue
+        _t="${BASH_REMATCH[1]}"; _rw="${_ztd[type.$_k.$_t.raise_when]:-}"
+        if [[ "$4" == any ]]; then
+            if [[ "$_rw" == never* ]]; then _rw=" No finding is raised about one."; else _rw=" Raise a finding about one $_rw."; fi
+        elif [[ "$_rw" == never* || -z "$_rw" ]]; then _rw=""
+        else _rw=" Raise one $_rw."
+        fi
+        _l=""
+        read -r -a _fs <<< "${_ztd[type.$_k.$_t.fields]:-}"
+        for _f in ${_fs[@]+"${_fs[@]}"}; do
+            [[ "$_f" == *\? ]] && _f="${_f%\?} (optional)"
+            _l+="${_l:+, }$_f"
+        done
+        _zrt+="  - type $_t: ${_ztd[type.$_k.$_t.description]:-}.$_rw Fields: $_l."$'\n'
+    done
+    return 0
+}
+
+# _zb_records_rules_text_v <var> <kind> <rules file> — appends the kind's line
+# and its words from its rules file, read in bash, not jq: the block is built
+# at the start of every run (ADR-065). The rules files are written two spaces
+# a level, one key a line.
+_zb_records_rules_text_v() {
+    local -n _zrx="$1"; local _l _in=0 _d="" _w="" _v
+    declare -F zb_json_unescape_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/json-text.sh"
+    local _rd="^  \"description\": \"${ZB_JSON_STR_RE}\",?\$" _rw="^    \"([a-z-]+)\": \"${ZB_JSON_STR_RE}\",?\$"
+    while IFS= read -r _l || [[ -n "$_l" ]]; do
+        if (( _in )); then
+            [[ "$_l" == "  }"* ]] && { _in=0; continue; }
+            [[ "$_l" =~ $_rw ]] || continue
+            zb_json_unescape_v _v "${BASH_REMATCH[2]}"; _w+="${_w:+, }${BASH_REMATCH[1]} ($_v)"
+        elif [[ "$_l" =~ $_rd ]]; then
+            zb_json_unescape_v _d "${BASH_REMATCH[1]}"
+        elif [[ "$_l" == '  "words": {' ]]; then
+            _in=1
+        fi
+    done < "$3"
+    _zrx+="- $2: $_d"$'\n'
+    [[ -z "$_w" ]] || _zrx+="  - words: $_w"$'\n'
+}
+
+# zb_records_own_types_v <var> <manifest> <kind> — a stage's own types of a
+# kind the engine describes (finding): what each is and its fields; empty for a
+# kind its stage file describes, or one it declares no types of.
+zb_records_own_types_v() {
+    local -n _zrot="$1"; local -A _odv=()
+    _zrot=""
+    zb_manifest_records_decl_v _odv "$2" 2>/dev/null || return 0
+    # A kind its stage file describes lists its types for every stage already.
+    [[ -z "${_odv[kind.$3.description]:-}" ]] || return 0
+    _zb_records_types_v _zrot _odv "$3" own
+    _zrot="${_zrot%$'\n'}"
 }
 
 # _zb_records_run_v <var> <env-name> <fn> — the run's, as zb_records_seen_run_v

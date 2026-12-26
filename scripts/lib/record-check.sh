@@ -116,7 +116,7 @@ zb_rec_rules_check() {
       range(0; $n) as $i | $ARGS.named["k\($i)"] as $k | parsed($ARGS.named["r\($i)"]) as $p
           | if ($p | length) != 1 or ($p[0] | type) != "object" then "\($k): the rules file is not one JSON object"
             else $p[0] as $K
-            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "gone", "moves", "answers", "repoints", "raiser_owes", "fields", "every_type", "reported") | not) | "\($k): \(.) is not a key of the rules"),
+            | ($K | keys[] | select(IN("_doc", "description", "words", "initial", "states", "closed", "gone", "moves", "answers", "repoints", "raiser_owes", "fields", "every_type", "reported") | not) | "\($k): \(.) is not a key of the rules"),
               # reported (optional): the types of a finding that wait on no one (audit C1).
               (if ($K | has("reported")) and (($K.reported | type) != "array" or any($K.reported[]; type != "string")) then "\($k): reported is a list of type names" else empty end),
               # repoints (optional): the answer words that re-point a finding, never answer it (2026-12-14).

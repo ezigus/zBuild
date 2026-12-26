@@ -19,7 +19,7 @@ records:
       words:
         current: "the issue says this now"
         superseded: "the issue was edited: newer words replace it"
-        holds: "a stage checked it and found it right as it stands"
+        holds: "checked and found right as it stands"
   types:
     issue-text:
       body:

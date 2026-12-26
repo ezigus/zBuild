@@ -117,6 +117,11 @@ zb_manifest_records_check() {
     local -a _rfl=(); zb_record_rules_files_v _rfl "$_root/config/stages" "$_root/config/records"
     for _kf in ${_rfl[@]+"${_rfl[@]}"}; do _k="${_kf##*/}"; _kfs[${_k%.json}]="$_kf"; done
     for _kf in "$_root"/config/records/*.json; do [[ -f "$_kf" ]] || continue; _k="${_kf##*/}"; _eng[${_k%.json}]=1; done
+    # A kind whose rules file describes it (finding, the engine's) is described
+    # there alone (#2860): one read of them all.
+    local -A _ownd=()
+    while IFS= read -r _kf; do [[ -n "$_kf" ]] && { _k="${_kf##*/}"; _ownd[${_k%.json}]=1; }; done \
+        < <(jq -r 'select(.description) | input_filename' ${_rfl[@]+"${_rfl[@]}"} 2>/dev/null)
     local _cd
     for _m in "$_root"/config/stages/*.yaml "$_root"/plugins/*/*/manifest.yaml; do
         [[ -f "$_m" ]] || continue
@@ -238,6 +243,11 @@ zb_manifest_records_check() {
         # raise a finding about it and fields of its kind.
         for _w in $_cr; do
             _kf="${_kfs[$_w]:-}"; [[ -n "$_kf" ]] || continue
+            # A kind its rules file describes is described there once (#2860).
+            if [[ -n "${_ownd[$_w]:-}" ]]; then
+                [[ -z "${_dv[kind.$_w.description]:-}" ]] || { printf '%s: records: %s is described by its rules file, never by a stage\n' "$_rel" "$_w"; _bad=1; }
+                continue
+            fi
             [[ -n "${_dv[kind.$_w.description]:-}" ]] || { printf '%s: records: %s has no description\n' "$_rel" "$_w"; _bad=1; }
             _words="$(jq -r '[.states[], .answers[]] | unique | join(" ")' "$_kf" 2>/dev/null)"
             for _t in $_words; do
@@ -248,6 +258,7 @@ zb_manifest_records_check() {
             if [[ "$_k" =~ ^kind\.([a-z-]+)\.word\.([a-z-]+)$ ]]; then
                 _w="${BASH_REMATCH[1]}"; _t="${BASH_REMATCH[2]}"; _kf="${_kfs[$_w]:-}"
                 [[ " $_cr " == *" $_w "* && -n "$_kf" ]] || { printf '%s: records: words for %s, which it does not create\n' "$_rel" "$_w"; _bad=1; continue; }
+                [[ -z "${_ownd[$_w]:-}" ]] || { printf '%s: records: words for %s, which its rules file gives\n' "$_rel" "$_w"; _bad=1; continue; }
                 jq -e --arg t "$_t" '[.states[], .answers[]] | index($t)' "$_kf" >/dev/null 2>&1 \
                     || { printf '%s: records: %s: %s is not a word of the kind\n' "$_rel" "$_w" "$_t"; _bad=1; }
             elif [[ "$_k" =~ ^type\.([a-z-]+)\.([a-z0-9-]+)\.description$ ]]; then

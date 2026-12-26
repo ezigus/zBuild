@@ -172,17 +172,6 @@ runs: out
 id_prefix: OU
 records:
   creates: [finding]
-  kinds:
-    finding:
-      description: "what it found"
-      words:
-        open: "it found it"
-        confirmed: "it found it again"
-        overturned: "it found it was not so"
-        closed: "it no longer finds it"
-        fixed: "the change that settles it was made"
-        wrong: "it is not so"
-        not-mine: "another kind must change"
 outputs:
   - id: out_records
     path: "\${artifact_dir}/out-records.json"

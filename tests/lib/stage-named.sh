@@ -13,3 +13,24 @@ zb_test_stage_named() {
     done
     printf '%s' "$out"
 }
+
+# zb_test_other_stage_words <repo-root> <text> — what in <text> refers to a
+# stage (#2860, ADR-067 §3): a stage's name, even as an ordinary word ("the
+# design"), and any stand-in for one ("another stage", "its raiser"), comma
+# separated, each also in its plural. A kind's name is a record's name, and is set aside first.
+zb_test_other_stage_words() {
+    local t w f id out=""
+    local -a ws=(stage stages raiser review reviewer lens lenses)
+    for f in "$1"/config/stages/*.yaml; do
+        id="${f##*/}"; id="${id%.yaml}"
+        [[ "$id" == test || "$id" == pr || "$id" == lens-* ]] && continue
+        ws+=("${id//-/ }")
+    done
+    t=" $(tr '[:upper:]' '[:lower:]' <<< "$2" | tr -c 'a-z0-9\n' ' ' | tr -s ' \n' ' ') "
+    t="${t// design parts / }"; t="${t// design part / }"; t="${t// issue texts / }"; t="${t// issue text / }"
+    for w in "${ws[@]}"; do
+        # ...or its plural ("the designs", "its raisers").
+        [[ ( "$t" == *" $w "* || "$t" == *" ${w}s "* ) && ", $out, " != *", $w, "* ]] && out+="${out:+, }$w"
+    done
+    printf '%s' "$out"
+}

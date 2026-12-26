@@ -46,34 +46,23 @@ results:
 records:
   creates: [finding]
   sees: [change, test]
-  kinds:
-    finding:
-      description: "a problem a review lens found in the change, as that lens judges it; a suspicion it could not confirm; or a question about the issue's words"
-      words:
-        open: "the lens finds the problem"
-        confirmed: "the lens's check finds it can happen"
-        overturned: "the lens's check shows it cannot happen"
-        closed: "the lens's check finds it no longer happens"
-        fixed: "the stage answering made the change that settles it"
-        wrong: "the stage answering says it is not so, with its evidence"
-        not-mine: "the stage answering says another kind must change, naming it"
   types:
     finding:
       finding:
-        description: "a problem in the change, graded on the lens scale (severity), with its category, whether the change introduced it, what makes it happen (trigger) and what must change (fix)"
-        raise_when: "never: the lens raises it itself"
+        description: "a problem in the change, graded on your scale (severity), with its category, whether the change introduced it, what makes it happen (trigger) and what must change (fix)"
+        raise_when: "never"
         fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?]
       suspicion:
-        description: "a problem the lens suspects and could not confirm (proven false), with what would confirm it or rule it out (confirm_by); the stage that can answer it runs that"
-        raise_when: "never: the lens raises it itself"
+        description: "a problem you suspect and could not confirm (proven false), with what would confirm it or rule it out (confirm_by)"
+        raise_when: "never"
         fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?, proven?, confirm_by?]
       note:
-        description: "a problem the lens does not hold against the change: the code before the change already did it, or it is below the severity the template fails on; it waits on no one and goes on the pull request and the issue for a person"
-        raise_when: "never: the lens makes a finding a note itself"
+        description: "a problem you do not hold against the change: the code before the change already did it, or it is below the severity this run fails on; it waits on nothing, and a person reads it"
+        raise_when: "never"
         fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?, reason?]
       question:
-        description: "words of the issue that could be read two ways, with the reading the lens assumed"
-        raise_when: "never: the lens raises it itself"
+        description: "words of the issue that could be read two ways, with the reading you assumed"
+        raise_when: "never"
         fields: [about, fix, quote, unchecked?]
 
 outputs:

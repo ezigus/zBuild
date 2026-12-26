@@ -32,34 +32,23 @@ personas:
 records:
   creates: [finding]
   sees: [requirement, change]
-  kinds:
-    finding:
-      description: "a requirement or limit of the issue the change does not meet, a part of the change no requirement asks for, or a question about the issue's words"
-      words:
-        open: "issue-acceptance finds the change does not meet it"
-        confirmed: "issue-acceptance finds it again"
-        overturned: "issue-acceptance found it was not so"
-        closed: "issue-acceptance judges it met now, or it is no longer asked"
-        fixed: "the stage answering made the change that settles it"
-        wrong: "the stage answering says it is not so, with its evidence"
-        not-mine: "the stage answering says another kind must change, naming it"
   types:
     finding:
       unmet:
         description: "a requirement of the issue the change does not meet in full, judged against the issue's own words"
-        raise_when: "never: issue-acceptance raises it itself"
+        raise_when: "never"
         fields: [about, fix, quote, unchecked?]
       broken-limit:
         description: "a limit of the issue (something the change must not do) that code the change adds or changes breaks"
-        raise_when: "never: issue-acceptance raises it itself"
+        raise_when: "never"
         fields: [about, fix, quote, unchecked?]
       unasked:
-        description: "a part of the change no requirement asks for; it is taken out of the change"
-        raise_when: "never: issue-acceptance raises it itself"
+        description: "a part of the change no requirement asks for"
+        raise_when: "never"
         fields: [about, fix, quote, unchecked?]
       question:
-        description: "words of the issue that could be read two ways, with the reading the judgement assumed"
-        raise_when: "never: issue-acceptance raises it itself"
+        description: "words of the issue that could be read two ways, with the reading you assumed"
+        raise_when: "never"
         fields: [about, fix, quote, unchecked?]
 
 outputs:

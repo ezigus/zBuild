@@ -63,11 +63,11 @@ _a=""; zb_record_answer_form_v _a "change finding"
 assert_eq "[#2853/RK1] the shared answer form offers the run's kinds" "$WANT " "$(_fix_sets "$_a")"
 assert_eq "[#2853/RK1] ...each with its description" "" "$(_described "$_a")"
 _p="$(_rl_build_lens_prompt correctness "diff" "" RL "a shown record")"
-assert_eq "[#2853/RK1] the lens prompt offers the run's kinds, on every fix: line" "$WANT |$WANT " "$(_fix_sets "$_p" | paste -sd'|' -)"
+assert_eq "[#2853/RK1] the lens prompt offers the run's kinds, on every fix: line (#2860: it makes no kind, so it answers none of another's)" "$WANT " "$(_fix_sets "$_p" | paste -sd'|' -)"
 assert_eq "[#2853/RK1] ...each with its description, and no kind of its own (issue-text is not this run's)" "|no" \
     "$(_described "$_p")|$([[ "$_p" == *issue-text* ]] && echo yes || echo no)"
 _p="$(source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null; _ia_prompt "the issue" "<none>" "" "<no diff>" pass "" 2>/dev/null)"
-assert_eq "[#2853/RK1] issue-acceptance's prompt offers the run's kinds, on every fix: line" "$WANT |$WANT " "$(_fix_sets "$_p" | paste -sd'|' -)"
+assert_eq "[#2853/RK1] issue-acceptance's prompt offers the run's kinds, on every fix: line (#2860: it makes no kind, so it answers none of another's)" "$WANT " "$(_fix_sets "$_p" | paste -sd'|' -)"
 assert_eq "[#2853/RK1] ...each with its description" "" "$(_described "$_p")"
 
 # A run whose stages make only findings offers every kind the rules have, not none.

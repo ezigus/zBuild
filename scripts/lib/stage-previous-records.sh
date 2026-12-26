@@ -78,27 +78,30 @@ _sp_records_v() {
 
 # _sp_kinds_own_v <out-var> <kinds-text> <self-manifest> <records-text> — of
 # the run's kinds text, the kinds that are this stage's own (ADR-067 §2): each
-# it creates, each it sees, and each a record it is shown is of (its group's
-# head in <records-text>). In this shell.
+# it creates, each it sees, and each a record it is shown is of (a group of
+# that kind in <records-text>); under a kind the engine describes (finding),
+# the stage's own types of it (#2860), and no other stage's. In this shell.
 _sp_kinds_own_v() {
-    local -n _sko="$1"; local _kt="$2" _man="$3" _recs="$4" _self="" _cr="" _se="" _l _keep=0 _k _b
+    local -n _sko="$1"; local _kt="$2" _man="$3" _recs=$'\n'"$4" _cr="" _se="" _l _keep=0 _k="" _own="" _ot="" _gh
     _sko=""; [[ -n "$_kt" ]] || return 0
-    while IFS= read -r _l || [[ -n "$_l" ]]; do
-        [[ "$_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _self="${BASH_REMATCH[1]}"; break; }
-    done < "$_man"
     zb_manifest_records_v _cr "$_man" creates 2>/dev/null || _cr=""
     zb_manifest_records_v _se "$_man" sees 2>/dev/null || _se=""
     while IFS= read -r _l; do
-        if [[ "$_l" =~ ^-\ ([a-z-]+),\ by\ ([a-z0-9_-]+): ]]; then
-            _k="${BASH_REMATCH[1]}"; _b="${BASH_REMATCH[2]}"; _keep=0
-            [[ "$_b" == "$_self" && " $_cr " == *" $_k "* ]] && _keep=1
-            [[ " $_se " == *" $_k "* ]] && _keep=1
-            [[ "$_recs" == *"### $_b — $_k: "* ]] && _keep=1
+        if [[ "$_l" =~ ^-\ ([a-z-]+):\  ]]; then
+            [[ -n "$_own" ]] && _sko+="$_own"$'\n'
+            _own=""; _k="${BASH_REMATCH[1]}"; _keep=0
+            # A group it is shown: a heading line, never a record's words.
+            _gh=$'\n'"### [a-z0-9-]+ — $_k: "
+            [[ " $_cr $_se " == *" $_k "* || "$_recs" =~ $_gh ]] && _keep=1
+            if (( _keep )) && [[ " $_cr " == *" $_k "* ]]; then
+                _ot=""; zb_records_own_types_v _ot "$_man" "$_k"; _own="$_ot"
+            fi
         elif [[ "$_l" != "  "* ]]; then
             _keep=1
         fi
         (( _keep )) && _sko+="$_l"$'\n'
     done <<< "$_kt"
+    [[ -n "$_own" ]] && _sko+="$_own"$'\n'
     _sko="${_sko%$'\n'}"
     # Only the heading left: no kind is this stage's.
     [[ "$_sko" == *$'\n'* ]] || _sko=""

@@ -25,54 +25,44 @@ records:
   states_itself: [issue-text]
   stops_run: true
   kinds:
-    finding:
-      description: "intake's questions about the issue: a part it could read more than one way, with the reading it took; and its check's findings about the list (audit F15: the check never changes the list)"
-      words:
-        open: "intake asks it"
-        confirmed: "intake still asks it"
-        overturned: "intake found it was no question"
-        closed: "intake's check found it answered or not needed, or no longer finds it"
-        fixed: "the stage answering made the change that settles it"
-        wrong: "the stage answering says it is not so, with its evidence"
-        not-mine: "the stage answering says another kind must change, naming it"
     requirement:
       description: "what the issue asks for, each with the part of the issue it came from; a limit is a requirement the change must not break"
       rules: intake/requirement.json
       words:
-        open: "intake holds it as a requirement of the issue"
-        removed: "intake took it out: the issue no longer asks for it"
+        open: "a requirement of the issue"
+        removed: "taken out: the issue no longer asks for it"
         rejudge: "the issue's words for it changed: it must be judged again"
-        holds: "a stage checked it and found it right as it stands"
+        holds: "checked and found right as it stands"
   types:
     finding:
       question:
-        description: "a part of the issue intake could read more than one way, with the readings and the one it took"
-        raise_when: "never: intake raises it itself"
+        description: "a part of the issue you could read more than one way, with the readings and the one you took"
+        raise_when: "never"
         fields: [about, fix, quote]
       missing:
-        description: "a requirement or limit the issue states that the list misses, quoting the issue's words for it"
-        raise_when: "never: intake's check raises it itself"
+        description: "a requirement or limit the issue states that your list misses, quoting the issue's words for it"
+        raise_when: "never"
         fields: [about, fix, quote]
       misread:
-        description: "a listed requirement that is not the issue's own words, or narrower than them, quoting the issue's words"
-        raise_when: "never: intake's check raises it itself"
+        description: "a requirement on your list that is not the issue's own words, or narrower than them, quoting the issue's words"
+        raise_when: "never"
         fields: [about, fix, quote]
       not-asked:
-        description: "a listed item that is not a requirement of the issue"
-        raise_when: "never: intake's check raises it itself"
+        description: "an item on your list that is not a requirement of the issue"
+        raise_when: "never"
         fields: [about, fix]
       # Audit E: the repository check's (ADR-069), moved here from issue-check.
       already-true:
         description: "the repository already does what the requirement asks"
-        raise_when: "never: intake's repository check raises it itself"
+        raise_when: "never"
         fields: [about, fix, quote]
       contradicts-adr:
         description: "a live ADR decided otherwise, and the issue does not say it changes that decision"
-        raise_when: "never: intake's repository check raises it itself"
+        raise_when: "never"
         fields: [about, fix, quote]
       gone:
         description: "the requirement is about code, a check, an event or a file that was removed or replaced"
-        raise_when: "never: intake's repository check raises it itself"
+        raise_when: "never"
         fields: [about, fix, quote]
     requirement:
       requirement:

@@ -45,7 +45,7 @@ for _k in "a service" "a repository setting" "an environment value" "a data form
 done
 assert_contains "[OA1] handled: the code creates it" "$RULE" "Handled means the code creates it"
 assert_contains "[OA1] ...or checks it and fails clearly" "$RULE" "checks it and fails clearly, with an event or a status line"
-assert_contains "[OA1] ...or the design says why it is safe" "$RULE" "the design says why it is safe to assume"
+assert_contains "[OA1] ...or a design part says why it is safe" "$RULE" "a design part says why it is safe to assume"
 
 print_test_section "OA2: design"
 (

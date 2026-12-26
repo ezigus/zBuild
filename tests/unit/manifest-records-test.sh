@@ -73,20 +73,23 @@ _lintm() {   # <manifest lines…> — the lint over one stage's manifest
     printf '%s\n' "$@" > "$_fx/plugins/tool/s/manifest.yaml"
     _o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
 }
+# finding is described by its rules file (#2860): a stage declares only its
+# own types of it. A kind its stage file describes (test, here) has its
+# description and a meaning for each word there.
 _decl=(
-  '  kinds:'
-  '    finding:'
-  '      description: "what s finds wrong in a change"'
-  '      words:'
-  '        open: "s found it"' '        confirmed: "s found it again"' '        overturned: "s found it was not so"'
-  '        closed: "s no longer finds it"' '        fixed: "the stage answering made the change"'
-  '        wrong: "the stage answering says it is not so, with evidence"' '        not-mine: "another kind must change"'
   '  types:'
   '    finding:'
   '      slow-file:'
   '        description: "a test file far slower than the rest"'
-  '        raise_when: "never: s raises it itself"'
+  '        raise_when: "never"'
   '        fields: [check, files, quote]'
+)
+_kdecl=(
+  '  kinds:'
+  '    test:'
+  '      description: "a test file s writes"'
+  '      words:'
+  '        written: "the test is written"' '        removed: "the test was taken out"' '        holds: "checked and found right"'
 )
 # #2754: a stage's records are in its one output file, its primary.
 _out='  - id: s_records' ;_typ=$'    type: stage-output.json@1\n    primary: true'; _pth='    path: "${artifact_dir}/s-output.json"'
@@ -154,23 +157,27 @@ _lintm 'id: s' 'records:' '  sees: [test]' '  stops_run: true'
 assert_eq "[M3] on a stage that creates nothing it fails, named" "1|yes" "$_rc|$(_has "$_o" "records: stops_run is for a stage that creates records")"
 
 # ── M4 ───────────────────────────────────────────────────────────────────────
-_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding, test]' "${_kdecl[@]}" "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M4] a stage that declares its kind's description, every word and its types passes" "0|" "$_rc|$_o"
 declare -A _dv=(); zb_manifest_records_decl_v _dv "$_fx/plugins/tool/s/manifest.yaml"; _rc=$?
 assert_eq "[M4] zb_manifest_records_decl_v reads each kind's description and words, and each type's" \
-    "0|what s finds wrong in a change|another kind must change|a test file far slower than the rest|never: s raises it itself|check files quote" \
-    "$_rc|${_dv[kind.finding.description]:-}|${_dv[kind.finding.word.not-mine]:-}|${_dv[type.finding.slow-file.description]:-}|${_dv[type.finding.slow-file.raise_when]:-}|${_dv[type.finding.slow-file.fields]:-}"
-_n="$(cd "$REPO_ROOT" && bash -c 'source scripts/lib/manifest-records.sh; PATH=/nonexistent; declare -A d=(); zb_manifest_records_decl_v d "'"$_fx"'/plugins/tool/s/manifest.yaml"; printf "%s" "${d[kind.finding.description]:-}"' 2>&1)"
-assert_eq "[M4] read with no program" "what s finds wrong in a change" "$_n"
+    "0|a test file s writes|the test was taken out|a test file far slower than the rest|never|check files quote" \
+    "$_rc|${_dv[kind.test.description]:-}|${_dv[kind.test.word.removed]:-}|${_dv[type.finding.slow-file.description]:-}|${_dv[type.finding.slow-file.raise_when]:-}|${_dv[type.finding.slow-file.fields]:-}"
+_n="$(cd "$REPO_ROOT" && bash -c 'source scripts/lib/manifest-records.sh; PATH=/nonexistent; declare -A d=(); zb_manifest_records_decl_v d "'"$_fx"'/plugins/tool/s/manifest.yaml"; printf "%s" "${d[kind.test.description]:-}"' 2>&1)"
+assert_eq "[M4] read with no program" "a test file s writes" "$_n"
 assert_eq "[M4] it leaves nothing behind in the caller's shell" "unset" "${_zmd_f+set}${_zmd_f-unset}"
-_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' "$_out" "$_pth" "$_typ"
-assert_eq "[M4] a created kind with no description fails, named" "1|yes" "$_rc|$(_has "$_o" "records: finding has no description")"
-_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        wrong:*/}" 'outputs:' "$_out" "$_pth" "$_typ"
-assert_eq "[M4] a word of the kind left out fails, named" "1|yes" "$_rc|$(_has "$_o" "records: finding: the word wrong has no meaning")"
-_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]:0:11}" '        shut: "x"' "${_decl[@]:11}" 'outputs:' "$_out" "$_pth" "$_typ"
-assert_eq "[M4] a word the kind lacks fails, named" "1|yes" "$_rc|$(_has "$_o" "records: finding: shut is not a word of the kind")"
-_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" '    test:' '      t1:' '        description: "x"' '        raise_when: "x"' '        fields: [file]' 'outputs:' "$_out" "$_pth" "$_typ"
-assert_eq "[M4] a type of a kind it does not create fails, named" "1|yes" "$_rc|$(_has "$_o" "records: type t1 is of test, which it does not create")"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding, test]' "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] a created kind with no description fails, named" "1|yes" "$_rc|$(_has "$_o" "records: test has no description")"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding, test]' "${_kdecl[@]:0:4}" '        written: "w"' '        holds: "h"' "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] a word of the kind left out fails, named" "1|yes" "$_rc|$(_has "$_o" "records: test: the word removed has no meaning")"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding, test]' "${_kdecl[@]}" '        shut: "x"' "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] a word the kind lacks fails, named" "1|yes" "$_rc|$(_has "$_o" "records: test: shut is not a word of the kind")"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" '    change:' '      t1:' '        description: "x"' '        raise_when: "x"' '        fields: [file]' 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] a type of a kind it does not create fails, named" "1|yes" "$_rc|$(_has "$_o" "records: type t1 is of change, which it does not create")"
+# #2860 (ADR-077 §2): the finding is described by its rules file alone.
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  kinds:' '    finding:' '      description: "x"' '      words:' '        open: "x"' "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[#2860/SN2] a stage file describing finding fails, named" "1|yes|yes" \
+    "$_rc|$(_has "$_o" "records: finding is described by its rules file, never by a stage")|$(_has "$_o" "records: words for finding, which its rules file gives")"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        raise_when:*/}" 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M4] a type with no raise_when fails, named" "1|yes" "$_rc|$(_has "$_o" "records: type slow-file has no raise_when")"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        fields:*/        fields: [check, colour]}" 'outputs:' "$_out" "$_pth" "$_typ"

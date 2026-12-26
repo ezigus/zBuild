@@ -428,13 +428,15 @@ zb_record_form_v() {
 
 # zb_record_answer_form_v <var> <own kinds> [line under fixed] [own] — the
 # answer lines every stage that answers findings is shown, in one wording (ADR-068 §4);
-# not-mine and its fix: line only for another stage's finding, and not at all
-# for a stage shown only its own checks' findings (own).
+# not-mine and its fix: line only to a stage that makes one of the run's kinds
+# (a finding is for the kind it names, #2860), and not at all for a stage shown
+# only its own checks' findings (own).
 zb_record_answer_form_v() {
-    local -n _zraf="$1"; local other="" _fk="" _fl="" _fd=""
+    local -n _zraf="$1"; local other="" _fk="" _fl="" _fd="" _w _mk=0
     zb_run_fix_kinds_v _fk _fl _fd
-    [[ "${4:-}" == own ]] || other="
-A finding another stage raised may also be answered:
+    for _w in $2; do [[ " $_fk " == *" $_w "* ]] && _mk=1; done
+    [[ "${4:-}" == own ]] || (( ! _mk )) || other="
+A finding for a kind you make may also be answered:
 <its id>: not-mine — <why your job cannot fix it>
 $_fl
 not-mine — it holds, and the change it needs is of another kind than yours: name that kind on the fix: line. The kinds, and what a record of each holds:
@@ -442,7 +444,7 @@ $_fd"
     _zraf="<its id>: fixed — <what you changed>${3:+$'\n'$3}
 <its id>: wrong — <why it does not hold>
 What each answer means: fixed — you changed your output for it, in this try or an earlier one of this round; wrong — it does not hold: nothing needs to change, in your output or anyone's.
-Answer fixed for what this stage changed for it in this round, in this try or an earlier one; when an earlier try made the change, say so. If the finding needs no change anywhere, answer wrong, and say why. A finding whose change is of your kind is yours, even when it needs a file you may not touch: fix it, or answer wrong and say why it needs no change. A file you may not touch, ask for it the way your instructions say.${other}
+Answer fixed for what you changed for it in this round, in this try or an earlier one; when an earlier try made the change, say so. If the finding needs no change anywhere, answer wrong, and say why. A finding whose change is of your kind is yours, even when it needs a file you may not touch: fix it, or answer wrong and say why it needs no change. A file you may not touch, ask for it the way your instructions say.${other}
 A finding your own check raised (it does not show raised by you): change what it is about, or answer it fixed or wrong by its id, saying why; your answer goes to your check alone, with no fix: line; your check is shown your answer and decides, and only it closes the finding.
 A finding you raised yourself (it shows raised by you): close it once you no longer find it, saying why:
 <its id>: closed — <why you no longer find it>

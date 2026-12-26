@@ -18,6 +18,16 @@
 # PN2 [change] the record-form instructions build and test-author are given,
 #              design's check's judging prompt and every message design's
 #              checks send back, and a review lens's prompt name no stage
+# The shared text describes a record or "you", never a stage: not by name, by a
+# stand-in ("another stage", "its raiser") or a stage's name as a word
+# (#2860, ADR-067 §3):
+# SN1 the kinds block every prompt is shown
+# SN2 each kind in it once; the finding once, from config/records/finding.json,
+#     which describes it and each of its words
+# SN3 a stage's own finding types, and no other stage's
+# SN4 how to answer another's finding, only for a stage that makes a kind
+# SN5 every kind and type text in the stage files and finding.json
+# SN6 the rules for what is unclear and for outside assumptions
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -62,6 +72,80 @@ assert_eq "[PN2] test-author's record-form instructions name no stage" "" "$(_na
 assert_eq "[PN2] design's check's judging prompt names no stage" "" "$(_named "$_DJ")"
 assert_eq "[PN2] the messages design's checks send back name no stage" "" "$(_named "$_DM")"
 assert_eq "[PN2] a review lens's prompt names no stage" "" "$(_named "$_RL")"
+
+# ── SN: the shared text (#2860) ─────────────────────────────────────────────
+_others() { zb_test_other_stage_words "$REPO_ROOT" "$1"; }
+_SNLIB='source "$REPO_ROOT/scripts/lib/helpers.sh"; source "$REPO_ROOT/core/plugin-registry/manifest-index.sh"; source "$REPO_ROOT/scripts/lib/manifest-records.sh"; source "$REPO_ROOT/scripts/lib/records-seen.sh"'
+_SNST="hydrate intake design test-author build test issue-acceptance lens-correctness"
+# shellcheck disable=SC2086  # the stages, one word each
+# (review on #2860) the helper finds a stage named in the plural too.
+assert_eq "[#2860/SN1] (fixture) a stage or stand-in in the plural is found" "raiser, design" \
+    "$(zb_test_other_stage_words "$REPO_ROOT" "the designs and its raisers")"
+_KT="$( ( eval "$_SNLIB"; _v=""; zb_records_kinds_text_v _v "$REPO_ROOT/plugins" $_SNST; printf '%s' "$_v" ) 2>/dev/null)"
+_own() {   # <stage> — the kinds block as that stage is shown it
+    ( eval "$_SNLIB"; source "$REPO_ROOT/scripts/lib/stage-previous-records.sh"; _v=""
+      _sp_kinds_own_v _v "$_KT" "$REPO_ROOT/config/stages/$1.yaml" ""; printf '%s' "$_v" ) 2>/dev/null
+}
+assert_eq "[#2860/SN1] (fixture) the kinds block was built" "yes" "$([[ "$_KT" == *"- requirement"* ]] && echo yes || echo no)"
+assert_eq "[#2860/SN1] the kinds block names no stage, by name, stand-in or word" "" "$(_others "$_KT")"
+for _k in issue-text requirement design-part test change finding; do
+    assert_eq "[#2860/SN2] $_k is listed once, by what it is" "1" "$(grep -c "^- $_k: " <<< "$_KT")"
+done
+_FD="$(jq -r '.description // empty' "$REPO_ROOT/config/records/finding.json")"
+assert_eq "[#2860/SN2] the finding is described by finding.json" "yes" \
+    "$([[ -n "$_FD" && "$_KT" == *"- finding: $_FD"* ]] && echo yes || echo no)"
+_FW="$(jq -r '"  - words: " + ([.words | to_entries[] | "\(.key) (\(.value))"] | join(", "))' "$REPO_ROOT/config/records/finding.json")"
+assert_eq "[#2860/SN2] ...with its words, as finding.json gives them" "yes" \
+    "$([[ "$_KT" == *$'\n- finding: '"$_FD"$'\n'"$_FW"* ]] && echo yes || echo no)"
+assert_eq "[#2860/SN2] ...which gives each of its words a meaning" "" \
+    "$(jq -r '[(.states + .answers + (.repoints // []))[] | . as $w | select(($w | type) == "string")] | unique - ([(input.words // {}) | keys[]]) | join(",")' \
+        "$REPO_ROOT/config/records/finding.json" "$REPO_ROOT/config/records/finding.json" 2>/dev/null)"
+_KB="$(_own build)"; _KI="$(_own intake)"
+# (review on #2860) ...even when it is shown another stage's findings.
+_KBT="$( ( eval "$_SNLIB"; source "$REPO_ROOT/scripts/lib/stage-previous-records.sh"; _v=""
+    _sp_kinds_own_v _v "$_KT" "$REPO_ROOT/config/stages/build.yaml" $'### test — finding: x\n- TEONE-1 (opened by test): y'
+    printf '%s' "$_v" ) 2>/dev/null)"
+assert_eq "[#2860/SN3] build, shown the test stage's findings, gets its own types and none of that stage's" "yes|no" \
+    "$([[ "$_KBT" == *"type handed:"* ]] && echo yes || echo no)|$([[ "$_KBT" == *"type failing-check:"* ]] && echo yes || echo no)"
+assert_eq "[#2860/SN3] build is shown its own finding types and no other stage's" "yes|no" \
+    "$([[ "$_KB" == *"type handed:"* ]] && echo yes || echo no)|$([[ "$_KB" == *"type misread:"* ]] && echo yes || echo no)"
+assert_eq "[#2860/SN3] ...and intake its own" "yes|no" \
+    "$([[ "$_KI" == *"type misread:"* ]] && echo yes || echo no)|$([[ "$_KI" == *"type handed:"* ]] && echo yes || echo no)"
+assert_eq "[#2860/SN3] ...neither names a stage" "|" "$(_others "$_KB")|$(_others "$_KI")"
+# (review on #2860) A kind is a stage's by a group it is shown, never by words
+# in a record's text that happen to read like a group's heading.
+_KL="$( ( eval "$_SNLIB"; source "$REPO_ROOT/scripts/lib/stage-previous-records.sh"; _v=""
+    _sp_kinds_own_v _v "$_KT" "$REPO_ROOT/config/stages/lens-tests.yaml" \
+        $'### build — change: the code written\n- CHONE-1 (opened by build): step DSONE-3 — design-part: wiring done'
+    printf '%s' "$_v" ) 2>/dev/null)"
+assert_eq "[#2860/SN3] a record's text reading like a heading adds no kind" "yes|no" \
+    "$([[ "$_KL" == *$'\n- change: '* ]] && echo yes || echo no)|$([[ "$_KL" == *$'\n- design-part: '* ]] && echo yes || echo no)"
+# (review on #2860) A stage is told when it raises one of its own types: the
+# raise_when its stage file gives, read here from that file.
+_RW="$(sed -n '/^ *failing-check:/,/raise_when:/s/^ *raise_when: "\(.*\)"$/\1/p' "$REPO_ROOT/config/stages/test.yaml")"
+assert_eq "[#2860/SN3] the test stage is told when to raise its own failing-check" "yes" \
+    "$([[ -n "$_RW" && "$(_own test)" == *"type failing-check: "*"Raise one $_RW."* ]] && echo yes || echo no)"
+_AF="$( ( source "$REPO_ROOT/scripts/lib/stage-prompt.sh" >/dev/null 2>&1; _v=""; zb_record_answer_form_v _v finding; printf '%s' "$_v" ) 2>/dev/null)"
+_AC="$( ( source "$REPO_ROOT/scripts/lib/stage-prompt.sh" >/dev/null 2>&1; _v=""; zb_record_answer_form_v _v "change finding"; printf '%s' "$_v" ) 2>/dev/null)"
+assert_eq "[#2860/SN4] a stage that makes only findings is not shown how to answer another's finding" "no" \
+    "$([[ "$_AF" == *"not-mine"* ]] && echo yes || echo no)"
+assert_eq "[#2860/SN4] ...one that makes a kind is" "yes" "$([[ "$_AC" == *"not-mine"* ]] && echo yes || echo no)"
+assert_eq "[#2860/SN4] ...and the answer form names no stage" "|" "$(_others "$_AF")|$(_others "$_AC")"
+_bad=""
+for _f in "$REPO_ROOT"/config/stages/*.yaml; do
+    _t="$( ( eval "$_SNLIB"; declare -A _dv=(); zb_manifest_records_decl_v _dv "$_f" || exit 0
+        for _x in "${!_dv[@]}"; do
+            [[ "$_x" =~ ^(kind\.[a-z-]+\.(description|word\..*)|type\..*\.(description|raise_when))$ ]] && printf '%s\n' "${_dv[$_x]}"
+        done ) 2>/dev/null)"
+    _w="$(_others "$_t")"; [[ -n "$_w" ]] && _bad+="${_f##*/}: $_w; "
+done
+_w="$(_others "$(jq -r '[.description // "", (.words // {})[]] | join("\n")' "$REPO_ROOT/config/records/finding.json")")"
+[[ -n "$_w" ]] && _bad+="finding.json: $_w; "
+assert_eq "[#2860/SN5] no kind or type text names a stage, by name, stand-in or word" "" "$_bad"
+_UR="$( ( source "$REPO_ROOT/scripts/lib/unclear.sh" >/dev/null 2>&1; source "$REPO_ROOT/scripts/lib/outside-assumptions.sh" >/dev/null 2>&1
+    printf '%s\n%s' "${ZB_UNCLEAR_NOT_YOURS:-}" "${ZB_OUTSIDE_ASSUMPTIONS_RULE:-}" ) 2>/dev/null)"
+assert_eq "[#2860/SN6] (fixture) both rules were read" "yes" "$([[ "$_UR" == *"assumption"* && "$_UR" == *"unclear"* ]] && echo yes || echo no)"
+assert_eq "[#2860/SN6] the rules for what is unclear and for outside assumptions name no stage" "" "$(_others "$_UR")"
 
 cleanup_test_env
 print_test_results

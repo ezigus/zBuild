@@ -39,14 +39,14 @@ RULE="$(_flat "${ZB_UNCLEAR_NOT_YOURS:-<no rule>}")"; RULE="${RULE% }"
 
 print_test_section "NY1: the rule"
 assert_contains "[NY1] what is unclear is the design's" "$RULE" \
-    "What is unclear to you about what the issue or the design means is the design's to settle, never yours"
+    "What is unclear to you about what the issue or the design parts mean is for the design parts to settle, never you"
 assert_contains "[NY1] ...sent to design as a finding" "$RULE" \
-    "<its id>: not-mine — the design must settle <what is unclear>: <why> fix: design-part"
+    "<its id>: not-mine — the design parts must settle <what is unclear>: <why> fix: design-part"
 assert_contains "[NY1] ...never deciding the issue's meaning" "$RULE" "Never decide the issue's meaning yourself"
 assert_contains "[NY1] a stated assumption is worked to" "$RULE" \
-    "Work to the reading a stage took in a question under Previous work"
+    "Work to the reading taken in a question under Previous work"
 assert_contains "[NY1] ...one thought wrong is a finding to the stage that raised it, never a silent override" "$RULE" \
-    "one you think wrong is a finding for the stage that raised it, never a silent override"
+    "one you think wrong is a finding of yours about that question, never a silent override"
 
 print_test_section "NY2: build"
 # shellcheck source=../../plugins/agent/build/plugin.sh

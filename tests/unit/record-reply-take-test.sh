@@ -155,7 +155,7 @@ fix: test, change"; _rc=$?
 assert_eq "[P12] ...and so are kinds set apart by anything but spaces" "1|yes" "$_rc|$(_yes grep -qF "line 2: each word of an answer's fix is one of the run's kinds" <<< "$_probs")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m12" "$ST" "$_f2: not-mine — elsewhere
 kinds: test"; _rc=$?
-assert_eq "[P12] ...and the kinds: list line is gone" "1|yes" "$_rc|$(_yes grep -qF "line 2: under an answer to another stage's record, only why, accepted if, quote and fix" <<< "$_probs")"
+assert_eq "[P12] ...and the kinds: list line is gone" "1|yes" "$_rc|$(_yes grep -qF "line 2: under an answer to a record you did not make, only why, accepted if, quote and fix" <<< "$_probs")"
 
 # ── P13: a new record in a state its first state moves to ───────────────────
 _m13="$(zb_rec_message engine build "" "" "$BU")"
