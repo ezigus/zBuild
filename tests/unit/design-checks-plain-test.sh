@@ -55,7 +55,7 @@ for _c in ACCEPTANCE_MISSING DONE_NO_EVIDENCE DONE_BAD_EVIDENCE WIRING_MISSING W
     fi
 done
 
-assert_contains "[D2] a design with no SPEC is said plainly" "$_fb1" "the design has no SPEC"
+assert_contains "[D2] a design with no SPEC is said plainly" "$_fb1" "the plan has no SPEC"
 assert_contains "[D2] a missing wiring record asks the question" "$_fb2" "which existing file calls the new code"
 assert_contains "[D2] a WIRING file that does not exist is said plainly" "$_fb3" "lib/gone.sh does not exist"
 assert_contains "[D2] evidence that does not exist is said plainly (#2304)" "$_fb3" \

@@ -113,7 +113,7 @@ _sp_last_good_put() {
     [[ "$_gc" =~ \"(outcome|verdict)\":\ *\"([a-z_]+)\" ]] && _gv="${BASH_REMATCH[2]}"
     declare -F zb_json_unescape_v > /dev/null || source "${BASH_SOURCE[0]%/*}/json-text.sh"
     [[ "$_gc" =~ \"reason\":\ *\"${ZB_JSON_STR_RE}\" ]] && zb_json_unescape_v _gr "${BASH_REMATCH[1]}"
-    _gr="${_gr//[$'\x01'-$'\x1f']/ }"
+    _gr="${_gr//[$'\x01'-$'\x1f'$'\x7f']/ }"
     _sp_put '\nIts last good output, from an earlier attempt (verdict: %s — %s)\n' "$_gv" "${_gr:0:$_ZB_SP_SUMMARY_MAX_BYTES}"
 }
 
@@ -458,7 +458,7 @@ _stage_block_previous_work() {
 }
 
 # _sp_put <format> [arg…] — printf onto the section being built (_SP_PW).
-_sp_put() { local _x; printf -v _x -- "$@"; _SP_PW+="$_x"; }
+_sp_put() { local _x; printf -v _x -- "$@"; _SP_PW+="$_x"; }  # onto the caller's local _SP_PW
 
 # _sp_kind_sections <records> <kinds-text> <parts-var> <order-var> — one
 # section a kind (ADR-067 §2): its records, then what earlier outputs of that
@@ -485,7 +485,7 @@ _sp_kind_sections() {
             _head=""; [[ "$_kt" == *$'\n- '"$_k"': '* ]] && { _head="${_kt#*$'\n- '"$_k"': '}"; _head="${_head%%$'\n'*}"; }
             printf '\n### %s: %s\n' "$_k" "$_head"
         fi
-        printf '%s' "${_skp[$_k]}"
+        printf '%s' "${_skp[$_k]:-}"
     done
 }
 

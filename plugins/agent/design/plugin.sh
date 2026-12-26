@@ -93,7 +93,7 @@ design_stage_run() {
     if [[ -z "$state_file" ]]; then
         error "design_stage_run: state_file argument required"
         stage_summary_write "${ZBUILD_ARTIFACT_DIR:+$ZBUILD_ARTIFACT_DIR/design-summary.md}" "design" "error" \
-            "the engine dispatched this stage with no state file, so it could not run" \
+            "it was dispatched with no state file, so it could not run" \
             "No work was attempted. This is an engine contract violation, not a fault in the change."
         return 1
     fi
@@ -122,14 +122,14 @@ _design_no_design() {
         [[ -n "$disp" ]] || disp="unavailable"
     fi
     case "$disp" in
-        timed_out)    head="Design ran out of time before writing its records." ;;
-        out_of_turns) head="Design ran out of turns before writing its records." ;;
+        timed_out)    head="the call ran out of time before writing the plan's records" ;;
+        out_of_turns) head="the call ran out of turns before writing the plan's records" ;;
         rate_limited) head="the model call was rate-limited" ;;
-        *)            head="no design was written ($reason)" ;;
+        *)            head="no plan was written ($reason)" ;;
     esac
     error "_design_stage_run_inner: $head"
     _design_write_outcome "$artifact_dir" "$disp" "$reason"
-    stage_summary_write "$artifact_dir/design-summary.md" "design" "error" "$head" "Design's records are as they were."
+    stage_summary_write "$artifact_dir/design-summary.md" "design" "error" "$head" "The plan's records are as they were."
     emit_event "plugin.result" "outcome=$disp" "plugin=design" "reason=$reason" "rc=$rc"
 }
 

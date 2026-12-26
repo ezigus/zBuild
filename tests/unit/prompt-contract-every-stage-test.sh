@@ -66,7 +66,7 @@
 #                the simplest way, a failing test understood first), issue-
 #                acceptance (a behaviour runs when the program runs; a file
 #                nothing uses), test-author's check (a narrower test does not
-#                do the part), design (the smallest design, the code's own
+#                do the part), design (the smallest plan, the code's own
 #                patterns); M5 (monitor) went with the monitor stage (#2680)
 #   E4 [moved]  : (#2363) "read data the way its writer writes it" (#1799) is a
 #                rule about writing code: it left the engine's rules for build,
@@ -280,6 +280,18 @@ for f in "$RAW"/*.txt; do
     assert_eq "[PN3] ${f##*/}: names no stage" "" "$(zb_test_stage_named "$_t")"
 done
 
+# ─── #2866/DN1: design's own text names no stage ───────────────────────────
+# Its writing and coverage calls, whole: no stage by name, by a stand-in or as
+# a word (ADR-067 §3). Set aside: the records the prompt shows (data) and the
+# engine's own section headings.
+_set_aside() { awk '/^[A-Z][A-Z0-9]+-[0-9]+(\.[0-9]+)*: /{r=1} r && /^$/{r=0; next} !r' "$1" \
+    | grep -v '^## ' | tr -s '[:space:]' '\n' | grep -v / || true; }
+for _s in design design-coverage; do
+    assert_eq "[#2866/DN1] (fixture) $_s's prompt was captured" "yes" "$([[ -s "$RAW/$_s.txt" ]] && echo yes || echo no)"
+    assert_eq "[#2866/DN1] $_s's prompt names no stage, by name, stand-in or word" "" \
+        "$(zb_test_other_stage_words "$REPO_ROOT" "$(_set_aside "$RAW/$_s.txt")")"
+done
+
 # ─── E5: no stage frames a persona ──────────────────────────────────────────
 _persp=()
 # The personas the stages run as: each manifest's `personas:` block (ADR-054 §8).
@@ -337,7 +349,7 @@ _m "[#2856/AS1] test-author's check: an assertion that checks more than its SPEC
 _m "[#2856/AS1] test-author: the false case and the boundaries of its SPEC's own condition are part of that SPEC" test-author "the case where its condition is false and the values at its boundaries are part of it"
 _m "[#2856/AS1] test-author's check: ...and so are not more than it" test-author-check "the case where its condition is false and the values at its boundaries are part of it"
 _m "[M7] intake's check: a listed requirement narrower than the issue misses the rest" intake-check "narrower than the issue's words"
-_m "[M6] design: the smallest design" design "the smallest design"
+_m "[M6] design: the smallest plan" design "the smallest plan"
 _m "[M8] design's coverage check: a requirement too loose for any SPEC to settle is said so" design-coverage "the issue must be fixed by its owner"
 _m "[M6] ...the patterns the code already follows" design "patterns the code already follows"
 

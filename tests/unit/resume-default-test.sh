@@ -115,7 +115,7 @@ DESIGN_EVENTS="$TEST_TEMP_DIR/design-events"; : > "$DESIGN_EVENTS"
 # The model: design's call answers in design's records (#2678), so the stage
 # reaches its success path; its validator call answers that all holds.
 route_to_model() {
-    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
+    if [[ "$2" == *"You are checking whether a PLAN"* ]]; then
         printf 'RQWORK-1: holds — covered by DSFRSH-1\n\nDSFRSH-1: holds — it holds\n'; return 0
     fi
     echo call >> "$MODEL_CALLS"
@@ -174,7 +174,7 @@ assert_contains "[R5] ...this run's design is the one the model wrote" \
     "$(jq -r '[.records[].text] | join(" ")' "$TEST_TEMP_DIR/r5/state/artifacts/design-output.json" 2>/dev/null)" "Design (fresh)"
 _r5_prompt="$(tr '\n' ' ' < "$TEST_TEMP_DIR/r5/prompt-seen.txt" 2>/dev/null | tr -s ' ')"
 assert_contains "[R5] ...the prior design reaches the prompt" "$_r5_prompt" "Design (prior)"
-assert_contains "[R5] ...as design's latest design, every claim re-checked against the tree" "$_r5_prompt" "### YOUR DESIGN, AND FINDINGS FOR YOU"
+assert_contains "[R5] ...as design's latest design, every claim re-checked against the tree" "$_r5_prompt" "### YOUR PLAN, AND FINDINGS FOR YOU"
 # ADR-069 §3: a solution the issue proposes is a starting point for design too.
 assert_contains "[DB1] design is told a recorded decision binds" "$_r5_prompt" \
     "A section that records a decision (for example \"Decision:\") is binding"

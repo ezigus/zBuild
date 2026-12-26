@@ -53,40 +53,21 @@ _design_stage_run_inner() {
     # What the writing call is shown: the issue's requirements and limits, and
     # design's own records (its parts, its open findings) with the findings
     # other stages raised for it.
+    # shellcheck disable=SC2034  # view, reqv: read by _design_prompt_whole
     local msg="" view="" reqv=""
     _ZB_ABOUT_WHY=""
     if ! _design_view_v msg view "$rec" "$artifact_dir" "$_req_f"; then
-        _design_write_outcome "$artifact_dir" broken "design could not read the records it is shown: ${_ZB_ABOUT_WHY:-$rec}"
+        _design_write_outcome "$artifact_dir" broken "the records shown could not be read: ${_ZB_ABOUT_WHY:-$rec}"
         return 1
     fi
     if [[ -n "$_req_f" && -s "$_req_f" ]]; then
         local _rids; _rids="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_open) | .id] | join(" ")' "$_req_f" 2>/dev/null)"
+        # shellcheck disable=SC2034  # read by _design_prompt_whole
         [[ -n "$_rids" ]] && reqv="$(zb_rec_render_prompt "$(zb_rec_message engine design "$_rids" "" "$_req_f" 2>/dev/null)" "$_req_f" 2>/dev/null)"
     fi
-    local _start _framing="" _judged _triage
-    if [[ -s "$rec" ]]; then
-        _start="Your design so far is shown under YOUR DESIGN, with the findings of your own checks. Refine it: check every part against the code as it is now and the issue's requirements as they are now, change what no longer holds, and fix what each finding names. Keep what still holds; do not start over. If a finding says a code SPEC's test already passes on the code from before this change, rewrite that SPEC so its test fails on the old code and passes after — or, if the code already does it, make it a done SPEC and name its evidence (evidence: <a file> | <one of its lines>, or an existing test file). The evidence is checked."
-    else
-        _start="There is no design yet. Write a first version early, saving it to the file above as you go, then improve it."
-    fi
-    _design_judged_rules_v _judged  # #2668 (ADR-069 §3): the check's rules, in its words
-    _triage="A finding is yours only if changing the design would fix it. Leave the others — a bug in the code, a test that does not run, a lint failure — and do not investigate them; answer each: not-mine, saying which kind must change."
-    local _data="" _p
-    [[ -n "$_base_dir" ]] && _data+=$'\n'"### The code from before this change"$'\n'"The commit this branch started from is a copy at $_base_dir. A done SPEC is checked there: to see whether the code from before your change already does something, open the file there, not in the working copy."$'\n'
-    [[ -n "$_issue" ]] && _data+=$'\n'"### The issue, in its own words"$'\n'"$_issue"$'\n'
-    [[ -n "$reqv" ]] && _data+=$'\n'"### Requirements from the issue, as records"$'\n'"$reqv"$'\n\n'"Every requirement above must be covered by at least one SPEC (its requirements: names it). A requirement the code already meets is covered by a done SPEC with evidence."$'\n'
-    [[ -n "$_terms" ]] && _data+=$'\n'"### Terms from the issue — each means this, and only this"$'\n'"$_terms"$'\n'
-    [[ -n "$_lims" ]] && _data+=$'\n'"### Limits from the issue — what this change must not do"$'\n'"$_lims"$'\n\n'"Write no SPEC for a limit, and no step that does what one forbids."$'\n'
-    [[ -n "$view" ]] && _data+=$'\n'"### YOUR DESIGN, AND FINDINGS FOR YOU"$'\n'"$view"$'\n'
-    local prompt_input_file="$artifact_dir/design-prompt.txt" _composed
-    _p="$(_design_prompt_text)"
-    if ! _composed="$(stage_prompt_compose_parts "$_p
-$_data
-
-## What you must not do
-- Do not write any file other than the file above and your notes file.
-  Do not change the code: the design says what changes, it does not make the
-  change.")"; then
+    local prompt_input_file="$artifact_dir/design-prompt.txt" _composed _p
+    _p="$(_design_prompt_whole)"
+    if ! _composed="$(stage_prompt_compose_parts "$_p")"; then
         error "_design_stage_run_inner: the prompt could not be composed — the engine's blocks are missing"
         _design_write_outcome "$artifact_dir" broken "prompt_not_composed"
         return 1
@@ -106,12 +87,12 @@ $_data
         _design_no_design "$artifact_dir" "$_ZB_REC_TAKE_ASK_RC"
         return 1
     elif (( rc == 2 )); then
-        _design_write_outcome "$artifact_dir" unusable "design's reply could not be used, even when asked again: ${_ZB_REC_TAKE_WHY#unusable: }"
-        stage_summary_write "$artifact_dir/design-summary.md" "design" "fail" "design's reply could not be used" "- ${_ZB_REC_TAKE_WHY#unusable: }"
+        _design_write_outcome "$artifact_dir" unusable "the reply could not be used, even when asked again: ${_ZB_REC_TAKE_WHY#unusable: }"
+        stage_summary_write "$artifact_dir/design-summary.md" "design" "fail" "the reply could not be used" "- ${_ZB_REC_TAKE_WHY#unusable: }"
         emit_event "plugin.result" "outcome=unusable" "plugin=design" "reason=reply_unusable"
         return 1
     elif (( rc != 0 )); then
-        _design_write_outcome "$artifact_dir" broken "design could not write its records: ${_ZB_REC_TAKE_WHY:-the write failed}"
+        _design_write_outcome "$artifact_dir" broken "the plan's records could not be written: ${_ZB_REC_TAKE_WHY:-the write failed}"
         return 1
     fi
     local _cut="" _crc=0; IFS= read -r _crc 2>/dev/null < "$reply_copy.rc" || _crc=0
@@ -130,7 +111,7 @@ $_data
         _items+="${_DESIGN_VIOLATION_ABOUT[_i]:-$_rqs}"$'\x1f'"$(_dck_plain "${_DESIGN_VIOLATIONS[_i]}")"$'\n'
     done
     if ! _design_findings_set "$rec" design-part-check "$_items"; then
-        _design_write_outcome "$artifact_dir" broken "design could not write its records"
+        _design_write_outcome "$artifact_dir" broken "the plan's records could not be written"
         return 1
     fi
 
@@ -139,17 +120,17 @@ $_data
     # stand, and the try says coverage was not checked.
     if [[ -n "$_req_f" || -n "$_lims" ]]; then
         if ! _design_validate "$rec" "$_req_f" "$_issue" "$_lims" "$_terms" "$tier" && [[ ${#_DESIGN_VIOLATIONS[@]} -gt 0 ]]; then
-            _design_write_outcome "$artifact_dir" unusable "the design fails ${#_DESIGN_VIOLATIONS[@]} of its checks; coverage was not checked ($_DESIGN_VAL_OUTCOME)${_cut}"
+            _design_write_outcome "$artifact_dir" unusable "the plan fails ${#_DESIGN_VIOLATIONS[@]} of its checks; coverage was not checked ($_DESIGN_VAL_OUTCOME)${_cut}"
             stage_summary_write "$artifact_dir/design-summary.md" "design" "fail" \
-                "the design fails ${#_DESIGN_VIOLATIONS[@]} check(s); coverage was not checked" "The findings are design's open records; the next try is shown them."
+                "the plan fails ${#_DESIGN_VIOLATIONS[@]} check(s); coverage was not checked" "The findings are the plan's open records; the next try is shown them."
             emit_event "plugin.result" "outcome=unusable" "plugin=design" "reason=checks_failed"
             return 1
         elif [[ -n "$_DESIGN_VAL_OUTCOME" ]]; then
             error "_design_stage_run_inner: the validator could not judge the design ($_DESIGN_VAL_OUTCOME)"
             _design_write_outcome "$artifact_dir" "$_DESIGN_VAL_OUTCOME" "coverage_check_failed${_cut}${_DESIGN_VAL_WHY:+: $_DESIGN_VAL_WHY}"
             stage_summary_write "$artifact_dir/design-summary.md" "design" "error" \
-                "the check that the design covers the issue could not be run ($_DESIGN_VAL_OUTCOME)" \
-                "Design's records hold this try's design, unchecked by its validator."
+                "the check that the plan covers the issue could not be run ($_DESIGN_VAL_OUTCOME)" \
+                "The plan's records hold this try's plan, unchecked."
             emit_event "plugin.result" "outcome=$_DESIGN_VAL_OUTCOME" "plugin=design" "reason=coverage_check_failed"
             return 1
         fi
@@ -163,9 +144,9 @@ $_data
     if [[ -n "$_open" ]]; then
         local _n; _n="$(grep -c . <<< "$_open")"
         emit_event "design.checks.failed" "plugin=design" "findings=$_n"
-        _design_write_outcome "$artifact_dir" unusable "the design fails $_n of its checks${_cut}"
+        _design_write_outcome "$artifact_dir" unusable "the plan fails $_n of its checks${_cut}"
         stage_summary_write "$artifact_dir/design-summary.md" "design" "fail" \
-            "the design fails $_n check(s)" "The findings are design's open records; the next try is shown them."
+            "the plan fails $_n check(s)" "The findings are the plan's open records; the next try is shown them."
         emit_event "plugin.result" "outcome=unusable" "plugin=design" "reason=checks_failed"
         return 1
     fi

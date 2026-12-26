@@ -11,7 +11,7 @@
 # and that the SPECs covering a requirement must demand ALL of it.
 #
 # JR1 [change] design's prompt has every rule its check judges a SPEC line by,
-#              under HOW YOUR DESIGN IS JUDGED, word for word
+#              under HOW YOUR PLAN IS JUDGED, word for word
 # JR2 [change] every line of that section is word for word in the check's
 #              prompt: one text, so the two cannot drift
 # JR3 [change] design's prompt tells it to check every part of the design
@@ -97,29 +97,29 @@ assert_eq "[#2855/OK2] design's prompt on a later try claims nothing about when 
 # check has always said it: the four #1608's writer was not told, the three
 # facts of a status, and each problem a refused line is named by.
 _RULES=(
-    "Judge every part of the design — each SPEC line, the steps and the decisions — against everything the issue gives you: its REQUIREMENTS, its LIMITS, its TERMS and its own words."
-    "Every part must be needed by them and agree with them. A part carried over from an earlier design is judged the same as a new one."
+    "Judge every part of the plan — each SPEC line, the steps and the decisions — against everything the issue gives you: its REQUIREMENTS, its LIMITS, its TERMS and its own words."
+    "Every part must be needed by them and agree with them. A part carried over from an earlier plan is judged the same as a new one."
     "Find EVERY part that commits to something that the issue does not ask for, or that contradicts it — not only the first."
     "Every SPEC shown in full is such a part, line by line."
     "Check each SPEC's status against the code from before this change and the issue. Its status follows from three facts:"
     "- Is it a change to a document only? Then it is [doc]."
     "- If not, does the code from before this change already behave as the SPEC says — by any route, a fallback included? If not, it is [code]."
     "- If it does, is work still needed that changes no behaviour — a test, a config, a refactor? Then it is [no-code]; if none, it is [done]."
-    "When a SPEC is a test the issue asks for, judge the behaviour that test proves: when the code already behaves so, no test of it existing yet does not make it [code]."
+    "When a SPEC is a test the issue asks for, judge the behaviour that test proves: when the code already behaves so, whether a test of it exists does not make it [code]."
     "Several SPECs may cover one requirement together, one thing each: judge every SPEC that names it, together."
     "Mapping is not enough: those SPECs together must demand ALL of the requirement. A set of SPECs that demands less than the requirement — a subset of the cases, a weaker condition, some of the files, a narrower scope — leaves it uncovered. Name the requirement as uncovered and say what the SPECs leave out."
     "- not-asked — the line commits to something the issue does not ask for, or contradicts it"
     "- untestable — only for a Then, or an And under a Then: it must be something a test can observe after the When — an output, a result, a file the code writes, an event — never what a file or a test contains, and never \"it works\""
-    "- how — the line says how the code is built, or how a test sets something up or checks it; a Given names the situation the code is in, never the steps a test takes to get there"
+    "- how — the line says how the code is written, or how a test sets something up or checks it; a Given names the situation the code is in, never the steps a test takes to get there"
     "- contradicts — the line cannot be true together with something else, and WHY says what and where"
     "- duplicate — only for the When: another SPEC already has this action, and WHY names it"
-    "- new-owner — only on Title: the SPEC builds something new for a job that something in the code from before this change already does; the QUOTE is a line of that existing owner, as <file> | <one line of it>"
+    "- new-owner — only on Title: the SPEC makes something new for a job that something in the code from before this change already does; the QUOTE is a line of that existing owner, as <file> | <one line of it>"
     "- test — a step whose work is writing or changing a test: a test is not a design part."
     "- unhandled — a decision that relies on an outside thing it does not say how it handles."
 )
 # The check says every rule whatever it judges.
 _RULES_ALWAYS=( "${_RULES[@]}" )
-_RECHECK="Before you answer, check every part of the design against these rules — the parts you kept as well as the parts you changed, not only the parts a finding names."
+_RECHECK="Before you answer, check every part of the plan against these rules — the parts you kept as well as the parts you changed, not only the parts a finding names."
 
 # ── JR11: what each status carries, and a removal's form (#2802) ─────────
 _CARRIES=(
@@ -142,7 +142,7 @@ for _r in "It has no test and no parts" "what the doc must tell a reader." "not 
 done
 
 # ── JR1: the section and the rules in design's prompt ───────────────────────
-assert_contains "[JR1] design's prompt has a HOW YOUR DESIGN IS JUDGED section" "$_dp_raw" "HOW YOUR DESIGN IS JUDGED"
+assert_contains "[JR1] design's prompt has a HOW YOUR PLAN IS JUDGED section" "$_dp_raw" "HOW YOUR PLAN IS JUDGED"
 for _r in "${_RULES[@]}"; do
     assert_contains "[JR1] design's prompt: ${_r:0:60}" "$_dp" "$_r"
 done
@@ -151,7 +151,7 @@ done
 # The section runs from its heading to the instruction to check the whole design.
 _missing="" _in=0 _n=0
 while IFS= read -r _l; do
-    if [[ "$_l" == *"HOW YOUR DESIGN IS JUDGED"* ]]; then _in=1; continue; fi
+    if [[ "$_l" == *"HOW YOUR PLAN IS JUDGED"* ]]; then _in=1; continue; fi
     (( _in )) || continue
     [[ "$_l" == "Before you answer"* ]] && break
     _t="$(_flat "$_l")"; _t="${_t# }"; _t="${_t% }"
@@ -161,7 +161,7 @@ while IFS= read -r _l; do
 done <<< "$_dp_raw"
 assert_eq "[JR2] every line of the section is word for word in the check's prompt" "" "$_missing"
 # ...and every rule above is inside the section, not only somewhere in the prompt.
-_sec="${_dp_raw#*HOW YOUR DESIGN IS JUDGED}"; [[ "$_sec" == "$_dp_raw" ]] && _sec=""
+_sec="${_dp_raw#*HOW YOUR PLAN IS JUDGED}"; [[ "$_sec" == "$_dp_raw" ]] && _sec=""
 _sec="$(_flat "${_sec%%Before you answer*}")"
 for _r in "${_RULES[@]}"; do
     assert_contains "[JR2] the section, before the instruction: ${_r:0:50}" "$_sec" "$_r"
@@ -207,7 +207,7 @@ assert_eq "[JR5] the check names lines by its problems (fixture)" "yes" "$([[ "$
 assert_eq "[JR5] every problem the check can name is in design's section" "" "${_missing5:-}"
 
 # ── JR6: a later try is told the rules and to check the whole design ─────────
-assert_contains "[JR6] (fixture) the later try refines its design so far" "$_dpr" "Your design so far is shown under YOUR DESIGN"
+assert_contains "[JR6] (fixture) the later try refines its design so far" "$_dpr" "Your plan so far is shown under YOUR PLAN"
 for _r in "${_RULES[@]}"; do
     assert_contains "[JR6] design's prompt on a later try: ${_r:0:50}" "$_dpr" "$_r"
 done
@@ -247,7 +247,7 @@ assert_eq "[JR7] the rules' unquoted heredocs hold no other \$, backtick or back
 # A forbidden word put into the section's heading line is reported.
 _LR="$TEST_TEMP_DIR/lintroot"; mkdir -p "$_LR/config" "$_LR/plugins/agent/design/lib"
 printf 'plugins/agent/design/lib/judged-rules.sh\n' > "$_LR/config/model-facing-sources.txt"
-sed 's/HOW YOUR DESIGN IS JUDGED — a check reads/HOW YOUR DESIGN IS JUDGED — NEGCTL reads/' \
+sed 's/HOW YOUR PLAN IS JUDGED — a check reads/HOW YOUR PLAN IS JUDGED — NEGCTL reads/' \
     "$REPO_ROOT/plugins/agent/design/lib/judged-rules.sh" > "$_LR/plugins/agent/design/lib/judged-rules.sh"
 assert_eq "[JR8] (fixture) the word is in the heading line" "1" "$(grep -c 'JUDGED — NEGCTL reads' "$_LR/plugins/agent/design/lib/judged-rules.sh")"
 _lrc=0; bash "$REPO_ROOT/scripts/lib/lint-plain-prompts.sh" "$_LR" >/dev/null 2>&1 || _lrc=$?
@@ -265,7 +265,7 @@ while IFS= read -r _l; do
 done < "$REPO_ROOT/plugins/agent/design/lib/judged-rules.sh"
 _stray="" _in=0
 while IFS= read -r _l; do
-    [[ "$_l" == *"HOW YOUR DESIGN IS JUDGED"* ]] && _in=1
+    [[ "$_l" == *"HOW YOUR PLAN IS JUDGED"* ]] && _in=1
     (( _in )) || continue
     [[ -n "${_l//[[:space:]]/}" ]] && { [[ $'\n'"$_hd" == *$'\n'"$_l"$'\n'* ]] || _stray+="$_l | "; }
     [[ "$_l" == "Before you answer"* ]] && break

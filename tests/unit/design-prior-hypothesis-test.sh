@@ -82,7 +82,7 @@ for _case in 2 5 5b; do
     ( cd "$FIX" && ZBUILD_CYCLE_ITER=$_iter ZBUILD_STAGE_TRY=2 _design_stage_run_inner "$FIX/state$_case/scope-manifest.md" "$ADc" >/dev/null 2>&1 ) || true
     Pc="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt.txt" 2>/dev/null)"
     assert_contains "[SPEC-2] ($_case) the latest design is carried into the prompt" "$Pc" "LATEST-DESIGN-$_case"
-    assert_contains "[SPEC-2] ($_case) as YOUR DESIGN" "$Pc" "### YOUR DESIGN, AND FINDINGS FOR YOU"
+    assert_contains "[SPEC-2] ($_case) as YOUR DESIGN" "$Pc" "### YOUR PLAN, AND FINDINGS FOR YOU"
     assert_contains "[SPEC-2] ($_case) every part is re-checked against the code as it is now" "$Pc" "check every part against the code as it is now"
     assert_contains "[SPEC-6] ($_case) every part it keeps is checked against the requirements as they are now" "$Pc" \
         "and the issue's requirements as they are now"

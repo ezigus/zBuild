@@ -67,6 +67,7 @@ _build_findings_set() {
     [[ -d "${err%/*}" ]] || err=/dev/null
     local items="${3:-}"
     [[ -z "$items" ]] || _build_findings_about_v items "$art" "$items" || return 1
+    # was: the check's former name, whose findings in earlier records are its own.
     local ck="${4:-change-check}" was="${4:-change-check}"
     [[ "$ck" == change-check ]] && was=build-check
     zb_stage_findings_set "$art/build-output.json" build "${_BUILD_PX:-BU}CHCK" "$ck" change "$items" "$keep" "$was" 2> "$err" || rc=$?

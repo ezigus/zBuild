@@ -29,7 +29,7 @@ set +e
 GOOD=$'DSWORK: proposed — the docs say so\ntype: spec\ntag: no-code\nrequirements: RQWORK-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 MOCK_REPLY="$GOOD"
 route_to_model() {
-    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
+    if [[ "$2" == *"You are checking whether a PLAN"* ]]; then
         printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; return 0
     fi
     printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt.txt"; printf '%s\n' "$MOCK_REPLY"; return 0
@@ -60,7 +60,7 @@ assert_eq "T2: no SPEC: the stage returns rc=1" "1" "$rc"
 assert_eq "T2: ...with outcome unusable (the engine runs design again)" "unusable" \
     "$(jq -r '.outcome // "MISSING"' "$AD/design-output.json" 2>/dev/null)"
 assert_contains "T2: ...and the finding names it" \
-    "$(jq -r '.records[] | select(.kind == "finding" and .state == "open") | .text' "$AD/design-output.json" 2>/dev/null)" "the design has no SPEC"
+    "$(jq -r '.records[] | select(.kind == "finding" and .state == "open") | .text' "$AD/design-output.json" 2>/dev/null)" "the plan has no SPEC"
 
 # ─── T3: an existing test file is not touched ───────────────────────────────
 _setup t3; MOCK_REPLY="$GOOD"

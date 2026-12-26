@@ -43,7 +43,7 @@ _MOCK_ROUTER_RC=0
 GOOD=$'DSWORK: proposed — works\ntype: spec\ntag: no-code\nrequirements: RQWORK-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 _MOCK_REPLY="$GOOD"
 route_to_model() {
-    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
+    if [[ "$2" == *"You are checking whether a PLAN"* ]]; then
         printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; return 0
     fi
     printf '%s' "$_MOCK_REPLY"
@@ -128,14 +128,14 @@ assert_eq "[SPEC-5] ...and keeps its records" "DSWORK-1" "$(jq -r '[.records[] |
 # ─── SPEC-7: a reply its rules refuse ────────────────────────────────────────
 _setup_fixture t7; _MOCK_REPLY=$'```acceptance\nDSWORK-1[no-code]: works\n```'
 _design_stage_run_inner "$_F_SCOPE" "$_F_ARTIFACTS"; _rc=$?
-_assert_error_path "SPEC-7" "a reply in the old form" "design's reply could not be used"
+_assert_error_path "SPEC-7" "a reply in the old form" "the reply could not be used"
 
 # ─── SPEC-8: records that fail design's checks ───────────────────────────────
 _setup_fixture t8; _MOCK_REPLY=$'DSDECI: proposed — Minimal.\ntype: decision'
 _design_stage_run_inner "$_F_SCOPE" "$_F_ARTIFACTS"; _rc=$?
 _assert_error_path "SPEC-8" "no SPEC" "fails"
 assert_contains "[SPEC-8] the finding is design's open record" \
-    "$(jq -r '.records[] | select(.kind == "finding" and .state == "open") | .text' "$_F_ARTIFACTS/design-output.json" 2>/dev/null)" "the design has no SPEC"
+    "$(jq -r '.records[] | select(.kind == "finding" and .state == "open") | .text' "$_F_ARTIFACTS/design-output.json" 2>/dev/null)" "the plan has no SPEC"
 
 _test_cleanup_hook() { cleanup_test_env; }
 print_test_results

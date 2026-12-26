@@ -44,7 +44,7 @@ NO_WIRING=$'DSWORK: proposed — the docs say so\ntype: spec\ntag: no-code\nrequ
 # and returns RC (124: ran out of time); the validator answers that it holds.
 WRITE=""; RC=0
 route_to_model() {
-    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
+    if [[ "$2" == *"You are checking whether a PLAN"* ]]; then
         printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; return 0
     fi
     local n t
@@ -83,11 +83,15 @@ assert_eq "[D1] one model call, though its design fails a check" "1" "$CALLS"
 assert_eq "[D2] a design that fails its checks is unusable" "unusable" "$OUTCOME"
 assert_contains "[D2] its finding is design's open record" "$FINDINGS" "which existing file calls the new code"
 # #2470 (ADR-067 §8): the summary says where the findings are, never copies them.
-assert_contains "[D2] the summary says where the findings are" "$(cat "$_F_ART/design-summary.md" 2>/dev/null)" "The findings are design's open records"
+assert_contains "[D2] the summary says where the findings are (#2866: no stage named)" "$(cat "$_F_ART/design-summary.md" 2>/dev/null)" "The findings are the plan's open records"
+# shellcheck source=../lib/stage-named.sh
+source "$REPO_ROOT/tests/lib/stage-named.sh"
+assert_eq "[#2866/DN2] a failed try's summary and its reason name no stage" "|" \
+    "$(zb_test_other_stage_words "$REPO_ROOT" "$(tail -n +2 "$_F_ART/design-summary.md" 2>/dev/null)")|$(zb_test_other_stage_words "$REPO_ROOT" "$(jq -r '.reason // ""' "$_F_ART/design-output.json" 2>/dev/null)")"
 
 # ── D8 ───────────────────────────────────────────────────────────────────────
 assert_contains "[D8] the prompt says a finding is design's only if a design change would fix it" \
-    "$(cat "$TEST_TEMP_DIR/design-prompt-1" 2>/dev/null)" "only if changing the design would fix it"
+    "$(cat "$TEST_TEMP_DIR/design-prompt-1" 2>/dev/null)" "only if changing the plan would fix it"
 
 # ── D9 ───────────────────────────────────────────────────────────────────────
 _fresh; WRITE="$GOOD"; RC=124

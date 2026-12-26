@@ -87,7 +87,7 @@ print_test_section "G3–G5: design's check"
 J="$TEST_TEMP_DIR/g3.out"
 if [[ "$(_l "$J" G3)" == *needs_cleanup* ]]; then assert_fail "[G3] the check no longer asks needs_cleanup" "it still does"
 else assert_pass "[G3] the check no longer asks needs_cleanup"; fi
-assert_contains "[G3] its how covers how a test sets it up or checks it" "$(_l "$J" G3)" "how — the line says how the code is built, or how a test sets something up or"
+assert_contains "[G3] its how covers how a test sets it up or checks it" "$(_l "$J" G3)" "how — the line says how the code is written, or how a test sets something up or"
 assert_eq "[G4] a needs_cleanup answer cannot be used" "unusable" "$(_l "$J" G4)"
 assert_contains "[G5] a Given that says how a test sets it up is a finding about the SPEC" "$(_l "$J" G5)" "DSPROB-1|Given: it says how a test sets the platform"
 assert_contains "[G5] ...whose ACCEPTED IF names the situation, not the test's steps" "$(_l "$J" G5)" "ACCEPTED IF: the platform is macOS when the library loads"

@@ -104,7 +104,7 @@ zb_test_stage_index "$FIX/state/stage-inputs.json" "intake_records=$RF"
 DRAFT="$DESIGN"$'\n\nDSWIRE: proposed — the runner\ntype: wiring\nfiles: none'
 ( export ZBUILD_CURRENT_STAGE=design; source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
   route_to_model() {
-      if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
+      if [[ "$2" == *"You are checking whether a PLAN"* ]]; then
           printf '%s\n' 'DSCLAI-1: holds — it holds' '' 'DSCHCK: open — nothing anyone could observe shows an event is reported well — ACCEPTED IF: the requirement names the event a test can see' 'check: none' 'about: RQCLAM-1' 'quote: a refused claim is reported as an event'
           return 0
       fi

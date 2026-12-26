@@ -114,14 +114,14 @@ assert_contains "[SPEC-1] the finding names the requirement and why" "$FX" "RQST
 # ── SPEC-7 / SPEC-8 / SPEC-9 / J1 / E1 / E2: the prompt ──────────────────────
 _PS="$(tr -s '[:space:]' ' ' < "$_P_FILE")"
 assert_contains "[SPEC-7] a requirement about how the change is verified is not uncovered" "$_PS" \
-    "a requirement about how the change is verified (the tests fail first, the suite is green) is judged once the change exists, and is not uncovered"
+    "A requirement about how the change is verified (the tests fail first, the suite is green) is not judged here, and is not uncovered"
 assert_contains "[SPEC-8] a narrower SPEC leaves the requirement uncovered" "$_PS" "demands less than the requirement"
 assert_contains "[SPEC-8] ...naming the ways a SPEC narrows" "$_PS" "a subset of the cases"
 assert_contains "[SPEC-9] an already-done SPEC covers its requirement" "$_PS" "A done SPEC covers its requirement"
 assert_contains "[J1] several SPECs may cover one requirement together" "$_PS" "Several SPECs may cover one requirement together"
 assert_contains "[J1] ...judged together" "$_PS" "judge every SPEC that names it, together"
-assert_contains "[E1] it asks for EVERY problem, not only the first" "$_PS" "Find EVERY problem — not only the first"
-assert_contains "[E1] ...because the next round fixes only what is listed" "$_PS" "fixes only what you list"
+assert_contains "[E1] it asks for EVERY problem, not only the first" "$_PS" "Find EVERY problem, not only the first"
+assert_contains "[E1] ...because only what is listed can be fixed (#2866: no claim about when)" "$_PS" "only what you list can be fixed"
 assert_eq "[E2] the answer is not capped at three lines" "0" "$(grep -c 'at most three lines' <<< "$_PS" || true)"
 
 # ── #2032: a failed call is classified ───────────────────────────────────────

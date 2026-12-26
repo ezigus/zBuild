@@ -43,7 +43,7 @@ set +e
 DOCS=$'DSDOCW: proposed — the docs say so\ntype: spec\ntag: no-code\nrequirements: RQDOCS-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 DRAFT="" REPLY2=""
 route_to_model() {
-    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
+    if [[ "$2" == *"You are checking whether a PLAN"* ]]; then
         printf '%s\n' "$2" > "$TEST_TEMP_DIR/judge-prompt"
         printf 'RQDOCS-1: holds — covered by DSDOCW-1\n\nDSDOCW-1: holds — it holds\n\nDSNOTE-1: holds — it holds\n'; return 0
     fi

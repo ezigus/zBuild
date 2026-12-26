@@ -47,7 +47,7 @@ NO_WIRING=$'DSDOCS: proposed — the docs say so\ntype: spec\ntag: no-code\nrequ
 DESIGNS=(); JUDGE=(); JUDGE_RC=0
 route_to_model() {
     local n
-    if [[ "$2" != *"You are checking whether a DESIGN"* ]]; then
+    if [[ "$2" != *"You are checking whether a PLAN"* ]]; then
         n=$(( $(cat "$TEST_TEMP_DIR/design-calls" 2>/dev/null || echo 0) + 1 ))
         printf '%s' "$n" > "$TEST_TEMP_DIR/design-calls"
         printf '%s\n' "$2" > "$TEST_TEMP_DIR/design-prompt-$n"

@@ -100,7 +100,7 @@ _cp="$(_flat "$(cat "$_CP.1" 2>/dev/null)")"
 assert_contains "[BT2] the check judges a requested test by the behaviour it proves" "$_cp" \
     "When a SPEC is a test the issue asks for, judge the behaviour that test proves"
 assert_contains "[BT2] ...code that already does it is BEFORE yes, though no test exists yet" "$_cp" \
-    "no test of it existing yet does not make it [code]"
+    "whether a test of it exists does not make it [code]"
 assert_contains "[BT3] the check offers check: test, saying a test is not a design part (F28: no stage named)" "$_cp" \
     "test — a step whose work is writing or changing a test: a test is not a design part."
 _f="$(jq -r '[.records[] | select(.kind == "finding" and .fields.check == "validator:test" and .state == "open") | "\(.fields.about)|\(.text)"] | join("\n")' "$DM" 2>/dev/null)"

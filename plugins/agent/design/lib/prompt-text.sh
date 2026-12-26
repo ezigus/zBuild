@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/design/lib/prompt-text.sh — the text of design's writing call:
-# the design written as design's records, in the one record reply form (#2678,
+# the plan written as its records, in the one record reply form (#2678,
 # ADR-067 §5). It reads the locals of _design_stage_run_inner, its only caller
 # (bash's dynamic scope).
 #
@@ -18,14 +18,14 @@ _design_prompt_text() {
     # Read into a variable and printed: no cat to start (ADR-065).
     local _dpt; IFS= read -r -d '' _dpt <<DESIGN_PROMPT || true
 ## What you own
-Your job: write the design — the change's decisions, its acceptance contract
+Your job: write the plan — the change's decisions, its acceptance contract
 and its work steps — as your records. Your reply is your records, in the form
 below; write it to this EXACT absolute path as you go, and give it as your
 answer when you finish. What the file holds when your time runs out still
 counts:
   ${reply_copy}
 
-Choose the smallest design that does what the requirements need, and follow the
+Choose the smallest plan that does what the requirements need, and follow the
 patterns the code already follows rather than adding a one-off.
 
 ${_start}
@@ -33,7 +33,7 @@ ${_start}
 ${_triage}
 
 ## How you write your records
-Each part of the design is one record, one block, a blank line after each:
+Each part of the plan is one record, one block, a blank line after each:
 
 ${_px}CODE: proposed — <its words>
 type: <spec, step, wiring, supersedes, decision or title>
@@ -47,7 +47,7 @@ digits, starting with a letter, that say what it is about. Records about the
 same thing share the code.
 ${_rf}
 
-A record you already have (shown under YOUR DESIGN) you change with its id: new
+A record you already have (shown under YOUR PLAN) you change with its id: new
 words, or a field given again, which replaces it:
   ${_px}LOOP-1: proposed — <its new words>
   parts: Given: …
@@ -56,11 +56,11 @@ one that still holds as it is: write nothing for it. A removed id is never used
 again.
 
 ### The decisions and the title
-One record of type title for the design's title, and one of type decision for
+One record of type title for the plan's title, and one of type decision for
 each decision: the goal, the context, what you decided and why. Before you add
 a file or a mechanism, find what already owns the job: the plugin kinds in
 docs/ARCHITECTURE.md, the ADRs for the area, the existing plugins and
-libraries. Build on it, not beside it, and say in a decision what you found and
+libraries. Add to it, not beside it, and say in a decision what you found and
 why you used it or not.
 
 ### The SPECs: what this change must deliver
@@ -103,7 +103,7 @@ Its tag says what work it needs. Look at the code before you choose:
   commit this branch started from. A done SPEC still gets a test: it proves the
   finished change still does what the old code did.
 A change that edits code needs at least one code SPEC. You name no test file:
-the tests are written after the design, and a SPEC's test is found by its tag.
+a SPEC's test is found by its tag.
 
 ### The steps: the ordered work that changes the code
 One record of type step for each piece of work, in the order the work follows them:
@@ -111,7 +111,7 @@ One record of type step for each piece of work, in the order the work follows th
 ${_px}STEP: proposed — <what to do, in one sentence>
 type: step
 areas: <the one file it changes, by its path from the repository root>
-serves: <the SPECs it does part of: one already in your design by its id (DSLOOP-1); one you make in this reply by its code (DSLOOP), since its number is added after>
+serves: <the SPECs it does part of: one already in your plan by its id (DSLOOP-1); one you make in this reply by its code (DSLOOP), since its number is added after>
 
 A step says where and how; it points to the SPECs it serves and does not
 restate what they require. An area is one file's path from the repository
@@ -132,7 +132,7 @@ files: <the existing files whose code calls the new behaviour, comma separated>
 The place a running program reaches the new code from — not the file that
 implements it, and not a test; a list, schema or config entry is never it. If
 that file were put back to how it is today, at least one test of this change
-would fail: after the build it is put back, and a test must then fail. If
+would fail. If
 nothing calls the new code yet, files: none.
 
 ### Checks this change makes wrong
@@ -154,11 +154,11 @@ Name each outside assumption in a decision, with how it is handled: which step
 creates it, or checks it and fails clearly, or why it is safe to assume.
 
 ### Findings for you
-A finding another stage raised about your records, or about the design, is
+A finding about your records that you did not raise is
 shown under FINDINGS FOR YOU: answer each, with its id, after you change what
 it needs:
 ${_dans}
-A finding of your own checks is shown under YOUR DESIGN, with your answer to
+A finding of your own checks is shown under YOUR PLAN, with your answer to
 it when you gave one.
 
 ${_judged}
@@ -168,7 +168,7 @@ The issue may describe a solution as well as the problem. A section that
 records a decision (for example "Decision:") is binding: follow it. Anything
 else it proposes — an approach, a file list, a claim that some files or tests
 are unaffected — is a starting point, not the answer: check it against the code
-yourself and come up with your own design. Where yours differs, say why.
+yourself and come up with your own plan. Where yours differs, say why.
 
 ### Tools
 - You MAY use the Read tool to inspect any file in the repository.
@@ -177,4 +177,26 @@ yourself and come up with your own design. Where yours differs, say why.
 - You MAY use the Glob tool to discover files by pattern.
 DESIGN_PROMPT
     printf '%s' "$_dpt"
+}
+
+# _design_prompt_whole — the whole prompt, on stdout: the start line for a first
+# try or a later one, the text, and every part the call is given.
+# shellcheck disable=SC2154  # the caller's locals (_design_stage_run_inner)
+_design_prompt_whole() {
+    local _start _judged _triage _data=""
+    if [[ -s "$rec" ]]; then
+        _start="Your plan so far is shown under YOUR PLAN, with the findings of your own checks. Refine it: check every part against the code as it is now and the issue's requirements as they are now, change what no longer holds, and fix what each finding names. Keep what still holds; do not start over. If a finding says a code SPEC's test already passes on the code from before this change, rewrite that SPEC so its test fails on the old code and passes after — or, if the code already does it, make it a done SPEC and name its evidence (evidence: <a file> | <one of its lines>, or an existing test file). The evidence is checked."
+    else
+        _start="There is no plan yet. Write a first version early, saving it to the file above as you go, then improve it."
+    fi
+    _design_judged_rules_v _judged  # #2668 (ADR-069 §3): the check's rules, in its words
+    _triage="A finding is yours only if changing the plan would fix it. Leave the others — a bug in the code, a test that does not run, a lint failure — and do not investigate them; answer each: not-mine, saying which kind must change."
+    [[ -n "$_base_dir" ]] && _data+=$'\n'"### The code from before this change"$'\n'"The commit this branch started from is a copy at $_base_dir. A done SPEC is checked there: to see whether the code from before your change already does something, open the file there, not in the working copy."$'\n'
+    [[ -n "$_issue" ]] && _data+=$'\n'"### The issue, in its own words"$'\n'"$_issue"$'\n'
+    [[ -n "$reqv" ]] && _data+=$'\n'"### Requirements from the issue, as records"$'\n'"$reqv"$'\n\n'"Every requirement above must be covered by at least one SPEC (its requirements: names it). A requirement the code already meets is covered by a done SPEC with evidence."$'\n'
+    [[ -n "$_terms" ]] && _data+=$'\n'"### Terms from the issue — each means this, and only this"$'\n'"$_terms"$'\n'
+    [[ -n "$_lims" ]] && _data+=$'\n'"### Limits from the issue — what this change must not do"$'\n'"$_lims"$'\n\n'"Write no SPEC for a limit, and no step that does what one forbids."$'\n'
+    [[ -n "$view" ]] && _data+=$'\n'"### YOUR PLAN, AND FINDINGS FOR YOU"$'\n'"$view"$'\n'
+    _design_prompt_text
+    printf '%s\n\n## What you must not do\n- Do not write any file other than the file above and your notes file.\n  Do not change the code: the plan says what changes, it does not make the\n  change.' "$_data"
 }

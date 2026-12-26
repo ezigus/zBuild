@@ -72,13 +72,13 @@ elif grep -q 'A report for the ' <<< "$prompt"; then
     r="${px}FIXT: open — the fixture file holds one fixed line — ACCEPTED IF: the fixture file holds the line the issue names"$'\n'"type: finding"$'\n'"severity: low"$'\n'"category: logic"$'\n'"introduced: false"$'\n'"trigger: the build writes the fixture file"$'\n'"fix: change"$'\n'"quote: fixtures/parity-fixture.txt | parity-fixture"
     jq -n --arg r "$r" \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
-elif grep -q "You are checking whether a DESIGN" <<< "$prompt"; then
+elif grep -q "You are checking whether a PLAN" <<< "$prompt"; then
     # design's validator (#2445: design is in the fixture now that plan is
     # gone — it is where build's scope comes from; #2678: in the record form):
     # the requirement is covered, and each part holds.
     jq -n --arg r $'RQPRTY-1: holds — covered by DSFIXT-1\n\nDSFIXT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSADDF-1: holds — it holds' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
-elif grep -q "Your job: write the design" <<< "$prompt"; then
+elif grep -q "Your job: write the plan" <<< "$prompt"; then
     # design (#2678): its records, in the record form, as its reply.
     jq -n --arg r $'DSADDF: proposed — Add the fixture file.\ntype: decision\n\nDSFIXT: proposed — the build adds the parity fixture\ntype: spec\ntag: no-code\nrequirements: RQPRTY-1\nparts: When: the build runs\nparts: Then: the parity fixture file is in fixtures\n\nDSSTEP: proposed — add the parity fixture file\ntype: step\nareas: fixtures/parity-fixture.txt\nserves: DSFIXT-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'

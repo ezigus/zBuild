@@ -109,7 +109,7 @@ files: core/pipeline/runner.sh')"
 C="$(_flat "$(cat "$TEST_TEMP_DIR/check-prompt.txt" 2>/dev/null)")"
 assert_contains "[OA5] the check's prompt carries the rule" "$C" "$RULE"
 assert_contains "[OA5] ...as a judged item: one missing is a finding" "$C" \
-    "The decisions must name each outside assumption the design makes and how it is handled; one not named, or named without how it is handled, is a finding"
+    "The decisions must name each outside assumption the plan makes and how it is handled; one not named, or named without how it is handled, is a finding"
 assert_contains "[OA5] ...a problem the check may raise about a decision" "$C" "unhandled — a decision that relies on an outside thing it does not say how it handles"
 assert_eq "[OA5] the answer is used" "" "$(cat "$TEST_TEMP_DIR/oa5-outcome" 2>/dev/null)"
 assert_contains "[OA5] ...a finding for design, about the decision" "$(cat "$TEST_TEMP_DIR/oa5-findings" 2>/dev/null)" \
