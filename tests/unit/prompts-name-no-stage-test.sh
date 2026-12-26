@@ -60,6 +60,7 @@ assert_eq "[PN1] the rule for what is unclear names no stage" "" "$(_named "$_U"
 _BR="$( ( source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1; set +u; _BUILD_STEP_DESC=("DSONE-1: a step"); _v=""; _build_records_instructions_v _v; printf '%s' "$_v" ) 2>/dev/null)"
 _TR="$( ( source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1; set +u; _v=""; _ta_records_instructions_v _v; printf '%s' "$_v" ) 2>/dev/null)"
 _DJ="$( ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1; _dval_prompt_judge "the issue" "RQONE-1: open — a requirement" "DSONE-1: proposed — a part" "- a limit" "a term — what it means" "/base" ) 2>/dev/null)"
+_DO="$( ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1; _dval_prompt_own ) 2>/dev/null)"
 # Every message design's checks send back, one per code its source lists.
 _DM="$( ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
     while IFS= read -r c; do _dck_plain "$c DSONE-1 RQONE-1 (x)" 2>/dev/null; printf '\n'; _dck_plain "$c (x)" 2>/dev/null; printf '\n'; done \
@@ -91,7 +92,7 @@ _order_claims() { grep -oiE "\b(before|after|once|until)\b (any|the|a|your) (cod
 assert_eq "[#2866/DN3] (control) the claims removed are found" "are written after;before any code exists;is put back;" \
     "$(_order_claims "would fail: after the build it is put back. the tests are written after the design, before any code exists")"
 assert_eq "[#2866/DN3] design's texts make no claim about when other work happens" "|||" \
-    "$(_order_claims "$_DW1")|$(_order_claims "$_DW2")|$(_order_claims "$_DJ")|$(_order_claims "$_DM")"
+    "$(_order_claims "$_DW1")|$(_order_claims "$_DW2")|$(_order_claims "$_DJ$_DO")|$(_order_claims "$_DM")"
 assert_eq "[#2866/DN1] design's check's judging prompt names no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DJ")"
 assert_eq "[#2866/DN1] the messages design's checks send back name no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DM")"
 

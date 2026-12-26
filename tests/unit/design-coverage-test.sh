@@ -120,8 +120,8 @@ assert_contains "[SPEC-8] ...naming the ways a SPEC narrows" "$_PS" "a subset of
 assert_contains "[SPEC-9] an already-done SPEC covers its requirement" "$_PS" "A done SPEC covers its requirement"
 assert_contains "[J1] several SPECs may cover one requirement together" "$_PS" "Several SPECs may cover one requirement together"
 assert_contains "[J1] ...judged together" "$_PS" "judge every SPEC that names it, together"
-assert_contains "[E1] it asks for EVERY problem, not only the first" "$_PS" "Find EVERY problem — not only the first"
-assert_contains "[E1] ...because the next round fixes only what is listed" "$_PS" "fixes only what you list"
+assert_contains "[E1] it asks for EVERY problem, not only the first" "$_PS" "Find EVERY problem, not only the first"
+assert_contains "[E1] ...because only what is listed can be fixed (#2866: no claim about when)" "$_PS" "only what you list can be fixed"
 assert_eq "[E2] the answer is not capped at three lines" "0" "$(grep -c 'at most three lines' <<< "$_PS" || true)"
 
 # ── #2032: a failed call is classified ───────────────────────────────────────

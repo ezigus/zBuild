@@ -23,7 +23,7 @@ issue. Its status follows from three facts:
 - Is it a change to a document only? Then it is [doc].
 - If not, does the code from before this change already behave as the SPEC says — by any route, a fallback included? If not, it is [code].
 - If it does, is work still needed that changes no behaviour — a test, a config, a refactor? Then it is [no-code]; if none, it is [done].
-When a SPEC is a test the issue asks for, judge the behaviour that test proves: when the code already behaves so, no test of it existing yet does not make it [code].
+When a SPEC is a test the issue asks for, judge the behaviour that test proves: when the code already behaves so, whether a test of it exists does not make it [code].
 EOF
 
 # What each status carries, and a removal's form (#2802): the check that asks for

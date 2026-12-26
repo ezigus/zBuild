@@ -105,7 +105,7 @@ _RULES=(
     "- Is it a change to a document only? Then it is [doc]."
     "- If not, does the code from before this change already behave as the SPEC says — by any route, a fallback included? If not, it is [code]."
     "- If it does, is work still needed that changes no behaviour — a test, a config, a refactor? Then it is [no-code]; if none, it is [done]."
-    "When a SPEC is a test the issue asks for, judge the behaviour that test proves: when the code already behaves so, no test of it existing yet does not make it [code]."
+    "When a SPEC is a test the issue asks for, judge the behaviour that test proves: when the code already behaves so, whether a test of it exists does not make it [code]."
     "Several SPECs may cover one requirement together, one thing each: judge every SPEC that names it, together."
     "Mapping is not enough: those SPECs together must demand ALL of the requirement. A set of SPECs that demands less than the requirement — a subset of the cases, a weaker condition, some of the files, a narrower scope — leaves it uncovered. Name the requirement as uncovered and say what the SPECs leave out."
     "- not-asked — the line commits to something the issue does not ask for, or contradicts it"

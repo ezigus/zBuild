@@ -30,8 +30,8 @@ _dval_prompt_own() {
     local _px="${_DCK_ID_PREFIX:-DS}" _rf=""; zb_record_form_v _rf
     cat <<EOF2
 You are checking whether a PLAN, written as its records, covers what an ISSUE
-asked for, part by part. Find EVERY problem — not only the first: the plan is
-revised once per round and fixes only what you list.
+asked for, part by part. Find EVERY problem, not only the first: only what you
+list can be fixed.
 
 ${_DJR_PARTS}
 
