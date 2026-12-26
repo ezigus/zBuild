@@ -88,8 +88,8 @@ assert_eq "[#2868/TB2] (fixture) each was composed, every part shown" "yes|yes" 
 assert_eq "[#2868/TB2] build's whole prompt and its check's own part name no stage" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_BW")"
 assert_eq "[#2868/TB2] test-author's check's own part names no stage" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_TW")"
 # Every text in test-author's and build's code a model can be shown: each prose
-# string (three words or more, quotes paired in order; a printf format in single
-# quotes too), each heredoc line, and the commit messages a model reads in git
+# string (three words or more, quotes paired in order; a printf format or a value
+# assigned in single quotes too), each heredoc line, and the commit messages a model reads in git
 # log. Logs are left out: no model is shown them.
 _lits() {
     local f
@@ -97,6 +97,7 @@ _lits() {
         grep -vE '^\s*#|\b(error|warn|info|debug|emit_event|_ta_emit)\s+"' "$f" | sed 's/\\"//g; s/\$((\([^)]*\)))//g' \
             | awk -F'"' '{for (i = 2; i <= NF; i += 2) print $i}' | grep -vE '\]\]|\|\||&&|=|\$\(|\)\?' || true
         grep -E "printf (-- )?'" "$f" | awk -F"'" '{print $2}' || true
+        grep -vE '^\s*#' "$f" | grep -oE "=[$]?'[^']+'" | sed -E "s/^=[$]?'//; s/'\$//" || true
         awk 'h && $0 ~ "^[ \t]*" t "$" {h=0; next} h {print} !h && match($0, /<<-?[ ]*\x27?[A-Za-z_]+\x27?/) {t=substr($0, RSTART, RLENGTH); gsub(/[<\x27 -]/, "", t); h=1}' "$f"
     done | sed -E 's/\$\{[^}]*\}//g; s/\$[A-Za-z_][A-Za-z0-9_]*//g; s/\\\([^)]*\)//g' | grep -E '[A-Za-z]+ +[A-Za-z]+ +[A-Za-z]+' || true
 }
@@ -126,6 +127,18 @@ assert_eq "[#2866/DN3] design's texts make no claim about when other work happen
     "$(_order_claims "$_DW1")|$(_order_claims "$_DW2")|$(_order_claims "$_DJ$_DO")|$(_order_claims "$_DM")"
 assert_eq "[#2868/TB4] test-author's and build's texts make no claim about when other work happens" "||" \
     "$(_order_claims "$_BW")|$(_order_claims "$_TW")|$(_order_claims "$_BTM")"
+
+# Every stage's code, and the engine's text every prompt shares or a model is
+# shown back (a reply's problems, a reason under Previous work): every text in
+# them, as in TB3, and each lens's job text whole.
+_ALL="$(_lits "$REPO_ROOT"/plugins/agent/*/plugin.sh "$REPO_ROOT"/plugins/agent/*/lib/*.sh \
+    "$REPO_ROOT"/scripts/lib/{stage-prompt,records-seen,stage-previous-work,record-render,record-reply,stage-record-answers}.sh
+    cat "$REPO_ROOT"/plugins/agent/review-lens/lenses/*.md)"
+assert_eq "[#2870/NS2] (fixture) every stage's texts and the shared ones were read" "yes" \
+    "$([[ "$_ALL" == *"the records file"* && "$_ALL" == *"looks for:"* && "$_ALL" == *"## Rules"* && "$_ALL" == *"REQUIREMENTS"* && "$_ALL" == *"No goal was taken in"* ]] && echo yes || echo no)"
+assert_eq "[#2870/NS2] no text in any stage's code, or in the engine's shared prompt text, names a stage" "" \
+    "$(zb_test_other_stage_words "$REPO_ROOT" "$_ALL")"
+assert_eq "[#2870/NS3] none of them makes a claim about when other work happens" "" "$(_order_claims "$_ALL")"
 assert_eq "[#2866/DN1] design's check's judging prompt names no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DJ")"
 assert_eq "[#2866/DN1] the messages design's checks send back name no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DM")"
 
