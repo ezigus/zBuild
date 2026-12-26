@@ -84,7 +84,7 @@ _build_steps_check() {
             (.records[]? | select(rec_isfinding and rec_live and .fields.check == "validator:step") | "R\u001f\([(.fields.about | strings)][0] // "")"),
             ((.records // []) as $r
              | [$r[] | select(rec_isfinding and rec_live and .fields.type == "handed") | (.fields.about | strings)] as $a
-             | $r[] | select(.fields.check == "change-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
+             | $r[] | select((.fields.check == "change-check" or .fields.check == "build-check") and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
              | "TH\u001f" + (.text | split(" traces to no design step")[0] | gsub("[\t\n\u001f]"; " ")))' "$rec" 2>/dev/null)
         _BUILD_TRACE_PRE_FOR="$rec"
     fi
