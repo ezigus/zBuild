@@ -103,9 +103,9 @@ assert_eq "[HO1] ...no gh pr call, nothing pushed" "0 no" "$(_gh '(create|merge)
 
 # What pr requires not shown to pass: no hand-off; the reason names no stage,
 # and the log names the setting to look at (ADR-067 §3).
-_r="$(_run h-unmet manual ZBUILD_PR_HANDOFF=1)"
+_r="$(_run h-unmet-log manual ZBUILD_PR_HANDOFF=1)"
 assert_eq "[#2873/RQ1] no hand-off when what pr requires was not shown to pass" "fail" "${_r%%|*}"
-assert_contains "[#2873/RQ1] ...and the log names the template's requires: setting" "$(cat "$TEST_TEMP_DIR/run-h-unmet/err")" "requires:"
+assert_contains "[#2873/RQ1] ...and the log names the template's requires: setting" "$(cat "$TEST_TEMP_DIR/run-h-unmet-log/err")" "requires:"
 
 print_test_section "HO2–HO4: the delivery run carries out the hand-off"
 _r="$(_run d-open auto ZBUILD_PR_DELIVER=open ZBUILD_STAGE_REQUIRES_MET=yes)"
