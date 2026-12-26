@@ -28,7 +28,7 @@ assert_contains "prompt mentions Read/Edit/Write/Bash tools"  "$_captured_prompt
 assert_contains "prompt mentions LOOP_COMPLETE sentinel"      "$_captured_prompt" "LOOP_COMPLETE"
 # ADR-069 §5: build changes only files a design step's areas hold, and none in
 # the test folders; a test that should change is "not mine".
-assert_contains "prompt says which files build may change"    "$_captured_prompt" "You change only files a design step's areas hold"
+assert_contains "prompt says which files build may change"    "$_captured_prompt" "You change only files a step's areas hold"
 assert_contains "prompt lists design's step, with its area"   "$_captured_prompt" "areas: fixtures/build-test-dummy.txt"
 assert_contains "prompt forbids edits in the test folders"    "$_captured_prompt" "and none in the test folders"
 assert_contains "prompt says how to answer a test that should change" "$_captured_prompt" "answer not-mine, fix: test"

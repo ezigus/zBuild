@@ -239,7 +239,8 @@ _TA_RC=0
 route_to_model() { _ta_judge "$2" && return 0; printf '%s' "$2" > "$_TA_PROMPT"; printf 'assert_eq "[SPEC-1] data lives under data" "1" "$n"\n' >> "$ZBUILD_REPO_ROOT/tests/acc-test.sh"; return $_TA_RC; }
 test_author_run "test-author" "$_S/pipeline-state.json" >/dev/null 2>&1 || true
 assert_eq "[SPEC-10][change] the authored testfile is committed" "" "$(git -C "$_R" status --porcelain -- tests/acc-test.sh 2>/dev/null)"
-assert_contains "[SPEC-10][change] …in a commit that says who wrote it" "$(git -C "$_R" log -1 --format=%s 2>/dev/null)" "test-author"
+assert_eq "[SPEC-10][change] …in a commit that says who wrote it, in its trailer as build's do (#2868: the subject names no stage)" "test-author" \
+    "$(git -C "$_R" log -1 --format='%(trailers:key=Zbuild-Stage,valueonly)' 2>/dev/null | tr -d '\n')"
 
 print_test_section "SPEC-11: a call that timed out mid-write still keeps what it wrote"
 _setup s11

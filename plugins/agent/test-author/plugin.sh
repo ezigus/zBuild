@@ -285,16 +285,16 @@ Each assertion tests its SPEC's Given, When and Thens, and nothing more: the cas
 
 A test that needs data another part of the code writes — a file, a record, a field, a message — makes it with that code, never by hand: hand-made data holds whatever its author assumed. Find how the existing tests and test helpers already make it, and do the same. A test never reads the real checkout, and never runs a lint over it: it runs a lint only on fixtures of its own; npm run lint runs each lint over the tree.
 
-Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a design step changes traces to that step. What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer not-mine with fix: change — no SPEC asks for this change, and what nothing asks for is taken out. Your own check refuses an assertion that names no SPEC and tests what no SPEC asks for.
+Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a step of the plan changes traces to that step. What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer not-mine with fix: change — no SPEC asks for this change, and what nothing asks for is taken out. Your own check refuses an assertion that names no SPEC and tests what no SPEC asks for.
 
-Tag each assertion in its label. Each tag names one SPEC, exactly as shown — e.g. ${_spec_tag1} — and a line holds one tag. An assertion that proves two SPECs is written twice, one line per SPEC, each with its own tag. A tag on a line this branch added is yours: one whose SPEC is not in this contract is stale from an earlier design — remove the tag and keep the assertion.
+Tag each assertion in its label. Each tag names one SPEC, exactly as shown — e.g. ${_spec_tag1} — and a line holds one tag. An assertion that proves two SPECs is written twice, one line per SPEC, each with its own tag. A tag on a line this branch added is yours: one whose SPEC is not in this contract is stale from an earlier plan — remove the tag and keep the assertion.
 Some test files may already hold assertions from an earlier attempt at this contract: keep what is right, finish what is missing, fix what is wrong.
 
 Already written (found by script: each testfile, and the requirements whose tag it already holds):
 ${written_block}
 If every requirement below already has its test and no finding is open for you, do not rewrite them: confirm they test what their requirement demands and end with LOOP_COMPLETE.
 
-Findings from other stages about your tests are yours (under Previous work): a test that already passes on the code from before this change, a test that fails on the new code, a test that flags code that already meets its requirement, a test file far slower than the rest, a test build says is wrong, with its reason. Fix the test from its requirement, or say why the test is right. When you are told a test of yours fails, run that test file and find out why before you change it: fix what is wrong, and never delete an assertion to make a test pass.
+Findings about your tests are yours (under Previous work): a test that already passes on the code from before this change, a test that fails on the new code, a test that flags code that already meets its requirement, a test file far slower than the rest, a test said to be wrong, with its reason. Fix the test from its requirement, or say why the test is right. When you are told a test of yours fails, run that test file and find out why before you change it: fix what is wrong, and never delete an assertion to make a test pass.
 
 ### Your records
 ${_ta_rec_ask}
@@ -362,7 +362,7 @@ EOF
     unset ZBUILD_ROUTE_BASE_CODE
     rm -f "$prompt_file"
     if [[ -n "$_TA_TAKE_FAIL" ]]; then
-        _ta_commit_testfiles "$design" "$repo" "test-author: assertions; its reply could not be used"
+        _ta_commit_testfiles "$design" "$repo" "tests: assertions; the reply could not be used"
         _ta_records_set "$art" none || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "$_TA_TAKE_FAIL" "its reply could not be used, even when asked again: ${_TA_TAKE_WHY:-}" "$n"
         return 1
@@ -387,7 +387,7 @@ EOF
         else
             _disp="$(router_reason_disposition "$_reason")"
         fi
-        _ta_commit_testfiles "$design" "$repo" "test-author: partial assertions (${_reason}) — continued by the next attempt"
+        _ta_commit_testfiles "$design" "$repo" "tests: partial assertions (${_reason}) — continued by the next attempt"
         # #2640: say what this try kept — the test files it wrote, which the
         # next attempt continues, or that it wrote nothing (_TA_CHANGED, set by
         # the commit). On #2534 a try that wrote nothing was said to have kept it.
@@ -398,7 +398,7 @@ EOF
         # result's reason stays the same, so a try that wrote nothing leaves the
         # result as the last one left it (SPEC-14, #2186).
         _ta_records_set "$art" none || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
-        _ta_write_result "$art" "$_disp" "the author did not finish (${_reason})" "$n" "" "$_kept"
+        _ta_write_result "$art" "$_disp" "the call did not finish (${_reason})" "$n" "" "$_kept"
         return 1
     fi
 
@@ -409,7 +409,7 @@ EOF
     local _TA_DONE_IDS=""; _ta_done_open_v _TA_DONE_IDS "$art"
     if [[ -n "$_TA_DONE_IDS" ]]; then
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
-        _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a requirement the old code already meets"
+        _ta_commit_testfiles "$design" "$repo" "tests: acceptance assertions for $n SPEC(s); a requirement the old code already meets"
         _ta_emit "test_author.already_done" "specs=${_TA_DONE_IDS// /,}"
         _ta_records_set "$art" add || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "fail" \
@@ -433,7 +433,7 @@ EOF
     _ta_check "$design" "$repo" "$tier" "$art"
     if [[ -n "$_TA_CHECK_OUTCOME" ]]; then
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
-        _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s), unchecked"
+        _ta_commit_testfiles "$design" "$repo" "tests: acceptance assertions for $n SPEC(s), unchecked"
         _ta_write_result "$art" "$_TA_CHECK_OUTCOME" \
             "the check that each assertion tests its SPEC could not be run ($_TA_CHECK_OUTCOME)" "$n"
         return 0
@@ -445,7 +445,7 @@ EOF
     # prove marked [FIX IN DESIGN: …].
     if [[ -n "${_TA_CHECK_UNTESTABLE:-}${_TA_CHECK_NOTDOC:-}" ]]; then
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
-        _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a SPEC is design's to rewrite"
+        _ta_commit_testfiles "$design" "$repo" "tests: acceptance assertions for $n SPEC(s); a SPEC must be rewritten"
         _ta_write_result "$art" "fail" "$_TA_CHECK_WHY" "$n" ends_round
         return 0   # a judgement, not a breakage: its finding waits on design (audit C3)
     fi
@@ -457,7 +457,7 @@ EOF
     if [[ ${#_TA_CORR_FINDINGS[@]} -gt 0 || ${_TA_CHECK_OPEN:-0} -gt 0 ]]; then
         _ta_emit "test_author.checks.failed" "findings=$(( ${#_TA_CORR_FINDINGS[@]} + ${_TA_CHECK_OPEN:-0} ))"
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
-        _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s), still failing their check"
+        _ta_commit_testfiles "$design" "$repo" "tests: acceptance assertions for $n SPEC(s), still failing their check"
         _ta_records_set "$art" all test "$(printf '%s\n' "${_TA_CORR_FINDINGS[@]}")" || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "unusable" \
             "changed $_TA_CHANGED test file(s); $(( ${#_TA_CORR_FINDINGS[@]} + ${_TA_CHECK_OPEN:-0} )) finding(s) about its assertions are open — the next try fixes them" "$n"
@@ -472,11 +472,11 @@ EOF
     declare -f assertion_integrity_record >/dev/null 2>&1 \
         && assertion_integrity_record "$art" "$repo"
 
-    _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s)"
+    _ta_commit_testfiles "$design" "$repo" "tests: acceptance assertions for $n SPEC(s)"
     _ta_emit "test_author.authored" "specs=$n"
     _ta_records_set "$art" all || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
     _ta_write_result "$art" "pass" \
-        "changed $_TA_CHANGED test file(s); acceptance assertions for $n SPEC(s) from the design contract" "$n"
+        "changed $_TA_CHANGED test file(s); acceptance assertions for $n SPEC(s) from the plan's SPECs" "$n"
     return 0
 }
 

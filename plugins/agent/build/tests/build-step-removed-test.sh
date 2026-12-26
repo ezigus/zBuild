@@ -135,7 +135,7 @@ JUDGE_REPLY=$'BUAMND-1: holds — its step was removed from the design'
 _run br1 "$_rid: fixed — step DSAMND-1 was removed from the design"
 _jp="$(tr -s '[:space:]' ' ' < "$JPROMPT" 2>/dev/null)"
 assert_eq "[BR1] the check is asked" "1" "$(_ncalls)"
-assert_contains "[BR1] ...the step named removed" "$_jp" "STEP DSAMND-1: removed from the design"
+assert_contains "[BR1] ...the step named removed" "$_jp" "STEP DSAMND-1: removed from the plan"
 assert_contains "[BR1] ...shown the change and build's answer" "$_jp" "step DSAMND-1 was removed from the design"
 assert_contains "[BR1] ...and told when its finding stands" "$_jp" "The finding stands only if removing the record left the problem in place"
 assert_eq "[BR2] not raised again: the finding closes and build passes" "closed|pass" "$(_state)|$(_outcome)"

@@ -18,7 +18,7 @@ source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
 
 # How many lines one call judges.
 _TA_UNASKED_CHUNK=30
-_TA_UNASKED_WHAT="the check that each untagged assertion traces to a SPEC or a design step"
+_TA_UNASKED_WHAT="the check that each untagged assertion traces to a SPEC or a step of the plan"
 
 # _ta_unasked_untag_v <var> <text> [any] — <text> without its tags of this
 # contract (_TA_UQ_IDS " a b ", and the issue in _TA_UQ_ISSUE) — with [any],

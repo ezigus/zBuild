@@ -204,7 +204,7 @@ assert_eq "[B8] a file on the repository's own list that build created is remove
 _v8="$(jq -r '.data.scope_violations[]?' "$SUMMARY" 2>/dev/null)"
 assert_contains "[B8] it is reported" "$_v8" "config/prod-keys/k.txt"
 assert_contains "[B8] its next try is told it may not be changed" \
-    "$(_own)" "which no stage may change"
+    "$(_own)" "which may not be changed"
 _c8="$(git -C "$REPO" show --name-only --format= HEAD)"
 if grep -qF config/prod-keys/ <<< "$_c8"; then
     assert_fail "[B8] no off-limits file is in build's commit" "$_c8"

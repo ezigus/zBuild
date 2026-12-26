@@ -125,7 +125,7 @@ printf 'TACHCK: open — DSEMPT-1 cannot be proven by a test: it is prose — AC
 : > "$TEST_TEMP_DIR/checks"
 _run untestable
 assert_eq "[AR2] control: a code SPEC no test can prove ends the round, its reason that alone" \
-    "fail|DSEMPT-1 cannot be proven by any test — design must rewrite it" \
+    "fail|DSEMPT-1 cannot be proven by any test — the SPEC must be rewritten" \
     "$(jq -r '"\(.outcome)|\(.reason)"' "$A/test-author-output.json" 2>/dev/null)"
 # Nor a finding about a [doc] SPEC's test of any other kind.
 printf 'TACHCK: open — DSDOCS-1 has no assertion — ACCEPTED IF: a test checks the README\ncheck: corresponds\nabout: DSDOCS-1\nquote: tests/a-test.sh | exit 1\n' > "$TEST_TEMP_DIR/check-extra"

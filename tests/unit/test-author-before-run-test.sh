@@ -309,7 +309,7 @@ assert_contains "[B11] ...and what its test must do: pass on the code from befor
 assert_eq "[B11] a [done] test that passes on the old code is no finding" "pass" "$OUTCOME"
 WRITE=(fails); _run
 assert_contains "[B11] a [done] test that fails on the old code is a finding" "$FINDINGS" \
-    "DSEMPT-1: tests/a-test.sh fails on the code from before this change, which the design says already does this"
+    "DSEMPT-1: tests/a-test.sh fails on the code from before this change, which the plan says already does this"
 WRITE=(failsays); _run
 assert_contains "[B24] ...and says what the failing test printed" "$FINDINGS" "expected: 1, got: 2"
 WRITE=(sources); HELPER=1 _run

@@ -65,7 +65,7 @@ assert_contains "[#2138] …forbidding the full suite" "$_b_out" "npm test"
 # #2506: a failed stage shows what failed when it ran, not what fails now
 # (build-test-is-wrong-test.sh W8).
 assert_contains "[#2138] …and naming a failed stage under Previous work as where to start" \
-    "$(tr -s '[:space:]' ' ' <<< "$_b_out")" "A failed stage under Previous work shows what failed when that stage ran"
+    "$(tr -s '[:space:]' ' ' <<< "$_b_out")" "A failed result under Previous work shows what failed when it was written"
 
 # ─── T1: build starts from the tests listed under Previous work (#1801 run 40390919951)
 # With no stage failed yet, its builder ran 4–13 test files per call to find

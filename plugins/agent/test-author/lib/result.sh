@@ -93,7 +93,7 @@ _ta_write_result() {
     [[ -n "$note" ]] && _sum_head+=" — $note"
     if [[ -n "$_tf_lines" ]]; then
         _sum_body="- the test files, and the requirements each covers:${_tf_lines}"
-        _sum_body+=$'\n'"- Each [code] requirement's test must fail on the code from before this change, and pass once the code is written."
+        _sum_body+=$'\n'"- Each [code] requirement's test must fail on the code from before this change, and pass with the change."
     fi
     stage_summary_write "$dir/test-author-summary.md" "test-author" "$o" "$_sum_head" "$_sum_body"
 }

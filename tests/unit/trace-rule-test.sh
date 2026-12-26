@@ -111,12 +111,12 @@ _t2() {   # <files> [state] [quote] [text] — build's answer, then its trace ch
 _t2_steps $'\n\nDSEMIT: proposed — emit outcome and reason\ntype: step\nareas: plugins/tool/test/lib/acceptance-check.sh\nserves: DSEVNT-1\n\nDSADRA: proposed — amend the ADR\ntype: step\nareas: docs/adr/\nserves: DSEVNT-1'
 F=scripts/lib/acceptance-block.sh
 _r="$(_t2 $'plugins/tool/test/lib/acceptance-check.sh\nscripts/lib/acceptance-block.sh\ndocs/adr/ADR-069.md')"
-assert_contains "[T2] a file in no step's areas is a finding naming it" "$_r" "$F traces to no design step"
+assert_contains "[T2] a file in no step's areas is a finding naming it" "$_r" "$F traces to no step of the plan"
 assert_contains "[T2] ...saying take it out, or raise a finding about it" "$_r" "take it out, or, when it must stay, raise a finding about this one"
 assert_eq "[T2] ...one finding: the files in a step's areas are none" "1" "$(grep -c 'traces to no' <<< "$_r")"
-assert_contains "[T2] a fixed answer to a finding build was given, quoting the file, does not trace it" "$(_t2 "$F" fixed "$F | [[ \$in_block -eq 1 ]] && return 1")" "$F traces to no design step"
-assert_contains "[T2] ...nor one in backticks" "$(_t2 "$F" fixed "\`$F | [[ \$in_block -eq 1 ]] && return 1\`")" "$F traces to no design step"
-assert_contains "[T2] ...nor a wrong answer" "$(_t2 "$F" wrong "$F | x" "fine")" "$F traces to no design step"
+assert_contains "[T2] a fixed answer to a finding build was given, quoting the file, does not trace it" "$(_t2 "$F" fixed "$F | [[ \$in_block -eq 1 ]] && return 1")" "$F traces to no step of the plan"
+assert_contains "[T2] ...nor one in backticks" "$(_t2 "$F" fixed "\`$F | [[ \$in_block -eq 1 ]] && return 1\`")" "$F traces to no step of the plan"
+assert_contains "[T2] ...nor a wrong answer" "$(_t2 "$F" wrong "$F | x" "fine")" "$F traces to no step of the plan"
 assert_eq "[T2] ...the finding names only the design step: no answer to a finding traces a file" "0" "$(grep -c 'answered fixed' <<< "$(_t2 "$F" fixed "$F | x")")"
 assert_eq "[T2] a file in the test folders is none (build may not change them)" "" "$(_t2 'tests/unit/x-test.sh')"
 _t2_steps $'\n\nDSDIRA: proposed — a\ntype: step\nareas: ./scripts/lib/\nserves: DSEVNT-1\n\nDSCONF: proposed — b\ntype: step\nareas: `config/x.json`\nserves: DSEVNT-1'
@@ -135,7 +135,7 @@ _t2_steps $'\n\nDSEMIT: proposed — emit outcome and reason\ntype: step\nareas:
 A10="$(mktemp -d "$TEST_TEMP_DIR/t10.XXXXXX")"; cp "$TEST_TEMP_DIR/t2-art/test-output.json" "$A10/"
 # Build's finding that $F traces to no step, and its finding handing it to design.
 _u10="" _h10=""
-zb_rec_new_v _u10 "$A10/build-output.json" build finding BUTRCE "$F traces to no design step — take it out" '{"type": "own-check", "check": "change-check", "about": "DSEMIT-1", "fix": "change"}' >/dev/null
+zb_rec_new_v _u10 "$A10/build-output.json" build finding BUTRCE "$F traces to no step of the plan — take it out" '{"type": "own-check", "check": "change-check", "about": "DSEMIT-1", "fix": "change"}' >/dev/null
 zb_rec_new_v _h10 "$A10/build-output.json" build finding BUHAND "design must add a step whose areas hold $F" \
     "$(jq -nc --arg a "$_u10" '{type: "handed", about: $a, fix: "design-part"}')" >/dev/null
 _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=()
@@ -149,7 +149,7 @@ assert_eq "[T10] after the step check, the trace check runs no jq; a file handed
     "$(wc -c < "$TEST_TEMP_DIR/jqn10" | tr -d ' ')|$(grep -c "^$F traces" "$TEST_TEMP_DIR/t10.out")|$(grep -c '^scripts/lib/other.sh traces' "$TEST_TEMP_DIR/t10.out")"
 
 # The same finding filed under the check's old name, by a run before it was
-# renamed (#2863): the file handed to design still waits.
+# renamed (#2863), in the words it had then (#2868): the file handed to design still waits.
 A10o="$(mktemp -d "$TEST_TEMP_DIR/t10o.XXXXXX")"; cp "$TEST_TEMP_DIR/t2-art/test-output.json" "$A10o/"
 _u10="" _h10=""
 zb_rec_new_v _u10 "$A10o/build-output.json" build finding BUTRCE "$F traces to no design step — take it out" '{"type": "own-check", "check": "build-check", "about": "DSEMIT-1", "fix": "change"}' >/dev/null
@@ -192,8 +192,8 @@ _bp="$(_flat "$(_build_compose_instructions)")"
 _br=""; ( source "$REPO_ROOT/plugins/agent/build/lib/reply.sh" >/dev/null 2>&1; _build_records_instructions_v _br "$TEST_TEMP_DIR/r.txt"; printf '%s' "$_br" ) > "$TEST_TEMP_DIR/t3-rec" 2>/dev/null
 assert_contains "[T3] a fixed answer to a finding quotes a line it added" "$(_flat "$(cat "$TEST_TEMP_DIR/t3-rec")")" \
     "<its id>: fixed — <what you changed> quote: <file> | <a line you added for it>"
-assert_contains "[T3] ...every change traces to a design step, in the rule" "$_bp" \
-    "Everything here must trace to a design step."
+assert_contains "[T3] ...every change traces to a step of the plan, in the rule" "$_bp" \
+    "Everything here must trace to a step of the plan."
 assert_contains "[#2855/OK3] ...a test that asks for more than it was given is a change to the test" "$_bp" \
     "such a test asks for more than it was given: the test must change (fix: test)"
 assert_eq "[T3] ...no fixed answer names a file into the change" "0" "$(grep -c 'no fixed answer names' <<< "$_bp")"
@@ -284,7 +284,7 @@ print_test_section "T6: test-author's unasked check"
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
 _tp="$(_flat "$(_ta_check_own)")"
-assert_contains "[T6] the check is given the rule" "$_tp" "Everything here must trace to a SPEC or a design step's change."
+assert_contains "[T6] the check is given the rule" "$_tp" "Everything here must trace to a SPEC or a step's change."
 
 # ── T7 ───────────────────────────────────────────────────────────────────────
 print_test_section "T7: issue-acceptance's reverse question"

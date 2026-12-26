@@ -100,7 +100,7 @@ build_stage_run() {
     if [[ -z "$state_file" ]]; then
         error "build_stage_run: state_file argument required"
         stage_summary_write "${ZBUILD_ARTIFACT_DIR:+$ZBUILD_ARTIFACT_DIR/build-summary.md}" "build" "error" \
-            "the engine dispatched this stage with no state file, so it could not run" \
+            "it was dispatched with no state file, so it could not run" \
             "No work was attempted. This is an engine contract violation, not a fault in the change."
         # ADR-054 §4: a v2 result on EVERY exit path, this one included. There is
         # no state dir to derive the artifact dir from, so this is the one path
@@ -189,7 +189,7 @@ _build_stage_run_inner() {
     # number (1, 2.1, 2.2 …), from the steps already loaded. The old renderer
     # numbered by position, so a step's parts read as 2, 3, 4 (#2532 run
     # 45102665787). A plan with no steps falls back to the renderer (ADR-027).
-    local plan_payload="(the design has no steps)"
+    local plan_payload="(the plan has no steps)"
     (( ${#_BUILD_STEP_DESC[@]} > 0 )) && _build_steps_list_v plan_payload "$artifact_dir"
 
     # The banner names the loop's round (defaults to 1); operator-visible after #566.
@@ -425,7 +425,7 @@ _build_stage_run_inner() {
                if [[ $'\n'"$_BUILD_VSCP_OFF_LIMITS_NL" == *$'\n'"$_bpb"$'\n'* ]]; then _bpb_f+="${_bpb_f:+ }$_bpb"; else _bpb_t+="${_bpb_t:+ }$_bpb"; fi
            done
            [[ -n "$_bpb_t" ]] && printf -- '\n- it changed files in the test folders, which were put back: %s' "$_bpb_t"
-           [[ -n "$_bpb_f" ]] && printf -- '\n- it changed files no stage may change (outside the repository, inside .git/, or listed in .zbuild/private-paths), which were put back: %s' "$_bpb_f"
+           [[ -n "$_bpb_f" ]] && printf -- '\n- it changed files that may not be changed (outside the repository, inside .git/, or listed in .zbuild/private-paths), which were put back: %s' "$_bpb_f"
            printf '\n%s' "$_sum_ans")"
     emit_event "plugin.result" "stage=build" \
         "plugin=build" \

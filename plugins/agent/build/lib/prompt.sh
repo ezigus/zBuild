@@ -44,9 +44,9 @@ _build_compose_instructions() {
     # The persona (ADR-054) reaches the model through the provider, not this
     # text: the stage writes only its own job.
     local _framing="Your job is to edit the working tree to make the code do what the
-design's steps below decide. You have Read, Edit, Write, and Bash tools available."
+plan's steps below decide. You have Read, Edit, Write, and Bash tools available."
     # #2629 (ADR-069): what build was handed, in the rule every stage is given.
-    local _trace=""; zb_trace_rule_v _trace "a design step" "a design part"
+    local _trace=""; zb_trace_rule_v _trace "a step of the plan" "a design part"
     cat <<BUILD_PROMPT
 ${_framing}
 
@@ -55,17 +55,17 @@ ${_framing}
   the simplest change that makes every requirement's test pass, and that
   handles the edge cases the requirements name.
 - When what was asked and what the code can do differ in a way you cannot
-  close, say so in your answer rather than building something else.
+  close, say so in your answer rather than making something else.
 - When a test fails, find out why it fails before you change anything else.
 - ${_trace} A failing test is a finding. Take out a change the branch already
   has that traces to neither.
-- A finding you were given is fixed in files a design step's areas hold;
+- A finding you were given is fixed in files a step's areas hold;
   when its fix needs another file, raise a finding (fix: design-part) asking
   for a step whose areas hold it.
 - An answer fixed to a finding names a file you changed for it, under it:
   quote: <file> | <a line you added>.
-- When a step is gone from the design, undo what you built for it, unless the
-  current design's steps now name it: the branch's change holds only what the
+- When a step is gone from the plan, undo what you changed for it, unless the
+  plan's current steps now name it: the branch's change holds only what the
   current steps and tests ask for.
 
 ### When something is unclear
@@ -73,8 +73,8 @@ ${ZB_UNCLEAR_NOT_YOURS}
 
 ### What the change assumes about the world outside it
 ${ZB_OUTSIDE_ASSUMPTIONS_RULE}
-Handle each outside assumption the change makes as the design says; one the
-design did not name, handle in the code and say so in your answer.
+Handle each outside assumption the change makes as the plan says; one the
+plan did not name, handle in the code and say so in your answer.
 
 ### How your work is kept
 - You make code changes via Edit/Write/Bash. What you change stays in the
@@ -91,21 +91,19 @@ Emit \`LOOP_COMPLETE\` on its own line as the FINAL line of your response
 WHEN the implementation is complete — whether you just finished it OR
 it was already done before you started. If the branch already contains
 the required changes (check \`git log\` for commits + \`git diff\` for any
-remaining gap) AND no stage under Previous work has failed findings left to
+remaining gap) AND no finding for you under Previous work is left to
 answer, emit \`LOOP_COMPLETE\` immediately. Do NOT keep iterating when there is
-nothing left to do. Each finding is settled in your records file (below), as
-it says there: another stage's, and your check's, answered; one you raised
-yourself, closed once you no longer find it. One left unsettled stays open,
-and is shown to you again.
+nothing left to do. Each finding for you is settled in your records file (below), as it says
+there. One left unsettled stays open, and is shown to you again.
 
 ### When a finding does not reproduce
-If a failing stage names a test and that test PASSES when you run it on this
+If a finding names a failing test and that test PASSES when you run it on this
 tree, say so and stop. Answer that finding in your records file:
 
     <its id>: wrong — not reproduced: <the path you ran>
 
-one for each finding. This is a REPORT, not a verdict: the pipeline re-runs the
-stage that raised the finding to check. Do not keep searching for the cause of
+one for each finding. This is a REPORT, not a verdict: the finding is checked
+against it. Do not keep searching for the cause of
 a failure you cannot produce, and do not change code to chase one.
 
 ### When a test is wrong
@@ -117,8 +115,7 @@ stop working on that test:
     <its id>: not-mine — the test is wrong: <test file>: <why>
     fix: test
 
-Say exactly why it cannot pass. The test is fixed from this answer, by whoever
-writes the tests.
+Say exactly why it cannot pass: the test is fixed from this answer.
 
 ### When a test should change
 If a test checks behaviour this change is meant to alter — it pins the old
@@ -128,9 +125,9 @@ Answer its finding in your records file:
     <its id>: not-mine — the test must change: <test file>: <why>
     fix: test
 
-or, when the design must settle it:
+or, when the design parts must settle it:
 
-    <its id>: not-mine — the design must settle <what>: <why>
+    <its id>: not-mine — the design parts must settle <what>: <why>
     fix: design-part
 
 Say what the test pins and what the change makes it.
@@ -162,8 +159,8 @@ is decides what you do:
   each covers. Run a test file only to see whether a failure still holds
   (below) or after you change the code it checks, and only that test file. A
   command that runs longer than ~2 minutes can cost you the whole call.
-- A failed stage under Previous work shows what failed when that stage ran; the
-  code may have changed since, so run that one test file once, before you work
+- A failed result under Previous work shows what failed when it was written;
+  the code may have changed since, so run that one test file once, before you work
   on it, to see whether it still fails, and start from the failing line it shows.
 
 ### Data another part of the code writes
@@ -179,7 +176,7 @@ Before the final \`LOOP_COMPLETE\` line, emit a single line of the form:
 Keep it under 72 characters, present tense, imperative mood (e.g.
 "add foo parser" not "added"). The pipeline uses this as the git commit
 message for the per-iteration commit it creates on your behalf. If you
-omit this line the pipeline falls back to the design's title.
+omit this line the pipeline falls back to the plan's title.
 BUILD_PROMPT
 }
 
@@ -193,8 +190,8 @@ _build_compose_limits() {
     (( ${#_BUILD_PRIVATE_PATTERNS[@]} > 0 )) && _priv=", or on the repository's private list (each such path is shown to you as <private>),"
     cat <<BUILD_LIMITS
 ### The files you may change
-You change only files a design step's areas hold, and none in the test folders (${_globs// /, }). Every file in the test folders — a test, a fixture, a test helper — is written apart from this change: a change you make there is put back.
-A change to a path outside the repository or inside its git folder${_priv} is put back. An environment file (named ${_env%, }; not ${_ok%, }), or a secret, credential, token or private key in any file you change, is refused.
+You change only files a step's areas hold, and none in the test folders (${_globs// /, }). Every file in the test folders — a test, a fixture, a test helper — is written apart from this change: a change you make there is not kept.
+A change to a path outside the repository or inside its git folder${_priv} is not kept. An environment file (named ${_env%, }; not ${_ok%, }), or a secret, credential, token or private key in any file you change, is refused.
 
 ### Rules
 - Do not run \`git commit\` — the pipeline owns commit semantics.
@@ -202,10 +199,10 @@ A change to a path outside the repository or inside its git folder${_priv} is pu
   no \`git checkout -b\`/\`switch\`/\`commit\`/\`push\`/\`tag\`/\`reset\`. You are running
   INSIDE the pipeline's own checkout; switching or creating a branch hijacks the
   run. The pipeline owns the branch.
-- If you must exercise a command you are building (or any command that could
+- If you must exercise a command you are writing (or any command that could
   publish, tag, push, or otherwise mutate state), run it in \`--dry-run\` mode.
   Do everything you can to verify behavior without side effects.
-- Keep changes minimal and aligned with the design: change what the task needs.
+- Keep changes minimal and aligned with the plan: change what the task needs.
 - Clean up scratch siblings of the files you edit (\`*.bak\`, \`*.orig\`,
   \`*.rej\`, \`*.head\`, \`*.tmp\`, \`*~\`). \`sed -i.bak\` and
   \`git show HEAD:f > f.head\` both leave one behind — prefer \`sed -i\` with no
@@ -239,10 +236,10 @@ _build_compose_prompt_body() {
         printf '## What you own\n'
         printf '%s\n\n' "$_instructions"
         printf '## What you judge against\n'
-        printf "### THE DESIGN'S STEPS (the code work, in order)\n"
+        printf "### THE PLAN'S STEPS (the code work, in order)\n"
         printf '%s\n' "$_plan_payload"
         if [[ -n "$_design_decisions" ]]; then
-            printf '\n### DESIGN DECISIONS (honor these: they say why the steps are as they are)\n'
+            printf "\n### THE PLAN'S DECISIONS (honor these: they say why the steps are as they are)\n"
             printf '%s\n' "$_design_decisions"
         fi
         if [[ -n "$_acceptance_testfiles" ]]; then
@@ -250,7 +247,7 @@ _build_compose_prompt_body() {
             # #2269: build can only change code, so it is asked only for that.
             # The example is a SPEC of this design: its ids are design's (#2678).
             local _bp_ex="${_ZBD_SPECS[0]:-}"
-            printf 'These tests were written before your code. Make them pass by changing code only. Each requirement below is checked by the assertion labelled with its tag%s.\n' \
+            printf 'Make these tests pass by changing code only. Each requirement below is checked by the assertion labelled with its tag%s.\n' \
                 "${_bp_ex:+ (for $_bp_ex: $(_bp_spec_tag "$_bp_ex"))}"
             local _at_tf
             while IFS= read -r _at_tf; do
@@ -277,9 +274,9 @@ _build_compose_prompt_body() {
                     printf -- '  → a doc change: make the doc say this; no test checks it\n'
                 elif [[ -n "$_stext" ]]; then
                     printf -- '- %s %s\n' "$(_bp_spec_tag "$_sid")" "$_stext"
-                    printf -- '  → its test is already written; make it pass\n'
+                    printf -- '  → its test exists; make it pass\n'
                 else
-                    printf -- '- %s — its test is already written; make it pass\n' "$(_bp_spec_tag "$_sid")"
+                    printf -- '- %s — its test exists; make it pass\n' "$(_bp_spec_tag "$_sid")"
                 fi
             done <<< "$_acceptance_spec_ids"
         fi
@@ -287,7 +284,7 @@ _build_compose_prompt_body() {
         if [[ -n "$_acceptance_testfiles" ]]; then
             # #2163: a fact about THIS stage's permissions — never a claim about
             # who else does what (ADR-068: stages do not name stages).
-            printf 'The acceptance testfiles listed above are read-only for this stage, as is every file in the test folders: a change to them is put back. They are the contract you implement against, written before your implementation existed. When an assertion fails, fix your code. If it fails the same way with your change set aside, the test is wrong: answer as "When a test is wrong" says, and do not edit it. You MUST NOT weaken, delete, retag or re-author any assertion.\n\n'
+            printf 'The acceptance testfiles listed above are read-only for you, as is every file in the test folders: a change to them is not kept. They are the contract you implement against. When an assertion fails, fix your code. If it fails the same way with your change set aside, the test is wrong: answer as "When a test is wrong" says, and do not edit it. You MUST NOT weaken, delete, retag or re-author any assertion.\n\n'
         fi
         [[ -n "$_limits" ]] && printf '%s\n' "$_limits"
     } > "$_prompt_input_file"

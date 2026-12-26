@@ -76,7 +76,7 @@ assert_eq "[TR1] the untestable finding is open" "open" "$(_state validator:unte
 ZBUILD_STAGE_TRY=2 zb_test_design "$A" "DSFAST-1: removed — no test can see it" > /dev/null
 _judge $'DSFAST-1: holds — removed: nothing is left to prove'
 _p="$(tr -s '[:space:]' ' ' < "$P")"
-assert_contains "[TR1] the SPEC is shown removed" "$_p" "DSFAST-1: removed from the design"
+assert_contains "[TR1] the SPEC is shown removed" "$_p" "DSFAST-1: removed from the plan"
 assert_contains "[TR1] ...with the rule" "$_p" "The finding stands only if removing the record left the problem in place"
 assert_eq "[TR1] not raised again: the finding closes" "closed|0" "$(_state validator:untestable)|$_TA_CHECK_OPEN"
 _fresh tr2

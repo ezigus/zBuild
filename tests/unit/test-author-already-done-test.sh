@@ -132,7 +132,7 @@ assert_eq "[D2] ...and ends the round" "true" "$ENDS"
 assert_contains "[D2] the finding names the requirement" "$FINDINGS" "DSMODE-1"
 assert_contains "[D2] ...says the old code already does it" "$FINDINGS" "already met by the code from before this change"
 assert_contains "[D2] ...and names the evidence" "$(jq -r '.records[]? | select(.state == "open") | .fields.quote // empty' "$A/test-author-output.json" 2>/dev/null)" "scripts/x.sh | mode_of()"
-assert_contains "[D2] the other requirement's test is committed" "$COMMITTED" "test-author"
+assert_contains "[D2] the other requirement's test is committed" "$COMMITTED" "tests: acceptance assertions"
 assert_eq "[D2] its own check is not run" "" "${JUDGED:-}"
 
 print_test_section "D3: a quote not in the old code is a finding back to test-author"
@@ -142,7 +142,7 @@ assert_contains "[D3] the report is left out, with a note saying why" "$(jq -r '
 assert_eq "[D3] ...and no report record is kept" "" "$FINDINGS"
 assert_eq "[D3] ...and does not end the round" "false" "$ENDS"
 assert_eq "[D3] ...and keeps no finding for the design" "" "$FIXES"
-assert_contains "[D3] ...and the rest of the reply is kept: the other requirement's test is committed" "$COMMITTED" "test-author"
+assert_contains "[D3] ...and the rest of the reply is kept: the other requirement's test is committed" "$COMMITTED" "tests: acceptance assertions"
 
 print_test_section "D4: a report for a requirement not marked [code]"
 REPLY_LINES="$(_report DSDOCS-1 'mode_of() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }')" _run

@@ -102,8 +102,8 @@ assert_not_contains "[W7] build is no longer told a failing assertion always mea
 assert_contains "[W7] ...and it still may not edit a test" "$_w7" "You MUST NOT weaken, delete, retag or re-author any assertion"
 
 # ── W8 ───────────────────────────────────────────────────────────────────────
-assert_contains "[W8] a failed stage shows what failed when it ran" "$_instr1" \
-    "A failed stage under Previous work shows what failed when that stage ran"
+assert_contains "[W8] a failed result shows what failed when it was written" "$_instr1" \
+    "A failed result under Previous work shows what failed when it was written"
 assert_contains "[W8] ...so build runs that one test file once, first, to see whether it still fails" "$_instr1" \
     "run that one test file once, before you work on it, to see whether it still fails"
 assert_not_contains "[W8] build is no longer told a failed stage is red right now" "$_instr1" "red RIGHT NOW"

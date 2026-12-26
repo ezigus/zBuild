@@ -84,7 +84,7 @@ _ta_commit_testfiles() {
     local ef="${ZBUILD_STAGE_SCRATCH:-${TMPDIR:-/tmp}}/test-author-commit.err"
     if ! git -C "$repo" update-index --add --remove -- "${files[@]}" 2>"$ef" \
         || { (( ${#commit[@]} )) && ! git -C "$repo" commit -q --no-verify --author "zbuild-pipeline <pipeline@local>" \
-            -m "$msg" -- "${commit[@]}" >/dev/null 2>"$ef"; }; then
+            -m "$msg" -m "Zbuild-Stage: test-author" -- "${commit[@]}" >/dev/null 2>"$ef"; }; then
         IFS= read -r -d '' err < "$ef" || true
         _TA_COMMIT_ERR="could not commit its change to the test folders: ${err//$'\n'/ }"
         return 1

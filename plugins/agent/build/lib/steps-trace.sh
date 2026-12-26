@@ -28,8 +28,8 @@ _build_trace_read() {
     jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'
         (.records // []) as $r
         | [$r[] | select(rec_isfinding and rec_live and .fields.type == "handed") | (.fields.about | strings)] as $a
-        | $r[] | select((.fields.check == "change-check" or .fields.check == "build-check") and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
-        | "H\t" + (.text | split(" traces to no design step")[0] | gsub("[\t\n]"; " "))' "$1" 2>/dev/null
+        | $r[] | select((.fields.check == "change-check" or .fields.check == "build-check") and (.id as $i | $a | index($i)) and (.text | test(" traces to no (design )?step")))
+        | "H\t" + (.text | split(" traces to no ")[0] | gsub("[\t\n]"; " "))' "$1" 2>/dev/null
 }
 _build_trace_check() {
     local files="$1" repo="${2:-}" f n q msg rec="${artifact_dir:-}/build-output.json"
@@ -53,10 +53,10 @@ _build_trace_check() {
         for (( n = 0; n < ${#_BUILD_STEP_DESC[@]}; n++ )); do
             zb_trace_covered "$f" "${_BUILD_STEP_AREAS[n]:-}" && continue 2
         done
-        [[ -n "${handed[$f]+x}" ]] && { _BUILD_STEP_LINES+=("$f: (waits on the design)"); continue; }
+        [[ -n "${handed[$f]+x}" ]] && { _BUILD_STEP_LINES+=("$f: (waits on the plan)"); continue; }
         # This finding is build's own: it cannot answer it, so it hands it to
         # design with a finding about it (ADR-077; build-step-answers BS25).
-        msg="$f traces to no design step — take it out, or, when it must stay, raise a finding about this one (about: its id, fix: design-part) asking for a step whose areas hold it"
+        msg="$f traces to no step of the plan — take it out, or, when it must stay, raise a finding about this one (about: its id, fix: design-part) asking for a step whose areas hold it"
         _BUILD_STEP_FINDINGS+=("$msg"); _BUILD_STEP_ABOUT+=("")
     done <<< "$files"
     return 0

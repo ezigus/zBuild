@@ -60,11 +60,11 @@ _build_parse_commit_summary() {
         subject="${summaries[0]}"
     fi
     [[ -z "$subject" ]] && subject="$(_build_clean_msg_line "$plan_title")"
-    [[ -z "$subject" ]] && subject="zbuild: build iter ${ZBUILD_CYCLE_ITER:-1}"
+    [[ -z "$subject" ]] && subject="zbuild: iter ${ZBUILD_CYCLE_ITER:-1}"
 
     if [[ ${#summaries[@]} -gt 1 && "$iter_count" -gt 1 ]]; then
         local body
-        body="$(printf 'Build spanned %d inner iterations:' "$iter_count")"
+        body="$(printf 'Spanned %d inner iterations:' "$iter_count")"
         for s in "${summaries[@]}"; do
             body+=$'\n'"- $s"
         done
