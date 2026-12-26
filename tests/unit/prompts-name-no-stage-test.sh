@@ -131,6 +131,9 @@ printf '%s\n' "x=\$(awk '{" "  print \$1 }' f) || { printf 'the build stage fail
 assert_eq "[#2873/NS5] the reader leaves out a line that logs, even one that ends a string begun above it, and a line marked not-model-facing" "the plan says so" \
     "$(awk -f "$REPO_ROOT/tests/lib/bash-strings.awk" "$_rd/f.sh" | tr '\036' '\n' | grep -v '^$')"
 printf '%s\n' 'r="the records: ${why:-the release stage left none}"' 'm="most often past the time limit the persist stage set — $(_slow "$x")"' > "$_rd/g.sh"
+printf '%s\n' 'cat <<EOF   # not-model-facing' 'the intake stage, a program' 'EOF' 'cat <<EOF >&2' 'the hydrate stage, a log' 'EOF' 'cat <<EOF' 'the release stage, a prompt' 'EOF' > "$_rd/h.sh"
+assert_eq "[#2873/NS5] a heredoc opened on a line marked not-model-facing, or on one that logs, is left out" \
+    "stage, release" "$(zb_test_other_stage_words "$REPO_ROOT" "$(_lits "$_rd/h.sh")")"
 assert_eq "[#2873/NS5] the text in a \${...:-default} is read, and a string holding a \$(...) is read around it" \
     "stage, persist, release" "$(zb_test_other_stage_words "$REPO_ROOT" "$(_lits "$_rd/g.sh")")"
 assert_eq "[#2866/DN3] design's texts make no claim about when other work happens" "|||" \
