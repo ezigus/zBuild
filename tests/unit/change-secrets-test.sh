@@ -123,10 +123,15 @@ R6="$(setup_git_temp_repo cs6)"
     printf '%s\n' "$CRED" > 'tests/q"uote-test.sh'
     printf '%s\n' "$CRED" > 'tests/back\slash-test.sh'
     printf '++ b/tests/other.sh\n%s\n' "$CRED" > src/app.sh
+    printf '%s\n' "$CRED" > "tests/sp ace$(printf '\t')tab-test.sh"
     "$GIT" add -A; "$GIT" commit -q -m "feat: odd names"
+    # Not yet added: a name holding a line that looks like a header, and a link out.
+    printf '%s\n' "$CRED" > "tests/x$(printf '\n')diff --git y"
+    printf '%s\n' "$CRED" > "$TEST_TEMP_DIR/outside.txt"; ln -s "$TEST_TEMP_DIR/outside.txt" tests/link.txt
 )
-assert_eq "[#2875/CS6] a quoted name is read as it is; a line like a header is a line" \
-    'tests: tests/back\slash-test.sh:1:credential_assignment,tests/q"uote-test.sh:1:credential_assignment,|code: src/app.sh:2:credential_assignment,' "$(_halves "$R6")"
+assert_eq "[#2875/CS6] a quoted name is read as it is, a space and a tab in it too; a line like a header is a line; a name not yet added is never read as a header; a link out is not read" \
+    "tests: tests/back\\slash-test.sh:1:credential_assignment,tests/q\"uote-test.sh:1:credential_assignment,tests/sp ace:tab-test.sh:1:credential_assignment,tests/x?diff --git y:1:credential_assignment,|code: src/app.sh:2:credential_assignment," \
+    "$(_halves "$R6" | tr '\n' '?')"
 
 # ── CS7 ──────────────────────────────────────────────────────────────────────
 R7="$(setup_git_temp_repo cs7)"; O7="$TEST_TEMP_DIR/cs7-origin.git"
