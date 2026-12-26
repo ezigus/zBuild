@@ -240,7 +240,7 @@ acceptance_gate_run() {
                 # readout exists to expose, and it is only legible side by side —
                 # appended to the verdict line the pair runs past the terminal
                 # edge and wraps, which is where the #1662 mismatch hid.
-                _e_enriched="${line}"$'\n'"      design : ${_e_desc}"$'\n'"      asserts: ${_e_label}"
+                _e_enriched="${line}"$'\n'"      design : ${_e_desc}"$'\n'"      asserts: ${_e_label//$'\n'/$'\n'      asserts: }"
             fi
             summary_lines+=("$_e_enriched")  # #1211: one operator line per SPEC (enriched)
             case "$line" in

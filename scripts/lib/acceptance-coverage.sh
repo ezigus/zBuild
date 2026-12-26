@@ -47,16 +47,16 @@ _acceptance_trim_label() {
 }
 
 # acceptance_find_assertion_label <repo_root> <spec_id> <testfiles...>  (#1684)
-# Echoes the label of an assertion that actually runs for <spec_id>, trimmed by
-# _acceptance_trim_label. Empty string when the tag appears nowhere.
+# Echoes the label of every assertion that actually runs for <spec_id>, one a
+# line, each trimmed by _acceptance_trim_label. Empty when the tag appears nowhere.
 #
 # Two passes, and the reason is the whole point of this function. These testfiles
 # routinely contain [<spec_id>] as FIXTURE text — tests-of-the-gate write sandbox
 # repos whose bodies carry tags, and a fixture line is not an assertion. Taking
 # the first textual match therefore reports a label that was never asserted,
 # which is worse than reporting nothing: it reads as confirmation. Pass 1 takes
-# the first line that INVOKES an assertion helper; only when no declared file has
-# one does pass 2 fall back to any tagged line.
+# every line that INVOKES an assertion helper; only when no declared file has
+# one does pass 2 fall back to every tagged line.
 #
 # Residual: SPEC ids are file-global, so a file carrying the same id for a
 # DIFFERENT design's SPEC can still win pass 1 — see #1691.
@@ -109,7 +109,7 @@ _acceptance_strip_comment_v() {
 # EVERY assertion tagged with the SPEC, in full, with its enclosing stanza.
 #
 # Distinct from acceptance_find_assertion_label above, which is the OPERATOR
-# readout: first match, trimmed to 100 chars. Judging correspondence from that
+# readout: each label, trimmed to 100 chars. Judging correspondence from that
 # fragment is garbage-in — the repo's dominant shape is
 # `if <predicate>; then assert_pass "[SPEC-n] …"`, where all the meaning lives
 # in the predicate. Stripping it leaves a bare label that reads as a vacuous
@@ -222,36 +222,33 @@ acceptance_testfile_source() {
 
 acceptance_find_assertion_label() {
     local repo_root="${1:-}" spec_id="${2:-}"; shift 2
-    local pass tf abs match i line
-    local -a _ctg=(); acceptance_spec_tags_v _ctg "$spec_id"
-    for pass in assert any; do
-        for tf in "$@"; do
-            [[ -z "$tf" ]] && continue
-            abs="$repo_root/$tf"
-            [[ -f "$abs" ]] || continue
-            match=""
-            if [[ "$pass" == "assert" ]]; then
-                # #2460: the check whose command — over however many lines —
-                # carries the tag, read whole.
-                local -a lines=() ustart=() uend=() ucheck=() utext=()
-                while IFS= read -r line || [[ -n "$line" ]]; do lines+=("$line"); done < "$abs"
-                local n=${#lines[@]}
-                _acceptance_check_units
-                for (( i = 0; i < n; i++ )); do
-                    (( ucheck[i] && ustart[i] == i )) || continue
-                    _acceptance_holds_tag "${utext[i]}" "${_ctg[@]}" || continue
-                    match="${utext[i]//\\$'\n'/ }"; match="${match//$'\n'/ }"
-                    break
-                done
-            else
-                match="$(grep -m1 -F "${_ctg[@]/#/-e}" "$abs" 2>/dev/null || true)"
-            fi
-            if [[ -n "$match" ]]; then
-                _acceptance_trim_label "$match"
-                return 0
-            fi
+    local tf abs match i line found=0
+    local -a _ctg=() _abs=(); acceptance_spec_tags_v _ctg "$spec_id"
+    for tf in "$@"; do
+        abs="$repo_root/$tf"
+        [[ -n "$tf" && -f "$abs" ]] || continue
+        _abs+=("$abs")
+        # #2460: the check whose command — over however many lines — carries
+        # the tag, read whole. #2856: a check is a unit that calls an assertion
+        # helper anywhere in it — after && or ||, or inside a one-line if.
+        local -a lines=() ustart=() uend=() ucheck=() utext=()
+        while IFS= read -r line || [[ -n "$line" ]]; do lines+=("$line"); done < "$abs"
+        local n=${#lines[@]}
+        _acceptance_check_units
+        for (( i = 0; i < n; i++ )); do
+            (( ustart[i] == i )) || continue
+            [[ "${lines[i]}" =~ ^[[:space:]]*# ]] && continue
+            [[ "${utext[i]}" =~ (^|[[:space:]\;\&\|\(])assert[a-z_]*[[:space:]] ]] || continue
+            _acceptance_holds_tag "${utext[i]}" "${_ctg[@]}" || continue
+            match="${utext[i]//\\$'\n'/ }"; match="${match//$'\n'/ }"
+            _acceptance_trim_label "$match"; found=1
         done
     done
+    (( found || ${#_abs[@]} == 0 )) && return 0
+    # No file has a tagged check: every tagged line, in one read of them all.
+    match="$(grep -h -F "${_ctg[@]/#/-e}" "${_abs[@]}" 2>/dev/null || true)"
+    [[ -n "$match" ]] || return 0
+    while IFS= read -r line; do _acceptance_trim_label "$line"; done <<< "$match"
     return 0
 }
 
