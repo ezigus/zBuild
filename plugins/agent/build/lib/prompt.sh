@@ -27,8 +27,8 @@ source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
 # The limits are read from the lists the checks read (ADR-069 §5).
 # shellcheck source=./scope.sh
 declare -F _build_private_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/scope.sh"
-# shellcheck source=./secrets.sh
-declare -F _ss_path_is_env >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/secrets.sh"
+# shellcheck source=../../../../scripts/lib/change-secrets.sh
+declare -F _ss_path_is_env >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/change-secrets.sh"
 
 # _build_render_task_header <round>
 # Emits the stable banner that prefixes every build prompt: the loop's round.
