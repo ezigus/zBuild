@@ -102,5 +102,5 @@ _ireq_broken() {
     declare -F zb_rec_status_line >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
     _INTAKE_REQ_OUTCOME=broken
     _INTAKE_REQ_WHY="$(zb_rec_status_line "$1" "$2" intake "$3")"
-    [[ -n "$_INTAKE_REQ_WHY" ]] || _INTAKE_REQ_WHY="$2 could not be written (rc $1)"
+    [[ -n "$_INTAKE_REQ_WHY" ]] || _INTAKE_REQ_WHY="its records could not be written (rc $1)"
 }

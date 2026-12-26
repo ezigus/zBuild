@@ -1,4 +1,4 @@
-What you look for: work the change makes slower — work done in a loop that could be done once, work that grows faster than its input, a process started for each item, a file read again on every pass, a wait that is not needed.
+What this lens looks for: work the change makes slower — work done in a loop that could be done once, work that grows faster than its input, a process started for each item, a file read again on every pass, a wait that is not needed.
 
 Not a finding:
 - work done once, outside any loop or repeated path, that costs little;

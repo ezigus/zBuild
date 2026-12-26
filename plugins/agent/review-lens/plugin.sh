@@ -97,7 +97,7 @@ review_lens_run() {
     # Its files are its stage's (ADR-054 §1); config.lens picks only its charter.
     local stage="${1:-${ZBUILD_CURRENT_STAGE:-review-lens}}" lens; lens="$(_review_lens_id)"
     if [[ -z "$lens" ]]; then
-        _review_lens_write_result "$artifact_dir/$stage-output.json" misconfigured "nothing was reviewed: no job is set for $1 in its config"
+        _review_lens_write_result "$artifact_dir/$stage-output.json" misconfigured "nothing was reviewed: no job is set in its config"
         return 0
     fi
 

@@ -57,9 +57,9 @@ _rl_build_lens_prompt() {
     zb_record_form_v rf
     cat <<PROMPT
 ## What you own
-A report on the change, judged for what you look for below: each problem in
-the change you can say what makes happen, and quote the code that shows it —
-each a record of yours.
+A report for the "${lens}" lens: each problem in the change you can say what
+makes happen, and quote the code that shows it, as this lens judges it — each a
+record of yours.
 
 ${job}
 
@@ -74,7 +74,8 @@ PLAN'S STEPS FOUND NOT NEEDED), is not undone work; report it only if you
 show the reason is wrong, quoting the code that shows it.
 Compare the change with the issue it was made for. If the change does not
 deliver part of what the issue asked for, report it as a finding: name any part
-of the issue that the change does not deliver, judged for what you look for.
+of the issue that the change does not deliver, judged as the "${lens}" lens
+judges.
 Where the change reads data another part of the code writes, you open the
 code that writes it, then check the change uses the names and shapes it really
 produces, and that its tests make such data with that code, not by hand.
@@ -115,7 +116,7 @@ quote: <file> | <the exact line that shows it, copied from the file as it is now
   ACCEPTED IF: runner.sh calls plugin_hook_call on the claim-coordinator folder
   but this:
   ACCEPTED IF: the engine itself calls the claim coordinator's hooks through the plugin registry
-- If you find nothing, answer LOOP_COMPLETE alone.
+- If you find nothing for this lens, answer LOOP_COMPLETE alone.
 ${rf}
 
 SEVERITY — grade each finding on this one scale:

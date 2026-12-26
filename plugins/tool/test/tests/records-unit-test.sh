@@ -450,7 +450,7 @@ unset ZBUILD_STAGE_RECORDS
 # Another stage's records file the index names that cannot be read (cut
 # short) stops the write, naming that file: never read as no records, so a
 # failure is never written as about nothing (audit B). An index handed on
-# without its records files is refused the same way.
+# without its list of records files is refused the same way.
 A17="$TEST_TEMP_DIR/r17/artifacts"; mkdir -p "$A17"; _withchange "$A17"
 printf '{"output":1,"by":"test-author","records":[' > "$A17/test-author-output.json"
 zb_test_stage_index "$A17/index.json" "build_records=$A17/build-output.json" "test_author_records=$A17/test-author-output.json"
@@ -467,9 +467,9 @@ assert_contains "[R17] ...naming that file" "$_e17" "$A17/test-author-output.jso
 A17b="$TEST_TEMP_DIR/r17b/artifacts"; mkdir -p "$A17b"; _withchange "$A17b"; cp "$A17/test-output.json" "$A17b/"
 zb_test_stage_index "$A17b/index.json" "build_records=$A17b/build-output.json"; unset ZBUILD_STAGE_RECORDS
 _e17="$(ZBUILD_STAGE_INPUTS="$A17b/index.json" _test_records_write test "$A17b" "$A17b/test-output.json" 2>&1)"; _r17=$?
-assert_eq "[R17] an index without its records files: refused the same way" "2|no" \
+assert_eq "[R17] an index without its list of records files: refused the same way" "2|no" \
     "$_r17|$(_norec "$A17b/test-output.json")"
-assert_contains "[R17] ...saying so" "$_e17" "without its records files"
+assert_contains "[R17] ...saying so" "$_e17" "without its list of records files"
 # JSON that is no records file — a result, an object with no records — is
 # refused the same way, as every other stage's reader refuses it.
 for _bad in '{"output":1,"verdict":"pass"}' '{}' '{"output":1,"by":"test-author","records":null}'; do

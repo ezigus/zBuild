@@ -192,7 +192,7 @@ def fieldval($kn; $key; $val):
           # wrapped list or object joins first.
           # A finding'"'"'s fields are what its check counts on: the check'"'"'s alone.
           elif isfinding($rules[$mine[$op.id].kind]) and ($S.closes != true)
-            then .probs += ["line \($k): \($fkey) of \($op.id) is a finding'"'"'s field: only your check changes it"] | .last = null
+            then .probs += ["line \($k): \($fkey) of \($op.id) is a finding'"'"'s field: only your stage'"'"'s check changes it"] | .last = null
           elif ($mine[$op.id].set | index($fkey)) != null and ($S.edits != true) then .probs += ["line \($k): \($fkey) of \($op.id) is set already"] | .last = null
           # A lines field given again under the same move: one more item.
           elif (linesfields | index($fkey)) != null and .lf["\(.cur)|\($fkey)"] != null then

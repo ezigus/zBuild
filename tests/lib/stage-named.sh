@@ -19,7 +19,8 @@ zb_test_stage_named() {
 # word ("the design"), and any stand-in for one ("another stage", "its raiser"),
 # comma separated, each also in its plural. A kind's name is a record's name,
 # and is set aside first. A stage may name itself: "this stage", "your stage",
-# and, in its own text (the own stage given), its own name ("lens" for a lens).
+# "the whole stage", and, in its own text (the own stage given), its own name
+# ("lens" for a lens).
 # Another stage it never names: "another stage", "other lenses" still count.
 zb_test_other_stage_words() {
     local t w f id out="" own="${3:-}"
@@ -31,7 +32,7 @@ zb_test_other_stage_words() {
     done
     t=" $(tr '[:upper:]' '[:lower:]' <<< "$2" | tr -c 'a-z0-9\n' ' ' | tr -s ' \n' ' ') "
     t="${t// design parts / }"; t="${t// design part / }"; t="${t// issue texts / }"; t="${t// issue text / }"
-    t="${t// this stage / }"; t="${t// your stage / }"; t="${t// this lens / }"
+    t="${t// this stage / }"; t="${t// your stage / }"; t="${t// the whole stage / }"; t="${t// this lens / }"
     if [[ -n "$own" ]]; then
         [[ "$own" == lens-* ]] && own=lens
         own="${own//-/ }"

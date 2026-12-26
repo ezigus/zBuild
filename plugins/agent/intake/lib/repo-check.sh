@@ -237,7 +237,7 @@ _intake_repo_check() {
         # Its open findings about those it judges, shown with their answers (ADR-068 §4).
         | [$fs[] | select((.fields.about // "") as $a | $owed | index($a)) | .id] as $fo
         | [($goal | tostring), ($ids | join(" ")), ($owed | join(" ")), ($cl | tojson), (($fs | length) - ($cl | length) | tostring), ($fo | join(" "))]
-        | join("\u001e")' 2>/dev/null)" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="its own records could not be read ($file)"; return 1; }
+        | join("\u001e")' 2>/dev/null)" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="its own records could not be read"; return 1; }
     IFS=$'\x1e' read -r goal ids owed closes live fo <<< "$o"
     # An issue's texts with no list written: broken. No texts: nothing to judge.
     if [[ "$goal" != true && ! -s "$file" && -s "$texts" ]]; then
@@ -245,7 +245,7 @@ _intake_repo_check() {
         return 1
     fi
     if [[ "$closes" != "[]" ]] && ! zb_rec_apply "$file" intake "$closes" > /dev/null 2>&1; then
-        _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="the records could not be written ($file)"; return 1
+        _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="the records could not be written"; return 1
     fi
     if [[ -n "${owed// }" ]]; then
         root="${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
@@ -285,7 +285,7 @@ _intake_repo_check() {
         local said="${_ZB_REC_HOLD_X[0]:-}" left="${_ZB_REC_HOLD_X[2]:-}"
         _INTAKE_REPO_NOTES="${_ZB_REC_TAKE_NOTES%$'\n'}"
         [[ -n "$said" ]] || said='{"held":[],"claims":[]}'
-        _irc_close "$file" "$said" "$ids" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="its findings could not be closed ($file)"; return 1; }
+        _irc_close "$file" "$said" "$ids" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="its findings could not be closed"; return 1; }
         # A finding left out (F14): its requirement is not judged, so this try
         # cannot pass; the rest of the answer is kept.
         if [[ -n "$left" ]]; then
@@ -311,7 +311,7 @@ _irc_finish() {
             | (rec_words | ltrimstr($a + " ")) as $t
             | {line: "- \($a) (\($words[$a] // "")) \($t) — \(.fields.quote // "")", name: "\($a) \($w[.fields.type])"}] as $p
         | [($total | if . == 0 then 1 else . end), ($p | length), ([$p[].name] | join(", ")), ([$p[].line] | join("\n"))]
-        | map(tostring | gsub("\u001e"; " ")) | join("\u001e")' "$1" 2>/dev/null)" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="its own records could not be read ($1)"; return 1; }
+        | map(tostring | gsub("\u001e"; " ")) | join("\u001e")' "$1" 2>/dev/null)" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="its own records could not be read"; return 1; }
     IFS=$'\x1e' read -r -d '' total n names _INTAKE_REPO_BODY <<< "$o" || true
     _INTAKE_REPO_BODY="${_INTAKE_REPO_BODY%$'\n'}"
     if (( n == 0 )); then _INTAKE_REPO_OUTCOME=pass; return 0; fi

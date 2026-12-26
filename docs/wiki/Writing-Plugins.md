@@ -84,7 +84,7 @@ A stage writes what it found as records, through the record library: new records
 Every stage receives three blocks from the engine at dispatch, in `$ZBUILD_STAGE_BLOCKS`: **From the
 repo** (the target repository's `.zbuild/vision.md`, its `.zbuild/rules.md` or zBuild's default
 rules, and its `.zbuild/prompts/<stage>-overrides.md` if present), **Previous work** (the latest output of
-every stage that has run, yours included, with what moved since) and **The engine's rules** (your notes
+every stage that has run, yours included, with what moved since) and **Rules for this stage** (your notes
 file, your per-call budget, and how every stage works). The engine needs nothing from your
 manifest to give them. A stage that calls a model writes only its own three parts —
 `## What you own`, `## What you judge against`, `## What you must not do` — and passes that text to

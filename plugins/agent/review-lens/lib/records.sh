@@ -101,11 +101,11 @@ _rl_hold() {
                 # Its status on a record of a kind it sees (#2737, ADR-077 amended):
                 # the reader took only a word the kind answers with.
                 elif $o.op == "answer" then .ops += [$o]
-              else .hard += ["line \($o.line): you report findings of your own, and your status on the records you see; nothing else"] end
+              else .hard += ["line \($o.line): a lens reports findings of its own, and its status on the records it sees; nothing else"] end
             else
               ($o | if (.fields.severity | type) == "string" then .fields.severity |= ascii_downcase else . end) as $o
               | ($o.fields.type // "") as $t | ($o.fields.fix // "") as $fx | ($o.fields.quote // "") as $q
-              | if ($t | IN("finding", "suspicion", "question") | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): you report a finding, a suspicion or a question"]
+              | if ($t | IN("finding", "suspicion", "question") | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): a lens reports a finding, a suspicion or a question"]
                 elif $t == "question" and ($q | said | not) then .soft += ["\($o.code) is a question: quote the issue'"'"'s unclear words under it, quote: <the words>"]
                 elif $t == "question" and ($o.text | test("ASSUMED:"; "i") | not) then .soft += ["\($o.code) is a question and has no ASSUMED: give the readings you see and the one you judged by, ASSUMED: <the reading>"]
                 elif ($q | said | not) or ($t != "question" and ($q | contains(" | ") | not)) then .hard += ["line \($o.line): \($o.code) has no quote: quote: <file> | <the line that shows it>"]

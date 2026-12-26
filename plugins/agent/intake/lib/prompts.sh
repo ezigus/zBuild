@@ -67,8 +67,8 @@ it states, and make each one they miss.
   removed only once the issue no longer states it.
 - One in rejudge: the issue's words for it changed. Move it to open with its
   words as the issue now writes them, or to removed, saying why. Never move one
-  to rejudge yourself: one moves to rejudge only when the issue's words for it
-  change.
+  to rejudge yourself: only your stage's code moves a requirement to rejudge,
+  when the issue's words for it change.
 
 The findings shown under THE RECORDS — your check's, and the repository
 check's — never change the list themselves (audit F15). A finding of type
