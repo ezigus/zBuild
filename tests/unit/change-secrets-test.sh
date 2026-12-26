@@ -18,8 +18,9 @@
 # CS13 [change] scan code that did not load makes the scan broken, never clean
 # CS11 [change] history with two merge-bases is still scanned
 # CS12 [change] a file not yet added that cannot be read makes the scan broken
-# CS9 [change] a change that edits the list of test folders is scanned whole
-#              by each half: no file falls between them
+# CS9 [change] a change that edits the list of test folders: each file is in
+#              exactly one half, the one whose stage commits it under the list
+#              as it stands
 # CS8 [change] a byte that is not text, before a secret on its line, hides nothing
 set -euo pipefail
 
@@ -172,19 +173,20 @@ assert_eq "[#2875/CS8] a byte that is not text before a secret on its line hides
     "code: src/blob.bin:2:aws_access_key_id," "code: $(LC_ALL=en_US.UTF-8 _half "$R8" code)"
 
 # ── CS9 ──────────────────────────────────────────────────────────────────────
-# The change itself edits the list of test folders: its halves cannot be told
-# from it, so each half scans the whole change.
+# The change itself edits the list of test folders. The halves and both
+# stages' commits read the list as it stands, so each file is in exactly one
+# half, the one whose stage commits it: none in both, none in neither.
 R9="$(setup_git_temp_repo cs9)"
 (
     cd "$R9" || exit 1
     mkdir -p .zbuild; printf 'tests/*\n' > .zbuild/test-paths.txt; "$GIT" add -A; "$GIT" commit -q -m "chore: test folders"
     "$GIT" checkout -q -b feature
-    mkdir -p config; printf '%s\n' "$CRED" > config/creds.sh
+    mkdir -p config src; printf '%s\n' "$CRED" > config/creds.sh; printf '%s\n' "$CRED" > src/app.sh
     printf 'tests/*\nconfig/*\n' > .zbuild/test-paths.txt
     "$GIT" add -A; "$GIT" commit -q -m "feat: config is test data now"
 )
-assert_eq "[#2875/CS9] a change that edits the list of test folders is scanned whole by each half" \
-    "tests: config/creds.sh:1:credential_assignment,|code: config/creds.sh:1:credential_assignment," "$(_halves "$R9")"
+assert_eq "[#2875/CS9] a change that edits the list of test folders: each file in exactly one half, by the list as it stands" \
+    "tests: config/creds.sh:1:credential_assignment,|code: src/app.sh:1:credential_assignment," "$(_halves "$R9")"
 # ...but a file outside the test folders already untracked when the run started
 # is in no stage's commit: neither half scans it.
 (
@@ -194,7 +196,7 @@ assert_eq "[#2875/CS9] a change that edits the list of test folders is scanned w
     printf '%s' "$(_halves "$R9")" > "$TEST_TEMP_DIR/cs9-out"
 )
 assert_eq "[#2875/CS9] ...a file outside the test folders untracked when the run started is in no stage's commit: no half scans it" \
-    "tests: config/creds.sh:1:credential_assignment,|code: config/creds.sh:1:credential_assignment," "$(cat "$TEST_TEMP_DIR/cs9-out" 2>/dev/null)"
+    "tests: config/creds.sh:1:credential_assignment,|code: src/app.sh:1:credential_assignment," "$(cat "$TEST_TEMP_DIR/cs9-out" 2>/dev/null)"
 
 # ── CS10 ─────────────────────────────────────────────────────────────────────
 # A resumed run is the same run: the files it left are its own, not strays.
@@ -240,12 +242,12 @@ zb_change_secrets "$R12b" code >/dev/null 2>&1 || true
 assert_eq "[#2875/CS12] ...its name in the reason, a line break shown as ?" "the file src/bad?name.sh, not yet added, cannot be read" "${_ZB_CHANGE_SECRETS_WHY:-}"
 chmod 644 "$R12b/src/bad"$'\n'"name.sh" 2>/dev/null
 
-# CS9: the list added, not yet committed, is an edit to it all the same.
+# CS9: the list added, not yet committed, is the list as it stands all the same.
 R9b="$(setup_git_temp_repo cs9b)"
 ( cd "$R9b" || exit 1; "$GIT" checkout -q -b feature; mkdir -p .zbuild config
-  printf '%s\n' "$CRED" > config/creds.sh; printf 'tests/*\nconfig/*\n' > .zbuild/test-paths.txt )
+  mkdir -p src; printf '%s\n' "$CRED" > config/creds.sh; printf '%s\n' "$CRED" > src/app.sh; printf 'tests/*\nconfig/*\n' > .zbuild/test-paths.txt )
 assert_eq "[#2875/CS9] ...a list added and not yet committed too" \
-    "tests: config/creds.sh:1:credential_assignment,|code: config/creds.sh:1:credential_assignment," "$(_halves "$R9b")"
+    "tests: config/creds.sh:1:credential_assignment,|code: src/app.sh:1:credential_assignment," "$(_halves "$R9b")"
 
 # ── CS13 ─────────────────────────────────────────────────────────────────────
 R13="$(setup_git_temp_repo cs13)"
