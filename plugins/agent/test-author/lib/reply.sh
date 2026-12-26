@@ -107,7 +107,7 @@ _ta_take() {
     local repo="$1" art="${2%/}" msg
     _TA_TAKE_FAIL="" _TA_TAKE_WHY="" _TA_TAKE_NOTES=""
     _ZB_ABOUT_WHY=""
-    _ta_msg_v msg "$art" || { _TA_TAKE_FAIL=broken; _TA_TAKE_WHY="test-author could not read the records it is shown: ${_ZB_ABOUT_WHY:-$art/test-author-output.json}"; return 1; }
+    _ta_msg_v msg "$art" || { _TA_TAKE_FAIL=broken; _TA_TAKE_WHY="the records shown could not be read: ${_ZB_ABOUT_WHY:-$art/test-author-output.json}"; return 1; }
     _TA_HOLD_REC="$art/test-author-output.json"
     zb_rec_loop_take "$art/test-author-output.json" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"]}" \
         _ta_hold "$repo" "$art" "$3" "$4" "$_TA_REPLY_FILE" && { _TA_TAKE_NOTES="${_ZB_REC_TAKE_NOTES%$'\n'}"; return 0; }
@@ -207,8 +207,8 @@ _ta_check_count() {
         "\(length)\u001f\(about("validator:untestable"))\u001f\(about("validator:not-doc"))"' "$1" 2>/dev/null)"
     _TA_CHECK_OPEN="${o%%$'\x1f'*}"; o="${o#*$'\x1f'}"; _TA_CHECK_UNTESTABLE="${o%%$'\x1f'*}"; _TA_CHECK_NOTDOC="${o#*$'\x1f'}"
     [[ "$o" == *$'\x1f'* ]] || _TA_CHECK_NOTDOC=""
-    _TA_CHECK_WHY="${_TA_CHECK_NOTDOC%% *} is tagged [doc] but asks for behaviour a test can check — design must settle it"
-    [[ -z "$_TA_CHECK_UNTESTABLE" ]] || _TA_CHECK_WHY="${_TA_CHECK_UNTESTABLE%% *} cannot be proven by any test — design must rewrite it"
+    _TA_CHECK_WHY="${_TA_CHECK_NOTDOC%% *} is tagged [doc] but asks for behaviour a test can check — the SPEC must be settled"
+    [[ -z "$_TA_CHECK_UNTESTABLE" ]] || _TA_CHECK_WHY="${_TA_CHECK_UNTESTABLE%% *} cannot be proven by any test — the SPEC must be rewritten"
     [[ "$_TA_CHECK_OPEN" =~ ^[0-9]+$ ]] || _TA_CHECK_OPEN=0
 }
 

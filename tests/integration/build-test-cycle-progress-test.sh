@@ -62,7 +62,7 @@ mark="$MARK_FILE"
 # fixture's repo is baked in, never \$PWD: the judge runs in the caller's
 # folder, and a mock that wrote to \$PWD littered the checkout.
 _in="\$(cat 2>/dev/null || true)"
-if [[ "\$_in" == *"say whether build's answer to it holds"* ]]; then
+if [[ "\$_in" == *"say whether the answer to it holds"* ]]; then
     jq -n --arg r '1: does' '{result:\$r, usage:{input_tokens:1, output_tokens:1}}'
     exit 0
 fi

@@ -54,7 +54,7 @@ elif grep -q "Your job: for each finding below, try to show that it cannot happe
     done <<< "$prompt"
     jq -n --arg r "$r" \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
-elif grep -q "Your job: for each design step below" <<< "$prompt"; then
+elif grep -q "Your job: for each step of the plan below" <<< "$prompt"; then
     # the check of build's answers to the design's steps (#2565; #2678: each of
     # build's change records, by its id): the line build quoted does it.
     r=""; while IFS= read -r l; do

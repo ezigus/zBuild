@@ -279,7 +279,7 @@ _ta_secrets() {
             [[ " ${_tsl[$tf]} " == *" all "* || " ${_tsl[$tf]} " == *" $n "* ]] || continue
             zbuild_secret_line_allowlisted "$line" && continue
             rule="$(zbuild_scan_secret_content "$line")" || continue
-            _TA_SECRET_FINDINGS+=("$tf line $n holds a secret-like value ($rule) — a test builds a fake secret at run time from pieces, or its line carries the comment secret-scan:allow")
+            _TA_SECRET_FINDINGS+=("$tf line $n holds a secret-like value ($rule) — a test makes a fake secret at run time from pieces, or its line carries the comment secret-scan:allow")
         done < <({ grep -nIE -e "$_ZB_SECRET_GH_RE" -e "$_ZB_SECRET_AWS_RE" -e "$_ZB_SECRET_PEM_RE" -- "$repo/$tf"
                    grep -nIiE -e "$_ZB_SECRET_CRED_RE" -- "$repo/$tf"; } 2>/dev/null | LC_ALL=C sort -t: -k1,1n -u)
     done

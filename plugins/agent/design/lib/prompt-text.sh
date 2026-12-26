@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # plugins/agent/design/lib/prompt-text.sh — the text of design's writing call:
 # the plan written as its records, in the one record reply form (#2678,
-# ADR-067 §5). It reads the locals of _design_stage_run_inner, its only caller
-# (bash's dynamic scope).
+# ADR-067 §5). It reads the locals of _design_prompt_whole (_start, _triage,
+# _judged) and _design_stage_run_inner (reply_copy), via dynamic scope.
 #
 # Sourced library (by run.sh): no set -euo pipefail.
 
@@ -10,7 +10,7 @@
 _ZBUILD_DESIGN_PROMPT_TEXT_LOADED=1
 
 # _design_prompt_text — the prompt, on stdout.
-# shellcheck disable=SC2154  # the caller's locals (_design_stage_run_inner)
+# shellcheck disable=SC2154  # the callers' locals (_design_prompt_whole, _design_stage_run_inner)
 _design_prompt_text() {
     local _px="${_DCK_ID_PREFIX:-DS}" _q="" _rf="" _dans=""; zb_record_form_v _rf
     zb_record_answer_form_v _dans design-part; _dans="  ${_dans//$'\n'/$'\n'  }"

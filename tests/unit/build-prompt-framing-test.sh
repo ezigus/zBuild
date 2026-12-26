@@ -100,8 +100,8 @@ assert_eq "F2: iter 1 prompt carries no iteration banner" "0" \
     "$(grep -c 'ZBUILD BUILD' <<< "$iter1_prompt" || true)"
 assert_eq "F2: iter 1 prompt opens with From the repo" "## From the repo" "${iter1_prompt%%$'\n'*}"
 
-# F3: the design's steps, under a heading that says whose they are (the plan
-# stage was merged into design: nothing build is shown is a plan or the issue)
+# F3: the plan's steps, under a heading that says what they are; no stage is
+# named as an ordinary word (#2868)
 assert_contains "F3: iter 1 has the design's steps section" "$iter1_prompt" \
     "### THE PLAN'S STEPS"
 _f3_lp="$(tr '[:upper:]' '[:lower:]' <<< "$iter1_prompt")"

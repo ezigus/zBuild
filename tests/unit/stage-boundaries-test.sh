@@ -81,7 +81,7 @@ if declare -F _build_compose_prompt_body >/dev/null 2>&1; then
     P="$TEST_TEMP_DIR/prompt.txt"
     _build_compose_prompt_body "$P" "# task" "plan" "instructions" "" $'tests/unit/a-test.sh\ntests/unit/b-test.sh' $'SPEC-1\nSPEC-2' 1 >/dev/null 2>&1 || true
     _pt="$(cat "$P" 2>/dev/null)"
-    assert_contains "[SPEC-2] the prompt states the paths are read-only for this stage" "$_pt" "read-only for this stage"
+    assert_contains "[SPEC-2] the prompt states the paths are read-only for you (#2868: no stage named)" "$_pt" "read-only for you"
     if grep -qi 'author stage' <<< "$_pt"; then assert_fail "[SPEC-2] the prompt names no other stage" "mentions the author stage"; else assert_pass "[SPEC-2] the prompt names no other stage"; fi
     assert_contains "[SPEC-2] the listed paths are there" "$_pt" "tests/unit/b-test.sh"
     # #2506: fix the code — unless the test fails the same way without the change.

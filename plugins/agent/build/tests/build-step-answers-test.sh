@@ -359,7 +359,7 @@ assert_eq "[BS27] build cannot move its own untraced-file finding to the test: i
 rm -f "${R:?}/core/claim/stray.sh"; git -C "${R:?}" reset -q --hard "$_bs24_head" >/dev/null 2>&1 || true
 _run bs35 $'BUAMND: not-mine — design must name the label\nstep: DSAMND-1\n\nBUFIND: open — the step needs a label design never named\nkind: finding\ntype: handed\nabout: DSAMND-1\nfix: design-part\n\n'"$DONE2"
 _run bs35 $'BUFIND-1: closed — design named the label' reuse
-assert_eq "[BS35] its handed finding closed, the check says the step can be done again" "closed|yes" "$(jq -r '.records[] | select(.id == "BUFIND-1") | .state' "$AD/build-output.json")|$(_yes grep -qF "or, once the design settled it, move BUAMND-1 to open and do the step" <<< "$(_findings)")"
+assert_eq "[BS35] its handed finding closed, the check says the step can be done again" "closed|yes" "$(jq -r '.records[] | select(.id == "BUFIND-1") | .state' "$AD/build-output.json")|$(_yes grep -qF "or, when the design parts settle it, move BUAMND-1 to open and do the step" <<< "$(_findings)")"
 
 # ── BS11: a check call that fails ────────────────────────────────────────────
 print_test_section "BS11: a check call that fails is not a pass"

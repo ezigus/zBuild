@@ -58,13 +58,13 @@ print_test_section "A1: build's prompt"
 source "$REPO_ROOT/plugins/agent/build/lib/prompt.sh"
 _bp="$(_build_compose_instructions | tr -s '[:space:]' ' ')"
 assert_contains "[A1] every change traces to a design step" "$_bp" \
-    "Everything here must trace to a design step."
+    "Everything here must trace to a step of the plan."
 assert_contains "[A1] ...a finding's fix that needs another file goes to design" "$_bp" \
     "when its fix needs another file, raise a finding (fix: design-part)"
 assert_contains "[A1] ...what a removed step built is undone" "$_bp" \
-    "When a step is gone from the design, undo what you built for it"
+    "When a step is gone from the plan, undo what you changed for it"
 assert_contains "[A1] ...unless the current design's steps now name it" "$_bp" \
-    "undo what you built for it, unless the current design's steps now name it"
+    "undo what you changed for it, unless the plan's current steps now name it"
 
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
@@ -146,7 +146,7 @@ print_test_section "A2: test-author's prompt"
 EXTRA=""; VERDICT=holds; _run
 _ap="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"
 assert_contains "[A2] every test and assertion traces to a SPEC" "$_ap" \
-    "Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a design step changes traces to that step."
+    "Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a step of the plan changes traces to that step."
 # The not-mine word as the definitions have it, naming the one kind that must
 # change — the change no SPEC asks for, taken out (audit B: a
 # not-mine re-points by kind, never names a stage; ADR-069 §3).

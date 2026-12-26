@@ -136,7 +136,7 @@ _build_take() {
     local repo="$1" art="${2%/}" msg
     _BUILD_TAKE_FAIL="" _BUILD_TAKE_WHY="" _BUILD_TAKE_NOTES=""
     _ZB_ABOUT_WHY=""
-    _build_msg_v msg "$art" || { _BUILD_TAKE_FAIL=broken; _BUILD_TAKE_WHY="build could not read the records it is shown: ${_ZB_ABOUT_WHY:-$art/build-output.json}"; return 1; }
+    _build_msg_v msg "$art" || { _BUILD_TAKE_FAIL=broken; _BUILD_TAKE_WHY="the records shown could not be read: ${_ZB_ABOUT_WHY:-$art/build-output.json}"; return 1; }
     local -x _BUILD_RECF="$art/build-output.json"
     zb_rec_loop_take "$art/build-output.json" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"change\",\"finding\"],\"edits\":true}" \
         _build_hold "$repo" "$art" "$3" "$4" "$_BUILD_REPLY_FILE" && { _BUILD_TAKE_NOTES="${_ZB_REC_TAKE_NOTES%$'\n'}"; return 0; }

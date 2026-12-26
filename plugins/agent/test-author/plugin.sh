@@ -398,7 +398,7 @@ EOF
         # result's reason stays the same, so a try that wrote nothing leaves the
         # result as the last one left it (SPEC-14, #2186).
         _ta_records_set "$art" none || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
-        _ta_write_result "$art" "$_disp" "the author did not finish (${_reason})" "$n" "" "$_kept"
+        _ta_write_result "$art" "$_disp" "the call did not finish (${_reason})" "$n" "" "$_kept"
         return 1
     fi
 
@@ -445,7 +445,7 @@ EOF
     # prove marked [FIX IN DESIGN: …].
     if [[ -n "${_TA_CHECK_UNTESTABLE:-}${_TA_CHECK_NOTDOC:-}" ]]; then
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
-        _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a SPEC is a design part"
+        _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a SPEC is design's to rewrite"
         _ta_write_result "$art" "fail" "$_TA_CHECK_WHY" "$n" ends_round
         return 0   # a judgement, not a breakage: its finding waits on design (audit C3)
     fi

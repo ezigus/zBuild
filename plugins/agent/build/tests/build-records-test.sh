@@ -224,7 +224,7 @@ zb_test_index_dir "$A23"
 _o24="$( unset _ZB_READER_DONE _ZB_READER_MAP; declare -A _ZB_READER_DONE=() _ZB_READER_MAP=()
     export ZBUILD_STAGE_READERS="" ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/no-plugins"
     _v=""; _build_findings_about_v _v "$A23" $'\x1fyou changed src/a.sh: it was put back'; printf '%s|%s' "$?" "$_BUILD_REC_FAIL")"
-assert_eq "[BR24] a reader that cannot be loaded fails the lookup, named" "1|build: a records reader cannot be loaded" "$_o24"
+assert_eq "[BR24] a reader that cannot be loaded fails the lookup, named" "1|a records reader cannot be loaded" "$_o24"
 
 cleanup_test_env
 print_test_results
