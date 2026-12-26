@@ -120,9 +120,15 @@ assert_eq "[#2866/DN1] (fixture) both tries composed, every part shown" "yes|yes
 assert_eq "[#2866/DN1] design's writing prompt names no stage, first try or later" "|" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "$_DW1")|$(zb_test_other_stage_words "$REPO_ROOT" "$_DW2")"
 # A claim about when other work happens: a time word and the work, or the work and a time word.
-_order_claims() { grep -oiE "\b(before|after|once|until)\b (any|the|a|your) (code|change|tests?|plan|suite|build)( is| are)? (exists?|made|written|built|run|green)\b|\b(is|are) (written|made|built|run|put back|judged) (after|before|once|later)\b|\b(is|are) put back\b" <<< "$1" | sort -u | tr '\n' ';'; }
-assert_eq "[#2866/DN3] (control) the claims removed are found" "are written after;before any code exists;is put back;" \
+_order_claims() { grep -oiE "\b(before|after|once|until)\b (any|the|a|your) (code|change|tests?|plan|suite|build)( is| are)? (exists?|made|written|built|run|green)\b|\b(is|are) (written|made|built|run|put back|judged) (after|before|once|later)\b|\b(is|are) ([a-z]+ed|[a-z]+en) (after|before|by the time) (the|any|a|your|its)\b|\b(is|are) put back\b" <<< "$1" | sort -u | tr '\n' ';'; }
+assert_eq "[#2866/DN3] (control) the claims removed are found" "are written after the;before any code exists;is put back;" \
     "$(_order_claims "would fail: after the build it is put back. the tests are written after the design, before any code exists")"
+assert_eq "[#2873/NS3] (control) a claim in other words is found too" "is restored before the;" \
+    "$(_order_claims "the version its author wrote is restored before the next build")"
+_rd="$(mktemp -d "$TEST_TEMP_DIR/rd.XXXXXX")"
+printf '%s\n' "x=\$(awk '{" "  print \$1 }' f) || { printf 'the build stage failed to read f\\n' >&2; return 1; }" "y=\"the plan says so\"" > "$_rd/f.sh"
+assert_eq "[#2873/NS5] the reader leaves out a line that logs, even one that ends a string begun above it" "the plan says so" \
+    "$(awk -f "$REPO_ROOT/tests/lib/bash-strings.awk" "$_rd/f.sh" | tr '\036' '\n' | grep -v '^$')"
 assert_eq "[#2866/DN3] design's texts make no claim about when other work happens" "|||" \
     "$(_order_claims "$_DW1")|$(_order_claims "$_DW2")|$(_order_claims "$_DJ$_DO")|$(_order_claims "$_DM")"
 assert_eq "[#2868/TB4] test-author's and build's texts make no claim about when other work happens" "||" \

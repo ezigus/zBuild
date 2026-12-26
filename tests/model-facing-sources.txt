@@ -1,7 +1,10 @@
-# Files whose heredocs (or, for .md, whole text) are sent to a model — prompts
-# and the feedback a later stage reads. scripts/lib/lint-plain-prompts.sh reads
-# them for engine-internal words (#2269, ADR-067). Add a file when it starts
-# building model-facing text.
+# Files whose text is sent to a model — prompts, the feedback a later stage
+# reads, the summaries and findings other stages are shown. Two checks of
+# zBuild's own read this list (ADR-067 §3): scripts/lib/lint-plain-prompts.sh
+# (engine-internal words, in heredocs and the lines named below) and
+# tests/unit/prompts-name-no-stage-test.sh (no stage named, in every string).
+# Add a file when it starts building text a model reads; every agent stage's
+# file is on it (the no-stage test fails on one that is not).
 plugins/agent/design/plugin.sh printf
 plugins/agent/design/lib/run.sh printf
 plugins/agent/intake/lib/requirements.sh
@@ -40,3 +43,54 @@ scripts/lib/merge-base.sh printf
 core/router/tool-hook.sh printf
 plugins/agent/design/lib/judged-rules.sh
 scripts/lib/stage-record-answers.sh
+plugins/agent/build/lib/commit.sh
+plugins/agent/build/lib/context.sh
+plugins/agent/build/lib/diff.sh
+plugins/agent/build/lib/reader.sh
+plugins/agent/build/lib/records.sh
+plugins/agent/build/lib/round.sh
+plugins/agent/build/lib/scope.sh
+plugins/agent/build/lib/secrets.sh
+plugins/agent/build/lib/steps-specs.sh
+plugins/agent/build/lib/summary.sh
+plugins/agent/build/plugin.sh
+plugins/agent/design/lib/checks-lib.sh
+plugins/agent/design/lib/checks-trace.sh
+plugins/agent/design/lib/reader-contract.sh
+plugins/agent/design/lib/reader-steps.sh
+plugins/agent/design/lib/reader.sh
+plugins/agent/design/lib/records.sh
+plugins/agent/design/lib/summary.sh
+plugins/agent/intake/lib/missing-quote.sh
+plugins/agent/intake/lib/reader.sh
+plugins/agent/intake/lib/records.sh
+plugins/agent/intake/lib/reply.sh
+plugins/agent/intake/lib/sanitize.sh
+plugins/agent/intake/lib/unclear.sh
+plugins/agent/intake/plugin.sh
+plugins/agent/issue-acceptance/lib/records.sh
+plugins/agent/review-lens/lenses/tests.md
+plugins/agent/review-lens/lib/check.sh
+plugins/agent/review-lens/lib/context.sh
+plugins/agent/review-lens/lib/reader.sh
+plugins/agent/review-lens/lib/records.sh
+plugins/agent/review-lens/lib/result.sh
+plugins/agent/test-author/lib/before-run.sh
+plugins/agent/test-author/lib/reader.sh
+plugins/agent/test-author/lib/record.sh
+plugins/agent/test-author/lib/records.sh
+plugins/agent/test-author/lib/result.sh
+plugins/agent/test-author/lib/unasked.sh
+scripts/lib/records-seen.sh
+scripts/lib/record-render.sh
+scripts/lib/acceptance-judge.sh
+scripts/lib/record-file.sh
+scripts/lib/record-decl.sh
+plugins/tool/test/lib/acceptance-reason.sh
+plugins/tool/test/lib/own-checks.sh
+plugins/tool/pr-delivery/plugin.sh
+plugins/tool/pr-delivery/lib/open.sh
+plugins/tool/pr-delivery/lib/merge.sh
+plugins/tool/hydrate/plugin.sh
+plugins/tool/hydrate/lib/issue.sh
+plugins/tool/teardown/plugin.sh

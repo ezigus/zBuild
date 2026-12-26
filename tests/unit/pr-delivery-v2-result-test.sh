@@ -290,7 +290,7 @@ cat > "$_s8_fake/plugins/tool/pr-delivery/lib/open.sh" <<'PROMOCK'
 pr_open_run() {
     local d; d="$(dirname "$2")/artifacts"
     mkdir -p "$d"
-    stage_result_write "$d/pr-output.json" fail "no review signal — fail-closed per ADR-054"
+    stage_result_write "$d/pr-output.json" fail "what this stage requires was not shown to pass, so no PR was opened"
     return 0
 }
 PROMOCK
@@ -314,7 +314,7 @@ if [[ -f "$_s8_art/pr-output.json" ]]; then
     assert_eq "[#1844/SPEC-8] pr-output.json no verdict or disposition field" "false" \
         "$(jq 'has("verdict") or has("disposition")' "$_s8_art/pr-output.json" 2>/dev/null || true)"
     _s8_reason="$(jq -r '.reason // empty' "$_s8_art/pr-output.json" 2>/dev/null || true)"
-    if grep -q 'no review signal' <<< "$_s8_reason"; then
+    if grep -q 'was not shown to pass' <<< "$_s8_reason"; then
         assert_pass "[#1844/SPEC-8] pr-output.json reason keeps pr-open's own reason"
     else
         assert_fail "[#1844/SPEC-8] pr-output.json reason keeps pr-open's own reason" \

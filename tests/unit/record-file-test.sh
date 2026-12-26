@@ -147,7 +147,7 @@ zb_rec_move "$F" build TELOCK-1 closed 2> "$T/f3b.err"; _rc=$?
 assert_eq "[F3] another stage cannot move a record in it either" "1|yes" "$_rc|$(_yes grep -q "holds test's records, not build's" "$T/f3b.err")"
 for _b in "" "Build" "two words" raiser any engine; do
     zb_rec_new_v _id "$T/f3-${#_b}.json" "$_b" finding TEWHOO "who writes" 2> "$T/f3c.err"; _rc=$?
-    assert_eq "[F3] ${_b@Q} is not a stage name, refused" "1|yes" "$_rc|$(_yes grep -q 'is not a stage name' "$T/f3c.err")"
+    assert_eq "[F3] ${_b@Q} is not a stage name, refused" "1|yes" "$_rc|$(_yes grep -q "is no stage's name: give this stage's own name" "$T/f3c.err")"
 done
 
 # ── F4 ───────────────────────────────────────────────────────────────────────

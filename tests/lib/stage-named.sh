@@ -31,7 +31,8 @@ zb_test_other_stage_words() {
         [[ "$id" == test || "$id" == pr || "$id" == lens-* ]] && continue
         ids+=("${id//-/ }")
     done
-    t=" $(tr '[:upper:]' '[:lower:]' <<< "$2" | tr -c 'a-z0-9\n' ' ' | tr -s ' \n' ' ') "
+    # A file name, a path or an event name (hydrate-output.json, stage.cleanup.failed) is a name.
+    t=" $(tr '[:upper:]' '[:lower:]' <<< "$2" | sed -E 's/[^[:space:]]*[[:alnum:]][./][[:alnum:]][^[:space:]]*/ /g' | tr -c 'a-z0-9\n' ' ' | tr -s ' \n' ' ') "
     t="${t// design parts / }"; t="${t// design part / }"; t="${t// issue texts / }"; t="${t// issue text / }"
     for p in "this stage" "your stage" "the whole stage" "this lens"; do t="${t// $p / }"; done
     local idre; idre="$(IFS='|'; printf '%s' "${ids[*]}")"
