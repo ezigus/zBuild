@@ -146,7 +146,7 @@ _ss_scan_diff() {
 # The change is the working tree against the base, files not yet committed
 # included: a stage's own check runs before its files are committed.
 zb_change_secrets() {
-    local repo_root="$1" half="$2" db="" start="${ZBUILD_RUN_START_COMMIT:-}" diff_text="" f line ok=""
+    local repo_root="$1" half="$2" db="" start="${ZBUILD_RUN_START_COMMIT:-}" diff_text="" f line ok="" mb=""
     _ZB_CHANGE_SECRETS=(); _ZB_CHANGE_SECRETS_OUTCOME=""; _ZB_CHANGE_SECRETS_WHY=""
     if ! declare -F zbuild_resolve_default_branch_v zb_is_test_path zbuild_secret_rule_v >/dev/null 2>&1; then
         _ZB_CHANGE_SECRETS_OUTCOME=broken; _ZB_CHANGE_SECRETS_WHY="the secret scan's code did not load"
@@ -179,10 +179,14 @@ zb_change_secrets() {
             break
         fi
         # A base that exists but whose diff git could not produce: the change
-        # is never scanned from another base instead.
-        if [[ "$f" != --merge-base* ]] || git -C "$repo_root" merge-base "${f#--merge-base }" HEAD >/dev/null 2>&1; then
-            seen=1; break
+        # is never scanned from another base instead. git diff --merge-base
+        # refuses two merge-bases; git merge-base names one, tried once.
+        if [[ "$f" == --merge-base* ]]; then
+            mb="$(git -C "$repo_root" merge-base "${f#--merge-base }" HEAD 2>/dev/null)" || continue
+            last=("${dcmd[@]}" "$mb")
+            if { diff_text="$("${last[@]}" 2>/dev/null)"; } 2>/dev/null; then ok=1; break; fi
         fi
+        seen=1; break
     done
     if [[ -z "$ok" ]]; then
         # Which: no base to start from, or git could not produce the diff.
@@ -206,16 +210,23 @@ zb_change_secrets() {
     fi
     _ss_scan_diff <<< "$diff_text"
     # A file not yet added is read whole, every line added, its name held as it
-    # is; one already there when the run started is not the change (the
-    # engine's list), and a link is not followed out.
+    # is. Each half scans what its stage commits: build's commit leaves out a
+    # file already untracked when the run started (the engine's list), so its
+    # half does; test-author's takes every file in the test folders. A link is
+    # checked by its name, never followed.
     local -A before=()
     local text; local -a lines=()
-    if [[ -s "${ZBUILD_RUN_UNTRACKED_AT_START:-}" ]]; then
+    if [[ "$half" == code && -s "${ZBUILD_RUN_UNTRACKED_AT_START:-}" ]]; then
         while IFS= read -r -d '' f; do before[$f]=1; done < "$ZBUILD_RUN_UNTRACKED_AT_START"
     fi
     for f in ${untracked[@]+"${untracked[@]}"}; do
-        [[ -f "$repo_root/$f" && ! -L "$repo_root/$f" && -z "${before[$f]:-}" ]] || continue
+        [[ ( -f "$repo_root/$f" || -L "$repo_root/$f" ) && -z "${before[$f]:-}" ]] || continue
         _ss_mine "$f" || continue
+        if [[ -L "$repo_root/$f" ]]; then _ss_scan_diff "$f" <<< ""; continue; fi
+        if [[ ! -r "$repo_root/$f" ]]; then
+            _ZB_CHANGE_SECRETS_OUTCOME=broken; _ZB_CHANGE_SECRETS_WHY="the file $f, not yet added, cannot be read"
+            return 0
+        fi
         # Collected, then joined once: linear in the file's size.
         lines=()
         while IFS= read -r line || [[ -n "$line" ]]; do lines+=("+$line"); done 2>/dev/null < "$repo_root/$f"
