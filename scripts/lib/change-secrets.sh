@@ -210,17 +210,18 @@ zb_change_secrets() {
     fi
     _ss_scan_diff <<< "$diff_text"
     # A file not yet added is read whole, every line added, its name held as it
-    # is. Each half scans what its stage commits: build's commit leaves out a
-    # file already untracked when the run started (the engine's list), so its
-    # half does; test-author's takes every file in the test folders. A link is
-    # checked by its name, never followed.
+    # is. Each half scans what its stage commits: a file outside the test
+    # folders already untracked when the run started (the engine's list) is in
+    # no stage's commit, so no half scans it; test-author's commit takes every
+    # file in the test folders. A link is checked by its name, never followed.
     local -A before=()
     local text; local -a lines=()
-    if [[ "$half" == code && -s "${ZBUILD_RUN_UNTRACKED_AT_START:-}" ]]; then
+    if [[ -s "${ZBUILD_RUN_UNTRACKED_AT_START:-}" ]]; then
         while IFS= read -r -d '' f; do before[$f]=1; done < "$ZBUILD_RUN_UNTRACKED_AT_START"
     fi
     for f in ${untracked[@]+"${untracked[@]}"}; do
-        [[ ( -f "$repo_root/$f" || -L "$repo_root/$f" ) && -z "${before[$f]:-}" ]] || continue
+        [[ -f "$repo_root/$f" || -L "$repo_root/$f" ]] || continue
+        [[ -n "${before[$f]:-}" ]] && ! zb_is_test_path "$f" "$repo_root" && continue
         _ss_mine "$f" || continue
         if [[ -L "$repo_root/$f" ]]; then _ss_scan_diff "$f" <<< ""; continue; fi
         if [[ ! -r "$repo_root/$f" ]]; then
