@@ -111,26 +111,26 @@ _dck_plain() {
     local id="${rest%% *}" third="${rest#* }"; third="${third%% *}"
     case "$v" in
         # #2571: the shared validator says what is wrong (scripts/lib/unclear.sh).
-        ACCEPTANCE_MISSING*) printf 'the design has no SPEC — make one record of type spec for each behaviour a test must show, each with its tag and the requirements it covers' ;;
+        ACCEPTANCE_MISSING*) printf 'the plan has no SPEC — make one record of type spec for each behaviour a test must show, each with its tag and the requirements it covers' ;;
         ID_IN_ISSUE*)        printf '%s is an id the issue'"'"'s own words write — remove it and make the SPEC again under a new code' "$id" ;;
         DONE_NO_EVIDENCE*)   printf '%s is done but names no evidence — give it evidence: <a file> | <one of its lines>, or an existing test file, that shows the code already does it' "$id" ;;
         DONE_BAD_EVIDENCE*)  printf 'the evidence %s for %s does not point at the repository — name a file that exists, by its path from the repository root (no leading / and no ..), then " | " and one of its lines: scripts/x.sh | run_guard()' "$third" "$id" ;;
         # #2462: [done] is done on the code from before the change, shown by text.
         DONE_LINE_EVIDENCE*) printf 'the evidence %s for %s names a line number, and line numbers move as the change is made — name one of the file'"'"'s lines instead: scripts/x.sh | run_guard()' "$third" "$id" ;;
-        LINE_NUMBER*)        printf 'the design names a line number (%s), and line numbers move as the change is made — name the file and the function, or quote the text: scripts/x.sh | run_guard()' "$id" ;;
+        LINE_NUMBER*)        printf 'the plan names a line number (%s), and line numbers move as the change is made — name the file and the function, or quote the text: scripts/x.sh | run_guard()' "$id" ;;
         DONE_NO_TEXT*)       printf 'the evidence %s for %s names a source file alone — add " | " and one of its lines that shows the code already does it: %s | run_guard()' "$third" "$id" "$third" ;;
         DONE_TEXT_MISSING*)  printf 'the evidence %s for %s is not in that file — quote its text exactly' "$third" "$id" ;;
         DONE_NOT_BEFORE*)    printf '%s is marked [done], but its evidence %s is not in the code from before this change — this branch added it, so it is not done yet: tag %s [code] and give it a test' "$id" "$third" "$id" ;;
         DOC_HAS_PARTS*)      printf '%s is a doc requirement with parts, but no test runs a doc — say in its words what the doc must tell a reader, with no parts' "$id" ;;
         CONTENTS_NOT_BEHAVIOUR*) printf '%s describes what a file contains, not what the code does — no test can prove that; describe the behaviour someone could observe (an input and what happens)' "$id" ;;
-        "WIRING_MISSING ("*) printf 'the design does not say which existing file calls the new code — make a record of type wiring with files: <the file>, or files: none if nothing calls it yet' ;;
+        "WIRING_MISSING ("*) printf 'the plan does not say which existing file calls the new code — make a record of type wiring with files: <the file>, or files: none if nothing calls it yet' ;;
         REQUIREMENT_NOT_COVERED*) local _rt="${rest#* (}"; _rt="${_rt%)}"
             # The requirement's own words go last, unquoted, so quotes inside them
             # cannot break the sentence (review #2320).
             printf 'requirement %s from the issue is not covered by any SPEC: %s. Add %s to the requirements: of the SPEC that delivers it, or make a SPEC for it; if the code already does it, a done SPEC with evidence covers it' "$id" "$_rt" "$id" ;;
         LIMIT_COVERED*)      local _lt="${rest#* (}"; _lt="${_lt%)}"
             # #2550: a limit is what the change must not do; it gets no SPEC.
-            printf '%s covers %s, which is a limit — something the change must not do: %s. Write no SPEC for a limit; take %s out of its requirements:, and remove the SPEC if it builds what the limit forbids' "$id" "$third" "$_lt" "$third" ;;
+            printf '%s covers %s, which is a limit — something the change must not do: %s. Write no SPEC for a limit; take %s out of its requirements:, and remove the SPEC if it does what the limit forbids' "$id" "$third" "$_lt" "$third" ;;
         WIRING_MISSING*)     printf 'the wiring file %s does not exist — name a file that exists in the repository, or files: none' "$id" ;;
         # #2467 (ADR-069 §3 §3): a SPEC's parts.
         GWT_MISSING*)        printf '%s has no parts — give it its parts, one line each: parts: Given: <the setup> (optional), parts: When: <the one action>, parts: Then: <what a test can observe> (one or more; And: adds another)' "$id" ;;
@@ -142,7 +142,7 @@ _dck_plain() {
         GWT_EMPTY_PART*)     local _gp="${rest#* }"; _gp="${_gp%% (*}"
             printf '%s has an empty %s — write what it says, or remove the line' "$id" "$_gp" ;;
         GWT_CLEANUP*)        printf '%s has a Cleanup: line — putting things back is the test'"'"'s concern, not the requirement'"'"'s: take the Cleanup: line out' "$id" ;;
-        STEP_IS_TEST*)       printf 'a step names %s, in the test folders — the tests are written apart from the design: which cases, in which files, and how. Name only the code a step changes, and drop a step that is only about tests; the SPECs say what the tests must prove' "$id" ;;
+        STEP_IS_TEST*)       printf 'a step names %s, in the test folders — a step changes code, never a test. Name only the code a step changes, and drop a step that is only about tests; the SPECs say what the tests must prove' "$id" ;;
         STEP_NO_SPEC*)       local _sd="${rest#* (}"; _sd="${_sd%)}"
             printf 'step %s names no SPEC it serves (%s) — give it serves: <the SPECs it does part of>: its checks are shown them' "$id" "$_sd" ;;
         STEP_NO_AREA*)       local _na="${rest#(}"; _na="${_na%)}"
@@ -150,7 +150,7 @@ _dck_plain() {
         STEP_AREA_OUTSIDE*)  printf 'a step names a path outside the repository (%s) — name the one file it changes by its path from the repository root' "$id" ;;
         STEP_AREA_FOLDER*)   printf 'a step names a folder (%s), not a file — name the one file it changes, or split it into steps, one file each' "${id:-.}" ;;
         STEP_MANY_FILES*)    printf 'a step names more than one file (%s) — split it into steps, each naming one file' "$rest" ;;
-        STEP_UNKNOWN_SPEC*)  printf '%s is not a SPEC in this design — name a SPEC already in your design by its id (DSLOOP-1), or one you make in this reply by its code (DSLOOP)' "$id" ;;
+        STEP_UNKNOWN_SPEC*)  printf '%s is not a SPEC in this plan — name a SPEC already in your plan by its id (DSLOOP-1), or one you make in this reply by its code (DSLOOP)' "$id" ;;
         STEP_AMBIGUOUS_SPEC*) local _am="${rest#*matches: }"; _am="${_am%)}"
             if [[ "$_am" == *" "*" "* ]]; then local _al="${_am##* }"; _am="${_am% *}"; _am="${_am// /, } and $_al"
             else _am="both ${_am/ / and }"; fi

@@ -18,14 +18,14 @@ _design_prompt_text() {
     # Read into a variable and printed: no cat to start (ADR-065).
     local _dpt; IFS= read -r -d '' _dpt <<DESIGN_PROMPT || true
 ## What you own
-Your job: write the design — the change's decisions, its acceptance contract
+Your job: write the plan — the change's decisions, its acceptance contract
 and its work steps — as your records. Your reply is your records, in the form
 below; write it to this EXACT absolute path as you go, and give it as your
 answer when you finish. What the file holds when your time runs out still
 counts:
   ${reply_copy}
 
-Choose the smallest design that does what the requirements need, and follow the
+Choose the smallest plan that does what the requirements need, and follow the
 patterns the code already follows rather than adding a one-off.
 
 ${_start}
@@ -33,7 +33,7 @@ ${_start}
 ${_triage}
 
 ## How you write your records
-Each part of the design is one record, one block, a blank line after each:
+Each part of the plan is one record, one block, a blank line after each:
 
 ${_px}CODE: proposed — <its words>
 type: <spec, step, wiring, supersedes, decision or title>
@@ -47,7 +47,7 @@ digits, starting with a letter, that say what it is about. Records about the
 same thing share the code.
 ${_rf}
 
-A record you already have (shown under YOUR DESIGN) you change with its id: new
+A record you already have (shown under YOUR PLAN) you change with its id: new
 words, or a field given again, which replaces it:
   ${_px}LOOP-1: proposed — <its new words>
   parts: Given: …
@@ -56,11 +56,11 @@ one that still holds as it is: write nothing for it. A removed id is never used
 again.
 
 ### The decisions and the title
-One record of type title for the design's title, and one of type decision for
+One record of type title for the plan's title, and one of type decision for
 each decision: the goal, the context, what you decided and why. Before you add
 a file or a mechanism, find what already owns the job: the plugin kinds in
 docs/ARCHITECTURE.md, the ADRs for the area, the existing plugins and
-libraries. Build on it, not beside it, and say in a decision what you found and
+libraries. Add to it, not beside it, and say in a decision what you found and
 why you used it or not.
 
 ### The SPECs: what this change must deliver
@@ -103,7 +103,7 @@ Its tag says what work it needs. Look at the code before you choose:
   commit this branch started from. A done SPEC still gets a test: it proves the
   finished change still does what the old code did.
 A change that edits code needs at least one code SPEC. You name no test file:
-the tests are written after the design, and a SPEC's test is found by its tag.
+a SPEC's test is found by its tag.
 
 ### The steps: the ordered work that changes the code
 One record of type step for each piece of work, in the order the work follows them:
@@ -111,7 +111,7 @@ One record of type step for each piece of work, in the order the work follows th
 ${_px}STEP: proposed — <what to do, in one sentence>
 type: step
 areas: <the one file it changes, by its path from the repository root>
-serves: <the SPECs it does part of: one already in your design by its id (DSLOOP-1); one you make in this reply by its code (DSLOOP), since its number is added after>
+serves: <the SPECs it does part of: one already in your plan by its id (DSLOOP-1); one you make in this reply by its code (DSLOOP), since its number is added after>
 
 A step says where and how; it points to the SPECs it serves and does not
 restate what they require. An area is one file's path from the repository
@@ -132,7 +132,7 @@ files: <the existing files whose code calls the new behaviour, comma separated>
 The place a running program reaches the new code from — not the file that
 implements it, and not a test; a list, schema or config entry is never it. If
 that file were put back to how it is today, at least one test of this change
-would fail: after the build it is put back, and a test must then fail. If
+would fail. If
 nothing calls the new code yet, files: none.
 
 ### Checks this change makes wrong
@@ -154,11 +154,11 @@ Name each outside assumption in a decision, with how it is handled: which step
 creates it, or checks it and fails clearly, or why it is safe to assume.
 
 ### Findings for you
-A finding another stage raised about your records, or about the design, is
+A finding about your records that you did not raise is
 shown under FINDINGS FOR YOU: answer each, with its id, after you change what
 it needs:
 ${_dans}
-A finding of your own checks is shown under YOUR DESIGN, with your answer to
+A finding of your own checks is shown under YOUR PLAN, with your answer to
 it when you gave one.
 
 ${_judged}
@@ -168,7 +168,7 @@ The issue may describe a solution as well as the problem. A section that
 records a decision (for example "Decision:") is binding: follow it. Anything
 else it proposes — an approach, a file list, a claim that some files or tests
 are unaffected — is a starting point, not the answer: check it against the code
-yourself and come up with your own design. Where yours differs, say why.
+yourself and come up with your own plan. Where yours differs, say why.
 
 ### Tools
 - You MAY use the Read tool to inspect any file in the repository.

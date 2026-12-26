@@ -98,13 +98,13 @@ print_test_section "E1: one rule for every part"
 _fresh; _run "$OK$OKS"$'\n\nDSDECI-1: holds — it holds'
 _P="$(tr -s '[:space:]' ' ' < "$_P_FILE")"
 assert_contains "[E1] one rule: every part judged against everything intake gave" "$_P" \
-    "Judge every part of the design — each SPEC line, the steps and the decisions — against everything the issue gives you: its REQUIREMENTS, its LIMITS, its TERMS and its own words."
-assert_contains "[E1] ...new or carried over" "$_P" "A part carried over from an earlier design is judged the same as a new one."
+    "Judge every part of the plan — each SPEC line, the steps and the decisions — against everything the issue gives you: its REQUIREMENTS, its LIMITS, its TERMS and its own words."
+assert_contains "[E1] ...new or carried over" "$_P" "A part carried over from an earlier plan is judged the same as a new one."
 assert_contains "[E1] ...a part no requirement needs" "$_P" "not-asked — the line commits to something the issue does not ask for"
 assert_contains "[E1] ...a part against the issue" "$_P" "contradicts — the line cannot be true together with something else"
 assert_contains "[E1] ...the steps and decisions are judged" "$_P" "For every SPEC, step and decision under TO JUDGE"
 assert_contains "[E1] ...shown the decisions" "$_P" "The claim lives in core/claim/claim.sh, which calls gh issue edit itself."
-assert_contains "[E1] ...terms held against any part" "$_P" "Any part of the design that uses a term differently contradicts it."
+assert_contains "[E1] ...terms held against any part" "$_P" "Any part of the plan that uses a term differently contradicts it."
 
 print_test_section "E2-E4: the steps"
 _fresh; _run "$OK"$'\n\nDSSHAP-1: holds — it holds\n\nDSDECI-1: holds — it holds'"$(_f "the step: the label calls belong in the plugin, not core/" contradicts DSBRDG-1 "Create core/claim/claim.sh: thin wiring bridge")"

@@ -54,7 +54,7 @@ _design() {
     ( export ZBUILD_CURRENT_STAGE=design; source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
       export _DRAFT="$1" _COV="$2"
       route_to_model() {
-          if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
+          if [[ "$2" == *"You are checking whether a PLAN"* ]]; then
               : > "$TEST_TEMP_DIR/cov-called"
               [[ "$_COV" == FAIL ]] && return 124
               printf '%s\n' "$_COV"; return 0

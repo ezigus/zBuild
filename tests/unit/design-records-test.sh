@@ -93,11 +93,11 @@ _design() {
       _route_call_claude() {
           local n
           printf '%s\n\x1e\n' "$2" >> "$P"
-          if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
-              n="$(grep -c 'You are checking whether a DESIGN' "$P")"; (( n > ${#V[@]} )) && n=${#V[@]}
+          if [[ "$2" == *"You are checking whether a PLAN"* ]]; then
+              n="$(grep -c 'You are checking whether a PLAN' "$P")"; (( n > ${#V[@]} )) && n=${#V[@]}
               _ROUTE_RESPONSE="${V[n-1]}"; return 0
           fi
-          n="$(grep -c 'Your job: write the design' "$P")"; (( n > ${#W[@]} )) && n=${#W[@]}
+          n="$(grep -c 'Your job: write the plan' "$P")"; (( n > ${#W[@]} )) && n=${#W[@]}
           _ROUTE_RESPONSE="${W[n-1]}"; return 0
       }
       export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json"
@@ -212,7 +212,7 @@ assert_eq "[DR8] ...it is in design's records, where the lens's check reads it" 
 cp "$ART/lens-scope-output.json" "$TEST_TEMP_DIR/ls.keep"
 printf '%s' '{"output":1,"by":"lens-scope","records":[' > "$ART/lens-scope-output.json"
 _o="$(_design)"
-assert_eq "[DR10] a records file of a lens's design cannot read: broken, no writing call" "broken|0" "$_o|$(grep -c 'Your job: write the design' "$P")"
+assert_eq "[DR10] a records file of a lens's design cannot read: broken, no writing call" "broken|0" "$_o|$(grep -c 'Your job: write the plan' "$P")"
 assert_contains "[DR10] ...naming that file" "$(jq -r '.reason // ""' "$ART/design-output.json" 2>/dev/null)" "$ART/lens-scope-output.json"
 cp "$TEST_TEMP_DIR/ls.keep" "$ART/lens-scope-output.json"
 
@@ -246,7 +246,7 @@ export ZBUILD_STAGE_TRY=21
 W=("$_f11: wrong — RQFLAG-1 asks for the flag to be read and kept, in its own words")
 V=("$_hold11"$'\n\nDSFLAG-1: holds — it holds')
 _o="$(_design)"
-_v11="$(tr -s '[:space:]' ' ' < "$P" | awk 'BEGIN{RS="\x1e"} /You are checking whether a DESIGN/' )"
+_v11="$(tr -s '[:space:]' ' ' < "$P" | awk 'BEGIN{RS="\x1e"} /You are checking whether a PLAN/' )"
 assert_contains "[DR11] the part unchanged, the answer unseen: the validator is shown its finding" "$_v11" "DR11: nothing in the issue asks for the value to be kept"
 assert_contains "[DR11] ...and design's answer" "$_v11" "RQFLAG-1 asks for the flag to be read and kept, in its own words"
 assert_eq "[DR11] accepting it, the validator closes the finding; design passes" "pass|closed" \
@@ -262,7 +262,7 @@ export ZBUILD_STAGE_TRY=22
 W=("$_f12: wrong — DSPRNT-1 says the value is printed when the run starts")
 V=("$_hold11"$'\n\nDSFLAG-1: holds — it holds')
 _o="$(_design)"
-_v12="$(tr -s '[:space:]' ' ' < "$P" | awk 'BEGIN{RS="\x1e"} /You are checking whether a DESIGN/')"
+_v12="$(tr -s '[:space:]' ' ' < "$P" | awk 'BEGIN{RS="\x1e"} /You are checking whether a PLAN/')"
 assert_contains "[DR12] nothing changed, the answer unseen: the validator is shown its finding" "$_v12" "DR12: no SPEC says when the value is printed"
 assert_contains "[DR12] ...and design's answer" "$_v12" "DSPRNT-1 says the value is printed when the run starts"
 assert_eq "[DR12] accepting it, the validator closes the finding" "closed" "$(_rec '.records[] | select(.id == "'"$_f12"'") | .state')"

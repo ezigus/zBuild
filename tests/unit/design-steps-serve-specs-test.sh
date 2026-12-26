@@ -111,7 +111,7 @@ assert_contains "[SV10] ...and a code no SPEC has among them is named, not dropp
 _design_checks "$(_draft "$_ONLY$(_step "run the filter once" core/a.sh DSNOPE)")" "$CR" ""
 assert_contains "[SV10] a code no SPEC has fails design's check, naming it" "$(_viol STEP_UNKNOWN_SPEC)" "STEP_UNKNOWN_SPEC DSNOPE"
 assert_eq "[SV10] ...and the step is not said to name no SPEC" "" "$(_viol STEP_NO_SPEC)"
-assert_contains "[SV10] ...in words that say it is not a SPEC of this design" "$(_dck_plain "$(_viol STEP_UNKNOWN_SPEC)")" "DSNOPE is not a SPEC in this design"
+assert_contains "[SV10] ...in words that say it is not a SPEC of this design" "$(_dck_plain "$(_viol STEP_UNKNOWN_SPEC)")" "DSNOPE is not a SPEC in this plan"
 
 _design_checks "$(_draft "$(_step "filter by the actor" core/a.sh DSCLAI)")" "$CR" ""
 assert_contains "[SV11] a code two SPECs have fails design's check, naming both" "$(_viol STEP_AMBIGUOUS_SPEC)" "DSCLAI-1 DSCLAI-2"

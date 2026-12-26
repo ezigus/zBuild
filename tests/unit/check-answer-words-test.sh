@@ -52,7 +52,7 @@ DS='{"by":"design","prefix":"DS","creates":["design-part","finding"],"closes":tr
 # shellcheck source=../../plugins/agent/review-lens/lib/check.sh
 source "$REPO_ROOT/plugins/agent/review-lens/lib/check.sh"
 _LFORM="$(_rl_check_prompt "" "")"
-_DFORM="$(sed -n '/^For every question of design/,/^A quote is copied/p' "$REPO_ROOT/plugins/agent/design/lib/validate.sh")"
+_DFORM="$(sed -n '/^For every question under TO JUDGE/,/^A quote is copied/p' "$REPO_ROOT/plugins/agent/design/lib/validate.sh")"
 # A form's line filled as a model fills it: the id, a line of code for a
 # quote, words for the rest.
 _fill() { sed -e "s/<the finding's id>/$2/g" -e "s/<its id>/$2/g" -e 's/<file> | <[^>]*>/core\/x.sh | x=1/g' -e 's/<[^>]*>/some words/g' <<< "$1"; }

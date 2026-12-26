@@ -45,7 +45,7 @@ kind: finding
 quote: <the issue's unclear words, copied as they are>
 The quote is the issue's own words: it is checked against the issue. Pick one
 reading and act on it: work as if it were the answer. A question is about what
-the issue means, never about how to build it, and it never takes the place of a
+the issue means, never about how to make it, and it never takes the place of a
 decision you can make yourself. It is shown to the people who can answer it."
 }
 

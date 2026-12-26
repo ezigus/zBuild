@@ -38,7 +38,7 @@ export ZBUILD_CURRENT_STAGE=design
 source "$REPO_ROOT/scripts/lib/earlier-output.sh"
 
 route_to_model() {
-    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n\nDSADDF-1: holds — it holds\n\nDSREFU-1: holds — it holds\n'; return 0; fi
+    if [[ "$2" == *"You are checking whether a PLAN"* ]]; then printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n\nDSADDF-1: holds — it holds\n\nDSREFU-1: holds — it holds\n'; return 0; fi
     printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt.txt"
     printf '%s\n' 'DSWORK: proposed — works
 type: spec

@@ -79,7 +79,7 @@ else assert_pass "[S1] ...but not the step on code"; fi
 _plain=""
 for _v in "${_DESIGN_VIOLATIONS[@]}"; do [[ "$_v" == STEP_IS_TEST* ]] && { _plain="$(_dck_plain "$_v")"; break; }; done
 assert_contains "[S1] the finding names the file" "$_plain" "tests/unit/a-test.sh"
-assert_contains "[S1] ...and says the tests are written apart from the design" "$_plain" "the tests are written apart from the design"
+assert_contains "[S1] ...and says a step changes code, never a test (no claim about when tests are written, #2866)" "$_plain" "a step changes code, never a test"
 
 _design_checks "$(_draft "guard the read in a.sh|core/a.sh")" "$CR" ""
 _sit=0; for _v in "${_DESIGN_VIOLATIONS[@]}"; do [[ "$_v" == STEP_IS_TEST* ]] && _sit=1; done
@@ -87,7 +87,7 @@ assert_eq "[S2] a design whose steps name only code passes that check" "0" "$_si
 
 # ── S3: the steps design writes ──────────────────────────────────────────────
 route_to_model() {
-    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n\nDSGARD-1: holds — it holds\n\nDSEXPO-1: holds — it holds\n'; return 0; fi
+    if [[ "$2" == *"You are checking whether a PLAN"* ]]; then printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n\nDSGARD-1: holds — it holds\n\nDSEXPO-1: holds — it holds\n'; return 0; fi
     printf '%s\n' 'DSWORK: proposed — works
 type: spec
 tag: no-code

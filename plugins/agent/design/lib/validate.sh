@@ -29,8 +29,8 @@ _DVAL_CHECKS="uncovered none not-asked untestable how contradicts duplicate new-
 _dval_prompt_own() {
     local _px="${_DCK_ID_PREFIX:-DS}" _rf=""; zb_record_form_v _rf
     cat <<EOF2
-You are checking whether a DESIGN, written as its records, covers what an ISSUE
-asked for, part by part. Find EVERY problem — not only the first: the design is
+You are checking whether a PLAN, written as its records, covers what an ISSUE
+asked for, part by part. Find EVERY problem — not only the first: the plan is
 revised once per round and fixes only what you list.
 
 ${_DJR_PARTS}
@@ -81,9 +81,9 @@ ${_DJR_LINES_B}
   worked out from them; facts that give the SPEC's own tag cannot be used.
 For untestable or how, ACCEPTED IF is what a test could observe after the When
 for the same requirement. ACCEPTED IF says what must be true, in the issue's
-words — never how to build it. A finding with no ACCEPTED IF cannot be used.
+words — never how to make it. A finding with no ACCEPTED IF cannot be used.
 
-For every question of design's under TO JUDGE (a finding of design's, its
+For every question under TO JUDGE (a finding of the plan's, its
 assumption after ASSUMED:): confirm it when the issue still leaves it open —
 <its id>: confirmed — <why the issue still leaves it open>
 — or retire it, when the issue answers it, quoting the issue's words that
@@ -98,7 +98,7 @@ new-owner and status. It is checked: one that is not there makes the answer
 unusable.
 EOF2
     printf '\n%s\n' "$_rf"
-    printf '\n%s\nThe decisions must name each outside assumption the design makes and how it is handled; one not named, or named without how it is handled, is a finding: check: unhandled.\n' "${ZB_OUTSIDE_ASSUMPTIONS_RULE:-}"
+    printf '\n%s\nThe decisions must name each outside assumption the plan makes and how it is handled; one not named, or named without how it is handled, is a finding: check: unhandled.\n' "${ZB_OUTSIDE_ASSUMPTIONS_RULE:-}"
 }
 
 # _dval_prompt_judge <issue> <requirements view> <design view> <limits> <terms> <base>
@@ -109,18 +109,18 @@ _dval_prompt_judge() {
 REQUIREMENTS — the issue's requirements, as records. Judge each by its
 words; read the issue for what it means. An issue holds more than requirements
 — context, rationale, links, history: their absence from the SPECs is no gap.
-You judge the design before any code exists: a requirement about how the change
+You judge the plan before any code exists: a requirement about how the change
 is verified (the tests fail first, the suite is green) is judged once the change
 exists, and is not uncovered. A done SPEC covers its requirement: its claim is
-judged against the code once the change is built.
+judged against the code once the change is made.
 
 $2
 EOF2
-    printf '\nTHE DESIGN — design'"'"'s records, each with its fields:\n%s\n' "${3:-(none)}"
+    printf '\nTHE PLAN — its records, each with its fields:\n%s\n' "${3:-(none)}"
     printf '\nTO JUDGE — the parts, questions and requirements you answer; the others are unchanged since you judged them:\n%s\n' "$(printf '%s %s' "${_DVAL_PARTS:-}" "${_DVAL_REQS:-}" | xargs)"
     [[ -n "${_DVAL_GONE:-}" ]] && printf '%s\n' "$ZB_CHECK_GONE_RULE"
-    [[ -n "${5:-}" ]] && printf '\nTERMS — what the issue says each of these words means, and only this. Any part of the design that uses a term differently contradicts it.\n%s\n' "$5"
-    [[ -n "${4:-}" ]] && printf '\nLIMITS — what the change must not do. They are not requirements: give them no answer. Any part of the design that does what a limit forbids contradicts it.\n%s\n' "$4"
+    [[ -n "${5:-}" ]] && printf '\nTERMS — what the issue says each of these words means, and only this. Any part of the plan that uses a term differently contradicts it.\n%s\n' "$5"
+    [[ -n "${4:-}" ]] && printf '\nLIMITS — what the change must not do. They are not requirements: give them no answer. Any part of the plan that does what a limit forbids contradicts it.\n%s\n' "$4"
     [[ -n "${6:-}" ]] && printf '\nThe code from before this change is a copy at %s — check each SPEC'"'"'s\ntag there. The repository as it is now is the current directory.\n' "$6"
     return 0
 }
@@ -321,7 +321,7 @@ _design_validate() {
     local framed
     framed="$(stage_prompt_compose_text --fresh "$(_dval_prompt_own)" \
         "$(_dval_prompt_judge "$issue" "$reqv" "$desv" "$lims" "$terms" "${_DESIGN_BASE_DIR:-}")" \
-        "- Do not suggest SPEC text, and do not rewrite the design."$'\n'"- Answer only, in the form above.")" \
+        "- Do not suggest SPEC text, and do not rewrite the plan."$'\n'"- Answer only, in the form above.")" \
         || { _DESIGN_VAL_OUTCOME=misconfigured; return 1; }
     local -x ZBUILD_ROUTE_CALL=coverage
     zb_rec_call_take "$rec" "$msg" "$(_design_stage_json validator)" _dval_hold "$framed" "${_DVAL_TIER:-T2}" > /dev/null 2>&1 || rc=$?

@@ -54,10 +54,10 @@ FLAT="$(tr '\n' ' ' <<< "$P" | tr -s ' ')"
 
 print_test_section "D1: the job, first"
 _own="$(awk '/^## What you own/{f=1;next} f&&/^## /{exit} f' <<< "$P" | sed '/^[[:space:]]*$/d' | sed -n 1p)"
-assert_contains "[D1] What you own opens with the job" "$_own" "Your job: write the design"
+assert_contains "[D1] What you own opens with the job" "$_own" "Your job: write the plan"
 assert_contains "[D1] ...saved as it goes" "$FLAT" "write it to this EXACT absolute path as you go"
 assert_contains "[D1] ...what the file holds counts" "$FLAT" "What the file holds when your time runs out still counts"
-assert_contains "[D1] a finding a design change would fix is design's" "$FLAT" "A finding is yours only if changing the design would fix it."
+assert_contains "[D1] a finding a design change would fix is design's" "$FLAT" "A finding is yours only if changing the plan would fix it."
 assert_contains "[D1] design does not debug code" "$FLAT" "a bug in the code, a test that does not run, a lint failure — and do not investigate them"
 
 print_test_section "D2: no exhaustive read, and no file list to hunt for"

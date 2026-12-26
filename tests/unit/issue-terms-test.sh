@@ -119,7 +119,7 @@ print_test_section "TM5: design's coverage check"
 _cp="$(cat "$TEST_TEMP_DIR/cov-prompt" 2>/dev/null)"
 assert_contains "[TM5] the check is shown the terms" "$_cp" "the comment ADR-064 already posts for every run. Not a new comment."
 assert_contains "[TM5] ...and told a part using a term differently contradicts it (#2567: any part)" "$_cp" \
-    "Any part of the design that uses a term differently contradicts it"
+    "Any part of the plan that uses a term differently contradicts it"
 
 # ── TM6 ──────────────────────────────────────────────────────────────────────
 print_test_section "TM6: test-author and issue-acceptance"

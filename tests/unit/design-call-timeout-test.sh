@@ -58,7 +58,7 @@ export ZBUILD_CURRENT_STAGE=design
 _MOCK_ROUTER_RC=0
 _MOCK_WRITE=0
 route_to_model() {
-    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
+    if [[ "$2" == *"You are checking whether a PLAN"* ]]; then
         printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; return 0
     fi
     local _t; _t="$(grep -m1 -oE '/[^ ]*design-reply\.txt' <<< "$2")"

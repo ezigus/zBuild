@@ -141,7 +141,7 @@ PROMPT="$(tr -s '[:space:]' ' ' <<< "$_wq")"
 assert_contains "[DU7] the one form" "$PROMPT" "DSASKQ: open — <the readings you see>; ASSUMED: <the reading you act on>"
 assert_contains "[DU7] quote the issue's words; they are checked" "$PROMPT" "The quote is the issue's own words: it is checked against the issue."
 assert_contains "[DU7] pick one reading and act on it" "$PROMPT" "Pick one reading and act on it"
-assert_contains "[DU7] about what the issue means, never how to build it" "$PROMPT" "about what the issue means, never about how to build it"
+assert_contains "[DU7] about what the issue means, never how to build it" "$PROMPT" "about what the issue means, never about how to make it"
 assert_contains "[DU7] never instead of deciding" "$PROMPT" "never takes the place of a decision you can make yourself"
 
 print_test_section "DU8: a question is no decision"

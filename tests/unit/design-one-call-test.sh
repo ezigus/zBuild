@@ -44,7 +44,7 @@ NO_WIRING=$'DSWORK: proposed — the docs say so\ntype: spec\ntag: no-code\nrequ
 # and returns RC (124: ran out of time); the validator answers that it holds.
 WRITE=""; RC=0
 route_to_model() {
-    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
+    if [[ "$2" == *"You are checking whether a PLAN"* ]]; then
         printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; return 0
     fi
     local n t
@@ -87,7 +87,7 @@ assert_contains "[D2] the summary says where the findings are" "$(cat "$_F_ART/d
 
 # ── D8 ───────────────────────────────────────────────────────────────────────
 assert_contains "[D8] the prompt says a finding is design's only if a design change would fix it" \
-    "$(cat "$TEST_TEMP_DIR/design-prompt-1" 2>/dev/null)" "only if changing the design would fix it"
+    "$(cat "$TEST_TEMP_DIR/design-prompt-1" 2>/dev/null)" "only if changing the plan would fix it"
 
 # ── D9 ───────────────────────────────────────────────────────────────────────
 _fresh; WRITE="$GOOD"; RC=124
