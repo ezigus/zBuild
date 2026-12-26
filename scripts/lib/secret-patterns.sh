@@ -55,33 +55,34 @@ zbuild_mask_secrets_v() {
     _zms="$_zms_t"
 }
 
+# ─── zbuild_secret_rule_v <var> <content> ────────────────────────────────────
+# Sets <var> to the finding KIND and returns 0 when the content looks like it
+# carries a credential; empty and 1 when it does not. Matched in the shell (the
+# patterns are POSIX ERE, as grep -E reads them): no process a line.
+zbuild_secret_rule_v() {
+    # Byte by byte: a byte that is not text in the locale hides nothing after it.
+    local LC_ALL=C
+    local -n _zsr="$1"; local _c="${2-}" _nc=""
+    _zsr=""
+    if [[ "$_c" =~ $_ZB_SECRET_GH_RE ]]; then _zsr=github_token
+    elif [[ "$_c" =~ $_ZB_SECRET_AWS_RE ]]; then _zsr=aws_access_key_id
+    elif [[ "$_c" =~ $_ZB_SECRET_PEM_RE ]]; then _zsr=private_key_header
+    else
+        shopt -q nocasematch && _nc=1
+        shopt -s nocasematch
+        [[ "$_c" =~ $_ZB_SECRET_CRED_RE ]] && _zsr=credential_assignment
+        [[ -n "$_nc" ]] || shopt -u nocasematch
+    fi
+    [[ -n "$_zsr" ]]
+}
+
 # ─── zbuild_scan_secret_content <content> ────────────────────────────────────
 # Echo a finding KIND and return 0 when the content looks like it carries a
 # credential; return 1 (silent) when it does not.
 zbuild_scan_secret_content() {
-    local content="$1"
-
-    if grep -qE -- "$_ZB_SECRET_GH_RE" <<< "$content"; then
-        printf 'github_token'
-        return 0
-    fi
-
-    if grep -qE -- "$_ZB_SECRET_AWS_RE" <<< "$content"; then
-        printf 'aws_access_key_id'
-        return 0
-    fi
-
-    if grep -qE -- "$_ZB_SECRET_PEM_RE" <<< "$content"; then
-        printf 'private_key_header'
-        return 0
-    fi
-
-    if grep -qiE -- "$_ZB_SECRET_CRED_RE" <<< "$content"; then
-        printf 'credential_assignment'
-        return 0
-    fi
-
-    return 1
+    local _r
+    zbuild_secret_rule_v _r "${1-}" || return 1
+    printf '%s' "$_r"
 }
 
 # ─── zbuild_secret_candidate_files <dir> ─────────────────────────────────────

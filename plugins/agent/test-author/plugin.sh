@@ -283,7 +283,7 @@ Write each SPEC's test in sections, marked with comments in the test's own langu
 # Cleanup — putting back anything the test changes outside its own sandbox: an exported variable, a file outside its own folder, global config or git state (when it changes any)
 Each assertion tests its SPEC's Given, When and Thens, and nothing more: the case where its condition is false and the values at its boundaries are part of it; a check of anything else is not that SPEC's. A test you touch that is not laid out this way — one you update, or one you add an assertion to — rewrite it into these sections, keeping everything it checks.
 
-A test that needs data another part of the code writes — a file, a record, a field, a message — makes it with that code, never by hand: hand-made data holds whatever its author assumed. Find how the existing tests and test helpers already make it, and do the same. A test never reads the real checkout, and never runs a lint over it: it runs a lint only on fixtures of its own; npm run lint runs each lint over the tree.
+A test that needs data another part of the code writes — a file, a record, a field, a message — makes it with that code, never by hand: hand-made data holds whatever its author assumed. Find how the existing tests and test helpers already make it, and do the same. A test never reads the real checkout, and never runs a lint over it: it runs a lint only on fixtures of its own; npm run lint runs each lint over the tree. No file you add or change in the test folders holds a secret-like value or is an environment file: a test makes a fake secret at run time from pieces, or its line carries the comment secret-scan:allow; a test makes the file it needs at run time, in its own temporary folder.
 
 Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a step of the plan changes traces to that step. What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer not-mine with fix: change — no SPEC asks for this change, and what nothing asks for is taken out. Your own check refuses an assertion that names no SPEC and tests what no SPEC asks for.
 
@@ -417,16 +417,15 @@ EOF
         return 0   # a judgement, not a breakage: its finding waits on design (audit C3)
     fi
 
-    # #2174: the stage enforces its own invariant — a [SPEC-n] tag whose
-    # number is not in THIS contract is stale (an earlier contract's), and the
-    # gate would match it instead of the authored assertion. Drop the tag,
-    # keep the assertion. #2370: then test-author checks its own assertions —
-    # does each one test what its SPEC says?
+    # #2174: a [SPEC-n] tag not in THIS contract is stale and would match in
+    # place of the authored assertion: drop the tag, keep the assertion.
+    # #2370: then it checks each assertion tests what its SPEC says.
     _ta_drop_stale_tags "$design" "$repo"
     # #2445: the changed test files, run on the code from before this change; its findings are like the check's.
     _ta_before_run "$design" "$repo" "$_ta_sums_before"
     # #2554 (ADR-069): a tag names one SPEC, one a line; ADR-012 §3: no test lints the real checkout; #2830: no secret in its files.
     _ta_tag_shape "$design" "$repo"; _ta_real_tree "$repo"; _ta_secrets "$repo"
+    [[ -z "$_TA_SECRET_WHY" ]] || { _ta_write_result "$art" broken "the change could not be scanned for secrets: $_TA_SECRET_WHY" "$n"; return 1; }
     # #2678: its test records first (each file's digest), then its check call —
     # its validator — on those it has not judged since their latest change.
     _ta_records_set "$art" add || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }

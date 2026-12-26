@@ -67,6 +67,11 @@
 #             branch added, though this try left them as they were (#1602 run
 #             51497239104: a helper the test sources was missing, the file died)
 # B24 [change] a finding that a test fails on the old code says what it printed
+# B30 [change] (#2875) a change that could not be scanned for secrets ends the try broken
+# B31 [change] (#2875) a file in the test folders untracked when the run
+#              started is committed by test-author, and so scanned by its check
+# B29 [change] (#2875) test-author's check is the engine's scan of the test
+#              folders: a .env file it added there is its finding
 # B25 [change] a secret-like value on a line the branch added to a test file is
 #             a finding for test-author, naming the file, line and rule, never
 #             the value; the same line marked secret-scan:allow is none
@@ -81,6 +86,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../scripts/lib/run-branch-setup.sh
+source "$REPO_ROOT/scripts/lib/run-branch-setup.sh"
 # shellcheck source=../lib/repo-tests-fixture.sh
 source "$REPO_ROOT/tests/lib/repo-tests-fixture.sh"
 print_test_header "test-author's tests are run by script, on the old code (#2445)"
@@ -113,6 +120,9 @@ _body() {
         failsays) printf '#!/usr/bin/env bash\nprintf "  ✗ %%s it holds — expected: 1, got: 2\\n" "%s"\nexit 1\n' "$2" ;;
         # B25: a fake token, its name and value put together here so no
         # matchable pattern sits in this file (build-secret-scan-test.sh).
+        # B29: a passing test, and a .env file beside it in the test folders.
+        envfile) mkdir -p "$R/tests/fixtures"; printf 'MODE=dev\n' > "$R/tests/fixtures/.env"
+            _body passes "$2" ;;
         secret|secretok) local _k="WF_TOK" _v="fakeval"; _k+="EN"; _v+="ue0001xyz"
             printf '#!/usr/bin/env bash\n%s="%s"%s\nprintf "  ✓ %%s it holds\\n" "%s"\n' "$_k" "$_v" \
                 "$([[ "$1" == secretok ]] && printf '  # secret-scan:allow')" "$2" ;;
@@ -218,13 +228,22 @@ assert_eq "[B21] a try that left the file as it was runs it again: the record st
 # The code from before the change cannot be found (no merge base): the file is
 # still one of the contract's test files, but nothing ran it this try.
 _main="$(git -C "$R" rev-parse main)"; git -C "$R" branch -q -D main
-export ZBUILD_STAGE_TRY=3; _try
+# The run's start commit is still known, as in a run: its change is scanned from there.
+export ZBUILD_STAGE_TRY=3; ZBUILD_RUN_START_COMMIT="$_main" _try
 assert_eq "[B21] a file still listed but not run this try keeps its record open" "open" "$(_rstate "$_P")"
 git -C "$R" branch -q main "$_main"
 export ZBUILD_STAGE_TRY=4; _try
 assert_eq "[B21] a cut-off try closes none of its records" "open" "$(_rstate "$_P")"
 export ZBUILD_STAGE_TRY=5; _try
 assert_eq "[B21] a passing try that fixed it closes it" "closed|pass" "$(_rstate "$_P")|$OUTCOME"
+
+# ── B30 ──────────────────────────────────────────────────────────────────────
+# With no base commit at all, the change cannot be scanned for secrets.
+WRITE=(passes); export ZBUILD_STAGE_TRY=1; _run
+git -C "$R" branch -q -D main
+export ZBUILD_STAGE_TRY=2; ZBUILD_RUN_START_COMMIT="" _try
+assert_eq "[#2875/B30] a change that could not be scanned for secrets: the try is broken" "broken" "$OUTCOME"
+assert_contains "[#2875/B30] ...saying so" "$(jq -r .reason "$A/test-author-output.json" 2>/dev/null)" "could not be scanned for secrets"
 # B22 (#2677): a records file test-author cannot write ends the try broken,
 # said in the records library's words.
 # #2754: a sound verdict, then a records part the library cannot use.
@@ -327,7 +346,19 @@ WRITE=(passes); MAINSECRET=1 _run
 assert_eq "[B28] a secret-like line main already has is other work's: no finding" "pass|" "$OUTCOME|$FINDINGS"
 WRITE=(secretok); _run
 assert_eq "[B25] the same line marked secret-scan:allow is no finding" "pass|" "$OUTCOME|$FINDINGS"
+WRITE=(envfile); _run
+assert_contains "[#2875/B29] a .env file test-author added to the test folders is its finding" "$FINDINGS" "tests/fixtures/.env"
+assert_eq "[#2875/B29] ...and the try is unusable, for the next try to fix" "unusable" "$OUTCOME"
 unset DESIGN_REPLY
+# B31: a file in the test folders already untracked when the run started (the
+# engine's list, by its own writer): test-author commits it, so its check scans it.
+WRITE=(passes); _run
+_k31="api_""key"; printf '%s = "aabbccddeeff%s"\n' "$_k31" 112233 > "$R/tests/stray-fixture.sh"
+( cd "$R" && ZBUILD_ALLOW_DIRTY=1 zbuild_run_branch_setup "$TEST_TEMP_DIR/b31" 31 "" "" >/dev/null 2>&1 && printf '%s' "$ZBUILD_RUN_UNTRACKED_AT_START" ) > "$TEST_TEMP_DIR/b31-list"
+ZBUILD_RUN_UNTRACKED_AT_START="$(cat "$TEST_TEMP_DIR/b31-list")" ZBUILD_STAGE_TRY=2 _try
+assert_contains "[#2875/B31] a file in the test folders untracked when the run started is committed by test-author" \
+    "$(git -C "$R" ls-files -- tests/stray-fixture.sh)" "tests/stray-fixture.sh"
+assert_contains "[#2875/B31] ...and so scanned by its check: the secret in it is its finding" "$FINDINGS" "tests/stray-fixture.sh line 1 holds a secret-like value"
 
 # ── B12 / B13 / B14 / B15 ────────────────────────────────────────────────────
 print_test_section "B12-B15: a tag names one SPEC, and the before-run says only what it saw"
