@@ -301,10 +301,8 @@ done
 # engine's headings name none; a stage may name itself (#2870, ADR-067 §3). Set aside: the records shown and the issue's
 # own words (data).
 for f in "$RAW"/*.txt; do
-    _own="${f##*/}"; _own="${_own%.txt}"; _own="${_own%-check}"; _own="${_own%-coverage}"; _own="${_own%-repo}"
-    [[ "$_own" == review-lens ]] && _own=lens-review
-    assert_eq "[#2870/NS1] ${f##*/}: the whole prompt, headings too, names no other stage (it may name itself)" "" \
-        "$(zb_test_other_stage_words "$REPO_ROOT" "$(awk '/^[A-Z][A-Z0-9]+-[0-9]+(\.[0-9]+)*: /{r=1} r && /^$/{r=0; next} !r && !/^ *- \[?[A-Z][A-Z0-9]+-[0-9]+/ && !/ISSUE-TEXT: /' "$f" | tr -s '[:space:]' '\n' | grep -v / || true)" "$_own")"
+    assert_eq "[#2870/NS1] ${f##*/}: the whole prompt, headings too, names no stage but as itself (Rules for this stage)" "" \
+        "$(zb_test_other_stage_words "$REPO_ROOT" "$(awk '/^[A-Z][A-Z0-9]+-[0-9]+(\.[0-9]+)*: /{r=1} r && /^$/{r=0; next} !r && !/^ *- \[?[A-Z][A-Z0-9]+-[0-9]+/ && !/ISSUE-TEXT: /' "$f" | tr -s '[:space:]' '\n' | grep -v / || true)")"
 done
 
 # ─── E5: no stage frames a persona ──────────────────────────────────────────
