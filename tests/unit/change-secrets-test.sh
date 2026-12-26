@@ -126,7 +126,7 @@ R6="$(setup_git_temp_repo cs6)"
     printf '%s\n' "$CRED" > "tests/sp ace$(printf '\t')tab-test.sh"
     "$GIT" add -A; "$GIT" commit -q -m "feat: odd names"
     # Not yet added: a name holding a line that looks like a header, and a link out.
-    printf '%s\n' "$CRED" > "tests/x$(printf '\n')diff --git y"
+    printf '%s\n' "$CRED" > "tests/x"$'\n'"diff --git y"
     printf '%s\n' "$CRED" > "$TEST_TEMP_DIR/outside.txt"; ln -s "$TEST_TEMP_DIR/outside.txt" tests/link.txt
 )
 assert_eq "[#2875/CS6] a quoted name is read as it is, a space and a tab in it too; a line like a header is a line; a name not yet added is never read as a header; a link out is not read" \

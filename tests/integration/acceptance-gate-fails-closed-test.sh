@@ -13,7 +13,7 @@
 #       negative control reports on no requirement → fail, not pass
 #   F4: a whole-run skip still names each SPEC → still a pass (guard)
 #   (F5 went with the shape floor, #2556)
-#   F6: build's secret scan: merge-base.sh is missing → broken, not clean (#2371)
+#   F6: build's secret scan: its code (change-secrets.sh) is missing → broken, not clean (#2371)
 #   F7: the reason names every file that did not load
 set -euo pipefail
 
@@ -164,12 +164,12 @@ _run_gate "$R4"
 assert_eq "[F4] a test-only change (no_prod_delta for SPEC-1) still passes" "pass" \
     "$(jq -r .outcome <<<"$RESULT")"
 
-# ── F6: build's secret scan — merge-base.sh is missing (#2371) ───────────────
-print_test_section "F6: build's secret scan is broken when merge-base.sh does not load"
-L6="$(_lib_without f6 merge-base.sh)"
+# ── F6: build's secret scan — its code is missing (#2371, #2875) ─────────────
+print_test_section "F6: build's secret scan is broken when its code does not load"
+L6="$(_lib_without f6 change-secrets.sh)"
 _O6="$(
     export ZBUILD_CONTRACT_LIB_DIR="$L6" ZBUILD_REPO_ROOT="$R0"
-    unset _ZBUILD_BUILD_LOADED _ZBUILD_BUILD_SECRETS_LOADED _ZBUILD_MERGE_BASE_LOADED
+    unset _ZBUILD_BUILD_LOADED _ZBUILD_BUILD_SECRETS_LOADED _ZBUILD_CHANGE_SECRETS_LOADED
     # shellcheck disable=SC1090
     source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
     _build_secret_check "$R0" >/dev/null 2>&1
