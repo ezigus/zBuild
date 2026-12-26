@@ -96,7 +96,8 @@ _lits() {
     for f in "$@"; do
         case "$f" in
             *.sh) awk -f "$REPO_ROOT/tests/lib/bash-strings.awk" "$f" | tr '\036' '\n' ;;
-            *) awk '/<!--/{c=1} !c{print} /-->/{c=0}' "$f" ;;   # a maintainer's <!-- note --> is stripped before a prompt
+            */config/prompts/default-rules.md) (source "$REPO_ROOT/scripts/lib/stage-prompt.sh" >/dev/null 2>&1; _sp_strip_comments < "$f") ;;   # the engine strips its <!-- notes -->
+            *) cat "$f" ;;
         esac
     done | sed -E 's/\$\{[^}]*\}//g; s/\$[A-Za-z_][A-Za-z0-9_]*//g; s/\\\([^)]*\)//g' \
         | grep -vE '^[[:space:]]*#( |$)' | grep -E '[A-Za-z]+ +[A-Za-z]+ +[A-Za-z]+' | grep -vE '==|\|\||&&|\]\]|\$\(' || true
@@ -126,8 +127,8 @@ assert_eq "[#2866/DN3] (control) the claims removed are found" "are written afte
 assert_eq "[#2873/NS3] (control) a claim in other words is found too" "is restored before the;" \
     "$(_order_claims "the version its author wrote is restored before the next build")"
 _rd="$(mktemp -d "$TEST_TEMP_DIR/rd.XXXXXX")"
-printf '%s\n' "x=\$(awk '{" "  print \$1 }' f) || { printf 'the build stage failed to read f\\n' >&2; return 1; }" "y=\"the plan says so\"" > "$_rd/f.sh"
-assert_eq "[#2873/NS5] the reader leaves out a line that logs, even one that ends a string begun above it" "the plan says so" \
+printf '%s\n' "x=\$(awk '{" "  print \$1 }' f) || { printf 'the build stage failed to read f\\n' >&2; return 1; }" "y=\"the plan says so\"" "z=(\"design test code\")   # not-model-facing" > "$_rd/f.sh"
+assert_eq "[#2873/NS5] the reader leaves out a line that logs, even one that ends a string begun above it, and a line marked not-model-facing" "the plan says so" \
     "$(awk -f "$REPO_ROOT/tests/lib/bash-strings.awk" "$_rd/f.sh" | tr '\036' '\n' | grep -v '^$')"
 assert_eq "[#2866/DN3] design's texts make no claim about when other work happens" "|||" \
     "$(_order_claims "$_DW1")|$(_order_claims "$_DW2")|$(_order_claims "$_DJ$_DO")|$(_order_claims "$_DM")"
@@ -142,13 +143,14 @@ assert_eq "[#2870/NS4] a stage's name used as a verb is an action, not a stage" 
     "$(zb_test_other_stage_words "$REPO_ROOT" "Something the change must not build; never how to build it; a part a later change builds; nothing is to release.")"
 assert_eq "[#2870/NS4] ...but a stage named, or itself by its name, or another lens, still counts" "stage, lens, build, design, release" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "the build stage; the security lens; the plan design wrote; release found it")"
+assert_eq "[#2873/NS4] pr in lowercase is the stage; a PR is a pull request" "pr|" \
+    "$(zb_test_other_stage_words "$REPO_ROOT" "a run that did not pass what pr requires")|$(zb_test_other_stage_words "$REPO_ROOT" "No PR was opened; the PR body")"
 assert_eq "[#2873/NS4] a file name, a path or an event name is a name, not a stage" "" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "kept in hydrate-output.json; see config/stages/build.yaml and the stage.cleanup.failed events")"
 # Every text a model is shown comes from the files on one list, which the
 # plain-words lint reads too (ADR-067 §3): a stage never names another stage,
-# nor itself by name, and what other stages read names none. The test tool may
-# name a stage as the place a failure is (decided on the epic, #2835), and is
-# held only to the claim about when other work happens.
+# nor itself by name, and what other stages read names none. One rule for every
+# file on it.
 _ML="$REPO_ROOT/tests/model-facing-sources.txt"
 _LISTED=(); while read -r _f _; do [[ -n "$_f" && "$_f" != \#* ]] && _LISTED+=("$_f"); done < "$_ML"
 _unlisted=""
@@ -163,17 +165,12 @@ for _f in scripts/lib/{stage-prompt,records-seen,stage-previous-work,record-rend
     [[ " ${_LISTED[*]} " == *" $_f "* ]] || _missing+="$_f "
 done
 assert_eq "[#2873/ML1] ...and so is every engine and tool file whose text a model reads" "" "$_missing"
-_WHERE=(); _NAMES=()
-for _f in "${_LISTED[@]}"; do
-    if [[ "$_f" == plugins/tool/test/* ]]; then _WHERE+=("$REPO_ROOT/$_f"); else _NAMES+=("$REPO_ROOT/$_f"); fi
-done
-_ALL="$(_lits "${_NAMES[@]}")"
-_TOOLW="$(_lits "${_WHERE[@]}")"
+_ALL="$(_lits "${_LISTED[@]/#/$REPO_ROOT/}")"
 assert_eq "[#2870/NS2] (fixture) every stage's texts and the shared ones were read: a multi-line string, a Previous work format, each stage's reasons" "yes" \
     "$([[ "$_ALL" == *"the records file"* && "$_ALL" == *"What this lens looks for:"* && "$_ALL" == *"These rules are the same"* && "$_ALL" == *"own words. If it does not do what the issue asks"* && "$_ALL" == *"Why your last try could not be used"* && "$_ALL" == *"No goal was taken in"* && "$_ALL" == *"the records shown could not be read"* && "$_ALL" == *"ran out of time before it finished"* ]] && echo yes || echo no)"
 assert_eq "[#2870/NS2] no text in any stage's code, or the engine's shared text, names a stage but as this stage" "" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "$_ALL")"
-assert_eq "[#2870/NS3] none of them makes a claim about when other work happens" "" "$(_order_claims "$_ALL$_TOOLW")"
+assert_eq "[#2870/NS3] none of them makes a claim about when other work happens" "" "$(_order_claims "$_ALL")"
 assert_eq "[#2866/DN1] design's check's judging prompt names no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DJ")"
 assert_eq "[#2866/DN1] the messages design's checks send back name no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DM")"
 
