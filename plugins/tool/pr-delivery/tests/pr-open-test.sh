@@ -63,9 +63,11 @@ git() {
 export -f git
 
 set +e
-_pr_open_run_inner "$REVIEW_JSON" "$STATE_FILE" "$PR_RESULT_JSON" "999"
+_pr_open_run_inner "$REVIEW_JSON" "$STATE_FILE" "$PR_RESULT_JSON" "999" 2> "$TEST_TEMP_DIR/2b.err"
 rc=$?
 set -e
+# The reason names no stage; the log names the setting to look at (ADR-067 §3).
+assert_contains "[#2873/RQ1] the log names the template's requires: setting" "$(cat "$TEST_TEMP_DIR/2b.err")" "requires:"
 
 assert_exit_code "no review signal returns rc=0 (the refusal is the outcome, not an error)" "0" "$rc"
 assert_file_exists "pr-output.json written when no review signal" "$PR_RESULT_JSON"
