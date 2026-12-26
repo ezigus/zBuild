@@ -234,6 +234,11 @@ R12="$(setup_git_temp_repo cs12)"
 ( cd "$R12" || exit 1; "$GIT" checkout -q -b feature; mkdir -p src; printf '%s\n' "$CRED" > src/locked.sh; chmod 000 src/locked.sh )
 assert_contains "[#2875/CS12] a file not yet added that cannot be read: the scan is broken, not clean" "$(_half "$R12" code)" "[broken]"
 chmod 644 "$R12/src/locked.sh" 2>/dev/null
+R12b="$(setup_git_temp_repo cs12b)"
+( cd "$R12b" || exit 1; "$GIT" checkout -q -b feature; mkdir -p src; printf 'x\n' > "src/bad"$'\n'"name.sh"; chmod 000 "src/bad"$'\n'"name.sh" )
+zb_change_secrets "$R12b" code >/dev/null 2>&1 || true
+assert_eq "[#2875/CS12] ...its name in the reason, a line break shown as ?" "the file src/bad?name.sh, not yet added, cannot be read" "${_ZB_CHANGE_SECRETS_WHY:-}"
+chmod 644 "$R12b/src/bad"$'\n'"name.sh" 2>/dev/null
 
 # CS9: the list added, not yet committed, is an edit to it all the same.
 R9b="$(setup_git_temp_repo cs9b)"
