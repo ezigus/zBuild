@@ -67,6 +67,8 @@
 #             branch added, though this try left them as they were (#1602 run
 #             51497239104: a helper the test sources was missing, the file died)
 # B24 [change] a finding that a test fails on the old code says what it printed
+# B29 [change] (#2875) test-author's check is the engine's scan of the test
+#              folders: a .env file it added there is its finding
 # B25 [change] a secret-like value on a line the branch added to a test file is
 #             a finding for test-author, naming the file, line and rule, never
 #             the value; the same line marked secret-scan:allow is none
@@ -113,6 +115,9 @@ _body() {
         failsays) printf '#!/usr/bin/env bash\nprintf "  ✗ %%s it holds — expected: 1, got: 2\\n" "%s"\nexit 1\n' "$2" ;;
         # B25: a fake token, its name and value put together here so no
         # matchable pattern sits in this file (build-secret-scan-test.sh).
+        # B29: a passing test, and a .env file beside it in the test folders.
+        envfile) mkdir -p "$R/tests/fixtures"; printf 'MODE=dev\n' > "$R/tests/fixtures/.env"
+            _body passes "$2" ;;
         secret|secretok) local _k="WF_TOK" _v="fakeval"; _k+="EN"; _v+="ue0001xyz"
             printf '#!/usr/bin/env bash\n%s="%s"%s\nprintf "  ✓ %%s it holds\\n" "%s"\n' "$_k" "$_v" \
                 "$([[ "$1" == secretok ]] && printf '  # secret-scan:allow')" "$2" ;;
@@ -327,6 +332,9 @@ WRITE=(passes); MAINSECRET=1 _run
 assert_eq "[B28] a secret-like line main already has is other work's: no finding" "pass|" "$OUTCOME|$FINDINGS"
 WRITE=(secretok); _run
 assert_eq "[B25] the same line marked secret-scan:allow is no finding" "pass|" "$OUTCOME|$FINDINGS"
+WRITE=(envfile); _run
+assert_contains "[#2875/B29] a .env file test-author added to the test folders is its finding" "$FINDINGS" "tests/fixtures/.env"
+assert_eq "[#2875/B29] ...and the try is unusable, for the next try to fix" "unusable" "$OUTCOME"
 unset DESIGN_REPLY
 
 # ── B12 / B13 / B14 / B15 ────────────────────────────────────────────────────
