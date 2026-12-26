@@ -121,6 +121,8 @@ assert_contains "C19: ...saying git could not produce the diff, with git's words
 assert_contains "C19: ...git's own words" "${_BUILD_SECRET_WHY:-}" "fatal"
 _start8="$("$GIT" -C "$REPO8" rev-parse HEAD)"
 assert_eq "C19: ...even when the run's start commit is known: the change is not scanned from there instead" "broken" "$(START="$_start8" scan_outcome "$REPO8")"
+ZBUILD_RUN_START_COMMIT="$_start8" _build_secret_check "$REPO8" >/dev/null 2>&1 || true
+assert_contains "C19: ...saying git could not produce the diff, with the start commit known too" "${_BUILD_SECRET_WHY:-}" "git diff could not produce"
 if [[ "${_BUILD_SECRET_WHY:-}" == *"no base commit"* ]]; then assert_fail "C19: ...and not that no base commit was found" "$_BUILD_SECRET_WHY"
 else assert_pass "C19: ...and not that no base commit was found"; fi
 assert_eq "C19: (guard) an empty diff git produced still ran" "ran" "$(scan_outcome "$REPO4")"
