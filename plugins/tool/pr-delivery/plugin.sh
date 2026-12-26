@@ -270,6 +270,7 @@ _pr_stage_run_inner() {
         # Fail-closed as pr-open is (ADR-054, ADR-021 §2): no hand-off unless the
         # stages pr requires passed.
         if [[ "${ZBUILD_STAGE_REQUIRES_MET:-}" != yes ]]; then
+            error "pr-delivery: no hand-off — the template gives pr no requires:, or what it requires was not shown to pass (fail-closed per ADR-054)"
             stage_signal_end
             _pr_delivery_write_result "$artifacts_dir" fail \
                 "no hand-off: what this stage requires did not pass, so there is nothing to deliver"
