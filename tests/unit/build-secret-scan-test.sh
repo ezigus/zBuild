@@ -246,6 +246,22 @@ while IFS= read -r _cline || [[ -n "$_cline" ]]; do
     _corpus_neg=$((_corpus_neg + 1))
 done < "$_CORPUS_DIR/corpus-true-neg.txt"
 
+# ── C26 (#2875): build scans only the files it may change ────────────────────
+# A test folder's files are test-author's (its own check refuses a secret in
+# them, ADR-069 §4); build may not change them, so its scan leaves them out.
+REPO26="$(setup_git_temp_repo ss-repo26)"
+(
+    cd "$REPO26"
+    "$GIT" checkout -q -b feature
+    mkdir -p tests src
+    printf 'api_key = "%s"\n' "$CRED_VAL" > tests/fixture-test.sh
+    printf 'api_key = "%s"\n' "$CRED_VAL" > src/app.sh
+    "$GIT" add -A; "$GIT" commit -q -m "feat: a test and the code"
+)
+OUT26="$(run_scan "$REPO26")"
+assert_json_key "[#2875/C26] a secret in a file build may change is found" "$OUT26" '.data.locations[0].file' "src/app.sh"
+assert_json_key "[#2875/C26] ...and one in a test folder is not build's" "$OUT26" '.data.finding_count' "1"
+
 # ── Documented limitation, pinned so a future change has to notice it ────────
 # Prose whose word right after the delimiter is >=8 characters still matches.
 # It is NOT fixable by rejecting all-alphabetic values: that would also stop
