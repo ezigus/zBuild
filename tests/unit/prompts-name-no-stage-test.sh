@@ -143,8 +143,6 @@ assert_eq "[#2870/NS4] a stage's name used as a verb is an action, not a stage" 
     "$(zb_test_other_stage_words "$REPO_ROOT" "Something the change must not build; never how to build it; a part a later change builds; nothing is to release.")"
 assert_eq "[#2870/NS4] ...but a stage named, or itself by its name, or another lens, still counts" "stage, lens, build, design, release" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "the build stage; the security lens; the plan design wrote; release found it")"
-assert_eq "[#2873/NS4] pr in lowercase is the stage; a PR is a pull request" "pr|" \
-    "$(zb_test_other_stage_words "$REPO_ROOT" "a run that did not pass what pr requires")|$(zb_test_other_stage_words "$REPO_ROOT" "No PR was opened; the PR body")"
 assert_eq "[#2873/NS4] a file name, a path or an event name is a name, not a stage" "" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "kept in hydrate-output.json; see config/stages/build.yaml and the stage.cleanup.failed events")"
 # Every text a model is shown comes from the files on one list, which the

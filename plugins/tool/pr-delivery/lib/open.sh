@@ -189,7 +189,7 @@ _pr_open_run_inner() {
         error "pr_open: refusing to open PR — the stages it requires were not shown to pass (fail-closed per ADR-054)"
         stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" \
             "what this stage requires was not shown to pass, so no PR was opened" \
-            "No PR was opened. Fail-closed: a run the engine did not say passed what pr requires is not approval."
+            "No PR was opened. Fail-closed: a run the engine did not say passed what this stage requires is not approval."
         emit_event "plugin.result" "verdict=fail" "plugin=pr-delivery" \
             "reason=review_signal_missing"
         stage_result_write "$output_pr_result_json" fail "what this stage requires was not shown to pass, so no PR was opened"

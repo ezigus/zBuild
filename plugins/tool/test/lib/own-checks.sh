@@ -131,7 +131,7 @@ _test_acceptance_records() {
         id="${id%@*}"
         _TEST_AG+=("$fx"$'\x1f'"$id"$'\x1f'"${fl%%:*}"$'\x1f'"$why")
     done < <(jq -r '.[]? | select(.fix != null) | "\(.fix | join(" "))\u001f\(.failure)\u001f\(.why | gsub("[\r\n\u001f]+"; " "))"' <<< "$probs" 2>/dev/null)
-    (( ${#_TEST_AG[@]} )) || _TEST_AG+=("design test code"$'\x1f'"$name"$'\x1f'"failed"$'\x1f'"$name failed: $reason")
+    (( ${#_TEST_AG[@]} )) || _TEST_AG+=("design test code"$'\x1f'"$name"$'\x1f'"failed"$'\x1f'"$name failed: $reason")   # not-model-facing: the fix kinds
     return 0
 }
 

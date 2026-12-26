@@ -406,7 +406,7 @@ acceptance_gate_run() {
     # with (#1220) — a pass must not read as a finding there. #2304: it counts
     # each status, so a pass that checked nothing on the old code says so.
     local _pass_reason="the acceptance check passed — ${_ag_n_checked} checked on the old and new code, ${_ag_n_done} already done, ${_ag_n_nocode} no code"
-    if (( _ag_n_doc > 0 )); then _pass_reason+=", ${_ag_n_doc} doc (read by issue-acceptance)"; fi
+    if (( _ag_n_doc > 0 )); then _pass_reason+=", ${_ag_n_doc} doc (judged by reading it)"; fi
     # #2271 (ADR-068): the gate states its findings; it never decides who fixes
     # them. Every stage answers each finding, and the loops carry what nobody in
     # the build loop owns back to design.

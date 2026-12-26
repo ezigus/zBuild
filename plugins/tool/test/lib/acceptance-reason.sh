@@ -194,7 +194,7 @@ _ag_build_reason() {
     [[ -n "$untested" ]] && clauses+=("${_AG_CODE_TEST}${_uts} was put back to its old version on its own and every test still passed, so no test checks what this change does to it — add a test that fails without the change to it")
     # #2575 (ADR-069): untested, and nothing asks for it — the code's to take
     # out or the design's to ask for, never a test's to pin.
-    [[ -n "$unasked" ]] && clauses+=("${_AG_CODE}$(_ag_join_ids "$unasked") was put back to its old version on its own and every test still passed, and the design names it nowhere — not in a step, a SPEC, WIRING or its text: nothing asks for this change — take it out, or name what asks for it")
+    [[ -n "$unasked" ]] && clauses+=("${_AG_CODE}$(_ag_join_ids "$unasked") was put back to its old version on its own and every test still passed, and the plan names it nowhere — not in a step, a SPEC, WIRING or its text: nothing asks for this change — take it out, or name what asks for it")
     [[ -n "$nofiles"  ]] && clauses+=("${_AG_TEST}$(_ag_join_ids "$nofiles"): no test file carries a requirement's tag, so putting it back could not be checked")
     [[ -n "$notpath"  ]] && clauses+=("$(_ag_join_ids "$notpath") is not changed by this change — name a file the change touches, or write WIRING: none")
     # ADR-078 §5: no result is never a pass, and says which.
