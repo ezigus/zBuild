@@ -225,7 +225,7 @@ zb_change_secrets() {
         _ss_mine "$f" || continue
         if [[ -L "$repo_root/$f" ]]; then _ss_scan_diff "$f" <<< ""; continue; fi
         if [[ ! -r "$repo_root/$f" ]]; then
-            _ZB_CHANGE_SECRETS_OUTCOME=broken; _ZB_CHANGE_SECRETS_WHY="the file $f, not yet added, cannot be read"
+            _ZB_CHANGE_SECRETS_OUTCOME=broken; _ZB_CHANGE_SECRETS_WHY="the file ${f//[[:cntrl:]]/?}, not yet added, cannot be read"
             return 0
         fi
         # Collected, then joined once: linear in the file's size.
