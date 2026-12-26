@@ -78,6 +78,7 @@ _ss_line_pragma_allowlisted() {
 # _SS_ROOT) and not allowlisted; asked once a file, never once a line.
 _ss_mine() {
     _ss_path_allowlisted "$1" && return 1
+    [[ "$_SS_HALF" == all ]] && return 0
     if zb_is_test_path "$1" "$_SS_ROOT"; then [[ "$_SS_HALF" == tests ]]; else [[ "$_SS_HALF" == code ]]; fi
 }
 
@@ -198,6 +199,11 @@ zb_change_secrets() {
         return 0
     fi
     _SS_FOUND=(); _SS_HALF="$half"; _SS_ROOT="$repo_root"
+    # A change that edits the list of test folders cannot be split by it:
+    # each half scans it whole, so no file falls between them.
+    if [[ $'\n'"$diff_text" == *$'\ndiff --git a/.zbuild/test-paths.txt '* || " ${untracked[*]-} " == *" .zbuild/test-paths.txt "* ]]; then
+        _SS_HALF=all
+    fi
     _ss_scan_diff <<< "$diff_text"
     # A file not yet added is read whole, every line added, its name held as it
     # is; one already there when the run started is not the change (the
