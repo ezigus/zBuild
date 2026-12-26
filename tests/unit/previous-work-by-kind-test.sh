@@ -101,7 +101,8 @@ assert_eq "[#2863/PW2] one section for the finding, however many outputs hold on
 assert_eq "[#2863/PW2] ...holding the test stage's finding and the lens's" "yes|yes" \
     "$([[ "$_FS" == *"TEGUAR-2"* ]] && echo yes || echo no)|$([[ "$_FS" == *"$_lf"* ]] && echo yes || echo no)"
 assert_eq "[#2863/PW2] no section is headed by a stage" "0" "$(grep -cE '^### [a-z-]+ — ' <<< "$BUILD")"
-assert_contains "[#2863/PW2] the test and the change each have their section" "$(_sec "$BUILD" test)$(_sec "$BUILD" change)" "TAGUAR-1"
+assert_eq "[#2863/PW2] the test and the change each have their section" "yes|yes" \
+    "$([[ "$(_sec "$BUILD" test)" == *TAGUAR-1* ]] && echo yes || echo no)|$([[ "$(_sec "$BUILD" change)" == *BUWORK-1* ]] && echo yes || echo no)"
 
 # ── PW3 ──────────────────────────────────────────────────────────────────────
 assert_eq "[#2863/PW3] no record says who opened it, no answer who gave it" "0|0|0|0" \
@@ -145,18 +146,33 @@ assert_eq "[#2863/PW7] ...and tells none apart by who raised it" "0|0" \
     "$(grep -c 'raised by you' <<< "$_af")|$(grep -c 'raised yourself' <<< "$_af")"
 
 # ── PW9 ──────────────────────────────────────────────────────────────────────
-_ck9="$(grep -rhoE '"(build|design)-check"|:-(build|design)-check|findings_set "[^"]*" (build|design)-check' "$REPO_ROOT/plugins" --include='*.sh' | grep -v '/tests/' || true)"
 _FA="$TEST_TEMP_DIR/bu9"; mkdir -p "$_FA/artifacts" "$_FA/runtime"
 zb_test_change_record "$_FA/artifacts" core/guard.sh > /dev/null
 ( source "$REPO_ROOT/plugins/agent/build/lib/records.sh"; _build_findings_set "$_FA/artifacts" all "BUWORK-1"$'\x1f'"x" ) > /dev/null 2>&1
 assert_eq "[#2863/PW9] build's check names what it checks, never a stage" "" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "$(jq -r '[.records[] | .fields.check // empty] | join(" ")' "$_FA/artifacts/build-output.json" 2>/dev/null)")"
 assert_eq "[#2863/PW9] (fixture) build's check raised its finding" "1" "$(jq '[.records[] | select(.fields.check != null)] | length' "$_FA/artifacts/build-output.json" 2>/dev/null)"
+# The test tool's finding when the project's own build command fails: its
+# check and its words reach a model, and name no stage.
+_bf9="$( source "$REPO_ROOT/plugins/tool/test/lib/results.sh" 2>/dev/null; declare -A ZB_RT=([build]="make all"); _test_build_findings "error: x.c:1" 2 )"
+assert_eq "[#2863/PW9] a failed project build's finding names no stage" "|" \
+    "$(zb_test_other_stage_words "$REPO_ROOT" "$(jq -r '.[0].checks[0].check' <<< "$_bf9")")|$(zb_test_other_stage_words "$REPO_ROOT" "$(jq -r '.[0].reason' <<< "$_bf9")")"
+assert_contains "[#2863/PW9] (fixture) ...it says the command and its exit" "$(jq -r '.[0].reason' <<< "$_bf9")" "(make all) failed with exit 2"
 
 # ── PW10 ─────────────────────────────────────────────────────────────────────
 _ZB_REC_ERR=""; zb_rec_new_v _x "$TEST_TEMP_DIR/empty-output.json" build finding ZZWRNG "a finding under another prefix" '{"type": "own-check", "check": "x", "about": "BUWORK-1", "fix": "change"}' > /dev/null 2>&1
 assert_eq "[#2863/PW10] the writer's refusal of an id under another prefix names no stage" "yes|" \
     "$([[ -n "$_ZB_REC_ERR" ]] && echo yes || echo no)|$(zb_test_other_stage_words "$REPO_ROOT" "$_ZB_REC_ERR")"
+# Every message the reader and the writer can give a model, as written: none
+# names a stage, by a word or by the stage's id put in at run time.
+_msgs=""
+for _f in record-reply.sh record-file.sh; do
+    _msgs+="$(grep -oE '(bad|error)\("[^"]*"|probs \+= \["[^"]*"|\{error: "[^"]*"|_zb_rec_fail "[^"]*"' "$REPO_ROOT/scripts/lib/$_f")"$'\n'
+done
+assert_eq "[#2863/PW10] (fixture) the reader's and writer's messages are read" "yes" "$([[ $(grep -c . <<< "$_msgs") -gt 50 ]] && echo yes || echo no)"
+_m10="${_msgs//"'\"'\"'"/"'"}"; _m10="$(sed -E 's/\\\(\$(S\.)?by\)/STAGEID/g; s/\\\([^)]*\)/X/g' <<< "$_m10")"
+assert_eq "[#2863/PW10] no message the reader or writer gives a model names a stage" "|" \
+    "$(grep -F STAGEID <<< "$_m10" | tr '\n' ' ')|$(zb_test_other_stage_words "$REPO_ROOT" "$_m10")"
 
 cleanup_test_env
 print_test_results

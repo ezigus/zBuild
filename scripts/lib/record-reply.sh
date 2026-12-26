@@ -139,7 +139,7 @@ def fieldval($kn; $key; $val):
                elif (isfinding($K) | not) and ($S.closes != true)
                  then bad("holds is a check'"'"'s status: only your check states it, once it judges \($id)") | .ans[$id] = true
                elif isfinding($K) and $S.closes == true
-                 then bad("\($id) is a finding of your stage: your check closes it or keeps it, never answers it") | .ans[$id] = true
+                 then bad("\($id) is a finding of yours: your check closes it or keeps it, never answers it") | .ans[$id] = true
                else .ops += [{op: "answer", id: $id, kind: $r.kind, state: $hdr.state, seen: $r.state, of: $m.of[$id], after: $m.after[$id], text: $hdr.text, note: {}, line: $k}]
                  | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end)
             # Said again in the state it is in: new words are a change (no notes, F3).
@@ -224,13 +224,13 @@ def fieldval($kn; $key; $val):
     | if $o.op != "new" then . else
       ($o.kindline.kind // $S.creates[0]) as $kn | ($o.kindline.line // $o.line) as $kl
       # The kind line'"'"'s own words are never echoed: a model wrote them.
-      | if ($S.creates | index($kn)) == null then .probs += ["line \($kl): \($S.by) creates \($S.creates | words), and this is no kind it creates"]
+      | if ($S.creates | index($kn)) == null then .probs += ["line \($kl): you make \($S.creates | words), and this is no kind you make"]
         # A state its first state moves to is made, then moved (#2678).
         elif $o.state != $rules[$kn].initial and ([$rules[$kn].moves[] | select(.to == $o.state and (.from | index($rules[$kn].initial)) != null)] | length) == 0
           then .probs += ["line \($o.line): a new \($kn) starts \($rules[$kn].initial), not \($o.state)"]
         # A finding made closed was never open for its check to judge.
         elif isfinding($rules[$kn]) and ($rules[$kn].closed | index($o.state)) != null and ($S.closes != true)
-          then .probs += ["line \($o.line): a new \($kn) closed is your stage'"'"'s check'"'"'s: raise it \($rules[$kn].initial)"]
+          then .probs += ["line \($o.line): a new \($kn) is closed only by your check: raise it \($rules[$kn].initial)"]
         else reduce $o.rawf[] as $f (.ops[$i].fields = {};
             fieldval($kn; $f.key; $f.val) as $fv
             | if $fv.p != null then .probs += ["line \($f.line): \($fv.p)"]

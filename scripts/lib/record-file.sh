@@ -138,10 +138,10 @@ def noteerr($n; $what): if ($n | type) != "object" then "\($what) must be an obj
 def declerr($d):
   first(.records[] as $r
     | (if $r.id[0:2] != $d.prefix then "\($r.id): ids here start with \($d.prefix)"
-       elif ($d.creates | index($r.kind)) == null then "\($by) does not create \($r.kind) records: its manifest creates \($d.creates | join(", "))"
+       elif ($d.creates | index($r.kind)) == null then "\($r.id): \($r.kind) is no kind this file holds; it holds \($d.creates | join(", "))"
        else ($d.types[$r.kind] // {}) as $T | ($r.fields.type // null) as $t
          | if $t == null then null
-           elif $T[$t] == null then "\($r.id): \($by) declares no \($r.kind) type \($t)"
+           elif $T[$t] == null then "\($r.id): \($t) is no \($r.kind) type this file holds"
            else ($r.fields | keys - ["type"]) as $have
              | [$T[$t].req[] | . as $f | select(($have | index($f)) == null)] as $miss
              | [$have[] | . as $f | select((($T[$t].req + $T[$t].opt + (kind($r.kind).every_type // [])) | index($f)) == null)] as $extra

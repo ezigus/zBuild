@@ -151,7 +151,7 @@ assert_eq "[P1] its kind: line names another kind the stage creates" "finding|lo
 _parse "$_f1: fixed — x
 BUQUES: open — a kind build does not create
 kind: requirement"; _rc=$?
-assert_eq "[P1] a kind the stage does not create is a problem" "1|yes" "$_rc|$(_yes grep -q 'line 3: build creates change or finding, and this is no kind it creates' <<< "$_probs")"
+assert_eq "[P1] a kind the stage does not create is a problem" "1|yes" "$_rc|$(_yes grep -q 'line 3: you make change or finding, and this is no kind you make' <<< "$_probs")"
 _parse "$_f1: fixed — x
 BUQUES: open — a kind line holding a token
 kind: ghp_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA $(printf '\033]0;x\007')"

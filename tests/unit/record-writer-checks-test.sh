@@ -71,7 +71,7 @@ assert_eq "[W2] ...the check's change is kept" "|field" "$_probs|$(jq -r '.[1].o
 
 print_test_section "W3: a finding made closed is the check's"
 _rd "$WR" $'BUDONE: closed — nothing left\nkind: finding'
-assert_contains "[W3] a writing call's new finding in a closed state is a problem" "$_probs" "line 1: a new finding closed is your stage's check's"
+assert_contains "[W3] a writing call's new finding in a closed state is a problem" "$_probs" "line 1: a new finding is closed only by your check"
 _rd "$CK" $'BUDONE: closed — nothing left\nkind: finding'
 assert_eq "[W3] ...the check's is made" "|new" "$_probs|$(jq -r '.[0].op' <<< "$_ops")"
 

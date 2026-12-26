@@ -116,8 +116,8 @@ _test_lines_findings() {
 _test_build_findings() {
     local tail="${1: -1500}"
     jq -nc --arg t "$tail" --arg rc "$2" --arg c "${ZB_RT[build]:-}" \
-        '[{file: ".zbuild/config.yaml", reason: ("the build (" + $c + ") failed with exit " + $rc + ": " + $t),
-           points_at: [], finished: true, checks: [{check: "the build", detail: $t}]}]'
+        '[{file: ".zbuild/config.yaml", reason: ("the project'"'"'s compile command (" + $c + ") failed with exit " + $rc + ": " + $t),
+           points_at: [], finished: true, checks: [{check: "the project compiles", detail: $t}]}]'
 }
 
 # _test_lines_failing <lines> — the failed and not-built lines, as written.
