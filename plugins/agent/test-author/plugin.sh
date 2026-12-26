@@ -417,11 +417,9 @@ EOF
         return 0   # a judgement, not a breakage: its finding waits on design (audit C3)
     fi
 
-    # #2174: the stage enforces its own invariant — a [SPEC-n] tag whose
-    # number is not in THIS contract is stale (an earlier contract's), and the
-    # gate would match it instead of the authored assertion. Drop the tag,
-    # keep the assertion. #2370: then test-author checks its own assertions —
-    # does each one test what its SPEC says?
+    # #2174: a [SPEC-n] tag not in THIS contract is stale and would match in
+    # place of the authored assertion: drop the tag, keep the assertion.
+    # #2370: then it checks each assertion tests what its SPEC says.
     _ta_drop_stale_tags "$design" "$repo"
     # #2445: the changed test files, run on the code from before this change; its findings are like the check's.
     _ta_before_run "$design" "$repo" "$_ta_sums_before"

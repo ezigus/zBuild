@@ -166,7 +166,7 @@ zb_change_secrets() {
     for f in ${untracked[@]+"${untracked[@]}"}; do
         [[ -f "$repo_root/$f" ]] || continue
         diff_text+=$'\n'"+++ b/$f"$'\n@@ -0,0 +1 @@'
-        while IFS= read -r line || [[ -n "$line" ]]; do diff_text+=$'\n'"+$line"; done < "$repo_root/$f" 2>/dev/null
+        while IFS= read -r line || [[ -n "$line" ]]; do diff_text+=$'\n'"+$line"; done 2>/dev/null < "$repo_root/$f"
     done
     _SS_FOUND=()
     _ss_scan_diff <<< "$diff_text"
