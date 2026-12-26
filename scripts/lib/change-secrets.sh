@@ -85,6 +85,7 @@ _ss_mine() {
 # added): its name is never read from the text.
 _ss_scan_diff() {
     local line current_file="${1:-}" new_lineno=1 hunk content rule hdr=0
+    current_file="${current_file//[[:cntrl:]]/?}"
     if [[ -n "$current_file" ]] && _ss_path_is_env "$current_file"; then
         _SS_FOUND+=("$current_file"$'\t0\tenv_file')
     fi
@@ -111,6 +112,8 @@ _ss_scan_diff() {
             current_file="${current_file#b/}"
             # A file of the other half, or allowlisted: its lines are not read.
             if [[ "$current_file" == "/dev/null" ]] || ! _ss_mine "$current_file"; then current_file=""; continue; fi
+            # A tab or a line break in a name would split the finding's fields.
+            current_file="${current_file//[[:cntrl:]]/?}"
             if _ss_path_is_env "$current_file"; then
                 _SS_FOUND+=("$current_file"$'\t0\tenv_file')
             fi
@@ -172,7 +175,6 @@ zb_change_secrets() {
         last=("${dcmd[@]}" $f)
         if { diff_text="$("${last[@]}" 2>/dev/null)"; } 2>/dev/null; then
             ok=1
-            declare -F info >/dev/null 2>&1 && info "secret scan: the change's ${half} files, from ${f#--merge-base }"
             break
         fi
         # A base that exists but whose diff git could not produce: the change
@@ -211,8 +213,7 @@ zb_change_secrets() {
         # Collected, then joined once: linear in the file's size.
         lines=()
         while IFS= read -r line || [[ -n "$line" ]]; do lines+=("+$line"); done 2>/dev/null < "$repo_root/$f"
-        (( ${#lines[@]} )) || continue
-        printf -v text '%s\n' "${lines[@]}"
+        text=""; (( ${#lines[@]} )) && printf -v text '%s\n' "${lines[@]}"
         _ss_scan_diff "$f" <<< "${text%$'\n'}"
     done
     _ZB_CHANGE_SECRETS=(${_SS_FOUND[@]+"${_SS_FOUND[@]}"})

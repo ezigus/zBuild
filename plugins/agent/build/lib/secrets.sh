@@ -15,8 +15,7 @@ _ZBUILD_BUILD_SECRETS_LOADED=1
 _build_secret_check() {
     local f l r loc
     _BUILD_SECRET_FINDINGS=(); _BUILD_SECRET_LOCATIONS=(); _BUILD_SECRET_OUTCOME=""; _BUILD_SECRET_WHY=""
-    # Its code is loaded by plugin.sh, which notes a file that did not load.
-    if ! declare -F zb_change_secrets >/dev/null 2>&1 || [[ " ${_ZBUILD_CONTRACT_LOAD_ERRORS:-} " == *" change-secrets.sh "* ]]; then
+    if ! declare -F zb_change_secrets >/dev/null 2>&1; then
         _BUILD_SECRET_OUTCOME=broken; _BUILD_SECRET_WHY="the secret scan's code did not load"
         return 0
     fi

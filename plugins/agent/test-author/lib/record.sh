@@ -73,6 +73,14 @@ _ta_commit_testfiles() {
     _TA_CHANGED=0 _TA_COMMIT_ERR=""
     git -C "$repo" rev-parse --git-dir >/dev/null 2>&1 || return 0
     zb_test_folder_changes_v files "$repo" gone
+    # A file already untracked when the run started is not the change: the
+    # secret scan leaves it out, and so does the commit (the engine's list).
+    if [[ -s "${ZBUILD_RUN_UNTRACKED_AT_START:-}" && ${#files[@]} -gt 0 ]]; then
+        local -A was=(); local -a mine=()
+        while IFS= read -r -d '' p; do was[$p]=1; done < "$ZBUILD_RUN_UNTRACKED_AT_START"
+        for p in "${files[@]}"; do [[ -n "${was[$p]:-}" ]] || mine+=("$p"); done
+        files=(${mine[@]+"${mine[@]}"})
+    fi
     [[ ${#files[@]} -gt 0 ]] || return 0
     # A path new to the index and since deleted is only taken out of it: git
     # knows no such path to commit. With none left, there is nothing to commit.
