@@ -130,6 +130,9 @@ _rd="$(mktemp -d "$TEST_TEMP_DIR/rd.XXXXXX")"
 printf '%s\n' "x=\$(awk '{" "  print \$1 }' f) || { printf 'the build stage failed to read f\\n' >&2; return 1; }" "y=\"the plan says so\"" "z=(\"design test code\")   # not-model-facing" > "$_rd/f.sh"
 assert_eq "[#2873/NS5] the reader leaves out a line that logs, even one that ends a string begun above it, and a line marked not-model-facing" "the plan says so" \
     "$(awk -f "$REPO_ROOT/tests/lib/bash-strings.awk" "$_rd/f.sh" | tr '\036' '\n' | grep -v '^$')"
+printf '%s\n' 'r="the records: ${why:-the release stage left none}"' 'm="most often past the time limit the persist stage set — $(_slow "$x")"' > "$_rd/g.sh"
+assert_eq "[#2873/NS5] the text in a \${...:-default} is read, and a string holding a \$(...) is read around it" \
+    "stage, persist, release" "$(zb_test_other_stage_words "$REPO_ROOT" "$(_lits "$_rd/g.sh")")"
 assert_eq "[#2866/DN3] design's texts make no claim about when other work happens" "|||" \
     "$(_order_claims "$_DW1")|$(_order_claims "$_DW2")|$(_order_claims "$_DJ$_DO")|$(_order_claims "$_DM")"
 assert_eq "[#2868/TB4] test-author's and build's texts make no claim about when other work happens" "||" \
