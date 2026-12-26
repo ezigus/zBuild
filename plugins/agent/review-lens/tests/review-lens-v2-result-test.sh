@@ -244,7 +244,7 @@ set +e
 _review_lens_run_inner "1840spec5" "$scope_manifest" "$evidence" "$out_1840_s5" "$artifact_dir"
 set -e
 _1840_s5_prompt="$(cat "$_RL_PROMPT" 2>/dev/null || true)"
-if grep -qxF "## The engine's rules" <<< "$_1840_s5_prompt"; then
+if grep -qxF "## Rules for this stage" <<< "$_1840_s5_prompt"; then
     assert_pass "[SPEC-5] the prompt carries the engine's rules, where the turn budget is stated"
 else
     assert_fail "[SPEC-5] the prompt carries the engine's rules, where the turn budget is stated" "absent"

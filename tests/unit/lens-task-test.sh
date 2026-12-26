@@ -85,7 +85,7 @@ for _t in "$REPO_ROOT"/config/templates/simple.yaml; do
             continue
         fi
         _missing=""
-        for _part in "What you look for" "Not a finding" "Where these problems come from" "Severity"; do
+        for _part in "What this lens looks for" "Not a finding" "Where these problems come from" "Severity"; do
             grep -qF -- "$_part" "$_f" || _missing+="[$_part] "
         done
         assert_eq "[L1] ${_t##*/}: $_l's job says what it looks for, what is not a finding, where its problems come from, and its severity" "" "$_missing"
@@ -136,7 +136,7 @@ assert_eq "[L3] the lens ended misconfigured" "misconfigured" \
 # A lens name that is not a plain name is no lens: a path does not reach a file.
 # A job file where ../x would land from the lens folder: only the name check
 # keeps it out.
-mkdir -p "$TEST_TEMP_DIR/t3/lenses"; printf 'What you look for: TRAVERSAL\n' > "$TEST_TEMP_DIR/t3/x.md"
+mkdir -p "$TEST_TEMP_DIR/t3/lenses"; printf 'What this lens looks for: TRAVERSAL\n' > "$TEST_TEMP_DIR/t3/x.md"
 : > "$CALLS"
 ( export ZBUILD_ARTIFACT_DIR="$AD" ZBUILD_STATE_DIR="$TEST_TEMP_DIR"; _RL_LENSES_DIR="$TEST_TEMP_DIR/t3/lenses"
   _review_lens_run_inner "../x" "" "$AD/bundle.txt" "$AD/lens-trav-output.json" "$AD" ) >/dev/null 2>&1

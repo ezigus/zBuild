@@ -158,10 +158,10 @@ _1840_s14_prompt="$(cat "$_RL_PROMPT" 2>/dev/null || true)"
 # Budget block must reflect the template sentinel (99), not the manifest default.
 # '99' must appear within the TURN BUDGET block itself — checking both independently
 # would pass if 99 appears elsewhere in the prompt for an unrelated reason.
-# ADR-067 §2: the budget is the engine's, stated in the The engine's rules
+# ADR-067 §2: the budget is the engine's, stated in the Rules for this stage
 # block from the same resolvers (stage-prompt-contract-test R3); the lens's
 # prompt carries that block.
-if grep -qxF "## The engine's rules" <<< "$_1840_s14_prompt"; then
+if grep -qxF "## Rules for this stage" <<< "$_1840_s14_prompt"; then
     assert_pass "[SPEC-14] the prompt carries the engine's rules, where the budget is stated"
 else
     assert_fail "[SPEC-14] the prompt carries the engine's rules, where the budget is stated" "absent"
@@ -268,7 +268,7 @@ set +e
 _review_lens_run_inner "1840spec18" "$scope_manifest" "$evidence" "$out_1840_s18" "$artifact_dir"
 set -e
 _1840_s18_prompt="$(cat "$_RL_PROMPT" 2>/dev/null || true)"
-if grep -qxF "## The engine's rules" <<< "$_1840_s18_prompt"; then
+if grep -qxF "## Rules for this stage" <<< "$_1840_s18_prompt"; then
     assert_pass "[SPEC-18] the prompt carries the engine's rules, where the wall clock is stated"
 else
     assert_fail "[SPEC-18] the prompt carries the engine's rules, where the wall clock is stated" "absent"

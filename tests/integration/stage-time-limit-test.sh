@@ -132,9 +132,9 @@ done
 # ── S5 ───────────────────────────────────────────────────────────────────────
 load_template "$TPL" >/dev/null 2>&1
 assert_contains "[S5] the stage is told its whole-stage limit" \
-    "$(_stage_block_rules slow "$S" "$P/manifest.yaml")" "All your calls together have 2 seconds."
+    "$(_stage_block_rules slow "$S" "$P/manifest.yaml")" "The whole stage has 2 seconds."
 assert_contains "[S5] ...the default too" \
-    "$(_stage_block_rules quick "$S" "$P/manifest.yaml")" "All your calls together have 900 seconds."
+    "$(_stage_block_rules quick "$S" "$P/manifest.yaml")" "The whole stage has 900 seconds."
 
 cleanup_test_env
 print_test_results

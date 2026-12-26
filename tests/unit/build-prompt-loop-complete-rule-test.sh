@@ -59,7 +59,7 @@ cleanup_test_env
 # ─── #2138: build is told not to re-run the suite, and that a failed stage is red
 # Run 35355623656's builder, told only "this file is red", re-ran the suite
 # and lint inside a 900s call three times in a row. The clock itself is now
-# the engine's to state, in the The engine's rules (ADR-067 §2).
+# the engine's to state, in the Rules for this stage (ADR-067 §2).
 _b_out="$(_build_compose_instructions "src/foo.sh")"
 assert_contains "[#2138] …forbidding the full suite" "$_b_out" "npm test"
 # #2506: a failed stage shows what failed when it ran, not what fails now

@@ -63,7 +63,7 @@ _lacks "[J1] ...no notes file to keep" "$_fresh" "Your notes file is"
 _lacks "[J1] ...no rule to confirm earlier work" "$_fresh" "confirm it and finish"
 assert_contains "[J1] ...it says to write the whole answer from this prompt" "$_fresh" "Write your whole answer from what this prompt shows now"
 assert_contains "[J1] ...and to check an earlier finding, its own too, against now" "$_fresh" "check it against what this prompt shows now"
-assert_contains "[J1] ...and it is still the six-section contract" "$_fresh" "## The engine's rules"
+assert_contains "[J1] ...and it is still the six-section contract" "$_fresh" "## Rules for this stage"
 printf '%s\n' "$_fresh" > "$TEST_TEMP_DIR/fresh-prompt.txt"
 if stage_prompt_check "$TEST_TEMP_DIR/fresh-prompt.txt" 2>/dev/null; then assert_pass "[J1] ...in the contract order"; else assert_fail "[J1] ...in the contract order" "stage_prompt_check refused it"; fi
 

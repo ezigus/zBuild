@@ -128,16 +128,29 @@ assert_eq "[#2866/DN3] design's texts make no claim about when other work happen
 assert_eq "[#2868/TB4] test-author's and build's texts make no claim about when other work happens" "||" \
     "$(_order_claims "$_BW")|$(_order_claims "$_TW")|$(_order_claims "$_BTM")"
 
-# Every stage's code, and the engine's text every prompt shares or a model is
-# shown back (a reply's problems, a reason under Previous work): every text in
-# them, as in TB3, and each lens's job text whole.
-_ALL="$(_lits "$REPO_ROOT"/plugins/agent/*/plugin.sh "$REPO_ROOT"/plugins/agent/*/lib/*.sh \
-    "$REPO_ROOT"/scripts/lib/{stage-prompt,records-seen,stage-previous-work,record-render,record-reply,stage-record-answers}.sh
-    cat "$REPO_ROOT"/plugins/agent/review-lens/lenses/*.md)"
-assert_eq "[#2870/NS2] (fixture) every stage's texts and the shared ones were read" "yes" \
-    "$([[ "$_ALL" == *"the records file"* && "$_ALL" == *"What you look for:"* && "$_ALL" == *"These rules are the same"* && "$_ALL" == *"REQUIREMENTS"* && "$_ALL" == *"No goal was taken in"* ]] && echo yes || echo no)"
-assert_eq "[#2870/NS2] no text in any stage's code, or in the engine's shared prompt text, names a stage" "" \
-    "$(zb_test_other_stage_words "$REPO_ROOT" "$_ALL")"
+# A stage may name itself; it never names another stage, and the engine names no
+# stage (ADR-067 §3). Every text in each stage's code (as in TB3, each lens's
+# job text whole) is read with its own name set aside; the engine's text every
+# prompt shares or a model is shown back, with none. What other stages read (a
+# result's reason, a summary) names no stage, not even the one that wrote it.
+_SHARED="$(_lits "$REPO_ROOT"/scripts/lib/{stage-prompt,records-seen,stage-previous-work,record-render,record-reply,stage-record-answers}.sh)"
+_ALL="$_SHARED"; _NS2=""
+for _pd in "$REPO_ROOT"/plugins/agent/*/; do
+    _pn="${_pd%/}"; _pn="${_pn##*/}"; _po="$_pn"; [[ "$_pn" == review-lens ]] && _po=lens-review
+    _pt="$(_lits "$_pd"plugin.sh "$_pd"lib/*.sh; [[ -d "$_pd"lenses ]] && cat "$_pd"lenses/*.md)"
+    _ALL+=$'\n'"$_pt"
+    _w="$(zb_test_other_stage_words "$REPO_ROOT" "$_pt" "$_po")"; [[ -z "$_w" ]] || _NS2+="$_pn: $_w; "
+done
+# A reason or summary: the text on a line that writes one, or on the two after.
+_READ="$(grep -hE -A2 'stage_result_write|_write_result|stage_summary_write|_REASON=|_WHY=|_FAIL=|_rlr=|_rl_head=' \
+    "$REPO_ROOT"/plugins/agent/*/plugin.sh "$REPO_ROOT"/plugins/agent/*/lib/*.sh | grep -vE '^\s*#|\b(error|warn|info|debug|emit_event)\s+"' \
+    | sed 's/\\"//g' | awk -F'"' '{for (i = 2; i <= NF; i += 2) print $i}' | sed -E 's/\$\{[^}]*\}//g; s/\$[A-Za-z_][A-Za-z0-9_]*//g' \
+    | grep -E '[A-Za-z]+ +[A-Za-z]+ +[A-Za-z]+' || true)"
+assert_eq "[#2870/NS2] (fixture) every stage's texts, the shared ones and the reasons were read" "yes" \
+    "$([[ "$_ALL" == *"the records file"* && "$_ALL" == *"What this lens looks for:"* && "$_ALL" == *"These rules are the same"* && "$_ALL" == *"REQUIREMENTS"* && "$_READ" == *"No goal was taken in"* && "$_READ" == *"ran out of time before it finished"* ]] && echo yes || echo no)"
+assert_eq "[#2870/NS2] no stage's code names another stage" "" "$_NS2"
+assert_eq "[#2870/NS2] the engine's shared prompt text names no stage" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_SHARED")"
+assert_eq "[#2870/NS2] no reason or summary names a stage, not even the one that wrote it" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_READ")"
 assert_eq "[#2870/NS3] none of them makes a claim about when other work happens" "" "$(_order_claims "$_ALL")"
 assert_eq "[#2866/DN1] design's check's judging prompt names no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DJ")"
 assert_eq "[#2866/DN1] the messages design's checks send back name no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DM")"

@@ -8,7 +8,7 @@
 # which puts every prompt in the same order:
 #
 #   From the repo → What you own → What you judge against → Previous work →
-#   What you must not do → The engine's rules
+#   What you must not do → Rules for this stage
 #
 #   K1 [change]: stage_prompt_compose writes the six sections in that order
 #   K2 [change]: it refuses (rc≠0, nothing written) when the engine blocks are absent
@@ -93,7 +93,7 @@ ZBUILD_STAGE_BLOCKS="$BL" stage_prompt_compose "$OUT" "$TEST_TEMP_DIR/own.md" \
 assert_eq "[K1] compose rc=0" "0" "$rc"
 order="$(/usr/bin/grep -E '^## ' "$OUT" 2>/dev/null | tr '\n' '|')"
 assert_eq "[K1] the six sections, in the contract order" \
-    "## From the repo|## What you own|## What you judge against|## Previous work|## What you must not do|## The engine's rules|" \
+    "## From the repo|## What you own|## What you judge against|## Previous work|## What you must not do|## Rules for this stage|" \
     "$order"
 bodies="$(/usr/bin/grep -E 'BODY$' "$OUT" 2>/dev/null | tr '\n' '|')"
 assert_eq "[K1] each body sits under its own section" \
@@ -117,7 +117,7 @@ assert_eq "[K4] a composed prompt passes the check" "0" "$rc"
 /usr/bin/grep -v '^## Previous work$' "$OUT" > "$TEST_TEMP_DIR/missing.md"
 rc=0; stage_prompt_check "$TEST_TEMP_DIR/missing.md" || rc=$?
 assert_eq "[K4] a missing section fails the check" "1" "$rc"
-printf '## What you own\nx\n## From the repo\nx\n## What you judge against\nx\n## Previous work\nx\n## What you must not do\nx\n## The engine'\''s rules\nx\n' \
+printf '## What you own\nx\n## From the repo\nx\n## What you judge against\nx\n## Previous work\nx\n## What you must not do\nx\n## Rules for this stage\nx\n' \
     > "$TEST_TEMP_DIR/swapped.md"
 rc=0; stage_prompt_check "$TEST_TEMP_DIR/swapped.md" || rc=$?
 assert_eq "[K4] sections out of order fail the check" "1" "$rc"
@@ -128,7 +128,7 @@ rc=0
 k5="$(ZBUILD_STAGE_BLOCKS="$BL" stage_prompt_compose_parts "$STAGE_TEXT")" || rc=$?
 assert_eq "[K5] composed from the stage's text (rc=0)" "0" "$rc"
 assert_eq "[K5] the six sections, in order" \
-    "## From the repo|## What you own|## What you judge against|## Previous work|## What you must not do|## The engine's rules|" \
+    "## From the repo|## What you own|## What you judge against|## Previous work|## What you must not do|## Rules for this stage|" \
     "$(/usr/bin/grep -E '^## ' <<< "$k5" | tr '\n' '|')"
 assert_eq "[K5] the lead-in goes with What you own" \
     "REPO-BODY|LEAD-IN|OWN-BODY|JUDGE-BODY|PREV-BODY|LIMITS-BODY|RULES-BODY|" \
@@ -339,7 +339,7 @@ assert_contains "[P8] … and so is the member it aggregates" "$pw" "GATE-SUMMAR
 # P4 retired (#2363): no per-stage "what moved since it last ran" line. What
 # the work has changed is said once, at the top — engine-blocks-shared-only-test B2.
 
-# ─── R: The engine's rules ─────────────────────────────────────────────────
+# ─── R: Rules for this stage ─────────────────────────────────────────────────
 mkdir -p "$PROOT/agent/pc-writer"
 cat > "$PROOT/agent/pc-writer/manifest.yaml" <<'EOF'
 id: pc-writer

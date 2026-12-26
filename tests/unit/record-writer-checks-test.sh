@@ -65,7 +65,7 @@ assert_eq "[W1] ...words that only mention holds are new words" "|reword" "$_pro
 
 print_test_section "W2: a finding's fields are its check's"
 _rd "$WR" $'BUCHCK-1: open — I will look at it\ntype: note'
-assert_contains "[W2] a writing call that changes its finding's field is a problem" "$_probs" "line 2: type of $_f1 is a finding's field: only your check changes it"
+assert_contains "[W2] a writing call that changes its finding's field is a problem" "$_probs" "line 2: type of $_f1 is a finding's field: only your stage's check changes it"
 _rd "$CK" $'BUCHCK-1: open — still found\nfiles: a.sh'
 assert_eq "[W2] ...the check's change is kept" "|field" "$_probs|$(jq -r '.[1].op' <<< "$_ops")"
 

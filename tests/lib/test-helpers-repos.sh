@@ -412,7 +412,7 @@ zb_test_lens_jobs() {
     zb_test_stages "${ZBUILD_PLUGINS_ROOT:-$TEST_TEMP_DIR/plugins}"
     _sr="$ZBUILD_STAGES_ROOT"
     for _id in "$@"; do
-        printf 'What you look for: anything the change gets wrong (the %s test lens).\n' "$_id" > "$_d/$_id.md"
+        printf 'What this lens looks for: anything the change gets wrong (the %s test lens).\n' "$_id" > "$_d/$_id.md"
         # Q then a letter: no shipped stage's prefix starts with Q.
         _px="Q$(printf "\\$(printf '%03o' $((65 + _n)))")"; _n=$((_n + 1))
         sed -e "s/^id: .*/id: lens-$_id/" -e "s/^id_prefix: .*/id_prefix: $_px/" \

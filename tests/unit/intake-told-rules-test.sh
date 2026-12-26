@@ -94,7 +94,7 @@ _row_w TR2 $'RQMISS: open — the list misses it — ACCEPTED IF: it is listed\n
     "the writing call answers it by its id"
 _row_w TR2 $'RQGONE: open — gone — ACCEPTED IF: dropped\nkind: finding\ntype: gone\nabout: RQFLAG-1\nquote: Add a --flag option.' \
     "the writing call answers it by its id"
-_row_w TR2 'RQFLAG-1: rejudge — the words changed' "one moves to rejudge only when the issue's words for it change" "$(_with_list)"
+_row_w TR2 'RQFLAG-1: rejudge — the words changed' "only your stage's code moves a requirement to rejudge, when the issue's words for it change" "$(_with_list)"
 Q=$'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.'
 QL="$TEST_TEMP_DIR/qlist"; W=("$Q") C=('LOOP_COMPLETE'); _go "$QL"
 _row_w TR2 'RQASKQ-1: wrong — it is clear' \
