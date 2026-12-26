@@ -93,7 +93,7 @@ _ss_scan_diff() {
             # character) is read back as it is.
             if [[ "$current_file" == \"*\" ]]; then
                 current_file="${current_file:1:${#current_file}-2}"
-                printf -v current_file '%b' "${current_file//\\\"/\"}"
+                printf -v current_file '%b' "${current_file//\\\"/\"}"   # json-text-ok: a name git quotes, not JSON
             fi
             current_file="${current_file#b/}"
             current_file="${current_file%$'\t'}"   # git ends a name holding a space with a tab
