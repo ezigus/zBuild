@@ -405,8 +405,14 @@ _stage_block_previous_work() {
             if [[ -n "$good" && -n "$summ" && -s "$good/${summ##*/}" ]]; then
                 _sp_put '\nSummary of its last good output, from an earlier attempt:\n%s\n' "$(_sp_read "$good/${summ##*/}" "$_ZB_SP_SUMMARY_MAX_BYTES")"
             elif [[ -n "$good" && -s "$good/${res##*/}" ]]; then
-                body="$(jq -r '"verdict: \(.outcome // .verdict // "unknown") — \(.reason // "")"' "$good/${res##*/}" 2>/dev/null)"
-                [[ -n "$body" ]] && _sp_put '\nIts last good output, from an earlier attempt (%s)\n' "${body:0:$_ZB_SP_SUMMARY_MAX_BYTES}"
+                # Read in bash, as the result above is (ADR-065): no process.
+                local _gc="" _gv=unknown _gr=""
+                IFS= read -r -d '' _gc < "$good/${res##*/}" || true
+                [[ "$_gc" =~ \"(outcome|verdict)\":\ *\"([a-z_]+)\" ]] && _gv="${BASH_REMATCH[2]}"
+                declare -F zb_json_unescape_v > /dev/null || source "${BASH_SOURCE[0]%/*}/json-text.sh"
+                [[ "$_gc" =~ \"reason\":\ *\"${ZB_JSON_STR_RE}\" ]] && zb_json_unescape_v _gr "${BASH_REMATCH[1]}"
+                _gr="${_gr//[$'\x01'-$'\x1f']/ }"
+                _sp_put '\nIts last good output, from an earlier attempt (verdict: %s — %s)\n' "$_gv" "${_gr:0:$_ZB_SP_SUMMARY_MAX_BYTES}"
             fi
         fi
         # #2458: the stage's own notes and cut-off list, between marks the
