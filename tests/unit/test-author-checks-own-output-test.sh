@@ -187,22 +187,22 @@ _run
 _SUM="$(tr -s '[:space:]' ' ' < "$A/test-author-summary.md" 2>/dev/null)"
 assert_contains "[A9] the summary lists each test file with its requirements" "$_SUM" "tests/acc-test.sh — DSEMPT-1"
 assert_contains "[A9] ...and says each must fail on the code from before this change (A11)" "$_SUM" \
-    "Each [code] requirement's test must fail on the code from before this change, and pass once the code is written"
+    "Each [code] requirement's test must fail on the code from before this change, and pass with the change"
 
 # ── A10 / A11 ────────────────────────────────────────────────────────────────
 JUDGE=("$CORRESP"); JUDGE_RC=0
 _run
 _AP="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"
-assert_contains "[A10] findings from other stages about its tests are its own" "$_AP" \
-    "Findings from other stages about your tests are yours"
+assert_contains "[A10] findings about its tests are its own" "$_AP" \
+    "Findings about your tests are yours"
 assert_contains "[A10] ...naming a test that already passes on the old code" "$_AP" \
     "a test that already passes on the code from before this change"
 assert_contains "[A10] ...a test that fails on the new code" "$_AP" "a test that fails on the new code"
 assert_contains "[A10] ...a test that flags code that already meets its requirement" "$_AP" \
     "a test that flags code that already meets its requirement"
 assert_contains "[A10] ...and a test file far slower than the rest" "$_AP" "a test file far slower than the rest"
-assert_contains "[A10] ...and a test build says is wrong, with its reason (#2441)" "$_AP" \
-    "a test build says is wrong, with its reason"
+assert_contains "[A10] ...and a test said to be wrong, with its reason (#2441)" "$_AP" \
+    "a test said to be wrong, with its reason"
 assert_contains "[A10] it answers each one by its id, in its record form (#2681: no ANSWER lines)" "$_AP" "<its id>: not-mine —"
 assert_eq "[A11] it is not told its assertions fail on the code as it is today" "0" \
     "$(grep -c 'expected to fail on the code as it is today' <<< "$_AP" || true)"

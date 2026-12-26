@@ -91,13 +91,13 @@ _run_build() {
 # ─── D1 / D2: a decision → section + its words injected ──────────────────────
 D1="$(zb_test_design "$ARTIFACT_DIR" "$SPEC"$'\n\nDSDECI: proposed — Build must register the new event in config/event-schema.json before LOOP_COMPLETE.\ntype: decision')"
 prompt="$(_run_build)"
-assert_contains "D1: prompt contains '## DESIGN DECISIONS' header" "$prompt" "## DESIGN DECISIONS"
+assert_contains "D1: prompt contains '## DESIGN DECISIONS' header" "$prompt" "## THE PLAN'S DECISIONS"
 assert_contains "D2: prompt contains the decision's words" "$prompt" "register the new event in config/event-schema.json"
 
 # ─── D3: no design → no DESIGN DECISIONS section ─────────────────────────────
 mv "$D1" "$TEST_TEMP_DIR/d1-output.json"
 prompt="$(_run_build)"
-if grep -qF "## DESIGN DECISIONS" <<< "$prompt"; then
+if grep -qF "## THE PLAN'S DECISIONS" <<< "$prompt"; then
     assert_fail "D3: no DESIGN DECISIONS section when there is no design" "section present"
 else
     assert_pass "D3: DESIGN DECISIONS section omitted when there is no design"
@@ -106,7 +106,7 @@ fi
 # ─── D4: a design with no decision → no section ──────────────────────────────
 D4="$(zb_test_design "$ARTIFACT_DIR" "$SPEC")"
 prompt="$(_run_build)"
-if grep -qF "## DESIGN DECISIONS" <<< "$prompt"; then
+if grep -qF "## THE PLAN'S DECISIONS" <<< "$prompt"; then
     assert_fail "D4: no section when the design has no decision" "section present"
 else
     assert_pass "D4: DESIGN DECISIONS omitted when the design has no decision"

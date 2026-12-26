@@ -66,7 +66,7 @@ else
     assert_pass "[M1] the build prompt never says RESOLVE"
 fi
 assert_contains "[M2] it names the section earlier stages arrive in" "$PROMPT" "under Previous work"
-assert_contains "[M2] …and what makes a stage there red" "$PROMPT" "A failed stage under Previous work"
+assert_contains "[M2] …and what a failed result there shows" "$PROMPT" "A failed result under Previous work"
 assert_contains "[M3] finishing with no change needs each finding answered" "$PROMPT" "wrong — "
 if grep -qF 'NOT_REPRODUCED' <<< "$PROMPT"; then
     assert_fail "[M7] the build prompt offers no separate NOT_REPRODUCED form" "$(grep -F NOT_REPRODUCED <<< "$PROMPT")"

@@ -157,8 +157,8 @@ PROMPT2="$(cat "$_out2" 2>/dev/null)"
 
 assert_contains "[SPEC-4] the id still appears when its text cannot be resolved" \
     "$PROMPT2" "SPEC-7"
-assert_contains "[SPEC-4] the line still says its test is already written" \
-    "$PROMPT2" "its test is already written"
+assert_contains "[SPEC-4] the line still says its test exists" \
+    "$PROMPT2" "its test exists"
 if [[ -s "$_out2" ]]; then
     assert_pass "[SPEC-4] the stage still produces a prompt"
 else
@@ -180,7 +180,7 @@ assert_contains "[SPEC-5] build is told it does not author assertions" \
 assert_contains "[SPEC-5] a failing assertion is fixed in the code" \
     "$PROMPT" "When an assertion fails, fix your code."
 assert_contains "[SPEC-5] and the testfiles are off limits" \
-    "$PROMPT" "read-only for this stage"
+    "$PROMPT" "read-only for you"
 
 if grep -qF 'correct the assertion' <<< "$PROMPT"; then
     assert_fail "[SPEC-5] the licence to correct an assertion is gone" \
@@ -225,7 +225,7 @@ requirements: RQWRIT-1")"
     assert_contains "[B2] a [doc] requirement is in build's list" "$_doc_p" "the stage doc says where the result goes"
     assert_contains "[B2] ...told to make the doc say it, with no test" "$_doc_p" \
         "→ a doc change: make the doc say this; no test checks it"
-    assert_eq "[B2] ...and not told its test is written" "1" "$(grep -c 'its test is already written' <<< "$_doc_p" || true)"
+    assert_eq "[B2] ...and not told its test exists" "1" "$(grep -c 'its test exists' <<< "$_doc_p" || true)"
     _no_block="$(zb_test_design "$TEST_TEMP_DIR/nb" $'DSDECI: proposed — one decision\ntype: decision')"
     assert_eq "[SPEC-6] a design with no SPEC yields nothing, not an error" "" \
         "$(_build_gather_acceptance_specs "$_no_block" 2>/dev/null || true)"

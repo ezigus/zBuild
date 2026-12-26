@@ -72,7 +72,7 @@ print_test_section "CS1: an uncommitted test-folder change stops build"
 _dirty() { printf '# an earlier stage left this\n' >> "$R/tests/name-test.sh"; }
 _run dirty _dirty
 assert_eq "[CS1] build ends broken" "broken" "$(_out .outcome)"
-assert_contains "[CS1] ...saying the test folders held uncommitted changes" "$(_out .reason)" "not committed when build started"
+assert_contains "[CS1] ...saying the test folders held uncommitted changes" "$(_out .reason)" "not committed at the start"
 assert_contains "[CS1] ...naming the file" "$(_out .reason)" "tests/name-test.sh"
 assert_eq "[CS1] ...without calling its model" "0" "$(_calls)"
 assert_contains "[CS1] ...and the change is not put back" "$(cat "$R/tests/name-test.sh")" "an earlier stage left this"
@@ -97,7 +97,7 @@ print_test_section "CS3: committed test folders"
 _clean() { :; }
 _run clean _clean
 assert_eq "[CS3] control: build calls its model" "1" "$(_calls)"
-if [[ "$(_out .reason)" == *"not committed when build started"* ]]; then assert_fail "[CS3] ...and is not stopped" "$(_out .reason)"
+if [[ "$(_out .reason)" == *"not committed at the start"* ]]; then assert_fail "[CS3] ...and is not stopped" "$(_out .reason)"
 else assert_pass "[CS3] ...and is not stopped"; fi
 
 # ── CS5 ──────────────────────────────────────────────────────────────────────

@@ -50,7 +50,7 @@ _I="$( ( export ZBUILD_CURRENT_STAGE=intake; source "$REPO_ROOT/plugins/agent/in
 _U="$( ( source "$REPO_ROOT/scripts/lib/unclear.sh" >/dev/null 2>&1; printf '%s' "${ZB_UNCLEAR_NOT_YOURS:-}" ) 2>/dev/null)"
 
 assert_eq "[PN1] (fixture) each prompt was composed" "yes|yes|yes|yes" \
-    "$([[ "$_B" == *"design step"* ]] && echo yes || echo no)|$([[ "$_D" == *"type: step"* ]] && echo yes || echo no)|$([[ "$_I" == *"ISSUE REQUIREMENTS"* ]] && echo yes || echo no)|$([[ -n "$_U" ]] && echo yes || echo no)"
+    "$([[ "$_B" == *"step of the plan"* ]] && echo yes || echo no)|$([[ "$_D" == *"type: step"* ]] && echo yes || echo no)|$([[ "$_I" == *"ISSUE REQUIREMENTS"* ]] && echo yes || echo no)|$([[ -n "$_U" ]] && echo yes || echo no)"
 assert_eq "[PN1] build's prompt names no stage" "" "$(_named "$_B")"
 assert_eq "[PN1] design's prompt and its check's rules name no stage" "" "$(_named "$_D")"
 assert_eq "[PN1] the repository check's prompt names no stage" "" "$(_named "$_I")"
@@ -74,6 +74,30 @@ assert_eq "[PN2] design's check's judging prompt names no stage" "" "$(_named "$
 assert_eq "[PN2] the messages design's checks send back name no stage" "" "$(_named "$_DM")"
 assert_eq "[PN2] a review lens's prompt names no stage" "" "$(_named "$_RL")"
 
+# ── TB2/TB3: test-author's and build's own texts (#2868) ─────────────────────
+# Build's whole prompt with every part it can be given, its check's own part,
+# and test-author's check's own part.
+_BW="$( ( source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1; set +u
+    _ZBD_SPECS=(DSONE-1); _BUILD_STEP_DESC=("DSONE-1: a step"); _v=""; _build_records_instructions_v _v
+    _build_compose_prompt_body "$TEST_TEMP_DIR/bw.txt" "" "- DSONE-1: a step" "$(_build_compose_instructions)
+$_v" "- a decision" "tests/one-test.sh" $'DSONE-1\ta behaviour\nDSTWO-1\ta doc\tdoc\nDSTRI-1' 1 "$(_build_compose_limits "$TEST_TEMP_DIR")"
+    cat "$TEST_TEMP_DIR/bw.txt"; _build_steps_judge_own ) 2>/dev/null)"
+_TW="$( ( source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1; set +u; _ta_check_own ) 2>/dev/null)"
+assert_eq "[#2868/TB2] (fixture) each was composed, every part shown" "yes|yes" \
+    "$([[ "$_BW" == *"- a decision"*"tests/one-test.sh"*"a doc change"*"DSTRI-1"*"Your job: for each step"* ]] && echo yes || echo no)|$([[ "$_TW" == *"TACHCK"* ]] && echo yes || echo no)"
+assert_eq "[#2868/TB2] build's whole prompt and its check's own part name no stage" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_BW")"
+assert_eq "[#2868/TB2] test-author's check's own part names no stage" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_TW")"
+# Every message test-author's and build's checks write, as written in their source.
+_msgs() { grep -ohE '(_bstep_find|_BUILD_STEP_FINDINGS\+=\(|_BUILD_STEP_LINES\+=\(|_TA_BEFORE_FINDINGS\+=\(|msg=|\.hard \+= \[|_TA_UNASKED_WHAT=)"[^"]*"' "$@" | grep -v '="\$(' | sed -E 's/^[^"]*"//; s/\$[{(]?[A-Za-z_][A-Za-z0-9_]*[})]?//g'; }
+_BTM="$(_msgs "$REPO_ROOT"/plugins/agent/build/lib/*.sh "$REPO_ROOT"/plugins/agent/test-author/lib/*.sh)"
+assert_eq "[#2868/TB3] (fixture) the messages were read" "yes" "$([[ "$_BTM" == *"traces to no"* && "$_BTM" == *"fails on the code from before this change"* ]] && echo yes || echo no)"
+assert_eq "[#2868/TB3] the messages test-author's and build's checks write name no stage" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_BTM")"
+# The summaries and results they write: each prose literal of a summary or result call.
+_SR="$(awk '/stage_(summary_write|result_write|result_add)/{n=3} /_sum_(head|body)\+?=/{n=n>1?n:1} n>0{print; n--}' "$REPO_ROOT"/plugins/agent/build/plugin.sh "$REPO_ROOT"/plugins/agent/build/lib/*.sh \
+    "$REPO_ROOT"/plugins/agent/test-author/plugin.sh "$REPO_ROOT"/plugins/agent/test-author/lib/*.sh | grep -oE '"[A-Za-z-][^"]* [^"]*"' | sed -E 's/\$\{[^}]*\}//g; s/\$[A-Za-z_][A-Za-z0-9_]*//g')"
+assert_eq "[#2868/TB5] (fixture) the summaries were read" "yes" "$([[ "$_SR" == *"secret(s)"* ]] && echo yes || echo no)"
+assert_eq "[#2868/TB5] the summaries and results test-author and build write name no stage" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_SR")"
+
 # ── DN1: design's check and its messages (#2866) ───────────────────────────
 # Design's writing prompt as a first try and a later one, with every part it can
 # be given: an issue, requirements, terms, limits, the code from before, records.
@@ -93,6 +117,8 @@ assert_eq "[#2866/DN3] (control) the claims removed are found" "are written afte
     "$(_order_claims "would fail: after the build it is put back. the tests are written after the design, before any code exists")"
 assert_eq "[#2866/DN3] design's texts make no claim about when other work happens" "|||" \
     "$(_order_claims "$_DW1")|$(_order_claims "$_DW2")|$(_order_claims "$_DJ$_DO")|$(_order_claims "$_DM")"
+assert_eq "[#2868/TB4] test-author's and build's texts make no claim about when other work happens" "|||" \
+    "$(_order_claims "$_BW")|$(_order_claims "$_TW")|$(_order_claims "$_BTM")|$(_order_claims "$_SR")"
 assert_eq "[#2866/DN1] design's check's judging prompt names no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DJ")"
 assert_eq "[#2866/DN1] the messages design's checks send back name no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DM")"
 

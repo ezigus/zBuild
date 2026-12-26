@@ -87,7 +87,7 @@ P="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt")"
 
 # ── TB1 ──────────────────────────────────────────────────────────────────────
 print_test_section "TB1: one file rule, the step trace's"
-assert_contains "[TB1] build may change only files a design step's areas hold" "$P" "You change only files a design step's areas hold"
+assert_contains "[TB1] build may change only files a design step's areas hold" "$P" "You change only files a step's areas hold"
 _absent "[TB1] ...and is never told it may change any file outside the test folders" "$P" "You may change any file outside the test folders"
 assert_contains "[TB1] ...and none in the test folders" "$P" "and none in the test folders (tests/*"
 
@@ -150,7 +150,7 @@ assert_contains "[TB5] ...named as the one that still fails" "$(_stillred)" "tes
 # The step judge ran on the try that was not refused.
 print_test_section "TB4: the step judge"
 J="$(tr -s "[:space:]" " " < "$TEST_TEMP_DIR/jp" 2>/dev/null)"
-assert_contains "[TB4] setup: the step judge ran" "$J" "for each design step below"
+assert_contains "[TB4] setup: the step judge ran" "$J" "for each step of the plan below"
 _absent "[TB4] the judge is not asked whether the step is wrong" "$J" "or is the step wrong"
 assert_contains "[TB4] ...not needed means only that the code already does the step" "$J" "Not needed means only that the code already does what the step says: a reason that the step is wrong does not hold"
 

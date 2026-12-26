@@ -82,7 +82,7 @@ assert_file_exists "IT1: build-prompt.txt artifact persisted" "$PROMPT_ARTIFACT"
 
 prompt="$(cat "$PROMPT_ARTIFACT" 2>/dev/null || echo '')"
 
-if grep -qF "## DESIGN DECISIONS" <<< "$prompt"; then
+if grep -qF "## THE PLAN'S DECISIONS" <<< "$prompt"; then
     assert_pass "IT2: persisted build prompt carries ## DESIGN DECISIONS"
 else
     assert_fail "IT2: build-prompt.txt must contain ## DESIGN DECISIONS" "not found"
@@ -94,7 +94,7 @@ else
 fi
 
 # Ordering: DESIGN DECISIONS must appear BEFORE ACCEPTANCE TESTS.
-dd_line="$(printf '%s\n' "$prompt" | grep -n "## DESIGN DECISIONS" | sed -n 1p | cut -d: -f1)"
+dd_line="$(printf '%s\n' "$prompt" | grep -n "## THE PLAN'S DECISIONS" | sed -n 1p | cut -d: -f1)"
 at_line="$(printf '%s\n' "$prompt" | grep -n "## ACCEPTANCE TESTS" | sed -n 1p | cut -d: -f1)"
 if [[ -n "$dd_line" && -n "$at_line" && "$dd_line" -lt "$at_line" ]]; then
     assert_pass "IT4: DESIGN DECISIONS ordered before ACCEPTANCE TESTS ($dd_line < $at_line)"
@@ -111,7 +111,7 @@ fi
 if [[ -n "$dd_line" && -n "$at_line" && "$dd_line" -lt "$at_line" ]]; then
     dd_section="$(printf '%s\n' "$prompt" | sed -n "$((dd_line + 1)),$((at_line - 1))p")"
 else
-    dd_section="$(printf '%s\n' "$prompt" | awk '/## DESIGN DECISIONS/{f=1;next} f{print}')"
+    dd_section="$(printf '%s\n' "$prompt" | awk '/## THE PLAN.S DECISIONS/{f=1;next} f{print}')"
 fi
 if grep -qF '```' <<< "$dd_section"; then
     assert_fail "IT5: decisions section must not contain a fenced block" "fence leaked: $dd_section"
