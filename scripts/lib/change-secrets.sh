@@ -78,7 +78,6 @@ _ss_line_pragma_allowlisted() {
 # _SS_GLOBS, its test folders) and not allowlisted; asked once a file, never once a line.
 _ss_mine() {
     _ss_path_allowlisted "$1" && return 1
-    [[ "$_SS_HALF" == all ]] && return 0
     if _zb_test_globs_match "$1" ${_SS_GLOBS[@]+"${_SS_GLOBS[@]}"}; then [[ "$_SS_HALF" == tests ]]; else [[ "$_SS_HALF" == code ]]; fi
 }
 
@@ -205,11 +204,6 @@ zb_change_secrets() {
     _SS_FOUND=(); _SS_HALF="$half"; _SS_GLOBS=()
     # The list of test folders, read once a scan, never once a file.
     local globs; zb_test_path_globs_v globs "$repo_root"; read -ra _SS_GLOBS <<< "$globs"
-    # A change that edits the list of test folders cannot be split by it:
-    # each half scans it whole, so no file falls between them.
-    if [[ $'\n'"$diff_text" == *$'\ndiff --git a/.zbuild/test-paths.txt '* || " ${untracked[*]-} " == *" .zbuild/test-paths.txt "* ]]; then
-        _SS_HALF=all
-    fi
     _ss_scan_diff <<< "$diff_text"
     # A file not yet added is read whole, every line added, its name held as it
     # is. Each half scans what its stage commits: a file outside the test
