@@ -4,7 +4,7 @@ Not a finding:
 - a file the issue lists that the change did not need to touch: an issue lists files that might change;
 - a fix that covers every case of a finding or bug, rather than one: breadth alone is not scope growth; judge it by the issue's scope as any other edit;
 - a test for something the issue asks for, and a helper or fixture that test reads;
-- a statement the spec itself marks as not yet done (a proposed ADR, a part it says a later change makes).
+- a statement the spec itself marks as not yet built (a proposed ADR, a part it says a later change builds).
 
 The rule this lens judges by: @TRACE_RULE@ A file the change edits because a test needs it is not in scope for that reason: when no requirement asks for the edit, it is a finding, and so is the test that needs it.
 

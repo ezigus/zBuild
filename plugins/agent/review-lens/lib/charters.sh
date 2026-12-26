@@ -57,9 +57,8 @@ _rl_build_lens_prompt() {
     zb_record_form_v rf
     cat <<PROMPT
 ## What you own
-A report for "${lens}", as this lens judges: each problem in the change you can
-say what makes happen, and quote the code that shows it — each a record of
-yours.
+A report, as this lens judges: each problem in the change you can say what
+makes happen, and quote the code that shows it — each a record of yours.
 
 ${job}
 
@@ -111,7 +110,7 @@ quote: <file> | <the exact line that shows it, copied from the file as it is now
   not there is asked about again. Copy it exactly, on one line; nothing in your
   answer is escaped.
 - ACCEPTED IF says what must be true for the part to be accepted, in the issue's
-  words — never how to make it: no file, function, command or code. Not this:
+  words — never how to build it: no file, function, command or code. Not this:
   ACCEPTED IF: runner.sh calls plugin_hook_call on the claim-coordinator folder
   but this:
   ACCEPTED IF: the engine itself calls the claim coordinator's hooks through the plugin registry

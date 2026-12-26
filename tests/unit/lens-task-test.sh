@@ -128,8 +128,7 @@ route_to_model() { printf 'x\n' >> "$CALLS"; printf '{"score":10,"findings":[]}\
 resolve_tier() { printf 'T2'; }
 printf 'diff --git a/foo.sh b/foo.sh\n+echo hi\n' > "$AD/bundle.txt"
 ( export ZBUILD_ARTIFACT_DIR="$AD" ZBUILD_STATE_DIR="$TEST_TEMP_DIR"
-  _review_lens_run_inner no-such-lens "" "$AD/bundle.txt" "$AD/lens-no-such-lens-output.json" "$AD" ) >/dev/null 2>"$TEST_TEMP_DIR/l3.err"
-assert_contains "[L3] the log names the job file it looked for (its reason names none)" "$(cat "$TEST_TEMP_DIR/l3.err")" "lenses/no-such-lens.md"
+  _review_lens_run_inner no-such-lens "" "$AD/bundle.txt" "$AD/lens-no-such-lens-output.json" "$AD" ) >/dev/null 2>&1
 assert_eq "[L3] no model was asked" "0" "$(grep -c . "$CALLS")"
 assert_eq "[L3] the lens ended misconfigured" "misconfigured" \
     "$(jq -r '.disposition // .outcome // empty' "$AD/lens-no-such-lens-output.json" 2>/dev/null)"

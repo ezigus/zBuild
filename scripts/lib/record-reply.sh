@@ -414,7 +414,7 @@ zb_rec_reply_take() {
         _reply="$("$_ask" "$_p")" || { _ZB_REC_TAKE_ASK_RC=$?; _zb_rec_take_fail "the model call failed (rc $_ZB_REC_TAKE_ASK_RC): the router's disposition, not the reply's form"; return 4; }
         # A signal that landed during the call ends the take: its stage is
         # stopping, so the model is asked no more and nothing is written (#2679).
-        [[ "${_ZB_SIGNAL_FIRED:-0}" == 1 ]] && { _ZB_REC_TAKE_ASK_RC=130; _zb_rec_take_fail "a signal stopped the model call"; return 4; }
+        [[ "${_ZB_SIGNAL_FIRED:-0}" == 1 ]] && { _ZB_REC_TAKE_ASK_RC=130; _zb_rec_take_fail "a signal stopped this stage during the model call"; return 4; }
         _ZB_REC_TAKE_REPLY="$_reply"; _soft=""; _left=""; _txt="$_reply"; _pass=0
         # A problem on a line costs only the record it is on (#2798): its lines
         # are blanked and the rest read again, so all that is owed is judged on
@@ -432,7 +432,7 @@ zb_rec_reply_take() {
             if [[ -n "$_hold" ]] && { (( _n == 0 )) || [[ $_try -eq 2 && "$_ops" != "[]" ]]; }; then
                 _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_STALE="" _ZB_REC_HOLD_LEFT=""
                 _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""
-                ZB_REC_DUE="$_ZB_REC_REPLY_DUE" "$_hold" "$_ops" || { _zb_rec_take_fail "the reply could not be held to its rules: ${_ZB_REC_HOLD_WHY:-it cannot read its own records}"; return 3; }
+                ZB_REC_DUE="$_ZB_REC_REPLY_DUE" "$_hold" "$_ops" || { _zb_rec_take_fail "this stage could not hold the reply to its rules: ${_ZB_REC_HOLD_WHY:-it cannot read its own records}"; return 3; }
                 _ops="$_ZB_REC_HOLD_OPS"; _zb_rec_lines_union _probs "$_ZB_REC_HOLD_HARD"; _held=1
                 _soft+="${_soft:+${_ZB_REC_HOLD_SOFT:+$'\n'}}$_ZB_REC_HOLD_SOFT"
                 [[ -n "$_probs" ]] && _n=1

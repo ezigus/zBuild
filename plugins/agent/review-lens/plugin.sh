@@ -97,6 +97,7 @@ review_lens_run() {
     # Its files are its stage's (ADR-054 §1); config.lens picks only its charter.
     local stage="${1:-${ZBUILD_CURRENT_STAGE:-review-lens}}" lens; lens="$(_review_lens_id)"
     if [[ -z "$lens" ]]; then
+        error "review-lens: stage $stage sets no config.lens in its stage file, so it has no job"
         _review_lens_write_result "$artifact_dir/$stage-output.json" misconfigured "nothing was reviewed: no job is set in its config"
         return 0
     fi
@@ -148,6 +149,7 @@ _review_lens_run_inner() {
     # #2548 (ADR-069): a lens with no job of its own reviews nothing.
     local _rl_job=""
     if ! _rl_lens_job_v _rl_job "$lens"; then
+        error "review-lens: no job text for the lens \"$lens\" (lenses/$lens.md)"
         _review_lens_write_result "$out" misconfigured "no job text was found, so nothing was reviewed"
         stage_summary_write "$summary" "$by" "skip" \
             "no job text was found, so nothing was reviewed" \
