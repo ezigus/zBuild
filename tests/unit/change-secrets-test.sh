@@ -14,6 +14,9 @@
 # CS6 [change] a name git quotes, and an added line that looks like a header
 # CS7 [change] the base is where the branch left the trunk (the remote's
 #              first), never the trunk's tip
+# CS10 [change] a resumed run keeps the untracked list from its first start
+# CS11 [change] history with two merge-bases is still scanned
+# CS12 [change] a file not yet added that cannot be read makes the scan broken
 # CS9 [change] a change that edits the list of test folders is scanned whole
 #              by each half: no file falls between them
 # CS8 [change] a byte that is not text, before a secret on its line, hides nothing
@@ -180,6 +183,45 @@ R9="$(setup_git_temp_repo cs9)"
 )
 assert_eq "[#2875/CS9] a change that edits the list of test folders is scanned whole by each half" \
     "tests: config/creds.sh:1:credential_assignment,|code: config/creds.sh:1:credential_assignment," "$(_halves "$R9")"
+
+# ── CS10 ─────────────────────────────────────────────────────────────────────
+# A resumed run is the same run: the files it left are its own, not strays.
+R10="$(setup_git_temp_repo cs10)"
+(
+    cd "$R10" || exit 1
+    export ZBUILD_RUN_ID="cs10-run"
+    ZBUILD_ALLOW_DIRTY=1 zbuild_run_branch_setup "$TEST_TEMP_DIR/cs10-state" 10 "" "" >/dev/null 2>&1 || exit 1
+    mkdir -p tests; printf '%s\n' "$CRED" > tests/own-test.sh   # written, then the run was stopped
+    ZBUILD_ALLOW_DIRTY=1 zbuild_run_branch_setup "$TEST_TEMP_DIR/cs10-state" 10 "" "" >/dev/null 2>&1 || exit 1
+    printf 'tests: %s' "$(_half "$R10" tests)" > "$TEST_TEMP_DIR/cs10-out"
+)
+assert_eq "[#2875/CS10] a resumed run keeps the list from its first start: the files it left are scanned" \
+    "tests: tests/own-test.sh:1:credential_assignment," "$(cat "$TEST_TEMP_DIR/cs10-out" 2>/dev/null)"
+
+# ── CS11 ─────────────────────────────────────────────────────────────────────
+# The trunk and the branch each merged the other: two merge-bases.
+R11="$(setup_git_temp_repo cs11)"
+(
+    cd "$R11" || exit 1
+    "$GIT" checkout -q -b feature; printf 'f1\n' > f1.txt; "$GIT" add -A; "$GIT" commit -q -m f1
+    "$GIT" checkout -q main; printf 'm1\n' > m1.txt; "$GIT" add -A; "$GIT" commit -q -m m1
+    "$GIT" checkout -q feature; "$GIT" merge -q --no-edit main >/dev/null 2>&1
+    "$GIT" checkout -q main; "$GIT" merge -q --no-edit feature~1 >/dev/null 2>&1
+    printf 'm2\n' > m2.txt; "$GIT" add -A; "$GIT" commit -q -m m2
+    "$GIT" checkout -q feature; printf 'f2\n' > f2.txt; "$GIT" add -A; "$GIT" commit -q -m f2
+    "$GIT" merge -q --no-edit main >/dev/null 2>&1
+    "$GIT" checkout -q main; "$GIT" merge -q --no-edit feature~1 >/dev/null 2>&1
+    "$GIT" checkout -q feature
+    mkdir -p src; printf '%s\n' "$CRED" > src/leak.sh; "$GIT" add -A; "$GIT" commit -q -m leak
+)
+assert_eq "[#2875/CS11] [setup] two merge-bases" "2" "$("$GIT" -C "$R11" merge-base --all main feature | wc -l | tr -d ' ')"
+assert_eq "[#2875/CS11] history with two merge-bases is still scanned" "code: src/leak.sh:1:credential_assignment," "code: $(_half "$R11" code)"
+
+# ── CS12 ─────────────────────────────────────────────────────────────────────
+R12="$(setup_git_temp_repo cs12)"
+( cd "$R12" || exit 1; "$GIT" checkout -q -b feature; mkdir -p src; printf '%s\n' "$CRED" > src/locked.sh; chmod 000 src/locked.sh )
+assert_contains "[#2875/CS12] a file not yet added that cannot be read: the scan is broken, not clean" "$(_half "$R12" code)" "[broken]"
+chmod 644 "$R12/src/locked.sh" 2>/dev/null
 
 cleanup_test_env
 print_test_results
