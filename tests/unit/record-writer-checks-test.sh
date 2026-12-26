@@ -71,7 +71,7 @@ assert_eq "[W2] ...the check's change is kept" "|field" "$_probs|$(jq -r '.[1].o
 
 print_test_section "W3: a finding made closed is the check's"
 _rd "$WR" $'BUDONE: closed — nothing left\nkind: finding'
-assert_contains "[W3] a writing call's new finding in a closed state is a problem" "$_probs" "line 1: a new finding closed is your stage's check's"
+assert_contains "[W3] a writing call's new finding in a closed state is a problem" "$_probs" "line 1: a new finding is closed only by your check"
 _rd "$CK" $'BUDONE: closed — nothing left\nkind: finding'
 assert_eq "[W3] ...the check's is made" "|new" "$_probs|$(jq -r '.[0].op' <<< "$_ops")"
 
@@ -97,7 +97,7 @@ _m6="$(zb_rec_message engine build "$_c1 $_f1" "" "$BU")"
 zb_rec_apply "$BU" build "$_ops" > /dev/null 2>&1; _rc6=$?
 assert_eq "[W6] ...kept in its own file, the finding still open" "0|wrong|open" \
     "$_rc6|$(jq -r --arg i "$_f1" '[.answers[] | select(.id == $i)][-1].state' "$BU")|$(jq -r --arg i "$_f1" '.records[] | select(.id == $i) | .state' "$BU")"
-_g1=""; zb_rec_new_v _g1 "$BU" build finding BUSCRP "a file outside every step" '{"type":"own-check","check":"build-check","about": "DSSTEP-1", "fix": "change"}'
+_g1=""; zb_rec_new_v _g1 "$BU" build finding BUSCRP "a file outside every step" '{"type":"own-check","check":"change-check","about": "DSSTEP-1", "fix": "change"}'
 _m6b="$(zb_rec_message engine build "$_c1 $_f1 $_g1" "" "$BU")"
 o6="" p6=""; zb_rec_reply_ops_v o6 p6 "$BU" "$_m6b" "$WR" "$_g1: wrong — it belongs to a step"
 assert_eq "[W6] ...a finding of its script check is answered too: no type marks it" "|answer" "$p6|$(jq -r '.[0].op' <<< "$o6")"

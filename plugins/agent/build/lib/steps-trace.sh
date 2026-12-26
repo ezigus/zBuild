@@ -28,7 +28,7 @@ _build_trace_read() {
     jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'
         (.records // []) as $r
         | [$r[] | select(rec_isfinding and rec_live and .fields.type == "handed") | (.fields.about | strings)] as $a
-        | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
+        | $r[] | select((.fields.check == "change-check" or .fields.check == "build-check") and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
         | "H\t" + (.text | split(" traces to no design step")[0] | gsub("[\t\n]"; " "))' "$1" 2>/dev/null
 }
 _build_trace_check() {

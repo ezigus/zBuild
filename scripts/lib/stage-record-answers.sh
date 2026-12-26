@@ -108,7 +108,7 @@ zb_stage_msg_v() {
     return 1
 }
 
-# zb_stage_findings_set <records> <stage> <code> <check> <fix> <findings> [keep] —
+# zb_stage_findings_set <records> <stage> <code> <check> <fix> <findings> [keep] [was] —
 # one write of a check's findings this try (#2678; the same for every stage):
 # <findings> one a line, "<about ids, space separated><US><text>". Each id a
 # line names is its own finding (audit A2, 2026-12-11): one no record of that
@@ -117,20 +117,21 @@ zb_stage_msg_v() {
 # line (a line naming no id is refused by the record library, rc 1); a closed one is
 # raised anew; each open one of that check not found again is closed — unless
 # [keep] (a try whose check did not run to the end: what it did not find, it did
-# not look for). Rc of the write; 0 with nothing to change.
+# not look for). [was] is the check's former name: what it raised under that
+# name, in records written before, is its own. Rc of the write; 0 with nothing to change.
 zb_stage_findings_set() {
-    local rec="$1" st="$2" code="$3" check="$4" fix="$5" items="${6:-}" keep="${7:-}" ops
+    local rec="$1" st="$2" code="$3" check="$4" fix="$5" items="${6:-}" keep="${7:-}" was="${8:-$4}" ops
     [[ -z "$items" && ! -s "$rec" ]] && return 0
     # Nothing to raise, and no finding of this check to close (the writer's
     # compact line names each as "check":"<check>"): no jq (ADR-065).
     if [[ -z "$items" ]]; then
         local _zfs=""; IFS= read -r -d '' _zfs < "$rec" || true
-        [[ "$_zfs" == *"\"check\":\"$check\""* ]] || return 0
+        [[ "$_zfs" == *"\"check\":\"$check\""* || "$_zfs" == *"\"check\":\"$was\""* ]] || return 0
     fi
     local -a cur=(--argjson cur 'null')
     [[ -s "$rec" ]] && cur=(--slurpfile cur "$rec")
-    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -nc "${cur[@]}" --arg items "$items" --arg check "$check" --arg code "$code" --arg fix "$fix" --arg keep "$keep" "$ZB_REC_JQ"'
-        ([($cur // [null])[0].records[]? | objects | select(rec_isfinding and .fields.check == $check)]) as $have
+    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -nc "${cur[@]}" --arg items "$items" --arg check "$check" --arg code "$code" --arg fix "$fix" --arg keep "$keep" --arg was "$was" "$ZB_REC_JQ"'
+        ([($cur // [null])[0].records[]? | objects | select(rec_isfinding and (.fields.check == $check or .fields.check == $was))]) as $have
         # What a check found is its quoted line: its words are what it saw
         # (audit A2: one same-claim key, f_same).
         | [$items | split("\n")[] | select(. != "") | split("\u001f") | (.[1:] | join(" ")) as $t

@@ -124,21 +124,22 @@ def fieldval($kn; $key; $val):
     elif $hdr != null and $hdr.n != null then
       ("\($hdr.code)-\($hdr.n)") as $id | .skip = false | .skipans = ($mine[$id] == null and $hdr.code[0:2] != $S.prefix)
       | if ($ctab[$id] | not) then bad("\($id) is not in this message")
-        elif $mine[$id] == null and $hdr.code[0:2] == $S.prefix then bad("\($id) is \($S.by)'"'"'s own record and its file no longer holds it: leave it out")
+        elif $mine[$id] == null and $hdr.code[0:2] == $S.prefix then bad("\($id) is your own record and your file no longer holds it: leave it out")
         elif .ans[$id] then bad(if $mine[$id] != null then "\($id) is moved once a reply" else "\($id) is answered once a reply" end)
         elif ($hdr.text | hastext | not) then bad(if $mine[$id] != null then "a move needs its text" else "an answer needs its text" end)
         elif $mine[$id] != null then $mine[$id] as $r | $rules[$r.kind] as $K
           # An answer word on its own record (ADR-077 §5): holds is what its check states
-          # (rec_held); a finding its check raised is answered by its writing call
-          # and the check decides; one it raised itself (rec_handed), only closed.
-          | ($r | rec_handed($S.by)) as $bymodel
+          # (rec_held); any finding of its own its writing call answers or closes
+          # (one rule, #2863). One it raised itself has no check to read an
+          # answer: fixed or wrong closes it, the answer its reason.
           | if (($K.answers // []) | index($hdr.state)) != null and ($K.states | index($hdr.state)) == null then
-              (if (isfinding($K) | not) and ($S.closes != true)
-                 then bad("holds is a check'"'"'s status: only your stage'"'"'s check states it, once it judges \($id)") | .ans[$id] = true
-               elif isfinding($K) and $bymodel
-                 then bad("\($id) is your own finding: close it once you no longer find it (\($id): closed — <why>), or leave it open; never answer it") | .ans[$id] = true
+              (if isfinding($K) and ($r | rec_handed($S.by))
+                 then .ops += [{op: "move", id: $id, at: $r.state, to: rec_closeto, note: {text: "\($hdr.state) — \($hdr.text)"}, line: $k}]
+                   | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
+               elif (isfinding($K) | not) and ($S.closes != true)
+                 then bad("holds is a check'"'"'s status: only your check states it, once it judges \($id)") | .ans[$id] = true
                elif isfinding($K) and $S.closes == true
-                 then bad("\($id) is a finding of your stage: your check closes it or keeps it, never answers it") | .ans[$id] = true
+                 then bad("\($id) is a finding of yours: your check closes it or keeps it, never answers it") | .ans[$id] = true
                else .ops += [{op: "answer", id: $id, kind: $r.kind, state: $hdr.state, seen: $r.state, of: $m.of[$id], after: $m.after[$id], text: $hdr.text, note: {}, line: $k}]
                  | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end)
             # Said again in the state it is in: new words are a change (no notes, F3).
@@ -146,9 +147,6 @@ def fieldval($kn; $key; $val):
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
             elif ([$K.moves[] | select(.to == $hdr.state and (.from | index($r.state)) != null)] | length) == 0
               then bad("no move for \($id) from \($r.state) to \($hdr.state); \(movesfrom($K; $r.state))") | .ans[$id] = true
-            # #2677 step 8: only the stage'"'"'s validator closes a finding its check raised.
-            elif isfinding($K) and ($K.closed | index($hdr.state)) != null and ($S.closes != true) and ($bymodel | not)
-              then bad("\($id) is a finding: only your stage'"'"'s validator closes it, once it sees the problem gone") | .ans[$id] = true
             else .ops += [{op: "move", id: $id, at: $r.state, to: $hdr.state, note: {text: $hdr.text}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end
         else $m.kinds[$id] as $kn | $rules[$kn] as $K
@@ -180,7 +178,7 @@ def fieldval($kn; $key; $val):
           # Under a not-mine, fix: names the run kinds that must change (it re-points
           # the finding); an answer to its own check'"'"'s finding goes to that check alone.
           elif $op.op == "answer" and $fkey == "fix" and $mine[$op.id] != null then
-            .probs += ["line \($k): \($op.id) is your own check'"'"'s finding: your answer goes to your check alone, with no fix: line"] | .last = null
+            .probs += ["line \($k): \($op.id) is a finding of yours: An answer to a finding of yours has no fix: line"] | .last = null
           elif $op.op == "answer" and $fkey == "fix" then
             ($fc.val | ws) as $fx
             | if $fx == "" or any($fx | splits(" +"); . as $w | fixkinds | index($w) | not) then .probs += ["line \($k): each word of an answer'"'"'s fix is one of the run'"'"'s kinds: \(fixkinds | sort | join(", "))"] | .last = null
@@ -226,13 +224,13 @@ def fieldval($kn; $key; $val):
     | if $o.op != "new" then . else
       ($o.kindline.kind // $S.creates[0]) as $kn | ($o.kindline.line // $o.line) as $kl
       # The kind line'"'"'s own words are never echoed: a model wrote them.
-      | if ($S.creates | index($kn)) == null then .probs += ["line \($kl): \($S.by) creates \($S.creates | words), and this is no kind it creates"]
+      | if ($S.creates | index($kn)) == null then .probs += ["line \($kl): you make \($S.creates | words), and this is no kind you make"]
         # A state its first state moves to is made, then moved (#2678).
         elif $o.state != $rules[$kn].initial and ([$rules[$kn].moves[] | select(.to == $o.state and (.from | index($rules[$kn].initial)) != null)] | length) == 0
           then .probs += ["line \($o.line): a new \($kn) starts \($rules[$kn].initial), not \($o.state)"]
         # A finding made closed was never open for its check to judge.
         elif isfinding($rules[$kn]) and ($rules[$kn].closed | index($o.state)) != null and ($S.closes != true)
-          then .probs += ["line \($o.line): a new \($kn) closed is your stage'"'"'s check'"'"'s: raise it \($rules[$kn].initial)"]
+          then .probs += ["line \($o.line): a new \($kn) is closed only by your check: raise it \($rules[$kn].initial)"]
         else reduce $o.rawf[] as $f (.ops[$i].fields = {};
             fieldval($kn; $f.key; $f.val) as $fv
             | if $fv.p != null then .probs += ["line \($f.line): \($fv.p)"]

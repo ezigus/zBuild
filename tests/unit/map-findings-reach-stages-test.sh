@@ -97,7 +97,7 @@ DESIGN="$(_pw design)"
 print_test_section "M1/M2: build is shown every lens's findings it takes"
 assert_contains "[M1] build is shown the correctness lens's code finding" "$BUILD" "CORR-CODE resume starts one round early"
 # #2679: by its id, under the correctness lens's prefix (LC).
-assert_contains "[M1] …named by its id" "$BUILD" "- LCF000-1 (opened by lens-correctness): CORR-CODE"
+assert_contains "[M1] …named by its id" "$BUILD" "- LCF000-1: CORR-CODE"
 assert_not_contains "[M2] build is not shown the correctness lens's design finding (#2569)" "$BUILD" "CORR-DESIGN"
 
 # ── M3 ───────────────────────────────────────────────────────────────────────
@@ -113,7 +113,7 @@ assert_no_summary "[M4] …nor the security lens's" "$BUILD" "lens-security"
 # ── M5 ───────────────────────────────────────────────────────────────────────
 print_test_section "M5: the first member too"
 assert_contains "[M5] build is shown the security lens's code finding as a finding" "$BUILD" \
-    "- LYF000-1 (opened by lens-security): SEC-CODE the issue is read unchecked"
+    "- LYF000-1: SEC-CODE the issue is read unchecked"
 
 # ── M6 ───────────────────────────────────────────────────────────────────────
 print_test_section "M6: the summary count"

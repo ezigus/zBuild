@@ -16,7 +16,7 @@
 #   B2b [change] on a rerun the line still lists what earlier runs committed:
 #               it compares against the default branch, not where this run began
 #   B3 [change] a stage whose latest attempt ended in error shows its last good
-#               output, from the attempt that wrote it
+#               output's summary, from the attempt that wrote it (no path, #2863)
 #   B3b [change] an attempt counts as good only if every output its stage marks
 #               required: true is there and not empty
 #   B4 [change] the rules say each thing once, and hold no rule about a kind of
@@ -81,8 +81,8 @@ jq -n '{output: 1,outcome:"pass",reason:"ok"}' > "$_S/artifacts/pw-output.json"
 printf '## pw — pass\n- did it\n' > "$_S/artifacts/pw-summary.md"
 printf '{"stage_statuses":{"pw":"complete"},"stage_verdicts":{"pw":"pass"}}\n' > "$_S/pipeline-state.json"
 _pw="$(_prev)"
-assert_contains "[B1] says where outputs are and to use what the job needs" "$(tr '\n' ' ' <<< "$_pw")" \
-    "The latest output of every stage that has run, with where to find it. Use what your job needs."
+assert_contains "[B1] says what was done before, by kind, and to use what the job needs" "$(tr '\n' ' ' <<< "$_pw")" \
+    "What has been done before you, by kind. Use what your job needs."
 if grep -qF "Read the files you need" <<< "$_pw"; then
     assert_fail "[B1] no instruction to read the files" "found"
 else
@@ -127,7 +127,6 @@ printf '## pw — error\n- no output\n' > "$_S/artifacts/pw-summary.md"
 cp "$_S/artifacts/pw-summary.md" "$_bad/pw-summary.md"
 printf '{"stage_statuses":{"pw":"failed"},"stage_verdicts":{"pw":"error"}}\n' > "$_S/pipeline-state.json"
 _pw3="$(_prev)"
-assert_contains "[B3] the last good output's path is given" "$_pw3" "$_good/pw-output.json"
 assert_contains "[B3] the last good output's summary is shown" "$_pw3" "the good work items"
 assert_contains "[B3] the latest attempt's failure is still shown" "$_pw3" "(verdict: error)"
 
@@ -140,12 +139,9 @@ printf '## pw — fail\n- wrote no doc\n' > "$_nodoc/pw-summary.md"
 _bad4="$_S/artifacts/attempts/pw/iter-0-attempt-4"; mkdir -p "$_bad4"
 cp "$_bad/pw-output.json" "$_bad4/pw-output.json"
 _pw3b="$(_prev)"
-assert_contains "[B3b] the attempt that wrote its required output is named" "$_pw3b" "$_good/pw-output.json"
-if grep -qF "$_nodoc" <<< "$_pw3b"; then
-    assert_fail "[B3b] the attempt missing its required output is not named" "$(grep -F "$_nodoc" <<< "$_pw3b")"
-else
-    assert_pass "[B3b] the attempt missing its required output is not named"
-fi
+assert_contains "[B3b] the attempt that wrote its required output is the one shown" "$_pw3b" "the good work items"
+_no3b() { if grep -qF -- "$2" <<< "$_pw3b"; then assert_fail "$1" "it has: $2"; else assert_pass "$1"; fi; }
+_no3b "[B3b] the attempt missing its required output is not shown" "wrote no doc"
 
 print_test_section "B4: each rule once, and only rules every stage shares"
 _rules="$(_stage_block_rules pw "$_S" "$_P/agent/pw/manifest.yaml" 2>/dev/null | tr '\n' ' ' | tr -s ' ')"

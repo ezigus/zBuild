@@ -86,7 +86,7 @@ zb_rec_new_v _f5 "$TE" test finding TEEEEE "fixed long ago" '{"about": "DSSTEP-1
 zb_rec_new_v _f6 "$TE" test finding TEFFFF "a-test asserts the wrong value" "$(jq -cn --arg t "$_t" '{about: $t, fix: "test"}')"
 _targets() {   # <id> — the targets drawn with the finding's line
     local _o=""; zb_rec_render_lines_v _o "finding test change" "$MK" "$TA" "$BU" "$TE" || { echo "rc $?"; return; }
-    awk -F'\037' -v id="- $1 " 'index($3, id) == 1 { print $2 }' <<< "$_o"
+    awk -F'\037' -v id="- $1:" 'index($3, id) == 1 { print $2 }' <<< "$_o"
 }
 assert_eq "[FR2] the record it is about, of the kind it names: its creator" "test-author|build" "$(_targets "$_f1")|$(_targets "$_f1b")"
 assert_eq "[FR2] a kind with none named: every creator of the kind" "test-author" "$(_targets "$_f2")"
@@ -102,7 +102,7 @@ assert_eq "[FR2] a closed finding is not drawn" "" "$(_targets "$_f5")"
 # record's creator only; one naming none goes to both.
 MK2=""; zb_records_makers_v MK2 "$PLG" intake test-author build test design
 _tg2() { local _o=""; zb_rec_render_lines_v _o "finding test change" "$MK2" "$TA" "$BU" "$TE" || { echo "rc $?"; return; }
-    awk -F'\037' -v id="- $1 " 'index($3, id) == 1 { print $2 }' <<< "$_o"; }
+    awk -F'\037' -v id="- $1:" 'index($3, id) == 1 { print $2 }' <<< "$_o"; }
 assert_eq "[FR2] a named record of a kind two stages create: its creator only, by its prefix" "test-author" "$(_tg2 "$_f6")"
 assert_eq "[FR2] none named: every creator of the kind" "test-author design" "$(_tg2 "$_f2")"
 

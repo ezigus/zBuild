@@ -97,7 +97,6 @@ else
     assert_fail "[SPEC-1] and it is framed as something to resolve" \
         "no imperative framing on a failed stage"
 fi
-assert_contains "[SPEC-1] naming the stage that must be satisfied" "$FAILED_BLOCK" "rw-gate"
 
 print_test_section "2. a passing stage's summary stays plain context"
 

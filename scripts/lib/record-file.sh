@@ -137,11 +137,11 @@ def noteerr($n; $what): if ($n | type) != "object" then "\($what) must be an obj
 # missing required field, a field its type does not list: {id, msg}, or null.
 def declerr($d):
   first(.records[] as $r
-    | (if $r.id[0:2] != $d.prefix then "\($r.id): \($by)'"'"'s ids start with \($d.prefix)"
-       elif ($d.creates | index($r.kind)) == null then "\($by) does not create \($r.kind) records: its manifest creates \($d.creates | join(", "))"
+    | (if $r.id[0:2] != $d.prefix then "\($r.id): ids here start with \($d.prefix)"
+       elif ($d.creates | index($r.kind)) == null then "\($r.id): \($r.kind) is no kind this file holds; it holds \($d.creates | join(", "))"
        else ($d.types[$r.kind] // {}) as $T | ($r.fields.type // null) as $t
          | if $t == null then null
-           elif $T[$t] == null then "\($r.id): \($by) declares no \($r.kind) type \($t)"
+           elif $T[$t] == null then "\($r.id): \($t) is no \($r.kind) type this file holds"
            else ($r.fields | keys - ["type"]) as $have
              | [$T[$t].req[] | . as $f | select(($have | index($f)) == null)] as $miss
              | [$have[] | . as $f | select((($T[$t].req + $T[$t].opt + (kind($r.kind).every_type // [])) | index($f)) == null)] as $extra
@@ -210,15 +210,16 @@ def field($id; $f; $v):
 # with its stage, so no answer reads as a record ({"id":…,"kind":…}), and names
 # the record it answered ($of, birth above) besides its id. A stage answers its
 # own record too (audit A2): the status its check states, or its answer to a
-# finding its check raised; never one it raised itself (rec_handed),
-# which it closes (ADR-077 §5), nor one of its prefix its file no longer holds.
+# finding its check raised; never one it raised itself (rec_handed): no check
+# reads that answer, so the reader makes it a close (ADR-077 §5); nor one of
+# its prefix its file no longer holds.
 def answer($id; $k; $w; $seen; $of; $af; $text; $note):
   kind($k) as $K | at($id) as $i
   | if idok($id) | not then {error: "\($id | tojson) is not an id"}
     elif $i != null and (kind(.records[$i].kind).fields.about.holds // null) == "id" and (.records[$i] | rec_handed($by))
-      then {error: "\($id) is \($by)'"'"'s own finding: \($by) closes it, never answers it"}
+      then {error: "\($id) is a finding this file raised itself, with no check to read an answer: it is closed, never answered"}
     elif $i == null and $id[0:2] == fprefix
-      then {error: "\($id) is \($by)'"'"'s own record and its file no longer holds it"}
+      then {error: "\($id) is a record of this file, and the file no longer holds it"}
     elif $K == null then {error: "no kind \($k)"}
     elif ($seen // "") == "" then {error: "an answer names the state it saw"}
     elif ($K.states | index($seen)) == null then {error: "a \($k) has no state \($seen)"}

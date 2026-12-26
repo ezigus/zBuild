@@ -75,7 +75,7 @@ zb_records_makers_v() { _zb_records_map_v "$1" creates 1 "${@:2}"; }
 # is described from there, without types: a stage is shown its own types of it
 # (zb_records_own_types_v). Empty when no stage creates records. In bash.
 zb_records_kinds_text_v() {
-    local -n _zrk="$1"; local _proot="$2" _st _m _id _k _f _cr _out="" _eng=""; shift 2
+    local -n _zrk="$1"; local _proot="$2" _st _m _k _f _cr _out="" _eng=""; shift 2
     local -A _done=() _dv=() _zrk_rf=()
     local -a _zrk_fl=()
     _zrk=""

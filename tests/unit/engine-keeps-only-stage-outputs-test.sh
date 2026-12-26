@@ -117,7 +117,7 @@ B2="$TEST_TEMP_DIR/blocks2"; mkdir -p "$B2"
 ) >/dev/null 2>&1
 _p2="$(ZBUILD_STAGE_BLOCKS="$B2" stage_prompt_compose_parts "$(printf '## What you own\nDo your task.\n## What you judge against\nThe plan.\n## What you must not do\nNothing else.\n')" 2>/dev/null)"
 mv -f "$TEST_TEMP_DIR/build.yaml.real" "$ZBUILD_STAGES_ROOT/build.yaml"
-assert_contains "[K2] the prompt carries the findings (fixture live)" "$_p2" "- TERUNT-1 (opened by test):"
+assert_contains "[K2] the prompt carries the findings (fixture live)" "$_p2" "- TERUNT-1:"
 for _w in "ANSWER EVERY FINDING" "ANSWER test finding 1:" "Fill in one line for each" "satisfied —"; do
     if grep -qF -- "$_w" <<< "$_p2"; then
         assert_fail "[K2] the prompt does not ask for answer lines ('$_w')" "found in the prompt"

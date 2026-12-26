@@ -212,7 +212,7 @@ C=('LOOP_COMPLETE')
 _go "$A6c" > /dev/null
 W=('RQASKQ-1: closed — not needed: the writer closes it' 'LOOP_COMPLETE')
 _r="$(_go "$A6c" "$ISSUE2")"
-assert_contains "[IR6] the writing call cannot close a question: only the check does" "$(_prompt 2)" "only your stage's validator closes it"
+assert_eq "[IR6] the writing call may close its question (one rule, #2863)" "closed" "$(_rec '.records[] | select(.id == "RQASKQ-1") | .state' "$A6c")"
 
 print_test_results
 exit $((FAIL > 0))

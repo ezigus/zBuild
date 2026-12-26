@@ -98,6 +98,25 @@ _sp_last_good_attempt() {
     return 0
 }
 
+# _sp_last_good_put <attempt dir> <summary path> <result path> — the last good
+# output of a stage whose latest try produced none: its summary, or with none
+# its result's verdict and reason, read in bash (ADR-065: no process).
+_sp_last_good_put() {
+    local good="$1" summ="$2" res="$3" _gc="" _gv=unknown _gr=""
+    if [[ -n "$summ" && -s "$good/${summ##*/}" ]]; then
+        _sp_unheaded_v _gc "$(_sp_read "$good/${summ##*/}" "$_ZB_SP_SUMMARY_MAX_BYTES")"
+        _sp_put '\nSummary of its last good output, from an earlier attempt:\n%s\n' "$_gc"
+        return 0
+    fi
+    [[ -s "$good/${res##*/}" ]] || return 0
+    IFS= read -r -d '' _gc < "$good/${res##*/}" || true
+    [[ "$_gc" =~ \"(outcome|verdict)\":\ *\"([a-z_]+)\" ]] && _gv="${BASH_REMATCH[2]}"
+    declare -F zb_json_unescape_v > /dev/null || source "${BASH_SOURCE[0]%/*}/json-text.sh"
+    [[ "$_gc" =~ \"reason\":\ *\"${ZB_JSON_STR_RE}\" ]] && zb_json_unescape_v _gr "${BASH_REMATCH[1]}"
+    _gr="${_gr//[$'\x01'-$'\x1f']/ }"
+    _sp_put '\nIts last good output, from an earlier attempt (verdict: %s — %s)\n' "$_gv" "${_gr:0:$_ZB_SP_SUMMARY_MAX_BYTES}"
+}
+
 # ─── Previous work ───────────────────────────────────────────────────────────
 # _sp_manifest_roles <manifest> <state_dir> — one line per output that plays a
 # role: "S<TAB>path" (summary: true), "E<TAB>path" (errors: true), "P<TAB>path"
@@ -180,6 +199,12 @@ _sp_output_paths_v() {
 
 # _sp_read <file> <max> — the first <max> bytes of a file, without a fork.
 _sp_read() { local c; [[ -r "$1" ]] || return 0; c="$(<"$1")"; printf '%s' "${c:0:$2}"; }
+# _sp_unheaded_v <var> <summary text> — a summary without its opening "## …"
+# heading, which names the stage, loop or group that wrote it (ADR-067 §2).
+_sp_unheaded_v() { local -n _zsu="$1"; local c="$2"
+    [[ "$c" == "## "* ]] && { [[ "$c" == *$'\n'* ]] && { c="${c#*$'\n'}"; c="${c#$'\n'}"; } || c=""; }
+    _zsu="$c"
+}
 
 # _stage_block_previous_work <stage> <state_dir> <plugins_root> <index> <repo_root> [<manifest>]
 # <manifest> is the stage's own (its takes:); without it, it is looked up.
@@ -197,11 +222,10 @@ _stage_block_previous_work() {
     _sp_takes_v takes "$self_manifest"
 
     if [[ -n "$takes" ]]; then
-        printf 'The latest output of every stage that has run, as far as it is about what\n'
-        printf 'your job takes (%s), with where to find it. Use what your job needs.\n' "$(_sp_list_words "$takes")"
+        printf 'What has been done before you, by kind, as far as it is about what your\n'
+        printf 'job takes (%s). Use what your job needs.\n' "$(_sp_list_words "$takes")"
     else
-        printf 'The latest output of every stage that has run, with where to find it. Use\n'
-        printf 'what your job needs.\n'
+        printf 'What has been done before you, by kind. Use what your job needs.\n'
     fi
     if [[ -z "$takes" || "$takes" == *" change "* ]]; then
         local changed; changed="$(_sp_work_changed_line "$repo_root")"
@@ -253,17 +277,26 @@ _stage_block_previous_work() {
 
     # #2677 (ADR-077): the records of the kinds this stage's manifest sees.
     # #2677 steps 5–6, R1: every stage is shown the run's kinds; a stage that
-    # keeps or sees records, then its records, grouped by the stage that made them.
+    # keeps or sees records, then its records, one section a kind (ADR-067 §2).
     local _pw_rec=""; _sp_records_v _pw_rec "$self_manifest" "$plugins_root" "$state_dir" order outs outpath "$stage"
     # The run's kinds are no stage's work: every call is shown those that are
     # the stage's own (ADR-067 §2).
-    local _pw_kt=""; zb_records_kinds_text_run_v _pw_kt || _pw_kt=""
-    _sp_kinds_own_v _pw_kt "$_pw_kt" "$self_manifest" "$_pw_rec"
-    [[ -n "$_pw_kt" ]] && printf '%s\n\n' "$_pw_kt"
-    # The stage's own work: a judging call is shown none of it (#2470).
-    [[ -n "$_pw_rec" && -n "${_ZB_SP_MARK_OWN:-}" ]] && printf '%s' "$_ZB_SP_OWN_BEGIN"
-    [[ -n "$_pw_rec" ]] && printf 'Records:\nAnswer each record shown in full by its id, with an answer word its group names (each word'"'"'s meaning is under its kind above), giving your evidence for any answer that disputes it.\n\n%s\n\n' "$_pw_rec"
-    [[ -n "$_pw_rec" && -n "${_ZB_SP_MARK_OWN:-}" ]] && printf '%s' "$_ZB_SP_OWN_END"
+    local _pw_kt="" _pw_kall=""; zb_records_kinds_text_run_v _pw_kall || _pw_kall=""
+    _sp_kinds_own_v _pw_kt "$_pw_kall" "$self_manifest" "$_pw_rec"
+    [[ -n "$_pw_kt" ]] && printf '%s\n' "$_pw_kt"
+    # Each earlier output is shown in the section of the kind its stage makes:
+    # a kind but finding first, else finding (ADR-067 §2); one that makes none,
+    # under other work.
+    local _pw_mk="" _pw_w; local -A _pw_kof=() _pw_part=(); local -a _pw_kord=()
+    zb_records_makers_run_v _pw_mk 2>/dev/null || _pw_mk=""
+    for _pw_w in $_pw_mk; do
+        [[ "$_pw_w" == [a-z]*:* ]] || continue
+        k="${_pw_w%%:*}"
+        v="${_pw_w#*:}"; for v in ${v//,/ }; do
+            [[ "$k" == finding && -n "${_pw_kof[$v]:-}" ]] && continue
+            [[ "${_pw_kof[$v]:-finding}" == finding ]] && _pw_kof[$v]="$k"
+        done
+    done
 
     # #2575 (ADR-067 §1): what the stage is asked now, against what its notes
     # and its last output were written for.
@@ -280,7 +313,7 @@ _stage_block_previous_work() {
     # there anyway); a stage with no section of its own, after the loop.
     local _pw_nv=0; _SP_NOTES_OLD=""; _SP_OUTPUT_OLD=""
 
-    local s manifest roles summ errp res req notes cutoff verdict own body any=0 raw content
+    local s manifest roles summ errp res req notes cutoff verdict own body any=0 raw content _pw_own="" _SP_PW=""
     local -a summs=() prims=()
     local listed t_topic t_id t_path
     local -A topic_of=()
@@ -347,25 +380,29 @@ _stage_block_previous_work() {
               && -n "$content" && "$content" =~ \"(outcome|verdict)\"[[:space:]]*:[[:space:]]*\"([^\"]*)\" ]]; then
             verdict="${BASH_REMATCH[2]}"
         fi
-        own=""; [[ "$s" == "$stage" ]] && own=" — your own"
+        own=""; [[ "$s" == "$stage" ]] && own=1
+        _SP_PW=""
         # #2470: the stage's own section, between marks the blocks writer takes
         # out for a judging call — a judge never sees its stage's earlier output.
-        [[ -n "$own" && -n "${_ZB_SP_MARK_OWN:-}" ]] && printf '%s' "$_ZB_SP_SECT_BEGIN"
-        printf '\n### %s (verdict: %s)%s\n' "$s" "${verdict:-unknown}" "$own"
+        [[ -n "$own" && -n "${_ZB_SP_MARK_OWN:-}" ]] && _sp_put '%s' "$_ZB_SP_SECT_BEGIN"
+        if [[ -n "$own" ]]; then
+            _sp_put '\n### Your last output (verdict: %s)\n' "${verdict:-unknown}"
+        else
+            _sp_put '\nAn earlier output (verdict: %s)\n' "${verdict:-unknown}"
+        fi
         [[ -n "$own" && -n "$_SP_OUTPUT_OLD" ]] \
-            && printf 'Your output below was written for an earlier version of %s — check it against the current one.\n' "$_SP_OUTPUT_OLD"
-        [[ -n "$listed" ]] && printf 'Outputs:\n%s' "$listed"
+            && _sp_put 'Your output below was written for an earlier version of %s — check it against the current one.\n' "$_SP_OUTPUT_OLD"
         # #2773 (ADR-067 §1): a stage run again after an unusable try is told
         # why, so it does not repeat the mistake; one jq, on this path only.
         if [[ -n "$own" && "$verdict" == unusable && -n "$content" ]]; then
             body="$(jq -r '.reason // empty' <<< "$content" 2>/dev/null)"
-            [[ -n "$body" ]] && printf '\nWhy your last try could not be used:\n%s\n' "${body:0:$_ZB_SP_ERRORS_MAX_BYTES}"
+            [[ -n "$body" ]] && _sp_put '\nWhy your last try could not be used:\n%s\n' "${body:0:$_ZB_SP_ERRORS_MAX_BYTES}"
         fi
         # #2480: every member's summary, each as a stage's is.
         local _sf
         for _sf in ${summs[@]+"${summs[@]}"}; do
             [[ -s "$_sf" ]] || continue
-            body="$(<"$_sf")"
+            body="$(<"$_sf")"; _sp_unheaded_v body "$body"
             local full=${#body}
             body="${body:0:$_ZB_SP_SUMMARY_MAX_BYTES}"
             # The sanitizer forks twice; run it only on text it would change.
@@ -373,52 +410,83 @@ _stage_block_previous_work() {
                     && declare -F _zbuild_sanitize_for_llm >/dev/null 2>&1; then
                 body="$(printf '%s' "$body" | _zbuild_sanitize_for_llm 2>/dev/null || printf '%s' "$body")"
             fi
-            printf '\nSummary:\n%s\n' "$body"
-            (( full > _ZB_SP_SUMMARY_MAX_BYTES )) \
-                && printf '[… cut at %sB — read %s for the rest]\n' "$_ZB_SP_SUMMARY_MAX_BYTES" "$_sf"
+            _sp_put '\nSummary:\n%s\n' "$body"
+            (( full > _ZB_SP_SUMMARY_MAX_BYTES )) && _sp_put '[… cut at %sB]\n' "$_ZB_SP_SUMMARY_MAX_BYTES"
         done
         case "$verdict" in
             fail|failed|error|broken|partial|mismatch)
                 if [[ -n "$errp" && -s "$errp" ]]; then
                     body="$(<"$errp")"
                     (( ${#body} > _ZB_SP_ERRORS_MAX_BYTES )) && body="${body: -$_ZB_SP_ERRORS_MAX_BYTES}"
-                    printf '\nErrors it hit (last %sB of %s):\n%s\n' "$_ZB_SP_ERRORS_MAX_BYTES" "$errp" "$body"
+                    _sp_put '\nErrors it hit (the last %sB):\n%s\n' "$_ZB_SP_ERRORS_MAX_BYTES" "$body"
                 fi ;;
         esac
         # An attempt that ended in error produced no output: show the last
-        # output this stage did produce, from the attempt that wrote it.
+        # output it did produce, from the attempt that wrote it — its summary,
+        # or with none its result's words.
         if [[ -n "$res" ]] && _sp_no_output "$content"; then
-            local good f
+            local good
             good="$(_sp_last_good_attempt "$state_dir" "$s" "${res##*/}" "$req")"
-            if [[ -n "$good" ]]; then
-                printf '\nIts last good output, from an earlier attempt:\n'
-                for f in "$good"/*; do
-                    [[ -f "$f" && "${f##*/}" != attempt.json ]] && printf -- '- %s\n' "$f"
-                done
-                if [[ -n "$summ" && -s "$good/${summ##*/}" ]]; then
-                    printf '\nSummary of that output:\n%s\n' "$(_sp_read "$good/${summ##*/}" "$_ZB_SP_SUMMARY_MAX_BYTES")"
-                fi
-            fi
+            [[ -n "$good" ]] && _sp_last_good_put "$good" "$summ" "$res"
         fi
         # #2458: the stage's own notes and cut-off list, between marks the
         # blocks writer takes out — kept for a building call, dropped for a
         # fresh one (a judging call, a stage with no tools).
-        [[ -n "$own" && -n "${_ZB_SP_MARK_OWN:-}" ]] && printf '%s' "$_ZB_SP_OWN_BEGIN"
+        [[ -n "$own" && -n "${_ZB_SP_MARK_OWN:-}" ]] && _sp_put '%s' "$_ZB_SP_OWN_BEGIN"
         if [[ -n "$own" && -n "$notes" ]]; then
             local _nv=""
             [[ -n "$_SP_NOTES_OLD" ]] && _nv=", written for an earlier version of $_SP_NOTES_OLD — check them against the current one"
-            printf '\nYour notes so far%s (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):\n%s\n' "$_nv" "$(_sp_read "$notes" "$_ZB_SP_NOTES_MAX_BYTES")"
+            _sp_put '\nYour notes so far%s (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):\n%s\n' "$_nv" "$(_sp_read "$notes" "$_ZB_SP_NOTES_MAX_BYTES")"
         fi
         if [[ -n "$own" && -n "$cutoff" ]]; then
-            printf '\nYour last call was cut off at its time limit before it finished. What it did, step by step, up to the cut-off:\n%s\n' \
+            _sp_put '\nYour last call was cut off at its time limit before it finished. What it did, step by step, up to the cut-off:\n%s\n' \
                 "$(_sp_read "$cutoff" "$_ZB_SP_NOTES_MAX_BYTES")"
         fi
-        [[ -n "$own" && -n "${_ZB_SP_MARK_OWN:-}" ]] && printf '%s' "$_ZB_SP_OWN_END"
-        [[ -n "$own" && -n "${_ZB_SP_MARK_OWN:-}" ]] && printf '%s' "$_ZB_SP_SECT_END"
+        [[ -n "$own" && -n "${_ZB_SP_MARK_OWN:-}" ]] && _sp_put '%s%s' "$_ZB_SP_OWN_END" "$_ZB_SP_SECT_END"
+        if [[ -n "$own" ]]; then _pw_own="$_SP_PW"
+        else
+            k="${_pw_kof[$s]:--}"
+            [[ -n "${_pw_part[$k]:-}" ]] || _pw_kord+=("$k")
+            _pw_part[$k]+="$_SP_PW"
+        fi
     done
     (( _pw_nv )) || _sp_notes_version "$_pw_np" "$_pw_sig" ""
-    [[ "$any" -eq 1 ]] || printf '\nNo stage has run before this one.\n'
+    _sp_kind_sections "$_pw_rec" "$_pw_kall" _pw_part _pw_kord
+    printf '%s' "$_pw_own"
+    [[ "$any" -eq 1 || -n "$_pw_rec" ]] || printf '\nNothing has been done before you.\n'
     return 0
+}
+
+# _sp_put <format> [arg…] — printf onto the section being built (_SP_PW).
+_sp_put() { local _x; printf -v _x -- "$@"; _SP_PW+="$_x"; }
+
+# _sp_kind_sections <records> <kinds-text> <parts-var> <order-var> — one
+# section a kind (ADR-067 §2): its records, then what earlier outputs of that
+# kind say; a kind with outputs and no records after, then other work. The
+# records come between marks a judging call takes out (#2470).
+_sp_kind_sections() {
+    local _r="$1" _kt=$'\n'"$2" _sec _head _body _k _ob="" _oe=""
+    local -n _skp="$3" _sko="$4"; local -A _done=()
+    [[ -n "${_ZB_SP_MARK_OWN:-}" ]] && { _ob="$_ZB_SP_OWN_BEGIN"; _oe="$_ZB_SP_OWN_END"; }
+    if [[ -n "$_r" && "$_r" != "### "* ]]; then printf '\n%s%s\n%s' "$_ob" "$_r" "$_oe"; _r=""; fi
+    [[ -n "$_r" ]] && printf '\n%sAnswer each record shown in full by its id, with an answer word its section names (each word'"'"'s meaning is under its kind above), giving your evidence for any answer that disputes it.\n%s' "$_ob" "$_oe"
+    while [[ -n "$_r" ]]; do
+        if [[ "$_r" == *$'\n\n### '* ]]; then _sec="${_r%%$'\n\n### '*}"; _r="### ${_r#*$'\n\n### '}"; else _sec="$_r"; _r=""; fi
+        _head="${_sec%%$'\n'*}"; _body=""; [[ "$_sec" == *$'\n'* ]] && _body="${_sec#*$'\n'}"
+        _k="${_head#'### '}"; _k="${_k%%:*}"
+        printf '\n%s\n' "$_head"
+        [[ -n "$_body" ]] && printf '%s%s\n%s' "$_ob" "$_body" "$_oe"
+        printf '%s' "${_skp[$_k]:-}"; _done[$_k]=1
+    done
+    for _k in ${_sko[@]+"${_sko[@]}"}; do
+        [[ -n "${_done[$_k]:-}" ]] && continue
+        if [[ "$_k" == - ]]; then printf '\n### Other earlier work\n'
+        else
+            _head=""; [[ "$_kt" == *$'\n- '"$_k"': '* ]] && { _head="${_kt#*$'\n- '"$_k"': '}"; _head="${_head%%$'\n'*}"; }
+            printf '\n### %s: %s\n' "$_k" "$_head"
+        fi
+        printf '%s' "${_skp[$_k]}"
+    done
 }
 
 # _sp_list_words " a b c " — "a, b and c".

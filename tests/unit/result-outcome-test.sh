@@ -159,7 +159,9 @@ printf '{"stage_statuses":{"oc":"failed"},"stage_verdicts":{}}\n' > "$W/pipeline
 _pw="$( _TPL_STAGES=(oc); _stage_block_previous_work later "$W" "$TEST_TEMP_DIR/plugins" \
         "$(_inputs_resolve_stage later "$TEST_TEMP_DIR/plugins" "$W")" "$W" 2>/dev/null )"
 assert_contains "[O9] the stage's outcome is shown" "$_pw" "(verdict: timed_out)"
-assert_contains "[O9] a timed-out attempt shows the last good output" "$_pw" "iter-0-attempt-1/oc-output.json"
+assert_eq "[O9] an output of a stage that makes no kind is under other earlier work (#2863)" "yes" \
+    "$([[ "$_pw" == *$'### Other earlier work\n\nAn earlier output (verdict: timed_out)'* ]] && echo yes || echo no)"
+assert_contains "[O9] a timed-out attempt shows the last good output (its words; no path, #2863)" "$_pw" "the good one"
 
 print_test_section "O11: a try run again sees its own latest outcome"
 # shellcheck source=../../core/pipeline/state_helpers.sh
@@ -182,9 +184,9 @@ stage_result_write "$W11/artifacts/od-output.json" fail "its own words" >/dev/nu
 _pw11() { ( export ZBUILD_STAGE_TRY="$1"; _TPL_STAGES=(od oc); _stage_block_previous_work oc "$W11" "$TEST_TEMP_DIR/plugins" \
         "$(_inputs_resolve_stage oc "$TEST_TEMP_DIR/plugins" "$W11")" "$W11" 2>/dev/null ); }
 _pw11b="$(_pw11 2)"
-assert_contains "[O11] try 2: its own header gives the latest try's outcome" "$_pw11b" "### oc (verdict: timed_out) — your own"
-assert_contains "[O11] ...another stage's header keeps the verdict the engine recorded" "$_pw11b" "### od (verdict: pass)"
-assert_contains "[O11] try 1: its own header gives the verdict the engine recorded" "$(_pw11 1)" "### oc (verdict: pass) — your own"
+assert_contains "[O11] try 2: its own header gives the latest try's outcome" "$_pw11b" "### Your last output (verdict: timed_out)"
+assert_contains "[O11] ...another stage's header keeps the verdict the engine recorded" "$_pw11b" "An earlier output (verdict: pass)"
+assert_contains "[O11] try 1: its own header gives the verdict the engine recorded" "$(_pw11 1)" "### Your last output (verdict: pass)"
 
 print_test_section "O10: an open finding is named by its id"
 # The finding is a record, made by the test stage's own writer (ADR-077).

@@ -208,7 +208,7 @@ _pb="$T/putback.json"; zb_rec_new_v _id "$_pb" test finding TEFIND "one"; zb_rec
 _mpb="$(zb_rec_message engine test "TEFIND-2" "" "$_pb")"; jq -c 'del(.records[1]) | .next.TEFIND = 2' "$_pb" > "$_pb.x" && mv "$_pb.x" "$_pb"
 zb_rec_answer "$_pb" test "$_mpb" TEFIND-2 fixed "mine once" 2> "$T/f5p.err"; _rc=$?
 assert_eq "[F5] an id of the stage's own prefix is never answered, though its file no longer holds it" "1|yes" \
-    "$_rc|$(_yes grep -q "TEFIND-2 is test's own record and its file no longer holds it" "$T/f5p.err")"
+    "$_rc|$(_yes grep -q "TEFIND-2 is a record of this file, and the file no longer holds it" "$T/f5p.err")"
 _id2=""; _pn="$T/putback-new.json"; zb_rec_answer "$_pn" test "$_mpb" TEFIND-2 fixed "a new file knows no prefix yet" > /dev/null
 zb_rec_new_v _id "$_pn" test finding TEFIND "a"; zb_rec_new_v _id2 "$_pn" test finding TEFIND "b"; _rc=$?
 assert_eq "[F5] a new record never takes an id the file already holds an answer to" "0|TEFIND-3 TEFIND-4" "$_rc|$_id $_id2"

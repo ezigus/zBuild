@@ -135,7 +135,7 @@ _t2_steps $'\n\nDSEMIT: proposed — emit outcome and reason\ntype: step\nareas:
 A10="$(mktemp -d "$TEST_TEMP_DIR/t10.XXXXXX")"; cp "$TEST_TEMP_DIR/t2-art/test-output.json" "$A10/"
 # Build's finding that $F traces to no step, and its finding handing it to design.
 _u10="" _h10=""
-zb_rec_new_v _u10 "$A10/build-output.json" build finding BUTRCE "$F traces to no design step — take it out" '{"type": "own-check", "check": "build-check", "about": "DSEMIT-1", "fix": "change"}' >/dev/null
+zb_rec_new_v _u10 "$A10/build-output.json" build finding BUTRCE "$F traces to no design step — take it out" '{"type": "own-check", "check": "change-check", "about": "DSEMIT-1", "fix": "change"}' >/dev/null
 zb_rec_new_v _h10 "$A10/build-output.json" build finding BUHAND "design must add a step whose areas hold $F" \
     "$(jq -nc --arg a "$_u10" '{type: "handed", about: $a, fix: "design-part"}')" >/dev/null
 _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=()
@@ -147,6 +147,26 @@ _build_steps_check "$TR" "$A10" T2 >/dev/null 2>&1
 assert_eq "[T10] (fixture) build handed its finding on $F to design" "2" "$(jq '[.records[] | select(.kind == "finding")] | length' "$A10/build-output.json" 2>/dev/null)"
 assert_eq "[T10] after the step check, the trace check runs no jq; a file handed to design waits, another is a finding" "0|0|1" \
     "$(wc -c < "$TEST_TEMP_DIR/jqn10" | tr -d ' ')|$(grep -c "^$F traces" "$TEST_TEMP_DIR/t10.out")|$(grep -c '^scripts/lib/other.sh traces' "$TEST_TEMP_DIR/t10.out")"
+
+# The same finding filed under the check's old name, by a run before it was
+# renamed (#2863): the file handed to design still waits.
+A10o="$(mktemp -d "$TEST_TEMP_DIR/t10o.XXXXXX")"; cp "$TEST_TEMP_DIR/t2-art/test-output.json" "$A10o/"
+_u10="" _h10=""
+zb_rec_new_v _u10 "$A10o/build-output.json" build finding BUTRCE "$F traces to no design step — take it out" '{"type": "own-check", "check": "build-check", "about": "DSEMIT-1", "fix": "change"}' >/dev/null
+zb_rec_new_v _h10 "$A10o/build-output.json" build finding BUHAND "design must add a step whose areas hold $F" \
+    "$(jq -nc --arg a "$_u10" '{type: "handed", about: $a, fix: "design-part"}')" >/dev/null
+_BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=()
+_build_steps_check "$TR" "$A10o" T2 >/dev/null 2>&1
+_BUILD_STEP_FINDINGS=()
+( artifact_dir="$A10o" _build_trace_check "$F" "$TR" 2>/dev/null
+  printf '%s\n' "${_BUILD_STEP_FINDINGS[@]+"${_BUILD_STEP_FINDINGS[@]}"}" > "$TEST_TEMP_DIR/t10o.out" )
+assert_eq "[T10] a file handed to design waits when its finding has the check's old name (#2863)" "0" "$(grep -c "^$F traces" "$TEST_TEMP_DIR/t10o.out")"
+# ...and build may hand it, about that finding.
+( source "$REPO_ROOT/plugins/agent/build/lib/reply.sh" 2>/dev/null
+  _ops="$(jq -nc --arg a "$_u10" '[{op: "new", kind: "finding", code: "BUFIND", text: "x must stay", fields: {type: "handed", about: $a, fix: "design-part"}, line: 1}]')"
+  _BUILD_RECF="$A10o/build-output.json" _BUILD_STEP_IDS=" DSEMIT-1 "; _ZB_REC_HOLD_HARD=""
+  _build_hold "$_ops" > /dev/null 2>&1; printf '%s' "${_ZB_REC_HOLD_HARD:-}" > "$TEST_TEMP_DIR/t10h.out" )
+assert_eq "[T10] build may hand a finding with the check's old name, about it (#2863)" "" "$(<"$TEST_TEMP_DIR/t10h.out")"
 
 # ── T2b ──────────────────────────────────────────────────────────────────────
 print_test_section "T2b: the files build's round changed"

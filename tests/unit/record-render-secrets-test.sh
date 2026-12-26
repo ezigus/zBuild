@@ -477,7 +477,7 @@ for _w in prompt terminal markdown; do
     if [[ "$_w" == prompt ]]; then _o="$(zb_rec_render_prompt "$_kmsg" "$_kw" "$_ka" 5<<< "$_kmsg")"
     else _o="$(zb_rec_render_people "$T/no-saved-keys" "$_w" "$_kw" "$_ka" 2>/dev/null)"; fi
     assert_eq "[D60] a record's state, an answer's state: masked, on one line ($_w)" "yes|no|no|no" \
-        "$([[ "$_o" == *"answer from"* ]] && echo yes || echo no)|$([[ "$_o" == *ABCDEFGHIJKLMNOP* ]] && echo yes || echo no)|$([[ $'\n'"$_o" == *$'\n'"XXREQ-9:"* ]] && echo yes || echo no)|$([[ "$_o" == *$'\r'* ]] && echo yes || echo no)"
+        "$([[ "$_o" == *"answer from"* || "$_o" == *"answered "* ]] && echo yes || echo no)|$([[ "$_o" == *ABCDEFGHIJKLMNOP* ]] && echo yes || echo no)|$([[ $'\n'"$_o" == *$'\n'"XXREQ-9:"* ]] && echo yes || echo no)|$([[ "$_o" == *$'\r'* ]] && echo yes || echo no)"
 done
 
 _ff="$T/records-forgedfield.json"; zb_rec_new_v _id "$_ff" lens finding RLFORG "a real finding"

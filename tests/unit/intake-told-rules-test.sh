@@ -98,7 +98,7 @@ _row_w TR2 'RQFLAG-1: rejudge — the words changed' "only your stage's code mov
 Q=$'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.'
 QL="$TEST_TEMP_DIR/qlist"; W=("$Q") C=('LOOP_COMPLETE'); _go "$QL"
 _row_w TR2 'RQASKQ-1: wrong — it is clear' \
-    "the writing call makes requirements, limits and questions, moves a requirement to open or removed, rewords one, or answers a finding of its checks (missing, misread, not-asked, already-true, contradicts-adr, gone) by its id" "$QL"
+    "the writing call makes requirements, limits and questions, moves a requirement to open or removed, rewords one, answers a finding of its checks (missing, misread, not-asked, already-true, contradicts-adr, gone) by its id, or closes a finding of its own" "$QL"
 _row_w TR2 'RQCODE-1: removed — not wanted' "is removed only once the issue no longer states it" "$(_with_list)"
 _row_w TR2 $'RQFLAG: open — Add a flag that prints\nsource: HYTEXT-1:2' "never a paraphrase or a part of a sentence"
 _row_w TR2 $'RQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding' "quote: <the issue's unclear words, copied as they are>"
@@ -147,9 +147,9 @@ print_test_section "TR4: an answer to the stage's own check's finding"
 F="$TEST_TEMP_DIR/f"
 W=("$BASE") C=($'RQMISS: open — the list misses the hex output — ACCEPTED IF: it is listed\nkind: finding\ntype: missing\nquote: Print its value when set.'); _go "$F"
 W=($'RQMISS-1: not-mine — the issue must say it\nfix: test' 'RQMISS-1: wrong — the issue does not ask for hex') C=('LOOP_COMPLETE'); _go "$F"
-_told TR4 "$WJ" "your answer goes to your check alone, with no fix: line"
+_told TR4 "$WJ" "An answer to a finding of yours has no fix: line"
 _af=""; zb_record_answer_form_v _af "change"
-assert_contains "[TR4] every stage's answer form says it" "$(_flat "$_af")" "your answer goes to your check alone, with no fix: line"
+assert_contains "[TR4] every stage's answer form says it" "$(_flat "$_af")" "An answer to a finding of yours has no fix: line"
 assert_eq "[TR4] ...and shows not-mine and its fix: line only under another stage's finding" "yes" \
     "$(awk '/^A finding for a kind you make/ { o = 1 } /^(<its id>: not-mine|fix:)/ && !o { bad = 1 } END { print (o && !bad) ? "yes" : "no" }' <<< "$_af")"
 _w1="$(_nth "$WJ" 1 | sed '/^THE RECORDS:/,/^## /d')"   # its records shown carry their own fix: field

@@ -110,8 +110,8 @@ _zbuild_state_set_stage_verdict "$S/pipeline-state.json" ans pass >/dev/null 2>&
 PW_OUT="$TEST_TEMP_DIR/pw" PW_ROOT="$TEST_TEMP_DIR/plugins" OUTCOMES="timed_out pass" \
     plugin_hook_call "$P" run ans "$S/pipeline-state.json" >/dev/null 2>&1
 assert_eq "[H13] try 1 timed out and was run again" "2" "$(cat "$A/runs.ans" 2>/dev/null || echo 0)"
-assert_contains "[H13] try 2's own header gives try 1's outcome" "$(cat "$TEST_TEMP_DIR/pw.2" 2>/dev/null)" "(verdict: timed_out) — your own"
-assert_contains "[H13] try 1's gives the verdict the engine recorded" "$(cat "$TEST_TEMP_DIR/pw.1" 2>/dev/null)" "(verdict: pass) — your own"
+assert_contains "[H13] try 2's own header gives try 1's outcome" "$(cat "$TEST_TEMP_DIR/pw.2" 2>/dev/null)" "### Your last output (verdict: timed_out)"
+assert_contains "[H13] try 1's gives the verdict the engine recorded" "$(cat "$TEST_TEMP_DIR/pw.1" 2>/dev/null)" "### Your last output (verdict: pass)"
 
 # ── H14 ──────────────────────────────────────────────────────────────────────
 print_test_section "H14: a try after an unusable one is shown why it could not be used"
