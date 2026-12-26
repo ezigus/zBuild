@@ -117,7 +117,7 @@ _ix="$(_inputs_resolve_stage s6 "$R" "$SD")"
 watch_sub _sp_manifest_roles
 _stage_block_previous_work s6 "$SD" "$R" "$_ix" "$TEST_TEMP_DIR" > "$TEST_TEMP_DIR/pw.md" 2>/dev/null
 assert_eq "[P1] no stage's roles are read through a subshell" "" "$(subs)"
-assert_contains "[P1] …and the block still lists s5's output" "$(cat "$TEST_TEMP_DIR/pw.md")" "s5_out"
+assert_eq "[P1] …and the block still shows every earlier output, s5's too" "5" "$(grep -c '^An earlier output (verdict: pass)$' "$TEST_TEMP_DIR/pw.md")"
 : > "$SUB"
 if declare -F _sp_manifest_roles_v >/dev/null; then
     _r=""; work _sp_manifest_roles_v _r "$R/tool/s2/manifest.yaml" "$SD"
@@ -234,7 +234,7 @@ ZBUILD_CURRENT_STAGE=s2 plugin_hook_call "$R/tool/s2" run s2 "$SD/pipeline-state
 assert_eq "[P7] none is called from a subshell" "" "$(subs)"
 _bd=""; stage_blocks_dir_v _bd "$SD" s2
 assert_contains "[P7] …the dispatch wrote s2's input index" "$(cat "$SD/stage-inputs/s2.json" 2>/dev/null)" "s1_out"
-assert_contains "[P7] …and its Previous work block" "$(cat "$_bd/previous-work.md" 2>/dev/null)" "### s1"
+assert_contains "[P7] …and its Previous work block" "$(cat "$_bd/previous-work.md" 2>/dev/null)" "An earlier output (verdict: "
 _sc=""; stage_scratch_dir_v _sc "$SD" s2
 assert_eq "[P7] …and its scratch dir is the one stage_scratch_dir names" "$SD/scratch/s2" "$_sc"
 [[ -d "$SD/scratch/s2" ]] && assert_pass "[P7] …which the dispatch made" || assert_fail "[P7] …which the dispatch made" "no $SD/scratch/s2"

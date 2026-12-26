@@ -131,9 +131,9 @@ _ap="DSAPPH-1: untagged spec"
 _pw6() { local idx; idx="$(_inputs_resolve_stage "$1" "$REPO_ROOT/plugins" "$S" 2>/dev/null)"
          _stage_block_previous_work "$1" "$S" "$REPO_ROOT/plugins" "$idx" "$R" "$REPO_ROOT/config/stages/$1.yaml" 2>/dev/null; }
 _pwd="$(_pw6 design)"; _pwb="$(_pw6 build)"; _pwt="$(_pw6 test-author)"
-assert_contains "[R6] test-author is shown the acceptance check's finding, by its record's id (#2569, #2677)" "$_pwt" "(opened by test): ${_ap:0:40}"
+assert_contains "[R6] test-author is shown the acceptance check's finding, by its record's id (#2569, #2677)" "$_pwt" ": ${_ap:0:40}"
 assert_eq "[R6] ...once" "1" \
-    "$(grep -E '^- [A-Z]+-[0-9]+ \(opened by test\): ' <<< "$_pwt" | grep -cF -- "${_ap:0:40}")"
+    "$(grep -E '^- TE[A-Z0-9]+-[0-9]+: ' <<< "$_pwt" | grep -cF -- "${_ap:0:40}")"
 assert_eq "[R6] design is not shown it" "0" "$(grep -cF -- "${_ap:0:40}" <<< "$_pwd" || true)"
 assert_eq "[R6] build is not shown it" "0" "$(grep -cF -- "${_ap:0:40}" <<< "$_pwb" || true)"
 

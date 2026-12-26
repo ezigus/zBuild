@@ -135,7 +135,7 @@ assert_eq "[H6] ...and the file passes the file check" "0" "$(zb_rec_check "$DS"
 _rd "$WR" "$_g: wrong — no race"
 assert_eq "[H6] ...a question its writing call raised it answers, as one its check raised" "|answer|wrong" "$_probs|$(jq -r '.[0].op' <<< "$_ops")|$(jq -r '.[0].state' <<< "$_ops")"
 _rd "$WR" "$_g: closed — the trap holds the lock"
-assert_contains "[H6] ...nor closed by it: its check decides" "$_probs" "line 1: $_g is a finding: only your stage's validator closes it"
+assert_eq "[H6] ...or closed by it (one rule, #2863)" "|closed" "$_probs|$(jq -r '.[0].to' <<< "$_ops")"
 _rd "$WR" "$_p: wrong — not my part"
 assert_contains "[H6] ...another record of its own is moved, never answered with a word its kind lacks" "$_probs" "line 1:"
 

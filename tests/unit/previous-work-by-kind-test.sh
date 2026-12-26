@@ -126,10 +126,10 @@ assert_eq "[#2863/PW6] ...naming no stage" "" "$(zb_test_other_stage_words "$REP
 W='{"by": "build", "prefix": "'"${_mf:0:2}"'", "creates": ["change", "finding"]}'
 _m7="$(zb_rec_message engine build "$_mf $_cf" "" "$BU")"
 _ops=""; _probs=""; zb_rec_reply_ops_v _ops _probs "$BU" "$_m7" "$W" "$_mf: fixed — the flag is named now"; _rc=$?
-assert_eq "[#2863/PW7] a finding its reply raised may be answered fixed" "0||answer" "$_rc|$_probs|$(jq -r '.[0].op // ""' <<< "$_ops")"
+assert_eq "[#2863/PW7] a finding its reply raised may be answered fixed" "0|" "$_rc|$_probs"
 _ZB_REC_ERR=""; zb_rec_apply "$BU" build "$_ops" > /dev/null 2>&1; _rc=$?
-assert_eq "[#2863/PW7] ...and the records file keeps that answer" "0||fixed" \
-    "$_rc|$_ZB_REC_ERR|$(jq -r --arg i "$_mf" '[.answers[]? | select(.id == $i) | .state] | last // ""' "$BU")"
+assert_eq "[#2863/PW7] ...and, with no check to read the answer, it closes, the answer its reason" "0||closed|fixed — the flag is named now" \
+    "$_rc|$_ZB_REC_ERR|$(jq -r --arg i "$_mf" '.records[] | select(.id == $i) | "\(.state)|\(.history[-1].text // .history[-1].why // "")"' "$BU")"
 _ops=""; _probs=""; zb_rec_reply_ops_v _ops _probs "$BU" "$_m7" "$W" "$_cf: closed — the change traces to its step now"; _rc=$?
 assert_eq "[#2863/PW7] a finding its check raised may be closed" "0||move" "$_rc|$_probs|$(jq -r '.[0].op // ""' <<< "$_ops")"
 zb_rec_apply "$BU" build "$_ops" > /dev/null 2>&1

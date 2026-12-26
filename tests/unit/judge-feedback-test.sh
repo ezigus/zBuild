@@ -88,7 +88,7 @@ print_test_section "F3-F5: what the next stage is shown"
     idx="$(_inputs_resolve_stage design "$REPO_ROOT/plugins" "$sd")"
     b=""; stage_blocks_write_v b design "$sd" "$REPO_ROOT/config/stages/design.yaml" "$REPO_ROOT/plugins" "$idx" "$TEST_TEMP_DIR" >/dev/null 2>&1
     full="$(cat "$b/previous-work.md" 2>/dev/null)"; fresh="$(cat "$b/previous-work-fresh.md" 2>/dev/null)"
-    echo "F4b|$([[ "$full" == *"### design"* ]] && echo full-has)|$([[ "$fresh" == *"### design"* ]] && echo fresh-has)|$([[ "$fresh" == *"FIX IN DESIGN"* ]] && echo fresh-finding)"
+    echo "F4b|$([[ "$full" == *"### Your last output"* ]] && echo full-has)|$([[ "$fresh" == *"### Your last output"* ]] && echo fresh-has)|$([[ "$fresh" == *"FIX IN DESIGN"* ]] && echo fresh-finding)"
 ) > "$TEST_TEMP_DIR/pw.out" 2>/dev/null
 W="$TEST_TEMP_DIR/pw.out"
 assert_eq "[F4] a building call sees its stage's earlier output; a judging call does not" "full-has||" "$(_l "$W" F4b)"

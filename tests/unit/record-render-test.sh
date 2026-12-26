@@ -88,7 +88,7 @@ cp "$LN" "$IN" "$BU" "$SV/"
 # ── D1 ───────────────────────────────────────────────────────────────────────
 _m="$(zb_rec_message engine build "RQOPEN-1 RLLOCK-1 RLDONE-1 RQTIME-1" "RLLOCK-1" "$LN" "$IN" "$BU")"
 _p="$(zb_rec_render_prompt "$_m" "$LN" "$IN" "$BU")"; _rc=$?
-_want=$'RQOPEN-1: open — a requirement with a source\nsource: {"part":"Goal","line":3}\n\nRLLOCK-1: open — the lock is not released\n| on error\nseverity: high\nabout: RQTIME-1\nfix: change\nquote: scripts/a.sh | trap "flock -u 9" EXIT\nproven: true\nanswer from build: fixed (seen open) — released in the trap\n| see a.sh'
+_want=$'RQOPEN-1: open — a requirement with a source\nsource: {"part":"Goal","line":3}\n\nRLLOCK-1: open — the lock is not released\n| on error\nseverity: high\nabout: RQTIME-1\nfix: change\nquote: scripts/a.sh | trap "flock -u 9" EXIT\nproven: true\nanswered fixed (seen open) — released in the trap\n| see a.sh'
 assert_eq "[D1] the open records it carries, in the reply form, in the message's order, each answer below" "0|$_want" "$_rc|$_p"
 assert_eq "[D1] closed records are not shown (a closed finding, a removed requirement)" "no|no" "$(_has "$_p" RLDONE-1)|$(_has "$_p" "RQTIME-1:")"
 
@@ -347,7 +347,7 @@ RQ3="$T/records-rq3.json"; QA3="$T/records-qa3.json"
 zb_rec_new_v _r3 "$RQ3" intake requirement RQOLDV "a requirement"
 _ans "$QA3" issue-acceptance "$_r3" holds "checked" "$RQ3"; zb_rec_move "$RQ3" intake "$_r3" rejudge
 assert_eq "[D17] an answer given before the raiser's latest move is marked so in a prompt" "yes" \
-    "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_r3" "" "$RQ3" "$QA3")" "$RQ3" "$QA3")" "answer from issue-acceptance: holds (seen open, before its latest move) — checked")"
+    "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_r3" "" "$RQ3" "$QA3")" "$RQ3" "$QA3")" "answered holds (seen open, before its latest move) — checked")"
 
 # Two stages' statuses kept apart, both drawn.
 DS2="$T/records-ds2.json"; BD3="$T/records-bd3.json"; TB3="$T/records-tb3.json"
@@ -382,8 +382,8 @@ if [[ "$_p19" == *'"about"'* ]]; then assert_fail "[D19] ...never JSON" "$_p19";
 # ── D20 ──────────────────────────────────────────────────────────────────────
 _f20=""; zb_rec_new_v _f20 "$E19" dasher finding DAFAIL "a-test fails" '{"about":"BUWORK-1","fix":"test change"}' > /dev/null
 _p20="$(zb_rec_render_prompt "$(zb_rec_message engine build "$_f20" "" "$E19")" "$E19")"
-_n20="Either a test or a change may fix this: the stage that keeps each is shown it too. Look only for a change of the kind you keep, and make it only if it is the right fix; if it is not, change nothing and answer not-mine, saying why."
-assert_contains "[D20] a finding naming several kinds: the stage is told each kind's stage is fixing it, to change only its own kind, and only if that is the right fix" "$_p20" "$_n20"
-if [[ "$_p19" == *"the stage that keeps each is shown it too"* ]]; then assert_fail "[D20] ...a finding naming one kind says nothing of it" "$_p19"; else assert_pass "[D20] ...a finding naming one kind says nothing of it"; fi
+_n20="Either a test or a change may fix this. Look only for a change of the kind you keep, and make it only if it is the right fix; if it is not, change nothing and answer not-mine, saying why."
+assert_contains "[D20] a finding naming several kinds: the stage is told either kind may fix it, to change only its own kind, and only if that is the right fix" "$_p20" "$_n20"
+if [[ "$_p19" == *"may fix this"* ]]; then assert_fail "[D20] ...a finding naming one kind says nothing of it" "$_p19"; else assert_pass "[D20] ...a finding naming one kind says nothing of it"; fi
 
 print_test_results

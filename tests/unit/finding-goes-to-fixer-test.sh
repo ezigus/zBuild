@@ -111,9 +111,9 @@ BUILD="$(_pw build)"
 print_test_section "F1/F2: each lens finding goes by what fixes it"
 assert_contains "[F1] build is shown the finding the code must fix" "$BUILD" "CODE-FIX the read is unchecked"
 assert_not_contains "[F1] ...and test-author is not" "$TA" "CODE-FIX"
-assert_contains "[F2] test-author is shown the finding a test must fix" "$TA" "(opened by lens-correctness): TEST-FIX the test sets a value the engine never writes"
+assert_contains "[F2] test-author is shown the finding a test must fix" "$TA" ": TEST-FIX the test sets a value the engine never writes"
 # #2679: by its id, under the correctness lens's prefix (LC).
-assert_contains "[F2] ...as the lens's finding, by its id" "$TA" "- LCF001-1 (opened by lens-correctness)"
+assert_contains "[F2] ...as the lens's finding, by its id" "$TA" "- LCF001-1"
 assert_not_contains "[F2] ...and build is not (#2569)" "$BUILD" "TEST-FIX"
 
 # ── F3 ───────────────────────────────────────────────────────────────────────

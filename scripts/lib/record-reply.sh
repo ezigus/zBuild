@@ -130,9 +130,13 @@ def fieldval($kn; $key; $val):
         elif $mine[$id] != null then $mine[$id] as $r | $rules[$r.kind] as $K
           # An answer word on its own record (ADR-077 §5): holds is what its check states
           # (rec_held); any finding of its own its writing call answers or closes
-          # (one rule, #2863).
+          # (one rule, #2863). One it raised itself has no check to read an
+          # answer: fixed or wrong closes it, the answer its reason.
           | if (($K.answers // []) | index($hdr.state)) != null and ($K.states | index($hdr.state)) == null then
-              (if (isfinding($K) | not) and ($S.closes != true)
+              (if isfinding($K) and ($r | rec_handed($S.by))
+                 then .ops += [{op: "move", id: $id, at: $r.state, to: rec_closeto, note: {text: "\($hdr.state) — \($hdr.text)"}, line: $k}]
+                   | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
+               elif (isfinding($K) | not) and ($S.closes != true)
                  then bad("holds is a check'"'"'s status: only your check states it, once it judges \($id)") | .ans[$id] = true
                elif isfinding($K) and $S.closes == true
                  then bad("\($id) is a finding of your stage: your check closes it or keeps it, never answers it") | .ans[$id] = true
@@ -174,7 +178,7 @@ def fieldval($kn; $key; $val):
           # Under a not-mine, fix: names the run kinds that must change (it re-points
           # the finding); an answer to its own check'"'"'s finding goes to that check alone.
           elif $op.op == "answer" and $fkey == "fix" and $mine[$op.id] != null then
-            .probs += ["line \($k): \($op.id) is your own check'"'"'s finding: your answer goes to your check alone, with no fix: line"] | .last = null
+            .probs += ["line \($k): \($op.id) is a finding of yours: An answer to a finding of yours has no fix: line"] | .last = null
           elif $op.op == "answer" and $fkey == "fix" then
             ($fc.val | ws) as $fx
             | if $fx == "" or any($fx | splits(" +"); . as $w | fixkinds | index($w) | not) then .probs += ["line \($k): each word of an answer'"'"'s fix is one of the run'"'"'s kinds: \(fixkinds | sort | join(", "))"] | .last = null

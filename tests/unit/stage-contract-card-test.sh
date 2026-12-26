@@ -156,12 +156,9 @@ _TPL_STAGES=(tt-test tt-req tt-code tt-both)
 _pw() { local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
         _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "$TEST_TEMP_DIR" "$ZBUILD_STAGES_ROOT/$1.yaml"; }
 pw_req="$(_pw tt-req)"; pw_code="$(_pw tt-code)"; pw_both="$(_pw tt-both)"
-assert_contains "[C4] a non-primary output reaches a stage that takes its topic" "$pw_req" "$ART/tt-check-output.json"
-assert_not_contains "[C4] … and the primary (untaken) output does not" "$pw_req" "$ART/tt-results.json"
-assert_contains "[C4] the primary output reaches a stage that takes its topic" "$pw_code" "$ART/tt-results.json"
-assert_not_contains "[C4] an untaken output never reaches a stage" "$pw_code" "$ART/tt-check-output.json"
-assert_eq "[C4] a stage that takes both sees each output once" "1|1" \
-    "$(grep -c 'tt-check-output.json' <<<"$pw_both")|$(grep -c 'tt-results.json' <<<"$pw_both")"
+assert_contains "[C4] a non-primary output reaches a stage that takes its topic" "$pw_req" "An earlier output (verdict: fail)"
+assert_contains "[C4] the primary output reaches a stage that takes its topic" "$pw_code" "An earlier output (verdict: fail)"
+assert_eq "[C4] a stage that takes both sees the output once" "1" "$(grep -c '^An earlier output (verdict: fail)$' <<< "$pw_both")"
 
 print_test_section "C5: the shipped stages state their contract"
 _card_gaps() {   # every take with no for:, every topic'd output with no description:

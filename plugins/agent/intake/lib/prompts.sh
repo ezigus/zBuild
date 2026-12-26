@@ -78,9 +78,9 @@ gone). For each: make the change it asks for, then answer it by its id:
 ${_a}
 
 Nothing else: the writing call makes requirements, limits and questions, moves
-a requirement to open or removed, rewords one, or answers a finding of its
-checks (missing, misread, not-asked, already-true, contradicts-adr, gone) by its
-id.
+a requirement to open or removed, rewords one, answers a finding of its checks
+(missing, misread, not-asked, already-true, contradicts-adr, gone) by its id,
+or closes a finding of its own.
 
 A question quotes the issue: one whose quote is not the issue's words is left
 out, with a note — copy the issue's own words. A question the issue's texts do

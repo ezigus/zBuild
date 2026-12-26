@@ -212,7 +212,7 @@ _c_build_check() { ( ad="$(_fixture change-check)"; R="${ad%/state/artifacts}"
     _build_steps_load "$ad/design-output.json"
     printf 'BUSTEP: done — writes it\nstep: DSSTEP-1\nquote: foo.sh | write_result\n' > "$ad/r.txt"; printf 'p\n' > "$ad/p.txt"
     _BUILD_REPLY_FILE="$ad/r.txt" _build_take "$R" "$ad" "$ad/p.txt" T2
-    route_to_model() { printf '%s' "$2" > "$RAW/change-check.txt"; return 1; }
+    route_to_model() { printf '%s' "$2" > "$RAW/build-check.txt"; return 1; }
     _build_steps_check "$R" "$ad" T2 ) >/dev/null 2>&1; }
 
 # ─── E3: every model-calling stage has a composer ───────────────────────────
@@ -267,7 +267,7 @@ _check "intake (repository check)" "$RAW/intake-repo.txt"
 _c_test_author_check
 _check "test-author (check)" "$RAW/test-author-check.txt"
 _c_build_check
-_check "build (step check)" "$RAW/change-check.txt"
+_check "build (step check)" "$RAW/build-check.txt"
 _c_design_coverage
 _check "design (coverage call)" "$RAW/design-coverage.txt"
 
@@ -399,8 +399,7 @@ assert_contains "[E11] ...its fix: line names the kinds a finding may name, the 
 _bad12=""
 for _s in design build test-author; do
     _t12="$(tr -s '[:space:]' ' ' < "$RAW/$_s.txt" 2>/dev/null)"
-    [[ "$_t12" == *"A finding your own check raised (it does not show raised by you): change what it is about, or answer it fixed or wrong by its id, saying why; your answer goes to your check alone, with no fix: line; your check is shown your answer and decides, and only it closes the finding."* ]] || _bad12+="$_s "
-    [[ "$_t12" == *"A finding you raised yourself (it shows raised by you): close it once you no longer find it, saying why: <its id>: closed — <why you no longer find it> Never answer it fixed or wrong; while you still find it, leave it as it is."* ]] || _bad12+="$_s(close) "
+    [[ "$_t12" == *"A finding of yours: answer it fixed or wrong by its id, saying why, or close it once you no longer find it: <its id>: closed — <why you no longer find it> An answer to a finding of yours has no fix: line. While you still find it, leave it as it is."* ]] || _bad12+="$_s(one-rule) "
     # Nothing else in its prompt tells it to answer every finding it is given, its own among them.
     [[ "$_t12" != *"Every finding you are given is answered"* ]] || _bad12+="$_s(answer-every) "
 done

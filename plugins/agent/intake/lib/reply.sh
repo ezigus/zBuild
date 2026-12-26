@@ -216,7 +216,8 @@ _ireq_hold() {
             # (ADR-077; audit A2: a rewording is a change of its own); the
             # same words change nothing.
             elif $call == "write" and $o.op == "reword" and $r != null and $r.kind == "requirement" then .ops += [$o]
-            elif $call == "check" and $o.op == "move" and $r != null and ($r | rec_isfinding) and $o.to == rec_closeto then
+            # Either call closes a finding of its own (ADR-077 §5: one rule), in the one form.
+            elif $o.op == "move" and $r != null and ($r | rec_isfinding) and $o.to == rec_closeto then
               (($o.note.text // "") | capture("^\\s*answered\\s*:\\s*(?<q>.*)$"; "i").q // null) as $q
               | if $q == null and (($o.note.text // "") | test("^\\s*not needed\\s*:"; "i") | not) then
                   .hard += ["line \($o.line): \($o.id) is closed saying answered: <the issue'"'"'s words that answer it>, or not needed: <why>"]
@@ -227,7 +228,7 @@ _ireq_hold() {
                  and ((($o.after.text // "") | ascii_downcase | test("^(do not|don.t|never)\\s")) | not) then
               .hard += ["line \($o.line): \($o.id) is a limit, and a limit starts \"Do not\" or \"Never\": say what the change must not do"]
             elif $o.op == "field" and $r != null then .ops += [$o]
-            elif $call == "write" then .hard += ["line \($o.line): nothing else: the writing call makes requirements, limits and questions, moves a requirement to open or removed, rewords one, or answers a finding of its checks (missing, misread, not-asked, already-true, contradicts-adr, gone) by its id"]
+            elif $call == "write" then .hard += ["line \($o.line): nothing else: the writing call makes requirements, limits and questions, moves a requirement to open or removed, rewords one, answers a finding of its checks (missing, misread, not-asked, already-true, contradicts-adr, gone) by its id, or closes a finding of its own"]
             else .hard += ["line \($o.line): the check raises a finding about the list, states holds on a requirement, or closes a question; nothing else"] end)
         | def one: tostring | gsub("[\n\u001f]"; " ");
         .soft = .qsoft

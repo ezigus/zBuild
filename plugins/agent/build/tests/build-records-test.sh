@@ -111,7 +111,7 @@ set +e; _blocks; set -e   # design's records, now written, in the index
 _run() { set +e; _build_stage_run_inner "" "$A/design-output.json" "$A/diff.patch" "$A/build-output.json" "$A" >/dev/null 2>&1; set -e; }
 
 # ── BR0 ──────────────────────────────────────────────────────────────────────
-assert_contains "[BR0] build's Previous work shows test's record (the engine's own drawing)" "$(cat "$ZBUILD_STAGE_BLOCKS/previous-work.md" 2>/dev/null)" "$_t1 (opened by test)"
+assert_contains "[BR0] build's Previous work shows test's record (the engine's own drawing)" "$(cat "$ZBUILD_STAGE_BLOCKS/previous-work.md" 2>/dev/null)" "- $_t1:"
 
 # ── BR1 ──────────────────────────────────────────────────────────────────────
 printf '%s\n' "$_t1: not-mine — the test is wrong: tests/lock-test.sh reads a stale pid" "fix: test" "" \

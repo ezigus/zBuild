@@ -241,7 +241,7 @@ OUT_B="$(_block)"
 assert_contains "[SPEC-3] the gate's summary body is present" "$OUT_B" "GATE-DETAIL-BODY"
 assert_contains "[SPEC-3] the design/assert pairing survives" "$OUT_B" "design : fields live under data"
 assert_contains "[SPEC-3] the second stage's body is present" "$OUT_B" "SECOND-DETAIL-BODY"
-assert_contains "[SPEC-3] the stage is named" "$OUT_B" "ss-gate"
+assert_eq "[SPEC-3] no stage is named (#2863)" "0" "$(grep -cF -- ss-gate <<< "$OUT_B" || true)"
 assert_contains "[SPEC-3] the stage's verdict is annotated" "$OUT_B" "fail"
 
 # Completion order, not template order: ss-second completed first.
@@ -265,7 +265,7 @@ assert_contains "[SPEC-4] the advisory stage's summary is present" \
 # ─── SPEC-15: a stage is not shown its own summary ──────────────────────────
 print_test_section "15. a stage's own summary is not repeated to it (#2681)"
 OUT_OWN="$(zb_test_previous_work "$STATE/pipeline-state.json" "$PROOT" ss-lens 2>/dev/null || true)"
-assert_contains "[SPEC-15] the stage's own section is still there" "$OUT_OWN" "ss-lens (verdict: warn) — your own"
+assert_contains "[SPEC-15] the stage's own section is still there" "$OUT_OWN" "### Your last output (verdict: warn)"
 assert_eq "[SPEC-15] its own summary body is not shown to it" "0" \
     "$(grep -cF 'LENS-DETAIL-BODY' <<< "$OUT_OWN" || true)"
 assert_contains "[SPEC-15] another stage's summary still is" "$OUT_OWN" "SECOND-DETAIL-BODY"

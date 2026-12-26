@@ -35,21 +35,20 @@ _sp_shown() {
 }
 
 # _sp_words_once_v <pw-var> <stage-text> — a record Previous work shows in
-# full (`- <ID> (opened by …): <words>…`) that the stage's own text already
-# shows (_sp_shown) keeps its id, its opener and what follows its words (type,
-# about, answers); its words are said to be shown above (ADR-067 §2). In this
-# shell.
+# full (`- <ID>: <words>…`) that the stage's own text already shows
+# (_sp_shown) keeps its id and what follows its words (type, about, answers);
+# its words are said to be shown above (ADR-067 §2). In this shell.
 _sp_words_once_v() {
     local -n _swo="$1"; local _st="$2" _l _id _head _rest _tail _a _w _out="" _any=0
     [[ -n "$_st" ]] || return 0
     while IFS= read -r _l; do
-        if [[ "$_l" =~ ^(-\ ([A-Z][A-Z0-9]*-[0-9]+(\.[0-9]+)*)\ \(opened\ by\ [^\)]*\):\ ) ]]; then
+        if [[ "$_l" =~ ^(-\ ([A-Z][A-Z0-9]*-[0-9]+(\.[0-9]+)*):\ ) ]]; then
             _head="${BASH_REMATCH[1]}"; _id="${BASH_REMATCH[2]}"; _rest="${_l#"$_head"}"; _tail=""; _w=""
             # What follows its words: the first "; " that opens a field or an answer.
             while [[ "$_rest" == *"; "* ]]; do
                 _a="${_rest#*"; "}"
                 _w+="${_rest%%"; "*}"
-                if [[ "$_a" =~ ^(type:\ |raised\ by\ you|about\ |[a-z0-9_-]+\ (answered|must\ change)) ]]; then
+                if [[ "$_a" =~ ^(type:\ |about\ |answered\ |[a-z0-9_-]+\ must\ change) ]]; then
                     _tail="; $_a"; break
                 fi
                 _w+="; "; _rest="$_a"

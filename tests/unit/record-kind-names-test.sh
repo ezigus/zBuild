@@ -103,7 +103,7 @@ assert_eq "[K2] found again: a new finding, raised; the shut one as it was" "2|s
 
 # ── K3 ───────────────────────────────────────────────────────────────────────
 zb_rec_move "$B2" build BUSCRP-2 standing
-zb_stage_validator_close "$B2" build "build-" '[]'
+zb_stage_validator_close "$B2" build "change-" '[]'
 assert_eq "[K3] a standing finding the take did not raise again is shut" "shut" \
     "$(jq -r '[.records[] | select(.fields.check == "change-check")][1].state' "$B2")"
 

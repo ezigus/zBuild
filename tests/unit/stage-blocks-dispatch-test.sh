@@ -114,8 +114,8 @@ assert_eq "[D1] the stage saw its blocks directory" "$STATE/runtime/blocks/sb-to
 assert_eq "[D1] From the repo was written" "present" "$(_seen from-repo)"
 assert_eq "[D1] Previous work was written" "present" "$(_seen previous-work)"
 assert_eq "[D1] Rules were written" "present" "$(_seen rules)"
-assert_contains "[D1] Previous work lists the producer's output" \
-    "$(cat "$TEST_TEMP_DIR/previous-work.md" 2>/dev/null)" "$ART/sb-producer-out.json"
+assert_contains "[D1] Previous work shows the producer's output" \
+    "$(cat "$TEST_TEMP_DIR/previous-work.md" 2>/dev/null)" "An earlier output (verdict: "
 assert_contains "[D1] Rules: the per-call budget, the same for every stage" \
     "$(cat "$TEST_TEMP_DIR/rules.md" 2>/dev/null)" "Your budget: each model call has"
 # #2519 (ADR-021): since #2517 a call at its limit writes its notes and gives

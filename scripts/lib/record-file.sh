@@ -209,12 +209,15 @@ def field($id; $f; $v):
 # An answer to a record, kept here: it never changes the record. It starts
 # with its stage, so no answer reads as a record ({"id":…,"kind":…}), and names
 # the record it answered ($of, birth above) besides its id. A stage answers its
-# own record too (audit A2): the status its check states, or its answer to
-# any finding of its own (ADR-077 §5: one rule), never one of its prefix its
-# file no longer holds.
+# own record too (audit A2): the status its check states, or its answer to a
+# finding its check raised; never one it raised itself (rec_handed): no check
+# reads that answer, so the reader makes it a close (ADR-077 §5); nor one of
+# its prefix its file no longer holds.
 def answer($id; $k; $w; $seen; $of; $af; $text; $note):
   kind($k) as $K | at($id) as $i
   | if idok($id) | not then {error: "\($id | tojson) is not an id"}
+    elif $i != null and (kind(.records[$i].kind).fields.about.holds // null) == "id" and (.records[$i] | rec_handed($by))
+      then {error: "\($id) is a finding this file raised itself, with no check to read an answer: it is closed, never answered"}
     elif $i == null and $id[0:2] == fprefix
       then {error: "\($id) is a record of this file, and the file no longer holds it"}
     elif $K == null then {error: "no kind \($k)"}

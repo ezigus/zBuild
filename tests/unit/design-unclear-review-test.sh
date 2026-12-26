@@ -109,14 +109,13 @@ assert_contains "[DR5] ...and the note reaches design's result" "$(jq -r '.data.
     "DSASKQ-1 is retired quoting words that are not in the issue"
 REC="$_REC0"
 
-print_test_section "DR4: only the check retires a question"
+print_test_section "DR4: design may close its own question (one rule, #2863)"
 _st4="$(jq -r '.records[] | select(.id == "DSASKQ-1") | .state' "$REC")"
 _c="$( ( source "$REPO_ROOT/scripts/lib/record-file.sh"; source "$REPO_ROOT/plugins/agent/design/lib/records.sh"
     _DESIGN_RECF="$REC" _DESIGN_ISSUE="$ISSUE"; _m="$(zb_rec_message engine design DSASKQ-1 "" "$REC")"
     _zt() { printf 'DSASKQ-1: closed — the issue answers it\n'; }
     zb_rec_reply_take "$REC" "$_m" "$(_design_stage_json)" _zt p _design_hold > /dev/null 2>&1 || printf '%s' "$_ZB_REC_TAKE_WHY" ) )"
-assert_contains "[DR4] design cannot close its question" "$_c" "only your stage's validator closes it"
-assert_eq "[DR4] ...it stays as it was, not closed" "$_st4|yes" "$(jq -r '.records[] | select(.id == "DSASKQ-1") | .state' "$REC")|$([[ "$_st4" != closed ]] && echo yes || echo no)"
+assert_eq "[DR4] design may close its question" "|closed|yes" "$_c|$(jq -r '.records[] | select(.id == "DSASKQ-1") | .state' "$REC")|$([[ "$_st4" != closed ]] && echo yes || echo no)"
 # The issue is edited to answer it.
 ISSUE='The holder is in the run-status comment, the one ADR-064 already posts.'
 zb_test_issue_texts "$TEST_TEMP_DIR/req" "$(jq -nc --arg b "$ISSUE" '{title: "the issue", body: $b}')" > /dev/null \

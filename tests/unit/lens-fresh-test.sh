@@ -124,7 +124,7 @@ FINDINGS="[]"
 _lens
 assert_eq "[LF3] one call" "1" "$CALLS"
 _lacks "[LF3] ...over the whole change" "$PROMPT" "$ONLY"
-assert_contains "[LF3] ...shown the answer" "$(tr -s '[:space:]' ' ' <<< "$PROMPT")" "answer from build: fixed (seen confirmed) — b is set once now"
+assert_contains "[LF3] ...shown the answer" "$(tr -s '[:space:]' ' ' <<< "$PROMPT")" "answered fixed (seen confirmed) — b is set once now"
 assert_contains "[LF3] its check is shown the answer too" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/check-prompt")" "b is set once now"
 assert_eq "[LF3] the check closes it: nothing found, it passes" "closed|pass" "$(jq -r --arg i "$FID" '.records[] | select(.id == $i) | .state' "$LREC")|$OUT"
 CHECK_CLOSE=""

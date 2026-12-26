@@ -101,7 +101,7 @@ _gone="$T/records-gone.json"; zb_rec_new_v _id "$_gone" build change BUGONE "mad
 _mgone="$(zb_rec_message engine build "BUGONE-1" "" "$_gone")"
 zb_rec_reply_ops_v _ops _probs "$T/records-build-new.json" "$_mgone" "$ST" "BUGONE-1: answered — mine once"; _rc=$?
 assert_eq "[P4] an id of the stage's own prefix its file does not hold is never answered, its file empty or not" "1|yes|[]" \
-    "$_rc|$(_yes grep -qF "line 1: BUGONE-1 is build's own record and its file no longer holds it: leave it out" <<< "$_probs")|$_ops"
+    "$_rc|$(_yes grep -qF "line 1: BUGONE-1 is your own record and your file no longer holds it: leave it out" <<< "$_probs")|$_ops"
 _parse "BUTRAP-9: open — x"$'\n'"files: a.sh"; _rc=$?
 assert_eq "[P4] an unknown id of one's own prefix is not called another stage's record" "1|no" "$_rc|$(_yes grep -qF "another stage's record" <<< "$_probs")"
 _parse "$_f1: fixed — released"$'\n'"LOOP_COMPLETE"$'\n'"| tail"; _rc=$?
@@ -385,7 +385,7 @@ _mg="$(zb_rec_message engine test "TEGATE-2" "" "$_G")"; jq -c 'del(.records[1])
 _ask_gate() { printf '%s\n' "TEGATE-2: answered — fine"; }
 zb_rec_reply_take "$_G" "$_mg" '{"by": "test", "prefix": "TE", "creates": ["finding"]}' _ask_gate "p" > /dev/null 2> "$T/p6g.err"; _rc=$?
 assert_eq "[P5] a record shown but gone from the stage's own file is never answered: named to the model, then rc 2, nothing written" "2|yes|0" \
-    "$_rc|$(_yes grep -q "TEGATE-2 is test's own record and its file no longer holds it" "$T/p6g.err")|$(jq '.answers | length' "$_G")"
+    "$_rc|$(_yes grep -q "TEGATE-2 is your own record and your file no longer holds it" "$T/p6g.err")|$(jq '.answers | length' "$_G")"
 zb_rec_reply_take "$BU" "$_msg" '{"by": "build", "prefix": "BX", "creates": ["change"]}' _ask_n "p" > /dev/null 2> "$T/p6p.err"; _rc=$?
 assert_eq "[P6] a stage whose prefix is not its file's: the caller's, rc 3, not asked, the library's rc 0" "3|0|0|yes" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$_ZB_REC_LIB_RC|$(_yes grep -q "its records start with BU, not BX" "$T/p6p.err")"
 zb_rec_reply_take "$BU" '{"carries": ["TELOCK-1"]}' "$ST" _ask_n "p" > /dev/null 2> "$T/p6c.err"; _rc=$?
@@ -456,8 +456,8 @@ assert_eq "[P7] the ids alone reach stdout" "TELOCK-1" "$_out"
 _bf=""; zb_rec_new_v _bf "$BU" build finding BUFIND "build's own finding" '{"about": "DSSTEP-1", "fix": "change", "check": "change-check"}'
 _m8="$(zb_rec_message engine build "$_bf" "" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m8" "$ST" "$_bf: closed — no longer found"; _rc=$?
-assert_eq "[P8] the step that raised a check's finding cannot close it: a problem, nothing written" "1|yes" \
-    "$_rc|$(_yes grep -qF "line 1: $_bf is a finding: only your stage's validator closes it" <<< "$_probs")"
+assert_eq "[P8] the step that raised a check's finding may close it (one rule, #2863)" "0||closed" \
+    "$_rc|$_probs|$(jq -r '.[0].to' <<< "$_ops")"
 _V8="$(jq -c '. + {closes: true}' <<< "$ST")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m8" "$_V8" "$_bf: closed — the check passes now"; _rc=$?
 assert_eq "[P8] the validator closes it" "0|closed" "$_rc|$(jq -r '.[0].to' <<< "$_ops")"

@@ -73,16 +73,18 @@ init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 _drawn() {
     local idx pw; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
     pw="$(_stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "")"
-    { grep -oE '^(- |  · )[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+ \(' <<< "$pw" | grep -oE '[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+'
+    { grep -oE '^(- |  · )[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+( \(|:)' <<< "$pw" | grep -oE '[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+'
       grep -E '^(Done, leave as is|Removed, never bring back): ' <<< "$pw" | sed 's/^[^:]*: //' | tr ',' '\n' | tr -d ' '
     } | sort -u | tr '\n' ' '
 }
-# The ones it draws in full that another stage raised.
+# The ones it draws in full that another stage raised: by its id, whose
+# prefix is not the stage's own (no line says who raised it, #2863).
 _drawn_full_others() {
-    local idx pw; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
+    local idx pw px; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
     pw="$(_stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "")"
-    grep -oE "^- [A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+ \(opened by [a-z-]+\)" <<< "$pw" | grep -v "(opened by $1)" \
-        | grep -oE '[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+' | sort -u | tr '\n' ' '
+    px="$(sed -n 's/^id_prefix:[[:space:]]*"\{0,1\}\([A-Z][A-Z]\).*/\1/p' "$REPO_ROOT/config/stages/$1.yaml")"
+    grep -oE "^- [A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+:" <<< "$pw" | grep -oE '[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+' \
+        | grep -v "^${px:-ZZ}" | sort -u | tr '\n' ' '
 }
 # <stage>'s message, as its take reads its reply against (the one router).
 _msg() {
@@ -194,8 +196,8 @@ _lm="" _lf=(); _inputs_stage_env lens-correctness "$PROOT" "$STATE"
 zb_stage_msg_v _lm _lf lens-correctness "$REPO_ROOT/config/stages/lens-correctness.yaml" "$LZ"
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS
 assert_contains "[SR8] the lens's message carries its own finding" "$(jq -r '.carries | join(" ")' <<< "$_lm")" "$_l8"
-assert_contains "[SR8] ...and Previous work draws it as the lens's own" "$_lpw" "### lens-correctness — finding: "
-assert_contains "[SR8] ...in full" "$_lpw" "- $_l8 (opened by lens-correctness)"
+assert_contains "[SR8] ...and Previous work draws it as the lens's own" "$_lpw" "### finding: "
+assert_contains "[SR8] ...in full" "$_lpw" "- $_l8:"
 
 # ── SR9 ──────────────────────────────────────────────────────────────────────
 # The one-line cap: of another stage's records a stage has stated its status

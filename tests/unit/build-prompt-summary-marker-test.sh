@@ -45,7 +45,7 @@ printf '{"stage_statuses":{"chk":"failed"},"stage_verdicts":{"chk":"fail"}}\n' >
 # shellcheck source=../../scripts/lib/stage-prompt.sh
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh" >/dev/null 2>&1 || true
 _blk="$( _TPL_STAGES=(chk); _stage_block_previous_work build "$S" "$PR" "$(_inputs_resolve_stage build "$PR" "$S")" "$S" 2>/dev/null )"
-_heading="$(grep -E '^### chk \(verdict: fail\)' <<< "$_blk")"
+_heading="$(grep -E '^An earlier output \(verdict: fail\)' <<< "$_blk")"
 assert_contains "fixture: a failing stage's heading was read" "$_heading" "(verdict: fail)"
 
 # shellcheck source=../../plugins/agent/build/plugin.sh

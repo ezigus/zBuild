@@ -233,16 +233,15 @@ printf 'OLD-RUN-SUMMARY\n' > "$ART/pc-old-detail.md"
 idx="$(_inputs_resolve_stage pc-agent "$PROOT" "$STATE")"
 pw="$(_stage_block_previous_work pc-agent "$STATE" "$PROOT" "$idx" "$TGT")"
 assert_contains "[P1] another stage's summary inline" "$pw" "GATE-SUMMARY: two checks red"
-assert_contains "[P1] another stage's output path" "$pw" "$ART/pc-gate-output.json"
-# #2681: the stage's own summary is listed by its path, not inline — its body
-# only repeats the stage's own records and result.
-assert_contains "[P1] the stage's OWN latest summary, by its path" "$pw" "$ART/pc-agent-summary.md"
-assert_eq "[P1] … and not inline" "0" "$(grep -cF 'AGENT-OWN-SUMMARY' <<< "$pw" || true)"
-assert_contains "[P1] the stage's own output path" "$pw" "$ART/pc-agent-output.json"
+# #2681: the stage's own summary is not shown inline — its body only repeats
+# the stage's own records and result; #2863: no output is shown by its path.
+assert_eq "[P1] … the stage's own summary not inline" "0" "$(grep -cF 'AGENT-OWN-SUMMARY' <<< "$pw" || true)"
+assert_eq "[P1] no output is shown by its path" "0" "$(grep -cF "$ART/" <<< "$pw" || true)"
+assert_contains "[P1] the stage's own last output, in its own section" "$pw" "### Your last output (verdict: "
 assert_contains "[P2] an earlier run's output, listed like any other" "$pw" "OLD-RUN-SUMMARY"
 assert_not_contains "[P2] no earlier-run label" "$pw" "earlier run"
 assert_not_contains "[P3] no engine framing" "$pw" "its findings, to answer"
-assert_contains "[P3] the verdict, as the stage wrote it" "$pw" "pc-gate (verdict: fail)"
+assert_contains "[P3] the verdict, as the stage wrote it" "$pw" "An earlier output (verdict: fail)"
 index_ids="$(jq -r '.inputs | keys | join(",")' "$idx" 2>/dev/null)"
 assert_contains "[P1] the index carries every stage's outputs" "$index_ids" "pc_gate_result"
 assert_contains "[P1] … including the stage's own" "$index_ids" "pc_agent_result"
@@ -266,16 +265,17 @@ assert_contains "[P3] the first of many stages is kept" "$pw" "MANY-1-END"
 assert_contains "[P3] the last of many stages is kept" "$pw" "MANY-8-END"
 assert_not_contains "[P3] no total-size elision marker" "$pw" "earlier stage summaries truncated"
 
-# P5: a summary over its own cap is cut, and says where the rest is
+# P5: a summary over its own cap is cut, and says so (no path, #2863)
 head -c 9000 /dev/zero | tr '\0' 'y' > "$ART/pc-many1-detail.md"
 pw="$(_stage_block_previous_work pc-agent "$STATE" "$PROOT" "$idx" "$TGT")"
-assert_contains "[P5] an over-long summary is cut with a marker naming the file" "$pw" \
-    "read $ART/pc-many1-detail.md for the rest"
+assert_eq "[P5] an over-long summary is cut with a marker, naming no file" "yes|0" \
+    "$([[ "$pw" == *"[… cut at "*"B]"* ]] && echo yes || echo no)|$(grep -c 'pc-many1-detail' <<< "$pw")"
 
 # P7: completion order (the key order of .stage_statuses), not template order
-first_two="$(/usr/bin/grep -E '^### ' <<< "$pw" | awk 'NR<=2' | tr '\n' '|')"
-assert_eq "[P7] listed in the order the stages first completed" \
-    "### pc-gate (verdict: fail)|### pc-agent (verdict: pass) — your own|" "$first_two"
+# (pc-old is first in the template but has no status: it comes after pc-gate).
+_p7="${pw%%OLD-RUN-SUMMARY*}"
+assert_eq "[P7] listed in the order the stages first completed" "yes" \
+    "$([[ "$_p7" == *GATE-SUMMARY* && "$pw" == *OLD-RUN-SUMMARY* ]] && echo yes || echo no)"
 
 # P6: a failing stage's declared error output ships with it
 mkdir -p "$PROOT/tool/pc-err"

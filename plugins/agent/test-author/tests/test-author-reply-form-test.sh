@@ -271,8 +271,8 @@ cp "$TEST_TEMP_DIR/bu.keep" "$A/build-output.json"
 _TA_CONTRACT_DIR=""; _ta_records_set "$A" all test "tests/unit/flag-test.sh line 2 runs a lint over the real checkout — a test runs a lint only on fixtures of its own" >/dev/null 2>&1
 _t19="$(_rec '[.records[] | select(.kind == "finding" and .state == "open" and (.text | contains("runs a lint over the real checkout")))][0].id')"
 _TA_TAKE_WHY=""; _take "$_t19: closed — it lints a fixture" > /dev/null 2>&1
-assert_eq "[TR19] its script check's finding: its writing call never closes it" "TAREC-1|open|yes" \
-    "$_t19|$(_rec ".records[] | select(.id == \"$_t19\") | .state")|$([[ "${_TA_TAKE_WHY:-}" == *"only your stage's validator closes it"* ]] && echo yes || echo "no: ${_TA_TAKE_WHY:-}")"
+assert_eq "[TR19] its script check's finding: its writing call may close it (one rule, #2863)" "TAREC-1|closed" \
+    "$_t19|$(_rec ".records[] | select(.id == \"$_t19\") | .state")"
 
 print_test_results
 exit $((FAIL > 0))
