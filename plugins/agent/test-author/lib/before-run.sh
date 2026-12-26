@@ -261,27 +261,24 @@ _ta_real_tree() {
     return 0
 }
 
-# shellcheck source=../../../../scripts/lib/secret-patterns.sh
-declare -F zbuild_scan_secret_content >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/secret-patterns.sh"
-# _ta_secrets <repo> — sets _TA_SECRET_FINDINGS: a secret-like value on a line
-# the branch added to the test folders, found by the stage that can fix it
-# before build's scan meets it (ADR-069 §4). Two greps a file find the lines a
-# pattern matches; only those are judged one by one.
+# shellcheck source=../../../../scripts/lib/change-secrets.sh
+declare -F zb_change_secrets >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/change-secrets.sh"
+# _ta_secrets <repo> — sets _TA_SECRET_FINDINGS: each secret the engine's scan
+# finds in the change's test folders, the half test-author may change (ADR-069
+# §4), and _TA_SECRET_WHY when the change could not be scanned.
 _ta_secrets() {
-    local repo="$1" tf n line rule; local -A _tsl=()
-    _TA_SECRET_FINDINGS=()
-    _ta_branch_files_v _tsl "$repo"
-    local -a order=()
-    [[ ${#_tsl[@]} -gt 0 ]] && mapfile -t order < <(printf '%s\n' "${!_tsl[@]}" | LC_ALL=C sort)
-    for tf in ${order[@]+"${order[@]}"}; do
-        [[ -f "$repo/$tf" ]] || continue
-        while IFS=: read -r n line; do
-            [[ " ${_tsl[$tf]} " == *" all "* || " ${_tsl[$tf]} " == *" $n "* ]] || continue
-            zbuild_secret_line_allowlisted "$line" && continue
-            rule="$(zbuild_scan_secret_content "$line")" || continue
-            _TA_SECRET_FINDINGS+=("$tf line $n holds a secret-like value ($rule) — a test makes a fake secret at run time from pieces, or its line carries the comment secret-scan:allow")
-        done < <({ grep -nIE -e "$_ZB_SECRET_GH_RE" -e "$_ZB_SECRET_AWS_RE" -e "$_ZB_SECRET_PEM_RE" -- "$repo/$tf"
-                   grep -nIiE -e "$_ZB_SECRET_CRED_RE" -- "$repo/$tf"; } 2>/dev/null | LC_ALL=C sort -t: -k1,1n -u)
+    local loc f l r
+    _TA_SECRET_FINDINGS=(); _TA_SECRET_WHY="the secret scan's code did not load"
+    declare -F zb_change_secrets >/dev/null 2>&1 || return 0
+    zb_change_secrets "$1" tests
+    _TA_SECRET_WHY="$_ZB_CHANGE_SECRETS_WHY"
+    for loc in ${_ZB_CHANGE_SECRETS[@]+"${_ZB_CHANGE_SECRETS[@]}"}; do
+        IFS=$'\t' read -r f l r <<< "$loc"
+        if [[ "$r" == env_file ]]; then
+            _TA_SECRET_FINDINGS+=("$f is an environment file — a test makes the file it needs at run time, in its own temporary folder")
+        else
+            _TA_SECRET_FINDINGS+=("$f line $l holds a secret-like value ($r) — a test makes a fake secret at run time from pieces, or its line carries the comment secret-scan:allow")
+        fi
     done
     return 0
 }

@@ -80,6 +80,7 @@ _ss_scan_diff() {
             "+++ "*)
                 current_file="${line#+++ }"
                 current_file="${current_file#b/}"
+                current_file="${current_file%$'\t'}"   # git ends a name holding a space with a tab
                 [[ "$current_file" == "/dev/null" ]] && { current_file=""; continue; }
                 if _ss_path_is_env "$current_file" && ! _ss_path_allowlisted "$current_file"; then
                     printf '%s\t0\tenv_file\n' "$current_file"
@@ -119,8 +120,10 @@ _ss_scan_diff() {
 # (its code did not load, no base commit, git diff failed), with
 # _ZB_CHANGE_SECRETS_WHY saying which: a change nobody scanned is not clean. The
 # base is the merge-base with the trunk, else the commit the run started from.
+# The change is the working tree against the base, files not yet committed
+# included: a stage's own check runs before its files are committed.
 zb_change_secrets() {
-    local repo_root="$1" half="$2" base diff_text findings f l r
+    local repo_root="$1" half="$2" base diff_text findings f l r line
     _ZB_CHANGE_SECRETS=(); _ZB_CHANGE_SECRETS_OUTCOME=""; _ZB_CHANGE_SECRETS_WHY=""
     if ! declare -F zbuild_resolve_merge_base zb_is_test_path zbuild_scan_secret_content >/dev/null 2>&1 \
         || [[ -n "${_ZBUILD_CONTRACT_LOAD_ERRORS:-}" ]]; then
@@ -137,15 +140,28 @@ zb_change_secrets() {
     fi
     # Plain text whatever the repository or the host asks: no colour, no
     # external or converted diff, and binary files shown as text (a .env with a
-    # NUL byte, a file marked -diff). Bash drops a NUL byte, with a warning.
-    local -a dcmd=(git -C "$repo_root" -c color.ui=never diff --no-color --no-ext-diff --no-textconv --no-renames -a "$base..HEAD")
+    # NUL byte, a file marked -diff), each name as it is, with the usual a/ b/.
+    # Bash drops a NUL byte, with a warning.
+    local -a dcmd=(git -C "$repo_root" -c color.ui=never -c core.quotePath=false diff --no-color --no-ext-diff
+        --no-textconv --no-renames --src-prefix=a/ --dst-prefix=b/ -a "$base")
+    local -a ucmd=(git -C "$repo_root" -c core.quotePath=false ls-files -z --others --exclude-standard)
+    local -a untracked=()
     if ! { diff_text="$("${dcmd[@]}" 2>/dev/null)"; } 2>/dev/null; then
         _ZB_CHANGE_SECRETS_OUTCOME=broken
-        _ZB_CHANGE_SECRETS_WHY="git diff $base..HEAD failed: $("${dcmd[@]}" 2>&1 >/dev/null | tr '\n' ' ')"
+        _ZB_CHANGE_SECRETS_WHY="git diff $base failed: $("${dcmd[@]}" 2>&1 >/dev/null | tr '\n' ' ')"
         return 0
     fi
-    [[ -n "$diff_text" ]] || return 0
-    findings="$(printf '%s\n' "$diff_text" | _ss_scan_diff)"
+    if ! mapfile -d '' -t untracked < <("${ucmd[@]}" 2>/dev/null) || ! wait $!; then
+        _ZB_CHANGE_SECRETS_OUTCOME=broken; _ZB_CHANGE_SECRETS_WHY="git could not list the files not yet added"
+        return 0
+    fi
+    # A file not yet added is read whole, as a diff that adds it.
+    findings="$({ [[ -z "$diff_text" ]] || printf '%s\n' "$diff_text"
+        for f in ${untracked[@]+"${untracked[@]}"}; do
+            [[ -f "$repo_root/$f" ]] || continue
+            printf '+++ b/%s\n@@ -0,0 +1 @@\n' "$f"
+            while IFS= read -r line || [[ -n "$line" ]]; do printf '+%s\n' "$line"; done < "$repo_root/$f"
+        done; } 2>/dev/null | _ss_scan_diff)"
     while IFS=$'\t' read -r f l r; do
         [[ -n "$f" ]] || continue
         if zb_is_test_path "$f" "$repo_root"; then [[ "$half" == tests ]] || continue

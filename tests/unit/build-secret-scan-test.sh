@@ -105,10 +105,12 @@ assert_contains "C18: ...saying no base commit was found" "${_BUILD_SECRET_WHY:-
 REPO8="$(setup_git_temp_repo ss-repo8)"
 (
     cd "$REPO8"
+    printf 'first\n' > leak.sh; "$GIT" add -A; "$GIT" commit -q -m "the base has the file"
     "$GIT" checkout -q -b feature
     printf 'aws_access_key_id = "%s"\n' "$AWS_KEY" > leak.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: leak"
-    _blob="$("$GIT" rev-parse HEAD:leak.sh)"
+    # The base's copy is lost: the change against it cannot be produced.
+    _blob="$("$GIT" rev-parse main:leak.sh)"
     mv ".git/objects/${_blob:0:2}/${_blob:2}" "$TEST_TEMP_DIR/lost-blob"
 )
 assert_eq "C19: a diff git cannot produce → broken, not clean" "broken" "$(scan_outcome "$REPO8")"
