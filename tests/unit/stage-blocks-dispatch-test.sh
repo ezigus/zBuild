@@ -57,6 +57,11 @@ outputs:
     path: ${artifact_dir}/sb-producer-never.json
     type: json
     required: false
+  - id: sb_producer_summary
+    path: ${artifact_dir}/sb-producer-summary.md
+    type: markdown
+    required: false
+    summary: true
 EOF
 zb_test_stage_of "$PROOT/tool/sb-producer/manifest.yaml"
 printf 'sbp_run() { return 0; }\n' > "$PROOT/tool/sb-producer/plugin.sh"
@@ -98,6 +103,7 @@ FIXTURE
 
 _TPL_STAGES=(sb-producer sb-tool)
 printf '{"marker":"PRODUCED"}\n' > "$ART/sb-producer-out.json"
+printf 'a line that quotes (verdict: pass) is no output\n' > "$ART/sb-producer-summary.md"
 printf '# the issue\n' > "$STATE/intake.md"
 _seen() { grep "^$1=" "$TEST_TEMP_DIR/sbt-seen.txt" 2>/dev/null | sed -n 1p | cut -d= -f2-; }
 

@@ -263,7 +263,7 @@ _plugin_hook_call_once() {
                 if [[ -s "${ZBUILD_STAGE_BLOCKS:-}/previous-work.md" ]]; then
                     local _pw_n=0 _pw_l
                     while IFS= read -r _pw_l; do
-                        [[ "$_pw_l" == *"(verdict: "* ]] && _pw_n=$((_pw_n + 1))
+                        [[ "$_pw_l" == "An earlier output (verdict: "* || "$_pw_l" == "### Your last output (verdict: "* ]] && _pw_n=$((_pw_n + 1))
                     done < "$ZBUILD_STAGE_BLOCKS/previous-work.md"
                     emit_event "stage.previous_work.written" "stage=$ZBUILD_CURRENT_STAGE" \
                         "stages=$_pw_n" 2>/dev/null || true
