@@ -67,6 +67,7 @@
 #             branch added, though this try left them as they were (#1602 run
 #             51497239104: a helper the test sources was missing, the file died)
 # B24 [change] a finding that a test fails on the old code says what it printed
+# B30 [change] (#2875) a change that could not be scanned for secrets ends the try broken
 # B29 [change] (#2875) test-author's check is the engine's scan of the test
 #              folders: a .env file it added there is its finding
 # B25 [change] a secret-like value on a line the branch added to a test file is
@@ -223,13 +224,22 @@ assert_eq "[B21] a try that left the file as it was runs it again: the record st
 # The code from before the change cannot be found (no merge base): the file is
 # still one of the contract's test files, but nothing ran it this try.
 _main="$(git -C "$R" rev-parse main)"; git -C "$R" branch -q -D main
-export ZBUILD_STAGE_TRY=3; _try
+# The run's start commit is still known, as in a run: its change is scanned from there.
+export ZBUILD_STAGE_TRY=3; ZBUILD_RUN_START_COMMIT="$_main" _try
 assert_eq "[B21] a file still listed but not run this try keeps its record open" "open" "$(_rstate "$_P")"
 git -C "$R" branch -q main "$_main"
 export ZBUILD_STAGE_TRY=4; _try
 assert_eq "[B21] a cut-off try closes none of its records" "open" "$(_rstate "$_P")"
 export ZBUILD_STAGE_TRY=5; _try
 assert_eq "[B21] a passing try that fixed it closes it" "closed|pass" "$(_rstate "$_P")|$OUTCOME"
+
+# ── B30 ──────────────────────────────────────────────────────────────────────
+# With no base commit at all, the change cannot be scanned for secrets.
+WRITE=(passes); export ZBUILD_STAGE_TRY=1; _run
+git -C "$R" branch -q -D main
+export ZBUILD_STAGE_TRY=2; ZBUILD_RUN_START_COMMIT="" _try
+assert_eq "[#2875/B30] a change that could not be scanned for secrets: the try is broken" "broken" "$OUTCOME"
+assert_contains "[#2875/B30] ...saying so" "$(jq -r .reason "$A/test-author-output.json" 2>/dev/null)" "could not be scanned for secrets"
 # B22 (#2677): a records file test-author cannot write ends the try broken,
 # said in the records library's words.
 # #2754: a sound verdict, then a records part the library cannot use.

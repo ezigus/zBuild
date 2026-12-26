@@ -101,6 +101,8 @@ REPO7="$(setup_git_temp_repo ss-repo7)"
 assert_eq "C18: no base commit to diff from → broken, not clean" "broken" "$(scan_outcome "$REPO7")"
 ZBUILD_RUN_START_COMMIT="" _build_secret_check "$REPO7" >/dev/null 2>&1 || true
 assert_contains "C18: ...saying no base commit was found" "${_BUILD_SECRET_WHY:-}" "no base commit"
+if [[ "${_BUILD_SECRET_WHY:-}" == *"git diff"* ]]; then assert_fail "C18: ...and not that git could not produce the diff" "$_BUILD_SECRET_WHY"
+else assert_pass "C18: ...and not that git could not produce the diff"; fi
 
 REPO8="$(setup_git_temp_repo ss-repo8)"
 (
@@ -116,6 +118,9 @@ REPO8="$(setup_git_temp_repo ss-repo8)"
 assert_eq "C19: a diff git cannot produce → broken, not clean" "broken" "$(scan_outcome "$REPO8")"
 ZBUILD_RUN_START_COMMIT="" _build_secret_check "$REPO8" >/dev/null 2>&1 || true
 assert_contains "C19: ...saying git could not produce the diff, with git's words" "${_BUILD_SECRET_WHY:-}" "git diff"
+assert_contains "C19: ...git's own words" "${_BUILD_SECRET_WHY:-}" "fatal"
+if [[ "${_BUILD_SECRET_WHY:-}" == *"no base commit"* ]]; then assert_fail "C19: ...and not that no base commit was found" "$_BUILD_SECRET_WHY"
+else assert_pass "C19: ...and not that no base commit was found"; fi
 assert_eq "C19: (guard) an empty diff git produced still ran" "ran" "$(scan_outcome "$REPO4")"
 
 # ── Case 20: no trunk found, the run's start commit is the base ──────────────

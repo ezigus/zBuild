@@ -10,6 +10,11 @@
 # CS2 [change] no default branch: the scan starts at the run's start commit
 # CS3 [change] the repository's own test folders decide the halves
 # CS4 [change] a scan that could not run says so (broken), never clean
+# CS5 [change] a file already untracked when the run started is not the change
+# CS6 [change] a name git quotes, and an added line that looks like a header
+# CS7 [change] the base is where the branch left the trunk (the remote's
+#              first), never the trunk's tip
+# CS8 [change] a byte that is not text, before a secret on its line, hides nothing
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -20,6 +25,8 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../scripts/lib/change-secrets.sh
 source "$REPO_ROOT/scripts/lib/change-secrets.sh"
+# shellcheck source=../../scripts/lib/run-branch-setup.sh
+source "$REPO_ROOT/scripts/lib/run-branch-setup.sh"
 
 print_test_header "the engine's secret scan of a change, in two halves"
 setup_test_env "change-secrets"
@@ -64,12 +71,13 @@ R2="$(setup_git_temp_repo cs2)"
 (
     cd "$R2" || exit 1
     "$GIT" branch -q -m dev
-    mkdir -p tests; printf '%s\n' "$CRED" > tests/b-test.sh
+    mkdir -p tests src; printf '%s\n' "$CRED" > tests/b-test.sh; printf 'clean=1\n' > src/b.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: on the trunk itself"
+    printf 'clean=1\n%s\n' "$CRED" > src/b.sh   # not yet committed
 )
 START="$("$GIT" -C "$R2" rev-parse HEAD~1)"
-assert_eq "[#2875/CS2] no default branch: the change since the run's start is scanned" \
-    "tests: tests/b-test.sh:1:credential_assignment,|code: " "$(_halves "$R2")"
+assert_eq "[#2875/CS2] no default branch: the change since the run's start is scanned, not yet committed included" \
+    "tests: tests/b-test.sh:1:credential_assignment,|code: src/b.sh:2:credential_assignment," "$(_halves "$R2")"
 START=""
 
 # ── CS3 ──────────────────────────────────────────────────────────────────────
@@ -91,6 +99,64 @@ R4="$(setup_git_temp_repo cs4)"
 assert_eq "[#2875/CS4] no base commit: each half is broken, never clean" "tests: [broken]|code: [broken]" "$(_halves "$R4")"
 ZBUILD_RUN_START_COMMIT="" zb_change_secrets "$R4" tests >/dev/null 2>&1 || true
 assert_contains "[#2875/CS4] ...saying why" "${_ZB_CHANGE_SECRETS_WHY:-}" "no base commit"
+
+# ── CS5 ──────────────────────────────────────────────────────────────────────
+R5="$(setup_git_temp_repo cs5)"
+mkdir -p "$TEST_TEMP_DIR/cs5-state"
+(
+    cd "$R5" || exit 1
+    # Left there before the run: the engine lists them when the run starts.
+    mkdir -p tests/fixtures; printf '%s\n' "$CRED" > notes.sh; printf 'MODE=dev\n' > tests/fixtures/.env
+    ZBUILD_ALLOW_DIRTY=1 zbuild_run_branch_setup "$TEST_TEMP_DIR/cs5-state" 5 "" "" >/dev/null 2>&1 || exit 1
+    mkdir -p src; printf '%s\n' "$CRED" > src/new.sh   # the run's own, not yet added
+    printf 'tests: %s|code: %s' "$(_half "$R5" tests)" "$(_half "$R5" code)" > "$TEST_TEMP_DIR/cs5-out"
+)
+assert_eq "[#2875/CS5] a file untracked when the run started is not the change; the run's own new file is" \
+    "tests: |code: src/new.sh:1:credential_assignment," "$(cat "$TEST_TEMP_DIR/cs5-out" 2>/dev/null)"
+
+# ── CS6 ──────────────────────────────────────────────────────────────────────
+R6="$(setup_git_temp_repo cs6)"
+(
+    cd "$R6" || exit 1
+    "$GIT" checkout -q -b feature
+    mkdir -p tests src
+    printf '%s\n' "$CRED" > 'tests/q"uote-test.sh'
+    printf '%s\n' "$CRED" > 'tests/back\slash-test.sh'
+    printf '++ b/tests/other.sh\n%s\n' "$CRED" > src/app.sh
+    "$GIT" add -A; "$GIT" commit -q -m "feat: odd names"
+)
+assert_eq "[#2875/CS6] a quoted name is read as it is; a line like a header is a line" \
+    'tests: tests/back\slash-test.sh:1:credential_assignment,tests/q"uote-test.sh:1:credential_assignment,|code: src/app.sh:2:credential_assignment,' "$(_halves "$R6")"
+
+# ── CS7 ──────────────────────────────────────────────────────────────────────
+R7="$(setup_git_temp_repo cs7)"; O7="$TEST_TEMP_DIR/cs7-origin.git"
+(
+    cd "$R7" || exit 1
+    "$GIT" init -q --bare "$O7"; "$GIT" remote add origin "$O7"
+    printf 'one\n' > one.sh; "$GIT" add -A; "$GIT" commit -q -m c1; "$GIT" push -q origin main
+    # The remote's trunk moves on; the local trunk stays behind it.
+    printf '%s\n' "$CRED" > upstream.sh; printf '%s\n' "$CRED" > old.sh
+    "$GIT" add -A; "$GIT" commit -q -m c2; "$GIT" push -q origin main
+    "$GIT" checkout -q -b feature; "$GIT" branch -q -f main HEAD~1
+    printf 'clean=1\n' > f.sh; "$GIT" add -A; "$GIT" commit -q -m "feat: the change"
+    # After the branch left it, the remote's trunk drops a file.
+    "$GIT" checkout -q -b mover origin/main; "$GIT" rm -q old.sh; "$GIT" commit -q -m c3
+    "$GIT" push -q origin mover:main; "$GIT" fetch -q origin; "$GIT" checkout -q feature
+)
+assert_eq "[#2875/CS7] the base is where the branch left the remote's trunk: nothing of the trunk's is the change" \
+    "tests: |code: " "$(_halves "$R7")"
+
+# ── CS8 ──────────────────────────────────────────────────────────────────────
+R8="$(setup_git_temp_repo cs8)"
+AWS="AKIA""IOSFODNN7EXAMPLE"
+(
+    cd "$R8" || exit 1
+    "$GIT" checkout -q -b feature
+    mkdir -p src; printf 'head\n\376\377 key %s\n' "$AWS" > src/blob.bin
+    "$GIT" add -A; "$GIT" commit -q -m "feat: a binary file"
+)
+assert_eq "[#2875/CS8] a byte that is not text before a secret on its line hides nothing, whatever the locale" \
+    "code: src/blob.bin:2:aws_access_key_id," "code: $(LC_ALL=en_US.UTF-8 _half "$R8" code)"
 
 cleanup_test_env
 print_test_results
