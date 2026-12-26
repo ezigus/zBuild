@@ -105,7 +105,7 @@ s6="$( source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
   printf '%s\n' "$h"
   _rl_summary_head_v h correctness '{"findings":[]}'; printf '%s\n' "$h" 2>/dev/null )"
 assert_eq "[S6] a lens counts what it found" "found 2 findings: 1 high, 1 low" "$(sed -n 1p <<< "$s6")"
-assert_eq "[S6] …or that it found nothing" "reviewed the change through the correctness lens: found no problem" "$(sed -n 2p <<< "$s6")"
+assert_eq "[S6] …or that it found nothing" "reviewed the change: found no problem" "$(sed -n 2p <<< "$s6")"
 
 # ── S7 each finding once ─────────────────────────────────────────────────────
 s7="$( source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"

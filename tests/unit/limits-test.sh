@@ -99,7 +99,7 @@ assert_eq "[LM1] a requirement is no limit" "null" "$(_lim "$REQ" RQCLM-1 .field
 REQR="$REQ/intake-output.json"
 _p1="$(tr -s "[:space:]" " " < "$TEST_TEMP_DIR/ip-1" 2>/dev/null)"; _pc="$(tr -s "[:space:]" " " < "$TEST_TEMP_DIR/ip-2" 2>/dev/null)"
 assert_contains "[LM3] the write call asks for a limit as a record, marked (#2678)" "$_p1" "a requirement with the line limit: true"
-assert_contains "[LM3] the check call asks for a missing limit as a finding (F15)" "$_pc" "something the issue says the change must not build (a limit"
+assert_contains "[LM3] the check call asks for a missing limit as a finding (F15)" "$_pc" "something the issue says the change must not do (a limit"
 
 # ── LM2 ──────────────────────────────────────────────────────────────────────
 print_test_section "LM2: a limit must say what not to do"

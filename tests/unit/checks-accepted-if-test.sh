@@ -100,7 +100,7 @@ assert_contains "[A8] ...its other finding reaches the stage" "$(_l3 A8a)" "GOOD
 # and blocks: it costs only itself, and the lens never passes on it.
 assert_contains "[A8] ...and the one with no accepted_if is kept, marked unchecked" "$(_l A8a | awk -F'|' '{ print $5 }')" "NO-ACCEPTED-IF-FINDING"
 assert_contains "[A8] the finding keeps the lens's ACCEPTED IF, for the stage that fixes it" "$(_l3 A8b)" "ACCEPTED IF: nothing a template sets can turn the safety check off"
-assert_contains "[A8] the lens is told what ACCEPTED IF says" "$(_l A8b)" "never how to build it: no file, function, command or code."
+assert_contains "[A8] the lens is told what ACCEPTED IF says" "$(_l A8b)" "never how to make it: no file, function, command or code."
 assert_contains "[A8] ...with #1764's example" "$(_l A8b)" "$NOT_THIS"
 assert_contains "[A8] ...and its record form asks for it" "$(_l A8b)" '— ACCEPTED IF: <'
 

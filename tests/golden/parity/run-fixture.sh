@@ -62,7 +62,7 @@ elif grep -q "Your job: for each step of the plan below" <<< "$prompt"; then
     done <<< "$prompt"
     jq -n --arg r "$r" \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
-elif grep -q 'A report for the ' <<< "$prompt"; then
+elif grep -q 'A report on the change, judged for what you look for' <<< "$prompt"; then
     # a review lens (#1842): a real lens result for the engine to hand on, as in
     # production. #2552: one low finding the code already had, so the check of
     # a lens's findings runs — and is counted by the process budget — while
