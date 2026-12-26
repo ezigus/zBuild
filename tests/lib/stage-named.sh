@@ -25,7 +25,7 @@ zb_test_stage_named() {
 # change builds"); a stand-in's plural always counts.
 zb_test_other_stage_words() {
     local t w f id out="" p
-    local -a ws=(stage stages raiser review reviewer lens lenses) ids=() vb d
+    local -a ws=(stage stages raiser review reviewer lens lenses) ids=()
     for f in "$1"/config/stages/*.yaml; do
         id="${f##*/}"; id="${id%.yaml}"
         [[ "$id" == test || "$id" == pr || "$id" == lens-* ]] && continue
@@ -34,18 +34,17 @@ zb_test_other_stage_words() {
     t=" $(tr '[:upper:]' '[:lower:]' <<< "$2" | tr -c 'a-z0-9\n' ' ' | tr -s ' \n' ' ') "
     t="${t// design parts / }"; t="${t// design part / }"; t="${t// issue texts / }"; t="${t// issue text / }"
     for p in "this stage" "your stage" "the whole stage" "this lens"; do t="${t// $p / }"; done
-    for w in "${ids[@]}"; do
-        for vb in to not never must can will would should could may; do t="${t// $vb $w / $vb }"; done
-    done
+    local idre; idre="$(IFS='|'; printf '%s' "${ids[*]}")"
+    local vre=" (to|not|never|must|can|will|would|should|could|may) ($idre) "
+    while [[ "$t" =~ $vre ]]; do t="${t/"${BASH_REMATCH[0]}"/ ${BASH_REMATCH[1]} }"; done
     for w in "${ws[@]}"; do
         # ...or its plural ("its raisers").
         [[ ( "$t" == *" $w "* || "$t" == *" ${w}s "* ) && ", $out, " != *", $w, "* ]] && out+="${out:+, }$w"
     done
+    local pre
     for w in "${ids[@]}"; do
-        [[ "$t" == *" $w "* && ", $out, " != *", $w, "* ]] && out+="${out:+, }$w"
-        for d in the its their other all both these those; do
-            [[ "$t" == *" $d ${w}s "* && ", $out, " != *", $w, "* ]] && out+="${out:+, }$w"
-        done
+        pre=" (the|its|their|other|all|both|these|those) ${w}s "
+        [[ ( "$t" == *" $w "* || "$t" =~ $pre ) && ", $out, " != *", $w, "* ]] && out+="${out:+, }$w"
     done
     printf '%s' "$out"
 }
