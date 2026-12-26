@@ -73,6 +73,10 @@ assert_eq "[PN2] design's check's judging prompt names no stage" "" "$(_named "$
 assert_eq "[PN2] the messages design's checks send back name no stage" "" "$(_named "$_DM")"
 assert_eq "[PN2] a review lens's prompt names no stage" "" "$(_named "$_RL")"
 
+# ── DN1: design's check and its messages (#2866) ───────────────────────────
+assert_eq "[#2866/DN1] design's check's judging prompt names no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DJ")"
+assert_eq "[#2866/DN1] the messages design's checks send back name no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DM")"
+
 # ── SN: the shared text (#2860) ─────────────────────────────────────────────
 _others() { zb_test_other_stage_words "$REPO_ROOT" "$1"; }
 _SNLIB='source "$REPO_ROOT/scripts/lib/helpers.sh"; source "$REPO_ROOT/core/plugin-registry/manifest-index.sh"; source "$REPO_ROOT/scripts/lib/manifest-records.sh"; source "$REPO_ROOT/scripts/lib/records-seen.sh"'

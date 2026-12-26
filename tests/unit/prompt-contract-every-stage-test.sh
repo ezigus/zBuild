@@ -280,6 +280,18 @@ for f in "$RAW"/*.txt; do
     assert_eq "[PN3] ${f##*/}: names no stage" "" "$(zb_test_stage_named "$_t")"
 done
 
+# ─── #2866/DN1: design's own text names no stage ───────────────────────────
+# Its writing and coverage calls, whole: no stage by name, by a stand-in or as
+# a word (ADR-067 §3). Set aside: the records the prompt shows (data) and the
+# engine's own section headings.
+_set_aside() { awk '/^[A-Z][A-Z0-9]+-[0-9]+(\.[0-9]+)*: /{r=1} r && /^$/{r=0; next} !r' "$1" \
+    | grep -v '^## ' | tr -s '[:space:]' '\n' | grep -v / || true; }
+for _s in design design-coverage; do
+    assert_eq "[#2866/DN1] (fixture) $_s's prompt was captured" "yes" "$([[ -s "$RAW/$_s.txt" ]] && echo yes || echo no)"
+    assert_eq "[#2866/DN1] $_s's prompt names no stage, by name, stand-in or word" "" \
+        "$(zb_test_other_stage_words "$REPO_ROOT" "$(_set_aside "$RAW/$_s.txt")")"
+done
+
 # ─── E5: no stage frames a persona ──────────────────────────────────────────
 _persp=()
 # The personas the stages run as: each manifest's `personas:` block (ADR-054 §8).
