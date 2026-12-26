@@ -44,7 +44,7 @@ zBuild's own `.zbuild/config.yaml` declares `build` empty, `run` and `run_some` 
 - a file that exited non-zero: each `[#<issue>/<id>]` tag it holds that no assertion reached is `not-built`;
 - a check of the suite that is no test file is a test named by the file that declares it: the lint tier (`npm run lint`) is `package.json`, id `lint`, its message what the linter said when it failed; the mutation run is `scripts/run-mutation.sh`, id `mutation`. `run_some` given that file runs the check. `run_some` runs a test file as `run` does, with the environment a tier gives it (the runner's nested-run guard armed, a `TMPDIR` of the run's own), so a file run alone passes or fails as it does in the whole suite. A tier of the suite that gave no result is a failed test of `scripts/run-tests.sh`, id `tier <name>`. What starts is recorded failed and passes only when it finishes: the run itself, a test of `scripts/run-tests.sh` with id `run`, until it reaches its end; each test file until its exit code is written. A run or file killed, stopped or ended early never reads as a pass. The store is one folder per tree under the temp folder, swept with the other temp folders.
 
-A run started inside a run of the same repository keeps no results, whatever its temp folder, so it never overwrites or clears the results of the run it is part of, or of another run inside it.
+A run started inside a run, in the same working folder, keeps no results, whatever its temp folder, so it never overwrites or clears the results of the run it is part of, or of another run inside it. A run in another folder keeps its results in a folder of its own.
 
 ### §4 — The test stage
 

@@ -27,7 +27,7 @@ if [[ -n "$_RT_ORDER_CACHE" ]]; then
 fi
 
 # ADR-078 §3: each file's result lines and exit code, for scripts/test-results.sh.
-# A run started inside a run of the same repository keeps none, whatever its
+# A run started inside a run, in the same working folder, keeps none, whatever its
 # temp folder (a test tier gives each its own): it never clears a folder another
 # run writes to.
 # shellcheck source=./lib/test-results-store.sh
