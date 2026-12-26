@@ -33,7 +33,7 @@ _test_assertion_fingerprints() {
             got="$(git -C "$repo" hash-object -- "$p" 2>/dev/null || printf 'ABSENT')"
             _TEST_FP_CHECKED+=("$p")
             [[ "$got" == "$want" ]] && continue
-            _TEST_FP_FINDINGS+=("$p was changed after its tests were written; the version its author wrote is restored before the next build")
+            _TEST_FP_FINDINGS+=("$p was changed after its tests were written; the version its author wrote is restored")
             _TEST_FP_FILES+=("$p")
         done < <(jq -r '(.data.testfiles // {}) | to_entries[]? | select(.value | type == "string") | "\(.key)\t\(.value)"' "$f" 2>/dev/null || true)
     done < <(jq -r '.inputs // {} | .[] | if type == "array" then .[] else . end | select(type == "string")' "$ZBUILD_STAGE_INPUTS" 2>/dev/null || true)

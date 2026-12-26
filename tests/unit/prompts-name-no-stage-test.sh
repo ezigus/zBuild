@@ -96,7 +96,7 @@ _lits() {
     for f in "$@"; do
         case "$f" in
             *.sh) awk -f "$REPO_ROOT/tests/lib/bash-strings.awk" "$f" | tr '\036' '\n' ;;
-            *) cat "$f" ;;
+            *) awk '/<!--/{c=1} !c{print} /-->/{c=0}' "$f" ;;   # a maintainer's <!-- note --> is stripped before a prompt
         esac
     done | sed -E 's/\$\{[^}]*\}//g; s/\$[A-Za-z_][A-Za-z0-9_]*//g; s/\\\([^)]*\)//g' \
         | grep -vE '^[[:space:]]*#( |$)' | grep -E '[A-Za-z]+ +[A-Za-z]+ +[A-Za-z]+' | grep -vE '==|\|\||&&|\]\]|\$\(' || true

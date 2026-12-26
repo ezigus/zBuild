@@ -76,9 +76,9 @@ fi
 assert_contains "[M7] it asks for wrong, with not reproduced as the reason" "$PROMPT" \
     "wrong — not reproduced: <the path you ran>"
 
-R="$TEST_TEMP_DIR/repo"; mkdir -p "$R/config" "$R/plugins/x"
+R="$TEST_TEMP_DIR/repo"; mkdir -p "$R/tests" "$R/plugins/x"
 printf '%s\n' 'cat <<EOF' 'If no summary is marked RESOLVE, stop.' 'EOF' > "$R/plugins/x/a.sh"
-printf 'plugins/x/a.sh\n' > "$R/config/model-facing-sources.txt"
+printf 'plugins/x/a.sh\n' > "$R/tests/model-facing-sources.txt"
 bash "$REPO_ROOT/scripts/lib/lint-plain-prompts.sh" "$R" >/dev/null 2>&1; _lrc=$?
 assert_eq "[M5] the plain-prompt lint refuses RESOLVE" "1" "$_lrc"
 

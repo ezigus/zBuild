@@ -272,9 +272,9 @@ _pr_stage_run_inner() {
         if [[ "${ZBUILD_STAGE_REQUIRES_MET:-}" != yes ]]; then
             stage_signal_end
             _pr_delivery_write_result "$artifacts_dir" fail \
-                "no hand-off: the stages pr requires did not pass, so there is nothing to deliver"
+                "no hand-off: what this stage requires did not pass, so there is nothing to deliver"
             stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" \
-                "handed nothing off: the stages pr requires did not pass" "No PR will be opened."
+                "handed nothing off: what this stage requires did not pass" "No PR will be opened."
             return 1
         fi
         local _will="open the PR"; [[ "$_route" == merge ]] && _will="open the PR and merge it when its checks pass"
