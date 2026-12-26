@@ -192,7 +192,7 @@ def fieldval($kn; $key; $val):
           # wrapped list or object joins first.
           # A finding'"'"'s fields are what its check counts on: the check'"'"'s alone.
           elif isfinding($rules[$mine[$op.id].kind]) and ($S.closes != true)
-            then .probs += ["line \($k): \($fkey) of \($op.id) is a finding'"'"'s field: only your stage'"'"'s check changes it"] | .last = null
+            then .probs += ["line \($k): \($fkey) of \($op.id) is a finding'"'"'s field: only your check changes it"] | .last = null
           elif ($mine[$op.id].set | index($fkey)) != null and ($S.edits != true) then .probs += ["line \($k): \($fkey) of \($op.id) is set already"] | .last = null
           # A lines field given again under the same move: one more item.
           elif (linesfields | index($fkey)) != null and .lf["\(.cur)|\($fkey)"] != null then
@@ -302,12 +302,12 @@ zb_rec_reply_ops_v() {
         "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_OWED_JQ $_ZB_REC_REPLY_JQ" "${_rf[@]}" 3<<< "$6" 4<<< "$4" 2>&1)" \
         || { _zro_probs="jq: ${_res//$'\n'/ }"; _ZB_REC_LIB_RC=3; return 2; }
     case "$_res" in
-        STAGE) _zro_probs="the stage given is not {by, prefix, creates}: a stage name, its two-letter id_prefix and the kinds it creates"; _ZB_REC_LIB_RC=0; return 2 ;;
+        STAGE) _zro_probs="the maker given is not {by, prefix, creates}: a name, its two-letter id_prefix and the kinds it creates"; _ZB_REC_LIB_RC=0; return 2 ;;
         NOMSG) _zro_probs="the message is not one zb_rec_message makes: make it with zb_rec_message"; _ZB_REC_LIB_RC=0; return 2 ;;
         "SETUP "*) _zro_probs="${_res#SETUP }"; _ZB_REC_LIB_RC=3; return 2 ;;
         BROKEN) _zro_probs="$_file is not a records file (not one JSON object of its shape): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2 ;;
-        "OTHER "*) _zro_probs="$_file holds ${_res#OTHER }: a stage writes only its own (the caller passed another stage's file)"; _ZB_REC_LIB_RC=0; return 2 ;;
-        "PREFIX "*) _zro_probs="$_file: ${_res#PREFIX }: the stage given is not this file's (the caller's)"; _ZB_REC_LIB_RC=0; return 2 ;;
+        "OTHER "*) _zro_probs="$_file holds ${_res#OTHER }: records are written only to their own file (the caller passed another's file)"; _ZB_REC_LIB_RC=0; return 2 ;;
+        "PREFIX "*) _zro_probs="$_file: ${_res#PREFIX }: the maker given is not this file's (the caller's)"; _ZB_REC_LIB_RC=0; return 2 ;;
     esac
     # The first line by read, the rest by its length: a pattern cut costs the square of the text.
     _ZB_REC_LIB_RC=0
@@ -414,7 +414,7 @@ zb_rec_reply_take() {
         _reply="$("$_ask" "$_p")" || { _ZB_REC_TAKE_ASK_RC=$?; _zb_rec_take_fail "the model call failed (rc $_ZB_REC_TAKE_ASK_RC): the router's disposition, not the reply's form"; return 4; }
         # A signal that landed during the call ends the take: its stage is
         # stopping, so the model is asked no more and nothing is written (#2679).
-        [[ "${_ZB_SIGNAL_FIRED:-0}" == 1 ]] && { _ZB_REC_TAKE_ASK_RC=130; _zb_rec_take_fail "a signal stopped the stage during the model call"; return 4; }
+        [[ "${_ZB_SIGNAL_FIRED:-0}" == 1 ]] && { _ZB_REC_TAKE_ASK_RC=130; _zb_rec_take_fail "a signal stopped the model call"; return 4; }
         _ZB_REC_TAKE_REPLY="$_reply"; _soft=""; _left=""; _txt="$_reply"; _pass=0
         # A problem on a line costs only the record it is on (#2798): its lines
         # are blanked and the rest read again, so all that is owed is judged on
@@ -432,7 +432,7 @@ zb_rec_reply_take() {
             if [[ -n "$_hold" ]] && { (( _n == 0 )) || [[ $_try -eq 2 && "$_ops" != "[]" ]]; }; then
                 _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_STALE="" _ZB_REC_HOLD_LEFT=""
                 _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""
-                ZB_REC_DUE="$_ZB_REC_REPLY_DUE" "$_hold" "$_ops" || { _zb_rec_take_fail "the stage could not hold the reply to its rules: ${_ZB_REC_HOLD_WHY:-it cannot read its own records}"; return 3; }
+                ZB_REC_DUE="$_ZB_REC_REPLY_DUE" "$_hold" "$_ops" || { _zb_rec_take_fail "the reply could not be held to its rules: ${_ZB_REC_HOLD_WHY:-it cannot read its own records}"; return 3; }
                 _ops="$_ZB_REC_HOLD_OPS"; _zb_rec_lines_union _probs "$_ZB_REC_HOLD_HARD"; _held=1
                 _soft+="${_soft:+${_ZB_REC_HOLD_SOFT:+$'\n'}}$_ZB_REC_HOLD_SOFT"
                 [[ -n "$_probs" ]] && _n=1

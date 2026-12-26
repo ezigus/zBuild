@@ -491,7 +491,7 @@ eval "$(declare -f _aw_real_1754 | sed 's/_aw_real_1754 ()/atomic_write ()/')"
 assert_eq "[#1754/SPEC-4] _intake_run_inner returns non-zero on intake.md failure" \
     "1" "$_s4_rc"
 assert_eq "[#1754/SPEC-4] intake-output.json carries outcome=broken" "broken" "$(_disp)"
-assert_contains "[#1754/SPEC-4] reason names intake.md" "$(_reason)" "intake.md"
+assert_contains "[#1754/SPEC-4] reason names what could not be written (#2870: by what it holds, no file named after a stage)" "$(_reason)" "the goal could not be written"
 
 cleanup_test_env
 print_test_results

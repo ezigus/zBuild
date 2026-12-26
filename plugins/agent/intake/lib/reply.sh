@@ -103,7 +103,7 @@ _ireq_take() {
     # The check is intake's validator: it closes intake's questions (ADR-077 step 8).
     [[ "$call" == check ]] && st+=',"closes":true'
     st+='}'
-    _ireq_view_v msg view "$file" owes "$call" || { _INTAKE_REQ_OUTCOME=broken; _INTAKE_REQ_WHY="intake could not read its own records ($file)"; return 1; }
+    _ireq_view_v msg view "$file" owes "$call" || { _INTAKE_REQ_OUTCOME=broken; _INTAKE_REQ_WHY="its own records could not be read ($file)"; return 1; }
     _ireq_shown_v shown "${_IREQ_TEXTS:-/dev/null}"
     if [[ "$call" == write ]]; then own="$(_ireq_write_own)"; else own="$(_ireq_check_own "$owes")"; fi
     prompt="$(stage_prompt_compose_text --fresh "$own" \
@@ -210,7 +210,7 @@ _ireq_hold() {
               else .ops += [$o | .note = {why: ($o.note.text // "")}]
                 | if $r.fields.limit == true then .limits += [{id: $o.id, text: words($r)}] else . end end
             elif $o.op == "move" and $r != null and $r.kind == "requirement" and $o.to == "rejudge" then
-              .hard += ["line \($o.line): \($o.id): only your stage'"'"'s code moves a requirement to rejudge, when the issue'"'"'s words for it change"]
+              .hard += ["line \($o.line): \($o.id): never move one to rejudge yourself: one moves to rejudge only when the issue'"'"'s words for it change"]
             elif $call == "write" and $o.op == "move" and $r != null and $r.kind == "requirement" and $o.to == "open" then .ops += [$o]
             # New words for a held requirement: a change, which starts it over
             # (ADR-077; audit A2: a rewording is a change of its own); the

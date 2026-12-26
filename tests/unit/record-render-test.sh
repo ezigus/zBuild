@@ -258,25 +258,25 @@ assert_eq "[D13] no saved folder named: the caller's, rc 3" "3|yes" "$_rc|$(_yes
 
 # ── D14 ──────────────────────────────────────────────────────────────────────
 assert_eq "[D14] rc 0 says nothing" "" "$(zb_rec_status_line 0 "$LN" build)"
-assert_eq "[D14] rc 1 with no words" "build: the records file did not carry out the call (record-file rc 1)" "$(zb_rec_status_line 1 "$LN" build)"
+assert_eq "[D14] rc 1 with no words" "the records file did not carry out the call (record-file rc 1)" "$(zb_rec_status_line 1 "$LN" build)"
 _msg="$(zb_rec_move "$LN" review_lenses RLLOCK-1 met 2>&1)"; _r=$?
-assert_eq "[D14] rc 1: the call was not carried out, in the library's words" "1|build: the records file did not carry out the call: a finding has no state met" \
+assert_eq "[D14] rc 1: the call was not carried out, in the library's words" "1|the records file did not carry out the call: a finding has no state met" \
     "$_r|$(zb_rec_status_line "$_r" "$LN" build "$_msg")"
 assert_eq "[D14] a secret in the words is masked" "no" "$(_has "$(zb_rec_status_line 1 "$LN" build "token=Zq9xYw8vUt7s refused")" Zq9x)"
-assert_eq "[D14] an unsaved id is said as new; a saved one, whichever stage's, is named" "build: the records file did not carry out the call: a new finding, a new record and RLLOCK-1, RQOPEN-1 refused" \
+assert_eq "[D14] an unsaved id is said as new; a saved one, whichever stage's, is named" "the records file did not carry out the call: a new finding, a new record and RLLOCK-1, RQOPEN-1 refused" \
     "$(zb_rec_status_line 1 "$LN" build "$_idn, $_idb and RLLOCK-1, RQOPEN-1 refused" "$SV")"
 
 _long="$(printf 'x%.0s' $(seq 1 1995)) RLLOCK-1 tail"
 _l14="$(zb_rec_status_line 1 "$LN" build "$_long" "$SV")"
-_w14="${_l14#build: the records file did not carry out the call: }"
+_w14="${_l14#the records file did not carry out the call: }"
 assert_eq "[D14] the words are cut to 2,000 characters, never inside an id" "1996|no" "${#_w14}|$(_has "$_l14" RLLOC)"
 
-assert_eq "[D14] a look-alike dash is a dash on the status line: an unsaved id hidden, a saved one named" "build: the records file did not carry out the call: a new finding and RLLOCK-1 refused" \
+assert_eq "[D14] a look-alike dash is a dash on the status line: an unsaved id hidden, a saved one named" "the records file did not carry out the call: a new finding and RLLOCK-1 refused" \
     "$(zb_rec_status_line 1 "$LN" build "$(printf '%s\u2011%s and RLLOCK\u20131 refused' "${_idn%-*}" "${_idn##*-}")" "$SV")"
 for _dc in 02D7 2010 2012 2014 2015 2043 2212 FE58 FE63 FF0D 2500 05BE 3161 4E00; do
     printf -v _dch "\\u$_dc"; printf -v _dch "$_dch"
     _o14="$(LC_ALL=C zb_rec_status_line 1 "$LN" build "${_idn%-*}${_dch}${_idn##*-} refused" "$SV")"
-    assert_eq "[D14] U+$_dc in an id on the status line, in a C locale: a dash, the id hidden" "build: the records file did not carry out the call: a new finding refused" "$_o14"
+    assert_eq "[D14] U+$_dc in an id on the status line, in a C locale: a dash, the id hidden" "the records file did not carry out the call: a new finding refused" "$_o14"
 done
 _long="$(printf 'é%.0s' $(seq 1 3996))RLLOCK-12 refused"
 assert_eq "[D14] a long message is never cut inside an id: no unsaved id shown as a saved one" "no" \
@@ -299,10 +299,10 @@ assert_eq "[D14] a zero-width space inside a token, in a C locale: dropped, the 
 mkdir -p "$T/saved-results"; cp "$SV/records-lens.json" "$T/saved-results/"
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 stage_result_write "$T/saved-results/test-output.json" pass "the suite passed" "{\"records\": [{\"id\": \"$_idn\", \"kind\": \"finding\"}]}"
-assert_eq "[D14] a saved result that names an id is saved output: the id is shown" "build: the records file did not carry out the call: $_idn refused" \
+assert_eq "[D14] a saved result that names an id is saved output: the id is shown" "the records file did not carry out the call: $_idn refused" \
     "$(zb_rec_status_line 1 "$LN" build "$_idn refused" "$T/saved-results")"
 _many=""; for _i in $(seq 1 250); do _many+="RLNOPE-$_i "; done
-_l14b="$(zb_rec_status_line 1 "$LN" build "$_many" "$SV")"; _w14b="${_l14b#build: the records file did not carry out the call: }"
+_l14b="$(zb_rec_status_line 1 "$LN" build "$_many" "$SV")"; _w14b="${_l14b#the records file did not carry out the call: }"
 assert_eq "[D14] the cut comes after ids are hidden: the words stay within 2,000 characters" "yes" "$( (( ${#_w14b} <= 2000 )) && echo yes || echo no)"
 
 # ── D15 ──────────────────────────────────────────────────────────────────────
@@ -310,7 +310,7 @@ D47="$T/records-d47.json"; zb_rec_new_v _id "$D47" review_lenses finding RLLINE 
 assert_eq "[D15] markdown masks each line on its own: a short value at a line end does not take the next line" "yes" \
     "$(_has "$(zb_rec_render_people "$SV" markdown "$D47")" '<br> \*\*\*\* the retry loop never ends')"
 assert_eq "[D15] rc 3: the setup failed the call, why, the library's words last" \
-    "build: the records file $LN could not be used as set up (record-file rc 3): fix what the library said (the disk, the folder, the rules, the files given, jq), then try again (the library said: Permission denied)" \
+    "the records file $LN could not be used as set up (record-file rc 3): fix what the library said (the disk, the folder, the rules, the files given, jq), then try again (the library said: Permission denied)" \
     "$(zb_rec_status_line 3 "$LN" build "Permission denied")"
 _dg="$T/records-dg.json"; _dg2="$T/records-dg2.json"; zb_rec_new_v _id "$_dg" build change BUDISA "a"; zb_rec_new_v _id "$_dg2" build change BUDISB "b"
 _m="$(zb_rec_view "$_dg" "$_dg2" 2>&1 > /dev/null)"; _rc=$?
@@ -319,7 +319,7 @@ assert_eq "[D15] files that disagree: the setup's fault, said so; no one told to
     "$_rc|$([[ "$_o" == *"put back"* || "$_o" == *"start it again"* ]] && echo yes || echo no)|$([[ "$_o" == *"both hold build's records"* ]] && echo yes || echo no)"
 _b2="$T/records-broken.json"
 assert_eq "[D15] rc 2: what to do first, the library's words last" \
-    "build: the records file $_b2 cannot be used (record-file rc 2): zb_rec_check $_b2 names why; put back its saved copy (the run's state branch) once zb_rec_check finds it sound: never start it again, which would give its ids again (with no saved copy yet, no id of it has reached people: move it aside to start it again) (the library said: it is broken)" \
+    "the records file $_b2 cannot be used (record-file rc 2): zb_rec_check $_b2 names why; put back its saved copy (the run's state branch) once zb_rec_check finds it sound: never start it again, which would give its ids again (with no saved copy yet, no id of it has reached people: move it aside to start it again) (the library said: it is broken)" \
     "$(zb_rec_status_line 2 "$_b2" build "it is broken")"
 mkdir -p "$T/records-dir.json"
 assert_eq "[D15] a folder: move it aside first" "yes" "$(_has "$(zb_rec_status_line 2 "$T/records-dir.json" build)" "$T/records-dir.json is a folder: move it aside, then")"

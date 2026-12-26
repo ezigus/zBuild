@@ -46,7 +46,7 @@ zb_stage_msg_v() {
         declare -F zb_stage_file_v >/dev/null 2>&1 || source "$_SRA_DIR/item-ids.sh"
         zb_stage_file_v _man
     fi
-    [[ -r "$_man" ]] || { _ZB_ABOUT_WHY="no stage file for the stage being run"; return 1; }
+    [[ -r "$_man" ]] || { _ZB_ABOUT_WHY="its manifest cannot be read"; return 1; }
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         [[ "$_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _self="${BASH_REMATCH[1]}"; break; }
     done < "$_man"
@@ -244,15 +244,15 @@ zb_stage_index_records_v() {
     local -a _zic=()
     _zir=()
     if [[ -n "${ZBUILD_STAGE_INPUTS:-}" && -s "$ZBUILD_STAGE_INPUTS" ]]; then
-        [[ -n "${ZBUILD_STAGE_RECORDS+x}" ]] || { _ZB_ABOUT_WHY="the input index came without its records files (ZBUILD_STAGE_RECORDS)"; return 1; }
+        [[ -n "${ZBUILD_STAGE_RECORDS+x}" ]] || { _ZB_ABOUT_WHY="the input index came without its list of records files"; return 1; }
         while IFS= read -r _l; do [[ -n "$_l" ]] && _zic+=("$_l"); done <<< "${ZBUILD_STAGE_RECORDS:-}"
     elif [[ -n "${ZBUILD_STAGE_RECORDS+x}" ]]; then
         # Dispatched (the list is handed on, empty or not) with no index: the
         # engine could not write it. Never the folders: a file the index does
         # not list does not exist for the stage.
-        _ZB_ABOUT_WHY="the engine wrote no input index for this stage (ZBUILD_STAGE_INPUTS): its records files cannot be known"; return 1
+        _ZB_ABOUT_WHY="no input index was written: the records files cannot be known"; return 1
     else
-        printf 'record-file: no input index was handed on (a stage run by hand): no records are read\n' >&2
+        printf 'record-file: no input index was handed on (run by hand): no records are read\n' >&2
     fi
     zb_stage_records_only_v _zir ${_zic[@]+"${_zic[@]}"}
 }

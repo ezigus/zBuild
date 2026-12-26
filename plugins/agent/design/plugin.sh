@@ -140,7 +140,7 @@ _design_show() {
     local _st="${ZBUILD_CURRENT_STAGE:-design}" _out=""
     declare -F stage_io_begin >/dev/null 2>&1 || return 0
     _out="$(zb_rec_render_people "${ZBUILD_STATE_DIR:-${2%/*}}/saved" terminal "$1" 2>/dev/null)" || return 0
-    stage_io_begin --stage "$_st" --kind computed --input "the records design keeps: $1" >/dev/null 2>&1 || return 0
+    stage_io_begin --stage "$_st" --kind computed --input "the records kept: $1" >/dev/null 2>&1 || return 0
     stage_io_end --stage "$_st" --kind computed --seq "${_STAGE_IO_LAST_SEQ:-}" --output "$_out" >/dev/null 2>&1 || true
 }
 

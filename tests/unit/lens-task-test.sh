@@ -85,7 +85,7 @@ for _t in "$REPO_ROOT"/config/templates/simple.yaml; do
             continue
         fi
         _missing=""
-        for _part in "What this lens looks for" "Not a finding" "Where these problems come from" "Severity"; do
+        for _part in "What you look for" "Not a finding" "Where these problems come from" "Severity"; do
             grep -qF -- "$_part" "$_f" || _missing+="[$_part] "
         done
         assert_eq "[L1] ${_t##*/}: $_l's job says what it looks for, what is not a finding, where its problems come from, and its severity" "" "$_missing"
@@ -136,7 +136,7 @@ assert_eq "[L3] the lens ended misconfigured" "misconfigured" \
 # A lens name that is not a plain name is no lens: a path does not reach a file.
 # A job file where ../x would land from the lens folder: only the name check
 # keeps it out.
-mkdir -p "$TEST_TEMP_DIR/t3/lenses"; printf 'What this lens looks for: TRAVERSAL\n' > "$TEST_TEMP_DIR/t3/x.md"
+mkdir -p "$TEST_TEMP_DIR/t3/lenses"; printf 'What you look for: TRAVERSAL\n' > "$TEST_TEMP_DIR/t3/x.md"
 : > "$CALLS"
 ( export ZBUILD_ARTIFACT_DIR="$AD" ZBUILD_STATE_DIR="$TEST_TEMP_DIR"; _RL_LENSES_DIR="$TEST_TEMP_DIR/t3/lenses"
   _review_lens_run_inner "../x" "" "$AD/bundle.txt" "$AD/lens-trav-output.json" "$AD" ) >/dev/null 2>&1
@@ -176,7 +176,7 @@ done
 # false — the old code did the same — so it never went back to be fixed.
 _p6="$(_rl_build_lens_prompt scope "EVIDENCE" "CONTEXT" 2>/dev/null | tr -s '[:space:]' ' ')"
 assert_contains "[L6] work asked for and not done is the change's" "$_p6" \
-    "Something the issue or the design asks this change to do, and the change does not do, is the change's: introduced is true, even where the code before the change behaved the same way."
+    "Something the issue or the plan asks this change to do, and the change does not do, is the change's: introduced is true, even where the code before the change behaved the same way."
 
 # ── L7 ───────────────────────────────────────────────────────────────────────
 # Build's summary, made by build's own writer, with step 1 answered not needed
@@ -212,7 +212,7 @@ assert_contains "[L7] the lens is shown the accepted not-needed answer" "$_ctx" 
     "DSAMND-1: not needed: plugin.sh already adds zbuild:claimed in claim_coordinator_claim"
 _p7="$(_rl_build_lens_prompt scope "EVIDENCE" "CONTEXT" 2>/dev/null | tr -s '[:space:]' ' ')"
 assert_contains "[L7] ...and told it is not undone work unless the reason is wrong" "$_p7" \
-    "A design step answered not needed, its check accepting the reason (THE DESIGN STEPS FOUND NOT NEEDED), is not undone work; report it only if you show the reason is wrong, quoting the code that shows it."
+    "A step of the plan answered not needed, its check accepting the reason (THE PLAN'S STEPS FOUND NOT NEEDED), is not undone work; report it only if you show the reason is wrong, quoting the code that shows it."
 
 cleanup_test_env
 print_test_results

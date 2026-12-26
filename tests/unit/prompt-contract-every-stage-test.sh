@@ -8,7 +8,7 @@
 #
 #   E1 [change]: the six sections, each once, in the contract order — From the
 #                repo, What you own, What you judge against, Previous work, What
-#                you must not do, Rules for this stage (#2678: design's
+#                you must not do, The engine's rules (#2678: design's
 #                records are the design every stage reads)
 #   E2 [change]: the engine's three blocks sit in their own sections, unchanged
 #                — for each check call too: design's, test-author's and build's
@@ -233,11 +233,11 @@ done
 assert_eq "[E3] every model-calling stage has a composer here" "" "$_missing"
 assert_eq "[E3] the model-calling stages were found (fixture live; 6 since #2680 removed monitor)" "1" "$([[ ${#STAGES[@]} -ge 6 ]] && echo 1 || echo 0)"
 
-SECTIONS=("## From the repo" "## What you own" "## What you judge against" "## Previous work" "## What you must not do" "## Rules for this stage")
+SECTIONS=("## From the repo" "## What you own" "## What you judge against" "## Previous work" "## What you must not do" "## The engine's rules")
 
 # _section_of <file> <line-text> — the contract section a line sits in.
 _section_of() {
-    awk -v want="$2" '/^## (From the repo|What you own|What you judge against|Previous work|What you must not do|Rules for this stage)$/ { sec = $0 }
+    awk -v want="$2" '/^## (From the repo|What you own|What you judge against|Previous work|What you must not do|The engine\x27s rules)$/ { sec = $0 }
         $0 == want { print sec; exit }' "$1"
 }
 
@@ -254,7 +254,7 @@ _check() {
     assert_eq "[E1] $s: each section once" "1 1 1 1 1 1 " "$counts"
     assert_eq "[E2] $s: From the repo holds the engine's block" "## From the repo" "$(_section_of "$f" REPO-BLOCK-SENTINEL)"
     assert_eq "[E2] $s: Previous work holds the engine's block" "## Previous work" "$(_section_of "$f" PREVIOUS-WORK-SENTINEL)"
-    assert_eq "[E2] $s: Rules for this stage holds the engine's block" "## Rules for this stage" "$(_section_of "$f" RULES-BLOCK-SENTINEL)"
+    assert_eq "[E2] $s: The engine's rules holds the engine's block (#2870: the heading names no stage)" "## The engine's rules" "$(_section_of "$f" RULES-BLOCK-SENTINEL)"
 }
 
 for _s in "${STAGES[@]}"; do
@@ -298,10 +298,11 @@ for _s in test-author test-author-check build build-check; do
 done
 
 # Every stage's prompt, whole, its headings too: the engine's headings name no
-# stage either (#2870, ADR-067 §3).
+# stage either (#2870, ADR-067 §3). Set aside: the records shown and the issue's
+# own words (data).
 for f in "$RAW"/*.txt; do
     assert_eq "[#2870/NS1] ${f##*/}: the whole prompt, headings too, names no stage" "" \
-        "$(zb_test_other_stage_words "$REPO_ROOT" "$(awk '/^[A-Z][A-Z0-9]+-[0-9]+(\.[0-9]+)*: /{r=1} r && /^$/{r=0; next} !r && !/^ *- \[?[A-Z][A-Z0-9]+-[0-9]+/' "$f" | tr -s '[:space:]' '\n' | grep -v / || true)")"
+        "$(zb_test_other_stage_words "$REPO_ROOT" "$(awk '/^[A-Z][A-Z0-9]+-[0-9]+(\.[0-9]+)*: /{r=1} r && /^$/{r=0; next} !r && !/^ *- \[?[A-Z][A-Z0-9]+-[0-9]+/ && !/ISSUE-TEXT: /' "$f" | tr -s '[:space:]' '\n' | grep -v / || true)")"
 done
 
 # ─── E5: no stage frames a persona ──────────────────────────────────────────

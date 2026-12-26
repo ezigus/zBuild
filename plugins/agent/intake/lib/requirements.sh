@@ -140,7 +140,7 @@ _intake_requirements_take() {
     if [[ -n "$_IREQ_OPEN" ]]; then
         _ireq_take write "$file" "$issue" || return 1
         _ireq_take check "$file" "$issue" || return 1
-        [[ -z "$_IREQ_OPEN" ]] || { _INTAKE_REQ_OUTCOME=unusable; _INTAKE_REQ_WHY="intake's check still finds the list wrong after the writing call's second turn: $_IREQ_OPEN"; return 1; }
+        [[ -z "$_IREQ_OPEN" ]] || { _INTAKE_REQ_OUTCOME=unusable; _INTAKE_REQ_WHY="the check still finds the list wrong after the writing call's second turn: $_IREQ_OPEN"; return 1; }
     fi
     _ireq_texts_hold "$file" "$_IREQ_TEXTS" || return 1
     # Only now do the records hold what the fingerprint describes.

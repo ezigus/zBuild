@@ -377,7 +377,7 @@ for _s in '{"by": "build", "prefix": "BU", "creates": ["nokind"]}' '{"by": "buil
     _nf="$T/p6-none-$RANDOM.json"
     zb_rec_reply_take "$_nf" "$_msg" "$_s" _ask_n "p" > /dev/null 2> "$T/p6b.err"; _rc=$?
     assert_eq "[P6] a stage spec ${_s@Q} is the caller's: rc 3, not asked, the library's rc 0, named, nothing written" "3|0|0|yes|no" \
-        "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$_ZB_REC_LIB_RC|$(_yes grep -q 'the stage given is not' "$T/p6b.err")|$([[ -e "$_nf" ]] && echo yes || echo no)"
+        "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$_ZB_REC_LIB_RC|$(_yes grep -q 'the maker given is not' "$T/p6b.err")|$([[ -e "$_nf" ]] && echo yes || echo no)"
 done
 # The file put back from a copy older than the message: the record shown is gone from it.
 _G="$T/records-gate.json"; zb_rec_new_v _id "$_G" test finding TEGATE "first"; zb_rec_new_v _id "$_G" test finding TEGATE "second"

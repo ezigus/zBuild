@@ -59,7 +59,7 @@ _design_checks() {
     # ── C2: a contract — at least one SPEC ──────────────────────────────────
     local _accept_ok=0
     if zb_design_has_contract "$rec"; then _accept_ok=1
-    else _dck_add "ACCEPTANCE_MISSING (the design has no SPEC)"; fi
+    else _dck_add "ACCEPTANCE_MISSING (the plan has no SPEC)"; fi
 
     # ── C3 STATUS, C10 PARTS (#2304, #2467; ADR-069 §3) ─────
     if (( _accept_ok )); then
@@ -120,7 +120,7 @@ _design_checks() {
             _ln_all="${_ln_all#*"${BASH_REMATCH[0]}"}"
             [[ "$_ln_seen" == *" $_ln_tok "* ]] && continue
             _ln_seen+="$_ln_tok "
-            _dck_add "LINE_NUMBER $_ln_tok (a line number in the design)"
+            _dck_add "LINE_NUMBER $_ln_tok (a line number in the plan)"
         done
     fi
 
@@ -145,7 +145,7 @@ _design_checks() {
     # ── C5 WIRING: stated ("none" ok); each file exists and is no test ──────
     if (( _accept_ok )); then
         if ! acceptance_list_wiring "$rec" >/dev/null 2>&1; then
-            _dck_add "WIRING_MISSING (the design states no wiring)"
+            _dck_add "WIRING_MISSING (the plan states no wiring)"
         else
             local _w
             while IFS= read -r _w; do
@@ -179,7 +179,7 @@ _design_checks() {
             local _sm="" _sp
             [[ "$_sv" != *-* ]] && for _sp in "${_ZBD_SPECS[@]}"; do [[ "$_sp" == "$_sv"-* ]] && _sm+=" $_sp"; done
             if [[ "$_sm" == " "*" "* ]]; then _dck_add "STEP_AMBIGUOUS_SPEC $_sv (step $_sid; matches: ${_sm# })" "$_sid"
-            else _dck_add "STEP_UNKNOWN_SPEC $_sv (step $_sid serves an id that is no SPEC of the design)" "$_sid"; fi
+            else _dck_add "STEP_UNKNOWN_SPEC $_sv (step $_sid serves an id that is no SPEC of the plan)" "$_sid"; fi
         done
     done
 

@@ -100,7 +100,7 @@ prev
 ## What you must not do
 
 limits
-## Rules for this stage
+## The engine's rules
 
 rules
 EOF

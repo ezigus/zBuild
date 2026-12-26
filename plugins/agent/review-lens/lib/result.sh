@@ -58,7 +58,7 @@ _review_lens_interrupt_handler() {
         [[ -n "$_rih_notes" ]] && _rih_body="What it noted before it was stopped (partial):"$'\n\n'"$_rih_notes"
         local _rih_by=""; _rl_by_v _rih_by "$_rih_lens"
         stage_summary_write "${_rl_out_ref%-output.json}-summary.md" "${_rih_by:-the $_rih_lens lens}" "skip" \
-            "the ${_rih_lens} lens was stopped before it finished" "$_rih_body" 2>/dev/null || true
+            "stopped before it finished" "$_rih_body" 2>/dev/null || true
     fi
     # Ctrl-C reaches the whole process group: this trap fires AND the router
     # subshell returns 130. Record the write so the rc=130 branch skips its own.
@@ -84,5 +84,5 @@ _review_lens_id() {
 # _rl_summary_head_v <var> <lens> <normalized-json> [body-var] — #2476: what
 # the lens found, or that it found nothing (stage_lens_findings_head_v).
 _rl_summary_head_v() {
-    stage_lens_findings_head_v "$1" "$3" "reviewed the change through the $2 lens: found no problem" "${4:-}"
+    stage_lens_findings_head_v "$1" "$3" "reviewed the change: found no problem" "${4:-}"
 }

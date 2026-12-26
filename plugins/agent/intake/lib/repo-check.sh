@@ -37,7 +37,7 @@ _irc_prompt() {
     [[ "${4:-}" == goal ]] && what="ISSUE REQUIREMENTS — the run's goal, as one record: judge it whole, as one requirement."
     cat <<EOF
 You are checking whether an ISSUE still makes sense against the repository as
-it is, before anyone designs or builds anything for it.
+it is.
 
 ## What you own
 One judgement for every requirement in ISSUE REQUIREMENTS, by its id: does the
@@ -237,7 +237,7 @@ _intake_repo_check() {
         # Its open findings about those it judges, shown with their answers (ADR-068 §4).
         | [$fs[] | select((.fields.about // "") as $a | $owed | index($a)) | .id] as $fo
         | [($goal | tostring), ($ids | join(" ")), ($owed | join(" ")), ($cl | tojson), (($fs | length) - ($cl | length) | tostring), ($fo | join(" "))]
-        | join("\u001e")' 2>/dev/null)" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="intake could not read its own records ($file)"; return 1; }
+        | join("\u001e")' 2>/dev/null)" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="its own records could not be read ($file)"; return 1; }
     IFS=$'\x1e' read -r goal ids owed closes live fo <<< "$o"
     # An issue's texts with no list written: broken. No texts: nothing to judge.
     if [[ "$goal" != true && ! -s "$file" && -s "$texts" ]]; then
@@ -245,7 +245,7 @@ _intake_repo_check() {
         return 1
     fi
     if [[ "$closes" != "[]" ]] && ! zb_rec_apply "$file" intake "$closes" > /dev/null 2>&1; then
-        _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="intake could not write its records ($file)"; return 1
+        _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="the records could not be written ($file)"; return 1
     fi
     if [[ -n "${owed// }" ]]; then
         root="${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
@@ -256,7 +256,7 @@ _intake_repo_check() {
         [[ -s "$file" && "$goal" == true ]] && files=("$file" "$texts")
         msg="$(zb_rec_message engine intake "$owed${fo:+ $fo}" "" "${files[@]}" 2>/dev/null)" \
             && view="$(zb_rec_render_prompt "$msg" "${files[@]}" 2>/dev/null)" \
-            || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="intake could not read the records it judges"; return 1; }
+            || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="the records judged could not be read"; return 1; }
         _ireq_shown_v issue "$texts"
         local framed rc=0 tier=T2
         [[ "$goal" == true ]] && goal=goal || goal=""
@@ -280,12 +280,12 @@ _intake_repo_check() {
                 _INTAKE_REPO_OUTCOME="${_INTAKE_REPO_OUTCOME:-unavailable}" _INTAKE_REPO_REASON="the model call failed (${_rr:-rc=$_ZB_REC_TAKE_ASK_RC})"
                 return 1 ;;
             2)  _INTAKE_REPO_OUTCOME=unusable _INTAKE_REPO_REASON="the answer could not be used, even when asked again: ${_ZB_REC_TAKE_WHY#unusable: }"; return 1 ;;
-            *)  _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="intake could not write its records: ${_ZB_REC_TAKE_WHY:-the records write failed}"; return 1 ;;
+            *)  _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="the records could not be written: ${_ZB_REC_TAKE_WHY:-the records write failed}"; return 1 ;;
         esac
         local said="${_ZB_REC_HOLD_X[0]:-}" left="${_ZB_REC_HOLD_X[2]:-}"
         _INTAKE_REPO_NOTES="${_ZB_REC_TAKE_NOTES%$'\n'}"
         [[ -n "$said" ]] || said='{"held":[],"claims":[]}'
-        _irc_close "$file" "$said" "$ids" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="intake could not close its findings ($file)"; return 1; }
+        _irc_close "$file" "$said" "$ids" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="its findings could not be closed ($file)"; return 1; }
         # A finding left out (F14): its requirement is not judged, so this try
         # cannot pass; the rest of the answer is kept.
         if [[ -n "$left" ]]; then
@@ -311,7 +311,7 @@ _irc_finish() {
             | (rec_words | ltrimstr($a + " ")) as $t
             | {line: "- \($a) (\($words[$a] // "")) \($t) — \(.fields.quote // "")", name: "\($a) \($w[.fields.type])"}] as $p
         | [($total | if . == 0 then 1 else . end), ($p | length), ([$p[].name] | join(", ")), ([$p[].line] | join("\n"))]
-        | map(tostring | gsub("\u001e"; " ")) | join("\u001e")' "$1" 2>/dev/null)" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="intake could not read its own records ($1)"; return 1; }
+        | map(tostring | gsub("\u001e"; " ")) | join("\u001e")' "$1" 2>/dev/null)" || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="its own records could not be read ($1)"; return 1; }
     IFS=$'\x1e' read -r -d '' total n names _INTAKE_REPO_BODY <<< "$o" || true
     _INTAKE_REPO_BODY="${_INTAKE_REPO_BODY%$'\n'}"
     if (( n == 0 )); then _INTAKE_REPO_OUTCOME=pass; return 0; fi

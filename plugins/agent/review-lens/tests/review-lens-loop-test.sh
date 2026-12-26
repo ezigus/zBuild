@@ -75,7 +75,7 @@ _out() { jq -r "$2" "$artifact_dir/lens-$1-output.json" 2>/dev/null; }
 _p="$(_rl_build_lens_prompt correctness "diff" "")"
 assert_contains "R1: critical is defined" "$_p" '`critical`: the change makes the program unsafe or wrong for everyone: data loss, a security hole, or the run breaking on a normal path.'
 assert_contains "R1: high is defined" "$_p" '`high`: the change is wrong on a path the issue cares about, or breaks something it should not touch.'
-assert_contains "R1: medium is defined" "$_p" '`medium`: the change works, but a realistic case gets it wrong, a test does not prove what it claims, or the design leaves a gap that will cause the next bug.'
+assert_contains "R1: medium is defined" "$_p" '`medium`: the change works, but a realistic case gets it wrong, a test does not prove what it claims, or the plan leaves a gap that will cause the next bug.'
 assert_contains "R1: low is defined" "$_p" '`low`: style, wording, a small inefficiency, or hardening against an unlikely case.'
 assert_contains "R1: each finding says what must change" "$_p" 'fix: <the kind that must change: change, design-part, issue-text, requirement or test; if you cannot tell which, each it could be, as words, and say so>'
 assert_contains "R1: issue-text is shown by what its records hold: the issue's own words (ADR-068 §4)" "$_p" "- issue-text: the issue's own words"

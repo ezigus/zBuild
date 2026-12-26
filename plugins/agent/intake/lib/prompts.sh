@@ -47,7 +47,7 @@ When the issue says not to do something, decide which it is:
 - Something the change must keep doing, which a test can show: a requirement.
 - A note that another issue covers something ("two runs at once is #2534"):
   not a requirement. Leave it out.
-- Something the change must not build, which no test can show was not built:
+- Something the change must not do, which no test can show was not done:
   a limit — a requirement with the line limit: true; a limit starts "Do not"
   or "Never".
 
@@ -56,8 +56,8 @@ a paraphrase or a part of a sentence.
 
 When a requirement refers to another of the issue's items by the issue's own
 name for it (R1, R1–R5), write the id of the requirement it means instead, for
-each one it means: every later stage sees only these records, never the
-issue's names.
+each one it means: the records are read on their own, without the issue's
+names.
 
 Your records from earlier runs are shown under THE RECORDS. They are a
 starting point, not the whole issue: read the whole issue for every requirement
@@ -67,8 +67,8 @@ it states, and make each one they miss.
   removed only once the issue no longer states it.
 - One in rejudge: the issue's words for it changed. Move it to open with its
   words as the issue now writes them, or to removed, saying why. Never move one
-  to rejudge yourself: only your stage's code moves a requirement to rejudge,
-  when the issue's words for it change.
+  to rejudge yourself: one moves to rejudge only when the issue's words for it
+  change.
 
 The findings shown under THE RECORDS — your check's, and the repository
 check's — never change the list themselves (audit F15). A finding of type
@@ -132,7 +132,7 @@ Its about: a finding of type misread or not-asked is about one requirement in
 the list; what the list misses is about no requirement: no about: line.
 
 - missing — a requirement the issue states that the list misses, or something
-  the issue says the change must not build (a limit, its "Do not" or
+  the issue says the change must not do (a limit, its "Do not" or
   "Never"). Its quote is the issue's whole sentence or item for it — in the
   issue's own words, never a paraphrase and never a part of a sentence.
 - misread — a listed requirement that is not the issue's own words, or is

@@ -1,4 +1,4 @@
-What this lens looks for: production risk the change brings — a failure that spreads further than it should, an error swallowed so a failed step reads as a pass, a failure that leaves no event or status line saying why, a call to something outside the program with no timeout, anything taken — a claim, a lock, a label, a file — that a crash or an interrupt leaves behind, and a risky step with no way back.
+What you look for: production risk the change brings — a failure that spreads further than it should, an error swallowed so a failed step reads as a pass, a failure that leaves no event or status line saying why, a call to something outside the program with no timeout, anything taken — a claim, a lock, a label, a file — that a crash or an interrupt leaves behind, and a risky step with no way back.
 
 Fails loudly means an event or a status line, not only a message on stderr. A deliberate fail-open must be visible the same way: an event or a status line says it happened.
 

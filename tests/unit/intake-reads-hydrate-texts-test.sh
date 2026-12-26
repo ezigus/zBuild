@@ -88,7 +88,7 @@ mv "$ARTIFACT_DIR/hydrate-output.json" "$TEST_TEMP_DIR/hr.json"
 mv "$ARTIFACT_DIR/hydrate-output.json" "$TEST_TEMP_DIR/hres.json"
 _intake
 assert_eq "[I4] intake stops misconfigured" "1|misconfigured" "$IN_RC|$(jq -r '.outcome' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)"
-assert_contains "[I4] ...saying no stage read the issue" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)" "no stage read issue #$ZBUILD_ISSUE"
+assert_contains "[I4] ...saying no stage read the issue" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null)" "issue #$ZBUILD_ISSUE was not read"
 
 print_test_section "I5: a placeholder"
 rm -f "$IR"; _set_gh_mock "x" "y" 1

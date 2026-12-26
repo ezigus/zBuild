@@ -57,25 +57,24 @@ _rl_build_lens_prompt() {
     zb_record_form_v rf
     cat <<PROMPT
 ## What you own
-A report for the "${lens}" lens: each problem in the change you can say what
-makes happen, and quote the code that shows it, as this lens judges it — each a
-record of yours.
+A report on the change, judged for what you look for below: each problem in
+the change you can say what makes happen, and quote the code that shows it —
+each a record of yours.
 
 ${job}
 
 A problem the change introduced at a severity the template names sends the
-change back for another round, to the stage that can fix it. For each problem,
+change back for another round, to be fixed. For each problem,
 say whether the change INTRODUCED it (or made it worse), or whether the code before the change already did the same thing.
-Something the issue or the design asks this change to do, and the change does
+Something the issue or the plan asks this change to do, and the change does
 not do, is the change's: introduced is true, even where the code before the
 change behaved the same way.
-A design step answered not needed, its check accepting the reason (THE DESIGN
-STEPS FOUND NOT NEEDED), is not undone work; report it only if you
+A step of the plan answered not needed, its check accepting the reason (THE
+PLAN'S STEPS FOUND NOT NEEDED), is not undone work; report it only if you
 show the reason is wrong, quoting the code that shows it.
 Compare the change with the issue it was made for. If the change does not
 deliver part of what the issue asked for, report it as a finding: name any part
-of the issue that the change does not deliver, judged as the "${lens}" lens
-judges.
+of the issue that the change does not deliver, judged for what you look for.
 Where the change reads data another part of the code writes, you open the
 code that writes it, then check the change uses the names and shapes it really
 produces, and that its tests make such data with that code, not by hand.
@@ -102,7 +101,7 @@ ${P}CODE: open — <what is wrong, and every other place with the same problem> 
 type: finding
 severity: <low, medium, high or critical>
 category: <a short category, e.g. logic, injection, coverage>
-introduced: <true if this change introduced or worsened it, or did not do what the issue or design asked of it; false if the code before the change already did this and nothing asked this change to change it>
+introduced: <true if this change introduced or worsened it, or did not do what the issue or plan asked of it; false if the code before the change already did this and nothing asked this change to change it>
 trigger: <what makes it happen on a real run>
 ${_fl}
 quote: <file> | <the exact line that shows it, copied from the file as it is now, or a line the change removed>
@@ -112,17 +111,17 @@ quote: <file> | <the exact line that shows it, copied from the file as it is now
   not there is asked about again. Copy it exactly, on one line; nothing in your
   answer is escaped.
 - ACCEPTED IF says what must be true for the part to be accepted, in the issue's
-  words — never how to build it: no file, function, command or code. Not this:
+  words — never how to make it: no file, function, command or code. Not this:
   ACCEPTED IF: runner.sh calls plugin_hook_call on the claim-coordinator folder
   but this:
-  ACCEPTED IF: the engine itself calls the claim coordinator's claim and release hooks through the plugin registry
-- If you find nothing for this lens, answer LOOP_COMPLETE alone.
+  ACCEPTED IF: the engine itself calls the claim coordinator's hooks through the plugin registry
+- If you find nothing, answer LOOP_COMPLETE alone.
 ${rf}
 
 SEVERITY — grade each finding on this one scale:
 - \`critical\`: the change makes the program unsafe or wrong for everyone: data loss, a security hole, or the run breaking on a normal path.
 - \`high\`: the change is wrong on a path the issue cares about, or breaks something it should not touch.
-- \`medium\`: the change works, but a realistic case gets it wrong, a test does not prove what it claims, or the design leaves a gap that will cause the next bug.
+- \`medium\`: the change works, but a realistic case gets it wrong, a test does not prove what it claims, or the plan leaves a gap that will cause the next bug.
 - \`low\`: style, wording, a small inefficiency, or hardening against an unlikely case.
 
 KINDS — say what must change for each finding, one of these, by what a record
@@ -134,8 +133,8 @@ Behaviour the issue asks for that the change does not do, and that no requiremen
 A problem you suspect but cannot confirm is not left out: write it as a
 suspicion — the same block with type: suspicion and a line saying what would
 confirm it or rule it out (confirm_by: <…>) — and judge the rest of the change.
-It sends the change round once, to the stage that creates the kind it names,
-which runs what would confirm it and answers whether it holds.
+It sends the change round once: what would confirm it is run, and whether it
+holds is answered.
 
 Words of the issue that could be read two ways are a question, quoting them;
 judge by the reading you assumed and say which:
@@ -149,7 +148,7 @@ issue answers is answered by its id, the issue's words that answer it under it:
 <its id>: open — answered: <how the issue answers it>
 quote: <the issue's words that answer it>
 ${shown:+
-THE RECORDS SHOWN TO YOU: your findings so far, what other stages raised about
+THE RECORDS SHOWN TO YOU: your findings so far, the findings raised about
 them, and the records of the kinds you see. Keep a finding of yours that still
 holds by writing it again as it is.
 A finding you report again keeps the grade you gave it, unless you quote what changed.
@@ -172,7 +171,7 @@ ${evidence}
 
 ## What you must not do
 - Describe what you find; do NOT recommend a merge action, and do NOT name
-  which stage should fix it: say what would fix it.
+  who should fix it: say what would fix it.
 
 Write your answer now: records only.
 PROMPT

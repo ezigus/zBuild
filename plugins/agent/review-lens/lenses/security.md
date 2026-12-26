@@ -1,4 +1,4 @@
-What this lens looks for: security weaknesses the change brings in — a command or query built from outside input, a secret written where it can be read (a log, an output, an error message), a path taken from outside input and used without checking it stays where it should, and outside input used without being checked where it enters (a command line, a parser, a configuration file).
+What you look for: security weaknesses the change brings in — a command or query built from outside input, a secret written where it can be read (a log, an output, an error message), a path taken from outside input and used without checking it stays where it should, and outside input used without being checked where it enters (a command line, a parser, a configuration file).
 
 Not a finding:
 - a weakness that needs the code's own variables, functions or files changed first: whoever can change those can already do anything;

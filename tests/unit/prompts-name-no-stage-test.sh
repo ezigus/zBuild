@@ -98,7 +98,7 @@ _lits() {
             | awk -F'"' '{for (i = 2; i <= NF; i += 2) print $i}' | grep -vE '\]\]|\|\||&&|=|\$\(|\)\?' || true
         grep -E "printf (-- )?'" "$f" | awk -F"'" '{print $2}' || true
         grep -vE '^\s*#' "$f" | grep -oE "=[$]?'[^']+'" | sed -E "s/^=[$]?'//; s/'\$//" || true
-        awk 'h && $0 ~ "^[ \t]*" t "$" {h=0; next} h {print} !h && match($0, /<<-?[ ]*\x27?[A-Za-z_]+\x27?/) {t=substr($0, RSTART, RLENGTH); gsub(/[<\x27 -]/, "", t); h=1}' "$f"
+        awk 'h && $0 ~ "^[ \t]*" t "$" {h=0; next} h {print} !h && match($0, /<<-?[ ]*\x27?[A-Za-z_][A-Za-z0-9_]*\x27?/) {t=substr($0, RSTART, RLENGTH); gsub(/[<\x27 -]/, "", t); h=1}' "$f"
     done | sed -E 's/\$\{[^}]*\}//g; s/\$[A-Za-z_][A-Za-z0-9_]*//g; s/\\\([^)]*\)//g' | grep -E '[A-Za-z]+ +[A-Za-z]+ +[A-Za-z]+' || true
 }
 _BTM="$(_lits "$REPO_ROOT"/plugins/agent/build/plugin.sh "$REPO_ROOT"/plugins/agent/build/lib/*.sh "$REPO_ROOT"/plugins/agent/test-author/plugin.sh "$REPO_ROOT"/plugins/agent/test-author/lib/*.sh)"
@@ -135,7 +135,7 @@ _ALL="$(_lits "$REPO_ROOT"/plugins/agent/*/plugin.sh "$REPO_ROOT"/plugins/agent/
     "$REPO_ROOT"/scripts/lib/{stage-prompt,records-seen,stage-previous-work,record-render,record-reply,stage-record-answers}.sh
     cat "$REPO_ROOT"/plugins/agent/review-lens/lenses/*.md)"
 assert_eq "[#2870/NS2] (fixture) every stage's texts and the shared ones were read" "yes" \
-    "$([[ "$_ALL" == *"the records file"* && "$_ALL" == *"looks for:"* && "$_ALL" == *"## Rules"* && "$_ALL" == *"REQUIREMENTS"* && "$_ALL" == *"No goal was taken in"* ]] && echo yes || echo no)"
+    "$([[ "$_ALL" == *"the records file"* && "$_ALL" == *"What you look for:"* && "$_ALL" == *"These rules are the same"* && "$_ALL" == *"REQUIREMENTS"* && "$_ALL" == *"No goal was taken in"* ]] && echo yes || echo no)"
 assert_eq "[#2870/NS2] no text in any stage's code, or in the engine's shared prompt text, names a stage" "" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "$_ALL")"
 assert_eq "[#2870/NS3] none of them makes a claim about when other work happens" "" "$(_order_claims "$_ALL")"

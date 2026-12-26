@@ -180,7 +180,7 @@ _intake_run_inner() {
             else
                 error "intake_run: no stage read issue #${issue}: intake takes the issue from hydrate's issue-text records, and finds none"
                 _intake_write_result "$_art" "misconfigured" \
-                    "no stage read issue #${issue}: intake takes the issue from hydrate's issue-text records, and the run's earlier outputs hold none"
+                    "issue #${issue} was not read: the issue is taken from its issue-text records, and the run's earlier outputs hold none"
                 return 1
             fi
         else
@@ -195,9 +195,9 @@ _intake_run_inner() {
     if [[ -z "$state_file" ]]; then
         error "intake_run: state_file argument required"
         _intake_write_result "$_art" "broken" \
-            "the engine dispatched this stage with no state file"
+            "it was dispatched with no state file"
         stage_summary_write "${ZBUILD_ARTIFACT_DIR:+$ZBUILD_ARTIFACT_DIR/intake-summary.md}" "intake" "error" \
-            "the engine dispatched this stage with no state file, so it could not run" \
+            "it was dispatched with no state file, so it could not run" \
             "No work was attempted. This is an engine contract violation, not a fault in the change."
         return 1
     fi
@@ -212,7 +212,7 @@ _intake_run_inner() {
             "the goal was empty after sentinel sanitization"
         stage_summary_write "${_intake_art:+$_intake_art/intake-summary.md}" "intake" "fail" \
             "the goal was empty after sanitization, so there is nothing to plan" \
-            "No goal was taken in. Every downstream stage would have had no subject."
+            "No goal was taken in: the run would have had no subject."
         return 1
     fi
 
@@ -250,7 +250,7 @@ _intake_run_inner() {
     local _im_aw_rc="${PIPESTATUS[1]}"
     if (( _im_aw_rc != 0 )); then
         _intake_write_result "$_art" "broken" \
-            "failed to write intake.md" || true
+            "the goal could not be written" || true
         return 1
     fi
 
