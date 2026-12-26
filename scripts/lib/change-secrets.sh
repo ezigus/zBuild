@@ -9,10 +9,10 @@
 
 [[ -n "${_ZBUILD_CHANGE_SECRETS_LOADED:-}" ]] && return 0
 _ZBUILD_CHANGE_SECRETS_LOADED=1
-declare -F zbuild_scan_secret_content >/dev/null 2>&1 \
+declare -F zbuild_secret_rule_v >/dev/null 2>&1 \
     || source "${BASH_SOURCE[0]%/*}/secret-patterns.sh" 2>/dev/null || true
-declare -F zbuild_resolve_merge_base >/dev/null 2>&1 \
-    || source "${BASH_SOURCE[0]%/*}/merge-base.sh" 2>/dev/null || true
+declare -F zbuild_resolve_default_branch_v >/dev/null 2>&1 \
+    || source "${BASH_SOURCE[0]%/*}/default-branch.sh" 2>/dev/null || true
 declare -F zb_is_test_path >/dev/null 2>&1 \
     || source "${BASH_SOURCE[0]%/*}/test-paths.sh" 2>/dev/null || true
 
@@ -69,8 +69,8 @@ _ss_line_pragma_allowlisted() {
 }
 
 # ─── _ss_scan_diff ────────────────────────────────────────────────────────────
-# Reads a unified diff on stdin and prints one `file<TAB>line<TAB>rule` record
-# per finding. Tracks the new-file line number from @@ hunk headers; checks each
+# Reads a unified diff on stdin and adds one `file<TAB>line<TAB>rule` record
+# per finding to _SS_FOUND, in the shell. Tracks the new-file line number from @@ hunk headers; checks each
 # added (+) line against _ss_scan_content and each new file path against
 # _ss_path_is_env. Allowlisted paths / pragma'd lines are skipped.
 _ss_scan_diff() {
@@ -83,7 +83,7 @@ _ss_scan_diff() {
                 current_file="${current_file%$'\t'}"   # git ends a name holding a space with a tab
                 [[ "$current_file" == "/dev/null" ]] && { current_file=""; continue; }
                 if _ss_path_is_env "$current_file" && ! _ss_path_allowlisted "$current_file"; then
-                    printf '%s\t0\tenv_file\n' "$current_file"
+                    _SS_FOUND+=("$current_file"$'\t0\tenv_file')
                 fi
                 continue
                 ;;
@@ -101,8 +101,8 @@ _ss_scan_diff() {
                 content="${line:1}"
                 if [[ -n "$current_file" ]] && ! _ss_path_allowlisted "$current_file" \
                     && ! _ss_line_pragma_allowlisted "$content"; then
-                    if rule="$(_ss_scan_content "$content")"; then
-                        printf '%s\t%s\t%s\n' "$current_file" "$new_lineno" "$rule"
+                    if zbuild_secret_rule_v rule "$content"; then
+                        _SS_FOUND+=("$current_file"$'\t'"$new_lineno"$'\t'"$rule")
                     fi
                 fi
                 new_lineno=$((new_lineno + 1))
@@ -123,17 +123,16 @@ _ss_scan_diff() {
 # The change is the working tree against the base, files not yet committed
 # included: a stage's own check runs before its files are committed.
 zb_change_secrets() {
-    local repo_root="$1" half="$2" base diff_text findings f l r line
+    local repo_root="$1" half="$2" db="" start="${ZBUILD_RUN_START_COMMIT:-}" diff_text="" f line loc ok=""
     _ZB_CHANGE_SECRETS=(); _ZB_CHANGE_SECRETS_OUTCOME=""; _ZB_CHANGE_SECRETS_WHY=""
-    if ! declare -F zbuild_resolve_merge_base zb_is_test_path zbuild_scan_secret_content >/dev/null 2>&1 \
+    if ! declare -F zbuild_resolve_default_branch_v zb_is_test_path zbuild_secret_rule_v >/dev/null 2>&1 \
         || [[ -n "${_ZBUILD_CONTRACT_LOAD_ERRORS:-}" ]]; then
         _ZB_CHANGE_SECRETS_OUTCOME=broken; _ZB_CHANGE_SECRETS_WHY="the secret scan's code did not load"
         return 0
     fi
     [[ -n "$repo_root" ]] || return 0
-    base="$(zbuild_resolve_merge_base "$repo_root")"
-    : "${base:=${ZBUILD_RUN_START_COMMIT:-}}"
-    if [[ -z "$base" ]]; then
+    zbuild_resolve_default_branch_v db "$repo_root"
+    if [[ -z "$db" && -z "$start" ]]; then
         _ZB_CHANGE_SECRETS_OUTCOME=broken
         _ZB_CHANGE_SECRETS_WHY="no base commit to scan the change from: the default branch was not found and the run's start commit is not set"
         return 0
@@ -141,14 +140,22 @@ zb_change_secrets() {
     # Plain text whatever the repository or the host asks: no colour, no
     # external or converted diff, and binary files shown as text (a .env with a
     # NUL byte, a file marked -diff), each name as it is, with the usual a/ b/.
-    # Bash drops a NUL byte, with a warning.
+    # Bash drops a NUL byte, with a warning. `--merge-base` finds the base
+    # itself (the remote's default branch, then the local one): no lookup first.
     local -a dcmd=(git -C "$repo_root" -c color.ui=never -c core.quotePath=false diff --no-color --no-ext-diff
-        --no-textconv --no-renames --src-prefix=a/ --dst-prefix=b/ -a "$base")
+        --no-textconv --no-renames --src-prefix=a/ --dst-prefix=b/ -a) last=()
     local -a ucmd=(git -C "$repo_root" -c core.quotePath=false ls-files -z --others --exclude-standard)
-    local -a untracked=()
-    if ! { diff_text="$("${dcmd[@]}" 2>/dev/null)"; } 2>/dev/null; then
+    local -a untracked=() tries=()
+    [[ -z "$db" ]] || tries=("--merge-base origin/$db" "--merge-base $db")
+    [[ -z "$start" ]] || tries+=("$start")
+    for f in "${tries[@]}"; do
+        # shellcheck disable=SC2206  # the try's words: an option and a commit
+        last=("${dcmd[@]}" $f)
+        { diff_text="$("${last[@]}" 2>/dev/null)"; } 2>/dev/null && { ok=1; break; }
+    done
+    if [[ -z "$ok" ]]; then
         _ZB_CHANGE_SECRETS_OUTCOME=broken
-        _ZB_CHANGE_SECRETS_WHY="git diff $base failed: $("${dcmd[@]}" 2>&1 >/dev/null | tr '\n' ' ')"
+        _ZB_CHANGE_SECRETS_WHY="no base commit to scan the change from, or git diff could not produce it: $("${last[@]}" 2>&1 >/dev/null | tr '\n' ' ')"
         return 0
     fi
     if ! mapfile -d '' -t untracked < <("${ucmd[@]}" 2>/dev/null) || ! wait $!; then
@@ -156,17 +163,18 @@ zb_change_secrets() {
         return 0
     fi
     # A file not yet added is read whole, as a diff that adds it.
-    findings="$({ [[ -z "$diff_text" ]] || printf '%s\n' "$diff_text"
-        for f in ${untracked[@]+"${untracked[@]}"}; do
-            [[ -f "$repo_root/$f" ]] || continue
-            printf '+++ b/%s\n@@ -0,0 +1 @@\n' "$f"
-            while IFS= read -r line || [[ -n "$line" ]]; do printf '+%s\n' "$line"; done < "$repo_root/$f"
-        done; } 2>/dev/null | _ss_scan_diff)"
-    while IFS=$'\t' read -r f l r; do
-        [[ -n "$f" ]] || continue
+    for f in ${untracked[@]+"${untracked[@]}"}; do
+        [[ -f "$repo_root/$f" ]] || continue
+        diff_text+=$'\n'"+++ b/$f"$'\n@@ -0,0 +1 @@'
+        while IFS= read -r line || [[ -n "$line" ]]; do diff_text+=$'\n'"+$line"; done < "$repo_root/$f" 2>/dev/null
+    done
+    _SS_FOUND=()
+    _ss_scan_diff <<< "$diff_text"
+    for loc in ${_SS_FOUND[@]+"${_SS_FOUND[@]}"}; do
+        f="${loc%%$'\t'*}"
         if zb_is_test_path "$f" "$repo_root"; then [[ "$half" == tests ]] || continue
         else [[ "$half" == code ]] || continue; fi
-        _ZB_CHANGE_SECRETS+=("$f"$'\t'"$l"$'\t'"$r")
-    done <<< "$findings"
+        _ZB_CHANGE_SECRETS+=("$loc")
+    done
     return 0
 }
