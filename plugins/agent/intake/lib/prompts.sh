@@ -56,8 +56,8 @@ a paraphrase or a part of a sentence.
 
 When a requirement refers to another of the issue's items by the issue's own
 name for it (R1, R1–R5), write the id of the requirement it means instead, for
-each one it means: every later stage sees only these records, never the
-issue's names.
+each one it means: the records are read on their own, without the issue's
+names.
 
 Your records from earlier runs are shown under THE RECORDS. They are a
 starting point, not the whole issue: read the whole issue for every requirement

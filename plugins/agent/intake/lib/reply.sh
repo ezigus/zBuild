@@ -103,7 +103,7 @@ _ireq_take() {
     # The check is intake's validator: it closes intake's questions (ADR-077 step 8).
     [[ "$call" == check ]] && st+=',"closes":true'
     st+='}'
-    _ireq_view_v msg view "$file" owes "$call" || { _INTAKE_REQ_OUTCOME=broken; _INTAKE_REQ_WHY="intake could not read its own records ($file)"; return 1; }
+    _ireq_view_v msg view "$file" owes "$call" || { _INTAKE_REQ_OUTCOME=broken; _INTAKE_REQ_WHY="its own records could not be read"; return 1; }
     _ireq_shown_v shown "${_IREQ_TEXTS:-/dev/null}"
     if [[ "$call" == write ]]; then own="$(_ireq_write_own)"; else own="$(_ireq_check_own "$owes")"; fi
     prompt="$(stage_prompt_compose_text --fresh "$own" \

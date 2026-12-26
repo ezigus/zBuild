@@ -76,7 +76,7 @@ _ireq_texts_hold() {
         ([$mf[0].answers[]? | select(it_held) | .id]) as $held
         | [$tf[0].records[]? | select(it_current) | .id | select(. as $i | $held | index([$i]) | not)] | join(" ")' 2>/dev/null)" || ids=""
     [[ -n "${ids// }" ]] || return 0
-    msg="$(zb_rec_message engine intake "$ids" "" "$file" "$texts" 2>/dev/null)" || { _ireq_broken 2 "$file" "intake could not read the issue's texts ($texts)"; return 1; }
+    msg="$(zb_rec_message engine intake "$ids" "" "$file" "$texts" 2>/dev/null)" || { _ireq_broken 2 "$file" "the issue's texts could not be read ($texts)"; return 1; }
     for id in $ids; do
         rc=0; err="$(zb_rec_answer "$file" intake "$msg" "$id" holds "the issue's text, taken in" 2>&1 > /dev/null)" || rc=$?
         (( rc == 0 )) || { _ireq_broken "$rc" "$file" "$err"; return 1; }
@@ -102,5 +102,5 @@ _ireq_broken() {
     declare -F zb_rec_status_line >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
     _INTAKE_REQ_OUTCOME=broken
     _INTAKE_REQ_WHY="$(zb_rec_status_line "$1" "$2" intake "$3")"
-    [[ -n "$_INTAKE_REQ_WHY" ]] || _INTAKE_REQ_WHY="intake could not write $2 (rc $1)"
+    [[ -n "$_INTAKE_REQ_WHY" ]] || _INTAKE_REQ_WHY="its records could not be written (rc $1)"
 }

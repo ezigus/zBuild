@@ -87,18 +87,19 @@ assert_eq "[#2868/TB2] (fixture) each was composed, every part shown" "yes|yes" 
     "$([[ "$_BW" == *"- a decision"*"tests/one-test.sh"*"a doc change"*"DSTRI-1"*"Your job: for each step"* ]] && echo yes || echo no)|$([[ "$_TW" == *"TACHCK"* ]] && echo yes || echo no)"
 assert_eq "[#2868/TB2] build's whole prompt and its check's own part name no stage" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_BW")"
 assert_eq "[#2868/TB2] test-author's check's own part names no stage" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_TW")"
-# Every text in test-author's and build's code a model can be shown: each prose
-# string (three words or more, quotes paired in order; a printf format in single
-# quotes too), each heredoc line, and the commit messages a model reads in git
-# log. Logs are left out: no model is shown them.
+# Every text in a stage's code a model can be shown: every string in it (as
+# tests/lib/bash-strings.awk reads them: quoted across lines, heredocs), and a
+# lens's job text whole; three words or more, with code (a jq test, a [[ ]]) set
+# aside. Logs are left out: no model is shown them.
 _lits() {
     local f
     for f in "$@"; do
-        grep -vE '^\s*#|\b(error|warn|info|debug|emit_event|_ta_emit)\s+"' "$f" | sed 's/\\"//g; s/\$((\([^)]*\)))//g' \
-            | awk -F'"' '{for (i = 2; i <= NF; i += 2) print $i}' | grep -vE '\]\]|\|\||&&|=|\$\(|\)\?' || true
-        grep -E "printf (-- )?'" "$f" | awk -F"'" '{print $2}' || true
-        awk 'h && $0 ~ "^[ \t]*" t "$" {h=0; next} h {print} !h && match($0, /<<-?[ ]*\x27?[A-Za-z_]+\x27?/) {t=substr($0, RSTART, RLENGTH); gsub(/[<\x27 -]/, "", t); h=1}' "$f"
-    done | sed -E 's/\$\{[^}]*\}//g; s/\$[A-Za-z_][A-Za-z0-9_]*//g; s/\\\([^)]*\)//g' | grep -E '[A-Za-z]+ +[A-Za-z]+ +[A-Za-z]+' || true
+        case "$f" in
+            *.sh) awk -f "$REPO_ROOT/tests/lib/bash-strings.awk" "$f" | tr '\036' '\n' ;;
+            *) cat "$f" ;;
+        esac
+    done | sed -E 's/\$\{[^}]*\}//g; s/\$[A-Za-z_][A-Za-z0-9_]*//g; s/\\\([^)]*\)//g' \
+        | grep -vE '^[[:space:]]*#( |$)' | grep -E '[A-Za-z]+ +[A-Za-z]+ +[A-Za-z]+' | grep -vE '==|\|\||&&|\]\]|\$\(' || true
 }
 _BTM="$(_lits "$REPO_ROOT"/plugins/agent/build/plugin.sh "$REPO_ROOT"/plugins/agent/build/lib/*.sh "$REPO_ROOT"/plugins/agent/test-author/plugin.sh "$REPO_ROOT"/plugins/agent/test-author/lib/*.sh)"
 assert_eq "[#2868/TB3] (fixture) the texts were read: messages, reasons, summaries, prompts" "yes" \
@@ -126,6 +127,27 @@ assert_eq "[#2866/DN3] design's texts make no claim about when other work happen
     "$(_order_claims "$_DW1")|$(_order_claims "$_DW2")|$(_order_claims "$_DJ$_DO")|$(_order_claims "$_DM")"
 assert_eq "[#2868/TB4] test-author's and build's texts make no claim about when other work happens" "||" \
     "$(_order_claims "$_BW")|$(_order_claims "$_TW")|$(_order_claims "$_BTM")"
+
+# A stage refers to itself only as "this stage", "your stage" or "this lens", or
+# by a value the engine fills in from the template and manifests; it never names
+# another stage, and what other stages read of it (a reason, a summary) names
+# none (ADR-067 §3). One rule for every text in every stage's code and the
+# engine's text every prompt shares or a model is shown back.
+# What counts (ADR-067 §3): a stage refers to itself as "this stage" or "this
+# lens", never by name; a stage's name used as a verb is an action, not a stage.
+assert_eq "[#2870/NS4] a stage referring to itself as this stage or this lens names no stage" "" \
+    "$(zb_test_other_stage_words "$REPO_ROOT" "Rules for this stage. A signal stopped this stage. What this lens looks for; as this lens judges.")"
+assert_eq "[#2870/NS4] a stage's name used as a verb is an action, not a stage" "" \
+    "$(zb_test_other_stage_words "$REPO_ROOT" "Something the change must not build; never how to build it; a part a later change builds; nothing is to release.")"
+assert_eq "[#2870/NS4] ...but a stage named, or itself by its name, or another lens, still counts" "stage, lens, build, design, release" \
+    "$(zb_test_other_stage_words "$REPO_ROOT" "the build stage; the security lens; the plan design wrote; release found it")"
+_ALL="$(_lits "$REPO_ROOT"/plugins/agent/*/plugin.sh "$REPO_ROOT"/plugins/agent/*/lib/*.sh "$REPO_ROOT"/plugins/agent/review-lens/lenses/*.md \
+    "$REPO_ROOT"/scripts/lib/{stage-prompt,records-seen,stage-previous-work,record-render,record-reply,stage-record-answers}.sh)"
+assert_eq "[#2870/NS2] (fixture) every stage's texts and the shared ones were read: a multi-line string, a Previous work format, each stage's reasons" "yes" \
+    "$([[ "$_ALL" == *"the records file"* && "$_ALL" == *"What this lens looks for:"* && "$_ALL" == *"These rules are the same"* && "$_ALL" == *"own words. If it does not do what the issue asks"* && "$_ALL" == *"Why your last try could not be used"* && "$_ALL" == *"No goal was taken in"* && "$_ALL" == *"the records shown could not be read"* && "$_ALL" == *"ran out of time before it finished"* ]] && echo yes || echo no)"
+assert_eq "[#2870/NS2] no text in any stage's code, or the engine's shared text, names a stage but as this stage" "" \
+    "$(zb_test_other_stage_words "$REPO_ROOT" "$_ALL")"
+assert_eq "[#2870/NS3] none of them makes a claim about when other work happens" "" "$(_order_claims "$_ALL")"
 assert_eq "[#2866/DN1] design's check's judging prompt names no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DJ")"
 assert_eq "[#2866/DN1] the messages design's checks send back name no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DM")"
 

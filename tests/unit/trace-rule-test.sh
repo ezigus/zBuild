@@ -322,7 +322,7 @@ _lacks "[T8] ...its job names no placeholder" "$_ch" "@TRACE_RULE@"
 # ── T11 ──────────────────────────────────────────────────────────────────────
 print_test_section "T11: what the change says it does, it does"
 assert_contains "[T11] the scope lens sets each statement the change writes into a spec beside the code that carries it out" "$_ch" \
-    "a statement the change adds to a spec (an ADR, a design document) that no code carries out, neither the change nor code already there, or that code the change touches does otherwise"
+    "a statement the change adds to a spec (an ADR, an architecture document) that no code carries out, neither the change nor code already there, or that code the change touches does otherwise"
 assert_contains "[T11] ...and the code it touches against the statements the change writes" "$_ch" \
     "Set each statement the change writes into a spec beside the code that carries it out"
 assert_contains "[T11] ...a statement the spec itself marks as not yet built is not a finding" "$_ch" \

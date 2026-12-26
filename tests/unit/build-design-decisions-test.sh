@@ -3,12 +3,12 @@
 # decision records).
 #
 # Design's "build must do X" directives were silently dropped (the design↔build
-# divergence seen across #866/#867). Build injects a ## DESIGN DECISIONS section
+# divergence seen across #866/#867). Build injects a ## THE PLAN'S DECISIONS section
 # from design's decision records.
 #
-# D1: a decision → prompt contains the ## DESIGN DECISIONS header.
+# D1: a decision → prompt contains the ## THE PLAN'S DECISIONS header.
 # D2: prompt contains the decision's words.
-# D3: no design → no ## DESIGN DECISIONS section (omit guard).
+# D3: no design → no ## THE PLAN'S DECISIONS section (omit guard).
 # D4: a design with no decision → no section.
 # D5: every decision is read, none dropped after the first.
 # D6: the cap (_BUILD_DESIGN_DECISIONS_MAX_LINES) is honored.
@@ -91,16 +91,16 @@ _run_build() {
 # ─── D1 / D2: a decision → section + its words injected ──────────────────────
 D1="$(zb_test_design "$ARTIFACT_DIR" "$SPEC"$'\n\nDSDECI: proposed — Build must register the new event in config/event-schema.json before LOOP_COMPLETE.\ntype: decision')"
 prompt="$(_run_build)"
-assert_contains "D1: prompt contains '## DESIGN DECISIONS' header" "$prompt" "## THE PLAN'S DECISIONS"
+assert_contains "D1: prompt contains the ## THE PLAN'S DECISIONS header" "$prompt" "## THE PLAN'S DECISIONS"
 assert_contains "D2: prompt contains the decision's words" "$prompt" "register the new event in config/event-schema.json"
 
-# ─── D3: no design → no DESIGN DECISIONS section ─────────────────────────────
+# ─── D3: no design → no THE PLAN'S DECISIONS section ─────────────────────────────
 mv "$D1" "$TEST_TEMP_DIR/d1-output.json"
 prompt="$(_run_build)"
 if grep -qF "## THE PLAN'S DECISIONS" <<< "$prompt"; then
-    assert_fail "D3: no DESIGN DECISIONS section when there is no design" "section present"
+    assert_fail "D3: no THE PLAN'S DECISIONS section when there is no design" "section present"
 else
-    assert_pass "D3: DESIGN DECISIONS section omitted when there is no design"
+    assert_pass "D3: THE PLAN'S DECISIONS section omitted when there is no design"
 fi
 
 # ─── D4: a design with no decision → no section ──────────────────────────────
@@ -109,7 +109,7 @@ prompt="$(_run_build)"
 if grep -qF "## THE PLAN'S DECISIONS" <<< "$prompt"; then
     assert_fail "D4: no section when the design has no decision" "section present"
 else
-    assert_pass "D4: DESIGN DECISIONS omitted when the design has no decision"
+    assert_pass "D4: THE PLAN'S DECISIONS omitted when the design has no decision"
 fi
 mv "$D4" "$TEST_TEMP_DIR/d4-output.json"
 

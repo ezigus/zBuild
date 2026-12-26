@@ -100,7 +100,7 @@ _rl_context_v() {
     # can be told apart. Same extractor build honours, every line of it (#2584).
     if [[ -n "$f" && -s "$f" ]] && declare -F design_decisions_prose_v >/dev/null 2>&1; then
         design_decisions_prose_v _txt "$f" 0
-        _rl_context_section_v _sec "THE DESIGN DECISIONS (what the design chose, and why)" "$_txt" decisions; out+="$_sec"
+        _rl_context_section_v _sec "THE PLAN'S DECISIONS (what the plan chose, and why)" "$_txt" decisions; out+="$_sec"
     fi
     # #2567 (ADR-069): the design steps build answered not needed, its check
     # accepting the reason — not undone work, unless a lens shows the reason
@@ -118,7 +118,7 @@ _rl_context_v() {
         _txt="$(jq -r '(.data.steps // empty) | arrays | .[] | strings
             | select(test("^[A-Z][A-Z0-9]*-[0-9]+: not needed: ")) | sub(" [(]holds[)]$"; "")' \
             "${_rl_j[@]}" 2>/dev/null | awk '!seen[$0]++')"
-        _rl_context_section_v _sec "THE DESIGN STEPS FOUND NOT NEEDED (its check accepted each reason)" "$_txt" not-needed; out+="$_sec"
+        _rl_context_section_v _sec "THE PLAN'S STEPS FOUND NOT NEEDED (its check accepted each reason)" "$_txt" not-needed; out+="$_sec"
     fi
     # #2302's planned scope is gone: design names no files (#2508, ADR-069 §3).
     _rlcv="$out"

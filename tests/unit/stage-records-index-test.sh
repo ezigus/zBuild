@@ -202,7 +202,7 @@ assert_eq "[RI6] the dispatch hands on an empty list and no index" "|" "$(cat "$
 _r6=(); _ZB_ABOUT_WHY=""
 ZBUILD_STAGE_INPUTS="" ZBUILD_STAGE_RECORDS="" zb_stage_index_records_v _r6 "$S6/artifacts"; _rc6=$?
 assert_eq "[RI6] a dispatched stage with no index reads no folder: refused" "1|0" "$_rc6|${#_r6[@]}"
-assert_contains "[RI6] ...saying the index was not written" "$_ZB_ABOUT_WHY" "the engine wrote no input index"
+assert_contains "[RI6] ...saying the index was not written" "$_ZB_ABOUT_WHY" "the engine wrote no input index for this stage"
 _r6=(); ( unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS; zb_stage_index_records_v _r6 "$S6/artifacts" 2> "$TEST_TEMP_DIR/r6b.err"; printf '%s|%s' "$?" "${#_r6[@]}" > "$TEST_TEMP_DIR/r6b" )
 assert_eq "[RI6] run by hand (no list handed on): no records, the folder's file never" "0|0" "$(cat "$TEST_TEMP_DIR/r6b")"
 assert_contains "[RI6] ...saying no input index was handed on, so no records are read" "$(cat "$TEST_TEMP_DIR/r6b.err")" "no input index was handed on (a stage run by hand): no records are read"

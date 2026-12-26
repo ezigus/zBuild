@@ -124,7 +124,7 @@ ${P}CODE: open — <the requirement's id>: <the question, and the reading you as
 type: question
 quote: <the issue's words, as they are>
 A question is never a verdict: the requirement still gets its holds or its finding.
-A finding another stage raised about one of your records is answered by its id:
+A finding raised about one of your records is answered by its id:
 ${_ans}
 
 ${ZB_OUTSIDE_ASSUMPTIONS_RULE:-}
@@ -143,7 +143,7 @@ Five things, shown at the end of this part:
 
 ISSUE — what was asked for, in the requester's own words. This is the standard.
 ISSUE REQUIREMENTS — the issue's requirements and limits, as records.
-REQUIREMENTS — what the design committed to, each with what was done about it.
+REQUIREMENTS — what the plan committed to, each with what was done about it.
 THE CHANGE — the commit the branch started from and the files it changed.
 Read each change yourself with git, as it says there.
 TEST VERDICT — whether the test suite passed.
@@ -164,12 +164,12 @@ is missing), is unmet unless the issue asks for it that way.
 An issue contains more than requirements — context, rationale, links, history.
 Those are not requirements. Judge every requirement the issue states, including
 what its tests must catch (for example "putting the old code back turns the test
-red"). The pipeline does not check those for you. For each one, ask: if the
+red"). Check those yourself. For each one, ask: if the
 change were broken, would its tests catch it? If they would not, it is unmet.
 
 Some REQUIREMENTS were not run against the old code: those that need work but
-no code, the doc changes, and those design says are already done. Nothing but
-you checks them. For a doc change, read the doc on the branch: no test checks
+no code, the doc changes, and those the plan says are already done. Check them
+yourself. For a doc change, read the doc on the branch: no test checks
 it. For one already done, open the file its evidence names and check the claim
 against the code. If you cannot
 tell whether such a requirement is met, it is unmet: say in the finding what
@@ -178,8 +178,7 @@ you cannot tell, and in its ACCEPTED IF what would settle it.
 A failing test you cannot trace to the change within a few reads: the
 requirement it bears on is unmet, the finding naming the test and that you
 could not tell whether the change broke it. Do not
-work out why a test fails: that is the build's job, and your answer is lost if
-your time runs out first.
+work out why a test fails: your answer is lost if your time runs out first.
 
 ISSUE:
 $1
@@ -293,7 +292,7 @@ issue_acceptance_run() {
     local -a files=()
     zb_stage_msg_v msg files "" "" "$rec" "$reqs $lims" \
         && shown="$(zb_rec_render_prompt "$msg" "${files[@]}" 2>/dev/null)" \
-        || { _ia_write "$art" broken "issue-acceptance could not read the records it is shown: ${_ZB_ABOUT_WHY:-$req_f}"; return 1; }
+        || { _ia_write "$art" broken "the records shown could not be read: ${_ZB_ABOUT_WHY:-$req_f}"; return 1; }
     local tier="T2"
     declare -f resolve_tier >/dev/null 2>&1 \
         && tier="$(resolve_tier issue-acceptance "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null || printf 'T2')"
@@ -324,12 +323,12 @@ issue_acceptance_run() {
         # ADR-021 §4: the stage ran but its answer cannot be used — retry.
         2)  _ia_write "$art" unusable "the answer could not be used, even when asked again: ${_ZB_REC_TAKE_WHY#unusable: } — the change was not judged"
             return 0 ;;
-        *)  _ia_write "$art" broken "issue-acceptance could not write its records: ${_ZB_REC_TAKE_WHY:-the records write failed}"
+        *)  _ia_write "$art" broken "the records could not be written: ${_ZB_REC_TAKE_WHY:-the records write failed}"
             return 1 ;;
     esac
     local _rm=""
     if ! _rm="$(_ia_records_close "$rec" "$req_f" "${_ZB_REC_HOLD_X[0]:-}" 2>&1)"; then
-        _ia_write "$art" broken "issue-acceptance could not write its records: ${_rm:-the records write failed}"
+        _ia_write "$art" broken "the records could not be written: ${_rm:-the records write failed}"
         return 1
     fi
     _ia_finish "$art"

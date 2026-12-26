@@ -176,7 +176,7 @@ done
 # false — the old code did the same — so it never went back to be fixed.
 _p6="$(_rl_build_lens_prompt scope "EVIDENCE" "CONTEXT" 2>/dev/null | tr -s '[:space:]' ' ')"
 assert_contains "[L6] work asked for and not done is the change's" "$_p6" \
-    "Something the issue or the design asks this change to do, and the change does not do, is the change's: introduced is true, even where the code before the change behaved the same way."
+    "Something the issue or the plan asks this change to do, and the change does not do, is the change's: introduced is true, even where the code before the change behaved the same way."
 
 # ── L7 ───────────────────────────────────────────────────────────────────────
 # Build's summary, made by build's own writer, with step 1 answered not needed
@@ -212,7 +212,7 @@ assert_contains "[L7] the lens is shown the accepted not-needed answer" "$_ctx" 
     "DSAMND-1: not needed: plugin.sh already adds zbuild:claimed in claim_coordinator_claim"
 _p7="$(_rl_build_lens_prompt scope "EVIDENCE" "CONTEXT" 2>/dev/null | tr -s '[:space:]' ' ')"
 assert_contains "[L7] ...and told it is not undone work unless the reason is wrong" "$_p7" \
-    "A design step answered not needed, its check accepting the reason (THE DESIGN STEPS FOUND NOT NEEDED), is not undone work; report it only if you show the reason is wrong, quoting the code that shows it."
+    "A step of the plan answered not needed, its check accepting the reason (THE PLAN'S STEPS FOUND NOT NEEDED), is not undone work; report it only if you show the reason is wrong, quoting the code that shows it."
 
 cleanup_test_env
 print_test_results

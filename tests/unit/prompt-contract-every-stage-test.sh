@@ -297,6 +297,14 @@ for _s in test-author test-author-check build build-check; do
         "$(zb_test_other_stage_words "$REPO_ROOT" "$(_set_aside "$RAW/$_s.txt")")"
 done
 
+# Every stage's prompt, whole, its headings too: it names no other stage, and the
+# engine's headings name none; a stage may name itself (#2870, ADR-067 §3). Set aside: the records shown and the issue's
+# own words (data).
+for f in "$RAW"/*.txt; do
+    assert_eq "[#2870/NS1] ${f##*/}: the whole prompt, headings too, names no stage but as itself (Rules for this stage)" "" \
+        "$(zb_test_other_stage_words "$REPO_ROOT" "$(awk '/^[A-Z][A-Z0-9]+-[0-9]+(\.[0-9]+)*: /{r=1} r && /^$/{r=0; next} !r && !/^ *- \[?[A-Z][A-Z0-9]+-[0-9]+/ && !/ISSUE-TEXT: /' "$f" | tr -s '[:space:]' '\n' | grep -v / || true)")"
+done
+
 # ─── E5: no stage frames a persona ──────────────────────────────────────────
 _persp=()
 # The personas the stages run as: each manifest's `personas:` block (ADR-054 §8).

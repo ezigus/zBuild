@@ -78,8 +78,8 @@ source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 _rules="$(_stage_block_rules build "$SD" "$TEST_TEMP_DIR/no-manifest.yaml" 2>/dev/null)"
 _unwrap
 assert_eq "[K6] it starts no cat" "" "$(grep -x cat "$CALLS" | tr '\n' ' ')"
-assert_contains "[K6] …and still prints the rules" "$_rules" "### How every stage works"
-assert_contains "[K6] …to their end" "$_rules" "$(sed -n '/^### How every stage works/,/^EOF/p' "$REPO_ROOT/scripts/lib/stage-prompt.sh" | sed '$d' | tail -1)"
+assert_contains "[K6] …and still prints the rules" "$_rules" "### How you work"
+assert_contains "[K6] …to their end" "$_rules" "$(sed -n '/^### How you work/,/^EOF/p' "$REPO_ROOT/scripts/lib/stage-prompt.sh" | sed '$d' | tail -1)"
 
 print_test_section "K7: _router_clear_throttle_marker"
 # shellcheck source=../../scripts/lib/router-rc-classify.sh

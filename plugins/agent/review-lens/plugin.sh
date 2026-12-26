@@ -84,9 +84,9 @@ review_lens_run() {
         error "review_lens_run: state_file argument required"
         # Exit 0 or 1, with a result where one can be written (audit C1, ADR-054).
         [[ -n "${ZBUILD_ARTIFACT_DIR:-}" ]] && _review_lens_write_result "$ZBUILD_ARTIFACT_DIR/${1:-review-lens}.json" misconfigured \
-            "the engine dispatched this stage with no state file, so it could not run"
+            "it was dispatched with no state file, so it could not run"
         stage_summary_write "${ZBUILD_ARTIFACT_DIR:+$ZBUILD_ARTIFACT_DIR/${1:-review-lens}-summary.md}" "review-lens" "error" \
-            "the engine dispatched this stage with no state file, so it could not run" \
+            "it was dispatched with no state file, so it could not run" \
             "No work was attempted. This is an engine contract violation, not a fault in the change."
         return 1
     fi
@@ -97,7 +97,8 @@ review_lens_run() {
     # Its files are its stage's (ADR-054 §1); config.lens picks only its charter.
     local stage="${1:-${ZBUILD_CURRENT_STAGE:-review-lens}}" lens; lens="$(_review_lens_id)"
     if [[ -z "$lens" ]]; then
-        _review_lens_write_result "$artifact_dir/$stage-output.json" misconfigured "the stage $1 names no lens (config.lens in its stage file), so it reviewed nothing"
+        error "review-lens: stage $stage sets no config.lens in its stage file, so it has no job"
+        _review_lens_write_result "$artifact_dir/$stage-output.json" misconfigured "nothing was reviewed: no job is set in its config"
         return 0
     fi
 
@@ -132,8 +133,8 @@ _review_lens_run_inner() {
     # Its stage file is what the router, its personas and its calls read too.
     [[ -n "$sf" ]] && local -x ZBUILD_STAGE_FILE="$sf"
     if [[ -z "$px" ]]; then
-        _review_lens_write_result "$out" misconfigured "the ${lens} lens has no id prefix of its own in its stage file, so it reviewed nothing"
-        stage_summary_write "$summary" "${by:-the $lens lens}" "skip" "the ${lens} lens has no id prefix of its own, so it reviewed nothing" \
+        _review_lens_write_result "$out" misconfigured "no id prefix of its own is set (id_prefix), so nothing was reviewed"
+        stage_summary_write "$summary" "${by:-the $lens lens}" "skip" "no id prefix of its own is set, so nothing was reviewed" \
             "No findings were produced. Absence here is not evidence of a clean change."
         return 0
     fi
@@ -148,9 +149,10 @@ _review_lens_run_inner() {
     # #2548 (ADR-069): a lens with no job of its own reviews nothing.
     local _rl_job=""
     if ! _rl_lens_job_v _rl_job "$lens"; then
-        _review_lens_write_result "$out" misconfigured "the ${lens} lens has no job text, so it reviewed nothing"
+        error "review-lens: no job text for the lens \"$lens\" (lenses/$lens.md)"
+        _review_lens_write_result "$out" misconfigured "no job text was found, so nothing was reviewed"
         stage_summary_write "$summary" "$by" "skip" \
-            "the ${lens} lens has no job text (plugins/agent/review-lens/lenses/${lens}.md), so it reviewed nothing" \
+            "no job text was found, so nothing was reviewed" \
             "No findings were produced. Absence here is not evidence of a clean change."
         return 0
     fi
@@ -162,8 +164,8 @@ _review_lens_run_inner() {
     if ! zb_stage_msg_v msg files "$by" "$sf" "$rec"; then
         # A records file that cannot be read stops the lens, named, before any
         # call: never read as "nothing to answer".
-        _review_lens_write_result "$out" broken "the ${lens} lens could not read the records it is shown: ${_ZB_ABOUT_WHY:-a records file cannot be read}"
-        stage_summary_write "$summary" "$by" "skip" "the lens could not read the records it is shown" \
+        _review_lens_write_result "$out" broken "the records shown could not be read: ${_ZB_ABOUT_WHY:-a records file cannot be read}"
+        stage_summary_write "$summary" "$by" "skip" "the records shown could not be read" \
             "No findings were produced. Absence here is not evidence of a clean change."
         return 0
     fi
@@ -175,8 +177,8 @@ _review_lens_run_inner() {
     local _composed
     # #2458: it judges, so it composes fresh — no notes, and no rule to confirm earlier work.
     if ! _composed="$(stage_prompt_compose_parts --fresh "$prompt")"; then
-        _review_lens_write_result "$out" misconfigured "the prompt could not be composed, so this lens reviewed nothing"
-        stage_summary_write "$summary" "$by" "skip" "the prompt could not be composed, so this lens reviewed nothing" \
+        _review_lens_write_result "$out" misconfigured "the prompt could not be composed, so nothing was reviewed"
+        stage_summary_write "$summary" "$by" "skip" "the prompt could not be composed, so nothing was reviewed" \
             "No findings were produced. Absence here is not evidence of a clean change."
         return 0
     fi
@@ -185,8 +187,8 @@ _review_lens_run_inner() {
     local tier
     if ! tier="$(resolve_tier review-lens "$_RL_DIR")"; then
         # A result on every path (ADR-054, audit C1 of D-2; D-3).
-        stage_summary_write "$summary" "$by" "skip" "the ${lens} lens has no usable model tier, so it reviewed nothing" >/dev/null 2>&1 || true
-        _review_lens_write_result "$out" misconfigured "the ${lens} lens has no usable model tier, so it reviewed nothing"
+        stage_summary_write "$summary" "$by" "skip" "no usable model tier, so nothing was reviewed" >/dev/null 2>&1 || true
+        _review_lens_write_result "$out" misconfigured "no usable model tier, so nothing was reviewed"
         return 1
     fi
     _rl_out_ref="$out"; _rl_interrupted=0
@@ -206,7 +208,7 @@ _review_lens_run_inner() {
     fi
     if [[ "${_rl_interrupted:-0}" == 1 || ( "$rc" == 4 && "$_ZB_REC_TAKE_ASK_RC" == 130 ) ]]; then
         stage_signal_end
-        [[ "${_rl_interrupted:-0}" == 1 ]] || _review_lens_write_result "$out" interrupted "the lens was interrupted by a signal"
+        [[ "${_rl_interrupted:-0}" == 1 ]] || _review_lens_write_result "$out" interrupted "interrupted by a signal"
         return 1   # interrupted, in its result (audit C1: exit 0 or 1)
     fi
     stage_signal_end
@@ -221,12 +223,12 @@ _review_lens_run_inner() {
             _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rl_v _rl_r 2>/dev/null || true
             _rl_disp="$(router_reason_disposition "${_rl_r:-router_rc_nonzero}")"
             _rl_notes="$(_review_lens_saved_notes "$artifact_dir")"
-            _review_lens_write_result "$out" "$_rl_disp" "the model call failed, so this lens reviewed nothing" "$_rl_notes"
-            _rl_head="the model call failed, so this lens reviewed nothing"
+            _review_lens_write_result "$out" "$_rl_disp" "the model call failed, so nothing was reviewed" "$_rl_notes"
+            _rl_head="the model call failed, so nothing was reviewed"
             _rl_body="No findings were produced. Absence here is not evidence of a clean change."
             # A lens cut off by its time limit says so, and hands on what it noted (#2270).
             if [[ "$_rl_disp" == timed_out ]]; then
-                _rl_head="the ${lens} lens ran out of time before it finished"
+                _rl_head="ran out of time before it finished"
                 if [[ -n "$_rl_notes" ]]; then _rl_body="What it noted before it was stopped (partial):"$'\n\n'"$_rl_notes"$'\n\n'"$_rl_body"
                 else _rl_body="Nothing it found is known: it saved no notes. $_rl_body"; fi
             fi
@@ -235,11 +237,11 @@ _review_lens_run_inner() {
         2)  emit_event "review_lens.unparseable" "lens=$lens"
             _review_lens_write_result "$out" unusable "the reply could not be used, even when asked again: ${_ZB_REC_TAKE_WHY#unusable: }"
             stage_summary_write "$summary" "$by" "skip" \
-                "the reply could not be used, even when asked again (${_ZB_REC_TAKE_WHY#unusable: }), so this lens reviewed nothing" \
+                "the reply could not be used, even when asked again (${_ZB_REC_TAKE_WHY#unusable: }), so nothing was reviewed" \
                 "No findings were produced. Absence here is not evidence of a clean change."
             return 0 ;;
-        *)  _review_lens_write_result "$out" broken "the ${lens} lens could not write its records: ${_ZB_REC_TAKE_WHY:-the records write failed}"
-            stage_summary_write "$summary" "$by" "skip" "the lens could not write its records" \
+        *)  _review_lens_write_result "$out" broken "the records could not be written: ${_ZB_REC_TAKE_WHY:-the records write failed}"
+            stage_summary_write "$summary" "$by" "skip" "the records could not be written" \
                 "No findings were kept. Absence here is not evidence of a clean change."
             return 0 ;;
     esac
@@ -247,11 +249,11 @@ _review_lens_run_inner() {
     # ─── Its check: the validator of its findings (#2552, ADR-069) ──────────
     _rl_check_v "$lens" "$rec" "$_rl_change" "$px" "$tier"
     if [[ "$_RL_CHECK_RC" -eq 130 ]]; then
-        [[ "${_rl_interrupted:-0}" == "1" ]] || _review_lens_write_result "$out" interrupted "the lens was interrupted by a signal"
+        [[ "${_rl_interrupted:-0}" == "1" ]] || _review_lens_write_result "$out" interrupted "interrupted by a signal"
         return 1   # interrupted, in its result (audit C1: exit 0 or 1)
     fi
     if [[ "$_RL_CHECK_RC" -eq 10 ]]; then
-        _review_lens_write_result "$out" out_of_turns "the check of the lens's findings ran out of turns"
+        _review_lens_write_result "$out" out_of_turns "the check of the findings ran out of turns"
         return 1
     fi
 

@@ -318,15 +318,15 @@ _RL_NOTES_JQ='def rl_notes($on):
 
 # _rl_outcome_words <outcome-var> <reason-var> <rl_outcome's line> <lens> <fail_on>
 _rl_outcome_words() {
-    local -n _rlo="$1" _rlr="$2"; local o="$3" lens="$4" on="$5"
+    local -n _rlo="$1" _rlr="$2"; local o="$3" on="$5"
     _rlo="${o%%$'\x1f'*}"
-    _rlr="the ${lens} lens found no ${on:+${on// / or } }problem the change introduced that fails it"
+    _rlr="found no ${on:+${on// / or } }problem the change introduced that fails it"
     case "$_rlo" in
         pass) ;;
-        unchecked) _rlo=fail; _rlr="the ${lens} lens has a finding whose quote could not be checked against the change" ;;
-        fail) _rlr="the ${lens} lens found a ${on// / or } problem the change introduced, or raised a suspicion" ;;
-        issue) _rlo=fail; _rlr="the ${lens} lens found that the issue itself is wrong: ${o#*$'\x1f'}" ;;
-        *) _rlo=broken; _rlr="the ${lens} lens's records could not be read" ;;
+        unchecked) _rlo=fail; _rlr="a finding's quote could not be checked against the change" ;;
+        fail) _rlr="found a ${on// / or } problem the change introduced, or raised a suspicion" ;;
+        issue) _rlo=fail; _rlr="found that the issue itself is wrong: ${o#*$'\x1f'}" ;;
+        *) _rlo=broken; _rlr="the records could not be read" ;;
     esac
     return 0
 }

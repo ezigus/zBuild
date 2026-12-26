@@ -99,7 +99,7 @@ _ia_hold() {
                   | .claims += [$n | f_claim]
                   | .ops += [$n | rec_raise($mine) | . + {line: $o.line}] end
             elif ($o.op == "move" or $o.op == "reword") and any($mine[]; .id == $o.id) then .ops += [$o]
-            else .hard += ["line \($o.line): issue-acceptance answers each requirement and limit it is shown, holds or a finding about it; names the parts of the change nothing asks for; asks about words of the issue; nothing else"] end)
+            else .hard += ["line \($o.line): you answer each requirement and limit you are shown, holds or a finding about it; name the parts of the change nothing asks for; ask about words of the issue; nothing else"] end)
         | . as $st
         | .hard += [$shown[] | select(($st.held[.] // false) and (($st.about[.] // 0) > 0)) | "\(.) is answered holds and has a finding about it: give it one"]
         | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: holds, or a finding about it (a question is never its verdict)"]

@@ -94,7 +94,7 @@ printf '## review-lens-sre — skip\n\n- the model call failed, so this lens rev
 ( export ZBUILD_CURRENT_STAGE=lens-sre
   _rl_out_ref="$out4"; _review_lens_interrupt_handler ) >/dev/null 2>&1
 sum8="$(cat "$artifact_dir/lens-sre-summary.md" 2>/dev/null)"
-assert_contains "[N8] the summary says it was stopped" "$sum8" "was stopped before it finished"
+assert_contains "[N8] the summary says it was stopped" "$sum8" "stopped before it finished"
 assert_contains "[N8] ...with what it noted, marked partial" "$sum8" "the retry loop never resets"
 assert_not_contains_x "[N8] ...not the earlier run's words" "$sum8" "the model call failed"
 

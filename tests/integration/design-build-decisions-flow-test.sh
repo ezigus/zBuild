@@ -4,7 +4,7 @@
 #
 # Unlike the unit test (which inspects the mock-router capture), this drives the
 # build stage through real artifact paths and asserts the on-disk build-prompt.txt
-# carries the ## DESIGN DECISIONS section, sourced from a design.md as the design
+# carries the ## THE PLAN'S DECISIONS section, sourced from a design.md as the design
 # stage would emit it, AND that the section is ordered before ## ACCEPTANCE TESTS.
 set -euo pipefail
 
@@ -83,9 +83,9 @@ assert_file_exists "IT1: build-prompt.txt artifact persisted" "$PROMPT_ARTIFACT"
 prompt="$(cat "$PROMPT_ARTIFACT" 2>/dev/null || echo '')"
 
 if grep -qF "## THE PLAN'S DECISIONS" <<< "$prompt"; then
-    assert_pass "IT2: persisted build prompt carries ## DESIGN DECISIONS"
+    assert_pass "IT2: persisted build prompt carries ## THE PLAN'S DECISIONS"
 else
-    assert_fail "IT2: build-prompt.txt must contain ## DESIGN DECISIONS" "not found"
+    assert_fail "IT2: build-prompt.txt must contain ## THE PLAN'S DECISIONS" "not found"
 fi
 if grep -qF "UNIQUE_FLOW_MARKER" <<< "$prompt"; then
     assert_pass "IT3: decision prose marker reached the persisted prompt"
@@ -93,30 +93,30 @@ else
     assert_fail "IT3: decision prose must reach build-prompt.txt" "marker not found"
 fi
 
-# Ordering: DESIGN DECISIONS must appear BEFORE ACCEPTANCE TESTS.
+# Ordering: THE PLAN'S DECISIONS must appear BEFORE ACCEPTANCE TESTS.
 dd_line="$(printf '%s\n' "$prompt" | grep -n "## THE PLAN'S DECISIONS" | sed -n 1p | cut -d: -f1)"
 at_line="$(printf '%s\n' "$prompt" | grep -n "## ACCEPTANCE TESTS" | sed -n 1p | cut -d: -f1)"
 if [[ -n "$dd_line" && -n "$at_line" && "$dd_line" -lt "$at_line" ]]; then
-    assert_pass "IT4: DESIGN DECISIONS ordered before ACCEPTANCE TESTS ($dd_line < $at_line)"
+    assert_pass "IT4: THE PLAN'S DECISIONS ordered before ACCEPTANCE TESTS ($dd_line < $at_line)"
 else
-    assert_fail "IT4: DESIGN DECISIONS must precede ACCEPTANCE TESTS" "dd=$dd_line at=$at_line"
+    assert_fail "IT4: THE PLAN'S DECISIONS must precede ACCEPTANCE TESTS" "dd=$dd_line at=$at_line"
 fi
 
 # Fenced content (the acceptance block) must NOT be duplicated into the
 # decisions section; assert the in-fence content is excluded from prose.
-# Boundary: slice between the DESIGN DECISIONS and ACCEPTANCE TESTS section lines
+# Boundary: slice between the THE PLAN'S DECISIONS and ACCEPTANCE TESTS section lines
 # (computed above) — NOT the next '## ', because the design prose itself carries
 # '## Decision'/'## Context' headings that would truncate the slice early and
 # make this check vacuously pass (Copilot review).
 if [[ -n "$dd_line" && -n "$at_line" && "$dd_line" -lt "$at_line" ]]; then
     dd_section="$(printf '%s\n' "$prompt" | sed -n "$((dd_line + 1)),$((at_line - 1))p")"
 else
-    dd_section="$(printf '%s\n' "$prompt" | awk '/## THE PLAN.S DECISIONS/{f=1;next} f{print}')"
+    dd_section="$(printf '%s\n' "$prompt" | awk '/## THE PLAN\047S DECISIONS/{f=1;next} f{print}')"
 fi
 if grep -qF '```' <<< "$dd_section"; then
     assert_fail "IT5: decisions section must not contain a fenced block" "fence leaked: $dd_section"
 else
-    assert_pass "IT5: decisions section (DESIGN DECISIONS..ACCEPTANCE TESTS) excludes fences"
+    assert_pass "IT5: decisions section (THE PLAN'S DECISIONS..ACCEPTANCE TESTS) excludes fences"
 fi
 
 cleanup_test_env
