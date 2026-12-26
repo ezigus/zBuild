@@ -50,9 +50,9 @@ export _RL_PROMPT="$TEST_TEMP_DIR/last-prompt.txt"
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
     printf '%s' "$2" > "$_RL_PROMPT"
-    if [[ "$2" == *'"security" lens'* ]]; then
+    if [[ "$2" == *'security weaknesses the change brings in'* ]]; then
         zb_test_lens_lines '{"score":3,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/y.sh","category":"injection","severity":"CRITICAL","line":10,"message":"shell injection risk"}]}' "$2"
-    elif [[ "$2" == *'"performance" lens'* ]]; then
+    elif [[ "$2" == *'work the change makes slower'* ]]; then
         zb_test_lens_lines '{"score":8,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/z.sh","category":"perf","severity":"low","line":3,"message":"repeated read"}]}' "$2"
     else
         zb_test_lens_lines '{"score":10,"findings":[]}' "$2"
@@ -97,7 +97,8 @@ assert_eq "[#1140-1] severity lowercased to enum" "critical" "$(jq -r '.records[
 _p="$(cat "$_RL_PROMPT")"
 assert_contains "[#1140-2] the change reached the prompt: the patch it is pointed at" "$_p" "$evidence"
 assert_contains "[#1140-2] ...and the file in it" "$_p" "core/y.sh"
-assert_contains "[#1140-2] prompt is the single-lens advisory contract" "$_p" '"security" lens'
+assert_contains "[#1140-2] prompt is the single-lens advisory contract" "$_p" 'A report, as this lens judges:'
+assert_contains "[#1140-2] ...with the security lens's own job" "$_p" 'security weaknesses the change brings in'
 
 # ─── SPEC-3: parametrized — SAME plugin serves a different lens ──────────────
 out_perf="$artifact_dir/lens-performance-output.json"
@@ -108,7 +109,7 @@ set -e
 assert_eq "[#1140-3] performance lens name" "performance" "$(jq -r '.data.name' "$out_perf")"
 assert_eq "[#1140-3] performance finding under its own prefix" "LP" "$(jq -r '.records[0].id[0:2]' "$out_perf")"
 _pp="$(cat "$_RL_PROMPT")"
-assert_contains "[#1140-3] the prompt names the performance lens" "$_pp" '"performance" lens'
+assert_contains "[#1140-3] the prompt is the performance lens's own job" "$_pp" 'work the change makes slower'
 
 # ─── SPEC-4: empty evidence STILL routes (ADR-004 / #952) ────────────────────
 # The former empty-evidence guard skipped redaction on an empty change bundle,

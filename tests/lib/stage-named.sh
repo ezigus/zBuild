@@ -17,28 +17,35 @@ zb_test_stage_named() {
 # zb_test_other_stage_words <repo-root> <text> — what in <text> refers to a
 # stage (#2860, ADR-067 §3): a stage's name, even as an ordinary word ("the
 # design"), and any stand-in for one ("another stage", "its raiser"), comma
-# separated, each also in its plural. A kind's name is a record's name, and is
-# set aside first. So are the words a stage's own instructions address it by
-# (#2870: a stage knows its own rules and what stage it is): "Rules for this
-# stage", "What this lens looks for"... Anything else counts, a reason or a
-# summary saying "this lens" included: other stages read those.
+# separated. A kind's name is a record's name, and is set aside first. A stage
+# refers to itself as "this stage", "your stage" or "this lens" (#2870), never
+# by name: those are set aside. A stage's name used as a verb is an action, not
+# a stage: after to, not, never or a modal ("must not build") it is set aside,
+# and its -s form counts only as a plural noun ("the designs", not "a later
+# change builds"); a stand-in's plural always counts.
 zb_test_other_stage_words() {
     local t w f id out="" p
-    local -a ws=(stage stages raiser review reviewer lens lenses)
+    local -a ws=(stage stages raiser review reviewer lens lenses) ids=() vb d
     for f in "$1"/config/stages/*.yaml; do
         id="${f##*/}"; id="${id%.yaml}"
         [[ "$id" == test || "$id" == pr || "$id" == lens-* ]] && continue
-        ws+=("${id//-/ }")
+        ids+=("${id//-/ }")
     done
     t=" $(tr '[:upper:]' '[:lower:]' <<< "$2" | tr -c 'a-z0-9\n' ' ' | tr -s ' \n' ' ') "
     t="${t// design parts / }"; t="${t// design part / }"; t="${t// issue texts / }"; t="${t// issue text / }"
-    for p in "rules for this stage" "guidance for this stage" "the whole stage has" "only your stage" \
-        "what this lens looks for" "as this lens judges" "the rule this lens judges by" "for this lens" "as this lens wrote"; do
-        t="${t// $p / }"
+    for p in "this stage" "your stage" "the whole stage" "this lens"; do t="${t// $p / }"; done
+    for w in "${ids[@]}"; do
+        for vb in to not never must can will would should could may; do t="${t// $vb $w / $vb }"; done
     done
     for w in "${ws[@]}"; do
-        # ...or its plural ("the designs", "its raisers").
+        # ...or its plural ("its raisers").
         [[ ( "$t" == *" $w "* || "$t" == *" ${w}s "* ) && ", $out, " != *", $w, "* ]] && out+="${out:+, }$w"
+    done
+    for w in "${ids[@]}"; do
+        [[ "$t" == *" $w "* && ", $out, " != *", $w, "* ]] && out+="${out:+, }$w"
+        for d in the its their other all both these those; do
+            [[ "$t" == *" $d ${w}s "* && ", $out, " != *", $w, "* ]] && out+="${out:+, }$w"
+        done
     done
     printf '%s' "$out"
 }

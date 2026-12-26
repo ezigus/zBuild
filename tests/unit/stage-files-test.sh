@@ -241,13 +241,14 @@ _sf8x() {   # <stage> — the stage run as the engine runs it
     ( unset ZBUILD_STAGE_FILE ZBUILD_ARTIFACT_DIR; export ZBUILD_STAGES_ROOT="$_sr8" ZBUILD_CURRENT_STAGE="$1"
       source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" >/dev/null 2>&1
       [[ "$2" == id ]] && { _review_lens_id; exit 0; }
-      review_lens_run "$1" "$TEST_TEMP_DIR/sf8/pipeline-state.json" >/dev/null 2>&1 )
+      review_lens_run "$1" "$TEST_TEMP_DIR/sf8/pipeline-state.json" >/dev/null 2>"$TEST_TEMP_DIR/sf8/$1.err" )
 }
 assert_eq "[SF8] a stage whose name is no lens's is the lens its stage file names" "security" "$(_sf8x lens-x id)"
 _sf8x lens-x run; _sf8x lens-y run
 assert_eq "[SF8] ...and writes its own result, not the lens's" "yes|no" "$([[ -s "$TEST_TEMP_DIR/sf8/artifacts/lens-x-output.json" ]] && echo yes || echo no)|$([[ -e "$TEST_TEMP_DIR/sf8/artifacts/lens-security-output.json" ]] && echo yes || echo no)"
 assert_eq "[SF8] ...and its own summary" "yes" "$([[ -s "$TEST_TEMP_DIR/sf8/artifacts/lens-x-summary.md" ]] && echo yes || echo no)"
 assert_eq "[SF8] a stage that names no lens says so in its own result" "misconfigured" "$(jq -r '.outcome // empty' "$TEST_TEMP_DIR/sf8/artifacts/lens-y-output.json" 2>/dev/null)"
+assert_contains "[SF8] ...and its log names the key it read (config.lens in its stage file)" "$(cat "$TEST_TEMP_DIR/sf8/lens-y.err" 2>/dev/null)" "config.lens"
 
 print_test_section "SF9: nothing names a map element"
 _sf9=""

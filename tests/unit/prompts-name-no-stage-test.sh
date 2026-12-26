@@ -133,6 +133,14 @@ assert_eq "[#2868/TB4] test-author's and build's texts make no claim about when 
 # another stage, and what other stages read of it (a reason, a summary) names
 # none (ADR-067 §3). One rule for every text in every stage's code and the
 # engine's text every prompt shares or a model is shown back.
+# What counts (ADR-067 §3): a stage refers to itself as "this stage" or "this
+# lens", never by name; a stage's name used as a verb is an action, not a stage.
+assert_eq "[#2870/NS4] a stage referring to itself as this stage or this lens names no stage" "" \
+    "$(zb_test_other_stage_words "$REPO_ROOT" "Rules for this stage. A signal stopped this stage. What this lens looks for; as this lens judges.")"
+assert_eq "[#2870/NS4] a stage's name used as a verb is an action, not a stage" "" \
+    "$(zb_test_other_stage_words "$REPO_ROOT" "Something the change must not build; never how to build it; a part a later change builds; nothing is to release.")"
+assert_eq "[#2870/NS4] ...but a stage named, or itself by its name, or another lens, still counts" "stage, lens, build, design, release" \
+    "$(zb_test_other_stage_words "$REPO_ROOT" "the build stage; the security lens; the plan design wrote; release found it")"
 _ALL="$(_lits "$REPO_ROOT"/plugins/agent/*/plugin.sh "$REPO_ROOT"/plugins/agent/*/lib/*.sh "$REPO_ROOT"/plugins/agent/review-lens/lenses/*.md \
     "$REPO_ROOT"/scripts/lib/{stage-prompt,records-seen,stage-previous-work,record-render,record-reply,stage-record-answers}.sh)"
 assert_eq "[#2870/NS2] (fixture) every stage's texts and the shared ones were read: a multi-line string, a Previous work format, each stage's reasons" "yes" \

@@ -168,7 +168,9 @@ while IFS= read -r _c13; do
     [[ -n "${_P13// /}" ]] || { assert_fail "[C13] the $_c13 lens ran and sent a prompt" "no prompt captured"; continue; }
     assert_contains "[C13] the $_c13 lens is told to name any part of the issue the change does not deliver" \
         "$_P13" "name any part of the issue that the change does not deliver"
-    assert_contains "[C13] ...judged in the $_c13 lens's own terms" "$_P13" "as the \"$_c13\" lens"
+    _j13="$(head -c 60 "$REPO_ROOT/plugins/agent/review-lens/lenses/$_c13.md" | tr '\n' ' ' | tr -s ' ')"
+    assert_eq "[C13] ...judged in the $_c13 lens's own terms: its own job text, as this lens judges, its name nowhere" "yes|yes|no" \
+        "$([[ "$_P13" == *"$_j13"* ]] && echo yes || echo no)|$([[ "$_P13" == *"as this lens judges"* ]] && echo yes || echo no)|$([[ "$_P13" == *"\"$_c13\""* ]] && echo yes || echo no)"
 done <<< "$_c13_lenses"
 
 print_test_section "C10: introduced survives the lens's own result file"
