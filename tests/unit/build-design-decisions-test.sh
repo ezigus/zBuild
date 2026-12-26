@@ -94,11 +94,11 @@ prompt="$(_run_build)"
 assert_contains "D1: prompt contains the ## THE PLAN'S DECISIONS header" "$prompt" "## THE PLAN'S DECISIONS"
 assert_contains "D2: prompt contains the decision's words" "$prompt" "register the new event in config/event-schema.json"
 
-# ─── D3: no design → no THE PLAN'S DECISIONS section ─────────────────────────────
+# ─── D3: no design → no section THE PLAN'S DECISIONS ─────────────────────────────
 mv "$D1" "$TEST_TEMP_DIR/d1-output.json"
 prompt="$(_run_build)"
 if grep -qF "## THE PLAN'S DECISIONS" <<< "$prompt"; then
-    assert_fail "D3: no THE PLAN'S DECISIONS section when there is no design" "section present"
+    assert_fail "D3: no section THE PLAN'S DECISIONS when there is no design" "section present"
 else
     assert_pass "D3: THE PLAN'S DECISIONS section omitted when there is no design"
 fi

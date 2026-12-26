@@ -99,7 +99,7 @@ _lits() {
             */config/prompts/default-rules.md) (source "$REPO_ROOT/scripts/lib/stage-prompt.sh" >/dev/null 2>&1; _sp_strip_comments < "$f") ;;   # the engine strips its <!-- notes -->
             *) cat "$f" ;;
         esac
-    done | sed -E 's/\$\{[^}]*\}//g; s/\$[A-Za-z_][A-Za-z0-9_]*//g; s/\\\([^)]*\)//g' \
+    done | sed -E 's/\$\{[A-Za-z_][A-Za-z0-9_]*:?[-=+]([^}]*)\}/ \1 /g; s/\$\(\(?[^)]*(\)|$)/ /g; s/\$\{[^}]*\}//g; s/\$[A-Za-z_][A-Za-z0-9_]*//g; s/\\\([^)]*\)//g' \
         | grep -vE '^[[:space:]]*#( |$)' | grep -E '[A-Za-z]+ +[A-Za-z]+ +[A-Za-z]+' | grep -vE '==|\|\||&&|\]\]|\$\(' || true
 }
 _BTM="$(_lits "$REPO_ROOT"/plugins/agent/build/plugin.sh "$REPO_ROOT"/plugins/agent/build/lib/*.sh "$REPO_ROOT"/plugins/agent/test-author/plugin.sh "$REPO_ROOT"/plugins/agent/test-author/lib/*.sh)"

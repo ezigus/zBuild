@@ -1,5 +1,5 @@
 # tests/lib/bash-strings.awk — every string in a bash file, for the no-stage
-# scan (ADR-067 §3): double- and single-quoted (across lines), $'...', and
+# scan (ADR-067 §3): double- and single-quoted (across lines; $'...' is read as single-quoted), and
 # heredoc bodies. Comments are left out, and so is every string a line that logs
 # ends (error/warn/info/debug/emit_event, the stage's log via stage_io_begin/end,
 # or stderr), and every string on a line marked `# not-model-facing` (the marker

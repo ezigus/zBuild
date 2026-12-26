@@ -30,7 +30,7 @@ _ZB_REC_DIR="${BASH_SOURCE[0]%/*}"; [[ "$_ZB_REC_DIR" == "${BASH_SOURCE[0]}" ]] 
 [[ "$_ZB_REC_DIR" == /* ]] || _ZB_REC_DIR="$PWD/$_ZB_REC_DIR"
 # Where the definitions are, for a message: record-jq.sh lists them
 # (ZB_REC_RULES_FILES, one rule for both).
-_ZB_REC_RULES="${ZBUILD_RECORD_RULES:-config/records and the stage files}"
+_ZB_REC_RULES="${ZBUILD_RECORD_RULES:-config/records and config/stages}"
 
 # The message is kept too (_ZB_REC_ERR), for a caller that would otherwise
 # start a subshell to read it (ADR-065).
