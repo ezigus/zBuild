@@ -69,7 +69,7 @@
 # B24 [change] a finding that a test fails on the old code says what it printed
 # B30 [change] (#2875) a change that could not be scanned for secrets ends the try broken
 # B31 [change] (#2875) a file in the test folders untracked when the run
-#              started is not the change: test-author never commits it
+#              started is committed by test-author, and so scanned by its check
 # B29 [change] (#2875) test-author's check is the engine's scan of the test
 #              folders: a .env file it added there is its finding
 # B25 [change] a secret-like value on a line the branch added to a test file is
@@ -351,13 +351,14 @@ assert_contains "[#2875/B29] a .env file test-author added to the test folders i
 assert_eq "[#2875/B29] ...and the try is unusable, for the next try to fix" "unusable" "$OUTCOME"
 unset DESIGN_REPLY
 # B31: a file in the test folders already untracked when the run started (the
-# engine's list, by its own writer) is not the change: never committed.
+# engine's list, by its own writer): test-author commits it, so its check scans it.
 WRITE=(passes); _run
-printf 'stray\n' > "$R/tests/stray-fixture.sh"
+_k31="api_""key"; printf '%s = "aabbccddeeff%s"\n' "$_k31" 112233 > "$R/tests/stray-fixture.sh"
 ( cd "$R" && ZBUILD_ALLOW_DIRTY=1 zbuild_run_branch_setup "$TEST_TEMP_DIR/b31" 31 "" "" >/dev/null 2>&1 && printf '%s' "$ZBUILD_RUN_UNTRACKED_AT_START" ) > "$TEST_TEMP_DIR/b31-list"
 ZBUILD_RUN_UNTRACKED_AT_START="$(cat "$TEST_TEMP_DIR/b31-list")" ZBUILD_STAGE_TRY=2 _try
-assert_eq "[#2875/B31] a file in the test folders untracked when the run started is not committed" "" \
-    "$(git -C "$R" log --format= --name-only main..HEAD -- tests/stray-fixture.sh)$(git -C "$R" ls-files -- tests/stray-fixture.sh)"
+assert_contains "[#2875/B31] a file in the test folders untracked when the run started is committed by test-author" \
+    "$(git -C "$R" ls-files -- tests/stray-fixture.sh)" "tests/stray-fixture.sh"
+assert_contains "[#2875/B31] ...and so scanned by its check: the secret in it is its finding" "$FINDINGS" "tests/stray-fixture.sh line 1 holds a secret-like value"
 
 # ── B12 / B13 / B14 / B15 ────────────────────────────────────────────────────
 print_test_section "B12-B15: a tag names one SPEC, and the before-run says only what it saw"

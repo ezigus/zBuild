@@ -116,8 +116,8 @@ mkdir -p "$TEST_TEMP_DIR/cs5-state"
     mkdir -p src; printf '%s\n' "$CRED" > src/new.sh   # the run's own, not yet added
     printf 'tests: %s|code: %s' "$(_half "$R5" tests)" "$(_half "$R5" code)" > "$TEST_TEMP_DIR/cs5-out"
 )
-assert_eq "[#2875/CS5] a file untracked when the run started is not the change; the run's own new file is" \
-    "tests: |code: src/new.sh:1:credential_assignment," "$(cat "$TEST_TEMP_DIR/cs5-out" 2>/dev/null)"
+assert_eq "[#2875/CS5] each half scans what its stage commits: the code half leaves out a file untracked when the run started, the test folders' half does not" \
+    "tests: tests/fixtures/.env:0:env_file,|code: src/new.sh:1:credential_assignment," "$(cat "$TEST_TEMP_DIR/cs5-out" 2>/dev/null)"
 
 # ── CS6 ──────────────────────────────────────────────────────────────────────
 R6="$(setup_git_temp_repo cs6)"
@@ -133,10 +133,11 @@ R6="$(setup_git_temp_repo cs6)"
     # Not yet added: a name holding a line that looks like a header, and a link out.
     printf '%s\n' "$CRED" > "tests/x"$'\n'"diff --git y"
     : > "tests/fixtures-empty.env"
+    ln -s ../src/app.sh tests/link.env
     printf '%s\n' "$CRED" > "$TEST_TEMP_DIR/outside.txt"; ln -s "$TEST_TEMP_DIR/outside.txt" tests/link.txt
 )
-assert_eq "[#2875/CS6] a quoted name is read as it is, a space in it too, a tab or a line break shown as ?; a line like a header is a line; a name not yet added is never read as a header; an empty environment file is one; a link out is not read" \
-    "tests: tests/back\\slash-test.sh:1:credential_assignment,tests/q\"uote-test.sh:1:credential_assignment,tests/sp ace?tab-test.sh:1:credential_assignment,tests/fixtures-empty.env:0:env_file,tests/x?diff --git y:1:credential_assignment,|code: src/app.sh:2:credential_assignment," \
+assert_eq "[#2875/CS6] a quoted name is read as it is, a space in it too, a tab or a line break shown as ?; a line like a header is a line; a name not yet added is never read as a header; an empty environment file is one; a link is checked by its name, never read" \
+    "tests: tests/back\\slash-test.sh:1:credential_assignment,tests/q\"uote-test.sh:1:credential_assignment,tests/sp ace?tab-test.sh:1:credential_assignment,tests/fixtures-empty.env:0:env_file,tests/link.env:0:env_file,tests/x?diff --git y:1:credential_assignment,|code: src/app.sh:2:credential_assignment," \
     "$(_halves "$R6")"
 
 # ── CS7 ──────────────────────────────────────────────────────────────────────
