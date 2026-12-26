@@ -184,6 +184,16 @@ R9="$(setup_git_temp_repo cs9)"
 )
 assert_eq "[#2875/CS9] a change that edits the list of test folders is scanned whole by each half" \
     "tests: config/creds.sh:1:credential_assignment,|code: config/creds.sh:1:credential_assignment," "$(_halves "$R9")"
+# ...but a file outside the test folders already untracked when the run started
+# is in no stage's commit: neither half scans it.
+(
+    cd "$R9" || exit 1
+    printf '%s\n' "$CRED" > notes.txt
+    ZBUILD_ALLOW_DIRTY=1 zbuild_run_branch_setup "$TEST_TEMP_DIR/cs9-state" 9 "" "" >/dev/null 2>&1 || exit 1
+    printf '%s' "$(_halves "$R9")" > "$TEST_TEMP_DIR/cs9-out"
+)
+assert_eq "[#2875/CS9] ...a file outside the test folders untracked when the run started is in no stage's commit: no half scans it" \
+    "tests: config/creds.sh:1:credential_assignment,|code: config/creds.sh:1:credential_assignment," "$(cat "$TEST_TEMP_DIR/cs9-out" 2>/dev/null)"
 
 # ── CS10 ─────────────────────────────────────────────────────────────────────
 # A resumed run is the same run: the files it left are its own, not strays.
