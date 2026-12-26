@@ -75,8 +75,8 @@ _mk "$TEST_TEMP_DIR/l9/x.sh" "n=\"\$($GC x f |" "    tr -d ' ' || echo 0)\""
 assert_eq "[L9] a count piped on, the pipe ending its line, is caught" "1" "$(_rc bash "$L/lint-grep-c.sh" "$TEST_TEMP_DIR/l9")"
 
 # ── L10 ──────────────────────────────────────────────────────────────────────
-mkdir -p "$TEST_TEMP_DIR/l10/config" "$TEST_TEMP_DIR/l10/p"
-printf 'p/prompt.md\n' > "$TEST_TEMP_DIR/l10/config/model-facing-sources.txt"
+mkdir -p "$TEST_TEMP_DIR/l10/tests" "$TEST_TEMP_DIR/l10/p"
+printf 'p/prompt.md\n' > "$TEST_TEMP_DIR/l10/tests/model-facing-sources.txt"
 printf '%s\n' "Check the result. This part is not" "your job to do." > "$TEST_TEMP_DIR/l10/p/prompt.md"
 assert_eq "[L10] a banned phrase split over two lines is caught" "1" "$(_rc bash "$L/lint-plain-prompts.sh" "$TEST_TEMP_DIR/l10")"
 

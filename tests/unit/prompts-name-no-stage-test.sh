@@ -128,11 +128,6 @@ assert_eq "[#2866/DN3] design's texts make no claim about when other work happen
 assert_eq "[#2868/TB4] test-author's and build's texts make no claim about when other work happens" "||" \
     "$(_order_claims "$_BW")|$(_order_claims "$_TW")|$(_order_claims "$_BTM")"
 
-# A stage refers to itself only as "this stage", "your stage" or "this lens", or
-# by a value the engine fills in from the template and manifests; it never names
-# another stage, and what other stages read of it (a reason, a summary) names
-# none (ADR-067 §3). One rule for every text in every stage's code and the
-# engine's text every prompt shares or a model is shown back.
 # What counts (ADR-067 §3): a stage refers to itself as "this stage" or "this
 # lens", never by name; a stage's name used as a verb is an action, not a stage.
 assert_eq "[#2870/NS4] a stage referring to itself as this stage or this lens names no stage" "" \
@@ -141,13 +136,38 @@ assert_eq "[#2870/NS4] a stage's name used as a verb is an action, not a stage" 
     "$(zb_test_other_stage_words "$REPO_ROOT" "Something the change must not build; never how to build it; a part a later change builds; nothing is to release.")"
 assert_eq "[#2870/NS4] ...but a stage named, or itself by its name, or another lens, still counts" "stage, lens, build, design, release" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "the build stage; the security lens; the plan design wrote; release found it")"
-_ALL="$(_lits "$REPO_ROOT"/plugins/agent/*/plugin.sh "$REPO_ROOT"/plugins/agent/*/lib/*.sh "$REPO_ROOT"/plugins/agent/review-lens/lenses/*.md \
-    "$REPO_ROOT"/scripts/lib/{stage-prompt,records-seen,stage-previous-work,record-render,record-reply,stage-record-answers}.sh)"
+assert_eq "[#2873/NS4] a file name, a path or an event name is a name, not a stage" "" \
+    "$(zb_test_other_stage_words "$REPO_ROOT" "kept in hydrate-output.json; see config/stages/build.yaml and the stage.cleanup.failed events")"
+# Every text a model is shown comes from the files on one list, which the
+# plain-words lint reads too (ADR-067 §3): a stage never names another stage,
+# nor itself by name, and what other stages read names none. The test tool may
+# name a stage as the place a failure is (decided on the epic, #2835), and is
+# held only to the claim about when other work happens.
+_ML="$REPO_ROOT/tests/model-facing-sources.txt"
+_LISTED=(); while read -r _f _; do [[ -n "$_f" && "$_f" != \#* ]] && _LISTED+=("$_f"); done < "$_ML"
+_unlisted=""
+for _f in "$REPO_ROOT"/plugins/agent/*/plugin.sh "$REPO_ROOT"/plugins/agent/*/lib/*.sh "$REPO_ROOT"/plugins/agent/*/lenses/*.md; do
+    [[ " ${_LISTED[*]} " == *" ${_f#"$REPO_ROOT"/} "* ]] || _unlisted+="${_f#"$REPO_ROOT"/} "
+done
+assert_eq "[#2873/ML1] every agent stage's file is on the list of files whose text reaches a model" "" "$_unlisted"
+_missing=""
+for _f in scripts/lib/{stage-prompt,records-seen,stage-previous-work,record-render,record-reply,stage-record-answers,acceptance-judge,record-file,record-decl}.sh \
+    plugins/tool/test/lib/{acceptance-reason,own-checks}.sh plugins/tool/pr-delivery/{plugin.sh,lib/open.sh,lib/merge.sh} \
+    plugins/tool/hydrate/{plugin.sh,lib/issue.sh} plugins/tool/teardown/plugin.sh; do
+    [[ " ${_LISTED[*]} " == *" $_f "* ]] || _missing+="$_f "
+done
+assert_eq "[#2873/ML1] ...and so is every engine and tool file whose text a model reads" "" "$_missing"
+_WHERE=(); _NAMES=()
+for _f in "${_LISTED[@]}"; do
+    if [[ "$_f" == plugins/tool/test/* ]]; then _WHERE+=("$REPO_ROOT/$_f"); else _NAMES+=("$REPO_ROOT/$_f"); fi
+done
+_ALL="$(_lits "${_NAMES[@]}")"
+_TOOLW="$(_lits "${_WHERE[@]}")"
 assert_eq "[#2870/NS2] (fixture) every stage's texts and the shared ones were read: a multi-line string, a Previous work format, each stage's reasons" "yes" \
     "$([[ "$_ALL" == *"the records file"* && "$_ALL" == *"What this lens looks for:"* && "$_ALL" == *"These rules are the same"* && "$_ALL" == *"own words. If it does not do what the issue asks"* && "$_ALL" == *"Why your last try could not be used"* && "$_ALL" == *"No goal was taken in"* && "$_ALL" == *"the records shown could not be read"* && "$_ALL" == *"ran out of time before it finished"* ]] && echo yes || echo no)"
 assert_eq "[#2870/NS2] no text in any stage's code, or the engine's shared text, names a stage but as this stage" "" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "$_ALL")"
-assert_eq "[#2870/NS3] none of them makes a claim about when other work happens" "" "$(_order_claims "$_ALL")"
+assert_eq "[#2870/NS3] none of them makes a claim about when other work happens" "" "$(_order_claims "$_ALL$_TOOLW")"
 assert_eq "[#2866/DN1] design's check's judging prompt names no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DJ")"
 assert_eq "[#2866/DN1] the messages design's checks send back name no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DM")"
 
