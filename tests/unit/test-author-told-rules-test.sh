@@ -13,6 +13,7 @@
 # AR4 [real-tree] (ADR-012 §3) the writer is told a test never runs a lint over
 #     the real checkout, and its own check refuses a test file of its that does,
 #     naming the line: the try fails, as the suite's lint would fail it later
+# AR5 [secret] (#2875) the writer is told the secret rule its check refuses by
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -145,6 +146,8 @@ else assert_pass "[AR2] an untestable and a not-doc finding about one SPEC are t
 print_test_section "AR4: a test never runs a lint over the real checkout"
 assert_contains "[AR4] the writer is told a test never runs a lint over the real checkout" "$AP" \
     "A test never reads the real checkout, and never runs a lint over it: it runs a lint only on fixtures of its own; npm run lint runs each lint over the tree."
+assert_contains "[#2875/AR5] the writer is told the secret rule its check refuses by" "$AP" \
+    "No file you add or change in the test folders holds a secret-like value or is a .env file: a test makes a fake secret at run time from pieces, or its line carries the comment secret-scan:allow; a test makes the file it needs at run time, in its own temporary folder."
 printf 'bash "$REPO_ROOT/scripts/lib/lint-adr-enforced-by.sh"\n' > "$TEST_TEMP_DIR/lint-line"
 : > "$TEST_TEMP_DIR/check-extra"; : > "$TEST_TEMP_DIR/checks"
 _run realtree
