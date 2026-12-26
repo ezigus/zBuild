@@ -248,7 +248,7 @@ _build_write_build_summary() {
         elif [[ ${#_BUILD_STEP_FINDINGS[@]} -gt 0 ]]; then build_verdict="unusable"; build_reason="untraced_change"
         # #2574 (ADR-067 §7): a step handed to design is open — no pass — and
         # nothing more build can do this round: the round ends, so design runs.
-        elif [[ " ${_BUILD_STEP_LINES[*]:-} " == *"(waits on the design)"* ]]; then build_verdict="fail"; build_reason="design_steps_handed_on"; fi
+        elif [[ " ${_BUILD_STEP_LINES[*]:-} " == *"(waits on the plan)"* ]]; then build_verdict="fail"; build_reason="design_steps_handed_on"; fi
     fi
 
     # shellcheck disable=SC2154  # scope_violations[] injected via dynamic scope from caller
@@ -301,7 +301,7 @@ _build_write_build_summary() {
           | ( (if ($tv | length) > 0 then [
                 "you changed \($tv | join(", ")) in the test folders, which are not yours to change; it was put back — change the code instead, or, if a test should change, answer its finding: not-mine, fix: test, saying why"] else [] end)
             + (if ($fl | length) > 0 then [
-                "you changed \($fl | join(", ")), which no stage may change (outside the repository, inside .git/, or listed in .zbuild/private-paths); it was put back — do the work without it"] else [] end)
+                "you changed \($fl | join(", ")), which may not be changed (outside the repository, inside .git/, or listed in .zbuild/private-paths); it was put back — do the work without it"] else [] end)
             + (if $failing_acceptance_testfile != "" then [
                 "you said the work was done but changed no file, and \($failing_acceptance_testfile) still fails — make it pass by changing the code"] else [] end)
             | map("\u001f" + .) ) as $tx

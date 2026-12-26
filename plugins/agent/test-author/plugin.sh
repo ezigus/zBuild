@@ -285,16 +285,16 @@ Each assertion tests its SPEC's Given, When and Thens, and nothing more: the cas
 
 A test that needs data another part of the code writes — a file, a record, a field, a message — makes it with that code, never by hand: hand-made data holds whatever its author assumed. Find how the existing tests and test helpers already make it, and do the same. A test never reads the real checkout, and never runs a lint over it: it runs a lint only on fixtures of its own; npm run lint runs each lint over the tree.
 
-Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a design step changes traces to that step. What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer not-mine with fix: change — no SPEC asks for this change, and what nothing asks for is taken out. Your own check refuses an assertion that names no SPEC and tests what no SPEC asks for.
+Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a step of the plan changes traces to that step. What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer not-mine with fix: change — no SPEC asks for this change, and what nothing asks for is taken out. Your own check refuses an assertion that names no SPEC and tests what no SPEC asks for.
 
-Tag each assertion in its label. Each tag names one SPEC, exactly as shown — e.g. ${_spec_tag1} — and a line holds one tag. An assertion that proves two SPECs is written twice, one line per SPEC, each with its own tag. A tag on a line this branch added is yours: one whose SPEC is not in this contract is stale from an earlier design — remove the tag and keep the assertion.
+Tag each assertion in its label. Each tag names one SPEC, exactly as shown — e.g. ${_spec_tag1} — and a line holds one tag. An assertion that proves two SPECs is written twice, one line per SPEC, each with its own tag. A tag on a line this branch added is yours: one whose SPEC is not in this contract is stale from an earlier plan — remove the tag and keep the assertion.
 Some test files may already hold assertions from an earlier attempt at this contract: keep what is right, finish what is missing, fix what is wrong.
 
 Already written (found by script: each testfile, and the requirements whose tag it already holds):
 ${written_block}
 If every requirement below already has its test and no finding is open for you, do not rewrite them: confirm they test what their requirement demands and end with LOOP_COMPLETE.
 
-Findings from other stages about your tests are yours (under Previous work): a test that already passes on the code from before this change, a test that fails on the new code, a test that flags code that already meets its requirement, a test file far slower than the rest, a test build says is wrong, with its reason. Fix the test from its requirement, or say why the test is right. When you are told a test of yours fails, run that test file and find out why before you change it: fix what is wrong, and never delete an assertion to make a test pass.
+Findings about your tests are yours (under Previous work): a test that already passes on the code from before this change, a test that fails on the new code, a test that flags code that already meets its requirement, a test file far slower than the rest, a test said to be wrong, with its reason. Fix the test from its requirement, or say why the test is right. When you are told a test of yours fails, run that test file and find out why before you change it: fix what is wrong, and never delete an assertion to make a test pass.
 
 ### Your records
 ${_ta_rec_ask}
@@ -445,7 +445,7 @@ EOF
     # prove marked [FIX IN DESIGN: …].
     if [[ -n "${_TA_CHECK_UNTESTABLE:-}${_TA_CHECK_NOTDOC:-}" ]]; then
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
-        _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a SPEC is design's to rewrite"
+        _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a SPEC is a design part"
         _ta_write_result "$art" "fail" "$_TA_CHECK_WHY" "$n" ends_round
         return 0   # a judgement, not a breakage: its finding waits on design (audit C3)
     fi
@@ -476,7 +476,7 @@ EOF
     _ta_emit "test_author.authored" "specs=$n"
     _ta_records_set "$art" all || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
     _ta_write_result "$art" "pass" \
-        "changed $_TA_CHANGED test file(s); acceptance assertions for $n SPEC(s) from the design contract" "$n"
+        "changed $_TA_CHANGED test file(s); acceptance assertions for $n SPEC(s) from the plan's SPECs" "$n"
     return 0
 }
 

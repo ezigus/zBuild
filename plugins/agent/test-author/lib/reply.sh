@@ -164,7 +164,7 @@ _ta_check() {
         specs+="- $sid [${_ZBD_TAG[$sid]}]: $t"$'\n'
         [[ "${_ZBD_TAG[$sid]}" == doc ]] && docs+="$sid "
     done
-    for sid in $gspecs; do specs+="- $sid: removed from the design"$'\n'; done
+    for sid in $gspecs; do specs+="- $sid: removed from the plan"$'\n'; done
     [[ -n "$gspecs$gtests" ]] && specs+=$'\n'"$ZB_CHECK_GONE_RULE"$'\n'
     # Each file's lines: its tagged assertions and its checks with no tag.
     local -a _ul=()
@@ -176,7 +176,7 @@ _ta_check() {
     done
     msg="$(zb_rec_message engine test-author "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "" "$rec" "$design" 2>/dev/null)" || { _TA_CHECK_OUTCOME=broken; return 0; }
     framed="$(stage_prompt_compose_text --fresh "$(_ta_check_own)" \
-        "THE SPECS (design's):"$'\n'"${specs:-(none)}"$'\n'"THE DESIGN'S STEPS:"$'\n'"$(_ta_steps_text "$design")"$'\n\n'"YOUR TEST RECORDS:"$'\n'"$view"$'\n\n'"THEIR CHECKS WITH NO TAG:"$'\n'"${lines:-(none)}" \
+        "THE SPECS:"$'\n'"${specs:-(none)}"$'\n'"THE PLAN'S STEPS:"$'\n'"$(_ta_steps_text "$design")"$'\n\n'"YOUR TEST RECORDS:"$'\n'"$view"$'\n\n'"THEIR CHECKS WITH NO TAG:"$'\n'"${lines:-(none)}" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _TA_CHECK_OUTCOME=misconfigured; return 0; }
     _TCK_IDS=" $ids${aspecs:+ $aspecs} " _TCK_SPECS=" ${_ZBD_SPECS[*]-}${gspecs:+ $gspecs} " _TCK_DOCS="$docs" _TCK_TIER="$tier" _TCK_REPO="$repo" _TCK_LEFT="" _TCK_REC="$rec"
     local -x ZBUILD_ROUTE_CALL=check
@@ -280,14 +280,14 @@ _ta_check_own() {
     local _tr="" _rf=""; zb_record_form_v _rf
     declare -F zb_trace_rule_v >/dev/null 2>&1 \
         || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh" 2>/dev/null
-    zb_trace_rule_v _tr "a SPEC or a design step's change" "a design part"
+    zb_trace_rule_v _tr "a SPEC or a step's change" "a design part"
     cat <<'EOF'
 Your job: judge each test record — a test file and the SPECs
 it proves. Open the file. Each assertion tagged with a SPEC must test what that
 SPEC demands: its When, and each of its Thens, a check that fails when the code
 does not do it — never one that passes whatever the code does, and never one
-that tests something else. A check with no tag must test what a SPEC or a design
-step asks for (a line changed for what a step changes is asked for by that step;
+that tests something else. A check with no tag must test what a SPEC or a step of
+the plan asks for (a line changed for what a step changes is asked for by that step;
 a line that only checks a tagged test's own setup happened is part of that test).
 A line in a helper that a tagged assertion calls traces to that assertion's SPEC.
 A test aimed at the right thing but narrower than the part — fewer of its
@@ -304,13 +304,13 @@ check: <corresponds for an assertion that does not test what its SPEC demands, u
 about: <its id>
 quote: <the file> | <the line, copied as it is>
 
-When a SPEC is something no test could prove — no test could observe it — it is
-design's to rewrite:
+When a SPEC is something no test could prove — no test could observe it — the SPEC
+must be rewritten:
 TACHCK: open — <the SPEC's id> cannot be proven by a test: <why> — ACCEPTED IF: <what the SPEC must say for a test to observe it>
 check: untestable
 about: <the SPEC's id>
 
-A SPEC tagged [doc] is a change to a doc: it has no test, and no finding asks for one. Judge whether it is a doc: one that asks for behaviour a test can check is design's to settle:
+A SPEC tagged [doc] is a change to a doc: it has no test, and no finding asks for one. Judge whether it is a doc: one that asks for behaviour a test can check is a SPEC to settle:
 TACHCK: open — <the SPEC's id> is not a doc: <the behaviour a test can check> — ACCEPTED IF: <what the SPEC must say>
 check: not-doc
 about: <the SPEC's id>

@@ -160,7 +160,7 @@ _ta_before_run() {
                 elif [[ "$v" == failed && "$st" == "done" ]]; then
                     # #2517: the old code is said to do it, so its test passes there.
                     _ta_fail_said_v _said "$lines" "$sid" "$tf"
-                    _TA_BEFORE_FINDINGS+=("$sid: $tf fails on the code from before this change, which the design says already does this — the test or the [done] is wrong${_said:+. It said: $_said}")
+                    _TA_BEFORE_FINDINGS+=("$sid: $tf fails on the code from before this change, which the plan says already does this — the test or the [done] is wrong${_said:+. It said: $_said}")
                 elif [[ "$v" == passed && "$st" != no-code && "$st" != "done" ]]; then
                     _TA_BEFORE_FINDINGS+=("$sid: $tf passes on the code from before this change — a requirement that needs code must have a test that fails there")
                 elif [[ "$v" == skipped ]]; then

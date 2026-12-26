@@ -33,7 +33,7 @@ _build_steps_load() {
         out=""
         for s in ${_ZBD_STEP_SERVES[i]}; do
             t=""; _ACC_SPEC_STATUS=""; acceptance_spec_render_v t "$1" "$s" 2>/dev/null || t=""
-            if [[ -z "$t" ]]; then t="(the design has no such SPEC)"; elif [[ "$_ACC_SPEC_STATUS" == "done" ]]; then t="[done] $t"; fi
+            if [[ -z "$t" ]]; then t="(the plan has no such SPEC)"; elif [[ "$_ACC_SPEC_STATUS" == "done" ]]; then t="[done] $t"; fi
             (( ${#t} > 1000 )) && t="${t:0:1000}…"
             out+="${out:+$'\n'}- $s: $t"
         done
@@ -67,7 +67,7 @@ _build_step_serves_v() {
             continue
         fi
         _id="${_ln#- }"; _id="${_id%%: *}"; _t="${_ln#*: }"; _keep=0
-        if [[ "$_t" == "[done] "* || "$_t" == "(the design has no such SPEC)" ]]; then
+        if [[ "$_t" == "[done] "* || "$_t" == "(the plan has no such SPEC)" ]]; then
             _more+=$'\n'"     - $_id: $_t"; _keep=1
         else
             _ids+="${_ids:+,} $_id"

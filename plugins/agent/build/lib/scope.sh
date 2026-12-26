@@ -85,6 +85,6 @@ _build_tests_committed() {
         (( ${#_gl[@]} )) && _zb_test_globs_match "$_p" "${_gl[@]}" && [[ -z "${_was[$_p]:-}" ]] && _left+=("$_p")
     done < <(git -C "$2" status --porcelain=v2 -z --branch --untracked-files=all 2>/dev/null)
     (( ${#_left[@]} )) || return 0
-    stage_result_write "$1" broken "the test folders held changes not committed when build started: ${_left[*]}"
+    stage_result_write "$1" broken "the test folders held changes not committed at the start: ${_left[*]}"
     return 1
 }

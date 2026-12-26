@@ -38,7 +38,7 @@ _build_records_instructions_v() {
     local -n _bri="$1"; local px _bri_steps="" _rf="" _bri_ans=""; px="${_BUILD_PX:-BU}"; zb_record_form_v _rf
     zb_record_answer_form_v _bri_ans "change finding" "quote: <file> | <a line you added for it>"
     # #2565: design's steps, when it wrote any, are each answered.
-    (( ${#_BUILD_STEP_DESC[@]} > 0 )) && _bri_steps="Answer every design step with a change record of yours, by the step's id:
+    (( ${#_BUILD_STEP_DESC[@]} > 0 )) && _bri_steps="Answer every step of the plan with a change record of yours, by the step's id:
 
 ${px}STEP: done — <what you did>
 step: <the step's id>
@@ -65,7 +65,7 @@ about: <the step's id>
 fix: design-part
 
 "
-    _bri="### Your records: each design step, and each finding for you
+    _bri="### Your records: each step of the plan, and each finding for you
 Write your records to this file as you go — a record line, its fields, a blank
 line after each — and keep it up to date: it is your answer, and what it holds
 when your time runs out still counts:
@@ -101,12 +101,12 @@ _build_hold() {
         | ([($f[0] // {}).records[]? | {key: .id, value: .}] | from_entries) as $by
         | ([.[] | select(.op == "field" and .field == "quote") | {key: .id, value: .value}] | from_entries) as $qf
         | def isstep($s): ($steps | contains(" \($s) "));
-          def untraced($s): (($by[$s].fields.check // "") | . == "change-check" or . == "build-check") and ($by[$s].text // "" | contains(" traces to no design step"));
+          def untraced($s): (($by[$s].fields.check // "") | . == "change-check" or . == "build-check") and ($by[$s].text // "" | test(" traces to no (design )?step"));
           def doneok($t; $q): ($q // "") != "" or ($t | test("^\\s*not needed\\s*:"; "i"));
         reduce .[] as $o ({ops: [], hard: [], seen: {}, left: []};
           if $o.op == "new" and $o.kind == "change" then
             ($o.fields.step // "") as $s
-            | if (isstep($s) | not) then .hard += ["line \($o.line): \($o.code) names no design step: step: <one of the steps shown>"]
+            | if (isstep($s) | not) then .hard += ["line \($o.line): \($o.code) names no step of the plan: step: <one of the steps shown>"]
               elif $have[$s] != null then .hard += ["line \($o.line): step \($s) has your change record \($have[$s]): change it by its id"]
               elif .seen[$s] then .hard += ["line \($o.line): step \($s) has two change records in this reply: one a step"]
               elif ($o.to // $o.state) == "done" and (doneok($o.text; $o.fields.quote) | not) then .left += ["\($o.line)\u001f\($o.code) is done: quote the line that does it, quote: <file> | <line>, or say not needed: <why> — left out"]
@@ -120,7 +120,7 @@ _build_hold() {
             # finding of build'"'"'s about a file that traces to no step.
             ($o | f_about[0] // "") as $a
             | if ($o | f_kinds) != ["design-part"] or $a == "" or ((isstep($a) or untraced($a)) | not) then
-              .hard += ["line \($o.line): \($o.code): a finding of yours is about a design step, or a file of yours that traces to no step: about: <the step id, or that finding'"'"'s id>, fix: design-part"]
+              .hard += ["line \($o.line): \($o.code): a finding of yours is about a step of the plan, or a file of yours that traces to no step: about: <the step id, or that finding'"'"'s id>, fix: design-part"]
             else .ops += [$o | .fields.type = "handed"] end
           else .ops += [$o] end) | holdout([.left | map(gsub("\n"; " ")) | join("\n")])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
