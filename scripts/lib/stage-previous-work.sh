@@ -98,6 +98,24 @@ _sp_last_good_attempt() {
     return 0
 }
 
+# _sp_last_good_put <attempt dir> <summary path> <result path> — the last good
+# output of a stage whose latest try produced none: its summary, or with none
+# its result's verdict and reason, read in bash (ADR-065: no process).
+_sp_last_good_put() {
+    local good="$1" summ="$2" res="$3" _gc="" _gv=unknown _gr=""
+    if [[ -n "$summ" && -s "$good/${summ##*/}" ]]; then
+        _sp_put '\nSummary of its last good output, from an earlier attempt:\n%s\n' "$(_sp_read "$good/${summ##*/}" "$_ZB_SP_SUMMARY_MAX_BYTES")"
+        return 0
+    fi
+    [[ -s "$good/${res##*/}" ]] || return 0
+    IFS= read -r -d '' _gc < "$good/${res##*/}" || true
+    [[ "$_gc" =~ \"(outcome|verdict)\":\ *\"([a-z_]+)\" ]] && _gv="${BASH_REMATCH[2]}"
+    declare -F zb_json_unescape_v > /dev/null || source "${BASH_SOURCE[0]%/*}/json-text.sh"
+    [[ "$_gc" =~ \"reason\":\ *\"${ZB_JSON_STR_RE}\" ]] && zb_json_unescape_v _gr "${BASH_REMATCH[1]}"
+    _gr="${_gr//[$'\x01'-$'\x1f']/ }"
+    _sp_put '\nIts last good output, from an earlier attempt (verdict: %s — %s)\n' "$_gv" "${_gr:0:$_ZB_SP_SUMMARY_MAX_BYTES}"
+}
+
 # ─── Previous work ───────────────────────────────────────────────────────────
 # _sp_manifest_roles <manifest> <state_dir> — one line per output that plays a
 # role: "S<TAB>path" (summary: true), "E<TAB>path" (errors: true), "P<TAB>path"
@@ -402,18 +420,7 @@ _stage_block_previous_work() {
         if [[ -n "$res" ]] && _sp_no_output "$content"; then
             local good
             good="$(_sp_last_good_attempt "$state_dir" "$s" "${res##*/}" "$req")"
-            if [[ -n "$good" && -n "$summ" && -s "$good/${summ##*/}" ]]; then
-                _sp_put '\nSummary of its last good output, from an earlier attempt:\n%s\n' "$(_sp_read "$good/${summ##*/}" "$_ZB_SP_SUMMARY_MAX_BYTES")"
-            elif [[ -n "$good" && -s "$good/${res##*/}" ]]; then
-                # Read in bash, as the result above is (ADR-065): no process.
-                local _gc="" _gv=unknown _gr=""
-                IFS= read -r -d '' _gc < "$good/${res##*/}" || true
-                [[ "$_gc" =~ \"(outcome|verdict)\":\ *\"([a-z_]+)\" ]] && _gv="${BASH_REMATCH[2]}"
-                declare -F zb_json_unescape_v > /dev/null || source "${BASH_SOURCE[0]%/*}/json-text.sh"
-                [[ "$_gc" =~ \"reason\":\ *\"${ZB_JSON_STR_RE}\" ]] && zb_json_unescape_v _gr "${BASH_REMATCH[1]}"
-                _gr="${_gr//[$'\x01'-$'\x1f']/ }"
-                _sp_put '\nIts last good output, from an earlier attempt (verdict: %s — %s)\n' "$_gv" "${_gr:0:$_ZB_SP_SUMMARY_MAX_BYTES}"
-            fi
+            [[ -n "$good" ]] && _sp_last_good_put "$good" "$summ" "$res"
         fi
         # #2458: the stage's own notes and cut-off list, between marks the
         # blocks writer takes out — kept for a building call, dropped for a
