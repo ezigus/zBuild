@@ -128,7 +128,7 @@ assert_eq "[SPEC-5] ...and keeps its records" "DSWORK-1" "$(jq -r '[.records[] |
 # ─── SPEC-7: a reply its rules refuse ────────────────────────────────────────
 _setup_fixture t7; _MOCK_REPLY=$'```acceptance\nDSWORK-1[no-code]: works\n```'
 _design_stage_run_inner "$_F_SCOPE" "$_F_ARTIFACTS"; _rc=$?
-_assert_error_path "SPEC-7" "a reply in the old form" "design's reply could not be used"
+_assert_error_path "SPEC-7" "a reply in the old form" "the reply could not be used"
 
 # ─── SPEC-8: records that fail design's checks ───────────────────────────────
 _setup_fixture t8; _MOCK_REPLY=$'DSDECI: proposed — Minimal.\ntype: decision'

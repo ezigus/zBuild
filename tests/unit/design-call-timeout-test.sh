@@ -131,10 +131,14 @@ else
 fi
 
 _summ="$(cat "$_F_ARTIFACTS/design-summary.md" 2>/dev/null)"
-assert_contains "[SPEC-4] the summary says design ran out of time before writing its records" "$_summ" \
-    "Design ran out of time before writing its records."
+assert_contains "[SPEC-4] the summary says the call ran out of time before writing the plan's records (#2866: no stage named)" "$_summ" \
+    "the call ran out of time before writing the plan's records"
 assert_contains "[SPEC-4] ...and that its records are as they were" "$_summ" \
-    "Design's records are as they were."
+    "The plan's records are as they were."
+# shellcheck source=../lib/stage-named.sh
+source "$REPO_ROOT/tests/lib/stage-named.sh"
+assert_eq "[#2866/DN2] a timed-out try's summary names no stage, under its heading" "" \
+    "$(zb_test_other_stage_words "$REPO_ROOT" "$(tail -n +2 "$_F_ARTIFACTS/design-summary.md" 2>/dev/null)")"
 if grep -qi "infrastructure" <<< "$_summ"; then
     assert_fail "[SPEC-4] the summary does not blame the infrastructure" "$_summ"
 else

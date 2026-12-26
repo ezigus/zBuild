@@ -56,7 +56,7 @@ _design_stage_run_inner() {
     local msg="" view="" reqv=""
     _ZB_ABOUT_WHY=""
     if ! _design_view_v msg view "$rec" "$artifact_dir" "$_req_f"; then
-        _design_write_outcome "$artifact_dir" broken "design could not read the records it is shown: ${_ZB_ABOUT_WHY:-$rec}"
+        _design_write_outcome "$artifact_dir" broken "the records shown could not be read: ${_ZB_ABOUT_WHY:-$rec}"
         return 1
     fi
     if [[ -n "$_req_f" && -s "$_req_f" ]]; then
@@ -106,12 +106,12 @@ $_data
         _design_no_design "$artifact_dir" "$_ZB_REC_TAKE_ASK_RC"
         return 1
     elif (( rc == 2 )); then
-        _design_write_outcome "$artifact_dir" unusable "design's reply could not be used, even when asked again: ${_ZB_REC_TAKE_WHY#unusable: }"
-        stage_summary_write "$artifact_dir/design-summary.md" "design" "fail" "design's reply could not be used" "- ${_ZB_REC_TAKE_WHY#unusable: }"
+        _design_write_outcome "$artifact_dir" unusable "the reply could not be used, even when asked again: ${_ZB_REC_TAKE_WHY#unusable: }"
+        stage_summary_write "$artifact_dir/design-summary.md" "design" "fail" "the reply could not be used" "- ${_ZB_REC_TAKE_WHY#unusable: }"
         emit_event "plugin.result" "outcome=unusable" "plugin=design" "reason=reply_unusable"
         return 1
     elif (( rc != 0 )); then
-        _design_write_outcome "$artifact_dir" broken "design could not write its records: ${_ZB_REC_TAKE_WHY:-the write failed}"
+        _design_write_outcome "$artifact_dir" broken "the plan's records could not be written: ${_ZB_REC_TAKE_WHY:-the write failed}"
         return 1
     fi
     local _cut="" _crc=0; IFS= read -r _crc 2>/dev/null < "$reply_copy.rc" || _crc=0
@@ -130,7 +130,7 @@ $_data
         _items+="${_DESIGN_VIOLATION_ABOUT[_i]:-$_rqs}"$'\x1f'"$(_dck_plain "${_DESIGN_VIOLATIONS[_i]}")"$'\n'
     done
     if ! _design_findings_set "$rec" design-part-check "$_items"; then
-        _design_write_outcome "$artifact_dir" broken "design could not write its records"
+        _design_write_outcome "$artifact_dir" broken "the plan's records could not be written"
         return 1
     fi
 
@@ -139,17 +139,17 @@ $_data
     # stand, and the try says coverage was not checked.
     if [[ -n "$_req_f" || -n "$_lims" ]]; then
         if ! _design_validate "$rec" "$_req_f" "$_issue" "$_lims" "$_terms" "$tier" && [[ ${#_DESIGN_VIOLATIONS[@]} -gt 0 ]]; then
-            _design_write_outcome "$artifact_dir" unusable "the design fails ${#_DESIGN_VIOLATIONS[@]} of its checks; coverage was not checked ($_DESIGN_VAL_OUTCOME)${_cut}"
+            _design_write_outcome "$artifact_dir" unusable "the plan fails ${#_DESIGN_VIOLATIONS[@]} of its checks; coverage was not checked ($_DESIGN_VAL_OUTCOME)${_cut}"
             stage_summary_write "$artifact_dir/design-summary.md" "design" "fail" \
-                "the design fails ${#_DESIGN_VIOLATIONS[@]} check(s); coverage was not checked" "The findings are design's open records; the next try is shown them."
+                "the plan fails ${#_DESIGN_VIOLATIONS[@]} check(s); coverage was not checked" "The findings are the plan's open records; the next try is shown them."
             emit_event "plugin.result" "outcome=unusable" "plugin=design" "reason=checks_failed"
             return 1
         elif [[ -n "$_DESIGN_VAL_OUTCOME" ]]; then
             error "_design_stage_run_inner: the validator could not judge the design ($_DESIGN_VAL_OUTCOME)"
             _design_write_outcome "$artifact_dir" "$_DESIGN_VAL_OUTCOME" "coverage_check_failed${_cut}${_DESIGN_VAL_WHY:+: $_DESIGN_VAL_WHY}"
             stage_summary_write "$artifact_dir/design-summary.md" "design" "error" \
-                "the check that the design covers the issue could not be run ($_DESIGN_VAL_OUTCOME)" \
-                "Design's records hold this try's design, unchecked by its validator."
+                "the check that the plan covers the issue could not be run ($_DESIGN_VAL_OUTCOME)" \
+                "The plan's records hold this try's plan, unchecked."
             emit_event "plugin.result" "outcome=$_DESIGN_VAL_OUTCOME" "plugin=design" "reason=coverage_check_failed"
             return 1
         fi
@@ -163,9 +163,9 @@ $_data
     if [[ -n "$_open" ]]; then
         local _n; _n="$(grep -c . <<< "$_open")"
         emit_event "design.checks.failed" "plugin=design" "findings=$_n"
-        _design_write_outcome "$artifact_dir" unusable "the design fails $_n of its checks${_cut}"
+        _design_write_outcome "$artifact_dir" unusable "the plan fails $_n of its checks${_cut}"
         stage_summary_write "$artifact_dir/design-summary.md" "design" "fail" \
-            "the design fails $_n check(s)" "The findings are design's open records; the next try is shown them."
+            "the plan fails $_n check(s)" "The findings are the plan's open records; the next try is shown them."
         emit_event "plugin.result" "outcome=unusable" "plugin=design" "reason=checks_failed"
         return 1
     fi
