@@ -60,6 +60,8 @@ zbuild_mask_secrets_v() {
 # carries a credential; empty and 1 when it does not. Matched in the shell (the
 # patterns are POSIX ERE, as grep -E reads them): no process a line.
 zbuild_secret_rule_v() {
+    # Byte by byte: a byte that is not text in the locale hides nothing after it.
+    local LC_ALL=C
     local -n _zsr="$1"; local _c="${2-}" _nc=""
     _zsr=""
     if [[ "$_c" =~ $_ZB_SECRET_GH_RE ]]; then _zsr=github_token

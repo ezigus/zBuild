@@ -70,33 +70,40 @@ _ss_line_pragma_allowlisted() {
 
 # ─── _ss_scan_diff ────────────────────────────────────────────────────────────
 # Reads a unified diff on stdin and adds one `file<TAB>line<TAB>rule` record
-# per finding to _SS_FOUND, in the shell. Tracks the new-file line number from @@ hunk headers; checks each
-# added (+) line against _ss_scan_content and each new file path against
-# _ss_path_is_env. Allowlisted paths / pragma'd lines are skipped.
+# per finding to _SS_FOUND, in the shell. A file's header runs from its
+# `diff --git` line to its first @@: only there is `+++ ` its name, so an added
+# line that looks like a header is a line. Each added line is matched, each new
+# file's name against _ss_path_is_env; allowlisted paths and lines are skipped.
 _ss_scan_diff() {
-    local line current_file="" new_lineno=0 hunk content rule
+    local line current_file="" new_lineno=0 hunk content rule hdr=0
     while IFS= read -r line; do
+        if [[ "$line" == "diff --git "* ]]; then hdr=1; current_file=""; continue; fi
+        if [[ "$line" == "@@ "* ]]; then
+            hdr=0
+            # @@ -a,b +c,d @@ → start counting new-file lines at c.
+            hunk="${line#@@ -}"; hunk="${hunk#*+}"
+            new_lineno="${hunk%%,*}"; new_lineno="${new_lineno%% *}"
+            [[ "$new_lineno" =~ ^[0-9]+$ ]] || new_lineno=0
+            continue
+        fi
+        if (( hdr )); then
+            [[ "$line" == "+++ "* ]] || continue
+            current_file="${line#+++ }"
+            # A name git still quotes (a quote, a backslash, a control
+            # character) is read back as it is.
+            if [[ "$current_file" == \"*\" ]]; then
+                current_file="${current_file:1:${#current_file}-2}"
+                printf -v current_file '%b' "${current_file//\\\"/\"}"
+            fi
+            current_file="${current_file#b/}"
+            current_file="${current_file%$'\t'}"   # git ends a name holding a space with a tab
+            [[ "$current_file" == "/dev/null" ]] && { current_file=""; continue; }
+            if _ss_path_is_env "$current_file" && ! _ss_path_allowlisted "$current_file"; then
+                _SS_FOUND+=("$current_file"$'\t0\tenv_file')
+            fi
+            continue
+        fi
         case "$line" in
-            "+++ "*)
-                current_file="${line#+++ }"
-                current_file="${current_file#b/}"
-                current_file="${current_file%$'\t'}"   # git ends a name holding a space with a tab
-                [[ "$current_file" == "/dev/null" ]] && { current_file=""; continue; }
-                if _ss_path_is_env "$current_file" && ! _ss_path_allowlisted "$current_file"; then
-                    _SS_FOUND+=("$current_file"$'\t0\tenv_file')
-                fi
-                continue
-                ;;
-            "--- "*) continue ;;
-            "@@ "*)
-                # @@ -a,b +c,d @@ → start counting new-file lines at c.
-                hunk="${line#@@ -}"
-                hunk="${hunk#*+}"
-                new_lineno="${hunk%%,*}"
-                new_lineno="${new_lineno%% *}"
-                [[ "$new_lineno" =~ ^[0-9]+$ ]] || new_lineno=0
-                continue
-                ;;
             "+"*)
                 content="${line:1}"
                 if [[ -n "$current_file" ]] && ! _ss_path_allowlisted "$current_file" \
@@ -108,7 +115,7 @@ _ss_scan_diff() {
                 new_lineno=$((new_lineno + 1))
                 ;;
             " "*) new_lineno=$((new_lineno + 1)) ;;
-            *) : ;; # removed (-) lines and metadata advance nothing
+            *) : ;; # removed (-) lines advance nothing
         esac
     done
 }
@@ -154,18 +161,29 @@ zb_change_secrets() {
         { diff_text="$("${last[@]}" 2>/dev/null)"; } 2>/dev/null && { ok=1; break; }
     done
     if [[ -z "$ok" ]]; then
+        # Which: no base to start from, or git could not produce the diff.
         _ZB_CHANGE_SECRETS_OUTCOME=broken
-        _ZB_CHANGE_SECRETS_WHY="no base commit to scan the change from, or git diff could not produce it: $("${last[@]}" 2>&1 >/dev/null | tr '\n' ' ')"
+        if [[ -n "$start" ]] || git -C "$repo_root" merge-base "origin/$db" HEAD >/dev/null 2>&1 \
+            || git -C "$repo_root" merge-base "$db" HEAD >/dev/null 2>&1; then
+            _ZB_CHANGE_SECRETS_WHY="git diff could not produce the change: $("${last[@]}" 2>&1 >/dev/null | tr '\n' ' ')"
+        else
+            _ZB_CHANGE_SECRETS_WHY="no base commit to scan the change from: the branch shares no commit with the default branch and the run's start commit is not set"
+        fi
         return 0
     fi
     if ! mapfile -d '' -t untracked < <("${ucmd[@]}" 2>/dev/null) || ! wait $!; then
         _ZB_CHANGE_SECRETS_OUTCOME=broken; _ZB_CHANGE_SECRETS_WHY="git could not list the files not yet added"
         return 0
     fi
-    # A file not yet added is read whole, as a diff that adds it.
+    # A file not yet added is read whole, as a diff that adds it; one already
+    # there when the run started is not the change (the engine's list).
+    local -A before=()
+    if [[ -s "${ZBUILD_RUN_UNTRACKED_AT_START:-}" ]]; then
+        while IFS= read -r -d '' f; do before[$f]=1; done < "$ZBUILD_RUN_UNTRACKED_AT_START"
+    fi
     for f in ${untracked[@]+"${untracked[@]}"}; do
-        [[ -f "$repo_root/$f" ]] || continue
-        diff_text+=$'\n'"+++ b/$f"$'\n@@ -0,0 +1 @@'
+        [[ -f "$repo_root/$f" && -z "${before[$f]:-}" ]] || continue
+        diff_text+=$'\n'"diff --git a/$f b/$f"$'\n'"+++ b/$f"$'\n@@ -0,0 +1 @@'
         while IFS= read -r line || [[ -n "$line" ]]; do diff_text+=$'\n'"+$line"; done 2>/dev/null < "$repo_root/$f"
     done
     _SS_FOUND=()
