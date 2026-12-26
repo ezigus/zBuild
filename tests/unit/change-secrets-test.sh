@@ -14,6 +14,8 @@
 # CS6 [change] a name git quotes, and an added line that looks like a header
 # CS7 [change] the base is where the branch left the trunk (the remote's
 #              first), never the trunk's tip
+# CS9 [change] a change that edits the list of test folders is scanned whole
+#              by each half: no file falls between them
 # CS8 [change] a byte that is not text, before a secret on its line, hides nothing
 set -euo pipefail
 
@@ -163,6 +165,21 @@ AWS="AKIA""IOSFODNN7EXAMPLE"
 )
 assert_eq "[#2875/CS8] a byte that is not text before a secret on its line hides nothing, whatever the locale" \
     "code: src/blob.bin:2:aws_access_key_id," "code: $(LC_ALL=en_US.UTF-8 _half "$R8" code)"
+
+# ── CS9 ──────────────────────────────────────────────────────────────────────
+# The change itself edits the list of test folders: its halves cannot be told
+# from it, so each half scans the whole change.
+R9="$(setup_git_temp_repo cs9)"
+(
+    cd "$R9" || exit 1
+    mkdir -p .zbuild; printf 'tests/*\n' > .zbuild/test-paths.txt; "$GIT" add -A; "$GIT" commit -q -m "chore: test folders"
+    "$GIT" checkout -q -b feature
+    mkdir -p config; printf '%s\n' "$CRED" > config/creds.sh
+    printf 'tests/*\nconfig/*\n' > .zbuild/test-paths.txt
+    "$GIT" add -A; "$GIT" commit -q -m "feat: config is test data now"
+)
+assert_eq "[#2875/CS9] a change that edits the list of test folders is scanned whole by each half" \
+    "tests: config/creds.sh:1:credential_assignment,|code: config/creds.sh:1:credential_assignment," "$(_halves "$R9")"
 
 cleanup_test_env
 print_test_results
