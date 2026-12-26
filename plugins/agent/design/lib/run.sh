@@ -53,6 +53,7 @@ _design_stage_run_inner() {
     # What the writing call is shown: the issue's requirements and limits, and
     # design's own records (its parts, its open findings) with the findings
     # other stages raised for it.
+    # shellcheck disable=SC2034  # view, reqv: read by _design_prompt_whole
     local msg="" view="" reqv=""
     _ZB_ABOUT_WHY=""
     if ! _design_view_v msg view "$rec" "$artifact_dir" "$_req_f"; then
@@ -61,32 +62,12 @@ _design_stage_run_inner() {
     fi
     if [[ -n "$_req_f" && -s "$_req_f" ]]; then
         local _rids; _rids="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_open) | .id] | join(" ")' "$_req_f" 2>/dev/null)"
+        # shellcheck disable=SC2034  # read by _design_prompt_whole
         [[ -n "$_rids" ]] && reqv="$(zb_rec_render_prompt "$(zb_rec_message engine design "$_rids" "" "$_req_f" 2>/dev/null)" "$_req_f" 2>/dev/null)"
     fi
-    local _start _framing="" _judged _triage
-    if [[ -s "$rec" ]]; then
-        _start="Your plan so far is shown under YOUR PLAN, with the findings of your own checks. Refine it: check every part against the code as it is now and the issue's requirements as they are now, change what no longer holds, and fix what each finding names. Keep what still holds; do not start over. If a finding says a code SPEC's test already passes on the code from before this change, rewrite that SPEC so its test fails on the old code and passes after — or, if the code already does it, make it a done SPEC and name its evidence (evidence: <a file> | <one of its lines>, or an existing test file). The evidence is checked."
-    else
-        _start="There is no plan yet. Write a first version early, saving it to the file above as you go, then improve it."
-    fi
-    _design_judged_rules_v _judged  # #2668 (ADR-069 §3): the check's rules, in its words
-    _triage="A finding is yours only if changing the plan would fix it. Leave the others — a bug in the code, a test that does not run, a lint failure — and do not investigate them; answer each: not-mine, saying which kind must change."
-    local _data="" _p
-    [[ -n "$_base_dir" ]] && _data+=$'\n'"### The code from before this change"$'\n'"The commit this branch started from is a copy at $_base_dir. A done SPEC is checked there: to see whether the code from before your change already does something, open the file there, not in the working copy."$'\n'
-    [[ -n "$_issue" ]] && _data+=$'\n'"### The issue, in its own words"$'\n'"$_issue"$'\n'
-    [[ -n "$reqv" ]] && _data+=$'\n'"### Requirements from the issue, as records"$'\n'"$reqv"$'\n\n'"Every requirement above must be covered by at least one SPEC (its requirements: names it). A requirement the code already meets is covered by a done SPEC with evidence."$'\n'
-    [[ -n "$_terms" ]] && _data+=$'\n'"### Terms from the issue — each means this, and only this"$'\n'"$_terms"$'\n'
-    [[ -n "$_lims" ]] && _data+=$'\n'"### Limits from the issue — what this change must not do"$'\n'"$_lims"$'\n\n'"Write no SPEC for a limit, and no step that does what one forbids."$'\n'
-    [[ -n "$view" ]] && _data+=$'\n'"### YOUR PLAN, AND FINDINGS FOR YOU"$'\n'"$view"$'\n'
-    local prompt_input_file="$artifact_dir/design-prompt.txt" _composed
-    _p="$(_design_prompt_text)"
-    if ! _composed="$(stage_prompt_compose_parts "$_p
-$_data
-
-## What you must not do
-- Do not write any file other than the file above and your notes file.
-  Do not change the code: the plan says what changes, it does not make the
-  change.")"; then
+    local prompt_input_file="$artifact_dir/design-prompt.txt" _composed _p
+    _p="$(_design_prompt_whole)"
+    if ! _composed="$(stage_prompt_compose_parts "$_p")"; then
         error "_design_stage_run_inner: the prompt could not be composed — the engine's blocks are missing"
         _design_write_outcome "$artifact_dir" broken "prompt_not_composed"
         return 1

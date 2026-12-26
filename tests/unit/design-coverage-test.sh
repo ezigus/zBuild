@@ -114,7 +114,7 @@ assert_contains "[SPEC-1] the finding names the requirement and why" "$FX" "RQST
 # ── SPEC-7 / SPEC-8 / SPEC-9 / J1 / E1 / E2: the prompt ──────────────────────
 _PS="$(tr -s '[:space:]' ' ' < "$_P_FILE")"
 assert_contains "[SPEC-7] a requirement about how the change is verified is not uncovered" "$_PS" \
-    "a requirement about how the change is verified (the tests fail first, the suite is green) is judged once the change exists, and is not uncovered"
+    "A requirement about how the change is verified (the tests fail first, the suite is green) is not judged here, and is not uncovered"
 assert_contains "[SPEC-8] a narrower SPEC leaves the requirement uncovered" "$_PS" "demands less than the requirement"
 assert_contains "[SPEC-8] ...naming the ways a SPEC narrows" "$_PS" "a subset of the cases"
 assert_contains "[SPEC-9] an already-done SPEC covers its requirement" "$_PS" "A done SPEC covers its requirement"

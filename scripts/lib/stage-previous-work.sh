@@ -458,8 +458,7 @@ _stage_block_previous_work() {
 }
 
 # _sp_put <format> [arg…] — printf onto the section being built (_SP_PW).
-# Onto _SP_PW, the caller's local: called only within _stage_block_previous_work.
-_sp_put() { local _x; printf -v _x -- "$@"; _SP_PW+="$_x"; }
+_sp_put() { local _x; printf -v _x -- "$@"; _SP_PW+="$_x"; }  # onto the caller's local _SP_PW
 
 # _sp_kind_sections <records> <kinds-text> <parts-var> <order-var> — one
 # section a kind (ADR-067 §2): its records, then what earlier outputs of that

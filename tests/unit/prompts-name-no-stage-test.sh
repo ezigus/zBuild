@@ -59,10 +59,10 @@ assert_eq "[PN1] the rule for what is unclear names no stage" "" "$(_named "$_U"
 # ── PN2 ──────────────────────────────────────────────────────────────────────
 _BR="$( ( source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1; set +u; _BUILD_STEP_DESC=("DSONE-1: a step"); _v=""; _build_records_instructions_v _v; printf '%s' "$_v" ) 2>/dev/null)"
 _TR="$( ( source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1; set +u; _v=""; _ta_records_instructions_v _v; printf '%s' "$_v" ) 2>/dev/null)"
-_DJ="$( ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1; _dval_prompt_judge "the issue" "RQONE-1: open — a requirement" "DSONE-1: proposed — a part" "" "" "" ) 2>/dev/null)"
+_DJ="$( ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1; _dval_prompt_judge "the issue" "RQONE-1: open — a requirement" "DSONE-1: proposed — a part" "- a limit" "a term — what it means" "/base" ) 2>/dev/null)"
 # Every message design's checks send back, one per code its source lists.
 _DM="$( ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
-    while IFS= read -r c; do _dck_plain "$c DSONE-1 RQONE-1 (x)" 2>/dev/null; printf '\n'; done \
+    while IFS= read -r c; do _dck_plain "$c DSONE-1 RQONE-1 (x)" 2>/dev/null; printf '\n'; _dck_plain "$c (x)" 2>/dev/null; printf '\n'; done \
         < <(grep -ohE '^ +[A-Z][A-Z_]+\*\)' "$REPO_ROOT/plugins/agent/design/lib/checks-lib.sh" "$REPO_ROOT/plugins/agent/design/lib/checks-trace.sh" | tr -d ' *)') ) 2>/dev/null)"
 _RL="$( ( source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" >/dev/null 2>&1; _rl_build_lens_prompt correctness "the change" "" "" "" ) 2>/dev/null)"
 assert_eq "[PN2] (fixture) each was composed" "yes|yes|yes|yes|yes" \
@@ -74,6 +74,24 @@ assert_eq "[PN2] the messages design's checks send back name no stage" "" "$(_na
 assert_eq "[PN2] a review lens's prompt names no stage" "" "$(_named "$_RL")"
 
 # ── DN1: design's check and its messages (#2866) ───────────────────────────
+# Design's writing prompt as a first try and a later one, with every part it can
+# be given: an issue, requirements, terms, limits, the code from before, records.
+_dw() { ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
+    local rec="$1" _base_dir=/base _issue="the issue" reqv="RQONE-1: open — a requirement" \
+        _terms="a term — what it means" _lims="- a limit" view="DSONE-1: proposed — a part" reply_copy=/reply
+    _design_prompt_whole ) 2>/dev/null; }
+printf 'x\n' > "$TEST_TEMP_DIR/dw-rec.json"
+_DW1="$(_dw "$TEST_TEMP_DIR/no-records.json")"; _DW2="$(_dw "$TEST_TEMP_DIR/dw-rec.json")"
+assert_eq "[#2866/DN1] (fixture) both tries composed, every part shown" "yes|yes" \
+    "$([[ "$_DW1" == *"There is no plan yet"*"a term — what it means"*"- a limit"*"What you must not do"* ]] && echo yes || echo no)|$([[ "$_DW2" == *"Your plan so far"*"/base"* ]] && echo yes || echo no)"
+assert_eq "[#2866/DN1] design's writing prompt names no stage, first try or later" "|" \
+    "$(zb_test_other_stage_words "$REPO_ROOT" "$_DW1")|$(zb_test_other_stage_words "$REPO_ROOT" "$_DW2")"
+# A claim about when other work happens: a time word and the work, or the work and a time word.
+_order_claims() { grep -oiE "\b(before|after|once|until)\b (any|the|a|your) (code|change|tests?|plan|suite|build)( is| are)? (exists?|made|written|built|run|green)\b|\b(is|are) (written|made|built|run|put back|judged) (after|before|once|later)\b|\b(is|are) put back\b" <<< "$1" | sort -u | tr '\n' ';'; }
+assert_eq "[#2866/DN3] (control) the claims removed are found" "are written after;before any code exists;is put back;" \
+    "$(_order_claims "would fail: after the build it is put back. the tests are written after the design, before any code exists")"
+assert_eq "[#2866/DN3] design's texts make no claim about when other work happens" "|||" \
+    "$(_order_claims "$_DW1")|$(_order_claims "$_DW2")|$(_order_claims "$_DJ")|$(_order_claims "$_DM")"
 assert_eq "[#2866/DN1] design's check's judging prompt names no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DJ")"
 assert_eq "[#2866/DN1] the messages design's checks send back name no stage, by name, stand-in or word" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_DM")"
 

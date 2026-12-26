@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugins/agent/design/lib/prompt-text.sh — the text of design's writing call:
-# the design written as design's records, in the one record reply form (#2678,
+# the plan written as its records, in the one record reply form (#2678,
 # ADR-067 §5). It reads the locals of _design_stage_run_inner, its only caller
 # (bash's dynamic scope).
 #
@@ -177,4 +177,26 @@ yourself and come up with your own plan. Where yours differs, say why.
 - You MAY use the Glob tool to discover files by pattern.
 DESIGN_PROMPT
     printf '%s' "$_dpt"
+}
+
+# _design_prompt_whole — the whole prompt, on stdout: the start line for a first
+# try or a later one, the text, and every part the call is given.
+# shellcheck disable=SC2154  # the caller's locals (_design_stage_run_inner)
+_design_prompt_whole() {
+    local _start _judged _triage _data=""
+    if [[ -s "$rec" ]]; then
+        _start="Your plan so far is shown under YOUR PLAN, with the findings of your own checks. Refine it: check every part against the code as it is now and the issue's requirements as they are now, change what no longer holds, and fix what each finding names. Keep what still holds; do not start over. If a finding says a code SPEC's test already passes on the code from before this change, rewrite that SPEC so its test fails on the old code and passes after — or, if the code already does it, make it a done SPEC and name its evidence (evidence: <a file> | <one of its lines>, or an existing test file). The evidence is checked."
+    else
+        _start="There is no plan yet. Write a first version early, saving it to the file above as you go, then improve it."
+    fi
+    _design_judged_rules_v _judged  # #2668 (ADR-069 §3): the check's rules, in its words
+    _triage="A finding is yours only if changing the plan would fix it. Leave the others — a bug in the code, a test that does not run, a lint failure — and do not investigate them; answer each: not-mine, saying which kind must change."
+    [[ -n "$_base_dir" ]] && _data+=$'\n'"### The code from before this change"$'\n'"The commit this branch started from is a copy at $_base_dir. A done SPEC is checked there: to see whether the code from before your change already does something, open the file there, not in the working copy."$'\n'
+    [[ -n "$_issue" ]] && _data+=$'\n'"### The issue, in its own words"$'\n'"$_issue"$'\n'
+    [[ -n "$reqv" ]] && _data+=$'\n'"### Requirements from the issue, as records"$'\n'"$reqv"$'\n\n'"Every requirement above must be covered by at least one SPEC (its requirements: names it). A requirement the code already meets is covered by a done SPEC with evidence."$'\n'
+    [[ -n "$_terms" ]] && _data+=$'\n'"### Terms from the issue — each means this, and only this"$'\n'"$_terms"$'\n'
+    [[ -n "$_lims" ]] && _data+=$'\n'"### Limits from the issue — what this change must not do"$'\n'"$_lims"$'\n\n'"Write no SPEC for a limit, and no step that does what one forbids."$'\n'
+    [[ -n "$view" ]] && _data+=$'\n'"### YOUR PLAN, AND FINDINGS FOR YOU"$'\n'"$view"$'\n'
+    _design_prompt_text
+    printf '%s\n\n## What you must not do\n- Do not write any file other than the file above and your notes file.\n  Do not change the code: the plan says what changes, it does not make the\n  change.' "$_data"
 }

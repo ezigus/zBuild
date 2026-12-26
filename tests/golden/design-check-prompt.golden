@@ -112,10 +112,9 @@ the issue
 REQUIREMENTS — the issue's requirements, as records. Judge each by its
 words; read the issue for what it means. An issue holds more than requirements
 — context, rationale, links, history: their absence from the SPECs is no gap.
-You judge the plan before any code exists: a requirement about how the change
-is verified (the tests fail first, the suite is green) is judged once the change
-exists, and is not uncovered. A done SPEC covers its requirement: its claim is
-judged against the code once the change is made.
+A requirement about how the change is verified (the tests fail first, the
+suite is green) is not judged here, and is not uncovered. A done SPEC covers
+its requirement: its claim is judged against the code, not here.
 
 RQX-1: open — x
 
