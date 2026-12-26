@@ -252,7 +252,7 @@ zb_stage_index_records_v() {
         # not list does not exist for the stage.
         _ZB_ABOUT_WHY="no input index was written: the records files cannot be known"; return 1
     else
-        printf 'record-file: no input index was handed on (run by hand): no records are read\n' >&2
+        printf 'record-file: no input index was handed on (a stage run by hand): no records are read\n' >&2
     fi
     zb_stage_records_only_v _zir ${_zic[@]+"${_zic[@]}"}
 }

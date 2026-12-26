@@ -150,7 +150,7 @@ _review_lens_run_inner() {
     if ! _rl_lens_job_v _rl_job "$lens"; then
         _review_lens_write_result "$out" misconfigured "no job text was found, so nothing was reviewed"
         stage_summary_write "$summary" "$by" "skip" \
-            "no job text was found (${lens}.md), so nothing was reviewed" \
+            "no job text was found, so nothing was reviewed" \
             "No findings were produced. Absence here is not evidence of a clean change."
         return 0
     fi

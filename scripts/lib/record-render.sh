@@ -324,7 +324,7 @@ zb_rec_render_people() {
             | {path: $ARGS.named["sp\($i)"], d: (if ($pp | length) == 1 and ($pp[0] | sound) then $pp[0] else null end),
                recs: (($pp | length) == 1 and ($pp[0] | type == "object" and has("records"))), pp: $pp}] as $saved
         # Any other saved file is saved output too: an id it holds as an
-        # object'"'"'s id (a requirement, a design step) may be shown; an id only
+        # object'"'"'s id (a requirement, a step of the plan) may be shown; an id only
         # named inside a text (the issue'"'"'s own words) is not saved by that.
         | ([$saved[] | select(.recs | not) | .pp[] | .. | objects | .id? | strings
             | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}\\z")) | {key: ., value: true}] | from_entries) as $other

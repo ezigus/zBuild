@@ -205,7 +205,7 @@ assert_eq "[RI6] a dispatched stage with no index reads no folder: refused" "1|0
 assert_contains "[RI6] ...saying the index was not written" "$_ZB_ABOUT_WHY" "no input index was written"
 _r6=(); ( unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS; zb_stage_index_records_v _r6 "$S6/artifacts" 2> "$TEST_TEMP_DIR/r6b.err"; printf '%s|%s' "$?" "${#_r6[@]}" > "$TEST_TEMP_DIR/r6b" )
 assert_eq "[RI6] run by hand (no list handed on): no records, the folder's file never" "0|0" "$(cat "$TEST_TEMP_DIR/r6b")"
-assert_contains "[RI6] ...saying no input index was handed on, so no records are read" "$(cat "$TEST_TEMP_DIR/r6b.err")" "no input index was handed on (run by hand): no records are read"
+assert_contains "[RI6] ...saying no input index was handed on, so no records are read" "$(cat "$TEST_TEMP_DIR/r6b.err")" "no input index was handed on (a stage run by hand): no records are read"
 
 print_test_section "RI7: the index's inputs handed on, listed with no process"
 _inputs_stage_env user "$PR" "$STATE" > /dev/null 2>&1
