@@ -1,5 +1,5 @@
-## delivery_loop — round 1
+## delivery_loop — round 2
 
-- intake: pass — took in the goal for issue #2535: each weekly release has its own issue, and its failures are 
+- intake: skipped — nothing waits on it
 - build_test_cycle: fail
 - review_lenses: missing
