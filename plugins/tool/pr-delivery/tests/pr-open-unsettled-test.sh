@@ -9,6 +9,8 @@
 # engine never writes and would have printed "null/5".
 #
 # "Did not settle" is read from what reaches the pr stage:
+# U6 [change] a loop stopped before its last round says a round changed
+#    nothing (ADR-021 §4)
 #   * a loop (any template's — keyed by its own id) whose last recorded status
 #     is not `complete`: it ran out of rounds, stopped with findings no stage
 #     could act on, or ended without passing;
@@ -106,6 +108,18 @@ _body() {  # the --body value of the last create/edit
     local f="$TEST_TEMP_DIR/create.args"; [[ -f "$f" ]] || f="$TEST_TEMP_DIR/edit.args"
     [[ -f "$f" ]] && sed -n '/--body/,$p' "$f"
 }
+
+# ─── U6 ─────────────────────────────────────────────────────────────────────
+# A loop that stopped before its last round as one out of rounds does (status
+# max_iterations): a round changed nothing (ADR-021 §4), never "out of rounds".
+print_test_section "U6: a loop stopped because a round changed nothing"
+_fresh_state; EXISTING_PR=""
+_loop build_test_cycle 2 3 max_iterations
+_run
+_b6="$(_body)"
+assert_contains "[U6] the description says a round changed nothing" "$_b6" \
+    "\`build_test_cycle\` stopped after round 2 of 3 without passing: a round changed nothing"
+assert_not_contains "[U6] ...never that it ran out of rounds" "$_b6" "ran out of rounds"
 
 # ─── U1/U2 ──────────────────────────────────────────────────────────────────
 print_test_section "U1/U2: a loop that used all its rounds"

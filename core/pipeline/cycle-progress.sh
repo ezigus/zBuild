@@ -155,17 +155,21 @@ _cycle_render_predicate_result() {
 # ─── _cycle_check_max_iterations <iter> <max> ────────────────────────────────
 # Strict `iter >= max` → terminate. NO auto-extend.
 # _cycle_same_input <cycle_id> <iter> — rc 0 when this round ends with the
-# records saying what they said, and the repository at the commit it was at,
+# records saying what they said and waiting on whom they did, and the
+# repository at the commit it was at,
 # when the round before it ended: the next round would run on the same input
 # (ADR-021 §4). What the records say is the done check's (_ZB_LW_SAID, read in
 # the jq it already runs); a round 1 has no round before it here, nor does a
-# round in which a member broke (timed out…) say its result: never.
+# round in which a member broke (timed out…) say its result, nor one a member
+# was held back in (its end says so, ADR-021 §3): never.
 declare -gA _CYCLE_ROUND_INPUT=()
 _cycle_same_input() {
-    local _was="${_CYCLE_ROUND_INPUT[$1]:-}" _in="${_ZB_LW_SAID:-}|"
+    local _was="${_CYCLE_ROUND_INPUT[$1]:-}" _in="${_ZB_LW_SAID:-}|${_ZB_LW_WAITS:-}|"
+    _CYCLE_ROUND_INPUT[$1]=""
+    [[ -z "${_CYCLE_ROUND_BROKE:-}${_CYCLE_ITER_NOT_RUN:-}" && -n "${_ZB_LW_SAID:-}" ]] || return 1
     _in+="$(git -C "${ZBUILD_REPO_ROOT:-$PWD}" rev-parse -q --verify HEAD 2>/dev/null)"
     _CYCLE_ROUND_INPUT[$1]="$_in"
-    (( $2 > 1 )) && [[ -z "${_CYCLE_ROUND_BROKE:-}" && -n "${_ZB_LW_SAID:-}" && "$_in" == "$_was" ]]
+    (( $2 > 1 )) && [[ "$_in" == "$_was" ]]
 }
 
 _cycle_check_max_iterations() {

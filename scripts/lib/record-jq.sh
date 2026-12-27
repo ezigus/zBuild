@@ -41,8 +41,8 @@ _ZB_RECORD_JQ_LOADED=1
 #                     on it (a holds answer in $d, a records file, that judged
 #                     that change), or an open finding of $d whose check starts
 #                     with $cp, about it, that judged that change (its judged
-#                     field: the stamp of it). A stamp is no time: it is
-#                     compared for sameness, never for order. A refusal the
+#                     field: the stamp of it), compared for sameness here
+#                     (only the waits read a stamp's time). A refusal the
 #                     stage answered counts only once its check has seen the
 #                     answer (its answered field: the answer's word and text —
 #                     what it says, never its run and try, which start again on

@@ -83,13 +83,17 @@ def kindlist($i): (split("|")[$i] // "") | split(" ") | map(select(. != ""));
 def seenmap($seen): [$seen | splits(" +") | select(test("^[^:]+:")) | split(":") | {key: .[0], value: [.[1] | splits(",") | select(. != "")]}] | from_entries;
 # What each stage has said about a record by its own records: id -> the writers
 # of a record that names it whole in a field (the about of an open finding, the
-# step of a change), changed last after it did, as an answer counts only since
-# its latest change (stime: the time a stamp starts with); an id inside a sentence never
-# counts, nor a question or a note (ADR-077 §6).
-def stime: split(".")[0] | tonumber? // 0;
+# step of a change); an id inside a sentence never counts, nor a question or a
+# note, nor a record in a gone state (ADR-077 §6). An open finding is its word
+# while it stands (its raiser judges it again once it is answered); any other
+# record only when it changed last after the record it names did (stime: the
+# time a stamp starts with; none in a stamp an older engine wrote).
+def stime: split(".")[0] | if test("^[0-9]{13,}$") then tonumber else null end;
 def saidmap: (map({key: .id, value: (rec_lastmove | stime)}) | from_entries) as $t
-  | [.[] | select(((isopen) or (isfinding | not)) and (isreported | not)) | .by as $w | (rec_lastmove | stime) as $at | .fields // {} | .[] | (strings, (arrays | .[] | strings))
-    | [splits(" +") | select(. != "")] | select(length > 0 and all(test("^[A-Z][A-Z0-9]*-[0-9]+$"))) | .[] | select($at > ($t[.] // 0)) | {k: ., w: $w}]
+  | [.[] | select(((isopen) or (isfinding | not)) and (isreported | not) and (.state as $st | ($rules[.kind].gone // []) | index([$st]) == null))
+    | .by as $w | (rec_lastmove | stime) as $at | isfinding as $fd | .fields // {} | .[] | (strings, (arrays | .[] | strings))
+    | [splits(" +") | select(. != "")] | select(length > 0 and all(test("^[A-Z][A-Z0-9]*-[0-9]+$"))) | .[]
+    | select($fd or ($at != null and $at > ($t[.] // 0))) | {k: ., w: $w}]
   | group_by(.k) | map({key: .[0].k, value: (map(.w) | unique)}) | from_entries;
 # The done rule over the view: id -> {done, waits, nobody} for each open record;
 # an open finding waits on the stages it is meant for (targets; audit C1).

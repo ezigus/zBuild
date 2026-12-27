@@ -40,13 +40,16 @@ _pr_open_unsettled() {
     local state_file="$1"
     [[ -f "$state_file" ]] || return 0
     jq -r "${_PR_OPEN_FINDING_JQ_DEFS}"'
-        def why: if . == "max_iterations" then "it ran out of rounds"
+        # Out of rounds before its last: a round changed nothing (ADR-021 §4).
+        def why: if .status == "max_iterations" and (.current_iter | type) == "number" and .current_iter < (.max_iterations // 0)
+                   then "a round changed nothing, so the next would have run on the same input"
+                 elif .status == "max_iterations" then "it ran out of rounds"
                  else "it ended before it passed" end;
         def num: if type == "number" then tostring else "?" end;
         [ (.cycle_iterations // {}) | to_entries[]
           | select((.value.status // "") != "complete")
           | { id: (.key | esc), round: (.value.current_iter | num),
-              limit: (.value.max_iterations | num), why: ((.value.status // "") | why) } ] as $loops
+              limit: (.value.max_iterations | num), why: (.value | why) } ] as $loops
         | if ($loops | length) == 0 then empty else
             ( [ $loops[] | "\(.id) stopped after round \(.round) of \(.limit)" ] | join("; ") ),
             "> ⚠️ **This change did not settle, so the PR is a draft.**",

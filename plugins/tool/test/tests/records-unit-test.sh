@@ -162,6 +162,13 @@ export ZBUILD_STAGE_TRY=41
 _trw test "$ART" "$OUT"
 assert_eq "[R3] a record is matched by its file and its check: two slow files are two records" \
     "TESLOW-1 a test file far slower than the rest|TEALSO-1 a test file far slower than the rest" "$(_open)"
+# A slow file timed again is the same finding: a new time is no new word, so a
+# round that changed nothing else reads as one (ADR-021 §4).
+_TEST_SLOW_FINDINGS=("tests/unit/slow-test.sh took 93 s — x" "tests/unit/also-test.sh took 80 s — x")
+export ZBUILD_STAGE_TRY=42
+_trw test "$ART" "$OUT"
+assert_eq "[R3] a slow file timed again keeps the words it had: only its time differs" "tests/unit/slow-test.sh took 90 s — x" \
+    "$(jq -r '.records[] | select(.id == "TESLOW-1") | .fields.failure' "$REC")"
 _TEST_FP_CHECKED=()
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
 
