@@ -110,10 +110,10 @@ _run() {
     judge_base_release "$d/state" "$R" test >/dev/null 2>&1 || true
 }
 
-# _report <SPEC> <quote> — test-author's finding for design: the SPEC is already met.
-_report() { printf 'TADONE: open — %s is already met by the code from before this change: when the first stat form fails it runs the other\nkind: finding\nabout: %s\nquote: scripts/x.sh | %s' "$1" "$1" "$2"; }
-REPORT_OK="$(_report DSMODE-1 'mode_of() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }')"
-REPORT_NEW="$(_report DSMODE-1 'added_by_this_branch=1')"
+# _already_met_finding <SPEC> <quote> — test-author's finding for design: the SPEC is already met.
+_already_met_finding() { printf 'TADONE: open — %s is already met by the code from before this change: when the first stat form fails it runs the other\nkind: finding\nabout: %s\nquote: scripts/x.sh | %s' "$1" "$1" "$2"; }
+REPORT_OK="$(_already_met_finding DSMODE-1 'mode_of() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }')"
+REPORT_NEW="$(_already_met_finding DSMODE-1 'added_by_this_branch=1')"
 
 print_test_section "D1/D5: the prompt says how to report it"
 REPLY_LINES="" _run
@@ -146,7 +146,7 @@ assert_eq "[D3] ...and keeps no finding for the design" "" "$FIXES"
 assert_contains "[D3] ...and the rest of the reply is kept: the other requirement's test is committed" "$COMMITTED" "tests: acceptance assertions"
 
 print_test_section "D4: a report for a requirement not marked [code]"
-REPLY_LINES="$(_report DSDOCS-1 'mode_of() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }')" _run
+REPLY_LINES="$(_already_met_finding DSDOCS-1 'mode_of() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }')" _run
 assert_eq "[D4] it does not end the round" "false" "$ENDS"
 
 print_test_section "D6: who fixes the finding"

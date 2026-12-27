@@ -17,8 +17,11 @@
 #               turned a 15 s bound into 16 s). Check what shows the thing
 #               happened — an outcome, an event, a marker — not how long it took.
 #   own-code    (#2630) a definition of a function our own code defines — under
-#               core/, scripts/, or plugins/ outside a plugin's tests/ — which
-#               replaces it with a stand-in: the test then tests the stand-in. An
+#               core/, scripts/, or plugins/ outside a plugin's tests/ — in a
+#               file the test loads (sources, or a file sourced from there
+#               sources; a source whose path the lint cannot read loads all of
+#               it), which replaces it with a stand-in: the test then tests the
+#               stand-in. A file only run as a program loads nothing. An
 #               outside service is faked at our own wrapper around it, listed in
 #               config/test-fake-wrappers.txt (the model call, GitHub); those
 #               may be redefined. A definition in a heredoc (a fake plugin
@@ -72,19 +75,23 @@ marks="$(/usr/bin/grep -HnE '#[[:space:]]*determinism-ok:' "${files[@]}" 2>/dev/
 mocks="$(/usr/bin/grep -HoE "mock_(gh|claude|curl|wget)\b|mock_binary[[:space:]]+[\"']?(gh|claude|curl|wget)[\"']?([[:space:]]|$)|install_envelope_mock_claude|>[[:space:]]*[\"']?[^[:space:]\"']*/(gh|claude|curl|wget)[\"']?([[:space:]]|$)" \
     "${files[@]}" 2>/dev/null || true)"
 
-# #2630: the functions our own code defines, and the wrappers around outside
-# services a test may fake. One grep over the production files.
+# #2630: the functions our own code defines, each with its file, and the
+# wrappers around outside services a test may fake. #2881: what each file
+# sources, so a test is held only to the functions it loads.
 prod=()
 while IFS= read -r -d '' f; do prod+=("${f#./}"); done < <(
     { for d in core scripts plugins; do [[ -d "$d" ]] && find "./$d" -name '*.sh' -not -path '*/tests/*' -not -path '*/legacy-DoNotUse/*' -print0; done; } 2>/dev/null || true)
 own=""
-(( ${#prod[@]} > 0 )) && own="$(/usr/bin/grep -hoE '^[[:space:]]*(function[[:space:]]+)?[A-Za-z_][A-Za-z0-9_:.-]*[[:space:]]*\(\)' "${prod[@]}" 2>/dev/null \
-    | sed -E 's/^[[:space:]]*(function[[:space:]]+)?//; s/[[:space:]]*\(\)$//' | sort -u || true)"
+(( ${#prod[@]} > 0 )) && own="$(/usr/bin/grep -HoE '^[[:space:]]*(function[[:space:]]+)?[A-Za-z_][A-Za-z0-9_:.-]*[[:space:]]*\(\)' "${prod[@]}" 2>/dev/null \
+    | sed -E 's/^([^:]*):[[:space:]]*(function[[:space:]]+)?/\1|/; s/[[:space:]]*\(\)$//' || true)"
+srcs="$(/usr/bin/grep -HoE '(^|[;&|{([:blank:]])(source|\.)[[:blank:]]+[^[:blank:];|&)]+' "${files[@]}" "${prod[@]}" 2>/dev/null || true)"
 allow=""
 [[ -f "$ROOT/config/test-fake-wrappers.txt" ]] && allow="$(/usr/bin/grep -vE '^[[:space:]]*(#|$)' "$ROOT/config/test-fake-wrappers.txt" || true)"
 
-# One stream into awk: the marks (M), the mocks (K), our functions (F), the
-# allowed wrappers (A), then the code (C).
+# One stream into awk: the marks (M), the mocks (K), every production file (P)
+# and test file (Q), what each
+# sources (S), our functions with their files (F), the allowed wrappers (A),
+# then the code (C).
 findings="$(awk '
 BEGIN { P = "(^|[;&|(`!{]|[$][(]|(then|do|else|command|exec|if|while|until|time|xargs|env)[ \t])[ \t]*" }
 function at(c, w) { return match(c, P w "([ \t;|&)]|$)") }
@@ -97,6 +104,50 @@ function bad(f, l, why) { printf "%s|%s|%s\n", f, l, why }
 # A name is read as text: of the characters the name in a definition may hold
 # ([A-Za-z0-9_:.-]) only . means something in a pattern.
 function lit(n) { gsub(/[.]/, "[.]", n); return n }
+# #2881: the path a source names, as the end of a repository path: what follows
+# its last expansion, with ../ and ./ dropped; "*" when that cannot be read (an
+# expansion inside the file name, or nothing after it), which loads every file.
+function sfx(a,   had) {
+    gsub(/["\047]/, "", a); had = (a ~ /[$]/)
+    if (had) sub(/.*[$]([{][^}]*[}]|[(][^)]*[)]|[A-Za-z_][A-Za-z0-9_]*)/, "", a)
+    if (a ~ /[$<]/ || a == "" || (had && a !~ /^\//)) return "*"
+    sub(/.*[.][.]\//, "", a); sub(/^(\.?\/)+/, "", a)
+    return (a == "") ? "*" : a
+}
+function res(x,   p, out) {
+    if (x in resv) return resv[x]
+    out = ""
+    for (p in known) if (p == x || (length(p) > length(x) && substr(p, length(p) - length(x)) == "/" x)) out = out SUBSEP p
+    resv[x] = out; return out
+}
+# The files f loads, once per file: what it sources, and what those source.
+function closure(f,   q, h, t, cur, k, x, m, parts, j) {
+    if (f in closed) return
+    closed[f] = 1; q[1] = f; h = 1; t = 1
+    while (h <= t) {
+        cur = q[h++]
+        for (k = 1; k <= ns[cur]; k++) {
+            x = sx[cur, k]
+            if (x == "*") { loadsall[f] = 1; continue }
+            m = split(res(x), parts, SUBSEP)
+            for (j = 2; j <= m; j++) if (!((f, parts[j]) in loaded)) { loaded[f, parts[j]] = 1; q[++t] = parts[j] }
+        }
+    }
+}
+function loadsdef(f, n,   m, parts, j) {
+    closure(f)
+    if (loadsall[f]) return 1
+    m = split(deff[n], parts, SUBSEP)
+    for (j = 2; j <= m; j++) if ((f, parts[j]) in loaded) return 1
+    return 0
+}
+# A definition in f replaces ours when f loads ours, or when a test file that
+# loads f loads ours too (a stub in a helper, sourced beside the real code).
+function loads(f, n,   t) {
+    if (loadsdef(f, n)) return 1
+    for (t in istest) if (t != f) { closure(t); if (((t, f) in loaded) && loadsdef(t, n)) return 1 }
+    return 0
+}
 function guarded(before, n) {
     gsub(/[0-9]*>&[0-9-]+/, "", before); gsub(/&>>?/, ">", before)
     return match(before, "declare[ \t]+-F[ \t]+" lit(n) "([ \t]+[^|&;]*)?[ \t]*[|][|][ \t]*$")
@@ -118,7 +169,13 @@ tag == "M" {
     reason = r; sub(/.*determinism-ok:[ \t]*/, "", reason)
     mark[f ":" l] = (reason ~ /[^ \t]/) ? "ok" : "bare"; next
 }
-tag == "F" { ownf[$0] = 1; next }
+tag == "P" { known[$0] = 1; next }
+tag == "Q" { known[$0] = 1; istest[$0] = 1; next }
+tag == "S" {
+    i = index($0, ":"); sf = substr($0, 1, i - 1); a = substr($0, i + 1)
+    sub(/^[;&|{( \t]*(source|[.])[ \t]+/, "", a); ns[sf]++; sx[sf, ns[sf]] = sfx(a); next
+}
+tag == "F" { i = index($0, "|"); n = substr($0, i + 1); ownf[n] = 1; deff[n] = deff[n] SUBSEP substr($0, 1, i - 1); next }
 tag == "A" { allowf[$0] = 1; next }
 tag == "K" {
     f = $0; sub(/:.*/, "", f); t = substr($0, length(f) + 2)
@@ -144,12 +201,12 @@ tag == "K" {
             n = substr(d, RSTART, RLENGTH); bef = pre substr(d, 1, RSTART); aft = substr(d, RSTART + RLENGTH)
             pre = pre substr(d, 1, RSTART + RLENGTH - 1); d = aft
             sub(/^[;&|(!{ \t]/, "", n); sub(/^function[ \t]+/, "", n); sub(/[ \t]*[(][)]$/, "", n)
-            if (ownf[n] && !allowf[n] && !guarded(bef, n) && !spybody(aft, n)) { bad(f, l, "own-code|replaces " n ", which our own code defines, with a stand-in"); break }
+            if (ownf[n] && !allowf[n] && !guarded(bef, n) && !spybody(aft, n) && loads(f, n)) { bad(f, l, "own-code|replaces " n ", which our own code defines, with a stand-in"); break }
         }
         if (match(c, /(^|[;&|(!{ \t])function[ \t]+[A-Za-z_][A-Za-z0-9_:.-]*[ \t]*[{]/)) {
             n = substr(c, RSTART, RLENGTH); bef = substr(c, 1, RSTART); aft = substr(c, RSTART + RLENGTH)
             sub(/^.*function[ \t]+/, "", n); sub(/[ \t]*[{]$/, "", n)
-            if (ownf[n] && !allowf[n] && !guarded(bef, n) && !spybody(aft, n)) bad(f, l, "own-code|replaces " n ", which our own code defines, with a stand-in")
+            if (ownf[n] && !allowf[n] && !guarded(bef, n) && !spybody(aft, n) && loads(f, n)) bad(f, l, "own-code|replaces " n ", which our own code defines, with a stand-in")
         }
     }
     if (mark[f ":" l] != "ok" && c ~ /([$][{]?SECONDS([^A-Za-z0-9_]|$)|[(][(]([^)]*[^A-Za-z0-9_)])?SECONDS([^A-Za-z0-9_]|$)|date([ \t]+-[A-Za-z]+)*[ \t]+["'"'"']?[+]%s)/) bad(f, l, "clock|reads the clock to time something")
@@ -172,6 +229,9 @@ tag == "K" {
 }' < <(
     [[ -n "$marks" ]] && sed 's/^/M /' <<< "$marks"
     [[ -n "$mocks" ]] && sed 's/^/K /' <<< "$mocks"
+    (( ${#prod[@]} > 0 )) && printf 'P %s\n' "${prod[@]}"
+    printf 'Q %s\n' "${files[@]}"
+    [[ -n "$srcs" ]] && sed 's/^/S /' <<< "$srcs"
     [[ -n "$own" ]] && sed 's/^/F /' <<< "$own"
     [[ -n "$allow" ]] && sed 's/^/A /' <<< "$allow"
     zb_shell_code_named "${files[@]}" | sed 's/^/C /'))"

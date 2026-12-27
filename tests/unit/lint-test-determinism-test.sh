@@ -30,6 +30,11 @@
 #       f || f() {…}`); and a line marked `# determinism-ok: <reason>`. A
 #       definition after another command on its line is still read.
 #   T14 the baseline holds such findings from before the rule, and only shrinks
+#   T15 (#2881, ADR-012 §3) a stand-in is a function the test loads: one defined
+#       in a file the test sources, or a file sourced from there. A test that
+#       loads no file defining the name, or only runs it as a program, passes;
+#       one that loads it through a helper, or by a path the lint cannot read,
+#       fails; so does a helper defining it that a test loads with it
 #   T11 a test that reads the clock to see how long something took ($SECONDS,
 #       date +%s) fails; a mention in a comment or string does not (#2525: on
 #       #1805 run 43093018140 a busy machine made a 15 s bound 16 s)
@@ -157,16 +162,23 @@ assert_eq "[T11] a comment that mentions SECONDS passes" "rc=0" "$(_rc "$U" '# t
 assert_eq "[T11] a line marked determinism-ok passes" "rc=0" "$(_rc "$U" '_t0=$SECONDS  # determinism-ok: a run id, not a timing')"
 
 # _lint_own <test body> [baseline] — a tree with our own code (core/, scripts/,
-# a plugin), the allowed wrappers, and one test file; `rc=<rc>` then the output.
+# a plugin), the allowed wrappers, and one test file whose line 2 is $_OWN_LOAD
+# (by default it sources all three) and line 3 the body; `rc=<rc>` then the output.
+_OWN_ALL='R="$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)"; source "$R/core/x/x.sh"; source "$R/scripts/lib/y.sh"; source "$R/plugins/agent/p/lib/p.sh"'
+_OWN_LOAD="$_OWN_ALL"
 _lint_own() {
     local root; root="$(mktemp -d "$TEST_TEMP_DIR/own.XXXXXX")" || { printf 'no temp folder\n' >&2; exit 1; }
-    mkdir -p "$root/core/x" "$root/scripts/lib" "$root/plugins/agent/p/lib" "$root/plugins/agent/p/tests" "$root/tests/unit" "$root/config"
+    mkdir -p "$root/core/x" "$root/scripts/lib" "$root/plugins/agent/p/lib" "$root/plugins/agent/p/tests" "$root/tests/unit" "$root/tests/lib" "$root/config"
+    printf 'z_only() { :; }\n' > "$root/scripts/lib/z.sh"
+    printf '%s\n' '_D="${BASH_SOURCE[0]%/*}"' 'source "$_D/y.sh"' > "$root/scripts/lib/w.sh"
+    printf '%s\n' 'source "${BASH_SOURCE[0]%/*}/../../core/x/x.sh"' > "$root/tests/lib/h.sh"
+    printf 'engine_step() { :; }\n' > "$root/tests/lib/stub.sh"
     printf 'engine_step() {\n    :\n}\n' > "$root/core/x/x.sh"
     printf 'route_to_model() { :; }\nhelper_join() { :; }\n_route_call_claude() { :; }\n_check() { :; }\nmy.step() { :; }\n' > "$root/scripts/lib/y.sh"
     printf 'p_run() { :; }\n' > "$root/plugins/agent/p/lib/p.sh"
     printf 'test_only_helper() { :; }\n' > "$root/plugins/agent/p/tests/helpers.sh"
     printf '%s\n' '# Our innermost wrappers around outside services: a test may fake these.' _route_call_claude > "$root/config/test-fake-wrappers.txt"
-    printf '#!/usr/bin/env bash\n%s\n' "$1" > "$root/tests/unit/own-test.sh"
+    printf '#!/usr/bin/env bash\n%s\n%s\n' "$_OWN_LOAD" "$1" > "$root/tests/unit/own-test.sh"
     [[ -n "${2:-}" ]] && printf '%s\n' "$2" > "$root/config/test-determinism-baseline.txt"
     local out rc=0
     out="$(bash "$LINT" "$root" 2>&1)" || rc=$?
@@ -176,7 +188,7 @@ _lint_own() {
 print_test_section "T12: a test that fakes our own code fails"
 _t12="$(_lint_own 'engine_step() { return 0; }')"
 assert_eq "[T12] a function core/ defines, redefined in a test, fails" "rc=1" "${_t12%%$'\n'*}"
-assert_contains "[T12] ...naming the file and line" "$_t12" "tests/unit/own-test.sh:2"
+assert_contains "[T12] ...naming the file and line" "$_t12" "tests/unit/own-test.sh:3"
 assert_contains "[T12] ...and the function" "$_t12" "engine_step"
 assert_eq "[T12] one scripts/ defines" "rc=1" "$(_t="$(_lint_own 'helper_join () { echo x; }')"; printf '%s' "${_t%%$'\n'*}")"
 assert_eq "[T12] one a plugin defines" "rc=1" "$(_t="$(_lint_own 'function p_run { :; }')"; printf '%s' "${_t%%$'\n'*}")"
@@ -227,6 +239,21 @@ assert_eq "[T14] a listed finding passes" "rc=0" \
     "$(_t="$(_lint_own 'engine_step() { return 0; }' 'own-code|tests/unit/own-test.sh|engine_step() { return 0; }')"; printf '%s' "${_t%%$'\n'*}")"
 assert_eq "[T14] a listed finding that is gone fails" "rc=1" \
     "$(_t="$(_lint_own 'true' 'own-code|tests/unit/own-test.sh|engine_step() { return 0; }')"; printf '%s' "${_t%%$'\n'*}")"
+
+print_test_section "T15: a stand-in is a function the test loads"
+_load() { local _t; _OWN_LOAD="$3"; _t="$(_lint_own "$4")"; _OWN_LOAD="$_OWN_ALL"; assert_eq "[T15] $1" "$2" "${_t%%$'\n'*}"; }
+_R='R="$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)"; '
+_load "a test that loads no file of ours may name a helper as our code names a function" "rc=0" ':' 'engine_step() { :; }'
+_load "...nor does running the file as a program load it" "rc=0" "${_R}bash \"\$R/core/x/x.sh\"" 'engine_step() { :; }'
+_load "...nor sourcing another file of ours that does not define it" "rc=0" "${_R}source \"\$R/scripts/lib/z.sh\"" 'engine_step() { :; }'
+_load "a test that sources the file that defines it fails" "rc=1" "${_R}source \"\$R/core/x/x.sh\"" 'engine_step() { :; }'
+_load "...also with ." "rc=1" "${_R}. \"\$R/core/x/x.sh\"" 'engine_step() { :; }'
+_load "...also through a test helper that sources it" "rc=1" "${_R}source \"\$R/tests/lib/h.sh\"" 'engine_step() { :; }'
+_load "...also through a file of ours that sources it" "rc=1" "${_R}source \"\$R/scripts/lib/w.sh\"" 'helper_join() { :; }'
+_load "a source the lint cannot read counts as loading all our code" "rc=1" 'for f in "$@"; do source "$f"; done' 'engine_step() { :; }'
+_load "a helper that defines it fails when a test sources it with the file that defines it" "rc=1" "${_R}source \"\$R/core/x/x.sh\"; source \"\$R/tests/lib/stub.sh\"" ':'
+_OWN_LOAD="${_R}source \"\$R/core/x/x.sh\"; source \"\$R/tests/lib/stub.sh\""; _t15="$(_lint_own ':')"; _OWN_LOAD="$_OWN_ALL"
+assert_contains "[T15] ...naming the helper's line" "$_t15" "tests/lib/stub.sh:1"
 
 print_test_section "T10: the real tree"
 assert_contains "[T10] npm run lint runs it" \
