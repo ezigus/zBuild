@@ -37,6 +37,10 @@
 #              repository: a round that only adds to a log ends the loop as LR11
 # LR13 [change] ...and a round that only commits to the repository does not:
 #              the loop goes on
+# LR14 [change] a last round that changed nothing ends out of rounds, as any
+#              last round does: the stop is for a round before it (ADR-021 §1)
+# LR15 [change] a round in which a member broke is not judged, whether or not
+#              that member must pass (ADR-021 §4)
 # LR11 [change] a round in which no stage that ran made progress (ADR-021 §4)
 #              would give the next round the same input: the loop stops there,
 #              saying so, and the run fails
@@ -144,6 +148,7 @@ _LR_BUILD='    printf "build|\n" >> "$LOG"
     if [[ -n "${BUILD_COMMITS:-}" && -s "$A/build-output.json" ]]; then
         printf "x\n" >> "$ZBUILD_REPO_ROOT/flag.txt"; git -C "$ZBUILD_REPO_ROOT" add flag.txt; git -C "$ZBUILD_REPO_ROOT" commit -qm "build round"
     fi
+    if [[ -n "${BUILD_BREAKS:-}" && -s "$A/build-output.json" ]]; then stage_result_write "$A/build-output.json" timed_out "the stub build ran out of time"; return 1; fi
     if [[ -n "${BUILD_IDLE:-}" && -s "$A/build-output.json" ]]; then stage_result_write "$A/build-output.json" pass "the stub build"; return 0; fi
     [[ -s "$A/build-output.json" ]] || zb_rec_answer "$A/build-output.json" build \
         "$(zb_rec_message engine build AKFLAG-1 AKFLAG-1 "$A/ask-output.json")" AKFLAG-1 holds "built to it" "{}" "$A/ask-output.json" > /dev/null
@@ -202,6 +207,15 @@ _lr_plugin build BU change "$_LR_BUILD" "answers: [test]" 'capabilities:
 BUILD_IDLE=1 BUILD_COMMITS=1 TEST_FAILS=9 _run
 assert_eq "[LR13] build only commits in each round: the loop goes on, out of rounds" "3|max_iterations" "$_ITERS|$_OUTCOME"
 _lr_plugin build BU change "$_LR_BUILD" "answers: [test]"
+
+print_test_section "LR14/LR15: when a round that changed nothing is not judged so"
+sed 's/^  max_iterations: 3$/  max_iterations: 2/' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
+BUILD_IDLE=1 TEST_FAILS=9 _run
+assert_eq "[LR14] the last round changed nothing: the loop is out of rounds, not stopped early" "2|max_iterations" "$_ITERS|$_OUTCOME"
+awk '{ print } /^build:$/ { print "  blocking: false" }' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
+BUILD_BREAKS=1 TEST_FAILS=9 _run
+assert_eq "[LR15] a member that need not pass broke: its next try may end otherwise, so the loop goes on" "3|max_iterations" "$_ITERS|$_OUTCOME"
+cp "$TPL" "$REPO/.zbuild/templates/loop-records.yaml"
 
 print_test_section "LR1: nothing waits after round 1"
 TEST_FAILS=0 _run

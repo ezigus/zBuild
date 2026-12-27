@@ -285,7 +285,7 @@ zb_rec_new_v _f19 "$_a19/test-output.json" test finding TENOTM "the change break
     "$(jq -cn --arg i "$_c19" '{about: $i, fix: "change"}')" > /dev/null
 _nm19() { zb_rec_answer "$_a19/build-output.json" build "$(zb_rec_message engine build "$_f19" "$_f19" "$_a19/test-output.json")" \
     "$_f19" not-mine "another kind must change" "{\"fix\": \"$1\"}" "$_a19/test-output.json" > /dev/null; }
-_round19() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw19" design build test test-author > /dev/null; _cycle_same_input lw19 "$1" && echo same || echo moved; }
+_round19() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw19" design build test test-author > /dev/null; _cycle_same_input lw19 "$1" 9 && echo same || echo moved; }
 _nm19 design-part; _round19 1 > /dev/null; _o19="$(_round19 2)"
 _nm19 test; _o19+="|$(_round19 3)"
 assert_eq "[LW19] the same records twice: the same input; re-pointed to another kind: a new one" "same|moved" "$_o19"
