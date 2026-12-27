@@ -141,5 +141,8 @@
     "judged",
     "answered",
     "raised"
+  ],
+  "measured": [
+    "failure"
   ]
 }

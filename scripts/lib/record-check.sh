@@ -116,7 +116,7 @@ zb_rec_rules_check() {
       range(0; $n) as $i | $ARGS.named["k\($i)"] as $k | parsed($ARGS.named["r\($i)"]) as $p
           | if ($p | length) != 1 or ($p[0] | type) != "object" then "\($k): the rules file is not one JSON object"
             else $p[0] as $K
-            | ($K | keys[] | select(IN("_doc", "description", "words", "initial", "states", "closed", "gone", "moves", "answers", "repoints", "raiser_owes", "fields", "every_type", "reported", "no_status", "the_change") | not) | "\($k): \(.) is not a key of the rules"),
+            | ($K | keys[] | select(IN("_doc", "description", "words", "initial", "states", "closed", "gone", "moves", "answers", "repoints", "raiser_owes", "fields", "every_type", "reported", "no_status", "the_change", "measured") | not) | "\($k): \(.) is not a key of the rules"),
               # the_change (optional): true when its records are the change the branch commits: a stage that answers it answers at the commit (ADR-077 §5).
               (if ($K | has("the_change")) and ($K.the_change | type) != "boolean" then "\($k): the_change is true or false" else empty end),
               # reported (optional): the types of a finding that wait on no one (audit C1).
@@ -129,6 +129,9 @@ zb_rec_rules_check() {
               # raiser_owes (optional): the states in which a record waits on its raiser (audit D2/D3).
               (if ($K | has("raiser_owes")) then ($K.raiser_owes | if type != "array" then "\($k): raiser_owes is a list of states"
                  else .[] as $s | select(($s | type) != "string" or (($K.states // []) | index([$s]) == null)) | "\($k): raiser_owes names \($s), not a state" end) else empty end),
+              # measured (optional): fields a check measures again on every run, no input to a round (ADR-021 §4).
+              (if ($K | has("measured")) and (($K.fields | type) == "object") then ($K.measured | if type != "array" then "\($k): measured is a list of fields"
+                 else .[] | select((type != "string") or ($K.fields[.] == null)) | "\($k): measured names \(.), not a field" end) else empty end),
               # every_type (optional): fields any type of the kind may carry (audit F16).
               (if ($K | has("every_type")) and (($K.fields | type) == "object") then ($K.every_type | if type != "array" then "\($k): every_type is a list of fields"
                  else .[] | select((type != "string") or ($K.fields[.] == null)) | "\($k): every_type names \(.), not a field" end) else empty end),

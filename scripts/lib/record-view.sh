@@ -242,7 +242,7 @@ zb_rec_done_v() {
       | "OK \([$d[] | select(.done | not)] | length) \($v | length) " + ([$d[] | select(.done) | .id] | join(" "))
         + ([$d[] | select(.done | not) | select(.waits | length > 0) | "\n\(.id) \(.waits | join(" "))"] | join(""))
         + ([$d[] | select(.nobody != null) | "\n!\(.id) \(.nobody | join(","))"] | join(""))
-        + "\n=" + ($v | map({id, kind, state, text, f: ((.fields // {}) | del(.judged, .answered)), s: [.statuses[] | {by, state}]}) | tojson);' \
+        + "\n=" + ($v | map({id, kind, state, text, f: (.kind as $kd | (.fields // {}) | del(.judged, .answered) | with_entries(select(.key as $fk | ($rules[$kd].measured // []) | index([$fk]) | not))), s: [.statuses[] | {by, state}]}) | tojson);' \
         --arg seen "$_seen" --arg makers "$_mk" -- "$@" || return
     local _first="${_ZB_REC_VIEW_OUT%%$'\n'*}"; _first="${_first#OK }"
     _ZB_REC_OPEN_N="${_first%% *}"; _first="${_first#* }"; _ZB_REC_ALL_N="${_first%% *}"; _first="${_first#* }"

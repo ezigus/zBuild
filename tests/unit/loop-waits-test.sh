@@ -40,6 +40,8 @@
 #              names and waits on them; once one of them answers it (fixed or
 #              wrong), it waits on its raiser. Which words answer and which
 #              re-point is the kind file's (config/records/finding.json).
+# LW21 [change] a field the kind measures again on every run is no input to
+#              the next round (ADR-021 §4)
 # LW20 [guard] an open finding stays its maker's word after what it is about
 #              changes (ADR-077 §6)
 # LW16 [change] a stage's own record naming another, no finding, counts as its
@@ -304,5 +306,21 @@ _round19() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw19" de
 _nm19 design-part; _round19 1 > /dev/null; _o19="$(_round19 2)"
 _nm19 test; _o19+="|$(_round19 3)"
 assert_eq "[LW19] the same records twice: the same input; re-pointed to another kind: a new one" "same|moved" "$_o19"
+
+# ── LW21 ─────────────────────────────────────────────────────────────────────
+# A field the kind measures again on every run (a finding's failure) is no
+# input: the same finding failing with other words (a temp folder, a time) is
+# the same input; its claim worded otherwise is not (ADR-021 §4, ADR-077 §1).
+mkdir -p "$T/lw21/artifacts"; _a21="$T/lw21/artifacts"; _f21=""
+_c21="$(zb_test_change_record "$_a21" core/x.sh)"
+zb_rec_new_v _f21 "$_a21/test-output.json" test finding TEFAIL "the flag test fails" \
+    "$(jq -cn --arg i "$_c21" '{about: $i, fix: "change", failure: "expected 0 got 1 (/tmp/tmp.Ab12Cd)"}')" > /dev/null
+_round21() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw21" build test > /dev/null; _cycle_same_input lw21 "$1" 9 && echo same || echo moved; }
+_round21 1 > /dev/null
+zb_rec_apply "$_a21/test-output.json" test "$(jq -cn --arg i "$_f21" '[{op: "field", id: $i, field: "failure", value: "expected 0 got 1 (/tmp/tmp.Zz98Yy)"}]')" > /dev/null
+_o21="$(_round21 2)"
+zb_rec_apply "$_a21/test-output.json" test "$(jq -cn --arg i "$_f21" '[{op: "reword", id: $i, at: "open", note: {text: "the flag test fails twice"}}]')" > /dev/null
+_o21+="|$(_round21 3)"
+assert_eq "[LW21] only the measured failure differs: the same input; the finding reworded: a new one" "same|moved" "$_o21"
 
 print_test_results

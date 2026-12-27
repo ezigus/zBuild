@@ -172,10 +172,7 @@ _test_records_write() {
           # A closed or overturned one is never matched: a new record (audit A2, D-3).
           | if $r == null then .n
             else (.n | rec_raise($mine)),
-                 # A slow file timed again: its new time is no new word (ADR-021 §4).
-                 (if $w.quote != "" and ($r.fields.failure // "") != $w.quote
-                     and ($w.check != $owncheck[1] or (($r.fields.failure // "") | gsub("[0-9.]+"; "#")) != ($w.quote | gsub("[0-9.]+"; "#")))
-                  then {op: "field", id: $r.id, field: "failure", value: $w.quote} else empty end) end),
+                 (if $w.quote != "" and ($r.fields.failure // "") != $w.quote then {op: "field", id: $r.id, field: "failure", value: $w.quote} else empty end) end),
         ($mine[] | select(rec_live) | . as $h | select($kept | index($h.id) | not)
           | select(seenpass or (($requoted | index($h.fields.quote // "")) != null))
           | {op: "move", id: .id, to: rec_closeto, at: .state}),

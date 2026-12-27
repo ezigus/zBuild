@@ -147,9 +147,10 @@ _keys="$(jq -r '[keys[], (.moves[] | keys[]), (.fields[] | keys[])] | unique | j
 # every kind's gone, its closed states never brought back (audit F30); the
 # finding's description and words, which it alone gives (#2860, ADR-077 §2);
 # the change's the_change, its records the change the branch commits (ADR-077 §5);
-# design-part's no_status, the types no stage owes a status on (ADR-077 §6).
+# design-part's no_status, the types no stage owes a status on (ADR-077 §6);
+# the finding's measured, the fields measured again on every run (ADR-077 §2).
 assert_eq "[RL4] the rules hold only their own keys: no create, no by, no stage" \
-    "_doc,answers,closed,description,every_type,fields,from,gone,holds,initial,moves,repoints,reported,states,to,type,words _doc,answers,closed,fields,from,gone,initial,lines,moves,no_status,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,raiser_owes,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,the_change,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,to,type " "$_keys"
+    "_doc,answers,closed,description,every_type,fields,from,gone,holds,initial,measured,moves,repoints,reported,states,to,type,words _doc,answers,closed,fields,from,gone,initial,lines,moves,no_status,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,raiser_owes,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,the_change,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,to,type " "$_keys"
 
 _lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
 _fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config"
@@ -172,6 +173,11 @@ assert_eq "[RL4] a move naming a stage fails the lint, named" "1|yes" "$_rc|$([[
 # the shared library, never by one stage), each a field of the kind.
 _lintwith finding '.every_type = ["judged", "answered"]'
 assert_eq "[RL4] every_type naming fields of the kind passes" "0" "$_rc"
+# Decided with the user 2026-12-27: the fields a check measures again on every
+# run are the kind file's (measured), each a field of the kind (ADR-077 §2).
+assert_eq "[RL4] a finding's failure is measured again on every run" "failure" "$(jq -r '(.measured // []) | join(",")' "$_rules/finding.json")"
+_lintwith finding '.measured = ["colour"]'
+assert_eq "[RL4] measured naming a field the kind lacks fails, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: measured names colour, not a field"* ]] && echo yes || echo no)"
 _lintwith finding '.every_type = ["judged", "colour"]'
 assert_eq "[RL4] every_type naming a field the kind lacks fails, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: every_type names colour, not a field"* ]] && echo yes || echo no)"
 # Decided with the user 2026-12-14: which answer words re-point a finding
