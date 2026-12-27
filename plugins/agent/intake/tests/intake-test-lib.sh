@@ -47,11 +47,14 @@ route_to_model() {
     if [[ "$2" == *"check the list of requirements"* ]]; then zb_test_intake_holds "$2"; return 0; fi
     # Audit E: the repository check finds every requirement still needed.
     if [[ "$2" == *"THE REPOSITORY —"* ]]; then zb_test_repo_holds "$2"; return 0; fi
-    local _p="$2" _t="HYTEXT-1"
-    while [[ "$_p" =~ (RQ[A-Z0-9]{3,4}-[0-9]+):\ rejudge ]]; do
+    local _p="$2" _t="HYTEXT-1" _l
+    while [[ "$_p" =~ (RQ[A-Z0-9]{3,4}-[0-9]+)\ \(rejudge ]]; do
         printf '%s: removed — the issue changed\n\n' "${BASH_REMATCH[1]}"; _p="${_p#*"${BASH_REMATCH[0]}"}"
     done
-    [[ "$2" =~ \[([A-Z]{2}TEXT-[0-9]+):1\]\ TITLE ]] && _t="${BASH_REMATCH[1]}"
+    # The issue's text record under Records: its title is its part [1].
+    while IFS= read -r _l; do
+        [[ "$_l" =~ ^-\ ([A-Z]{2}TEXT-[0-9]+)[^:]*:\ .*\;\ parts:\ \[1\] ]] && { _t="${BASH_REMATCH[1]}"; break; }
+    done <<< "$2"
     printf 'RQGOAL: open — %s\nsource: %s:1\n' "${MOCK_GH_ISSUE_TITLE:-the goal}" "$_t"
 }
 

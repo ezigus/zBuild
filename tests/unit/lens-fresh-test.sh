@@ -72,7 +72,7 @@ _N="$TEST_TEMP_DIR/n"; _P="$TEST_TEMP_DIR/p"; _CK="$TEST_TEMP_DIR/ck"
 CHECK_CLOSE="" BUILD_ANSWER=""
 route_to_model() {
     if [[ -n "$BUILD_ANSWER" ]]; then printf '%s\n' "$BUILD_ANSWER"; return 0; fi
-    if [[ "$2" == *"Your job: for each finding below, try to show that it cannot happen"* ]]; then
+    if [[ "$2" == *"Your job: for each finding marked answer this under Records, try to show that it cannot happen"* ]]; then
         printf 'x\n' >> "$_CK"; printf '%s' "$2" > "$TEST_TEMP_DIR/check-prompt"
         if [[ -n "$CHECK_CLOSE" ]]; then printf '%s: closed — b is set once now\n' "$CHECK_CLOSE"; else zb_test_lens_check_answer "$2"; fi
         return 0
@@ -82,7 +82,9 @@ route_to_model() {
 }
 _lens() {
     rm -f "$_N" "$_P".* "$_CK"
-    ZBUILD_CURRENT_STAGE=lens-red-team _TPL_STAGE_FAIL_ON_lens_red_team="high critical" \
+    zb_test_index_dir "$ART"
+    ZBUILD_ARTIFACT_DIR="$ART" ZBUILD_CURRENT_STAGE=lens-red-team zb_test_dispatch_blocks lens-red-team "${ART%/artifacts}" build
+    ZBUILD_ARTIFACT_DIR="$ART" ZBUILD_CURRENT_STAGE=lens-red-team _TPL_STAGE_FAIL_ON_lens_red_team="high critical" \
         _review_lens_run_inner red-team "$TEST_TEMP_DIR/scope.md" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1
     CALLS="$(cat "$_N" 2>/dev/null || echo 0)"
     CHECKS="$(wc -l < "$_CK" 2>/dev/null | tr -d ' ')"; CHECKS="${CHECKS:-0}"
@@ -124,7 +126,7 @@ FINDINGS="[]"
 _lens
 assert_eq "[LF3] one call" "1" "$CALLS"
 _lacks "[LF3] ...over the whole change" "$PROMPT" "$ONLY"
-assert_contains "[LF3] ...shown the answer" "$(tr -s '[:space:]' ' ' <<< "$PROMPT")" "answered fixed (seen confirmed) — b is set once now"
+assert_contains "[LF3] ...shown the answer" "$(tr -s '[:space:]' ' ' <<< "$PROMPT")" "; answered fixed: b is set once now"
 assert_contains "[LF3] its check is shown the answer too" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/check-prompt")" "b is set once now"
 assert_eq "[LF3] the check closes it: nothing found, it passes" "closed|pass" "$(jq -r --arg i "$FID" '.records[] | select(.id == $i) | .state' "$LREC")|$OUT"
 CHECK_CLOSE=""

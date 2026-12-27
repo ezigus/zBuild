@@ -22,7 +22,7 @@
 #                    inert declaration is left behind (the #1865/#1898 lesson)
 #   SPEC-5 [change]: design's self-feedback wire is retired too (ADR-067 §1,
 #                    amended 2026-10-12) — design gets its own latest output
-#                    under Previous work (ADR-067 §1), so no template wires any
+#                    under Records (ADR-067 §1), so no template wires any
 #                    feedback:
 #   SPEC-6 [guard] : no prompt section still cross-references a heading that no
 #                    longer exists
@@ -156,7 +156,7 @@ for _m in "$REPO_ROOT/config/stages/build.yaml" \
 done
 
 # ─── SPEC-5: no template wires feedback ──────────────────────────────────────
-# Design's own prior design.md reaches it under Previous work (ADR-067 §1), so
+# Design's own prior design.md reaches it under Records (ADR-067 §1), so
 # the self-feedback wire went with the others.
 print_test_section "5. no template wires feedback:"
 for _t in simple deployed; do

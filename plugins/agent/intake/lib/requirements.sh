@@ -60,29 +60,6 @@ _ireq_input_fp_v() {
     judge_fp_v _iif "$_iif_e"$'\n'"$2"$'\n'"$_iif_t"
 }
 
-# _ireq_terms_v <var> <issue_text> — the issue's ## Terms section, word for
-# word, with no model (#2555, ADR-069): the lines under a `## Terms` or
-# `### Terms` heading (any case, a colon allowed), up to the next heading,
-# without the blank lines around them. A heading inside a code fence is text,
-# and a carriage return (a CRLF body) is dropped.
-_ireq_terms_v() {
-    local -n _itv="$1"; local _l _in=0 _fence=0 _out="" _re='^##(#)?[[:space:]]+[Tt][Ee][Rr][Mm][Ss]:?[[:space:]]*$'
-    _itv=""
-    while IFS= read -r _l || [[ -n "$_l" ]]; do
-        _l="${_l%$'\r'}"
-        if [[ "$_l" == '```'* ]]; then
-            _fence=$(( 1 - _fence ))
-        elif (( ! _fence )); then
-            if (( ! _in )); then [[ "$_l" =~ $_re ]] && _in=1; continue; fi
-            [[ "$_l" =~ ^\#{1,3}[[:space:]] ]] && break
-        fi
-        (( _in )) && _out+="$_l"$'\n'
-    done <<< "$2"
-    while [[ "$_out" == $'\n'* ]]; do _out="${_out#$'\n'}"; done
-    while [[ "$_out" == *$'\n' ]]; do _out="${_out%$'\n'}"; done
-    _itv="$_out"
-}
-
 # _intake_requirements_take <issue_json> <records_file> <texts_file> — the
 # requirements for an issue read as {title, body}, in intake's records (#2678),
 # from its texts in <texts_file> (hydrate's records, audit D2/D3): what an edit
@@ -90,7 +67,7 @@ _ireq_terms_v() {
 # (reply.sh), then holds stated on each current text (records.sh). An
 # unchanged issue under the same engine and instructions (#2477: the input
 # fingerprint its last result kept, _INTAKE_PREV_FP) keeps the records as they
-# are and asks no model. Sets _INTAKE_REQ_META ({input_fp, terms, issue_ids}:
+# are and asks no model. Sets _INTAKE_REQ_META ({input_fp, issue_ids}:
 # what intake's result carries, no requirement), only once the records hold
 # what it describes, and _INTAKE_REQ_CHANGES (what
 # was added and removed this run, from the records). rc 1, with
@@ -104,7 +81,6 @@ _intake_requirements_take() {
     texts="$(jq -c "$ZB_ISSUE_TEXT_JQ"'{texts: [.records[]? | select(it_current) | {id, parts: .fields.parts}]}' "${_IREQ_TEXTS:-/dev/null}" 2>/dev/null)"
     [[ -n "$texts" ]] || texts='{"texts":[]}'
     issue="$(_ireq_issue_text "${1:-}")"
-    local _terms=""; _ireq_terms_v _terms "$issue"
     # #2462: the ids the issue's own words write — labels of the issue's, never
     # ours — kept in intake's result, so design refuses them as its ids.
     local _iss="" _s="$issue" _re='[A-Z][A-Z0-9]{2,5}-[0-9]+'
@@ -114,10 +90,9 @@ _intake_requirements_take() {
     done
     local _ifp=""; _ireq_input_fp_v _ifp "$texts"
     local _meta
-    _meta="$(jq -nc --arg iss "$_iss" --arg fp "$_ifp" --arg terms "$_terms" '
+    _meta="$(jq -nc --arg iss "$_iss" --arg fp "$_ifp" '
         {issue_ids: ($iss | split("\n") | map(select(length > 0)))}
-        + (if $fp != "" then {input_fp: $fp} else {} end)
-        + (if $terms != "" then {terms: $terms} else {} end)')" || _meta="{}"
+        + (if $fp != "" then {input_fp: $fp} else {} end)')" || _meta="{}"
     # #2477: an unchanged issue under the same engine and instructions gives the
     # same records, so they are kept and no model is asked.
     if [[ -n "$_ifp" && "$_ifp" == "${_INTAKE_PREV_FP:-}" && -s "$file" ]]; then

@@ -88,6 +88,7 @@ resolve_tier() { printf 'T2'; }
 route_to_model_loop() {
     local _p; _p="$(cat "$2")"
     local _rc=0; route_to_model "$1" "$_p" >/dev/null || _rc=$?
+    zb_test_author_holds "$_p"
     case "$_rc" in
         0)   _ROUTE_LOOP_TERMINATED_REASON="done_sentinel" ;;
         124) _ROUTE_LOOP_TERMINATED_REASON="router_timeout" ;;
@@ -105,6 +106,8 @@ _setup() {
         && git add -A && git commit -q -m seed ) >/dev/null 2>&1
     # Design's records (#2678), by design's own reply path.
     zb_test_design "$_A" $'DSSPEC: proposed — plugin-specific fields live under data:{} not at the top level\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: a plugin writes its result\nparts: Then: its fields are under data\n\nDSSPEC: proposed — the top-level result keys are unchanged\ntype: spec\ntag: no-code\nrequirements: RQSPEC-1\n\nDSSPEC: proposed — results already carry a schema_version\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: tests/acc-test.sh | assert_eq\nparts: When: a result is written\nparts: Then: it carries a schema_version\n\nDSSPEC: proposed — the result doc says where plugin fields go\ntype: spec\ntag: doc\nrequirements: RQSPEC-1\n\nDSWIRE: proposed — scripts/thing.sh\ntype: wiring\nfiles: scripts/thing.sh' > /dev/null
+    printf '{}' > "$_S/pipeline-state.json"
+    zb_test_dispatch test-author "$_S" design   # its inputs and blocks: design's output
     # The implementation, sitting right beside the design where a careless
     # prompt builder would sweep it in.
     printf 'diff --git a/x b/x\n+exit_code at top level\n' > "$_A/diff.patch"
@@ -126,11 +129,13 @@ assert_contains "[TA-P1] a [change] requirement says its test must fail before a
 # #2517: a [done] requirement gets a test too, which passes on the old code (ADR-069 §4).
 assert_contains "[T1] a [no-code] requirement says its test must pass after and need not fail before" \
     "$_P" "its test must pass after this change; it need not fail before"
-assert_contains "[T1] a [done] requirement is in the prompt (#2517)" "$_P" "DSSPEC-3 [done] results already carry a schema_version"
+assert_eq "[T1] a [done] requirement is in the prompt, its record under Records (#2517)" "1" \
+    "$(grep -c '^- DSSPEC-3[^:]*: results already carry a schema_version; type: spec; tag: done' <<< "$_P" || true)"
 assert_contains "[T1] ...its test passes on the code from before the change, and after" "$_P" \
     "the code from before this change already does this: its test must pass on that code, and after this change"
-# #2525 (ADR-069 §4): a [doc] requirement has no test, so it is not asked for.
-assert_eq "[T1] a [doc] requirement is not in the prompt" "0" "$(grep -c 'SPEC-4' <<< "$_P" || true)"
+# #2525 (ADR-069 §4): a [doc] requirement has no test, so it is not asked for:
+# no tag line tells a doc what its test must do.
+assert_contains "[T1] a [doc] requirement is not asked for a test: its tag says it has none" "$_P" "- doc: it has no test: write none for it."
 assert_eq "[T1] only the [done] requirement is told its test passes before and after" "1" \
     "$(grep -c 'its test must pass on that code, and after this change' <<< "$_P" || true)"
 
@@ -152,11 +157,11 @@ assert_eq "[SPEC-4][guard] a completed pass is outcome=pass" \
 _setup alldone
 rm -f "$_A/design-output.json"
 zb_test_design "$_A" $'DSSPEC: proposed — results already carry a schema_version\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: tests/acc-test.sh | assert_eq\nparts: When: a result is written\nparts: Then: it carries a schema_version\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
-rm -f "$_TA_PROMPT"
+rm -f "$_TA_PROMPT" "$_A/build-output.json"; zb_test_dispatch test-author "$_S" design   # (no decoy here: a hand-made build output is no records file)
 set +e; test_author_run "test-author" "$_S/pipeline-state.json" >/dev/null 2>&1; _rc_ad=$?; set -e
 assert_eq "[T2] a design whose requirements are all done still calls the model" "present" \
     "$([[ -s "$_TA_PROMPT" ]] && echo present || echo absent)"
-assert_contains "[T2] ...asking for the done requirement's test" "$(cat "$_TA_PROMPT" 2>/dev/null)" "DSSPEC-1 [done]"
+assert_contains "[T2] ...asking for the done requirement's test" "$(grep -o 'DSSPEC-1[^:]*: [^;]*; type: spec; tag: done' "$_TA_PROMPT" 2>/dev/null)" "DSSPEC-1"
 assert_eq "[T2] ...and the stage passes" "0" "$_rc_ad"
 
 # ─── Router failure ─────────────────────────────────────────────────────────

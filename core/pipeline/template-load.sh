@@ -26,10 +26,10 @@ _tpl_load_refuse_retired() {
             error "  Run: scripts/migrate-template-v2.sh '$template_file' --in-place"
             return 1 ;;
         # ADR-067 §1 (amended 2026-10-12): cycle `feedback:` wires are retired —
-        # every stage gets every stage's latest output under Previous work.
+        # every stage gets every stage's latest output under Records.
         feedback)
             error "load_template: 'feedback:' is retired (ADR-067 §1) in $template_file"
-            error "  every stage already gets every stage's latest output under Previous work"
+            error "  every stage already gets every stage's latest output under Records"
             error "  (ADR-067 §1); remove the feedback: block from the cycle."
             return 1 ;;
         # ADR-027 §1: a stage's `gate:` is read by nothing.

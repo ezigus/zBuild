@@ -6,7 +6,7 @@
 # The loop used to add, on every call, an "## Iteration N/M" header, the diff so
 # far, a "previous round ran out of time" warning and a "## BRANCH STATE since
 # intake" summary — none of them in the stage's prompt order. The code is in the
-# worktree; the stage's notes file and Previous work carry what earlier calls did.
+# worktree; the stage's notes file and Records carry what earlier calls did.
 #
 #   LP1 [change]: a later try's call sends exactly the stage's prompt (#2439:
 #                 one call per try — the later call is the engine's retry)

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# scripts/lib/records-seen.sh — the stages of a run that see each record kind
-# (#2677, ADR-077): what the done rule waits on (zb_rec_done_v). Read from the
-# template's stages and their manifests' records: sees:, in this shell.
+# scripts/lib/records-seen.sh — the stages of a run that answer each record
+# kind (#2677, ADR-077): what the done rule waits on (zb_rec_done_v). Read from
+# the template's stages and their manifests' records: answers:, in this shell;
+# a kind a stage only sees waits on nobody for it.
 #
 # Sourced library: no set -euo pipefail. Needs _inputs_stage_manifest_v
 # (core/plugin-registry/manifest-index.sh, loaded with input-resolve.sh).
@@ -11,8 +12,8 @@ _ZBUILD_RECORDS_SEEN_LOADED=1
 # shellcheck source=./manifest-records.sh
 source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
 
-# _zb_records_map_v <var> <sees|creates> <prefixes 0|1> <plugins_root> <stage…>
-# — "kind:id,id kind:id": each kind some stage sees (or creates), kinds in name
+# _zb_records_map_v <var> <answers|creates> <prefixes 0|1> <plugins_root> <stage…>
+# — "kind:id,id kind:id": each kind some stage answers (or creates), kinds in name
 # order, with the manifest ids of those stages in the order given, each once;
 # with <prefixes> 1, then each such stage's id prefix, "@PX:id", in that order,
 # and each such stage whose manifest says stops_run: true, "!id" (#2677 step 4).
@@ -58,9 +59,9 @@ _zb_records_map_v() {
     return 0
 }
 
-# zb_records_seen_v <var> <plugins_root> <stage…> — each kind the stages see,
-# with those stages (manifest ids): "kind:id,id kind:id".
-zb_records_seen_v() { _zb_records_map_v "$1" sees 0 "${@:2}"; }
+# zb_records_seen_v <var> <plugins_root> <stage…> — each kind the stages
+# answer, with those stages (manifest ids): "kind:id,id kind:id".
+zb_records_seen_v() { _zb_records_map_v "$1" answers 0 "${@:2}"; }
 
 # zb_records_makers_v <var> <plugins_root> <stage…> — each kind the stages
 # create, with those stages, then each creating stage's id prefix:

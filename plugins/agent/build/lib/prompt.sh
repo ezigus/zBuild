@@ -91,7 +91,7 @@ Emit \`LOOP_COMPLETE\` on its own line as the FINAL line of your response
 WHEN the implementation is complete — whether you just finished it OR
 it was already done before you started. If the branch already contains
 the required changes (check \`git log\` for commits + \`git diff\` for any
-remaining gap) AND no finding for you under Previous work is left to
+remaining gap) AND no finding for you under Records is left to
 answer, emit \`LOOP_COMPLETE\` immediately. Do NOT keep iterating when there is
 nothing left to do. Each finding for you is settled in your records file (below), as it says
 there. One left unsettled stays open, and is shown to you again.
@@ -154,12 +154,12 @@ is decides what you do:
 
 ### Running tests
 - Do NOT run \`npm test\`, the full suite, or \`npm run lint\` — the pipeline
-  runs them and their results are under Previous work.
-- Start from the test files listed under Previous work, and the requirements
+  runs them and their results are under Records.
+- Start from the test files listed under Records, and the requirements
   each covers. Run a test file only to see whether a failure still holds
   (below) or after you change the code it checks, and only that test file. A
   command that runs longer than ~2 minutes can cost you the whole call.
-- A failed result under Previous work shows what failed when it was written;
+- A failed result under Records shows what failed when it was written;
   the code may have changed since, so run that one test file once, before you work
   on it, to see whether it still fails, and start from the failing line it shows.
 
@@ -217,7 +217,7 @@ BUILD_LIMITS
 # #2308: build's own three parts — what it owns (the instructions), what it
 # judges against (the task, the design, the acceptance tests), and what it must
 # not do — written to <output_file>. Earlier stages' outputs are not composed
-# here: they reach build under the engine's Previous work (ADR-067 §2). The
+# here: they reach build under the engine's Records (ADR-067 §2). The
 # task header is not part of the prompt: a banner saying "iter N/M" told the
 # model a different thing from the loop it was in.
 _build_compose_prompt_body() {
@@ -236,55 +236,28 @@ _build_compose_prompt_body() {
         printf '## What you own\n'
         printf '%s\n\n' "$_instructions"
         printf '## What you judge against\n'
-        printf "### THE PLAN'S STEPS (the code work, in order)\n"
-        printf '%s\n' "$_plan_payload"
-        if [[ -n "$_design_decisions" ]]; then
-            printf "\n### THE PLAN'S DECISIONS (honor these: they say why the steps are as they are)\n"
-            printf '%s\n' "$_design_decisions"
-        fi
+        # The plan's records are drawn under Records, never here (ADR-067 §2):
+        # only a plan with no steps says so.
+        printf "### THE PLAN'S STEPS (the code work, in order): the design-part records of type step, under Records\n"
+        [[ -n "$_plan_payload" ]] && printf '%s\n' "$_plan_payload"
+        [[ -n "$_design_decisions" ]] && printf "\n### THE PLAN'S DECISIONS (honor these: they say why the steps are as they are): the design-part records of type decision, under Records\n"
         if [[ -n "$_acceptance_testfiles" ]]; then
             printf '\n### ACCEPTANCE TESTS (you MUST make these pass)\n'
             # #2269: build can only change code, so it is asked only for that.
-            # The example is a SPEC of this design: its ids are design's (#2678).
-            local _bp_ex="${_ZBD_SPECS[0]:-}"
-            printf 'Make these tests pass by changing code only. Each requirement below is checked by the assertion labelled with its tag%s.\n' \
-                "${_bp_ex:+ (for $_bp_ex: $(_bp_spec_tag "$_bp_ex"))}"
-            local _at_tf
-            while IFS= read -r _at_tf; do
-                [[ -n "$_at_tf" ]] && printf -- '- %s\n' "$_at_tf"
-            done <<< "$_acceptance_testfiles"
+            printf 'Make the test files under Records pass by changing code only. Each SPEC is checked by the assertions labelled with its tag, %s.\n' "$(_bp_spec_tag "<its id>")"
         fi
         if [[ -n "$_acceptance_spec_ids" ]]; then
             printf '\n### REQUIREMENTS YOUR CODE MUST MEET\n'
-            printf 'Your change is done when the test for every requirement below passes.\n'
-            # #1978: each line is "SPEC-n<TAB>requirement". Naming the id alone
-            # made the demand a SHAPE requirement — "an assertion tagged
-            # [SPEC-n] that fails at baseline" — satisfiable by an assertion
-            # about any field. A line with no tab is an id whose text could not
-            # be resolved; it degrades to the id-only form rather than dropping.
-            local _sid _stext _sline
-            while IFS= read -r _sline; do
-                [[ -n "$_sline" ]] || continue
-                _sid="${_sline%%$'\t'*}"
-                _stext=""
-                [[ "$_sline" == *$'\t'* ]] && _stext="${_sline#*$'\t'}"
-                if [[ "$_stext" == *$'\t'doc ]]; then
-                    # #2525 (ADR-069 §4): a doc has no test.
-                    printf -- '- %s %s\n' "$(_bp_spec_tag "$_sid")" "${_stext%$'\t'doc}"
-                    printf -- '  → a doc change: make the doc say this; no test checks it\n'
-                elif [[ -n "$_stext" ]]; then
-                    printf -- '- %s %s\n' "$(_bp_spec_tag "$_sid")" "$_stext"
-                    printf -- '  → its test exists; make it pass\n'
-                else
-                    printf -- '- %s — its test exists; make it pass\n' "$(_bp_spec_tag "$_sid")"
-                fi
-            done <<< "$_acceptance_spec_ids"
+            printf 'Your change is done when the test for every SPEC passes: the design-part records of type spec, under Records.\n'
+            # #2525 (ADR-069 §4): a doc has no test (#1978: a line ends "<TAB>doc").
+            [[ $'\n'"$_acceptance_spec_ids" == *$'\t'doc$'\n'* || "$_acceptance_spec_ids" == *$'\t'doc ]] \
+                && printf 'A SPEC tagged doc has no test: make the doc say what it says.\n'
         fi
         printf '\n## What you must not do\n'
         if [[ -n "$_acceptance_testfiles" ]]; then
             # #2163: a fact about THIS stage's permissions — never a claim about
             # who else does what (ADR-068: stages do not name stages).
-            printf 'The acceptance testfiles listed above are read-only for you, as is every file in the test folders: a change to them is not kept. They are the contract you implement against. When an assertion fails, fix your code. If it fails the same way with your change set aside, the test is wrong: answer as "When a test is wrong" says, and do not edit it. You MUST NOT weaken, delete, retag or re-author any assertion.\n\n'
+            printf 'The test files under Records are read-only for you, as is every file in the test folders: a change to them is not kept. They are the contract you implement against. When an assertion fails, fix your code. If it fails the same way with your change set aside, the test is wrong: answer as "When a test is wrong" says, and do not edit it. You MUST NOT weaken, delete, retag or re-author any assertion.\n\n'
         fi
         [[ -n "$_limits" ]] && printf '%s\n' "$_limits"
     } > "$_prompt_input_file"

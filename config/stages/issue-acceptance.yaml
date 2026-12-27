@@ -4,7 +4,7 @@ id: issue-acceptance
 runs: issue-acceptance
 # #2482 (ADR-054): the ids this stage writes start with it.
 id_prefix: IA
-# ADR-067 §1: the topics of earlier stages' output its prompt's Previous work holds.
+# ADR-067 §1: the topics of earlier stages' output its prompt's Records holds.
 takes:
   - topic: ask
     for: "the issue's requirements, to judge the change against"
@@ -27,11 +27,13 @@ calls:
 personas:
   main: product-owner
 
-# #2679 R1 (ADR-077): it sees the requirements, so a requirement waits on its
-# status, and it creates findings about them and about the change.
+# #2679 R1 (ADR-077): it answers the requirements, so a requirement waits on
+# its status, and it creates findings about them and about the change. It
+# only reads the plan's parts and the issue's text.
 records:
   creates: [finding]
-  sees: [requirement, change]
+  answers: [requirement, change]
+  sees: [design-part, issue-text]
   types:
     finding:
       unmet:

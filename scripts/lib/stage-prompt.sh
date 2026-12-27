@@ -7,7 +7,7 @@
 #   From the repo         — what the target repository says, read from its
 #                           .zbuild/ settings area: its intent, its rules, and
 #                           its guidance for this stage
-#   Previous work         — the latest output of every stage that has run,
+#   Records         — the latest output of every stage that has run,
 #                           including this one, and what moved since each ran
 #   Rules for this stage  — the rules the engine sets: the stage's own job, the
 #                           read-only rule, its notes file, its budget, and how
@@ -18,7 +18,7 @@
 # only its own three parts and hands them to stage_prompt_compose, which puts
 # every prompt in one order:
 #
-#   From the repo → What you own → What you judge against → Previous work →
+#   From the repo → What you own → What you judge against → Records →
 #   What you must not do → Rules for this stage
 #
 # No stage chooses the order and the engine never edits a stage's text: before
@@ -47,11 +47,11 @@ declare -F zb_call_limits_v >/dev/null 2>&1 || source "$_ZBUILD_SP_ROOT/scripts/
 _ZB_SP_REPO='## From the repo'
 _ZB_SP_OWN='## What you own'
 _ZB_SP_JUDGE='## What you judge against'
-_ZB_SP_PREV='## Previous work'
+_ZB_SP_PREV='## Records'
 _ZB_SP_LIMITS='## What you must not do'
 _ZB_SP_RULES='## Rules for this stage'
 _ZB_SP_REASK='## Your last reply could not be used'
-# #2458: what marks a stage's own notes in the Previous work it is written from.
+# #2458: what marks a stage's own notes in the Records it is written from.
 _ZB_SP_OWN_BEGIN=$'\x1e\x02'
 _ZB_SP_OWN_END=$'\x1e\x03'
 # #2470: the whole of the stage's own section, which a judging call is not shown.
@@ -202,7 +202,7 @@ _sp_strip_comments() {
           started = 1; print line }'
 }
 
-# What moved since a stage last ran, and the Previous work block:
+# What moved since a stage last ran, and the Records block:
 # scripts/lib/stage-previous-work.sh (sourced above).
 
 # ─── Rules for this stage ────────────────────────────────────────────────────
@@ -265,7 +265,7 @@ _stage_block_rules_pair_v() {
         _head_full+="- Your notes file is $_sbr_np
   Write to it as you work, not at the end: what you read, what you
   concluded, and what is left. If you run out of time or turns, it is all that
-  survives, and its latest version comes back to you under Previous work.
+  survives, and its latest version comes back to you under Records.
   Write it as a hand-off: someone starting fresh, without your context, must
   be able to pick up from it. They hold only what is true now: rewrite the
   file each time, and keep no history of earlier passes.
@@ -273,7 +273,7 @@ _stage_block_rules_pair_v() {
         # #2445: every building call, as build always was — work already done
         # is confirmed, not done again.
         _confirm="- If what you are asked to produce is already there and right, and no
-  finding under Previous work is open for you, confirm it and finish: say so
+  finding under Records is open for you, confirm it and finish: say so
   in your answer, in its usual form, and do not redo the work.
 "
     fi
@@ -318,11 +318,11 @@ EOF
     # is given, in its own record form, shown in its own part (ADR-067 §5,
     # #2678; #2681: no stage answers in ANSWER lines).
     declare -F zb_manifest_records_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/manifest-records.sh" 2>/dev/null
-    # A stage that sees kinds owes its status on each record of them it is
+    # A stage that answers kinds owes its status on each record of them it is
     # shown: asked here, for every stage, in one wording (decided with the
     # user 2026-12-14).
     local _sbr_sv="" _sbr_seen=""
-    declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_sv "$manifest" sees 2>/dev/null
+    declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_sv "$manifest" answers 2>/dev/null
     # Not a kind whose status its own code states (states_itself, #2800).
     local _sbr_si="" _sbr_k; local -a _sbr_a=()
     declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_si "$manifest" states_itself 2>/dev/null
@@ -385,11 +385,13 @@ stage_blocks_write_v() {
         "$state_dir/runtime/from-repo-${repo_root//[^A-Za-z0-9._-]/_}.md" > "$dir/from-repo.md" 2>/dev/null || return 1
     _stage_blocks_write_pw_rules "$dir" "$stage" "$state_dir" "$manifest" "$plugins_root" "$index" "$repo_root" \
         || return 1
+    # What it was drawn from, so a later call draws it again (ADR-067 §2).
+    _sp_drawn_from_write "$dir" "$stage" "$state_dir" "$manifest" "$plugins_root" "$index" "$repo_root" || return 1
     _sbwo="$dir"
 }
 
 # _stage_blocks_write_pw_rules <dir> <stage> <state_dir> <manifest> <plugins_root> <index> <repo_root>
-# — Previous work and the rules, each as a building call reads it
+# — Records and the rules, each as a building call reads it
 # (previous-work.md, rules.md) and as a fresh call reads it (previous-work-fresh.md,
 # rules-fresh.md; #2458). A stage with no tools gets the fresh pair in both.
 _stage_blocks_write_pw_rules() {
@@ -397,7 +399,8 @@ _stage_blocks_write_pw_rules() {
     local _raw="" _pw_full _pw_fresh _r_full _r_fresh
     # Written once, marked, to the file it is then rewritten as (no rm: one
     # program less per dispatch, ADR-065 §5).
-    _ZB_SP_MARK_OWN=1 _stage_block_previous_work "$stage" "$state_dir" "$plugins_root" "$index" "$repo_root" "$manifest" \
+    # A redraw (keep-rules) reuses what the dispatch's first draw read.
+    _ZB_SP_REDRAW="${8:+1}" _ZB_SP_MARK_OWN=1 _stage_block_previous_work "$stage" "$state_dir" "$plugins_root" "$index" "$repo_root" "$manifest" \
         > "$dir/previous-work.md" 2>/dev/null || return 1
     IFS= read -r -d '' _raw < "$dir/previous-work.md" || true
     local _pw_judge=""
@@ -409,9 +412,11 @@ _stage_blocks_write_pw_rules() {
     [[ "$_pwr_kind" == none ]] && _pw_full="$_pw_fresh"
     [[ "$_pwr_kind" == judge ]] && _pw_full="$_pw_judge"
     _pw_fresh="$_pw_judge"
-    _stage_block_rules_pair_v _r_full _r_fresh "$stage" "$state_dir" "$manifest" 2>/dev/null || return 1
     printf '%s' "$_pw_full"  > "$dir/previous-work.md" 2>/dev/null || return 1
     printf '%s' "$_pw_fresh" > "$dir/previous-work-fresh.md" 2>/dev/null || return 1
+    # A redraw (keep-rules) keeps the rules: they say nothing of any record.
+    [[ "${8:-}" == keep-rules ]] && return 0
+    _stage_block_rules_pair_v _r_full _r_fresh "$stage" "$state_dir" "$manifest" 2>/dev/null || return 1
     printf '%s' "$_r_full"   > "$dir/rules.md" 2>/dev/null || return 1
     printf '%s' "$_r_fresh"  > "$dir/rules-fresh.md" 2>/dev/null || return 1
 }
@@ -450,15 +455,15 @@ A finding of yours: answer it fixed or wrong by its id, saying why, or close it 
 An answer to a finding of yours has no fix: line. While you still find it, leave it as it is."
 }
 
-# zb_record_seen_form_v <var> <kinds> — what a stage that sees records is
-# told, in one wording (#2737, ADR-077 amended): each record of the kinds it sees
+# zb_record_seen_form_v <var> <kinds> — what a stage that answers records is
+# told, in one wording (#2737, ADR-077 §6): each record of the kinds it answers
 # (space separated) gets its status by its id, or a finding of its own about
-# it. Empty when it sees none.
+# it. Empty when it answers none.
 zb_record_seen_form_v() {
     local -n _zrsf="$1"; local -a _k=(); read -r -a _k <<< "$2"
     _zrsf=""; (( ${#_k[@]} )) || return 0
     local _l="${_k[*]}"
-    _zrsf="The records of the kinds you see (${_l// /, }) each get your status, by its id:
+    _zrsf="The records of the kinds you answer (${_l// /, }) each get your status, by its id:
 <its id>: holds — <why it holds>
 One that does not hold is given no status: raise a finding of yours instead, in the form above."
 }

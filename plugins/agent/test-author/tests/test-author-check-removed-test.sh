@@ -47,7 +47,7 @@ TEST1='assert_eq "[DSTHNG-1] thing holds" "1" "$(thing --empty; echo $?)"'
 DESIGN=$'DSTHNG: proposed — the thing holds on an empty input\ntype: spec\ntag: code\nrequirements: RQTHNG-1\nparts: When: thing runs with --empty\nparts: Then: it exits 1\n\nDSFAST: proposed — the thing answers within a second\ntype: spec\ntag: code\nrequirements: RQFAST-1\nparts: When: thing runs\nparts: Then: it answers within a second'
 # One case's repository, design and test records: <case>.
 _fresh() {
-    R="$TEST_TEMP_DIR/$1/repo"; A="$TEST_TEMP_DIR/$1/art"; mkdir -p "$R/tests" "$A"
+    R="$TEST_TEMP_DIR/$1/repo"; A="$TEST_TEMP_DIR/$1/state/artifacts"; mkdir -p "$R/tests" "$A"
     git -C "$R" init -q -b main; git -C "$R" config user.email t@e.st; git -C "$R" config user.name t
     git -C "$R" commit -q --allow-empty -m base; git -C "$R" checkout -q -b work
     printf '%s\n' "$TEST1" > "$R/tests/acc-test.sh"
@@ -65,7 +65,9 @@ _route_call_claude() {
     if [[ -n "${REPLY2:-}" && "$_n" == 2 ]]; then _ROUTE_RESPONSE="$REPLY2"; else _ROUTE_RESPONSE="$REPLY"; fi
     return 0
 }
-_judge() { REPLY="$1"; : > "$P"; : > "$P.n"; _ta_check "$D" "$R" T2 "$A" > /dev/null 2>&1; }
+# The check, shown its records as dispatch draws them, in Records (ADR-067 §2).
+_judge() { REPLY="$1"; : > "$P"; : > "$P.n"; ( export ZBUILD_ARTIFACT_DIR="$A"; zb_test_stage_index "${A%/*}/ix.json" "$A" && export ZBUILD_STAGE_INPUTS="${A%/*}/ix.json"; zb_test_dispatch_blocks test-author "${A%/*}" design; _ta_check "$D" "$R" T2 "$A" > /dev/null 2>&1
+    printf '%s' "${_TA_CHECK_OPEN-}" > "$P.o" ); _TA_CHECK_OPEN="$(cat "$P.o")"; }
 _state() { jq -r --arg c "$1" '[.records[] | select(.kind == "finding" and .fields.check == $c) | .state] | join(" ")' "$A/test-author-output.json" 2>/dev/null; }
 UNTEST=$'TACHCK: open — DSFAST-1 cannot be proven by a test: no time is given to measure against — ACCEPTED IF: the SPEC names what a test sees\ncheck: untestable\nabout: DSFAST-1'
 
@@ -76,7 +78,7 @@ assert_eq "[TR1] the untestable finding is open" "open" "$(_state validator:unte
 ZBUILD_STAGE_TRY=2 zb_test_design "$A" "DSFAST-1: removed — no test can see it" > /dev/null
 _judge $'DSFAST-1: holds — removed: nothing is left to prove'
 _p="$(tr -s '[:space:]' ' ' < "$P")"
-assert_contains "[TR1] the SPEC is shown removed" "$_p" "DSFAST-1: removed from the plan"
+assert_eq "[TR1] the SPEC is shown removed, its record under Records, to answer" "1" "$(grep -c -e '- DSFAST-1 (removed[^)]*answer this' <<< "$_p" || true)"
 assert_contains "[TR1] ...with the rule" "$_p" "The finding stands only if removing the record left the problem in place"
 assert_eq "[TR1] not raised again: the finding closes" "closed|0" "$(_state validator:untestable)|$_TA_CHECK_OPEN"
 _fresh tr2
@@ -94,7 +96,7 @@ mv "$R/tests/acc-test.sh" "$TEST_TEMP_DIR/tr3/gone-test.sh"
 _TA_CONTRACT_DIR="" _TA_SPEC_KEY=""; _ta_records_set "$A" all > /dev/null 2>&1
 assert_eq "[TR3] the test record is removed" "removed" "$(jq -r --arg i "$TR" '.records[] | select(.id == $i) | .state' "$A/test-author-output.json")"
 _judge "$TR: holds — the test is gone"
-assert_contains "[TR3] the test is shown removed" "$(cat "$P")" "$TR: removed"
+assert_contains "[TR3] the test is shown removed" "$(cat "$P")" "- $TR (removed"
 assert_contains "[TR3] ...with the rule" "$(tr -s '[:space:]' ' ' < "$P")" "The finding stands only if removing the record left the problem in place"
 assert_eq "[TR3] not raised again: the finding closes" "closed|0" "$(_state validator:cleanup)|$_TA_CHECK_OPEN"
 

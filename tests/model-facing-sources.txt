@@ -71,7 +71,6 @@ plugins/agent/intake/plugin.sh
 plugins/agent/issue-acceptance/lib/records.sh
 plugins/agent/review-lens/lenses/tests.md
 plugins/agent/review-lens/lib/check.sh
-plugins/agent/review-lens/lib/context.sh
 plugins/agent/review-lens/lib/reader.sh
 plugins/agent/review-lens/lib/records.sh
 plugins/agent/review-lens/lib/result.sh
@@ -83,7 +82,6 @@ plugins/agent/test-author/lib/result.sh
 plugins/agent/test-author/lib/unasked.sh
 scripts/lib/records-seen.sh
 scripts/lib/record-render.sh
-scripts/lib/acceptance-judge.sh
 scripts/lib/record-file.sh
 scripts/lib/record-decl.sh
 plugins/tool/test/lib/acceptance-reason.sh

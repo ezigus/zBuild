@@ -29,8 +29,7 @@
 #   _ZBD_STEP_ID _ZBD_STEP_TEXT _ZBD_STEP_AREAS (comma separated)
 #   _ZBD_STEP_SERVES (space separated), in order; _ZBD_STEP_VER each step's
 #   version (its latest change's stamp, then each SPEC it serves', "+" joined:
-#   a change to any judges build's answer again, #2574 P2) and _ZBD_STEP_WAS
-#   its words before its latest change, when that changed them
+#   a change to any judges build's answer again, #2574 P2)
 #   _ZBD_SUPR         "<path><TAB><tag><TAB><why>" for each check it supersedes
 #   _ZBD_TITLE, _ZBD_DECISIONS
 #
@@ -54,7 +53,7 @@ declare -F zb_output_records_part_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%
 _ZBD_FILE="" _ZBD_CONTENT=""
 _zbd_clear() {
     _ZBD_SPECS=() _ZBD_REMOVED=() _ZBD_WIRING=() _ZBD_WIRED=0 _ZBD_SUPR=() _ZBD_TITLE="" _ZBD_DECISIONS=()
-    _ZBD_STEP_ID=() _ZBD_STEP_TEXT=() _ZBD_STEP_AREAS=() _ZBD_STEP_SERVES=() _ZBD_STEP_VER=() _ZBD_STEP_WAS=()
+    _ZBD_STEP_ID=() _ZBD_STEP_TEXT=() _ZBD_STEP_AREAS=() _ZBD_STEP_SERVES=() _ZBD_STEP_VER=()
     declare -gA _ZBD_TAG=() _ZBD_TEXT=() _ZBD_COVERS=() _ZBD_EVID=() _ZBD_PARTS=()
 }
 _zbd_clear
@@ -62,7 +61,7 @@ _zbd_clear
 # zb_design_load <file> — rc 1 when the file is no records file of design's
 # (nothing loaded, the arrays empty).
 zb_design_load() {
-    local f="${1:-}" c="" k a b d e g h
+    local f="${1:-}" c="" k a b d e g
     [[ -n "$f" && -f "$f" && -s "$f" ]] || { _zbd_clear; _ZBD_FILE=""; _ZBD_CONTENT=""; return 1; }
     IFS= read -r -d '' c < "$f" || true
     [[ "$f" == "$_ZBD_FILE" && "$c" == "$_ZBD_CONTENT" ]] && return 0
@@ -92,7 +91,7 @@ zb_design_load() {
         _zbd_lines="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ$_ZBD_JQ" "$f" 2>/dev/null)"
         [[ -n "$_zbd_cf" && -n "$_zbd_lines" ]] && { printf '%s\x1d%s\x1dZ' "$_zbd_r" "$_zbd_lines" > "$_zbd_cf"; } 2>/dev/null
     fi
-    while IFS=$'\x1f' read -r k a b d e g h; do
+    while IFS=$'\x1f' read -r k a b d e g; do
         case "$k" in
             S) _ZBD_SPECS+=("$a"); _ZBD_TAG[$a]="$b"; _ZBD_TEXT[$a]="$d"; _ZBD_COVERS[$a]="$e"
                _ZBD_PARTS[$a]="${g//$'\x1e'/$'\x1f'}" ;;
@@ -100,7 +99,7 @@ zb_design_load() {
             R) _ZBD_REMOVED+=("$a"$'\t'"$b") ;;
             W) _ZBD_WIRED=1; [[ -n "$a" ]] && IFS=$'\x1e' read -r -a _ZBD_WIRING <<< "$a" ;;
             P) _ZBD_STEP_ID+=("$a"); _ZBD_STEP_TEXT+=("$b"); _ZBD_STEP_AREAS+=("$d"); _ZBD_STEP_SERVES+=("$e")
-               _ZBD_STEP_VER+=("$g"); _ZBD_STEP_WAS+=("$h") ;;
+               _ZBD_STEP_VER+=("$g") ;;
             U) _ZBD_SUPR+=("$a"$'\t'"$b"$'\t'"$d") ;;
             T) _ZBD_TITLE="$a" ;;
             # Named by its id, as its record is (ADR-067 §2).
@@ -144,11 +143,7 @@ _ZBD_JQ='def one: gsub("[\u0000-\u001f\u007f]"; " ");
               # A served id is its id alone (#2579 SV6): a [tag] or words beside it set aside, each once.
               elif $f.type == "step" then ($f.serves | served($specs)) as $sv | ["P", .id, words, ($f.areas | list(", ")),
                   ($sv | join(" ")),
-                  ([rec_lastmove] + [$sv[] | $by[.] | select(. != null) | rec_lastmove] | join("+")),
-                  # Its words before its latest change, when that change gave new words.
-                  (. as $r | ((.history // []) | length - 1) as $i
-                    | (([$r.history[0:([$i, 0] | max)][]? | .text // empty] | last) // $r.text) as $before
-                    | if $i > 0 and $before != ($r | rec_words) then $before | one else "" end)]
+                  ([rec_lastmove] + [$sv[] | $by[.] | select(. != null) | rec_lastmove] | join("+"))]
               elif $f.type == "supersedes" then ["U", ($f.path // "" | one), ($f.tag // "" | one), words]
               elif $f.type == "title" then ["T", words]
               elif $f.type == "decision" then ["D", .id, words]

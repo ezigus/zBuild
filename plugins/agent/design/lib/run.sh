@@ -39,11 +39,11 @@ _design_stage_run_inner() {
     local tier; tier="$(resolve_tier design "$_DESIGN_DIR")" || return 1
     _DESIGN_TIER="$tier"
 
-    # #2306, #2678: intake's records and its result (the terms, the issue's ids).
-    local _req_f="" _ir_f="" _lims="" _terms="" _issue=""
+    # #2306, #2678: intake's records (the limits), and the issue's words, which
+    # a question quotes (read for the reply's check; Records shows the issue).
+    local _req_f="" _ir_f="" _lims="" _issue=""
     earlier_requirements_pair_v _req_f _ir_f "$artifact_dir" "${state_dir:-}" 2>/dev/null
     _lims="$(acceptance_limits_list "$_req_f")"
-    acceptance_terms_v _terms "$_ir_f"
     _issue="$(earlier_issue_text "$artifact_dir" "${state_dir:-}" 2>/dev/null || true)"
     # #2482 (ADR-069 §3): the code a done claim is checked on (ADR-067 §7).
     local _base_dir=""
@@ -55,20 +55,20 @@ _design_stage_run_inner() {
     # other stages raised for it.
     # shellcheck disable=SC2034  # view, reqv: read by _design_prompt_whole
     local msg="" view="" reqv=""
+    # Whether there are any: Records draws them (ADR-067 §2).
+    [[ -n "$_req_f" && -s "$_req_f" ]] && reqv="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_open) | .id] | join(" ")' "$_req_f" 2>/dev/null)"
     _ZB_ABOUT_WHY=""
-    if ! _design_view_v msg view "$rec" "$artifact_dir" "$_req_f"; then
+    # It answers every open requirement and limit, each run (every part covers
+    # them), and what its message owes: its own choice (ADR-067 §2).
+    if ! _design_view_v msg view "$rec" "$artifact_dir" "$_req_f" "" "$reqv${_lims:+ $_lims}"; then
         _design_write_outcome "$artifact_dir" broken "the records shown could not be read: ${_ZB_ABOUT_WHY:-$rec}"
         return 1
     fi
-    if [[ -n "$_req_f" && -s "$_req_f" ]]; then
-        local _rids; _rids="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_open) | .id] | join(" ")' "$_req_f" 2>/dev/null)"
-        # shellcheck disable=SC2034  # read by _design_prompt_whole
-        [[ -n "$_rids" ]] && reqv="$(zb_rec_render_prompt "$(zb_rec_message engine design "$_rids" "" "$_req_f" 2>/dev/null)" "$_req_f" 2>/dev/null)"
-    fi
     local prompt_input_file="$artifact_dir/design-prompt.txt" _composed _p
     _p="$(_design_prompt_whole)"
-    if ! _composed="$(stage_prompt_compose_parts "$_p")"; then
-        error "_design_stage_run_inner: the prompt could not be composed — the engine's blocks are missing"
+    local _owed=""; zb_msg_owed_v _owed "$msg"
+    if ! _composed="$(stage_prompt_compose_parts --answers "$reqv $_lims $_owed" "$_p")"; then
+        error "_design_stage_run_inner: the prompt could not be composed from the engine's blocks"
         _design_write_outcome "$artifact_dir" broken "prompt_not_composed"
         return 1
     fi
@@ -119,7 +119,7 @@ _design_stage_run_inner() {
     # what it would find. When it cannot judge, the script's findings still
     # stand, and the try says coverage was not checked.
     if [[ -n "$_req_f" || -n "$_lims" ]]; then
-        if ! _design_validate "$rec" "$_req_f" "$_issue" "$_lims" "$_terms" "$tier" && [[ ${#_DESIGN_VIOLATIONS[@]} -gt 0 ]]; then
+        if ! _design_validate "$rec" "$_req_f" "$_issue" "$_lims" "" "$tier" && [[ ${#_DESIGN_VIOLATIONS[@]} -gt 0 ]]; then
             _design_write_outcome "$artifact_dir" unusable "the plan fails ${#_DESIGN_VIOLATIONS[@]} of its checks; coverage was not checked ($_DESIGN_VAL_OUTCOME)${_cut}"
             stage_summary_write "$artifact_dir/design-summary.md" "design" "fail" \
                 "the plan fails ${#_DESIGN_VIOLATIONS[@]} check(s); coverage was not checked" "The findings are the plan's open records; the next try is shown them."

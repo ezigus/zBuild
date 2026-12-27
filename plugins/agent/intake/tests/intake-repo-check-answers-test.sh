@@ -56,9 +56,9 @@ assert_contains "[RA1] the writing call's answer by its id is taken" "$(_answers
 export ZBUILD_STAGE_TRY=2
 : > "$_LOG"; _IC_ANSWER="$DONE_S"$'\n\n'"$H_E"; _run
 _p="$(_flat "$(_nth 1)")"
-assert_contains "[RA3] the next repository check is shown its finding" "$_p" "RQDONE-1: open"
+assert_contains "[RA3] the next repository check is shown its finding" "$_p" "- RQDONE-1 (answer this"
 assert_contains "[RA3] ...with the writing call's answer" "$_p" "the issue asks for the skip reason in the event too"
-assert_contains "[RA3] ...and judges its requirement again" "$(_flat "$(_nth 1 | sed -n '/^ISSUE REQUIREMENTS:/,$p')")" "RQSKIP-1"
+assert_contains "[RA3] ...and judges its requirement again" "$(_flat "$(_nth 1 | sed -n '/^ISSUE REQUIREMENTS/,$p')")" "RQSKIP-1"
 assert_eq "[RA3] the same finding raised again: it stays open, one record" "open|1" \
     "$(_fstate RQDONE-1)|$(jq '[.records[] | select(.kind == "finding" and .fields.type == "already-true")] | length' "$_R")"
 _intake_reply 'RQDONE-1: wrong — the event must carry the reason, and the check only logs it'
@@ -74,12 +74,12 @@ _body='Shape-floor events carry the reason.
 Every shape_floor event has a reason.'
 _set_gh_mock "Shape-floor events" "$_body" 0
 _IR=$'RQEVNT: open — Every shape_floor event has a reason.\nsource: HYTEXT-1:3'
-_S="$TEST_TEMP_DIR/ra5"; mkdir -p "$_S/docs/adr"
-cp "$TEST_TEMP_DIR/ra/docs/adr/ADR-069.md" "$_S/docs/adr/"
-export ZBUILD_ISSUE="$_ZB_ID" ZBUILD_ARTIFACT_DIR="$ARTIFACT_DIR" ZBUILD_REPO_ROOT="$_S"; unset ZBUILD_GOAL
+_S="$TEST_TEMP_DIR/ra5"; mkdir -p "$_S/repo/docs/adr"
+cp "$TEST_TEMP_DIR/ra/repo/docs/adr/ADR-069.md" "$_S/repo/docs/adr/"
+export ZBUILD_ISSUE="$_ZB_ID" ZBUILD_ARTIFACT_DIR="$ARTIFACT_DIR" ZBUILD_REPO_ROOT="$_S/repo"; unset ZBUILD_GOAL
 _intake() {   # _intake <repo answer> — a new run's intake, on the records the last left
     _RN=$((${_RN:-0} + 1)); local -x ZBUILD_RUN_ID="ra5-$_RN"   # a new run: the repository check judges again
-    : > "$_WCALLS"; _IC_ANSWER="$1"; _test_hydrate_run; intake_run intake "$STATE_FILE" >/dev/null 2>&1
+    : > "$_WCALLS"; _IC_ANSWER="$1"; _test_hydrate_run; zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 }
 _intake "$H_E"; _intake "$H_E"
 assert_eq "[RA5] setup: an unchanged issue, nothing open: the list kept, no writing call" "pass|0" \

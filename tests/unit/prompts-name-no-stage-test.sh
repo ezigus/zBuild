@@ -59,15 +59,15 @@ assert_eq "[PN1] the rule for what is unclear names no stage" "" "$(_named "$_U"
 # ── PN2 ──────────────────────────────────────────────────────────────────────
 _BR="$( ( source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1; set +u; _BUILD_STEP_DESC=("DSONE-1: a step"); _v=""; _build_records_instructions_v _v; printf '%s' "$_v" ) 2>/dev/null)"
 _TR="$( ( source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1; set +u; _v=""; _ta_records_instructions_v _v; printf '%s' "$_v" ) 2>/dev/null)"
-_DJ="$( ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1; _dval_prompt_judge "the issue" "RQONE-1: open — a requirement" "DSONE-1: proposed — a part" "- a limit" "a term — what it means" "/base" ) 2>/dev/null)"
+_DJ="$( ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1; _dval_prompt_judge "RQONE-1" "DSONE-1" "RQLIM-1" "/base" ) 2>/dev/null)"
 _DO="$( ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1; _dval_prompt_own ) 2>/dev/null)"
 # Every message design's checks send back, one per code its source lists.
 _DM="$( ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
     while IFS= read -r c; do _dck_plain "$c DSONE-1 RQONE-1 (x)" 2>/dev/null; printf '\n'; _dck_plain "$c (x)" 2>/dev/null; printf '\n'; done \
         < <(grep -ohE '^ +[A-Z][A-Z_]+\*\)' "$REPO_ROOT/plugins/agent/design/lib/checks-lib.sh" "$REPO_ROOT/plugins/agent/design/lib/checks-trace.sh" | tr -d ' *)') ) 2>/dev/null)"
-_RL="$( ( source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" >/dev/null 2>&1; _rl_build_lens_prompt correctness "the change" "" "" "" ) 2>/dev/null)"
+_RL="$( ( source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" >/dev/null 2>&1; _rl_build_lens_prompt correctness "the change" "" "" ) 2>/dev/null)"
 assert_eq "[PN2] (fixture) each was composed" "yes|yes|yes|yes|yes" \
-    "$([[ -n "$_BR" ]] && echo yes || echo no)|$([[ -n "$_TR" ]] && echo yes || echo no)|$([[ "$_DJ" == *"RQONE-1"* ]] && echo yes || echo no)|$([[ "$_DM" == *"DSONE-1"* ]] && echo yes || echo no)|$([[ -n "$_RL" ]] && echo yes || echo no)"
+    "$([[ -n "$_BR" ]] && echo yes || echo no)|$([[ -n "$_TR" ]] && echo yes || echo no)|$([[ "$_DJ" == *"REQUIREMENTS"*"LIMITS"* ]] && echo yes || echo no)|$([[ "$_DM" == *"DSONE-1"* ]] && echo yes || echo no)|$([[ -n "$_RL" ]] && echo yes || echo no)"
 assert_eq "[PN2] build's record-form instructions name no stage" "" "$(_named "$_BR")"
 assert_eq "[PN2] test-author's record-form instructions name no stage" "" "$(_named "$_TR")"
 assert_eq "[PN2] design's check's judging prompt names no stage" "" "$(_named "$_DJ")"
@@ -84,7 +84,7 @@ $_v" "- a decision" "tests/one-test.sh" $'DSONE-1\ta behaviour\nDSTWO-1\ta doc\t
     cat "$TEST_TEMP_DIR/bw.txt"; _build_steps_judge_own ) 2>/dev/null)"
 _TW="$( ( source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1; set +u; _ta_check_own ) 2>/dev/null)"
 assert_eq "[#2868/TB2] (fixture) each was composed, every part shown" "yes|yes" \
-    "$([[ "$_BW" == *"- a decision"*"tests/one-test.sh"*"a doc change"*"DSTRI-1"*"Your job: for each step"* ]] && echo yes || echo no)|$([[ "$_TW" == *"TACHCK"* ]] && echo yes || echo no)"
+    "$([[ "$_BW" == *"THE PLAN'S DECISIONS"*"ACCEPTANCE TESTS"*"A SPEC tagged doc"*"Your job: for each answer to a step"* ]] && echo yes || echo no)|$([[ "$_TW" == *"TACHCK"* ]] && echo yes || echo no)"
 assert_eq "[#2868/TB2] build's whole prompt and its check's own part name no stage" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_BW")"
 assert_eq "[#2868/TB2] test-author's check's own part names no stage" "" "$(zb_test_other_stage_words "$REPO_ROOT" "$_TW")"
 # Every text in a stage's code a model can be shown: every string in it (as
@@ -117,7 +117,7 @@ _dw() { ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
 printf 'x\n' > "$TEST_TEMP_DIR/dw-rec.json"
 _DW1="$(_dw "$TEST_TEMP_DIR/no-records.json")"; _DW2="$(_dw "$TEST_TEMP_DIR/dw-rec.json")"
 assert_eq "[#2866/DN1] (fixture) both tries composed, every part shown" "yes|yes" \
-    "$([[ "$_DW1" == *"There is no plan yet"*"a term — what it means"*"- a limit"*"What you must not do"* ]] && echo yes || echo no)|$([[ "$_DW2" == *"Your plan so far"*"/base"* ]] && echo yes || echo no)"
+    "$([[ "$_DW1" == *"There is no plan yet"*"Terms from the issue"*"Limits from the issue"*"What you must not do"* ]] && echo yes || echo no)|$([[ "$_DW2" == *"Your plan so far"*"/base"* ]] && echo yes || echo no)"
 assert_eq "[#2866/DN1] design's writing prompt names no stage, first try or later" "|" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "$_DW1")|$(zb_test_other_stage_words "$REPO_ROOT" "$_DW2")"
 # A claim about when other work happens: a time word and the work, or the work and a time word.
@@ -163,15 +163,15 @@ for _f in "$REPO_ROOT"/plugins/agent/*/plugin.sh "$REPO_ROOT"/plugins/agent/*/li
 done
 assert_eq "[#2873/ML1] every agent stage's file is on the list of files whose text reaches a model" "" "$_unlisted"
 _missing=""
-for _f in scripts/lib/{stage-prompt,records-seen,stage-previous-work,record-render,record-reply,stage-record-answers,acceptance-judge,record-file,record-decl}.sh \
+for _f in scripts/lib/{stage-prompt,records-seen,stage-previous-work,record-render,record-reply,stage-record-answers,record-file,record-decl}.sh \
     plugins/tool/test/lib/{acceptance-reason,own-checks}.sh plugins/tool/pr-delivery/{plugin.sh,lib/open.sh,lib/merge.sh} \
     plugins/tool/hydrate/{plugin.sh,lib/issue.sh} plugins/tool/teardown/plugin.sh; do
     [[ " ${_LISTED[*]} " == *" $_f "* ]] || _missing+="$_f "
 done
 assert_eq "[#2873/ML1] ...and so is every engine and tool file whose text a model reads" "" "$_missing"
 _ALL="$(_lits "${_LISTED[@]/#/$REPO_ROOT/}")"
-assert_eq "[#2870/NS2] (fixture) every stage's texts and the shared ones were read: a multi-line string, a Previous work format, each stage's reasons" "yes" \
-    "$([[ "$_ALL" == *"the records file"* && "$_ALL" == *"What this lens looks for:"* && "$_ALL" == *"These rules are the same"* && "$_ALL" == *"own words. If it does not do what the issue asks"* && "$_ALL" == *"Why your last try could not be used"* && "$_ALL" == *"No goal was taken in"* && "$_ALL" == *"the records shown could not be read"* && "$_ALL" == *"ran out of time before it finished"* ]] && echo yes || echo no)"
+assert_eq "[#2870/NS2] (fixture) every stage's texts and the shared ones were read: a multi-line string, a Records format, each stage's reasons" "yes" \
+    "$([[ "$_ALL" == *"the records file"* && "$_ALL" == *"What this lens looks for:"* && "$_ALL" == *"These rules are the same"* && "$_ALL" == *"its text under Records. If it does not do what the issue asks"* && "$_ALL" == *"Why your last try could not be used"* && "$_ALL" == *"No goal was taken in"* && "$_ALL" == *"the records shown could not be read"* && "$_ALL" == *"ran out of time before it finished"* ]] && echo yes || echo no)"
 assert_eq "[#2870/NS2] no text in any stage's code, or the engine's shared text, names a stage but as this stage" "" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "$_ALL")"
 assert_eq "[#2870/NS3] none of them makes a claim about when other work happens" "" "$(_order_claims "$_ALL")"

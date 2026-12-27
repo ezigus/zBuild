@@ -45,7 +45,7 @@ unset ZBUILD_GOAL 2>/dev/null || true
 export ZBUILD_ISSUE="$_ZB_ID"
 IR="$ARTIFACT_DIR/intake-output.json"
 _hydrate() { ( cd "$REPO" && ZBUILD_CURRENT_STAGE=hydrate hydrate_run hydrate "$STATE_FILE" ) > /dev/null 2>&1; }
-_intake() { : > "$MOCK_GH_LOG"; intake_run intake "$STATE_FILE" > "$TEST_TEMP_DIR/in.out" 2>&1; IN_RC=$?; }
+_intake() { : > "$MOCK_GH_LOG"; zb_test_intake_run "$STATE_FILE" > "$TEST_TEMP_DIR/in.out" 2>&1; IN_RC=$?; }
 _reqs() { jq -r '[.records[] | select(.kind == "requirement") | "\(.id) \(.state) \(.fields.source | join(","))"] | join("; ")' "$IR" 2>/dev/null; }
 _holds() { jq -r '[.answers[] | select(.kind == "issue-text" and .state == "holds") | .id] | unique | join(" ")' "$IR" 2>/dev/null; }
 

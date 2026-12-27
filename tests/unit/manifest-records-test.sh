@@ -30,9 +30,12 @@
 #             description or a word missing, a word the kind lacks, a type of a
 #             kind it does not create, a type with no description, raise_when
 #             or fields, and a field its kind lacks
-# M6 [change] `states_itself: [kind]` names a kind it sees whose status its
-#             own code states, so its calls are not asked for it (#2800); one
-#             it does not see is named
+# M6 [change] `states_itself: [kind]` names a kind it answers whose status
+#             its own code states, so its calls are not asked for it (#2800);
+#             one it does not answer is named
+# M7 [change] `answers: [...]` (the kinds it gives a status on) and `sees:
+#             [...]` (the kinds it only reads) each name a kind once: a kind on
+#             both lists is named
 # M5 [change] (ADR-054 §1) the lint checks a stage file's records: the same
 #             way, its reader a file of the plugin the stage runs
 set -uo pipefail
@@ -121,15 +124,23 @@ rm -f "$_fx/config/stages/t.yaml" "$_fx/config/stages/t.yaml.bak"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" 'outputs:' "$_out" '    path: ${artifact_dir}/s-output.json   # its records' "$_typ"
 assert_eq "[M2] an unquoted path with a comment after it passes" "0|" "$_rc|$_o"
 _lintm 'id: s' 'records:' '  makes: [finding]'
-assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$_o" "records: makes is not creates, sees, states_itself, stops_run, kinds, types or reader")"
+assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$_o" "records: makes is not creates, answers, sees, states_itself, stops_run, kinds, types or reader")"
 _lintm 'id: s' 'records:' '  sees:' '    - finding'
 assert_eq "[M2] a list not written [a, b] fails, named" "1|yes" "$_rc|$(_has "$_o" "records: sees is written [kind, kind]")"
 
 # ── M6 ───────────────────────────────────────────────────────────────────────
-_lintm 'id: s' 'records:' '  sees: [test]' '  states_itself: [test]' 'outputs:' '  - id: s_result'
-assert_eq "[M6] states_itself, of a kind it sees, passes (#2800)" "0|" "$_rc|$_o"
-_lintm 'id: s' 'records:' '  sees: [test]' '  states_itself: [requirement]' 'outputs:' '  - id: s_result'
-assert_eq "[M6] states_itself of a kind it does not see fails, named" "1|yes" "$_rc|$(_has "$_o" "records: states_itself requirement is not a kind it sees")"
+_lintm 'id: s' 'records:' '  answers: [test]' '  states_itself: [test]' 'outputs:' '  - id: s_result'
+assert_eq "[M6] states_itself, of a kind it answers, passes (#2800)" "0|" "$_rc|$_o"
+_lintm 'id: s' 'records:' '  answers: [change]' '  sees: [test]' '  states_itself: [test]' 'outputs:' '  - id: s_result'
+assert_eq "[M6] states_itself of a kind it only sees fails, named" "1|yes" "$_rc|$(_has "$_o" "records: states_itself test is not a kind it answers")"
+
+# ── M7 ───────────────────────────────────────────────────────────────────────
+_lintm 'id: s' 'records:' '  answers: [test]' '  sees: [requirement]' 'outputs:' '  - id: s_result'
+assert_eq "[M7] a kind it answers and another it only sees pass" "0|" "$_rc|$_o"
+_lintm 'id: s' 'records:' '  answers: [test, change]' '  sees: [requirement, test]' 'outputs:' '  - id: s_result'
+assert_eq "[M7] a kind on both lists fails, named" "1|yes" "$_rc|$(_has "$_o" "records: test is on answers and on sees: a kind it answers it sees")"
+_lintm 'id: s' 'records:' '  answers: [nokind]' 'outputs:' '  - id: s_result'
+assert_eq "[M7] a kind it answers is one of config/records" "1|yes" "$_rc|$(_has "$_o" "records: nokind is not a kind")"
 
 # ── M5 ───────────────────────────────────────────────────────────────────────
 mkdir -p "$_fx/config/stages" "$_fx/plugins/tool/s/lib"; : > "$_fx/plugins/tool/s/lib/r.sh"

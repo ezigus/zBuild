@@ -228,21 +228,23 @@ MOCK_LOOP_REASON="done_sentinel"
 MOCK_LOOP_RC=0
 
 : > "$_CAPTURED_PROMPT_FILE"
-export ZBUILD_STAGE_INPUTS="$STAGE_INPUTS_S16"
 set +e
-_build_stage_run_inner \
-    "$SCOPE_MANIFEST" \
-    "$PLAN_JSON_S16" \
-    "$ARTIFACT_DIR_S16/diff.patch" \
-    "$ARTIFACT_DIR_S16/build-output.json" \
-    "$ARTIFACT_DIR_S16" >/dev/null 2>&1
+(   # the engine's blocks as its dispatch writes them: the plan's records are drawn under Records
+    export ZBUILD_STAGE_INPUTS="$STAGE_INPUTS_S16"
+    zb_test_dispatch_blocks build "$ZBUILD_STATE_DIR" design
+    _build_stage_run_inner \
+        "$SCOPE_MANIFEST" \
+        "$PLAN_JSON_S16" \
+        "$ARTIFACT_DIR_S16/diff.patch" \
+        "$ARTIFACT_DIR_S16/build-output.json" \
+        "$ARTIFACT_DIR_S16" >/dev/null 2>&1
+)
 set -e
-unset ZBUILD_STAGE_INPUTS
 
 _s16_prompt="$(cat "$_CAPTURED_PROMPT_FILE")"
-assert_contains \
-    "[SPEC-30] design's records from ZBUILD_STAGE_INPUTS appear in build prompt" \
-    "$_s16_prompt" "SPEC-16-UNIQUE-DESIGN-ACCEPTANCE-TEXT-MARKER"
+_m16="SPEC-16-UNIQUE-DESIGN-ACCEPTANCE-TEXT-MARKER"
+assert_eq "[SPEC-30] design's records from ZBUILD_STAGE_INPUTS appear in build prompt: once, under Records" "1|1" \
+    "$(grep -cF "$_m16" <<< "$_s16_prompt")|$(awk '/^## Records$/{on=1;next} /^## /{on=0} on' <<< "$_s16_prompt" | grep -cF "$_m16")"
 
 MOCK_LOOP_EDIT_FILE=""
 MOCK_LOOP_EDIT_CONTENT=""

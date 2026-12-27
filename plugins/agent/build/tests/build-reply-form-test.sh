@@ -4,8 +4,8 @@
 # ADR-067 §5; decided with the user 2026-12-06: every rebuilt stage in the new
 # shape).
 #
-# BR1 [change] design's steps are design's step records: build's prompt lists
-#              each by its id, with its areas
+# BR1 [change] design's steps are design's step records, drawn under Records:
+#              build's own list names only a changed one
 # BR2 [change] build's reply file in the record form makes a change record of
 #              build's for a step (step:, quote:), and answers a finding another
 #              stage raised for it (fixed, with its quote; not-mine with fix:,
@@ -89,9 +89,7 @@ _take() {   # <reply> [re-ask reply] — the call already ran and wrote <reply>;
 _build_steps_load "$D"
 _l=""; _build_steps_list_v _l
 _has() { if [[ "$2" == *"$3"* ]]; then assert_pass "$1"; else assert_fail "$1" "missing: $3"; fi; }
-_has "[BR1] each design step by its id, with its areas" "$_l" $'DSSTEP-1: read --flag in the argument loop\n   areas: scripts/zbuild\n'
-_has "[BR1] ...and the SPECs it serves, by id: their words are under the requirements" "$_l" $'\n   serves: DSFLAG-1\n'
-[[ "$_l" == *"the flag is read"* ]] && assert_fail "[BR1] ...not repeated under the step" "$_l" || assert_pass "[BR1] ...not repeated under the step"
+assert_eq "[BR1] no step is listed: its words, areas and SPECs are drawn under Records; only a changed one is named" "" "$_l"
 
 # ── BR2 / BR3 ────────────────────────────────────────────────────────────────
 _r="$(_take 'ANSWER TAFAIL-1: done — fixed it' $'BUSTEP: done — read the flag\nstep: DSSTEP-1\nquote: scripts/zbuild | flag="$1"\n\nTAFAIL-1: fixed — the flag is kept now\nquote: scripts/zbuild | flag="$1"')"
@@ -117,11 +115,14 @@ _take $'BUSTEP-1: done — read the flag, kept in flag\nquote: scripts/zbuild | 
 : > "$TEST_TEMP_DIR/judged"
 _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/judge-prompt"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
 _JUDGE='BUSTEP-1: holds — it holds'
-_build_steps_check "$R" "$A" T2
-assert_contains "[BR4] the check call is shown build's change record it judges" "$(cat "$TEST_TEMP_DIR/judge-prompt")" 'BUSTEP-1: done — read the flag, kept in flag'
-assert_contains "[BR4] ...with its quote" "$(cat "$TEST_TEMP_DIR/judge-prompt")" 'quote: scripts/zbuild | flag="$1"'
+# Shown its records as dispatch draws them, in Records (ADR-067 §2).
+# In a subshell, so the template it loads stays out of the calls after it.
+( zb_test_dispatch_blocks build "${A%/*}" design; _build_steps_check "$R" "$A" T2
+  printf '%s|%s' "${#_BUILD_STEP_FINDINGS[@]}" "$_BUILD_STEP_VAL" > "$TEST_TEMP_DIR/br4" )
+assert_contains "[BR4] the check call is shown build's change record it judges, in full" "$(cat "$TEST_TEMP_DIR/judge-prompt")" '- BUSTEP-1 (done; answer this): read the flag, kept in flag'
+assert_contains "[BR4] ...with its quote" "$(cat "$TEST_TEMP_DIR/judge-prompt")" 'kept in flag — scripts/zbuild | flag="$1"'
 assert_eq "[BR4] a done step whose quote is a line this branch added: judged once, noted holds; no finding" "1|0|0" \
-    "$(grep -c x "$TEST_TEMP_DIR/judged")|${#_BUILD_STEP_FINDINGS[@]}|$_BUILD_STEP_VAL"
+    "$(grep -c x "$TEST_TEMP_DIR/judged")|$(cat "$TEST_TEMP_DIR/br4")"
 _build_steps_check "$R" "$A" T2
 assert_eq "[BR4] ...not judged again until it changes" "1" "$(grep -c x "$TEST_TEMP_DIR/judged")"
 _take $'BUSTEP-1: done — read it again\nquote: scripts/zbuild | main() { :; }' > /dev/null
@@ -152,15 +153,14 @@ assert_eq "[BR7] ...it is in build's records, its carried-on line joined" "fixed
 
 # ── BR6 ──────────────────────────────────────────────────────────────────────
 ( cd "$R" && git add -A && git commit -qm change ) >/dev/null 2>&1
-# The check call states holds on each change record it is shown.
+# The check call states holds on each change record it names.
 _route_call_claude() {
-    local i; printf 'x\n' >> "$TEST_TEMP_DIR/judged"; _ROUTE_RESPONSE=""
-    for i in $(grep -oE 'BUSTP[0-9]-1: done' <<< "$2" | cut -d: -f1 | sort -u); do _ROUTE_RESPONSE+="$i: holds — it holds"$'\n\n'; done
+    printf 'x\n' >> "$TEST_TEMP_DIR/judged"; _ROUTE_RESPONSE="$(zb_test_marked_holds "$2" change)"
     return 0
 }
 _br6() {   # <label> <area>… — design with one step per area; build says each not needed
     local a i=0 _L=ABCDEFGH r=$'DSFLAG: proposed — the flag is read\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --flag 7\nparts: Then: 7 is kept'
-    local d; d="$(mktemp -d "$TEST_TEMP_DIR/br6.XXXXXX")"; B6="$d"; shift
+    local d; d="$(mktemp -d "$TEST_TEMP_DIR/br6.XXXXXX")/state/artifacts"; mkdir -p "$d"; B6="$d"; shift
     for a in "$@"; do i=$((i + 1)); r+=$'\n\n'"DSSTP${_L:i-1:1}: proposed — step $i"$'\n'"type: step"$'\n'"areas: $a"$'\n'"serves: DSFLAG-1"; done
     _build_steps_load "$(zb_test_design "$d" "$r")"
     local reply="" n
@@ -168,7 +168,7 @@ _br6() {   # <label> <area>… — design with one step per area; build says eac
     printf '%s' "$reply" > "$RF"; printf 'p\n' > "$PF"
     _BUILD_REPLY_FILE="$RF" _build_take "$R" "$d" "$PF" T2 > /dev/null || echo "BR6 take: $_BUILD_TAKE_FAIL $_BUILD_TAKE_WHY" >&2
 }
-_judged() { : > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2; grep -c x "$TEST_TEMP_DIR/judged"; }
+_judged() { : > "$TEST_TEMP_DIR/judged"; ( ZBUILD_ARTIFACT_DIR="$B6" zb_test_dispatch build "${B6%/*}" design; _build_steps_check "$R" "$B6" T2 ); grep -c x "$TEST_TEMP_DIR/judged"; }
 for _a in "scripts/zbuild" "'scripts/zbuild'" '"scripts/zbuild"' "scripts/./zbuild" "scripts//zbuild" ".//scripts/zbuild"; do
     _br6 k "$_a"
     _j1="$(_judged)"; _j2="$(_judged)"
@@ -184,7 +184,7 @@ for _x in "':^scripts/zbuild'" "../x" "/etc/passwd" "''"; do
     _br6 x "scripts/zbuild" "$_x"
     _judged > /dev/null
     printf 'other="$3"\n' >> "$R/scripts/other.sh"; ( cd "$R" && git add -A && git commit -qm other ) >/dev/null 2>&1
-    _got6="$(: > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2; jq -r '. as $d | [.records[] | select(.kind == "change") | . as $r | select(([$d.answers[] | select(.id == $r.id and .by == "build" and .state == "holds")] | length) == 2) | .fields.step] | join(" ")' "$B6/build-output.json")"
+    _got6="$(_judged > /dev/null; jq -r '. as $d | [.records[] | select(.kind == "change") | . as $r | select(([$d.answers[] | select(.id == $r.id and .by == "build" and .state == "holds")] | length) == 2) | .fields.step] | join(" ")' "$B6/build-output.json")"
     assert_eq "[BR6] a step whose area $_x names no path watches the whole repository; the file step is not asked again" "${_BSL[2]}" "$_got6"
 done
 
@@ -192,12 +192,14 @@ done
 _br6 p "scripts/zbuild" "scripts/other.sh"
 _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
 _JUDGE=$'BUSTP1-1: holds — it holds\n\nBUCHCK: open — it does not read the flag\nabout: BUSTP2-1\nfix: change'
-: > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2
+# Its inputs and blocks, in a subshell: the calls after it keep their own.
+_check8() { : > "$TEST_TEMP_DIR/judged"; ( ZBUILD_ARTIFACT_DIR="$B6" zb_test_dispatch build "${B6%/*}" design; _build_steps_check "$R" "$B6" T2; printf '%s' "$_BUILD_STEP_DISP" > "$TEST_TEMP_DIR/disp" ); _BUILD_STEP_DISP="$(cat "$TEST_TEMP_DIR/disp")"; }
+_check8
 assert_eq "[BR8] one bad finding (no ACCEPTED IF): the check ends unusable" "unusable" "$_BUILD_STEP_DISP"
 _JUDGE='BUSTP2-1: holds — it holds'
-: > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2
-assert_eq "[BR8] the next check asks only for what is missing; the good verdict was kept" "|1|no" \
-    "$_BUILD_STEP_DISP|$(grep -c x "$TEST_TEMP_DIR/judged")|$(grep -q 'BUSTP1-1: done' "$TEST_TEMP_DIR/jp" && echo yes || echo no)"
+_check8
+assert_eq "[BR8] the next check asks only for what is missing; the good verdict was kept" "|1|yes" \
+    "$_BUILD_STEP_DISP|$(grep -c x "$TEST_TEMP_DIR/judged")|$([[ "$(zb_test_marked "$(cat "$TEST_TEMP_DIR/jp")")" == "BUSTP2-1" ]] && echo yes || echo no)"
 
 # ── BR9 ──────────────────────────────────────────────────────────────────────
 : > "$RF"; printf 'the prompt\n' > "$PF"

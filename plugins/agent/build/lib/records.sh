@@ -23,7 +23,7 @@ declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../
 # user 2026-12-10: never none): one naming a file ("<file>:" or "at <file>")
 # held by a change record, those change records; one naming a test file that a
 # test record holds ("<file> still fails"), that test record; any other, the
-# design steps of this try (_BUILD_STEP_IDS). One jq over its own records and
+# first design step of this try (_BUILD_STEP_IDS): one finding, one record. One jq over its own records and
 # the records files the input index names (F29);
 # a records file it cannot read is rc 1, named in _BUILD_REC_FAIL.
 _build_findings_about_v() {
@@ -44,7 +44,7 @@ _build_findings_about_v() {
            | if $a != "" then "\($a)\u001f\($t)"
              else ([$all[] | select(ch) | select(any(ch_files[]; . as $x | $t | contains(" at \($x)") or contains(" \($x):") or startswith("\($x)"))) | .id]) as $ch
              | ([$all[] | select(ts) | select(ts_file as $x | $x != "" and ($t | contains("\($x) still fails"))) | .id]) as $ts
-             | (if ($ts | length) > 0 then $ts elif ($ch | length) > 0 then $ch else $st end) as $ab
+             | (if ($ts | length) > 0 then $ts elif ($ch | length) > 0 then $ch else $st[0:1] end) as $ab
              | "\($ab | join(" "))\u001f\($t)" end] | join("\n")' ${rf[@]+"${rf[@]}"} 2>/dev/null)" || {
         # A file it cannot read is named, never read as "about nothing".
         _BUILD_REC_FAIL="what a finding is about could not be read"

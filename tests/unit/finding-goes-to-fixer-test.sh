@@ -17,7 +17,7 @@
 # F3 [change] test-author and build are shown each lens finding once: the
 #             lens's summary, verdict file and replies reach no stage
 # (#2679: a lens's findings are records, routed by the kinds that must change;
-#  audit B: a stage is shown them in Previous work, by their ids, as its
+#  audit B: a stage is shown them in Records, by their ids, as its
 #  take reads them — one router)
 # F4 [change] (#2569, reverses #2491) test-author's check finding is a test's
 #             to fix: design is not shown it; one test-author cannot fix is
@@ -99,7 +99,7 @@ assert_not_contains() {
 assert_no_summary() {
     if grep -qE -- "^## $3 — " <<< "$2" 2>/dev/null; then assert_fail "$1" "a summary heading for $3 is shown"; else assert_pass "$1"; fi
 }
-_pw() {   # <stage> — its Previous work, from the index the engine writes for it
+_pw() {   # <stage> — its Records, from the index the engine writes for it
     local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
     _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" ""
 }

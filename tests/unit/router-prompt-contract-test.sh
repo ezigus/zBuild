@@ -94,7 +94,7 @@ own
 ## What you judge against
 
 judge
-## Previous work
+## Records
 
 prev
 ## What you must not do

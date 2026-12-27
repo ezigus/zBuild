@@ -84,6 +84,9 @@ PLUGIN_DIR="$REPO_ROOT/plugins/agent/review-lens"
 # shellcheck source=../plugin.sh
 source "$PLUGIN_DIR/plugin.sh"
 set +e
+# The run's template first: the dispatch's blocks are drawn from it, and this test sets its own fail_on.
+declare -F load_template >/dev/null 2>&1 || source "$REPO_ROOT/core/pipeline/template.sh"
+load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1
 export ZBUILD_CURRENT_STAGE=lens-correctness _TPL_STAGE_FAIL_ON_lens_correctness="medium high critical"
 
 # The model is faked at the router's own wrapper: call 1 is the lens, call 2
@@ -103,6 +106,7 @@ _lens() {   # _lens <lens> [try] — one lens round
     [[ -s "$A/intake-output.json" ]] || zb_test_requirements "$A" '{"requirements":[{"id":"RQCLEN-1","text":"Clean the folder."}]}' > /dev/null
     printf '%s\n' 'diff --git a/core/x.sh b/core/x.sh' '+rm -rf "$dir/$name"' > "$A/diff.patch"
     [[ -n "${_OWN_INDEX:-}" ]] || zb_test_index_dir "$A"   # the folder as the dispatch hands it on, unless the case hands its own
+    ZBUILD_ARTIFACT_DIR="$A" zb_test_dispatch_blocks "lens-$1" "$S" intake build   # its dispatch's blocks (ADR-067 §2)
     ZBUILD_CURRENT_STAGE="lens-$1" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_STAGE_TRY="${2:-1}" review_lens_run "lens-$1" "$S/pipeline-state.json" >/dev/null 2>&1
 }
 _dbg() { cat "$A/lens-$1-output.json"; ls "$A"; }
@@ -198,7 +202,7 @@ assert_eq "[#2858/NK5] ...its finding held, never made a note" "finding|change i
 
 print_test_section "LR6: a question"
 rm -rf "$A"; mkdir -p "$A"; zb_test_issue_output "$A" "Clean the folder when the run ends." >/dev/null
-_A1=$'LCWORD: open — the artifact folder or the repository; ASSUMED: the artifact folder — ACCEPTED IF: the issue says which folder\ntype: question\nquote: Clean the folder'; _A2=""; _lens correctness
+_A1=$'LCWORD: open — the artifact folder or the repository; ASSUMED: the artifact folder — ACCEPTED IF: the issue says which folder\ntype: question\nquote: Clean the folder\n\nBUWORK-1: holds — the change does what it says'; _A2=""; _lens correctness
 assert_eq "[LR6] a question record, failing nothing" "question|pass" "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.type')|$(_res correctness .outcome)"
 
 print_test_section "LR7: the check is the validator"
@@ -309,7 +313,7 @@ _chg="$(jq -r '[.records[] | select(.kind == "change") | .id] | join(" ")' "$A/b
 assert_eq "[LR13] quoting a changed file: that file's first change record" "${_chg%% *}" \
     "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.about')"
 rm -rf "$A"; mkdir -p "$A"; zb_test_issue_output "$A" "Clean the folder when the run ends." >/dev/null
-_A1="${F_HIGH/quote: core\/x.sh | rm -rf \"\$dir\/\$name\"/quote: core/y.sh | rm -rf \"\$dir\/\$name\"}"; _lens correctness
+_A1="${F_HIGH/quote: core\/x.sh | rm -rf \"\$dir\/\$name\"/quote: core/y.sh | rm -rf \"\$dir\/\$name\"}"$'\n\nBUWORK-1: holds — the change does what it says'; _lens correctness
 _itx="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id][0] // ""' "$A/hydrate-output.json" 2>/dev/null)"
 assert_eq "[LR13] quoting a file no change touches: the issue's current text" "yes|$_itx" \
     "$([[ -n "$_itx" ]] && echo yes)|$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.about')"

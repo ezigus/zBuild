@@ -11,11 +11,11 @@
 #
 # M1 [change] the composed build prompt never says RESOLVE
 # M2 [change] it names the section the engine's block actually uses for earlier
-#             stages (Previous work), and a failing stage there by its verdict
+#             stages (Records), and a failing stage there by its verdict
 # M3 [change] finishing with no change requires answering each finding
 #             (`wrong` with a reason) or reporting it not reproduced
 # M4 (retired, ADR-067 §2): there is no separate prior-attempt context any
-#             more — build's own latest summary is under Previous work
+#             more — build's own latest summary is under Records
 # M5 [change] the plain-prompt lint refuses RESOLVE in model-facing text
 # M6 [change] the run-status comment and the cycle banner do not label their
 #             count RESOLVE
@@ -65,8 +65,8 @@ if grep -qF 'RESOLVE' <<< "$PROMPT"; then
 else
     assert_pass "[M1] the build prompt never says RESOLVE"
 fi
-assert_contains "[M2] it names the section earlier stages arrive in" "$PROMPT" "under Previous work"
-assert_contains "[M2] …and what a failed result there shows" "$PROMPT" "A failed result under Previous work"
+assert_contains "[M2] it names the section earlier stages arrive in" "$PROMPT" "under Records"
+assert_contains "[M2] …and what a failed result there shows" "$PROMPT" "A failed result under Records"
 assert_contains "[M3] finishing with no change needs each finding answered" "$PROMPT" "wrong — "
 if grep -qF 'NOT_REPRODUCED' <<< "$PROMPT"; then
     assert_fail "[M7] the build prompt offers no separate NOT_REPRODUCED form" "$(grep -F NOT_REPRODUCED <<< "$PROMPT")"

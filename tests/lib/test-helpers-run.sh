@@ -436,7 +436,7 @@ assert_event_emitted() {
 # drawn as its prompt draws them, by the stage's own message builder. The
 # caller sources the stage's plugin first.
 zb_test_stage_shown() {
-    local m="" v="" art="${2%/}"; local -a fs=("$art"/*-output.json)
+    local m="" art="${2%/}"; local -a fs=("$art"/*-output.json)
     # As the engine runs it: that stage is the one being run (ADR-054).
     local -x ZBUILD_CURRENT_STAGE="$1" ZBUILD_STAGE_FILE=""
     # The folder's records files handed on as the dispatch hands them (D-3).
@@ -445,7 +445,12 @@ zb_test_stage_shown() {
     case "$1" in
         build) _build_msg_v m "$art" ;;
         test-author) _ta_msg_v m "$art" ;;
-        design) _design_view_v m v "$art/design-output.json" "$art" "" ""; printf '%s' "$v"; return 0 ;;
+        # Design draws no records: the engine's Records shows them (ADR-067 §2),
+        # each stage with an output here run before it.
+        design) local f _s; local -a _done=(); local -x ZBUILD_STAGE_BLOCKS=""
+            for f in "${fs[@]}"; do _s="${f##*/}"; _s="${_s%-output.json}"; [[ -e "$f" && "$_s" != design ]] && _done+=("$_s"); done
+            zb_test_dispatch_blocks design "${art%/artifacts}" ${_done[@]+"${_done[@]}"} || return 1
+            cat "$ZBUILD_STAGE_BLOCKS/previous-work.md"; return 0 ;;
     esac || return 1
     [[ -e "${fs[0]}" ]] || return 0
     zb_rec_render_prompt "$m" "${fs[@]}" 2>/dev/null

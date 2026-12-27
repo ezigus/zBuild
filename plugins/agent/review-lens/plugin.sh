@@ -68,12 +68,8 @@ source "$_RL_DIR/lib/check.sh"
 # #2679 R2 R3: its findings as records, under its own prefix.
 # shellcheck source=lib/records.sh
 source "$_RL_DIR/lib/records.sh"
-# shellcheck source=../../../scripts/lib/record-render.sh
-declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "$_RL_ROOT/scripts/lib/record-render.sh"
 # shellcheck source=lib/result.sh
 source "$_RL_DIR/lib/result.sh"
-# shellcheck source=lib/context.sh
-source "$_RL_DIR/lib/context.sh"
 
 # ─── review_lens_run ──────────────────────────────────────────────────────────
 # Hook: review_lens_run(stage, state_file). Derives the lens id + artifact paths
@@ -170,10 +166,13 @@ _review_lens_run_inner() {
         return 0
     fi
     _RL_FILES=("${files[@]}")
-    [[ "$msg" != *'"carries":[]'* ]] && shown="$(zb_rec_render_prompt "$msg" "${files[@]}" 2>/dev/null)"
-    local prompt _rl_ctx=""; _RL_ISSUE=""; _rl_context_v _rl_ctx
+    # Records draws them (ADR-067 §2): the prompt says only that there are some.
+    [[ "$msg" != *'"carries":[]'* ]] && shown=1
+    # The issue's words, which a question of the lens quotes (#2679): read for
+    # its reply's check, never put in its text (Records shows the issue).
+    local prompt; _RL_ISSUE="$(earlier_issue_text "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
     # The kinds its stage file sees, each record owed its status (#2737).
-    prompt="$(_rl_build_lens_prompt "$lens" "$_rl_change" "$_rl_ctx" "$px" "$shown")"
+    prompt="$(_rl_build_lens_prompt "$lens" "$_rl_change" "$px" "$shown")"
     local _composed
     # #2458: it judges, so it composes fresh — no notes, and no rule to confirm earlier work.
     if ! _composed="$(stage_prompt_compose_parts --fresh "$prompt")"; then

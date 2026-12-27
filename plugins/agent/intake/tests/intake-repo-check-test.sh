@@ -85,8 +85,8 @@ _setup ic1
 _IC_ANSWER="$H_E"$'\n\n'"$H_S"
 _run
 _p="$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")"
-assert_contains "[IC1] it shows each requirement as intake's record" "$_p" "RQEVNT-1: open — every shape_floor event has a reason."
-assert_contains "[IC1] ...the second too" "$_p" "RQSKIP-1: open — a skip says it was a skip."
+assert_contains "[IC1] it shows each requirement as intake's record" "$_p" "- RQEVNT-1 (answer this): every shape_floor event has a reason."
+assert_contains "[IC1] ...the second too" "$_p" "- RQSKIP-1 (answer this): a skip says it was a skip."
 assert_contains "[IC1] it holds the issue" "$_p" "R2: a skip says it was a skip."
 assert_contains "[IC1] it asks for holds on one still needed, in the record form" "$_p" "<the requirement's id>: holds — <why it is still needed>"
 assert_contains_lines "[IC1] ...and a finding of its type for one that is not" "$(cat "$_IC_PROMPT")" \
@@ -187,7 +187,7 @@ assert_eq "[IC24] nothing changed: no call, pass" "0|pass" "$(_calls)|$(_out)"
 _intake_reply 'RQEVNT-1: open — every shape_floor event carries a reason'
 _IC_ANSWER="$H_E"
 _run
-assert_eq "[IC24] one changed: one call, showing only it" "1|no" "$(_calls)|$([[ "$(cat "$_IC_PROMPT")" == *"RQSKIP-1: open"* ]] && echo yes || echo no)"
+assert_eq "[IC24] one changed: one call, judging only it (the one record marked answer this)" "1|RQEVNT-1" "$(_calls)|$(sed -n 's/^- \([A-Z]*-[0-9]*\) ([^)]*answer this[^)]*):.*/\1/p' "$_IC_PROMPT" | paste -sd' ' -)"
 
 print_test_section "IC10: its call reads only, as the architect"
 _mf="$REPO_ROOT/config/stages/intake.yaml"
@@ -207,7 +207,7 @@ _IC_ANSWER='HYTEXT-1: holds — still needed'
 _run
 _p="$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")"
 assert_eq "[IC11] a goal run's text is judged whole: one call, pass" "1|pass" "$(_calls)|$(_out)"
-assert_contains "[IC11] ...the goal shown as its record" "$_p" "HYTEXT-1: current"
+assert_contains "[IC11] ...the goal shown as its record" "$_p" "- HYTEXT-1 (answer this): "
 _setup ic11g goal
 _IC_ANSWER=$'RQADR: open — ADR-069 removed them — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: contradicts-adr\nabout: HYTEXT-1\nquote: docs/adr/ADR-069.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.'
 _run
@@ -251,16 +251,16 @@ assert_contains "[IC21] ...naming the line" "$(tr -s '[:space:]' ' ' < "$_IC_PRO
 
 print_test_section "IC15: the check changes no file"
 _setup ic15
-( cd "$_S" && git init -q -b main && git config user.email t@t && git config user.name t && printf 'artifacts/\n' > .gitignore && git add -A && git commit -qm base ) >/dev/null 2>&1
+( cd "$_S/repo" && git init -q -b main && git config user.email t@t && git config user.name t && printf 'artifacts/\n' > .gitignore && git add -A && git commit -qm base ) >/dev/null 2>&1
 _IC_ANSWER="$H_E"$'\n\n'"$DONE_S"
 _run
-assert_eq "[IC15] the repository is as it was" "" "$(git -C "$_S" status --porcelain 2>/dev/null)"
+assert_eq "[IC15] the repository is as it was" "" "$(git -C "$_S/repo" status --porcelain 2>/dev/null)"
 
 print_test_section "IC16: the repository is where the branch began"
 _setup ic16
-( cd "$_S" && git init -q -b main && git config user.email t@t && git config user.name t && printf 'artifacts/\n' > .gitignore && git add -A && git commit -qm base \
+( cd "$_S/repo" && git init -q -b main && git config user.email t@t && git config user.name t && printf 'artifacts/\n' > .gitignore && git add -A && git commit -qm base \
   && git checkout -q -b zbuild/issue-1722 && printf 'earlier work\n' > lib/new.sh && git add -A && git commit -qm "earlier work on the issue" ) >/dev/null 2>&1
-_base="$(git -C "$_S" rev-parse main)"
+_base="$(git -C "$_S/repo" rev-parse main)"
 _IC_ANSWER="$H_E"$'\n\n'"$H_S"
 _run
 assert_contains "[IC16] the prompt names the commit the branch began from" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "the repository at commit $_base, where this run's branch began on the default branch"
@@ -268,14 +268,14 @@ assert_contains "[IC16] the prompt names the commit the branch began from" "$(tr
 # The branch's earlier work added lib/new.sh; a finding quoting it is not about
 # the repository judged, so it is asked again, then left out.
 _setup ic16b
-( cd "$_S" && git init -q -b main && git config user.email t@t && git config user.name t && printf 'artifacts/\n' > .gitignore && git add -A && git commit -qm base \
+( cd "$_S/repo" && git init -q -b main && git config user.email t@t && git config user.name t && printf 'artifacts/\n' > .gitignore && git add -A && git commit -qm base \
   && git checkout -q -b zbuild/issue-1722 && printf 'every shape_floor event has a reason now\n' > lib/new.sh && git add -A && git commit -qm "earlier work on the issue" ) >/dev/null 2>&1
 _NEWQ=$'RQNEWQ: open — every shape_floor event already has a reason — ACCEPTED IF: the requirement is dropped\ntype: already-true\nabout: RQEVNT-1\nquote: lib/new.sh | every shape_floor event has a reason now'
 _IC_ANSWER="$_NEWQ"$'\n\n'"$H_S"
 ZBUILD_STATE_DIR="$TEST_TEMP_DIR/ic16b-state" _run
 assert_eq "[IC16] a quote of a line only the branch added is not taken: no finding, intake does not fail on it" "0|no" \
     "$(_open)|$([[ "$(_out)" == fail ]] && echo yes || echo no)"
-judge_base_release "$TEST_TEMP_DIR/ic16b-state" "$_S" test >/dev/null 2>&1 || true
+judge_base_release "$TEST_TEMP_DIR/ic16b-state" "$_S/repo" test >/dev/null 2>&1 || true
 
 print_test_section "IC27: the words check cannot speak for the repository check"
 _CK_SAY="the repository: it holds" _setup ic27
@@ -332,7 +332,7 @@ _IC_ANSWER="$H_E"$'\n\n'"$DONE_S"
 _run
 _f21="$(_open '.[0].id')"
 export ZBUILD_STAGE_TRY=2
-printf '%s\n' 'the skip is written with its reason' >> "$_S/lib/check.sh"
+printf '%s\n' 'the skip is written with its reason' >> "$_S/repo/lib/check.sh"
 _IC_ANSWER="${DONE_S%%quote: *}quote: lib/check.sh | the skip is written with its reason"
 _run
 _st() { jq -r --arg i "$1" '.records[] | select(.id == $i) | .state' "$_R"; }
@@ -351,7 +351,7 @@ _setup ic20
 _intake_reply $'RQSCOP: open — Do not touch the engine\nsource: HYTEXT-1:2\nlimit: true'
 _IC_ANSWER="$H_E"$'\n\n'"$H_S"$'\n\nRQSCOP-1: holds — still needed'
 _run
-assert_contains "[IC20] a limit is shown with the requirements, as intake's record" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "RQSCOP-1: open — Do not touch the engine"
+assert_contains "[IC20] a limit is shown with the requirements, as intake's record" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "- RQSCOP-1 (answer this): Do not touch the engine"
 assert_eq "[IC20] ...and gets its status like them" "RQEVNT-1 RQSCOP-1 RQSKIP-1" "$(_holds 'sort | join(" ")')"
 
 print_test_section "IC25: intake runs it, and writes its outcome"
@@ -362,9 +362,9 @@ _set_gh_mock "Shape-floor events" "$_body" 0
 _WRITE_REPLY=$'RQEVNT: open — Every shape_floor event has a reason.\nsource: HYTEXT-1:3'
 _whole() {   # _whole <repo answer> — a whole intake run on the issue
     rm -f "$ARTIFACT_DIR/intake-output.json" "$ARTIFACT_DIR/hydrate-output.json"; : > "$_IC_CALLS"
-    export ZBUILD_ISSUE="$_ZB_ID" ZBUILD_ARTIFACT_DIR="$ARTIFACT_DIR" ZBUILD_REPO_ROOT="$_S"; unset ZBUILD_GOAL
+    export ZBUILD_ISSUE="$_ZB_ID" ZBUILD_ARTIFACT_DIR="$ARTIFACT_DIR" ZBUILD_REPO_ROOT="$_S/repo"; unset ZBUILD_GOAL
     _IC_ANSWER="$1"; _test_hydrate_run
-    intake_run intake "$STATE_FILE" >/dev/null 2>&1
+    zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 }
 _whole 'RQEVNT-1: holds — still needed'
 assert_eq "[IC25] the words check, then the repository check: pass" "1|pass" "$(_calls)|$(jq -r .outcome "$ARTIFACT_DIR/intake-output.json")"

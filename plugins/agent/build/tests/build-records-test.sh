@@ -4,7 +4,7 @@
 # PR 4a, ADR-077; decided with the user 2026-12-04: "not mine" takes the path
 # "done" takes; #2678: build writes its records to its reply file).
 #
-# BR0 [change] build's Previous work, drawn by the engine, shows test's records
+# BR0 [change] build's Records, drawn by the engine, shows test's records
 # BR1 [change] build's answers to test's records, written to its reply file by
 #              the model behind the real router, are kept in build-output.json:
 #              "the test is wrong" is not-mine for the test, a not mine naming
@@ -23,6 +23,8 @@
 # BR23 [guard] with no records file to read, stdin is never read as one
 # BR24 [guard] a records reader that cannot be loaded fails the lookup, named
 # BR21 [change] a records file that cannot be read fails the write, named
+# BR25 [change] (#2834) a finding naming no record or file is filed once, about
+#             the try's first step
 # BR6 [change] a try whose checks ran to the end and no longer find it closes
 #              the record; found again later, it is a new record (D-3, decided with the user 2026-12-15: a closed finding is never reopened)
 # (BR2, BR5, BR7-BR16: build-tests-output.json and build-design-output.json are
@@ -82,7 +84,7 @@ A="$TEST_TEMP_DIR/artifacts"; mkdir -p "$A"
 _t1=""; _t2=""
 zb_rec_new_v _t1 "$A/test-output.json" test finding TELOCK "tests/lock-test.sh fails: LOCK-1" '{"about": "DSSTEP-1", "fix": "change"}'
 zb_rec_new_v _t2 "$A/test-output.json" test finding TELOCK "tests/lock-test.sh fails: LOCK-2" '{"about": "DSSTEP-1", "fix": "change"}'
-# Build's Previous work, as the engine writes it for a dispatch of build.
+# Build's Records, as the engine writes it for a dispatch of build.
 # shellcheck source=../../../../core/state/resume.sh
 source "$REPO_ROOT/core/state/resume.sh"
 # shellcheck source=../../../../core/pipeline/state_helpers.sh
@@ -111,7 +113,7 @@ set +e; _blocks; set -e   # design's records, now written, in the index
 _run() { set +e; _build_stage_run_inner "" "$A/design-output.json" "$A/diff.patch" "$A/build-output.json" "$A" >/dev/null 2>&1; set -e; }
 
 # ── BR0 ──────────────────────────────────────────────────────────────────────
-assert_contains "[BR0] build's Previous work shows test's record (the engine's own drawing)" "$(cat "$ZBUILD_STAGE_BLOCKS/previous-work.md" 2>/dev/null)" "- $_t1:"
+assert_contains "[BR0] build's Records shows test's record (the engine's own drawing)" "$(cat "$ZBUILD_STAGE_BLOCKS/previous-work.md" 2>/dev/null)" "- $_t1 "
 
 # ── BR1 ──────────────────────────────────────────────────────────────────────
 printf '%s\n' "$_t1: not-mine — the test is wrong: tests/lock-test.sh reads a stale pid" "fix: test" "" \
@@ -180,6 +182,13 @@ zb_test_index_dir "$A10"
 _v10=""; _build_findings_about_v _v10 "$A10" $'\x1fyou changed core/z.sh: it was put back'
 assert_eq "[BR20] a finding naming the file its step work quotes is about that change record" \
     "$_w10"$'\x1fyou changed core/z.sh: it was put back' "${_v10%$'\n'}"
+
+# ── BR25 (#2834) ─────────────────────────────────────────────────────────────
+# A finding that names no record or file is filed once, about the try's first step.
+A25="$TEST_TEMP_DIR/br25/artifacts"; mkdir -p "$A25"; zb_test_index_dir "$A25"
+_BUILD_STEP_IDS=" DSSTEP-1 DSSTEP-2 DSSTEP-3 " _build_findings_set "$A25" all $'\x1fthe change traces to no step' || true
+assert_eq "[#2834/BR25] a finding naming no record or file is one record, about the try's first step" "1|DSSTEP-1" \
+    "$(jq -r '[.records[]? | select(.fields.check == "change-check")] | "\(length)|\(map(.fields.about) | join(" "))"' "$A25/build-output.json" 2>/dev/null)"
 
 # ── BR21 (review on #2725) ───────────────────────────────────────────────────
 # A records file that cannot be read fails the write, named — never read as

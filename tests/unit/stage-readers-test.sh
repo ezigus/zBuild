@@ -53,7 +53,7 @@ hooks:
   run: maker_run
 records:
   creates: [thing, finding]
-  sees: [finding]
+  answers: [finding]
   reader: lib/reader.sh
 outputs:
   - id: maker_records

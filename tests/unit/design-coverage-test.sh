@@ -74,12 +74,17 @@ DSWIRE: proposed — the CLI
 type: wiring
 files: scripts/cfg.sh'
 DONE=$'\n\nDSCNFG: proposed — a missing config is refused\ntype: spec\ntag: done\nrequirements: RQSTEP-2\nevidence: scripts/cfg.sh | refuse_missing_config()\nparts: When: the config is missing\nparts: Then: it exits 2'
-RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQSTEP-1","text":"add a --dry-run flag"},{"id":"RQSTEP-2","text":"refuse a missing config"},{"id":"RQSTEP-3","text":"B"},{"id":"RQSTEP-4","text":"C"}]}')"
+RF="$(zb_test_requirements "$TEST_TEMP_DIR/req/artifacts" '{"requirements":[{"id":"RQSTEP-1","text":"add a --dry-run flag"},{"id":"RQSTEP-2","text":"refuse a missing config"},{"id":"RQSTEP-3","text":"B"},{"id":"RQSTEP-4","text":"C"}]}')"
 _f() { printf '\n\nDSCOVR: open — %s — ACCEPTED IF: it is accepted\ncheck: %s\nabout: %s\nquote: %s' "$1" "$2" "$3" "$4"; }
 OK=$'RQSTEP-1: holds — covered by DSWORK-1\n\nRQSTEP-2: holds — covered by DSCNFG-1\n\nRQSTEP-3: holds — covered by DSWORK-1\n\nRQSTEP-4: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n\nDSCNFG-1: holds — it holds'
 _cov() {   # [issue] — the validator on a fresh copy of the design; FX: its open findings
     : > "$_N"; REC="$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$DESIGN$DONE")"
-    _design_validate "$REC" "$RF" "${1:-}" "" "" T2
+    # The issue's words, as the run holds them: its text records, beside the requirements.
+    [[ -n "${1:-}" ]] && zb_test_issue_texts "${RF%/*}" "$(jq -nc --arg b "$1" '{title: "Refuse a missing config", body: $b}')" > /dev/null
+    # Its dispatch's blocks: the requirements in its inputs, its records beside (ADR-067 §2).
+    zb_test_stage_index "$TEST_TEMP_DIR/ix.json" "intake_records=$RF"
+    ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/ix.json" zb_test_dispatch_blocks design "$TEST_TEMP_DIR" hydrate intake
+    ZBUILD_ARTIFACT_DIR="${REC%/*}" _design_validate "$REC" "$RF" "${1:-}" "" "" T2
     FX="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open") | "\(.fields.about)|\(.fields.check)|\(.text)"] | join("\n")' "$REC" 2>/dev/null)"
 }
 
@@ -88,16 +93,16 @@ _REPLY="$OK"; _REPLY2=""
 _cov
 assert_eq "[SPEC-2] a covering design: nothing uncovered, and the call judged it" "|" "$FX|$_DESIGN_VAL_OUTCOME"
 _P="$(cat "$_P_FILE")"
-assert_contains "[SPEC-4] the prompt carries the requirements" "$_P" "RQSTEP-2: open — refuse a missing config"
-assert_contains "[SPEC-4] ...and the SPECs" "$_P" "DSWORK-1: proposed — a --dry-run flag is accepted"
-assert_not_contains "[I1] with no issue, the prompt claims none" "$_P" "ISSUE — the issue itself"
+assert_contains "[SPEC-4] the prompt carries the requirements, in Records" "$_P" "- RQSTEP-2 (answer this): refuse a missing config"
+assert_contains "[SPEC-4] ...and the SPECs" "$_P" "- DSWORK-1 (answer this): a --dry-run flag is accepted"
+assert_not_contains "[I1] with no issue, the prompt claims none" "$_P" "THE ISSUE —"
 
 # ── I1 / I2 ──────────────────────────────────────────────────────────────────
 ISSUE=$'## Required behavior\n- **R2.** Refuse a missing config, even an unreadable one (a symlink counts).'
 _cov "$ISSUE"
 _P="$(cat "$_P_FILE")"
-assert_contains "[I1] the prompt carries the issue's own words" "$_P" "- **R2.** Refuse a missing config, even an unreadable one (a symlink counts)."
-assert_contains "[I1] ...and says that is the issue" "$_P" "ISSUE — the issue itself, in the requester's own words:"
+assert_contains "[I1] the prompt carries the issue's own words, its text under Records" "$_P" "- **R2.** Refuse a missing config, even an unreadable one (a symlink counts)."
+assert_contains "[I1] ...and says that is the issue" "$_P" "THE ISSUE — its text records under Records, in the requester's own words."
 _REPLY=$'RQSTEP-1: holds — covered by DSWORK-1\n\nRQSTEP-3: holds — covered by DSWORK-1\n\nRQSTEP-4: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n\nDSCNFG-1: holds — it holds'"$(_f "no SPEC refuses an unreadable one" uncovered RQSTEP-2 "even an unreadable one (a symlink counts)")"
 _cov "$ISSUE"
 assert_eq "[I2] an uncovered quote in the issue's words is a finding" "|RQSTEP-2|validator:uncovered" "$_DESIGN_VAL_OUTCOME|$(cut -d'|' -f1,2 <<< "$FX")"

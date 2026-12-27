@@ -127,7 +127,7 @@ CORRESP='@TR@: holds — it holds'
 
 # ── A1 ───────────────────────────────────────────────────────────────────────
 # #2460: the engine owns every retry. A mismatch ends this try `unusable`, the
-# finding in the result, and the engine's next try is told it under Previous work.
+# finding in the result, and the engine's next try is told it under Records.
 JUDGE=("$MISMATCH" "$CORRESP"); JUDGE_RC=0
 _run
 assert_eq "[A1] a mismatch is not sent back to the model inside the try" "1" "$CALLS"

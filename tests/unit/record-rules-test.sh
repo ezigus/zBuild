@@ -145,9 +145,10 @@ _keys="$(jq -r '[keys[], (.moves[] | keys[]), (.fields[] | keys[])] | unique | j
 # every_type names the fields the shared library sets on any type (audit F16);
 # a requirement's raiser_owes, the states it waits on its raiser in (audit D2/D3);
 # every kind's gone, its closed states never brought back (audit F30); the
-# finding's description and words, which it alone gives (#2860, ADR-077 §2).
+# finding's description and words, which it alone gives (#2860, ADR-077 §2);
+# the change's the_change, its records the change the branch commits (ADR-077 §5).
 assert_eq "[RL4] the rules hold only their own keys: no create, no by, no stage" \
-    "_doc,answers,closed,description,every_type,fields,from,gone,holds,initial,moves,repoints,reported,states,to,type,words _doc,answers,closed,fields,from,gone,initial,lines,moves,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,raiser_owes,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,to,type " "$_keys"
+    "_doc,answers,closed,description,every_type,fields,from,gone,holds,initial,moves,repoints,reported,states,to,type,words _doc,answers,closed,fields,from,gone,initial,lines,moves,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,raiser_owes,states,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,the_change,to,type _doc,answers,closed,fields,from,gone,initial,moves,states,to,type " "$_keys"
 
 _lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
 _fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config"
@@ -183,6 +184,11 @@ assert_eq "[RL4] repoints naming a word that is no answer fails, named" "1|yes" 
 assert_eq "[RL4] a requirement in rejudge waits on its raiser" "rejudge" "$(jq -r '.raiser_owes | join(",")' "$_rules/requirement.json")"
 _lintwith requirement '.raiser_owes = ["pending"]'
 assert_eq "[RL4] raiser_owes naming a state the kind lacks fails, named" "1|yes" "$_rc|$([[ "$_o" == *"requirement: raiser_owes names pending, not a state"* ]] && echo yes || echo no)"
+# ADR-077 §5: the kind whose records are the change the branch commits says so
+# (the_change, true or false); a stage that sees it answers at the commit.
+assert_eq "[#2834/RL4] the change kind says its records are the change the branch commits" "true" "$(jq -r '.the_change' "$_rules/change.json")"
+_lintwith change '.the_change = "yes"'
+assert_eq "[#2834/RL4] the_change that is not true or false fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"change: the_change is true or false"* ]] && echo yes || echo no)"
 _lintwith requirement '.create = ["intake"]'
 assert_eq "[RL4] a kind naming who creates it fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"requirement: create is not a key of the rules"* ]] && echo yes || echo no)"
 _lintwith finding '.fields.check.by = ["any"]'

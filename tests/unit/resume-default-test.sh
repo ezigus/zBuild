@@ -156,6 +156,7 @@ _design_case() {
     fi
     [[ -n "$existing" ]] && ZBUILD_RUN_ID=this ZBUILD_STAGE_TRY=1 zb_test_design "$ad" $'DSTHIS: proposed — Design (this run)\ntype: decision' > /dev/null
     : > "$MODEL_CALLS"; : > "$DESIGN_EVENTS"
+    ZBUILD_STAGE_INPUTS="$d/state/stage-inputs.json" zb_test_dispatch_blocks design "$d/state" hydrate intake
     ( cd "$FIX" && ZBUILD_STATE_DIR="$d/state" ZBUILD_RESUME="$resume" ZBUILD_STAGE_INPUTS="$d/state/stage-inputs.json" \
         ZBUILD_RUN_ID="run-$1" ZBUILD_STAGE_TRY=1 MOCK_PROMPT_COPY="$d/prompt-seen.txt" \
         _design_stage_run_inner "$d/state/scope-manifest.md" "$ad" ) >/dev/null 2>&1

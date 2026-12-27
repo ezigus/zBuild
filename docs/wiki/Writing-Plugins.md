@@ -73,7 +73,7 @@ outputs:
 
 ### Stage file and code manifest
 
-The stage file, `config/stages/<stage>.yaml`, holds what the stage is: `id`, `id_prefix`, `runs:`, `takes:` (the topics of earlier stages' output its prompt's Previous work holds, ADR-067 §1), its model `calls` with their tools, tier, `personas` and limits, its `outputs`, its `records:` — the kinds it `creates` and `sees`, the types it declares, `stops_run` — and its `config`. The plugin's manifest holds only its code: `id`, `kind`, `hooks`, `requires`, `provides`, `capabilities`. A manifest that holds stage information is refused. Several stages may run one plugin: the eight review lenses are eight stage files running `review-lens` (ADR-054).
+The stage file, `config/stages/<stage>.yaml`, holds what the stage is: `id`, `id_prefix`, `runs:`, `takes:` (the topics of earlier stages' output its prompt's Records holds, ADR-067 §1), its model `calls` with their tools, tier, `personas` and limits, its `outputs`, its `records:` — the kinds it `creates` and `sees`, the types it declares, `stops_run` — and its `config`. The plugin's manifest holds only its code: `id`, `kind`, `hooks`, `requires`, `provides`, `capabilities`. A manifest that holds stage information is refused. Several stages may run one plugin: the eight review lenses are eight stage files running `review-lens` (ADR-054).
 
 ### Records
 
@@ -83,7 +83,7 @@ A stage writes what it found as records, through the record library: new records
 
 Every stage receives three blocks from the engine at dispatch, in `$ZBUILD_STAGE_BLOCKS`: **From the
 repo** (the target repository's `.zbuild/vision.md`, its `.zbuild/rules.md` or zBuild's default
-rules, and its `.zbuild/prompts/<stage>-overrides.md` if present), **Previous work** (the latest output of
+rules, and its `.zbuild/prompts/<stage>-overrides.md` if present), **Records** (the latest output of
 every stage that has run, yours included, with what moved since) and **Rules for this stage** (your notes
 file, your per-call budget, and how you work). The engine needs nothing from your
 manifest to give them. A stage that calls a model writes only its own three parts —

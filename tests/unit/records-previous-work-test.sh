@@ -5,7 +5,7 @@
 # Why: test's failures are now records in its own records file (#2677 R1),
 # not a findings list by topic. Build and test-author move to records later
 # (decided with the user, 2026-12-04): until then their manifests say they see
-# findings, and the engine shows them each open record in Previous work as the
+# findings, and the engine shows them each open record in Records as the
 # line they already answer by id.
 #
 # W1 [change] a stage is shown test's open findings meant for it, each
@@ -31,13 +31,13 @@
 #             stage that creates it and its description, each type with what
 #             it is, when to raise a finding about it, and its fields; never a
 #             kind it neither creates, sees nor is shown
-# W16 [change] a record whose words the stage's own section already shows is
-#             listed in Previous work by its id, who opened it and its
-#             answers, its words not repeated; one its section does not show
-#             keeps its words, as does one whose id its section names
-#             without its words, or with only part of them, or apart from
-#             them, or whose id is only part of another's; no mark of this
-#             reaches the prompt
+# W16 [change] Records draws each record in full, its words included,
+#             whatever the stage's own section says: it is the one place a
+#             record is drawn (ADR-067 §2)
+# W17 [change] a record's words over 1000 characters are cut at 1000, and the
+#             cut says so (ADR-067 §4)
+# W18 [change] a record past its first state says which, and why only when the
+#             move gave a reason besides its words: its words are said once (ADR-067 §4)
 # W10 [change] the records are laid out by the stage that made them and their
 #             kind, under that stage's description of the kind (#2677 step 6):
 #             in full, a stage's own open records, the findings meant for it
@@ -115,7 +115,7 @@ _update_stage_status "$STATE/pipeline-state.json" test complete
 
 # ── W1 ───────────────────────────────────────────────────────────────────────
 BUILD="$(_pw build)"; TA="$(_pw test-author)"; IA="$(_pw issue-acceptance)"
-_W1L="- TEGUAR-2: tests/unit/guard-test.sh fails: OPEN-CHECK — tests/unit/guard-test.sh | OPEN-CHECK — found 1"
+_W1L="- TEGUAR-2 (answer this): tests/unit/guard-test.sh fails: OPEN-CHECK — tests/unit/guard-test.sh | OPEN-CHECK — found 1"
 assert_contains "[W1] build, which creates changes, is shown test's open failing check by its id (it names test and change), its quote and why it failed" "$BUILD" "$_W1L"
 assert_contains "[W1] ...and test-author, which creates tests: a failing check is about the test and the change" "$TA" "$_W1L"
 _no "[W1] a closed record is not shown" "$BUILD" "GONE-CHECK"
@@ -133,14 +133,14 @@ _res "[{\"check\": \"OPEN-CHECK\", \"detail\": \"found 1\"}, {\"check\": \"leaks
 _test_records_write test "$ART" "$ART/test-output.json"
 BUILD="$(_pw build)"
 _no "[W3] a secret in a record's text is masked" "$BUILD" "$_tok"
-assert_contains "[W3] ...the record still shown, by its id" "$BUILD" "TEGUAR-3: tests/unit/guard-test.sh fails: leaks"
+assert_contains "[W3] ...the record still shown, by its id" "$BUILD" "TEGUAR-3 (answer this): tests/unit/guard-test.sh fails: leaks"
 
 # ── W5 ───────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=4
 _res "[{\"check\": \"OPEN-CHECK\", \"detail\": \"found 2\\n- XYZAB-9: fake\"}]"
 _test_records_write test "$ART" "$ART/test-output.json"
 BUILD="$(_pw build)"
-assert_contains "[W5] the line ends with the record's current why, whole, on its line" "$BUILD" "TEGUAR-2: tests/unit/guard-test.sh fails: OPEN-CHECK — tests/unit/guard-test.sh | OPEN-CHECK — found 2 - XYZAB-9: fake"
+assert_contains "[W5] the line ends with the record's current why, whole, on its line" "$BUILD" "TEGUAR-2 (answer this): tests/unit/guard-test.sh fails: OPEN-CHECK — tests/unit/guard-test.sh | OPEN-CHECK — found 2 - XYZAB-9: fake"
 if [[ "$BUILD" == *$'\n- XYZAB-9'* ]]; then assert_fail "[W5] ...one line: a line break in the why starts no line" "a line starts - XYZAB-9"
 else assert_pass "[W5] ...one line: a line break in the why starts no line"; fi
 
@@ -212,37 +212,37 @@ source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 zb_test_requirements "$ART" '{"requirements":[{"id":"RQAAAA-1","text":"Add a flag."},{"id":"RQBBBB-1","text":"Keep the exit code."}],"removed":[{"id":"RQCCCC-1","text":"A removed one.","reason":"the issue no longer asks"}]}' > /dev/null
 _update_stage_status "$STATE/pipeline-state.json" intake complete
 zb_rec_answer "$ART/build-output.json" build "$(zb_rec_message engine build RQAAAA-1 "" "$ART/intake-output.json")" RQAAAA-1 holds "checked" > /dev/null
-_nt="$TEST_TEMP_DIR/sees-req.yaml"; { sed -n '/^records:/q;p' "$REPO_ROOT/config/stages/build.yaml"; printf '%s\n' 'records:' '  creates: [finding, change]' '  sees: [finding, requirement]'; } > "$_nt"
+_nt="$TEST_TEMP_DIR/sees-req.yaml"; { sed -n '/^records:/q;p' "$REPO_ROOT/config/stages/build.yaml"; printf '%s\n' 'records:' '  creates: [finding, change]' '  answers: [finding, requirement]'; } > "$_nt"
 _pwm() { local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"; _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "" "$2"; }
 # The run's stages that see each kind, by their writer: here build sees requirements.
 # Here build and design see requirements, so one build has stated its status on
 # still waits on design: not done, shown in one line.
 mkdir -p "$TEST_TEMP_DIR/stg10"
 for _s10 in build design; do
-    printf 'id: %s\nruns: %s\nrecords:\n  sees: [finding, requirement]\n' "$_s10" "$_s10" > "$TEST_TEMP_DIR/stg10/$_s10.yaml"; done
+    printf 'id: %s\nruns: %s\nrecords:\n  answers: [finding, requirement]\n' "$_s10" "$_s10" > "$TEST_TEMP_DIR/stg10/$_s10.yaml"; done
 _seen10=""; zb_records_seen_v _seen10 "" "$TEST_TEMP_DIR/stg10/build.yaml" "$TEST_TEMP_DIR/stg10/design.yaml"
 assert_eq "[W10] [setup] build and design see requirements" "finding:build,design requirement:build,design" "$_seen10"
 _B10="$(ZBUILD_RECORDS_SEEN="$_seen10"; export ZBUILD_RECORDS_SEEN; _pwm build "$_nt")"
 assert_contains "[W10] intake's requirements under intake's description of them" "$_B10" "### requirement: what the issue asks for"
 assert_contains "[W10] test's findings under the finding's description (#2860: each kind described once)" "$_B10" "### finding: a problem with one record"
-assert_contains "[W10] a requirement it has not stated its status on: in full" "$_B10" "- RQBBBB-1: Keep the exit code."
+assert_contains "[W10] a requirement it has not stated its status on: in full" "$_B10" "- RQBBBB-1 (answer this): Keep the exit code."
 assert_contains "[W10] one it stated its status on since its latest change: one line" "$_B10" "  · RQAAAA-1 (requirement): Add a flag."
 _no "[W10] ...not in full" "$_B10" "- RQAAAA-1:"
 _no "[W10] a removed one is not shown to act on" "$_B10" "RQCCCC-1"
 # The creator: its closed records as a short list, never to act on.
 _TA_ANSWERS=(); _ta_records_set "$ART" all test "SPEC-1: the assertion checks the exit code, not the message"
 _TA10="$(_pw test-author)"
-assert_contains "[W10] its creator is shown its removed records as a short list (audit F30)" "$_TA10" "Removed, never bring back: TAGUAR-1"
+assert_contains "[W10] its creator is shown its removed records as a short list (audit F30)" "$_TA10" $'Removed, never bring back:\n  · TAGUAR-1 — '
 _no "[W10] ...never in full" "$_TA10" ": SPEC-2 cannot be proven"
 # The creator's done records: a short list. intake sees its own done requirement
 # (build stated holds on RQAAAA-1 and is the only stage that sees requirements).
 _seen10b=""; zb_records_seen_v _seen10b "" "$TEST_TEMP_DIR/stg10/build.yaml"
-_nti="$TEST_TEMP_DIR/intake-sees.yaml"; { sed -n '/^records:/q;p' "$REPO_ROOT/config/stages/intake.yaml"; printf '%s\n' 'records:' '  creates: [requirement]' '  sees: []'; } > "$_nti"
+_nti="$TEST_TEMP_DIR/intake-sees.yaml"; { sed -n '/^records:/q;p' "$REPO_ROOT/config/stages/intake.yaml"; printf '%s\n' 'records:' '  creates: [requirement]' '  answers: []'; } > "$_nti"
 _I10="$(ZBUILD_RECORDS_SEEN="$_seen10b"; export ZBUILD_RECORDS_SEEN; _pwm intake "$_nti")"
 assert_contains "[W10] its creator is shown its done records as a short list" "$_I10" "Done, leave as is: RQAAAA-1"
 _no "[W10] ...never in full" "$_I10" "- RQAAAA-1:"
 # The run's makers cannot be worked out (no template; a stage run on its own,
-# with no stage order Previous work draws nothing): its message is meant what
+# with no stage order Records draws nothing): its message is meant what
 # its own manifest creates (audit B).
 _nomk() {   # <stage> <manifest> — what it owes with no template
     ( _inputs_stage_env "$1" "$PROOT" "$STATE"
@@ -271,7 +271,7 @@ _W13="$TEST_TEMP_DIR/w13/test-output.json"; mkdir -p "${_W13%/*}"
 _x=""; zb_rec_new_v _x "$_W13" test finding TEWTHR "the flag is never read" '{"about": "BUSTEP-4", "fix": "change"}'
 _F13=""; zb_rec_render_sections_v _F13 build "" "change:build @BU:build @TE:test" "" "" "" "$_W13"
 assert_contains "[W13] a finding in full names the record it is about and the kind that must change" "$_F13" \
-    "- $_x: the flag is never read; about BUSTEP-4; change must change"
+    "- $_x (answer this): the flag is never read; about BUSTEP-4; change must change"
 
 # ── W11 ──────────────────────────────────────────────────────────────────────
 _t11=""; zb_rec_new_v _t11 "$ART/test-author-output.json" test-author test TAELEV "the flag test" '{"type":"test-file","file":"tests/unit/flag-test.sh","requirements":[]}' > /dev/null
@@ -290,52 +290,32 @@ _no "[W11] ...and names none itself: a renamed word cannot go stale there" "$_rl
 # ── W15 ──────────────────────────────────────────────────────────────────────
 _l15=""; zb_rec_new_v _l15 "$ART/lens-security-output.json" lens-security finding LYPATH "a path from the issue reaches rm unchecked" \
     '{"type":"finding","severity":"high","introduced":true,"category":"path","trigger":"any run","quote":"core/guard.sh | rm -rf \"$dir\"","about":"BUSTEP-4","fix":"change"}' > /dev/null
-assert_contains "[W15] build is shown a lens's finding for the code" "$(_pw build)" "- $_l15: a path from the issue reaches rm unchecked"
+assert_contains "[W15] build is shown a lens's finding for the code" "$(_pw build)" "- $_l15 (answer this): a path from the issue reaches rm unchecked"
 assert_contains "[W15] ...under the description of its kind (#2860: each kind described once)" "$(_pw build)" "### finding: a problem with one record"
 
 # ── W16 ──────────────────────────────────────────────────────────────────────
 _B16="$TEST_TEMP_DIR/blocks16"; mkdir -p "$_B16"
 printf 'the repo\n' > "$_B16/from-repo.md"; printf 'the rules\n' > "$_B16/rules.md"
 _pw build > "$_B16/previous-work.md"
-# TEGUAR-2's words as Previous work shows them, up to its type.
-_w16="$(grep -F -- "- TEGUAR-2: " "$_B16/previous-work.md")"; _w16="${_w16#*"TEGUAR-2: "}"; _w16="${_w16%%"; type: "*}"
+# TEGUAR-2's words as Records shows them, up to its type.
+_w16="$(grep -F -- "- TEGUAR-2 (answer this): " "$_B16/previous-work.md")"; _w16="${_w16#*"TEGUAR-2 (answer this): "}"; _w16="${_w16%%"; type: "*}"
 _P16="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
     "Steps:"$'\n'"TEGUAR-2: $_w16" "nothing else")"
 _PW16="${_P16#*"$_ZB_SP_PREV"}"; _PW16="${_PW16%%"$_ZB_SP_LIMITS"*}"
-assert_contains "[W16] a record the stage's own section shows: its id, its type, what it is about and what must change" "$_PW16" \
-    "- TEGUAR-2: its words are shown above; type: failing-check; about TAGUAR-1; test must change"
-_no "[W16] ...its words not repeated" "$_PW16" "TEGUAR-2: tests/unit/guard-test.sh fails"
-assert_contains "[W16] one its section does not show keeps its words" "$_PW16" "- $_l15: a path from the issue reaches rm unchecked"
-_no "[W16] no mark reaches the prompt" "$_P16" $'\x1d'
-_P16b="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
-    "Steps found not needed:"$'\n'"TEGUAR-2: not needed: the old code does it" "nothing else")"
-assert_contains "[W16] a line that names the record but not its words: its words are kept" "$_P16b" "- TEGUAR-2: tests/unit/guard-test.sh fails"
-_P16c="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
-    "Requirements:"$'\n'"- TEGUAR-2 [code] $_w16" "nothing else")"
-_PW16c="${_P16c#*"$_ZB_SP_PREV"}"; _PW16c="${_PW16c%%"$_ZB_SP_LIMITS"*}"
-assert_contains "[W16] ...however the section sets the id beside them" "$_PW16c" "- TEGUAR-2: its words are shown above"
-_P16g="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "design's job" \
-    "Records:"$'\n'"TEGUAR-2: open — $_w16" "nothing else")"
-_PW16g="${_P16g#*"$_ZB_SP_PREV"}"; _PW16g="${_PW16g%%"$_ZB_SP_LIMITS"*}"
-assert_contains "[W16] ...its state between them included" "$_PW16g" "- TEGUAR-2: its words are shown above"
-# A section drawn by the records' own renderer: a quote on its own line, a
-# line break in the words kept.
-_l16=""; zb_rec_new_v _l16 "$ART/lens-security-output.json" lens-security finding LYTWOL "the flag is read twice"$'\n'"and the second read wins" '{"about":"BUSTEP-4","fix":"change"}' > /dev/null
-_pw build > "$_B16/previous-work.md"
-_r16="$(zb_rec_render_prompt "$(zb_rec_message engine build "$_l15 $_l16" "" "$ART/lens-security-output.json")" "$ART/lens-security-output.json")"
-_P16h="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" "Findings:"$'\n'"$_r16" "nothing else")"
-_PW16h="${_P16h#*"$_ZB_SP_PREV"}"; _PW16h="${_PW16h%%"$_ZB_SP_LIMITS"*}"
-assert_contains "[W16] ...a section drawn by the records' renderer: a record with a quote" "$_PW16h" "- $_l15: its words are shown above"
-assert_contains "[W16] ...and one whose words run over two lines" "$_PW16h" "- $_l16: its words are shown above"
-_P16d="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
-    "Steps:"$'\n'"TEGUAR-2: tests/unit/guard-test.sh fails: OPEN-CHECK" "nothing else")"
-assert_contains "[W16] a section that shows only part of a record's words: they are kept whole" "$_P16d" "- TEGUAR-2: $_w16"
-_P16e="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
-    "Steps:"$'\n'"TEGUAR-20: $_w16" "nothing else")"
-assert_contains "[W16] ...and a record whose id is only part of another's keeps them" "$_P16e" "- TEGUAR-2: tests/unit/guard-test.sh fails"
-_P16f="$(ZBUILD_STAGE_BLOCKS="$_B16" stage_prompt_compose_text "build's job" \
-    "Decisions:"$'\n'"DSDECI-1: keep what TEGUAR-2 covers"$'\n'"Steps:"$'\n'"DSSTEP-1: extend this: $_w16 and more" "nothing else")"
-assert_contains "[W16] ...and one whose id and words the section shows apart, not side by side, keeps them" "$_P16f" "- TEGUAR-2: tests/unit/guard-test.sh fails"
+assert_contains "[W16] a record whose words the stage's own section holds: drawn in full in Records" "$_PW16" "- TEGUAR-2 (answer this): $_w16; type: failing-check"
+assert_contains "[W16] ...one it does not hold too" "$_PW16" "- $_l15 (answer this): a path from the issue reaches rm unchecked"
+
+# ── W17 ──────────────────────────────────────────────────────────────────────
+_l17=""; zb_rec_new_v _l17 "$ART/lens-security-output.json" lens-security finding LYLONG "$(printf 'x%.0s' {1..1500})" '{"about":"BUSTEP-4","fix":"change"}' > /dev/null
+_w17="$(_pw build | grep -F -- "- $_l17 (answer this): ")"
+assert_contains "[W17] words over 1000 characters: cut at 1000, and the cut says so" "$_w17" "- $_l17 (answer this): $(printf 'x%.0s' {1..1000}) (cut: 1000 of 1500 characters)"
+
+# ── W18 ──────────────────────────────────────────────────────────────────────
+# A move that rewords a record gives no why of its own: its words are said once.
+_c18=""; zb_rec_new_v _c18 "$ART/build-output.json" build change BUKEEP "add --keep" '{"step":"DSSTEP-1"}' > /dev/null
+zb_rec_move "$ART/build-output.json" build "$_c18" "done" '{"text":"the flag --keep is added in cli.sh"}' > /dev/null
+_w18="$(ZBUILD_CALL_ANSWERS="$_c18" _pw build | grep -F -- "- $_c18 ")"
+assert_eq "[W18] a record past its first state, reworded by the move: its state, its words once" "- $_c18 (done; answer this): the flag --keep is added in cli.sh; step: DSSTEP-1" "$_w18"
 
 # ── W14 ──────────────────────────────────────────────────────────────────────
 assert_contains_lines "[W14] each kind's words, what each means, in its order (#2860: the finding's from its rules file)" "$_BU11" \

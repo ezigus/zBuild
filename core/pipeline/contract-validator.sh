@@ -181,7 +181,7 @@ _contract_validate_pipeline() {
         local _cv_l _cv_in=0
         while IFS= read -r _cv_l || [[ -n "$_cv_l" ]]; do [[ "$_cv_l" == inputs:* ]] && { _cv_in=1; break; }; done < "$manifest"
         if (( _cv_in )); then
-            violations+=("$stage|INPUTS_RETIRED|-|the manifest declares inputs:, which are retired — every stage gets every stage's latest output under Previous work (ADR-067 §1); remove the block")
+            violations+=("$stage|INPUTS_RETIRED|-|the manifest declares inputs:, which are retired — every stage gets every stage's latest output under Records (ADR-067 §1); remove the block")
             fail_count=$(( fail_count + 1 ))
         fi
 

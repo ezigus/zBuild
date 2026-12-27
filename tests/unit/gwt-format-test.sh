@@ -120,14 +120,8 @@ assert_contains "[D1] how a test cleans up is the test's, not the requirement's"
 
 print_test_section "R1-R2: the readers"
 _design "$GOOD"
-_ia="$(acceptance_requirements_for_judge "$D")"
-assert_contains "[R1] issue-acceptance is shown the parts" "$_ia" "When: it is started again without --resume"
-(
-    # shellcheck source=../../plugins/agent/review-lens/plugin.sh
-    source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" >/dev/null 2>&1
-    _rl_requirements_readable "$D"
-) > "$TEST_TEMP_DIR/lens.txt" 2>/dev/null
-assert_contains "[R1] a review lens is shown the parts" "$(cat "$TEST_TEMP_DIR/lens.txt")" "And: no stage is skipped"
+assert_contains "[R1] issue-acceptance is shown the parts, in Records" "$(zb_test_records_of issue-acceptance "$D" 2>/dev/null)" "When: it is started again without --resume"
+assert_contains "[R1] a review lens is shown the parts, in Records" "$(zb_test_records_of lens-scope "$D" 2>/dev/null)" "And: no stage is skipped"
 (
     # shellcheck source=../../plugins/agent/build/plugin.sh
     source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1

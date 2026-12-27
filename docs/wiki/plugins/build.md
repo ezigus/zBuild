@@ -51,7 +51,7 @@ A try cut off at its time limit says so in its summary ("ran out of time; change
 
 _Newcomers can skip this section._
 
-- **Prompt:** built from the design's steps (numbered as design numbers them, e.g. 1, 2.1, 2.2), the loop instructions and build's record instructions, then composed with the engine's blocks by `stage_prompt_compose_parts` (ADR-067 §2). Earlier stages' output reaches it under Previous work.
+- **Prompt:** built from the design's steps (numbered as design numbers them, e.g. 1, 2.1, 2.2), the loop instructions and build's record instructions, then composed with the engine's blocks by `stage_prompt_compose_parts` (ADR-067 §2). Earlier stages' output reaches it under Records.
 - **One call per try:** build makes a single model call per try (#2439).
 - **Inputs by content:** the work plan is found by `earlier_work_plan` in `scripts/lib/earlier-output.sh`; a stage never names another stage's output (ADR-067 §1). Build has no file list (#2508).
 - **Result contract:** results are written through `stage_result_write` (ADR-054 §4). When there is no state file and `ZBUILD_ARTIFACT_DIR` is unset, there is nowhere to write one.

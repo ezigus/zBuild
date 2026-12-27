@@ -16,7 +16,8 @@
 # ones is. Only the listed checks become editable.
 #
 # S1 [change] acceptance_list_supersedes reads design's supersedes records:
-#             path, tag, why; absolute and ../ paths are refused; none → nothing
+#             path, tag, why; absolute and ../ paths are refused, and the
+#             prompt says to leave such a part; none → nothing
 # S2 [change] test-author's prompt lists those checks and says to update them
 # S3 retired (#2439): the loop's context paths went with the loop of calls —
 #             they only scoped what a later call was shown; one call per try
@@ -76,6 +77,7 @@ _author() {
             _ROUTE_LOOP_TERMINATED_REASON=done_sentinel; return 0
         }
         _ta_commit_testfiles() { return 0; }
+        zb_test_dispatch test-author "$TEST_TEMP_DIR/state" design
         cd "$TEST_TEMP_DIR/repo" && test_author_run test-author "$TEST_TEMP_DIR/state/pipeline-state.json"
     ) >/dev/null 2>&1
 }
@@ -86,14 +88,10 @@ assert_contains "[S6] a second supersedes block is read too" "$(acceptance_list_
 print_test_section "S2/S3: test-author with a supersedes block"
 _design with; _author
 _p="$(cat "$TEST_TEMP_DIR/prompt.txt" 2>/dev/null)"
-assert_contains "[S2] the prompt lists the check this change makes wrong" "$_p" "tests/old-test.sh [SPEC-3]"
+assert_contains "[S2] the prompt shows the check this change makes wrong: its record, under Records" "$_p" "tests/old-test.sh"
 assert_contains "[S2] ...with why" "$_p" "is now the v2 result's status key"
 assert_contains "[S2] ...and says to update it to the new behaviour" "$_p" "EXISTING CHECKS THIS CHANGE MAKES WRONG"
-if grep -qF '/etc/passwd' <<< "$_p"; then
-    assert_fail "[S1] a refused path does not reach the prompt" "$_p"
-else
-    assert_pass "[S1] a refused path does not reach the prompt"
-fi
+assert_contains "[S1] a refused path is never one to change: the prompt says to leave it" "$(tr -s '[:space:]' ' ' <<< "$_p")" "A part whose path is absolute, or climbs out with ../, is refused: leave it."
 
 print_test_section "S4: no block"
 _design; _author

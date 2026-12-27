@@ -87,10 +87,8 @@ _in="$(cat)"
 # answers it as a model would (every assertion corresponds) and it is not one
 # of the authoring calls this file counts.
 if [[ "$_in" == *"Your job: judge each test record"* ]]; then
-    # #2678: the check in the record form — each test record holds.
-    _r=""; while IFS= read -r _l; do
-        [[ "$_l" =~ ^(TA[A-Z0-9]+-[0-9]+):\ written\ — ]] && _r+="${BASH_REMATCH[1]}: holds — it holds"$'\n\n'
-    done <<< "$_in"
+    # #2678: the check in the record form — each test record Records marks answer this holds.
+    _r="$(awk '/^### / { on = ($0 ~ /^### test:/) } on && /^- [A-Z0-9]+-[0-9]+ \([^)]*answer this/ { print $2 ": holds — it holds\n" }' <<< "$_in")"
     jq -n --arg r "$_r" '{type:"result",result:$r,usage:{input_tokens:1,output_tokens:1}}'
     exit 0
 fi
@@ -152,6 +150,7 @@ _run() {
         load_template "$TEST_TEMP_DIR/template.yaml" >/dev/null 2>&1
         source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
         zb_test_index_dir "$d/state/artifacts"   # its inputs, as the dispatch hands them on (D-3)
+        zb_test_dispatch_blocks test-author "$d/state" design   # its blocks, Records among them (ADR-067 §2)
         cd "$d/repo" && test_author_run test-author "$d/state/pipeline-state.json"
     ) >/dev/null 2>&1
     printf '%s' "$?"

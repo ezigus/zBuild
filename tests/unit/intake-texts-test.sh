@@ -30,7 +30,7 @@
 #              still written (it reaches jq on a descriptor, never as one)
 # IT6 [change] hydrate's stage file creates issue texts and declares the
 #              body; intake's creates requirements and findings (its
-#              questions), sees issue texts, declares the question type, and
+#              questions), answers issue texts, declares the question type, and
 #              says that
 #              findings about its records stop the run (a person rewrites the
 #              issue)
@@ -47,6 +47,10 @@ source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"
 source "$REPO_ROOT/plugins/tool/hydrate/lib/texts.sh"
 # shellcheck source=../../plugins/agent/intake/lib/reply.sh
 source "$REPO_ROOT/plugins/agent/intake/lib/reply.sh"
+# shellcheck source=../../plugins/agent/intake/lib/prompts.sh
+source "$REPO_ROOT/plugins/agent/intake/lib/prompts.sh"
+# shellcheck source=../lib/record-fixtures.sh
+source "$SCRIPT_DIR/../lib/record-fixtures.sh"
 export ZBUILD_RUN_ID="intake-texts" ZBUILD_STAGE_TRY=1
 # _reply_to <file> <reply> — a reply of intake's taken into its records by the
 # shared take (the model stubbed at the take's ask).
@@ -74,9 +78,13 @@ assert_eq "[IT2] the issue's text: its body, its title the first part; never a c
     'body|Add a flag|7' "$(jq -r '[.records[] | select(.kind == "issue-text") | "\(.fields.form)|\(.fields.parts[0])|\(.fields.parts | length)"] | join(";")' "$H")"
 
 # ── IT3 ──────────────────────────────────────────────────────────────────────
-_s=""; _ireq_shown_v _s "$H"
-assert_eq "[IT3] each part labelled by the record and part that hold it, the title first" \
-    $'ISSUE BODY:\n[HYTEXT-1:1] TITLE: Add a flag\n[HYTEXT-1:2] ## Goal\n[HYTEXT-1:3] Add a flag.\nIt prints its value.\n[HYTEXT-1:4] - run from a stage\n  and say which\n[HYTEXT-1:5] - keep the log\n[HYTEXT-1:6] ```\ncode line\n\nmore code\n```\n[HYTEXT-1:7] Last words.' "$_s"
+# Intake is shown the issue in its Records, each part numbered (the part a
+# source names), the title first; its text says which part is the title.
+_s="$(zb_test_records_of intake "$H")"
+assert_contains "[IT3] each part numbered in the record that holds it, the title first" \
+    "$_s" '- HYTEXT-1: the issue body: Add a flag; form: body; parts: [1] Add a flag [2] ## Goal [3] Add a flag. It prints its value. [4] - run from a stage'
+assert_contains "[IT3] its writing call says part [1] of a body is the title" "$(_IREQ_PX=HY _ireq_write_own 2>/dev/null)" "a body's part
+[1] is the issue's title"
 
 # ── IT4 / IT5 ────────────────────────────────────────────────────────────────
 assert_eq "[IT4] the write succeeds; the files are sound" "0|0|0" "$_rc|$(zb_rec_check "$H" >/dev/null 2>&1; echo $?)|$(zb_rec_check "$F" >/dev/null 2>&1; echo $?)"
@@ -109,9 +117,9 @@ assert_eq "[IT4] written again unchanged: nothing changes" "0|same" "$_rc|$([[ "
 source "$REPO_ROOT/scripts/lib/manifest-records.sh"
 _M="$REPO_ROOT/config/stages/intake.yaml"; _cr=""; zb_manifest_records_v _cr "$_M" creates
 _HM="$REPO_ROOT/config/stages/hydrate.yaml"; _hcr=""; zb_manifest_records_v _hcr "$_HM" creates
-_sv=""; zb_manifest_records_v _sv "$_M" sees
+_sv=""; zb_manifest_records_v _sv "$_M" answers
 declare -A _dv=() _hdv=(); zb_manifest_records_decl_v _dv "$_M"; zb_manifest_records_decl_v _hdv "$_HM"
-assert_eq "[IT6] hydrate creates issue texts; intake creates requirements and findings, and sees issue texts" \
+assert_eq "[IT6] hydrate creates issue texts; intake creates requirements and findings, and answers issue texts" \
     "issue-text|requirement finding|issue-text" "$_hcr|$_cr|$_sv"
 assert_eq "[IT6] ...hydrate declares a body and no comment type; intake a question" "yes|no|yes" \
     "$([[ -n "${_hdv[type.issue-text.body.description]:-}" ]] && echo yes)|$([[ -n "${_hdv[type.issue-text.comment.description]:-}" ]] && echo yes || echo no)|$([[ -n "${_dv[type.finding.question.description]:-}" ]] && echo yes)"

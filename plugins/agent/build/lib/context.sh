@@ -13,13 +13,14 @@ _build_read_acceptance_testfiles() {
 }
 
 # _build_read_design_decisions <design_records> (ISSUE-E / #916, ADR-077)
-# Design's decisions (its decision records, #2678), bounded to
-# _BUILD_DESIGN_DECISIONS_MAX_LINES. Empty stdout when there are none.
-_BUILD_DESIGN_DECISIONS_MAX_LINES="${_BUILD_DESIGN_DECISIONS_MAX_LINES:-120}"
+# Design's decisions (its decision records, #2678), by id. Empty stdout when
+# there are none.
 _build_read_design_decisions() {
-    # The extractor is shared (scripts/lib/acceptance-block.sh) — review-lens
-    # judges against the same decisions (#1654).
-    design_decisions_prose "${1:-}" "$_BUILD_DESIGN_DECISIONS_MAX_LINES"
+    # By id: each is its record, under Records (ADR-067 §2).
+    local _d _ids=""
+    zb_design_load "${1:-}" || return 0
+    for _d in ${_ZBD_DECISIONS[@]+"${_ZBD_DECISIONS[@]}"}; do _ids+="${_ids:+, }${_d%%: *}"; done
+    [[ -z "$_ids" ]] || printf '%s\n' "$_ids"
 }
 
 

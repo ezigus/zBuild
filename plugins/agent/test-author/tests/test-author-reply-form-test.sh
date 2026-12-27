@@ -82,6 +82,9 @@ R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art/artifacts"; mkdir -p "$R/scripts"
 export ZBUILD_REPO_ROOT="$R"
 D="$(zb_test_design "$A" $'DSFLAG: proposed — the flag is kept\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --flag 7\nparts: Then: 7 is kept\n\nDSWIRE: proposed — the CLI\ntype: wiring\nfiles: scripts/zbuild')"
 REC="$A/test-author-output.json"; RF="$TEST_TEMP_DIR/ta-reply.txt"; PF="$TEST_TEMP_DIR/prompt.txt"
+# The check, shown its records as dispatch draws them, in Records (ADR-067 §2);
+# in a subshell, so the template it loads stays out of the calls after it.
+_check_drawn() { ( zb_test_dispatch_blocks test-author "${A%/*}" design; _ta_check "$D" "$R" T2 "$A" ); }
 _bf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _bf "$A/build-output.json" build finding BUWRNG "the flag test cannot pass" '{"about": "DSSTEP-1", "fix": "test"}' >/dev/null )
 _rec() { jq -r "$1" "$REC" 2>/dev/null; }
 _take() {
@@ -217,7 +220,7 @@ _f10="$(_rec '[.records[] | select(.fields.check == "validator:corresponds" and 
 _r="$(_take "$_f10: wrong — that line is a comment marking the case; the assertion above it checks the kept value")"
 assert_eq "[TR10] its answer to its own check's finding is taken" "0|" "$_r"
 : > "$TEST_TEMP_DIR/judged"; _JUDGE="$_tid: holds — it holds"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
-_ta_check "$D" "$R" T2 "$A"
+_check_drawn
 assert_eq "[TR10] the test unchanged, the answer unseen: judged again" "1" "$(grep -c x "$TEST_TEMP_DIR/judged")"
 _tp10="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/tp10")"
 assert_contains "[TR10] ...the check shown its finding" "$_tp10" "the TR10 assertion checks nothing the SPEC says"
@@ -230,7 +233,7 @@ assert_eq "[TR10] accepting it, the check closes the finding" "closed" "$(jq -r 
 _f11="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and (.text | contains("TR11")))][0].id' "$REC")"
 _r="$(_take "$_f11: wrong — the flag test reads the kept value back")"
 : > "$TEST_TEMP_DIR/judged"; : > "$TEST_TEMP_DIR/tp10"; _JUDGE="LOOP_COMPLETE"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
-_ta_check "$D" "$R" T2 "$A"
+_check_drawn
 # Silent on the SPEC it is asked about, it is asked again once (#2775).
 assert_eq "[TR11] no test changed, the answer unseen: the check is called" "0||2" "$_r|$(grep -c x "$TEST_TEMP_DIR/judged")"
 _tp11="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/tp10")"

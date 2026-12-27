@@ -15,7 +15,7 @@
 #   5 [change] ${stage_io_dir}/${run_id} interpolate; ${cycle_feedback_dir} is retired
 #   6 [guard]  flag off (default) writes nothing and leaves the var unset
 #   7 [guard]  each stage runs the plugin its stage file names (ADR-054)
-#   8 [retired] the router's STAGE INPUTS block — the engine's Previous work
+#   8 [retired] the router's STAGE INPUTS block — the engine's Records
 #              carries the paths now (stage-prompt-contract-test)
 #   9 [change] a damaged output is left out of the index and announced, and the
 #              stage is still launched

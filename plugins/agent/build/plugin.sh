@@ -185,12 +185,10 @@ _build_stage_run_inner() {
     #      stage's declared summary (ADR-067 §8); nothing is read here.
     local prompt_input_file="$artifact_dir/build-prompt.txt"
 
-    # #2590 (ADR-069): the steps as build's check knows them — each by its own
-    # number (1, 2.1, 2.2 …), from the steps already loaded. The old renderer
-    # numbered by position, so a step's parts read as 2, 3, 4 (#2532 run
-    # 45102665787). A plan with no steps falls back to the renderer (ADR-027).
+    # The steps are their records, under Records, a changed one marked there
+    # (ADR-067 §2); only a plan with none says so here.
     local plan_payload="(the plan has no steps)"
-    (( ${#_BUILD_STEP_DESC[@]} > 0 )) && _build_steps_list_v plan_payload "$artifact_dir"
+    (( ${#_BUILD_STEP_DESC[@]} > 0 )) && plan_payload=""
 
     # The banner names the loop's round (defaults to 1); operator-visible after #566.
     local _iter_n="${ZBUILD_CYCLE_ITER:-1}"
@@ -212,11 +210,11 @@ _build_stage_run_inner() {
 
     # ADR-067 §2: build's three parts and the engine's blocks, in the one
     # prompt order. Build's own latest summary — and every earlier stage's
-    # output — reaches it under Previous work; the repository's guidance for
+    # output — reaches it under Records; the repository's guidance for
     # build under From the repo.
     local _bp_composed
     if ! _bp_composed="$(stage_prompt_compose_parts "$(cat "$prompt_input_file")")"; then
-        error "_build_stage_run_inner: the prompt could not be composed — the engine's blocks are missing"
+        error "_build_stage_run_inner: the prompt could not be composed from the engine's blocks"
         return 1
     fi
     printf '%s\n' "$_bp_composed" > "$prompt_input_file"

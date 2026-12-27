@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/lib/stage-previous-work.sh — the Previous work block of the engine's
+# scripts/lib/stage-previous-work.sh — the Records block of the engine's
 # prompt contract (ADR-067 §2).
 #
 # Every stage receives the latest output of every stage that has run, its own
@@ -30,11 +30,10 @@ source "${BASH_SOURCE[0]%/*}/stage-previous-records.sh"
 # is the same for every stage. No default branch, or no readable repository: no
 # line.
 _sp_work_changed_line() {
-    local repo_root="$1" base files line n=0 shown=""
-    [[ -n "$repo_root" ]] || return 0
-    base="$(zbuild_resolve_merge_base "$repo_root")"
-    [[ -n "$base" ]] || return 0
-    files="$(git -C "$repo_root" diff --name-only "$base" -- 2>/dev/null)" || return 0
+    local repo_root="$1" trunk="" c files="" line n=0 shown=""
+    [[ -n "$repo_root" ]] || return 0; zbuild_resolve_default_branch_v trunk "$repo_root"; [[ -n "$trunk" ]] || return 0
+    # One git, from where the branch left the remote's default branch, else the local one (ADR-065).
+    for c in "origin/$trunk" "$trunk"; do files="$(git -C "$repo_root" diff --name-only --merge-base "$c" -- 2>/dev/null)" && break; done || return 0
     while IFS= read -r line; do
         [[ -n "$line" ]] || continue
         n=$((n + 1))
@@ -117,7 +116,7 @@ _sp_last_good_put() {
     _sp_put '\nIts last good output, from an earlier attempt (verdict: %s — %s)\n' "$_gv" "${_gr:0:$_ZB_SP_SUMMARY_MAX_BYTES}"
 }
 
-# ─── Previous work ───────────────────────────────────────────────────────────
+# ─── Records ───────────────────────────────────────────────────────────
 # _sp_manifest_roles <manifest> <state_dir> — one line per output that plays a
 # role: "S<TAB>path" (summary: true), "E<TAB>path" (errors: true), "P<TAB>path"
 # (primary: true), "R<TAB>path" (required: true), for every output that
@@ -228,8 +227,8 @@ _stage_block_previous_work() {
         printf 'What has been done before you, by kind. Use what your job needs.\n'
     fi
     if [[ -z "$takes" || "$takes" == *" change "* ]]; then
-        local changed; changed="$(_sp_work_changed_line "$repo_root")"
-        [[ -n "$changed" ]] && printf '\n%s\n' "$changed"
+        [[ -n "${_ZB_SP_REDRAW-}" && "${_ZB_SP_CHANGED_FOR-}" == "$repo_root" ]] || { _ZB_SP_CHANGED="$(_sp_work_changed_line "$repo_root")"; _ZB_SP_CHANGED_FOR="$repo_root"; }
+        [[ -n "${_ZB_SP_CHANGED-}" ]] && printf '\n%s\n' "$_ZB_SP_CHANGED"
     fi
 
     # Everything read once, in one jq (#2491, ADR-065 §5): the stages in the
@@ -241,14 +240,16 @@ _stage_block_previous_work() {
     local -a _pw_args=(--argjson st '[]')
     [[ -s "$state_file" ]] && _pw_args=(--slurpfile st "$state_file")
     if [[ -n "$index" && -s "$index" ]]; then _pw_args+=(--slurpfile ix "$index"); else _pw_args+=(--argjson ix '[]'); fi
+    # A redraw reuses its dispatch's first reads: the state, the index, the changed files (ADR-065).
+    [[ -n "${_ZB_SP_REDRAW-}" && "${_ZB_SP_READ_FOR-}" == "$state_file|$index" ]] || { _ZB_SP_READ="$(jq -rn "${_pw_args[@]}" '(($st[0] // {}) as $r | ($r.stage_statuses // {}) | keys_unsorted[]
+                    | "S\t\(.)\t\($r.stage_verdicts[.] // "")"),
+                    (($ix[0].inputs // {}) | to_entries | sort_by(.key)[]
+                    | "I\t\(.key)\t\(if (.value|type) == "array" then (.value | join("\u001f")) + "\u001f" else .value end)")' 2>/dev/null || true)"; _ZB_SP_READ_FOR="$state_file|$index"; }
     while IFS=$'\t' read -r _pw_t k v; do
         if [[ "$_pw_t" == I ]]; then _pw_ins+=("$k"$'\t'"$v"); continue; fi
         [[ -n "$k" && -z "${seen[$k]:-}" ]] || continue
         seen[$k]=1; order+=("$k"); verdicts[$k]="$v"
-    done < <(jq -rn "${_pw_args[@]}" '(($st[0] // {}) as $r | ($r.stage_statuses // {}) | keys_unsorted[]
-                    | "S\t\(.)\t\($r.stage_verdicts[.] // "")"),
-                    (($ix[0].inputs // {}) | to_entries | sort_by(.key)[]
-                    | "I\t\(.key)\t\(if (.value|type) == "array" then (.value | join("\u001f")) + "\u001f" else .value end)")' 2>/dev/null || true)
+    done <<< "${_ZB_SP_READ-}"
     while IFS= read -r k; do
         [[ -n "$k" && -z "${seen[$k]:-}" ]] || continue
         seen[$k]=1; order+=("$k")
@@ -462,20 +463,19 @@ _sp_put() { local _x; printf -v _x -- "$@"; _SP_PW+="$_x"; }  # onto the caller'
 
 # _sp_kind_sections <records> <kinds-text> <parts-var> <order-var> — one
 # section a kind (ADR-067 §2): its records, then what earlier outputs of that
-# kind say; a kind with outputs and no records after, then other work. The
-# records come between marks a judging call takes out (#2470).
+# kind say; a kind with outputs and no records after, then other work. Every
+# call is shown the records, a judging call too: no stage draws them (ADR-067 §2).
 _sp_kind_sections() {
-    local _r="$1" _kt=$'\n'"$2" _sec _head _body _k _ob="" _oe=""
+    local _r="$1" _kt=$'\n'"$2" _sec _head _body _k
     local -n _skp="$3" _sko="$4"; local -A _done=()
-    [[ -n "${_ZB_SP_MARK_OWN:-}" ]] && { _ob="$_ZB_SP_OWN_BEGIN"; _oe="$_ZB_SP_OWN_END"; }
-    if [[ -n "$_r" && "$_r" != "### "* ]]; then printf '\n%s%s\n%s' "$_ob" "$_r" "$_oe"; _r=""; fi
-    [[ -n "$_r" ]] && printf '\n%sAnswer each record shown in full by its id, with an answer word its section names (each word'"'"'s meaning is under its kind above), giving your evidence for any answer that disputes it.\n%s' "$_ob" "$_oe"
+    if [[ -n "$_r" && "$_r" != "### "* ]]; then printf '\n%s\n' "$_r"; _r=""; fi
+    [[ -n "$_r" ]] && printf '\nAnswer each record shown in full by its id, with an answer word its section names (each word'"'"'s meaning is under its kind above), giving your evidence for any answer that disputes it.\n'
     while [[ -n "$_r" ]]; do
         if [[ "$_r" == *$'\n\n### '* ]]; then _sec="${_r%%$'\n\n### '*}"; _r="### ${_r#*$'\n\n### '}"; else _sec="$_r"; _r=""; fi
         _head="${_sec%%$'\n'*}"; _body=""; [[ "$_sec" == *$'\n'* ]] && _body="${_sec#*$'\n'}"
         _k="${_head#'### '}"; _k="${_k%%:*}"
         printf '\n%s\n' "$_head"
-        [[ -n "$_body" ]] && printf '%s%s\n%s' "$_ob" "$_body" "$_oe"
+        [[ -n "$_body" ]] && printf '%s\n' "$_body"
         printf '%s' "${_skp[$_k]:-}"; _done[$_k]=1
     done
     for _k in ${_sko[@]+"${_sko[@]}"}; do

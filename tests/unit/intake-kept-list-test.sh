@@ -14,7 +14,7 @@
 # K3 [guard]  a change to intake's instructions makes the calls
 # K4 [guard]  another engine makes the calls
 # K5 [guard]  a list with no record of what it was written from makes the calls
-# K7 [change] a kept list's result still carries the issue's terms and the ids
+# K7 [change] a kept list's result still carries the ids
 #             the issue writes (#2678: they travel in intake's result)
 # K9 [change] an old requirements.json is never read: intake's records are its
 #             only last list
@@ -63,7 +63,7 @@ _intake() {
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     _test_hydrate_run
-    intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+    zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
     RES="$ARTIFACT_DIR/intake-output.json"; SUM="$(cat "$ARTIFACT_DIR/intake-summary.md" 2>/dev/null)"
 }
 # A fresh run: no list, and no texts of the issue hydrate kept (audit D2/D3).
@@ -126,10 +126,10 @@ unset MOCK_GH_COMMENTS
 _BODY7=$'1. Print each line once (as RQKEEP-1 of #1 asked).\n2. Keep the exit code.\n\n## Terms\n\n- gate: the check'
 _set_gh_mock "Make the gate quieter" "$_BODY7" 0
 _fresh
-assert_eq "[K7] setup: the first run carries the terms and the issue's ids" "yes" "$(jq -r 'if (.data.terms // "") != "" and (.data.issue_ids // []) == ["RQKEEP-1"] then "yes" else "no" end' "$RES" 2>/dev/null)"
-_m1="$(jq -c '.data | {terms, issue_ids}' "$RES" 2>/dev/null)"
+assert_eq "[K7] setup: the first run carries the issue's ids" "yes" "$(jq -r 'if (.data.issue_ids // []) == ["RQKEEP-1"] then "yes" else "no" end' "$RES" 2>/dev/null)"
+_m1="$(jq -c '.data | {issue_ids}' "$RES" 2>/dev/null)"
 _intake
-assert_eq "[K7] a kept run (no model call) still carries both" "0|$_m1" "$(_calls)|$(jq -c '.data | {terms, issue_ids}' "$RES" 2>/dev/null)"
+assert_eq "[K7] a kept run (no model call) still carries them" "0|$_m1" "$(_calls)|$(jq -c '.data | {issue_ids}' "$RES" 2>/dev/null)"
 
 # ── K8 ───────────────────────────────────────────────────────────────────────
 _set_gh_mock "Make the gate quieter" "$_BODY7" 1

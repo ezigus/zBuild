@@ -77,7 +77,7 @@ cat >> "$PLUGINS_ROOT/agent/test-author/manifest.yaml" <<'MF'
     required: false
 records:
   creates: [finding, test]
-  sees: [design-part]
+  answers: [design-part]
 MF
 sed -i.bak 's/^id_prefix: .*/id_prefix: TA/' "$PLUGINS_ROOT/agent/test-author/manifest.yaml"
 # design keeps its parts as records, as the real design does.
@@ -133,7 +133,7 @@ cat >> "$PLUGINS_ROOT/agent/build/manifest.yaml" <<'MF'
     required: false
 records:
   creates: [finding, change]
-  sees: [design-part, test]
+  answers: [design-part, test]
 MF
 cat > "$PLUGINS_ROOT/agent/build/plugin.sh" <<'PLUG'
 build_run() {
@@ -301,7 +301,7 @@ cat >> "$PLUGINS_ROOT/agent/lint/manifest.yaml" <<'MF'
     required: false
 records:
   creates: [finding]
-  sees: [change]
+  answers: [change]
 MF
 sed -i.bak 's/^id_prefix: .*/id_prefix: LI/' "$PLUGINS_ROOT/agent/lint/manifest.yaml"
 cat > "$PLUGINS_ROOT/agent/lint/plugin.sh" <<'PLUG'
@@ -321,7 +321,7 @@ cat >> "$PLUGINS_ROOT/agent/check/manifest.yaml" <<'MF'
     required: false
 records:
   creates: [finding]
-  sees: [change]
+  answers: [change]
 MF
 sed -i.bak 's/^id_prefix: .*/id_prefix: CK/' "$PLUGINS_ROOT/agent/check/manifest.yaml"
 cat > "$PLUGINS_ROOT/agent/check/plugin.sh" <<'PLUG'

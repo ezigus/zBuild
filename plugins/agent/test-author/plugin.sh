@@ -154,42 +154,21 @@ test_author_run() {
         return 0
     fi
 
-    # ── The contract, and ONLY the contract ─────────────────────────────────
-    # #1978: naming a SPEC by id while its requirement sits 130 lines away is
-    # how an assertion comes to test something else. The text travels with the id.
-    local sid n=0 n_done=0 spec_block="" _ta_blk _ta_p _ta_need="" _ta_code=""
-    # #2467: the block read once; each SPEC's status, words and parts from it.
+    # ── The contract: the SPECs it answers, each its record under Records ───
+    # (ADR-067 §2): this text names none and copies none; Records draws and
+    # marks each SPEC it writes a test for, with its tag, words and parts.
+    local sid n=0 n_done=0 _ta_blk _ta_need="" _ta_code=""
+    # #2467: the block read once; each SPEC's status from it.
     _ta_blk="$design"; zb_design_load "$design" || true
-    # #2508: the test files already holding each SPEC's tag, found once.
-    local -A _ta_files=()
-    acceptance_spec_files_v _ta_files "$design" "$repo"
     while IFS= read -r sid; do
         [[ -n "$sid" ]] || continue
-        local _st="" _txt="" _tfs
+        local _st=""
         _acceptance_spec_line "$_ta_blk" "$sid" && _st="$_ACC_SPEC_STATUS"
         # #2525 (ADR-069 §4): a doc has no test; issue-acceptance reads it.
         [[ "$_st" == "doc" ]] && continue
         # #2517 (ADR-069): a done requirement gets a test too — it proves the
         # finished change still does what the old code did.
         [[ "$_st" == "done" ]] && n_done=$(( n_done + 1 ))
-        _txt="$_ACC_SPEC_TEXT"
-        local -a _ta_parts=()
-        acceptance_parts_shown_v _ta_parts "$_ACC_SPEC_PARTS"
-        _tfs="${_ta_files[$sid]:-}"
-        spec_block="${spec_block}- ${sid} [${_st:-code}] ${_txt}"$'\n'
-        for _ta_p in ${_ta_parts[@]+"${_ta_parts[@]}"}; do
-            spec_block="${spec_block}    ${_ta_p%%$'\t'*}: ${_ta_p#*$'\t'}"$'\n'
-        done
-        # #2269: what the status demands of the test, in before-and-after words.
-        if [[ "$_st" == "no-code" ]]; then
-            spec_block="${spec_block}    its test must pass after this change; it need not fail before"$'\n'
-        elif [[ "$_st" == "done" ]]; then
-            spec_block="${spec_block}    the code from before this change already does this: its test must pass on that code, and after this change"$'\n'
-        else
-            spec_block="${spec_block}    its test must FAIL on the code as it was before this change, and pass after"$'\n'
-        fi
-        spec_block="${spec_block}    tag: $(acceptance_spec_tag "$sid")"$'\n'
-        [[ -n "$_tfs" ]] && spec_block="${spec_block}    already in: ${_tfs}"$'\n'
         _ta_need+="$sid "
         [[ -z "$_st" || "$_st" == code ]] && _ta_code+="$sid "
         n=$(( n + 1 ))
@@ -216,32 +195,17 @@ test_author_run() {
         sup_block="${sup_block}- ${_sp} ${_st}: ${_sw}"$'\n'
     done < <(acceptance_list_supersedes "$design" 2>/dev/null || true)
     local sup_section=""
-    if [[ -n "$sup_block" ]]; then
-        sup_section="
-EXISTING CHECKS THIS CHANGE MAKES WRONG — these assertions exist already and assert the old behaviour. Update each to the behaviour this change introduces (the requirements above), keeping its tag. These are the only foreign tags you may change:
-${sup_block}"
-    fi
+    [[ -n "$sup_block" ]] && sup_section="
+EXISTING CHECKS THIS CHANGE MAKES WRONG — the plan's parts of type supersedes, under Records: assertions that exist already and assert the old behaviour. Update each to the behaviour this change introduces (the requirements above), keeping its tag. These are the only foreign tags you may change. A part whose path is absolute, or climbs out with ../, is refused: leave it.
+"
 
     # ADR-067 §1 (2026-11-14): which tests, in which files and how is this
-    # stage's, not the design's — it is shown the issue, which may name them.
-    local issue_section="" terms_section="" _ta_terms="" _ta_req="" _ta_ir="" _ta_issue _ta_d="${artifact_dir:-${artifacts_dir:-${art:-}}}"
-    _ta_issue="$(earlier_issue_text "$_ta_d" "${state_dir:-}" 2>/dev/null || true)"
-    [[ -n "$_ta_issue" ]] && issue_section="
-THE ISSUE (what was asked for — where it names the files a requirement's tests go in, put them there):
-${_ta_issue}
+    # stage's, not the design's — the issue may name them: its text, under
+    # Records, a word its Terms section defines meaning that and only that.
+    local issue_section="" _ta_d="${artifact_dir:-${artifacts_dir:-${art:-}}}"
+    [[ -n "$(earlier_issue_text "$_ta_d" "${state_dir:-}" 2>/dev/null || true)" ]] && issue_section="
+THE ISSUE — its text, under Records: where it names the files a requirement's tests go in, put them there. A word its Terms section defines means that, and only that.
 "
-    # #2555 (ADR-069): the issue's terms, word for word, as intake copied them (its result).
-    earlier_requirements_pair_v _ta_req _ta_ir "$_ta_d" "${state_dir:-}" 2>/dev/null
-    acceptance_terms_v _ta_terms "$_ta_ir"
-    [[ -n "$_ta_terms" ]] && terms_section="
-TERMS (what the issue says each of these words means, and only this):
-${_ta_terms}
-"
-
-    # #2579 (ADR-067 §7): a SPEC that changed since its check last judged it.
-    local _ta_chg=""; [[ -n "$_ta_need" ]] && declare -F _ta_changed_specs_v >/dev/null 2>&1 && _ta_changed_specs_v _ta_chg "$art" "$_ta_blk" $_ta_need
-    # #2445: what is already written, found by script, not re-read by the model.
-    local written_block; written_block="$(_ta_written_list "$design" "$repo" "$_ta_need")"
 
     # #2507 (ADR-067 §7): the existing code is read in the copy of the code from
     # before this change — on a rerun the working copy already holds the
@@ -259,9 +223,9 @@ The commit this branch started from is a copy at ${_ta_base}. When a test needs 
     local _ta_reply_file="${ZBUILD_STAGE_SCRATCH:-$art}/test-author-reply.txt" _ta_rec_ask=""
     : > "$_ta_reply_file" 2>/dev/null || true
     _ta_records_instructions_v _ta_rec_ask "$_ta_reply_file"
-    # #2308: the stage's own text in three parts (ADR-067 §2).
-    # The example is a SPEC of this contract: its ids are design's (#2678).
-    local _spec_tag1; _spec_tag1="$(acceptance_spec_tag "${_ta_need%% *}")"
+    # #2308: the stage's own text in three parts (ADR-067 §2). A tag's form,
+    # with no SPEC named (#2678: its ids are design's).
+    local _spec_tag1; _spec_tag1="$(acceptance_spec_tag "<its id>")"
     local _ta_globs; zb_test_path_globs_v _ta_globs "$repo"
     local prompt
     prompt="$(cat <<EOF
@@ -287,14 +251,11 @@ A test that needs data another part of the code writes — a file, a record, a f
 
 Every test and assertion you write traces to a SPEC below, and carries its tag; a change to an existing test for what a step of the plan changes traces to that step. What you own is the tests the SPECs ask for: a finding that asks for a test of a change no SPEC asks for, answer not-mine with fix: change — no SPEC asks for this change, and what nothing asks for is taken out. Your own check refuses an assertion that names no SPEC and tests what no SPEC asks for.
 
-Tag each assertion in its label. Each tag names one SPEC, exactly as shown — e.g. ${_spec_tag1} — and a line holds one tag. An assertion that proves two SPECs is written twice, one line per SPEC, each with its own tag. A tag on a line this branch added is yours: one whose SPEC is not in this contract is stale from an earlier plan — remove the tag and keep the assertion.
-Some test files may already hold assertions from an earlier attempt at this contract: keep what is right, finish what is missing, fix what is wrong.
-
-Already written (found by script: each testfile, and the requirements whose tag it already holds):
-${written_block}
+Tag each assertion in its label. Each tag names one SPEC by its id, in the form ${_spec_tag1}, and a line holds one tag. An assertion that proves two SPECs is written twice, one line per SPEC, each with its own tag. A tag on a line this branch added is yours: one whose SPEC is not in this contract is stale from an earlier plan — remove the tag and keep the assertion.
+Some test files may already hold assertions from an earlier attempt at this contract — search the test folders for each SPEC's tag: keep what is right, finish what is missing, fix what is wrong.
 If every requirement below already has its test and no finding is open for you, do not rewrite them: confirm they test what their requirement demands and end with LOOP_COMPLETE.
 
-Findings about your tests are yours (under Previous work): a test that already passes on the code from before this change, a test that fails on the new code, a test that flags code that already meets its requirement, a test file far slower than the rest, a test said to be wrong, with its reason. Fix the test from its requirement, or say why the test is right. When you are told a test of yours fails, run that test file and find out why before you change it: fix what is wrong, and never delete an assertion to make a test pass.
+Findings about your tests are yours (under Records): a test that already passes on the code from before this change, a test that fails on the new code, a test that flags code that already meets its requirement, a test file far slower than the rest, a test said to be wrong, with its reason. Fix the test from its requirement, or say why the test is right. When you are told a test of yours fails, run that test file and find out why before you change it: fix what is wrong, and never delete an assertion to make a test pass.
 
 ### Your records
 ${_ta_rec_ask}
@@ -309,8 +270,12 @@ LOOP_COMPLETE
 ## What you judge against
 The requirements below. Write what each requirement DEMANDS, not what some implementation might do.
 
-REQUIREMENTS:
-${spec_block}${_ta_chg}${sup_section}${terms_section}${issue_section}${base_section}
+REQUIREMENTS — the plan's parts of type spec, under Records: each with its tag (code, done, no-code or doc), its words and its Given, When and Then parts. What its tag demands of its test:
+- code: its test must FAIL on the code as it was before this change, and pass after.
+- done: the code from before this change already does this: its test must pass on that code, and after this change.
+- no-code: its test must pass after this change; it need not fail before.
+- doc: it has no test: write none for it.
+${sup_section}${issue_section}${base_section}
 ## What you must not do
 - Do not read code in the working copy, other than files in the repository's test folders: read the existing code in the copy of the code from before this change. Do not guess at code this change has not written yet; write what the requirement demands of it.
 - Run nothing else: run only a test file of yours that you are told fails, and never the suite or lint. When you finish, the test files you create or change are run on the code from before this change. A test for a requirement that needs code must fail there for the reason you intend, not because of a mistake in the test; one that passes there, or prints no line tagged for its SPEC, comes back to you.
@@ -340,7 +305,7 @@ EOF
     local _composed
     if ! _composed="$(stage_prompt_compose_parts "$prompt")"; then
         _ta_write_result "$art" "misconfigured" \
-            "the prompt could not be composed — the engine's blocks are missing" "$n"
+            "the prompt could not be composed from the engine's blocks" "$n"
         return 1
     fi
     prompt="$_composed"
@@ -452,7 +417,7 @@ EOF
     _TA_CORR_FINDINGS+=(${_TA_TREE_FINDINGS[@]+"${_TA_TREE_FINDINGS[@]}"} ${_TA_SECRET_FINDINGS[@]+"${_TA_SECRET_FINDINGS[@]}"})
     # #2460 (ADR-021 §4): what its own check found ends the try `unusable`,
     # the findings in its result: the engine runs test-author again, and the
-    # next try is shown them under Previous work — as design is (ADR-069 §3).
+    # next try is shown them under Records — as design is (ADR-069 §3).
     if [[ ${#_TA_CORR_FINDINGS[@]} -gt 0 || ${_TA_CHECK_OPEN:-0} -gt 0 ]]; then
         _ta_emit "test_author.checks.failed" "findings=$(( ${#_TA_CORR_FINDINGS[@]} + ${_TA_CHECK_OPEN:-0} ))"
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"

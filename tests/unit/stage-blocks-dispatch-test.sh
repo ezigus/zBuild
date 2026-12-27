@@ -4,9 +4,9 @@
 # model, and launches it without checking what it "needs" (ADR-067, amended).
 #
 #   D1 [change]: a dispatched stage sees ZBUILD_STAGE_BLOCKS with the three
-#                blocks written: From the repo, Previous work, Rules
+#                blocks written: From the repo, Records, Rules
 #   D2 [retired]: (#2363) the per-stage record of what moved since a stage ran
-#                is gone; Previous work says once what the work has changed
+#                is gone; Records says once what the work has changed
 #   D3 [change]: a stage is launched even when an output it once declared it
 #                required is absent — a missing prerequisite is its own check
 #   D4 [change]: a map member, a stage of its own (ADR-054), gets its own blocks
@@ -118,11 +118,11 @@ assert_eq "[D3] launched although a once-required output is absent (rc=0)" "0" "
 assert_file_exists "[D3] the stage ran" "$TEST_TEMP_DIR/sbt-seen.txt"
 assert_eq "[D1] the stage saw its blocks directory" "$STATE/runtime/blocks/sb-tool" "$(_seen blocks)"
 assert_eq "[D1] From the repo was written" "present" "$(_seen from-repo)"
-assert_eq "[D1] Previous work was written" "present" "$(_seen previous-work)"
+assert_eq "[D1] Records was written" "present" "$(_seen previous-work)"
 assert_eq "[D1] Rules were written" "present" "$(_seen rules)"
-assert_contains "[D1] Previous work shows the producer's output" \
+assert_contains "[D1] Records shows the producer's output" \
     "$(cat "$TEST_TEMP_DIR/previous-work.md" 2>/dev/null)" "An earlier output (verdict: "
-assert_contains "[D1] the run's record counts the one earlier output Previous work carried (#2863)" \
+assert_contains "[D1] the run's record counts the one earlier output Records carried (#2863)" \
     "$(grep -F stage.previous_work.written "$EVENTS" 2>/dev/null)" '"stages":"1"'
 assert_contains "[D1] Rules: the per-call budget, the same for every stage" \
     "$(cat "$TEST_TEMP_DIR/rules.md" 2>/dev/null)" "Your budget: each model call has"

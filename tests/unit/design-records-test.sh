@@ -100,7 +100,8 @@ _design() {
           n="$(grep -c 'Your job: write the plan' "$P")"; (( n > ${#W[@]} )) && n=${#W[@]}
           _ROUTE_RESPONSE="${W[n-1]}"; return 0
       }
-      export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json"
+      export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$ART"
+      zb_test_dispatch_blocks design "$FIX/state" hydrate intake
       _design_stage_run_inner "$FIX/state/scope-manifest.md" "$ART" ) >/dev/null 2>&1
     jq -r '.outcome' "$ART/design-output.json" 2>/dev/null
 }
@@ -112,11 +113,13 @@ STEPS=$'DSSTEP: proposed — read --flag in the argument loop\ntype: step\nareas
 PRNT=$'DSPRNT: proposed — the kept value is printed\ntype: spec\ntag: code\nrequirements: RQPRNT-1\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed'
 
 # ── DR1 / DR4 ────────────────────────────────────────────────────────────────
-W=("$SPECS"$'\n\n'"$STEPS")
+# The requirements are shown in full: the writing call owes each its status (ADR-067 §4).
+HOLDS=$'\n\nRQFLAG-1: holds — the plan covers it\n\nRQPRNT-1: holds — the plan covers it'
+W=("$SPECS"$'\n\n'"$STEPS$HOLDS")
 V=('RQFLAG-1: holds — covered by DSFLAG-1')
 _o="$(_design)"
 _p1="$(_prompt 1)"
-assert_contains "[DR1] the writing call is shown the issue's requirements as intake's records" "$_p1" "RQPRNT-1: open — Print its value when set."
+assert_contains "[DR1] the writing call is shown the issue's requirements as intake's records" "$_p1" "- RQPRNT-1 (answer this): Print its value when set."
 assert_eq "[DR1] a SPEC: its tag, the requirements it covers, its parts in order (a comma kept)" \
     'DSFLAG-1|code|RQFLAG-1|["Given: the CLI, in a shell","When: the CLI is run with --flag 7","Then: the value 7 is kept"]' \
     "$(_rec '.records[] | select(.id == "DSFLAG-1") | "\(.id)|\(.fields.tag)|\(.fields.requirements | join(","))|\(.fields.parts | tojson)"')"
@@ -128,11 +131,11 @@ assert_eq "[DR4] a requirement no SPEC covers: an open finding of design's scrip
 assert_contains "[DR4] ...naming the requirement" "$(_rec '[.records[] | select(.kind == "finding")][0].text')" "requirement RQPRNT-1 from the issue is not covered by any SPEC"
 
 export ZBUILD_STAGE_TRY=2
-W=("$PRNT"$'\n\nDSFLAG-1: proposed — the --flag option is read and kept\nparts: When: the CLI is run with --flag 7\nparts: Then: the value 7 is kept')
+W=("$PRNT"$'\n\nDSFLAG-1: proposed — the --flag option is read and kept\nparts: When: the CLI is run with --flag 7\nparts: Then: the value 7 is kept'"$HOLDS")
 V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
 _o="$(_design)"
 _p1="$(_prompt 1)"
-assert_contains "[DR4] the next try is shown its design, in the record form" "$_p1" $'DSFLAG-1: proposed — the --flag option is read and kept'
+assert_contains "[DR4] the next try is shown its design, in the record form" "$_p1" "- DSFLAG-1: the --flag option is read and kept"
 assert_contains "[DR4] ...and the finding of its check" "$_p1" "requirement RQPRNT-1 from the issue is not covered by any SPEC"
 assert_eq "[DR4] a SPEC's fields changed by its reply (design edits its own); the finding closed; the design passes" \
     'pass|["When: the CLI is run with --flag 7","Then: the value 7 is kept"]|closed' \
@@ -194,7 +197,7 @@ _IX+=("test_author_records=$ART/test-author-output.json"); zb_test_stage_index "
 W=($'TAFLAG-1: fixed — DSFLAG-1 now says what a test sees\n\nDSVNON-1: wrong — DSPRNT-1 says what is printed: flag: 7 is printed')
 V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
 _o="$(_design)"
-assert_contains "[DR6] the finding another stage raised about design's part is shown to it" "$(_prompt 1)" "TAFLAG-1: open — DSFLAG-1 cannot be tested as written"
+assert_contains "[DR6] the finding another stage raised about design's part is shown to it" "$(_prompt 1)" "- TAFLAG-1 (answer this): DSFLAG-1 cannot be tested as written; about DSFLAG-1"
 assert_eq "[DR6] ...and its answer is kept in design's records" "fixed" "$(_rec '[.answers[] | select(.id == "TAFLAG-1")][0].state')"
 
 # ── DR8 ──────────────────────────────────────────────────────────────────────

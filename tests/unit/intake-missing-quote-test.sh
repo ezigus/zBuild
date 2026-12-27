@@ -82,7 +82,7 @@ _intake() {
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     _test_hydrate_run
-    intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+    zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null || echo MISSING)"
     CALLS="$(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0)"
 }

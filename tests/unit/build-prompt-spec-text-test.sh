@@ -16,18 +16,18 @@
 # discrimination, never correspondence.
 #
 #   SPEC-1 [change]: acceptance_spec_text returns a SPEC's requirement text
-#   SPEC-2 [change]: the ACCEPTANCE TESTS section renders that text with the id
-#   SPEC-3 [change]: the SPEC IDS section renders it too — it is the section
-#                    that says "you MUST cover"
-#   SPEC-4 [guard] : a SPEC whose text cannot be resolved degrades to id-only
-#                    rather than dropping the id or crashing the stage
+#   SPEC-2 [change]: the prompt says where the SPECs are: their records, drawn
+#                    under Records (build-stage-run SPEC-30, ADR-067 §2)
+#   SPEC-3 [change]: the must-cover section names no SPEC: Records draws each once
+#   SPEC-4 [guard] : a SPEC whose text cannot be resolved still gives a prompt
+#                    rather than crashing the stage
 #   SPEC-6 [change]: context.sh actually BUILDS the id+text list — a formatter
 #                    that can render text nothing feeds it is inert
 #   B1 (#2304, ADR-069 §4): an already-done requirement is not in build's list
 #   B2 (#2525, ADR-069 §4): a [doc] requirement is in build's list, told to make
-#      the doc say it — no test checks it
-#   B3 (ADR-067 §2): each requirement's words are in build's own section once,
-#      on its line in the must-cover list
+#      the doc say what it says — no test checks it
+#   B3 (ADR-067 §2): no requirement's words are in build's own section: they are
+#      its record's, drawn once, under Records
 #   SPEC-5 [change]: build does not author or modify assertions at all (#2022).
 #                    The branching rule this SPEC once described still let build
 #                    decide an assertion did not test its SPEC and rewrite it —
@@ -125,23 +125,18 @@ PROMPT="$(_compose)"
 # ─── SPEC-2 / SPEC-3: both demanding sections carry the text ─────────────────
 print_test_section "2. the ACCEPTANCE TESTS section states each requirement"
 
-assert_contains "[SPEC-2] SPEC-7's requirement text is in the prompt" \
-    "$PROMPT" "live under data:{} not at the top level"
-assert_contains "[SPEC-2] SPEC-1's requirement text is in the prompt" \
-    "$PROMPT" "result_contract=2 at the top level"
+assert_contains "[SPEC-2] the prompt says where the SPECs are: their records, under Records" "$PROMPT" \
+    "Your change is done when the test for every SPEC passes: the design-part records of type spec, under Records."
 
 print_test_section "3. the SPEC IDS section states them too"
 
 # The id-only line is what let the drift through; the text must sit ON the line
 # that says "you MUST cover", not merely somewhere in the file.
 _ids_section="$(awk '/REQUIREMENTS YOUR CODE MUST MEET/,/^## /' <<< "$PROMPT")"
-assert_contains "[SPEC-3] the must-cover list names what SPEC-7 requires" \
-    "$_ids_section" "live under data:{} not at the top level"
-assert_contains "[SPEC-3] and what SPEC-9 requires" \
-    "$_ids_section" "does not construct artifact paths internally"
+assert_eq "[SPEC-3] the must-cover section names no SPEC: each is drawn once, under Records" "0" "$(grep -c 'SPEC-[0-9]' <<< "$_ids_section")"
 
 _n3="$(grep -o 'live under data:{} not at the top level' <<< "$PROMPT" | wc -l | tr -d ' ')"
-assert_eq "[B3] each requirement's words are in the prompt once" "1" "$_n3"
+assert_eq "[B3] no requirement's words are in build's own section: Records draws them" "0" "$_n3"
 
 # ─── SPEC-4: unresolvable text degrades, never drops or crashes ──────────────
 print_test_section "4. an unresolvable SPEC degrades to id-only"
@@ -153,12 +148,7 @@ _build_compose_prompt_body \
     "$_out2" "== H ==" "PLAN" "INSTR" "" \
     "plugins/tool/test/tests/test-test.sh" \
     "$(printf 'SPEC-1\nSPEC-7\n')" 1 >/dev/null 2>&1 || true
-PROMPT2="$(cat "$_out2" 2>/dev/null)"
 
-assert_contains "[SPEC-4] the id still appears when its text cannot be resolved" \
-    "$PROMPT2" "SPEC-7"
-assert_contains "[SPEC-4] the line still says its test exists" \
-    "$PROMPT2" "its test exists"
 if [[ -s "$_out2" ]]; then
     assert_pass "[SPEC-4] the stage still produces a prompt"
 else
@@ -222,10 +212,9 @@ requirements: RQWRIT-1")"
     _build_compose_prompt_body "$_doc_out" "== H ==" "PLAN" "INSTR" "" "" \
         "$(_build_gather_acceptance_specs "$_doc_design" 2>/dev/null)" 1 >/dev/null 2>&1 || true
     _doc_p="$(cat "$_doc_out" 2>/dev/null)"
-    assert_contains "[B2] a [doc] requirement is in build's list" "$_doc_p" "the stage doc says where the result goes"
-    assert_contains "[B2] ...told to make the doc say it, with no test" "$_doc_p" \
-        "→ a doc change: make the doc say this; no test checks it"
-    assert_eq "[B2] ...and not told its test exists" "1" "$(grep -c 'its test exists' <<< "$_doc_p" || true)"
+    assert_contains "[B2] a [doc] SPEC: build is told one has no test, and to make the doc say what it says" "$_doc_p" \
+        "A SPEC tagged doc has no test: make the doc say what it says."
+    assert_eq "[B2] ...told only when the plan has one" "0" "$(grep -c 'A SPEC tagged doc' <<< "$PROMPT" || true)"
     _no_block="$(zb_test_design "$TEST_TEMP_DIR/nb" $'DSDECI: proposed — one decision\ntype: decision')"
     assert_eq "[SPEC-6] a design with no SPEC yields nothing, not an error" "" \
         "$(_build_gather_acceptance_specs "$_no_block" 2>/dev/null || true)"

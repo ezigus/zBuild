@@ -127,6 +127,11 @@ assert_eq "[D5] a field runs on with | in a prompt" $'RLQUOT-1: open — x\nquot
 _qm="$(zb_rec_render_people "$SV" markdown "$Q")"; _z=$'​'
 assert_eq "[D5] a field is escaped in markdown" "yes|no|no" "$(_has "$_qm" "  - quote: a.sh \\| &lt;b&gt;@${_z}bob&lt;/b&gt; <br> RLFAKE:${_z} open")|$(_has "$_qm" "<b>")|$(_has "$_qm" $'\x1b')"
 assert_eq "[D5] a field is escaped for a terminal" $'RLQUOT-1 [open] x\n    quote: a.sh | <b>@bob</b> ⏎ RLFAKE: open — injected�[1m' "$(zb_rec_render_people "$SV" terminal "$Q")"
+# A finding whose quote is its text: its words once, in the stage's own section too.
+QO="$T/records-qo.json"
+zb_rec_new_v _id "$QO" review_lenses finding RLONCE "the plan names no test" '{"quote":"the plan names no test","severity":"low"}'
+assert_eq "[#2834/PW8] a finding whose quote is its text shows its words once in a prompt" $'RLONCE-1: open — the plan names no test\nseverity: low' \
+    "$(zb_rec_render_prompt "$(zb_rec_message engine x RLONCE-1 "" "$QO")" "$QO")"
 
 # ── D6 ───────────────────────────────────────────────────────────────────────
 C="$T/records-c.json"

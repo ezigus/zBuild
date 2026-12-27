@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # =============================================================================
-# previous-work-by-kind-test.sh — Previous work is shown by kind, naming no
+# previous-work-by-kind-test.sh — Records is shown by kind, naming no
 # stage (#2863, ADR-067 §2-§4)
 # =============================================================================
 #
-# PW1 [change] build's Previous work names no stage, by name, stand-in or word
+# PW1 [change] build's Records names no stage, by name, stand-in or word
 # PW2 [change] one section per kind: every stage's findings in one section
 # PW3 [change] no record or answer says who made or gave it
 # PW4 [change] no earlier output's path is shown
@@ -24,7 +24,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../tests/lib/stage-named.sh
 source "$REPO_ROOT/tests/lib/stage-named.sh"
-print_test_header "Previous work is shown by kind, naming no stage (#2863)"
+print_test_header "Records is shown by kind, naming no stage (#2863)"
 setup_test_env "previous-work-by-kind"
 unset ZBUILD_STAGE_INPUTS ZBUILD_INPUTS_FLOW ZBUILD_MAP_ELEMENT 2>/dev/null || true
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
@@ -94,10 +94,14 @@ _sec() { awk -v h="### $2: " 'index($0, h) == 1 { on = 1; print; next } /^### / 
 assert_eq "[#2863/PW7] (fixture) build has a finding its reply raised and one its check raised" "yes|yes" \
     "$([[ "$_mf" == BU*-[0-9]* ]] && echo yes || echo "no:$_mf $_probs")|$([[ "$_cf" == BU*-[0-9]* ]] && echo yes || echo no)"
 
+# A check's finding has its words as its quote too: they are drawn once (#2834).
+_tw="$(grep -o 'the change traces to no step' <<< "$BUILD" || true)"
+assert_eq "[#2834/PW8] a finding whose quote is its text shows its words once" "1" "$(grep -c . <<< "$_tw")"
+
 # ── PW1 ──────────────────────────────────────────────────────────────────────
-assert_contains "[#2863/PW1] (fixture) build's Previous work holds the records" "$BUILD" "$_lf"
+assert_contains "[#2863/PW1] (fixture) build's Records holds the records" "$BUILD" "$_lf"
 assert_contains "[#2863/PW1] (fixture) ...and the tests' summary" "$BUILD" "TA-SUMMARY-LINE"
-assert_eq "[#2863/PW1] build's Previous work names no stage, by name, stand-in or word" "" \
+assert_eq "[#2863/PW1] build's Records names no stage, by name, stand-in or word" "" \
     "$(zb_test_other_stage_words "$REPO_ROOT" "$BUILD")"
 
 # ── PW2 ──────────────────────────────────────────────────────────────────────
@@ -113,7 +117,8 @@ assert_eq "[#2863/PW2] the test and the change each have their section" "yes|yes
 assert_eq "[#2863/PW3] no record says who opened it, no answer who gave it" "0|0|0|0" \
     "$(grep -c 'opened by' <<< "$BUILD")|$(grep -c 'answer from' <<< "$BUILD")|$(grep -c 'raised by you' <<< "$BUILD")|$(grep -cE '; [a-z-]+ answered ' <<< "$BUILD")"
 assert_contains "[#2863/PW3] an answer shows its word and its text" "$BUILD" "; answered holds: the suite ran to its end"
-assert_contains "[#2863/PW3] a record shows its id and its words" "$BUILD" "- $_lf: a path from the issue reaches rm unchecked"
+assert_eq "[#2863/PW3] a record shows its id and its words (its marks between)" "yes" \
+    "$(grep -qE -- "^- $_lf( \([^)]*\))?: a path from the issue reaches rm unchecked" <<< "$BUILD" && echo yes || echo no)"
 
 # ── PW4 ──────────────────────────────────────────────────────────────────────
 assert_eq "[#2863/PW4] no earlier output's path is shown" "0|0" \

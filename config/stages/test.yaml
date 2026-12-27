@@ -8,7 +8,7 @@ description: "Runs the project's test suite on the change and raises a finding f
 # #2677 (ADR-077): the record kinds this stage raises and is shown.
 records:
   creates: [finding]
-  sees: [test, change]
+  answers: [test, change]
   types:
     finding:
       failing-check:

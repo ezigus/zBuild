@@ -15,7 +15,7 @@
 # R4 [change] the acceptance check runs inside test: an untagged requirement
 #             fails test; the finding is one of test's records (#2677), not a
 #             list in the check's result, and test's reason names the check
-# R6 [change] test-author's Previous work shows the acceptance check's finding
+# R6 [change] test-author's Records shows the acceptance check's finding
 #             that a requirement has no tagged assertion, once; design's and
 #             build's do not (#2569: a test must fix it; #2677: it says so)
 # R8 [change] a failing check, in one of the design's test files or not, is
@@ -133,7 +133,7 @@ _pw6() { local idx; idx="$(_inputs_resolve_stage "$1" "$REPO_ROOT/plugins" "$S" 
 _pwd="$(_pw6 design)"; _pwb="$(_pw6 build)"; _pwt="$(_pw6 test-author)"
 assert_contains "[R6] test-author is shown the acceptance check's finding, by its record's id (#2569, #2677)" "$_pwt" ": ${_ap:0:40}"
 assert_eq "[R6] ...once" "1" \
-    "$(grep -E '^- TE[A-Z0-9]+-[0-9]+: ' <<< "$_pwt" | grep -cF -- "${_ap:0:40}")"
+    "$(grep -E '^- TE[A-Z0-9]+-[0-9]+( \([^)]*\))?: ' <<< "$_pwt" | grep -cF -- "${_ap:0:40}")"
 assert_eq "[R6] design is not shown it" "0" "$(grep -cF -- "${_ap:0:40}" <<< "$_pwd" || true)"
 assert_eq "[R6] build is not shown it" "0" "$(grep -cF -- "${_ap:0:40}" <<< "$_pwb" || true)"
 

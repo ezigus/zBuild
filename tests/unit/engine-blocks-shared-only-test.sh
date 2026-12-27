@@ -8,7 +8,7 @@
 # twice. A failed attempt's error record also replaced the last good plan, so
 # the next attempt had nothing to keep.
 #
-#   B1 [change] Previous work's header names where outputs are and says to use
+#   B1 [change] Records's header names where outputs are and says to use
 #               what the job needs — it does not tell a stage to read them
 #   B2 [change] one line at the top lists the files this issue's work has
 #               changed, against the commit it started from; no per-stage

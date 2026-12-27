@@ -44,7 +44,7 @@ assert_contains "[NY1] ...sent to design as a finding" "$RULE" \
     "<its id>: not-mine — the design parts must settle <what is unclear>: <why> fix: design-part"
 assert_contains "[NY1] ...never deciding the issue's meaning" "$RULE" "Never decide the issue's meaning yourself"
 assert_contains "[NY1] a stated assumption is worked to" "$RULE" \
-    "Work to the reading taken in a question under Previous work"
+    "Work to the reading taken in a question under Records"
 assert_contains "[NY1] ...one thought wrong is a finding to the stage that raised it, never a silent override" "$RULE" \
     "one you think wrong is a finding of yours about that question, never a silent override"
 

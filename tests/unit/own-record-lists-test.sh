@@ -58,9 +58,9 @@ for _i in $(seq 1 45); do
     zb_rec_move "$RQ" intake "$_r" removed '{"why": "the issue no longer asks"}' > /dev/null
 done
 _I=""; zb_rec_render_sections_v _I intake "" "$MK" "" "" "" "$RQ"
-_gone="$(sed -n 's/^Removed, never bring back: //p' <<< "$_I")"
-assert_contains "[F30] a removed requirement: Removed, never bring back" "$_gone" "RQMANY-1,"
-assert_eq "[F30] the list shows 40" "40" "$(tr ',' '\n' <<< "${_gone%% (*}" | grep -c 'RQMANY-')"
+_gone="$(sed -n '/^Removed, never bring back:$/,/^[^ ]/p' <<< "$_I")"
+assert_contains "[F30] a removed requirement: Removed, never bring back, with its words and why" "$_gone" "  · RQMANY-1 — requirement 1 (removed: the issue no longer asks)"
+assert_eq "[F30] the list shows 40" "40" "$(grep -c '^  · RQMANY-' <<< "$_gone")"
 assert_contains "[F30] ...then how many more" "$_gone" "(5 more)"
 
 # The reason shown is the check's, from the move that judged it wrong: the

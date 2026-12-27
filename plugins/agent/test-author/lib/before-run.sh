@@ -38,30 +38,6 @@ _ta_testfile_sums_v() {
     done < <(acceptance_list_testfiles "$2" 2>/dev/null || true)
 }
 
-# _ta_written_list <design_md> <repo> [needed ids] — for the prompt: each test
-# file and the requirements of this contract whose tag it already holds, then
-# the needed ones no file holds yet (#2506: a gap shown only by its absence
-# was missed).
-_ta_written_list() {
-    local design="$1" repo="$2" tf sid have found=" " missing=""
-    while IFS= read -r tf; do
-        [[ -n "$tf" && "$tf" != /* && "/$tf/" != *"/../"* ]] || continue
-        have=""
-        if [[ -f "$repo/$tf" ]]; then
-            while IFS= read -r sid; do
-                [[ -n "$sid" ]] || continue
-                local -a _brt=(); acceptance_spec_tags_v _brt "$sid"
-                grep -qF "${_brt[@]/#/-e}" "$repo/$tf" 2>/dev/null && { have+="${have:+, }$sid"; found+="$sid "; }
-            done < <(acceptance_list_spec_ids "$design" 2>/dev/null || true)
-        fi
-        printf -- '- %s: %s\n' "$tf" "${have:-none yet}"
-    done < <(acceptance_list_testfiles "$design" 2>/dev/null || true)
-    for sid in ${3:-}; do
-        [[ "$found" == *" $sid "* ]] || missing+="${missing:+, }$sid"
-    done
-    printf 'Not written yet: %s\n' "${missing:-none}"
-}
-
 # _ta_branch_files_v <assoc_var> <repo> — the files in the test folders this
 # branch added or changed, as keys: the stale-tag step's diff when it ran on <repo>.
 _ta_branch_files_v() {

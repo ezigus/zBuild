@@ -21,9 +21,9 @@
 # L6 [change] (#2567, ADR-069) a lens is told that work the issue or the design
 #             asks this change to do, which it does not do, is the change's:
 #             introduced true, though the old code behaves the same
-# L7 [change] (#2567 review) a lens is shown the design steps build answered
-#             not needed that build's check accepted, and is told such a step
-#             is not undone work unless it shows the reason is wrong
+# L7 [change] (#2567 review) a lens is shown, in Records, the design steps
+#             build answered not needed, with the reason, and is told such a
+#             step is not undone work unless it shows the reason is wrong
 # L5 [change] the unused security-lens plugin is gone; the security lens in
 #             the lens map stays
 set -uo pipefail
@@ -95,8 +95,8 @@ assert_eq "[L1] the template's lenses were read: six or more (fixture live)" "1"
 
 # ── L2 ───────────────────────────────────────────────────────────────────────
 print_test_section "L2: a lens's prompt holds its own job"
-_p_rt="$(_rl_build_lens_prompt red-team "EVIDENCE" "CONTEXT" 2>/dev/null)"
-_p_co="$(_rl_build_lens_prompt correctness "EVIDENCE" "CONTEXT" 2>/dev/null)"
+_p_rt="$(_rl_build_lens_prompt red-team "EVIDENCE" 2>/dev/null)"
+_p_co="$(_rl_build_lens_prompt correctness "EVIDENCE" 2>/dev/null)"
 _rt_line="$(awk 'NF && !/^#/ { print; exit }' "$LENSES/red-team.md" 2>/dev/null)"
 _co_line="$(awk 'NF && !/^#/ { print; exit }' "$LENSES/correctness.md" 2>/dev/null)"
 assert_contains "[L2] red-team's prompt holds red-team's job" "$_p_rt" "${_rt_line:-<no red-team job>}"
@@ -104,7 +104,7 @@ assert_contains "[L2] correctness's prompt holds correctness's job" "$_p_co" "${
 # The whole job reaches the prompt, not only its first line: what is not a
 # finding, and each severity example, for every lens.
 for _l in security performance red-team correctness tests scope sre rules; do
-    _pl="$(_rl_build_lens_prompt "$_l" "EVIDENCE" "CONTEXT" 2>/dev/null)"
+    _pl="$(_rl_build_lens_prompt "$_l" "EVIDENCE" 2>/dev/null)"
     _miss=""
     while IFS= read -r _line; do
         case "$_line" in
@@ -174,13 +174,13 @@ done
 # #1764 run 44417314654: the scope lens found "plugin.sh still uses
 # claimed:<machine>; the design says to change it" and marked it introduced:
 # false — the old code did the same — so it never went back to be fixed.
-_p6="$(_rl_build_lens_prompt scope "EVIDENCE" "CONTEXT" 2>/dev/null | tr -s '[:space:]' ' ')"
+_p6="$(_rl_build_lens_prompt scope "EVIDENCE" 2>/dev/null | tr -s '[:space:]' ' ')"
 assert_contains "[L6] work asked for and not done is the change's" "$_p6" \
     "Something the issue or the plan asks this change to do, and the change does not do, is the change's: introduced is true, even where the code before the change behaved the same way."
 
 # ── L7 ───────────────────────────────────────────────────────────────────────
-# Build's summary, made by build's own writer, with step 1 answered not needed
-# and its check accepting it; the lens's context then shows that answer.
+# Build's records, made by build's own writer, with step 1 answered not needed
+# and its check accepting it; the lens's Records then shows that answer.
 L7A="$TEST_TEMP_DIR/l7/artifacts"; mkdir -p "$L7A"
 (
     # shellcheck source=../lib/design-records-fixture.sh
@@ -207,12 +207,12 @@ L7A="$TEST_TEMP_DIR/l7/artifacts"; mkdir -p "$L7A"
 )
 assert_contains "[L7] setup: build's summary holds the accepted answer" \
     "$(jq -r '.data.steps[]?' "$L7A/build-output.json" 2>/dev/null)" "DSAMND-1: not needed: plugin.sh already adds zbuild:claimed"
-_ctx="$(ZBUILD_ARTIFACT_DIR="$L7A" ZBUILD_STAGE_INPUTS="" artifact_dir="$L7A" _rl_context 2>/dev/null)"
-assert_contains "[L7] the lens is shown the accepted not-needed answer" "$_ctx" \
-    "DSAMND-1: not needed: plugin.sh already adds zbuild:claimed in claim_coordinator_claim"
-_p7="$(_rl_build_lens_prompt scope "EVIDENCE" "CONTEXT" 2>/dev/null | tr -s '[:space:]' ' ')"
+_ctx="$(zb_test_records_of lens-scope "$L7A/build-output.json" 2>/dev/null)"
+assert_contains "[L7] the lens's Records shows the accepted not-needed answer, with its reason" "$(grep -F -- 'BUAMND-1' <<< "$_ctx")" \
+    "not needed: plugin.sh already adds zbuild:claimed in claim_coordinator_claim"
+_p7="$(_rl_build_lens_prompt scope "EVIDENCE" 2>/dev/null | tr -s '[:space:]' ' ')"
 assert_contains "[L7] ...and told it is not undone work unless the reason is wrong" "$_p7" \
-    "A step of the plan answered not needed, its check accepting the reason (THE PLAN'S STEPS FOUND NOT NEEDED), is not undone work; report it only if you show the reason is wrong, quoting the code that shows it."
+    "A step of the plan answered not needed under Records is not undone work; report it only if you show the reason is wrong, quoting the code that shows it."
 
 cleanup_test_env
 print_test_results

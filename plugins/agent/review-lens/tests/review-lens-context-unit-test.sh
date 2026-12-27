@@ -12,7 +12,7 @@
 # (#1654), and no way to say "this was already there".
 #
 # C1 [change] the prompt carries the ISSUE (what was asked)
-# C2 [change] ...the SPECs (the acceptance contract)
+# C2 [change] ...the SPECs (the acceptance contract), to the lens that reads the plan (scope)
 # C3 [change] ...and no planned scope (#2508: design names no files; was the
 #             planned SCOPE, #1654) — not even an old design's scope block
 # C4 [change] it tells the lens to read the surrounding code, and no longer
@@ -84,18 +84,17 @@ RESTORED="$TEST_TEMP_DIR/restored"; mkdir -p "$RESTORED"
 printf '{"score":2,"findings":[{"message":"PRIOR-REVIEW-MARKER"}]}\n' > "$RESTORED/lens-correctness-output.json"
 export ZBUILD_RESTORED_ARTIFACTS_DIR="$RESTORED"
 
-_review_lens_run_inner correctness "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-correctness-output.json" "$ART" >/dev/null 2>&1 || true
+( ZBUILD_ARTIFACT_DIR="$ART" zb_test_dispatch_blocks lens-correctness "${ART%/*}" hydrate intake design build   # its blocks, Records among them
+  _review_lens_run_inner correctness "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-correctness-output.json" "$ART" >/dev/null 2>&1 || true )
 P="$(cat "$PROMPT_F" 2>/dev/null || true)"
 
 print_test_section "C1–C4: what the lens is given"
 assert_contains "[C1] the issue text" "$P" "ISSUE-BODY-MARKER"
-assert_contains "[C2] the SPECs" "$P" "SPEC-TEXT-MARKER"
 if grep -qF 'SCOPE-MARKER' <<< "$P"; then
     assert_fail "[C3] no scope is shown (#2508)" "found SCOPE-MARKER"
 else
     assert_pass "[C3] no scope is shown (#2508)"
 fi
-assert_contains "[C11] the design's decisions" "$P" "DECISION-MARKER"
 # Line breaks flattened: the prompt wraps this sentence across two lines.
 if grep -qF "Report only issues you can point to in the change below" <<< "$(tr '\n' ' ' <<< "$P" | tr -s ' ')"; then
     assert_fail "[C4] no longer confined to the diff" "the confining sentence is still there"
@@ -133,8 +132,12 @@ _rl_planned_section() {
     awk '/^## THE PLANNED SCOPE/{on=1; print; next} on && /^## /{exit} on{print}' <<< "$1"
 }
 : > "$PROMPT_F"
-_review_lens_run_inner scope "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-scope-output.json" "$ART" >/dev/null 2>&1 || true
+( ZBUILD_ARTIFACT_DIR="$ART" zb_test_dispatch_blocks lens-scope "${ART%/*}" hydrate intake design build
+  _review_lens_run_inner scope "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-scope-output.json" "$ART" >/dev/null 2>&1 || true )
 _P12="$(cat "$PROMPT_F" 2>/dev/null || true)"
+# The lens whose manifest lists design-part (config/stages/lens-scope.yaml) reads the plan.
+assert_contains "[C2] the SPECs, under Records" "$_P12" "SPEC-TEXT-MARKER"
+assert_contains "[C11] the design's decisions, under Records" "$_P12" "DECISION-MARKER"
 if [[ -z "$_P12" ]]; then
     assert_fail "[C12] the scope lens ran" "no prompt captured"
 elif grep -qF 'THE PLANNED SCOPE' <<< "$_P12"; then

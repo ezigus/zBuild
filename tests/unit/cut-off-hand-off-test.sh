@@ -9,9 +9,9 @@
 #
 # H1 [change] the notes rule says to write them as a hand-off that someone
 #             starting fresh, without your context, can pick up from
-# H2 [change] the stage's own Previous work shows the steps of its last
+# H2 [change] the stage's own Records shows the steps of its last
 #             cut-off call, saying the call was cut off
-# H3 [guard]  another stage's Previous work does not show them
+# H3 [guard]  another stage's Records does not show them
 # H4 [change] a long call's list keeps its newest steps and fits what the
 #             prompt shows of it, so nothing is cut silently (review on #2444)
 #
@@ -79,7 +79,7 @@ assert_contains "[H2] the stage's next try gets the steps" "$_own" "read /w/inta
 assert_contains "[H2] ...told the call was cut off" "$_own" "cut off"
 _later="$( _TPL_STAGES=(cut); zb_test_previous_work "$S/pipeline-state.json" "$P" later )"
 if grep -qF "read /w/intake-result-test.sh" <<< "$_later"; then
-    assert_fail "[H3] another stage does not get them" "found in a later stage's Previous work"
+    assert_fail "[H3] another stage does not get them" "found in a later stage's Records"
 else
     assert_pass "[H3] another stage does not get them"
 fi

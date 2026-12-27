@@ -760,10 +760,9 @@ _route_to_model_loop_run() {
         _route_loop_clear_traps; return 1; }
     _ROUTE_LOOP_ITERATIONS=1
 
-    # The call gets the stage's prompt as the stage composed it (ADR-067
-    # §8). No header, diff or branch summary is added: the code is in the
-    # worktree, and the stage's notes file and Previous work carry what
-    # earlier tries did.
+    # The call gets the stage's prompt as the stage composed it (ADR-067 §8). No
+    # header, diff or branch summary is added: the code is in the worktree, and
+    # the stage's notes file and Records carry what earlier tries did.
     local iter_prompt="$static_prompt"
 
     # Redaction by construction (ADR-004). Shared with single-shot

@@ -118,7 +118,8 @@ _lens() {  # <fail_on> <findings json>
     # #2754: its one output file holds its records too; a new try rewrites its verdict.
     rm -f "$ART/lens-performance-judged.json"
     zb_test_index_dir "$ART"
-    _FINDINGS="$2" _TPL_STAGE_FAIL_ON_lens_performance="$1" ZBUILD_CURRENT_STAGE=lens-performance \
+    ZBUILD_ARTIFACT_DIR="$ART" ZBUILD_CURRENT_STAGE=lens-performance zb_test_dispatch_blocks lens-performance "${ART%/artifacts}" build
+    ZBUILD_ARTIFACT_DIR="$ART" _FINDINGS="$2" _TPL_STAGE_FAIL_ON_lens_performance="$1" ZBUILD_CURRENT_STAGE=lens-performance \
         _review_lens_run_inner performance "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-performance-output.json" "$ART" >/dev/null 2>&1 || true
 }
 _low='[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"x=1","file":"a.sh","category":"x","severity":"low","line":1,"message":"an extra state write a round","introduced":true,"fix":"code"}]'
@@ -140,7 +141,7 @@ _c3id="$(jq -r '[.records[] | select(.kind == "finding" and .text != null and (.
 zb_rec_answer "$ART/build-output.json" build "$(zb_rec_message engine build "$_c3id" "" "$ART/lens-performance-output.json")" "$_c3id" fixed "one write a round now" >/dev/null
 _lens "medium high critical" "$_low"
 _c3="$(cat "$TEST_TEMP_DIR/lens-prompt" 2>/dev/null)"
-assert_contains "[C3] the lens is shown its findings from last time" "$_c3" "$_c3id: "
+assert_contains "[C3] the lens is shown its findings from last time" "$_c3" "- $_c3id"
 assert_contains "[C3] ...with what was answered" "$_c3" "one write a round now"
 assert_contains "[C3] ...told how to answer one raised about them" "$_c3" "<its id>: fixed — <what you changed>"
 assert_contains "[C3] ...and told a finding keeps its grade unless it quotes what changed" "$_c3" "A finding you report again keeps the grade you gave it, unless you quote what changed"

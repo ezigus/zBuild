@@ -100,8 +100,12 @@ _route_call_claude() {
 # Each try is a process of its own, as the engine runs it: nothing one case's
 # tries leave in the shell reaches another case.
 _run() {   # <case> <build reply>
-    AD="$TEST_TEMP_DIR/$1/artifacts"; MOCK_REPLY="$2"; : > "$CALLS"; rm -f "$JPROMPT"
+    AD="$TEST_TEMP_DIR/$1/artifacts"; : > "$CALLS"; rm -f "$JPROMPT"
+    # Build owes a status on each design part it is shown (ADR-067 §2).
+    MOCK_REPLY="$2$(jq -r '.records[] | select(.kind == "design-part" and .state == "proposed") | "\n\n\(.id): holds — it holds"' "$DESIGN" 2>/dev/null)"
     ( zb_test_index_dir "$AD" "ix-$1" || echo "fixture: the run's outputs could not be indexed" >&2
+      # Its blocks as its dispatch writes them: what it is shown is drawn in Records (ADR-067 §2).
+      export ZBUILD_ARTIFACT_DIR="$AD"; zb_test_dispatch_blocks build "${AD%/*}" design || echo "fixture: no blocks" >&2
       _build_stage_run_inner "" "$DESIGN" "$AD/diff.patch" "$AD/build-output.json" "$AD" >"$AD/log" 2>&1 ) || true
 }
 _outcome() { jq -r '.outcome // "none"' "$AD/build-output.json" 2>/dev/null || echo none; }
@@ -135,7 +139,7 @@ JUDGE_REPLY=$'BUAMND-1: holds — its step was removed from the design'
 _run br1 "$_rid: fixed — step DSAMND-1 was removed from the design"
 _jp="$(tr -s '[:space:]' ' ' < "$JPROMPT" 2>/dev/null)"
 assert_eq "[BR1] the check is asked" "1" "$(_ncalls)"
-assert_contains "[BR1] ...the step named removed" "$_jp" "STEP DSAMND-1: removed from the plan"
+assert_contains "[BR1] ...the step, in full in Records, saying it is removed" "$_jp" "- DSAMND-1 (removed"
 assert_contains "[BR1] ...shown the change and build's answer" "$_jp" "step DSAMND-1 was removed from the design"
 assert_contains "[BR1] ...and told when its finding stands" "$_jp" "The finding stands only if removing the record left the problem in place"
 assert_eq "[BR2] not raised again: the finding closes and build passes" "closed|pass" "$(_state)|$(_outcome)"

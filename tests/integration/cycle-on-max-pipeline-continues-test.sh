@@ -70,7 +70,7 @@ _fill_writer() {
 # a finding open).
 _records_stub() {
     local id="$1" cr="$2" se="$3" dir="$PLUGINS_ROOT/agent/$1"; shift 3
-    printf '  - id: %s_records\n    path: ${artifact_dir}/%s-output.json\n    type: stage-output.json@1\n    format: json\n    required: false\nrecords:\n  creates: [%s]\n  sees: [%s]\n' \
+    printf '  - id: %s_records\n    path: ${artifact_dir}/%s-output.json\n    type: stage-output.json@1\n    format: json\n    required: false\nrecords:\n  creates: [%s]\n  answers: [%s]\n' \
         "${id//-/_}" "$id" "$cr" "$se" >> "$dir/manifest.yaml"
     zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<PLUG
@@ -101,7 +101,7 @@ version: 0.0.1
 id_prefix: TE
 records:
   creates: [finding]
-  sees: [change]
+  answers: [change]
 hooks:
   run: test_stage_run
 requires:

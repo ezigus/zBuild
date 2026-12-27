@@ -19,6 +19,8 @@
 # OS6 [change] ...and a hold that names another record leaves the part owed:
 #     the take asks again, naming it
 # OS14 [change] a due status on a line left out (#2798) is still due
+# OS16 [change] an id inside a sentence of the stage's own record is no word on
+#     that record: it is still due
 # OS15 [change] a record left out (#2798) pays no status, its capital field lines its own
 # OS7 [change] an open finding of its own, raised before, about a part: that
 #     part is not due again while the finding stands; the other still is
@@ -127,6 +129,12 @@ _f7=""; zb_rec_new_v _f7 "$A/build-output.json" build finding BUSEEN "the part r
 zb_test_index_dir "$A"
 _m7="" _fl7=(); zb_stage_msg_v _m7 _fl7 build "$REPO_ROOT/config/stages/build.yaml" "$A/build-output.json"
 assert_eq "[OS7] its own open finding about the part: only the other is due" "$_rq" "$(jq -r '.due | join(" ")' <<< "$_m7")"
+# OS16: an id inside a sentence of its own record never counts (ADR-077 §6).
+_f16=""; zb_rec_new_v _f16 "$A/build-output.json" build finding BUWORD "the part reads it again" \
+    "$(jq -cn --arg a "$_dp" --arg r "$_rq" '{about: $a, fix: "design-part", check: ("the part beside " + $r + " reads it")}')" > /dev/null
+zb_test_index_dir "$A"
+_m16="" _fl16=(); zb_stage_msg_v _m16 _fl16 build "$REPO_ROOT/config/stages/build.yaml" "$A/build-output.json"
+assert_eq "[OS16] its own finding naming the other part only inside a sentence: the other is still due" "$_rq" "$(jq -r '.due | join(" ")' <<< "$_m16")"
 # OS8: a lens (it may raise notes and questions) is shown build's change.
 L="$REPO_ROOT/config/stages/lens-correctness.yaml"
 ZBUILD_RECORDS_SEEN="" ZBUILD_RECORDS_MAKERS=""
@@ -178,14 +186,15 @@ for _h12 in _hout ""; do
     assert_eq "[OS12] its own change for the step, reworded (hold: ${_h12:-none}): written, asked once" "0|1" "$?|$(wc -c < "$T/calls" | tr -d ' ')"
 done
 
-# OS15 (#2798, red-team review): a record left out pays no status: its own
+# OS15 (#2798, red-team review): a record left out pays no status (the message
+# from before build had a change for the step, so the step is owed): its own
 # change reworded with a bad field under it no longer says the step; a field
 # line in capitals is the record's own, so the bad line under it costs the whole finding.
 _ask15a() { printf x >> "$T/calls"; printf '%s: open — reads the flag once, now in main\nnokey: x\n\n%s: holds — -h prints it' "$_c12" "$_rq"; }
 _ask15b() { printf x >> "$T/calls"; printf 'BUFLAG: open — the part reads it twice\ntype: own-check\nABOUT: %s\nfix: design-part\ncheck: the step\nquote: core/x.sh | x\nnokey: x\n\n%s: holds — -h prints it' "$_dp" "$_rq"; }
 for _a15 in _ask15a _ask15b; do
     cp "$A/build-output.json" "$T/os15-$_a15.json"; : > "$T/calls"
-    zb_rec_reply_take "$T/os15-$_a15.json" "$_m12" '{"by":"build","prefix":"BU","creates":["change","finding"],"edits":true}' "$_a15" "the prompt" _hout > /dev/null 2>&1
+    zb_rec_reply_take "$T/os15-$_a15.json" "$_msg" '{"by":"build","prefix":"BU","creates":["change","finding"],"edits":true}' "$_a15" "the prompt" _hout > /dev/null 2>&1
     assert_eq "[OS15] a record left out ($_a15) pays no status: unusable, the step still owed" "2|yes" "$?|$(_owed "$_dp" "$_ZB_REC_TAKE_WHY")"
 done
 

@@ -93,7 +93,7 @@ assert_eq "[SV9] ...and passes design's step checks" "" "$(_viol STEP_)"
 # shellcheck source=../../plugins/agent/build/lib/steps-specs.sh
 source "$REPO_ROOT/plugins/agent/build/lib/steps-specs.sh"
 _build_steps_load "$C1"
-assert_contains "[SV9] ...and build is shown that SPEC under the step" "${_BUILD_STEP_SPECS[0]:-}" "- DSONLY-1: the filter runs once"
+assert_eq "[SV9] ...and build's step names that SPEC, which its check judges against" "DSONLY-1" "${_BUILD_STEP_SERVES[0]:-}"
 
 C2="$(_draft "$_ONLY$(_step "run the filter once" core/a.sh "DSONLY DSCLAI-1")$(_step "and the helper" core/a.sh "DSONLY DSNOPE")")"
 zb_design_load "$C2"

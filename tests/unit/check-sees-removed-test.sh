@@ -72,10 +72,10 @@ serves: DSCLAI-1
 DSWIRE: proposed — the runner
 type: wiring
 files: core/pipeline/runner.sh'
-RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQCLAM-1","text":"the run adds the claimed label before the first stage"}]}')"
+RF="$(zb_test_requirements "$TEST_TEMP_DIR/req/artifacts" '{"requirements":[{"id":"RQCLAM-1","text":"the run adds the claimed label before the first stage"}]}')"
 OK=$'RQCLAM-1: holds — covered by DSCLAI-1\n\nDSCLAI-1: holds — it holds\n\nDSBRDG-1: holds — it holds'
 DUP=$'\n\nDSCHCK: open — the step: the issue asks for no test of its own — ACCEPTED IF: no step adds only a test\ncheck: not-asked\nabout: DSTEST-1\nquote: Add a test that the claimed label is added'
-_run() { : > "$_P_FILE"; : > "$_P_FILE.n"; _REPLY="$1"; _design_validate "$REC" "$RF" "ISSUE-WORDS-2775: claim" "" "" T2
+_run() { : > "$_P_FILE"; : > "$_P_FILE.n"; _REPLY="$1"; zb_test_design_blocks "$REC" "$RF"; _design_validate "$REC" "$RF" "ISSUE-WORDS-2775: claim" "" "" T2
     FX="$(jq -r '[.records[] | select(.kind == "finding" and (.fields.check // "" | startswith("validator:"))) | "\(.fields.about)|\(.state)"] | join(" ")' "$REC" 2>/dev/null)"; }
 
 # Try 1: the check finds DSTEST-1 a duplicate. Try 2: design removes it and answers.
@@ -92,8 +92,8 @@ _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else ass
 _lacks "[G5] with no removed part to judge, the rule is not in the prompt" "$(tr -s '[:space:]' ' ' < "$_P_FILE")" "A record shown as removed"
 ZBUILD_STAGE_TRY=2 _run $'DSTEST-1: holds — removed: DSBRDG-1 alone adds the label'
 _P="$(tr -s '[:space:]' ' ' < "$_P_FILE")"
-assert_contains "[G1] the removed part is to be judged" "$_P" "you answer; the others are unchanged since you judged them: DSTEST-1"
-assert_contains "[G1] ...shown removed" "$(cat "$_P_FILE")" "DSTEST-1: removed — Add a test that the claimed label is added by the claim plugin"
+assert_eq "[G1] the removed part is to be judged: marked answer this" "yes" "$([[ " $(zb_test_marked "$(cat "$_P_FILE")") " == *" DSTEST-1 "* ]] && echo yes || echo no)"
+assert_contains "[G1] ...shown removed" "$(cat "$_P_FILE")" "- DSTEST-1 (removed — the same as DSBRDG-1; answer this): Add a test that the claimed label is added by the claim plugin"
 assert_contains "[G1] ...with design's answer" "$(cat "$_P_FILE")" "DSTEST-1 removed: DSBRDG-1 adds the label"
 assert_eq "[G2] not raised again: the finding closes" "DSTEST-1|closed" "$FX"
 _try2
@@ -103,7 +103,7 @@ assert_eq "[G3] raised again: it stays open, the reply used" "DSTEST-1|open|" "$
 ZBUILD_STAGE_TRY=3 zb_test_design "$(dirname "$REC")" $'DSDECI: proposed — The claim plugin adds the label itself.\ntype: decision' > /dev/null
 ZBUILD_STAGE_TRY=3 _run $'DSDECI-1: holds — it holds'
 _P6="$(tr -s '[:space:]' ' ' < "$_P_FILE")"
-assert_contains "[G6] a removed part judged since: not under TO JUDGE" "$_P6" "unchanged since you judged them: DSDECI-1 "
+assert_eq "[G6] a removed part judged since: not marked answer this" "no" "$([[ " $(zb_test_marked "$(cat "$_P_FILE")") " == *" DSTEST-1 "* ]] && echo yes || echo no)"
 _lacks "[G6] ...nor the rule" "$_P6" "A record shown as removed"
 ZBUILD_STAGE_TRY=4 zb_test_design "$(dirname "$REC")" $'DSCHCK-1: fixed — DSTEST-1 is removed; DSBRDG-1 alone adds the label' > /dev/null
 ZBUILD_STAGE_TRY=4 _run $'DSTEST-1: holds — removed: DSBRDG-1 alone adds the label'
@@ -114,7 +114,7 @@ _try2
 ZBUILD_STAGE_TRY=2 _run $'DSCLAI-1: holds — it holds'
 assert_eq "[G7] a reply that says nothing of the removed part does not close its finding" "DSTEST-1|open" "$FX"
 ZBUILD_STAGE_TRY=2 _run $'DSTEST-1: holds — removed'
-assert_contains "[G7] ...it is asked about again" "$(tr -s '[:space:]' ' ' < "$_P_FILE")" "unchanged since you judged them: DSTEST-1 "
+assert_eq "[G7] ...it is asked about again: marked answer this" "yes" "$([[ " $(zb_test_marked "$(cat "$_P_FILE")") " == *" DSTEST-1 "* ]] && echo yes || echo no)"
 
 print_test_section "G4: the check is told when it stands"
 assert_contains "[G4] the rule is in the check's prompt" "$_P" \

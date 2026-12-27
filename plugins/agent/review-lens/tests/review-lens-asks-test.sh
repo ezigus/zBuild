@@ -97,7 +97,7 @@ _lens() {
 _recs() { jq -r "$1" "$ART/lens-red-team-output.json" 2>/dev/null; }
 _texts() { _recs '[.records[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed")) | "\(.fields.type) \(.text)"] | join("\n")'; }
 
-P="$(_flat "$(_rl_build_lens_prompt red-team "THE-CHANGE" "")")"
+P="$(_flat "$(_rl_build_lens_prompt red-team "THE-CHANGE")")"
 
 print_test_section "S1–S2: every place with the same kind of problem"
 assert_contains "[S1] the prompt asks for every other place with the same kind of problem" "$P" \

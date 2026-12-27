@@ -53,7 +53,7 @@ printf 'not an answer\n' > "$ZB_TEST_LENS_CHECK_REPLY"
 _reset() { rm -rf "$_RQ"; mkdir -p "$_RQ"; printf '0' > "$_RQ/n"; local i=0 r; for r in "$@"; do i=$((i + 1)); printf '%s' "$r" > "$_RQ/r$i"; done; }
 _calls() { cat "$_RQ/n"; }
 # shellcheck disable=SC2329  # invoked by the sourced plugin
-route_to_model() { if [[ "$2" == *"Your job: for each finding below, try to show that it cannot happen"* ]]; then printf '%s' "$2" >> "$_RQ/check-prompts"; fi
+route_to_model() { if [[ "$2" == *"Your job: for each finding marked answer this under Records, try to show that it cannot happen"* ]]; then printf '%s' "$2" >> "$_RQ/check-prompts"; fi
     zb_test_lens_check_answer "$2" && return 0
     local n; n=$(( $(cat "$_RQ/n") + 1 )); printf '%s' "$n" > "$_RQ/n"; printf '%s' "$2" > "$_RQ/prompt-$n.txt"
     cat "$_RQ/r$n" 2>/dev/null
@@ -75,6 +75,7 @@ FAIL_ON="medium high critical"
 _run() { : > "$ZBUILD_EVENTS_JSONL"
     ( cd "$R" && export ZBUILD_CURRENT_STAGE="lens-$1" "_TPL_STAGE_FAIL_ON_lens_${1//-/_}=$FAIL_ON" &&
         zb_test_index_dir "$artifact_dir"
+        ZBUILD_ARTIFACT_DIR="$artifact_dir" zb_test_dispatch_blocks "lens-$1" "${artifact_dir%/artifacts}" intake build
         _review_lens_run_inner "$1" "$scope" "$evidence" "$artifact_dir/lens-$1-output.json" "$artifact_dir" ) >/dev/null 2>&1; }
 _msgs() { jq -r '[.records[] | select(.kind == "finding") | .text | split(" — ")[0]] | join(",")' "$artifact_dir/lens-$1-output.json" 2>/dev/null; }
 _unc() { jq -r "$2" "$artifact_dir/lens-$1-output.json" 2>/dev/null; }

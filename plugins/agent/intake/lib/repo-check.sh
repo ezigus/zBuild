@@ -29,12 +29,13 @@ source "${BASH_SOURCE[0]%/*}/reply.sh"
 
 _IRC_SAY='{"already-true": "is already true today", "contradicts-adr": "contradicts an ADR", "gone": "is about something that no longer exists"}'
 
-# _irc_prompt <issue> <records> <starting commit or empty> [goal] — the call's own part.
+# _irc_prompt <unused> <unused> <starting commit or empty> [goal] — the call's own
+# part; the records it judges are drawn under Records (ADR-067 §2).
 _irc_prompt() {
-    local start="the repository as it is now" what="ISSUE REQUIREMENTS — the issue's requirements, as records." _rf=""
+    local start="the repository as it is now" what="ISSUE REQUIREMENTS — the issue's requirements: the requirement records marked answer this under Records." _rf=""
     zb_record_form_v _rf
     [[ -n "$3" ]] && start="the repository at commit $3, where this run's branch began on the default branch. The branch's own commits after it are earlier work on this issue, not the repository as it is: read files as they are at that commit (git show $3:<path>, git log $3)"
-    [[ "${4:-}" == goal ]] && what="ISSUE REQUIREMENTS — the run's goal, as one record: judge it whole, as one requirement."
+    [[ "${4:-}" == goal ]] && what="ISSUE REQUIREMENTS — the run's goal, as one record marked answer this under Records: judge it whole, as one requirement."
     cat <<EOF
 You are checking whether an ISSUE still makes sense against the repository as
 it is.
@@ -87,7 +88,7 @@ an ADR the issue cites that does not match; nothing else.
 ${_rf}
 
 ## What you judge against
-ISSUE — what was asked for, in the requester's own words.
+ISSUE — what was asked for, in the requester's own words: its text records under Records.
 $what
 THE REPOSITORY — $start. Read it yourself: its code, its tests, its ADRs
 (docs/adr/, each stating what holds today), and its history (git log). Read the ADRs the issue cites, and the
@@ -99,12 +100,6 @@ A QUOTE is <file> | <one line from it, at least three words>, copied as it
 is, with no quote marks around it: it is checked, and a finding whose quote is
 not in that file is left out, so its requirement is not judged. A
 contradicts-adr quote is an ADR's line, from docs/adr/. A holds needs no quote.
-
-ISSUE:
-$1
-
-ISSUE REQUIREMENTS:
-$2
 
 ## What you must not do
 - Do not change any file: you read only.
@@ -218,7 +213,7 @@ _irc_close() {
 # _INTAKE_REPO_BODY (the report) and _INTAKE_REPO_NOTES (what its take left
 # out, one a line: a question it refused, never dropped in silence, #2780). Rc 0 when it judged; 1 when it could not.
 _intake_repo_check() {
-    local file="$1" texts="${2:-}" o ids="" owed="" fo="" closes="[]" live=0 goal="" msg view base="" head root issue
+    local file="$1" texts="${2:-}" o ids="" owed="" fo="" closes="[]" live=0 goal="" msg base="" head root
     _INTAKE_REPO_OUTCOME="" _INTAKE_REPO_REASON="" _INTAKE_REPO_BODY="" _INTAKE_REPO_NOTES=""
     local -a tf=(--argjson tf '[{}]') mf=(--argjson mf '[{}]')
     [[ -n "$texts" && -s "$texts" ]] && tf=(--slurpfile tf "$texts")
@@ -255,16 +250,16 @@ _intake_repo_check() {
         local -a files=("$file"); [[ "$goal" == true ]] && files=("$texts")
         [[ -s "$file" && "$goal" == true ]] && files=("$file" "$texts")
         msg="$(zb_rec_message engine intake "$owed${fo:+ $fo}" "" "${files[@]}" 2>/dev/null)" \
-            && view="$(zb_rec_render_prompt "$msg" "${files[@]}" 2>/dev/null)" \
             || { _INTAKE_REPO_OUTCOME=broken _INTAKE_REPO_REASON="the records judged could not be read"; return 1; }
-        _ireq_shown_v issue "$texts"
+        # It answers the records it judges: drawn in full under Records, and
+        # marked (ADR-067 §2 §4).
         local framed rc=0 tier=T2
         [[ "$goal" == true ]] && goal=goal || goal=""
         # Its own tier and limits (the stage file's tiers: and limits:), in its
         # prompt's budget line too.
         local -x ZBUILD_ROUTE_CALL=repo
-        framed="$(stage_prompt_compose_parts --fresh "$(_irc_prompt "$issue" "$view" "$base" "$goal")")" \
-            || { _INTAKE_REPO_OUTCOME=misconfigured _INTAKE_REPO_REASON="the prompt could not be composed — the engine's blocks are missing"; return 1; }
+        framed="$(stage_prompt_compose_parts --fresh --answers "$owed${fo:+ $fo}" "$(_irc_prompt "" "" "$base" "$goal")")" \
+            || { _INTAKE_REPO_OUTCOME=misconfigured _INTAKE_REPO_REASON="the prompt could not be composed from the engine's blocks"; return 1; }
         _ireq_tier_v tier
         # ADR-069: a quote is checked in the commit the branch began from, the
         # repository judged, not in the branch's own earlier work.

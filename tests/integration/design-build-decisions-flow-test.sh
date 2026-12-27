@@ -73,8 +73,12 @@ mkdir -p "$ARTIFACT_DIR"
 ZBUILD_RUN_ID=flow ZBUILD_STAGE_TRY=1 zb_test_design "$ARTIFACT_DIR" $'DSEVNT: proposed — Build MUST register the new event in config/event-schema.json — a UNIQUE_FLOW_MARKER directive.\ntype: decision\n\nDSFLOW: proposed — build registers the event\ntype: spec\ntag: code\nrequirements: RQFLOW-1\nparts: When: build runs\nparts: Then: the event is registered\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
 
 set +e
-_build_stage_run_inner "$SCOPE_MANIFEST" "$PLAN_JSON" "$DIFF_PATCH" \
-    "$SUMMARY_JSON" "$ARTIFACT_DIR" >/dev/null 2>&1
+(   # the engine's blocks as its dispatch writes them: the plan's records are drawn under Records
+    zb_test_stage_index "$ARTIFACT_DIR/idx.json" "design_records=$PLAN_JSON"; export ZBUILD_STAGE_INPUTS="$ARTIFACT_DIR/idx.json"
+    zb_test_dispatch_blocks build "$ZBUILD_STATE_DIR" design
+    _build_stage_run_inner "$SCOPE_MANIFEST" "$PLAN_JSON" "$DIFF_PATCH" \
+        "$SUMMARY_JSON" "$ARTIFACT_DIR" >/dev/null 2>&1
+)
 rc=$?
 set -e
 assert_eq "IT1: _build_stage_run_inner rc=0" "0" "$rc"
@@ -87,11 +91,8 @@ if grep -qF "## THE PLAN'S DECISIONS" <<< "$prompt"; then
 else
     assert_fail "IT2: build-prompt.txt must contain ## THE PLAN'S DECISIONS" "not found"
 fi
-if grep -qF "UNIQUE_FLOW_MARKER" <<< "$prompt"; then
-    assert_pass "IT3: decision prose marker reached the persisted prompt"
-else
-    assert_fail "IT3: decision prose must reach build-prompt.txt" "marker not found"
-fi
+assert_eq "IT3: decision prose reached the persisted prompt: once, under Records" "1|1" \
+    "$(grep -cF UNIQUE_FLOW_MARKER <<< "$prompt")|$(awk '/^## Records$/{on=1;next} /^## /{on=0} on' <<< "$prompt" | grep -cF UNIQUE_FLOW_MARKER)"
 
 # Ordering: THE PLAN'S DECISIONS must appear BEFORE ACCEPTANCE TESTS.
 dd_line="$(printf '%s\n' "$prompt" | grep -n "## THE PLAN'S DECISIONS" | sed -n 1p | cut -d: -f1)"

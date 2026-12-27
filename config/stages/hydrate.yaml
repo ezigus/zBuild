@@ -55,7 +55,7 @@ outputs:
     # `flow:`. hydrate-output.json is a REPORT: what was restored and from
     # where. Nothing downstream reads it, and nothing should — the restored
     # ARTIFACTS are the real product, and stages reach those in their live
-    # places, under Previous work, not through this file.
+    # places, under Records, not through this file.
     # Marking it advisory says that, rather than inventing a consumer to
     # satisfy the validator.
   # ADR-067 §8: this stage's statement of what it DID. required:true —

@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# scripts/lib/record-render.sh — records drawn for a prompt and for people
-# (#2676, #2677, ADR-067 §4).
-#
+# scripts/lib/record-render.sh — records drawn for a prompt and for people (ADR-067 §4).
 # A record's text and fields are stored as written (ADR-077 §1), so each place
 # they go masks secrets and escapes them for it:
 #   a prompt   the reply form itself (§8): id, state and text, then one line per
@@ -11,10 +9,8 @@
 #              GitHub would link left whole, newlines as " <br> "
 #   terminal   a log: control characters replaced, newlines shown as ⏎
 # Each draw reads the stages' files it is given, each record with every answer
-# to it (record-view.sh). An id reaches people only once the saved copy of its
-# stage's file holds it: a run killed before its snapshot could give that id
-# again.
-#
+# to it (record-view.sh). An id reaches people only once its stage's saved file
+# holds it: a run killed before its snapshot could give that id again.
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail.
 
 [[ -n "${_ZB_RECORD_RENDER_LOADED:-}" ]] && return 0
@@ -169,7 +165,9 @@ zb_rec_render_prompt() {
               | select($owed[$r.id] or (($rules[$r.kind].closed // []) | index($st) | not))
               | "\($r.id): \($st | word | cleanc) — \($r.text | onprompt)"
                 # A list its kind marks lines: one field line an item (#2678).
+                # A quote that is its text is not drawn again (§4).
                 + ([$r.fields | objects | del(.raised) | to_entries[] | . as $f
+                    | select($f.key != "quote" or ((($f.value | strings | word) // null) != ($r.text | word)))
                     | if ($rules[$r.kind].fields[$f.key].lines == true) and ($f.value | type) == "array"
                       then ($f.value[] | "\n\($f.key | cleanc): \(tostring | onprompt)")
                       else "\n\($f.key | cleanc): \($f.value | val | onprompt)" end] | join(""))
@@ -215,31 +213,24 @@ zb_rec_render_lines_v() {
             | (if ($r | isfinding | not) then ""
                else ($r | targets($m; $kindof)) | if length == 0 then "-" else join(" ") end end) as $tg
             | "\($r.by | word | cleanc)\u001f\($tg)\u001f- \($r.id): \($r.text | word | cleanc)"
-              + (if $q != "" then " — \($q | word | cleanc)" else "" end)
+              + (if $q != "" and ($q | word) != ($r.text | word) then " — \($q | word | cleanc)" else "" end)
               + ($r | failtail)
               + ([$nm[] | "; answered not-mine: \(.text | word | cleanc)"] | join(""))] | join("\n");' \
         "${_ZB_REC_PATS[@]}" --arg kinds "$_kinds" --arg makers "$_makers" -- "$@" || return
     _zrl="$_ZB_REC_VIEW_OUT"
 }
 
-# zb_rec_render_sections_v <var> <self> <sees> <makers> <seen> <kinds-text> <by> <file…>
-# — the records a stage (<self>, its manifest id) is shown in Previous work
-# (#2677 step 6), grouped by their kind, whichever stage made them, each group
-# headed by the kind's description (from <kinds-text>,
-# zb_records_kinds_text_run_v) and, when it holds another's, its kind's answer
-# words. No record or answer says who made or gave it (ADR-067 §2). What is
-# drawn is the one router's (stagesel, record-view.sh), so the stage's message
-# carries the same. In full, `- <id>: <text>` with its quote, why it failed,
-# type, about, fix and each latest answer: its own
-# open records, the findings meant for it (their targets), and records of the
-# kinds it sees (<sees>) it has not stated its status on since their latest
-# change; one line each, `  · <id> (<kind>[, <type>]): <text>`, those it has.
-# Never a record that is done or closed, except its own, as a short list. Each
-# group shows 25 in full and 40 lines at most, saying how many more are not
-# shown; of another stage's, those it has answered last; its own, all. <by>:
-# the name its records carry, <self> when empty (a map stage's element writes
-# under its own, review-lens-correctness). Left in <var>, no subshell; rc 2 or
-# 3, nothing drawn, as the view's.
+# zb_rec_render_sections_v <var> <self> <kinds> <makers> <seen> <kinds-text> <by> <file…>
+# — the records a stage (<self>, its manifest id) is shown in Records, grouped by
+# kind, each group headed by its kind's description (<kinds-text>) and, holding
+# another's, its answer line. The router's choice (stagesel, record-view.sh), so
+# its message carries the same. In full, `- <id> (<marks>): <text>` with its fields
+# and latest answers: its own open records, findings meant for it, records of the
+# kinds it answers (<kinds>: "<answers>|<sees>") with no status from it since they
+# changed, open ones of kinds it sees, and what the call answers
+# (ZBUILD_CALL_ANSWERS). One line each those it answered; its own done or closed
+# as short lists. 25 in full, 40 lines a group, then how many more. <by>: the name
+# its records carry (<self> when empty). Left in <var>; rc 2 or 3 as the view's.
 zb_rec_render_sections_v() {
     local -n _zrs="$1"; local _self="$2" _sees="$3" _mk="$4" _seen="$5" _kt="$6" _by="${7:-$2}"; shift 7
     _zrs=""
@@ -248,14 +239,24 @@ zb_rec_render_sections_v() {
       def capids: (.[0:40] | join(", ")) + (if length > 40 then " (\(length - 40) more)" else "" end);
       def short: .text | word | cleanc | if length > 100 then .[0:100] + "…" else . end;
       def failtail: ((.fields | objects | .failure | strings) // "") | if . != "" then " — \(word | cleanc)" else "" end;
-      def fullline: . as $r | (($r.fields | objects | .quote | strings) // "") as $q
-        | "- \($r.id): \($r.text | word | cleanc)"
-          + (if $q != "" then " — \($q | word | cleanc)" else "" end)
+      def fullline($am): . as $r | (($r.fields | objects | .quote | strings) // "") as $q
+        # Its state past the first, and why; its marks, with its words when this stage answered it (ADR-067 §2); words cut at 1000.
+        | ($r | rec_was($by)) as $was
+        | [(if $r.state == ($rules[$r.kind].initial // $r.state) then empty else "\($r.state | word | cleanc)\(($r.history // [])[-1] | (.why // .text // "") | if . != "" and . != $r.text then " — \(word | cleanc)" else "" end)" end),
+           (if $am[$r.id] then "answer this" else empty end),
+           (if $was != null then "changed since you answered it" else empty end)] as $tags
+        | "- \($r.id)\(if ($tags | length) > 0 then " (\($tags | join("; ")))" else "" end): \($r.text | word | cleanc | if length > 1000 then "\(.[0:1000]) (cut: 1000 of \(length) characters)" else . end)"
+          + (if ($was // "") != "" and ($was | word) != ($r.text | word) then " (when you answered it: \($was | word | cleanc))" else "" end)
+          + (if $q != "" and ($q | word) != ($r.text | word) then " — \($q | word | cleanc)" else "" end)
           + ($r | failtail)
           + (if ($r.fields.type // "") != "" then "; type: \($r.fields.type | word | cleanc)" else "" end)
           # The record it is about and the kind that must change (audit A2).
           + ([$r | f_about[] | "; about \(tostring | word | cleanc)"] | join(""))
           + ([$r | f_kinds[] | "; \(tostring | word | cleanc) must change"] | join(""))
+          # Every other field its kind declares (ADR-067 §4); never who raised it (§3), nor a file where an output is (§1).
+          + ([($rules[$r.kind].fields // {}) | keys_unsorted[] | select(IN("quote", "failure", "type", "about", "fix", "raised", "log") | not) as $k
+              | ($r.fields | objects | .[$k]) | select(. != null and . != false and . != "" and . != [])
+              | "; \($k): \(if type == "array" then to_entries | map("[\(.key + 1)] \(.value | tostring)") | join(" ") else tostring end | word | cleanc)"] | join(""))
           + ([($r.answers // []) | map(objects) | group_by(.by)[] | last
               | "; answered \(.state | word | cleanc): \(.text | word | cleanc)"] | join(""));
       # A group holding another'"'"'s records is headed by its kind'"'"'s answer
@@ -266,7 +267,13 @@ zb_rec_render_sections_v() {
         | "Answer each by its id: " + (if ($w | length) > 1 then ($w[:-1] | join(", ")) + " or " + $w[-1] else ($w | join("")) end)
           + (if $rules[$k].fields.about.holds == "id" then "" else ", or raise a finding about it" end);
       def viewtail: . as $v | makermaps($makers) as $m
-        | ($v | stagesel($by; $self; ($sees | split(" ") | map(select(. != ""))); $m; ($v | donemap(seenmap($seen); $m)))) as $items
+        # What the call answers (ZBUILD_CALL_ANSWERS, else those of a main call): drawn in
+        # full whatever its status, with each record it names, and marked (ADR-067 §2 §4).
+        | ($v | map({key: .id, value: .}) | from_entries) as $byid | [$answers | splits("\\s+") | select(. != "")] as $al
+        | ([$al[], ($al[] | $byid[.] // empty | .fields | objects | .. | strings | select($byid[.] != null))] | map({key: ., value: true}) | from_entries) as $jd
+        | ($v | stagesel($by; $self; ($sees | kindlist(0)); ($sees | kindlist(1)); $m; ($v | donemap(seenmap($seen); $m))) | map(if $jd[.r.id] then .how = "full" else . end)) as $sel
+        | ($sel + (([$sel[].r.id | {key: ., value: true}] | from_entries) as $in | [$v[] | select($jd[.id] and ($in[.id] | not)) | {r: ., how: "full", g: .kind}])) as $items
+        | (if $aset == "1" then $al else [($sel | selowes($by), seldue($by))[]] end | map({key: ., value: true}) | from_entries) as $am
         | ([$kt | split("\n")[] | capture("^- (?<k>[a-z-]+): (?<d>.*)$")? | {key: .k, value: .d}] | from_entries) as $desc
         | [($items | map(.g) | onceeach)[] as $g | [$items[] | select(.g == $g)] as $gi
             | [$gi[] | select(.how == "full") | .r] as $fu | [$gi[] | select(.how == "index") | .r] as $ix
@@ -274,20 +281,23 @@ zb_rec_render_sections_v() {
             # Each kind is described once, by what it is (#2860).
             | ($desc[$g] // "") as $dd
             | "### \($g): \($dd)"
-              + (if any(($fu + $ix)[]; .by != $by) then "\n" + answerline($g) else "" end)
-              + ($fu | map("\n" + fullline) | join(""))
+              + (if ($sees | kindlist(1) | index([$g])) != null then "\nYou read these: give them no answer" elif any(($fu + $ix)[]; .by != $by) then "\n" + answerline($g) else "" end)
+              + ($fu | map("\n" + fullline($am)) | join(""))
               + (if $fm > 0 then "\n(\($fm) more not shown yet: they come once these are answered)" else "" end)
               + ($ix | map("\n  · \(.id) (\(.kind)\(if (.fields.type // "") != "" then ", \(.fields.type | word | cleanc)" else "" end)): \(short)") | join(""))
               + (if $im > 0 then "\n(\($im) more not shown)" else "" end)
               # Its own closed records (audit F30): each list 40 at most, then how many more.
               # A judged-wrong reason is the one the move into that state gave, never words said again in it.
               + ([$gi[] | select(.how == "done") | .r.id] | if length > 0 then "\nDone, leave as is: " + capids else "" end)
-              + ([$gi[] | select(.how == "gone") | .r.id] | if length > 0 then "\nRemoved, never bring back: " + capids else "" end)
+              # A removed one with its words and why: never made again under a new id.
+              + ([$gi[] | select(.how == "gone") | .r] | if length > 0 then "\nRemoved, never bring back:"
+                  + (.[0:40] | map("\n  · \(.id) — \(.text | word | cleanc)\(.text as $t | ((.history // [])[-1] | .why // .text // "") | if . != "" and . != $t then " (removed: \(word | cleanc))" else "" end)") | join(""))
+                  + (if length > 40 then "\n(\(length - 40) more)" else "" end) else "" end)
               + ([$gi[] | select(.how == "wrong") | .r] | if length > 0 then "\nJudged wrong — raise again only with new evidence:"
                   + (.[0:40] | map(. as $w | "\n  · \($w.id) — \(($w.history // []) as $h | ([range(0; $h | length) as $i | select($h[$i].state == rec_knockedto and ($i == 0 or $h[$i - 1].state != rec_knockedto)) | $h[$i] | .text // .why // empty] | last) // "" | word | cleanc)") | join(""))
                   + (if length > 40 then "\n(\(length - 40) more)" else "" end) else "" end)]
         | join("\n\n");' \
-        "${_ZB_REC_PATS[@]}" --arg self "$_self" --arg sees "$_sees" --arg makers "$_mk" --arg seen "$_seen" --arg kt "$_kt" --arg by "$_by" -- "$@" || return
+        "${_ZB_REC_PATS[@]}" --arg self "$_self" --arg sees "$_sees" --arg makers "$_mk" --arg seen "$_seen" --arg kt "$_kt" --arg by "$_by" --arg answers "${ZBUILD_CALL_ANSWERS:-}" --arg aset "${ZBUILD_CALL_ANSWERS+1}" -- "$@" || return
     _zrs="$_ZB_REC_VIEW_OUT"
 }
 

@@ -4,7 +4,7 @@
 #
 # A cut-off call writes nothing of its own, but its steps were recorded as it
 # made them (#2139). The engine lists them — each file read, command run and
-# sentence said — beside the stage's notes, and Previous work gives the list to
+# sentence said — beside the stage's notes, and Records gives the list to
 # the stage's next try. A call that is not cut off removes it, so the list is
 # only ever about the call just before.
 #
@@ -46,7 +46,7 @@ stage_cutoff_write() {
     _stage_cutoff_current_v dest || return 0
     [[ -n "$dest" ]] || return 0
     mkdir -p "${dest%/*}" 2>/dev/null || return 0
-    # Kept to what Previous work shows of it, newest first, so nothing the next
+    # Kept to what Records shows of it, newest first, so nothing the next
     # try needs is cut silently (review on #2444).
     local max_bytes="${ZBUILD_CUTOFF_MAX_BYTES:-$(( ${_ZB_SP_NOTES_MAX_BYTES:-8192} - 256 ))}"
     jq -rs --argjson max "$_ZB_CUTOFF_MAX_STEPS" --argjson maxb "$max_bytes" '

@@ -28,8 +28,8 @@
 # B7 [change] the prompt says that when every requirement already has its test
 #             and no finding is open, it confirms them and finishes
 # B8 [change] a test path that leaves the repository (absolute, or with ..) is
-#             never copied or run, nor listed in the prompt (review on #2446)
-# B10 [change] the list names each requirement that needs a test and has none
+#             never copied or run (review on #2446)
+# B10 [change] each requirement that needs a test is drawn in full, under Records
 #             found yet: "Not written yet: <ids>" (#2506; #1805 run 42556446368:
 #             design added DSFSTG-3, the list showed it missing only by leaving it
 #             out, and test-author's notes said all 16 were done)
@@ -139,6 +139,7 @@ route_to_model_loop() {
     # "cut": the call is cut off (#2677: such a try closes none of its records).
     [[ "$w" == cut ]] && { _ROUTE_LOOP_TERMINATED_REASON=timeout; _ROUTE_LOOP_LAST_RESPONSE=""; return 1; }
     [[ "$w" == same ]] || _body "$w" "$T1" > "$R/tests/a-test.sh"
+    zb_test_author_holds "$(cat "$2")"
     _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"
     _ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"
     return 0
@@ -174,6 +175,8 @@ _run() {
 _try() {
     local d="$TEST_TEMP_DIR/run"
     export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$d/events.jsonl"
+    # Its dispatch: the run's outputs in its inputs, its blocks from them (ADR-067 §2).
+    zb_test_dispatch test-author "$d/state" design
     test_author_run test-author "$d/state/pipeline-state.json" >/dev/null 2>&1
     RC=$?
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/test-author-output.json" 2>/dev/null || echo MISSING)"
@@ -191,12 +194,10 @@ assert_contains "[B1] ...its new and changed test files are run afterwards on th
     "When you finish, the test files you create or change are run on the code from before this change"
 assert_eq "[B1] it is no longer told to run its test files itself" "0" \
     "$(grep -c 'Run the test files you write' <<< "$_AP" || true)"
-assert_contains "[B6] the prompt lists what is already written" "$_AP" "Already written (found by script"
-assert_contains "[B6] ...each test file with the requirements whose tag it holds" "$_AP" "tests/b-test.sh: DSDOCS-1"
-assert_eq "[B6] ...and not a file that holds none of them" "0" "$(grep -c 'tests/a-test.sh:' <<< "$_AP" || true)"
-assert_contains "[B10] the list names the requirement with no test yet" "$_AP" "Not written yet: DSEMPT-1"
-_nwy="$(grep -o 'Not written yet: [^.]*' "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null || true)"
-assert_eq "[B10] ...and only it: DSDOCS-1's test is written" "Not written yet: DSEMPT-1" "$_nwy"
+assert_contains "[B6] the prompt says what may already be written, and where to find it: each SPEC's tag in the test folders" "$_AP" \
+    "search the test folders for each SPEC's tag: keep what is right, finish what is missing, fix what is wrong"
+assert_eq "[B10] each requirement that needs a test is drawn in full, under Records" "1" \
+    "$(grep -c '^- DSEMPT-1[^:]*: an empty input returns rc 1; type: spec' "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null || true)"
 assert_contains "[B7] with every test written and nothing open, it confirms and finishes" "$_AP" \
     "confirm they test what their requirement demands and end with LOOP_COMPLETE"
 
@@ -206,7 +207,7 @@ assert_eq "[B3] ...and the model is called once" "1" "$CALLS"
 
 # ── B2 ───────────────────────────────────────────────────────────────────────
 # #2460: the engine owns every retry — the finding ends the try `unusable`, and
-# the engine's next try is told it under Previous work.
+# the engine's next try is told it under Records.
 WRITE=(passes fails); _run
 assert_eq "[B2] a [code] test that passes on the old code ends the try after one call" "1" "$CALLS"
 assert_eq "[B2] ...unusable, for the engine to run test-author again" "unusable" "$OUTCOME"
@@ -275,6 +276,7 @@ route_to_model_loop() {
     printf '%s' "$n" > "$TEST_TEMP_DIR/author-calls"
     _body fails "$T1" > "$R/tests/a-test.sh"
     { _body passes "$T2"; printf '# changed\n'; } > "$R/tests/b-test.sh"
+    zb_test_author_holds "$(cat "$2")"
     _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"; _ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"; return 0
 }
 _run
@@ -294,14 +296,6 @@ zb_test_design "$_d8" $'DSEMPT: proposed — x\ntype: spec\ntag: code\nrequireme
     _ta_before_run "$_d8/design-output.json" "$_d8/repo" ""
 ) >/dev/null 2>&1
 assert_file_not_exists "[B8] a test path outside the repository is never run" "$OUTSIDE.ran"
-_wl="$( acceptance_list_testfiles() { printf '../outside-test.sh\ntests/a-test.sh\n'; }
-        acceptance_list_spec_ids() { :; }
-        _ta_written_list "$_d8/design-output.json" "$_d8/repo" )"
-if grep -qF 'outside-test.sh' <<< "$_wl"; then
-    assert_fail "[B8] ...nor listed in the prompt" "$_wl"
-else
-    assert_pass "[B8] ...nor listed in the prompt"
-fi
 
 # ── B11 ──────────────────────────────────────────────────────────────────────
 print_test_section "B11: a [done] requirement gets a test that must pass at the end"
@@ -313,6 +307,7 @@ route_to_model_loop() {
     cp "$2" "$TEST_TEMP_DIR/author-prompt-$n"
     local w="${WRITE[$((n - 1))]:-${WRITE[${#WRITE[@]}-1]}}"
     [[ "$w" == same ]] || _body "$w" "$T1" > "$R/tests/a-test.sh"
+    zb_test_author_holds "$(cat "$2")"
     _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"
     _ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"
     return 0
@@ -321,8 +316,7 @@ DESIGN_REPLY=$'DSEMPT: proposed — an empty input returns rc 1\ntype: spec\ntag
 WRITE=(passes); _run
 _AP="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"
 assert_eq "[B11] a design whose every requirement is done still calls the model" "1" "$CALLS"
-assert_contains "[B11] the [done] requirement is in the prompt" "$_AP" "DSEMPT-1 [done] an empty input returns rc 1"
-assert_contains "[B11] ...with its tag" "$_AP" "tag: $T1"
+assert_contains "[B11] the [done] requirement is in the prompt, its record under Records, with its tag" "$_AP" "- DSEMPT-1 (answer this): an empty input returns rc 1; type: spec; tag: done"
 assert_contains "[B11] ...and what its test must do: pass on the code from before the change, and after" "$_AP" \
     "its test must pass on that code, and after this change"
 assert_eq "[B11] a [done] test that passes on the old code is no finding" "pass" "$OUTCOME"
@@ -377,7 +371,7 @@ WRITE=(fails); _run
 assert_eq "[B14] a file with one good tag a line has no tag finding" "pass" "$OUTCOME"
 _AP="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"
 assert_contains "[B15] the prompt: each tag names one SPEC, one per line" "$_AP" \
-    "Each tag names one SPEC, exactly as shown — e.g. $T1 — and a line holds one tag."
+    "Each tag names one SPEC by its id, in the form [<its id>], and a line holds one tag."
 assert_contains "[B15] ...an assertion proving two SPECs is written twice" "$_AP" \
     "An assertion that proves two SPECs is written twice, one line per SPEC, each with its own tag."
 assert_eq "[B15] ...and it no longer says a test may stop before its assertion runs" "0" \

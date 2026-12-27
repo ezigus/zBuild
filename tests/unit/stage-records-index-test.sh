@@ -5,7 +5,7 @@
 # F29; ADR-077; ADR-065).
 #
 # Why: the router read the index's JSON with a regex and kept the paths
-# ending -records.json, while Previous work read the declared outputs of type
+# ending -records.json, while Records read the declared outputs of type
 # stage-output.json@1: two ways to decide one thing, which could disagree.
 #
 # RI1 [change] the engine's index lists the records files: each output its
@@ -108,7 +108,7 @@ version: 1.0.0
 hooks:
   run: user_run
 records:
-  sees: [design-part]
+  answers: [design-part]
 outputs:
   - id: user_result
     path: ${artifact_dir}/user-output.json

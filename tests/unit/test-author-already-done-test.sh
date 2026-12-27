@@ -66,6 +66,7 @@ route_to_model_loop() {
         printf 'assert_eq "%s exactly one stat runs" "1" "$calls" || exit 1\n' "$T2"
     } > "$R/tests/b-test.sh"
     [[ -n "${REPLY_LINES:-}" ]] && printf '%s\n' "$REPLY_LINES" > "$A/test-author-reply.txt"
+    zb_test_author_holds "$(cat "$2")"
     _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"
     _ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"
     return 0
@@ -74,10 +75,9 @@ route_to_model_loop() {
 route_to_model() {
     printf 'x' >> "$TEST_TEMP_DIR/judge-calls"
     if [[ -n "${UNTESTABLE:-}" && "$2" == *"Your job: judge each test record"* ]]; then
-        # U1: the check finds a SPEC no test can prove, and holds each test record.
+        # U1: the check finds a SPEC no test can prove, and holds each test record it names.
         printf 'TACHCK: open — %s cannot be proven: nothing a test sees shows it — ACCEPTED IF: it names what a test can see\ncheck: untestable\nabout: %s\n\n' "$UNTESTABLE" "$UNTESTABLE"
-        grep -oE '^TA[A-Z0-9]+-[0-9]+: written' <<< "$2" | sed 's/: written$/: holds — it holds\n/'
-        return 0
+        zb_test_check_ok "$2"; return 0
     fi
     zb_test_check_ok "$2"
 }
@@ -96,6 +96,7 @@ _run() {
     printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
     zb_test_design "$A" $'DSMODE: proposed — the mode check returns a valid mode when the platform setting is wrong\ntype: spec\ntag: code\nrequirements: RQMODE-1\nparts: When: the mode check runs with the platform setting wrong for the host\nparts: Then: it returns a valid octal mode\n\nDSSTAT: proposed — the mode check runs stat once\ntype: spec\ntag: code\nrequirements: RQMODE-1\nparts: When: the mode check runs on an existing file\nparts: Then: exactly one stat runs\n\nDSDOCS: proposed — the docs list the probe\ntype: spec\ntag: no-code\nrequirements: RQMODE-1\nparts: When: the docs are read\nparts: Then: they list the probe\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
     export ZBUILD_REPO_ROOT="$R" ZBUILD_STATE_DIR="$d/state" ZBUILD_EVENTS_JSONL="$d/events.jsonl"
+    zb_test_dispatch test-author "$d/state" design   # its inputs and blocks, as the engine hands them on
     test_author_run test-author "$d/state/pipeline-state.json" >/dev/null 2>&1
     RC=$?
     RES="$A/test-author-output.json"

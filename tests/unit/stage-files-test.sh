@@ -56,8 +56,8 @@ mkdir -p "$P/agent/lens/lib" "$ST"
 # One plugin, code only; two stages that run it, and one whose code is missing.
 printf 'id: lens\nkind: agent\nversion: 0.1.0\nhooks:\n  run: lens_run\n' > "$P/agent/lens/manifest.yaml"
 printf 'lens_run() { :; }\n' > "$P/agent/lens/plugin.sh"
-printf 'id: lens-scope\nruns: lens\nid_prefix: LS\nrecords:\n  creates: [finding]\n  sees: [requirement, change]\n' > "$ST/lens-scope.yaml"
-printf 'id: lens-security\nruns: lens\nid_prefix: LY\nrecords:\n  creates: [finding]\n  sees: [change]\n' > "$ST/lens-security.yaml"
+printf 'id: lens-scope\nruns: lens\nid_prefix: LS\nrecords:\n  creates: [finding]\n  answers: [requirement, change]\n' > "$ST/lens-scope.yaml"
+printf 'id: lens-security\nruns: lens\nid_prefix: LY\nrecords:\n  creates: [finding]\n  answers: [change]\n' > "$ST/lens-security.yaml"
 printf 'id: ghost\nruns: no-such-plugin\nid_prefix: GH\n' > "$ST/ghost.yaml"
 export ZBUILD_PLUGINS_ROOT="$P" ZBUILD_STAGES_ROOT="$ST"
 
@@ -69,7 +69,7 @@ assert_eq "[SF2] ...and so does lens-security" "$P/agent/lens" "$(resolve_stage_
 
 print_test_section "SF3: two stages, one plugin"
 _seen=""; zb_records_seen_v _seen "$P" lens-scope lens-security
-assert_eq "[SF3] each stage sees its own kinds, by its own id" \
+assert_eq "[SF3] each stage answers its own kinds, by its own id" \
     "change:lens-scope,lens-security requirement:lens-scope" "$_seen"
 _mk=""; zb_records_makers_v _mk "$P" lens-scope lens-security
 assert_contains "[SF3] each has its own prefix" "$_mk" "@LS:lens-scope @LY:lens-security"
@@ -261,15 +261,15 @@ while IFS= read -r _f; do
 done < <(find "$REPO_ROOT/core" "$REPO_ROOT/scripts" "$REPO_ROOT/plugins" -name '*.sh' -not -path '*/tests/*' | sort)
 assert_eq "[SF9] no engine or plugin code reads a map element" "" "$_sf9"
 
-print_test_section "SF14: what each stage sees (ADR-077 amended, #2737)"
-# Seeing a kind is owing a status on each of its records. A finding is never
-# seen: it reaches the stages it is meant for, and its raiser (targets).
+print_test_section "SF14: what each stage answers (ADR-077 amended, #2737)"
+# Answering a kind is owing a status on each of its records. A finding is never
+# answered or seen by kind: it reaches the stages it is meant for, and its raiser (targets).
 _s14="$T/sees-repo"; mkdir -p "$_s14/config/stages"; zb_test_record_rules "$_s14/config/records"
-printf 'id: s\nrecords:\n  sees: [finding, change]\n' > "$_s14/config/stages/s.yaml"
+printf 'id: s\nrecords:\n  answers: [finding, change]\n' > "$_s14/config/stages/s.yaml"
 _out="$(bash "$REPO_ROOT/scripts/lib/lint-records-rules.sh" "$_s14" 2>&1)"; _rc=$?
 assert_eq "[SF14] a stage file that sees findings fails the lint" "1" "$_rc"
-assert_contains "[SF14] ...named, and why" "$_out" "config/stages/s.yaml: records: sees finding, whose records are about another record: they reach the stages they are meant for, never by sees"
-printf 'id: s\nrecords:\n  sees: [change]\n' > "$_s14/config/stages/s.yaml"
+assert_contains "[SF14] ...named, and why" "$_out" "config/stages/s.yaml: records: lists finding, whose records are about another record: they reach the stages they are meant for, never by kind"
+printf 'id: s\nrecords:\n  answers: [change]\n' > "$_s14/config/stages/s.yaml"
 bash "$REPO_ROOT/scripts/lib/lint-records-rules.sh" "$_s14" >/dev/null 2>&1; _rc=$?
 assert_eq "[SF14] ...and passes seeing change alone" "0" "$_rc"
 source "$REPO_ROOT/scripts/lib/manifest-records.sh"
@@ -278,8 +278,8 @@ for _p in intake:issue-text design:requirement \
           issue-acceptance:requirement,change lens-scope:requirement,design-part,test,change \
           lens-correctness:change,test lens-performance:change,test lens-red-team:change,test \
           lens-rules:change,test lens-security:change,test lens-sre:change,test lens-tests:change,test; do
-    _se=""; zb_manifest_records_v _se "$REPO_ROOT/config/stages/${_p%%:*}.yaml" sees
-    assert_eq "[SF14] ${_p%%:*}'s sees list is as decided" "${_p#*:}" "${_se// /,}"
+    _se=""; zb_manifest_records_v _se "$REPO_ROOT/config/stages/${_p%%:*}.yaml" answers
+    assert_eq "[SF14] ${_p%%:*}'s answers list is as decided" "${_p#*:}" "${_se// /,}"
 done
 
 cleanup_test_env

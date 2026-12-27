@@ -114,7 +114,7 @@ _setup() {
 }
 _res() { jq -r "$1" "$_A/issue-acceptance-output.json" 2>/dev/null || echo MISSING; }
 _recs() { jq -r "$1" "$_A/issue-acceptance-output.json" 2>/dev/null || echo MISSING; }
-_run() { : > "$_IA_PROMPT"; issue_acceptance_run "issue-acceptance" "$_S/pipeline-state.json" >/dev/null 2>&1; }
+_run() { : > "$_IA_PROMPT"; zb_test_dispatch_blocks issue-acceptance "$_S" hydrate intake design build test; issue_acceptance_run "issue-acceptance" "$_S/pipeline-state.json" >/dev/null 2>&1; }
 UNMET_PUSH=$'IAPUSH: open — the push failure is reported as broken — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nabout: RQPUSH-1\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt'
 
 print_test_section "SPEC-1: the prompt carries everything the judgement needs"

@@ -51,8 +51,6 @@ source "$_IA_ROOT/scripts/lib/router-rc-classify.sh" 2>/dev/null || true
 source "$_IA_ROOT/scripts/lib/persona-resolve.sh" 2>/dev/null || true
 # shellcheck source=../../../core/plugin-registry/persona.sh
 source "$_IA_ROOT/core/plugin-registry/persona.sh" 2>/dev/null || true
-# shellcheck source=../../../scripts/lib/record-render.sh
-declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "$_IA_ROOT/scripts/lib/record-render.sh"
 _IA_SF=""; zb_stage_file_v _IA_SF; zb_id_prefix_v _IA_PREFIX "$_IA_SF" 2>/dev/null || _IA_PREFIX=IA
 
 _ia_emit() { declare -f eb_emit_event >/dev/null 2>&1 && eb_emit_event "$@" || true; }
@@ -66,28 +64,35 @@ _ia_issue_is_placeholder() {
     [[ "$t" =~ ^GitHubissue#[0-9]+$ ]]
 }
 
-# _ia_prompt <issue> <records> <specs> <change> <test verdict> <terms> — the
-# call's text: what it owns, in the record form, and what it judges against.
+# _ia_prompt <change> <test verdict> — the call's text: what it owns, in the
+# record form, and what it judges against. The records are drawn in Records
+# alone (ADR-067 §2): this text names none.
 _ia_prompt() {
     local _rf="" _trace="" _ans=""; zb_record_form_v _rf
     zb_record_answer_form_v _ans finding
     local _fk="" _fl="" _fd=""; zb_run_fix_kinds_v _fk _fl _fd
     zb_trace_rule_v _trace "a requirement of the issue" "the issue's text"
     local P="${_IA_PREFIX:-IA}" _none=""
-    [[ -n "${_IA_NONE:-}" ]] && _none="No requirement was drawn from the issue, so ISSUE REQUIREMENTS is empty: judge
-THE CHANGE against the ISSUE's own words. If it does not do what the issue asks,
+    [[ -n "${_IA_NONE:-}" ]] && _none="There are no requirement records: judge
+THE CHANGE against the issue's own words, its text under Records. If it does not do what the issue asks,
 in full, that is one finding of yours about the issue itself: the unmet block
 below with no about: line. With
 nothing to raise, answer LOOP_COMPLETE alone.
 
 "
     cat <<EOF
-You are checking whether a finished CHANGE does what an ISSUE asked for.
+You are checking whether a finished CHANGE does what an issue asked for.
 
 ## What you own
-${_none}One judgement for every requirement and limit in ISSUE REQUIREMENTS, by its id:
-does THE CHANGE meet it, in full — including what its tests must catch? Answer
-only with records, one block each, a blank line after each.
+${_none}One judgement for every record marked answer this under Records, by its id:
+for a requirement or limit, does THE CHANGE meet it, in full — including what
+its tests must catch? A change record holds when it is the change you judged.
+Answer only with records, one block each, a blank line after each.
+
+Each SPEC of the plan under Records has a tag, which says what was checked:
+- tag code: its test failed on the old code and passes now
+- tag no-code: nothing checked it mechanically; judge it yourself, and say whether its tests would catch it broken
+- tag done: the plan says the code already does this; check the claim: its evidence names a file and the text in it — open the file and read the code around that text
 
 A requirement the change meets, or a limit it keeps, gets its status:
 <the requirement's id>: holds — <why the change meets it>
@@ -109,16 +114,16 @@ fix names the kind that must change, by what a record of each holds:
 ${_fd}
 
 Then answer the reverse question: each part of the change that no requirement
-asks for — not the ISSUE, not ISSUE REQUIREMENTS, not REQUIREMENTS. $_trace
+asks for — not the issue's text, not a requirement record, not the plan's SPECs. $_trace
 Each is a finding of yours, quoting the code that does it; it is taken out of
 the change:
 ${P}CODE: open — <what the change does, and why no requirement asks for it> — ACCEPTED IF: the change without it
 type: unasked
 quote: <file> | <one line of the code that does it>
-When words of the ISSUE could be read as asking for it, it is not one of these:
+When words of the issue could be read as asking for it, it is not one of these:
 ask about them instead.
 
-Words of the ISSUE that could be read two ways are a question, quoting them;
+Words of the issue that could be read two ways are a question, quoting them;
 judge the requirement by the reading you assumed, and say which in the finding:
 ${P}CODE: open — <the requirement's id>: <the question, and the reading you assumed> — ACCEPTED IF: <what the issue should say>
 type: question
@@ -139,17 +144,17 @@ in that file cannot be checked. A holds needs no quote.
 ${_rf}
 
 ## What you judge against
-Five things, shown at the end of this part:
-
-ISSUE — what was asked for, in the requester's own words. This is the standard.
-ISSUE REQUIREMENTS — the issue's requirements and limits, as records.
-REQUIREMENTS — what the plan committed to, each with what was done about it.
+Under Records: the issue's text — what was asked for, in the requester's own
+words, and the standard (a word its Terms section defines means that, and only
+that); the requirement records — the issue's requirements
+and limits; the plan's parts — what the plan committed to, each SPEC with
+what was done about it; and the change records. At the end of this part:
 THE CHANGE — the commit the branch started from and the files it changed.
 Read each change yourself with git, as it says there.
 TEST VERDICT — whether the test suite passed.
 
-Judge every requirement in ISSUE REQUIREMENTS: decide whether the change meets it
-IN FULL, and raise a finding about one not met, by its id. Read the ISSUE for what a
+Judge every requirement record: decide whether the change meets it
+IN FULL, and raise a finding about one not met, by its id. Read the issue's text for what a
 requirement means.
 Judge against the issue's own words, not the SPECs: a SPEC that narrowed a
 requirement does not make the narrowed version enough. A requirement met only
@@ -167,7 +172,7 @@ what its tests must catch (for example "putting the old code back turns the test
 red"). Check those yourself. For each one, ask: if the
 change were broken, would its tests catch it? If they would not, it is unmet.
 
-Some REQUIREMENTS were not run against the old code: those that need work but
+Some of the plan's SPECs were not run against the old code: those that need work but
 no code, the doc changes, and those the plan says are already done. Check them
 yourself. For a doc change, read the doc on the branch: no test checks
 it. For one already done, open the file its evidence names and check the claim
@@ -180,22 +185,10 @@ requirement it bears on is unmet, the finding naming the test and that you
 could not tell whether the change broke it. Do not
 work out why a test fails: your answer is lost if your time runs out first.
 
-ISSUE:
+THE CHANGE:
 $1
 
-ISSUE REQUIREMENTS:
-$2
-
-REQUIREMENTS:
-${3:-<none>}
-${6:+
-TERMS — what the issue says each of these words means, and only this:
-$6
-}
-THE CHANGE:
-$4
-
-TEST VERDICT: $5
+TEST VERDICT: $2
 
 ## What you must not do
 - Do not change any file, and do not suggest code.
@@ -254,32 +247,25 @@ issue_acceptance_run() {
     mkdir -p "$art" 2>/dev/null || true
     local here="${artifact_dir:-${artifacts_dir:-${art:-}}}"
     # #2364: each piece of earlier work found by what it contains.
-    local issue="" design_f diff_f tests_f req_f acc="" change="" verdict="" terms=""
+    local issue="" diff_f tests_f req_f change="" verdict=""
     issue="$(earlier_issue_text "$here" "${state_dir:-}" 2>/dev/null || true)"
     if _ia_issue_is_placeholder "$issue"; then
         _ia_emit "issue_acceptance.unreadable_issue" "stage=$stage_id"
         _ia_write "$art" fail "the issue text is absent or a placeholder — the change was not judged against anything"
         return 0
     fi
-    design_f="$(earlier_acceptance_contract "$here" "${state_dir:-}" 2>/dev/null || true)"
     diff_f="$(earlier_change_patch "$here" "${state_dir:-}" 2>/dev/null || true)"
     tests_f="$(earlier_test_run "$here" "${state_dir:-}" 2>/dev/null || true)"
-    # Intake's records and its result (the terms), in one look (#2680: the
-    # issue's words are hydrate's records, read above).
-    local ir_f=""; earlier_requirements_pair_v req_f ir_f "$here" "${state_dir:-}" 2>/dev/null
+    # The requirement records, found by what they hold (the issue's words, the
+    # plan and the requirements are in Records, ADR-067 §2).
+    local ir_f=""; earlier_requirements_pair_v req_f ir_f "$here" "${state_dir:-}" 2>/dev/null; : "$ir_f"   # the issue's: Records draws it
     local root="${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
-    # #2304 (ADR-069 §7): design's SPECs in plain words, by status.
-    [[ -n "$design_f" && -f "$design_f" ]] && declare -F acceptance_requirements_for_judge >/dev/null 2>&1 \
-        && acc="$(acceptance_requirements_for_judge "$design_f" "$root" 2>/dev/null || true)"
-    declare -F _zbuild_sanitize_for_llm >/dev/null 2>&1 && [[ -n "$acc" ]] \
-        && acc="$(printf '%s\n' "$acc" | _zbuild_sanitize_for_llm)"
     # #2482, #2507 (ADR-067 §7): the whole branch's change, as the judge reads it with git.
     local _fp=""; zbuild_change_files_v change _fp "$diff_f" "$root"
     [[ -n "$tests_f" && -f "$tests_f" ]] && verdict="$(jq -r '.outcome // empty' "$tests_f" 2>/dev/null || true)"
-    declare -F acceptance_terms_v >/dev/null 2>&1 && acceptance_terms_v terms "$ir_f"
     # #2679 R1: every open requirement and limit, as intake's records, with the
     # stage's own open findings and every answer to them.
-    local rec="$art/issue-acceptance-output.json" reqs="" lims="" msg="" shown=""
+    local rec="$art/issue-acceptance-output.json" reqs="" lims="" msg=""
     if [[ -n "$req_f" && -s "$req_f" ]]; then
         reqs="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_listed) | .id] | join(" ")' "$req_f" 2>/dev/null)"
         lims="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_open and .fields.limit == true) | .id] | join(" ")' "$req_f" 2>/dev/null)"
@@ -288,10 +274,11 @@ issue_acceptance_run() {
     # (decided with the user 2026-12-09): nothing passes unjudged. What it is
     # shown, may answer and owes is the one router's (zb_stage_msg_v: its own
     # findings, those meant for it, the requirements it sees), with every open
-    # requirement and limit besides: it judges each, each run.
+    # requirement and limit besides: it judges each, each run. Records
+    # draws them (ADR-067 §2); the files read are not needed here.
+    # shellcheck disable=SC2034
     local -a files=()
     zb_stage_msg_v msg files "" "" "$rec" "$reqs $lims" \
-        && shown="$(zb_rec_render_prompt "$msg" "${files[@]}" 2>/dev/null)" \
         || { _ia_write "$art" broken "the records shown could not be read: ${_ZB_ABOUT_WHY:-$req_f}"; return 1; }
     local tier="T2"
     declare -f resolve_tier >/dev/null 2>&1 \
@@ -299,8 +286,11 @@ issue_acceptance_run() {
     local framed
     # #2458: it judges, so it composes fresh — no notes, no rule to confirm earlier work.
     local _IA_NONE=""; [[ -n "$reqs$lims" ]] || _IA_NONE=1
-    if ! framed="$(stage_prompt_compose_parts --fresh "$(_ia_prompt "$issue" "$shown" "$acc" "$change" "${verdict:-unknown}" "$terms")")"; then
-        _ia_write "$art" misconfigured "the prompt could not be composed — the engine's blocks are missing; the change was not judged"
+    # It answers what its message owes and every open requirement and limit,
+    # each run: drawn in full though its status on it stands (ADR-067 §2 §4).
+    local _owed=""; zb_msg_owed_v _owed "$msg"
+    if ! framed="$(stage_prompt_compose_parts --fresh --answers "$reqs $lims $_owed" "$(_ia_prompt "$change" "${verdict:-unknown}")")"; then
+        _ia_write "$art" misconfigured "the prompt could not be composed from the engine's blocks; the change was not judged"
         return 1
     fi
     # ADR-067 §5, ADR-067 §5: the reply in the record form, through the one

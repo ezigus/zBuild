@@ -57,10 +57,10 @@ ISSUE='## Terms
 ## Required behavior
 - **R2.** The holder is in the run-status comment.'
 export ZB_TEST_ISSUE="$ISSUE"
-RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQHOLD-1","text":"The holder is in the run-status comment."}]}')"
+RF="$(zb_test_requirements "$TEST_TEMP_DIR/req/artifacts" '{"requirements":[{"id":"RQHOLD-1","text":"The holder is in the run-status comment."}]}')"
 export ZB_TEST_INTAKE_RECORDS="$RF"
 # The issue's texts, hydrate's, as run.sh finds them (audit D2/D3).
-_DESIGN_TEXTSF="$TEST_TEMP_DIR/req/hydrate-output.json"
+_DESIGN_TEXTSF="${RF%/*}/hydrate-output.json"
 DESIGN='DSHOLD: proposed — the holder is shown in the run-status comment
 type: spec
 tag: code
@@ -79,16 +79,16 @@ OK=$'RQHOLD-1: holds — covered by DSHOLD-1\n\nDSHOLD-1: holds — it holds'
 ANSWERED='DSASKQ-1: closed — the comment ADR-064 already posts and edits for every run'
 N=0
 _fresh() { N=$((N + 1)); REC="$(zb_test_design "$TEST_TEMP_DIR/d$N" "$DESIGN")"; }
-_run() { : > "$_P_FILE"; : > "$_CN"; _REPLY="$1"; ZBUILD_REPO_ROOT="$XR" _design_validate "$REC" "$RF" "$ISSUE" "" "" T2
+_run() { : > "$_P_FILE"; : > "$_CN"; _REPLY="$1"; zb_test_design_blocks "$REC" "$RF"; ZBUILD_REPO_ROOT="$XR" _design_validate "$REC" "$RF" "$ISSUE" "" "" T2
     FX="$(jq -r '.records[] | select(.id == "DSASKQ-1") | "\(.state)|\([.history[] | .text // empty] | last)"' "$REC" 2>/dev/null)"; }
 _calls() { grep -c x "$_CN"; }
 
 print_test_section "DU1/DU2: #1764's carried question"
 _fresh; _run "$OK"$'\n\n'"$ANSWERED"
 _P="$(tr -s '[:space:]' ' ' < "$_P_FILE")"
-assert_contains "[DU1] the check is shown the carried question" "$_P" "DSASKQ-1: open — a new comment, or the ADR-064 one?; ASSUMED: the ADR-064 one"
+assert_contains "[DU1] the check is shown the carried question" "$_P" "- DSASKQ-1 (answer this): a new comment, or the ADR-064 one?; ASSUMED: the ADR-064 one"
 assert_contains "[DU1] ...and the answer forms" "$_P" "<its id>: closed — <the issue's words that answer it>"
-assert_contains "[DU1] ...and the issue's words to judge it against" "$_P" "the comment ADR-064 already posts and edits for every run"
+assert_contains "[DU1] ...and the issue's words to judge it against: its text, under Records" "$_P" "- HYTEXT-1: the issue body: the issue; form: body; parts: [1] the issue [2] The holder is in the run-status comment."
 assert_eq "[DU2] the answer is taken" "" "$_DESIGN_VAL_OUTCOME"
 assert_eq "[DU2] the check retires the question, with the issue's words" "closed|the comment ADR-064 already posts and edits for every run" "$FX"
 
@@ -99,11 +99,11 @@ assert_eq "[DU3] taken, the question confirmed: it still stands" ":confirmed" "$
 print_test_section "DU9: the issue's text changes"
 # The issue edited: hydrate's own writer supersedes its texts (a new
 # paragraph; audit D2/D3).
-zb_test_issue_texts "$TEST_TEMP_DIR/req" '{"title":"the issue","body":"The holder is in the run-status comment.\n\nIt names the run."}' > /dev/null
+zb_test_issue_texts "${RF%/*}" '{"title":"the issue","body":"The holder is in the run-status comment.\n\nIt names the run."}' > /dev/null
 # Only the question is judged again: the requirement and the part still hold.
 _run 'DSASKQ-1: confirmed — the issue still leaves it open'
 assert_eq "[DU9] confirmed, the issue then changed: back to open, the check shown it and asked again" ":confirmed|1|yes" \
-    "$_DESIGN_VAL_OUTCOME:${FX%%|*}|$(_calls)|$(grep -qF "DSASKQ-1: open" "$_P_FILE" && echo yes || echo no)"
+    "$_DESIGN_VAL_OUTCOME:${FX%%|*}|$(_calls)|$(grep -qF -- "- DSASKQ-1 (answer this" "$_P_FILE" && echo yes || echo no)"
 
 print_test_section "DU4: asked again"
 _fresh; _run "$OK"

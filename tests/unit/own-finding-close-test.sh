@@ -122,7 +122,7 @@ _lc="$(grep -F -- "- $_cf: " <<< "$_v")"; _lm="$(grep -F -- "- $_mf: " <<< "$_v"
 assert_eq "[OF7] its reply's finding and its check's are drawn with no raiser mark" "yes|yes" \
     "$([[ -n "$_lm" && "$_lm" != *"raised by"* ]] && echo yes || echo "no: $_lm")|$([[ -n "$_lc" && "$_lc" != *"raised by"* ]] && echo yes || echo "no: $_lc")"
 _o=""; zb_rec_render_sections_v _o design "" "change:build finding:build design-part:design @BU:build @DS:design" "" "" "" "$BU"
-_lo="$(grep -F -- "- $_mf: " <<< "$_o")"
+_lo="$(grep -E -- "^- $_mf( \([^)]*\))?: " <<< "$_o")"
 assert_eq "[OF7] ...and so to another stage, which is shown it" "yes" "$([[ -n "$_lo" && "$_lo" != *"raised by"* && "$_lo" != *"opened by"* ]] && echo yes || echo "no: $_lo")"
 
 print_test_results

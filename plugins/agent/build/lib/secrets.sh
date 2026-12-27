@@ -38,7 +38,7 @@ _build_secret_check() {
 # for secrets. #2460 (ADR-021 §4): the engine owns every retry — a secret ends
 # the try `unusable`, with where it is (never the value) as its findings —
 # build's records (#2677) — and the engine runs build again, the next try
-# shown them under Previous work.
+# shown them under Records.
 # A pass that did not finish ends the stage as it said.
 _build_stage_run_checked() {
     local summary_json="$4"

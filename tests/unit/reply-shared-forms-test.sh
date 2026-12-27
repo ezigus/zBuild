@@ -111,17 +111,16 @@ print_test_section "R4: the decisions keep a decision, never a question"
 # #2678: design's decisions are its decision records, and a question is a
 # record of its own: the decisions hold the decision's words and never the
 # question's, nor its ASSUMED.
-# shellcheck source=../../scripts/lib/acceptance-judge.sh
-source "$REPO_ROOT/scripts/lib/acceptance-judge.sh"
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 _d="$(ZBUILD_RUN_ID=forms ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/dd" $'DSMOVD: proposed — read the moved file\ntype: decision')"
 _q4=""; ZBUILD_RUN_ID=forms ZBUILD_STAGE_TRY=1 zb_rec_new_v _q4 "$_d" design finding DSASKQ "the old file or the moved one; ASSUMED: the moved one" '{"quote": "the file"}' > /dev/null
-_p=""; design_decisions_prose_v _p "$_d" 0
+# The decisions as a stage that answers them reads them: in Records (ADR-067 §2).
+_p="$(zb_test_records_of build "$_d" 2>/dev/null | grep -F -- '- DSMOVD-1')"
 assert_contains "[#2648/R4] the design's decisions keep a decision beside a question" "$_p" "read the moved file"
-assert_contains "[DP1] each decision is named by its id, as its record is" "$_p" "DSMOVD-1: read the moved file"
+assert_contains "[DP1] each decision is named by its id, as its record is" "$_p" "DSMOVD-1"
 case "$_p" in *ASSUMED*|*"old file"*) assert_fail "[#2648/R4] ...and still leave the UNCLEAR out" "it has the question: $_p" ;;
               *) assert_pass "[#2648/R4] ...and still leave the UNCLEAR out" ;; esac
 

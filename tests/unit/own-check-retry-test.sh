@@ -9,7 +9,7 @@
 # 41546214211). design already ends such a try `unusable` with its findings and
 # the engine reruns it. Every stage now works that way.
 #
-# R1 [guard]  test-author's next try is shown, under Previous work, the
+# R1 [guard]  test-author's next try is shown, under Records, the
 #             findings its own check left as its records
 # R2 [guard]  build's next try is shown the finding it left when it said done,
 #             changed nothing, and its test still failed (its record)

@@ -59,7 +59,7 @@ ISSUE="$(jq -nc '{title: "Add a flag", body: "- R1: Add a --flag option.\n\nPrin
 BASE=$'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2\n\nRQPRNT: open — Print its value when set.\nsource: HYTEXT-1:3\n\nRQCODE: open — Do not change the exit code\nsource: HYTEXT-1:4\nlimit: true'
 _go() {   # <dir> — intake's requirements for the issue
     : > "$P"; mkdir -p "$1"
-    _intake_write_requirements "$1" "$ISSUE" "$(zb_test_issue_texts "$1" "$ISSUE")" > /dev/null 2>&1
+    zb_test_intake_blocks "$1" "$ISSUE"; _intake_write_requirements "$1" "$ISSUE" "$1/hydrate-output.json" > /dev/null 2>&1
 }
 # _nth <job words> <n> — the n-th prompt of the call whose job starts so.
 _nth() { awk -v j="$1" -v n="$2" 'BEGIN{RS="\x1e\n"} index($0, j) { if (++k == n) { print; exit } }' "$P"; }
@@ -133,7 +133,10 @@ assert_contains "[TR3] a limit's wording is never a misread" "$(_flat "$(_nth "$
 print_test_section "TR1: the check is told what it owes"
 NOHOLD=1 W=("$BASE") C=('LOOP_COMPLETE'); _go "$TEST_TEMP_DIR/owed"
 _c1="$(_flat "$(_nth "$CJ" 1)")"
-assert_contains "[TR1] the check is told, by id, each requirement owed its status" "$_c1" "is owed an answer: RQFLAG-1, RQPRNT-1, RQCODE-1"
+# Records marks each requirement owed its status (ADR-067 §2): its own text names none.
+assert_eq "[TR1] the check is told each requirement owed its status: marked answer this, under Records" "RQFLAG-1 RQPRNT-1 RQCODE-1" \
+    "$(_nth "$CJ" 1 | sed -n 's/^- \(RQ[A-Z]*-[0-9]*\) (answer this[^)]*):.*/\1/p' | paste -sd' ' -)"
+assert_contains "[TR1] ...and its text says a marked record is owed an answer" "$_c1" "Each record marked answer this under Records is owed an answer"
 _told TR1 "$CJ" "is owed an answer"
 assert_not_contains() { if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "found: $3"; else assert_pass "$1"; fi; }
 # The shared record form's "with nothing to raise or answer" is the only stop word left while one is owed.
@@ -152,7 +155,9 @@ _af=""; zb_record_answer_form_v _af "change"
 assert_contains "[TR4] every stage's answer form says it" "$(_flat "$_af")" "An answer to a finding of yours has no fix: line"
 assert_eq "[TR4] ...and shows not-mine and its fix: line only under another stage's finding" "yes" \
     "$(awk '/^A finding for a kind you make/ { o = 1 } /^(<its id>: not-mine|fix:)/ && !o { bad = 1 } END { print (o && !bad) ? "yes" : "no" }' <<< "$_af")"
-_w1="$(_nth "$WJ" 1 | sed '/^THE RECORDS:/,/^## /d')"   # its records shown carry their own fix: field
+# Outside Records: its records carry their own fix: field, and each kind's
+# description lists every answer word (ADR-067 §2).
+_w1="$(_nth "$WJ" 1 | sed '/^## Records$/,/^## What you must not do$/d')"
 assert_eq "[TR4] intake's writing call, whose findings are all its own checks', is shown no fix: line and no not-mine" "0|0" \
     "$(grep -c '^ *fix:' <<< "$_w1")|$(grep -c 'not-mine' <<< "$_w1")"
 

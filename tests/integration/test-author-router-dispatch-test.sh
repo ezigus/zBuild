@@ -74,10 +74,12 @@ cat > "$TEST_TEMP_DIR/bin/claude" <<MOCK
 printf 'called\n' >> "$CLAUDE_CALLED"
 _in="\$(cat)"
 # #2370: test-author's check of its assertions is a model call too; answered
-# as a model would — each test record holds (#2678: the record form).
+# as a model would — each test record Records marks holds (#2678: the record form).
 if [[ "\$_in" == *"Your job: judge each test record"* ]]; then
-    _r=""; while IFS= read -r _l; do
-        [[ "\$_l" =~ ^(TA[A-Z0-9]+-[0-9]+):\ written\ — ]] && _r+="\${BASH_REMATCH[1]}: holds — it holds"\$'\n\n'
+    _r="" _on=0 _re='^- (TA[A-Z0-9]+-[0-9]+) \([^)]*answer this'
+    while IFS= read -r _l; do
+        [[ "\$_l" == "### "* ]] && { [[ "\$_l" == "### test:"* ]] && _on=1 || _on=0; continue; }
+        [[ "\$_on" == 1 && "\$_l" =~ \$_re ]] && _r+="\${BASH_REMATCH[1]}: holds — it holds"\$'\n\n'
     done <<< "\$_in"
     jq -n --arg r "\$_r" '{type:"result",result:\$r,usage:{input_tokens:1,output_tokens:1}}'
     exit 0
