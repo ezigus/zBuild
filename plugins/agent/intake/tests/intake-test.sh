@@ -46,7 +46,7 @@ unset ZBUILD_GOAL 2>/dev/null || true
 export ZBUILD_ISSUE="0"
 
 set +e
-err="$(intake_run "intake" "$STATE_FILE" 2>&1 >/dev/null)"
+err="$(zb_test_intake_run "$STATE_FILE" 2>&1 >/dev/null)"
 rc=$?
 set -e
 
@@ -57,7 +57,7 @@ assert_contains "stderr mentions ZBUILD_GOAL" "$err" "ZBUILD_GOAL"
 export ZBUILD_GOAL="fix auth bug"
 
 set +e
-intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 rc=$?
 set -e
 
@@ -70,7 +70,7 @@ ZBUILD_GOAL="$(printf 'fix the login flow\n\n## Plan Summary\nsome noise')"
 export ZBUILD_GOAL
 
 set +e
-intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 rc=$?
 set -e
 
@@ -91,7 +91,7 @@ JSON
 export ZBUILD_GOAL="add feature"
 
 set +e
-intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 rc=$?
 set -e
 
@@ -113,7 +113,7 @@ JSON
 export ZBUILD_GOAL="injection test"
 
 set +e
-intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 rc=$?
 set -e
 
@@ -132,7 +132,7 @@ rm -f "$STATE_DIR/platforms.json"
 export ZBUILD_GOAL="fix something"
 
 set +e
-intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 rc=$?
 set -e
 
@@ -146,14 +146,14 @@ assert_contains "generic fallback writes + ./" "$scope" "+ ./"
 export ZBUILD_GOAL="spec-9 verify emission on every success run: first"
 export ZBUILD_ISSUE="0"
 set +e
-intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 set -e
 _s9_count1="$(grep -c '"plugin.result"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)"
 assert_eq "[#1837/SPEC-9] plugin.result emitted on first success run" "1" "$_s9_count1"
 
 export ZBUILD_GOAL="spec-9 verify emission on every success run: second"
 set +e
-intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 set -e
 _s9_count2="$(grep -c '"plugin.result"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)"
 assert_eq "[#1837/SPEC-9] plugin.result emitted on every success run (two runs yield two events)" "2" "$_s9_count2"
@@ -166,7 +166,7 @@ export ZBUILD_GOAL=""
 export ZBUILD_ISSUE="0"
 
 set +e
-intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 rc=$?
 set -e
 
@@ -179,7 +179,7 @@ export ZBUILD_ISSUE="$_ZB_ID"
 
 set +e
 _test_hydrate_run   # hydrate reads the issue (audit D2/D3)
-intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 rc=$?
 set -e
 
@@ -202,7 +202,7 @@ rm -f "$STATE_DIR/intake.md"
 # a text this run's hydrate did not read.
 set +e
 _test_hydrate_run   # hydrate reads the issue (audit D2/D3)
-intake_stderr="$(intake_run "intake" "$STATE_FILE" 2>&1 >/dev/null)"
+intake_stderr="$(zb_test_intake_run "$STATE_FILE" 2>&1 >/dev/null)"
 rc=$?
 set -e
 
@@ -220,7 +220,7 @@ _set_gh_mock "" "" 1
 rm -f "$STATE_DIR/intake.md"
 set +e
 ZBUILD_ISSUE_ALLOW_PLACEHOLDER=1 _test_hydrate_run   # hydrate reads the issue (audit D2/D3)
-intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 rc=$?
 set -e
 assert_eq "[#1804] the opt-in still returns rc=0" "0" "$rc"
@@ -231,7 +231,7 @@ assert_contains "[#1804] and writes the placeholder it asked for" \
 _set_gh_mock "" "" 1
 rm -f "$STATE_DIR/intake.md"
 set +e
-ZBUILD_GOAL="Explicitly supplied goal text" intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+ZBUILD_GOAL="Explicitly supplied goal text" zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 rc=$?
 set -e
 assert_eq "[#1804] an explicit goal needs no fetch at all" "0" "$rc"
@@ -243,7 +243,7 @@ _set_gh_mock "Refactor cache layer" "" 0
 
 set +e
 _test_hydrate_run   # hydrate reads the issue (audit D2/D3)
-intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 rc=$?
 set -e
 
@@ -289,7 +289,7 @@ _set_gh_mock "Fix login crash on launch" "Steps to reproduce click login" 0
 rm -f "$STATE_DIR/intake.md"
 set +e
 _test_hydrate_run   # hydrate reads the issue (audit D2/D3)
-intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 rc=$?
 set -e
 _c_goal="$(cat "$STATE_DIR/intake.md" 2>/dev/null || true)"

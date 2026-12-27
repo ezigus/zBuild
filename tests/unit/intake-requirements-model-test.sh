@@ -88,7 +88,7 @@ _intake() {
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     _test_hydrate_run
-    intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+    zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null || echo MISSING)"
 }
 
@@ -114,7 +114,7 @@ assert_eq "[I2] the check's finding: missing, about the issue text, for the requ
     "$(jq -r '[.records[] | select(.kind == "finding" and .fields.type == "missing")][0] | "\(.fields.type)|\(.fields.about)|\(.fields.fix)|\(.state)"' "$_REQ" 2>/dev/null)"
 assert_eq "[I2] the calls: write, check, write again, check again" "4|2|2" "$(cat "$TEST_TEMP_DIR/calls")|$(wc -l < "$TEST_TEMP_DIR/write-calls" | tr -d ' ')|$(wc -l < "$TEST_TEMP_DIR/check-calls" | tr -d ' ')"
 _p3="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-3" 2>/dev/null)"
-assert_contains "[I2] the writing call's second turn is shown the finding" "$_p3" "RQMISS-1: open — the list misses the third item"
+assert_contains "[I2] the writing call's second turn is shown the finding" "$_p3" "- RQMISS-1 (answer this): the list misses the third item"
 assert_contains "[I2] ...and told to answer it" "$_p3" "make the change it asks for, then answer it by its id"
 assert_eq "[I2] ...which it gave: fixed" "fixed" "$(jq -r '[.answers[]? | select(.id == "RQMISS-1")] | last | .state' "$_REQ" 2>/dev/null)"
 _p1="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-1" 2>/dev/null)"

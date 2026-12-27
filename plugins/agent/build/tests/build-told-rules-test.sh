@@ -8,8 +8,8 @@
 #     a file's content, .git/, outside the repository, the repository's private
 #     paths — on a repository whose own rules file says none of it, as the
 #     model receives it: through the redaction, which hides those names
-# TB3 [step SPECs] each step in build's prompt lists the SPECs it serves, a
-#     [done] one marked
+# TB3 [step SPECs] each step's record, drawn once under Records, names the
+#     SPECs it serves; each is drawn in full, a done one saying so (ADR-067 §2)
 # TB4 [wrong step] a wrong step goes to design: build's prompt says so, and the
 #     step judge does not take "the step is wrong" as not needed
 # TB5 [test wrong] a try that changes nothing, with a red acceptance test whose
@@ -45,6 +45,7 @@ set +e
 # its prompt kept, and each answer holds.
 export MOCK_REPLY="" ZB_T="$TEST_TEMP_DIR"
 mkdir -p "$TEST_TEMP_DIR/bin"
+export ZB_RR="$REPO_ROOT"
 mock_binary claude 'p="$(cat)"
 rf="$(grep -m1 -oE "/[^ ]*/build-reply\.txt" <<< "$p")"
 if [[ -n "$rf" ]]; then
@@ -52,7 +53,7 @@ if [[ -n "$rf" ]]; then
     printf "%s\n" "$MOCK_REPLY" > "$rf"; r=$'"'"'done\nLOOP_COMPLETE'"'"'
 else
     printf "%s" "$p" > "$ZB_T/jp"; r=""
-    for i in $(grep -oE "^BU[A-Z0-9]+-[0-9]+: done" <<< "$p" | cut -d: -f1 | sort -u); do r+="$i: holds — it holds"$'"'"'\n\n'"'"'; done
+    source "$ZB_RR/tests/lib/stage-fixtures.sh"; r="$(zb_test_marked_holds "$p" change)"
 fi
 jq -n --arg r "$r" "{result: \$r, usage: {input_tokens: 5, output_tokens: 5}}"'
 export PATH="$TEST_TEMP_DIR/bin:$PATH"
@@ -75,11 +76,11 @@ _art() {
     zb_test_design "$AD" "$DESIGN" > /dev/null || echo "fixture: design refused" >&2
     TT=""; zb_rec_new_v TT "$AD/test-author-output.json" test-author test TANAME "the name test" '{"type":"test-file","file":"tests/name-test.sh","requirements":[]}' > /dev/null
     TF=""; zb_rec_new_v TF "$AD/test-author-output.json" test-author finding TAFAIL "tests/name-test.sh fails on the new code" "$(jq -cn --arg a "$TT" '{about: $a, fix: "change"}')" > /dev/null
-    zb_test_index_dir "$AD"
+    ZBUILD_ARTIFACT_DIR="$AD" zb_test_dispatch build "${AD%/*}" design   # its inputs and blocks, as the engine hands them on
 }
 # <message> <text> <words> — the words are not in the text.
 _absent() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "found: $3"; else assert_pass "$1"; fi; }
-_try() { MOCK_REPLY="$1"$'\n\n'"$TT: holds — the name test"; _build_stage_run_inner "" "$AD/design-output.json" "$AD/diff.patch" "$AD/build-output.json" "$AD" >/dev/null 2>&1; }
+_try() { MOCK_REPLY="$1"$'\n\n'"$TT: holds — the name test"$'\n\nDSPRNT-1: holds — it is asked\n\nDSEXIT-1: holds — it is asked'; _build_stage_run_inner "" "$AD/design-output.json" "$AD/diff.patch" "$AD/build-output.json" "$AD" >/dev/null 2>&1; }
 
 _art one
 _try "$STEP_NOT_NEEDED"
@@ -102,10 +103,12 @@ assert_contains "[TB2] the repository's own private paths, from its list" "$P" "
 
 # ── TB3 ──────────────────────────────────────────────────────────────────────
 print_test_section "TB3: each step lists the SPECs it serves"
-assert_contains "[TB3] the step lists a SPEC it serves, by id" "$P" "serves: DSPRNT-1"
-_n3="$(grep -o 'the tool prints its name' <<< "$P" | wc -l | tr -d ' ')"
-assert_eq "[TB3] ...its words once in the prompt, under the requirements" "1" "$_n3"
-assert_contains "[TB3] ...and a [done] one, marked, with its words and parts: no requirement shows them" "$P" "DSEXIT-1: [done] the tool exits 0 When: the tool runs Then: it exits 0"
+# Its own run, with the engine's blocks as a dispatch writes them.
+( _art tb3; export ZB_T="$TEST_TEMP_DIR/tb3" ZBUILD_ARTIFACT_DIR="$AD"; mkdir -p "$ZB_T"; _try "$STEP_NOT_NEEDED" )
+P3="$(cat "$TEST_TEMP_DIR/tb3/prompt")"; PW3="$(awk '/^## Records$/{on=1;next} /^## /{on=0} on' <<< "$P3")"
+assert_contains "[TB3] the step lists the SPECs it serves, by id, in its record under Records" "$(grep -F -- "- DSSTEP-1 " <<< "$PW3")" "serves: [1] DSPRNT-1"
+assert_eq "[TB3] ...a SPEC's words once in the prompt, under Records" "1|1" "$(grep -c 'the tool prints its name' <<< "$P3")|$(grep -c 'the tool prints its name' <<< "$PW3")"
+assert_contains "[TB3] ...and a done one in full, with its parts, saying it is done" "$PW3" "- DSEXIT-1 (answer this): the tool exits 0; type: spec; tag: done"
 
 # ── TB4 ──────────────────────────────────────────────────────────────────────
 print_test_section "TB4: a wrong step goes to design"
@@ -150,7 +153,7 @@ assert_contains "[TB5] ...named as the one that still fails" "$(_stillred)" "tes
 # The step judge ran on the try that was not refused.
 print_test_section "TB4: the step judge"
 J="$(tr -s "[:space:]" " " < "$TEST_TEMP_DIR/jp" 2>/dev/null)"
-assert_contains "[TB4] setup: the step judge ran" "$J" "for each step of the plan below"
+assert_contains "[TB4] setup: the step judge ran" "$J" "Your job: for each answer to a step of the plan"
 _absent "[TB4] the judge is not asked whether the step is wrong" "$J" "or is the step wrong"
 assert_contains "[TB4] ...not needed means only that the code already does the step" "$J" "Not needed means only that the code already does what the step says: a reason that the step is wrong does not hold"
 

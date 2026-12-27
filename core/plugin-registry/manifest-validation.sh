@@ -51,7 +51,7 @@ ZBUILD_PLUGIN_KINDS=(agent tool orchestrator claim-coordinator daemon persona)
 
 # ─── What an output is about, and what a stage takes (ADR-067 §1) ──────────────
 # Each output names one topic; a stage's `takes:` names the topics its prompt's
-# Previous work holds. #2681: no topic carries findings; they are records.
+# Records holds. #2681: no topic carries findings; they are records.
 # shellcheck disable=SC2034  # read by manifest-topics.sh and its callers
 ZBUILD_STAGE_TOPICS=(ask tests change)
 

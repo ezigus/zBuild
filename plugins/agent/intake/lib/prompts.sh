@@ -20,7 +20,7 @@ Answer only with records, one block each, a blank line after each:
   only parts the issue has.
   Requirements about the same thing share the code. Never write a number for a
   new record, and never use an id that is already removed.
-- A change to one of your records shown under THE RECORDS: its id, the
+- A change to one of your records under Records: its id, the
   state it moves to and why:
   ${_IREQ_PX}LOOP-2: removed — <why>
 - ${_rf}
@@ -38,8 +38,9 @@ rationale, links and history are not requirements. Nor is a note about how or
 when to do the work — the order to do it in, what not to run it alongside, when
 to start it: no change to the code can show it is met.
 
-The issue is shown in parts, each labelled by the record and part that hold it
-([${_IREQ_PX}TEXT-1:3]). Each requirement names the parts it came from.
+The issue's text records are under Records, each part numbered; a body's part
+[1] is the issue's title. Each requirement names the parts it came from, by the
+record and the part's number (${_IREQ_PX}TEXT-1:3).
 
 $(_ireq_form_text)
 
@@ -59,7 +60,7 @@ name for it (R1, R1–R5), write the id of the requirement it means instead, for
 each one it means: the records are read on their own, without the issue's
 names.
 
-Your records from earlier runs are shown under THE RECORDS. They are a
+Your records from earlier runs are under Records. They are a
 starting point, not the whole issue: read the whole issue for every requirement
 it states, and make each one they miss.
 - Leave each requirement the issue still states as it is: write nothing for it.
@@ -70,7 +71,7 @@ it states, and make each one they miss.
   to rejudge yourself: only your stage's code moves a requirement to rejudge,
   when the issue's words for it change.
 
-The findings shown under THE RECORDS — your check's, and the repository
+Your findings under Records — your check's, and the repository
 check's — never change the list themselves (audit F15). A finding of type
 missing, misread or not-asked is the check's; the writing call answers it by
 its id, and so each of the repository check's (already-true, contradicts-adr,
@@ -93,17 +94,13 @@ When nothing needs to change, answer only: LOOP_COMPLETE
 EOF
 }
 
-# _ireq_check_own [owed ids] — the check's own part, naming the requirements it owes a status.
+# _ireq_check_own [owed ids] — the check's own part; with ids owed, it asks an answer on each record marked.
 _ireq_check_own() {
     # #2629 (ADR-069 §3): the list traces to the issue, in the rule's words.
-    local _trace="" _rf="" _ow _end; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue's text"; zb_record_form_v _rf
-    read -r -a _ow <<< "${1:-}"
+    local _trace="" _rf="" _end; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue's text"; zb_record_form_v _rf
     _end="When the list misses nothing and holds nothing that is not a requirement,
 answer only: LOOP_COMPLETE"
-    if (( ${#_ow[@]} )); then
-        printf -v _end '%s, ' "${_ow[@]}"
-        _end="Each of these is owed an answer: ${_end%, }. Give each <its id>: holds — <why>, or a finding about it."
-    fi
+    local _ow="${1:-}"; [[ -n "${_ow// }" ]] && _end="Each record marked answer this under Records is owed an answer: <its id>: holds — <why>, or a finding about it."
     cat <<EOF
 Your job: check the list of requirements against the issue it was taken from.
 Never change the list yourself: say what is wrong as a finding of type
@@ -113,10 +110,11 @@ or closes a question; nothing else. A requirement may be written in the
 issue as a checkbox, a numbered or bulleted item, or a sentence. Context,
 background, rationale, links and history are not requirements.
 
-The list is shown under THE RECORDS, one record each: its id, its state
-and its words, then source: the parts of the issue it came from, and limit:
-true for a limit. Your findings from earlier are shown there too, with the
-writing call's answers: raise one again only while it still holds.
+The list is under Records, one record
+each: its id, its state once it is no longer open, and its words, then source:
+the parts of the issue it came from, and limit: true for a limit. Your findings
+from earlier are drawn there too, with the writing call's answers: raise one
+again only while it still holds.
 
 Answer only with records, one block each, a blank line after each. ${_rf}
 

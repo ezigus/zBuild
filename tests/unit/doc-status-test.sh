@@ -113,21 +113,22 @@ assert_contains "[D4] a requirement with no status is told about [doc] too" \
     "$(zb_test_design "$TEST_TEMP_DIR/nostatus" $'DSDOCS: proposed — the ADR says how a resume works\ntype: spec\nrequirements: RQWORK-1' 2>&1 >/dev/null)" "tag: code, no-code, doc or done"
 
 print_test_section "D5: issue-acceptance judges a [doc] requirement by reading the doc"
-_J="$(acceptance_requirements_for_judge "$DM")"
-assert_contains "[D5] the doc requirement is listed" "$_J" "- DSFDOC-1: the feature doc says how to turn the feature on"
-assert_contains "[D5] ...with what its status means" "$_J" \
-    "Status: a doc change — no test checks it; read the doc on the branch and judge whether it says this"
+_J="$(zb_test_records_of issue-acceptance "$DM" 2>/dev/null)"
+assert_contains "[D5] the doc requirement is in its Records, with its tag" "$(grep -F -- '- DSFDOC-1' <<< "$_J")" "the feature doc says how to turn the feature on; type: spec; tag: doc"
+# shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
+assert_contains "[D5] ...and its own text says how a doc change is judged" \
+    "$(source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null; _ia_prompt CHANGE pass | tr -s '[:space:]' ' ')" \
+    "For a doc change, read the doc on the branch: no test checks it."
 
 print_test_section "D6: acceptance-block.sh is split under 500 lines"
-for _f in "$REPO_ROOT"/scripts/lib/acceptance-block.sh "$REPO_ROOT"/scripts/lib/acceptance-run.sh "$REPO_ROOT"/scripts/lib/acceptance-testfiles.sh "$REPO_ROOT"/scripts/lib/acceptance-judge.sh; do
+for _f in "$REPO_ROOT"/scripts/lib/acceptance-block.sh "$REPO_ROOT"/scripts/lib/acceptance-run.sh "$REPO_ROOT"/scripts/lib/acceptance-testfiles.sh; do
     _lc=$(wc -l < "$_f" 2>/dev/null || echo 9999); _lc=${_lc// /}
     assert_eq "[D6] ${_f##*/} is under 500 lines" "yes" "$([[ $_lc -lt 500 ]] && echo yes || echo "no ($_lc)")"
 done
 _missing="$(bash -c 'source "$1/scripts/lib/acceptance-block.sh"
     for fn in acceptance_spec_status acceptance_list_wiring acceptance_spec_run acceptance_spec_result_v \
         _acceptance_file_timeout _acceptance_files_timeout _acceptance_run_cache_begin acceptance_list_supersedes \
-        acceptance_spec_files_v acceptance_list_testfiles acceptance_spec_desc acceptance_list_testfiles_for_spec \
-        design_decisions_prose acceptance_requirements_for_judge; do declare -F "$fn" >/dev/null || printf "%s " "$fn"; done' _ "$REPO_ROOT")"
+        acceptance_spec_files_v acceptance_list_testfiles acceptance_spec_desc acceptance_list_testfiles_for_spec; do declare -F "$fn" >/dev/null || printf "%s " "$fn"; done' _ "$REPO_ROOT")"
 assert_eq "[D6] sourcing acceptance-block.sh alone still gives every function" "" "$_missing"
 
 print_test_results

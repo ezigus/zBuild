@@ -10,8 +10,8 @@
 # altering their control flow. This matches the no-side-effect-on-source
 # convention of the sibling core/ and scripts/lib/ libraries.
 #
-# #2525: split, so no file is over 500 lines — acceptance-run.sh,
-# acceptance-testfiles.sh and acceptance-judge.sh, sourced at the end.
+# #2525: split, so no file is over 500 lines — acceptance-run.sh and
+# acceptance-testfiles.sh, sourced at the end.
 #
 # Every `source` here records a failed load in _ZBUILD_CONTRACT_LOAD_ERRORS
 # rather than swallowing it; the gates fail on a non-empty list (#1752).
@@ -70,5 +70,3 @@ source "$_ACCEPTANCE_BLOCK_DIR/env-scrub.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" 
 source "$_ACCEPTANCE_BLOCK_DIR/acceptance-run.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-run.sh"
 # shellcheck source=./acceptance-testfiles.sh
 source "$_ACCEPTANCE_BLOCK_DIR/acceptance-testfiles.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-testfiles.sh"
-# shellcheck source=./acceptance-judge.sh
-source "$_ACCEPTANCE_BLOCK_DIR/acceptance-judge.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-judge.sh"

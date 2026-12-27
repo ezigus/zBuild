@@ -19,7 +19,7 @@ setup_test_env "lens-check-escapes"
 # shellcheck source=../../plugins/agent/review-lens/plugin.sh
 source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" 2>/dev/null
 for _lens in correctness red-team; do
-    _p="$(_rl_build_lens_prompt "$_lens" "THE CHANGE" "" 2>/dev/null | tr -s '[:space:]' ' ')"
+    _p="$(_rl_build_lens_prompt "$_lens" "THE CHANGE" 2>/dev/null | tr -s '[:space:]' ' ')"
     assert_contains "[CE1] the $_lens lens is told to try a new check against the forms of its problem" "$_p" \
         "When the change adds a check whose job is to catch something"
     assert_contains "[CE1] ...and to report each form that gets through" "$_p" "each form that gets through is a finding"

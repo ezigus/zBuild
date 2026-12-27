@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/notes-earlier-version-test.sh — a stage's own notes and output,
 # written for an earlier version of what it was asked (the design, the
-# requirements), are marked so in its Previous work (#2575, ADR-067 §1).
+# requirements), are marked so in its Records (#2575, ADR-067 §1).
 #
 # Why: #1764 run 44782866204 — build was given its own notes from an earlier
 # run, headed "Status: COMPLETE" and "State of key files (all correct)". They
@@ -125,7 +125,7 @@ _design() { _DTRY=$((_DTRY + 1)); ZBUILD_STAGE_TRY=$_DTRY zb_test_design "$ART" 
 _design $'DSCLAM: proposed — claim.sh reads plugin.sh\ntype: spec\ntag: code\nrequirements: RQCLAM-1\nparts: When: claim.sh runs\nparts: Then: it reads plugin.sh\n\nDSSTEP: proposed — source plugin.sh from claim.sh\ntype: step\nareas: claim.sh\nserves: DSCLAM-1\n\nDSKEEP: proposed — claim.sh sources plugin.sh\ntype: decision'
 printf 'draft\n' > "$ART/design-draft.md"
 
-# What a stage's dispatch composes: its Previous work, as the engine writes it.
+# What a stage's dispatch composes: its Records, as the engine writes it.
 _pw() { zb_test_previous_work "$STATE/pipeline-state.json" "$PROOT" "$1"; }
 _notes() { local n; n="$(stage_notes_path "$STATE" "$1")"; mkdir -p "${n%/*}"; printf '%s\n' "$2" > "$n"; }
 UNMARKED="Your notes so far (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):"

@@ -364,17 +364,25 @@ zb_test_acceptance_ok() {
     return 0
 }
 
+# zb_test_author_holds <prompt> — test-author's model finding nothing wrong: holds
+# on each record its Records asks it to answer, in the reply file its prompt names.
+zb_test_author_holds() {
+    declare -F zb_test_seen_holds >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-fixtures.sh"
+    local rf; rf="$(grep -m1 -oE '/[^ ]*/test-author-reply\.txt' <<< "$1")"
+    [[ -z "$rf" ]] || zb_test_seen_holds "$1" TA >> "$rf"
+}
+
 # zb_test_check_ok <prompt> — test-author's check answering that every test
 # holds: in the record form (#2678), a holds note on each test record the
 # prompt shows; in the older forms, one ok line per SPEC (#2470), and each
 # untagged line no assertion (#2575). rc 1 when <prompt> is not that check's.
 zb_test_check_ok() {
     local l
-    # #2678: test-author's check in the record form — each test record holds.
+    # #2678: test-author's check in the record form — each test record its
+    # Records marks answer this holds.
     if [[ "$1" == *"Your job: judge each test record"* ]]; then
-        while IFS= read -r l; do
-            [[ "$l" =~ ^(TA[A-Z0-9]+-[0-9]+):\ written\ — ]] && printf '%s: holds — it holds\n\n' "${BASH_REMATCH[1]}"
-        done <<< "$1"
+        declare -F zb_test_marked_holds >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-fixtures.sh"
+        zb_test_marked_holds "$1" test
         return 0
     fi
     if [[ "$1" == *"carry no requirement's tag"* ]]; then
@@ -435,13 +443,7 @@ zb_test_lens_lines() {
     [[ "${2:-}" =~ ([A-Z]{2})CODE:\ open\ — ]] && _px="${BASH_REMATCH[1]}"
     # Nothing found: holds on each record it sees (#2737), else the word for none.
     if jq -e '((.findings // []) + (.unclear // []) + (.unclear_answers // [])) | length == 0' <<< "$_j" >/dev/null 2>&1; then
-        local _seen=""
-        [[ "${2:-}" == *"The records of the kinds you see ("* ]] && _seen="$(awk -v px="$_px" '
-            function out() { if (id != "" && !typed) print id ": holds — nothing found against it" }
-            /^[A-Z]+-[0-9]+: / { out(); id = $1; sub(/:$/, "", id); typed = (index(id, px) == 1); next }
-            /^type: / { typed = 1; next }
-            /^$/ { out(); id = "" }
-            END { out() }' <<< "$2")"
+        local _seen; _seen="$(zb_test_seen_holds "${2:-}" "$_px")"
         if [[ -n "$_seen" ]]; then printf '%s\n' "$_seen"; else printf 'LOOP_COMPLETE\n'; fi
         return 0
     fi
@@ -475,16 +477,12 @@ zb_test_lens_lines() {
 
 # zb_test_lens_check_answer <prompt> — when <prompt> is a lens's check call
 # (#2552), print ZB_TEST_LENS_CHECK_REPLY's file when a test gives one, else
-# "<id>: confirmed — …" per finding; rc 1 for any other prompt.
+# "<id>: confirmed — …" per finding its Records marks answer this; rc 1 for any other prompt.
 zb_test_lens_check_answer() {
-    [[ "${1:-}" == *"Your job: for each finding below, try to show that it cannot happen"* ]] || return 1
+    [[ "${1:-}" == *"Your job: for each finding marked answer this under Records, try to show that it cannot happen"* ]] || return 1
     [[ -s "${ZB_TEST_LENS_CHECK_REPLY:-}" ]] && { cat "$ZB_TEST_LENS_CHECK_REPLY"; return 0; }
-    local _l _seen=" "
-    while IFS= read -r _l; do
-        [[ "$_l" =~ ^([A-Z]{2}[A-Z0-9]{3,4}-[0-9]+):\ (open|confirmed)\ — && "$_seen" != *" ${BASH_REMATCH[1]} "* ]] || continue
-        _seen+="${BASH_REMATCH[1]} "; printf '%s: confirmed — it can happen\n\n' "${BASH_REMATCH[1]}"
-    done <<< "$1"
-    return 0
+    declare -F zb_test_marked_holds >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-fixtures.sh"
+    zb_test_marked_holds "$1" finding "confirmed — it can happen"
 }
 
 # zb_test_repo_commands <repo> <run> [result lines] — the repository's test

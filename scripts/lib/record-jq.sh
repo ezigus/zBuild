@@ -17,6 +17,8 @@ _ZB_RECORD_JQ_LOADED=1
 #                     one — its making, a move, a field change, new words (audit
 #                     A2, F3: there are no notes; the library reads it too)
 #   rec_words         its words: the latest its history gives, else its own
+#   rec_was($by)      (in a view) changed since <by> last answered it: its
+#                     words then ("" unknown); else null (a commit alone is no change)
 #   f_claim           (a finding) the claim it makes (audit A2, F20/D10): its
 #                     type, the record it is about, the kinds that must change
 #                     (in any order)
@@ -95,7 +97,14 @@ def rec_standsto: $__zbf.stands;
 def rec_knockedto: $__zbf.knocked;
 def rec_checkwords: "\(rec_standsto), \(rec_knockedto) or \(rec_closeto)";'
 # shellcheck disable=SC2016,SC2034  # jq, not shell; read by the files that source this one
-ZB_REC_LASTMOVE_JQ='def rec_lastmove: ((.history // []) | last | .stamp) // .born;'
+# A status given by a stage that answers the change names the branch's commit too,
+# "<stamp>@<commit>" (rec_at_commit), and stands only at that commit; with no
+# commit known it stands (ADR-077 §5). An answer: rec_current(<its record's lastmove>).
+ZB_REC_LASTMOVE_JQ='def rec_lastmove: ((.history // []) | last | .stamp) // .born;
+def rec_at_commit: . + (($ENV.ZBUILD_BRANCH_COMMIT // "") | if . == "" then "" else "@" + . end);
+def rec_current($lm): (.after | tostring) as $a | ($a | index("@")) as $i
+  | if $i == null then $a == $lm
+    else $a[:$i] == $lm and (($ENV.ZBUILD_BRANCH_COMMIT // "") as $c | $c == "" or $a[$i + 1:] == $c) end;'
 # shellcheck disable=SC2016,SC2034
 ZB_REC_JQ="$ZB_REC_LASTMOVE_JQ$ZB_REC_NAMES_JQ"'def f_about: [.fields.about | strings | select(. != "")];
 def f_kinds: [.fields.fix | strings | splits(" +") | select(. != "")];
@@ -109,6 +118,11 @@ def f_claim: [(.fields.type // "" | if . == "note" then "finding" else . end), (
 def f_same($recs): f_claim as $k | first(($recs[]? | objects | select((.fields.about // "") == $k[1] and rec_isfinding and f_claim == $k and rec_live)), null);
 def rec_raise($have): f_same($have) as $r | if $r == null then . else empty end;
 def rec_words: (([.history[]? | .text // empty] | last) // .text);
+def rec_was($by): ((.answers // []) | map(select(.by == $by)) | last | .after // null) as $a
+  | if $a == null then null else ($a | tostring | split("@")[0]) as $at
+    | if $at == rec_lastmove or any((.statuses // [])[]; .by == $by) then null
+      else ([(.history // []) as $h | range(0; $h | length) | select($h[.].stamp == $at)] | first) as $i
+        | if $i == null then "" else (([.history[0:$i + 1][] | .text // empty] | last) // .text0 // "") end end end;
 def rec_answer_unseen($d): . as $f | ([$d.answers[]? | select(.id == $f.id and .by == $d.by)] | last) as $a
   | $a != null and ("\($a.state)|\($a.text)" != ($f.fields.answered // ""));
 def rec_unseen_about($d; $cp): [$d.records[]? | select(rec_live
@@ -116,7 +130,7 @@ def rec_unseen_about($d; $cp): [$d.records[]? | select(rec_live
 def rec_found_by($d; $cp): . as $r | any($d.records[]?; rec_isfinding and rec_live
   and ((.fields.check // "") | startswith($cp)) and (f_about[0] // "") == $r.id);
 def rec_held($d; $cp): . as $r | ($r | rec_lastmove) as $lm
-  | any($d.answers[]?; .id == $r.id and .by == $d.by and .of == $r.born and .after == $lm and .state == "holds")
+  | any($d.answers[]?; .id == $r.id and .by == $d.by and .of == $r.born and rec_current($lm) and .state == "holds")
     or any($d.records[]?; (.fields.judged // "") == $lm and (f_about[0] // "") == $r.id
       and ((.fields.check // "") | startswith($cp)) and rec_live
       # ADR-067 §7: the stage answered the refusal and its check has not seen it.

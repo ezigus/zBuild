@@ -86,28 +86,28 @@ route_to_model_loop() {
         printf 'exit 1\n'
     } > "$R/tests/a-test.sh"
     [[ -n "${AUTHOR_HOOK:-}" ]] && "$AUTHOR_HOOK"
+    zb_test_author_holds "$(cat "$2")"
     _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"; _ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"
     return 0
 }
 # test-author's check: each untagged line it is shown is kept; it answers each
-# test record by VERDICT — holds, unasked (a finding for each of its lines), or
-# nothing.
+# test record marked under Records by VERDICT — holds, unasked (a finding for
+# each of its file's lines), or nothing.
 VERDICT="unasked"
 route_to_model() {
     [[ "$2" == *"Your job: judge each test record"* ]] || return 1
     printf '%s' "$2" > "$TEST_TEMP_DIR/unasked-prompt"; printf 'x' >> "$TEST_TEMP_DIR/unasked-calls"
-    local l rid="" sec=0
+    local l f sec=0 re='^- (TA[A-Z0-9]+-[0-9]+) \([^)]*answer this[^)]*\):.*; file: ([^;]+)'; local -A rid=()
+    while IFS= read -r l; do [[ "$l" =~ $re ]] && rid[${BASH_REMATCH[2]}]="${BASH_REMATCH[1]}"; done <<< "$2"
+    if [[ "$VERDICT" == holds ]]; then for f in "${!rid[@]}"; do printf '%s: holds — it holds\n\n' "${rid[$f]}"; done; fi
     while IFS= read -r l; do
-        [[ "$l" == "THEIR CHECKS WITH NO TAG:" ]] && { sec=1; continue; }
+        [[ "$l" == "THEIR CHECKS WITH NO TAG, by file:" ]] && { sec=1; continue; }
         (( sec )) || continue
-        [[ "$l" == "## "* ]] && break
-        if [[ "$l" =~ ^(TA[A-Z0-9]+-[0-9]+)\ \( ]]; then
-            rid="${BASH_REMATCH[1]}"
-            [[ "$VERDICT" == holds ]] && printf '%s: holds — it holds\n\n' "$rid"
-        elif [[ "$l" =~ ^\ \ ((tests/[^ ]+)\ line\ [0-9]+):\ (.*)$ ]]; then
+        [[ -z "$l" || "$l" == "## "* ]] && break
+        if [[ "$l" =~ ^\ \ ((tests/[^ ]+)\ line\ [0-9]+):\ (.*)$ ]]; then
             printf '%s\n' "${BASH_REMATCH[1]}" >> "$TEST_TEMP_DIR/unasked-keys"
             [[ "$VERDICT" == unasked ]] && printf 'TACHCK: open — %s: no SPEC or step asks for it — ACCEPTED IF: the line is taken out\ncheck: unasked\nabout: %s\nquote: %s | %s\n\n' \
-                "${BASH_REMATCH[1]}" "$rid" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+                "${BASH_REMATCH[1]}" "${rid[${BASH_REMATCH[2]}]:-}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
         fi
     done <<< "$2"
     return 0
@@ -127,6 +127,7 @@ _run() {
     git -C "$R" checkout -q -b work
     printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
     zb_test_design "$A" $'DSEMPT: proposed — an empty input returns rc 1\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: it is given an empty input\nparts: Then: it returns rc 1'"$STEPS"$'\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
+    zb_test_dispatch test-author "$d/state" design   # its blocks, Records among them
     _again
 }
 # _again — test-author's next try, over the same run.

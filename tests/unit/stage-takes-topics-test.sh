@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/stage-takes-topics-test.sh — each output says what it is about
-# (its topic); each stage says which topics it takes; Previous work holds only
+# (its topic); each stage says which topics it takes; Records holds only
 # those (ADR-067 §1).
 #
 # #1944 run 40393999128: design's second round was handed the test stage's
@@ -166,7 +166,7 @@ assert_contains "[T4] the changed-files line for a stage that takes change" "$pw
 assert_contains "[T4] … with the change summary" "$pw4" "SUMMARY-OF-tt-build"
 assert_not_contains "[T4] … and not the ask summary" "$pw4" "SUMMARY-OF-tt-plan"
 
-print_test_section "T8: the dispatch hands the stage's manifest to Previous work"
+print_test_section "T8: the dispatch hands the stage's manifest to Records"
 t8dir=""
 stage_blocks_write_v t8dir tt-design "$STATE" "$DM" "$PROOT" "$idx" "$TGT"
 assert_not_contains "[T8] the written block honours the stage's takes:" \

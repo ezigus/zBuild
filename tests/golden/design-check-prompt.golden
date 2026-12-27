@@ -106,36 +106,27 @@ secret), an environment value, a data format, another program's output.
 Handled means the code creates it; or checks it and fails clearly, with an
 event or a status line; or a design part says why it is safe to assume.
 The decisions must name each outside assumption the plan makes and how it is handled; one not named, or named without how it is handled, is a finding: check: unhandled.
-ISSUE — the issue itself, in the requester's own words:
-the issue
+THE ISSUE — its text records under Records, in the requester's own words.
 
-REQUIREMENTS — the issue's requirements, as records. Judge each by its
-words; read the issue for what it means. An issue holds more than requirements
+TERMS — a word the issue's Terms section defines means that, and only that. Any part of the plan that uses a term differently contradicts it.
+
+REQUIREMENTS — the issue's requirements, the requirement records under
+Records. Judge each by its words; read the issue for what it means. An issue holds more than requirements
 — context, rationale, links, history: their absence from the SPECs is no gap.
 A requirement about how the change is verified (the tests fail first, the
 suite is green) is not judged here, and is not uncovered. A done SPEC covers
 its requirement: its claim is judged against the code, not here.
 
-RQX-1: open — x
+THE PLAN — its records under Records, each with its fields.
 
-THE PLAN — its records, each with its fields:
-DSX-1: proposed — x
+TO JUDGE — the parts, questions and requirements marked answer this under Records; the others are unchanged since you judged them.
 
-TO JUDGE — the parts, questions and requirements you answer; the others are unchanged since you judged them:
-DSX-1 RQX-1
-
-TERMS — what the issue says each of these words means, and only this. Any part of the plan that uses a term differently contradicts it.
-TERM: word
-
-LIMITS — what the change must not do. They are not requirements: give them no answer. Any part of the plan that does what a limit forbids contradicts it.
-LMX-1: no
+LIMITS — what the change must not do. They are not requirements: give them no answer. Any part of the plan that does what a limit forbids contradicts it. They are the requirement records marked limit, under Records.
 
 The code from before this change is a copy at /base — check each SPEC's
 tag there. The repository as it is now is the current directory.
 === the fewest ===
 
-THE PLAN — its records, each with its fields:
-(none)
+THE PLAN — its records under Records, each with its fields.
 
-TO JUDGE — the parts, questions and requirements you answer; the others are unchanged since you judged them:
-
+TO JUDGE — the parts, questions and requirements marked answer this under Records; the others are unchanged since you judged them.

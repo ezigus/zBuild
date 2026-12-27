@@ -12,7 +12,7 @@
 # L1 [change] the rules every stage gets, building or judging, say: never name
 #             a line number — name the file and the function, or quote the text
 # L2 [change] a lens is not asked for a line (the review lenses, security among them)
-# L3 [change] a lens finding shown under Previous work carries its quote and no
+# L3 [change] a lens finding shown under Records carries its quote and no
 #             line
 # L4 [change] design's check refuses `file:123` in a decision or a finding, and
 #             says what to write instead
@@ -70,10 +70,10 @@ assert_contains "[L1] ...and a stage whose every call judges" "$_judge" "$_RULE"
 
 # ── L2 ───────────────────────────────────────────────────────────────────────
 print_test_section "L2: a lens is not asked for a line"
-_lp="$(_rl_build_lens_prompt correctness "diff --git a/a.sh b/a.sh" "")"
+_lp="$(_rl_build_lens_prompt correctness "diff --git a/a.sh b/a.sh")"
 assert_not_contains "[L2] the review lens's report has no line field" "$_lp" '"line"'
 assert_contains "[L2] ...and still asks for a quote" "$_lp" 'quote: <file> |'
-_sp="$(_rl_build_lens_prompt security "diff --git a/a.sh b/a.sh" "")"
+_sp="$(_rl_build_lens_prompt security "diff --git a/a.sh b/a.sh")"
 assert_not_contains "[L2] the security lens is not asked for file:line" "$_sp" "file:line"
 
 # ── L3 ───────────────────────────────────────────────────────────────────────

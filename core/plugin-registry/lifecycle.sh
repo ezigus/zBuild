@@ -267,5 +267,7 @@ plugin_hook_call() {
     return "$_ph_rc"
 }
 
+# shellcheck source=../../scripts/lib/branch-commit.sh
+source "$_ZB_LC_DIR/../../scripts/lib/branch-commit.sh"
 # shellcheck source=./hook-call-once.sh
 source "$_ZB_LC_DIR/hook-call-once.sh"

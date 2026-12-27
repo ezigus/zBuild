@@ -22,7 +22,7 @@ declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../
 # shellcheck source=../../../../scripts/lib/record-takes.sh
 declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
 # shellcheck source=../../../../scripts/lib/record-render.sh
-declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
+declare -F zb_rec_render_people >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh
 declare -F zb_stage_msg_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 
@@ -33,20 +33,21 @@ _design_stage_json() {
     else printf '{"by":"design","prefix":"%s","creates":["design-part","finding"],"edits":true}' "${_DCK_ID_PREFIX:-DS}"; fi
 }
 
-# _design_view_v <msg-var> <view-var> <records> <artifact_dir> <requirements> [validator]
+# _design_view_v <msg-var> <view-var> <records> <artifact_dir> <requirements> [validator] [extra]
 # — what a call is shown of records, drawn by the shared renderer: for the
 # writing call, the one router's (zb_stage_msg_v: its parts, its open findings,
-# the findings meant for it, the requirements it sees), which it answers; for
+# the findings meant for it, the requirements it sees), which it answers, with
+# [extra], the ids it answers besides, carried too; for
 # the validator, its parts and open findings and intake's requirements, on
 # which it states holds. rc 1 when the records cannot be read.
 _design_view_v() {
-    local -n _dvm="$1" _dvv="$2"; local rec="$3" rf="$5" val="${6:-}" own="" other="" ids
+    local -n _dvm="$1" _dvv="$2"; local rec="$3" rf="$5" val="${6:-}" ex="${7:-}" own="" other="" ids
     local -a files=()
     _dvm=""; _dvv=""
     if [[ -z "$val" ]]; then
-        zb_stage_msg_v _dvm files "" "" "$rec" || return 1
-        [[ "$_dvm" == *'"carries":[]'* ]] && return 0
-        _dvv="$(zb_rec_render_prompt "$_dvm" "${files[@]}" 2>/dev/null)" || return 1
+        zb_stage_msg_v _dvm files "" "" "$rec" "$ex" || return 1
+        # Records draws them (ADR-067 §2): the prompt says only that there are some.
+        [[ "$_dvm" == *'"carries":[]'* ]] || _dvv=1
         return 0
     fi
     [[ -s "$rec" ]] && { own="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select((.kind == "design-part" and .state == "proposed")
@@ -56,8 +57,7 @@ _design_view_v() {
     # No records yet: a message that carries none (the take still needs one).
     (( ${#files[@]} )) || files=("$rec")
     _dvm="$(zb_rec_message engine design "$ids" "" "${files[@]}" 2>/dev/null)" || return 1
-    [[ -n "${ids// }" ]] || return 0
-    _dvv="$(zb_rec_render_prompt "$_dvm" "${files[@]}" 2>/dev/null)" || return 1
+    [[ -n "${ids// }" ]] && _dvv="$ids"
     return 0
 }
 

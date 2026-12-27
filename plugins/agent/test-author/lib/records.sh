@@ -8,7 +8,7 @@
 # alone closes it, on a try whose checks ran to the end and no longer found it.
 # "done" and "not mine" alike are answers on the record they answer, "not mine"
 # re-pointing it to the kind it names when it says, so that kind's creators are
-# shown the finding (Previous work).
+# shown the finding (Records).
 #
 # Sourced library: no set -euo pipefail.
 

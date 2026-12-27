@@ -155,8 +155,9 @@ AD=""
 _run() {   # <case> <build reply> [reuse] — one build try; reuse keeps the case's folder
     AD="$TEST_TEMP_DIR/$1"
     [[ "${3:-}" == reuse ]] || { rm -rf "$AD"; mkdir -p "$AD"; }
-    MOCK_REPLY="$2"; : > "$CALLS"; rm -f "$JPROMPT"
-    _build_stage_run_inner "" "$DESIGN" "$AD/diff.patch" "$AD/build-output.json" "$AD" >"$AD/log" 2>&1 || true
+    : > "$CALLS"; rm -f "$JPROMPT"; MOCK_REPLY="$2"   # a first try owes a status on each design part (ADR-067 §2):
+    [[ "${3:-}" == reuse ]] || MOCK_REPLY+="$(jq -r '.records[] | select(.kind == "design-part" and .state == "proposed") | "\n\n\(.id): holds — it holds"' "$DESIGN" 2>/dev/null)"
+    ( export ZBUILD_ARTIFACT_DIR="$AD"; zb_test_dispatch_blocks build "$AD" || echo "fixture: no blocks" >&2; _build_stage_run_inner "" "$DESIGN" "$AD/diff.patch" "$AD/build-output.json" "$AD" >"$AD/log" 2>&1 ) || true
 }
 _outcome() { jq -r '.outcome // "none"' "$AD/build-output.json" 2>/dev/null || echo none; }
 # Build's open findings: "<about>|<text>", one a line.
@@ -179,7 +180,7 @@ _run bs1 "$DONE1"$'\n\n'"$DONE2"
 assert_eq "[BS1] build's try is unusable, so build goes round again" "unusable" "$(_outcome)"
 assert_eq "[BS1] the check was asked, as the call named check" "check" "$(cat "$CALLS" 2>/dev/null)"
 _jp="$(cat "$JPROMPT" 2>/dev/null)"
-assert_contains "[BS1] the check is shown step 1's words" "$_jp" "plugin.sh must not source core/claim/claim.sh"
+assert_contains "[BS1] the check is told where the steps are: their records, under Records" "$_jp" "each answers the step its step: field names"
 assert_contains "[BS1] ...and the line build quoted for it" "$_jp" "$SRC_LINE"
 _f="$(_findings)"
 assert_contains "[BS1] the finding is about step 1's answer, saying why" "$_f" "BUAMND-1|the line sources core/claim/claim.sh, which the step says plugin.sh must not do"
@@ -481,8 +482,7 @@ assert_eq "[BS26] a name holding a tab, and a second file: counted with their li
 git -C "${R:?}" reset -q --hard >/dev/null 2>&1; git -C "${R:?}" clean -qfd >/dev/null 2>&1
 
 # ── BS10: the check's call is build's own declared call ──────────────────────
-# ADR-054 §8, §5: the router refuses a call the manifest does not list, and a
-# judging call is not run as the persona of the work it judges.
+# ADR-054 §8, §5: the router refuses an undeclared call; a judging call is not its work's persona.
 print_test_section "BS10: the check call is declared, read-only, as quality-assurance"
 # shellcheck source=../../../../core/plugin-registry/manifest-calls.sh
 source "$REPO_ROOT/core/plugin-registry/manifest-calls.sh"

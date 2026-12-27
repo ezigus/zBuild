@@ -26,9 +26,22 @@ declare -F zb_rec_message >/dev/null 2>&1 || source "$_SRA_DIR/record-view.sh"
 # or a not-mine answer keeps in its fix.
 _ZB_FIX_KINDS_JQ='def fixkinds: map({"code": "change", "test": "test", "design": "design-part", "requirement": "requirement"}[.] // empty);'
 
+# zb_msg_owed_v <var> <message> — the ids a message owes a status (its owes
+# and due), space-joined, read in the shell: what its call answers, unless the
+# stage's job has it answer more (ADR-067 §2).
+zb_msg_owed_v() {
+    local -n _zmo="$1"; local _k _l _re _o=""; local -a _zmo_a=()
+    for _k in owes due; do
+        _re="\"$_k\":\[([^]]*)\]"
+        [[ "$2" =~ $_re ]] || continue
+        _l="${BASH_REMATCH[1]//\"/}"; _o+=" ${_l//,/ }"
+    done
+    read -r -a _zmo_a <<< "$_o"; _zmo="${_zmo_a[*]-}"
+}
+
 # zb_stage_msg_v <msg-var> <files-var> <by> <stage-file> <own-file> [extra] — the message
 # a stage's take reads its reply against, made by the one router (audit B: F1,
-# F2, F29; zb_stage_message_v): what Previous work draws for it, every finding
+# F2, F29; zb_stage_message_v): what Records draws for it, every finding
 # meant for it, the records of the kinds its manifest sees and its own. The
 # records files are those the input index names (zb_stage_index_records_v;
 # with no index, none: a stage run by hand is told so) and <own-file> (written yet or
@@ -51,9 +64,9 @@ zb_stage_msg_v() {
         [[ "$_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _self="${BASH_REMATCH[1]}"; break; }
     done < "$_man"
     _by="${_by:-$_self}"
-    zb_manifest_records_v _sees "$_man" sees 2>/dev/null || _sees=""
+    zb_manifest_kinds_v _sees "$_man" 2>/dev/null || _sees=""
     # The run's makers; not known (no template), the stage's own: it is
-    # meant what it creates, as Previous work does.
+    # meant what it creates, as Records does.
     zb_records_makers_run_v _mk || zb_records_makers_v _mk "" "$_man"
     zb_records_seen_run_v _seen || _seen=""
     local -a _ix=()
@@ -83,7 +96,7 @@ zb_stage_msg_v() {
             _zc=""; IFS= read -r -d '' _zc < "$_zf" || true
             _zx="${_zc%"${_zc##*[![:space:]]}"}"
             [[ "$_zx" == '{"output":1,'*'}' ]] || { _zany=1; break; }
-            for _zk in $_sees; do [[ "$_zc" == *"\"kind\":\"$_zk\""* ]] && { _zany=1; break 2; }; done
+            for _zk in ${_sees//|/ }; do [[ "$_zc" == *"\"kind\":\"$_zk\""* ]] && { _zany=1; break 2; }; done
             [[ "$_zc" == *'"fix":"'* ]] || continue
             # Split once on each fix (one pass, no process): each part after
             # the first begins with that fix's kinds.

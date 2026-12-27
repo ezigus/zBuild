@@ -42,24 +42,29 @@ done
 # (ADR-027 Pattern 1 decision #8). Wrap every Pattern 1 response in the
 # result envelope so the router's .result extraction finds the payload.
 # Build (Pattern 2) already wraps, since route_to_model_loop drives it.
+# _marked <kind> <answer> — <answer> on each record of <kind> its Records marks
+# answer this, one block each; in bash alone (the process budget counts this file).
+_marked() {
+    local l on="" re='^- ([A-Z0-9]+-[0-9]+) \([^)]*answer this'; r=""
+    while IFS= read -r l; do
+        [[ "$l" == "### "* ]] && { [[ "$l" == "### $1:"* ]] && on=1 || on=""; continue; }
+        [[ -n "$on" && "$l" =~ $re ]] && r+="${BASH_REMATCH[1]}: $2"$'\n\n'
+    done <<< "$prompt"
+}
 if grep -q "whether a finished CHANGE does what an ISSUE asked" <<< "$prompt"; then
     # issue-acceptance (#1849): the fixture's one-file change meets its issue.
     # #2679: in the record form, each requirement answered by its id.
     jq -n --arg r $'RQPRTY-1: holds — the change adds the parity fixture' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
-elif grep -q "Your job: for each finding below, try to show that it cannot happen" <<< "$prompt"; then
-    # the check of a lens's findings (#2552; #2679: by each finding's id): each stands.
-    r=""; while IFS= read -r l; do
-        [[ "$l" =~ ^(L[A-Z][A-Z0-9]+-[0-9]+):\ open ]] && r+="${BASH_REMATCH[1]}: confirmed — it can happen"$'\n\n'
-    done <<< "$prompt"
+elif grep -q "Your job: for each finding marked answer this under Records, try to show that it cannot happen" <<< "$prompt"; then
+    # the check of a lens's findings, each marked under Records: each stands.
+    _marked finding "confirmed — it can happen"
     jq -n --arg r "$r" \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
-elif grep -q "Your job: for each step of the plan below" <<< "$prompt"; then
+elif grep -q "Your job: for each answer to a step of the plan" <<< "$prompt"; then
     # the check of build's answers to the design's steps (#2565; #2678: each of
-    # build's change records, by its id): the line build quoted does it.
-    r=""; while IFS= read -r l; do
-        [[ "$l" =~ ^(BU[A-Z0-9]+-[0-9]+):\ done ]] && r+="${BASH_REMATCH[1]}: holds — it holds"$'\n\n'
-    done <<< "$prompt"
+    # build's change records, marked under Records): the line build quoted does it.
+    _marked change "holds — it holds"
     jq -n --arg r "$r" \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q 'A report, as this lens judges:' <<< "$prompt"; then

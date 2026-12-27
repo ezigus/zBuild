@@ -91,7 +91,8 @@ print_test_section "F3-F5: what the next stage is shown"
     echo "F4b|$([[ "$full" == *"### Your last output"* ]] && echo full-has)|$([[ "$fresh" == *"### Your last output"* ]] && echo fresh-has)|$([[ "$fresh" == *"FIX IN DESIGN"* ]] && echo fresh-finding)"
 ) > "$TEST_TEMP_DIR/pw.out" 2>/dev/null
 W="$TEST_TEMP_DIR/pw.out"
-assert_eq "[F4] a building call sees its stage's earlier output; a judging call does not" "full-has||" "$(_l "$W" F4b)"
+# Every call, a judging call too, is shown the records (ADR-067 §2): its finding.
+assert_eq "[F4] a building call sees its stage's earlier output; a judging call does not, only the records" "full-has||fresh-finding" "$(_l "$W" F4b)"
 
 cleanup_test_env
 print_test_results

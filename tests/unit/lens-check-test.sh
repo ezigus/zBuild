@@ -82,14 +82,15 @@ CALLS="$TEST_TEMP_DIR/calls"
 LENS_REPLY="" LENS_REPLY2="" CHECK_REPLY="" CHECK_RC=0
 route_to_model() {
     local kind=lens
-    [[ "$2" == *"Your job: for each finding below, try to show that it cannot happen"* ]] && kind=check
+    [[ "$2" == *"Your job: for each finding marked answer this under Records, try to show that it cannot happen"* ]] && kind=check
     printf '%s %s %s\n' "$kind" "${ZBUILD_ROUTE_CALL:-main}" "$(basename "$(resolve_persona review_lenses 2>/dev/null)")" >> "$CALLS"
     printf '%s' "$2" > "$TEST_TEMP_DIR/prompt-$kind"
     if [[ "$kind" == check ]]; then
-        local _r="$CHECK_REPLY" _ids=() _t="$2" _i
-        while [[ "$_t" =~ ([A-Z]{2}F[0-9]{3}-[0-9]+):\ (open|confirmed) ]]; do
-            [[ " ${_ids[*]-} " == *" ${BASH_REMATCH[1]} "* ]] || _ids+=("${BASH_REMATCH[1]}"); _t="${_t#*"${BASH_REMATCH[0]}"}"
-        done
+        # The ids it is to judge: those Records marks answer this, in order (ADR-067 §2).
+        local _r="$CHECK_REPLY" _ids=() _l _i
+        while IFS= read -r _l; do
+            [[ "$_l" =~ ^-\ ([A-Z][A-Z0-9]*-[0-9]+)\ \([^\)]*answer\ this ]] && _ids+=("${BASH_REMATCH[1]}")
+        done <<< "$2"
         for _i in "${!_ids[@]}"; do _r="${_r//@$((_i + 1))/${_ids[$_i]}}"; done
         printf '%s\n' "$_r"; return "$CHECK_RC"
     elif [[ -n "$LENS_REPLY2" && "$(grep -c '^lens ' "$CALLS")" -gt 1 ]]; then zb_test_lens_lines "$LENS_REPLY2" "$2"
@@ -102,8 +103,9 @@ _finding() {  # <severity> <trigger> — a finding about the added guard_off lin
 }
 _lens() {  # run the red-team lens once, fresh
     : > "$CALLS"; rm -f "$ART"/lens-red-team*.json "$ART"/*judged*.json
-    ( export ZBUILD_CURRENT_STAGE=lens-red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
+    ( export ZBUILD_CURRENT_STAGE=lens-red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR" ZBUILD_ARTIFACT_DIR="$ART"
       zb_test_index_dir "$ART"
+      zb_test_dispatch_blocks lens-red-team "${ART%/artifacts}" build
       cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" ) >/dev/null 2>&1
 }
 _out() { jq -r "$1" "$ART/lens-red-team-output.json" 2>/dev/null; }
@@ -136,9 +138,11 @@ assert_contains "[K3] ...its file and severity" "$_cp" "core/x.sh"
 assert_eq "[K2] the finding's record keeps its trigger, for the stage that fixes it" "a template turns the guard on through outside config" \
     "$(_recs '[.records[] | select(.kind == "finding")][0].fields.trigger')"
 assert_eq "[K3] the finding stands: the lens fails" "fail" "$(_out .outcome)"
-_k19f="$ART/lens-red-team-output.json"; _k19i="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
-_k19="$(zb_rec_render_prompt "$(zb_rec_message engine build "$_k19i" "" "$_k19f")" "$_k19f" 2>/dev/null)"
-assert_contains "[K19] a confirmed finding is shown by its own words" "$_k19" "$_k19i: confirmed — guard_off turns the safety check off"
+_k19i="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
+# The stage that fixes it, build, as its dispatch draws its Records.
+_k19="$( export ZBUILD_CURRENT_STAGE=build ZBUILD_ARTIFACT_DIR="$ART"; zb_test_index_dir "$ART"
+    zb_test_dispatch_blocks build "${ART%/artifacts}" lens-red-team && cat "$ZBUILD_STAGE_BLOCKS/previous-work.md" )"
+assert_contains "[K19] a confirmed finding is shown by its own words" "$(grep -F -- "- $_k19i (confirmed" <<< "$_k19")" "guard_off turns the safety check off"
 LENS_REPLY='{"score":10,"findings":[]}'
 _lens
 assert_eq "[K3] a lens with no findings makes no check call" "0" "$(_n check)"
@@ -226,13 +230,14 @@ _lens
 ( export ZBUILD_CURRENT_STAGE=lens-red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
   rm -f "$ART/lens-red-team-judged.json"
   zb_test_index_dir "$ART"
+  zb_test_dispatch_blocks lens-red-team "${ART%/artifacts}" build
   cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" ) >/dev/null 2>&1
 assert_eq "[K7] the same findings on the same change: checked again" "1" "$(_n check)"
 
 # ── K8 ───────────────────────────────────────────────────────────────────────
 print_test_section "K8: the lens's wording"
 assert_contains "[K8] the lens is asked for each problem it can say what makes happen" \
-    "$(_rl_build_lens_prompt red-team "EVIDENCE" "CONTEXT" 2>/dev/null | tr -s '[:space:]' ' ')" \
+    "$(_rl_build_lens_prompt red-team "EVIDENCE" 2>/dev/null | tr -s '[:space:]' ' ')" \
     "each problem in the change you can say what makes happen, and quote the code that shows it"
 
 # ── K17 ──────────────────────────────────────────────────────────────────────

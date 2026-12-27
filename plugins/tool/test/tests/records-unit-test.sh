@@ -428,8 +428,8 @@ printf 'x\ntotal: ABORTED\n' > "$A12/test-output.log"
 _trw test "$A12" "$A12/test-output.json"
 assert_eq "[R11] a suite that did not run to its end states nothing" "" \
     "$(jq -r '[(.answers // [])[] | .id] | join(" ")' "$A12/test-output.json" 2>/dev/null)"
-assert_eq "[R11] test's manifest sees tests and changes" "change test" \
-    "$(source "$REPO_ROOT/scripts/lib/manifest-records.sh"; s=""; zb_manifest_records_v s "$REPO_ROOT/config/stages/test.yaml" sees; tr ' ' '\n' <<< "$s" | grep -E '^(change|test)$' | sort | tr '\n' ' ' | sed 's/ $//')"
+assert_eq "[R11] test's manifest answers tests and changes" "change test" \
+    "$(source "$REPO_ROOT/scripts/lib/manifest-records.sh"; s=""; zb_manifest_records_v s "$REPO_ROOT/config/stages/test.yaml" answers; tr ' ' '\n' <<< "$s" | grep -E '^(change|test)$' | sort | tr '\n' ' ' | sed 's/ $//')"
 
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS ZBUILD_STAGE_INPUT_PATHS   # each section below hands on its own index
 # ── R16 ──────────────────────────────────────────────────────────────────────

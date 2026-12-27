@@ -101,7 +101,7 @@ records:
 EOF
 # alpha makes a change beta must state its status on (MR9).
 for _s in alpha beta; do
-    _px=AL; _rc="creates: [change]"; [[ "$_s" == beta ]] && { _px=BE; _rc="sees: [change]"; }
+    _px=AL; _rc="creates: [change]"; [[ "$_s" == beta ]] && { _px=BE; _rc="answers: [change]"; }
     sed "s/STAGE/$_s/g; s/^id_prefix: PX/id_prefix: $_px/; s/^  RECS/  $_rc/" "$_d/manifest.yaml" > "$TEST_TEMP_DIR/$_s.manifest"
     zb_test_stage_of "$TEST_TEMP_DIR/$_s.manifest" "$_s"
 done

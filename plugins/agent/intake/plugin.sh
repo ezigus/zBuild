@@ -69,7 +69,7 @@ _intake_write_result() {
         return 1
     fi
     # #2678: a try that ends before its check judged the list keeps what the
-    # last list was written from (its input_fp, terms and issue ids), so an
+    # last list was written from (its input_fp and issue ids), so an
     # unchanged issue still keeps it next time. Its questions stay in its
     # records (#2680: no copy in its result).
     if [[ "$outcome" != pass && "${_INTAKE_PREV_META:-{\}}" != "{}" ]]; then
@@ -79,7 +79,7 @@ _intake_write_result() {
         local _ipf="${_INTAKE_PREV_META:-{\}}"; [[ -n "${_INTAKE_REQ_WROTE:-}" ]] && _ipf=null
         [[ "${_INTAKE_REQ_META:-{\}}" != "{}" ]] && _ipf="$_INTAKE_REQ_META"
         data_json="$(jq -c --argjson p "$_ipf" \
-            '. + (($p // {}) | {input_fp, terms, issue_ids} | with_entries(select(.value != null)))' \
+            '. + (($p // {}) | {input_fp, issue_ids} | with_entries(select(.value != null)))' \
             <<< "$data_json" 2>/dev/null || printf '%s' "$data_json")"
     fi
     stage_result_write "$art_dir/intake-output.json" "$outcome" "$reason" "$data_json" \
@@ -149,11 +149,11 @@ _intake_run_inner() {
     # try that fails leaves them for the next; a write that fails ends intake
     # broken. A pass that writes no list says so in its result, so no later
     # stage reads these records as its list (earlier_requirements_pair_v).
-    # #2678: the list is intake's records, its input_fp, terms and issue ids
+    # #2678: the list is intake's records, its input_fp and issue ids
     # its last result's.
     _INTAKE_PREV_META="{}" _INTAKE_PREV_FP=""
-    if [[ -n "$_art" && -s "$_art/intake-output.json" && -s "$_art/intake-output.json" ]]; then
-        _INTAKE_PREV_META="$(jq -c '.data // {} | {input_fp, terms, issue_ids} | with_entries(select(.value != null))' "$_art/intake-output.json" 2>/dev/null)" || _INTAKE_PREV_META="{}"
+    if [[ -n "$_art" && -s "$_art/intake-output.json" ]]; then
+        _INTAKE_PREV_META="$(jq -c '.data // {} | {input_fp, issue_ids} | with_entries(select(.value != null))' "$_art/intake-output.json" 2>/dev/null)" || _INTAKE_PREV_META="{}"
         [[ -n "$_INTAKE_PREV_META" ]] || _INTAKE_PREV_META="{}"
         [[ "$_INTAKE_PREV_META" =~ \"input_fp\":\"([^\"]*)\" ]] && _INTAKE_PREV_FP="${BASH_REMATCH[1]}"
     fi

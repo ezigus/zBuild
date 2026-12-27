@@ -147,15 +147,15 @@ git -C "$G" add -A >/dev/null 2>&1; git -C "$G" -c user.email=t@t -c user.name=t
 # #2464 (ADR-067 §7): the judges are pointed at the file and its text, and
 # open it themselves — no window of lines. (#2678: design's coverage call reads
 # the records, its evidence a field: design-coverage-test.sh.)
-_jdg="$(acceptance_requirements_for_judge "$D")"
-assert_contains "[R10] issue-acceptance names the evidence by its text" "$_jdg" 'if $resume_mode'
+_jdg="$(zb_test_records_of issue-acceptance "$D" 2>/dev/null)"
+assert_contains "[R10] issue-acceptance's Records names the evidence by its text" "$_jdg" 'if $resume_mode'
 assert_not_contains "[R10] ...with no window of lines" "$_jdg" '13| if $resume_mode && x'
 
 # ── R12 ──────────────────────────────────────────────────────────────────────
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
 source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null
-_iap="$(_ia_prompt "I" "" "" "D" "pass" "" 2>/dev/null | tr -s '[:space:]' ' ')"
-assert_contains "[R12] issue-acceptance's prompt names the issue's requirements" "$_iap" "ISSUE REQUIREMENTS"
+_iap="$(_ia_prompt "D" "pass" 2>/dev/null | tr -s '[:space:]' ' ')"
+assert_contains "[R12] issue-acceptance's prompt names the issue's requirements, the requirement records" "$_iap" "Judge every requirement record"
 _num=0; [[ "$_iap" == *"numbered R-1"* || "$_iap" == *"(R-2:"* ]] && _num=1
 assert_eq "[R12] ...and does not say they are numbered R-1, R-2" "0" "$_num"
 

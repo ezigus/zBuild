@@ -64,15 +64,15 @@ _b_out="$(_build_compose_instructions "src/foo.sh")"
 assert_contains "[#2138] …forbidding the full suite" "$_b_out" "npm test"
 # #2506: a failed stage shows what failed when it ran, not what fails now
 # (build-test-is-wrong-test.sh W8).
-assert_contains "[#2138] …and naming a failed stage under Previous work as where to start" \
-    "$(tr -s '[:space:]' ' ' <<< "$_b_out")" "A failed result under Previous work shows what failed when it was written"
+assert_contains "[#2138] …and naming a failed stage under Records as where to start" \
+    "$(tr -s '[:space:]' ' ' <<< "$_b_out")" "A failed result under Records shows what failed when it was written"
 
-# ─── T1: build starts from the tests listed under Previous work (#1801 run 40390919951)
+# ─── T1: build starts from the tests listed under Records (#1801 run 40390919951)
 # With no stage failed yet, its builder ran 4–13 test files per call to find
 # them and their state, and made no edit in three 15-minute calls.
 _t1="$(tr -s '[:space:]' ' ' <<< "$_b_out")"
-assert_contains "[T1] build starts from the test files listed under Previous work" "$_t1" \
-    "Start from the test files listed under Previous work, and the requirements each covers"
+assert_contains "[T1] build starts from the test files listed under Records" "$_t1" \
+    "Start from the test files listed under Records, and the requirements each covers"
 assert_eq "[T1] ...without naming another stage (ADR-067 §2)" "0" "$(grep -c 'test-author' <<< "$_t1" || true)"
 # #2506: whether they fail now is not known — the code may have changed since.
 assert_eq "[T1] ...without claiming they fail on the code as it is now" "0" \

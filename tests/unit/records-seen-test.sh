@@ -3,16 +3,16 @@
 # kind, as the engine gives them to every stage and to the status comment
 # (#2677, ADR-077; decided with the user 2026-12-05).
 #
-# Why: a record is done only when every stage of the run that sees its kind has
+# Why: a record is done only when every stage of the run that answers its kind has
 # stated its status on it since its latest change, so a stage that never looked
-# keeps it open, named. Which stages see a kind is the template's stages and
-# their manifests' records: sees:, nothing else.
+# keeps it open, named. Which stages answer a kind is the template's stages and
+# their manifests' records: answers:, nothing else.
 #
 # RS1 [change] for a real template and the real manifests: each kind some stage
-#              of the run sees, with those stages (their manifests' ids), in the
-#              template's order, each once; a kind no stage sees is left out
+#              of the run answers, with those stages (their manifests' ids), in the
+#              template's order, each once; a kind no stage answers is left out
 # RS2 [change] a stage the template names that no manifest serves, a loop's own
-#              name, and a stage that sees nothing add nothing
+#              name, and a stage that answers nothing add nothing
 # RS3 [change] the run's (zb_records_seen_run_v): ZBUILD_RECORDS_SEEN when set;
 #              else from the template the process has loaded (the runner); else
 #              from the template file the runner names (_TPL_SOURCE_FILE), loaded
@@ -68,22 +68,22 @@ assert_eq "[RS1] a stage named twice is listed once" "design-part:build,test-aut
 
 # ── RS2 ──────────────────────────────────────────────────────────────────────
 zb_records_seen_v _seen "$REPO_ROOT/plugins" no-such-stage delivery_loop pr
-assert_eq "[RS2] no manifest, a loop's name, a stage that sees nothing: nothing" "" "$_seen"
+assert_eq "[RS2] no manifest, a loop's name, a stage that answers nothing: nothing" "" "$_seen"
 _px="$TEST_TEMP_DIR/plugins"; mkdir -p "$_px/agent/judge"
-printf 'id: judge\nkind: agent\nrecords:\n  sees: [requirement, finding]\n' > "$_px/agent/judge/manifest.yaml"
+printf 'id: judge\nkind: agent\nrecords:\n  answers: [requirement, finding]\n' > "$_px/agent/judge/manifest.yaml"
 zb_test_stage_of "$_px/agent/judge/manifest.yaml"
 zb_records_seen_v _seen "$_px" judge
-assert_eq "[RS1] every kind a stage sees, kinds in name order" "finding:judge requirement:judge" "$_seen"
+assert_eq "[RS1] every kind a stage answers, kinds in name order" "finding:judge requirement:judge" "$_seen"
 
 # ── RS6 (#2679 R5) ───────────────────────────────────────────────────────────
 # A map is a mechanism: it lists stages, and each is counted by its own id once
-# it sees a kind (ADR-054).
+# it answers a kind (ADR-054).
 _pm="$TEST_TEMP_DIR/map-plugins"; mkdir -p "$_pm/agent/lensy"
-printf 'id: lensy\nkind: agent\nrecords:\n  sees: [change]\n' > "$_pm/agent/lensy/manifest.yaml"
+printf 'id: lensy\nkind: agent\nrecords:\n  answers: [change]\n' > "$_pm/agent/lensy/manifest.yaml"
 zb_test_stage_of "$_pm/agent/lensy/manifest.yaml"
 _sm="$( unset ZBUILD_RECORDS_SEEN; _TPL_STAGES=(lens_group); _TPL_ALWAYS_RUN=(); _TPL_MAP_ELEMENTS_lens_group=lensy
         ZBUILD_PLUGINS_ROOT="$_pm" zb_records_seen_run_v _r; printf '%s' "$_r")"
-assert_eq "[RS6] a map's stage that sees a kind is counted, by its own id" "change:lensy" "$_sm"
+assert_eq "[RS6] a map's stage that answers a kind is counted, by its own id" "change:lensy" "$_sm"
 _mk=""; _fl=(); template_flow_stages_v _fl; zb_records_makers_v _mk "$REPO_ROOT/plugins" "${_fl[@]}"
 for _l in LC:correctness LP:performance LR:red-team LU:rules LS:scope LY:security LE:sre LT:tests; do
     assert_contains "[RS6] each lens's own prefix names its own lens stage, where its findings' answers go" "$_mk" "@${_l%%:*}:lens-${_l#*:}"

@@ -317,7 +317,7 @@ assert_eq "[SPEC-7] no declaring stage → no summary in the block" "0" \
     "$(zb_test_previous_work "$TEST_TEMP_DIR/empty-state.json" "$PROOT" 2>/dev/null | grep -c '^Summary:' || true)"
 
 # SPEC-8 (retired, ADR-067 §2): the router no longer injects anything; the
-# engine's Previous work reaches a stage at dispatch (stage-blocks-dispatch-test).
+# engine's Records reaches a stage at dispatch (stage-blocks-dispatch-test).
 
 # ─── SPEC-9: at most one summary per manifest ────────────────────────────────
 # Mirrors the exactly-one-`primary` rule (lint-contract.sh:177). Two summaries
@@ -447,7 +447,7 @@ else
     assert_fail "[SPEC-11] _cycle_render_feedback_digest is available" "function not defined"
 fi
 
-# SPEC-12 (retired, ADR-067 §2): what Previous work carried is recorded at
+# SPEC-12 (retired, ADR-067 §2): what Records carried is recorded at
 # dispatch as stage.previous_work.written (run-status-comment-render-test).
 
 # ─── SPEC-13: per-summary cap = 8192 (#2124) ─────────────────────────────────

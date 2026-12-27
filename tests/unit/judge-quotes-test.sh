@@ -121,12 +121,14 @@ _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a tes
     route_to_model() { zb_test_lens_check_answer "$2" && return 0;
         local n; n=$(( $(cat "$_N") + 1 )); printf '%s' "$n" > "$_N"; printf '%s' "$2" > "$_P.$n"
         if [[ $n -eq 1 ]]; then printf '%s\n' "$_R1"; else printf '%s\n' "${_R2:-$_R1}"; fi
+        printf '\n'; zb_test_marked_holds "$2" change   # the change it is shown, owed its status
     }
     resolve_tier() { printf 'T2'; }
     S="$TEST_TEMP_DIR/q4"; A="$S/artifacts"; mkdir -p "$A"; printf '{}' > "$S/pipeline-state.json"
     _mk_inputs "$S/inputs/artifacts"
     zb_test_stage_index "$S/stage-inputs.json" "hydrate_records=$S/inputs/artifacts/hydrate-output.json" "intake_records=$S/inputs/artifacts/intake-output.json" "design_records=$S/inputs/artifacts/design-output.json" "diff_patch=$S/inputs/artifacts/diff.patch" "test_results=$S/inputs/artifacts/test-output.json"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
+    zb_test_dispatch_blocks issue-acceptance "$S" hydrate intake design test   # its blocks, Records among them
     # Each case is a new answer to the same inputs: the kept one is cleared (ADR-067 §7).
     _ia() { printf 0 > "$_N"; rm -f "$A/issue-acceptance-output.json" "$A/issue-acceptance-judged.json"; issue_acceptance_run issue-acceptance "$S/pipeline-state.json" >/dev/null 2>&1; jq -r '.outcome' "$A/issue-acceptance-output.json" 2>/dev/null; }
 
@@ -156,7 +158,7 @@ assert_eq "[Q4] ...it names the evidence by its file and text" "named" "$(_l Q4w
 assert_contains "[Q4] an unmet requirement with a real quote fails, as a finding" "$(_l Q4b)" "fail|"
 assert_contains "[Q4] ...that names it and says why" "$(_l Q4b)" "RQCNFG-1"
 assert_contains "[Q4] a requirement with no answer is asked again" "$(_l Q4c)" "pass|2|"
-assert_contains "[Q4] ...naming it" "$(_l Q4c)" "RQCNFG-1 has no answer"
+assert_contains "[Q4] ...naming it, as owed its status" "$(_l Q4c)" "RQCNFG-1 is owed your status"
 # #2598: the requirement costs only itself — it is unmet, could not be checked.
 assert_contains "[Q4] a quote the file does not hold, twice: unmet, the others kept" "$(_l Q4d)" "fail|"
 assert_contains "[Q4] ...asked again saying which quote" "$(_l Q4d)" "IAQUOT's quote is not in scripts/cfg.sh"
@@ -182,7 +184,8 @@ print_test_section "Q5: a review lens quotes each finding"
     _lens() {
         printf 0 > "$_N"; rm -f "$ART/lens-red-team-output.json" "$ART/lens-red-team-judged.json"
         zb_test_index_dir "$ART"
-        _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical" ZBUILD_CURRENT_STAGE=lens-red-team \
+        ZBUILD_ARTIFACT_DIR="$ART" ZBUILD_CURRENT_STAGE=lens-red-team zb_test_dispatch_blocks lens-red-team "${ART%/artifacts}" build
+        ZBUILD_ARTIFACT_DIR="$ART" _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical" ZBUILD_CURRENT_STAGE=lens-red-team \
             _review_lens_run_inner red-team "$TEST_TEMP_DIR/q5-scope.md" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1 || true
         jq -r '.outcome // "none"' "$ART/lens-red-team-output.json" 2>/dev/null
     }

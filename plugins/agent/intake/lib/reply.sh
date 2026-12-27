@@ -42,25 +42,14 @@ declare -p ZB_ISSUE_TEXT_JQ >/dev/null 2>&1 || zb_reader_load issue-text
 # shellcheck source=../../../../scripts/lib/record-render.sh
 declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
 
-# _ireq_shown_v <var> <texts_file> — the issue's current texts (hydrate's
-# records, audit D2/D3), each part labelled by its record and part
-# ([HYTEXT-2:3]), the title marked.
-_ireq_shown_v() {
-    local -n _isv="$1"
-    _isv="$(jq -r "$ZB_ISSUE_TEXT_JQ"'[.records[]? | select(it_current)]
-        | map(. as $t | "ISSUE BODY:", (range(0; $t.fields.parts | length) as $i
-            | "[\($t.id):\($i + 1)] " + (if $t.fields.form == "body" and $i == 0 then "TITLE: " else "" end) + $t.fields.parts[$i]))
-        | join("\n")' "$2" 2>/dev/null)" || _isv=""
-}
-
 # _ireq_view_v <msg-var> <view-var> <file> <owes-var> — what a call is shown of
 # intake's own records: the message carrying its open requirements (and those
-# to judge again) and its open questions, drawn by the shared renderer; the
-# removed ones listed apart, never to be used again. <owes-var>: the ids in
+# to judge again) and its open questions, named by id (Records draws
+# them, and lists the removed ones apart, ADR-067 §2). <owes-var>: the ids in
 # rejudge, and for the writing call [5] its checks' open findings (F15). rc 1
 # when intake cannot read its own records.
 _ireq_view_v() {
-    local -n _ivm="$1" _ivv="$2" _ivo="$4"; local _o _carry _rm
+    local -n _ivm="$1" _ivv="$2" _ivo="$4"; local _o _carry
     _ivm=""; _ivv=""; _ivo=""
     _o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg call "${5:-}" "$ZB_REC_JQ"'[.answers[]? | select(.state == "holds" and (.text | startswith("the repository: ") | not))] as $ans
         | [.records[]? | select((.kind == "requirement" and (.state == "open" or .state == "rejudge"))
@@ -73,15 +62,13 @@ _ireq_view_v() {
            # are its own).
            ([$c[] | select(.state == "rejudge" or ($call == "write" and rec_isfinding and ((.fields.type // "") | IN("missing", "misread", "not-asked", '"$_IRC_TYPES"')))
                or ($call == "check" and .kind == "requirement" and .state == "open" and (.id as $i | $fa | index([$i]) | not)
-                   and (. as $r | any($ans[]; .id == $r.id and .after == ($r | rec_lastmove)) | not))) | .id] | join(" ")),
-           ([.records[]? | select(.kind == "requirement" and .state == "removed")
-             | "- \(.id) — \(rec_words) (removed: \([.history[] | select(.state == "removed")] | last | .why // ""))"] | join("\n"))]
+                   and (. as $r | any($ans[]; .id == $r.id and .after == ($r | rec_lastmove)) | not))) | .id] | join(" "))]
         | join("\u001f")' "$3" 2>/dev/null)" || return 1
-    IFS=$'\x1f' read -r -d '' _carry _ivo _rm <<< "$_o" || true
-    _rm="${_rm%$'\n'}"
+    IFS=$'\x1f' read -r -d '' _carry _ivo <<< "$_o" || true
+    _ivo="${_ivo%$'\n'}"
     _ivm="$(zb_rec_message engine intake "$_carry" "$_ivo" "$3" 2>/dev/null)" || return 1
-    if [[ -n "${_carry// }" ]]; then _ivv="$(zb_rec_render_prompt "$_ivm" "$3" 2>/dev/null)" || return 1; fi
-    [[ -n "$_rm" ]] && _ivv+="${_ivv:+$'\n\n'}ALREADY REMOVED (not requirements; never use their ids again):"$'\n'"$_rm"
+    # Drawn under Records (ADR-067 §2): whether there are any.
+    _ivv="$_carry"
     return 0
 }
 
@@ -98,16 +85,17 @@ _ireq_tier_v() {
 # fails, its reply cannot be used, or the write is refused (broken, in the
 # library's words).
 _ireq_take() {
-    local call="$1" file="$2" issue="$3" msg view owes shown prompt own rc=0 st
+    local call="$1" file="$2" issue="$3" msg view owes prompt own rc=0 st
     st="{\"by\":\"intake\",\"prefix\":\"${_IREQ_PX:-RQ}\",\"creates\":[\"requirement\",\"finding\"]"
     # The check is intake's validator: it closes intake's questions (ADR-077 step 8).
     [[ "$call" == check ]] && st+=',"closes":true'
     st+='}'
     _ireq_view_v msg view "$file" owes "$call" || { _INTAKE_REQ_OUTCOME=broken; _INTAKE_REQ_WHY="its own records could not be read"; return 1; }
-    _ireq_shown_v shown "${_IREQ_TEXTS:-/dev/null}"
     if [[ "$call" == write ]]; then own="$(_ireq_write_own)"; else own="$(_ireq_check_own "$owes")"; fi
-    prompt="$(stage_prompt_compose_text --fresh "$own" \
-        "ISSUE (each part labelled by the record and part that hold it):"$'\n'"$shown"$'\n\n'"THE RECORDS:"$'\n'"${view:-(none yet)}" "$(_ireq_limits)")" \
+    # The issue's text and its records are under Records, each part numbered;
+    # the call answers what its message owes (ADR-067 §2).
+    prompt="$(stage_prompt_compose_text --fresh --answers "$owes" "$own" \
+        "THE ISSUE and the requirements taken from it: their records under Records${view:+, yours among them}." "$(_ireq_limits)")" \
         || { _INTAKE_REQ_OUTCOME=misconfigured; return 1; }
     _IREQ_CALL="$call" _IREQ_FILE="$file" _IREQ_ISSUE="$issue" _IREQ_NI=""
     _ireq_issue_labels_v _IREQ_LABELS "$issue"

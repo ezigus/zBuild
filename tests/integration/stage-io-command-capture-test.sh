@@ -113,7 +113,7 @@ _hy_repo="$(setup_git_temp_repo stage-io-hydrate-repo)"
   # shellcheck source=../../plugins/tool/hydrate/plugin.sh
   source "$REPO_ROOT/plugins/tool/hydrate/plugin.sh" && hydrate_run hydrate "$STATE_FILE" ) >/dev/null 2>&1
 hydrate_rc=$?
-intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 intake_rc=$?
 set -e
 

@@ -60,7 +60,7 @@ _intake() {
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     _test_hydrate_run
-    intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+    zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null || echo MISSING)"
 }
 _ids() { jq -r '[.records[]? | select(.kind == "requirement" and .state != "removed") | .id] | join(" ")' "$_REQ" 2>/dev/null; }
@@ -105,10 +105,10 @@ _set_gh_mock "Rehydrate on resume" $'1. Rehydrate every stage, in order.\n\nOrde
 REPLY=([1]=$'RQRHYD-1: open — Rehydrate every stage, in order.' [2]=$'LOOP_COMPLETE')
 rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
 _test_hydrate_run
-intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 assert_contains "[P5] the check is shown a removed item's words" "$(_prompt 2)" "RQORDE-1 — Order: do not run this in parallel with #1714."
 assert_contains "[P5] ...and why it was removed" "$(_prompt 2)" "it says when to run the work; no change can show it"
-assert_contains "[P5] ...and told never to use its id again" "$(_prompt 2)" "ALREADY REMOVED (not requirements; never use their ids again)"
+assert_contains "[P5] ...and told never to use its id again" "$(_prompt 2)" "Removed, never bring back:"
 
 cleanup_test_env
 print_test_results

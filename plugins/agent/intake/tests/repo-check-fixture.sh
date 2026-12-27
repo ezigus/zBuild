@@ -37,7 +37,7 @@ ISSUE_JSON="$(jq -nc --arg b "$ISSUE_TEXT" '{title: "Shape-floor events", body: 
 # repository holds the lines a quote may name.
 _setup() {
     _S="$TEST_TEMP_DIR/$1"; _A="$_S/artifacts"; _R="$_A/intake-output.json"
-    mkdir -p "$_A" "$_S/docs/adr" "$_S/lib"
+    mkdir -p "$_A" "$_S/repo/docs/adr" "$_S/repo/lib"
     if [[ "${2:-}" == goal ]]; then
         _T="$_A/hydrate-output.json"
         ( export ZBUILD_CURRENT_STAGE=hydrate; source "$REPO_ROOT/plugins/tool/hydrate/lib/texts.sh" >/dev/null 2>&1
@@ -47,12 +47,18 @@ _setup() {
         [[ "${2:-}" == no-reqs ]] || _intake_write_requirements "$_A" "$ISSUE_JSON" "$_T" >/dev/null 2>&1 \
             || echo "fixture: intake could not write the requirements: ${_INTAKE_REQ_OUTCOME:-} ${_INTAKE_REQ_WHY:-}" >&2
     fi
-    printf '%s\n' '# ADR-069' '- **The shape floor is removed**, with its check and its `shape_floor.*` events.' > "$_S/docs/adr/ADR-069.md"
-    printf '%s\n' 'skip_reason="precondition_unmet" written with the skip' > "$_S/lib/check.sh"
-    export ZBUILD_ARTIFACT_DIR="$_A" ZBUILD_REPO_ROOT="$_S"
+    printf '%s\n' '# ADR-069' '- **The shape floor is removed**, with its check and its `shape_floor.*` events.' > "$_S/repo/docs/adr/ADR-069.md"
+    printf '%s\n' 'skip_reason="precondition_unmet" written with the skip' > "$_S/repo/lib/check.sh"
+    export ZBUILD_ARTIFACT_DIR="$_A" ZBUILD_REPO_ROOT="$_S/repo"
     : > "$_IC_PROMPT"; : > "$_IC_CALLS"; _IC_ANSWER=""; _IC_ANSWER_2=""
 }
-_run() { _RC=0; _intake_repo_check "$_R" "$_T" >/dev/null 2>&1 || _RC=$?; }
+# _run — the check as its dispatch runs it: the folder's outputs handed on and
+# the engine's blocks written first (ADR-067 §2).
+_run() {
+    _RC=0; local -x ZBUILD_CURRENT_STAGE=intake ZBUILD_STAGE_INPUTS="" ZBUILD_STAGE_BLOCKS=""
+    zb_test_index_dir "$_A"; zb_test_dispatch_blocks intake "$_S" hydrate
+    _intake_repo_check "$_R" "$_T" >/dev/null 2>&1 || _RC=$?
+}
 _out() { printf '%s' "${_INTAKE_REPO_OUTCOME:-MISSING}"; }
 _why() { printf '%s' "${_INTAKE_REPO_REASON:-}"; }
 _sum() { printf '%s' "${_INTAKE_REPO_BODY:-}"; }

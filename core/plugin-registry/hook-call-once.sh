@@ -217,20 +217,18 @@ _plugin_hook_call_once() {
     fi
 
     # ADR-067 / ADR-067 §2 (amended): every stage gets the same three blocks —
-    # what comes from the repository, the previous work, and the rules for the
+    # what comes from the repository, the records, and the rules for the
     # stage — and the index of every stage's latest output, its own included.
     # Nothing is checked against what a stage "needs": there is no such list, and
     # a stage that finds something it needs missing says so in its own result.
     #
-    # This is the only site reaching all four dispatch arms (the `map:` arm runs
-    # a generated standalone script the runner cannot export into, and this call
-    # is that script's last line), and `local -x` unsets on return so stage N's
-    # blocks cannot bleed into stage N+1.
-    #
-    # plugins_root is derived from plugin_dir (plugins/<kind>/<id>/), not read
-    # from ZBUILD_PLUGINS_ROOT — ADR-058 / persona-resolve.sh forbid relying on
-    # that override as a root.
+    # The only site reaching all four dispatch arms (a `map:` arm's generated
+    # script ends with this call); `local -x` unsets on return, so stage N's
+    # blocks cannot bleed into N+1. plugins_root comes from plugin_dir, never
+    # ZBUILD_PLUGINS_ROOT (ADR-058). Records are read at the branch's commit
+    # (ADR-077 §5): as the stage starts, and again as it ends.
     if [[ "$hook_name" == "run" ]]; then
+        zb_branch_commit_export
         if ! declare -F _inputs_resolve_stage_v >/dev/null 2>&1; then
             # shellcheck source=../pipeline/input-resolve.sh
             source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../pipeline" && pwd)/input-resolve.sh" 2>/dev/null || true
@@ -258,7 +256,7 @@ _plugin_hook_call_once() {
                 local _sb_repo="${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
                 stage_blocks_write_v ZBUILD_STAGE_BLOCKS "$ZBUILD_CURRENT_STAGE" "$_ir_state" "$stage_file" \
                     "$_ir_proot" "$ZBUILD_STAGE_INPUTS" "$_sb_repo" 2>/dev/null || true
-                # What Previous work carried, so a run's record says what each
+                # What Records carried, so a run's record says what each
                 # stage was given (#2124).
                 if [[ -s "${ZBUILD_STAGE_BLOCKS:-}/previous-work.md" ]]; then
                     local _pw_n=0 _pw_l
@@ -403,8 +401,8 @@ _plugin_hook_call_once() {
         fi
         break
     done
-    _ZB_LC_STAGE_PID="$_lc_prev"
-    _ZB_LC_WATCHDOG_PID="$_lc_wd_prev"
+    _ZB_LC_STAGE_PID="$_lc_prev"; _ZB_LC_WATCHDOG_PID="$_lc_wd_prev"
+    [[ "$hook_name" != run ]] || zb_branch_commit_export
     if [[ -n "$_tl_wd" ]]; then
         kill -TERM "$_tl_wd" 2>/dev/null; wait "$_tl_wd" 2>/dev/null || true
         rm -f "$_tl_pidf" 2>/dev/null || true

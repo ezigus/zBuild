@@ -78,6 +78,7 @@ _setup() {
     zb_test_test_run_output "$_in" pass 1 0 >/dev/null
     zb_test_stage_index "$_S/stage-inputs.json" "intake_records=$_in/intake-output.json" "hydrate_records=$_in/hydrate-output.json" "design_records=$_in/design-output.json" "diff_patch=$_in/diff.patch" "test_results=$_in/test-output.json"
     export ZBUILD_STAGE_INPUTS="$_S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_A"
+    zb_test_dispatch_blocks issue-acceptance "$_S" hydrate intake design test   # its blocks, Records among them
 }
 _res() { jq -r "$1" "$_A/issue-acceptance-output.json" 2>/dev/null || echo MISSING; }
 _run() { : > "$_IA_PROMPT"; issue_acceptance_run "issue-acceptance" "$_S/pipeline-state.json" >/dev/null 2>&1; }
@@ -90,11 +91,11 @@ _run
 _p="$(cat "$_IA_PROMPT")"
 _p1="$(tr -s '[:space:]' ' ' <<< "$_p")"
 assert_contains "[I1] a code requirement: its test failed on the old code and passes now" "$_p1" \
-    "needs work (code) — its test failed on the old code and passes now"
+    "- tag code: its test failed on the old code and passes now"
 assert_contains "[I1] a no-code requirement: nothing checked it, judge it yourself" "$_p1" \
-    "needs work (no code) — nothing checked it mechanically; judge it yourself, and say whether its tests would catch it broken"
+    "- tag no-code: nothing checked it mechanically; judge it yourself, and say whether its tests would catch it broken"
 assert_contains "[I1] a done requirement: the plan claims it, check the claim" "$_p1" \
-    "already done — the plan says the code already does this; check the claim"
+    "- tag done: the plan says the code already does this; check the claim"
 assert_contains "[I1] the requirement's own words reach the judge" "$_p1" "the parser already reads flags"
 assert_contains "[I1] the done requirement's evidence is named" "$_p1" "scripts/x.sh | parse_flags"
 assert_contains "[I1] ...with the file to open" "$_p1" "open the file and read the code around that text"

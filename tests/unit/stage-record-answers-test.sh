@@ -69,7 +69,7 @@ unset ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_KINDS 2>/dev/null
 
 # ── J8 ───────────────────────────────────────────────────────────────────────
 L8="$TEST_TEMP_DIR/l8/artifacts"; mkdir -p "$L8"; _l8=""
-zb_rec_new_v _l8 "$L8/design-output.json" design design-part DSPART "a part" '{"type":"decision"}'
+zb_rec_new_v _l8 "$L8/intake-output.json" intake requirement RQPART "a requirement"   # a kind the lens neither answers nor reads
 zb_test_index_dir "$L8"
 : > "$TEST_TEMP_DIR/jqn"
 _r8="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn"; command jq "$@"; }
@@ -133,8 +133,8 @@ assert_eq "[J14] ...and one that is JSON but no records file, named, not the sta
 # ── J15 ──────────────────────────────────────────────────────────────────────
 L15="$TEST_TEMP_DIR/l15/artifacts"; mkdir -p "$L15"; _q15=""
 zb_rec_new_v _q15 "$L15/intake-output.json" intake requirement RQFLAG "add a flag" > /dev/null
-# Every stage that sees requirements states holds on it, so it is done: no
-# longer shown to them. issue-acceptance judges it each run all the same.
+# Every stage that answers requirements states holds on it, so it is done:
+# owed by none of them. issue-acceptance judges it each run all the same.
 _m15="" _f15=()
 for _s15 in issue-check design test-author issue-acceptance lens-scope; do
     zb_test_index_dir "$L15"; zb_stage_msg_v _m15 _f15 "$_s15" "$MKS/$_s15.yaml" "$L15/$_s15-output.json"
@@ -142,8 +142,8 @@ for _s15 in issue-check design test-author issue-acceptance lens-scope; do
 done
 zb_test_index_dir "$L15"
 _m15=""; zb_stage_msg_v _m15 _f15 issue-acceptance "$MKS/issue-acceptance.yaml" "$L15/issue-acceptance-output.json"
-assert_eq "[J15] (setup) held by every stage that sees it: done, not carried by itself" "no" \
-    "$(jq -r --arg q "$_q15" 'if (.carries | index($q)) then "yes" else "no" end' <<< "$_m15")"
+assert_eq "[J15] (setup) held by every stage that answers it: done, owed nothing (drawn as one line, ADR-067 §2)" "no" \
+    "$(jq -r --arg q "$_q15" 'if ((.owes + (.due // [])) | index($q)) then "yes" else "no" end' <<< "$_m15")"
 _m15=""; zb_stage_msg_v _m15 _f15 issue-acceptance "$MKS/issue-acceptance.yaml" "$L15/issue-acceptance-output.json" "$_q15"
 assert_eq "[J15] a requirement issue-acceptance judges besides: carried, owed nothing" "yes|" \
     "$(jq -r --arg q "$_q15" '"\(if (.carries | index($q)) then "yes" else "no" end)|\(.owes | join(" "))"' <<< "$_m15")"

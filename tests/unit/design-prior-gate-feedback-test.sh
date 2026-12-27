@@ -60,7 +60,7 @@ else
     assert_pass "T1: design does not re-splice the gate's detail"
 fi
 # Driven as its own fixture. #2372: the instruction is given whenever design
-# refines an earlier design — its condition is in its words ("If Previous work
+# refines an earlier design — its condition is in its words ("If Records
 # says"), never in another stage's verdict.
 AD1B="$(_setup_fixture)"
 zb_test_design "$AD1B" $'DSDECI: proposed — an earlier design\ntype: decision' > /dev/null

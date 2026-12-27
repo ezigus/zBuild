@@ -53,7 +53,7 @@ _cycle_write_round_summary() {
 
 # ─── _cycle_render_feedback_digest <iter> <state_dir> (#833) ─────────────────
 # The cycle INPUT-banner body. iter==1 → "(no feedback — first iteration)";
-# later iterations → how many stage summaries the next stage's Previous work
+# later iterations → how many stage summaries the next stage's Records
 # carries (#2124). Read-only, never trips errexit.
 _cycle_render_feedback_digest() {
     local iter="$1" state_dir="$2"
@@ -65,7 +65,7 @@ _cycle_render_feedback_digest() {
 }
 
 # _cycle_render_summaries_digest <state_dir> (#2124) — how many stage summaries
-# the next stage's Previous work carries, and how many of the run's records are
+# the next stage's Records carries, and how many of the run's records are
 # open (audit C4: never a verdict).
 _cycle_render_summaries_digest() {
     local counts n rec=""
@@ -186,7 +186,7 @@ _cycle_stage_max_turns_v() {
 # ─── _cycle_apply_feedback <iter_next> <state_dir> ──────────────────────────
 # Before the next iteration: the targeted-test hand-offs for the test stage.
 # (Template feedback wires are retired, ADR-067 §1: every stage reads every
-# stage's latest output under Previous work.)
+# stage's latest output under Records.)
 _cycle_apply_feedback() {
     local state_dir="$2"   # $1 (the next iteration) is kept in the call shape
 

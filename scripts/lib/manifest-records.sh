@@ -4,7 +4,8 @@
 #
 #   records:
 #     creates: [finding]
-#     sees: [finding, test]
+#     answers: [test]          # gives each a status; a record waits on it
+#     sees: [issue-text]       # only reads
 #
 # A kind's rules name no stage (record-rules.sh lists where each is); what a
 # stage does with records is said here. Read in bash, with no process: it is read on
@@ -15,7 +16,7 @@
 [[ -n "${_ZBUILD_MANIFEST_RECORDS_LOADED:-}" ]] && return 0
 _ZBUILD_MANIFEST_RECORDS_LOADED=1
 
-# zb_manifest_records_v <var> <manifest> <creates|sees> — the kinds, space-
+# zb_manifest_records_v <var> <manifest> <creates|answers|sees> — the kinds, space-
 # separated; empty when the manifest has no records: block or names none. Rc 1
 # when the manifest cannot be read.
 zb_manifest_records_v() {
@@ -34,6 +35,23 @@ zb_manifest_records_v() {
         fi
     done < "$_f"
     return 0
+}
+
+# zb_manifest_kinds_v <var> <manifest> — "<answers>|<sees>": the kinds its
+# calls give a status on, then those they only read, each space-separated;
+# Records shows both (ADR-077 §2, ADR-067 §2). A kind whose status its own
+# code states (states_itself) its calls only read. Rc 1 when the manifest
+# cannot be read.
+zb_manifest_kinds_v() {
+    local -n _zmk="$1"; local _zmk_a="" _zmk_s="" _zmk_i="" _zmk_k _zmk_o=""
+    _zmk=""
+    zb_manifest_records_v _zmk_a "$2" answers || return 1
+    zb_manifest_records_v _zmk_s "$2" sees
+    zb_manifest_records_v _zmk_i "$2" states_itself
+    for _zmk_k in $_zmk_a; do
+        if [[ " $_zmk_i " == *" $_zmk_k "* ]]; then _zmk_s+="${_zmk_s:+ }$_zmk_k"; else _zmk_o+="${_zmk_o:+ }$_zmk_k"; fi
+    done
+    _zmk="$_zmk_o|$_zmk_s"
 }
 
 # zb_manifest_records_reader_v <var> <manifest> — the reader of its records it
@@ -97,14 +115,15 @@ zb_manifest_readers_v() {
 
 # zb_manifest_records_check <root> — every manifest's records: block against the
 # kinds (ADR-077 §2): finding in <root>/config/records, each other kind beside the
-# stage file of <root>/config/stages that names it. Each kind it creates or sees
+# stage file of <root>/config/stages that names it. Each kind it lists
 # is one of them; each kind it creates but the engine's names its rules, a
 # file beside it, named for the kind, that is JSON; a stage that
 # creates records has an id_prefix and its primary output is its one output file,
 # of type stage-output.json@1, named <name>-output.json (its saved copy is found
 # by that name; #2754); no output is of a type the one file replaced; no key
-# but creates, sees and states_itself (kinds it sees whose status its own code
-# states, #2800), each written [kind, kind], and stops_run (true or false; true only on a stage that
+# but creates, answers (kinds it gives a status on), sees (kinds it only
+# reads; none on both lists) and states_itself (kinds it answers whose status
+# its own code states, #2800), each written [kind, kind], and stops_run (true or false; true only on a stage that
 # creates records: findings about them stop the run, #2677 step 4). Prints each problem, naming the manifest; rc 1 when
 # there is one.
 zb_manifest_records_check() {
@@ -162,8 +181,8 @@ zb_manifest_records_check() {
                     :   # #2677 step 5: read below (zb_manifest_records_decl_v)
                 elif [[ "$_k" == reader ]]; then
                     :   # read below (zb_manifest_records_reader_v)
-                elif [[ "$_k" != creates && "$_k" != sees && "$_k" != states_itself ]]; then
-                    printf '%s: records: %s is not creates, sees, states_itself, stops_run, kinds, types or reader\n' "$_rel" "$_k"; _bad=1
+                elif [[ "$_k" != creates && "$_k" != answers && "$_k" != sees && "$_k" != states_itself ]]; then
+                    printf '%s: records: %s is not creates, answers, sees, states_itself, stops_run, kinds, types or reader\n' "$_rel" "$_k"; _bad=1
                 elif [[ ! "$_l" =~ ^[[:space:]]{2}[a-z_]+:[[:space:]]*\[[^]]*\][[:space:]]*$ ]]; then
                     printf '%s: records: %s is written [kind, kind]\n' "$_rel" "$_k"; _bad=1
                 fi
@@ -194,11 +213,15 @@ zb_manifest_records_check() {
             if [[ "$_rd" == /* || "/$_rd/" == *"/../"* ]]; then printf '%s: records: reader %s is outside its plugin\n' "$_rel" "$_rd"; _bad=1
             elif [[ ! -f "$_cd/$_rd" ]]; then printf '%s: records: reader %s is not a file of the plugin\n' "$_rel" "$_rd"; _bad=1; fi
         fi
-        zb_manifest_records_v _cr "$_m" creates; zb_manifest_records_v _se "$_m" sees
-        # #2800: a kind whose status the stage's own code states is one it sees.
+        local _an=""; zb_manifest_records_v _cr "$_m" creates; zb_manifest_records_v _an "$_m" answers; zb_manifest_records_v _se "$_m" sees
+        # #2800: a kind whose status the stage's own code states is one it answers.
         local _si=""; zb_manifest_records_v _si "$_m" states_itself
         for _w in $_si; do
-            [[ " $_se " == *" $_w "* ]] || { printf '%s: records: states_itself %s is not a kind it sees\n' "$_rel" "$_w"; _bad=1; }
+            [[ " $_an " == *" $_w "* ]] || { printf '%s: records: states_itself %s is not a kind it answers\n' "$_rel" "$_w"; _bad=1; }
+        done
+        # Each kind on one list: a kind it answers it sees (ADR-077 §2).
+        for _w in $_se; do
+            [[ " $_an " == *" $_w "* ]] && { printf '%s: records: %s is on answers and on sees: a kind it answers it sees\n' "$_rel" "$_w"; _bad=1; }
         done
         _dv=(); zb_manifest_records_decl_v _dv "$_m"
         # A kind it creates but the engine's is defined in its own folder,
@@ -222,15 +245,15 @@ zb_manifest_records_check() {
             elif ! jq -e 'type == "object"' "${_m%/*}/$_rp" >/dev/null 2>&1; then printf "%s: records: %s's rules %s are not JSON\n" "$_rel" "$_w" "$_rp"; _bad=1
             fi
         done
-        for _w in $_cr $_se; do
+        for _w in $_cr $_an $_se; do
             [[ -n "${_kfs[$_w]:-}" ]] && continue
             printf '%s: records: %s is not a kind: config/records has no rules for it, and no stage file names any\n' "$_rel" "$_w"; _bad=1
         done
-        # A finding is never seen (ADR-077 amended, #2737): it reaches the stages it
-        # is meant for, and its raiser; seeing a kind is owing each a status.
-        for _w in $_se; do
+        # A finding is never answered or seen by kind (ADR-077 amended, #2737):
+        # it reaches the stages it is meant for, and its raiser.
+        for _w in $_an $_se; do
             [[ -n "${_kfs[$_w]:-}" && "$(jq -r '.fields.about.holds // ""' "${_kfs[$_w]}" 2>/dev/null)" == id ]] || continue
-            printf '%s: records: sees %s, whose records are about another record: they reach the stages they are meant for, never by sees\n' "$_rel" "$_w"; _bad=1
+            printf '%s: records: lists %s, whose records are about another record: they reach the stages they are meant for, never by kind\n' "$_rel" "$_w"; _bad=1
         done
         if [[ -n "$_cr" ]]; then
             [[ "$_pre" == 1 ]] || { printf '%s: creates records but has no id_prefix\n' "$_rel"; _bad=1; }

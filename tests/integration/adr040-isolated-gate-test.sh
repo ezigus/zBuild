@@ -5,7 +5,7 @@
 # #2040 let a model-judged stage gate only when it DECLARED an input produced
 # outside its own cycle — its "standard". Declared inputs are retired (ADR-067
 # §1, amended 2026-10-12): every stage gets every stage's latest output under
-# Previous work (ADR-067 §1), so a stage's standard is no longer declared
+# Records (ADR-067 §1), so a stage's standard is no longer declared
 # anywhere for pre-flight to read. Which stages may gate is the template's
 # `gate:` choice (ADR-021 §3 as amended); pre-flight still checks the
 # aggregator wiring.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/lib/stage-previous-records.sh — the records a stage is shown in
-# Previous work (#2677, ADR-077, ADR-067 §2): those of the kinds its manifest
-# sees (records: sees:), from each earlier stage's records file (an output of
+# Records (#2677, ADR-077, ADR-067 §2): those of the kinds its manifest
+# answers and sees (records: answers:, sees:), from each earlier stage's records file (an output of
 # type stage-output.json@1, #2754), one line each. Split from stage-previous-work.sh, which
 # is near 500 lines.
 #
@@ -22,17 +22,17 @@ source "${BASH_SOURCE[0]%/*}/records-seen.sh"
 # stage that made them and their kind (zb_rec_render_sections_v): its own, the
 # findings meant for it (their targets, from the run's makers; from its own
 # manifest when they cannot be worked out) and those of the kinds its
-# manifest sees; or, when the records cannot be read, one line saying so and
-# why. Nothing when it neither creates nor sees a kind, or no earlier stage
+# manifest answers or sees; or, when the records cannot be read, one line saying so and
+# why. Nothing when it lists no kind, or no earlier stage
 # keeps records. One jq for all the files.
 _sp_records_v() {
     local -n _spr="$1" _spo="$5" _spout="$6" _sppath="$7"
     local _man="$2" _proot="$3" _sd="$4" _me="${8:-}" _sees="" _s _m _ids _id _p _err="" _l _self="" _mk="" _seen="" _kt=""
     local -a _files=()
     _spr=""
-    zb_manifest_records_v _sees "$_man" sees 2>/dev/null || return 0
+    zb_manifest_kinds_v _sees "$_man" 2>/dev/null || return 0
     local _cr=""; zb_manifest_records_v _cr "$_man" creates 2>/dev/null || true
-    [[ -n "$_sees$_cr" ]] || return 0
+    [[ "$_sees" != "|" || -n "$_cr" ]] || return 0
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         [[ "$_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _self="${BASH_REMATCH[1]}"; break; }
     done < "$_man"
@@ -55,6 +55,10 @@ _sp_records_v() {
             done <<< "${_sppath[$_id]:-}"
         done
     done
+    # Its own output (ADR-077) whatever the index lists: one written since the
+    # dispatch began is in no index, and its own records are always shown.
+    _p="${ZBUILD_ARTIFACT_DIR:-$_sd/artifacts}/${_me:-$_self}-output.json"
+    [[ -n "${_me:-$_self}" && -s "$_p" && " ${_files[*]-} " != *" $_p "* ]] && ! _inputs_verdict_only "$_p" && _files+=("$_p")
     (( ${#_files[@]} )) || return 0
     declare -F zb_rec_render_sections_v >/dev/null 2>&1 || {
         # shellcheck source=./record-file.sh
@@ -78,14 +82,14 @@ _sp_records_v() {
 
 # _sp_kinds_own_v <out-var> <kinds-text> <self-manifest> <records-text> — of
 # the run's kinds text, the kinds that are this stage's own (ADR-067 §2): each
-# it creates, each it sees, and each a record it is shown is of (a group of
+# it creates, answers or sees, and each a record it is shown is of (a group of
 # that kind in <records-text>); under a kind the engine describes (finding),
 # the stage's own types of it (#2860), and no other stage's. In this shell.
 _sp_kinds_own_v() {
     local -n _sko="$1"; local _kt="$2" _man="$3" _recs=$'\n'"$4" _cr="" _se="" _l _keep=0 _k="" _own="" _ot="" _gh
     _sko=""; [[ -n "$_kt" ]] || return 0
     zb_manifest_records_v _cr "$_man" creates 2>/dev/null || _cr=""
-    zb_manifest_records_v _se "$_man" sees 2>/dev/null || _se=""
+    zb_manifest_kinds_v _se "$_man" 2>/dev/null || _se=""; _se="${_se//|/ }"
     while IFS= read -r _l; do
         if [[ "$_l" =~ ^-\ ([a-z-]+):\  ]]; then
             [[ -n "$_own" ]] && _sko+="$_own"$'\n'

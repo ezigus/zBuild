@@ -50,6 +50,7 @@ elif [[ "$p" == *"carry no requirement'"'"'s tag"* || "$p" == *"judge every part
     r="$(zb_test_check_ok "$p")"
 else
     [[ -e "$ZB_T/author-prompt" ]] || printf "%s" "$p" > "$ZB_T/author-prompt"
+    zb_test_author_holds "$p"
     printf "#!/usr/bin/env bash\nprintf \"  ✗ %%s it holds\\\\n  ✓ %%s it holds\\\\n\" \"%s\" \"%s\"\nexit 1\n" "$T1" "$T2" > "$PWD/tests/a-test.sh"
     [[ -s "$ZB_T/lint-line" ]] && cat "$ZB_T/lint-line" >> "$PWD/tests/a-test.sh"
 fi
@@ -74,6 +75,7 @@ _run() {
     printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
     zb_test_design "$A" "$DESIGN" > /dev/null || echo "fixture: design refused" >&2
     export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$d/events.jsonl"
+    zb_test_dispatch test-author "$d/state" design   # its inputs and blocks, as the engine hands them on
     test_author_run test-author "$d/state/pipeline-state.json" >/dev/null 2>&1
 }
 _open() { jq -r --arg c "$1" '[.records[]? | select(.state == "open" and .fields.check == $c) | "\(.fields.about)|\(.fields.fix)"] | join(" ")' "$A/test-author-output.json" 2>/dev/null; }
@@ -84,7 +86,7 @@ CP="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/check-prompt-1" 2>/dev/null)"
 
 # ── AR1 ──────────────────────────────────────────────────────────────────────
 print_test_section "AR1: a [done] SPEC's test passes on the old code"
-assert_contains "[AR1] setup: the done SPEC is shown" "$AP" "DSKEEP-1 [done] a full input still returns rc 0"
+assert_contains "[AR1] setup: the done SPEC is shown, its record under Records" "$AP" "- DSKEEP-1 (answer this): a full input still returns rc 0; type: spec; tag: done"
 assert_contains "[AR1] the writer is told its test must pass on the code from before the change" "$AP" \
     "the code from before this change already does this: its test must pass on that code, and after this change"
 if [[ "$AP" == *"already does this: its test must pass after this change; it need not fail before"* ]]; then
@@ -103,7 +105,7 @@ else assert_pass "[AR3] ...as does a tag on a line moved into another file: the 
 # ── AR2 ──────────────────────────────────────────────────────────────────────
 print_test_section "AR2: a [doc] SPEC has no test; the check judges whether it is a doc"
 assert_contains "[AR2] setup: the check judged" "$CP" "Your job: judge each test record"
-assert_contains "[AR2] the check is shown the doc SPEC" "$CP" "- DSDOCS-1 [doc]: the README says an empty input returns rc 1"
+assert_contains "[AR2] the check names the doc SPEC: its words and tag are its record's, under Records" "$CP" "DSDOCS-1"
 assert_contains "[AR2] ...and told a doc has no test, and to judge whether it is one" "$CP" \
     "A SPEC tagged [doc] is a change to a doc: it has no test, and no finding asks for one. Judge whether it is a doc"
 # The check calls the doc SPEC untestable: refused, asked again, never kept.

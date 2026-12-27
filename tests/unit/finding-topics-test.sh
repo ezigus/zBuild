@@ -74,7 +74,7 @@ print_test_header "a stage is shown only what is tagged for it (#2556, ADR-068)"
 setup_test_env "finding-topics"
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_BLOCKS ZBUILD_INPUTS_FLOW ZBUILD_MAP_ELEMENT 2>/dev/null || true
 
-# ── Previous work fixtures ───────────────────────────────────────────────────
+# ── Records fixtures ───────────────────────────────────────────────────
 PROOT="$TEST_TEMP_DIR/plugins"
 STATE="$TEST_TEMP_DIR/state"
 ART="$STATE/artifacts"

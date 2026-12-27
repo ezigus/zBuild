@@ -13,7 +13,7 @@
 # SPEC-2[change]: design's latest design (its records: #2678) is carried as
 #   YOUR DESIGN, with the instruction to re-check every part against the code as
 #   it is NOW. What moved since design last ran — files and the issue text — is
-#   the engine's, under Previous work (ADR-067 §2; stage-prompt-contract-test
+#   the engine's, under Records (ADR-067 §2; stage-prompt-contract-test
 #   P4), not design's own block.
 # SPEC-3[change]: the prompt no longer says "refine, do not recreate"
 # SPEC-6[change] (#2525, ADR-069 §3): every part design keeps is checked against
@@ -79,6 +79,7 @@ for _case in 2 5 5b; do
     printf 'scope: all\n' > "$FIX/state$_case/scope-manifest.md"
     zb_test_design "$ADc" "DSDECI: proposed — LATEST-DESIGN-$_case"$'\ntype: decision' > /dev/null
     _iter=1; [[ "$_case" == 5 ]] && _iter=2
+    ZBUILD_STAGE_INPUTS="" zb_test_dispatch_blocks design "$FIX/state$_case"
     ( cd "$FIX" && ZBUILD_CYCLE_ITER=$_iter ZBUILD_STAGE_TRY=2 _design_stage_run_inner "$FIX/state$_case/scope-manifest.md" "$ADc" >/dev/null 2>&1 ) || true
     Pc="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt.txt" 2>/dev/null)"
     assert_contains "[SPEC-2] ($_case) the latest design is carried into the prompt" "$Pc" "LATEST-DESIGN-$_case"

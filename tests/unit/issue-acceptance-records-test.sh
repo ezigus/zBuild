@@ -103,7 +103,9 @@ _setup() {
     zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
     export ZBUILD_STAGE_INPUTS="$_S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_A" ZBUILD_REPO_ROOT="$_S"
 }
-_run() { : > "$_IAR_PROMPT"; issue_acceptance_run issue-acceptance "$_S/pipeline-state.json" >/dev/null 2>&1; }
+# The engine's blocks as its dispatch writes them: Records draws the
+# records it sees (ADR-067 §2).
+_run() { : > "$_IAR_PROMPT"; zb_test_dispatch_blocks issue-acceptance "$_S" hydrate intake design build test; issue_acceptance_run issue-acceptance "$_S/pipeline-state.json" >/dev/null 2>&1; }
 _res() { jq -r "$1" "$_A/issue-acceptance-output.json" 2>/dev/null || echo MISSING; }
 _recs() { jq -r "$1" "$_A/issue-acceptance-output.json" 2>/dev/null || echo MISSING; }
 HOLDS_ALL=$'RQINDX-1: holds — the plugin reads .inputs.gate from the index\n\nRQPUSH-1: holds — the push reports unavailable when interrupted\n\nRQPATH-1: holds — no artifact path is named'
@@ -112,8 +114,8 @@ print_test_section "IAR1: its stage file"
 M="$REPO_ROOT/config/stages/issue-acceptance.yaml"   # its stage file (ADR-054)
 # shellcheck source=../../scripts/lib/manifest-records.sh
 source "$REPO_ROOT/scripts/lib/manifest-records.sh"
-_c=""; zb_manifest_records_v _c "$M" creates; _s=""; zb_manifest_records_v _s "$M" sees
-assert_eq "[IAR1] it creates findings and sees requirements and the change (#2737)" "finding|requirement change" "$_c|$_s"
+_c=""; zb_manifest_records_v _c "$M" creates; _s=""; zb_manifest_records_v _s "$M" answers
+assert_eq "[IAR1] it creates findings and answers requirements and the change (#2737)" "finding|requirement change" "$_c|$_s"
 source "$REPO_ROOT/core/plugin-registry/output-paths.sh"
 _rows=""; _registry_output_rows_v _rows "$M"
 assert_contains "[IAR1] its records file is an output" "$_rows" "issue-acceptance-output.json"$'\x1f'"stage-output.json@1"
@@ -234,7 +236,7 @@ _setup s11; rm -f "$_S/inputs/artifacts/intake-output.json"
 zb_test_requirements "$_S/inputs/artifacts" '{"requirements":[],"removed":[{"id":"RQPUSH-1","text":"an interrupted push reports unavailable"}]}' >/dev/null
 _IAR_ANSWER=$'IAPUSH: open — the push is not reported — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
 _IAR_ANSWER_2=""; _run
-assert_contains "[IAR11] it is still asked, against the issue's own words" "$(cat "$_IAR_PROMPT")" "No requirement was drawn from the issue"
+assert_contains "[IAR11] it is still asked, against the issue's own words" "$(cat "$_IAR_PROMPT")" "There are no requirement records: judge"
 assert_eq "[IAR11] an unmet finding about the issue itself fails the stage" "1|fail|open" \
     "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].state')"
 _IAR_ANSWER="LOOP_COMPLETE"; : > "$_IAR_CALLS"; ZBUILD_STAGE_TRY=2 _run
@@ -317,7 +319,7 @@ ZBUILD_RECORDS_SEEN=""; zb_records_seen_v ZBUILD_RECORDS_SEEN "$REPO_ROOT/plugin
 _IAR_ANSWER="$HOLDS_ALL"$'\n\nBUWORK-1: holds — the change reads the index and nothing else'; _run
 _p="$(cat "$_IAR_PROMPT")"
 assert_eq "[IAR18] one call: the prompt read is its first" "1" "$(grep -c x "$_IAR_CALLS")"
-assert_contains "[IAR18] build's change record is in its prompt" "$_p" "BUWORK-1: open — the change to p.sh"
+assert_contains "[IAR18] build's change record is in its prompt, in Records" "$_p" "- BUWORK-1 (answer this): the change to p.sh"
 # (Its status on it is asked in the engine's rules: prompt-contract-every-stage-test.sh E14.)
 assert_eq "[IAR18] ...and kept" "pass|holds" "$(_res .outcome)|$(_recs '[.answers[] | select(.id == "BUWORK-1") | .state][0] // "none"')"
 _setup s17; zb_test_change_record "$_S/inputs/artifacts" p.sh > /dev/null

@@ -44,7 +44,7 @@ blank line after each; it is your answer, and what it holds when your time
 runs out still counts:
   $2
 
-Answer each finding about your tests (under Previous work), by its id:
+Answer each finding about your tests (under Records), by its id:
 ${_tans}
 
 When a code SPEC is something the code from before this change already does,
@@ -128,7 +128,7 @@ _ta_done_open_v() {
 # broken); _TA_CHECK_UNTESTABLE to the SPECs it says no test can prove; and
 # _TA_CHECK_OPEN to how many of its findings are open.
 _ta_check() {
-    local design="$1" repo="$2" tier="$3" art="${4%/}" rec="${4%/}/test-author-output.json" ids="" vids="" view="" specs="" lines="" msg framed rc=0 t f
+    local design="$1" repo="$2" tier="$3" art="${4%/}" rec="${4%/}/test-author-output.json" ids="" vids="" lines="" msg framed rc=0 t f
     _TA_CHECK_OUTCOME="" _TA_CHECK_UNTESTABLE="" _TA_CHECK_NOTDOC="" _TA_CHECK_OPEN=0 _TA_CHECK_RAISED="[]"
     [[ -s "$rec" ]] || return 0
     # The test records it has not judged since their latest change.
@@ -154,29 +154,25 @@ _ta_check() {
           ([$t[] | select(.state != "written") | .id] | join(" "))' "$rec" 2>/dev/null)
     [[ -n "$ids" || -n "$aspecs" ]] || { _ta_check_count "$rec"; return 0; }
     vids="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith("validator:"))) | .id] | join(" ")' "$rec" 2>/dev/null)"
-    # The check owes a status on each record it judges (as build's: owed, shown in any state).
-    # Its own open findings come too, each with test-author's answer to it: the
-    # check says whether the answer settles it (ADR-067 §7).
-    view="$(zb_rec_render_prompt "$(zb_rec_message engine test-author "$ids${vids:+ $vids}" "$ids" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
+    # It answers each record it judges, and its own open findings (each with
+    # the answer to it, ADR-067 §7): Records draws and marks them, with the
+    # plan's SPECs and steps (ADR-067 §2); this part names none.
     zb_design_load "$design" || true
     local sid docs=" "; for sid in ${_ZBD_SPECS[@]+"${_ZBD_SPECS[@]}"}; do
-        t=""; acceptance_spec_render_v t "$design" "$sid"
-        specs+="- $sid [${_ZBD_TAG[$sid]}]: $t"$'\n'
         [[ "${_ZBD_TAG[$sid]}" == doc ]] && docs+="$sid "
     done
-    for sid in $gspecs; do specs+="- $sid: removed from the plan"$'\n'; done
-    [[ -n "$gspecs$gtests" ]] && specs+=$'\n'"$ZB_CHECK_GONE_RULE"$'\n'
-    # Each file's lines: its tagged assertions and its checks with no tag.
+    # Each test file's checks with no tag: a fact of the code, not a record.
     local -a _ul=()
     _ta_unasked_lines_v _ul "$design" "$repo" 2>/dev/null || _ul=()
     for t in $ids; do
         f="$(jq -r --arg i "$t" '.records[] | select(.id == $i) | .fields.file' "$rec" 2>/dev/null)"
-        lines+="$t ($f):"$'\n'
-        local _l; for _l in ${_ul[@]+"${_ul[@]}"}; do [[ "$_l" == "$f line "* ]] && lines+="  $_l"$'\n'; done
+        local _l _fl=""; for _l in ${_ul[@]+"${_ul[@]}"}; do [[ "$_l" == "$f line "* ]] && _fl+="  $_l"$'\n'; done
+        [[ -n "$_fl" ]] && lines+="$f:"$'\n'"$_fl"
     done
+    local _own="THE SPECS — the plan's parts of type spec, under Records."$'\n'"THE PLAN'S STEPS — its parts of type step, under Records."$'\n\n'"YOUR TEST RECORDS — those marked answer this, under Records."$'\n\n'"THEIR CHECKS WITH NO TAG, by file:"$'\n'"${lines:-(none)}"
+    [[ -n "$gspecs$gtests" ]] && _own+=$'\n'"$ZB_CHECK_GONE_RULE"
     msg="$(zb_rec_message engine test-author "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "" "$rec" "$design" 2>/dev/null)" || { _TA_CHECK_OUTCOME=broken; return 0; }
-    framed="$(stage_prompt_compose_text --fresh "$(_ta_check_own)" \
-        "THE SPECS:"$'\n'"${specs:-(none)}"$'\n'"THE PLAN'S STEPS:"$'\n'"$(_ta_steps_text "$design")"$'\n\n'"YOUR TEST RECORDS:"$'\n'"$view"$'\n\n'"THEIR CHECKS WITH NO TAG:"$'\n'"${lines:-(none)}" \
+    framed="$(stage_prompt_compose_text --fresh --answers "$ids${vids:+ $vids}${aspecs:+ $aspecs}" "$(_ta_check_own)" "$_own" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _TA_CHECK_OUTCOME=misconfigured; return 0; }
     _TCK_IDS=" $ids${aspecs:+ $aspecs} " _TCK_SPECS=" ${_ZBD_SPECS[*]-}${gspecs:+ $gspecs} " _TCK_DOCS="$docs" _TCK_TIER="$tier" _TCK_REPO="$repo" _TCK_LEFT="" _TCK_REC="$rec"
     local -x ZBUILD_ROUTE_CALL=check
@@ -210,13 +206,6 @@ _ta_check_count() {
     _TA_CHECK_WHY="${_TA_CHECK_NOTDOC%% *} is tagged [doc] but asks for behaviour a test can check — the SPEC must be settled"
     [[ -z "$_TA_CHECK_UNTESTABLE" ]] || _TA_CHECK_WHY="${_TA_CHECK_UNTESTABLE%% *} cannot be proven by any test — the SPEC must be rewritten"
     [[ "$_TA_CHECK_OPEN" =~ ^[0-9]+$ ]] || _TA_CHECK_OPEN=0
-}
-
-# _ta_steps_text <design> — design's steps, by their ids.
-_ta_steps_text() {
-    zb_design_load "$1" || { printf '(none)'; return 0; }
-    local i; for i in "${!_ZBD_STEP_ID[@]}"; do printf '%s: %s (areas: %s)\n' "${_ZBD_STEP_ID[i]}" "${_ZBD_STEP_TEXT[i]}" "${_ZBD_STEP_AREAS[i]}"; done
-    [[ ${#_ZBD_STEP_ID[@]} -gt 0 ]] || printf '(none)'
 }
 
 

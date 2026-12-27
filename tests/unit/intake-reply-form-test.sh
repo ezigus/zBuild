@@ -9,8 +9,8 @@
 # back into the list for the next run. Each model now writes records in the
 # shared form, and intake's rules are held on them as the shared take's hook.
 #
-# IR1 [change] the writing call is shown the issue's parts, each labelled by
-#              the record and part that hold it ([HYTEXT-1:2]), never a
+# IR1 [change] the writing call is shown the issue's parts, each numbered in
+#              the record that holds it, under Records (HYTEXT-1:2), never a
 #              comment, and intake's own open records drawn by the shared
 #              renderer in the reply form
 # IR2 [change] its reply in the reply form makes requirement records under the
@@ -84,7 +84,7 @@ ISSUE="$(jq -nc '{title: "Add a flag", body: "- R1: Add a --flag option.\n\nPrin
     {id: "C1", author: {login: "ann"}, authorAssociation: "OWNER", body: "A comment no stage reads."}]}')"
 _go() {   # <dir> [issue] — intake's requirements for the issue; rc|outcome
     : > "$P"; mkdir -p "$1"
-    _intake_write_requirements "$1" "${2:-$ISSUE}" "$(zb_test_issue_texts "$1" "${2:-$ISSUE}")"; printf '%s|%s' "$?" "${_INTAKE_REQ_OUTCOME:-}"
+    zb_test_intake_blocks "$1" "${2:-$ISSUE}"; _intake_write_requirements "$1" "${2:-$ISSUE}" "$1/hydrate-output.json"; printf '%s|%s' "$?" "${_INTAKE_REQ_OUTCOME:-}"
     printf '%s' "${_INTAKE_REQ_NOTES:-}" > "$TEST_TEMP_DIR/notes"
 }
 _prompt() { awk -v n="$1" 'BEGIN{RS="\x1e\n"} NR==n' "$P"; }
@@ -98,8 +98,8 @@ C=('LOOP_COMPLETE')
 A1="$TEST_TEMP_DIR/a1"; _r="$(_go "$A1")"
 assert_eq "[IR8] the list is written from the replies; the stop word alone changes nothing" "0|" "$_r"
 _p1="$(_prompt 1)"
-assert_contains "[IR1] the writing call sees each part labelled by its record: the title" "$_p1" "[HYTEXT-1:1] TITLE: Add a flag"
-assert_contains "[IR1] ...each part of the body" "$_p1" "[HYTEXT-1:3] Print its value when set."
+assert_contains "[IR1] the writing call sees each part numbered in its record, under Records: the title first" "$_p1" "- HYTEXT-1: the issue body: Add a flag; form: body; parts: [1] Add a flag [2]"
+assert_contains "[IR1] ...each part of the body" "$_p1" " [3] Print its value when set. [4]"
 assert_not_contains "[IR1] ...never a comment" "$_p1" "A comment no stage reads."
 assert_eq "[IR2] each new requirement a record under the next number, its source and words" \
     "RQFLAG-1 open HYTEXT-1:2 Add a --flag option.|RQPRNT-1 open HYTEXT-1:3 Print its value when set.|RQCODE-1 open HYTEXT-1:4 Do not change the exit code" \
@@ -114,7 +114,7 @@ assert_contains "[IR8] the summary is drawn from the records" "$(cat "$TEST_TEMP
 W=('LOOP_COMPLETE'); C=('LOOP_COMPLETE')
 ISSUE2="$(jq -c '.body += "\n\nAlso print it in hex."' <<< "$ISSUE")"
 _r="$(_go "$A1" "$ISSUE2")"
-assert_contains "[IR1] a later run's writing call is shown intake's own records in the reply form" "$(_prompt 1)" $'RQFLAG-1: open — Add a --flag option.\nsource: HYTEXT-2:2'
+assert_contains "[IR1] a later run's writing call is shown intake's own records in the reply form" "$(_prompt 1)" "- RQFLAG-1: Add a --flag option.; source: [1] HYTEXT-1:2"
 
 # ── IR2: the old form is a form problem ─────────────────────────────────────
 W=('REQUIREMENT: RQFLAG-1 Add a --flag option (from P2)' $'RQFLAG: open — Add a --flag option.\nsource: HYTEXT-1:2')

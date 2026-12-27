@@ -84,10 +84,12 @@ assert_eq "IB1 build inner rc=0 with empty diff" "0" "$rc"
 
 # ─── IB2: captured prompt contains markdown heading, not raw JSON ────────────
 captured="$(cat "$_MOCK_ROUTE_CAPTURE" 2>/dev/null || echo '')"
-# #2590 (ADR-069): the steps by their own numbers, with their areas — as the
-# step check names them — replacing the plan's markdown rendering (#470).
-assert_contains "IB2 prompt lists the step by its number" "$captured" "DSSTEP-1: step one"
-assert_contains "IB2 ...with its areas" "$captured" "areas: a.sh"
+# #2590 (ADR-069): the steps by their own ids, as the step check names them —
+# replacing the plan's markdown rendering (#470). Its words and areas are its
+# record's, under Records (build-told-rules TB3, ADR-067 §2).
+assert_contains "IB2 prompt says where the steps are" "$captured" "the design-part records of type step, under Records"
+_ib2="$(awk '/^## What you judge against$/{on=1;next} /^## /{on=0} on' <<< "$captured")"
+if [[ "$_ib2" == *"step one"* || "$_ib2" == *DSSTEP-1* ]]; then assert_fail "IB2 ...neither its words nor its id in build's own section" "$_ib2"; else assert_pass "IB2 ...neither its words nor its id in build's own section"; fi
 
 # ─── IB3: raw JSON shape is NOT in the prompt ────────────────────────────────
 if grep -qF '"title": "Test plan"' <<< "$captured"; then
@@ -96,11 +98,11 @@ else
     assert_pass "IB3 raw plan.json content not in prompt"
 fi
 
-# ─── IB4: the example tag is a SPEC of this design ──────────────────────────
+# ─── IB4: the tag is the SPEC's own id ──────────────────────────────────────
 # #2678: design's ids are DS<code>-n; a SPEC-1 the design does not have tells
 # build the wrong tag.
-assert_contains "IB4 the acceptance tests are named by a SPEC of this design's tag" "$captured" \
-    "labelled with its tag (for DSONE-1: [DSONE-1])"
+assert_contains "IB4 each SPEC's assertions are labelled with its own id" "$captured" \
+    "labelled with its tag, [<its id>]"
 
 cleanup_test_env
 print_test_results

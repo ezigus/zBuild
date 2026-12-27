@@ -22,6 +22,12 @@
 # CS7 test-author's check (_ta_check), of the lines with no tag too: every SPEC
 # CS8 a lens's knock-down check (_review_lens_run_inner): the findings and the
 #     change
+# CS9 test-author's check draws each test record it judges once, in Previous
+#     work, in full, and the plan's records it judges against; its own section
+#     names the ids only (ADR-067 §2)
+# CS10 build's step check draws each change record it judges once, in Previous
+#     work, in full, and the plan's records it judges against; its own section
+#     names the ids only (ADR-067 §2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -43,12 +49,25 @@ export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENT
 export _RUNNER_ENGINE_SHA="engine-a"
 
 ISSUE='The holder is read only from comments by the authenticated actor.'
-REQ="RQCLA-1: open — the holder is read only from the actor's comments"
 SPEC_TEXT='the holder is only read from comments authored by the authenticated GitHub actor'
 THEN="the holder read is the actor's"
 P="$TEST_TEMP_DIR/prompt"
 # _against — the captured prompt's "What you judge against" part, or the whole
 # prompt for one written without the three parts.
+# _drawn <id> — in the captured prompt: how many lines draw the record (its id,
+# then its words or its state) | how many of them are under Records.
+_drawn() {
+    local p n pw; p="$(cat "$P" 2>/dev/null)"
+    n="$(grep -cE "^(- )?$1(: | \\([^)]*\\): )" <<< "$p" || true)"
+    pw="$(awk '/^## Records$/{on=1;next} /^## /{on=0} on' <<< "$p" | grep -cE "^- $1(: | \\([^)]*\\): )" || true)"
+    printf '%s|%s' "$n" "$pw"
+}
+# _words <text> — how many lines of the captured prompt hold <text> | how many
+# of them are under Records.
+_words() {
+    local p; p="$(cat "$P" 2>/dev/null)"
+    printf '%s|%s' "$(grep -cF -- "$1" <<< "$p" || true)" "$(awk '/^## Records$/{on=1;next} /^## /{on=0} on' <<< "$p" | grep -cF -- "$1" || true)"
+}
 _against() { local p; p="$(cat "$P" 2>/dev/null)"; [[ "$p" == *"## What you judge against"* ]] && { p="${p#*## What you judge against}"; p="${p%%## What you must not do*}"; }; printf '%s' "$p"; }
 _repo() {   # <dir> — a repository with a base on main and a branch
     mkdir -p "$1"
@@ -81,9 +100,13 @@ print_test_section "CS1: design's check"
     source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
     route_to_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n'; }
     export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR/cs1/repo"; _repo "$ZBUILD_REPO_ROOT"
+    # Its dispatch's blocks: the requirements in its inputs, its own records beside (ADR-067 §2).
+    zb_test_stage_index "$TEST_TEMP_DIR/cs1/ix.json" "intake_records=$RF"
+    export ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/cs1/ix.json" ZBUILD_ARTIFACT_DIR="$TEST_TEMP_DIR/cs1/art"
+    zb_test_dispatch_blocks design "$TEST_TEMP_DIR/cs1" hydrate intake
     _design_validate "$(_design_rec "$TEST_TEMP_DIR/cs1/art")" "$RF" "$ISSUE" "" "" T2 >/dev/null 2>&1
 )
-assert_contains "[CS1] the requirements it judges the design against" "$(_against)" "$REQ"
+assert_contains "[CS1] the requirements it judges the design against, in Records" "$(_against)" "- RQCLA-1 (answer this): the holder is read only from the actor's comments"
 
 print_test_section "CS2 / CS7: test-author's check"
 rm -f "$P"
@@ -98,10 +121,15 @@ rm -f "$P"
     zb_test_stage_index "$A/idx.json" "design_records=$D"
     export ZBUILD_REPO_ROOT="$R" ZBUILD_STAGE_INPUTS="$A/idx.json"
     _ta_records_set "$A" add >/dev/null 2>&1
+    ZBUILD_CURRENT_STAGE=test-author ZBUILD_ARTIFACT_DIR="$A" zb_test_dispatch_blocks test-author "${A%/*}" design
+    export ZBUILD_ARTIFACT_DIR="$A"
     route_to_model() { printf '%s' "$2" > "$P"; printf 'TATEST-1: holds — it holds\n'; }
     _ta_check "$D" "$R" T2 "$A" >/dev/null 2>&1
 )
-assert_contains "[CS2][CS7] the SPEC it judges the test against" "$(_against)" "DSCLA-1 [code]: $SPEC_TEXT"
+assert_eq "[CS9] test-author's check draws its test record once, in Records" "1|1" "$(_drawn TATEST-1)"
+assert_eq "[CS9] ...the plan's step it judges against, once, in Records" "1|1" "$(_words "filter by the actor before scanning")"
+assert_eq "[CS9] ...and the SPEC, once, in Records" "1|1" "$(_words "$SPEC_TEXT")"
+assert_contains "[CS2][CS7] the SPEC it judges the test against, with its tag" "$(_against)" "- DSCLA-1: $SPEC_TEXT; type: spec; tag: code"
 assert_contains "[CS2] ...with its parts" "$(_against)" "Then: $THEN"
 assert_contains "[CS7] ...and the design's steps" "$(_against)" "filter by the actor before scanning"
 
@@ -130,10 +158,11 @@ rm -f "$P"
     source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
     zb_test_model _t_model; _t_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — read from the comments\n'; }
     resolve_tier() { printf 'T2'; }
+    zb_test_dispatch_blocks issue-acceptance "$S" hydrate intake design build test
     issue_acceptance_run issue-acceptance "$S/pipeline-state.json" >/dev/null 2>&1
 )
 assert_contains "[CS3] the issue's words" "$(_against)" "$ISSUE"
-assert_contains "[CS3] ...and its requirements, as intake's records (#2679)" "$(_against)" "RQCLA-1: open — the holder is read only from the actor's comments"
+assert_contains "[CS3] ...and its requirements, as intake's records, in Records (#2679)" "$(_against)" "- RQCLA-1 (answer this): the holder is read only from the actor's comments"
 
 print_test_section "CS4 / CS8: a lens and its knock-down check"
 rm -f "$P" "$P.check"
@@ -156,7 +185,8 @@ rm -f "$P" "$P.check"
         zb_test_lens_lines "$(printf '{"score":5,"findings":[{"accepted_if":"only the actor is read","trigger":"another commenter","quote":"body=\\"$(list_any)\\"","file":"h.sh","severity":"high","message":"the fallback reads any commenter","introduced":true,"fix":"code"}]}')" "$2"
     }
     zb_test_index_dir "$ART"
-    artifact_dir="$ART" ZBUILD_CURRENT_STAGE=lens-red-team _TPL_STAGE_FAIL_ON_lens_red_team="high critical" \
+    ZBUILD_ARTIFACT_DIR="$ART" ZBUILD_CURRENT_STAGE=lens-red-team zb_test_dispatch_blocks lens-red-team "${ART%/artifacts}" build
+    ZBUILD_ARTIFACT_DIR="$ART" artifact_dir="$ART" ZBUILD_CURRENT_STAGE=lens-red-team _TPL_STAGE_FAIL_ON_lens_red_team="high critical" \
         _review_lens_run_inner red-team "$TEST_TEMP_DIR/cs4/scope.md" "$ART/diff.patch" "$ART/lens-red-team-output.json" "$ART" >/dev/null 2>&1
 )
 assert_contains "[CS4] the issue the change was for" "$(_against)" "$ISSUE"
@@ -177,9 +207,14 @@ rm -f "$P"
     _build_steps_load "$D"
     printf 'BUSTEP: done — read by the actor\nstep: DSSTEP-1\nquote: h.sh | body="$(by_actor)"\n' > "$AD/r.txt"; printf 'p\n' > "$AD/p.txt"
     _BUILD_REPLY_FILE="$AD/r.txt" _build_take "$R" "$AD" "$AD/p.txt" T2 >/dev/null 2>&1
+    zb_test_stage_index "$AD/idx.json" "design_records=$D"; export ZBUILD_STAGE_INPUTS="$AD/idx.json"
+    export ZBUILD_ARTIFACT_DIR="$AD"; zb_test_dispatch_blocks build "${AD%/*}" design
     route_to_model() { printf '%s' "$2" > "$P"; printf 'BUSTEP-1: holds — it holds\n'; }
     _build_steps_check "$R" "$AD" T2 >/dev/null 2>&1
 )
+assert_eq "[CS10] build's step check draws its change record once, in Records" "1|1" "$(_drawn BUSTEP-1)"
+assert_eq "[CS10] ...the plan's step it judges against, once, in Records" "1|1" "$(_words "filter by the actor before scanning")"
+assert_eq "[CS10] ...and the SPEC the step serves, once, in Records" "1|1" "$(_words "$SPEC_TEXT")"
 assert_contains "[CS5] the SPEC the step serves" "$(_against)" "DSCLA-1: $SPEC_TEXT"
 assert_contains "[CS5] ...with its parts" "$(_against)" "Then: $THEN"
 assert_contains "[CS5] ...which the answer must not break" "$(tr -s "[:space:]" " " < "$P")" "breaks one of those SPECs does not hold"
@@ -194,9 +229,11 @@ rm -f "$P"
         if [[ "$2" == *"check the list of requirements"* ]]; then printf '%s' "$2" > "$P"; printf 'LOOP_COMPLETE\n'
         else printf "RQCLA: open — the holder is read only from the actor's comments\nsource: HYTEXT-1:2\n"; fi
     }
+    zb_test_intake_blocks "$TEST_TEMP_DIR/cs6" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')"   # its inputs and blocks
+    export ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/cs6/run/ix.json"
     _intake_write_requirements "$TEST_TEMP_DIR/cs6" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')" "$(zb_test_issue_texts "$TEST_TEMP_DIR/cs6" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')")"
 ) >/dev/null 2>&1
-assert_contains "[CS6] the issue it checks the list against, in its parts, each labelled by its record (#2678)" "$(_against)" "[HYTEXT-1:2] $ISSUE"
+assert_contains "[CS6] the issue it checks the list against, its text record in Records, each part numbered (#2678)" "$(_against)" "- HYTEXT-1: the issue body: Holder; form: body; parts: [1] Holder [2] $ISSUE"
 
 cleanup_test_env
 print_test_results

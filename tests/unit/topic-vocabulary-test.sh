@@ -38,7 +38,7 @@
 #                (broken, terminal) (review on #2569)
 #   V7 [change]: an output under an old topic's file name, restored from an
 #                earlier run (hydrate), reaches no stage, and every stage's
-#                Previous work is still written
+#                Records is still written
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -196,13 +196,13 @@ done
 _update_stage_status "$STATE/pipeline-state.json" issue-acceptance complete
 _update_stage_status "$STATE/pipeline-state.json" test complete
 _update_stage_status "$STATE/pipeline-state.json" test-author complete
-_prev() {   # <stage> — its Previous work, from the index the engine writes for it
+_prev() {   # <stage> — its Records, from the index the engine writes for it
     local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
     _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" ""
 }
 for _s in design test-author build issue-acceptance; do
     _out="$(_prev "$_s")"; _rc=$?
-    assert_eq "[V7] $_s's Previous work is written" "0" "$_rc"
+    assert_eq "[V7] $_s's Records is written" "0" "$_rc"
     assert_not_contains "[V7] ...and holds no finding from an old topic's file" "$_out" "OLD-NAME"
 done
 

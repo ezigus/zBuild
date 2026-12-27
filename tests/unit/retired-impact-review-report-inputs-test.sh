@@ -15,7 +15,7 @@
 #                 latest output (ADR-067 §1): no manifest declares `inputs:`, no
 #                 template wires `feedback:`, and a manifest that still declares
 #                 inputs is refused at startup (ADR-067 §1, amended 2026-10-12)
-#   RT5 [change]: Previous work does not list other stages' notes files; a
+#   RT5 [change]: Records does not list other stages' notes files; a
 #                 stage's own notes still come back to it (ADR-067 §2)
 set -uo pipefail
 
@@ -61,7 +61,7 @@ assert_eq "[RT3] no lens picks its own evidence by name" "" \
     "$(_code_refs '_review_lens_evidence_path|call-graph.json|coverage-map.json|reachability-ablation.json')"
 assert_eq "[RT3] no lens text table" "absent" "$(declare -F _rl_lens_charter >/dev/null 2>&1 && echo present || echo absent)"
 # red-team, not security: the shared severity scale says "a security hole" (#2433).
-_p_cor="$(_rl_build_lens_prompt correctness "EVIDENCE" "CONTEXT" 2>/dev/null)"
+_p_cor="$(_rl_build_lens_prompt correctness "EVIDENCE" 2>/dev/null)"
 assert_eq "[RT3] the lens prompt was built" "1" "$([[ -n "$_p_cor" ]] && echo 1 || echo 0)"
 # The persona the correctness lens runs as (#2548): its perspective is who does
 # the job, so it is not in the lens's own text.

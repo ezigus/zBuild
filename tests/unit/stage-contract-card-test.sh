@@ -10,7 +10,7 @@
 #   C1 [change]: a take is { topic, for }; validate_manifest refuses a take with
 #                no for:, an unknown topic, and the old one-line form
 #   C2 [change]: an output that names a topic has a description:
-#   C3 [change]: Previous work reads the topics from the new form
+#   C3 [change]: Records reads the topics from the new form
 #   C4 [change]: every taken output reaches the stage, once; an untaken one
 #                never does (audit D-2: findings are records, not in outputs)
 #   C5 [change]: every shipped stage's take has a for:, every output with a
@@ -101,7 +101,7 @@ _card "$TEST_TEMP_DIR/c2-notopic" "" ""
 out="$(validate_manifest "$TEST_TEMP_DIR/c2-notopic/manifest.yaml" 2>&1)"; rc=$?
 assert_eq "[C2] an output with no topic needs no description" "0" "$rc"
 
-print_test_section "C3: Previous work reads the new form"
+print_test_section "C3: Records reads the new form"
 takes=""
 _sp_takes_v takes "$TEST_TEMP_DIR/c1-ok/manifest.yaml"
 assert_eq "[C3] the topics of the new form" " ask tests " "$takes"

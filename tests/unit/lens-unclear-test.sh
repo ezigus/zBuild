@@ -77,7 +77,8 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0
     r="$(sed -n "${n}p" "$_RQ/replies")"
     [[ "$r" == RC=* ]] && return "${r#RC=}"
     # A reply as the model writes it, its line breaks as \n (#2640).
-    [[ "$r" == RAW:* ]] && { printf '%b' "${r#RAW:}"; return 0; }
+    # ...and its status on each record it sees, nothing found against them.
+    [[ "$r" == RAW:* ]] && { printf '%b\n\n' "${r#RAW:}"; zb_test_seen_holds "$2" "$PX"; return 0; }
     zb_test_lens_lines "$r" "$2"
 }
 _calls() { cat "$_RQ/n"; }
@@ -93,7 +94,8 @@ zb_test_issue_output "$artifact_dir" "Add a flag. Refuse a missing config file. 
 zb_test_change_record "$artifact_dir" core/x.sh > /dev/null
 zb_test_requirements "$artifact_dir" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."},{"id":"RQCNFG-1","text":"Refuse a missing config file. On a missing config file, exit with an error."}]}' > /dev/null
 out="$artifact_dir/lens-lu-output.json"
-_lens() { zb_test_index_dir "$artifact_dir"; _review_lens_run_inner lu "$scope" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1; }
+# As its dispatch runs it: the stage set, its blocks written (ADR-054, ADR-067 §2).
+_lens() { local -x ZBUILD_CURRENT_STAGE="${ZBUILD_CURRENT_STAGE:-lens-lu}"; zb_test_index_dir "$artifact_dir"; ZBUILD_ARTIFACT_DIR="$artifact_dir" zb_test_dispatch_blocks lens-lu "${artifact_dir%/artifacts}" hydrate intake build; ZBUILD_ARTIFACT_DIR="$artifact_dir" _review_lens_run_inner lu "$scope" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1; }
 _res() { jq -r "$1" "$out" 2>/dev/null || echo MISSING; }
 
 PX=""; _rl_prefix_v PX lu
@@ -144,7 +146,7 @@ unset ZBUILD_CURRENT_STAGE _TPL_STAGE_FAIL_ON_lens_lu
 print_test_section "LU5: the carried question, in the next call"
 _fresh; _reset "$(_q)"; _lens
 _reset 'RAW:LOOP_COMPLETE'; _lens
-assert_contains "[LU5] the next call is shown the carried question" "$(_flat "$_RQ/prompt-1.txt")" "${PX}CNFG-1: open — exit with an error"
+assert_contains "[LU5] the next call is shown the carried question, in Records" "$(_flat "$_RQ/prompt-1.txt")" "- ${PX}CNFG-1: exit with an error"
 assert_eq "[LU5] said nothing about: it stays open" "$QL" "$(_unc)"
 _reset "$(_close)"; _lens
 assert_eq "[LU5] closed: the question is dropped" "" "$(_unc)"

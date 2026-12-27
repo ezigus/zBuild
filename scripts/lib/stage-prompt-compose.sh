@@ -9,70 +9,68 @@
 [[ -n "${_ZBUILD_STAGE_PROMPT_COMPOSE_LOADED:-}" ]] && return 0
 _ZBUILD_STAGE_PROMPT_COMPOSE_LOADED=1
 
-# _sp_shown <id> <words> <stage-text> — rc 0 when the stage text shows the
-# record whole in its own entry: from its id ("ID: ", "ID ", "ID] ",
-# "ID [status] ") to the next blank line, its text first (after any state and
-# " — ", its lines joined as Previous work joins them) and each piece after its
-# first " — " (its quote, its failure) in that entry too. A regex, its
-# quoted parts literal.
-_sp_shown() {
-    local _nl=$'\n' _blk _alt="" _q
-    local _re="(([^${_nl}]|${_nl}[^${_nl}])*)"
-    # One separator each, so no regex library chooses between two; a status
-    # in brackets or a state and " — " are taken off the entry after.
-    [[ "$3" =~ "$1"(": "|" "|"] ")$_re ]] || return 1
-    _blk="${BASH_REMATCH[2]//"${_nl}| "/ }"
-    [[ "$_blk" =~ ^("["[a-z]+"] "|[a-z\ ]+" — ") ]] && _alt="${_blk#"${BASH_REMATCH[0]}"}"
-    _q="${2%%" — "*}"
-    [[ "$_blk" == "$_q"* || ( -n "$_alt" && "$_alt" == "$_q"* ) ]] || return 1
-    _q="${2#"$_q"}"
-    while [[ -n "$_q" ]]; do
-        _q="${_q#" — "}"
-        [[ "$_blk" == *"${_q%%" — "*}"* ]] || return 1
-        [[ "$_q" == *" — "* ]] && _q=" — ${_q#*" — "}" || _q=""
-    done
-    return 0
+# _sp_own_size_v <var> <stage> <state_dir> — how many changes the stage's own
+# records (<stage>-output.json, ADR-077, where Records reads them) have
+# had: each change adds a stamp to a record's history, each answer the state it
+# saw, and a result written with nothing changed adds neither. Counted by the
+# shell, byte by byte (a multibyte locale makes the count grow with the square
+# of the file); "" when there is no output.
+_sp_own_size_v() {
+    local -n _sos="$1"; local _f="${ZBUILD_ARTIFACT_DIR:-$3/artifacts}/$2-output.json" _t="" _u _v LC_ALL=C
+    _sos=""
+    [[ -f "$_f" ]] || return 0
+    IFS= read -r -d '' _t < "$_f" || true
+    _u="${_t//\"stamp\"/}"; _v="${_u//\"seen\"/}"
+    _sos=$(( (${#_t} - ${#_u}) / 7 + (${#_u} - ${#_v}) / 6 ))
 }
 
-# _sp_words_once_v <pw-var> <stage-text> — a record Previous work shows in
-# full (`- <ID>: <words>…`) that the stage's own text already shows
-# (_sp_shown) keeps its id and what follows its words (type, about, answers);
-# its words are said to be shown above (ADR-067 §2). In this shell.
-_sp_words_once_v() {
-    local -n _swo="$1"; local _st="$2" _l _id _head _rest _tail _a _w _out="" _any=0
-    [[ -n "$_st" ]] || return 0
-    while IFS= read -r _l; do
-        if [[ "$_l" =~ ^(-\ ([A-Z][A-Z0-9]*-[0-9]+(\.[0-9]+)*):\ ) ]]; then
-            _head="${BASH_REMATCH[1]}"; _id="${BASH_REMATCH[2]}"; _rest="${_l#"$_head"}"; _tail=""; _w=""
-            # What follows its words: the first "; " that opens a field or an answer.
-            while [[ "$_rest" == *"; "* ]]; do
-                _a="${_rest#*"; "}"
-                _w+="${_rest%%"; "*}"
-                if [[ "$_a" =~ ^(type:\ |about\ |answered\ |[a-z0-9_-]+\ must\ change) ]]; then
-                    _tail="; $_a"; break
-                fi
-                _w+="; "; _rest="$_a"
-            done
-            [[ -n "$_tail" ]] || _w+="$_rest"
-            if [[ -n "${_w// /}" ]] && _sp_shown "$_id" "$_w" "$_st"; then _l="${_head}its words are shown above$_tail"; _any=1; fi
-        fi
-        _out+="$_l"$'\n'
-    done <<< "$_swo"
-    (( _any )) && _swo="${_out%$'\n'}"
-    return 0
+# _sp_drawn_from_write <dir> <stage> <state_dir> <manifest> <plugins_root> <index> <repo_root> [count]
+# — what Records was drawn from, how many changes the stage's own records had
+# then (counted, unless given), and what it marked: "=<ids>" a call's own
+# choice, "-" a main call's.
+_sp_drawn_from_write() {
+    local _d="$1" _n=""; shift
+    if (( $# > 6 )); then _n="$7"; set -- "${@:1:6}"; else _sp_own_size_v _n "$1" "$2"; fi
+    printf '%s\0' "$@" "$_n" "${ZBUILD_CALL_ANSWERS+=}${ZBUILD_CALL_ANSWERS:--}" > "$_d/drawn-from" 2>/dev/null
 }
 
-# ─── stage_prompt_compose [--fresh] <out> <own> <judge> <limits> ─────────────
+# _sp_redraw_v <dir> — Records and the rules drawn again, from what the
+# dispatch drew them from, when the stage's own records have changed since, or
+# the call answers other records than the last draw marked (ZBUILD_CALL_ANSWERS,
+# the stage's choice; unset, a main call's): a later call sees what an earlier
+# one wrote, marked for it (ADR-067 §2). Another stage's output written
+# meanwhile (a map's members) is no reason. No process when nothing changed.
+_sp_redraw_v() {
+    local dir="$1" f _n=""; local -a _a=()
+    [[ -s "$dir/drawn-from" ]] || return 0
+    while IFS= read -r -d '' f; do _a+=("$f"); done < "$dir/drawn-from"
+    (( ${#_a[@]} == 8 )) || return 0
+    _sp_own_size_v _n "${_a[0]}" "${_a[1]}"
+    [[ "$_n" != "${_a[6]}" || "${ZBUILD_CALL_ANSWERS+=}${ZBUILD_CALL_ANSWERS:--}" != "${_a[7]}" ]] || return 0
+    _stage_blocks_write_pw_rules "$dir" "${_a[@]:0:6}" keep-rules || return 1
+    _sp_drawn_from_write "$dir" "${_a[@]:0:6}" "$_n"
+}
+
+# ─── stage_prompt_compose [--fresh] [--answers <ids>] <out> <own> <judge> <limits>
 # The stage's three parts (files) and the engine's three blocks
 # ($ZBUILD_STAGE_BLOCKS), in the contract order. rc 1, and <out> untouched,
 # when a block or a part is missing or empty.
 stage_prompt_compose() {
-    # #2458: --fresh — a judging call: Previous work without the stage's notes,
+    # #2458: --fresh — a judging call: Records without the stage's notes,
     # and the rules without a notes file or the confirm rule.
-    local _v=""; [[ "${1:-}" == --fresh ]] && { _v="-fresh"; shift; }
+    # --answers <ids>: the records this call answers, the stage's choice, which
+    # Records marks; none given, a main call's (ADR-067 §2).
+    local _v=""
+    while [[ "${1:-}" == --fresh || "${1:-}" == --answers ]]; do
+        if [[ "$1" == --fresh ]]; then _v="-fresh"; shift
+        else (( $# > 5 )) || { printf 'stage_prompt_compose: --answers needs the ids the call answers\n' >&2; return 1; }
+            local -x ZBUILD_CALL_ANSWERS="${2:-}"; shift 2; fi
+    done
     local out="$1" own="$2" judge="$3" limits="$4" dir="${ZBUILD_STAGE_BLOCKS:-}" f
+    [[ -n "$dir" ]] || { printf 'stage_prompt_compose: ZBUILD_STAGE_BLOCKS is not set — no engine blocks to compose a prompt from\n' >&2; return 1; }
+    _sp_redraw_v "$dir" || { printf 'stage_prompt_compose: Records could not be written again in %s\n' "$dir" >&2; return 1; }
     for f in "$dir/from-repo.md" "$dir/previous-work$_v.md" "$dir/rules$_v.md"; do
-        if [[ -z "$dir" || ! -s "$f" ]]; then
+        if [[ ! -s "$f" ]]; then
             printf 'stage_prompt_compose: the engine block %s is missing — not composing a prompt without it\n' "$f" >&2
             return 1
         fi
@@ -94,7 +92,6 @@ stage_prompt_compose() {
     fi
     IFS= read -r -d '' _sp_r < "$dir/from-repo.md" || true
     IFS= read -r -d '' _sp_p < "$dir/previous-work$_v.md" || true
-    _sp_words_once_v _sp_p "$_sp_o"$'\n'"$_sp_j"
     IFS= read -r -d '' _sp_u < "$dir/rules$_v.md" || true
     # Audit E: the engine's rules say the stage's limits; a call the stage file
     # gives its own (limits:) is told those.
@@ -116,10 +113,15 @@ stage_prompt_compose() {
     return 1
 }
 
-# stage_prompt_compose_text [--fresh] <own> <judge> <limits> — the same, from strings, on
+# stage_prompt_compose_text [--fresh] [--answers <ids>] <own> <judge> <limits> — the same, from strings, on
 # stdout. For a stage that builds its prompt in variables.
 stage_prompt_compose_text() {
-    local -a _fr=(); [[ "${1:-}" == --fresh ]] && { _fr=(--fresh); shift; }
+    local -a _fr=()
+    while [[ "${1:-}" == --fresh || "${1:-}" == --answers ]]; do
+        if [[ "$1" == --fresh ]]; then _fr=(--fresh); shift
+        else (( $# > 4 )) || { printf 'stage_prompt_compose: --answers needs the ids the call answers\n' >&2; return 1; }
+            local -x ZBUILD_CALL_ANSWERS="${2:-}"; shift 2; fi
+    done
     local t; t="$(mktemp -d "${TMPDIR:-/tmp}/zb-sp.XXXXXX")" || return 1
     printf '%s\n' "$1" > "$t/own"; printf '%s\n' "$2" > "$t/judge"; printf '%s\n' "$3" > "$t/limits"
     local rc=0
@@ -130,14 +132,19 @@ stage_prompt_compose_text() {
     return "$rc"
 }
 
-# stage_prompt_compose_parts [--fresh] <text> — the same, from the stage's text written
+# stage_prompt_compose_parts [--fresh] [--answers <ids>] <text> — the same, from the stage's text written
 # under its three headings ("## What you own", "## What you judge against",
 # "## What you must not do"), on stdout. Text before the first heading is part
 # of What you own. The judged material may itself hold such a heading, so a
 # part runs from the FIRST "own", to the first "judge" after it, to the LAST
 # "must not do". rc 1 when a part is missing.
 stage_prompt_compose_parts() {
-    local -a _fr=(); [[ "${1:-}" == --fresh ]] && { _fr=(--fresh); shift; }
+    local -a _fr=()
+    while [[ "${1:-}" == --fresh || "${1:-}" == --answers ]]; do
+        if [[ "$1" == --fresh ]]; then _fr=(--fresh); shift
+        else (( $# > 2 )) || { printf 'stage_prompt_compose: --answers needs the ids the call answers\n' >&2; return 1; }
+            local -x ZBUILD_CALL_ANSWERS="${2:-}"; shift 2; fi
+    done
     local text="$1" t
     t="$(mktemp -d "${TMPDIR:-/tmp}/zb-sp.XXXXXX")" || return 1
     printf '%s\n' "$text" | awk -v o="$_ZB_SP_OWN" -v j="$_ZB_SP_JUDGE" -v l="$_ZB_SP_LIMITS" -v d="$t" '

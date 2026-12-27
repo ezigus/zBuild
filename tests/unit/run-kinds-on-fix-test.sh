@@ -62,7 +62,7 @@ _described() {
 _a=""; zb_record_answer_form_v _a "change finding"
 assert_eq "[#2853/RK1] the shared answer form offers the run's kinds" "$WANT " "$(_fix_sets "$_a")"
 assert_eq "[#2853/RK1] ...each with its description" "" "$(_described "$_a")"
-_p="$(_rl_build_lens_prompt correctness "diff" "" RL "a shown record")"
+_p="$(_rl_build_lens_prompt correctness "diff" RL "a shown record")"
 assert_eq "[#2853/RK1] the lens prompt offers the run's kinds, on every fix: line (#2860: it makes no kind, so it answers none of another's)" "$WANT " "$(_fix_sets "$_p" | paste -sd'|' -)"
 assert_eq "[#2853/RK1] ...each with its description, and no kind of its own (issue-text is not this run's)" "|no" \
     "$(_described "$_p")|$([[ "$_p" == *issue-text* ]] && echo yes || echo no)"
@@ -133,10 +133,10 @@ fix: test issue-text")"
 _CANT="if you cannot tell which, each it could be, as words, and say so"
 _a=""; zb_record_answer_form_v _a "change finding"
 assert_contains "[#2858/NK2] the shared answer form: when it cannot tell which kind, each it could be" "$_a" "$_CANT"
-assert_contains "[#2858/NK2] ...the lens prompt" "$(_rl_build_lens_prompt correctness "diff" "" RL "a shown record")" "$_CANT"
+assert_contains "[#2858/NK2] ...the lens prompt" "$(_rl_build_lens_prompt correctness "diff" RL "a shown record")" "$_CANT"
 assert_contains "[#2858/NK2] ...issue-acceptance's prompt" \
     "$(source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null; _ia_prompt "the issue" "<none>" "" "<no diff>" pass "" 2>/dev/null)" "$_CANT"
-_all="$_a$(_rl_build_lens_prompt correctness "diff" "" RL "a shown record")$(source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null; _ia_prompt "the issue" "<none>" "" "<no diff>" pass "" 2>/dev/null)"
+_all="$_a$(_rl_build_lens_prompt correctness "diff" RL "a shown record")$(source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null; _ia_prompt "the issue" "<none>" "" "<no diff>" pass "" 2>/dev/null)"
 assert_eq "[#2858/NK2] ...and no prompt says fix names one kind" "no" "$([[ "$_all" == *"the one kind"* ]] && echo yes || echo no)"
 
 print_test_results

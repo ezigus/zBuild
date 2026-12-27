@@ -14,7 +14,7 @@
 #             stop working on it
 # W2 [change] build declares its records file, which holds its answers (#2677:
 #             build-tests-output.json is gone)
-# W3 [change] test-author's Previous work shows build's "test is wrong" answer
+# W3 [change] test-author's Records shows build's "test is wrong" answer
 #             beside its finding, and nothing of build's code: not its diff,
 #             not its summary
 # W4 [change] build gives that answer as soon as it is sure, not after more
@@ -33,7 +33,7 @@
 #             says; it still may not edit a test. #1805 run 42556446368: told
 #             also "A failing assertion means YOUR CODE is wrong", build saw the
 #             test's fake plugin had no role and changed the engine instead.
-# W8 [change] (#2506) a failed stage under Previous work shows what failed when
+# W8 [change] (#2506) a failed stage under Records shows what failed when
 #             that stage ran: build runs that one test file once, before working
 #             on it, to see whether it still fails. "Red RIGHT NOW" was false at
 #             the start of every rerun and after a test was changed.
@@ -103,7 +103,7 @@ assert_contains "[W7] ...and it still may not edit a test" "$_w7" "You MUST NOT 
 
 # ── W8 ───────────────────────────────────────────────────────────────────────
 assert_contains "[W8] a failed result shows what failed when it was written" "$_instr1" \
-    "A failed result under Previous work shows what failed when it was written"
+    "A failed result under Records shows what failed when it was written"
 assert_contains "[W8] ...so build runs that one test file once, first, to see whether it still fails" "$_instr1" \
     "run that one test file once, before you work on it, to see whether it still fails"
 assert_not_contains "[W8] build is no longer told a failed stage is red right now" "$_instr1" "red RIGHT NOW"

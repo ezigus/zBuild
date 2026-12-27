@@ -135,7 +135,7 @@ _lr_plugin build BU change '    printf "build|\n" >> "$LOG"
     [[ -s "$A/build-output.json" ]] || zb_rec_answer "$A/build-output.json" build \
         "$(zb_rec_message engine build AKFLAG-1 AKFLAG-1 "$A/ask-output.json")" AKFLAG-1 holds "built to it" "{}" "$A/ask-output.json" > /dev/null
     local _c; zb_rec_new_v _c "$A/build-output.json" build change BUWORK "the change to core/flag.sh" "{\"files\": [\"core/flag.sh\"]}" > /dev/null
-    stage_result_write "$A/build-output.json" "${BUILD_VERDICT:-pass}" "the stub build"' "sees: [test]"
+    stage_result_write "$A/build-output.json" "${BUILD_VERDICT:-pass}" "the stub build"' "answers: [test]"
 # shellcheck disable=SC2016
 _lr_plugin test TE finding '    local _id _o n; n=$(( $(grep -c "^test|" "$LOG" || true) + 1 ))
     printf "test|%s\n" "$n" >> "$LOG"
@@ -151,7 +151,7 @@ _lr_plugin test TE finding '    local _id _o n; n=$(( $(grep -c "^test|" "$LOG" 
         zb_rec_move "$A/test-output.json" test "$_o" closed
     fi
     stage_result_write "$A/test-output.json" "${TEST_VERDICT:-pass}" "the stub test"
-    [[ -z "${TEST_DAMAGES:-}" ]] || printf "{not json" > "$A/test-output.json"' "sees: [change]"
+    [[ -z "${TEST_DAMAGES:-}" ]] || printf "{not json" > "$A/test-output.json"' "answers: [change]"
 
 _ZB_ID="$(zb_test_issue)"
 REPO="$(setup_git_temp_repo loop-records-repo)"

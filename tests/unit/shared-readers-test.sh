@@ -20,7 +20,7 @@
 #  #2679: a record line with marks around its words is refused, ADR-067 §5.)
 # R4 [change] (#2678) test-author's already-done report, a record of its own, is
 #             never dropped either: a line it cannot read is named for the model
-# R5 the lens is shown each not-needed step answer build's summary carries
+# R5 the lens is shown, in Records, each step build answered not needed
 # R6 COMMIT_SUMMARY is read by one reader, its formatting aside
 #
 set -uo pipefail
@@ -64,26 +64,18 @@ for _m in '- **TADONE**: open — DSX-1 is already met by the code' 'TADONE alre
 done
 
 # ── R5 ───────────────────────────────────────────────────────────────────────
-print_test_section "R5: the lens reads every not-needed step label build writes"
+print_test_section "R5: the lens is shown every step build answered not needed"
 LA="$TEST_TEMP_DIR/r5/artifacts"; mkdir -p "$LA"
-# Build's summary, by build's own summary writer: each step's answer, one a line.
-(
-    # shellcheck source=../../plugins/agent/build/lib/summary.sh
-    source "$REPO_ROOT/plugins/agent/build/lib/summary.sh" >/dev/null 2>&1
-    _build_steps_check() { _BUILD_STEP_LINES=("DSRDR-1: not needed: the reader already joins it" "DSRTR-1: not needed: the router already does it"); }
-    _build_trace_check() { :; }
-    # shellcheck disable=SC2034  # read by the summary writer, by dynamic scope
-    { artifact_dir="$LA" output_summary_json="$LA/build-output.json" terminated_reason=done_sentinel files_changed_count=1 files_changed_json='["a.sh"]' iterations=1; scope_violations=(); }
-    _build_write_build_summary >/dev/null 2>&1
-)
-# shellcheck source=../../core/plugin-registry/registry.sh
-source "$REPO_ROOT/core/plugin-registry/registry.sh" 2>/dev/null
-# shellcheck source=../../plugins/agent/review-lens/plugin.sh
-source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" 2>/dev/null
-_ctx="$(ZBUILD_ARTIFACT_DIR="$LA" ZBUILD_STAGE_INPUTS="" artifact_dir="$LA" _rl_context 2>/dev/null)"
-assert_contains "[#2649/R5] (setup) build's summary carries each step's answer" "$(jq -r '.data.steps | join("|")' "$LA/build-output.json" 2>/dev/null)" "DSRDR-1: not needed: the reader already joins it"
-assert_contains "[#2649/R5] the lens is shown each not-needed reason" "$_ctx" "DSRDR-1: not needed: the reader already joins it"
-assert_contains "[#2649/R5] ...every one" "$_ctx" "DSRTR-1: not needed: the router already does it"
+# Build's two steps answered not needed, by the records writer build uses.
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+for _st in "DSRDR-1|the reader already joins it" "DSRTR-1|the router already does it"; do
+    _c=""; zb_rec_new_v _c "$LA/build-output.json" build change BUSTEP "work for ${_st%%|*}" "$(jq -cn --arg s "${_st%%|*}" '{type: "step-work", step: $s}')" >/dev/null
+    zb_rec_move "$LA/build-output.json" build "$_c" "done" "$(jq -cn --arg t "not needed: ${_st#*|}" '{text: $t}')" >/dev/null
+done
+_ctx="$(zb_test_records_of lens-correctness "$LA/build-output.json" 2>/dev/null)"
+assert_contains "[#2649/R5] the lens is shown each not-needed reason, in Records" "$_ctx" "not needed: the reader already joins it"
+assert_contains "[#2649/R5] ...every one" "$_ctx" "not needed: the router already does it"
 
 # ── R6 ───────────────────────────────────────────────────────────────────────
 print_test_section "R6: COMMIT_SUMMARY read by one reader, its formatting aside"

@@ -101,26 +101,28 @@ EOF2
     printf '\n%s\nThe decisions must name each outside assumption the plan makes and how it is handled; one not named, or named without how it is handled, is a finding: check: unhandled.\n' "${ZB_OUTSIDE_ASSUMPTIONS_RULE:-}"
 }
 
-# _dval_prompt_judge <issue> <requirements view> <design view> <limits> <terms> <base>
+# _dval_prompt_judge <requirement ids> <part ids> <limit ids> <base> [issue] —
+# the ids and the issue only say whether there are any: Records draws the
+# records, the issue's text with them (ADR-067 §2); this text names none.
 _dval_prompt_judge() {
-    [[ -n "${1:-}" ]] && printf 'ISSUE — the issue itself, in the requester'"'"'s own words:\n%s\n' "$1"
-    [[ -n "${2:-}" ]] && cat <<EOF2
+    if [[ -n "${5:-}" ]]; then
+        printf 'THE ISSUE — its text records under Records, in the requester'"'"'s own words.\n'
+        printf '\nTERMS — a word the issue'"'"'s Terms section defines means that, and only that. Any part of the plan that uses a term differently contradicts it.\n'
+    fi
+    [[ -n "${1:-}" ]] && cat <<EOF2
 
-REQUIREMENTS — the issue's requirements, as records. Judge each by its
-words; read the issue for what it means. An issue holds more than requirements
+REQUIREMENTS — the issue's requirements, the requirement records under
+Records. Judge each by its words; read the issue for what it means. An issue holds more than requirements
 — context, rationale, links, history: their absence from the SPECs is no gap.
 A requirement about how the change is verified (the tests fail first, the
 suite is green) is not judged here, and is not uncovered. A done SPEC covers
 its requirement: its claim is judged against the code, not here.
-
-$2
 EOF2
-    printf '\nTHE PLAN — its records, each with its fields:\n%s\n' "${3:-(none)}"
-    printf '\nTO JUDGE — the parts, questions and requirements you answer; the others are unchanged since you judged them:\n%s\n' "$(printf '%s %s' "${_DVAL_PARTS:-}" "${_DVAL_REQS:-}" | xargs)"
+    printf '\nTHE PLAN — its records under Records, each with its fields.\n'
+    printf '\nTO JUDGE — the parts, questions and requirements marked answer this under Records; the others are unchanged since you judged them.\n'
     [[ -n "${_DVAL_GONE:-}" ]] && printf '%s\n' "$ZB_CHECK_GONE_RULE"
-    [[ -n "${5:-}" ]] && printf '\nTERMS — what the issue says each of these words means, and only this. Any part of the plan that uses a term differently contradicts it.\n%s\n' "$5"
-    [[ -n "${4:-}" ]] && printf '\nLIMITS — what the change must not do. They are not requirements: give them no answer. Any part of the plan that does what a limit forbids contradicts it.\n%s\n' "$4"
-    [[ -n "${6:-}" ]] && printf '\nThe code from before this change is a copy at %s — check each SPEC'"'"'s\ntag there. The repository as it is now is the current directory.\n' "$6"
+    [[ -n "${3:-}" ]] && printf '\nLIMITS — what the change must not do. They are not requirements: give them no answer. Any part of the plan that does what a limit forbids contradicts it. They are the requirement records marked limit, under Records.\n'
+    [[ -n "${4:-}" ]] && printf '\nThe code from before this change is a copy at %s — check each SPEC'"'"'s\ntag there. The repository as it is now is the current directory.\n' "$4"
     return 0
 }
 
@@ -266,10 +268,11 @@ _dval_close() {
 }
 
 # _design_validate <records> <requirements> <issue> <limits> <terms> <tier> —
+# (<terms>: kept for callers; the issue's terms are its text, in Records) —
 # the validator's call and its take. Sets _DESIGN_VAL_OUTCOME to the failed
 # call's disposition (or broken, unusable) when it could not judge; else empty.
 _design_validate() {
-    local rec="$1" rf="$2" issue="$3" lims="$4" terms="$5" tier="$6" msg="" reqv="" desv="" ids="" rids="" pids="" rc=0
+    local rec="$1" rf="$2" issue="$3" lims="$4" tier="$6" msg="" reqv="" desv="" ids="" rids="" pids="" rc=0
     local -a files=("$rec")
     _DESIGN_VAL_OUTCOME="" _DESIGN_VAL_NOTES="" _DVAL_RAISED="[]" _DVAL_LEFT=""
     # ADR-067 §7 (#2678: as build's and test-author's validators): a part or
@@ -313,13 +316,14 @@ _design_validate() {
     msg="$(zb_rec_message engine design "$ids${rids:+ $rids}" "" "${files[@]}" 2>/dev/null)" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
     # The requirements are always shown: a part is judged against them.
     local _allr=""; [[ -n "$rf" && -s "$rf" ]] && _allr="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_listed) | .id] | join(" ")' "$rf" 2>/dev/null)"
-    if [[ -n "$_allr" ]]; then reqv="$(zb_rec_render_prompt "$(zb_rec_message engine design "$_allr" "" "$rf" 2>/dev/null)" "$rf" 2>/dev/null)"; fi
-    desv="$(zb_rec_render_prompt "$(zb_rec_message engine design "$ids" "$gone" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
+    # Records draws them (ADR-067 §2): this text only says whether there are any.
+    reqv="$_allr"; desv="$ids"
     local _DESIGN_RECF="$rec"
     _DVAL_REQS="$rids" _DVAL_PARTS="$pids" _DVAL_GONE="$gone" _DVAL_QS="$qs" _DVAL_SHOWN="$shown" _DVAL_ISSUE="$issue" _DVAL_RF="$rf" _DVAL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _DVAL_BASE="${_DESIGN_BASE_DIR:-}" _DVAL_TIER="$tier"
     local framed
-    framed="$(stage_prompt_compose_text --fresh "$(_dval_prompt_own)" \
-        "$(_dval_prompt_judge "$issue" "$reqv" "$desv" "$lims" "$terms" "${_DESIGN_BASE_DIR:-}")" \
+    # What it answers: the parts, questions and requirements it judges now.
+    framed="$(stage_prompt_compose_text --fresh --answers "$pids $rids" "$(_dval_prompt_own)" \
+        "$(_dval_prompt_judge "$reqv" "$desv" "$lims" "${_DESIGN_BASE_DIR:-}" "$issue")" \
         "- Do not suggest SPEC text, and do not rewrite the plan."$'\n'"- Answer only, in the form above.")" \
         || { _DESIGN_VAL_OUTCOME=misconfigured; return 1; }
     local -x ZBUILD_ROUTE_CALL=coverage

@@ -72,7 +72,8 @@ _run() {
     _F_ART="$d/state/artifacts"
     printf 'scope: all\n' > "$d/state/scope-manifest.md"
     zb_test_stage_index "$d/state/stage-inputs.json" "intake_records=$(zb_test_requirements "$d/req/artifacts" '{"requirements":[{"id":"RQWANT-1","text":"the docs say so"}]}')"
-    ZBUILD_STAGE_INPUTS="$d/state/stage-inputs.json" _design_stage_run_inner "$d/state/scope-manifest.md" "$_F_ART" >/dev/null 2>&1
+    ZBUILD_STAGE_INPUTS="$d/state/stage-inputs.json" zb_test_dispatch_blocks design "$d/state" hydrate intake
+    ZBUILD_STAGE_INPUTS="$d/state/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_F_ART" _design_stage_run_inner "$d/state/scope-manifest.md" "$_F_ART" >/dev/null 2>&1
     RC=$?
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$_F_ART/design-output.json" 2>/dev/null || echo MISSING)"
     # What the next try is shown: design's open findings, and the try's reason.
@@ -97,7 +98,7 @@ _run
 assert_eq "[C2] an uncovered requirement: unusable" "unusable" "$OUTCOME"
 assert_contains "[C2] the finding names what is uncovered" "$FINDINGS" 'RQWANT-1 is only half covered'
 assert_contains "[C2] the coverage call is shown the SPECs" \
-    "$(cat "$TEST_TEMP_DIR/judge-prompt-1" 2>/dev/null)" "DSDOCS-1: proposed — the docs say so"
+    "$(cat "$TEST_TEMP_DIR/judge-prompt-1" 2>/dev/null)" "- DSDOCS-1 (answer this): the docs say so"
 assert_eq "[C2] still one design call" "1" "$CALLS"
 
 # ── C3 ───────────────────────────────────────────────────────────────────────

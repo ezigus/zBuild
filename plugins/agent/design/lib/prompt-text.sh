@@ -192,11 +192,11 @@ _design_prompt_whole() {
     _design_judged_rules_v _judged  # #2668 (ADR-069 §3): the check's rules, in its words
     _triage="A finding is yours only if changing the plan would fix it. Leave the others — a bug in the code, a test that does not run, a lint failure — and do not investigate them; answer each: not-mine, saying which kind must change."
     [[ -n "$_base_dir" ]] && _data+=$'\n'"### The code from before this change"$'\n'"The commit this branch started from is a copy at $_base_dir. A done SPEC is checked there: to see whether the code from before your change already does something, open the file there, not in the working copy."$'\n'
-    [[ -n "$_issue" ]] && _data+=$'\n'"### The issue, in its own words"$'\n'"$_issue"$'\n'
-    [[ -n "$reqv" ]] && _data+=$'\n'"### Requirements from the issue, as records"$'\n'"$reqv"$'\n\n'"Every requirement above must be covered by at least one SPEC (its requirements: names it). A requirement the code already meets is covered by a done SPEC with evidence."$'\n'
-    [[ -n "$_terms" ]] && _data+=$'\n'"### Terms from the issue — each means this, and only this"$'\n'"$_terms"$'\n'
-    [[ -n "$_lims" ]] && _data+=$'\n'"### Limits from the issue — what this change must not do"$'\n'"$_lims"$'\n\n'"Write no SPEC for a limit, and no step that does what one forbids."$'\n'
-    [[ -n "$view" ]] && _data+=$'\n'"### YOUR PLAN, AND FINDINGS FOR YOU"$'\n'"$view"$'\n'
+    _data+=$'\n'"### The issue, in its own words"$'\n'"Its text records are under Records."$'\n'
+    _data+=$'\n'"### Terms from the issue — each means this, and only this"$'\n'"The words its Terms section defines, in its text under Records."$'\n'
+    [[ -n "$reqv" ]] && _data+=$'\n'"### Requirements from the issue"$'\n'"They are the requirement records under Records."$'\n\n'"Every requirement must be covered by at least one SPEC (its requirements: names it). A requirement the code already meets is covered by a done SPEC with evidence."$'\n'
+    [[ -n "$_lims" ]] && _data+=$'\n'"### Limits from the issue — what this change must not do"$'\n'"They are the requirement records marked limit, under Records."$'\n\n'"Write no SPEC for a limit, and no step that does what one forbids."$'\n'
+    [[ -n "$view" ]] && _data+=$'\n'"### YOUR PLAN, AND FINDINGS FOR YOU"$'\n'"Your plan's records and the findings for you are under Records."$'\n'
     _design_prompt_text
     printf '%s\n\n## What you must not do\n- Do not write any file other than the file above and your notes file.\n  Do not change the code: the plan says what changes, it does not make the\n  change.' "$_data"
 }

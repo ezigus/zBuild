@@ -68,7 +68,7 @@ zb_test_issue_texts() {
 
 # zb_test_intake_result <dir> <issue text> [meta_json] — <dir>/intake-output.json
 # as intake writes it on a pass (_intake_result_data_v, _intake_write_result):
-# the issue text, and the input_fp, terms and issue ids [meta_json] carries
+# the issue text, and the input_fp and issue ids [meta_json] carries
 # (#2678: they are in intake's result, not its records). Prints the path.
 zb_test_intake_result() {
     local dir="$1" text="$2" list="${3:-}" root
@@ -76,7 +76,7 @@ zb_test_intake_result() {
     mkdir -p "$dir"
     ( export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs
       source "$root/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-      _m="{}"; [[ -n "$list" ]] && _m="$(jq -c '{input_fp, terms, issue_ids} | with_entries(select(.value != null))' <<< "$list")"
+      _m="{}"; [[ -n "$list" ]] && _m="$(jq -c '{input_fp, issue_ids} | with_entries(select(.value != null))' <<< "$list")"
       _d=""; _intake_result_data_v _d "$text" 1 null "" "$_m" && _intake_write_result "$dir" pass "took in the goal" "$_d" ) >/dev/null 2>&1
     printf '%s\n' "$dir/intake-output.json"
 }
@@ -92,31 +92,54 @@ zb_test_rules_object_source() {
 }
 
 # zb_test_intake_holds <prompt> — what a model that finds nothing wrong answers
-# intake's check (audit E, F15): holds on each requirement shown under
-# THE RECORDS (a record line followed by its source: line). A stand-in,
-# never intake's own code: it reads only the prompt the model is sent.
+# intake's check (audit E, F15): holds on each requirement Records marks
+# answer this (a record with its source: field). A stand-in, never intake's
+# own code: it reads only the prompt the model is sent.
 zb_test_intake_holds() {
-    local l id="" on=0
+    local l
     while IFS= read -r l; do
-        [[ "$l" == "THE RECORDS:" ]] && { on=1; continue; }
-        (( on )) || continue
-        [[ "$l" == "## "* ]] && break
-        if [[ "$l" =~ ^([A-Z0-9]+-[0-9]+):\ (open|rejudge)\ — ]]; then id="${BASH_REMATCH[1]}"
-        elif [[ -n "$id" && "$l" == source:* ]]; then printf '%s: holds — it holds\n\n' "$id"; id=""
-        elif [[ -z "$l" ]]; then id=""; fi
+        [[ "$l" =~ ^-\ ([A-Z0-9]+-[0-9]+)\ \([^\)]*answer\ this[^\)]*\):\ .*\;\ source:\  ]] && printf '%s: holds — it holds\n\n' "${BASH_REMATCH[1]}"
     done <<< "$1"
+    return 0
+}
+
+# zb_test_intake_blocks <dir> [issue json] — intake's blocks as its dispatch
+# writes them, for a test that calls intake's writing or check functions
+# directly: its own output in <dir> (ADR-067 §2) and, given the issue, the
+# issue's text records written there first (zb_test_issue_texts) and in its
+# inputs, handed on by the engine's own writer from a run folder in <dir>
+# that holds a copy of them, made at each call.
+zb_test_intake_blocks() {
+    export ZBUILD_CURRENT_STAGE=intake ZBUILD_ARTIFACT_DIR="$1"
+    local _ix=""
+    if [[ -n "${2:-}" ]]; then
+        zb_test_issue_texts "$1" "$2" > /dev/null || return 1
+        mkdir -p "$1/run/artifacts" || return 1
+        cp "$1/hydrate-output.json" "$1/run/artifacts/hydrate-output.json" || return 1
+        zb_test_stage_index "$1/run/ix.json" "hydrate_output=$1/run/artifacts/hydrate-output.json" || return 1
+        _ix="$1/run/ix.json"
+    fi
+    ZBUILD_STAGE_INPUTS="$_ix" zb_test_dispatch_blocks intake "${1%/*}"
+}
+
+# zb_test_intake_run <state_file> — intake_run as its dispatch runs it: the
+# engine's blocks written first (ADR-067 §2), hydrate run before it, its
+# output in intake's inputs.
+zb_test_intake_run() {
+    local -x ZBUILD_CURRENT_STAGE=intake
+    zb_test_stage_index "${1%/*}/intake-ix.json" "${1%/*}/artifacts" || return 1
+    local -x ZBUILD_STAGE_INPUTS="${1%/*}/intake-ix.json"
+    zb_test_dispatch_blocks intake "${1%/*}" hydrate || return 1
+    intake_run intake "$1"
 }
 
 # zb_test_repo_holds <prompt> — what a model that finds nothing wrong answers
-# intake's repository check (audit E): holds on each record shown under ISSUE
-# REQUIREMENTS. A stand-in: it reads only the prompt the model is sent.
+# intake's repository check (audit E): holds on each record Records marks
+# answer this. A stand-in: it reads only the prompt the model is sent.
 zb_test_repo_holds() {
-    local l on=0
+    local l
     while IFS= read -r l; do
-        [[ "$l" == "ISSUE REQUIREMENTS:" ]] && { on=1; continue; }
-        (( on )) || continue
-        [[ "$l" == "## "* ]] && break
-        [[ "$l" =~ ^([A-Z0-9]+-[0-9]+):\ [a-z-]+\ — ]] && printf '%s: holds — still needed\n\n' "${BASH_REMATCH[1]}"
+        [[ "$l" =~ ^-\ ([A-Z0-9]+-[0-9]+)\ \([^\)]*answer\ this[^\)]*\):\  ]] && printf '%s: holds — still needed\n\n' "${BASH_REMATCH[1]}"
     done <<< "$1"
     return 0
 }

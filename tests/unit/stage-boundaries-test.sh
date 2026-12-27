@@ -83,7 +83,7 @@ if declare -F _build_compose_prompt_body >/dev/null 2>&1; then
     _pt="$(cat "$P" 2>/dev/null)"
     assert_contains "[SPEC-2] the prompt states the paths are read-only for you (#2868: no stage named)" "$_pt" "read-only for you"
     if grep -qi 'author stage' <<< "$_pt"; then assert_fail "[SPEC-2] the prompt names no other stage" "mentions the author stage"; else assert_pass "[SPEC-2] the prompt names no other stage"; fi
-    assert_contains "[SPEC-2] the listed paths are there" "$_pt" "tests/unit/b-test.sh"
+    assert_contains "[SPEC-2] the paths are named: the test files under Records (ADR-067 §2)" "$_pt" "The test files under Records are read-only for you"
     # #2506: fix the code — unless the test fails the same way without the change.
     assert_contains "[SPEC-2] a failing assertion still means fix the code" "$_pt" "When an assertion fails, fix your code."
 else

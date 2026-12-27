@@ -15,7 +15,7 @@
 #             stage of its own (ADR-054), and no two of the shipped map's stages
 #             declare one path
 # C3 [change] a stage's notes come back to the stage itself in full; a later
-#             stage's Previous work does not list them (another stage's notes
+#             stage's Records does not list them (another stage's notes
 #             are its working file, not its output — ADR-067 §2)
 set -uo pipefail
 

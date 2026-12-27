@@ -7,7 +7,7 @@
 # checks the prompt the stage actually sends:
 #
 #   E1 [change]: the six sections, each once, in the contract order — From the
-#                repo, What you own, What you judge against, Previous work, What
+#                repo, What you own, What you judge against, Records, What
 #                you must not do, Rules for this stage (#2678: design's
 #                records are the design every stage reads)
 #   E2 [change]: the engine's three blocks sit in their own sections, unchanged
@@ -37,7 +37,7 @@
 #   E11 [change]: (#2678 review) every stage that answers findings is shown the
 #                answer lines in one wording (zb_record_answer_form_v), its
 #                fix: line naming the kinds that are not its own
-#   E14 [change]: (decided with the user 2026-12-14) every stage that sees
+#   E14 [change]: (decided with the user 2026-12-14) every stage that answers
 #                kinds is told, in the engine's rules, to give its status on
 #                each record of them, in the one wording (zb_record_seen_form_v),
 #                once; a stage that sees none is not, nor asked of a kind whose
@@ -233,11 +233,11 @@ done
 assert_eq "[E3] every model-calling stage has a composer here" "" "$_missing"
 assert_eq "[E3] the model-calling stages were found (fixture live; 6 since #2680 removed monitor)" "1" "$([[ ${#STAGES[@]} -ge 6 ]] && echo 1 || echo 0)"
 
-SECTIONS=("## From the repo" "## What you own" "## What you judge against" "## Previous work" "## What you must not do" "## Rules for this stage")
+SECTIONS=("## From the repo" "## What you own" "## What you judge against" "## Records" "## What you must not do" "## Rules for this stage")
 
 # _section_of <file> <line-text> — the contract section a line sits in.
 _section_of() {
-    awk -v want="$2" '/^## (From the repo|What you own|What you judge against|Previous work|What you must not do|Rules for this stage)$/ { sec = $0 }
+    awk -v want="$2" '/^## (From the repo|What you own|What you judge against|Records|What you must not do|Rules for this stage)$/ { sec = $0 }
         $0 == want { print sec; exit }' "$1"
 }
 
@@ -253,7 +253,7 @@ _check() {
     for h in "${SECTIONS[@]}"; do counts+="$(grep -cxF -- "$h" "$f" || true) "; done
     assert_eq "[E1] $s: each section once" "1 1 1 1 1 1 " "$counts"
     assert_eq "[E2] $s: From the repo holds the engine's block" "## From the repo" "$(_section_of "$f" REPO-BLOCK-SENTINEL)"
-    assert_eq "[E2] $s: Previous work holds the engine's block" "## Previous work" "$(_section_of "$f" PREVIOUS-WORK-SENTINEL)"
+    assert_eq "[E2] $s: Records holds the engine's block" "## Records" "$(_section_of "$f" PREVIOUS-WORK-SENTINEL)"
     assert_eq "[E2] $s: Rules for this stage holds the engine's block" "## Rules for this stage" "$(_section_of "$f" RULES-BLOCK-SENTINEL)"
 }
 
@@ -430,11 +430,11 @@ for _s in design build test-author; do
 done
 assert_eq "[E12] every stage that answers findings may answer its own check's, which decides, and closes one it raised itself (ADR-077 §5)" "" "$_bad12"
 
-# ─── E14: every stage that sees kinds is asked their status ────────────────
+# ─── E14: every stage that answers kinds is asked their status ─────────────
 _bad14=""
 for _sf in "$REPO_ROOT"/config/stages/*.yaml; do
     _s="$(basename "$_sf" .yaml)"; _sv14="" _r14="" _r14f="" _w14=""
-    zb_manifest_records_v _sv14 "$_sf" sees 2>/dev/null
+    zb_manifest_records_v _sv14 "$_sf" answers 2>/dev/null
     _si14=""; zb_manifest_records_v _si14 "$_sf" states_itself 2>/dev/null
     for _k14 in $_si14; do _sv14=" $_sv14 "; _sv14="${_sv14// $_k14 / }"; done
     read -r -a _a14 <<< "$_sv14"; _sv14="${_a14[*]}"
@@ -444,7 +444,9 @@ for _sf in "$REPO_ROOT"/config/stages/*.yaml; do
     else _r14="$(tr -s '[:space:]' ' ' <<< "$_r14")"; _w14="$(tr -s '[:space:]' ' ' <<< "$_w14" | sed 's/^ //; s/ $//')"
         _n14="${_r14//"$_w14"/}"; (( (${#_r14} - ${#_n14}) == ${#_w14} )) || _bad14+="$_s "; fi
 done
-assert_eq "[E14] every stage that sees kinds is asked its status on them, once, in the one wording" "" "$_bad14"
+assert_eq "[E14] every stage that answers kinds is asked its status on them, once, in the one wording" "" "$_bad14"
+_w14=""; zb_record_seen_form_v _w14 "change test"
+assert_contains "[E14] ...the wording names them as the kinds it answers, never the kinds it only reads (ADR-077 §6)" "$_w14" "The records of the kinds you answer (change, test) each get your status"
 _si14=""; zb_manifest_records_v _si14 "$REPO_ROOT/config/stages/intake.yaml" states_itself 2>/dev/null
 _r14="" _r14f=""; _stage_block_rules_pair_v _r14 _r14f intake "$TEST_TEMP_DIR/state14" "$REPO_ROOT/config/stages/intake.yaml" 2>/dev/null
 assert_eq "[E14] intake states the issue's text itself: its calls are not asked a status on it (#2800)" "issue-text|no|no" \

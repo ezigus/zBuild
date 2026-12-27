@@ -38,12 +38,13 @@ source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="correspondence" ZBUILD_STAGE_TRY=1
 
 # The repository: a base commit, then this branch's test, tagged for DSTHNG-1.
-R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art"; mkdir -p "$R/tests" "$A"
+R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/state/artifacts"; mkdir -p "$R/tests" "$A"
 git -C "$R" init -q -b main; git -C "$R" config user.email t@e.st; git -C "$R" config user.name t
 git -C "$R" commit -q --allow-empty -m base; git -C "$R" checkout -q -b work
 printf 'got="$(thing --empty; echo $?)"\nassert_eq "[DSTHNG-1] thing holds" "1" "$got"\n' > "$R/tests/acc-test.sh"
 export ZBUILD_REPO_ROOT="$R"
 D="$(zb_test_design "$A" $'DSTHNG: proposed — the thing holds on an empty input\ntype: spec\ntag: code\nrequirements: RQTHNG-1\nparts: When: thing runs with --empty\nparts: Then: it exits 1\nparts: Then: it prints nothing')"
+zb_test_dispatch test-author "${A%/*}" design   # its inputs and blocks: design's output
 # The implementation, beside the design, where a careless prompt builder would sweep it in.
 printf 'diff --git a/thing b/thing\n+exit 1\n' > "$A/diff.patch"
 printf '{"files_changed_count":3}\n' > "$A/build-output.json"
@@ -59,8 +60,8 @@ _check() { REPLY="$1"; : > "$P"; _ta_check "$D" "$R" T2 "$A" > /dev/null 2>&1; }
 # ── SPEC-1 / SPEC-2 ──────────────────────────────────────────────────────────
 _check "$TR: holds — it holds"
 _p="$(tr -s '[:space:]' ' ' < "$P")"
-assert_contains "[SPEC-1] the prompt carries the requirement TEXT" "$_p" "the thing holds on an empty input"
-assert_contains "[SPEC-1] and the test file to open" "$_p" "tests/acc-test.sh"
+assert_contains "[SPEC-1] the prompt names the requirement: its text is its record's, under Records (checks-see-source CS9)" "$_p" "- DSTHNG-1: the thing holds on an empty input; type: spec"
+assert_contains "[SPEC-1] and the test file to open: its test record, under Records" "$_p" "tests/acc-test.sh"
 assert_eq "[SPEC-2] the prompt carries NO diff" "0" "$(grep -c 'diff --git' "$P" || true)"
 assert_eq "[SPEC-2] ...nor the build summary" "0" "$(grep -c 'files_changed_count' "$P" || true)"
 assert_eq "[SPEC-2] a corresponding assertion: no finding" "0|" "$_TA_CHECK_OPEN|$_TA_CHECK_OUTCOME"

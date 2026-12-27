@@ -42,12 +42,12 @@ source "$ZB_RR/tests/lib/test-helpers-repos.sh" >/dev/null 2>&1
 if [[ "$p" == *"Your job: judge each test record"* || "$p" == *"carry no requirement'"'"'s tag"* || "$p" == *"judge every part of it against its test"* ]]; then
     r="$(zb_test_check_ok "$p")"
 elif [[ ! -e "$ZB_T/wrote-$ZB_RUN" && "$ZB_RUN" == gone ]]; then
-    : > "$ZB_T/wrote-$ZB_RUN"
+    : > "$ZB_T/wrote-$ZB_RUN"; zb_test_author_holds "$p"
     printf "#!/usr/bin/env bash\nprintf \"  ✗ %%s it holds\\\\n\" \"%s\"\nexit 1\n" "$T1" > tests/a-test.sh; git add tests/a-test.sh; git commit -qm own
     printf "# gone\n" > tests/gone-test.sh; git add tests/gone-test.sh; mv tests/gone-test.sh "$ZB_T/gone.$ZB_RUN"
     printf "x\n" > README; git add README
 elif [[ ! -e "$ZB_T/wrote-$ZB_RUN" ]]; then
-    : > "$ZB_T/wrote-$ZB_RUN"
+    : > "$ZB_T/wrote-$ZB_RUN"; zb_test_author_holds "$p"
     printf "#!/usr/bin/env bash\nprintf \"  ✗ %%s it holds\\\\n\" \"%s\"\nexit 1\n" "$T1" > tests/a-test.sh
     printf "# edited\n" >> tests/edit-test.sh
     mv tests/rm-test.sh "$ZB_T/rm-test.sh.$ZB_RUN"
@@ -77,6 +77,7 @@ _run() {
     printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
     zb_test_design "$A" "$DESIGN" > /dev/null || echo "fixture: design refused" >&2
     export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$d/events.jsonl"
+    zb_test_dispatch test-author "$d/state" design   # its inputs and blocks, as the engine hands them on
     test_author_run test-author "$d/state/pipeline-state.json" >/dev/null 2>&1
 }
 

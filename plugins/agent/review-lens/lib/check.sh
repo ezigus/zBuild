@@ -16,11 +16,12 @@
 [[ -n "${_ZBUILD_REVIEW_LENS_CHECK_LOADED:-}" ]] && return 0
 _ZBUILD_REVIEW_LENS_CHECK_LOADED=1
 
-# _rl_check_prompt <findings> <change> — the check's own three parts.
+# _rl_check_prompt <change> — the check's own three parts; the findings are
+# under Records, marked answer this (ADR-067 §2): this text names none.
 _rl_check_prompt() {
     cat <<EOF
 ## What you own
-Your job: for each finding below, try to show that it cannot happen. Read the
+Your job: for each finding marked answer this under Records, try to show that it cannot happen. Read the
 code each finding names, what calls it, and what feeds it its input. A finding
 can happen unless you can show it cannot on a real run — its trigger never
 occurs, or something already stops it. Judge only these findings: add none of
@@ -42,9 +43,6 @@ the whole line of code that shows it can happen.
 ## What you judge against
 THE CHANGE — the commit the branch started from and the files it changed; read
 any change with git, as it says:
-$2
-
-THE FINDINGS:
 $1
 
 ## What you must not do
@@ -63,16 +61,15 @@ EOF
 # every answer other stages gave its findings, #2679) — its records file alone
 # when none is set.
 _rl_check_v() {
-    local lens="$1" rec="$2" change="$3" px="$4" tier="${5:-T2}" open="" msg="" shown="" prompt rc=0
+    local lens="$1" rec="$2" change="$3" px="$4" tier="${5:-T2}" open="" msg="" prompt rc=0
     _RL_CHECK_RC=0; _RL_CHECK_NOTE=""; _RL_KNOCKED=0
     local by="${by:-}"; [[ -n "$by" ]] || _rl_by_v by "$lens"
     [[ -s "$rec" ]] || return 0
     open="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and .fields.type != "question" and rec_live) | .id] | join(" ")' "$rec" 2>/dev/null)"
     [[ -n "$open" ]] || return 0
     local -a fs=("${_RL_FILES[@]:-$rec}")
-    msg="$(zb_rec_message engine "$by" "$open" "" "${fs[@]}" 2>/dev/null)" \
-        && shown="$(zb_rec_render_prompt "$msg" "${fs[@]}" 2>/dev/null)" || shown=""
-    if [[ -z "$shown" ]] || ! prompt="$(stage_prompt_compose_parts --fresh "$(_rl_check_prompt "$shown" "$change")")"; then
+    msg="$(zb_rec_message engine "$by" "$open" "" "${fs[@]}" 2>/dev/null)" || msg=""
+    if [[ -z "$msg" ]] || ! prompt="$(stage_prompt_compose_parts --fresh --answers "$open" "$(_rl_check_prompt "$change")")"; then
         _RL_CHECK_NOTE="the check could not be run: its prompt could not be composed"
         emit_event "review_lens.check_unusable" "lens=$lens" "reason=compose_failed"
         return 0

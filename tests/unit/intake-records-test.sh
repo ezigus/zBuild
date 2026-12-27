@@ -98,10 +98,10 @@ source "$REPO_ROOT/core/pipeline/input-resolve.sh"
 _seen_plg() {   # <dir> <id:kinds>… — a fixture plugins folder: each stage's manifest, seeing those kinds
     local _d="$1" _s; shift
     for _s in "$@"; do mkdir -p "$_d/agent/${_s%%:*}"
-        printf 'id: %s\nkind: agent\nrecords:\n  sees: [%s]\n' "${_s%%:*}" "${_s#*:}" > "$_d/agent/${_s%%:*}/manifest.yaml"; done
+        printf 'id: %s\nkind: agent\nrecords:\n  answers: [%s]\n' "${_s%%:*}" "${_s#*:}" > "$_d/agent/${_s%%:*}/manifest.yaml"; done
 }
 _seen_plg "$TEST_TEMP_DIR/plg10" issue-acceptance:requirement build:finding
-printf 'id_prefix: BU\nrecords:\n  sees: [finding]\n  creates: [finding, change]\n' > "$TEST_TEMP_DIR/plg10/agent/build/manifest.yaml.tail"
+printf 'id_prefix: BU\nrecords:\n  answers: [finding]\n  creates: [finding, change]\n' > "$TEST_TEMP_DIR/plg10/agent/build/manifest.yaml.tail"
 { printf 'id: build\nkind: agent\n'; cat "$TEST_TEMP_DIR/plg10/agent/build/manifest.yaml.tail"; } > "$TEST_TEMP_DIR/plg10/agent/build/manifest.yaml"
 ZBUILD_RECORDS_SEEN=""; zb_records_seen_v ZBUILD_RECORDS_SEEN "$TEST_TEMP_DIR/plg10" issue-acceptance build; export ZBUILD_RECORDS_SEEN
 ZBUILD_RECORDS_MAKERS=""; zb_records_makers_v ZBUILD_RECORDS_MAKERS "$TEST_TEMP_DIR/plg10" issue-acceptance build; export ZBUILD_RECORDS_MAKERS

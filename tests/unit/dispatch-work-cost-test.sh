@@ -7,7 +7,7 @@
 # `< <( )` — a copy of the whole engine shell to print one value — and the same
 # file read by several jq calls.
 #
-# P1 [change] the Previous work block reads each stage's output roles in this
+# P1 [change] the Records block reads each stage's output roles in this
 #             shell, not one `$( )` a stage
 # P2 [guard]  …and _sp_manifest_roles_v gives each role's line, in order
 # P3 [change] the result readers a dispatch uses have `_v` forms that start no
@@ -111,7 +111,7 @@ for _p in s1 s2 s3 s4 s5; do stage_result_write "$SD/artifacts/$_p.json" pass "d
 _TPL_STAGES=(s1 s2 s3 s4 s5 s6)
 manifest_index_load "$R" >/dev/null 2>&1 || true
 
-print_test_section "P1/P2: the Previous work block"
+print_test_section "P1/P2: the Records block"
 _IR_INDEX_KEY=""
 _ix="$(_inputs_resolve_stage s6 "$R" "$SD")"
 watch_sub _sp_manifest_roles
@@ -234,7 +234,7 @@ ZBUILD_CURRENT_STAGE=s2 plugin_hook_call "$R/tool/s2" run s2 "$SD/pipeline-state
 assert_eq "[P7] none is called from a subshell" "" "$(subs)"
 _bd=""; stage_blocks_dir_v _bd "$SD" s2
 assert_contains "[P7] …the dispatch wrote s2's input index" "$(cat "$SD/stage-inputs/s2.json" 2>/dev/null)" "s1_out"
-assert_contains "[P7] …and its Previous work block" "$(cat "$_bd/previous-work.md" 2>/dev/null)" "An earlier output (verdict: "
+assert_contains "[P7] …and its Records block" "$(cat "$_bd/previous-work.md" 2>/dev/null)" "An earlier output (verdict: "
 _sc=""; stage_scratch_dir_v _sc "$SD" s2
 assert_eq "[P7] …and its scratch dir is the one stage_scratch_dir names" "$SD/scratch/s2" "$_sc"
 [[ -d "$SD/scratch/s2" ]] && assert_pass "[P7] …which the dispatch made" || assert_fail "[P7] …which the dispatch made" "no $SD/scratch/s2"

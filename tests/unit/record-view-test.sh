@@ -291,7 +291,7 @@ assert_eq "[V6] the message names the record it carries by its stamp" "yes" \
 _seen_plg() {   # <dir> <id:kinds>… — a fixture plugins folder: each stage's manifest, seeing those kinds
     local _d="$1" _s; shift
     for _s in "$@"; do mkdir -p "$_d/agent/${_s%%:*}"
-        printf 'id: %s\nkind: agent\nrecords:\n  sees: [%s]\n' "${_s%%:*}" "${_s#*:}" > "$_d/agent/${_s%%:*}/manifest.yaml"; done
+        printf 'id: %s\nkind: agent\nrecords:\n  answers: [%s]\n' "${_s%%:*}" "${_s#*:}" > "$_d/agent/${_s%%:*}/manifest.yaml"; done
         zb_test_stage_of "$_d/agent/${_s%%:*}/manifest.yaml"
 }
 PLG7="$T/plugins7"; _seen_plg "$PLG7" intake:requirement design:requirement test-author:requirement build:finding

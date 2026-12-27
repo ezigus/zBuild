@@ -38,19 +38,17 @@ _rl_lens_job_v() {
     [[ -n "$_rlj" ]]
 }
 
-# ─── _rl_build_lens_prompt <lens> <change> [context] [prefix] [records] ─────────
+# ─── _rl_build_lens_prompt <lens> <change> [prefix] [records] ─────────────────
 # One prompt for ONE lens: its findings, as records under its own prefix
 # (#2679, ADR-077); [records]: its own open findings and those other stages
 # raised about them, drawn by the shared renderer (its status on each record
-# of the kinds it sees is asked in the engine's rules). The severity scale is
+# of the kinds it answers is asked in the engine's rules). The severity scale is
 # defined here, once, for every lens (#2433); each lens's job gives examples.
-# <context> is what the change was FOR — the issue, its SPECs, the planned
-# scope (#1654, #1845 PR #2213): a lens that sees only the change reads engine-set
-# values as attacker input and cannot tell a defect from what was asked for.
-# The "compare with the issue" paragraph is here, so every lens gets it from one
-# source (#2307).
+# What the change was for — the issue, and the records its stage lists — is
+# in Records alone (ADR-067 §2). The "compare with the issue" paragraph is
+# here, so every lens gets it from one source (#2307).
 _rl_build_lens_prompt() {
-    local lens="$1" evidence="$2" context="${3:-}" P="${4:-RL}" shown="${5:-}" job="" rf=""
+    local lens="$1" evidence="$2" P="${3:-RL}" shown="${4:-}" job="" rf=""
     local _rl_ans="" _fk="" _fl="" _fd=""; [[ -n "$shown" ]] && zb_record_answer_form_v _rl_ans finding
     zb_run_fix_kinds_v _fk _fl _fd
     _rl_lens_job_v job "$lens" || job=""
@@ -68,9 +66,8 @@ say whether the change INTRODUCED it (or made it worse), or whether the code bef
 Something the issue or the plan asks this change to do, and the change does
 not do, is the change's: introduced is true, even where the code before the
 change behaved the same way.
-A step of the plan answered not needed, its check accepting the reason (THE
-PLAN'S STEPS FOUND NOT NEEDED), is not undone work; report it only if you
-show the reason is wrong, quoting the code that shows it.
+A step of the plan answered not needed under Records is not undone work;
+report it only if you show the reason is wrong, quoting the code that shows it.
 Compare the change with the issue it was made for. If the change does not
 deliver part of what the issue asked for, report it as a finding: name any part
 of the issue that the change does not deliver, as this lens judges.
@@ -147,13 +144,12 @@ issue answers is answered by its id, the issue's words that answer it under it:
 <its id>: open — answered: <how the issue answers it>
 quote: <the issue's words that answer it>
 ${shown:+
-THE RECORDS SHOWN TO YOU: your findings so far, the findings raised about
-them, and the records of the kinds you see. Keep a finding of yours that still
-holds by writing it again as it is.
+THE RECORDS under Records: your findings so far, the findings raised
+about them, and the records of the kinds you answer or read. Keep a finding of yours that
+still holds by writing it again as it is.
 A finding you report again keeps the grade you gave it, unless you quote what changed.
 Answer each raised about yours by its id:
 ${_rl_ans}
-$shown
 }
 ## What you judge against
 THE CHANGE below names the commit this branch started from and the files it
@@ -162,9 +158,7 @@ line, read the surrounding code in the repository: the rest of the file, its
 callers, what produces its inputs, and comparable code elsewhere. A problem may be proven by unchanged code
 (the change disagrees with its neighbours) — cite it. Report problems in the
 change.
-${context:+
-${context}
-}
+
 THE CHANGE:
 ${evidence}
 

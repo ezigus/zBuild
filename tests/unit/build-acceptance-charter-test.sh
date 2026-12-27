@@ -2,8 +2,7 @@
 # Unit: build acceptance charter injection (ADR-069 / #866).
 #
 # AC1: build prompt contains the acceptance-charter section header.
-# AC2: prompt contains each acceptance test file — the test-folder files that
-#      hold a SPEC's tag (#2508: design names none).
+# (AC2: the test files are their test records, drawn under Records, ADR-067 §2.)
 # AC3: prompt contains explicit 'MUST NOT weaken' prohibition.
 # AC4: behavioral — when the mocked router modifies an acceptance test file,
 #      build.scope.violation is emitted for it: the file is in the test folders,
@@ -27,7 +26,7 @@ export ZBUILD_STATE_DIR="$TEST_TEMP_DIR/state"
 export ZBUILD_RUN_ID="build-acceptance-charter-$$"
 mkdir -p "$ZBUILD_EVENTS_DIR" "$ZBUILD_STATE_DIR/artifacts"
 
-# Capture prompt via mock router (AC1/AC2/AC3 drive this).
+# Capture prompt via mock router (AC1/AC3 drive this).
 export _MOCK_ROUTE_CAPTURE="$TEST_TEMP_DIR/route-prompt.txt"
 
 # shellcheck source=../../plugins/agent/build/plugin.sh
@@ -35,7 +34,7 @@ source "$REPO_ROOT/plugins/agent/build/plugin.sh"
 # ADR-054: the stage this plugin runs as, whose stage file it reads.
 export ZBUILD_CURRENT_STAGE=build
 
-# ─── Shared stubs (AC1/AC2/AC3) ──────────────────────────────────────────────
+# ─── Shared stubs (AC1/AC3) ──────────────────────────────────────────────
 # shellcheck disable=SC2317
 route_to_model_loop() {
     local _prompt_file="$2"
@@ -94,7 +93,7 @@ touch "$SCOPE_MANIFEST"
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 DESIGN_MD="$(ZBUILD_STAGE_TRY=1 zb_test_design "$ARTIFACT_DIR" $'DSCHRT: proposed — build prompt must include acceptance charter section\ntype: spec\ntag: code\nrequirements: RQCHRT-1\nparts: When: build runs\nparts: Then: its prompt has the charter\n\nDSCHRT: proposed — weakening acceptance test files is put back\ntype: spec\ntag: code\nrequirements: RQCHRT-1\nparts: When: build weakens a test\nparts: Then: it is put back\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
 
-# ─── AC1 / AC2 / AC3: drive _build_stage_run_inner; inspect captured prompt ──
+# ─── AC1 / AC3: drive _build_stage_run_inner; inspect captured prompt ──
 unset ZBUILD_CYCLE_ITER ZBUILD_CYCLE_FEEDBACK_DIR
 : > "$_MOCK_ROUTE_CAPTURE"
 
@@ -120,19 +119,6 @@ else
         "header not found in prompt"
 fi
 
-# AC2: each acceptance test file, found by its tag, appears in the prompt.
-if grep -qF "tests/unit/build-acceptance-charter-test.sh" <<< "$captured_prompt"; then
-    assert_pass "AC2a: prompt contains first TESTFILES path"
-else
-    assert_fail "AC2a: prompt must contain 'tests/unit/build-acceptance-charter-test.sh'" \
-        "path not found in prompt"
-fi
-if grep -qF "tests/unit/build-prompt-framing-test.sh" <<< "$captured_prompt"; then
-    assert_pass "AC2b: prompt contains second TESTFILES path"
-else
-    assert_fail "AC2b: prompt must contain 'tests/unit/build-prompt-framing-test.sh'" \
-        "path not found in prompt"
-fi
 
 # AC3: explicit MUST NOT weaken prohibition present.
 if grep -qF "MUST NOT weaken" <<< "$captured_prompt"; then

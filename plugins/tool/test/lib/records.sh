@@ -86,7 +86,7 @@ _test_records_write() {
         [[ -r "$_o" ]] || { printf 'record-file: the records file %s cannot be read\n' "$_o" >&2; return 2; }
         oth+=(--rawfile "o$_n" "$_o" --arg "p$_n" "$_o"); _n=$((_n + 1))
     done
-    # #2677 R2: the kinds test states its status on (its manifest's sees:), and
+    # #2677 R2: the kinds test states its status on (its manifest's answers:), and
     # their closed states, from the kinds' rules (named inputs, ZB_REC_RULES_ARGS).
     ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --argjson no "$_n" "${oth[@]+"${oth[@]}"}" --slurpfile res "$out" \
         --arg pre "$_tpx" --arg log "$art/test-output.log" \
@@ -187,8 +187,8 @@ _test_records_write() {
            | $oth[] | select(ts or ch) | . as $r
            | select(($closed[.kind] | index($r.state)) == null and ($abouted | index($r.id)) == null)
            | rec_lastmove as $lm
-           | select(any($ans[]; .id == $r.id and .of == $r.born and .after == $lm and .state == "holds") | not)
-           | {op: "answer", id: .id, kind: .kind, state: "holds", seen: .state, of: .born, after: $lm,
+           | select(any($ans[]; .id == $r.id and .of == $r.born and rec_current($lm) and .state == "holds") | not)
+           | {op: "answer", id: .id, kind: .kind, state: "holds", seen: .state, of: .born, after: ($lm | rec_at_commit),
               text: "the suite ran to its end and no check about it failed"}
          else empty end) ]
       # A file that is no records file is still given to the write, which

@@ -4,7 +4,7 @@
 id: lens-scope
 runs: review-lens
 id_prefix: LS
-# ADR-067 §1: the topics of earlier stages' output its prompt's Previous work holds.
+# ADR-067 §1: the topics of earlier stages' output its prompt's Records holds.
 takes:
   - topic: ask
     for: "what the change is meant to do"
@@ -45,7 +45,8 @@ results:
 # its check call is the validator that closes them.
 records:
   creates: [finding]
-  sees: [requirement, design-part, test, change]
+  answers: [requirement, design-part, test, change]
+  sees: [issue-text]
   types:
     finding:
       finding:

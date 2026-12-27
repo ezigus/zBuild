@@ -3,7 +3,7 @@
 # what its reply may answer and what it owes (audit 2026-12-10 B: F1, D1, F2,
 # F29, F31; ADR-077).
 #
-# Why: what a stage was shown (Previous work) and what its reply was read
+# Why: what a stage was shown (Records) and what its reply was read
 # against (its message: what it carries and owes) came from two routers that
 # disagreed — on a not-mine answer's re-pointing, on the 25-record cap, on the
 # records it sees. A stage could be shown a finding it was refused for
@@ -11,7 +11,7 @@
 # unusable; build and test-author could not state holds on the design parts
 # and tests they see. Now one selection makes both.
 #
-# SR1 [change] for each stage, the records Previous work draws for it are
+# SR1 [change] for each stage, the records Records draws for it are
 #              exactly those its message carries, and it owes exactly the
 #              findings meant for it drawn in full with no current answer of
 #              its own
@@ -31,7 +31,7 @@
 #              message, so its reply can move any of them
 # SR8 [change] SR1 for a lens, a stage a map lists (ADR-054): its records, written
 #              under its stage id (lens-correctness), are its own
-#              in Previous work as in its message
+#              in Records as in its message
 # SR9 [guard] the one-line cap: a group shows 40 of the records a stage has
 #              stated its status on; the rest are not carried, and said so
 set -uo pipefail
@@ -68,7 +68,7 @@ STATE="$TEST_TEMP_DIR/state"; ART="$STATE/artifacts"; mkdir -p "$ART"
 export ZBUILD_STATE_DIR="$STATE" ZBUILD_ARTIFACT_DIR="$ART" ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
 init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 
-# The records Previous work draws for <stage>, by id, in name order: those in
+# The records Records draws for <stage>, by id, in name order: those in
 # full, those one line each, and its own done and closed lists.
 _drawn() {
     local idx pw; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
@@ -83,7 +83,7 @@ _drawn_full_others() {
     local idx pw px; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
     pw="$(_stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "")"
     px="$(sed -n 's/^id_prefix:[[:space:]]*"\{0,1\}\([A-Z][A-Z]\).*/\1/p' "$REPO_ROOT/config/stages/$1.yaml")"
-    grep -oE "^- [A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+:" <<< "$pw" | grep -oE '[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+' \
+    grep -oE "^- [A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+( \([^)]*\))?:" <<< "$pw" | grep -oE '[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+' \
         | grep -v "^${px:-ZZ}" | sort -u | tr '\n' ' '
 }
 # <stage>'s message, as its take reads its reply against (the one router).
@@ -112,7 +112,7 @@ zb_rec_new_v _f3 "$TE" test finding TECCCC "the step is wrong" "$(jq -cn --arg p
 # ── SR1 ──────────────────────────────────────────────────────────────────────
 for _s in design:agent/design test-author:agent/test-author build:agent/build; do
     _st="${_s%%:*}"
-    assert_eq "[SR1] $_st: what Previous work draws is what its message carries" "$(_drawn "$_st")" "$(_carries "$_st" "${_s#*:}")"
+    assert_eq "[SR1] $_st: what Records draws is what its message carries" "$(_drawn "$_st")" "$(_carries "$_st" "${_s#*:}")"
     # Of another stage's records drawn in full, the findings (by kind, as the
     # records say), whoever raised them.
     _fk="$(jq -rs '[.[].records[] | select(.kind == "finding") | .id] | join(" ")' "$ART"/*-output.json)"
@@ -130,7 +130,7 @@ _bm="$(_msg build agent/build)"
 zb_rec_answer "$ART/build-output.json" build "$_bm" "$_f2" not-mine "the test asserts the old flag name" '{"fix": "test"}' > /dev/null \
     || assert_fail "[SR2] build answers not-mine" "zb_rec_answer failed"
 assert_contains "[SR2] a not-mine re-points it by kind: test-author owes it" "$(_owes test-author agent/test-author)" "$_f2"
-assert_contains "[SR2] ...and Previous work shows it to test-author" "$(_drawn test-author)" "$_f2"
+assert_contains "[SR2] ...and Records shows it to test-author" "$(_drawn test-author)" "$_f2"
 _no "[SR2] build answered it: it owes it no more" "$(_owes build agent/build)" "$_f2"
 
 # ── SR3 ──────────────────────────────────────────────────────────────────────
@@ -176,7 +176,7 @@ for _o in $_bo6; do [[ " $_bo " == *" $_o "* ]] || _w6+="$_o "; done
 _left=""; for _i in $(seq 1 30); do [[ " $_bo $_bo6 " == *" TEMANY-$_i "* ]] || _left+="TEMANY-$_i "; done
 assert_eq "[SR6] with the ones it was shown answered and still open, build owes those that waited: each of the 30 answered or owed" "" "$_left"
 assert_gt "[SR6] ...some waited (the cap held them the first time)" "$(wc -w <<< "$_w6" | tr -d ' ')" 0
-assert_contains "[SR6] ...and Previous work draws them" "$(_drawn build)" "${_w6%% *}"
+assert_contains "[SR6] ...and Records draws them" "$(_drawn build)" "${_w6%% *}"
 
 # ── SR7 ──────────────────────────────────────────────────────────────────────
 for _i in $(seq 1 30); do
@@ -196,7 +196,7 @@ _lm="" _lf=(); _inputs_stage_env lens-correctness "$PROOT" "$STATE"
 zb_stage_msg_v _lm _lf lens-correctness "$REPO_ROOT/config/stages/lens-correctness.yaml" "$LZ"
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS
 assert_contains "[SR8] the lens's message carries its own finding" "$(jq -r '.carries | join(" ")' <<< "$_lm")" "$_l8"
-assert_contains "[SR8] ...and Previous work draws it as the lens's own" "$_lpw" "### finding: "
+assert_contains "[SR8] ...and Records draws it as the lens's own" "$_lpw" "### finding: "
 assert_contains "[SR8] ...in full" "$_lpw" "- $_l8:"
 
 # ── SR9 ──────────────────────────────────────────────────────────────────────
@@ -220,7 +220,7 @@ done
 _dp="$(jq '[.records[] | select(.kind == "design-part" and .state != "removed")] | length' "$ART/design-output.json")"
 assert_eq "[SR9] with every design part answered, build's message carries 40 of them" "40" \
     "$(_msg build agent/build | jq '[.carries[] as $i | select(.kinds[$i] == "design-part")] | length')"
-assert_contains "[SR9] ...and Previous work says the rest are not shown" \
+assert_contains "[SR9] ...and Records says the rest are not shown" \
     "$(_stage_block_previous_work build "$STATE" "$PROOT" "$(_inputs_resolve_stage build "$PROOT" "$STATE")" "")" "($(( _dp - 40 )) more not shown)"
 
 print_test_results

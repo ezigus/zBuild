@@ -76,7 +76,7 @@ print_test_section "OA4: the lens"
 source "$REPO_ROOT/core/plugin-registry/registry.sh"
 # shellcheck source=../../plugins/agent/review-lens/plugin.sh
 source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
-assert_contains "[OA4] the lens's prompt carries the rule" "$(_flat "$(_rl_build_lens_prompt sre "THE-CHANGE" "")")" "$RULE"
+assert_contains "[OA4] the lens's prompt carries the rule" "$(_flat "$(_rl_build_lens_prompt sre "THE-CHANGE")")" "$RULE"
 
 print_test_section "OA5: design's check judges it"
 (

@@ -229,3 +229,22 @@ zb_test_rule_file() {
     for _f in "${_ztf[@]}"; do [[ "${_f##*/}" == "$1.json" ]] && { printf '%s\n' "$_f"; return 0; }; done
     return 1
 }
+
+# zb_test_records_of <stage> <file…> — the records <stage> is shown in Records
+# over <file…>, drawn by the engine's renderer from its stage file's kinds
+# (answers and sees, ADR-067 §2), each kind it answers waiting on it.
+zb_test_records_of() {
+    local _stg="$1" _kd="" _seen="" _o="" _a _r="${BASH_SOURCE[0]%/*}/../.."; shift
+    declare -F zb_rec_render_sections_v >/dev/null 2>&1 || source "$_r/scripts/lib/record-render.sh"
+    declare -F zb_manifest_kinds_v >/dev/null 2>&1 || source "$_r/scripts/lib/manifest-records.sh"
+    zb_manifest_kinds_v _kd "$_r/config/stages/$_stg.yaml" || return 1
+    for _a in ${_kd%%|*}; do _seen+=" $_a:$_stg"; done
+    zb_rec_render_sections_v _o "$_stg" "$_kd" "" "${_seen# }" "" "$_stg" "$@" || return 1
+    printf '%s' "$_o"
+}
+
+# zb_test_marked <prompt> — the ids its Records marks answer this, in order,
+# space-separated: what the call answers (ADR-067 §2).
+zb_test_marked() {
+    sed -n 's/^- \([A-Z0-9]*-[0-9]*\) ([^)]*answer this[^)]*):.*/\1/p' <<< "$1" | paste -sd' ' -
+}

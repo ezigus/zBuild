@@ -3,7 +3,7 @@
 # (Layer 2) — #951. Drives _build_stage_run_inner with a mocked route_to_model_loop
 # that captures the assembled prompt, plus direct helper unit tests.
 #
-# L1a: design's SPEC records → prompt enumerates each [<SPEC id>] (#2678; L1c,
+# L1a: design's SPEC records → Records draws each (#2678, ADR-067 §2; L1c,
 #      a SPEC with no id, cannot be written in the record form).
 # L1b: prompt carries the change-vs-guard hedge (guards not contorted).
 # L1c: NO acceptance block / bare SPEC: lines → no enumeration block (self-omit).
@@ -70,7 +70,8 @@ _drive_build() {
     : > "$_MOCK_ROUTE_CAPTURE"
     local _e; case $- in *e*) _e=1 ;; *) _e=0 ;; esac   # save errexit; restore (don't force-enable)
     set +e
-    _build_stage_run_inner "$SCOPE_MANIFEST" "$PLAN_JSON" "$DIFF_PATCH" "$SUMMARY_JSON" "$ARTIFACT_DIR" >/dev/null 2>&1
+    ( ZBUILD_ARTIFACT_DIR="$ARTIFACT_DIR" zb_test_dispatch build "${ARTIFACT_DIR%/*}" design   # its inputs and blocks
+      _build_stage_run_inner "$SCOPE_MANIFEST" "$PLAN_JSON" "$DIFF_PATCH" "$SUMMARY_JSON" "$ARTIFACT_DIR" >/dev/null 2>&1 )
     [[ "$_e" -eq 1 ]] && set -e
     cat "$_MOCK_ROUTE_CAPTURE" 2>/dev/null || echo ''
 }
@@ -85,9 +86,9 @@ else
     assert_fail "L1a: prompt must enumerate SPEC ids" "(missing)"
 fi
 for sid in DSBEHV-1 DSBEHV-2 DSBEHV-3; do
-    grep -qF "[$sid]" <<< "$p" \
-        && assert_pass "L1a: prompt enumerates [$sid]" \
-        || assert_fail "L1a: prompt must enumerate [$sid]" "(missing)"
+    grep -qE "^- $sid( \(|:)" <<< "$p" \
+        && assert_pass "L1a: Records draws $sid" \
+        || assert_fail "L1a: Records must draw $sid" "(missing)"
 done
 grep -qiE 'guard|not contorted' <<< "$p" \
     && assert_pass "L1b: prompt carries the change-vs-guard hedge" \

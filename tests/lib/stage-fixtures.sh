@@ -200,3 +200,57 @@ P
     done
     zb_test_stages "$_root"
 }
+
+# zb_test_dispatch <stage> <state_dir> <earlier-stage>… — the engine's dispatch
+# of <stage>: the run's outputs in <state_dir>/artifacts as its inputs, by the
+# engine's writer, then its blocks (zb_test_dispatch_blocks).
+zb_test_dispatch() {
+    declare -F zb_test_index_dir >/dev/null 2>&1 || source "$_ZB_TSF_REPO/tests/lib/record-fixtures.sh"
+    zb_test_index_dir "${2%/}/artifacts" && zb_test_dispatch_blocks "$@"
+}
+
+# zb_test_dispatch_blocks <stage> <state_dir> <earlier-stage>… — the engine's
+# blocks for <stage> as its dispatch writes them, over ZBUILD_STAGE_INPUTS: the
+# run's template (simple, when none is loaded; a test's own stage is in none),
+# the earlier stages marked complete by the engine's own writer, and
+# ZBUILD_STAGE_BLOCKS pointed at them (ADR-067 §2). It runs in the test's
+# shell, as dispatch runs in the stage's: a test that sets its own template
+# values loads the template first.
+zb_test_dispatch_blocks() {
+    local _st="$1" _sd="$2" _s _b="" IFS=$' \t\n'; shift 2
+    local _sf="${ZBUILD_STAGES_ROOT:-}/$_st.yaml"; [[ -f "$_sf" ]] || _sf="$_ZB_TSF_REPO/config/stages/$_st.yaml"
+    declare -F _update_stage_status >/dev/null 2>&1 || source "$_ZB_TSF_REPO/core/pipeline/state_helpers.sh"
+    declare -F stage_blocks_write_v >/dev/null 2>&1 || source "$_ZB_TSF_REPO/scripts/lib/stage-prompt.sh"
+    if [[ -z "${_TPL_STAGES[0]+x}" && -f "$_ZB_TSF_REPO/config/stages/$_st.yaml" ]]; then
+        declare -F load_template >/dev/null 2>&1 || source "$_ZB_TSF_REPO/core/pipeline/template.sh"
+        load_template "$_ZB_TSF_REPO/config/templates/simple.yaml" >/dev/null 2>&1 || return 1
+    fi
+    [[ -s "$_sd/pipeline-state.json" ]] || printf '{}\n' > "$_sd/pipeline-state.json"
+    for _s in "$@"; do _update_stage_status "$_sd/pipeline-state.json" "$_s" complete >/dev/null 2>&1 || return 1; done
+    stage_blocks_write_v _b "$_st" "$_sd" "$_sf" "$_ZB_TSF_REPO/plugins" "${ZBUILD_STAGE_INPUTS:-}" "${ZBUILD_REPO_ROOT:-$_sd}" 2>/dev/null || return 1
+    export ZBUILD_STAGE_BLOCKS="$_b"
+}
+
+# zb_test_marked_holds <prompt> <kind> [answer] — a check that finds nothing wrong:
+# <answer> (holds) on each record of <kind> its Records marks answer this. A stand-in: it reads only the prompt.
+zb_test_marked_holds() {
+    awk -v k="### $2:" -v a="${3:-holds — it holds}" '/^### / { on = (index($0, k) == 1) } on && /^- [A-Z0-9]+-[0-9]+ \([^)]*answer this/ { print $2 ": " a "\n" }' <<< "$1"
+}
+
+# zb_test_seen_holds <prompt> [own prefix] — what a model that finds nothing
+# against them answers: holds on each record its Records draws under a
+# kind it answers holds on, none of its own. A stand-in: it reads only the prompt.
+zb_test_seen_holds() {
+    awk -v px="${2:-}" '/^### / { on = 0 } /^Answer each by its id: holds/ { on = 1; next }
+        on && /^- [A-Z0-9]+-[0-9]+( \([^)]*\))?: / { id = $2; sub(/:$/, "", id); if (px == "" || index(id, px) != 1) print id ": holds — nothing found against it\n" }' <<< "${1:-}"
+}
+
+# zb_test_design_blocks <design records> <requirements> — design's blocks as
+# its dispatch writes them: the requirements in its inputs, its own records in
+# its artifacts folder (ADR-067 §2).
+zb_test_design_blocks() {
+    local _d="${1%/*}"
+    zb_test_stage_index "$_d/ix.json" "intake_records=$2" || return 1
+    ZBUILD_STAGE_INPUTS="$_d/ix.json" zb_test_dispatch_blocks design "$_d" hydrate intake || return 1
+    export ZBUILD_ARTIFACT_DIR="$_d"
+}

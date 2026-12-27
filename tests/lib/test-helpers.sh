@@ -375,7 +375,7 @@ _zb_test_stage_blocks() {
 }
 
 # zb_test_previous_work <state_file> <plugins_root> [consumer] — the engine's
-# Previous work block a later stage receives (ADR-067 §2), from the engine's
+# Records block a later stage receives (ADR-067 §2), from the engine's
 # own writers. The flow is the caller's _TPL_STAGES.
 zb_test_previous_work() {
     local state_file="$1" proot="$2" consumer="${3:-later}" sd

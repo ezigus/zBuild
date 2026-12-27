@@ -65,7 +65,7 @@ unset ZBUILD_GOAL 2>/dev/null || true
 export ZBUILD_ISSUE="$_ZB_ID"
 rm -f "$_REQ"
 _test_hydrate_run
-intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 assert_eq "[Q1] intake passes on an issue" "pass" \
     "$(jq -r '.outcome' "$ARTIFACT_DIR/intake-output.json" 2>/dev/null || echo MISSING)"
 assert_eq "[Q1] the list is intake's records file" "1|intake" "$(jq -r '"\(.output)|\(.by)"' "$_REQ" 2>/dev/null || echo MISSING)"
@@ -79,7 +79,7 @@ assert_eq "[Q1] no requirements.json is written" "no" "$([[ -e "$ARTIFACT_DIR/re
 # A pass that writes no list (a goal run) leaves later stages no list, though
 # an earlier run's records stay (ADR-077 §1: never started again).
 _clear_gh_mock
-ZBUILD_GOAL="A goal with no issue" ZBUILD_ISSUE=0 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+ZBUILD_GOAL="A goal with no issue" ZBUILD_ISSUE=0 zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
 # shellcheck source=../../scripts/lib/earlier-output.sh
 source "$REPO_ROOT/scripts/lib/earlier-output.sh"
 assert_eq "[Q1] after a goal run, later stages find no requirement list" "" "$(earlier_requirements "$ARTIFACT_DIR" 2>/dev/null)"
@@ -181,11 +181,12 @@ _Q4="$TEST_TEMP_DIR/q4"; _Q4A="$_Q4/state/artifacts"; mkdir -p "$_Q4A"
 printf 'scope: all\n' > "$_Q4/state/scope-manifest.md"
 _Q4R="$(zb_test_requirements "$_Q4/req/artifacts" '{"requirements":[{"id":"RQITEM-1","text":"fail on a missing file"},{"id":"RQITEM-2","text":"name the missing file"}]}')"
 zb_test_stage_index "$_Q4/state/stage-inputs.json" "intake_records=$_Q4R"
-ZBUILD_REPO_ROOT="$_Q4" ZBUILD_EVENTS_JSONL="$_Q4/events.jsonl" ZBUILD_STAGE_INPUTS="$_Q4/state/stage-inputs.json" \
+ZBUILD_REPO_ROOT="$_Q4" ZBUILD_STAGE_INPUTS="$_Q4/state/stage-inputs.json" zb_test_dispatch_blocks design "$_Q4/state" hydrate intake
+ZBUILD_REPO_ROOT="$_Q4" ZBUILD_EVENTS_JSONL="$_Q4/events.jsonl" ZBUILD_STAGE_INPUTS="$_Q4/state/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_Q4A" \
     _design_stage_run_inner "$_Q4/state/scope-manifest.md" "$_Q4A" >/dev/null 2>&1
 _P4="$(cat "$TEST_TEMP_DIR/q4-prompt" 2>/dev/null || true)"
-assert_contains "[Q4] the design prompt lists RQITEM-1 with its text" "$_P4" "RQITEM-1: open — fail on a missing file"
-assert_contains "[Q4] and RQITEM-2" "$_P4" "RQITEM-2: open — name the missing file"
+assert_contains "[Q4] the design prompt lists RQITEM-1 with its text, in Records" "$_P4" "- RQITEM-1 (answer this): fail on a missing file"
+assert_contains "[Q4] and RQITEM-2" "$_P4" "- RQITEM-2 (answer this): name the missing file"
 assert_contains "[Q4] and asks each SPEC to say which it covers" "$_P4" "requirements: <the ids of the requirements it covers"
 
 # ─── Q5: design's coverage call (#2369; was the spec-coverage stage) ─────────
@@ -196,10 +197,12 @@ _S5="$TEST_TEMP_DIR/q5"; mkdir -p "$_S5/artifacts"
 _S5D="$(zb_test_design "$_S5/artifacts" $'DSWORK: proposed — the gate fails\ntype: spec\ntag: code\nrequirements: RQITEM-1\nparts: When: it runs\nparts: Then: it is done\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
 _S5R="$(zb_test_requirements "$_S5/req/artifacts" '{"requirements":[{"id":"RQITEM-1","text":"the gate fails on a missing file"},{"id":"RQITEM-2","text":"the SPEC-2 label still passes"}]}')"
 : > "$_PROMPT"
-ZBUILD_REPO_ROOT="$_Q4" _design_validate "$_S5D" "$_S5R" "" "" "" T2 >/dev/null 2>&1
+zb_test_stage_index "$_S5/ix.json" "intake_records=$_S5R"
+ZBUILD_REPO_ROOT="$_Q4" ZBUILD_STAGE_INPUTS="$_S5/ix.json" zb_test_dispatch_blocks design "$_S5" hydrate intake
+ZBUILD_REPO_ROOT="$_Q4" ZBUILD_ARTIFACT_DIR="$_S5/artifacts" _design_validate "$_S5D" "$_S5R" "" "" "" T2 >/dev/null 2>&1
 _P5="$(cat "$_PROMPT")"
-assert_contains "[Q5] the coverage prompt lists RQITEM-1 with its text" "$_P5" "RQITEM-1: open — the gate fails on a missing file"
-assert_contains "[Q5] and RQITEM-2, whose words mention a SPEC label" "$_P5" "RQITEM-2: open — the SPEC-2 label still passes"
+assert_contains "[Q5] the coverage prompt lists RQITEM-1 with its text, in Records" "$_P5" "- RQITEM-1 (answer this): the gate fails on a missing file"
+assert_contains "[Q5] and RQITEM-2, whose words mention a SPEC label" "$_P5" "- RQITEM-2 (answer this): the SPEC-2 label still passes"
 assert_contains "[Q5] and says the list is what to judge" "$_P5" "For every requirement under TO JUDGE"
 
 # ─── Q6: issue-acceptance ────────────────────────────────────────────────────
@@ -215,12 +218,13 @@ cp "$_S5D" "$_S6/in/artifacts/design-output.json"
 cp "$_S5R" "$_S6/in/artifacts/intake-output.json"
 zb_test_stage_index "$_S6/stage-inputs.json" "hydrate_records=$_S6/in/artifacts/hydrate-output.json" "design_records=$_S6/in/artifacts/design-output.json" "intake_records=$_S6/in/artifacts/intake-output.json"
 : > "$_PROMPT"
+ZBUILD_STAGE_INPUTS="$_S6/stage-inputs.json" ZBUILD_REPO_ROOT="$_Q4" zb_test_dispatch_blocks issue-acceptance "$_S6" hydrate intake design build test
 ZBUILD_STAGE_INPUTS="$_S6/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_S6/artifacts" ZBUILD_REPO_ROOT="$_Q4" \
     issue_acceptance_run issue-acceptance "$_S6/pipeline-state.json" >/dev/null 2>&1
 _P6="$(cat "$_PROMPT")"
-assert_contains "[Q6] the issue-acceptance prompt shows RQITEM-1 as intake's record (#2679)" "$_P6" "RQITEM-1: open — the gate fails on a missing file"
-assert_contains "[Q6] and RQITEM-2" "$_P6" "RQITEM-2: open — the SPEC-2 label still passes"
-assert_contains "[Q6] and judges each one" "$_P6" "Judge every requirement in ISSUE REQUIREMENTS"
+assert_contains "[Q6] the issue-acceptance prompt shows RQITEM-1 as intake's record, in Records (#2679)" "$_P6" "- RQITEM-1 (answer this): the gate fails on a missing file"
+assert_contains "[Q6] and RQITEM-2" "$_P6" "- RQITEM-2 (answer this): the SPEC-2 label still passes"
+assert_contains "[Q6] and judges each one" "$_P6" "Judge every requirement record"
 
 cleanup_test_env
 print_test_results

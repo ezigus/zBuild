@@ -105,7 +105,7 @@ assert_eq "F2: iter 1 prompt opens with From the repo" "## From the repo" "${ite
 assert_contains "F3: iter 1 has the design's steps section" "$iter1_prompt" \
     "### THE PLAN'S STEPS"
 _f3_lp="$(tr '[:upper:]' '[:lower:]' <<< "$iter1_prompt")"
-_f3_lp="${_f3_lp//design part/}"  # a kind's name is a record's name
+_f3_lp="${_f3_lp//design part/}"; _f3_lp="${_f3_lp//design-part/}"  # a kind's name is a record's name
 if [[ "$_f3_lp" == *"the design"* ]]; then
     assert_fail "F3: build's prompt names no stage as an ordinary word (#2868: the plan, never the design)" "it says: the design"
 else
@@ -200,7 +200,7 @@ done
 # "verdict=pass and touched 0 file(s) … emit LOOP_COMPLETE immediately" was
 # obeyed verbatim by iteration 1 of run 35355623656 on a red suite.
 print_test_section "PRIOR BUILD is retired (ADR-067 §2)"
-# Build's own latest summary reaches it under the engine's Previous work, like
+# Build's own latest summary reaches it under the engine's Records, like
 # every stage's latest output; the build plugin no longer reads and words it.
 if declare -F _build_read_prior_build_summary >/dev/null 2>&1; then
     assert_fail "[PB] the PRIOR BUILD reader is gone" "still defined"

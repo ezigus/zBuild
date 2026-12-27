@@ -84,7 +84,7 @@ _intake() {
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     _test_hydrate_run
-    intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+    zb_test_intake_run "$STATE_FILE" >/dev/null 2>&1
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$_RES" 2>/dev/null || echo MISSING)"
     CALLS="$(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0)"
     WRITES="$(cat "$TEST_TEMP_DIR/writes" 2>/dev/null || echo 0)"
@@ -159,7 +159,7 @@ WRITE_REPLY='LOOP_COMPLETE'
 CHECK_REPLY='RQASKQ-1: closed — answered: an item not updated for a week'
 _intake
 assert_contains "[IU5] the check is shown the carried question, as a record" "$(_flat "$TEST_TEMP_DIR/check-1")" \
-    'RQASKQ-1: open — a week since opened, or a week since last updated; ASSUMED: a week since last updated'
+    '- RQASKQ-1: a week since opened, or a week since last updated; ASSUMED: a week since last updated'
 assert_contains "[IU5] ...and how to close it" "$(_flat "$TEST_TEMP_DIR/check-1")" "ASKQ-1: closed — answered: <the issue's words that answer it>"
 assert_eq "[IU6] intake passes" "pass" "$OUTCOME"
 assert_eq "[IU6] the answered question is no longer open" "" "$(_unclear)"

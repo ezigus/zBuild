@@ -15,8 +15,6 @@ _ZB_JUDGE_DIR="${BASH_SOURCE[0]%/*}"
 source "$_ZB_JUDGE_DIR/reply-units.sh"
 # shellcheck source=judge-quotes.sh
 source "$_ZB_JUDGE_DIR/judge-quotes.sh"
-# shellcheck source=judge-changed.sh
-source "$_ZB_JUDGE_DIR/judge-changed.sh"
 
 # _judge_emit <type> [k=v]... — an event, when the event bus is loaded (#2466).
 _judge_emit() { declare -F eb_emit_event >/dev/null 2>&1 && eb_emit_event "$@" 2>/dev/null; return 0; }

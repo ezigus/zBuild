@@ -72,7 +72,7 @@ ART="$ZBUILD_STATE_DIR/artifacts"
 # fails keeps its finding open (for design, for build).
 zb_test_hold_stage design_gate:DG:finding:design_gate
 _m="$ZBUILD_PLUGINS_ROOT/fixture/design_gate/manifest.yaml"
-awk '{ print } /^  creates:/ { print "  sees: [design-part]" }' "$_m" > "$_m.n" && mv -f "$_m.n" "$_m"
+awk '{ print } /^  creates:/ { print "  answers: [design-part]" }' "$_m" > "$_m.n" && mv -f "$_m.n" "$_m"
 zb_test_stages "$ZBUILD_PLUGINS_ROOT"
 OUTER_ROUND_FILE="$TEST_TEMP_DIR/outer-round"
 # The stub: DESIGN_GATE=pass|fail|fail-first-round, TEST=pass|fail|broken|breaks

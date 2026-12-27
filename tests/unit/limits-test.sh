@@ -80,7 +80,7 @@ _intake_list() {
           elif [[ -n "$_LR" && "$n" -gt 1 ]]; then printf '%s\n' "$_LR"
           else printf '%s\n' "$_LW"; fi
       }
-      mkdir -p "$1"; _intake_requirements_take "$ISSUE_JSON" "$1/intake-output.json" "$(zb_test_issue_texts "$1" "$ISSUE_JSON")" ) >/dev/null 2>&1
+      mkdir -p "$1"; zb_test_intake_blocks "$1" "$ISSUE_JSON"; _intake_requirements_take "$ISSUE_JSON" "$1/intake-output.json" "$1/hydrate-output.json" ) >/dev/null 2>&1
 }
 _lim() { jq -r --arg i "$2" '.records[] | select(.id == $i) | '"$3" "$1/intake-output.json" 2>/dev/null; }
 
@@ -117,8 +117,7 @@ _rl="$(acceptance_requirements_list "$REQR")"; _ll="$(acceptance_limits_list "$R
 assert_contains "[LM4] the requirement list holds the requirement" "$_rl" "- RQCLM-1: Add the claimed label"
 if [[ "$_rl" == *RQNCI-1* || "$_rl" == *RQSTG-1* ]]; then assert_fail "[LM4] ...and no limit" "$_rl"
 else assert_pass "[LM4] ...and no limit"; fi
-assert_contains "[LM4] the limits list holds each limit" "$_ll" "- RQNCI-1: Do not build a check of a CI job status"
-assert_contains "[LM4] ...both" "$_ll" "- RQSTG-1: Do not build"
+assert_eq "[LM4] the limits list names each limit by id: its words are its record's, under Records" "RQNCI-1 RQSTG-1" "$_ll"
 
 # ── LM5 ──────────────────────────────────────────────────────────────────────
 print_test_section "LM5: design's script check"
@@ -145,7 +144,8 @@ printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
   export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json" ZBUILD_RUN_ID=lm6 ZBUILD_STAGE_TRY=1
   _design_stage_run_inner "$FIX/state/scope-manifest.md" "$FIX/state/artifacts" ) >/dev/null 2>&1
 _dp="$(cat "$TEST_TEMP_DIR/design-prompt" 2>/dev/null)"
-assert_contains "[LM6] design's prompt shows each limit" "$_dp" "- RQNCI-1: Do not build a check of a CI job status"
+assert_eq "[LM6] design's prompt says where its limits are, naming none: Records draws them (records-drawn-once DO6)" "1|0" \
+    "$(grep -cx 'They are the requirement records marked limit, under Records.' <<< "$_dp")|$(awk '/^## Records$/{exit} 1' <<< "$_dp" | grep -c 'RQNCI-1')"
 assert_contains "[LM6] ...and says to write no SPEC or step for one" "$_dp" "Write no SPEC for a limit"
 
 # ── LM7 ──────────────────────────────────────────────────────────────────────
@@ -157,7 +157,7 @@ print_test_section "LM7: design's coverage check"
   _design_validate "$_d7" "$REQR" "" "$(acceptance_limits_list "$REQR")" "" T2
   printf '%s|%s' "$_DESIGN_VAL_OUTCOME" "$(jq '[.records[] | select(.kind == "finding" and .state == "open")] | length' "$_d7")" > "$TEST_TEMP_DIR/cov-out" ) >/dev/null 2>&1
 _cp="$(cat "$TEST_TEMP_DIR/cov-prompt" 2>/dev/null)"
-assert_contains "[LM7] the check is shown each limit" "$_cp" "- RQNCI-1: Do not build a check of a CI job status"
+assert_contains "[LM7] the check says where the limits are" "$_cp" "contradicts it. They are the requirement records marked limit, under Records."
 assert_contains "[LM7] ...and told a SPEC that does what one forbids contradicts it" "$_cp" "does what a limit forbids"
 assert_eq "[LM7] an answer with no line for a limit is complete" "|0" "$(cat "$TEST_TEMP_DIR/cov-out" 2>/dev/null)"
 
@@ -175,17 +175,22 @@ zb_test_test_run_output "$IN" pass 1 0 >/dev/null
 cp "$REQR" "$IN/intake-output.json"   # the run keeps every stage's outputs in one folder
 zb_test_stage_index "$S/stage-inputs.json" "hydrate_records=$IN/hydrate-output.json" "intake_records=$IN/intake-output.json" "design_records=$IN/design-output.json" "test_results=$IN/test-output.json"
 _ia() {
-    ( export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_REPO_ROOT="$G" _IA_REPLY="$1"
+    ( export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_REPO_ROOT="$G" _IA_REPLY="$1" ZBUILD_RUN_ID=limits ZBUILD_STAGE_TRY=1
       export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-054)
       # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
       source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
-      route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/ia-prompt"; printf '%s\n' "$_IA_REPLY"; }
+      # The first call's prompt: the judging call; a later one sees its holds.
+      : > "$TEST_TEMP_DIR/ia-prompt"
+      _route_call_claude() { [[ -s "$TEST_TEMP_DIR/ia-prompt" ]] || printf '%s' "${_ROUTE_PROMPT:-$*}" > "$TEST_TEMP_DIR/ia-prompt"; _ROUTE_RESPONSE="$_IA_REPLY"; return 0; }
       rm -f "$A/issue-acceptance-output.json"
+      zb_test_dispatch_blocks issue-acceptance "$S" hydrate intake design build test
       cd "$G" && issue_acceptance_run issue-acceptance "$S/pipeline-state.json" ) >/dev/null 2>&1
 }
 _ia $'RQCLM-1: holds — the label is added\n\nRQNCI-1: holds — no CI check is built\n\nRQSTG-1: holds — kept'
 _ip="$(cat "$TEST_TEMP_DIR/ia-prompt" 2>/dev/null)"
-assert_contains_lines "[LM8] issue-acceptance is shown each limit, as one" "$_ip" $'RQNCI-1: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: HYTEXT-1:4\nlimit: true'
+_l="$(grep -E '^- RQNCI-1( \([^)]*\))?: ' <<< "$_ip" || true)"
+assert_eq "[LM8] issue-acceptance is shown each limit, as one, in Records" "yes|yes" \
+    "$([[ "$_l" == "- RQNCI-1 (answer this): Do not build a check of a CI job status through the GitHub Actions API;"* ]] && echo yes || echo no)|$([[ "$_l" == *"; limit: true"* ]] && echo yes || echo no)"
 assert_contains "[LM8] ...and asked whether the change breaks it" "$_ip" "with type: broken-limit and the limit's id on its about: line"
 assert_eq "[LM8] every limit kept: it passes" "pass" "$(jq -r '.outcome' "$A/issue-acceptance-output.json" 2>/dev/null)"
 _ia $'RQCLM-1: holds — the label is added\n\nRQSTG-1: holds — kept\n\nIACICK: open — the change adds a CI status check — ACCEPTED IF: no check of a CI job status is built\ntype: broken-limit\nabout: RQNCI-1\nfix: change\nquote: core/a.sh | ci_job_status_check() { :; }'
@@ -217,7 +222,7 @@ print_test_section "LM10: an id keeps its kind"
       else printf 'RQNCI-1: open — a check of a CI job status through the GitHub Actions API\nlimit: false\n'; fi
   }
   # A changed issue: an unchanged one keeps the records and asks no model.
-  _intake_requirements_take "${ISSUE_JSON/first stage./first stage, every run.}" "$REQ/intake-output.json" "$(zb_test_issue_texts "$REQ" "${ISSUE_JSON/first stage./first stage, every run.}")" ) >/dev/null 2>&1
+  zb_test_intake_blocks "$REQ" "${ISSUE_JSON/first stage./first stage, every run.}"; _intake_requirements_take "${ISSUE_JSON/first stage./first stage, every run.}" "$REQ/intake-output.json" "$REQ/hydrate-output.json" ) >/dev/null 2>&1
 assert_contains "[LM10] a limit made a requirement is asked again" "$(cat "$TEST_TEMP_DIR/ip10-2" 2>/dev/null)" "limit of RQNCI-1 is set already"
 
 # ── LM12 ─────────────────────────────────────────────────────────────────────

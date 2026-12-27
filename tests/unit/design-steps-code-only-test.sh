@@ -17,10 +17,11 @@
 # S2 [change] a step that names only code passes that check
 # S3 [change] design keeps each step's words and areas as its step records, in
 #             order (#2678: design's records)
-# S4 [change] build's prompt holds the design's steps
+# S4 [change] build's prompt says where the design's steps are (Records draws them)
 # T5 [change] build's prompt gives it no file list (#2508: it may change any
 #             file outside the test folders), so it names no test file
-# S5 [change] test-author's prompt holds no step of the design
+# (S5: test-author's Records draws the design's parts, its steps among them —
+#  its manifest lists design-part, ADR-067 §2.)
 # S6 [change] test-author's prompt holds the issue's text, so the files the
 #             issue names for its tests are in front of it
 set -uo pipefail
@@ -146,14 +147,12 @@ cp "$STEPS" "$BAD/"; cp "$ST/scope-manifest.md" "$BST/"
         "$BAD/build-output.json" "$BAD" >/dev/null 2>&1
 ) || true
 _bp="$(cat "$BAD/build-prompt.txt" 2>/dev/null)"
-assert_contains "[S4] build's prompt holds the design's first step" "$_bp" "guard the read in a.sh"
-assert_contains "[S4] ...and its second" "$_bp" "export the flag and check it"
+assert_contains "[S4] build's prompt says where the design's steps are" "$_bp" "the design-part records of type step, under Records"
 _lacks "[T5] build's prompt gives it no file list" "$_bp" "### Scope"
 _lacks "[T5] ...and names no test file" "$_bp" "tests/acc-test.sh"
 
 # ── S5 / S6: test-author's prompt ────────────────────────────────────────────
-# A design with a step, even one on a test file, shows test-author no step:
-# no step of the design is.
+# A design with a step on a test file: test-author is shown the issue.
 TAD="$(_draft "set the flag in the test|tests/acc-test.sh")"
 cp "$TAD" "$AD/design-output.json"
 zb_test_issue_output "$AD" "ISSUE-WORDS-1769: the tests go in tests/unit/acc-test.sh" >/dev/null
@@ -169,19 +168,18 @@ zb_test_stage_index "$ST/stage-inputs.json" "design_records=$AD/design-output.js
         printf '%s' "$2" > "$_P"; printf 'authored\n'; return 0
     }
     resolve_tier() { printf 'T2'; }
-    route_to_model_loop() { cp "$2" "$_P"; _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"; return 0; }
+    route_to_model_loop() { cp "$2" "$_P"; zb_test_author_holds "$(cat "$2")"; _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"; return 0; }
     TR="$TEST_TEMP_DIR/ta-repo"; mkdir -p "$TR/tests"
     printf '%s\n' 'assert_eq "[DSWORK-1] placeholder" "1" "$got"' > "$TR/tests/acc-test.sh"
     ( cd "$TR" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
         && git add -A && git commit -q -m seed ) >/dev/null 2>&1
     export ZBUILD_REPO_ROOT="$TR" ZBUILD_ARTIFACT_DIR="$AD" ZBUILD_STATE_DIR="$ST" ZBUILD_STAGE_INPUTS="$ST/stage-inputs.json"
     printf '{}' > "$ST/pipeline-state.json"
+    zb_test_dispatch_blocks test-author "$ST" hydrate design   # its blocks, Records among them
     test_author_run "test-author" "$ST/pipeline-state.json" >/dev/null 2>&1
 ) || true
 _tp="$(cat "$TEST_TEMP_DIR/ta-prompt.txt" 2>/dev/null)"
-assert_contains "[S5] test-author's prompt was written" "$_tp" "REQUIREMENTS:"
-_lacks "[S5] test-author's prompt holds no step of the design" "$_tp" "set the flag in the test"
-assert_contains "[S6] test-author's prompt holds the issue's text" "$_tp" "ISSUE-WORDS-1769: the tests go in tests/unit/acc-test.sh"
+assert_contains "[S6] test-author's prompt holds the issue's text, under Records" "$(awk '/^## Records$/{on=1;next} /^## /{on=0} on' <<< "$_tp")" "ISSUE-WORDS-1769: the tests go in tests/unit/acc-test.sh"
 
 cleanup_test_env
 print_test_results

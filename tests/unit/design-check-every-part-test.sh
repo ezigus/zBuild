@@ -83,15 +83,17 @@ DSWIRE: proposed — the runner
 type: wiring
 files: core/pipeline/runner.sh'
 DECI=$'\n\nDSDECI: proposed — The claim lives in core/claim/claim.sh, which calls gh issue edit itself.\ntype: decision'
-RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQCLAM-1","text":"the run adds the claimed label before the first stage"}]}')"
+RF="$(zb_test_requirements "$TEST_TEMP_DIR/req/artifacts" '{"requirements":[{"id":"RQCLAM-1","text":"the run adds the claimed label before the first stage"}]}')"
 ISSUE='ISSUE-WORDS-2567: claim through the coordinator'
+# The issue's words, as the run holds them: its text records, beside the requirements.
+zb_test_issue_texts "$TEST_TEMP_DIR/req/artifacts" "$(jq -nc --arg b "$ISSUE" '{title: "Claim an issue", body: $b}')" > /dev/null
 QCODE='plugins/claim/plugin.sh | claim_coordinator_claim() { gh issue edit "$1" --add-label "$2"; }'
 TERMS='- **Claim coordinator:** the ADR-005 plugin kind. The engine calls its claim and release hooks through the plugin registry. The label calls (gh issue edit) live in the plugin, not in core/.'
 OK=$'RQCLAM-1: holds — covered by DSCLAI-1\n\nDSCLAI-1: holds — it holds'
 OKS=$'\n\nDSBRDG-1: holds — it holds\n\nDSSHAP-1: holds — it holds'
 _f() { printf '\n\nDSCHCK: open — %s — ACCEPTED IF: it is accepted\ncheck: %s\nabout: %s\nquote: %s' "$1" "$2" "$3" "$4"; }
 _fresh() { REC="$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$DESIGN${1-$DECI}")"; }
-_run() { : > "$_P_FILE"; _REPLY="$1"; ZBUILD_REPO_ROOT="$XR" _design_validate "$REC" "$RF" "$ISSUE" "" "$TERMS" T2
+_run() { : > "$_P_FILE"; _REPLY="$1"; zb_test_design_blocks "$REC" "$RF"; ZBUILD_REPO_ROOT="$XR" _design_validate "$REC" "$RF" "$ISSUE" "" "$TERMS" T2
     FX="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and (.fields.check // "" | startswith("validator:"))) | "\(.fields.about)|\(.fields.check)|\(.text)"] | join("\n")' "$REC" 2>/dev/null)"; }
 
 print_test_section "E1: one rule for every part"
@@ -125,7 +127,7 @@ _fresh; _run "$OK"$'\n\nDSBRDG-1: holds — it holds\n\nDSDECI-1: holds — it h
 assert_eq "[P1] one bad finding: the check ends unusable" "unusable" "$_DESIGN_VAL_OUTCOME"
 _run $'DSSHAP-1: holds — it holds'
 assert_eq "[P1] the next try asks only for what is missing; its good verdicts were kept" "|DSSHAP-1" \
-    "$_DESIGN_VAL_OUTCOME|$(awk '/^TO JUDGE/{getline; print; exit}' "$_P_FILE")"
+    "$_DESIGN_VAL_OUTCOME|$(zb_test_marked "$(cat "$_P_FILE")")"
 
 print_test_section "E5/E6: the decisions"
 _fresh; _run "$OK$OKS$(_f "the decision: the terms put the label calls in the plugin" contradicts DSDECI-1 "which calls gh issue edit itself")"
@@ -154,9 +156,9 @@ _fresh; _run "$OK$OKS"$'\n\nDSDECI-1: holds — it holds'
 REC="$(zb_test_design "$(dirname "$REC")" $'DSDECI: proposed — The claim lives in the plugin, which calls the plugin hooks.\ntype: decision')"
 _run $'DSDECI-2: holds — it holds'
 assert_eq "[E9] a decisions-only change: the kept answers stand" "" "$_DESIGN_VAL_OUTCOME"
-assert_contains "[E9] ...only the decision is judged" "$(tr -s "[:space:]" " " < "$_P_FILE")" "TO JUDGE — the parts, questions and requirements you answer; the others are unchanged since you judged them: DSDECI-2 "
+assert_eq "[E9] ...only the decision is judged: the one record marked answer this" "DSDECI-2" "$(zb_test_marked "$(cat "$_P_FILE")")"
 assert_contains "[E9] ...shown the decision" "$(cat "$_P_FILE")" "which calls the plugin hooks"
-assert_contains "[E9] ...shown the requirements, though not asked" "$(cat "$_P_FILE")" "RQCLAM-1: open — the run adds the claimed label before the first stage"
+assert_contains "[E9] ...shown the requirements, though not asked" "$(cat "$_P_FILE")" "RQCLAM-1 (requirement): the run adds the claimed label before the first stage"
 assert_contains "[E9] ...and the issue's own words" "$(cat "$_P_FILE")" "ISSUE-WORDS-2567: claim through the coordinator"
 
 cleanup_test_env

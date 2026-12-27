@@ -74,7 +74,7 @@ _ANS='_ans() { zb_rec_answer "$1" "$2" "$(zb_rec_message engine "$2" "$3" "$3" "
 _wp intake RQ '  creates: [requirement]' '    local _r; [[ -s "$A/intake-output.json" ]] || zb_rec_new_v _r "$A/intake-output.json" intake requirement RQFLAG "the tool reads the flag once" > /dev/null'
 # design: its status on the requirement; a part, once; build's open finding answered fixed.
 # shellcheck disable=SC2016
-_wp design DS $'  creates: [design-part, finding]\n  sees: [requirement]' "    $_ANS"'
+_wp design DS $'  creates: [design-part, finding]\n  answers: [requirement]' "    $_ANS"'
     local _d _f; _ans "$A/design-output.json" design RQFLAG-1 holds "$A/intake-output.json"
     jq -e "any(.records[]?; .kind == \"design-part\")" "$A/design-output.json" > /dev/null 2>&1 \
         || zb_rec_new_v _d "$A/design-output.json" design design-part DSPART "the flag is read once" "{}" > /dev/null
@@ -83,7 +83,7 @@ _wp design DS $'  creates: [design-part, finding]\n  sees: [requirement]' "    $
 # build: its status on the part; its own answered finding closed; in the rounds
 # BUILD_FINDS names, a finding meant for design.
 # shellcheck disable=SC2016
-_wp build BU $'  creates: [finding, change]\n  sees: [design-part]' "    $_ANS"'
+_wp build BU $'  creates: [finding, change]\n  answers: [design-part]' "    $_ANS"'
     local _f _i; _ans "$A/build-output.json" build DSPART-1 holds "$A/design-output.json"
     _f="$(jq -r "[.records[]? | select(.kind == \"finding\" and .state == \"open\") | .id][0] // \"\"" "$A/build-output.json" 2>/dev/null)"
     [[ -z "$_f" ]] || zb_rec_move "$A/build-output.json" build "$_f" closed > /dev/null

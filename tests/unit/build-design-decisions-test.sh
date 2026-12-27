@@ -7,11 +7,11 @@
 # from design's decision records.
 #
 # D1: a decision → prompt contains the ## THE PLAN'S DECISIONS header.
-# D2: prompt contains the decision's words.
+# D2: build's own section names no decision: its words are its record's, under
+#     Records (design-build-decisions-flow IT3, ADR-067 §2).
 # D3: no design → no ## THE PLAN'S DECISIONS section (omit guard).
 # D4: a design with no decision → no section.
 # D5: every decision is read, none dropped after the first.
-# D6: the cap (_BUILD_DESIGN_DECISIONS_MAX_LINES) is honored.
 # H:  _build_read_design_decisions returns empty for a design with no decision,
 #     and for an absent file.
 set -euo pipefail
@@ -92,7 +92,7 @@ _run_build() {
 D1="$(zb_test_design "$ARTIFACT_DIR" "$SPEC"$'\n\nDSDECI: proposed — Build must register the new event in config/event-schema.json before LOOP_COMPLETE.\ntype: decision')"
 prompt="$(_run_build)"
 assert_contains "D1: prompt contains the ## THE PLAN'S DECISIONS header" "$prompt" "## THE PLAN'S DECISIONS"
-assert_contains "D2: prompt contains the decision's words" "$prompt" "register the new event in config/event-schema.json"
+assert_eq "D2: build's own section names no decision: its record is under Records" "0" "$(awk '/^## What you judge against$/{on=1;next} /^## /{on=0} on' <<< "$prompt" | grep -c 'DSDECI-')"
 
 # ─── D3: no design → no section THE PLAN'S DECISIONS ─────────────────────────────
 mv "$D1" "$TEST_TEMP_DIR/d1-output.json"
@@ -116,19 +116,7 @@ mv "$D4" "$TEST_TEMP_DIR/d4-output.json"
 # ─── D5: every decision is read ──────────────────────────────────────────────
 D5="$(zb_test_design "$TEST_TEMP_DIR/d5" "$SPEC"$'\n\nDSDECI: proposed — the first decision\ntype: decision\n\nDSDECI: proposed — the decision after it\ntype: decision')"
 d5_out="$(_build_read_design_decisions "$D5" 2>/dev/null || true)"
-assert_contains "D5: the first decision is read" "$d5_out" "the first decision"
-assert_contains "D5: ...and the one after it" "$d5_out" "the decision after it"
-
-# ─── D6: the cap is honored ──────────────────────────────────────────────────
-_d6="$SPEC"; for i in $(seq 1 40); do _d6+=$'\n\n'"DSDECI: proposed — decision line $i"$'\ntype: decision'; done
-D6="$(zb_test_design "$TEST_TEMP_DIR/d6" "$_d6")"
-d6_out="$(_BUILD_DESIGN_DECISIONS_MAX_LINES=5 _build_read_design_decisions "$D6" 2>/dev/null || true)"
-d6_lines="$(grep -c 'decision line' <<< "$d6_out" || true)"
-if [[ "$d6_lines" -ge 1 && "$d6_lines" -le 5 ]]; then
-    assert_pass "D6: the cap is honored (${d6_lines} <= 5 lines)"
-else
-    assert_fail "D6: the cap must bound the output" "got $d6_lines lines"
-fi
+assert_eq "D5: every decision is named, the first and the one after it" "DSDECI-1, DSDECI-2" "$d5_out"
 
 # ─── H: helper returns empty for a design with no decision / an absent file ──
 h_out="$(_build_read_design_decisions "$TEST_TEMP_DIR/d4-output.json" 2>/dev/null || true)"

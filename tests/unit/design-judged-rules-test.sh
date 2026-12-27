@@ -78,8 +78,8 @@ _dp="$(_flat "$_dp_raw")"
 
 # The check's prompt (design's validator: #2678, in the record form); it says
 # its rules whatever it judges.
-_cp="$(_flat "$(_dval_prompt_own; _dval_prompt_judge "the issue" "RQX-1: open — x" "DSX-1: proposed — x")")"
-_cp_none="$(_flat "$(_dval_prompt_own; _dval_prompt_judge "" "" "DSX-1: proposed — x")")"
+_cp="$(_flat "$(_dval_prompt_own; _dval_prompt_judge "RQX-1" "DSX-1" "" "" "the issue")")"
+_cp_none="$(_flat "$(_dval_prompt_own; _dval_prompt_judge "" "DSX-1")")"
 
 # Design's prompt on a later try: its records are on disk, which design refines
 # (#1608's failures were on tries 2 and 3).
@@ -273,15 +273,16 @@ done <<< "$_dp_raw"
 assert_eq "[JR9] every line of the section is a line of a heredoc in judged-rules.sh" "" "$_stray"
 
 # ── JR10: the check's whole prompt says what it said before ────────────────
-# The golden is the check's prompt as #2678 made it, with what each status carries (#2802) (design's validator, in the
-# record form), with every section and with the fewest: byte for byte.
+# The golden is the check's prompt (design's validator; the records it judges
+# named by id, drawn under Records), with every section and with the
+# fewest: byte for byte.
 _jr10="$TEST_TEMP_DIR/check-prompt.txt"
 {
     printf '=== every section ===\n'
     _dval_prompt_own
-    _DVAL_PARTS="DSX-1" _DVAL_REQS="RQX-1" _dval_prompt_judge "the issue" "RQX-1: open — x" "DSX-1: proposed — x" "LMX-1: no" "TERM: word" /base
+    _DVAL_PARTS="DSX-1" _DVAL_REQS="RQX-1" _dval_prompt_judge "RQX-1" "DSX-1" "LMX-1" /base "the issue"
     printf '=== the fewest ===\n'
-    _DVAL_PARTS="" _DVAL_REQS="" _dval_prompt_judge "" "" ""
+    _DVAL_PARTS="" _DVAL_REQS="" _dval_prompt_judge "" ""
 } > "$_jr10" 2>/dev/null
 assert_eq "[JR10] the check's whole prompt is byte for byte what it was" "same" \
     "$(cmp -s "$_jr10" "$REPO_ROOT/tests/golden/design-check-prompt.golden" && echo same || diff "$REPO_ROOT/tests/golden/design-check-prompt.golden" "$_jr10" | sed -n '1,6p')"

@@ -147,7 +147,7 @@ assert_eq "[O7] a failed outcome is an open item, by its stage (lint-gate, #2754
 
 # O8 retired: contract 2 is no longer read — contract2-retired-test V2.
 
-print_test_section "O9: Previous work reads a contract-3 result"
+print_test_section "O9: Records reads a contract-3 result"
 # shellcheck source=../../scripts/lib/stage-prompt.sh
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh" 2>/dev/null || true
 # shellcheck source=../../core/pipeline/input-resolve.sh

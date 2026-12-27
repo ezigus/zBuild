@@ -53,7 +53,7 @@ YAML
 load_template "$TPL" >/dev/null 2>&1
 
 # A stage that ends with the next word of $OUTCOMES (the last repeats), changes
-# its work file each try, and writes the Previous work each try is shown.
+# its work file each try, and writes the Records each try is shown.
 P="$TEST_TEMP_DIR/plugins/agent/answerer"; mkdir -p "$P"
 cat > "$P/manifest.yaml" <<'MF'
 id: answerer

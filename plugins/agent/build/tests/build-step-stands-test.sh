@@ -78,19 +78,20 @@ _route_loop_close_final_banner() { return 0; }
 MOCK_REPLY=""
 route_to_model_loop() {
     _ROUTE_LOOP_ITERATIONS=1; _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"; _ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"
-    cp "$2" "$TEST_TEMP_DIR/build-prompt"; printf '%s\n' "$MOCK_REPLY" > "$AD/build-reply.txt"; return 0
+    cp "$2" "$TEST_TEMP_DIR/build-prompt"; printf '%s\n\nDSCLM-1: holds — it is asked\n\nDSDOCS-1: holds — it is asked\n' "$MOCK_REPLY" > "$AD/build-reply.txt"; return 0
 }
 CALLS="$TEST_TEMP_DIR/calls"; JPROMPT="$TEST_TEMP_DIR/judge-prompt"
 # The check notes holds on each change record it is shown.
 route_to_model() {
-    local i; printf 'x\n' >> "$CALLS"; printf '%s' "$2" > "$JPROMPT"
-    for i in $(grep -oE '^BU[A-Z0-9]+-[0-9]+: done' <<< "$2" | cut -d: -f1 | sort -u); do printf '%s: holds — it holds\n\n' "$i"; done
+    printf 'x\n' >> "$CALLS"; printf '%s' "$2" > "$JPROMPT"
+    zb_test_marked_holds "$2" change
 }
 AD=""
 _run() {   # <case> <build reply> [reuse]
-    AD="$TEST_TEMP_DIR/$1"; [[ "${3:-}" == reuse ]] || { rm -rf "$AD"; mkdir -p "$AD"; }
+    AD="$TEST_TEMP_DIR/$1/state/artifacts"; [[ "${3:-}" == reuse ]] || { rm -rf "${AD%/*/*}"; mkdir -p "$AD"; cp "$DESIGN" "$AD/design-output.json"; }
     MOCK_REPLY="$2"; : > "$CALLS"; rm -f "$JPROMPT"
-    _build_stage_run_inner "" "$DESIGN" "$AD/diff.patch" "$AD/build-output.json" "$AD" >"$AD/log" 2>&1 || true
+    ZBUILD_ARTIFACT_DIR="$AD" zb_test_dispatch build "${AD%/*}" design   # its inputs and blocks, as the engine hands them on
+    _build_stage_run_inner "" "$AD/design-output.json" "$AD/diff.patch" "$AD/build-output.json" "$AD" >"$AD/log" 2>&1 || true
 }
 _outcome() { jq -r '.outcome // "none"' "$AD/build-output.json" 2>/dev/null || echo none; }
 _findings() { jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | .text] | join("\n")' "$AD/build-output.json" 2>/dev/null; }

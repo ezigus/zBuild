@@ -44,7 +44,7 @@ print_test_section "SPEC-2: no feedback edge"
 
 # #1979: the gate-aggregator→build edge is retired, and with it every template
 # feedback wire (ADR-067 §1, amended 2026-10-12): a failing gate's detail
-# reaches build under Previous work. SPEC-1 below asserts it arrives.
+# reaches build under Records. SPEC-1 below asserts it arrives.
 assert_eq "[SPEC-2] simple.yaml declares no feedback edge" "" \
     "$(/usr/bin/grep -nE '^[[:space:]]+feedback:[[:space:]]*$' "$REPO_ROOT/config/templates/simple.yaml" || true)"
 
