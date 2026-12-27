@@ -55,6 +55,9 @@
 #             creates the kind each names
 # W14 [change] (audit B: F17) each kind's words reach the stage with what each
 #             means, as its creator's manifest says, in that order
+# W19 [guard] a long Records (1500 records of each of two kinds, words not all
+#             ASCII) is split into its kinds and its own notes in a time that
+#             grows with its length, not its square (performance lens, #2879)
 # W12 [change] a judging call is shown none of the records: they are its
 #             stage's own work (#2470), taken out with its own section; it is
 #             shown the run's kinds, which are no stage's work (#2677 R1)
@@ -255,12 +258,12 @@ _n10b="$(_nomk build "$REPO_ROOT/config/stages/build.yaml")"
 assert_contains "[W10] with no makers to read, build (it creates changes) owes test's finding for the change" "$_n10b" "$_tb"
 _n10d="$(_nomk design "$REPO_ROOT/config/stages/design.yaml")"
 _no "[W10] ...design, which creates no changes, owes it not" "$_n10d" "$_tb"
-# A group capped: 30 findings for build, the first 25 in full.
+# No cap: 30 findings for build, every one in full, none held back.
 for _i in $(seq 1 30); do zb_rec_new_v _x "$ART/test-output.json" test finding TEMANY "finding $_i of many" '{"about": "DSSTEP-1", "fix": "change"}'; done
 _B10b="$(_pw build)"
-assert_contains "[W10] a group past its limit says how many more are not shown, and that they come once these are answered" "$_B10b" "more not shown yet: they come once these are answered"
-_no "[W10] ...and does not show them" "$_B10b" "finding 30 of many"
-# The cap's fixture closed again: one section holds every stage's findings
+assert_contains "[W10] a group of 30 shows every one, the last too" "$_B10b" "finding 30 of many"
+_no "[W10] ...and holds none back" "$_B10b" "not shown"
+# The fixture closed again: one section holds every stage's findings
 # (#2863), so later checks see a lens's finding within the cap.
 for _x in $(jq -r '.records[] | select(.text | test(" of many$")) | .id' "$ART/test-output.json"); do
     zb_rec_move "$ART/test-output.json" test "$_x" closed > /dev/null
@@ -329,6 +332,25 @@ assert_contains "[W12] ...but it is shown the run's kinds: they are no stage's w
 _J12b="$(_ZB_SP_MARK_OWN=1; _pw issue-acceptance)"; _jo=""; _jf=""
 _sp_own_notes_split_v _jo _jf "$_J12b" 2>/dev/null || true
 assert_contains "[W12] ...as is a stage whose every call judges" "$_jf" "- requirement: what the issue asks for"
+
+# ── W19 ──────────────────────────────────────────────────────────────────────
+# shellcheck source=../../scripts/lib/timeout-cmd.sh
+source "$REPO_ROOT/scripts/lib/timeout-cmd.sh"
+_w19() {
+    local s="" w="" i
+    for ((i = 0; i < 1500; i++)); do w+=$'\n'"- DSPART-$i: a part — é, words that pad the line out a little more"; done
+    s="### design-part: parts$w"$'\n\n'"### finding: findings$w"
+    # shellcheck disable=SC2034  # jo, kp, ko: filled or read by name
+    local want="${s}tail" jo="" jf="" out
+    _sp_own_notes_split_v jo jf "$s$_ZB_SP_OWN_BEGIN own $_ZB_SP_SECT_BEGIN j $_ZB_SP_SECT_END$_ZB_SP_OWN_END""tail"
+    # shellcheck disable=SC2034
+    local -A kp=() ko=(); out="$(_sp_kind_sections "$jf" "" kp ko)"
+    local n=0 l; while IFS= read -r l; do [[ "$l" == '### '* ]] && n=$((n + 1)); done <<< "$out"
+    printf '%s|%s' "$([[ "$jf" == "$want" ]] && echo same || echo differs)" "$n"
+}
+_acceptance_timeout_prefix 20 2
+_o19="$(zb_timeout_run _ACCEPTANCE_TOUT bash -c 'source "$1/scripts/lib/stage-prompt.sh" 2>/dev/null; eval "$2"; _w19' _ "$REPO_ROOT" "$(declare -f _w19)" 2>&1)" || _o19+=" rc=$?"
+assert_eq "[W19] a long Records split into its own notes and its two kinds, within 20 s" "same|2" "$_o19"
 
 # ── W4 ───────────────────────────────────────────────────────────────────────
 printf '{"output": 1, "by": "test", "records": "not a list"}' > "$ART/test-output.json"

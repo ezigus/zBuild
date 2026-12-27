@@ -95,7 +95,7 @@ assert_contains "[CA1] ...and the renamed one" "$CH" $'tests/old-name-test.sh\tt
 assert_contains "[CA1] ...and the one renamed then removed, as removed" "$CH" $'D\ttests/rd-test.sh'
 assert_contains "[CA1] ...and a link it staged to a file not written yet" "$CH" $'A\ttests/link'
 _r="$(jq -r .reason "$A/test-author-output.json" 2>/dev/null)"
-if [[ "$_r" == "changed "[1-9]*" test file(s)"* ]]; then assert_pass "[CA1] ...and the stage says it changed them"
+if [[ "$_r" == *" "[1-9]*" changed this try"* ]]; then assert_pass "[CA1] ...and the stage says it changed them"
 else assert_fail "[CA1] ...and the stage says it changed them" "$_r"; fi
 
 # ── CA2 ──────────────────────────────────────────────────────────────────────

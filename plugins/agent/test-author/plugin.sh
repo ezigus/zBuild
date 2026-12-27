@@ -424,7 +424,7 @@ EOF
         _ta_commit_testfiles "$design" "$repo" "tests: acceptance assertions for $n SPEC(s), still failing their check"
         _ta_records_set "$art" all test "$(printf '%s\n' "${_TA_CORR_FINDINGS[@]}")" || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "unusable" \
-            "changed $_TA_CHANGED test file(s); $(( ${#_TA_CORR_FINDINGS[@]} + ${_TA_CHECK_OPEN:-0} )) finding(s) about its assertions are open — the next try fixes them" "$n"
+            "@files@; $(( ${#_TA_CORR_FINDINGS[@]} + ${_TA_CHECK_OPEN:-0} )) finding(s) about its assertions are open — the next try fixes them" "$n"
         return 1
     fi
 
@@ -440,7 +440,7 @@ EOF
     _ta_emit "test_author.authored" "specs=$n"
     _ta_records_set "$art" all || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
     _ta_write_result "$art" "pass" \
-        "changed $_TA_CHANGED test file(s); acceptance assertions for $n SPEC(s) from the plan's SPECs" "$n"
+        "@files@; acceptance assertions for $n SPEC(s) from the plan's SPECs" "$n"
     return 0
 }
 

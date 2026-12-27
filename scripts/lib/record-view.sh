@@ -75,6 +75,8 @@ def isopen: .state as $st | ($rules[.kind].closed | index($st)) == null;
 def isfinding: $rules[.kind].fields.about.holds == "id";
 # A question or a note: the reported types of the kind (audit C1).
 def isreported: ((.fields | objects | .type) // "") as $t | ($rules[.kind].reported // []) | index([$t]) != null;
+# A type no stage states a status on (the title of a plan, ADR-077 §6): shown, never owed.
+def nostatus: ((.fields | objects | .type) // "") as $t | ($rules[.kind].no_status // []) | index([$t]) != null;
 # "<answers>|<sees>" (zb_manifest_kinds_v): list 0, the kinds a stage
 # answers; 1, those it only sees.
 def kindlist($i): (split("|")[$i] // "") | split(" ") | map(select(. != ""));
@@ -104,7 +106,7 @@ def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entri
         # A record in a state its raiser owes a move from (raiser_owes: a
         # requirement in rejudge) waits on its raiser first (audit D2/D3).
         else ((if ($rules[$r.kind].raiser_owes // []) | index([$r.state]) then [$m.px[$r.id[0:2]] // $r.by] else [] end)
-              + [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)]) as $w
+              + (if ($r | nostatus) then [] else [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)] end)) as $w
         | {key: .id, value: {done: (($w | length) == 0 and ($named[.id] | not)), waits: $w, nobody: null}} end] | from_entries;
 # The one router (audit B: F1, D1, F2, F31): what the stage writing as $by (its
 # manifest id $self) is shown, over the view, each {r, how, g} (g: the group,
@@ -118,9 +120,8 @@ def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entri
 # of another stage, of either, that are not gone (a step done): every record of
 # the kinds it lists is shown, once (ADR-067 §2); "done", "gone", "wrong" and "fixed", its own
 # done records, gone records, overturned findings and closed findings (audit
-# F30); "more" and "ixmore", those past a group'"'"'s cap (25 in full, 40 one
-# line each) of another stage'"'"'s records, those it has answered last: shown
-# next time, and neither carried nor owed now. Its own are never capped. Records draws it; the
+# F30). Nothing is held back: every record of the kinds it lists is drawn
+# (ADR-067 §4), those of another stage it has not answered first. Records draws it; the
 # stage'"'"'s message carries every record it draws and owes an answer to each
 # finding of another stage'"'"'s drawn in full with no current answer of its own.
 def stagesel($by; $self; $sv; $ro; $m; $dm): . as $v | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
@@ -128,8 +129,9 @@ def stagesel($by; $self; $sv; $ro; $m; $dm): . as $v | ($v | map({key: .id, valu
       # Its own closed (audit F30): gone (a gone state of the kind), judged wrong (a
       # finding overturned), fixed (a finding closed: drawn on no list), done.
       | (if $r.by == $by then (if ($op | not) then (if (($rules[$r.kind].gone // []) | index([$r.state])) != null then "gone"
-             elif $f then (if $r.state == rec_knockedto then "wrong" else "fixed" end) else "done" end) elif ($f | not) and ($dm[$r.id].done // false) then "done" else "full" end)
+             elif $f then (if $r.state == rec_knockedto then "wrong" else "fixed" end) else "done" end) elif ($f | not) and ($dm[$r.id].done // false) and ($r | nostatus | not) then "done" else "full" end)
          elif $f then (if $op and ($r | targets($m; $kindof) | index([$self])) then "full" else null end)
+         elif ($sv | index([$r.kind])) and ($r | nostatus) then (if $op then "seen" elif $gone then null else "index" end)
          elif ($sv | index([$r.kind])) then (if ($op | not) then (if $gone then null else "index" end)
              elif ($dm[$r.id].done // false) or any($r.statuses[]; .by == $by) then "index" else "full" end)
          elif ($ro | index([$r.kind])) then (if $op then "seen" elif $gone then null else "index" end)
@@ -137,10 +139,8 @@ def stagesel($by; $self; $sv; $ro; $m; $dm): . as $v | ($v | map({key: .id, valu
       | select($how != null) | if $how == "seen" then {r: $r, how: "full", g: $r.kind, ro: true} else {r: $r, how: $how, g: $r.kind} end] as $items
   | [($items | map(.g) | onceeach)[] as $g | [$items[] | select(.g == $g)] as $gi
       | ($gi[] | select(.how == "full" and .r.by == $by)),
-        ([$gi[] | select(.how == "full" and .r.by != $by)] | (map(select(any(.r.statuses[]; .by == $by) | not)) + map(select(any(.r.statuses[]; .by == $by))))
-         # A read record waits on no answer, so none is held back (ADR-067 §4).
-         | to_entries[] | .value + (if .key >= 25 and (.value.ro | not) then {how: "more"} else {} end)),
-        ([$gi[] | select(.how == "index")] | to_entries[] | .value + (if .key >= 40 then {how: "ixmore"} else {} end)),
+        ([$gi[] | select(.how == "full" and .r.by != $by)] | (map(select(any(.r.statuses[]; .by == $by) | not)) + map(select(any(.r.statuses[]; .by == $by)))) | .[]),
+        ($gi[] | select(.how == "index")),
         ($gi[] | select(.how | IN("done", "gone", "wrong", "fixed")))];
 def selowes($by): [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding)) | select(any(.r.statuses[]; .by == $by) | not) | .r.id];
 # The records due its status (#2737): of another stage, of a kind it sees (not

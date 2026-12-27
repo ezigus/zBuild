@@ -193,12 +193,11 @@ def fieldval($kn; $key; $val):
           # A finding'"'"'s fields are what its check counts on: the check'"'"'s alone.
           elif isfinding($rules[$mine[$op.id].kind]) and ($S.closes != true)
             then .probs += ["line \($k): \($fkey) of \($op.id) is a finding'"'"'s field: only your stage'"'"'s check changes it"] | .last = null
-          elif ($mine[$op.id].set | index($fkey)) != null and ($S.edits != true) then .probs += ["line \($k): \($fkey) of \($op.id) is set already"] | .last = null
           # A lines field given again under the same move: one more item.
           elif (linesfields | index($fkey)) != null and .lf["\(.cur)|\($fkey)"] != null then
             .lf["\(.cur)|\($fkey)"] as $j | .ops[$j].items += [$fc.val] | .last = {at: "item", i: $j}
           else .ops += [{op: "field", id: $op.id, field: $fkey, raw: $fc.val, items: [$fc.val], line: $k, ptext: ($op.note.text // null)}
-                        + (if ($mine[$op.id].set | index($fkey)) != null then {} else {fresh: true} end)]
+                        + (if ($mine[$op.id].set | index($fkey)) == null then {fresh: true} elif $S.edits != true then {again: true} else {} end)]
             | .lf["\(.cur)|\($fkey)"] = (.ops | length - 1)
             | .last = {at: "op", i: (.ops | length - 1)} end end
     elif ($cont | not) then .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; a \"| \" line carries on the one above; leave out any sentence of your own"]
@@ -247,10 +246,12 @@ def fieldval($kn; $key; $val):
       # The record as it will be, for the stage'"'"'s hold to check as a new one.
       | ((.acc[$o.id] // $mine[$o.id].fields) + {($o.field): $fv.v}) as $nf
       | if $fv.p != null then .probs += ["line \($o.line): \($fv.p)"]
+        # A set field given again: its value as it is changes nothing; another is refused.
+        elif $o.again then .ops[$i].op = "same" | (if $fv.v == $mine[$o.id].fields[$o.field] then . else .probs += ["line \($o.line): \($o.field) of \($o.id) is set already"] end)
         else .acc[$o.id] = $nf
         | .ops[$i] |= ({op, id, field, value: $fv.v, line} + (if .fresh then {fresh} else {} end)
             + {after: {kind: $mine[$o.id].kind, text: (.ptext // $mine[$o.id].words), fields: $nf}}) end end)
-| .ans as $answered
+| .ops |= map(select(.op != "same")) | .ans as $answered
 # An owed record no finding, the about of a new finding (zb_owes_said), is judged
 # again on what the stage keeps (holdout; after a leave-out, the take), marked @ among the due ones (ADR-077 §6, #2800).
 | (.ops | zb_owes_said) as $said
