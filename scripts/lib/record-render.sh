@@ -229,7 +229,7 @@ zb_rec_render_lines_v() {
 # kinds it answers (<kinds>: "<answers>|<sees>") with no status from it since they
 # changed, open ones of kinds it sees, and what the call answers
 # (ZBUILD_CALL_ANSWERS). One line each those it answered; its own done or closed
-# as short lists. 25 in full, 40 lines a group, then how many more. <by>: the name
+# as short lists, 40 each, then how many more. <by>: the name
 # its records carry (<self> when empty). Left in <var>; rc 2 or 3 as the view's.
 zb_rec_render_sections_v() {
     local -n _zrs="$1"; local _self="$2" _sees="$3" _mk="$4" _seen="$5" _kt="$6" _by="${7:-$2}"; shift 7

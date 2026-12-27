@@ -191,6 +191,7 @@ _rc9="$(ZB_SEEDED=1 FAKE_NOWRITE=1 _run a9 1)"
 assert_eq "[A9] fixture: the rerun passed" "pass" "$(_res a9 .outcome)"
 assert_contains "[A9] a rerun that rewrote nothing still says it holds 1" "$(_res a9 .reason)" "1 test file(s) hold its assertions"
 assert_contains "[A9] ...and that this try changed 0" "$(_res a9 .reason)" "0 changed this try"
+assert_contains "[A9] ...naming the file that holds them" "$(_res a9 .reason)" "tests/acc-test.sh"
 
 print_test_section "A6: a loop that cannot start"
 mkdir -p "$TEST_TEMP_DIR/nobin"

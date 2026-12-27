@@ -207,6 +207,8 @@ assert_contains "[SR8] ...in full" "$_lpw" "- $_l8:"
 for _i in $(seq 1 45); do
     zb_rec_new_v _x "$ART/design-output.json" design design-part DSMANY "part $_i of the parser" > /dev/null
 done
+assert_eq "[SR9] before any answer, build owes a status on all 45 parts at once" "45" \
+    "$(_msg build agent/build | jq '[.due[] | select(startswith("DSMANY"))] | length')"
 for _r in 1 2 3 4; do
     _bm="$(_msg build agent/build)"
     _full="$(jq -r '[.carries[] as $i | select(.kinds[$i] == "design-part") | $i] | join(" ")' <<< "$_bm")"
@@ -226,7 +228,9 @@ _no "[SR9] ...and Records holds none back" \
 # ── SR10 ─────────────────────────────────────────────────────────────────────
 _ti=""; zb_rec_new_v _ti "$ART/design-output.json" design design-part DSTITL "add a flag to the parser" '{"type": "title"}' > /dev/null
 _due() { _msg "$1" "$2" | jq -r '(.due // []) | join(" ")'; }
-assert_contains "[SR10] build is shown the plan's title" "$(_drawn build)" "$_ti"
+_pwof() { _stage_block_previous_work "$1" "$STATE" "$PROOT" "$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")" ""; }
+assert_contains "[SR10] build is shown the plan's title in full" "$(_pwof build)" "- $_ti:"
+assert_contains "[SR10] ...and so is design, its own" "$(_pwof design)" "- $_ti:"
 _no "[SR10] ...and owes it no status" "$(_due build agent/build)" "$_ti"
 _no "[SR10] ...nor does test-author" "$(_due test-author agent/test-author)" "$_ti"
 # The engine's wait list, read as a loop reads it (core/pipeline/loop-waits.sh).

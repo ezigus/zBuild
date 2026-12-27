@@ -129,7 +129,7 @@ def stagesel($by; $self; $sv; $ro; $m; $dm): . as $v | ($v | map({key: .id, valu
       # Its own closed (audit F30): gone (a gone state of the kind), judged wrong (a
       # finding overturned), fixed (a finding closed: drawn on no list), done.
       | (if $r.by == $by then (if ($op | not) then (if (($rules[$r.kind].gone // []) | index([$r.state])) != null then "gone"
-             elif $f then (if $r.state == rec_knockedto then "wrong" else "fixed" end) else "done" end) elif ($f | not) and ($dm[$r.id].done // false) then "done" else "full" end)
+             elif $f then (if $r.state == rec_knockedto then "wrong" else "fixed" end) else "done" end) elif ($f | not) and ($dm[$r.id].done // false) and ($r | nostatus | not) then "done" else "full" end)
          elif $f then (if $op and ($r | targets($m; $kindof) | index([$self])) then "full" else null end)
          elif ($sv | index([$r.kind])) and ($r | nostatus) then (if $op then "seen" elif $gone then null else "index" end)
          elif ($sv | index([$r.kind])) then (if ($op | not) then (if $gone then null else "index" end)
