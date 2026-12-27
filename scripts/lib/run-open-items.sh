@@ -143,6 +143,8 @@ run_end_words() {
     case "$reason" in
         max_iterations)
             printf 'ran out of rounds%s' "$with" ;;
+        no_progress)
+            printf 'stopped: no progress: same input, same result%s' "$with" ;;
         blocking_member_failure)
             printf 'stopped: a check that must pass failed%s' "$with" ;;
         records_unreadable*)

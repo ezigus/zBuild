@@ -371,6 +371,11 @@ _cycle_orchestrator_run_body() {
         elif [[ "$converged" -eq 0 ]]; then
             _CYCLE_LAST_TERMINATED_REASON="converged"
             overall_status="complete"; term_outcome="converged"
+        elif (( ${_CYCLE_ROUND_RAN:-0} && ! ${_CYCLE_ROUND_MOVED:-1} )); then
+            # ADR-021 §4 §5: no member that ran this round made progress, so the
+            # next round would run on the same input: the loop stops, saying so.
+            _CYCLE_LAST_TERMINATED_REASON="no_progress"
+            overall_status="max_iterations"; term_outcome="unconverged"
         elif _cycle_check_max_iterations "$iter" "$_CYCLE_MAX_ITER"; then
             # Out of rounds with something still waiting: unconverged, naming
             # what waits (_CYCLE_LAST_WAITS); on_max is honoured by the runner.

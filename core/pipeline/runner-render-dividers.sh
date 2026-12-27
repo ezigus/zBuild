@@ -226,6 +226,10 @@ _render_cycle_exit() {
             glyph="✗"; color="${RED:-}"
             text="Cycle ${cycle_id} exhausted max_iterations (${iter}/${max})"
             ;;
+        no_progress)
+            glyph="✗"; color="${RED:-}"
+            text="Cycle ${cycle_id} stopped: no progress: same input, same result (${iter}/${max})"
+            ;;
         aborted)
             glyph="⚠"; color="${YELLOW:-}"
             text="Cycle ${cycle_id} aborted: ${reason}"

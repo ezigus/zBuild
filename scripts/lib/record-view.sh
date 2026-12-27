@@ -81,9 +81,16 @@ def nostatus: ((.fields | objects | .type) // "") as $t | ($rules[.kind].no_stat
 # answers; 1, those it only sees.
 def kindlist($i): (split("|")[$i] // "") | split(" ") | map(select(. != ""));
 def seenmap($seen): [$seen | splits(" +") | select(test("^[^:]+:")) | split(":") | {key: .[0], value: [.[1] | splits(",") | select(. != "")]}] | from_entries;
+# What each stage has said about a record by its own records: id -> the writers
+# of a record that names it whole in a field (the about of an open finding, the
+# step of a change); an id inside a sentence never counts, nor a question or a
+# note (ADR-077 §6).
+def saidmap: [.[] | select(((isopen) or (isfinding | not)) and (isreported | not)) | .by as $w | .fields // {} | .[] | (strings, (arrays | .[] | strings))
+    | [splits(" +") | select(. != "")] | select(length > 0 and all(test("^[A-Z][A-Z0-9]*-[0-9]+$"))) | .[] | {k: ., w: $w}]
+  | group_by(.k) | map({key: .[0].k, value: (map(.w) | unique)}) | from_entries;
 # The done rule over the view: id -> {done, waits, nobody} for each open record;
 # an open finding waits on the stages it is meant for (targets; audit C1).
-def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
+def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof | ($v | saidmap) as $said
   # An open finding holds back only the record it is about (audit D5/F22,
   # A2): never every record of the kind that must change.
   # A question or a note (the reported types of the kind) waits on no one and holds
@@ -106,7 +113,7 @@ def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entri
         # A record in a state its raiser owes a move from (raiser_owes: a
         # requirement in rejudge) waits on its raiser first (audit D2/D3).
         else ((if ($rules[$r.kind].raiser_owes // []) | index([$r.state]) then [$m.px[$r.id[0:2]] // $r.by] else [] end)
-              + (if ($r | nostatus) then [] else [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)] end)) as $w
+              + (if ($r | nostatus) then [] else [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not) | select(($said[$r.id] // []) | index([$s]) | not)] end)) as $w
         | {key: .id, value: {done: (($w | length) == 0 and ($named[.id] | not)), waits: $w, nobody: null}} end] | from_entries;
 # The one router (audit B: F1, D1, F2, F31): what the stage writing as $by (its
 # manifest id $self) is shown, over the view, each {r, how, g} (g: the group,
@@ -142,14 +149,12 @@ def stagesel($by; $self; $sv; $ro; $m; $dm): . as $v | ($v | map({key: .id, valu
         ([$gi[] | select(.how == "full" and .r.by != $by)] | (map(select(any(.r.statuses[]; .by == $by) | not)) + map(select(any(.r.statuses[]; .by == $by)))) | .[]),
         ($gi[] | select(.how == "index")),
         ($gi[] | select(.how | IN("done", "gone", "wrong", "fixed")))];
-def selowes($by): [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding)) | select(any(.r.statuses[]; .by == $by) | not) | .r.id];
-# The records due its status (#2737): of another stage, of a kind it sees (not
-# a finding), drawn in full: it has given none since their latest change.
-# A record one of its own records names whole in a field (the about of an open
-# finding, the step of a change) is not due: that record is its word on it; an
-# id inside a sentence never counts, nor a question or a note of its own (ADR-077 §6).
-def seldue($by): ([.[] | select(.r.by == $by and ((.r | isopen) or (.r | isfinding | not)) and (.r | isreported | not)) | .r.fields // {} | .[] | (strings, (arrays | .[] | strings)) | [splits(" +") | select(. != "")] | select(length > 0 and all(test("^[A-Z][A-Z0-9]*-[0-9]+$"))) | .[]] | map({key: ., value: true}) | from_entries) as $said
-  | [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding | not) and (.ro | not) and ($said[.r.id] | not)) | .r.id];
+# What the stage owes (one answer, ADR-077 §6): of the records of others drawn
+# in full, those the done rule waits on it for ($dm): the findings (owes) and the
+# other records (due). A record it only reads is never one.
+def owedof($self; $dm): $dm[.r.id].waits // [] | index([$self]) != null;
+def selowes($by; $self; $dm): [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding) and owedof($self; $dm)) | .r.id];
+def seldue($by; $self; $dm): [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding | not) and (.ro | not) and owedof($self; $dm)) | .r.id];
 def selcarries: [.[] | select(.how | IN("full", "index", "done", "gone", "wrong", "fixed")) | .r.id];
 # A message over the view (§6): from, to, the records it carries and owes, and
 # each carried record'"'"'s state, kind, stamp and its raiser'"'"'s latest move.
@@ -297,9 +302,10 @@ zb_stage_message_v() {
     local -n _zsm="$1"; local _by="$2" _self="$3" _sees="$4" _mk="$5" _seen="$6" _ex="$7"; shift 7
     _zsm=""
     _zb_rec_view_run 'def viewtail: . as $v | makermaps($makers) as $m
-      | stagesel($by; $self; ($sees | kindlist(0)); ($sees | kindlist(1)); $m; ($v | donemap(seenmap($seen); $m))) as $sel
+      | ($v | donemap(seenmap($seen); $m)) as $dm
+      | stagesel($by; $self; ($sees | kindlist(0)); ($sees | kindlist(1)); $m; $dm) as $sel
       | ($v | map({key: .id, value: true}) | from_entries) as $has
-      | $v | msgof("engine"; $by; ($sel | selcarries) + [$extra | splits("\\s+") | select(. != "" and $has[.])] | onceeach; ($sel | selowes($by))) + {due: ($sel | seldue($by))}
+      | $v | msgof("engine"; $by; ($sel | selcarries) + [$extra | splits("\\s+") | select(. != "" and $has[.])] | onceeach; ($sel | selowes($by; $self; $dm))) + {due: ($sel | seldue($by; $self; $dm))}
       # A stage that answers the change (a kind its rules call the_change) answers at the branch'"'"'s commit (ADR-077 §5).
       | if any($sees | kindlist(0)[]; $rules[.].the_change == true) then .after |= map_values(rec_at_commit) else . end | tojson;' \
         --arg by "$_by" --arg self "$_self" --arg sees "$_sees" --arg makers "$_mk" --arg seen "$_seen" --arg extra "$_ex" -- "$@" || return

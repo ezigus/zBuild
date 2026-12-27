@@ -33,6 +33,9 @@
 # LR10 [change] (S19 of D-2) a member whose last try is unusable (its tries
 #              ran out) did not finish: the loop does not end converged, and the
 #              run fails
+# LR11 [change] a round in which no stage that ran made progress (ADR-021 §4)
+#              would give the next round the same input: the loop stops there,
+#              saying so, and the run fails
 # LR9 [change] (audit C3 of D-2) a linear run (no loop dispatched: cycles off)
 #              ends by the records too: a finding still open at its end fails
 #              the run, naming it and the stage it waits on
@@ -132,6 +135,7 @@ _lr_plugin ask AK test '    local _t; zb_rec_new_v _t "$A/ask-output.json" ask t
     stage_result_write "$A/ask-output.json" pass "the stub ask"'
 # shellcheck disable=SC2016
 _lr_plugin build BU change '    printf "build|\n" >> "$LOG"
+    if [[ -n "${BUILD_IDLE:-}" && -s "$A/build-output.json" ]]; then stage_result_write "$A/build-output.json" pass "the stub build"; return 0; fi
     [[ -s "$A/build-output.json" ]] || zb_rec_answer "$A/build-output.json" build \
         "$(zb_rec_message engine build AKFLAG-1 AKFLAG-1 "$A/ask-output.json")" AKFLAG-1 holds "built to it" "{}" "$A/ask-output.json" > /dev/null
     local _c; zb_rec_new_v _c "$A/build-output.json" build change BUWORK "the change to core/flag.sh" "{\"files\": [\"core/flag.sh\"]}" > /dev/null
@@ -166,6 +170,12 @@ _run() {   # a real run: the loop's end in _OUTCOME, the run's in _END
     _END="$(jq -r 'select(.type == "pipeline.end") | "\(.data.status)|\(.data.reason // "")"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
 }
 _rounds() { grep -c '^test|' "$LOG" || true; }
+
+print_test_section "LR11: a round that changes nothing ends the loop"
+BUILD_IDLE=1 TEST_FAILS=9 _run
+assert_eq "[LR11] build changed nothing in round 2: the loop stops there" "2|no_progress" "$(grep -c '^build|' "$LOG" || true)|$_OUTCOME"
+assert_eq "[LR11] ...and the run fails" "failed" "${_END%%|*}"
+assert_contains "[LR11] ...saying why" "$(cat "$TEST_TEMP_DIR/run.out")" "no progress: same input, same result"
 
 print_test_section "LR1: nothing waits after round 1"
 TEST_FAILS=0 _run
