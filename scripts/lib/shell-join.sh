@@ -14,38 +14,49 @@
 _ZBUILD_SHELL_JOIN_LOADED=1
 
 _ZB_SHELL_JOIN_AWK='
-function scan(s,   i, n, c, c2, code, top) {
+function scan(s,   n, i, k, c, c2, code, top) {
     # Returns the line with quoted text and any comment blanked. The quoting
     # carries across lines: ctx[] is a stack of N (code), S (single quotes),
     # A ($'...', where a backslash escapes), D (double quotes) and C (a $( ) —
-    # code again, inside double quotes too).
-    code = ""; n = length(s)
-    for (i = 1; i <= n; i++) {
-        c = substr(s, i, 1); c2 = substr(s, i, 2); top = ctx[depth]
-        if (top == "S") { if (c == "\047") depth--; code = code " "; continue }
-        if (top == "A") {
-            if (c == "\\") { i++; code = code "  "; continue }
-            if (c == "\047") depth--
-            code = code " "; continue
+    # code again, inside double quotes too). Each step jumps to the next
+    # character that can change the quoting, not one character at a time.
+    code = ""; n = length(s); i = 1
+    while (i <= n) {
+        top = ctx[depth]
+        if (top == "S") {
+            k = index(substr(s, i), "\047")
+            if (!k) { code = code sp(n - i + 1); break }
+            code = code sp(k); i += k; depth--; continue
         }
-        if (top == "D") {
-            if (c == "\\") { i++; code = code "  "; continue }
-            if (c == "\"") { depth--; code = code " "; continue }
-            if (c2 == "$(") { ctx[++depth] = "C"; par[depth] = 0; code = code c2; i++; continue }
-            code = code " "; continue
+        if (top == "A" || top == "D") {
+            if (top == "A") k = match(substr(s, i), /[\\\047]/); else k = match(substr(s, i), /[\\"]|[$][(]/)
+            if (!k) { code = code sp(n - i + 1); break }
+            code = code sp(k - 1); i += k - 1; c = substr(s, i, 1)
+            if (c == "\\") { code = code "  "; i += 2; continue }
+            if (c == "$") { ctx[++depth] = "C"; par[depth] = 0; code = code "$("; i += 2; continue }
+            depth--; code = code " "; i++; continue
         }
-        if (c == "\\") { code = code c2; i++; continue }
-        if (c == "#" && (i == 1 || substr(s, i - 1, 1) ~ /[ \t;&|()]/)) break
-        if (c2 == "$\047") { ctx[++depth] = "A"; code = code "  "; i++; continue }
-        if (c == "\047") { ctx[++depth] = "S"; code = code " "; continue }
-        if (c == "\"") { ctx[++depth] = "D"; code = code " "; continue }
-        if (c2 == "$(") { ctx[++depth] = "C"; par[depth] = 0; code = code c2; i++; continue }
+        k = match(substr(s, i), /[\\#\047"()]|[$][(\047]/)
+        if (!k) { code = code substr(s, i); break }
+        code = code substr(s, i, k - 1); i += k - 1
+        c = substr(s, i, 1); c2 = substr(s, i, 2)
+        if (c == "\\") { code = code c2; i += 2; continue }
+        if (c == "#") {
+            if (i == 1 || substr(s, i - 1, 1) ~ /[ \t;&|()]/) break
+            code = code c; i++; continue
+        }
+        if (c2 == "$\047") { ctx[++depth] = "A"; code = code "  "; i += 2; continue }
+        if (c2 == "$(") { ctx[++depth] = "C"; par[depth] = 0; code = code c2; i += 2; continue }
+        if (c == "\047") { ctx[++depth] = "S"; code = code " "; i++; continue }
+        if (c == "\"") { ctx[++depth] = "D"; code = code " "; i++; continue }
         if (c == "(") par[depth]++
         if (c == ")") { if (par[depth] > 0) par[depth]--; else if (top == "C") depth-- }
-        code = code c
+        code = code c; i++
     }
     return code
 }
+# sp(k): k spaces.
+function sp(k) { while (length(SP) < k) SP = SP SP "                                "; return substr(SP, 1, k) }
 FNR == 1 { if (held) emit(); depth = 0; ctx[0] = "N"; par[0] = 0; hd = ""; buf = ""; held = 0 }
 {
     raw = $0

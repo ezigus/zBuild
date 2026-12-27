@@ -278,6 +278,10 @@ assert_contains "[T15] ...though a helper is (that test may load it)" "$_t15c" "
 _load "a file sourced by a path relative to where the test stands fails" "rc=1" 'cd "${BASH_SOURCE[0]%/*}/../.." || exit 1; source core/x/x.sh' 'engine_step() { :; }'
 _load "...also after a # inside quotes" "rc=1" "echo \"step #1\"; ${_R}source \"\$R/core/x/x.sh\"" 'engine_step() { :; }'
 _load "...also a function copied out of the file with eval" "rc=1" "${_R}eval \"\$(sed -n '/^engine_step()/,/^}/p' \"\$R/core/x/x.sh\")\"" 'engine_tick() { :; }'
+_load "...nor a source in a quoted script the test writes and runs" "rc=0" "printf '%s\\n' 'source \"\$impl\"; my_feature' > \"\$TEST_TEMP_DIR/run.sh\"" 'engine_step() { :; }'
+_load "...nor one in a heredoc the test writes" "rc=0" "cat > \"\$TEST_TEMP_DIR/run.sh\" <<'EOF'
+source \"\$impl\"
+EOF" 'engine_step() { :; }'
 _load "...nor a source in a comment" "rc=0" '# source "$f"' 'engine_step() { :; }'
 _load "a file our code loads through a for list fails" "rc=1" "${_R}source \"\$R/scripts/lib/forlist.sh\"" 'engine_step() { :; }'
 _load "...and one through a variable set with a default" "rc=1" "${_R}source \"\$R/scripts/lib/dflt.sh\"" 'helper_join() { :; }'

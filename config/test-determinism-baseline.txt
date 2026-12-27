@@ -133,9 +133,6 @@ own-code|tests/unit/router-manifest-budget-test.sh|template_stage_router_max_tur
 own-code|tests/unit/router-manifest-budget-test.sh|eb_emit_event() { printf '%s\n' "$*" >> "$_EV_LOG"; }
 own-code|tests/unit/intake-process-notes-test.sh|route_to_model() {
 own-code|tests/unit/teardown-purge-scratch-test.sh|emit_event() { :; }
-own-code|tests/unit/cycle-orchestrator-capability-flags-test.sh|cycle_dispatch_stage() {
-own-code|tests/unit/cycle-orchestrator-capability-flags-test.sh|cycle_dispatch_stage() {
-own-code|tests/unit/cycle-orchestrator-capability-flags-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/doc-generate-all-test.sh|route_to_model_cli() {
 own-code|tests/unit/doc-generate-all-test.sh|route_to_model_cli() {
 own-code|tests/unit/cleanup-new-reclaimers-test.sh|_cleanup_is_active_run() { [[ "$1" == "oldrun" ]]; }
@@ -330,7 +327,6 @@ own-code|tests/unit/requirements-list-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/build-acceptance-spec-feedback-test.sh|route_to_model_loop() {
 own-code|tests/unit/build-acceptance-spec-feedback-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|tests/unit/build-acceptance-spec-feedback-test.sh|apply_scope_redaction() { local in="$1" out="$2"; [[ -f "$in" ]] && cp "$in" "$out"; return 0; }
-own-code|tests/unit/core-pipeline-cycle-final-gate-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/design-call-timeout-test.sh|route_to_model() {
 own-code|tests/unit/stage-io-persona-banner-test.sh|template_stage_io_dests()      { printf '%s\n' "$_MOCK_DESTS"; }
 own-code|tests/unit/stage-io-persona-banner-test.sh|template_stage_io_tail_lines() { printf ''; }
@@ -338,14 +334,12 @@ own-code|tests/unit/stage-io-persona-banner-test.sh|template_stage_io_redact()  
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_set_pipeline_status()           { :; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_zbuild_state_set_stage_verdict() { :; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|eb_emit_event()                  { :; }
-own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_render_pipeline_end()           { :; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|error()                          { :; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_runner_stage_stop_word_v()      { :; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_update_stage_status()           { [[ "$3" == complete ]] && touch "$_spec4_marker"; return 0; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_set_pipeline_status()           { :; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_zbuild_state_set_stage_verdict() { printf 'verdict %s\n' "$3" >> "$_spec4_log"; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|eb_emit_event()                  { :; }
-own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_render_pipeline_end()           { :; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|error()                          { printf 'error %s\n' "$*" >> "$_spec4_log"; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_runner_stage_stop_word_v()      { local -n _sw="$1"; _sw="stage_stopped:$2:$3"; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_update_stage_status()           { printf 'status %s\n' "$3" >> "$_spec4_log"; }

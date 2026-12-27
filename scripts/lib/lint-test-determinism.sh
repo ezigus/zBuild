@@ -84,10 +84,27 @@ while IFS= read -r -d '' f; do prod+=("${f#./}"); done < <(
 own=""
 (( ${#prod[@]} > 0 )) && own="$(/usr/bin/grep -HoE '^[[:space:]]*(function[[:space:]]+)?[A-Za-z_][A-Za-z0-9_:.-]*[[:space:]]*\(\)' "${prod[@]}" 2>/dev/null \
     | sed -E 's/^([^:]*):[[:space:]]*(function[[:space:]]+)?/\1|/; s/[[:space:]]*\(\)$//' || true)"
-# Each line that may load a file or set a variable to one, a continued line
-# joined to the next (one pass over every file).
-srcs="$(awk 'FNR == 1 { b = "" } { l = b $0; if (l ~ /\\$/) { b = substr(l, 1, length(l) - 1) " "; next } b = "" }
-    l ~ /(source|[.]|eval)[ \t]|=.*[.]sh|for[ \t].*[ \t]in[ \t]/ { print FILENAME ":" l }' "${files[@]}" "${prod[@]}" 2>/dev/null || true)"
+# Each command that may load a file or set a variable to one, as code (quoted
+# text, comments and heredoc bodies blanked, by the joiner's scan: a script a
+# test writes and runs loads nothing into it) and as written, a continued line
+# joined to the next; one pass over every file.
+srcs="$(awk "${_ZB_SHELL_JOIN_AWK%%FNR == 1 *}"'
+FNR == 1 { depth = 0; ctx[0] = "N"; par[0] = 0; hd = ""; b = ""; bc = "" }
+{
+    raw = $0
+    if (hd != "") { x = raw; if (hd_tabs) sub(/^\t+/, "", x); if (x == hd) hd = ""; next }
+    # A line with nothing quoted, no comment and no $( ) is its own code.
+    wasq = (ctx[depth] ~ /^[SAD]$/); code = (!wasq && depth == 0 && raw !~ /[\047"\\#()]/) ? raw : scan(raw)
+    if (!wasq && match(code, /<<-?/) && substr(code, RSTART, 3) != "<<<") {
+        h = substr(raw, RSTART); hd_tabs = (h ~ /^<<-/)
+        sub(/^<<-?[ \t]*/, "", h); gsub(/[\047"]/, "", h); sub(/[^A-Za-z0-9_].*$/, "", h)
+        if (h ~ /^[A-Za-z_]/) hd = h
+    }
+    l = b substr(raw, 1, length(code)); c = bc code
+    if (ctx[depth] ~ /^[NC]$/ && c ~ /\\$/) { b = substr(l, 1, length(c) - 1) " "; bc = substr(c, 1, length(c) - 1) " "; next }
+    b = ""; bc = ""
+    if (c ~ /(source|[.]|eval)[ \t]|[A-Za-z0-9_]=|for[ \t]/) print FILENAME ":" c "\001" l
+}' "${files[@]}" "${prod[@]}" 2>/dev/null || true)"
 allow=""
 [[ -f "$ROOT/config/test-fake-wrappers.txt" ]] && allow="$(/usr/bin/grep -vE '^[[:space:]]*(#|$)' "$ROOT/config/test-fake-wrappers.txt" || true)"
 
@@ -98,7 +115,7 @@ allow=""
 findings="$(awk '
 BEGIN { P = "(^|[;&|(`!{]|[$][(]|(then|do|else|command|exec|if|while|until|time|xargs|env)[ \t])[ \t]*"
         # A source: the word source, or a . where a command starts.
-        SRC = "((^|[;&|{(\"\047 \t])source|(^|[;&|{(!]|(then|do|else|if|command|time)[ \t])[ \t]*[.])[ \t]+" }
+        SRC = "((^|[;&|{(\"\047 \t])source|(^|[;&|{(!]|(then|do|else|if|command|time)[ \t])[ \t]*[.])[ \t]" }
 function at(c, w) { return match(c, P w "([ \t;|&)]|$)") }
 function bad(f, l, why) { printf "%s|%s|%s\n", f, l, why }
 # #2630: not a fake — a define-if-missing guard, `declare -F <f> [redirs] ||`
@@ -140,26 +157,14 @@ function tail_(a,   t, s0, pre) {
     sub(/.*[.][.]\//, "", t); sub(/^(\.?\/)+/, "", t)
     return (t == "") ? "*" : t
 }
-function sfx(a, inq,   v, w, q) {
+function sfx(a,   v, w, q) {
     sub(/^[ \t]*(--[ \t]+)?/, "", a)
-    if (a !~ /^([\047"$]|<[(]|~?[.]?[.]?\/)/) return (!inq && a ~ /^[A-Za-z0-9_.\/-]+[.]sh([ \t;|&)]|$)/) ? tail_(a) : ""
+    if (a !~ /^([\047"$]|<[(]|~?[.]?[.]?\/)/) return (a ~ /^[A-Za-z0-9_.\/-]+[.]sh([ \t;|&)]|$)/) ? tail_(a) : ""
     w = a; if (w ~ /^["\047]/) { q = substr(w, 1, 1); w = substr(w, 2); sub(q ".*", "", w) } else sub(/[ \t].*/, "", w)
     if (w !~ /[$]|<[(]|[.]sh/) return ""
     if (match(a, /^"?[$][{]?[A-Za-z_][A-Za-z0-9_]*[}]?"?([ \t;|&)]|$)/)) { v = a; sub(/^"?[$][{]?/, "", v); sub(/[^A-Za-z0-9_].*$/, "", v); return "=" v }
     return tail_(a)
 }
-# The line up to its comment: a # that starts a word outside quotes.
-function uncomment(t,   i, c, q, out) {
-    q = ""
-    for (i = 1; i <= length(t); i++) {
-        c = substr(t, i, 1)
-        if (q == "" && c == "#" && (i == 1 || substr(t, i - 1, 1) ~ /[ \t;]/)) return substr(t, 1, i - 1)
-        if (q == "" && (c == "\"" || c == "\047")) q = c; else if (c == q) q = ""
-    }
-    return t
-}
-# Whether the end of t is inside a quoted string.
-function inquote(t,   d, s1) { d = t; s1 = t; return (gsub(/"/, "", d) % 2) || (gsub(/\047/, "", s1) % 2) }
 function res(x,   p, out, d, dp) {
     if (x in resv) return resv[x]
     out = ""
@@ -234,29 +239,32 @@ tag == "P" { known[$0] = 1; next }
 tag == "Q" { known[$0] = 1; istest[$0] = 1; next }
 # Each source on a line, its words read up to the next one; a comment line is none.
 tag == "S" {
+    # The command as code (c) finds each word; its text as written (t), at the
+    # same place, gives what follows it.
     i = index($0, ":"); sf = substr($0, 1, i - 1); t = substr($0, i + 1)
-    if (index(t, "#")) t = uncomment(t)
-    if (t !~ /[^ \t]/) next
-    # Code copied out of a file and run with eval loads that file.
-    if (match(t, /(^|[;&|{( \t])eval[ \t]/)) { u = substr(t, RSTART + RLENGTH); while (match(u, /[A-Za-z0-9_.\/-]*[.]sh/)) { a = tail_(substr(u, RSTART)); u = substr(u, RSTART + RLENGTH); if (a != "*") { ns[sf]++; sx[sf, ns[sf]] = a } } }
+    i = index(t, "\001"); c = substr(t, 1, i - 1); t = substr(t, i + 1)
+    # Code run with eval loads each file its line names (copied out of it, or
+    # a source held in a string).
+    if (match(c, /(^|[;&|{( \t])eval[ \t]/)) { u = t; while (match(u, /[A-Za-z0-9_.\/-]*[.]sh/)) { a = tail_(substr(u, RSTART > 1 ? RSTART - 1 : 1)); u = substr(u, RSTART + RLENGTH); if (a != "*") { ns[sf]++; sx[sf, ns[sf]] = a } } }
     # A variable set to a .sh path, or a for list of them: kept, each value,
     # for a source of "$<name>" in this file.
-    u = t
+    u = c; o = 0
     while (match(u, /(^|[;&|{( \t])[A-Za-z_][A-Za-z0-9_]*=/)) {
         v = substr(u, RSTART, RLENGTH); sub(/^[;&|{( \t]/, "", v); sub(/=$/, "", v)
-        u = substr(u, RSTART + RLENGTH)
-        if (u ~ /^[^ \t;]*[.]sh|^"[$][({]/ && (a = tail_(u)) != "*") asg[sf, v] = asg[sf, v] SUBSEP a
+        o += RSTART + RLENGTH - 1; u = substr(u, RSTART + RLENGTH)
+        w = substr(t, o + 1)
+        if (w ~ /^[^ \t;]*[.]sh|^"[$][({]/ && (a = tail_(w)) != "*") asg[sf, v] = asg[sf, v] SUBSEP a
     }
-    if (match(t, /(^|[;&|{( \t])for[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]+in[ \t]/)) {
+    if (match(c, /(^|[;&|{( \t])for[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]+in[ \t]/)) {
         u = substr(t, RSTART + RLENGTH); v = substr(t, RSTART, RLENGTH); sub(/^.*for[ \t]+/, "", v); sub(/[ \t].*/, "", v)
         sub(/;[ \t]*do([ \t].*)?$/, "", u)
         while (match(u, /[^ \t]+/)) { a = substr(u, RSTART, RLENGTH); u = substr(u, RSTART + RLENGTH); if (a ~ /[.]sh/ && (a = tail_(a)) != "*") asg[sf, v] = asg[sf, v] SUBSEP a }
     }
-    pre = ""
-    while (match(t, SRC)) {
-        pre = pre substr(t, 1, RSTART + RLENGTH - 1); t = substr(t, RSTART + RLENGTH); a = t
-        if (match(a, SRC)) a = substr(a, 1, RSTART - 1)
-        a = sfx(a, inquote(pre)); if (a != "") { ns[sf]++; sx[sf, ns[sf]] = a }
+    o = 0
+    while (match(c, SRC)) {
+        o += RSTART + RLENGTH - 1; c = substr(c, RSTART + RLENGTH); a = substr(t, o + 1)
+        if (match(c, SRC)) a = substr(a, 1, RSTART - 1)
+        a = sfx(a); if (a != "") { ns[sf]++; sx[sf, ns[sf]] = a }
     }
     next
 }
