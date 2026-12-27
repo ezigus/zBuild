@@ -1,7 +1,7 @@
-## build_test_cycle — round 1
+## build_test_cycle — round 2
 
-- design: pass — design_produced
-- test-author: fail — changed 4 test file(s); 2 finding(s) about its assertions are open — the next try fixes them
+- design: skipped — nothing waits on it
+- test-author: fail — DSRCLF-1 already met by the code from before this change — its status must change
 - build: missing
 - test: missing
 - issue-acceptance: missing
