@@ -70,7 +70,7 @@ stage_prompt_compose() {
     [[ -n "$dir" ]] || { printf 'stage_prompt_compose: ZBUILD_STAGE_BLOCKS is not set — no engine blocks to compose a prompt from\n' >&2; return 1; }
     _sp_redraw_v "$dir" || { printf 'stage_prompt_compose: Records could not be written again in %s\n' "$dir" >&2; return 1; }
     for f in "$dir/from-repo.md" "$dir/previous-work$_v.md" "$dir/rules$_v.md"; do
-        if [[ -z "$dir" || ! -s "$f" ]]; then
+        if [[ ! -s "$f" ]]; then
             printf 'stage_prompt_compose: the engine block %s is missing — not composing a prompt without it\n' "$f" >&2
             return 1
         fi
