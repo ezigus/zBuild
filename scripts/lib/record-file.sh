@@ -307,9 +307,10 @@ _zb_rec_update() {
     [[ -f "${_rf[0]:-}" ]] || { _zb_rec_fail "no record rules in $_ZB_REC_RULES: nothing written"; return 3; }
     [[ -d "$_dir" ]] || { _res="$(mkdir -p "$_dir" 2>&1)" || { _zb_rec_fail "could not make $_dir: ${_res//$'\n'/ }"; return 3; }; }
     # The file is read whole (--rawfile; -R would split a character across its
-    # buffers) and parsed once; the rules are read as inputs.
+    # buffers) and parsed once; the rules are read as inputs. A write's stamp
+    # starts with its time in microseconds: which of two changes came first.
     _res="$(jq "${ZB_REC_RULES_ARGS[@]}" -n -rc --rawfile zbraw "$_in" --arg by "$_by" --arg file "$_file" --arg run "${ZBUILD_RUN_ID:-}" --argjson try "$_try" \
-        --arg stamp "$$.$BASHPID.$RANDOM$RANDOM$RANDOM" \
+        --arg stamp "${EPOCHREALTIME/[.,]/}.$$.$BASHPID.$RANDOM$RANDOM$RANDOM" \
         --argjson absent "$_absent" --argjson stale "$_stale" --argjson decl "$_decl" --arg dwhy "$_dwhy" "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_JQ_KNOWN
         (if \$absent then {output: 1} else parsed(\$zbraw) | if length == 1 and (.[0] | type) == \"object\" and .[0].output == 1 and (.[0] | has(\"by\") or has(\"records\") | not) then .[0] else null end end) as \$zbv
         # #2754: a file with only its verdict gets its records part after it.

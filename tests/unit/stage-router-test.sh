@@ -247,7 +247,7 @@ else assert_pass "[SR10] no stage is waited on for it"; fi
 
 # ── SR11, SR12 ───────────────────────────────────────────────────────────────
 _zb_lw_done "$PROOT" "$STATE" || assert_fail "[SR11] the wait list is read" "${_ZB_LOOP_WAITS_WHY:-rc $?}"
-for _st in design test-author build test; do
+for _st in intake design test-author build test issue-acceptance lens-correctness lens-scope lens-tests lens-security; do
     _others=" $(jq -rs --arg s "$_st" '[.[].records[]? | select(.by != $s) | .id] | join(" ")' "$ART"/*-output.json) "
     _w=""
     while IFS= read -r _l; do

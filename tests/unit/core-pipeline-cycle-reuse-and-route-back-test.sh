@@ -54,12 +54,14 @@ _GATE_VERDICT="fail"; _TEST_VERDICT="fail"; _AG_VERDICT="fail"
 _run_cycle "refail"
 _disp() { grep -c '"cycle.member.dispatch.complete".*"member":"'"$1"'"' "$ZBUILD_EVENTS_JSONL" || true; }
 _skips() { jq -r --arg m "$1" 'select(.type == "cycle.member.skipped" and .data.stage == $m) | 1' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | grep -c . || true; }
-assert_eq "[SPEC-5] the FAILING test member is dispatched exactly ONCE across the 3 iterations" "1" "$(_disp test)"
+assert_eq "[SPEC-5] the FAILING test member is dispatched exactly ONCE across the iterations" "1" "$(_disp test)"
 # D (decided with the user 2026-12-14): the unchanged-tree shortcut is gone;
 # the test is not run again because nothing waits on it.
-assert_eq "[SPEC-5] …and skipped on each of the other two: nothing waits on it" "2" "$(_skips test)"
-assert_eq "[SPEC-5] out of rounds with the test's finding open ⇒ rc=1, outcome unconverged" "1 unconverged" "$_RUN_RC ${_CYCLE_LAST_OUTCOME:-unset}"
-assert_eq "[SPEC-5] …with reason max_iterations" "max_iterations" "${_CYCLE_LAST_TERMINATED_REASON:-}"
+assert_eq "[SPEC-5] …and skipped on the next: nothing waits on it" "1" "$(_skips test)"
+# ADR-021 §4: that round changed nothing, so the loop ends there (no_progress),
+# unconverged with the finding still open.
+assert_eq "[SPEC-5] the test's finding still open ⇒ rc=1, outcome unconverged" "1 unconverged" "$_RUN_RC ${_CYCLE_LAST_OUTCOME:-unset}"
+assert_eq "[SPEC-5] …with reason no_progress: the second round changed nothing" "no_progress" "${_CYCLE_LAST_TERMINATED_REASON:-}"
 assert_contains "[SPEC-5] …naming the finding that waits on build" "${_CYCLE_LAST_WAITS:-}" " build"
 
 # ─── SPEC-7 (#2183), in records: an answer the raiser must check runs it ──────

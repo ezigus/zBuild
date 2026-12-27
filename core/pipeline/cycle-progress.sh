@@ -154,28 +154,18 @@ _cycle_render_predicate_result() {
 
 # ─── _cycle_check_max_iterations <iter> <max> ────────────────────────────────
 # Strict `iter >= max` → terminate. NO auto-extend.
-# _cycle_round_moved <iter> <member…> — rc 1 when every try the members made in
-# round <iter> says it made no progress (ADR-021 §4), so the next round would
-# run on the same input; rc 0 when one made progress, none is known, or a
-# member is a loop (its rounds are its own). A map stands for its elements.
-# Read from each try's record by builtins: no process.
-_cycle_round_moved() {
-    local iter="$1" m t a c seen=0; shift
-    local art="${ZBUILD_ARTIFACT_DIR:-${state_dir:-${ZBUILD_STATE_DIR:-.}}/artifacts}"
-    local -a ms=() el=()
-    for m in "$@"; do
-        t="_TPL_STAGE_TYPE_${m//-/_}"; [[ "${!t:-}" == cycle ]] && return 0
-        t="_TPL_MAP_ELEMENTS_${m//-/_}"
-        if [[ -n "${!t:-}" ]]; then IFS=, read -r -a el <<< "${!t}"; ms+=("${el[@]}"); else ms+=("$m"); fi
-    done
-    for m in ${ms[@]+"${ms[@]}"}; do
-        for a in "$art/attempts/${m//[^A-Za-z0-9_-]/_}/iter-${iter}-attempt-"*/attempt.json; do
-            [[ -f "$a" ]] || continue
-            seen=1; c=""; IFS= read -r -d '' c < "$a" || true
-            [[ "$c" =~ \"progress\":[[:space:]]*false ]] || return 0
-        done
-    done
-    (( ! seen ))
+# _cycle_same_input <cycle_id> <iter> — rc 0 when this round ends with the
+# records saying what they said, and the repository at the commit it was at,
+# when the round before it ended: the next round would run on the same input
+# (ADR-021 §4). What the records say is the done check's (_ZB_LW_SAID, read in
+# the jq it already runs); a round 1 has no round before it here, nor does a
+# round in which a member broke (timed out…) say its result: never.
+declare -gA _CYCLE_ROUND_INPUT=()
+_cycle_same_input() {
+    local _was="${_CYCLE_ROUND_INPUT[$1]:-}" _in="${_ZB_LW_SAID:-}|"
+    _in+="$(git -C "${ZBUILD_REPO_ROOT:-$PWD}" rev-parse -q --verify HEAD 2>/dev/null)"
+    _CYCLE_ROUND_INPUT[$1]="$_in"
+    (( $2 > 1 )) && [[ -z "${_CYCLE_ROUND_BROKE:-}" && -n "${_ZB_LW_SAID:-}" && "$_in" == "$_was" ]]
 }
 
 _cycle_check_max_iterations() {

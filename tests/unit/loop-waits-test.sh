@@ -40,6 +40,8 @@
 #              names and waits on them; once one of them answers it (fixed or
 #              wrong), it waits on its raiser. Which words answer and which
 #              re-point is the kind file's (config/records/finding.json).
+# LW16 [change] a stage's own record naming another counts as its word only
+#              since that record's latest change (ADR-077 §6 §7)
 # LW15 [change] a not-mine that names no kind another stage makes (no fix, or
 #              its own kind) re-points nowhere: the finding still waits on the
 #              stage it was meant for
@@ -230,5 +232,18 @@ for _nf in "" change; do
     _w15=""; zb_loop_waits_v _w15 "$ZBUILD_PLUGINS_ROOT" "$T/lw15$_nf" design build test
     assert_eq "[LW15] not-mine naming ${_nf:-no kind}: it still waits on build" "$(_set "$_f15 build")" "$(_set "$_w15")"
 done
+
+# ── LW16 ─────────────────────────────────────────────────────────────────────
+# A stage's own record naming another is its word on it only since that
+# record's latest change, as an answer is (ADR-077 §6 §7): build rewording its
+# change after test's finding about it waits on test again.
+mkdir -p "$T/lw16/artifacts"; _a16="$T/lw16/artifacts"; _f16=""
+_c16="$(zb_test_change_record "$_a16" core/x.sh)"
+zb_rec_new_v _f16 "$_a16/test-output.json" test finding TEWORD "the change breaks the flag" \
+    "$(jq -cn --arg i "$_c16" '{about: $i, fix: "change"}')" > /dev/null
+_w16() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw16" build test; printf '%s' "$(_set "$_w")"; }
+assert_eq "[LW16] test's finding about the change is its word on it" "$_f16 build" "$(_w16)"
+zb_rec_apply "$_a16/build-output.json" build "$(jq -cn --arg i "$_c16" '[{op: "reword", id: $i, at: "open", note: {text: "the change to core/x.sh, the flag read once"}}]')" > /dev/null
+assert_eq "[LW16] ...until build rewords the change: it waits on test again" "$_c16 test;$_f16 build" "$(_w16)"
 
 print_test_results

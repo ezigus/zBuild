@@ -83,10 +83,13 @@ def kindlist($i): (split("|")[$i] // "") | split(" ") | map(select(. != ""));
 def seenmap($seen): [$seen | splits(" +") | select(test("^[^:]+:")) | split(":") | {key: .[0], value: [.[1] | splits(",") | select(. != "")]}] | from_entries;
 # What each stage has said about a record by its own records: id -> the writers
 # of a record that names it whole in a field (the about of an open finding, the
-# step of a change); an id inside a sentence never counts, nor a question or a
-# note (ADR-077 §6).
-def saidmap: [.[] | select(((isopen) or (isfinding | not)) and (isreported | not)) | .by as $w | .fields // {} | .[] | (strings, (arrays | .[] | strings))
-    | [splits(" +") | select(. != "")] | select(length > 0 and all(test("^[A-Z][A-Z0-9]*-[0-9]+$"))) | .[] | {k: ., w: $w}]
+# step of a change), changed last after it did, as an answer counts only since
+# its latest change (stime: the time a stamp starts with); an id inside a sentence never
+# counts, nor a question or a note (ADR-077 §6).
+def stime: split(".")[0] | tonumber? // 0;
+def saidmap: (map({key: .id, value: (rec_lastmove | stime)}) | from_entries) as $t
+  | [.[] | select(((isopen) or (isfinding | not)) and (isreported | not)) | .by as $w | (rec_lastmove | stime) as $at | .fields // {} | .[] | (strings, (arrays | .[] | strings))
+    | [splits(" +") | select(. != "")] | select(length > 0 and all(test("^[A-Z][A-Z0-9]*-[0-9]+$"))) | .[] | select($at > ($t[.] // 0)) | {k: ., w: $w}]
   | group_by(.k) | map({key: .[0].k, value: (map(.w) | unique)}) | from_entries;
 # The done rule over the view: id -> {done, waits, nobody} for each open record;
 # an open finding waits on the stages it is meant for (targets; audit C1).
@@ -229,12 +232,13 @@ zb_rec_view() {
 # audit C4). One jq. Rc as zb_rec_view's.
 zb_rec_done_v() {
     local -n _zrd="$1" _zrw="$2" _zrn="$3"; local _seen="$4" _mk="$5" _l; shift 5
-    _zrd=" "; _zrw=""; _zrn=""
+    _zrd=" "; _zrw=""; _zrn=""; _ZB_REC_SAID=""
     _zb_rec_view_run 'def viewtail: . as $v | donemap(seenmap($seen); makermaps($makers)) as $dm
       | [$v[] | select(isopen) | {id} + $dm[.id]] as $d
       | "OK \([$d[] | select(.done | not)] | length) \($v | length) " + ([$d[] | select(.done) | .id] | join(" "))
         + ([$d[] | select(.done | not) | select(.waits | length > 0) | "\n\(.id) \(.waits | join(" "))"] | join(""))
-        + ([$d[] | select(.nobody != null) | "\n!\(.id) \(.nobody | join(","))"] | join(""));' \
+        + ([$d[] | select(.nobody != null) | "\n!\(.id) \(.nobody | join(","))"] | join(""))
+        + "\n=" + ($v | map({id, kind, state, text, f: ((.fields // {}) | del(.judged, .answered)), s: [.statuses[] | {by, state}]}) | tojson);' \
         --arg seen "$_seen" --arg makers "$_mk" -- "$@" || return
     local _first="${_ZB_REC_VIEW_OUT%%$'\n'*}"; _first="${_first#OK }"
     _ZB_REC_OPEN_N="${_first%% *}"; _first="${_first#* }"; _ZB_REC_ALL_N="${_first%% *}"; _first="${_first#* }"
@@ -242,7 +246,9 @@ zb_rec_done_v() {
     [[ "$_ZB_REC_VIEW_OUT" == *$'\n'* ]] || return 0
     while IFS= read -r _l; do
         [[ -n "$_l" ]] || continue
-        if [[ "$_l" == '!'* ]]; then _zrn+="${_zrn:+$'\n'}${_l#!}"; else _zrw+="${_zrw:+$'\n'}$_l"; fi
+        if [[ "$_l" == '!'* ]]; then _zrn+="${_zrn:+$'\n'}${_l#!}"
+        elif [[ "$_l" == '='* ]]; then _ZB_REC_SAID="${_l#=}"
+        else _zrw+="${_zrw:+$'\n'}$_l"; fi
     done <<< "${_ZB_REC_VIEW_OUT#*$'\n'}"
     return 0
 }
