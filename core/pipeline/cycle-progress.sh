@@ -154,6 +154,30 @@ _cycle_render_predicate_result() {
 
 # ─── _cycle_check_max_iterations <iter> <max> ────────────────────────────────
 # Strict `iter >= max` → terminate. NO auto-extend.
+# _cycle_round_moved <iter> <member…> — rc 1 when every try the members made in
+# round <iter> says it made no progress (ADR-021 §4), so the next round would
+# run on the same input; rc 0 when one made progress, none is known, or a
+# member is a loop (its rounds are its own). A map stands for its elements.
+# Read from each try's record by builtins: no process.
+_cycle_round_moved() {
+    local iter="$1" m t a c seen=0; shift
+    local art="${ZBUILD_ARTIFACT_DIR:-${state_dir:-${ZBUILD_STATE_DIR:-.}}/artifacts}"
+    local -a ms=() el=()
+    for m in "$@"; do
+        t="_TPL_STAGE_TYPE_${m//-/_}"; [[ "${!t:-}" == cycle ]] && return 0
+        t="_TPL_MAP_ELEMENTS_${m//-/_}"
+        if [[ -n "${!t:-}" ]]; then IFS=, read -r -a el <<< "${!t}"; ms+=("${el[@]}"); else ms+=("$m"); fi
+    done
+    for m in ${ms[@]+"${ms[@]}"}; do
+        for a in "$art/attempts/${m//[^A-Za-z0-9_-]/_}/iter-${iter}-attempt-"*/attempt.json; do
+            [[ -f "$a" ]] || continue
+            seen=1; c=""; IFS= read -r -d '' c < "$a" || true
+            [[ "$c" =~ \"progress\":[[:space:]]*false ]] || return 0
+        done
+    done
+    (( ! seen ))
+}
+
 _cycle_check_max_iterations() {
     local iter="$1" max="$2"
     if ! [[ "$iter" =~ ^[0-9]+$ && "$max" =~ ^[0-9]+$ ]]; then

@@ -42,7 +42,6 @@ _cycle_member_nested() {
     cycle_orchestrator_run "$s" "$state_dir" "$state_file"
     rc=$?
     _CYCLE_ROUND_PASSED="$_outer_passed"; _CYCLE_ROUND_BROKE="$_outer_broke"; _CYCLE_ITER_NOT_RUN="$_outer_not_run"; _CYCLE_ROUND_SKIPPED="$_outer_skip"
-    _CYCLE_ROUND_RAN=1; _CYCLE_ROUND_MOVED=1   # an inner loop's progress is not read: counted as made
     local _inner_outcome="${_CYCLE_LAST_OUTCOME:-}" _inner_halt="${_CYCLE_LAST_MEMBER_HALT:-}"
     # #2543: whether the inner loop's last round was ended for an
     # earlier member; this outer round has ended no round yet.
@@ -300,11 +299,8 @@ _cycle_member_leaf() {
     fi
 
     set +e
-    _ATTEMPT_LAST_PROGRESS=""
     cycle_dispatch_stage "$s" "$iter" "$state_file"
     rc=$?
-    # Its last try's progress (ADR-021 §4); unknown counts as progress.
-    _CYCLE_ROUND_RAN=1; [[ "${_ATTEMPT_LAST_PROGRESS:-}" == false ]] || _CYCLE_ROUND_MOVED=1
     # Restore caller's errexit if they had it on
     [[ $_had_e -eq 1 ]] && set -e
 

@@ -131,10 +131,12 @@ _w12="$( unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
     source "$REPO_ROOT/core/pipeline/template.sh"; load_template "$REPO_ROOT/config/templates/simple.yaml" > /dev/null 2>&1
     _ans "$A/build-output.json" build "$_fi12" fixed "$_lr12"
     _waits build review_lenses )"
-# (each lens sees the change and the tests since #2737: those wait on every lens)
+# (each lens sees the change and the tests since #2737: those wait on every lens,
+# but the change its own finding is about waits on no lens that raised one: that
+# finding is its word on it, ADR-077 §6)
 _l12="lens-security lens-performance lens-red-team lens-correctness lens-tests lens-scope lens-sre lens-rules"
 assert_eq "[LW12] build answered a lens's finding: it waits on the lens stage, not on build" \
-    "0|$(_set "BUWORK-1 $_l12"$'\n'"$_ch9 $_l12"$'\n'"TAFLAG-1 $_l12"$'\n'"RQFLAG-1 lens-scope"$'\n'"$_fi12 lens-correctness")" "$_w12"
+    "0|$(_set "BUWORK-1 $_l12"$'\n'"$_ch9 ${_l12/ lens-correctness/}"$'\n'"TAFLAG-1 $_l12"$'\n'"RQFLAG-1 lens-scope"$'\n'"$_fi12 lens-correctness")" "$_w12"
 zb_rec_move "$_lr12" lens-correctness "$_fi12" closed
 
 # ── LW11 ─────────────────────────────────────────────────────────────────────
@@ -200,19 +202,20 @@ mkdir -p "$T/lw14/artifacts"; _a14="$T/lw14/artifacts"; _f14="" _c14=""
 _c14="$(zb_test_change_record "$_a14" core/x.sh)"
 zb_rec_new_v _f14 "$_a14/test-output.json" test finding TENOTM "the change breaks the flag" \
     "$(jq -cn --arg i "$_c14" '{about: $i, fix: "change"}')" > /dev/null
+# The change waits on no stage for test: its own finding about it is its word on it (ADR-077 §6).
 _w14() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw14" design build test; local _rc=$?; printf '%s|%s' "$_rc" "$(_set "$_w")"; }
-assert_eq "[LW14] meant for build (the change's maker): it waits on build" "0|$_c14 test;$_f14 build" "$(_w14)"
+assert_eq "[LW14] meant for build (the change's maker): it waits on build" "0|$_f14 build" "$(_w14)"
 zb_rec_answer "$_a14/build-output.json" build "$(zb_rec_message engine build "$_f14" "$_f14" "$_a14/test-output.json")" \
     "$_f14" not-mine "the design part must change" '{"fix": "design-part"}' "$_a14/test-output.json" > /dev/null
-assert_eq "[LW14] build answered not-mine, fix: design-part: it waits on design, not on its raiser" "0|$_c14 test;$_f14 design" "$(_w14)"
+assert_eq "[LW14] build answered not-mine, fix: design-part: it waits on design, not on its raiser" "0|$_f14 design" "$(_w14)"
 zb_rec_answer "$_a14/design-output.json" design "$(zb_rec_message engine design "$_f14" "$_f14" "$_a14/test-output.json")" \
     "$_f14" fixed "the part now says it" '{}' "$_a14/test-output.json" > /dev/null
-assert_eq "[LW14] design answered fixed: it waits on its raiser" "0|$_c14 test;$_f14 test" "$(_w14)"
+assert_eq "[LW14] design answered fixed: it waits on its raiser" "0|$_f14 test" "$(_w14)"
 # The raiser judges it still stands (its test still fails): every answer
 # before that move is no longer current, not-mine too (lens review on D-1). A
 # closed finding is never reopened (D-3), so standing is the raiser's move.
 zb_rec_move "$_a14/test-output.json" test "$_f14" confirmed > /dev/null
-assert_eq "[LW14] still stands: an earlier not-mine no longer counts, it waits on build" "0|$_c14 test;$_f14 build" "$(_w14)"
+assert_eq "[LW14] still stands: an earlier not-mine no longer counts, it waits on build" "0|$_f14 build" "$(_w14)"
 
 # ── LW15 ─────────────────────────────────────────────────────────────────────
 # A not-mine that names no kind another stage makes re-points nowhere: the
@@ -225,7 +228,7 @@ for _nf in "" change; do
     zb_rec_answer "$_a15/build-output.json" build "$(zb_rec_message engine build "$_f15" "$_f15" "$_a15/test-output.json")" \
         "$_f15" not-mine "not mine" "$(jq -cn --arg f "$_nf" 'if $f == "" then {} else {fix: $f} end')" "$_a15/test-output.json" > /dev/null
     _w15=""; zb_loop_waits_v _w15 "$ZBUILD_PLUGINS_ROOT" "$T/lw15$_nf" design build test
-    assert_eq "[LW15] not-mine naming ${_nf:-no kind}: it still waits on build" "$(_set "$_c15 test"$'\n'"$_f15 build")" "$(_set "$_w15")"
+    assert_eq "[LW15] not-mine naming ${_nf:-no kind}: it still waits on build" "$(_set "$_f15 build")" "$(_set "$_w15")"
 done
 
 print_test_results
