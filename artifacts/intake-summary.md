@@ -1,0 +1,43 @@
+## intake — pass
+
+- 16 requirement(s): RQTITL-1, RQTITL-2, RQTITL-3, RQONC-1, RQLIST-1, RQPREP-1, RQCLOS-1, RQWFLW-1, RQRPT-1, RQRPT-2, RQADR-1, RQADR-2, RQBEH-1, RQBEH-2, RQBEH-3, RQTEST-1; 1 limit(s): RQTEST-2
+
+- RQTITL-1: The release's issue is found by its exact title: `Release v<version>`, where `<version>` is the version `scripts/release.sh` computes.
+- RQTITL-2: Finding it asks GitHub's search for open and closed issues with that title (`in:title`), then keeps the one whose title matches exactly, so an issue of any age is found; a list of the newest issues is not enough.
+- RQTITL-3: A search that fails stops the step with a status line, so it never opens a second issue.
+- RQONC-1: A rerun of the same release reuses it; it never opens a second one.
+- RQLIST-1: The issue lists the issues closed since the last release: the same set `release_notes_issue_count` (`scripts/lib/release-notes.sh`) counts, closed after the last release tag's commit date (`release_notes_last_tag`), one `- #<n> <title>` line each.
+- RQPREP-1: `_release_prepare` (`scripts/release.sh`) finds or opens the issue when it prepares the release branch.
+- RQCLOS-1: The publish step closes it: after `gh release create` succeeds in `scripts/release.sh`, the release's issue is closed with a comment linking the release.
+- RQWFLW-1: `release.yml` calls it: each job of `.github/workflows/release.yml` ends with a step that runs only when the job failed (`if: failure()`) and calls `scripts/release-report-failure.sh <job-name>`.
+- RQRPT-1: `scripts/release-report-failure.sh <job-name>` finds the release's issue (opening it when the failure came before `_release_prepare` ran) and comments the failed job's name and a link to the run, built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`.
+- RQRPT-2: It exits 0 when it cannot reach GitHub, so a report never hides the real failure.
+- RQADR-1: Amend ADR-048 (release, versioning, signing): each release's own issue, its title, what it lists, who closes it, and failures reported on it.
+- RQADR-2: The amendment names its tests in ADR-048's Enforced by section.
+- RQBEH-1: A weekly release opens one issue titled `Release v<version>`, listing the issues closed since the last release; a rerun of the same release does not open another.
+- RQBEH-2: `scripts/release-report-failure.sh <job>` comments on the release's issue with the job's name and the run's link, opening the issue first if it does not exist yet.
+- RQBEH-3: A successful `gh release create` closes the release's issue.
+- RQTEST-1: `gh` is replaced with a fake `gh` program, reached through `ZBUILD_GH_CMD` as `scripts/release.sh`'s other `gh` calls are: one that keeps the issues and comments written to it, because these steps read back what our own code wrote there.
+- RQTEST-2: Never a mock that answers with what the test's author assumed. (limit)
+- the requirements changed since the last run:
+  - added: RQTITL-1 The release's issue is found by its exact title: `Release v<version>`, where `<version>` is the version `scripts/release.sh` computes.
+  - added: RQTITL-2 Finding it asks GitHub's search for open and closed issues with that title (`in:title`), then keeps the one whose title matches exactly, so an issue of any age is found; a list of the newest issues is not enough.
+  - added: RQTITL-3 A search that fails stops the step with a status line, so it never opens a second issue.
+  - added: RQONC-1 A rerun of the same release reuses it; it never opens a second one.
+  - added: RQLIST-1 The issue lists the issues closed since the last release: the same set `release_notes_issue_count` (`scripts/lib/release-notes.sh`) counts, closed after the last release tag's commit date (`release_notes_last_tag`), one `- #<n> <title>` line each.
+  - added: RQPREP-1 `_release_prepare` (`scripts/release.sh`) finds or opens the issue when it prepares the release branch.
+  - added: RQCLOS-1 The publish step closes it: after `gh release create` succeeds in `scripts/release.sh`, the release's issue is closed with a comment linking the release.
+  - added: RQWFLW-1 `release.yml` calls it: each job of `.github/workflows/release.yml` ends with a step that runs only when the job failed (`if: failure()`) and calls `scripts/release-report-failure.sh <job-name>`.
+  - added: RQRPT-1 `scripts/release-report-failure.sh <job-name>` finds the release's issue (opening it when the failure came before `_release_prepare` ran) and comments the failed job's name and a link to the run, built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`.
+  - added: RQRPT-2 It exits 0 when it cannot reach GitHub, so a report never hides the real failure.
+  - added: RQADR-1 Amend ADR-048 (release, versioning, signing): each release's own issue, its title, what it lists, who closes it, and failures reported on it.
+  - added: RQADR-2 The amendment names its tests in ADR-048's Enforced by section.
+  - added: RQBEH-1 A weekly release opens one issue titled `Release v<version>`, listing the issues closed since the last release; a rerun of the same release does not open another.
+  - added: RQBEH-2 `scripts/release-report-failure.sh <job>` comments on the release's issue with the job's name and the run's link, opening the issue first if it does not exist yet.
+  - added: RQBEH-3 A successful `gh release create` closes the release's issue.
+  - added: RQTEST-1 `gh` is replaced with a fake `gh` program, reached through `ZBUILD_GH_CMD` as `scripts/release.sh`'s other `gh` calls are: one that keeps the issues and comments written to it, because these steps read back what our own code wrote there.
+  - added: RQTEST-2 Never a mock that answers with what the test's author assumed.
+- note: line 1: RQTDD-1 is a finding of yours: your check closes it or keeps it, never answers it — kept as the model wrote it
+- note: line 2: RQSCOP-1 is a finding of yours: your check closes it or keeps it, never answers it — kept as the model wrote it
+- note: line 3: RQSCPT-1 is a finding of yours: your check closes it or keeps it, never answers it — kept as the model wrote it
+- note: the reply asked again could not be used (line 1: RQTDD-1 is closed saying answered: <the issue's words that answer it>, or not needed: <why>; line 3: RQSCOP-1 is closed saying answered: <the issue's words that answer it>, or not needed: <why>; line 5: RQSCPT-1 is closed saying answered: <the issue's words that answer it>, or not needed: <why>), so the first was kept — kept as the model wrote it
