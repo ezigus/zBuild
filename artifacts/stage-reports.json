@@ -1,0 +1,7 @@
+{
+  "wiring_files": [
+    ".github/workflows/release.yml",
+    "scripts/lib/release-ship.sh",
+    "scripts/release.sh"
+  ]
+}
