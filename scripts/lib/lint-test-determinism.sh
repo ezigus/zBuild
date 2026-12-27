@@ -109,9 +109,8 @@ allow=""
 [[ -f "$ROOT/config/test-fake-wrappers.txt" ]] && allow="$(/usr/bin/grep -vE '^[[:space:]]*(#|$)' "$ROOT/config/test-fake-wrappers.txt" || true)"
 
 # One stream into awk: the marks (M), the mocks (K), every production file (P)
-# and test file (Q), what each
-# sources (S), our functions with their files (F), the allowed wrappers (A),
-# then the code (C).
+# and test file (Q), what each file sources (S), our functions with their
+# files (F), the allowed wrappers (A), then the code (C).
 findings="$(awk '
 BEGIN { P = "(^|[;&|(`!{]|[$][(]|(then|do|else|command|exec|if|while|until|time|xargs|env)[ \t])[ \t]*"
         # A source: the word source, or a . where a command starts.
@@ -209,7 +208,8 @@ function loadsdef(f, n,   m, parts, j) {
 # loads f loads ours too (a stub in a helper, sourced beside the real code).
 function loads(f, n,   t) {
     if (loadsdef(f, n)) return 1
-    # A test that loads every file loads any helper, never another test file.
+    # A test file loads no other test file. A helper f is flagged too when any
+    # file in the test folders (a test or a helper) loads both f and the definer.
     if (f ~ /-test[.]sh$/) return 0
     for (t in istest) if (t != f) { closure(t); if ((loadsall[t] || ((t, f) in loaded)) && loadsdef(t, n)) return 1 }
     return 0
@@ -247,7 +247,7 @@ tag == "S" {
     # source held in a string); naming none, what the one variable it runs holds.
     # A path it cannot read stays: in a test, that loads every file.
     if (match(c, /(^|[;&|{( \t])eval[ \t]/)) {
-        e = substr(t, RSTART + RLENGTH); u = t; np = 0
+        e = substr(t, RSTART + RLENGTH); u = e; np = 0
         while (match(u, /[A-Za-z0-9_.\/-]*[.]sh/)) { s0 = RSTART; l0 = RLENGTH; a = tail_(substr(u, s0 > 1 ? s0 - 1 : 1)); u = substr(u, s0 + l0); np++; ns[sf]++; sx[sf, ns[sf]] = a }
         if (!np && match(e, /^[ \t]*"?[$][{]?[A-Za-z_][A-Za-z0-9_]*[}]?"?([ \t;|&)]|$)/)) { v = substr(e, RSTART, RLENGTH); sub(/^[ \t]*"?[$][{]?/, "", v); sub(/[^A-Za-z0-9_].*$/, "", v); ns[sf]++; sx[sf, ns[sf]] = "=" v }
     }
