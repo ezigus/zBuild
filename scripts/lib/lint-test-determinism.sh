@@ -87,7 +87,7 @@ own=""
 # Each line that may load a file or set a variable to one, a continued line
 # joined to the next (one pass over every file).
 srcs="$(awk 'FNR == 1 { b = "" } { l = b $0; if (l ~ /\\$/) { b = substr(l, 1, length(l) - 1) " "; next } b = "" }
-    l ~ /(source|[.])[ \t]|=.*[.]sh|for[ \t].*[ \t]in[ \t]/ { print FILENAME ":" l }' "${files[@]}" "${prod[@]}" 2>/dev/null || true)"
+    l ~ /(source|[.]|eval)[ \t]|=.*[.]sh|for[ \t].*[ \t]in[ \t]/ { print FILENAME ":" l }' "${files[@]}" "${prod[@]}" 2>/dev/null || true)"
 allow=""
 [[ -f "$ROOT/config/test-fake-wrappers.txt" ]] && allow="$(/usr/bin/grep -vE '^[[:space:]]*(#|$)' "$ROOT/config/test-fake-wrappers.txt" || true)"
 
@@ -118,8 +118,9 @@ function lit(n) { gsub(/[.]/, "[.]", n); return n }
 # cannot be read, which in a test loads every file, as does a path that names
 # no file the lint knows (in our code: a file chosen when it runs, none the
 # test names). "" when the words name
-# nothing: their first word is not quoted, an expansion or a path from / . or ~
-# (prose, "source of truth"; a name in a message, "source x.sh first"), or that word (to its closing quote) holds no expansion
+# nothing: their first word is not quoted, an expansion, a path from / . or ~,
+# or a .sh name outside quotes (prose, "source of truth"; a name in a message,
+# "source x.sh first"), or that word (to its closing quote) holds no expansion
 # and no .sh name (a template, "source \"%s\"").
 function tail_(a,   t, s0, pre) {
     if (!match(a, /[A-Za-z0-9_.\/-]*[.]sh/)) return "*"
@@ -139,14 +140,26 @@ function tail_(a,   t, s0, pre) {
     sub(/.*[.][.]\//, "", t); sub(/^(\.?\/)+/, "", t)
     return (t == "") ? "*" : t
 }
-function sfx(a,   v, w, q) {
+function sfx(a, inq,   v, w, q) {
     sub(/^[ \t]*(--[ \t]+)?/, "", a)
-    if (a !~ /^([\047"$]|<[(]|~?[.]?[.]?\/)/) return ""
+    if (a !~ /^([\047"$]|<[(]|~?[.]?[.]?\/)/) return (!inq && a ~ /^[A-Za-z0-9_.\/-]+[.]sh([ \t;|&)]|$)/) ? tail_(a) : ""
     w = a; if (w ~ /^["\047]/) { q = substr(w, 1, 1); w = substr(w, 2); sub(q ".*", "", w) } else sub(/[ \t].*/, "", w)
     if (w !~ /[$]|<[(]|[.]sh/) return ""
     if (match(a, /^"?[$][{]?[A-Za-z_][A-Za-z0-9_]*[}]?"?([ \t;|&)]|$)/)) { v = a; sub(/^"?[$][{]?/, "", v); sub(/[^A-Za-z0-9_].*$/, "", v); return "=" v }
     return tail_(a)
 }
+# The line up to its comment: a # that starts a word outside quotes.
+function uncomment(t,   i, c, q, out) {
+    q = ""
+    for (i = 1; i <= length(t); i++) {
+        c = substr(t, i, 1)
+        if (q == "" && c == "#" && (i == 1 || substr(t, i - 1, 1) ~ /[ \t;]/)) return substr(t, 1, i - 1)
+        if (q == "" && (c == "\"" || c == "\047")) q = c; else if (c == q) q = ""
+    }
+    return t
+}
+# Whether the end of t is inside a quoted string.
+function inquote(t,   d, s1) { d = t; s1 = t; return (gsub(/"/, "", d) % 2) || (gsub(/\047/, "", s1) % 2) }
 function res(x,   p, out, d, dp) {
     if (x in resv) return resv[x]
     out = ""
@@ -222,8 +235,10 @@ tag == "Q" { known[$0] = 1; istest[$0] = 1; next }
 # Each source on a line, its words read up to the next one; a comment line is none.
 tag == "S" {
     i = index($0, ":"); sf = substr($0, 1, i - 1); t = substr($0, i + 1)
-    if (t ~ /^[ \t]*#/) next
-    sub(/[ \t]#.*/, "", t)
+    if (index(t, "#")) t = uncomment(t)
+    if (t !~ /[^ \t]/) next
+    # Code copied out of a file and run with eval loads that file.
+    if (match(t, /(^|[;&|{( \t])eval[ \t]/)) { u = substr(t, RSTART + RLENGTH); while (match(u, /[A-Za-z0-9_.\/-]*[.]sh/)) { a = tail_(substr(u, RSTART)); u = substr(u, RSTART + RLENGTH); if (a != "*") { ns[sf]++; sx[sf, ns[sf]] = a } } }
     # A variable set to a .sh path, or a for list of them: kept, each value,
     # for a source of "$<name>" in this file.
     u = t
@@ -237,10 +252,11 @@ tag == "S" {
         sub(/;[ \t]*do([ \t].*)?$/, "", u)
         while (match(u, /[^ \t]+/)) { a = substr(u, RSTART, RLENGTH); u = substr(u, RSTART + RLENGTH); if (a ~ /[.]sh/ && (a = tail_(a)) != "*") asg[sf, v] = asg[sf, v] SUBSEP a }
     }
+    pre = ""
     while (match(t, SRC)) {
-        t = substr(t, RSTART + RLENGTH); a = t
+        pre = pre substr(t, 1, RSTART + RLENGTH - 1); t = substr(t, RSTART + RLENGTH); a = t
         if (match(a, SRC)) a = substr(a, 1, RSTART - 1)
-        a = sfx(a); if (a != "") { ns[sf]++; sx[sf, ns[sf]] = a }
+        a = sfx(a, inquote(pre)); if (a != "") { ns[sf]++; sx[sf, ns[sf]] = a }
     }
     next
 }

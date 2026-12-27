@@ -164,6 +164,7 @@ own-code|tests/unit/core-output-stage-io-render-test.sh|template_stage_io_redact
 own-code|tests/unit/test-author-checks-own-output-test.sh|route_to_model_loop() {
 own-code|tests/unit/test-author-checks-own-output-test.sh|route_to_model() {
 own-code|tests/unit/test-author-checks-own-output-test.sh|_router_rc_classify() { printf -v "$2" '%s' error; printf -v "$3" '%s' router_rate_limited; }
+own-code|tests/unit/stage-housekeeping-cost-test.sh|_runner_now_ms() { printf '1792937616000'; }
 own-code|tests/unit/discovery-cold-lookup-test.sh|_discover_plugins_walk() { printf 'walk\n' >> "$WALKS"; return 3; }
 own-code|tests/unit/runner-stage-dispatch-eb-emit-guard-test.sh|resolve_template_file() { echo "$REPO_ROOT/tests/fixtures/templates/two-cycles.yaml"; }
 own-code|tests/unit/runner-stage-dispatch-eb-emit-guard-test.sh|eb_emit_event() {

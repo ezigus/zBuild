@@ -187,7 +187,7 @@ _lint_own() {
     printf '%s\n' 'source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/scripts/lib/w.sh" || exit 1' \
         '_need() { echo "engine_step: not loaded (source core/x/x.sh first)" >&2; }' \
         "_mk() { printf 'source \"%s\"; z_only' \"\$1\" > \"\$2\"; }" > "$root/tests/lib/th.sh"
-    printf 'engine_step() {\n    :\n}\n' > "$root/core/x/x.sh"
+    printf 'engine_step() {\n    :\n}\nengine_tick() { :; }\n' > "$root/core/x/x.sh"
     printf 'route_to_model() { :; }\nhelper_join() { :; }\n_route_call_claude() { :; }\n_check() { :; }\nmy.step() { :; }\n' > "$root/scripts/lib/y.sh"
     printf 'p_run() { :; }\n' > "$root/plugins/agent/p/lib/p.sh"
     printf 'test_only_helper() { :; }\n' > "$root/plugins/agent/p/tests/helpers.sh"
@@ -275,6 +275,9 @@ _t15c="$(_lint_own 'engine_step() { :; }')"; _OTHER_TEST="" _OWN_LOAD="$_OWN_ALL
 if [[ "$_t15c" == *"own-test.sh:3"* ]]; then assert_fail "[T15] a test file is not held to what a test that loads every file loads" "$_t15c"
 else assert_pass "[T15] a test file is not held to what a test that loads every file loads"; fi
 assert_contains "[T15] ...though a helper is (that test may load it)" "$_t15c" "tests/lib/stub.sh:1"
+_load "a file sourced by a path relative to where the test stands fails" "rc=1" 'cd "${BASH_SOURCE[0]%/*}/../.." || exit 1; source core/x/x.sh' 'engine_step() { :; }'
+_load "...also after a # inside quotes" "rc=1" "echo \"step #1\"; ${_R}source \"\$R/core/x/x.sh\"" 'engine_step() { :; }'
+_load "...also a function copied out of the file with eval" "rc=1" "${_R}eval \"\$(sed -n '/^engine_step()/,/^}/p' \"\$R/core/x/x.sh\")\"" 'engine_tick() { :; }'
 _load "...nor a source in a comment" "rc=0" '# source "$f"' 'engine_step() { :; }'
 _load "a file our code loads through a for list fails" "rc=1" "${_R}source \"\$R/scripts/lib/forlist.sh\"" 'engine_step() { :; }'
 _load "...and one through a variable set with a default" "rc=1" "${_R}source \"\$R/scripts/lib/dflt.sh\"" 'helper_join() { :; }'
