@@ -41,7 +41,7 @@ First in every run, with no model call. It puts the issue's earlier outputs back
 - Its writer is told a test never reads the real checkout or runs a lint over it (ADR-012 §3); its own check refuses a test file of its that does, naming the line.
 - Its own check refuses a secret-like value on a line its branch added to the test folders, or an environment file there, naming the file, the line and the rule, never the value; a deliberate fake carries the comment `secret-scan:allow`. Its writer is told this rule. The check is the engine's one scan of the change for secrets (§5), run on the test folders; a change it could not scan makes its try `broken`, saying which; every file its call leaves in the test folders is scanned, as it is committed, one already untracked when the run started included.
 - A `doc` SPEC has no test. Its check is shown it and told so: no finding asks for its test or calls it untestable. The check judges whether it is a doc; one that asks for behaviour a test can check is a `not-doc` finding for design, and the round ends.
-- Its reason names the test files that hold its assertions and how many of them the try changed.
+- When it passes, or its reply cannot be used, its reason names the test files that hold its assertions and how many files in the test folders the try changed.
 - Its model runs only a failing test file of its own; its script runs the files the call wrote on the code before the change, with every file the branch added or changed in the test folders beside them, reading each SPEC's result from the repository's result lines (ADR-078 §5); a finding that a test fails there says what the test printed. Its check call judges each against its SPEC.
 
 ### §5 — build: the change, step by step
