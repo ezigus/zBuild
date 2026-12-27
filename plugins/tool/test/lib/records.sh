@@ -94,6 +94,8 @@ _test_records_write() {
       ([range(0; $no) | . as $i | store($ARGS.named["o\($i)"])
         | if . != null then . else "record-file: the records file \($ARGS.named["p\($i)"]) cannot be read\n" | halt_error(7) end
         | (.records // [])[] | objects]) as $oth
+      # The answers in the other files: a fixed one to a finding still found is judged here (ADR-077 §5.2).
+      | ([range(0; $no) | store($ARGS.named["o\(.)"]) | (.answers // [])[] | objects]) as $othans
       # The one record a failure is about (audit A2): the id the acceptance
       # check names, else the test record of its file, else the change record
       # of what it points at, else the issue'"'"'s current text: never none (D-3,
@@ -172,7 +174,10 @@ _test_records_write() {
           # A closed or overturned one is never matched: a new record (audit A2, D-3).
           | if $r == null then .n
             else (.n | rec_raise($mine)),
-                 (if $w.quote != "" and ($r.fields.failure // "") != $w.quote then {op: "field", id: $r.id, field: "failure", value: $w.quote} else empty end) end),
+                 (if $w.quote != "" and ($r.fields.failure // "") != $w.quote then {op: "field", id: $r.id, field: "failure", value: $w.quote} else empty end),
+                 # Still found though answered fixed: the answer is wrong, so it moves (voiding it) and waits on its fixer again.
+                 ($r | rec_lastmove as $lm | select(any($othans[]; .id == $r.id and .of == $r.born and .state == "fixed" and rec_current($lm)))
+                  | {op: "move", id: .id, to: (if .state == "open" then "confirmed" else "open" end), at: .state}) end),
         ($mine[] | select(rec_live) | . as $h | select($kept | index($h.id) | not)
           | select(seenpass or (($requoted | index($h.fields.quote // "")) != null))
           | {op: "move", id: .id, to: rec_closeto, at: .state}),
