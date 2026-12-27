@@ -29,6 +29,8 @@
 #     requirements once, in Records, with its words
 # DO12 [change] Records that cannot be written again: the compose fails, and
 #     says why
+# DO13 [change] --answers given no ids: the compose fails, and says why
+# DO14 [change] no blocks folder set: the compose fails, naming it
 # DO11 [change] no stage's own sections name a record or copy one: records are
 #     in Records alone (issue-acceptance, a lens and its check, design and its
 #     validator, intake's repository check and its check)
@@ -294,6 +296,17 @@ _e12="$(stage_prompt_compose_text "own" "judge" "limits" 2>&1 >/dev/null)"; _r12
 chmod 755 "$ZBUILD_STAGE_BLOCKS"; chmod 644 "$ZBUILD_STAGE_BLOCKS"/*
 assert_eq "[DO12] Records that cannot be written again: no prompt, and the reason said" "1|yes" \
     "$_r12|$([[ "$_e12" == *"stage_prompt_compose: Records could not be written again"* ]] && echo yes || echo "no: $_e12")"
+# DO13: --answers with no value takes no part of the call: it is refused, saying so.
+_e13="$(stage_prompt_compose_text --answers own judge limits 2>&1 >/dev/null)"; _r13=$?
+assert_eq "[DO13] --answers with no ids: no prompt, and the reason said" "1|yes" \
+    "$_r13|$([[ "$_e13" == *"stage_prompt_compose: --answers needs the ids the call answers"* ]] && echo yes || echo "no: $_e13")"
+_e13p="$(stage_prompt_compose_parts --answers 2>&1 >/dev/null)"; _r13p=$?
+assert_eq "[DO13] ...from the stage's text too" "1|yes" \
+    "$_r13p|$([[ "$_e13p" == *"stage_prompt_compose: --answers needs the ids the call answers"* ]] && echo yes || echo "no: $_e13p")"
+# DO14: no blocks folder set: the reason names it, never a path at the root.
+_e14="$(ZBUILD_STAGE_BLOCKS="" stage_prompt_compose_text own judge limits 2>&1 >/dev/null)"; _r14=$?
+assert_eq "[DO14] no blocks folder: no prompt, and the reason names ZBUILD_STAGE_BLOCKS" "1|yes" \
+    "$_r14|$([[ "$_e14" == *"stage_prompt_compose: ZBUILD_STAGE_BLOCKS is not set"* ]] && echo yes || echo "no: $_e14")"
 
 cleanup_test_env
 print_test_results

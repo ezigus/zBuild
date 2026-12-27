@@ -89,8 +89,10 @@ _b=""; stage_blocks_write_v _b issue-acceptance "$STATE" "$REPO_ROOT/config/stag
 export ZBUILD_STAGE_BLOCKS="$_b"
 _pw="$(awk -v h="$_ZB_SP_PREV" -v e="$_ZB_SP_LIMITS" '$0 == h { on = 1; next } $0 == e { on = 0 } on' <<< "$(stage_prompt_compose_text --fresh own judge limits)")"
 assert_contains "[SE3] issue-acceptance's Records draws the plan's step in full, every stage that answers it holding it" "$_pw" "- $_s: add the flag --keep"
-_grp() { awk -v g="### $1:" 'index($0, g) == 1 { on = 1; next } on && /^### / { on = 0 } on && NF { print; exit }' <<< "$_pw"; }
-assert_eq "[SE4] the plan's parts, which issue-acceptance only sees: read, never answered" "You read these: give them no answer" "$(_grp design-part)"
+_grp() { awk -v g="### $1:" 'index($0, g) == 1 { on = 1; next } on && /^### / { on = 0 } on && NF { print }' <<< "$_pw"; }
+_g4="$(_grp design-part)"
+assert_eq "[SE4] the plan's parts, which issue-acceptance only reads: drawn, none marked to answer, the group saying it gives no answer" "yes|no|yes" \
+    "$([[ "$_g4" == *"- $_s"* ]] && echo yes || echo no)|$([[ "$_g4" == *"answer this"* ]] && echo yes || echo no)|$([[ "$(head -n1 <<< "$_g4")" == *"no answer"* ]] && echo yes || echo no)"
 _m=""; _f=(); zb_stage_msg_v _m _f "" "" "$ART/issue-acceptance-output.json" 2>/dev/null
 assert_eq "[SE3] its call carries the step and owes it no status" "carried, not owed" \
     "$(jq -r --arg s "$_s" 'if (.carries | index([$s])) then (if (((.owes // []) + (.due // [])) | index([$s])) then "owed" else "carried, not owed" end) else "not carried" end' <<< "$_m" 2>/dev/null)"

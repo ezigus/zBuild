@@ -63,10 +63,12 @@ stage_prompt_compose() {
     local _v=""
     while [[ "${1:-}" == --fresh || "${1:-}" == --answers ]]; do
         if [[ "$1" == --fresh ]]; then _v="-fresh"; shift
-        else local -x ZBUILD_CALL_ANSWERS="${2:-}"; shift 2; fi
+        else (( $# > 5 )) || { printf 'stage_prompt_compose: --answers needs the ids the call answers\n' >&2; return 1; }
+            local -x ZBUILD_CALL_ANSWERS="${2:-}"; shift 2; fi
     done
     local out="$1" own="$2" judge="$3" limits="$4" dir="${ZBUILD_STAGE_BLOCKS:-}" f
-    [[ -z "$dir" ]] || _sp_redraw_v "$dir" || { printf 'stage_prompt_compose: Records could not be written again in %s\n' "$dir" >&2; return 1; }
+    [[ -n "$dir" ]] || { printf 'stage_prompt_compose: ZBUILD_STAGE_BLOCKS is not set — no engine blocks to compose a prompt from\n' >&2; return 1; }
+    _sp_redraw_v "$dir" || { printf 'stage_prompt_compose: Records could not be written again in %s\n' "$dir" >&2; return 1; }
     for f in "$dir/from-repo.md" "$dir/previous-work$_v.md" "$dir/rules$_v.md"; do
         if [[ -z "$dir" || ! -s "$f" ]]; then
             printf 'stage_prompt_compose: the engine block %s is missing — not composing a prompt without it\n' "$f" >&2
@@ -117,7 +119,8 @@ stage_prompt_compose_text() {
     local -a _fr=()
     while [[ "${1:-}" == --fresh || "${1:-}" == --answers ]]; do
         if [[ "$1" == --fresh ]]; then _fr=(--fresh); shift
-        else local -x ZBUILD_CALL_ANSWERS="${2:-}"; shift 2; fi
+        else (( $# > 4 )) || { printf 'stage_prompt_compose: --answers needs the ids the call answers\n' >&2; return 1; }
+            local -x ZBUILD_CALL_ANSWERS="${2:-}"; shift 2; fi
     done
     local t; t="$(mktemp -d "${TMPDIR:-/tmp}/zb-sp.XXXXXX")" || return 1
     printf '%s\n' "$1" > "$t/own"; printf '%s\n' "$2" > "$t/judge"; printf '%s\n' "$3" > "$t/limits"
@@ -139,7 +142,8 @@ stage_prompt_compose_parts() {
     local -a _fr=()
     while [[ "${1:-}" == --fresh || "${1:-}" == --answers ]]; do
         if [[ "$1" == --fresh ]]; then _fr=(--fresh); shift
-        else local -x ZBUILD_CALL_ANSWERS="${2:-}"; shift 2; fi
+        else (( $# > 2 )) || { printf 'stage_prompt_compose: --answers needs the ids the call answers\n' >&2; return 1; }
+            local -x ZBUILD_CALL_ANSWERS="${2:-}"; shift 2; fi
     done
     local text="$1" t
     t="$(mktemp -d "${TMPDIR:-/tmp}/zb-sp.XXXXXX")" || return 1

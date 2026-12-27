@@ -152,7 +152,7 @@ _intake_run_inner() {
     # #2678: the list is intake's records, its input_fp and issue ids
     # its last result's.
     _INTAKE_PREV_META="{}" _INTAKE_PREV_FP=""
-    if [[ -n "$_art" && -s "$_art/intake-output.json" && -s "$_art/intake-output.json" ]]; then
+    if [[ -n "$_art" && -s "$_art/intake-output.json" ]]; then
         _INTAKE_PREV_META="$(jq -c '.data // {} | {input_fp, issue_ids} | with_entries(select(.value != null))' "$_art/intake-output.json" 2>/dev/null)" || _INTAKE_PREV_META="{}"
         [[ -n "$_INTAKE_PREV_META" ]] || _INTAKE_PREV_META="{}"
         [[ "$_INTAKE_PREV_META" =~ \"input_fp\":\"([^\"]*)\" ]] && _INTAKE_PREV_FP="${BASH_REMATCH[1]}"
