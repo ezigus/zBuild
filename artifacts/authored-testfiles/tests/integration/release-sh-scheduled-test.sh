@@ -312,6 +312,9 @@ old_total_before="$(jq 'length' "$RGF_STATE/issues.json")"
 rc_old=0; _rel_run "$REPO_ROOT" || rc_old=$?
 # Then
 assert_eq "[#2535/DSROLD-1] prepare exits 0" "0" "$rc_old"
+old_search="$(grep -E '^issue list ' <<< "$(rgf_calls)" || true)"
+assert_contains "[#2535/DSROLD-1] the lookup searches open and closed issues" "$old_search" "--state all"
+assert_contains "[#2535/DSROLD-1] the lookup searches the exact title in:title" "$old_search" "\"Release v${first_ver}\" in:title"
 assert_eq "[#2535/DSROLD-1] no new issue is opened" "$old_total_before" "$(jq 'length' "$RGF_STATE/issues.json")"
 assert_eq "[#2535/DSROLD-1] no issue create call was made" "0" "$(grep -c '^issue create' <<< "$(rgf_calls)" || true)"
 assert_eq "[#2535/DSROLD-1] the exact-title issue is still the one titled exactly Release v${first_ver}" "1" "$(rgf_count "Release v${first_ver}")"

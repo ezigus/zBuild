@@ -1,6 +1,6 @@
-## test-author — unusable
+## test-author — fail
 
-- changed 4 test file(s); 2 finding(s) about its assertions are open — the next try fixes them
+- DSRCLF-1 already met by the code from before this change — its status must change
 
 - the test files, and the requirements each covers:
 - tests/integration/release-sh-scheduled-test.sh — DSRISU-1, DSRRRN-1, DSROLD-1, DSRSRF-1, DSRCLS-1, DSRCLF-1
