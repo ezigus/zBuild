@@ -466,12 +466,12 @@ _sp_put() { local _x; printf -v _x -- "$@"; _SP_PW+="$_x"; }  # onto the caller'
 # kind say; a kind with outputs and no records after, then other work. Every
 # call is shown the records, a judging call too: no stage draws them (ADR-067 §2).
 _sp_kind_sections() {
-    local _r="$1" _kt=$'\n'"$2" _sec _head _body _k
+    local _r="$1" _kt=$'\n'"$2" _sec _head _body _k LC_ALL=C   # bytes: each section cut by its length
     local -n _skp="$3" _sko="$4"; local -A _done=()
     if [[ -n "$_r" && "$_r" != "### "* ]]; then printf '\n%s\n' "$_r"; _r=""; fi
     [[ -n "$_r" ]] && printf '\nAnswer each record shown in full by its id, with an answer word its section names (each word'"'"'s meaning is under its kind above), giving your evidence for any answer that disputes it.\n'
     while [[ -n "$_r" ]]; do
-        if [[ "$_r" == *$'\n\n### '* ]]; then _sec="${_r%%$'\n\n### '*}"; _r="### ${_r#*$'\n\n### '}"; else _sec="$_r"; _r=""; fi
+        if [[ "$_r" == *$'\n\n### '* ]]; then _sec="${_r%%$'\n\n### '*}"; _r="${_r:${#_sec}+2}"; else _sec="$_r"; _r=""; fi
         _head="${_sec%%$'\n'*}"; _body=""; [[ "$_sec" == *$'\n'* ]] && _body="${_sec#*$'\n'}"
         _k="${_head#'### '}"; _k="${_k%%:*}"
         printf '\n%s\n' "$_head"
