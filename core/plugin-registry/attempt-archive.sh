@@ -30,6 +30,8 @@ declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%
 source "$_att_dir/output-paths.sh" 2>/dev/null || true
 # shellcheck source=../../scripts/lib/manifest-records.sh
 declare -F zb_output_records_part_v >/dev/null 2>&1 || source "$_att_dir/../../scripts/lib/manifest-records.sh"
+# The kinds' rules, for the fields a check measures again (no progress, ADR-021 §4).
+declare -p ZB_REC_RULES_ARGS >/dev/null 2>&1 || source "$_att_dir/../../scripts/lib/record-jq.sh"
 unset _att_dir
 
 # ─── attempt_is_this_run <file> ──────────────────────────────────────────────
@@ -375,9 +377,9 @@ attempt_archive_outputs() {
     # latest word of each answer (ADR-021 §4) — never an answer's words, run or try.
     local _pl="" _rest=""
     jq -n -r --arg s "$stage" --argjson i "$_iter" --argjson a "$(( _n + 1 ))" \
-          --arg rc "${rc:-}" --argjson f "$copied" --arg pg "$_progress" "${_said[@]+"${_said[@]}"}" \
+          --arg rc "${rc:-}" --argjson f "$copied" --arg pg "$_progress" "${_said[@]+"${_said[@]}"}" "${ZB_REC_RULES_ARGS[@]}" \
           'def said: ("{" + .) | (try fromjson catch null) | objects
-             | {r: [(.records // [])[] | objects | {id, kind, state, fields: ((.fields // {}) | objects | del(.judged, .answered)), h: ([(.history // [])[] | select((.field // "") | IN("judged", "answered") | not)] | length)}],
+             | {r: [(.records // [])[] | objects | {id, kind, state, fields: (.kind as $kd | (.fields // {}) | objects | del(.judged, .answered) | with_entries(select(.key as $fk | ($ARGS.named["zbr_\($kd)"][0].measured // []) | index([$fk]) | not))), h: ([(.history // [])[] | select((.field // "") | IN("judged", "answered") | not)] | length)}],
                 a: ([(.answers // [])[] | objects | {k: [.id, .of], w: .state, fix}] | group_by(.k) | map(last))};
            ($ARGS.named | [range(0; 64) as $j | select(has("b\($j)")) | (.["b\($j)"] | said) != (.["a\($j)"] | said)] | any) as $ch
            | (if $pg == "" then "" elif $pg == "true" or $ch then "true" else "false" end) as $pg

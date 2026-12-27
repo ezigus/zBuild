@@ -182,7 +182,7 @@ B2="$TEST_TEMP_DIR/plugins2/build"; mkdir -p "$B2"
 # #2754: its verdict and records are its one output file.
 sed -e 's#build-output.json"#build-output.json"\n    type: stage-output.json@1#' "$B/manifest.yaml" > "$B2/manifest.yaml"
 # As build's stage: its prefix and the kinds it keeps (ADR-054: in its stage file).
-printf 'id_prefix: BU\nrecords:\n  creates: [finding, change]\n  types:\n    finding:\n      own-check:\n        description: "one of its checks found its try wrong"\n        raise_when: "never"\n        fields: [about, fix, check, quote?]\n' >> "$B2/manifest.yaml"
+printf 'id_prefix: BU\nrecords:\n  creates: [finding, change]\n  types:\n    finding:\n      own-check:\n        description: "one of its checks found its try wrong"\n        raise_when: "never"\n        fields: [about, fix, check, quote?, failure?]\n' >> "$B2/manifest.yaml"
 zb_test_stage_of "$B2/manifest.yaml"
 # The archive keeps the last stage file's reading (stage files do not change
 # during a run); this test rewrote build's.
@@ -260,6 +260,15 @@ _n5="$(_notes18)"
 assert_eq "[P18] (setup) the check notes both: the record it is about moved, and the reworded answer" "yes|yes" \
     "$([[ "${_n5%%|*}" != "${_n4%%|*}" ]] && echo yes || echo no)|$([[ "${_n5#*|}" != "${_n4#*|}" ]] && echo yes || echo no)"
 assert_eq "[P18] the same word reworded, and the check's notes on it → no progress" "no" "$(_progress build)"
+
+print_test_section "P19: a field the kind measures again is not progress (ADR-021 §4)"
+_v19=""
+export ZBUILD_STAGE_TRY=6
+_attempt "$B2" build 'zb_rec_new_v _v19 "$BR" build finding BUSLOW "the check is slow" "{\"type\":\"own-check\",\"check\":\"slow\",\"about\":\"$_t18\",\"fix\":\"change\",\"failure\":\"took 90 s\"}" > /dev/null'
+assert_eq "[P19] (setup) a finding raised → progress" "yes" "$(_progress build)"
+export ZBUILD_STAGE_TRY=7
+_attempt "$B2" build 'zb_rec_apply "$BR" build "$(jq -cn --arg i "$_v19" "[{op: \"field\", id: \$i, field: \"failure\", value: \"took 93 s\"}]")" > /dev/null'
+assert_eq "[P19] only its failure measured again → no progress" "no|took 93 s" "$(_progress build)|$(jq -r --arg i "$_v19" '.records[] | select(.id == $i) | .fields.failure' "$BR")"
 export ZBUILD_STAGE_TRY=1
 
 print_test_section "P14: writes_repository is the plugin's (ADR-054 §2)"
