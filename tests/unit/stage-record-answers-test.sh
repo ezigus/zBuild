@@ -69,7 +69,7 @@ unset ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_KINDS 2>/dev/null
 
 # ── J8 ───────────────────────────────────────────────────────────────────────
 L8="$TEST_TEMP_DIR/l8/artifacts"; mkdir -p "$L8"; _l8=""
-zb_rec_new_v _l8 "$L8/design-output.json" design design-part DSPART "a part" '{"type":"decision"}'
+zb_rec_new_v _l8 "$L8/intake-output.json" intake requirement RQPART "a requirement"   # a kind the lens neither answers nor reads
 zb_test_index_dir "$L8"
 : > "$TEST_TEMP_DIR/jqn"
 _r8="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn"; command jq "$@"; }

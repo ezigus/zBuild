@@ -220,11 +220,11 @@ assert_eq "[#2860/SN3] ...neither names a stage" "|" "$(_others "$_KB")|$(_other
 # (review on #2860) A kind is a stage's by a group it is shown, never by words
 # in a record's text that happen to read like a group's heading.
 _KL="$( ( eval "$_SNLIB"; source "$REPO_ROOT/scripts/lib/stage-previous-records.sh"; _v=""
-    _sp_kinds_own_v _v "$_KT" "$REPO_ROOT/config/stages/lens-tests.yaml" \
-        $'### build — change: the code written\n- CHONE-1 (opened by build): step DSONE-3 — design-part: wiring done'
+    _sp_kinds_own_v _v "$_KT" "$REPO_ROOT/config/stages/lens-security.yaml" \
+        $'### build — change: the code written\n- CHONE-1 (opened by build): step DSONE-3 — requirement: wiring done'
     printf '%s' "$_v" ) 2>/dev/null)"
 assert_eq "[#2860/SN3] a record's text reading like a heading adds no kind" "yes|no" \
-    "$([[ "$_KL" == *$'\n- change: '* ]] && echo yes || echo no)|$([[ "$_KL" == *$'\n- design-part: '* ]] && echo yes || echo no)"
+    "$([[ "$_KL" == *$'\n- change: '* ]] && echo yes || echo no)|$([[ "$_KL" == *$'\n- requirement: '* ]] && echo yes || echo no)"
 # (review on #2860) A stage is told when it raises one of its own types: the
 # raise_when its stage file gives, read here from that file.
 _RW="$(sed -n '/^ *failing-check:/,/raise_when:/s/^ *raise_when: "\(.*\)"$/\1/p' "$REPO_ROOT/config/stages/test.yaml")"
