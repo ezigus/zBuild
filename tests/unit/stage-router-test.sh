@@ -20,20 +20,22 @@
 # SR3 [change] (F2) a stage's message carries the records of the kinds it
 #              sees: build's reply stating holds on a design part it sees is
 #              read with no problem, an answer in its own file
-# SR4 [change] the cap: of more findings than a group shows, those shown are
-#              those carried and owed; the rest wait, said so
+# SR4 [change] no cap: of 30 findings, those shown are those carried and
+#              owed, and every one it has not answered is shown; none waits
 # SR5 [change] (F29) records are read only through the input index: a records
 #              file in the folder that the index does not name routes nothing
-# SR6 [change] the cap holds back only what a stage has answered: with the
-#              findings it was shown answered and still open, the ones that
-#              waited are shown and owed next
+# SR6 [change] with the findings it was shown answered and still open, each
+#              of the 30 is answered or owed: none waited to be shown
 # SR7 [change] a stage's own records are never capped: each stays in its
 #              message, so its reply can move any of them
 # SR8 [change] SR1 for a lens, a stage a map lists (ADR-054): its records, written
 #              under its stage id (lens-correctness), are its own
 #              in Records as in its message
-# SR9 [guard] the one-line cap: a group shows 40 of the records a stage has
-#              stated its status on; the rest are not carried, and said so
+# SR9 [guard] no one-line cap: a group shows every record a stage has
+#              stated its status on, each carried
+# SR10 [change] a type that takes no status (the plan's title): the stage is
+#              shown it in full and owes it nothing, and no one is waited on
+#              for it
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -150,12 +152,11 @@ for _i in $(seq 1 30); do
 done
 _bo="$(_owes build agent/build)"; _bf="$(_drawn_full_others build | tr ' ' '\n' | grep -E '^TE' | grep -vxF "$_f2" | tr '\n' ' ')"
 assert_eq "[SR4] what build is shown in full of test's findings, but the one it answered, is what it owes" "$_bf" "$_bo"
-# The group: test's findings for build, those it has not answered first; 25
-# of them in full.
-_tu="$(jq --arg a "$_f2" '[.records[] | select(.kind == "finding" and .id != $a)] | length' "$TE")"
-assert_eq "[SR4] ...25 of test's $_tu unanswered findings (the group is capped at 25 in full)" 25 "$(wc -w <<< "$_bo" | tr -d ' ')"
+# The group: test's findings for build, every one it has not answered in full.
+_tu="$(jq --arg a "$_f2" '[.records[] | select(.kind == "finding" and .id != $a and .fields.fix != "design-part")] | length' "$TE")"
+assert_eq "[SR4] ...all $_tu of test's unanswered findings (no cap)" "$_tu" "$(wc -w <<< "$_bo" | tr -d ' ')"
 _idx="$(_inputs_resolve_stage build "$PROOT" "$STATE")"
-assert_contains "[SR4] the rest are said to wait" "$(_stage_block_previous_work build "$STATE" "$PROOT" "$_idx" "")" "more not shown yet: they come once these are answered"
+_no "[SR4] none is said to wait" "$(_stage_block_previous_work build "$STATE" "$PROOT" "$_idx" "")" "not shown"
 
 # ── SR5 ──────────────────────────────────────────────────────────────────────
 # A file the input index does not name: no manifest declares it as an output.
@@ -175,8 +176,7 @@ _bo6="$(_owes build agent/build)"; _w6=""
 for _o in $_bo6; do [[ " $_bo " == *" $_o "* ]] || _w6+="$_o "; done
 _left=""; for _i in $(seq 1 30); do [[ " $_bo $_bo6 " == *" TEMANY-$_i "* ]] || _left+="TEMANY-$_i "; done
 assert_eq "[SR6] with the ones it was shown answered and still open, build owes those that waited: each of the 30 answered or owed" "" "$_left"
-assert_gt "[SR6] ...some waited (the cap held them the first time)" "$(wc -w <<< "$_w6" | tr -d ' ')" 0
-assert_contains "[SR6] ...and Records draws them" "$(_drawn build)" "${_w6%% *}"
+assert_eq "[SR6] ...and none waited: all were shown the first time" "" "$_w6"
 
 # ── SR7 ──────────────────────────────────────────────────────────────────────
 for _i in $(seq 1 30); do
@@ -218,9 +218,22 @@ for _r in 1 2 3 4; do
     (( _n == 0 )) && break
 done
 _dp="$(jq '[.records[] | select(.kind == "design-part" and .state != "removed")] | length' "$ART/design-output.json")"
-assert_eq "[SR9] with every design part answered, build's message carries 40 of them" "40" \
+assert_eq "[SR9] with every design part answered, build's message carries all $_dp of them" "$_dp" \
     "$(_msg build agent/build | jq '[.carries[] as $i | select(.kinds[$i] == "design-part")] | length')"
-assert_contains "[SR9] ...and Records says the rest are not shown" \
-    "$(_stage_block_previous_work build "$STATE" "$PROOT" "$(_inputs_resolve_stage build "$PROOT" "$STATE")" "")" "($(( _dp - 40 )) more not shown)"
+_no "[SR9] ...and Records holds none back" \
+    "$(_stage_block_previous_work build "$STATE" "$PROOT" "$(_inputs_resolve_stage build "$PROOT" "$STATE")" "")" "not shown"
+
+# ── SR10 ─────────────────────────────────────────────────────────────────────
+_ti=""; zb_rec_new_v _ti "$ART/design-output.json" design design-part DSTITL "add a flag to the parser" '{"type": "title"}' > /dev/null
+_due() { _msg "$1" "$2" | jq -r '(.due // []) | join(" ")'; }
+assert_contains "[SR10] build is shown the plan's title" "$(_drawn build)" "$_ti"
+_no "[SR10] ...and owes it no status" "$(_due build agent/build)" "$_ti"
+_no "[SR10] ...nor does test-author" "$(_due test-author agent/test-author)" "$_ti"
+# The engine's wait list, read as a loop reads it (core/pipeline/loop-waits.sh).
+# shellcheck source=../../core/pipeline/loop-waits.sh
+source "$REPO_ROOT/core/pipeline/loop-waits.sh"
+_zb_lw_done "$PROOT" "$STATE" || assert_fail "[SR10] the wait list is read" "${_ZB_LOOP_WAITS_WHY:-rc $?}"
+if [[ $'\n'"${_ZB_LW_WAITS:-}" == *$'\n'"$_ti "* ]]; then assert_fail "[SR10] no stage is waited on for it" "$(grep -F "$_ti " <<< "$_ZB_LW_WAITS")"
+else assert_pass "[SR10] no stage is waited on for it"; fi
 
 print_test_results

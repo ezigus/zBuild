@@ -49,17 +49,20 @@ _ta_write_result() {
     # carries each testfile's content hash as it stands now. An attempt that
     # wrote changes this artifact; one that wrote nothing leaves it identical,
     # which is what the engine's per-attempt progress check compares (#2186).
-    local _tfh="{}" _tf _h
+    local _tfh="{}" _tf _h _tfn=0
     if [[ "$_owned" != "[]" ]]; then
         local _tf_pairs=""
         while IFS= read -r _tf; do
             [[ -n "$_tf" && -f "$_repo/$_tf" ]] || continue
             _h="$(git hash-object "$_repo/$_tf" 2>/dev/null || true)"
-            [[ -n "$_h" ]] && _tf_pairs+="$_tf"$'\t'"$_h"$'\n'
+            [[ -n "$_h" ]] && _tf_pairs+="$_tf"$'\t'"$_h"$'\n' && _tfn=$(( _tfn + 1 ))
         done < <(jq -r '.[]' <<< "$_owned" 2>/dev/null)
         _tfh="$(jq -Rnc '[inputs | select(length > 0) | split("\t") | {(.[0]): .[1]}] | add // {}' <<< "$_tf_pairs" 2>/dev/null || true)"
         [[ -n "$_tfh" ]] || _tfh="{}"
     fi
+    # Its reason says the whole and this try: the test files that hold its
+    # assertions, and how many of them this try changed (ADR-054 §1).
+    r="${r//@files@/$_tfn test file(s) hold its assertions, ${_TA_CHANGED:-0} changed this try}"
     local _data
     # #2678: its answers are its records (reply.sh), not its result.
     _data="$(jq -nc --argjson n "${n:-0}" --argjson o "${_owned:-[]}" --argjson t "$_tfh" --arg e "$ends" \

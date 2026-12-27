@@ -9,6 +9,7 @@
     {"from": ["removed"], "to": "proposed"}
   ],
   "answers": ["holds"],
+  "no_status": ["title"],
   "fields": {
     "type": {"type": "string"},
     "tag": {"type": "string"},

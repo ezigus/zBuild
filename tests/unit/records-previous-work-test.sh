@@ -255,12 +255,12 @@ _n10b="$(_nomk build "$REPO_ROOT/config/stages/build.yaml")"
 assert_contains "[W10] with no makers to read, build (it creates changes) owes test's finding for the change" "$_n10b" "$_tb"
 _n10d="$(_nomk design "$REPO_ROOT/config/stages/design.yaml")"
 _no "[W10] ...design, which creates no changes, owes it not" "$_n10d" "$_tb"
-# A group capped: 30 findings for build, the first 25 in full.
+# No cap: 30 findings for build, every one in full, none held back.
 for _i in $(seq 1 30); do zb_rec_new_v _x "$ART/test-output.json" test finding TEMANY "finding $_i of many" '{"about": "DSSTEP-1", "fix": "change"}'; done
 _B10b="$(_pw build)"
-assert_contains "[W10] a group past its limit says how many more are not shown, and that they come once these are answered" "$_B10b" "more not shown yet: they come once these are answered"
-_no "[W10] ...and does not show them" "$_B10b" "finding 30 of many"
-# The cap's fixture closed again: one section holds every stage's findings
+assert_contains "[W10] a group of 30 shows every one, the last too" "$_B10b" "finding 30 of many"
+_no "[W10] ...and holds none back" "$_B10b" "not shown"
+# The fixture closed again: one section holds every stage's findings
 # (#2863), so later checks see a lens's finding within the cap.
 for _x in $(jq -r '.records[] | select(.text | test(" of many$")) | .id' "$ART/test-output.json"); do
     zb_rec_move "$ART/test-output.json" test "$_x" closed > /dev/null

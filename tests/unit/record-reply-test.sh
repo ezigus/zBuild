@@ -431,6 +431,10 @@ files: c.sh
 step: S9"; _rc=$?
 assert_eq "[P7] an empty field is filled; one set already is a problem" "1|yes|c.sh" \
     "$_rc|$(_yes grep -qF 'line 3: step of BUSTEP-1 is set already' <<< "$_probs")|$(jq -r '.[] | select(.op == "field") | .value[0]' <<< "$_ops")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_msg2" "$ST" "$_c2: open — noted
+step: S1"; _rc=$?
+assert_eq "[P7] a field given again with the value it holds is no change: no problem, no field op" "0||0" \
+    "$_rc|$_probs|$(jq '[.[] | select(.op == "field")] | length' <<< "$_ops")"
 zb_rec_new_v _q1 "$BU" build finding BUQUOT "a finding of build's own"
 _msg3="$(zb_rec_message engine build "$_q1" "" "$BU")"
 # A finding's fields are its check's (#2678): the check fills it.

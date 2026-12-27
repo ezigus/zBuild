@@ -277,15 +277,12 @@ zb_rec_render_sections_v() {
         | ([$kt | split("\n")[] | capture("^- (?<k>[a-z-]+): (?<d>.*)$")? | {key: .k, value: .d}] | from_entries) as $desc
         | [($items | map(.g) | onceeach)[] as $g | [$items[] | select(.g == $g)] as $gi
             | [$gi[] | select(.how == "full") | .r] as $fu | [$gi[] | select(.how == "index") | .r] as $ix
-            | ([$gi[] | select(.how == "more")] | length) as $fm | ([$gi[] | select(.how == "ixmore")] | length) as $im
             # Each kind is described once, by what it is (#2860).
             | ($desc[$g] // "") as $dd
             | "### \($g): \($dd)"
               + (if ($sees | kindlist(1) | index([$g])) != null then "\nYou read these: give them no answer" elif any(($fu + $ix)[]; .by != $by) then "\n" + answerline($g) else "" end)
               + ($fu | map("\n" + fullline($am)) | join(""))
-              + (if $fm > 0 then "\n(\($fm) more not shown yet: they come once these are answered)" else "" end)
               + ($ix | map("\n  · \(.id) (\(.kind)\(if (.fields.type // "") != "" then ", \(.fields.type | word | cleanc)" else "" end)): \(short)") | join(""))
-              + (if $im > 0 then "\n(\($im) more not shown)" else "" end)
               # Its own closed records (audit F30): each list 40 at most, then how many more.
               # A judged-wrong reason is the one the move into that state gave, never words said again in it.
               + ([$gi[] | select(.how == "done") | .r.id] | if length > 0 then "\nDone, leave as is: " + capids else "" end)
