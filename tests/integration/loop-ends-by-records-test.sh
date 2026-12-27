@@ -41,6 +41,8 @@
 #              last round does: the stop is for a round before it (ADR-021 §1)
 # LR15 [change] a round in which a member broke is not judged, whether or not
 #              that member must pass (ADR-021 §4)
+# LR16 [change] a member that broke and is not reached again does not keep
+#              later rounds from being judged: only a round it broke in is not
 # LR11 [change] a round in which no stage that ran made progress (ADR-021 §4)
 #              would give the next round the same input: the loop stops there,
 #              saying so, and the run fails
@@ -148,6 +150,7 @@ _LR_BUILD='    printf "build|\n" >> "$LOG"
     if [[ -n "${BUILD_COMMITS:-}" && -s "$A/build-output.json" ]]; then
         printf "x\n" >> "$ZBUILD_REPO_ROOT/flag.txt"; git -C "$ZBUILD_REPO_ROOT" add flag.txt; git -C "$ZBUILD_REPO_ROOT" commit -qm "build round"
     fi
+    if [[ -n "${BUILD_ENDS:-}" && -s "$A/build-output.json" ]]; then stage_result_write "$A/build-output.json" pass "the stub build" '"'"'{"ends_round": true}'"'"'; return 0; fi
     if [[ -n "${BUILD_BREAKS:-}" && -s "$A/build-output.json" ]]; then stage_result_write "$A/build-output.json" timed_out "the stub build ran out of time"; return 1; fi
     if [[ -n "${BUILD_IDLE:-}" && -s "$A/build-output.json" ]]; then stage_result_write "$A/build-output.json" pass "the stub build"; return 0; fi
     [[ -s "$A/build-output.json" ]] || zb_rec_answer "$A/build-output.json" build \
@@ -169,6 +172,8 @@ _lr_plugin test TE finding '    local _id _o n; n=$(( $(grep -c "^test|" "$LOG" 
     elif [[ -n "$_o" ]]; then
         zb_rec_move "$A/test-output.json" test "$_o" closed
     fi
+    # TEST_BREAKS: it opens its finding, then runs out of time.
+    if [[ -n "${TEST_BREAKS:-}" ]]; then stage_result_write "$A/test-output.json" timed_out "the stub test ran out of time"; return 1; fi
     stage_result_write "$A/test-output.json" "${TEST_VERDICT:-pass}" "the stub test"
     [[ -z "${TEST_DAMAGES:-}" ]] || printf "{not json" > "$A/test-output.json"' "answers: [change]"
 
@@ -215,6 +220,9 @@ assert_eq "[LR14] the last round changed nothing: the loop is out of rounds, not
 awk '{ print } /^build:$/ { print "  blocking: false" }' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
 BUILD_BREAKS=1 TEST_FAILS=9 _run
 assert_eq "[LR15] a member that need not pass broke: its next try may end otherwise, so the loop goes on" "3|max_iterations" "$_ITERS|$_OUTCOME"
+sed 's/^  max_iterations: 3$/  max_iterations: 4/' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
+BUILD_ENDS=1 TEST_BREAKS=1 TEST_FAILS=9 _run
+assert_eq "[LR16] test broke in round 1 and no later round reaches it: those rounds are judged, the third stops the loop" "3|no_progress" "$_ITERS|$_OUTCOME"
 cp "$TPL" "$REPO/.zbuild/templates/loop-records.yaml"
 
 print_test_section "LR1: nothing waits after round 1"

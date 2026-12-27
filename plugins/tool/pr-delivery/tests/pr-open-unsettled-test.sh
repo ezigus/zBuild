@@ -9,6 +9,8 @@
 # engine never writes and would have printed "null/5".
 #
 # "Did not settle" is read from what reaches the pr stage:
+# U8 [change] a run resumed with a lower round limit: the state holds the limit
+#    it runs under (ADR-021 §4)
 # U7 [change] a loop stopped before its last round says a round changed
 #    nothing (ADR-021 §4)
 #   * a loop (any template's — keyed by its own id) whose last recorded status
@@ -120,6 +122,17 @@ _b6="$(_body)"
 assert_contains "[U7] the description says a round changed nothing" "$_b6" \
     "\`build_test_cycle\` stopped after round 2 of 3 without passing: a round changed nothing"
 assert_not_contains "[U7] ...never that it ran out of rounds" "$_b6" "ran out of rounds"
+
+# ─── U8 ─────────────────────────────────────────────────────────────────────
+# A run resumed with a lower round limit: the loop's state holds the limit it
+# runs under, so its end out of rounds is never read as an early stop.
+print_test_section "U8: a run resumed with a lower round limit"
+_fresh_state; EXISTING_PR=""
+_loop build_test_cycle 2 5 in_progress
+_loop build_test_cycle 3 3 max_iterations
+_run
+assert_contains "[U8] the description says it ran out of rounds, of the limit it ran under" "$(_body)" \
+    "\`build_test_cycle\` stopped after round 3 of 3 without passing: it ran out of rounds"
 
 # ─── U1/U2 ──────────────────────────────────────────────────────────────────
 print_test_section "U1/U2: a loop that used all its rounds"
