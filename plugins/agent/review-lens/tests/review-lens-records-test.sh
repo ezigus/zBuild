@@ -369,9 +369,10 @@ assert_eq "[LR17] a low finding whose quote is unchecked: a finding, not a note,
 unset ZBUILD_RECORDS_SEEN
 
 # A message of any size reaches the hold: every record a lens answers is
-# carried, so it is not bounded by one command-line argument.
+# carried, so it is not bounded by one command-line argument. (The padding
+# stays spaces: substituting in 1.2 MB takes bash minutes.)
 printf -v _pad '%*s' 1200000 ''
-_RL_MSG="$(printf '{"from":"engine","to":"lens-correctness","carries":[],"owes":[],"pad":"%s"}' "${_pad// /x}")"
+_RL_MSG="$(printf '{"from":"engine","to":"lens-correctness","carries":[],"owes":[],"pad":"%s"}' "$_pad")"
 _RL_REC=""; _RL_FILES=()
 _rl_hold '[]' > /dev/null 2>&1; _rcb=$?
 assert_eq "[RLB1] a message past the size of one argument is held to the rules" "0|" "$_rcb|${_ZB_REC_HOLD_WHY:-}"
