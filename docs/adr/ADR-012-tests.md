@@ -21,7 +21,7 @@ CI enforces a statement coverage floor on `core/` and `scripts/lib/` (`scripts/c
 ### §3 — Tests are deterministic
 
 1. A remote service (`gh`, a model, `curl`, the network) is replaced at the project's innermost wrapper around it, listed in `config/test-fake-wrappers.txt`, by a *mock*, which answers with replies written by hand, or a *fake*, a working stand-in that keeps what is written to it. Data our own code writes to an outside service is written, in a test, by that code, into a fake.
-2. Our own code is never replaced: neither a test nor a helper it sources defines a function that our code it loads defines — a file it sources, or one sourced from there. A program it only runs loads nothing into it. Signals sent to the engine stay real.
+2. Our own code is never replaced: neither a test nor a helper it sources defines a function that our code it loads defines — a file it sources, or one sourced from there; a file our code picks only when it runs (a stage's own) is not one. A program it only runs loads nothing into it. Signals sent to the engine stay real.
 3. Fast, local, deterministic tools (git in a temp repository, jq, the filesystem) run for real.
 4. A test never waits on a clock: no sleep before a check or a signal, and no reading of a clock to see how long something took. It waits for a marker the process writes, with a timeout; a process it signalled is waited for with a limit (`wait_for_exit`).
 5. A test signals only the processes it started.
