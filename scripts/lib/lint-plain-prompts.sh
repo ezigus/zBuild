@@ -72,14 +72,14 @@ _check() {   # _check <file> <lineno> <line>
     while [[ "$_s" =~ (\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*) ]]; do
         _s="${_s/"${BASH_REMATCH[1]}"/}"
     done
-    [[ "$_s" =~ $FORBIDDEN ]] && _report "$1" "$2" "$_s"
+    [[ "$_s" =~ $FORBIDDEN ]] && _report_forbidden_words "$1" "$2" "$_s"
     if [[ "$_s" =~ $SKIP_JOB ]]; then
         echo "lint-plain-prompts: $1:$2 tells a stage to skip part of its own job (\"${BASH_REMATCH[0]}\") — say what the stage owns instead (ADR-067)" >&2
         bad=$((bad + 1))
     fi
     return 0
 }
-_report() {   # _report <file> <lineno> <line>
+_report_forbidden_words() {   # <file> <lineno> <line>
     local hit; hit="$(grep -oE "$FORBIDDEN" <<< "$3" | tr '\n' ' ')"
     echo "lint-plain-prompts: $1:$2 uses ${hit% } — say what the model must do, in plain words (ADR-067)" >&2
     bad=$((bad + 1))

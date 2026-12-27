@@ -30,6 +30,11 @@
 #       f || f() {…}`); and a line marked `# determinism-ok: <reason>`. A
 #       definition after another command on its line is still read.
 #   T14 the baseline holds such findings from before the rule, and only shrinks
+#   T15 (#2881, ADR-012 §3) a stand-in is a function the test loads: one defined
+#       in a file the test sources, or a file sourced from there. A test that
+#       loads no file defining the name, or only runs it as a program, passes;
+#       one that loads it through a helper, or by a path the lint cannot read,
+#       fails; so does a helper defining it that a test loads with it
 #   T11 a test that reads the clock to see how long something took ($SECONDS,
 #       date +%s) fails; a mention in a comment or string does not (#2525: on
 #       #1805 run 43093018140 a busy machine made a 15 s bound 16 s)
@@ -41,6 +46,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../scripts/lib/timeout-cmd.sh
+source "$REPO_ROOT/scripts/lib/timeout-cmd.sh"
 
 print_test_header "lint-test-determinism — tests depend on no remote service and no clock"
 setup_test_env "lint-test-determinism"
@@ -157,26 +164,49 @@ assert_eq "[T11] a comment that mentions SECONDS passes" "rc=0" "$(_rc "$U" '# t
 assert_eq "[T11] a line marked determinism-ok passes" "rc=0" "$(_rc "$U" '_t0=$SECONDS  # determinism-ok: a run id, not a timing')"
 
 # _lint_own <test body> [baseline] — a tree with our own code (core/, scripts/,
-# a plugin), the allowed wrappers, and one test file; `rc=<rc>` then the output.
+# a plugin), the allowed wrappers, and one test file whose line 2 is $_OWN_LOAD
+# (by default it sources all three) and line 3 the body; `rc=<rc>` then the output.
+_OWN_ALL='R="$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)"; source "$R/core/x/x.sh"; source "$R/scripts/lib/y.sh"; source "$R/plugins/agent/p/lib/p.sh"'
+_OWN_LOAD="$_OWN_ALL" _OTHER_TEST=""
 _lint_own() {
     local root; root="$(mktemp -d "$TEST_TEMP_DIR/own.XXXXXX")" || { printf 'no temp folder\n' >&2; exit 1; }
-    mkdir -p "$root/core/x" "$root/scripts/lib" "$root/plugins/agent/p/lib" "$root/plugins/agent/p/tests" "$root/tests/unit" "$root/config"
-    printf 'engine_step() {\n    :\n}\n' > "$root/core/x/x.sh"
+    mkdir -p "$root/core/x" "$root/scripts/lib" "$root/plugins/agent/p/lib" "$root/plugins/agent/p/tests" "$root/tests/unit" "$root/tests/lib" "$root/config"
+    printf 'z_only() { :; }\n' > "$root/scripts/lib/z.sh"
+    printf '%s\n' '_D="${BASH_SOURCE[0]%/*}"' 'source "$_D/y.sh"' > "$root/scripts/lib/w.sh"
+    printf '%s\n' 'source "${BASH_SOURCE[0]%/*}/../../core/x/x.sh"' > "$root/tests/lib/h.sh"
+    printf 'engine_step() { :; }\n' > "$root/tests/lib/stub.sh"
+    # Our code that loads a file chosen when it runs, and one that loads each
+    # file of a folder by a name in a variable.
+    printf '%s\n' 'zb_load() { local f="$1"; source "$f"; }' > "$root/scripts/lib/loader.sh"
+    mkdir -p "$root/scripts/lib/prov"; printf 'prov_call() { :; }\n' > "$root/scripts/lib/prov/a.sh"
+    printf '%s\n' 'for p in a; do source "${BASH_SOURCE[0]%/*}/prov/$p.sh"; done' > "$root/scripts/lib/provs.sh"
+    # Our code that loads fixed files of ours through a for list, and through a
+    # variable set with a default.
+    printf '%s\n' 'for _d in "${BASH_SOURCE[0]%/*}/../../core/x/x.sh" \' '         "${BASH_SOURCE[0]%/*}/z.sh"; do' '    source "$_d"' 'done' > "$root/scripts/lib/forlist.sh"
+    printf '%s\n' '_y="${ROOT:-$(cd "${BASH_SOURCE[0]%/*}" && pwd)}/y.sh"' 'source "$_y"' > "$root/scripts/lib/dflt.sh"
+    # A helper shaped as the repo's test helpers: it sources by $(cd …; pwd)/…,
+    # and names a file in an error text.
+    printf '%s\n' 'source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/scripts/lib/w.sh" || exit 1' \
+        '_need() { echo "engine_step: not loaded (source core/x/x.sh first)" >&2; }' \
+        "_mk() { printf 'source \"%s\"; z_only' \"\$1\" > \"\$2\"; }" > "$root/tests/lib/th.sh"
+    printf 'engine_step() {\n    :\n}\nengine_tick() { :; }\n' > "$root/core/x/x.sh"
     printf 'route_to_model() { :; }\nhelper_join() { :; }\n_route_call_claude() { :; }\n_check() { :; }\nmy.step() { :; }\n' > "$root/scripts/lib/y.sh"
     printf 'p_run() { :; }\n' > "$root/plugins/agent/p/lib/p.sh"
     printf 'test_only_helper() { :; }\n' > "$root/plugins/agent/p/tests/helpers.sh"
     printf '%s\n' '# Our innermost wrappers around outside services: a test may fake these.' _route_call_claude > "$root/config/test-fake-wrappers.txt"
-    printf '#!/usr/bin/env bash\n%s\n' "$1" > "$root/tests/unit/own-test.sh"
+    printf '#!/usr/bin/env bash\n%s\n%s\n' "$_OWN_LOAD" "$1" > "$root/tests/unit/own-test.sh"
+    [[ -z "${_OTHER_TEST:-}" ]] || printf '#!/usr/bin/env bash\n%s\n' "$_OTHER_TEST" > "$root/tests/unit/other-test.sh"
     [[ -n "${2:-}" ]] && printf '%s\n' "$2" > "$root/config/test-determinism-baseline.txt"
     local out rc=0
-    out="$(bash "$LINT" "$root" 2>&1)" || rc=$?
+    # Bounded: a lint that never ends fails here, never holds the suite.
+    _acceptance_timeout_prefix 120 5; out="$(zb_timeout_run _ACCEPTANCE_TOUT bash "$LINT" "$root" 2>&1)" || rc=$?
     printf 'rc=%s\n%s\n' "$rc" "$out"
 }
 
 print_test_section "T12: a test that fakes our own code fails"
 _t12="$(_lint_own 'engine_step() { return 0; }')"
 assert_eq "[T12] a function core/ defines, redefined in a test, fails" "rc=1" "${_t12%%$'\n'*}"
-assert_contains "[T12] ...naming the file and line" "$_t12" "tests/unit/own-test.sh:2"
+assert_contains "[T12] ...naming the file and line" "$_t12" "tests/unit/own-test.sh:3"
 assert_contains "[T12] ...and the function" "$_t12" "engine_step"
 assert_eq "[T12] one scripts/ defines" "rc=1" "$(_t="$(_lint_own 'helper_join () { echo x; }')"; printf '%s' "${_t%%$'\n'*}")"
 assert_eq "[T12] one a plugin defines" "rc=1" "$(_t="$(_lint_own 'function p_run { :; }')"; printf '%s' "${_t%%$'\n'*}")"
@@ -227,6 +257,56 @@ assert_eq "[T14] a listed finding passes" "rc=0" \
     "$(_t="$(_lint_own 'engine_step() { return 0; }' 'own-code|tests/unit/own-test.sh|engine_step() { return 0; }')"; printf '%s' "${_t%%$'\n'*}")"
 assert_eq "[T14] a listed finding that is gone fails" "rc=1" \
     "$(_t="$(_lint_own 'true' 'own-code|tests/unit/own-test.sh|engine_step() { return 0; }')"; printf '%s' "${_t%%$'\n'*}")"
+
+print_test_section "T15: a stand-in is a function the test loads"
+_load() { local _t; _OWN_LOAD="$3"; _t="$(_lint_own "$4")"; _OWN_LOAD="$_OWN_ALL"; assert_eq "[T15] $1" "$2" "${_t%%$'\n'*}"; }
+_R='R="$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)"; '
+_load "a test that loads no file of ours may name a helper as our code names a function" "rc=0" ':' 'engine_step() { :; }'
+_load "...nor does running the file as a program load it" "rc=0" "${_R}bash \"\$R/core/x/x.sh\"" 'engine_step() { :; }'
+_load "...nor sourcing another file of ours that does not define it" "rc=0" "${_R}source \"\$R/scripts/lib/z.sh\"" 'engine_step() { :; }'
+_load "...nor sourcing another file of ours by \$(cd …; pwd)/<path>, as the test helpers do" "rc=0" 'source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/scripts/lib/z.sh" || exit 1' 'engine_step() { :; }'
+_load "a test as the repo writes them, through a helper, may name a helper as a file it never loads names a function" "rc=0" "${_R}source \"\$R/tests/lib/th.sh\"" 'engine_step() { :; }'
+_load "...and fails on a function that helper loads" "rc=1" "${_R}source \"\$R/tests/lib/th.sh\"" 'helper_join() { :; }'
+_load "...nor a file held in a variable set to another file of ours" "rc=0" "${_R}_lib=\"\$R/scripts/lib/z.sh\"; source \"\$_lib\"" 'engine_step() { :; }'
+_load "...nor a . in a list of words" "rc=0" "for _p in . '?' '!'; do :; done" 'engine_step() { :; }'
+_load "a file held in a variable set to the file that defines it fails" "rc=1" "${_R}_lib=\"\$R/core/x/x.sh\"; source \"\$_lib\"" 'engine_step() { :; }'
+_load "...nor our code that loads a file chosen when it runs" "rc=0" "${_R}source \"\$R/scripts/lib/loader.sh\"" 'engine_step() { :; }'
+_load "...nor a file held in a variable set by \$(cd …; pwd)/<path>" "rc=0" "${_R}_lib=\"\$(cd \"\${BASH_SOURCE[0]%/*}\" && cd ../.. && pwd)/scripts/lib/z.sh\"; source \"\$_lib\"" 'engine_step() { :; }'
+_load "a file our code loads from a folder by a name in a variable fails" "rc=1" "${_R}source \"\$R/scripts/lib/provs.sh\"" 'prov_call() { :; }'
+_OTHER_TEST='for f in "$@"; do source "$f"; done'; _OWN_LOAD="${_R}source \"\$R/scripts/lib/z.sh\""
+_t15c="$(_lint_own 'engine_step() { :; }')"; _OTHER_TEST="" _OWN_LOAD="$_OWN_ALL"
+if [[ "$_t15c" == *"own-test.sh:3"* ]]; then assert_fail "[T15] a test file is not held to what a test that loads every file loads" "$_t15c"
+else assert_pass "[T15] a test file is not held to what a test that loads every file loads"; fi
+assert_contains "[T15] ...though a helper is (that test may load it)" "$_t15c" "tests/lib/stub.sh:1"
+_load "a file sourced by a path relative to where the test stands fails" "rc=1" 'cd "${BASH_SOURCE[0]%/*}/../.." || exit 1; source core/x/x.sh' 'engine_step() { :; }'
+_load "...also after a # inside quotes" "rc=1" "echo \"step #1\"; ${_R}source \"\$R/core/x/x.sh\"" 'engine_step() { :; }'
+_load "...also a function copied out of the file with eval" "rc=1" "${_R}eval \"\$(sed -n '/^engine_step()/,/^}/p' \"\$R/core/x/x.sh\")\"" 'engine_tick() { :; }'
+_load "...nor a source in a quoted script the test writes and runs" "rc=0" "printf '%s\\n' 'source \"\$impl\"; my_feature' > \"\$TEST_TEMP_DIR/run.sh\"" 'engine_step() { :; }'
+_load "...nor one in a heredoc the test writes" "rc=0" "cat > \"\$TEST_TEMP_DIR/run.sh\" <<'EOF'
+source \"\$impl\"
+EOF" 'engine_step() { :; }'
+_load "...also a source held in a variable set on an earlier line and run with eval" "rc=1" "${_R}LIB='source \"\$R/core/x/x.sh\"'
+eval \"\$LIB\"" 'engine_step() { :; }'
+_load "an eval loads what its own words name, never a file named before it on the line" "rc=0" "${_R}n=\"\$(wc -l < \"\$R/core/x/x.sh\")\"; eval \"echo \$n\"" 'engine_step() { :; }'
+_load "an eval of code copied out of one file loads that file alone" "rc=0" "REPO_ROOT=\"\$(cd \"\${BASH_SOURCE[0]%/*}/../..\" && pwd)\"; eval \"\$(declare -f z_only 2>/dev/null || sed -n '/^z_only/,/^}/p' \"\$REPO_ROOT/scripts/lib/z.sh\")\"" 'engine_step() { :; }'
+_load "an eval line naming a file by a variable ends, and loads that folder (forlist.sh there loads x.sh)" "rc=1" "${_R}for lib in z w; do eval \"\$(sed -n '/^z/p' \"\$R/scripts/lib/\$lib.sh\")\"; done" 'engine_step() { :; }'
+_load "...nor a source in a comment" "rc=0" '# source "$f"' 'engine_step() { :; }'
+_load "a file our code loads through a for list fails" "rc=1" "${_R}source \"\$R/scripts/lib/forlist.sh\"" 'engine_step() { :; }'
+_load "...and one through a variable set with a default" "rc=1" "${_R}source \"\$R/scripts/lib/dflt.sh\"" 'helper_join() { :; }'
+_load "the file that defines it, sourced by \$(cd …; pwd)/<path>, fails" "rc=1" 'source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/core/x/x.sh" || exit 1' 'engine_step() { :; }'
+_load "two sources on one line are both read" "rc=1" "${_R}source \"\$R/scripts/lib/z.sh\"; source \"\$R/core/x/x.sh\"" 'engine_step() { :; }'
+_load "a test that sources the file that defines it fails" "rc=1" "${_R}source \"\$R/core/x/x.sh\"" 'engine_step() { :; }'
+_load "...also with ." "rc=1" "${_R}. \"\$R/core/x/x.sh\"" 'engine_step() { :; }'
+_load "...also through a test helper that sources it" "rc=1" "${_R}source \"\$R/tests/lib/h.sh\"" 'engine_step() { :; }'
+_load "...also through a file of ours that sources it" "rc=1" "${_R}source \"\$R/scripts/lib/w.sh\"" 'helper_join() { :; }'
+_load "a source the lint cannot read counts as loading all our code" "rc=1" 'for f in "$@"; do source "$f"; done' 'engine_step() { :; }'
+_load "...also a path with a nested default, read to its file" "rc=1" 'source "${X:-${BASH_SOURCE[0]%/*}/../..}/core/x/x.sh"' 'engine_step() { :; }'
+_load "...also source -- <path>" "rc=1" "${_R}source -- \"\$R/core/x/x.sh\"" 'engine_step() { :; }'
+_load "...also a source held in a quoted string and run with eval" "rc=1" "${_R}LIB='source \"\$R/core/x/x.sh\"'; eval \"\$LIB\"" 'engine_step() { :; }'
+_load "a helper sourced by a path the lint cannot read, beside the file that defines it, fails" "rc=1" "${_R}source \"\$1\"; source \"\$R/core/x/x.sh\"" ':'
+_load "a helper that defines it fails when a test sources it with the file that defines it" "rc=1" "${_R}source \"\$R/core/x/x.sh\"; source \"\$R/tests/lib/stub.sh\"" ':'
+_OWN_LOAD="${_R}source \"\$R/core/x/x.sh\"; source \"\$R/tests/lib/stub.sh\""; _t15="$(_lint_own ':')"; _OWN_LOAD="$_OWN_ALL"
+assert_contains "[T15] ...naming the helper's line" "$_t15" "tests/lib/stub.sh:1"
 
 print_test_section "T10: the real tree"
 assert_contains "[T10] npm run lint runs it" \
