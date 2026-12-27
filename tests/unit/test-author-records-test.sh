@@ -202,5 +202,13 @@ _one="$(_scans)"
   _ta_records_write "$A11" all; _ta_write_result "$A11" pass "ok" > /dev/null 2>&1 )
 assert_eq "[TR12] after the records write, the result lists the test files no second time" "yes|$_one" "$([[ "$_one" -gt 0 ]] && echo yes)|$(_scans)"
 
+# ── TR16 ─────────────────────────────────────────────────────────────────────
+# Its reason names its test files as they are named: a name holding & is kept
+# (bash 5.2 reads & in a replacement as the matched text).
+printf 'assert "%s parses" 1 1\n' "$_t1" > "$R11/tests/unit/a&b-test.sh"; git -C "$R11" add -A && git -C "$R11" commit --quiet -m amp
+( export ZBUILD_REPO_ROOT="$R11" ZBUILD_ISSUE="$_iss"; _TA_ANSWERS=(); _TA_REC_LINES=()
+  _ta_records_write "$A11" all; _ta_write_result "$A11" pass "@files@; ok" > /dev/null 2>&1 )
+assert_contains "[TR16] the reason names a test file holding & as it is named" "$(jq -r '.reason' "$A11/test-author-output.json")" "tests/unit/a&b-test.sh"
+
 print_test_results
 exit $((FAIL > 0))

@@ -62,7 +62,10 @@ _ta_write_result() {
     fi
     # Its reason says the whole and this try: the test files that hold its
     # assertions, and how many of them this try changed (ADR-069 §4).
-    r="${r//@files@/$_tfn test file(s) hold its assertions${_tfl:+ ($_tfl)}, ${_TA_CHANGED:-0} changed this try}"
+    # Put in by cutting around the token, never as a replacement: a file name
+    # holding & stays as it is on every bash (5.2 reads & there as the match).
+    local _tfw="$_tfn test file(s) hold its assertions${_tfl:+ ($_tfl)}, ${_TA_CHANGED:-0} changed this try"
+    [[ "$r" != *@files@* ]] || r="${r%%@files@*}$_tfw${r#*@files@}"
     local _data
     # #2678: its answers are its records (reply.sh), not its result.
     _data="$(jq -nc --argjson n "${n:-0}" --argjson o "${_owned:-[]}" --argjson t "$_tfh" --arg e "$ends" \
