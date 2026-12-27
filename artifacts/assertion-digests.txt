@@ -1,0 +1,3 @@
+# authored_by: test-author
+b1933c37ca392b2a26f7c60ac84ff0dcea0f1cc5b45930cad2669e4561a92887  tests/integration/release-report-failure-test.sh
+ad9303a58f7ad14809c9164c8e741acd1c50ed91e3d798c83a4cb2b60fb44ed2  tests/integration/release-sh-scheduled-test.sh
