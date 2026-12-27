@@ -40,6 +40,8 @@
 #              names and waits on them; once one of them answers it (fixed or
 #              wrong), it waits on its raiser. Which words answer and which
 #              re-point is the kind file's (config/records/finding.json).
+# LW20 [guard] an open finding stays its maker's word after what it is about
+#              changes (ADR-077 §6)
 # LW16 [change] a stage's own record naming another, no finding, counts as its
 #              word only since that record's latest change (ADR-077 §6 §7)
 # LW17 [change] ...nor a record of the stage's own in a gone state (removed)
@@ -248,6 +250,19 @@ _w16() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw16" build;
 assert_eq "[LW16] build's change naming the step is its word on it" "" "$(_w16)"
 zb_rec_apply "$_a16/design-output.json" design "$(jq -cn --arg i "$_s16" '[{op: "reword", id: $i, at: "proposed", note: {text: "read the flag once, at start"}}]')" > /dev/null
 assert_eq "[LW16] ...until design rewords the step: it waits on build again" "$_s16 build" "$(_w16)"
+
+# ── LW20 ─────────────────────────────────────────────────────────────────────
+# An open finding is its maker's word on what it is about while it stands, even
+# once that record changed after it: its maker judges it again when it is
+# answered (ADR-077 §5.4 §6).
+mkdir -p "$T/lw20/artifacts"; _a20="$T/lw20/artifacts"; _c20="" _f20=""
+zb_rec_new_v _c20 "$_a20/build-output.json" build change BUWORK "the change to core/x.sh" '{"files": ["core/x.sh"]}' > /dev/null
+zb_rec_new_v _f20 "$_a20/test-output.json" test finding TENOTM "the flag test fails" \
+    "$(jq -cn --arg i "$_c20" '{about: $i, fix: "change"}')" > /dev/null
+zb_rec_apply "$_a20/build-output.json" build "$(jq -cn --arg i "$_c20" '[{op: "reword", id: $i, at: "open", note: {text: "the change to core/x.sh, read once"}}]')" > /dev/null
+assert_eq "[LW20] (setup) build reworded the change after the finding" "2" "$(jq '.records[0].history | length' "$_a20/build-output.json")"
+_w20=""; zb_loop_waits_v _w20 "$ZBUILD_PLUGINS_ROOT" "$T/lw20" build test
+assert_eq "[LW20] the change reworded after test's open finding about it: test is not waited on for it" "$_f20 build" "$(_set "$_w20")"
 
 # ── LW17 ─────────────────────────────────────────────────────────────────────
 # A record the stage removed is no word on what it named (its kind's gone states).

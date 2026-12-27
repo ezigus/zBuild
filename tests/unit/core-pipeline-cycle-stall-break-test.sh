@@ -91,7 +91,7 @@ assert_contains "[SPEC-1] the failure detail reaches the prompt" \
 assert_contains "[SPEC-1] and it is framed as findings to answer, not passive context" \
     "$_SUMMARY_BLOCK" "(verdict: fail)"
 
-print_test_section "SPEC-3: empty_diff + gate!=pass ⇒ runs ALL iters → rc=1, outcome unconverged (no early stall-break, #1208)"
+print_test_section "SPEC-3: empty_diff + gate!=pass ⇒ no verdict stall-break; the round that changed nothing ends the loop no_progress → rc=1, unconverged"
 # The run's stages again (SPEC-1 narrowed them): the loop reads its records by
 # them (audit C1).
 _TPL_STAGES=(); _TPL_CYCLES=(); load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1
