@@ -41,6 +41,7 @@ _cycle_member_nested() {
     _CYCLE_NEST_DEPTH=$(( ${_CYCLE_NEST_DEPTH:-0} + 1 ))
     cycle_orchestrator_run "$s" "$state_dir" "$state_file"
     rc=$?
+    local _inner_broke="${_CYCLE_ROUND_BROKE_ANY:-}${_CYCLE_ITER_NOT_RUN:-}"
     _CYCLE_ROUND_PASSED="$_outer_passed"; _CYCLE_ROUND_BROKE="$_outer_broke"; _CYCLE_ROUND_BROKE_ANY="$_outer_broke_any"; _CYCLE_ITER_NOT_RUN="$_outer_not_run"; _CYCLE_ROUND_SKIPPED="$_outer_skip"
     local _inner_outcome="${_CYCLE_LAST_OUTCOME:-}" _inner_halt="${_CYCLE_LAST_MEMBER_HALT:-}"
     # #2543: whether the inner loop's last round was ended for an
@@ -167,6 +168,8 @@ _cycle_member_nested() {
     blob="$(jq -c --arg s "$s" --arg v "$verdict" --arg st "$status" \
         '. + {($s): {verdict:$v, status:$st}}' <<< "$blob" 2>/dev/null)" || blob="{}"
     _cycle_round_note "$s" "$verdict" "$status"
+    # Unconverged, it still finished: broke only if its last round did (ADR-021 §4).
+    [[ -n "$_inner_broke" ]] || { _CYCLE_ROUND_BROKE_ANY=" ${_CYCLE_ROUND_BROKE_ANY:-}"; _CYCLE_ROUND_BROKE_ANY="${_CYCLE_ROUND_BROKE_ANY// $s / }"; _CYCLE_ROUND_BROKE_ANY="${_CYCLE_ROUND_BROKE_ANY# }"; }
     if [[ $rc -ne 0 ]]; then
         fail=$(( fail + 1 ))
     fi

@@ -40,6 +40,7 @@
 #              names and waits on them; once one of them answers it (fixed or
 #              wrong), it waits on its raiser. Which words answer and which
 #              re-point is the kind file's (config/records/finding.json).
+# LW22 [change] a measured field written again voids no status (ADR-077 §5.4)
 # LW21 [change] a field the kind measures again on every run is no input to
 #              the next round (ADR-021 §4)
 # LW20 [guard] an open finding stays its maker's word after what it is about
@@ -322,5 +323,21 @@ _o21="$(_round21 2)"
 zb_rec_apply "$_a21/test-output.json" test "$(jq -cn --arg i "$_f21" '[{op: "reword", id: $i, at: "open", note: {text: "the flag test fails twice"}}]')" > /dev/null
 _o21+="|$(_round21 3)"
 assert_eq "[LW21] only the measured failure differs: the same input; the finding reworded: a new one" "same|moved" "$_o21"
+
+# ── LW22 ─────────────────────────────────────────────────────────────────────
+# A measured field written again changes nothing a status counts on: an answer
+# given before it stands, so the finding still waits on whom it did (ADR-077 §5.4).
+mkdir -p "$T/lw22/artifacts"; _a22="$T/lw22/artifacts"; _f22=""
+_c22="$(zb_test_change_record "$_a22" core/x.sh)"
+zb_rec_new_v _f22 "$_a22/test-output.json" test finding TEFAIL "the slow test is slow" \
+    "$(jq -cn --arg i "$_c22" '{about: $i, fix: "change", failure: "took 90 s"}')" > /dev/null
+zb_rec_answer "$_a22/build-output.json" build "$(zb_rec_message engine build "$_f22" "$_f22" "$_a22/test-output.json")" \
+    "$_f22" fixed "made it faster" "{}" "$_a22/test-output.json" > /dev/null
+_round22() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$T/lw22" build test > /dev/null; _W22="$_w"; _cycle_same_input lw22 "$1" 9 && echo same || echo moved; }
+_round22 1 > /dev/null
+zb_rec_apply "$_a22/test-output.json" test "$(jq -cn --arg i "$_f22" '[{op: "field", id: $i, field: "failure", value: "took 93 s"}]')" > /dev/null
+_o22="$(_round22 2)"; _round22 3 > /dev/null
+assert_eq "[LW22] the failure measured again after build's answer: the same input, still waiting on test" "same|$_f22 test" "$_o22|$_W22"
+assert_eq "[LW22] ...and the record shows the latest measure" "took 93 s" "$(jq -r '.records[0].fields.failure' "$_a22/test-output.json")"
 
 print_test_results

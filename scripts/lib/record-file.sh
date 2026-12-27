@@ -202,10 +202,12 @@ def field($id; $f; $v):
   | if $i == null then {error: "no record \($id)"}
     # null removes the field (a note held again drops its reason, audit D6).
     else .records[$i] as $r | (if $v == null then null else fielderr(kind($r.kind); $r.kind; $f; $v) end) as $e
-      # A field changes what the record says: like a move, it voids the statuses given before it.
+      # A field changes what the record says: like a move, it voids the statuses given before it;
+      # one its kind measures again on every run is written over, no change (ADR-077 §5.4).
       | if $e != null then {error: $e} elif $r.fields[$f] == $v then {out: $id, store: .}
         else {out: $id, store: ((if $v == null then del(.records[$i].fields[$f]) else .records[$i].fields[$f] = $v end)
-          | .records[$i].history += [hist($r.state; "\($stamp).\($i).\(.records[$i].history | length)") + {field: $f}])} end end;
+          | if ((kind($r.kind).measured // []) | index([$f])) != null then .
+            else .records[$i].history += [hist($r.state; "\($stamp).\($i).\(.records[$i].history | length)") + {field: $f}] end)} end end;
 # An answer to a record, kept here: it never changes the record. It starts
 # with its stage, so no answer reads as a record ({"id":…,"kind":…}), and names
 # the record it answered ($of, birth above) besides its id. A stage answers its

@@ -43,6 +43,8 @@
 #              that member must pass (ADR-021 §4)
 # LR16 [change] a member that broke and is not reached again does not keep
 #              later rounds from being judged: only a round it broke in is not
+# LR17 [change] an inner loop that ended unconverged finished: it broke only
+#              when a member of its last round did (ADR-021 §3 §4)
 # LR11 [change] a round in which no stage that ran made progress (ADR-021 §4)
 #              would give the next round the same input: the loop stops there,
 #              saying so, and the run fails
@@ -223,6 +225,12 @@ assert_eq "[LR15] a member that need not pass broke: its next try may end otherw
 sed 's/^  max_iterations: 3$/  max_iterations: 4/' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
 BUILD_ENDS=1 TEST_BREAKS=1 TEST_FAILS=9 _run
 assert_eq "[LR16] test broke in round 1 and no later round reaches it: those rounds are judged, the third stops the loop" "3|no_progress" "$_ITERS|$_OUTCOME"
+awk '/^flow:$/ { print; print "  - ask"; print "  - outer_loop"; skip = 1; next }
+     skip && /^  - / { next } { skip = 0; print }
+     END { print "outer_loop:"; print "  type: cycle"; print "  flow:"; print "    - build_loop"; print "  max_iterations: 4"; print "  on_max: continue" }' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
+BUILD_IDLE=1 TEST_FAILS=99 _run
+assert_eq "[LR17] an inner loop that stops with no progress finished: the outer round is judged, and the outer loop stops too" "no_progress" \
+    "$(jq -r 'select(.type == "cycle.complete" and .data.cycle_id == "outer_loop") | .data.reason' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
 cp "$TPL" "$REPO/.zbuild/templates/loop-records.yaml"
 
 print_test_section "LR1: nothing waits after round 1"
