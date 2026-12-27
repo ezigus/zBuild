@@ -1,6 +1,6 @@
-## test-author — fail
+## test-author — pass
 
-- DSRCLF-1 already met by the code from before this change — its status must change
+- tests for DSRISU-1, DSRRRN-1, DSROLD-1, DSRSRF-1, DSRCLS-1, DSRCLF-1, DSRFRP-1, DSRFRO-1, DSRFRX-1, DSRYML-1, DSRYMP-1, DSRADR-1, DSRENF-1
 
 - the test files, and the requirements each covers:
 - tests/integration/release-sh-scheduled-test.sh — DSRISU-1, DSRRRN-1, DSROLD-1, DSRSRF-1, DSRCLS-1, DSRCLF-1
