@@ -84,7 +84,10 @@ while IFS= read -r -d '' f; do prod+=("${f#./}"); done < <(
 own=""
 (( ${#prod[@]} > 0 )) && own="$(/usr/bin/grep -HoE '^[[:space:]]*(function[[:space:]]+)?[A-Za-z_][A-Za-z0-9_:.-]*[[:space:]]*\(\)' "${prod[@]}" 2>/dev/null \
     | sed -E 's/^([^:]*):[[:space:]]*(function[[:space:]]+)?/\1|/; s/[[:space:]]*\(\)$//' || true)"
-srcs="$(/usr/bin/grep -HE '(^|[;&|{("'\''[:blank:]])((source|\.)[[:blank:]]|[A-Za-z_][A-Za-z0-9_]*=.*\.sh)' "${files[@]}" "${prod[@]}" 2>/dev/null || true)"
+# Each line that may load a file or set a variable to one, a continued line
+# joined to the next (one pass over every file).
+srcs="$(awk 'FNR == 1 { b = "" } { l = b $0; if (l ~ /\\$/) { b = substr(l, 1, length(l) - 1) " "; next } b = "" }
+    l ~ /(source|[.])[ \t]|=.*[.]sh|for[ \t].*[ \t]in[ \t]/ { print FILENAME ":" l }' "${files[@]}" "${prod[@]}" 2>/dev/null || true)"
 allow=""
 [[ -f "$ROOT/config/test-fake-wrappers.txt" ]] && allow="$(/usr/bin/grep -vE '^[[:space:]]*(#|$)' "$ROOT/config/test-fake-wrappers.txt" || true)"
 
@@ -95,7 +98,7 @@ allow=""
 findings="$(awk '
 BEGIN { P = "(^|[;&|(`!{]|[$][(]|(then|do|else|command|exec|if|while|until|time|xargs|env)[ \t])[ \t]*"
         # A source: the word source, or a . where a command starts.
-        SRC = "((^|[;&|{(\"\047 \t])source|(^|[;&|{(]|(then|do|else)[ \t])[ \t]*[.])[ \t]+" }
+        SRC = "((^|[;&|{(\"\047 \t])source|(^|[;&|{(!]|(then|do|else|if|command|time)[ \t])[ \t]*[.])[ \t]+" }
 function at(c, w) { return match(c, P w "([ \t;|&)]|$)") }
 function bad(f, l, why) { printf "%s|%s|%s\n", f, l, why }
 # #2630: not a fake — a define-if-missing guard, `declare -F <f> [redirs] ||`
@@ -115,8 +118,8 @@ function lit(n) { gsub(/[.]/, "[.]", n); return n }
 # cannot be read, which in a test loads every file, as does a path that names
 # no file the lint knows (in our code: a file chosen when it runs, none the
 # test names). "" when the words name
-# nothing: their first word is not quoted, an expansion or a .sh name (prose:
-# "source of truth"), or that word (to its closing quote) holds no expansion
+# nothing: their first word is not quoted, an expansion or a path from / . or ~
+# (prose, "source of truth"; a name in a message, "source x.sh first"), or that word (to its closing quote) holds no expansion
 # and no .sh name (a template, "source \"%s\"").
 function tail_(a,   t, s0, pre) {
     if (!match(a, /[A-Za-z0-9_.\/-]*[.]sh/)) return "*"
@@ -138,7 +141,7 @@ function tail_(a,   t, s0, pre) {
 }
 function sfx(a,   v, w, q) {
     sub(/^[ \t]*(--[ \t]+)?/, "", a)
-    if (a !~ /^([\047"$]|<[(]|[^ \t]*[.]sh)/) return ""
+    if (a !~ /^([\047"$]|<[(]|~?[.]?[.]?\/)/) return ""
     w = a; if (w ~ /^["\047]/) { q = substr(w, 1, 1); w = substr(w, 2); sub(q ".*", "", w) } else sub(/[ \t].*/, "", w)
     if (w !~ /[$]|<[(]|[.]sh/) return ""
     if (match(a, /^"?[$][{]?[A-Za-z_][A-Za-z0-9_]*[}]?"?([ \t;|&)]|$)/)) { v = a; sub(/^"?[$][{]?/, "", v); sub(/[^A-Za-z0-9_].*$/, "", v); return "=" v }
@@ -156,7 +159,7 @@ function res(x,   p, out, d, dp) {
     resv[x] = out; return out
 }
 # The files f loads, once per file: what it sources, and what those source.
-function closure(f,   q, h, t, cur, k, x, m, parts, j) {
+function closure(f,   q, h, t, cur, k, x, m, parts, j, nv, vals, vi) {
     if (f in closed) return
     closed[f] = 1; q[1] = f; h = 1; t = 1
     while (h <= t) {
@@ -164,13 +167,16 @@ function closure(f,   q, h, t, cur, k, x, m, parts, j) {
         for (k = 1; k <= ns[cur]; k++) {
             x = sx[cur, k]
             # A file held in a variable: each file the variable is set to there.
-            if (x ~ /^=/) x = ((cur SUBSEP substr(x, 2)) in asg) ? asg[cur, substr(x, 2)] : "*"
-            m = (x == "*") ? 0 : split(res(x), parts, SUBSEP)
-            # A path it cannot read, or that names no file it knows: in a test
-            # or its helper, every file; in our code, a file chosen when it
-            # runs (the files of a stage), none the test names.
-            if (m < 2) { if (cur in istest) loadsall[f] = 1; continue }
-            for (j = 2; j <= m; j++) if (!((f, parts[j]) in loaded)) { loaded[f, parts[j]] = 1; q[++t] = parts[j] }
+            if (x ~ /^=/) x = ((cur SUBSEP substr(x, 2)) in asg) ? substr(asg[cur, substr(x, 2)], 2) : "*"
+            nv = split(x, vals, SUBSEP)
+            for (vi = 1; vi <= nv; vi++) {
+                m = (vals[vi] == "*") ? 0 : split(res(vals[vi]), parts, SUBSEP)
+                # A path it cannot read, or that names no file it knows: in a test
+                # or its helper, every file; in our code, a file chosen when it
+                # runs (the files of a stage), none the test names.
+                if (m < 2) { if (cur in istest) loadsall[f] = 1; continue }
+                for (j = 2; j <= m; j++) if (!((f, parts[j]) in loaded)) { loaded[f, parts[j]] = 1; q[++t] = parts[j] }
+            }
         }
     }
 }
@@ -186,7 +192,8 @@ function loadsdef(f, n,   m, parts, j) {
 function loads(f, n,   t) {
     if (loadsdef(f, n)) return 1
     # A test that loads every file loads any helper, never another test file.
-    for (t in istest) if (t != f) { closure(t); if (((loadsall[t] && f !~ /-test[.]sh$/) || ((t, f) in loaded)) && loadsdef(t, n)) return 1 }
+    if (f ~ /-test[.]sh$/) return 0
+    for (t in istest) if (t != f) { closure(t); if ((loadsall[t] || ((t, f) in loaded)) && loadsdef(t, n)) return 1 }
     return 0
 }
 function guarded(before, n) {
@@ -217,12 +224,18 @@ tag == "S" {
     i = index($0, ":"); sf = substr($0, 1, i - 1); t = substr($0, i + 1)
     if (t ~ /^[ \t]*#/) next
     sub(/[ \t]#.*/, "", t)
-    # A variable set to a .sh path: kept, for a source of "$<name>" in this file.
+    # A variable set to a .sh path, or a for list of them: kept, each value,
+    # for a source of "$<name>" in this file.
     u = t
     while (match(u, /(^|[;&|{( \t])[A-Za-z_][A-Za-z0-9_]*=/)) {
         v = substr(u, RSTART, RLENGTH); sub(/^[;&|{( \t]/, "", v); sub(/=$/, "", v)
         u = substr(u, RSTART + RLENGTH)
-        if (u ~ /^[^ \t;]*[.]sh|^"[$][(]/ && (a = tail_(u)) != "*") asg[sf, v] = a
+        if (u ~ /^[^ \t;]*[.]sh|^"[$][({]/ && (a = tail_(u)) != "*") asg[sf, v] = asg[sf, v] SUBSEP a
+    }
+    if (match(t, /(^|[;&|{( \t])for[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]+in[ \t]/)) {
+        u = substr(t, RSTART + RLENGTH); v = substr(t, RSTART, RLENGTH); sub(/^.*for[ \t]+/, "", v); sub(/[ \t].*/, "", v)
+        sub(/;[ \t]*do([ \t].*)?$/, "", u)
+        while (match(u, /[^ \t]+/)) { a = substr(u, RSTART, RLENGTH); u = substr(u, RSTART + RLENGTH); if (a ~ /[.]sh/ && (a = tail_(a)) != "*") asg[sf, v] = asg[sf, v] SUBSEP a }
     }
     while (match(t, SRC)) {
         t = substr(t, RSTART + RLENGTH); a = t
