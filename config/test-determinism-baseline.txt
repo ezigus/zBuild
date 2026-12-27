@@ -99,6 +99,7 @@ own-code|tests/unit/design-behaviour-not-tests-test.sh|apply_scope_redaction() {
 own-code|tests/unit/design-behaviour-not-tests-test.sh|route_to_model() {
 own-code|tests/unit/test-plugin-result-write-fallback-test.sh|atomic_write() { cat > /dev/null; return 1; }
 own-code|tests/unit/test-plugin-result-write-fallback-test.sh|atomic_write() {
+own-code|tests/unit/cleanup-worktrees-test.sh|_scan() { (cd "$R" && _cleanup_scan_worktrees "${1:-14}"); }
 own-code|tests/unit/hydrate-stage-test.sh|_artifact_persist_put_back() {
 own-code|tests/unit/hydrate-stage-test.sh|_artifact_persist_put_back() {
 own-code|tests/unit/hydrate-stage-test.sh|_artifact_persist_restore() {
@@ -334,6 +335,8 @@ own-code|tests/unit/stage-io-persona-banner-test.sh|template_stage_io_redact()  
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_set_pipeline_status()           { :; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_zbuild_state_set_stage_verdict() { :; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|eb_emit_event()                  { :; }
+own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_render_pipeline_end()           { :; }
+own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_render_pipeline_end()           { :; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|error()                          { :; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_runner_stage_stop_word_v()      { :; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_update_stage_status()           { [[ "$3" == complete ]] && touch "$_spec4_marker"; return 0; }

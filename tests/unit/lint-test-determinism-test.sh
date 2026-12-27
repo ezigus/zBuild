@@ -46,6 +46,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../scripts/lib/timeout-cmd.sh
+source "$REPO_ROOT/scripts/lib/timeout-cmd.sh"
 
 print_test_header "lint-test-determinism — tests depend on no remote service and no clock"
 setup_test_env "lint-test-determinism"
@@ -196,7 +198,8 @@ _lint_own() {
     [[ -z "${_OTHER_TEST:-}" ]] || printf '#!/usr/bin/env bash\n%s\n' "$_OTHER_TEST" > "$root/tests/unit/other-test.sh"
     [[ -n "${2:-}" ]] && printf '%s\n' "$2" > "$root/config/test-determinism-baseline.txt"
     local out rc=0
-    out="$(bash "$LINT" "$root" 2>&1)" || rc=$?
+    # Bounded: a lint that never ends fails here, never holds the suite.
+    _acceptance_timeout_prefix 120 5; out="$(zb_timeout_run _ACCEPTANCE_TOUT bash "$LINT" "$root" 2>&1)" || rc=$?
     printf 'rc=%s\n%s\n' "$rc" "$out"
 }
 
@@ -282,6 +285,10 @@ _load "...nor a source in a quoted script the test writes and runs" "rc=0" "prin
 _load "...nor one in a heredoc the test writes" "rc=0" "cat > \"\$TEST_TEMP_DIR/run.sh\" <<'EOF'
 source \"\$impl\"
 EOF" 'engine_step() { :; }'
+_load "...also a source held in a variable set on an earlier line and run with eval" "rc=1" "${_R}LIB='source \"\$R/core/x/x.sh\"'
+eval \"\$LIB\"" 'engine_step() { :; }'
+_load "an eval of code copied out of one file loads that file alone" "rc=0" "REPO_ROOT=\"\$(cd \"\${BASH_SOURCE[0]%/*}/../..\" && pwd)\"; eval \"\$(declare -f z_only 2>/dev/null || sed -n '/^z_only/,/^}/p' \"\$REPO_ROOT/scripts/lib/z.sh\")\"" 'engine_step() { :; }'
+_load "an eval line naming a file by a variable ends, and loads that folder (forlist.sh there loads x.sh)" "rc=1" "${_R}for lib in z w; do eval \"\$(sed -n '/^z/p' \"\$R/scripts/lib/\$lib.sh\")\"; done" 'engine_step() { :; }'
 _load "...nor a source in a comment" "rc=0" '# source "$f"' 'engine_step() { :; }'
 _load "a file our code loads through a for list fails" "rc=1" "${_R}source \"\$R/scripts/lib/forlist.sh\"" 'engine_step() { :; }'
 _load "...and one through a variable set with a default" "rc=1" "${_R}source \"\$R/scripts/lib/dflt.sh\"" 'helper_join() { :; }'

@@ -243,9 +243,14 @@ tag == "S" {
     # same place, gives what follows it.
     i = index($0, ":"); sf = substr($0, 1, i - 1); t = substr($0, i + 1)
     i = index(t, "\001"); c = substr(t, 1, i - 1); t = substr(t, i + 1)
-    # Code run with eval loads each file its line names (copied out of it, or
-    # a source held in a string).
-    if (match(c, /(^|[;&|{( \t])eval[ \t]/)) { u = t; while (match(u, /[A-Za-z0-9_.\/-]*[.]sh/)) { a = tail_(substr(u, RSTART > 1 ? RSTART - 1 : 1)); u = substr(u, RSTART + RLENGTH); if (a != "*") { ns[sf]++; sx[sf, ns[sf]] = a } } }
+    # Code run with eval loads each file its line names (copied out of it, or a
+    # source held in a string); naming none, what the one variable it runs holds.
+    # A path it cannot read stays: in a test, that loads every file.
+    if (match(c, /(^|[;&|{( \t])eval[ \t]/)) {
+        e = substr(t, RSTART + RLENGTH); u = t; np = 0
+        while (match(u, /[A-Za-z0-9_.\/-]*[.]sh/)) { s0 = RSTART; l0 = RLENGTH; a = tail_(substr(u, s0 > 1 ? s0 - 1 : 1)); u = substr(u, s0 + l0); np++; ns[sf]++; sx[sf, ns[sf]] = a }
+        if (!np && match(e, /^[ \t]*"?[$][{]?[A-Za-z_][A-Za-z0-9_]*[}]?"?([ \t;|&)]|$)/)) { v = substr(e, RSTART, RLENGTH); sub(/^[ \t]*"?[$][{]?/, "", v); sub(/[^A-Za-z0-9_].*$/, "", v); ns[sf]++; sx[sf, ns[sf]] = "=" v }
+    }
     # A variable set to a .sh path, or a for list of them: kept, each value,
     # for a source of "$<name>" in this file.
     u = c; o = 0
