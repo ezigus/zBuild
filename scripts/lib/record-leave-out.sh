@@ -45,8 +45,10 @@ _zb_rec_take_blank() {
         | ($msg | try (fromjson | .carries // []) catch [] | map({key: ., value: true}) | from_entries) as $shown
         | def made: (index(":") // -1) as $c | $c > 0 and ([.[:$c] | scan("\\b[A-Z]{2}[A-Z0-9]+(?:-[0-9]+)?\\b")]
             | any(. as $k | ($shown[$k] | not) and (($k | test("-[0-9]+$") | not) or ($px != "" and ($k | startswith($px))))));
-          [$P[] | . as $p | (capture("^line (?<n>[0-9]+): ").n | tonumber) as $n | $items[$n - 1] as $i
-            | select(any(range(1; ($L | length) + 1); (. == $n or ($i != null and $items[. - 1] == $i)) and ($L[. - 1] | made))) | $p] as $new
+          ($L | map(made)) as $M   # once a line: the take stays linear
+        | ([range(0; $L | length) | select($M[.]) | $items[.] | numbers | {key: tostring, value: true}] | from_entries) as $mi
+        | [$P[] | . as $p | (capture("^line (?<n>[0-9]+): ").n | tonumber) as $n | $items[$n - 1] as $i
+            | select(($M[$n - 1] // false) or ($i != null and ($mi[$i | tostring] // false))) | $p] as $new
         | [($L | to_entries | map((.key + 1) as $k
               | if ($items[$k - 1] | numbers | tostring | $gone[.]) or any($pl[]; . == $k) then "" else .value end) | join("\n")),
            ($P | join("\n")), ($new | join("\n"))]

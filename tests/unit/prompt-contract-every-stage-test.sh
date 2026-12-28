@@ -8,9 +8,8 @@
 #
 #   E17 [change]: (#2887) each check reads the check's rules; no building call
 #   E1 [change]: the six sections, each once, in the contract order — From the
-#                repo, What you own, What you judge against, Records, What
-#                you must not do, Rules for this stage (#2678: design's
-#                records are the design every stage reads)
+#                repo, What you own, What you judge against, Records, What you
+#                must not do, Rules for this stage (#2678: design's records too)
 #   E2 [change]: the engine's three blocks sit in their own sections, unchanged
 #                — for each check call too: design's, test-author's and build's
 #                step check (#2678: an own part that opens with its heading

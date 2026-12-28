@@ -212,7 +212,7 @@ _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17 "p17" > /dev/null 2>&1; _rc
 assert_eq "[P17] a bad line, all that is owed given: rc 0, the records that read written, not asked again" "0|1|1|fixed" \
     "$_rc|$(wc -l < "$T/asks17" | tr -d ' ')|$(jq '[.records[] | select(.id | startswith("BUGOOD"))] | length' "$_B17")|$(jq -r '.answers[-1].state' "$_B17")"
 assert_contains "[P17] ...the bad line is left out with a note" "$_ZB_REC_TAKE_NOTES" "line 3: a record line is <id or code>: <state> — <text>"
-_ask17s() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$_f1: fixed — done" "" "<id>: open" "" "TELOCK-1: open — a status on a record not in this message"; }
+_ask17s() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$_f1: fixed — done" "" "<id>: open" "" "TENOPE-9: open — a status on a record not in this message"; }
 _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17s "p17" > /dev/null 2>&1; _rc=$?
 assert_eq "[P17] ...stray status lines, all that is owed given: not asked again" "0|1" "$_rc|$(wc -l < "$T/asks17" | tr -d ' ')"
 _ask17c() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$_f1: fixed — done" "" "$_c1: open" "" "**$_c1**: holds — fine"; }

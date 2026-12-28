@@ -104,7 +104,7 @@ assert_eq "[E6] ...the answer given then stands" "fixed" "$(jq -r '[.answers[]? 
 PRE_RUN=""
 
 # ── E7 (#2887) ───────────────────────────────────────────────────────────────
-DRAFT="$DOCS"$'\n\nDSBADF: proposed — a part with a field no part has\ntype: decision\nnokey: y'; _run "Write the docs."
+REPLY2=""; DRAFT="$DOCS"$'\n\nDSBADF: proposed — a part with a field no part has\ntype: decision\nnokey: y'; _run "Write the docs."
 assert_contains "[E7] a part left out for a line the reader cannot use is noted in design's result" \
     "$(jq -r '.data.notes // [] | join("\n")' "$_F_ART/design-output.json" 2>/dev/null)" "has no field nokey"
 

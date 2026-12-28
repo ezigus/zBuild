@@ -428,8 +428,7 @@ zb_rec_reply_take() {
             if (( _n == 1 )) && [[ "$_probs" == *"line "[0-9]* ]]; then
                 _zb_rec_take_blank_step; case $? in 0) continue ;; 2) return 3 ;; esac
             fi
-            # A line left out is a note, never alone a re-ask, but a record the reply made new is asked about once (#2887).
-            _soft="$_left_new"; _held=""; [[ -z "$_hold" ]] && _held=1
+            _soft="$_left_new"; _held=""; [[ -z "$_hold" ]] && _held=1   # a left-out line: a note, but a new record is asked about (#2887)
             # The last reply is held even with a status owed: what read is written.
             if [[ -n "$_hold" ]] && { (( _n == 0 )) || [[ $_try -eq 2 && "$_ops" != "[]" ]]; }; then
                 _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_STALE="" _ZB_REC_HOLD_LEFT=""
