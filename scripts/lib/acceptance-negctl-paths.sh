@@ -29,12 +29,13 @@ _acceptance_is_production_path() {
     return 0
 }
 
-# _acceptance_is_code_file <file> — a file of code: a .sh, or one that opens
-# with #!. A lint checks a file's form, so it guards only a file that is no
-# code; code needs a test of what it does (ADR-069 §6, decided with the user).
+# _acceptance_is_code_file <file> — code unless it is data or prose (.json,
+# .yaml, .yml, .toml, .txt, .md) not opening with #!. A lint checks a file's
+# form, so it guards only a file that is no code; code, in any language, needs
+# a test of what it does (ADR-069 §6, decided with the user).
 _acceptance_is_code_file() {
     local _l=""
-    [[ "$1" == *.sh ]] && return 0
+    case "${1##*/}" in *.json|*.yaml|*.yml|*.toml|*.txt|*.md) ;; *) return 0 ;; esac
     [[ -f "$1" ]] && IFS= read -r _l 2>/dev/null < "$1"
     [[ "$_l" == '#!'* ]]
 }
