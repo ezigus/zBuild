@@ -1,1 +1,1 @@
-DSDECI-2 rewritten for DSCHCK-4 (version picked by open/closed issues, not tag). Rest of plan unchanged.
+Plan unchanged except DSRCLF-1, now a done SPEC (evidence: scripts/lib/release-ship.sh error line on gh release create failure). TADONE-1 answered fixed.
