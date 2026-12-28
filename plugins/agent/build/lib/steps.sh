@@ -408,9 +408,7 @@ does part of what the SPECs it serves say (its serves: field): an answer that do
 what the step says but breaks one of those SPECs does not hold.
 
 Answer each answer (each change record, by its id), one block
-each, a blank line after each:
-<its id>: holds — <why it holds>
-or a finding about it:
+each, a blank line after each. One that does not hold is answered by a finding about it:
 BUCHCK: open — <what the step asks that the line or the reason does not show> — ACCEPTED IF: <the step, in its own words>
 about: <its id>
 EOF

@@ -341,7 +341,7 @@ zb_rec_reply_ops_v() {
 # when it cannot read the records it needs, saying why in _ZB_REC_HOLD_WHY. A reply with problems — the
 # form's, the write's or hard ones of the hook — is asked again once, naming
 # each (stage_prompt_reask); still wrong, the stage is unusable: rc 2, saying
-# why. A problem on a line leaves out only the record it is on (#2798); with
+# why. A problem on a line leaves out only the record it is on (#2798), never alone asked again (#2887); with
 # only a status still owed, what read is held and written before rc 2, else
 # nothing is. A soft problem is asked again once too, then the reply
 # is kept and each soft problem is added to _ZB_REC_TAKE_NOTES. What the model
@@ -428,14 +428,15 @@ zb_rec_reply_take() {
             if (( _n == 1 )) && [[ "$_probs" == *"line "[0-9]* ]]; then
                 _zb_rec_take_blank_step; case $? in 0) continue ;; 2) return 3 ;; esac
             fi
-            _soft="$_left"; _held=""; [[ -z "$_hold" ]] && _held=1
+            # A line left out is a note, never alone a re-ask (#2887).
+            _soft=""; _held=""; [[ -z "$_hold" ]] && _held=1
             # The last reply is held even with a status owed: what read is written.
             if [[ -n "$_hold" ]] && { (( _n == 0 )) || [[ $_try -eq 2 && "$_ops" != "[]" ]]; }; then
                 _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY="" _ZB_REC_HOLD_STALE="" _ZB_REC_HOLD_LEFT=""
                 _ZB_REC_HOLD_RAISED="[]" _ZB_REC_HOLD_UNSAID=""
                 ZB_REC_DUE="$_ZB_REC_REPLY_DUE" "$_hold" "$_ops" || { _zb_rec_take_fail "this stage could not hold the reply to its rules: ${_ZB_REC_HOLD_WHY:-it cannot read its own records}"; return 3; }
                 _ops="$_ZB_REC_HOLD_OPS"; _zb_rec_lines_union _probs "$_ZB_REC_HOLD_HARD"; _held=1
-                _soft+="${_soft:+${_ZB_REC_HOLD_SOFT:+$'\n'}}$_ZB_REC_HOLD_SOFT"
+                _soft="$_ZB_REC_HOLD_SOFT"
                 [[ -n "$_probs" ]] && _n=1
             fi
             # The owed statuses, checked here only when no hold checked them on
@@ -449,10 +450,10 @@ zb_rec_reply_take() {
             fi
             if (( _n == 0 )) && [[ -n "$_soft" && $_try -eq 1 ]]; then
                 # Kept, should the reply asked again be worse (#2679 C7).
-                _keep="$_ops" _keep_soft="$_soft" _keep_by="$_by" _keep_x=("${_ZB_REC_HOLD_X[@]}") _keep_r="$_ZB_REC_HOLD_RAISED" _keep_u="$_ZB_REC_HOLD_UNSAID"
+                _keep="$_ops" _keep_soft="$_soft${_left:+$'\n'$_left}" _keep_by="$_by" _keep_x=("${_ZB_REC_HOLD_X[@]}") _keep_r="$_ZB_REC_HOLD_RAISED" _keep_u="$_ZB_REC_HOLD_UNSAID"
                 _n=1; _probs="$_soft"
             elif (( _n == 0 )); then
-                [[ -n "$_soft" ]] && _ZB_REC_TAKE_NOTES+="$_soft"$'\n'
+                _zb_rec_lines_union _soft "$_left"; [[ -n "$_soft" ]] && _ZB_REC_TAKE_NOTES+="$_soft"$'\n'
                 _ZB_REC_TAKE_OPS="$_ops"
                 [[ "$_ops" == "[]" ]] && return 0
                 # The ids go out as they come; the file's message is the library's
@@ -479,7 +480,7 @@ zb_rec_reply_take() {
         done
         (( _try == 2 )) && break
         # The lines left out are named too, beside a status still owed.
-        _zb_rec_lines_union _probs "$_soft"; _zb_rec_quote_lines _p "$_probs" "$_reply"
+        _zb_rec_lines_union _probs "$_soft"; _zb_rec_lines_union _probs "$_left"; _zb_rec_quote_lines _p "$_probs" "$_reply"
         _p="$(stage_prompt_reask "$_prompt" $'\n'"$_p" "$_reply")"
     done
     # A soft problem never costs the reply: a first reply whose only problems
@@ -494,6 +495,6 @@ zb_rec_reply_take() {
         _ZB_REC_LIB_RC=$?; _ZB_REC_TAKE_OPS="[]"
         _zb_rec_take_fail "the records file refused the write for its own reasons: $_ZB_REC_ERR"; return 3
     fi
-    _zb_rec_take_unusable "$_file" "$_by" "$_ops" "$_held" "$_probs" "$_soft"
+    _zb_rec_lines_union _soft "$_left"; _zb_rec_take_unusable "$_file" "$_by" "$_ops" "$_held" "$_probs" "$_soft"
     return 2
 }

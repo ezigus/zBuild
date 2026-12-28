@@ -83,7 +83,7 @@ assert_contains "[E3] ...that [done] evidence quotes the file's text" "$_p" "evi
 _line=0; [[ "$_p" == *"a file and line"* || "$_p" == *"scripts/x.sh:42"* ]] && _line=1
 assert_eq "[E3] ...and never offers a line number" "0" "$_line"
 _j="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/judge-prompt" 2>/dev/null)"
-assert_contains "[E4] the coverage call ran" "$_j" "RQDOCS-1"
+assert_contains "[E4] the coverage call ran" "$_j" "You are checking whether a PLAN"
 _num=0; [[ "$_j" == *"numbered R-1"* || "$_j" == *"(R-2:"* ]] && _num=1
 assert_eq "[E4] ...and is not told the ids are R-1, R-2" "0" "$_num"
 

@@ -100,7 +100,7 @@ _ireq_check_own() {
     local _trace="" _rf="" _end; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue's text"; zb_record_form_v _rf
     _end="When the list misses nothing and holds nothing that is not a requirement,
 answer only: LOOP_COMPLETE"
-    local _ow="${1:-}"; [[ -n "${_ow// }" ]] && _end="Each record marked answer this under Records is owed an answer: <its id>: holds — <why>, or a finding about it."
+    local _ow="${1:-}"; [[ -n "${_ow// }" ]] && _end="Each record marked answer this under Records is owed an answer."
     cat <<EOF
 Your job: check the list of requirements against the issue it was taken from.
 Never change the list yourself: say what is wrong as a finding of type
@@ -142,7 +142,7 @@ the list; what the list misses is about no requirement: no about: line.
   not-asked while the issue states it.
 A quote that is not the issue's words is left out, with a note — copy the issue's own words.
 
-You may state that a requirement holds: <its id>: holds — <why>.
+You may state that a requirement holds.
 
 Each question asked about the issue is shown too. When the issue now
 answers it, or it is not needed, close it: a question is closed saying

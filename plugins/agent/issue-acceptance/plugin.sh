@@ -94,10 +94,8 @@ Each SPEC of the plan under Records has a tag, which says what was checked:
 - tag no-code: nothing checked it mechanically; judge it yourself, and say whether its tests would catch it broken
 - tag done: the plan says the code already does this; check the claim: its evidence names a file and the text in it — open the file and read the code around that text
 
-A requirement the change meets, or a limit it keeps, gets its status:
-<the requirement's id>: holds — <why the change meets it>
-
-One it does not meet is a finding of yours about it, its code $P, then 3 or 4
+A requirement the change meets, or a limit it keeps, holds: its why says how
+the change meets it. One it does not meet is answered by a finding of yours about it, its code $P, then 3 or 4
 capital letters or digits, a letter first, that say what it is about, with no number:
 ${P}CODE: open — <what the change does not do> — ACCEPTED IF: <the requirement or limit, in its own words>
 type: unmet

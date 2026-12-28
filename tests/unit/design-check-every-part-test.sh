@@ -104,7 +104,7 @@ assert_contains "[E1] one rule: every part judged against everything intake gave
 assert_contains "[E1] ...new or carried over" "$_P" "A part carried over from an earlier plan is judged the same as a new one."
 assert_contains "[E1] ...a part no requirement needs" "$_P" "not-asked — the line commits to something the issue does not ask for"
 assert_contains "[E1] ...a part against the issue" "$_P" "contradicts — the line cannot be true together with something else"
-assert_contains "[E1] ...the steps and decisions are judged" "$_P" "For every SPEC, step and decision under TO JUDGE"
+assert_contains "[E1] ...the steps and decisions are judged" "$_P" "Every SPEC, step and decision under TO JUDGE"
 assert_contains "[E1] ...shown the decisions" "$_P" "The claim lives in core/claim/claim.sh, which calls gh issue edit itself."
 assert_contains "[E1] ...terms held against any part" "$_P" "Any part of the plan that uses a term differently contradicts it."
 

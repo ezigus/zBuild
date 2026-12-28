@@ -46,7 +46,10 @@
 #                each record of them, in the one wording (zb_record_seen_form_v),
 #                once; a stage that sees none is not, nor asked of a kind whose
 #                status its own code states (records: states_itself), so
-#                intake's calls are asked nothing of the issue's text (#2800)
+#                intake's calls are asked nothing of the issue's text (#2800);
+#                the kinds it makes too (#2887)
+#   E16 [change]: (#2887) no stage's own prompt shows a holds line; the engine's
+#                says a record that does not hold gets no line of its own
 #   E12 [change]: (ADR-067 §7, decided with the user 2026-12-07) every stage
 #                that answers findings is told it may answer a finding its own
 #                check raised, and that its check decides; and (ADR-077 §5)
@@ -446,6 +449,7 @@ _bad14=""
 for _sf in "$REPO_ROOT"/config/stages/*.yaml; do
     _s="$(basename "$_sf" .yaml)"; _sv14="" _r14="" _r14f="" _w14=""
     zb_manifest_records_v _sv14 "$_sf" answers 2>/dev/null
+    _cr14=""; zb_manifest_records_v _cr14 "$_sf" creates 2>/dev/null; _cr14=" $_cr14 "; _sv14+=" ${_cr14// finding / }"   # #2887: never a finding
     _si14=""; zb_manifest_records_v _si14 "$_sf" states_itself 2>/dev/null
     for _k14 in $_si14; do _sv14=" $_sv14 "; _sv14="${_sv14// $_k14 / }"; done
     read -r -a _a14 <<< "$_sv14"; _sv14="${_a14[*]}"
@@ -457,7 +461,13 @@ for _sf in "$REPO_ROOT"/config/stages/*.yaml; do
 done
 assert_eq "[E14] every stage that answers kinds is asked its status on them, once, in the one wording" "" "$_bad14"
 _w14=""; zb_record_seen_form_v _w14 "change test"
-assert_contains "[E14] ...the wording names them as the kinds it answers, never the kinds it only reads (ADR-077 §6)" "$_w14" "The records of the kinds you answer (change, test) each get your status"
+assert_contains "[E14] ...the wording names them as the kinds it makes or answers, never the kinds it only reads (ADR-077 §6)" "$_w14" "Each record marked answer this under Records, of the kinds you make or answer (change, test), gets your status"
+
+# ─── E16: one form for a record that holds, in the engine's words ─────────
+_bad16=""
+for _f in "$RAW"/*.txt; do grep -qE '<[^>]+>: holds — ' "$_f" && _bad16+="$(basename "$_f" .txt) "; done
+assert_eq "[E16] no stage's own prompt, in any call, shows a holds line: the engine's rules do (E14)" "" "$_bad16"
+assert_contains "[E16] ...saying a record that does not hold gets no line of its own" "$_w14" "One that does not hold gets no line of its own: a finding of yours about it is its answer"
 _si14=""; zb_manifest_records_v _si14 "$REPO_ROOT/config/stages/intake.yaml" states_itself 2>/dev/null
 _r14="" _r14f=""; _stage_block_rules_pair_v _r14 _r14f intake "$TEST_TEMP_DIR/state14" "$REPO_ROOT/config/stages/intake.yaml" 2>/dev/null
 assert_eq "[E14] intake states the issue's text itself: its calls are not asked a status on it (#2800)" "issue-text|no|no" \

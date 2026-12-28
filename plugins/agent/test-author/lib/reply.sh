@@ -285,9 +285,8 @@ finding says what it leaves out. One that checks more than its SPEC's parts
 does not correspond either, and the finding says what it checks beyond them;
 the case where its condition is false and the values at its boundaries are part of it.
 
-Answer each test record, by its id, one block each, a blank line after each:
-<its id>: holds — <why it holds>
-or, for each thing wrong with it, a finding about it:
+Answer each test record, by its id, one block each, a blank line after each.
+One with something wrong is answered by a finding about it, one for each thing wrong:
 TACHCK: open — <what is wrong> — ACCEPTED IF: <what must be true for it to be accepted>
 check: <corresponds for an assertion that does not test what its SPEC demands, unasked for a check no SPEC and no step asks for, sections for a test not laid out in its sections (# Given, # When, # Then), cleanup for a test that changes something outside its own sandbox and does not put it back>
 about: <its id>

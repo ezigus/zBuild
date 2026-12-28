@@ -321,8 +321,11 @@ EOF
     # A stage that answers kinds owes its status on each record of them it is
     # shown: asked here, for every stage, in one wording (decided with the
     # user 2026-12-14).
-    local _sbr_sv="" _sbr_seen=""
+    local _sbr_sv="" _sbr_seen="" _sbr_cr=""
     declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_sv "$manifest" answers 2>/dev/null
+    # And the kinds it makes, which its own check judges (#2887); never a finding.
+    declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_cr "$manifest" creates 2>/dev/null
+    _sbr_cr=" $_sbr_cr "; _sbr_sv+=" ${_sbr_cr// finding / }"
     # Not a kind whose status its own code states (states_itself, #2800).
     local _sbr_si="" _sbr_k; local -a _sbr_a=()
     declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_si "$manifest" states_itself 2>/dev/null
@@ -457,17 +460,17 @@ A finding of yours: answer it fixed or wrong by its id, saying why, or close it 
 An answer to a finding of yours has no fix: line. While you still find it, leave it as it is."
 }
 
-# zb_record_seen_form_v <var> <kinds> — what a stage that answers records is
-# told, in one wording (#2737, ADR-077 §6): each record of the kinds it answers
-# (space separated) gets its status by its id, or a finding of its own about
-# it. Empty when it answers none.
+# zb_record_seen_form_v <var> <kinds> — what a stage that judges records is
+# told, in one wording (#2737, ADR-077 §6): each record of the kinds it makes or
+# answers (space separated) gets its status by its id when it holds, and no line
+# when it does not, a finding being its answer (#2887). Empty when it has none.
 zb_record_seen_form_v() {
     local -n _zrsf="$1"; local -a _k=(); read -r -a _k <<< "$2"
     _zrsf=""; (( ${#_k[@]} )) || return 0
     local _l="${_k[*]}"
-    _zrsf="The records of the kinds you answer (${_l// /, }) each get your status, by its id:
+    _zrsf="Each record marked answer this under Records, of the kinds you make or answer (${_l// /, }), gets your status by its id when it holds:
 <its id>: holds — <why it holds>
-One that does not hold is given no status: raise a finding of yours instead, in the form above."
+One that does not hold gets no line of its own: a finding of yours about it is its answer, in the form above."
 }
 
 # Composing a stage's prompt from its parts and the engine's blocks, and checking
