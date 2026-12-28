@@ -292,7 +292,7 @@ assert_contains "[E10] ...the file a test guards still passes" "$_out10" "REACHA
 assert_contains "[E10] ...a new file in a new folder only the lint needs passes" "$_out10" "REACHABILITY PASS change cfg/limits.txt"
 assert_contains "[E10] ...and a new file at the top level" "$_out10" "REACHABILITY PASS change extra.txt"
 assert_contains "[E10] ...code in any language (a .ts) is code too, untested" "$_out10" "REACHABILITY FAIL untested_change a.ts"
-assert_contains "[E10] ...a file opening with #! is code too, untested" "$_out10" "REACHABILITY FAIL untested_change tool"
+assert_contains "[E10] ...a file with no extension (a #! script) is code too, untested" "$_out10" "REACHABILITY FAIL untested_change tool"
 assert_contains "[E10] ...a code file only the lint notices is untested: a lint guards no code (decided with the user)" "$_out10" "REACHABILITY FAIL untested_change code.sh"
 _out10c="$(ZB_SUITE_CHECK_FILES="$_cf10c" _reach4)"
 assert_contains "[E10] a check that fails in any put-back tree guards nothing" "$_out10c" "REACHABILITY FAIL untested_change notes.txt"
