@@ -1,5 +1,5 @@
 ## delivery_loop — round 1
 
-- intake: pass — took in the goal for issue #2660: a stage's file reads stay inside the repository; what a read
-- build_test_cycle: fail
+- intake: fail — the issue's requirements could not be written: a model call ended unusable — unusable: line 14: RQASKQ-2 is closed saying answered: <the issue's words that answer it>, or not needed: <why>
+- build_test_cycle: missing
 - review_lenses: missing
