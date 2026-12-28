@@ -41,8 +41,8 @@ _zb_rec_take_blank() {
         | [$P[] | capture("^line (?<n>[0-9]+): ") | .n | tonumber | select(. >= 1 and . <= ($L | length))] as $pl
         | ([$pl[] | $items[. - 1] | numbers] | map({key: tostring, value: true}) | from_entries) as $gone
         # A line that opens a record the reply made: a code with no number, or
-        # the stage'"'"'s own code numbered (#2887).
-        | ("^\\s*([A-Z][A-Z0-9]*" + (if $px == "" then "" else "|" + $px + "[A-Z0-9]+-[0-9]+" end) + ")\\s*:\\s*[a-z]") as $nre
+        # the stage'"'"'s own code numbered, behind any list or bold mark (#2887).
+        | ("^[\\s>*+#_`-]*([0-9]+[.)]\\s*)?[*_`]*([A-Z][A-Z0-9]*" + (if $px == "" then "" else "|" + $px + "[A-Z0-9]+-[0-9]+" end) + ")[*_`]*\\s*:\\s*[a-z]") as $nre
         | [$P[] | . as $p | (capture("^line (?<n>[0-9]+): ").n | tonumber) as $n | $items[$n - 1] as $i
             | select(any(range(1; ($L | length) + 1); (. == $n or ($i != null and $items[. - 1] == $i)) and ($L[. - 1] | test($nre)))) | $p] as $new
         | [($L | to_entries | map((.key + 1) as $k
