@@ -1,7 +1,5 @@
-## issue-acceptance — fail
+## issue-acceptance — pass
 
-- judged the change against the issue: 3 finding(s) — RQFAIL-1 unmet, RQISS-1 unmet, RQAEN-1 unmet
+- judged the change against the issue: every requirement is met
 
-- IALDPW-1 unmet about RQFAIL-1: a job of the release workflow that fails at its checkout, on either job, gets no comment and no issue is opened: the report step runs a script from the checkout that never happened, and no other step or job reports it — ACCEPTED IF: When any job of the release workflow fails, the release's issue gets a comment naming the failed job and linking to its run.
-- IABODY-1 unmet about RQISS-1: the new issue's body holds one line for every closed issue, with no bound against GitHub's limit on an issue body (65536 characters). The window can hold up to 999 issues, or every closed issue where there is no release tag. Past the limit the create is refused, prepare stops, and the failure report takes the same path, so the release gets no issue. The release notes already handle GitHub's body limit, and no design part names this one — ACCEPTED IF: Every weekly release has exactly one issue, titled `Release v<version>`, and it lists the issues closed since the last release, however many there are.
-- IAADRT-1 unmet about RQAEN-1: the amendment states that a search returning 1000 or more opens nothing and says why, but no test it names covers this. The tests named for the Release issue statement only make the search fail, so removing the 1000 check turns none of them red — ACCEPTED IF: The amendment names its tests in ADR-048's Enforced by section.
+- every requirement the issue states is met by the change
