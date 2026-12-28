@@ -145,11 +145,12 @@ _shift "[#2660/DSGRDD-1]" "Grep ../elsewhere" Grep "$(_gp ../elsewhere)" pattern
 _shift "[#2660/DSGLOB-1]" "Glob in /etc" Glob "$(_gl /etc)" pattern
 _shift "[#2660/DSGBDD-1]" "Glob in ../elsewhere" Glob "$(_gl ../elsewhere)" pattern
 _shift "[#2660/DSGBPT-1]" "Glob pattern ../elsewhere/*" Glob "$(_pat '../elsewhere/*')" pattern
-# Any other control character could be the one the fields are joined with
+# Any other control character could be the one the fields are joined with. The
+# path is relative and climbs out: only there does a moved folder change the answer
 _CODES="1 2 3 4 5 6 7 8 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 127"
-_shift "[#2660/DSABSL-1]" "Read /etc/hosts" Read "$(_rd /etc/hosts)" pattern
-_shift "[#2660/DSGREP-1]" "Grep /etc" Grep "$(_gp /etc)" pattern
-_shift "[#2660/DSGLOB-1]" "Glob in /etc" Glob "$(_gl /etc)" pattern
+_shift "[#2660/DSDOTS-1]" "Read ../elsewhere/file.txt" Read "$(_rd ../elsewhere/file.txt)" pattern
+_shift "[#2660/DSGRDD-1]" "Grep ../elsewhere" Grep "$(_gp ../elsewhere)" pattern
+_shift "[#2660/DSGBDD-1]" "Glob in ../elsewhere" Glob "$(_gl ../elsewhere)" pattern
 
 # ── DSEVRY ──────────────────────────────────────────────────────────────────
 # Given — a call whose only tool word is read-files, no old copy, no token
