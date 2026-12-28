@@ -68,7 +68,7 @@ unit: FAIL tests/integration/release-sh-scheduled-test.sh
   [38;2;248;113;113m✗[0m [SPEC-3] --skip-if-no-issues does NOT skip when D>0 (rc=0)
     [2mexpected: 0, got: 1[0m
   [38;2;248;113;113m✗[0m [SPEC-3] VERSION file written — release proceeded, not skipped
-    [2mfile not found: /var/folders/yt/lq39xttx6x790xq4zysp_1_h0000gn/T/zbuild-files-par.XXXXXX.OuzYAvTU33/tmp/release-sh-scheduled.RUHL6L/sandbox-VERSION-spec3[0m
+    [2mfile not found: /var/folders/yt/lq39xttx6x790xq4zysp_1_h0000gn/T/zbuild-files-par.XXXXXX.0Jd8xzmmV7/tmp/release-sh-scheduled.BrWtwN/sandbox-VERSION-spec3[0m
   [38;2;248;113;113m✗[0m [SPEC-4] dry-run + --skip-if-no-issues D=0: exits rc=0 (skip wins)
     [2mexpected: 0, got: 1[0m
   [38;2;248;113;113m✗[0m [SPEC-4] dry-run + --skip-if-no-issues D=0: prints skip notice
@@ -209,7 +209,7 @@ failed	tests/integration/release-report-failure-test.sh	tests/integration/releas
 failed	tests/integration/release-sh-scheduled-test.sh	[SPEC-1] --skip-if-no-issues exits rc=0 when D=0	expected: 0, got: 1
 failed	tests/integration/release-sh-scheduled-test.sh	[SPEC-2] --skip-if-no-issues prints skip notice when D=0	output missing: no issues closed since last release
 failed	tests/integration/release-sh-scheduled-test.sh	[SPEC-3] --skip-if-no-issues does NOT skip when D>0 (rc=0)	expected: 0, got: 1
-failed	tests/integration/release-sh-scheduled-test.sh	[SPEC-3] VERSION file written — release proceeded, not skipped	file not found: /var/folders/yt/lq39xttx6x790xq4zysp_1_h0000gn/T/zbuild-files-par.XXXXXX.OuzYAvTU33/tmp/release-sh-scheduled.RUHL6L/sandbox-VERSION-spec3
+failed	tests/integration/release-sh-scheduled-test.sh	[SPEC-3] VERSION file written — release proceeded, not skipped	file not found: /var/folders/yt/lq39xttx6x790xq4zysp_1_h0000gn/T/zbuild-files-par.XXXXXX.0Jd8xzmmV7/tmp/release-sh-scheduled.BrWtwN/sandbox-VERSION-spec3
 failed	tests/integration/release-sh-scheduled-test.sh	[SPEC-4] dry-run + --skip-if-no-issues D=0: exits rc=0 (skip wins)	expected: 0, got: 1
 failed	tests/integration/release-sh-scheduled-test.sh	[SPEC-4] dry-run + --skip-if-no-issues D=0: prints skip notice	output missing: no issues closed since last release
 passed	tests/integration/release-sh-scheduled-test.sh	[SPEC-4] dry-run + --skip-if-no-issues D=0: 'planned version' absent (skip gate fired first)
