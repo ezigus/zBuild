@@ -44,7 +44,7 @@
 #              hook fills it (the lens and issue-acceptance, from the quoted
 #              file) before the write, which refuses a type missing it
 # P18 [change] (#2887) a record the reply made new, left out, is asked about
-#              once: the first reply stands when the second is no better
+#              once, the re-ask naming it
 # P17 [change] a problem on a line leaves out only the record it is on, with a
 #              note, and alone is never asked again (#2887); a status still
 #              owed is unusable, but what read is held and written first; the
@@ -212,6 +212,9 @@ _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17 "p17" > /dev/null 2>&1; _rc
 assert_eq "[P17] a bad line, all that is owed given: rc 0, the records that read written, not asked again" "0|1|1|fixed" \
     "$_rc|$(wc -l < "$T/asks17" | tr -d ' ')|$(jq '[.records[] | select(.id | startswith("BUGOOD"))] | length' "$_B17")|$(jq -r '.answers[-1].state' "$_B17")"
 assert_contains "[P17] ...the bad line is left out with a note" "$_ZB_REC_TAKE_NOTES" "line 3: a record line is <id or code>: <state> — <text>"
+_ask17s() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$_f1: fixed — done" "" "<id>: open" "" "TELOCK-1: open — a status on a record not in this message"; }
+_r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17s "p17" > /dev/null 2>&1; _rc=$?
+assert_eq "[P17] ...stray status lines, all that is owed given: not asked again" "0|1" "$_rc|$(wc -l < "$T/asks17" | tr -d ' ')"
 _ask17f() { printf '%s\n' "BUGOOD: open — a change that reads" "" "BUBAD: open — a change with a bad field" "nokey: x"; }
 _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17f "p17" > /dev/null 2> "$T/p17f.err"; _rc=$?
 assert_eq "[P17] a status still owed: rc 2, named; the record that read is written, the one with a bad field is not" "2|yes|1|0" \
@@ -227,14 +230,15 @@ assert_eq "[P17] ...what is written then is held to the stage's rules first" "2|
 _ask17h() { printf '%s\n' "$_f1: fixed — done" "" "BUGOOD: open — a change too short"; }
 _r17; _before="$(cat "$_B17")"; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask17h "p17" _hold9 > /dev/null 2>&1; _rc=$?
 assert_eq "[P17] a problem the stage's own rules raise still writes nothing" "2|same" "$_rc|$([[ "$(cat "$_B17")" == "$_before" ]] && echo same || echo changed)"
-# P18 (#2887): a left-out record the reply made new is asked about once; the
-# first reply, every status given, stands when the second is no better.
+# P18 (#2887): a left-out record the reply made new is asked about once, the
+# re-ask naming its line and quoting it; the reply asked again is the one read.
 _ask18() { printf 'ask\n' >> "$T/asks17"; printf '%s\n' "$1" > "$T/p18-prompt"; printf '%s\n' "$_f1: fixed — done" "" "BUGOOD: open — a change that reads" "" "$_bad18"; }
 for _bad18 in $'BUBAD: open — a change with a bad field\nnokey: x|line 6: a change has no field nokey' "BULOST-1: open — a new change, numbered|line 5: BULOST-1 is not in this message" \
-        "- BULIST: open — a new change behind a list mark|line 5: " "**BULIST**: open — a new change in bold|line 5: " "1. BULIST: open — a new change numbered as a list|line 5: "; do
+        "- BULIST: open — a new change behind a list mark|a new change behind a list mark" "**BULIST**: open — a new change in bold|a new change in bold" \
+        "1. BULIST: open — a new change numbered as a list|a new change numbered as a list" "BULIST: Open — a new change, its state in capitals|a new change, its state in capitals"; do
     _why18="${_bad18#*|}" _bad18="${_bad18%|*}"
     _r17; zb_rec_reply_take "$_B17" "$_m17" "$ST" _ask18 "p18" > /dev/null 2>&1; _rc=$?
-    assert_eq "[P18] a new record left out (${_bad18%%:*}): asked again once, naming it; the first stands" "0|2|yes|1|fixed" \
+    assert_eq "[P18] a new record left out (${_bad18%%:*}): asked again once, naming it" "0|2|yes|1|fixed" \
         "$_rc|$(wc -l < "$T/asks17" | tr -d ' ')|$(_yes grep -qF "$_why18" "$T/p18-prompt")|$(jq '[.records[] | select(.id | startswith("BUGOOD"))] | length' "$_B17")|$(jq -r '.answers[-1].state' "$_B17")"
 done
 # A left-out line never pays what it owed (red-team review): an owed answer on

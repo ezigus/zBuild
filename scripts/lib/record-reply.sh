@@ -450,7 +450,7 @@ zb_rec_reply_take() {
             fi
             if (( _n == 0 )) && [[ -n "$_soft" && $_try -eq 1 ]]; then
                 # Kept, should the reply asked again be worse (#2679 C7).
-                _keep="$_ops" _keep_soft="$_soft${_left:+$'\n'$_left}" _keep_by="$_by" _keep_x=("${_ZB_REC_HOLD_X[@]}") _keep_r="$_ZB_REC_HOLD_RAISED" _keep_u="$_ZB_REC_HOLD_UNSAID"
+                _keep="$_ops" _keep_soft="$_soft" _keep_by="$_by" _keep_x=("${_ZB_REC_HOLD_X[@]}") _keep_r="$_ZB_REC_HOLD_RAISED" _keep_u="$_ZB_REC_HOLD_UNSAID"; _zb_rec_lines_union _keep_soft "$_left"
                 _n=1; _probs="$_soft"
             elif (( _n == 0 )); then
                 _zb_rec_lines_union _soft "$_left"; [[ -n "$_soft" ]] && _ZB_REC_TAKE_NOTES+="$_soft"$'\n'
